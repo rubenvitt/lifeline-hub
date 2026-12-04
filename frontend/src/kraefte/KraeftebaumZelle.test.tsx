@@ -129,6 +129,20 @@ describe('KraeftebaumZelle', () => {
     );
   });
 
+  it('der Materialposten springt in seine Materialzeile (LLH-2275)', () => {
+    zeige('em-1');
+    expect(screen.getByRole('link', { name: 'Pumpe' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/material?material=1',
+    );
+  });
+
+  it('ohne Leserecht auf Material steht der Posten als Text', () => {
+    zeige('em-1', (m) => m === 'material');
+    expect(screen.getByText('Pumpe')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('ohne Leserecht auf das Zielmodul steht der Name als Text', () => {
     zeige('ep-2', (m) => m === 'personal');
     expect(screen.getByText('Person 2')).toBeInTheDocument();

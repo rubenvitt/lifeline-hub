@@ -70,6 +70,7 @@ import {
 } from '../components/verbindungen';
 import { abrufZustand, angehaltenOhneStand } from '../api/abrufZustand';
 import {
+  einheitDetailPfad,
   einheitenPfad,
   lagekartePfad,
   ABSCHNITTE_ANSICHT_ERLAUBT,
@@ -110,6 +111,7 @@ import {
 import VerschiebenDialog from './einsatzabschnitte/VerschiebenDialog';
 import { useNewGesture } from './einsatzabschnitte/useNewGesture';
 import { Marke } from '../components/instrument/Marke';
+import { KennungsLink } from '../components/kennungsLink';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 
 /**
@@ -748,7 +750,9 @@ export default function EinsatzabschnittePage() {
                   }}
                 />
               )}
-              <span>{e.name}</span>
+              {/* Die Einheit ist das andere Ende der Zuordnung (LLH-2275): ihr Name führt auf ihre
+                  Ansicht. Gezogen wird nur am Griff davor, der Link bleibt ein gewöhnlicher Klick. */}
+              <KennungsLink to={einheitDetailPfad(einsatzId, e.id)}>{e.name}</KennungsLink>
               {e.typ_label && <Marke>{e.typ_label}</Marke>}
               <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
                 eigene{' '}

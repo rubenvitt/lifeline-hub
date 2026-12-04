@@ -1,13 +1,23 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Space, theme } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import { bildeEinheit } from '../api/einheiten';
+import { einsatzKeys } from '../api/queryKeys';
+import type { Einheit } from '../api/types';
+import { AnlegenFehler, useAnlegenInAuswahl } from '../components/anlegenInAuswahl';
 import { InlineAngabe } from '../components/InlineAngabe';
 import { Select } from '../components/Select';
+import { einheitDetailPfad } from '../routing/deeplinks';
 import { groupEinheitOptions, type EinheitOption } from './kraeftebaumKern';
 
 /** Auswahlwert für „keine Einheit“; keine Einheit hat eine negative ID. */
 const OHNE = -1;
+/** Auswahlwert des Eintrags „„…“ als Einheit anlegen“ (LLH-2275). */
+const ANLEGEN = -2;
 
 export interface EinheitAngabeProps {
+  /** Einsatz: Ziel des Rückverweises auf die Einheit und des Anlegens (LLH-2275). */
+  einsatzId: number;
   /** Zeilenkennung für die zugänglichen Namen in einer Liste („Einheit zu Anna“). */
   kennung?: string;
   /** Gespeicherte Einheit (Serverstand); `null` = keine. */
@@ -29,6 +39,12 @@ export interface EinheitAngabeProps {
    * steht.
    */
   onSpeichern: (neu: number | null, alt: number | null) => Promise<unknown>;
+  /**
+   * Darf eine neue Einheit gebildet werden (LLH-2275, Regel „Eine Verknüpfung steht an beiden
+   * Enden“, Punkt 4)? Dann bietet die Auswahl zu einem unbekannten Namen „„…“ als Einheit anlegen“
+   * an; die neue Einheit ist danach gewählt, „Speichern“ ordnet zu. Ohne Angabe kein Eintrag.
+   */
+  darfAnlegen?: boolean;
 }
 
 /** Wortgrenzen statt `anywhere`; `hyphens` braucht die Sprache am Element oder darüber. */
@@ -42,8 +58,13 @@ const NAME_STIL = { overflowWrap: 'break-word', hyphens: 'auto' } as const;
  * Abschnitt flach); der Wert zeigt den Namen. Ohne Schreibrecht steht der Name als Text.
  *
  * Eine Einheit, die nicht in `optionen` steht (Liste noch alt), zeigt kein erfundenes Etikett.
+ *
+ * Der Name führt auf die Einheit-Ansicht, der Stift daneben öffnet die Auswahl (LLH-2275,
+ * `InlineAngabe.verweis`). Fehlt die Einheit, legt die Auswahl sie mit dem getippten Namen an
+ * (`darfAnlegen`); bis die Liste sie kennt, steht sie als eigene Option darin.
  */
 export default function EinheitAngabe({
+  einsatzId,
   kennung,
   wert,
   optionen,
@@ -51,8 +72,27 @@ export default function EinheitAngabe({
   marke,
   ohneOption,
   onSpeichern,
+  darfAnlegen = false,
 }: EinheitAngabeProps) {
   const { token } = theme.useToken();
+  const qc = useQueryClient();
+  // Die Wahl der offenen Eingabe: das Anlegen läuft außerhalb ihres Renders und wählt danach.
+  const waehleRef = useRef<(id: number) => void>(() => {});
+  // Eine eben gebildete Einheit, bis die Liste sie liefert (sonst stünde ihre Zahl im Feld).
+  const [neu, setNeu] = useState<{ id: number; name: string } | null>(null);
+  const anlegen = useAnlegenInAuswahl<number, Einheit>({
+    sache: 'Einheit',
+    wert: ANLEGEN,
+    darfAnlegen: darfSchreiben && darfAnlegen,
+    vorhandene: optionen.flatMap((o) => [o.name, o.pfad]),
+    anlegen: (name) => bildeEinheit(einsatzId, { name }),
+    onAngelegt: (e) => {
+      setNeu({ id: e.id, name: e.name });
+      void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
+      void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
+      waehleRef.current(e.id);
+    },
+  });
   const aktuell = wert != null ? optionen.find((o) => o.id === wert) : undefined;
   // Kein Umbruch mitten im Wort (Entscheidung 14.10.2026, LLH-1073): der Wertknopf bricht überall
   // (`overflow-wrap: anywhere` aus `wertKnopfStil`), damit lange Freitexte die Zelle nicht
@@ -68,13 +108,17 @@ export default function EinheitAngabe({
   const auswahl =
     gruppen.length > 0
       ? gruppen.map((g) => ({
-          key: g.schluessel,
+          // Eigener Raum: die Abschnitts-ID träfe sonst den Wert einer Einheit gleicher Zahl.
+          key: `abschnitt:${g.schluessel}`,
           label: g.titel,
           title: g.titel,
           options: g.optionen.map(option),
         }))
       : optionen.map(option);
   const ohne = ohneOption ? [{ value: OHNE, label: ohneOption }] : [];
+  const neuOption =
+    neu && !optionen.some((o) => o.id === neu.id) ? [{ value: neu.id, label: neu.name }] : [];
+  const anlegenOption = anlegen.eintrag ? [anlegen.eintrag] : [];
   return (
     <InlineAngabe<number | null>
       etikett="Einheit"
@@ -92,20 +136,33 @@ export default function EinheitAngabe({
       }
       leer={(w) => w == null}
       darfSchreiben={darfSchreiben}
-      onSpeichern={(neu) => onSpeichern(neu, wert)}
-      eingabe={({ feld, value, onChange, popup }) => (
-        <Select<number>
-          {...feld}
-          {...popup}
-          value={value ?? (ohneOption ? OHNE : undefined)}
-          allowClear
-          placeholder="ohne Einheit"
-          onChange={(v) => onChange(v == null || v === OHNE ? null : v)}
-          options={[...ohne, ...auswahl]}
-          popupMatchSelectWidth={false}
-          style={{ width: '100%', minWidth: 0 }}
-        />
-      )}
+      verweis={wert != null ? einheitDetailPfad(einsatzId, wert) : undefined}
+      onSpeichern={(gewaehlt) => onSpeichern(gewaehlt, wert)}
+      onSchliessen={anlegen.raeume}
+      eingabe={({ feld, value, onChange, popup }) => {
+        waehleRef.current = (id) => onChange(id);
+        return (
+          <>
+            <Select<number>
+              {...feld}
+              {...popup}
+              value={value ?? (ohneOption ? OHNE : undefined)}
+              allowClear
+              placeholder="ohne Einheit"
+              loading={anlegen.laeuft}
+              showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
+              onChange={(v) => {
+                if (anlegen.waehle(v)) return;
+                onChange(v == null || v === OHNE ? null : v);
+              }}
+              options={[...ohne, ...auswahl, ...neuOption, ...anlegenOption]}
+              popupMatchSelectWidth={false}
+              style={{ width: '100%', minWidth: 0 }}
+            />
+            <AnlegenFehler sache="Einheit" fehler={anlegen.fehler} />
+          </>
+        );
+      }}
     />
   );
 }

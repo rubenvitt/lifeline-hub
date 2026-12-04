@@ -72,7 +72,7 @@ test('Fahrzeug als eigene Einheit führen: die Besatzung kommt mit, das Meldebil
   // Die Zeile bleibt und trägt jetzt die Einheit.
   await expect(
     region.getByRole('button', { name: `Einheit zu ${funkrufname} bearbeiten` }),
-  ).toHaveText(funkrufname);
+  ).toHaveAccessibleDescription(funkrufname);
 
   const liste = await page.request.get(`/api/incidents/${einsatzId}/units`);
   expect(liste.ok()).toBeTruthy();

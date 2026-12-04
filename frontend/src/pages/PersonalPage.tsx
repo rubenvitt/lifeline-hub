@@ -485,6 +485,8 @@ export default function PersonalPage() {
               einheitOptionen.find((o) => o.id === ep.einheit_id)?.pfad ?? '',
             render: (_: unknown, ep: EinsatzPersonal) => (
               <EinheitAngabe
+                einsatzId={einsatzId}
+                darfAnlegen
                 kennung={ep.name}
                 wert={ep.einheit_id ?? null}
                 optionen={einheitOptionen}
@@ -534,6 +536,8 @@ export default function PersonalPage() {
               fahrzeuge.find((f) => f.id === ep.fahrzeug_id)?.funkrufname ?? '',
             render: (_: unknown, ep: EinsatzPersonal) => (
               <FahrzeugAngabe
+                einsatzId={einsatzId}
+                darfAnlegen
                 kennung={ep.name}
                 wert={ep.fahrzeug_id ?? null}
                 einheitId={ep.einheit_id ?? null}

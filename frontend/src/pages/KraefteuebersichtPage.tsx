@@ -756,6 +756,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittVon: (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
       onRueckmeldung,
     }),
     [
@@ -767,6 +768,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittJeEinheit,
       onRueckmeldung,
     ],
   );
@@ -1362,6 +1364,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugStatus={fahrzeugStatus}
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
+        abschnittVon={spaltenKontext.abschnittVon}
         helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}

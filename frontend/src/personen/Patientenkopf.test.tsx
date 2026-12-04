@@ -153,6 +153,28 @@ describe('Patientenkopf — lesen (LLH-1094)', () => {
     );
   });
 
+  it('die UHS des Aufenthalts führt auf ihre Seite (LLH-2275)', () => {
+    const { kopf } = zeige();
+    expect(within(aufenthaltVon(kopf)).getByRole('link', { name: 'Turnhalle' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/unfallhilfsstellen/3',
+    );
+  });
+
+  it('ohne Zugriff auf das Modul UHS bleibt die UHS des Aufenthalts Text (LLH-2275)', async () => {
+    server.use(
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+      ),
+    );
+    const { client, kopf } = zeige();
+    await waitFor(() =>
+      expect(client.getQueryState(einsatzKeys.modulFreigaben(1))?.status).toBe('success'),
+    );
+    expect(aufenthaltVon(kopf).textContent).toMatch(/^Turnhalle · Wartebereich/);
+    expect(within(aufenthaltVon(kopf)).queryByRole('link')).toBeNull();
+  });
+
   it('zeigt nach dem Abtransport den Verbleib statt des Aufenthalts', () => {
     const { kopf } = zeige({
       aufenthalt: null,

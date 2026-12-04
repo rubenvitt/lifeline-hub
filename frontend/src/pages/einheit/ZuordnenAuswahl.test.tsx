@@ -337,3 +337,53 @@ describe('ZuordnenAuswahl · Fahrzeug (D8)', () => {
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
   });
 });
+
+describe('ZuordnenAuswahl · anlegen an Ort und Stelle (LLH-2275)', () => {
+  it('Person: ein unbekannter Name wird ad hoc disponiert und in die Einheit gesetzt', async () => {
+    const aufrufe: string[] = [];
+    server.use(
+      http.post('/api/incidents/1/personnel', async ({ request }) => {
+        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json({ id: 77, name: 'Neu Nina' });
+      }),
+      http.put('/api/incidents/1/units/10/personnel/:epId', ({ params }) => {
+        aufrufe.push(`PUT ${String(params.epId)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    zeige('personal');
+    await oeffne('Person zuordnen …');
+    await userEvent.keyboard('Neu Nina');
+    await waehle('Person zuordnen …', '„Neu Nina“ als Person anlegen');
+    await waitFor(() => expect(aufrufe).toEqual(['POST {"adhoc":{"name":"Neu Nina"}}', 'PUT 77']));
+  });
+
+  it('Fahrzeug: ein unbekannter Funkrufname wird ad hoc disponiert und zugeordnet', async () => {
+    const aufrufe: string[] = [];
+    server.use(
+      http.post('/api/incidents/1/vehicles', async ({ request }) => {
+        aufrufe.push(`POST ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json({ id: 88, funkrufname: '12-83-9' });
+      }),
+      http.put('/api/incidents/1/units/10/vehicles/:efId', ({ params }) => {
+        aufrufe.push(`PUT ${String(params.efId)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    zeige('fahrzeug');
+    await oeffne('Fahrzeug zuordnen …');
+    await userEvent.keyboard('12-83-9');
+    await waehle('Fahrzeug zuordnen …', '„12-83-9“ als Fahrzeug anlegen');
+    await waitFor(() =>
+      expect(aufrufe).toEqual(['POST {"adhoc":{"funkrufname":"12-83-9"}}', 'PUT 88']),
+    );
+  });
+
+  it('ein Name aus dem Stamm bietet kein Anlegen an', async () => {
+    zeige('personal');
+    await oeffne('Person zuordnen …');
+    await screen.findByText('Aus dem Stamm', { selector: '.ant-select-item-group' });
+    await userEvent.keyboard('erika muster');
+    expect(screen.queryByText(/als Person anlegen/)).not.toBeInTheDocument();
+  });
+});

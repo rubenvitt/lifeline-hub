@@ -1179,6 +1179,38 @@ anwendbar), „nicht geprüft" ist keins.
   **`components/useKartenKontext.tsx`** an der Karte bzw. einen Hook je Liste, wenn die Zeilen eine
   Renderfunktion sind (Chat, Verpflegungsstellen). Sprünge und Auswahlfelder stehen nicht darin.
   Ein Zählschirm (Verpflegungsausgabe) hat bewusst kein Kontextmenü.
+- **Eine Verknüpfung steht an beiden Enden** (LLH-2275, Entscheidung 03.12.2026, Herleitung und
+  Bestandsaufnahme `docs/superpowers/specs/2026-12-03-psktcfyq-verknuepfung-beide-enden-design.md`).
+  Gehört A zu B (Person auf Fahrzeug, Einheit im Abschnitt, Material am Ort, Nachforderung für
+  einen Bereitstellungsraum, Auftrag an eine Einheit …):
+  1. **Sichtbar an beiden Enden.** Die Ansicht von A nennt B, die von B nennt A (Feld, Liste oder
+     Zahl mit Sprung); eine Liste zeigt das andere Ende mindestens als Spalte.
+  2. **Jede Nennung ist ein Rückverweis.** Der Name des anderen Endes führt auf dessen Ansicht
+     (Item-Route oder Zeilenmarke aus `routing/deeplinks.ts`, als `KennungsLink`), auch wo die
+     Verknüpfung bearbeitbar ist: `InlineAngabe` mit `verweis` zeigt dann den Link und daneben den
+     Stift („Fahrzeug zu Anna bearbeiten“), kein Ziel im Wertknopf (LLH-1426). Ohne eigene Ansicht
+     des anderen Endes (Funktion, frei getipptes Ziel) bleibt es Text.
+  3. **Änderbar an den Ansichten beider Enden** (Detail-, Personen- und Einheit-Ansicht, Listenzelle
+     mit Inline-Angabe): setzen, ändern und lösen über dieselben Endpunkte, mit denselben Wörtern
+     und Sicherungen („Beenden: Verb, Ort und Sicherung je Art“). Leseflächen (Seitenblick,
+     Vorschau der Sprungpalette, Organigramm, Funkplan, Druck) zeigen und verlinken nur. Was ein
+     Fachvorgang festschreibt (Empfänger nach der ersten Quittung, Herkunft eines Auftrags aus einer
+     Meldung), bleibt dort lesend.
+  4. **Fehlt das Ziel, lässt es sich in der Auswahl anlegen.** Findet die Auswahl den getippten
+     Namen nicht, steht hinten „„‹Name›“ als ‹Sache› anlegen“ (`components/anlegenInAuswahl.tsx`,
+     `useAnlegenInAuswahl`, Grund einer Ablehnung über `AnlegenFehler`); angelegt wird nur mit dem
+     Namen, das Neue ist danach gewählt, der Rest kommt an seiner eigenen Seite dazu. Nur mit dem
+     Recht zum Anlegen. Leichte Ziele (Einheit, Ad-hoc-Person, Ad-hoc-Fahrzeug, Abschnitt,
+     Bereitstellungsraum) entstehen so an Ort und Stelle; verlangt das Ziel eine echte Erfassung
+     (Patient mit Sichtung, UHS mit Standort), führt der Eintrag in die Erfassung und danach
+     zurück (Vorbild „Patient aufnehmen“ an der UHS, `?uhs=`). Vorbild für das Anlegen mit mehr als
+     dem Namen: `components/SprechgruppenPicker.tsx` (Sprechgruppe in den Einsatzdaten).
+  5. **Auch in den Stammdaten:** eine Einheiten-Vorlage, die Fahrzeug, Personal und Material
+     bindet, ist an Fahrzeug, Person und Material sichtbar und verlinkt (LLH-2416).
+
+  Offene Lücken stehen als Unteraufgaben von LLH-2275 (LLH-2410 bis LLH-2416); wer eine Seite
+  umbaut, prüft ihre Verknüpfungen gegen diese fünf Punkte.
+
 - **Ein Sprung ist keine Handlung** (LFH-616): gezählt werden nur ändernde Aktionen; Deeplinks
   („… ›") stehen als eine Zeile (`data-lfh="inspector-sprung"`), rote Handlung abgesetzt.
 - **Drag & Drop zieht nur mit `ZugPointerSensor`** (LFH-519, `components/zugPointerSensor.ts`):

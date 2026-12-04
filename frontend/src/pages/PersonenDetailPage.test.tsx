@@ -309,7 +309,9 @@ describe('PersonenDetailPage — Ladehoheit', () => {
         aufenthalt: imWartebereich('Turnhalle'),
       } as PersonDetail);
       await screen.findByRole('heading', { name: /R-001/ });
-      expect(within(kopf()).getByText(/^Turnhalle · Wartebereich · seit/)).toBeInTheDocument();
+      expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+        /^Turnhalle · Wartebereich · seit/,
+      );
       expect(pfade.filter((p) => !p.endsWith('/module-access'))).toEqual([
         '/api/incidents/1',
         '/api/incidents/1/persons/10',
@@ -1317,7 +1319,9 @@ describe('PersonenDetailPage — Patientenkopf (LLH-1094)', () => {
       aufenthalt: { ...imWartebereich('Turnhalle'), platz_id: 3, platz_bezeichnung: 'Liege 3' },
     } as PersonDetail);
     await screen.findByRole('heading', { name: /R-001/ });
-    expect(within(kopf()).getByText(/^Turnhalle · Liege 3 · seit/)).toBeInTheDocument();
+    expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+      /^Turnhalle · Liege 3 · seit/,
+    );
   });
 
   /** Spec-Szenario „Patient nach dem Abtransport“. */
@@ -1437,7 +1441,9 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
       }),
     ]);
     await screen.findByRole('heading', { name: /R-001/ });
-    expect(within(kopf()).getByText(/^BHP 50 · Wartebereich · seit/)).toBeInTheDocument();
+    expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+      /^BHP 50 · Wartebereich · seit/,
+    );
     expect(within(kopf()).queryByRole('button', { name: 'In UHS aufnehmen' })).toBeNull();
     await userEvent.click(within(kopf()).getByRole('button', { name: 'Verlegen' }));
     const dialog = await screen.findByRole('dialog');
@@ -1445,7 +1451,11 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     await userEvent.click(await screen.findByText('PA 1'));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Verlegen' }));
     await waitFor(() => expect(gesendet).toMatchObject({ art: 'wechsel', uhs_id: 6 }));
-    expect(await within(kopf()).findByText(/^PA 1 · Wartebereich · seit/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+        /^PA 1 · Wartebereich · seit/,
+      ),
+    );
   });
 
   it('trägt eine verortete Person aus der UHS aus (art=austritt), ohne Aufklappen', async () => {
@@ -1533,7 +1543,9 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
   it('ohne Schreibrecht steht der Aufenthalt ohne „Verlegen“ und „Austragen“', async () => {
     render(einsatzBeobachter, belegt);
     await screen.findByRole('heading', { name: /R-001/ });
-    expect(within(kopf()).getByText(/^BHP 50 · Wartebereich · seit/)).toBeInTheDocument();
+    expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(
+      /^BHP 50 · Wartebereich · seit/,
+    );
     expect(screen.queryByRole('button', { name: 'Verlegen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Austragen' })).toBeNull();
   });

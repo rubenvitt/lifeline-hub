@@ -78,6 +78,27 @@ describe('AbschnittSicht', () => {
     expect(screen.getByRole('region', { name: 'Logistik' })).toHaveTextContent('keine Einheit');
   });
 
+  it('der Kopf eines Abschnitts führt auf ihn; ohne Recht steht der Name als Text (LLH-2275)', () => {
+    const { unmount } = renderMitProviders(
+      <AbschnittSicht spalten={[spalte]} ctx={ctx()} gewaehlt={null} onOeffne={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Sanitätsdienst' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=1',
+    );
+    unmount();
+    renderMitProviders(
+      <AbschnittSicht
+        spalten={[spalte]}
+        ctx={ctx({ sprungGesperrt: (m) => m === 'einsatzabschnitte' })}
+        gewaehlt={null}
+        onOeffne={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Sanitätsdienst' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sanitätsdienst' })).toBeNull();
+  });
+
   it('Klick auf die Karte und auf den Namen öffnen den Seitenblick', () => {
     const onOeffne = vi.fn();
     renderMitProviders(

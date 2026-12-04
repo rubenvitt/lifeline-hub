@@ -6,7 +6,15 @@ import { AUFTRAG_HANDLUNG, AUFTRAG_STATUS, PrioBadge, StatusBadge } from '../kom
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Knopfreihe, Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
-import { etbPfad } from '../routing/deeplinks';
+import {
+  einheitDetailPfad,
+  einsatzabschnittePfad,
+  einsatzkraftPfad,
+  etbPfad,
+  fahrzeugePfad,
+} from '../routing/deeplinks';
+import { useModulFreigaben } from '../einsatz/useSprungSperre';
+import { istPfadGesperrt } from '../einsatz/modulRegistry';
 import { mitBesetzung } from '../fuehrung/funktionsOptionenKern';
 import { KennungsLink } from '../components/kennungsLink';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
@@ -152,6 +160,35 @@ export interface AuftragEmpfaengerProps {
 }
 
 /**
+ * Ansicht eines Empfängers (LLH-2275, „Eine Verknüpfung steht an beiden Enden“): Einheit,
+ * Abschnitt (Zeilenmarke), Fahrzeug (Zeilenmarke) und Person (Einsatzkraft, `einsatz_personal.id`).
+ * Funktion und externer Empfänger haben keine Ansicht, ein gelöschtes Ziel (`… ON DELETE SET
+ * NULL`) auch nicht: dann `null`, der Name bleibt Text.
+ */
+export function empfaengerPfad(
+  einsatzId: number,
+  e: Pick<
+    AuftragEmpfaenger,
+    'empfaenger_typ' | 'einheit_id' | 'abschnitt_id' | 'fahrzeug_id' | 'person_id'
+  >,
+): string | null {
+  switch (e.empfaenger_typ) {
+    case 'einheit':
+      return e.einheit_id != null ? einheitDetailPfad(einsatzId, e.einheit_id) : null;
+    case 'abschnitt':
+      return e.abschnitt_id != null
+        ? einsatzabschnittePfad(einsatzId, { abschnitt: e.abschnitt_id })
+        : null;
+    case 'fahrzeug':
+      return e.fahrzeug_id != null ? fahrzeugePfad(einsatzId, { fahrzeug: e.fahrzeug_id }) : null;
+    case 'person':
+      return e.person_id != null ? einsatzkraftPfad(einsatzId, e.person_id) : null;
+    default:
+      return null;
+  }
+}
+
+/**
  * Empfänger eines Auftrags über den gemeinsamen Block {@link EmpfaengerQuittung}: mit Rückfrage,
  * weil eine Auftragsquittung keinen Rückweg hat (LFH-343).
  */
@@ -164,14 +201,17 @@ export function AuftragEmpfaenger({
   darfQuittierenFuer,
   quittierFehlerGrund,
 }: AuftragEmpfaengerProps) {
+  // Ein Name führt nur in ein freigegebenes Modul; unbekannte Freigabe heißt offen.
+  const freigaben = useModulFreigaben(a.einsatz_id);
   const zeilen = useMemo(
     () =>
       a.empfaenger.map((e) => {
-        const name = mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung);
-        const hinweis = zustellHinweis(e);
+        const pfad = empfaengerPfad(a.einsatz_id, e);
         return {
           id: e.id,
-          name: hinweis ? `${name} · ${hinweis}` : name,
+          name: mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung),
+          zusatz: zustellHinweis(e),
+          pfad: pfad != null && !istPfadGesperrt(pfad, freigaben) ? pfad : null,
           ariaName: e.snap_anzeige,
           quittiertAt: e.quittiert_at,
           angenommenAt: e.angenommen_at,
@@ -181,7 +221,7 @@ export function AuftragEmpfaenger({
           rueckmeldung: e.rueckmeldung,
         };
       }),
-    [a.empfaenger],
+    [a.empfaenger, a.einsatz_id, freigaben],
   );
   // Ein aufgehobener Auftrag erwartet keine Quittung mehr (LLH-1098): kein Knopf, die Zeile
   // nennt die Unquittierten ohne „offen“.

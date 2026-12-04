@@ -513,9 +513,25 @@ describe('EinheitenPage', () => {
       const fahrzeuge = oben.querySelector('[data-lfh="einheit-fahrzeuge"]') as HTMLElement;
       expect(fahrzeuge).toHaveTextContent(/^2 · RTW 2, RTW 10$/);
       // Ein Funkrufname bricht nie in sich um („Musterstadt 11-|1“), nur zwischen den Namen.
-      const namen = within(fahrzeuge).getAllByText(/^RTW /);
+      // Jeder Funkrufname führt auf seine Fahrzeugzeile (LLH-2275).
+      const namen = within(fahrzeuge).getAllByRole('link');
       expect(namen.map((n) => n.textContent)).toEqual(['RTW 2', 'RTW 10']);
+      expect(namen.map((n) => n.getAttribute('href'))).toEqual([
+        '/einsaetze/1/fahrzeuge?fahrzeug=71',
+        '/einsaetze/1/fahrzeuge?fahrzeug=70',
+      ]);
       for (const n of namen) expect(n.style.whiteSpace).toBe('nowrap');
+    });
+
+    it('der Abschnitt führt auf den Abschnitt, auch der geerbte (LLH-2275)', async () => {
+      zeige();
+      for (const name of ['1. Zug', 'Gruppe Deich']) {
+        const zeile = await zeileVon(name);
+        expect(within(zeile).getByRole('link', { name: 'Nord' })).toHaveAttribute(
+          'href',
+          '/einsaetze/1/einsatzabschnitte?abschnitt=5',
+        );
+      }
     });
 
     it('die Einheitzelle ist die des Kräftebaums: Zeichen, Link auf die Einheit, Typ', async () => {
