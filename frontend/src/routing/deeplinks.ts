@@ -22,6 +22,7 @@ import {
   type BlockSchluessel,
 } from '../druck/einsatzbericht/auswahl';
 import type { EtbTyp, SchadenStatus, Spezies, ZoneTyp } from '../api/types';
+import { schreibweiseQuery, type Schreibweise } from '../anzeige/schreibweise';
 import { ETB_INHALT_MAX, KREIS_RADIUS_M_MAX } from '../api/eingabegrenzen';
 import type { PersonenAnsicht, PersonenFilter } from '../personen/personenFilter';
 import type { TiereSicht } from '../pages/tiere/tierHelfer';
@@ -311,9 +312,15 @@ export function einsatzaktePfad(einsatzId: number): string {
   return `${einsatzModulPfad(einsatzId, 'einsatzdaten')}/akte`;
 }
 
-/** Pfad des ZIP mit Anhängen und Tabellen der Einsatzakte (LLH-1835, `src/routes/einsatzakte.rs`). */
-export function einsatzakteZipPfad(einsatzId: number): string {
-  return `/api/incidents/${einsatzId}/case-file/attachments.zip`;
+/**
+ * Pfad des ZIP mit Anhängen und Tabellen der Einsatzakte (LLH-1835, `src/routes/einsatzakte.rs`).
+ * Die Zeiten der Tabellen folgen der Schreibweise der Akte (LLH-2435), Vorgabe Einsatz.
+ */
+export function einsatzakteZipPfad(
+  einsatzId: number,
+  schreibweise: Schreibweise = 'einsatz',
+): string {
+  return `/api/incidents/${einsatzId}/case-file/attachments.zip${schreibweiseQuery(schreibweise)}`;
 }
 
 /** Umkehr von {@link einsatzberichtPfad}: unbekannte Schlüssel fallen weg, leer = Standardumfang. */

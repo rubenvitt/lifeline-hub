@@ -10,6 +10,7 @@ import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -61,6 +65,69 @@ import dev.rubeen.lifeline.helfer.ui.farbe
  */
 @Composable
 fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit) {
+    BackHandler(onBack = onAbbrechen)
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        KameraMitRecht(onGefunden, rahmen = true, ausweg = "Oder „Code eingeben“ im Menü.")
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Abstand.rinne)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.testTag("scanner-schliessen")) { Schliessknopf(onAbbrechen, "Schließen") }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "QR-Code der Einsatzleitung in den Rahmen halten",
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .background(Color.Black.copy(alpha = 0.55f), eckig)
+                    .padding(Abstand.sm),
+                style = Stil.text,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * Sucher in einer Fläche der Seite (Seite „Heimat“, Seitenentwurf LLH-2394): Kamera mit vier Ecken
+ * und [hinweis] unten. Ohne [kamera] (Testzustand, Bilder) nur Grund, Ecken und Hinweis.
+ */
+@Composable
+fun Kamerasucher(hinweis: String, onGefunden: (String) -> Unit, kamera: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth().background(KOPF_SCHWARZ).clipToBounds().testTag("sucher")) {
+        if (kamera) KameraMitRecht(onGefunden, rahmen = false, ausweg = "Oder „Adresse eingeben“.")
+        Ecken(modifier = Modifier.align(Alignment.Center).size(220.dp))
+        Text(
+            hinweis,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(Abstand.md),
+            style = Stil.text,
+            color = LINIE_HELL,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Vier Ecken eines Suchers in heller Linie. */
+@Composable
+private fun Ecken(modifier: Modifier) {
+    Canvas(modifier = modifier) {
+        val laenge = 44.dp.toPx()
+        val dicke = 3.dp.toPx()
+        val w = size.width
+        val h = size.height
+        listOf(Offset(0f, 0f), Offset(w - laenge, 0f), Offset(0f, h - dicke), Offset(w - laenge, h - dicke))
+            .forEach { drawRect(LINIE_HELL, it, Size(laenge, dicke)) }
+        listOf(Offset(0f, 0f), Offset(w - dicke, 0f), Offset(0f, h - laenge), Offset(w - dicke, h - laenge))
+            .forEach { drawRect(LINIE_HELL, it, Size(dicke, laenge)) }
+    }
+}
+
+/**
+ * Kamera mit Abfrage des Rechts (erst hier erfragt): Vorschau und Leser, sonst der Grund, warum es
+ * nicht geht, mit [ausweg].
+ */
+@Composable
+private fun KameraMitRecht(onGefunden: (String) -> Unit, rahmen: Boolean, ausweg: String) {
     val context = LocalContext.current
     var stand by remember {
         mutableStateOf(
@@ -78,11 +145,9 @@ fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit) {
     LaunchedEffect(Unit) {
         if (stand == Kamerastand.FRAGEN) anfrage.launch(Manifest.permission.CAMERA)
     }
-    BackHandler(onBack = onAbbrechen)
-
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize()) {
         when (stand) {
-            Kamerastand.BEREIT -> Kamera(onGefunden)
+            Kamerastand.BEREIT -> Kamera(onGefunden, rahmen)
             Kamerastand.FRAGEN -> Unit
             Kamerastand.VERWEIGERT, Kamerastand.OHNE -> Column(
                 modifier = Modifier.align(Alignment.Center).padding(Abstand.rinne),
@@ -97,28 +162,9 @@ fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Einstellungen → Apps → Lifeline Helfer → Berechtigungen → Kamera. Oder „Code eingeben“ auf dem Start.",
+                    "Einstellungen → Apps → Lifeline Helfer → Berechtigungen → Kamera. $ausweg",
                     style = Stil.klein,
                     color = farbe.gedaempft,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Abstand.rinne)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.testTag("scanner-schliessen")) { Schliessknopf(onAbbrechen, "Schließen") }
-            }
-            Spacer(Modifier.weight(1f))
-            if (stand == Kamerastand.BEREIT) {
-                Text(
-                    "QR-Code der Einsatzleitung in den Rahmen halten",
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .background(Color.Black.copy(alpha = 0.55f), eckig)
-                        .padding(Abstand.sm),
-                    style = Stil.text,
-                    color = Color.White,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -130,7 +176,7 @@ private enum class Kamerastand { FRAGEN, BEREIT, VERWEIGERT, OHNE }
 
 /** Vorschau und Leser; der Rahmen in der Mitte zeigt, wohin der Code gehört. */
 @Composable
-private fun Kamera(onGefunden: (String) -> Unit) {
+private fun Kamera(onGefunden: (String) -> Unit, rahmen: Boolean) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val gefunden by rememberUpdatedState(onGefunden)
@@ -166,11 +212,13 @@ private fun Kamera(onGefunden: (String) -> Unit) {
             factory = { PreviewView(it).apply { this.controller = controller } },
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(240.dp)
-                .border(3.dp, bedien, eckig),
-        )
+        if (rahmen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(240.dp)
+                    .border(3.dp, bedien, eckig),
+            )
+        }
     }
 }

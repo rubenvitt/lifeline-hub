@@ -1,23 +1,27 @@
-Lifeline Helfer ist die App für Helfende einer Organisation, die ihre Einsätze mit Lifeline Hub führt. Sie meldet die eigene Position an die Einsatzleitung und empfängt Aufträge im laufenden Einsatz.
+Lifeline Helfer ist die App für Helfende einer Organisation, die ihre Einsätze mit Lifeline Hub führt. Helfende melden sich damit an einem laufenden Einsatz an, empfangen Aufträge und melden auf Wunsch ihre Position an die Einsatzleitung.
 
-Die App funktioniert nur mit einer Einladung: Die Einsatzleitung zeigt einen QR-Code, den Helfende scannen. Ohne diese Einladung gibt es nichts zu sehen und nichts zu senden.
+Die App funktioniert nur mit der eigenen Organisation: mit ihrem QR-Code (Org-QR) oder dem QR-Code einer Einsatzleitung. Ohne ihn gibt es nichts zu sehen und nichts zu senden.
 
 SO GEHT ES
-• QR-Code der Einsatzleitung scannen oder Server und Code eingeben
-• Anzeigename eingeben, Einheit oder Fahrzeug wählen
-• Ortung erlauben und warten, bis die Einsatzleitung bestätigt
-• Danach steht die Position auf der Lagekarte, Aufträge kommen als Mitteilung
+• Einmal einrichten: Org-QR der Organisation scannen und das Profil anlegen (Name, Qualifikationen, Telefon freiwillig)
+• Die Organisation schaltet das Handy frei
+• Bei einem Einsatz „Ich bin dabei“ wählen, oder vor Ort den Einsatz-QR scannen
+• Die Einsatzleitung bestätigt und nimmt auf; Aufträge kommen als Mitteilung
 
-ORTUNG NUR IM EINSATZ
-• Gesendet wird nur, solange die Anmeldung besteht, und nur an den Server der eigenen Organisation
+ORTUNG NUR, WENN GEWÜNSCHT
+• Geortet wird nur mit „Mich orten lassen“, nur solange die Anmeldung besteht, und nur an den Server der eigenen Organisation
 • Die App fragt den Standort nur „Beim Verwenden der App“ ab; im Hintergrund zeigen Standortanzeige und Live-Aktivität, dass sie sendet
-• „Pausieren“ hält das Senden an, „Abmelden“ beendet es
+• „Pausieren“ hält das Senden an, „Ich bin raus“ beendet es
 • Kein Verlauf: das Gerät hält nur die letzte Position und nur im Speicher
 • Keine Werbung, kein Tracking, keine Daten an Dritte
+
+AUF DEM HANDY
+• Das Profil bleibt auf dem Handy und geht erst mit einer Anmeldung an die Einsatzleitung; Name und Gerätename gehen schon mit dem Antrag auf Freischaltung an die eigene Organisation
+• Für Geräte, die sich mehrere teilen: „Geteiltes Gerät“, ohne gespeichertes Profil
 
 AUFTRÄGE
 • Aufträge an die eigene Einheit, das Fahrzeug oder die Person erscheinen als Mitteilung
 • Annehmen, Ablehnen und Erledigt melden direkt aus der Liste
 • Ein Tipp auf den Ort öffnet ihn in Apple Karten
 
-Die Organisation schaltet die Ortung in Lifeline Hub ein und legt fest, wer geortet wird. Fragen zur Verwendung der Daten beantwortet die eigene Organisation.
+Die Organisation schaltet die Ortung in Lifeline Hub frei. Fragen zur Verwendung der Daten beantwortet die eigene Organisation.

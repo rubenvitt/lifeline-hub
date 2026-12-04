@@ -603,7 +603,7 @@ die Folge stehen.
 der Vorgabe des Einsatzes und der Organisation, bis eine andere Wahl getroffen wird.
 „Zeitdarstellung: …“ wählt ebenso für dieses Gerät, ob Zeiten taktisch („101430okt26“) oder als
 Datum und Uhrzeit („10.10.26 14:30“) stehen; „Zeitdarstellung: Vorgabe des Einsatzes“ stellt
-zurück. Ausdrucke folgen immer der Vorgabe (siehe [Profil und Sicherheit](profil-sicherheit.md)).
+zurück. Ausdrucke folgen nie dieser Wahl (siehe [Drucken und Export](drucken-export.md)).
 
 ### Benachrichtigungen
 

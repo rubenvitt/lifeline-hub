@@ -17,7 +17,10 @@ esac
 
 WURZEL="$(cd "$(dirname "$0")/../.." && pwd)"
 ZIEL="$WURZEL/docs/anwender/bilder/helfer-anmelden"
-BILDER=(anmelden anmelden.dunkel auftrag-offen auftrag-offen.dunkel)
+# Wie `DokuBilderTest.Bild`; je Bild hell und dunkel.
+SEITEN=(profil zuhause anmelden raus dabei-geteilt auftrag-offen)
+BILDER=()
+for seite in "${SEITEN[@]}"; do BILDER+=("$seite" "$seite.dunkel"); done
 mkdir -p "$ZIEL"
 # Alte Bilder weg: ein übersprungener Test (Property nicht angekommen) liefe sonst still grün.
 for bild in "${BILDER[@]}"; do rm -f "$ZIEL/$bild.png"; done
@@ -35,4 +38,4 @@ done
 [[ $fehlt -eq 0 ]] || exit 1
 
 echo "Bilder unter ${ZIEL#"$WURZEL"/}:"
-ls -1 "$ZIEL" | grep -E '^(anmelden|auftrag-offen)(\.dunkel)?\.png$'
+for bild in "${BILDER[@]}"; do echo "  $bild.png"; done

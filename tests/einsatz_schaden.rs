@@ -1979,6 +1979,60 @@ async fn csv_export_nennt_gefahr_und_schadensgrad_in_worten() {
     assert!(zeilen[2].starts_with("S-002;\"offen\";\"Sachschaden\";\"gering\";\"\";\"\";"));
 }
 
+/// LLH-2435: `?time_notation=` schreibt die Erfassungszeit der CSV; ein unbekannter Wert ist 400.
+#[tokio::test]
+async fn csv_export_in_gewaehlter_schreibweise() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    schaden_anlegen(&app, &admin, e, &gueltig()).await;
+    async fn abruf(app: &axum::Router, cookie: &str, uri: String) -> (StatusCode, String) {
+        let antwort = tower::ServiceExt::oneshot(
+            app.clone(),
+            axum::http::Request::builder()
+                .uri(uri)
+                .header("cookie", cookie)
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        let status = antwort.status();
+        let bytes = axum::body::to_bytes(antwort.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8(bytes.to_vec()).unwrap())
+    }
+    let erfasst = |csv: &str| {
+        let zeile = csv.lines().nth(1).unwrap();
+        zeile
+            .rsplit(';')
+            .next()
+            .unwrap()
+            .trim_matches('"')
+            .to_owned()
+    };
+    let pfad = format!("/api/incidents/{e}/damages/export");
+
+    let (status, csv) = abruf(&app, &admin, format!("{pfad}?time_notation=datum_uhrzeit")).await;
+    assert_eq!(status, StatusCode::OK);
+    // „10.10.26 14:30“: Datum mit Punkten, Uhrzeit mit Doppelpunkt, kein ISO mehr.
+    let zeit = erfasst(&csv);
+    assert_eq!(zeit.chars().count(), 14, "{zeit}");
+    assert_eq!(&zeit[2..3], ".", "{zeit}");
+    assert_eq!(&zeit[11..12], ":", "{zeit}");
+
+    let (status, csv) = abruf(&app, &admin, format!("{pfad}?time_notation=taktisch")).await;
+    assert_eq!(status, StatusCode::OK);
+    // „101430okt26“: Tag, Uhrzeit, Monat in Kleinbuchstaben, Jahr.
+    let zeit = erfasst(&csv);
+    assert_eq!(zeit.chars().count(), 11, "{zeit}");
+    assert!(zeit[6..9].chars().all(|c| c.is_ascii_lowercase()), "{zeit}");
+
+    let (status, _) = abruf(&app, &admin, format!("{pfad}?time_notation=iso")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn lage_snapshot_friert_gefahrenart_und_schadensgrad_ein() {
     let app = setup().await;

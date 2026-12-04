@@ -408,6 +408,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Server; `gesichtet_at` bleibt die Erfassungszeit.
             retain("client_id", G_IDEMPOTENZ),
             retain("eingegangen_at", G_ZEIT),
+            // Sichtung aus der Helfer-App (LLH-2444): Art und Name „gesichtet von“.
+            retain("herkunft", G_ENUM),
+            scrub("herkunft_name", Strategie::NullSetzen, Z_EINSATZ),
         ],
     },
     TabellenRegel {
@@ -3972,6 +3975,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("naechste_abfrage_at", G_ZEIT),
             retain("ohne_pdf", G_ENUM),
             retain("anlagen_offen", G_ZAEHLER),
+            // Schreibweise der Zeiten des Versands (LLH-2435): Aufzählung ohne Inhalt.
+            retain("zeitdarstellung", G_ENUM),
         ],
     },
     // Gesendete Teile eines Versands (LLH-2094): Teilnummer und Event-ID des Homeservers sind

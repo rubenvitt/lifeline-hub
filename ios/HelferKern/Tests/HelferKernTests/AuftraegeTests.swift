@@ -301,17 +301,23 @@ final class AuftraegeTests: XCTestCase {
         XCTAssertTrue(Phase.pausiert.zeigtAuftraege)
         XCTAssertTrue(Phase.ruht(.keineRolle).zeigtAuftraege)
         XCTAssertFalse(Phase.unbestaetigt.zeigtAuftraege)
-        XCTAssertFalse(Phase.start.zeigtAuftraege)
+        XCTAssertFalse(Phase.einrichten.zeigtAuftraege)
+        XCTAssertFalse(Phase.zuhause.zeigtAuftraege)
+        XCTAssertFalse(Phase.dabei(einsatzId: 1).zeigtAuftraege)
         XCTAssertFalse(Phase.beendet(.abgemeldet).zeigtAuftraege)
     }
 
     /// Kaltstart: das Tippen kommt vor dem Zustand vom Server und wartet, bis die Phase steht.
     func testEinTippenWartetBisDiePhaseBekanntIst() {
-        XCTAssertEqual(Phase.start.meldungstipp, .warten)
+        XCTAssertEqual(
+            startphase(eingerichtet: true, gekoppelt: true).meldungstipp, .warten,
+            "mit gespeicherter Kopplung beginnt die App in .unbestaetigt")
+        XCTAssertEqual(Phase.unbestaetigt.meldungstipp, .warten)
         XCTAssertEqual(Phase.aktiv.meldungstipp, .oeffnen)
         XCTAssertEqual(Phase.pausiert.meldungstipp, .oeffnen)
         XCTAssertEqual(Phase.ruht(.keineRolle).meldungstipp, .oeffnen)
-        XCTAssertEqual(Phase.unbestaetigt.meldungstipp, .verwerfen)
+        XCTAssertEqual(Phase.einrichten.meldungstipp, .verwerfen)
+        XCTAssertEqual(Phase.zuhause.meldungstipp, .verwerfen)
         let ziel = HelferZiel(server: URL(string: "https://elw.local:8443/")!, code: "AB12CD34")
         XCTAssertEqual(Phase.anmelden(ziel).meldungstipp, .verwerfen)
         XCTAssertEqual(Phase.beendet(.abgemeldet).meldungstipp, .verwerfen)

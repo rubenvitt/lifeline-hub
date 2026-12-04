@@ -1,6 +1,7 @@
 import Foundation
 import HelferKern
 import Observation
+import UIKit
 
 /// Verbindung zum Server, wie die Seite „Angemeldet“ sie zeigt.
 enum Verbindungsstand: Equatable, Sendable {
@@ -12,34 +13,23 @@ enum Verbindungsstand: Equatable, Sendable {
     case wiederholt(Date)
 }
 
-/// Seiten, die die App im Testzustand mit Beispieldaten zeigt (Startargument
-/// `-HelferTestzustand <seite>`; ohne Netz, Schlüsselbund, Ortung und Live-Aktivität). Für die
-/// Bildschirmbilder in ios/HelferUITests.
-enum Testzustand: String, CaseIterable, Sendable {
-    case start, anmelden, wartet, angemeldet, pausiert, ruht, beendet
-    // Aufträge (Stufe 2, ADR-0111; Schritte LLH-2154): „Angemeldet“ mit Aufträgen und mit
-    // abgelehnten Mitteilungen; der Auftrag neu (mit allen Angaben), angenommen, mit offener
-    // Rückfrage „Ablehnen“ bzw. „Erledigt“, abgelehnt, erledigt, aufgehoben und mit gescheitertem
-    // Schritt.
-    case auftraege
-    case mitteilungenAus = "mitteilungen-aus"
-    case auftragOffen = "auftrag-offen"
-    case auftragAngenommen = "auftrag-angenommen"
-    case auftragAblehnen = "auftrag-ablehnen"
-    case auftragErledigen = "auftrag-erledigen"
-    case auftragAbgelehnt = "auftrag-abgelehnt"
-    case auftragErledigt = "auftrag-erledigt"
-    case auftragAufgehoben = "auftrag-aufgehoben"
-    case schrittFehler = "schritt-fehler"
+/// Eingabe des Profils (Seite „Profil“, Felder im Blatt „Ich bin dabei“ und auf „Anmelden“ eines
+/// geteilten Geräts); geprüft wird erst beim Speichern bzw. Anmelden (`Profil.pruefe()` im Kern).
+struct Profilentwurf: Equatable, Sendable {
+    var name = ""
+    var qualifikationen: [String] = []
+    var telefon = ""
 
-    static let argument = "-HelferTestzustand"
+    init() {}
 
-    init?(argumente: [String]) {
-        guard let stelle = argumente.firstIndex(of: Self.argument),
-            argumente.indices.contains(stelle + 1)
-        else { return nil }
-        self.init(rawValue: argumente[stelle + 1])
+    init(_ profil: Profil?) {
+        name = profil?.name ?? ""
+        qualifikationen = profil?.qualifikationen ?? []
+        telefon = profil?.telefon ?? ""
     }
+
+    /// Ungeprüft; ein leeres Telefon fällt erst mit `pruefe()` weg.
+    var profil: Profil { Profil(name: name, qualifikationen: qualifikationen, telefon: telefon) }
 }
 
 /// Eine offene Rückfrage (Ablehnen, Erledigt) an einer eigenen Empfängerzeile.
@@ -50,8 +40,8 @@ struct OffeneRueckfrage: Equatable, Sendable {
 }
 
 /// Das Modell der Helfer-App: hält die eine `Anmeldung` (Zustandsautomat im Kern) und führt ihre
-/// Wirkungen aus: Server, Schlüsselbund, Ortung, Live-Aktivität. Welche Phase gilt, entscheidet
-/// allein `Anmeldung.verarbeite`; die Seiten zeigen nur `phase`.
+/// Wirkungen aus: Server, Heimat (ADR-0153), Schlüsselbund, Profil, Ortung, Live-Aktivität. Welche
+/// Phase gilt, entscheidet allein `Anmeldung.verarbeite`; die Seiten zeigen nur `phase`.
 @MainActor
 @Observable
 final class HelferModell {
@@ -66,6 +56,49 @@ final class HelferModell {
 
     private(set) var anmeldung = HelferKern.Anmeldung()
     var phase: Phase { anmeldung.phase }
+
+    // MARK: Heimat und Profil (ADR-0153)
+
+    /// Herkunft der Heimat (`https://host[:port]/`); ohne ist die App nicht eingerichtet.
+    private(set) var heimat: URL?
+    private(set) var nutzung: Nutzung = .eigen
+    private(set) var freischaltung: Freischaltung = .keine
+    /// Zeitpunkt des Antrags für das Band „Wartet auf Freischaltung …“.
+    private(set) var beantragtAm: Date?
+    /// Name der Organisation aus `GET /api/helper-devices/me`.
+    private(set) var orgName: String?
+    /// Nur bei Nutzung `eigen`; liegt nur auf dem Handy (`Profilablage`).
+    private(set) var profil: Profil?
+    /// Katalog der Qualifikationen der Organisation; leer ohne Freischaltung (dann Freitext).
+    private(set) var katalog: [Qualifikation] = []
+    /// „Laufende Einsätze“ mit dem Zeitpunkt der letzten gelungenen Abfrage („Stand HH:mm“); bei
+    /// einem Fehler bleibt die alte Liste stehen.
+    private(set) var einsaetze: [HeimatEinsatz] = []
+    private(set) var einsaetzeStand: Date?
+    private(set) var einsaetzeFehler: String?
+    private(set) var einsaetzeLaden = false
+    /// Profilfelder zur Eingabe (geteiltes Gerät oder noch ohne Profil); vergessen mit dem Ende
+    /// der Kopplung und bei jedem neuen „Ich bin dabei“.
+    var entwurf = Profilentwurf()
+    /// Das Feld, das die letzte Prüfung des Profils abwies (`meldung` trägt den Satz).
+    private(set) var profilfehler: Profilfeld?
+    /// Ziele des Einsatzes im Blatt „Ich bin dabei“.
+    private(set) var dabeiZiele: Zielliste?
+    /// „Mich orten lassen“ im Blatt „Ich bin dabei“ und auf „Anmelden“.
+    var michOrten = false
+    /// Rückfrage „Ich bin raus?“ offen.
+    var rausFragen = false
+    /// Name, mit dem die laufende Kopplung angemeldet ist.
+    private(set) var anmeldename = ""
+
+    /// Geräteschlüssel der Heimat; nie loggen, nie anzeigen.
+    @ObservationIgnored private var geraeteschluessel: String?
+    /// Org-QR der Ersteinrichtung, solange das Profil noch fehlt: beantragt wird mit dessen Namen
+    /// beim Speichern. Liegt dazu in der `Heimatablage`, damit Zurück oder das Ende des Prozesses ihn
+    /// nicht verlieren; nach dem Einlösen gelöscht.
+    @ObservationIgnored private var ausstehenderAntrag: OrgEinladung?
+    private let heimatablage: Heimatablage?
+    private let profilablage: Profilablage?
 
     /// Server und Code der gelesenen Einladung; nach einem Neustart der App unbekannt.
     private(set) var einladung: HelferZiel?
@@ -105,8 +138,8 @@ final class HelferModell {
     var meldung: String?
     /// Ein neuer Scan während einer Anmeldung; die Seite fragt, ob die alte enden soll.
     var ausstehenderScan: HelferZiel?
-    /// Anzeigename, vorbelegt mit dem zuletzt genutzten.
-    var anzeigename: String
+    /// Gewähltes Ziel auf „Anmelden“ (Pflicht) und im Blatt „Ich bin dabei“ (`nil`: „Teilt mir die
+    /// Einsatzleitung zu“).
     var gewaehltesZiel: ZielOption?
     var personOrten = false
 
@@ -116,6 +149,8 @@ final class HelferModell {
     @ObservationIgnored private var abfrage: Task<Void, Never>?
     /// Prüfung während `Phase.ruht`, alle `Ruhegrund.pruefabstandS` Sekunden.
     @ObservationIgnored private var ruhePruefung: Task<Void, Never>?
+    /// Abfrage von Freischaltung und „Laufende Einsätze“ alle 30 s, nur im Vordergrund.
+    @ObservationIgnored private var zuhauseTakt: Task<Void, Never>?
     /// Ob die Szene sichtbar ist: die Ortung startet nur aus dem Vordergrund (ADR-0101).
     @ObservationIgnored private var imVordergrund = false
     /// Die Ruhe endete im Hintergrund; die Ortung startet beim nächsten Öffnen.
@@ -129,9 +164,12 @@ final class HelferModell {
     /// `Meldungstipp.warten`): `nil` innen heißt ohne Auftrag.
     @ObservationIgnored private var wartenderTipp: Int64??
 
-    private static let anzeigenameSchluessel = "anzeigename"
-
-    init(umgebung: Umgebung) {
+    /// `profilablage` und `heimat` nur in Tests mit `Umgebung.test` (ein Wegwerf-Verzeichnis, ein
+    /// Stand der Heimatablage wie beim Start); im Testzustand speichert die App nichts.
+    init(
+        umgebung: Umgebung, profilablage testablage: Profilablage? = nil,
+        heimat teststand: Heimatablage.Stand? = nil
+    ) {
         self.umgebung = umgebung
         switch umgebung {
         case .echt:
@@ -141,17 +179,49 @@ final class HelferModell {
             try? Schluesselbund.schutzklasseNachziehen()
             ortung = Ortungsdienst()
             aktivitaet = LiveAktivitaet()
-            anzeigename = UserDefaults.standard.string(forKey: Self.anzeigenameSchluessel) ?? ""
+            let heimatablage = Heimatablage.standard
+            let profilablage = Profilablage.standard
+            try? profilablage?.prepare()
+            // Übergang einmal: der zuletzt eingegebene Anzeigename wird Name des Profils.
+            profilablage?.uebernimmAnzeigename(aus: .standard)
+            let stand = heimatablage.lesen()
+            if stand.nutzung == .geteilt { profilablage?.loeschen() }
+            self.heimatablage = heimatablage
+            self.profilablage = profilablage
+            profil = stand.nutzung == .eigen ? profilablage?.lesen() : nil
+            uebernimmHeimat(stand, gekoppelt: Sitzungsablage.lesen() != nil)
         case .test:
             ortung = nil
             aktivitaet = nil
-            anzeigename = ""
+            heimatablage = nil
+            profilablage = testablage
+            if let teststand { uebernimmHeimat(teststand, gekoppelt: false) }
+            profil = nutzung == .eigen ? testablage?.lesen() : nil
         }
+    }
+
+    /// Stand der Heimatablage beim Start. Mit gespeicherter Kopplung beginnt die App in ihr, auch
+    /// ohne Heimat (Update einer laufenden Anmeldung): erst nach dem Ende kommt die Einrichtung.
+    /// Ein wartender Org-QR führt zurück auf „Wer bist du?“ der Ersteinrichtung. Ohne Schlüssel im
+    /// Schlüsselbund (Sicherung ohne ihn, neues Gerät) gibt es keine Freischaltung, was auch immer
+    /// `UserDefaults` noch nennen (wie Android); nur im Speicher, denn vor dem ersten Entsperren
+    /// liest sich der Schlüssel auch nicht.
+    private func uebernimmHeimat(_ stand: Heimatablage.Stand, gekoppelt: Bool) {
+        let mitSchluessel = stand.schluessel != nil
+        heimat = stand.heimat
+        nutzung = stand.nutzung
+        freischaltung = mitSchluessel ? stand.freischaltung : .keine
+        beantragtAm = mitSchluessel ? stand.beantragtAm : nil
+        geraeteschluessel = stand.schluessel
+        ausstehenderAntrag = stand.heimat == nil ? nil : stand.antrag
+        anmeldung = .start(
+            eingerichtet: stand.heimat != nil, gekoppelt: gekoppelt,
+            antragOffen: ausstehenderAntrag != nil)
     }
 
     /// Modell für den Start der App: echt, oder mit Beispieldaten im Testzustand.
     static func start(argumente: [String]) -> HelferModell {
-        if let testzustand = Testzustand(argumente: argumente) {
+        if let testzustand = HelferKern.Testzustand(argumente: argumente) {
             let modell = HelferModell(umgebung: .test)
             modell.zeige(testzustand)
             return modell
@@ -193,23 +263,44 @@ final class HelferModell {
 
     /// Die Szene ist sichtbar oder nicht mehr: im Vordergrund fragt die App alle 15 s ihren
     /// Zustand ab (statt des Live-Kanals), im Hintergrund erfährt sie ihn aus der nächsten Sendung.
+    /// Auf Zuhause lädt sie im Vordergrund Freischaltung und „Laufende Einsätze“ alle 30 s, im
+    /// Hintergrund nie.
     func szene(aktiv: Bool) {
         abfrage?.cancel()
         abfrage = nil
+        zuhauseTakt?.cancel()
+        zuhauseTakt = nil
         imVordergrund = aktiv
-        guard aktiv, umgebung == .echt else { return }
+        guard aktiv else { return }
+        // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
+        // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
+        starteAbfrage()
+        guard umgebung == .echt else { return }
+        zuhauseTakt = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.aktualisiereZuhause()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
         if Pausieranfrage.abholen(), phase == .aktiv {
             Task { await pausieren() }
         }
-        // Die Freigaben können sich in den Einstellungen geändert haben.
-        if let ortung { ortungVerweigert = ortung.isVerweigert }
+        // Die Freigaben können sich in den Einstellungen geändert haben; der Hinweis gilt nur, wenn
+        // die Kraft sich orten lassen will.
+        if let ortung { ortungVerweigert = phase.gekoppelt && anmeldung.ortungGewuenscht && ortung.isVerweigert }
         Task { await pruefeMitteilungen() }
         if startNachRuhe {
             startNachRuhe = false
             starteOrtung()
         }
-        // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
-        // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
+    }
+
+    /// Fragt im Vordergrund alle 15 s Zustand und Aufträge der Kopplung ab, wenn das noch nicht
+    /// läuft: beim Öffnen und bei jeder neuen Kopplung (auch nach „Ich bin raus“ und neuem „Ich bin
+    /// dabei“ im selben Vordergrund, wo das Ende der alten Kopplung sie beendet hat). Ohne
+    /// Kopplung fragt sie nichts (`aktualisiereZustand` braucht die Verbindung).
+    private func starteAbfrage() {
+        guard imVordergrund, abfrage == nil else { return }
         abfrage = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.aktualisiereZustand()
@@ -219,19 +310,415 @@ final class HelferModell {
         }
     }
 
+    /// Ob die Abfrage im Vordergrund läuft (für die Modelltests).
+    var fragtAb: Bool { abfrage != nil }
+
+    // MARK: Einrichten (ADR-0153)
+
+    /// „Los geht's“ (`.eigen`) oder „Das ist ein geteiltes Gerät“ (`.geteilt`) auf „Willkommen“.
+    func einrichten(_ neu: Nutzung) {
+        // Neu von „Willkommen“: ein Org-QR, der noch auf das Profil wartete, gilt nicht mehr.
+        if ausstehenderAntrag != nil { setzeAntrag(nil) }
+        setzeNutzung(neu)
+        meldung = nil
+        anmeldung.verarbeite(.eingerichtet(neu))
+    }
+
+    /// Menü „Gerätenutzung“ am Zuhause. Der Wechsel zu „geteilt“ löscht das Profil; zurück zu
+    /// „Mein Handy“ ohne Profil öffnet die Seite „Profil“. Den Antrag an der Heimat berührt es nicht.
+    func aendereNutzung(_ neu: Nutzung) {
+        guard neu != nutzung else { return }
+        setzeNutzung(neu)
+        if neu == .eigen, profil == nil {
+            profilfehler = nil
+            meldung = nil
+            anmeldung.verarbeite(.profilOeffnen)
+        }
+    }
+
+    private func setzeNutzung(_ neu: Nutzung) {
+        nutzung = neu
+        heimatablage?.speichereNutzung(neu)
+        if neu == .geteilt {
+            profil = nil
+            profilablage?.loeschen()
+        }
+    }
+
+    /// Eigenes Handy ohne Profil: nach der Heimat folgt „Wer bist du?“.
+    private var profilNoetig: Bool { nutzung == .eigen && profil == nil }
+
+    /// QR-Code auf der Seite „Heimat“: ein Org-QR beantragt die Freischaltung, ein Einsatz-QR führt
+    /// gleich zu „Anmelden“ (ohne Heimat zu speichern). Fehlt dem eigenen Handy noch das Profil,
+    /// merkt sich die App den Org-QR und beantragt mit dem Namen, sobald „Wer bist du?“ gespeichert
+    /// ist.
+    func heimatGescannt(_ text: String) async {
+        meldung = nil
+        guard let org = deuteOrgLink(text) else {
+            if deuteHelferLink(text) != nil {
+                gescannt(text)
+            } else {
+                meldung = Anzeige.keinOrgQr
+            }
+            return
+        }
+        guard case .heimatWaehlen = phase else { return }
+        if profilNoetig {
+            setzeAntrag(org)
+            setzeHeimat(org.server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
+            anmeldung.verarbeite(.heimatGesetzt(profilNoetig: true))
+            return
+        }
+        guard await beantrage(org, name: profil?.name ?? Anzeige.antragNameGeteilt) else { return }
+        anmeldung.verarbeite(.heimatGesetzt(profilNoetig: false))
+    }
+
+    /// „Adresse eingeben“: speichert nur die Heimat, ohne Freischaltung (dann bleibt der
+    /// Einsatz-QR). Ohne `https://` ist erlaubt; geprüft wie die Adresse eines Org-QR.
+    @discardableResult
+    func adresseEingegeben(_ text: String) -> Bool {
+        var adresse = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while adresse.hasSuffix("/") { adresse.removeLast() }
+        if !adresse.lowercased().hasPrefix("https://") { adresse = "https://" + adresse }
+        guard case .heimatWaehlen = phase,
+            let server = deuteOrgLink("\(adresse)\(HelferLink.orgPfad)#ADRESSE")?.server
+        else {
+            meldung = Anzeige.adresseUngueltig
+            return false
+        }
+        setzeAntrag(nil)
+        meldung = nil
+        // Dieselbe Adresse noch einmal: Schlüssel und Freischaltung bleiben.
+        if server != heimat {
+            setzeHeimat(server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
+        }
+        anmeldung.verarbeite(.heimatGesetzt(profilNoetig: profilNoetig))
+        return true
+    }
+
+    /// `POST /api/helper-devices/enroll` mit Name und Gerätename (`UIDevice.model`, etwa „iPhone“;
+    /// der eigentliche Gerätename ist seit iOS 16 ohne Sonderrecht nicht lesbar). Gelingt er, ist
+    /// das die neue Heimat mit ihrem Schlüssel; sonst bleibt die alte und `meldung` sagt warum. Der
+    /// Antrag hat noch keinen Schlüssel: 401 heißt dort „Code ungültig“ (`Anzeige.meldung`), nicht
+    /// „entzogen“.
+    private func beantrage(_ org: OrgEinladung, name: String) async -> Bool {
+        if umgebung == .test {
+            setzeAntrag(nil)
+            setzeHeimat(org.server, schluessel: nil, freischaltung: .beantragt, beantragtAm: Date())
+            return true
+        }
+        beschaeftigt = true
+        defer { beschaeftigt = false }
+        let rueckmeldung = await Serververbindung(server: org.server, cookie: nil).beantragen(
+            Antrag(
+                code: org.code, name: name, deviceName: UIDevice.current.model,
+                shared: nutzung == .geteilt))
+        guard rueckmeldung.status == 201, let antwort = rueckmeldung.dekodiert(AntragAntwort.self)
+        else {
+            meldung = Self.text(fuer: rueckmeldung)
+            return false
+        }
+        setzeAntrag(nil)
+        setzeHeimat(
+            org.server, schluessel: antwort.key,
+            freischaltung: Freischaltung(wire: antwort.state) ?? .beantragt, beantragtAm: Date())
+        return true
+    }
+
+    /// Merkt sich den Org-QR, der auf das Profil wartet, auch in der Heimatablage; `nil` vergisst
+    /// ihn.
+    private func setzeAntrag(_ org: OrgEinladung?) {
+        ausstehenderAntrag = org
+        heimatablage?.speichereAntrag(org)
+    }
+
+    private func setzeHeimat(
+        _ server: URL, schluessel: String?, freischaltung neu: Freischaltung, beantragtAm datum: Date?
+    ) {
+        heimat = server
+        geraeteschluessel = schluessel
+        freischaltung = neu
+        beantragtAm = datum
+        orgName = nil
+        katalog = []
+        einsaetze = []
+        einsaetzeStand = nil
+        einsaetzeFehler = nil
+        heimatablage?.speichereHeimat(
+            server, schluessel: schluessel, freischaltung: neu, beantragtAm: datum)
+    }
+
+    private func setzeFreischaltung(_ neu: Freischaltung) {
+        if neu != .freigeschaltet {
+            einsaetze = []
+            einsaetzeStand = nil
+        }
+        guard neu != freischaltung else { return }
+        freischaltung = neu
+        heimatablage?.speichereFreischaltung(neu)
+    }
+
+    /// Menü „Heimat ändern“.
+    func heimatAendern() {
+        meldung = nil
+        anmeldung.verarbeite(.heimatAendern)
+    }
+
+    /// Zurück auf „Heimat“ oder „Profil“, oder das Blatt „Ich bin dabei“ geschlossen.
+    func zurueck() {
+        guard !beschaeftigt else { return }
+        meldung = nil
+        profilfehler = nil
+        anmeldung.verarbeite(.zurueck)
+    }
+
+    // MARK: Profil
+
+    /// Menü „Profil“ am Zuhause.
+    func profilOeffnen() {
+        meldung = nil
+        profilfehler = nil
+        anmeldung.verarbeite(.profilOeffnen)
+    }
+
+    /// „Speichern“ auf „Wer bist du?“ (auch „Ändern“ im Blatt „Ich bin dabei“): prüft wie der
+    /// Server, legt das Profil nur auf diesem Handy ab und beantragt einen gemerkten Org-QR mit dem
+    /// Namen; scheitert der Antrag, steht die Meldung auf Zuhause, und „Heimat ändern“ versucht es
+    /// neu. `false`, wenn das Profil nicht gilt.
+    @discardableResult
+    func speichereProfil(_ eingabe: Profilentwurf) async -> Bool {
+        let geprueft: Profil
+        switch eingabe.profil.pruefe() {
+        case .fehler(let feld, let text):
+            profilfehler = feld
+            meldung = text
+            return false
+        case .gueltig(let profil):
+            geprueft = profil
+        }
+        if nutzung == .eigen, let profilablage {
+            do {
+                try profilablage.speichern(geprueft)
+            } catch {
+                meldung = Anzeige.profilNichtGespeichert
+                return false
+            }
+        }
+        profil = geprueft
+        profilfehler = nil
+        meldung = nil
+        if let org = ausstehenderAntrag {
+            ausstehenderAntrag = nil
+            _ = await beantrage(org, name: geprueft.name)
+            // Erst nach dem Versuch: endet der Prozess vorher, wartet der Org-QR beim Start noch.
+            heimatablage?.speichereAntrag(nil)
+        }
+        anmeldung.verarbeite(.profilGespeichert)
+        return true
+    }
+
+    /// Ob die Profilfelder zur Eingabe stehen (geteiltes Gerät oder noch ohne Profil) statt der
+    /// Zusammenfassung des Profils.
+    var fragtProfil: Bool { nutzung == .geteilt || profil == nil }
+
+    /// Das Profil, das mit der Anmeldung geht: das gespeicherte oder die geprüfte Eingabe; sonst
+    /// `nil` mit Meldung am Feld.
+    private func profilFuerAnmeldung() -> Profil? {
+        if !fragtProfil, let profil { return profil }
+        switch entwurf.profil.pruefe() {
+        case .gueltig(let geprueft):
+            profilfehler = nil
+            return geprueft
+        case .fehler(let feld, let text):
+            profilfehler = feld
+            meldung = text
+            return nil
+        }
+    }
+
+    /// Name für die Knöpfe: ohne Namen kein „Anmelden“.
+    private var hatNamen: Bool {
+        let name = fragtProfil ? entwurf.name : (profil?.name ?? "")
+        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: Zuhause
+
+    /// Ob Zuhause zu sehen ist (auch unter dem Blatt „Ich bin dabei“).
+    var zeigtZuhause: Bool {
+        switch phase {
+        case .zuhause, .dabei: true
+        default: false
+        }
+    }
+
+    /// Freischaltung (`GET /api/helper-devices/me`), mit Freischaltung dazu Katalog und
+    /// „Laufende Einsätze“. 401 entzieht nur die Freischaltung (`Freischaltung.nachAntwort`, keine
+    /// Kopplung betroffen) und leert die Liste; jeder andere Fehler lässt die letzte Liste mit
+    /// ihrem Stand stehen.
+    func aktualisiereZuhause() async {
+        guard umgebung == .echt, zeigtZuhause, !einsaetzeLaden, let heimat,
+            let schluessel = geraeteschluessel
+        else { return }
+        einsaetzeLaden = true
+        defer { einsaetzeLaden = false }
+        let verbindung = Serververbindung(server: heimat, cookie: nil, schluessel: schluessel)
+        let selbst = await verbindung.geraet()
+        guard self.heimat == heimat else { return }
+        let antwort = entscheideHeimat(status: selbst.status, grund: selbst.grund)
+        if antwort == .weiter, let geraet = selbst.dekodiert(GeraetSelbst.self) {
+            orgName = geraet.orgName
+            if let neu = Freischaltung(wire: geraet.state) { setzeFreischaltung(neu) }
+        } else if antwort == .entzogen {
+            setzeFreischaltung(.entzogen)
+        } else {
+            einsaetzeFehler =
+                Anzeige.meldungHeimat(antwort, fehlertext: selbst.fehlertext)
+                ?? Self.text(fuer: selbst)
+            return
+        }
+        guard freischaltung == .freigeschaltet else {
+            einsaetzeFehler = nil
+            return
+        }
+        if katalog.isEmpty {
+            let rueckmeldung = await verbindung.katalog()
+            if let liste = rueckmeldung.dekodiert([Qualifikation].self) { katalog = liste }
+        }
+        let rueckmeldung = await verbindung.einsaetze()
+        guard self.heimat == heimat else { return }
+        let liste = entscheideHeimat(status: rueckmeldung.status, grund: rueckmeldung.grund)
+        if liste == .weiter, let neu = rueckmeldung.dekodiert([HeimatEinsatz].self) {
+            einsaetze = neu
+            einsaetzeStand = Date()
+            einsaetzeFehler = nil
+        } else {
+            setzeFreischaltung(freischaltung.nachAntwort(liste))
+            einsaetzeFehler =
+                freischaltung == .entzogen
+                ? nil
+                : Anzeige.meldungHeimat(liste, fehlertext: rueckmeldung.fehlertext)
+                    ?? Self.text(fuer: rueckmeldung)
+        }
+    }
+
+    // MARK: Ich bin dabei
+
+    /// Der Einsatz des offenen Blatts „Ich bin dabei“.
+    var dabeiEinsatz: HeimatEinsatz? {
+        guard case .dabei(let id) = phase else { return nil }
+        return einsaetze.first { $0.id == id }
+    }
+
+    /// „Ich bin dabei“ an einer Karte: öffnet das Blatt; ein geteiltes Gerät fragt das Profil
+    /// jedes Mal leer ab.
+    func dabeiWaehlen(_ einsatz: HeimatEinsatz) {
+        guard einsatz.relaySupported, phase == .zuhause else { return }
+        dabeiZiele = nil
+        gewaehltesZiel = nil
+        michOrten = false
+        personOrten = false
+        meldung = nil
+        profilfehler = nil
+        if fragtProfil { entwurf = Profilentwurf() }
+        anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: einsatz.id))
+        Task { await ladeDabeiZiele() }
+    }
+
+    func ladeDabeiZiele() async {
+        guard case .dabei(let id) = phase else { return }
+        if umgebung == .test {
+            dabeiZiele = Beispiel.dabeiZiele
+            return
+        }
+        guard let heimat, let schluessel = geraeteschluessel else { return }
+        zieleLaden = true
+        defer { zieleLaden = false }
+        let rueckmeldung = await Serververbindung(
+            server: heimat, cookie: nil, schluessel: schluessel
+        ).ziele(einsatz: id)
+        guard phase == .dabei(einsatzId: id) else { return }
+        if rueckmeldung.istErfolg, let liste = rueckmeldung.dekodiert(Zielliste.self) {
+            dabeiZiele = liste
+            meldung = nil
+        } else {
+            meldeHeimat(rueckmeldung)
+        }
+    }
+
+    /// „Anmelden“ im Blatt: nur mit Zielen, Namen und, wenn „Mich orten lassen“ gewählt ist, mit
+    /// einem Ziel.
+    var kannBeitreten: Bool {
+        guard case .dabei = phase, let ziele = dabeiZiele, !beschaeftigt, hatNamen else {
+            return false
+        }
+        return !(michOrten && ziele.ortungErlaubt && gewaehltesZiel == nil)
+    }
+
+    /// „Anmelden“ im Blatt „Ich bin dabei“ (`POST /api/helper-devices/me/incidents/{id}/join`): die
+    /// Kopplung beginnt wie nach dem Einlösen, auf der Heimat, mit eigener Sitzung (ohne den
+    /// Geräteschlüssel). Mit „Mich orten lassen“ fragt die App vorher nach „When in Use“.
+    func beitreten() async {
+        guard case .dabei(let einsatzId) = phase, kannBeitreten, let ziele = dabeiZiele,
+            let profil = profilFuerAnmeldung()
+        else { return }
+        let ortet = michOrten && ziele.ortungErlaubt
+        let person = ortet && personOrten && ziele.personErlaubt
+        beschaeftigt = true
+        defer { beschaeftigt = false }
+        meldung = nil
+        if ortet, let ortung {
+            ortungVerweigert = !(await ortung.requestFreigabe())
+        }
+        if umgebung == .test {
+            anmeldename = profil.name
+            anmeldung.verarbeite(.eingeloest(ortung: ortet))
+            starteAbfrage()
+            return
+        }
+        guard let heimat, let schluessel = geraeteschluessel else { return }
+        let verbindung = Serververbindung(server: heimat, cookie: nil, schluessel: schluessel)
+        let rueckmeldung = await verbindung.beitreten(
+            einsatz: einsatzId,
+            Beitreten(
+                profile: Profilsendung(profil), target: gewaehltesZiel?.eingabe, track: ortet,
+                trackPerson: person))
+        guard rueckmeldung.status == 201, let cookie = verbindung.cookie else {
+            meldeHeimat(rueckmeldung)
+            return
+        }
+        await uebernimmKopplung(
+            server: heimat, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name,
+            ortung: ortet)
+    }
+
+    /// Fehler einer Route mit Geräteschlüssel: 401 entzieht die Freischaltung; der Satz kommt aus
+    /// dem Kern.
+    private func meldeHeimat(_ rueckmeldung: Rueckmeldung) {
+        let antwort = entscheideHeimat(status: rueckmeldung.status, grund: rueckmeldung.grund)
+        setzeFreischaltung(freischaltung.nachAntwort(antwort))
+        meldung =
+            Anzeige.meldungHeimat(antwort, fehlertext: rueckmeldung.fehlertext)
+            ?? Self.text(fuer: rueckmeldung)
+    }
+
     // MARK: Einladung lesen
 
-    /// QR-Inhalt, Deeplink oder eingegebener Link; `false`, wenn es keine Helfer-Einladung ist.
+    /// QR-Inhalt, Deeplink oder eingegebener Link; `false`, wenn es keine Helfer-Einladung ist
+    /// oder die Phase keinen Scan annimmt. Der Einsatz-QR geht auch vor dem Einrichten (Kern); im
+    /// Blatt „Ich bin dabei“ und auf „Wer bist du?“ ändert er nichts.
     @discardableResult
     func gescannt(_ text: String) -> Bool {
         guard let ziel = deuteHelferLink(text) else {
-            meldung = "Das ist kein QR-Code einer Helfer-Einladung."
+            meldung = Anzeige.keineEinladung
             return false
         }
         if phase.gekoppelt {
             ausstehenderScan = ziel
             return true
         }
+        anmeldung.verarbeite(.gescannt(ziel))
+        guard phase == .anmelden(ziel) else { return false }
         uebernimm(ziel)
         return true
     }
@@ -244,7 +731,7 @@ final class HelferModell {
         if !adresse.lowercased().hasPrefix("https://") { adresse = "https://" + adresse }
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "")
         guard !code.isEmpty, gescannt("\(adresse)\(HelferLink.pfad)#\(code)") else {
-            meldung = "Server oder Code passen nicht. Der Server braucht eine https-Adresse."
+            meldung = Anzeige.eingabeUngueltig
             return false
         }
         return true
@@ -255,22 +742,30 @@ final class HelferModell {
         gescannt(url.absoluteString)
     }
 
-    /// Antwort auf die Rückfrage nach einem neuen Scan während einer Anmeldung.
+    /// Antwort auf die Rückfrage nach einem neuen Scan während einer Anmeldung: die alte endet wie
+    /// mit „Ich bin raus“, dann gilt die neue Einladung.
     func bestaetigeNeuenScan(_ ja: Bool) async {
         guard let neu = ausstehenderScan else { return }
         ausstehenderScan = nil
         guard ja else { return }
-        await abmelden()
-        uebernimm(neu)
+        await beende()
+        // Wie „Weiter“ nach „Ich bin raus“: Zustand, letzte Sendung und Verbindung der alten
+        // Kopplung gehen mit ihr (wie Android).
+        if case .beendet = phase { weiter() }
+        anmeldung.verarbeite(.gescannt(neu))
+        if phase == .anmelden(neu) { uebernimm(neu) }
     }
 
     private func uebernimm(_ ziel: HelferZiel) {
-        anmeldung.verarbeite(.gescannt(ziel))
         einladung = ziel
         zielliste = nil
         gewaehltesZiel = nil
+        // Die Spec gibt „Mich orten lassen“ nicht vor: aus, bis die Person es wählt (wie Android).
+        michOrten = false
         personOrten = false
         meldung = nil
+        profilfehler = nil
+        if fragtProfil { entwurf = Profilentwurf() }
         Task { await ladeZiele() }
     }
 
@@ -297,61 +792,79 @@ final class HelferModell {
 
     var kannAnmelden: Bool {
         if case .anmelden = phase {
-            return gewaehltesZiel != nil && !beschaeftigt
-                && !anzeigename.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return gewaehltesZiel != nil && !beschaeftigt && hatNamen
         }
         return false
     }
 
-    /// „Anmelden und Ortung erlauben“: fragt nach „When in Use“, löst die Einladung ein und
-    /// startet sofort die Ortung (Spec „Ablauf“, Schritt 5: schon beim Einlösen).
+    /// „Anmelden“ nach einem Einsatz-QR: mit „Mich orten lassen“ fragt es nach „When in Use“, löst
+    /// die Einladung mit dem Profil ein und startet sofort die Ortung (Spec „Ablauf“, Schritt 5:
+    /// schon beim Einlösen). Auch an einem anderen Server als der Heimat; die Heimat bleibt.
     func anmelden() async {
-        guard case .anmelden(let ziel) = phase, let gewaehlt = gewaehltesZiel, kannAnmelden else {
-            return
-        }
-        let name = anzeigename.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard case .anmelden(let ziel) = phase, let gewaehlt = gewaehltesZiel, kannAnmelden,
+            let profil = profilFuerAnmeldung()
+        else { return }
+        let ortungErlaubt = zielliste?.ortungErlaubt ?? true
+        let ortet = michOrten && ortungErlaubt
+        let person = ortet && personOrten && (zielliste?.personErlaubt ?? false)
         beschaeftigt = true
         defer { beschaeftigt = false }
         meldung = nil
-        if let ortung {
+        if ortet, let ortung {
             ortungVerweigert = !(await ortung.requestFreigabe())
         }
         if umgebung == .test {
-            anmeldung.verarbeite(.eingeloest)
+            anmeldename = profil.name
+            anmeldung.verarbeite(.eingeloest(ortung: ortet))
+            starteAbfrage()
             return
         }
         let verbindung = Serververbindung(server: ziel.server, cookie: nil)
         let rueckmeldung = await verbindung.einloesen(
             Einloesung(
-                code: ziel.code, displayName: name, target: gewaehlt.eingabe,
-                trackPerson: personOrten && (zielliste?.personTrackingAllowed ?? false)))
+                code: ziel.code, displayName: profil.name, profile: Profilsendung(profil),
+                target: gewaehlt.eingabe, track: ortet, trackPerson: person))
         guard rueckmeldung.status == 201, let cookie = verbindung.cookie else {
             meldung = Self.text(fuer: rueckmeldung)
             return
         }
-        UserDefaults.standard.set(name, forKey: Self.anzeigenameSchluessel)
-        Sitzungsablage.speichern(.init(server: ziel.server, cookie: cookie))
-        self.verbindung = verbindung
+        await uebernimmKopplung(
+            server: ziel.server, cookie: cookie, rueckmeldung: rueckmeldung, name: profil.name,
+            ortung: ortet)
+    }
+
+    /// Nach dem Einlösen oder Beitreten (201 mit Sitzung): Sitzung in den Schlüsselbund, Zustand
+    /// übernehmen, Ortung starten, wenn gewünscht, Push anmelden (ADR-0111).
+    private func uebernimmKopplung(
+        server: URL, cookie: String, rueckmeldung: Rueckmeldung, name: String, ortung ortet: Bool
+    ) async {
+        Sitzungsablage.speichern(.init(server: server, cookie: cookie))
+        verbindung = Serververbindung(server: server, cookie: cookie)
+        anmeldename = name
         // Eine neue Kopplung bekommt eine neue Kennung für Push.
         Pushschluessel.loeschen()
         pushGemeldet = false
         zustand = rueckmeldung.dekodiert(Zustand.self)
-        anmeldung.verarbeite(.eingeloest)
+        anmeldung.verarbeite(.eingeloest(ortung: ortet))
         if let zustand {
             anmeldung.verarbeite(
                 .zustand(zustand.state, grund: zustand.reason, rolle: zustand.rolle))
         }
         starteOrtung()
+        // Das Ende einer früheren Kopplung hat die Abfrage beendet; ohne sie erführe „Wartet“ ohne
+        // Ortung nie von der Bestätigung.
+        starteAbfrage()
         // Nach dem Einlösen fragt die App nach Mitteilungen und meldet Push an (ADR-0111).
         await meldePushAn()
     }
 
-    /// Startet die Ortung, solange die Phase sie verlangt; nur aus dem Vordergrund (Einlösen,
+    /// Startet die Ortung, solange die Phase sie verlangt und die Kraft sie gewünscht hat
+    /// (`Anmeldung.ortet`); nur aus dem Vordergrund (Einlösen,
     /// Fortsetzen, Ende der Ruhe oder „Ortung wieder starten“ nach einem Neustart der App). Ohne
     /// Standortrecht startet nichts, auch keine Live-Aktivität: sie zeigte „Ortung an“, ohne dass
     /// etwas gesendet wird.
     func starteOrtung() {
-        guard phase.ortet, let ortung else { return }
+        guard anmeldung.ortet, let ortung else { return }
         ortungVerweigert = ortung.isVerweigert
         guard !ortungVerweigert else { return }
         ortung.starte()
@@ -369,6 +882,17 @@ final class HelferModell {
     private func stoppeOrtung() {
         ortung?.stoppe()
         ortungLaeuft = false
+    }
+
+    /// Ohne Ortungswunsch (403 `tracking_not_requested` oder `tracking_requested = false` im
+    /// Zustand) endet die Ortung samt Live-Aktivität; Kopplung, Sitzung und Empfang bleiben.
+    private func pruefeOrtungswunsch() {
+        guard !anmeldung.ortungGewuenscht else { return }
+        // Ohne Ortungswunsch gibt es keinen Hinweis „Die Ortung ist nicht erlaubt“.
+        ortungVerweigert = false
+        guard ortungLaeuft else { return }
+        stoppeOrtung()
+        aktivitaet?.beende()
     }
 
     // MARK: Ziel ändern (nur unbestätigt)
@@ -430,16 +954,31 @@ final class HelferModell {
         }
     }
 
-    // MARK: Abmelden und Ende
+    // MARK: Ich bin raus und Ende
 
-    /// „Abmelden“ oder „Abbrechen“: vor dem Einlösen zurück zum Start, danach `POST
-    /// /api/auth/logout` und Ende mit Grund „abgemeldet“. Die Ortung hört in jedem Fall auf.
-    func abmelden() async {
-        if case .anmelden = phase {
-            anmeldung.verarbeite(.abgemeldet)
-            einladung = nil
-            return
-        }
+    /// „Abbrechen“ auf „Anmelden“: vor dem Einlösen zurück nach Zuhause (ohne Heimat zum
+    /// Einrichten).
+    func abbrechen() {
+        guard case .anmelden = phase else { return }
+        anmeldung.verarbeite(.abgemeldet)
+        einladung = nil
+        zielliste = nil
+        meldung = nil
+    }
+
+    /// „Ich bin raus“ nach der Rückfrage, oder „Abbrechen“ beim Warten: `POST
+    /// /api/devices/me/leave` (die Leitung entlässt die Kraft), dann gleich zurück nach Zuhause; die
+    /// Heimat und das Profil bleiben, die Eingaben eines geteilten Geräts fallen.
+    func raus() async {
+        rausFragen = false
+        await beende()
+        guard case .beendet = phase else { return }
+        weiter()
+    }
+
+    /// Beendet die Kopplung mit Grund „abgemeldet“; die Ortung hört in jedem Fall auf, auch ohne
+    /// Antwort des Servers.
+    private func beende() async {
         guard phase.gekoppelt else { return }
         beschaeftigt = true
         defer { beschaeftigt = false }
@@ -448,15 +987,15 @@ final class HelferModell {
         if let verbindung {
             // Erst Push abmelden, solange die Sitzung gilt.
             _ = await verbindung.meldePushAb()
-            _ = await verbindung.abmelden()
+            _ = await verbindung.raus()
         }
         anmeldung.verarbeite(.abgemeldet)
         nachWechsel(von: vorher)
     }
 
-    /// „Neu anmelden“ auf der Seite „Beendet“.
-    func neuAnmelden() {
-        anmeldung = HelferKern.Anmeldung()
+    /// „Weiter“ auf der Seite „Beendet“: zurück nach Zuhause (ohne Heimat zum Einrichten).
+    func weiter() {
+        anmeldung.verarbeite(.weiter)
         einladung = nil
         zielliste = nil
         zustand = nil
@@ -464,6 +1003,7 @@ final class HelferModell {
         verbindungsstand = .unbekannt
         gewaehltesZiel = nil
         meldung = nil
+        anmeldename = ""
         vergissAuftraege()
     }
 
@@ -572,9 +1112,10 @@ final class HelferModell {
         Task { await ladeAuftraege() }
     }
 
-    /// Tippen auf eine Mitteilung: den Auftrag öffnen und die Liste neu laden. Beim Kaltstart ist
-    /// die Phase noch `.start`; dann wartet das Tippen bis zum ersten Phasenwechsel
-    /// (`nachWechsel`), was der Kern entscheidet (`Phase.meldungstipp`).
+    /// Tippen auf eine Mitteilung: den Auftrag öffnen und die Liste neu laden. Beim Kaltstart mit
+    /// gespeicherter Kopplung ist die Phase noch `.unbestaetigt`, bis der Zustand des Servers da ist;
+    /// dann wartet das Tippen bis zum nächsten Phasenwechsel (`nachWechsel`), was der Kern
+    /// entscheidet (`Phase.meldungstipp`). Ohne Kopplung gibt es keine Aufträge.
     func meldungAngetippt(auftrag: Int64?) {
         switch phase.meldungstipp {
         case .oeffnen:
@@ -666,23 +1207,26 @@ final class HelferModell {
             verbindungsstand = .verbunden
         case .warten:
             verbindungsstand = .verbunden
-        case .wiederholen, .verwerfen, .stoppen, .ruhen:
+        case .wiederholen, .verwerfen, .stoppen, .ruhen, .ohneOrtung:
             break
         }
         let vorher = phase
         anmeldung.verarbeite(.antwort(antwort, grund: grund))
         nachWechsel(von: vorher)
-        if phase.ortet { aktivitaet?.aktualisiere(aktivitaetsstand) }
+        pruefeOrtungswunsch()
+        if anmeldung.ortet { aktivitaet?.aktualisiere(aktivitaetsstand) }
     }
 
     /// Eine Antwort außerhalb der Sendungen: 401, 403 und 404 beenden die Kopplung, ein 403 mit
-    /// `Ruhegrund` lässt sie ruhen.
+    /// `Ruhegrund` lässt sie ruhen, 403 `tracking_not_requested` nimmt nur die Ortung.
     private func reagiere(auf rueckmeldung: Rueckmeldung) {
         let antwort = rueckmeldung.antwort
-        guard antwort == .stoppen || antwort == .ruhen, phase.gekoppelt else { return }
+        guard antwort == .stoppen || antwort == .ruhen || antwort == .ohneOrtung, phase.gekoppelt
+        else { return }
         let vorher = phase
         anmeldung.verarbeite(.antwort(antwort, grund: rueckmeldung.grund))
         nachWechsel(von: vorher)
+        pruefeOrtungswunsch()
     }
 
     /// Während der Ruhe: alle `Ruhegrund.pruefabstandS` Sekunden den eigenen Zustand holen (eine
@@ -708,16 +1252,19 @@ final class HelferModell {
         let rueckmeldung = await verbindung.pausiere(false)
         guard case .ruht = phase else { return }
         switch rueckmeldung.antwort {
-        case .weiter, .warten, .ruhen, .stoppen:
+        case .weiter, .warten, .ruhen, .stoppen, .ohneOrtung:
             let vorher = phase
             anmeldung.verarbeite(.antwort(rueckmeldung.antwort, grund: rueckmeldung.grund))
             nachWechsel(von: vorher)
+            pruefeOrtungswunsch()
         case .wiederholen, .verwerfen:
             break
         }
     }
 
-    /// Eigener Zustand vom Server (Abfrage im Vordergrund und nach dem Start der App).
+    /// Eigener Zustand vom Server (Abfrage im Vordergrund und nach dem Start der App). Mit
+    /// gespeicherter Kopplung beginnt die App in `.unbestaetigt` (`startphase`); eine abgewiesene
+    /// Sitzung (401) beim Start führt also zu „Beendet“.
     func aktualisiereZustand() async {
         guard umgebung == .echt, let verbindung else { return }
         let rueckmeldung = await verbindung.zustand()
@@ -726,7 +1273,7 @@ final class HelferModell {
                 if phase.gekoppelt {
                     reagiere(auf: rueckmeldung)
                 } else {
-                    // Gespeicherte Sitzung beim Start ungültig: vergessen, auch ein wartendes Tippen.
+                    // Sitzung ohne Kopplung ungültig: vergessen, auch ein wartendes Tippen.
                     Sitzungsablage.loeschen()
                     self.verbindung = nil
                     wartenderTipp = nil
@@ -746,6 +1293,7 @@ final class HelferModell {
             _ = await verbindung.pausiere(true)
         }
         nachWechsel(von: vorher)
+        pruefeOrtungswunsch()
     }
 
     /// Wirkungen eines Phasenwechsels: Bestätigung melden, Ruhe beginnen und beenden, am Ende alles
@@ -770,7 +1318,7 @@ final class HelferModell {
         } else if ruhteVorher {
             ruhePruefung?.cancel()
             ruhePruefung = nil
-            if phase.ortet {
+            if anmeldung.ortet {
                 if imVordergrund { starteOrtung() } else { startNachRuhe = true }
             }
         }
@@ -791,6 +1339,13 @@ final class HelferModell {
         if umgebung == .echt { Pushschluessel.loeschen() }
         pushGemeldet = false
         vergissAuftraege()
+        // Ein geteiltes Gerät vergisst die Person mit dem Ende der Kopplung.
+        entwurf = Profilentwurf()
+        profilfehler = nil
+        michOrten = false
+        personOrten = false
+        rausFragen = false
+        ortungVerweigert = false
     }
 
     // MARK: Anzeige
@@ -798,6 +1353,8 @@ final class HelferModell {
     var einsatzname: String { zustand?.incident.name ?? "Einsatz" }
     var zielname: String { zustand?.target?.name ?? gewaehltesZiel?.name ?? "Ohne Ziel" }
     var servername: String { (einladung?.server ?? verbindung?.server)?.host() ?? "" }
+    /// Host der Heimat für den Kopf von Zuhause.
+    var heimatname: String { heimat?.host() ?? "" }
 
     private var aktivitaetsstand: OrtungAttribute.ContentState {
         OrtungAttribute.ContentState(
@@ -814,25 +1371,68 @@ final class HelferModell {
 
     // MARK: Testzustand
 
-    private func zeige(_ testzustand: Testzustand) {
+    /// Seiten mit Beispieldaten für die Bildschirmbilder (`Testzustand` im Kern): ohne Netz und
+    /// ohne Ablage.
+    private func zeige(_ testzustand: HelferKern.Testzustand) {
         let einladung = Beispiel.einladung
-        anzeigename = "Max M., San-Trupp 2"
+        heimat = Beispiel.heimat
+        orgName = "DRK Musterstadt"
+        profil = Beispiel.profil
         switch testzustand {
-        case .start:
-            return
+        case .willkommen:
+            heimat = nil
+            profil = nil
+        case .heimat:
+            heimat = nil
+            profil = nil
+            anmeldung.verarbeite(.eingerichtet(.eigen))
+        case .profil:
+            profil = nil
+            anmeldung.verarbeite(.eingerichtet(.eigen))
+            anmeldung.verarbeite(.heimatGesetzt(profilNoetig: true))
+            freischaltung = .beantragt
+            beantragtAm = Beispiel.beantragtAm
+            katalog = Beispiel.katalog
+            // Die Seite liest ihre Felder aus dem Profil; Beispielwerte wie im Seitenentwurf.
+            profil = Beispiel.profil
+        case .zuhauseWartet:
+            anmeldung = HelferKern.Anmeldung(phase: .zuhause)
+            freischaltung = .beantragt
+            beantragtAm = Beispiel.beantragtAm
+        case .zuhause, .zuhauseLeer, .dabei, .dabeiGeteilt:
+            anmeldung = HelferKern.Anmeldung(phase: .zuhause)
+            freischaltung = .freigeschaltet
+            katalog = Beispiel.katalog
+            einsaetze = testzustand == .zuhauseLeer ? [] : Beispiel.einsaetze()
+            einsaetzeStand = Date()
+            if testzustand == .dabeiGeteilt {
+                nutzung = .geteilt
+                profil = nil
+            }
+            if testzustand == .dabei || testzustand == .dabeiGeteilt,
+                let erster = einsaetze.first
+            {
+                anmeldung.verarbeite(.dabeiGewaehlt(einsatzId: erster.id))
+                dabeiZiele = Beispiel.dabeiZiele
+            }
         case .anmelden:
+            anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             anmeldung.verarbeite(.gescannt(einladung))
             self.einladung = einladung
             zielliste = Beispiel.zielliste
             gewaehltesZiel = Beispiel.zielliste.targets.first
-        case .wartet, .angemeldet, .pausiert, .ruht, .beendet, .auftraege, .mitteilungenAus,
-            .auftragOffen, .auftragAngenommen, .auftragAblehnen, .auftragErledigen,
-            .auftragAbgelehnt, .auftragErledigt, .auftragAufgehoben, .schrittFehler:
+            michOrten = true
+        case .wartet, .angemeldet, .raus, .pausiert, .ruht, .beendet, .auftraege,
+            .mitteilungenAus, .auftragOffen, .auftragAngenommen, .auftragAblehnen,
+            .auftragErledigen, .auftragAbgelehnt, .auftragErledigt, .auftragAufgehoben,
+            .schrittFehler:
+            anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             anmeldung.verarbeite(.gescannt(einladung))
             self.einladung = einladung
             zielliste = Beispiel.zielliste
             gewaehltesZiel = Beispiel.zielliste.targets.first
-            anmeldung.verarbeite(.eingeloest)
+            anmeldung.verarbeite(.eingeloest())
+            anmeldename = Beispiel.profil.name
             zustand = Beispiel.zustand(state: "unbestaetigt")
             ortungLaeuft = true
             if testzustand == .wartet { return }
@@ -840,6 +1440,7 @@ final class HelferModell {
             zustand = Beispiel.zustand(state: "aktiv")
             letzteSendung = Date().addingTimeInterval(-12)
             verbindungsstand = .verbunden
+            if testzustand == .raus { rausFragen = true }
             if testzustand == .pausiert {
                 anmeldung.verarbeite(.pausiert)
                 ortungLaeuft = false
@@ -859,7 +1460,7 @@ final class HelferModell {
         }
     }
 
-    private func zeigeAuftraege(_ testzustand: Testzustand) {
+    private func zeigeAuftraege(_ testzustand: HelferKern.Testzustand) {
         func oeffne(_ id: Int64) {
             uebernimm(Beispiel.auftraege)
             geoeffneterAuftrag = id
@@ -893,15 +1494,62 @@ final class HelferModell {
             if let zeile = auftrag(Beispiel.offenerAuftrag)?.recipients.first {
                 schrittfehler[zeile.id] = AuftragAnzeige.schrittFehlgeschlagen
             }
-        case .start, .anmelden, .wartet, .angemeldet, .pausiert, .ruht, .beendet:
+        default:
             break
         }
     }
 }
 
-/// Beispieldaten für Tests und Bildschirmbilder.
+/// Beispieldaten für Tests und Bildschirmbilder (Übungslagen, keine echten Personen oder Orte).
 enum Beispiel {
     static let einladung = HelferZiel(server: URL(string: "https://elw.local:8443/")!, code: "AB12CD34")
+
+    static let heimat = URL(string: "https://hub.musterstadt.example/")!
+
+    static let profil = Profil(
+        name: "Max Mustermann", qualifikationen: ["Sanitätshelfer/in", "Betreuungshelfer/in"],
+        telefon: "0151 2345678")
+
+    static let katalog = [
+        Qualifikation(id: 1, label: "Sanitätshelfer/in"),
+        Qualifikation(id: 2, label: "Betreuungshelfer/in"),
+        Qualifikation(id: 3, label: "Rettungssanitäter/in"),
+        Qualifikation(id: 4, label: "Führerschein C1"),
+    ]
+
+    /// 04.12. 09:42 Ortszeit wie im Seitenentwurf; das Datum ist für das Bild egal.
+    static var beantragtAm: Date { Date().addingTimeInterval(-3 * 3600) }
+
+    /// Zeit des Servers (UTC, `yyyy-MM-dd HH:mm:ss`) `sekunden` vor jetzt.
+    static func serverzeit(vor sekunden: TimeInterval) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "UTC")
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return format.string(from: Date().addingTimeInterval(-sekunden))
+    }
+
+    /// Drei Karten wie im Seitenentwurf: führendes ELW nicht erreichbar, eigener Einsatz, Spiegel
+    /// ohne Vermittlung („Nur vor Ort per QR“).
+    static func einsaetze() -> [HeimatEinsatz] {
+        [
+            HeimatEinsatz(
+                id: 1, keyword: "ÜBUNG – Starkregen Musterstadt", location: "Musterstadt, Innenstadt",
+                startedAt: serverzeit(vor: 2 * 3600), ledBy: "ELW 1", relayed: true, reachable: false,
+                relaySupported: true),
+            HeimatEinsatz(
+                id: 2, keyword: "Sanitätsdienst Stadtfest", location: "Marktplatz Musterstadt",
+                startedAt: serverzeit(vor: 45 * 60), ledBy: "Hub Musterstadt", relayed: false,
+                reachable: true, relaySupported: true),
+            HeimatEinsatz(
+                id: 3, keyword: "Betreuung Notunterkunft Schule Nord", location: "Musterstadt-Nord",
+                startedAt: serverzeit(vor: 26 * 3600), ledBy: "ELW 2", relayed: true, reachable: true,
+                relaySupported: false),
+        ]
+    }
+
+    static let dabeiZiele = Zielliste(
+        targets: zielliste.targets, trackingAllowed: true, personTrackingAllowed: true)
 
     static let zielliste = Zielliste(
         targets: [
@@ -915,7 +1563,7 @@ enum Beispiel {
                 kind: "unit", id: 3, name: "Betreuungsgruppe", callSign: nil,
                 signFunction: "Betreuung", signOrganization: "DRK"),
         ],
-        personTrackingAllowed: true)
+        trackingAllowed: true, personTrackingAllowed: true)
 
     static func zustand(state: String) -> Zustand {
         Zustand(
@@ -923,7 +1571,7 @@ enum Beispiel {
             incident: .init(id: 42, name: "Stadtfest Musterstadt"),
             target: .init(kind: "unit", id: 1, name: "San-Trupp 2"),
             person: state == "aktiv" ? .init(id: 5, name: "Max Mustermann") : nil,
-            isTracker: true, paused: false,
+            isTracker: true, trackingRequested: true, paused: false,
             expiresAt: "2026-11-25 22:00:00", serverTime: "2026-11-25 14:00:00")
     }
 

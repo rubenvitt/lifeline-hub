@@ -23,17 +23,16 @@ object HelferLink {
 
     /** Pfad des QR-Codes auf dem Server (`/koppeln` gehört der Geräte-Kopplung). */
     const val PFAD = "/helfer"
+
+    /** Pfad des Org-QR (`https://<heimat>/helfer-org#CODE`, ADR-0153; [deuteOrgLink]). */
+    const val ORG_PFAD = "/helfer-org"
 }
 
-/**
- * Liest QR-Inhalt oder Deeplink einer Helfer-Einladung; `null` für alles andere (gemeinsame Fälle
- * `src-tauri/faelle/helfer.json`, Abschnitt `deute`).
- *
- * Die Serveradresse prüft [ServerAdresse.parse] wie in `adresse.json`: nur `https`, keine
- * Zugangsdaten, kein gesperrter Port. Eine `http`-Adresse gilt nie, auch nicht für `localhost`
- * oder `*.local`. Der Server im Deeplink muss eine Herkunft ohne Pfad und Abfrage sein.
- */
-fun deuteHelferLink(text: String): HelferZiel? {
+/** Teile eines Links `<schema>://<autoritaet><pfad>?<abfrage>#<code>`; Schema klein, Code nicht leer. */
+internal class LinkParts(val schema: String, val autoritaet: String, val pfad: String, val abfrage: String?, val code: String)
+
+/** Zerlegt QR-Inhalt oder Deeplink (Leerraum am Rand getrimmt); `null` ohne `://` oder ohne Code im Fragment. */
+internal fun parseLink(text: String): LinkParts? {
     val eingabe = text.trim { it.isWhitespace() }
     val schemaEnde = eingabe.indexOf(':')
     if (schemaEnde <= 0) return null
@@ -46,12 +45,29 @@ fun deuteHelferLink(text: String): HelferZiel? {
     if (code.isEmpty()) return null
     val vorFragment = ohneSchema.substring(2, fragmentAt)
     val autoritaetEnde = vorFragment.indexOfFirst { it == '/' || it == '?' }.let { if (it < 0) vorFragment.length else it }
-    val autoritaet = vorFragment.substring(0, autoritaetEnde)
     val rest = vorFragment.substring(autoritaetEnde)
-    val pfad = rest.substringBefore('?')
-    val abfrage = if ('?' in rest) rest.substringAfter('?') else null
+    return LinkParts(
+        schema = schema,
+        autoritaet = vorFragment.substring(0, autoritaetEnde),
+        pfad = rest.substringBefore('?'),
+        abfrage = if ('?' in rest) rest.substringAfter('?') else null,
+        code = code,
+    )
+}
 
-    val server = when (schema) {
+/**
+ * Liest QR-Inhalt oder Deeplink einer Helfer-Einladung; `null` für alles andere (gemeinsame Fälle
+ * `src-tauri/faelle/helfer.json`, Abschnitt `deute`).
+ *
+ * Die Serveradresse prüft [ServerAdresse.parse] wie in `adresse.json`: nur `https`, keine
+ * Zugangsdaten, kein gesperrter Port. Eine `http`-Adresse gilt nie, auch nicht für `localhost`
+ * oder `*.local`. Der Server im Deeplink muss eine Herkunft ohne Pfad und Abfrage sein.
+ */
+fun deuteHelferLink(text: String): HelferZiel? {
+    val link = parseLink(text) ?: return null
+    val autoritaet = link.autoritaet
+    val pfad = link.pfad
+    val server = when (link.schema) {
         "https" -> {
             if (pfad != HelferLink.PFAD && pfad != HelferLink.PFAD + "/") return null
             herkunft("https://$autoritaet")
@@ -59,7 +75,7 @@ fun deuteHelferLink(text: String): HelferZiel? {
         HelferLink.SCHEMA -> {
             if (!autoritaet.equals(HelferLink.BEFEHL, ignoreCase = true)) return null
             if (pfad != "" && pfad != "/") return null
-            val ziel = abfrage?.split('&')
+            val ziel = link.abfrage?.split('&')
                 ?.map { it.substringBefore('=') to if ('=' in it) it.substringAfter('=') else null }
                 ?.firstOrNull { (name, _) -> prozentDekodiert(name) == "server" }
                 ?.second
@@ -71,7 +87,7 @@ fun deuteHelferLink(text: String): HelferZiel? {
         }
         else -> return null
     } ?: return null
-    return HelferZiel(server, code.uppercase())
+    return HelferZiel(server, link.code.uppercase())
 }
 
 private fun adresse(text: String): ServerAdresse? =
@@ -82,7 +98,7 @@ private fun adresse(text: String): ServerAdresse? =
     }
 
 /** Herkunft (`https://host[:port]/`) einer Adresse, geprüft wie in `adresse.json`. */
-private fun herkunft(text: String): ServerAdresse? {
+internal fun herkunft(text: String): ServerAdresse? {
     val adresse = adresse(text) ?: return null
     // Normalform `https://<host>[:<port>]<pfad>…`: die Herkunft endet vor dem ersten `/` nach dem Schema.
     val nachSchema = adresse.text.removePrefix("https://")

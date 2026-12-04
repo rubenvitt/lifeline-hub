@@ -633,6 +633,72 @@ mod tests {
         assert!(check_profil(eingabe("Max", &[], Some(&"1".repeat(30)))).is_ok());
     }
 
+    /// Erstes Feld, das eine abgewiesene Prüfung nennt, als Wire-Name der gemeinsamen Fälle.
+    fn abgewiesenes_feld(text: &str) -> &'static str {
+        if text.starts_with("Der Name") {
+            "name"
+        } else if text.contains("Qualifikation") {
+            "qualifications"
+        } else if text.starts_with("Die Telefonnummer") {
+            "phone"
+        } else {
+            panic!("unbekannter Prüftext: {text}")
+        }
+    }
+
+    /// Gegenprobe der gemeinsamen Fälle `src-tauri/faelle/helfer-profil.json`: die Kerne der
+    /// Helfer-App (`android/helferkern`, `ios/HelferKern`) prüfen das Profil vor dem Senden und
+    /// müssen für jeden Fall dasselbe ergeben wie [`check_profil`].
+    #[test]
+    fn profilfaelle_wie_die_apps() {
+        #[derive(Deserialize)]
+        struct Datei {
+            faelle: Vec<Fall>,
+        }
+        #[derive(Deserialize)]
+        struct Fall {
+            name: String,
+            eingabe: ProfilEingabe,
+            ergebnis: Option<Erwartet>,
+            feld: Option<String>,
+        }
+        #[derive(Deserialize, Debug, PartialEq)]
+        struct Erwartet {
+            name: String,
+            qualifications: Vec<String>,
+            phone: Option<String>,
+        }
+
+        let datei: Datei =
+            serde_json::from_str(include_str!("../../src-tauri/faelle/helfer-profil.json"))
+                .expect("helfer-profil.json ist lesbar");
+        assert!(datei.faelle.len() >= 30);
+        for fall in datei.faelle {
+            match (check_profil(fall.eingabe), fall.ergebnis) {
+                (Ok(p), Some(erwartet)) => {
+                    let geprueft = Erwartet {
+                        name: p.name,
+                        qualifications: qualifikationen_liste(p.qualifikationen.as_deref()),
+                        phone: p.telefon,
+                    };
+                    assert_eq!(geprueft, erwartet, "{}", fall.name);
+                    assert_eq!(fall.feld, None, "{}", fall.name);
+                }
+                (Err(AppError::Validation(text)), None) => {
+                    assert_eq!(
+                        Some(abgewiesenes_feld(&text)),
+                        fall.feld.as_deref(),
+                        "{}: {text}",
+                        fall.name
+                    );
+                }
+                (geprueft, erwartet) => {
+                    panic!("{}: geprüft {geprueft:?}, erwartet {erwartet:?}", fall.name)
+                }
+            }
+        }
+    }
+
     #[test]
     fn ortungswunsch_gegen_die_freigabe_der_org() {
         let aus = OrtungFreigabe {

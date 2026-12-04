@@ -33,8 +33,11 @@ wire_enum! {
 
 /// SQL-Bedingung „Benutzer `b` ist kein Gerätekonto“, für jede Liste und Auswahl von Personen
 /// (design.md D1). Erwartet den Alias `b` für `benutzer`.
+///
+/// Auch das Konto eines Helfergeräts (`helfer_geraet.konto_id`, LLH-2444) ist ein Gerätekonto.
 pub const OHNE_GERAETEKONTEN: &str =
-    "NOT EXISTS (SELECT 1 FROM geraet_kopplung gk WHERE gk.benutzer_id = b.id)";
+    "NOT EXISTS (SELECT 1 FROM geraet_kopplung gk WHERE gk.benutzer_id = b.id) \
+     AND NOT EXISTS (SELECT 1 FROM helfer_geraet hg WHERE hg.konto_id = b.id)";
 
 /// Zustand einer Kopplung, aus Sicht der Einsatzleitung.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -204,7 +207,7 @@ pub fn anzeigename(stelle: Option<&str>, bezeichnung: &str) -> String {
 }
 
 /// Legt das Gerätekonto einer Kopplung an: ohne Rolle, ohne Passwortweg.
-async fn geraetekonto_anlegen(
+pub(crate) async fn geraetekonto_anlegen(
     conn: &mut SqliteConnection,
     org_id: i64,
     anzeigename: &str,
@@ -1027,14 +1030,15 @@ pub async fn kontext_wenn_gueltig(
     }))
 }
 
-/// Ob der Benutzer ein Gerätekonto ist.
+/// Ob der Benutzer ein Gerätekonto ist: das einer Kopplung oder eines Helfergeräts (LLH-2444).
 pub async fn ist_geraetekonto(pool: &SqlitePool, benutzer_id: i64) -> Result<bool, AppError> {
-    Ok(
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM geraet_kopplung WHERE benutzer_id = ?)")
-            .bind(benutzer_id)
-            .fetch_one(pool)
-            .await?,
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM geraet_kopplung WHERE benutzer_id = ?1) \
+             OR EXISTS (SELECT 1 FROM helfer_geraet WHERE konto_id = ?1)",
     )
+    .bind(benutzer_id)
+    .fetch_one(pool)
+    .await?)
 }
 
 /// Prüft ein gewünschtes Ende gegen [`HOECHSTENS_STUNDEN`] ab jetzt. Erwartet die normalisierte

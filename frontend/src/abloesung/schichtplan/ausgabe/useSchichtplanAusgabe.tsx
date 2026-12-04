@@ -9,6 +9,8 @@ import { druckansichtNebenweg } from '../../../components/druck/useDruckNebenweg
 import { SpeicherFehler } from '../../../components/SpeicherHinweis';
 import { MODUL_PERSONAL_GESPERRT } from '../../../components/nurAnsicht';
 import { mappeDateiname } from './mappeDateiname';
+import type { Schreibweise } from '../../../anzeige/schreibweise';
+import { schreibweiseVarianten } from '../../../components/schreibweiseVarianten';
 
 /** Die Ausgabewege eines Plans für den Kopf, dazu der Fehler der Mappe für die Ansicht. */
 export interface AusgabeWege {
@@ -23,7 +25,8 @@ interface AusgabeProps {
   druckPfad: string;
   /** Eindeutig je Plan (`einsatz-5`, `planung-3`): Laden und Fehler gelten nur für diesen. */
   schluessel: string;
-  ladeMappe: () => Promise<Blob>;
+  /** Lädt die Mappe in der gewählten Schreibweise der Zeiten (LLH-2435). */
+  ladeMappe: (schreibweise: Schreibweise) => Promise<Blob>;
   dateiname: () => string;
   /** Ohne Freigabe des Moduls Personal ist „Excel“ gesperrt und nennt den Grund; `undefined`:
    *  gesperrt, solange die Freigaben laden, noch ohne Grund. */
@@ -36,7 +39,8 @@ interface AusgabeProps {
  * „Weitere“. „Druckansicht“ ist ein Link in Knopfgestalt (Strg/⌘+Klick öffnet einen Tab). „Excel“
  * lädt die Mappe vom Server und bietet sie als Datei an (`apiDatei` + `speichereDatei`, kein
  * Download-Anker); gesperrt nennt das `label` den Grund (LFH-1079), ein Fehler steht an der Ansicht,
- * nicht im Toast, und verschwindet beim nächsten Versuch.
+ * nicht im Toast, und verschwindet beim nächsten Versuch. Ein Klick auf „Excel“ nimmt die
+ * Schreibweise des Einsatzes, der Winkel daneben „Taktisch“ oder „Datum und Uhrzeit“ (LLH-2435).
  */
 export function useAusgabeNebenwege({
   druckPfad,
@@ -47,20 +51,22 @@ export function useAusgabeNebenwege({
 }: AusgabeProps): AusgabeWege {
   const navigate = useNavigate();
   // `networkMode: 'always'` wie `useCsvExport`: ohne Netz sofort scheitern statt still warten.
-  // Die Variable ist der Schlüssel des Plans, für den geladen wird.
-  const mappe = useMutation<void, Error, string>({
+  // Die Variable nennt den Plan, für den geladen wird, und die Schreibweise.
+  const mappe = useMutation<void, Error, { schluessel: string; schreibweise: Schreibweise }>({
     networkMode: 'always',
-    mutationFn: async () => {
-      const datei = await ladeMappe();
+    mutationFn: async ({ schreibweise }) => {
+      const datei = await ladeMappe(schreibweise);
       speichereDatei(datei, dateiname());
     },
   });
-  const fuerDiesen = mappe.variables === schluessel;
+  const fuerDiesen = mappe.variables?.schluessel === schluessel;
+  const laden = (schreibweise: Schreibweise) => mappe.mutate({ schluessel, schreibweise });
   const excel: Nebenweg = {
     key: 'excel',
     label: personalFrei === false ? `Excel (${MODUL_PERSONAL_GESPERRT})` : 'Excel',
     laeuft: fuerDiesen && mappe.isPending,
-    onWahl: () => mappe.mutate(schluessel),
+    onWahl: () => laden('einsatz'),
+    varianten: schreibweiseVarianten('der Excel-Mappe', laden),
     ...(personalFrei !== true ? { gesperrt: true as const } : {}),
   };
   return {
@@ -91,7 +97,7 @@ export function useSchichtplanAusgabe({
   return useAusgabeNebenwege({
     druckPfad: schichtplanDruckPfad(einsatzId),
     schluessel: `einsatz-${einsatzId}`,
-    ladeMappe: () => loadSchichtplanMappe(einsatzId),
+    ladeMappe: (schreibweise) => loadSchichtplanMappe(einsatzId, schreibweise),
     dateiname: () => mappeDateiname(einsatzBezeichnung(), `einsatz-${einsatzId}`),
     personalFrei,
   });

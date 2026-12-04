@@ -31,11 +31,11 @@ class AngemeldetSeiteTest {
     }
 
     @Test
-    fun `in der Ruhe stehen Titel und Grund und nur Abmelden`() {
+    fun `in der Ruhe stehen Titel und Grund und nur Ich bin raus`() {
         zeige(Testzustand.RUHT)
         compose.onNodeWithText(Ruhegrund.TITEL, useUnmergedTree = true).assertExists()
         compose.onNodeWithText(Ruhegrund.KEINE_ROLLE.text, useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("abmelden").assertExists()
+        compose.onNodeWithTag("raus").assertExists()
         compose.onNodeWithTag("pausieren").assertDoesNotExist()
         compose.onNodeWithTag("fortsetzen").assertDoesNotExist()
     }

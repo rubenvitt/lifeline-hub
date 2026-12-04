@@ -2444,6 +2444,7 @@ export interface components {
             client_id: string;
             /** @description Die Kanaladressen, an die gesendet wird (1 bis 20, jede höchstens einmal). */
             recipients: components["schemas"]["RecipientBody"][];
+            time_notation?: components["schemas"]["Zeitdarstellung"] | null;
         };
         /** @description Fehler oder Hinweis beim Lesen; `art` und `zeile` nur, wenn es sie gibt. */
         DateiMeldung: {
@@ -9111,6 +9112,10 @@ export interface components {
             gesichtet_at: string;
             /** Format: int64 */
             gesichtet_von: number;
+            /** @description `helfer_app`, wenn die Sichtung aus einer Sendung der Helfer-App stammt (LLH-2444). */
+            herkunft?: string | null;
+            /** @description Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444). */
+            herkunft_name?: string | null;
             /** Format: int64 */
             id: number;
             kategorie: components["schemas"]["Sichtungskategorie"];

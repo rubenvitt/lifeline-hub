@@ -23,6 +23,7 @@ pub mod geraet;
 pub mod pager;
 pub mod position;
 pub mod push;
+pub mod sichtung;
 pub mod status_folgt;
 pub mod vermittlung;
 

@@ -11,6 +11,7 @@ import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { useKoordinatenSystemOverride } from './koordinatenSystemStore';
 import { useZeitdarstellungGeraet } from './zeitDarstellungStore';
 import { useDruckModus } from '../components/druck/useDruckModus';
+import { useDruckSchreibweiseEinmalig } from '../components/druck/druckSchreibweise';
 import { uhrzeit, wirksameZeitdarstellung, zeitKurz, zeitpunkt } from './zeitDarstellung';
 import type { Zeitdarstellung, Zeitstelle } from '../api/types';
 import { serverText } from './serverText';
@@ -119,6 +120,8 @@ export function EinsatzAnzeigeProvider({
   // `useDruckModus` rendert per `flushSync` vor dem Einfrieren des Druckbilds.
   const zeitGeraet = useZeitdarstellungGeraet();
   const druckt = useDruckModus();
+  // Im Druck an Ort und Stelle die am Knopf gewählte Schreibweise (LLH-2435), sonst die des Einsatzes.
+  const druckWahl = useDruckSchreibweiseEinmalig();
   // Umgebender Provider (z. B. `OrgAnzeigeProvider` über der Archivakte): greift, wenn die
   // Einsatz-Einstellungen nicht lesbar sind (LFH-692, Spec `zeiteingabe`, „Zone außerhalb eines
   // Einsatzes“). Ohne umgebenden Provider sind das die Defaults — Alt-Verhalten.
@@ -131,13 +134,15 @@ export function EinsatzAnzeigeProvider({
     // Backend-Resolver `effektive_*`.
     const konventionen: AnzeigeKonventionen = {
       zeitzone: data?.zeitzone ?? data?.org_defaults?.zeitzone ?? aussen.zeitzone ?? null,
-      zeitdarstellung: wirksameZeitdarstellung({
-        geraet: zeitGeraet,
-        einsatz: data?.zeitdarstellung,
-        // Der umgebende Provider rechnet selbst schon Gerät und Druck ein.
-        org: data?.org_defaults?.zeitdarstellung ?? aussen.zeitdarstellung,
-        druck: druckt,
-      }),
+      zeitdarstellung:
+        (druckt ? druckWahl : null) ??
+        wirksameZeitdarstellung({
+          geraet: zeitGeraet,
+          einsatz: data?.zeitdarstellung,
+          // Der umgebende Provider rechnet selbst schon Gerät und Druck ein.
+          org: data?.org_defaults?.zeitdarstellung ?? aussen.zeitdarstellung,
+          druck: druckt,
+        }),
       einheiten: data?.einheiten ?? data?.org_defaults?.einheiten ?? aussen.einheiten ?? null,
       // Der app-weite Anwender-Override (localStorage) sticht zusätzlich alles.
       koordinatenformat: effektivesKoordinatenformat(
@@ -169,8 +174,47 @@ export function EinsatzAnzeigeProvider({
     override,
     zeitGeraet,
     druckt,
+    druckWahl,
   ]);
 
+  return (
+    <AnzeigeKonventionenContext.Provider value={wert}>
+      {children}
+    </AnzeigeKonventionenContext.Provider>
+  );
+}
+
+/**
+ * Zeiten in der Schreibweise eines Ausdrucks (LLH-2435): die Konventionen des umgebenden Providers
+ * OHNE Gerät, die Darstellung nach `zeitdarstellung` (`undefined` = die des Einsatzes). Was hier
+ * hinein rendert, zeigt am Bildschirm schon, was aufs Papier kommt.
+ *
+ * `nurImDruck`: für Blätter, die am Bildschirm Arbeitsfläche sind (Lagebericht, Funkplan …).
+ * Dort gilt am Schirm weiter die Wahl am Gerät, erst im Druck (`useDruckModus`) die Schreibweise.
+ */
+export function DruckKonventionen({
+  zeitdarstellung,
+  nurImDruck = false,
+  children,
+}: {
+  zeitdarstellung?: Zeitdarstellung;
+  nurImDruck?: boolean;
+  children: ReactNode;
+}) {
+  const umgebend = useContext(AnzeigeKonventionenContext);
+  const druckt = useDruckModus();
+  const greift = !nurImDruck || druckt;
+  const wert = useMemo<AnzeigeKonventionenHook>(() => {
+    if (!greift) return umgebend;
+    const ohneGeraet = umgebend.konventionenOhneGeraet;
+    return bindeFormatter(
+      {
+        ...ohneGeraet,
+        zeitdarstellung: zeitdarstellung ?? ohneGeraet.zeitdarstellung,
+      },
+      ohneGeraet,
+    );
+  }, [greift, umgebend, zeitdarstellung]);
   return (
     <AnzeigeKonventionenContext.Provider value={wert}>
       {children}
@@ -193,15 +237,18 @@ export function OrgAnzeigeProvider({ children }: { children: ReactNode }) {
   const override = useKoordinatenSystemOverride();
   const zeitGeraet = useZeitdarstellungGeraet();
   const druckt = useDruckModus();
+  const druckWahl = useDruckSchreibweiseEinmalig();
 
   const wert = useMemo<AnzeigeKonventionenHook>(() => {
     const konventionen: AnzeigeKonventionen = {
       zeitzone: data?.zeitzone ?? null,
-      zeitdarstellung: wirksameZeitdarstellung({
-        geraet: zeitGeraet,
-        org: data?.zeitdarstellung,
-        druck: druckt,
-      }),
+      zeitdarstellung:
+        (druckt ? druckWahl : null) ??
+        wirksameZeitdarstellung({
+          geraet: zeitGeraet,
+          org: data?.zeitdarstellung,
+          druck: druckt,
+        }),
       einheiten: data?.einheiten ?? null,
       koordinatenformat: effektivesKoordinatenformat(override, null, data?.koordinatenformat),
     };
@@ -217,6 +264,7 @@ export function OrgAnzeigeProvider({ children }: { children: ReactNode }) {
     override,
     zeitGeraet,
     druckt,
+    druckWahl,
   ]);
 
   return (

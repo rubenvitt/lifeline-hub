@@ -2,13 +2,12 @@ import HelferKern
 import SwiftUI
 
 /// Bildschirm 4 „Angemeldet“ (Spec „Bildschirme“): große Anzeige „Ortung an“ mit Ziel, Alter der
-/// letzten Sendung und Verbindungszustand, „Pausieren“/„Fortsetzen“, „Abmelden“. In der Ruhe
-/// (`Phase.ruht`) „Angemeldet – Ortung ruht“ mit dem Grund und nur „Abmelden“. Unter der
-/// Ortungsanzeige in jeder dieser Phasen der Bereich „Aufträge“ (ADR-0111).
+/// letzten Sendung und Verbindungszustand, „Pausieren“/„Fortsetzen“, „Ich bin raus“. In der Ruhe
+/// (`Phase.ruht`) „Angemeldet – Ortung ruht“ mit dem Grund und nur „Ich bin raus“; ohne „Mich orten
+/// lassen“ nur „Angemeldet“, ohne Ortung und ohne Pausieren. Unter der Anzeige in jeder dieser
+/// Phasen der Bereich „Aufträge“ (ADR-0111).
 struct AngemeldetSeite: View {
     @Bindable var modell: HelferModell
-    @State private var abmeldenFragen = false
-
     private var pausiert: Bool { modell.phase == .pausiert }
 
     private var ruhegrund: Ruhegrund? {
@@ -24,26 +23,34 @@ struct AngemeldetSeite: View {
                     augenbraue: modell.einsatzname, zustand: Ruhegrund.titel,
                     erklaerung: ruhegrund.text,
                     farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche, pulsiert: false)
+            } else if !modell.anmeldung.ortungGewuenscht {
+                Zustandsbuehne(
+                    augenbraue: modell.einsatzname, zustand: Anzeige.angemeldet,
+                    erklaerung: Anzeige.angemeldetText,
+                    farbe: Farbe.normal, flaeche: Farbe.normalFlaeche, pulsiert: false)
             } else if pausiert {
                 Zustandsbuehne(
-                    augenbraue: modell.einsatzname, zustand: "Ortung pausiert",
-                    erklaerung: "Die Einsatzleitung sieht „pausiert“. Deine Position geht erst nach „Fortsetzen“ wieder raus.",
+                    augenbraue: modell.einsatzname, zustand: Anzeige.ortungPausiert,
+                    erklaerung: Anzeige.ortungPausiertText,
                     farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche, pulsiert: false)
             } else {
                 Zustandsbuehne(
-                    augenbraue: modell.einsatzname, zustand: "Ortung an",
-                    erklaerung: "Deine Position geht an die Einsatzleitung, auch bei gesperrtem Bildschirm.",
+                    augenbraue: modell.einsatzname, zustand: Anzeige.ortungAn,
+                    erklaerung: Anzeige.ortungAnText,
                     farbe: Farbe.normal, flaeche: Farbe.normalFlaeche,
                     pulsiert: modell.ortungLaeuft)
             }
             AuftraegeBereich(modell: modell)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                Wertzeile(bezeichnung: "Ziel", wert: modell.zielname, symbol: "scope")
+                Wertzeile(bezeichnung: Anzeige.ziel, wert: modell.zielname, symbol: "scope")
+                if !modell.anmeldename.isEmpty {
+                    Wertzeile(bezeichnung: Anzeige.name, wert: modell.anmeldename, symbol: "person")
+                }
                 if let person = modell.zustand?.person {
-                    Wertzeile(bezeichnung: "Als Person", wert: person.name, symbol: "person.fill")
+                    Wertzeile(bezeichnung: Anzeige.alsPerson, wert: person.name, symbol: "person.fill")
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Label("Letzte Sendung", systemImage: "clock")
+                    Label(Anzeige.letzteSendung, systemImage: "clock")
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                     Spacer(minLength: LifelineAbstand.abstandKomfortabelSm)
@@ -56,7 +63,7 @@ struct AngemeldetSeite: View {
                 verbindung
                 if let ablauf = modell.zustand?.ablauf {
                     Wertzeile(
-                        bezeichnung: "Angemeldet bis",
+                        bezeichnung: Anzeige.angemeldetBis,
                         wert: ablauf.formatted(date: .omitted, time: .shortened), symbol: "hourglass")
                 }
             }
@@ -66,13 +73,13 @@ struct AngemeldetSeite: View {
                 Hinweis(text: meldung)
             }
             VStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
-                if ruhegrund != nil {
-                    // In der Ruhe gibt es nichts zu pausieren; die App prüft selbst.
+                if ruhegrund != nil || !modell.anmeldung.ortungGewuenscht {
+                    // In der Ruhe oder ohne Ortung gibt es nichts zu pausieren.
                 } else if pausiert {
                     Button {
                         Task { await modell.fortsetzen() }
                     } label: {
-                        Label("Fortsetzen", systemImage: "play.fill")
+                        Label(Anzeige.fortsetzen, systemImage: "play.fill")
                     }
                     .buttonStyle(Hauptknopfstil(rolle: .normal))
                     .disabled(modell.beschaeftigt)
@@ -81,23 +88,24 @@ struct AngemeldetSeite: View {
                     Button {
                         Task { await modell.pausieren() }
                     } label: {
-                        Label("Pausieren", systemImage: "pause.fill")
+                        Label(Anzeige.pausieren, systemImage: "pause.fill")
                     }
                     .buttonStyle(Hauptknopfstil(rolle: .neutral))
                     .disabled(modell.beschaeftigt)
                     .accessibilityIdentifier("pausieren")
                 }
-                Button("Abmelden", role: .destructive) { abmeldenFragen = true }
+                Button(Anzeige.ichBinRaus, role: .destructive) { modell.rausFragen = true }
                     .buttonStyle(Nebenknopfstil(farbe: Farbe.alarmText))
-                    .accessibilityIdentifier("abmelden")
+                    .disabled(modell.beschaeftigt)
+                    .accessibilityIdentifier("raus")
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pausiert)
-        .confirmationDialog("Abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
-            Button("Abmelden", role: .destructive) { Task { await modell.abmelden() } }
-            Button("Weiter orten", role: .cancel) {}
+        .alert(Anzeige.rausFrage, isPresented: $modell.rausFragen) {
+            Button(Anzeige.ichBinRaus, role: .destructive) { Task { await modell.raus() } }
+            Button(Anzeige.weiterDabei, role: .cancel) {}
         } message: {
-            Text("Die Ortung endet. Für eine neue Anmeldung brauchst du wieder den QR-Code.")
+            Text(Anzeige.rausText)
         }
     }
 
@@ -105,16 +113,16 @@ struct AngemeldetSeite: View {
     private var verbindung: some View {
         switch modell.verbindungsstand {
         case .unbekannt:
-            Wertzeile(bezeichnung: "Verbindung", wert: "wird geprüft", symbol: "antenna.radiowaves.left.and.right")
+            Wertzeile(bezeichnung: Anzeige.verbindung, wert: Anzeige.verbindungPruefen, symbol: "antenna.radiowaves.left.and.right")
         case .verbunden:
-            Wertzeile(bezeichnung: "Verbindung", wert: "verbunden", symbol: "antenna.radiowaves.left.and.right")
+            Wertzeile(bezeichnung: Anzeige.verbindung, wert: Anzeige.verbunden, symbol: "antenna.radiowaves.left.and.right")
         case .wiederholt(let naechster):
             HStack(alignment: .firstTextBaseline) {
-                Label("Verbindung", systemImage: "wifi.slash")
+                Label(Anzeige.verbindung, systemImage: "wifi.slash")
                     .schrift(Stil.klein, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.achtungText)
                 Spacer(minLength: LifelineAbstand.abstandKomfortabelSm)
-                Text("ohne Netz, neuer Versuch \(naechster, style: .relative)")
+                Text("\(Anzeige.ohneNetzVersuch) \(naechster, style: .relative)")
                     .schrift(Stil.klein, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.achtungText)
                     .multilineTextAlignment(.trailing)

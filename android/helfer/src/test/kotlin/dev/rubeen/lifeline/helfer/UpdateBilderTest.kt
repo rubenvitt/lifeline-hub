@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Hinweis „Neue Version bereit“ (LLH-2373) auf „Start“ und „Angemeldet“, hell und dunkel, als Bild
+ * Hinweis „Neue Version bereit“ (LLH-2373) auf „Zuhause“ und „Angemeldet“, hell und dunkel, als Bild
  * nach `android/helfer/build/bilder/update-<seite>-<modus>.png`. Der Testzustand kennt kein Update
  * (seine Werte sind die der iOS-App); das Bild setzt den Stand am Modell der Activity.
  */
@@ -48,6 +48,6 @@ class UpdateBilderTest(private val zustand: Testzustand, private val modus: Bild
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun faelle(): List<Array<Any>> =
-            listOf(Testzustand.START, Testzustand.ANGEMELDET).flatMap { z -> BilderTest.Modus.entries.map { arrayOf(z, it) } }
+            listOf(Testzustand.ZUHAUSE, Testzustand.ANGEMELDET).flatMap { z -> BilderTest.Modus.entries.map { arrayOf(z, it) } }
     }
 }

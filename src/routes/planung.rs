@@ -66,17 +66,21 @@ async fn planung(state: &AppState, z: &PlanungsZugriff) -> Result<PlanungAnzeige
     .await
 }
 
-/// GET /api/plans/{id}/export — die Planung als Excel-Mappe (LLH-1557, design.md D5): wer
-/// die Planung lesen darf. Helfer der Planung sind immer sichtbar (keine Modulsperre).
+/// GET /api/plans/{id}/export?time_notation — die Planung als Excel-Mappe (LLH-1557, design.md
+/// D5): wer die Planung lesen darf. Helfer der Planung sind immer sichtbar (keine Modulsperre).
+/// Zeiten in der gewählten Schreibweise, ohne Wahl der der Organisation (LLH-2435).
 pub async fn export(
     State(state): State<AppState>,
     z: PlanungsZugriff,
+    Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<axum::response::Response, AppError> {
+    let schreibweise = q.darstellung()?;
     let plan = crate::abloesung::schichtplan::ausgabe::repo::planung(
         &state.pool,
         z.benutzer.org_id,
         z.planung_id,
         &jetzt(),
+        schreibweise,
     )
     .await?;
     crate::routes::abloesung_schichtplan::mappe_antwort(plan).await

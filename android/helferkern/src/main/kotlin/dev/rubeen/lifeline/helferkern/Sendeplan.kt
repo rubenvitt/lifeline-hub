@@ -93,7 +93,7 @@ class Sendeplan(private val takt: Takt = Takt()) {
                 naechsterVersuch = jetzt.plusSeconds(wiederholung.naechsterAbstandS().toLong())
                 return null
             }
-            Antwort.STOPPEN, Antwort.RUHEN -> {
+            Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG -> {
                 stoppe()
                 return null
             }

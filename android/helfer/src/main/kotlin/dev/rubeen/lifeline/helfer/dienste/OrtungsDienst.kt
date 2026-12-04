@@ -436,7 +436,7 @@ class OrtungsDienst : Service() {
                 hauptfaden.removeCallbacks(versuch)
                 hauptfaden.postDelayed(versuch, maxOf(0L, Duration.between(jetzt, zeit).toMillis()))
             }
-            Antwort.VERWERFEN, Antwort.STOPPEN, Antwort.RUHEN -> Unit
+            Antwort.VERWERFEN, Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG -> Unit
         }
         // Das Modell entscheidet mit dem Grund, ob die Kopplung endet oder ruht (`Anmeldung`).
         Ortungsstand.antworten.tryEmit(Entscheidung(antwort, grund))
@@ -448,6 +448,12 @@ class OrtungsDienst : Service() {
             // Ruhen: die Ortung ruht, die Kopplung besteht, der Empfang läuft weiter.
             Antwort.RUHEN -> {
                 nurEmpfangen(Ortungslage.RUHT)
+                return
+            }
+            // Ohne „Mich orten lassen“ angemeldet (403 `tracking_not_requested`): die Ortung endet
+            // ohne Ruhe und ohne Prüfung, der Empfang bleibt.
+            Antwort.OHNE_ORTUNG -> {
+                nurEmpfangen(Ortungslage.AUS)
                 return
             }
             else -> Unit

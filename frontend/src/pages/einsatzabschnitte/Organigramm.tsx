@@ -455,7 +455,7 @@ export default function Organigramm({
 }: Props) {
   const { token } = useRollen();
   const navigate = useNavigate();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
   const org = useMemo(
     () =>
       buildFuehrungsorganisation(
@@ -517,8 +517,8 @@ export default function Organigramm({
   const uebernehmen = useMutation({
     mutationFn: async () => {
       // Der Stand der Daten, nicht des Klicks: eine Liste aus dem Zwischenspeicher trägt ihr
-      // Alter in den unveränderlichen Bericht (Review LFH-626).
-      const stand = zeitpunkt(datenstandAufServeruhr(datenstand), konventionen);
+      // Alter in den unveränderlichen Bericht (Review LFH-626). Ohne die Wahl am Gerät (LLH-2435).
+      const stand = zeitpunkt(datenstandAufServeruhr(datenstand), gespeichert);
       // EIN Aufruf mit Startinhalt (Spec `dokument-uebernahme`): der Bericht entsteht mit Text
       // oder gar nicht.
       const lb = await legeLageberichtAn(einsatz.id, {
@@ -535,7 +535,7 @@ export default function Organigramm({
               einheitenZustand: einheiten.zustand,
               fuehrungsstelle,
               einsatzleiter,
-              dtg: (utc) => zeitpunkt(utc, konventionen),
+              dtg: (utc) => zeitpunkt(utc, gespeichert),
             }),
           },
         ],

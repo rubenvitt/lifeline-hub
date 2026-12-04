@@ -1,51 +1,57 @@
 import HelferKern
 import SwiftUI
 
-/// Bildschirm 2 „Anmelden“ (Spec „Bildschirme“): Server, Anzeigename, Ziel aus der Liste
-/// (Einheiten und Fahrzeuge mit Rufname und taktischem Zeichen), „Mich als Person orten“ nur, wenn
-/// die Organisation es erlaubt, Einwilligungssatz, „Anmelden und Ortung erlauben“.
+/// Seite „Anmelden“ nach einem Einsatz-QR (`Phase.anmelden`, Spec „Bildschirme“): Server, Profil
+/// (gespeichert mit „Ändern“, bei einem geteilten Gerät leer zur Eingabe), Ziel aus der Liste
+/// (Einheiten und Fahrzeuge mit Rufname und taktischem Zeichen), „Mich orten lassen“ (nur, wenn der
+/// Einsatz Ortung erlaubt), „… auch als Person“ nur, wenn die Organisation es erlaubt, dann der
+/// Einwilligungssatz und „Anmelden“. Die Heimat bleibt dabei unberührt.
 struct AnmeldenSeite: View {
     @Bindable var modell: HelferModell
+
+    private var ortungErlaubt: Bool { modell.zielliste?.ortungErlaubt ?? true }
+    private var mitOrtung: Bool { modell.michOrten && ortungErlaubt }
 
     var body: some View {
         Seite {
             Seitenkopf(untertitel: modell.servername)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
-                Augenbraue("Anmelden")
-                Text("Wer bist du, und mit wem bist du unterwegs?")
+                Augenbraue(Anzeige.anmelden)
+                Text(Anzeige.anmeldenTitel)
                     .schrift(Stil.titel, relativeTo: .largeTitle)
                     .foregroundStyle(Farbe.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Eingabefeld(
-                titel: "Anzeigename", text: $modell.anzeigename, beispiel: "Max M., San-Trupp 2",
-                kennung: "anzeigename"
-            )
-            .textContentType(.name)
+            Profilangaben(modell: modell)
             zielauswahl
-            if modell.zielliste?.personTrackingAllowed == true {
-                Toggle(isOn: $modell.personOrten) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Mich als Person orten")
-                            .schrift(Stil.text, relativeTo: .body)
-                            .foregroundStyle(Farbe.text)
-                        Text("Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu.")
-                            .schrift(Stil.klein, relativeTo: .subheadline)
-                            .foregroundStyle(Farbe.gedaempft)
-                            .fixedSize(horizontal: false, vertical: true)
+            if ortungErlaubt {
+                VStack(spacing: 0) {
+                    Haekchenzeile(
+                        titel: Anzeige.michOrten,
+                        an: Binding(
+                            get: { modell.michOrten },
+                            set: { an in
+                                modell.michOrten = an
+                                if !an { modell.personOrten = false }
+                            }),
+                        kennung: "mich-orten")
+                    if modell.zielliste?.personErlaubt == true {
+                        Trennlinie()
+                        Haekchenzeile(
+                            titel: Anzeige.auchAlsPerson, an: $modell.personOrten,
+                            gesperrt: !modell.michOrten, kennung: "person-orten")
+                        Personzuordnung()
                     }
                 }
-                .tint(Farbe.normal)
-                .karte()
-                .accessibilityIdentifier("person-orten")
+                .background(Farbe.flaeche, in: eckig)
+                .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
+                .sensoryFeedback(.selection, trigger: modell.michOrten)
             }
-            Text(
-                "Mit dem Anmelden sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du dich abmeldest, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
-            )
-            .schrift(Stil.klein, relativeTo: .footnote)
-            .foregroundStyle(Farbe.text2)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("einwilligung")
+            Text(Anzeige.einwilligung(mitOrtung: mitOrtung))
+                .schrift(Stil.klein, relativeTo: .footnote)
+                .foregroundStyle(Farbe.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("einwilligung")
             if let meldung = modell.meldung {
                 Hinweis(text: meldung)
             }
@@ -55,16 +61,17 @@ struct AnmeldenSeite: View {
                 } label: {
                     HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                         if modell.beschaeftigt { ProgressView().tint(Farbe.aufBedien) }
-                        Text("Anmelden und Ortung erlauben")
+                        Text(Anzeige.anmelden)
                     }
                 }
                 .buttonStyle(Hauptknopfstil())
                 .disabled(!modell.kannAnmelden)
                 .accessibilityIdentifier("anmelden")
-                Button("Abbrechen") {
-                    Task { await modell.abmelden() }
+                Button(Anzeige.abbrechen) {
+                    modell.abbrechen()
                 }
                 .buttonStyle(Nebenknopfstil(farbe: Farbe.gedaempft))
+                .disabled(modell.beschaeftigt)
                 .accessibilityIdentifier("abbrechen")
             }
         }
@@ -73,11 +80,11 @@ struct AnmeldenSeite: View {
     @ViewBuilder
     private var zielauswahl: some View {
         VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
-            Augenbraue("Ziel")
+            Augenbraue(Anzeige.ziel)
             if let liste = modell.zielliste {
                 if liste.targets.isEmpty {
                     Hinweis(
-                        text: "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen.",
+                        text: Anzeige.keineZiele,
                         symbol: "info.circle.fill", farbe: Farbe.bedienText, flaeche: Farbe.bedienFlaeche)
                 }
                 Zielauswahl(
@@ -87,13 +94,13 @@ struct AnmeldenSeite: View {
             } else if modell.zieleLaden {
                 HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                     ProgressView()
-                    Text("Ziele werden geladen …")
+                    Text(Anzeige.zieleLaden)
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                 }
                 .karte()
             } else {
-                Button("Ziele erneut laden") { Task { await modell.ladeZiele() } }
+                Button(Anzeige.zieleErneutLaden) { Task { await modell.ladeZiele() } }
                     .buttonStyle(Nebenknopfstil())
             }
         }
@@ -176,5 +183,19 @@ struct Zielzeile: View {
         let teile = [option.signOrganization, option.signFunction].compactMap { $0 }
             .filter { !$0.isEmpty }
         return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+}
+
+/// Satz unter „… auch als Person“ (`Anzeige.personZuordnung`), auf „Anmelden“ und im Blatt
+/// „Ich bin dabei“.
+struct Personzuordnung: View {
+    var body: some View {
+        Text(Anzeige.personZuordnung)
+            .schrift(Stil.klein, relativeTo: .subheadline)
+            .foregroundStyle(Farbe.gedaempft)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, LifelineAbstand.abstandKomfortabelMd)
+            .padding(.bottom, LifelineAbstand.abstandKomfortabelSm)
     }
 }

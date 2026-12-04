@@ -31,6 +31,23 @@ use tokio_stream::{Stream, StreamExt};
 /// dieselbe Policy tragen.
 pub const ASSET_CACHE_CONTROL: &str = "private, max-age=31536000, immutable";
 
+/// Query einer Ausgabe nach außen mit wählbarer Schreibweise der Zeiten (LLH-2435): Excel-Mappe
+/// des Schichtplans bzw. der Planung, Schäden-CSV, ZIP der Einsatzakte. `time_notation` fehlt oder
+/// ist leer = Darstellung des Einsatzes (bzw. der Organisation), sonst `taktisch` |
+/// `datum_uhrzeit`; Unbekanntes ist 400 ([`crate::zeitdarstellung::schreibweise_lesen`]).
+#[derive(Debug, Default, Deserialize)]
+pub struct SchreibweiseQuery {
+    #[serde(default)]
+    pub time_notation: Option<String>,
+}
+
+impl SchreibweiseQuery {
+    /// Die gewählte Darstellung, `None` für die des Einsatzes; 400 bei unbekanntem Wert.
+    pub fn darstellung(&self) -> Result<Option<crate::zeitdarstellung::Zeitdarstellung>, AppError> {
+        crate::zeitdarstellung::schreibweise_lesen(self.time_notation.as_deref())
+    }
+}
+
 /// Optionaler Besitz-Nachweis fuer einen Offline-Queue-Eintrag. Der Browser bindet damit
 /// einen zuvor lokal gespeicherten Schreibvorgang an den Benutzer, unter dessen Session er
 /// entstanden ist. Nach einem Benutzerwechsel darf derselbe Queue-Eintrag weder neu

@@ -1,14 +1,18 @@
 package dev.rubeen.lifeline.helfer.dienste
 
 import android.util.Log
+import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Antwort
 import dev.rubeen.lifeline.helferkern.Anzeige
+import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Fehler
+import dev.rubeen.lifeline.helferkern.HeimatAntwort
 import dev.rubeen.lifeline.helferkern.Position
 import dev.rubeen.lifeline.helferkern.Wire
 import dev.rubeen.lifeline.helferkern.ZielEingabe
 import dev.rubeen.lifeline.helferkern.entscheide
+import dev.rubeen.lifeline.helferkern.entscheideHeimat
 import dev.rubeen.lifeline.kern.ServerAdresse
 import java.io.IOException
 import java.net.HttpCookie
@@ -31,9 +35,71 @@ data class Rueckmeldung(val status: Int, val text: String) {
     /** Satz für die Seite, wenn die Anfrage abgewiesen wurde. */
     val meldung: String get() = fehler.let { Anzeige.meldung(status, it.reason, it.error) }
 
+    /** Entscheidung für eine Route mit Geräteschlüssel (`/api/helper-devices/me…`, ADR-0153). */
+    val heimatAntwort: HeimatAntwort get() = entscheideHeimat(status, grund)
+
+    /** Satz zu einer Antwort der Heimat: eigener Satz des Kerns, sonst wie [meldung]. */
+    val meldungHeimat: String get() = Anzeige.meldungHeimat(heimatAntwort, fehler.error) ?: meldung
+
     companion object {
         val NETZFEHLER = Rueckmeldung(0, "")
     }
+}
+
+/**
+ * Was das Modell vom Server braucht: die Routen der Kopplung (Sitzung) und der Heimat
+ * (Geräteschlüssel). [Serververbindung] führt sie aus; Tests setzen ein Doppel ein. Jede Anfrage
+ * blockiert; Aufrufer rufen sie außerhalb des Hauptfadens.
+ */
+interface Verbindung {
+    val server: ServerAdresse
+
+    /** Sitzung der Kopplung (`lifeline_sid`), nach dem Einlösen oder Beitreten aus `Set-Cookie`. */
+    val cookie: String?
+
+    fun ziele(code: String): Rueckmeldung
+
+    fun einloesen(einloesung: Einloesung): Rueckmeldung
+
+    fun zustand(): Rueckmeldung
+
+    fun zielAendern(ziel: ZielEingabe): Rueckmeldung
+
+    fun pausiere(pausiert: Boolean): Rueckmeldung
+
+    /** `POST /api/auth/logout`: beendet die Sitzung, entlässt nicht. */
+    fun abmelden(): Rueckmeldung
+
+    /** „Ich bin raus“ (`POST /api/devices/me/leave`): beendet die Kopplung und entlässt die Kraft. */
+    fun raus(): Rueckmeldung
+
+    fun auftraege(): Rueckmeldung
+
+    fun annehmen(auftragId: Long, empfaengerId: Long): Rueckmeldung
+
+    fun ablehnen(auftragId: Long, empfaengerId: Long, grund: String?): Rueckmeldung
+
+    fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung
+
+    // Heimat (ADR-0153, src/routes/helfer_geraet.rs)
+
+    /** Org-QR einlösen, Freischaltung beantragen; ohne Schlüssel, die Antwort bringt ihn. */
+    fun beantragen(antrag: Antrag): Rueckmeldung
+
+    /** Stand der Freischaltung (`GET /api/helper-devices/me`), in jedem Zustand. */
+    fun selbst(): Rueckmeldung
+
+    /** Katalog der Qualifikationen der Organisation; nur freigeschaltet. */
+    fun katalog(): Rueckmeldung
+
+    /** „Laufende Einsätze“ der Organisation; nur freigeschaltet. */
+    fun einsaetze(): Rueckmeldung
+
+    /** Ziele eines Einsatzes der Liste für das Blatt „Ich bin dabei“. */
+    fun heimatZiele(einsatzId: Long): Rueckmeldung
+
+    /** „Ich bin dabei“: 201 mit Set-Cookie und Zustand wie das Einlösen. */
+    fun beitreten(einsatzId: Long, beitreten: Beitreten): Rueckmeldung
 }
 
 /**
@@ -43,31 +109,54 @@ data class Rueckmeldung(val status: Int, val text: String) {
  * mit; abgelegt wird es verschlüsselt in der [Sitzungsablage]. Jede Anfrage blockiert; Aufrufer
  * rufen sie außerhalb des Hauptfadens.
  */
-class Serververbindung(val server: ServerAdresse, cookie: String?, private val kennung: String) {
+class Serververbindung(
+    override val server: ServerAdresse,
+    cookie: String?,
+    private val kennung: String,
+    private val schluessel: String? = null,
+) : Verbindung {
     @Volatile
-    var cookie: String? = cookie
+    override var cookie: String? = cookie
         private set
 
     // Routen (src/app.rs).
 
     // Der Code steht im Body, nie in der Adresse: sonst hielten ihn Zugriffsprotokolle fest.
-    fun ziele(code: String): Rueckmeldung = anfrage("POST", "api/devices/helpers/targets", Wire.zielanfrage(code))
+    override fun ziele(code: String): Rueckmeldung = anfrage("POST", "api/devices/helpers/targets", Wire.zielanfrage(code))
 
-    fun einloesen(einloesung: Einloesung): Rueckmeldung = anfrage("POST", "api/devices/helpers/redeem", Wire.einloesung(einloesung))
+    override fun einloesen(einloesung: Einloesung): Rueckmeldung =
+        anfrage("POST", "api/devices/helpers/redeem", Wire.einloesung(einloesung))
 
-    fun zustand(): Rueckmeldung = anfrage("GET", "api/devices/me")
+    override fun zustand(): Rueckmeldung = anfrage("GET", "api/devices/me")
 
-    fun zielAendern(ziel: ZielEingabe): Rueckmeldung = anfrage("PUT", "api/devices/me", Wire.zielaenderung(ziel))
+    override fun zielAendern(ziel: ZielEingabe): Rueckmeldung = anfrage("PUT", "api/devices/me", Wire.zielaenderung(ziel))
 
     fun sende(position: Position): Rueckmeldung = anfrage("PUT", "api/devices/me/position", Wire.position(position))
 
-    fun pausiere(pausiert: Boolean): Rueckmeldung = anfrage("PUT", "api/devices/me/position", Wire.pause(pausiert))
+    override fun pausiere(pausiert: Boolean): Rueckmeldung = anfrage("PUT", "api/devices/me/position", Wire.pause(pausiert))
 
-    fun abmelden(): Rueckmeldung = anfrage("POST", "api/auth/logout").also { cookie = null }
+    override fun abmelden(): Rueckmeldung = anfrage("POST", "api/auth/logout").also { cookie = null }
+
+    override fun raus(): Rueckmeldung = anfrage("POST", "api/devices/me/leave").also { cookie = null }
+
+    // Heimat (ADR-0153): der Schlüssel geht nur an `/api/helper-devices/me…` ([anfrage]).
+
+    override fun beantragen(antrag: Antrag): Rueckmeldung = anfrage("POST", "api/helper-devices/enroll", Wire.antrag(antrag))
+
+    override fun selbst(): Rueckmeldung = anfrage("GET", "api/helper-devices/me")
+
+    override fun katalog(): Rueckmeldung = anfrage("GET", "api/helper-devices/me/qualifications")
+
+    override fun einsaetze(): Rueckmeldung = anfrage("GET", "api/helper-devices/me/incidents")
+
+    override fun heimatZiele(einsatzId: Long): Rueckmeldung = anfrage("GET", "api/helper-devices/me/incidents/$einsatzId/targets")
+
+    override fun beitreten(einsatzId: Long, beitreten: Beitreten): Rueckmeldung =
+        anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/join", Wire.beitreten(beitreten))
 
     // Aufträge (ADR-0111, src/routes/helfer.rs).
 
-    fun auftraege(): Rueckmeldung = anfrage("GET", "api/devices/me/tasks")
+    override fun auftraege(): Rueckmeldung = anfrage("GET", "api/devices/me/tasks")
 
     /** Älterer Weg „Übernommen“; die App bietet ihn nicht mehr an (LLH-2154), der Server behält ihn. */
     fun quittiere(auftragId: Long, empfaengerId: Long): Rueckmeldung =
@@ -75,13 +164,13 @@ class Serververbindung(val server: ServerAdresse, cookie: String?, private val k
 
     // Zeilenschritte (LLH-2154): Antwort ist der Auftrag (`HelperTask`).
 
-    fun annehmen(auftragId: Long, empfaengerId: Long): Rueckmeldung =
+    override fun annehmen(auftragId: Long, empfaengerId: Long): Rueckmeldung =
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/accept")
 
-    fun ablehnen(auftragId: Long, empfaengerId: Long, grund: String?): Rueckmeldung =
+    override fun ablehnen(auftragId: Long, empfaengerId: Long, grund: String?): Rueckmeldung =
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/decline", Wire.ablehnung(grund))
 
-    fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung =
+    override fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?): Rueckmeldung =
         anfrage("POST", "api/devices/me/tasks/$auftragId/recipients/$empfaengerId/complete", Wire.erledigung(rueckmeldung))
 
     /** Die gerade offene Live-Verbindung; [trenneLive] bricht ein blockiertes Lesen ab. */
@@ -157,6 +246,10 @@ class Serververbindung(val server: ServerAdresse, cookie: String?, private val k
             verbindung.setRequestProperty("Accept", "application/json")
             verbindung.setRequestProperty("User-Agent", kennung)
             cookie?.let { verbindung.setRequestProperty("Cookie", "$COOKIE_NAME=$it") }
+            // Der Geräteschlüssel geht nur an die Routen des Geräts, nie an eine andere (ADR-0153).
+            if (schluessel != null && pfad.startsWith(GERAET_PFAD)) {
+                verbindung.setRequestProperty("Authorization", "Bearer $schluessel")
+            }
             if (body != null) {
                 val daten = body.toByteArray(Charsets.UTF_8)
                 verbindung.doOutput = true
@@ -199,6 +292,9 @@ class Serververbindung(val server: ServerAdresse, cookie: String?, private val k
         const val COOKIE_NAME = "lifeline_sid"
 
         private const val TAG = "LifelineHelfer"
+
+        /** Routen mit Geräteschlüssel (`HELFERGERAET_ROUTEN` in src/helfer/geraet.rs). */
+        private const val GERAET_PFAD = "api/helper-devices/me"
 
         /** Längste Stille im Live-Strom, bevor die App neu verbindet (Lebenszeichen alle 15 s, src/live/strom.rs). */
         private const val LIVE_STILLE_MS = 45_000

@@ -315,7 +315,7 @@ export default function KraefteuebersichtPage() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const qc = useQueryClient();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, konventionenOhneGeraet: gespeichert } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
   const jetzt = useUhr();
@@ -789,8 +789,9 @@ export default function KraefteuebersichtPage() {
 
   const uebernehmen = useMutation({
     mutationFn: async () => {
-      // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692).
-      const stand = zeitpunkt(serverJetzt(), konventionen);
+      // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692), also ohne die
+      // Wahl am Gerät, in der Schreibweise des Einsatzes (LLH-2435).
+      const stand = zeitpunkt(serverJetzt(), gespeichert);
       const bild = baueKraeftebild(
         gefiltertRoh.abschnitte,
         gefiltertRoh.einheiten,
@@ -813,7 +814,7 @@ export default function KraefteuebersichtPage() {
               material: materialEntlassenQuery.data
                 ? toHerausgenommenesMaterial(materialEntlassenQuery.data)
                 : null,
-              dtg: (iso) => zeitpunkt(iso, konventionen),
+              dtg: (iso) => zeitpunkt(iso, gespeichert),
             },
       );
       // EIN Aufruf mit Startinhalt (LFH-548): der Bericht entsteht mit Text oder gar nicht.

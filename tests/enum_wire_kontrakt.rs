@@ -1126,6 +1126,12 @@ fn orphan_enums_wire() {
         Erreichbar => "erreichbar",
         Unerreichbar => "unerreichbar",
     });
+    // Zeitstellen als Beilage zu Servertexten (LLH-2434)
+    enum_wire!(lifeline_hub::zeitstellen::Zeitrolle {
+        Zeitpunkt => "zeitpunkt",
+        Uhrzeit => "uhrzeit",
+        Wanduhr => "wanduhr",
+    });
 }
 
 /// LFH-46: Führungsorganisation. `Sachgebiet` trägt die Werte `'s1'..'s6'` (einst CHECK von
@@ -2460,5 +2466,16 @@ fn praesenz_objekt_wire() {
         Einsatz => "einsatz",
         Einheit => "einheit",
         Fuehrungsstelle => "fuehrungsstelle",
+    });
+}
+
+/// Rolle einer Zeitstelle in Servertexten (LLH-2434): dieselben Werte wie
+/// `frontend/src/anzeige/zeitDarstellung.ts`.
+#[test]
+fn zeitrolle_wire() {
+    enum_wire!(lifeline_hub::zeitstellen::Zeitrolle {
+        Zeitpunkt => "zeitpunkt",
+        Uhrzeit => "uhrzeit",
+        Wanduhr => "wanduhr",
     });
 }

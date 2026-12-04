@@ -226,7 +226,8 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Befehl:
 
 1. Den Befehl in der Ansicht „Freigegeben“ öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen; vorbelegt ist je externer Stelle des
-   Verteilers eine Adresse, ihr erster Matrix-Raum, sonst ihre erste Mailadresse.
+   Verteilers eine Adresse, ihr erster Matrix-Raum, sonst ihre erste Mailadresse. „Schreibweise“
+   wie beim Lagebericht.
 3. „Senden“ wählen. Unter dem Befehlstext zeigt der Abschnitt „Versand“ je Adresse „wartet“,
    „übergeben 14:32“ oder „fehlgeschlagen: …“; dort steht auch „Erneut senden“. Eine Adresse, an
    die dieser Befehl schon ging, steht im Dialog mit „gesendet“ und ist nicht wählbar; Grenzen

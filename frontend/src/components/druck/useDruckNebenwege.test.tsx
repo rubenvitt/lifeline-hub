@@ -86,6 +86,69 @@ describe('useDruckNebenwege', () => {
   });
 });
 
+describe('useDruckNebenwege: Schreibweise des Drucks (LLH-2435)', () => {
+  // Was die Wahl im Druckbild bewirkt, belegt `schreibweise.test.tsx`.
+  it('ab md: der Winkel bietet Taktisch und Datum und Uhrzeit und druckt', async () => {
+    setzeViewportBreite(1180);
+    renderMitProviders(<Seite />);
+    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks' }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    expect(
+      within(offenesMenue()!)
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual(['Taktisch', 'Datum und Uhrzeit']);
+    await userEvent.click(
+      within(offenesMenue()!).getByRole('menuitem', { name: 'Datum und Uhrzeit' }),
+    );
+    await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
+  });
+
+  it('unter md: je Schreibweise ein eigener Eintrag unter „Weitere“, die Vorgabe nicht doppelt', async () => {
+    setzeViewportBreite(390);
+    renderMitProviders(<Seite />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    expect(
+      within(offenesMenue()!)
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual([
+      'Drucken / als PDF',
+      'Drucken / als PDF · Taktisch',
+      'Drucken / als PDF · Datum und Uhrzeit',
+    ]);
+    await userEvent.click(
+      within(offenesMenue()!).getByRole('menuitem', { name: 'Drucken / als PDF · Taktisch' }),
+    );
+    await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
+  });
+
+  it('die Vorbereitung bekommt die Wahl (Lageplan)', async () => {
+    setzeViewportBreite(1180);
+    const vorbereiten = vi.fn(() => Promise.resolve(true));
+    function S() {
+      return (
+        <EinsatzSeite
+          titel="Karte"
+          weitere={{ name: NAME, eintraege: useDruckNebenwege({ vorbereiten }) }}
+        >
+          <div>Inhalt</div>
+        </EinsatzSeite>
+      );
+    }
+    renderMitProviders(<S />);
+    await userEvent.click(screen.getByRole('button', { name: 'Drucken / als PDF' }));
+    await waitFor(() => expect(vorbereiten).toHaveBeenLastCalledWith('einsatz'));
+    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise des Drucks' }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    await userEvent.click(
+      within(offenesMenue()!).getByRole('menuitem', { name: 'Datum und Uhrzeit' }),
+    );
+    await waitFor(() => expect(vorbereiten).toHaveBeenLastCalledWith('datum_uhrzeit'));
+  });
+});
+
 describe('useDruckNebenwege mit Vorbereitung', () => {
   function VorbereiteteSeite({ vorbereiten }: { vorbereiten: () => Promise<boolean> }) {
     return (

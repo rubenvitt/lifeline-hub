@@ -10,7 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.rubeen.lifeline.helfer.dienste.Helferupdate
 import dev.rubeen.lifeline.helfer.dienste.Sitzungsablage
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
-import dev.rubeen.lifeline.helfer.seiten.StartSeite
+import dev.rubeen.lifeline.helfer.seiten.ZuhauseSeite
 import dev.rubeen.lifeline.helfer.ui.HelferThema
 import dev.rubeen.lifeline.helferkern.Aktualisierung
 import dev.rubeen.lifeline.helferkern.Testzustand
@@ -29,8 +29,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Updater der Helfer-App (LLH-2373): Kanal aus dem Release des Baus, Manifest `helfer.json`,
- * neuer nach `versionCode`, keine Installation von selbst bei Kopplung, Hinweis auf „Start“ und
- * „Angemeldet“.
+ * neuer nach `versionCode`, keine Installation von selbst bei Kopplung, Hinweis auf „Zuhause“
+ * (auch „Willkommen“) und „Angemeldet“.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -83,9 +83,10 @@ class UpdateHinweisTest {
     }
 
     @Test
-    fun `Start zeigt ein bereites Update ohne Folgesatz und unten die Version`() {
-        val modell = HelferModell(dienste = null).also { it.updatestand = Updatestand.BEREIT }
-        compose.setContent { HelferThema { StartSeite(modell, onScannen = {}) } }
+    fun `Zuhause zeigt ein bereites Update ohne Folgesatz und unten die Version`() {
+        val modell = HelferModell.start(Testzustand.ZUHAUSE) { error("keine Dienste im Test") }
+        modell.updatestand = Updatestand.BEREIT
+        compose.setContent { HelferThema { ZuhauseSeite(modell, onScannen = {}, onBeitreten = {}) } }
         compose.onNodeWithTag("update").performScrollTo()
         compose.onNodeWithText(Aktualisierung.TITEL, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Installieren", useUnmergedTree = true).assertExists()
@@ -96,8 +97,8 @@ class UpdateHinweisTest {
 
     @Test
     fun `ohne Update steht kein Hinweis`() {
-        val modell = HelferModell(dienste = null)
-        compose.setContent { HelferThema { StartSeite(modell, onScannen = {}) } }
+        val modell = HelferModell.start(Testzustand.ZUHAUSE) { error("keine Dienste im Test") }
+        compose.setContent { HelferThema { ZuhauseSeite(modell, onScannen = {}, onBeitreten = {}) } }
         compose.onNodeWithTag("update").assertDoesNotExist()
     }
 
@@ -114,8 +115,9 @@ class UpdateHinweisTest {
 
     @Test
     fun `fehlt die Erlaubnis, bietet der Hinweis sie an`() {
-        val modell = HelferModell(dienste = null).also { it.updatestand = Updatestand.ERLAUBNIS_FEHLT }
-        compose.setContent { HelferThema { StartSeite(modell, onScannen = {}) } }
+        val modell = HelferModell.start(Testzustand.ZUHAUSE) { error("keine Dienste im Test") }
+        modell.updatestand = Updatestand.ERLAUBNIS_FEHLT
+        compose.setContent { HelferThema { ZuhauseSeite(modell, onScannen = {}, onBeitreten = {}) } }
         compose.onNodeWithTag("update").performScrollTo()
         compose.onNodeWithText("Installation erlauben", useUnmergedTree = true).assertExists()
     }

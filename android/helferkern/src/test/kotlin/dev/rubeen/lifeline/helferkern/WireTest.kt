@@ -41,6 +41,17 @@ class WireTest {
         assertNull(zustand.person)
         assertFalse(zustand.rolle.darfOrten)
         assertNull(zustand.ablauf(Instant.EPOCH), "unlesbare Zeiten ergeben keinen Ablauf")
+        assertNull(zustand.reachable, "ein älterer Server nennt reachable nicht")
+    }
+
+    @Test
+    fun `eine vermittelte Kopplung nennt, ob ihr ELW erreichbar ist`() {
+        val zustand = Wire.zustand(
+            """{"state":"unbestaetigt","incident":{"id":1,"name":"E"},"is_tracker":false,
+               "paused":false,"expires_at":"x","server_time":"y","relayed":true,"reachable":false}""",
+        )!!
+        assertEquals(false, zustand.reachable)
+        assertEquals(Anzeige.WARTET_NICHT_ERREICHBAR, Anzeige.wartetHinweis(zustand.reachable))
     }
 
     @Test
@@ -77,8 +88,14 @@ class WireTest {
     @Test
     fun `Bodies der App in snake_case`() {
         assertEquals(
-            """{"code":"AB","display_name":"Max","target":{"kind":"unit","id":1},"track_person":true}""",
-            Wire.einloesung(Einloesung("AB", "Max", ZielEingabe("unit", 1), trackPerson = true)),
+            """{"code":"AB","display_name":"Max","profile":{"name":"Max","qualifications":["Sanitäter"]},""" +
+                """"target":{"kind":"unit","id":1},"track":true,"track_person":true}""",
+            Wire.einloesung(
+                Einloesung(
+                    "AB", "Max", Profilsendung("Max", listOf("Sanitäter")), ZielEingabe("unit", 1),
+                    track = true, trackPerson = true,
+                ),
+            ),
         )
         assertEquals("""{"target":{"kind":"vehicle","id":7}}""", Wire.zielaenderung(ZielEingabe("vehicle", 7)))
         assertEquals("""{"paused":true}""", Wire.pause(true))
@@ -101,5 +118,83 @@ class WireTest {
         val leer = Wire.fehler("")
         assertNull(leer.error)
         assertNull(leer.reason)
+    }
+
+    // Geräteschlüssel-Routen (`src/routes/helfer_geraet.rs`, LLH-2394).
+
+    @Test
+    fun `Antrag und Beitreten in snake_case`() {
+        assertEquals(
+            """{"code":"K7RM4QX2","name":"Max","device_name":"Pixel 8","shared":false}""",
+            Wire.antrag(Antrag("K7RM4QX2", "Max", "Pixel 8", shared = false)),
+        )
+        assertEquals(
+            """{"profile":{"name":"Max","qualifications":[],"phone":"0151 23"},"track":false,"track_person":false}""",
+            Wire.beitreten(Beitreten(Profilsendung("Max", emptyList(), "0151 23"), null, track = false, trackPerson = false)),
+            "ohne Ziel teilt die Einsatzleitung zu: target fehlt",
+        )
+        assertEquals(
+            """{"profile":{"name":"Max","qualifications":["San"]},"target":{"kind":"vehicle","id":3},""" +
+                """"track":true,"track_person":true}""",
+            Wire.beitreten(Beitreten(Profilsendung("Max", listOf("San")), ZielEingabe("vehicle", 3), track = true, trackPerson = true)),
+        )
+    }
+
+    @Test
+    fun `Antworten der Geraeteschluessel-Routen werden gelesen`() {
+        val antrag = Wire.antragAntwort("""{"key":"llh_hg_abc","state":"pending"}""")!!
+        assertEquals("llh_hg_abc", antrag.key)
+        assertEquals(Freischaltung.BEANTRAGT, antrag.freischaltung)
+
+        val selbst = Wire.geraetSelbst(
+            """{"state":"approved","org_name":"DRK Musterstadt","shared":true,"last_end_reason":"lead_changed"}""",
+        )!!
+        assertEquals(Freischaltung.FREIGESCHALTET, selbst.freischaltung)
+        assertEquals("DRK Musterstadt", selbst.orgName)
+        assertTrue(selbst.shared)
+        assertEquals("lead_changed", selbst.lastEndReason)
+        assertNull(Wire.geraetSelbst("""{"state":"blocked","org_name":"O","shared":false,"last_end_reason":null}""")!!.lastEndReason)
+
+        assertEquals(
+            listOf(Qualifikation(1, "Sanitäter"), Qualifikation(2, "Gruppenführer")),
+            Wire.katalog("""[{"id":1,"label":"Sanitäter"},{"id":2,"label":"Gruppenführer"}]"""),
+        )
+
+        val einsaetze = Wire.heimatEinsaetze(
+            """[{"id":4,"keyword":"ÜBUNG – Starkregen Musterstadt","location":"Marktplatz",
+               "started_at":"2026-12-04 07:15:00","led_by":"ELW 1","relayed":true,"reachable":false,
+               "relay_supported":true},
+              {"id":5,"keyword":"Sanitätsdienst Stadtfest","started_at":"2026-12-03 21:40:00",
+               "relayed":false,"reachable":true,"relay_supported":true}]""",
+        )!!
+        assertEquals(2, einsaetze.size)
+        assertEquals("Marktplatz", einsaetze[0].location)
+        assertEquals("ELW 1", einsaetze[0].ledBy)
+        assertTrue(einsaetze[0].relayed)
+        assertFalse(einsaetze[0].reachable)
+        assertTrue(einsaetze[0].relaySupported)
+        assertNull(einsaetze[1].location)
+        assertNull(einsaetze[1].ledBy)
+        assertEquals("2026-12-03 21:40:00", einsaetze[1].startedAt)
+        assertNull(Wire.heimatEinsaetze("{}"))
+    }
+
+    @Test
+    fun `Ortung in Zielliste und Zustand, ohne Angabe gilt sie`() {
+        val ohne = Wire.zielliste("""{"targets":[],"person_tracking_allowed":false}""")!!
+        assertTrue(ohne.trackingAllowed, "ein älterer Server nennt tracking_allowed nicht")
+        assertFalse(Wire.zielliste("""{"targets":[],"tracking_allowed":false,"person_tracking_allowed":false}""")!!.trackingAllowed)
+
+        val alt = Wire.zustand(
+            """{"state":"aktiv","incident":{"id":1,"name":"E"},"is_tracker":true,"paused":false,
+               "expires_at":"x","server_time":"y"}""",
+        )!!
+        assertTrue(alt.trackingRequested)
+        assertTrue(alt.rolle.ortungGewuenscht)
+        val ohneWunsch = Wire.zustand(
+            """{"state":"aktiv","incident":{"id":1,"name":"E"},"is_tracker":false,"tracking_requested":false,
+               "paused":false,"expires_at":"x","server_time":"y","relayed":false,"reachable":true}""",
+        )!!
+        assertEquals(Rolle(isTracker = false, personId = null, ortungGewuenscht = false), ohneWunsch.rolle)
     }
 }

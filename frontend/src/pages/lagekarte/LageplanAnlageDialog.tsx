@@ -10,9 +10,9 @@
  * Eine Ablehnung steht im Dialog, der offen bleibt (LFH-1077). Während des Ablegens gibt es kein
  * Zurück: Schließen hielte den Upload nicht auf.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Empty, Modal, Radio, Spin, theme } from 'antd';
-import { Stapel } from '../../components/instrument';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { App, Button, Empty, Form, Modal, Radio, Spin, theme } from 'antd';
+import { Feld, Stapel } from '../../components/instrument';
 import Knopfreihe from '../../components/instrument/Knopfreihe';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -28,6 +28,8 @@ import { einsatzRechteGrund } from '../../components/nurAnsicht';
 import { lageberichtDetailPfad } from '../../routing/deeplinks';
 import { KeinKartenbild, type LageplanAnlage } from './useLageplan';
 import { serverJetzt } from '../../offline/serveruhr';
+import SchreibweiseWahl from '../../anzeige/SchreibweiseWahl';
+import type { Schreibweise } from '../../anzeige/schreibweise';
 
 /** Wortlaut des Nebenwegs. */
 export const ALS_ANLAGE = 'Als Anlage an …';
@@ -76,7 +78,7 @@ interface Props {
   lageberichteFrei: boolean;
   befehleFrei: boolean;
   /** Scheitert ohne Bild mit `KeinKartenbild` (Grund im Text). */
-  erstelleAnlage: () => Promise<LageplanAnlage>;
+  erstelleAnlage: (wahl: Schreibweise) => Promise<LageplanAnlage>;
   onSchliessen: () => void;
 }
 
@@ -89,12 +91,15 @@ export default function LageplanAnlageDialog({
   onSchliessen,
 }: Props) {
   const { message } = App.useApp();
+  const schreibweiseId = useId();
   const { token } = theme.useToken();
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Der Titel wird gespeichert: ohne die Gerätewahl (LLH-1437, wie `LageberichtePage`).
   const { konventionenOhneGeraet } = useAnzeigeKonventionen();
   const [wahl, setWahl] = useState<string | null>(null);
+  // Die Zeiten im Bild (LLH-2435): ein fertiges Bild, das gedruckt und versandt wird.
+  const [schreibweise, setSchreibweise] = useState<Schreibweise>('einsatz');
 
   const berichte = useQuery({
     queryKey: einsatzKeys.lageberichte(einsatzId),
@@ -133,7 +138,7 @@ export default function LageplanAnlageDialog({
 
   const ablegen = useMutation({
     mutationFn: async (ziel: Ziel) => {
-      const anlage = await erstelleAnlage();
+      const anlage = await erstelleAnlage(schreibweise);
       let dokument: AnlagenDokument;
       let id: number;
       let titel: string;
@@ -167,6 +172,7 @@ export default function LageplanAnlageDialog({
             : einsatzKeys.befehlAnlagen(einsatzId, id),
       });
       setWahl(null);
+      setSchreibweise('einsatz');
       onSchliessen();
       if (neu) {
         message.success(`Lageplan an neuen Lagevortrag „${titel}“ angefügt`);
@@ -194,6 +200,7 @@ export default function LageplanAnlageDialog({
   const abbrechen = () => {
     if (laeuft) return;
     setWahl(null);
+    setSchreibweise('einsatz');
     onSchliessen();
   };
 
@@ -204,7 +211,7 @@ export default function LageplanAnlageDialog({
       onCancel={abbrechen}
       destroyOnHidden
       closable={!laeuft}
-      mask={{ closable: !laeuft }}
+      mask={{ closable: false }}
       keyboard={!laeuft}
       footer={
         <Knopfreihe fuss>
@@ -243,6 +250,13 @@ export default function LageplanAnlageDialog({
             ))}
           </Stapel>
         </Radio.Group>
+      )}
+      {ziele.length > 0 && !laedt && (
+        <Form layout="vertical" component="div" style={{ marginTop: token.marginMD }}>
+          <Feld label="Schreibweise" htmlFor={schreibweiseId} abstand="ohne">
+            <SchreibweiseWahl id={schreibweiseId} wert={schreibweise} onWechsel={setSchreibweise} />
+          </Feld>
+        </Form>
       )}
       {listenFehler != null && (
         <div style={{ marginTop: token.marginSM }}>

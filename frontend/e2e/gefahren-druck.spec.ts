@@ -77,7 +77,7 @@ async function druckenUnterDruckmedium(page: Page) {
   });
   // Auf A4-Breite (unter `md`) steht der Nebenweg hinter „Weitere“ (LFH-963).
   await page.getByRole('button', { name: 'Weitere Aktionen zu den Gefahren' }).click();
-  await page.getByRole('menuitem', { name: 'Drucken / als PDF' }).click();
+  await page.getByRole('menuitem', { name: 'Drucken / als PDF', exact: true }).click();
   await page.emulateMedia({ media: 'print' });
 }
 

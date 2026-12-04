@@ -32,6 +32,7 @@ import EtbDruckTabelle from '../etb/EtbDruckTabelle';
 import LageberichtText from '../lageberichte/LageberichtText';
 import PersonenDruckTabelle from '../personen/PersonenDruckTabelle';
 import { einsatzakteZipPfad, einsatzdatenPfad } from '../routing/deeplinks';
+import { useDruckVorschau } from '../components/druck/DruckVorschau';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 
 /**
@@ -51,6 +52,8 @@ export default function EinsatzakteDruckPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
   const navigate = useNavigate();
+  // Die Schreibweise der Druckansicht gilt auch für die Tabellen im ZIP (LLH-2435).
+  const vorschau = useDruckVorschau();
   const { konventionen, zeitpunkt } = useAnzeigeKonventionen();
 
   const einsatzQuery = useQuery({
@@ -324,7 +327,7 @@ export default function EinsatzakteDruckPage() {
           {freigabe && !keinZugriff && bereit && (
             // Ein Link, kein Blob im Speicher (design.md D8): das ZIP kann groß sein, der Browser
             // lädt es selbst herunter. Die Rechte prüft der Server.
-            <Button href={einsatzakteZipPfad(einsatzId)} download>
+            <Button href={einsatzakteZipPfad(einsatzId, vorschau?.wahl)} download>
               Anhänge und Tabellen (ZIP)
             </Button>
           )}

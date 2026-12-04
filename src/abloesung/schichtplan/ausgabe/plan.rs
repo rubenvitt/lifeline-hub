@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Duration, Timelike, Utc};
-use chrono_tz::Tz;
 
 use crate::abloesung::schichtplan::uebernahme::abgleich::{
     EigenerBezug, EIGENE_HERKUNFT, VORPLANUNG_HERKUNFT,
@@ -17,6 +16,7 @@ use crate::abloesung::schichtplan::{
 use crate::personal::quali_soll::QualiSoll;
 use crate::planung::{PlanungAnzeige, PlanungPostenArt};
 use crate::zeit;
+use crate::zeitdarstellung::{Zeitdarstellung, Zeitstil};
 
 /// Woher der Plan kommt; nennt die Übersicht.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,8 +31,10 @@ pub struct AusgabeKopf {
     pub quelle: Quelle,
     pub titel: String,
     pub ort: Option<String>,
-    /// Zone des Einsatzes bzw. der Organisation: alle Zeittexte stehen darin.
-    pub zone: Tz,
+    /// Zone des Einsatzes bzw. der Organisation und die Schreibweise der Ausgabe (Vorgabe die
+    /// Darstellung von Einsatz bzw. Organisation, wählbar, LLH-2435): alle lesbaren Zeittexte
+    /// stehen darin. Das Blatt „Austausch“ nimmt nur die Zone (ISO 8601).
+    pub stil: Zeitstil,
     /// Zeitraum der Planung; beim Einsatz `None` (dann von der ersten bis zur letzten Schicht).
     pub zeitraum: Option<(DateTime<Utc>, DateTime<Utc>)>,
     pub stand: DateTime<Utc>,
@@ -274,43 +276,41 @@ impl AusgabePlan {
 // Zeittexte
 // ---------------------------------------------------------------------------------------------
 
-/// „15.08.2026“ in der Zone.
-pub fn tag(t: DateTime<Utc>, zone: Tz) -> String {
-    t.with_timezone(&zone).format("%d.%m.%Y").to_string()
+/// Der Tag in Zone und Schreibweise der Ausgabe: `15aug26` bzw. `15.08.26` (LLH-2435).
+pub fn tag(t: DateTime<Utc>, stil: &Zeitstil) -> String {
+    stil.datum(t)
 }
 
-/// „14:00“ in der Zone.
-pub fn uhr(t: DateTime<Utc>, zone: Tz) -> String {
-    t.with_timezone(&zone).format("%H:%M").to_string()
+/// Die Uhrzeit: `1400` bzw. `14:00`.
+pub fn uhr(t: DateTime<Utc>, stil: &Zeitstil) -> String {
+    stil.uhrzeit(t)
 }
 
-/// Das Ende zum Beginn: am selben Tag „16:00“, um Mitternacht des Folgetags „24:00“, sonst mit
-/// Datum „16.08.2026 02:00“.
-pub fn bis_text(von: DateTime<Utc>, bis: DateTime<Utc>, zone: Tz) -> String {
-    let (a, b) = (von.with_timezone(&zone), bis.with_timezone(&zone));
+/// Das Ende zum Beginn: am selben Tag nur die Uhrzeit (`1600` bzw. `16:00`), um Mitternacht des
+/// Folgetags `2400` bzw. `24:00`, sonst als Zeitpunkt (`160200aug26` bzw. `16.08.26 02:00`).
+pub fn bis_text(von: DateTime<Utc>, bis: DateTime<Utc>, stil: &Zeitstil) -> String {
+    let (a, b) = (von.with_timezone(&stil.zone), bis.with_timezone(&stil.zone));
     if a.date_naive() == b.date_naive() {
-        return uhr(bis, zone);
+        return uhr(bis, stil);
     }
     let mitternacht = b.hour() == 0 && b.minute() == 0;
     if mitternacht && a.date_naive() + Duration::days(1) == b.date_naive() {
-        return "24:00".into();
+        return match stil.darstellung {
+            Zeitdarstellung::Taktisch => "2400".into(),
+            Zeitdarstellung::DatumUhrzeit => "24:00".into(),
+        };
     }
-    b.format("%d.%m.%Y %H:%M").to_string()
+    stil.zeitpunkt(bis)
 }
 
-/// „15.08.2026 14:00–16:00“.
-pub fn zeitraum_text(von: DateTime<Utc>, bis: DateTime<Utc>, zone: Tz) -> String {
-    format!(
-        "{} {}–{}",
-        tag(von, zone),
-        uhr(von, zone),
-        bis_text(von, bis, zone)
-    )
+/// Ein Zeitraum: `151400aug26–1600` bzw. `15.08.26 14:00–16:00`.
+pub fn zeitraum_text(von: DateTime<Utc>, bis: DateTime<Utc>, stil: &Zeitstil) -> String {
+    format!("{}–{}", stil.zeitpunkt(von), bis_text(von, bis, stil))
 }
 
-/// „15.08.2026 14:00“.
-pub fn zeitpunkt_text(t: DateTime<Utc>, zone: Tz) -> String {
-    t.with_timezone(&zone).format("%d.%m.%Y %H:%M").to_string()
+/// Ein Zeitpunkt: `151400aug26` bzw. `15.08.26 14:00`.
+pub fn zeitpunkt_text(t: DateTime<Utc>, stil: &Zeitstil) -> String {
+    stil.zeitpunkt(t)
 }
 
 /// Das Wort eines Befunds wie in der Ansicht (`schichtplanZeilen.ts`, `BEFUND_WORT`).
@@ -461,7 +461,7 @@ pub fn from_einsatz(
     gliederung: &EinsatzGliederung,
     quali: &QualiNamen,
 ) -> AusgabePlan {
-    let zone = kopf.zone;
+    let stil = kopf.stil;
     let abschnitt_rang: HashMap<i64, usize> = gliederung
         .abschnitte
         .iter()
@@ -574,7 +574,7 @@ pub fn from_einsatz(
                 .find(|p| p.schluessel == schluessel_von(b))
                 .map(|p| p.name.clone())
                 .unwrap_or_default();
-            Some((b.id, format!("{name} {}", zeitraum_text(von, bis, zone))))
+            Some((b.id, format!("{name} {}", zeitraum_text(von, bis, &stil))))
         })
         .collect();
     let andere = |id: i64| block_text.get(&id).cloned();
@@ -659,7 +659,7 @@ pub fn from_planung(
     planung: &PlanungAnzeige,
     quali: &QualiNamen,
 ) -> AusgabePlan {
-    let zone = kopf.zone;
+    let stil = kopf.stil;
     let schluessel_von = |posten_id: Option<i64>| match posten_id {
         Some(id) => format!("posten:{id}"),
         None => "pause".to_string(),
@@ -704,7 +704,7 @@ pub fn from_planung(
                 .find(|p| p.schluessel == s)
                 .map(|p| p.name.clone())
                 .unwrap_or_default();
-            Some((b.id, format!("{name} {}", zeitraum_text(von, bis, zone))))
+            Some((b.id, format!("{name} {}", zeitraum_text(von, bis, &stil))))
         })
         .collect();
     let andere = |id: i64| block_text.get(&id).cloned();
@@ -789,7 +789,10 @@ pub(crate) mod tests {
     };
     use crate::personal::quali_soll::QualiSollEintrag;
 
-    pub(crate) const BERLIN: Tz = chrono_tz::Europe::Berlin;
+    pub(crate) const BERLIN: chrono_tz::Tz = chrono_tz::Europe::Berlin;
+    /// Schreibweise „Datum und Uhrzeit“ der Testmappe.
+    pub(crate) const DATUM: Zeitstil = Zeitstil::new(BERLIN, Zeitdarstellung::DatumUhrzeit);
+    pub(crate) const TAKTISCH: Zeitstil = Zeitstil::new(BERLIN, Zeitdarstellung::Taktisch);
 
     pub(crate) fn t(s: &str) -> DateTime<Utc> {
         zeit::parse_utc(s).unwrap()
@@ -800,7 +803,7 @@ pub(crate) mod tests {
             quelle: Quelle::Einsatz,
             titel: "Stadtfest".into(),
             ort: Some("Marktplatz".into()),
-            zone: BERLIN,
+            stil: DATUM,
             zeitraum: None,
             stand: t("2026-08-15 08:00:00"),
         }
@@ -853,6 +856,11 @@ pub(crate) mod tests {
 
     /// Ein kleiner Einsatz: Streife 1 (Abschnitt Bühne), UHS Markt (ohne Abschnitt), Pause.
     pub(crate) fn einsatz_plan() -> AusgabePlan {
+        einsatz_plan_in(DATUM)
+    }
+
+    /// Wie [`einsatz_plan`], in der Schreibweise von `stil` gebaut (Befund-Texte entstehen hier).
+    pub(crate) fn einsatz_plan_in(stil: Zeitstil) -> AusgabePlan {
         let mut b1 = block(
             1,
             PostenArt::Einheit,
@@ -926,7 +934,9 @@ pub(crate) mod tests {
             uhs: vec![(20, None)],
         };
         let quali = QualiNamen::from([(5, "Sanitäter".to_string())]);
-        from_einsatz(kopf(), &plan, &gliederung, &quali)
+        let mut kopf = kopf();
+        kopf.stil = stil;
+        from_einsatz(kopf, &plan, &gliederung, &quali)
     }
 
     #[test]
@@ -983,7 +993,7 @@ pub(crate) mod tests {
             .collect();
         assert_eq!(
             befunde,
-            vec![("stamm:7", "auch in Pause 15.08.2026 15:00–15:30")]
+            vec![("stamm:7", "auch in Pause 15.08.26 15:00–15:30")]
         );
         // Soll 3 an Block 1 (zwei eingeteilt), Block 4 und die UHS ohne Soll; Pause zählt nicht.
         assert_eq!(p.besetzung(), (2, 3, 1));
@@ -993,21 +1003,33 @@ pub(crate) mod tests {
         );
     }
 
+    /// LLH-2435: Tag, Uhrzeit und Ende in Zone und Schreibweise der Ausgabe.
     #[test]
-    fn zeittexte_in_der_zone() {
+    fn zeittexte_in_zone_und_schreibweise() {
         let (a, b) = (t("2026-08-15 22:00:00"), t("2026-08-16 02:00:00"));
-        assert_eq!(tag(a, BERLIN), "16.08.2026");
-        assert_eq!(uhr(a, BERLIN), "00:00");
-        assert_eq!(bis_text(a, b, BERLIN), "04:00");
+        assert_eq!(tag(a, &DATUM), "16.08.26");
+        assert_eq!(tag(a, &TAKTISCH), "16aug26");
+        assert_eq!(uhr(a, &DATUM), "00:00");
+        assert_eq!(uhr(a, &TAKTISCH), "0000");
+        assert_eq!(bis_text(a, b, &DATUM), "04:00");
+        assert_eq!(bis_text(a, b, &TAKTISCH), "0400");
+        let abend = t("2026-08-15 20:00:00");
         assert_eq!(
-            bis_text(t("2026-08-15 20:00:00"), a, BERLIN),
+            bis_text(abend, a, &DATUM),
             "24:00",
             "Mitternacht des Folgetags"
         );
+        assert_eq!(bis_text(abend, a, &TAKTISCH), "2400");
         assert_eq!(
-            bis_text(t("2026-08-15 20:00:00"), t("2026-08-15 23:00:00"), BERLIN),
-            "16.08.2026 01:00"
+            bis_text(abend, t("2026-08-15 23:00:00"), &DATUM),
+            "16.08.26 01:00"
         );
+        assert_eq!(
+            bis_text(abend, t("2026-08-15 23:00:00"), &TAKTISCH),
+            "160100aug26"
+        );
+        assert_eq!(zeitraum_text(abend, a, &TAKTISCH), "152200aug26–2400");
+        assert_eq!(zeitpunkt_text(abend, &DATUM), "15.08.26 22:00");
         assert_eq!(crate::zeitdarstellung::dauer_text(45), "45 min");
         assert_eq!(crate::zeitdarstellung::dauer_text(480), "8 h");
         assert_eq!(crate::zeitdarstellung::dauer_text(810), "13 h 30 min");

@@ -4,6 +4,7 @@ import Markdown from '../components/Markdown';
 import { monoStil } from '../components/instrument';
 import { inZone, type AnzeigeKonventionen } from '../anzeige/format';
 import { uhrzeit, zeitpunkt } from '../anzeige/zeitDarstellung';
+import { serverText } from '../anzeige/serverText';
 import { formatGroesse } from '../karten/formatGroesse';
 import { etbTyp } from '../theme/statusFarben';
 import { istNachgetragen } from './typFarben';
@@ -216,7 +217,7 @@ export default function EtbDruckTabelle({
                   <div className="etb-druck-system-zeile" style={{ columnGap: token.marginXXS }}>
                     <span>{`${etbTyp[e.typ].label} · `}</span>
                     <Markdown variante="kompakt" unterEbene={2}>
-                      {e.inhalt}
+                      {serverText(e.inhalt, e.zeitstellen, konventionen)}
                     </Markdown>
                     <span>
                       {` · ${e.erfasser_name}`}
@@ -248,7 +249,7 @@ export default function EtbDruckTabelle({
                     Seitenkopf am Bildschirm das `h1` trägt); eine Gruppenüberschrift gibt es
                     nicht — `#` im Inhalt wird `h3`. */}
                 <Markdown variante="dokument" unterEbene={2}>
-                  {e.inhalt}
+                  {serverText(e.inhalt, e.zeitstellen, konventionen)}
                 </Markdown>
                 {e.anhaenge.length > 0 && (
                   <div style={hinweis} data-lfh="etb-druck-anhaenge">

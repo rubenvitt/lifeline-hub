@@ -1,0 +1,12 @@
+{
+  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet.",
+  "pat_nummer": [
+    { "eingabe": "12345678", "ergebnis": "12345678" },
+    { "eingabe": " 1234 5678 ", "ergebnis": "12345678" },
+    { "eingabe": "pat-12-34", "ergebnis": "PAT1234" },
+    { "eingabe": "https://x.example/p/AB-12?x=1", "ergebnis": "AB12" },
+    { "eingabe": "https://x.example/p/AB12/", "ergebnis": "AB12" },
+    { "eingabe": "https://x.example/p/ab12#anker", "ergebnis": "AB12" },
+    { "eingabe": "1234\t5678", "ergebnis": "12345678" }
+  ]
+}

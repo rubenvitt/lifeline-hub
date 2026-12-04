@@ -32,6 +32,8 @@ mod helfer;
 mod helfer_geraet;
 #[path = "../helfer_pager.rs"]
 mod helfer_pager;
+#[path = "../helfer_sichtung.rs"]
+mod helfer_sichtung;
 #[path = "../infotelefon_zaehler.rs"]
 mod infotelefon_zaehler;
 #[path = "../kraefte_disposition.rs"]

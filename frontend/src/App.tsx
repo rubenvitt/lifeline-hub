@@ -55,6 +55,7 @@ import ProfilPage from './pages/ProfilPage';
 import BenachrichtigungenPage from './pages/BenachrichtigungenPage';
 import EtbPage from './pages/EtbPage';
 import EtbDruckPage from './pages/EtbDruckPage';
+import DruckVorschau from './components/druck/DruckVorschau';
 import PersonenDruckPage from './pages/PersonenDruckPage';
 import PassListeDruckPage from './pages/PassListeDruckPage';
 import PersonDruckPage from './pages/PersonDruckPage';
@@ -384,7 +385,11 @@ export const appRouten = createRoutesFromElements(
                 {/* Registrierliste der eigenen Stelle drucken (LLH-1616). */}
                 <Route
                   path="betreuung/registrierliste/druck"
-                  element={<GeraetRegistrierlisteDruckPage />}
+                  element={
+                    <DruckVorschau>
+                      <GeraetRegistrierlisteDruckPage />
+                    </DruckVorschau>
+                  }
                 />
               </Route>
               {/* Abschnittsansicht (LFH-1043); jede andere Ansicht landet auf ihrer Startseite. */}
@@ -444,7 +449,9 @@ export const appRouten = createRoutesFromElements(
               path="/planungen/:planungId/druck"
               element={
                 <NurMitPlanungsrecht>
-                  <PlanungDruckPage />
+                  <DruckVorschau>
+                    <PlanungDruckPage />
+                  </DruckVorschau>
                 </NurMitPlanungsrecht>
               }
             />
@@ -535,9 +542,23 @@ export const appRouten = createRoutesFromElements(
             <Route path="lageberichte/:lbId" element={<LageberichtDetailPage />} />
             <Route path="auftraege/befehle/:befehlId" element={<BefehlDetailPage />} />
             {/* Druckansicht eines Auftrags (LLH-1171): das Detail führt hierher, Modul aus `auftraege/`. */}
-            <Route path="auftraege/:auftragId/druck" element={<AuftragDruckPage />} />
+            <Route
+              path="auftraege/:auftragId/druck"
+              element={
+                <DruckVorschau>
+                  <AuftragDruckPage />
+                </DruckVorschau>
+              }
+            />
             {/* Druckansicht des Schichtplans (LLH-1557): Unterroute der Ablösung. */}
-            <Route path="abloesung/schichtplan/druck" element={<SchichtplanDruckPage />} />
+            <Route
+              path="abloesung/schichtplan/druck"
+              element={
+                <DruckVorschau>
+                  <SchichtplanDruckPage />
+                </DruckVorschau>
+              }
+            />
             <Route path="einheiten/:einheitId" element={<EinheitDetailPage />} />
             {/* Einheit aus Vorlage bilden (LLH-1049): Ziel des Dialogs „Einheit bilden“. */}
             <Route path="einheiten/aus-vorlage/:vorlageId" element={<EinheitAusVorlagePage />} />
@@ -546,16 +567,65 @@ export const appRouten = createRoutesFromElements(
             {/* Statisches Segment vor der dynamischen Detail-Route (React Router rankt ohnehin statisch höher). */}
             <Route path="personen/aufnahme" element={<AufnahmePage />} />
             {/* ETB-Druckansicht (LFH-22), Filter aus der Adresse. */}
-            <Route path="etb/druck" element={<EtbDruckPage />} />
+            <Route
+              path="etb/druck"
+              element={
+                <DruckVorschau>
+                  <EtbDruckPage />
+                </DruckVorschau>
+              }
+            />
             {/* Druckansichten der Modul-Listen (LFH-727), Seitenfilter aus der Adresse. */}
-            <Route path="personen/druck" element={<PersonenDruckPage />} />
-            <Route path="personen/pass-druck" element={<PassListeDruckPage />} />
-            <Route path="tiere/druck" element={<TiereDruckPage />} />
-            <Route path="schaeden/druck" element={<SchaedenDruckPage />} />
+            <Route
+              path="personen/druck"
+              element={
+                <DruckVorschau>
+                  <PersonenDruckPage />
+                </DruckVorschau>
+              }
+            />
+            <Route
+              path="personen/pass-druck"
+              element={
+                <DruckVorschau>
+                  <PassListeDruckPage />
+                </DruckVorschau>
+              }
+            />
+            <Route
+              path="tiere/druck"
+              element={
+                <DruckVorschau>
+                  <TiereDruckPage />
+                </DruckVorschau>
+              }
+            />
+            <Route
+              path="schaeden/druck"
+              element={
+                <DruckVorschau>
+                  <SchaedenDruckPage />
+                </DruckVorschau>
+              }
+            />
             {/* Einsatzbericht (LFH-726): Unterroute der Einsatzdaten, die nie ausgeblendet oder
               gesperrt sind; die Rechte prüft der Bericht je Quelle selbst. */}
-            <Route path="einsatzdaten/bericht" element={<EinsatzberichtDruckPage />} />
-            <Route path="einsatzdaten/akte" element={<EinsatzakteDruckPage />} />
+            <Route
+              path="einsatzdaten/bericht"
+              element={
+                <DruckVorschau>
+                  <EinsatzberichtDruckPage />
+                </DruckVorschau>
+              }
+            />
+            <Route
+              path="einsatzdaten/akte"
+              element={
+                <DruckVorschau>
+                  <EinsatzakteDruckPage />
+                </DruckVorschau>
+              }
+            />
             {/* Kommunikationsplan S6 (LFH-848): Unterroute des Moduls Fernmeldewesen (LLH-1180). */}
             <Route path="fernmeldewesen/kommunikationsplan" element={<KommunikationsplanPage />} />
             {/* Ausgabeansicht eines Zeitfensters (LLH-1032): Unterroute des Moduls Verpflegung,
@@ -586,7 +656,14 @@ export const appRouten = createRoutesFromElements(
               element={<Navigate to=".." replace />}
             />
             <Route path="personen/:personId" element={<PersonenDetailPage />} />
-            <Route path="personen/:personId/druck" element={<PersonDruckPage />} />
+            <Route
+              path="personen/:personId/druck"
+              element={
+                <DruckVorschau>
+                  <PersonDruckPage />
+                </DruckVorschau>
+              }
+            />
             <Route path="tiere/:tierId" element={<TiereDetailPage />} />
             <Route path="betreuung/:stelleId" element={<BetreuungsstelleDetailPage />} />
             {/* Unterkunftsrechner der Stelle (LLH-1520); gegatet über das Segment `betreuung`. */}
@@ -594,7 +671,11 @@ export const appRouten = createRoutesFromElements(
             {/* Registrierliste drucken (LLH-1616); gegatet über das Segment `betreuung`. */}
             <Route
               path="betreuung/:stelleId/registrierliste/druck"
-              element={<RegistrierlisteDruckPage />}
+              element={
+                <DruckVorschau>
+                  <RegistrierlisteDruckPage />
+                </DruckVorschau>
+              }
             />
             <Route path="schaeden/:schadenId" element={<SchaedenDetailPage />} />
             {/* Detailseite eines Evakuierungsbezirks; gegatet über das Segment `evakuierung`. */}
