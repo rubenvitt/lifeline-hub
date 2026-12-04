@@ -1060,8 +1060,9 @@ function FahrzeugeInhalt() {
    * `funkrufname` fließt (`mindestBreite`, LFH-523), alle übrigen tragen eine Zahlbreite; so passt
    * die Tabelle auf den Fükw-Schirm, auch wenn die Besatzung „Ist … · Soll …“ zeigt; die
    * Besatzung hält dabei eine Zeile (326 px für „unterbesetzt“ samt Ist und Soll). Den Rest
-   * nimmt der Funkrufname: neben „ad-hoc“ und Auslöser trägt er bei 1440 rund 30 Zeichen in einer
-   * Zeile, ein längerer bricht um (Entscheidung Ruben, 10.10.2026). Unter `xxl`
+   * nimmt der Funkrufname: neben „ad-hoc“ und Auslöser trägt er bei 1440 rund 26 Zeichen in einer
+   * Zeile, ein längerer bricht um (Entscheidung Ruben, 10.10.2026, damals 30 Zeichen; seit der
+   * 90-px-Rail, LLH-2279, 26 px weniger). Unter `xxl`
    * weichen `typ`, `kennzeichen` und `traeger`, alle über den Spaltenschalter und im Zähler (wie
    * die Personalseite). `typ` weicht seit LLH-1079 Teil II (damals brachten „Entlassen“ und „⋯“
    * die Aktionsspalte auf 170 px): sonst blieben dem Funkrufnamen keine 30 Zeichen; den Typ trägt
@@ -1073,8 +1074,8 @@ function FahrzeugeInhalt() {
    * je Dichte 82 / 102 / 124 px), und unter `xxl` weichen neben `typ` (seit LLH-1079 Teil II),
    * `kennzeichen` und `traeger` auch `abschnitt` (130 px, lesend; die Einheit nennt ihn mittelbar,
    * das Tableau gliedert nach ihm) und `seit` (90 px). Gemessen bei 1440 kompakt: Funkrufname
-   * 386 px (Rail 64 px, LLH-2044), Zeile 45 px; ein Stamm-Name trägt 30 Zeichen in einer Zeile,
-   * ein Ad-hoc-Name neben „ad-hoc“ 27. Einzeilig ist der Regelfall, keine harte Grenze: ein längerer Ad-hoc-Name und bei
+   * 358 px (Rail 90 px, LLH-2279), Zeile 45 px; ein Stamm-Name trägt rund 26 Zeichen in einer
+   * Zeile, ein Ad-hoc-Name neben „ad-hoc“ rund 23. Einzeilig ist der Regelfall, keine harte Grenze: ein längerer Ad-hoc-Name und bei
    * 1366 schon kürzere Namen werden zweizeilig, ebenso eine Einheit mit langem Namen — beides
    * bricht an Wortgrenzen und ist kein Überlauf. Einheit, Status, Besatzung und Aktionen weichen
    * nie. Wer eine Breite ändert, misst neu

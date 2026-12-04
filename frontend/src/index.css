@@ -337,3 +337,16 @@ main:has([data-lfh='ausgabe-kurzzeile']) {
     transform: none !important;
   }
 }
+
+/* Aufforderungen einzeilig in der Personaltabelle, in `kompakt` (LFH-975, Gate 1 „Kräfte-Listen“;
+   `PersonalPage.tsx`, „Gemessen gegen 1180 und 1440“): Einheit, Fahrzeug und Position sind so
+   breit, dass „Fahrzeug eintragen“ dort eine Zeile hält. `leerKnopfStil` lässt Aufforderungen
+   umbrechen, damit sie in der Karte am Handschirm nicht überlaufen; in der Tabelle senkte das ihre
+   Mindestbreite auf „eintragen“, und die Spaltenverteilung drückte sie in zwei Zeilen, sobald
+   lange Werte mit Verweis und Stift (Einheit, Funktion) ihre Spalten verbreiterten. Einzeilig
+   verlangt die Spalte ihre ganze Breite, und die Verteilung nimmt sie anderswo. In den größeren
+   Stufen dürfen sie umbrechen: am Tablet quer (1180, `komfortabel`) liefe die Tabelle sonst über.
+   `!important`, weil der Umbruch als Inline-Stil am Knopf steht. */
+html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lfh='aufforderung'] {
+  white-space: nowrap !important;
+}

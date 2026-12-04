@@ -66,7 +66,11 @@ export function railZielStil(
     // Das Ziel ist ein `<a href>` oder ein `<button>` (LLH-1732); beide sehen gleich aus.
     textDecoration: 'none',
     minHeight: Math.max(RAIL_ZEILE, token.controlHeight),
-    padding: `${token.paddingXS}px 2px`,
+    // Waagerecht kein Polster: „KOMMUNIKATION“ misst je nach Schriftraster 83 bis 86 px (unter
+    // Linux mit ganzzahligen Glyphenbreiten 86), die 90-px-Rail hat nach der Haarlinie 89. Mit
+    // 2 px je Seite blieben 85, und das Etikett lief über (`e2e/rail-etikett.spec.ts`). Mittig
+    // steht es so oder so; das Polster begrenzte nur die Höchstbreite.
+    padding: `${token.paddingXS}px 0`,
     border: 'none',
     cursor: 'pointer',
     borderRadius: form.radiusSteuer,

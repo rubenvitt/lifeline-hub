@@ -161,7 +161,10 @@ test('Enter im Kontextmenü löst nur den gewählten Eintrag aus, nicht den Glie
   await page.keyboard.press('Shift+F10');
   const menue = page.getByRole('menu', { name: 'Aktionen zu Abschnitt Auftrag in der Gliederung' });
   await expect(menue).toBeVisible();
-  // Erster Eintrag ist „Zum Abschnitt springen“; einer weiter steht „Text kopieren“.
+  // Erster Eintrag ist „Zum Abschnitt springen“; einer weiter steht „Text kopieren“. Der Fokus
+  // kommt erst einige Bilder nach dem Einblenden ins Menü (antd `autoFocus` über `raf`, 3): ein
+  // Pfeil davor landete noch am Gliederungseintrag und ginge verloren.
+  await expect(menue.getByRole('menuitem', { name: 'Zum Abschnitt springen' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menue.getByRole('menuitem', { name: 'Text kopieren' })).toBeFocused();
   await page.keyboard.press('Enter');

@@ -246,11 +246,11 @@ describe('IconRail · Dichte', () => {
   });
 
   it('trägt ZWEI Angaben, nicht eine (LFH-365)', () => {
-    // Konkreter Wert als LITERAL: `paddingXS` der Stufe (8) senkrecht, waagerecht 2 px —
-    // die 90-px-Rail hat für eine mitwachsende Seitenpolsterung keinen Platz.
+    // Konkreter Wert als LITERAL: `paddingXS` der Stufe (8) senkrecht, waagerecht keins —
+    // die 90-px-Rail braucht ihre ganze Innenbreite für „KOMMUNIKATION“.
     const stil = railZielStil(tokenFuer('handschuh'), { aktiv: false });
     expect(stil.minHeight).toBe(72);
-    expect(stil.padding).toBe('8px 2px');
+    expect(stil.padding).toBe('8px 0');
   });
 });
 
