@@ -232,6 +232,8 @@ export default function EinsatzleiterAngabe({
           )}
           <ZeitpunktEingabe
             art="ereignis"
+            // Den Abstand nennt die Angabe selbst (`ungewoehnlich`, LLH-2276), nicht auch das Feld.
+            ohneZukunftHinweis
             aria-label="Einsatzleiter seit"
             placeholder="seit jetzt"
             style={{ width: '100%' }}
