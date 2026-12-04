@@ -73,7 +73,7 @@ export default function DruckKnopf({
   if (ohneOrganisation) return knopf;
 
   return (
-    <SchreibweisePfeil onWahl={starte} weg="Drucken / als PDF" gesperrt={gesperrt}>
+    <SchreibweisePfeil onWahl={starte} was="des Drucks" gesperrt={gesperrt}>
       {knopf}
     </SchreibweisePfeil>
   );

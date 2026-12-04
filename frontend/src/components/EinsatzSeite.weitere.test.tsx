@@ -106,7 +106,7 @@ describe('EinsatzSeite — Spielarten eines Nebenwegs', () => {
     onWahl: csv,
     laeuft,
     varianten: {
-      name: 'CSV exportieren: Schreibweise',
+      name: 'Schreibweise der CSV-Datei',
       eintraege: [
         { key: 'taktisch', label: 'Taktisch', onWahl: taktisch },
         { key: 'datum', label: 'Datum und Uhrzeit', onWahl: vi.fn() },
@@ -122,9 +122,7 @@ describe('EinsatzSeite — Spielarten eines Nebenwegs', () => {
     const kopf = container.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
     await userEvent.click(within(kopf).getByRole('button', { name: 'CSV exportieren' }));
     expect(csv).toHaveBeenCalledTimes(1);
-    await userEvent.click(
-      within(kopf).getByRole('button', { name: 'CSV exportieren: Schreibweise' }),
-    );
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Schreibweise der CSV-Datei' }));
     await waitFor(() => expect(offenesMenue()).not.toBeNull());
     await userEvent.click(within(offenesMenue()).getByRole('menuitem', { name: 'Taktisch' }));
     expect(taktisch).toHaveBeenCalledTimes(1);

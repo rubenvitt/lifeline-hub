@@ -146,7 +146,7 @@ export default function DokumentAnlagen({
   const anfuegen = darfAnfuegen ? (
     <SchreibweisePfeil
       onWahl={starteAufnahme}
-      weg="Fernmeldeskizze anfügen"
+      was="der Skizze"
       gesperrt={laeuft || anlagen.length >= MAX_ANLAGEN}
     >
       <Button

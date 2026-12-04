@@ -104,7 +104,7 @@ export function useDruckNebenwege({
       label: DRUCKEN,
       ...(vorbereiten ? { laeuft: bereitetVor } : {}),
       onWahl: () => starte('einsatz'),
-      ...(inVorschau ? {} : { varianten: schreibweiseVarianten(DRUCKEN, starte) }),
+      ...(inVorschau ? {} : { varianten: schreibweiseVarianten('des Drucks', starte) }),
     },
   ];
 }

@@ -66,7 +66,7 @@ export function useAusgabeNebenwege({
     label: personalFrei === false ? `Excel (${MODUL_PERSONAL_GESPERRT})` : 'Excel',
     laeuft: fuerDiesen && mappe.isPending,
     onWahl: () => laden('einsatz'),
-    varianten: schreibweiseVarianten('Excel', laden),
+    varianten: schreibweiseVarianten('der Excel-Mappe', laden),
     ...(personalFrei !== true ? { gesperrt: true as const } : {}),
   };
   return {

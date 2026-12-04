@@ -74,7 +74,7 @@ describe('useSchichtplanAusgabe (LLH-1557, LLH-1836)', () => {
     zeige(true);
     await userEvent.click(screen.getByRole('button', { name: 'Excel' }));
     await waitFor(() => expect(abgerufen).toEqual([null]));
-    await userEvent.click(screen.getByRole('button', { name: 'Excel: Schreibweise' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Schreibweise der Excel-Mappe' }));
     const menue = await waitFor(() => {
       const m = document.querySelector<HTMLElement>(
         '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',

@@ -425,7 +425,7 @@ export default function SchaedenPage() {
             laeuft: csvExport.laeuft,
             onWahl: () => csvExport.exportieren(),
             // Erfassungszeit in der Schreibweise des Einsatzes oder einer festen (LLH-2435).
-            varianten: schreibweiseVarianten('CSV exportieren', csvExport.exportieren),
+            varianten: schreibweiseVarianten('der CSV-Datei', csvExport.exportieren),
           },
         ],
       }}

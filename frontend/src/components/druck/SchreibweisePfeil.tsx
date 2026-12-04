@@ -9,8 +9,8 @@ interface Props {
   children: ReactNode;
   /** Wahl im Winkel: dieselbe Aktion in einer festen Schreibweise. */
   onWahl: (wahl: Schreibweise) => void;
-  /** Etikett des Knopfs; nennt den Winkel („Drucken / als PDF: Schreibweise“). */
-  weg: string;
+  /** Die Ausgabe im Genitiv; nennt den Winkel („Schreibweise des Drucks“). */
+  was: string;
   gesperrt?: boolean;
 }
 
@@ -20,8 +20,8 @@ interface Props {
  * Der Knopf wirkt wie bisher in der Schreibweise des Einsatzes, der Winkel bietet „Taktisch“ und
  * „Datum und Uhrzeit“ — dieselbe Gestalt wie die Spielarten eines Nebenwegs im Seitenkopf.
  */
-export default function SchreibweisePfeil({ children, onWahl, weg, gesperrt = false }: Props) {
-  const varianten = schreibweiseVarianten(weg, onWahl);
+export default function SchreibweisePfeil({ children, onWahl, was, gesperrt = false }: Props) {
+  const varianten = schreibweiseVarianten(was, onWahl);
   return (
     // `data-lfh="geteilter-knopf"`: der Seitenkopf zählt beide Teile als EINE Aktion.
     <span data-lfh="geteilter-knopf" style={{ display: 'inline-flex' }}>

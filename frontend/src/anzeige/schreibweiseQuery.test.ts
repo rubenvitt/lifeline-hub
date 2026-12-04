@@ -14,8 +14,8 @@ describe('schreibweiseQuery', () => {
 describe('schreibweiseVarianten', () => {
   it('bietet die beiden festen Schreibweisen und nennt den Weg', () => {
     const gewaehlt: string[] = [];
-    const v = schreibweiseVarianten('Excel', (w) => gewaehlt.push(w));
-    expect(v.name).toBe('Excel: Schreibweise');
+    const v = schreibweiseVarianten('der Excel-Mappe', (w) => gewaehlt.push(w));
+    expect(v.name).toBe('Schreibweise der Excel-Mappe');
     expect(v.eintraege.map((e) => e.label)).toEqual(['Taktisch', 'Datum und Uhrzeit']);
     v.eintraege.forEach((e) => e.onWahl());
     expect(gewaehlt).toEqual(['taktisch', 'datum_uhrzeit']);
