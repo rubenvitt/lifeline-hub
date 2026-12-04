@@ -84,7 +84,7 @@ neu:     Zeit = 041830dez26 · in 10 min              (Achtung)
          Zeit liegt 10 min in der Zukunft            → [Erfassen als 18:30] → [Trotzdem erfassen als 18:30]
 
 18:20 · Meldung, Feld Eingang: 1830
-vorher:  [041830… ] = 031830dez26 · gestern          (grau)
+vorher:  [1830    ] = 031830dez26 · gestern          (grau)
 neu:     [1830    ] = 041830dez26 · in 10 min        (Achtung); nach der Übernahme „in 10 min“
 
 18:20 · Kräfte-Zeitachse, Feld Zeitpunkt: 1830
