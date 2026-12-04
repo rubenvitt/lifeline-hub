@@ -387,6 +387,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   im Namen und in `PW_SHARD` (`ci-stufen.test.sh` hält sie gleich). Auffrischen: das Artefakt
   `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs „e2e-Bericht“
   (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
+- **Die Rust-Suite läuft in der CI auf sieben Runnern** (LLH-2484, ADR-0160): je drei Anteile
+  Unit-Tests der Bibliotheken (`RUST_TEIL=bibliothek`) und Integrationstests (`integration`) mit
+  `RUST_ANTEIL=k/n` über `--nur rust-tests`, dazu `RUST_TEIL=rest` über `--nur rust` (Binaries,
+  Beispiele, Doku-Tests, Hülle, Schritt 15 und 19). Ein Anteil fährt jeden n-ten Test der nach
+  Namen sortierten Liste aller seiner Testprogramme, über `cargo test … -- --exact <Namen>`.
+  Lokal und ohne `RUST_TEIL` bleibt Schritt 4 ein Aufruf. Ein neuer Test braucht dafür nichts;
+  ein Test, der nur zusammen mit einem anderen im selben Prozess grün ist, fällt hier auf.
 - **Keine Namen, die sich nur in der Groß-/Kleinschreibung unterscheiden** (LFH-1053, Schritt 14,
   `scripts/check-schreibweisen.sh`): je Verzeichnis weder ganze Namen noch Modulnamen (ohne
   TS/JS-Endung, Verzeichnisse zählen mit). Die CI läuft nur unter Linux; den Konflikt sah erst

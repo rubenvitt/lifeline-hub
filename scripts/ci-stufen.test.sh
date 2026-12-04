@@ -235,7 +235,18 @@ pruefe "berichte nur ohne Abbruch" gleich "$(job_if "$SUITEN" berichte)" "\${{ !
 # darf ihn nicht verhindern (design.md, D2).
 pruefe "berichte scheitert, ohne den Aufruf rot zu machen (Job-Ebene, nicht nur ein Schritt)" \
   grep -qx '    continue-on-error: true' <<< "$(job "$SUITEN" berichte)"
-pruefe "rust: Gruppe je Branch ohne Abbruch (läuft zu Ende)" gleich "$(job_gruppe "$SUITEN" rust)" "ci-rust-$JE_BRANCH|false"
+pruefe "rust: Gruppe je Anteil und Branch ohne Abbruch (läuft zu Ende)" \
+  gleich "$(job_gruppe "$SUITEN" rust)" "ci-rust-\${{ matrix.teil }}\${{ matrix.anteil }}-$JE_BRANCH|false"
+# Die Rust-Suite in Anteilen (LLH-2484, ADR-0160): Teil und Anteil gehen als Umgebung an
+# check-all.sh; nur `rest` fährt das ganze Bündel und pflegt den Cache.
+r_job="$(job "$SUITEN" rust)"
+pruefe "rust: Teil und Anteil aus der Matrix" enthaelt "$r_job" "RUST_TEIL: \${{ matrix.teil }}"
+pruefe "rust: Anteil aus der Matrix" enthaelt "$r_job" "RUST_ANTEIL: \${{ matrix.anteil }}"
+pruefe "rust: Unit- und Integrationstests in Anteilen, dazu rest" test \
+  "$(grep -oE '\{ teil: [a-z]+, anteil: [^ ]+ \}' <<< "$r_job" | sed 's/{ teil: //; s/, anteil: / /; s/ }//' | tr '\n' ',')" \
+  = 'bibliothek 1/3,bibliothek 2/3,bibliothek 3/3,integration 1/3,integration 2/3,integration 3/3,rest "",'
+pruefe "rust: nur rest schreibt den Cache" enthaelt "$r_job" "save-if: \${{ matrix.teil == 'rest' }}"
+pruefe "rust: Wächter je Anteil" enthaelt "$r_job" "WAECHTER_KONTEXT: Rust-Suite Wächter \${{ matrix.teil }}"
 pruefe "frontend: Gruppe je Anteil und Branch ohne Abbruch (läuft zu Ende)" \
   gleich "$(job_gruppe "$SUITEN" frontend)" "ci-frontend-\${{ matrix.shard }}-$JE_BRANCH|false"
 pruefe "e2e: Gruppe je Branch ohne Abbruch (läuft zu Ende)" gleich "$(job_gruppe "$SUITEN" e2e)" "ci-e2e-$JE_BRANCH|false"
@@ -773,7 +784,7 @@ pruefe "Gegenprobe (d): die Ausnahme wird gefunden (die Suche liest die echten D
   test "$(statuses_im_pr "$WF" | tr '\n' ' ')" = "pr.yml:suiten suiten.yml:rust "
 # Die Ausnahme setzt nur ihren eigenen Status, keinen, der im Ruleset steht.
 kontexte="$(code_ohne_kommentar "$SUITEN" | grep -oE 'context=("[^"]*"|[^[:space:]]+)' | sort -u | tr '\n' '|')"
-pruefe "(d) suiten.yml setzt nur den Status „Rust-Suite Wächter“" test "$kontexte" = 'context="Rust-Suite Wächter"|'
+pruefe "(d) suiten.yml setzt nur den Status „Rust-Suite Wächter …“" test "$kontexte" = 'context="$WAECHTER_KONTEXT"|'
 
 # Negativproben: jede Regel schlägt an einem kleinen Gegenbeispiel an, sonst wäre sie wertlos.
 probe="$(mktemp -d)"
@@ -881,7 +892,7 @@ pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migra
 # Kanal-Lauf (Environment `pruefung`) nennt ihn nicht mehr, auch nicht im Übergang.
 pruefe "migrationen-kanal.yml: keine Release-App mehr" fehlt "$(code_ohne_kommentar "$MIGK")" "RELEASE_APP_"
 r="$(schritt "$SUITEN" rust "Rust-Suite")"
-pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur rust"
+pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur \"$buendel\""
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
 pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
   enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"
