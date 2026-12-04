@@ -353,12 +353,13 @@ export default function EinsatzabschnittePage() {
       : (abschnitte.find((a) => a.ueber_abschnitt_id == null) ?? null);
 
   // Feldmarke `?feld=` (LLH-2432, `routing/useFeldmarke.ts`): der zweite Auftrag desselben Links.
-  // Sie wartet, bis `?abschnitt=` angewandt und geräumt ist, und wirkt nur, wenn dessen Abschnitt
-  // gewählt im Detail der Gliederung steht. Sonst (Abschnitt gibt es nicht, nur die Vorwahl steht,
-  // Link ohne Abschnitt) verschwindet sie still.
+  // Sie wartet, bis `?abschnitt=` angewandt und geräumt ist und der Einsatz geladen ist (bis dahin
+  // zeichnet die Seite nur das Gerippe), und wirkt nur, wenn dessen Abschnitt gewählt im Detail der
+  // Gliederung steht. Sonst (Abschnitt gibt es nicht, nur die Vorwahl steht, Link ohne Abschnitt)
+  // verschwindet sie still.
   const feldmarke = useFeldmarke(
     parseAbschnittFeld,
-    searchParams.has('abschnitt')
+    searchParams.has('abschnitt') || einsatzQuery.isLoading
       ? 'warten'
       : linkAbschnitt != null &&
           linkAbschnitt === gewaehlt &&

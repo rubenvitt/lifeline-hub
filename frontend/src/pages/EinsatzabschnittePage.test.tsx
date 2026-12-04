@@ -2250,6 +2250,31 @@ describe('EinsatzabschnittePage · Feldmarke ?feld= (LLH-2432)', () => {
     expect(screen.queryByRole('combobox', { name: 'Sprechgruppen' })).toBeNull();
   });
 
+  // Kalter Cache (neuer Tab, direkt geöffneter Link): die Abschnitte stehen vor dem Einsatz, die
+  // Seite zeichnet bis dahin nur das Gerippe. Die Marke wartet, statt still zu verfallen.
+  it('lädt der Einsatz später als die Abschnitte, wartet die Feldmarke auf das Detail', async () => {
+    server.use(
+      http.get('/api/incidents/1', async () => {
+        await delay(300);
+        return HttpResponse.json({ ...einsatz, meine_rolle: 'einsatzleitung', status: 'aktiv' });
+      }),
+      ...handlers('einsatzleitung', 'aktiv', zwei).slice(1),
+    );
+    renderMitProviders(
+      <>
+        <Ort />
+        <Routes>
+          <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
+        </Routes>
+      </>,
+      { route: '/einsaetze/1/einsatzabschnitte?abschnitt=6&feld=sprechgruppen' },
+    );
+    expect(await screen.findByText('Abschnitt: Süd')).toBeInTheDocument();
+    await waitFor(() => expect(ziel()).toHaveClass('feld-hervorgehoben'));
+    expect(within(ziel()!).getByRole('button', { name: /Sprechgruppen eintragen/ })).toHaveFocus();
+    await geraeumt();
+  });
+
   it('ohne Schreibrecht bekommt das Feld selbst den Fokus', async () => {
     springe('abschnitt=6&feld=sprechgruppen', 'beobachter');
     await geraeumt();
