@@ -48,12 +48,15 @@ pub fn wecken() {
 }
 
 /// Ob an einer Kopplung etwas läuft: ein aktiver geführter oder gespiegelter Einsatz einer
-/// zugeordneten Org (D12).
+/// zugeordneten Org (D12). Der Review-Einsatz zählt nicht: er ist dauerhaft aktiv und verlässt
+/// die Instanz nie (ADR-0157).
 pub async fn ist_aktiv(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppError> {
-    Ok(sqlx::query_scalar(
+    Ok(sqlx::query_scalar(concat!(
         "SELECT EXISTS (SELECT 1 FROM einsatz e JOIN instanz_kopplung_org o ON o.org_id = e.org_id \
             WHERE o.kopplung_id = ?1 AND o.widerrufen_at IS NULL AND e.status = 'aktiv' \
-            AND e.spiegel = 0) \
+            AND e.spiegel = 0 AND NOT ",
+        crate::helfer::review_zugang::review_einsatz_sql!(),
+        ") \
          OR EXISTS (SELECT 1 FROM einsatz_spiegel s JOIN einsatz e ON e.id = s.einsatz_id \
             JOIN instanz_kopplung_org o ON o.id = s.kopplung_org_id \
             WHERE o.kopplung_id = ?1 AND s.beendet_at IS NULL AND e.status = 'aktiv') \
@@ -72,8 +75,8 @@ pub async fn ist_aktiv(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppE
          OR EXISTS (SELECT 1 FROM hinweis_ausgang h JOIN instanz_kopplung_org o ON o.id = h.kopplung_org_id \
             WHERE o.kopplung_id = ?1 AND o.widerrufen_at IS NULL) \
          OR EXISTS (SELECT 1 FROM mitarbeit_nachtrag n JOIN einsatz_spiegel s ON s.einsatz_id = n.einsatz_id \
-            WHERE n.kopplung_id = ?1 AND s.beendet_at IS NULL)",
-    )
+            WHERE n.kopplung_id = ?1 AND s.beendet_at IS NULL)"
+    ))
     .bind(kopplung_id)
     .fetch_one(pool)
     .await?)

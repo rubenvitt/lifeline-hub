@@ -237,6 +237,55 @@ async fn code_einer_gewoehnlichen_einladung_wird_abgelehnt() {
     assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz").await, 1);
 }
 
+/// Wer den Code wechselt (etwa nach einem Leck), zieht den alten ein, auch wenn sich der neue
+/// nicht einrichten lässt.
+#[tokio::test]
+async fn codewechsel_zieht_den_alten_code_ein_auch_wenn_der_neue_nicht_eingerichtet_wird() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (_, alt) = eingerichtet(&pool, &an()).await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/invitations"),
+        &admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sqlx::query("UPDATE helfer_einladung SET code_hash = ? WHERE id = ?")
+        .bind(code::hash("ANDERER1"))
+        .bind(v["id"].as_i64().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let anderer = Schalter::aus_code(Some("ANDERER1")).unwrap();
+    assert_eq!(
+        review_zugang::sichern(&pool, &anderer).await.unwrap(),
+        Gesichert::CodeVergeben
+    );
+    assert!(
+        einladung_zeile(&pool, alt).await.1,
+        "alte Einladung widerrufen"
+    );
+    assert!(einladung::einladung_pruefen(&pool, CODE).await.is_err());
+
+    // Dasselbe ohne System-Admin.
+    let (_, wieder) = eingerichtet(&pool, &an()).await;
+    sqlx::query("UPDATE benutzer SET aktiv = 0")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let dritter = Schalter::aus_code(Some("DR1TTER3")).unwrap();
+    assert_eq!(
+        review_zugang::sichern(&pool, &dritter).await.unwrap(),
+        Gesichert::KeinAdmin
+    );
+    assert!(einladung_zeile(&pool, wieder).await.1);
+    assert!(einladung::einladung_pruefen(&pool, CODE).await.is_err());
+}
+
 /// Review Focus 5: eine frische Instanz ohne System-Admin.
 #[tokio::test]
 async fn ohne_system_admin_richtet_der_lauf_nichts_ein() {
@@ -960,6 +1009,27 @@ async fn review_einsatz_steht_nicht_in_list_gefuehrt_auch_nicht_nach_widerruf() 
     let ids = gefuehrte(&pool, org).await;
     assert!(!ids.contains(&review), "{ids:?}");
     assert!(ids.contains(&gewoehnlich));
+}
+
+/// Der Review-Einsatz ist dauerhaft aktiv; er hält den Abgleich einer Kopplung nicht im kurzen
+/// Takt.
+#[tokio::test]
+async fn review_einsatz_haelt_den_spiegel_takt_nicht_kurz() {
+    use lifeline_hub::instanz::spiegel::takt;
+    let (_app, pool, _admin, _review, gewoehnlich, _org) = gekoppelt().await;
+    assert!(
+        takt::ist_aktiv(&pool, 1).await.unwrap(),
+        "gewöhnlicher Einsatz"
+    );
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(gewoehnlich)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(!takt::ist_aktiv(&pool, 1).await.unwrap());
+    // Auch nicht, wenn die Einladung widerrufen ist.
+    review_zugang::sichern(&pool, &aus()).await.unwrap();
+    assert!(!takt::ist_aktiv(&pool, 1).await.unwrap());
 }
 
 #[tokio::test]

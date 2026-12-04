@@ -163,6 +163,15 @@ pub async fn sichern(pool: &SqlitePool, schalter: &Schalter) -> Result<Gesichert
             .rows_affected();
             return Ok(Gesichert::Aus { widerrufen });
         };
+        // Ein anderer Code als der des Schalters gilt ab jetzt nicht mehr, auch wenn sich der neue
+        // unten nicht einrichten lässt (Codewechsel nach einem Leck).
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE helfer_einladung SET {WIDERRUFEN_SQL} \
+             WHERE review_zugang = 1 AND widerrufen_at IS NULL AND code_hash <> ?"
+        )))
+        .bind(hash)
+        .execute(&mut *conn)
+        .await?;
         let Some((ersteller, org_id)) = find_ersteller(conn).await? else {
             return Ok(Gesichert::KeinAdmin);
         };

@@ -9,6 +9,10 @@ gilt_fuer:
   - src/helfer/einladung.rs
   - src/routes/helfer.rs
   - src/einsatz/mod.rs
+  - src/einsatz/archiv.rs
+  - src/einsatz/repo.rs
+  - src/config.rs
+  - src/main.rs
   - src/instanz/spiegel/**
   - src/instanz/fuehrung/repo.rs
   - migrations/0423_helfer_review_zugang.sql

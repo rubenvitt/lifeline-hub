@@ -1164,9 +1164,11 @@ sequenceDiagram
   über die Routen enden mit 409 (`src/routes/helfer.rs`).
 - Der Review-Einsatz verlässt die Instanz nie: Spiegel (`src/instanz/spiegel/liefern.rs`),
   Führungsakte (`src/instanz/fuehrung/repo.rs`), Hinweisziele
-  (`src/instanz/spiegel/hinweis.rs`), Verwahrung (`src/instanz/spiegel/lebensende.rs`) und Archiv
-  (`src/einsatz/archiv.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
-  aus (`src/einsatz/mod.rs`), auch nach dem Widerruf seiner Einladung.
+  (`src/instanz/spiegel/hinweis.rs`), Verwahrung (`src/instanz/spiegel/lebensende.rs`), Archiv
+  (`src/einsatz/archiv.rs`) und das Band der gesperrten Hubs für iOS-Push
+  (`src/einsatz/repo.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
+  aus (`src/einsatz/mod.rs`), auch nach dem Widerruf seiner Einladung. Für den Abgleichstakt
+  einer Kopplung zählt er nicht als aktiver Einsatz (`src/instanz/spiegel/takt.rs`).
 
 ## 6.7 Kartenkacheln über Proxy, Cache und Offline-Karte
 
