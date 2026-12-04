@@ -1476,12 +1476,11 @@ async fn widerrufener_schluessel_verwirft_die_offene_uebernahme_beim_naechsten_e
         .await
         .contains(&"fuehrung_ungueltig".to_string()));
     // Der Alarm springt zum Paneel „Führung“, das Verlauf und Bruchstelle zeigt (LLH-2429).
-    let id: i64 = sqlx::query_scalar(
-        "SELECT MAX(id) FROM benachrichtigung WHERE art = 'fuehrung_ungueltig'",
-    )
-    .fetch_one(&elw.pool)
-    .await
-    .unwrap();
+    let id: i64 =
+        sqlx::query_scalar("SELECT MAX(id) FROM benachrichtigung WHERE art = 'fuehrung_ungueltig'")
+            .fetch_one(&elw.pool)
+            .await
+            .unwrap();
     let (s, b) = common::anfrage(
         &elw.app,
         "GET",
@@ -1491,7 +1490,10 @@ async fn widerrufener_schluessel_verwirft_die_offene_uebernahme_beim_naechsten_e
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{b}");
-    assert_eq!(b["pfad"], format!("/einsaetze/{e}/einsatzdaten?paneel=fuehrung"));
+    assert_eq!(
+        b["pfad"],
+        format!("/einsaetze/{e}/einsatzdaten?paneel=fuehrung")
+    );
     elw_meldet(&elw).await;
     let a = &fremde(&hub).await[0];
     assert_eq!(a["fuehrer_kennung"], elw.kennung);
