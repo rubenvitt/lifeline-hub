@@ -196,6 +196,24 @@ final class HelferModellTests: XCTestCase {
         XCTAssertEqual(modell.ausstehenderScan?.code, "ZZ99")
     }
 
+    /// Nach „Alte Anmeldung beenden und neu anmelden“ stehen Zustand, letzte Sendung und
+    /// Verbindung der alten Kopplung nicht mehr da.
+    func testEinNeuerScanNachZustimmungVergisstDieAlteKopplung() async {
+        let modell = HelferModell.start(argumente: ["-HelferTestzustand", "angemeldet"])
+        XCTAssertNotNil(modell.zustand)
+        XCTAssertNotNil(modell.letzteSendung)
+        XCTAssertTrue(modell.gescannt("https://anderer.example.org/helfer#ZZ99"))
+        await modell.bestaetigeNeuenScan(true)
+        XCTAssertEqual(
+            modell.phase,
+            .anmelden(HelferZiel(server: URL(string: "https://anderer.example.org/")!, code: "ZZ99")))
+        XCTAssertNil(modell.zustand)
+        XCTAssertNil(modell.letzteSendung)
+        XCTAssertEqual(modell.verbindungsstand, .unbekannt)
+        XCTAssertEqual(modell.anmeldename, "")
+        XCTAssertEqual(modell.einladung?.code, "ZZ99")
+    }
+
     func testBeendetFuehrtMitWeiterNachZuhause() {
         let modell = HelferModell.start(argumente: ["-HelferTestzustand", "beendet"])
         XCTAssertEqual(modell.phase, .beendet(.einsatzBeendet))
@@ -246,6 +264,28 @@ final class HelferModellTests: XCTestCase {
         XCTAssertEqual(modell.entwurf.qualifikationen, [])
         XCTAssertNil(modell.profil)
         XCTAssertFalse(FileManager.default.fileExists(atPath: ablage.datei.path))
+    }
+
+    /// „Ich bin raus“ und gleich wieder „Ich bin dabei“ im selben Vordergrund: die Abfrage läuft
+    /// für die neue Kopplung wieder (ohne Ortung erführe „Wartet“ sonst nie von der Bestätigung).
+    func testEineNeueKopplungFragtWiederAb() async throws {
+        let modell = zuhause()
+        modell.szene(aktiv: true)
+        defer { modell.szene(aktiv: false) }
+        XCTAssertTrue(modell.fragtAb)
+        let einsatz = try XCTUnwrap(modell.einsaetze.first { $0.relaySupported })
+        modell.dabeiWaehlen(einsatz)
+        await modell.ladeDabeiZiele()
+        await modell.beitreten()
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        await modell.raus()
+        XCTAssertEqual(modell.phase, .zuhause)
+        XCTAssertFalse(modell.fragtAb, "das Ende der Kopplung beendet die Abfrage")
+        modell.dabeiWaehlen(einsatz)
+        await modell.ladeDabeiZiele()
+        await modell.beitreten()
+        XCTAssertEqual(modell.phase, .unbestaetigt)
+        XCTAssertTrue(modell.fragtAb, "die neue Kopplung fragt wieder ab")
     }
 
     func testDasBlattSchliesstOhneAnmeldung() {

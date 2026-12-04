@@ -271,7 +271,11 @@ final class HelferModell {
         zuhauseTakt?.cancel()
         zuhauseTakt = nil
         imVordergrund = aktiv
-        guard aktiv, umgebung == .echt else { return }
+        guard aktiv else { return }
+        // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
+        // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
+        starteAbfrage()
+        guard umgebung == .echt else { return }
         zuhauseTakt = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.aktualisiereZuhause()
@@ -281,15 +285,22 @@ final class HelferModell {
         if Pausieranfrage.abholen(), phase == .aktiv {
             Task { await pausieren() }
         }
-        // Die Freigaben können sich in den Einstellungen geändert haben.
-        if let ortung { ortungVerweigert = ortung.isVerweigert }
+        // Die Freigaben können sich in den Einstellungen geändert haben; der Hinweis gilt nur, wenn
+        // die Kraft sich orten lassen will.
+        if let ortung { ortungVerweigert = phase.gekoppelt && anmeldung.ortungGewuenscht && ortung.isVerweigert }
         Task { await pruefeMitteilungen() }
         if startNachRuhe {
             startNachRuhe = false
             starteOrtung()
         }
-        // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
-        // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
+    }
+
+    /// Fragt im Vordergrund alle 15 s Zustand und Aufträge der Kopplung ab, wenn das noch nicht
+    /// läuft: beim Öffnen und bei jeder neuen Kopplung (auch nach „Ich bin raus“ und neuem „Ich bin
+    /// dabei“ im selben Vordergrund, wo das Ende der alten Kopplung sie beendet hat). Ohne
+    /// Kopplung fragt sie nichts (`aktualisiereZustand` braucht die Verbindung).
+    private func starteAbfrage() {
+        guard imVordergrund, abfrage == nil else { return }
         abfrage = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.aktualisiereZustand()
@@ -298,6 +309,9 @@ final class HelferModell {
             }
         }
     }
+
+    /// Ob die Abfrage im Vordergrund läuft (für die Modelltests).
+    var fragtAb: Bool { abfrage != nil }
 
     // MARK: Einrichten (ADR-0153)
 
@@ -656,6 +670,7 @@ final class HelferModell {
         if umgebung == .test {
             anmeldename = profil.name
             anmeldung.verarbeite(.eingeloest(ortung: ortet))
+            starteAbfrage()
             return
         }
         guard let heimat, let schluessel = geraeteschluessel else { return }
@@ -731,6 +746,9 @@ final class HelferModell {
         ausstehenderScan = nil
         guard ja else { return }
         await beende()
+        // Wie „Weiter“ nach „Ich bin raus“: Zustand, letzte Sendung und Verbindung der alten
+        // Kopplung gehen mit ihr (wie Android).
+        if case .beendet = phase { weiter() }
         anmeldung.verarbeite(.gescannt(neu))
         if phase == .anmelden(neu) { uebernimm(neu) }
     }
@@ -794,6 +812,7 @@ final class HelferModell {
         if umgebung == .test {
             anmeldename = profil.name
             anmeldung.verarbeite(.eingeloest(ortung: ortet))
+            starteAbfrage()
             return
         }
         let verbindung = Serververbindung(server: ziel.server, cookie: nil)
@@ -828,6 +847,9 @@ final class HelferModell {
                 .zustand(zustand.state, grund: zustand.reason, rolle: zustand.rolle))
         }
         starteOrtung()
+        // Das Ende einer früheren Kopplung hat die Abfrage beendet; ohne sie erführe „Wartet“ ohne
+        // Ortung nie von der Bestätigung.
+        starteAbfrage()
         // Nach dem Einlösen fragt die App nach Mitteilungen und meldet Push an (ADR-0111).
         await meldePushAn()
     }
@@ -861,7 +883,10 @@ final class HelferModell {
     /// Ohne Ortungswunsch (403 `tracking_not_requested` oder `tracking_requested = false` im
     /// Zustand) endet die Ortung samt Live-Aktivität; Kopplung, Sitzung und Empfang bleiben.
     private func pruefeOrtungswunsch() {
-        guard !anmeldung.ortungGewuenscht, ortungLaeuft else { return }
+        guard !anmeldung.ortungGewuenscht else { return }
+        // Ohne Ortungswunsch gibt es keinen Hinweis „Die Ortung ist nicht erlaubt“.
+        ortungVerweigert = false
+        guard ortungLaeuft else { return }
         stoppeOrtung()
         aktivitaet?.beende()
     }
@@ -1316,6 +1341,7 @@ final class HelferModell {
         michOrten = false
         personOrten = false
         rausFragen = false
+        ortungVerweigert = false
     }
 
     // MARK: Anzeige
