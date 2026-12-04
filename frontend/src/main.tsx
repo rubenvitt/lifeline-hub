@@ -18,8 +18,11 @@ import { registerSchriften } from './theme/schriften';
 import { ThemeModeProvider } from './theme/ThemeModeProvider';
 import { erzeugeQueryClient } from './api/queryClient';
 import { meldeAppAktualisierungVerfuegbar, setzeAppAktualisierer } from './pwa/appAktualisierung';
+import { installiereEnterBleibt } from './lib/enterBleibt';
 
 dayjs.extend(utc);
+// Ein Enter, das einen Dialog öffnete, sendet ihn nicht gleich ab (LLH-2439).
+installiereEnterBleibt();
 // Das erste Bild wartet auf die Bildschirm-Schriften, höchstens `SCHRIFT_FRIST_MS` (LLH-1272).
 const schriften = registerSchriften();
 
