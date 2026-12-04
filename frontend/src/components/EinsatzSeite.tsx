@@ -1,5 +1,5 @@
 import { IconChevronRechts } from '../icons';
-import { Button, ConfigProvider, Typography, theme } from 'antd';
+import { Button, ConfigProvider, Space, Typography, theme } from 'antd';
 import {
   useCallback,
   useEffect,
@@ -274,6 +274,24 @@ export interface Nebenweg {
    * Menü bleibt das Zeichen weg, es stünde sonst im vorgelesenen Namen.
    */
   sprung?: true;
+  /**
+   * Spielarten desselben Wegs, etwa eine andere Schreibweise der Zeiten einer Ausgabe (LLH-2435).
+   * Der Weg selbst bleibt EIN Klick mit der Vorgabe; ab `md` öffnet ein Winkel neben dem Knopf die
+   * Spielarten, hinter „Weitere“ steht jede als eigener Eintrag „{label} · {Spielart}“.
+   */
+  varianten?: NebenwegVarianten;
+}
+
+/** Spielarten eines Nebenwegs ({@link Nebenweg.varianten}). */
+export interface NebenwegVarianten {
+  /** Zugänglicher Name des Winkels, nennt den Weg („Excel: Schreibweise“). */
+  name: string;
+  eintraege: readonly { key: string; label: string; onWahl: () => void }[];
+}
+
+/** Schlüssel eines Spielart-Eintrags hinter „Weitere“: eindeutig neben den Wegen selbst. */
+function variantenSchluessel(weg: string, variante: string): string {
+  return `${weg}\u0000${variante}`;
 }
 
 /** Nebenwege samt dem zugänglichen Namen des Auslösers „Weitere“ (nennt die Seite). */
@@ -328,48 +346,77 @@ export function NebenwegeImKopf({ name, eintraege, gebuendelt = false }: SeitenN
       <MenueAusloeser
         // Ein laufender Nebenweg sperrt nur seinen Eintrag, nicht den Auslöser: ein Knopf im
         // Ladezustand schluckt Klicks, und Drucken wäre bis zum Ende des Exports unerreichbar.
-        eintraege={eintraege.map((e) =>
+        // Seine Spielarten stehen gleich dahinter und teilen seine Sperre.
+        eintraege={eintraege.flatMap((e) => [
           e.laeuft
             ? { key: e.key, label: `${e.label} (läuft …)`, gesperrt: true as const }
             : { key: e.key, label: e.label, ...(e.gesperrt ? { gesperrt: e.gesperrt } : {}) },
-        )}
+          ...(e.varianten?.eintraege ?? []).map((v) => ({
+            key: variantenSchluessel(e.key, v.key),
+            label: `${e.label} · ${v.label}`,
+            ...(e.laeuft || e.gesperrt ? { gesperrt: true as const } : {}),
+          })),
+        ])}
         zugaenglicherName={name}
-        onWahl={(key) => eintraege.find((e) => e.key === key)?.onWahl()}
+        onWahl={(key) => {
+          for (const e of eintraege) {
+            if (e.key === key) return e.onWahl();
+            const v = e.varianten?.eintraege.find((x) => variantenSchluessel(e.key, x.key) === key);
+            if (v) return v.onWahl();
+          }
+        }}
       />
     );
   }
   return (
     <>
-      {eintraege.map((e) => (
-        <Button
-          key={e.key}
-          href={e.gesperrt ? undefined : e.ziel}
-          disabled={e.gesperrt}
-          loading={e.laeuft}
-          onClick={(ereignis) => {
-            if (e.ziel != null) {
-              // Strg/⌘/Umschalt oder mittlere Taste: der Browser öffnet den Link selbst.
-              if (
-                ereignis.metaKey ||
-                ereignis.ctrlKey ||
-                ereignis.shiftKey ||
-                ereignis.button !== 0
-              )
-                return;
-              ereignis.preventDefault();
-            }
-            e.onWahl();
-          }}
-        >
-          {e.label}
-          {e.sprung && !e.gesperrt && (
-            <span aria-hidden="true" className="lfh-sprung-zeichen">
-              {' '}
-              ›
-            </span>
-          )}
-        </Button>
-      ))}
+      {eintraege.map((e) => {
+        const knopf = (
+          <Button
+            key={e.key}
+            href={e.gesperrt ? undefined : e.ziel}
+            disabled={e.gesperrt}
+            loading={e.laeuft}
+            onClick={(ereignis) => {
+              if (e.ziel != null) {
+                // Strg/⌘/Umschalt oder mittlere Taste: der Browser öffnet den Link selbst.
+                if (
+                  ereignis.metaKey ||
+                  ereignis.ctrlKey ||
+                  ereignis.shiftKey ||
+                  ereignis.button !== 0
+                )
+                  return;
+                ereignis.preventDefault();
+              }
+              e.onWahl();
+            }}
+          >
+            {e.label}
+            {e.sprung && !e.gesperrt && (
+              <span aria-hidden="true" className="lfh-sprung-zeichen">
+                {' '}
+                ›
+              </span>
+            )}
+          </Button>
+        );
+        if (!e.varianten || e.varianten.eintraege.length === 0) return knopf;
+        const varianten = e.varianten.eintraege;
+        return (
+          // Geteilter Knopf: der Weg mit Vorgabe, daneben der Winkel mit den Spielarten.
+          <Space.Compact key={e.key}>
+            {knopf}
+            <MenueAusloeser
+              winkel
+              eintraege={varianten.map((v) => ({ key: v.key, label: v.label }))}
+              zugaenglicherName={e.varianten.name}
+              gesperrt={e.gesperrt || e.laeuft}
+              onWahl={(key) => varianten.find((v) => v.key === key)?.onWahl()}
+            />
+          </Space.Compact>
+        );
+      })}
     </>
   );
 }

@@ -98,6 +98,73 @@ describe.each([
   });
 });
 
+/** Spielarten eines Nebenwegs (LLH-2435): der Weg bleibt ein Klick, die Spielarten kommen dazu. */
+describe('EinsatzSeite — Spielarten eines Nebenwegs', () => {
+  const mitSpielarten = (csv: () => void, taktisch: () => void, laeuft = false): Nebenweg => ({
+    key: 'csv',
+    label: 'CSV exportieren',
+    onWahl: csv,
+    laeuft,
+    varianten: {
+      name: 'CSV exportieren: Schreibweise',
+      eintraege: [
+        { key: 'taktisch', label: 'Taktisch', onWahl: taktisch },
+        { key: 'datum', label: 'Datum und Uhrzeit', onWahl: vi.fn() },
+      ],
+    },
+  });
+
+  it('ab md: der Knopf bleibt ein Klick, der Winkel daneben öffnet die Spielarten', async () => {
+    setzeViewportBreite(1180);
+    const csv = vi.fn();
+    const taktisch = vi.fn();
+    const { container } = zeige([mitSpielarten(csv, taktisch)]);
+    const kopf = container.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    await userEvent.click(within(kopf).getByRole('button', { name: 'CSV exportieren' }));
+    expect(csv).toHaveBeenCalledTimes(1);
+    await userEvent.click(
+      within(kopf).getByRole('button', { name: 'CSV exportieren: Schreibweise' }),
+    );
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    await userEvent.click(within(offenesMenue()).getByRole('menuitem', { name: 'Taktisch' }));
+    expect(taktisch).toHaveBeenCalledTimes(1);
+    expect(csv).toHaveBeenCalledTimes(1);
+  });
+
+  it('hinter „Weitere“ steht jede Spielart als eigener Eintrag hinter ihrem Weg', async () => {
+    setzeViewportBreite(390);
+    const csv = vi.fn();
+    const taktisch = vi.fn();
+    zeige([mitSpielarten(csv, taktisch)]);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    expect(
+      within(offenesMenue())
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual([
+      'CSV exportieren',
+      'CSV exportieren · Taktisch',
+      'CSV exportieren · Datum und Uhrzeit',
+    ]);
+    await userEvent.click(
+      within(offenesMenue()).getByRole('menuitem', { name: 'CSV exportieren · Taktisch' }),
+    );
+    expect(taktisch).toHaveBeenCalledTimes(1);
+    expect(csv).not.toHaveBeenCalled();
+  });
+
+  it('ein laufender Weg sperrt auch seine Spielarten', async () => {
+    setzeViewportBreite(390);
+    zeige([mitSpielarten(vi.fn(), vi.fn(), true)]);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await waitFor(() => expect(offenesMenue()).not.toBeNull());
+    expect(
+      within(offenesMenue()).getByRole('menuitem', { name: 'CSV exportieren · Taktisch' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
 describe('nebenwegeImMenue', () => {
   it('bündelt unter md und ab der Stufe 48, sonst nicht', () => {
     expect(nebenwegeImMenue(true, 30)).toBe(true);

@@ -38,6 +38,15 @@ export function schreibweiseParam(wahl: Schreibweise): Zeitdarstellung | undefin
   return wahl === 'einsatz' ? undefined : wahl;
 }
 
+/**
+ * Die Wahl als Query einer Ausgabe vom Server (Excel, CSV, Akte-ZIP; Server
+ * `routes::support::SchreibweiseQuery`): leer für „Einsatz“, sonst `?time_notation=…`.
+ */
+export function schreibweiseQuery(wahl: Schreibweise): string {
+  const wert = schreibweiseParam(wahl);
+  return wert === undefined ? '' : `?time_notation=${wert}`;
+}
+
 /** Beschriftung der Vorgabe: nennt, was der Einsatz vorgibt („Einsatz (taktisch)“). */
 export function einsatzSchreibweiseLabel(einsatz: Zeitdarstellung | null | undefined): string {
   return `Einsatz (${DARSTELLUNG_NAME[einsatz ?? 'taktisch'].toLowerCase()})`;

@@ -21,6 +21,7 @@ import {
 import { UPLOAD_TIMEOUT_MS } from './upload';
 import { EXPORT_TIMEOUT_MS } from './exportTimeout';
 import { registrierNummer } from '../anzeige/registrierNummer';
+import { schreibweiseQuery, type Schreibweise } from '../anzeige/schreibweise';
 
 /** Felder beim Anlegen (Typ + Ort + Ausmaß Pflicht; Rest optional). Geschädigt FK XOR Freitext. */
 export interface SchadenEingabe {
@@ -329,9 +330,17 @@ export function storniereSchaden(einsatzId: number, schadenId: number): Promise<
   return apiSend<void>(`/api/incidents/${einsatzId}/damages/${schadenId}`, 'DELETE');
 }
 
-/** CSV aller nicht stornierten Schäden des Einsatzes (`routes/einsatz_schaden.rs`, `export`). */
-export function ladeSchaedenExport(einsatzId: number): Promise<Blob> {
-  return apiDatei(`/api/incidents/${einsatzId}/damages/export`, { timeoutMs: EXPORT_TIMEOUT_MS });
+/**
+ * CSV aller nicht stornierten Schäden des Einsatzes (`routes/einsatz_schaden.rs`, `export`); die
+ * Erfassungszeit in Ortszeit und der gewählten Schreibweise (LLH-2435), Vorgabe Einsatz.
+ */
+export function ladeSchaedenExport(
+  einsatzId: number,
+  schreibweise: Schreibweise = 'einsatz',
+): Promise<Blob> {
+  return apiDatei(`/api/incidents/${einsatzId}/damages/export${schreibweiseQuery(schreibweise)}`, {
+    timeoutMs: EXPORT_TIMEOUT_MS,
+  });
 }
 
 /** Registriernummer-Anzeige wie im Backend (S-007). */

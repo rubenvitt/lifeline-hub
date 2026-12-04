@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import type { Schreibweise } from '../anzeige/schreibweise';
 import { exportDateiname, speichereDatei, type ExportInhalt } from './dateiSpeichern';
 
 /**
@@ -13,22 +14,26 @@ import { exportDateiname, speichereDatei, type ExportInhalt } from './dateiSpeic
  * drehte ohne Meldung, und nach der Rückkehr der Verbindung liefe er ungefragt nach (beim
  * Personen-Export samt Audit-Eintrag), womöglich Minuten später und auf einer anderen Seite. So
  * scheitert er sofort mit `NetzFehler` und meldet sich an der Seite.
+ *
+ * Ein Export mit Zeiten nimmt eine Schreibweise (LLH-2435): `exportieren()` die des Einsatzes,
+ * `exportieren('taktisch')` eine feste; `laden` reicht sie an den Server weiter.
  */
 export function useCsvExport(
   einsatzId: number,
   inhalt: ExportInhalt,
-  laden: (einsatzId: number) => Promise<Blob>,
+  laden: (einsatzId: number, schreibweise: Schreibweise) => Promise<Blob>,
 ) {
   const mutation = useMutation({
     networkMode: 'always',
-    mutationFn: async (id: number) => {
-      const datei = await laden(id);
+    mutationFn: async ({ id, schreibweise }: { id: number; schreibweise: Schreibweise }) => {
+      const datei = await laden(id, schreibweise);
       speichereDatei(datei, exportDateiname(inhalt, id));
     },
   });
-  const fuerDiesen = mutation.variables === einsatzId;
+  const fuerDiesen = mutation.variables?.id === einsatzId;
   return {
-    exportieren: () => mutation.mutate(einsatzId),
+    exportieren: (schreibweise: Schreibweise = 'einsatz') =>
+      mutation.mutate({ id: einsatzId, schreibweise }),
     laeuft: fuerDiesen && mutation.isPending,
     fehler: fuerDiesen ? mutation.error : null,
   };

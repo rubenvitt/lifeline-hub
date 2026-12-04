@@ -62,6 +62,35 @@ describe('useSchichtplanAusgabe (LLH-1557, LLH-1836)', () => {
     expect(name).toMatch(/^schichtplan-sanitaetsdienst-stadtfest-\d{4}-\d{2}-\d{2}\.xlsx$/);
   });
 
+  it('„Excel“ nimmt ohne Wahl die Schreibweise des Einsatzes, der Winkel eine feste (LLH-2435)', async () => {
+    vi.spyOn(dateiSpeichern, 'speichereDatei').mockImplementation(() => {});
+    const abgerufen: (string | null)[] = [];
+    server.use(
+      http.get(EXPORT, ({ request }) => {
+        abgerufen.push(new URL(request.url).searchParams.get('time_notation'));
+        return new HttpResponse('PK-mappe');
+      }),
+    );
+    zeige(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Excel' }));
+    await waitFor(() => expect(abgerufen).toEqual([null]));
+    await userEvent.click(screen.getByRole('button', { name: 'Excel: Schreibweise' }));
+    const menue = await waitFor(() => {
+      const m = document.querySelector<HTMLElement>(
+        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+      );
+      expect(m).not.toBeNull();
+      return m!;
+    });
+    expect(
+      within(menue)
+        .getAllByRole('menuitem')
+        .map((e) => e.textContent),
+    ).toEqual(['Taktisch', 'Datum und Uhrzeit']);
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Datum und Uhrzeit' }));
+    await waitFor(() => expect(abgerufen).toEqual([null, 'datum_uhrzeit']));
+  });
+
   it('ein Fehler steht an der Seite und verschwindet beim nächsten Versuch', async () => {
     const speichern = vi.spyOn(dateiSpeichern, 'speichereDatei').mockImplementation(() => {});
     server.use(

@@ -2,7 +2,7 @@
 titel: Zeiten und Kürzel
 gruppen: [alle]
 reihenfolge: 90
-quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx, frontend/src/fuehrung/sachgebiete.ts]
+quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts, frontend/src/components/Datenstand.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/anzeige/staerke.ts, frontend/src/anzeige/StaerkeAnzeige.tsx, frontend/src/anzeige/kuerzel.ts, frontend/src/anzeige/KuerzelErklaerung.tsx, frontend/src/kraefte/Verdichtungszeile.tsx, frontend/src/fuehrung/sachgebiete.ts, frontend/src/components/schreibweiseVarianten.ts, src/zeitstellen.rs, src/ausgang/nachricht.rs]
 ---
 
 ## Überblick
@@ -51,6 +51,17 @@ Angaben wie „vor 3 min“, die Grenze zwischen „1430“ und „091430“ und
 Ausdrucken. Ausdrucke folgen Einsatz und Organisation. Texte, die der Server selbst schreibt (etwa
 automatische Einträge im Einsatztagebuch), stehen am Bildschirm in derselben Wahl, gedruckt wie
 gespeichert in der Schreibweise von Einsatz und Organisation.
+
+### Schreibweise in Export und Versand
+
+Was die App aus der Hand gibt, steht in einer wählbaren Schreibweise: die Excel-Mappe von
+Schichtplan und Planung, die CSV der Schäden (auch in den Anlagen der Einsatzakte) und jeder
+Versand aus dem Postausgang. Ohne Wahl gilt die Schreibweise des Einsatzes, bei einer Planung die
+der Organisation; daneben stehen „Taktisch“ („101430okt26“) und „Datum und Uhrzeit“
+(„10.10.26 14:30“). Die Einstellung des Geräts gilt hier nie, denn die Empfänger lesen nicht am
+eigenen Bildschirm. Ein Versand behält die gewählte Schreibweise auch beim erneuten Senden. Fest
+bleiben Dateinamen, das Blatt „Austausch“ der Mappe, die Pass-CSV, Karten- und Kalenderdateien und
+das Archiv: Sie dienen dem Austausch zwischen Programmen und behalten ihre feste Form.
 
 ### Dauern
 

@@ -381,7 +381,8 @@ Für alle, die die Ablösung sehen und das Modul Personal freigegeben haben, auc
 abgeschlossenen Einsatz:
 
 1. In der Ansicht „Schichtplan“ im Kopf der Seite „Excel“ wählen (auf schmalen Bildschirmen unter
-   „Weitere“).
+   „Weitere“). Die Zeiten stehen dann in der Schreibweise des Einsatzes; der Pfeil neben „Excel“
+   bietet „Taktisch“ und „Datum und Uhrzeit“, unter „Weitere“ stehen beide als eigene Einträge.
 2. Die Mappe wird als Datei gespeichert, etwa `schichtplan-stadtfest-2027-06-26.xlsx`. Der Name
    folgt dem Einsatz und dem Tag des Abrufs.
 
@@ -793,7 +794,8 @@ Die Mappe hat fünf Blätter:
 
 „Austausch“ ist das erste Blatt, damit die Mappe sich wieder einlesen lässt, in denselben oder
 einen anderen Einsatz. Dort stehen die Zeiten mit Versatz, etwa `2027-06-26T14:00+02:00`. Die
-übrigen Blätter nennen Tag, Von und Bis als Text in der Zone des Einsatzes, damit Excel sie nicht
+übrigen Blätter nennen Tag, Von und Bis als Text in der Zone des Einsatzes und in der gewählten
+Schreibweise (Kapitel [Zeiten und Kürzel](zeiten-und-kuerzel.md)), damit Excel sie nicht
 in die Zone des öffnenden Rechners umrechnet; die Stunden sind eine Zahl, die Pause zählt nicht.
 Ein Name steht ungeteilt in der Spalte „Nachname“.
 
