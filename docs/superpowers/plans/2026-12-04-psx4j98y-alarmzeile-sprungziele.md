@@ -146,8 +146,8 @@ sqlx (SQLite).
 - [x] **Step 3: Baustein, Filterfeld und Query-Parameter.** Auf die Bind-Reihenfolge achten: der
   Baustein braucht `jetzt`; `liste` bindet `jetzt` zuerst. Benannte bzw. nummerierte Platzhalter
   so verwenden, wie `ist_ueberfaellig_sql!` es heute tut.
-- [ ] **Step 4: grün**, dazu `cargo test --test meldung` und die Kennzahlen-Tests.
-- [ ] **Step 5: Commit** `feat(meldung): Liste grenzt auf überfällige Bestätigungen ein (LLH-2428)`
+- [x] **Step 4: grün**, dazu `cargo test --test meldung` und die Kennzahlen-Tests.
+- [x] **Step 5: Commit** `feat(meldung): Liste grenzt auf überfällige Bestätigungen ein (LLH-2428)`
 
 ### Task 4: Meldungen – Eingrenzung, Band, Einzeltreffer
 
@@ -298,13 +298,13 @@ sqlx (SQLite).
 **Files:**
 - Create: `frontend/e2e/alarmzeile-sprungziel.spec.ts`
 
-- [ ] **Step 1: Spec:** Einsatz und eine Sofortmeldung mit Bestätigungspflicht per API
+- [x] **Step 1: Spec:** Einsatz und eine Sofortmeldung mit Bestätigungspflicht per API
   (`anmeldenPerApi`, `einsatzPerApi`); Überblick öffnen → Klick auf „1 Sofortmeldung“ in der
   Alarmzeile → Adresse endet auf `/meldungen?nur=sofort`, Band `[data-lfh="filterhinweis"]` mit
   „Sofortmeldungen“, genau eine Karte mit Hervorhebung → „Bestätigen“ → „Keine offenen
   Sofortmeldungen“, Band steht noch. Kein `waitForTimeout`, kein `networkidle`.
-- [ ] **Step 2: Laufen lassen** (`mise exec -- pnpm e2e alarmzeile-sprungziel --trace off`), grün.
-- [ ] **Step 3: Commit** `test(e2e): Alarmzeile führt auf die eingegrenzte Meldungsliste (LLH-2428)`
+- [x] **Step 2: Laufen lassen** (`mise exec -- pnpm e2e alarmzeile-sprungziel --trace off`), grün.
+- [x] **Step 3: Commit** `test(e2e): Alarmzeile führt auf die eingegrenzte Meldungsliste (LLH-2428)`
 
 ### Task 10: Regeln und Doku
 
