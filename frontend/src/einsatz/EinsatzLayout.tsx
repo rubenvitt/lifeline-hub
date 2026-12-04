@@ -531,9 +531,10 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
    * VOR `navigate`, weil der Routenwechsel den lesenden Render auslöst. Ohne Benutzer (Sitzung
    * lädt noch) kein Eintrag.
    */
-  function onModulKlick(modul: ModulEintrag) {
+  function onModulKlick(modul: ModulEintrag, pfad: string) {
     if (benutzer) merkeModulBesuch(benutzer.id, einsatzId, modul.key);
-    navigate(einsatzModulPfad(einsatzId, modulZielRoute(modul)));
+    // Die Adresse der Zeile, nicht die des Moduls: mit Zähler führt sie auf das Gezählte (LLH-2433).
+    navigate(pfad);
     setNavOffen(false);
   }
 

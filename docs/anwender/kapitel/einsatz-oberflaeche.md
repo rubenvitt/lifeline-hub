@@ -766,10 +766,24 @@ Datum-Zeit-Gruppe („171430okt26“), sonst „17.10.26 14:30“. Ein Feld nur 
 - **Relativ zu jetzt**: „j“ oder „jetzt“, „-5“ (vor fünf Minuten), „-1h“, „+30“, „+2h“.
 
 Felder für **Ereignisse** (Eingang, Ereigniszeit, Alarmzeit) legen eine Uhrzeit, die heute noch
-bevorsteht, auf gestern: „2350“ kurz nach Mitternacht ist der Vorabend. Felder für **Fristen**
-(Wiedervorlage, Termin, Frist) legen eine Uhrzeit, die heute vorbei ist, auf morgen. Das Feld
-nennt dann „gestern“ oder „morgen“. Beim Ende eines Zeitraums gilt eine Uhrzeit am Tag des
-Beginns, und liegt sie davor, am Folgetag („2200“ bis „0600“ geht über Mitternacht).
+mehr als 60 Minuten bevorsteht, auf gestern: „2350“ kurz nach Mitternacht ist der Vorabend. Felder
+für **Fristen** (Wiedervorlage, Termin, Frist) legen eine Uhrzeit, die heute vorbei ist, auf
+morgen. Das Feld nennt dann „gestern“ oder „morgen“. Beim Ende eines Zeitraums gilt eine Uhrzeit
+am Tag des Beginns, und liegt sie davor, am Folgetag („2200“ bis „0600“ geht über Mitternacht).
+
+Eine Uhrzeit, die höchstens 60 Minuten voraus liegt, bleibt in einem Feld für Ereignisse **heute**:
+„1830“ um 18:20 ist heute 18:30, nicht gestern. Das Feld nennt den Abstand in Gelb, beim Tippen
+neben der Deutung („= 041830dez26 · in 10 min“), danach „in 10 min“. Dasselbe gilt für Tag und
+Uhrzeit („041830“ am 4. um 18:20) und für jede andere Zeit in der Zukunft, etwa „+30“ oder ein Tag
+aus dem Kalender. Bis zu fünf Minuten voraus gelten als Unterschied zwischen zwei Uhren und
+bleiben ohne Hinweis. Wer wirklich gestern meint, tippt den Tag mit: „031830“. Speichern lässt
+sich eine Zeit in der Zukunft trotzdem; im Einsatztagebuch fragt „Erfassen“ vorher einmal nach
+([Einsatztagebuch](einsatztagebuch.md)).
+
+Einige Felder lassen keine Zukunft zu, weil sie den Stand von jetzt verfälschte: der Zeitpunkt
+eines Statuswechsels in der Kräfte-Zeitachse, einer Übergabe, einer durchgeführten Maßnahme, in
+der Betreuung und „vermisst seit“ einer Person. Sie übernehmen oder speichern eine Zeit, die mehr
+als fünf Minuten voraus liegt, nicht und nennen „liegt in der Zukunft“.
 
 In der Nacht, in der die Sommerzeit endet, gibt es 02:00 bis 02:59 zweimal. Ein Feld für
 Ereignisse nimmt dann das letzte Mal, das schon vorbei ist: „0247“ um 02:50 Winterzeit ist drei

@@ -1011,6 +1011,116 @@ describe('ZeitpunktEingabe — Blatt, wo der Kalender nicht neben das Feld passt
   });
 });
 
+describe('ZeitpunktEingabe — Zukunft im Ereignisfeld (LLH-2426)', () => {
+  mitProzessZone('UTC');
+  // 12.11.2026, 17:59 in Berlin.
+  uhrSteht('2026-11-12T16:59:00Z');
+
+  it('nennt eine Zeit knapp voraus in Achtung, beim Tippen und danach', async () => {
+    const user = userEvent.setup();
+    render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Eingang" art="ereignis" />));
+    await user.type(zeitFeld('Eingang'), '1810');
+    expect(screen.getByText('= 121810nov26 · in 11 min')).toHaveAttribute('data-ungewoehnlich');
+    await user.keyboard('{Enter}');
+    expect(zeitFeld('Eingang')).toHaveValue('121810nov26');
+    expect(screen.getByText('in 11 min')).toHaveAttribute('data-ungewoehnlich');
+    expect(zeitFeld('Eingang')).toHaveAccessibleDescription('in 11 min');
+  });
+
+  it('eine vergangene Zeit trägt keinen Hinweis und keinen Prüfgriff', async () => {
+    const user = userEvent.setup();
+    render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Eingang" art="ereignis" />));
+    await user.type(zeitFeld('Eingang'), '1750');
+    expect(screen.getByText('= 121750nov26')).not.toHaveAttribute('data-ungewoehnlich');
+  });
+
+  it('Fristfeld und Feld ohne Art nennen die Zukunft nicht', async () => {
+    const user = userEvent.setup();
+    render(
+      mitZone(
+        BERLIN,
+        <>
+          <ZeitpunktEingabe aria-label="Frist" art="frist" />
+          <ZeitpunktEingabe aria-label="Filter" />
+        </>,
+      ),
+    );
+    await tippeZeit(user, zeitFeld('Frist'), '1810');
+    await tippeZeit(user, zeitFeld('Filter'), '1810');
+    expect(zeitFeld('Frist')).toHaveValue('121810nov26');
+    expect(zeitFeld('Filter')).toHaveValue('121810nov26');
+    expect(screen.queryByText(/in 11 min/)).not.toBeInTheDocument();
+  });
+
+  it('ein Wert von morgen nennt den Abstand, nicht „morgen“', () => {
+    render(
+      mitZone(
+        BERLIN,
+        <ZeitpunktEingabe
+          aria-label="Seit"
+          art="ereignis"
+          value={alsZeitpunkt('2026-11-13 10:00:00')}
+        />,
+      ),
+    );
+    expect(screen.getByText('in 17 h 01 min')).toHaveAttribute('data-ungewoehnlich');
+    expect(screen.queryByText('morgen')).not.toBeInTheDocument();
+  });
+
+  it('meldet die Sorte über `onHinweis`', async () => {
+    const onHinweis = vi.fn();
+    const user = userEvent.setup();
+    render(
+      mitZone(BERLIN, <ZeitpunktEingabe aria-label="Zeit" art="ereignis" onHinweis={onHinweis} />),
+    );
+    await user.type(zeitFeld('Zeit'), '1810');
+    expect(onHinweis).toHaveBeenLastCalledWith({
+      art: 'deutung',
+      text: '= 121810nov26 · in 11 min',
+      ungewoehnlich: true,
+    });
+    await user.keyboard('{Enter}');
+    expect(onHinweis).toHaveBeenLastCalledWith({
+      art: 'tag',
+      text: 'in 11 min',
+      ungewoehnlich: true,
+    });
+  });
+
+  it('mit `ohneZukunftHinweis` steht am geltenden Wert nichts, beim Tippen schon', async () => {
+    const user = userEvent.setup();
+    render(
+      mitZone(BERLIN, <ZeitpunktEingabe aria-label="Seit" art="ereignis" ohneZukunftHinweis />),
+    );
+    await user.type(zeitFeld('Seit'), '1810');
+    expect(screen.getByText('= 121810nov26 · in 11 min')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(zeitFeld('Seit')).toHaveValue('121810nov26');
+    expect(screen.queryByText(/in 11 min/)).not.toBeInTheDocument();
+  });
+
+  it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt den Grund', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      mitZone(
+        BERLIN,
+        <ZeitpunktEingabe
+          aria-label="Eingetroffen"
+          art="ereignis"
+          keineZukunftstage
+          onChange={onChange}
+        />,
+      ),
+    );
+    await user.type(zeitFeld('Eingetroffen'), '1810');
+    expect(screen.getByText('liegt in der Zukunft')).not.toHaveAttribute('data-ungewoehnlich');
+    await user.keyboard('{Enter}');
+    expect(zeitFeld('Eingetroffen')).toHaveValue('1810');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('ZeitpunktEingabe — nichts still korrigieren (LLH-1768)', () => {
   mitProzessZone('UTC');
   // 12.11.2026, 17:59 in Berlin.

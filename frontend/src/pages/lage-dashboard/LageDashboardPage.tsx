@@ -522,16 +522,13 @@ export default function LageDashboardPage() {
                   ))
                 : lagebild.kennzahlen.map((k) => {
                     // Ziel nur in ein freies Modul (LFH-888, design.md D4): Wert bleibt, Link entfällt.
+                    // Das gefilterte Ziel zuerst, sonst das Modul der Kennzahl (LLH-2433).
                     const zielPfad = k.ohneZiel
                       ? undefined
-                      : (k.zielPfad ?? einsatzModulPfad(einsatzId, k.route));
-                    const a = bandKennzahl(
-                      k,
-                      kennzahlZustand[k.etikett],
-                      zielPfad != null && !istPfadGesperrt(zielPfad, freigabenQuery.data)
-                        ? zielPfad
-                        : undefined,
-                    );
+                      : [k.zielPfad, einsatzModulPfad(einsatzId, k.route)].find(
+                          (pfad) => pfad != null && !istPfadGesperrt(pfad, freigabenQuery.data),
+                        );
+                    const a = bandKennzahl(k, kennzahlZustand[k.etikett], zielPfad);
                     return (
                       <Kennzahl
                         key={k.etikett}

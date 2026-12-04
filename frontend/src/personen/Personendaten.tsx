@@ -657,6 +657,8 @@ function PersonendatenInhalt({
             {...f}
             {...popup}
             art="ereignis"
+            // `pruefe` oben nennt die Zukunft; das Feld nennt sie nicht noch einmal (LLH-2426).
+            ohneZukunftHinweis
             value={value}
             onChange={(d) => onChange(d ?? null)}
           />
