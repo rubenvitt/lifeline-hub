@@ -210,10 +210,13 @@ Einen Schalter per Variable gibt es seit LLH-2368 nicht mehr: ohne `PRUEF_APP_CL
 - `Schnellprüfungen` und `Server-Binary` laufen weiter mit dem Code des PRs und sind fälschbar:
   ein Qualitätsriegel, kein Schutz (ADR-0131). Im Ruleset tragen beide die Quelle „GitHub
   Actions“ (`Schnellprüfungen` seit 04.12.2026, LLH-2402; `scripts/ruleset-pruefen.sh` verlangt
-  sie): ein Commit-Status zählt für sie nicht. `statuses: write` hat im PR-Kontext nur noch der
-  Status „Rust-Suite Wächter“ (`suiten.yml`, Job `rust`, Label `voll`); Code aus dem PR kann das
-  Token aus dem Runner lesen, damit aber keinen Pflicht-Check mehr setzen. Fälschen kann die
-  beiden weiter ein eigener Job gleichen Namens im PR (R59). Ganz ohne Einfluss eines PRs sind die
+  sie). Das sperrt den Weg über einen Commit-Status **nicht**: ein Status, den ein Workflow mit
+  dem `GITHUB_TOKEN` setzt, zählt als von GitHub Actions. Gemessen am 04.12.2026 am Probe-PR
+  #1988, ohne Check-Run namens `Schnellprüfungen`: mit einem solchen Status mergebar, vor wie
+  nach dem Pin; ohne ihn gesperrt. Den Status setzt jeder PR mit einem eigenen Workflow samt
+  `statuses: write`, ebenso genügt ein eigener Job gleichen Namens. In den Workflows des
+  Repositorys hat `statuses: write` im PR-Kontext nur der Status „Rust-Suite Wächter“
+  (`suiten.yml`, Job `rust`, Label `voll`; R59). Ganz ohne Einfluss eines PRs sind die
   Pflichtnummern seit LLH-2211, sobald dessen Umstellung durch ist: der Release-Key liegt nur
   noch im Environment `release`, Tags setzt nur die Release-App
   ([Environments](environments.md), ADR-0132; R59).

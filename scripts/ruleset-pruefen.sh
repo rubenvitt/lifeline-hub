@@ -38,9 +38,10 @@ set -euo pipefail
 # ── DIE PFLICHTLISTE, die einzige Stelle im Repository ───────────────────────────────────────
 # <name>|<art>. Art `pflichtnummer` (LLH-2210b): Check-Run der Prüf-App (`pflichtnummern.yml`),
 # MUSS im Ruleset genau die Quelle PRUEF_APP_ID tragen. Art `check`: Check-Run eines
-# Jobs (Token von GitHub Actions); MUSS genau die Quelle GitHub Actions tragen (LLH-2402). Ohne
-# Quelle zählte auch ein Commit-Status, und den setzt Code aus einem PR mit dem Token des
-# Wächter-Status (R59). Diese laufen bewusst mit
+# Jobs (Token von GitHub Actions); MUSS genau die Quelle GitHub Actions tragen (LLH-2402): ohne
+# Quelle zählte ein Status oder Check-Run jeder Quelle. Ein Schutz vor PR-Code ist das NICHT: ein
+# Commit-Status, den ein Workflow mit dem GITHUB_TOKEN setzt, zählt als von GitHub Actions
+# (gemessen am 04.12.2026, `docs/betrieb/pruef-app.md`, „Grenzen“). Diese laufen bewusst mit
 # PR-Code und sind ein Qualitätsriegel, kein Schutz (ADR-0131). `Baut mit Ziel-Branch` ist seit
 # LLH-1899 abgeschafft. `Server-Binary` (LLH-2033): das Binary ohne Dev-Abhängigkeiten, Job
 # `binaer` in `pr.yml`.
@@ -428,7 +429,7 @@ while IFS=$'\t' read -r name quelle; do
         || befunde+=("\`$name\` trägt im Ruleset die Quelle $quelle_text statt der Prüf-App $PRUEF_APP. Dann zählt auch ein Status oder Check-Run, den ein PR selbst setzt (ADR-0131), oder der Check der Prüf-App zählt nicht. Quelle auf die Prüf-App stellen.") ;;
     check)
       [ "$quelle" = "$GITHUB_ACTIONS_APP" ] \
-        || befunde+=("\`$name\` trägt im Ruleset die Quelle $quelle_text statt GitHub Actions (App $GITHUB_ACTIONS_APP). Ohne Quelle zählt auch ein Commit-Status, den Code aus einem PR setzt (R59); mit einer fremden App zählt der Check-Run des Jobs nicht. Quelle auf „GitHub Actions“ stellen.") ;;
+        || befunde+=("\`$name\` trägt im Ruleset die Quelle $quelle_text statt GitHub Actions (App $GITHUB_ACTIONS_APP). Ohne Quelle zählt ein Status oder Check-Run jeder Quelle; mit einer fremden App zählt der Check-Run des Jobs nicht, und jeder PR hängt. Quelle auf „GitHub Actions“ stellen.") ;;
   esac
 done <<< "$eintraege"
 

@@ -85,9 +85,9 @@ lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$GUT_AD
 pruefe_code "Stand seit der Umstellung auf die Prüf-App" 0
 
 echo "==> ruleset-pruefen: Check ohne Quelle (LLH-2402)"
-# Ohne Quelle („Any source“) zählt auch ein Commit-Status, und den setzt Code aus einem PR mit dem
-# Token des Wächter-Status (R59). Verlangt ist deshalb genau GitHub Actions: dann zählt nur der
-# Check-Run des Jobs.
+# Ohne Quelle („Any source“) zählt ein Status oder Check-Run jeder Quelle. Verlangt ist genau
+# GitHub Actions, wie bei `Server-Binary`. Vor PR-Code schützt das nicht: ein Status mit dem
+# GITHUB_TOKEN zählt als GitHub Actions (`docs/betrieb/pruef-app.md`, „Grenzen“).
 lauf "$(antwort "$(regel false "$(eintrag Schnellprüfungen)" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
 pruefe_code "Schnellprüfungen ohne Quelle ist rot" 1
 enthaelt "nennt den Check ohne Quelle" "Schnellprüfungen"
