@@ -88,7 +88,7 @@ final class AnzeigeTests: XCTestCase {
             Anzeige.telefonHinweis, "Nur für die Einsatzleitung, wenn die App nicht erreichbar ist.")
         XCTAssertEqual(
             Anzeige.profilHinweis,
-            "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.")
+            "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.")
         XCTAssertEqual(Anzeige.speichern, "Speichern")
         XCTAssertEqual(
             Anzeige.wartetAufFreischaltung, "Wartet auf Freischaltung durch deine Organisation")

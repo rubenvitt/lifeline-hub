@@ -59,7 +59,7 @@ public enum Anzeige {
     public static let telefonHinweis = "Nur für die Einsatzleitung, wenn die App nicht erreichbar ist."
     /// Satz auf der Seite „Profil“, wohin die Daten gehen.
     public static let profilHinweis =
-        "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
+        "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
     public static let speichern = "Speichern"
     /// Band am Zuhause mit `Freischaltung.BEANTRAGT`.
     public static let wartetAufFreischaltung = "Wartet auf Freischaltung durch deine Organisation"

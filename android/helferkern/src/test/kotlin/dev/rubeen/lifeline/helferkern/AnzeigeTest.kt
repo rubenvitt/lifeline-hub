@@ -117,7 +117,7 @@ class AnzeigeTest {
         assertEquals("Wer bist du?", Anzeige.PROFIL_FRAGE)
         assertEquals("Nur für die Einsatzleitung, wenn die App nicht erreichbar ist.", Anzeige.TELEFON_HINWEIS)
         assertEquals(
-            "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.",
+            "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.",
             Anzeige.PROFIL_HINWEIS,
         )
         assertEquals("Speichern", Anzeige.SPEICHERN)
