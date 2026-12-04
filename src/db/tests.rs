@@ -899,6 +899,190 @@ async fn migration_zeitdarstellung_setzt_altes_zeitformat_auf_vorgabe() {
     assert_eq!(org, None);
 }
 
+/// LLH-2436: Die Vorgabe „0 – Prio. Sprechwunsch“ wird ausgeschrieben, aber nur dort, wo der Name
+/// noch die Vorgabe ist. Fünf Organisationen, die `0008` wie im Bestand befüllt hat:
+/// 1 unverändert, 2 von der Organisation umbenannt, 3 trägt den neuen Namen schon an einer
+/// anderen Zeile, 4 hat die Zeile vom Hub (Schutz-Trigger aus `0306`), 5 hat sie deaktiviert und
+/// umgefärbt. Org 1 belegt zugleich, dass Bestand und [`crate::fahrzeug::STATUS_STARTLISTE`]
+/// danach denselben Katalog tragen.
+#[tokio::test]
+async fn migration_schreibt_fms_status_null_aus_und_laesst_umbenannte_stehen() {
+    use sqlx::migrate::Migrator;
+    use std::borrow::Cow;
+
+    const ALT: &str = "0 – Prio. Sprechwunsch";
+    const NEU: &str = "0 – Priorisierter Sprechwunsch";
+
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(":memory:")
+                .foreign_keys(false),
+        )
+        .await
+        .unwrap();
+    // Die Nummer wandert beim Umlegen (LFH-1014), deshalb über den Namen.
+    let alle = sqlx::migrate!("./migrations");
+    let nummer = alle
+        .iter()
+        .find(|m| m.description == "fahrzeug status null ausgeschrieben")
+        .expect("Migration fahrzeug_status_null_ausgeschrieben")
+        .version;
+    let bis = |unter: i64| Migrator {
+        migrations: Cow::Owned(
+            alle.iter()
+                .filter(|m| m.version < unter)
+                .cloned()
+                .collect::<Vec<_>>(),
+        ),
+        ..Migrator::DEFAULT
+    };
+
+    // Die Organisationen bestehen, bevor `0008` läuft: nur dann befüllt es ihren Katalog.
+    bis(8).run(&pool).await.expect("Migrationen vor 0008");
+    sqlx::query(
+        "INSERT INTO organisation (id, name) VALUES \
+             (1, 'Vorgabe'), (2, 'Umbenannt'), (3, 'Doppelt'), (4, 'Vom Hub'), (5, 'Deaktiviert')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    bis(nummer)
+        .run(&pool)
+        .await
+        .expect("Migrationen vor der Umbenennung");
+
+    let zeile = |org: i64, label: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM fahrzeug_status WHERE org_id = ? AND label = ?",
+            )
+            .bind(org)
+            .bind(label)
+            .fetch_optional(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let stand = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT stand FROM stammdaten_aenderung \
+                     WHERE art = 'fahrzeug_status' AND schluessel = CAST(? AS TEXT)",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+
+    sqlx::query("UPDATE fahrzeug_status SET label = '0 – Notruf' WHERE org_id = 2 AND label = ?")
+        .bind(ALT)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO fahrzeug_status (org_id, label, kategorie, sortier) \
+             VALUES (3, ?, 'gebunden', 110)",
+    )
+    .bind(NEU)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE fahrzeug_status SET aktiv = 0, farbe = '#ff0000' WHERE org_id = 5 AND label = ?",
+    )
+    .bind(ALT)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let vom_hub = zeile(4, ALT).await.expect("Org 4 hat die Vorgabe");
+    sqlx::query(
+        "INSERT INTO stammdaten_herkunft \
+             (kopplung_org_id, org_id, art, fremder_schluessel, lokaler_schluessel) \
+             VALUES (1, 4, 'fahrzeug_status', '900', CAST(? AS TEXT))",
+    )
+    .bind(vom_hub)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let vorgabe = zeile(1, ALT).await.expect("Org 1 hat die Vorgabe");
+    let umbenannt = zeile(2, "0 – Notruf").await.expect("Org 2 ist umbenannt");
+    let stand_vorgabe = stand(vorgabe).await;
+    let stand_umbenannt = stand(umbenannt).await;
+
+    migrate(&pool)
+        .await
+        .expect("läuft durch, auch mit einer Zeile vom Hub");
+
+    let katalog: Vec<(String, String, Option<i64>, i64)> = sqlx::query_as(
+        "SELECT label, kategorie, fms_anker, sortier FROM fahrzeug_status \
+             WHERE org_id = 1 ORDER BY sortier",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let startliste: Vec<_> = crate::fahrzeug::STATUS_STARTLISTE
+        .iter()
+        .map(|(label, kategorie, anker, sortier)| {
+            (
+                label.to_string(),
+                kategorie.to_string(),
+                Some(*anker),
+                *sortier,
+            )
+        })
+        .collect();
+    assert_eq!(
+        katalog, startliste,
+        "Bestand und neue Organisation tragen denselben Katalog"
+    );
+    assert_eq!(
+        zeile(1, NEU).await,
+        Some(vorgabe),
+        "dieselbe Zeile, neuer Name"
+    );
+    assert!(
+        stand(vorgabe).await > stand_vorgabe,
+        "die Umbenennung steht im Verteilungslog, ein gekoppelter ELW bekommt sie"
+    );
+
+    assert_eq!(
+        zeile(2, "0 – Notruf").await,
+        Some(umbenannt),
+        "ein umbenannter Status bleibt"
+    );
+    assert_eq!(zeile(2, NEU).await, None);
+    assert_eq!(
+        stand(umbenannt).await,
+        stand_umbenannt,
+        "und gilt nicht als geändert"
+    );
+
+    assert!(
+        zeile(3, ALT).await.is_some() && zeile(3, NEU).await.is_some(),
+        "der neue Name ist schon vergeben: die alte Zeile bleibt, statt am UNIQUE zu scheitern"
+    );
+    assert_eq!(
+        zeile(4, ALT).await,
+        Some(vom_hub),
+        "eine Zeile vom Hub ändert nur der Hub"
+    );
+
+    let deaktiviert: (i64, Option<String>) =
+        sqlx::query_as("SELECT aktiv, farbe FROM fahrzeug_status WHERE org_id = 5 AND label = ?")
+            .bind(NEU)
+            .fetch_one(&pool)
+            .await
+            .expect("auch eine deaktivierte Vorgabe wird umbenannt");
+    assert_eq!(deaktiviert, (0, Some("#ff0000".to_string())));
+}
+
 /// Das Abbild in [`test_pool`] muss dieselbe Datenbank liefern wie eine frische Migration.
 /// Verglichen werden der vollständige Schema-Text (Tabellen, Indizes, Trigger, FTS-Schatten)
 /// und die Migrationsbuchhaltung.
