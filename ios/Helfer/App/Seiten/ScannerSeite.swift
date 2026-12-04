@@ -5,10 +5,13 @@ import VisionKit
 
 /// Scanner über den ganzen Bildschirm (Spec „Ortung im Hintergrund“, „Scanner“):
 /// `DataScannerViewController` (VisionKit), Rückfall `AVCaptureMetadataOutput`. Meldet den ersten
-/// QR-Code mit Text; ob er eine Helfer-Einladung ist, entscheidet `deuteHelferLink` im Modell.
+/// QR-Code mit Text; ob er eine Helfer-Einladung oder ein Org-QR ist, entscheidet der Kern
+/// (`deuteHelferLink`, `deuteOrgLink`) im Modell.
 struct ScannerSeite: View {
     let gefunden: @MainActor (String) -> Void
     let abbrechen: @MainActor () -> Void
+    /// Satz unter dem Sucher.
+    var hinweis = "QR-Code der Einsatzleitung in den Rahmen halten"
 
     @State private var kamera: Kamerastand = .pruefen
 
@@ -33,7 +36,7 @@ struct ScannerSeite: View {
                         .schrift(Stil.kartentitel, relativeTo: .headline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Text("Einstellungen → Lifeline Helfer → Kamera. Oder „Code eingeben“ auf dem Start.")
+                    Text("Einstellungen → Lifeline Helfer → Kamera. Oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü.")
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                         .multilineTextAlignment(.center)
@@ -57,7 +60,7 @@ struct ScannerSeite: View {
                 }
                 Spacer()
                 if kamera == .visionKit || kamera == .avFoundation {
-                    Text("QR-Code der Einsatzleitung in den Rahmen halten")
+                    Text(hinweis)
                         .schrift(Stil.text, relativeTo: .body)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)

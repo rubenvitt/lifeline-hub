@@ -1,11 +1,14 @@
 Unlisted app distribution: This app is intended for unlisted distribution. It is used only by volunteers of relief organisations (fire brigades, medical and civil protection services) that run their own Lifeline Hub server; it is useless without an invitation from such an organisation.
 
-Purpose: Volunteers share their position with their incident command during an operation and receive tasks. Pairing works only with an invitation (QR code or server address plus code) from the organisation's server.
+Purpose: Volunteers sign in to a running operation, receive tasks and, if they choose "Mich orten lassen", share their position with their incident command. The app works only with the organisation's server: its organisation QR code (approved by the organisation's admin) or an operation invitation (QR code or server address plus code).
 
-Location: The app requests "When In Use" only, never "Always". Background location (UIBackgroundModes location) runs only while the device is paired and confirmed by incident command; it starts only from the foreground and is visible through the location indicator and a Live Activity. "Pausieren" pauses sending, "Abmelden" ends it. Positions go only to the paired server; no history is stored on the device.
+Data: The profile (name, qualifications, optional phone) stays on the device until the volunteer signs in to an operation; the organisation QR request sends the name and the device model to the organisation's server so its admin can approve the phone.
 
-Access for review (valid up to 72 hours):
+Location: The app requests "When In Use" only, never "Always", and only after "Mich orten lassen" is chosen. Background location (UIBackgroundModes location) runs only while the device is signed in and confirmed by incident command; it starts only from the foreground and is visible through the location indicator and a Live Activity. "Pausieren" pauses sending, "Ich bin raus" ends it. Positions go only to the organisation's server; no history is stored on the device.
+
+Access for review (operation invitation, valid up to 72 hours):
 Zugang: <Serveradresse und Code der Einladung, gültig bis …>
-1. Open the app, tap "Code eingeben", enter server address and code.
-2. Enter a display name, choose a unit, tap "Anmelden und Ortung erlauben", allow location "While Using the App".
-3. The device then waits for confirmation by incident command ("Wartet auf Bestätigung"). We check the test server several times a day during the review window and confirm waiting devices; afterwards the position is sent and tasks can be received.
+1. Open the app, tap "Los geht's", then "Adresse eingeben" and enter the server address. Create the profile ("Wer bist du?": a name is enough) and tap "Speichern".
+2. Open the menu, tap "Code eingeben", enter server address and code.
+3. Choose a unit, optionally "Mich orten lassen" (then allow location "While Using the App"), tap "Anmelden".
+4. The device then waits for confirmation by incident command ("Wartet auf Bestätigung"). We check the test server several times a day during the review window and confirm waiting devices; afterwards tasks can be received and, with "Mich orten lassen", the position is sent.

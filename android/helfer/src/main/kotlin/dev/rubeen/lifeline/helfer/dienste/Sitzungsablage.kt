@@ -50,15 +50,22 @@ class Sitzungsablage(context: Context) {
         }
     }
 
+    /**
+     * Speichert die Sitzung; verweigert der Keystore, bleibt nichts liegen (die Kopplung gilt bis
+     * zum Neustart im Speicher), statt dass die App abstürzt.
+     */
     fun speichern(sitzung: Sitzung) {
-        val cipher = Cipher.getInstance(VERFAHREN)
-        cipher.init(Cipher.ENCRYPT_MODE, schluessel())
-        val geheim = cipher.doFinal(sitzung.cookie.toByteArray(Charsets.UTF_8))
-        einstellungen.edit()
-            .putString(SERVER, sitzung.server.text)
-            .putString(IV, Base64.getEncoder().encodeToString(cipher.iv))
-            .putString(COOKIE, Base64.getEncoder().encodeToString(geheim))
-            .apply()
+        val abgelegt = keystoreSicher {
+            val cipher = Cipher.getInstance(VERFAHREN)
+            cipher.init(Cipher.ENCRYPT_MODE, schluessel())
+            val geheim = cipher.doFinal(sitzung.cookie.toByteArray(Charsets.UTF_8))
+            einstellungen.edit()
+                .putString(SERVER, sitzung.server.text)
+                .putString(IV, Base64.getEncoder().encodeToString(cipher.iv))
+                .putString(COOKIE, Base64.getEncoder().encodeToString(geheim))
+                .apply()
+        }
+        if (abgelegt == null) loeschen()
     }
 
     private fun vergessen(): Sitzung? {

@@ -1,7 +1,8 @@
 import Foundation
 import HelferKern
 
-// Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs; generiert in
+// Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs; Routen mit
+// Geräteschlüssel: src/routes/helfer_geraet.rs, src/helfer/geraet.rs; generiert in
 // frontend/src/api/types.generated.ts). Die Felder sind die englischen Wire-Namen in camelCase;
 // `Wire.decoder` und `Wire.encoder` übersetzen nach snake_case.
 
@@ -50,10 +51,18 @@ struct ZielOption: Codable, Hashable, Sendable {
     var eingabe: ZielEingabe { ZielEingabe(kind: kind, id: id) }
 }
 
-/// Antwort von `POST /api/devices/helpers/targets` (`HelferZielliste`).
+/// Antwort von `POST /api/devices/helpers/targets` und `GET
+/// /api/helper-devices/me/incidents/{id}/targets` (`HelferZielliste`).
 struct Zielliste: Decodable, Equatable, Sendable {
     let targets: [ZielOption]
+    /// „Ortung im Einsatz“ der Organisation; fehlt bei einem älteren Server (dann erlaubt).
+    let trackingAllowed: Bool?
     let personTrackingAllowed: Bool
+
+    /// Ob „Mich orten lassen“ wählbar ist; ohne Angabe des Servers wie bisher ja.
+    var ortungErlaubt: Bool { trackingAllowed ?? true }
+    /// Ob „… auch als Person“ wählbar ist (nur mit Ortung im Einsatz).
+    var personErlaubt: Bool { ortungErlaubt && personTrackingAllowed }
 }
 
 /// Ziel, wie die App es beim Einlösen und Ändern schickt (`ZielEingabe`).
@@ -67,11 +76,87 @@ struct Zielanfrage: Encodable, Sendable {
     let code: String
 }
 
-/// Body von `POST /api/devices/helpers/redeem`.
+/// Body von `POST /api/devices/helpers/redeem`. `displayName` ist der Name des Profils (ältere
+/// Server kennen nur ihn), `track` ist „Mich orten lassen“ und geht immer mit.
 struct Einloesung: Encodable, Sendable {
     let code: String
     let displayName: String
+    let profile: Profilsendung
     let target: ZielEingabe
+    let track: Bool
+    let trackPerson: Bool
+}
+
+/// Profil auf dem Draht (`ProfilEingabe`): ohne Telefon fehlt `phone`.
+struct Profilsendung: Encodable, Equatable, Sendable {
+    let name: String
+    let qualifications: [String]
+    let phone: String?
+
+    init(_ profil: Profil) {
+        name = profil.name
+        qualifications = profil.qualifikationen
+        phone = profil.telefon
+    }
+}
+
+/// Body von `POST /api/helper-devices/enroll` (`AntragBody`): Org-Code, Name der Person (bei einem
+/// geteilten Gerät dessen Kennzeichnung), Gerätename und ob das Gerät geteilt ist.
+struct Antrag: Encodable, Sendable {
+    let code: String
+    let name: String
+    let deviceName: String
+    let shared: Bool
+}
+
+/// Antwort auf den Antrag (`HelferGeraetAntrag`): der Geräteschlüssel `llh_hg_…`, nur hier und nur
+/// einmal. Nie loggen.
+struct AntragAntwort: Decodable, Sendable {
+    let key: String
+    /// `pending`, `approved` oder `blocked` (`Freischaltung(wire:)`).
+    let state: String
+}
+
+/// Antwort von `GET /api/helper-devices/me` (`HelferGeraetSelbstAnzeige`).
+struct GeraetSelbst: Decodable, Equatable, Sendable {
+    let state: String
+    let orgName: String
+    let shared: Bool
+    let lastEndReason: String?
+}
+
+/// Eine Qualifikation aus dem Katalog der Organisation (`GET
+/// /api/helper-devices/me/qualifications`, `QualifikationRef`).
+struct Qualifikation: Decodable, Hashable, Sendable {
+    let id: Int64
+    let label: String
+}
+
+/// Ein laufender Einsatz der Organisation mit offener Selbstanmeldung (`GET
+/// /api/helper-devices/me/incidents`, `HelferGeraetEinsatz`).
+struct HeimatEinsatz: Decodable, Equatable, Hashable, Identifiable, Sendable {
+    let id: Int64
+    /// Stichwort, sonst die Bezeichnung des Einsatzes.
+    let keyword: String
+    let location: String?
+    /// Beginn, UTC im Format des Servers (`Anzeige.beginn`).
+    let startedAt: String
+    /// Führende Stelle (`Anzeige.gefuehrtVon`).
+    let ledBy: String?
+    /// Spiegel: eine andere Stelle führt, die Heimat vermittelt.
+    let relayed: Bool
+    /// Die führende Stelle hat sich zuletzt gemeldet; sonst „ELW gerade nicht erreichbar“.
+    let reachable: Bool
+    /// Beitreten möglich; sonst „Nur vor Ort per QR“.
+    let relaySupported: Bool
+}
+
+/// Body von `POST /api/helper-devices/me/incidents/{id}/join` (`BeitretenBody`): ohne Ziel fehlt
+/// `target` (die Einsatzleitung teilt zu).
+struct Beitreten: Encodable, Sendable {
+    let profile: Profilsendung
+    let target: ZielEingabe?
+    let track: Bool
     let trackPerson: Bool
 }
 
@@ -127,12 +212,20 @@ struct Zustand: Decodable, Equatable, Sendable {
     let target: Ziel?
     let person: Person?
     let isTracker: Bool
+    /// „Mich orten lassen“ der Kraft; fehlt bei einem älteren Server (dann gewünscht).
+    let trackingRequested: Bool?
     let paused: Bool
     let expiresAt: String
     let serverTime: String
+    /// Die führende Instanz einer vermittelten Kopplung hat sich zuletzt gemeldet (LLH-2392);
+    /// ohne Vermittlung und bei einem älteren Server fehlt es oder ist `true`.
+    var reachable: Bool? = nil
 
-    /// Was die Leitung beim Bestätigen gegeben hat (`Ereignis.zustand`).
-    var rolle: Rolle { Rolle(isTracker: isTracker, personId: person?.id) }
+    /// Was die Leitung beim Bestätigen gegeben hat und ob die Kraft geortet werden will
+    /// (`Ereignis.zustand`).
+    var rolle: Rolle {
+        Rolle(isTracker: isTracker, personId: person?.id, ortungGewuenscht: trackingRequested ?? true)
+    }
 
     /// Ablauf der Kopplung, auf die Uhr des Geräts umgerechnet (der Server nennt seine Uhrzeit mit).
     var ablauf: Date? {

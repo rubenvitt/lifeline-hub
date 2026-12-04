@@ -3,31 +3,102 @@ import XCTest
 /// Smoke-Test und Bildschirmbilder der Helfer-App im Simulator. Jedes Bild geht als XCTAttachment
 /// mit `.keepAlways` ins Ergebnisbündel; `scripts/ios/simulator-pruefung.sh` exportiert es, und
 /// `ios-pruefung.yml` lädt es als Artefakt hoch. Die Seiten erreicht der Test über das
-/// Startargument `-HelferTestzustand <seite>` (`Testzustand` in HelferModell.swift): Beispieldaten,
-/// ohne Netz, Schlüsselbund, Ortung und Live-Aktivität.
+/// Startargument `-HelferTestzustand <seite>` (`Testzustand` im HelferKern): Beispieldaten, ohne
+/// Netz, Ablage, Schlüsselbund, Ortung und Live-Aktivität.
 final class StartTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    /// Erster Start: „QR-Code scannen“, darunter „Code eingeben“.
+    // MARK: Einrichten (ADR-0153)
+
+    /// Erster Start: „Los geht's“, darunter „Das ist ein geteiltes Gerät“; dann die Heimat.
     @MainActor
-    func testStartZeigtQRCodeScannen() {
-        let app = launch("start")
-        XCTAssertTrue(app.buttons["scannen"].waitForExistence(timeout: 15))
-        XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label == %@", "QR-Code scannen")).firstMatch
-                .exists)
-        XCTAssertTrue(app.buttons["code-eingeben"].exists)
-        bild("helfer-start")
+    func testWillkommen() {
+        let app = launch("willkommen")
+        let los = app.buttons["los-gehts"]
+        XCTAssertTrue(los.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["geteiltes-geraet"].exists)
+        bild("helfer-willkommen")
+        los.tap()
+        XCTAssertTrue(app.buttons["adresse-eingeben"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["org-qr-scannen"].exists)
     }
 
     @MainActor
+    func testHeimat() {
+        let app = launch("heimat")
+        let adresse = app.buttons["adresse-eingeben"]
+        XCTAssertTrue(adresse.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["org-qr-scannen"].exists)
+        XCTAssertTrue(app.buttons["zurueck"].exists)
+        bild("helfer-heimat")
+        adresse.tap()
+        XCTAssertTrue(app.textFields["adresse"].waitForExistence(timeout: 5))
+        bild("helfer-adresse-eingeben")
+    }
+
+    /// „Wer bist du?“ bei der Ersteinrichtung: Pflicht, ohne Zurück; Qualifikationen aus dem
+    /// Katalog mit Suche.
+    @MainActor
+    func testProfil() {
+        let app = launch("profil")
+        XCTAssertTrue(app.textFields["profil-name"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields["qualifikationen-suche"].exists)
+        XCTAssertTrue(app.textFields["profil-telefon"].exists)
+        XCTAssertFalse(app.buttons["zurueck"].exists)
+        bild("helfer-profil")
+        zeige(app.buttons["speichern"], in: app)
+        XCTAssertTrue(app.buttons["speichern"].isHittable)
+    }
+
+    // MARK: Zuhause
+
+    @MainActor
+    func testZuhauseWartetAufFreischaltung() {
+        let app = launch("zuhause-wartet")
+        XCTAssertTrue(element(app, "freischaltung").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "profil").exists)
+        XCTAssertFalse(element(app, "einsaetze-leer").exists, "ohne Freischaltung keine Liste")
+        XCTAssertTrue(app.buttons["einsatz-qr-scannen"].exists)
+        bild("helfer-zuhause-wartet")
+    }
+
+    @MainActor
+    func testZuhause() {
+        let app = launch("zuhause")
+        XCTAssertTrue(element(app, "einsatz-1").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "heimat").exists)
+        XCTAssertTrue(element(app, "stand").exists)
+        XCTAssertTrue(app.buttons["dabei-1"].exists)
+        XCTAssertTrue(app.buttons["dabei-2"].exists)
+        XCTAssertTrue(app.staticTexts["ELW gerade nicht erreichbar"].exists)
+        XCTAssertTrue(app.buttons["menue"].exists)
+        bild("helfer-zuhause")
+        zeige(element(app, "nur-vor-ort-3"), in: app)
+        XCTAssertFalse(app.buttons["dabei-3"].exists)
+    }
+
+    @MainActor
+    func testZuhauseOhneEinsaetze() {
+        let app = launch("zuhause-leer")
+        XCTAssertTrue(element(app, "einsaetze-leer").waitForExistence(timeout: 15))
+        bild("helfer-zuhause-leer")
+    }
+
+    /// Menü am Zuhause: „Code eingeben“ öffnet Server und Code.
+    @MainActor
     func testCodeEingeben() {
-        let app = launch("start")
-        let knopf = app.buttons["code-eingeben"]
-        XCTAssertTrue(knopf.waitForExistence(timeout: 15))
-        knopf.tap()
+        let app = launch("zuhause")
+        let menue = app.buttons["menue"]
+        XCTAssertTrue(menue.waitForExistence(timeout: 15))
+        menue.tap()
+        let eintrag = app.buttons["Code eingeben"]
+        XCTAssertTrue(eintrag.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Heimat ändern"].exists)
+        XCTAssertTrue(app.buttons["Gerätenutzung"].exists)
+        bild("helfer-menue")
+        eintrag.tap()
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 5))
         bild("helfer-code-eingeben")
     }
@@ -36,21 +107,56 @@ final class StartTests: XCTestCase {
     /// Tippen erreicht die Seite.
     @MainActor
     func testNachDerRueckkehrInDenVordergrundReagiertDieSeite() {
-        let app = launch("start")
-        let knopf = app.buttons["code-eingeben"]
-        XCTAssertTrue(knopf.waitForExistence(timeout: 15))
+        let app = launch("zuhause")
+        let menue = app.buttons["menue"]
+        XCTAssertTrue(menue.waitForExistence(timeout: 15))
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        knopf.tap()
-        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 5))
+        menue.tap()
+        XCTAssertTrue(app.buttons["Code eingeben"].waitForExistence(timeout: 5))
     }
+
+    // MARK: Ich bin dabei
+
+    /// Das Blatt mit gespeichertem Profil: ohne Ortung ist das Ziel freiwillig; mit „Mich orten
+    /// lassen“ geht „Anmelden“ erst mit einem Ziel.
+    @MainActor
+    func testDabei() {
+        let app = launch("dabei")
+        let anmelden = app.buttons["anmelden"]
+        XCTAssertTrue(anmelden.waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "profil").exists)
+        XCTAssertTrue(app.buttons["ziel-waehlen"].exists)
+        XCTAssertTrue(app.buttons["schliessen"].exists)
+        XCTAssertTrue(anmelden.isEnabled)
+        bild("helfer-dabei")
+        let orten = app.buttons["mich-orten"]
+        zeige(orten, in: app)
+        orten.tap()
+        XCTAssertTrue(element(app, "ziel-noetig").waitForExistence(timeout: 5))
+        XCTAssertFalse(anmelden.isEnabled)
+        bild("helfer-dabei-orten")
+    }
+
+    /// Geteiltes Gerät: die Profilfelder stehen leer zur Eingabe.
+    @MainActor
+    func testDabeiAufEinemGeteiltenGeraet() {
+        let app = launch("dabei-geteilt")
+        XCTAssertTrue(app.textFields["profil-name"].waitForExistence(timeout: 15))
+        XCTAssertFalse(element(app, "profil").exists)
+        XCTAssertFalse(app.buttons["anmelden"].isEnabled, "ohne Namen kein Anmelden")
+        bild("helfer-dabei-geteilt")
+    }
+
+    // MARK: Einsatz-QR und Kopplung
 
     @MainActor
     func testAnmelden() {
         let app = launch("anmelden")
         XCTAssertTrue(app.buttons["anmelden"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "profil").exists)
         XCTAssertTrue(app.staticTexts["einwilligung"].exists)
         bild("helfer-anmelden")
     }
@@ -67,8 +173,22 @@ final class StartTests: XCTestCase {
     func testAngemeldet() {
         let app = launch("angemeldet")
         XCTAssertTrue(app.buttons["pausieren"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["abmelden"].exists)
+        XCTAssertTrue(app.buttons["raus"].exists)
         bild("helfer-angemeldet")
+    }
+
+    /// „Ich bin raus?“ mit „Ich bin raus“ und „Weiter dabei“; bestätigt geht es gleich nach Zuhause.
+    @MainActor
+    func testIchBinRaus() {
+        let app = launch("raus")
+        let rueckfrage = app.alerts["Ich bin raus?"]
+        XCTAssertTrue(rueckfrage.waitForExistence(timeout: 15))
+        XCTAssertTrue(rueckfrage.buttons["Weiter dabei"].exists)
+        let raus = rueckfrage.buttons["Ich bin raus"]
+        XCTAssertTrue(raus.exists)
+        bild("helfer-raus")
+        raus.tap()
+        XCTAssertTrue(element(app, "heimat").waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -78,12 +198,12 @@ final class StartTests: XCTestCase {
         bild("helfer-pausiert")
     }
 
-    /// Bestätigt ohne Ortungsgerät und ohne Person: „Angemeldet – Ortung ruht“, nur „Abmelden“.
+    /// Bestätigt ohne Ortungsgerät und ohne Person: „Angemeldet – Ortung ruht“, nur „Ich bin raus“.
     @MainActor
     func testRuht() {
         let app = launch("ruht")
         XCTAssertTrue(element(app, "zustand").waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["abmelden"].exists)
+        XCTAssertTrue(app.buttons["raus"].exists)
         XCTAssertFalse(app.buttons["pausieren"].exists)
         bild("helfer-ruht")
     }
@@ -91,8 +211,11 @@ final class StartTests: XCTestCase {
     @MainActor
     func testBeendet() {
         let app = launch("beendet")
-        XCTAssertTrue(app.buttons["neu-anmelden"].waitForExistence(timeout: 15))
+        let weiter = app.buttons["weiter"]
+        XCTAssertTrue(weiter.waitForExistence(timeout: 15))
         bild("helfer-beendet")
+        weiter.tap()
+        XCTAssertTrue(element(app, "heimat").waitForExistence(timeout: 5))
     }
 
     // MARK: Aufträge (ADR-0111)
@@ -218,18 +341,29 @@ final class StartTests: XCTestCase {
         bild("helfer-schritt-fehlgeschlagen")
     }
 
-    /// Größte Schrift (AX3): der Start bleibt bedienbar.
+    /// Größte Schrift (AX3): Willkommen und Zuhause bleiben bedienbar.
     @MainActor
-    func testStartMitGrosserSchrift() {
+    func testGrosseSchrift() {
         let app = XCUIApplication()
         app.launchArguments += [
-            "-HelferTestzustand", "start",
+            "-HelferTestzustand", "willkommen",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         app.launch()
-        let knopf = app.buttons["scannen"]
+        let knopf = app.buttons["los-gehts"]
         XCTAssertTrue(knopf.waitForExistence(timeout: 15))
-        bild("helfer-start-ax3")
+        zeige(knopf, in: app)
+        XCTAssertTrue(knopf.isHittable)
+        bild("helfer-willkommen-ax3")
+        app.terminate()
+        let zuhause = XCUIApplication()
+        zuhause.launchArguments += [
+            "-HelferTestzustand", "zuhause",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        zuhause.launch()
+        XCTAssertTrue(element(zuhause, "einsatz-1").waitForExistence(timeout: 15))
+        bild("helfer-zuhause-ax3")
     }
 
     // MARK: Hilfen

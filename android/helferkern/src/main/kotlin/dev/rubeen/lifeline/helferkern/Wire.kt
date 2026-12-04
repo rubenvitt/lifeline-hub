@@ -13,7 +13,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs; generiert in
+// Wire-Typen der Helfer-Routen (src/helfer/anmeldung.rs, src/routes/helfer.rs, für die Routen mit
+// Geräteschlüssel src/routes/helfer_geraet.rs und src/helfer/geraet.rs; generiert in
 // frontend/src/api/types.generated.ts). Die Felder tragen die englischen Wire-Namen; gleich wie
 // `ios/Helfer/App/Dienste/Wire.swift`.
 
@@ -36,10 +37,16 @@ data class ZielOption(
     val zeichen: String? get() = Anzeige.zeichen(signOrganization, signFunction)
 }
 
-/** Antwort von `POST /api/devices/helpers/targets` (`HelferZielliste`). */
+/**
+ * Antwort von `POST /api/devices/helpers/targets` und `GET
+ * /api/helper-devices/me/incidents/{id}/targets` (`HelferZielliste`). Ohne [trackingAllowed] fehlt
+ * „Mich orten lassen“, ohne [personTrackingAllowed] „… auch als Person“; ein älterer Server nennt
+ * `tracking_allowed` nicht, dann gilt es.
+ */
 @Serializable
 data class Zielliste(
     val targets: List<ZielOption>,
+    @SerialName("tracking_allowed") val trackingAllowed: Boolean = true,
     @SerialName("person_tracking_allowed") val personTrackingAllowed: Boolean,
 )
 
@@ -47,12 +54,94 @@ data class Zielliste(
 @Serializable
 data class ZielEingabe(val kind: String, val id: Long)
 
-/** Body von `POST /api/devices/helpers/redeem`. */
+/**
+ * Body von `POST /api/devices/helpers/redeem` (`EinloesenBody`). [displayName] bleibt der Profilname
+ * für Server ohne [profile]; [track] ist „Mich orten lassen“.
+ */
 @Serializable
 data class Einloesung(
     val code: String,
     @SerialName("display_name") val displayName: String,
+    val profile: Profilsendung?,
     val target: ZielEingabe,
+    val track: Boolean,
+    @SerialName("track_person") val trackPerson: Boolean,
+)
+
+/** Profil, wie die App es beim Einlösen und Beitreten schickt (`ProfilEingabe`); ohne Telefon fehlt `phone`. */
+@Serializable
+data class Profilsendung(
+    val name: String,
+    val qualifications: List<String>,
+    val phone: String? = null,
+) {
+    companion object {
+        /** Sendung eines geprüften Profils ([Profil.pruefe]). */
+        fun from(profil: Profil): Profilsendung = Profilsendung(profil.name, profil.qualifikationen, profil.telefon)
+    }
+}
+
+/** Body von `POST /api/helper-devices/enroll` (`AntragBody`): Org-QR einlösen, Freischaltung beantragen. */
+@Serializable
+data class Antrag(
+    val code: String,
+    /** Name der Person, damit der Admin weiß, wessen Handy das ist. */
+    val name: String,
+    @SerialName("device_name") val deviceName: String,
+    val shared: Boolean,
+)
+
+/** Antwort auf den Antrag (`HelferGeraetAntrag`): der Geräteschlüssel `llh_hg_…`, nur hier und nur einmal. */
+@Serializable
+data class AntragAntwort(val key: String, val state: String) {
+    val freischaltung: Freischaltung? get() = Freischaltung.ausWire(state)
+}
+
+/** Antwort von `GET /api/helper-devices/me` (`HelferGeraetSelbstAnzeige`). */
+@Serializable
+data class GeraetSelbst(
+    /** `pending`, `approved` oder `blocked` ([Freischaltung.ausWire]). */
+    val state: String,
+    @SerialName("org_name") val orgName: String,
+    val shared: Boolean,
+    /** Warum die jüngste Kopplung der letzten 24 Stunden endete (`HelferEndeGrund`), sonst `null`. */
+    @SerialName("last_end_reason") val lastEndReason: String? = null,
+) {
+    val freischaltung: Freischaltung? get() = Freischaltung.ausWire(state)
+}
+
+/** Eine Qualifikation des Katalogs der Organisation (`GET /api/helper-devices/me/qualifications`). */
+@Serializable
+data class Qualifikation(val id: Long, val label: String)
+
+/** Ein laufender Einsatz der Organisation (`HelferGeraetEinsatz`, `GET /api/helper-devices/me/incidents`). */
+@Serializable
+data class HeimatEinsatz(
+    val id: Long,
+    /** Stichwort, ohne Stichwort die Bezeichnung. */
+    val keyword: String,
+    val location: String? = null,
+    /** Beginn, UTC im Format des Servers ([Anzeige.beginn]). */
+    @SerialName("started_at") val startedAt: String,
+    /** Führende Stelle ([Anzeige.gefuehrtVon]). */
+    @SerialName("led_by") val ledBy: String? = null,
+    /** Ein anderes ELW führt, die Heimat vermittelt die Anmeldung. */
+    val relayed: Boolean,
+    /** Die führende Stelle hat sich zuletzt gemeldet; sonst „ELW gerade nicht erreichbar“. */
+    val reachable: Boolean,
+    /** „Ich bin dabei“ geht; sonst „Nur vor Ort per QR“. */
+    @SerialName("relay_supported") val relaySupported: Boolean,
+)
+
+/**
+ * Body von `POST /api/helper-devices/me/incidents/{id}/join` (`BeitretenBody`). Ohne [target] fehlt
+ * das Feld: die Einsatzleitung teilt zu.
+ */
+@Serializable
+data class Beitreten(
+    val profile: Profilsendung,
+    val target: ZielEingabe? = null,
+    val track: Boolean,
     @SerialName("track_person") val trackPerson: Boolean,
 )
 
@@ -88,9 +177,16 @@ data class Zustand(
     val target: Ziel? = null,
     val person: Person? = null,
     @SerialName("is_tracker") val isTracker: Boolean,
+    /** „Mich orten lassen“ (LLH-2391); ein älterer Server nennt es nicht, dann gilt es. */
+    @SerialName("tracking_requested") val trackingRequested: Boolean = true,
     val paused: Boolean,
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("server_time") val serverTime: String,
+    /**
+     * Die führende Instanz einer vermittelten Kopplung hat sich zuletzt gemeldet (LLH-2392); ohne
+     * Vermittlung und bei einem älteren Server fehlt es oder ist `true`.
+     */
+    val reachable: Boolean? = null,
 ) {
     @Serializable
     data class Einsatz(val id: Long, val name: String)
@@ -103,7 +199,7 @@ data class Zustand(
 
     /** Was die Leitung beim Bestätigen gegeben hat ([Ereignis.Zustand]). */
     val rolle: Rolle
-        get() = Rolle(isTracker, person?.id)
+        get() = Rolle(isTracker, person?.id, trackingRequested)
 
     /** Ablauf der Kopplung auf der Uhr des Geräts (der Server nennt seine Uhrzeit mit); `null`, wenn unlesbar. */
     fun ablauf(jetzt: Instant): Instant? {
@@ -219,6 +315,16 @@ object Wire {
 
     fun zielliste(text: String): Zielliste? = lies { json.decodeFromString<Zielliste>(text) }
 
+    fun antragAntwort(text: String): AntragAntwort? = lies { json.decodeFromString<AntragAntwort>(text) }
+
+    fun geraetSelbst(text: String): GeraetSelbst? = lies { json.decodeFromString<GeraetSelbst>(text) }
+
+    /** Katalog aus `GET /api/helper-devices/me/qualifications`. */
+    fun katalog(text: String): List<Qualifikation>? = lies { json.decodeFromString<List<Qualifikation>>(text) }
+
+    /** Liste aus `GET /api/helper-devices/me/incidents`. */
+    fun heimatEinsaetze(text: String): List<HeimatEinsatz>? = lies { json.decodeFromString<List<HeimatEinsatz>>(text) }
+
     /** Liste aus `GET /api/devices/me/tasks`. */
     fun auftraege(text: String): List<HelperTask>? = lies { json.decodeFromString<HelperTaskList>(text).tasks }
 
@@ -238,6 +344,10 @@ object Wire {
     fun zielanfrage(code: String): String = json.encodeToString(Zielanfrage(code))
 
     fun einloesung(e: Einloesung): String = json.encodeToString(e)
+
+    fun antrag(a: Antrag): String = json.encodeToString(a)
+
+    fun beitreten(b: Beitreten): String = json.encodeToString(b)
 
     fun zielaenderung(ziel: ZielEingabe): String = json.encodeToString(Zielaenderung(ziel))
 

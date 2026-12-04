@@ -339,18 +339,21 @@ Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Widget-Erweiterung
   [helfer-app.md](helfer-app.md#bezug-und-installation). Für „Extern“ prüft Apple
   `UIBackgroundModes location` in der Beta-Prüfung. Beschreibung dafür: „Lifeline Helfer sendet die Position von
   Einsatzkräften an die Einsatzleitung eines Sanitäts- oder Katastrophenschutzeinsatzes, solange
-  die Kraft am Einsatz angemeldet ist. Die Ortung läuft auch bei gesperrtem Bildschirm, ist durch
-  die Standortanzeige und eine Live-Aktivität sichtbar und lässt sich dort pausieren. Sie endet
-  mit dem Abmelden, dem Einsatzende oder dem Widerruf durch die Einsatzleitung. Gespeichert wird
+  die Kraft am Einsatz angemeldet ist und „Mich orten lassen“ gewählt hat. Die Ortung läuft auch
+  bei gesperrtem Bildschirm, ist durch die Standortanzeige und eine Live-Aktivität sichtbar und
+  lässt sich dort pausieren. Sie endet mit „Ich bin raus“, dem Einsatzende oder dem Widerruf
+  durch die Einsatzleitung. Gespeichert wird
   nur die letzte Position.“ Für die Prüfung braucht Apple eine Einladung eines Testservers.
 - **App Store:** stabile Stände bereitet der Job `store` (`scripts/ios/appstore-vorbereiten.mjs`,
   LLH-2384, ADR-0154) als Store-Version „nicht gelistet“ vor; eingereicht wird von Hand
   ([helfer-app.md](helfer-app.md#app-store-iphone)).
-- **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung und der Push-Schlüssel liegen im
-  Schlüsselbund, nur auf diesem Gerät lesbar (HUEL-07), sonst nichts außer dem zuletzt
-  eingegebenen Anzeigenamen und der Kennung der Push-Anmeldung. Nach dem Einspielen einer
-  Sicherung auf ein neues Gerät fehlen Sitzung und Schlüssel: die App beginnt beim Scannen der
-  Einladung, und die Push-Anmeldung bekommt eine neue Kennung. Positionen nur im Speicher. Im
+- **Auf dem Gerät:** das Sitzungs-Cookie der Kopplung, der Geräteschlüssel der Heimat und der
+  Push-Schlüssel liegen im Schlüsselbund, nur auf diesem Gerät lesbar (HUEL-07). Daneben Heimat,
+  Nutzung und Stand der Freischaltung in den `UserDefaults`, die Kennung der Push-Anmeldung und,
+  bei „Mein Handy“, das Profil (Name, Qualifikationen, Telefon) als Datei mit Data Protection,
+  aus der Gerätesicherung genommen ([helfer-app.md](helfer-app.md#heimat-org-qr-und-helfergerät)).
+  Nach dem Einspielen einer Sicherung auf ein neues Gerät fehlen Sitzung, Geräteschlüssel und
+  Profil: die App beginnt mit der Einrichtung, und die Push-Anmeldung bekommt eine neue Kennung. Positionen nur im Speicher. Im
   App-Umschalter zeigt die App nur ihre Grundfarbe, keine Aufträge (LLH-2208). Wird die App
   beendet, endet die Ortung; nach einem Neustart fragt die App, ob sie sie wieder starten soll.
 - **Nicht gemessen:** Akku über 4 h Sanitätsdienst, Hintergrundortung auf echten Geräten,

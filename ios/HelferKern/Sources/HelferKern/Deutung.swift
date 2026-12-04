@@ -25,6 +25,8 @@ public enum HelferLink {
     public static let befehl = "anmelden"
     /// Pfad des QR-Codes auf dem Server (`/koppeln` gehört der Geräte-Kopplung).
     public static let pfad = "/helfer"
+    /// Pfad des Org-QR (`https://<heimat>/helfer-org#CODE`, ADR-0153; `deuteOrgLink(_:)`).
+    public static let orgPfad = "/helfer-org"
 }
 
 /// Liest QR-Inhalt oder Deeplink einer Helfer-Einladung; `nil` für alles andere (gemeinsame Fälle
@@ -61,7 +63,7 @@ public func deuteHelferLink(_ text: String) -> HelferZiel? {
 }
 
 /// Herkunft (`https://host[:port]/`) einer Adresse, geprüft wie in `adresse.json`.
-private func herkunft(_ text: String) -> ServerAdresse? {
+func herkunft(_ text: String) -> ServerAdresse? {
     guard let adresse = try? ServerAdresse.parse(text) else { return nil }
     // Normalform `https://<host>[:<port>]<pfad>…`: die Herkunft endet vor dem ersten `/` nach
     // dem Schema.

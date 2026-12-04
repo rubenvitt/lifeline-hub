@@ -1,6 +1,14 @@
 package dev.rubeen.lifeline.helferkern
 
-/** Texte der Seiten, die ohne Oberfläche feststehen; gleich wie in `ios/Helfer/App`. */
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * Feste Texte der Seiten und Meldungen der Modelle; gleich wie `Anzeige` in `ios/HelferKern`. Jede
+ * Konstante steht mit demselben Wortlaut in `src-tauri/faelle/helfer-einrichtung.json` („texte“), geprüft
+ * in `AnzeigeTexteTest`. Texte mit Werten stehen als Anfang, die App hängt den Wert an.
+ */
 object Anzeige {
     /** Relatives Alter der letzten Sendung („vor 12 s“). */
     fun alter(sekunden: Long): String {
@@ -53,4 +61,211 @@ object Anzeige {
     /** Taktisches Zeichen als Text: Organisation · Fachaufgabe; `null` ohne beides. */
     fun zeichen(organisation: String?, funktion: String?): String? =
         listOfNotNull(organisation, funktion).filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
+    // Einrichten, Zuhause, Ich bin dabei, Ich bin raus (Spec Helfer-App eigenes Handy, „Die
+    // Helfer-App“, Seiten 1–6); wörtlich aus dem Seitenentwurf (LLH-2394).
+
+    /** Überschrift der Seite „Willkommen“. */
+    const val WILLKOMMEN = "Lifeline Helfer auf deinem Handy"
+    const val LOS_GEHTS = "Los geht's"
+    const val GETEILTES_GERAET = "Das ist ein geteiltes Gerät"
+    const val ORG_QR_SCANNEN = "Org-QR scannen"
+    /** Hinweis im Sucher beim Scannen des Org-QR. */
+    const val ORG_QR = "QR-Code deiner Organisation"
+    const val ADRESSE_EINGEBEN = "Adresse eingeben"
+    /** Überschrift der Seite „Profil“. */
+    const val PROFIL_FRAGE = "Wer bist du?"
+    /** Satz unter dem Feld Telefon. */
+    const val TELEFON_HINWEIS = "Nur für die Einsatzleitung, wenn die App nicht erreichbar ist."
+    /** Satz auf der Seite „Profil“, wohin die Daten gehen. */
+    const val PROFIL_HINWEIS =
+        "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest."
+    const val SPEICHERN = "Speichern"
+    /** Band am Zuhause mit `Freischaltung.BEANTRAGT`. */
+    const val WARTET_AUF_FREISCHALTUNG = "Wartet auf Freischaltung durch deine Organisation"
+    const val LAUFENDE_EINSAETZE = "Laufende Einsätze"
+    /** An einer Karte mit `reachable = false`; „Ich bin dabei“ bleibt tippbar. */
+    const val NICHT_ERREICHBAR = "ELW gerade nicht erreichbar"
+    /** Auf „Wartet“, solange die vermittelte Kopplung ihr ELW nicht erreicht ([wartetHinweis]). */
+    const val WARTET_NICHT_ERREICHBAR = "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet."
+
+    /**
+     * Hinweis auf „Wartet“ aus `reachable` des Zustands (LLH-2392): nur bei `false` der Satz der
+     * Spec, sonst nichts (ohne Vermittlung oder bei einem älteren Server fehlt nichts).
+     */
+    fun wartetHinweis(reachable: Boolean?): String? = if (reachable == false) WARTET_NICHT_ERREICHBAR else null
+    const val ICH_BIN_DABEI = "Ich bin dabei"
+    /** Statt „Ich bin dabei“ an einer Karte mit `relay_supported = false`. */
+    const val NUR_VOR_ORT = "Nur vor Ort per QR"
+    const val EINSATZ_QR_SCANNEN = "Einsatz-QR scannen"
+    /** Vorgabe der Zielwahl im Blatt „Ich bin dabei“ (kein Ziel). */
+    const val ZIEL_VON_DER_LEITUNG = "Teilt mir die Einsatzleitung zu"
+    /** Häkchen, nur mit `tracking_allowed`; gewählt ist ein Ziel Pflicht. */
+    const val MICH_ORTEN = "Mich orten lassen"
+    /** Häkchen, nur mit `person_tracking_allowed` und nur wählbar mit „Mich orten lassen“. */
+    const val AUCH_ALS_PERSON = "… auch als Person"
+    /** Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“ und auf „Anmelden“. */
+    const val EINWILLIGUNG =
+        "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes."
+    /** Zusatz zur [EINWILLIGUNG] mit „Mich orten lassen“: was an wen geht und bis wann. */
+    const val EINWILLIGUNG_ORTUNG =
+        "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
+    /** Unter „… auch als Person“. */
+    const val PERSON_ZUORDNUNG = "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu."
+
+    /** Einwilligungssatz über „Anmelden“; mit „Mich orten lassen“ dazu [EINWILLIGUNG_ORTUNG]. */
+    fun einwilligung(mitOrtung: Boolean): String = if (mitOrtung) "$EINWILLIGUNG $EINWILLIGUNG_ORTUNG" else EINWILLIGUNG
+    const val ANMELDEN = "Anmelden"
+    const val ICH_BIN_RAUS = "Ich bin raus"
+    /** Rückfrage zu „Ich bin raus“: Titel, Text und der Knopf, der bleibt. */
+    const val RAUS_FRAGE = "Ich bin raus?"
+    const val RAUS_TEXT =
+        "Die Ortung endet, und die Einsatzleitung entlässt dich aus dem Einsatz. Dein Profil bleibt auf diesem Handy."
+    const val WEITER_DABEI = "Weiter dabei"
+    // Allgemein.
+    /** Name der App im Kopf der Seiten. */
+    const val APP_NAME = "Lifeline Helfer"
+    const val ZURUECK = "Zurück"
+    const val ABBRECHEN = "Abbrechen"
+    const val WEITER = "Weiter"
+    const val SCHLIESSEN = "Schließen"
+    const val AENDERN = "Ändern"
+    const val MENUE = "Menü"
+    // Willkommen, Heimat, Profil.
+    const val WILLKOMMEN_AUGENBRAUE = "Willkommen"
+    const val HEIMAT = "Heimat"
+    /** Fortschritt, solange der Org-QR beantragt wird. */
+    const val FREISCHALTUNG_WIRD_BEANTRAGT = "Freischaltung wird beantragt …"
+    /** Feld im Dialog „Adresse eingeben“. */
+    const val ADRESSE = "Adresse"
+    /** Satz im Dialog „Adresse eingeben“. */
+    const val ADRESSE_TEXT =
+        "Ohne Org-QR merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR."
+    const val PROFIL = "Profil"
+    const val NAME = "Name"
+    const val QUALIFIKATIONEN = "Qualifikationen"
+    const val TELEFON = "Telefon · freiwillig"
+    /** Unter dem Freitextfeld der Qualifikationen (ohne Katalog). */
+    const val QUALIFIKATIONEN_KOMMA = "Mehrere durch Komma trennen."
+    /** Suche in der Liste der Qualifikationen ohne Treffer. */
+    const val KEINE_QUALIFIKATION = "Keine Qualifikation passt."
+    // Zuhause: Band, Liste, Menü und Dialoge.
+    /** Beginn der Zeile „Beantragt <Tag> <Uhrzeit>“ im Band; die Zeit formatiert die App. */
+    const val BEANTRAGT = "Beantragt"
+    /** Beginn von „Stand <Uhrzeit>“ an der Liste; die Zeit formatiert die App. */
+    const val STAND = "Stand"
+    /** Zeile am Zuhause mit `Freischaltung.KEINE`. */
+    const val KEINE_FREISCHALTUNG = "Anmelden geht mit dem Einsatz-QR."
+    /** Titel des Bands mit `Freischaltung.ENTZOGEN`. */
+    const val ENTZOGEN = "Dieses Gerät ist nicht mehr freigeschaltet."
+    /** Zeile des Bands mit `Freischaltung.ENTZOGEN`. */
+    const val ENTZOGEN_ZEILE = "Anmelden geht weiter mit dem Einsatz-QR."
+    /** Beschriftung des Hakens neben der Heimat. */
+    const val FREIGESCHALTET = "Freigeschaltet"
+    const val EINSAETZE_LADEN = "Einsätze werden geladen …"
+    /** Leere Liste „Laufende Einsätze“. */
+    const val KEIN_EINSATZ = "Gerade läuft kein Einsatz, an dem du dich anmelden kannst."
+    const val MENUE_PROFIL = "Profil"
+    const val MENUE_HEIMAT = "Heimat ändern"
+    const val MENUE_NUTZUNG = "Gerätenutzung"
+    const val MENUE_CODE = "Code eingeben"
+    const val NUTZUNG_EIGEN = "Mein Handy"
+    const val NUTZUNG_EIGEN_TEXT = "Das Profil bleibt auf diesem Handy."
+    const val NUTZUNG_GETEILT = "Geteiltes Gerät"
+    const val NUTZUNG_GETEILT_TEXT =
+        "Kein Profil auf dem Gerät. Name und Qualifikationen kommen bei jeder Anmeldung neu."
+    /**
+     * `name` im Antrag eines geteilten Geräts (es hat keine Person); `device_name` ist das Modell.
+     * Der Admin sieht beides und „geteilt“.
+     */
+    const val ANTRAG_NAME_GETEILT = "Geteiltes Gerät"
+    /** Beim Wechsel zu „Geteiltes Gerät“ mit Profil. */
+    const val NUTZUNG_PROFIL_GELOESCHT = "Das Profil wird von diesem Handy gelöscht."
+    /** Satz im Dialog „Code eingeben“. */
+    const val CODE_TEXT = "Server und Code stehen unter dem QR-Code der Einsatzleitung."
+    const val SERVER = "Server"
+    const val CODE = "Code"
+    // Ich bin dabei und Anmelden.
+    const val ZIEL = "Ziel"
+    const val ZIEL_FREIWILLIG = "Ziel · freiwillig"
+    const val ZIELE_LADEN = "Ziele werden geladen …"
+    const val ZIELE_ERNEUT_LADEN = "Ziele erneut laden"
+    /** Hinweis am Ziel, wenn „Mich orten lassen“ gewählt ist und kein Ziel. */
+    const val ZIEL_NOETIG = "Wer sich orten lässt, wählt ein Ziel."
+    const val KEINE_ZIELE =
+        "Der Einsatz hat noch keine Einheiten oder Fahrzeuge. Bitte die Einsatzleitung fragen."
+    /** Überschrift der Seite „Anmelden“. */
+    const val ANMELDEN_TITEL = "Mit wem bist du unterwegs?"
+    // Angemeldet und Beendet.
+    const val ORTUNG_AN = "Ortung an"
+    const val ORTUNG_AN_TEXT =
+        "Deine Position geht an die Einsatzleitung, auch bei gesperrtem Bildschirm."
+    const val ORTUNG_PAUSIERT = "Ortung pausiert"
+    const val ORTUNG_PAUSIERT_TEXT =
+        "Die Einsatzleitung sieht „pausiert“. Deine Position geht erst nach „Fortsetzen“ wieder raus."
+    /** Titel ohne „Mich orten lassen“. */
+    const val ANGEMELDET = "Angemeldet"
+    /** Erklärung ohne „Mich orten lassen“. */
+    const val ANGEMELDET_TEXT =
+        "Die Einsatzleitung sieht dich mit deinem Profil. Deine Position geht nicht raus."
+    const val ALS_PERSON = "Als Person"
+    const val LETZTE_SENDUNG = "Letzte Sendung"
+    const val NOCH_KEINE = "noch keine"
+    const val VERBINDUNG = "Verbindung"
+    const val VERBINDUNG_PRUEFEN = "wird geprüft"
+    const val VERBUNDEN = "verbunden"
+    const val OHNE_NETZ = "ohne Netz"
+    /** Beginn von „ohne Netz, neuer Versuch in 12 s“; die Frist formatiert die App. */
+    const val OHNE_NETZ_VERSUCH = "ohne Netz, neuer Versuch"
+    const val ANGEMELDET_BIS = "Angemeldet bis"
+    const val PAUSIEREN = "Pausieren"
+    const val FORTSETZEN = "Fortsetzen"
+    /** Augenbraue der Seite „Beendet“. */
+    const val ORTUNG_AUS = "Ortung aus"
+    const val EINSATZ = "Einsatz"
+    // Meldungen der Modelle, soweit nicht `meldung(…)`.
+    const val SELBSTANMELDUNG_GESCHLOSSEN = "Die Selbstanmeldung ist für diesen Einsatz geschlossen."
+    const val ELW_VOLL =
+        "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen."
+    /** Auf „Heimat“: weder Org-QR noch Einsatz-QR. */
+    const val KEIN_ORG_QR = "Das ist kein QR-Code deiner Organisation."
+    /** Aus „Adresse eingeben“. */
+    const val ADRESSE_UNGUELTIG = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
+    const val PROFIL_NICHT_GESPEICHERT = "Das Profil ließ sich auf diesem Handy nicht speichern."
+    const val ORTUNG_NICHT_GESTARTET =
+        "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
+
+    /** Menü am Zuhause, in dieser Reihenfolge. */
+    val MENUE_ZUHAUSE: List<String> = listOf(MENUE_PROFIL, MENUE_HEIMAT, MENUE_NUTZUNG, MENUE_CODE)
+
+    private val uhrzeit: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val tagUndUhrzeit: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
+
+    /**
+     * Beginn eines Einsatzes der Liste (`started_at`, UTC im Format des Servers) in Ortszeit [zone]:
+     * „seit 08:15“ am selben Tag wie [jetzt], sonst „seit 03.12. 22:40“; `null`, wenn unlesbar.
+     */
+    fun beginn(startedAt: String, jetzt: Instant, zone: ZoneId = ZoneId.systemDefault()): String? {
+        val beginn = Wire.serverzeit(startedAt)?.atZone(zone) ?: return null
+        val format = if (beginn.toLocalDate() == jetzt.atZone(zone).toLocalDate()) uhrzeit else tagUndUhrzeit
+        return "seit ${beginn.format(format)}"
+    }
+
+    /** „geführt von <Name>“ an einer Karte der Liste; ohne Namen `null`. */
+    fun gefuehrtVon(name: String?): String? = name?.trim()?.takeIf { it.isNotEmpty() }?.let { "geführt von $it" }
+
+    /**
+     * Satz für eine Antwort der Heimat ([entscheideHeimat]): eigene Sätze für [HeimatAntwort.ENTZOGEN],
+     * [HeimatAntwort.NUR_VOR_ORT], [HeimatAntwort.GESCHLOSSEN] und [HeimatAntwort.VOLL]; für
+     * [HeimatAntwort.MELDUNG] der Satz des Servers ([error]). `null` heißt: kein eigener Satz, die App
+     * nimmt [meldung] mit Status und `reason` (bei [HeimatAntwort.WEITER] gar keinen).
+     */
+    fun meldungHeimat(antwort: HeimatAntwort, error: String? = null): String? = when (antwort) {
+        HeimatAntwort.ENTZOGEN -> ENTZOGEN
+        HeimatAntwort.NUR_VOR_ORT -> NUR_VOR_ORT
+        HeimatAntwort.GESCHLOSSEN -> SELBSTANMELDUNG_GESCHLOSSEN
+        HeimatAntwort.VOLL -> ELW_VOLL
+        HeimatAntwort.MELDUNG -> error
+        HeimatAntwort.WEITER, HeimatAntwort.WIEDERHOLEN -> null
+    }
 }

@@ -1,7 +1,7 @@
 import HelferKern
 import SwiftUI
 
-/// Bildschirm 5 „Beendet“ (Spec „Bildschirme“): Grund und „Neu anmelden“. Die Ortung ist aus.
+/// Bildschirm 5 „Beendet“ (Spec „Bildschirme“): Grund und „Weiter“ zum Zuhause. Die Ortung ist aus.
 struct BeendetSeite: View {
     @Bindable var modell: HelferModell
     let grund: Grund
@@ -10,19 +10,17 @@ struct BeendetSeite: View {
         Seite {
             Seitenkopf()
             Zustandsbuehne(
-                augenbraue: "Ortung aus", zustand: grund.titel, erklaerung: grund.text,
+                augenbraue: Anzeige.ortungAus, zustand: grund.titel, erklaerung: grund.text,
                 farbe: Farbe.gedaempft, flaeche: Farbe.flaeche, pulsiert: false)
             if let einsatz = modell.zustand?.incident.name {
-                Wertzeile(bezeichnung: "Einsatz", wert: einsatz, symbol: "flag")
+                Wertzeile(bezeichnung: Anzeige.einsatz, wert: einsatz, symbol: "flag")
                     .karte()
             }
-            Button {
-                modell.neuAnmelden()
-            } label: {
-                Label("Neu anmelden", systemImage: "qrcode.viewfinder")
+            Button(Anzeige.weiter) {
+                modell.weiter()
             }
             .buttonStyle(Hauptknopfstil())
-            .accessibilityIdentifier("neu-anmelden")
+            .accessibilityIdentifier("weiter")
         }
         .sensoryFeedback(.warning, trigger: grund)
     }

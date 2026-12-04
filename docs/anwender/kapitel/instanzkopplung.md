@@ -2,7 +2,7 @@
 titel: Instanzkopplung
 gruppen: [alle, administration]
 reihenfolge: 690
-quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/spiegel/, frontend/src/instanz/instanzText.ts, frontend/src/instanz/herkunft.tsx, frontend/src/api/instanz.ts, src/routes/instanz.rs, src/instanz/mod.rs, src/instanz/melden.rs, src/helfer/vermittlung/, src/instanz/repo.rs, src/instanz/stammdaten/, src/instanz/spiegel/, src/einsatz/nummer.rs, src/error.rs, src/auth/unterschrift/repo.rs, src/routes/auth.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/instanz/FuehrungHinweisband.tsx, frontend/src/instanz/IosPushHubBand.tsx, frontend/src/instanz/EinsaetzeBeimGegenueber.tsx, frontend/src/components/nurAnsicht.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/fuehrung.ts, src/instanz/fuehrung/, src/routes/fuehrung.rs, src/instanz/entdeckung.rs, src/instanz/zertifikat.rs, frontend/src/instanz/fuehrungText.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/einsatz/spiegel/abgelehnteAntraege.ts, src/einsatz/kontext.rs, src/benachrichtigung/text.rs, src/geraet/mod.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -548,6 +548,17 @@ Betreiber des Hubs informieren: Die Sperre hebt der Betreiber des Relais auf. De
 erst, wenn er wieder etwas sendet, frühestens einen Tag nach der letzten Abweisung. Danach
 verschwinden Band und Hinweis mit der nächsten Meldung des Einsatzleitwagens, auch in schon
 offenen Seiten.
+
+### Helfer-App über den Hub
+
+Ist der Hub die Heimat eines Handys der Helfer-App, führt aber ein Einsatzleitwagen den Einsatz,
+vermittelt der Hub: Er nimmt „Ich bin dabei“ am Spiegel an und reicht die Anmeldung im
+Abgleich an den Einsatzleitwagen weiter; Bestätigung, Aufträge und das Ende kommen auf demselben
+Weg zurück. Das geht nur, wenn sich der Einsatzleitwagen selbst beim Hub meldet, nicht über eine
+Direktkopplung vor Ort; sonst steht der Einsatz in der App mit „Nur vor Ort per QR“ da. Hat sich
+der Einsatzleitwagen länger als drei Minuten nicht gemeldet, steht dort „ELW gerade nicht
+erreichbar“. Wie Helfende sich anmelden und was die Einsatzleitung sieht, beschreibt
+[Helfer anmelden](helfer-anmelden.md).
 
 ### Spiegel
 

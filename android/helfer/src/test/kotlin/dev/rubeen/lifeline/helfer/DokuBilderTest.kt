@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.rubeen.lifeline.helferkern.Testzustand
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -20,23 +22,34 @@ import java.io.File
 /**
  * Bilder der Helfer-App für die Anwenderdoku (LLH-2273, `docs/anwender/AGENTS.md`, „Bilder der
  * Helfer-App“): nur die Seiten, die das Kapitel `helfer-anmelden` zeigt, im Handy-Format der Doku
- * (390 breit wie das Handy der Web-Bilder, 920 hoch, damit „Anmelden und Ortung erlauben“ ganz im Bild steht; Faktor 1), hell als `<name>.png`, dunkel als `<name>.dunkel.png`. Die Android-Ansicht
- * steht im Kapitel für beide Plattformen.
+ * (390 breit wie das Handy der Web-Bilder, 920 hoch, damit Einwilligung und „Anmelden“ ganz im
+ * Bild stehen; Faktor 1), hell als `<name>.png`, dunkel als `<name>.dunkel.png`. Die
+ * Android-Ansicht steht im Kapitel für beide Plattformen.
  *
- * Läuft nur über `scripts/doku-helfer-bilder.sh`, das den Zielordner als Gradle-Eigenschaft
+ * Läuft nur über `scripts/helfer/doku-bilder.sh`, das den Zielordner als Gradle-Eigenschaft
  * `dokuBilder` übergibt; im gewöhnlichen Testlauf überspringt er sich, damit kein Lauf die Doku
  * umschreibt.
  *
  * Gezeigte Seiten — wer sie umbaut, erzeugt die Bilder neu:
+ *   profil.png        Testzustand PROFIL (seiten/ProfilSeite.kt, seiten/Profilfelder.kt)
+ *   zuhause.png       Testzustand ZUHAUSE (seiten/ZuhauseSeite.kt)
  *   anmelden.png      Testzustand ANMELDEN (seiten/AnmeldenSeite.kt)
+ *   raus.png          Testzustand RAUS (seiten/AngemeldetSeite.kt, Rückfrage „Ich bin raus?“)
+ *   dabei-geteilt.png Testzustand DABEI_GETEILT (seiten/DabeiBlatt.kt, seiten/AnmeldenSeite.kt)
  *   auftrag-offen.png Testzustand AUFTRAG_OFFEN (seiten/AuftragSeite.kt)
  */
+@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
-    enum class Bild(val zustand: Testzustand, val datei: String) {
+    /** [mitRueckfrage]: die Rückfrage liegt in einem eigenen Fenster über der Seite (wie in `BilderTest`). */
+    enum class Bild(val zustand: Testzustand, val datei: String, val mitRueckfrage: Boolean = false) {
+        PROFIL(Testzustand.PROFIL, "profil"),
+        ZUHAUSE(Testzustand.ZUHAUSE, "zuhause"),
         ANMELDEN(Testzustand.ANMELDEN, "anmelden"),
+        RAUS(Testzustand.RAUS, "raus", mitRueckfrage = true),
+        DABEI_GETEILT(Testzustand.DABEI_GETEILT, "dabei-geteilt"),
         AUFTRAG_OFFEN(Testzustand.AUFTRAG_OFFEN, "auftrag-offen"),
     }
 
@@ -51,14 +64,22 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
     @Test
     fun `die Seite wird als Bild der Anwenderdoku aufgenommen`() {
         val ziel = System.getProperty("lifeline.doku.bilder")
-        assumeTrue("nur über scripts/doku-helfer-bilder.sh", !ziel.isNullOrBlank())
+        assumeTrue("nur über scripts/helfer/doku-bilder.sh", !ziel.isNullOrBlank())
         RuntimeEnvironment.setQualifiers(modus.qualifiers)
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(Testzustand.EXTRA, bild.zustand.wert)
         ActivityScenario.launch<MainActivity>(intent).use {
-            compose.waitForIdle()
             val datei = File(ziel, "${bild.datei}${modus.endung}.png")
-            compose.onRoot().captureRoboImage(datei.path)
+            if (bild.mitRueckfrage) {
+                // Mit Dialog über der randlosen Activity wird Compose unter Robolectric nie „idle“;
+                // die Uhr läuft von Hand, das Bild nimmt alle Fenster auf (wie `BilderTest`).
+                compose.mainClock.autoAdvance = false
+                compose.mainClock.advanceTimeBy(2_000)
+                captureScreenRoboImage(datei.path)
+            } else {
+                compose.waitForIdle()
+                compose.onRoot().captureRoboImage(datei.path)
+            }
             check(datei.length() in 1..BILD_GRENZE) {
                 "$datei wiegt ${datei.length() / 1024} KB, Grenze 300 KB"
             }

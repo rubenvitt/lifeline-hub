@@ -2,8 +2,8 @@ import HelferKern
 import SwiftUI
 
 /// Lifeline Helfer (ADR-0101, Regeln `ios/Helfer/AGENTS.md`): am Einsatz anmelden, die Position
-/// senden und Aufträge empfangen (ADR-0111). Welche Seite gilt, entscheidet die Phase der
-/// `Anmeldung` im Kern.
+/// senden und Aufträge empfangen (ADR-0111); eingerichtet mit Heimat und Profil (ADR-0153). Welche
+/// Seite gilt, entscheidet die Phase der `Anmeldung` im Kern.
 @main
 struct HelferApp: App {
     /// Token von APNs und Delegate der Mitteilungen (Aufträge, ADR-0111).
@@ -63,8 +63,17 @@ struct Hauptansicht: View {
     @ViewBuilder
     private var seite: some View {
         switch modell.phase {
-        case .start:
-            StartSeite(modell: modell).transition(.opacity)
+        case .einrichten:
+            WillkommenSeite(modell: modell).transition(.opacity)
+        case .heimatWaehlen(let ersteinrichtung):
+            HeimatSeite(modell: modell, ersteinrichtung: ersteinrichtung)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+        case .profilBearbeiten(let ersteinrichtung):
+            ProfilSeite(modell: modell, ersteinrichtung: ersteinrichtung)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+        // Ein Fall: das Blatt „Ich bin dabei“ liegt über dem Zuhause, das dabei bleibt.
+        case .zuhause, .dabei:
+            ZuhauseSeite(modell: modell).transition(.opacity)
         case .anmelden:
             AnmeldenSeite(modell: modell).transition(.move(edge: .trailing).combined(with: .opacity))
         case .unbestaetigt:

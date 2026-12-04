@@ -19,7 +19,20 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
 - **Heimat und Profil** (ADR-0153): die Heimat (Serveradresse der Einrichtung) und der Geräteschlüssel
   bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel im Schlüsselbund (nie in
   `UserDefaults`, nie in der Sicherung). Das Profil (Name, Qualifikationen, Telefon) liegt nur auf
-  dem Handy; der Server sieht es erst mit einer Anmeldung.
+  dem Handy; der Server sieht es erst mit einer Anmeldung. Ein Org-QR ohne Profil wartet in der
+  `Heimatablage` (Server und Code) bis „Speichern“ auf „Wer bist du?“; nach einem Neustart beginnt
+  die App dann wieder auf dieser Seite.
+- **Seitenfolge** (LLH-2394): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
+  entscheidet `Anmeldung` (Phasen `einrichten`, `heimatWaehlen`, `profilBearbeiten`, `zuhause`,
+  `dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s, nur
+  im Vordergrund, und beim Herunterziehen; „Ich bin dabei“ meldet über `…/me/incidents/{id}/join`
+  mit dem Profil an. Der Geräteschlüssel geht nur als `Authorization: Bearer` und nur an
+  `api/helper-devices/…` (`Serververbindung.baueAnfrage`). Ein 401 dort heißt „Freischaltung
+  entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
+  `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
+  und Texte wie Android: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
+  `helfer-einrichtung.json` („texte“); `AnzeigeTexteTests` prüft beide Kerne dagegen (neue Konstante
+  auch in dessen Liste eintragen).
 - **Ortung** (ADR-0101): nur „When in Use“ plus `UIBackgroundModes location`, nie
   `NSLocationAlways…`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund; sichtbar
   durch Standortanzeige und Live-Aktivität. Kein Verlauf, nur die letzte Position, nur im

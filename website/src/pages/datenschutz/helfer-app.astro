@@ -17,13 +17,13 @@ import { ANBIETER } from '../../daten/anbieter';
 >
   <section class="abschnitt">
     <header class="abschnitt-kopf">
-      <Augenbraue mono>Datenschutz · Stand 03.12.2026</Augenbraue>
+      <Augenbraue mono>Datenschutz · Stand 04.12.2026</Augenbraue>
       <h1 class="ueberschrift">Datenschutz der App „Lifeline Helfer“</h1>
       <p class="lauftext">
-        Lifeline Helfer meldet die Position von Helfenden an die Einsatzleitung ihrer Organisation
-        und empfängt Aufträge im Einsatz. Die App arbeitet nur mit der Einladung einer
-        Organisation, die Lifeline Hub auf einem eigenen Server betreibt. Sie gilt für iPhone und
-        Android.
+        Mit Lifeline Helfer melden sich Helfende an einem Einsatz ihrer Organisation an,
+        empfangen Aufträge und melden auf Wunsch ihre Position an die Einsatzleitung. Die App
+        arbeitet nur mit einer Organisation, die Lifeline Hub auf einem eigenen Server betreibt,
+        und nur mit deren QR-Code oder Einladung. Sie gilt für iPhone und Android.
       </p>
     </header>
 
@@ -43,19 +43,26 @@ import { ANBIETER } from '../../daten/anbieter';
 
       <h2>Was die App sendet</h2>
       <p>
-        Nur an den Server der eigenen Anmeldung und nur mit deren Sitzung, an keinen anderen
-        Server:
+        Nur an den Server der eigenen Organisation (die „Heimat“ der App, oder den Server aus dem
+        QR-Code einer Einsatzleitung), an keinen anderen Server:
       </p>
       <ul>
         <li>
-          <strong>Anmeldung:</strong> Anzeigename, gewählte Einheit oder Fahrzeug und, wo die
-          Organisation es erlaubt, der Wunsch, als Person geortet zu werden. Das Profil (Name,
-          Qualifikationen, Telefon) liegt bis dahin nur auf dem Gerät.
+          <strong>Freischaltung:</strong> Wer den QR-Code der Organisation scannt, sendet den Namen
+          aus dem Profil und den Gerätenamen (Hersteller und Modell), damit die Organisation weiß,
+          wessen Handy sie freischaltet. Bei einem geteilten Gerät steht statt des Namens
+          „Geteiltes Gerät“.
         </li>
         <li>
-          <strong>Position:</strong> der genaue Standort, nur solange die Anmeldung besteht und die
-          Einsatzleitung sie bestätigt hat. „Pausieren“ hält das Senden an, „Abmelden“ beendet
-          es.
+          <strong>Anmeldung:</strong> Name, Qualifikationen und Telefon aus dem Profil (das Telefon
+          ist freiwillig), gewählte Einheit oder Fahrzeug und, wo die Organisation es erlaubt, der
+          Wunsch, geortet zu werden, auch als Person. Die Angaben sieht die Einsatzleitung dieses
+          Einsatzes.
+        </li>
+        <li>
+          <strong>Position:</strong> der genaue Standort, nur mit „Mich orten lassen“, nur solange
+          die Anmeldung besteht und die Einsatzleitung sie bestätigt hat. „Pausieren“ hält das
+          Senden an, „Ich bin raus“ beendet es.
         </li>
         <li>
           <strong>Aufträge:</strong> Annehmen, Ablehnen und Erledigt zu Aufträgen, die die
@@ -69,7 +76,8 @@ import { ANBIETER } from '../../daten/anbieter';
 
       <h2>Ortung</h2>
       <p>
-        Die App fragt den Standort nur „Beim Verwenden der App“ ab, nie „Immer“. Im Hintergrund
+        Die App fragt den Standort erst, wenn jemand „Mich orten lassen“ wählt, und nur „Beim
+        Verwenden der App“, nie „Immer“. Im Hintergrund
         sendet sie nur während einer bestätigten Anmeldung; auf dem iPhone zeigen das
         Standortanzeige und Live-Aktivität, auf Android eine dauerhafte Benachrichtigung. Das
         Gerät hält nur die letzte Position und nur im Speicher; einen Verlauf legt die App nicht
@@ -92,6 +100,13 @@ import { ANBIETER } from '../../daten/anbieter';
         GitHub sieht dabei, wie bei jedem Abruf einer Webseite, die IP-Adresse.
       </p>
 
+      <h2>Einsatz an einem Einsatzleitwagen</h2>
+      <p>
+        Führt ein Einsatzleitwagen der Organisation den Einsatz, meldet sich die App trotzdem an
+        ihrer Heimat an. Der Server dort reicht die Anmeldung an den Einsatzleitwagen weiter und
+        hält sie nur, bis sie angekommen ist; Positionen hält er nur kurz im Speicher.
+      </p>
+
       <h2>Was die App nicht tut</h2>
       <ul>
         <li>keine Werbung, kein Tracking, keine Analyse- oder Absturzdienste Dritter</li>
@@ -101,17 +116,34 @@ import { ANBIETER } from '../../daten/anbieter';
 
       <h2>Auf dem Gerät</h2>
       <p>
-        Sitzung und Geräteschlüssel liegen im geschützten Schlüsselspeicher des Geräts und gehen
-        nicht in die Gerätesicherung. Die Adresse des Servers und das Profil bleiben auf dem
-        Gerät, bis sie geändert oder gelöscht werden.
+        Die App speichert auf dem Gerät:
+      </p>
+      <ul>
+        <li>
+          <strong>Profil</strong> (Name, Qualifikationen, Telefon), nur bei „Mein Handy“; ein
+          geteiltes Gerät speichert keins.
+        </li>
+        <li>
+          <strong>Heimat:</strong> die Adresse des Servers der Organisation und den Stand der
+          Freischaltung.
+        </li>
+        <li>
+          <strong>Geräteschlüssel</strong> der Freischaltung und die Sitzung einer Anmeldung, im
+          geschützten Schlüsselspeicher.
+        </li>
+      </ul>
+      <p>
+        Nichts davon geht in die Gerätesicherung. Profil, Heimat und Geräteschlüssel bleiben nach
+        „Ich bin raus“, bis sie geändert werden; „Gerätenutzung“ → „Geteiltes Gerät“ löscht das
+        Profil, das Löschen der App alles.
       </p>
 
       <h2>Ihre Rechte</h2>
       <p>
         Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch richten sich an die
         Organisation, die einlädt; sie hält die Daten. Eine Einwilligung lässt sich jederzeit
-        durch Pausieren oder Abmelden widerrufen. Außerdem besteht das Recht auf Beschwerde bei
-        einer Datenschutz-Aufsichtsbehörde.
+        durch „Pausieren“ oder „Ich bin raus“ widerrufen. Außerdem besteht das Recht auf
+        Beschwerde bei einer Datenschutz-Aufsichtsbehörde.
       </p>
     </div>
   </section>
