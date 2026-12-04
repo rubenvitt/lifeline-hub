@@ -68,11 +68,13 @@ function Harness(props: {
   zusammenfassung?: ReactNode;
   fussKlebt?: 'dialog' | 'seite';
   ohneErfassenKnopf?: boolean;
+  vorAbsenden?: (werte: Werte) => boolean;
 }) {
   const [form] = Form.useForm<Werte>();
   return (
     <ErfassungsFormular<Werte>
       form={form}
+      vorAbsenden={props.vorAbsenden}
       ohneErfassenKnopf={props.ohneErfassenKnopf}
       fussKlebt={props.fussKlebt}
       onErfassen={props.onErfassen}
@@ -101,11 +103,13 @@ function Harness(props: {
 function PflichtHarness(props: {
   onErfassen: (w: Werte) => Promise<unknown>;
   onFertig: () => void;
+  vorAbsenden?: (werte: Werte) => boolean;
 }) {
   const [form] = Form.useForm<Werte>();
   return (
     <ErfassungsFormular<Werte>
       form={form}
+      vorAbsenden={props.vorAbsenden}
       onErfassen={props.onErfassen}
       onFertig={props.onFertig}
       serie
@@ -1894,5 +1898,68 @@ describe('ErfassungsFormular — Prüfung gescheitert (LLH-1759)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
     await waitFor(() => expect(reihenfolge).toContain('rollen'));
     expect(reihenfolge[0]).toBe('gescheitert');
+  });
+});
+
+describe('ErfassungsFormular — Rückfrage vor dem Absenden (LLH-2423)', () => {
+  it('hält das Absenden zurück, solange `vorAbsenden` ablehnt, und sendet danach einmal', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onFertig = vi.fn();
+    const vorAbsenden = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    renderMitProviders(
+      <Harness onErfassen={onErfassen} onFertig={onFertig} vorAbsenden={vorAbsenden} />,
+    );
+    const nutzer = userEvent.setup();
+
+    await nutzer.type(screen.getByLabelText('Ort'), 'Fundort');
+    await nutzer.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(vorAbsenden).toHaveBeenCalledTimes(1));
+    expect(vorAbsenden).toHaveBeenCalledWith(expect.objectContaining({ ort: 'Fundort' }));
+    expect(onErfassen).not.toHaveBeenCalled();
+    expect(onFertig).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Ort')).toHaveValue('Fundort');
+
+    await nutzer.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
+    expect(onErfassen).toHaveBeenCalledTimes(1);
+    expect(onErfassen).toHaveBeenCalledWith(expect.objectContaining({ ort: 'Fundort' }));
+  });
+
+  it('prüft erst die Felder: ohne Pflichtangabe wird `vorAbsenden` nicht gefragt', async () => {
+    const vorAbsenden = vi.fn().mockReturnValue(true);
+    renderMitProviders(
+      <PflichtHarness
+        onErfassen={vi.fn().mockResolvedValue(undefined)}
+        onFertig={vi.fn()}
+        vorAbsenden={vorAbsenden}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(screen.getByText('Ort ist Pflicht')).toBeInTheDocument());
+    expect(vorAbsenden).not.toHaveBeenCalled();
+  });
+
+  it('ein zurückgehaltener Serienlauf färbt das nächste Absenden nicht', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onFertig = vi.fn();
+    const vorAbsenden = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    renderMitProviders(
+      <PflichtHarness onErfassen={onErfassen} onFertig={onFertig} vorAbsenden={vorAbsenden} />,
+    );
+    const nutzer = userEvent.setup();
+
+    await nutzer.type(screen.getByLabelText('Ort'), 'Brücke');
+    await nutzer.click(screen.getByRole('button', { name: 'Speichern und nächste' }));
+    await waitFor(() => expect(vorAbsenden).toHaveBeenCalledTimes(1));
+    expect(onErfassen).not.toHaveBeenCalled();
+
+    await nutzer.click(screen.getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
+    expect(onErfassen).toHaveBeenCalledTimes(1);
   });
 });
