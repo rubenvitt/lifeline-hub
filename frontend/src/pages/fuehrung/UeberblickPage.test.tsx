@@ -19,6 +19,7 @@ import UeberblickPage from './UeberblickPage';
 import { einsatzKeys } from '../../api/queryKeys';
 import { saveStartlisteAusgeblendet } from './startlisteSpeicher';
 import { pruefeKachelGrenzen } from '../../test/kachelWaechter';
+import { verschachtelteZiele } from '../../test/verschachtelteZiele';
 
 /** Quelle und Modul heißen wie ihr Datenschlüssel, der Pfad ist englisch (ADR-0085). */
 const API_SEGMENT: Record<string, string> = {
@@ -370,6 +371,12 @@ const keinBand = () => screen.queryByRole('group', { name: 'Führungsstand' });
 /** `b` steht im Dokument nach `a`. */
 const folgt = (a: Node, b: Node) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+/**
+ * Die Zeile zum Link eines Abschnitts (LLH-2430): der Link steht am Namen und deckt die Zeile,
+ * Kopf, Inhalt und Zahl stehen daneben in der Zeile.
+ */
+const zeileVon = (link: HTMLElement) =>
+  link.closest<HTMLElement>('[data-lfh="ueberblick-abschnitt"]')!;
 const paneel = (name: string | RegExp) => screen.getByRole('region', { name });
 /** Die Warnstufe steht im Seitenkopf wie im Lagebild (LLH-1140), nicht mehr im Band. */
 const kopfLage = () => document.querySelector<HTMLElement>('[data-lfh="ueberblick-lage-kopf"]');
@@ -599,8 +606,9 @@ describe('UeberblickPage', () => {
     stelleBereit(volleDaten);
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
-    expect(zeile).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=5');
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
+    expect(link).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=5');
     expect(zeile).toHaveTextContent('EA-N · Vitt');
     expect(zeile).toHaveTextContent('1 Einheit');
     expect(zeile).toHaveTextContent('1/0/1//2');
@@ -608,10 +616,10 @@ describe('UeberblickPage', () => {
     // Einheiten je Status als Verteilung (LLH-1140): das Wort steht an der Zahl, eine Legende
     // braucht es nicht mehr. Der Linkname trägt Wort und Zahl. Gezählt wird die Einheit nach ihrem
     // Status, nicht ihre Mittel (die ergäben 1/1/1).
-    expect(zeile).toHaveAccessibleName(/bereit\s*0/);
-    expect(zeile).toHaveAccessibleName(/gebunden\s*0/);
+    expect(link).toHaveAccessibleName(/bereit\s*0/);
+    expect(link).toHaveAccessibleName(/gebunden\s*0/);
     // LLH-1739: „Ausfall“ zählt das Meldebild an den Mitteln; die Statuszelle heißt danach.
-    expect(zeile).toHaveAccessibleName(/nicht verfügbar\s*1/);
+    expect(link).toHaveAccessibleName(/nicht verfügbar\s*1/);
     const werte = zeile.querySelectorAll('[data-lfh="abschnitt-status-wert"]');
     expect(Array.from(werte).map((z) => z.textContent)).toEqual(['0', '0', '1']);
     const balken = zeile.querySelectorAll<HTMLElement>('[data-lfh="abschnitt-status-anteil"]');
@@ -661,7 +669,8 @@ describe('UeberblickPage', () => {
     });
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     const rueck = await waitFor(() => {
       const el = zeile.querySelector<HTMLElement>('[data-lfh="abschnitt-rueckmeldung"]');
       expect(el).not.toBeNull();
@@ -671,7 +680,7 @@ describe('UeberblickPage', () => {
     const uhr = dayjs.utc(zeit).local().format('HHmm');
     expect(rueck).toHaveTextContent(uhr);
     // Die Zeit trägt im Linknamen ihre Bedeutung, nicht als nackte Uhrzeit.
-    expect(zeile).toHaveAccessibleName(new RegExp(`Letzte Rückmeldung:\\s*${uhr}\\s+Verbau hält`));
+    expect(link).toHaveAccessibleName(new RegExp(`Letzte Rückmeldung:\\s*${uhr}\\s+Verbau hält`));
     expect(rueck).not.toHaveTextContent('noch keine');
   });
 
@@ -699,7 +708,8 @@ describe('UeberblickPage', () => {
     });
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     const etikett = await waitFor(() => {
       // Der Lagezustand ist ebenfalls ein `Status` (LLH-1779): das Etikett nach dem Wort.
       const el = [
@@ -719,6 +729,116 @@ describe('UeberblickPage', () => {
     expect(within(zeile).getByText('planmäßig')).toBeInTheDocument();
   });
 
+  describe('Gründe der Abschnittszeile tragen ihren Ausweg (LLH-2430)', () => {
+    const UEBERFAELLIG = {
+      frist_min: 60,
+      einheiten: [
+        {
+          bezug_id: 10,
+          meldung_id: 7,
+          lfd_nr: 7,
+          ereigniszeit: vor(107),
+          inhalt: 'Lage unverändert',
+          meldeweg: 'funk',
+          faellig_at: vor(47),
+        },
+      ],
+      abschnitte: [],
+    };
+
+    it('ein Klick öffnet die Kräfteübersicht, eingegrenzt auf den Abschnitt und „Aufmerksamkeit“', async () => {
+      stelleBereit({
+        ...volleDaten,
+        // Die Einheit selbst ist nicht „nicht verfügbar“: so zählt ihr Fahrzeug als Ausfall.
+        einheiten: [
+          {
+            ...volleDaten.einheiten[0],
+            status: { quelle: 'fahrzeuge', kategorie: 'gebunden', verteilung: [] },
+          },
+        ],
+        rueckmeldungen: UEBERFAELLIG,
+      });
+      rendern();
+      const p = await waitFor(() => paneel('Einsatzabschnitte'));
+      const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+      const zeile = zeileVon(link);
+      // Ein Ziel für alle Gründe der Zeile: beide Etiketten stehen darin.
+      const gruende = await waitFor(() => {
+        const el = zeile.querySelector<HTMLElement>('a[data-lfh="abschnitt-gruende"]');
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(gruende).toHaveAttribute(
+        'href',
+        '/einsaetze/1/kraefteuebersicht?filter_abschnitt=5&sicht=aufmerksamkeit',
+      );
+      expect(gruende).toHaveAccessibleName(/^1 Ausfall\s*Rückmeldung überfällig seit 4[78] min$/);
+      expect(gruende).toHaveAccessibleDescription('Betroffene Einheiten in der Kräfteübersicht');
+      // Der Name des Zeilenlinks nennt die Gründe wie bisher, aber nicht das Ziel des anderen.
+      expect(link).toHaveAccessibleName(/Rückmeldung überfällig seit 4[78] min/);
+      expect(link).not.toHaveAccessibleName(/Kräfteübersicht/);
+      expect(
+        [...gruende.querySelectorAll('[data-lfh="status"]')].map((s) => s.getAttribute('data-ton')),
+      ).toEqual(['alarm', 'alarm']);
+      // Die Zeile selbst führt weiter in den Abschnitt; kein Link steckt im anderen.
+      expect(link).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=5');
+      expect(verschachtelteZiele(p)).toEqual([]);
+      await userEvent.click(gruende);
+      expect(screen.getByTestId('ort')).toHaveTextContent(
+        '/einsaetze/1/kraefteuebersicht?filter_abschnitt=5&sicht=aufmerksamkeit',
+      );
+    });
+
+    it('ohne Freigabe der Kräfteübersicht bleiben die Gründe Text', async () => {
+      stelleBereit({ ...volleDaten, rueckmeldungen: UEBERFAELLIG }, [
+        http.get('/api/incidents/1/module-access', () =>
+          HttpResponse.json(freigabenFixture({ kraefteuebersicht: { zugriff: false } })),
+        ),
+      ]);
+      rendern();
+      const p = await waitFor(() => paneel('Einsatzabschnitte'));
+      const zeile = zeileVon(await within(p).findByRole('link', { name: /Abschnitt Nord/ }));
+      await waitFor(() => expect(zeile).toHaveTextContent(/Rückmeldung überfällig/));
+      await waitFor(() => expect(within(zeile).getAllByRole('link')).toHaveLength(1));
+      expect(zeile.querySelector('[data-lfh="abschnitt-gruende"]')).toBeNull();
+    });
+
+    it('„Ohne Abschnitt“ springt in die Sicht „Aufmerksamkeit“ ohne Abschnittsfilter', async () => {
+      stelleBereit({
+        ...volleDaten,
+        einheiten: [
+          {
+            ...volleDaten.einheiten[0],
+            abschnitt_id: null,
+          } as unknown as Daten['einheiten'][number],
+        ],
+        rueckmeldungen: UEBERFAELLIG,
+      });
+      rendern();
+      const p = await waitFor(() => paneel('Einsatzabschnitte'));
+      const zeile = zeileVon(await within(p).findByRole('link', { name: /Ohne Abschnitt/ }));
+      await waitFor(() =>
+        expect(zeile.querySelector('a[data-lfh="abschnitt-gruende"]')).toHaveAttribute(
+          'href',
+          '/einsaetze/1/kraefteuebersicht?sicht=aufmerksamkeit',
+        ),
+      );
+    });
+
+    it('eine Zeile ohne Grund trägt nur den Link in den Abschnitt', async () => {
+      stelleBereit(volleDaten, [
+        http.get('/api/incidents/1/reports/check-ins', () =>
+          HttpResponse.json({ error: 'kein Zugriff' }, { status: 403 }),
+        ),
+      ]);
+      rendern();
+      const p = await waitFor(() => paneel('Einsatzabschnitte'));
+      const zeile = zeileVon(await within(p).findByRole('link', { name: /Abschnitt Nord/ }));
+      await waitFor(() => expect(zeile).toHaveTextContent('1 Einheit'));
+      expect(within(zeile).getAllByRole('link')).toHaveLength(1);
+    });
+  });
+
   it('Abschnittszeile: ohne geladene Rückmeldungen kein Rückmeldungs-Etikett (LLH-1739)', async () => {
     stelleBereit(volleDaten, [
       http.get('/api/incidents/1/reports/check-ins', () =>
@@ -727,7 +847,8 @@ describe('UeberblickPage', () => {
     ]);
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     await waitFor(() => expect(zeile).toHaveTextContent('1/0/1//2'));
     expect(zeile).not.toHaveTextContent(/Rückmeldung überfällig|keine Rückmeldung/);
   });
@@ -736,7 +857,8 @@ describe('UeberblickPage', () => {
     stelleBereit(volleDaten);
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     await waitFor(() => expect(zeile).toHaveTextContent('noch keine Rückmeldung'));
   });
 
@@ -750,7 +872,8 @@ describe('UeberblickPage', () => {
     ]);
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     await waitFor(() => expect(abgerufen).toBe(true));
     // Der Rest der Zeile steht, kein „Stand unbekannt" für das ganze Paneel.
     await waitFor(() => expect(zeile).toHaveTextContent('1/0/1//2'));
@@ -774,11 +897,12 @@ describe('UeberblickPage', () => {
     });
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     // Die Farbe trägt die Kante, das Wort trägt die Aussage (WCAG 1.4.1).
     const kante = zeile.querySelector<HTMLElement>('[data-lfh="ueberblick-abschnitt-kante"]')!;
     expect(kante).toHaveAttribute('data-rolle', 'alarm');
-    expect(zeile).toHaveAccessibleName(/kritisch/);
+    expect(link).toHaveAccessibleName(/kritisch/);
     expect(zeile).toHaveTextContent('EA-N · Vitt');
     // Der feste Auftrag steht vorn; der offene Einzelauftrag bleibt als kleine Zeile.
     expect(zeile).toHaveTextContent('Deichsicherung km 3,8 – 5,4');
@@ -806,7 +930,8 @@ describe('UeberblickPage', () => {
     });
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     expect(
       zeile.querySelector('[data-lfh="ueberblick-abschnitt-kante"]')!.getAttribute('data-rolle'),
     ).toBe('normal');
@@ -817,7 +942,8 @@ describe('UeberblickPage', () => {
     stelleBereit(volleDaten);
     rendern();
     const p = await waitFor(() => paneel('Einsatzabschnitte'));
-    const zeile = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const link = await within(p).findByRole('link', { name: /Abschnitt Nord/ });
+    const zeile = zeileVon(link);
     expect(
       zeile.querySelector('[data-lfh="ueberblick-abschnitt-kante"]')!.getAttribute('data-rolle'),
     ).toBeNull();
@@ -1646,7 +1772,9 @@ describe('UeberblickPage', () => {
     expect(
       await within(p).findByText('Aufträge nicht abrufbar, Auftragstexte fehlen'),
     ).toBeInTheDocument();
-    expect(within(p).getByRole('link', { name: /Abschnitt Nord/ })).toHaveTextContent('1/0/1//2');
+    expect(zeileVon(within(p).getByRole('link', { name: /Abschnitt Nord/ }))).toHaveTextContent(
+      '1/0/1//2',
+    );
   });
 
   it('Ladezustand: die Paneele zeigen „wird abgerufen", keine Null', async () => {
@@ -2263,9 +2391,9 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
     expect(within(entscheidungen).queryByRole('button', { name: 'ETB' })).toBeNull();
 
     // Abschnittszeile ohne Rückmeldung und ohne Aufträge, aber ohne Ausfall.
-    const zeile = await within(paneel('Einsatzabschnitte')).findByRole('link', {
-      name: /Abschnitt Nord/,
-    });
+    const zeile = zeileVon(
+      await within(paneel('Einsatzabschnitte')).findByRole('link', { name: /Abschnitt Nord/ }),
+    );
     await waitFor(() => expect(zeile).toHaveTextContent('1/0/1//2'));
     expect(zeile).not.toHaveTextContent(/Rückmeldung/);
     expect(screen.queryByText(/Aufträge nicht abrufbar/)).toBeNull();
@@ -2413,11 +2541,10 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
   it('Kräfte (LFH-887): nur Fahrzeuge und Material gesperrt → Stärke in der Abschnittszeile', async () => {
     const aufrufe = mitFreigaben({ fahrzeuge: { zugriff: false }, material: { zugriff: false } });
     rendern();
-    const zeile = await within(await waitFor(() => paneel('Einsatzabschnitte'))).findByRole(
-      'link',
-      {
+    const zeile = zeileVon(
+      await within(await waitFor(() => paneel('Einsatzabschnitte'))).findByRole('link', {
         name: /Abschnitt Nord/,
-      },
+      }),
     );
     expect(zeile).toHaveTextContent('1/0/1//2');
     expect(aufrufe['/api/incidents/1/vehicles']).toBeUndefined();

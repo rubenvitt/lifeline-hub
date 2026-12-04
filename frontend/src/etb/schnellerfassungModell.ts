@@ -261,7 +261,8 @@ export function parseTypBefehl(
  * `/zeit <Angabe>` an einem Wortanfang irgendwo im Text (LLH-1088, LLH-1754, Spec
  * `etb-schnellerfassung-tastatur`, „Kurzeingabe der Ereigniszeit“): die Angabe wird wie im
  * Zeitfeld eines Ereignisses gedeutet (`deuteZeit`, `art: 'ereignis'`: `1420`, `14:20`, `101420`,
- * `-15` …), der Befehl verlässt den Inhalt, der Rest bleibt. `abgeschlossen` heißt: hinter der
+ * `-15` …; eine Uhrzeit bis 60 min voraus bleibt heute und trifft dann die Rückfrage aus
+ * {@link zukunftsVerstoss}, LLH-2426), der Befehl verlässt den Inhalt, der Rest bleibt. `abgeschlossen` heißt: hinter der
  * Angabe steht ein Leerzeichen. Nur dann löst schon das Tippen aus — vorher tippt jemand noch;
  * am Textende ohne Leerzeichen übernimmt erst Enter bzw. „Erfassen“ (LLH-1754: sonst ginge der
  * Befehl als Text ins Tagebuch). Unlesbar: `ok: false` mit Grund, der Text bleibt stehen. Ein

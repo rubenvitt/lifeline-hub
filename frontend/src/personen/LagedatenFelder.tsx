@@ -62,7 +62,13 @@ export function VermisstSeitFeld({ platzhalter }: { platzhalter?: string }) {
         },
       ]}
     >
-      <ZeitpunktEingabe art="ereignis" placeholder={platzhalter} style={{ width: '100%' }} />
+      {/* Die Sperre oben nennt die Zukunft; das Feld nennt sie nicht noch einmal (LLH-2426). */}
+      <ZeitpunktEingabe
+        art="ereignis"
+        ohneZukunftHinweis
+        placeholder={platzhalter}
+        style={{ width: '100%' }}
+      />
     </Feld>
   );
 }

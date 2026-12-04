@@ -18,6 +18,7 @@ import {
   reihenWechsel,
   warnstufeTon,
   wireAlsEpoche,
+  type KennzahlEtikett,
   type Rohdaten,
 } from './lagebild';
 
@@ -701,5 +702,53 @@ describe('Reihe „Sanitätsdienst“ (LLH-1574)', () => {
         ],
       ),
     ).toMatchObject({ wert: '1', notiz: 'von 1 · Streife 2: 2 Kontakte', ton: 'neutral' });
+  });
+});
+
+describe('Kennzahlen führen auf das Gezählte (LLH-2433)', () => {
+  const person = (extra: Partial<Person>) =>
+    ({
+      status: 'betroffen',
+      aktuelle_verbleib_art: null,
+      aktuelle_uhs_id: null,
+      ...extra,
+    }) as Person;
+  const einheit = (kategorie: string) =>
+    ({ aufgeloest_at: null, status: { quelle: 'hand', kategorie, verteilung: [] } }) as never;
+  const zelle = (etikett: string, over: Partial<Rohdaten>, reihe?: readonly KennzahlEtikett[]) =>
+    baueLagebild(roh(over), JETZT, BERLIN, reihe).kennzahlen.find((k) => k.etikett === etikett)!;
+
+  it('„Vermisste“ öffnet die Liste auf Vermisste gefiltert', () => {
+    expect(zelle('Vermisste', { personen: [person({ status: 'vermisst' })] }).zielPfad).toBe(
+      '/einsaetze/1/personen?filter=vermisst&ansicht=zeilen',
+    );
+  });
+
+  it('„Verbleib offen“ öffnet die Liste auf Personen ohne Verbleib gefiltert', () => {
+    expect(zelle('Verbleib offen', { personen: [person({})] }).zielPfad).toBe(
+      '/einsaetze/1/personen?ansicht=zeilen&luecken=1&f.verbleib=offen',
+    );
+  });
+
+  it('„Schäden offen“ öffnet die Schäden in der Sicht „Offen“', () => {
+    const schaeden = [{ status: 'offen' }] as Rohdaten['schaeden'];
+    expect(zelle('Schäden offen', { schaeden }).zielPfad).toBe('/einsaetze/1/schaeden?sicht=offen');
+  });
+
+  it('„Einheiten verfügbar“ öffnet die Kräfteübersicht in der Sicht „Frei“', () => {
+    const reihe = kennzahlReihe(['sanitaetsdienst']);
+    const frei = zelle('Einheiten verfügbar', { einheiten: [einheit('verfuegbar')] }, reihe);
+    expect(frei.zielPfad).toBe('/einsaetze/1/kraefteuebersicht?sicht=frei');
+    // Ist keine frei, zeigt die Übersicht alle: eine leere Sicht „Frei“ wäre eine Sackgasse.
+    const keine = zelle('Einheiten verfügbar', { einheiten: [einheit('gebunden')] }, reihe);
+    expect(keine.zielPfad).toBe('/einsaetze/1/kraefteuebersicht');
+    // Die Einheiten bleiben der Ausweichweg, wenn die Kräfteübersicht nicht frei ist.
+    expect(frei.route).toBe('einheiten');
+  });
+
+  it('ohne Gezähltes bleibt das Ziel das Modul selbst', () => {
+    const leer = baueLagebild(roh(), JETZT, BERLIN).kennzahlen;
+    for (const etikett of ['Vermisste', 'Verbleib offen', 'Schäden offen'])
+      expect(leer.find((k) => k.etikett === etikett)!.zielPfad).toBeUndefined();
   });
 });

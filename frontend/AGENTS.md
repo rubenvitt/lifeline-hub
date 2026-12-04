@@ -1389,6 +1389,25 @@ anwendbar), „nicht geprüft" ist keins.
   Deutung steht deshalb immer im DOM. Wo der Hinweis neben der Eingabe keinen Platz hat (ETB-Feldzeile,
   190 px), meldet das Feld ihn per `onHinweis` und zeigt ihn nicht selbst; der Aufrufer nennt ihn
   und verweist per `aria-describedby` darauf (LLH-1917).
+- **Knapp voraus bleibt heute** (LLH-2426,
+  `docs/superpowers/specs/2026-12-04-mh8rtuql-zeiteingabe-gestern-pruefen-design.md`; überholt in
+  der eingefrorenen Spec `zeiteingabe`, „Richtung nach Feldart“, das Verschieben auf den Vortag für
+  dieses Fenster): Im **Ereignisfeld** gilt eine Uhrzeit ohne Tag, die höchstens 60 min nach jetzt
+  (Serveruhr) liegt, **heute** (`FENSTER_MIN` in `anzeige/zeitParser.ts`); weiter voraus fällt sie
+  wie bisher auf gestern, bis 5 min voraus ist Uhrentoleranz. Dasselbe Fenster gilt für Tag mit
+  Uhrzeit ohne Monat oder Jahr („041830“, „041830dez“): kein stiller Sprung in Vormonat oder
+  Vorjahr. Liegt die Deutung oder der geltende Wert eines Ereignisfelds in der Zukunft
+  (`anzeige/zukunftGrund.ts:zukunftKurz`, mehr als 60 s), nennt das Feld das **in Achtung** neben
+  der Eingabe, in der Kurzform der Dauern: beim Tippen „= 041830dez26 · in 10 min“, danach
+  „in 10 min“ (vor „morgen“), auf jedem Weg der Eingabe („1830“, „+10“, volles Datum, Kalender).
+  Über `onHinweis` reist `ungewoehnlich` mit; der Aufrufer zeigt den Hinweis dann in Achtung mit
+  `data-ungewoehnlich`. Nennt der Aufrufer die Zukunft am geltenden Wert selbst (ETB-Fußzeile;
+  mit `ohneZukunftHinweis` Einsatzleiter „seit“ und „vermisst seit“, dessen eigene Sperre den Grund
+  nennt), nennt das Feld sie dort nicht noch einmal. Ein
+  Feld mit `keineZukunftstage` übernimmt keine getippte Zeit, die mehr als 5 min voraus liegt
+  (Grund „liegt in der Zukunft“, Sorte Sperre, auch für „+30“). Fristfelder und Felder ohne Art
+  deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage: die stellt das Formular mit
+  `useUngewoehnlich` („Drei Sorten Grenze“).
 - **Unlesbares bleibt stehen und sperrt** (LLH-1768,
   `docs/superpowers/specs/2026-11-20-obmcvm14-stille-korrekturen-sichtbar-design.md`; löst in der
   Spec `zeiteingabe`, „Unlesbare Eingabe wird nicht übernommen“, das „wieder den geltenden Wert
@@ -1615,7 +1634,9 @@ und `pages/personen/`.
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
     (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
-    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt.
+    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt. Ein Zeitfeld für
+    Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
+    Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
 - **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (`alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec

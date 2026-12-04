@@ -14,12 +14,15 @@
  *
  * Mit `--app helfer` dieselben vier Formen für die Helfer-App (LLH-2373, ADR-0150, unten
  * „HELFER-APP“): `--kanaele-fuer` und die Kanäle nehmen dann den Release-Tag ohne `v`, das
- * Manifest heißt `helfer.json` und braucht zusätzlich `--release <version>`.
+ * Manifest heißt `helfer.json` und braucht zusätzlich `--release <version>`. Nur dort eine fünfte
+ * Form, die den Dateinamen der versionierten APK ausgibt (LLH-2442):
+ *
+ *   node scripts/release/android-kanal.mjs --app helfer --apk-name --version 1.0.0 --version-code 1242
  *
  * Die erste Form gibt die Kanäle aus, je einer pro Zeile (keine Zeile: kein Kanal). Die zweite
  * gibt `ja` oder `nein` aus (feste APK ersetzen), die dritte `hochladen` oder `behalten`
  * (Manifest), die vierte `android.json`.
- * Aufgerufen von `.github/workflows/android.yml`; der Selbsttest (`android-kanal.test.mjs`) läuft
+ * Aufgerufen von `.github/workflows/android.yml` und `android-helfer.yml`; der Selbsttest (`android-kanal.test.mjs`) läuft
  * in Schritt 8 von `scripts/check-all.sh`.
  *
  * Ein Kanal ist ein Release (`android-alpha`, `android-beta`, `android-stabil`) mit dem Manifest
@@ -214,7 +217,19 @@ function checkHelferKanal(kanal) {
   }
 }
 
-const helferApkName = (version, versionCode) => `lifeline-helfer-android-${version}-${versionCode}.apk`;
+/**
+ * Dateiname der versionierten Helfer-APK am Release-Tag. Die eine Stelle für diesen Namen
+ * (LLH-2442): die Adresse in `helfer.json` und, über `--apk-name`, die Jobs `ablegen` und `kanal`
+ * von `android-helfer.yml`. Als Job-Ausgabe des Signier-Jobs käme er nicht an: GitHub verwirft
+ * eine Ausgabe, deren Wert ein Geheimnis des Jobs enthält, und der Key-Alias steht im Namen.
+ * @param {string} version  Version der Helfer-App, z. B. `1.0.0`
+ * @param {number} versionCode
+ */
+export function helferApkName(version, versionCode) {
+  checkVersion(version);
+  if (!isVersionCode(versionCode)) throw new Error(`Kein zulässiger version_code: '${versionCode}'.`);
+  return `lifeline-helfer-android-${version}-${versionCode}.apk`;
+}
 const helferApkUrlMuster = (release, version, versionCode) =>
   new RegExp(
     `^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/v${release.replaceAll('.', '\\.')}/${helferApkName(version, versionCode).replaceAll('.', '\\.')}$`,
@@ -308,7 +323,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     '        android-kanal.mjs [--app helfer] --apk-ersetzen <kanal> --neu <manifest> [--alt <manifest>]\n' +
     '        android-kanal.mjs [--app helfer] --kanal <kanal> --neu <manifest> [--alt <manifest>]\n' +
     '        android-kanal.mjs --manifest --version <v> --version-code <n> --sha256 <hex> --repo <owner/repo>\n' +
-    '        android-kanal.mjs --app helfer --manifest --version <v> --version-code <n> --release <v> --sha256 <hex> --repo <owner/repo>';
+    '        android-kanal.mjs --app helfer --manifest --version <v> --version-code <n> --release <v> --sha256 <hex> --repo <owner/repo>\n' +
+    '        android-kanal.mjs --app helfer --apk-name --version <v> --version-code <n>';
   const { values } = parseArgs({
     options: {
       app: { type: 'string' },
@@ -318,6 +334,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       neu: { type: 'string' },
       alt: { type: 'string' },
       manifest: { type: 'boolean' },
+      'apk-name': { type: 'boolean' },
       version: { type: 'string' },
       'version-code': { type: 'string' },
       release: { type: 'string' },
@@ -352,12 +369,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(ersetzen ? 'ja' : 'nein');
     process.exit(0);
   }
+  // Nur Ziffern: `Number('')` wäre 0, `Number('1e3')` 1000.
+  const code = values['version-code'];
+  const versionCode = /^\d+$/.test(code ?? '') ? Number(code) : code;
+  if (values['apk-name']) {
+    if (!helfer) {
+      console.error(aufruf);
+      process.exit(2);
+    }
+    console.log(helferApkName(values.version, versionCode));
+    process.exit(0);
+  }
   if (values.manifest) {
-    const code = values['version-code'];
     const e = {
       version: values.version,
-      // Nur Ziffern: `Number('')` wäre 0, `Number('1e3')` 1000.
-      versionCode: /^\d+$/.test(code ?? '') ? Number(code) : code,
+      versionCode,
       sha256: values.sha256,
       repo: values.repo,
     };

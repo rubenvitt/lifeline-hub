@@ -1227,13 +1227,21 @@ export default function Schnellerfassung({
           <span>{unlesbarGrund}</span>
         </span>
       ) : zeitHinweisFuss ? (
-        // Höflich wie `/zeit` unten: der Hinweis folgt dem Tippen. Ein Grund rot, die Deutung grau.
+        // Höflich wie `/zeit` unten: der Hinweis folgt dem Tippen. Ein Grund rot, die Deutung grau;
+        // liegt sie in der Zukunft, in Achtung wie der Hinweis danach (LLH-2426).
         <span
           key={`feld-${zeitHinweisFuss.art}`}
           id={zeitGrundId}
           role="status"
           data-lfh="etb-zeit-hinweis"
-          style={grundStil(zeitHinweisFuss.art === 'grund' ? rollen.alarmText : rollen.gedaempft)}
+          data-ungewoehnlich={zeitHinweisFuss.ungewoehnlich ? '' : undefined}
+          style={grundStil(
+            zeitHinweisFuss.art === 'grund'
+              ? rollen.alarmText
+              : zeitHinweisFuss.ungewoehnlich
+                ? rollen.achtungText
+                : rollen.gedaempft,
+          )}
         >
           {zeitHinweisFuss.art === 'grund' && <IconWarndreieck />}
           <span>

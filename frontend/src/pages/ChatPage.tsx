@@ -29,7 +29,14 @@ import { listeLageberichte } from '../api/lageberichte';
 import { listeMeldungen } from '../api/meldungen';
 import { listeAuftraege } from '../api/auftraege';
 import { einsatzKeys } from '../api/queryKeys';
-import type { BezugTyp, ChatErwaehnung, ChatNachricht, EtbTyp, NeuerAuftrag } from '../api/types';
+import type {
+  BezugTyp,
+  ChatErwaehnung,
+  ChatKanal,
+  ChatNachricht,
+  EtbTyp,
+  NeuerAuftrag,
+} from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import {
   darfImEinsatzErfassen,
@@ -85,6 +92,15 @@ import { anzahl } from '../anzeige/anzahl';
 import { modulName } from '../einsatz/modulRegistry';
 import { parseRouteId } from '../routing/deeplinks';
 import { flaeche } from '../theme/tokens';
+
+/**
+ * Der Kanal, den der Chat ohne Wahl öffnet: der oberste der Liste mit Ungelesenem
+ * ({@link sortiereKanaele}), sonst der erste.
+ */
+function vorgabeKanal(kanaele: ChatKanal[]): number | null {
+  const ungelesen = sortiereKanaele(kanaele).find((k) => k.ungelesen_anzahl > 0);
+  return (ungelesen ?? kanaele[0])?.id ?? null;
+}
 
 export default function ChatPage() {
   const { id } = useParams();
@@ -163,6 +179,14 @@ export default function ChatPage() {
   if (gesehenerUrlKanal !== kanalAusUrl) {
     setGesehenerUrlKanal(kanalAusUrl);
     setKanalAuswahl(kanalAusUrl === null ? null : { einsatzId, kanalId: kanalAusUrl });
+  }
+  // Ohne Wahl und ohne `?kanal=` öffnet der Chat den ersten Kanal mit Ungelesenem (LLH-2433,
+  // `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): der Zähler „ungelesen“ der Navigation
+  // führt so auf das Gezählte. Einmal je Einsatz festgehalten, denn mit dem Lesen fällt die Zahl,
+  // und eine fortlaufend gerechnete Vorgabe spränge unter der Hand in den nächsten Kanal.
+  if (kanaeleQuery.isSuccess && kanalAuswahl?.einsatzId !== einsatzId && kanalAusUrl === null) {
+    const vorgabe = vorgabeKanal(kanaele);
+    if (vorgabe !== null) setKanalAuswahl({ einsatzId, kanalId: vorgabe });
   }
   const ausgewaehlterKanal =
     kanalAuswahl?.einsatzId === einsatzId ? kanalAuswahl.kanalId : kanalAusUrl;

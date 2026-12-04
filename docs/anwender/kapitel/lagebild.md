@@ -104,6 +104,15 @@ die Reihe nicht unter dem Blick: Ein Hinweis „Kennzahlreihe geändert: …“ 
 Zuschnitt an, „übernehmen“ setzt ihn. „Vermisste“ nennt dazu, wie viele Fälle seit über vier
 Stunden offen sind.
 
+Eine Kennzahl führt in ihr Modul. Zählt sie etwas, öffnet sie die Gezählten: „Vermisste“ die
+Betroffenen mit dem Status „Vermisst“, „Verbleib offen“ die Betroffenen mit „Nur Lücken zeigen“
+und dem Filter „Verbleib: Offen“, „Schäden offen“ die Schäden in der Sicht „Offen“ und
+„Einheiten verfügbar“ die Kräfteübersicht in der Sicht „Frei“ (Kapitel
+[Betroffene und Sichtung](betroffene.md), [Schäden](schaeden.md) und
+[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Die Sicht
+„Frei“ zeigt auch Einheiten, von denen nur ein eigenes Fahrzeug verfügbar ist; ist die
+Kräfteübersicht für die Person nicht freigegeben, führt „Einheiten verfügbar“ in die Einheiten.
+
 ### Wetter im Seitenkopf
 
 Die Wettermarke nennt die Warnung des Deutschen Wetterdienstes mit der höchsten Stufe, bei

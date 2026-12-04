@@ -83,8 +83,21 @@ fehlt_text() { # <name> <text>
 echo "==> ruleset-pruefen: in Ordnung"
 lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
 pruefe_code "Stand seit der Umstellung auf die Prüf-App" 0
+
+echo "==> ruleset-pruefen: Check ohne Quelle (LLH-2402)"
+# Ohne Quelle („Any source“) zählt ein Status oder Check-Run jeder Quelle. Verlangt ist genau
+# GitHub Actions, wie bei `Server-Binary`. Vor PR-Code schützt das nicht: ein Status mit dem
+# GITHUB_TOKEN zählt als GitHub Actions (`docs/betrieb/pruef-app.md`, „Grenzen“).
 lauf "$(antwort "$(regel false "$(eintrag Schnellprüfungen)" "$GUT_BINAER" "$GUT_MIGR" "$GUT_ADR")")"
-pruefe_code "Check ohne Quelle" 0
+pruefe_code "Schnellprüfungen ohne Quelle ist rot" 1
+enthaelt "nennt den Check ohne Quelle" "Schnellprüfungen"
+enthaelt "nennt den Stand" "Any source"
+enthaelt "nennt die Abhilfe" "Quelle auf „GitHub Actions“ stellen"
+fehlt_text "nennt den richtigen Check nicht" "Server-Binary"
+lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$(eintrag Server-Binary)" "$GUT_MIGR" "$GUT_ADR")")"
+pruefe_code "Server-Binary ohne Quelle ist rot" 1
+enthaelt "nennt das Server-Binary ohne Quelle" "Server-Binary"
+fehlt_text "nennt die Schnellprüfungen nicht" "Schnellprüfungen"
 
 echo "==> ruleset-pruefen: der Fall vom 14.11. (falsche Quelle an einer Pflichtnummer)"
 lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$(eintrag Migrationsnummern 15368)" "$GUT_ADR")")"
@@ -98,6 +111,9 @@ lauf "$(antwort "$(regel false "$(eintrag Schnellprüfungen 99999)" "$GUT_BINAER
 pruefe_code "fremde App an Schnellprüfungen ist rot" 1
 enthaelt "nennt den Check" "Schnellprüfungen"
 enthaelt "nennt die App" "99999"
+enthaelt "nennt die Abhilfe" "Quelle auf „GitHub Actions“ stellen"
+fehlt_text "bietet „Any source“ nicht mehr an" "Any source"
+enthaelt "nennt die App genau einmal" "Quelle App 99999 statt"
 
 echo "==> ruleset-pruefen: Liste weicht ab"
 lauf "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$GUT_MIGR")")"
@@ -162,7 +178,7 @@ enthaelt "nennt die Prüf-App als Abhilfe" "$APP"
 fehlt_text "nennt den richtigen nicht" "ADR-Nummern"
 lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$(eintrag ADR-Nummern 15368)")")"
 pruefe_code "ADR-Nummern mit GitHub Actions ist rot" 1
-enthaelt "nennt die falsche Quelle" "15368"
+enthaelt "nennt die falsche Quelle" "Quelle App 15368 statt"
 lauf_mit_app "$APP" "$(antwort "$(regel false "$GUT_SCHNELL" "$GUT_BINAER" "$PRUEF_MIGR" "$(eintrag ADR-Nummern 99999)")")"
 pruefe_code "ADR-Nummern mit fremder App ist rot" 1
 lauf_mit_app "$APP" "$(antwort "$(regel false "$(eintrag Schnellprüfungen "$APP")" "$GUT_BINAER" "$PRUEF_MIGR" "$PRUEF_ADR")")"

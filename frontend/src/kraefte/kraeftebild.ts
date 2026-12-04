@@ -13,6 +13,7 @@ import { kraefteText, STAERKE_SCHREIBWEISE, staerkeText } from '../anzeige/staer
 import {
   abgestelltVon,
   abschnittDerEinheit,
+  eigeneAbschnitte,
   besatzungText,
   detachAbgestellte,
   filterAktive,
@@ -485,8 +486,12 @@ export function filtereKraefte(
   // Zug, eine abgestellte steht in ihrem Abschnitt, und keine Kraft steht in zwei. Über die
   // ungefilterte Einheitenliste.
   const wirksamerAbschnitt = abschnittDerEinheit(roh.einheiten);
-  const einheitErlaubt = (e: Einheit) =>
-    f.abschnittId == null || wirksamerAbschnitt.get(e.id)?.id === f.abschnittId;
+  // Der gewählte Abschnitt gilt samt seiner Unterabschnitte (LLH-2430): so zeigt der Filter, was
+  // die Abschnittskarte im Überblick zählt. Ein Unterabschnitt bleibt einzeln wählbar.
+  const teilbaum = f.abschnittId == null ? null : eigeneAbschnitte(f.abschnittId, roh.abschnitte);
+  const abschnittErlaubt = (id: number | null | undefined) =>
+    teilbaum == null || (id != null && teilbaum.has(id));
+  const einheitErlaubt = (e: Einheit) => abschnittErlaubt(wirksamerAbschnitt.get(e.id)?.id);
   const erlaubteEinheiten = new Set(roh.einheiten.filter(einheitErlaubt).map((e) => e.id));
   const abschnittOk = (einheit_id: number | null | undefined) =>
     mittelEinheitOk(einheit_id) &&
@@ -526,8 +531,7 @@ export function filtereKraefte(
       .filter((id): id is number => id != null),
   );
   return {
-    abschnitte:
-      f.abschnittId == null ? roh.abschnitte : roh.abschnitte.filter((a) => a.id === f.abschnittId),
+    abschnitte: roh.abschnitte.filter((a) => abschnittErlaubt(a.id)),
     einheiten: roh.einheiten.filter(einheitErlaubt),
     personal: roh.personal.filter((x) =>
       passt(

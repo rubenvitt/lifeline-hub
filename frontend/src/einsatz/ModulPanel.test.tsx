@@ -166,7 +166,10 @@ describe('ModulPanel', () => {
       />,
     );
     await userEvent.click(screen.getByRole('link', { name: /ETB/ }));
-    expect(onKlick).toHaveBeenCalledWith(expect.objectContaining({ key: 'etb' }));
+    expect(onKlick).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'etb' }),
+      '/einsaetze/1/etb',
+    );
   });
 
   it('zeigt einen neutralen Zähler und nimmt seine Bedeutung in den Accessible Name auf', () => {
@@ -224,6 +227,54 @@ describe('ModulPanel', () => {
       name: 'Wetter & Pegel, 2 Unwetterwarnungen für den Einsatzort, davon 1 angekündigt',
     });
     expect(knopf.querySelector('[data-lfh="modul-zaehler"]')!.textContent).toBe('2');
+  });
+
+  // LLH-2433 („Ein Hinweis trägt seinen Ausweg“): im Sanitätsdienst öffnet die Ablösung den
+  // Schichtplan; zählt die Zeile fällige Schichten, führt sie auf „Laufend“, wo sie stehen.
+  it('führt die Zeile Ablösung mit fälligen Schichten auf die laufenden Schichten', async () => {
+    const abloesung = modulRegistry.find((m) => m.key === 'abloesung')!;
+    const onKlick = vi.fn();
+    renderMitProviders(
+      <ModulPanel
+        einsatzId={1}
+        titel="Kräfte & Mittel"
+        module={[abloesung]}
+        freigaben={freigaben()}
+        aktiverModulKey={null}
+        onModulKlick={onKlick}
+        zaehler={{ abloesung: { wert: 2, beschreibung: '2 Ablösungen fällig' } }}
+      />,
+    );
+    const zeile = screen.getByRole('link', { name: 'Ablösung, 2 Ablösungen fällig' });
+    expect(zeile).toHaveAttribute('href', '/einsaetze/1/abloesung?ansicht=laufend');
+    await userEvent.click(zeile);
+    expect(onKlick).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'abloesung' }),
+      '/einsaetze/1/abloesung?ansicht=laufend',
+    );
+  });
+
+  it('führt die Zeile Ablösung ohne fällige Schichten auf die Vorgabe des Moduls', async () => {
+    const abloesung = modulRegistry.find((m) => m.key === 'abloesung')!;
+    const onKlick = vi.fn();
+    renderMitProviders(
+      <ModulPanel
+        einsatzId={1}
+        titel="Kräfte & Mittel"
+        module={[abloesung]}
+        freigaben={freigaben()}
+        aktiverModulKey={null}
+        onModulKlick={onKlick}
+        zaehler={{ abloesung: { wert: 0, beschreibung: '0 Ablösungen fällig' } }}
+      />,
+    );
+    const zeile = screen.getByRole('link', { name: /Ablösung/ });
+    expect(zeile).toHaveAttribute('href', '/einsaetze/1/abloesung');
+    await userEvent.click(zeile);
+    expect(onKlick).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'abloesung' }),
+      '/einsaetze/1/abloesung',
+    );
   });
 
   it('traegt den Testanker des e2e-Trefflaechennachweises', () => {
@@ -962,7 +1013,10 @@ describe('ModulListe — Einträge als Links (LLH-1732)', () => {
     zeige({ onModulKlick });
     const ungehindert = fireEvent.click(screen.getByRole('link', { name: 'ETB' }));
     expect(ungehindert).toBe(false);
-    expect(onModulKlick).toHaveBeenCalledWith(expect.objectContaining({ key: 'etb' }));
+    expect(onModulKlick).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'etb' }),
+      '/einsaetze/7/etb',
+    );
   });
 
   it('überlässt Strg-, ⌘- und Umschalt-Klick dem Browser (neuer Tab)', () => {
