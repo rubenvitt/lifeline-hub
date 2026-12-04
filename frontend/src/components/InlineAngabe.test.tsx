@@ -186,6 +186,33 @@ describe('InlineAngabe · Bearbeitung', () => {
   });
 });
 
+describe('InlineAngabe · Öffnen von außen (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+  it('`auftragOeffnen` öffnet die Eingabe mit Fokus und meldet das Öffnen', async () => {
+    const onOeffnen = vi.fn();
+    renderMitProviders(<TextAngabe wert="" auftragOeffnen onOeffnen={onOeffnen} />);
+    const eingabe = await screen.findByRole('textbox', { name: 'Leitstellen-Nr.' });
+    await waitFor(() => expect(eingabe).toHaveFocus());
+    expect(onOeffnen).toHaveBeenCalledTimes(1);
+  });
+
+  it('ein Auftrag, der später kommt, öffnet die geschlossene Angabe', async () => {
+    const { rerender } = renderMitProviders(<TextAngabe wert="ILS-1" />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    rerender(<TextAngabe wert="ILS-1" auftragOeffnen />);
+    expect(await screen.findByRole('textbox', { name: 'Leitstellen-Nr.' })).toHaveValue('ILS-1');
+  });
+
+  it('ohne Schreibrecht und gesperrt öffnet der Auftrag nichts', () => {
+    const { rerender } = renderMitProviders(
+      <TextAngabe wert="" auftragOeffnen darfSchreiben={false} />,
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    rerender(<TextAngabe wert="" auftragOeffnen gesperrt="Modul Personal gesperrt" />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('Modul Personal gesperrt')).toBeInTheDocument();
+  });
+});
+
 describe('InlineAngabe · Schreibrecht fällt weg (LLH-1832, Spec storno-sperre)', () => {
   it('ein geänderter Entwurf bleibt schreibgeschützt lesbar, ohne Speichern', async () => {
     const onSpeichern = vi.fn().mockResolvedValue(undefined);

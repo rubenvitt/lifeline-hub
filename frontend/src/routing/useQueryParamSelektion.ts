@@ -82,11 +82,15 @@ export function deeplinkStand(
  * `bereit` gilt als sicher). Der Param wird in jedem Fall geräumt; jeder neue Deeplink setzt die Lage
  * neu. Die Lage gilt nur auf dem Pfad, auf dem der Deeplink wirkte: ein Wechsel des Einsatzes
  * (Route ohne `key`) nimmt den Hinweis mit.
+ *
+ * `begleiter` sind Parameter, die nur zusammen mit `key` etwas bedeuten (ein Auftrag am Ziel, etwa
+ * `?abschnitt=5&leiter=1`, LLH-2431): `anwenden` liest sie selbst, geräumt werden sie mit dem Ziel.
  */
 export function useQueryParamSelektion(
   key: string,
   stand: boolean | DeeplinkStand,
   anwenden: (id: number) => void | false,
+  begleiter: readonly string[] = [],
 ): DeeplinkHinweisLage {
   const bereit = typeof stand === 'boolean' ? stand : stand.bereit;
   const sicher = typeof stand === 'boolean' ? stand : stand.sicher;
@@ -103,7 +107,7 @@ export function useQueryParamSelektion(
     setLage(id != null && ergebnis === false && sicher ? { id, pfad: pathname } : null);
     // Geklont statt in-place gelöscht (`useLinkAuftrag`): ein konkurrierender Default-Effekt sähe
     // den Param sonst geräumt und defaultete das Deeplink-Ziel weg.
-    auftrag.raeume(key);
+    auftrag.raeume(key, ...begleiter);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, auftrag, key, bereit, sicher]);
   const melde = useCallback((id: number) => setLage({ id, pfad: pathname }), [pathname]);

@@ -1062,7 +1062,11 @@ export function fahrzeugePfad(
   });
   const filter: Record<string, string[]> = {};
   for (const [spalte, wert] of Object.entries(opts.filter ?? {})) if (wert) filter[spalte] = [wert];
-  const liste = listenZustandParams(new URLSearchParams(), { filter, suche: '' }).toString();
+  const liste = listenZustandParams(new URLSearchParams(), {
+    sortierung: undefined,
+    filter,
+    suche: '',
+  }).toString();
   if (liste === '') return pfad;
   return `${pfad}${pfad.includes('?') ? '&' : '?'}${liste}`;
 }
@@ -1094,10 +1098,20 @@ export type AbschnitteAnsicht = 'gliederung' | 'organigramm';
  */
 export function einsatzabschnittePfad(
   einsatzId: number,
-  opts: { abschnitt?: number; neu?: boolean; ansicht?: AbschnitteAnsicht } = {},
+  opts: {
+    abschnitt?: number;
+    neu?: boolean;
+    ansicht?: AbschnitteAnsicht;
+    /**
+     * Auftrag zu `abschnitt` (LLH-2431): das Feld „Abschnittsleiter“ steht nach dem Sprung offen.
+     * Ausweg des Hinweises „ohne Leiter“; die Seite räumt ihn mit dem Ziel.
+     */
+    leiter?: boolean;
+  } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'einsatzabschnitte'), {
     abschnitt: opts.abschnitt,
+    leiter: opts.leiter ? 1 : undefined,
     neu: opts.neu ? 1 : undefined,
     ansicht: opts.ansicht,
   });

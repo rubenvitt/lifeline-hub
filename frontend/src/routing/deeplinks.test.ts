@@ -878,6 +878,14 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(einsatzabschnittePfad(E, { neu: true })).toBe('/einsaetze/5/einsatzabschnitte?neu=1');
     expect(einsatzabschnittePfad(E, { neu: false })).toBe('/einsaetze/5/einsatzabschnitte');
   });
+  it('einsatzabschnittePfad mit ?leiter=1: der Auftrag, das Leiterfeld zu öffnen (LLH-2431)', () => {
+    expect(einsatzabschnittePfad(E, { abschnitt: 2, leiter: true })).toBe(
+      '/einsaetze/5/einsatzabschnitte?abschnitt=2&leiter=1',
+    );
+    expect(einsatzabschnittePfad(E, { abschnitt: 2, leiter: false })).toBe(
+      '/einsaetze/5/einsatzabschnitte?abschnitt=2',
+    );
+  });
   it('einsatzabschnittePfad mit ?ansicht= (Organigramm, LFH-626)', () => {
     expect(einsatzabschnittePfad(E, { ansicht: 'organigramm' })).toBe(
       '/einsaetze/5/einsatzabschnitte?ansicht=organigramm',

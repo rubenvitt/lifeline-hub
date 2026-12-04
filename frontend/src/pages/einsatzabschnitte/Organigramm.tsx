@@ -1,7 +1,14 @@
 import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { Button, Space } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { ladeFuehrungsstelle, ladeModulFreigaben } from '../../api/einsaetze';
@@ -9,7 +16,10 @@ import { abrufZustand } from '../../api/abrufZustand';
 import { legeLageberichtAn } from '../../api/lageberichte';
 import { einsatzKeys } from '../../api/queryKeys';
 import Druckkopf from '../../components/druck/Druckkopf';
+import { MenueAusloeser } from '../../components/MenueAusloeser';
+import { einsatzRechteGrund } from '../../components/nurAnsicht';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
+import { SprungKnopf } from '../../components/Sprung';
 import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import type { Einheit, EinsatzAnzeige, Einsatzabschnitt } from '../../api/types';
@@ -50,6 +60,7 @@ import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
 import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
 import { fachobjektZeichen } from '../../zeichen/fachobjektZeichen';
 import {
+  abschnitteOhneLeitung,
   buildFuehrungsorganisation,
   countOhneLeitung,
   ohneLeitungTeile,
@@ -295,6 +306,71 @@ function OhneLeitungZeile({
   );
 }
 
+const LEITER_EINTRAGEN = 'Abschnittsleiter eintragen';
+
+/**
+ * Ausweg der Sammelzeile „n Abschnitte ohne Leitung“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis
+ * trägt seinen Ausweg“): ein Klick führt in das offene Feld „Abschnittsleiter“ der Gliederung
+ * (`?abschnitt=<id>&leiter=1`). Bei einem Abschnitt direkt, bei mehreren über ein Menü mit ihren
+ * Namen. Steht in der Werkzeugzeile, weil die Sammelzeile gedruckt wird und ihre Höhe hält
+ * (LLH-1742): ein Bedienziel passte dort weder in die Zeile noch aufs Papier. Ohne Schreibrecht
+ * gesperrt mit Kurzgrund (M16).
+ */
+function LeiterEintragen({
+  einsatzId,
+  abschnitte,
+  gesperrt,
+}: {
+  einsatzId: number;
+  abschnitte: readonly { id: number; name: string }[];
+  /** Kurzgrund, warum die Person keinen Leiter eintragen darf; `null`, wenn sie darf. */
+  gesperrt: string | null;
+}) {
+  const { token, rollen } = useRollen();
+  const navigate = useNavigate();
+  const grundId = useId();
+  if (abschnitte.length === 0) return null;
+  const ziel = (abschnittId: number) =>
+    einsatzabschnittePfad(einsatzId, { abschnitt: abschnittId, leiter: true });
+  if (gesperrt != null) {
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: token.marginXS,
+        }}
+      >
+        <Button disabled aria-describedby={grundId}>
+          {LEITER_EINTRAGEN}
+        </Button>
+        <span id={grundId} style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
+          {gesperrt}
+        </span>
+      </span>
+    );
+  }
+  if (abschnitte.length === 1) {
+    return (
+      <SprungKnopf
+        to={ziel(abschnitte[0].id)}
+        zugaenglicherName={`${LEITER_EINTRAGEN} für Abschnitt ${abschnitte[0].name}`}
+      >
+        {LEITER_EINTRAGEN}
+      </SprungKnopf>
+    );
+  }
+  return (
+    <MenueAusloeser
+      label={LEITER_EINTRAGEN}
+      zugaenglicherName={`${LEITER_EINTRAGEN}: ${abschnitte.length} Abschnitte ohne Leitung`}
+      eintraege={abschnitte.map((a) => ({ key: String(a.id), label: a.name }))}
+      onWahl={(key) => void navigate(ziel(Number(key)))}
+    />
+  );
+}
+
 /** Die Stabsstelle: je geführtem Sachgebiet in S-Folge das Kürzel und die Namen der Mitglieder. */
 function Stabsstelle({
   zeilen,
@@ -479,7 +555,7 @@ export default function Organigramm({
         : zahl.einheiten == null
           ? 'Alle Abschnitte mit Leitung'
           : 'Leitung überall besetzt';
-    return { teile, ruhe };
+    return { teile, ruhe, abschnitte: abschnitteOhneLeitung(org) };
   }, [org]);
 
   // Die Führungsstelle liest jeder mit dem Einsatz, ohne Modul (LFH-849); sie trägt den
@@ -589,6 +665,11 @@ export default function Organigramm({
             In Lagebericht übernehmen
           </Button>
         )}
+        <LeiterEintragen
+          einsatzId={einsatz.id}
+          abschnitte={ohneLeitung.abschnitte}
+          gesperrt={darfImEinsatzSchreiben(einsatz) ? null : einsatzRechteGrund(einsatz)}
+        />
         {/* Gedruckt wird aus dem Seitenkopf (LLH-1836, `EinsatzabschnittePage`). */}
       </Space>
       {/* Die Schreibweise der Stärke einmal über den Knoten, auch im Druck (LLH-1750, Spec

@@ -56,7 +56,13 @@ function renderDetail(
     onPatch = vi.fn<AbschnittPatchHandler>().mockResolvedValue(undefined),
     onSprechgruppen = vi.fn<SprechgruppenHandler>().mockResolvedValue(undefined),
     abschnitte = [abschnitt, ...(abschnitt.id === sued.id ? [] : [sued])],
+    leiterOeffnen,
+    onLeiterGeoeffnet,
+    personalGesperrt,
   }: {
+    leiterOeffnen?: boolean;
+    onLeiterGeoeffnet?: () => void;
+    personalGesperrt?: boolean;
     darfSchreiben?: boolean;
     onPatch?: ReturnType<typeof vi.fn<AbschnittPatchHandler>>;
     onSprechgruppen?: ReturnType<typeof vi.fn<SprechgruppenHandler>>;
@@ -73,6 +79,9 @@ function renderDetail(
       darfSchreiben={darfSchreiben}
       onPatch={onPatch}
       onSprechgruppen={onSprechgruppen}
+      leiterOeffnen={leiterOeffnen}
+      onLeiterGeoeffnet={onLeiterGeoeffnet}
+      personalGesperrt={personalGesperrt}
     />,
   );
   return { onPatch, onSprechgruppen, ansicht };
@@ -119,6 +128,21 @@ describe('AbschnittDetail (LFH-1208)', () => {
       <AbschnittDaten abschnitt={nord()} staerken={{ eigene: null, inklUnter: null }} />,
     );
     expect(labelsOf(container)).not.toContain('Fortschritt');
+  });
+
+  it('Auftrag „Leiter eintragen“: das Feld steht offen und meldet es zurück (LLH-2431)', async () => {
+    const onLeiterGeoeffnet = vi.fn();
+    renderDetail(nord(), { leiterOeffnen: true, onLeiterGeoeffnet });
+    expect(await screen.findByRole('combobox', { name: 'Abschnittsleiter' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Abschnittsleiter speichern' })).toBeInTheDocument();
+    expect(onLeiterGeoeffnet).toHaveBeenCalledTimes(1);
+  });
+
+  it('ohne Freigabe Personal ist der Abschnittsleiter gesperrt mit Grund, nicht leer wählbar (LLH-2431)', () => {
+    renderDetail(nord(), { personalGesperrt: true, leiterOeffnen: true });
+    expect(screen.getByText('Modul Personal gesperrt')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Abschnittsleiter eintragen' })).toBeDisabled();
   });
 
   it('Abschnittsleiter: genau `leiter_id` geht hinaus', async () => {
