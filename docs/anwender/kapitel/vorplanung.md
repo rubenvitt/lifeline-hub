@@ -22,9 +22,11 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 1. In der Kopfleiste „Planungen“ öffnen. Die Liste zeigt offene Planungen zuerst, dann nach Beginn,
    mit Zeitraum, Ort und den Zahlen „Soll“, „Ist“, „Offen“ und „Konflikte“.
 2. „Planung anlegen“ wählen und „Bezeichnung“, „Einsatzart“, „Ort“ sowie „Beginn“ und „Ende“
-   eintragen. Ohne Einsatzart wird es ein Sanitätsdienst. Eine Planung umfasst höchstens 14 Tage,
+   eintragen. Ohne Einsatzart wird es ein Sanitätsdienst. Eine Planung umfasst höchstens 366 Tage,
    und keine zwei Planungen der Organisation tragen dieselbe Bezeichnung.
-3. „Anlegen“ übernimmt und öffnet die neue Planung.
+3. „Anlegen“ übernimmt und öffnet die neue Planung. Umfasst der Zeitraum mehr als 14 Tage, steht
+   der Hinweis unter dem Zeitraum, und der erste Druck legt nichts an: der Knopf heißt danach
+   „Trotzdem anlegen“ und legt beim zweiten Druck an.
 
 ### Den Kopf einer Planung ändern
 
@@ -32,8 +34,10 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 2. Bezeichnung, Einsatzart, Ort, Zeitraum, „Höchstens im Dienst“ und „Mindestens Ruhe“ ändern. Die
    beiden Grenzwerte nehmen eine Dauer wie „10 h“ oder „45 min“; leer gilt die Vorgabe von 12 h im
    Dienst und 8 h Ruhe, im Feld steht sie mit „(Vorgabe)“.
-3. „Speichern“ übernimmt. Hat jemand anderes die Planung inzwischen gespeichert, fragt die Seite,
-   ob die eigene Änderung übernommen oder verworfen werden soll.
+3. „Speichern“ übernimmt. Wird der Zeitraum auf mehr als 14 Tage geändert, steht der Hinweis
+   unter dem Zeitraum, und erst „Trotzdem speichern“ übernimmt. Hat jemand anderes die Planung
+   inzwischen gespeichert, fragt die Seite, ob die eigene Änderung übernommen oder verworfen
+   werden soll.
 
 ### Posten anlegen und ordnen
 
