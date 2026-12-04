@@ -188,7 +188,8 @@ test('ohne Netz: gezählt steht „ausstehend“, nach der Rückkehr läuft gena
       timeout: 30_000,
     })
     .toEqual([3]);
-  await expect(page.locator('[data-lfh="ausgabe-ausstehend"]')).toHaveText('+ 0 ausstehend');
+  // Ohne Vorgemerktes steht kein „ausstehend“ (LLH-2419 V4).
+  await expect(page.locator('[data-lfh="ausgabe-ausstehend"]')).toHaveCount(0);
 });
 
 /*
@@ -337,7 +338,7 @@ test('4 × „+1“, dann sofort zur Modulseite: genau eine Ausgabe über 4 EP, 
  * Höhe der Ansicht (LLH-1294): mit kurzer Liste rollt nichts, Kopf und Tastenfeld stehen ganz im
  * Bild, und das Tastenfeld schließt unten mit dem Scrollbereich ab (D9). Am Stab rollt das
  * Dokument, am Gerät das `main` zwischen Kopfzeile und Gerätenavigation. Bedarf 1840 EP: auch
- * vierstellig stehen Soll, ausgegeben und fehlt in einer Zeile, ohne seitlichen Überlauf.
+ * vierstellig stehen Bedarf, ausgegeben und fehlt in einer Zeile, ohne seitlichen Überlauf.
  *
  * Am Stab bei 390 × 700 trägt der Rahmen mehr als am Gerät (Kopfleiste zweizeilig, Ortspfad); dort
  * rollt die Seite um wenige Pixel. Unter `md` rollt die Kopfleiste mit, geprüft wird deshalb, dass
@@ -471,7 +472,7 @@ async function pruefeSonderkostLage(page: Page, wo: string) {
 /**
  * Handy mit Touch ohne gespeicherte Wahl (LLH-1504): die Ansicht beginnt in `komfortabel` und ist
  * bei 390 × 700 höher als der Schirm; das Kennzahlenband steht dort zweizeilig. Rollt es unter
- * die obere Kante (am Stab unter den Rahmen, am Gerät an die Oberkante des `main`), stehen Soll,
+ * die obere Kante (am Stab unter den Rahmen, am Gerät an die Oberkante des `main`), stehen Bedarf,
  * ausgegeben und fehlt in der Kurzzeile an dieser Kante, bis ans Ende des Bildlaufs. Das
  * Tastenfeld bleibt unten erreichbar, und rückwärts fokussiert steht ein Ziel unter der Kurzzeile,
  * nicht dahinter (`scroll-padding` in `index.css`).
@@ -576,7 +577,7 @@ async function pruefeKurzzeile(page: Page, wo: string, scrollbereich: string | n
   // Am Ende des Bildlaufs: dieselben Zahlen wie im Kopf, das Tastenfeld ganz im Bild.
   await expect(kurzzeile, `${wo}, am Ende`).toHaveAttribute('data-sichtbar', 'true');
   await expect(kurzzeile, `${wo}, am Ende`).toBeInViewport({ ratio: 1 });
-  for (const titel of ['Soll', 'ausgegeben', 'fehlt']) {
+  for (const titel of ['Bedarf', 'ausgegeben', 'fehlt']) {
     const imKopf = await kopf
       .locator('[data-lfh="kennzahl"]', { hasText: titel })
       .locator('[data-lfh="kennzahl-wert"]')
@@ -639,7 +640,7 @@ test.describe('Handy mit Touch, komfortabel (390×700)', () => {
     return { e, zf };
   }
 
-  test('am Stab: Soll, ausgegeben und fehlt bleiben beim Rollen im Bild, das Tastenfeld unten', async ({
+  test('am Stab: Bedarf, ausgegeben und fehlt bleiben beim Rollen im Bild, das Tastenfeld unten', async ({
     page,
   }) => {
     const { e, zf } = await saeenLang(page);
@@ -681,8 +682,8 @@ test.describe('Handy mit Touch, komfortabel (390×700)', () => {
     expect(await lagen(), 'Stab, 390 px kompakt: Sonderkost-Tasten nach der Buchung').toEqual(
       vorher,
     );
-    // Ausgegeben über dem Soll (4 → 10/4) wächst um eine Stelle und bleibt im festen Platz
-    // (Mutationsprobe: Platz nur nach den Stellen des Solls → rot).
+    // Ausgegeben über dem Bedarf (4 → 10/4) wächst um eine Stelle und bleibt im festen Platz
+    // (Mutationsprobe: Platz nur nach den Stellen des Bedarfs → rot).
     await anlegen(page, `/api/incidents/${e}/catering/time-slots/${zf}/distributions`, {
       menge: 10,
       sonderkost: { vegetarisch: 10 },
@@ -696,7 +697,7 @@ test.describe('Handy mit Touch, komfortabel (390×700)', () => {
     );
   });
 
-  test('am Gerät: Soll, ausgegeben und fehlt bleiben beim Rollen im Bild, das Tastenfeld unten', async ({
+  test('am Gerät: Bedarf, ausgegeben und fehlt bleiben beim Rollen im Bild, das Tastenfeld unten', async ({
     page,
     browser,
   }) => {
@@ -782,7 +783,7 @@ test('Kennzahlen im Kopf laufen auch vierstellig nicht über (320 bis 390 px, ko
   }
 });
 
-test('Sonderkost mit vierstelligem Soll läuft bei 320 px nicht über (alle Dichten)', async ({
+test('Sonderkost mit vierstelligem Bedarf läuft bei 320 px nicht über (alle Dichten)', async ({
   page,
 }) => {
   const { e, zf } = await saeen(page, -10, 110, {
@@ -798,7 +799,7 @@ test('Sonderkost mit vierstelligem Soll läuft bei 320 px nicht über (alle Dich
       'aria-label',
       /^ohne Schweinefleisch 0\/1000 fehlt 1000$/,
     );
-    await pruefeSonderkostLage(page, `320 px, ${dichte}, Soll 1000`);
+    await pruefeSonderkostLage(page, `320 px, ${dichte}, Bedarf 1000`);
   }
   // Der erste Tipp füllt den Sammelplatz („+ 1“). Im Handschuh bei 320 px bricht er allein in
   // eine eigene Zeile um; auch leer hält er dort eine Zeile, also wächst und rückt keine Taste

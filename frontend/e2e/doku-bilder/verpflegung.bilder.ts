@@ -37,7 +37,7 @@ import {
  * mit Unterdeckung samt Sonderkost, den beiden aktiven Stellen zugeordnet und an ihnen mit 100 und
  * 80 EP ausgegeben, dazu eine zurückgenommene Ausgabe; „Abendessen“ anstehend und offen. Den
  * Einheiten des Demo-Einsatzes ohne Eintreffen trägt sie eines nach (LLH-1055), damit sie unter
- * „Noch nicht verpflegt“ stehen statt unter „ohne Eintreffen“. Den Verpflegungsplan (LLH-1058)
+ * „Ohne Ausgabe“ stehen statt unter „ohne Eintreffen“. Den Verpflegungsplan (LLH-1058)
  * bringen die Demo-Daten auch nicht mit: die Spec legt vier Mahlzeiten an; das Bild zeigt
  * übermorgen, damit kein Zeitfenster von heute als „schon angelegt“ hineinragt, gleich zu welcher
  * Stunde der Lauf fährt. Das
@@ -190,7 +190,8 @@ test.describe(KAPITEL, () => {
     await page.goto(`/einsaetze/${demo.id}/verpflegung`);
     const liste = page.getByRole('region', { name: 'Laufende und anstehende Zeitfenster' });
     await expect(liste.locator('[data-lfh="verpflegung-karte"]')).toHaveCount(3);
-    await expect(liste.getByText('zurückgenommen')).toBeVisible();
+    // Die Buchungen liegen eingeklappt (LLH-2419 V1); der Klappkopf nennt die Rücknahme.
+    await expect(liste.getByText(/^Ausgaben · \d+ gebucht · 1 zurückgenommen/)).toBeVisible();
     await expect(liste.locator('[data-lfh="je-stelle-text"]')).toHaveCount(2);
     await page.mouse.move(0, 0);
     await fotografiere(liste, KAPITEL, 'zeitfenster');
@@ -277,21 +278,22 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/verpflegung`);
-    // Der Sprung je Stelle: die Ausgabeansicht öffnet mit der Feldküche gewählt.
-    await page
-      .getByRole('link', { name: new RegExp(`^Ausgabe öffnen an ${FELDKUECHE} zu Mittag`) })
-      .click();
+    // Ein Sprung je Karte (LLH-2419 V1); die Stelle wählt die Ausgabeansicht.
+    await page.getByRole('link', { name: /^Ausgabe öffnen zu Mittag/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Mittag' })).toBeVisible();
+    await waehlePerTastatur(page.getByRole('combobox', { name: 'Stelle' }), FELDKUECHE);
     await expect(page.locator('[data-lfh="ausgabe-stelle-ist"]')).toHaveText(
       'an der Stelle 100 EP',
     );
-    // Die Rettungsstaffel holt ab: „Wählen“ an ihrer Zeile, ihre Stärke mit einem Tipp.
-    await page.getByRole('button', { name: `Empfänger wählen: ${STAFFEL}` }).click();
+    // Die Rettungsstaffel holt ab: Wahl oben (Gruppe „ohne Ausgabe“), ihre Stärke mit einem Tipp.
+    await waehlePerTastatur(page.getByRole('combobox', { name: 'Empfänger' }), STAFFEL, {
+      beginntMit: true,
+    });
     await page
       .getByRole('button', { name: new RegExp(`^Stärke zählen: \\d+ EP an ${STAFFEL}$`) })
       .click();
     await page.getByRole('button', { name: /^vegetarisch/ }).click();
-    await expect(page.locator('[data-lfh="sammlung-menge"]')).not.toHaveText('0');
+    await expect(page.locator('[data-lfh="sammlung-menge"]')).toBeVisible();
     // Die ganze Seite: Kopf oben, Zähltasten am unteren Rand; das Element allein ist ein Fenster
     // hoch und läge zum Teil unter der Kopfleiste.
     await page.evaluate(() => window.scrollTo(0, 0));

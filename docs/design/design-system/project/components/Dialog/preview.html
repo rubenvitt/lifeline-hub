@@ -488,6 +488,23 @@
     opacity: 0.9;
   }
 }
+.lfh-ruheleiste {
+  transform-origin: left center;
+  animation: lfh-ruhe linear forwards;
+}
+@keyframes lfh-ruhe {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lfh-ruheleiste {
+    animation: none;
+  }
+}
 .lfh-fehler {
   display: flex;
   gap: var(--lfh-luft-3);

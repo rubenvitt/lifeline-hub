@@ -178,6 +178,13 @@ function renderPage(vorbereiten?: (client: QueryClient) => void) {
 
 const kartenNamen = () =>
   screen.getAllByRole('article').map((k) => k.getAttribute('aria-label')?.split(' ')[1]);
+/** Klappt an allen Karten „Ausgaben · …“ auf (LLH-2419 V1: die Buchungen liegen eingeklappt). */
+async function oeffneAusgaben() {
+  for (const kopf of await screen.findAllByRole('button', { name: /^Ausgaben · / })) {
+    await userEvent.click(kopf);
+  }
+}
+
 const karte = (zf: VerpflegungZeitfenster) =>
   screen.findByRole('article', { name: `Zeitfenster ${zeitfensterKennung(zf)}` });
 const sammelbanner = () => document.querySelector('[data-lfh="sammelbanner"]');
@@ -526,6 +533,7 @@ describe('VerpflegungPage (LFH-634)', () => {
       });
 
       const k = await karte(mittag());
+      await userEvent.click(within(k).getByRole('button', { name: /^Ausgaben · / }));
       const ausstehend = await waitFor(() => {
         const z = k.querySelector<HTMLElement>('[data-lfh="verpflegung-ausgabe-ausstehend"]');
         expect(z).not.toBeNull();
@@ -567,6 +575,7 @@ describe('VerpflegungPage (LFH-634)', () => {
     nimmAusgabeZurueck.mockResolvedValue({ ausgabe_id: 11, zeitfenster: mittag() });
     renderPage();
     await screen.findAllByRole('article');
+    await oeffneAusgaben();
     await userEvent.click(screen.getByRole('button', { name: /^Zurücknehmen: Ausgabe 230 EP/ }));
     let dialog = await screen.findByRole('dialog', { name: 'Ausgabe zurücknehmen?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
@@ -608,6 +617,7 @@ describe('VerpflegungPage (LFH-634)', () => {
         }),
       ]);
       renderPage();
+      await oeffneAusgaben();
       expect(await screen.findByText('Nachforderung: Verpflegung — Feldküche')).toBeInTheDocument();
     });
 
@@ -622,6 +632,7 @@ describe('VerpflegungPage (LFH-634)', () => {
         }),
       ]);
       renderPage();
+      await oeffneAusgaben();
       expect(await screen.findByText('Nachforderung #4')).toBeInTheDocument();
       expect(listeNachforderungen).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: /^Aktionen zu/ })).toBeNull();
@@ -639,6 +650,7 @@ describe('VerpflegungPage (LFH-634)', () => {
         }),
       ]);
       renderPage();
+      await oeffneAusgaben();
       expect(await screen.findByText('Nachforderung #4')).toBeInTheDocument();
       await waitFor(() => expect(listeNachforderungen).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole('alert')).toBeNull();
@@ -1051,14 +1063,16 @@ describe('VerpflegungPage (LFH-634)', () => {
       );
       renderPage();
       const k = await karte(mittag());
-      expect(k.querySelector('[data-lfh="verpflegung-ausgabe"]')).toHaveTextContent(
-        '230 EP · an 2. Gruppe',
-      );
       expect(
         within(k).getByRole('button', {
-          name: 'Einheiten · 2 noch nicht verpflegt · 1 ohne Eintreffen · 1 verpflegt',
+          name: 'Einheiten · 2 ohne Ausgabe · 1 ohne Eintreffen · 1 mit Ausgabe',
         }),
       ).toBeInTheDocument();
+      // Die Buchungen liegen eingeklappt (LLH-2419 V1).
+      await userEvent.click(within(k).getByRole('button', { name: /^Ausgaben · / }));
+      expect(
+        await waitFor(() => k.querySelector('[data-lfh="verpflegung-ausgabe"]')),
+      ).toHaveTextContent('230 EP · an 2. Gruppe');
       const dialog = await nachtragenDialog();
       await waehle('Empfänger', '2. Gruppe · Florian 1-2 · 0/1/8//9');
       await waitFor(() => expect(within(dialog).getByLabelText('Menge (EP)')).toHaveValue('9'));

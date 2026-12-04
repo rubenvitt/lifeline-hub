@@ -77,6 +77,12 @@ export interface AusgabeSammlungStand {
   sonderkost: Sonderkost;
   /** Eine Sammlung ist offen: „−1“ und „Buchen“ sind möglich. */
   offen: boolean;
+  /**
+   * Zeitpunkt (ms, `Date.now()`), zu dem die offene Sammlung von selbst bucht (Ruhe oder
+   * Höchstdauer); `null` ohne offene Sammlung. Für die ablaufende Leiste der Sammelzeile
+   * (LLH-2419 V4), gerechnet wird damit nichts.
+   */
+  faellig: number | null;
   /** Wie viel „Menge …“ noch annimmt (bis `VERPFLEGUNG_EP_MAX`). */
   platz: number;
   ablehnung: Ablehnung | null;
@@ -314,6 +320,7 @@ export function useAusgabeSammlung({
     menge: summe.menge,
     sonderkost: summe.sonderkost,
     offen: !sammlung.istLeer,
+    faellig: sammlung.naechsterAbschluss(),
     platz: sammlung.platz,
     ablehnung,
     tippe,

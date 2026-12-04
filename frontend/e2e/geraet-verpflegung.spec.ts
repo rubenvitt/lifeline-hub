@@ -98,7 +98,9 @@ test('LFH-1044: Verpflegungsgerät bucht Portionen und meldet die Fehlmenge', as
         .locator('[data-lfh="kennzahl"]', { hasText: 'ausgegeben' })
         .locator('[data-lfh="kennzahl-wert"]'),
     ).toHaveText('20');
-    await expect(tablet.locator('[data-lfh="sammlung-menge"]')).toHaveText('0');
+    // Gebucht: die Sammelzeile zeigt den Zustand statt einer Null (LLH-2419 V4).
+    await expect(tablet.locator('[data-lfh="sammlung-menge"]')).toHaveCount(0);
+    await expect(tablet.locator('[data-lfh="sammlung-zuletzt"]')).toContainText('20 EP gebucht');
     const zeile = tablet.locator('[data-lfh="ausgabe-zeile"]');
     await expect(zeile).toHaveCount(1);
     await expect(zeile).toContainText('20 EP');
@@ -117,6 +119,8 @@ test('LFH-1044: Verpflegungsgerät bucht Portionen und meldet die Fehlmenge', as
     await dialog.getByLabel('Menge (EP)').fill('50');
     await dialog.getByRole('button', { name: 'Nachtragen' }).click();
     await expect(dialog).toHaveCount(0);
+    // Die Buchungen liegen an der Karte in der Klappe „Ausgaben“ (LLH-2419 V1).
+    await karte.getByRole('button', { name: /^Ausgaben · / }).click();
     await expect(karte.getByRole('button', { name: /^Zurücknehmen: Ausgabe 50 EP/ })).toBeVisible();
 
     // 80 Bedarf, 50 ausgegeben: die Fehlmenge geht als Meldung an die Einsatzleitung.

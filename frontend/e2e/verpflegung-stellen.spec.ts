@@ -184,7 +184,8 @@ for (const dichte of ['kompakt', 'handschuh'] as const) {
     });
 
     // ── Karte: Ist je Stelle, Gesamt-Fehlmenge 20; „Abend“ ohne Aufstellung ──────────────
-    const jeStelle = m.locator('[data-lfh="verpflegung-je-stelle"] [data-lfh="je-stelle-text"]');
+    // Ist je Stelle als Notiz unter „ausgegeben“ (LLH-2419 V1).
+    const jeStelle = m.locator('[data-lfh="je-stelle-text"]');
     await expect(jeStelle).toHaveText([
       'Ausgabe Turnhalle Nord · 80 EP',
       'Feldküche BR Sportplatz · 100 EP',
@@ -194,15 +195,16 @@ for (const dichte of ['kompakt', 'handschuh'] as const) {
         .locator('[data-lfh="kennzahl"]', { hasText: 'fehlt' })
         .locator('[data-lfh="kennzahl-wert"]'),
     ).toHaveText('20');
+    // Die Buchungen liegen eingeklappt (LLH-2419 V1).
+    await m.getByRole('button', { name: /^Ausgaben · / }).click();
     await expect(m.locator('[data-lfh="verpflegung-ausgabe"]').first()).toContainText(
       'Feldküche BR Sportplatz',
     );
-    await expect(
-      karte(page, 'Abend Stellen').locator('[data-lfh="verpflegung-je-stelle"]'),
-    ).toHaveCount(0);
-    await expect(
-      m.getByRole('link', { name: /^Ausgabe öffnen an Feldküche BR Sportplatz zu/ }),
-    ).toHaveAttribute('href', new RegExp(`/ausgabe\\?stelle=\\d+$`));
+    await expect(karte(page, 'Abend Stellen').locator('[data-lfh="je-stelle-text"]')).toHaveCount(
+      0,
+    );
+    // Ein Sprung je Karte, keiner je Stelle (LLH-2419 V1).
+    await expect(m.getByRole('link', { name: /^Ausgabe öffnen/ })).toHaveCount(1);
 
     // ── Stelle auflösen: rote Rückfrage, danach nicht mehr wählbar ───────────────────────
     await page.getByRole('radio', { name: /^Stellen/ }).click();
@@ -290,7 +292,7 @@ test('390 px im Handschuh-Betrieb: Stellen, Karte je Stelle und Stellenwahl ohne
     );
 
   await expect(
-    karte(page, 'Mittag Stellen').locator('[data-lfh="verpflegung-je-stelle"]'),
+    karte(page, 'Mittag Stellen').locator('[data-lfh="je-stelle-text"]').first(),
   ).toBeVisible();
   expect(await ueberlauf()).toBeLessThanOrEqual(0);
 
