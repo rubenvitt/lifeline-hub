@@ -57,7 +57,9 @@ class EmpfangTest {
 
     @Test
     fun `empfangen ab aktiv, auch pausiert und ruhend, nie vorher oder danach`() {
-        assertEquals(false, Phase.Start.empfaengt)
+        assertEquals(false, Phase.Einrichten.empfaengt)
+        assertEquals(false, Phase.Zuhause.empfaengt)
+        assertEquals(false, Phase.Dabei(einsatzId = 1).empfaengt)
         assertEquals(false, Phase.Unbestaetigt.empfaengt)
         assertEquals(true, Phase.Aktiv.empfaengt)
         assertEquals(true, Phase.Pausiert.empfaengt)

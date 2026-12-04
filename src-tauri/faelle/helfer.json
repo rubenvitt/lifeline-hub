@@ -257,6 +257,14 @@
         { "art": "antwort", "um_s": 1, "antwort": "ruhen", "sendet": null },
         { "art": "lebenszeichen", "um_s": 1000, "fordert_an": false }
       ]
+    },
+    {
+      "beschreibung": "ohne_ortung hält den Dienst an wie stoppen",
+      "schritte": [
+        { "art": "messung", "um_s": 0, "sendet": 0 },
+        { "art": "antwort", "um_s": 1, "antwort": "ohne_ortung", "sendet": null },
+        { "art": "lebenszeichen", "um_s": 1000, "fordert_an": false }
+      ]
     }
   ]
 }

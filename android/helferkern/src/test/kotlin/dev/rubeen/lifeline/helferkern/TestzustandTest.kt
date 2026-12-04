@@ -24,11 +24,20 @@ class TestzustandTest {
     fun `die Werte sind die der iOS-App`() {
         assertEquals(
             listOf(
-                "start", "anmelden", "wartet", "angemeldet", "pausiert", "ruht", "beendet",
+                "willkommen", "heimat", "profil", "zuhause-wartet", "zuhause", "zuhause-leer", "dabei",
+                "dabei-geteilt", "anmelden", "wartet", "angemeldet", "raus", "pausiert", "ruht", "beendet",
                 "auftraege", "mitteilungen-aus", "auftrag-offen", "auftrag-angenommen", "auftrag-ablehnen",
                 "auftrag-erledigen", "auftrag-abgelehnt", "auftrag-erledigt", "auftrag-aufgehoben", "schritt-fehler",
             ),
             Testzustand.entries.map { it.wert },
         )
+    }
+
+    @Test
+    fun `die Werte sind eindeutig, start gibt es nicht mehr`() {
+        val werte = Testzustand.entries.map { it.wert }
+        assertEquals(werte.size, werte.toSet().size)
+        assertNull(Testzustand.from("start"))
+        assertEquals(Testzustand.WILLKOMMEN, Testzustand.from("willkommen"))
     }
 }

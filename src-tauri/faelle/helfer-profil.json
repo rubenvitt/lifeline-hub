@@ -45,6 +45,7 @@
     { "name": "Telefon mit Buchstabe", "eingabe": { "name": "Max", "qualifications": [], "phone": "0151 abc" }, "ergebnis": null, "feld": "phone" },
     { "name": "Telefon mit Klammern", "eingabe": { "name": "Max", "qualifications": [], "phone": "(0151) 23456" }, "ergebnis": null, "feld": "phone" },
     { "name": "Telefon nur mit ASCII-Ziffern: arabisch-indische Ziffern gelten nicht", "eingabe": { "name": "Max", "qualifications": [], "phone": "٠١٢" }, "ergebnis": null, "feld": "phone" },
+    { "name": "Telefon mit ASCII-Ziffern und arabisch-indischen Ziffern gemischt", "eingabe": { "name": "Max", "qualifications": [], "phone": "0151 ٠١" }, "ergebnis": null, "feld": "phone" },
     { "name": "Telefon mit Zeilenumbruch in der Mitte", "eingabe": { "name": "Max", "qualifications": [], "phone": "0151\n23456" }, "ergebnis": null, "feld": "phone" },
     { "name": "Reihenfolge: zuerst der Name, auch wenn Qualifikation und Telefon falsch sind", "eingabe": { "name": "", "qualifications": ["a,b"], "phone": "abc" }, "ergebnis": null, "feld": "name" },
     { "name": "Reihenfolge: Qualifikationen vor dem Telefon", "eingabe": { "name": "Max", "qualifications": ["a,b"], "phone": "abc" }, "ergebnis": null, "feld": "qualifications" }

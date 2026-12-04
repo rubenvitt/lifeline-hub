@@ -6,10 +6,37 @@ package dev.rubeen.lifeline.helferkern
  * die Werte sind die von `-HelferTestzustand` der iOS-App.
  */
 enum class Testzustand(val wert: String) {
-    START("start"),
+    // Einrichten und Zuhause (LLH-2394; „start“ ist entfallen).
+
+    /** „Willkommen“ ([Phase.Einrichten]). */
+    WILLKOMMEN("willkommen"),
+
+    /** „Heimat“ der Ersteinrichtung: Org-QR scannen oder Adresse eingeben. */
+    HEIMAT("heimat"),
+
+    /** „Wer bist du?“ mit Beispielprofil. */
+    PROFIL("profil"),
+
+    /** Zuhause mit dem Band „Wartet auf Freischaltung durch deine Organisation“, ohne Liste. */
+    ZUHAUSE_WARTET("zuhause-wartet"),
+
+    /** Zuhause mit drei Karten: erreichbar, „ELW gerade nicht erreichbar“, „Nur vor Ort per QR“. */
+    ZUHAUSE("zuhause"),
+
+    /** Zuhause freigeschaltet, ohne laufende Einsätze. */
+    ZUHAUSE_LEER("zuhause-leer"),
+
+    /** Blatt „Ich bin dabei“ auf dem eigenen Handy: Profil zum Lesen, Ziel, Häkchen. */
+    DABEI("dabei"),
+
+    /** Blatt „Ich bin dabei“ auf einem geteilten Gerät: Profilfelder leer zur Eingabe. */
+    DABEI_GETEILT("dabei-geteilt"),
     ANMELDEN("anmelden"),
     WARTET("wartet"),
     ANGEMELDET("angemeldet"),
+
+    /** „Angemeldet“ mit der Rückfrage „Ich bin raus?“. */
+    RAUS("raus"),
     PAUSIERT("pausiert"),
 
     /** „Angemeldet – Ortung ruht“ ohne Ortungsrolle ([Phase.Ruht]). */

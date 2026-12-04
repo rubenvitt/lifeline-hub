@@ -1,5 +1,7 @@
 package dev.rubeen.lifeline.helferkern
 
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -59,5 +61,86 @@ class AnzeigeTest {
         assertEquals("DRK · Sanitätsdienst", Anzeige.zeichen("DRK", "Sanitätsdienst"))
         assertEquals("Betreuung", Anzeige.zeichen(null, "Betreuung"))
         assertNull(Anzeige.zeichen("", null))
+    }
+
+    // Einrichten, Zuhause, Ich bin dabei, Ich bin raus (LLH-2394).
+
+    private val berlin = ZoneId.of("Europe/Berlin")
+
+    @Test
+    fun `der Beginn am selben Tag nur mit Uhrzeit, sonst mit Datum, in Ortszeit`() {
+        val jetzt = Instant.parse("2026-12-04T10:00:00Z")
+        assertEquals("seit 08:15", Anzeige.beginn("2026-12-04 07:15:00", jetzt, berlin))
+        assertEquals("seit 03.12. 22:40", Anzeige.beginn("2026-12-03 21:40:00", jetzt, berlin))
+        assertEquals(
+            "seit 00:30",
+            Anzeige.beginn("2026-12-03 23:30:00", jetzt, berlin),
+            "nach UTC am Vortag, in Ortszeit heute",
+        )
+        assertNull(Anzeige.beginn("gestern", jetzt, berlin))
+    }
+
+    @Test
+    fun `gefuehrt von nur mit Namen`() {
+        assertEquals("geführt von ELW 1", Anzeige.gefuehrtVon("ELW 1"))
+        assertNull(Anzeige.gefuehrtVon(null))
+        assertNull(Anzeige.gefuehrtVon("  "))
+    }
+
+    @Test
+    fun `Saetze fuer die Antworten der Heimat`() {
+        assertEquals(
+            "Die Selbstanmeldung ist für diesen Einsatz geschlossen.",
+            Anzeige.meldungHeimat(HeimatAntwort.GESCHLOSSEN),
+        )
+        assertEquals(
+            "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.",
+            Anzeige.meldungHeimat(HeimatAntwort.VOLL),
+        )
+        assertEquals("Nur vor Ort per QR", Anzeige.meldungHeimat(HeimatAntwort.NUR_VOR_ORT))
+        assertEquals("Dieses Gerät ist nicht mehr freigeschaltet.", Anzeige.meldungHeimat(HeimatAntwort.ENTZOGEN))
+        assertEquals("Name leer", Anzeige.meldungHeimat(HeimatAntwort.MELDUNG, "Name leer"))
+        assertNull(Anzeige.meldungHeimat(HeimatAntwort.MELDUNG), "ohne Satz des Servers gilt meldung(status)")
+        assertNull(Anzeige.meldungHeimat(HeimatAntwort.WEITER))
+        assertNull(Anzeige.meldungHeimat(HeimatAntwort.WIEDERHOLEN, "egal"))
+    }
+
+    @Test
+    fun `die Texte der Seiten aus dem Seitenentwurf`() {
+        assertEquals("Lifeline Helfer auf deinem Handy", Anzeige.WILLKOMMEN)
+        assertEquals("Los geht's", Anzeige.LOS_GEHTS)
+        assertEquals("Das ist ein geteiltes Gerät", Anzeige.GETEILTES_GERAET)
+        assertEquals("Org-QR scannen", Anzeige.ORG_QR_SCANNEN)
+        assertEquals("QR-Code deiner Organisation", Anzeige.ORG_QR)
+        assertEquals("Adresse eingeben", Anzeige.ADRESSE_EINGEBEN)
+        assertEquals("Wer bist du?", Anzeige.PROFIL_FRAGE)
+        assertEquals("Nur für die Einsatzleitung, wenn die App nicht erreichbar ist.", Anzeige.TELEFON_HINWEIS)
+        assertEquals(
+            "Deine Daten bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.",
+            Anzeige.PROFIL_HINWEIS,
+        )
+        assertEquals("Speichern", Anzeige.SPEICHERN)
+        assertEquals("Wartet auf Freischaltung durch deine Organisation", Anzeige.WARTET_AUF_FREISCHALTUNG)
+        assertEquals("Laufende Einsätze", Anzeige.LAUFENDE_EINSAETZE)
+        assertEquals("ELW gerade nicht erreichbar", Anzeige.NICHT_ERREICHBAR)
+        assertEquals("Ich bin dabei", Anzeige.ICH_BIN_DABEI)
+        assertEquals("Nur vor Ort per QR", Anzeige.NUR_VOR_ORT)
+        assertEquals("Einsatz-QR scannen", Anzeige.EINSATZ_QR_SCANNEN)
+        assertEquals("Teilt mir die Einsatzleitung zu", Anzeige.ZIEL_VON_DER_LEITUNG)
+        assertEquals("Mich orten lassen", Anzeige.MICH_ORTEN)
+        assertEquals("… auch als Person", Anzeige.AUCH_ALS_PERSON)
+        assertEquals(
+            "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes.",
+            Anzeige.EINWILLIGUNG,
+        )
+        assertEquals("Anmelden", Anzeige.ANMELDEN)
+        assertEquals("Ich bin raus", Anzeige.ICH_BIN_RAUS)
+        assertEquals("Ich bin raus?", Anzeige.RAUS_FRAGE)
+        assertEquals(
+            "Die Ortung endet, und die Einsatzleitung entlässt dich aus dem Einsatz. Dein Profil bleibt auf diesem Handy.",
+            Anzeige.RAUS_TEXT,
+        )
+        assertEquals("Weiter dabei", Anzeige.WEITER_DABEI)
+        assertEquals(listOf("Profil", "Heimat ändern", "Gerätenutzung", "Code eingeben"), Anzeige.MENUE_ZUHAUSE)
     }
 }
