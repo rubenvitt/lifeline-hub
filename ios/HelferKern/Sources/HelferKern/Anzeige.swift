@@ -66,6 +66,14 @@ public enum Anzeige {
     public static let laufendeEinsaetze = "Laufende Einsätze"
     /// An einer Karte mit `reachable = false`; „Ich bin dabei“ bleibt tippbar.
     public static let nichtErreichbar = "ELW gerade nicht erreichbar"
+    /// Auf „Wartet“, solange die vermittelte Kopplung ihr ELW nicht erreicht (`wartetHinweis`).
+    public static let wartetNichtErreichbar = "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet."
+
+    /// Hinweis auf „Wartet“ aus `reachable` des Zustands (LLH-2392): nur bei `false` der Satz der
+    /// Spec, sonst nichts (ohne Vermittlung oder bei einem älteren Server fehlt nichts).
+    public static func wartetHinweis(reachable: Bool?) -> String? {
+        reachable == false ? wartetNichtErreichbar : nil
+    }
     public static let ichBinDabei = "Ich bin dabei"
     /// Statt „Ich bin dabei“ an einer Karte mit `relay_supported = false`.
     public static let nurVorOrt = "Nur vor Ort per QR"

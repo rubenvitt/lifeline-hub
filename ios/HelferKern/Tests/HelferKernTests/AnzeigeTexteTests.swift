@@ -29,6 +29,7 @@ final class AnzeigeTexteTests: XCTestCase {
         ("wartet_auf_freischaltung", Anzeige.wartetAufFreischaltung),
         ("laufende_einsaetze", Anzeige.laufendeEinsaetze),
         ("nicht_erreichbar", Anzeige.nichtErreichbar),
+        ("wartet_nicht_erreichbar", Anzeige.wartetNichtErreichbar),
         ("ich_bin_dabei", Anzeige.ichBinDabei),
         ("nur_vor_ort", Anzeige.nurVorOrt),
         ("einsatz_qr_scannen", Anzeige.einsatzQrScannen),

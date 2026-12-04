@@ -16,6 +16,7 @@
     "wartet_auf_freischaltung": "Wartet auf Freischaltung durch deine Organisation",
     "laufende_einsaetze": "Laufende Einsätze",
     "nicht_erreichbar": "ELW gerade nicht erreichbar",
+    "wartet_nicht_erreichbar": "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet.",
     "ich_bin_dabei": "Ich bin dabei",
     "nur_vor_ort": "Nur vor Ort per QR",
     "einsatz_qr_scannen": "Einsatz-QR scannen",

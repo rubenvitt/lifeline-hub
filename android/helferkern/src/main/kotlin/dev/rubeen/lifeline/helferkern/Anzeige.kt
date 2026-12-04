@@ -86,6 +86,14 @@ object Anzeige {
     const val LAUFENDE_EINSAETZE = "Laufende Einsätze"
     /** An einer Karte mit `reachable = false`; „Ich bin dabei“ bleibt tippbar. */
     const val NICHT_ERREICHBAR = "ELW gerade nicht erreichbar"
+    /** Auf „Wartet“, solange die vermittelte Kopplung ihr ELW nicht erreicht ([wartetHinweis]). */
+    const val WARTET_NICHT_ERREICHBAR = "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet."
+
+    /**
+     * Hinweis auf „Wartet“ aus `reachable` des Zustands (LLH-2392): nur bei `false` der Satz der
+     * Spec, sonst nichts (ohne Vermittlung oder bei einem älteren Server fehlt nichts).
+     */
+    fun wartetHinweis(reachable: Boolean?): String? = if (reachable == false) WARTET_NICHT_ERREICHBAR else null
     const val ICH_BIN_DABEI = "Ich bin dabei"
     /** Statt „Ich bin dabei“ an einer Karte mit `relay_supported = false`. */
     const val NUR_VOR_ORT = "Nur vor Ort per QR"

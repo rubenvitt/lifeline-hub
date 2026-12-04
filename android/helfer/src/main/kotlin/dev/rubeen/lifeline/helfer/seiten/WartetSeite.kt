@@ -21,6 +21,7 @@ import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.empfaengt
 
 /**
@@ -44,6 +45,7 @@ fun WartetSeite(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstellung
             Wertzeile("Name", modell.angemeldetAls.orEmpty(), R.drawable.symbol_person)
             Wertzeile("Ortung", if (modell.ortet && modell.ortungLaeuft) "an" else "aus", R.drawable.symbol_ortung)
         }
+        Anzeige.wartetHinweis(modell.zustand?.reachable)?.let { Hinweis(it, Modifier.testTag("nicht-erreichbar")) }
         OrtungsHinweise(modell, onOrtungStarten, onEinstellungen)
         modell.meldung?.let { Hinweis(it) }
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {

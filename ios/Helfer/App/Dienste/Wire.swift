@@ -217,6 +217,9 @@ struct Zustand: Decodable, Equatable, Sendable {
     let paused: Bool
     let expiresAt: String
     let serverTime: String
+    /// Die führende Instanz einer vermittelten Kopplung hat sich zuletzt gemeldet (LLH-2392);
+    /// ohne Vermittlung und bei einem älteren Server fehlt es oder ist `true`.
+    var reachable: Bool? = nil
 
     /// Was die Leitung beim Bestätigen gegeben hat und ob die Kraft geortet werden will
     /// (`Ereignis.zustand`).

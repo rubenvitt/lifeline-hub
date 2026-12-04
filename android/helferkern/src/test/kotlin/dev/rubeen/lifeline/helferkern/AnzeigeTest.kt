@@ -146,6 +146,16 @@ class AnzeigeTest {
     }
 
     @Test
+    fun `Wartet nennt das ELW nur, wenn der Server es als nicht erreichbar meldet`() {
+        assertEquals(
+            "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet.",
+            Anzeige.wartetHinweis(false),
+        )
+        assertNull(Anzeige.wartetHinweis(true))
+        assertNull(Anzeige.wartetHinweis(null), "ohne Vermittlung oder bei einem älteren Server")
+    }
+
+    @Test
     fun `die Einwilligung nennt die Ortung nur mit Mich orten lassen`() {
         assertEquals(Anzeige.EINWILLIGUNG, Anzeige.einwilligung(false))
         assertEquals("${Anzeige.EINWILLIGUNG} ${Anzeige.EINWILLIGUNG_ORTUNG}", Anzeige.einwilligung(true))

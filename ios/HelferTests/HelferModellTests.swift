@@ -549,4 +549,15 @@ final class HelferModellTests: XCTestCase {
         // Beispiel: Ablauf 8 h nach der Serverzeit.
         XCTAssertEqual(ablauf.timeIntervalSinceNow, 8 * 3600, accuracy: 5)
     }
+
+    /// „Wartet“ einer vermittelten Kopplung: `reachable` kommt an; ein älterer Server nennt es nicht.
+    func testDerZustandNenntObDasElwErreichbarIst() throws {
+        let vermittelt = Data(
+            #"{"state":"unbestaetigt","incident":{"id":1,"name":"E"},"is_tracker":false,"paused":false,"expires_at":"x","server_time":"y","relayed":true,"reachable":false}"#
+                .utf8)
+        let zustand = try Wire.decoder.decode(Zustand.self, from: vermittelt)
+        XCTAssertEqual(zustand.reachable, false)
+        XCTAssertEqual(Anzeige.wartetHinweis(reachable: zustand.reachable), Anzeige.wartetNichtErreichbar)
+        XCTAssertNil(Beispiel.zustand(state: "unbestaetigt").reachable)
+    }
 }

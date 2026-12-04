@@ -57,6 +57,10 @@ struct WartetSeite: View {
                     symbol: modell.anmeldung.ortungGewuenscht ? "location.fill" : "location.slash")
             }
             .karte()
+            if let hinweis = Anzeige.wartetHinweis(reachable: modell.zustand?.reachable) {
+                Hinweis(text: hinweis)
+                    .accessibilityIdentifier("nicht-erreichbar")
+            }
             OrtungsHinweise(modell: modell)
             VStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                 if modell.kannZielAendern {

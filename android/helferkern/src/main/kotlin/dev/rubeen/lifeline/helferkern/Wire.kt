@@ -182,6 +182,11 @@ data class Zustand(
     val paused: Boolean,
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("server_time") val serverTime: String,
+    /**
+     * Die führende Instanz einer vermittelten Kopplung hat sich zuletzt gemeldet (LLH-2392); ohne
+     * Vermittlung und bei einem älteren Server fehlt es oder ist `true`.
+     */
+    val reachable: Boolean? = null,
 ) {
     @Serializable
     data class Einsatz(val id: Long, val name: String)

@@ -116,6 +116,14 @@ final class AnzeigeTests: XCTestCase {
             Anzeige.menueZuhause, ["Profil", "Heimat ändern", "Gerätenutzung", "Code eingeben"])
     }
 
+    func testWartetNenntDasElwNurWennDerServerEsAlsNichtErreichbarMeldet() {
+        XCTAssertEqual(
+            Anzeige.wartetHinweis(reachable: false),
+            "ELW gerade nicht erreichbar, Anmeldung wird zugestellt, sobald es sich meldet.")
+        XCTAssertNil(Anzeige.wartetHinweis(reachable: true))
+        XCTAssertNil(Anzeige.wartetHinweis(reachable: nil), "ohne Vermittlung oder älterer Server")
+    }
+
     func testDieEinwilligungNenntDieOrtungNurMitMichOrtenLassen() {
         XCTAssertEqual(Anzeige.einwilligung(mitOrtung: false), Anzeige.einwilligung)
         XCTAssertEqual(

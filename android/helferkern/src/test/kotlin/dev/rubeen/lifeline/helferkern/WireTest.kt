@@ -41,6 +41,17 @@ class WireTest {
         assertNull(zustand.person)
         assertFalse(zustand.rolle.darfOrten)
         assertNull(zustand.ablauf(Instant.EPOCH), "unlesbare Zeiten ergeben keinen Ablauf")
+        assertNull(zustand.reachable, "ein älterer Server nennt reachable nicht")
+    }
+
+    @Test
+    fun `eine vermittelte Kopplung nennt, ob ihr ELW erreichbar ist`() {
+        val zustand = Wire.zustand(
+            """{"state":"unbestaetigt","incident":{"id":1,"name":"E"},"is_tracker":false,
+               "paused":false,"expires_at":"x","server_time":"y","relayed":true,"reachable":false}""",
+        )!!
+        assertEquals(false, zustand.reachable)
+        assertEquals(Anzeige.WARTET_NICHT_ERREICHBAR, Anzeige.wartetHinweis(zustand.reachable))
     }
 
     @Test
