@@ -260,7 +260,8 @@ meist ein Versehen ist, fragt die App einmal nach:
 Wer einen schon langen Block nur verschiebt oder nur Personen, Soll oder Notiz ändert, wird nicht
 erneut gefragt. Ab 24 Stunden nennt ein Block im Raster, in der Liste und im Druck beim Ende auch
 den Tag, etwa „0600–051200“ für 06:00 Uhr bis 12:00 Uhr am 5.; so liest sich ein Block von
-30 Stunden nicht wie einer von sechs.
+30 Stunden nicht wie einer von sechs. Wer in einem Block über 24 Stunden eingeteilt ist, trägt
+den Befund „zu lange im Dienst“: der Höchstdienst des Einsatzes reicht höchstens bis 24 Stunden.
 
 Auf dem Handy steht statt des Rasters je Posten, was „jetzt“ läuft und was „als Nächstes“ beginnt.
 Ein Eintrag öffnet den Dialog des Blocks; angelegt wird über „Block anlegen“ und unter „Mehr“

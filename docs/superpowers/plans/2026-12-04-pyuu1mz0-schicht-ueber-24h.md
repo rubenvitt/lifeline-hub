@@ -23,7 +23,8 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
   (`abloesung::RHYTHMUS_MAX_MINUTEN`, Spiegel `ABLOESUNG_RHYTHMUS_MAX_MINUTEN`), Raster 5 min.
 - Mindestlänge 10 min, Raster 5 min und „Ende nach Beginn“ bleiben Sperren mit ihren Statuscodes.
 - Grund in Achtung, nie Rot; Wortlaut „dauert <Dauer>“ mit `dauer(minuten)` ohne Tage („dauert 30 h“).
-- Keine Migration, kein neues Wire-Feld, kein neues Enum.
+- Kein neues Wire-Feld, kein neues Enum. Eine Migration kam in der Umsetzung dazu (0423, Nachtrag
+  in Task 1): das CHECK der Schichtlänge eines Planungs-Postens.
 - Bezeichner: Fachbegriffe deutsch, Technik englisch (Wurzel-`AGENTS.md`); Prosa deutsch.
 - Statuscodes nach `src/AGENTS.md`, „Statuscode-Konvention“; Typ-Codegen nach jeder Änderung an
   OpenAPI-Texten (`scripts/check-typ-codegen.sh`).
@@ -181,7 +182,8 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 
 - [x] **Schritt 1: Tests zuerst.** Erzeugen-Dialog: Länge „30 h“ zeigt „dauert 30 h“ am Feld, der
   erste Druck sendet nicht und der Knopf heißt „Trotzdem erzeugen“, der zweite sendet
-  `laenge_minuten: 1800`; Länge „8 d“ ist Feldfehler „Zwischen 10 min und 168 h“ ohne Rückfrage;
+  `laenge_minuten: 1800`; Länge „169 h“ ist Feldfehler „Zwischen 10 min und 168 h“ ohne Rückfrage
+  (Tage kennt die Eingabe nicht);
   ohne eingegebene Länge (Schichtmodell oder Vorgabe des Postens) keine Rückfrage. Posten-Dialog:
   Schichtlänge „48 h“ fragt einmal („Trotzdem speichern“ bzw. „Trotzdem anlegen“); ein Posten, der
   schon 48 h trägt und nur die Bezeichnung ändert, fragt nicht.
