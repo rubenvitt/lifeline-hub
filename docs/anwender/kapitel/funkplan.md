@@ -2,44 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen:
-  [
-    frontend/src/pages/FunkplanPage.tsx,
-    frontend/src/components/Datensicht.tsx,
-    frontend/src/components/listenGedaechtnis.ts,
-    frontend/src/fernmeldewesen/funkplan.ts,
-    frontend/src/fernmeldewesen/luecken.ts,
-    frontend/src/fernmeldewesen/sprechgruppenplan.ts,
-    frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx,
-    frontend/src/fernmeldewesen/skizze/,
-    frontend/src/fernmeldewesen/fernmeldeskizze.ts,
-    frontend/src/pages/KommunikationsplanPage.tsx,
-    frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx,
-    frontend/src/fernmeldewesen/kommunikationsplan.ts,
-    frontend/src/einsatz/fuehrungsstelle.ts,
-    frontend/src/einsatz/einsatzleiter.ts,
-    frontend/src/entwurf/DokumentAnlagen.tsx,
-    frontend/src/components/SprechgruppenPicker.tsx,
-    frontend/src/api/queryKeys.ts,
-    src/routes/fernmeldewesen.rs,
-    src/fernmeldewesen/kommunikation.rs,
-    src/fernmeldewesen/fernmeldeskizze.rs,
-    frontend/src/einsatz/sprungmarken.ts,
-    frontend/src/command-palette/,
-    frontend/src/einsatz/modulRegistry.ts,
-    frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx,
-    frontend/src/einsatz/AltpfadWeiterleitung.tsx,
-    frontend/src/fernmeldewesen/useNetzQuellen.ts,
-    migrations/0186_fernmeldewesen_modul.sql,
-    frontend/src/stammdaten/externeStellenVorschlaege.ts,
-    frontend/src/fuehrung/besetzungAusMitgliedern.ts,
-    frontend/src/fernmeldewesen/skizze/schriftfeld.ts,
-    frontend/src/fernmeldewesen/useSkizzenAktionen.ts,
-    frontend/src/components/useFeldKonflikt.tsx,
-    frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx,
-    frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts,
-    frontend/src/routing/useFeldmarke.ts,
-  ]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/routing/useFeldmarke.ts]
 ---
 
 ## Überblick
@@ -84,7 +47,7 @@ Für Einsatzleitung und Führungspersonal:
 3. Im Feld „Stellen“ eine oder mehrere Stellen wählen. Zur Wahl stehen Führungsstelle, Abschnitte,
    Einheiten, externe Stellen und Komponenten der Skizze, die die Sprechgruppe noch nicht tragen.
 
-   ![Dialog „DMO 505 zuordnen“ mit dem Teilnehmer Führungsstelle und einer gewählten Stelle](../bilder/funkplan/zuordnen.png)
+   ![Dialog „DMO 505 zuordnen“ mit einem Teilnehmer und einer gewählten Stelle](../bilder/funkplan/zuordnen.png)
 
 4. „Zuordnen“ wählen. Die Sprechgruppe verschwindet aus den Lücken, sobald sie zwei Teilnehmer hat.
 
@@ -264,8 +227,10 @@ das Schreibrecht fehlt, steht in der Auswahl gesperrt mit ihrem Grund, etwa „E
 Schreibrecht“. Lehnt der Server eine Stelle ab, bleibt der Dialog offen: der Grund steht darin,
 was schon zugeordnet ist, steht unter „Teilnehmer“, der Rest bleibt gewählt. Eine externe Stelle
 wird als „bestehend“ zugeordnet; „geplant“ setzt man im Kommunikationsplan oder in der Skizze.
-Ohne Schreibrecht im Einsatz oder ohne Verbindung stehen die Sprechgruppen in diesen beiden
-Lücken gesperrt da, und die Zeile nennt den Grund.
+Solange der Dialog zuordnet, ist „Abbrechen“ gesperrt. Ohne Schreibrecht im Einsatz oder ohne
+Verbindung stehen die Sprechgruppen in diesen beiden Lücken gesperrt da, und die Zeile nennt den
+Grund. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit der Auswahl stehen;
+„Zuordnen“ ist gesperrt, bis die Verbindung wieder steht.
 
 ### Was nicht vorkommt
 
@@ -277,8 +242,8 @@ Lücken gesperrt da, und die Zeile nennt den Grund.
   steht nur der Rufname, Telefon und weitere Verbindungen pflegt man am Datensatz.
 - Weder Funkplan noch Skizze noch Kommunikationsplan schreiben ins Einsatztagebuch. Ausnahme:
   Ordnet die Skizze oder der Dialog „zuordnen“ einer Einheit eine Sprechgruppe zu oder löst die
-  Skizze sie, steht das im Einsatztagebuch, wie bei derselben Änderung auf der Seite der Einheit. Der Kommunikationsplan
-  geht nicht in den Lagebericht; er wird gedruckt.
+  Skizze sie, steht das im Einsatztagebuch, wie bei derselben Änderung auf der Seite der Einheit.
+  Der Kommunikationsplan geht nicht in den Lagebericht; er wird gedruckt.
 
 ### Skizze als Anlage
 
