@@ -1,5 +1,5 @@
 import { Form, Input } from 'antd';
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,14 +27,17 @@ function Harness(props: {
   onErfassen: (w: Werte, aktion?: string) => Promise<unknown>;
   nebenaktionen?: readonly Nebenaktion[];
   pflicht?: boolean;
+  serie?: boolean;
+  onFertig?: () => void;
 }) {
   const [form] = Form.useForm<Werte>();
   return (
     <ErfassungsFormular<Werte>
       form={form}
       onErfassen={props.onErfassen}
-      onFertig={() => {}}
+      onFertig={props.onFertig ?? (() => {})}
       nebenaktionen={props.nebenaktionen}
+      serie={props.serie}
       ungewoehnlich={{ felder: PRUEFUNGEN, verb: 'erfassen' }}
     >
       <Feld<Werte> label="Menge" name="menge">
@@ -86,6 +89,40 @@ describe('ErfassungsFormular — Ungewöhnliches fragt einmal nach (LLH-2425)', 
     expect(onErfassen).toHaveBeenCalledWith({ menge: '500', ort: undefined });
   });
 
+  it('Wert und Druck im selben Zug: der Fokus geht trotzdem aufs Feld', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    zeige({ onErfassen });
+    const menge = screen.getByLabelText('Menge');
+    const knopf = screen.getByRole('button', { name: 'Erfassen' });
+    // Wie eine Eingabe, die ihren Wert erst beim Verlassen meldet (`ZeitraumEingabe`): Änderung und
+    // Druck fallen in denselben Zug, der Render dazwischen fehlt. Der Fokus steht auf dem Knopf
+    // (beim Öffnen stünde er ohnehin im ersten Feld).
+    act(() => {
+      knopf.focus();
+      fireEvent.change(menge, { target: { value: '500' } });
+      fireEvent.click(knopf);
+    });
+    await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(onErfassen).not.toHaveBeenCalled();
+    await waitFor(() => expect(menge).toHaveFocus());
+  });
+
+  it('nach dem Erfassen ist die Bestätigung verbraucht: derselbe Wert fragt wieder', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    zeige({ onErfassen });
+    const menge = screen.getByLabelText('Menge');
+    await userEvent.type(menge, '500');
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Trotzdem erfassen' }));
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+    // Die Hülle leert das Formular nach dem Erfassen; derselbe Wert ist eine neue Eingabe.
+    await waitFor(() => expect(screen.getByLabelText('Menge')).toHaveValue(''));
+    await userEvent.type(screen.getByLabelText('Menge'), '500');
+    await userEvent.click(await screen.findByRole('button', { name: 'Erfassen' }));
+    expect(await screen.findByRole('button', { name: 'Trotzdem erfassen' })).toBeInTheDocument();
+    expect(onErfassen).toHaveBeenCalledTimes(1);
+  });
+
   it('auf einen üblichen Wert korrigiert: Hinweis weg, Knopf wie zuvor, ein Druck sendet', async () => {
     const onErfassen = vi.fn().mockResolvedValue(undefined);
     zeige({ onErfassen });
@@ -131,6 +168,18 @@ describe('ErfassungsFormular — Ungewöhnliches fragt einmal nach (LLH-2425)', 
     await userEvent.click(await screen.findByRole('button', { name: 'Trotzdem erfassen' }));
     await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
     expect(onErfassen.mock.calls[0]).toHaveLength(1);
+  });
+
+  it('„Speichern und nächste“ fragt an; der Hauptknopf danach schließt ab, ohne Serie', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onFertig = vi.fn();
+    zeige({ onErfassen, onFertig, serie: true });
+    await userEvent.type(screen.getByLabelText('Menge'), '500');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern und nächste' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Trotzdem erfassen' }));
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+    // Der Serienlauf des ersten Drucks gilt dem zweiten nicht: der Hauptknopf schließt ab.
+    await waitFor(() => expect(onFertig).toHaveBeenCalledTimes(1));
   });
 });
 

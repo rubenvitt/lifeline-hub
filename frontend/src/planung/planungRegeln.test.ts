@@ -22,8 +22,19 @@ describe('zeitraumUngewoehnlich (LLH-2425)', () => {
     expect(zeitraumUngewoehnlich(nach(14))).toBeNull();
   });
 
-  it('14 Tage und eine Stunde zählen als angefangener 15. Tag', () => {
-    expect(zeitraumUngewoehnlich(nach(14, 1))).toBe('umfasst 15 Tage, üblich sind höchstens 14');
+  it('14 Tage und zwei Stunden zählen als angefangener 15. Tag', () => {
+    expect(zeitraumUngewoehnlich(nach(14, 2))).toBe('umfasst 15 Tage, üblich sind höchstens 14');
+  });
+
+  it('14 Kalendertage über das Ende der Sommerzeit sind üblich (eine Stunde Spiel)', () => {
+    // 18.10.2026 10:00 MESZ bis 01.11.2026 10:00 MEZ: 14 Tage und eine Stunde.
+    const z: Zeitraum = [dayjs('2026-10-18T08:00:00Z'), dayjs('2026-11-01T09:00:00Z')];
+    expect(zeitraumUngewoehnlich(z)).toBeNull();
+  });
+
+  it('18 Kalendertage über das Ende der Sommerzeit zählen 18 Tage, nicht 19', () => {
+    const z: Zeitraum = [dayjs('2026-10-18T08:00:00Z'), dayjs('2026-11-05T09:00:00Z')];
+    expect(zeitraumUngewoehnlich(z)).toBe('umfasst 18 Tage, üblich sind höchstens 14');
   });
 
   it('nennt die Zahl der Tage', () => {

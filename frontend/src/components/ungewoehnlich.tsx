@@ -76,9 +76,14 @@ export function useUngewoehnlich<T>(
 /**
  * Prüfungen je Feld eines Formulars (LLH-2425): der Schlüssel ist der Feldname, die Prüfung
  * bekommt den Wert des Felds und alle Werte und liefert den Grund oder `null`.
+ *
+ * - Sie läuft schon, bevor das Formular Werte hat, und für Felder, die gerade nicht stehen: der
+ *   Wert kann fehlen, die Werte sind unvollständig.
+ * - Sie gilt nur Feldern der Hülle mit diesem `name` (`Feld`, `DatenfeldEingabe`). Ein Schlüssel
+ *   ohne solches Feld fragt nie: das Formular kennt seinen Wert nicht.
  */
 export type UngewoehnlichPruefungen<W> = {
-  [K in keyof W & string]?: (wert: W[K], werte: W) => string | null;
+  [K in keyof W & string]?: (wert: W[K] | undefined, werte: Partial<W>) => string | null;
 };
 
 export interface UngewoehnlichFelder<W> {
@@ -90,6 +95,12 @@ export interface UngewoehnlichFelder<W> {
   bereit: boolean;
   /** Vor dem Senden mit den Werten des Formulars aufrufen: `true` = senden. */
   vorAbsenden: (werte: W) => boolean;
+  /**
+   * Das erste ungewöhnliche Feld DIESER Werte. Für den Fokus nach einem Druck, der nicht sendet:
+   * {@link erstesFeld} gilt dem letzten Render und hinkt nach, wenn ein Feld seinen Wert erst im
+   * Zug des Drucks meldet (Enter in einer Zeiteingabe).
+   */
+  erstesFeldVon: (werte: W) => string | null;
   zuruecksetzen: () => void;
   /** Die `id` des Hinweises eines Felds, für `aria-describedby` am Knopf. */
   hinweisId: (feld: string) => string;
@@ -113,10 +124,10 @@ function ermittle<W extends object>(
     for (const feld of Object.keys(pruefungen) as (keyof W & string)[]) {
       const pruefe = pruefungen[feld];
       if (!pruefe) continue;
-      const wert = werte[feld] as W[typeof feld];
+      const wert = werte[feld];
       // Was beim Öffnen schon so stand, hat schon jemand bestätigt: es fragt nicht erneut.
       if (ausgangswerte && gleicherInhalt(wert, ausgangswerte[feld])) continue;
-      const grund = pruefe(wert, werte as W);
+      const grund = pruefe(wert, werte);
       if (grund === null) continue;
       gruende[feld] = grund;
       teile.push([feld, wert]);
@@ -160,6 +171,7 @@ export function useUngewoehnlichFelder<W extends object>(
       setAngefragt(signatur);
       return false;
     },
+    erstesFeldVon: (w: W) => Object.keys(ermittle(w, pruefungen, ausgangswerte).gruende)[0] ?? null,
     zuruecksetzen,
     hinweisId,
   };

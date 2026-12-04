@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button, Input, InputNumber } from 'antd';
 import { useRef, useState } from 'react';
@@ -605,6 +605,80 @@ describe('BearbeitbaresPaneel · Ungewöhnliches (LLH-2425)', () => {
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('button', { name: 'Trotzdem speichern' })).toBeInTheDocument();
     expect(onSpeichern).not.toHaveBeenCalled();
+  });
+
+  it('Wert und Druck im selben Zug: der Fokus geht trotzdem aufs Feld', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    // Erst ein anderes Feld ändern: ohne Änderung ist „Speichern“ gesperrt.
+    await user.type(screen.getByRole('textbox', { name: /^Rufname/ }), 'x');
+    const speichern = screen.getByRole('button', { name: 'Speichern' });
+    await waitFor(() => expect(speichern).toBeEnabled());
+    // Wie eine Eingabe, die ihren Wert erst im Zug des Drucks meldet: der Render dazwischen fehlt.
+    act(() => {
+      speichern.focus();
+      fireEvent.change(kanal, { target: { value: '500' } });
+      fireEvent.click(speichern);
+    });
+    await screen.findByRole('button', { name: 'Trotzdem speichern' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await waitFor(() => expect(kanal).toHaveFocus());
+  });
+
+  it('„Meine Änderung übernehmen“ nach dem Sperrkonflikt fragt nicht erneut', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi
+      .fn<(patch: Partial<Funk>, basis: string | undefined) => Promise<unknown>>()
+      .mockRejectedValueOnce(new ApiError(409, 'geändert'))
+      .mockResolvedValueOnce(undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    await user.clear(kanal);
+    await user.type(kanal, '500');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await user.click(await screen.findByRole('button', { name: 'Trotzdem speichern' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Zwischenzeitlich geändert' });
+    await user.click(within(dialog).getByRole('button', { name: 'Meine Änderung übernehmen' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(2));
+    expect(onSpeichern).toHaveBeenLastCalledWith({ kanal: 500 }, undefined);
+  });
+
+  it('von außen geschlossen: die Bestätigung geht mit, derselbe Wert fragt beim nächsten Öffnen wieder', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    function Gesteuert() {
+      const [offen, setOffen] = useState(false);
+      return (
+        <>
+          <Button onClick={() => setOffen(true)}>Ändern</Button>
+          {/* Schließt am Paneel vorbei, wie eine Seite, die die Bearbeitung selbst beendet. */}
+          <Button onClick={() => setOffen(false)}>Von außen schließen</Button>
+          <FunkPaneel
+            modus="ansicht"
+            offen={offen}
+            onOffenAenderung={setOffen}
+            felder={felderMitPruefung(FUNK)}
+            onSpeichern={onSpeichern}
+          />
+        </>
+      );
+    }
+    rendern(<Gesteuert />);
+    for (let lauf = 0; lauf < 2; lauf += 1) {
+      await user.click(screen.getByRole('button', { name: 'Ändern' }));
+      const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+      await user.clear(kanal);
+      await user.type(kanal, '500');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      await screen.findByRole('button', { name: 'Trotzdem speichern' });
+      expect(onSpeichern).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Von außen schließen' }));
+      await waitFor(() => expect(screen.queryByRole('spinbutton')).toBeNull());
+    }
   });
 
   it('Abbrechen verwirft die Bestätigung: derselbe Wert fragt beim nächsten Öffnen wieder', async () => {

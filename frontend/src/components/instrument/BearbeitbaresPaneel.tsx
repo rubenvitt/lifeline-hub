@@ -82,9 +82,13 @@ export interface BearbeitbaresFeld<W> {
    * Ungewöhnliches mit Rückfrage (LLH-2425, `frontend/AGENTS.md`, „Drei Sorten Grenze“): liefert
    * den Grund oder `null`. Gefragt wird nur, wenn der Wert vom Stand beim Öffnen abweicht: was
    * schon gespeichert ist, hat schon jemand bestätigt. Der erste Druck auf „Speichern“ sendet
-   * nicht, der Knopf heißt danach „Trotzdem speichern“.
+   * nicht, der Knopf heißt danach „Trotzdem speichern“. Wert und Werte können fehlen (Prüfung vor
+   * dem ersten Wert, `UngewoehnlichPruefungen`).
    */
-  ungewoehnlich?: (wert: W[Extract<keyof W, string>], werte: W) => string | null;
+  ungewoehnlich?: (
+    wert: W[Extract<keyof W, string>] | undefined,
+    werte: Partial<W>,
+  ) => string | null;
   breit?: boolean;
   /** Obergrenze der Eingabe (`FELDBREITE`, LLH-2000); ohne Stufe füllt sie die Zelle. */
   breite?: Feldbreite;
@@ -207,7 +211,7 @@ function Innen<W extends object, P = Partial<W>>({
 
   // Ungewöhnliches (LLH-2425). Beobachtet wird nur mit Prüfungen und offener Sitzung.
   const pruefungen = useMemo(() => {
-    const p: Record<string, (wert: never, werte: W) => string | null> = {};
+    const p: Record<string, (wert: never, werte: Partial<W>) => string | null> = {};
     for (const f of felder) if (f.ungewoehnlich) p[f.name] = f.ungewoehnlich;
     return Object.keys(p).length === 0 ? undefined : (p as UngewoehnlichPruefungen<W>);
   }, [felder]);
@@ -245,8 +249,11 @@ function Innen<W extends object, P = Partial<W>>({
     if (!offen && sitzung != null) {
       beende();
       melde('zu');
+      // Auch wenn der Aufrufer am Paneel vorbei schließt (`offen` von außen): die Bestätigung
+      // einer Rückfrage gilt nur dieser Sitzung.
+      ungewZuruecksetzen();
     }
-  }, [offen, sitzung, beende, melde]);
+  }, [offen, sitzung, beende, melde, ungewZuruecksetzen]);
 
   // Ausgehängt mitten in der Bearbeitung (Karte entfällt): der Merker gibt selbst frei
   // (`useOffeneBearbeitungBelegung` meldet beim Aushängen ab).
@@ -295,9 +302,10 @@ function Innen<W extends object, P = Partial<W>>({
     // Ungewöhnliches fragt einmal nach: der erste Druck sendet nicht, der Fokus geht aufs Feld.
     // „Meine Änderung übernehmen“ nach dem Sperrkonflikt fragt nicht erneut (dieselben Werte).
     if (!ungew.vorAbsenden(nachher)) {
-      if (ungew.erstesFeld !== null) {
-        form.scrollToField(ungew.erstesFeld, { block: 'center', focus: true });
-      }
+      // Aus den Werten dieses Drucks, nicht aus dem letzten Render (der hinkt nach, wenn ein Feld
+      // seinen Wert erst in diesem Zug gemeldet hat).
+      const feld = ungew.erstesFeldVon(nachher);
+      if (feld !== null) form.scrollToField(feld, { block: 'center', focus: true });
       return;
     }
     void sende(patch, sitzung.basis);

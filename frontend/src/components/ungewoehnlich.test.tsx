@@ -68,8 +68,12 @@ interface Mengen {
   kisten: number;
 }
 const mengenPruefungen: UngewoehnlichPruefungen<Mengen> = {
-  menge: (n) => (n > 100 ? `ist mit ${n} ungewöhnlich hoch` : null),
-  kisten: (n, werte) => (n > werte.menge ? `mehr Kisten (${n}) als Menge` : null),
+  // Wert und Werte können fehlen (vor dem ersten Wert des Formulars): dann ist nichts ungewöhnlich.
+  menge: (n) => (n !== undefined && n > 100 ? `ist mit ${n} ungewöhnlich hoch` : null),
+  kisten: (n, werte) =>
+    n !== undefined && werte.menge !== undefined && n > werte.menge
+      ? `mehr Kisten (${n}) als Menge`
+      : null,
 };
 
 describe('useUngewoehnlichFelder (LLH-2425)', () => {

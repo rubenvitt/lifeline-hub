@@ -14,6 +14,11 @@ export const MAX_DIENST_VORGABE = 720;
 export const MIN_RUHE_VORGABE = 480;
 
 const TAG_MS = 24 * 60 * 60_000;
+/**
+ * Spiel beim Zählen der Tage: über das Ende der Sommerzeit dauern 14 Kalendertage 14 Tage und
+ * eine Stunde. Ohne das Spiel nennte der Hinweis einen Tag zu viel.
+ */
+const ZEITUMSTELLUNG_MS = 60 * 60_000;
 
 /**
  * Bis zu so vielen Tagen ist ein Zeitraum üblich (LLH-2425). Nur Oberfläche: der Server nimmt
@@ -23,17 +28,18 @@ export const PLANUNG_ZEITRAUM_UEBLICH_TAGE = 14;
 
 /**
  * Ein Zeitraum, der möglich, aber vermutlich ein Versehen ist (`frontend/AGENTS.md`, „Drei Sorten
- * Grenze“): länger als {@link PLANUNG_ZEITRAUM_UEBLICH_TAGE} Tage. Der Grund nennt die
- * angefangenen Tage. Was {@link zeitraumRegel} sperrt (unvollständig, verkehrt, über
+ * Grenze“): länger als {@link PLANUNG_ZEITRAUM_UEBLICH_TAGE} Tage (mit einer Stunde Spiel für die
+ * Zeitumstellung). Der Grund nennt die angefangenen Tage. Was {@link zeitraumRegel} sperrt (unvollständig, verkehrt, über
  * `PLANUNG_ZEITRAUM_MAX_TAGE`), ist nicht ungewöhnlich.
  */
 export function zeitraumUngewoehnlich(z: Zeitraum | null | undefined): string | null {
   if (!z || !z[0] || !z[1]) return null;
   const dauer = z[1].valueOf() - z[0].valueOf();
-  if (dauer <= PLANUNG_ZEITRAUM_UEBLICH_TAGE * TAG_MS) return null;
+  if (dauer <= PLANUNG_ZEITRAUM_UEBLICH_TAGE * TAG_MS + ZEITUMSTELLUNG_MS) return null;
   // Über der Sperre nennt die Regel den Grund; zwei Hinweise am selben Feld wären einer zu viel.
   if (dauer > PLANUNG_ZEITRAUM_MAX_TAGE * TAG_MS) return null;
-  return `umfasst ${Math.ceil(dauer / TAG_MS)} Tage, üblich sind höchstens ${PLANUNG_ZEITRAUM_UEBLICH_TAGE}`;
+  const tage = Math.ceil((dauer - ZEITUMSTELLUNG_MS) / TAG_MS);
+  return `umfasst ${tage} Tage, üblich sind höchstens ${PLANUNG_ZEITRAUM_UEBLICH_TAGE}`;
 }
 
 /** Beginn und Ende, Ende nach Beginn, höchstens `PLANUNG_ZEITRAUM_MAX_TAGE` Tage (Sperre). */

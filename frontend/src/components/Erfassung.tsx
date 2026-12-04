@@ -365,7 +365,7 @@ export function ErfassungsFormular<T extends object>({
   const ungew = useUngewoehnlichFelder<T>(beobachtet, ungewoehnlich?.felder);
   const ungewVorAbsenden = ungew.vorAbsenden;
   const ungewZuruecksetzen = ungew.zuruecksetzen;
-  const ungewErstesFeld = ungew.erstesFeld;
+  const ungewErstesFeldVon = ungew.erstesFeldVon;
   const { istSchmal } = useViewport();
   // Unter `md` klebt nur der Abschluss (LLH-1763), im Dialog wie auf der Seite (LLH-1761):
   // Einstellung und Serienknopf stehen am Formularende. „Abbrechen“ wandert nur im Dialog in den
@@ -472,7 +472,9 @@ export function ErfassungsFormular<T extends object>({
       // aufs Feld. Die Marken oben sind schon geräumt, damit der nächste Druck auf den Hauptknopf
       // weder Serie noch Nebenaktion dieses Drucks trägt.
       if (!ungewVorAbsenden(werte)) {
-        const feld = ungewErstesFeld;
+        // Aus den Werten dieses Drucks, nicht aus dem letzten Render (der hinkt nach, wenn ein
+        // Feld seinen Wert erst in diesem Zug gemeldet hat).
+        const feld = ungewErstesFeldVon(werte);
         if (feld !== null) {
           rollZielRef.current = [feld];
           setRollTick((n) => n + 1);
@@ -542,7 +544,7 @@ export function ErfassungsFormular<T extends object>({
       onErfasst,
       onFertig,
       uebernahme,
-      ungewErstesFeld,
+      ungewErstesFeldVon,
       ungewVorAbsenden,
       ungewZuruecksetzen,
     ],
