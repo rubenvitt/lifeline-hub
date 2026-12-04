@@ -43,7 +43,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 
 ---
 
-### Aufgabe 1: Server nimmt Blöcke über 24 h an
+### Task 1: Server nimmt Blöcke über 24 h an
 
 **Dateien:**
 - Ändern: `src/abloesung/schichtplan/mod.rs` (Konstante), `src/abloesung/schichtplan/zerlegung.rs`,
@@ -80,7 +80,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen** (Kommandos aus Schritt 2), dann `scripts/check-typ-codegen.sh`.
 - [ ] **Schritt 5: Commit** `feat(schichtplan): Server nimmt Blöcke über 24 h an (LLH-2424)`.
 
-### Aufgabe 2: Einlesen meldet einen Hinweis statt eines Fehlers
+### Task 2: Einlesen meldet einen Hinweis statt eines Fehlers
 
 **Dateien:**
 - Ändern: `src/abloesung/schichtplan/uebernahme/datei.rs:393`
@@ -104,7 +104,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen.**
 - [ ] **Schritt 5: Commit** `feat(schichtplan): lange Schicht beim Einlesen als Hinweis (LLH-2424)`.
 
-### Aufgabe 3: Zeitraum eines Blocks an einer Stelle bilden
+### Task 3: Zeitraum eines Blocks an einer Stelle bilden
 
 **Dateien:**
 - Neu: `frontend/src/abloesung/schichtplan/blockZeit.ts`, `blockZeit.test.ts`
@@ -136,7 +136,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen.**
 - [ ] **Schritt 5: Commit** `feat(schichtplan): Ende eines Blocks ab 24 h mit Tag (LLH-2424)`.
 
-### Aufgabe 4: Block-Dialog fragt nach
+### Task 4: Block-Dialog fragt nach
 
 **Dateien:**
 - Ändern: `frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx`
@@ -163,7 +163,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen.**
 - [ ] **Schritt 5: Commit** `feat(schichtplan): Block-Dialog fragt bei über 24 h nach (LLH-2424)`.
 
-### Aufgabe 5: „Blöcke erzeugen“ und Schichtlänge des Postens
+### Task 5: „Blöcke erzeugen“ und Schichtlänge des Postens
 
 **Dateien:**
 - Ändern: `frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx`,
@@ -188,7 +188,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen.**
 - [ ] **Schritt 5: Commit** `feat(schichtplan): Längenfelder bis 7 d mit Rückfrage über 24 h (LLH-2424)`.
 
-### Aufgabe 6: Zug im Raster fragt mit einem Band
+### Task 6: Zug im Raster fragt mit einem Band
 
 **Dateien:**
 - Ändern: `frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx` (`onAnlegen`, `onAendern`,
@@ -217,7 +217,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - [ ] **Schritt 4: Grün sehen.**
 - [ ] **Schritt 5: Commit** `feat(schichtplan): Zug über 24 h fragt am Raster nach (LLH-2424)`.
 
-### Aufgabe 7: Regeln, Doku, Gates, Bilder
+### Task 7: Regeln, Doku, Gates, Bilder
 
 **Dateien:**
 - Ändern: `frontend/src/kraefte/AGENTS.md` (Absatz „Schichtplan“),
