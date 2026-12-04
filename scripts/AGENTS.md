@@ -57,7 +57,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     `ci.yml`: wer ihn ändert, zieht ihn dort nach (`ci-stufen.test.sh` prüft).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
     Art (`pflichtnummer`: genau die Prüf-App als Quelle, Repo-Variable `PRUEF_APP_ID` Pflicht, s.
-    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
+    „Pflichtnummern nur von der Prüf-App“; `check`: genau GitHub Actions als Quelle, LLH-2402: ohne Quelle zählte auch ein Commit-Status). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
