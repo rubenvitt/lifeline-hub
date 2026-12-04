@@ -511,7 +511,7 @@ Expected: grün, die ADR-Prüfung nennt die neue ADR als erfüllt
 
 Vorher `frontend/e2e/AGENTS.md` lesen.
 
-- [ ] **Step 1: Fälle schreiben**
+- [x] **Step 1: Fälle schreiben**
   - `funkplan.spec.ts`: „Lücke ‚Einheiten ohne Funkrufname‘ führt auf das Feld: im Bild,
     hervorgehoben, Fokus auf dem Auslöser“ — Einheit ohne Funkrufname seeden, im Paneel „Lücken“
     auf ihren Namen klicken; erwarten: Adresse ohne `feld`, `[data-feldmarke="funkrufname"]` hat
@@ -525,13 +525,13 @@ Vorher `frontend/e2e/AGENTS.md` lesen.
     Etikett und Wert auf der Hervorhebung“ mit den Kontrasthelfern der Datei und derselben
     Schwelle wie die Tabellenzeile.
 
-- [ ] **Step 2: Laufen lassen**
+- [x] **Step 2: Laufen lassen**
 
 Run: `mise exec -- pnpm -C frontend exec playwright test e2e/funkplan.spec.ts e2e/deeplink-hervorhebung-kontrast.spec.ts --trace off`
 Expected: PASS (neue und alte Fälle). Der genaue Startbefehl samt Backend steht in
 `frontend/e2e/AGENTS.md`; ihm folgen.
 
-- [ ] **Step 3: Commit** `test(e2e): Feldsprung und Zuordnen aus den Funkplan-Lücken (LLH-2432)`
+- [x] **Step 3: Commit** `test(e2e): Feldsprung und Zuordnen aus den Funkplan-Lücken (LLH-2432)`
 
 ---
 
@@ -543,27 +543,27 @@ Expected: PASS (neue und alte Fälle). Der genaue Startbefehl samt Backend steht
 
 Vorher `docs/anwender/AGENTS.md` lesen.
 
-- [ ] **Step 1: Kapitel anpassen.** Schritt 3 sagt statt „führt zum Datensatz“: der Name führt
+- [x] **Step 1: Kapitel anpassen.** Schritt 3 sagt statt „führt zum Datensatz“: der Name führt
   auf das Feld, an dem die Angabe fehlt; bei einer Sprechgruppe öffnet er „zuordnen“. Abschnitt
   „Lücken“: je Zeile, wohin der Treffer führt; der Dialog in zwei Sätzen (mehrere Stellen in
   einem Zug, eine Stelle ohne Schreibrecht steht gesperrt da). Kapitelform und Wächter der
   Anwenderdoku einhalten.
-- [ ] **Step 2: Bilder.** `mise exec -- pnpm -C frontend doku:bilder --grep funkplan`; geänderte
+- [x] **Step 2: Bilder.** `mise exec -- pnpm -C frontend doku:bilder --grep funkplan`; geänderte
   Bilder mitcommitten, unveränderte nicht.
-- [ ] **Step 3: Design System** neu erzeugen: `mise exec -- pnpm -C frontend design-system`;
+- [x] **Step 3: Design System** neu erzeugen: `mise exec -- pnpm -C frontend design-system`;
   das Ergebnis mitcommitten (veröffentlicht wird nach dem Merge, `frontend/AGENTS.md`).
-- [ ] **Step 4: Gate**
+- [x] **Step 4: Gate**
 
 Run: `./scripts/check-all.sh --geaendert --ohne-e2e`
 Expected: alle Schritte grün
 
-- [ ] **Step 5: Commit** `docs(anwender): Funkplan-Lücken führen auf das Feld bzw. öffnen „zuordnen“ (LLH-2432)`
-- [ ] **Step 6: Bilder der Änderung** nach `dev-zunder-ausfuehren`, „Bilder der Änderung“
+- [x] **Step 5: Commit** `docs(anwender): Funkplan-Lücken führen auf das Feld bzw. öffnen „zuordnen“ (LLH-2432)`
+- [x] **Step 6: Bilder der Änderung** nach `dev-zunder-ausfuehren`, „Bilder der Änderung“
   (Wegwerf-Spec `frontend/e2e/doku-bilder/zz-w3usu761.bilder.ts`, Bilder unter
   `pr-bilder/w3usu761/`, im nächsten Commit wieder entfernt): Lücken-Paneel, Einheit nach dem
   Sprung auf „Funkrufname“, Abschnitt nach dem Sprung, Dialog „zuordnen“, gesperrte Treffer ohne
   Schreibrecht.
-- [ ] **Step 7: Plan abhaken, PR gegen `alpha`** (Entwurf, Plan und Umsetzung zusammen), Zunder
+- [x] **Step 7: Plan abhaken, PR gegen `alpha`** (Entwurf, Plan und Umsetzung zusammen), Zunder
   auf `review` mit `pr_url`.
 
 ## Selbstprüfung gegen den Entwurf
