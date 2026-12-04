@@ -6,6 +6,7 @@ import type { QualiSollEintrag, SchichtplanBlock } from '../../api/types';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import { oeffne, waehle } from '../../test/auswahlListe';
+import { tippeZeit, zeitFeld } from '../../test/zeitEingabe';
 import SchichtplanBlockDialog, { type BlockSpeichern } from './SchichtplanBlockDialog';
 import type { RasterZeile } from './raster';
 
@@ -236,5 +237,78 @@ describe('SchichtplanBlockDialog · „nicht am Posten“ trägt den Ausweg (LLH
     const knopf = dialog.querySelector<HTMLElement>('[data-lfh="schichtplan-block-wechsel"]')!;
     expect(knopf).toHaveTextContent('Wechsel vollziehen');
     expect(dialog.querySelector('[data-lfh="schichtplan-block-befunde"]')).toBeNull();
+  });
+});
+
+describe('SchichtplanBlockDialog · lange Schicht (LLH-2424)', () => {
+  const STUNDE = 3_600_000;
+  const VON = Date.UTC(2026, 10, 7, 9);
+  const neu = (stunden: number) =>
+    zeige(null, { vorbelegt: { zeile: 'einheit:11', von: VON, bis: VON + stunden * STUNDE } });
+  const hinweis = (dialog: HTMLElement) => dialog.querySelector('[data-ungewoehnlich]');
+
+  it('über 24 h fragt der Dialog einmal nach: erst „Trotzdem anlegen“, dann senden', async () => {
+    const { onSpeichern, dialog } = neu(30);
+    expect(hinweis(dialog)).toHaveTextContent('dauert 30 h');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    expect(zeitFeld('Beginn')).toHaveFocus();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+    expect(onSpeichern.mock.calls[0][0]).toMatchObject({
+      art: 'anlegen',
+      body: { von: '2026-11-07 09:00:00', bis: '2026-11-08 15:00:00' },
+    });
+  });
+
+  it('eine geänderte Zeit fragt erneut: die Bestätigung gilt nur für den bestätigten Zeitraum', async () => {
+    const user = userEvent.setup();
+    const { onSpeichern, dialog } = neu(30);
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
+    // Enter im Zeitfeld sendet das Formular ab: mit dem neuen Ende ist das wieder der erste Druck.
+    await tippeZeit(user, zeitFeld('Ende'), '2026-11-09 12:00');
+    await waitFor(() => expect(hinweis(dialog)).not.toHaveTextContent('dauert 30 h'));
+    expect(hinweis(dialog)).toHaveTextContent(/^dauert \d+ h$/);
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await user.click(await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+  });
+
+  it('genau 24 h ist üblich: kein Hinweis, der erste Druck sendet', async () => {
+    const { onSpeichern, dialog } = neu(24);
+    expect(hinweis(dialog)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+  });
+
+  it('ein schon langer Block fragt nicht, wenn nur die Notiz sich ändert', async () => {
+    const { onSpeichern, dialog } = zeige(
+      block({ von: '2026-11-07 10:00:00', bis: '2026-11-08 16:00:00' }),
+    );
+    expect(hinweis(dialog)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Notiz/ }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Notiz' }), 'Bereitschaft');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+    expect(onSpeichern.mock.calls[0][0]).toMatchObject({
+      art: 'aendern',
+      body: { version: 3, notiz: 'Bereitschaft' },
+    });
+  });
+
+  it('ein kurzer Block, auf über 24 h verlängert, fragt mit „Trotzdem speichern“', async () => {
+    const user = userEvent.setup();
+    const { onSpeichern, dialog } = zeige(block());
+    expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+    // Enter im Zeitfeld ist der erste Druck: er sendet nicht.
+    await tippeZeit(user, zeitFeld('Ende'), '2026-11-08 16:00');
+    await waitFor(() => expect(hinweis(dialog)).toHaveTextContent(/^dauert \d+ h$/));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem speichern' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await user.click(trotzdem);
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+    expect(onSpeichern.mock.calls[0][0]).toMatchObject({ art: 'aendern', blockId: 7 });
   });
 });
