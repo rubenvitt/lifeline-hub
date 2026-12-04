@@ -89,10 +89,15 @@ wird ganz verworfen und geräumt, ohne Hinweis:
 **Verhalten bei der Ankunft**, sobald der Datensatz geladen ist und das Feld im DOM steht:
 
 1. Das Feld rollt ins Bild, unter den klebenden Rahmen (`--lfh-rahmen-oben`), ohne Bewegung bei
-   `prefers-reduced-motion`.
+   `prefers-reduced-motion`. Auf der Seite der Einheit wachsen die Paneele darüber noch nach
+   (Besatzung, Zeitachse, Material laden später). Das Feld bleibt deshalb im Bild, bis die Person
+   selbst rollt, tippt oder klickt, höchstens eine feste Frist lang (Vorbild
+   `components/RollWiederherstellung.tsx` mit `ROLL_FRIST_MS`); einmal rollen genügt nicht.
 2. Es trägt die Deeplink-Hervorhebung: dieselben Rollen wie die Zeile (`bedienFlaeche`, Linie oben
    und unten in `bedien`, als `box-shadow`, damit nichts wächst). Die Farben stehen als Klasse in
-   `index.css` neben `.zeile-hervorgehoben`, nicht inline.
+   `index.css` neben `.zeile-hervorgehoben`, nicht inline. `Datenfeld` setzt seinen Grund heute
+   inline (`datenrasterStil.ts`); es bekommt deshalb eine Eigenschaft, die den Inline-Grund
+   weglässt und die Klasse setzt (kein `!important`).
 3. Der Fokus geht auf den Auslöser der Angabe im Feld (Knopf „… eintragen“ oder „… bearbeiten“).
    Ohne Schreibrecht gibt es keinen; dann bekommt das Feld selbst den Fokus (`tabIndex -1`), damit
    Tastatur und Vorleser dort weitermachen. Geöffnet wird nichts.
@@ -129,7 +134,7 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
 ```
 ┌ DMO 505 zuordnen ──────────────────────────┐
 │ Teilnehmer   EA Nord · Florian HM 1        │   ← Link auf den Datensatz; ohne: „keine“
-│ Stelle       [ Stelle wählen            ▾] │
+│ Stellen      [ Stellen wählen           ▾] │
 │                         [Abbrechen] [Zuordnen] │
 └────────────────────────────────────────────┘
 ```
@@ -138,16 +143,26 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
   `WahlKnopf` der Skizze). Sein zugänglicher Name nennt die Handlung („DMO 505 zuordnen“).
 - **Titel:** Zeichen der Sprechgruppe (Betriebsart und Bezeichnung, wie in der Skizze) und
   „zuordnen“.
-- **Teilnehmer:** die heutigen Teilnehmer aus dem Netz, je mit Link auf ihren Datensatz (wie im
-  Eigenschaftspaneel der Schiene). So bleibt bei „nur ein Teilnehmer“ auch der andere Ausweg
-  erreichbar: die einzelne Zuordnung an ihrer Stelle lösen.
-- **Feld „Stelle“** (Pflicht, durchsuchbar): alle Stellen des Netzes, die die Sprechgruppe noch
-  nicht tragen, gruppiert in der Folge der Kanalbelegung (Führungsstelle, Abschnitte, Einheiten,
+- **Teilnehmer:** die heutigen Teilnehmer aus dem Netz, je mit Link an die Stelle, an der man die
+  Zuordnung löst: Abschnitt und Einheit mit `feld=sprechgruppen`, die Führungsstelle mit
+  `paneel=fuehrungsstelle`, eine externe Stelle auf den Kommunikationsplan; eine Komponente lebt nur
+  in der Skizze und bleibt Text. So bleibt bei „nur ein Teilnehmer“ auch der andere Ausweg mit
+  einem Klick erreichbar. Der Dialog baut diese Ziele selbst; `NetzStelle.ziel` (Eigenschaftspaneel,
+  Kanalbelegung) bleibt, wie es ist.
+- **Feld „Stellen“** (Pflicht, Mehrfachauswahl, durchsuchbar): alle Stellen des Netzes, die die
+  Sprechgruppe noch nicht tragen, gruppiert in der Folge der Kanalbelegung (Führungsstelle, Abschnitte, Einheiten,
   externe Stellen, Komponenten), zweite Zeile der Rufname. Eine Stelle ohne Schreibrecht an ihrem
   Datensatz steht gesperrt da, mit dem Kurzgrund aus `rechtGrund` („Einheiten: kein Schreibrecht“),
   nicht weggelassen.
-- **Speichern:** `aktionen.ordneZu(<Stellenschlüssel>, <Sprechgruppen-ID>)`, derselbe Einzelweg wie
-  in der Skizze; er lädt den Datensatz nach, die Lücke verschwindet von selbst. Eine externe Stelle
+- **Warum mehrere:** Eine einsatzlokale Sprechgruppe ohne Zuordnung wandert nach **einer**
+  Zuordnung nur in die Zeile „nur ein Teilnehmer“, die Zahl im Kopf bliebe gleich. Erst zwei
+  Teilnehmer schließen die Lücke. Der Dialog nimmt deshalb mehrere Stellen in einem Zug; eine
+  Mindestzahl erzwingt er nicht (eine Stelle ist ein gültiger Zwischenstand).
+- **Speichern:** je gewählter Stelle `aktionen.ordneZu(<Stellenschlüssel>, <Sprechgruppen-ID>)`,
+  derselbe Einzelweg wie in der Skizze, eine Anfrage nach der anderen in der Folge der Auswahl. Er
+  lädt den Datensatz nach; die Zeile der Lücke folgt dem neuen Stand von selbst. Lehnt der Server
+  eine Stelle ab, hält der Dialog an: Angekommenes steht unter „Teilnehmer“ und fällt aus der
+  Auswahl, der Rest bleibt gewählt, der Grund steht im Dialog (Vorbild `schreibeSprechgruppen`). Eine externe Stelle
   wird als „bestehend“ zugeordnet; „geplant“ setzt man weiter im Kommunikationsplan oder in der
   Skizze. Kein ETB-Eintrag über das hinaus, was der Einzelweg ohnehin schreibt.
 - **Fehler:** die Ablehnung steht im Dialog (`SpeicherFehler`), der Dialog bleibt offen; kein Toast.
@@ -170,28 +185,41 @@ den Darstellungen „Funkplan“ und „Sprechgruppen“. In der Skizze bleibt d
 - `frontend/src/fernmeldewesen/AGENTS.md`, Funkplan: jede Zeile des Lücken-Paneels trägt ihren
   Ausweg (Feldmarke oder Dialog), zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`.
 
-Kein Wächter: ob eine Lücke ihr Ziel trägt, pinnen die Tests der Seite.
+- **Neue ADR** (`docs/architektur/AGENTS.md`, Mitänderungsregel: Entscheidung auf Route `entwurf`,
+  E1): „Ein Hinweis auf eine fehlende Angabe springt mit der Feldmarke auf das Feld und öffnet
+  nichts“, `gilt_fuer` die Routing-Dateien und die beiden Zielseiten, Herleitung dieses Dokument.
+  Die Prüfung verlangt `feld` in `ZIEL_PARAMETER` und den Pfad mit `feld` in `routing/deeplinks.ts`.
+  Der Dialog bekommt keine eigene ADR: er folgt der Regel aus LLH-2274 und nutzt den vorhandenen
+  Schreibweg.
+
+Kein eigener Wächter darüber hinaus: ob eine Lücke ihr Ziel trägt, pinnen die Tests der Seite.
 
 ## Umfang
 
 Nur Frontend, ein PR mit Entwurf, Plan und Umsetzung.
 
 - `routing/deeplinks.ts`, `routing/rollGedaechtnis.ts`
-- ein kleiner Baustein für die Feldmarke (Hook und Hülle um ein Feld), die Klasse in `index.css`
+- ein kleiner Baustein für die Feldmarke (Hook und Hülle um ein Feld), die Klasse in `index.css`,
+  die neue Eigenschaft an `Datenfeld` (`components/instrument/Datenraster.tsx`,
+  `datenrasterStil.ts`)
 - `pages/EinheitDetailPage.tsx`, `pages/einheit/EinheitKopf.tsx`, `pages/einheit/EinheitFunk.tsx`
 - `pages/EinsatzabschnittePage.tsx`, `pages/einsatzabschnitte/AbschnittDetail.tsx`
 - `pages/FunkplanPage.tsx` (Ziele, Auslöser), der Dialog unter `fernmeldewesen/`
-- die drei Regelstellen oben
+- die drei Regelstellen oben und die ADR unter `docs/architektur/entscheidungen/`
 - Anwenderdoku `docs/anwender/kapitel/funkplan.md` („Den Funkplan lesen und Lücken schließen“,
   „Lücken“), Bild `funkplan/tabelle.png` neu, falls es sich ändert (Mitänderungsregel)
-- Design System neu erzeugen (`pnpm -C frontend design-system`), weil `index.css` sich ändert
+- Design System neu erzeugen (`pnpm -C frontend design-system`), weil `index.css` und der Baustein
+  `Datenfeld` sich ändern
 
-**Tests:** Vitest für die Pfade (Hin und Zurück, unbekannter Wert), die Feldmarke (rollt, hebt
-hervor, Fokus mit und ohne Schreibrecht, räumt, einmal je Verlaufseintrag), die Ziele je Lücke in
+**Tests:** Vitest für die Pfade (Hin und Zurück, unbekannter Wert), die Feldmarke (rollt, bleibt
+im Bild, wenn darüber Inhalt nachwächst, und gibt bei eigener Eingabe auf; hebt hervor, Fokus mit
+und ohne Schreibrecht, räumt, einmal je Verlaufseintrag), die Ziele je Lücke in
 `FunkplanPage`, den Dialog (Optionen ohne heutige Teilnehmer, gesperrte Stelle mit Grund,
-`ordneZu` mit Schlüssel und ID, Ablehnung im Dialog, gesperrte Treffer ohne Aktionen). e2e: ein
+`ordneZu` je Stelle mit Schlüssel und ID in der Folge der Auswahl, Teilablehnung hält an und lässt
+den Rest gewählt, Ziele der Teilnehmer-Links, gesperrte Treffer ohne Aktionen). e2e: ein
 Fall „Lücke ‚Einheiten ohne Funkrufname‘ → Feld im Bild, hervorgehoben, Fokus auf dem Auslöser“,
-ein Fall „Sprechgruppe zuordnen schließt die Lücke“, und der Kontrast des hervorgehobenen Felds
+ein Fall „Sprechgruppe mit nur einem Teilnehmer: eine weitere Stelle zuordnen nimmt sie aus der
+Zeile, und die Zahl im Kopf sinkt um eins“, und der Kontrast des hervorgehobenen Felds
 (Etikett und Wert, Tag und Nacht) im vorhandenen `deeplink-hervorhebung-kontrast.spec.ts`.
 
 ## Dem Bauenden überlassen
