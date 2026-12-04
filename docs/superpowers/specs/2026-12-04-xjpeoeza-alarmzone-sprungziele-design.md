@@ -23,7 +23,8 @@ Handlung erst gesucht werden muss.
    Kennung des Eingangs dafür reicht.
 
 **Keine Ziele:** neue Eingänge, andere Titel oder Detailzeilen, die Empfängerregeln, die Alarmzeile
-(LLH-2428), die Abschnittskarte (LLH-2430) und die übrigen Folgeaufgaben aus LLH-2274.
+(LLH-2428), die Abschnittskarte (LLH-2430), die übrigen Folgeaufgaben aus LLH-2274 und der
+Sammel-Sprung des Eingangsbands (LLH-2462).
 **Anti-Ziel:** ein Sprung, der eine Handlung auslöst. „Öffnen“ zeigt die Stelle oder öffnet das
 vorbelegte Formular; gespeichert wird erst mit dem Knopf dort.
 
@@ -33,10 +34,14 @@ vorbelegte Formular; gespeichert wird erst mit dem Knopf dort.
   (`src/benachrichtigung/text.rs`, `bilden_markiert`); die Tabelle `benachrichtigung` trägt keinen
   Text. Eine Änderung des Pfads wirkt deshalb sofort auch auf Eingänge, die schon da sind, ohne
   Migration.
-- Denselben Pfad nutzen Alarmzone, Toast, Handy-Blatt, Verlauf, Eingangsband, Desktop-Meldung, der
-  Service Worker (Web Push) und der iOS-Push (`ios_push::inhalt::klartext` über
-  `routes::benachrichtigung::anzeige`). Niemand davon baut einen eigenen Pfad, solange der Text zu
-  holen ist.
+- Denselben Pfad nutzen Alarmzone, Toast, Handy-Blatt, Verlauf, Desktop-Meldung, der Service Worker
+  (Web Push), der iOS-Push (`ios_push::inhalt::klartext` über `routes::benachrichtigung::anzeige`)
+  und das Eingangsband bei genau einem Eingang. Keiner davon baut für den einzelnen Eingang einen
+  eigenen Pfad, solange der Text zu holen ist.
+- Ausnahme ist der **Sammel-Sprung** des Eingangsbands: Stehen mehrere Eingänge desselben Ziels an,
+  baut das Band seinen einen Knopf („Zu Einheiten“) selbst aus dem Bezug (`BEZUG_ZIEL`, `zielPfad`,
+  `alarm/useEingangshinweis.tsx`) und landet auf der Modulseite. Er bleibt in dieser Aufgabe, wie
+  er ist (siehe „Bewusst belassen“).
 - Die Pfade müssen den Buildern in `frontend/src/routing/deeplinks.ts` entsprechen (Kommentar an
   `text::pfad`, Test `pfade_folgen_den_deeplinks`).
 - `frontend/src/alarm/hinweisInhalt.ts` liest `?auftrag=` und `?kanal=` aus dem Server-Pfad
@@ -53,37 +58,37 @@ Stand `alpha` vom 04.12.2026, aus dem Code gelesen. Basis jedes Pfads ist `/eins
 Urteil: **a** Handlung am Ziel sofort da · **b** ein Klick genau an die Stelle · **c** nur ungefähr ·
 **Info** reine Kenntnisnahme · **–** kein Ausweg in der App.
 
-| Art (Titel) | Bezug | Pfad heute | Urteil | Pfad neu |
-|---|---|---|---|---|
-| `sofortmeldung`, `sofortmeldung_eskaliert`, `meldung` (Eingang) | `meldung` | `/meldungen?meldung=<id>` | a: Karte hervorgehoben, „Bestätigen“ an der Karte | bleibt |
-| `meldung` („In die Lage übernommen“) | `lage_uebernahme` (Kennung: Meldung) | `/lagemeldungen` | **c**: Zeile muss gesucht werden | `/lagemeldungen?meldung=<id>` |
-| `auftrag_ueberfaellig`, `auftrag_erteilt`, `auftrag_erledigt` | `auftrag` | `/auftraege?auftrag=<id>` | a: Auftrag geöffnet, Quittieren und Vollzug im Detail | bleibt |
-| `auftrag_quittiert`, `auftrag_abgelehnt` | `auftrag_empfaenger` | `/auftraege?auftrag=<auftrag>` (ohne Zeile `/auftraege`) | Info | bleibt |
-| `befehl` | `befehl` | `/auftraege/befehle/<id>` | Info | bleibt |
-| `lagebericht` | `lagebericht` | `/lageberichte/<id>` | Info | bleibt |
-| `erinnerung_faellig` | `erinnerung` | `/erinnerungen?erinnerung=<id>` | a: Karte hervorgehoben, „Erledigt“ an der Karte | bleibt |
-| `abloesung_faellig`, `abloesung_vorwarnung` | `abloesung` | `/abloesung?schicht=<id>` | a: „Ablösung vollziehen“ an der Karte | bleibt |
-| dieselben, laut Plan fällig; `plan_wechsel_faellig` | `schichtplan_wechsel` (Kennung: Minute) | `/abloesung?ansicht=plan&wechsel=<minute>` | a: Wechsel-Leiste mit „Wechsel vollziehen“ | bleibt |
-| `abloesung_planung` | `abloesung` | `/abloesung?schicht=<id>` | b: Schicht hervorgehoben, „Ablösung planen“ im Menü der Karte | bleibt (Entscheidung 6) |
-| `abloesung_abloeser` | `abloeser_*` (Kennung: Schicht) | `/abloesung?schicht=<id>` | Info | bleibt |
-| `lagebesprechung_vorher`, `lagebesprechung_faellig` | `lagebesprechung` | `/lagebesprechung` | a: Termin und „Lagebesprechung abschließen“ oben | bleibt |
-| `nachforderung_status` | `nachforderung_angefordert` … `_abgelehnt` | `/nachforderungen` | **c**: Karte muss gesucht werden | `/nachforderungen?nachforderung=<id>` |
-| `nachforderung_ueberfaellig` | `nachforderung` | `/nachforderungen` | **c** | `/nachforderungen?nachforderung=<id>` |
-| `gefahr` | `gefahrengebiet` | `/lagekarte?gefahrengebiet=<id>` | Info: Karte fliegt das Gebiet an | bleibt |
-| `sichtung_eins`, `vermisstenmeldung` | `person` | `/personen/<id>` | a: Handlungen im Kopf der Person | bleibt |
-| `rueckmeldung_ueberfaellig` | `einheit` | `/kraefteuebersicht?einheit=<id>`; Kräfteübersicht ausgeblendet: `/einheiten/<id>` | a (LLH-2274) | bleibt |
-| `dienst_zu_lang` | `einheit` | `/einheiten/<id>` | **c**: dort steht weder die Dienstdauer noch eine Handlung | siehe „Dienst zu lang“ |
-| `wieder_verfuegbar` | `fahrzeug` / `einheit` | `/fahrzeuge?fahrzeug=<id>` / `/einheiten/<id>` | Info | bleibt |
-| `kopplung_laeuft_ab` | `geraet_kopplung` | `/einstellungen/geraete` | **c**: „Verlängern …“ im Menü einer Zeile, die gesucht werden muss | `/einstellungen/geraete?kopplung=<id>` |
-| `chat_erwaehnung` | `chat_nachricht` | `/chat?kanal=<kanal>` (ohne Zeile `/chat`) | b | bleibt |
-| `speicher_kontingent` | `einsatz` | Einsatz (Standardmodul) | –: die App zeigt die Belegung nirgends | bleibt, Folgeaufgabe LLH-2459 |
-| `fuehrung_uebernommen` | `einsatz` | Einsatz (Standardmodul) | a: das Band „Übernahme bestätigen / Widersprechen“ steht auf jeder Seite des Einsatzes | bleibt |
-| `fuehrung_ungueltig` | `einsatz` | Einsatz (Standardmodul) | **c**: der Zusammenhang steht im Paneel „Führung“ | `/einsatzdaten?paneel=fuehrung` |
-| `fuehrung_angefragt` | `einsatz` | `/einsatzdaten` | **c**: „Übergeben / Ablehnen“ liegt im Paneel „Führung“ weit unten | `/einsatzdaten?paneel=fuehrung` |
-| `einsatz_neu`, `einsatz_aufnahme` | `einsatz` | Einsatz | Info | bleibt |
-| `aufbewahrung_ohne_frist` | `einsatz` | `/einstellungen/aufbewahrung` | a: Frist-Paneel oben | bleibt |
-| `adapter_eingriff`, `adapter_gestoert`, `adapter_wieder_ok` | `adapter` | `/admin/einstellungen/anbindungen/adapter/<id>` (`benachrichtigung::adapter`) | a | bleibt |
-| `unwetter` | – | wird nie gemeldet (erkennt der Browser selbst) | – | – |
+| Art (Titel)                                                     | Bezug                                      | Pfad heute                                                                         | Urteil                                                                                               | Pfad neu                               |
+| --------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `sofortmeldung`, `sofortmeldung_eskaliert`, `meldung` (Eingang) | `meldung`                                  | `/meldungen?meldung=<id>`                                                          | a: Karte hervorgehoben, „Bestätigen“ an der Karte                                                    | bleibt                                 |
+| `meldung` („In die Lage übernommen“)                            | `lage_uebernahme` (Kennung: Meldung)       | `/lagemeldungen`                                                                   | **c**: Zeile muss gesucht werden                                                                     | `/lagemeldungen?meldung=<id>`          |
+| `auftrag_ueberfaellig`, `auftrag_erteilt`, `auftrag_erledigt`   | `auftrag`                                  | `/auftraege?auftrag=<id>`                                                          | a: Auftrag geöffnet, Quittieren und Vollzug im Detail                                                | bleibt                                 |
+| `auftrag_quittiert`, `auftrag_abgelehnt`                        | `auftrag_empfaenger`                       | `/auftraege?auftrag=<auftrag>` (ohne Zeile `/auftraege`)                           | Info                                                                                                 | bleibt                                 |
+| `befehl`                                                        | `befehl`                                   | `/auftraege/befehle/<id>`                                                          | Info                                                                                                 | bleibt                                 |
+| `lagebericht`                                                   | `lagebericht`                              | `/lageberichte/<id>`                                                               | Info                                                                                                 | bleibt                                 |
+| `erinnerung_faellig`                                            | `erinnerung`                               | `/erinnerungen?erinnerung=<id>`                                                    | a: Karte hervorgehoben, „Erledigt“ an der Karte                                                      | bleibt                                 |
+| `abloesung_faellig`, `abloesung_vorwarnung`                     | `abloesung`                                | `/abloesung?schicht=<id>`                                                          | a: „Ablösung vollziehen“ an der Karte                                                                | bleibt                                 |
+| dieselben, laut Plan fällig; `plan_wechsel_faellig`             | `schichtplan_wechsel` (Kennung: Minute)    | `/abloesung?ansicht=plan&wechsel=<minute>`                                         | a: Wechsel-Leiste mit „Wechsel vollziehen“                                                           | bleibt                                 |
+| `abloesung_planung`                                             | `abloesung`                                | `/abloesung?schicht=<id>`                                                          | b: Schicht hervorgehoben, „Ablösung planen“ im Menü der Karte                                        | bleibt (Entscheidung 6)                |
+| `abloesung_abloeser`                                            | `abloeser_*` (Kennung: Schicht)            | `/abloesung?schicht=<id>`                                                          | Info                                                                                                 | bleibt                                 |
+| `lagebesprechung_vorher`, `lagebesprechung_faellig`             | `lagebesprechung`                          | `/lagebesprechung`                                                                 | a: Termin und „Lagebesprechung abschließen“ oben                                                     | bleibt                                 |
+| `nachforderung_status`                                          | `nachforderung_angefordert` … `_abgelehnt` | `/nachforderungen`                                                                 | **c**: Karte muss gesucht werden                                                                     | `/nachforderungen?nachforderung=<id>`  |
+| `nachforderung_ueberfaellig`                                    | `nachforderung`                            | `/nachforderungen`                                                                 | **c**                                                                                                | `/nachforderungen?nachforderung=<id>`  |
+| `gefahr`                                                        | `gefahrengebiet`                           | `/lagekarte?gefahrengebiet=<id>`                                                   | Info: Karte fliegt das Gebiet an                                                                     | bleibt                                 |
+| `sichtung_eins`, `vermisstenmeldung`                            | `person`                                   | `/personen/<id>`                                                                   | a: Handlungen im Kopf der Person                                                                     | bleibt                                 |
+| `rueckmeldung_ueberfaellig`                                     | `einheit`                                  | `/kraefteuebersicht?einheit=<id>`; Kräfteübersicht ausgeblendet: `/einheiten/<id>` | a (LLH-2274)                                                                                         | bleibt                                 |
+| `dienst_zu_lang`                                                | `einheit`                                  | `/einheiten/<id>`                                                                  | **c**: das Detail zeigt „Im Einsatz <Dauer>“, aber weder die Einstufung „zu lang“ noch eine Handlung | siehe Änderung 3                       |
+| `wieder_verfuegbar`                                             | `fahrzeug` / `einheit`                     | `/fahrzeuge?fahrzeug=<id>` / `/einheiten/<id>`                                     | Info                                                                                                 | bleibt                                 |
+| `kopplung_laeuft_ab`                                            | `geraet_kopplung`                          | `/einstellungen/geraete`                                                           | **c**: „Verlängern …“ im Menü einer Zeile, die gesucht werden muss                                   | `/einstellungen/geraete?kopplung=<id>` |
+| `chat_erwaehnung`                                               | `chat_nachricht`                           | `/chat?kanal=<kanal>` (ohne Zeile `/chat`)                                         | b                                                                                                    | bleibt                                 |
+| `speicher_kontingent`                                           | `einsatz`                                  | Einsatz (Standardmodul)                                                            | –: die App zeigt die Belegung nirgends                                                               | bleibt, Folgeaufgabe LLH-2459          |
+| `fuehrung_uebernommen`                                          | `einsatz`                                  | Einsatz (Standardmodul)                                                            | a: das Band „Übernahme bestätigen / Widersprechen“ steht auf jeder Seite des Einsatzes               | bleibt                                 |
+| `fuehrung_ungueltig`                                            | `einsatz`                                  | Einsatz (Standardmodul)                                                            | **c**: der Zusammenhang steht im Paneel „Führung“                                                    | `/einsatzdaten?paneel=fuehrung`        |
+| `fuehrung_angefragt`                                            | `einsatz`                                  | `/einsatzdaten`                                                                    | **c**: „Übergeben / Ablehnen“ liegt im Paneel „Führung“ weit unten                                   | `/einsatzdaten?paneel=fuehrung`        |
+| `einsatz_neu`, `einsatz_aufnahme`                               | `einsatz`                                  | Einsatz                                                                            | Info                                                                                                 | bleibt                                 |
+| `aufbewahrung_ohne_frist`                                       | `einsatz`                                  | `/einstellungen/aufbewahrung`                                                      | a: Frist-Paneel oben                                                                                 | bleibt                                 |
+| `adapter_eingriff`, `adapter_gestoert`, `adapter_wieder_ok`     | `adapter`                                  | `/admin/einstellungen/anbindungen/adapter/<id>` (`benachrichtigung::adapter`)      | a                                                                                                    | bleibt                                 |
+| `unwetter`                                                      | –                                          | wird nie gemeldet (erkennt der Browser selbst)                                     | –                                                                                                    | –                                      |
 
 ## Die sechs Änderungen
 
@@ -99,23 +104,41 @@ Stufe, klappt „Abgelehnt“ und „Ältere“ auf, hebt die Karte hervor, sons
 Seite rollt dann zum Paneel und räumt den Parameter (`usePaneelSprung`, schon genutzt vom
 `SpiegelBand`). Bei der ungültigen Übernahme gibt es keine Handlung in der App (der Server hat sie
 verworfen, die eigene Instanz führt weiter); das Paneel zeigt Verlauf und Bruchstelle, also den
-Zusammenhang, den der Alarm meint. Die Einsatzdaten sind nie ausgeblendet (`NICHT_AUSBLENDBAR`).
-Nur Server.
+Zusammenhang, den der Alarm meint. Die Einsatzdaten sind nie ausgeblendet (`NICHT_AUSBLENDBAR`),
+und beide Arten gehen nur an die Einsatzleitung, die das Paneel sieht und bedient. Nur Server.
+
+Bekannte Grenze: Das Paneel steht nur, solange der Einsatz eine Führungsakte hat
+(`einsatz.fuehrung`). Fehlt sie bei einem alten Eintrag des Verlaufs, bleibt der Sprung auf den
+Einsatzdaten oben stehen und der Parameter in der Adresse; das bleibt so.
 
 ### 3. Dienst zu lang: zur laufenden Schicht
 
 Die Handlung, die „Dienst zu lang“ auflöst, ist die Ablösung der Einheit. Der Server sucht deshalb
-die laufende Schicht der Einheit (`einsatz_abloesung`, `status = 'laufend'`; der eindeutige Index
-`idx_abloesung_laufend_je_einheit` lässt höchstens eine zu) und springt in dieser Reihenfolge:
+die Schicht, die für die Einheit gilt, und springt in dieser Reihenfolge:
 
-1. laufende Schicht da und Modul `abloesung` nicht ausgeblendet → `/abloesung?schicht=<schicht>`
-   (Karte hervorgehoben, „Ablösung vollziehen“ bzw. „Ablösung planen“ daran);
+1. Schicht da und Modul `abloesung` nicht ausgeblendet → `/abloesung?schicht=<schicht>` (Karte
+   hervorgehoben, „Ablösung vollziehen“ bzw. „Ablösung planen“ daran);
 2. sonst, Modul `kraefteuebersicht` nicht ausgeblendet → `/kraefteuebersicht?einheit=<id>` (der
-   Seitenblick zeigt die Dienstdauer mit „zu lang“; so springt auch die Alarmzeile);
+   Seitenblick zeigt die Dienstdauer mit „zu lang“ und trägt die Statushandlungen der Einheit; so
+   springt auch die Alarmzeile);
 3. sonst `/einheiten/<id>` wie heute.
 
-Die Abfrage liest nur Kennungen und den Status der Schicht; ihre Spalten stehen als Konstante neben
-der Abfrage und bekommen den Retain-Wächter wie `CHAT_NACHRICHT_SPALTEN`.
+**Welche Schicht gilt** (eigene Festlegung nach dem Gegenlesen): die laufende Schicht der Einheit
+selbst (`einsatz_abloesung`, `status = 'laufend'`, je Einheit höchstens eine,
+`idx_abloesung_laufend_je_einheit`), sonst die ihres nächsten Vorfahren mit laufender Schicht. Eine
+Untereinheit eines Verbands hat nie eine eigene Schicht, sie steht auf der Ablösungsseite an der
+Karte des Verbands; den Träger liefert `abloesung::repo::lesen::load_wirksamen_traeger_tx`. Im Pfad
+steht dann die Schicht des Trägers.
+
+**Ohne Schichtmodell ist Stufe 2 der Normalfall:** Eine Schicht entsteht beim Eintreffen nur, wenn
+Abschnitt oder Einsatz eine Vorgabe haben (`abloesung::repo::beginn`), „Dienst zu lang“ meldet sich
+aber überall nach dem Höchstdienst. In Einsätzen ohne Schichten führt jeder dieser Eingänge also in
+den Seitenblick. Erwogen und verworfen ist dafür die Ansicht „ohne Schicht“ der Ablösung
+(`?ansicht=ohne-schicht`, „Schicht beginnen“ je Einheit): Eine neue Schicht beendet den zu langen
+Dienst nicht, und die Ansicht kann die eine Einheit nicht hervorheben.
+
+Die Abfrage liest nur Kennungen, Gliederung und Status der Schicht; ihre Spalten stehen als
+Konstante neben der Abfrage und bekommen den Retain-Wächter wie `CHAT_NACHRICHT_SPALTEN`.
 
 ### 4. Kopplung läuft ab: „Verlängern …“ direkt
 
@@ -142,8 +165,13 @@ Neuer Sprung `?meldung=<id>` an den Lagemeldungen, gebaut über
 Kennung ist die der Meldung, weil der Bezug `lage_uebernahme` sie trägt und die Zeile sie als
 `meldung_id` führt:
 
-- Zeile da → Filter (Ort, Herkunft, Suche, Zeitraum) zurücksetzen, falls sie die Zeile verbergen,
-  zur Zeile rollen und sie hervorheben. „Als gesehen markieren“ steht an ihr, solange sie neu ist.
+- Zeile da → zur Zeile rollen und sie hervorheben. „Als gesehen markieren“ steht an ihr, solange
+  sie neu ist. Die Liste hat keine Seiten und kein Fenster; `Zeitachseneintrag` reicht `id`,
+  `data-*` und `className` durch, eine fertige Hervorhebung hat er nicht.
+- Filter (Ort, Herkunft, Suche, Zeitraum) stehen nur in der Adresse, und der Sprung des Servers
+  trägt allein `?meldung=`: nach „Öffnen“ verbirgt also kein Filter die Zeile. Nur eine von Hand
+  gebaute Adresse kann beides tragen; dann setzt der Sprung die Filter zurück, die die Zeile
+  verbergen (wie die Meldungen den Richtungsfilter).
 - Zeile nicht da (Übernahme zurückgenommen) → Hinweisleiste „Lagemeldung #<id> gibt es nicht
   (mehr)“.
 
@@ -153,20 +181,20 @@ Kennung ist die der Meldung, weil der Bezug `lage_uebernahme` sie trägt und die
 holen war. Er baut künftig je Bezug denselben Pfad wie der Server, soweit Art, Bezug und Kennung
 des Ereignisses reichen:
 
-| Bezug / Art | heute | neu |
-|---|---|---|
-| `auftrag` | `/auftraege` | `auftraegePfad(e, { auftrag })` |
-| `befehl` | `/auftraege?reiter=befehle` | `befehlDetailPfad` |
-| `lagebericht` | `/lageberichte` | `lageberichtDetailPfad` |
-| `gefahrengebiet` | `/lagekarte` | `lagekartePfad(e, { gefahrengebiet })` |
-| `person` | `/personen` | `personDetailPfad` |
-| `einheit` (außer Rückmeldung, Dienst zu lang) | `/einheiten` | `einheitDetailPfad` |
-| `fahrzeug` | `/fahrzeuge` | `fahrzeugePfad(e, { fahrzeug })` |
-| `nachforderung*` | `/nachforderungen` | `nachforderungenPfad(e, { nachforderung })` |
-| `lage_uebernahme` | `/lagemeldungen` | `lagemeldungenPfad(e, { meldung })` |
-| `geraet_kopplung` | `/einstellungen/geraete` | `einsatzEinstellungenPfad(e, 'geraete', { kopplung })` |
-| `fuehrung_angefragt`, `fuehrung_ungueltig` | Einsatz | `einsatzdatenPfad(e, { paneel: 'fuehrung' })` |
-| `dienst_zu_lang` | `/einheiten` | `kraefteuebersichtPfad(e, { einheit })` |
+| Bezug / Art                                   | heute                       | neu                                                    |
+| --------------------------------------------- | --------------------------- | ------------------------------------------------------ |
+| `auftrag`                                     | `/auftraege`                | `auftraegePfad(e, { auftrag })`                        |
+| `befehl`                                      | `/auftraege?reiter=befehle` | `befehlDetailPfad`                                     |
+| `lagebericht`                                 | `/lageberichte`             | `lageberichtDetailPfad`                                |
+| `gefahrengebiet`                              | `/lagekarte`                | `lagekartePfad(e, { gefahrengebiet })`                 |
+| `person`                                      | `/personen`                 | `personDetailPfad`                                     |
+| `einheit` (außer Rückmeldung, Dienst zu lang) | `/einheiten`                | `einheitDetailPfad`                                    |
+| `fahrzeug`                                    | `/fahrzeuge`                | `fahrzeugePfad(e, { fahrzeug })`                       |
+| `nachforderung*`                              | `/nachforderungen`          | `nachforderungenPfad(e, { nachforderung })`            |
+| `lage_uebernahme`                             | `/lagemeldungen`            | `lagemeldungenPfad(e, { meldung })`                    |
+| `geraet_kopplung`                             | `/einstellungen/geraete`    | `einsatzEinstellungenPfad(e, 'geraete', { kopplung })` |
+| `fuehrung_angefragt`, `fuehrung_ungueltig`    | Einsatz                     | `einsatzdatenPfad(e, { paneel: 'fuehrung' })`          |
+| `dienst_zu_lang`                              | `/einheiten`                | `kraefteuebersichtPfad(e, { einheit })`                |
 
 Drei Abweichungen bleiben, weil dem Ereignis die Kennung fehlt: `auftrag_empfaenger` (Auftrag
 unbekannt → `/auftraege`), `chat_nachricht` (Kanal unbekannt → `/chat`) und `dienst_zu_lang` (Schicht
@@ -182,9 +210,27 @@ Ziel der Reihe; die Einzelfunktion `rueckmeldung_pfad` aus LLH-2274 geht in eine
 auf, der die ausgeblendeten Module je Aufruf einmal lädt. Alle anderen Sprünge bleiben im Modul des
 Bezugs oder zielen auf Einsatzdaten bzw. Einstellungen, die nicht ausblendbar sind.
 
+Bei „Dienst zu lang“ hängt schon der Empfängerkreis an der Ablösung (`ModulLeser("abloesung")`). Ist
+sie beim Melden ausgeblendet, erreicht der Eingang nur System-Admins der Org; die Stufen 2 und 3
+„wegen ausgeblendet“ treffen also Admins und Eingänge von vor dem Ausblenden. Der häufige Grund für
+Stufe 2 ist die fehlende Schicht.
+
 Nicht geprüft wird wie in LLH-2274 der Zugriff der einzelnen Person auf das Zielmodul (Freigabe je
 Rolle): `text::bilden_*` kennt die lesende Person nicht. Fehlt er, landet sie in der Modul-Sperre
 des Rahmens, die den Grund nennt.
+
+## Bewusst belassen
+
+- **Keine ablösende Einheit geplant:** Sprung auf die hervorgehobene Schicht; „Ablösung planen“
+  liegt im Menü der Karte (Entscheidung 6 der Scope-Map).
+- **Viel Speicher belegt:** Sprung in den Einsatz. Die App zeigt die Belegung nirgends und bietet
+  keinen Ort zum Aufräumen; den schafft LLH-2459.
+- **Sammel-Sprung des Eingangsbands** bei mehreren Eingängen desselben Ziels: bleibt auf der
+  Modulseite. Er ist ein eigenes Bedienelement mit eigenen Zielen und Knopftexten und überschneidet
+  sich mit der Alarmzeile (LLH-2428) und den Bändern (LLH-2433); ihn schärft LLH-2462. Der
+  einzelne Eingang im Band, in der Alarmzone und im Verlauf springt geschärft.
+- **Rückfall im Service Worker** (`alarm-sw.js`, wenn der Text nicht zu holen ist): Einsatz bzw.
+  Anbindungen; er hat keinen Zugriff auf die Builder.
 
 ## Ansätze
 
@@ -208,43 +254,49 @@ Für die Einzelpunkte verworfen (Entscheidungen der Scope-Map):
   vorbelegte Formular ausdrücklich als Ziel.
 - „In die Lage übernommen“ belassen: „Alle als gesehen markieren“ steht zwar oben, nimmt aber auch
   Zeilen mit, die niemand gelesen hat.
-- „Keine ablösende Einheit geplant“ mit direkt geöffnetem Planen-Dialog: belassen, der Sprung trifft
-  die Karte, das Menü liegt an ihr.
+- „Keine ablösende Einheit geplant“ mit direkt geöffnetem Planen-Dialog: der Sprung trifft die
+  Karte, das Menü liegt an ihr.
 - Rückfall mit Modulprüfung im Client (`useSprungSperre` am Aufrufer): verworfen, der Rückfall ist
   der Ausnahmefall ohne Netz oder mit Serverfehler; die Modul-Sperre des Rahmens fängt den Rest.
-  Der Rückfall im Service Worker (`alarm-sw.js`, Einsatz bzw. Anbindungen) bleibt ebenfalls: er hat
-  keinen Zugriff auf die Builder.
 
 ## Tests
 
 Je Abweichung der Tabelle ein Test, der den Pfad am gelesenen Eingang prüft (nicht nur an
 `text::pfad`):
 
-| Änderung | Test |
-|---|---|
-| Nachforderung Status | bestehende Asserts in `tests/benachrichtigung_nachforderung.rs` (`nachforderung_eingetroffen_…`, `absetzen_meldet_s4`) und `src/benachrichtigung/tests.rs` (`nachforderung_titel_…`) auf `?nachforderung=` |
-| Nachforderung überfällig | neuer Assert am Test der Überfälligkeit (`tests/benachrichtigung_stille_grenzen.rs` oder dort, wo sie heute gemeldet wird) |
-| Lage-Übernahme | `tests/benachrichtigung_meldung.rs`, `uebernahme_in_die_lage_erreicht_s2_und_einsatzleitung` auf `?meldung=` |
-| Kopplung | `tests/benachrichtigung_stille_grenzen.rs`, `kopplung_laeuft_ab_einmal_je_ablaufzeit` auf `?kopplung=` |
-| Führung angefragt | `tests/instanz_vor_ort.rs`, `eine_neue_anfrage_nach_der_ablehnung_…` auf `?paneel=fuehrung` |
-| Ungültige Übernahme | neuer Assert an einem Test, der den Alarm auslöst (`tests/instanz_fuehrung.rs` oder `instanz_vor_ort.rs`) |
-| Dienst zu lang | neu: mit laufender Schicht → Ablösung; ohne Schicht → Seitenblick; Ablösung ausgeblendet → Seitenblick; beide ausgeblendet → Einheit (Modul ausblenden wie in `tests/benachrichtigung_rueckmeldung.rs` über `einsatz_modul_override`) |
-| Rückmeldung | bestehende zwei Tests bleiben grün (gemeinsamer Helfer) |
-| `text::pfad` | `pfade_folgen_den_deeplinks` nennt die neuen Formen ausdrücklich; Retain-Wächter für die Spalten der Schicht-Abfrage |
-| `ersatzPfad` | Vitest: eine erschöpfende Tabelle `Record<BenachrichtigungBezugTyp, string>` plus die Art-Sonderfälle; der bestehende Fall „Auftrag → `/auftraege`“ wird zu `?auftrag=` |
-| Builder | `deeplinks.test.ts` für `lagemeldungenPfad({ meldung })` und `einsatzEinstellungenPfad(…, { kopplung })` |
-| Geräteliste | Vitest: `?kopplung=` öffnet „Verlängern“ für das Gerät; beendete Kopplung ohne Dialog; unbekannte Kennung zeigt die Hinweisleiste; Parameter geräumt |
-| Lagemeldungen | Vitest: `?meldung=` hebt die Zeile hervor und setzt verbergende Filter zurück; unbekannte Kennung zeigt die Hinweisleiste |
+| Änderung                 | Test                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nachforderung Status     | bestehende Asserts in `tests/benachrichtigung_nachforderung.rs` (`nachforderung_eingetroffen_…`, `absetzen_meldet_s4`) und `src/benachrichtigung/tests.rs` (`nachforderung_titel_…`) auf `?nachforderung=`                                                                                            |
+| Nachforderung überfällig | neuer Assert am Test der Überfälligkeit (`tests/benachrichtigung_stille_grenzen.rs` oder dort, wo sie heute gemeldet wird)                                                                                                                                                                            |
+| Lage-Übernahme           | `tests/benachrichtigung_meldung.rs`, `uebernahme_in_die_lage_erreicht_s2_und_einsatzleitung` auf `?meldung=`                                                                                                                                                                                          |
+| Kopplung                 | `tests/benachrichtigung_stille_grenzen.rs`, `kopplung_laeuft_ab_einmal_je_ablaufzeit` auf `?kopplung=`                                                                                                                                                                                                |
+| Führung angefragt        | `tests/instanz_vor_ort.rs`, `eine_neue_anfrage_nach_der_ablehnung_…` auf `?paneel=fuehrung`                                                                                                                                                                                                           |
+| Ungültige Übernahme      | neuer Assert an einem Test, der den Alarm auslöst (`tests/instanz_fuehrung.rs` oder `instanz_vor_ort.rs`)                                                                                                                                                                                             |
+| Dienst zu lang           | neu: mit laufender Schicht → Ablösung; Untereinheit eines Verbands mit Schicht → Schicht des Verbands; ohne Schicht → Seitenblick; Ablösung ausgeblendet → Seitenblick; beide ausgeblendet → Einheit (Modul ausblenden wie in `tests/benachrichtigung_rueckmeldung.rs` über `einsatz_modul_override`) |
+| Rückmeldung              | bestehende zwei Tests bleiben grün (gemeinsamer Helfer)                                                                                                                                                                                                                                               |
+| `text::pfad`             | `pfade_folgen_den_deeplinks` nennt die neuen Formen ausdrücklich; Retain-Wächter für die Spalten der Schicht-Abfrage                                                                                                                                                                                  |
+| `ersatzPfad`             | Vitest: eine erschöpfende Tabelle `Record<BenachrichtigungBezugTyp, string>` plus die Art-Sonderfälle; der bestehende Fall „Auftrag → `/auftraege`“ wird zu `?auftrag=`                                                                                                                               |
+| Builder                  | `deeplinks.test.ts` für `lagemeldungenPfad({ meldung })` und `einsatzEinstellungenPfad(…, { kopplung })`                                                                                                                                                                                              |
+| Geräteliste              | Vitest: `?kopplung=` öffnet „Verlängern“ für das Gerät; beendete Kopplung ohne Dialog; unbekannte Kennung zeigt die Hinweisleiste; Parameter geräumt                                                                                                                                                  |
+| Lagemeldungen            | Vitest: `?meldung=` hebt die Zeile hervor; mit verbergendem Filter in derselben Adresse (`?meldung=3&ort=mit`) setzt der Sprung ihn zurück; unbekannte Kennung zeigt die Hinweisleiste                                                                                                                |
 
 Kein neuer e2e-Fall: die Pfade hält der Server-Test am gelesenen Eingang fest, die Seiten ihre
 Vitest-Fälle; die Form der Parameter sichert `pfade_folgen_den_deeplinks` gegen die Builder.
 
 ## Mitänderungen
 
+- **Neue ADR** (`docs/architektur/entscheidungen/`, Mitänderungsregel der Architekturdoku für eine
+  Entscheidung auf Route `entwurf`): „Das Sprungziel eines Hinweises bildet der Server beim Lesen“.
+  `gilt_fuer`: `src/benachrichtigung/text.rs`, `src/benachrichtigung/adapter.rs`,
+  `frontend/src/alarm/benachrichtigungKatalog.ts`. Regeln: Den Pfad eines Eingangs bildet nur
+  `benachrichtigung::text` bzw. `benachrichtigung::adapter`; er entspricht einem Builder aus
+  `routing/deeplinks.ts` und folgt „Ein Hinweis trägt seinen Ausweg“; ein Sprung über das Modul des
+  Bezugs hinaus prüft ausgeblendete Module und hat ein Ziel im Modul des Bezugs als letzte Stufe;
+  der Rückfall im Client folgt dem Server, soweit die Kennung reicht; kein Bezugstyp nur für ein
+  Sprungziel. Herleitung: dieses Dokument. Nummer und Prüfblock nach `docs/architektur/AGENTS.md`.
 - `src/AGENTS.md`, „Benachrichtigungen“: am Satz „ein neuer Bezug [braucht] sein Modul und seinen
-  Pfad“ ergänzen, dass der Pfad der Regel „Ein Hinweis trägt seinen Ausweg“ folgt, ein Sprung über
-  das Modul des Bezugs hinaus ausgeblendete Module über den Helfer prüft und die Tabelle in diesem
-  Dokument steht.
+  Pfad“ ein Verweis auf die ADR und die Tabelle in diesem Dokument (die Regel steht einmal, in der
+  ADR).
 - `frontend/AGENTS.md`, „Deeplink-Muster“: `?kopplung=` (Auftrag an der Geräteliste) und `?meldung=`
   an den Lagemeldungen in der Liste der Parameter.
 - `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`: an F2 ein Verweis auf
@@ -252,7 +304,8 @@ Vitest-Fälle; die Form der Parameter sichert `pfade_folgen_den_deeplinks` gegen
 - Anwenderdoku (Mitänderungsregel, Punkt 1), je ein Satz zum Sprung: `geraete-koppeln.md`
   („Kopplung läuft ab“), `nachforderung.md` („Nachforderung überfällig“), `meldungen.md` und
   `lagemeldungen.md` („In die Lage übernommen“), `abloesung.md` und `meldebild.md` („Dienst zu
-  lang“), `instanzkopplung.md` („Ungültige Übernahme der Führung“). Bilder nur neu, wenn die
+  lang“: mit Schicht zur Schicht, sonst in den Seitenblick), `instanzkopplung.md` („Ungültige
+  Übernahme der Führung“). Bilder nur neu, wenn die
   Bilder-Spec eines Kapitels eine geänderte Ansicht zeigt (die Hervorhebung erscheint nur nach
   einem Sprung).
 
@@ -262,7 +315,7 @@ Vitest-Fälle; die Form der Parameter sichert `pfade_folgen_den_deeplinks` gegen
   Tests wie oben.
 - Frontend: `routing/deeplinks.ts`, `routing/rollGedaechtnis.ts`, `alarm/benachrichtigungKatalog.ts`,
   `pages/einstellungen/EinsatzGeraete.tsx`, `pages/LagemeldungenPage.tsx`, Tests wie oben.
-- Regeln und Doku wie unter „Mitänderungen“.
+- ADR, Regeln und Doku wie unter „Mitänderungen“.
 - Keine Migration, kein neuer Wire-Typ, keine neue Route der API.
 
 ## Dem Bauenden überlassen
