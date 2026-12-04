@@ -331,5 +331,5 @@ sqlx (SQLite).
 - [x] **Step 3: Anwenderdoku** nach `docs/anwender/AGENTS.md` (Kapitelform); Bilder nur neu, wenn
   eine gezeigte Ansicht sich ändert.
 - [x] **Step 4: Bestandsaufnahme** im Design-Doc von LLH-2274 nachführen.
-- [ ] **Step 5: Wächter** – `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf.
+- [x] **Step 5: Wächter** – `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf.
 - [x] **Step 6: Commit** `docs: Regel, ADR und Handbuch für ?nur= der Alarmzeile (LLH-2428)`
