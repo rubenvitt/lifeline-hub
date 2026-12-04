@@ -390,7 +390,8 @@ Bei Einheiten steht die Einstufung zusätzlich in der Zeile „Was brennt“ als
 zu kurz: …“ in Gelb (Kapitel [Überblick](ueberblick.md)); aufgelöste Einheiten nicht. Wird die
 laufende Dienststrecke einer Einheit länger als der Höchstdienst, bekommen alle, die das Modul
 Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einheit; erst eine neue
-Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Ruhe zu kurz“
+Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Öffnen“ führt
+zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit in dieser Übersicht. „Ruhe zu kurz“
 bringt keinen Eingang, nur den Eintrag in „Was brennt“.
 
 ### Rechte

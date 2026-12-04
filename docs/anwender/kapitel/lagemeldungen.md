@@ -129,6 +129,9 @@ Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
   bleibt in der Lage, auch wenn ihre Art geändert wird.
 - Die Meldung selbst bleibt im Modul „Meldungen“ und wird dort weiter bearbeitet.
 - Die erste Übernahme steht im Einsatztagebuch als „Meldung #… in die Lage übernommen“.
+- Der Hinweis „In die Lage übernommen“ (Kapitel [Meldungen](meldungen.md)) führt mit „Öffnen“
+  zur Zeile der Meldung; sie ist hervorgehoben. Ein Filter, der die Zeile verbirgt, wird dabei
+  zurückgesetzt.
 
 ### Ereigniszeit und Übernahme
 

@@ -81,7 +81,8 @@ Für die Einsatzleitung:
 Am Gerät steht die Restzeit der Kopplung in der Kopfzeile („Kopplung noch 5 h“); in der letzten
 Stunde davor zählt sie in Minuten und ist hervorgehoben. Zu Beginn dieser Stunde bekommt die
 Einsatzleitung den Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung; „Öffnen“ führt in diese
-Liste (Hintergrund, „Fristen“).
+Liste zum Gerät und öffnet „Verlängern“. Ist die Kopplung inzwischen beendet, ist nur ihre Zeile
+hervorgehoben (Hintergrund, „Fristen“).
 
 ### Neuen Code ausstellen
 

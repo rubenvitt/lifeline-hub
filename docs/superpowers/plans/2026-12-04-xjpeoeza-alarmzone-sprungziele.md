@@ -231,7 +231,7 @@ ueber_einheit_id, name, aufgeloest_at}`.
 einheit?; kopplung?: number })` → `…/einstellungen/geraete?kopplung=<id>`. Aufgaben 4 und 5
   lesen genau diese Parameter.
 
-- [ ] **Step 1: Rote Tests schreiben**
+- [x] **Step 1: Rote Tests schreiben**
 
   `deeplinks.test.ts`:
 
@@ -278,12 +278,12 @@ einheit?; kopplung?: number })` → `…/einstellungen/geraete?kopplung=<id>`. A
   Erwartungen angepasst: Lage-Übernahme → `…/lagemeldungen?meldung=7`, Auftrag →
   `…/auftraege?auftrag=3`.
 
-- [ ] **Step 2: Rot bestätigen**
+- [x] **Step 2: Rot bestätigen**
 
   Run (in `frontend/`): `mise exec -- pnpm vitest run src/routing/deeplinks.test.ts src/alarm/benachrichtigungKatalog.test.ts`
   Expected: FAIL (Typfehler an `meldung`/`kopplung` bzw. alte Pfade).
 
-- [ ] **Step 3: Builder erweitern, `ersatzPfad` umbauen**
+- [x] **Step 3: Builder erweitern, `ersatzPfad` umbauen**
 
   `ersatzPfad` behält seine vier Vorab-Regeln (Adapter, kein Einsatz, Aufbewahrung, Org-Art) und
   entscheidet danach: erst die Art-Sonderfälle (Führung, Rückmeldung, Dienst zu lang), dann ein
@@ -292,13 +292,13 @@ einheit?; kopplung?: number })` → `…/einstellungen/geraete?kopplung=<id>`. A
   unverändert. Der Doc-Kommentar von `ersatzPfad` nennt die drei bleibenden Abweichungen
   (`auftrag_empfaenger`, `chat_nachricht`, Schicht bei `dienst_zu_lang`) und die ADR.
 
-- [ ] **Step 4: Grün bestätigen**
+- [x] **Step 4: Grün bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/routing src/alarm`
   Run: `mise exec -- pnpm tsc -b --noEmit` (bzw. das Typprüf-Skript aus `frontend/package.json`)
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `feat(alarm): Rückfall ohne gelesenen Text folgt dem Server-Pfad (LLH-2429)`
 
@@ -317,7 +317,7 @@ einheit?; kopplung?: number })` → `…/einstellungen/geraete?kopplung=<id>`. A
   aus `routing/useQueryParamSelektion.ts`; `DeeplinkHinweis` (`lage`, `sache`); `HERVORGEHOBEN` aus
   `components/Datensicht.tsx`; `istBeendet(k)`, `darfKoppeln`, `setVerlaengernFuer`.
 
-- [ ] **Step 1: Rote Tests schreiben**
+- [x] **Step 1: Rote Tests schreiben**
 
   Neuer `describe('Sprung auf eine Kopplung (LLH-2429)')` mit dem Gerüst der Datei
   (`stelleBereit`, `rendern(route)`); eine aktive Kopplung id 5 „UHS Nord · Tablet 1“ und eine
@@ -334,12 +334,12 @@ einheit?; kopplung?: number })` → `…/einstellungen/geraete?kopplung=<id>`. A
     und ein in die Route gehängter Ort-Leser (`useLocation().search`, Muster der Nachbartests mit
     Adresse) zeigt kein `kopplung`.
 
-- [ ] **Step 2: Rot bestätigen**
+- [x] **Step 2: Rot bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/pages/einstellungen/EinsatzGeraete.test.tsx -t 'Sprung auf eine Kopplung'`
   Expected: FAIL (kein Dialog, kein Hinweis).
 
-- [ ] **Step 3: Auftrag einbauen**
+- [x] **Step 3: Auftrag einbauen**
 
   In `EinsatzGeraete` vor den frühen Rückgaben: `const [hervorgehobenId, setHervorgehobenId] =
 useState<number | null>(null)` und
@@ -364,12 +364,12 @@ sache="Kopplung" />` steht über der Liste im Paneel „Gekoppelte Geräte“. `
   `[data-lfh='geraet-eintrag'].zeile-hervorgehoben` anfügen, Kommentar ergänzen. Der Kommentar im
   Dateikopf nennt `?kopplung=<id>` neben `?einheit=<id>`.
 
-- [ ] **Step 4: Grün bestätigen**
+- [x] **Step 4: Grün bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/pages/einstellungen src/routing/rollGedaechtnis.guard.test.ts src/components/DeeplinkHinweis.guard.test.ts`
   Expected: PASS (der Wächter verlangt `kopplung` in `ZIEL_PARAMETER`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `feat(geraete): „Kopplung läuft ab“ öffnet „Verlängern“ am Gerät (LLH-2429)`
 

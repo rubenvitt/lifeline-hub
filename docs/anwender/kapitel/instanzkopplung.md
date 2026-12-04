@@ -364,7 +364,8 @@ eingelöst hat. Keine gibt still ab:
 - Eine Notübernahme braucht immer einen Beweis, die Unterschrift eines Admins oder den Code der
   anderen Installation. Die übernehmende Installation führt sofort. Die andere schreibt weiter,
   bis ihre Einsatzleitung „Übernahme bestätigen“ oder „Widersprechen“ wählt. Ohne gültigen Beweis
-  führt sie weiter und meldet „Ungültige Übernahme der Führung“.
+  führt sie weiter und meldet „Ungültige Übernahme der Führung“; „Öffnen“ führt zum Paneel
+  „Führung“ auf „Einsatzdaten“.
 - Widerspricht sie, gibt die übernehmende Installation die Führung zurück und meldet ihrer
   Einsatzleitung ebenfalls „Ungültige Übernahme der Führung“; an der Kopplung steht „… hat der
   Notübernahme widersprochen“.
