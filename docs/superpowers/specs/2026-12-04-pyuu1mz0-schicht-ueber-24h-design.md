@@ -77,8 +77,13 @@ Spiegel `SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN` in `frontend/src/api/eingabegren
   5-Minuten-Raster. Das ist dieselbe Grenze wie der Rhythmus des Schichtmodells, der in dieselbe
   Zerlegung läuft, und hält die Rechnung im darstellbaren Bereich. Ein einzelner Block bleibt ohne
   Obergrenze (Jahresbereich 2000 bis 2100 der Zeitpunkte).
-- Keine Migration, kein neues Wire-Feld. Kommentare und OpenAPI-Texte „10 min bis 24 h“ nachziehen,
-  Typ-Codegen laufen lassen.
+- Kein neues Wire-Feld. Kommentare und OpenAPI-Texte „10 min bis 24 h“ nachziehen, Typ-Codegen
+  laufen lassen.
+- **Nachtrag aus der Umsetzung (04.12.2026):** „Keine Migration“ stimmte nicht. Die Schichtlänge
+  eines Postens der Planung trägt in der Datenbank ein CHECK bis 1440 min (Migration 0296); der
+  Server hätte 48 h angenommen und die Datenbank abgelehnt. Migration 0423 hebt die Regel auf
+  10 080 min, als Spaltentausch ohne Tabellenumbau. Die Blöcke selbst hatten nie eine Obergrenze in
+  der Datenbank.
 
 ### Oberfläche: nachfragen
 
