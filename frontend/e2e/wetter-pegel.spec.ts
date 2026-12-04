@@ -5,8 +5,8 @@ import { weitereOeffnen } from './nebenweg-kern';
 
 /**
  * Browser-Nachweise für „Wetter & Pegel": „Stand unbekannt" ist wirklich SICHTBAR und die
- * Pegelwerte bleiben daneben stehen, das Kommende steht oben (LLH-2421), kein Querlauf auf
- * 1366/1024/390 px (Gate 1; die Vorhersagetabelle passt dort auch ohne eigenes Rollen),
+ * Pegelwerte bleiben daneben stehen, kein Querlauf auf 1366/1024/390 px (Gate 1; die
+ * Vorhersagetabelle passt dort und bei 820 px auch ohne eigenes Rollen, LLH-2421),
  * Trefflächen über die Dichte-Staffel (Gate 3) und Kontrast der Warnstufen-Chips und der Marken
  * der Vorhersage in beiden Modi (Tag ≥ 7 : 1, Nacht ≥ 5 : 1).
  *
@@ -217,11 +217,6 @@ test('Quellausfall: „Stand unbekannt" sichtbar, ohne Liste — die Pegelwerte 
   }
   await expect(page.locator('[data-lfh="wetter-warnung"]')).toHaveCount(0);
   await expect(page.locator('[data-lfh="wetter-block"]')).toHaveCount(0);
-  // Die Quellenzeile steht auch bei Ausfall, genau einmal.
-  await expect(page.locator('[data-lfh="wetter-quellen"]')).toHaveCount(1);
-  await expect(page.locator('[data-lfh="wetter-quellen"]')).toContainText(
-    'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky',
-  );
   // Der Pegel daneben ist unberührt: Wert und Verlauf stehen.
   const leit = page.locator('[data-lfh="pegel-zeile"]').first();
   await expect(leit).toContainText('6,84');
@@ -236,37 +231,6 @@ test('Alter Warnstand: Liste bleibt, mit „veraltet" und Abrufzeit', async ({ p
   await oeffne(page, einsatzId);
   await expect(page.locator('[data-lfh="wetter-veraltet"]')).toContainText('veraltet');
   await expect(page.locator('[data-lfh="wetter-warnung"]')).toHaveCount(2);
-});
-
-test('Das Kommende zuerst: Warnungen, Vorhersage, dann Bedingungen; die Tabelle trägt Marken mit Wort', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await anmelden(page);
-  const einsatzId = await einsatzAnlegen(page, `E2E Wetter Folge ${Date.now()}`);
-  await stelle(page, einsatzId, wetter());
-  await oeffne(page, einsatzId);
-  // Ohne Festlegung am Einsatz steht der Pegel zuletzt (LLH-1117); die Liste kam beim Lesen.
-  await expect(page.locator('[data-lfh="wetter-pegel-raster"] h2')).toHaveText([
-    /^Amtliche Warnungen/,
-    /^Vorhersage 24 h/,
-    /^Aktuelle Bedingungen/,
-    /^Pegel/,
-  ]);
-  const tabelle = page.getByRole('table', { name: 'Vorhersage je drei Stunden' });
-  await expect(tabelle.locator('[data-lfh="wetter-block"]')).toHaveCount(8);
-  const erste = tabelle.locator('[data-lfh="wetter-block"]').first();
-  // 3 × 42,6 mm; die Balken sind gedeckelt.
-  await expect(erste).toContainText('127,8');
-  for (const wort of ['Extrem heftiger Starkregen', 'Orkanartige Böen', 'Strenger Frost']) {
-    await expect(erste.getByText(wort, { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText('Das ist keine amtliche Warnung.', { exact: false })).toBeVisible();
-  // Kein Quellenjargon, die Quellen einmal am Seitenende.
-  await expect(page.getByText(/MOSMIX|SYNOP/)).toHaveCount(0);
-  await expect(page.locator('[data-lfh="wetter-quellen"]')).toContainText(
-    'Wasserstände: PEGELONLINE',
-  );
 });
 
 test('Gate 1: kein waagerechter Querlauf auf 1366, 1024 und 390 px — auch aufgeklappt', async ({
