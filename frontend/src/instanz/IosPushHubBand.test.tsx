@@ -50,9 +50,9 @@ describe('IosPushHubBand (LLH-2074)', () => {
   });
 
   // LLH-2433 („Ein Hinweis trägt seinen Ausweg“): der andere Weg ist ein Sprung, kein Satz.
-  it('führt mit einem Klick zu den Erreichbarkeiten im Kommunikationsplan', () => {
+  it('führt mit einem Klick in den Kommunikationsplan', () => {
     renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />);
-    expect(screen.getByRole('link', { name: /Erreichbarkeiten/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Kommunikationsplan/ })).toHaveAttribute(
       'href',
       '/einsaetze/7/fernmeldewesen/kommunikationsplan',
     );
@@ -63,9 +63,9 @@ describe('IosPushHubBand (LLH-2074)', () => {
     renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />, {
       client: mitFreigaben({ fernmeldewesen: { sichtbar: true, zugriff: false } }),
     });
-    expect(screen.queryByRole('link', { name: /Erreichbarkeiten/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Kommunikationsplan/ })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Erreichbarkeiten (Keine Berechtigung)' }),
+      screen.getByRole('button', { name: 'Kommunikationsplan (Keine Berechtigung)' }),
     ).toBeDisabled();
   });
 

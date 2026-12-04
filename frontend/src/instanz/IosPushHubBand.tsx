@@ -18,8 +18,9 @@ import { iosPushHubBandText, iosPushHubBandTitel } from './instanzText';
  *
  * Der Ausweg (LLH-2433, `frontend/AGENTS.md`, Bedien-Leitlinie, „Ein Hinweis trägt seinen
  * Ausweg“): die Sperre hebt nur der Betreiber am Relais auf, in der App bleibt, Wichtiges auf
- * anderem Weg abzusichern. Dorthin führt der Sprung „Erreichbarkeiten“ in den Kommunikationsplan;
- * ohne Zugriff auf das Fernmeldewesen steht er gesperrt mit Grund da.
+ * anderem Weg abzusichern. Dorthin führt der Sprung „Kommunikationsplan“, der sein Ziel beim Namen
+ * nennt (das Wort für die Rufwege dort sperrt `components/erreichbarkeit.guard.test.ts`); ohne
+ * Zugriff auf das Fernmeldewesen steht er gesperrt mit Grund da.
  */
 export default function IosPushHubBand({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { benutzer } = useAuth();
@@ -44,7 +45,7 @@ export default function IosPushHubBand({ einsatz }: { einsatz: EinsatzAnzeige })
               to={kommunikationsplanPfad(einsatz.id)}
               gesperrt={sprungSperre('fernmeldewesen')}
             >
-              Erreichbarkeiten
+              Kommunikationsplan
             </SprungKnopf>
           }
         />

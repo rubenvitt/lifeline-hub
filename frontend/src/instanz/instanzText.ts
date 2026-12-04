@@ -175,7 +175,7 @@ export function iosPushHubBandTitel(hubName: string): string {
 
 /** Text dazu: seit wann, was nicht ankommt, was bleibt und wer die Sperre aufhebt; `seit` ist
  *  schon in der Anzeigezone formatiert. Den anderen Weg nennt kein Satz: dorthin führt der Sprung
- *  „Erreichbarkeiten“ am Band (LLH-2433). */
+ *  „Kommunikationsplan“ am Band (LLH-2433). */
 export function iosPushHubBandText(seit: string): string {
   return (
     `Das Push-Relais sperrt den Hub seit ${seit}. Alarme erreichen iPhones von Hub-Konten nicht; ` +
