@@ -411,5 +411,7 @@ export default function SchichtplanAnsicht({
     },
   };
 
-  return <SchichtplanEditor adapter={adapter} />;
+  // Je Einsatz ein eigener Editor: Dialoge und eine offene Rückfrage (LLH-2424) gehören zum Plan,
+  // an dem sie entstanden sind (`frontend/AGENTS.md`, „Drei Sorten Grenze“).
+  return <SchichtplanEditor key={einsatzId} adapter={adapter} />;
 }

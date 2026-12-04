@@ -282,7 +282,8 @@ export default function SchichtplanEditor<P>({
   const zeitraumText = (von: number, bis: number) => blockZeitraum(von, bis, konventionen);
   // Über 24 h (LLH-2424, `frontend/AGENTS.md`, „Drei Sorten Grenze“): ein Zug mit einer solchen
   // Dauer wird nicht gesendet, sondern steht als Rückfrage über dem Raster. Ein weiterer Zug, ein
-  // Dialog und der Wechsel auf einen anderen Reiter räumen sie.
+  // Dialog und der Wechsel auf einen anderen Reiter räumen sie; ein anderer Plan hängt den Editor
+  // neu ein (`key` in den Hüllen).
   const [zugFrage, setZugFrage] = useState<ZugFrage | null>(null);
   if (zugFrage != null && adapter.alternative != null) setZugFrage(null);
   const offeneFrage =
@@ -290,6 +291,9 @@ export default function SchichtplanEditor<P>({
     (zugFrage.blockId == null || blockVon(zugFrage.blockId)?.version === zugFrage.version)
       ? zugFrage
       : null;
+  // Gilt die Rückfrage nicht mehr (Block weg oder inzwischen geändert), fällt sie ganz: sonst
+  // käme sie zurück, sobald ein neuer Block dieselbe Kennung und Version trägt.
+  if (zugFrage != null && offeneFrage == null) setZugFrage(null);
   /** Sendet den Zug oder stellt ihn als Rückfrage zurück, wenn seine Dauer ungewöhnlich ist. */
   const zugMitRueckfrage = (
     stand: ZugStand,
