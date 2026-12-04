@@ -6,6 +6,12 @@ Mockup vorher/nachher: `docs/design/2026-12-04-wetter-pegel/entwurf.html`
 (veröffentlicht: https://claude.ai/artifact/HzJz4JXcovZyT8Z1B8vutm). Bild „vorher“:
 `docs/design/2026-12-04-wetter-pegel/vorher/wetter-pegel.dunkel.png`.
 
+## Freigabe
+
+Ruben hat den Entwurf am 04.12.2026 in Zunder freigegeben und alle zwölf vorgelegten
+Entscheidungen bestätigt (unten 10–19 sowie Warnzeitraum im Unwetter-Hinweis und Umschalter bei
+reiner Überschrift).
+
 ## Abstimmung
 
 Ruben hat den Lösungsweg am 04.12.2026 in Zunder gewählt: **Reihenfolge A „Kommendes zuerst“**,
