@@ -228,6 +228,13 @@ Reiter, im Einsatz der Knopf „Helfer“ der Werkzeugzeile (Adapterfeld `altern
 ist der Helfer, nicht der Plan. Die Werkzeugzeile trägt Spanne, „Block anlegen“ und „Mehr“
 (LLH-2418, A2): „Blöcke erzeugen“ steht dort immer, weitere Wege bringt der Adapter (`mehr`, im
 Einsatz „Schichtplan einlesen“); „Schicht beginnen“ gibt es in der Ansicht „Schichtplan“ nicht.
+Ein Block über 24 h ist ungewöhnlich, nicht gesperrt (LLH-2424, `frontend/AGENTS.md`, „Drei Sorten
+Grenze“): der Server nimmt ihn an, Block-Dialog, „Blöcke erzeugen“, die Schichtlänge eines Postens
+und der Zug im Raster fragen einmal nach, und nur bei einer Dauer, die der Block noch nicht hat.
+Schwelle ist `SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN` (`api/eingabegrenzen.ts`), die Gründe bildet
+nur `abloesung/schichtplan/blockZeit.ts`. Den Zeitraum eines Blocks zeigt jede Stelle (Kachel,
+Liste, Druck) über `blockZeitraum` dort: ab 24 h das Ende mit Tag. Die Anforderung „höchstens
+24 Stunden“ der Spec `kraefte-schichtplan` ist damit überholt.
 Ohne Freigabe von Personal kommen
 `personen` und `helfer` als `null`. Die Wechsel-Leiste (LLH-1555 Welle 3,
 `abloesung/schichtplan/SchichtplanWechselLeiste.tsx`) zeigt nur `wechsel` aus dem Plan

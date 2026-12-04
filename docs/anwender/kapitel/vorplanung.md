@@ -43,7 +43,9 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    Namen in „Bezeichnung“ ein, solange dort noch nichts steht.
 3. Optional „Abschnitt“, „Schichtlänge“ (etwa „4 h“), „Soll“ und „Qualifikationssoll“ eintragen.
    Leer übernimmt der Posten das Soll der Vorlage bzw. die Stärke des Fahrzeugs; das Feld nennt es
-   mit „(Vorgabe)“.
+   mit „(Vorgabe)“. Die Schichtlänge reicht von 10 Minuten bis 168 Stunden (7 Tage); über
+   24 Stunden steht die Dauer am Feld, und die App fragt einmal nach („Trotzdem anlegen“ bzw.
+   „Trotzdem speichern“).
 4. „Anlegen“ übernimmt. Über das Menü ⋮ einer Zeile lässt sich ein Posten bearbeiten, „Nach
    oben“ und „Nach unten“ verschieben oder löschen. In dieser Reihenfolge stehen die Zeilen im Plan.
 
@@ -69,7 +71,8 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    „Länge je Schicht“ teilt die Schichtlänge des Postens den Zeitraum, im Feld steht sie mit
    „(Vorgabe)“; hat der Posten keine, ist die Länge Pflicht.
 3. Einzelne Blöcke aufziehen, verschieben, an den Kanten ändern und mit „Strg“ oder „Alt“
-   kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)).
+   kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)). Auch hier
+   fragt die App bei einem Block über 24 Stunden einmal nach.
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
 
