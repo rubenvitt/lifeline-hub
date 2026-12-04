@@ -7,7 +7,8 @@
  * Abruf kann die alte Messung einer ausgefallenen Station tragen) — und prüft die
  * Obergrenze NOCH EINMAL: kommt keine neue Antwort (offline, Ruhezustand), hält die Abfrage
  * alte Daten und die Backend-Prüfung greift nie. Aus demselben Grund fallen abgelaufene
- * Warnungen und vergangene Stunden hier noch einmal heraus.
+ * Warnungen hier noch einmal heraus, vergangene Stunden der Vorhersage in
+ * `vorhersageBloecke.ts` (`frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“).
  *
  * Strukturelle Eingabetypen, damit die Datei nur an den gelesenen Feldern hängt.
  */

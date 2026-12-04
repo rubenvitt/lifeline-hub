@@ -37,8 +37,8 @@ const KEIN_VERLAUF = 'noch kein Verlauf';
 const ZU_DEN_EINSTELLUNGEN = 'Zu Einstellungen › Pegel';
 
 /**
- * Der Pegel als EINE Zeile, wenn am Einsatz kein Pegel festgelegt ist (LLH-1117, Spec
- * `lage-wetter-pegel`, „Reihenfolge der Modulseite"): nur der Kopf eines Paneels, „kein Pegel
+ * Der Pegel als EINE Zeile, wenn am Einsatz kein Pegel festgelegt ist (LLH-1117;
+ * `frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“): nur der Kopf eines Paneels, „kein Pegel
  * festgelegt" als Meta, der Weg zu Einstellungen › Pegel als Aktion. Ein Pegel ist nur in einer
  * Hochwasserlage die führende Größe; sonst steht er zuletzt und klein.
  */

@@ -247,14 +247,14 @@ export function hoehenlinien(unten: number, oben: number): number[];
 „Frontend — Keine Arbeitsplatzachse“), Kopfkommentare in `pages/WetterPegelPage.tsx`,
 `wetter/WetterPaneele.tsx`, `wetter/PegelPaneel.tsx`, `wetter/wetterStand.ts`.
 
-- [ ] **Schritt 1:** Abschnitt schreiben: Reihenfolge; Drei-Stunden-Blöcke samt Versatz; Marken nur
+- [x] **Schritt 1:** Abschnitt schreiben: Reihenfolge; Drei-Stunden-Blöcke samt Versatz; Marken nur
   nach DWD-Warnkriterien (Karte in `statusFarben.ts`), nie eigene Schwellen, nie Alarm oder Zähler;
   aktuelle Bedingungen ohne Bewertung; Quellenvermerk einmal je Seite und Pflicht; löst die
   Anforderungen „Reihenfolge der Modulseite“ und „3-h-Takt“ der eingefrorenen Spec
   `lage-wetter-pegel` ab. Kommentare verweisen auf „`frontend/AGENTS.md`, Wetter & Pegel“.
-- [ ] **Schritt 2:** `mise exec -- pnpm -C frontend prettier --check AGENTS.md`; Verweise auf die
+- [x] **Schritt 2:** `mise exec -- pnpm -C frontend prettier --check AGENTS.md`; Verweise auf die
   alte Regel greppen (`LLH-1117`, „Reihenfolge der Modulseite“).
-- [ ] **Schritt 3:** Commit `docs(frontend): Regel Wetter & Pegel, Kommendes zuerst`.
+- [x] **Schritt 3:** Commit `docs(frontend): Regel Wetter & Pegel, Kommendes zuerst`.
 
 ### Task 8: e2e, Handbuch, Design System
 
