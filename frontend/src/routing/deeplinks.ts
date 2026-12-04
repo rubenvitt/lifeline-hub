@@ -1043,8 +1043,9 @@ export type FahrzeugeFilter = Partial<Record<'status' | 'abschnitt' | 'traeger',
 /**
  * `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). `besatzung` ist ein
  * AUFTRAG zu `fahrzeug` (LLH-2431): der Bereich „Details“ der Zeile klappt auf, dort steht die
- * Besatzung. `filter` schreibt den Listenzustand der Seite ({@link listenZustandParams}), damit
- * eine Zahl auf genau die gezählten Fahrzeuge führt; die Sortierung bleibt die Vorgabe der Liste.
+ * Besatzung. `nur` grenzt die Liste ein: es schreibt den Listenzustand der Seite
+ * ({@link listenZustandParams}), damit eine Zahl auf genau die gezählten Fahrzeuge führt; die
+ * Sortierung bleibt die Vorgabe der Liste.
  */
 export function fahrzeugePfad(
   einsatzId: number,
@@ -1052,7 +1053,7 @@ export function fahrzeugePfad(
     fahrzeug?: number;
     ansicht?: FahrzeugeAnsicht;
     besatzung?: boolean;
-    filter?: FahrzeugeFilter;
+    nur?: FahrzeugeFilter;
   } = {},
 ): string {
   const pfad = mitQuery(einsatzModulPfad(einsatzId, 'fahrzeuge'), {
@@ -1061,7 +1062,7 @@ export function fahrzeugePfad(
     besatzung: opts.besatzung ? 1 : undefined,
   });
   const filter: Record<string, string[]> = {};
-  for (const [spalte, wert] of Object.entries(opts.filter ?? {})) if (wert) filter[spalte] = [wert];
+  for (const [spalte, wert] of Object.entries(opts.nur ?? {})) if (wert) filter[spalte] = [wert];
   const liste = listenZustandParams(new URLSearchParams(), {
     sortierung: undefined,
     filter,

@@ -52,6 +52,9 @@ import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZ
 import { useMeldebildFilter } from '../kraefte/useMeldebildFilter';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
 import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
+import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
+import { materialDarstellung } from '../kraefte/materialPosten';
+import type { MaterialStatus } from '../api/types';
 import { kraftDauern, stufeEin, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { staerkeText } from '../anzeige/staerke';
@@ -110,6 +113,7 @@ import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
 import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
 import EinheitSeitenblick, {
+  type DesinfektionErfassen,
   type RueckmeldungErfassen,
 } from '../kraefte/meldebild/EinheitSeitenblick';
 import RueckmeldungDialog, {
@@ -721,6 +725,49 @@ export default function KraefteuebersichtPage() {
         }
       : null;
 
+  /**
+   * Status eines Materialpostens im Seitenblick (LLH-2431): die Statusanzeige der Zeile ist ihr
+   * Auslöser wie bei den Fahrzeugen. Ohne Schreibrecht bleibt der Status lesend; ohne Freigabe des
+   * Materials fehlen die Zeilen und damit auch der Auslöser.
+   */
+  const materialFehler = useZeilenFehler<number>();
+  const materialWechsel = useMaterialStatusWechsel(einsatzId, materialFehler);
+  const materialJeId = useMemo(
+    () => new Map((materialQuery.data ?? []).map((em) => [em.id, em])),
+    [materialQuery.data],
+  );
+  const materialStatus = darfSchreibenFrueh
+    ? (z: RasterZeile) => {
+        const em = z.mittelId != null ? materialJeId.get(z.mittelId) : undefined;
+        if (!em) return null;
+        const bedienung = materialWechsel.bedienungVon(em);
+        return (
+          <StatusWahl<MaterialStatus>
+            darstellung={materialDarstellung({ ...em, status: bedienung.aktuell })}
+            {...bedienung}
+            darfSchreiben
+          />
+        );
+      }
+    : null;
+  /**
+   * Ausweg des Hinweises „Desinfektion nötig“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt
+   * seinen Ausweg“): der Knopf setzt den Posten wieder einsatzbereit, mit Quittung und Rückweg.
+   * Eine eigene Angabe zur Desinfektion (wer, womit) führt die App nicht. Ohne Schreibrecht
+   * gesperrt mit Kurzgrund (M16).
+   */
+  const desinfektionErfassen = (mittelKey: string): DesinfektionErfassen | null => {
+    const em = mittelKey.startsWith('em-') ? materialJeId.get(Number(mittelKey.slice(3))) : null;
+    if (!em || em.status !== 'desinfektion_noetig') return null;
+    if (!darfSchreibenFrueh) {
+      return { gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data) : '' };
+    }
+    return {
+      onErfassen: () => materialWechsel.setze(em, 'einsatzbereit'),
+      laeuft: materialWechsel.laeuftFuer(em.id),
+    };
+  };
+
   /** Öffnet den Seitenblick einer Einheit; vor den Spalten, deren Name ihn öffnet (LLH-2249). */
   const oeffne = useCallback(
     (key: string, mittel: string | null = null) => {
@@ -1132,7 +1179,7 @@ export default function KraefteuebersichtPage() {
               traeger: filter.traeger,
             })}
             fahrzeugeZiel={fahrzeugePfad(einsatzId, {
-              filter: {
+              nur: {
                 status: 'nicht_verfuegbar',
                 abschnitt: filter.abschnittId == null ? null : abschnittName(filter.abschnittId),
                 traeger: filter.traeger,
@@ -1389,6 +1436,16 @@ export default function KraefteuebersichtPage() {
         helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
+        materialStatus={materialStatus}
+        materialFehler={materialFehler.grund}
+        desinfektionErfassen={desinfektionErfassen}
+        // „Besatzung nicht erfasst“ führt zur Besatzung in der Fahrzeugliste (LLH-2431); nur wer
+        // dort schreiben darf, bekommt den Sprung.
+        besatzungZiel={(z) =>
+          darfSchreiben && z.mittelId != null
+            ? fahrzeugePfad(einsatzId, { fahrzeug: z.mittelId, besatzung: true })
+            : null
+        }
         onSchliessen={() => {
           setBlickKey(null);
           setMarkiert(null);

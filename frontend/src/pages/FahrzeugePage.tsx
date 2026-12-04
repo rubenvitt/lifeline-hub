@@ -4,7 +4,7 @@ import { BemerkungZelle } from '../components/BemerkungZelle';
 import { useBemerkungMitAltwert } from '../components/useBemerkungMitAltwert';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import {
   darfImEinsatzSchreiben,
@@ -139,13 +139,47 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  * „Ist 1/0/0//1 · Soll 0/1/8//9". Rot steht nur bei echter Unterbesetzung; das Wort ist der
  * zweite Kanal, nicht die Farbe.
  */
-function BesatzungsStaerkeBadge({ crew, soll }: { crew: EinsatzPersonal[]; soll: Staerke | null }) {
+function BesatzungsStaerkeBadge({
+  crew,
+  soll,
+  erfassen,
+}: {
+  crew: EinsatzPersonal[];
+  soll: Staerke | null;
+  /**
+   * Ausweg von „Besatzung nicht erfasst“ in der Liste (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis
+   * trägt seinen Ausweg“): das Etikett ist dann ein Knopf, der die Besatzung der Zeile aufklappt.
+   * `name` ist der Funkrufname für den zugänglichen Namen. Fehlt er (nur Ansicht, im Block selbst),
+   * bleibt das Etikett Text.
+   */
+  erfassen?: { name: string; onOeffnen: () => void };
+}) {
   const { token } = theme.useToken();
   const ist = besatzungsStaerke(crew);
   const urteil = besatzungsUrteilVon(crew.length, ist, soll);
+  const etikett = <Status darstellung={besatzungsUrteil[urteil]} />;
   return (
     <Space size={token.marginSM} wrap data-lfh="besatzung-urteil" data-urteil={urteil}>
-      <Status darstellung={besatzungsUrteil[urteil]} />
+      {urteil === 'nicht_erfasst' && erfassen ? (
+        // Ohne eigene Polsterung: die Spalte behält ihre Breite (LFH-1149), die Höhe kommt aus dem
+        // `ConfigProvider` (`frontend/AGENTS.md`, „Handgebautes Bedienziel“).
+        <Button
+          type="text"
+          data-lfh="besatzung-erfassen"
+          aria-label={`${besatzungsUrteil[urteil].label}: Besatzung von ${erfassen.name} erfassen`}
+          title="Besatzung erfassen"
+          style={{ paddingInline: 0 }}
+          onClick={(e) => {
+            // Die Tabelle darf den Klick nicht zusätzlich als Zeilenklick lesen.
+            e.stopPropagation();
+            erfassen.onOeffnen();
+          }}
+        >
+          {etikett}
+        </Button>
+      ) : (
+        etikett
+      )}
       <span style={schriftStil('textKlein')}>
         {urteil !== 'nicht_erfasst' && (
           <>
@@ -198,7 +232,16 @@ function BesatzungsBlock({
   uebernehmen,
   gesperrt,
   unbekannt,
+  fokus = null,
+  onFokus,
 }: {
+  /**
+   * Auftrag „Besatzung erfassen“ (LLH-2431): die Auswahl „Kraft zur Besatzung …“ bekommt den Fokus
+   * und rollt in den Blick. `onFokus` nimmt den Auftrag zurück: klappt die Person „Details“ später
+   * selbst wieder auf, bleibt der Fokus am Auslöser.
+   */
+  fokus?: object | null;
+  onFokus?: () => void;
   einsatzId: number;
   ef: EinsatzFahrzeug;
   personal: EinsatzPersonal[];
@@ -255,6 +298,15 @@ function BesatzungsBlock({
     vorhandene: personal.map((p) => p.name),
     anlegen: onAnlegen,
   });
+  const auswahlRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fokus == null) return;
+    const eingabe = auswahlRef.current?.querySelector('input');
+    eingabe?.focus({ preventScroll: true });
+    auswahlRef.current?.scrollIntoView?.({ block: 'nearest' });
+    onFokus?.();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [fokus]);
   if (gesperrt || unbekannt) {
     return (
       <div data-lfh="besatzung-block" style={{ paddingLeft: token.paddingSM }}>
@@ -394,6 +446,7 @@ function BesatzungsBlock({
         // Feld ohne Formular (`frontend/AGENTS.md`, Bausteine, `Feld`): die Hülle trägt die Breite
         // der Besatzungszeilen darüber (Stufe `mittel`).
         <div
+          ref={auswahlRef}
           className={FELD_KLASSE}
           style={{ maxWidth: 'var(--lfh-feld-mittel)', marginTop: token.marginSM }}
         >
@@ -635,6 +688,13 @@ function FahrzeugeInhalt() {
   });
   const { konventionen } = useAnzeigeKonventionen();
 
+  /**
+   * Auftrag „Besatzung erfassen“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“): „Details“ dieses Fahrzeugs klappt auf, der Fokus steht in der Auswahl der Besatzung.
+   * Gesetzt vom Etikett „Besatzung nicht erfasst“ der Zeile und vom Deeplink
+   * `?fahrzeug=<id>&besatzung=1`; jeder Auftrag ist ein neues Objekt.
+   */
+  const [besatzungAuftrag, setBesatzungAuftrag] = useState<{ schluessel: number } | null>(null);
   // Cross-Modul-Deeplink ?fahrzeug=<id> hebt die Zeile hervor (Scroll best-effort). Im Tableau gibt
   // es keine Zeile, `scrolleZurZeile` liefe still ins Leere; der Deeplink schaltet deshalb auf die
   // Liste. Ein Fahrzeug, das nicht im Einsatz steht, meldet die Hinweisleiste (LLH-1827); geprüft
@@ -643,13 +703,16 @@ function FahrzeugeInhalt() {
   const deeplinkHinweis = useQueryParamSelektion(
     'fahrzeug',
     deeplinkStand([efQuery], [entlasseneQuery]),
-    (fid) => {
+    (fid, params) => {
       if (!(efQuery.data ?? []).some((f) => f.id === fid)) {
         return (entlasseneQuery.data ?? []).some((f) => f.id === fid) ? undefined : false;
       }
       setzeAnsichtSofort('liste');
       setHighlightId(fid);
+      // Der Auftrag am Ziel (LLH-2431): „Besatzung erfassen“ aus dem Seitenblick der Kräfteübersicht.
+      if (params.get('besatzung') === '1') setBesatzungAuftrag({ schluessel: fid });
     },
+    ['besatzung'],
   );
   useEffect(() => {
     if (highlightId == null) return;
@@ -1222,6 +1285,14 @@ function FahrzeugeInhalt() {
           <BesatzungsStaerkeBadge
             crew={personal.filter((p) => p.fahrzeug_id === ef.id)}
             soll={ef.soll_besatzung ?? null}
+            erfassen={
+              darfSchreiben
+                ? {
+                    name: ef.funkrufname ?? 'Fahrzeug',
+                    onOeffnen: () => setBesatzungAuftrag({ schluessel: ef.id }),
+                  }
+                : undefined
+            }
           />
         ),
     },
@@ -1494,9 +1565,12 @@ function FahrzeugeInhalt() {
               aufklappen={{
                 etikett: 'Details',
                 zugaenglicherName: (ef) => `Details zu ${ef.funkrufname}`,
+                oeffnen: besatzungAuftrag,
                 inhalt: (ef) => (
                   <>
                     <BesatzungsBlock
+                      fokus={besatzungAuftrag?.schluessel === ef.id ? besatzungAuftrag : null}
+                      onFokus={() => setBesatzungAuftrag(null)}
                       einsatzId={einsatzId}
                       ef={ef}
                       personal={personal}

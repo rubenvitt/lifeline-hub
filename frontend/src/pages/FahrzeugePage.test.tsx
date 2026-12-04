@@ -299,6 +299,58 @@ describe('FahrzeugePage', () => {
     );
   });
 
+  describe('„Besatzung nicht erfasst“ führt zur Besatzung (LLH-2431)', () => {
+    const erfassen = () =>
+      screen.findByRole('button', {
+        name: 'Besatzung nicht erfasst: Besatzung von Florian 1 erfassen',
+      });
+    const details = () => screen.getByRole('button', { name: 'Details zu Florian 1' });
+
+    it('das Etikett in der Liste klappt „Details“ auf und setzt den Fokus in die Auswahl', async () => {
+      render(einsatz(), [person()]);
+      await screen.findByText('Florian 1');
+      expect(details()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(await erfassen());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      // Der Auftrag gilt einmal: wer „Details“ danach selbst auf- und zuklappt, behält den Fokus.
+      await userEvent.click(details());
+      await userEvent.click(details());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      expect(details()).toHaveFocus();
+    });
+
+    it('?fahrzeug=<id>&besatzung=1 klappt die Besatzung auf und räumt beide Parameter', async () => {
+      const { container } = render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1',
+      });
+      await screen.findByText('Florian 1');
+      await waitFor(() => expect(details()).toHaveAttribute('aria-expanded', 'true'));
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben');
+      expect(
+        await screen.findByRole('combobox', { name: 'Kraft zur Besatzung von Florian 1' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/fahrzeuge'));
+    });
+
+    it('mit erfasster Besatzung ist das Etikett kein Knopf', async () => {
+      render(einsatz(), [person({ fahrzeug_id: 10 })]);
+      await screen.findByText('Florian 1');
+      await screen.findByText('unterbesetzt');
+      expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
+    });
+
+    it('ohne Schreibrecht bleibt das Etikett Text', async () => {
+      render(einsatz({ meine_rolle: 'beobachter' }), []);
+      await screen.findByText('Florian 1');
+      expect(await screen.findByText('Besatzung nicht erfasst')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
+    });
+  });
+
   // Spec `seiten-zustaende`, „Liste ohne Detailpaneel“ (LLH-1827).
   it('?fahrzeug=<id> eines Fahrzeugs, das nicht im Einsatz steht, zeigt den Hinweis und räumt den Parameter', async () => {
     server.use(

@@ -84,12 +84,13 @@ export function deeplinkStand(
  * (Route ohne `key`) nimmt den Hinweis mit.
  *
  * `begleiter` sind Parameter, die nur zusammen mit `key` etwas bedeuten (ein Auftrag am Ziel, etwa
- * `?abschnitt=5&leiter=1`, LLH-2431): `anwenden` liest sie selbst, geräumt werden sie mit dem Ziel.
+ * `?abschnitt=5&leiter=1`, LLH-2431): `anwenden` liest sie aus seinem zweiten Argument, geräumt
+ * werden sie mit dem Ziel.
  */
 export function useQueryParamSelektion(
   key: string,
   stand: boolean | DeeplinkStand,
-  anwenden: (id: number) => void | false,
+  anwenden: (id: number, params: URLSearchParams) => void | false,
   begleiter: readonly string[] = [],
 ): DeeplinkHinweisLage {
   const bereit = typeof stand === 'boolean' ? stand : stand.bereit;
@@ -103,7 +104,7 @@ export function useQueryParamSelektion(
     if (auftrag.verbraucht()) return;
     if (!bereit) return;
     const id = parseRouteId(searchParams.get(key) ?? undefined);
-    const ergebnis = id != null ? anwenden(id) : undefined;
+    const ergebnis = id != null ? anwenden(id, searchParams) : undefined;
     setLage(id != null && ergebnis === false && sicher ? { id, pfad: pathname } : null);
     // Geklont statt in-place gelöscht (`useLinkAuftrag`): ein konkurrierender Default-Effekt sähe
     // den Param sonst geräumt und defaultete das Deeplink-Ziel weg.

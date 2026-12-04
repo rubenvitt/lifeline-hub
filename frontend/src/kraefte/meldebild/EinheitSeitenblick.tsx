@@ -45,9 +45,10 @@ import {
 /**
  * Seitenblick einer Einheit (LLH-2241, design.md D6): die ganze Einheit auf einen Blick, rechts
  * als Drawer, am Handy als Vollbild. Nur ansehen (`frontend/AGENTS.md`, „Nur ansehen: Drawer“);
- * bedient wird allein der Status: der Handstatus einer Einheit ohne Fahrzeug und der FMS-Status
- * jedes Fahrzeugs (LLH-2245), beide als Auslöser an der Statusanzeige. Personen und Material
- * stehen nur zum Lesen. Was die Einheit nennt (Abschnitt, Auftrag, Fahrzeuge, Personen, Material),
+ * bedient wird allein der Status: der Handstatus einer Einheit ohne Fahrzeug, der FMS-Status
+ * jedes Fahrzeugs (LLH-2245) und der Status jedes Materialpostens (LLH-2431), alle als Auslöser an
+ * der Statusanzeige. Personen stehen nur zum Lesen. Ein Hinweis trägt seinen Ausweg als Knopf
+ * („Rückmeldung erfassen“, „Desinfektion erfassen“). Was die Einheit nennt (Abschnitt, Auftrag, Fahrzeuge, Personen, Material),
  * führt auf dessen Ansicht (LLH-2275, „Eine Verknüpfung steht an beiden Enden“).
  *
  * Datenquelle ist die Einheitenzeile des UNGEFILTERTEN Rasters: auch wenn die Suche nur eine
@@ -98,16 +99,52 @@ interface EinheitSeitenblickProps {
    * (etwa ohne lesbare Meldungen).
    */
   rueckmeldungErfassen?: RueckmeldungErfassen | null;
+  /**
+   * Auslöser für den Status einer Materialzeile (LLH-2431, derselbe Schreibweg wie Materialliste
+   * und „Material am Ort“: `kraefte/useMaterialStatusWechsel.tsx`); `null` ohne Schreibrecht, dann
+   * bleibt der Status lesend. Liefert er für eine Zeile `null`, ebenso.
+   */
+  materialStatus?: ((z: RasterZeile) => ReactNode) | null;
+  /** Grund einer Ablehnung je Posten (`mittelId`), unter dessen Zeile. */
+  materialFehler?: (emId: number) => ZeilenGrund | null;
+  /**
+   * Ausweg des Hinweises „Desinfektion nötig“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt
+   * seinen Ausweg“), je Mittelzeile (`mittelKey`): erfasst die Desinfektion, oder gesperrt mit
+   * Kurzgrund. `null` für jeden anderen Zustand des Postens.
+   */
+  desinfektionErfassen?: (mittelKey: string) => DesinfektionErfassen | null;
+  /**
+   * Ziel von „Besatzung erfassen“ an einem Fahrzeug ohne erfasste Besatzung (LLH-2431): die
+   * Fahrzeugliste mit aufgeklappter Besatzung. Fehlt es oder liefert es `null` (nur Ansicht),
+   * bleibt es beim Text.
+   */
+  besatzungZiel?: (z: RasterZeile) => string | null;
   onEinheit: (einheitId: number) => void;
   onSchliessen: () => void;
 }
 
 export type RueckmeldungErfassen = { onOeffnen: () => void } | { gesperrt: string };
+export type DesinfektionErfassen =
+  { onErfassen: () => void; laeuft?: boolean } | { gesperrt: string };
 
-/** Der Knopf „Rückmeldung erfassen“; gesperrt steht der Grund sichtbar daneben (M16). */
-function RueckmeldungKnopf({ erfassen }: { erfassen: RueckmeldungErfassen }) {
+/** Der Knopf eines Auswegs am Hinweis; gesperrt steht der Grund sichtbar daneben (M16). */
+function AuswegKnopf({
+  lfh,
+  text,
+  name,
+  onClick,
+  gesperrt,
+  laeuft,
+}: {
+  lfh: string;
+  text: string;
+  /** Zugänglicher Name mit der Kennung der Zeile, wenn der Knopf mehrfach stehen kann. */
+  name?: string;
+  onClick?: () => void;
+  gesperrt: string | null;
+  laeuft?: boolean;
+}) {
   const { token, rollen } = useRollen();
-  const gesperrt = 'gesperrt' in erfassen ? erfassen.gesperrt : null;
   return (
     <span
       style={{
@@ -118,16 +155,49 @@ function RueckmeldungKnopf({ erfassen }: { erfassen: RueckmeldungErfassen }) {
       }}
     >
       <Button
-        data-lfh="rueckmeldung-erfassen"
+        data-lfh={lfh}
+        aria-label={name}
         disabled={gesperrt != null}
-        onClick={'onOeffnen' in erfassen ? erfassen.onOeffnen : undefined}
+        loading={laeuft}
+        onClick={onClick}
       >
-        Rückmeldung erfassen
+        {text}
       </Button>
       {gesperrt && (
         <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>{gesperrt}</span>
       )}
     </span>
+  );
+}
+
+function RueckmeldungKnopf({ erfassen }: { erfassen: RueckmeldungErfassen }) {
+  return (
+    <AuswegKnopf
+      lfh="rueckmeldung-erfassen"
+      text="Rückmeldung erfassen"
+      onClick={'onOeffnen' in erfassen ? erfassen.onOeffnen : undefined}
+      gesperrt={'gesperrt' in erfassen ? erfassen.gesperrt : null}
+    />
+  );
+}
+
+/** „Desinfektion erfassen“ setzt den Posten wieder einsatzbereit, mit Quittung und Rückweg. */
+function DesinfektionKnopf({
+  erfassen,
+  posten,
+}: {
+  erfassen: DesinfektionErfassen;
+  posten: string | null;
+}) {
+  return (
+    <AuswegKnopf
+      lfh="desinfektion-erfassen"
+      text="Desinfektion erfassen"
+      name={posten ? `Desinfektion erfassen für ${posten}` : undefined}
+      onClick={'onErfassen' in erfassen ? erfassen.onErfassen : undefined}
+      gesperrt={'gesperrt' in erfassen ? erfassen.gesperrt : null}
+      laeuft={'onErfassen' in erfassen ? erfassen.laeuft : undefined}
+    />
   );
 }
 
@@ -187,6 +257,7 @@ function MittelZeile({
   markiert,
   einzug = 0,
   nebentext,
+  nebenaktion,
   ausloeser,
   helfer,
 }: {
@@ -196,6 +267,8 @@ function MittelZeile({
   markiert: string | null;
   einzug?: number;
   nebentext?: string | null;
+  /** Ein Sprung unter dem Namen, etwa „Besatzung erfassen“ (LLH-2431). */
+  nebenaktion?: ReactNode;
   /** Bedienbarer Status statt der Anzeige (`frontend/AGENTS.md`, „Statuswechsel in Kräfte-Listen“). */
   ausloeser?: ReactNode;
   /** Aktiver Helfer der Person: Zeichen am Namen, Telefon rechts. */
@@ -229,6 +302,7 @@ function MittelZeile({
             {nebentext}
           </span>
         )}
+        {nebenaktion && <span style={{ display: 'block' }}>{nebenaktion}</span>}
       </span>
       {helfer && <HelferTelefon phone={helfer.phone} />}
       {ausloeser ??
@@ -264,6 +338,10 @@ export default function EinheitSeitenblick({
   abschnittVon,
   helferLesbar = false,
   rueckmeldungErfassen = null,
+  materialStatus = null,
+  materialFehler,
+  desinfektionErfassen,
+  besatzungZiel,
   onEinheit,
   onSchliessen,
 }: EinheitSeitenblickProps) {
@@ -304,6 +382,29 @@ export default function EinheitSeitenblick({
     abschnittId != null && !sprungGesperrt('einsatzabschnitte')
       ? einsatzabschnittePfad(einsatzId, { abschnitt: abschnittId })
       : null;
+
+  /** Eine Materialzeile: der Status ist ihr Auslöser, eine Ablehnung steht darunter (LLH-2431). */
+  const materialZeile = (m: RasterZeile, einzug = 0) => {
+    const fehler = m.mittelId != null ? (materialFehler?.(m.mittelId) ?? null) : null;
+    return (
+      <div key={m.key}>
+        <MittelZeile
+          zeile={m}
+          einsatzId={einsatzId}
+          gesperrt={sprungGesperrt}
+          markiert={markiert}
+          einzug={einzug}
+          ausloeser={materialStatus?.(m)}
+        />
+        {fehler && <ZeilenFehler fehler={fehler.fehler} fallback={fehler.fallback} />}
+      </div>
+    );
+  };
+  /** Name des Postens zu einem Hinweis, auch aus der Beladung eines Fahrzeugs. */
+  const postenName = (mittelKey: string | null): string | null =>
+    [...material, ...fahrzeuge.flatMap((f) => f.children ?? [])]
+      .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))
+      .find((k) => k.key === mittelKey)?.bezeichnung ?? null;
 
   return (
     <Drawer
@@ -432,22 +533,38 @@ export default function EinheitSeitenblick({
                       paddingBlock: token.paddingXXS,
                     }}
                   >
-                    {rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
-                      <span
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: token.marginXS,
-                        }}
-                      >
-                        {h.text}
-                        <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
-                      </span>
-                    ) : (
-                      h.text
-                    )}
+                    {(() => {
+                      // Der Ausweg des Hinweises (LLH-2274, LLH-2431): der Knopf mit dem Verb.
+                      const desinfektion =
+                        h.art === 'material' && h.mittelKey != null
+                          ? (desinfektionErfassen?.(h.mittelKey) ?? null)
+                          : null;
+                      const ausweg =
+                        rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
+                          <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                        ) : desinfektion ? (
+                          <DesinfektionKnopf
+                            erfassen={desinfektion}
+                            posten={postenName(h.mittelKey)}
+                          />
+                        ) : null;
+                      return ausweg ? (
+                        <span
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: token.marginXS,
+                          }}
+                        >
+                          {h.text}
+                          {ausweg}
+                        </span>
+                      ) : (
+                        h.text
+                      );
+                    })()}
                   </li>
                 ))}
               </ul>
@@ -458,6 +575,10 @@ export default function EinheitSeitenblick({
             <Abschnitt titel={`Fahrzeuge · ${fahrzeuge.length}`}>
               {fahrzeuge.map((f) => {
                 const fehler = f.mittelId != null ? fahrzeugFehler(f.mittelId) : null;
+                const besatzungLink =
+                  personalBekannt && f.besatzung?.urteil === 'nicht_erfasst'
+                    ? (besatzungZiel?.(f) ?? null)
+                    : null;
                 return (
                   <div key={f.key}>
                     <MittelZeile
@@ -466,22 +587,41 @@ export default function EinheitSeitenblick({
                       gesperrt={sprungGesperrt}
                       markiert={markiert}
                       nebentext={personalBekannt && f.besatzung ? besatzungText(f.besatzung) : null}
+                      nebenaktion={
+                        besatzungLink && (
+                          // „Besatzung nicht erfasst“ führt an die Stelle, an der sie erfasst wird
+                          // (LLH-2431): die Fahrzeugliste mit aufgeklappter Besatzung.
+                          <KennungsLink
+                            to={besatzungLink}
+                            aria-label={`Besatzung erfassen für ${f.bezeichnung}`}
+                          >
+                            Besatzung erfassen{' '}
+                            <span aria-hidden="true" className="lfh-sprung-zeichen">
+                              ›
+                            </span>
+                          </KennungsLink>
+                        )
+                      }
                       ausloeser={fahrzeugStatus?.(f)}
                     />
                     {fehler && <ZeilenFehler fehler={fehler.fehler} fallback={fehler.fallback} />}
                     {(f.children ?? [])
                       .flatMap((k) => (k.art === 'material-gruppe' ? (k.children ?? []) : [k]))
-                      .map((k) => (
-                        <MittelZeile
-                          key={k.key}
-                          zeile={k}
-                          einsatzId={einsatzId}
-                          gesperrt={sprungGesperrt}
-                          markiert={markiert}
-                          einzug={token.paddingLG}
-                          helfer={helferVon(k)}
-                        />
-                      ))}
+                      .map((k) =>
+                        k.art === 'material' ? (
+                          materialZeile(k, token.paddingLG)
+                        ) : (
+                          <MittelZeile
+                            key={k.key}
+                            zeile={k}
+                            einsatzId={einsatzId}
+                            gesperrt={sprungGesperrt}
+                            markiert={markiert}
+                            einzug={token.paddingLG}
+                            helfer={helferVon(k)}
+                          />
+                        ),
+                      )}
                   </div>
                 );
               })}
@@ -505,15 +645,7 @@ export default function EinheitSeitenblick({
 
           {material.length > 0 && (
             <Abschnitt titel={`Material · ${material.length}`}>
-              {material.map((m) => (
-                <MittelZeile
-                  key={m.key}
-                  zeile={m}
-                  einsatzId={einsatzId}
-                  gesperrt={sprungGesperrt}
-                  markiert={markiert}
-                />
-              ))}
+              {material.map((m) => materialZeile(m))}
             </Abschnitt>
           )}
 

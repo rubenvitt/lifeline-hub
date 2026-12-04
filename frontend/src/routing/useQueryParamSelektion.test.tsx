@@ -54,15 +54,21 @@ describe('useQueryParamSelektion (LFH-25)', () => {
   });
 
   it('räumt Begleitparameter des Ziels mit, fremde Parameter bleiben (LLH-2431)', async () => {
-    const angewendet: number[] = [];
+    const angewendet: [number, string | null][] = [];
     const { result } = renderHook(
       () => {
-        useQueryParamSelektion('abschnitt', true, (id) => void angewendet.push(id), ['leiter']);
+        useQueryParamSelektion(
+          'abschnitt',
+          true,
+          (id, params) => void angewendet.push([id, params.get('leiter')]),
+          ['leiter'],
+        );
         return useLocation();
       },
       { wrapper: wrapper('/x?abschnitt=5&leiter=1&ansicht=organigramm') },
     );
-    await waitFor(() => expect(angewendet).toEqual([5]));
+    // `anwenden` liest den Begleiter, bevor er geräumt wird.
+    await waitFor(() => expect(angewendet).toEqual([[5, '1']]));
     await waitFor(() => expect(result.current.search).toBe('?ansicht=organigramm'));
   });
 

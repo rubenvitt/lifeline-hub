@@ -284,11 +284,11 @@ export default function EinsatzabschnittePage() {
   const deeplinkHinweis = useQueryParamSelektion(
     'abschnitt',
     deeplinkStand([abschnitteQuery]),
-    (zid) => {
+    (zid, params) => {
       if (!(abschnitteQuery.data ?? []).some((a) => a.id === zid)) return false;
       setGewaehlt(zid);
       // Der Auftrag am Ziel (LLH-2431); ohne Schreibrecht bleibt er liegen und öffnet nichts.
-      setLeiterAuftrag(searchParams.get('leiter') === '1' ? zid : null);
+      setLeiterAuftrag(params.get('leiter') === '1' ? zid : null);
       // Aus dem Organigramm: das Detail steht in der Gliederung (LFH-626, D7).
       setzeAnsicht('gliederung');
     },

@@ -835,7 +835,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   });
   it('fahrzeugePfad mit Kopffilter: die Liste liest ihn als ihren Listenzustand (LLH-2431)', () => {
     const pfad = fahrzeugePfad(E, {
-      filter: { status: 'nicht_verfuegbar', abschnitt: 'EA Nord, West', traeger: 'DRK' },
+      nur: { status: 'nicht_verfuegbar', abschnitt: 'EA Nord, West', traeger: 'DRK' },
     });
     expect(pfad.startsWith('/einsaetze/5/fahrzeuge?')).toBe(true);
     const gelesen = parseListenZustand(new URLSearchParams(pfad.split('?')[1]));
@@ -848,10 +848,10 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(gelesen.sortierung).toBeUndefined();
   });
   it('fahrzeugePfad ohne Filterwert schreibt keinen Listenparameter', () => {
-    expect(fahrzeugePfad(E, { filter: { status: 'nicht_verfuegbar', traeger: null } })).toBe(
+    expect(fahrzeugePfad(E, { nur: { status: 'nicht_verfuegbar', traeger: null } })).toBe(
       '/einsaetze/5/fahrzeuge?f.status=nicht_verfuegbar',
     );
-    expect(fahrzeugePfad(E, { filter: {} })).toBe('/einsaetze/5/fahrzeuge');
+    expect(fahrzeugePfad(E, { nur: {} })).toBe('/einsaetze/5/fahrzeuge');
   });
   it('fahrzeugePfad mit ?besatzung=1 klappt die Besatzung des Fahrzeugs auf (LLH-2431)', () => {
     expect(fahrzeugePfad(E, { fahrzeug: 6, besatzung: true })).toBe(
