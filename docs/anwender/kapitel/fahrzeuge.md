@@ -29,7 +29,9 @@ entlassen dürfen Einsatzleitung und Führungspersonal.
 
 1. Unter „Kräfte & Mittel“ „Fahrzeuge“ öffnen; oben rechts steht die Ansicht „Liste“.
 2. Je Fahrzeug „Einheit“, „Status“ und „Besatzung“ lesen. Die Besatzung steht als Urteil, etwa
-   „Besatzung nicht erfasst“ oder „Soll erfüllt“, daneben Ist- und Soll-Stärke.
+   „Besatzung nicht erfasst“ oder „Soll erfüllt“, daneben Ist- und Soll-Stärke. Für
+   Einsatzleitung und Führungspersonal klappt ein Klick auf „Besatzung nicht erfasst“ die
+   „Details“ des Fahrzeugs auf und setzt die Eingabe in „Kraft zur Besatzung …“.
 
    ![Fahrzeugliste mit Funkrufname und Typ darunter, Einheit, FMS-Status, Besatzung und dem Menü „Weitere Aktionen“ je Fahrzeug, darüber der Knopf „Spalten“](../bilder/fahrzeuge/fahrzeuge.png)
 
@@ -150,7 +152,9 @@ dieses Recht steht er ohne Rahmen da.
 
 Für Einsatzleitung und Führungspersonal:
 
-1. In der Liste beim Fahrzeug „Details“ aufklappen.
+1. In der Liste beim Fahrzeug „Details“ aufklappen; bei einem Fahrzeug ohne Besatzung genügt ein
+   Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Kräfteübersicht führt „Besatzung
+   erfassen ›“ an dieselbe Stelle.
 2. Unter „Kraft zur Besatzung …“ eine Person wählen. Sie steht sofort in der Besatzung. Gibt es
    die Person im Einsatz noch nicht, ihren Namen tippen und „„‹Name›“ als Person anlegen“ wählen:
    Sie wird als Ad-hoc-Kraft disponiert und sitzt danach auf dem Fahrzeug. Der Name einer Person
