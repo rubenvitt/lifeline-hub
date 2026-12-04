@@ -17,6 +17,15 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel verschlüsselt mit einem
   Schlüssel aus dem Android Keystore (wie die Sitzung, keine Sicherung). Das Profil (Name,
   Qualifikationen, Telefon) liegt nur auf dem Handy; der Server sieht es erst mit einer Anmeldung.
+- **Seitenfolge** (LLH-2395): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
+  entscheidet `Anmeldung` (Phasen `Einrichten`, `HeimatWaehlen`, `ProfilBearbeiten`, `Zuhause`,
+  `Dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s (`LISTE_MS`), nur
+  im Vordergrund, und beim Herunterziehen; „Ich bin dabei“ meldet über `…/me/incidents/{id}/join`
+  mit dem Profil an. Der Geräteschlüssel geht nur als `Authorization: Bearer` und nur an
+  `api/helper-devices/…` (`dienste/Serververbindung.kt`). Ein 401 dort heißt „Freischaltung
+  entzogen“. Profilregeln wie der Server (`src/helfer/anmeldung.rs`, Fälle
+  `src-tauri/faelle/helfer-profil.json`), Einrichtung nach `helfer-einrichtung.json`. Gleiche Seiten
+  und Texte wie iOS.
 - **Ortung** (ADR-0101): nur ein Vordergrund-Dienst vom Typ `location`, nie
   `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund;
   sichtbar durch die Benachrichtigung des Dienstes. Kein Verlauf, nur die letzte Position, nur im
