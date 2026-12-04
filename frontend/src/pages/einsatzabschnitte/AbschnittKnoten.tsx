@@ -1,5 +1,5 @@
 import { IconPerson, IconTelefon } from '../../icons';
-import { theme } from 'antd';
+import { Button, theme } from 'antd';
 import { Stapel, Status, Textstufe, monoStil, schriftStil } from '../../components/instrument';
 import type { Einsatzabschnitt, Staerke } from '../../api/types';
 import StaerkeAnzeige from '../../anzeige/StaerkeAnzeige';
@@ -12,6 +12,12 @@ interface Props {
   staerke: Staerke | null;
   /** Direkt zugeordnete Einheiten. */
   anzahlEinheiten: number;
+  /**
+   * Ausweg des Etiketts „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“): wählt den Abschnitt und öffnet das Feld „Abschnittsleiter“. Fehlt er (nur Ansicht),
+   * bleibt das Etikett allein; den Grund nennt die Seite über dem Block (M16, M45).
+   */
+  onLeiterEintragen?: () => void;
 }
 
 /**
@@ -26,7 +32,12 @@ interface Props {
  * beurteilt). Icons in `aria-hidden`-Hülle, weil antd-Icons `role="img"` mit englischem Namen
  * mitbringen.
  */
-export default function AbschnittKnoten({ abschnitt, staerke, anzahlEinheiten }: Props) {
+export default function AbschnittKnoten({
+  abschnitt,
+  staerke,
+  anzahlEinheiten,
+  onLeiterEintragen,
+}: Props) {
   const { token } = theme.useToken();
   const besetzt = abschnitt.leiter_id != null;
   const lage = abschnitt.lagezustand ? abschnittLagezustand[abschnitt.lagezustand] : null;
@@ -45,6 +56,19 @@ export default function AbschnittKnoten({ abschnitt, staerke, anzahlEinheiten }:
         {anzahlEinheiten === 1 ? ' Einheit' : ' Einheiten'} direkt
       </span>
       {!besetzt && <Status groesse="klein" ton="achtung" wort="ohne Leiter" />}
+      {!besetzt && onLeiterEintragen && (
+        // Ohne Größen-Prop: die Trefffläche folgt der Dichte-Staffel (`dichte.guard.test.ts`).
+        <Button
+          aria-label={`Leiter eintragen für Abschnitt ${abschnitt.name}`}
+          onClick={(e) => {
+            // Der Klick gehört dem Knopf: die Zeile wählte den schon gewählten Knoten sonst ab.
+            e.stopPropagation();
+            onLeiterEintragen();
+          }}
+        >
+          Leiter eintragen
+        </Button>
+      )}
       {abschnitt.leiter_name && (
         <Textstufe ton="gedaempft">
           <span aria-hidden="true">

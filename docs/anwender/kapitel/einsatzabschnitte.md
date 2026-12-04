@@ -19,7 +19,9 @@ Führungspersonal.
 ### Einen Abschnitt nachsehen
 
 1. „Einsatzabschnitte“ öffnen. Die „Gliederung“ zeigt den Baum der Abschnitte mit Lage, Stärke,
-   Zahl der direkt zugeordneten Einheiten und dem Hinweis „ohne Leiter“.
+   Zahl der direkt zugeordneten Einheiten und dem Hinweis „ohne Leiter“. Einsatzleitung und
+   Führungspersonal finden daneben „Leiter eintragen“ (Ablauf „Einen fehlenden Abschnittsleiter
+   eintragen“).
 2. Einen Abschnitt wählen. Rechts stehen seine Angaben, der „Lagezustand“ und die „Zugeordneten
    Einheiten“.
 
@@ -62,6 +64,22 @@ Für Einsatzleitung und Führungspersonal:
    „Zwischenzeitlich geändert“ und nennt den neuen Wert. „Meine Änderung übernehmen“ speichert
    die eigene Eingabe, „Verwerfen und neu laden“ übernimmt den neuen Stand. Wer die Rückfrage mit
    Escape schließt, entscheidet nichts: die Eingabe bleibt offen.
+
+### Einen fehlenden Abschnittsleiter eintragen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. In der Gliederung beim Abschnitt mit „ohne Leiter“ auf „Leiter eintragen“ klicken. Der
+   Abschnitt ist gewählt, und das Feld „Abschnittsleiter“ steht offen.
+2. Die Person wählen und „Speichern“ wählen. „ohne Leiter“ verschwindet.
+3. Aus dem Organigramm führt „Abschnittsleiter eintragen“ über dem Baum an dieselbe Stelle. Fehlt
+   mehreren Abschnitten die Leitung, nennt der Knopf ihre Zahl und öffnet ein Menü mit ihren
+   Namen.
+
+Ohne Recht fehlt „Leiter eintragen“ in der Gliederung, und „Abschnittsleiter eintragen“ im
+Organigramm ist gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“. Ist das Modul Personal
+für den Einsatz gesperrt, ist das leere Feld „Abschnittsleiter“ gesperrt: „Modul Personal
+gesperrt“. Ein eingetragener Leiter lässt sich weiter entfernen.
 
 Funk und Telefon stehen getrennt: „Rufname“ ist der Funkrufname der Abschnittsleitung, etwa
 „Rotkreuz Musterstadt 1/10-1“ (höchstens 200 Zeichen), dazu die „Sprechgruppen“. Unter „Telefon
@@ -226,7 +244,9 @@ Knoten zeigt nur seinen eigenen Zustand, die Unterabschnitte stehen mit ihrem da
 Abschnitt der Abschnittsleiter oder einer Einheit der Führer, steht am Knoten leise „Leitung nicht
 besetzt“. Gezählt stehen die Lücken einmal über dem Organigramm, etwa „2 Abschnitte ohne Leitung“
 und „7 Einheiten ohne Führer“; sind alle besetzt, steht dort leise „Leitung überall besetzt“
-(fehlen die Einheiten, „Alle Abschnitte mit Leitung“). Die Zahl folgt jeder Änderung sofort, auch
+(fehlen die Einheiten, „Alle Abschnitte mit Leitung“). Solange einem Abschnitt die Leitung fehlt,
+steht bei den Knöpfen über dem Organigramm „Abschnittsleiter eintragen“; im Ausdruck fehlt der
+Knopf. Die Zahl folgt jeder Änderung sofort, auch
 während das Organigramm neue Knoten hinter einem Hinweis wie „1 neu“ zurückhält, bis „anzeigen“
 gewählt wird. Der Ausdruck trägt Lagezustand und Sammelzeile wie der Bildschirm; „In Lagebericht
 übernehmen“ schreibt den Lagezustand und, wenn eine Leitung fehlt, die Sammelzeile.

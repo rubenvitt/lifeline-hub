@@ -14,7 +14,13 @@ import { Select } from '../components/Select';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { einheitenPfad, lageberichtDetailPfad, nachforderungenPfad } from '../routing/deeplinks';
+import {
+  einheitenPfad,
+  fahrzeugePfad,
+  kraefteuebersichtPfad,
+  lageberichtDetailPfad,
+  nachforderungenPfad,
+} from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -46,6 +52,9 @@ import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZ
 import { useMeldebildFilter } from '../kraefte/useMeldebildFilter';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
 import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
+import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
+import { materialDarstellung } from '../kraefte/materialPosten';
+import type { MaterialStatus } from '../api/types';
 import { kraftDauern, stufeEin, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { staerkeText } from '../anzeige/staerke';
@@ -99,11 +108,12 @@ import { zeitKurz, zeitpunkt } from '../anzeige/zeitDarstellung';
 import { Marke } from '../components/instrument/Marke';
 import KraefteKennzahlen, { type KennzahlWert } from '../kraefte/meldebild/KraefteKennzahlen';
 import AufmerksamkeitPaneel from '../kraefte/meldebild/AufmerksamkeitPaneel';
-import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
+import { abschnittDerEinheit, eigeneAbschnitte } from '../kraefte/kraeftebaumKern';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
 import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
 import EinheitSeitenblick, {
+  type DesinfektionErfassen,
   type RueckmeldungErfassen,
 } from '../kraefte/meldebild/EinheitSeitenblick';
 import RueckmeldungDialog, {
@@ -715,6 +725,52 @@ export default function KraefteuebersichtPage() {
         }
       : null;
 
+  /**
+   * Status eines Materialpostens im Seitenblick (LLH-2431): die Statusanzeige der Zeile ist ihr
+   * Auslöser wie bei den Fahrzeugen. Ohne Schreibrecht bleibt der Status lesend; ohne Freigabe des
+   * Materials fehlen die Zeilen und damit auch der Auslöser.
+   */
+  const materialFehler = useZeilenFehler<number>();
+  const materialWechsel = useMaterialStatusWechsel(einsatzId, materialFehler);
+  const materialJeId = useMemo(
+    () => new Map((materialQuery.data ?? []).map((em) => [em.id, em])),
+    [materialQuery.data],
+  );
+  const materialStatus = darfSchreibenFrueh
+    ? (z: RasterZeile) => {
+        const em = z.mittelId != null ? materialJeId.get(z.mittelId) : undefined;
+        if (!em) return null;
+        const bedienung = materialWechsel.bedienungVon(em);
+        return (
+          <StatusWahl<MaterialStatus>
+            darstellung={materialDarstellung({ ...em, status: bedienung.aktuell })}
+            {...bedienung}
+            darfSchreiben
+          />
+        );
+      }
+    : null;
+  /**
+   * Ausweg des Hinweises „Desinfektion nötig“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt
+   * seinen Ausweg“): der Knopf setzt den Posten wieder einsatzbereit, mit Quittung und Rückweg.
+   * Eine eigene Angabe zur Desinfektion (wer, womit) führt die App nicht. Ohne Schreibrecht
+   * gesperrt mit Kurzgrund (M16).
+   */
+  const desinfektionErfassen = (mittelKey: string): DesinfektionErfassen | null => {
+    const em = mittelKey.startsWith('em-') ? materialJeId.get(Number(mittelKey.slice(3))) : null;
+    if (!em || em.status !== 'desinfektion_noetig') return null;
+    if (!darfSchreibenFrueh) {
+      return { gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data) : '' };
+    }
+    const laeuft = materialWechsel.laeuftFuer(em.id);
+    return {
+      onErfassen: () => materialWechsel.setze(em, 'einsatzbereit'),
+      laeuft,
+      wartet: materialWechsel.beschaeftigt && !laeuft,
+      fehler: materialFehler.grund(em.id),
+    };
+  };
+
   /** Öffnet den Seitenblick einer Einheit; vor den Spalten, deren Name ihn öffnet (LLH-2249). */
   const oeffne = useCallback(
     (key: string, mittel: string | null = null) => {
@@ -784,6 +840,18 @@ export default function KraefteuebersichtPage() {
   const abschnittName = (aid: number) =>
     (abschnitteQuery.data ?? []).find((a) => a.id === aid)?.name ?? `Abschnitt ${aid}`;
   const chips = aktiveFilterChips(filter, abschnittName);
+  /**
+   * Namen des gewählten Abschnitts samt Unterabschnitten, in Listenfolge: der Filter zählt sie
+   * mit (LLH-2430), die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts. Der Sprung
+   * „nicht einsatzbereit“ nennt deshalb alle, sonst fehlten dort die Fahrzeuge der Unterabschnitte.
+   */
+  const abschnittNamenImFilter = (() => {
+    if (filter.abschnittId == null) return null;
+    const alle = abschnitteQuery.data ?? [];
+    const teilbaum = eigeneAbschnitte(filter.abschnittId, alle);
+    const namen = alle.filter((a) => teilbaum.has(a.id)).map((a) => abschnittName(a.id));
+    return namen.length > 0 ? namen : [abschnittName(filter.abschnittId)];
+  })();
   /** Gefiltert ist nur, was wirkt: eine Sicht ohne lesbare Quelle filtert nicht (D4). */
   const gefiltert = chips.length > 0 || treffer != null;
 
@@ -1118,6 +1186,20 @@ export default function KraefteuebersichtPage() {
             // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
             zulauf={gefiltert ? null : zulauf}
             zulaufZiel={nachforderungenPfad(einsatzId)}
+            // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
+            // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
+            einheitenZiel={kraefteuebersichtPfad(einsatzId, {
+              sicht: 'ohne-auftrag',
+              abschnitt: filter.abschnittId,
+              traeger: filter.traeger,
+            })}
+            fahrzeugeZiel={fahrzeugePfad(einsatzId, {
+              nur: {
+                status: 'nicht_verfuegbar',
+                abschnitt: abschnittNamenImFilter,
+                traeger: filter.traeger,
+              },
+            })}
             onNeuladen={() => {
               // Nur freie Listen: `refetch` liefe trotz `enabled: false` in den 403.
               if (freigabenGescheitert) freigabenWiederholen();
@@ -1369,6 +1451,16 @@ export default function KraefteuebersichtPage() {
         helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
+        materialStatus={materialStatus}
+        materialFehler={materialFehler.grund}
+        desinfektionErfassen={desinfektionErfassen}
+        // „Besatzung nicht erfasst“ führt zur Besatzung in der Fahrzeugliste (LLH-2431); nur wer
+        // dort schreiben darf, bekommt den Sprung.
+        besatzungZiel={(z) =>
+          darfSchreiben && z.mittelId != null
+            ? fahrzeugePfad(einsatzId, { fahrzeug: z.mittelId, besatzung: true })
+            : null
+        }
         onSchliessen={() => {
           setBlickKey(null);
           setMarkiert(null);

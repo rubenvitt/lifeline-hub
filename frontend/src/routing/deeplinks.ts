@@ -256,14 +256,18 @@ export function kraefteuebersichtPfad(
   einsatzId: number,
   opts: {
     einheit?: number;
-    abschnitt?: number;
     sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
+    /** Filter „Abschnitt“ der Seite (`filter_abschnitt`, kein Deeplink-Ziel). */
+    abschnitt?: number | null;
+    /** Filter „Trägerorganisation“ der Seite. */
+    traeger?: string | null;
   } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     einheit: opts.einheit,
-    filter_abschnitt: opts.abschnitt,
+    filter_abschnitt: opts.abschnitt ?? undefined,
     sicht: opts.sicht,
+    traeger: opts.traeger ?? undefined,
   });
 }
 
@@ -1065,15 +1069,48 @@ export function einheitAusVorlagePfad(einsatzId: number, vorlageId: number): str
  */
 export type FahrzeugeAnsicht = 'liste' | 'tableau';
 
-/** `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). */
+/**
+ * Kopffilter der Fahrzeugliste, mit denen ein Sprung sie eingrenzt (LLH-2431): die Spalten
+ * `status` (Kategorie), `abschnitt` und `traeger` der Seite, je ein Wert.
+ */
+export type FahrzeugeFilter = Partial<
+  Record<'status' | 'abschnitt' | 'traeger', string | readonly string[] | null>
+>;
+
+/**
+ * `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). `besatzung` ist ein
+ * AUFTRAG zu `fahrzeug` (LLH-2431): der Bereich „Details“ der Zeile klappt auf, dort steht die
+ * Besatzung. `nur` grenzt die Liste ein: es schreibt den Listenzustand der Seite
+ * ({@link listenZustandParams}), damit eine Zahl auf genau die gezählten Fahrzeuge führt; die
+ * Sortierung bleibt die Vorgabe der Liste.
+ */
 export function fahrzeugePfad(
   einsatzId: number,
-  opts: { fahrzeug?: number; ansicht?: FahrzeugeAnsicht } = {},
+  opts: {
+    fahrzeug?: number;
+    ansicht?: FahrzeugeAnsicht;
+    besatzung?: boolean;
+    nur?: FahrzeugeFilter;
+  } = {},
 ): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'fahrzeuge'), {
+  const pfad = mitQuery(einsatzModulPfad(einsatzId, 'fahrzeuge'), {
     fahrzeug: opts.fahrzeug,
     ansicht: opts.ansicht,
+    besatzung: opts.besatzung ? 1 : undefined,
   });
+  const filter: Record<string, string[]> = {};
+  for (const [spalte, wert] of Object.entries(opts.nur ?? {})) {
+    // Mehrere Werte je Spalte: ein Abschnitt samt Unterabschnitten (LLH-2430).
+    const werte = (typeof wert === 'string' ? [wert] : (wert ?? [])).filter((w) => w !== '');
+    if (werte.length > 0) filter[spalte] = werte;
+  }
+  const liste = listenZustandParams(new URLSearchParams(), {
+    sortierung: undefined,
+    filter,
+    suche: '',
+  }).toString();
+  if (liste === '') return pfad;
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}${liste}`;
 }
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
@@ -1108,10 +1145,16 @@ export function einsatzabschnittePfad(
     neu?: boolean;
     ansicht?: AbschnitteAnsicht;
     nur?: AbschnitteNur;
+    /**
+     * Auftrag zu `abschnitt` (LLH-2431): das Feld „Abschnittsleiter“ steht nach dem Sprung offen.
+     * Ausweg des Hinweises „ohne Leiter“; die Seite räumt ihn mit dem Ziel.
+     */
+    leiter?: boolean;
   } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'einsatzabschnitte'), {
     abschnitt: opts.abschnitt,
+    leiter: opts.leiter ? 1 : undefined,
     neu: opts.neu ? 1 : undefined,
     ansicht: opts.ansicht,
     nur: opts.nur,

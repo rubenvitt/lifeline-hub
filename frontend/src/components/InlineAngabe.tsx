@@ -233,6 +233,16 @@ export interface InlineAngabeProps<T> {
   gesperrt?: string | { beschreibungId: string };
   /** Jedes Öffnen der Eingabe, etwa um den Serverstand für einen Feld-CAS festzuhalten. */
   onOeffnen?: () => void;
+  /**
+   * Öffnet die Eingabe von außen (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“): ein Hinweis führt mit einem Klick in genau dieses Feld. Jeder Auftrag ist ein NEUES
+   * Objekt, auch der zweite Klick auf denselben Hinweis. Geöffnet wird wie durch den eigenen Knopf
+   * (Fokus in der Eingabe, `onOeffnen`); ohne Schreibrecht, gesperrt oder schon offen geschieht
+   * nichts. `onAuftragErledigt` kommt in JEDEM Fall: bliebe der Auftrag beim Aufrufer liegen,
+   * öffnete ein neues Einhängen oder ein später gewährtes Recht das Feld ungefragt.
+   */
+  auftragOeffnen?: object | null;
+  onAuftragErledigt?: () => void;
   /** Meldet, ob die offene Bearbeitung einen geänderten, ungespeicherten Entwurf hat. */
   onEntwurf?: (geaendert: boolean) => void;
   /** Jedes Schließen einer offenen Bearbeitung, auch durch Sperre oder Aushängen. */
@@ -348,6 +358,8 @@ export function InlineAngabe<T>({
   gesperrt,
   onEntwurf,
   onOeffnen,
+  auftragOeffnen = null,
+  onAuftragErledigt,
   onSchliessen,
   vermerk,
   praesenz,
@@ -611,6 +623,15 @@ export function InlineAngabe<T>({
         'mit bearbeitenDaneben steht sie als Inhalt und „Bearbeiten“ daneben (LLH-1426).',
     );
   });
+
+  // Öffnen von außen (LLH-2431): einmal je Auftrag. `oeffnen` prüft die Sperre selbst und lässt
+  // eine schon offene Bearbeitung mit ihrem Entwurf stehen; erledigt ist der Auftrag so oder so.
+  useEffect(() => {
+    if (!auftragOeffnen) return;
+    if (darfSchreiben) oeffnen();
+    onAuftragErledigt?.();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [auftragOeffnen]);
 
   if (!darfSchreiben && !bearbeitet)
     return ausloeser ? null : (

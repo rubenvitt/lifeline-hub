@@ -435,6 +435,150 @@ describe('EinsatzabschnittePage', () => {
     expect(await screen.findByText('Abschnitt: Nord')).toBeInTheDocument();
   });
 
+  describe('Ausweg „ohne Leiter“ (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+    /** Zwei Abschnitte ohne Leiter; vorgewählt steht der erste (Nord). */
+    const ohneLeiter = [
+      funkAbschnitt,
+      { ...funkAbschnitt, id: 6, name: 'Süd', sortier: 1, rufname: null },
+    ];
+    const personal = http.get('/api/incidents/1/personnel', () =>
+      HttpResponse.json([{ id: 3, name: 'Carla Christ' }]),
+    );
+
+    it('„Leiter eintragen“ am Knoten wählt den Abschnitt und öffnet das Feld', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Leiter eintragen für Abschnitt Süd' }),
+      );
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      const feld = await within(detail).findByRole('combobox', { name: 'Abschnittsleiter' });
+      await waitFor(() => expect(feld).toHaveFocus());
+    });
+
+    it('der Auftrag gilt einmal: wer den Abschnitt später wieder wählt, findet das Feld zu', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Leiter eintragen für Abschnitt Süd' }),
+      );
+      const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' });
+      await userEvent.click(await findInTree('Nord'));
+      await screen.findByRole('region', { name: 'Abschnitt: Nord' });
+      await userEvent.click(await findInTree('Süd'));
+      const wieder = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      expect(within(wieder).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+    });
+
+    // Ein Auftrag je Klick: bliebe der erste liegen, weil das Feld schon offen war, täte derselbe
+    // Knopf nach „Abbrechen“ nichts mehr.
+    it('derselbe Knopf öffnet das Feld nach „Abbrechen“ wieder, auch nach einem Klick bei offenem Entwurf', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      const knopf = await screen.findByRole('button', {
+        name: 'Leiter eintragen für Abschnitt Süd',
+      });
+      await userEvent.click(knopf);
+      const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      // Mit geändertem Entwurf bleibt das Feld beim Klick daneben offen.
+      await userEvent.click(
+        await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' }),
+      );
+      await userEvent.click(await screen.findByRole('option', { name: 'Carla Christ' }));
+      await userEvent.click(knopf);
+      expect(within(sued).getByRole('combobox', { name: 'Abschnittsleiter' })).toBeInTheDocument();
+      await userEvent.click(
+        within(sued).getByRole('button', { name: 'Bearbeitung von Abschnittsleiter abbrechen' }),
+      );
+      expect(within(sued).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+      await userEvent.click(knopf);
+      expect(
+        await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' }),
+      ).toBeInTheDocument();
+    });
+
+    // Bliebe der Auftrag nach dem Öffnen liegen, ginge das Feld beim nächsten Einhängen des
+    // Details von selbst wieder auf.
+    it('nach „Abbrechen“ bleibt das Feld zu, auch wenn das Detail neu eingehängt wird', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Leiter eintragen für Abschnitt Süd' }),
+      );
+      const sued = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      await within(sued).findByRole('combobox', { name: 'Abschnittsleiter' });
+      await userEvent.click(
+        within(sued).getByRole('button', { name: 'Bearbeitung von Abschnittsleiter abbrechen' }),
+      );
+      await userEvent.click(screen.getByRole('radio', { name: 'Organigramm' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Abschnitt: Süd' })).toBeNull(),
+      );
+      await userEvent.click(screen.getByRole('radio', { name: 'Gliederung' }));
+      const wieder = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      expect(within(wieder).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+    });
+
+    it('?abschnitt=<id>&leiter=1 öffnet das Feld und räumt beide Parameter', async () => {
+      server.use(personal, ...handlers('einsatzleitung', 'aktiv', ohneLeiter));
+      let adresse = '';
+      function Adresse() {
+        adresse = useLocation().search;
+        return null;
+      }
+      renderMitProviders(
+        <Routes>
+          <Route
+            path="/einsaetze/:id/einsatzabschnitte"
+            element={
+              <>
+                <Adresse />
+                <EinsatzabschnittePage />
+              </>
+            }
+          />
+        </Routes>,
+        { route: '/einsaetze/1/einsatzabschnitte?abschnitt=6&leiter=1&ansicht=organigramm' },
+      );
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      expect(
+        await within(detail).findByRole('combobox', { name: 'Abschnittsleiter' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(adresse).toBe(''));
+    });
+
+    it('nur Ansicht: das Etikett bleibt, der Knopf entfällt, der Deeplink öffnet nichts', async () => {
+      server.use(personal, ...handlers('beobachter', 'aktiv', ohneLeiter));
+      renderMitProviders(
+        <Routes>
+          <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
+        </Routes>,
+        { route: '/einsaetze/1/einsatzabschnitte?abschnitt=6&leiter=1' },
+      );
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Süd' });
+      expect(within(screen.getByRole('tree')).getAllByText('ohne Leiter')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: /Leiter eintragen/ })).toBeNull();
+      expect(within(detail).queryByRole('combobox', { name: 'Abschnittsleiter' })).toBeNull();
+    });
+
+    it('ohne Freigabe Personal: das Feld steht gesperrt mit Grund (M16)', async () => {
+      server.use(
+        personal,
+        ...handlers('einsatzleitung', 'aktiv', ohneLeiter),
+        http.get('/api/incidents/1/module-access', () =>
+          HttpResponse.json(freigabenFixture({ personal: { zugriff: false } })),
+        ),
+      );
+      renderPage();
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Nord' });
+      expect(await within(detail).findByText('Modul Personal gesperrt')).toBeInTheDocument();
+      expect(
+        within(detail).getByRole('button', { name: /Abschnittsleiter eintragen/ }),
+      ).toBeDisabled();
+    });
+  });
+
   // Spec `seiten-zustaende`, „Deeplink auf ein Objekt, das es nicht gibt“ (LLH-1827).
   it('?abschnitt=<id> eines unbekannten Abschnitts zeigt den Hinweis', async () => {
     server.use(...handlers());

@@ -29,19 +29,22 @@ entlassen dürfen Einsatzleitung und Führungspersonal.
 
 1. Unter „Kräfte & Mittel“ „Fahrzeuge“ öffnen; oben rechts steht die Ansicht „Liste“.
 2. Je Fahrzeug „Einheit“, „Status“ und „Besatzung“ lesen. Die Besatzung steht als Urteil, etwa
-   „Besatzung nicht erfasst“ oder „Soll erfüllt“, daneben Ist- und Soll-Stärke.
+   „Besatzung nicht erfasst“ oder „Soll erfüllt“, daneben Ist- und Soll-Stärke. Für
+   Einsatzleitung und Führungspersonal klappt ein Klick auf „Besatzung nicht erfasst“ die
+   „Details“ des Fahrzeugs auf und setzt die Eingabe in „Kraft zur Besatzung …“.
 
    ![Fahrzeugliste mit Funkrufname und Typ darunter, Einheit, FMS-Status, Besatzung und dem Menü „Weitere Aktionen“ je Fahrzeug, darüber der Knopf „Spalten“](../bilder/fahrzeuge/fahrzeuge.png)
 
 3. In „Funkrufname, Typ, Kennzeichen“ suchen, oder im Kopf der Spalten „Typ“, „Einheit“,
    „Abschnitt“, „Status“ und „Träger“ filtern: das Trichterzeichen öffnet die Werte zum Ankreuzen,
-   „OK“ übernimmt sie. Gefiltert wird nur nach Spalten, die in der Liste stehen. Ein Klick auf einen
-   Spaltenkopf sortiert nach dieser Spalte, ein zweiter kehrt die Folge um; die Gruppen nach Status
-   bleiben dabei stehen. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der
-   Treffer und je Wert ein Knopf, etwa „Träger: ASB“, der genau diesen Filter entfernt; „Filter
-   zurücksetzen“ leert Suche und Filter. Auf dem Handy stehen Ansicht, Filter und „Sortieren“
-   hinter dem Knopf „Filter“ im Kopf der Seite; er nennt die Zahl gewählter Filter, etwa
-   „Filter (1)“; „wie geliefert“ in „Sortieren“ stellt die Reihenfolge ohne Sortierung wieder
+   „OK“ übernimmt sie. Gefiltert wird nur nach Spalten, die in der Liste stehen; fehlen
+   „Abschnitt“ und „Träger“ unter 1600 px als Spalte, stehen sie als Felder über der Tabelle. Ein
+   Klick auf einen Spaltenkopf sortiert nach dieser Spalte, ein zweiter kehrt die Folge um; die
+   Gruppen nach Status bleiben dabei stehen. Ist die Liste eingeschränkt, steht darüber „Gefiltert“
+   mit der Zahl der Treffer und je Wert ein Knopf, etwa „Träger: ASB“, der genau diesen Filter
+   entfernt; „Filter zurücksetzen“ leert Suche und Filter. Auf dem Handy stehen Ansicht, Filter und
+   „Sortieren“ hinter dem Knopf „Filter“ im Kopf der Seite; er nennt die Zahl gewählter Filter,
+   etwa „Filter (1)“; „wie geliefert“ in „Sortieren“ stellt die Reihenfolge ohne Sortierung wieder
    her. „Ad-hoc-Fahrzeug“ steht dort im Menü „Weitere Aktionen zu den Fahrzeugen“.
 
 ### Fahrzeuge aus dem Stamm disponieren
@@ -150,7 +153,9 @@ dieses Recht steht er ohne Rahmen da.
 
 Für Einsatzleitung und Führungspersonal:
 
-1. In der Liste beim Fahrzeug „Details“ aufklappen.
+1. In der Liste beim Fahrzeug „Details“ aufklappen; bei einem Fahrzeug ohne Besatzung genügt ein
+   Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Kräfteübersicht führt „Besatzung
+   erfassen ›“ an dieselbe Stelle.
 2. Unter „Kraft zur Besatzung …“ eine Person wählen. Sie steht sofort in der Besatzung. Gibt es
    die Person im Einsatz noch nicht, ihren Namen tippen und „„‹Name›“ als Person anlegen“ wählen:
    Sie wird als Ad-hoc-Kraft disponiert und sitzt danach auf dem Fahrzeug. Der Name einer Person
