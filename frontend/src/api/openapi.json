@@ -22704,6 +22704,20 @@
             "type": "integer",
             "format": "int64"
           },
+          "herkunft": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`helfer_app`, wenn die Sichtung aus einer Sendung der Helfer-App stammt (LLH-2444)."
+          },
+          "herkunft_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444)."
+          },
           "id": {
             "type": "integer",
             "format": "int64"

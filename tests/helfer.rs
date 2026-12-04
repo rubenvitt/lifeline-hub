@@ -3336,3 +3336,84 @@ async fn hundert_zielwechsel_melden_der_leitung_einmal_sofort() {
     // Der Rest kommt gebündelt als Nachzügler am Ende des Fensters (`live`, Unit-Test).
     assert_eq!(ereignisse(&mut rx, "helfer").len(), 1);
 }
+
+/// Body einer Sendung von Sichtungen (LLH-2444).
+fn sichtungen_body(name: &str) -> Value {
+    let jetzt = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    json!({
+        "sent_at": jetzt,
+        "triaged_by": name,
+        "patients": [{
+            "client_id": "p1", "number": "12345678", "number_kind": "pat",
+            "triages": [{"client_id": "s1", "category": "sk2", "at": jetzt}],
+        }],
+    })
+}
+
+#[tokio::test]
+async fn kopplung_sendet_sichtungen_erst_nach_bestaetigung() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage",
+        &cookie,
+        Some(&sichtungen_body("Jemand anders")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(v["reason"], "not_confirmed", "{v}");
+
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage",
+        &cookie,
+        Some(&sichtungen_body("Jemand anders")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["patients"][0]["result"], "new", "{v}");
+    let name: Option<String> =
+        sqlx::query_scalar("SELECT herkunft_name FROM person_sichtung WHERE einsatz_id = ?")
+            .bind(l.einsatz)
+            .fetch_one(&l.pool)
+            .await
+            .unwrap();
+    assert_eq!(name.as_deref(), Some("Max M."));
+}
+
+#[tokio::test]
+async fn vermittelte_kopplung_sendet_keine_sichtungen() {
+    let l = lage().await;
+    let (gid, cookie) = anmelden(&l, "unit", l.einheit, "Max M.").await;
+    let (s, v) = bestaetigen(&l, gid, json!({"is_tracker": true})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ik: i64 = sqlx::query_scalar(
+        "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, \
+         gegenueber_name, richtung, zustand, zuletzt_gesehen_at) \
+         VALUES ('elw/1', 'k', 'ELW 1', 'wird_gemeldet', 'aktiv', datetime('now')) RETURNING id",
+    )
+    .fetch_one(&l.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE geraet_kopplung SET vermittelt_an = ? WHERE id = ?")
+        .bind(ik)
+        .bind(gid)
+        .execute(&l.pool)
+        .await
+        .unwrap();
+    let (s, v) = anfrage_json(
+        &l.app,
+        "POST",
+        "/api/devices/me/triage",
+        &cookie,
+        Some(&sichtungen_body("Max M.")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["reason"], "relayed_incident", "{v}");
+}

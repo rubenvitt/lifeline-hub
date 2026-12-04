@@ -50,7 +50,7 @@ const SELECT_ALLE: &str = "\
 /// sind damit Teil der Replay-idempotenten Anlage (ein `client_id`-Replay schreibt nichts
 /// neu). Paarregel, Wertebereich und `vermisst_seit`-Regeln prüft der Handler; `vermisst_seit`
 /// kommt dort bereits aufgelöst an (Angabe oder Serverzeit, nur bei Status `vermisst`).
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct NeueDaten<'a> {
     pub name: Option<&'a str>,
     pub vorname: Option<&'a str>,

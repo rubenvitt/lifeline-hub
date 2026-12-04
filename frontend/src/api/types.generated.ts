@@ -9112,6 +9112,10 @@ export interface components {
             gesichtet_at: string;
             /** Format: int64 */
             gesichtet_von: number;
+            /** @description `helfer_app`, wenn die Sichtung aus einer Sendung der Helfer-App stammt (LLH-2444). */
+            herkunft?: string | null;
+            /** @description Name „gesichtet von“ aus der Helfer-App; fehlt ohne Profil (LLH-2444). */
+            herkunft_name?: string | null;
             /** Format: int64 */
             id: number;
             kategorie: components["schemas"]["Sichtungskategorie"];
