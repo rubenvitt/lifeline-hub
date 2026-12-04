@@ -108,12 +108,12 @@ export interface UngewoehnlichFelder<W> {
 
 const KEINE_GRUENDE: Readonly<Record<string, string>> = Object.freeze({});
 
-function gleicherInhalt(a: unknown, b: unknown): boolean {
+function isInhaltGleich(a: unknown, b: unknown): boolean {
   return Object.is(a, b) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 /** Gründe je Feld und eine Signatur der ungewöhnlichen Werte (`null` = alles üblich). */
-function ermittle<W extends object>(
+function checkFelder<W extends object>(
   werte: Partial<W> | undefined,
   pruefungen: UngewoehnlichPruefungen<W> | undefined,
   ausgangswerte: W | undefined,
@@ -126,7 +126,7 @@ function ermittle<W extends object>(
       if (!pruefe) continue;
       const wert = werte[feld];
       // Was beim Öffnen schon so stand, hat schon jemand bestätigt: es fragt nicht erneut.
-      if (ausgangswerte && gleicherInhalt(wert, ausgangswerte[feld])) continue;
+      if (ausgangswerte && isInhaltGleich(wert, ausgangswerte[feld])) continue;
       const grund = pruefe(wert, werte);
       if (grund === null) continue;
       gruende[feld] = grund;
@@ -150,7 +150,7 @@ export function useUngewoehnlichFelder<W extends object>(
 ): UngewoehnlichFelder<W> {
   const basis = useId();
   const [angefragt, setAngefragt] = useState<string | null>(null);
-  const befund = ermittle(werte, pruefungen, ausgangswerte);
+  const befund = checkFelder(werte, pruefungen, ausgangswerte);
   // Stabile Identität, solange sich kein Grund ändert: der Kontext weckt die Felder sonst bei
   // jedem Tastendruck.
   const schluessel = JSON.stringify(befund.gruende);
@@ -166,12 +166,13 @@ export function useUngewoehnlichFelder<W extends object>(
     erstesFeld: Object.keys(gruende)[0] ?? null,
     bereit: befund.signatur !== null && befund.signatur === angefragt,
     vorAbsenden: (w: W) => {
-      const { signatur } = ermittle(w, pruefungen, ausgangswerte);
+      const { signatur } = checkFelder(w, pruefungen, ausgangswerte);
       if (signatur === null || signatur === angefragt) return true;
       setAngefragt(signatur);
       return false;
     },
-    erstesFeldVon: (w: W) => Object.keys(ermittle(w, pruefungen, ausgangswerte).gruende)[0] ?? null,
+    erstesFeldVon: (w: W) =>
+      Object.keys(checkFelder(w, pruefungen, ausgangswerte).gruende)[0] ?? null,
     zuruecksetzen,
     hinweisId,
   };
