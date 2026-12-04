@@ -121,37 +121,43 @@ Migration: `helfer_einladung.review_zugang INTEGER NOT NULL DEFAULT 0 CHECK (rev
 Die Marke setzt nur `helfer::review_zugang`; keine Route nimmt sie an. Die Tabelle wird nicht
 gespiegelt, die Spalte also auch nicht.
 
+Ein Einsatz mit einer Einladung mit Marke ist ein **Review-Einsatz** und bleibt es, auch wenn die
+Einladung widerrufen ist. Eine eigene Spalte am Einsatz gibt es nicht (`einsatz` wird gespiegelt).
+
+`code_hash` ist über die ganze Tabelle eindeutig, auch über widerrufene Zeilen. Widerruft
+`review_zugang` eine Review-Einladung, ersetzt es deshalb zugleich ihren `code_hash` durch
+`review-widerrufen-<id>` (kein SHA-256, löst nie ein). So lässt sich derselbe Code später wieder
+einrichten, und die alte Zeile bleibt mit ihrer Marke an ihrem Einsatz.
+
 ### Einrichten und Halten (`src/helfer/review_zugang.rs`, neu)
 
 `sichern` läuft beim Start nach den Migrationen und danach als Takt alle 60 Sekunden. Es ist
 idempotent.
 
-**Ohne Schalter** widerruft der Start jede noch gültige Review-Einladung. Mehr tut er nicht: der
-Review-Einsatz bleibt als gewöhnlicher Einsatz stehen, ein Takt läuft nicht.
+**Ohne Schalter** widerruft der Start jede noch nicht widerrufene Review-Einladung. Mehr tut er
+nicht: der Review-Einsatz bleibt stehen (weiter ohne Spiegel, siehe unten), ein Takt läuft nicht.
 
 **Mit Schalter:**
 
-1. **Nicht an einer gekoppelten Instanz.** Hat die Instanz eine Instanzkopplung
-   (`instanz_kopplung`), richtet `sichern` nichts ein, widerruft gültige Review-Einladungen und
-   warnt im Log. So kann der Review-Einsatz nie an einem Hub oder ELW erscheinen, ohne dass die
-   Abfragen des Spiegels eine Ausnahme lernen.
-2. **Organisation und Ersteller:** die älteste Organisation der Instanz (kleinste `id`) und ihr
+1. **Organisation und Ersteller:** die älteste Organisation der Instanz (kleinste `id`) und ihr
    ältester aktiver System-Admin. Er steht als `erstellt_von` an Einsatz und Einladung und als
    `bestaetigt_von` an den Kopplungen; im ETB nennt der Text den Server, nicht ihn. Gibt es
    keinen, warnt `sichern` und richtet nichts ein.
-3. **Review-Einsatz:** der Einsatz der gültigen Review-Einladung, wenn er aktiv, nicht gelöscht
-   und kein Spiegel ist. Sonst legt `sichern` einen neuen an: Stichwort „App-Review
-   (Testzugang)“, eine Einheit „Review-Team“, `helfer_selbstanmeldung = 0` (er erscheint nicht in
-   der Liste der Helfergeräte). Der erste ETB-Eintrag sagt, was der Einsatz ist.
-4. **Review-Einladung:** genau eine, mit dem Hash des Codes aus dem Schalter, `review_zugang = 1`
-   und `laeuft_ab_at = '9999-12-31 23:59:59'`. Passt der Hash der vorhandenen nicht zum Schalter
-   (der Betreiber hat den Code gewechselt), wird sie widerrufen und eine neue angelegt. Trägt eine
-   andere, gültige Einladung denselben Hash (`code_hash` ist eindeutig), warnt `sichern` und
-   richtet nichts ein.
-5. **Zähler:** `einloesungen` wird auf die Zahl der noch offenen Kopplungen dieser Einladung
+2. **Review-Einsatz:** der jüngste Review-Einsatz dieser Organisation, der aktiv, nicht gelöscht
+   und kein Spiegel ist (auch einer, dessen Einladung widerrufen ist: nach Schalter aus und
+   wieder an entsteht kein zweiter). Gibt es keinen, legt `sichern` einen neuen an: Stichwort
+   „App-Review (Testzugang)“, eine Einheit „Review-Team“, `helfer_selbstanmeldung = 0` (er
+   erscheint nicht in der Liste der Helfergeräte). Der erste ETB-Eintrag sagt, was der Einsatz
+   ist.
+3. **Review-Einladung:** genau eine nicht widerrufene, am Review-Einsatz, mit dem Hash des Codes
+   aus dem Schalter, `review_zugang = 1` und `laeuft_ab_at = '9999-12-31 23:59:59'`. Jede andere
+   nicht widerrufene Review-Einladung (anderer Code, anderer Einsatz) wird widerrufen. Trägt eine
+   Einladung **ohne** Marke denselben Hash, gleich in welchem Zustand, warnt `sichern` („Code
+   schon vergeben, bitte einen anderen wählen“) und richtet nichts ein.
+4. **Zähler:** `einloesungen` wird auf die Zahl der noch offenen Kopplungen dieser Einladung
    gesetzt. `EINLOESUNGEN_MAX` begrenzt damit, wie viele Anmeldungen zugleich laufen (200), nicht
    wie viele es je gab. Die Drosseln je Quelle beim Einlösen bleiben.
-6. **Nachzügler:** jede Kopplung der Review-Einladung, die seit mehr als 2 Sekunden `unbestaetigt`
+5. **Nachzügler:** jede Kopplung der Review-Einladung, die seit mehr als 2 Sekunden `unbestaetigt`
    ist, wird bestätigt (siehe unten). Das fängt einen Neustart zwischen Anmeldung und Bestätigung.
 
 ### Vorbestätigung
@@ -162,22 +168,26 @@ die eingelöste Einladung die Marke trägt. Nur dann startet er eine Aufgabe im 
 1. 2 Sekunden warten. Die Antwort auf das Einlösen bleibt `unbestaetigt`: die App geht ihren
    gewohnten Weg über „Wartet auf Bestätigung“ und sieht bei der nächsten Abfrage (alle
    15 Sekunden) „Angemeldet“.
-2. In einer Transaktion `bestaetigung::bestaetigen` mit dem gewählten Ziel, ohne Kraft
-   (`KraftWahl::Keine`), als Ortungsgerät genau dann, wenn die Kraft „Mich orten lassen“ gewählt
-   hat, mit `ersetzen: true` (der jüngste Prüfer übernimmt die Ortungsrolle der Einheit). Dazu ein
-   ETB-Eintrag: „Helfer <Name> automatisch bestätigt (Review-Zugang)“. Danach dieselben
-   Live-Meldungen wie in der Route der Leitung.
+2. In einer Transaktion `bestaetigung::bestaetigen` mit dem gewählten Ziel und der Aufnahme als
+   Kraft aus dem Profil (`KraftWahl::Aufnahme`, Funktion aus den Qualifikationen wie in der Route
+   der Leitung), als Ortungsgerät genau dann, wenn die Kraft „Mich orten lassen“ gewählt hat, mit
+   `ersetzen: true` (der jüngste Prüfer übernimmt die Ortungsrolle der Einheit). Dazu ein
+   ETB-Eintrag: „Helfer <Name> automatisch bestätigt und aufgenommen (Review-Zugang)“. Danach
+   dieselben Live-Meldungen wie in der Route der Leitung.
 3. 30 Sekunden warten, dann der Beispielauftrag (unten), wenn die Kopplung noch aktiv ist.
 
 Die Bedingung steht an **einer** Stelle (`review_zugang::is_review_kopplung`: Schalter gesetzt,
-`einladung_id` zeigt auf eine nicht widerrufene Einladung mit Marke) und wird in der Transaktion
-der Bestätigung erneut geprüft. Ein Helfergerät (`…/me/incidents/{id}/join`) und eine vermittelte
+`einladung_id` zeigt auf eine nicht widerrufene Einladung mit Marke am Einsatz der Kopplung) und
+wird in der Transaktion der Bestätigung erneut geprüft. Ein Helfergerät (`…/me/incidents/{id}/join`) und eine vermittelte
 Kopplung haben keine Einladung und werden nie automatisch bestätigt.
 
 ### Beispielauftrag
 
-Ein gewöhnlicher Auftrag über `auftrag::repo::anlegen_tx` an die Einheit des Helfers, Ersteller
-wie oben, mit ETB-Eintrag, zugestellt über `helfer::pager::deliver`:
+Ein gewöhnlicher Auftrag über `auftrag::repo::anlegen_tx` an die **Person** des Helfers (die
+Kraft aus der Aufnahme, `empfaenger_typ = 'person'`), Ersteller wie oben, mit ETB-Eintrag,
+zugestellt über `helfer::pager::deliver`. An die Einheit ginge er an jeden, der gerade über den
+Review-Zugang angemeldet ist, und jeder neue Prüfer sähe die Aufträge aller früheren
+(`EIGENE_ZEILE`, `src/helfer/auftraege.rs`).
 
 - Text: „Beispielauftrag für die App-Prüfung: Bitte am Sammelpunkt melden. (Sample task for app
   review: please report to the assembly point.)“
@@ -187,6 +197,15 @@ wie oben, mit ETB-Eintrag, zugestellt über `helfer::pager::deliver`:
 Ob eine Mitteilung auf dem iPhone ankommt, hängt wie bei jedem Auftrag an `--ios-push` des
 Testservers und daran, dass die App ihre Push-Anmeldung in den 30 Sekunden abgegeben hat. Ohne
 beides steht der Auftrag trotzdem in der Liste der App.
+
+### Nie im Spiegel
+
+Ein Review-Einsatz verlässt die Instanz nicht, wie ein Demo-Einsatz. Heute nehmen vier Abfragen
+Demo-Einsätze mit `NOT EXISTS (SELECT 1 FROM demo_import …)` aus: `spiegel/liefern.rs`
+(`list_gefuehrt`), `spiegel/hinweis.rs`, `spiegel/lebensende.rs` und `fuehrung/repo.rs`
+(`OHNE_AKTE`). Sie bekommen einen gemeinsamen SQL-Baustein „bleibt lokal“ (Demo-Einsatz oder
+Review-Einsatz), damit eine fünfte Stelle beide Ausnahmen zusammen bekommt. Die Instanz darf
+gekoppelt sein; der Schalter hängt nicht an der Instanzkopplung.
 
 ### Schutz der Review-Einladung vor der Oberfläche
 
@@ -234,12 +253,14 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
   - MUST: Eine Helfer-Kopplung bestätigt außer der Einsatzleitung nur `helfer::review_zugang`, und
     nur, wenn der Schalter gesetzt ist und die Kopplung aus der Review-Einladung stammt.
   - MUST NOT: Keine Route und kein Request-Typ setzt oder liest `review_zugang` zum Schreiben.
-  - MUST NOT: Kein Review-Zugang an einer Instanz mit Instanzkopplung.
+  - MUST: Ein Review-Einsatz wird nie gespiegelt und bekommt keine Führungsakte; jede Abfrage,
+    die Demo-Einsätze ausnimmt, nimmt ihn über denselben Baustein aus.
   - MUST: Ohne Schalter widerruft der Start jede Review-Einladung.
   - MUST: Der Code steht nur in der Umgebung des Servers und im Geheimnis `HELFER_REVIEW_ZUGANG`.
   - Prüfung mit `verlange`/`verbiete`, etwa: `review_zugang = 1` kommt nur in
     `src/helfer/review_zugang.rs` vor; `bestaetigung::bestaetigen` wird nur aus
-    `src/routes/helfer.rs`, der Vermittlung und `src/helfer/review_zugang.rs` gerufen.
+    `src/routes/helfer.rs` und `src/helfer/review_zugang.rs` gerufen (die Vermittlung bestätigt
+    über `geraet_repo::helfer_vermittelt_bestaetigen` und bleibt unberührt).
 - **ADR-0154** bekommt einen Nachtrag mit Verweis auf ADR-0157 (der Zugang ist kein frischer
   72-Stunden-Zugang mehr); seine Regeln bleiben.
 - **`src/AGENTS.md`**, Abschnitt Helfergerät oder ein eigener kurzer Abschnitt: die Regel mit
@@ -265,11 +286,15 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
 
 ## Tests
 
-- `review_zugang::sichern`: legt an, ist idempotent, wechselt den Code, widerruft ohne Schalter,
-  richtet an einer gekoppelten Instanz nichts ein, legt nach einem abgeschlossenen Review-Einsatz
-  einen neuen an, setzt den Zähler.
-- Einlösen über die Review-Einladung: Antwort `unbestaetigt`, danach `aktiv` mit ETB-Eintrag und
-  Beispielauftrag (Zeit im Test gestellt, nicht gewartet).
+- `review_zugang::sichern`: legt an, ist idempotent, wechselt den Code und wieder zurück,
+  widerruft ohne Schalter und richtet danach mit demselben Code am selben Einsatz wieder ein,
+  legt nach einem abgeschlossenen Review-Einsatz einen neuen an, lehnt einen Code ab, den eine
+  gewöhnliche Einladung trägt, setzt den Zähler.
+- Einlösen über die Review-Einladung: Antwort `unbestaetigt`, danach `aktiv` mit Kraft,
+  ETB-Eintrag und Beispielauftrag an die Person (Zeit im Test gestellt, nicht gewartet). Ein
+  zweiter Helfer am selben Einsatz sieht den Auftrag des ersten nicht.
+- Spiegel: ein Review-Einsatz steht nicht in `list_gefuehrt` und den drei anderen Abfragen, auch
+  nicht nach widerrufener Einladung.
 - Gegenprobe: eine gewöhnliche Einladung am selben Server mit gesetztem Schalter bleibt
   `unbestaetigt`; eine Einladung mit Marke bleibt ohne Schalter `unbestaetigt` (die Marke allein
   reicht nie).
@@ -283,8 +308,8 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
 
 1. Der Schalter ist ein einziger Wert, der Code selbst (`LIFELINE_REVIEW_ZUGANG_CODE`); kein
    zweiter Ein/Aus-Schalter.
-2. Kein Review-Zugang an einer Instanz mit Instanzkopplung, statt den Review-Einsatz aus dem
-   Spiegel auszunehmen.
+2. Ein Review-Einsatz bleibt wie ein Demo-Einsatz lokal (gemeinsamer Baustein an den vier
+   Abfragen des Spiegels); die Instanz darf gekoppelt sein.
 3. Der Review-Einsatz liegt in der ältesten Organisation der Instanz, Ersteller ist ihr ältester
    aktiver System-Admin.
 4. Die Bestätigung kommt 2 Sekunden nach dem Einlösen, nicht in dessen Antwort: die App geht den
@@ -293,8 +318,12 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
    eingelösten.
 6. Am Review-Einsatz sind „Neue Einladung“ und „Widerrufen“ gesperrt (409), und die Seite der
    Helfer zeigt einen Hinweis statt der Knöpfe.
-7. Der Beispielauftrag kommt 30 Sekunden nach der Bestätigung, deutsch mit englischem Zusatz.
+7. Der Server nimmt den Helfer bei der Bestätigung als Kraft auf (wie „Aufnehmen“ der Leitung);
+   der Beispielauftrag geht 30 Sekunden später an diese Person, deutsch mit englischem Zusatz.
+   Die Kräfte bleiben nach dem Ende der Anmeldung im Review-Einsatz stehen.
 8. Ohne das Geheimnis verhält sich das Store-Skript wie heute.
+9. Eine widerrufene Review-Einladung gibt ihren Code frei (`code_hash` wird ersetzt), damit
+   derselbe Code wieder eingerichtet werden kann.
 
 ## Dem Bauenden überlassen
 
