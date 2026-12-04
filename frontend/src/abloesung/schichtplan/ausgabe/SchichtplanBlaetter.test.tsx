@@ -193,4 +193,23 @@ describe('SchichtplanBlaetter (LLH-1557)', () => {
     zeigen();
     expect(screen.getAllByText('1400–1700').length).toBeGreaterThan(0);
   });
+
+  it('eine Schicht ab 24 h nennt den Tag ihres Endes (LLH-2424)', () => {
+    zeigen({
+      plan: {
+        ...PLAN,
+        schichten: [
+          schicht({
+            id: '9',
+            posten: 'einheit:4',
+            von: '2026-08-15 04:00:00',
+            bis: '2026-08-16 10:00:00',
+          }),
+        ],
+      },
+    });
+    // 15.08. 06:00 bis 16.08. 12:00 Ortszeit: 30 h, nicht „0600–1200“.
+    expect(screen.getAllByText('0600–161200').length).toBeGreaterThan(0);
+    expect(screen.queryByText('0600–1200')).toBeNull();
+  });
 });

@@ -202,6 +202,25 @@ describe('SchichtplanRaster, kurze Blöcke (LLH-2418, A5)', () => {
   });
 });
 
+describe('SchichtplanRaster, Zeitraum eines Blocks (LLH-2424)', () => {
+  it('Kachel, Name, Titel und Menü nehmen den Zeitraum aus `formatZeitraum`', async () => {
+    zeige({
+      bloecke: [{ ...BLOCK, id: 9, von: T0 + 4 * STUNDE, bis: T0 + 7 * STUNDE }],
+      formatZeit: (ms) => `${new Date(ms).getUTCHours()}:00`,
+      formatZeitraum: () => '0600–051200',
+      blockMenue: { eintraege: () => EINTRAEGE, onWahl: vi.fn() },
+    });
+    const block = blockKnopf();
+    expect(block).toHaveAccessibleName('Streife 2 0600–051200, Anna, Ben, besetzt');
+    expect(block).toHaveAttribute('title', '0600–051200 · Anna, Ben · besetzt');
+    expect(block).toHaveTextContent('0600–051200 · besetzt');
+    fireEvent.contextMenu(block, { clientX: 300, clientY: 80, button: 2 });
+    await waitFor(() =>
+      expect(offenesMenue()).toHaveAccessibleName('Aktionen zu Streife 2 0600–051200'),
+    );
+  });
+});
+
 describe('wortPasst (LLH-2418, A5)', () => {
   it('das Ampelwort steht nur, wenn es ganz in den Block passt', () => {
     expect(wortPasst('besetzt', 70)).toBe(true);

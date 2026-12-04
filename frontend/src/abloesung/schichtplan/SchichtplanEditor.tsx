@@ -28,6 +28,7 @@ import { MenueAusloeser } from '../../components/MenueAusloeser';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useViewport } from '../../components/useViewport';
 import { ZugPointerSensor } from '../../components/zugPointerSensor';
+import { blockZeitraum } from './blockZeit';
 import type { RasterBlock, RasterZeile, Spanne, ZugStand } from './raster';
 import SchichtenErzeugenDialog from './SchichtenErzeugenDialog';
 import { useBlockMenue } from './blockMenue';
@@ -265,6 +266,8 @@ export default function SchichtplanEditor<P>({
 
   const blockVon = (id: number) => bloecke.find((b) => b.id === id) ?? null;
   const zeitText = (ms: number) => uhrzeit(dayjs(ms), konventionen);
+  const zeitraumText = (von: number, bis: number) => blockZeitraum(von, bis, konventionen);
+  const listeZeit = adapter.liste?.formatZeit;
   const markeText = (ms: number) => {
     const u = uhrzeit(dayjs(ms), konventionen);
     return /^00:?00$/.test(u) ? datum(dayjs(ms), konventionen) : u;
@@ -479,7 +482,9 @@ export default function SchichtplanEditor<P>({
               zeilen={z}
               bloecke={adapter.rasterBloecke}
               jetzt={jetzt}
-              formatZeit={adapter.liste?.formatZeit ?? zeitText}
+              formatZeitraum={
+                listeZeit ? (von, bis) => `${listeZeit(von)}–${listeZeit(bis)}` : zeitraumText
+              }
               onOeffnen={openBlock}
               alleBloecke={adapter.liste?.alleBloecke}
             />
@@ -517,6 +522,7 @@ export default function SchichtplanEditor<P>({
                   zone={konventionen.zeitzone}
                   formatMarke={markeText}
                   formatZeit={zeitText}
+                  formatZeitraum={zeitraumText}
                   onAnlegen={onAnlegen}
                   onAendern={onAendern}
                   onKopieren={onKopieren}

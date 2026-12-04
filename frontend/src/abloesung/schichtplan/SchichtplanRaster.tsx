@@ -99,8 +99,13 @@ export interface SchichtplanRasterProps {
   zone: string | null | undefined;
   /** Beschriftung einer Stundenmarke. */
   formatMarke: (ms: number) => string;
-  /** Uhrzeit im zugänglichen Namen und am Schatten. */
+  /** Uhrzeit eines einzelnen Zeitpunkts (Beginn eines kurzen Blocks). */
   formatZeit: (ms: number) => string;
+  /**
+   * Zeitraum eines Blocks für Kachel, Namen, Schatten und Menü (`blockZeit.ts`: ab 24 h mit dem
+   * Tag des Endes, LLH-2424). Ohne: Uhrzeit–Uhrzeit aus `formatZeit`.
+   */
+  formatZeitraum?: (von: number, bis: number) => string;
   onAnlegen: (zeile: string, von: number, bis: number) => void;
   onAendern: (blockId: number, stand: ZugStand) => void;
   /** Ein verschobener Block mit Strg/Alt: Kopie an den Stand. Ohne gibt es keine Kopie per Zug. */
@@ -205,6 +210,7 @@ export default function SchichtplanRaster({
   zone,
   formatMarke,
   formatZeit,
+  formatZeitraum: formatZeitraumProp,
   onAnlegen,
   onAendern,
   onKopieren,
@@ -377,10 +383,12 @@ export default function SchichtplanRaster({
     onMenueJetzt.current?.(true);
     return () => onMenueJetzt.current?.(false);
   }, [menueOffen]);
+  const formatZeitraum =
+    formatZeitraumProp ?? ((von: number, bis: number) => `${formatZeit(von)}–${formatZeit(bis)}`);
   const menueName = (() => {
     if (menueBlock == null) return '';
     const titel = zeilen.find((z) => z.schluessel === menueBlock.zeile)?.titel;
-    const zeit = `${formatZeit(menueBlock.von)}–${formatZeit(menueBlock.bis)}`;
+    const zeit = formatZeitraum(menueBlock.von, menueBlock.bis);
     return `Aktionen zu ${titel != null ? `${titel} ` : ''}${zeit}`;
   })();
 
@@ -546,6 +554,7 @@ export default function SchichtplanRaster({
                           darfSchreiben={darfSchreiben}
                           personenZiel={personenZiel}
                           formatZeit={formatZeit}
+                          formatZeitraum={formatZeitraum}
                           kontext={
                             blockMenue ? kontextAusloeser<HTMLButtonElement>(b.id) : undefined
                           }
@@ -595,7 +604,7 @@ export default function SchichtplanRaster({
                           alignItems: 'center',
                         }}
                       >
-                        {`${formatZeit(schatten.stand.von)}–${formatZeit(schatten.stand.bis)}`}
+                        {formatZeitraum(schatten.stand.von, schatten.stand.bis)}
                         {schatten.kopie ? ' · Kopie' : ''}
                         {schatten.pruefung !== 'ok' && schatten.pruefung !== 'unveraendert'
                           ? ` · ${PRUEFUNG_TEXT[schatten.pruefung]}`
@@ -654,6 +663,7 @@ interface BlockKachelProps {
   darfSchreiben: boolean;
   personenZiel: boolean;
   formatZeit: (ms: number) => string;
+  formatZeitraum: (von: number, bis: number) => string;
   /** Handler des Kontextmenüs (`useKontextMenue`); ohne bleibt das Browsermenü. */
   kontext?: KontextHandler<HTMLButtonElement>;
   onDruck: (e: ReactPointerEvent, art: 'verschieben' | 'anfang' | 'ende') => void;
@@ -678,13 +688,14 @@ function BlockKachel({
   darfSchreiben,
   personenZiel,
   formatZeit,
+  formatZeitraum,
   kontext,
   onDruck,
   onKlick,
 }: BlockKachelProps) {
   const { token, rollen } = useRollen();
   const einzug = blockEinzug(token.marginSM);
-  const zeit = `${formatZeit(block.von)}–${formatZeit(block.bis)}`;
+  const zeit = formatZeitraum(block.von, block.bis);
   const name = `${zeileTitel} ${zeit}`;
   const instanz = useId();
   const { setNodeRef, isOver } = useDroppable({
