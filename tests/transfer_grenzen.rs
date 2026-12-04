@@ -11,7 +11,7 @@
 use axum::body::{to_bytes, Body, Bytes};
 use axum::http::{header, Request, StatusCode};
 use futures::StreamExt;
-use lifeline_hub::app::RouterOptionen;
+use lifeline_hub::app::{build_router_mit, RouterOptionen};
 use lifeline_hub::transfer::MAX_GLEICHZEITIGE_UPLOADS;
 use std::time::Duration;
 use tower::ServiceExt;
@@ -198,13 +198,21 @@ const STUECKE: usize = 8;
 const PAUSE: Duration = Duration::from_millis(100);
 
 async fn mit_engem_budget() -> (axum::Router, String, i64) {
-    let (app, _pool) = setup_mit_optionen(RouterOptionen {
-        zulassungs_budget: Some(ENGES_BUDGET),
-        ..Default::default()
-    })
-    .await;
-    let admin = login_cookie(&app, "admin", "startpw12").await;
-    let einsatz = einsatz_anlegen(&app, &admin).await;
+    // Anmeldung und Einsatz über einen Router ohne enges Budget, auf derselben Datenbank: Das
+    // Budget gilt jeder Anfrage, und die Anmeldung prüft das Passwort mit Argon2. Unter der
+    // Coverage-Instrumentierung und paralleler Last brauchte schon sie mehr als 250 ms und kam
+    // mit 503 zurück, bevor der gemessene Upload überhaupt lief. Gemessen wird nur der Upload.
+    let (vorbereitung, pool, live) =
+        common::setup_mit_optionen_und_live(RouterOptionen::default()).await;
+    let admin = login_cookie(&vorbereitung, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&vorbereitung, &admin).await;
+    let app = build_router_mit(
+        common::test_state(&pool, &live),
+        RouterOptionen {
+            zulassungs_budget: Some(ENGES_BUDGET),
+            ..Default::default()
+        },
+    );
     (app, admin, einsatz)
 }
 
