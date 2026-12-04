@@ -23,7 +23,8 @@ Eine neue Unwetterwarnung meldet die App von selbst als Alarm.
 3. Darunter „Vorhersage 24 h“ lesen. Jede Zeile fasst drei Stunden zusammen („19–22“):
    Temperatur, Regen, Regenwahrscheinlichkeit, Wind mit Richtung und die stärkste Böe; die
    Einheit steht im Spaltenkopf. Erreicht ein Wert ein Warnkriterium des Deutschen
-   Wetterdienstes, steht es als Marke in der Zeile („Sturmböen“, „Heftiger Starkregen“). Die
+   Wetterdienstes, steht es als Marke in der Zeile („Sturmböen“, „Heftiger Starkregen“), auf
+   schmalen Bildschirmen (Tablet hochkant, Handy) in einer eigenen Zeile direkt darunter. Die
    letzte Zeile nennt die Regensumme und die stärkste Böe des ganzen Zeitraums.
 
    ![Seite „Wetter & Pegel“ mit zwei amtlichen Warnungen und der Vorhersage als Tabelle, darin die Marken „Heftiger Starkregen“, „Sturmböen“ und „Windböen“](../bilder/wetter-pegel/wetter-pegel.png)
@@ -130,7 +131,8 @@ steht er über den aktuellen Bedingungen.
 - „Vorhersage 24 h“ beginnt mit der laufenden Stunde und fasst je Zeile drei Stunden zusammen:
   die Temperatur zu Beginn, der Regen als Summe, die Regenwahrscheinlichkeit und die Böen als
   höchster Stundenwert, der Wind aus der ersten Stunde. Fehlt der Quelle ein Stundenwert, steht
-  ein Strich statt einer Teilsumme.
+  ein Strich statt einer Teilsumme. Reicht ein älterer Stand nicht mehr für 24 Stunden, zeigt die
+  Tabelle weniger Zeilen; die letzte Zeile nennt die Stunden, die sie zusammenfasst („18 h“).
 - Die Balken hinter Regen und Böen haben eine feste Skala (voll bei 40 mm in drei Stunden und bei
   120 km/h): dieselbe Länge bedeutet an jedem Tag dasselbe. Sie bewerten nichts.
 - Eine Marke in der Vorhersage („Windböen“, „Starkregen“, „Frost“) sagt: ein Stundenwert erreicht
