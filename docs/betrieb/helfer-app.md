@@ -186,7 +186,12 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   `lifeline-helfer-android-<version>-<code>.apk` mit `.sha256` ans Release des Tags, nie
   überschrieben (`scripts/android/apk-ablegen.sh --datei`), dann `helfer.json` und die feste
   `lifeline-helfer.apk` in die Kanäle (siehe [Updates](#updates-android)). Ein Entwurf schreibt
-  keinen Kanal.
+  keinen Kanal. Den Dateinamen bilden `ablegen` und `kanal` selbst aus Version und Code
+  (`android-kanal.mjs --app helfer --apk-name`), er ist keine Ausgabe des Jobs `tag`: GitHub
+  verwirft eine Job-Ausgabe, deren Wert ein Geheimnis des Jobs enthält („Skip output … since it
+  may contain secret“), und der Key-Alias der Signatur steht im Namen (LLH-2442; am Tag
+  `v1.0.0-alpha.212` hing deshalb keine Helfer-APK am Release). Fehlt eine der übrigen Ausgaben,
+  endet `ablegen` mit diesem Grund.
 - **Android, PR** (Job `pr`): `:helfer:assemblePr` ohne jedes Geheimnis. Die APK ist ein
   **Test-Paket**: Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lifeline Helfer PR“, signiert mit
   dem eingecheckten Debug-Schlüssel `android/helfer/pr-debug.keystore`. Sie installiert sich
