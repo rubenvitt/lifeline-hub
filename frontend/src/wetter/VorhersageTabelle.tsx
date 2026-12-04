@@ -17,11 +17,12 @@
  * Spalte und die Marken eines Blocks stehen in einer eigenen Zeile darunter. Unter `md` (Handy)
  * dazu sechs schmale Spalten mit kurzen Köpfen.
  */
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { useId, useRef, type CSSProperties } from 'react';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import { datum, stunde } from '../anzeige/zeitDarstellung';
 import {
   Augenbraue,
+  NUR_VORLESER,
   Status,
   Textstufe,
   monoStil,
@@ -32,6 +33,9 @@ import { useFeldBreite } from '../components/instrument/diagramm/useFeldBreite';
 import type { VorhersageBlock, VorhersageSumme } from './vorhersageBloecke';
 import { himmelsrichtung } from './wetterStand';
 import { zahlText } from './wetterText';
+
+/** Voller Name der Spalte, deren sichtbarer Kopf „Wahrsch.“ bzw. nur „%“ lautet. */
+const WAHRSCHEINLICHKEIT = 'Regenwahrscheinlichkeit in %';
 
 /** Regen in drei Stunden, bei dem der Balken voll ist. */
 export const REGEN_VOLL_MM = 40;
@@ -125,6 +129,8 @@ function windText(block: VorhersageBlock): string {
 
 export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal }: Props) {
   const { token, rollen } = useRollen();
+  /** Vorsatz der Zeilenkopf-Kennungen: zwei Tabellen auf einer Seite teilen keine. */
+  const kennung = useId();
   const rahmen = useRef<HTMLDivElement>(null);
   const rahmenBreite = useFeldBreite(rahmen, ERSATZ_BREITE);
   /** Keine Spalte „Warnkriterium“: die Marken stehen in einer Zeile unter ihrem Block. */
@@ -158,9 +164,13 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
     fontWeight: 'inherit',
   };
 
-  /** Spaltenkopf: Name als Augenbraue, die Einheit klein und gemischt darunter. */
-  const kopf = (name: string, einheit: string | null, stil?: CSSProperties) => (
-    <th scope="col" style={{ ...kopfZelle, ...stil }}>
+  /**
+   * Spaltenkopf: Name als Augenbraue, die Einheit klein und gemischt darunter. `vorlesen` ist der
+   * volle Name, wo der sichtbare Kopf nur eine Einheit oder eine Abkürzung trägt („%“,
+   * „Wahrsch.“): ein Vorleser nennt ihn zu jeder Zelle der Spalte.
+   */
+  const kopf = (name: string, einheit: string | null, stil?: CSSProperties, vorlesen?: string) => (
+    <th scope="col" aria-label={vorlesen} style={{ ...kopfZelle, ...stil }}>
       <Augenbraue style={{ color: rollen.gedaempft }}>{name}</Augenbraue>
       {einheit && (
         <>
@@ -174,7 +184,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
   );
 
   /** Zahl mit Balken: breit dahinter, schmal als Strich darunter. Ohne Wert kein Balken. */
-  const mitBalken = (wert: number | null, text: string, voll: number, nach?: ReactNode) => {
+  const mitBalken = (wert: number | null, text: string, voll: number) => {
     const spur = wert != null && (
       <span
         aria-hidden="true"
@@ -208,7 +218,6 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
     return (
       <span style={{ display: 'flex', alignItems: 'center', gap: token.marginXS }}>
         <span style={{ minWidth: ZAHL_BREITE, textAlign: 'right' }}>{text}</span>
-        {nach}
         {spur}
       </span>
     );
@@ -225,9 +234,10 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
   const blockZeilen = (block: VorhersageBlock) => {
     const mitFolgezeile = markenDarunter && block.marken.length > 0;
     const ohneLinie: CSSProperties = mitFolgezeile ? { borderBlockEnd: 0 } : {};
+    const kopfId = `${kennung}-${block.beginn}`;
     return [
       <tr key={block.beginn} data-lfh="wetter-block">
-        <th scope="row" style={{ ...links, ...ohneLinie, fontWeight: 500 }}>
+        <th id={kopfId} scope="row" style={{ ...links, ...ohneLinie, fontWeight: 500 }}>
           {blockZeit(block, konv)}
         </th>
         <td style={{ ...zelle, ...ohneLinie }}>{zahlText(block.temperaturC, 1)}</td>
@@ -258,7 +268,10 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
       </tr>,
       mitFolgezeile && (
         <tr key={`${block.beginn}-marken`} data-lfh="wetter-block-marken">
-          <td colSpan={spalten} style={{ ...markenZelle, paddingBlockStart: 0 }}>
+          {/* Die Folgezeile hat keinen eigenen Zeilenkopf: `headers` bindet sie an den ihres
+              Blocks, das Wort davor nennt die Spalte, die hier fehlt. */}
+          <td colSpan={spalten} headers={kopfId} style={{ ...markenZelle, paddingBlockStart: 0 }}>
+            <span style={NUR_VORLESER}>Warnkriterium: </span>
             <span style={markenReihe}>{marken(block)}</span>
           </td>
         </tr>
@@ -290,18 +303,18 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
             {schmal ? (
               <tr>
                 {kopf('Zeit', null, { textAlign: 'left' })}
-                {kopf('°C', null)}
-                {kopf('mm', null)}
-                {kopf('%', null)}
-                {kopf('Wind', null, { textAlign: 'left' })}
-                {kopf('Böen', null)}
+                {kopf('°C', null, undefined, 'Temperatur in °C')}
+                {kopf('mm', null, undefined, 'Regen in mm in 3 h')}
+                {kopf('%', null, undefined, WAHRSCHEINLICHKEIT)}
+                {kopf('Wind', null, { textAlign: 'left' }, 'Wind: Richtung und km/h')}
+                {kopf('Böen', null, undefined, 'Stärkste Böe in km/h')}
               </tr>
             ) : (
               <tr>
                 {kopf('Zeit', null, { textAlign: 'left', width: 84 })}
                 {kopf('Temperatur', '°C', { width: 104 })}
                 {kopf('Regen', 'mm in 3 h', { textAlign: 'left' })}
-                {kopf('Wahrsch.', '%', { width: 88 })}
+                {kopf('Wahrsch.', '%', { width: 88 }, WAHRSCHEINLICHKEIT)}
                 {kopf('Wind', 'aus · km/h', { textAlign: 'left', width: 104 })}
                 {kopf('Böen', 'km/h, stärkste', { textAlign: 'left' })}
                 {!markenDarunter &&

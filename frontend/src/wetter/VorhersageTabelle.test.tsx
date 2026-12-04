@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import VorhersageTabelle from './VorhersageTabelle';
+import VorhersageTabelle, { blockZeit, tagesgruppen } from './VorhersageTabelle';
 import { vorhersageSumme, type VorhersageBlock } from './vorhersageBloecke';
 import { dwdWarnkriterium } from '../theme/statusFarben';
 
@@ -191,6 +191,82 @@ describe('VorhersageTabelle', () => {
     const schmal = zeige(bloecke(8, marken), true);
     const folge = schmal.container.querySelector('[data-lfh="wetter-block-marken"] td');
     expect((folge as HTMLElement).style.fontFamily).toBe(wind);
+  });
+
+  describe('für Vorleser', () => {
+    const MARKE = { 1: { marken: [dwdWarnkriterium.sturmboeen] } };
+
+    it('die Folgezeile der Marken nennt „Warnkriterium“ und gehört zum Zeilenkopf ihres Blocks', () => {
+      const { container } = zeige(bloecke(8, MARKE), true);
+      const zelle = container.querySelector('[data-lfh="wetter-block-marken"] td') as HTMLElement;
+      const kopfId = within(zeilen(container)[1]).getByRole('rowheader').id;
+      expect(kopfId).not.toBe('');
+      expect(zelle.getAttribute('headers')).toBe(kopfId);
+      expect(zelle.textContent).toMatch(/^Warnkriterium:/);
+      // Jeder Block hat seine eigene Kennung.
+      const ids = zeilen(container).map((z) => within(z).getByRole('rowheader').id);
+      expect(new Set(ids).size).toBe(8);
+    });
+
+    it('die kurzen Köpfe am Handy tragen ihren vollen Namen', () => {
+      zeige(bloecke(8), true);
+      const namen = within(tabelle().querySelector('thead') as HTMLElement)
+        .getAllByRole('columnheader')
+        .map((th) => th.getAttribute('aria-label'));
+      expect(namen).toEqual([
+        null,
+        'Temperatur in °C',
+        'Regen in mm in 3 h',
+        'Regenwahrscheinlichkeit in %',
+        'Wind: Richtung und km/h',
+        'Stärkste Böe in km/h',
+      ]);
+    });
+
+    it('„Wahrsch.“ ist ausgeschrieben benannt', () => {
+      zeige(bloecke(8));
+      expect(
+        screen.getByRole('columnheader', { name: 'Regenwahrscheinlichkeit in %' }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('Tag der Zeitumstellung', () => {
+    const reihe = (ab: number): VorhersageBlock[] =>
+      Array.from({ length: 8 }, (_, k) => ({
+        beginn: ab + 3 * k * STUNDE,
+        ende: ab + 3 * (k + 1) * STUNDE,
+        ...RUHIG,
+      }));
+
+    it('Herbst: die Beschriftung folgt der Uhr, kein Block fehlt, der Tag wechselt einmal', () => {
+      // 24.10.2026 22:00 MESZ; um 03:00 wird auf 02:00 zurückgestellt.
+      const ab = Date.UTC(2026, 9, 24, 20);
+      const b = reihe(ab);
+      expect(b.map((x) => blockZeit(x, BERLIN))).toEqual([
+        '22–01',
+        '01–03',
+        '03–06',
+        '06–09',
+        '09–12',
+        '12–15',
+        '15–18',
+        '18–21',
+      ]);
+      const gruppen = tagesgruppen(b, ab + 30 * 60_000, BERLIN);
+      expect(gruppen.map((g) => [g.wort, g.bloecke.length])).toEqual([
+        ['Heute', 1],
+        ['Morgen', 7],
+      ]);
+    });
+
+    it('Frühjahr: die übersprungene Stunde verlängert die Beschriftung, nicht den Block', () => {
+      // 28.03.2026 21:00 MEZ; um 02:00 wird auf 03:00 vorgestellt.
+      const ab = Date.UTC(2026, 2, 28, 20);
+      const b = reihe(ab);
+      expect(b.map((x) => blockZeit(x, BERLIN)).slice(0, 3)).toEqual(['21–00', '00–04', '04–07']);
+      expect(tagesgruppen(b, ab, BERLIN).map((g) => g.bloecke.length)).toEqual([1, 7]);
+    });
   });
 
   describe('Balken auf fester Skala', () => {
