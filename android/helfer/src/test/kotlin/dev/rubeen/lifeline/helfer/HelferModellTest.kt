@@ -251,7 +251,7 @@ class HelferModellTest {
     }
 
     @Test
-    fun `ein geteiltes Geraet beantragt mit dem Geraetenamen und ohne Profil`() {
+    fun `ein geteiltes Geraet beantragt als Geteiltes Geraet mit dem Modell und ohne Profil`() {
         val dienste = Probedienste(profil = Profil("Alt"))
         dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
         val m = mit(dienste)
@@ -259,7 +259,7 @@ class HelferModellTest {
         assertNull("geteilt löscht das Profil", dienste.profil)
         m.heimatGescannt(orgQr)
         warte()
-        assertEquals(Antrag("ORG12345", "Pixel 9", "Pixel 9", shared = true), dienste.anfragen("beantragen").single().body)
+        assertEquals(Antrag("ORG12345", "Geteiltes Gerät", "Pixel 9", shared = true), dienste.anfragen("beantragen").single().body)
         assertEquals(Phase.Zuhause, m.phase)
         assertEquals(Nutzung.GETEILT, dienste.heimat?.nutzung)
     }

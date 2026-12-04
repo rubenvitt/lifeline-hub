@@ -147,6 +147,9 @@ public enum Anzeige {
     public static let nutzungEigen = "Mein Handy"
     public static let nutzungEigenText = "Das Profil bleibt auf diesem Handy."
     public static let nutzungGeteilt = "Geteiltes Gerät"
+    /// `name` im Antrag eines geteilten Geräts (es hat keine Person); `device_name` ist das
+    /// Modell. Der Admin sieht beides und „geteilt“.
+    public static let antragNameGeteilt = "Geteiltes Gerät"
     public static let nutzungGeteiltText =
         "Kein Profil auf dem Gerät. Name und Qualifikationen kommen bei jeder Anmeldung neu."
     /// Beim Wechsel zu „Geteiltes Gerät“ mit Profil.

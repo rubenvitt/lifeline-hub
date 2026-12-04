@@ -76,6 +76,7 @@ final class AnzeigeTexteTests: XCTestCase {
         ("nutzung_eigen", Anzeige.nutzungEigen),
         ("nutzung_eigen_text", Anzeige.nutzungEigenText),
         ("nutzung_geteilt", Anzeige.nutzungGeteilt),
+        ("antrag_name_geteilt", Anzeige.antragNameGeteilt),
         ("nutzung_geteilt_text", Anzeige.nutzungGeteiltText),
         ("nutzung_profil_geloescht", Anzeige.nutzungProfilGeloescht),
         ("code_text", Anzeige.codeText),

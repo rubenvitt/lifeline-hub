@@ -484,7 +484,8 @@ class HelferModell(
      * Servers: ein 401 heißt hier „Code ungültig“ ([Anzeige.meldung]), nicht „entzogen“.
      */
     private suspend fun sendeAntrag(dienste: Dienste, org: OrgEinladung): Boolean {
-        val name = if (nutzung == Nutzung.EIGEN) profil?.name ?: dienste.geraetename else dienste.geraetename
+        // Ein geteiltes Gerät hat keine Person: Name fest, Gerätename das Modell (wie iOS).
+        val name = profil?.takeIf { nutzung == Nutzung.EIGEN }?.name ?: Anzeige.ANTRAG_NAME_GETEILT
         val antrag = Antrag(org.code, name, dienste.geraetename, shared = nutzung == Nutzung.GETEILT)
         val rueckmeldung = io { dienste.verbindung(org.server, null).beantragen(antrag) }
         val antwort = if (rueckmeldung.isErfolg) Wire.antragAntwort(rueckmeldung.text) else null

@@ -166,6 +166,11 @@ object Anzeige {
     const val NUTZUNG_GETEILT = "Geteiltes Gerät"
     const val NUTZUNG_GETEILT_TEXT =
         "Kein Profil auf dem Gerät. Name und Qualifikationen kommen bei jeder Anmeldung neu."
+    /**
+     * `name` im Antrag eines geteilten Geräts (es hat keine Person); `device_name` ist das Modell.
+     * Der Admin sieht beides und „geteilt“.
+     */
+    const val ANTRAG_NAME_GETEILT = "Geteiltes Gerät"
     /** Beim Wechsel zu „Geteiltes Gerät“ mit Profil. */
     const val NUTZUNG_PROFIL_GELOESCHT = "Das Profil wird von diesem Handy gelöscht."
     /** Satz im Dialog „Code eingeben“. */

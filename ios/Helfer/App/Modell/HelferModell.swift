@@ -164,10 +164,6 @@ final class HelferModell {
     /// `Meldungstipp.warten`): `nil` innen heißt ohne Auftrag.
     @ObservationIgnored private var wartenderTipp: Int64??
 
-    /// Name im Antrag eines geteilten Geräts (es hat keine Person; der Admin sieht dazu
-    /// Gerätename und „geteilt“).
-    static let geteiltesGeraetName = "Geteiltes Gerät"
-
     /// `profilablage` und `heimat` nur in Tests mit `Umgebung.test` (ein Wegwerf-Verzeichnis, ein
     /// Stand der Heimatablage wie beim Start); im Testzustand speichert die App nichts.
     init(
@@ -373,7 +369,7 @@ final class HelferModell {
             anmeldung.verarbeite(.heimatGesetzt(profilNoetig: true))
             return
         }
-        guard await beantrage(org, name: profil?.name ?? Self.geteiltesGeraetName) else { return }
+        guard await beantrage(org, name: profil?.name ?? Anzeige.antragNameGeteilt) else { return }
         anmeldung.verarbeite(.heimatGesetzt(profilNoetig: false))
     }
 
