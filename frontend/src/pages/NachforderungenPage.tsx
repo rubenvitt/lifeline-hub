@@ -1,7 +1,7 @@
 import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
 import { Alert, App, Breadcrumb, Button, Input, Modal, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
@@ -50,7 +50,12 @@ import NachforderungBoard, {
   useBoardStand,
   type BoardAnsicht,
 } from '../nachforderungen/NachforderungBoard';
-import { boardGruppe, offenText, vorgabeStufe } from '../nachforderungen/nachforderungStufen';
+import {
+  boardGruppe,
+  istUeberfaellig,
+  offenText,
+  vorgabeStufe,
+} from '../nachforderungen/nachforderungStufen';
 import NachforderungFormular, {
   type NachforderungBezug,
   type NachforderungPersonBezug,
@@ -72,7 +77,8 @@ import {
   type UebernahmeWerte,
 } from '../nachforderungen/materialUebernahme';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
-import { useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { useAdressAenderung, useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { useAdressWahl } from '../routing/useAdressWert';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -89,6 +95,7 @@ import type { ZielNamen } from '../nachforderungen/zielVorschlaege';
 import {
   NACHFORDERUNG_BEZUG_PARAM,
   NACHFORDERUNG_PERSON_PARAM,
+  NACHFORDERUNGEN_NUR_ERLAUBT,
   NACHFORDERUNG_VORBELEGUNG_PARAMS,
   betreuungsstellePfad,
   parseNachforderungBezug,
@@ -148,6 +155,16 @@ export default function NachforderungenPage() {
     else naechste.set('stelle', String(stelleId));
     setSearchParams(naechste, { replace: true });
   };
+  // `?nur=ueberfaellig` grenzt das Brett auf Zusagen über ihrem erwarteten Eintreffen ein
+  // (LLH-2428, ADR-0157): die Regel des Zählers (`istUeberfaellig`). Neben „für Stelle“ wirken
+  // beide; das Zurücksetzen löscht beide in einem Zug.
+  const [nur, setNur] = useAdressWahl('nur', NACHFORDERUNGEN_NUR_ERLAUBT);
+  const aendereAdresse = useAdressAenderung();
+  const filterZuruecksetzen = () =>
+    aendereAdresse((naechste) => {
+      naechste.delete('stelle');
+      naechste.delete('nur');
+    });
   const schliesseFormular = () => {
     setFormOffen(false);
     setVorbelegung(null);
@@ -698,8 +715,10 @@ export default function NachforderungenPage() {
   const { gefiltert, stellenMitBezug } = useMemo(() => {
     const alle = nfQuery.data ?? [];
     // Filter „für Stelle“ (LLH-1082): Board und Spaltenzahlen, nicht der Seitenkopf.
-    const gefiltert =
+    const fuerStelle =
       stelleFilter == null ? alle : alle.filter((n) => n.betreuungsstelle_id === stelleFilter);
+    const gefiltert =
+      nur === 'ueberfaellig' ? fuerStelle.filter((n) => istUeberfaellig(n, jetzt)) : fuerStelle;
     return {
       gefiltert,
       // Stellen, für die es Nachforderungen gibt — die Wahl des Filters.
@@ -709,7 +728,7 @@ export default function NachforderungenPage() {
         ),
       ],
     };
-  }, [nfQuery.data, stelleFilter]);
+  }, [nfQuery.data, stelleFilter, nur, jetzt]);
   const board = useBoardStand(gefiltert, jetzt, zufluss);
   // Die Vorgabe gilt einmal, beim ersten Datenstand: danach bleibt die Stufe, auch wenn ihre
   // letzte Karte weiterwandert (sonst spränge das Segment am Handy mit).
@@ -796,6 +815,7 @@ export default function NachforderungenPage() {
     (nfId) => {
       const n = nfQuery.data?.find((x) => x.id === nfId);
       if (!n) return false;
+      setNur(undefined);
       const gruppe = boardGruppe(n, jetzt);
       setGewaehlteStufe(gruppe === 'eingetroffen-aelter' ? 'eingetroffen' : gruppe);
       if (gruppe === 'abgelehnt') setAbgelehntOffen(true);
@@ -812,6 +832,17 @@ export default function NachforderungenPage() {
     karte.scrollIntoView?.({ block: 'center' });
     setScrollZiel(null);
   }, [scrollZiel, gewaehlteStufe, abgelehntOffen, aeltereOffen, board.spalten]);
+  // Genau ein Treffer unter `?nur=`: hervorgehoben und einmal je Ankunft in den Blick gerollt.
+  // Geprüft mit dem ersten vollständigen Stand; löst sich später ein Treffer, springt nichts.
+  const trefferBereit = nur != null && nfQuery.isSuccess && einsatzQuery.isSuccess;
+  const einzelTreffer = trefferBereit && gefiltert.length === 1 ? gefiltert[0].id : null;
+  const { key: verlaufsEintrag } = useLocation();
+  const ankunftGeprueft = useRef<string | null>(null);
+  useEffect(() => {
+    if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
+    ankunftGeprueft.current = verlaufsEintrag;
+    if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
+  }, [trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
   useEffect(() => {
     if (fokusZiel == null) return;
     setFokusZiel(null);
@@ -938,7 +969,8 @@ export default function NachforderungenPage() {
     einheitGesperrt,
     onEinheitUebernehmen: freigabenBekannt ? onEinheitUebernehmen : undefined,
     werVorschlaege,
-    hervorgehobenId,
+    // Die ausdrückliche Hervorhebung eines Deeplinks gewinnt vor dem einzigen Treffer.
+    hervorgehobenId: hervorgehobenId ?? einzelTreffer,
     laeuftId: statusMutation.isPending ? statusMutation.variables?.nfId : null,
     stellenJeId,
     zielNamen,
@@ -1096,11 +1128,17 @@ export default function NachforderungenPage() {
           </div>
         </div>
       )}
-      {stelleFilter != null && (
+      {(stelleFilter != null || nur != null) && (
         <div style={{ marginBottom: token.marginSM }}>
           <Filterhinweis
-            merkmale={[filterName ? `Betreuungsstelle ${filterName}` : 'eine Betreuungsstelle']}
-            onZuruecksetzen={() => setzeStelleFilter(null)}
+            merkmale={[
+              ...(nur != null ? ['überfällig'] : []),
+              ...(stelleFilter != null
+                ? [filterName ? `Betreuungsstelle ${filterName}` : 'eine Betreuungsstelle']
+                : []),
+            ]}
+            onZuruecksetzen={filterZuruecksetzen}
+            dinge="Nachforderungen"
           />
         </div>
       )}
@@ -1109,6 +1147,7 @@ export default function NachforderungenPage() {
           stand={board}
           jetzt={jetzt}
           zufluss={zufluss}
+          leerTitel={nur != null ? 'Keine überfälligen Nachforderungen' : undefined}
           // Ein Dialog der Seite liegt im Portal: Fokus und Zeiger zählen dort nicht.
           // Ebenso ein Formular an einer Karte (LLH-1097 D10).
           halten={

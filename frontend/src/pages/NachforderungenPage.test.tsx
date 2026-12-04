@@ -1881,6 +1881,114 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
     expect(betreuungAbrufe).toBe(0);
     expect(screen.queryByRole('combobox', { name: 'Für Stelle' })).toBeNull();
   });
+
+  describe('?nur=ueberfaellig grenzt auf überfällige Zusagen ein (LLH-2428)', () => {
+    // Die Uhr der Datei steht auf 12:00 UTC: 11:00 ist verstrichen.
+    const ZUGESAGT = nf({
+      id: 5,
+      status: 'zugesagt',
+      zugesagt_at: '2026-06-12 10:00:00',
+      eintreffen_erwartet_at: '2026-06-12 11:00:00',
+      bezeichnung: 'Überfällige Zusage',
+      betreuungsstelle_id: 8,
+    });
+    const UNTERWEGS = nf({
+      id: 6,
+      status: 'unterwegs',
+      zugesagt_at: '2026-06-12 10:00:00',
+      unterwegs_at: '2026-06-12 10:30:00',
+      eintreffen_erwartet_at: '2026-06-12 11:30:00',
+      bezeichnung: 'Überfällig unterwegs',
+    });
+    const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+    const ort = () => screen.getByTestId('ort').textContent;
+    const scroll = vi.fn();
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = scroll;
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    it('das Brett zeigt nur überfällige Karten, das Band nennt es', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW, ZUGESAGT, UNTERWEGS]);
+      renderPage(nachforderungenPfad(1, { nur: 'ueberfaellig' }));
+      expect(await screen.findByText('Überfällige Zusage')).toBeInTheDocument();
+      expect(screen.getByText('Überfällig unterwegs')).toBeInTheDocument();
+      expect(screen.queryByText('Feldbetten für die Nacht')).toBeNull();
+      expect(screen.queryByText('2 RTW zur Verstärkung')).toBeNull();
+      expect(band()).toHaveTextContent('überfällig');
+      expect(ort()).toBe('/einsaetze/1/nachforderungen?nur=ueberfaellig');
+      expect(document.querySelector('[data-hervorgehoben="true"]')).toBeNull();
+    });
+
+    it('neben „für Stelle“ nennt das Band beide Merkmale, Zurücksetzen löscht beide in einem Zug', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW, ZUGESAGT, UNTERWEGS]);
+      renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig&stelle=8');
+      expect(await screen.findByText('Überfällige Zusage')).toBeInTheDocument();
+      expect(screen.queryByText('Überfällig unterwegs')).toBeNull();
+      await waitFor(() => expect(band()).toHaveTextContent('Betreuungsstelle Turnhalle Ost'));
+      expect(band()).toHaveTextContent('überfällig');
+      expect(document.querySelectorAll('[data-lfh="filterhinweis"]')).toHaveLength(1);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      expect(await screen.findByText('2 RTW zur Verstärkung')).toBeInTheDocument();
+      expect(ort()).toBe('/einsaetze/1/nachforderungen');
+      expect(band()).toBeNull();
+    });
+
+    it('genau ein Treffer ist hervorgehoben und einmal in den Blick gerollt', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, ZUGESAGT]);
+      renderPage(nachforderungenPfad(1, { nur: 'ueberfaellig' }));
+      await screen.findByText('Überfällige Zusage');
+      await waitFor(() =>
+        expect(document.querySelector('[data-nachforderung-id="5"]')).toHaveAttribute(
+          'data-hervorgehoben',
+          'true',
+        ),
+      );
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    });
+
+    it('am Handy steht die Stufe mit dem Treffer', async () => {
+      setzeViewportBreite(390);
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW, UNTERWEGS]);
+      renderPage(nachforderungenPfad(1, { nur: 'ueberfaellig' }));
+      expect(await screen.findByText('Überfällig unterwegs')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Unterwegs/ })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+
+    it('ohne Treffer nennt das Brett die leere Menge, das Band bleibt', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW]);
+      renderPage(nachforderungenPfad(1, { nur: 'ueberfaellig' }));
+      expect(await screen.findByText('Keine überfälligen Nachforderungen')).toBeInTheDocument();
+      expect(screen.queryByText('2 RTW zur Verstärkung')).toBeNull();
+      expect(band()).not.toBeNull();
+    });
+
+    it('ein Einzel-Deeplink gewinnt und löscht nur', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW, ZUGESAGT]);
+      renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig&nachforderung=3');
+      await waitFor(() =>
+        expect(document.querySelector('[data-nachforderung-id="3"]')).toHaveAttribute(
+          'data-hervorgehoben',
+          'true',
+        ),
+      );
+      await waitFor(() => expect(ort()).toBe('/einsaetze/1/nachforderungen'));
+      expect(band()).toBeNull();
+    });
+
+    it('ein unbekannter Wert grenzt nicht ein', async () => {
+      listeNachforderungen.mockResolvedValue([RTW, ZUGESAGT]);
+      renderPage('/einsaetze/1/nachforderungen?nur=quatsch');
+      expect(await screen.findByText('2 RTW zur Verstärkung')).toBeInTheDocument();
+      expect(band()).toBeNull();
+    });
+  });
 });
 
 describe('NachforderungenPage — Personenbezug (LLH-1573)', () => {

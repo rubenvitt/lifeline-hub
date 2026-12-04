@@ -259,17 +259,17 @@ sqlx (SQLite).
 - Consumes: `NACHFORDERUNGEN_NUR_ERLAUBT` (Task 1); `istUeberfaellig(n, jetzt)` aus
   `nachforderungen/nachforderungStufen.ts`.
 
-- [ ] **Step 1: Tests:** `?nur=ueberfaellig` → das Brett zeigt nur überfällige Karten, Band
+- [x] **Step 1: Tests:** `?nur=ueberfaellig` → das Brett zeigt nur überfällige Karten, Band
   „überfällig“; zusammen mit `?stelle=<id>` nennt das Band beide Merkmale und Zurücksetzen löscht
   beide in einem Zug (Adresse danach ohne beide); genau ein Treffer hervorgehoben und gerollt;
   kein Treffer → „Keine überfälligen Nachforderungen“; `?nachforderung=<id>` löscht `nur`;
   auf schmalem Schirm steht die Stufenwahl auf der ersten Stufe mit Karten.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** Filter in `gefiltert` (vor `useBoardStand`). Das Zurücksetzen
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** Filter in `gefiltert` (vor `useBoardStand`). Das Zurücksetzen
   schreibt `stelle` und `nur` in **einer** `useAdressAenderung`, nicht über zwei
   `setSearchParams`.
-- [ ] **Step 4: grün**, dazu `NachforderungenPage.gemerkt.test.tsx`.
-- [ ] **Step 5: Commit** `feat(nachforderungen): Brett grenzt über ?nur=ueberfaellig ein (LLH-2428)`
+- [x] **Step 4: grün**, dazu `NachforderungenPage.gemerkt.test.tsx`.
+- [x] **Step 5: Commit** `feat(nachforderungen): Brett grenzt über ?nur=ueberfaellig ein (LLH-2428)`
 
 ### Task 8: Einsatzabschnitte – `nur=kritisch`
 
