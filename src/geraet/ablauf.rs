@@ -16,7 +16,8 @@
 //! einen Ablauf während eines Neustarts nach.
 //!
 //! Derselbe Takt löscht am Hub Meldungen der Vermittlung, die das ELW nach
-//! `helfer::vermittlung::AUSGANG_ALTER_MAX` nicht abgeholt hat, und beendet vermittelte und
+//! `helfer::vermittlung::AUSGANG_ALTER_MAX` nicht abgeholt hat oder deren Instanzkopplung nicht
+//! mehr aktiv ist, und beendet vermittelte und
 //! ferne Kopplungen ohne Gegenstelle ([`raeume_vermittlung`]).
 //!
 //! Das Fenster ([`AblaufFenster`]) führt der Planer im Speicher. Ein Ablauf während eines Neustarts bleibt ungemeldet:
@@ -230,7 +231,7 @@ pub async fn raeume_helfer(pool: &SqlitePool, live: &LiveHub) -> Result<usize, A
 }
 
 /// Löscht Meldungen der Vermittlung, die älter als `helfer::vermittlung::AUSGANG_ALTER_MAX`
-/// sind, und beendet verwaiste vermittelte und ferne Kopplungen
+/// sind oder an einer nicht mehr aktiven Instanzkopplung hängen, und beendet verwaiste vermittelte und ferne Kopplungen
 /// (`helfer::vermittlung::hub::beende_verwaiste`, LLH-2392). Ein Fehler steht im Log und hält
 /// den Takt nicht an.
 pub async fn raeume_vermittlung(pool: &SqlitePool) {
