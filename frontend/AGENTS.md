@@ -1809,8 +1809,11 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
   fehlen Einträge am Ende, entfällt der Block. Das Backend holt dafür 27 h
   (`src/wetter/abruf.rs`).
 - **Einheit im Spaltenkopf, in der Zelle die Zahl.** Der Tag steht als Zwischenzeile („Heute
-  04dez26“), nie in der Zeitspalte. Unter `md` dieselbe Tabelle mit sechs schmalen Spalten, die
-  Marken in einer Folgezeile.
+  04dez26“), nie in der Zeitspalte. Die Spalte „Warnkriterium“ ist so breit wie ihr längstes
+  Wort; misst der Rahmen der Tabelle weniger als 800 px (Tablet hochkant), entfällt sie und die
+  Marken stehen in einer Zeile unter ihrem Block. Unter `md` dazu sechs schmale Spalten mit
+  kurzen Köpfen. Die Tabelle passt an jeder Breite in ihren Rahmen
+  (`e2e/wetter-pegel.spec.ts`).
 - **Balken sind Schmuck auf fester Skala** (voll bei 40 mm in drei Stunden bzw. 120 km/h), in
   Textfarbe und `aria-hidden`; sie bewerten nichts und ersetzen keine Zahl.
 - **Bewertet wird nur nach den Warnkriterien des DWD** (`dwdWarnkriterium` und die Funktionen

@@ -12,10 +12,12 @@
  * steht daneben. Bewertet wird nur über die Marken ({@link VorhersageBlock.marken}), jede mit
  * Wort.
  *
- * Unter `md` dieselbe Tabelle mit sechs schmalen Spalten; die Marken eines Blocks stehen dann
- * in einer eigenen Zeile darunter.
+ * Drei Fassungen derselben Tabelle. Breit: sieben Spalten, die Marken in der Spalte
+ * „Warnkriterium“. Misst der Rahmen weniger als {@link BREIT_AB} (Tablet hochkant), entfällt die
+ * Spalte und die Marken eines Blocks stehen in einer eigenen Zeile darunter. Unter `md` (Handy)
+ * dazu sechs schmale Spalten mit kurzen Köpfen.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import { datum, stunde } from '../anzeige/zeitDarstellung';
 import {
@@ -26,6 +28,7 @@ import {
   schriftStil,
   useRollen,
 } from '../components/instrument';
+import { useFeldBreite } from '../components/instrument/diagramm/useFeldBreite';
 import type { VorhersageBlock, VorhersageSumme } from './vorhersageBloecke';
 import { himmelsrichtung } from './wetterStand';
 import { zahlText } from './wetterText';
@@ -41,15 +44,28 @@ const FEHLT = '—';
 const STUNDE_MS = 60 * 60_000;
 /** Breite der Zahl vor dem Balken: „120“ und „99,9“ stehen rechtsbündig untereinander. */
 const ZAHL_BREITE = '4ch';
-/** Darunter stauchten sich die sieben Spalten; der Rahmen rollt dann selbst. */
-const MINDESTBREITE_BREIT = 640;
+/**
+ * Breite der Spalte „Warnkriterium“: das längste Wort („Extrem heftiger Starkregen“, 194 px)
+ * samt Polster. Ohne feste Breite teilte sie sich den Rest mit Regen und Böen und lief bei
+ * 1024 px über.
+ */
+const MARKEN_SPALTE = 226;
+/**
+ * Rahmenbreite, ab der die Spalte „Warnkriterium“ Platz hat: die vier festen Spalten (380), die
+ * Markenspalte und je 97 px für Regen und Böen mit ihrem Balken.
+ */
+export const BREIT_AB = 800;
+/** Ohne Markenspalte; darunter stauchten sich die Balken, der Rahmen rollt dann selbst. */
+const MINDESTBREITE_OHNE_MARKEN = 560;
+/** Solange nichts gemessen ist (erster Durchgang, jsdom), gilt der Rahmen als breit. */
+const ERSATZ_BREITE = 1000;
 
 interface Props {
   bloecke: readonly VorhersageBlock[];
   summe: VorhersageSumme;
   jetzt: number;
   konv: AnzeigeKonventionen;
-  /** Unter `md`: sechs schmale Spalten, Marken in einer Folgezeile. */
+  /** Unter `md`: sechs schmale Spalten mit kurzen Köpfen, Marken in einer Folgezeile. */
   schmal: boolean;
 }
 
@@ -109,7 +125,11 @@ function windText(block: VorhersageBlock): string {
 
 export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal }: Props) {
   const { token, rollen } = useRollen();
-  const spalten = schmal ? 6 : 7;
+  const rahmen = useRef<HTMLDivElement>(null);
+  const rahmenBreite = useFeldBreite(rahmen, ERSATZ_BREITE);
+  /** Keine Spalte „Warnkriterium“: die Marken stehen in einer Zeile unter ihrem Block. */
+  const markenDarunter = schmal || rahmenBreite < BREIT_AB;
+  const spalten = markenDarunter ? 6 : 7;
   const polster = schmal ? token.paddingXXS : token.paddingSM;
   const zahl = schmal ? monoStil('monoKlein') : monoStil('mono');
   const zelle: CSSProperties = {
@@ -189,9 +209,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
   };
 
   const marken = (block: VorhersageBlock) =>
-    block.marken.map((m) => (
-      <Status key={m.label} darstellung={m} groesse="klein" umbrechen={schmal} />
-    ));
+    block.marken.map((m) => <Status key={m.label} darstellung={m} groesse="klein" umbrechen />);
   const markenReihe: CSSProperties = {
     display: 'flex',
     flexWrap: 'wrap',
@@ -199,7 +217,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
   };
 
   const blockZeilen = (block: VorhersageBlock) => {
-    const mitFolgezeile = schmal && block.marken.length > 0;
+    const mitFolgezeile = markenDarunter && block.marken.length > 0;
     const ohneLinie: CSSProperties = mitFolgezeile ? { borderBlockEnd: 0 } : {};
     return [
       <tr key={block.beginn} data-lfh="wetter-block">
@@ -226,7 +244,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
         <td style={{ ...(schmal ? zelle : links), ...ohneLinie }}>
           {mitBalken(block.boeenKmh, zahlText(block.boeenKmh, 0), BOEEN_VOLL_KMH)}
         </td>
-        {!schmal && (
+        {!markenDarunter && (
           <td style={{ ...links, whiteSpace: 'normal' }}>
             {block.marken.length > 0 && <span style={markenReihe}>{marken(block)}</span>}
           </td>
@@ -252,12 +270,12 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
 
   return (
     <div data-lfh="wetter-vorhersage">
-      <div style={{ overflowX: 'auto' }}>
+      <div ref={rahmen} data-lfh="wetter-vorhersage-rahmen" style={{ overflowX: 'auto' }}>
         <table
           aria-label="Vorhersage je drei Stunden"
           style={{
             width: '100%',
-            minWidth: schmal ? undefined : MINDESTBREITE_BREIT,
+            minWidth: schmal ? undefined : markenDarunter ? MINDESTBREITE_OHNE_MARKEN : BREIT_AB,
             borderCollapse: 'collapse',
             tableLayout: schmal ? 'auto' : 'fixed',
           }}
@@ -280,7 +298,8 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
                 {kopf('Wahrsch.', '%', { width: 88 })}
                 {kopf('Wind', 'aus · km/h', { textAlign: 'left', width: 104 })}
                 {kopf('Böen', 'km/h, stärkste', { textAlign: 'left' })}
-                {kopf('Warnkriterium', null, { textAlign: 'left' })}
+                {!markenDarunter &&
+                  kopf('Warnkriterium', null, { textAlign: 'left', width: MARKEN_SPALTE })}
               </tr>
             )}
           </thead>
@@ -359,7 +378,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
                   </span>
                 )}
               </td>
-              {!schmal && <td style={fussZelle} />}
+              {!markenDarunter && <td style={fussZelle} />}
             </tr>
           </tfoot>
         </table>

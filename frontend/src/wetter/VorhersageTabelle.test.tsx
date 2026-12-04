@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import VorhersageTabelle from './VorhersageTabelle';
 import { vorhersageSumme, type VorhersageBlock } from './vorhersageBloecke';
@@ -228,6 +228,60 @@ describe('VorhersageTabelle', () => {
         'Marke: ein Stundenwert der Vorhersage erreicht ein Warnkriterium des Deutschen Wetterdienstes. Das ist keine amtliche Warnung.',
       ),
     ).toBeInTheDocument();
+  });
+
+  describe('Rahmen zu schmal für die Spalte „Warnkriterium“ (Tablet hochkant)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Der Rahmen misst `breite` px; jsdom kennt sonst kein Layout. */
+    function rahmenBreite(breite: number) {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: breite,
+      } as DOMRect);
+    }
+
+    const MIT_MARKEN = {
+      1: { marken: [dwdWarnkriterium.extrem_heftiger_starkregen, dwdWarnkriterium.strenger_frost] },
+    };
+
+    it('unter 800 px: die vollen Köpfe ohne „Warnkriterium“, die Marken in der Folgezeile', () => {
+      rahmenBreite(628);
+      const { container } = zeige(bloecke(8, MIT_MARKEN));
+      expect(kopf()).toEqual([
+        'Zeit',
+        'Temperatur °C',
+        'Regen mm in 3 h',
+        'Wahrsch. %',
+        'Wind aus · km/h',
+        'Böen km/h, stärkste',
+      ]);
+      const markenZeilen = container.querySelectorAll<HTMLElement>(
+        '[data-lfh="wetter-block-marken"]',
+      );
+      expect(markenZeilen).toHaveLength(1);
+      expect(markenZeilen[0].previousElementSibling).toBe(zeilen(container)[1]);
+      expect(markenZeilen[0].querySelector('td')?.getAttribute('colspan')).toBe('6');
+      expect(within(markenZeilen[0]).getByText('Extrem heftiger Starkregen')).toBeInTheDocument();
+      expect(zellen(zeilen(container)[1])).toHaveLength(6);
+      // Die Fußzeile folgt den sechs Spalten.
+      expect(
+        zellen(container.querySelector('[data-lfh="wetter-summe"]') as HTMLElement),
+      ).toHaveLength(6);
+    });
+
+    it('ab 800 px: sieben Spalten, die Marken in der Zeile', () => {
+      rahmenBreite(800);
+      const { container } = zeige(bloecke(8, MIT_MARKEN));
+      expect(kopf()).toHaveLength(7);
+      expect(container.querySelectorAll('[data-lfh="wetter-block-marken"]')).toHaveLength(0);
+      expect(within(zeilen(container)[1]).getByText('Strenger Frost')).toBeInTheDocument();
+    });
+
+    it('am Handy bleibt die schmale Fassung, auch wenn der Rahmen breit misst', () => {
+      rahmenBreite(900);
+      zeige(bloecke(8, MIT_MARKEN), true);
+      expect(kopf()).toEqual(['Zeit', '°C', 'mm', '%', 'Wind', 'Böen']);
+    });
   });
 
   describe('schmal (Handy)', () => {
