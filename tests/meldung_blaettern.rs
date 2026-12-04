@@ -327,3 +327,114 @@ async fn modulzaehler_zaehlt_weiter_den_gesamtbestand() {
     assert_eq!(s, StatusCode::OK, "{z}");
     assert_eq!(z["meldungen"]["offen"], 103, "{z}");
 }
+
+/// Vier Meldungen für `?bestaetigung_ueberfaellig=true` (LLH-2428): offen überfällig (intern),
+/// erledigt eskaliert (extern), offen überfällig aber bestätigt, offen ohne Pflicht. Liefert die
+/// beiden Treffer (offen, erledigt).
+async fn ueberfaellige_bestaetigungen(
+    app: &axum::Router,
+    pool: &sqlx::SqlitePool,
+    cookie: &str,
+    e: i64,
+) -> (i64, i64) {
+    let intern = anlegen(app, cookie, e, 3, "intern").await;
+    let extern_ = anlegen(app, cookie, e, 1, "extern").await;
+    for id in [intern[0], intern[1]] {
+        sqlx::query(
+            "UPDATE meldung SET bestaetigung_pflicht = 1, \
+             bestaetigung_frist_at = '2026-01-01 00:00:00' WHERE id = ?",
+        )
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    // Die zweite ist bestätigt: sie fällt heraus, obwohl ihre Frist abgelaufen ist.
+    let (s, v) = anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{e}/reports/{}/confirm", intern[1]),
+        cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    sqlx::query("UPDATE meldung SET bestaetigung_pflicht = 1, eskaliert = 1 WHERE id = ?")
+        .bind(extern_[0])
+        .execute(pool)
+        .await
+        .unwrap();
+    erledigen(pool, &extern_, |_| "2026-10-01 10:00:00".to_string()).await;
+    (intern[0], extern_[0])
+}
+
+#[tokio::test]
+async fn bestaetigung_ueberfaellig_liefert_offene_und_erledigte_treffer() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (offen, erledigt) = ueberfaellige_bestaetigungen(&app, &pool, &admin, e).await;
+
+    let basis = format!("/api/incidents/{e}/reports?bestaetigung_ueberfaellig=true");
+    let (s, v) = get(&app, &admin, &basis).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        ids(&v).into_iter().collect::<HashSet<_>>(),
+        HashSet::from([offen, erledigt]),
+        "bestätigte und pflichtlose Meldungen fehlen"
+    );
+
+    let (_, v) = get(&app, &admin, &format!("{basis}&phase=abgeschlossen")).await;
+    assert_eq!(ids(&v), vec![erledigt]);
+    let (_, v) = get(&app, &admin, &format!("{basis}&phase=offen")).await;
+    assert_eq!(ids(&v), vec![offen]);
+
+    // Ohne den Parameter und mit `false` bleibt die Liste, wie sie war.
+    let (_, v) = get(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/reports?bestaetigung_ueberfaellig=false"),
+    )
+    .await;
+    assert_eq!(ids(&v).len(), 4);
+    let (s, _) = get(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/reports?bestaetigung_ueberfaellig=vielleicht"),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn bestaetigung_ueberfaellig_achtet_die_richtung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (offen, erledigt) = ueberfaellige_bestaetigungen(&app, &pool, &admin, e).await;
+
+    let basis = format!("/api/incidents/{e}/reports?bestaetigung_ueberfaellig=true");
+    let (_, v) = get(&app, &admin, &format!("{basis}&richtung=intern")).await;
+    assert_eq!(ids(&v), vec![offen]);
+    let (_, v) = get(&app, &admin, &format!("{basis}&richtung=extern")).await;
+    assert_eq!(ids(&v), vec![erledigt]);
+}
+
+#[tokio::test]
+async fn bestaetigung_ueberfaellig_stimmt_mit_der_kennzahl() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    ueberfaellige_bestaetigungen(&app, &pool, &admin, e).await;
+
+    let basis = format!("/api/incidents/{e}/reports");
+    let (_, k) = get(&app, &admin, &format!("{basis}/metrics")).await;
+    let (_, v) = get(
+        &app,
+        &admin,
+        &format!("{basis}?bestaetigung_ueberfaellig=true"),
+    )
+    .await;
+    assert_eq!(k["alarmiert"], json!(ids(&v).len()));
+    assert_eq!(k["alarmiert"], json!(2));
+}

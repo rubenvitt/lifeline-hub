@@ -132,7 +132,7 @@ sqlx (SQLite).
   eskaliert)) steht als **ein** SQL-Baustein `bestaetigung_ueberfaellig_sql!()` und wird auch von
   `kennzahlen` benutzt (dort heute ausgeschrieben, ~808–812).
 
-- [ ] **Step 1: Tests** in `tests/meldung_blaettern.rs`:
+- [x] **Step 1: Tests** in `tests/meldung_blaettern.rs`:
   - `bestaetigung_ueberfaellig_liefert_offene_und_erledigte_treffer`: eine offene und eine
     erledigte Meldung mit Pflicht und abgelaufener Frist, eine bestätigte, eine ohne Pflicht;
     `?bestaetigung_ueberfaellig=true` liefert genau die beiden ersten, mit
@@ -142,8 +142,8 @@ sqlx (SQLite).
     `bestaetigung_ueberfaellig` der Kennzahlen desselben Einsatzes.
   - `ein_geraet_sieht_nur_seine_eigenen_ueberfaelligen` (wie die bestehenden Gerätefälle der
     Meldungsliste; den Helfer dafür aus `tests/meldung.rs` übernehmen).
-- [ ] **Step 2: rot** (`cargo test --test meldung_blaettern bestaetigung`).
-- [ ] **Step 3: Baustein, Filterfeld und Query-Parameter.** Auf die Bind-Reihenfolge achten: der
+- [x] **Step 2: rot** (`cargo test --test meldung_blaettern bestaetigung`).
+- [x] **Step 3: Baustein, Filterfeld und Query-Parameter.** Auf die Bind-Reihenfolge achten: der
   Baustein braucht `jetzt`; `liste` bindet `jetzt` zuerst. Benannte bzw. nummerierte Platzhalter
   so verwenden, wie `ist_ueberfaellig_sql!` es heute tut.
 - [ ] **Step 4: grün**, dazu `cargo test --test meldung` und die Kennzahlen-Tests.
@@ -319,17 +319,17 @@ sqlx (SQLite).
 - Modify: `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`
   (Bestandsaufnahme Zeilen 1–3, 5, 8 → „erfüllt (LLH-2428)“)
 
-- [ ] **Step 1: `frontend/AGENTS.md`** – ein Satz bei den Adressfiltern (`nur` grenzt auf die
+- [x] **Step 1: `frontend/AGENTS.md`** – ein Satz bei den Adressfiltern (`nur` grenzt auf die
   Betroffenen eines Hinweises ein; die Zielseite wendet die Regel des Zählers an; gilt nur in der
   Vorgabe-Ansicht; kein Deeplink-Ziel) und im Alarmzeilen-Absatz der Verweis darauf.
-- [ ] **Step 2: ADR-0157** nach `VORLAGE.md`: Regeln (MUST: Sprung über `?nur=`, Zielseite
+- [x] **Step 2: ADR-0157** nach `VORLAGE.md`: Regeln (MUST: Sprung über `?nur=`, Zielseite
   filtert mit der Zählerregel, Einzeltreffer hebt die Zielseite hervor; MUST NOT: die Alarmzeile
   lädt Listen, der Zähler liefert Kennungen, `nur` in `ZIEL_PARAMETER`), Prüfung als `sh`-Block
   (`verlange`/`verbiete` auf `lage/alarmZiel.ts` und `routing/rollGedaechtnis.ts`), `gilt_fuer`
   auf versionierte Dateien, unter 80 Zeilen. Mit `scripts/adr-fuer.sh frontend/src/lage/alarmZiel.ts`
   gegenprüfen.
-- [ ] **Step 3: Anwenderdoku** nach `docs/anwender/AGENTS.md` (Kapitelform); Bilder nur neu, wenn
+- [x] **Step 3: Anwenderdoku** nach `docs/anwender/AGENTS.md` (Kapitelform); Bilder nur neu, wenn
   eine gezeigte Ansicht sich ändert.
-- [ ] **Step 4: Bestandsaufnahme** im Design-Doc von LLH-2274 nachführen.
+- [x] **Step 4: Bestandsaufnahme** im Design-Doc von LLH-2274 nachführen.
 - [ ] **Step 5: Wächter** – `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf.
-- [ ] **Step 6: Commit** `docs: Regel, ADR und Handbuch für ?nur= der Alarmzeile (LLH-2428)`
+- [x] **Step 6: Commit** `docs: Regel, ADR und Handbuch für ?nur= der Alarmzeile (LLH-2428)`
