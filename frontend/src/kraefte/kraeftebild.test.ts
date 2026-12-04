@@ -355,6 +355,41 @@ it('Abschnitts-Filter folgt dem wirksamen Abschnitt der Einheit (LLH-1744)', () 
   expect(nach(2).personal.map((x) => x.id)).toEqual([2, 3]);
 });
 
+it('Abschnitts-Filter schließt Unterabschnitte ein, auch tiefer geschachtelt (LLH-2430)', () => {
+  // 1 ← 2 ← 3 (Unterabschnitte), 4 daneben. Die Abschnittskarte im Überblick zählt den Teilbaum;
+  // der Filter zeigt dieselben Einheiten.
+  const abschnitte = [ab(1), ab(2, 1), ab(3, 2), ab(4)];
+  const einheiten = [eh(10, 1), eh(20, 2), eh(30, 3), eh(40, 4)];
+  const personal = [10, 20, 30, 40].map((eid, i) => p(i + 1, eid, 'mannschaft'));
+  const nach = (abschnittId: number) =>
+    filtereKraefte(
+      { abschnitte, einheiten, personal, fahrzeuge: [], material: [] },
+      { traeger: null, abschnittId, kategorie: null, suche: '' },
+    );
+  expect(nach(1).abschnitte.map((a) => a.id)).toEqual([1, 2, 3]);
+  expect(nach(1).einheiten.map((e) => e.id)).toEqual([10, 20, 30]);
+  expect(nach(1).personal.map((x) => x.id)).toEqual([1, 2, 3]);
+  // Ein Unterabschnitt bleibt einzeln wählbar und zieht nur seinen eigenen Teilbaum.
+  expect(nach(2).abschnitte.map((a) => a.id)).toEqual([2, 3]);
+  expect(nach(2).einheiten.map((e) => e.id)).toEqual([20, 30]);
+  expect(nach(3).einheiten.map((e) => e.id)).toEqual([30]);
+  // Der gefilterte Baum hängt die Unterabschnitte unter den gewählten.
+  const ge = nach(1);
+  const bild = baueKraeftebild(ge.abschnitte, ge.einheiten, ge.personal, ge.fahrzeuge, ge.material);
+  expect(bild.baum.map((z) => z.key)).toEqual(['ab-1']);
+  expect(bild.verdichtung.anzahlPersonal).toBe(3);
+});
+
+it('Abschnitts-Filter hält einen Zyklus in der Abschnittskette aus', () => {
+  const abschnitte = [ab(1, 2), ab(2, 1), ab(3)];
+  const einheiten = [eh(10, 1), eh(20, 2), eh(30, 3)];
+  const ge = filtereKraefte(
+    { abschnitte, einheiten, personal: [], fahrzeuge: [], material: [] },
+    { traeger: null, abschnittId: 1, kategorie: null, suche: '' },
+  );
+  expect(ge.einheiten.map((e) => e.id)).toEqual([10, 20]);
+});
+
 it('eine abgestellte Untereinheit steht im Kräftebild unter ihrem Abschnitt, mit „aus …“ (LLH-1744)', () => {
   // Zug 10 (1/0/1) in Abschnitt 1; Gruppe 12 (0/1/1) unter dem Zug, selbst im Unterabschnitt 2.
   const abschnitte = [ab(1), ab(2, 1)];

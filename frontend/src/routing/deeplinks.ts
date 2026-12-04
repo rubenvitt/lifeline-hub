@@ -247,14 +247,22 @@ export function ueberblickPfad(einsatzId: number): string {
  * Aggregierende Kräfteübersicht, in der Navigation „Meldebild". Der Routenschlüssel
  * `kraefteuebersicht` bleibt, damit bestehende Deeplinks tragen. `einheit` ist ein AUFTRAG
  * (apply-then-clean, LLH-1049, Spec `kraeftebaum`, „Sprung auf eine Einheit“): Ahnen und
- * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben.
+ * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben. `abschnitt` und `sicht` sind
+ * ZUSTAND der Seite (`useMeldebildFilter`): der Abschnittsfilter samt Unterabschnitten (LLH-2430;
+ * in der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist) und die Sicht der
+ * Segmentleiste.
  */
 export function kraefteuebersichtPfad(
   einsatzId: number,
-  opts: { einheit?: number; sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei' } = {},
+  opts: {
+    einheit?: number;
+    abschnitt?: number;
+    sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
+  } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     einheit: opts.einheit,
+    filter_abschnitt: opts.abschnitt,
     sicht: opts.sicht,
   });
 }

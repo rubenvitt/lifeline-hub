@@ -301,6 +301,16 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     );
   });
 
+  it('kraefteuebersichtPfad mit abschnitt grenzt auf den Abschnitt ein (LLH-2430)', () => {
+    // Der Filter heißt in der Adresse `filter_abschnitt` (`useMeldebildFilter`), nicht `abschnitt`.
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7, sicht: 'aufmerksamkeit' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7&sicht=aufmerksamkeit',
+    );
+    expect(kraefteuebersichtPfad(E, { abschnitt: 7 })).toBe(
+      '/einsaetze/5/kraefteuebersicht?filter_abschnitt=7',
+    );
+  });
+
   it('ueberblickPfad — Startseite des Einsatzes (Neuentwurf)', () => {
     expect(ueberblickPfad(E)).toBe('/einsaetze/5/ueberblick');
   });
