@@ -18,6 +18,8 @@ import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { EINSATZLEITER_NAME_MAX } from '../api/eingabegrenzen';
 import { InlineAngabe } from '../components/InlineAngabe';
+import { zukunftGrund } from '../components/ungewoehnlich';
+import { serverJetzt } from '../offline/serveruhr';
 import { istZuLang, Zeichenzaehler } from '../components/zeichenGrenze';
 import { monoStil, Textstufe, useRollen } from '../components/instrument';
 import { Select } from '../components/Select';
@@ -185,6 +187,11 @@ export default function EinsatzleiterAngabe({
       leer={(w) => w.wahl === null}
       gleich={(a, b) => a.wahl === b.wahl && isSameZeit(a.seit, b.seit)}
       darfSchreiben={darfSchreiben}
+      // Ein „seit“ in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2276): einmal nachfragen.
+      ungewoehnlich={(w) => {
+        const grund = zukunftGrund(w.seit, serverJetzt());
+        return grund && `„seit“ ${grund}`;
+      }}
       onSpeichern={(w, { beimOeffnen }) => {
         setSuche('');
         return Promise.resolve()
@@ -227,7 +234,6 @@ export default function EinsatzleiterAngabe({
             art="ereignis"
             aria-label="Einsatzleiter seit"
             placeholder="seit jetzt"
-            keineZukunftstage
             style={{ width: '100%' }}
             value={value.seit}
             onChange={(seit) => onChange({ ...value, seit: seit ?? null })}

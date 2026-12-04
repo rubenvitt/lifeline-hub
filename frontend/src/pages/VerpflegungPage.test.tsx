@@ -545,7 +545,7 @@ describe('VerpflegungPage (LFH-634)', () => {
     });
   });
 
-  it('„Ausgabe öffnen“ führt laufend und anstehend in die Ausgabeansicht, vergangen nicht (LLH-1032)', async () => {
+  it('„Ausgabe öffnen“ führt laufend, anstehend und vergangen in die Ausgabeansicht; dort fragt sie nach (LLH-1032, LLH-2276)', async () => {
     renderPage();
     await screen.findAllByRole('article');
     expect(
@@ -558,7 +558,9 @@ describe('VerpflegungPage (LFH-634)', () => {
     await screen.findByRole('article', {
       name: `Zeitfenster ${zeitfensterKennung(fruehstueck())}`,
     });
-    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: `Ausgabe öffnen zu ${zeitfensterKennung(fruehstueck())}` }),
+    ).toHaveAttribute('href', '/einsaetze/1/verpflegung/3/ausgabe');
   });
 
   it('Zurücknehmen aus der Liste fragt rot zurück; Abbrechen sendet nichts', async () => {

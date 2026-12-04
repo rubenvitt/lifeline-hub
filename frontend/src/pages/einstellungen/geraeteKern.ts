@@ -2,7 +2,7 @@
  * Reiner Kern der Geräte-Sektion (LFH-892). Basename bewusst nicht `EinsatzGeraete.ts`
  * (Kollisionsregel `direkteinstiegKern`).
  */
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import type {
   AnsichtAuswahl,
   AnsichtSperre,
@@ -11,6 +11,7 @@ import type {
   KopplungStatus,
   Bindungsart,
 } from '../../api/types';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Anzeigename je Ansicht, in Bedienreihenfolge der Auswahl. Exhaustiv über das Enum. */
 export const ANSICHT_LABEL: Record<Funktionsansicht, string> = {
@@ -219,12 +220,15 @@ export function codeGruppiert(code: string): string {
 export const HOECHSTENS_STUNDEN = 72;
 
 /** Vorbelegung beim Verlängern: 24 Stunden ab jetzt, auf die Minute. */
-export function verlaengernVorbelegung(jetzt: Dayjs = dayjs()): Dayjs {
+export function verlaengernVorbelegung(jetzt: Dayjs = serverJetzt()): Dayjs {
   return jetzt.add(24, 'hour').startOf('minute');
 }
 
-/** Prüft ein gewünschtes Ende wie der Server: in der Zukunft, höchstens 72 h ab jetzt. */
-export function endeFehler(ende: Dayjs | null | undefined, jetzt: Dayjs = dayjs()): string | null {
+/** Prüft ein gewünschtes Ende wie der Server: in der Zukunft, höchstens 72 h ab jetzt (Serveruhr). */
+export function endeFehler(
+  ende: Dayjs | null | undefined,
+  jetzt: Dayjs = serverJetzt(),
+): string | null {
   if (!ende) return 'Ende angeben';
   if (!ende.isAfter(jetzt)) return 'Das Ende muss in der Zukunft liegen';
   if (ende.isAfter(jetzt.add(HOECHSTENS_STUNDEN, 'hour'))) {

@@ -12,6 +12,9 @@ import { useOfflineQueueZaehler } from '../offline/useOfflineQueueZaehler';
 import { useOnline } from '../offline/useOnline';
 import { openWiederherstellung } from '../offline/wiederherstellungOeffnen';
 import { useMinutenTakt } from './useMinutenTakt';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
+import { dauer } from '../anzeige/dauer';
+import { schriftStil } from './instrument';
 import { anzahl } from '../anzeige/anzahl';
 import type { OfflineQueueZaehler } from '../offline/queue';
 import { einsaetzePfad } from '../routing/deeplinks';
@@ -203,12 +206,37 @@ export function Wortmarke() {
   );
 }
 
+/** Ab dieser Abweichung der Geräteuhr von der Serveruhr trägt die Uhr eine Marke (LLH-2324). */
+export const UHR_ABWEICHUNG_AB_MS = 60_000;
+
 /**
- * Die Uhr der Kommandoleiste (Mono 14/500). Gerätezeit, nicht die Anzeigezone eines Einsatzes:
- * der Kopf steht auch auf der Einsatzliste, und eine Uhr, die je Route die Zone wechselt, wäre
- * schlimmer. Die Schreibweise folgt der Zeitdarstellung (`1731` bzw. `17:31`, LLH-1750,
- * Entscheidung E5): Gerät vor Einsatz vor Vorgabe (`useUhrDarstellung`), damit nie „17:31“ neben
- * „1731“ steht.
+ * Die Abweichung der Geräteuhr als Marke, rein und exportiert (LLH-2324): `null` unter
+ * {@link UHR_ABWEICHUNG_AB_MS}, sonst kurz „Gerät +5 min“ (die Geräteuhr geht vor) bzw.
+ * „Gerät −3 min“ und lang „Geräteuhr geht 5 min vor“. `versatzMs` ist Serveruhr minus Geräteuhr
+ * (`offline/serveruhr.ts`), also negativ, wenn das Gerät vorgeht.
+ */
+export function uhrAbweichung(versatzMs: number): { kurz: string; lang: string } | null {
+  const abweichung = -versatzMs;
+  if (Math.abs(abweichung) < UHR_ABWEICHUNG_AB_MS) return null;
+  const betrag = dauer(Math.round(Math.abs(abweichung) / 60_000));
+  const vor = abweichung > 0;
+  return {
+    kurz: `Gerät ${vor ? '+' : '−'}${betrag}`,
+    lang: `Geräteuhr geht ${betrag} ${vor ? 'vor' : 'nach'}`,
+  };
+}
+
+/**
+ * Die Uhr der Kommandoleiste (Mono 14/500). Zone des Geräts, nicht die Anzeigezone eines
+ * Einsatzes: der Kopf steht auch auf der Einsatzliste, und eine Uhr, die je Route die Zone
+ * wechselt, wäre schlimmer. Die Schreibweise folgt der Zeitdarstellung (`1731` bzw. `17:31`,
+ * LLH-1750, Entscheidung E5): Gerät vor Einsatz vor Vorgabe (`useUhrDarstellung`), damit nie
+ * „17:31“ neben „1731“ steht.
+ *
+ * Die Zeit ist die der **Serveruhr** (LLH-2324, `useMinutenTakt`), dieselbe wie „Jetzt“ in den
+ * Zeitfeldern; ohne Messung die Geräteuhr. Geht die Geräteuhr eine Minute oder mehr falsch, steht
+ * darunter die Marke „GERÄT +5 MIN“ ({@link uhrAbweichung}) in der Achtungsfarbe: Das Gerät
+ * stempelt Fotos und andere Apps falsch, und vor der ersten Messung zeigte auch die Uhr falsch.
  */
 export function Uhr({
   zelle,
@@ -219,24 +247,54 @@ export function Uhr({
 }) {
   const { token } = theme.useToken();
   const jetzt = useMinutenTakt();
+  const abweichung = uhrAbweichung(useServeruhrVersatz());
   const text = formatiereUhr(jetzt, useUhrDarstellung());
+  const zeit = (
+    <time
+      dateTime={formatiereUhr(jetzt, 'datum_uhrzeit')}
+      aria-label={`Uhrzeit ${text}`}
+      style={{
+        fontFamily: schrift.zahl,
+        fontSize: schriftskala.text.groesse,
+        fontWeight: 500,
+        letterSpacing: '0.04em',
+        fontVariantNumeric: 'tabular-nums',
+        color: rahmenFarben.text,
+      }}
+    >
+      {text}
+    </time>
+  );
   // `zelle`: die Polsterung der Nachbarzellen; unter `md` die schmale des Handy-Kopfs (LLH-1728, D3).
   return (
     <div data-lfh="kopf-uhr" style={kopfZelleStil(zelle ?? token, trenner)}>
-      <time
-        dateTime={formatiereUhr(jetzt, 'datum_uhrzeit')}
-        aria-label={`Uhrzeit ${text}`}
-        style={{
-          fontFamily: schrift.zahl,
-          fontSize: schriftskala.text.groesse,
-          fontWeight: 500,
-          letterSpacing: '0.04em',
-          fontVariantNumeric: 'tabular-nums',
-          color: rahmenFarben.text,
-        }}
-      >
-        {text}
-      </time>
+      {abweichung ? (
+        <div
+          title={abweichung.lang}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            lineHeight: 1.15,
+          }}
+        >
+          {zeit}
+          <span
+            data-lfh="kopf-uhr-abweichung"
+            aria-label={abweichung.lang}
+            role="img"
+            style={{
+              ...schriftStil('augenbraue'),
+              whiteSpace: 'nowrap',
+              color: farbenDunkel.achtung,
+            }}
+          >
+            <span aria-hidden="true">{abweichung.kurz}</span>
+          </span>
+        </div>
+      ) : (
+        zeit
+      )}
     </div>
   );
 }

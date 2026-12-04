@@ -109,11 +109,23 @@ describe('MaterialOrtAngabe (LLH-1225 D3)', () => {
     expect(screen.getByTestId('material-ort')).toHaveTextContent(/^ohne Ort$/);
   });
 
-  it('EINE Angabe: der Auslöser nennt den Ort, auch „ohne Ort“', () => {
+  it('mit Schreibrecht führt der Name in sein Modul, daneben EIN Stift (LLH-2275)', () => {
     renderAngabe({ ort: { art: 'uhs', id: 7 } });
+    expect(screen.getByRole('link', { name: 'UHS Turnhalle' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/unfallhilfsstellen/7?bereich=material',
+    );
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: `${NAME} bearbeiten` })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: `${NAME} bearbeiten` })).not.toHaveTextContent(
       'UHS Turnhalle',
+    );
+  });
+
+  it('ohne Ort ist der Auslöser die Angabe selbst und nennt „ohne Ort“', () => {
+    renderAngabe();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('button', { name: `${NAME} bearbeiten` })).toHaveTextContent(
+      'ohne Ort',
     );
   });
 

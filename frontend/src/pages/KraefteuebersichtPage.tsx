@@ -1,5 +1,6 @@
 import { IconPlus } from '../icons';
 import { useModulFreigabenStand, useSprungSperre } from '../einsatz/useSprungSperre';
+import { useUhr } from '../abloesung/useUhr';
 import {
   freigabeVon,
   istKeyFreigegeben,
@@ -7,7 +8,7 @@ import {
   modulName,
 } from '../einsatz/modulRegistry';
 import { Breadcrumb, Button, Input, theme } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Select } from '../components/Select';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -132,6 +133,7 @@ import {
   LEERER_FILTER,
   type MeldebildFilter,
 } from '../kraefte/meldebild/filter';
+import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 
 /**
  * Kräfteübersicht (Meldebild; LLH-2241, Spec
@@ -286,16 +288,6 @@ function einheitenSpalten(ctx: EinheitenSpaltenKontext, oeffne: (key: string) =>
   ]);
 }
 
-/** Seitenuhr für das Überfällig-Urteil — schlägt ohne Live-Ereignis um (30-s-Takt). */
-function useJetzt(intervallMs = 30_000): Dayjs {
-  const [jetzt, setJetzt] = useState(() => dayjs());
-  useEffect(() => {
-    const t = window.setInterval(() => setJetzt(dayjs()), intervallMs);
-    return () => window.clearInterval(t);
-  }, [intervallMs]);
-  return jetzt;
-}
-
 export default function KraefteuebersichtPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
@@ -324,7 +316,9 @@ export default function KraefteuebersichtPage() {
   const { token } = theme.useToken();
   const qc = useQueryClient();
   const { konventionen } = useAnzeigeKonventionen();
-  const jetzt = useJetzt();
+  // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
+  // „überfällig“ schlagen ohne Live-Ereignis um.
+  const jetzt = useUhr();
   const druckt = useDruckModus();
 
   // Der Filter ist Zustand der Adresse (LLH-1826): er überlebt Weg und Zurück.
@@ -762,6 +756,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittVon: (eid) => abschnittJeEinheit.get(eid)?.id ?? null,
       onRueckmeldung,
     }),
     [
@@ -773,6 +768,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      abschnittJeEinheit,
       onRueckmeldung,
     ],
   );
@@ -794,7 +790,7 @@ export default function KraefteuebersichtPage() {
   const uebernehmen = useMutation({
     mutationFn: async () => {
       // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692).
-      const stand = zeitpunkt(new Date().toISOString(), konventionen);
+      const stand = zeitpunkt(serverJetzt(), konventionen);
       const bild = baueKraeftebild(
         gefiltertRoh.abschnitte,
         gefiltertRoh.einheiten,
@@ -1088,7 +1084,7 @@ export default function KraefteuebersichtPage() {
           zeilen={[
             {
               etikett: 'Stand',
-              wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+              wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
             },
             { etikett: 'Umfang', wert: meta },
             ...(gefiltert
@@ -1368,6 +1364,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugStatus={fahrzeugStatus}
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
+        abschnittVon={spaltenKontext.abschnittVon}
         helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}

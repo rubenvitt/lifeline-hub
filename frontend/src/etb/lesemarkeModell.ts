@@ -1,6 +1,7 @@
 import type { EtbLesemarke } from '../api/types';
 import { inZone, type AnzeigeKonventionen } from '../anzeige/format';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Wortlaut des Lesemarken-Banners (LFH-611, Neuentwurf S4) — oder `null`, wenn es nichts
@@ -26,7 +27,8 @@ export function lesemarkeText(marke: EtbLesemarke, konv: AnzeigeKonventionen): s
 
   const menge = n === 1 ? '1 neuer Eintrag' : `${n} neue Einträge`;
   const d = inZone(marke.gesichtet_at, konv);
-  const heute = inZone(new Date().toISOString(), konv);
+  // „Heute“ nach der Serveruhr (LLH-2417): `gesichtet_at` stammt vom Server.
+  const heute = inZone(serverJetzt().toISOString(), konv);
   const kurz = zeitKurz(marke.gesichtet_at, konv);
   const wann = d.isSame(heute, 'day') ? `um ${kurz}` : kurz;
   return `${menge} seit der letzten Sichtung ${wann}`;

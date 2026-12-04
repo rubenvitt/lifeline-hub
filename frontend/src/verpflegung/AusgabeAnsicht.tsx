@@ -15,6 +15,8 @@ import { MengenFeld } from '../components/MengenFeld';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { SeitenFehler, SeitenNichtGefunden } from '../components/SeitenZustand';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
+import { UngewoehnlichHinweis, UngewoehnlichRueckfrage } from '../components/ungewoehnlich';
+import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { SprungKnopf } from '../components/Sprung';
 import {
   FOKUSABSTAND_AUSGABE_KURZZEILE,
@@ -120,7 +122,10 @@ const neuesteZuerst = (a: VerpflegungAusgabe) =>
 
 /** Kurzgrund an „−1“ und „Buchen“, solange nichts gesammelt ist (AK 4). */
 const KEINE_SAMMLUNG = 'keine Sammlung';
-/** Kurzgrund an allen Zähltasten eines vergangenen Zeitfensters (D7). */
+/**
+ * Kurzgrund an allen Zähltasten eines vergangenen Zeitfensters (D7), bis die Rückfrage bestätigt
+ * ist (LLH-2276): Zählen nach dem Ende ist ungewöhnlich, nicht verboten.
+ */
 const ZEITFENSTER_VORBEI = 'Zeitfenster vorbei';
 /** Kurzgrund an allen Zähltasten eines Geräts, dessen eigene Stelle aufgelöst ist (LLH-2374). */
 const STELLE_AUFGELOEST = 'Stelle aufgelöst';
@@ -217,6 +222,8 @@ export default function AusgabeAnsicht() {
   const kurzzeileRef = useFokusabstandOben(token.marginSM, FOKUSABSTAND_AUSGABE_KURZZEILE);
   const { dichte } = useDichte();
 
+  /** Zeitfenster, für das „Trotzdem zählen“ nach dem Ende bestätigt ist (LLH-2276). */
+  const [vorbeiBestaetigt, setVorbeiBestaetigt] = useState<number | null>(null);
   const [dialog, setDialog] = useState<
     | { art: 'nachtragen' }
     | { art: 'menge' }
@@ -329,6 +336,9 @@ export default function AusgabeAnsicht() {
   // Zählen und Nachtragen sind am Spiegel ein Antrag (LLH-1492, D13); Zurücknehmen bleibt gesperrt.
   const darfZaehlen = darfBeantragen(einsatzQuery.data);
   const vergangen = zf != null && istVergangen(zf, jetzt);
+  // Nach dem Ende fragt die Ansicht einmal nach (LLH-2276, `components/ungewoehnlich.tsx`): bis zur
+  // Bestätigung sind die Tasten gesperrt wie bisher, danach zählen sie mit der Uhrzeit jetzt.
+  const vorbeiOffen = vergangen && vorbeiBestaetigt !== zfId;
   // Die eigene Stelle eines gebundenen Geräts ist aufgelöst (LLH-2374): jede neue Zählung läge
   // nach der Auflösung, der Server lehnte sie ab (409). Die Auflösung ist endgültig; die Sperre
   // hängt deshalb am Status, den das Gerät kennt, auch ohne Netz aus der gespeicherten Lesung.
@@ -355,7 +365,7 @@ export default function AusgabeAnsicht() {
     zeitfenster: zf ? { id: zf.id, bezeichnung: zf.bezeichnung } : null,
     // Wie ein vergangenes Zeitfenster (D7): neue Tipps zählen nicht, eine offene Sammlung geht
     // sofort hinaus, und ihre Ablehnung steht als „Nicht gebucht“ an den Tasten.
-    vergangen: vergangen || stelleAufgeloest,
+    vergangen: vorbeiOffen || stelleAufgeloest,
     stelleId: gewaehlteStelle,
     empfaenger: gewaehlterEmpfaenger,
     onGebucht: (ausgabeId, b) => {
@@ -455,7 +465,7 @@ export default function AusgabeAnsicht() {
     ? rechteText
     : stelleAufgeloest
       ? STELLE_AUFGELOEST
-      : vergangen
+      : vorbeiOffen
         ? ZEITFENSTER_VORBEI
         : null;
   const tastenGesperrt = tastenGrund != null;
@@ -506,7 +516,26 @@ export default function AusgabeAnsicht() {
       // Nur der Rechtehinweis: er steht ab dem ersten Bild. Der Grund einer abgelehnten Rücknahme
       // käme erst später und schöbe hier alle Tasten nach unten; er steht unter den
       // Sonderkost-Tasten (Spec: eine Ablehnung verschiebt keine Zähltaste).
-      hinweis={!darfZaehlen && <SeitenHinweise rechteFehlt rechteText={rechteText} />}
+      hinweis={
+        !darfZaehlen ? (
+          <SeitenHinweise rechteFehlt rechteText={rechteText} />
+        ) : vergangen && !stelleAufgeloest ? (
+          // Ungewöhnlich, nicht verboten (LLH-2276): einmal nachfragen, den passenderen Weg
+          // „Ausgabe nachtragen“ daneben anbieten. Bestätigt bleibt der Grund als Zeile stehen.
+          vorbeiOffen ? (
+            <UngewoehnlichRueckfrage
+              grund={`Zeitfenster vorbei seit ${zeitKurz(zf.bis_at, konventionen, jetzt)}. Gezählt wird mit der Uhrzeit jetzt.`}
+              bestaetigen="Trotzdem zählen"
+              onBestaetigen={() => setVorbeiBestaetigt(zf.id)}
+              weiterer={{ text: 'Ausgabe nachtragen', onClick: oeffneNachtragen }}
+            />
+          ) : (
+            <UngewoehnlichHinweis>
+              {`Zeitfenster vorbei seit ${zeitKurz(zf.bis_at, konventionen, jetzt)}`}
+            </UngewoehnlichHinweis>
+          )
+        ) : undefined
+      }
     >
       <div
         ref={restHoehe}

@@ -1399,16 +1399,29 @@ export function antdToken(farben: Farbrollen, dichte: Dichte = 'kompakt'): Theme
   };
 }
 
+/** Bewegungsdauern unter „Bewegung reduzieren“, siehe `antdThema`. */
+const SOFORT = {
+  motionDurationFast: '1ms',
+  motionDurationMid: '1ms',
+  motionDurationSlow: '1ms',
+} as const;
+
 /**
  * Das antd-Theme eines Modus und einer Dichte: Tokens, Algorithmus und Komponenten-Tokens aus
  * EINER Stelle. `ThemeModeProvider` gibt es an den `ConfigProvider` der App, der Generator des
  * Design Systems (`frontend/scripts/design-system/`) an den seiner Vorschauen, damit beide
- * dasselbe Theme rendern.
+ * dasselbe Theme rendern. `ohneBewegung` folgt `prefers-reduced-motion: reduce`.
  */
-export function antdThema(dunkel: boolean, dichte: Dichte): ThemeConfig {
+export function antdThema(dunkel: boolean, dichte: Dichte, ohneBewegung = false): ThemeConfig {
   const farben = dunkel ? farbenDunkel : farbenHell;
   return {
-    token: antdToken(farben, dichte),
+    // Unter „Bewegung reduzieren“ dauert jede antd-Bewegung 1 ms (LLH-2439): Dialoge, Klappbereiche,
+    // Menüs und Auswahllisten stehen sofort in voller Größe. Bewusst NICHT `motion: false`: dann
+    // montiert rc-dialog den Inhalt, solange seine Hülle noch `display: none` ist, ein `autoFocus`
+    // darin geht ins Leere, und die Fokussperre setzt den Fokus aufs erste Feld (gemessen am
+    // Dialog „Sitzung beendet“). Mit 1 ms laufen die Schritte von rc-motion wie gewohnt ab;
+    // 0 ms ginge nicht, eine Transition ohne Dauer meldet kein `transitionend`.
+    token: ohneBewegung ? { ...antdToken(farben, dichte), ...SOFORT } : antdToken(farben, dichte),
     algorithm: antdAlgorithmus(dunkel),
     components: antdKomponenten(farben, dichte),
   };

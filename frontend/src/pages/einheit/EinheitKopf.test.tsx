@@ -257,6 +257,15 @@ describe('EinheitKopf · Angaben an der Zeile (D1, D2)', () => {
     );
   });
 
+  it('Abschnitt: der Name führt auf den Abschnitt, daneben der Stift (LLH-2275)', () => {
+    renderKopf(einheit({ abschnitt_id: 3, abschnitt_name: 'EA Nord' }));
+    expect(screen.getByRole('link', { name: 'EA Nord' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=3',
+    );
+    expect(screen.getByRole('button', { name: 'Abschnitt bearbeiten' })).toBeInTheDocument();
+  });
+
   it('Abschnitt geleert: `abschnitt_id: null`', async () => {
     const user = userEvent.setup();
     const { onPatch } = renderKopf(einheit({ abschnitt_id: 3, abschnitt_name: 'EA Nord' }));

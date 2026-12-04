@@ -1,6 +1,7 @@
 /** Fälligkeits-Gruppierung der Kommunikations-Module: Überfällig → Heute → Später → Ohne Frist. */
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { alsZeitpunkt, heuteInZone, tagInZone } from '../anzeige/zeitEingabe';
+import { serverJetzt } from '../offline/serveruhr';
 
 export type FaelligGruppe = 'ueberfaellig' | 'heute' | 'spaeter' | 'ohne_frist';
 
@@ -24,7 +25,7 @@ export function faelligGruppe(
   frist?: string | null,
   ueberfaellig?: boolean,
   zone: string | null = null,
-  jetzt: Dayjs = dayjs(),
+  jetzt: Dayjs = serverJetzt(),
 ): FaelligGruppe {
   if (ueberfaellig) return 'ueberfaellig';
   const zeitpunkt = alsZeitpunkt(frist);

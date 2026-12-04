@@ -773,8 +773,10 @@ async fn status_lesen_roh(app: &axum::Router, cookie: &str) -> Value {
     v
 }
 
-/// Alle Zeilen einer Tabelle, jede als Text aus `quote()` aller Spalten, in `rowid`-Folge.
-/// Zeilengleich statt bloß gleich viele: eine geänderte Spalte fällt auf.
+/// Alle Zeilen einer Tabelle, jede als Text aus `quote()` aller Spalten, nach diesem Text
+/// sortiert. Zeilengleich statt bloß gleich viele: eine geänderte Spalte fällt auf. Sortiert wird
+/// nach dem Zeilentext, nicht nach `rowid`: Tabellen `WITHOUT ROWID` (etwa
+/// `plan_wechsel_hinweis`) haben keine.
 async fn tabellen_zeilen(pool: &sqlx::SqlitePool, tabelle: &str) -> Vec<String> {
     let spalten: Vec<String> =
         sqlx::query_scalar("SELECT name FROM pragma_table_info(?) ORDER BY cid")
@@ -790,7 +792,7 @@ async fn tabellen_zeilen(pool: &sqlx::SqlitePool, tabelle: &str) -> Vec<String> 
         .join(" || '|' || ");
     // `tabelle` kommt aus `sqlite_master` bzw. aus festen Literalen dieser Datei, nie aus
     // einer Eingabe.
-    let sql = format!("SELECT {ausdruck} FROM \"{tabelle}\" ORDER BY rowid");
+    let sql = format!("SELECT {ausdruck} FROM \"{tabelle}\" ORDER BY 1");
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
         .await

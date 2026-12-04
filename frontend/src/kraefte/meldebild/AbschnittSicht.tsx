@@ -3,6 +3,8 @@ import type { MouseEvent } from 'react';
 import { HERVORGEHOBEN } from '../../components/Datensicht';
 import { Paneel, schriftStil, Status, useRollen } from '../../components/instrument';
 import { statusFlaeche } from '../../components/instrument/statusFlaeche';
+import { KennungsLink } from '../../components/kennungsLink';
+import { einsatzabschnittePfad } from '../../routing/deeplinks';
 import { abschnittLagezustand } from '../../theme/statusFarben';
 import EinheitZeichen from '../EinheitZeichen';
 import NichtUebernommenMarke from '../NichtUebernommenMarke';
@@ -149,7 +151,20 @@ export default function AbschnittSicht({ spalten, ctx, gewaehlt, onOeffne }: Abs
       {spalten.map((s) => (
         <Paneel
           key={s.key}
-          titel={s.name}
+          titel={
+            // Der Kopf nennt den Abschnitt: sein Name führt auf ihn (LLH-2275). Kleiner Boden,
+            // damit der Link den Paneelkopf nicht über seine Höhe hebt.
+            s.abschnittId != null && !ctx.sprungGesperrt('einsatzabschnitte') ? (
+              <KennungsLink
+                klein
+                to={einsatzabschnittePfad(ctx.einsatzId, { abschnitt: s.abschnittId })}
+              >
+                {s.name}
+              </KennungsLink>
+            ) : (
+              s.name
+            )
+          }
           aktion={
             s.lagezustand ? <Status darstellung={abschnittLagezustand[s.lagezustand]} /> : undefined
           }

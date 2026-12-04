@@ -1,6 +1,6 @@
 import { App, Button, Flex, Form, Switch, theme } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { setzeNachbereitung } from '../api/aufbewahrung';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -13,6 +13,7 @@ import { ErfassungsModal } from '../components/Erfassung';
 import { RechteHinweis, SpeicherFehler } from '../components/SpeicherHinweis';
 import { Datenfeld, Datenraster, Feld, Paneel, Stapel } from '../components/instrument';
 import { darfFristSetzen, fristSperrGrund, liegtInDerVergangenheit } from './fristModell';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Paneel „Nachbereitung" der Einsatz-Einstellungen (LLH-1494, design.md D8), ab dem Abschluss.
@@ -74,7 +75,8 @@ export default function NachbereitungPaneel({ einsatzId, einsatz }: Props) {
     setOffen(false);
   };
 
-  const wartet = einsatz.verwahrung != null && bis != null && liegtInDerVergangenheit(bis, dayjs());
+  const wartet =
+    einsatz.verwahrung != null && bis != null && liegtInDerVergangenheit(bis, serverJetzt());
 
   return (
     <Paneel titel="Nachbereitung" koerperPolster style={{ marginBottom: token.marginLG }}>

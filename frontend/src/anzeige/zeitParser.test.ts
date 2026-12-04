@@ -339,7 +339,7 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
 
   describe('nur Tag', () => {
     const o = { nurTag: true };
-    it.each(['24.10.2026', '24.10.26', '24.10.', '2026-10-24'])(
+    it.each(['24.10.2026', '24.10.26', '24.10.', '2026-10-24', '24okt26', '24 okt 2026', '24okt'])(
       '„%s“ ist 24.10.2026 00:00',
       (t) => {
         expect(utcVon(t, o)).toBe('2026-10-23 22:00:00');
@@ -348,6 +348,10 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
 
     it('nimmt keine Uhrzeit', () => {
       expect(utcVon('1430', o)).toBe('✗ nicht lesbar');
+    });
+
+    it('nennt ein unbekanntes Monatskürzel', () => {
+      expect(utcVon('24xyz26', o)).toBe('✗ Monat unbekannt');
     });
   });
 

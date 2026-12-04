@@ -2,11 +2,9 @@
  * Reine Formatlogik für Anzeige-Konventionen: Zeit (Zeitzone + Zeitdarstellung), Koordinaten
  * (WGS84/MGRS/UTM/GK) und Einheiten (metrisch/imperial). Provider/Hook delegieren hierher.
  */
-import type { Dayjs } from 'dayjs';
 import type { EinheitenSystem, Koordinatenformat, Zeitdarstellung } from '../api/types';
 import { formatiere } from './koordinaten';
 import { zahlText } from './zahl';
-import { zeitpunkt } from './zeitDarstellung';
 
 export interface AnzeigeKonventionen {
   zeitzone?: string | null;
@@ -34,15 +32,6 @@ export const DEFAULT_KONVENTIONEN: AnzeigeKonventionen = {
 // Zeit: der Kern steht in `zeitDarstellung.ts` (LLH-1053); seine drei Rollen nimmt man von dort.
 // Die alten Namen (`formatZeit`, `formatUhrzeit`, `taktischeDtg` …) sind mit LLH-1061 entfallen.
 export { inZone, MONATE_DTG } from './zeitDarstellung';
-
-/**
- * Volle DTG „161430okt26“ eines Zeitpunkts in der Anzeigezone, immer taktisch: das Zeitfeld zeigt
- * seinen Wert so, unabhängig von der Darstellung (Spec `zeiteingabe`, „Anzeige im Feld als
- * Datum-Zeit-Gruppe“). Ohne gültige Zone in der Browserzone.
- */
-export function formatDtg(zeitpunktWert: Dayjs, zone: string | null | undefined): string {
-  return zeitpunkt(zeitpunktWert, { zeitzone: zone, zeitdarstellung: 'taktisch' });
-}
 
 /**
  * Das wirksame Koordinatenformat: Anwender-Override vor Einsatz-Einstellung vor Org-Default.

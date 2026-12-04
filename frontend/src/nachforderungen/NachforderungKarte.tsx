@@ -30,7 +30,12 @@ import { registrierAnzeige } from '../api/einsatzPerson';
 import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import { useMaterialOrtKontext } from '../kraefte/MaterialOrtAngabe';
 import { mengeText, ortText, ortVon } from '../kraefte/materialPosten';
-import { einheitDetailPfad, materialPfad } from '../routing/deeplinks';
+import {
+  bereitstellungsraumDetailPfad,
+  einheitDetailPfad,
+  einsatzabschnittePfad,
+  materialPfad,
+} from '../routing/deeplinks';
 import {
   isWeitereEinheit,
   kannEinheitUebernehmen,
@@ -357,6 +362,21 @@ interface NachforderungKarteProps {
   personPfad?: ((personId: number) => string) | null;
 }
 
+/** Pfad auf das Ziel einer Nachforderung (Raum oder Abschnitt mit bekanntem Namen), sonst `null`. */
+function zielVerweis(n: Nachforderung, namen: ZielNamen | null | undefined): string | null {
+  if (n.ziel_br_id != null) {
+    return namen?.raeume?.has(n.ziel_br_id)
+      ? bereitstellungsraumDetailPfad(n.einsatz_id, n.ziel_br_id)
+      : null;
+  }
+  if (n.ziel_abschnitt_id != null) {
+    return namen?.abschnitte?.has(n.ziel_abschnitt_id)
+      ? einsatzabschnittePfad(n.einsatz_id, { abschnitt: n.ziel_abschnitt_id })
+      : null;
+  }
+  return null;
+}
+
 /** Zeile „Für R-12“ einer Nachforderung mit Personenbezug (LLH-1573, design.md D7). */
 function PersonBezugZeile({
   nr,
@@ -465,6 +485,11 @@ function NachforderungKarte({
   const statusZeigen = spaltenStufe !== n.status;
   const zeiten = kartenZeiten(n, zeitpunkt, jetzt);
   const ziel = zielZeile(n, zielNamen);
+  // Das Ziel ist das andere Ende der Verknüpfung (LLH-2275, „Eine Verknüpfung steht an beiden
+  // Enden“): Raum und Abschnitt führen auf ihre Ansicht. Nur mit bekanntem Namen — ohne ist das
+  // Modul nicht freigegeben oder die Liste nicht da, „→ Bereitstellungsraum“ bleibt Text. Ein frei
+  // getipptes Ziel hat keine Ansicht.
+  const zielPfad = zielVerweis(n, zielNamen);
   const zusage = zusageZeilen(n);
   // Die Zusage geht über das Formular an der Karte, sobald die Seite es führt (LLH-1097 D10).
   const zusageAlsFormular = next === 'zugesagt' && onFormular != null && onZusage != null;
@@ -702,7 +727,20 @@ function NachforderungKarte({
           data-lfh="nachforderung-ziel"
           style={{ display: 'block', ...schriftStil('text'), overflowWrap: 'anywhere' }}
         >
-          {ziel}
+          {zielPfad ? (
+            <>
+              →{' '}
+              <KennungsLink to={zielPfad} style={{ overflowWrap: 'anywhere' }}>
+                {/* Wie die übrigen Sprünge der Karte (Stelle, Person, Einheiten) mit ›. */}
+                {ziel.replace(/^→ /, '')}{' '}
+                <span aria-hidden="true" className="lfh-sprung-zeichen">
+                  ›
+                </span>
+              </KennungsLink>
+            </>
+          ) : (
+            ziel
+          )}
         </Text>
       )}
       <Text

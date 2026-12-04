@@ -137,8 +137,10 @@ der Zeitachse erscheinen wird.
    die Fußzeile nennt den Grund, und die Erfassung sendet nicht, bis die Angabe lesbar oder der
    Befehl aus dem Text gelöscht ist: „Erfassen“ markiert dann die Angabe im Text, Tippen
    überschreibt sie. Wer eine Angabe mitten im Text berichtigt, sieht die Zeit nach „Erfassen“ erst
-   im Feld „Zeit“ und am Knopf; ein zweites „Erfassen“ sendet. Eine Zeit in der Zukunft nimmt die Erfassung nicht an: die
-   Fußzeile nennt „Zeit liegt in der Zukunft“, das Feld hat den Cursor, Text und Felder bleiben.
+   im Feld „Zeit“ und am Knopf; ein zweites „Erfassen“ sendet. Eine Zeit in der Zukunft ist vermutlich ein Versehen, aber
+   möglich: die Fußzeile nennt sie mit dem Abstand, etwa „Zeit liegt 25 min in der Zukunft“. Das
+   erste „Erfassen“ setzt den Cursor ins Feld „Zeit“, der Knopf heißt dann „Trotzdem erfassen als
+   …“; ein zweites sendet mit dieser Zeit. Wer die Zeit ändert, wird erneut gefragt.
 4. „Weg“ ist der Meldeweg: Funk, Telefon, Persönlich oder Sonstige. „+ Veranlassung“ rechts in der
    Fußzeile holt das Feld „Veranlassung“ in die Zeile. Ein Schrägstrich mitten im Text öffnet die
    Liste der Felder und darunter unter „Bausteine“ die ETB-Schnellbausteine der Organisation

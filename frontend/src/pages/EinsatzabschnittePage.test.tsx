@@ -417,6 +417,11 @@ describe('EinsatzabschnittePage', () => {
     const gruppeZeile = screen.getByText('Gruppe Nord').closest<HTMLElement>('li')!;
     expect(gruppeZeile).toHaveTextContent('eigene 0/1/1//2');
     expect(within(gruppeZeile).getByText('über Zug Nord')).toBeInTheDocument();
+    // Der Name führt auf die Einheit-Ansicht (LLH-2275).
+    expect(within(zugZeile).getByRole('link', { name: 'Zug Nord' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einheiten/1',
+    );
   });
 
   it('selektiert per ?abschnitt=<id> den Abschnitt (LFH-25 Inspector-Deeplink)', async () => {

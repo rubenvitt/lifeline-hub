@@ -4,6 +4,7 @@ import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
+import { KennungsLink } from '../components/kennungsLink';
 
 /**
  * Quittungsstand und Quittieren je Empfänger, geteilt von Einzelauftrag und Einsatzbefehl (Spec
@@ -42,6 +43,14 @@ export interface QuittungsZeile {
   id: number;
   /** Angezeigter Name (beim Auftrag mit Besetzung). */
   name: string;
+  /** Zusatz hinter dem Namen („· an 2 Helfer-Apps gesendet“), nicht Teil des Links. */
+  zusatz?: string | null;
+  /**
+   * Ansicht des Empfängers (Einheit, Abschnitt, Fahrzeug, Einsatzkraft): Der Name ist dann ein
+   * Rückverweis (LLH-2275, `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“).
+   * Ohne (Funktion, extern, gesperrtes Modul) bleibt er Text.
+   */
+  pfad?: string | null;
   /** Name im zugänglichen Namen des Knopfs: „Empfang für <ariaName> quittieren“. */
   ariaName: string;
   quittiertAt?: string | null;
@@ -84,6 +93,11 @@ export interface EmpfaengerQuittungProps {
   error?: ZeilenGrund | null;
   /** Zählstand vom Server (Auftrag); ohne: aus den Zeilen gezählt. */
   stand?: { anzahl: number; quittiert: number };
+}
+
+/** Name samt Zusatz, wie Chip und Text ihn tragen. */
+function mitZusatz(e: QuittungsZeile): string {
+  return e.zusatz ? `${e.name} · ${e.zusatz}` : e.name;
 }
 
 /** Quittungsstand, quittierte Chips und die Zeile „Quittung offen:“ mit ihren Knöpfen. */
@@ -140,14 +154,23 @@ export default function EmpfaengerQuittung({
         <Space size={token.marginXS} wrap>
           {sichtbareQuittierte.map((e) => {
             const st = zeilenstand(e);
-            if (!st) return <Status groesse="klein" key={e.id} ton="normal" wort={`${e.name} ✓`} />;
-            return (
+            const chip = !st ? (
+              <Status groesse="klein" key={e.id} ton="normal" wort={`${mitZusatz(e)} ✓`} />
+            ) : (
               <Status
                 groesse="klein"
                 key={e.id}
                 ton={st.wort === 'abgelehnt' ? 'achtung' : 'normal'}
-                wort={`${e.name} · ${st.wort} ${uhrzeit(st.at)}${st.wort === 'erledigt' ? ' ✓' : ''}`}
+                wort={`${mitZusatz(e)} · ${st.wort} ${uhrzeit(st.at)}${st.wort === 'erledigt' ? ' ✓' : ''}`}
               />
+            );
+            // Der ganze Chip führt auf den Empfänger, wie der Bezug am Schaden (`schadenHelfer`).
+            return e.pfad ? (
+              <KennungsLink key={e.id} to={e.pfad}>
+                {chip}
+              </KennungsLink>
+            ) : (
+              chip
             );
           })}
           {/* „+n" zählt nur verborgene QUITTIERTE — das ✓ sagt es ohne Farbe (WCAG 1.4.1). */}
@@ -190,7 +213,11 @@ export default function EmpfaengerQuittung({
             );
             return (
               <Space key={e.id} size={token.marginXS}>
-                <Textstufe>{e.name}</Textstufe>
+                {/* Link und Knopf stehen nebeneinander, nie ineinander (LLH-1426). */}
+                <Textstufe>
+                  {e.pfad ? <KennungsLink to={e.pfad}>{e.name}</KennungsLink> : e.name}
+                  {e.zusatz && ` · ${e.zusatz}`}
+                </Textstufe>
                 {canQuittieren &&
                   (canQuittierenFor?.(e.id) ?? true) &&
                   (rueckfrage ? (

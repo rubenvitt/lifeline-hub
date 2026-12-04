@@ -6,7 +6,11 @@ import { ApiError } from '../api/client';
 import { renderMitProviders } from '../test/utils';
 import { listeVon, optionenVon, oeffne, waehle } from '../test/auswahlListe';
 import EinheitAngabe, { type EinheitAngabeProps } from './EinheitAngabe';
+import { bildeEinheit } from '../api/einheiten';
+
+vi.mock('../api/einheiten', () => ({ bildeEinheit: vi.fn() }));
 import type { EinheitOption } from './kraeftebaumKern';
+import { einheitDetailPfad } from '../routing/deeplinks';
 
 const OPTIONEN: EinheitOption[] = [
   { id: 1, name: 'Rettungsstaffel', pfad: 'Rettungsstaffel', tiefe: 0, abschnitt: null },
@@ -37,6 +41,7 @@ function angabe(p: Partial<EinheitAngabeProps> = {}) {
   const onSpeichern = p.onSpeichern ?? vi.fn().mockResolvedValue(undefined);
   renderMitProviders(
     <EinheitAngabe
+      einsatzId={7}
       kennung="Anna"
       wert={null}
       optionen={OPTIONEN}
@@ -51,11 +56,32 @@ function angabe(p: Partial<EinheitAngabeProps> = {}) {
 const FELD = 'Einheit zu Anna';
 
 describe('EinheitAngabe (LLH-1060, LLH-1073 D3, LLH-1093)', () => {
-  it('der Name bricht nur an Wortgrenzen, nicht mitten im Wort wie der Wertknopf', () => {
+  it('der Name führt auf die Einheit, der Stift daneben öffnet die Auswahl (LLH-2275)', async () => {
     angabe({ wert: 1 });
-    const knopf = screen.getByRole('button', { name: 'Einheit zu Anna bearbeiten' });
-    // Der geteilte Wertknopf bricht überall; der Name setzt das für sich zurück.
-    expect(knopf.style.overflowWrap).toBe('anywhere');
+    const link = screen.getByRole('link', { name: 'Rettungsstaffel' });
+    expect(link).toHaveAttribute('href', einheitDetailPfad(7, 1));
+    // Kein Ziel im Wertknopf (LLH-1426): der Stift ist ein eigener Knopf neben dem Link.
+    const stift = screen.getByRole('button', { name: 'Einheit zu Anna bearbeiten' });
+    expect(stift).not.toContainElement(link);
+    await userEvent.click(stift);
+    expect(screen.getByRole('combobox', { name: FELD })).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht steht der Name als Link, ohne Stift', () => {
+    angabe({ wert: 1, darfSchreiben: false });
+    expect(screen.getByRole('link', { name: 'Rettungsstaffel' })).toHaveAttribute(
+      'href',
+      einheitDetailPfad(7, 1),
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('der Name bricht nur an Wortgrenzen, nicht mitten im Wort', () => {
+    angabe({ wert: 1 });
+    // Schon der Link bricht nur an Wort- und Silbengrenzen (`WORTUMBRUCH_STIL`).
+    expect(screen.getByRole('link', { name: 'Rettungsstaffel' }).style.overflowWrap).toBe(
+      'break-word',
+    );
     const name = screen.getByText('Rettungsstaffel');
     expect(name.style.overflowWrap).toBe('break-word');
     expect(name.style.hyphens).toBe('auto');
@@ -94,9 +120,7 @@ describe('EinheitAngabe (LLH-1060, LLH-1073 D3, LLH-1093)', () => {
       expect(screen.queryByRole('combobox', { name: FELD })).not.toBeInTheDocument(),
     );
     expect(onSpeichern).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Einheit zu Anna bearbeiten' })).toHaveTextContent(
-      'Rettungsstaffel',
-    );
+    expect(screen.getByRole('link', { name: 'Rettungsstaffel' })).toBeInTheDocument();
   });
 
   it('Leeren übergibt null mit der bisherigen Einheit', async () => {
@@ -177,5 +201,43 @@ describe('EinheitAngabe (LLH-1060, LLH-1073 D3, LLH-1093)', () => {
     await waehle(FELD, 'keine Einheit');
     await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna speichern' }));
     await waitFor(() => expect(onSpeichern).toHaveBeenCalledWith(null, 2));
+  });
+
+  describe('Anlegen in der Auswahl (LLH-2275)', () => {
+    it('bietet zu einem unbekannten Namen „… als Einheit anlegen“ an, wählt die neue und speichert sie', async () => {
+      vi.mocked(bildeEinheit).mockResolvedValue({ id: 9, name: 'Zug 9' } as never);
+      const onSpeichern = angabe({ darfAnlegen: true });
+      await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna eintragen' }));
+      await userEvent.type(screen.getByRole('combobox', { name: FELD }), 'Zug 9');
+      await waehle(FELD, '„Zug 9“ als Einheit anlegen');
+      await waitFor(() => expect(bildeEinheit).toHaveBeenCalledWith(7, { name: 'Zug 9' }));
+      // Angelegt ist nur die Einheit; zugeordnet wird erst mit „Speichern“.
+      expect(onSpeichern).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna speichern' }));
+      await waitFor(() => expect(onSpeichern).toHaveBeenCalledWith(9, null));
+    });
+
+    it('ein vorhandener Name bietet nichts an, ohne `darfAnlegen` auch kein unbekannter', async () => {
+      angabe({ darfAnlegen: true });
+      await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna eintragen' }));
+      await userEvent.type(screen.getByRole('combobox', { name: FELD }), 'zug 1');
+      expect(optionenVon(FELD).some((o) => o.includes('anlegen'))).toBe(false);
+    });
+
+    it('ohne `darfAnlegen` kein Eintrag', async () => {
+      angabe();
+      await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna eintragen' }));
+      await userEvent.type(screen.getByRole('combobox', { name: FELD }), 'Zug 9');
+      expect(optionenVon(FELD).some((o) => o.includes('anlegen'))).toBe(false);
+    });
+
+    it('eine Ablehnung steht als „Einheit nicht angelegt“ unter der Auswahl', async () => {
+      vi.mocked(bildeEinheit).mockRejectedValue(new ApiError(422, 'Name zu lang'));
+      angabe({ darfAnlegen: true });
+      await userEvent.click(screen.getByRole('button', { name: 'Einheit zu Anna eintragen' }));
+      await userEvent.type(screen.getByRole('combobox', { name: FELD }), 'Zug 9');
+      await waehle(FELD, '„Zug 9“ als Einheit anlegen');
+      expect(await screen.findByText('Einheit nicht angelegt')).toBeInTheDocument();
+    });
   });
 });

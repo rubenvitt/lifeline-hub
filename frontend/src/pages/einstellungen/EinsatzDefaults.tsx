@@ -42,6 +42,7 @@ import { NUR_ADMIN } from '../../components/nurAnsicht';
 import { ZahlFeld } from '../../components/ZahlFeld';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Vorgabe des Servers für ein leeres Einsatznummer-Präfix (`einsatz/nummer.rs`, `PRAEFIX_VORGABE`). */
 const EINSATZ_PRAEFIX_VORGABE = 'E-';
@@ -247,7 +248,7 @@ export default function EinsatzDefaults() {
                 einsatzPraefix === undefined
                   ? einstellungen.einsatz_nummer_praefix
                   : einsatzPraefix,
-                new Date().getFullYear(),
+                serverJetzt().year(),
               )}`}
             >
               <Input maxLength={8} placeholder={mitVorgabe(EINSATZ_PRAEFIX_VORGABE)} />

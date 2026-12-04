@@ -54,9 +54,9 @@ test('Fahrzeug einer Einheit zuordnen: der Abschnitt folgt, das Meldebild zeigt 
 
   // Die Staffel trägt keinen eigenen Abschnitt: sie erbt den des Zugs (design.md D4).
   await waehleEinheit(page, '83-1', 'Zug 1 › Staffel A', true);
-  await expect(zeile.getByRole('button', { name: 'Einheit zu 83-1 bearbeiten' })).toHaveText(
-    'Staffel A',
-  );
+  await expect(
+    zeile.getByRole('button', { name: 'Einheit zu 83-1 bearbeiten' }),
+  ).toHaveAccessibleDescription('Staffel A');
   await expect(zeile.getByText('Sanitätsdienst', { exact: true })).toBeVisible();
 
   // Die Kräfteübersicht zeigt das Fahrzeug bei der Staffel: markiert in der Liste, im Seitenblick
@@ -73,9 +73,9 @@ test('Fahrzeug einer Einheit zuordnen: der Abschnitt folgt, das Meldebild zeigt 
   // Umhängen zum Zug: das ETB nennt die vorige Einheit.
   await page.goto(`/einsaetze/${einsatzId}/fahrzeuge?ansicht=liste`);
   await waehleEinheit(page, '83-1', 'Zug 1', false);
-  await expect(zeile.getByRole('button', { name: 'Einheit zu 83-1 bearbeiten' })).toHaveText(
-    'Zug 1',
-  );
+  await expect(
+    zeile.getByRole('button', { name: 'Einheit zu 83-1 bearbeiten' }),
+  ).toHaveAccessibleDescription('Zug 1');
   await page.goto(etbMitSystem(einsatzId));
   await systemBuendelAufklappen(page);
   await expect(

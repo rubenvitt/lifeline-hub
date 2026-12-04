@@ -33,6 +33,17 @@ Handler (`JsonBody`, LFH-1074).
   `BearbeitbaresPaneel` fragt dort nur bei ihm (`isVeraltet`); ein anderer 409 derselben Route
   (storniert, doppelte Bezeichnung) steht als Grund am Paneel. Eine neue CAS-Route nimmt
   `Veraltet`.
+- **Plausibilität ist keine Validierung** (LLH-2276, Sorten in `frontend/AGENTS.md`, „Drei Sorten
+  Grenze“). 400/422 nur für eine **Sperre**: beschädigt Daten oder Zustand, verletzt Rechte oder
+  eine Sicherheitsgrenze, kann fachlich nie stimmen, oder ist Uhrentoleranz einer
+  Offline-Erfassung (`support::meldezeitpunkt`). Was nur **ungewöhnlich** ist (ein „seit“ des
+  Einsatzleiters in der Zukunft, eine ETB-Zeit in der Zukunft, eine Ausgabe nach dem Zeitfenster),
+  nimmt der Server an; die Rückfrage stellt die Oberfläche. Braucht die Rückfrage Wissen, das nur
+  der Server hat, gilt der **bestätigte zweite Versuch**: 409 mit `grund` und den Angaben für die
+  Rückfrage, der Client sendet erneut mit einem ausdrücklichen Flag (Vorbilder `trotzdem_anlegen`
+  bei der Doppelbuchung im BR-Eintreffen, `confirmed` bei `AppError::LetzteEinsatzleitung`). Ein
+  neuer Fall nimmt diese Form, keine eigene. Eine offline vormerkbare Erfassung hängt nie an einer
+  Rückfrage des Servers: geprüft und bestätigt wird vor der Warteschlange.
 - **403 der Einsatz-Lesesperre trägt einen Grund** (LLH-1819): `fordere_lesezugriff` und der
   Org-Floor antworten `AppError::KeinLesezugriff(LeseSperre)` mit `grund` `kein_mitglied`,
   `nachlauf_abgelaufen` oder `nicht_mehr_lesbar` (`einsatz::berechtigung::lese_sperre`).

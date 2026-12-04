@@ -29,8 +29,10 @@ const ARCHIVO_BOLD: &[u8] = include_bytes!("../../assets/schriften/Archivo-Bold.
 pub struct PdfVorlage<'a> {
     /// Absenderkennung der Fax-Anbindung oder Name der Organisation.
     pub absender: &'a str,
-    /// Zeit der Erzeugung; erscheint als Ortszeit Europe/Berlin und in den Metadaten.
+    /// Zeit der Erzeugung; erscheint im Kopf als Zeitpunkt in Zone und Darstellung des Einsatzes
+    /// (LLH-2278) und in den Metadaten.
     pub erzeugt_at: DateTime<Utc>,
+    pub stil: crate::zeitdarstellung::Zeitstil,
     pub uebung: bool,
     pub betreff: &'a str,
     /// Empfänger, etwa „Leitstelle Nord (Fax +49…)“.
@@ -269,12 +271,6 @@ fn umbrechen(schrift: &Schrift, text: &str, groesse: f32, max: f32) -> Vec<Strin
     zeilen
 }
 
-fn ortszeit(t: DateTime<Utc>) -> String {
-    t.with_timezone(&chrono_tz::Europe::Berlin)
-        .format("%d.%m.%Y %H:%M")
-        .to_string()
-}
-
 /// Baut das PDF. Gleiche Vorlage, gleiche Bytes.
 pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     let normal = Schrift::laden(ARCHIVO_REGULAR, "F1")?;
@@ -300,7 +296,7 @@ pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     satz.neue_seite(A4_KURZ, A4_LANG);
 
     // Kopf der ersten Seite.
-    let zeit = ortszeit(v.erzeugt_at);
+    let zeit = v.stil.zeitpunkt(v.erzeugt_at);
     let kopf = normal.saeubern(v.absender);
     satz.zeile(&kopf, false, 9.0);
     let x_zeit = A4_KURZ - RAND - normal.breite(&zeit, 9.0);
@@ -480,6 +476,7 @@ mod tests {
             erzeugt_at: chrono::Utc
                 .with_ymd_and_hms(2026, 11, 25, 16, 40, 0)
                 .unwrap(),
+            stil: crate::zeitdarstellung::Zeitstil::VORGABE,
             uebung: false,
             betreff: "Lagebericht Nr. 3 – Hochwasser",
             an: "Leitstelle Nord (Fax +49511123456)",
@@ -522,6 +519,19 @@ mod tests {
         let t = text(&d);
         assert!(t.contains("Anlage 1"), "{t}");
         assert!(t.contains("Anlage 2"), "{t}");
+    }
+
+    /// LLH-2278: Die Zeit im Kopf steht in Zone und Darstellung des Einsatzes, nicht fest in
+    /// Europe/Berlin mit vierstelligem Jahr.
+    #[test]
+    fn kopfzeit_folgt_zone_und_darstellung_des_einsatzes() {
+        use crate::zeitdarstellung::{Zeitdarstellung, Zeitstil};
+        let t = text(&baue_pdf(&vorlage("Lage ruhig.", &[])).unwrap());
+        assert!(t.contains("251740nov26"), "{t}");
+        let mut v = vorlage("Lage ruhig.", &[]);
+        v.stil = Zeitstil::new(chrono_tz::Europe::London, Zeitdarstellung::DatumUhrzeit);
+        let t = text(&baue_pdf(&v).unwrap());
+        assert!(t.contains("25.11.26 16:40"), "{t}");
     }
 
     #[test]

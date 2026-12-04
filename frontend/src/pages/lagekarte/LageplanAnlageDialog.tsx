@@ -14,7 +14,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Empty, Modal, Radio, Spin, theme } from 'antd';
 import { Stapel } from '../../components/instrument';
 import Knopfreihe from '../../components/instrument/Knopfreihe';
-import dayjs from 'dayjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { listeBefehle } from '../../api/befehle';
@@ -28,6 +27,7 @@ import { titelVorschlag } from '../../lageberichte/uebersicht';
 import { einsatzRechteGrund } from '../../components/nurAnsicht';
 import { lageberichtDetailPfad } from '../../routing/deeplinks';
 import { KeinKartenbild, type LageplanAnlage } from './useLageplan';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Wortlaut des Nebenwegs. */
 export const ALS_ANLAGE = 'Als Anlage an …';
@@ -140,7 +140,7 @@ export default function LageplanAnlageDialog({
       if (ziel.art === 'neu') {
         const neu = await legeLageberichtAn(einsatzId, {
           vorlage: 'lagebericht',
-          titel: titelVorschlag('lagebericht', dayjs(), konventionenOhneGeraet),
+          titel: titelVorschlag('lagebericht', serverJetzt(), konventionenOhneGeraet),
         });
         dokument = 'lageberichte';
         id = neu.id;

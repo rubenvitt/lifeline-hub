@@ -1,8 +1,16 @@
 import { useId } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ordneFahrzeugZu, ordnePersonalZu } from '../../api/einheiten';
-import { disponiereFahrzeugeSammel, listEntlasseneFahrzeuge } from '../../api/einsatzFahrzeuge';
-import { disponierePersonalSammel, listEntlassenesPersonal } from '../../api/einsatzPersonal';
+import {
+  disponiereAdhoc as disponiereAdhocFahrzeug,
+  disponiereFahrzeugeSammel,
+  listEntlasseneFahrzeuge,
+} from '../../api/einsatzFahrzeuge';
+import {
+  disponiereAdhoc as disponiereAdhocPerson,
+  disponierePersonalSammel,
+  listEntlassenesPersonal,
+} from '../../api/einsatzPersonal';
 import { listeFahrzeuge } from '../../api/fahrzeuge';
 import { listePersonal } from '../../api/personal';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
@@ -10,6 +18,7 @@ import type { EinsatzFahrzeug, EinsatzPersonal } from '../../api/types';
 import { FELD_KLASSE, Textstufe, useRollen } from '../../components/instrument';
 import { MODUL_FAHRZEUGE_GESPERRT, MODUL_PERSONAL_GESPERRT } from '../../components/nurAnsicht';
 import { nichtGefundenInhalt } from '../../components/SeitenZustand';
+import { AnlegenFehler, useAnlegenInAuswahl } from '../../components/anlegenInAuswahl';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useZeilenFehler } from '../../components/useZeilenFehler';
@@ -38,7 +47,15 @@ import {
  * Auswahl gesperrt mit Kurzgrund daneben (`aria-describedby`, LFH-966); ohne Schreibrecht in der
  * Einheit gibt es sie nicht (D14). Der Grund einer Ablehnung steht unter der Auswahl, bis zur
  * nächsten Wahl (LFH-1077), mit dem Grund der Kraft aus `ApiError.zeilen`.
+ *
+ * Gibt es die Kraft weder im Einsatz noch im Stamm, bietet die Auswahl zum getippten Namen bzw.
+ * Funkrufnamen „„…“ als Person/Fahrzeug anlegen“ an (LLH-2275, „Eine Verknüpfung steht an beiden
+ * Enden“, Punkt 4): ad hoc disponieren, dann in die Einheit. Zwei Schritte, weil der Ad-hoc-Weg
+ * keine Einheit kennt; scheitert der zweite, steht die Kraft frei im Einsatz und der Grund hier.
  */
+
+/** Wert des Eintrags „… anlegen“; die Werte der Kräfte heißen `einsatz:<id>`/`stamm:<id>`. */
+const ANLEGEN = 'neu:anlegen';
 
 /** Was die Seite von der Einsatzliste weiß: Daten und ob ihr Abruf scheiterte. */
 interface EinsatzList<T> {
@@ -118,6 +135,36 @@ export default function ZuordnenAuswahl(props: ZuordnenAuswahlProps) {
     onError: (e, w) => errors.melde('zuordnen', toKraftError(e, art, w.id)),
   });
 
+  const anlegen = useAnlegenInAuswahl<string, unknown>({
+    sache: isPerson ? 'Person' : 'Fahrzeug',
+    wert: ANLEGEN,
+    darfAnlegen: rechte.canEditEinheit && canEinsatz,
+    vorhandene: isPerson
+      ? [
+          ...(props.art === 'personal' ? (props.einsatzList.data ?? []) : []).map((p) => p.name),
+          ...(stammPersonal.data ?? []).map((p) => p.name),
+        ]
+      : [
+          ...(props.art === 'fahrzeug' ? (props.einsatzList.data ?? []) : []).map(
+            (f) => f.funkrufname ?? '',
+          ),
+          ...(stammFahrzeuge.data ?? []).map((f) => f.funkrufname),
+        ],
+    anlegen: async (name) => {
+      try {
+        if (isPerson) {
+          const ep = await disponiereAdhocPerson(einsatzId, { name });
+          await ordnePersonalZu(einsatzId, einheitId, ep.id);
+        } else {
+          const ef = await disponiereAdhocFahrzeug(einsatzId, { funkrufname: name });
+          await ordneFahrzeugZu(einsatzId, einheitId, ef.id);
+        }
+      } finally {
+        invalidate();
+      }
+    },
+  });
+
   if (!rechte.canEditEinheit) return null;
 
   const groups: ZuordnenGroup[] =
@@ -163,15 +210,18 @@ export default function ZuordnenAuswahl(props: ZuordnenAuswahlProps) {
       : undefined) ??
     (isPerson ? 'Keine freien Personen' : 'Keine freien Fahrzeuge');
 
-  const options = groups.map((g) => ({
-    label: g.title,
-    title: g.title,
-    options: g.entries.map((e) => ({
-      value: e.value,
-      label: g.key === 'demo' ? <DemoLabel>{e.label}</DemoLabel> : e.label,
-      suchtext: e.suchtext,
+  const options = [
+    ...groups.map((g) => ({
+      label: g.title,
+      title: g.title,
+      options: g.entries.map((e) => ({
+        value: e.value,
+        label: g.key === 'demo' ? <DemoLabel>{e.label}</DemoLabel> : e.label,
+        suchtext: e.suchtext,
+      })),
     })),
-  }));
+    ...(anlegen.eintrag ? [anlegen.eintrag] : []),
+  ];
   const reason = errors.grund('zuordnen');
 
   return (
@@ -180,17 +230,20 @@ export default function ZuordnenAuswahl(props: ZuordnenAuswahlProps) {
         placeholder={placeholderText}
         aria-label={isPerson ? 'Person zuordnen' : 'Fahrzeug zuordnen'}
         value={null}
-        loading={zuordnen.isPending}
+        loading={zuordnen.isPending || anlegen.laeuft}
         disabled={isLocked}
         aria-describedby={isLocked ? reasonId : undefined}
-        showSearch={SUCHTEXT_SUCHE}
+        showSearch={{ ...SUCHTEXT_SUCHE, onSearch: anlegen.beiSuche }}
         notFoundContent={emptyContent}
         options={options}
         onSelect={(value) => {
+          if (anlegen.waehle(value)) return;
+          anlegen.raeume();
           const selection = parseZuordnenWert(String(value));
           if (selection) zuordnen.mutate(selection);
         }}
       />
+      <AnlegenFehler sache={isPerson ? 'Person' : 'Fahrzeug'} fehler={anlegen.fehler} />
       {isLocked && (
         <Textstufe ton="gedaempft" id={reasonId}>
           {lockedReason}

@@ -27,10 +27,14 @@ dayjs.extend(utc);
 
 const BERLIN = 'Europe/Berlin';
 
-function mitZone(zone: string | null, kind: ReactNode) {
+function mitZone(
+  zone: string | null,
+  kind: ReactNode,
+  zeitdarstellung: 'taktisch' | 'datum_uhrzeit' = 'taktisch',
+) {
   return (
     <ConfigProvider locale={deDE}>
-      <AnzeigeKonventionenProvider konventionen={{ zeitzone: zone }}>
+      <AnzeigeKonventionenProvider konventionen={{ zeitzone: zone, zeitdarstellung }}>
         {kind}
       </AnzeigeKonventionenProvider>
     </ConfigProvider>
@@ -72,6 +76,25 @@ describe('ZeitpunktEingabe — Anzeige als DTG in der Anzeigezone (Browser UTC)'
     render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Beginn" />));
     expect(screen.getByText(BERLIN)).toBeInTheDocument();
   });
+
+  // LLH-2278: Das Feld zeigt seinen Wert wie jede andere Zeit daneben, nicht fest taktisch.
+  it('folgt der Darstellung „Datum und Uhrzeit“ und liest sie zurück', () => {
+    const onChange = vi.fn<(d: Dayjs | null) => void>();
+    render(
+      mitZone(
+        BERLIN,
+        <ZeitpunktEingabe
+          aria-label="Beginn"
+          value={alsZeitpunkt('2026-03-16 13:30:00')}
+          onChange={onChange}
+        />,
+        'datum_uhrzeit',
+      ),
+    );
+    expect(zeitFeld('Beginn')).toHaveValue('16.03.26 14:30');
+    setzeZeit(zeitFeld('Beginn'), '17.03.26 15:45');
+    expect(wire(onChange.mock.lastCall![0])).toBe('2026-03-17 14:45:00');
+  });
 });
 
 describe('ZeitpunktEingabe — kurze Anzeige und Kalender ohne Tab-Stopp (kwc2yszv)', () => {
@@ -101,6 +124,21 @@ describe('ZeitpunktEingabe — kurze Anzeige und Kalender ohne Tab-Stopp (kwc2ys
       ),
     );
     expect(zeitFeld('Zeit')).toHaveValue('151912mrz26');
+  });
+
+  it('zeigt die kurze Anzeige in der Darstellung „Datum und Uhrzeit“ (LLH-2278)', () => {
+    render(
+      mitZone(
+        BERLIN,
+        <ZeitpunktEingabe
+          kurzAnzeige
+          aria-label="Zeit"
+          value={alsZeitpunkt('2026-03-16 18:12:00')}
+        />,
+        'datum_uhrzeit',
+      ),
+    );
+    expect(zeitFeld('Zeit')).toHaveValue('19:12');
   });
 
   it('nimmt den Kalenderknopf mit `kalenderOhneTabstopp` aus der Tab-Folge, er bleibt klickbar', () => {
@@ -680,9 +718,12 @@ describe('ZeitpunktEingabe — gleiche und ungültige Zone', () => {
         />,
       ),
     );
-    expect(zeitFeld('Tag')).toHaveValue('24.10.2026');
+    // Ein Tag steht wie jeder Tag daneben (LLH-2278): taktisch der Tagesteil der DTG.
+    expect(zeitFeld('Tag')).toHaveValue('24okt26');
     setzeZeit(zeitFeld('Tag'), '25.10.');
     expect(wire(onChange.mock.lastCall![0])).toBe('2026-10-24 22:00:00');
+    setzeZeit(zeitFeld('Tag'), '26okt26');
+    expect(wire(onChange.mock.lastCall![0])).toBe('2026-10-25 23:00:00');
   });
 });
 

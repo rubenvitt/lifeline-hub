@@ -72,6 +72,7 @@ import {
 } from './helferKern';
 import HelferBestaetigenDialog from './HelferBestaetigenDialog';
 import './helferEinladungPrint.css';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Anker des Bereichs; der Hinweis im Einsatzkopf springt hierher (`einsatzHelferPfad`). */
 export const HELFER_ANKER = 'helfer';
@@ -324,7 +325,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   const nochNichtBestaetigt = liste.filter(
     (h) => h.state === 'unbestaetigt' && nichtBestaetigt.has(h.id),
   ).length;
-  const jetzt = new Date();
+  // Serveruhr (LLH-2417): `last_position_at` ist ein Serverzeitpunkt.
+  const jetzt = serverJetzt().toDate();
 
   const zustandZeile = (h: HelferAnzeige) => {
     const gruppe = helferGruppe(h.state);

@@ -462,20 +462,45 @@ describe('AusgabeAnsicht — ohne Netz (LLH-1032, AK 2)', () => {
 });
 
 describe('AusgabeAnsicht — Zustände (D1, D7)', () => {
-  it('vergangenes Zeitfenster: Tasten gesperrt mit „Zeitfenster vorbei“, „Ausgabe nachtragen“ bleibt', async () => {
+  it('vergangenes Zeitfenster: Rückfrage statt Sperre, „Ausgabe nachtragen“ daneben (LLH-2276)', async () => {
     uhr.wert = JETZT.add(2, 'hour');
     zeige();
     await geladen();
+    // Bis zur Bestätigung gesperrt wie bisher, mit Grund.
     for (const t of ['+1', '+5', '+10', 'Menge …', '−1']) {
       expect(taste(t)).toBeDisabled();
       expect(beschreibung(taste(t))).toBe('Zeitfenster vorbei');
     }
     expect(taste(/^vegetarisch/)).toBeDisabled();
     expect(grund()).toHaveTextContent('Zeitfenster vorbei');
-    await userEvent.click(taste('Ausgabe nachtragen'));
+    const rueckfrage = screen.getByRole('group', { name: 'Rückfrage' });
+    expect(rueckfrage).toHaveTextContent(
+      /^Zeitfenster vorbei seit .+\. Gezählt wird mit der Uhrzeit jetzt\./,
+    );
+    await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Ausgabe nachtragen' }));
     expect(
       await screen.findByRole('dialog', { name: 'Ausgabe nachtragen: Mittag' }),
     ).toBeInTheDocument();
+  });
+
+  it('vergangenes Zeitfenster: „Trotzdem zählen“ gibt die Tasten frei, der Grund bleibt (LLH-2276)', async () => {
+    uhr.wert = JETZT.add(2, 'hour');
+    zeige();
+    await geladen();
+    await userEvent.click(taste('Trotzdem zählen'));
+    expect(screen.queryByRole('group', { name: 'Rückfrage' })).toBeNull();
+    expect(screen.getByText(/^Zeitfenster vorbei seit /)).toBeVisible();
+    expect(taste('+1')).toBeEnabled();
+    await userEvent.click(taste('+5'));
+    await userEvent.click(taste('Buchen'));
+    await waitFor(() =>
+      expect(erfasseAusgabe).toHaveBeenCalledWith(
+        1,
+        1,
+        { menge: 5, client_id: expect.any(String) },
+        { offlineQueueBenutzerId: BENUTZER_ID },
+      ),
+    );
   });
 
   it('wird das Zeitfenster während einer Sammlung vergangen, wird sie gebucht', async () => {

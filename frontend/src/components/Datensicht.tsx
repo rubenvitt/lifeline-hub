@@ -66,6 +66,7 @@ import { schleuse as baumSchleuse, type Wartend } from './organigramm/baumSchleu
 import { aktiveFilter, FilterChips, filterMerkmale, kopfGefiltertStil } from './tabellenFilter';
 import { GEDAECHTNIS_ENTPRELLUNG_MS, type ListenGedaechtnis } from './listenGedaechtnis';
 import { Status } from './instrument/Status';
+import { serverJetztMs } from '../offline/serveruhr';
 
 /**
  * Datensicht-Primitiv der Einsatzmodule (LFH-330 · B2): EINE Spaltendefinition je Modul, zwei
@@ -1102,10 +1103,11 @@ function useGarnitur(werte: readonly unknown[]): { nummer: number; neu: boolean 
 /**
  * Zellen, die die Uhr lesen („1430“ heute, „161430“ sonst, `zeitKurz`), sähen den Tageswechsel
  * sonst erst mit dem nächsten geänderten Datensatz. Die Viertelstunde trifft jede Tagesgrenze der
- * Anzeigezone, auch halbstündig versetzte; der erste Render danach zeichnet alles neu.
+ * Anzeigezone, auch halbstündig versetzte; der erste Render danach zeichnet alles neu. Nach der
+ * Serveruhr wie `zeitKurz` selbst (LLH-2417).
  */
 function viertelstunde(): number {
-  return Math.floor(Date.now() / 900_000);
+  return Math.floor(serverJetztMs() / 900_000);
 }
 
 interface GemerkteKarteProps {

@@ -7,6 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Auftrag } from '../api/types';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { freigabenFixture } from '../test/fixtures';
+import {
+  einheitDetailPfad,
+  einsatzabschnittePfad,
+  einsatzkraftPfad,
+  fahrzeugePfad,
+} from '../routing/deeplinks';
 import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import AuftragDetail, { type AuftragDetailProps } from './AuftragDetail';
@@ -102,6 +108,61 @@ describe('AuftragDetail (Spec `auftraege-befehle`)', () => {
       'href',
       expect.stringContaining('eintrag=17'),
     );
+  });
+
+  it('jeder Empfängername führt auf seine Ansicht, eine Funktion bleibt Text (LLH-2275)', () => {
+    renderDetail({
+      onQuittieren: vi.fn(),
+      auftrag: auftrag({
+        empfaenger_anzahl: 5,
+        empfaenger: [
+          empfaenger(1, '2. Zug', '2026-06-11 08:15:00'),
+          { ...empfaenger(2, 'Logistiktrupp', null), empfaenger_typ: 'einheit', einheit_id: 9 },
+          { ...empfaenger(3, 'Florian 3/44', null), empfaenger_typ: 'fahrzeug', fahrzeug_id: 12 },
+          { ...empfaenger(4, 'Max Muster', null), empfaenger_typ: 'person', person_id: 40 },
+          { ...empfaenger(5, 'S3 Einsatz', null), empfaenger_typ: 'funktion', abschnitt_id: null },
+        ],
+      }),
+    });
+    // Der quittierte Chip ist selbst der Link.
+    expect(screen.getByRole('link', { name: /2\. Zug/ })).toHaveAttribute(
+      'href',
+      einsatzabschnittePfad(5, { abschnitt: 1 }),
+    );
+    expect(screen.getByRole('link', { name: 'Logistiktrupp' })).toHaveAttribute(
+      'href',
+      einheitDetailPfad(5, 9),
+    );
+    expect(screen.getByRole('link', { name: 'Florian 3/44' })).toHaveAttribute(
+      'href',
+      fahrzeugePfad(5, { fahrzeug: 12 }),
+    );
+    expect(screen.getByRole('link', { name: 'Max Muster' })).toHaveAttribute(
+      'href',
+      einsatzkraftPfad(5, 40),
+    );
+    expect(screen.queryByRole('link', { name: 'S3 Einsatz' })).toBeNull();
+    // Link und Quittieren-Knopf stehen nebeneinander, der Knopf enthält keinen Link (LLH-1426).
+    const knopf = screen.getByRole('button', { name: 'Empfang für Logistiktrupp quittieren' });
+    expect(within(knopf).queryByRole('link')).toBeNull();
+  });
+
+  it('ohne Freigabe des Moduls bleibt der Empfängername Text (LLH-2275)', async () => {
+    let abgefragt = false;
+    server.use(
+      http.get('/api/incidents/5/module-access', () => {
+        abgefragt = true;
+        return HttpResponse.json(
+          freigabenFixture({ einsatzabschnitte: { zugriff: false, sichtbar: false } }),
+        );
+      }),
+    );
+    renderDetail({ auftrag: auftrag() });
+    await vi.waitFor(() => expect(abgefragt).toBe(true));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Logistiktrupp' })).toBeNull(),
+    );
+    expect(screen.getByText('Logistiktrupp')).toBeInTheDocument();
   });
 
   it('Quittieren im Detail ruft die Quittung für genau diesen Empfänger', async () => {

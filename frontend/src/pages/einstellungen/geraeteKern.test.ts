@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
+import { mitVorgehenderGeraeteuhr } from '../../test/vorgehendeUhr';
 import {
   codeGruppiert,
   endeFehler,
@@ -131,5 +132,18 @@ describe('geraeteKern (LFH-892)', () => {
     expect(endeFehler(JETZT.add(72, 'hour').add(1, 'minute'), JETZT)).toBe(
       'Höchstens 72 Stunden ab jetzt',
     );
+  });
+});
+
+describe('geraeteKern ohne `jetzt` nach der Serveruhr (LLH-2417)', () => {
+  // Das Gerät geht 5 min vor; der Server prüft nach seiner Uhr.
+  mitVorgehenderGeraeteuhr(JETZT.valueOf());
+
+  it('ein Ende 2 min nach der Serverzeit liegt in der Zukunft', () => {
+    expect(endeFehler(JETZT.add(2, 'minute'))).toBeNull();
+  });
+
+  it('die Vorbelegung zählt 24 Stunden ab der Serverzeit', () => {
+    expect(verlaengernVorbelegung().toISOString()).toBe('2026-10-05T12:00:00.000Z');
   });
 });

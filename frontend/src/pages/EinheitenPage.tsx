@@ -26,9 +26,12 @@ import { staerkeText } from '../anzeige/staerke';
 import {
   einheitAusVorlagePfad,
   einheitDetailPfad,
+  einsatzabschnittePfad,
+  fahrzeugePfad,
   kraefteuebersichtPfad,
   parseRouteId,
 } from '../routing/deeplinks';
+import { KennungsLink } from '../components/kennungsLink';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { loadEinheitVorlagen } from '../api/einheitVorlagen';
@@ -37,7 +40,7 @@ import { demoGroupedOptions, SUCHTEXT_SUCHE } from '../stammdaten/demoAuswahl';
 import Verdichtungszeile from '../kraefte/Verdichtungszeile';
 import KraeftebaumZelle, { type SprungGesperrt } from '../kraefte/KraeftebaumZelle';
 import { buildEinheitenGliederung, type GliederungZeile } from '../kraefte/einheitenGliederung';
-import { schluesselBisStufe } from '../kraefte/kraeftebaumKern';
+import { abschnittDerEinheit, COLLATOR, schluesselBisStufe } from '../kraefte/kraeftebaumKern';
 import { einheitStaerkeUrteil } from '../theme/statusFarben';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { WORTUMBRUCH_STIL } from '../anzeige/wortumbruch';
@@ -45,7 +48,7 @@ import { ErfassungsModal } from '../components/Erfassung';
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { modulName } from '../einsatz/modulRegistry';
-import type { EinheitVorlage } from '../api/types';
+import type { Einheit, EinheitVorlage } from '../api/types';
 import { Status } from '../components/instrument/Status';
 import { pflicht } from '../components/pflichtRegel';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
@@ -71,7 +74,36 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  * unter sm, Abschnitt und Fahrzeuge unter md; der Spaltenschalter zählt sie und holt sie zurück.
  * Die Einheit ist die Fließspalte (LFH-523), alle übrigen tragen eine Zahlbreite.
  */
-function gliederungSpalten(einsatzId: number, sprungGesperrt: SprungGesperrt) {
+/**
+ * Ziele der Spalten Abschnitt und Fahrzeuge je Einheit (LLH-2275, „Eine Verknüpfung steht an
+ * beiden Enden“): die Gliederungszeile trägt nur Namen. Der Abschnitt ist der wirksame wie in der
+ * Zeile (`abschnittDerEinheit`), die Fahrzeuge stehen in derselben Folge wie ihre Funkrufnamen.
+ */
+interface EinheitVerweise {
+  abschnittId: number | null;
+  fahrzeuge: readonly { ef_id: number; funkrufname: string }[];
+}
+
+function einheitVerweise(einheiten: readonly Einheit[]): Map<number, EinheitVerweise> {
+  const abschnittJe = abschnittDerEinheit(einheiten);
+  return new Map(
+    einheiten.map((e) => [
+      e.id,
+      {
+        abschnittId: abschnittJe.get(e.id)?.id ?? null,
+        fahrzeuge: [...(e.fahrzeug_mitglieder ?? [])].sort((a, b) =>
+          COLLATOR.compare(a.funkrufname, b.funkrufname),
+        ),
+      },
+    ]),
+  );
+}
+
+function gliederungSpalten(
+  einsatzId: number,
+  sprungGesperrt: SprungGesperrt,
+  verweise: ReadonlyMap<number, EinheitVerweise>,
+) {
   return spaltenFuer<GliederungZeile>()([
     {
       title: 'Einheit',
@@ -120,7 +152,18 @@ function gliederungSpalten(einsatzId: number, sprungGesperrt: SprungGesperrt) {
       key: 'abschnitt',
       width: 140,
       abBreite: 'md',
-      render: (_t, z) => z.abschnitt ?? '—',
+      // Der Name führt auf den Abschnitt; der Anker bedient den Klick allein (Riegel der Datensicht).
+      render: (_t, z) => {
+        const abschnittId = verweise.get(z.einheitId)?.abschnittId;
+        if (!z.abschnitt) return '—';
+        return abschnittId != null && !sprungGesperrt('einsatzabschnitte') ? (
+          <KennungsLink to={einsatzabschnittePfad(einsatzId, { abschnitt: abschnittId })}>
+            {z.abschnitt}
+          </KennungsLink>
+        ) : (
+          z.abschnitt
+        );
+      },
     },
     {
       title: 'Fahrzeuge',
@@ -128,21 +171,34 @@ function gliederungSpalten(einsatzId: number, sprungGesperrt: SprungGesperrt) {
       width: 180,
       abBreite: 'md',
       // Anzahl, dann die Funkrufnamen in Mono. Ein Name bricht nie in sich um („Musterstadt
-      // 11-|1“ läse sich als zwei Fahrzeuge), nur zwischen den Namen.
-      render: (_t, z) =>
-        z.fahrzeuge.length > 0 ? (
+      // 11-|1“ läse sich als zwei Fahrzeuge), nur zwischen den Namen. Jeder führt auf seine
+      // Fahrzeugzeile (LLH-2275); ohne Recht auf Fahrzeuge steht er als Text.
+      render: (_t, z) => {
+        const fahrzeuge = verweise.get(z.einheitId)?.fahrzeuge ?? [];
+        const springen = !sprungGesperrt('fahrzeuge');
+        return fahrzeuge.length > 0 ? (
           <span data-lfh="einheit-fahrzeuge" data-schrift="kennung" style={monoStil('monoKlein')}>
-            {z.fahrzeuge.length} ·{' '}
-            {z.fahrzeuge.map((f, i) => (
-              <Fragment key={`${i}-${f}`}>
+            {fahrzeuge.length} ·{' '}
+            {fahrzeuge.map((f, i) => (
+              <Fragment key={f.ef_id}>
                 {i > 0 && ', '}
-                <span style={{ whiteSpace: 'nowrap' }}>{f}</span>
+                {springen ? (
+                  <KennungsLink
+                    to={fahrzeugePfad(einsatzId, { fahrzeug: f.ef_id })}
+                    style={{ whiteSpace: 'nowrap' }}
+                  >
+                    {f.funkrufname}
+                  </KennungsLink>
+                ) : (
+                  <span style={{ whiteSpace: 'nowrap' }}>{f.funkrufname}</span>
+                )}
               </Fragment>
             ))}
           </span>
         ) : (
           '—'
-        ),
+        );
+      },
     },
   ]);
 }
@@ -223,9 +279,10 @@ export default function EinheitenPage() {
     [einheiten, abschnitteQuery.data],
   );
   const vorgabeOffen = useMemo(() => schluesselBisStufe(zeilen, 'einheiten'), [zeilen]);
+  const verweise = useMemo(() => einheitVerweise(einheiten), [einheiten]);
   const spalten = useMemo(
-    () => gliederungSpalten(einsatzId, sprungGesperrt),
-    [einsatzId, sprungGesperrt],
+    () => gliederungSpalten(einsatzId, sprungGesperrt, verweise),
+    [einsatzId, sprungGesperrt, verweise],
   );
 
   /**

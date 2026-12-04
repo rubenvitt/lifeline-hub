@@ -110,11 +110,11 @@ import BrVerlauf from './BrVerlauf';
 import EintreffenDialog from './EintreffenDialog';
 import NichtUebernommenMarke, { UnangemeldetMarke } from '../../kraefte/NichtUebernommenMarke';
 import { useVorgemerkteEintreffen } from '../../offline/useVorgemerkteSchreibaktionen';
-import dayjs from 'dayjs';
 import { flaeche as flaechenMass } from '../../theme/tokens';
 import { Status } from '../../components/instrument/Status';
 import { Marke } from '../../components/instrument/Marke';
 import { ListenRueckweg } from '../../components/ListenRueckweg';
+import { serverJetzt } from '../../offline/serveruhr';
 
 const KEINE_EINHEITEN: BrEinheitKurz[] = [];
 const KEINE_FAHRZEUGE: BrFahrzeugKurz[] = [];
@@ -303,7 +303,7 @@ export default function BrDetailPage() {
   // Die Wartezeit läuft mit der Uhr, ohne neuen Abruf (D10). Der Druck rechnet zum Druckzeitpunkt:
   // `beforeprint` rendert synchron (`useDruckModus`), die Uhr könnte bis zu einer Minute alt sein.
   const uhr = useUhr(60_000);
-  const jetzt = druckt ? dayjs() : uhr;
+  const jetzt = druckt ? serverJetzt() : uhr;
   const { zeitKurz } = useAnzeigeKonventionen();
   // Abgerufene Kräfte stehen getrennt oben (LLH-1085), in derselben Halte-Fläche: wer gerade auf
   // eine Zeile zielt, dem schiebt auch ein fremder Abruf nichts darunter.

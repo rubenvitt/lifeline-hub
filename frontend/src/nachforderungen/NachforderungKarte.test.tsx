@@ -13,6 +13,7 @@ import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/me
 import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import { ApiError } from '../api/client';
 import type { Nachforderung } from '../api/types';
+import { bereitstellungsraumDetailPfad, einsatzabschnittePfad } from '../routing/deeplinks';
 import NachforderungKarte, {
   type KartenFormular,
   type UebernahmePosten,
@@ -607,9 +608,15 @@ describe('NachforderungKarte — Ziel und Bedarfszeit (LLH-1089)', () => {
       <NachforderungKarte nachforderung={nf({ ziel_br_id: 4 })} zielNamen={namen} />,
     );
     expect(ziel()).toHaveTextContent('→ BR Nord');
+    // Rückverweis auf den Raum (LLH-2275).
+    expect(screen.getByRole('link', { name: 'BR Nord' })).toHaveAttribute(
+      'href',
+      bereitstellungsraumDetailPfad(nf().einsatz_id, 4),
+    );
     unmount();
     renderMitProviders(<NachforderungKarte nachforderung={nf({ ziel_br_id: 4 })} />);
     expect(ziel()).toHaveTextContent('→ Bereitstellungsraum');
+    expect(ziel()?.querySelector('a')).toBeNull();
   });
 
   it('Abschnitt und Freitext; ohne Ziel keine Zeile', () => {
@@ -617,11 +624,17 @@ describe('NachforderungKarte — Ziel und Bedarfszeit (LLH-1089)', () => {
       <NachforderungKarte nachforderung={nf({ ziel_abschnitt_id: 7 })} zielNamen={namen} />,
     );
     expect(ziel()).toHaveTextContent('→ EA Deich');
+    expect(screen.getByRole('link', { name: 'EA Deich' })).toHaveAttribute(
+      'href',
+      einsatzabschnittePfad(nf().einsatz_id, { abschnitt: 7 }),
+    );
     unmount();
     const zwei = renderMitProviders(
       <NachforderungKarte nachforderung={nf({ ziel_text: 'Lotsenpunkt Feuerwache' })} />,
     );
     expect(ziel()).toHaveTextContent('→ Lotsenpunkt Feuerwache');
+    // Frei getippt: keine Ansicht, kein Link.
+    expect(ziel()?.querySelector('a')).toBeNull();
     zwei.unmount();
     renderMitProviders(<NachforderungKarte nachforderung={nf()} zielNamen={namen} />);
     expect(ziel()).toBeNull();

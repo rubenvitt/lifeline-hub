@@ -15,6 +15,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { serverJetzt } from '../offline/serveruhr';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -88,8 +89,8 @@ export function tagInZone(zeitpunkt: Dayjs, zone: string | null | undefined): st
   return (z ? zeitpunkt.tz(z) : zeitpunkt.local()).format(TAG);
 }
 
-/** Heutiger Kalendertag `YYYY-MM-DD` in der Anzeigezone. */
-export function heuteInZone(zone: string | null | undefined, jetzt: Dayjs = dayjs()): string {
+/** Heutiger Kalendertag `YYYY-MM-DD` in der Anzeigezone, ohne `jetzt` nach der Serveruhr (LLH-2417). */
+export function heuteInZone(zone: string | null | undefined, jetzt: Dayjs = serverJetzt()): string {
   return tagInZone(jetzt, zone);
 }
 
@@ -97,7 +98,7 @@ export function heuteInZone(zone: string | null | undefined, jetzt: Dayjs = dayj
 export function istZukunftstag(
   wanduhr: Dayjs,
   zone: string | null | undefined,
-  jetzt: Dayjs = dayjs(),
+  jetzt: Dayjs = serverJetzt(),
 ): boolean {
   return wanduhr.format(TAG) > heuteInZone(zone, jetzt);
 }

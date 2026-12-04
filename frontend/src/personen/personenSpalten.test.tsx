@@ -228,6 +228,31 @@ describe('personenSpalten — Registerform (Neuentwurf S7)', () => {
   });
 });
 
+describe('Verbleib-Zelle — UHS als Rückverweis (LLH-2275)', () => {
+  const inUhs: Person = { ...basis, aktuelle_uhs_id: 7 };
+  const zelle = (spalten: typeof personenSpalten, p: Person) =>
+    spalten.find((s) => s.key === 'verbleib')!.render!(undefined, p, 0) as ReactNode;
+
+  it('„UHS ‹Name›“: der Name führt auf die UHS, Sortier- und Suchwert bleiben Text', () => {
+    const mitEinsatz = spaltenFabrik((id) => uhsNamen[id], { einsatzId: 1, darfSchreiben: false });
+    const { container } = renderMitProviders(<>{zelle(mitEinsatz, inUhs)}</>);
+    expect(container).toHaveTextContent('UHS Weserstadion');
+    expect(screen.getByRole('link', { name: 'Weserstadion' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/unfallhilfsstellen/7',
+    );
+    const spalte = mitEinsatz.find((s) => s.key === 'verbleib')!;
+    expect(spalte.sortWert!(inUhs)).toBe('UHS Weserstadion');
+    expect(spalte.suchText!(inUhs)).toBe('UHS Weserstadion');
+  });
+
+  it('ohne Einsatz (reine Anzeige) bleibt es Text', () => {
+    renderMitProviders(<>{zelle(personenSpalten, inUhs)}</>);
+    expect(screen.getByText('UHS Weserstadion')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
 describe('geschlechtAlter / verbleibText', () => {
   it('schreibt Geschlecht und Alter in der Kurzform der Zeile', () => {
     expect(geschlechtAlter(basis)).toBe('m ~40');

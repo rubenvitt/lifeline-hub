@@ -61,6 +61,7 @@ import {
 } from './fuehrungsorganisation';
 import { zeitKurz, zeitpunkt } from '../../anzeige/zeitDarstellung';
 import './organigrammPrint.css';
+import { datenstandAufServeruhr } from '../../offline/serveruhr';
 
 /**
  * Organigramm der Führungsorganisation (FwDV 100, LFH-626) — die zweite Ansicht der Seite
@@ -517,7 +518,7 @@ export default function Organigramm({
     mutationFn: async () => {
       // Der Stand der Daten, nicht des Klicks: eine Liste aus dem Zwischenspeicher trägt ihr
       // Alter in den unveränderlichen Bericht (Review LFH-626).
-      const stand = zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen);
+      const stand = zeitpunkt(datenstandAufServeruhr(datenstand), konventionen);
       // EIN Aufruf mit Startinhalt (Spec `dokument-uebernahme`): der Bericht entsteht mit Text
       // oder gar nicht.
       const lb = await legeLageberichtAn(einsatz.id, {
@@ -563,7 +564,7 @@ export default function Organigramm({
         zeilen={[
           {
             etikett: 'Stand',
-            wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+            wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
           },
         ]}
       />

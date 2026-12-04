@@ -374,8 +374,8 @@ Auflösen nicht auf.
 „Seit“ ist der Zeitpunkt, an dem eine Kraft zuletzt in diesen Raum kam: ihr Eintritt oder ihr
 Wechsel aus einem anderen Raum. Ein früherer Aufenthalt in einem anderen Raum zählt nicht. Fehlt
 ein solcher Zeitpunkt, etwa bei älteren Daten, steht die Kraft ohne Zeitangabe am Ende der Liste;
-die App schätzt nichts. Die Wartezeit rechnet in ganzen Minuten gegen die Uhr des Geräts; geht
-diese nach, erscheint die Wartezeit kürzer, nie negativ. Die Fahrzeuge einer Einheit tragen kein
+die App schätzt nichts. Die Wartezeit rechnet in ganzen Minuten gegen die Uhr des Servers, wie die
+Uhr im Kopf; sie wird nie negativ. Die Fahrzeuge einer Einheit tragen kein
 eigenes „seit“, sie stehen mit ihrer Einheit. „Längste Wartezeit“ ist die Wartezeit der Kraft, die
 am längsten im Raum steht.
 
