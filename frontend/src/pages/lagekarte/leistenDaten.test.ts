@@ -671,6 +671,7 @@ describe('letzteMeldungBlock (LFH-610)', () => {
     ...ROH,
     rueckmeldungen: {
       frist_min: 60,
+      seit_eintreffen: [],
       einheiten: [rueck(1, 'Sandsackverbau hält.'), rueck(2, 'andere', 'telefon')],
       abschnitte: [rueck(4, 'direkt an Nord')],
     },

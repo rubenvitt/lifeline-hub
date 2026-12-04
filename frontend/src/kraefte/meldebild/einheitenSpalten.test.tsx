@@ -189,4 +189,45 @@ describe('Spalte Rückmeldung', () => {
     );
     expect(screen.getByText('…')).toBeInTheDocument();
   });
+
+  it('mit Ausweg ist ein Problem ein Knopf, der die Erfassung öffnet (LLH-2274)', () => {
+    const aufgerufen: string[] = [];
+    const mitAusweg = ctx({
+      rueckmeldung: {
+        zustand: 'daten',
+        jeZeile: new Map([['eh-1', r({ zustand: 'keine' })]]),
+      },
+      onRueckmeldung: (z) => aufgerufen.push(z.key),
+    });
+    const { rerender } = renderMitProviders(<RueckmeldungKurz zeile={einheit} ctx={mitAusweg} />);
+    const knopf = screen.getByRole('button', {
+      name: `Keine Rückmeldung, Rückmeldung ${einheit.bezeichnung} erfassen`,
+    });
+    knopf.click();
+    expect(aufgerufen).toEqual(['eh-1']);
+    // In der Frist ist es kein Hinweis: Text, kein Knopf.
+    const letzte = {
+      ereigniszeit: JETZT.subtract(12, 'minute').toISOString(),
+      faellig_at: JETZT.add(48, 'minute').toISOString(),
+      lfd_nr: 3,
+      meldeweg: 'funk',
+      meldung_id: 3,
+    } as RueckmeldungAnzeige['letzte'];
+    rerender(
+      <RueckmeldungKurz
+        zeile={einheit}
+        ctx={{
+          ...mitAusweg,
+          rueckmeldung: { zustand: 'daten', jeZeile: new Map([['eh-1', r({ letzte })]]) },
+        }}
+      />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    // Ohne Ausweg (kein Recht) bleibt das Problem Text.
+    rerender(
+      <RueckmeldungKurz zeile={einheit} ctx={{ ...mitAusweg, onRueckmeldung: undefined }} />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Keine Rückmeldung')).toBeInTheDocument();
+  });
 });

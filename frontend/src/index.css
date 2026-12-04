@@ -32,7 +32,7 @@ html {
    Fokusring. `box-shadow` statt `border`, damit die Zeile beim Sprung nicht wächst.
    Zwei Selektoren, weil `Datensicht` unter `md` Karten statt Zeilen rendert. Im Tabellenzweig
    gehört die Farbe an die `td` (antd färbt die Zellen, ein Hintergrund am `tr` bliebe verdeckt),
-   in der Spezifität der Lückentönung (`personen/betroffene.css`, (0,3,2)): sie liegt über antds
+   in der Spezifität (0,3,2) der früheren Lückentönung (bis LLH-2420): sie liegt über antds
    Sortierspalte (`.ant-table-wrapper td.ant-table-column-sort`, (0,2,1); `:where(.css-…)` zählt
    null). Die alte Form `.zeile-hervorgehoben > td` (0,1,1) verlor dort, die fixierte Kennung
    blieb am Tag ohne Hervorhebung (gemessen, LFH-698). */
@@ -321,4 +321,19 @@ main:has([data-lfh='ausgabe-kurzzeile']) {
 /* Die Obergrenze (`breite`) gilt der Steuerzeile, nicht der Beschriftung darüber. */
 .lfh-formfeld .ant-form-item-control-input {
   max-width: var(--lfh-feldgrenze, none);
+}
+
+/* „Bewegung reduzieren“ (LLH-2439): antd blendet ohne Größenänderung ein und aus. Die Dauer setzt
+   `antdThema` auf 1 ms; hier entfällt die Skalierung und das Hineinschieben (Zoom des Dialogs,
+   Gleiten von Menü und Auswahlliste, Schublade, Meldung). So steht die Fläche schon im ersten Bild
+   an ihrem Platz, und kein Klick fällt in eine wachsende Fläche (e2e unter Last, `reducedMotion`
+   in `playwright.config.ts`). Nur die Schrittklassen von rc-motion (`…-appear-start`,
+   `…-enter-active`, `…-leave-prepare` …), die eine Fläche allein während der Bewegung trägt.
+   `!important`, weil sonst die Keyframes von antd gewinnen. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='ant-'][class*='-appear-'],
+  [class*='ant-'][class*='-enter-'],
+  [class*='ant-'][class*='-leave-'] {
+    transform: none !important;
+  }
 }

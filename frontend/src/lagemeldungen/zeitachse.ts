@@ -1,7 +1,8 @@
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { DEFAULT_KONVENTIONEN, inZone, type AnzeigeKonventionen } from '../anzeige/format';
 import { kalendertag, zeitKurz } from '../anzeige/zeitDarstellung';
 import { alsZeitpunkt } from '../anzeige/zeitEingabe';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Zeitachse der Lagemeldungen: Tagesgruppen und Filter, rein und ohne React.
@@ -27,7 +28,7 @@ export function tagesSchluessel(
 /** „Jetzt" in der Anzeigezone — dieselbe Zone, in der `tagesSchluessel` den Tag bestimmt. */
 function jetztInZone(
   konv: AnzeigeKonventionen = DEFAULT_KONVENTIONEN,
-  jetzt: Dayjs = dayjs(),
+  jetzt: Dayjs = serverJetzt(),
 ): Dayjs {
   if (!konv.zeitzone) return jetzt;
   try {
@@ -46,7 +47,7 @@ function jetztInZone(
 export function tagesEtikett(
   schluessel: string,
   konv: AnzeigeKonventionen = DEFAULT_KONVENTIONEN,
-  jetzt: Dayjs = dayjs(),
+  jetzt: Dayjs = serverJetzt(),
 ): string {
   const heute = jetztInZone(konv, jetzt);
   if (schluessel === heute.format('YYYY-MM-DD')) return 'Heute';
@@ -206,7 +207,7 @@ interface Tagesgruppe<T> {
 export function gruppiereNachTag<T extends LageEintragKern>(
   eintraege: readonly T[],
   konv: AnzeigeKonventionen = DEFAULT_KONVENTIONEN,
-  jetzt: Dayjs = dayjs(),
+  jetzt: Dayjs = serverJetzt(),
 ): Tagesgruppe<T>[] {
   const sortiert = [...eintraege].sort((a, b) =>
     a.ereigniszeit < b.ereigniszeit ? 1 : a.ereigniszeit > b.ereigniszeit ? -1 : 0,

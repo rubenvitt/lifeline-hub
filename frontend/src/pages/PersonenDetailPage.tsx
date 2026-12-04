@@ -783,7 +783,7 @@ export default function PersonenDetailPage() {
 
   /**
    * Handlungen am Aufenthalt im Patientenkopf (LLH-1129, Option A): „In UHS aufnehmen“ ohne UHS,
-   * sonst „Verlegen“ und „Austragen“. Nicht am Gerät (`person-zuordnungen`); der Aufenthalt bleibt
+   * sonst „Verlegen“ und „Austragen“, als Textknöpfe wie jede Handlung im Kopf (LLH-2420). Nicht am Gerät (`person-zuordnungen`); der Aufenthalt bleibt
    * dort lesbar. Der Grund eines gescheiterten Austragens steht darunter.
    */
   const aufenthaltBedienbar = darf('person-zuordnungen') && darfSchreiben && !p.storniert_at;
@@ -791,9 +791,12 @@ export default function PersonenDetailPage() {
     <>
       {p.aktuelle_uhs_id != null ? (
         <Knopfreihe>
-          <Button onClick={() => setUhsModalOffen(true)}>Verlegen</Button>
+          <Button type="text" onClick={() => setUhsModalOffen(true)}>
+            Verlegen
+          </Button>
+          {/* Nicht rot: Austragen ist umkehrbar (LLH-1924); Rot bleibt dem Storno (LLH-2420). */}
           <Button
-            danger
+            type="text"
             loading={austrittMutation.isPending}
             onClick={() =>
               austrittMutation.mutate({
@@ -807,7 +810,9 @@ export default function PersonenDetailPage() {
         </Knopfreihe>
       ) : (
         !p.aktueller_verbleib && (
-          <Button onClick={() => setUhsModalOffen(true)}>In UHS aufnehmen</Button>
+          <Button type="text" onClick={() => setUhsModalOffen(true)}>
+            In UHS aufnehmen
+          </Button>
         )
       )}
       {austrittMutation.error != null && (

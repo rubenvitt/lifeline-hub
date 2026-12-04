@@ -19,6 +19,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { datenstandText } from '../components/Datenstand';
 import { formatiereUhr } from '../anzeige/zeitDarstellung';
 import { useOhneVerbindung } from '../offline/verbindung';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { lagebesprechungZustand } from './lagebesprechungZustand';
 import type { Vorbereitung } from './useVorbereitung';
 
@@ -79,12 +81,13 @@ export default function LagebesprechungGrossbild({
   const ohneNetz = useOhneVerbindung();
   // 5-s-Takt: Uhr und Alter des Stands laufen mit, ohne jede Sekunde zu rendern.
   const jetzt = useUhr(5_000);
+  const versatz = useServeruhrVersatz();
   const termin = stand?.naechste_lagebesprechung_at;
   const darstellung = lagebesprechungZustand(termin, jetzt);
   const { zeilen, standMs } = vorbereitung;
   // Uhr und Stand mit Alter wie im Großbild des Lagebilds (LLH-1750): ohne Live-Kanal sieht man an
   // der Wand, dass die Zahlen alt werden (Spec „Dieselben Zahlen wie die Seite“).
-  const meta = `${formatiereUhr(jetzt.valueOf(), uhrArt)} · ${datenstandText(standMs, jetzt.valueOf(), { alter: true, offline: ohneNetz, konv })}`;
+  const meta = `${formatiereUhr(jetzt.valueOf(), uhrArt)} · ${datenstandText(aufServeruhr(standMs, versatz), jetzt.valueOf(), { alter: true, offline: ohneNetz, konv })}`;
   const jeSpalte = Math.ceil(zeilen.length / SPALTEN);
   const spalten = Array.from({ length: SPALTEN }, (_, i) =>
     zeilen.slice(i * jeSpalte, (i + 1) * jeSpalte),

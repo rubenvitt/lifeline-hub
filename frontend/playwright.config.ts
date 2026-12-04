@@ -202,7 +202,17 @@ export default defineConfig({
   reporter: process.env.CI
     ? [['blob', anteil ? { fileName: `report-${anteil.nummer}.zip` } : {}], ['github']]
     : 'list',
-  use: { baseURL, trace: 'on-first-retry' },
+  use: {
+    baseURL,
+    trace: 'on-first-retry',
+    /*
+     * „Bewegung reduzieren“ (LLH-2439): darunter dauern antds Ein- und Ausblendungen 1 ms
+     * (`antdThema`). Unter CI-Last fiel sonst immer wieder ein Klick in eine noch
+     * zoomende oder aufklappende Fläche und ging verloren (LLH-2065, LLH-2089, #1962). Als
+     * Kontextoption, nicht als Schlüssel in `use` (LLH-1458); gilt auch für `browser.newContext()`.
+     */
+    contextOptions: { reducedMotion: 'reduce' },
+  },
   projects: [
     {
       name: 'chromium',

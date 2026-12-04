@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { mitProzessZone } from '../test/prozessZone';
+import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
 import {
   stunde,
   datum,
@@ -228,5 +229,16 @@ describe('kalenderdatumLang — gespeicherter Datumsvorschlag (LLH-2174)', () =>
     expect(kalenderdatumLang('2026-11-30 23:30:00', {})).toBe('30.11.2026');
     expect(kalenderdatumLang(null, taktisch)).toBe('');
     expect(kalenderdatumLang('Unsinn', taktisch)).toBe('');
+  });
+});
+
+describe('zeitKurz ohne `jetzt` nach der Serveruhr (LLH-2417)', () => {
+  mitProzessZone('UTC');
+  // Server 10.10. 23:58 Berlin, das Gerät geht 5 min vor und steht schon im 11.10.
+  mitVorgehenderGeraeteuhr(Date.parse('2026-10-10T21:58:00Z'));
+
+  it('„heute“ ist der Tag der Serveruhr, nicht der des Geräts', () => {
+    expect(zeitKurz('2026-10-10 21:50:00', taktisch)).toBe('2350');
+    expect(zeitKurz('2026-10-10 21:50:00', datumUhrzeit)).toBe('23:50');
   });
 });

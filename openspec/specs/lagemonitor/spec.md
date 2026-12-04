@@ -198,6 +198,10 @@ Namen von Personen MUST sie nicht tragen.
 - **WHEN** der Überblick zur selben Minute „Ausfall: Sanitätszug, Logistiktrupp +1“ zeigt
 - **THEN** zeigt der Monitor „Ausfall: Sanitätszug, Logistiktrupp +1“
 
+#### Scenario: Dienstzeiten auf dem Monitor
+- **WHEN** der 1. Zug länger als der Höchstdienst im Dienst ist und die Ruhe der Betreuungsgruppe vor ihrem neuen Einsatz kürzer als die Mindestruhe war
+- **THEN** trägt die Antwort des Servers „1. Zug“ unter `dienst_zu_lang` und „Betreuungsgruppe“ unter `ruhe_zu_kurz`, und der Monitor zeigt „zu lang: 1. Zug“ und „Ruhe zu kurz: Betreuungsgruppe“ in der Achtungsrolle (LLH-2277)
+
 ### Requirement: Sofortmeldungen erreichen den Monitor sofort
 Geht eine Sofortmeldung ein, SHALL der Lagemonitor seine Verdichtung neu abrufen, ohne auf den
 Abruftakt zu warten. Das Signal an den Monitor MUST keinen Meldungsinhalt tragen.

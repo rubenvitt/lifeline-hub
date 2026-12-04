@@ -203,6 +203,10 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
         "Ausgang der Hinweise an den Hub; der Anlass reist im Paket (LLH-1495)",
     ),
     (
+        "plan_wechsel_hinweis",
+        "Merker, welcher Wechselpunkt sich an dieser Instanz schon gemeldet hat; Hinweise führt jede Instanz selbst (LLH-2277)",
+    ),
+    (
         "einsatz_speicher_hinweis",
         "Merker des Speicherhinweises der Instanz, die die Dateien hält (LLH-2238)",
     ),

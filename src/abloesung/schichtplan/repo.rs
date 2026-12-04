@@ -382,6 +382,25 @@ async fn load_wechselpunkte(
     bloecke: &[Block],
     jetzt: chrono::DateTime<chrono::Utc>,
 ) -> Result<Vec<wechselpunkte::PlanWechselpunkt>, AppError> {
+    let stand = wechsel_stand(&mut *conn, einsatz_id).await?;
+    let grenzen: Vec<wechselpunkte::BlockGrenzen> = bloecke
+        .iter()
+        .map(|b| wechselpunkte::BlockGrenzen {
+            id: b.id,
+            posten: b.posten,
+            von: b.von,
+            bis: b.bis,
+        })
+        .collect();
+    Ok(wechselpunkte::wechselpunkte(&grenzen, &stand, jetzt))
+}
+
+/// Was Ablösung und Wechsel aus dem Plan schon wissen (Stand der Wechsel-Leiste); auch für den
+/// Hinweis „Wechsel fällig“ (`hinweis`, LLH-2277).
+pub(crate) async fn wechsel_stand(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<wechselpunkte::Stand, AppError> {
     let mut stand = wechselpunkte::Stand::default();
     let faellig: Vec<(i64, String, i64)> = sqlx::query_as(
         "SELECT einheit_id, faellig_at, id FROM einsatz_abloesung \
@@ -427,16 +446,7 @@ async fn load_wechselpunkte(
             stand.vollzogen.insert((block, art));
         }
     }
-    let grenzen: Vec<wechselpunkte::BlockGrenzen> = bloecke
-        .iter()
-        .map(|b| wechselpunkte::BlockGrenzen {
-            id: b.id,
-            posten: b.posten,
-            von: b.von,
-            bis: b.bis,
-        })
-        .collect();
-    Ok(wechselpunkte::wechselpunkte(&grenzen, &stand, jetzt))
+    Ok(stand)
 }
 
 /// Der Posten eines Blocks (für die Modulprüfung im Handler). Fremd oder unbekannt → 404.

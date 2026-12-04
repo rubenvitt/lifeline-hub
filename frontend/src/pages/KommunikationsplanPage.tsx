@@ -81,6 +81,7 @@ import { useExterneStellen } from '../stammdaten/externeStellenVorschlaege';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import './kommunikationsplanPrint.css';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
 
 /**
  * Kommunikationsplan des Sachgebiets S6 (LFH-848): wer über welche Verbindung außerhalb des
@@ -700,7 +701,7 @@ export default function KommunikationsplanPage() {
             zeilen={[
               {
                 etikett: 'Stand',
-                wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+                wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
               },
             ]}
           />

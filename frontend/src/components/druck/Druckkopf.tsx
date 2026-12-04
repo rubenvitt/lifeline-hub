@@ -9,6 +9,7 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import { zeitpunkt } from '../../anzeige/zeitDarstellung';
 import type { Einsatzart } from '../../api/types';
 import { isUebung } from '../../einsatz/einsatzart';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Eine Angabe unter dem Titel: „Stand", „Auswahl" o. Ä. — vom Aufrufer geliefert. */
 interface DruckkopfZeile {
@@ -120,14 +121,15 @@ export default function Druckkopf({
     queryKey: globalKeys.organisation(),
     queryFn: ladeOrganisation,
   });
-  const [jetzt, setJetzt] = useState(() => new Date());
+  // „Gedruckt“ nach der Serveruhr (LLH-2417), passend zur Kopfzeilenuhr und zu den Zeiten im Blatt.
+  const [jetzt, setJetzt] = useState(() => serverJetzt().toDate());
   // Ein Logo, das nicht lädt, fällt weg (kein leerer Bildrahmen auf dem Blatt). Gemerkt je
   // sha256: ein ersetztes Logo bekommt einen neuen Versuch.
   const [kaputtesLogo, setKaputtesLogo] = useState<string | null>(null);
   const logo = organisation.data?.logo;
 
   useEffect(() => {
-    const vorDruck = () => flushSync(() => setJetzt(new Date()));
+    const vorDruck = () => flushSync(() => setJetzt(serverJetzt().toDate()));
     window.addEventListener('beforeprint', vorDruck);
     return () => window.removeEventListener('beforeprint', vorDruck);
   }, []);

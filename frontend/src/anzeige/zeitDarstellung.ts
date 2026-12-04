@@ -30,6 +30,7 @@ import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import type { Zeitdarstellung } from '../api/types';
 import type { AnzeigeKonventionen } from './format';
+import { serverJetztMs } from '../offline/serveruhr';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -125,12 +126,13 @@ export function zeitpunkt(wert: Zeitwert, konv: AnzeigeKonventionen): string {
 /**
  * Rolle „kurz“ für Listen, Zeitachsen und Kennzahlen: heute nur die Uhrzeit, sonst Tag und
  * Uhrzeit. „Heute“ gilt in DERSELBEN Zone wie die Formatierung, sonst kippt die Tagesgrenze.
- * `jetzt` nur für Tests und reine Modelle, die ihre Uhr hereinreichen.
+ * `jetzt` nur für Tests und reine Modelle, die ihre Uhr hereinreichen; sonst gilt die Serveruhr
+ * (LLH-2417), damit ein falsch gehendes Gerät den Tageswechsel nicht verschiebt.
  */
 export function zeitKurz(
   wert: Zeitwert,
   konv: AnzeigeKonventionen,
-  jetzt: Dayjs | number = Date.now(),
+  jetzt: Dayjs | number = serverJetztMs(),
 ): string {
   const d = wanduhr(wert, konv);
   if (!d) return '';

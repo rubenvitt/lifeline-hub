@@ -19,6 +19,8 @@ import { useViewport } from '../components/useViewport';
 import { datenstandText, formatiereDatenstand } from '../components/Datenstand';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useOhneVerbindung } from '../offline/verbindung';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { ANSICHT_LABEL } from '../pages/einstellungen/geraeteKern';
 import { schriftStil } from '../components/instrument';
 import { farbenDunkel, rahmenFarben } from '../theme/tokens';
@@ -144,7 +146,8 @@ function KopplungsEnde({
 export function GeraeteKopf({ geraet }: { geraet: GeraetAnzeige }) {
   const { token } = theme.useToken();
   const ohneVerbindung = useOhneVerbindung();
-  const stand = useJuengsterDatenstand();
+  // Gerätezeit der Antwort, gezeigt nach der Serveruhr wie die Uhr daneben (LLH-2324).
+  const stand = aufServeruhr(useJuengsterDatenstand(), useServeruhrVersatz());
   const stelle = useStellenName(geraet);
   const { konventionen } = useAnzeigeKonventionen();
   // Unter `md` rücken die Zellen zusammen wie im Einsatzkopf (LLH-1728, D3), und die Restzeit steht

@@ -12,6 +12,8 @@ import {
 } from '../../einsatz/schreibrecht';
 import EinsatzAbschlussDialog from './EinsatzAbschlussDialog';
 import EinsatzWiedereroeffnenDialog from './EinsatzWiedereroeffnenDialog';
+import { serverJetztMs } from '../../offline/serveruhr';
+import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
 
 /**
  * Paneel „Einsatzabschluss“, letzter Abschnitt der Einsatzdaten (LFH-960, LLH-1814, Spec
@@ -104,17 +106,25 @@ export default function EinsatzAbschlussPaneel({
  * Die Uhr des Paneels in ms: gelesen beim Einhängen und einmal am Ende der Frist, damit
  * „Einsatz wieder öffnen…“ dann ohne neuen Abruf verschwindet. Sonst steht sie: nur dieser eine
  * Wechsel ändert, was das Paneel zeigt.
+ *
+ * Nach der Serveruhr (LLH-2417): das Fristende ist ein Serverzeitpunkt. Ein neuer Versatz liest
+ * die Uhr sofort neu.
  */
 function useJetztBisFristende(bis: string | null): number {
-  const [jetzt, setJetzt] = useState(() => Date.now());
+  const versatz = useServeruhrVersatz();
+  const [stand, setStand] = useState(() => ({ jetzt: serverJetztMs(), versatz }));
+  if (stand.versatz !== versatz) setStand({ jetzt: serverJetztMs(), versatz });
   useEffect(() => {
     const ende = alsZeitpunkt(bis)?.valueOf();
     if (ende == null) return;
-    const rest = ende - Date.now();
+    const rest = ende - serverJetztMs();
     if (rest <= 0) return;
     // +50 ms: sicher HINTER der Grenze lesen; Timer über 2^31 - 1 ms liefen sofort ab.
-    const t = window.setTimeout(() => setJetzt(Date.now()), Math.min(rest + 50, 2_147_483_647));
+    const t = window.setTimeout(
+      () => setStand({ jetzt: serverJetztMs(), versatz }),
+      Math.min(rest + 50, 2_147_483_647),
+    );
     return () => window.clearTimeout(t);
-  }, [bis]);
-  return jetzt;
+  }, [bis, versatz]);
+  return stand.jetzt;
 }

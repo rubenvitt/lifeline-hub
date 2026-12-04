@@ -388,6 +388,14 @@ describe('WiedervorlageModal — Gerät mit 5 min Vorlauf (LFH-1031)', () => {
     );
   });
 
+  it('der Chip „Nächste Lagebesprechung“ bleibt, solange der Termin nach der Serveruhr kommt (LLH-2417)', async () => {
+    // Termin 3 min nach der Serverzeit: das 5 min vorgehende Gerät sähe ihn schon vorbei.
+    zeige(vi.fn(), '2026-08-21 10:03:00');
+    expect(
+      await screen.findByRole('button', { name: 'Nächste Lagebesprechung' }),
+    ).toBeInTheDocument();
+  });
+
   it('die Schnellwahl „+2 h“ gilt ab der Serverzeit', async () => {
     const gesendet = sendetNach();
     zeige();

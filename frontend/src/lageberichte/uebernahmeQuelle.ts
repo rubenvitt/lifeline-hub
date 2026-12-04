@@ -56,6 +56,8 @@ export async function ladeListe<T>(
 ): Promise<Geladen<T>> {
   try {
     const daten = await qc.fetchQuery({ queryKey: key, queryFn: fn });
+    // `stand` bleibt Geräteuhr wie `dataUpdatedAt`; auf die Serveruhr geht er erst, wo er im Bericht
+    // steht (`datenstandAufServeruhr`, LLH-2417), sonst würde er doppelt umgerechnet.
     return { zustand: 'daten', daten, stand: qc.getQueryState(key)?.dataUpdatedAt ?? Date.now() };
   } catch (e) {
     return {

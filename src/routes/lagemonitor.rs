@@ -200,6 +200,8 @@ pub enum AlarmQuelle {
     Kritisch,
     Rueckmeldung,
     Ausfall,
+    /// Einstufung der Dienststrecken („zu lang“, „Ruhe zu kurz“, LLH-2277).
+    Dienst,
 }
 
 impl AlarmQuelle {
@@ -215,11 +217,12 @@ impl AlarmQuelle {
             Self::Kritisch => &["einsatzabschnitte"],
             Self::Rueckmeldung => &["meldungen", "einheiten"],
             Self::Ausfall => &["einheiten"],
+            Self::Dienst => &["einheiten"],
         };
         module.iter().any(|m| aus.contains(m))
     }
 
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Meldungen,
         Self::Auftraege,
         Self::Erinnerungen,
@@ -228,6 +231,7 @@ impl AlarmQuelle {
         Self::Kritisch,
         Self::Rueckmeldung,
         Self::Ausfall,
+        Self::Dienst,
     ];
 }
 
@@ -286,6 +290,11 @@ pub struct LagemonitorAlarm {
     /// Bezeichnungen der Einheiten mit Ausfall (LLH-1929, `einsatz::ausfall`), in der Folge der
     /// Einheitenliste, „Ohne Einheit“ zuletzt. Leer ohne Ausfall; Namen von Personen nie.
     pub ausfall: Vec<String>,
+    /// Einheiten, deren laufende Dienststrecke länger als der Höchstdienst ist (LLH-2277,
+    /// `zeitachse::einstufung`), in der Folge der Einheitenliste.
+    pub dienst_zu_lang: Vec<String>,
+    /// Einheiten, deren Ruhe vor der offenen Periode kürzer als die Mindestruhe war (LLH-2277).
+    pub ruhe_zu_kurz: Vec<String>,
     /// Quellen, deren Modul im Einsatz ausgeblendet ist (LLH-1964), in der Folge von
     /// [`AlarmQuelle`]. Ihre Werte liest der Server nicht; sie stehen auf 0 bzw. leer. Der
     /// Monitor lässt sie weg, ohne den Stand unvollständig zu nennen.
@@ -488,6 +497,12 @@ pub async fn alarm(
         Vec::new()
     };
 
+    let (dienst_zu_lang, ruhe_zu_kurz) = if sichtbar(AlarmQuelle::Dienst) {
+        dienst_einstufung(pool, einsatz_id, jetzt).await?
+    } else {
+        (Vec::new(), Vec::new())
+    };
+
     Ok(LagemonitorAlarm {
         sofort_offen: meldungen.as_ref().map_or(0, |m| m.sofort_offen),
         sofort_aelteste_at: meldungen
@@ -503,8 +518,51 @@ pub async fn alarm(
         rueckmeldung_ueberfaellig,
         abschnitte_kritisch,
         ausfall,
+        dienst_zu_lang,
+        ruhe_zu_kurz,
         ausgeblendet,
     })
+}
+
+/// Einheiten je Einstufung ihrer laufenden Dienststrecke (LLH-2277), wie `stufeEin` im Browser;
+/// aufgelöste Einheiten nicht, in der Folge der Einheitenliste.
+async fn dienst_einstufung(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    jetzt: &str,
+) -> Result<(Vec<String>, Vec<String>), AppError> {
+    use crate::zeitachse::einstufung::{stufe_ein, Einstufung};
+    let jetzt_utc = crate::zeit::parse_utc(jetzt)
+        .ok_or_else(|| AppError::Internal(format!("Zeitpunkt {jetzt}")))?;
+    let perioden: std::collections::HashMap<i64, Vec<crate::zeitachse::Einsatzperiode>> =
+        crate::zeitachse::repo::perioden_einheiten(pool, einsatz_id)
+            .await?
+            .into_iter()
+            .map(|p| (p.einheit_id, p.perioden))
+            .collect();
+    if perioden.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let grenzwerte = crate::abloesung::schichtplan::repo::grenzwerte(pool, einsatz_id).await?;
+    let einheiten: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT id, name FROM einsatz_einheit WHERE einsatz_id = ? AND aufgeloest_at IS NULL \
+         ORDER BY sortier, id",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    let (mut zu_lang, mut ruhe) = (Vec::new(), Vec::new());
+    for (id, name) in einheiten {
+        match perioden
+            .get(&id)
+            .and_then(|p| stufe_ein(p, grenzwerte, jetzt_utc))
+        {
+            Some(Einstufung::ZuLang { .. }) => zu_lang.push(name),
+            Some(Einstufung::RuheZuKurz) => ruhe.push(name),
+            None => {}
+        }
+    }
+    Ok((zu_lang, ruhe))
 }
 
 /// Rückmeldung je Einheit wie der Hinweis „Rückmeldung überfällig“ und das Meldebild
@@ -535,6 +593,26 @@ async fn rueckmeldung_ueberfaellig(
             continue;
         }
         let Some(einheit) = namen.get(&r.bezug_id) else {
+            continue;
+        };
+        let seit_min = crate::zeit::parse_utc(&faellig)
+            .map(|f| (jetzt_utc - f).num_minutes().max(0))
+            .unwrap_or(0);
+        rueckmeldung_ueberfaellig.push(LagemonitorRueckmeldung {
+            einheit: einheit.clone(),
+            seit_min,
+        });
+    }
+    // Ohne jede Rückmeldung ab dem Eintreffen (LLH-2277), wie der Hinweis.
+    for (einheit_id, eintreffen) in
+        crate::meldung::rueckmeldung::seit_eintreffen(&mut *pool.acquire().await?, einsatz_id)
+            .await?
+    {
+        let faellig = crate::meldung::rueckmeldung::faellig_at(&eintreffen, frist);
+        if !crate::meldung::rueckmeldung::ist_ueberfaellig(&faellig, jetzt_utc) {
+            continue;
+        }
+        let Some(einheit) = namen.get(&einheit_id) else {
             continue;
         };
         let seit_min = crate::zeit::parse_utc(&faellig)
@@ -1402,7 +1480,11 @@ mod tests {
             ("einsatzabschnitte", &[AlarmQuelle::Kritisch]),
             (
                 "einheiten",
-                &[AlarmQuelle::Rueckmeldung, AlarmQuelle::Ausfall],
+                &[
+                    AlarmQuelle::Rueckmeldung,
+                    AlarmQuelle::Ausfall,
+                    AlarmQuelle::Dienst,
+                ],
             ),
             // Mittel-Listen gehen leer in den Ausfall, blenden aber keine Quelle aus.
             ("personal", &[]),

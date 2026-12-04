@@ -67,7 +67,9 @@ test('Ablösung: Vollzug mit Verbleib im Bereitstellungsraum und Rücknahme', as
 
   await page.goto(`/einsaetze/${einsatzId}/abloesung`);
   const karte = page.getByRole('article', { name: 'Schicht Florian 1' });
-  await karte.getByRole('button', { name: 'Ablösung vollziehen' }).click();
+  // Planmäßig liegt der Vollzug im ⋮ der Karte (LLH-2418, A6).
+  await karte.getByRole('button', { name: 'Aktionen zu Florian 1' }).click();
+  await page.getByRole('menuitem', { name: 'Ablösung vollziehen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ablösung Florian 1 vollziehen' });
   // Die Planung ist leer: „Florian 2“ wählen, die Liste über den Titel schließen.
   await waehleIn(dialog.getByRole('combobox', { name: 'Ablösende Einheiten' }), 'Florian 2');

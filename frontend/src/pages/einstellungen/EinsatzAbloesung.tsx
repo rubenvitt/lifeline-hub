@@ -23,13 +23,14 @@ import { zeigeRueckgaengig } from '../../kommunikation/rueckgaengig';
 import { demoGroupedOptions } from '../../stammdaten/demoAuswahl';
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
 import EinsatzGrenzwerte from './EinsatzGrenzwerte';
+import EinsatzSchichtlaengen from './EinsatzSchichtlaengen';
 
 const { Text } = Typography;
 
 /**
  * Sektion `…/einstellungen/abloesung` — die Vorgabe des Einsatzes für die Ablösung (LLH-1122,
  * Spec `kraefte-abloesung`, „Vorgabe des Einsatzes“): die Kopie eines Schichtmodells, die beim
- * Anlegen aus der Vorgabe der Organisation kam. Sie gilt für jede Schicht ohne eigenen Rhythmus,
+ * Anlegen aus der Vorgabe der Organisation kam. Sie gilt für jede Schicht ohne eigene Schichtlänge,
  * deren Abschnitt keine Vorgabe hat, und bestimmt die Vorwarnzeit aller Schichten.
  *
  * Drei Wege, jeder speichert sofort (wie „Pegel“, keine Speichern-Leiste): ein Modell aus den
@@ -37,7 +38,8 @@ const { Text } = Typography;
  * oder die Vorgabe entfernen. Entfernen ist über den Rückgängig-Toast umkehrbar (derselbe PUT mit
  * den alten Werten), deshalb ohne Rückfrage (LFH-343/LFH-363).
  *
- * Darunter steht das Paneel „Dienst und Ruhe“ (`EinsatzGrenzwerte`, LLH-1603): Höchstdienst und
+ * Darunter steht „Schichtlänge je Abschnitt“ (`EinsatzSchichtlaengen`, LLH-2418 A4: bis dahin auf
+ * der Seite Ablösung), dann das Paneel „Dienst und Ruhe“ (`EinsatzGrenzwerte`, LLH-1603): Höchstdienst und
  * Mindestruhe des Einsatzes. Gegen sie prüfen der Plan-Befund `dienst` und die Einstufung der
  * Kräfte-Zeitachse. Es ist die einzige Bedienstelle; der Schichtplan nennt die Werte nur.
  *
@@ -246,6 +248,8 @@ export default function EinsatzAbloesung() {
           </>
         )}
       </Formularpaneel>
+
+      <EinsatzSchichtlaengen einsatzId={einsatzId} canWrite={darf} />
 
       <EinsatzGrenzwerte einsatzId={einsatzId} canWrite={darf} />
 

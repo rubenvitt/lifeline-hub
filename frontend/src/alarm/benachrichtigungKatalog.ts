@@ -7,8 +7,10 @@ import type {
 } from '../api/types';
 import {
   abloesungPfad,
+  kraefteuebersichtPfad,
   auftraegePfad,
   einsaetzePfad,
+  einsatzEinstellungenPfad,
   einsatzModulPfad,
   einsatzPfad,
   einheitenPfad,
@@ -79,6 +81,8 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: false,
     einstellbar: true,
   },
+  // Ein Wechsel an einer UHS oder in der Pause ist laut Plan fällig (LLH-2277).
+  plan_wechsel_faellig: { name: 'Wechsel fällig', stufe: 'hinweis', org: false, einstellbar: true },
   auftrag_erteilt: { name: 'Neuer Auftrag', stufe: 'hinweis', org: false, einstellbar: true },
   auftrag_quittiert: {
     name: 'Auftrag quittiert',
@@ -110,6 +114,8 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: false,
     einstellbar: true,
   },
+  // Die Dienststrecke einer Einheit ist länger als der Höchstdienst (LLH-2277).
+  dienst_zu_lang: { name: 'Dienst zu lang', stufe: 'hinweis', org: false, einstellbar: true },
   lagebesprechung_vorher: {
     name: 'Lagebesprechung in 10 Minuten',
     stufe: 'hinweis',
@@ -128,6 +134,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: false,
     einstellbar: true,
   },
+  // Das erwartete Eintreffen ist verstrichen (LLH-2277).
+  nachforderung_ueberfaellig: {
+    name: 'Nachforderung überfällig',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
   gefahr: { name: 'Neue Gefahr', stufe: 'hinweis', org: false, einstellbar: true },
   sichtung_eins: { name: 'Sichtung I', stufe: 'hinweis', org: false, einstellbar: true },
   // Eine Person ist als vermisst erfasst oder auf vermisst gesetzt (LLH-1425).
@@ -142,6 +155,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
   // Die Dateien des Einsatzes überschreiten die Hinweisgrenze (LLH-2188); Uploads gehen weiter.
   speicher_kontingent: {
     name: 'Viel Speicher belegt',
+    stufe: 'hinweis',
+    org: false,
+    einstellbar: true,
+  },
+  // Eine Gerätekopplung läuft in 60 Minuten ab (LLH-2277); an die Einsatzleitung.
+  kopplung_laeuft_ab: {
+    name: 'Kopplung läuft ab',
     stufe: 'hinweis',
     org: false,
     einstellbar: true,
@@ -190,7 +210,22 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: true,
     einstellbar: true,
   },
+  // Ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen (LLH-2277): an die Admins der Org.
+  aufbewahrung_ohne_frist: {
+    name: 'Einsatz ohne Aufbewahrungsfrist',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
 };
+
+/** Arten, die nur System-Admins erreichen (LLH-2026, LLH-2277): nur sie schalten sie. */
+export const NUR_ADMIN_ARTEN: readonly BenachrichtigungArt[] = [
+  'adapter_eingriff',
+  'adapter_gestoert',
+  'adapter_wieder_ok',
+  'aufbewahrung_ohne_frist',
+];
 
 /** Die Störungen einer Anbindung (LLH-2026): nur für Admins, ohne Einsatz. */
 export const ADAPTER_ARTEN: readonly BenachrichtigungArt[] = [
@@ -230,6 +265,7 @@ export type AlarmZiel =
   | 'einheiten'
   | 'fahrzeuge'
   | 'chat'
+  | 'geraete'
   | 'einsatz'
   | 'einsaetze'
   | 'anbindungen';
@@ -251,6 +287,7 @@ export const ZIEL_SPRUENGE: readonly { ziel: AlarmZiel; text: string }[] = [
   { ziel: 'einheiten', text: 'Zu Einheiten' },
   { ziel: 'fahrzeuge', text: 'Zu Fahrzeugen' },
   { ziel: 'chat', text: 'Zum Chat' },
+  { ziel: 'geraete', text: 'Zu Geräten' },
   { ziel: 'einsatz', text: 'Zum Einsatz' },
   { ziel: 'einsaetze', text: 'Zu Einsätzen' },
   { ziel: 'anbindungen', text: 'Zu Anbindungen' },
@@ -294,6 +331,8 @@ export function zielPfad(ziel: AlarmZiel, einsatzId: number | null): string {
       return fahrzeugePfad(einsatzId);
     case 'chat':
       return einsatzModulPfad(einsatzId, 'chat');
+    case 'geraete':
+      return einsatzEinstellungenPfad(einsatzId, 'geraete');
     case 'einsatz':
       return einsatzPfad(einsatzId);
     case 'einsaetze':
@@ -327,6 +366,7 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
   schichtplan_wechsel: 'abloesung',
   lagebesprechung: 'lagebesprechung',
   nachforderung: 'nachforderungen',
+  nachforderung_angefordert: 'nachforderungen',
   nachforderung_zugesagt: 'nachforderungen',
   nachforderung_unterwegs: 'nachforderungen',
   nachforderung_eingetroffen: 'nachforderungen',
@@ -336,6 +376,8 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
   einheit: 'einheiten',
   fahrzeug: 'fahrzeuge',
   chat_nachricht: 'chat',
+  // Ablauf einer Gerätekopplung (LLH-2277): die Geräteliste mit „Verlängern …“.
+  geraet_kopplung: 'geraete',
   adapter: 'anbindungen',
 };
 
@@ -352,6 +394,10 @@ export function ersatzPfad(
 ): string {
   if (istAdapterArt(e.art) || e.bezug_typ === 'adapter') return anbindungenPfad();
   if (e.einsatz_id == null) return einsaetzePfad();
+  // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie der Server-Pfad.
+  if (e.art === 'aufbewahrung_ohne_frist') {
+    return einsatzEinstellungenPfad(e.einsatz_id, 'aufbewahrung');
+  }
   if (istOrgArt(e.art)) return einsatzPfad(e.einsatz_id);
   const ziel = zielVon(e);
   if (e.bezug_typ === 'schichtplan_wechsel') {
@@ -361,6 +407,10 @@ export function ersatzPfad(
   if (e.bezug_typ === 'meldung') return meldungenPfad(e.einsatz_id, { meldung: e.bezug_id });
   if (e.bezug_typ === 'erinnerung') {
     return erinnerungenPfad(e.einsatz_id, { erinnerung: e.bezug_id });
+  }
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Seitenblick erfasst die Rückmeldung.
+  if (e.art === 'rueckmeldung_ueberfaellig' && e.bezug_typ === 'einheit') {
+    return kraefteuebersichtPfad(e.einsatz_id, { einheit: e.bezug_id });
   }
   return zielPfad(ziel, e.einsatz_id);
 }

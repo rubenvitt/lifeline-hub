@@ -462,6 +462,29 @@ async fn erinnerung_ohne_empfaenger_erreicht_die_erstellerin() {
     assert_eq!(w.empfaenger("erinnerung_faellig").await, vec![w.anna]);
 }
 
+/// Spec-Szenario „Funktion unbesetzt“ (LLH-2277): besetzt niemand S5, bekommt die Erstellerin den
+/// Hinweis.
+#[tokio::test]
+async fn erinnerung_an_unbesetzte_funktion_erreicht_die_erstellerin() {
+    let w = welt().await;
+    w.funktion("el", w.carl).await;
+    w.erinnerung("annika", Some("s5")).await;
+    w.tick(Utc::now() + Duration::hours(2)).await;
+    assert_eq!(w.empfaenger("erinnerung_faellig").await, vec![w.anna]);
+}
+
+/// Spec-Szenario „Funktion unbesetzt, Ersteller nicht mehr im Einsatz“ (LLH-2277): darf die
+/// Erstellerin nicht mehr schreiben, bekommt EL den Hinweis.
+#[tokio::test]
+async fn erinnerung_an_unbesetzte_funktion_ohne_handelnde_erstellerin_erreicht_el() {
+    let w = welt().await;
+    w.funktion("el", w.carl).await;
+    w.erinnerung("annika", Some("s5")).await;
+    rolle_setzen(&w.app, &w.admin, w.einsatz, w.anna, "beobachter").await;
+    w.tick(Utc::now() + Duration::hours(2)).await;
+    assert_eq!(w.empfaenger("erinnerung_faellig").await, vec![w.carl]);
+}
+
 /// Eine von Hand angelegte Erinnerung mit Bezug auf eine Meldung oder einen Auftrag ist keine
 /// Frist ihres Bezugs: sie meldet sich als „Erinnerung fällig“ an ihren Empfänger, nicht als
 /// Eskalation und nicht als überfälliger Auftrag.

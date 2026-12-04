@@ -218,7 +218,7 @@ test('Schichtplan: derselbe Ablauf nur mit der Tastatur', async ({ page }) => {
   expect(uhs.id).toBeGreaterThan(0);
 });
 
-test('Schichtplan: Kopie per Zug und per Dialog, Schichten erzeugen mit Konflikt (LLH-1584)', async ({
+test('Schichtplan: Kopie per Zug und per Dialog, Blöcke erzeugen mit Konflikt (LLH-1584)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -315,10 +315,12 @@ test('Schichtplan: Kopie per Zug und per Dialog, Schichten erzeugen mit Konflikt
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(dialog).toBeHidden();
 
-  // ── Schichten erzeugen am KTW, zweimal derselbe Zeitraum: beim zweiten Mal ein Konflikt ──
+  // ── Blöcke erzeugen am KTW, zweimal derselbe Zeitraum: beim zweiten Mal ein Konflikt ──
+  // Seit LLH-2418 (A2) unter „Mehr“ der Werkzeugzeile.
   const erzeuge = async () => {
-    await page.getByRole('button', { name: 'Schichten erzeugen' }).click();
-    const d = page.getByRole('dialog', { name: 'Schichten erzeugen' });
+    await page.getByRole('button', { name: /^Mehr zum / }).click();
+    await page.getByRole('menuitem', { name: 'Blöcke erzeugen' }).click();
+    const d = page.getByRole('dialog', { name: 'Blöcke erzeugen' });
     await expect(d).toBeVisible();
     await page.keyboard.type('KTW 4');
     await page.keyboard.press('Enter');
@@ -327,7 +329,7 @@ test('Schichtplan: Kopie per Zug und per Dialog, Schichten erzeugen mit Konflikt
     await d.getByRole('textbox', { name: 'Ende' }).focus();
     await page.keyboard.type('2330');
     await d.getByRole('textbox', { name: 'Länge je Schicht' }).fill('30 min');
-    await d.getByRole('button', { name: 'Schichten erzeugen' }).click();
+    await d.getByRole('button', { name: 'Blöcke erzeugen' }).click();
     return d;
   };
   const erster = await erzeuge();

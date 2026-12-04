@@ -5,6 +5,7 @@ import { collectExportObjekte, type ExportEingabe } from './geoExport';
 import { GEOJSON_ENDUNG, GEOJSON_MEDIENTYP, writeGeojson } from './geojsonWriter';
 import { GPX_ENDUNG, GPX_MEDIENTYP, writeGpx } from './gpxWriter';
 import { packKmz } from './kmzPacker';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Label-Zusatz eines gesperrten Eintrags: der Grund steht sichtbar am Element. */
 export const EXPORT_SPERRGRUND = 'Nichts eingeblendet';
@@ -67,7 +68,7 @@ export function useGeoExport(
           setzeLaufend(key, true);
           void (async () => {
             try {
-              const datei = await erzeuge(eingabe.stand ?? new Date());
+              const datei = await erzeuge(eingabe.stand ?? serverJetzt().toDate());
               speichereDatei(datei, exportDateiname('lagekarte', einsatzId, endung));
             } catch (e) {
               meldeFehler?.(e);

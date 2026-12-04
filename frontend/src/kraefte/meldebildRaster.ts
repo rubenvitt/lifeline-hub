@@ -8,6 +8,7 @@ import type {
   EinsatzPersonal,
   FahrzeugStatus,
   LetzteRueckmeldung,
+  RueckmeldungSeitEintreffen,
   Rueckmeldungen,
   Staerke,
   StaerkePosition,
@@ -709,11 +710,15 @@ export function rueckmeldungDerZeile(
   z: RasterZeile,
   je: ReadonlyMap<number, LetzteRueckmeldung>,
   jetzt: Dayjs,
+  seitEintreffen?: ReadonlyMap<number, RueckmeldungSeitEintreffen>,
 ): RueckmeldungAnzeige | null {
   if (!istEchteEinheit(z)) return null;
   const letzte = je.get(z.einheitId) ?? null;
-  const zustand = rueckmeldungZustand(letzte, jetzt);
-  const seitMin = zustand === 'ueberfaellig' ? rueckmeldungUeberfaelligSeit(letzte, jetzt) : null;
+  // Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen (LLH-2277).
+  const seit = seitEintreffen?.get(z.einheitId) ?? null;
+  const zustand = rueckmeldungZustand(letzte, jetzt, seit);
+  const seitMin =
+    zustand === 'ueberfaellig' ? rueckmeldungUeberfaelligSeit(letzte, jetzt, seit) : null;
   return { zustand, letzte, seitMin };
 }
 

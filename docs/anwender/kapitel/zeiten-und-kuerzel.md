@@ -44,9 +44,12 @@ Uhrzeit, Monat, Jahr), in Listen „1430“ für heute und „091430“ für ein
 „10.10.26 14:30“ liest, stellt das im Profil um (Kapitel [Profil und Sicherheit](profil-sicherheit.md));
 Einsatz und Organisation können es auch vorgeben (Kapitel
 [Einsatz-Einstellungen](einsatz-einstellungen.md)). Die Uhr im Kopf, im Lagemonitor und im Großbild
-folgt derselben Wahl: „1430“ oder „14:30“, ebenso jedes Zeitfeld. Sie zeigt die Zeit des Geräts;
-eine Seite stellt keine zweite Uhr neben ihren Titel. Ausdrucke und Texte, die der Server selbst
-schreibt (etwa automatische Einträge im Einsatztagebuch), folgen Einsatz und Organisation.
+folgt derselben Wahl: „1430“ oder „14:30“, ebenso jedes Zeitfeld. Sie zeigt die Zeit des Servers in
+der Zeitzone des Geräts, im Kopf mit der Abweichung einer falsch gehenden Geräteuhr; eine Seite
+stellt keine zweite Uhr neben ihren Titel. Nach derselben Zeit rechnen Fristen, „überfällig“,
+Angaben wie „vor 3 min“, die Grenze zwischen „1430“ und „091430“ und der Zeitpunkt „gedruckt“ auf
+Ausdrucken. Ausdrucke und Texte, die der Server selbst schreibt (etwa automatische Einträge im
+Einsatztagebuch), folgen Einsatz und Organisation.
 
 ### Dauern
 

@@ -107,13 +107,13 @@ impl Regel {
         }
     }
 
-    /// Lesbar für ETB und Meldungen: „Rhythmus 12 h“, „Wechsel 0600/1800, Mindestdauer 4 h“. Die
+    /// Lesbar für ETB und Meldungen: „Schichtlänge 12 h“, „Wechsel 0600/1800, Mindestdauer 4 h“. Die
     /// Wechselzeiten stehen in der Rolle „Uhrzeit“ der Darstellung des Einsatzes (LLH-1469,
     /// [`crate::zeitdarstellung::wanduhrzeit`]): taktisch `0600`, „Datum und Uhrzeit“ `06:00`.
     pub fn text(&self, darstellung: Zeitdarstellung) -> String {
         match self {
             Regel::Rhythmus { minuten } => {
-                format!("Rhythmus {}", crate::abloesung::rhythmus_text(*minuten))
+                format!("Schichtlänge {}", crate::abloesung::rhythmus_text(*minuten))
             }
             Regel::Wechselzeiten {
                 zeiten,
@@ -283,7 +283,7 @@ impl WerteBody {
                 })?;
                 if zeiten.is_some() || mindestdauer.is_some() {
                     return Err(AppError::UnprocessableEntity(
-                        "Ein Rhythmus-Modell hat keine Wechselzeiten und keine Mindestdauer".into(),
+                        "Ein Modell mit Schichtlänge hat keine Wechselzeiten und keine Mindestdauer".into(),
                     ));
                 }
                 Regel::Rhythmus { minuten }
@@ -297,7 +297,7 @@ impl WerteBody {
                 })?;
                 if rhythmus.is_some() {
                     return Err(AppError::UnprocessableEntity(
-                        "Ein Modell mit Wechselzeiten hat keinen Rhythmus".into(),
+                        "Ein Modell mit Wechselzeiten hat keine Schichtlänge".into(),
                     ));
                 }
                 Regel::Wechselzeiten {

@@ -1,4 +1,7 @@
 import { useOhneVerbindung } from '../offline/verbindung';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
+import { useUhr } from '../abloesung/useUhr';
 import { STAERKE_AUSGESCHRIEBEN, STAERKE_SCHREIBWEISE, staerkeText } from '../anzeige/staerke';
 import { relativ } from '../anzeige/dauer';
 import {
@@ -102,15 +105,6 @@ export function useAnstieg(wert: number | undefined): boolean {
   }, [wert]);
   useEffect(() => () => window.clearTimeout(frist.current), []);
   return an && wert !== undefined && wert > 0;
-}
-
-function useJetzt(taktMs: number): number {
-  const [jetzt, setJetzt] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setJetzt(Date.now()), taktMs);
-    return () => window.clearInterval(id);
-  }, [taktMs]);
-  return jetzt;
 }
 
 function Kachel({
@@ -703,7 +697,7 @@ function Statusleiste({
           ? `${veraltet ? 'Veraltet · ' : ''}${datenstandText(standMs, jetzt, { alter: true, offline: ohneNetz, konv: konventionen })}`
           : 'Kein Stand'}
       </span>
-      {/* Dieselbe Uhr wie im Kopf (LLH-1750, E5): Gerätezeit in der Zeitdarstellung. */}
+      {/* Dieselbe Uhr wie im Kopf (LLH-1750, E5): Serveruhr (LLH-2324) in der Zeitdarstellung. */}
       <span data-lfh="monitor-uhr" style={{ fontFamily: schrift.zahl }}>
         {formatiereUhr(jetzt, uhrArt)}
       </span>
@@ -819,7 +813,9 @@ export default function LagemonitorPage() {
   // Bildschirm bleibt an (Spec `lagemonitor`): nach „Anzeige starten“; ohne `navigator.wakeLock`
   // steht der Hinweis zum Bildschirmschoner.
   const wach = useBildschirmWach(gestartet);
-  const jetzt = useJetzt(10_000);
+  // Monitoruhr nach der Serveruhr (LLH-2324), wie die Kopfzeilenuhr.
+  const jetzt = useUhr(10_000).valueOf();
+  const versatz = useServeruhrVersatz();
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -1052,7 +1048,7 @@ export default function LagemonitorPage() {
         einsatz={einsatz}
         einsatzUnbekannt={(einsatzQuery.isError || angehaltenOhneStand(einsatzQuery)) && !einsatz}
         einsatzName={einsatz?.bezeichnung}
-        standMs={lageQuery.dataUpdatedAt}
+        standMs={aufServeruhr(lageQuery.dataUpdatedAt, versatz)}
         jetzt={jetzt}
         onMenue={() => setMenueOffen(true)}
       />

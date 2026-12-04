@@ -90,11 +90,18 @@ function systemBevorzugtDunkel(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+const WENIGER_BEWEGUNG = '(prefers-reduced-motion: reduce)';
+
+function systemWillWenigerBewegung(): boolean {
+  return window.matchMedia(WENIGER_BEWEGUNG).matches;
+}
+
 const PFLICHT_FORM = { validateMessages: { required: PFLICHT_STANDARD } } as const;
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
   const [modus, setModusState] = useState<ThemeModus>(gespeicherterModus);
   const [systemDunkel, setSystemDunkel] = useState<boolean>(systemBevorzugtDunkel);
+  const [wenigerBewegung, setWenigerBewegung] = useState<boolean>(systemWillWenigerBewegung);
   const [dichte, setDichteState] = useState<Dichte>(gespeicherteDichte);
   const [helligkeit, setHelligkeitState] = useState<Helligkeit>(gespeicherteHelligkeit);
   // Die angemeldeten Warnquellen (LFH-397). Eine MENGE statt eines Schalters: endet die
@@ -105,6 +112,15 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
     const aktualisiere = (e: MediaQueryListEvent) => setSystemDunkel(e.matches);
+    mql.addEventListener('change', aktualisiere);
+    return () => mql.removeEventListener('change', aktualisiere);
+  }, []);
+
+  // „Bewegung reduzieren“ des Systems: antds Einblendungen stehen dann sofort (LLH-2439). Die
+  // e2e-Läufe setzen es (`playwright.config.ts`), damit kein Klick mehr in eine Einblendung fällt.
+  useEffect(() => {
+    const mql = window.matchMedia(WENIGER_BEWEGUNG);
+    const aktualisiere = (e: MediaQueryListEvent) => setWenigerBewegung(e.matches);
     mql.addEventListener('change', aktualisiere);
     return () => mql.removeEventListener('change', aktualisiere);
   }, []);
@@ -224,8 +240,9 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
         // an einer Größen-Prop je Element (die endet bei 40 px). `antdToken` setzt die kleine
         // Steuerhöhe mit, sonst rechnete antd sie unter den Boden aus A1 Gate 3. Nachts hält
         // `antdAlgorithmus` die Signalfarben auf ihrem Rollenwert; antds Switch rechnet seine Maße
-        // aus der Schrift statt aus `controlHeight` (LFH-380, `antdKomponenten`).
-        theme={antdThema(effektiv === 'dark', dichte)}
+        // aus der Schrift statt aus `controlHeight` (LFH-380, `antdKomponenten`). Unter „Bewegung
+        // reduzieren“ stehen antds Ein- und Ausblendungen sofort (LLH-2439).
+        theme={antdThema(effektiv === 'dark', dichte, wenigerBewegung)}
       >
         {children}
       </ConfigProvider>

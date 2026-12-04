@@ -1482,10 +1482,7 @@ async fn wechselzeiten_im_etb_folgen_der_darstellung_des_einsatzes() {
          Vorwarnung 30 min gesetzt."
     );
     let t = beginn_text(w.f2).await;
-    assert!(
-        t.contains("Rhythmus Wechsel 0600/1800, Mindestdauer 4 h"),
-        "{t}"
-    );
+    assert!(t.contains("Wechsel 0600/1800, Mindestdauer 4 h"), "{t}");
 
     // Die Organisation wählt „Datum und Uhrzeit“, der Einsatz taktisch: der Einsatz geht vor.
     sqlx::query(
@@ -1519,10 +1516,7 @@ async fn wechselzeiten_im_etb_folgen_der_darstellung_des_einsatzes() {
     );
     let f3 = einheit(&w.pool, w.e, "Florian 3", None).await;
     let t = beginn_text(f3).await;
-    assert!(
-        t.contains("Rhythmus Wechsel 06:00/18:00, Mindestdauer 4 h"),
-        "{t}"
-    );
+    assert!(t.contains("Wechsel 06:00/18:00, Mindestdauer 4 h"), "{t}");
 }
 
 /// Wird eine Einsatzvorgabe mit Wechselzeiten entfernt, bleibt die Fälligkeit sekundengenau

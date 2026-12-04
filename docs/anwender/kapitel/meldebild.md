@@ -2,7 +2,7 @@
 titel: Kräfteübersicht und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
 ---
 
 ## Überblick
@@ -114,6 +114,21 @@ Material, je mit ihrer Zahl.
 4. Auf eine Untereinheit klicken, um zu ihrem Seitenblick zu wechseln; auf den Funkrufnamen eines
    Fahrzeugs oder den Namen einer Person, um ihn hervorgehoben in seiner Liste zu öffnen; auf „In
    Einheiten öffnen“, um die Einheit in ihrem Modul zu öffnen.
+
+### Die Rückmeldung einer Einheit erfassen
+
+Für Einsatzleitung, Führungspersonal und Mitarbeit, solange der Einsatz läuft:
+
+1. In der Liste auf „Keine Rückmeldung“ oder „überfällig …“ in der Spalte „Rückmeldung“ klicken.
+   Im Seitenblick steht „Rückmeldung erfassen“ am Hinweis der Einheit, ohne Hinweis am Feld
+   „Rückmeldung“.
+2. Der Dialog „Rückmeldung Sanitätszug“ ist vorbelegt: die Einheit als Absender mit ihrem
+   Funkrufnamen, Art „Rückmeldung“, über Funk, Inhalt „Lage unverändert“. Hat sich etwas
+   geändert, den Inhalt überschreiben.
+3. „Erfassen“ wählen. Die Meldung steht im Modul Meldungen, die Spalte zeigt „gerade eben“, und
+   der Hinweis verschwindet. Lehnt der Server ab, bleibt der Dialog offen und nennt den Grund.
+
+Ohne Recht ist „Rückmeldung erfassen“ gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“.
 
 ### Den Status eines Fahrzeugs im Seitenblick setzen
 
@@ -260,22 +275,29 @@ angekündigt, nicht da. Angeforderte stehen nur im Text, nicht in der Zahl. Eing
 abgelehnte und zurückgezogene Nachforderungen fallen heraus; eingetroffene Kräfte erscheinen in
 der Liste, sobald sie als Einheit übernommen sind (Kapitel [Nachforderungen](nachforderung.md)).
 Ohne Anzahl zählt eine Nachforderung als 1. Ist das erwartete Eintreffen verstrichen, steht
-„überfällig“ dahinter, und die Kennzahl ist hervorgehoben, ohne Ton oder Meldung. Bei einem
+„überfällig“ dahinter, und die Kennzahl ist hervorgehoben; den Eingang „Nachforderung
+überfällig“ dazu beschreibt das Kapitel [Nachforderungen](nachforderung.md). Bei einem
 gesetzten Filter entfällt der Zulauf, weil er zu keiner Auswahl gehört.
 
 ### Rückmeldung und Frist
 
 Als Rückmeldung zählt jede Meldung, die an die Einheit gebunden ist, gleich welcher Art. Ist die
 letzte älter als die Frist, steht in der Spalte „Rückmeldung“ in Rot „überfällig“ mit der Zeit seit
-Ablauf der Frist, und die Einheit steht unter „Braucht Aufmerksamkeit“; ohne jede Rückmeldung steht
-dort „Keine Rückmeldung“. Die Frist beträgt
+Ablauf der Frist, und die Einheit steht unter „Braucht Aufmerksamkeit“. Hat sich eine Einheit noch
+nie zurückgemeldet, läuft die Frist ab ihrem Eintreffen im laufenden Einsatzabschnitt der
+Kräfte-Zeitachse: bis zum Ablauf steht „Keine Rückmeldung“, danach „überfällig“ wie nach einer
+Rückmeldung. Ohne Eintreffen, etwa nur alarmiert, bleibt es bei „Keine Rückmeldung“. Die Frist beträgt
 60 Minuten, solange nichts anderes eingestellt ist. Einsatzleitung und Führungspersonal ändern sie
 in den Einstellungen des Einsatzes unter „Verhalten & Automatik“, Feld „Rückmeldefrist Einheiten
 (Minuten)“. In der Verwaltung unter „Einsatz-Vorgaben“ steht dasselbe Feld als Vorgabe der
 Organisation; sie gilt für jeden Einsatz ohne eigene Frist. Wird die letzte Rückmeldung einer
 Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingang „Rückmeldung
 überfällig“ mit der Einheit; erst eine neue Rückmeldung, die wieder überfällig wird, meldet erneut.
-Eine Einheit ohne jede Rückmeldung meldet nichts.
+Der Eingang öffnet den Seitenblick der Einheit, wo „Rückmeldung erfassen“ bereitsteht; ist die
+Kräfteübersicht im Einsatz ausgeblendet, öffnet er die Einheit im Modul Einheiten. Ebenso meldet
+sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
+neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
+nichts.
 
 ### Wie die Zeitachse entsteht
 
@@ -361,8 +383,14 @@ Kräfte sofort neu ein, ohne Neuladen.
 Wer mit der Maus auf die Zelle zeigt, liest die Begründung, etwa „Im Dienst seit 08:00: 14 h 30 min,
 Höchstwert 12 h · Ruhe davor 2 h, Mindestruhe 8 h“. Die Spalte „Ruhe“ bleibt ohne Wort, denn
 wer ruht, braucht nichts. Ohne Ereignis, nach der Entlassung und solange die Grenzwerte nicht
-geladen sind, steht kein Wort. Die Einstufung löst keinen Hinweis in der AlarmZentrale und keinen
-Zähler aus; sie steht nur in der Zelle und im Druck.
+geladen sind, steht kein Wort.
+
+Bei Einheiten steht die Einstufung zusätzlich in der Zeile „Was brennt“ als „zu lang: …“ und „Ruhe
+zu kurz: …“ in Gelb (Kapitel [Überblick](ueberblick.md)); aufgelöste Einheiten nicht. Wird die
+laufende Dienststrecke einer Einheit länger als der Höchstdienst, bekommen alle, die das Modul
+Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einheit; erst eine neue
+Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Ruhe zu kurz“
+bringt keinen Eingang, nur den Eintrag in „Was brennt“.
 
 ### Rechte
 
@@ -375,9 +403,12 @@ dieser Module, ist „In Lagebericht übernehmen“ gesperrt, weil der Bericht s
 trüge oder Abschnitte verlöre. Ohne das Modul Aufträge steht statt des Auftrags „Modul Aufträge gesperrt“. Den Zulauf sieht nur, wer auch das Modul
 Nachforderungen lesen darf; sonst fehlt die Kennzahl ganz. Status setzen, nachtragen, eine Periode
 nachtragen, Zeit berichtigen, streichen und in den Lagebericht übernehmen dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft
-(Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)).
+(Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Eine Rückmeldung erfasst auch die Mitarbeit;
+ohne das Modul Meldungen gibt es weder den Hinweis noch „Rückmeldung erfassen“.
 
 ### Ohne Netz
 
 Kräfteübersicht und Zeitachse bleiben mit dem zuletzt geladenen Stand lesbar. Status setzen, Nachtragen,
 Periode nachtragen, Zeit berichtigen und Streichen brauchen das Netz (Kapitel [Ohne Netz](ohne-netz.md)).
+Eine Rückmeldung lässt sich auch ohne Netz erfassen; sie geht raus, sobald das Netz zurück ist, und
+steht bis dahin im Modul Meldungen unter „Nicht gesendet“.

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
@@ -54,6 +54,59 @@ function setup(me: BenutzerAnzeige, route = defaultAdminPfad()) {
     { route },
   );
 }
+
+describe('AdminLayout — Menüzahl Helfergeräte', () => {
+  const geraet = (id: number, state: 'pending' | 'approved' | 'blocked') => ({
+    id,
+    name: `Gerät ${id}`,
+    device_name: 'iPhone',
+    shared: false,
+    state,
+    requested_at: '2026-12-03 11:41:00',
+  });
+
+  // Zuerst: eine vorher angemeldete Admin-Kennung bliebe sonst bis zur Antwort von `/api/auth/me`
+  // im Speicher und löste den Abruf aus.
+  it('fragt für die Führungskraft nicht ab (nur der Org-Admin darf)', async () => {
+    let abgefragt = false;
+    server.use(
+      http.get('/api/helper-devices', () => {
+        abgefragt = true;
+        return HttpResponse.json([]);
+      }),
+    );
+    setup(fuehrungskraft);
+    await screen.findByRole('menuitem', { name: 'Helfergeräte' });
+    expect(abgefragt).toBe(false);
+  });
+
+  it('zeigt bei zwei beantragten Geräten die Zahl 2, für Vorleser „(2 beantragt)“', async () => {
+    server.use(
+      http.get('/api/helper-devices', () =>
+        HttpResponse.json([
+          geraet(1, 'pending'),
+          geraet(2, 'pending'),
+          geraet(3, 'approved'),
+          geraet(4, 'blocked'),
+        ]),
+      ),
+    );
+    setup(admin);
+    const eintrag = await screen.findByRole('menuitem', { name: /Helfergeräte\s*\(2 beantragt\)/ });
+    const marke = eintrag.querySelector<HTMLElement>('[data-lfh="menue-zahl"]')!;
+    expect(marke).toHaveTextContent(/^2$/);
+    expect(marke).toHaveAttribute('aria-hidden', 'true');
+    expect(within(eintrag).getByText('(2 beantragt)')).toBeInTheDocument();
+  });
+
+  it('zeigt bei null beantragten Geräten keine Marke', async () => {
+    server.use(http.get('/api/helper-devices', () => HttpResponse.json([geraet(3, 'approved')])));
+    setup(admin);
+    await screen.findByRole('menuitem', { name: 'Helfergeräte' });
+    expect(screen.queryByText(/beantragt/)).toBeNull();
+    expect(document.querySelector('[data-lfh="menue-zahl"]')).toBeNull();
+  });
+});
 
 describe('AdminLayout — Sidebar', () => {
   it('Fuehrungskraft: Gruppen + Sektions-Einträge sichtbar, KEIN Benutzer-Eintrag', async () => {

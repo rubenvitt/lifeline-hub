@@ -217,6 +217,18 @@ export default function EinsatzVerhalten() {
               </Feld>
               <Feld
                 breite="schmal"
+                label="Wartet lange im Bereitstellungsraum ab (Minuten)"
+                name="br_wartezeit_schwelle_min"
+                extra={orgHinweisWert(orgDefaults?.br_wartezeit_schwelle_min, 'Min.')}
+              >
+                <ZahlFeld
+                  min={1}
+                  max={10080}
+                  placeholder={platzhalterVorgabe(orgDefaults?.br_wartezeit_schwelle_min, '120')}
+                />
+              </Feld>
+              <Feld
+                breite="schmal"
                 label="Automatische ETB-Einträge"
                 name="auto_etb_eintraege"
                 extra={orgHinweisAutoEtb(orgDefaults?.auto_etb_eintraege)}

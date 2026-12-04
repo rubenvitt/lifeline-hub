@@ -15,7 +15,7 @@ import { MenueAusloeser } from '../components/MenueAusloeser';
 import type { KartenAktion } from '../components/kartenKontext';
 import EmpfaengerQuittung, { Quittungsstand } from './EmpfaengerQuittung';
 import { READ_LABEL, READ_ORDER } from './auftragsschemaKern';
-import { helferHinweis } from './helferZustellung';
+import { zustellHinweis } from './helferZustellung';
 
 /**
  * Die Teile eines Einzelauftrags (Change `oxgob5gk-auftraege-befehle-angleichen`, design.md D4).
@@ -168,7 +168,7 @@ export function AuftragEmpfaenger({
     () =>
       a.empfaenger.map((e) => {
         const name = mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung);
-        const hinweis = helferHinweis(e);
+        const hinweis = zustellHinweis(e);
         return {
           id: e.id,
           name: hinweis ? `${name} · ${hinweis}` : name,

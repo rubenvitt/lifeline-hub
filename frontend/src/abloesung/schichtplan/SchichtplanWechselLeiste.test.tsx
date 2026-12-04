@@ -94,7 +94,7 @@ function zeige(extra: { gewaehlt?: number | null } = {}) {
 describe('SchichtplanWechselLeiste', () => {
   it('zeigt je Zeitpunkt einen Knopf mit der Zahl der Wechsel; ein vergangener offener ist überfällig', () => {
     zeige();
-    const gruppe = screen.getByRole('group', { name: 'Wechsel laut Plan' });
+    const gruppe = screen.getByRole('group', { name: 'Wechsel' });
     const knoepfe = within(gruppe).getAllByRole('button');
     expect(knoepfe.map((k) => k.textContent)).toEqual([
       '09:00·1 Wechselüberfällig',

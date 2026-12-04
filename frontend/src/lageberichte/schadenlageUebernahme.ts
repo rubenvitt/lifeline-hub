@@ -42,6 +42,7 @@ import {
   zahlText,
 } from '../wetter/wetterText';
 import { gesperrt, ladeListe, type Geladen, type UebernahmeQuelle } from './uebernahmeQuelle';
+import { datenstandAufServeruhr, serverJetztMs } from '../offline/serveruhr';
 
 /** Welche Module die Teile lesen. Der Pegel hat keine Modulgrenze (wie im Dashboard). */
 const MODUL = {
@@ -263,7 +264,8 @@ export const SCHADENLAGE_QUELLE: UebernahmeQuelle = {
         return ladeListe<GefahrBewertung[]>(qc, queryKey, () => ladeMatrix(einsatzId, g.id), []);
       }),
     );
-    const jetzt = Date.now();
+    // Serveruhr (LLH-2417): das Alter der Lagedaten misst sich an Serverzeitpunkten.
+    const jetzt = serverJetztMs();
     const lb = lage.basis
       ? baueLagebild(
           { ...lage.basis, evakuierung: { zustand: 'laden' } },
@@ -307,15 +309,17 @@ export const SCHADENLAGE_QUELLE: UebernahmeQuelle = {
         ? pegelZeilen(lage.basis.pegel, jetzt, dtg)
         : [`- ${grund(pegelZustand === 'daten' ? 'laden' : pegelZustand)}`];
 
-    const stand =
+    // Der Datenstand ist Geräteuhr und steht im Bericht neben Serverzeiten (LLH-2417).
+    const stand = datenstandAufServeruhr(
       gemeinsamerDatenstand(
         lage.stand ?? 0,
         wetter.stand ?? 0,
         ...matrizen.map((m) => m.stand ?? 0),
-      ) || jetzt;
+      ),
+    );
 
     return [
-      `**Stand:** ${dtg(new Date(stand).toISOString())}`,
+      `**Stand:** ${dtg(stand.toISOString())}`,
       '',
       '**Betroffene**',
       ...betroffene,

@@ -26,6 +26,7 @@ const nichtsOffen: AbschlussPruefung = {
   meldungen: leer,
   nachforderungen: leer,
   betroffene: leer,
+  aufbewahrung: { bis: null, dauer_tage: 365 },
 };
 
 /** Vor einer Stunde abgeschlossen, im Format des Wire (UTC). */

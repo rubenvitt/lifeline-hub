@@ -16,9 +16,9 @@ export type RegelFelder = Pick<
   'typ' | 'rhythmus_minuten' | 'wechselzeiten' | 'mindestdauer_minuten'
 >;
 
-/** „Rhythmus 12 h“ · „Wechsel 0600/1800 · Mindestdauer 4 h“ · „Wechsel 0600/1800“. */
+/** „Schichtlänge 12 h“ · „Wechsel 0600/1800 · Mindestdauer 4 h“ · „Wechsel 0600/1800“. */
 export function formatRegel(m: RegelFelder, konv: AnzeigeKonventionen): string {
-  if (m.typ === 'rhythmus') return `Rhythmus ${dauer(m.rhythmus_minuten ?? 0)}`;
+  if (m.typ === 'rhythmus') return `Schichtlänge ${dauer(m.rhythmus_minuten ?? 0)}`;
   const wechsel = `Wechsel ${formatUhrzeiten(m.wechselzeiten ?? [], konv)}`;
   return m.mindestdauer_minuten
     ? `${wechsel} · Mindestdauer ${dauer(m.mindestdauer_minuten)}`

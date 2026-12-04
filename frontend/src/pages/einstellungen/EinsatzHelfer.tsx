@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Checkbox, Form, Modal } from 'antd';
+import { useEffect, useId, useState } from 'react';
+import { Alert, App, Button, Form, Modal, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
 import { QRCodeSVG } from 'qrcode.react';
-import { IconKreuz, IconPersonPlus, IconStift, IconUhr } from '../../icons';
+import { IconKreuz, IconPersonPlus, IconStift, IconTelefon, IconUhr } from '../../icons';
 import {
   Augenbraue,
   Feld,
   Formularpaneel,
   Knopfreihe,
+  Marke,
   MetaZeile,
   monoStil,
+  Paneel,
   Stapel,
   Textstufe,
   useRollen,
@@ -32,22 +34,17 @@ import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { relativ } from '../../anzeige/dauer';
 import { pflicht } from '../../components/pflichtRegel';
-import { ApiError } from '../../api/client';
 import {
   confirmHelfer,
   createHelferEinladung,
   extendHelfer,
-  GRUND_TARGET_CHANGED,
-  GRUND_TRACKER_TAKEN,
   loadHelfer,
   rejectHelfer,
   removeAllHelfer,
   removeHelfer,
   revokeHelferEinladung,
-  type HelferBestaetigungBody,
+  setSelbstanmeldung,
 } from '../../api/helfer';
-import { listeEinheiten } from '../../api/einheiten';
-import { listeEinsatzFahrzeuge } from '../../api/einsatzFahrzeuge';
 import { listeEinsatzPersonal } from '../../api/einsatzPersonal';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
@@ -55,26 +52,27 @@ import type {
   HelferAnzeige,
   HelferEinladungAnzeige,
   HelferUebersicht,
-  HelferZiel,
 } from '../../api/types';
 import { helferAdresse } from '../../routing/deeplinks';
+import { verbindungsVerweis } from '../../components/verbindungen';
+import { istSpiegel } from '../../einsatz/schreibrecht';
 import { positionsAlter } from '../lagekarte/positionsAlter';
 import { codeGruppiert, endeFehler, verlaengernVorbelegung } from './geraeteKern';
 import {
+  alleBestaetigenKoerper,
   EINLADUNG_DAUER_OPTIONEN,
   EINLADUNG_VORGABE_MINUTEN,
-  findTracker,
-  gleichesZiel,
   GRUPPEN_TITEL,
   HELFER_GRUPPEN,
   helferGruppe,
   sortHelfer,
-  suggestPerson,
-  zielSchluessel,
+  teileAlleBestaetigen,
   zielText,
   type HelferGruppe,
 } from './helferKern';
+import HelferBestaetigenDialog from './HelferBestaetigenDialog';
 import './helferEinladungPrint.css';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /** Anker des Bereichs; der Hinweis im Einsatzkopf springt hierher (`einsatzHelferPfad`). */
 export const HELFER_ANKER = 'helfer';
@@ -83,42 +81,8 @@ interface EinladenWerte {
   dauer: number;
 }
 
-interface BestaetigenWerte {
-  /** Ziel als `unit:<id>` bzw. `vehicle:<id>` (`zielSchluessel`); vorbelegt mit der Wahl des Helfers. */
-  ziel?: string;
-  is_tracker: boolean;
-  person_id?: number | null;
-}
-
 interface VerlaengernWerte {
   ende: Dayjs | null;
-}
-
-/** Aktion nach einem 409 `tracker_taken`: das alte Ortungsgerät ersetzen oder nur die Person orten. */
-type KonfliktAktion = 'ersetzen' | 'nur-person';
-
-interface Belegt {
-  helferId: number;
-  halterName: string;
-}
-
-function istTrackerTaken(e: unknown): e is ApiError {
-  return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TRACKER_TAKEN;
-}
-
-/**
- * Der Helfer hat sein Ziel geändert, seit der Dialog offen ist; `vorher` ist das gezeigte Ziel,
- * `geladen` sagt, ob der Dialog den neuen Stand zeigt.
- */
-interface ZielGeaendert {
-  helferId: number;
-  vorher: HelferZiel | null;
-  geladen: boolean;
-}
-
-/** 409 `target_changed`: das gespeicherte Ziel ist nicht mehr das gezeigte (LLH-2194). */
-function istZielGeaendert(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 409 && e.grund === GRUND_TARGET_CHANGED;
 }
 
 /** Rückfrage vor einer neuen Einladung, solange eine gültige besteht. */
@@ -133,18 +97,38 @@ interface Props {
 }
 
 /**
+ * Ergebnis von „Alle bestätigen“: wie viele bestätigt sind und wer nicht (abgelehnt oder wegen
+ * gleichnamiger Kraft übersprungen). Die Meldung zählt davon, wer noch wartet.
+ */
+interface AlleBestaetigt {
+  bestaetigt: number;
+  nicht: readonly number[];
+}
+
+/**
  * Bereich „Helfer“ der Geräte-Sektion (Helfer-App, Spec
  * `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`, „Oberfläche“).
  *
  * „Helfer einladen“ gibt einen Code aus, der als QR (`https://<server>/helfer#<CODE>`) und Text
  * einmal im Dialog steht und dort als Blatt „Helfer anmelden“ gedruckt werden kann; danach zeigt
  * die Liste nur noch die Gültigkeit (der Server speichert den Code nicht im Klartext). Wer den
- * Code einlöst, wartet, bis die Leitung ihn bestätigt (Ziel, Person, Ortungsgerät) oder ablehnt.
+ * Code einlöst, wartet, bis die Leitung ihn bestätigt (Kraft, Ziel, Ortungsgerät;
+ * `HelferBestaetigenDialog`) oder ablehnt.
  *
  * Live über das Ereignis `helfer` (nur an die Einsatzleitung). Die Freigabe der Personenortung
  * (`person_tracking_allowed`) steht in der Helfer-Übersicht selbst, nicht in den Org-Einstellungen.
+ *
+ * Selbstanmeldung aus der App (Helfergerät, ADR-0153, LLH-2393) als Schalter; „Alle bestätigen“
+ * nimmt jede wartende Person mit den Vorgaben des Servers als Kraft auf, außer bei gleichnamiger
+ * Kraft im Einsatz (`teileAlleBestaetigen`): die wartet weiter. Am Spiegel entscheidet
+ * die führende Gegenstelle (`led_by`): keine Handlung, wartende Zeilen „wartet am ELW“; kann die
+ * Heimat nicht vermitteln (`relay_supported`), steht nur „nur vor Ort per QR“ da.
  */
-export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
+export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: Props) {
+  // Am Spiegel entscheidet die führende Gegenstelle; `darf` ist dort ohnehin falsch
+  // (`darfEinsatzLeiten`), die Prüfung hier hält es für die Zeilen fest.
+  const spiegel = istSpiegel(einsatz);
+  const darf = darfRecht && !spiegel;
   const qc = useQueryClient();
   const { message, modal } = App.useApp();
   const { token, rollen } = useRollen();
@@ -153,54 +137,16 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   const [einladenOffen, setEinladenOffen] = useState(false);
   const [neueEinladung, setNeueEinladung] = useState<HelferEinladungAnzeige | null>(null);
   const [bestaetigenFuer, setBestaetigenFuer] = useState<HelferAnzeige | null>(null);
-  const [belegt, setBelegt] = useState<Belegt | null>(null);
-  const [zielGeaendert, setZielGeaendert] = useState<ZielGeaendert | null>(null);
-  // Für wen der Bestätigen-Dialog gerade offen ist; ein später Neuabruf prüft es, bevor er setzt.
-  const offenFuer = useRef<number | null>(null);
-  useEffect(() => {
-    offenFuer.current = bestaetigenFuer?.id ?? null;
-  }, [bestaetigenFuer]);
   const [entfernenFuer, setEntfernenFuer] = useState<HelferAnzeige | null>(null);
   const [verlaengernFuer, setVerlaengernFuer] = useState<HelferAnzeige | null>(null);
   const [alleAbmelden, setAlleAbmelden] = useState(false);
+  const schalterId = useId();
 
   const helferQ = useQuery({
     queryKey: einsatzKeys.helfer(einsatzId),
     queryFn: () => loadHelfer(einsatzId),
   });
-  // Die Person wird nur angeboten, wenn die Kraft „als Person orten“ gewählt hat und die
-  // Organisation Personenortung erlaubt.
-  const personFeld =
-    bestaetigenFuer != null &&
-    bestaetigenFuer.person_requested &&
-    helferQ.data?.person_tracking_allowed === true;
-  const zielQ = useQuery({
-    queryKey: [...einsatzKeys.helfer(einsatzId), 'ziele'] as const,
-    queryFn: async () => {
-      const [einheiten, fahrzeuge] = await Promise.all([
-        listeEinheiten(einsatzId),
-        listeEinsatzFahrzeuge(einsatzId),
-      ]);
-      const ziele: HelferZiel[] = [
-        ...einheiten.map((e) => ({ kind: 'unit' as const, id: e.id, name: e.name })),
-        ...fahrzeuge
-          .filter((f) => f.beendet_als == null)
-          .map((f) => ({ kind: 'vehicle' as const, id: f.id, name: f.funkrufname })),
-      ];
-      return ziele;
-    },
-    enabled: bestaetigenFuer != null && darf,
-  });
-  const personalQ = useQuery({
-    queryKey: einsatzKeys.personal(einsatzId),
-    queryFn: () => listeEinsatzPersonal(einsatzId),
-    enabled: personFeld,
-  });
-
   const [einladenForm] = Form.useForm<EinladenWerte>();
-  const [bestaetigenForm] = Form.useForm<BestaetigenWerte>();
-  const gewaehlt = Form.useWatch('ziel', bestaetigenForm);
-  const gewaehltePerson = Form.useWatch('person_id', bestaetigenForm);
   const [verlaengernForm] = Form.useForm<VerlaengernWerte>();
 
   // Sprung aus dem Hinweis im Einsatzkopf: der Bereich steht unter Gerätekopplung und Anbindungen.
@@ -238,17 +184,6 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       void neuLaden();
     },
   });
-  const bestaetigen = useMutation({
-    mutationFn: (v: { h: HelferAnzeige; body: HelferBestaetigungBody }) =>
-      confirmHelfer(einsatzId, v.h.id, v.body),
-    onSuccess: (h) => {
-      uebernimm(h);
-      setBelegt(null);
-      // Ein ersetztes Ortungsgerät hat seine Rolle verloren.
-      void neuLaden();
-      message.success(`${h.display_name} bestätigt`);
-    },
-  });
   const ablehnen = useMutation({
     mutationFn: (h: HelferAnzeige) => rejectHelfer(einsatzId, h.id),
     onSuccess: (h) => {
@@ -272,6 +207,47 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
       message.success('Alle Helfer abgemeldet');
     },
   });
+  const selbstanmeldung = useMutation({
+    mutationFn: (open: boolean) => setSelbstanmeldung(einsatzId, open),
+    onSuccess: (_, open) =>
+      qc.setQueryData<HelferUebersicht>(einsatzKeys.helfer(einsatzId), (alt) =>
+        alt ? { ...alt, enrollment_open: open } : alt,
+      ),
+  });
+  // Nacheinander, damit „Ein Ortungsgerät je Ziel“ der Reihe nach entscheidet; eine Ablehnung
+  // (409 belegt oder Ziel geändert, 422) lässt genau diese Person warten. Wer so heißt wie eine
+  // Kraft des Einsatzes, wartet ebenfalls (Dialog, sonst stünde sie doppelt im Einsatz).
+  const alleBestaetigen = useMutation({
+    mutationFn: async (v: {
+      wartende: readonly HelferAnzeige[];
+      uebersicht: HelferUebersicht;
+    }): Promise<AlleBestaetigt> => {
+      const kraefte = await qc.fetchQuery({
+        queryKey: einsatzKeys.personal(einsatzId),
+        queryFn: () => listeEinsatzPersonal(einsatzId),
+        staleTime: 0,
+      });
+      const { senden, namensgleich } = teileAlleBestaetigen(v.wartende, kraefte);
+      return senden.reduce<Promise<AlleBestaetigt>>(
+        (bisher, h) =>
+          bisher.then((stand) =>
+            confirmHelfer(einsatzId, h.id, alleBestaetigenKoerper(h, v.uebersicht)).then(
+              () => ({ ...stand, bestaetigt: stand.bestaetigt + 1 }),
+              () => ({ ...stand, nicht: [...stand.nicht, h.id] }),
+            ),
+          ),
+        Promise.resolve({ bestaetigt: 0, nicht: namensgleich.map((h) => h.id) }),
+      );
+    },
+    onSuccess: (e) => {
+      if (e.nicht.length === 0) message.success(`${e.bestaetigt} bestätigt`);
+    },
+    onSettled: () => {
+      void neuLaden();
+      // Aufgenommene Kräfte stehen jetzt im Einsatz.
+      void qc.invalidateQueries({ queryKey: einsatzKeys.personal(einsatzId) });
+    },
+  });
   const verlaengern = useMutation({
     mutationFn: (v: { h: HelferAnzeige; ende: Dayjs }) =>
       extendHelfer(einsatzId, v.h.id, alsBackendZeit(v.ende)),
@@ -283,14 +259,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
 
   const liste = sortHelfer(helferQ.data?.helpers ?? []);
 
-  const oeffneBestaetigen = (h: HelferAnzeige) => {
-    bestaetigen.reset();
-    setBelegt(null);
-    setZielGeaendert(null);
-    setBestaetigenFuer(h);
-  };
+  const oeffneBestaetigen = (h: HelferAnzeige) => setBestaetigenFuer(h);
 
-  const menueLaeuft = verlaengern.isPending || entfernen.isPending || bestaetigen.isPending;
+  const menueLaeuft = verlaengern.isPending || entfernen.isPending;
   const helferMenue: WeitereAktionen<HelferAnzeige> | undefined = darf
     ? {
         eintraege: (h) =>
@@ -333,16 +304,45 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
     );
   }
 
-  const { invitation } = helferQ.data;
+  const { invitation, led_by: fuehrendeStelle, relay_supported: vermittelbar } = helferQ.data;
+
+  // Am Spiegel ohne Vermittlung kommt kein Helfer über die Heimat herein: nur der Hinweis.
+  if (spiegel && !vermittelbar) {
+    return (
+      <section id={HELFER_ANKER} aria-label="Helfer">
+        <Paneel
+          titel="Helfer"
+          aktion={<Marke>nur vor Ort per QR</Marke>}
+          style={{ marginBlockEnd: token.margin }}
+        />
+      </section>
+    );
+  }
+
   const laufende = liste.filter((h) => helferGruppe(h.state) !== 'beendet');
-  const jetzt = new Date();
+  // Von „Alle bestätigen“ nicht Bestätigte, die noch warten; ein neu Wartender zählt nicht.
+  const nichtBestaetigt = new Set(alleBestaetigen.data?.nicht ?? []);
+  const nochNichtBestaetigt = liste.filter(
+    (h) => h.state === 'unbestaetigt' && nichtBestaetigt.has(h.id),
+  ).length;
+  // Serveruhr (LLH-2417): `last_position_at` ist ein Serverzeitpunkt.
+  const jetzt = serverJetzt().toDate();
 
   const zustandZeile = (h: HelferAnzeige) => {
     const gruppe = helferGruppe(h.state);
     const alter = positionsAlter(h.last_position_at, jetzt);
     return (
       <MetaZeile>
-        <MetaZeile.Teil>{zielText(h.target)}</MetaZeile.Teil>
+        <MetaZeile.Teil>
+          {gruppe !== 'wartet'
+            ? zielText(h.target)
+            : h.target
+              ? `Wunschziel ${h.target.name}`
+              : 'ohne Wunschziel'}
+        </MetaZeile.Teil>
+        <MetaZeile.Teil>
+          {gruppe === 'wartet' && h.wants_tracking ? 'möchte geortet werden' : null}
+        </MetaZeile.Teil>
         <MetaZeile.Teil>
           {gruppe === 'wartet' && h.person_requested ? 'möchte als Person geortet werden' : null}
           {gruppe !== 'wartet' && h.is_tracker ? 'Ortungsgerät' : null}
@@ -379,15 +379,28 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
   };
 
   const aktionen = (h: HelferAnzeige) => {
+    if (spiegel && h.state === 'unbestaetigt') {
+      return [
+        <Textstufe key="elw" stufe="textKlein" ton="gedaempft">
+          wartet am ELW
+        </Textstufe>,
+      ];
+    }
     if (!darf) return undefined;
     if (h.state === 'unbestaetigt') {
       return [
-        <Button key="bestaetigen" type="primary" onClick={() => oeffneBestaetigen(h)}>
+        <Button
+          key="bestaetigen"
+          type="primary"
+          disabled={alleBestaetigen.isPending}
+          onClick={() => oeffneBestaetigen(h)}
+        >
           Bestätigen …
         </Button>,
         <Button
           key="ablehnen"
           danger
+          disabled={alleBestaetigen.isPending}
           loading={ablehnen.isPending && ablehnen.variables?.id === h.id}
           onClick={() => ablehnen.mutate(h)}
         >
@@ -401,12 +414,50 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
     return undefined;
   };
 
+  /** Name, beim Wartenden das Telefon; Marken für Vermittlung und aufgenommene Kraft. */
+  const titel = (h: HelferAnzeige) => {
+    const wartet = h.state === 'unbestaetigt';
+    const telefon = wartet && h.phone ? verbindungsVerweis('mobil', h.phone) : null;
+    return (
+      <Stapel als="span" richtung="zeile" abstand="sm" ausrichten="mitte" umbruch>
+        <span data-lfh="helfer-name">{h.display_name}</span>
+        {telefon && (
+          <a
+            href={telefon}
+            aria-label={`${h.display_name} anrufen`}
+            style={{ display: 'inline-flex' }}
+          >
+            <IconTelefon />
+          </a>
+        )}
+        {h.relayed_by && <Marke>{`über ${h.relayed_by} (Hub)`}</Marke>}
+        {h.state === 'aktiv' && h.person && <Marke>Kraft</Marke>}
+      </Stapel>
+    );
+  };
+
   const gruppe = (g: HelferGruppe) => {
     const eintraege = liste.filter((h) => helferGruppe(h.state) === g);
     if (eintraege.length === 0) return null;
+    const uebersicht = helferQ.data;
     return (
       <div key={g} data-lfh={`helfer-gruppe-${g}`}>
-        <Augenbraue als="h3">{GRUPPEN_TITEL[g]}</Augenbraue>
+        <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+          <Augenbraue als="h3">{GRUPPEN_TITEL[g]}</Augenbraue>
+          <Textstufe stufe="monoFein" ton="schwach">
+            {eintraege.length}
+          </Textstufe>
+          {g === 'wartet' && darf && eintraege.length >= 2 && uebersicht && (
+            <Button
+              style={{ marginInlineStart: 'auto' }}
+              loading={alleBestaetigen.isPending}
+              disabled={ablehnen.isPending}
+              onClick={() => alleBestaetigen.mutate({ wartende: eintraege, uebersicht })}
+            >
+              Alle bestätigen
+            </Button>
+          )}
+        </Stapel>
         <Liste<HelferAnzeige>
           // Ohne `unterEbene`: eine Einstellungsliste, keine eigenständigen Gegenstände (LFH-826).
           bordered
@@ -419,8 +470,19 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
             >
               <ListenEintrag actions={aktionen(h)}>
                 <ListenEintragMeta
-                  title={<span data-lfh="helfer-name">{h.display_name}</span>}
-                  description={<div data-lfh="helfer-zustand">{zustandZeile(h)}</div>}
+                  title={titel(h)}
+                  description={
+                    <Stapel abstand="xxs">
+                      {g === 'wartet' && h.qualifications.length > 0 && (
+                        <MetaZeile aria-label="Qualifikationen">
+                          {h.qualifications.map((q, i) => (
+                            <MetaZeile.Teil key={i}>{q}</MetaZeile.Teil>
+                          ))}
+                        </MetaZeile>
+                      )}
+                      <div data-lfh="helfer-zustand">{zustandZeile(h)}</div>
+                    </Stapel>
+                  }
                 />
               </ListenEintrag>
             </div>
@@ -428,96 +490,6 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         />
       </div>
     );
-  };
-
-  // Wählbare Ziele; das Ziel des Helfers steht immer darin, auch wenn es nicht mehr geladen ist.
-  const zielOptionen = (() => {
-    const ziele = [...(zielQ.data ?? [])];
-    const eigenes = bestaetigenFuer?.target;
-    if (eigenes && !ziele.some((z) => zielSchluessel(z) === zielSchluessel(eigenes))) {
-      ziele.unshift(eigenes);
-    }
-    return ziele;
-  })();
-  const bestaetigenZiel =
-    zielOptionen.find((z) => zielSchluessel(z) === gewaehlt) ?? bestaetigenFuer?.target ?? null;
-  const zielFrei = bestaetigenFuer
-    ? findTracker(liste, bestaetigenZiel, bestaetigenFuer.id) == null
-    : true;
-  // Ortungsgerät gibt es nur mit Ziel (sonst 422): ohne Einheit oder Fahrzeug weder vorgewählt
-  // noch wählbar.
-  const ortungsgeraetWaehlbar = bestaetigenFuer?.wants_tracking === true && bestaetigenZiel != null;
-  // „Nur Person orten“ gibt es nur mit gewählter Person, sonst entstünde ein Helfer ohne Ortung.
-  const konfliktAktionen = belegt
-    ? [
-        { schluessel: 'ersetzen', text: 'Ersetzen' },
-        ...(personFeld && gewaehltePerson != null
-          ? [{ schluessel: 'nur-person', text: 'Nur Person orten' }]
-          : []),
-      ]
-    : undefined;
-  const bestaetigenFehler =
-    istTrackerTaken(bestaetigen.error) || istZielGeaendert(bestaetigen.error)
-      ? null
-      : bestaetigen.error;
-
-  const sendeBestaetigung = async (
-    h: HelferAnzeige,
-    w: BestaetigenWerte,
-    aktion?: KonfliktAktion,
-  ) => {
-    const ziel = zielOptionen.find((z) => zielSchluessel(z) === w.ziel);
-    const body: HelferBestaetigungBody = {
-      ...(ziel && !gleichesZiel(ziel, h.target)
-        ? { target: { kind: ziel.kind, id: ziel.id } }
-        : {}),
-      // Bindet die Bestätigung an das Ziel, das der Dialog zeigt (LLH-2194): hat der Helfer es
-      // seither geändert, lehnt der Server mit 409 `target_changed` ab.
-      ...(h.target ? { expected_target: { kind: h.target.kind, id: h.target.id } } : {}),
-      is_tracker:
-        aktion === 'nur-person'
-          ? false
-          : h.wants_tracking && w.is_tracker && (ziel ?? h.target) != null,
-      // Ohne Personenfeld die bestehende Zuordnung mitschicken, sonst löste eine Änderung
-      // (z. B. des Ziels) eine aufgenommene Kraft still.
-      ...((personFeld ? w.person_id : h.person?.id) != null
-        ? { person_id: personFeld ? w.person_id : h.person?.id }
-        : {}),
-      ...(aktion === 'ersetzen' ? { replace: true } : {}),
-    };
-    try {
-      return await bestaetigen.mutateAsync({ h, body });
-    } catch (e) {
-      if (istTrackerTaken(e)) {
-        const halter = e.details.holder;
-        const name =
-          liste.find((x) => x.id === halter)?.display_name ??
-          findTracker(liste, h.target, h.id)?.display_name ??
-          'anderer Helfer';
-        setBelegt({ helferId: h.id, halterName: name });
-      }
-      if (istZielGeaendert(e)) {
-        // Neuen Stand zeigen; bestätigt wird erst, wenn die Leitung ihn gesehen hat. Ein
-        // Ortungsgerät-Konflikt galt dem alten Ziel.
-        setBelegt(null);
-        const abruf = await helferQ.refetch();
-        // Inzwischen geschlossen oder für einen anderen Helfer offen: nichts mehr setzen.
-        if (offenFuer.current !== h.id) throw e;
-        const helfer = abruf.isError ? [] : (abruf.data?.helpers ?? []);
-        const frisch = helfer.find((x) => x.id === h.id);
-        if (frisch) {
-          setBestaetigenFuer(frisch);
-          bestaetigenForm.setFieldsValue({
-            ziel: zielSchluessel(frisch.target),
-            ...(frisch.state === 'aktiv'
-              ? {}
-              : { is_tracker: findTracker(helfer, frisch.target, frisch.id) == null }),
-          });
-        }
-        setZielGeaendert({ helferId: h.id, vorher: h.target ?? null, geladen: frisch != null });
-      }
-      throw e;
-    }
   };
 
   const einladungsAdresse = neueEinladung?.code
@@ -530,27 +502,29 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         titel="Helfer"
         dataUpdatedAt={helferQ.dataUpdatedAt}
         aktion={
-          darf && (
-            <Button
-              type="primary"
-              icon={<IconPersonPlus />}
-              onClick={() => {
-                einladen.reset();
-                if (!invitation) {
-                  setEinladenOffen(true);
-                  return;
-                }
-                modal.confirm({
-                  title: NEUE_EINLADUNG_FRAGE,
-                  okText: 'Neue Einladung',
-                  cancelText: 'Abbrechen',
-                  onOk: () => setEinladenOffen(true),
-                });
-              }}
-            >
-              Helfer einladen
-            </Button>
-          )
+          spiegel
+            ? fuehrendeStelle && <Marke>{`entscheidet ${fuehrendeStelle}`}</Marke>
+            : darf && (
+                <Button
+                  type="primary"
+                  icon={<IconPersonPlus />}
+                  onClick={() => {
+                    einladen.reset();
+                    if (!invitation) {
+                      setEinladenOffen(true);
+                      return;
+                    }
+                    modal.confirm({
+                      title: NEUE_EINLADUNG_FRAGE,
+                      okText: 'Neue Einladung',
+                      cancelText: 'Abbrechen',
+                      onOk: () => setEinladenOffen(true),
+                    });
+                  }}
+                >
+                  Helfer einladen
+                </Button>
+              )
         }
       >
         <Stapel abstand="md">
@@ -559,27 +533,58 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
             fehlerTitel="Helfer nicht aktualisiert — letzter Stand"
             fehlerFallback="Aktualisieren fehlgeschlagen"
           />
-          <div data-lfh="helfer-einladung">
-            {invitation ? (
-              <Stapel richtung="zeile" abstand="md" ausrichten="mitte" umbruch>
-                <Textstufe>
-                  {'Einladung gültig bis '}
-                  <span style={monoStil('mono')}>{zeitKurz(invitation.expires_at, konv)}</span>
+          {!spiegel && (
+            <Stapel richtung="zeile" abstand="xl" ausrichten="mitte" umbruch>
+              <Stapel richtung="zeile" abstand="sm" ausrichten="mitte">
+                <Switch
+                  id={schalterId}
+                  checked={helferQ.data.enrollment_open}
+                  disabled={!darf}
+                  loading={selbstanmeldung.isPending}
+                  onChange={(an) => selbstanmeldung.mutate(an)}
+                />
+                <Textstufe als="label" htmlFor={schalterId}>
+                  Selbstanmeldung aus der App
                 </Textstufe>
-                {darf && (
-                  <Button
-                    loading={einladungWiderrufen.isPending}
-                    onClick={() => einladungWiderrufen.mutate(invitation.id)}
-                  >
-                    Einladung widerrufen
-                  </Button>
-                )}
               </Stapel>
-            ) : (
-              <Textstufe ton="gedaempft">Keine gültige Einladung</Textstufe>
-            )}
-            <SpeicherFehler fehler={einladungWiderrufen.error} titel="Nicht widerrufen" />
-          </div>
+              <div data-lfh="helfer-einladung">
+                {invitation ? (
+                  <Stapel richtung="zeile" abstand="md" ausrichten="mitte" umbruch>
+                    <Textstufe>
+                      {'Einladung gültig bis '}
+                      <span style={monoStil('mono')}>{zeitKurz(invitation.expires_at, konv)}</span>
+                    </Textstufe>
+                    {darf && (
+                      <Button
+                        loading={einladungWiderrufen.isPending}
+                        onClick={() => einladungWiderrufen.mutate(invitation.id)}
+                      >
+                        Einladung widerrufen
+                      </Button>
+                    )}
+                  </Stapel>
+                ) : (
+                  <Textstufe ton="gedaempft">Keine gültige Einladung</Textstufe>
+                )}
+              </div>
+            </Stapel>
+          )}
+          <SpeicherFehler fehler={selbstanmeldung.error} titel="Nicht umgeschaltet" />
+          <SpeicherFehler fehler={einladungWiderrufen.error} titel="Nicht widerrufen" />
+          <SpeicherFehler fehler={alleBestaetigen.error} titel="Nicht bestätigt" />
+          {/* Bis zum nächsten „Alle bestätigen“, solange einer der Nicht-Bestätigten wartet. */}
+          {nochNichtBestaetigt > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              title={
+                <span data-testid="helfer-nicht-bestaetigt">
+                  <span style={monoStil('mono')}>{nochNichtBestaetigt}</span>
+                  {' nicht bestätigt'}
+                </span>
+              }
+            />
+          )}
           {liste.length === 0 ? (
             <Textstufe ton="gedaempft">Noch kein Helfer angemeldet</Textstufe>
           ) : (
@@ -703,118 +708,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf }: Props) {
         )}
       </Modal>
 
-      <ErfassungsModal<BestaetigenWerte>
-        offen={bestaetigenFuer != null}
-        titel={
-          bestaetigenFuer ? `Helfer bestätigen — ${bestaetigenFuer.display_name}` : 'Bestätigen'
-        }
-        form={bestaetigenForm}
-        initialValues={{
-          ziel: zielSchluessel(bestaetigenFuer?.target),
-          is_tracker:
-            bestaetigenFuer?.wants_tracking === true &&
-            bestaetigenFuer.target != null &&
-            (bestaetigenFuer.state === 'aktiv' ? bestaetigenFuer.is_tracker : zielFrei),
-        }}
-        erfassenText="Bestätigen"
-        laeuft={bestaetigen.isPending}
-        nebenaktionen={konfliktAktionen}
-        speicherung={{
-          error: bestaetigenFehler,
-          isPending: bestaetigen.isPending,
-          reset: bestaetigen.reset,
-        }}
-        speicherFehlerTitel="Nicht bestätigt"
-        onErfassen={(w, aktion) => {
-          const h = bestaetigenFuer;
-          if (!h) return Promise.reject(new Error('Kein Helfer'));
-          return sendeBestaetigung(h, w, aktion as KonfliktAktion | undefined);
-        }}
-        onFertig={() => {
-          setBestaetigenFuer(null);
-          setBelegt(null);
-          setZielGeaendert(null);
-        }}
-        onAbbrechen={() => {
-          bestaetigen.reset();
-          setBestaetigenFuer(null);
-          setBelegt(null);
-          setZielGeaendert(null);
-        }}
-      >
-        {bestaetigenFuer && (
-          <Stapel abstand="sm">
-            <Feld label="Ziel" name="ziel">
-              <Select<string>
-                aria-label="Ziel"
-                options={zielOptionen.map((z) => ({
-                  value: zielSchluessel(z),
-                  label: zielText(z),
-                }))}
-                loading={zielQ.isPending}
-              />
-            </Feld>
-            <Feld
-              name="is_tracker"
-              valuePropName="checked"
-              abstand={personFeld ? undefined : 'ohne'}
-            >
-              <Checkbox disabled={!ortungsgeraetWaehlbar}>
-                {zielFrei
-                  ? 'Ortungsgerät: dieses Gerät meldet die Position des Ziels'
-                  : 'Ortungsgerät: ersetzt das bisherige Ortungsgerät des Ziels'}
-              </Checkbox>
-            </Feld>
-            {personFeld &&
-              (personalQ.data ? (
-                <Feld
-                  key={bestaetigenFuer.id}
-                  label="Person"
-                  name="person_id"
-                  abstand="ohne"
-                  initialValue={
-                    bestaetigenFuer.person?.id ??
-                    suggestPerson(bestaetigenFuer.display_name, personalQ.data) ??
-                    undefined
-                  }
-                  extra={
-                    bestaetigenFuer.person_requested
-                      ? 'Die Kraft möchte als Person geortet werden.'
-                      : undefined
-                  }
-                >
-                  <Select<number>
-                    allowClear
-                    placeholder="Ohne Person"
-                    options={personalQ.data.map((p) => ({ value: p.id, label: p.name }))}
-                  />
-                </Feld>
-              ) : (
-                <Textstufe ton="gedaempft">Kräfte werden geladen …</Textstufe>
-              ))}
-            {zielGeaendert && zielGeaendert.helferId === bestaetigenFuer.id && (
-              <Alert
-                type="warning"
-                showIcon
-                data-lfh="helfer-ziel-geaendert"
-                title={
-                  zielGeaendert.geladen
-                    ? `${bestaetigenFuer.display_name} hat das Ziel geändert: jetzt ${zielText(bestaetigenFuer.target)} (vorher ${zielText(zielGeaendert.vorher)}). Bitte prüfen und erneut bestätigen.`
-                    : `${bestaetigenFuer.display_name} hat das Ziel geändert, der neue Stand ließ sich nicht laden. Bitte den Dialog schließen und neu öffnen.`
-                }
-              />
-            )}
-            {belegt && belegt.helferId === bestaetigenFuer.id && (
-              <Alert
-                type="warning"
-                showIcon
-                data-lfh="helfer-belegt"
-                title={`${bestaetigenZiel?.name ?? 'Das Ziel'} hat schon ein Ortungsgerät (${belegt.halterName}). Ersetzen oder nur Person orten?`}
-              />
-            )}
-          </Stapel>
-        )}
-      </ErfassungsModal>
+      <HelferBestaetigenDialog
+        einsatzId={einsatzId}
+        helfer={bestaetigenFuer}
+        onSchliessen={() => setBestaetigenFuer(null)}
+      />
 
       <ErfassungsModal<VerlaengernWerte>
         offen={verlaengernFuer != null}

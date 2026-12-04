@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0402_benachrichtigung_speicher_kontingent.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0418_stille_grenzen_hinweise.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -76,6 +76,10 @@ wire_enum! {
         /// Bei der geplanten ablösenden Einheit tut sich etwas, oder ihre Planung entfällt
         /// (LLH-1131). Was, steckt im Bezug (`abloeser_*`), wie beim Status einer Nachforderung.
         AbloesungAbloeser => "abloesung_abloeser",
+        /// Ein Wechsel an einer UHS oder in der Pause ist laut Schichtplan fällig (LLH-2277):
+        /// einmal je Zeitpunkt (Bezug `schichtplan_wechsel`), nur wenn zu ihm kein Hinweis zu
+        /// einer Schicht derselben Minute besteht (`abloesung::schichtplan::hinweis`).
+        PlanWechselFaellig => "plan_wechsel_faellig",
         AuftragErteilt => "auftrag_erteilt",
         AuftragQuittiert => "auftrag_quittiert",
         AuftragErledigt => "auftrag_erledigt",
@@ -88,9 +92,15 @@ wire_enum! {
         /// Die letzte Rückmeldung einer Einheit ist älter als die Rückmeldefrist (LLH-1425):
         /// einmal je Überfälligkeit, vom Scheduler (`meldung::rueckmeldung`).
         RueckmeldungUeberfaellig => "rueckmeldung_ueberfaellig",
+        /// Die laufende Dienststrecke einer Einheit ist länger als der Höchstdienst des
+        /// Schichtplans (LLH-2277): einmal je Strecke, vom Scheduler (`zeitachse::einstufung`).
+        DienstZuLang => "dienst_zu_lang",
         LagebesprechungVorher => "lagebesprechung_vorher",
         LagebesprechungFaellig => "lagebesprechung_faellig",
         NachforderungStatus => "nachforderung_status",
+        /// Das erwartete Eintreffen einer Nachforderung ist verstrichen (LLH-2277): Auto-Frist am
+        /// Bezug `nachforderung`, an Ersteller und S4.
+        NachforderungUeberfaellig => "nachforderung_ueberfaellig",
         Gefahr => "gefahr",
         SichtungEins => "sichtung_eins",
         /// Eine Person ist als vermisst gemeldet oder auf vermisst gesetzt (LLH-1425).
@@ -100,6 +110,9 @@ wire_enum! {
         /// Die Dateien eines Einsatzes überschreiten die Hinweisgrenze (LLH-2188,
         /// `speicher::hinweis_pruefen`): an die Einsatzleitung, ohne Auslöser.
         SpeicherKontingent => "speicher_kontingent",
+        /// Eine Gerätekopplung läuft in 60 Minuten ab (LLH-2277, `geraet::vorwarnung`): an die
+        /// Einsatzleitung, einmal je Ablaufzeit. Helfer-Kopplungen haben ihren eigenen Weg.
+        KopplungLaeuftAb => "kopplung_laeuft_ab",
         /// Org-Art: erreicht den Aufgenommenen auch außerhalb eines Einsatzes.
         EinsatzAufnahme => "einsatz_aufnahme",
         /// Org-Art: erreicht Führungskräfte, die den neuen Einsatz lesen dürfen.
@@ -122,6 +135,9 @@ wire_enum! {
         AdapterGestoert => "adapter_gestoert",
         /// Org-Art (LLH-2026): eine gemeldete Anbindung läuft von selbst wieder (Entwarnung).
         AdapterWiederOk => "adapter_wieder_ok",
+        /// Org-Art (LLH-2277): ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen; an die
+        /// System-Admins seiner Org.
+        AufbewahrungOhneFrist => "aufbewahrung_ohne_frist",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -144,6 +160,7 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AbloesungVorwarnung
             | BenachrichtigungArt::AbloesungPlanung
             | BenachrichtigungArt::AbloesungAbloeser
+            | BenachrichtigungArt::PlanWechselFaellig
             | BenachrichtigungArt::AuftragErteilt
             | BenachrichtigungArt::AuftragQuittiert
             | BenachrichtigungArt::AuftragErledigt
@@ -152,21 +169,25 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::Lagebericht
             | BenachrichtigungArt::Meldung
             | BenachrichtigungArt::RueckmeldungUeberfaellig
+            | BenachrichtigungArt::DienstZuLang
             | BenachrichtigungArt::LagebesprechungVorher
             | BenachrichtigungArt::LagebesprechungFaellig
             | BenachrichtigungArt::NachforderungStatus
+            | BenachrichtigungArt::NachforderungUeberfaellig
             | BenachrichtigungArt::Gefahr
             | BenachrichtigungArt::SichtungEins
             | BenachrichtigungArt::WiederVerfuegbar
             | BenachrichtigungArt::ChatErwaehnung
             | BenachrichtigungArt::SpeicherKontingent
+            | BenachrichtigungArt::KopplungLaeuftAb
             | BenachrichtigungArt::EinsatzAufnahme
             | BenachrichtigungArt::EinsatzNeu
             | BenachrichtigungArt::FuehrungUebernommen
             | BenachrichtigungArt::FuehrungAngefragt
             | BenachrichtigungArt::AdapterEingriff
             | BenachrichtigungArt::AdapterGestoert
-            | BenachrichtigungArt::AdapterWiederOk => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::AdapterWiederOk
+            | BenachrichtigungArt::AufbewahrungOhneFrist => BenachrichtigungStufe::Hinweis,
         }
     }
 
@@ -181,6 +202,7 @@ impl BenachrichtigungArt {
                 | BenachrichtigungArt::AdapterEingriff
                 | BenachrichtigungArt::AdapterGestoert
                 | BenachrichtigungArt::AdapterWiederOk
+                | BenachrichtigungArt::AufbewahrungOhneFrist
         )
     }
 
@@ -257,7 +279,9 @@ wire_enum! {
         /// Eine Nachforderung (`nachforderung.id`) mit dem Status, in den sie gewechselt ist
         /// (`nachforderung_status`, LLH-1216). Der Status steckt im Bezug, weil die Zeile keinen
         /// Text trägt (design.md D1) und die Nachforderung beim Lesen schon weiter sein kann; so
-        /// nennt jeder Hinweis den Status seines Wechsels.
+        /// nennt jeder Hinweis den Status seines Wechsels. `angefordert` steht nur am Absetzen
+        /// (LLH-2277), nie an einem Wechsel zurück.
+        NachforderungAngefordert => "nachforderung_angefordert",
         NachforderungZugesagt => "nachforderung_zugesagt",
         NachforderungUnterwegs => "nachforderung_unterwegs",
         NachforderungEingetroffen => "nachforderung_eingetroffen",
@@ -270,6 +294,8 @@ wire_enum! {
         /// Disponiertes Fahrzeug (`einsatz_fahrzeug.id`).
         Fahrzeug => "fahrzeug",
         ChatNachricht => "chat_nachricht",
+        /// Eine Gerätekopplung (`geraet_kopplung.id`, LLH-2277): ihr Ablauf steht bevor.
+        GeraetKopplung => "geraet_kopplung",
         /// Ein Versuch eines Adapters (`adapter_versuch.id`), der eine Störungsmeldung ausgelöst
         /// hat (LLH-2026). Den Adapter selbst trägt `benachrichtigung.adapter_id`; die Kennung
         /// des Versuchs bleibt ohne FK, weil der Verlauf gekappt wird.
@@ -308,6 +334,7 @@ impl BenachrichtigungBezugTyp {
             | BenachrichtigungBezugTyp::SchichtplanWechsel => Some("abloesung"),
             BenachrichtigungBezugTyp::Lagebesprechung => Some("lagebesprechung"),
             BenachrichtigungBezugTyp::Nachforderung
+            | BenachrichtigungBezugTyp::NachforderungAngefordert
             | BenachrichtigungBezugTyp::NachforderungZugesagt
             | BenachrichtigungBezugTyp::NachforderungUnterwegs
             | BenachrichtigungBezugTyp::NachforderungEingetroffen
@@ -319,6 +346,9 @@ impl BenachrichtigungBezugTyp {
             BenachrichtigungBezugTyp::Einheit => Some("einheiten"),
             BenachrichtigungBezugTyp::Fahrzeug => Some("fahrzeuge"),
             BenachrichtigungBezugTyp::ChatNachricht => Some("chat"),
+            // Die Geräteliste steht unter den Einstellungen des Einsatzes, ohne eigenes Modul;
+            // gemeldet wird nur an die Einsatzleitung, die verlängern darf.
+            BenachrichtigungBezugTyp::GeraetKopplung => None,
             // Kein Einsatz, kein Modul: lesen darf, wer Admin der Org des Adapters ist.
             BenachrichtigungBezugTyp::Adapter => None,
         }
@@ -360,8 +390,9 @@ pub enum Adressat {
     Fuehrungskraefte,
     /// Die Mitglieder mit der Rolle Einsatzleitung (LLH-1491: Führung je Einsatz).
     Einsatzleitung,
-    /// Die aktiven System-Admins der Org eines Adapters (LLH-2026): nur sie können ihn ändern.
-    /// Gilt nur am Ort [`Ort::Adapter`].
+    /// Die aktiven System-Admins der Org (LLH-2026): am Ort [`Ort::Adapter`] die Org des
+    /// Adapters, nur sie können ihn ändern; am Einsatz die Org des Einsatzes, auch ohne
+    /// Mitgliedschaft (LLH-2277, Aufbewahrung ohne Frist).
     OrgAdmins,
 }
 

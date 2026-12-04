@@ -1,5 +1,5 @@
-import { Collapse, Typography } from 'antd';
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Typography } from 'antd';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { registrierAnzeige } from '../api/einsatzPerson';
 import type { Person } from '../api/types';
@@ -18,7 +18,14 @@ import { kontamination as KONTAMINATION, sichtung } from '../theme/statusFarben'
 import { sichtungsflaechen } from '../theme/tokens';
 import { SICHTUNGSBILD_REIHE, type SichtungsbildSchluessel } from './personenBilanz';
 import { rasterSchluessel } from './personenFilter';
-import { nameText, seitWert, SkTag, verbleibText, type PersonenBedienung } from './personenSpalten';
+import {
+  geschlechtAlter,
+  nameText,
+  seitWert,
+  SkTag,
+  verbleibText,
+  type PersonenBedienung,
+} from './personenSpalten';
 import PrioritaetMarke from './PrioritaetMarke';
 import ZeilenSichtung from './ZeilenSichtung';
 import { Status } from '../components/instrument/Status';
@@ -29,7 +36,7 @@ import { Status } from '../components/instrument/Status';
  * Achse, kein Umschalten derselben Liste zwischen Tabelle und Karten (`frontend/AGENTS.md`, „Kein
  * Nutzerschalter Tabelle ↔ Karte“).
  *
- * - Eine Spalte je Kategorie in der festen Folge des Sichtungsbilds, ALLE immer: eine stehende Folge
+ * - Eine Bahn je Kategorie in der festen Folge des Sichtungsbilds, ALLE immer: eine stehende Folge
  *   springt bei Live-Updates nicht. Der Kopf zeigt die BBK-Fläche (`sichtungsflaechen`, Kontrast
  *   gerechnet) mit Wort und Zahl; „unverletzt“ und „ohne Sichtung“ ohne Farbe.
  * - Innerhalb der Spalte die am längsten zurückliegende Sichtung oben (`seitWert`, wie das alte
@@ -39,8 +46,10 @@ import { Status } from '../components/instrument/Status';
  *   Schreibrecht nur Anzeige. Kein Klickziel im Klickziel.
  * - Die Zuflussschleuse hält Menge, Spalte (`gruppeVon`) und Folge, solange Zeiger oder Fokus im
  *   Board sind oder eine Nachsichtung offen ist (`halten`); Neue warten hinten in ihrer Spalte.
- * - Ab `lg` nebeneinander mit eigenem Bildlauf je Spalte; darunter untereinander und einklappbar,
- *   leere eingeklappt, auch eine, die erst später voll wird. Die Seite rollt nie seitlich.
+ * - Eine waagrechte Bahn je Kategorie (LLH-2420, B2, Variante A „Bahnen“, freigegeben 03.12.2026):
+ *   ab `md` der Kopf links, die Karten rechts mit fester Mindestbreite, die in der Bahn umbrechen;
+ *   unter `md` steht der Kopf über den Karten. Eine leere Bahn ist eine schmale Zeile. Dieselbe
+ *   Form an jeder Breite, kein Einklappen; die Seite rollt nie seitlich.
  */
 
 const personSchluessel = (p: Person) => p.id;
@@ -70,8 +79,9 @@ export default function Sichtungsboard({
   halten = false,
   leerText,
 }: SichtungsboardProps) {
-  const { token } = useRollen();
-  const nebeneinander = useViewport().abBreite('lg');
+  const { token, rollen } = useRollen();
+  // Kopf links neben den Karten ab `md`, darunter über ihnen (LLH-2420).
+  const nebeneinander = useViewport().abBreite('md');
   const wurzel = useRef<HTMLDivElement | null>(null);
   const sortiert = useMemo(
     () =>
@@ -98,17 +108,18 @@ export default function Sichtungsboard({
   const je = new Map<string, Person[]>(SICHTUNGSBILD_REIHE.map((k) => [k, []]));
   for (const p of gezeigt) je.get(spalteVon(p))?.push(p);
 
-  // Am schmalen Schirm: belegte Spalten offen, leere zu, solange niemand umklappt. Gemerkt wird
-  // nur die Abweichung, damit eine Spalte, die später voll wird, von selbst aufgeht.
-  const [abweichend, setAbweichend] = useState<ReadonlySet<SichtungsbildSchluessel>>(new Set());
-  const offen = SICHTUNGSBILD_REIHE.filter((k) => je.get(k)!.length > 0 !== abweichend.has(k));
-  const klappen = (keys: string | string[]) => {
-    const auf = new Set(Array.isArray(keys) ? keys : [keys]);
-    setAbweichend(new Set(SICHTUNGSBILD_REIHE.filter((k) => auf.has(k) !== je.get(k)!.length > 0)));
-  };
-
   const karten = (k: SichtungsbildSchluessel) => (
-    <Stapel abstand="xs">
+    <div
+      style={{
+        display: 'grid',
+        // Feste Mindestbreite statt Spaltenanteil (LLH-2420, B2): Kennung und Name stehen ganz,
+        // die Karten brechen in der Bahn um — am Fükw vier, am Tablet drei, am Handy eine.
+        gridTemplateColumns: `repeat(auto-fill, minmax(min(${KARTE_MINDESTBREITE}px, 100%), 1fr))`,
+        gap: token.marginXS,
+        padding: token.paddingXS,
+        minWidth: 0,
+      }}
+    >
       {je.get(k)!.map((p) => (
         <BoardKarte
           key={p.id}
@@ -118,7 +129,7 @@ export default function Sichtungsboard({
           bedienung={bedienung}
         />
       ))}
-    </Stapel>
+    </div>
   );
 
   return (
@@ -132,88 +143,74 @@ export default function Sichtungsboard({
         data-testid="sichtungsboard"
         aria-label="Betroffene nach Sichtungskategorie"
         role="region"
-        style={
-          nebeneinander
-            ? {
-                display: 'grid',
-                // Leere Spalten schmal, damit die belegten Platz für Namen haben; nie breiter als die
-                // Seite.
-                gridTemplateColumns: SICHTUNGSBILD_REIHE.map((k) =>
-                  je.get(k)!.length > 0 ? 'minmax(0, 1fr)' : 'minmax(0, 0.45fr)',
-                ).join(' '),
-                gap: token.marginXS,
-                alignItems: 'start',
-              }
-            : { display: 'flex', flexDirection: 'column', gap: token.marginXS }
-        }
+        style={{ display: 'flex', flexDirection: 'column', gap: token.marginXS }}
       >
-        {nebeneinander ? (
-          SICHTUNGSBILD_REIHE.map((k) => (
+        {SICHTUNGSBILD_REIHE.map((k) => {
+          const zahl = je.get(k)!.length;
+          const nebenKopf = nebeneinander && zahl > 0;
+          return (
             <section
               key={k}
               data-testid="board-spalte"
               data-sichtung={k}
-              aria-label={`${wort(k)}, ${je.get(k)!.length}`}
-              style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: token.marginXS }}
+              aria-label={`${wort(k)}, ${zahl}`}
+              style={{
+                display: 'grid',
+                // Die Bahn: Kopf links, Karten rechts; unter `md` und leer steht der Kopf allein
+                // über der ganzen Breite (eine schmale Zeile).
+                gridTemplateColumns: nebenKopf
+                  ? `${BAHNKOPF_BREITE}px minmax(0, 1fr)`
+                  : 'minmax(0, 1fr)',
+                background: rollen.flaeche,
+                border: `1px solid ${rollen.linie}`,
+                minWidth: 0,
+              }}
             >
-              <SpaltenKopf k={k} zahl={je.get(k)!.length} />
-              <div style={{ maxHeight: '70vh', overflowY: 'auto', minWidth: 0 }}>{karten(k)}</div>
+              <BahnKopf k={k} zahl={zahl} hoch={nebenKopf} />
+              {zahl > 0 && karten(k)}
             </section>
-          ))
-        ) : (
-          <Collapse
-            activeKey={offen}
-            onChange={klappen}
-            items={SICHTUNGSBILD_REIHE.map((k) => ({
-              key: k,
-              // Eingeklappte Spalten bleiben im DOM: die Folge aller Kategorien steht auch am Handy.
-              forceRender: true,
-              label: <SpaltenKopf k={k} zahl={je.get(k)!.length} inline />,
-              children: (
-                <section data-testid="board-spalte" data-sichtung={k} aria-label={wort(k)}>
-                  {karten(k)}
-                </section>
-              ),
-            }))}
-          />
-        )}
+          );
+        })}
       </div>
     </>
   );
 }
 
-/** Kopf einer Spalte: BBK-Fläche mit Wort und Zahl (zweiter Kanal). */
-function SpaltenKopf({
-  k,
-  zahl,
-  inline = false,
-}: {
-  k: SichtungsbildSchluessel;
-  zahl: number;
-  inline?: boolean;
-}) {
+/** Mindestbreite einer Karte: Kennung, Sichtungsmarke und Name stehen ungekürzt (LLH-2420). */
+const KARTE_MINDESTBREITE = 232;
+/** Breite des Bahnkopfs links neben den Karten. */
+const BAHNKOPF_BREITE = 140;
+
+/**
+ * Kopf einer Bahn: BBK-Fläche mit Wort und Zahl (zweiter Kanal). `hoch` steht er links neben den
+ * Karten (Kürzel, Wort, große Zahl), sonst als eine Zeile über der Breite (leer, unter `md`).
+ */
+function BahnKopf({ k, zahl, hoch }: { k: SichtungsbildSchluessel; zahl: number; hoch: boolean }) {
   const { token, rollen } = useRollen();
   const farbe = k === 'ohne' ? null : sichtung[k].farbe;
   const flaeche = farbe ? sichtungsflaechen[farbe] : null;
+  // Leere Bahnen tragen die Farbe nur als Kante: eine volle Fläche für „0“ zöge den Blick dorthin,
+  // wo nichts ist.
+  const leer = zahl === 0;
   const stil: CSSProperties = {
     margin: 0,
     display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: token.marginXS,
-    paddingInline: token.paddingXS,
-    paddingBlock: token.paddingXXS,
-    background: flaeche?.flaeche ?? rollen.flaeche3,
-    color: flaeche?.schrift ?? rollen.text,
-    border: `1px solid ${token.colorText}`,
+    flexDirection: hoch ? 'column' : 'row',
+    alignItems: hoch ? 'flex-start' : 'center',
+    justifyContent: hoch ? 'flex-start' : 'space-between',
+    gap: hoch ? token.marginXXS : token.marginXS,
+    padding: `${token.paddingXS}px ${token.paddingSM}px`,
+    background: leer ? rollen.flaeche : (flaeche?.flaeche ?? rollen.flaeche3),
+    color: leer ? rollen.gedaempft : (flaeche?.schrift ?? rollen.text),
+    boxShadow: leer && flaeche ? `inset 4px 0 0 ${flaeche.flaeche}` : undefined,
     fontSize: token.fontSize,
     fontWeight: 600,
-    width: inline ? '100%' : undefined,
+    minWidth: 0,
   };
   return (
     <h2 style={stil}>
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{wort(k)}</span>
-      <span data-testid="board-zahl" style={monoStil('monoGross', 500)}>
+      <span data-testid="board-zahl" style={monoStil(hoch ? 'datenwertKlein' : 'mono', 500)}>
         {zahl}
       </span>
     </h2>
@@ -246,20 +243,21 @@ function BoardKarte({
   const zeit = p.aktuelle_sichtung_at
     ? `gesichtet ${vorText(p.aktuelle_sichtung_at, jetzt)}`
     : `erfasst ${vorText(p.erfasst_at, jetzt)}`;
+  const ga = geschlechtAlter(p);
   return (
     <article
       data-testid="board-karte"
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: token.marginXXS,
-        padding: token.paddingXS,
-        background: rollen.paneel,
+        // Die Sichtungsmarke schwebt oben rechts, die Zeile der Kennung hält ihre Höhe: der Name
+        // darunter hat die ganze Breite der Karte (LLH-2420, B2; vorher „Mu…“ neben der Marke).
+        display: 'flow-root',
+        padding: `${token.paddingXS}px ${token.paddingSM}px`,
+        background: rollen.flaeche2,
         border: `1px solid ${rollen.linie}`,
         minWidth: 0,
       }}
     >
-      <Stapel richtung="zeile" abstand="xs" ausrichten="start">
+      <span style={{ float: 'right', marginInlineStart: token.marginXS }}>
         {sichtungBedienbar ? (
           <ZeilenSichtung
             p={p}
@@ -270,32 +268,45 @@ function BoardKarte({
         ) : (
           <SkTag p={p} />
         )}
-        {/* Das Bedienziel der Karte: Kennung und Name führen zur Detailseite. */}
-        <Link
-          to={personDetailPfad(einsatzId, p.id)}
+      </span>
+      {/* Das Bedienziel der Karte: Kennung und Name führen zur Detailseite. */}
+      <Link to={personDetailPfad(einsatzId, p.id)} style={{ display: 'block', color: rollen.text }}>
+        <span
           style={{
-            flex: '1 1 auto',
-            minWidth: 0,
-            minHeight: token.controlHeight,
             display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            color: rollen.text,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: token.marginXS,
+            minHeight: token.controlHeight,
           }}
         >
-          <Stapel als="span" richtung="zeile" umbruch abstand="xs">
-            <span style={monoStil(token.fontSize, 500)}>{kennung}</span>
-            {p.pat_nummer && (
-              <span style={{ ...monoStil(token.fontSizeSM), color: rollen.text2 }}>
-                PAT {p.pat_nummer}
-              </span>
-            )}
-          </Stapel>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {name ?? 'unbekannt'}
+          <span style={{ ...monoStil(token.fontSize, 500), color: rollen.bedienText }}>
+            {kennung}
           </span>
-        </Link>
-      </Stapel>
+          {p.pat_nummer && (
+            <span style={{ ...monoStil(token.fontSizeSM), color: rollen.text2 }}>
+              PAT {p.pat_nummer}
+            </span>
+          )}
+        </span>
+        <span style={{ display: 'block', clear: 'right', fontWeight: 600 }}>
+          {name ?? 'unbekannt'}
+          {ga && (
+            <span style={{ fontWeight: 400, fontSize: token.fontSizeSM, color: rollen.gedaempft }}>
+              {' '}
+              {ga}
+            </span>
+          )}
+        </span>
+      </Link>
+      {p.zustand && (
+        <Typography.Text
+          ellipsis={{ tooltip: p.zustand }}
+          style={{ display: 'block', color: rollen.text2 }}
+        >
+          {p.zustand}
+        </Typography.Text>
+      )}
       <MetaZeile>
         <MetaZeile.Teil>{zeit}</MetaZeile.Teil>
         {aufenthalt && <MetaZeile.Teil>{aufenthalt}</MetaZeile.Teil>}
