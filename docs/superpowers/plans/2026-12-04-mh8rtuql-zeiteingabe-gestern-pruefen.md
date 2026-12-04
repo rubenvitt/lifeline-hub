@@ -214,10 +214,10 @@ it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt „liegt in 
 
 ### Task 5: Abschluss
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün (ein Aufruf).
-- [ ] **Step 2:** e2e-Spec `frontend/e2e/zeiteingabe-tippen.spec.ts` gelesen: tippt sie eine Zeit
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün (ein Aufruf).
+- [x] **Step 2:** e2e-Spec `frontend/e2e/zeiteingabe-tippen.spec.ts` gelesen: tippt sie eine Zeit
   im Fenster, Erwartung nachziehen.
-- [ ] **Step 3:** Bilder der Änderung (ETB-Fußzeile, Feld „Eingang“ einer Meldung,
+- [x] **Step 3:** Bilder der Änderung (ETB-Fußzeile, Feld „Eingang“ einer Meldung,
   Kräfte-Zeitachse), vorher und nachher.
-- [ ] **Step 4:** PR gegen `alpha`, Zunder auf `review`, Folgeaufgaben anlegen (Rückfrage in den
+- [x] **Step 4:** PR gegen `alpha`, Zunder auf `review`, Folgeaufgaben anlegen (Rückfrage in den
   übrigen Formularen; Spiegelfall Fristfeld).
