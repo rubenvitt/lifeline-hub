@@ -78,14 +78,15 @@ const wetterOk = (over: Partial<WetterAnzeige> = {}): WetterAnzeige => ({
     daten: {
       station: 'BREMEN',
       entfernung_m: 4200,
-      stunden: Array.from({ length: 25 }, (_, i) => ({
+      // 28 Einträge wie das Backend (27 h): acht volle Blöcke auch nach einem Stundenwechsel.
+      stunden: Array.from({ length: 28 }, (_, i) => ({
         zeitpunkt: new Date(
           Math.floor(Date.now() / 3_600_000) * 3_600_000 + i * 3_600_000,
         ).toISOString(),
         temperatur_c: 18.6,
         niederschlag_mm: 0,
-        // Die erste Stunde ohne Wahrscheinlichkeit: fehlend, nicht 0.
-        ...(i === 0 ? {} : { niederschlag_wahrscheinlichkeit: 20 }),
+        // Eine Stunde des ersten Blocks ohne Wahrscheinlichkeit: fehlend, nicht 0.
+        ...(i === 1 ? {} : { niederschlag_wahrscheinlichkeit: 20 }),
         wind_kmh: 11.1,
         boeen_kmh: 18.5,
         windrichtung_grad: 192,
@@ -457,7 +458,7 @@ describe('WetterPegelPage (LFH-633)', () => {
       // Stand unbekannt ist kein fehlender Einsatzort: kein Seitenhinweis (LLH-1752).
       expect(document.querySelectorAll('[data-lfh="wetter-kein-ort"]')).toHaveLength(0);
       expect(document.querySelectorAll('[data-lfh="wetter-warnung"]')).toHaveLength(0);
-      expect(document.querySelectorAll('[data-lfh="wetter-stunde"]')).toHaveLength(0);
+      expect(document.querySelectorAll('[data-lfh="wetter-block"]')).toHaveLength(0);
       expect(screen.getByText('6,84')).toBeInTheDocument();
     });
 
@@ -504,24 +505,29 @@ describe('WetterPegelPage (LFH-633)', () => {
       );
       expect(paneel).not.toHaveTextContent('15,3');
       expect(screen.getByText('Sturmböen')).toBeInTheDocument();
-      expect(document.querySelectorAll('[data-lfh="wetter-stunde"]')).toHaveLength(8);
+      expect(document.querySelectorAll('[data-lfh="wetter-block"]')).toHaveLength(8);
       expect(screen.getByText('6,84')).toBeInTheDocument();
     });
   });
 
   describe('Vorhersage', () => {
-    it('acht 3-h-Zeilen, Station mit Entfernung, Quellenvermerk; fehlender Wert ist ein Strich', async () => {
+    it('acht Blöcke zu drei Stunden als Tabelle, die Station im Kopf; fehlender Wert ist ein Strich', async () => {
       antworten();
       renderPage();
-      const liste = await screen.findByRole('list', { name: 'Vorhersage je drei Stunden' });
-      const zeilen = within(liste).getAllByRole('listitem');
+      const tabelle = await screen.findByRole('table', { name: 'Vorhersage je drei Stunden' });
+      const zeilen = Array.from(tabelle.querySelectorAll<HTMLElement>('[data-lfh="wetter-block"]'));
       expect(zeilen).toHaveLength(8);
-      expect(zeilen[0]).toHaveTextContent('0,0 mm · —');
-      expect(zeilen[1]).toHaveTextContent('0,0 mm · 20 %');
-      expect(zeilen[1]).toHaveTextContent('18,6 °C');
-      expect(zeilen[1]).toHaveTextContent('S 11 km/h · Böen 19 km/h');
-      expect(screen.getByText(/Station Bremen, 4,2 km/)).toBeInTheDocument();
-      expect(screen.getAllByText(/Datenbasis: Deutscher Wetterdienst/).length).toBe(3);
+      const zellen = (z: HTMLElement) =>
+        Array.from(z.children)
+          .slice(1, 6)
+          .map((c) => c.textContent?.replace(/\s+/g, ' ').trim());
+      // Regen und Wahrscheinlichkeit aus den drei Stunden NACH dem Blockbeginn, Summe in 3 h.
+      expect(zellen(zeilen[0])).toEqual(['18,6', '0,0', '—', 'S 11', '19']);
+      expect(zellen(zeilen[1])).toEqual(['18,6', '0,0', '20', 'S 11', '19']);
+      const paneel = tabelle.closest('[data-lfh="paneel"]') as HTMLElement;
+      expect(paneel).toHaveTextContent(/Station Bremen, 4,2 km · Stand/);
+      // Kein Quellenjargon mehr im Paneel (W4).
+      expect(screen.queryByText(/MOSMIX/)).toBeNull();
     });
   });
 });

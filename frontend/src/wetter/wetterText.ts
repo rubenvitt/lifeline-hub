@@ -55,16 +55,6 @@ export function temperaturText(c: number | null | undefined): string {
   return da(c) ? `${zahl(EINE_STELLE, c)} °C` : FEHLT;
 }
 
-/** „0,0 mm · 20 %" — Menge und Wahrscheinlichkeit, jede für sich fehlend markiert. */
-export function niederschlagText(
-  mm: number | null | undefined,
-  prozent: number | null | undefined,
-): string {
-  const menge = da(mm) ? `${zahl(EINE_STELLE, mm)} mm` : FEHLT;
-  const p = da(prozent) ? `${GANZ.format(prozent)} %` : FEHLT;
-  return `${menge} · ${p}`;
-}
-
 /**
  * „aus S 11 km/h · Böen 19 km/h" — Richtung als Wort, kein Pfeil. „aus —" bleibt als fehlend
  * lesbar; ein nackter Strich vor der Zahl läse sich wie ein Minus.

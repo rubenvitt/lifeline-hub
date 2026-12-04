@@ -177,16 +177,16 @@ Darunter der Satz: „Marke: ein Stundenwert der Vorhersage erreicht ein Warnkri
 Wetterdienstes. Das ist keine amtliche Warnung.“ (nur in der breiten Fassung als Spalte
 „Warnkriterium“, der Satz in beiden).
 
-- [ ] **Schritt 1 (Tests):** Spaltenköpfe und Zeilenköpfe über Rollen (`columnheader`,
+- [x] **Schritt 1 (Tests):** Spaltenköpfe und Zeilenköpfe über Rollen (`columnheader`,
   `rowheader`); Zellen einer Zeile („13,6“, „1,2“, „60“, „SW 18“, „34“); Strich bei `null`;
   Tageszeilen „Heute …“ und „Morgen …“ an der richtigen Stelle, Block „22–01“ unter „Heute“;
   Marke mit Wort in der Zeile; Balkenbreite 50 % bei 20 mm, gedeckelt 100 % bei 60 mm, kein Balken
   bei `null`; Fußzeile mit Summe und stärkster Böe, „18 h“ bei sechs Blöcken, Strich bei `null`;
   schmal: sechs Spaltenköpfe, Marken in Folgezeile; der Abgrenzungssatz steht da.
-- [ ] **Schritt 2:** Baustein schreiben; `VorhersagePaneel` nutzt `vorhersageBloecke`,
+- [x] **Schritt 2:** Baustein schreiben; `VorhersagePaneel` nutzt `vorhersageBloecke`,
   `vorhersageSumme`, `useViewport().istSchmal`; Meta `standMeta(stand, mitInhalt ? station : null)`;
   `fuss` entfällt. Tests grün.
-- [ ] **Schritt 3:** Commit `feat(wetter): Vorhersage als Tabelle mit Balken und Warnkriterien`.
+- [x] **Schritt 3:** Commit `feat(wetter): Vorhersage als Tabelle mit Balken und Warnkriterien`.
 
 ### Task 5: Warnungen, aktuelle Bedingungen, Reihenfolge, Quellenzeile
 

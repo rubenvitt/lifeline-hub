@@ -4,7 +4,6 @@ import {
   druckText,
   entfernungText,
   ergaenztVon,
-  niederschlagText,
   prozentText,
   sichtText,
   stationText,
@@ -54,12 +53,6 @@ describe('Messwerte — ein fehlender Wert ist ein Strich, nie 0', () => {
     expect(temperaturText(18.6)).toBe('18,6 °C');
     expect(temperaturText(-2)).toBe('−2,0 °C');
     expect(temperaturText(undefined)).toBe('—');
-  });
-
-  it('Niederschlag mit Wahrscheinlichkeit', () => {
-    expect(niederschlagText(0, 20)).toBe('0,0 mm · 20 %');
-    expect(niederschlagText(1.25, undefined)).toBe('1,3 mm · —');
-    expect(niederschlagText(undefined, undefined)).toBe('— · —');
   });
 
   it('Wind mit Richtung und Böen', () => {

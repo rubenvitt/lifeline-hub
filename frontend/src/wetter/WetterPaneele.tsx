@@ -31,17 +31,17 @@ import {
   Status,
   Textstufe,
   tonVonRolle,
-  monoStil,
   schriftStil,
   useRollen,
   type PaneelDatenzustand,
 } from '../components/instrument';
-import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { useViewport } from '../components/useViewport';
 import { dwdWarnstufe } from '../theme/statusFarben';
+import VorhersageTabelle from './VorhersageTabelle';
+import { vorhersageBloecke, vorhersageSumme } from './vorhersageBloecke';
 import {
   STAND_UNBEKANNT,
   VERALTET,
-  dreiStundenTakt,
   himmelsrichtung,
   messStand,
   teileWarnungen,
@@ -52,7 +52,6 @@ import { wetterSymbolIcon } from './wetterSymbol';
 import {
   druckText,
   ergaenztVon,
-  niederschlagText,
   prozentText,
   sichtText,
   stationText,
@@ -60,7 +59,6 @@ import {
   titelSchreibung,
   warnZeitraum,
   wetterSymbolWort,
-  windText,
   zahlText,
 } from './wetterText';
 
@@ -368,22 +366,18 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
 }
 
 export function VorhersagePaneel({ zustand, wetter, jetzt, konv, onNeuladen }: TeilProps) {
-  const { token, rollen } = useRollen();
+  const { token } = useRollen();
+  const { istSchmal } = useViewport();
   const teil = wetter?.vorhersage;
   const stand = teil ? teilStand(teil, 'vorhersage', jetzt, konv) : null;
   const daten = teil?.zustand === 'ok' ? teil.daten : null;
-  const stunden = daten ? dreiStundenTakt(daten.stunden, jetzt) : [];
+  const bloecke = daten ? vorhersageBloecke(daten.stunden, jetzt) : [];
   const mitInhalt = stand && (stand.art === 'aktuell' || stand.art === 'veraltet');
   const station = daten ? stationText(daten.station, daten.entfernung_m) : null;
   return (
     <Paneel
       titel="Vorhersage 24 h"
-      meta={stand ? standMeta(stand) : undefined}
-      fuss={
-        <Textstufe stufe="textKlein" ton="gedaempft">
-          {[station, 'MOSMIX', QUELLENVERMERK].filter(Boolean).join(' · ')}
-        </Textstufe>
-      }
+      meta={stand ? standMeta(stand, mitInhalt ? station : null) : undefined}
     >
       <PaneelZustand
         zustand={zustand}
@@ -396,57 +390,20 @@ export function VorhersagePaneel({ zustand, wetter, jetzt, konv, onNeuladen }: T
         {/* Den Weg zu den Einsatzdaten trägt das Warnpaneel, nicht zwei gleichnamige Knöpfe. */}
         {stand && <StandHinweis stand={stand} />}
         {mitInhalt &&
-          (stunden.length === 0 ? (
+          (bloecke.length === 0 ? (
             <div style={{ paddingBlock: token.paddingSM, paddingInline: token.padding }}>
               <Textstufe stufe="textKlein">
                 Keine Vorhersagewerte für die nächsten 24 Stunden.
               </Textstufe>
             </div>
           ) : (
-            <>
-              <Augenbraue
-                als="div"
-                style={{ paddingInline: token.padding, paddingBlockStart: token.paddingSM }}
-              >
-                Zeit · Temperatur · Niederschlag, Wahrscheinlichkeit · Wind, Böen
-              </Augenbraue>
-              <ul
-                aria-label="Vorhersage je drei Stunden"
-                style={{ listStyle: 'none', margin: 0, padding: 0 }}
-              >
-                {stunden.map((s) => (
-                  <li
-                    key={s.zeitpunkt}
-                    data-lfh="wetter-stunde"
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      columnGap: token.marginSM,
-                      rowGap: 2,
-                      paddingBlock: token.paddingXS,
-                      paddingInline: token.padding,
-                      borderBlockEnd: `1px solid ${rollen.flaeche3}`,
-                      ...monoStil('monoKlein'),
-                      color: rollen.text2,
-                    }}
-                  >
-                    <time dateTime={s.zeitpunkt} style={{ color: rollen.text, minWidth: 40 }}>
-                      {zeitKurz(s.zeitpunkt, konv)}
-                    </time>
-                    <span style={{ minWidth: 64 }}>{temperaturText(s.temperatur_c)}</span>
-                    <span style={{ minWidth: 96 }}>
-                      {niederschlagText(s.niederschlag_mm, s.niederschlag_wahrscheinlichkeit)}
-                    </span>
-                    {/* „aus S 11 km/h · Böen 19 km/h“ trägt Wörter: Textschrift (ADR-0094). */}
-                    <span
-                      style={{ ...schriftStil('textKlein'), fontVariantNumeric: 'tabular-nums' }}
-                    >
-                      {windText(s.wind_kmh, s.boeen_kmh, s.windrichtung_grad)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <VorhersageTabelle
+              bloecke={bloecke}
+              summe={vorhersageSumme(bloecke)}
+              jetzt={jetzt}
+              konv={konv}
+              schmal={istSchmal}
+            />
           ))}
       </PaneelZustand>
     </Paneel>
