@@ -117,6 +117,15 @@ final class EinrichtungTests: XCTestCase {
         XCTAssertFalse(a.phase.ortet)
     }
 
+    func testDerEinsatzQrVorDemEinrichtenFuehrtZumAnmeldenUndRichtetNichtEin() {
+        var a = Anmeldung()
+        a.verarbeite(.gescannt(einsatzQr))
+        XCTAssertEqual(a.phase, .anmelden(einsatzQr))
+        XCTAssertFalse(a.eingerichtet)
+        a.verarbeite(.abgemeldet)
+        XCTAssertEqual(a.phase, .einrichten)
+    }
+
     func testDerEinsatzQrBeiDerErsteinrichtungRichtetNichtEin() {
         var a = Anmeldung()
         a.verarbeite(.eingerichtet(.geteilt))

@@ -834,9 +834,8 @@ class HelferModell(
     }
 
     private fun uebernimm(ziel: HelferZiel) {
-        // Ein Deeplink vor dem Einrichten: wie ein Einsatz-QR auf der Seite „Heimat“ (Kern: Einrichten
-        // nimmt nur „eingerichtet“); die Nutzung bleibt ungespeichert, das Ende führt zum Willkommen.
-        if (phase == Phase.Einrichten) ereignis(Ereignis.Eingerichtet(nutzung))
+        // Auch vor dem Einrichten (Kern); ohne Heimat führt das Ende dann zurück zum Willkommen. Im
+        // Blatt und auf der Seite „Profil“ ändert ein Scan nichts.
         ereignis(Ereignis.Gescannt(ziel))
         if (phase !is Phase.Anmelden) return
         einladung = ziel

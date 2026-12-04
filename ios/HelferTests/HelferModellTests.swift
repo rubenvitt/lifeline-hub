@@ -35,9 +35,18 @@ final class HelferModellTests: XCTestCase {
         let modell = HelferModell(umgebung: .test)
         XCTAssertEqual(modell.phase, .einrichten)
         XCTAssertNil(modell.heimat)
-        XCTAssertFalse(modell.gescannt("https://elw.local:8443/helfer#ab12cd34"))
-        XCTAssertEqual(modell.phase, .einrichten, "erst einrichten, dann der Einsatz-QR")
-        XCTAssertNotNil(modell.meldung)
+    }
+
+    /// Spontanhelfer: der Einsatz-QR (Kamera-App, Deeplink) geht auch vor dem Einrichten; ohne
+    /// Heimat führt Abbrechen zurück zum Willkommen.
+    func testEinEinsatzQRVorDemEinrichtenFuehrtZumAnmelden() {
+        let modell = HelferModell(umgebung: .test)
+        XCTAssertTrue(modell.gescannt("https://elw.local:8443/helfer#ab12cd34"))
+        XCTAssertEqual(modell.phase, .anmelden(einladung))
+        XCTAssertNil(modell.meldung)
+        XCTAssertNil(modell.heimat)
+        modell.abbrechen()
+        XCTAssertEqual(modell.phase, .einrichten)
     }
 
     func testEinEinsatzQRAufDerHeimatFuehrtZumAnmeldenOhneHeimat() async {

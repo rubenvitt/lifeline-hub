@@ -210,9 +210,11 @@ public struct Anmeldung: Equatable, Sendable {
         case (.weiter, .beendet):
             return zuhause
         // Ein neuer Scan gilt nur ohne Kopplung; während einer Anmeldung fragt die App erst, ob
-        // die alte beendet werden soll, und meldet dann `abgemeldet`.
-        case (.gescannt(let ziel), .zuhause), (.gescannt(let ziel), .heimatWaehlen),
-            (.gescannt(let ziel), .anmelden), (.gescannt(let ziel), .beendet):
+        // die alte beendet werden soll, und meldet dann `abgemeldet`. Der Einsatz-QR geht auch vor
+        // dem Einrichten (Spontanhelfer); ohne Heimat führt das Ende dann zurück zum Willkommen.
+        case (.gescannt(let ziel), .einrichten), (.gescannt(let ziel), .zuhause),
+            (.gescannt(let ziel), .heimatWaehlen), (.gescannt(let ziel), .anmelden),
+            (.gescannt(let ziel), .beendet):
             return .anmelden(ziel)
         case (.eingeloest, .anmelden), (.eingeloest, .dabei):
             return .unbestaetigt

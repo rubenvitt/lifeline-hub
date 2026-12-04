@@ -142,6 +142,16 @@ class EinrichtungTest {
     }
 
     @Test
+    fun `der Einsatz-QR vor dem Einrichten fuehrt zum Anmelden und richtet nicht ein`() {
+        val a = Anmeldung()
+        a.verarbeite(Ereignis.Gescannt(einsatzQr))
+        assertEquals(Phase.Anmelden(einsatzQr), a.phase)
+        assertFalse(a.eingerichtet)
+        a.verarbeite(Ereignis.Abgemeldet)
+        assertEquals(Phase.Einrichten, a.phase)
+    }
+
+    @Test
     fun `der Einsatz-QR bei der Ersteinrichtung richtet nicht ein`() {
         val a = Anmeldung()
         a.verarbeite(Ereignis.Eingerichtet(Nutzung.GETEILT))

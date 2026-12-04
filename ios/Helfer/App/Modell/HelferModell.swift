@@ -687,7 +687,8 @@ final class HelferModell {
     // MARK: Einladung lesen
 
     /// QR-Inhalt, Deeplink oder eingegebener Link; `false`, wenn es keine Helfer-Einladung ist
-    /// oder die Phase keinen Scan annimmt.
+    /// oder die Phase keinen Scan annimmt. Der Einsatz-QR geht auch vor dem Einrichten (Kern); im
+    /// Blatt „Ich bin dabei“ und auf „Wer bist du?“ ändert er nichts.
     @discardableResult
     func gescannt(_ text: String) -> Bool {
         guard let ziel = deuteHelferLink(text) else {
@@ -699,10 +700,7 @@ final class HelferModell {
             return true
         }
         anmeldung.verarbeite(.gescannt(ziel))
-        guard phase == .anmelden(ziel) else {
-            meldung = Anzeige.einrichtenZuerst
-            return false
-        }
+        guard phase == .anmelden(ziel) else { return false }
         uebernimm(ziel)
         return true
     }

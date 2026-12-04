@@ -202,6 +202,11 @@ class Anmeldung(phase: Phase = Phase.Einrichten, eingerichtet: Boolean = phase !
         if (phase == Phase.Ruht(Ruhegrund.KEINE_ROLLE) && (vorher != phase || ohneOrtung)) rolleBeimRuhen = rolle
     }
 
+    /** Phasen ohne Kopplung, in denen ein Einsatz-QR zum Anmelden führt (nicht im Blatt und im Profil). */
+    private val Phase.nimmtScan: Boolean
+        get() = this is Phase.Einrichten || this is Phase.Zuhause || this is Phase.HeimatWaehlen ||
+            this is Phase.Anmelden || this is Phase.Beendet
+
     /** Zuhause, oder ohne Heimat zurück zum Einrichten. */
     private fun zuhause(): Phase = if (eingerichtet) Phase.Zuhause else Phase.Einrichten
 
@@ -217,10 +222,9 @@ class Anmeldung(phase: Phase = Phase.Einrichten, eingerichtet: Boolean = phase !
         ereignis is Ereignis.Zurueck -> zurueck(phase)
         ereignis is Ereignis.Weiter && phase is Phase.Beendet -> zuhause()
         // Ein neuer Scan gilt nur ohne Kopplung; während einer Anmeldung fragt die App erst, ob die
-        // alte beendet werden soll, und meldet dann `Abgemeldet`.
-        ereignis is Ereignis.Gescannt &&
-            (phase is Phase.Zuhause || phase is Phase.HeimatWaehlen || phase is Phase.Anmelden || phase is Phase.Beendet) ->
-            Phase.Anmelden(ereignis.ziel)
+        // alte beendet werden soll, und meldet dann `Abgemeldet`. Der Einsatz-QR geht auch vor dem
+        // Einrichten (Spontanhelfer); ohne Heimat führt das Ende dann zurück zum Willkommen.
+        ereignis is Ereignis.Gescannt && phase.nimmtScan -> Phase.Anmelden(ereignis.ziel)
         ereignis is Ereignis.Eingeloest && (phase is Phase.Anmelden || phase is Phase.Dabei) -> Phase.Unbestaetigt
         ereignis is Ereignis.Bestaetigt && phase is Phase.Unbestaetigt -> Phase.Aktiv
         ereignis is Ereignis.Antwortet && phase.gekoppelt -> folgeAufAntwort(ereignis.antwort, ereignis.grund, phase)

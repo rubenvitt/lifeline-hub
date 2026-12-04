@@ -110,7 +110,6 @@ final class AnzeigeTexteTests: XCTestCase {
         ("kein_org_qr", Anzeige.keinOrgQr),
         ("adresse_ungueltig", Anzeige.adresseUngueltig),
         ("profil_nicht_gespeichert", Anzeige.profilNichtGespeichert),
-        ("einrichten_zuerst", Anzeige.einrichtenZuerst),
         ("ortung_nicht_gestartet", Anzeige.ortungNichtGestartet),
     ]
 

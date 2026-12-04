@@ -191,8 +191,6 @@ public enum Anzeige {
     /// Aus „Adresse eingeben“.
     public static let adresseUngueltig = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     public static let profilNichtGespeichert = "Das Profil ließ sich auf diesem Handy nicht speichern."
-    /// Scan oder Deeplink, solange die App noch einzurichten ist.
-    public static let einrichtenZuerst = "Richte die App zuerst ein, dann geht der QR-Code der Einsatzleitung."
     public static let ortungNichtGestartet =
         "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 

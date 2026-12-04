@@ -211,8 +211,6 @@ object Anzeige {
     /** Aus „Adresse eingeben“. */
     const val ADRESSE_UNGUELTIG = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     const val PROFIL_NICHT_GESPEICHERT = "Das Profil ließ sich auf diesem Handy nicht speichern."
-    /** Scan oder Deeplink, solange die App noch einzurichten ist. */
-    const val EINRICHTEN_ZUERST = "Richte die App zuerst ein, dann geht der QR-Code der Einsatzleitung."
     const val ORTUNG_NICHT_GESTARTET =
         "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 

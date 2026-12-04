@@ -97,7 +97,6 @@
     "kein_org_qr": "Das ist kein QR-Code deiner Organisation.",
     "adresse_ungueltig": "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse.",
     "profil_nicht_gespeichert": "Das Profil ließ sich auf diesem Handy nicht speichern.",
-    "einrichten_zuerst": "Richte die App zuerst ein, dann geht der QR-Code der Einsatzleitung.",
     "ortung_nicht_gestartet": "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
   },
   "deute_org": [
@@ -164,7 +163,10 @@
     { "name": "Einsatz-QR statt Org-QR bei der Ersteinrichtung führt zum Anmelden", "start": "einrichten", "ereignisse": ["eingerichtet_eigen", "gescannt"], "ende": "anmelden" },
     { "name": "ohne Heimat führt das Ende einer Anmeldung zurück zum Einrichten", "start": "einrichten", "ereignisse": ["eingerichtet_eigen", "gescannt", "eingeloest", "abgemeldet", "weiter"], "ende": "einrichten" },
     { "name": "ohne Heimat führt ein abgebrochenes Anmelden zurück zum Einrichten", "start": "einrichten", "ereignisse": ["eingerichtet_eigen", "gescannt", "abgemeldet"], "ende": "einrichten" },
-    { "name": "Einrichten reagiert nur auf eingerichtet", "start": "einrichten", "ereignisse": ["weiter", "zurueck", "profil_gespeichert", "profil_oeffnen", "heimat_aendern", "dabei", "gescannt", "eingeloest", "abgemeldet", "heimat_gesetzt"], "ende": "einrichten" },
+    { "name": "Einrichten reagiert sonst nur auf eingerichtet", "start": "einrichten", "ereignisse": ["weiter", "zurueck", "profil_gespeichert", "profil_oeffnen", "heimat_aendern", "dabei", "eingeloest", "abgemeldet", "heimat_gesetzt"], "ende": "einrichten" },
+    { "name": "ein Einsatz-QR vor dem Einrichten führt zum Anmelden", "start": "einrichten", "ereignisse": ["gescannt"], "ende": "anmelden" },
+    { "name": "ein abgebrochenes Anmelden vor dem Einrichten führt zurück zum Willkommen", "start": "einrichten", "ereignisse": ["gescannt", "abgemeldet"], "ende": "einrichten" },
+    { "name": "ohne Heimat führt das Ende nach einem Einsatz-QR vor dem Einrichten zum Willkommen", "start": "einrichten", "ereignisse": ["gescannt", "eingeloest", "abgemeldet", "weiter"], "ende": "einrichten" },
     { "name": "Heimat ändern aus Zuhause", "start": "zuhause", "ereignisse": ["heimat_aendern"], "ende": "heimat_waehlen" },
     { "name": "Zurück aus Heimat ändern führt nach Zuhause", "start": "zuhause", "ereignisse": ["heimat_aendern", "zurueck"], "ende": "zuhause" },
     { "name": "Heimat ändern und setzen führt nach Zuhause", "start": "zuhause", "ereignisse": ["heimat_aendern", "heimat_gesetzt"], "ende": "zuhause" },
