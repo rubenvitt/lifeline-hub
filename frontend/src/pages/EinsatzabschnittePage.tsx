@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -74,9 +74,10 @@ import {
   einheitenPfad,
   lagekartePfad,
   ABSCHNITTE_ANSICHT_ERLAUBT,
+  ABSCHNITTE_NUR_ERLAUBT,
   type AbschnitteAnsicht,
 } from '../routing/deeplinks';
-import { useAdressWert } from '../routing/useAdressWert';
+import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { SprungKnopf } from '../components/Sprung';
@@ -86,7 +87,7 @@ import Organigramm from './einsatzabschnitte/Organigramm';
 import { modulName } from '../einsatz/modulRegistry';
 import { ZugPointerSensor } from '../components/zugPointerSensor';
 import { MenueAusloeser } from '../components/MenueAusloeser';
-import { Sammelbanner } from '../components/instrument';
+import { Filterhinweis, Sammelbanner } from '../components/instrument';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { useGehaltenerBaum } from '../components/organigramm/useGehaltenerBaum';
 import { wartendText } from '../components/organigramm/baumSchleuse';
@@ -98,6 +99,7 @@ import {
   verschiebeText,
   type GliederungKnoten,
 } from './einsatzabschnitte/gliederungDragKern';
+import { ersterKritischer, nurKritische } from './einsatzabschnitte/nurKritische';
 import {
   ObersteEbeneDropZone,
   DRAG_ANSAGEN,
@@ -248,6 +250,15 @@ export default function EinsatzabschnittePage() {
     'gliederung',
   );
   const ansicht: AbschnitteAnsicht = searchParams.get('neu') === '1' ? 'gliederung' : adressAnsicht;
+  // `?nur=kritisch` grenzt die Gliederung auf die kritischen Abschnitte ein (LLH-2428, ADR-0157):
+  // das Ziel des Hinweises „n Abschnitte kritisch“. Nur in der Gliederung; jeder Wechsel der
+  // Ansicht, ein Einzel-Deeplink und ein neu angelegter Abschnitt heben die Eingrenzung auf.
+  const [nur, setNur] = useAdressWahl('nur', ABSCHNITTE_NUR_ERLAUBT);
+  const eingrenzung = ansicht === 'gliederung' ? nur : undefined;
+  const ansichtWaehlen = (neu: AbschnitteAnsicht) => {
+    setzeAnsicht(neu);
+    setNur(undefined);
+  };
   // Klappzustand des Organigramms hier, weil sein Druck im Seitenkopf steht (LLH-1836): vor dem
   // Druck alles aufklappen, im selben Zug (`useDrucken` öffnet den Dialog nach dem Commit).
   const [orgZugeklappt, setOrgZugeklappt] = useState<ReadonlySet<string>>(new Set());
@@ -280,6 +291,8 @@ export default function EinsatzabschnittePage() {
       setGewaehlt(zid);
       // Aus dem Organigramm: das Detail steht in der Gliederung (LFH-626, D7).
       setzeAnsicht('gliederung');
+      // Der einzelne Abschnitt gewinnt vor der Eingrenzung: er steht in der ganzen Gliederung.
+      setNur(undefined);
     },
   );
 
@@ -322,6 +335,15 @@ export default function EinsatzabschnittePage() {
     () => removeEntfallenes(zufluss.stand.gezeigt, zufluss.stand.entfallen),
     [zufluss.stand],
   );
+  // Die Regel des Zählers (`useWasBrennt`): Lagezustand „kritisch“, aus dem frischen Bestand.
+  const kritischIds = useMemo(
+    () => new Set(abschnitte.filter((a) => a.lagezustand === 'kritisch').map((a) => a.id)),
+    [abschnitte],
+  );
+  const baumGezeigt = useMemo(
+    () => (eingrenzung != null ? nurKritische(gezeigterBaum, kritischIds) : gezeigterBaum),
+    [eingrenzung, gezeigterBaum, kritischIds],
+  );
   const wartet = wartendText({ ...zufluss.stand.wartend, entfallen: 0 });
   const sensoren = useSensors(
     // 5 px Weg, sonst begänne jeder Klick auf den Griff einen Zug (Muster UHS-Grundriss).
@@ -344,6 +366,36 @@ export default function EinsatzabschnittePage() {
     gewaehlt != null
       ? (abschnitte.find((a) => a.id === gewaehlt) ?? null)
       : (abschnitte.find((a) => a.ueber_abschnitt_id == null) ?? null);
+  /*
+   * Ankunft unter `?nur=kritisch`, einmal je Verlaufseintrag und erst mit dem geladenen Bestand:
+   * alles aufgeklappt, gewählt der erste kritische Abschnitt in Gliederungsfolge, wenn die
+   * bisherige Wahl nicht kritisch ist. Eine Vorgabe, kein Zwang: die Wahl steht danach fest, auch
+   * wenn ihr Abschnitt nicht mehr kritisch ist — das Detail springt niemandem unter der Hand weg.
+   */
+  const { key: verlaufsEintrag } = useLocation();
+  const ankunftGeprueft = useRef<string | null>(null);
+  const abschnitteGeladen = abschnitteQuery.isSuccess;
+  const aktuellId0 = aktuell?.id ?? null;
+  const hatAbschnittLink = searchParams.has('abschnitt');
+  useEffect(() => {
+    if (eingrenzung == null || !abschnitteGeladen) return;
+    // Ein Einzel-Deeplink daneben wählt selbst und hebt die Eingrenzung auf.
+    if (hatAbschnittLink) return;
+    if (ankunftGeprueft.current === verlaufsEintrag) return;
+    ankunftGeprueft.current = verlaufsEintrag;
+    setZugeklappt(new Set());
+    if (gewaehlt != null && kritischIds.has(gewaehlt)) return;
+    setGewaehlt(ersterKritischer(frischerBaum, kritischIds) ?? aktuellId0);
+  }, [
+    eingrenzung,
+    abschnitteGeladen,
+    hatAbschnittLink,
+    verlaufsEintrag,
+    gewaehlt,
+    kritischIds,
+    frischerBaum,
+    aktuellId0,
+  ]);
 
   // Zeilenweg (LFH-1208, design.md D2): EIN Feld je PATCH, nie der Stand vom Öffnen — so
   // überschreibt keine Zeile, was ein anderer Arbeitsplatz inzwischen geändert hat. Der Fehler
@@ -667,12 +719,12 @@ export default function EinsatzabschnittePage() {
   }
 
   const baumDaten = useMemo(
-    () => buildBaum(gezeigterBaum, abschnitte, einheitenQuery.data ?? [], darfSchreibenRoh),
-    [gezeigterBaum, abschnitte, einheitenQuery.data, darfSchreibenRoh],
+    () => buildBaum(baumGezeigt, abschnitte, einheitenQuery.data ?? [], darfSchreibenRoh),
+    [baumGezeigt, abschnitte, einheitenQuery.data, darfSchreibenRoh],
   );
   const aufgeklappt = useMemo(
-    () => elternKeys(gezeigterBaum).filter((k) => !zugeklappt.has(k)),
-    [gezeigterBaum, zugeklappt],
+    () => elternKeys(baumGezeigt).filter((k) => !zugeklappt.has(k)),
+    [baumGezeigt, zugeklappt],
   );
   const verschiebenAbschnitt =
     verschiebenFuer != null ? (abschnitte.find((a) => a.id === verschiebenFuer) ?? null) : null;
@@ -812,7 +864,7 @@ export default function EinsatzabschnittePage() {
             beschriftung="Ansicht"
             optionen={ANSICHT_OPTIONEN}
             wert={ansicht}
-            onWechsel={setzeAnsicht}
+            onWechsel={ansichtWaehlen}
           />
           {darfSchreiben && (
             <Button type="primary" onClick={openAnlegen}>
@@ -836,6 +888,15 @@ export default function EinsatzabschnittePage() {
       }
     >
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Abschnitt" />
+      {eingrenzung != null && (
+        <div style={{ marginBottom: token.marginSM }}>
+          <Filterhinweis
+            merkmale={['kritisch']}
+            onZuruecksetzen={() => setNur(undefined)}
+            dinge="Abschnitten"
+          />
+        </div>
+      )}
       {ansicht === 'organigramm' ? (
         abschnitteQuery.isLoading ? (
           <SeitenSkeleton />
@@ -1004,24 +1065,29 @@ export default function EinsatzabschnittePage() {
                           />
                         </div>
                       )}
-                      <Tree
-                        treeData={baumDaten}
-                        selectedKeys={aktuell ? [aktuell.id] : []}
-                        expandedKeys={aufgeklappt}
-                        onExpand={(_keys, { node, expanded }) => {
-                          const key = Number(node.key);
-                          setZugeklappt((alt) => {
-                            const neu = new Set(alt);
-                            if (expanded) neu.delete(key);
-                            else neu.add(key);
-                            return neu;
-                          });
-                        }}
-                        onSelect={(keys) => {
-                          setGewaehlt(keys.length ? Number(keys[0]) : null);
-                          deeplinkHinweis.schliesse();
-                        }}
-                      />
+                      {eingrenzung != null && baumGezeigt.length === 0 ? (
+                        // Kein Weg hinaus hier: das Band darüber trägt „Filter zurücksetzen“.
+                        <SeitenLeer titel="Kein Abschnitt kritisch" />
+                      ) : (
+                        <Tree
+                          treeData={baumDaten}
+                          selectedKeys={aktuell ? [aktuell.id] : []}
+                          expandedKeys={aufgeklappt}
+                          onExpand={(_keys, { node, expanded }) => {
+                            const key = Number(node.key);
+                            setZugeklappt((alt) => {
+                              const neu = new Set(alt);
+                              if (expanded) neu.delete(key);
+                              else neu.add(key);
+                              return neu;
+                            });
+                          }}
+                          onSelect={(keys) => {
+                            setGewaehlt(keys.length ? Number(keys[0]) : null);
+                            deeplinkHinweis.schliesse();
+                          }}
+                        />
+                      )}
                       {darfSchreiben && <ObersteEbeneDropZone abschnitte={abschnitte} />}
                     </div>
                   </>
@@ -1168,6 +1234,8 @@ export default function EinsatzabschnittePage() {
             );
             setGewaehlt(neuId);
             setzeAnsicht('gliederung');
+            // Der neue Abschnitt ist nicht kritisch: unter der Eingrenzung stünde er nicht da.
+            setNur(undefined);
           }}
           onClose={() => setIsAnlegenOpen(false)}
         />

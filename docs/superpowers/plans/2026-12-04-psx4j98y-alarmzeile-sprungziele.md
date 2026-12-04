@@ -280,18 +280,18 @@ sqlx (SQLite).
 **Interfaces:**
 - Consumes: `ABSCHNITTE_NUR_ERLAUBT` (Task 1).
 
-- [ ] **Step 1: Tests:** `?nur=kritisch` → die Gliederung zeigt die kritischen Abschnitte und
+- [x] **Step 1: Tests:** `?nur=kritisch` → die Gliederung zeigt die kritischen Abschnitte und
   ihre Vorfahren, alle aufgeklappt, Geschwister ohne kritischen Nachfahren fehlen, Band
   „kritisch“; gewählt ist der erste kritische in Gliederungsfolge, wenn die bisherige Wahl nicht
   kritisch ist; kein kritischer → „Kein Abschnitt kritisch“; Zurücksetzen und Ansicht
   „Organigramm“ löschen `nur`; `?abschnitt=<id>` löscht `nur`;
   `?nur=kritisch&ansicht=organigramm` → Organigramm ohne Band.
-- [ ] **Step 2: rot.**
-- [ ] **Step 3: Umsetzen.** Eingrenzung auf dem Baum nach `removeEntfallenes` (reine Funktion
+- [x] **Step 2: rot.**
+- [x] **Step 3: Umsetzen.** Eingrenzung auf dem Baum nach `removeEntfallenes` (reine Funktion
   `nurKritische(knoten)` in `pages/einsatzabschnitte/`, eigener kleiner Test); die Vorwahl ist
   eine Vorgabe bei der Ankunft, kein Zwang danach.
-- [ ] **Step 4: grün.**
-- [ ] **Step 5: Commit** `feat(einsatzabschnitte): Gliederung grenzt über ?nur=kritisch ein (LLH-2428)`
+- [x] **Step 4: grün.**
+- [x] **Step 5: Commit** `feat(einsatzabschnitte): Gliederung grenzt über ?nur=kritisch ein (LLH-2428)`
 
 ### Task 9: Durchstich im Browser
 
