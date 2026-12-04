@@ -8,7 +8,7 @@ gilt_fuer:
   - .github/workflows/*.yml
   - scripts/ci-stufen.test.sh
 herleitung:
-  - Zunder LLH-2484 (Auftrag Ruben 04.12.2026: höchstens 20 Minuten, autonom umgesetzt)
+  - Zunder LLH-2484 (Auftrag Ruben 04.12.2026, höchstens 20 Minuten, autonom umgesetzt)
   - ADR-0155
 ---
 
