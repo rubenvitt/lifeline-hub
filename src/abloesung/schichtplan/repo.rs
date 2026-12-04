@@ -553,7 +553,7 @@ pub async fn erzeugen(
             } else {
                 "Schichten"
             },
-            einsatz_vorgabe.stil.zeitraum(von_t, bis_t)
+            einsatz_vorgabe.stil.mit_stellen().zeitraum(von_t, bis_t)
         );
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, benutzer_id, startwert, &inhalt).await?;

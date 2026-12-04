@@ -746,9 +746,11 @@ auch ohne Netz. War es noch nie verbunden, zeigt die Kopfzeile die Zeit des Ger�
 
 Dauern stehen in jeder Darstellung gleich: „45 min“, „8 h“, „5 h 01 min“, die Einsatzdauer ab einem
 Tag „2 d 14 h“. Texte, die der Server selbst schreibt (etwa automatische Einträge im Einsatztagebuch
-beim Eintreffen einer Einheit oder zu einer Verpflegung), nennen Zeiten in der Schreibweise von
-Einsatz und Organisation („300640sep26“ bzw. „30.09.26 06:40“) und in deren Zeitzone; die Wahl am
-Gerät ändert sie nicht.
+beim Eintreffen einer Einheit oder zu einer Verpflegung, die Zeile einer Benachrichtigung), werden in
+der Schreibweise von Einsatz und Organisation gespeichert („300640sep26“ bzw. „30.09.26 06:40“). Am
+Bildschirm stehen ihre Zeiten in der Wahl am Gerät wie jede Zeit daneben; Ausdrucke zeigen sie wie
+gespeichert. Einträge von Hand und Einträge aus der Zeit vor dieser Umstellung bleiben, wie sie
+geschrieben wurden.
 
 ### Wie Zeitfelder Zeiten lesen
 

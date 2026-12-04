@@ -166,7 +166,8 @@ pub(super) fn rhythmus_label(
 ) -> String {
     match (quelle, &vorgabe.werte) {
         (RhythmusQuelle::Einsatz, Some(w)) if matches!(w.regel, Regel::Wechselzeiten { .. }) => {
-            w.regel.text(vorgabe.stil.darstellung)
+            // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+            w.regel.text_im_stil(&vorgabe.stil.mit_stellen())
         }
         _ => format!("Schichtlänge {}", rhythmus_text(rhythmus)),
     }

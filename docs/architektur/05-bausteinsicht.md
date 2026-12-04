@@ -293,6 +293,7 @@ Regeln: [frontend/src/auth/AGENTS.md](../../frontend/src/auth/AGENTS.md) (Client
 | `src/log_drossel.rs` | Sammelzeilen für fremdausgelöste Logereignisse | Lastabwurf, Pool, 503 |
 | `src/zeit.rs` | Ein Zeitformat für DB und Wire: UTC, sekundengenau | überall |
 | `src/zeitdarstellung.rs` | Zeitpunkte in fertigen Servertexten (ETB-Sätze, Hinweise) in der Darstellung von Einsatz bzw. Organisation, Vorgabe taktisch | Gegenstück `frontend/src/anzeige/zeitDarstellung.ts` |
+| `src/zeitstellen.rs` | Beilage der Zeiten eines Servertexts (LLH-2434): `Zeitstil::mit_stellen()` markiert, die Senke (`ziehen`) liefert den sauberen Text und die Stellen in UTF-16-Einheiten; Spalte `etb_eintrag.zeitstellen`, Feld `detail_zeitstellen` der Benachrichtigung | Gegenstück `frontend/src/anzeige/serverText.ts`, Wächter `jede_zeit_in_einem_servertext_hat_eine_beilage` |
 | `src/uhrzeit.rs` | Wanduhrzeit `HH:MM` ohne Datum und Zone | Verpflegungsplan |
 | `src/wire_enum.rs` | Makro `wire_enum!`: Enum, Serde, Schema und `as_str()` aus einer Liste | Live-Ereignisse, Domänen-Enums |
 | `src/datentraeger` | Prüfung der Datenträgerverschlüsselung beim Start und stündlich | `GET /api/system/storage` |

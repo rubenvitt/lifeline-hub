@@ -4271,6 +4271,16 @@
             ],
             "description": "Kennung des Bezugs ohne Inhalte Betroffener, etwa „Auftrag #12“; fehlt, wo es keine gibt."
           },
+          "detail_zeitstellen": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Zeitstelle"
+            },
+            "description": "Die Zeiten in `detail` (LLH-2434, [`crate::zeitstellen`]): die Oberfläche schreibt sie in\nder wirksamen Schreibweise, auch der Wahl am Gerät. Fehlt ohne Zeit."
+          },
           "einsatz_id": {
             "type": [
               "integer",
@@ -10023,6 +10033,16 @@
               "string",
               "null"
             ]
+          },
+          "zeitstellen": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Zeitstelle"
+            },
+            "description": "Die Zeiten im Wortlaut eines Systemeintrags (LLH-2434, [`crate::zeitstellen`]): die\nOberfläche schreibt sie in der wirksamen Schreibweise, auch der Wahl am Gerät, neu. Fehlt\nbei Einträgen ohne Zeit, von Hand und bei älteren (E4)."
           }
         }
       },
@@ -28302,6 +28322,44 @@
           "von_at": {
             "type": "string",
             "description": "Beginn, UTC ohne Zonenkennung."
+          }
+        }
+      },
+      "Zeitrolle": {
+        "type": "string",
+        "description": "Wie die Oberfläche eine Zeitstelle neu schreibt: dieselben Rollen wie\n`frontend/src/anzeige/zeitDarstellung.ts`.",
+        "enum": [
+          "zeitpunkt",
+          "uhrzeit",
+          "wanduhr"
+        ]
+      },
+      "Zeitstelle": {
+        "type": "object",
+        "description": "Eine Zeit in einem gespeicherten Servertext. `anfang` und `laenge` zählen in UTF-16-Einheiten,\nso wie JavaScript einen String zählt: die Oberfläche schneidet damit direkt.",
+        "required": [
+          "anfang",
+          "laenge",
+          "rolle",
+          "wert"
+        ],
+        "properties": {
+          "anfang": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "laenge": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rolle": {
+            "$ref": "#/components/schemas/Zeitrolle"
+          },
+          "wert": {
+            "type": "string",
+            "description": "Bei `zeitpunkt` und `uhrzeit` ein Zeitpunkt in UTC (`YYYY-MM-DD HH:MM:SS`), bei `wanduhr`\ndie Wanduhrzeit `HH:MM`."
           }
         }
       },

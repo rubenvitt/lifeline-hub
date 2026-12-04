@@ -111,6 +111,15 @@ impl Regel {
     /// Wechselzeiten stehen in der Rolle „Uhrzeit“ der Darstellung des Einsatzes (LLH-1469,
     /// [`crate::zeitdarstellung::wanduhrzeit`]): taktisch `0600`, „Datum und Uhrzeit“ `06:00`.
     pub fn text(&self, darstellung: Zeitdarstellung) -> String {
+        self.text_im_stil(&crate::zeitdarstellung::Zeitstil::new(
+            crate::einsatz::nummer::ZEITZONE_VORGABE,
+            darstellung,
+        ))
+    }
+
+    /// [`Regel::text`] im Stil des Einsatzes; ein markierender Stil legt die Wechselzeiten der
+    /// Zeitstellen-Beilage bei (LLH-2434, Rolle `wanduhr`).
+    pub fn text_im_stil(&self, stil: &crate::zeitdarstellung::Zeitstil) -> String {
         match self {
             Regel::Rhythmus { minuten } => {
                 format!("Schichtlänge {}", crate::abloesung::rhythmus_text(*minuten))
@@ -121,7 +130,7 @@ impl Regel {
             } => {
                 let liste = zeiten
                     .iter()
-                    .map(|u| crate::zeitdarstellung::wanduhrzeit(darstellung, *u))
+                    .map(|u| stil.wanduhr(*u))
                     .collect::<Vec<_>>()
                     .join("/");
                 match mindestdauer_minuten {

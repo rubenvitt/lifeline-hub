@@ -104,7 +104,11 @@ pub async fn schnappschuss_dokument<T: Dokumentart>(
     }
     let einsatz = einsatz_name(&mut *conn, einsatz_id).await?;
     let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
-    let render = dokument_repo::render_freigabe::<T>(&mut *conn, einsatz_id, &dok).await?;
+    // Derselbe Text wie im ETB, aber ohne die Marken der Zeitstellen-Beilage (LLH-2434): Mail und
+    // Fax tragen die Schreibweise des Einsatzes, wie sie im Wortlaut steht.
+    let render = crate::zeitstellen::ohne_marken(
+        &dokument_repo::render_freigabe::<T>(&mut *conn, einsatz_id, &dok).await?,
+    );
     // Lagebericht und Befehl tragen keine eigene Nummer je Einsatz: die Nummer im Betreff ist
     // die Version der Kette (1, 2, …).
     let nr = dok.version;
@@ -552,7 +556,8 @@ mod tests {
         let text = dokument_repo::render_freigabe::<Lagebericht>(&mut conn, w.einsatz_id, &dok)
             .await
             .unwrap();
-        assert_eq!(text, etb);
+        // Der Wortlaut ohne die Marken der Zeitstellen (LLH-2434), die das ETB getrennt speichert.
+        assert_eq!(crate::zeitstellen::ohne_marken(&text), etb);
     }
 
     #[tokio::test]

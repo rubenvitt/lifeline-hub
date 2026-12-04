@@ -2011,10 +2011,10 @@ mod tests {
 
     fn bestand() -> Bestand {
         Bestand {
-            stil: Zeitstil {
-                zone: chrono_tz::Europe::Berlin,
-                darstellung: crate::einsatz::einstellungen::Zeitdarstellung::DatumUhrzeit,
-            },
+            stil: Zeitstil::new(
+                chrono_tz::Europe::Berlin,
+                crate::einsatz::einstellungen::Zeitdarstellung::DatumUhrzeit,
+            ),
             grenzwerte: SchichtplanGrenzwerte::aus(None, None),
             einheiten: vec![BestandEinheit {
                 id: 10,

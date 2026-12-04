@@ -63,7 +63,7 @@ pub(crate) async fn anzeige(
     if !recht.darf(benutzer, z.bezug_typ.modul()) {
         return Ok(None);
     }
-    let t = text::bilden_mit_einheit(
+    let (t, detail_zeitstellen) = text::bilden_mit_stellen(
         pool,
         einsatz_id,
         z.art,
@@ -85,6 +85,7 @@ pub(crate) async fn anzeige(
         quittiert_at: z.quittiert_at,
         titel: t.titel,
         detail: t.detail,
+        detail_zeitstellen: (!detail_zeitstellen.is_empty()).then_some(detail_zeitstellen),
         pfad: t.pfad,
     }))
 }
@@ -115,6 +116,7 @@ pub(crate) async fn adapter_anzeige(
         quittiert_at: z.quittiert_at,
         titel: t.titel,
         detail: t.detail,
+        detail_zeitstellen: None,
         pfad: t.pfad,
     }))
 }

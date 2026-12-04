@@ -58,20 +58,29 @@ async fn einfuegen(
     // behält, was er kennt, und bekommt für die fehlende Seite die Systemkennung.
     let von = daten.von.unwrap_or(super::SYSTEM_RUFNAME);
     let an = daten.an.unwrap_or(super::SYSTEM_RUFNAME);
+    // Zeitstellen-Beilage (LLH-2434): ein Systemtext, geschrieben mit `Zeitstil::mit_stellen`,
+    // trägt Marken um seine Zeiten. Gespeichert wird der Wortlaut ohne Marken und die Stellen
+    // daneben. Ein Eintrag vom Client trägt nie welche: dort fallen sie weg, ohne Beilage.
+    let (inhalt, stellen) = crate::zeitstellen::ziehen(daten.inhalt);
+    let stellen = if client_id.is_some() {
+        Vec::new()
+    } else {
+        stellen
+    };
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO etb_eintrag \
             (einsatz_id, lfd_nr, typ, inhalt, von, an, meldeweg, veranlassung, \
              erfasser_id, erfasser_funktion, ereigniszeit, erfasst_lokal_at, \
-             berichtigt_eintrag_id, client_id) \
+             berichtigt_eintrag_id, client_id, zeitstellen) \
          SELECT ?, COALESCE(MAX(lfd_nr) + 1, ?), ?, ?, ?, ?, ?, ?, ?, ?, \
-                COALESCE(?, datetime('now')), ?, ?, ? \
+                COALESCE(?, datetime('now')), ?, ?, ?, ? \
          FROM etb_eintrag WHERE einsatz_id = ? \
          RETURNING id",
     )
     .bind(einsatz_id)
     .bind(startwert)
     .bind(daten.typ)
-    .bind(daten.inhalt)
+    .bind(&inhalt)
     .bind(von)
     .bind(an)
     .bind(daten.meldeweg)
@@ -82,6 +91,7 @@ async fn einfuegen(
     .bind(daten.erfasst_lokal_at)
     .bind(daten.berichtigt_eintrag_id)
     .bind(client_id)
+    .bind(crate::zeitstellen::als_spalte(&stellen))
     .bind(einsatz_id)
     .fetch_one(&mut *conn)
     .await?;
@@ -417,7 +427,7 @@ pub async fn laden(pool: &SqlitePool, id: i64) -> Result<EtbEintragAnzeige, AppE
                 e.erfasst_lokal_at, e.berichtigt_eintrag_id, e.lagebericht_id, e.auftrag_id, \
                 e.befehl_id, e.meldung_id, \
                 (SELECT m.lfd_nr FROM meldung m WHERE m.id = e.meldung_id) AS meldung_lfd_nr, \
-                e.nachforderung_id, e.client_id \
+                e.nachforderung_id, e.client_id, e.zeitstellen \
          FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id \
          WHERE e.id = ?",
     )
@@ -888,7 +898,7 @@ pub async fn abfrage(
                 e.erfasst_lokal_at, e.berichtigt_eintrag_id, e.lagebericht_id, e.auftrag_id, \
                 e.befehl_id, e.meldung_id, \
                 (SELECT m.lfd_nr FROM meldung m WHERE m.id = e.meldung_id) AS meldung_lfd_nr, \
-                e.nachforderung_id, e.client_id \
+                e.nachforderung_id, e.client_id, e.zeitstellen \
          FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id",
     );
     filter_bedingung(&mut qb, einsatz_id, &filter.merkmale());
@@ -1079,6 +1089,45 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(count, 1, "kein doppelter Eintrag trotz zweitem Aufruf");
+    }
+
+    /// LLH-2434: ein Systemtext mit Marken wird ohne Marken gespeichert, die Stellen daneben;
+    /// ein Eintrag vom Client trägt keine Beilage, auch wenn er Marken enthielte.
+    #[tokio::test]
+    async fn systemtext_speichert_wortlaut_und_zeitstellen() {
+        use crate::einsatz::einstellungen::Zeitdarstellung;
+        use crate::zeitdarstellung::Zeitstil;
+        let pool = crate::db::test_pool().await;
+        let (benutzer, einsatz) = setup(&pool).await;
+        let stil = Zeitstil::new(
+            crate::einsatz::nummer::ZEITZONE_VORGABE,
+            Zeitdarstellung::Taktisch,
+        )
+        .mit_stellen();
+        let text = format!("Frist {}.", stil.zeitpunkt_text("2026-12-03 14:11:00"));
+
+        let (e, _) = anlegen_idempotent(&pool, einsatz, benutzer, None, &[], daten(&text))
+            .await
+            .unwrap();
+        let e = laden(&pool, e.id).await.unwrap();
+        assert_eq!(e.inhalt, "Frist 031511dez26.");
+        let stellen = e.zeitstellen.expect("Systemtext trägt seine Zeitstellen");
+        assert_eq!(stellen.len(), 1);
+        assert_eq!((stellen[0].anfang, stellen[0].laenge), (6, 11));
+        assert_eq!(stellen[0].wert, "2026-12-03 14:11:00");
+
+        let (c, _) =
+            anlegen_idempotent(&pool, einsatz, benutzer, Some("uuid-z"), &[], daten(&text))
+                .await
+                .unwrap();
+        let c = laden(&pool, c.id).await.unwrap();
+        assert_eq!(c.inhalt, "Frist 031511dez26.");
+        assert!(c.zeitstellen.is_none(), "Eintrag vom Client ohne Beilage");
+
+        let (h, _) = anlegen_idempotent(&pool, einsatz, benutzer, None, &[], daten("Ohne Zeit"))
+            .await
+            .unwrap();
+        assert!(laden(&pool, h.id).await.unwrap().zeitstellen.is_none());
     }
 
     fn meldung_daten(art: &str) -> crate::meldung::repo::MeldungDaten<'_> {

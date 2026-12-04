@@ -963,7 +963,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
   form,
 }: ZeilenProps) {
   const { token, rollen } = useRollen();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, serverText } = useAnzeigeKonventionen();
   // EINE Liste für ⋮, Knöpfe und Kontextmenü (LLH-1597, `etb/zeilenAktionen.ts`); was die Zeile
   // nicht zeigt (Vermerke, Verfasser), steht dahinter (`zeilenZusatz`).
   const liste = zeilenAktionen(z, rechte);
@@ -1198,7 +1198,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
     const inhaltKnoten = (
       // Unter dem Stundenkopf (h2) — `#` im Eintrag wird h3 (LFH-621).
       <Markdown variante="kompakt" unterEbene={2} fundstellen={e ? fundstellen : undefined}>
-        {quelle.inhalt}
+        {e ? serverText(e.inhalt, e.zeitstellen) : quelle.inhalt}
       </Markdown>
     );
     const gemeinsam = {
@@ -1331,7 +1331,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
         <div className={berichtigtDurch(ei).length > 0 ? 'etb-inhalt--berichtigt' : undefined}>
           {/* Unter dem Stundenkopf (h2, s. u.) — `#` im Eintrag wird h3 (LFH-621). */}
           <Markdown variante="kompakt" unterEbene={2} fundstellen={fundstellen}>
-            {ei.inhalt}
+            {serverText(ei.inhalt, ei.zeitstellen)}
           </Markdown>
         </div>
       </EtbInhalt>

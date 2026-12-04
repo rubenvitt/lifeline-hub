@@ -42,6 +42,11 @@ pub const KEINE_ZEITPUNKTE: &[(&str, &str, &str)] = &[
         "Aufzählung der Anzeige",
     ),
     ("einsatz_einstellungen", "zeitzone", "Name einer Zeitzone"),
+    (
+        "etb_eintrag",
+        "zeitstellen",
+        "JSON mit Stellen im Wortlaut (LLH-2434)",
+    ),
     ("etb_eintrag", "von", "Absender, Freitext"),
     ("auftrag", "zeit", "Freitext „Zeit/Wann“"),
     (
