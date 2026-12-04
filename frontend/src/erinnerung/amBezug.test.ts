@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amBezugGetragen } from './amBezug';
+import { amBezugGetragen, bezugTraeger } from './amBezug';
 
 const alleFrei = () => true;
 const auto = (bezug_typ: string, bezug_id: number | null = 7) => ({
@@ -36,5 +36,33 @@ describe('amBezugGetragen (LLH-1908)', () => {
     expect(amBezugGetragen(auto('auftrag', 7), nurSieben)).toBe(true);
     expect(amBezugGetragen(auto('auftrag', 8), nurSieben)).toBe(false);
     expect(amBezugGetragen(auto('auftrag', null), alleFrei)).toBe(false);
+  });
+});
+
+describe('bezugTraeger (LLH-1908, LLH-2428)', () => {
+  it('trägt, was die offene Liste des freien Moduls zeigt', () => {
+    const traegt = bezugTraeger({
+      meldungen: [{ id: 10 }],
+      auftraege: [{ id: 20 }],
+      abloesung: true,
+    });
+    expect(traegt('meldungen', 10)).toBe(true);
+    expect(traegt('meldungen', 11)).toBe(false);
+    expect(traegt('auftraege', 20)).toBe(true);
+    expect(traegt('auftraege', 21)).toBe(false);
+    expect(traegt('abloesung', 30)).toBe(true);
+  });
+
+  it('ein nicht freies Modul trägt nichts', () => {
+    const traegt = bezugTraeger({ meldungen: null, auftraege: null, abloesung: false });
+    expect(traegt('meldungen', 10)).toBe(false);
+    expect(traegt('auftraege', 20)).toBe(false);
+    expect(traegt('abloesung', 30)).toBe(false);
+  });
+
+  it('eine ladende Liste trägt vorerst alles, sonst blitzte die Frist auf', () => {
+    const traegt = bezugTraeger({ meldungen: undefined, auftraege: undefined, abloesung: true });
+    expect(traegt('meldungen', 10)).toBe(true);
+    expect(traegt('auftraege', 20)).toBe(true);
   });
 });

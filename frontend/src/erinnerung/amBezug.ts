@@ -29,3 +29,25 @@ export function amBezugGetragen(
   const modul = AM_BEZUG_GETRAGEN[e.bezug_typ];
   return modul !== undefined && traegt(modul, e.bezug_id);
 }
+
+/**
+ * Wer trägt eine automatische Frist (LLH-1908, `src/AGENTS.md`, „Automatische Fristen stehen
+ * am Bezug“)? Je Modul die offenen Vorgänge, die sein Abschnitt zeigt: `null` = Modul nicht frei,
+ * `undefined` = Liste lädt noch (dann gilt die Frist als getragen, sonst blitzte sie kurz als
+ * Erinnerung auf). Ablösungen schließen ihre Fristen beim Ende selbst; dort zählt nur das Modul.
+ * Dieselbe Menge zählt der Server (`erinnerung::AM_BEZUG_GETRAGEN`).
+ */
+export function bezugTraeger(offen: {
+  meldungen: readonly { id: number }[] | null | undefined;
+  auftraege: readonly { id: number }[] | null | undefined;
+  abloesung: boolean;
+}): (modul: BezugModul, bezugId: number) => boolean {
+  const zeigt = (liste: readonly { id: number }[] | null | undefined, id: number) =>
+    liste === undefined || (liste !== null && liste.some((v) => v.id === id));
+  return (modul, id) =>
+    modul === 'meldungen'
+      ? zeigt(offen.meldungen, id)
+      : modul === 'auftraege'
+        ? zeigt(offen.auftraege, id)
+        : offen.abloesung;
+}
