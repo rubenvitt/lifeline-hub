@@ -111,7 +111,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   `AppState.review_zugang: crate::helfer::review_zugang::Schalter` (Vorgabe aus);
   `Config.review_zugang_code: Option<GeheimesPasswort>`.
 
-- [ ] **Step 1: Tests schreiben** (Modultests in `src/helfer/review_zugang.rs`)
+- [x] **Step 1: Tests schreiben** (Modultests in `src/helfer/review_zugang.rs`)
 
   ```rust
   #[test] fn schalter_ohne_wert_ist_aus()            // None, Some(""), Some("  ") → !is_an()
@@ -122,19 +122,19 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Die Fehlermeldung lautet: „LIFELINE_REVIEW_ZUGANG_CODE hat nicht die Form eines Einladungscodes
   (8 Zeichen aus dem Code-Alphabet).“
 
-- [ ] **Step 2:** `cargo test --lib helfer::review_zugang` → rot (Modul fehlt).
-- [ ] **Step 3: Umsetzen.** Migration:
+- [x] **Step 2:** `cargo test --lib helfer::review_zugang` → rot (Modul fehlt).
+- [x] **Step 3: Umsetzen.** Migration:
   `ALTER TABLE helfer_einladung ADD COLUMN review_zugang INTEGER NOT NULL DEFAULT 0 CHECK (review_zugang IN (0, 1));`
   mit Kopfkommentar (LLH-2405, ADR-0157). `Schalter::aus_code` über `geraet::code::normalisiere`
   und `code::hash`. `Config`-Feld mit `#[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE")]`. In
   `main.rs` beim Bau des State: `Schalter::aus_code(…)`, Fehler → `anyhow::bail!`; mit Schalter
   `tracing::warn!("Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung bestätigt. Nur auf einem Testserver setzen.")`.
   Alle `AppState`-Konstruktionen bekommen `review_zugang: Default::default()`.
-- [ ] **Step 4:** `cargo test --lib helfer::review_zugang` → grün; `cargo test --test env_config_guard`
+- [x] **Step 4:** `cargo test --lib helfer::review_zugang` → grün; `cargo test --test env_config_guard`
   (bzw. das Bündel, in dem der Wächter liegt) → grün; `scripts/check-migrationen.sh` → grün.
-- [ ] **Step 5:** `env-registry.md`: Zeile für `LIFELINE_REVIEW_ZUGANG_CODE` („**Bestätigt Helfer
+- [x] **Step 5:** `env-registry.md`: Zeile für `LIFELINE_REVIEW_ZUGANG_CODE` („**Bestätigt Helfer
   ohne Einsatzleitung.** …“, Verweis auf `docs/betrieb/helfer-app.md` und ADR-0157).
-- [ ] **Step 6: Commit** `feat(helfer): Startschalter und Marke des Review-Zugangs (LLH-2405)`
+- [x] **Step 6: Commit** `feat(helfer): Startschalter und Marke des Review-Zugangs (LLH-2405)`
 
 ### Task 2: Einrichten und Halten (`sichern`), Start und Takt
 
@@ -165,7 +165,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   pub const TAKT: Duration = Duration::from_secs(60);
   ```
 
-- [ ] **Step 1: Tests schreiben** (`tests/helfer_review_zugang.rs`, `use crate::common;`, Pool über
+- [x] **Step 1: Tests schreiben** (`tests/helfer_review_zugang.rs`, `use crate::common;`, Pool über
   `common::setup_mit_pool`, Schalter über `Schalter::aus_code(Some("REV1-EW23"))`):
 
   ```rust
@@ -191,8 +191,8 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   zaehler_folgt_den_offenen_kopplungen
       // einloesungen per SQL auf 200 → nach sichern = Zahl offener Kopplungen (0), Einlösen geht wieder.
   ```
-- [ ] **Step 2:** `cargo test --test buendel_kraefte helfer_review_zugang` → rot.
-- [ ] **Step 3: `sichern` umsetzen**, in einem `write_retry!`:
+- [x] **Step 2:** `cargo test --test buendel_kraefte helfer_review_zugang` → rot.
+- [x] **Step 3: `sichern` umsetzen**, in einem `write_retry!`:
   0. Grabstein nachziehen: jede Zeile mit Marke, `widerrufen_at IS NOT NULL` und einem `code_hash`,
      der nicht mit `review-widerrufen-` beginnt, bekommt `'review-widerrufen-' || id`.
   1. Ohne Schalter: jede nicht widerrufene Zeile mit Marke widerrufen samt Grabstein → `Aus`.
@@ -212,11 +212,11 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
      und `laeuft_ab_at > datetime('now')`.
   `KeinAdmin` und `CodeVergeben` loggt `sichern` als WARN, höchstens einmal je Wechsel des
   Ergebnisses (kein WARN alle 60 s): `start` merkt sich das letzte Ergebnis.
-- [ ] **Step 4: `start` umsetzen und in `main.rs` rufen** (nach dem Bau des State, vor dem
+- [x] **Step 4: `start` umsetzen und in `main.rs` rufen** (nach dem Bau des State, vor dem
   Lauschen): ein Lauf, dann mit Schalter `tokio::spawn` mit `tokio::time::interval(TAKT)`
   (`MissedTickBehavior::Delay`).
-- [ ] **Step 5:** `cargo test --test buendel_kraefte helfer_review_zugang` → grün.
-- [ ] **Step 6: Commit** `feat(helfer): Review-Einsatz und Review-Einladung hält der Server (LLH-2405)`
+- [x] **Step 5:** `cargo test --test buendel_kraefte helfer_review_zugang` → grün.
+- [x] **Step 6: Commit** `feat(helfer): Review-Einsatz und Review-Einladung hält der Server (LLH-2405)`
 
 ### Task 3: Vorbestätigung, Nachzügler und Beispielauftrag
 
@@ -250,7 +250,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   ```
   `start` und der Takt rufen nach `sichern` → `nachzuegler`.
 
-- [ ] **Step 1: Tests schreiben.** Aufbau: `common::setup_mit_state(|s| s.review_zugang = Schalter::aus_code(Some("REV1EW23")).unwrap().mit_fristen(Duration::ZERO, Duration::ZERO))`,
+- [x] **Step 1: Tests schreiben.** Aufbau: `common::setup_mit_state(|s| s.review_zugang = Schalter::aus_code(Some("REV1EW23")).unwrap().mit_fristen(Duration::ZERO, Duration::ZERO))`,
   dann `sichern`; Einlösen über `POST /api/devices/helpers/redeem` mit Ziel „Review-Team“ (Muster
   `redeem`/`anmeldung` in `tests/helfer.rs`); warten heißt: bis zu 5 s in 20-ms-Schritten auf die
   Bedingung pollen (Hilfsfunktion `bis`).
@@ -283,8 +283,8 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   helfergeraet_und_vermittelte_kopplung_werden_nie_bestaetigt
       // Kopplung ohne einladung_id am Review-Einsatz → is_review_kopplung = None.
   ```
-- [ ] **Step 2:** `cargo test --test buendel_kraefte helfer_review_zugang` → rot.
-- [ ] **Step 3: Umsetzen.**
+- [x] **Step 2:** `cargo test --test buendel_kraefte helfer_review_zugang` → rot.
+- [x] **Step 3: Umsetzen.**
   - `bestaetige`: Katalog der Qualifikationen vorab über den Pool; dann `write_retry!`:
     `is_review_kopplung` (sonst `false`), `stand`, nur bei `ist_unbestaetigt()`; Eingabe
     `Bestaetigung { ziel: stand.ziel(), kraft: KraftWahl::Aufnahme(Aufnahme { staerke_position: None, funktion: None, katalog }), org_id, ortungsgeraet: stand.ortung_gewuenscht && ziel.is_some(), ersetzen: true, von: ersteller }`.
@@ -298,9 +298,9 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   - `nach_einloesen`: `if !schalter.is_an() { return }`; `tokio::spawn`.
   - In `einloesen`: `crate::helfer::review_zugang::nach_einloesen(&state, neu.kopplung_id);` nach
     `publiziere_helfer`.
-- [ ] **Step 4:** `cargo test --test buendel_kraefte helfer_review_zugang` und
+- [x] **Step 4:** `cargo test --test buendel_kraefte helfer_review_zugang` und
   `cargo test --test buendel_kraefte helfer::` → grün.
-- [ ] **Step 5: Commit** `feat(helfer): Review-Zugang bestätigt, nimmt auf und schickt einen Beispielauftrag (LLH-2405)`
+- [x] **Step 5: Commit** `feat(helfer): Review-Zugang bestätigt, nimmt auf und schickt einen Beispielauftrag (LLH-2405)`
 
 ### Task 4: Schutz der Einladungsrouten und `review_access`
 
@@ -320,7 +320,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   ```
   `HelferEinladungAnzeige.review_access: bool` (immer serialisiert; `anlegen` liefert `false`).
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   ```rust
   neue_einladung_und_widerruf_am_review_einsatz_sind_409
       // Admin: POST …/helpers/invitations → 409, error == VERWALTET; POST …/invitations/{id}/revoke → 409;
@@ -331,11 +331,11 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   ohne_schalter_sind_die_routen_am_alten_review_einsatz_frei
       // sichern(an), dann State ohne Schalter + sichern(aus): POST invitations → 201, review_access false.
   ```
-- [ ] **Step 2:** Tests rot laufen lassen.
-- [ ] **Step 3: Umsetzen.** `fordere_nicht_verwaltet` als erste Anweisung in den beiden
+- [x] **Step 2:** Tests rot laufen lassen.
+- [x] **Step 3: Umsetzen.** `fordere_nicht_verwaltet` als erste Anweisung in den beiden
   `write_retry!`-Blöcken. `gueltige` liest `review_zugang <> 0`.
-- [ ] **Step 4:** Tests grün; `scripts/check-typ-codegen.sh` → generierte Dateien aktualisiert.
-- [ ] **Step 5: Commit** `feat(helfer): Review-Einladung ist vor der Oberfläche geschützt, Anzeige nennt sie (LLH-2405)`
+- [x] **Step 4:** Tests grün; `scripts/check-typ-codegen.sh` → generierte Dateien aktualisiert.
+- [x] **Step 5: Commit** `feat(helfer): Review-Einladung ist vor der Oberfläche geschützt, Anzeige nennt sie (LLH-2405)`
 
 ### Task 5: Der Review-Einsatz verlässt die Instanz nicht
 
@@ -360,7 +360,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Stellen außerhalb des Spiegels gehören dazu: `einsatz/repo.rs` liest laut Kommentar in
   `hinweis.rs` dieselbe Grundmenge, und das Archiv schickt Einsätze an Empfänger außerhalb.
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   ```rust
   review_einsatz_steht_nicht_in_list_gefuehrt_auch_nicht_nach_widerruf
       // sichern(an) + gewöhnlicher Einsatz: list_gefuehrt(conn, org, &HashMap::new()) enthält nur den gewöhnlichen;
@@ -372,9 +372,9 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Die Kopplung dafür legen die Tests wie die bestehenden Instanz-Tests an (`tests/instanz_hilfen`
   oder direkt per SQL in `instanz_kopplung`/`instanz_kopplung_org`); jeder Test hat einen
   gewöhnlichen Einsatz als Gegenprobe, damit er nicht leer grün ist.
-- [ ] **Step 2:** Tests rot. **Step 3:** Baustein und die sechs Stellen. **Step 4:** Tests grün,
+- [x] **Step 2:** Tests rot. **Step 3:** Baustein und die sechs Stellen. **Step 4:** Tests grün,
   dazu `cargo test --test buendel_instanz` (bzw. die Bündel der berührten Instanz-Tests).
-- [ ] **Step 5: Commit** `feat(instanz): ein Review-Einsatz bleibt lokal wie ein Demo-Einsatz (LLH-2405)`
+- [x] **Step 5: Commit** `feat(instanz): ein Review-Einsatz bleibt lokal wie ein Demo-Einsatz (LLH-2405)`
 
 ### Task 6: Hinweis in der Oberfläche
 
@@ -386,7 +386,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 **Interfaces:**
 - Consumes: `invitation.review_access` (Task 4, generierte Typen).
 
-- [ ] **Step 1: Test schreiben**
+- [x] **Step 1: Test schreiben**
   ```ts
   it('zeigt am Review-Einsatz den Hinweis statt Gültigkeit und Knöpfen', …)
     // stelleBereit({ invitation: { id: 9, expires_at: '9999-12-31 23:59:59', review_access: true } })
@@ -397,11 +397,11 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
     // nicht da: „Einladung gültig bis“, Knopf „Einladung widerrufen“, Knopf „Helfer einladen“.
   ```
   Bestehende Testdaten bekommen `review_access: false`.
-- [ ] **Step 2:** `mise exec -- pnpm --dir frontend vitest run src/pages/einstellungen/EinsatzHelfer.test.tsx` → rot.
-- [ ] **Step 3: Umsetzen** mit dem Hinweis-Baustein, den `frontend/AGENTS.md` für einen
+- [x] **Step 2:** `mise exec -- pnpm --dir frontend vitest run src/pages/einstellungen/EinsatzHelfer.test.tsx` → rot.
+- [x] **Step 3: Umsetzen** mit dem Hinweis-Baustein, den `frontend/AGENTS.md` für einen
   stehenden Hinweis in einem Paneel vorsieht; `LIFELINE_REVIEW_ZUGANG_CODE` als Kennung in Mono.
-- [ ] **Step 4:** Test grün, `pnpm --dir frontend lint` und `tsc` über die Datei grün.
-- [ ] **Step 5: Commit** `feat(helfer): Seite der Helfer nennt den Review-Zugang (LLH-2405)`
+- [x] **Step 4:** Test grün, `pnpm --dir frontend lint` und `tsc` über die Datei grün.
+- [x] **Step 5: Commit** `feat(helfer): Seite der Helfer nennt den Review-Zugang (LLH-2405)`
 
 ### Task 7: Store-Skript, Workflow und Notizen
 
@@ -420,7 +420,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   ```
   Einstieg: `texte.reviewNotizen = notizenMitZugang(texte.reviewNotizen, env.HELFER_REVIEW_ZUGANG)`.
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   ```js
   test('notizenMitZugang: ersetzt nur die Platzhalterzeile')
     // Ergebnis enthält /^Zugang: https:\/\/test\.example · Code ABCD-EFGH$/m, kein „<Serveradresse“;
@@ -436,15 +436,15 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   test('review-notizen.txt: stehender Zugang')
     // /Access for review \(standing test access\)/, /^Zugang: </m, /within about 15 seconds/, /sample task/i
   ```
-- [ ] **Step 2:** `mise exec -- node --test scripts/ios/appstore-vorbereiten.test.mjs` → rot.
-- [ ] **Step 3: Umsetzen.** Workflow: `HELFER_REVIEW_ZUGANG: ${{ secrets.HELFER_REVIEW_ZUGANG }}`
+- [x] **Step 2:** `mise exec -- node --test scripts/ios/appstore-vorbereiten.test.mjs` → rot.
+- [x] **Step 3: Umsetzen.** Workflow: `HELFER_REVIEW_ZUGANG: ${{ secrets.HELFER_REVIEW_ZUGANG }}`
   im `env` von „Vorbereiten“. Notizen: Überschrift „Access for review (standing test access):“,
   Schritt 4: „The test server confirms devices that sign in with this access by itself within about
   15 seconds ("Angemeldet"); no one has to act on our side. About half a minute later a sample task
   arrives. With "Mich orten lassen" the position is sent afterwards.“ Kopfkommentar des Skripts
   anpassen.
-- [ ] **Step 4:** Skripttest grün; `scripts/ci-stufen.test.sh` grün.
-- [ ] **Step 5: Commit** `feat(ios): Store-Skript trägt den Review-Zugang aus dem Geheimnis ein (LLH-2405)`
+- [x] **Step 4:** Skripttest grün; `scripts/ci-stufen.test.sh` grün.
+- [x] **Step 5: Commit** `feat(ios): Store-Skript trägt den Review-Zugang aus dem Geheimnis ein (LLH-2405)`
 
 ### Task 8: ADR, Regeln und Betriebsdoku
 
@@ -455,30 +455,30 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Eintrag in der Tabelle der Wurzel-`AGENTS.md`, Zeile `src/AGENTS.md`), `docs/betrieb/helfer-app.md`,
   `docs/betrieb/environments.md`, arc42-Kapitel nach der Mitänderungsregel
 
-- [ ] **Step 1: ADR-0157** mit den fünf Regeln des Design-Docs und Prüfungen:
+- [x] **Step 1: ADR-0157** mit den fünf Regeln des Design-Docs und Prüfungen:
   `verbiete` `review_zugang = 1` unter `src/` außer `src/helfer/review_zugang.rs`;
   `verbiete` `bestaetigung::bestaetigen(` unter `src/` außer `src/routes/helfer.rs` und
   `src/helfer/review_zugang.rs`; `verbiete` `FROM demo_import d WHERE d.einsatz_id = e.id` unter
   `src/` außer `src/einsatz/mod.rs`; `verlange` `review_zugang::nach_einloesen` in
   `src/routes/helfer.rs`.
-- [ ] **Step 2:** Mutationsprobe der Prüfung: eine der verbotenen Zeichenfolgen testweise in eine
+- [x] **Step 2:** Mutationsprobe der Prüfung: eine der verbotenen Zeichenfolgen testweise in eine
   andere Datei schreiben, Prüfung rot sehen, zurücknehmen.
-- [ ] **Step 3: Doku.** `helfer-app.md`: „Einreichen“ schrumpft auf prüfen und einreichen; neuer
+- [x] **Step 3: Doku.** `helfer-app.md`: „Einreichen“ schrumpft auf prüfen und einreichen; neuer
   Absatz „Review-Zugang einrichten (einmalig)“ (Schalter setzen, Ortung der Organisation,
   `--ios-push`, Geheimnis `HELFER_REVIEW_ZUGANG` als eine Zeile `https://<testserver> · Code XXXX-XXXX`,
   alte Notizen einmal anpassen, Beta-App-Review); „Erste Einrichtung“, Schritt 3 nennt den festen
   Zugang. `environments.md`: Geheimnis in `signatur`.
-- [ ] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen,
+- [x] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen,
   Doku-Wächter, Prettier, rustfmt).
-- [ ] **Step 5: Commit** `docs(adr): ADR-0157 Review-Zugang, Betrieb und Regeln (LLH-2405)`
+- [x] **Step 5: Commit** `docs(adr): ADR-0157 Review-Zugang, Betrieb und Regeln (LLH-2405)`
 
 ### Task 9: Abschluss
 
-- [ ] `scripts/adr-fuer.sh` über alle geänderten Dateien: jede genannte Regel gegen den Diff lesen.
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf, grün.
-- [ ] Review durch einen frischen Agenten über `git diff origin/alpha...HEAD` (Prüfliste
+- [x] `scripts/adr-fuer.sh` über alle geänderten Dateien: jede genannte Regel gegen den Diff lesen.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` in einem Aufruf, grün.
+- [x] Review durch einen frischen Agenten über `git diff origin/alpha...HEAD` (Prüfliste
   `.claude/skills/dev-zunder-ausfuehren/references/review-pruefliste.md`, Design-Doc, dieser Plan);
   bestätigte Befunde in eigenen Commits.
-- [ ] Bilder der Änderung (Hinweis auf der Seite der Helfer, hell und dunkel) nach
+- [x] Bilder der Änderung (Hinweis auf der Seite der Helfer, hell und dunkel) nach
   `dev-zunder-ausfuehren`, „Bilder der Änderung“.
-- [ ] Plan vollständig abgehakt, Push, PR gegen `alpha`, Zunder auf `review` mit `pr_url`.
+- [x] Plan vollständig abgehakt, Push, PR gegen `alpha`, Zunder auf `review` mit `pr_url`.
