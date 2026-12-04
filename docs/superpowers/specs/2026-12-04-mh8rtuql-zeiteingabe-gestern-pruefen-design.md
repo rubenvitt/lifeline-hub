@@ -2,7 +2,8 @@
 
 Stand 04.12.2026, Route `entwurf` (E1: Entscheidung zwischen drei Deutungen, E2: Regeländerung in
 `frontend/AGENTS.md`, „Zeiteingabe ist ein Textfeld“). Nachzug aus LLH-2276 („Drei Sorten
-Grenze“). Zunder: https://zunder.rubeen.dev/#/aufgabe/mh8rtuqlyibivxelqz3xb12i
+Grenze“). Freigegeben von Ruben am 04.12.2026 (Weg A, Fenster 60 min und die vier eigenen
+Entscheidungen). Zunder: https://zunder.rubeen.dev/#/aufgabe/mh8rtuqlyibivxelqz3xb12i
 
 ## Ausgangslage
 
@@ -133,11 +134,12 @@ neu:     liegt in der Zukunft                        (rot), wird nicht übernomm
   `onHinweis` meldet die Sorte, kein Hinweis für Fristfelder und Felder ohne Art.
 - `Schnellerfassung.test.tsx` / `schnellerfassungModell.test.ts`: `/zeit 1830` um 18:20 und die
   Eingabe im Feld Zeit führen zur Rückfrage („Zeit liegt 10 min in der Zukunft“, zweites
-  „Erfassen“ sendet); der Umweg über das volle Datum im bestehenden Test entfällt.
+  „Erfassen“ sendet). Der bestehende Test mit vollem Datum bleibt: 18:30 liegt dort mehr als
+  60 min voraus.
 - Bilder: ETB-Fußzeile, ein Formularfeld (Meldung Eingang), Kräfte-Zeitachse mit Grund; je vorher
   und nachher.
 
-## Eigene Entscheidungen (zum Abnicken)
+## Eigene Entscheidungen (abgenickt 04.12.2026)
 
 1. Das Fenster gilt auch für Tag mit Uhrzeit ohne Monat oder Jahr (Regel 2); sonst fiele „041830“
    weiter still in den Vormonat.
