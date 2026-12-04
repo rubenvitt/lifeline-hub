@@ -735,36 +735,39 @@ export default function PersonalPage() {
           {/* `zufluss` bleibt `sammelbanner`: Einheitswechsel, Status und Position sind Bedienziele
               der Zeile. Wechselt eine Person unter Fokus oder Zeiger die Einheit, hält die
               Schleuse Platz und Folge, bis beide die Sicht verlassen (D6). */}
-          <Datensicht
-            bezeichnung="Personal im Einsatz"
-            spalten={spalten}
-            daten={eps}
-            zeilenSchluessel="id"
-            ladend={epQuery.isLoading}
-            leerText="Noch kein Personal disponiert"
-            suche={{ platzhalter: 'Name, Funktion' }}
-            mehrzahl="Kräften"
-            gedaechtnis={gedaechtnis}
-            spaltenAusVoreinstellung={['traeger', 'ruhe', 'bemerkung']}
-            zeilenFehler={(p) => zeilen.grund(p.id)}
-            gruppen={
-              einheitGruppen
-                ? {
-                    ...einheitGruppen,
-                    // Die Gruppenköpfe stehen direkt unter dem Seitentitel (h1).
-                    unterEbene: 1,
-                  }
-                : undefined
-            }
-            zeilenKlasse={(r) => (r.id === highlightId ? 'zeile-hervorgehoben' : undefined)}
-            karte={{
-              art: 'plan',
-              titel: { spalte: 'name', ziel: (ep) => einsatzkraftPfad(einsatzId, ep.id) },
-              status: (ep) => personalStatusDarstellung(ep),
-              statusBedienung: (ep) => (darfSchreiben ? statusBedienungVon(ep) : null),
-              sekundaer: kartenFelder,
-            }}
-          />
+          {/* Aufforderungen in der Tabelle einzeilig (`index.css`, Gate 1 „Kräfte-Listen“). */}
+          <div className="lfh-aufforderung-einzeilig" style={{ display: 'contents' }}>
+            <Datensicht
+              bezeichnung="Personal im Einsatz"
+              spalten={spalten}
+              daten={eps}
+              zeilenSchluessel="id"
+              ladend={epQuery.isLoading}
+              leerText="Noch kein Personal disponiert"
+              suche={{ platzhalter: 'Name, Funktion' }}
+              mehrzahl="Kräften"
+              gedaechtnis={gedaechtnis}
+              spaltenAusVoreinstellung={['traeger', 'ruhe', 'bemerkung']}
+              zeilenFehler={(p) => zeilen.grund(p.id)}
+              gruppen={
+                einheitGruppen
+                  ? {
+                      ...einheitGruppen,
+                      // Die Gruppenköpfe stehen direkt unter dem Seitentitel (h1).
+                      unterEbene: 1,
+                    }
+                  : undefined
+              }
+              zeilenKlasse={(r) => (r.id === highlightId ? 'zeile-hervorgehoben' : undefined)}
+              karte={{
+                art: 'plan',
+                titel: { spalte: 'name', ziel: (ep) => einsatzkraftPfad(einsatzId, ep.id) },
+                status: (ep) => personalStatusDarstellung(ep),
+                statusBedienung: (ep) => (darfSchreiben ? statusBedienungVon(ep) : null),
+                sekundaer: kartenFelder,
+              }}
+            />
+          </div>
           <EntlassenBlock
             titel="Entlassen"
             endeWort="entlassen"
