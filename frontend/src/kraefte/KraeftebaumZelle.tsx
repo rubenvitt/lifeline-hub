@@ -21,7 +21,7 @@ import type { PersonAnzeige, RasterZeile } from './meldebildRaster';
  * | Fahrzeug    | Fahrzeugzeichen 22 px           | Funkrufname Mono        |
  * | Person      | Positionsmarke F/UF/M (+ „EF“)  | Name normal             |
  * | Gruppe      | —                               | Augenbraue (Versalien)  |
- * | Material    | Kurzwort „Mtl.“                 | Bezeichnung normal      |
+ * | Material    | Wort „Material“                 | Bezeichnung normal      |
  *
  * Den Einzug zeichnet die `Datensicht` (eine Einzugsrechnung, LFH-977). `data-art` trägt die
  * Zeilenart für Druck-CSS und Prüfungen.
@@ -263,9 +263,11 @@ export default function KraeftebaumZelle({
           ? materialPfad(einsatzId, { material: z.mittelId })
           : null;
       return huelle(
-        // Das Kürzel schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` es
-        // sonst als „Mtl“ über „.“ brechen (LFH-1007).
-        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>Mtl.</span>,
+        // Das Wort schrumpft nicht: im Druck ließ die Zellregel `overflow-wrap: anywhere` das
+        // frühere Kürzel „Mtl.“ sonst brechen (LFH-1007). Ausgeschrieben seit LLH-2279.
+        <span style={{ ...schriftStil('meta'), color: rollen.schwach, flexShrink: 0 }}>
+          Material
+        </span>,
         <>{name(z.bezeichnung, ziel)}</>,
       );
     }

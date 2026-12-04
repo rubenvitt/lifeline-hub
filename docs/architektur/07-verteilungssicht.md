@@ -174,7 +174,7 @@ Diese ausgehenden Verbindungen hängen an Schaltern (Vorgaben aus `src/config.rs
 flowchart LR
   PR["PR auf alpha"] -->|jeder Push| CIPR["pr.yml<br/>Schnellprüfungen"]
   PR -->|Merge| CI["ci.yml auf alpha, beta, main<br/>Schnellprüfungen und Suiten,<br/>laufende Tests enden, ein Push wartet"]
-  PR -->|Merge| KAN["migrationen-kanal.yml,<br/>ruleset.yml (nur alpha)"]
+  PR -->|Merge| KAN["nach-dem-merge.yml: migrationen-kanal.yml,<br/>ruleset.yml (nur alpha), stau-waechter.yml"]
   CIPR -->|"Label voll: ruft auf"| SU["suiten.yml<br/>Rust, Frontend, Bericht"]
   CI -->|ruft auf| SU
   SU -->|ruft auf| E2E["e2e.yml<br/>e2e-Binary, e2e 1/4 bis 4/4"]

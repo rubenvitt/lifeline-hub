@@ -233,7 +233,7 @@ describe('EinheitVorlageDetailPage', () => {
     const user = userEvent.setup();
     renderDetail(SANITAETSZUG.id);
     expect(
-      await screen.findByText('Vorgabe des Einheitstyps: mind. 1 Rettungssanitäter'),
+      await screen.findByText('Vorgabe des Einheitstyps: mindestens 1 Rettungssanitäter'),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Qualifikation fordern' }));

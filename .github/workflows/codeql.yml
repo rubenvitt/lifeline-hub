@@ -12,7 +12,8 @@
 #
 # Läuft nur, wenn das Default Setup in den Repo-Einstellungen abgeschaltet ist; sonst lehnt
 # GitHub den Upload dieses Workflows ab.
-name: CodeQL
+name: Kanal · CodeQL
+run-name: "${{ github.event_name == 'push' && format('CodeQL · {0}', github.ref_name) || github.event_name == 'schedule' && 'CodeQL · wöchentlich' || format('CodeQL · {0} · von Hand', github.ref_name) }}"
 
 on:
   push:

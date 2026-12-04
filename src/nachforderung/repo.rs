@@ -314,6 +314,7 @@ pub async fn create_tx(
         Some(b) => Some(
             zeitstil_laden(&mut *tx, einsatz_id)
                 .await?
+                .mit_stellen()
                 .zeitpunkt_text(b),
         ),
         None => None,
@@ -901,6 +902,7 @@ pub async fn sage_zu(
             Some(e) => Some(
                 zeitstil_laden(&mut *conn, einsatz_id)
                     .await?
+                    .mit_stellen()
                     .zeitpunkt_text(e),
             ),
             None => None,
@@ -1149,6 +1151,7 @@ pub async fn aktualisiere(
                     "Eintreffen erwartet {}",
                     zeitstil_laden(&mut *conn, einsatz_id)
                         .await?
+                        .mit_stellen()
                         .zeitpunkt_text(e)
                 ),
                 None => "ohne erwartetes Eintreffen".into(),

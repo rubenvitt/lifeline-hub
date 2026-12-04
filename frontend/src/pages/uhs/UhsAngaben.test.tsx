@@ -87,7 +87,7 @@ describe('UhsAngaben · Lesen', () => {
     expect(within(p).getByText('BHP 50')).toBeInTheDocument();
     expect(within(p).getByText('Halle 3')).toBeInTheDocument();
     expect(within(p).getByText('6')).toBeInTheDocument();
-    expect(within(p).getByText('mind. 1 Rettungssanitäter')).toBeInTheDocument();
+    expect(within(p).getByText('mindestens 1 Rettungssanitäter')).toBeInTheDocument();
     expect(within(p).getByText('—')).toBeInTheDocument();
   });
 

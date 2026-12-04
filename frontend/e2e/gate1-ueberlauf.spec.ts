@@ -1891,7 +1891,7 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
   }
 
   for (const rolle of ['admin', 'beobachter'] as const) {
-    test(`Fükw-Desktop (1440 px) · ${rolle}: Kennung, Marke und Einteilung in einer Zeile, Zeile höchstens 48 px`, async ({
+    test(`Fükw-Desktop (1440 px) · ${rolle}: Kennung, Marke und Einteilung ohne eigene Zeile für Auslöser`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1366, height: 768 });
@@ -1937,7 +1937,11 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
         }
       }
 
-      // ── Fahrzeuge: der Aufklapp-Auslöser „Details“ neben dem Funkrufnamen (LLH-1255).
+      // ── Fahrzeuge: der Aufklapp-Auslöser „Details“ neben dem Funkrufnamen (LLH-1255). Seit die
+      //    Rail 90 px breit ist (LLH-2279), fehlen dem Funkrufnamen bei 1440 px 26 px für Name,
+      //    „ad-hoc“ und „Details“ in einer Zeile. „ad-hoc“ darf unter den Namen rutschen
+      //    (Entscheidung Ruben, 03.12.2026); „Details“ bleibt neben der Kennung, der Name selbst
+      //    bricht nicht um. Gemessen 62 px, zwei Textzeilen wie neben dem Typ (LLH-1790).
       await page.goto(`/einsaetze/${einsatzId}/fahrzeuge`);
       const region = page.getByRole('region', { name: 'Fahrzeuge im Einsatz', exact: true });
       const zeile = region.locator('tr.ant-table-row').filter({ hasText: KRAFT_FAHRZEUG });
@@ -1951,12 +1955,13 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
         name.boundingBox(),
       ]);
       messwerte.push(`fahrzeuge: Zeile ${z!.height}px`);
-      expect(z!.height, 'fahrzeuge: Zeilenhöhe').toBeLessThanOrEqual(48);
-      // Dieselbe Zeile: die senkrechten Mitten liegen beieinander, der Auslöser steht rechts.
-      expect(
-        Math.abs(a!.y + a!.height / 2 - (n!.y + n!.height / 2)),
-        'fahrzeuge: Auslöser und Kennung in einer Zeile',
-      ).toBeLessThanOrEqual(4);
+      expect(z!.height, 'fahrzeuge: Zeilenhöhe, höchstens zwei Textzeilen').toBeLessThanOrEqual(64);
+      expect(n!.height, 'fahrzeuge: Funkrufname einzeilig').toBeLessThanOrEqual(24);
+      // Neben der Kennung, nicht in einer eigenen Zeile darunter: Der Auslöser beginnt, bevor die
+      // Namenszeile endet, und steht rechts von ihr.
+      expect(a!.y, 'fahrzeuge: Auslöser neben der Kennung, nicht darunter').toBeLessThan(
+        n!.y + n!.height,
+      );
       expect(a!.x, 'fahrzeuge: Auslöser rechts der Kennung').toBeGreaterThan(n!.x + n!.width);
       // Bedienbar per Tastatur: Enter klappt auf.
       await ausloeser.focus();

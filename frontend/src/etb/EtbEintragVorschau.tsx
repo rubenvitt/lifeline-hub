@@ -79,7 +79,7 @@ function EintragInhalt({
   fundstellen?: string;
 }) {
   const { token, rollen } = useRollen();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, serverText } = useAnzeigeKonventionen();
   const darfOriginal = useDarfOriginalLaden(einsatzId);
   const farbe = etbTypFarbe(e.typ, token);
   const vonAn =
@@ -176,7 +176,7 @@ function EintragInhalt({
         )}
       </Datenraster>
       <Markdown variante="kompakt" unterEbene={VORSCHAU_UNTER_EBENE} fundstellen={fundstellen}>
-        {e.inhalt}
+        {serverText(e.inhalt, e.zeitstellen)}
       </Markdown>
       {/* Rendert nichts ohne Verknüpfung. */}
       <EtbBacklinkBadges eintrag={e} einsatzId={einsatzId} />

@@ -940,36 +940,38 @@ describe('Rückmeldung je Rasterzeile', () => {
     expect(gruende('eh-3')).toEqual([{ art: 'rueckmeldung_keine' }]);
     // Die Dauer wächst mit der Seitenuhr (fällig 11:59).
     expect(gruende('eh-2', dayjs.utc('2026-09-22 12:46:00')).map(grundWort)).toEqual([
-      'Rückm. überfällig seit 47 min',
+      'Rückmeldung überfällig seit 47 min',
     ]);
     expect(gruende('eh-2', dayjs.utc('2026-09-22 14:04:00')).map(grundWort)).toEqual([
-      'Rückm. überfällig seit 2 h 05 min',
+      'Rückmeldung überfällig seit 2 h 05 min',
     ]);
-    expect(gruende('eh-3').map(grundWort)).toEqual(['keine Rückm.']);
+    expect(gruende('eh-3').map(grundWort)).toEqual(['keine Rückmeldung']);
   });
 
   it('in der ersten Minute „seit < 1 min“, nie „seit 0 min“ (Review)', () => {
     expect(grundWort({ art: 'rueckmeldung_ueberfaellig', seitMin: 0 })).toBe(
-      'Rückm. überfällig seit < 1 min',
+      'Rückmeldung überfällig seit < 1 min',
     );
     expect(grundWort({ art: 'rueckmeldung_ueberfaellig', seitMin: 0, einheiten: 2 })).toBe(
-      '2 Einh. Rückm. überfällig, längste seit < 1 min',
+      '2 Einheiten Rückmeldung überfällig, längste seit < 1 min',
     );
     // Ab der ersten vollen Minute die Dauer.
     expect(grundWort({ art: 'rueckmeldung_ueberfaellig', seitMin: 1 })).toBe(
-      'Rückm. überfällig seit 1 min',
+      'Rückmeldung überfällig seit 1 min',
     );
   });
 
   it('fasst mehrere Einheiten eines Abschnitts zusammen (LLH-1739)', () => {
     expect(grundWort({ art: 'rueckmeldung_ueberfaellig', seitMin: 47, einheiten: 1 })).toBe(
-      'Rückm. überfällig seit 47 min',
+      'Rückmeldung überfällig seit 47 min',
     );
     expect(grundWort({ art: 'rueckmeldung_ueberfaellig', seitMin: 47, einheiten: 3 })).toBe(
-      '3 Einh. Rückm. überfällig, längste seit 47 min',
+      '3 Einheiten Rückmeldung überfällig, längste seit 47 min',
     );
-    expect(grundWort({ art: 'rueckmeldung_keine', einheiten: 1 })).toBe('keine Rückm.');
-    expect(grundWort({ art: 'rueckmeldung_keine', einheiten: 2 })).toBe('2 Einh. ohne Rückm.');
+    expect(grundWort({ art: 'rueckmeldung_keine', einheiten: 1 })).toBe('keine Rückmeldung');
+    expect(grundWort({ art: 'rueckmeldung_keine', einheiten: 2 })).toBe(
+      '2 Einheiten ohne Rückmeldung',
+    );
   });
 
   it('gibt Ausfall und Material als Anzahl, mit Wort in der Einzahl wie im Meldebild', () => {

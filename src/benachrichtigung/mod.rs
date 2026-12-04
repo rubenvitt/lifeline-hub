@@ -552,6 +552,10 @@ pub struct BenachrichtigungAnzeige {
     /// Kennung des Bezugs ohne Inhalte Betroffener, etwa „Auftrag #12“; fehlt, wo es keine gibt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// Die Zeiten in `detail` (LLH-2434, [`crate::zeitstellen`]): die Oberfläche schreibt sie in
+    /// der wirksamen Schreibweise, auch der Wahl am Gerät. Fehlt ohne Zeit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail_zeitstellen: Option<Vec<crate::zeitstellen::Zeitstelle>>,
     /// Sprungziel im Frontend (Muster aus `frontend/src/routing/deeplinks.ts`).
     pub pfad: String,
 }

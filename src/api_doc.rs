@@ -222,6 +222,8 @@ use utoipa::OpenApi;
         crate::erinnerung::ErinnerungStatus,
         crate::programmpunkt::Programmpunkt,
         crate::etb::EtbEintragAnzeige,
+        crate::zeitstellen::Zeitrolle,
+        crate::zeitstellen::Zeitstelle,
         crate::etb::FolgeauftragVerweis,
         crate::etb::BerichtigungVerweis,
         crate::etb::EinheitVerweis,

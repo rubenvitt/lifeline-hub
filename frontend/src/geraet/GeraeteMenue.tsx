@@ -82,7 +82,7 @@ export function GeraeteMenue() {
       key: 'helligkeit',
       type: 'group',
       label: warnungAktiv
-        ? `Helligkeit · mind. ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
+        ? `Helligkeit · mindestens ${HELLIGKEIT_BODEN_WARNUNG} % (Warnung aktiv)`
         : 'Helligkeit',
       children: HELLIGKEIT_OPTIONEN.map(({ wert, titel, Icon }) => {
         const eintrag = umschaltEintrag(

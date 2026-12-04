@@ -195,7 +195,7 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
   --lfh-typo-augenbraue-gewicht: 600;
   --lfh-typo-augenbraue-sperrung: 0.08em;
   --lfh-typo-rail-etikett-groesse: 11px;
-  --lfh-typo-rail-etikett-gewicht: 500;
+  --lfh-typo-rail-etikett-gewicht: 600;
   --lfh-typo-rail-etikett-sperrung: 0.04em;
   --lfh-typo-meta-groesse: 11px;
   --lfh-typo-meta-gewicht: 400;
@@ -422,6 +422,23 @@ a{color:var(--ant-color-link);text-decoration:var(--ant-link-decoration);backgro
   }
   50% {
     opacity: 0.9;
+  }
+}
+.lfh-ruheleiste {
+  transform-origin: left center;
+  animation: lfh-ruhe linear forwards;
+}
+@keyframes lfh-ruhe {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lfh-ruheleiste {
+    animation: none;
   }
 }
 .lfh-fehler {

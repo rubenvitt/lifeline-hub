@@ -2,12 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
- * Empfänger einer Ausgabe in der Oberfläche (LLH-1055 Teil II, Spec `kraefte-verpflegung`,
- * „Empfänger wählen“ und „Noch nicht verpflegt“): in der Ausgabeansicht eine Gruppe über „Wählen“
- * aus „Noch nicht verpflegt“ als Empfänger setzen, ihre Stärke mit „+n“ zählen und buchen; danach
- * steht sie unter „Verpflegt“, die Schwestergruppe weiter unter „Noch nicht verpflegt“, die
- * Einheit ohne Eintreffen gesondert. Im Handschuh-Betrieb bei 390 px tragen Empfängerwahl,
- * „+n“ und „Wählen“ die Staffel (72 px), und nichts scrollt waagrecht.
+ * Empfänger einer Ausgabe in der Oberfläche (LLH-1055 Teil II, LLH-2419 V4, Spec
+ * `kraefte-verpflegung`, „Empfänger wählen“ und „Ohne Ausgabe“): in der Ausgabeansicht eine Gruppe
+ * aus der Gruppe „ohne Ausgabe“ der Empfängerwahl setzen, ihre Stärke mit „+n“ zählen und buchen;
+ * danach steht sie unter „Mit Ausgabe“, die Schwestergruppe weiter unter „Ohne Ausgabe“, die
+ * Einheit ohne Eintreffen gesondert. Im Handschuh-Betrieb bei 390 px tragen Empfängerwahl und
+ * „+n“ die Staffel (72 px), und nichts scrollt waagrecht.
  *
  * Seeding als Admin über die API. Kein `networkidle` (LFH-385).
  *
@@ -82,11 +82,19 @@ async function setzeDichte(page: Page, dichte: 'kompakt' | 'handschuh') {
   await page.evaluate(([k, w]) => localStorage.setItem(k, w), [DICHTE_SCHLUESSEL, dichte]);
 }
 
+/** Die eingeklappte Klappe „Einheiten · …“ unter den Tasten aufklappen (LLH-2419 V4). */
+async function standAufklappen(page: Page) {
+  const kopf = page.locator('[data-lfh="ausgabe-einheiten"] .ant-collapse-header');
+  if ((await kopf.getAttribute('aria-expanded')) !== 'true') await kopf.click();
+}
+
 const offen = (page: Page) => page.locator('[data-lfh="stand-offen"] > li');
 const verpflegt = (page: Page) => page.locator('[data-lfh="stand-verpflegt"] > li');
 
 for (const dichte of ['kompakt', 'handschuh'] as const) {
-  test(`Gruppe wählen, Stärke zählen, buchen: danach „Verpflegt“ (${dichte})`, async ({ page }) => {
+  test(`Gruppe wählen, Stärke zählen, buchen: danach „Mit Ausgabe“ (${dichte})`, async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     if (dichte === 'handschuh') await page.setViewportSize(HANDSCHIRM);
     const { e, zf } = await saeen(page);
@@ -99,15 +107,19 @@ for (const dichte of ['kompakt', 'handschuh'] as const) {
     // Vorgabe „ohne Empfänger“; alle drei eingetroffenen Einheiten fehlen noch.
     await expect(page.getByRole('combobox', { name: 'Empfänger' })).toBeEnabled();
     await expect(page.locator('[data-lfh="ausgabe-empfaenger"]')).toContainText('ohne Empfänger');
+    await expect(page.getByRole('button', { name: /^Einheiten · 3 ohne Ausgabe/ })).toBeVisible();
+    await standAufklappen(page);
     await expect(offen(page)).toHaveCount(3);
     const ohneEintreffen = page.locator('[data-lfh="stand-ohne-eintreffen"] > li');
     await expect(ohneEintreffen).toHaveCount(1);
     await expect(ohneEintreffen).toContainText('Wasserrettung');
 
-    // „Wählen“ an der Zeile setzt die Gruppe; „+2“ zählt ihre Stärke.
-    const waehlen = page.getByRole('button', { name: 'Empfänger wählen: Gruppe Zwei' });
-    await waehlen.click();
-    await expect(waehlen).toHaveAttribute('aria-pressed', 'true');
+    // Die Auswahl ist der einzige Ort der Wahl, „ohne Ausgabe“ steht oben; „+2“ zählt die Stärke.
+    await expect(page.getByRole('button', { name: /^Empfänger wählen/ })).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Empfänger' }).click();
+    const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+    await expect(liste.locator('.ant-select-item-group').first()).toHaveText('ohne Ausgabe');
+    await liste.locator('.ant-select-item-option', { hasText: 'Gruppe Zwei' }).click();
     await expect(page.locator('[data-lfh="ausgabe-empfaenger"]')).toContainText('Gruppe Zwei');
     const staerke = page.getByRole('button', { name: 'Stärke zählen: 2 EP an Gruppe Zwei' });
     await staerke.click();
@@ -115,13 +127,8 @@ for (const dichte of ['kompakt', 'handschuh'] as const) {
 
     if (dichte === 'handschuh') {
       // Handschuh: die Ziele tragen die Staffel; nichts scrollt waagrecht.
-      for (const ziel of [
-        staerke,
-        page.getByRole('button', { name: /^Empfänger wählen: Zug Nord/ }),
-      ]) {
-        const box = await ziel.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(72);
-      }
+      const box = await staerke.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(72);
       const feld = await page
         .locator('[data-lfh="ausgabe-empfaenger"] .ant-select')
         .first()
@@ -137,7 +144,8 @@ for (const dichte of ['kompakt', 'handschuh'] as const) {
     await page.getByRole('button', { name: 'Buchen' }).click();
     await expect(page.getByText(/^Gebucht: 2 EP zu ‚Mittag Empfänger‘/)).toBeVisible();
 
-    // Die Gruppe steht unter „Verpflegt“, Zug und Schwestergruppe weiter offen.
+    // Die Gruppe steht unter „Mit Ausgabe“, Zug und Schwestergruppe weiter offen.
+    await standAufklappen(page);
     await expect(verpflegt(page)).toHaveCount(1);
     await expect(verpflegt(page).first()).toContainText('Gruppe Zwei');
     await expect(verpflegt(page).first()).toContainText('2 EP');

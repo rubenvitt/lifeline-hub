@@ -216,17 +216,9 @@ for (const modus of ['light', 'dark'] as const) {
       // Das Etikett ist ein randloser `Status` (LLH-1780, „Rahmen heißt bedienbar“): kein Rand
       // mehr zu messen; Wort und Tönung tragen den Zustand, der Text ist oben gemessen.
 
-      // Legende der Aufgliederung: sichtbar, aber `aria-hidden` — der Textbaum sähe sie nicht.
-      const legende = karte.locator('[data-lfh="aufgliederung"] + div');
-      await expect(legende).toHaveCount(1);
-      const m = await kontrast(legende);
-      messwerte.push({ modus, karte: k.stufe, art: 'legende', ...m });
-      expect
-        .soft(
-          m.verhaeltnis,
-          `${modus}, ${k.stufe}, Aufgliederungslegende: ${m.verhaeltnis.toFixed(2)} : 1 ${JSON.stringify(m)}`,
-        )
-        .toBeGreaterThanOrEqual(TEXT[modus]);
+      // Kein Balken unter „Bedarf“ (LLH-2419 V3): die Aufteilung steht als Notiz und wird mit
+      // jedem Text in (3) gemessen.
+      await expect(karte.locator('[data-lfh="aufgliederung"]')).toHaveCount(0);
     }
     // Offen trägt keinen Zustand am Rand — dann darf er auch keinem gleichen.
     expect(raender.offen).not.toBe(raender.gedeckt);
@@ -239,8 +231,9 @@ for (const modus of ['light', 'dark'] as const) {
     );
     await expect(fehlmenge).toHaveCount(1);
     await expect(fehlmenge).toHaveText('60');
-    const skFehlt = unter.locator('li[data-kostform="vegan"] [data-lfh="sonderkost-fehlt"]');
-    await expect(skFehlt).toHaveText('fehlt 8 vegan');
+    // Sonderkost als Notiz unter „fehlt“ (LLH-2419 V1).
+    const skFehlt = unter.locator('[data-lfh="sonderkost-fehlt"][data-kostform="vegan"]');
+    await expect(skFehlt).toHaveText('davon 8 vegan');
     for (const [was, ziel] of [
       [
         'Etikett',
@@ -259,28 +252,21 @@ for (const modus of ['light', 'dark'] as const) {
         .toBeGreaterThanOrEqual(TEXT[modus]);
     }
 
-    // (2b) Zeilen je Stelle am Mittag, benannt: Name, Kennzeichen (Zweittext) und Menge.
+    // (2b) Ist je Stelle am Mittag, als Notiz unter „ausgegeben“ (LLH-2419 V1), benannt.
     const jeStelle = karteZu(page, 'Mittag Kontrast').locator('[data-lfh="je-stelle-text"]');
     await expect(jeStelle).toHaveText([
       'Feldküche Kontrast · 25 EP',
       'Turnhalle Kontrast · aufgelöst · 15 EP',
     ]);
     for (const [i, name] of ['Feldküche', 'Turnhalle'].entries()) {
-      const zeile = jeStelle.nth(i);
-      for (const [was, ziel] of [
-        ['Name', zeile],
-        ['Menge', zeile.locator('span').last()],
-        ...(i === 1 ? ([['Kennzeichen', zeile.locator('span').first()]] as const) : []),
-      ] as const) {
-        const m = await kontrast(ziel);
-        messwerte.push({ modus, karte: 'gedeckt', art: `je Stelle: ${name} ${was}`, ...m });
-        expect
-          .soft(
-            m.verhaeltnis,
-            `${modus}, je Stelle ${name}, ${was}: ${m.verhaeltnis.toFixed(2)} : 1 (Soll ≥ ${TEXT[modus]}) ${JSON.stringify(m)}`,
-          )
-          .toBeGreaterThanOrEqual(TEXT[modus]);
-      }
+      const m = await kontrast(jeStelle.nth(i));
+      messwerte.push({ modus, karte: 'gedeckt', art: `je Stelle: ${name}`, ...m });
+      expect
+        .soft(
+          m.verhaeltnis,
+          `${modus}, je Stelle ${name}: ${m.verhaeltnis.toFixed(2)} : 1 (Soll ≥ ${TEXT[modus]}) ${JSON.stringify(m)}`,
+        )
+        .toBeGreaterThanOrEqual(TEXT[modus]);
     }
 
     // (3) Jeder Text — Seitenkopf, Seiteninhalt und die beiden Hauptdialoge.
@@ -302,6 +288,14 @@ for (const modus of ['light', 'dark'] as const) {
         expect.soft(m.verhaeltnis, kontext).toBeGreaterThanOrEqual(TEXT[modus]);
       }
     };
+    // Die Buchungen liegen eingeklappt (LLH-2419 V1): aufklappen, damit auch sie gemessen werden.
+    for (const name of ['Frühstück Kontrast', 'Mittag Kontrast']) {
+      await karteZu(page, name)
+        .getByRole('button', { name: /^Ausgaben · / })
+        .click();
+      await expect(karteZu(page, name).locator('[data-lfh="verpflegung-ausgaben"]')).toBeVisible();
+    }
+    await expect(page.locator('.ant-motion-collapse')).toHaveCount(0);
     await messeTexte(kopf, 'kopf');
     await messeTexte(inhalt, 'inhalt');
 
@@ -368,12 +362,13 @@ for (const modus of ['light', 'dark'] as const) {
     for (const tragend of [
       ...KARTEN.flatMap((k) => [k.name, k.wort]),
       /^\d{6}–(\d\d)?\d{4}$/,
-      'fehlt 8 vegan',
-      'fehlt 6 vegan',
-      'Bedarf 12 · ausgegeben 4',
+      'davon 8 vegan',
+      'davon 6 vegan',
+      'davon 12 vegan',
+      'davon 4 vegan',
+      'Kräfte 60 · Betreute 30',
       // Deckungszeile im Dialog „Ausgabe nachtragen“: dort die einzige Angabe der Fehlmenge.
       /^Bedarf \d+ · ausgegeben \d+ · fehlt \d+ EP$/,
-      'vegan',
       '30 EP',
       'zurückgenommen',
       'Ausgabe',
@@ -404,7 +399,6 @@ for (const modus of ['light', 'dark'] as const) {
       'Anlegen',
       'Nachtragen',
       // Tertiärtext (`schwach`), bis LFH-643 unter einer Ausnahme.
-      'Sonderkost',
       'Bedarf',
       'EP',
       'Rest folgt mit der zweiten Tour',
@@ -489,7 +483,7 @@ for (const modus of ['light', 'dark'] as const) {
       })
     ).id;
     // Empfänger (LLH-1055): eine eingetroffene Gruppe und eine Einheit ohne Eintreffen, damit
-    // Empfängerwahl und „Noch nicht verpflegt“ samt „Wählen“ gemessen werden.
+    // der Stand „Ohne Ausgabe“ samt „ohne Eintreffen“ gemessen wird (LLH-2419 V2/V4).
     const { id: gruppe } = await post(page, `/api/incidents/${einsatzId}/units`, {
       name: 'Gruppe Kontrast',
     });
@@ -531,8 +525,10 @@ for (const modus of ['light', 'dark'] as const) {
         .toBeGreaterThanOrEqual(TEXT[modus]);
 
       // Jeder Text außerhalb gesperrter Knöpfe.
-      // Die gewählte Zeile trägt die Auswahlfläche; ihr Text wird darauf gemessen.
-      await page.getByRole('button', { name: 'Empfänger wählen: Gruppe Kontrast' }).click();
+      // Der Stand liegt eingeklappt (LLH-2419 V4): aufklappen, dann messen.
+      await page.locator('[data-lfh="ausgabe-einheiten"] .ant-collapse-header').click();
+      await expect(page.locator('[data-lfh="verpflegung-stand"]')).toBeVisible();
+      await expect(page.locator('.ant-motion-collapse')).toHaveCount(0);
       await page.mouse.move(0, 0);
       for (const bereich of [
         'ausgabe-kopf',
@@ -562,16 +558,16 @@ for (const modus of ['light', 'dark'] as const) {
       await expect(minus).toHaveCSS('border-top-style', 'dashed');
     }
     for (const tragend of [
-      'Sammlung',
+      'nichts gezählt',
       '+1',
       '+5',
       '+10',
       'Menge …',
-      'Soll',
+      'Bedarf',
       'fehlt',
       'Gruppe Kontrast',
       'Wasserrettung Kontrast',
-      'Wählen',
+      'Ohne Ausgabe · 1',
     ]) {
       expect(
         gemessen.filter((t) => t === tragend).length,

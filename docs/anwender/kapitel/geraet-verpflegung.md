@@ -9,7 +9,7 @@ quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/geraet/stellenNam
 
 Ein Tablet an der **Essensausgabe** zählt, wie viele Essensportionen (EP) je Zeitfenster
 ausgegeben sind, bucht sie bei Bedarf auf die Einheit, die abholt, zeigt, welche Einheit noch
-nicht verpflegt ist, und meldet eine Fehlmenge an die Einsatzleitung. Die Zeitfenster mit ihrem
+ohne Ausgabe ist, und meldet eine Fehlmenge an die Einsatzleitung. Die Zeitfenster mit ihrem
 Bedarf plant die Einsatzleitung; das Tablet arbeitet mit ihnen, plant aber selbst nicht.
 
 Die Einsatzleitung koppelt das Tablet einsatzweit oder an eine Verpflegungsstelle (siehe
@@ -25,11 +25,12 @@ die ohne Zuordnung, und jede Ausgabe gehört zu ihr. Die Navigation unten führt
 
 1. „Verpflegung“ öffnen. Oben wechselt die Leiste zwischen „laufend & anstehend“, „vergangen“
    und „Stellen“.
-2. Jede Karte zeigt Bezeichnung, Zeitraum und die Art, etwa „warm“, dazu „Bedarf“ (Kräfte,
-   Betreute, weitere), „Ausgegeben“ und „Fehlt“, darunter je Stelle das dort Ausgegebene, die
-   Sonderkost und die einzelnen Ausgaben.
+2. Jede Karte zeigt Bezeichnung, Zeitraum und die Art, etwa „warm“, dazu „Bedarf“, „ausgegeben“
+   und „fehlt“. Darunter stehen als Notiz die Aufteilung des Bedarfs (etwa „Kräfte 120 · Betreute
+   30“), je Stelle das dort Ausgegebene und die Sonderkost („davon … vegetarisch“). Die einzelnen
+   Ausgaben liegen in der Klappe „Ausgaben“, die Einheiten in der Klappe „Einheiten“.
 
-   ![Zwei Zeitfenster am Verpflegungstablet: „Mittagessen“ warm mit Unterdeckung, 80 von 150 EP ausgegeben, alle an der „Ausgabe Gesamtschule“, und „Abendessen“ offen, je mit der Klappe „Einheiten“](../bilder/geraet-verpflegung/zeitfenster.png)
+   ![Zwei Zeitfenster am Verpflegungstablet: „Mittagessen“ warm mit Unterdeckung, 80 von 150 EP ausgegeben, alle an der „Ausgabe Gesamtschule“, und „Abendessen“ offen, je mit den Klappen „Ausgaben“ und „Einheiten“](../bilder/geraet-verpflegung/zeitfenster.png)
 
 3. Unter „Stellen“ die Verpflegungsstellen des Einsatzes lesen: Art, Standort, Status und das
    laufende Zeitfenster mit den an der Stelle ausgegebenen Portionen.
@@ -39,37 +40,40 @@ oder „Unterdeckung“ (Fehlmenge, Zeitfenster hat begonnen).
 
 ### Portionen zählen
 
-1. Beim laufenden oder anstehenden Zeitfenster „Ausgabe öffnen“ wählen. Oben stehen „Soll“,
-   „ausgegeben“ und „fehlt“, unten die Zähltasten; die Navigation zeigt weiter „Verpflegung“.
-   „Ausgabe öffnen“ in der Zeile einer Stelle auf der Karte öffnet die Ausgabe gleich mit dieser
-   Stelle.
+1. Am Zeitfenster „Ausgabe öffnen“ wählen. Oben stehen „Bedarf“, „ausgegeben“ und „fehlt“,
+   unten die Zähltasten; die Navigation zeigt weiter „Verpflegung“.
 2. Unter den Zahlen die eigene Stelle wählen oder „ohne Stelle“. Ist dem Zeitfenster genau eine
    Stelle zugeordnet, ist sie schon gewählt. Daneben steht, wie viel an ihr ausgegeben ist, etwa
    „an der Stelle 80 EP“. An einer Stelle gekoppelt gibt es keine Wahl: Dort steht fest
    „Stelle …“ mit der eigenen Stelle.
-3. Holt eine Einheit ab, unter „Empfänger“ die Einheit wählen oder weiter unten in der Liste
-   „Noch nicht verpflegt“ bei ihr „Wählen“ tippen. Die Taste mit ihrer Stärke, etwa „+9“, zählt so
+3. Holt eine Einheit ab, unter „Empfänger“ die Einheit wählen; oben in der Liste stehen unter
+   „ohne Ausgabe“ die Einheiten, die in diesem Zeitfenster noch nichts bekommen haben. Die Taste mit ihrer Stärke, etwa „+9“, zählt so
    viele Portionen auf einmal; „−1“ nimmt einzelne zurück, wenn weniger da sind. Für eine
    Zuführung „Zuführung …“ mit dem Abschnitt wählen, für Betroffene in einer Betreuungsstelle die
    Stelle unter „Betreuungsstelle“, sonst bleibt es bei „ohne Empfänger“.
 4. Je ausgegebene Portion „+1“ tippen, für mehrere „+5“, „+10“ oder „Menge …“. Für Sonderkost die
-   Taste der Kostform tippen, etwa „vegetarisch“; sie zählt auch in die Sammlung.
+   Taste der Kostform tippen, etwa „vegetarisch“; sie zählt auch in die Sammlung. Neben „Buchen“
+   steht, was gezählt und noch nicht gebucht ist, etwa „2 EP gezählt“.
 
-   ![Ausgabe „Mittagessen“ am Tablet mit der gewählten Stelle „Ausgabe Gesamtschule“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, offener Sammlung und „+ 3 ausstehend“, dem Anfang der Liste „Noch nicht verpflegt“ und den Zähltasten am unteren Rand](../bilder/geraet-verpflegung/ausgabe-zaehlen.png)
+   ![Ausgabe „Mittagessen“ am Tablet mit der gewählten Stelle „Ausgabe Gesamtschule“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, „2 EP gezählt“ und „+ 3 ausstehend“, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand](../bilder/geraet-verpflegung/ausgabe-zaehlen.png)
 
 5. Verzählt: „−1“ nimmt die zuletzt gezählte Portion zurück.
-6. Nichts weiter tun: nach kurzer Ruhe bucht das Tablet die Sammlung als eine Ausgabe und meldet
-   „Gebucht: …“ mit „Rückgängig“. „Buchen“ bucht sofort.
+6. Nichts weiter tun: eine dünne Leiste unter „… EP gezählt“ läuft ab, dann bucht das Tablet die
+   Sammlung als eine Ausgabe, zeigt „… EP gebucht“ mit der Uhrzeit und meldet „Gebucht: …“ mit
+   „Rückgängig“. „Buchen“ bucht sofort.
 
-### Sehen, welche Einheit noch nicht verpflegt ist
+### Sehen, welche Einheit noch ohne Ausgabe ist
 
-1. In der Ausgabeansicht unter den Sonderkost-Tasten „Noch nicht verpflegt“ lesen: die
-   eingetroffenen Einheiten ohne Ausgabe in diesem Zeitfenster, mit Funkrufname, Stärke und
-   Abschnitt. Darunter stehen gesondert die Einheiten „ohne Eintreffen“.
-2. Unter „Verpflegt“ stehen die Einheiten mit Menge und Uhrzeit ihrer Ausgabe, die Zuführungen
-   an Abschnitte und die Ausgaben an Betreuungsstellen. Am an eine Stelle gekoppelten Tablet steht eine Einheit, die an einer anderen
-   Stelle oder ohne Stelle Portionen bekam, dort als „anderswo verpflegt · … EP“.
-3. Auf der Liste der Zeitfenster zeigt die Klappe „Einheiten“ jeder Karte dieselben Listen.
+1. In der Ausgabeansicht unter den Sonderkost-Tasten die Klappe „Einheiten“ aufklappen. Ihr Kopf
+   nennt die Zahlen, etwa „Einheiten · 3 ohne Ausgabe · 1 mit Ausgabe · 20 EP ohne Empfänger“.
+2. Unter „Ohne Ausgabe“ stehen die eingetroffenen Einheiten ohne Ausgabe in diesem Zeitfenster,
+   mit Funkrufname, Stärke und Abschnitt. Darunter stehen gesondert die Einheiten „ohne
+   Eintreffen“.
+3. Unter „Mit Ausgabe“ stehen die Einheiten mit Menge und Uhrzeit ihrer Ausgabe, die Zuführungen
+   an Abschnitte und die Ausgaben an Betreuungsstellen. Am an eine Stelle gekoppelten Tablet steht
+   eine Einheit, die an einer anderen Stelle oder ohne Stelle Portionen bekam, dort als „Ausgabe
+   anderswo · … EP“.
+4. Auf der Liste der Zeitfenster zeigt die Klappe „Einheiten“ jeder Karte dieselben Listen.
 
 ### Ausgabe nachtragen
 
@@ -81,12 +85,13 @@ oder „Unterdeckung“ (Fehlmenge, Zeitfenster hat begonnen).
    unter „Stelle“ die Stelle; an einer Stelle gekoppelt steht dort fest die eigene, und ein
    Zuführungsziel gibt es nicht. „Zeitpunkt“ leer heißt jetzt. Der Ort (im Einsatz mit Stellen
    „Zuführungsziel“), Sonderkost und eine Bemerkung stehen unter „Weitere Angaben“.
-3. „Nachtragen“ wählen. Die Ausgabe steht danach in der Karte, „Ausgegeben“ und „Fehlt“ rechnen
-   sie mit.
+3. „Nachtragen“ wählen. Die Ausgabe steht danach in der Klappe „Ausgaben“ der Karte,
+   „ausgegeben“ und „fehlt“ rechnen sie mit.
 
 ### Ausgabe zurücknehmen
 
-1. In der Karte oder unter „Letzte Buchungen“ bei der Ausgabe „Zurücknehmen“ wählen.
+1. In der Karte die Klappe „Ausgaben“ aufklappen oder in der Ausgabeansicht unter „Letzte
+   Buchungen“ bei der Ausgabe „Zurücknehmen“ wählen.
 2. Die Rückfrage „Ausgabe zurücknehmen?“ mit „Zurücknehmen“ bestätigen.
 
 Die Rücknahme ist endgültig. Eine falsch gezählte Ausgabe wird zurückgenommen und neu gezählt
@@ -113,12 +118,12 @@ ein Gerät ab. Statt nachzufordern meldet das Tablet die Fehlmenge an die Einsat
 
 ### An einer Verpflegungsstelle
 
-Ist das Tablet an eine Verpflegungsstelle gekoppelt, gelten „Soll“, „ausgegeben“ und „fehlt“
+Ist das Tablet an eine Verpflegungsstelle gekoppelt, gelten „Bedarf“, „ausgegeben“ und „fehlt“
 weiter für das ganze Zeitfenster, auch für das, was an anderen Stellen ausgegeben wurde. Einzeln
 sieht das Tablet nur die Ausgaben seiner eigenen Stelle, unter „Stellen“ nur sie selbst und auf der
 Karte nur ihre Zeile. Was anderswo an Einheiten ausgegeben wurde, kennt es nur als Summe je Einheit
-(„anderswo verpflegt“), ohne Zeit und Stelle; so steht eine dort verpflegte Einheit nicht unter
-„Noch nicht verpflegt“. Ein Zeitfenster, das nur anderen Stellen zugeordnet ist, sieht das Tablet
+(„Ausgabe anderswo“), ohne Zeit und Stelle; so steht eine dort versorgte Einheit nicht unter
+„Ohne Ausgabe“. Ein Zeitfenster, das nur anderen Stellen zugeordnet ist, sieht das Tablet
 nicht. Benennt die Einsatzleitung die Stelle um, zeigt die Kopfzeile den neuen Namen ohne neue
 Anmeldung. Löst sie die Stelle auf, bleibt das Tablet gekoppelt und liest weiter; die Karte nennt
 die Stelle dann „aufgelöst“. Die Zähltasten sind gesperrt („Stelle aufgelöst“), auch ohne Netz,
@@ -135,24 +140,27 @@ Gezählte Portionen sammeln sich erst auf dem Tablet und gehen als eine Ausgabe 
 mit „Buchen“, wenn das Zeitfenster endet oder wenn eine andere Stelle oder ein anderer Empfänger
 gewählt wird. Die Ausgabe trägt Stelle und Empfänger, die bei ihrer ersten Portion gewählt
 waren. Den Empfänger merkt sich das Tablet nicht. Eine aufgelöste Stelle steht nicht zur
-Wahl. Die gewählte Stelle merkt sich das Tablet nicht; geöffnet wird mit der Stelle, aus deren
-Zeile auf der Karte „Ausgabe öffnen“ kam, sonst mit der einzigen zugeordneten Stelle oder ohne
-Stelle. Die Wahl beim Öffnen bleibt, auch wenn die Einsatzleitung währenddessen die Stellen des
-Zeitfensters ändert; nur das Auflösen der gewählten Stelle setzt sie auf „ohne Stelle“. Bei einem vergangenen Zeitfenster sind die
-Zähltasten gesperrt („Zeitfenster vorbei“). „Fehlt“ zählt nur Gebuchtes; die Sammlung steht
-daneben.
+Wahl. Die gewählte Stelle merkt sich das Tablet nicht; geöffnet wird mit der einzigen
+zugeordneten Stelle, sonst ohne Stelle. Die Wahl beim Öffnen bleibt, auch wenn die Einsatzleitung währenddessen die Stellen des
+Zeitfensters ändert; nur das Auflösen der gewählten Stelle setzt sie auf „ohne Stelle“.
 
-Zählt ein zweites Gerät am selben Zeitfenster, stehen seine Ausgaben sofort in „Ausgegeben“ und
-„Fehlt“. Unter „Letzte Buchungen“ rücken sie nicht ein, solange die Maus, der Stift oder der
+Bei einem vergangenen Zeitfenster fragt die Ausgabe einmal nach; erst nach „Trotzdem zählen“
+zählen die Tasten, mit der Uhrzeit jetzt. Für eine früher ausgegebene Mahlzeit ist „Ausgabe
+nachtragen“ der passendere Weg. „fehlt“ zählt nur Gebuchtes; die Sammlung steht daneben.
+
+Zählt ein zweites Gerät am selben Zeitfenster, stehen seine Ausgaben sofort in „ausgegeben“ und
+„fehlt“. Unter „Letzte Buchungen“ rücken sie nicht ein, solange die Maus, der Stift oder der
 Fokus in der Liste steht oder die Rückfrage „Ausgabe zurücknehmen?“ offen ist: die gezeigten
 Zeilen bleiben, wo sie sind, und im Kopf der Liste steht der Knopf „1 neu“, bis er sie einreiht.
 Eigene Ausgaben, auch nachgesendete, stehen immer sofort.
 
-### Wer als verpflegt gilt
+### Wer eine Ausgabe hat
 
-Eine Ausgabe an eine Einheit verpflegt auch ihre Untereinheiten. Eine Zuführung an einen
-Abschnitt verpflegt keine Einheit; die Zeilen der Einheiten im Abschnitt nennen sie nur. Eine
-Ausgabe an eine Betreuungsstelle verpflegt ebenfalls keine Einheit. Ohne
+Die App kennt Buchungen, nicht, wer gegessen hat. Eine Ausgabe an eine Einheit gilt auch für ihre
+Untereinheiten. Eine Ausgabe ohne Empfänger deckt den Bedarf, steht aber bei keiner Einheit; die
+Klappe „Einheiten“ nennt solche Portionen als „… EP ohne Empfänger“. Eine Zuführung an einen
+Abschnitt zählt für keine Einheit; die Zeilen der Einheiten im Abschnitt nennen sie nur. Eine
+Ausgabe an eine Betreuungsstelle zählt ebenfalls für keine Einheit. Ohne
 Eintreffen in der Kräfte-Zeitachse steht eine Einheit gesondert unter „ohne Eintreffen“, wer erst
 nach dem Ende des Zeitfensters eintraf, fehlt für dieses Zeitfenster. Die Einheiten liest das
 Tablet aus der Verpflegung selbst, mit Namen und Stärke, aber ohne Namen von Personen; die
@@ -168,10 +176,10 @@ nennt der Kopf, was darin eingetragen ist, etwa „Weitere Angaben · 3 vegan ·
 ### Ohne Netz
 
 Ausgaben merkt das Gerät ohne Netz vor und sendet sie nach (siehe
-[Arbeiten ohne Netz](ohne-netz.md)). Bis dahin stehen sie in der Karte als „ausstehend“, in der
-Ausgabeansicht unter „Letzte Buchungen“ und als „+ … ausstehend“, und zählen noch nicht in
-„Ausgegeben“ und „Fehlt“; eine vorgemerkte Ausgabe an eine Einheit nimmt diese noch nicht aus
-„Noch nicht verpflegt“, ihre Zeile zeigt „ausstehend … EP“. Wird das Tablet gesperrt, die Ansicht verlassen oder ein anderes
+[Arbeiten ohne Netz](ohne-netz.md)). Bis dahin stehen sie in der Karte im Kopf der Klappe
+„Ausgaben“ als „… ausstehend“, in der Ausgabeansicht unter „Letzte Buchungen“ und als „+ …
+ausstehend“, und zählen noch nicht in „ausgegeben“ und „fehlt“; eine vorgemerkte Ausgabe an eine
+Einheit nimmt diese noch nicht aus „Ohne Ausgabe“, ihre Zeile zeigt „ausstehend … EP“. Wird das Tablet gesperrt, die Ansicht verlassen oder ein anderes
 Zeitfenster geöffnet, geht die offene Sammlung ohne Meldung in die Warteschlange; verloren geht
 nichts. Startet das Tablet ohne Netz neu, stehen keine Zeitfenster bereit, und es gibt nichts zu
 zählen; die Ausgabeansicht zeigt dann „Zeitfenster nicht geladen“. Löst die Einsatzleitung eine

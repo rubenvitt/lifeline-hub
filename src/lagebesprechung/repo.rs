@@ -207,7 +207,8 @@ pub async fn abschliessen(
         // 3. ETB-Eintrag vom Typ `entscheidung` — ein FACHLICHER Eintrag (kein `system`): er
         //    dokumentiert die Entscheidung der Einsatzleitung, nicht eine Systemhandlung.
         let inhalt = super::render_snapshot(
-            &stil,
+            // Zeitstellen-Beilage (LLH-2434): der Text geht nur ins ETB.
+            &stil.mit_stellen(),
             lfd_nr,
             &eingabe.abgehalten_at,
             &eingabe.entschluss,

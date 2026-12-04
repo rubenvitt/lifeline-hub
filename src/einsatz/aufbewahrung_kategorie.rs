@@ -216,7 +216,10 @@ pub async fn frist_setzen(
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
     // Alte und neue Frist und die Vormerkung im ETB in Zone und Darstellung des Einsatzes
     // (LLH-1540).
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     let jetzt_s = crate::zeit::formatiere_utc(jetzt);
     let k = aenderung.kategorie;
     crate::write_retry!(pool, |conn| {
@@ -449,7 +452,10 @@ pub async fn vormerken_mit_etb(
     jetzt: &str,
 ) -> Result<Option<i64>, AppError> {
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     let mut tx = pool.begin().await?;
     // `MAX`/`MIN` vergleichen Text; alle Zeitpunkte stehen im Format von `zeit::formatiere_utc`.
     // SQLites `MAX` mit mehreren Argumenten liefert bei einem NULL selbst NULL, daher `COALESCE`.

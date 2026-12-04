@@ -203,7 +203,7 @@ async fn warne_einsatz(
     let startwert = crate::einsatz::einstellungen::etb_startwert(pool, einsatz_id).await?;
     // Zone und Darstellung des Einsatzes wie jeder andere Servertext (LLH-2278), nie UTC roh.
     let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
-    let text = warnung_text(liste, &stil);
+    let text = warnung_text(liste, &stil.mit_stellen());
     crate::write_retry!(pool, |conn| {
         crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await
     })

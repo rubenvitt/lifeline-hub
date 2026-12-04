@@ -3,7 +3,8 @@
 # am PR (`android-pruefung.yml`, dort steht alles Weitere). Eigener Workflow, weil ein Workflow nie
 # auf `pull_request` und `push` zugleich hört (ADR-0048). Kein Pflicht-Check, hält keinen Release
 # auf: rot heißt, der nächste Release signiert einen Stand, dessen App-Tests nicht grün sind.
-name: Android-Prüfung (alpha)
+name: Kanal · Android-Prüfung
+run-name: "Android-Prüfung · ${{ github.ref_name }}"
 
 on:
   push:

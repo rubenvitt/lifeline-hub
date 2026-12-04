@@ -9,7 +9,9 @@
  * nicht lesen).
  *
  * {@link verpflegungsstand} leitet je Zeitfenster ab, wer noch nicht verpflegt ist. Der Server
- * liefert keine solche Liste, weil nur der Client die vorgemerkten Ausgaben kennt:
+ * liefert keine solche Liste, weil nur der Client die vorgemerkten Ausgaben kennt. Die Oberfläche
+ * sagt seit LLH-2419 V2 „Ohne Ausgabe“ und „Mit Ausgabe“ (die App kennt Buchungen, nicht, wer
+ * gegessen hat); die Bezeichner hier bleiben (`verpflegt`, `offen`):
  *
  * - **verpflegt** ist eine Einheit, an die oder an deren Über-Einheit eine gültige (nicht
  *   zurückgenommene) Ausgabe dieses Zeitfensters ging. Unter „verpflegt“ stehen nur die direkten
@@ -206,10 +208,15 @@ export interface EmpfaengerOptionGruppe {
  * Bezeichnung. Aufgelöste Einheiten und geschlossene Stellen nur für Nachträge (`aufgeloeste`),
  * je als eigene Gruppe; der Server prüft den Zeitpunkt der Auflösung (409), eine geschlossene
  * Stelle nimmt an.
+ *
+ * Mit `stand` (Ausgabeansicht, LLH-2419 V4) teilen sich die Einheiten nach dem Stand des
+ * Zeitfensters: „ohne Ausgabe“ zuerst (wer abholen kommt, steht oben), dann „ohne Eintreffen“,
+ * „mit Ausgabe“ (selbst oder über eine Über-Einheit) und „weitere Einheiten“ (etwa erst nach dem
+ * Ende eingetroffen). Die Auswahl ist so der einzige Ort der Wahl, die Liste darunter nur Stand.
  */
 export function empfaengerOptionen(
   e: VerpflegungEmpfaenger,
-  { aufgeloeste }: { aufgeloeste: boolean },
+  { aufgeloeste, stand }: { aufgeloeste: boolean; stand?: Verpflegungsstand },
 ): EmpfaengerOptionGruppe[] {
   const option = (x: EmpfaengerEinheit) => ({
     value: empfaengerSchluessel({ art: 'einheit', id: x.id }),
@@ -220,8 +227,12 @@ export function empfaengerOptionen(
     label: x.bezeichnung,
   });
   const stellen = betreuungsstellenVon(e);
+  const aktive = e.einheiten.filter((x) => !x.aufgeloest_at);
   return [
-    { label: 'Einheiten', options: e.einheiten.filter((x) => !x.aufgeloest_at).map(option) },
+    ...(stand
+      ? einheitenNachStand(aktive, e, stand)
+      : [{ label: 'Einheiten', options: aktive }]
+    ).map((g) => ({ label: g.label, options: g.options.map(option) })),
     {
       label: 'Zuführung an Abschnitt',
       options: e.abschnitte.map((a) => ({
@@ -244,7 +255,64 @@ export function empfaengerOptionen(
   ].filter((g) => g.options.length > 0);
 }
 
-// ── Noch nicht verpflegt ──────────────────────────────────────────────────────────────────
+/** Die aktiven Einheiten nach dem Stand des Zeitfensters (Gruppen der Ausgabeansicht). */
+function einheitenNachStand(
+  aktive: readonly EmpfaengerEinheit[],
+  e: VerpflegungEmpfaenger,
+  stand: Verpflegungsstand,
+): { label: string; options: EmpfaengerEinheit[] }[] {
+  const nachId = new Map(aktive.map((x) => [x.id, x]));
+  const ausZeilen = (zeilen: readonly StandZeile[]) =>
+    zeilen.map((z) => nachId.get(z.id)).filter((x): x is EmpfaengerEinheit => x != null);
+  const ohneAusgabe = ausZeilen(stand.offen);
+  const ohneEintreffen = ausZeilen(stand.ohneEintreffen);
+  const vergeben = new Set([...ohneAusgabe, ...ohneEintreffen].map((x) => x.id));
+  const direkt = new Set(stand.verpflegt.map((z) => z.id));
+  const eltern = new Map(e.einheiten.map((x) => [x.id, x.ueber_einheit_id ?? null]));
+  const mitAusgabe: EmpfaengerEinheit[] = [];
+  const weitere: EmpfaengerEinheit[] = [];
+  for (const x of aktive) {
+    if (vergeben.has(x.id)) continue;
+    const erreicht = direkt.has(x.id) || vorfahren(x.id, eltern).some((v) => direkt.has(v));
+    (erreicht ? mitAusgabe : weitere).push(x);
+  }
+  return [
+    { label: 'ohne Ausgabe', options: ohneAusgabe },
+    { label: 'ohne Eintreffen', options: ohneEintreffen },
+    { label: 'mit Ausgabe', options: mitAusgabe },
+    { label: 'weitere Einheiten', options: weitere },
+  ];
+}
+
+/**
+ * EP gültiger Ausgaben ohne Empfänger (LLH-2419 V2): sie decken den Bedarf, nehmen aber keine
+ * Einheit aus „ohne Ausgabe“. Der Klappkopf nennt sie, damit „gedeckt“ und „0 mit Ausgabe“
+ * nicht widersprüchlich nebeneinander stehen.
+ */
+export function ohneEmpfaengerMenge(zf: Pick<VerpflegungZeitfenster, 'ausgaben'>): number {
+  return zf.ausgaben
+    .filter((a) => a.zurueckgenommen_at == null && empfaengerVon(a) == null)
+    .reduce((n, a) => n + a.menge, 0);
+}
+
+/**
+ * Kopf der Klappe „Einheiten“ an Karte und Ausgabeansicht: „Einheiten · 5 ohne Ausgabe · 1 ohne
+ * Eintreffen · 0 mit Ausgabe · 180 EP ohne Empfänger“. „ohne Eintreffen“ und „EP ohne Empfänger“
+ * nur, wenn es sie gibt.
+ */
+export function standKopf(stand: Verpflegungsstand, ohneEmpfaenger: number): string {
+  return [
+    'Einheiten',
+    `${stand.offen.length} ohne Ausgabe`,
+    stand.ohneEintreffen.length > 0 ? `${stand.ohneEintreffen.length} ohne Eintreffen` : null,
+    `${stand.verpflegt.length} mit Ausgabe`,
+    ohneEmpfaenger > 0 ? `${ohneEmpfaenger} EP ohne Empfänger` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// ── Ohne Ausgabe (früher „Noch nicht verpflegt“) ───────────────────────────────────────────
 
 /** Menge und Zeitpunkt einer gültigen Ausgabe an einen Empfänger. */
 export interface AusgabeKurz {

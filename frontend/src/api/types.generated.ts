@@ -1656,6 +1656,11 @@ export interface components {
             /** @description Kennung des Bezugs ohne Inhalte Betroffener, etwa „Auftrag #12“; fehlt, wo es keine gibt. */
             detail?: string | null;
             /**
+             * @description Die Zeiten in `detail` (LLH-2434, [`crate::zeitstellen`]): die Oberfläche schreibt sie in
+             *     der wirksamen Schreibweise, auch der Wahl am Gerät. Fehlt ohne Zeit.
+             */
+            detail_zeitstellen?: components["schemas"]["Zeitstelle"][] | null;
+            /**
              * Format: int64
              * @description Der Einsatz; `null` bei der Störung einer Anbindung (LLH-2026).
              */
@@ -4036,6 +4041,12 @@ export interface components {
             typ: components["schemas"]["EtbTyp"];
             veranlassung?: string | null;
             von?: string | null;
+            /**
+             * @description Die Zeiten im Wortlaut eines Systemeintrags (LLH-2434, [`crate::zeitstellen`]): die
+             *     Oberfläche schreibt sie in der wirksamen Schreibweise, auch der Wahl am Gerät, neu. Fehlt
+             *     bei Einträgen ohne Zeit, von Hand und bei älteren (E4).
+             */
+            zeitstellen?: components["schemas"]["Zeitstelle"][] | null;
         };
         /** @description Lesestand einer Person im Tagebuch eines Einsatzes. */
         EtbLesemarkeAnzeige: {
@@ -11256,6 +11267,28 @@ export interface components {
             verpflegungsart?: components["schemas"]["Verpflegungsart"] | null;
             /** @description Beginn, UTC ohne Zonenkennung. */
             von_at: string;
+        };
+        /**
+         * @description Wie die Oberfläche eine Zeitstelle neu schreibt: dieselben Rollen wie
+         *     `frontend/src/anzeige/zeitDarstellung.ts`.
+         * @enum {string}
+         */
+        Zeitrolle: "zeitpunkt" | "uhrzeit" | "wanduhr";
+        /**
+         * @description Eine Zeit in einem gespeicherten Servertext. `anfang` und `laenge` zählen in UTF-16-Einheiten,
+         *     so wie JavaScript einen String zählt: die Oberfläche schneidet damit direkt.
+         */
+        Zeitstelle: {
+            /** Format: int32 */
+            anfang: number;
+            /** Format: int32 */
+            laenge: number;
+            rolle: components["schemas"]["Zeitrolle"];
+            /**
+             * @description Bei `zeitpunkt` und `uhrzeit` ein Zeitpunkt in UTC (`YYYY-MM-DD HH:MM:SS`), bei `wanduhr`
+             *     die Wanduhrzeit `HH:MM`.
+             */
+            wert: string;
         };
         /**
          * @description Zustand eines Maschinenzugangs. „Abgelaufen“ ist kein Zustand, sondern ergibt sich aus

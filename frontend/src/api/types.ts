@@ -343,6 +343,7 @@ export type EtbTyp = S['EtbTyp'];
 export type QuelleArt = S['QuelleArt'];
 export type MeldeWeg = S['MeldeWeg'];
 export type EtbEintragAnzeige = S['EtbEintragAnzeige'];
+export type Zeitstelle = S['Zeitstelle'];
 export type EtbBaustein = S['EtbBaustein'];
 /** Katalog „Externe Stellen“ (LFH-1194). */
 export type ExterneStelle = S['ExterneStelle'];

@@ -26,9 +26,9 @@ export const KOSTFORM_WORT: Record<PersonKostform, string> = {
 /** Kurzwort auf der Fläche der Maske (design.md D8); das volle Wort trägt der zugängliche Name. */
 export const KOSTFORM_KURZ: Record<PersonKostform, string> = {
   normal: 'Normal',
-  vegetarisch: 'Veg.',
+  vegetarisch: 'Vegetarisch',
   vegan: 'Vegan',
-  ohne_schwein: 'o. Schwein',
+  ohne_schwein: 'Ohne Schwein',
   diaet_allergenarm: 'Diät',
   saeugling_kleinkind: 'Kleinkind',
 };
@@ -161,6 +161,7 @@ export function alterText(
     const datum = formatKalenderdatum(p.geburtsdatum);
     return jahre != null && jahre >= 0 ? `${datum} (${jahre})` : datum;
   }
-  if (p.alter_geschaetzt != null) return `ca. ${p.alter_geschaetzt} J.`;
+  if (p.alter_geschaetzt != null)
+    return `etwa ${p.alter_geschaetzt} ${p.alter_geschaetzt === 1 ? 'Jahr' : 'Jahre'}`;
   return '';
 }

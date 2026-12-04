@@ -25,10 +25,10 @@ const tokenFuer = (stufe: keyof typeof dichten) => ({
 describe('Kennzahl — Datenzustände (Semantik des Lage-Dashboards)', () => {
   it('Daten: Zahl, Einheit und Notiz', () => {
     renderMitProviders(
-      <Kennzahl titel="Betroffene" wert={248} einheit="Pers." notiz="seit 08:00" />,
+      <Kennzahl titel="Betroffene" wert={248} einheit="Personen" notiz="seit 08:00" />,
     );
     expect(screen.getByText('248')).toBeInTheDocument();
-    expect(screen.getByText('Pers.')).toBeInTheDocument();
+    expect(screen.getByText('Personen')).toBeInTheDocument();
     expect(screen.getByText('seit 08:00')).toBeInTheDocument();
   });
 

@@ -231,8 +231,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   `scripts/marke/erzeuge-symbole.sh` (Guard `marke/marke.guard.test.ts`: Nenngrößen, Manifest,
   Pfadgleichheit, Stempel `scripts/marke/quellen.sha256`). PWA-Manifest in `marke/pwaManifest.json`, Farben Kopf-Schwarz.
 - **Rahmen:** Kopfleiste (`components/Kopfleiste.tsx`, `KOPF_HOEHE`) · Rail
-  (`einsatz/IconRail.tsx`, Kurzetikett `kurz`, voller Name als `aria-label`, Einstellungen per
-  `fuss: true`) · Modulpanel (`einsatz/ModulPanel.tsx`) · Sprungpalette
+  (`einsatz/IconRail.tsx`, 90 px, Etikett `kurz` = tragendes Wort des Namens, nie abgekürzt
+  (schmale Display-Schrift), voller Name als `aria-label`, Einstellungen per `fuss: true`) · Modulpanel (`einsatz/ModulPanel.tsx`) · Sprungpalette
   (`command-palette/CommandPalette.tsx`). Maße im Entwurf.
   - **Stehenbleiben**: der Kopf
     klebt in jeder Breite (`RAHMEN_KLEBT`, `data-lfh="rahmen-kopf"`), ab `lg` Rail-Kategorien und
@@ -569,7 +569,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Zeichnungen, keine Icons; Knöpfe neben ihnen tragen Icons des Satzes.
 - **Ein Emoji ist kein Icon:** Guard `icons/icons.guard.test.ts` (kein Import aus
   `@ant-design/icons`/`react-icons`, Stempel, kein unbenutztes Icon, kein Emoji im Code); in
-  Text-/Druckausgaben ein Kurzwort (`Pers.`/`Fzg.`/`Mtl.`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
+  Text-/Druckausgaben ein ausgeschriebenes Wort (`Person`/`Fahrzeug`/`Material`). Erlaubt als Textzeichen: ⧖, › (Sprung in der
   App, Klasse `lfh-sprung-zeichen`) und ↗ (nur externes Ziel in neuem Fenster), beide
   `aria-hidden` neben einem Wort, ✓ im Wortlaut, © in Quellenangaben.
 
@@ -676,7 +676,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   `e2e/trefflaeche-pruefflaechen.spec.ts`, Messhelfer in `e2e/trefflaeche-kern.ts`.
 - **Der Navigationsrahmen hat keine Dichte-Ausnahme**: die 48 ist Boden, nie Deckel
   (`Math.max(48, controlHeight)`, Griffe über `navGriffMass`); die Rail-Spalte wächst mit
-  (`railBreite` in `components/Kopfleiste.tsx`, 73 px in `handschuh`).
+  (`railBreite` in `components/Kopfleiste.tsx`; der Boden 90 px deckt heute auch `handschuh`).
 - Knopfboden `minWidth` = `controlHeightSM` (`antdKnopf()` in `theme/tokens.ts`). `Switch` über
   `switchMasse`/`antdKomponenten(farben, dichte)`; Nachweis am CSS der `css-var-…`-Klasse über
   `innerHTML`, nicht `textContent`. Schalter in fester Breite brechen um, statt zu kürzen
@@ -817,7 +817,11 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
   Schuldmenge `OFFEN` leer, auch für die Bausteine in `anzeige/` neben dem Kern. Titelvorschlag und Startinhalt eines Lagevortrags werden
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
-  Druck und Servertexte); ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+  Druck). **Servertexte** (automatischer ETB-Eintrag, Detailzeile einer Benachrichtigung)
+  schreibt der Server in der Schreibweise des Einsatzes und legt die Stellen seiner Zeiten bei
+  (`zeitstellen`, `detail_zeitstellen`; Server `src/zeitstellen.rs`); am Schirm stehen sie über
+  `serverText(text, stellen)` aus `useAnzeigeKonventionen()` (`anzeige/serverText.ts`), im Druck
+  wie gespeichert. Ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
   in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form.
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`

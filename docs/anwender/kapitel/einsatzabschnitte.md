@@ -179,8 +179,8 @@ lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelhe
   auch eine, die einer Einheit in einem anderen Abschnitt unterstellt ist (etwa die Gruppe eines
   Zugs an einer UHS). Eine Einheit ohne eigenen Abschnitt steht in dem ihrer Einheit. „Zugeordnete
   Einheiten“ nennt dieselben Einheiten mit ihrer „eigenen“ Stärke, ihre Summe ist die „Stärke“;
-  „über …“ heißt, die Einheit trägt den Abschnitt ihrer Einheit. „Stärke inkl. Unterabschnitte“
-  nimmt die der Unterabschnitte hinzu. Kräfte an einer UHS zählen dabei nicht eigens: sie gehören
+  „über …“ heißt, die Einheit trägt den Abschnitt ihrer Einheit. „Stärke einschließlich
+  Unterabschnitte“ nimmt die der Unterabschnitte hinzu. Kräfte an einer UHS zählen dabei nicht eigens: sie gehören
   zu ihrer Einheit.
 
 ### Änderungen anderer Arbeitsplätze

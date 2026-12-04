@@ -12,7 +12,8 @@
 #
 # Gepusht wird mit dem Token der Release-App: ein Push mit GITHUB_TOKEN startete keinen Workflow
 # (das Gate bliebe aus), und das Ruleset für `beta` lässt nur die App schreiben.
-name: Beta nachziehen
+name: Release · Beta nachziehen
+run-name: "Beta nachziehen · ${{ inputs.tag }}"
 
 on:
   workflow_dispatch:

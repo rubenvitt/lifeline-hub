@@ -144,7 +144,10 @@ pub async fn setzen(
     neu: Option<&str>,
 ) -> Result<MitEtbEintraegen, AppError> {
     let etb_startwert = super::einstellungen::etb_startwert(pool, einsatz_id).await?;
-    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    // Nur für ETB-Texte: mit Zeitstellen-Beilage (LLH-2434).
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
+        .await?
+        .mit_stellen();
     // BEGIN IMMEDIATE über `write_retry!` (LLH-1693): erst den Kopf lesen, dann schreiben
     // scheiterte unter deferred `BEGIN` bei einem fremden Schreiber sofort mit BUSY (503).
     let etb_eintrag_ids = crate::write_retry!(pool, |conn| {

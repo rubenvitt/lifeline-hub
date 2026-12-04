@@ -468,7 +468,11 @@ pub async fn render_freigabe<T: Dokumentart>(
     let v = vorlage::<T>(&dok.vorlage).ok_or(AppError::Internal("Vorlage verschwunden".into()))?;
     // LLH-1476: der Zeitstand in Zone und Darstellung des Einsatzes, gelesen auf derselben
     // Verbindung (ein Import sieht so die Einstellungen seines noch offenen Einsatzes).
-    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
+    // Mit Zeitstellen (LLH-2434): der ETB-Eintrag trägt die Beilage, der Ausgangskorb nimmt den
+    // Text ohne Marken (`ausgang::nachricht::schnappschuss_dokument`).
+    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id)
+        .await?
+        .mit_stellen();
     let mut render = render_snapshot(&stil, v, &dok.titel, &dok.zeitstand, &dok.abschnitte);
     // LFH-1028: die Anlagen stehen im selben Snapshot, gelesen in derselben Transaktion.
     render.push_str(&super::anlage::snapshot_abschnitt::<T>(&mut *conn, einsatz_id, dok.id).await?);

@@ -3515,7 +3515,8 @@ test('Vorplanung (LLH-1595): die Handy-Liste des Plans folgt auf 390 px der Dich
 //  - „Frühstück Deich": Fehlmenge, KEINE Ausgabe → vier Aktionen (Nachtragen, Bedarf,
 //    Nachfordern, Löschen), also Menü; daneben nur der Sprung.
 //  - „Mittag Deich": gedeckt durch zwei Ausgaben → Sprung, „Ausgabe nachtragen" und „Bedarf
-//    bearbeiten" als Knöpfe, dazu zwei „Zurücknehmen".
+//    bearbeiten" als Knöpfe, dazu die Klappe „Ausgaben" mit zwei leisen „Zurücknehmen"
+//    (Textknopf, gleiche Zielgröße; LLH-2419 V6).
 // Namen ohne den Modulnamen; jeder Namens-Regex endet mit dem Leerzeichen vor dem Zeitraum.
 
 test('Verpflegung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', async ({ page }) => {
@@ -3589,6 +3590,11 @@ test('Verpflegung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', as
     const zuruecknehmen = mittagKarte.getByRole('button', {
       name: /^Zurücknehmen: Ausgabe 20 EP um \d{4} zu Mittag Deich /,
     });
+    // Die Buchungen liegen eingeklappt (LLH-2419 V1): erst der Klappkopf, dann die Rücknahmen.
+    const ausgabenKlappe = mittagKarte.getByRole('button', { name: /^Ausgaben · 2 gebucht/ });
+    await expect(zuruecknehmen).toHaveCount(0);
+    const klappe = await haeltStufe(ausgabenKlappe, soll, `Klappe „Ausgaben" (${dichte})`);
+    await ausgabenKlappe.click();
     // GENAUE Zahlen vor der Messung: `alleHaltenStufe` prüft nur eine Untergrenze.
     await expect(oeffnen).toHaveCount(2);
     await expect(menue).toHaveCount(1);
@@ -3679,7 +3685,7 @@ test('Verpflegung: Kartenaktionen folgen der Dichte-Staffel 30 / 48 / 72 px', as
     gemessen.push(
       `${dichte} (Soll ≥ ${soll}): Ausgabe öffnen ${sprung}, Dreipunkt ${dreipunkt}, ` +
         `Ausgabe nachtragen ${nachtrag}, Bedarf bearbeiten ${zweiter}, Zurücknehmen ${zurueck}, ` +
-        `Kopf ${kopf}, Abstand Menü ${lueckeMenue}, Abstand Knopf ${lueckeKnopf}, ` +
+        `Klappe Ausgaben ${klappe}, Kopf ${kopf}, Abstand Menü ${lueckeMenue}, Abstand Knopf ${lueckeKnopf}, ` +
         `Abstand Nachtragen ${lueckeZweiter}, Abstand Zurücknehmen ${lueckeZurueck}, ` +
         `Speichern ${hSpeichern}, Abbrechen ${hAbbrechen}, Abstand Leiste ${lueckeLeiste}`,
     );
@@ -3790,7 +3796,7 @@ test('Verpflegung (Beobachter): gesperrte Primäraktion und Ansichtsleiste folge
 }) => {
   // LFH-435: ohne Schreibrecht steht „Zeitfenster anlegen" GESPERRT im Kopf, darüber der
   // Rechtehinweis. Die Aktionszeile der Karte (`verpflegung-aktionen`) entfällt ganz, ebenso
-  // „Zurücknehmen" an den Ausgaben. Gemessen werden die gesperrte Primäraktion und die Segmente
+  // „Zurücknehmen" an den Ausgaben; es bleibt nur der Klappkopf „Ausgaben" (LLH-2419). Gemessen werden die gesperrte Primäraktion und die Segmente
   // der Ansichtsleiste.
   test.setTimeout(120_000);
   await page.setViewportSize(FUEKW);
@@ -3853,6 +3859,8 @@ test('Verpflegung (Beobachter): gesperrte Primäraktion und Ansichtsleiste folge
     await expect(karten).toHaveCount(2);
     await expect(fruehstueck).toHaveAttribute('data-einstufung', 'unterdeckung');
     await expect(mittagKarte).toHaveAttribute('data-einstufung', 'gedeckt');
+    // Die Buchungen liegen eingeklappt (LLH-2419 V1); Lesen darf aufklappen.
+    await mittagKarte.getByRole('button', { name: /^Ausgaben · 2 gebucht/ }).click();
     await expect(mittagKarte.locator('[data-lfh="verpflegung-ausgabe"]')).toHaveCount(2);
 
     // ── VORBEDINGUNGEN: Rechtehinweis steht, die Karten tragen keine Aktion.
@@ -3863,8 +3871,8 @@ test('Verpflegung (Beobachter): gesperrte Primäraktion und Ansichtsleiste folge
     ).toHaveCount(0);
     await expect(
       karten.getByRole('button'),
-      'Vorbedingung: ohne Schreibrecht kein Bedienziel in den Karten (auch kein „Zurücknehmen")',
-    ).toHaveCount(0);
+      'Vorbedingung: ohne Schreibrecht nur der Klappkopf „Ausgaben" (auch kein „Zurücknehmen")',
+    ).toHaveCount(1);
 
     // ── Was bleibt: gesperrte Primäraktion und die drei Segmente der Ansichtsleiste
     //    (`role="radio"`, deshalb per Struktur gegriffen).
@@ -5682,8 +5690,11 @@ test('Personenansicht: alle Ziele der vier Paneele halten 30 / 48 / 72 px, Entla
   const gemessen: string[] = [];
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/personal/${epId}`, dichte);
-    // Datenanker: die Einheit steht aufgelöst, die Zeitachse geladen.
-    await expect(knopf('Einheit bearbeiten')).toHaveText(/Messeinheit Ansicht/);
+    // Datenanker: die Einheit steht aufgelöst, die Zeitachse geladen. Die Einheit ist ein
+    // Verweis auf ihre Ansicht, der Stift daneben bearbeitet (LLH-2275).
+    const einheitVerweis = main.getByRole('link', { name: 'Messeinheit Ansicht', exact: true });
+    await expect(einheitVerweis).toBeVisible();
+    await expect(knopf('Einheit bearbeiten')).toBeVisible();
     await expect(knopf('Nachtragen')).toBeVisible();
 
     const entlassen = knopf(`${KRAFT_ANSICHT} entlassen`);
@@ -5692,6 +5703,7 @@ test('Personenansicht: alle Ziele der vier Paneele halten 30 / 48 / 72 px, Entla
       ['Status', knopf(`Status von ${KRAFT_ANSICHT} ändern`)],
       ['Einsatzfunktion', knopf(`Funktion zu ${KRAFT_ANSICHT} eintragen`)],
       ['Einheit', knopf('Einheit bearbeiten')],
+      ['Einheit (Verweis)', einheitVerweis],
       ['Fahrzeug', knopf('Fahrzeug eintragen')],
       ['Unfallhilfsstelle', knopf('Unfallhilfsstelle eintragen')],
       ['Position', knopf('Position eintragen')],

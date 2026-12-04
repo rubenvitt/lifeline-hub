@@ -441,8 +441,8 @@ describe('Schriftskala — CSS und TS tragen dieselben Stufen (Neuentwurf, 21.09
     });
     expect(schriftskala.railEtikett).toEqual({
       groesse: 11,
-      gewicht: 500,
-      familie: 'text',
+      gewicht: 600,
+      familie: 'display',
       sperrung: '0.04em',
       versal: true,
     });

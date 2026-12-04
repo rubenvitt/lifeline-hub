@@ -1405,7 +1405,7 @@ describe('KraefteuebersichtPage — Werkzeugzeile', () => {
           abschnitte: [
             expect.objectContaining({
               text: expect.stringMatching(
-                /## Entlassen\n\n- Pers\. Bert Weg \(Sanitäter\) — \d{6}okt26\n/,
+                /## Entlassen\n\n- Person Bert Weg \(Sanitäter\) — \d{6}okt26\n/,
               ),
             }),
           ],
@@ -1449,7 +1449,7 @@ describe('KraefteuebersichtPage — Werkzeugzeile', () => {
           abschnitte: [
             expect.objectContaining({
               text: expect.stringMatching(
-                /## Entlassen\n\n- Fzg\. Florian 2 \(RTW\) — \d{6}okt26\n\n## Aus dem Einsatz genommen\n\n- Mtl\. Trage ×2 — \d{6}okt26\n/,
+                /## Entlassen\n\n- Fahrzeug Florian 2 \(RTW\) — \d{6}okt26\n\n## Aus dem Einsatz genommen\n\n- Material Trage ×2 — \d{6}okt26\n/,
               ),
             }),
           ],

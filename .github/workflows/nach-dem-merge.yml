@@ -1,0 +1,62 @@
+# Nach dem Merge (LLH-2427): was nach jedem Push auf einen Kanal-Branch außer der CI läuft, in
+# EINEM Lauf. Bis LLH-2427 waren es drei eigene Push-Workflows mit je einer Zeile in der
+# Actions-Übersicht: Migrationsnummern (Kanal), Ruleset und Stau-Wächter.
+#
+#   migrationen — `migrationen-kanal.yml`: jeden offenen PR gegen den neuen Stand neu bewerten
+#                 (Pflicht-Checks der Prüf-App, Autofix der Migrationsnummer).
+#   ruleset     — `ruleset.yml`, nur nach einem Push auf `alpha`: Pflicht-Checks im Ruleset.
+#   stau        — `stau-waechter.yml`: hängende PRs bewerten, „alpha rot“.
+#
+# Die drei Workflows bleiben eigene Dateien: Ruleset und Stau-Wächter haben daneben Zeitplan,
+# `workflow_run` und Handstart; ihre Concurrency steht am Job dort. Kein Job wartet auf einen
+# anderen: ein roter Lauf des einen hält die anderen nicht auf. Ein roter Job macht den ganzen Lauf
+# rot, und GitHub schickt die Mail (Zweck von `ruleset.yml`).
+#
+# GEHEIMNISSE: Beide Schlüssel liegen nur in einem Environment (`pruefung` bzw. `release`,
+# ADR-0131, ADR-0132), das der Job im aufgerufenen Workflow selbst nennt. Ein Aufrufer trägt kein
+# `environment:`, MUSS das Secret aber unter seinem Namen weiterreichen: sonst ist es dort leer
+# (wie ci.yml → release.yml, Review R1 von LLH-2211). Jeder Aufruf bekommt genau seinen einen
+# Schlüssel, kein `secrets: inherit`. Kein PR-Auslöser: hier läuft nie PR-Code (ADR-0048).
+name: Kanal · Nach dem Merge
+run-name: "Nach dem Merge · ${{ github.ref_name }}"
+
+on:
+  push:
+    branches: [main, beta, alpha]
+
+permissions:
+  contents: read
+
+jobs:
+  migrationen:
+    name: Migrationsnummern
+    uses: ./.github/workflows/migrationen-kanal.yml
+    # Rechte wie der Job `offene-prs` dort (er kann nicht mehr bekommen als sein Aufrufer).
+    permissions:
+      contents: read
+      pull-requests: read
+    secrets:
+      PRUEF_APP_PRIVATE_KEY: ${{ secrets.PRUEF_APP_PRIVATE_KEY }}
+
+  ruleset:
+    name: Ruleset
+    # Geprüft wird das Ruleset von `alpha`; nach einem Push auf `beta` oder `main` entfällt der Job.
+    if: github.ref == 'refs/heads/alpha'
+    uses: ./.github/workflows/ruleset.yml
+    permissions:
+      contents: read
+      actions: read
+
+  stau:
+    name: Stau-Wächter
+    uses: ./.github/workflows/stau-waechter.yml
+    # Rechte wie der Job `waechter` dort.
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: read
+      issues: write
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

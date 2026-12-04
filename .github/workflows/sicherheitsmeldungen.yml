@@ -18,7 +18,8 @@
 # Das Artefakt enthält alle Alerts (offen, geschlossen, behoben), damit die Sichtung frühere
 # Entscheidungen sieht, aber nur die Felder, die sie braucht. Es liegt 7 Tage und zeigt den Stand
 # NACH dem Schließen.
-name: Sicherheitsmeldungen
+name: Werkzeug · Sicherheitsmeldungen
+run-name: "${{ inputs.schliessen && format('Sicherheitsmeldungen · schließen {0}', inputs.schliessen) || 'Sicherheitsmeldungen · lesen' }}"
 
 on:
   workflow_dispatch:
