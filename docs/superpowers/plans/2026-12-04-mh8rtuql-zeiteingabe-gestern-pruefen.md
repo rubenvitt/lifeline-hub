@@ -59,7 +59,7 @@ das ETB braucht keinen neuen Ablauf, weil seine Rückfrage aus LLH-2276 dann von
   voraus gilt wie getippt; mit `keineZukunftstage` `{ ok: false, grund: GRUND.zukunft }` für jede
   Deutung mehr als `TOLERANZ_MIN` nach `jetzt`.
 
-- [ ] **Step 1: Tests schreiben** (in `describe('Richtung nach Feldart …')`, `JETZT` = 15:00 Berlin)
+- [x] **Step 1: Tests schreiben** (in `describe('Richtung nach Feldart …')`, `JETZT` = 15:00 Berlin)
 
 ```ts
 it('Ereignis bis 60 min voraus bleibt heute, darüber fällt es auf gestern (LLH-2426)', () => {
@@ -104,14 +104,14 @@ Im Block der doppelten Stunde: `'0250'` mit `jetzt = dayjs.utc('2026-10-25 00:40
 `'1506'` (Zeile „wenige Minuten voraus“) und `'+2h'` mit `keineZukunftstage` (→ `✗ liegt in der
 Zukunft`).
 
-- [ ] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/anzeige/zeitParser.test.ts`
-- [ ] **Step 3: Umsetzen** — `const FENSTER_MIN = 60`; `function knappVoraus(kandidat: Dayjs, o:
+- [x] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/anzeige/zeitParser.test.ts`
+- [x] **Step 3: Umsetzen** — `const FENSTER_MIN = 60`; `function knappVoraus(kandidat: Dayjs, o:
   DeutungsOptionen): boolean` (Ereignisrichtung, falsch herum, höchstens `FENSTER_MIN` nach
   `o.jetzt`); in `ausUhrzeit` (nur ohne `bezug`) und in `passt` von `ausTeilDatum` gilt der
   Kandidat dann. In `deuteZeit` nach der Tagesprüfung die Prüfung der harten Grenze. Kopfkommentar
   und Kommentar an `TOLERANZ_MIN` nachziehen.
-- [ ] **Step 4: Grün sehen** — dieselbe Datei, alle Tests grün.
-- [ ] **Step 5: Commit** — `feat(zeiteingabe): Uhrzeit knapp voraus bleibt im Ereignisfeld heute`
+- [x] **Step 4: Grün sehen** — dieselbe Datei, alle Tests grün.
+- [x] **Step 5: Commit** — `feat(zeiteingabe): Uhrzeit knapp voraus bleibt im Ereignisfeld heute`
 
 ### Task 2: Hinweis am Feld
 
