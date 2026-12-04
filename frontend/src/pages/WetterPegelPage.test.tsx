@@ -157,7 +157,7 @@ async function waitForPaneel(): Promise<HTMLElement> {
 
 const pegelZeilen = () => document.querySelectorAll('[data-lfh="pegel-zeile"]');
 
-/** Die Paneel-Überschriften in Dokumentfolge, ohne Zählung („Warnungen (DWD)“ → „Warnungen“). */
+/** Die Paneel-Überschriften in Dokumentfolge, ohne Zusatz („Vorhersage 24 h“ → „Vorhersage“). */
 const paneelFolge = () =>
   Array.from(document.querySelectorAll('h2')).map((h) =>
     (h.textContent ?? '').replace(/\s*\(.*$/, '').replace(/ 24 h$/, ''),
@@ -190,8 +190,8 @@ describe('WetterPegelPage (LFH-633)', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue(einsatz(['pegel']));
   });
 
-  describe('Reihenfolge nach der Pegel-Entscheidung (LLH-1117)', () => {
-    it('ohne festgelegten Pegel: Warnungen, Bedingungen, Vorhersage, der Pegel als Zeile zuletzt', async () => {
+  describe('Reihenfolge: das Kommende zuerst (LLH-2421), der Pegel nach der Entscheidung am Einsatz (LLH-1117)', () => {
+    it('ohne festgelegten Pegel: Warnungen, Vorhersage, Bedingungen, der Pegel als Zeile zuletzt', async () => {
       vi.mocked(ladeEinsatz).mockResolvedValue(einsatz([]));
       antworten({ liste: [], reihen: [] });
       renderPage();
@@ -199,7 +199,12 @@ describe('WetterPegelPage (LFH-633)', () => {
       expect(zeile.closest('[data-lfh="pegel-leerzeile"]')).not.toBeNull();
       expect(within(zeile).getByText('kein Pegel festgelegt')).toBeInTheDocument();
       await screen.findByText('Aktuelle Bedingungen');
-      expect(paneelFolge()).toEqual(['Warnungen', 'Aktuelle Bedingungen', 'Vorhersage', 'Pegel']);
+      expect(paneelFolge()).toEqual([
+        'Amtliche Warnungen',
+        'Vorhersage',
+        'Aktuelle Bedingungen',
+        'Pegel',
+      ]);
       expect(pegelZeilen()).toHaveLength(0);
     });
 
@@ -227,11 +232,16 @@ describe('WetterPegelPage (LFH-633)', () => {
       expect(await screen.findByText('Pegel-Einstellungen')).toBeInTheDocument();
     });
 
-    it('mit festgelegtem Pegel: der Pegel direkt nach den Warnungen', async () => {
+    it('mit festgelegtem Pegel: Warnungen, Vorhersage, Pegel, zuletzt die Bedingungen', async () => {
       antworten();
       renderPage();
       await screen.findByText('STATION 1 · WESER');
-      expect(paneelFolge()).toEqual(['Warnungen', 'Pegel', 'Aktuelle Bedingungen', 'Vorhersage']);
+      expect(paneelFolge()).toEqual([
+        'Amtliche Warnungen',
+        'Vorhersage',
+        'Pegel',
+        'Aktuelle Bedingungen',
+      ]);
       const kopf = document.querySelector('[data-lfh="seitenkopf-aktionen"]') as HTMLElement;
       expect(kopf.querySelectorAll('.ant-btn-primary')).toHaveLength(0);
       expect(within(kopf).getByRole('button', { name: 'Pegel festlegen' })).toBeInTheDocument();
@@ -249,8 +259,22 @@ describe('WetterPegelPage (LFH-633)', () => {
       antworten({ liste: [pegel({ id: 1 })], reihen: [verlauf(1)] });
       await client.invalidateQueries();
       expect(await screen.findByText('STATION 1 · WESER')).toBeInTheDocument();
-      expect(paneelFolge()).toEqual(['Warnungen', 'Aktuelle Bedingungen', 'Vorhersage', 'Pegel']);
+      expect(paneelFolge()).toEqual([
+        'Amtliche Warnungen',
+        'Vorhersage',
+        'Aktuelle Bedingungen',
+        'Pegel',
+      ]);
       expect(vi.mocked(ladeEinsatz).mock.calls.length).toBeGreaterThan(1);
+    });
+
+    it('die Seite ist einspaltig: jedes Paneel in voller Breite', async () => {
+      antworten();
+      renderPage();
+      await screen.findByText('Aktuelle Bedingungen');
+      const raster = document.querySelector('[data-lfh="wetter-pegel-raster"]') as HTMLElement;
+      expect(raster.style.gridTemplateColumns).toBe('');
+      expect(raster.style.display).toBe('grid');
     });
 
     it('Kopf-Meta: Warnungen vorn, „0 Pegel“ entfällt', async () => {
@@ -265,6 +289,63 @@ describe('WetterPegelPage (LFH-633)', () => {
       antworten();
       renderPage();
       expect(await screen.findByText('2 Warnungen · 2 Pegel')).toBeInTheDocument();
+    });
+  });
+
+  describe('Quellenzeile (LLH-2421, W4)', () => {
+    const quellen = () => document.querySelectorAll('[data-lfh="wetter-quellen"]');
+
+    it('eine Zeile am Seitenende nennt die Datenbasis; mit Pegel-Paneel auch PEGELONLINE', async () => {
+      antworten();
+      renderPage();
+      await screen.findByText('STATION 1 · WESER');
+      expect(quellen()).toHaveLength(1);
+      expect(quellen()[0]).toHaveTextContent(
+        'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky · Wasserstände: PEGELONLINE',
+      );
+      expect(screen.getAllByText(/Datenbasis: Deutscher Wetterdienst/)).toHaveLength(1);
+      // Nach dem letzten Paneel.
+      const paneele = document.querySelectorAll('[data-lfh="paneel"]');
+      expect(
+        paneele[paneele.length - 1].compareDocumentPosition(quellen()[0]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('ohne Pegel-Paneel kein PEGELONLINE; die Pegelzeile steht darunter', async () => {
+      vi.mocked(ladeEinsatz).mockResolvedValue(einsatz([]));
+      antworten({ liste: [], reihen: [] });
+      renderPage();
+      const zeile = await screen.findByRole('region', { name: 'Pegel' });
+      expect(quellen()[0]).toHaveTextContent(
+        /^Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky$/,
+      );
+      expect(
+        quellen()[0].compareDocumentPosition(zeile) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('steht auch bei Ausfall und ohne Einsatzort genau einmal; kein „SYNOP“, kein „MOSMIX“', async () => {
+      antworten({
+        wetter: {
+          warnungen: { zustand: 'ausfall' },
+          vorhersage: { zustand: 'kein_ort' },
+          aktuell: { zustand: 'ausfall' },
+        },
+      });
+      renderPage();
+      await screen.findByText('STATION 1 · WESER');
+      expect(screen.getAllByText(/Datenbasis: Deutscher Wetterdienst/)).toHaveLength(1);
+      expect(document.body).not.toHaveTextContent('SYNOP');
+      expect(document.body).not.toHaveTextContent('MOSMIX');
+    });
+
+    it('auch mit allen Daten steht nirgends „SYNOP“ oder „MOSMIX“', async () => {
+      antworten();
+      renderPage();
+      await screen.findByRole('table', { name: 'Vorhersage je drei Stunden' });
+      expect(document.body).not.toHaveTextContent('SYNOP');
+      expect(document.body).not.toHaveTextContent('MOSMIX');
     });
   });
 
@@ -361,6 +442,42 @@ describe('WetterPegelPage (LFH-633)', () => {
       expect(
         screen.getByRole('button', { name: 'Beschreibung ausblenden zu Sturmböen' }),
       ).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('die Überschrift des DWD steht nicht in der Zeile, sondern als erster Absatz im Wortlaut', async () => {
+      antworten();
+      renderPage();
+      const knopf = await screen.findByRole('button', {
+        name: 'Beschreibung und Handlungsempfehlung zu Sturmböen',
+      });
+      expect(screen.queryByText('Amtliche WARNUNG vor STURMBÖEN')).toBeNull();
+      await userEvent.click(knopf);
+      const wortlaut = document.getElementById(knopf.getAttribute('aria-controls') as string);
+      // Amtlicher Text, unverändert geschrieben.
+      expect(wortlaut?.firstElementChild).toHaveTextContent(/^Amtliche WARNUNG vor STURMBÖEN$/);
+      expect(wortlaut).toHaveTextContent('Es treten Sturmböen um 70 km/h auf.');
+    });
+
+    it('eine Warnung nur mit Überschrift hat den Umschalter trotzdem: nichts Amtliches verschwindet', async () => {
+      antworten();
+      renderPage();
+      // Die angekündigte Warnung der Fixture trägt weder Beschreibung noch Handlungsempfehlung.
+      const knopf = await screen.findByRole('button', {
+        name: 'Beschreibung und Handlungsempfehlung zu Orkanartige Böen',
+      });
+      await userEvent.click(knopf);
+      expect(
+        screen.getByText('Amtliche UNWETTERWARNUNG vor ORKANARTIGEN BÖEN'),
+      ).toBeInTheDocument();
+    });
+
+    it('das Paneel heißt „Amtliche Warnungen“', async () => {
+      antworten();
+      renderPage();
+      expect(
+        await screen.findByRole('heading', { name: /^Amtliche Warnungen/ }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Warnungen \(DWD\)/)).toBeNull();
     });
 
     it('zwei Warnungen mit Text: zwei unterscheidbare Umschalter (Zeilenkennung im Namen)', async () => {

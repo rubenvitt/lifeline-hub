@@ -17,6 +17,7 @@ import { einsatzdatenPfad, einsatzEinstellungenPfad } from '../routing/deeplinks
 import PegelPaneel, { PegelLeerzeile } from '../wetter/PegelPaneel';
 import {
   AktuellPaneel,
+  Quellenzeile,
   VorhersagePaneel,
   WarnungenPaneel,
   WetterOhneOrtHinweis,
@@ -64,16 +65,17 @@ function paneelZustand(q: {
 /**
  * Fachmodul „Wetter & Pegel" (LFH-633): was Wetter und Wasser am Einsatzort tun.
  *
- * Vier Paneele, vier Stände: Warnungen, Pegel, aktuelle Bedingungen (LFH-864) und Vorhersage kommen
+ * Vier Paneele, vier Stände: Warnungen, Vorhersage, Pegel und aktuelle Bedingungen (LFH-864) kommen
  * aus zwei Quellen (PEGELONLINE, Bright Sky) und tragen je ihren Stand. Fällt ein Teil aus, zeigt
  * nur sein Paneel „Stand unbekannt". Der Seitenkopf zeigt den ältesten Abruf
  * (`gemeinsamerDatenstand`).
  *
- * Reihenfolge (LLH-1117, Spec `lage-wetter-pegel`, „Reihenfolge der Modulseite"): Wetter betrifft
- * fast jede Lage, ein Pegel führt nur in einer Hochwasserlage. Amtliche Warnungen stehen immer
- * vorn. Mit festgelegtem Pegel folgt das Pegel-Paneel, dann Bedingungen und Vorhersage; ohne
- * stehen Bedingungen und Vorhersage direkt nach den Warnungen und der Pegel als EINE Zeile zuletzt.
- * „Festgelegt" ist die Entscheidung am Einsatz (`lagekennzahlen`, wie die Kennzahlreihe des
+ * Reihenfolge (LLH-2421, `frontend/AGENTS.md`, „Wetter & Pegel“): das Kommende zuerst. Amtliche
+ * Warnungen, dann die Vorhersage, dann der Pegel (nur wenn am Einsatz festgelegt), zuletzt die
+ * aktuellen Bedingungen: was gerade ist, sieht die Einsatzkraft vor Ort selbst. Darunter die
+ * Quellenzeile; ohne festgelegten Pegel steht er als EINE Zeile ganz unten (LLH-1117). Die Seite
+ * ist einspaltig, jedes Paneel in voller Breite.
+ * „Festgelegt“ ist die Entscheidung am Einsatz (`lagekennzahlen`, wie die Kennzahlreihe des
  * Lagebilds, LFH-640), nicht die Pegelliste: der Einsatz ist zuerst da, die Reihenfolge flackert
  * nicht beim Laden. Der Zuschnitt hält beim Betrachten (siehe `zuschnitt`).
  *
@@ -150,8 +152,8 @@ export default function WetterPegelPage() {
   const warnLage =
     warnungen?.zustand === 'ok' ? teileWarnungen(warnungen.daten ?? [], jetzt) : null;
   const warnAnzahl = warnLage ? warnLage.giltJetzt.length + warnLage.angekuendigt.length : null;
+  // `minWidth: 0`: ein Rasterkind schrumpft sonst nicht unter seinen Inhalt (Gate 1).
   const zelle = { minWidth: 0 };
-  const volleBreite = { gridColumn: '1 / -1', minWidth: 0 };
   const pegelPaneel = (
     <PegelPaneel
       zustand={pegelZustand}
@@ -194,17 +196,12 @@ export default function WetterPegelPage() {
     >
       <div
         data-lfh="wetter-pegel-raster"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
-          gap: token.margin,
-          alignItems: 'start',
-        }}
+        style={{ display: 'grid', gap: token.margin, alignItems: 'start' }}
       >
         {/* Ohne Einsatzort: der Grund einmal für alle drei Wetterteile (LLH-1752). */}
         {paneelZustand(wetterQuery) === 'daten' &&
           wetterQuery.data?.warnungen.zustand === 'kein_ort' && (
-            <div style={volleBreite}>
+            <div style={zelle}>
               <WetterOhneOrtHinweis
                 zustand={paneelZustand(wetterQuery)}
                 wetter={wetterQuery.data}
@@ -212,18 +209,8 @@ export default function WetterPegelPage() {
               />
             </div>
           )}
-        <div style={volleBreite}>
-          <WarnungenPaneel
-            zustand={paneelZustand(wetterQuery)}
-            wetter={wetterQuery.data}
-            jetzt={jetzt}
-            konv={konv}
-            onNeuladen={() => void wetterQuery.refetch()}
-          />
-        </div>
-        {mitPegel && <div style={volleBreite}>{pegelPaneel}</div>}
         <div style={zelle}>
-          <AktuellPaneel
+          <WarnungenPaneel
             zustand={paneelZustand(wetterQuery)}
             wetter={wetterQuery.data}
             jetzt={jetzt}
@@ -240,9 +227,20 @@ export default function WetterPegelPage() {
             onNeuladen={() => void wetterQuery.refetch()}
           />
         </div>
+        {mitPegel && <div style={zelle}>{pegelPaneel}</div>}
+        <div style={zelle}>
+          <AktuellPaneel
+            zustand={paneelZustand(wetterQuery)}
+            wetter={wetterQuery.data}
+            jetzt={jetzt}
+            konv={konv}
+            onNeuladen={() => void wetterQuery.refetch()}
+          />
+        </div>
+        <Quellenzeile mitPegel={mitPegel || pegel.length > 0} />
         {/* Ohne Entscheidung: eine Zeile — es sei denn, während des Lesens kam eine Liste. */}
         {!mitPegel && (
-          <div style={volleBreite} data-lfh="pegel-leerzeile">
+          <div style={zelle} data-lfh="pegel-leerzeile">
             {pegel.length > 0 ? (
               pegelPaneel
             ) : (

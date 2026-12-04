@@ -197,7 +197,7 @@ Wetterdienstes. Das ist keine amtliche Warnung.“ (nur in der breiten Fassung a
 `WetterPaneele.tsx`, `data-lfh="wetter-quellen"`, Text „Datenbasis: Deutscher Wetterdienst, bezogen
 über Bright Sky“ und mit Pegel „ · Wasserstände: PEGELONLINE“.
 
-- [ ] **Schritt 1 (Tests):** Seite: Folge der Überschriften mit Pegel
+- [x] **Schritt 1 (Tests):** Seite: Folge der Überschriften mit Pegel
   `['Amtliche Warnungen', 'Vorhersage', 'Pegel', 'Aktuelle Bedingungen']`, ohne Pegel
   `['Amtliche Warnungen', 'Vorhersage', 'Aktuelle Bedingungen', 'Pegel']` (Hilfsfunktion
   `paneelFolge` an den neuen Titel anpassen); „Datenbasis: Deutscher Wetterdienst“ genau einmal,
@@ -206,10 +206,10 @@ Wetterdienstes. Das ist keine amtliche Warnung.“ (nur in der breiten Fassung a
   Warnung: Überschrift nicht in der Zeile, aufgeklappt als erster Absatz; Warnung nur mit
   Überschrift hat den Umschalter. Aktuell: kein Fuß, `Kennzahlenband` ohne feste Spaltenzahl
   (Test „2 × 2“ ersetzen).
-- [ ] **Schritt 2:** Umsetzen: Titel „Amtliche Warnungen“; Überschrift in den aufgeklappten
+- [x] **Schritt 2:** Umsetzen: Titel „Amtliche Warnungen“; Überschrift in den aufgeklappten
   Wortlaut; drei `fuss` und `QUELLENVERMERK` weg; `Kennzahlenband` ohne `spalten`; Seite einspaltig
   (`display: grid; gap`), Folge nach Spec W5, `Quellenzeile` vor der Pegel-Leerzeile. Tests grün.
-- [ ] **Schritt 3:** Commit `feat(wetter): Kommendes zuerst, eine Quellenzeile, Warnung ohne Versalien`.
+- [x] **Schritt 3:** Commit `feat(wetter): Kommendes zuerst, eine Quellenzeile, Warnung ohne Versalien`.
 
 ### Task 6: Pegelkurve mit Achsen
 

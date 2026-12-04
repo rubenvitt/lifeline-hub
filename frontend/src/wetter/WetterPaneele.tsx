@@ -1,19 +1,27 @@
 /**
- * Paneele „Aktuelle Bedingungen" (LFH-864), „Warnungen (DWD)" und „Vorhersage 24 h" der
- * Modulseite „Wetter & Pegel".
+ * Paneele „Amtliche Warnungen“, „Vorhersage 24 h“ und „Aktuelle Bedingungen“ (LFH-864) der
+ * Modulseite „Wetter & Pegel“, dazu die Quellenzeile der Seite. Regeln: `frontend/AGENTS.md`,
+ * „Wetter & Pegel (LLH-2421)“.
  *
  * Jeder Teil trägt seinen Stand: `kein_ort` nennt nur „ohne Einsatzort“, erklärt wird einmal auf
  * der Seite ({@link WetterOhneOrtHinweis}, LLH-1752); `ausfall` (oder ein Stand über
- * der Obergrenze) zeigt „Stand unbekannt" und KEINE Liste; ein veralteter Stand bleibt sichtbar
+ * der Obergrenze) zeigt „Stand unbekannt“ und KEINEN Inhalt; ein veralteter Stand bleibt sichtbar
  * mit Wort und Abrufzeit, bei den aktuellen Bedingungen mit der Messzeit. Die Einordnung steht
  * in `wetterStand.ts`.
- * Warnungen und Vorhersage sind Listen zum Lesen; Beschreibung und Handlungsempfehlung einer
- * Warnung stehen inline hinter einem Umschalter, nicht in einem Drawer.
  *
- * „Aktuelle Bedingungen" zeigt die jüngste MESSUNG naher DWD-Stationen, keinen Modellwert;
- * ihr Stand ist die Messzeit (`wetterStand.ts`). „Zahl führt": vier Kennzahlen ohne Ton — das
+ * Eine Warnung zeigt in der Zeile Stufe, Ereignis und Zeitraum. Der amtliche Wortlaut
+ * (Überschrift des DWD, Beschreibung, Handlungsempfehlung) steht inline hinter einem Umschalter,
+ * nicht in einem Drawer; die Überschrift bleibt geschrieben, wie der DWD sie schreibt.
+ *
+ * Die Vorhersage ist eine Tabelle aus Blöcken zu drei Stunden (`VorhersageTabelle.tsx`).
+ *
+ * „Aktuelle Bedingungen“ zeigt die jüngste MESSUNG naher DWD-Stationen, keinen Modellwert;
+ * ihr Stand ist die Messzeit (`wetterStand.ts`). „Zahl führt“: vier Kennzahlen ohne Ton — das
  * Paneel bewertet nichts (keine Einsatzgrenzen, kein Alarm, LFH-864 design.md). Ergänzt die
  * Quelle einen Wert aus einer anderen Station, steht diese als Text beim Wert, vorlesbar.
+ *
+ * Kein Paneel trägt einen Fuß mit Quellenangabe: die Quellen nennt EINE Zeile am Seitenende
+ * ({@link Quellenzeile}), ohne die Namen der Datenprodukte.
  */
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
@@ -62,7 +70,8 @@ import {
   zahlText,
 } from './wetterText';
 
-const QUELLENVERMERK = 'Datenbasis: Deutscher Wetterdienst · über Bright Sky';
+const QUELLE_WETTER = 'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky';
+const QUELLE_PEGEL = 'Wasserstände: PEGELONLINE';
 /** Zustand im Paneel; erklärt wird einmal auf der Seite ({@link WetterOhneOrtHinweis}, LLH-1752). */
 const KEIN_ORT_TEXT = 'ohne Einsatzort';
 const KEIN_ORT_SEITE =
@@ -164,7 +173,11 @@ function WarnungEintrag({
   const [offen, setOffen] = useState(false);
   const textId = useId();
   const d = dwdWarnstufe[w.stufe];
-  const hatText = !!(w.beschreibung?.trim() || w.handlungsempfehlung?.trim());
+  // Die Überschrift des DWD („Amtliche WARNUNG vor STURMBÖEN“) wiederholt Stufe und Ereignis der
+  // Zeile in Versalien: sie steht im Wortlaut, nicht in der Zeile. Auch allein bekommt sie den
+  // Umschalter, damit nichts Amtliches verschwindet.
+  const ueberschrift = w.ueberschrift?.trim();
+  const hatText = !!(ueberschrift || w.beschreibung?.trim() || w.handlungsempfehlung?.trim());
   return (
     <li
       data-lfh="wetter-warnung"
@@ -191,9 +204,6 @@ function WarnungEintrag({
       >
         {warnZeitraum(w.beginn, w.ende, jetzt, konv)}
       </span>
-      <Textstufe stufe="textKlein" ton="text2">
-        {w.ueberschrift}
-      </Textstufe>
       {hatText && (
         <span>
           <Button
@@ -211,6 +221,11 @@ function WarnungEintrag({
       )}
       {hatText && offen && (
         <Stapel id={textId} abstand="xs">
+          {ueberschrift && (
+            <Textstufe als="p" stufe="textKlein" ton="text2">
+              {ueberschrift}
+            </Textstufe>
+          )}
           {w.beschreibung?.trim() && (
             <Textstufe als="p" stufe="textKlein">
               {w.beschreibung}
@@ -326,15 +341,7 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
   const anzahl = giltJetzt.length + angekuendigt.length;
   const mitInhalt = stand && (stand.art === 'aktuell' || stand.art === 'veraltet');
   return (
-    <Paneel
-      titel="Warnungen (DWD)"
-      meta={stand ? standMeta(stand, ort) : undefined}
-      fuss={
-        <Textstufe stufe="textKlein" ton="gedaempft">
-          {QUELLENVERMERK}
-        </Textstufe>
-      }
-    >
+    <Paneel titel="Amtliche Warnungen" meta={stand ? standMeta(stand, ort) : undefined}>
       <PaneelZustand
         zustand={zustand}
         titel="Warnungen"
@@ -425,6 +432,7 @@ function einheit(v: number | null | undefined, e: string): string | undefined {
 
 function Messwerte({ a }: { a: WetterAktuell }) {
   const { token } = useRollen();
+  const { istSchmal } = useViewport();
   const von = (g: Parameters<typeof ergaenztVon>[1]) => ergaenztVon(a.ergaenzt, g);
   const richtung = himmelsrichtung(a.windrichtung_grad);
   const SymbolIcon = wetterSymbolIcon(a.symbol);
@@ -441,8 +449,9 @@ function Messwerte({ a }: { a: WetterAktuell }) {
   );
   return (
     <div style={{ display: 'grid', gap: token.marginSM, padding: token.padding }}>
-      {/* Fest 2 × 2: im Raster nach Breite stünden vier Werte 3 + 1 mit leerer Zelle. */}
-      <Kennzahlenband beschriftung="Messwerte" spalten={2}>
+      {/* Vier in einer Reihe, unter md zwei mal zwei. Fest statt nach Breite: dort stünden vier
+          Werte bei mittlerer Breite 3 + 1 mit leerer Zelle. */}
+      <Kennzahlenband beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
         <Kennzahl
           titel="Temperatur"
           wert={zahlText(a.temperatur_c, 1)}
@@ -509,11 +518,6 @@ export function AktuellPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Teil
       <Paneel
         titel="Aktuelle Bedingungen"
         meta={stand ? standMeta(stand, mitInhalt ? station : null) : undefined}
-        fuss={
-          <Textstufe stufe="textKlein" ton="gedaempft">
-            {['Messung', 'SYNOP', QUELLENVERMERK].join(' · ')}
-          </Textstufe>
-        }
       >
         <PaneelZustand
           zustand={zustand}
@@ -534,6 +538,22 @@ export function AktuellPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Teil
           {mitInhalt && <Messwerte a={daten} />}
         </PaneelZustand>
       </Paneel>
+    </div>
+  );
+}
+
+/**
+ * Die Quellen der Seite in EINER Zeile am Seitenende (LLH-2421, W4), immer sichtbar, auch bei
+ * Ausfall und ohne Einsatzort. Sie nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“ sagen
+ * einer Einsatzkraft nichts). PEGELONLINE steht nur dabei, wenn die Seite ein Pegel-Paneel zeigt.
+ */
+export function Quellenzeile({ mitPegel }: { mitPegel: boolean }) {
+  const { token } = useRollen();
+  return (
+    <div data-lfh="wetter-quellen" style={{ paddingInline: token.padding }}>
+      <Textstufe stufe="textKlein" ton="gedaempft">
+        {[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}
+      </Textstufe>
     </div>
   );
 }
