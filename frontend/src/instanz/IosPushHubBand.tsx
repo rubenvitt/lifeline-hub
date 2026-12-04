@@ -4,6 +4,9 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
 import type { EinsatzAnzeige } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { darfFuehrungBedienen } from '../einsatz/schreibrecht';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { SprungKnopf } from '../components/Sprung';
+import { kommunikationsplanPfad } from '../routing/deeplinks';
 import { iosPushHubBandText, iosPushHubBandTitel } from './instanzText';
 
 /**
@@ -12,10 +15,16 @@ import { iosPushHubBandText, iosPushHubBandTitel } from './instanzText';
  * Instanz pusht ihnen nicht selbst (die Geräte sind am Hub angemeldet). Sehen sollen es, wer
  * handeln kann: Einsatzleitung und System-Admins der Einsatz-Org (wie `darfFuehrungBedienen`).
  * `warning`, weil Rot der Gefahr vorbehalten ist. Ein Band je gesperrtem Hub.
+ *
+ * Der Ausweg (LLH-2433, `frontend/AGENTS.md`, Bedien-Leitlinie, „Ein Hinweis trägt seinen
+ * Ausweg“): die Sperre hebt nur der Betreiber am Relais auf, in der App bleibt, Wichtiges auf
+ * anderem Weg abzusichern. Dorthin führt der Sprung „Erreichbarkeiten“ in den Kommunikationsplan;
+ * ohne Zugriff auf das Fernmeldewesen steht er gesperrt mit Grund da.
  */
 export default function IosPushHubBand({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { benutzer } = useAuth();
   const { konventionen: konv } = useAnzeigeKonventionen();
+  const sprungSperre = useSprungSperre(einsatz.id);
   const sperren = einsatz.ios_push_hub_gesperrt ?? [];
   if (sperren.length === 0 || !darfFuehrungBedienen(einsatz, benutzer)) return null;
   return (
@@ -30,6 +39,14 @@ export default function IosPushHubBand({ einsatz }: { einsatz: EinsatzAnzeige })
           banner
           title={iosPushHubBandTitel(s.hub_name)}
           description={iosPushHubBandText(zeitKurz(s.since, konv))}
+          action={
+            <SprungKnopf
+              to={kommunikationsplanPfad(einsatz.id)}
+              gesperrt={sprungSperre('fernmeldewesen')}
+            >
+              Erreichbarkeiten
+            </SprungKnopf>
+          }
         />
       ))}
     </div>
