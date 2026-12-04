@@ -808,6 +808,9 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());
+    // LLH-2405, ADR-0157: Review-Zugang einrichten (mit Schalter) oder eine übrig gebliebene
+    // Review-Einladung widerrufen (ohne), danach mit Schalter der Takt.
+    lifeline_hub::helfer::review_zugang::start(&state).await;
     let spiegel_pool = state.pool.clone();
     let app = build_router_mit(
         state,

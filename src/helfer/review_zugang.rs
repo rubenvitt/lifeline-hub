@@ -7,8 +7,15 @@
 //! außer eine übrig gebliebene Review-Einladung zu widerrufen.
 //!
 //! - [`Schalter`]: der Startschalter. Er hält nur den SHA-256 des Codes, nie den Code.
+//! - [`sichern`]: richtet Review-Einsatz und Review-Einladung ein und hält sie; [`start`] ruft es
+//!   beim Start und danach alle [`TAKT`].
+//!
+//! Die Marke `helfer_einladung.review_zugang` setzt nur dieses Modul (ADR-0157).
 
+use crate::app::AppState;
+use crate::error::AppError;
 use crate::geraet::code;
+use sqlx::{SqliteConnection, SqlitePool};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -84,6 +91,273 @@ impl Schalter {
             .as_deref()
             .map(|a| (a.bestaetigen_nach, a.auftrag_nach))
     }
+}
+
+// ---------- Einrichten und Halten ----------
+
+/// Bezeichnung und Stichwort des Einsatzes, den der Server für die Prüfung hält.
+pub const EINSATZ_BEZEICHNUNG: &str = "App-Review (Testzugang)";
+/// Die eine Einheit des Review-Einsatzes: das Ziel, das die Prüfer beim Anmelden wählen.
+pub const EINHEIT_NAME: &str = "Review-Team";
+/// `laeuft_ab_at` der Review-Einladung: sie läuft nicht ab.
+pub const OHNE_ABLAUF: &str = "9999-12-31 23:59:59";
+/// Abstand der Läufe von [`sichern`] nach dem Start.
+pub const TAKT: Duration = Duration::from_secs(60);
+
+/// Erster ETB-Eintrag des Review-Einsatzes.
+const ETB_ANLAGE: &str = "Review-Zugang: Diesen Einsatz hält der Server für die Prüfung der \
+     Helfer-App durch die App-Stores. Anmeldungen über seine Einladung bestätigt der Server ohne \
+     Einsatzleitung.";
+
+/// SQL-Bedingung „der Einsatz `e` ist ein Review-Einsatz“: an ihm hängt eine Einladung mit Marke,
+/// auch eine widerrufene. Literal für `concat!` (`einsatz::verlaesst_instanz_sql!`).
+macro_rules! review_einsatz_sql {
+    () => {
+        "EXISTS (SELECT 1 FROM helfer_einladung rz \
+                 WHERE rz.einsatz_id = e.id AND rz.review_zugang = 1)"
+    };
+}
+pub(crate) use review_einsatz_sql;
+
+/// Widerruf einer Review-Einladung: `code_hash` ist über die ganze Tabelle eindeutig, auch über
+/// widerrufene Zeilen. Der Grabstein (kein SHA-256, löst nie ein) gibt den Code frei, damit er
+/// sich wieder einrichten lässt; die Zeile bleibt mit ihrer Marke an ihrem Einsatz.
+const WIDERRUFEN_SQL: &str = "widerrufen_at = COALESCE(widerrufen_at, datetime('now')), \
+     code_hash = 'review-widerrufen-' || id";
+
+/// Was ein Lauf von [`sichern`] vorgefunden oder getan hat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gesichert {
+    /// Ohne Schalter: so viele Review-Einladungen hat der Lauf widerrufen.
+    Aus { widerrufen: u64 },
+    /// Review-Einsatz und Review-Einladung stehen.
+    Eingerichtet { einsatz_id: i64, einladung_id: i64 },
+    /// Die älteste Organisation hat keinen aktiven System-Admin; nichts eingerichtet.
+    KeinAdmin,
+    /// Eine gewöhnliche Einladung trägt den Code des Schalters; nichts eingerichtet.
+    CodeVergeben,
+}
+
+/// Richtet den Review-Zugang ein und hält ihn (Design-Doc, „Einrichten und Halten“, Schritte 1
+/// bis 4); ohne Schalter widerruft es jede Review-Einladung. Eine Transaktion, idempotent.
+pub async fn sichern(pool: &SqlitePool, schalter: &Schalter) -> Result<Gesichert, AppError> {
+    let hash = schalter.code_hash().map(str::to_string);
+    crate::write_retry!(pool, |conn| {
+        // Eine Review-Einladung, die ein anderer Weg widerrufen hat (Wiederöffnen des Einsatzes,
+        // `einladung::widerrufe_offene`), hält ihren Code noch fest.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE helfer_einladung SET {WIDERRUFEN_SQL} \
+             WHERE review_zugang = 1 AND widerrufen_at IS NOT NULL \
+               AND code_hash NOT LIKE 'review-widerrufen-%'"
+        )))
+        .execute(&mut *conn)
+        .await?;
+        let Some(hash) = hash.as_deref() else {
+            let widerrufen = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE helfer_einladung SET {WIDERRUFEN_SQL} \
+                 WHERE review_zugang = 1 AND widerrufen_at IS NULL"
+            )))
+            .execute(&mut *conn)
+            .await?
+            .rows_affected();
+            return Ok(Gesichert::Aus { widerrufen });
+        };
+        let Some((ersteller, org_id)) = find_ersteller(conn).await? else {
+            return Ok(Gesichert::KeinAdmin);
+        };
+        let vergeben: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM helfer_einladung \
+                            WHERE code_hash = ? AND review_zugang = 0)",
+        )
+        .bind(hash)
+        .fetch_one(&mut *conn)
+        .await?;
+        if vergeben {
+            return Ok(Gesichert::CodeVergeben);
+        }
+        let einsatz_id = match find_review_einsatz(conn, org_id).await? {
+            Some(id) => id,
+            None => create_review_einsatz(conn, ersteller, org_id).await?,
+        };
+        // Höchstens eine Review-Einladung ist nicht widerrufen: die an diesem Einsatz mit diesem
+        // Code.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE helfer_einladung SET {WIDERRUFEN_SQL} \
+             WHERE review_zugang = 1 AND widerrufen_at IS NULL \
+               AND NOT (einsatz_id = ? AND code_hash = ?)"
+        )))
+        .bind(einsatz_id)
+        .bind(hash)
+        .execute(&mut *conn)
+        .await?;
+        let vorhanden: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM helfer_einladung \
+             WHERE review_zugang = 1 AND widerrufen_at IS NULL AND einsatz_id = ? AND code_hash = ?",
+        )
+        .bind(einsatz_id)
+        .bind(hash)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let einladung_id = match vorhanden {
+            Some(id) => id,
+            None => {
+                sqlx::query_scalar(
+                    "INSERT INTO helfer_einladung \
+                       (einsatz_id, code_hash, laeuft_ab_at, erstellt_von, erstellt_at, review_zugang) \
+                     VALUES (?, ?, ?, ?, datetime('now'), 1) RETURNING id",
+                )
+                .bind(einsatz_id)
+                .bind(hash)
+                .bind(OHNE_ABLAUF)
+                .bind(ersteller)
+                .fetch_one(&mut *conn)
+                .await?
+            }
+        };
+        // Der Zähler begrenzt, wie viele Anmeldungen zugleich laufen, nicht wie viele es je gab.
+        sqlx::query(
+            "UPDATE helfer_einladung SET einloesungen = \
+               (SELECT COUNT(*) FROM geraet_kopplung gk \
+                WHERE gk.einladung_id = helfer_einladung.id AND gk.widerrufen_at IS NULL \
+                  AND gk.laeuft_ab_at > datetime('now')) \
+             WHERE id = ?",
+        )
+        .bind(einladung_id)
+        .execute(&mut *conn)
+        .await?;
+        Ok(Gesichert::Eingerichtet {
+            einsatz_id,
+            einladung_id,
+        })
+    })
+}
+
+/// Ersteller von Einsatz und Einladung und Bestätiger der Kopplungen: der älteste aktive
+/// System-Admin der ältesten Organisation. Liefert `(benutzer_id, org_id)`.
+async fn find_ersteller(conn: &mut SqliteConnection) -> Result<Option<(i64, i64)>, AppError> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT b.id, b.org_id FROM benutzer b \
+         WHERE b.org_id = (SELECT MIN(id) FROM organisation) \
+           AND b.system_rolle = ? AND b.aktiv = 1 AND {} AND {} \
+         ORDER BY b.id LIMIT 1",
+        crate::geraet::repo::OHNE_GERAETEKONTEN,
+        crate::instanz::spiegel::OHNE_STELLVERTRETER
+    )))
+    .bind(crate::auth::ROLLE_ADMIN)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Der jüngste Review-Einsatz der Organisation, an dem sich einladen lässt: aktiv, nicht
+/// gelöscht, kein Spiegel. Auch einer, dessen Einladung widerrufen ist (Schalter aus und wieder
+/// an ergibt keinen zweiten).
+async fn find_review_einsatz(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+) -> Result<Option<i64>, AppError> {
+    Ok(sqlx::query_scalar(concat!(
+        "SELECT e.id FROM einsatz e \
+         WHERE e.org_id = ? AND e.status = 'aktiv' AND e.geloescht_at IS NULL AND e.spiegel = 0 \
+           AND ",
+        review_einsatz_sql!(),
+        " ORDER BY e.id DESC LIMIT 1"
+    ))
+    .bind(org_id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Legt den Review-Einsatz an: eine Einheit, Selbstanmeldung der Helfergeräte zu (er erscheint
+/// nicht in deren Liste), und der erste ETB-Eintrag sagt, was er ist.
+async fn create_review_einsatz(
+    conn: &mut SqliteConnection,
+    ersteller: i64,
+    org_id: i64,
+) -> Result<i64, AppError> {
+    let daten = crate::einsatz::repo::NeuerEinsatzDaten {
+        bezeichnung: EINSATZ_BEZEICHNUNG,
+        stichwort: Some(EINSATZ_BEZEICHNUNG),
+        einsatzart: Some(crate::einsatz::Einsatzart::Uebung.as_str()),
+        begonnen_at: None,
+        ort: Default::default(),
+        vorlage_id: None,
+    };
+    let einsatz_id =
+        crate::einsatz::repo::anlegen_tx(conn, &daten, ersteller, chrono::Utc::now()).await?;
+    sqlx::query("UPDATE einsatz SET helfer_selbstanmeldung = 0 WHERE id = ?")
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await?;
+    let einheit = crate::einheit::repo::EinheitDaten {
+        name: EINHEIT_NAME,
+        abschnitt_id: None,
+        ueber_einheit_id: None,
+        typ_id: None,
+        soll_fuehrer: None,
+        soll_unterfuehrer: None,
+        soll_mannschaft: None,
+        quali_soll: None,
+        bemerkung: None,
+        funkrufname: None,
+        sortier: 0,
+        tz_fachaufgabe: None,
+        tz_organisation: None,
+    };
+    crate::einheit::repo::anlegen_tx(conn, einsatz_id, org_id, &einheit, ersteller).await?;
+    let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
+    crate::etb::system_audit_tx(conn, einsatz_id, ersteller, startwert, ETB_ANLAGE).await?;
+    Ok(einsatz_id)
+}
+
+/// Beim Start, nach den Migrationen: ein Lauf von [`sichern`]; mit Schalter danach alle [`TAKT`].
+/// Ein Fehler hält den Start nicht an, der nächste Lauf versucht es wieder.
+pub async fn start(state: &AppState) {
+    let mut zuletzt = lauf(state, None).await;
+    if !state.review_zugang.is_an() {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        let mut takt = tokio::time::interval(TAKT);
+        takt.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        takt.tick().await;
+        loop {
+            takt.tick().await;
+            zuletzt = lauf(&state, zuletzt).await;
+        }
+    });
+}
+
+/// Ein Lauf des Takts. Meldet ein Ergebnis nur, wenn es sich gegenüber `zuletzt` geändert hat
+/// (kein WARN alle 60 Sekunden), und liefert es für den nächsten Lauf.
+async fn lauf(state: &AppState, zuletzt: Option<Gesichert>) -> Option<Gesichert> {
+    let ergebnis = match sichern(&state.pool, &state.review_zugang).await {
+        Ok(e) => e,
+        Err(e) => {
+            tracing::warn!(fehler = %e, "Review-Zugang: Einrichten fehlgeschlagen");
+            return zuletzt;
+        }
+    };
+    if Some(ergebnis) != zuletzt {
+        match ergebnis {
+            Gesichert::Aus { widerrufen: 0 } => {}
+            Gesichert::Aus { widerrufen } => tracing::info!(
+                widerrufen,
+                "Review-Zugang ist aus: Review-Einladung widerrufen"
+            ),
+            Gesichert::Eingerichtet { einsatz_id, .. } => {
+                tracing::info!(einsatz_id, "Review-Zugang eingerichtet")
+            }
+            Gesichert::KeinAdmin => tracing::warn!(
+                "Review-Zugang nicht eingerichtet: die älteste Organisation hat keinen aktiven \
+                 System-Admin"
+            ),
+            Gesichert::CodeVergeben => tracing::warn!(
+                "Review-Zugang nicht eingerichtet: Code schon vergeben, bitte einen anderen wählen"
+            ),
+        }
+    }
+    Some(ergebnis)
 }
 
 #[cfg(test)]
