@@ -873,6 +873,12 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
       '/einsaetze/5/fahrzeuge?f.status=nicht_verfuegbar',
     );
     expect(fahrzeugePfad(E, { nur: {} })).toBe('/einsaetze/5/fahrzeuge');
+    // Mehrere Werte einer Spalte: ein Abschnitt samt Unterabschnitten (LLH-2430).
+    const mehrere = fahrzeugePfad(E, { nur: { abschnitt: ['EA Nord', 'UHS Nord'] } });
+    expect(parseListenZustand(new URLSearchParams(mehrere.split('?')[1])).filter).toEqual({
+      abschnitt: ['EA Nord', 'UHS Nord'],
+    });
+    expect(fahrzeugePfad(E, { nur: { abschnitt: [] } })).toBe('/einsaetze/5/fahrzeuge');
   });
   it('fahrzeugePfad mit ?besatzung=1 klappt die Besatzung des Fahrzeugs auf (LLH-2431)', () => {
     expect(fahrzeugePfad(E, { fahrzeug: 6, besatzung: true })).toBe(

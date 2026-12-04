@@ -1055,7 +1055,9 @@ export type FahrzeugeAnsicht = 'liste' | 'tableau';
  * Kopffilter der Fahrzeugliste, mit denen ein Sprung sie eingrenzt (LLH-2431): die Spalten
  * `status` (Kategorie), `abschnitt` und `traeger` der Seite, je ein Wert.
  */
-export type FahrzeugeFilter = Partial<Record<'status' | 'abschnitt' | 'traeger', string | null>>;
+export type FahrzeugeFilter = Partial<
+  Record<'status' | 'abschnitt' | 'traeger', string | readonly string[] | null>
+>;
 
 /**
  * `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). `besatzung` ist ein
@@ -1079,7 +1081,11 @@ export function fahrzeugePfad(
     besatzung: opts.besatzung ? 1 : undefined,
   });
   const filter: Record<string, string[]> = {};
-  for (const [spalte, wert] of Object.entries(opts.nur ?? {})) if (wert) filter[spalte] = [wert];
+  for (const [spalte, wert] of Object.entries(opts.nur ?? {})) {
+    // Mehrere Werte je Spalte: ein Abschnitt samt Unterabschnitten (LLH-2430).
+    const werte = (typeof wert === 'string' ? [wert] : (wert ?? [])).filter((w) => w !== '');
+    if (werte.length > 0) filter[spalte] = werte;
+  }
   const liste = listenZustandParams(new URLSearchParams(), {
     sortierung: undefined,
     filter,

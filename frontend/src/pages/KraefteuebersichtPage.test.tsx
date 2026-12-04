@@ -632,6 +632,40 @@ describe('KraefteuebersichtPage — Kennzahlen (LLH-2241 D2)', () => {
         fahrzeugePfad(1, { nur: { status: 'nicht_verfuegbar', abschnitt: 'Abschnitt Nord' } }),
       );
     });
+
+    it('der Abschnittsfilter zählt Unterabschnitte mit (LLH-2430), also nennt der Sprung auch sie', async () => {
+      // Die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts; nur mit dem Namen des
+      // Oberabschnitts fehlte dort das Fahrzeug, das die Kennzahl hier mitzählt.
+      mitEinheit();
+      ausfall();
+      const unter = {
+        ...ABSCHNITT_A1,
+        id: 77,
+        name: 'UHS Nord',
+        ueber_abschnitt_id: ABSCHNITT_A1.id,
+      };
+      vi.mocked(listeAbschnitte).mockResolvedValue([ABSCHNITT_A1, unter]);
+      vi.mocked(listeEinheiten).mockResolvedValue([
+        {
+          ...EINHEIT_E10,
+          status: STATUS_S4,
+          abschnitt_id: unter.id,
+          abschnitt_name: unter.name,
+          fahrzeug_mitglieder: [{ ef_id: 30, funkrufname: 'FW 1/44-1', fahrzeugtyp: 'HLF 20' }],
+        },
+      ]);
+      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
+      expect(
+        await screen.findByRole('link', {
+          name: /1 nicht einsatzbereit: nicht einsatzbereite zeigen$/,
+        }),
+      ).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, {
+          nur: { status: 'nicht_verfuegbar', abschnitt: ['Abschnitt Nord', 'UHS Nord'] },
+        }),
+      );
+    });
   });
 
   it('meldet einen gescheiterten Abruf als „Stand unbekannt", nicht als Null, mit Neuladen', async () => {

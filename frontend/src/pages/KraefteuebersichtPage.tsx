@@ -108,7 +108,7 @@ import { zeitKurz, zeitpunkt } from '../anzeige/zeitDarstellung';
 import { Marke } from '../components/instrument/Marke';
 import KraefteKennzahlen, { type KennzahlWert } from '../kraefte/meldebild/KraefteKennzahlen';
 import AufmerksamkeitPaneel from '../kraefte/meldebild/AufmerksamkeitPaneel';
-import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
+import { abschnittDerEinheit, eigeneAbschnitte } from '../kraefte/kraeftebaumKern';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
 import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
@@ -840,6 +840,18 @@ export default function KraefteuebersichtPage() {
   const abschnittName = (aid: number) =>
     (abschnitteQuery.data ?? []).find((a) => a.id === aid)?.name ?? `Abschnitt ${aid}`;
   const chips = aktiveFilterChips(filter, abschnittName);
+  /**
+   * Namen des gewählten Abschnitts samt Unterabschnitten, in Listenfolge: der Filter zählt sie
+   * mit (LLH-2430), die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts. Der Sprung
+   * „nicht einsatzbereit“ nennt deshalb alle, sonst fehlten dort die Fahrzeuge der Unterabschnitte.
+   */
+  const abschnittNamenImFilter = (() => {
+    if (filter.abschnittId == null) return null;
+    const alle = abschnitteQuery.data ?? [];
+    const teilbaum = eigeneAbschnitte(filter.abschnittId, alle);
+    const namen = alle.filter((a) => teilbaum.has(a.id)).map((a) => abschnittName(a.id));
+    return namen.length > 0 ? namen : [abschnittName(filter.abschnittId)];
+  })();
   /** Gefiltert ist nur, was wirkt: eine Sicht ohne lesbare Quelle filtert nicht (D4). */
   const gefiltert = chips.length > 0 || treffer != null;
 
@@ -1184,7 +1196,7 @@ export default function KraefteuebersichtPage() {
             fahrzeugeZiel={fahrzeugePfad(einsatzId, {
               nur: {
                 status: 'nicht_verfuegbar',
-                abschnitt: filter.abschnittId == null ? null : abschnittName(filter.abschnittId),
+                abschnitt: abschnittNamenImFilter,
                 traeger: filter.traeger,
               },
             })}
