@@ -52,7 +52,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/x110yxvo7cn2mnjw6eufhys8
 
 ---
 
-### Aufgabe 1: Abruffenster der Vorhersage 27 h (Backend)
+### Task 1: Abruffenster der Vorhersage 27 h (Backend)
 
 **Files:** Modify `src/wetter/abruf.rs` (`vorhersage_url`, sein Test um Zeile 620).
 
@@ -63,7 +63,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/x110yxvo7cn2mnjw6eufhys8
   nach einem Stundenwechsel acht volle Blöcke hat (LLH-2421). Test grün.
 - [ ] **Schritt 3:** Commit `fix(wetter): Vorhersage 27 h abrufen, damit 24 h Anzeige nie abreißt`.
 
-### Aufgabe 2: Statuskarte „Warnkriterium DWD“ und Warnzeitraum
+### Task 2: Statuskarte „Warnkriterium DWD“ und Warnzeitraum
 
 **Files:** Modify `theme/statusFarben.ts`, `theme/statusFarben.test.ts`, `wetter/wetterText.ts`,
 `wetter/wetterText.test.ts`; betroffene Erwartungen in `wetter/unwetter.test.ts` nachziehen.
@@ -97,7 +97,7 @@ Jede rundet selbst auf die angezeigte Genauigkeit (Böen ganze km/h, Regen und T
   `unwetter.test.ts` nachziehen.
 - [ ] **Schritt 5:** Commit `feat(wetter): Warnkriterien des DWD als Statuskarte, Warnzeitraum mit Tag an beiden Enden`.
 
-### Aufgabe 3: Blockbildung der Vorhersage
+### Task 3: Blockbildung der Vorhersage
 
 **Files:** Create `wetter/vorhersageBloecke.ts`, `wetter/vorhersageBloecke.test.ts`; Modify
 `wetter/wetterStand.ts` und `wetterStand.test.ts` (`dreiStundenTakt` samt Tests entfällt in
@@ -144,7 +144,7 @@ zählen auch, wenn eine andere fehlt.
 - [ ] **Schritt 2:** Umsetzen, Tests grün.
 - [ ] **Schritt 3:** Commit `feat(wetter): Vorhersage in Drei-Stunden-Blöcke fassen`.
 
-### Aufgabe 4: Vorhersage als Tabelle
+### Task 4: Vorhersage als Tabelle
 
 **Files:** Create `wetter/VorhersageTabelle.tsx`, `wetter/VorhersageTabelle.test.tsx`; Modify
 `wetter/WetterPaneele.tsx` (`VorhersagePaneel`), `wetter/wetterStand.ts`, `wetter/wetterText.ts`
@@ -188,7 +188,7 @@ Wetterdienstes. Das ist keine amtliche Warnung.“ (nur in der breiten Fassung a
   `fuss` entfällt. Tests grün.
 - [ ] **Schritt 3:** Commit `feat(wetter): Vorhersage als Tabelle mit Balken und Warnkriterien`.
 
-### Aufgabe 5: Warnungen, aktuelle Bedingungen, Reihenfolge, Quellenzeile
+### Task 5: Warnungen, aktuelle Bedingungen, Reihenfolge, Quellenzeile
 
 **Files:** Modify `wetter/WetterPaneele.tsx`, `wetter/AktuellPaneel.test.tsx`,
 `pages/WetterPegelPage.tsx`, `pages/WetterPegelPage.test.tsx`.
@@ -211,7 +211,7 @@ Wetterdienstes. Das ist keine amtliche Warnung.“ (nur in der breiten Fassung a
   (`display: grid; gap`), Folge nach Spec W5, `Quellenzeile` vor der Pegel-Leerzeile. Tests grün.
 - [ ] **Schritt 3:** Commit `feat(wetter): Kommendes zuerst, eine Quellenzeile, Warnung ohne Versalien`.
 
-### Aufgabe 6: Pegelkurve mit Achsen
+### Task 6: Pegelkurve mit Achsen
 
 **Files:** Modify `wetter/Verlaufslinie.tsx`, `wetter/Verlaufslinie.test.tsx`,
 `wetter/PegelPaneel.tsx`, `theme/schriftgroesse.schuld.ts`.
@@ -241,7 +241,7 @@ export function hoehenlinien(unten: number, oben: number): number[];
   Tests und `theme/schriftgroesse.guard.test.ts` grün.
 - [ ] **Schritt 3:** Commit `feat(pegel): Verlaufskurve groß, mit Höhenlinien und Zeitachse`.
 
-### Aufgabe 7: Regel und Kommentare
+### Task 7: Regel und Kommentare
 
 **Files:** Modify `frontend/AGENTS.md` (neuer Abschnitt „Frontend — Wetter & Pegel (LLH-2421)“ vor
 „Frontend — Keine Arbeitsplatzachse“), Kopfkommentare in `pages/WetterPegelPage.tsx`,
@@ -256,7 +256,7 @@ export function hoehenlinien(unten: number, oben: number): number[];
   alte Regel greppen (`LLH-1117`, „Reihenfolge der Modulseite“).
 - [ ] **Schritt 3:** Commit `docs(frontend): Regel Wetter & Pegel, Kommendes zuerst`.
 
-### Aufgabe 8: e2e, Handbuch, Design System
+### Task 8: e2e, Handbuch, Design System
 
 **Files:** Modify `frontend/e2e/wetter-pegel.spec.ts`, `frontend/e2e/gate1-ueberlauf.spec.ts`
 (Stub), `frontend/e2e/doku-bilder/wetter-pegel.bilder.ts`,
@@ -279,7 +279,7 @@ erzeugte Dateien unter `docs/design/design-system/project/`, ggf.
   Tag und Nacht durchgehen (Skill `verify`), Befunde beheben.
 - [ ] **Schritt 6:** Commits `test(e2e): …`, `docs(anwender): …`, `chore(design-system): …`.
 
-### Aufgabe 9: Gates und PR
+### Task 9: Gates und PR
 
 - [ ] **Schritt 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ohne `| tail`).
 - [ ] **Schritt 2:** Bilder der Änderung (vorher/nachher) für PR und Meldung.
