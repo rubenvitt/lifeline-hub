@@ -131,8 +131,9 @@ pub async fn verarbeite_meldungen(
         }
         let ergebnis = match verarbeite(pool, router, kopplung, m).await {
             Ok(e) => e,
-            // Fachlich abgelehnt (400, 404, 409, 422): ein erneuter Versuch hilft nicht.
-            Err(e) if e.status().is_client_error() => {
+            // Fachlich abgelehnt (400, 404, 409, 422): ein erneuter Versuch hilft nicht. Ein
+            // Constraint oder der Spiegelschutz ist technisch und bleibt offen (LLH-2409).
+            Err(e) if super::is_fachlich_abgelehnt(&e) => {
                 tracing::info!(
                     meldung = m.id,
                     art = art_text(m),
@@ -736,11 +737,19 @@ async fn stand_von(
 }
 
 /// Die Entscheide für den Hub der Instanzkopplung `kopplung`: je ferne Kopplung, auch beendete,
-/// ihr Stand, wenn er vom zuletzt quittierten (`vermittlung_quittiert`) abweicht. Eine wartende
-/// Kopplung ohne Quittung hat noch nichts entschieden und fehlt. Höchstens
+/// ihr Stand, wenn er vom zuletzt quittierten (`vermittlung_quittiert`) abweicht. Höchstens
 /// [`HELFER_ENTSCHEIDE_MAX`] im Platz [`ENTSCHEIDE_BYTES_MAX`], nach der ID; die übrigen kommen
-/// mit einer späteren Runde. Eine beendete, deren Ende quittiert ist, liest die Abfrage nicht
-/// mehr.
+/// mit einer späteren Runde.
+///
+/// - Ein unbestätigter Stand geht nie hinaus (LLH-2409, Punkt 6): Vor der Bestätigung ändert hier
+///   nur das Gerät selbst das Ziel (Meldung `ziel_geaendert`, der Hub kennt es schon); die Leitung
+///   setzt ein anderes Ziel erst mit dem Bestätigen, und das geht als `aktiv`. Ein gesendeter
+///   unbestätigter Stand brächte nichts Neues und überschriebe am Hub im Rennen eine Zieländerung,
+///   die das Gerät gerade gemeldet hat.
+/// - Die Abfrage liest nicht (LLH-2409, Punkt 5): eine beendete, deren Ende quittiert ist; eine
+///   offene, die abgelaufen ist (am Hub läuft sie mit demselben Ablauf ab); jede an einem
+///   Einsatz, der nicht mehr `aktiv` oder gelöscht ist (der Hub beendet seine vermittelten
+///   Kopplungen dort mit der Übernahme, `geraet::repo::widerrufe_am_spiegel`).
 pub async fn sammle_entscheide(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
@@ -754,9 +763,11 @@ pub async fn sammle_entscheide(
                 gk.vermittlung_quittiert, \
                 (SELECT ereignis FROM geraet_kopplung_ereignis \
                  WHERE kopplung_id = gk.id ORDER BY id DESC LIMIT 1) AS letztes_ereignis \
-         FROM geraet_kopplung gk \
+         FROM geraet_kopplung gk JOIN einsatz e ON e.id = gk.einsatz_id \
          WHERE gk.instanz_kopplung_id = ? AND gk.ansicht = 'helfer' \
            AND gk.ferne_kennung IS NOT NULL \
+           AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
+           AND (gk.widerrufen_at IS NOT NULL OR gk.laeuft_ab_at > datetime('now')) \
            AND COALESCE( \
                  CASE WHEN gk.widerrufen_at IS NOT NULL \
                            AND json_valid(gk.vermittlung_quittiert) = 1 \
@@ -778,9 +789,7 @@ pub async fn sammle_entscheide(
             .vermittlung_quittiert
             .as_deref()
             .and_then(|q| serde_json::from_str(q).ok());
-        if vorher.as_ref() == Some(&stand)
-            || (vorher.is_none() && stand.zustand == HelferStatus::Unbestaetigt.as_str())
-        {
+        if vorher.as_ref() == Some(&stand) || stand.zustand == HelferStatus::Unbestaetigt.as_str() {
             continue;
         }
         let e = HelferEntscheid {

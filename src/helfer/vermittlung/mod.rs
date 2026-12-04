@@ -23,6 +23,10 @@ use std::time::Duration;
 
 /// Höchstzahl Meldungen je Antwort des Hubs.
 pub const HELFER_MELDUNGEN_MAX: usize = 200;
+/// Höchstzahl Meldungen einer Helfer-Kopplung (`ferne_kennung`) je Antwort, ohne `raus` und
+/// `abgemeldet`: Das ELW arbeitet die Meldungen einer Kennung der Reihe nach ab und hält bei der
+/// ersten offenen an. Hängt eine Kopplung, belegen ihre Meldungen so nicht den Platz der übrigen.
+pub const HELFER_MELDUNGEN_JE_KENNUNG_MAX: usize = 20;
 /// Höchstens so viele Bytes Meldungen je Antwort, die älteste zuerst; Stopp an der ersten, die
 /// nicht mehr passt.
 pub const HELFER_MELDUNGEN_BYTES_MAX: usize = 64 * 1024;
@@ -62,6 +66,18 @@ pub const GRUND_AUSGANG_VOLL: &str = "relay_backlog";
 pub fn is_kennung_gueltig(kennung: &str) -> bool {
     kennung.len() <= KENNUNG_BYTES_MAX
         && crate::instanz::spiegel::paket::is_kennung_nennbar(kennung)
+}
+
+/// Ob ein Fehler beim Anwenden einer Meldung oder eines Entscheids eine fachliche Ablehnung ist,
+/// die ein erneuter Versuch nicht ändert: ein 4xx, aber kein 409 aus der Datenbank. Ein Abbruch
+/// durch UNIQUE, FK oder den Schreibschutz eines Spiegels nennt `AppError::status` zwar 409, er
+/// hängt aber am Stand anderer Zeilen und kann mit der nächsten Runde gelingen, also wie ein 5xx
+/// keine Quittung. Ein CHECK (422) hängt nur an den Werten der Zeile selbst und bleibt fachlich.
+pub fn is_fachlich_abgelehnt(fehler: &crate::error::AppError) -> bool {
+    let status = fehler.status();
+    status.is_client_error()
+        && !(matches!(fehler, crate::error::AppError::Database(_))
+            && status == axum::http::StatusCode::CONFLICT)
 }
 
 /// Ob `daten` einer Meldung oder eines Entscheids als JSON höchstens
@@ -278,6 +294,71 @@ mod tests {
             ortungsgeraet: false,
             laeuft_ab_at: Some("2026-12-03 12:00:00".into()),
         }
+    }
+
+    /// LLH-2409: Nur eine fachliche Ablehnung wird quittiert; ein Constraint-409 oder der
+    /// Spiegelschutz ist technisch und bleibt offen wie ein 5xx.
+    #[tokio::test]
+    async fn constraint_und_spiegelschutz_sind_keine_fachliche_ablehnung() {
+        use crate::error::AppError;
+        assert!(is_fachlich_abgelehnt(&AppError::Conflict("x".into())));
+        assert!(is_fachlich_abgelehnt(&AppError::Validation("x".into())));
+        assert!(is_fachlich_abgelehnt(&AppError::UnprocessableEntity(
+            "x".into()
+        )));
+        assert!(is_fachlich_abgelehnt(&AppError::NotFound));
+        assert!(!is_fachlich_abgelehnt(&AppError::Internal("x".into())));
+        assert!(!is_fachlich_abgelehnt(&AppError::Database(
+            sqlx::Error::RowNotFound
+        )));
+
+        let pool = crate::db::test_pool().await;
+        sqlx::query("CREATE TABLE t (k TEXT UNIQUE CHECK (k <> 'verboten'))")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO t (k) VALUES ('a')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let unique = AppError::from(
+            sqlx::query("INSERT INTO t (k) VALUES ('a')")
+                .execute(&pool)
+                .await
+                .unwrap_err(),
+        );
+        assert_eq!(unique.status(), axum::http::StatusCode::CONFLICT);
+        assert!(!is_fachlich_abgelehnt(&unique), "UNIQUE ist technisch");
+        let check = AppError::from(
+            sqlx::query("INSERT INTO t (k) VALUES ('verboten')")
+                .execute(&pool)
+                .await
+                .unwrap_err(),
+        );
+        assert_eq!(check.status(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(
+            is_fachlich_abgelehnt(&check),
+            "CHECK hängt nur an der Zeile"
+        );
+
+        let meldung = crate::instanz::spiegel::SCHUTZ_NACHRICHT;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER t_schutz BEFORE UPDATE ON t BEGIN SELECT RAISE(ABORT, '{meldung}'); END"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let schutz = AppError::from(
+            sqlx::query("UPDATE t SET k = 'b'")
+                .execute(&pool)
+                .await
+                .unwrap_err(),
+        );
+        assert_eq!(schutz.status(), axum::http::StatusCode::CONFLICT);
+        assert!(
+            !is_fachlich_abgelehnt(&schutz),
+            "der Spiegelschutz ist technisch"
+        );
     }
 
     #[test]
