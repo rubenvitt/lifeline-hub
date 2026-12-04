@@ -9,6 +9,8 @@
 //! - [`wende_entscheide_an`]: Was die Leitung am ELW entscheidet (bestätigen, ablehnen, Ziel,
 //!   Ortungsgerät, verlängern, beenden), kommt als Stand im Abgleich und landet an der
 //!   vermittelten Kopplung; die App sieht es wie bisher über `GET /api/devices/me`.
+//! - [`hole_nach`]: Ziel oder Person eines schon übernommenen Entscheids, die beim Anwenden noch
+//!   nicht gespiegelt waren, tragen spätere Runden nach (LLH-2409).
 //! - [`beende_vermittelte_tx`]: Wechselt die Führung (der Hub führt selbst oder ein anderes
 //!   Gegenüber), enden die vermittelten Kopplungen des Einsatzes mit `lead_changed`.
 //! - [`beende_verwaiste`]: Der Takt (`geraet::ablauf`) beendet, was keine Instanzkopplung mehr
@@ -23,6 +25,7 @@ use crate::helfer::HelferStatus;
 use crate::instanz::repo::KopplungZeile;
 use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
+use std::collections::HashMap;
 
 /// Kennung einer Instanzkopplung (`instanz_kopplung.id`).
 pub type InstanzKopplungId = i64;
@@ -147,22 +150,11 @@ struct Wirkung {
     beendet: Option<i64>,
 }
 
-/// Wie ein Entscheid ausgeht.
-#[derive(Debug)]
-enum Ausgang {
-    /// Angewendet oder ohne Wirkung verworfen; der Hub quittiert.
-    Quittiert { einsatz_id: i64, wirkung: Wirkung },
-    /// Ziel oder Person ist hier noch nicht gespiegelt: keine Quittung, nichts geändert.
-    Offen,
-}
-
-impl Ausgang {
-    fn ohne_wirkung() -> Self {
-        Ausgang::Quittiert {
-            einsatz_id: 0,
-            wirkung: Wirkung::default(),
-        }
-    }
+/// Ein angewendeter Entscheid (auch einer ohne Wirkung); der Hub quittiert ihn.
+#[derive(Debug, Default)]
+struct Angewendet {
+    einsatz_id: i64,
+    wirkung: Wirkung,
 }
 
 /// Die vermittelte Kopplung zu einer Kennung, wie ein Entscheid sie braucht.
@@ -170,16 +162,25 @@ impl Ausgang {
 struct VermittelteZeile {
     id: i64,
     einsatz_id: i64,
-    helfer_zustand: Option<String>,
     beendet: bool,
-    einheit_id: Option<i64>,
-    fahrzeug_id: Option<i64>,
+    letztes_ereignis: Option<String>,
     laeuft_ab_at: String,
 }
 
 /// `art` für das Log: nur ein bekannter Wire-Wert, nie der Text des ELW.
 fn art_text(e: &HelferEntscheid) -> &'static str {
     EntscheidArt::parse(&e.art).map_or("unbekannt", |a| a.as_str())
+}
+
+/// Wie ein Entscheid am Hub ausgegangen ist.
+enum Ergebnis {
+    /// Angewendet oder ohne Wirkung verworfen.
+    Angewendet,
+    /// Fachlich abgewiesen ([`super::is_fachlich_abgelehnt`]); ein erneuter Versuch hilft nicht.
+    Abgewiesen,
+    /// Technisch gescheitert (Datenbank, Constraint, Spiegelschutz); ein späterer Versuch kann
+    /// gelingen.
+    Gescheitert,
 }
 
 /// Wendet die Entscheide des ELW auf die vermittelten Kopplungen an (Entscheidung 3) und liefert
@@ -191,9 +192,14 @@ fn art_text(e: &HelferEntscheid) -> &'static str {
 /// - Erst alle Entscheide ohne Ortungsgerät, dann die mit: wechselt das Ortungsgerät eines Ziels
 ///   in einem Paket, ist der alte Halter frei, bevor der neue es wird (`ux_helfer_ortung_*`).
 /// - Quittiert wird, was ein erneuter Versuch nicht ändert: angewendet, schon so, unbekannte
-///   Kennung, unlesbarer Stand, fachlich abgelehnt (4xx). Offen bleibt ein Entscheid, dessen Ziel
-///   oder Person hier noch nicht gespiegelt ist (nie ein falsches), und einer, an dem die Datenbank
-///   scheitert; das ELW schickt ihn mit der nächsten Runde erneut.
+///   Kennung, unlesbarer Stand, fachlich abgelehnt ([`super::is_fachlich_abgelehnt`]). Offen
+///   bleibt nur ein Entscheid, an dem die Datenbank scheitert, auch an einem Constraint oder am
+///   Schreibschutz des Spiegels (LLH-2409); das ELW schickt ihn mit der nächsten Runde erneut.
+/// - Ein Entscheid `aktiv`, dessen Ziel oder Person hier noch nicht gespiegelt ist, gilt sofort
+///   für Zustand, Ablauf und Ortungsrolle (LLH-2409, Entscheidung Ruben 04.12.2026); Ziel und
+///   Person bleiben leer statt falsch, und [`hole_nach`] trägt sie nach, sobald die Spiegelzeile
+///   da ist. Sonst liefe die Kopplung am Hub nach der Frist einer unbestätigten ab, obwohl das
+///   ELW sie aktiv führt.
 /// - Geschrieben wird nur `geraet_kopplung` (nicht gespiegelt) und der Ausgang, nie der Spiegel:
 ///   kein ETB, keine Kraft, keine Person. `person_id` verweist nur auf die Spiegelzeile, damit
 ///   Aufträge an die Person die App erreichen (`helfer::auftraege::EIGENE_ZEILE`).
@@ -202,53 +208,110 @@ pub async fn wende_entscheide_an(
     kopplung: &KopplungZeile,
     entscheide: &[HelferEntscheid],
 ) -> Result<Vec<String>, AppError> {
+    let ergebnisse = wende_an(conn, kopplung, entscheide).await;
+    let quittungen: Vec<String> = ergebnisse
+        .iter()
+        .filter(|(_, e)| !matches!(e, Ergebnis::Gescheitert))
+        .map(|(k, _)| k.clone())
+        .collect();
+    tracing::debug!(
+        kopplung_id = kopplung.id,
+        quittiert = quittungen.len(),
+        offen = ergebnisse.len() - quittungen.len(),
+        "Vermittlung: Entscheide des ELW"
+    );
+    Ok(quittungen)
+}
+
+/// Holt nach, was ein schon quittierter Entscheid `aktiv` offen gelassen hat (LLH-2409): Ziel
+/// oder Person, die beim Anwenden noch nicht gespiegelt waren. Den Stand hält die vermittelte
+/// Kopplung dafür in `vermittlung_quittiert`, nur solange etwas offen ist; jeder Abgleich mit
+/// dieser Instanzkopplung wendet ihn nach dem Übernehmen erneut an. Ist alles abbildbar, leert
+/// [`schreibe_entscheid`] die Spalte; ein neuer Stand des ELW ersetzt sie. Eine fachliche
+/// Ablehnung leert sie auch, sonst versuchte es jede Runde bis zum Ablauf. Liefert die Zahl der
+/// nachgeholten Stände.
+pub async fn hole_nach(
+    conn: &mut SqliteConnection,
+    kopplung: &KopplungZeile,
+) -> Result<usize, AppError> {
+    let zeilen: Vec<(i64, String, String)> = sqlx::query_as(
+        "SELECT id, ferne_kennung, vermittlung_quittiert FROM geraet_kopplung \
+         WHERE vermittelt_an = ? AND ansicht = 'helfer' AND ferne_kennung IS NOT NULL \
+           AND vermittlung_quittiert IS NOT NULL AND widerrufen_at IS NULL \
+           AND laeuft_ab_at > datetime('now') \
+         ORDER BY id LIMIT ?",
+    )
+    .bind(kopplung.id)
+    .bind(i64::try_from(super::HELFER_ENTSCHEIDE_MAX).unwrap_or(i64::MAX))
+    .fetch_all(&mut *conn)
+    .await?;
+    if zeilen.is_empty() {
+        return Ok(0);
+    }
+    let mut ids = HashMap::new();
+    let mut entscheide = Vec::with_capacity(zeilen.len());
+    for (id, kennung, stand) in zeilen {
+        let Ok(daten) = serde_json::from_str::<serde_json::Value>(&stand) else {
+            set_offener_stand(conn, id, None).await?;
+            continue;
+        };
+        ids.insert(kennung.clone(), id);
+        entscheide.push(HelferEntscheid {
+            kennung,
+            art: EntscheidArt::Bestaetigt.as_str().to_owned(),
+            daten,
+        });
+    }
+    let ergebnisse = wende_an(conn, kopplung, &entscheide).await;
+    for (kennung, e) in &ergebnisse {
+        if let (Ergebnis::Abgewiesen, Some(&id)) = (e, ids.get(kennung)) {
+            set_offener_stand(conn, id, None).await?;
+        }
+    }
+    Ok(ergebnisse.len())
+}
+
+/// Die Entscheide in ihrer Reihenfolge (ohne Ortungsgerät zuerst), je mit ihrem Ergebnis.
+async fn wende_an(
+    conn: &mut SqliteConnection,
+    kopplung: &KopplungZeile,
+    entscheide: &[HelferEntscheid],
+) -> Vec<(String, Ergebnis)> {
     let mut reihe: Vec<(&HelferEntscheid, Option<EntscheidStand>)> = entscheide
         .iter()
         .map(|e| (e, serde_json::from_value(e.daten.clone()).ok()))
         .collect();
     // Stabil: innerhalb beider Gruppen bleibt die Reihenfolge des ELW.
     reihe.sort_by_key(|(_, s)| s.as_ref().is_some_and(|s| s.ortungsgeraet));
-    let mut quittungen = Vec::with_capacity(reihe.len());
-    let (mut offen, mut fehler) = (0usize, 0usize);
+    let mut ergebnisse = Vec::with_capacity(reihe.len());
     for (e, stand) in reihe {
-        match wende_einen_an(conn, kopplung.id, &e.kennung, stand.as_ref()).await {
-            Ok(Ausgang::Quittiert {
-                einsatz_id,
-                wirkung,
-            }) => {
-                quittungen.push(e.kennung.clone());
-                melde_live(einsatz_id, &wirkung);
+        let ergebnis = match wende_einen_an(conn, kopplung.id, &e.kennung, stand.as_ref()).await {
+            Ok(a) => {
+                melde_live(a.einsatz_id, &a.wirkung);
+                Ergebnis::Angewendet
             }
-            Ok(Ausgang::Offen) => offen += 1,
-            // Fachlich abgelehnt: ein erneuter Versuch hilft nicht.
-            Err(err) if err.status().is_client_error() => {
+            Err(err) if super::is_fachlich_abgelehnt(&err) => {
                 tracing::info!(
                     kopplung_id = kopplung.id,
                     art = art_text(e),
                     status = err.status().as_u16(),
                     "Vermittlung: Entscheid abgewiesen"
                 );
-                quittungen.push(e.kennung.clone());
+                Ergebnis::Abgewiesen
             }
             Err(err) => {
-                fehler += 1;
                 tracing::warn!(
                     kopplung_id = kopplung.id,
                     art = art_text(e),
                     status = err.status().as_u16(),
                     "Vermittlung: Entscheid vorerst nicht angewendet"
                 );
+                Ergebnis::Gescheitert
             }
-        }
+        };
+        ergebnisse.push((e.kennung.clone(), ergebnis));
     }
-    tracing::debug!(
-        kopplung_id = kopplung.id,
-        quittiert = quittungen.len(),
-        offen,
-        fehler,
-        "Vermittlung: Entscheide des ELW"
-    );
-    Ok(quittungen)
+    ergebnisse
 }
 
 /// Live nach dem Commit: Die Übersicht der Leitung und die App der Kopplung laden neu; eine
@@ -272,7 +335,7 @@ async fn wende_einen_an(
     kopplung_id: InstanzKopplungId,
     kennung: &str,
     stand: Option<&EntscheidStand>,
-) -> Result<Ausgang, AppError> {
+) -> Result<Angewendet, AppError> {
     use crate::tx::{backoff, ist_busy, MAX_VERSUCHE};
     use sqlx::Connection;
     let mut versuch = 0u32;
@@ -287,9 +350,9 @@ async fn wende_einen_an(
             Err(e) => return Err(e.into()),
         };
         // Ein Fehler rollt zurück (`tx` fällt aus dem Scope).
-        let ausgang = schreibe_entscheid(&mut tx, kopplung_id, kennung, stand).await?;
+        let angewendet = schreibe_entscheid(&mut tx, kopplung_id, kennung, stand).await?;
         match tx.commit().await {
-            Ok(()) => return Ok(ausgang),
+            Ok(()) => return Ok(angewendet),
             Err(e) if ist_busy(&e) && versuch < MAX_VERSUCHE => backoff(versuch).await,
             Err(e) => return Err(e.into()),
         }
@@ -326,23 +389,56 @@ fn ablauf(laeuft_ab_at: &str) -> Option<String> {
     Some(crate::zeit::formatiere_utc(ende.min(hoechstens)))
 }
 
+/// Merkt an der vermittelten Kopplung `id` den quittierten Stand, dessen Ziel oder Person noch
+/// offen ist (`Some`), oder leert den Merker (`None`); [`hole_nach`] liest ihn.
+async fn set_offener_stand(
+    conn: &mut SqliteConnection,
+    id: i64,
+    stand: Option<&EntscheidStand>,
+) -> Result<(), AppError> {
+    let json = stand
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    sqlx::query("UPDATE geraet_kopplung SET vermittlung_quittiert = ? WHERE id = ?")
+        .bind(json)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// Ob die vermittelte Kopplung `id` am Hub eine Abmeldung (`raus` oder `abgemeldet`) im Ausgang
+/// hat.
+async fn has_abmeldung_im_ausgang(conn: &mut SqliteConnection, id: i64) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM helfer_vermittlung_ausgang \
+         WHERE kopplung_id = ? AND art IN ('raus', 'abgemeldet'))",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
 /// Ein Schritt der Transaktion: der Stand eines Entscheids an der vermittelten Kopplung.
 async fn schreibe_entscheid(
     conn: &mut SqliteConnection,
     kopplung_id: InstanzKopplungId,
     kennung: &str,
     stand: Option<&EntscheidStand>,
-) -> Result<Ausgang, AppError> {
+) -> Result<Angewendet, AppError> {
     // Unlesbarer Stand oder unbekannter Zustand (neueres ELW): quittieren und verwerfen.
     let Some((s, zustand)) = stand.and_then(|s| HelferStatus::parse(&s.zustand).map(|z| (s, z)))
     else {
-        return Ok(Ausgang::ohne_wirkung());
+        return Ok(Angewendet::default());
     };
     let zeile: Option<VermittelteZeile> = sqlx::query_as(
-        "SELECT id, einsatz_id, helfer_zustand, widerrufen_at IS NOT NULL AS beendet, \
-                einheit_id, fahrzeug_id, laeuft_ab_at \
-         FROM geraet_kopplung \
-         WHERE vermittelt_an = ? AND ferne_kennung = ? AND ansicht = 'helfer'",
+        "SELECT gk.id, gk.einsatz_id, gk.widerrufen_at IS NOT NULL AS beendet, \
+                (SELECT ereignis FROM geraet_kopplung_ereignis \
+                 WHERE kopplung_id = gk.id ORDER BY id DESC LIMIT 1) AS letztes_ereignis, \
+                gk.laeuft_ab_at \
+         FROM geraet_kopplung gk \
+         WHERE gk.vermittelt_an = ? AND gk.ferne_kennung = ? AND gk.ansicht = 'helfer'",
     )
     .bind(kopplung_id)
     .bind(kennung)
@@ -350,7 +446,7 @@ async fn schreibe_entscheid(
     .await?;
     // Unbekannte Kennung (hier schon abgeräumt, fremd): quittieren.
     let Some(z) = zeile else {
-        return Ok(Ausgang::ohne_wirkung());
+        return Ok(Angewendet::default());
     };
     let mut wirkung = Wirkung::default();
     match zustand {
@@ -375,17 +471,18 @@ async fn schreibe_entscheid(
             super::ausgang::delete_fuer_kopplung(conn, z.id).await?;
         }
         // Hier schon beendet (etwa „Ich bin raus“ unterwegs): das ELW erfährt es über die Meldung.
-        // Steht keine mehr im Ausgang (am ELW abgewiesen, mit der Kopplung abgeräumt), hielte das
-        // ELW die Kraft bis zu ihrem Ablauf; dann geht `abgemeldet` neu hinaus, auch über der
-        // Grenze des Ausgangs. Nie `raus`: ob die Kraft gehen wollte, weiß der Hub nicht mehr.
+        // Hat das Gerät sie selbst beendet (letztes Ereignis `abgemeldet`) und steht keine
+        // Abmeldung mehr im Ausgang (am ELW abgewiesen, verloren), hielte das ELW die Kraft bis zu
+        // ihrem Ablauf; dann geht `abgemeldet` neu hinaus, auch über der Grenze des Ausgangs. Nie
+        // `raus`: ob die Kraft gehen wollte, weiß der Hub nicht mehr. Eine andere offene Meldung
+        // (Ziel, Pause, Quittung) hält das nicht auf, sie erreicht am ELW eine laufende Kopplung
+        // (LLH-2409). Hat der Hub sie aus einem anderen Grund beendet (Widerruf, verwaist,
+        // Führungswechsel), schweigt er: Das ELW beendet seine ferne Kopplung dann selbst, und
+        // ein `abgemeldet` schriebe dort den falschen Grund ins ETB.
         HelferStatus::Unbestaetigt | HelferStatus::Aktiv if z.beendet => {
-            let offen: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM helfer_vermittlung_ausgang WHERE kopplung_id = ?)",
-            )
-            .bind(z.id)
-            .fetch_one(&mut *conn)
-            .await?;
-            if !offen {
+            let vom_geraet =
+                z.letztes_ereignis.as_deref() == Some(KopplungEreignis::Abgemeldet.as_str());
+            if vom_geraet && !has_abmeldung_im_ausgang(conn, z.id).await? {
                 super::ausgang::einreihen(
                     conn,
                     z.id,
@@ -399,68 +496,61 @@ async fn schreibe_entscheid(
                 );
             }
         }
-        HelferStatus::Unbestaetigt | HelferStatus::Aktiv => {
-            let ziel = match &s.ziel {
+        // Ein unbestätigter Stand ändert hier nichts: Vor der Bestätigung ändert am ELW nur das
+        // Gerät selbst das Ziel (Meldung `ziel_geaendert`), die Leitung setzt ein anderes erst
+        // mit dem Bestätigen, und das kommt als `aktiv`. Das ELW schickt einen unbestätigten
+        // Stand deshalb nicht (`fern::sammle_entscheide`, LLH-2409); ein anderes ELW wird
+        // quittiert, ohne dass der Wunsch des Geräts überschrieben wird.
+        HelferStatus::Unbestaetigt => {}
+        HelferStatus::Aktiv => {
+            // Ziel und Person: noch nicht gespiegelt heißt leer, nie ein falsches; nachgeholt
+            // über `vermittlung_quittiert` ([`hole_nach`]). Ein älteres ELW nennt die Person
+            // nicht; dann bleibt die Kopplung ohne Person.
+            let (ziel, ziel_offen) = match &s.ziel {
                 Some(v) => match ziel_innen(conn, z.einsatz_id, v).await? {
-                    Some(ziel) => Some(ziel),
-                    None => return Ok(Ausgang::Offen),
+                    Some(ziel) => (Some(ziel), false),
+                    None => (None, true),
                 },
-                None => None,
+                None => (None, false),
             };
-            // Die Person wie das Ziel: noch nicht gespiegelt heißt offen, nie eine falsche. Ein
-            // älteres ELW nennt sie nicht; dann bleibt die Kopplung ohne Person.
-            let person = match &s.person_verweis {
+            let (person, person_offen) = match &s.person_verweis {
                 Some(v) if v.tabelle != "person" => {
                     return Err(AppError::Validation(
                         "Person eines Entscheids ist keine Person".into(),
                     ))
                 }
                 Some(v) => match abbildung::nach_innen(conn, z.einsatz_id, v).await? {
-                    Some(id) => Some(id),
-                    None => return Ok(Ausgang::Offen),
+                    Some(id) => (Some(id), false),
+                    None => (None, true),
                 },
-                None => None,
+                None => (None, false),
             };
-            if zustand == HelferStatus::Aktiv {
-                // Erst das Ende: an einer abgelaufenen Kopplung scheitert es mit 409, dann bleibt
-                // alles, wie es ist.
-                if let Some(ab) = s.laeuft_ab_at.as_deref().and_then(ablauf) {
-                    if ab != z.laeuft_ab_at {
-                        geraet_repo::verlaengern_durch(conn, z.id, &ab, None).await?;
-                        wirkung.geaendert.push(z.id);
-                    }
-                }
-                for id in geraet_repo::helfer_vermittelt_bestaetigen(
-                    conn,
-                    z.id,
-                    ziel,
-                    person,
-                    s.ortungsgeraet,
-                )
-                .await?
-                {
-                    if !wirkung.geaendert.contains(&id) {
-                        wirkung.geaendert.push(id);
-                    }
-                }
-            } else if let Some(ziel) = ziel {
-                // Vor der Bestätigung trägt der Stand nur das Ziel; danach setzt es nur noch ein
-                // Entscheid `aktiv`.
-                let bisher = match (z.einheit_id, z.fahrzeug_id) {
-                    (Some(id), _) => Some(HelferZielSpalte::Einheit(id)),
-                    (None, Some(id)) => Some(HelferZielSpalte::Fahrzeug(id)),
-                    (None, None) => None,
-                };
-                if z.helfer_zustand.as_deref() == Some(HelferStatus::Unbestaetigt.as_str())
-                    && bisher != Some(ziel)
-                {
-                    geraet_repo::helfer_ziel_setzen(conn, z.id, ziel).await?;
+            // Erst das Ende: an einer abgelaufenen Kopplung scheitert es mit 409, dann bleibt
+            // alles, wie es ist.
+            if let Some(ab) = s.laeuft_ab_at.as_deref().and_then(ablauf) {
+                if ab != z.laeuft_ab_at {
+                    geraet_repo::verlaengern_durch(conn, z.id, &ab, None).await?;
                     wirkung.geaendert.push(z.id);
                 }
             }
+            for id in geraet_repo::helfer_vermittelt_bestaetigen(
+                conn,
+                z.id,
+                ziel,
+                person,
+                s.ortungsgeraet,
+            )
+            .await?
+            {
+                if !wirkung.geaendert.contains(&id) {
+                    wirkung.geaendert.push(id);
+                }
+            }
+            let offen = ziel_offen || person_offen;
+            set_offener_stand(conn, z.id, offen.then_some(s)).await?;
         }
     }
-    Ok(Ausgang::Quittiert {
+    Ok(Angewendet {
         einsatz_id: z.einsatz_id,
         wirkung,
     })

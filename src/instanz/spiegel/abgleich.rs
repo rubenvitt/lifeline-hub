@@ -667,12 +667,16 @@ pub async fn handle_abgleich(
     // lehnte das Gegenüber die ganze Antwort ab.
     crate::ortung::fern::apply_answer(pool, eigen, kopplung, anfrage).await;
     let mut antwort = antwort;
+    // Erst die quittierten Meldungen aus dem Ausgang, dann die Entscheide: Ein Entscheid, der
+    // eine hier beendete Kopplung als laufend meldet, sieht so, ob ihre Abmeldung am ELW schon
+    // verarbeitet ist (`hub::schreibe_entscheid`, Selbstheilung).
+    helfer_quittungen_uebernehmen(pool, kopplung, anfrage).await;
     antwort.helfer_entscheid_quittungen = helfer_entscheide_anwenden(pool, kopplung, anfrage).await;
     // Nach den Entscheiden, damit ein Helfer, den dasselbe Paket bestätigt, den Auftrag bekommt.
     helfer_auftraege_zustellen(pool, live, &uebernommen).await;
     let belegt = |a: &SpiegelPaket| serde_json::to_vec(a).map_or(SPIEGEL_MAX, |v| v.len());
     let schon_belegt = belegt(&antwort);
-    helfer_meldungen_zustellen(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
+    helfer_meldungen_zustellen(pool, kopplung, &mut antwort, schon_belegt).await;
     let schon_belegt = belegt(&antwort);
     helfer_positionen_liefern(pool, kopplung, anfrage, &mut antwort, schon_belegt).await;
     if !anfrage.tracking_requests.is_empty() || !anfrage.tracking_candidates_wanted.is_empty() {
@@ -706,17 +710,13 @@ pub async fn handle_abgleich(
     Ok(antwort)
 }
 
-/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach dem Commit wie die
-/// Ortung: erst die quittierten Meldungen aus dem Ausgang löschen, dann die offenen in den Platz
-/// stellen, den die Antwort bis [`SPIEGEL_MAX`] noch lässt (höchstens
-/// `HELFER_MELDUNGEN_BYTES_MAX`), nur an ein Gegenüber mit der Fähigkeit. Ein Fehler hält den
-/// Abgleich nicht an: Die Meldung bleibt im Ausgang und kommt mit dem nächsten.
-async fn helfer_meldungen_zustellen(
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach dem Commit: löscht die
+/// Meldungen, die das ELW quittiert hat, aus dem Ausgang, vor den Entscheiden. Ein Fehler hält
+/// den Abgleich nicht an; die Meldung kommt dann noch einmal und wird als Wiederholung quittiert.
+async fn helfer_quittungen_uebernehmen(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
     anfrage: &SpiegelPaket,
-    antwort: &mut SpiegelPaket,
-    belegt: usize,
 ) {
     use crate::helfer::vermittlung::ausgang;
     if let Err(e) =
@@ -724,6 +724,19 @@ async fn helfer_meldungen_zustellen(
     {
         tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Quittungen nicht übernommen");
     }
+}
+
+/// Vermittlung der Helfergeräte (LLH-2392, ADR-0153), erreichte Seite nach dem Commit wie die
+/// Ortung: die offenen Meldungen in den Platz stellen, den die Antwort bis [`SPIEGEL_MAX`] noch
+/// lässt (höchstens `HELFER_MELDUNGEN_BYTES_MAX`), nur an ein Gegenüber mit der Fähigkeit. Ein
+/// Fehler hält den Abgleich nicht an: Die Meldung bleibt im Ausgang und kommt mit dem nächsten.
+async fn helfer_meldungen_zustellen(
+    pool: &SqlitePool,
+    kopplung: &KopplungZeile,
+    antwort: &mut SpiegelPaket,
+    belegt: usize,
+) {
+    use crate::helfer::vermittlung::ausgang;
     if !kopplung.gegenueber_helfer_vermittlung {
         return;
     }
@@ -802,31 +815,40 @@ async fn helfer_positionen_liefern(
 /// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 3), erreichte Seite nach dem Commit der
 /// Übernahme, damit ein Ziel aus demselben Paket schon übersetzbar ist: die Entscheide des ELW an
 /// die vermittelten Kopplungen. Liefert die Quittungen; ein Fehler hält den Abgleich nicht an,
-/// das ELW schickt die Entscheide dann mit der nächsten Runde erneut. Eine Instanz ohne die
-/// Fähigkeit wendet nichts an und quittiert nichts.
+/// das ELW schickt die Entscheide dann mit der nächsten Runde erneut. Danach holt der Hub Ziel und
+/// Person früherer Entscheide nach, deren Spiegelzeile erst diese Übernahme gebracht hat
+/// (`hub::hole_nach`, LLH-2409). Eine Instanz ohne die Fähigkeit wendet nichts an und quittiert
+/// nichts.
 async fn helfer_entscheide_anwenden(
     pool: &SqlitePool,
     kopplung: &KopplungZeile,
     anfrage: &SpiegelPaket,
 ) -> Vec<String> {
-    if !crate::helfer::vermittlung::is_aktiv() || anfrage.helfer_entscheide.is_empty() {
+    use crate::helfer::vermittlung::hub;
+    if !crate::helfer::vermittlung::is_aktiv() {
         return Vec::new();
     }
-    let ergebnis = match pool.acquire().await {
-        Ok(mut conn) => {
-            crate::helfer::vermittlung::hub::wende_entscheide_an(
-                &mut conn,
-                kopplung,
-                &anfrage.helfer_entscheide,
-            )
-            .await
+    let mut conn = match pool.acquire().await {
+        Ok(conn) => conn,
+        Err(e) => {
+            tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
+            return Vec::new();
         }
-        Err(e) => Err(e.into()),
     };
-    ergebnis.unwrap_or_else(|e| {
-        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
+    let quittungen = if anfrage.helfer_entscheide.is_empty() {
         Vec::new()
-    })
+    } else {
+        hub::wende_entscheide_an(&mut conn, kopplung, &anfrage.helfer_entscheide)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Entscheide nicht angewendet");
+                Vec::new()
+            })
+    };
+    if let Err(e) = hub::hole_nach(&mut conn, kopplung).await {
+        tracing::warn!(kopplung_id = kopplung.id, error = %e, "Vermittlung: Ziel oder Person nicht nachgeholt");
+    }
+    quittungen
 }
 
 /// Vermittlung der Helfergeräte (LLH-2392, Entscheidung 9), erreichte Seite nach dem Commit: Je
