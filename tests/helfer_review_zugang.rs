@@ -71,7 +71,10 @@ async fn sichern_legt_einsatz_einheit_und_einladung_an() {
     assert_eq!(bezeichnung, review_zugang::EINSATZ_BEZEICHNUNG);
     assert_eq!(bezeichnung, "App-Review (Testzugang)");
     assert_eq!(status, "aktiv");
-    assert_eq!(selbstanmeldung, 0, "erscheint nicht in der Liste der Helfergeräte");
+    assert_eq!(
+        selbstanmeldung, 0,
+        "erscheint nicht in der Liste der Helfergeräte"
+    );
     let einheiten: Vec<String> =
         sqlx::query_scalar("SELECT name FROM einsatz_einheit WHERE einsatz_id = ?")
             .bind(einsatz)
@@ -109,7 +112,10 @@ async fn sichern_ist_idempotent() {
     let zweite = eingerichtet(&pool, &an()).await;
     assert_eq!(erste, zweite);
     assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz").await, 1);
-    assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM helfer_einladung").await, 1);
+    assert_eq!(
+        zahl(&pool, "SELECT COUNT(*) FROM helfer_einladung").await,
+        1
+    );
     assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz_einheit").await, 1);
 }
 
@@ -131,7 +137,10 @@ async fn codewechsel_widerruft_die_alte_und_gibt_ihren_code_frei() {
     let (einsatz_c, dritte) = eingerichtet(&pool, &an()).await;
     assert_eq!(einsatz_c, einsatz);
     assert!(einladung::einladung_pruefen(&pool, CODE).await.is_ok());
-    assert_eq!(einladung_zeile(&pool, neu).await.0, format!("review-widerrufen-{neu}"));
+    assert_eq!(
+        einladung_zeile(&pool, neu).await.0,
+        format!("review-widerrufen-{neu}")
+    );
     assert_eq!(einladung_zeile(&pool, dritte).await.0, code::hash(CODE));
 }
 
@@ -167,7 +176,10 @@ async fn abgeschlossener_review_einsatz_bekommt_einen_nachfolger() {
         .unwrap();
     let (nachfolger, neu) = eingerichtet(&pool, &an()).await;
     assert_ne!(nachfolger, einsatz);
-    assert_eq!(einladung_zeile(&pool, alt).await.0, format!("review-widerrufen-{alt}"));
+    assert_eq!(
+        einladung_zeile(&pool, alt).await.0,
+        format!("review-widerrufen-{alt}")
+    );
     assert_eq!(einladung_zeile(&pool, neu).await.4, nachfolger);
     assert!(einladung::einladung_pruefen(&pool, CODE).await.is_ok());
 }
@@ -179,7 +191,9 @@ async fn wiedergeoeffneter_review_einsatz_scheitert_nicht_am_code() {
     let (einsatz, alt) = eingerichtet(&pool, &an()).await;
     {
         let mut conn = pool.acquire().await.unwrap();
-        einladung::widerrufe_offene(&mut conn, einsatz).await.unwrap();
+        einladung::widerrufe_offene(&mut conn, einsatz)
+            .await
+            .unwrap();
     }
     assert_eq!(einladung_zeile(&pool, alt).await.0, code::hash(CODE));
     let (wieder, neu) = eingerichtet(&pool, &an()).await;
@@ -213,7 +227,11 @@ async fn code_einer_gewoehnlichen_einladung_wird_abgelehnt() {
         Gesichert::CodeVergeben
     );
     assert_eq!(
-        zahl(&pool, "SELECT COUNT(*) FROM helfer_einladung WHERE review_zugang <> 0").await,
+        zahl(
+            &pool,
+            "SELECT COUNT(*) FROM helfer_einladung WHERE review_zugang <> 0"
+        )
+        .await,
         0
     );
     assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz").await, 1);
@@ -476,8 +494,9 @@ async fn einloesen_antwortet_unbestaetigt_und_wird_dann_aktiv_mit_kraft_etb_und_
 
     let etb = common::system_etb_inhalte(&r.app, &r.admin, r.einsatz).await;
     assert!(
-        etb.iter().any(|t| t
-            == "Helfer „Prüfer A“ automatisch bestätigt und aufgenommen (Review-Zugang)."),
+        etb.iter().any(
+            |t| t == "Helfer „Prüfer A“ automatisch bestätigt und aufgenommen (Review-Zugang)."
+        ),
         "{etb:?}"
     );
 
@@ -534,7 +553,10 @@ async fn mit_ortungswunsch_wird_der_helfer_ortungsgeraet_und_ersetzt_den_vorigen
     assert!(ortet(a).await);
     let (b, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", true).await;
     bis_aktiv(&r.pool, b).await;
-    assert!(ortet(b).await, "der jüngste Prüfer übernimmt die Ortungsrolle");
+    assert!(
+        ortet(b).await,
+        "der jüngste Prüfer übernimmt die Ortungsrolle"
+    );
     assert!(!ortet(a).await);
 }
 
@@ -595,7 +617,10 @@ async fn marke_allein_bestaetigt_nicht() {
         assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
         assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap());
         assert_eq!(review_zugang::nachzuegler(&r.state).await.unwrap(), 0);
-        assert_eq!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap(), None);
+        assert_eq!(
+            review_zugang::beispielauftrag(&r.state, gid).await.unwrap(),
+            None
+        );
         assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
     }
 }
@@ -618,7 +643,9 @@ async fn leitung_war_schneller() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let etb_vorher = common::system_etb_anzahl(&r.app, &r.admin, r.einsatz).await;
-    assert!(!review_zugang::bestaetige(&r.state, bestaetigt).await.unwrap());
+    assert!(!review_zugang::bestaetige(&r.state, bestaetigt)
+        .await
+        .unwrap());
     assert_eq!(
         common::system_etb_anzahl(&r.app, &r.admin, r.einsatz).await,
         etb_vorher,
@@ -635,9 +662,16 @@ async fn leitung_war_schneller() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert!(!review_zugang::bestaetige(&r.state, abgelehnt).await.unwrap());
+    assert!(!review_zugang::bestaetige(&r.state, abgelehnt)
+        .await
+        .unwrap());
     assert_eq!(zustand(&r.pool, abgelehnt).await, "abgelehnt");
-    assert_eq!(review_zugang::beispielauftrag(&r.state, abgelehnt).await.unwrap(), None);
+    assert_eq!(
+        review_zugang::beispielauftrag(&r.state, abgelehnt)
+            .await
+            .unwrap(),
+        None
+    );
     assert_eq!(zahl(&r.pool, "SELECT COUNT(*) FROM auftrag").await, 0);
 }
 
@@ -652,7 +686,10 @@ async fn kein_auftrag_nach_abmelden_oder_einsatzende() {
         .execute(&r.pool)
         .await
         .unwrap();
-    assert_eq!(review_zugang::beispielauftrag(&r.state, weg).await.unwrap(), None);
+    assert_eq!(
+        review_zugang::beispielauftrag(&r.state, weg).await.unwrap(),
+        None
+    );
 
     let (da, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", false).await;
     assert!(review_zugang::bestaetige(&r.state, da).await.unwrap());
@@ -661,7 +698,10 @@ async fn kein_auftrag_nach_abmelden_oder_einsatzende() {
         .execute(&r.pool)
         .await
         .unwrap();
-    assert_eq!(review_zugang::beispielauftrag(&r.state, da).await.unwrap(), None);
+    assert_eq!(
+        review_zugang::beispielauftrag(&r.state, da).await.unwrap(),
+        None
+    );
     assert_eq!(zahl(&r.pool, "SELECT COUNT(*) FROM auftrag").await, 0);
 }
 
@@ -670,9 +710,18 @@ async fn beispielauftrag_kommt_je_kopplung_hoechstens_einmal() {
     let r = review_von_hand().await;
     let (gid, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
     assert!(review_zugang::bestaetige(&r.state, gid).await.unwrap());
-    assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap(), "nur einmal bestätigt");
-    assert!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap().is_some());
-    assert_eq!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap(), None);
+    assert!(
+        !review_zugang::bestaetige(&r.state, gid).await.unwrap(),
+        "nur einmal bestätigt"
+    );
+    assert!(review_zugang::beispielauftrag(&r.state, gid)
+        .await
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        review_zugang::beispielauftrag(&r.state, gid).await.unwrap(),
+        None
+    );
     assert_eq!(auftraege_an(&r.pool, gid).await, 1);
 }
 
@@ -684,11 +733,13 @@ async fn nachzuegler_bestaetigt_wartende_nach_einem_neustart() {
     assert_eq!(review_zugang::nachzuegler(&r.state).await.unwrap(), 0);
     assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
     // Nach einem Neustart läuft der Server mit den echten Fristen; die Anmeldung ist älter.
-    sqlx::query("UPDATE geraet_kopplung SET erstellt_at = datetime('now', '-10 seconds') WHERE id = ?")
-        .bind(gid)
-        .execute(&r.pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE geraet_kopplung SET erstellt_at = datetime('now', '-10 seconds') WHERE id = ?",
+    )
+    .bind(gid)
+    .execute(&r.pool)
+    .await
+    .unwrap();
     let mut neu = r.state.clone();
     neu.review_zugang = an().mit_fristen(Duration::from_secs(2), Duration::ZERO);
     assert_eq!(review_zugang::nachzuegler(&neu).await.unwrap(), 1);
@@ -716,4 +767,135 @@ async fn kopplung_ohne_einladung_wird_nie_bestaetigt() {
     drop(conn);
     assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap());
     assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+}
+
+// ---------- Schutz der Einladungsrouten, Anzeige ----------
+
+/// Wortlaut des 409 aus dem Design-Doc.
+const VERWALTET: &str = "Die Einladung dieses Einsatzes verwaltet der Server (Review-Zugang).";
+
+#[tokio::test]
+async fn neue_einladung_und_widerruf_am_review_einsatz_sind_409() {
+    let r = review_von_hand().await;
+    let einladung_id: i64 = sqlx::query_scalar(
+        "SELECT id FROM helfer_einladung WHERE einsatz_id = ? AND widerrufen_at IS NULL",
+    )
+    .bind(r.einsatz)
+    .fetch_one(&r.pool)
+    .await
+    .unwrap();
+    let vorher = einladung_zeile(&r.pool, einladung_id).await;
+
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!("/api/incidents/{}/helpers/invitations", r.einsatz),
+        &r.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], VERWALTET);
+
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!(
+            "/api/incidents/{}/helpers/invitations/{einladung_id}/revoke",
+            r.einsatz
+        ),
+        &r.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], VERWALTET);
+
+    assert_eq!(
+        einladung_zeile(&r.pool, einladung_id).await,
+        vorher,
+        "die Review-Einladung ist unverändert"
+    );
+    assert_eq!(
+        zahl(&r.pool, "SELECT COUNT(*) FROM helfer_einladung").await,
+        1,
+        "keine zweite Einladung"
+    );
+}
+
+#[tokio::test]
+async fn uebersicht_nennt_review_access() {
+    let r = review_von_hand().await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "GET",
+        &format!("/api/incidents/{}/helpers", r.einsatz),
+        &r.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["invitation"]["review_access"], true, "{v}");
+    assert!(
+        v["invitation"].get("code").is_none(),
+        "der Code steht nie in der Übersicht"
+    );
+
+    let (einsatz, _, _, _) = gewoehnliche_einladung(&r).await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/helpers"),
+        &r.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["invitation"]["review_access"], false, "{v}");
+}
+
+/// Die Antwort auf das Anlegen einer gewöhnlichen Einladung trägt das Feld auch, immer `false`.
+#[tokio::test]
+async fn neue_gewoehnliche_einladung_traegt_review_access_false() {
+    let r = review_von_hand().await;
+    let einsatz = einsatz_anlegen(&r.app, &r.admin).await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/invitations"),
+        &r.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["review_access"], false, "{v}");
+}
+
+/// Ohne Schalter ist der frühere Review-Einsatz ein gewöhnlicher Einsatz: die Leitung lädt wieder
+/// selbst ein, und die neue Einladung trägt keine Marke.
+#[tokio::test]
+async fn ohne_schalter_sind_die_routen_am_alten_review_einsatz_frei() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, _) = eingerichtet(&pool, &an()).await;
+    assert_eq!(
+        review_zugang::sichern(&pool, &aus()).await.unwrap(),
+        Gesichert::Aus { widerrufen: 1 }
+    );
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/invitations"),
+        &admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["review_access"], false);
+    let marke: i64 = sqlx::query_scalar("SELECT review_zugang FROM helfer_einladung WHERE id = ?")
+        .bind(v["id"].as_i64().unwrap())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(marke, 0, "eine Route setzt die Marke nie");
 }

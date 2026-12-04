@@ -370,6 +370,34 @@ async fn lauf(state: &AppState, zuletzt: Option<Gesichert>) -> Option<Gesichert>
 
 // ---------- Vorbestätigung und Beispielauftrag ----------
 
+/// Wortlaut des 409 an den Einladungsrouten eines Review-Einsatzes.
+pub const VERWALTET: &str = "Die Einladung dieses Einsatzes verwaltet der Server (Review-Zugang).";
+
+/// 409 mit [`VERWALTET`], wenn der Schalter gesetzt und der Einsatz ein Review-Einsatz ist: seine
+/// Einladung legt nur [`sichern`] an und widerruft nur [`sichern`]. Ohne Schalter ist ein
+/// früherer Review-Einsatz ein gewöhnlicher Einsatz.
+pub async fn fordere_nicht_verwaltet(
+    conn: &mut SqliteConnection,
+    schalter: &Schalter,
+    einsatz_id: i64,
+) -> Result<(), AppError> {
+    if !schalter.is_an() {
+        return Ok(());
+    }
+    let verwaltet: bool = sqlx::query_scalar(concat!(
+        "SELECT EXISTS (SELECT 1 FROM einsatz e WHERE e.id = ? AND ",
+        review_einsatz_sql!(),
+        ")"
+    ))
+    .bind(einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if verwaltet {
+        return Err(AppError::Conflict(VERWALTET.into()));
+    }
+    Ok(())
+}
+
 /// Text des Beispielauftrags, deutsch mit englischem Zusatz für die Prüfer.
 pub const AUFTRAG_TEXT: &str = "Beispielauftrag für die App-Prüfung: Bitte am Sammelpunkt \
      melden. (Sample task for app review: please report to the assembly point.)";
@@ -471,9 +499,14 @@ pub async fn bestaetige(state: &AppState, kopplung_id: i64) -> Result<bool, AppE
                 ));
                 let startwert =
                     crate::einsatz::einstellungen::etb_startwert(&mut *conn, rk.einsatz_id).await?;
-                let etb_id =
-                    crate::etb::system_audit_tx(conn, rk.einsatz_id, rk.ersteller, startwert, &text)
-                        .await?;
+                let etb_id = crate::etb::system_audit_tx(
+                    conn,
+                    rk.einsatz_id,
+                    rk.ersteller,
+                    startwert,
+                    &text,
+                )
+                .await?;
                 Ok(Some((rk.einsatz_id, etb_id, alte_person, kraft)))
             }
             // Mit `ersetzen` und nur gewünschter Ortung nicht erreichbar; nichts geschrieben.
@@ -727,6 +760,9 @@ mod tests {
         let an = Schalter::aus_code(Some("REV1EW23")).unwrap();
         assert_eq!(an.fristen(), Some((BESTAETIGEN_NACH, AUFTRAG_NACH)));
         let kurz = an.mit_fristen(Duration::ZERO, Duration::from_millis(5));
-        assert_eq!(kurz.fristen(), Some((Duration::ZERO, Duration::from_millis(5))));
+        assert_eq!(
+            kurz.fristen(),
+            Some((Duration::ZERO, Duration::from_millis(5)))
+        );
     }
 }

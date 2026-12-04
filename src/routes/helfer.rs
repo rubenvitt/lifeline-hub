@@ -116,7 +116,8 @@ pub async fn uebersicht(
 
 /// POST /api/incidents/{id}/helpers/invitations — neue Einladung; ersetzt eine gültige alte.
 /// Auch ohne „Ortung im Einsatz“ der Organisation: Ortung ist ein Häkchen der Anmeldung
-/// (LLH-2391). 400 bei einer Gültigkeit über 72 h; 409 an einem Spiegel.
+/// (LLH-2391). 400 bei einer Gültigkeit über 72 h; 409 an einem Spiegel und an einem Review-Einsatz
+/// (`helfer::review_zugang::VERWALTET`, ADR-0157).
 pub async fn einladung_anlegen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
@@ -125,7 +126,9 @@ pub async fn einladung_anlegen(
     let minuten = einladung::pruefe_minuten(body.valid_minutes)?;
     let einsatz_id = ctx.einsatz.id;
     let von = ctx.benutzer.id;
+    let schalter = &state.review_zugang;
     let anzeige = crate::write_retry!(&state.pool, |conn| {
+        crate::helfer::review_zugang::fordere_nicht_verwaltet(conn, schalter, einsatz_id).await?;
         einladung::anlegen(conn, einsatz_id, minuten, von).await
     })?;
     Ok((StatusCode::CREATED, Json(anzeige)))
@@ -181,14 +184,17 @@ pub async fn selbstanmeldung_schalten(
 }
 
 /// POST /api/incidents/{id}/helpers/invitations/{einladung_id}/revoke — Einladung widerrufen.
-/// Angemeldete Helfer betrifft das nicht. Idempotent; fremde Einladung 404.
+/// Angemeldete Helfer betrifft das nicht. Idempotent; fremde Einladung 404; 409 an einem
+/// Review-Einsatz (ADR-0157).
 pub async fn einladung_widerrufen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
     PfadParam((_eid, einladung_id)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let schalter = &state.review_zugang;
     crate::write_retry!(&state.pool, |conn| {
+        crate::helfer::review_zugang::fordere_nicht_verwaltet(conn, schalter, einsatz_id).await?;
         einladung::widerrufen(conn, einsatz_id, einladung_id).await
     })?;
     Ok(StatusCode::NO_CONTENT)

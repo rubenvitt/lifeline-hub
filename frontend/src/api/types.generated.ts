@@ -4903,6 +4903,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             /**
+             * @description Die Einladung hält der Server für den Review-Zugang (ADR-0157): ohne Ablauf, und die
+             *     Leitung kann sie weder ersetzen noch widerrufen. Sonst `false`.
+             */
+            review_access: boolean;
+            /**
              * @description `https://<server>/helfer#<CODE>`, wenn der Server seine öffentliche Adresse kennt; sonst
              *     baut der Client die Adresse aus seinem Origin (`helferAdresse`).
              */
