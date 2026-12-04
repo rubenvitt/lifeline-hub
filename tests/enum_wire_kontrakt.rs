@@ -1126,6 +1126,12 @@ fn orphan_enums_wire() {
         Erreichbar => "erreichbar",
         Unerreichbar => "unerreichbar",
     });
+    // Zeitstellen als Beilage zu Servertexten (LLH-2434)
+    enum_wire!(lifeline_hub::zeitstellen::Zeitrolle {
+        Zeitpunkt => "zeitpunkt",
+        Uhrzeit => "uhrzeit",
+        Wanduhr => "wanduhr",
+    });
 }
 
 /// LFH-46: Führungsorganisation. `Sachgebiet` trägt die Werte `'s1'..'s6'` (einst CHECK von
