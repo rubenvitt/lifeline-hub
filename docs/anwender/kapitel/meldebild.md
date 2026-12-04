@@ -159,7 +159,7 @@ Für Einsatzleitung und Führungspersonal:
 4. Unten erscheint kurz die Quittung, etwa „Sanitätsrucksack: Desinfektion nötig → einsatzbereit ·
    Rückgängig“. „Rückgängig“ stellt den Status davor wieder her, wie in der Materialliste (Kapitel
    [Material](material.md)). Lehnt der Server den Wechsel ab, springt der Status zurück, und der
-   Grund steht unter dem Posten.
+   Grund steht unter dem Posten, nach „Desinfektion erfassen“ auch beim Hinweis.
 
 Ohne Recht steht der Status als Wort da, und „Desinfektion erfassen“ ist gesperrt und nennt den
 Grund, etwa „Einsatz abgeschlossen“.

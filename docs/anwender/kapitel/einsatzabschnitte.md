@@ -78,7 +78,8 @@ Für Einsatzleitung und Führungspersonal:
 
 Ohne Recht fehlt „Leiter eintragen“ in der Gliederung, und „Abschnittsleiter eintragen“ im
 Organigramm ist gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“. Ist das Modul Personal
-für den Einsatz gesperrt, ist auch das Feld „Abschnittsleiter“ gesperrt: „Modul Personal gesperrt“.
+für den Einsatz gesperrt, ist das leere Feld „Abschnittsleiter“ gesperrt: „Modul Personal
+gesperrt“. Ein eingetragener Leiter lässt sich weiter entfernen.
 
 Funk und Telefon stehen getrennt: „Rufname“ ist der Funkrufname der Abschnittsleitung, etwa
 „Rotkreuz Musterstadt 1/10-1“ (höchstens 200 Zeichen), dazu die „Sprechgruppen“. Unter „Telefon

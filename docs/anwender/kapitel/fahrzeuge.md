@@ -37,13 +37,14 @@ entlassen dürfen Einsatzleitung und Führungspersonal.
 
 3. In „Funkrufname, Typ, Kennzeichen“ suchen, oder im Kopf der Spalten „Typ“, „Einheit“,
    „Abschnitt“, „Status“ und „Träger“ filtern: das Trichterzeichen öffnet die Werte zum Ankreuzen,
-   „OK“ übernimmt sie. Gefiltert wird nur nach Spalten, die in der Liste stehen. Ein Klick auf einen
-   Spaltenkopf sortiert nach dieser Spalte, ein zweiter kehrt die Folge um; die Gruppen nach Status
-   bleiben dabei stehen. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der
-   Treffer und je Wert ein Knopf, etwa „Träger: ASB“, der genau diesen Filter entfernt; „Filter
-   zurücksetzen“ leert Suche und Filter. Auf dem Handy stehen Ansicht, Filter und „Sortieren“
-   hinter dem Knopf „Filter“ im Kopf der Seite; er nennt die Zahl gewählter Filter, etwa
-   „Filter (1)“; „wie geliefert“ in „Sortieren“ stellt die Reihenfolge ohne Sortierung wieder
+   „OK“ übernimmt sie. Gefiltert wird nur nach Spalten, die in der Liste stehen; fehlen
+   „Abschnitt“ und „Träger“ unter 1600 px als Spalte, stehen sie als Felder über der Tabelle. Ein
+   Klick auf einen Spaltenkopf sortiert nach dieser Spalte, ein zweiter kehrt die Folge um; die
+   Gruppen nach Status bleiben dabei stehen. Ist die Liste eingeschränkt, steht darüber „Gefiltert“
+   mit der Zahl der Treffer und je Wert ein Knopf, etwa „Träger: ASB“, der genau diesen Filter
+   entfernt; „Filter zurücksetzen“ leert Suche und Filter. Auf dem Handy stehen Ansicht, Filter und
+   „Sortieren“ hinter dem Knopf „Filter“ im Kopf der Seite; er nennt die Zahl gewählter Filter,
+   etwa „Filter (1)“; „wie geliefert“ in „Sortieren“ stellt die Reihenfolge ohne Sortierung wieder
    her. „Ad-hoc-Fahrzeug“ steht dort im Menü „Weitere Aktionen zu den Fahrzeugen“.
 
 ### Fahrzeuge aus dem Stamm disponieren
