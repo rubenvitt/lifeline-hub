@@ -1076,6 +1076,10 @@ export const einsatzKeys = {
     [EINSATZ_KEYS.meldungen, einsatzId, phase, richtung] as const,
   meldungKennzahlen: (einsatzId: number, richtung: string) =>
     [EINSATZ_KEYS.meldungen, einsatzId, 'kennzahlen', richtung] as const,
+  /** Erledigte Meldungen mit überfälliger Bestätigung (`?nur=bestaetigung`, LLH-2428); unter dem
+   *  `meldungen`-Prefix, damit jedes Meldungsereignis sie neu lädt. */
+  meldungenBestaetigungUeberfaellig: (einsatzId: number, richtung: string) =>
+    [EINSATZ_KEYS.meldungen, einsatzId, 'bestaetigung-ueberfaellig', richtung] as const,
   /** Einzelabruf für einen Deeplink auf eine nicht geladene Meldung. */
   meldungEinzeln: (einsatzId: number, meldungId: number) =>
     [EINSATZ_KEYS.meldungen, einsatzId, 'einzeln', meldungId] as const,
