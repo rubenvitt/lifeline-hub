@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Routes, Route, useLocation } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
-import { renderMitProviders, sortTarget } from '../test/utils';
+import { renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { server } from '../test/server';
 import FunkplanPage from './FunkplanPage';
 import {
@@ -296,10 +296,13 @@ describe('FunkplanPage — Tabelle', () => {
     );
   });
 
-  it('bietet keine Bearbeitung an', async () => {
+  it('bietet in der Tabelle keine Bearbeitung an', async () => {
     setup();
     await screen.findByText('Florian 1/42-1');
-    expect(screen.queryByRole('button', { name: /bearbeiten|ändern|zuordnen/i })).toBeNull();
+    // LLH-2432: die einzige Handlung der Seite steht an den Sprechgruppen-Lücken (Dialog
+    // „zuordnen“), nie in der Tabelle.
+    const handlungen = screen.queryAllByRole('button', { name: /bearbeiten|ändern|zuordnen/i });
+    expect(handlungen.filter((k) => !luecken().contains(k))).toEqual([]);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
@@ -326,11 +329,9 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     expect(within(luecken()).queryByText(/Erreichbarkeit/)).toBeNull();
     const lokal = lueckenZeile('Einsatzlokale Sprechgruppen ohne Zuordnung');
     expect(within(lokal).getByText('1')).toBeInTheDocument();
-    // LLH-2275: die Sprechgruppe führt auf ihre Zeile in der Kanalbelegung.
-    expect(within(lokal).getByRole('link', { name: 'DMO 999' })).toHaveAttribute(
-      'href',
-      '/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen',
-    );
+    // LLH-2432: die Sprechgruppe trägt ihre Handlung am Treffer (Dialog „zuordnen“), kein Verweis.
+    expect(within(lokal).getByRole('button', { name: 'DMO 999 zuordnen' })).toBeEnabled();
+    expect(within(lokal).queryByRole('link')).toBeNull();
   });
 
   it('zeigt die Zahl der Lücken im Kopf des Paneels (LLH-1124)', async () => {
@@ -1668,5 +1669,104 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
     );
     // Der Kasten steht mit seiner Leitung, nur die Führungsmittel fehlen.
     await waitFor(() => expect(ausstattung('ab-1')).toEqual(['EAL']));
+  });
+});
+
+/**
+ * LLH-2432: die beiden Sprechgruppen-Lücken tragen ihre Handlung am Treffer. Was der Dialog zeigt
+ * und sendet, belegt `fernmeldewesen/SprechgruppeZuordnenDialog.test.tsx`; hier zählt, wann die
+ * Seite ihn anbietet und was ohne Schreibweg dasteht.
+ */
+describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-2432)', () => {
+  const OHNE_ZUORDNUNG = 'Einsatzlokale Sprechgruppen ohne Zuordnung';
+  const EIN_TEILNEHMER = 'Sprechgruppen mit nur einem Teilnehmer';
+
+  it('eine einsatzlokale Sprechgruppe ohne Zuordnung öffnet am Treffer den Dialog', async () => {
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    await userEvent.click(
+      within(lueckenZeile(OHNE_ZUORDNUNG)).getByRole('button', { name: 'DMO 999 zuordnen' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
+    expect(within(dialog).getByText('keine')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('eine Sprechgruppe mit nur einem Teilnehmer ebenso, auch in der Darstellung Sprechgruppen', async () => {
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    await userEvent.click(screen.getByRole('tab', { name: 'Sprechgruppen' }));
+    // „DMO 505“ trägt nur Abschnitt Nord: er steht als Teilnehmer da, mit dem Weg zum Lösen.
+    await userEvent.click(
+      await waitFor(() =>
+        within(lueckenZeile(EIN_TEILNEHMER)).getByRole('button', { name: 'DMO 505 zuordnen' }),
+      ),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 505 zuordnen' });
+    expect(within(dialog).getByRole('link', { name: 'Abschnitt Nord' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=1&feld=sprechgruppen',
+    );
+  });
+
+  it('ohne Schreibrecht stehen die Treffer gesperrt da und die Zeile nennt den Grund einmal', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    const zeile = await waitFor(() => {
+      const z = lueckenZeile(EIN_TEILNEHMER);
+      expect(within(z).getByText('2')).toBeInTheDocument();
+      return z;
+    });
+    for (const name of ['TMO 311 zuordnen', 'DMO 505 zuordnen']) {
+      expect(within(zeile).getByRole('button', { name })).toBeDisabled();
+    }
+    expect(within(zeile).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+    const lokal = lueckenZeile(OHNE_ZUORDNUNG);
+    expect(within(lokal).getByRole('button', { name: 'DMO 999 zuordnen' })).toBeDisabled();
+    expect(within(lokal).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+    // Eine Lücke ohne Zuordnen-Treffer nennt keinen Grund: ihr Verweis führt weiter weg.
+    expect(
+      within(lueckenZeile('Abschnitte ohne Sprechgruppe')).queryByText(
+        'Kein Schreibrecht im Einsatz',
+      ),
+    ).toBeNull();
+  });
+
+  it('mit Schreibrecht steht kein Sperrgrund in der Zeile', async () => {
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    expect(within(luecken()).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
+  });
+
+  it('ohne Verbindung sind die Treffer gesperrt, mit dem Wortlaut für „ohne Netz“', async () => {
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    try {
+      act(() => setzeOnline(false));
+      const lokal = lueckenZeile(OHNE_ZUORDNUNG);
+      await waitFor(() =>
+        expect(within(lokal).getByRole('button', { name: 'DMO 999 zuordnen' })).toBeDisabled(),
+      );
+      expect(within(lokal).getAllByText('Ohne Verbindung nicht änderbar')).toHaveLength(1);
+      expect(within(lokal).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
+    } finally {
+      act(() => setzeOnline(true));
+    }
+  });
+
+  it('in der Skizze wählt der Treffer weiter sein Element, auch eine einsatzlokale Sprechgruppe', async () => {
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/fernmeldewesen?ansicht=skizze' },
+    );
+    await screen.findByRole('region', { name: 'Fernmeldeskizze' });
+    const lokal = lueckenZeile(OHNE_ZUORDNUNG);
+    await userEvent.click(await within(lokal).findByRole('button', { name: 'DMO 999' }));
+    expect(bild.props?.gewaehlt).toBe('sg-9');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
