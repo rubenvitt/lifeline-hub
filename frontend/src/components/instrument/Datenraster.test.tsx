@@ -35,6 +35,36 @@ describe('Datenraster', () => {
     expect(begriff.style.textTransform).toBe('');
   });
 
+  it('ein hervorgehobenes Datenfeld trägt die Klasse und keinen eigenen Grund (LLH-2432)', () => {
+    renderMitProviders(
+      <Datenraster>
+        <Datenfeld label="Funkrufname" feldmarke="funkrufname" hervorgehoben>
+          —
+        </Datenfeld>
+        <Datenfeld label="Sprechgruppen" feldmarke="sprechgruppen">
+          —
+        </Datenfeld>
+        <Datenfeld label="Stichwort">Brand</Datenfeld>
+      </Datenraster>,
+    );
+    const feld = (etikett: string) =>
+      screen.getByText(etikett).closest<HTMLElement>('[data-lfh="datenfeld"]')!;
+    const ziel = feld('Funkrufname');
+    expect(ziel).toHaveClass('feld-hervorgehoben');
+    expect(ziel.style.background).toBe('');
+    expect(ziel).toHaveAttribute('data-feldmarke', 'funkrufname');
+    // Fokusziel nur per Sprung, wie `Sprungziel` der Einheit-Gliederung.
+    expect(ziel).toHaveAttribute('tabindex', '-1');
+    const ruhend = feld('Sprechgruppen');
+    expect(ruhend).not.toHaveClass('feld-hervorgehoben');
+    expect(ruhend.style.background).not.toBe('');
+    expect(ruhend).toHaveAttribute('data-feldmarke', 'sprechgruppen');
+    const ohne = feld('Stichwort');
+    expect(ohne).not.toHaveAttribute('data-feldmarke');
+    expect(ohne).not.toHaveAttribute('tabindex');
+    expect(ohne.style.background).not.toBe('');
+  });
+
   it('setzt Mono nur, wo das Feld es verlangt', () => {
     renderMitProviders(
       <Datenraster>
