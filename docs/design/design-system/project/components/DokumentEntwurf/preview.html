@@ -903,6 +903,9 @@ main:has([data-lfh='ausgabe-kurzzeile']) {
     transform: none !important;
   }
 }
+html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lfh='aufforderung'] {
+  white-space: nowrap !important;
+}
 .dokument-entwurf__kopf {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
