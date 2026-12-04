@@ -170,6 +170,13 @@ describe('PlanungPage (LLH-1586)', () => {
       return bodies;
     }
 
+    it('der Zeitraum über eine Monatsgrenze nennt Monat und Jahr', async () => {
+      setup(planung({ kopf: { ...planung().kopf, bis: '2027-07-12 06:00:00' }, bloecke: [] }));
+      await screen.findByRole('heading', { level: 1, name: 'Stadtfest' });
+      // Ohne Monat stünde hier „120800–120800“, wie bei einer Planung von null Minuten.
+      expect(screen.getByText(/^12\d{4}jun27–12\d{4}jul27$/)).toBeVisible();
+    });
+
     it('18 Tage, nur die Bezeichnung geändert: ein Druck speichert, keine Rückfrage', async () => {
       const bodies = mitPatch();
       await userEvent.click(await screen.findByRole('button', { name: 'Planung bearbeiten' }));

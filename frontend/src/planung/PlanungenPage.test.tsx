@@ -74,6 +74,22 @@ describe('PlanungenPage (LLH-1586)', () => {
     expect(within(zeile('Frühjahrsmarkt')).getAllByText('—').length).toBeGreaterThanOrEqual(4);
   });
 
+  it('Zeitraum: im selben Monat Tag und Uhrzeit, über die Monatsgrenze mit Monat und Jahr (LLH-2425)', async () => {
+    setup([
+      ...LISTE,
+      eintrag({
+        id: 7,
+        bezeichnung: 'Gartenschau',
+        von: '2027-06-01 06:00:00',
+        bis: '2027-07-01 06:00:00',
+      }),
+    ]);
+    await screen.findByText('Gartenschau');
+    // Ohne Monat stünde die Gartenschau als „010800–010800“ da.
+    expect(within(zeile('Gartenschau')).getByText(/^01\d{4}jun27–01\d{4}jul27$/)).toBeVisible();
+    expect(within(zeile('Stadtfest')).getByText(/^12\d{4}–12\d{4}$/)).toBeVisible();
+  });
+
   it('nennt 14 Tage vor dem Löschen den Tag, sonst nicht', async () => {
     setup();
     await screen.findByText('Stadtfest');
