@@ -1,6 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Button } from 'antd';
-import { Knopfreihe, schriftStil, useRollen } from './instrument';
+// Direkt aus den Blattmodulen, nicht über `./instrument`: `instrument/Feld` zeigt den Hinweis und
+// importiert diese Datei; über den Sammelexport entstünde ein Kreis.
+import Knopfreihe from './instrument/Knopfreihe';
+import { schriftStil, useRollen } from './instrument/rollenwerte';
 
 /**
  * Ungewöhnliches mit Rückfrage statt Sperre (LLH-2276, `frontend/AGENTS.md`, Bedien-Leitlinie
@@ -59,6 +71,130 @@ export function useUngewoehnlich<T>(
     },
     zuruecksetzen: () => setAngefragt(null),
   };
+}
+
+/**
+ * Prüfungen je Feld eines Formulars (LLH-2425): der Schlüssel ist der Feldname, die Prüfung
+ * bekommt den Wert des Felds und alle Werte und liefert den Grund oder `null`.
+ */
+export type UngewoehnlichPruefungen<W> = {
+  [K in keyof W & string]?: (wert: W[K], werte: W) => string | null;
+};
+
+export interface UngewoehnlichFelder<W> {
+  /** Grund je ungewöhnlichem Feld, in der Reihenfolge der Prüfungen; leer = alles üblich. */
+  gruende: Readonly<Record<string, string>>;
+  /** Das erste ungewöhnliche Feld: dorthin geht der Fokus, wenn der Druck nicht sendet. */
+  erstesFeld: string | null;
+  /** Der erste Druck ist geschehen und die ungewöhnlichen Werte sind unverändert. */
+  bereit: boolean;
+  /** Vor dem Senden mit den Werten des Formulars aufrufen: `true` = senden. */
+  vorAbsenden: (werte: W) => boolean;
+  zuruecksetzen: () => void;
+  /** Die `id` des Hinweises eines Felds, für `aria-describedby` am Knopf. */
+  hinweisId: (feld: string) => string;
+}
+
+const KEINE_GRUENDE: Readonly<Record<string, string>> = Object.freeze({});
+
+function gleicherInhalt(a: unknown, b: unknown): boolean {
+  return Object.is(a, b) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** Gründe je Feld und eine Signatur der ungewöhnlichen Werte (`null` = alles üblich). */
+function ermittle<W extends object>(
+  werte: Partial<W> | undefined,
+  pruefungen: UngewoehnlichPruefungen<W> | undefined,
+  ausgangswerte: W | undefined,
+): { gruende: Record<string, string>; signatur: string | null } {
+  const gruende: Record<string, string> = {};
+  const teile: [string, unknown][] = [];
+  if (werte && pruefungen) {
+    for (const feld of Object.keys(pruefungen) as (keyof W & string)[]) {
+      const pruefe = pruefungen[feld];
+      if (!pruefe) continue;
+      const wert = werte[feld] as W[typeof feld];
+      // Was beim Öffnen schon so stand, hat schon jemand bestätigt: es fragt nicht erneut.
+      if (ausgangswerte && gleicherInhalt(wert, ausgangswerte[feld])) continue;
+      const grund = pruefe(wert, werte as W);
+      if (grund === null) continue;
+      gruende[feld] = grund;
+      teile.push([feld, wert]);
+    }
+  }
+  return { gruende, signatur: teile.length === 0 ? null : JSON.stringify(teile) };
+}
+
+/**
+ * Die Rückfrage für ein ganzes Formular (LLH-2425), Gegenstück zu {@link useUngewoehnlich} für
+ * die Hüllen `ErfassungsFormular` und `BearbeitbaresPaneel`. Mehrere ungewöhnliche Felder werden
+ * als EINE Kombination bestätigt: ein Druck fragt, der nächste sendet; ändert sich einer der
+ * ungewöhnlichen Werte, fragt die App erneut. Mit `ausgangswerte` fragen nur Felder, deren Wert
+ * vom Ausgang abweicht (Bearbeiten: was schon gespeichert ist, hat schon jemand bestätigt).
+ */
+export function useUngewoehnlichFelder<W extends object>(
+  werte: Partial<W> | undefined,
+  pruefungen: UngewoehnlichPruefungen<W> | undefined,
+  ausgangswerte?: W,
+): UngewoehnlichFelder<W> {
+  const basis = useId();
+  const [angefragt, setAngefragt] = useState<string | null>(null);
+  const befund = ermittle(werte, pruefungen, ausgangswerte);
+  // Stabile Identität, solange sich kein Grund ändert: der Kontext weckt die Felder sonst bei
+  // jedem Tastendruck.
+  const schluessel = JSON.stringify(befund.gruende);
+  const gruende = useMemo<Readonly<Record<string, string>>>(() => {
+    const g = JSON.parse(schluessel) as Record<string, string>;
+    return Object.keys(g).length === 0 ? KEINE_GRUENDE : g;
+  }, [schluessel]);
+  // Stabil, weil `verwerfen` der Hülle und der Kontext daran hängen.
+  const zuruecksetzen = useCallback(() => setAngefragt(null), []);
+  const hinweisId = useCallback((feld: string) => `${basis}-ungew-${feld}`, [basis]);
+  return {
+    gruende,
+    erstesFeld: Object.keys(gruende)[0] ?? null,
+    bereit: befund.signatur !== null && befund.signatur === angefragt,
+    vorAbsenden: (w: W) => {
+      const { signatur } = ermittle(w, pruefungen, ausgangswerte);
+      if (signatur === null || signatur === angefragt) return true;
+      setAngefragt(signatur);
+      return false;
+    },
+    zuruecksetzen,
+    hinweisId,
+  };
+}
+
+const FelderKontext = createContext<Pick<
+  UngewoehnlichFelder<never>,
+  'gruende' | 'hinweisId'
+> | null>(null);
+
+/** Reicht die Gründe an die Felder der Hülle; `Feld` und `DatenfeldEingabe` zeigen den Hinweis. */
+export function UngewoehnlichFelderProvider({
+  gruende,
+  hinweisId,
+  children,
+}: {
+  gruende: Readonly<Record<string, string>>;
+  hinweisId: (feld: string) => string;
+  children: ReactNode;
+}): ReactElement {
+  const wert = useMemo(() => ({ gruende, hinweisId }), [gruende, hinweisId]);
+  return <FelderKontext.Provider value={wert}>{children}</FelderKontext.Provider>;
+}
+
+/**
+ * Grund und Hinweis-`id` eines Felds der umgebenden Hülle, `null` = üblich oder keine Hülle. Nur
+ * Felder der obersten Ebene (`name` als Text oder einteiliger Pfad) tragen eine Prüfung.
+ */
+export function useUngewoehnlichFeld(name: unknown): { grund: string; id: string } | null {
+  const kontext = useContext(FelderKontext);
+  if (!kontext) return null;
+  const feld = Array.isArray(name) ? (name.length === 1 ? name[0] : undefined) : name;
+  if (typeof feld !== 'string') return null;
+  const grund = kontext.gruende[feld];
+  return grund === undefined ? null : { grund, id: kontext.hinweisId(feld) };
 }
 
 /** Knopftext: nach dem ersten Druck „Trotzdem <verb>“, sonst der übliche Text. */
