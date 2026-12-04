@@ -952,6 +952,12 @@ async fn migration_schreibt_fms_status_null_aus_und_laesst_umbenannte_stehen() {
         .run(&pool)
         .await
         .expect("Migrationen vor der Umbenennung");
+    // Marker-Migrationen schalten die Fremdschlüssel wieder ein; die Herkunftszeile unten steht
+    // ohne Kopplung da.
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let zeile = |org: i64, label: &'static str| {
         let pool = pool.clone();
