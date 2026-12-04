@@ -496,7 +496,9 @@ for (const modus of ['light', 'dark'] as const) {
     await post(page, `/api/incidents/${einsatzId}/units`, { name: 'Wasserrettung Kontrast' });
     await post(page, `/api/incidents/${einsatzId}/units/${gruppe}/timeline`, {
       art: 'eintreffen',
-      zeitpunkt_at: zeit(-60),
+      // Unter der Rückmeldefrist (Vorgabe 60 min ab Eintreffen): sonst meldet sich die Einheit
+      // als überfällig, und das Eingangsband legt sich über die Ausgabe.
+      zeitpunkt_at: zeit(-30),
     });
 
     await page.evaluate((m) => localStorage.setItem('lifeline-hub.theme', m), modus);
