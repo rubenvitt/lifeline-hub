@@ -388,6 +388,47 @@ async fn schicht_ueber_24_stunden_ist_hinweis_und_wird_uebernommen() {
     assert_eq!(bloecke[0]["bis"], "2027-06-27 10:00:00");
 }
 
+/// LLH-2424: Der Hinweis auf eine lange Schicht hebt keinen Fehler auf. Steht daneben eine
+/// fehlerhafte Zeile, bleibt die Datei gesperrt, und der Hinweis zählt nicht als Fehler.
+#[tokio::test]
+async fn lange_schicht_neben_fehlerzeile_bleibt_gesperrt() {
+    let (app, _pool) = setup_mit_optionen(AN).await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = stadtfest(&app, &admin).await;
+    let datei = "Posten;Beginn;Ende\n\
+                 Streife 1;2027-06-26T06:00+02:00;2027-06-27T12:00+02:00\n\
+                 Streife 2;2027-06-26T14:03+02:00;2027-06-26T18:00+02:00\n";
+    let (s, v) = einlesen(
+        &app,
+        &admin,
+        e,
+        "import/preview",
+        ("f.csv", datei.as_bytes()),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["uebernehmbar"], false, "{v}");
+    let meldungen = v["meldungen"].as_array().unwrap();
+    let fehler: Vec<_> = meldungen
+        .iter()
+        .filter(|m| m["stufe"] == "fehler")
+        .collect();
+    assert_eq!(fehler.len(), 1, "{v}");
+    assert_eq!(fehler[0]["zeile"], 3, "{v}");
+    assert!(
+        meldungen.iter().any(|m| m["stufe"] == "hinweis"
+            && m["zeile"] == 2
+            && m["text"] == "Die Schicht dauert 30 h"),
+        "{v}"
+    );
+
+    let (s, r) = einlesen(&app, &admin, e, "import", ("f.csv", datei.as_bytes()), None).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{r}");
+    let (_, plan) = anfrage(&app, "GET", &pfad(e), &admin, None).await;
+    assert_eq!(plan["bloecke"], json!([]));
+}
+
 #[tokio::test]
 async fn rechte_und_abgeschlossener_einsatz() {
     let (app, _pool) = setup_mit_optionen(AN).await;

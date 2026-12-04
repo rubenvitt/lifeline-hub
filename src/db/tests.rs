@@ -15852,6 +15852,15 @@ async fn migration_0423_planung_posten_schichtlaenge_bis_7_tage() {
     };
     posten("Streife", Some(480)).await.unwrap();
     posten("Wache", None).await.unwrap();
+    // Ein Block am Posten: der Spaltentausch darf den Verweis nicht lösen.
+    sqlx::query(
+        "INSERT INTO planung_schicht (planung_id, posten_id, von, bis) \
+             SELECT 1, id, '2026-11-15 09:00:00', '2026-11-15 13:00:00' \
+             FROM planung_posten WHERE bezeichnung = 'Streife'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert!(
         posten("Bereitschaft", Some(2880)).await.is_err(),
         "vor der Migration endet die Schichtlänge bei 24 h"
@@ -15872,6 +15881,13 @@ async fn migration_0423_planung_posten_schichtlaenge_bis_7_tage() {
             ("Wache".to_string(), None)
         ]
     );
+    let am_posten: Option<String> = sqlx::query_scalar(
+        "SELECT p.bezeichnung FROM planung_schicht s JOIN planung_posten p ON p.id = s.posten_id",
+    )
+    .fetch_optional(&pool)
+    .await
+    .unwrap();
+    assert_eq!(am_posten.as_deref(), Some("Streife"));
     assert!(posten("Bereitschaft", Some(2880)).await.is_ok());
     assert!(posten("Woche", Some(10_080)).await.is_ok());
     assert!(
