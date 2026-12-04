@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { abschnitt, daten, einheit, fs, quellen, sg, stelle } from '../test/fernmeldenetz';
-import { baueFernmeldenetz, type FernmeldenetzQuellen } from './fernmeldeskizze';
+import { baueFernmeldenetz } from './fernmeldeskizze';
 import type { SkizzenAktionen } from './skizzenAktionen';
 import { ordneStellenZu, teilnehmerZiel, zuordnenLage } from './sprechgruppeZuordnen';
 
@@ -19,7 +19,7 @@ const ALLE_RECHTE = {
   fernmeldewesen: true,
 };
 
-function netz(p: Partial<FernmeldenetzQuellen> = {}) {
+function netz(p: Parameters<typeof quellen>[0] = {}) {
   return baueFernmeldenetz(
     quellen({
       sprechgruppen: daten([BN_BOS, LOKAL]),
