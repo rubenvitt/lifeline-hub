@@ -549,7 +549,7 @@ test('Lücke an einer Einheit führt auf das Feld: im Bild, hervorgehoben, Fokus
   await expect(sprechgruppen).toHaveClass(/feld-hervorgehoben/);
   await expect(sprechgruppen).toBeInViewport();
   await expect(
-    sprechgruppen.getByRole('button', { name: 'Sprechgruppen bearbeiten' }),
+    sprechgruppen.getByRole('button', { name: 'Sprechgruppen eintragen' }),
   ).toBeFocused();
   await expect(page.getByRole('combobox', { name: 'Sprechgruppen' })).toHaveCount(0);
 });
