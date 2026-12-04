@@ -27,6 +27,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
 import { freigabeVon } from '../einsatz/modulRegistry';
 import { rueckmeldungUeberfaelligSeit, rueckmeldungZustand } from '../meldungen/rueckmeldung';
+import { isKritisch } from '../pages/einsatzabschnitte/nurKritische';
 import { verdichtePersonen } from '../pages/lage-dashboard/lageVerdichtung';
 import {
   auftragsStand,
@@ -191,7 +192,7 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
     kritisch: ausListe(abschnitteZ, abschnitteQ.data, (abschnitte) =>
       [...abschnitte]
         .sort((a, b) => a.sortier - b.sortier || a.id - b.id)
-        .filter((a) => a.lagezustand === 'kritisch')
+        .filter(isKritisch)
         .map((a) => ({ id: a.id, name: a.name })),
     ),
     // Wie der Server (`meldung::rueckmeldung`) je Einheit, nur Einheiten des Einsatzes.

@@ -2102,6 +2102,15 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
     expect(band()).toBeNull();
   });
 
+  it('gerollt wird zur angesprungenen Karte, nicht zum einzigen Treffer der Eingrenzung', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort&meldung=4');
+    await screen.findByText('Normal offen');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(scroll.mock.contexts).toEqual([container.querySelector('[data-meldung-id="4"]')]);
+  });
+
   it('ein unbekannter Wert grenzt nicht ein', async () => {
     listeMeldungen.mockResolvedValue([sofort(), normal()]);
     renderPage('/einsaetze/1/meldungen?nur=quatsch');

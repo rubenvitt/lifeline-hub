@@ -838,11 +838,14 @@ export default function NachforderungenPage() {
   const einzelTreffer = trefferBereit && gefiltert.length === 1 ? gefiltert[0].id : null;
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
+  const hasNachforderungLink = searchParams.has('nachforderung');
   useEffect(() => {
+    // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
+    if (hasNachforderungLink) return;
     if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
-  }, [trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
+  }, [hasNachforderungLink, trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
   useEffect(() => {
     if (fokusZiel == null) return;
     setFokusZiel(null);

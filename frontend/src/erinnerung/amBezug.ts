@@ -31,6 +31,18 @@ export function amBezugGetragen(
 }
 
 /**
+ * Zählt diese Erinnerung unter „n Erinnerungen fällig“ (LLH-2428, ADR-0157)? Offen, fällig und
+ * nicht am offenen Bezug getragen, wie `repo::faellige_offene` am Server. Die eine Regel für die
+ * Liste unter `?nur=faellig`.
+ */
+export function isFaelligUngetragen(
+  e: Pick<Erinnerung, 'status' | 'ist_faellig' | 'quelle' | 'bezug_typ' | 'bezug_id'>,
+  traegt: (modul: BezugModul, bezugId: number) => boolean,
+): boolean {
+  return e.status === 'offen' && e.ist_faellig && !amBezugGetragen(e, traegt);
+}
+
+/**
  * Wer trägt eine automatische Frist (LLH-1908, `src/AGENTS.md`, „Automatische Fristen stehen
  * am Bezug“)? Je Modul die offenen Vorgänge, die sein Abschnitt zeigt: `null` = Modul nicht frei,
  * `undefined` = Liste lädt noch (dann gilt die Frist als getragen, sonst blitzte sie kurz als

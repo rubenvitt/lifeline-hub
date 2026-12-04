@@ -2,12 +2,18 @@ import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeOffeneMeldungen } from '../api/meldungen';
 import { listeOffeneAuftraege } from '../api/auftraege';
-import { amBezugGetragen, bezugTraeger } from '../erinnerung/amBezug';
+import { bezugTraeger, isFaelligUngetragen } from '../erinnerung/amBezug';
 import Filterhinweis from '../components/instrument/Filterhinweis';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
@@ -221,14 +227,15 @@ export default function ErinnerungenPage() {
     meldeUnbekannt,
     springeZu,
   ]);
-  // Einmal ins Bild rollen, sobald die Karte steht (nach dem Ansichtswechsel oder den Daten).
+  // Einmal ins Bild rollen, sobald die Karte steht (nach dem Ansichtswechsel, den Daten oder dem
+  // Ende der Eingrenzung: ein Einzel-Deeplink neben `?nur=` hebt sie erst im nächsten Zug auf).
   useEffect(() => {
     if (scrollZiel == null) return;
     const karte = document.querySelector(`[data-erinnerung-id="${scrollZiel}"]`);
     if (!karte) return;
     karte.scrollIntoView?.({ block: 'center' });
     setScrollZiel(null);
-  }, [scrollZiel, ansicht, offeneQuery.data, abgeschlossene, einsatzQuery.data]);
+  }, [scrollZiel, ansicht, eingrenzung, offeneQuery.data, abgeschlossene, einsatzQuery.data]);
 
   /*
    * Die Betroffenen unter `?nur=faellig`: offen, fällig und nicht am offenen Bezug getragen, wie
@@ -236,42 +243,47 @@ export default function ErinnerungenPage() {
    * Frist als getragen (sonst blitzte sie auf); scheitert ein Abruf, trägt das Modul nichts: eine
    * fällige Frist zu viel ist besser als eine verschwiegene.
    */
+  // Ohne Stand und ohne Aussicht darauf: gescheitert, oder ohne Netz angehalten (`paused`).
+  type BezugAbruf = Pick<UseQueryResult<unknown>, 'data' | 'isError' | 'isPending' | 'fetchStatus'>;
+  const hasNoStand = (q: BezugAbruf) =>
+    q.data === undefined && (q.isError || (q.isPending && q.fetchStatus === 'paused'));
   const bezugListe = <T extends { id: number }>(
     frei: boolean | undefined,
-    q: { data: T[] | undefined; isError: boolean },
+    q: BezugAbruf & { data: T[] | undefined },
   ) => {
-    if (freigabenQuery.isError && freigabenQuery.data === undefined) return null;
+    if (hasNoStand(freigabenQuery)) return null;
     if (frei === undefined) return undefined;
-    if (!frei || (q.isError && q.data === undefined)) return null;
+    if (!frei || hasNoStand(q)) return null;
     return q.data;
   };
   const traegt = bezugTraeger({
     meldungen: bezugListe(meldungenFrei, bezugMeldungenQuery),
     auftraege: bezugListe(auftraegeFrei, bezugAuftraegeQuery),
-    abloesung:
-      freigabeVon('abloesung', freigabenQuery.data) ??
-      !(freigabenQuery.isError && freigabenQuery.data === undefined),
+    abloesung: freigabeVon('abloesung', freigabenQuery.data) ?? !hasNoStand(freigabenQuery),
   });
   const offeneGezeigt = mitBezug
-    ? (offeneQuery.data ?? []).filter(
-        (e) => e.status === 'offen' && e.ist_faellig && !amBezugGetragen(e, traegt),
-      )
+    ? (offeneQuery.data ?? []).filter((e) => isFaelligUngetragen(e, traegt))
     : (offeneQuery.data ?? []);
   // Genau ein Treffer: hervorgehoben und einmal je Ankunft in den Blick gerollt. Geprüft wird erst
   // mit vollständigem Stand; löst sich später ein Treffer, springt die Liste nicht.
-  const bezugLaedt =
-    (freigabenQuery.isPending && !freigabenQuery.isError) ||
-    (meldungenFrei === true && bezugMeldungenQuery.isPending) ||
-    (auftraegeFrei === true && bezugAuftraegeQuery.isPending);
-  const trefferBereit = mitBezug && offeneQuery.isSuccess && einsatzQuery.isSuccess && !bezugLaedt;
+  const isBezugLoading =
+    (freigabenQuery.isPending && !hasNoStand(freigabenQuery)) ||
+    (meldungenFrei === true && bezugMeldungenQuery.isPending && !hasNoStand(bezugMeldungenQuery)) ||
+    (auftraegeFrei === true && bezugAuftraegeQuery.isPending && !hasNoStand(bezugAuftraegeQuery));
+  const trefferBereit =
+    mitBezug && offeneQuery.isSuccess && einsatzQuery.isSuccess && !isBezugLoading;
   const einzelTreffer = trefferBereit && offeneGezeigt.length === 1 ? offeneGezeigt[0].id : null;
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const hasErinnerungLink = searchParams.has('erinnerung');
   useEffect(() => {
+    // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
+    if (hasErinnerungLink) return;
     if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
-  }, [trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
+  }, [hasErinnerungLink, trefferBereit, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
 
   // „Heute fällig“ nach dem Kalendertag der Anzeigezone (LFH-692).
   const { konventionen } = useAnzeigeKonventionen();
@@ -580,7 +592,10 @@ export default function ErinnerungenPage() {
           onWiederholen={erneutAbrufen}
         />
       ) : ansicht === 'offen' ? (
-        offeneGruppen.length === 0 ? (
+        mitBezug && isBezugLoading && offeneGruppen.length === 0 ? (
+          // Solange ein Bezug lädt, gilt seine Frist als getragen: „keine“ wäre voreilig.
+          <SeitenSkeleton />
+        ) : offeneGruppen.length === 0 ? (
           <ErinnerungListe
             erinnerungen={[]}
             ansicht="offen"

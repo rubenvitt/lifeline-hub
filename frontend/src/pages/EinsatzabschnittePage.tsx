@@ -99,7 +99,7 @@ import {
   verschiebeText,
   type GliederungKnoten,
 } from './einsatzabschnitte/gliederungDragKern';
-import { ersterKritischer, nurKritische } from './einsatzabschnitte/nurKritische';
+import { ersterKritischer, isKritisch, nurKritische } from './einsatzabschnitte/nurKritische';
 import {
   ObersteEbeneDropZone,
   DRAG_ANSAGEN,
@@ -335,9 +335,9 @@ export default function EinsatzabschnittePage() {
     () => removeEntfallenes(zufluss.stand.gezeigt, zufluss.stand.entfallen),
     [zufluss.stand],
   );
-  // Die Regel des Zählers (`useWasBrennt`): Lagezustand „kritisch“, aus dem frischen Bestand.
+  // Die Regel des Zählers (`isKritisch`, auch in `useWasBrennt`), aus dem frischen Bestand.
   const kritischIds = useMemo(
-    () => new Set(abschnitte.filter((a) => a.lagezustand === 'kritisch').map((a) => a.id)),
+    () => new Set(abschnitte.filter(isKritisch).map((a) => a.id)),
     [abschnitte],
   );
   const baumGezeigt = useMemo(

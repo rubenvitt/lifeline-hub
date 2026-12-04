@@ -32,10 +32,11 @@ herleitung:
 - MUST: Was die Zielseite nicht geladen hat, grenzt der Server ein: erledigte Meldungen mit
   überfälliger Bestätigung über `bestaetigung_ueberfaellig=true`; die Bedingung steht einmal
   in `bestaetigung_ueberfaellig_sql!` und speist auch die Kennzahl.
-- MUST: `nur` wirkt nur in der Vorgabe-Ansicht. Ein Wechsel von Ansicht oder Reiter und ein
-  Einzel-Deeplink löschen es; „Filter zurücksetzen“ löscht alle Merkmale des Bands.
-- MUST: Bleibt genau ein Treffer, hebt die Zielseite ihn hervor; die ausdrückliche
-  Hervorhebung eines Deeplinks gewinnt.
+- MUST: Wo `nur` wirkt und was es wieder löscht, regelt `frontend/AGENTS.md`, „Ansicht und
+  Filter gehören in die Adresse“ (Absatz „`nur` grenzt auf die Betroffenen eines Hinweises ein“).
+- MUST: Bleibt bei der Ankunft genau ein Treffer, findet man ihn ohne Suchen: Kartenlisten und
+  das Brett heben ihn hervor und rollen ihn einmal in den Blick, die Auftragsliste und die
+  Gliederung wählen ihn ins Detail. Hervorhebung und Rollziel eines Einzel-Deeplinks gewinnen.
 - MUST NOT: Die Alarmzeile lädt eine Liste oder der Modulzähler liefert Kennungen, nur um ein
   Sprungziel zu bestimmen.
 - MUST NOT: `nur` in `ZIEL_PARAMETER` (`routing/rollGedaechtnis.ts`) aufnehmen: es ist ein

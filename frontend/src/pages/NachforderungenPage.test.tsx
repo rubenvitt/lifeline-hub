@@ -1982,6 +1982,14 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
       expect(band()).toBeNull();
     });
 
+    it('gerollt wird zur angesprungenen Karte, nicht zum einzigen Treffer der Eingrenzung', async () => {
+      listeNachforderungen.mockResolvedValue([FELDBETTEN, RTW, ZUGESAGT]);
+      renderPage('/einsaetze/1/nachforderungen?nur=ueberfaellig&nachforderung=3');
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
+      await waitFor(() => expect(ort()).toBe('/einsaetze/1/nachforderungen'));
+      expect(scroll.mock.contexts).toEqual([document.querySelector('[data-nachforderung-id="3"]')]);
+    });
+
     it('ein unbekannter Wert grenzt nicht ein', async () => {
       listeNachforderungen.mockResolvedValue([RTW, ZUGESAGT]);
       renderPage('/einsaetze/1/nachforderungen?nur=quatsch');

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router';
 import { App as AntApp } from 'antd';
 import ErinnerungenPage from './ErinnerungenPage';
@@ -963,9 +963,76 @@ describe('ErinnerungenPage — ?nur=faellig zeigt, was der Zähler zählt (LLH-2
     expect(band()).toBeNull();
   });
 
-  it('ein unbekannter Wert und die Sicht „Abgeschlossen“ grenzen nicht ein', async () => {
+  it('gerollt wird zur angesprungenen Karte, nicht zum einzigen Treffer der Eingrenzung', async () => {
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      eintrag({ id: 7 }),
+      eintrag({
+        id: 8,
+        titel: 'Später fällig',
+        ist_faellig: false,
+        faellig_at: '2099-01-01 10:00:00',
+      }),
+    ]);
+    renderPage(undefined, '/einsaetze/1/erinnerungen?nur=faellig&erinnerung=8');
+    expect(await screen.findByText('Später fällig')).toBeInTheDocument();
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(ort()).toBe('/einsaetze/1/erinnerungen'));
+    const karte = document.querySelector('[data-erinnerung-id="8"]');
+    expect(scroll.mock.contexts).toEqual([karte]);
+  });
+
+  it('solange eine Bezugsliste lädt und sonst nichts fällig ist, steht der Ladezustand statt der leeren Menge', async () => {
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      fristAn(21, 'meldung', 11, 'Frist an erledigter Meldung'),
+    ]);
+    let liefere: (m: never) => void = () => {};
+    vi.mocked(listeOffeneMeldungen).mockReturnValue(
+      new Promise((resolve) => (liefere = resolve)) as never,
+    );
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    await waitFor(() => expect(listeOffeneMeldungen).toHaveBeenCalled());
+    await waitFor(() => expect(band()).not.toBeNull());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(screen.queryByText('Keine fälligen Erinnerungen')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Inhalt wird geladen')).toBeInTheDocument();
+    await act(async () => liefere([{ id: 10 }] as never));
+    expect(await screen.findByText('Frist an erledigter Meldung')).toBeInTheDocument();
+  });
+
+  it('ohne Netz wartet die Bezugsliste angehalten: die Frist erscheint, statt endlos zu laden', async () => {
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValue([
+      fristAn(20, 'meldung', 10, 'Frist an offener Meldung'),
+    ]);
+    let liefere: (f: never) => void = () => {};
+    vi.mocked(ladeModulFreigaben).mockReturnValue(
+      new Promise((resolve) => (liefere = resolve)) as never,
+    );
+    onTestFinished(() => onlineManager.setOnline(true));
+    renderPage(undefined, erinnerungenPfad(1, { nur: 'faellig' }));
+    await waitFor(() => expect(ladeModulFreigaben).toHaveBeenCalled());
+    await waitFor(() => expect(band()).not.toBeNull());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    // Erst jetzt ohne Netz: die Liste der Erinnerungen steht, die der Meldungen startet angehalten.
+    onlineManager.setOnline(false);
+    await act(async () => liefere(frei('meldungen', 'auftraege', 'abloesung') as never));
+    expect(await screen.findByText('Frist an offener Meldung')).toBeInTheDocument();
+    expect(listeOffeneMeldungen).not.toHaveBeenCalled();
+  });
+
+  it('ein unbekannter Wert grenzt nicht ein', async () => {
     renderPage(undefined, '/einsaetze/1/erinnerungen?nur=quatsch');
     expect(await screen.findByText('Später fällig')).toBeInTheDocument();
     expect(band()).toBeNull();
+  });
+
+  it('neben der Sicht „Abgeschlossen“ grenzt nur nicht ein', async () => {
+    renderPage(undefined, '/einsaetze/1/erinnerungen?nur=faellig&sicht=abgeschlossen');
+    expect(await screen.findByRole('radio', { name: /Abgeschlossen/ })).toBeChecked();
+    expect(band()).toBeNull();
+    expect(listeOffeneMeldungen).not.toHaveBeenCalled();
   });
 });

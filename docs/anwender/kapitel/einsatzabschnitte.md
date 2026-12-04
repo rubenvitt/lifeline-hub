@@ -50,11 +50,6 @@ Für Einsatzleitung und Führungspersonal:
 2. Unter „Lagezustand“ die Stufe wählen: „nicht beurteilt“, „planmäßig“, „angespannt“ oder
    „kritisch“. Die Wahl gilt sofort.
 
-Ein kritischer Abschnitt steht in der Zeile „Was brennt“. Bei genau einem führt der Eintrag auf
-diesen Abschnitt, bei mehreren auf die Gliederung mit nur den kritischen Abschnitten und ihren
-Über-Abschnitten: darüber steht „Gefiltert“ mit „kritisch“, gewählt ist der erste kritische.
-„Filter zurücksetzen“ und der Wechsel auf „Organigramm“ zeigen wieder alle.
-
 ### Eine Angabe ändern
 
 Für Einsatzleitung und Führungspersonal:
@@ -146,6 +141,13 @@ Lageberichte freigegeben ist. Den Stab zeigt das Organigramm allen, die den Eins
 Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
 lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
+
+### Kritische Abschnitte in der Zeile „Was brennt“
+
+Ein kritischer Abschnitt steht in der Zeile „Was brennt“. Bei genau einem führt der Eintrag auf
+diesen Abschnitt, bei mehreren auf die Gliederung mit nur den kritischen Abschnitten und ihren
+Über-Abschnitten: darüber steht „Gefiltert“ mit „kritisch“, gewählt ist der erste kritische.
+„Filter zurücksetzen“ und der Wechsel auf „Organigramm“ zeigen wieder alle.
 
 ### Was ins Einsatztagebuch geht
 

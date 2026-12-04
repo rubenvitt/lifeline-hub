@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Einsatzabschnitt } from '../../api/types';
 import { buildGliederungKnoten, type GliederungKnoten } from './gliederungDragKern';
-import { nurKritische } from './nurKritische';
+import { nurKritische, isKritisch } from './nurKritische';
 
 function abschnitt(id: number, ueber: number | null): Einsatzabschnitt {
   return { id, ueber_abschnitt_id: ueber, name: `A${id}`, sortier: id } as Einsatzabschnitt;
@@ -40,5 +40,14 @@ describe('nurKritische (LLH-2428)', () => {
   it('lässt den übergebenen Baum unverändert', () => {
     nurKritische(BAUM, new Set([3]));
     expect(BAUM[0].kinder).toHaveLength(2);
+  });
+});
+
+describe('isKritisch: die Regel hinter „kritisch: …“ der Alarmzeile (LLH-2428)', () => {
+  it('trifft nur den Lagezustand „kritisch“', () => {
+    expect(isKritisch({ lagezustand: 'kritisch' })).toBe(true);
+    expect(isKritisch({ lagezustand: 'angespannt' })).toBe(false);
+    expect(isKritisch({ lagezustand: 'planmaessig' })).toBe(false);
+    expect(isKritisch({ lagezustand: null })).toBe(false);
   });
 });

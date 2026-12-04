@@ -430,11 +430,14 @@ export default function MeldungenPage() {
   // ist; löst sich später ein Treffer und bleibt einer übrig, springt die Liste nicht.
   const { key: verlaufsEintrag } = useLocation();
   const ankunftGeprueft = useRef<string | null>(null);
+  const hasMeldungLink = searchParams.has('meldung');
   useEffect(() => {
+    // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
+    if (hasMeldungLink) return;
     if (!trefferBereit || ankunftGeprueft.current === verlaufsEintrag) return;
     ankunftGeprueft.current = verlaufsEintrag;
     if (einzelTreffer != null && highlightMeldungId == null) setScrollZiel(einzelTreffer);
-  }, [trefferBereit, verlaufsEintrag, einzelTreffer, highlightMeldungId]);
+  }, [hasMeldungLink, trefferBereit, verlaufsEintrag, einzelTreffer, highlightMeldungId]);
 
   /** Alles Geladene samt verlinkter Meldung, für Rückrufe, die eine Meldung über ihre id
    *  brauchen. */

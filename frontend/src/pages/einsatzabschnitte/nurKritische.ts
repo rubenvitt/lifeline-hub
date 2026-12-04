@@ -1,4 +1,13 @@
+import type { Einsatzabschnitt } from '../../api/types';
 import type { GliederungKnoten } from './gliederungDragKern';
+
+/**
+ * Ist dieser Abschnitt kritisch? Die eine Regel für die Alarmzeile („kritisch: …“,
+ * `lage/useWasBrennt.ts`) und für die Gliederung unter `?nur=kritisch` (LLH-2428, ADR-0157).
+ */
+export function isKritisch(a: Pick<Einsatzabschnitt, 'lagezustand'>): boolean {
+  return a.lagezustand === 'kritisch';
+}
 
 /**
  * Die Gliederung, eingegrenzt auf die kritischen Abschnitte und ihre Vorfahren (LLH-2428,
