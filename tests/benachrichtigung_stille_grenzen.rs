@@ -292,9 +292,15 @@ async fn nachforderung_ueberfaellig_je_erwarteter_zeit() {
         w.zeilen("nachforderung_ueberfaellig").await,
         vec![(w.admin_id, "hinweis".into(), "nachforderung".into(), nf)]
     );
+    let eintrag = w.eintrag("nachforderung_ueberfaellig").await;
+    assert_eq!(eintrag["titel"], "Nachforderung überfällig");
+    // Ein Hinweis trägt seinen Ausweg (LLH-2429): der Sprung hebt die Karte hervor.
     assert_eq!(
-        w.eintrag("nachforderung_ueberfaellig").await["titel"],
-        "Nachforderung überfällig"
+        eintrag["pfad"],
+        format!(
+            "/einsaetze/{}/nachforderungen?nachforderung={nf}",
+            w.einsatz
+        )
     );
 
     setze("unterwegs", "2026-12-03 12:00:00").await;
@@ -455,7 +461,10 @@ async fn kopplung_laeuft_ab_einmal_je_ablaufzeit() {
     assert_eq!(eintrag["detail"], "Tablet 1");
     assert_eq!(
         eintrag["pfad"],
-        format!("/einsaetze/{}/einstellungen/geraete", w.einsatz)
+        format!(
+            "/einsaetze/{}/einstellungen/geraete?kopplung={kopplung}",
+            w.einsatz
+        )
     );
 
     // Verlängert: die neue Ablaufzeit meldet wieder.
