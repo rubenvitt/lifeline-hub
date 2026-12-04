@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
+import { serveruhrGestellt } from './netz-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 /**
@@ -200,7 +201,8 @@ function berlinNaechste(stunde: number, minute: number): Date {
  * einer Spalte, die mit dem Text wuchs, brach die Karte dann anders um als am Tag, und mobil
  * sprang Karte 3 um 23 px. Deshalb läuft jeder Kontext mit fester Browser-Uhr am Tag UND um
  * 23:40. Die Schichten beginnen fünf Minuten vor der festen Uhr: Die Karte rechnet Einstufung
- * und Abstand gegen die Browser-Uhr, also steht die Fälligkeit wie im echten Lauf 6 h bzw.
+ * und Abstand gegen die Serveruhr, die sie am `Date`-Kopf der Antworten misst; die Antworten
+ * tragen deshalb die feste Uhr (`serveruhrGestellt`), also steht die Fälligkeit wie im echten Lauf 6 h bzw.
  * 25 min voraus.
  */
 const UHRZEITEN = [
@@ -219,6 +221,8 @@ test.describe('fremde Rhythmusänderung', () => {
         test.setTimeout(60_000);
         const fest = berlinNaechste(uhr.stunde, uhr.minute);
         await page.clock.setFixedTime(fest);
+        // Die Karte rechnet nach der Serveruhr (LLH-2417): die Antworten tragen die feste Uhr.
+        await serveruhrGestellt(page, () => fest);
         await page.setViewportSize(kontext.viewport);
         await anmelden(page, { startseite: false });
 
