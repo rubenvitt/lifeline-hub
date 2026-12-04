@@ -155,6 +155,10 @@ nennt der Hinweis Tage („liegt 2 d 03 h vor dem Einsatzbeginn (02.12. 13:30)�
 - Aus dem Review: eine gehaltene Enter-Taste bestätigt die Rückfrage nicht. Die Hülle verwirft
   die Tastenwiederholung, sobald `vorAbsenden` gesetzt ist (im Textfeld bleibt sie der
   Zeilenumbruch).
+- Aus der Probe im Browser: die Zeile des Hinweises ist immer da, auch ohne Hinweis. Das Zeitfeld
+  übernimmt beim Verlassen, also auch mit dem Mausdruck auf „Erfassen“; kam die Zeile erst dann,
+  rutschte der Knopf 24 px unter dem Zeiger weg, und der Klick ging verloren (drei Klicks statt
+  zwei). Das Paneel ist dadurch eine Zeile höher. Beleg: `e2e/personen-detail.spec.ts`.
 
 ## Geprüft wird
 

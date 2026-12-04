@@ -128,7 +128,9 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   `docs/superpowers/specs/2026-12-04-f5o10p0y-massnahme-vor-einsatzbeginn-design.md`): das Paneel
   fragt einmal nach („liegt 20 min vor der Alarmzeit (13:30)“, `vorBeginnGrund`, „Trotzdem
   erfassen“), der Server nimmt sie an (`support::durchfuehrungszeitpunkt`). Kennt das Gerät den
-  Beginn nicht, fragt es nicht. Das Szenario „Uhrzeit vor dem Einsatzbeginn“ der eingefrorenen
+  Beginn nicht, fragt es nicht. Die Zeile des Hinweises steht immer (`data-lfh="hinweis-zeile"`):
+  das Feld übernimmt erst mit dem Mausdruck auf „Erfassen“, und ein rutschender Knopf verlöre den
+  Klick (`e2e/personen-detail.spec.ts`). Das Szenario „Uhrzeit vor dem Einsatzbeginn“ der eingefrorenen
   Spec `personen-massnahmen` ist damit überholt.
 - **Kostform, Unverträglichkeiten, Haushalt** (LLH-1612): Kostform und Unverträglichkeiten sind
   Personendaten wie die übrigen (feldweise `InlineAngabe`, Feld-CAS), der Haushalt eine Lesezeile;

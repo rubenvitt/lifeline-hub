@@ -319,7 +319,14 @@ export function MassnahmePaneel({
         <Feld
           label="Durchgeführt (optional)"
           name="durchgefuehrt"
-          extra={vorBeginn.grund && <UngewoehnlichHinweis>{vorBeginn.grund}</UngewoehnlichHinweis>}
+          // Die Zeile steht immer: das Feld übernimmt beim Verlassen, also auch mit dem Mausdruck
+          // auf „Erfassen“. Käme sie erst mit dem Grund, rutschte der Knopf unter dem Zeiger weg,
+          // und der Klick ginge verloren (LLH-2423, `e2e/personen-detail.spec.ts`).
+          extra={
+            <div data-lfh="hinweis-zeile">
+              <UngewoehnlichHinweis>{vorBeginn.grund}</UngewoehnlichHinweis>
+            </div>
+          }
         >
           <ZeitpunktEingabe art="ereignis" keineZukunftstage />
         </Feld>

@@ -2086,6 +2086,23 @@ describe('Patientenkopf — Maßnahme vor dem Einsatzbeginn (LLH-2423)', () => {
     return { nutzer, paneel, feld, trage, hinweis, onGeschrieben };
   }
 
+  // Der Mausdruck auf „Erfassen“ übernimmt die Zeit erst; käme die Zeile des Hinweises dann neu
+  // dazu, rutschte der Knopf unter dem Zeiger weg. Die Geometrie belegt
+  // `e2e/personen-detail.spec.ts`, hier steht, dass die Zeile nicht am Grund hängt.
+  it('hält die Zeile des Hinweises frei, bevor es einen gibt', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { paneel, trage, hinweis } = await oeffnePaneel();
+
+    const zeile = paneel.querySelector('[data-lfh="hinweis-zeile"]');
+    expect(zeile).toBeInTheDocument();
+    expect(hinweis()).toBeNull();
+
+    await trage(b.subtract(20, 'minute'));
+    await waitFor(() => expect(hinweis()).toBeInTheDocument());
+    expect(zeile).toContainElement(hinweis() as HTMLElement);
+  });
+
   it('fragt einmal nach und speichert beim zweiten Druck die Zeit vor dem Beginn', async () => {
     const b = beginn();
     einsatzMitBeginn(b);
