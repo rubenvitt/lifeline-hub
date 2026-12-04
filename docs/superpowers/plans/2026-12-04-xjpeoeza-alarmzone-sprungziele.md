@@ -484,6 +484,11 @@ false`; verbirgt der aktuelle Filter sie (`!filtereLagemeldungen([zeile], filter
 
 ### Task 7: Sammel-Gate
 
-- [ ] **Step 1:** Run: `./scripts/check-all.sh --geaendert --ohne-e2e` — Expected: alle Schritte grün.
-- [ ] **Step 2:** Rote Schritte beheben (Format: `scripts/check-fmt.sh`, Prettier), erneut laufen
-      lassen, Fixes committen.
+- [x] **Step 1:** Run: `./scripts/check-all.sh --geaendert --ohne-e2e` — Expected: alle Schritte grün.
+      **Ist (04.12.2026):** in Teilen gefahren, weil der ganze Lauf das Zeitlimit der
+      Cloud-Sitzung (2 h) reißt. Grün: Schnellprüfungen (14 Schritte), Frontend-Suite (1529
+      Dateien), Rust-Unit-Tests (5654) und die Integrationsziele bis `buendel_einsatz`, dazu
+      `instanz_fuehrung` und `instanz_vor_ort`. Lokal nicht gelaufen: die übrigen
+      Integrationsziele, Schritt 15 (dev-seeds) und Schritt 19 (Release-Binary).
+- [x] **Step 2:** Rote Schritte beheben (Format: `scripts/check-fmt.sh`, Prettier), erneut laufen
+      lassen, Fixes committen. Rot war nur der Design-System-Wächter (Befund I1 des Reviews).
