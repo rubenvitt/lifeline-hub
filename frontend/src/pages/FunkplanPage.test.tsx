@@ -310,14 +310,15 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     await screen.findByText('Florian 1/42-1');
     const abschnitte = lueckenZeile('Abschnitte ohne Sprechgruppe');
     expect(within(abschnitte).getByText('1')).toBeInTheDocument();
+    // LLH-2432: der Treffer führt auf das Feld, an dem die Angabe fehlt (Feldmarke).
     expect(within(abschnitte).getByRole('link', { name: 'Abschnitt Süd' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/einsatzabschnitte?abschnitt=2',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=2&feld=sprechgruppen',
     );
     const einheiten = lueckenZeile('Einheiten ohne Sprechgruppe');
     expect(within(einheiten).getByRole('link', { name: '1. Zug' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/einheiten/10',
+      '/einsaetze/1/einheiten/10?feld=sprechgruppen',
     );
     // LLH-1134: Funk und Telefon getrennt — zwei Lücken statt „ohne Erreichbarkeit“.
     expect(within(lueckenZeile('Einheiten ohne Funkrufname')).getByText('0')).toBeInTheDocument();
@@ -353,7 +354,21 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
       within(lueckenZeile('Eigene Gegenstelle (Führungsstelle)')).getByRole('link', {
         name: 'auf Einsatzdaten erfassen',
       }),
-    ).toHaveAttribute('href', '/einsaetze/1/einsatzdaten');
+    ).toHaveAttribute('href', '/einsaetze/1/einsatzdaten?paneel=fuehrungsstelle');
+  });
+
+  it('Funkrufname und Telefon: der Treffer führt auf genau dieses Feld der Einheit (LLH-2432)', async () => {
+    vi.mocked(listeEinheiten).mockResolvedValue([
+      { ...EINHEITEN[0], funkrufname: null, verbindungen: [] },
+    ] as Einheit[]);
+    setup();
+    await screen.findByText('Florian 1/42-1');
+    expect(
+      within(lueckenZeile('Einheiten ohne Funkrufname')).getByRole('link', { name: '1. Zug' }),
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=funkrufname');
+    expect(
+      within(lueckenZeile('Einheiten ohne Telefon')).getByRole('link', { name: '1. Zug' }),
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=telefon');
   });
 
   it('zeigt bei gesperrten Einheiten „—“ mit Grund statt „0“ und nennt die fehlende Ebene', async () => {
@@ -1229,7 +1244,7 @@ describe('FunkplanPage — Lücke „Verbindungen ohne gemeinsame Sprechgruppe�
     // Beide Enden der Verbindung stehen da, der Verweis führt zur unteren Stelle.
     expect(within(zeile).getByRole('link', { name: '1. Zug → Abschnitt Nord' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/einheiten/10',
+      '/einsaetze/1/einheiten/10?feld=sprechgruppen',
     );
   });
 
@@ -1316,7 +1331,7 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
     await waitFor(() =>
       expect(
         within(zeile).getByRole('link', { name: 'Abschnitt Nord → Führungsstelle' }),
-      ).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=1'),
+      ).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=1&feld=sprechgruppen'),
     );
   });
 
@@ -1471,7 +1486,7 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Funkplan' }));
     expect(
       within(lueckenZeile('Einheiten ohne Sprechgruppe')).getByRole('link', { name: '1. Zug' }),
-    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10');
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/10?feld=sprechgruppen');
   });
 
   it('gibt der Skizze Netz, Einsatzbezeichnung und Aktionen; ohne Schreibrecht keine Aktionen', async () => {

@@ -51,6 +51,7 @@ import {
   befehlDetailPfad,
   lageberichtDetailPfad,
   parseFunkplanAnsicht,
+  type EinheitFeld,
   type FunkplanAnsicht,
 } from '../routing/deeplinks';
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
@@ -867,13 +868,20 @@ export default function FunkplanPage() {
   const abschnittZiel = (aid: number) => einsatzabschnittePfad(einsatzId, { abschnitt: aid });
   // Beide Enden stehen da, sonst läse sich der Treffer wie „ohne Sprechgruppe“. Der Verweis führt
   // zur unteren Stelle: dort wird die Sprechgruppe zugeordnet.
+  // Ziele der Lücken (LLH-2432, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): der
+  // Treffer springt per Feldmarke auf das Feld, an dem die Angabe fehlt. Die Titel der Tabelle
+  // führen weiter auf den Datensatz ({@link abschnittZiel}).
+  const lueckeAbschnittZiel = (aid: number) =>
+    einsatzabschnittePfad(einsatzId, { abschnitt: aid, feld: 'sprechgruppen' });
+  const lueckeEinheitZiel = (eid: number, feld: EinheitFeld) =>
+    einheitDetailPfad(einsatzId, eid, { feld });
   const verbindungTreffer = (v: Verbindung): LueckenTreffer => ({
     key: `${v.unten.art}-${v.unten.id}`,
     name: `${v.unten.name} → ${v.oben.name}`,
     ziel:
       v.unten.art === 'abschnitt'
-        ? abschnittZiel(v.unten.id)
-        : einheitDetailPfad(einsatzId, v.unten.id),
+        ? lueckeAbschnittZiel(v.unten.id)
+        : lueckeEinheitZiel(v.unten.id, 'sprechgruppen'),
     element: `${v.unten.art === 'abschnitt' ? 'ab' : 'eh'}-${v.unten.id}`,
   });
   const funkplanKarte: Kartenplan<FunkplanZeile, SpalteKey> = {
@@ -979,7 +987,7 @@ export default function FunkplanPage() {
               treffer={(a) => ({
                 key: a.id,
                 name: a.name,
-                ziel: abschnittZiel(a.id),
+                ziel: lueckeAbschnittZiel(a.id),
                 element: `ab-${a.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -990,7 +998,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'sprechgruppen'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1001,7 +1009,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'funkrufname'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1012,7 +1020,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'telefon'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1098,7 +1106,10 @@ export default function FunkplanPage() {
                     <span style={{ color: rollen.gedaempft }}>{gegenstelle}</span>
                     {/* In derselben Zeile, mit der Trefffläche der übrigen Lücken-Verweise. */}
                     {quellen.fuehrungsstelle.zustand === 'daten' && (
-                      <Link to={einsatzdatenPfad(einsatzId)} style={linkZeilenzielStil(token)}>
+                      <Link
+                        to={einsatzdatenPfad(einsatzId, { paneel: 'fuehrungsstelle' })}
+                        style={linkZeilenzielStil(token)}
+                      >
                         auf Einsatzdaten erfassen
                       </Link>
                     )}
