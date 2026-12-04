@@ -3,7 +3,7 @@ import type { EtbTyp } from '../api/types';
 import { zeitraumBeschriftung, type Zeitbezug } from '../anzeige/zeitfenster';
 
 interface MerkmalOptionen {
-  /** Jetzt, Anzeigezone und letzte Lagebesprechung — für die Zeitraum-Kurzform. */
+  /** Jetzt, Anzeigezone, Darstellung und letzte Lagebesprechung — für die Zeitraum-Kurzform. */
   bezug: Zeitbezug;
   typWort: (typ: EtbTyp) => string;
   /** Name einer Einheit, falls lesbar. */
@@ -14,7 +14,7 @@ interface MerkmalOptionen {
  * Die gesetzten Filtermerkmale kurz, für das Filterband (LLH-1071, `Filterhinweis`): „Meldung ·
  * seit 1345 · „Deich“ · Einheit ELW 1“. Dieselbe Folge wie der Druckkopf
  * (`druckAuswahl.ts`, Typ, Zeitraum, Suchbegriff, Einheit), aber im Wortlaut der
- * Leiste und taktisch, nicht als Satz. Leer ohne Filter: dann steht kein Band.
+ * Leiste und in der Rolle „kurz“ der wirksamen Darstellung, nicht als Satz. Leer ohne Filter: dann steht kein Band.
  *
  * Wie im Druck erscheint keine Datenbank-Kennung: eine Einheit ohne lesbaren Namen heißt „eine
  * Einheit“.

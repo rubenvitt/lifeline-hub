@@ -220,8 +220,8 @@ const WANDUHRZEIT = /^(\d{2}):(\d{2})/;
  * Mahlzeit im Verpflegungsplan, Wechselzeit eines Schichtmodells) in der Schreibweise von
  * {@link uhrzeit}: `1430` bzw. `14:30` (LLH-1437). Ohne Zonenrechnung, wie {@link kalendertag}:
  * die Wanduhrzeit IST schon die Uhrzeit. Unlesbares steht, wie es kam; umgedeutet wird nichts.
- * Nur für die Anzeige — ein Eingabefeld zeigt seinen Wert taktisch (`uhrzeit.ts`,
- * `taktischeUhrzeitAus`), so wie man ihn tippt.
+ * Auch ein Eingabefeld zeigt seinen Wert so (LLH-2278); die Maske (`uhrzeit.ts:parseUhrzeit`)
+ * liest beide Formen.
  */
 export function uhrzeitOhneDatum(
   hhmm: string | null | undefined,

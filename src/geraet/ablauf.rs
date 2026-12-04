@@ -183,7 +183,7 @@ pub async fn warne_helfer(
     for (einsatz_id, von, liste) in je_einsatz {
         // Je Einsatz für sich: ein Fehler hier hielte sonst das Fenster an, und der nächste Takt
         // schriebe die Warnungen der übrigen Einsätze ein zweites Mal.
-        match warne_einsatz(pool, einsatz_id, von, &warnung_text(&liste)).await {
+        match warne_einsatz(pool, einsatz_id, von, &liste).await {
             Ok(etb_id) => {
                 live.publiziere(einsatz_id, etb_id);
                 n += 1;
@@ -198,11 +198,14 @@ async fn warne_einsatz(
     pool: &SqlitePool,
     einsatz_id: i64,
     von: i64,
-    text: &str,
+    liste: &[BaldAbgelaufen],
 ) -> Result<i64, AppError> {
     let startwert = crate::einsatz::einstellungen::etb_startwert(pool, einsatz_id).await?;
+    // Zone und Darstellung des Einsatzes wie jeder andere Servertext (LLH-2278), nie UTC roh.
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    let text = warnung_text(liste, &stil);
     crate::write_retry!(pool, |conn| {
-        crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, text).await
+        crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await
     })
 }
 
@@ -248,16 +251,20 @@ pub async fn raeume_vermittlung(pool: &SqlitePool) {
     }
 }
 
-fn warnung_text(liste: &[BaldAbgelaufen]) -> String {
+/// ETB-Text der Vorwarnung; das Ende in Zone und Darstellung des Einsatzes (LLH-2278).
+fn warnung_text(liste: &[BaldAbgelaufen], stil: &crate::zeitdarstellung::Zeitstil) -> String {
     let namen: Vec<String> = liste
         .iter()
         .map(|z| format!("„{}“", z.anzeigename))
         .collect();
-    let ende = liste.last().map(|z| z.laeuft_ab_at.as_str()).unwrap_or("");
+    let ende = liste
+        .last()
+        .map(|z| stil.zeitpunkt_text(&z.laeuft_ab_at))
+        .unwrap_or_default();
     match namen.as_slice() {
-        [einer] => format!("Anmeldung von Helfer {einer} endet um {ende} UTC."),
+        [einer] => format!("Anmeldung von Helfer {einer} endet um {ende}."),
         _ => format!(
-            "Anmeldung von {} Helfern endet bis {ende} UTC: {}.",
+            "Anmeldung von {} Helfern endet bis {ende}: {}.",
             namen.len(),
             namen.join(", ")
         ),
@@ -302,5 +309,39 @@ impl AblaufFenster {
         let n = ergebnis?;
         self.letzter = jetzt;
         Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::zeitdarstellung::{Zeitdarstellung, Zeitstil};
+
+    fn kopplung(name: &str, ende: &str) -> BaldAbgelaufen {
+        BaldAbgelaufen {
+            einsatz_id: 1,
+            anzeigename: name.to_string(),
+            laeuft_ab_at: ende.to_string(),
+            von: 1,
+        }
+    }
+
+    /// LLH-2278: Das Ende steht in Zone und Darstellung des Einsatzes, nicht als UTC-Rohwert.
+    #[test]
+    fn warnung_nennt_ende_in_der_schreibweise_des_einsatzes() {
+        let eine = [kopplung("Anna", "2026-12-03 13:30:00")];
+        assert_eq!(
+            warnung_text(&eine, &Zeitstil::VORGABE),
+            "Anmeldung von Helfer „Anna“ endet um 031430dez26."
+        );
+        let datum = Zeitstil::new(chrono_tz::Europe::Berlin, Zeitdarstellung::DatumUhrzeit);
+        let zwei = [
+            kopplung("Anna", "2026-12-03 13:30:00"),
+            kopplung("Ben", "2026-12-03 13:40:00"),
+        ];
+        assert_eq!(
+            warnung_text(&zwei, &datum),
+            "Anmeldung von 2 Helfern endet bis 03.12.26 14:40: „Anna“, „Ben“."
+        );
     }
 }
