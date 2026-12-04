@@ -172,7 +172,7 @@ it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt „liegt in 
 **Interfaces:**
 - Consumes: `ZeitHinweis.ungewoehnlich` aus Task 2; `deuteZeit` aus Task 1.
 
-- [ ] **Step 1: Tests schreiben** (Uhr der Suite: 14:31 Berlin am 17.10.2026)
+- [x] **Step 1: Tests schreiben** (Uhr der Suite: 14:31 Berlin am 17.10.2026)
 
   - Modell: `parseZeitBefehl('Pumpe /zeit 1450 läuft', { zone, jetzt })` → `zeitpunkt` heute
     `2026-10-17 12:50:00` UTC (vorher gestern).
@@ -186,11 +186,11 @@ it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt „liegt in 
   - Kommentar im Test „eine geänderte Zeit … fragt erneut an“ berichtigen: 18:30 liegt mehr als
     60 min voraus, darum mit vollem Tag.
 
-- [ ] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/etb/Schnellerfassung.test.tsx src/etb/schnellerfassungModell.test.ts`
-- [ ] **Step 3: Umsetzen** — Fußzeile: ein Feldhinweis mit `ungewoehnlich` in `rollen.achtungText`
+- [x] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/etb/Schnellerfassung.test.tsx src/etb/schnellerfassungModell.test.ts`
+- [x] **Step 3: Umsetzen** — Fußzeile: ein Feldhinweis mit `ungewoehnlich` in `rollen.achtungText`
   mit `data-ungewoehnlich`; sonst wie bisher. Kommentar an `parseZeitBefehl` nachziehen.
-- [ ] **Step 4: Grün sehen** — beide Dateien, dazu `src/etb` ganz.
-- [ ] **Step 5: Commit** — `feat(etb): Zukunfts-Rückfrage greift auch bei einer Uhrzeit knapp voraus`
+- [x] **Step 4: Grün sehen** — beide Dateien, dazu `src/etb` ganz.
+- [x] **Step 5: Commit** — `feat(etb): Zukunfts-Rückfrage greift auch bei einer Uhrzeit knapp voraus`
 
 ### Task 4: Regel, Anwenderdoku, Design System
 
