@@ -74,7 +74,11 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         ausfuehren(danach)
         danach = null
     }
-    val mitRechten: (String) -> Unit = { schritt ->
+    val mitRechten: (String) -> Unit = schritt@{ schritt ->
+        // Ein Profil, das nicht passt, meldet sich vor der Frage nach den Rechten.
+        if ((schritt == NACH_ANMELDEN || schritt == NACH_BEITRETEN) && !modell.pruefeAnmeldeprofil()) {
+            return@schritt
+        }
         // Den Standort braucht nur, wer sich orten lässt (vor dem Anmelden: das Häkchen).
         val orten = when (schritt) {
             NACH_ANMELDEN, NACH_BEITRETEN -> modell.ortenLassen

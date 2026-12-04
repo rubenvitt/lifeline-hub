@@ -76,9 +76,20 @@ public enum Anzeige {
     public static let michOrten = "Mich orten lassen"
     /// Häkchen, nur mit `person_tracking_allowed` und nur wählbar mit „Mich orten lassen“.
     public static let auchAlsPerson = "… auch als Person"
-    /// Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“.
+    /// Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“ und auf „Anmelden“.
     public static let einwilligung =
         "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes."
+    /// Zusatz zu `einwilligung` mit „Mich orten lassen“: was an wen geht und bis wann.
+    public static let einwilligungOrtung =
+        "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
+    /// Unter „… auch als Person“.
+    public static let personZuordnung = "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu."
+
+    /// Einwilligungssatz über „Anmelden“; mit „Mich orten lassen“ dazu `einwilligungOrtung`.
+    public static func einwilligung(mitOrtung: Bool) -> String {
+        mitOrtung ? "\(einwilligung) \(einwilligungOrtung)" : einwilligung
+    }
+
     public static let anmelden = "Anmelden"
     public static let ichBinRaus = "Ich bin raus"
     /// Rückfrage zu „Ich bin raus“: Titel, Text und der Knopf, der bleibt.

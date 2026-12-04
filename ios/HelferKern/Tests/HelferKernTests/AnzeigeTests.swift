@@ -115,4 +115,11 @@ final class AnzeigeTests: XCTestCase {
         XCTAssertEqual(
             Anzeige.menueZuhause, ["Profil", "Heimat ändern", "Gerätenutzung", "Code eingeben"])
     }
+
+    func testDieEinwilligungNenntDieOrtungNurMitMichOrtenLassen() {
+        XCTAssertEqual(Anzeige.einwilligung(mitOrtung: false), Anzeige.einwilligung)
+        XCTAssertEqual(
+            Anzeige.einwilligung(mitOrtung: true), Anzeige.einwilligung + " " + Anzeige.einwilligungOrtung)
+        XCTAssertTrue(Anzeige.einwilligungOrtung.hasPrefix("Mit „\(Anzeige.michOrten)“"))
+    }
 }

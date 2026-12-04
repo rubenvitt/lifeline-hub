@@ -30,7 +30,7 @@ struct DabeiBlatt: View {
             if let meldung = modell.meldung {
                 Hinweis(text: meldung)
             }
-            Text(AnmeldenSeite.einwilligung(mitOrtung: mitOrtung))
+            Text(Anzeige.einwilligung(mitOrtung: mitOrtung))
                 .schrift(Stil.klein, relativeTo: .footnote)
                 .foregroundStyle(Farbe.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -216,6 +216,7 @@ struct DabeiBlatt: View {
                     Haekchenzeile(
                         titel: Anzeige.auchAlsPerson, an: $modell.personOrten,
                         gesperrt: !modell.michOrten, kennung: "person-orten")
+                    Personzuordnung()
                 }
             }
             .background(Farbe.flaeche, in: eckig)

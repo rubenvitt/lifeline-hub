@@ -215,9 +215,11 @@ final class HelferModellTests: XCTestCase {
         XCTAssertTrue(modell.gescannt("https://anderer.example.org/helfer#ZZ99"))
         XCTAssertEqual(modell.phase, .anmelden(HelferZiel(server: URL(string: "https://anderer.example.org/")!, code: "ZZ99")))
         await modell.ladeZiele()
+        XCTAssertFalse(modell.michOrten, "„Mich orten lassen“ ist anfangs aus (wie Android)")
         XCTAssertFalse(modell.kannAnmelden, "ohne Ziel kein Anmelden nach einem Einsatz-QR")
         modell.gewaehltesZiel = modell.zielliste?.targets.first
         XCTAssertTrue(modell.kannAnmelden)
+        modell.michOrten = true
         await modell.anmelden()
         XCTAssertEqual(modell.phase, .unbestaetigt)
         XCTAssertEqual(modell.anmeldename, Beispiel.profil.name)

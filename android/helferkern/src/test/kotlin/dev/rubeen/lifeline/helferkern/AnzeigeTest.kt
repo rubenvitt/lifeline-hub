@@ -5,6 +5,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Texte der Seiten, die ohne Oberfläche feststehen (gleich wie in `ios/Helfer/App`). */
 class AnzeigeTest {
@@ -142,5 +143,12 @@ class AnzeigeTest {
         )
         assertEquals("Weiter dabei", Anzeige.WEITER_DABEI)
         assertEquals(listOf("Profil", "Heimat ändern", "Gerätenutzung", "Code eingeben"), Anzeige.MENUE_ZUHAUSE)
+    }
+
+    @Test
+    fun `die Einwilligung nennt die Ortung nur mit Mich orten lassen`() {
+        assertEquals(Anzeige.EINWILLIGUNG, Anzeige.einwilligung(false))
+        assertEquals("${Anzeige.EINWILLIGUNG} ${Anzeige.EINWILLIGUNG_ORTUNG}", Anzeige.einwilligung(true))
+        assertTrue(Anzeige.EINWILLIGUNG_ORTUNG.startsWith("Mit „${Anzeige.MICH_ORTEN}“"))
     }
 }

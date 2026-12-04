@@ -725,15 +725,29 @@ class HelferModell(
         personOrten = an && ortenLassen && isPersonWaehlbar
     }
 
-    private val isProfilGueltig: Boolean get() = anmeldeprofil is Profilpruefung.Gueltig
+    /** Name für die Knöpfe: ohne Namen kein „Anmelden“ (wie iOS); den Rest prüft [pruefeAnmeldeprofil]. */
+    private val hatNamen: Boolean
+        get() = (profil?.takeIf { zeigtProfil }?.name ?: eingabeName).isNotBlank()
 
-    /** Einsatz-QR: Profil und Ziel sind Pflicht. */
+    /**
+     * Prüft das Profil der Anmeldung wie der Server; passt ein Feld nicht, steht der Satz des Kerns
+     * in [meldung] (statt eines stumm gesperrten Knopfs) und es geht `false` zurück.
+     */
+    fun pruefeAnmeldeprofil(): Boolean = when (val pruefung = anmeldeprofil) {
+        is Profilpruefung.Gueltig -> true
+        is Profilpruefung.Fehler -> {
+            meldung = pruefung.text
+            false
+        }
+    }
+
+    /** Einsatz-QR: Name und Ziel sind Pflicht; die übrigen Profilregeln prüft „Anmelden“. */
     val kannAnmelden: Boolean
-        get() = phase is Phase.Anmelden && gewaehltesZiel != null && !beschaeftigt && isProfilGueltig
+        get() = phase is Phase.Anmelden && gewaehltesZiel != null && !beschaeftigt && hatNamen
 
-    /** Ich bin dabei: Profil Pflicht, ein Ziel nur mit „Mich orten lassen“. */
+    /** Ich bin dabei: Name Pflicht, ein Ziel nur mit „Mich orten lassen“. */
     val kannBeitreten: Boolean
-        get() = phase is Phase.Dabei && zielliste != null && !beschaeftigt && isProfilGueltig &&
+        get() = phase is Phase.Dabei && zielliste != null && !beschaeftigt && hatNamen &&
             (!ortenLassen || gewaehltesZiel != null)
 
     private fun setzeFormZurueck() {
@@ -754,7 +768,7 @@ class HelferModell(
      */
     fun beitreten() {
         val einsatzId = (phase as? Phase.Dabei)?.einsatzId ?: return
-        if (!kannBeitreten) return
+        if (!kannBeitreten || !pruefeAnmeldeprofil()) return
         val gesendet = (anmeldeprofil as Profilpruefung.Gueltig).profil
         val orten = ortenLassen
         val body = Beitreten(Profilsendung.from(gesendet), gewaehltesZiel?.eingabe, orten, orten && personOrten)
@@ -896,7 +910,7 @@ class HelferModell(
     fun anmelden() {
         val ziel = (phase as? Phase.Anmelden)?.ziel ?: return
         val gewaehlt = gewaehltesZiel ?: return
-        if (!kannAnmelden) return
+        if (!kannAnmelden || !pruefeAnmeldeprofil()) return
         val gesendet = (anmeldeprofil as Profilpruefung.Gueltig).profil
         val orten = ortenLassen
         meldung = null

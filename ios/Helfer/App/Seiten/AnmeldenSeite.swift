@@ -40,20 +40,14 @@ struct AnmeldenSeite: View {
                         Haekchenzeile(
                             titel: Anzeige.auchAlsPerson, an: $modell.personOrten,
                             gesperrt: !modell.michOrten, kennung: "person-orten")
-                        Text("Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu.")
-                            .schrift(Stil.klein, relativeTo: .subheadline)
-                            .foregroundStyle(Farbe.gedaempft)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, LifelineAbstand.abstandKomfortabelMd)
-                            .padding(.bottom, LifelineAbstand.abstandKomfortabelSm)
+                        Personzuordnung()
                     }
                 }
                 .background(Farbe.flaeche, in: eckig)
                 .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
                 .sensoryFeedback(.selection, trigger: modell.michOrten)
             }
-            Text(Self.einwilligung(mitOrtung: mitOrtung))
+            Text(Anzeige.einwilligung(mitOrtung: mitOrtung))
                 .schrift(Stil.klein, relativeTo: .footnote)
                 .foregroundStyle(Farbe.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -81,13 +75,6 @@ struct AnmeldenSeite: View {
                 .accessibilityIdentifier("abbrechen")
             }
         }
-    }
-
-    /// Einwilligungssatz über „Anmelden“; mit Ortung dazu, wohin und wie lange die Position geht.
-    static func einwilligung(mitOrtung: Bool) -> String {
-        guard mitOrtung else { return Anzeige.einwilligung }
-        return Anzeige.einwilligung
-            + " Mit „\(Anzeige.michOrten)“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
     }
 
     @ViewBuilder
@@ -196,5 +183,19 @@ struct Zielzeile: View {
         let teile = [option.signOrganization, option.signFunction].compactMap { $0 }
             .filter { !$0.isEmpty }
         return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+}
+
+/// Satz unter „… auch als Person“ (`Anzeige.personZuordnung`), auf „Anmelden“ und im Blatt
+/// „Ich bin dabei“.
+struct Personzuordnung: View {
+    var body: some View {
+        Text(Anzeige.personZuordnung)
+            .schrift(Stil.klein, relativeTo: .subheadline)
+            .foregroundStyle(Farbe.gedaempft)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, LifelineAbstand.abstandKomfortabelMd)
+            .padding(.bottom, LifelineAbstand.abstandKomfortabelSm)
     }
 }

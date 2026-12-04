@@ -13,6 +13,7 @@ import dev.rubeen.lifeline.helferkern.Grund
 import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.Phase
 import dev.rubeen.lifeline.helferkern.Profil
+import dev.rubeen.lifeline.helferkern.Profilpruefung
 import dev.rubeen.lifeline.helferkern.Ruhegrund
 import dev.rubeen.lifeline.helferkern.Testzustand
 import dev.rubeen.lifeline.kern.ServerAdresse
@@ -96,6 +97,31 @@ class HelferModellTest {
         warte()
         assertEquals(Phase.Unbestaetigt, modell.phase)
         assertEquals("Max M.", modell.angemeldetAls)
+    }
+
+    @Test
+    fun `Mich orten lassen ist anfangs aus`() {
+        modell.gescannt(link)
+        warte()
+        assertFalse("die Spec gibt nichts vor: aus wie iOS", modell.ortenLassen)
+    }
+
+    @Test
+    fun `ein Profil, das nicht passt, nennt den Satz des Kerns statt eines grauen Knopfs`() {
+        modell.gescannt(link)
+        warte()
+        modell.eingabeName = "Max M."
+        modell.eingabeTelefon = "(0151) 23456"
+        modell.gewaehltesZiel = Beispiel.zielliste.targets.first()
+        assertTrue("mit Namen ist der Knopf an", modell.kannAnmelden)
+        modell.anmelden()
+        warte()
+        assertTrue(modell.phase is Phase.Anmelden)
+        val fehler = Profil("Max M.", emptyList(), "(0151) 23456").pruefe() as Profilpruefung.Fehler
+        assertEquals(fehler.text, modell.meldung)
+        assertFalse(modell.pruefeAnmeldeprofil())
+        modell.eingabeTelefon = "0151 23456"
+        assertTrue(modell.pruefeAnmeldeprofil())
     }
 
     @Test

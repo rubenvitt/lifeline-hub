@@ -91,7 +91,7 @@ fun DabeiBlatt(modell: HelferModell, onBeitreten: () -> Unit) {
                 Ortungswahl(modell)
                 Spacer(Modifier.weight(1f))
                 modell.meldung?.let { Hinweis(it) }
-                Text(Anzeige.EINWILLIGUNG, modifier = Modifier.testTag("einwilligung"), style = Stil.klein, color = farbe.text2)
+                Einwilligung(modell)
                 Hauptknopf(
                     Anzeige.ANMELDEN,
                     onClick = onBeitreten,

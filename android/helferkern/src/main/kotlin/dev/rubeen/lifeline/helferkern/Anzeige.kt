@@ -96,9 +96,17 @@ object Anzeige {
     const val MICH_ORTEN = "Mich orten lassen"
     /** Häkchen, nur mit `person_tracking_allowed` und nur wählbar mit „Mich orten lassen“. */
     const val AUCH_ALS_PERSON = "… auch als Person"
-    /** Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“. */
+    /** Einwilligung über „Anmelden“ im Blatt „Ich bin dabei“ und auf „Anmelden“. */
     const val EINWILLIGUNG =
         "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes."
+    /** Zusatz zur [EINWILLIGUNG] mit „Mich orten lassen“: was an wen geht und bis wann. */
+    const val EINWILLIGUNG_ORTUNG =
+        "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
+    /** Unter „… auch als Person“. */
+    const val PERSON_ZUORDNUNG = "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu."
+
+    /** Einwilligungssatz über „Anmelden“; mit „Mich orten lassen“ dazu [EINWILLIGUNG_ORTUNG]. */
+    fun einwilligung(mitOrtung: Boolean): String = if (mitOrtung) "$EINWILLIGUNG $EINWILLIGUNG_ORTUNG" else EINWILLIGUNG
     const val ANMELDEN = "Anmelden"
     const val ICH_BIN_RAUS = "Ich bin raus"
     /** Rückfrage zu „Ich bin raus“: Titel, Text und der Knopf, der bleibt. */

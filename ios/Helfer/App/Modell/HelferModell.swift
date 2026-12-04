@@ -764,7 +764,8 @@ final class HelferModell {
         einladung = ziel
         zielliste = nil
         gewaehltesZiel = nil
-        michOrten = true
+        // Die Spec gibt „Mich orten lassen“ nicht vor: aus, bis die Person es wählt (wie Android).
+        michOrten = false
         personOrten = false
         meldung = nil
         profilfehler = nil

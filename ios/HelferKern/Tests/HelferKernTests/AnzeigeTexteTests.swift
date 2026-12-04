@@ -36,6 +36,8 @@ final class AnzeigeTexteTests: XCTestCase {
         ("mich_orten", Anzeige.michOrten),
         ("auch_als_person", Anzeige.auchAlsPerson),
         ("einwilligung", Anzeige.einwilligung),
+        ("einwilligung_ortung", Anzeige.einwilligungOrtung),
+        ("person_zuordnung", Anzeige.personZuordnung),
         ("anmelden", Anzeige.anmelden),
         ("ich_bin_raus", Anzeige.ichBinRaus),
         ("raus_frage", Anzeige.rausFrage),

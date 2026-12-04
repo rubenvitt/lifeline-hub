@@ -23,6 +23,8 @@
     "mich_orten": "Mich orten lassen",
     "auch_als_person": "… auch als Person",
     "einwilligung": "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes.",
+    "einwilligung_ortung": "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position.",
+    "person_zuordnung": "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu.",
     "anmelden": "Anmelden",
     "ich_bin_raus": "Ich bin raus",
     "raus_frage": "Ich bin raus?",

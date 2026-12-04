@@ -66,7 +66,7 @@ fun AnmeldenSeite(modell: HelferModell, onAnmelden: () -> Unit) {
         Zielwahl(modell)
         Ortungswahl(modell)
         modell.meldung?.let { Hinweis(it) }
-        Text(Anzeige.EINWILLIGUNG, modifier = Modifier.testTag("einwilligung"), style = Stil.klein, color = farbe.text2)
+        Einwilligung(modell)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Hauptknopf(
                 Anzeige.ANMELDEN,
@@ -149,8 +149,27 @@ fun Ortungswahl(modell: HelferModell) {
                 kennung = "person-orten",
                 enabled = modell.ortenLassen,
             )
+            Text(
+                Anzeige.PERSON_ZUORDNUNG,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = Abstand.md, end = Abstand.md, bottom = Abstand.sm),
+                style = Stil.klein,
+                color = farbe.gedaempft,
+            )
         }
     }
+}
+
+/** Einwilligungssatz über „Anmelden“, mit „Mich orten lassen“ samt Ortungssatz (Kern). */
+@Composable
+fun Einwilligung(modell: HelferModell) {
+    Text(
+        Anzeige.einwilligung(modell.ortenLassen),
+        modifier = Modifier.testTag("einwilligung"),
+        style = Stil.klein,
+        color = farbe.text2,
+    )
 }
 
 @Composable
