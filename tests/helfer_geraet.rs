@@ -72,7 +72,7 @@ async fn beantragen(app: &axum::Router, code: &str, name: &str) -> (StatusCode, 
 }
 
 /// Anfrage mit dem Geräteschlüssel als Bearer.
-async fn mit_schluessel(
+pub(crate) async fn mit_schluessel(
     app: &axum::Router,
     methode: &str,
     uri: &str,
@@ -98,7 +98,7 @@ async fn letztes_geraet(pool: &sqlx::SqlitePool) -> i64 {
         .unwrap()
 }
 
-async fn admin_aktion(app: &axum::Router, admin: &str, id: i64, aktion: &str) -> StatusCode {
+pub(crate) async fn admin_aktion(app: &axum::Router, admin: &str, id: i64, aktion: &str) -> StatusCode {
     let (s, v) = anfrage_json(
         app,
         "POST",
@@ -495,7 +495,7 @@ async fn entfernen_eines_fremden_geraets_ist_404() {
 const LISTE: &str = "/api/helper-devices/me/incidents";
 
 /// Beantragt ein Gerät und schaltet es frei; liefert `(schlüssel, geraet_id)`.
-async fn freigeschaltet(app: &axum::Router, pool: &sqlx::SqlitePool, admin: &str) -> (String, i64) {
+pub(crate) async fn freigeschaltet(app: &axum::Router, pool: &sqlx::SqlitePool, admin: &str) -> (String, i64) {
     let code = org_qr(app, admin).await;
     let (s, v) = beantragen(app, &code, "Max M.").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -509,7 +509,7 @@ async fn freigeschaltet(app: &axum::Router, pool: &sqlx::SqlitePool, admin: &str
 }
 
 /// Legt einen Einsatz mit Stichwort und Ort an.
-async fn einsatz_mit_kopf(app: &axum::Router, admin: &str, bezeichnung: &str) -> i64 {
+pub(crate) async fn einsatz_mit_kopf(app: &axum::Router, admin: &str, bezeichnung: &str) -> i64 {
     let (s, v) = anfrage_json(
         app,
         "POST",
@@ -738,7 +738,7 @@ async fn liste_zeigt_nur_offene_einsaetze_der_eigenen_org() {
 
 /// Markiert einen Einsatz als Spiegel einer gekoppelten Instanz „ELW 1“, zuletzt gesehen vor
 /// `sekunden` Sekunden.
-async fn als_spiegel(pool: &sqlx::SqlitePool, einsatz: i64, sekunden: i64) {
+pub(crate) async fn als_spiegel(pool: &sqlx::SqlitePool, einsatz: i64, sekunden: i64) {
     let kopplung: i64 = sqlx::query_scalar(
         "INSERT INTO instanz_kopplung (gegenueber_kennung, gegenueber_schluessel, \
          gegenueber_name, richtung, zustand, zuletzt_gesehen_at) \

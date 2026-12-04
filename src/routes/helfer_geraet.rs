@@ -26,6 +26,7 @@ use crate::helfer::geraet::{
     self, GeraetZustand, HelferGeraetAnzeige, HelferGeraetEinsatz, HelferGeraetSelbst,
     HelferGeraetZugriff, Schaltung, SelbstanmeldungStand,
 };
+use crate::helfer::sichtung;
 use crate::helfer::vermittlung::{ausgang, hub, MeldungArt};
 use crate::personal::QualifikationRef;
 use crate::routes::helfer::{AlteSitzung, EtbBeimAbmelden, KraftBeimAbmelden};
@@ -416,6 +417,59 @@ pub async fn ziele(
         person_tracking_allowed: ortung.personen,
     })
     .into_response())
+}
+
+/// GET /api/helper-devices/me/triage/incidents — Einsätze, an die das Gerät Sichtungen senden kann
+/// (LLH-2444, E8/E15): aktive der Organisation mit Modul „Personen“, unabhängig von der
+/// Selbstanmeldung; ein Spiegel mit `sendable: false`.
+pub async fn sichtungsziele(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+) -> Result<Json<Vec<geraet::SichtungsZiel>>, AppError> {
+    Ok(Json(geraet::sichtungsziele(&state.pool, g.org_id).await?))
+}
+
+/// POST /api/helper-devices/me/incidents/{id}/triage — gesammelte Sichtungen der Helfer-App an
+/// einen Einsatz der eigenen Organisation senden (LLH-2444, ADR-0155). Unabhängig von der
+/// Selbstanmeldung; Erfasser ist das Gerätekonto ([`geraet::konto_tx`]). 200 mit der Quittung je
+/// Patient; eine Wiederholung legt nichts doppelt an.
+///
+/// 400 Sendung ungültig (nichts gespeichert); 401 Gerät gesperrt; 404 Einsatz unbekannt,
+/// beendet, gelöscht oder fremd; 409 `{reason: "relayed_incident"}` an einem Spiegel,
+/// `{reason: "persons_module_hidden"}` ohne Modul „Personen“.
+pub async fn sichtung_senden(
+    State(state): State<AppState>,
+    g: HelferGeraetZugriff,
+    PfadParam(einsatz_id): PfadParam<i64>,
+    JsonBody(body): JsonBody<sichtung::SendungBody>,
+) -> Result<Response, AppError> {
+    let jetzt = chrono::Utc::now();
+    let sendung = sichtung::pruefe(body, jetzt)?;
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        geraet::check_freigeschaltet(conn, g.geraet_id).await?;
+        let beginn = match sichtung::pruefe_ziel_tx(conn, g.org_id, einsatz_id).await? {
+            Ok(beginn) => beginn,
+            Err(nicht) => return Ok(Err(nicht)),
+        };
+        let akteur = geraet::konto_tx(conn, g.geraet_id).await?;
+        let u = sichtung::uebernehmen_tx(
+            conn,
+            einsatz_id,
+            &beginn,
+            akteur,
+            sendung.name.as_deref(),
+            &sendung,
+            jetzt,
+        )
+        .await?;
+        Ok(Ok((akteur, u)))
+    })?;
+    let (akteur, u) = match ergebnis {
+        Ok(wert) => wert,
+        Err(nicht) => return Ok(nicht.antwort()),
+    };
+    sichtung::melden(&state, einsatz_id, akteur, &u).await;
+    Ok(Json(u.antwort).into_response())
 }
 
 /// 409 `enrollment_closed`: die Selbstanmeldung am Einsatz ist aus.

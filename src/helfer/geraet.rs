@@ -56,6 +56,9 @@ pub const HELFERGERAET_ROUTEN: &[(&str, &str)] = &[
     ("GET", "/api/helper-devices/me/incidents"),
     ("GET", "/api/helper-devices/me/incidents/{id}/targets"),
     ("POST", "/api/helper-devices/me/incidents/{id}/join"),
+    // Sichtungen der Helfer-App: Einsätze zum Senden und Senden (LLH-2444, ADR-0155).
+    ("GET", "/api/helper-devices/me/triage/incidents"),
+    ("POST", "/api/helper-devices/me/incidents/{id}/triage"),
 ];
 
 /// Wert von `reason` im 409, wenn die Selbstanmeldung am Einsatz aus ist.
@@ -447,6 +450,84 @@ struct EinsatzZeile {
     vermittelbar: bool,
 }
 
+/// Ein Einsatz in der Liste „An Hub senden“ der Sichtung (LLH-2444, E8/E15).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct SichtungsZiel {
+    pub id: i64,
+    /// Einsatzstichwort; ohne Stichwort die Bezeichnung.
+    pub keyword: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    /// Beginn (`begonnen_at`), UTC im SQLite-Format.
+    pub started_at: String,
+    /// Führende Stelle wie in [`HelferGeraetEinsatz::led_by`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub led_by: Option<String>,
+    /// Senden möglich: nur an einen Einsatz, den diese Instanz selbst führt (E8). Ein Spiegel
+    /// steht gesperrt in der Liste.
+    pub sendable: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct ZielZeile {
+    id: i64,
+    keyword: String,
+    location: Option<String>,
+    started_at: String,
+    relayed: bool,
+    gegenstelle: Option<String>,
+}
+
+/// Die Einsätze, an die ein Helfergerät Sichtungen senden kann (LLH-2444, E15): alle aktiven
+/// der Organisation mit Modul „Personen“, unabhängig von der Selbstanmeldung, jüngster Beginn
+/// zuerst. Ein Spiegel steht mit `sendable: false` darin (E8); ein eingefrorener Spiegel fehlt
+/// wie in [`einsaetze`].
+pub async fn sichtungsziele(
+    pool: &SqlitePool,
+    org_id: i64,
+) -> Result<Vec<SichtungsZiel>, AppError> {
+    let zeilen: Vec<ZielZeile> = sqlx::query_as(
+        "SELECT e.id, COALESCE(NULLIF(TRIM(e.stichwort), ''), e.bezeichnung) AS keyword, \
+                NULLIF(TRIM(e.einsatzort), '') AS location, e.begonnen_at AS started_at, \
+                e.spiegel <> 0 AS relayed, ik.gegenueber_name AS gegenstelle \
+         FROM einsatz e \
+         LEFT JOIN einsatz_spiegel es ON es.einsatz_id = e.id \
+         LEFT JOIN instanz_kopplung_org iko ON iko.id = es.kopplung_org_id \
+         LEFT JOIN instanz_kopplung ik ON ik.id = iko.kopplung_id \
+         WHERE e.org_id = ? AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
+           AND (e.spiegel = 0 OR (es.beendet_at IS NULL AND iko.id IS NOT NULL \
+                                  AND iko.widerrufen_at IS NULL)) \
+         ORDER BY e.begonnen_at DESC, e.id DESC",
+    )
+    .bind(org_id)
+    .fetch_all(pool)
+    .await?;
+    let personen = <crate::einsatz::modul::Personen as crate::einsatz::modul::ModulMarker>::KEY
+        .expect("Personen ist ein Modul");
+    let mut ziele = Vec::with_capacity(zeilen.len());
+    for z in zeilen {
+        if crate::einsatz::berechtigung::load_ausgeblendete_module(pool, z.id, org_id)
+            .await?
+            .contains(personen)
+        {
+            continue;
+        }
+        ziele.push(SichtungsZiel {
+            id: z.id,
+            keyword: z.keyword,
+            location: z.location,
+            started_at: z.started_at,
+            led_by: if z.relayed {
+                z.gegenstelle
+            } else {
+                Some(crate::instanz::name().to_string())
+            },
+            sendable: !z.relayed,
+        });
+    }
+    Ok(ziele)
+}
+
 /// Die laufenden Einsätze der Organisation mit offener Selbstanmeldung, eigene und Spiegel,
 /// jüngster Beginn zuerst. Beendete, gelöschte, geschlossene und fremde fehlen, ebenso ein
 /// eingefrorener Spiegel: sein Abgleich ist beendet (`einsatz_spiegel.beendet_at`, etwa nach einem
@@ -613,6 +694,40 @@ pub async fn check_freigeschaltet(
     }
 }
 
+/// Anzeigename des Gerätekontos eines Helfergeräts (LLH-2444): Erfasser im Hub.
+pub fn konto_anzeigename(geraetename: &str) -> String {
+    format!("Helfer-App · {geraetename}")
+}
+
+/// Das Gerätekonto des Helfergeräts (LLH-2444, ADR-0155): Erfasser der Betroffenen, die das
+/// Gerät per Sichtung sendet. Fehlt es, legt es ein Konto der Org ohne Rolle und ohne
+/// Anmeldung an und merkt es sich am Gerät (`helfer_geraet.konto_id`). Auf der offenen
+/// Verbindung des Aufrufers (Schreibtransaktion).
+pub async fn konto_tx(conn: &mut SqliteConnection, geraet_id: i64) -> Result<i64, AppError> {
+    let (konto, org_id, geraetename): (Option<i64>, i64, String) = sqlx::query_as(
+        "SELECT konto_id, org_id, geraetename FROM helfer_geraet WHERE id = ?",
+    )
+    .bind(geraet_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
+    if let Some(konto) = konto {
+        return Ok(konto);
+    }
+    let konto = crate::geraet::repo::geraetekonto_anlegen(
+        &mut *conn,
+        org_id,
+        &konto_anzeigename(&geraetename),
+    )
+    .await?;
+    sqlx::query("UPDATE helfer_geraet SET konto_id = ? WHERE id = ?")
+        .bind(konto)
+        .bind(geraet_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(konto)
+}
+
 // ---------- Schlüssel an der Route ----------
 
 /// Schlüssel aus `Authorization: Bearer llh_hg_…`; `None` bei jeder anderen Form.
@@ -767,6 +882,47 @@ impl FromRequestParts<AppState> for HelferGeraetSelbst {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn konto_tx_legt_einmal_an() {
+        let pool = crate::db::test_pool().await;
+        sqlx::query("INSERT INTO organisation (id, name) VALUES (1, 'Test-Orga')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let g: i64 = sqlx::query_scalar(
+            "INSERT INTO helfer_geraet (org_id, schluessel_hash, name_bei_antrag, geraetename, \
+                geteilt, zustand, beantragt_at) \
+             VALUES (1, 'h', 'Anna', 'iPhone 13', 0, 'freigeschaltet', '2026-12-04 07:00:00') \
+             RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let vorher: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benutzer")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        let a = konto_tx(&mut conn, g).await.unwrap();
+        let b = konto_tx(&mut conn, g).await.unwrap();
+        drop(conn);
+        assert_eq!(a, b);
+        let nachher: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM benutzer")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(nachher, vorher + 1);
+        let (name, sys, org, org_id): (String, String, String, i64) = sqlx::query_as(
+            "SELECT anzeigename, system_rolle, org_rolle, org_id FROM benutzer WHERE id = ?",
+        )
+        .bind(a)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(name, "Helfer-App · iPhone 13");
+        assert_eq!((sys.as_str(), org.as_str(), org_id), ("keiner", "keine", 1));
+    }
 
     #[test]
     fn zustand_spalte_und_draht() {

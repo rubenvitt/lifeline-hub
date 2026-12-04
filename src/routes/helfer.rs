@@ -1807,6 +1807,61 @@ pub async fn raus(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
+/// POST /api/devices/me/triage — gesammelte Sichtungen der Helfer-App an den Einsatz der
+/// Kopplung senden (LLH-2444, ADR-0155, E9/E14). Erst nach der Bestätigung durch die
+/// Einsatzleitung (403 `not_confirmed`); Erfasser ist das Gerätekonto der Kopplung, der Name
+/// „gesichtet von“ ihr Anzeigename (`triaged_by` im Body gilt hier nicht). Eine vermittelte
+/// Kopplung sendet nicht (409 `relayed_incident`, E8). Sonst wie
+/// `POST /api/helper-devices/me/incidents/{id}/triage`.
+pub async fn sichtung_senden(
+    State(state): State<AppState>,
+    HelferSitzung(g): HelferSitzung,
+    JsonBody(body): JsonBody<crate::helfer::sichtung::SendungBody>,
+) -> Result<Response, AppError> {
+    use crate::helfer::sichtung::{self, NichtZustellbar};
+    if let Some(abweisung) = fordere_bestaetigt(&state, &g).await? {
+        return Ok(abweisung);
+    }
+    let jetzt = chrono::Utc::now();
+    let sendung = sichtung::pruefe(body, jetzt)?;
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        if vermittlung::hub::load_vermittelt_an(conn, g.kopplung_id)
+            .await?
+            .is_some()
+        {
+            return Ok(Err(NichtZustellbar::Gespiegelt));
+        }
+        let (akteur, name, org_id): (i64, Option<String>, i64) = sqlx::query_as(
+            "SELECT k.benutzer_id, NULLIF(TRIM(k.anzeigename), ''), e.org_id \
+             FROM geraet_kopplung k JOIN einsatz e ON e.id = k.einsatz_id WHERE k.id = ?",
+        )
+        .bind(g.kopplung_id)
+        .fetch_one(&mut *conn)
+        .await?;
+        let beginn = match sichtung::pruefe_ziel_tx(conn, org_id, g.einsatz_id).await? {
+            Ok(beginn) => beginn,
+            Err(nicht) => return Ok(Err(nicht)),
+        };
+        let u = sichtung::uebernehmen_tx(
+            conn,
+            g.einsatz_id,
+            &beginn,
+            akteur,
+            name.as_deref(),
+            &sendung,
+            jetzt,
+        )
+        .await?;
+        Ok(Ok((akteur, u)))
+    })?;
+    let (akteur, u) = match ergebnis {
+        Ok(wert) => wert,
+        Err(nicht) => return Ok(nicht.antwort()),
+    };
+    sichtung::melden(&state, g.einsatz_id, akteur, &u).await;
+    Ok(Json(u.antwort).into_response())
+}
+
 /// `POST /api/auth/logout` mit der Sitzung einer Helfer-Kopplung (Spec Helfer-App, „Enden“):
 /// beendet die Kopplung, bevor der Logout die Sitzung löscht. Der Platz als Ortungsgerät wird
 /// frei, die Person verschwindet von der Karte, die Leitung sieht das Ende live.

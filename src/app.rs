@@ -133,6 +133,10 @@ const HELFER_ANMELDUNG_BODY_MAX: usize = 16 * 1024;
 /// Darüber lehnt `JsonBody` mit 413 ab, bevor der Handler läuft.
 pub const JSON_BODY_MAX: usize = 256 * 1024;
 
+/// Größte Sendung von Sichtungen aus der Helfer-App (LLH-2444): 500 Patienten mit je bis zu 50
+/// Sichtungen und Notiz passen hinein.
+const HELFER_SICHTUNG_BODY_MAX: usize = 4 * 1024 * 1024;
+
 /// Body-Grenze der öffentlichen API unter `/api/v1/` (LLH-1653, Spec `oeffentliche-api-vertrag`):
 /// Fremdsysteme schicken kurze JSON-Bodies (Alarmmeldung, Position, Rechner-Anfrage). Angewendet
 /// in `public_api::mount`, also innen, vor `JSON_BODY_MAX`.
@@ -290,6 +294,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
                 .layer(DefaultBodyLimit::max(HELFER_ANMELDUNG_BODY_MAX)),
         )
         .route(
+            "/api/helper-devices/me/triage/incidents",
+            get(routes::helfer_geraet::sichtungsziele),
+        )
+        .route(
+            "/api/helper-devices/me/incidents/{id}/triage",
+            post(routes::helfer_geraet::sichtung_senden)
+                .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
+        )
+        .route(
             "/api/helper-devices/{id}",
             delete(routes::helfer_geraet::entfernen),
         )
@@ -315,6 +328,12 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         )
         // „Ich bin raus“ (LLH-2391): beendet die Kopplung und entlässt die Kraft.
         .route("/api/devices/me/leave", post(routes::helfer::raus))
+        // Sichtungen der Helfer-App senden (LLH-2444, ADR-0155).
+        .route(
+            "/api/devices/me/triage",
+            post(routes::helfer::sichtung_senden)
+                .layer(DefaultBodyLimit::max(HELFER_SICHTUNG_BODY_MAX)),
+        )
         // Helfer-App Stufe 2 (ADR-0111): eigene Aufträge lesen und quittieren.
         .route("/api/devices/me/tasks", get(routes::helfer::auftraege))
         .route(
