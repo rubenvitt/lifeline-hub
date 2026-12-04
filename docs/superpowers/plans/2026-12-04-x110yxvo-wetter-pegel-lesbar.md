@@ -264,20 +264,20 @@ export function hoehenlinien(unten: number, oben: number): number[];
 erzeugte Dateien unter `docs/design/design-system/project/`, ggf.
 `frontend/scripts/design-system/previews.tsx`.
 
-- [ ] **Schritt 1:** e2e auf `wetter-block`, neue Titel und Reihenfolge umstellen; Stub mit drei
+- [x] **Schritt 1:** e2e auf `wetter-block`, neue Titel und Reihenfolge umstellen; Stub mit drei
   langen Marken in einem Block für Gate 1 bei 390 px (Review Focus 4). Lauf:
   `mise exec -- pnpm -C frontend exec playwright test e2e/wetter-pegel.spec.ts --trace off` und der
   Wetter-Durchgang aus `gate1-ueberlauf.spec.ts`.
-- [ ] **Schritt 2:** Bilder-Spec: Literale mit Lage (Starkregen, Sturmböen), Wartepunkte und
+- [x] **Schritt 2:** Bilder-Spec: Literale mit Lage (Starkregen, Sturmböen), Wartepunkte und
   Paneelname „Amtliche Warnungen“; `mise exec -- pnpm doku:bilder --grep wetter-pegel` in
   `frontend/`; Bilder ansehen (hell und dunkel, ≤ 300 KB).
-- [ ] **Schritt 3:** Kapitel `wetter-pegel.md` an den neuen Stand (Ablauf, Hintergrund, Wetter);
+- [x] **Schritt 3:** Kapitel `wetter-pegel.md` an den neuen Stand (Ablauf, Hintergrund, Wetter);
   `mise exec -- pnpm -C frontend vitest run src/hilfe/anwenderdoku.guard.test.ts`.
-- [ ] **Schritt 4:** `mise exec -- pnpm -C frontend design-system`; erzeugte Ausgabe committen;
+- [x] **Schritt 4:** `mise exec -- pnpm -C frontend design-system`; erzeugte Ausgabe committen;
   `designSystem.guard.test.ts` grün.
-- [ ] **Schritt 5:** Prüfliste Einsatztauglichkeit (`frontend/AGENTS.md`) an Fükw, Tablet, Handy,
+- [x] **Schritt 5:** Prüfliste Einsatztauglichkeit (`frontend/AGENTS.md`) an Fükw, Tablet, Handy,
   Tag und Nacht durchgehen (Skill `verify`), Befunde beheben.
-- [ ] **Schritt 6:** Commits `test(e2e): …`, `docs(anwender): …`, `chore(design-system): …`.
+- [x] **Schritt 6:** Commits `test(e2e): …`, `docs(anwender): …`, `chore(design-system): …`.
 
 ### Task 9: Gates und PR
 
