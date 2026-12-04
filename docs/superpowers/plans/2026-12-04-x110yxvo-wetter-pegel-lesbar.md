@@ -227,19 +227,19 @@ export function hoehenlinien(unten: number, oben: number): number[];
 `Verlaufslinie` bleiben. `beschriftungsHoehen`, `verlauf-max`, `verlauf-min`, „−24 h“ und
 `verlauf-ende` entfallen.
 
-- [ ] **Schritt 1 (Tests):** `hoehenlinien(300, 340)` → `[300, 320, 340]` bzw. zwei bis vier runde
+- [x] **Schritt 1 (Tests):** `hoehenlinien(300, 340)` → `[300, 320, 340]` bzw. zwei bis vier runde
   Werte aus den Schritten 5, 10, 20, 50, 100, 200, 500 cm, alle im Bereich; waagrechte Reihe
   (Mindestspanne 20 cm) → zwei bis vier Linien (Review Focus 5); Bild: `verlauf-hoehenlinie` mit
   Text „3,00 m“ (aria-hidden); Zeitachse `diagramm-zeitachse` mit den Stunden 00/06/12/18 im
   Fenster; `verlauf-tageswechsel` genau bei 00 mit dem Tag; ein Punkt → Bild ohne Fehler;
   bestehende Tests zu Fenster, Mindestspanne, Prognose, Aussage und Ablesung bleiben (die Zeile zur
   jüngsten Zeit unten rechts entfällt).
-- [ ] **Schritt 2:** Umsetzen: Höhe wächst mit der Breite (Muster `betreuung/Stufenlinie.tsx`,
+- [x] **Schritt 2:** Umsetzen: Höhe wächst mit der Breite (Muster `betreuung/Stufenlinie.tsx`,
   96–148 px), Meterangaben in einer Spalte links neben dem Bild, `stundenTicks(fenster, konv, 6)` +
   `Zeitachse`. `PegelPaneel`: Zeile als Flex mit Umbruch (Block fest etwa 240 px, Kurve füllt),
   Wasserstand in einer `datenwert`-Stufe statt `monoStil(28, 500)`, Schuld-Eintrag streichen.
   Tests und `theme/schriftgroesse.guard.test.ts` grün.
-- [ ] **Schritt 3:** Commit `feat(pegel): Verlaufskurve groß, mit Höhenlinien und Zeitachse`.
+- [x] **Schritt 3:** Commit `feat(pegel): Verlaufskurve groß, mit Höhenlinien und Zeitachse`.
 
 ### Task 7: Regel und Kommentare
 
