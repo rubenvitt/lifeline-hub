@@ -71,15 +71,28 @@ describe('Messwerte — ein fehlender Wert ist ein Strich, nie 0', () => {
 });
 
 describe('warnZeitraum', () => {
-  it('geltende Warnung: „seit … · bis …"', () => {
+  it('beide Enden heute: „seit … · bis …" ohne Tag', () => {
     expect(warnZeitraum('2026-09-22T11:00:00Z', '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe(
       'seit 1300 · bis 1600',
     );
   });
 
-  it('angekündigte Warnung: „ab … · bis …", am anderen Tag mit Tag davor', () => {
+  it('reicht der Zeitraum über heute hinaus, tragen BEIDE Enden den Tag (LLH-2421)', () => {
     expect(warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, BERLIN)).toBe(
-      'ab 1700 · bis 230800',
+      'ab 221700 · bis 230800',
+    );
+    expect(warnZeitraum('2026-09-21T20:00:00Z', '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe(
+      'seit 212200 · bis 221600',
+    );
+  });
+
+  it('in der Schreibweise „Datum und Uhrzeit" ebenso', () => {
+    const zivil = { zeitzone: 'Europe/Berlin', zeitdarstellung: 'datum_uhrzeit' as const };
+    expect(warnZeitraum('2026-09-22T11:00:00Z', '2026-09-22T14:00:00Z', JETZT, zivil)).toBe(
+      'seit 13:00 · bis 16:00',
+    );
+    expect(warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, zivil)).toBe(
+      'ab 22.09. 17:00 · bis 23.09. 08:00',
     );
   });
 
@@ -87,7 +100,18 @@ describe('warnZeitraum', () => {
     expect(warnZeitraum('2026-09-22T11:00:00Z', null, JETZT, BERLIN)).toBe(
       'seit 1300 · bis auf Weiteres',
     );
+    expect(warnZeitraum('2026-09-21T20:00:00Z', null, JETZT, BERLIN)).toBe(
+      'seit 212200 · bis auf Weiteres',
+    );
     expect(warnZeitraum(null, '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe('bis 1600');
+    expect(warnZeitraum(null, '2026-09-23T06:00:00Z', JETZT, BERLIN)).toBe('bis 230800');
+  });
+
+  it('eine eigene Zeitform (Lagevortrag, DTG) bleibt unberührt', () => {
+    const eigene = (z: string) => `<${z.slice(8, 13)}>`;
+    expect(
+      warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, BERLIN, eigene),
+    ).toBe('ab <22T15> · bis <23T06>');
   });
 });
 

@@ -4,7 +4,7 @@
  */
 import type { WetterErgaenzung, WetterMessgroesse, WetterSymbol } from '../api/types';
 import { DEFAULT_KONVENTIONEN, type AnzeigeKonventionen } from '../anzeige/format';
-import { standZeit } from '../pegel/pegelKennzahl';
+import { datum, tagUndUhrzeit, uhrzeit } from '../anzeige/zeitDarstellung';
 import { himmelsrichtung } from './wetterStand';
 
 const FEHLT = '—';
@@ -81,24 +81,31 @@ export function windText(
 }
 
 /**
- * Zeitraum einer Warnung: „seit 13:00 · bis 16:00" (gilt) bzw. „ab 17:00 · bis 20:00"
- * (angekündigt); am anderen Tag mit Tag davor ({@link standZeit}). `zeit` ersetzt die Uhrzeit,
- * etwa durch die DTG im Lagevortrag (LFH-872). Rein.
+ * Zeitraum einer Warnung: „seit 1300 · bis 1600" (gilt) bzw. „ab 1700 · bis 2000"
+ * (angekündigt). Reicht er über heute hinaus, tragen BEIDE Enden den Tag („seit 041657 · bis
+ * 050457"), sonst keines (LLH-2421, `frontend/AGENTS.md`, „Wetter & Pegel"): ein Ende mit und
+ * eines ohne Tag liest sich wie zwei Schreibweisen. `zeit` ersetzt die Zeitform ganz, etwa durch
+ * die DTG im Lagevortrag (LFH-872). Rein.
  */
 export function warnZeitraum(
   beginn: string | null | undefined,
   ende: string | null | undefined,
   jetzt: number,
   konv: AnzeigeKonventionen = DEFAULT_KONVENTIONEN,
-  zeit: (zeitpunkt: string) => string = (z) => standZeit(z, jetzt, konv),
+  zeit?: (zeitpunkt: string) => string,
 ): string {
-  const teile: string[] = [];
   const b = beginn ? Date.parse(beginn) : Number.NaN;
-  if (Number.isFinite(b)) {
-    teile.push(`${b > jetzt ? 'ab' : 'seit'} ${zeit(beginn as string)}`);
-  }
   const e = ende ? Date.parse(ende) : Number.NaN;
-  teile.push(Number.isFinite(e) ? `bis ${zeit(ende as string)}` : 'bis auf Weiteres');
+  const heute = datum(new Date(jetzt).toISOString(), konv);
+  const mitTag = [beginn, ende].some(
+    (z, i) => Number.isFinite(i === 0 ? b : e) && datum(z as string, konv) !== heute,
+  );
+  const form = zeit ?? ((z: string) => (mitTag ? tagUndUhrzeit(z, konv) : uhrzeit(z, konv)));
+  const teile: string[] = [];
+  if (Number.isFinite(b)) {
+    teile.push(`${b > jetzt ? 'ab' : 'seit'} ${form(beginn as string)}`);
+  }
+  teile.push(Number.isFinite(e) ? `bis ${form(ende as string)}` : 'bis auf Weiteres');
   return teile.join(' · ');
 }
 

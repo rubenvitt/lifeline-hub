@@ -60,6 +60,7 @@ describe('Statusfarb-Vertrag', () => {
       'copernicusKlasse',
       'dienststatus',
       'dringlichkeit',
+      'dwdWarnkriterium',
       'dwdWarnstufe',
       'einheitStaerkeUrteil',
       'einsatzStatus',
@@ -276,7 +277,78 @@ describe('Warnstufe als Fläche (LFH-368 · B5h)', () => {
     expect(Object.keys(ALLE_MAPS)).not.toContain('sichtung');
     // Ebenso die Ebenenfarbe der Fachebenen (LFH-593): eine Identität, keine Statusrolle.
     expect(Object.keys(ALLE_MAPS)).not.toContain('fachebeneFarbe');
-    expect(Object.keys(ALLE_MAPS)).toHaveLength(38);
+    expect(Object.keys(ALLE_MAPS)).toHaveLength(39);
+  });
+});
+
+describe('dwdWarnkriterium (LLH-2421): Stundenwert der Vorhersage → Marke', () => {
+  const wort = (d: sf.StatusDarstellung | null) => (d ? `${d.rolle} ${d.label}` : null);
+
+  it('Böen: erst über 50 km/h, die übrigen Stufen ab ihrem unteren Wert', () => {
+    expect(sf.dwdKriteriumBoeen(50)).toBeNull();
+    expect(wort(sf.dwdKriteriumBoeen(51))).toBe('achtung Windböen');
+    expect(wort(sf.dwdKriteriumBoeen(64))).toBe('achtung Windböen');
+    expect(wort(sf.dwdKriteriumBoeen(65))).toBe('achtung Sturmböen');
+    expect(wort(sf.dwdKriteriumBoeen(89))).toBe('achtung Sturmböen');
+    expect(wort(sf.dwdKriteriumBoeen(90))).toBe('achtung Schwere Sturmböen');
+    expect(wort(sf.dwdKriteriumBoeen(104))).toBe('achtung Schwere Sturmböen');
+    expect(wort(sf.dwdKriteriumBoeen(105))).toBe('alarm Orkanartige Böen');
+    expect(wort(sf.dwdKriteriumBoeen(119))).toBe('alarm Orkanartige Böen');
+    expect(wort(sf.dwdKriteriumBoeen(120))).toBe('alarm Orkanböen');
+    expect(wort(sf.dwdKriteriumBoeen(160))).toBe('alarm Orkanböen');
+  });
+
+  it('Regen in 1 h: ab 15 mm, heftig über 25, extrem über 40', () => {
+    expect(sf.dwdKriteriumRegen(14.9)).toBeNull();
+    expect(wort(sf.dwdKriteriumRegen(15))).toBe('achtung Starkregen');
+    expect(wort(sf.dwdKriteriumRegen(25))).toBe('achtung Starkregen');
+    expect(wort(sf.dwdKriteriumRegen(25.1))).toBe('alarm Heftiger Starkregen');
+    expect(wort(sf.dwdKriteriumRegen(40))).toBe('alarm Heftiger Starkregen');
+    expect(wort(sf.dwdKriteriumRegen(40.1))).toBe('alarm Extrem heftiger Starkregen');
+  });
+
+  it('Temperatur: Frost unter 0 °C, strenger Frost unter −10 °C', () => {
+    expect(sf.dwdKriteriumFrost(0)).toBeNull();
+    expect(wort(sf.dwdKriteriumFrost(-0.1))).toBe('achtung Frost');
+    expect(wort(sf.dwdKriteriumFrost(-10))).toBe('achtung Frost');
+    expect(wort(sf.dwdKriteriumFrost(-10.1))).toBe('achtung Strenger Frost');
+  });
+
+  it('verglichen wird der gerundete, angezeigte Wert: Zahl und Marke widersprechen sich nie', () => {
+    // Böen stehen als ganze km/h da, Regen und Temperatur mit einer Nachkommastelle.
+    expect(sf.dwdKriteriumBoeen(50.4)).toBeNull();
+    expect(wort(sf.dwdKriteriumBoeen(50.6))).toBe('achtung Windböen');
+    expect(wort(sf.dwdKriteriumBoeen(64.4))).toBe('achtung Windböen');
+    expect(wort(sf.dwdKriteriumBoeen(64.6))).toBe('achtung Sturmböen');
+    expect(sf.dwdKriteriumRegen(14.94)).toBeNull();
+    expect(wort(sf.dwdKriteriumRegen(14.96))).toBe('achtung Starkregen');
+    expect(wort(sf.dwdKriteriumRegen(25.04))).toBe('achtung Starkregen');
+    expect(sf.dwdKriteriumFrost(-0.04)).toBeNull();
+    expect(wort(sf.dwdKriteriumFrost(-0.06))).toBe('achtung Frost');
+  });
+
+  it('ohne lesbaren Wert keine Marke', () => {
+    for (const leer of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(sf.dwdKriteriumBoeen(leer)).toBeNull();
+      expect(sf.dwdKriteriumRegen(leer)).toBeNull();
+      expect(sf.dwdKriteriumFrost(leer)).toBeNull();
+    }
+  });
+
+  it('Ton wie die amtliche Warnstufe: DWD-Stufe 1–2 achtung, 3–4 alarm; keine Stufe ist Blau', () => {
+    const alarm = Object.entries(sf.dwdWarnkriterium)
+      .filter(([, d]) => d.rolle === 'alarm')
+      .map(([k]) => k)
+      .sort();
+    expect(alarm).toEqual([
+      'extrem_heftiger_starkregen',
+      'heftiger_starkregen',
+      'orkanartige_boeen',
+      'orkanboeen',
+    ]);
+    for (const d of Object.values(sf.dwdWarnkriterium)) {
+      expect(['alarm', 'achtung']).toContain(d.rolle);
+    }
   });
 });
 

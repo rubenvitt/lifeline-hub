@@ -56,12 +56,12 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/x110yxvo7cn2mnjw6eufhys8
 
 **Files:** Modify `src/wetter/abruf.rs` (`vorhersage_url`, sein Test um Zeile 620).
 
-- [ ] **Schritt 1:** Test anpassen: `last_date` liegt 27 h nach der vollen Stunde
+- [x] **Schritt 1:** Test anpassen: `last_date` liegt 27 h nach der vollen Stunde
   (`…&date=2026-09-23T12:00:00Z&last_date=2026-09-24T15:00:00Z…`, an den Werten des bestehenden
   Tests ausrichten). `cargo test wetter::abruf` → scheitert.
-- [ ] **Schritt 2:** `ende = beginn + 27 h`; Doc-Kommentar: 28 Einträge, damit die Anzeige auch
+- [x] **Schritt 2:** `ende = beginn + 27 h`; Doc-Kommentar: 28 Einträge, damit die Anzeige auch
   nach einem Stundenwechsel acht volle Blöcke hat (LLH-2421). Test grün.
-- [ ] **Schritt 3:** Commit `fix(wetter): Vorhersage 27 h abrufen, damit 24 h Anzeige nie abreißt`.
+- [x] **Schritt 3:** Commit `fix(wetter): Vorhersage 27 h abrufen, damit 24 h Anzeige nie abreißt`.
 
 ### Task 2: Statuskarte „Warnkriterium DWD“ und Warnzeitraum
 
@@ -79,23 +79,23 @@ export function dwdKriteriumFrost(celsius: number | null | undefined): StatusDar
 
 Jede rundet selbst auf die angezeigte Genauigkeit (Böen ganze km/h, Regen und Temperatur 0,1).
 
-- [ ] **Schritt 1 (Test):** Grenzen genau wie im Spec:
+- [x] **Schritt 1 (Test):** Grenzen genau wie im Spec:
   Böen 50 → null, 50,4 → null, 51 → achtung „Windböen“, 64,4 → „Windböen“, 64,6 → „Sturmböen“,
   90 → „Schwere Sturmböen“ (achtung), 105 → alarm „Orkanartige Böen“, 120 und 160 → alarm
   „Orkanböen“; Regen 14,94 → null, 15 → achtung „Starkregen“, 25 → „Starkregen“, 25,1 → alarm
   „Heftiger Starkregen“, 40 → „Heftiger Starkregen“, 40,1 → alarm „Extrem heftiger Starkregen“;
   Frost 0 → null, −0,04 → null, −0,1 → achtung „Frost“, −10 → „Frost“, −10,1 → achtung „Strenger
   Frost“; `null`, `undefined`, `NaN` → null.
-- [ ] **Schritt 2:** Funktionen schreiben, Tests grün.
-- [ ] **Schritt 3 (Test) `warnZeitraum`:** beide Enden heute → „seit 1300 · bis 1600“ (wie bisher);
+- [x] **Schritt 2:** Funktionen schreiben, Tests grün.
+- [x] **Schritt 3 (Test) `warnZeitraum`:** beide Enden heute → „seit 1300 · bis 1600“ (wie bisher);
   Ende morgen → „ab 221700 · bis 230800“ (beide mit Tag); Beginn gestern, Ende heute →
   „seit 212200 · bis 221600“; ohne Ende → „seit 1300 · bis auf Weiteres“ bzw. mit Beginn an
   anderem Tag „seit 212200 · bis auf Weiteres“; nur Ende heute → „bis 1600“; eigener
   `zeit`-Parameter bleibt unberührt (Lagevortrag).
-- [ ] **Schritt 4:** Standardweg von `warnZeitraum` umstellen (`uhrzeit` bzw. `tagUndUhrzeit`,
+- [x] **Schritt 4:** Standardweg von `warnZeitraum` umstellen (`uhrzeit` bzw. `tagUndUhrzeit`,
   Heute-Vergleich über `datum`); `standZeit`-Import entfällt, wenn ungenutzt. Tests grün,
   `unwetter.test.ts` nachziehen.
-- [ ] **Schritt 5:** Commit `feat(wetter): Warnkriterien des DWD als Statuskarte, Warnzeitraum mit Tag an beiden Enden`.
+- [x] **Schritt 5:** Commit `feat(wetter): Warnkriterien des DWD als Statuskarte, Warnzeitraum mit Tag an beiden Enden`.
 
 ### Task 3: Blockbildung der Vorhersage
 

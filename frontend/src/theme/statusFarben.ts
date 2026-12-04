@@ -699,6 +699,89 @@ export const dwdWarnstufe: Record<WetterWarnstufe, StatusDarstellung> = {
   extrem: { rolle: 'alarm', label: 'Extremes Unwetter' },
 };
 
+/** Ein Warnkriterium des DWD, das an einem Stundenwert der Vorhersage hängt. */
+export type DwdWarnkriterium =
+  | 'windboeen'
+  | 'sturmboeen'
+  | 'schwere_sturmboeen'
+  | 'orkanartige_boeen'
+  | 'orkanboeen'
+  | 'starkregen'
+  | 'heftiger_starkregen'
+  | 'extrem_heftiger_starkregen'
+  | 'frost'
+  | 'strenger_frost';
+
+/**
+ * Marke an einem Drei-Stunden-Block der Vorhersage (LLH-2421, `frontend/AGENTS.md`, „Wetter &
+ * Pegel“): ein Stundenwert erreicht ein veröffentlichtes Warnkriterium des DWD. Die Wörter und
+ * Grenzen sind die des DWD
+ * (https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html, gelesen
+ * 04.12.2026), keine eigenen. Rolle wie {@link dwdWarnstufe}: DWD-Stufe 1–2 `achtung`, 3–4
+ * `alarm`. Eine Marke ist KEINE amtliche Warnung; sie löst keinen Alarm aus und zählt nirgends.
+ *
+ * Nur Kriterien an einem Stundenwert: Dauerregen (12 h und länger), Starkregen über 6 h und
+ * „extreme Orkanböen“ (gilt nur überörtlich) bleiben Sache der amtlichen Warnung.
+ */
+export const dwdWarnkriterium: Record<DwdWarnkriterium, StatusDarstellung> = {
+  windboeen: { rolle: 'achtung', label: 'Windböen' },
+  sturmboeen: { rolle: 'achtung', label: 'Sturmböen' },
+  schwere_sturmboeen: { rolle: 'achtung', label: 'Schwere Sturmböen' },
+  orkanartige_boeen: { rolle: 'alarm', label: 'Orkanartige Böen' },
+  orkanboeen: { rolle: 'alarm', label: 'Orkanböen' },
+  starkregen: { rolle: 'achtung', label: 'Starkregen' },
+  heftiger_starkregen: { rolle: 'alarm', label: 'Heftiger Starkregen' },
+  extrem_heftiger_starkregen: { rolle: 'alarm', label: 'Extrem heftiger Starkregen' },
+  frost: { rolle: 'achtung', label: 'Frost' },
+  strenger_frost: { rolle: 'achtung', label: 'Strenger Frost' },
+};
+
+/**
+ * Der Wert in der Genauigkeit, in der die Seite ihn zeigt (`stellen` Nachkommastellen); ohne
+ * lesbaren Wert `null`. Verglichen wird der gerundete Wert, damit Zahl und Marke sich nie
+ * widersprechen („65“ ohne „Sturmböen“).
+ */
+function angezeigt(wert: number | null | undefined, stellen: 0 | 1): number | null {
+  if (wert == null || !Number.isFinite(wert)) return null;
+  const faktor = stellen === 1 ? 10 : 1;
+  return Math.round(wert * faktor) / faktor;
+}
+
+/**
+ * Böen einer Stunde in km/h → Marke. Windböen erst ÜBER 50 km/h (der DWD schreibt „> 50 km/h“),
+ * die übrigen Stufen ab ihrem unteren Wert: 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige
+ * Böen, 120 Orkanböen.
+ */
+export function dwdKriteriumBoeen(kmh: number | null | undefined): StatusDarstellung | null {
+  const v = angezeigt(kmh, 0);
+  if (v == null || v <= 50) return null;
+  if (v >= 120) return dwdWarnkriterium.orkanboeen;
+  if (v >= 105) return dwdWarnkriterium.orkanartige_boeen;
+  if (v >= 90) return dwdWarnkriterium.schwere_sturmboeen;
+  if (v >= 65) return dwdWarnkriterium.sturmboeen;
+  return dwdWarnkriterium.windboeen;
+}
+
+/**
+ * Regen einer Stunde in mm (l/m²) → Marke: Starkregen 15 bis 25, heftiger Starkregen über 25
+ * bis 40, extrem heftiger Starkregen über 40. Der Grenzwert gehört zur niedrigeren Stufe, wie
+ * der DWD „> 40“ schreibt.
+ */
+export function dwdKriteriumRegen(mmJeStunde: number | null | undefined): StatusDarstellung | null {
+  const v = angezeigt(mmJeStunde, 1);
+  if (v == null || v < 15) return null;
+  if (v > 40) return dwdWarnkriterium.extrem_heftiger_starkregen;
+  if (v > 25) return dwdWarnkriterium.heftiger_starkregen;
+  return dwdWarnkriterium.starkregen;
+}
+
+/** Lufttemperatur in °C → Marke: Frost unter 0 °C, strenger Frost unter −10 °C. */
+export function dwdKriteriumFrost(celsius: number | null | undefined): StatusDarstellung | null {
+  const v = angezeigt(celsius, 1);
+  if (v == null || v >= 0) return null;
+  return v < -10 ? dwdWarnkriterium.strenger_frost : dwdWarnkriterium.frost;
+}
+
 /**
  * CAP-Schwere (`SEVERITY` des DWD-WFS) → DWD-Stufe, wie `stufe_aus_severity` im Backend
  * (`src/wetter/quelle.rs`). Anders als dort wird Unbekanntes NICHT auf `gering` gerundet: der
