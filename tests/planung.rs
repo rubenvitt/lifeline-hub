@@ -250,6 +250,28 @@ async fn zeitraum_ueber_14_tage_wird_angenommen_ueber_366_gesperrt() {
         GRENZE,
     );
 
+    // Nur `von`: ebenso gegen das gespeicherte Ende (21.03.2027) geprüft.
+    erwarte(
+        patch(
+            &app,
+            &admin,
+            &format!("{PFAD}/{p}"),
+            json!({"version": 2, "von": "2026-03-20 07:59:59"}),
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        GRENZE,
+    );
+    let (s, plan) = patch(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}"),
+        json!({"version": 2, "von": "2026-03-20 08:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "genau 366 Tage über `von`: {plan}");
+    assert_eq!(plan["kopf"]["von"], "2026-03-20 08:00:00");
+
     let (s, plan) = post(
         &app,
         &admin,
