@@ -101,7 +101,7 @@ die App setzt, und alle PRs hängen). Bis Schritt 4 zählt im Ruleset jede Quell
    zusammen (sonst wird `ruleset.yml` rot):
    - Settings → Rules → Rulesets → „Kanal-Branches (alpha/beta/main)“ → Require status checks:
      bei `Migrationsnummern` und `ADR-Nummern` die Quelle „Lifeline Prüfung“ wählen.
-     `Schnellprüfungen` und `Server-Binary` bleiben, wie sie sind.
+     `Schnellprüfungen` und `Server-Binary` tragen „GitHub Actions“ (LLH-2402, s. „Grenzen“).
    - `gh variable set PRUEF_APP_ID --repo rubenvitt/lifeline-hub --body '<App ID>'`
    - `gh workflow run ruleset.yml --repo rubenvitt/lifeline-hub` muss grün enden. Lokal:
      `gh api repos/rubenvitt/lifeline-hub/rules/branches/alpha | PRUEF_APP_ID=<App ID> scripts/ruleset-pruefen.sh`
@@ -208,10 +208,15 @@ Einen Schalter per Variable gibt es seit LLH-2368 nicht mehr: ohne `PRUEF_APP_CL
 ## Grenzen
 
 - `Schnellprüfungen` und `Server-Binary` laufen weiter mit dem Code des PRs und sind fälschbar:
-  ein Qualitätsriegel, kein Schutz (ADR-0131). `statuses: write` hat im PR-Kontext nur noch der
-  Status „Rust-Suite Wächter“ (`suiten.yml`, Job `rust`, Label `voll`); Code aus dem PR kann das
-  Token aus dem Runner lesen und damit auch `Schnellprüfungen` setzen, solange der Check im
-  Ruleset ohne Quelle steht (Pin auf GitHub Actions: LLH-2402; R59). Ganz ohne Einfluss eines PRs sind die
+  ein Qualitätsriegel, kein Schutz (ADR-0131). Im Ruleset tragen beide die Quelle „GitHub
+  Actions“ (`Schnellprüfungen` seit 04.12.2026, LLH-2402; `scripts/ruleset-pruefen.sh` verlangt
+  sie). Das sperrt den Weg über einen Commit-Status **nicht**: ein Status, den ein Workflow mit
+  dem `GITHUB_TOKEN` setzt, zählt als von GitHub Actions. Gemessen am 04.12.2026 am Probe-PR
+  #1988, ohne Check-Run namens `Schnellprüfungen`: mit einem solchen Status mergebar, vor wie
+  nach dem Pin; ohne ihn gesperrt. Den Status setzt jeder PR mit einem eigenen Workflow samt
+  `statuses: write`, ebenso genügt ein eigener Job gleichen Namens. In den Workflows des
+  Repositorys hat `statuses: write` im PR-Kontext nur der Status „Rust-Suite Wächter“
+  (`suiten.yml`, Job `rust`, Label `voll`; R59). Ganz ohne Einfluss eines PRs sind die
   Pflichtnummern seit LLH-2211, sobald dessen Umstellung durch ist: der Release-Key liegt nur
   noch im Environment `release`, Tags setzt nur die Release-App
   ([Environments](environments.md), ADR-0132; R59).
