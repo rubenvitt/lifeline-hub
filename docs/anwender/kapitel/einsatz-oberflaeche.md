@@ -367,7 +367,8 @@ Von links nach rechts:
   „NICHT GESENDET“ mit Zahl (vorgemerkte Einträge, auch nach einem Server-Fehler) und „PRÜFEN“
   (abgelehnte Einträge) melden eine Störung mit Wort; die beiden letzten öffnen auf Antippen die
   Liste der Einträge. Was dann gilt, steht in [Arbeiten ohne Netz](ohne-netz.md).
-- **Uhr**: die Uhrzeit des Geräts.
+- **Uhr**: die Uhrzeit des Servers; geht das Gerät falsch, steht die Abweichung darunter
+  (siehe „Zeitangaben“).
 - **Hilfe zu dieser Seite** (Fragezeichen) öffnet die Seitenleiste mit dem Kapitel zur Seite
   (siehe „Hilfe zur Seite öffnen“).
 - **Benutzermenü** mit Name, Funktion im Einsatz, Profil, der Anzeige des Geräts (Darstellung,
@@ -718,7 +719,9 @@ nach dem Abmelden stehen und gelten für jede Person, die sich an diesem Gerät 
 ### Zeitangaben
 
 Alle Zeiten stehen in der Schreibweise, die Einsatz und Organisation vorgeben; Vorgabe ist
-taktisch. Am Gerät lässt sie sich mit „Zeitdarstellung: …“ übersteuern.
+taktisch. Am Gerät lässt sie sich mit „Zeitdarstellung: …“ übersteuern. Die Wahl gilt für Listen,
+Zeitachsen, die Uhr, Zeitfelder und die Beschriftung „Zeitraum“ („seit 1345“ bzw. „seit 13:45“)
+gleich.
 
 - **Taktisch**: ein Zeitpunkt als Datum-Zeit-Gruppe („101430okt26“). In Listen, Zeitachsen und
   Kennzahlen steht heute nur die Uhrzeit („1430“), an anderen Tagen Tag und Uhrzeit („091430“).
@@ -732,16 +735,26 @@ Organisation, nie der Wahl am Gerät; die Zeitspalte des gedruckten Einsatztageb
 Datum-Zeit-Gruppe. Die Platzhalter „{uhrzeit}“ und „{datum}“ in Textbausteinen setzen „1430“ und
 „10okt26“ bzw. „14:30“ und „10.10.26“ ein.
 
-Die Uhr in der Kopfzeile zeigt die Zeit des Geräts in derselben Darstellung wie alle Zeiten („1430“
-bzw. „14:30“); auch der Datenstand („Stand 1430“) zählt in der Zeit des Geräts. Dauern stehen in
-jeder Darstellung gleich: „45 min“, „8 h“, „5 h 01 min“, die Einsatzdauer ab einem Tag „2 d 14 h“. Texte, die der Server selbst schreibt (etwa
-automatische Einträge im Einsatztagebuch beim Eintreffen einer Einheit oder zu einer
-Verpflegung), nennen Zeiten noch als „30.09. 06:40“.
+Die Uhr in der Kopfzeile zeigt die Zeit des Servers in derselben Darstellung wie alle Zeiten („1430“
+bzw. „14:30“), in der Zeitzone des Geräts. Es ist dieselbe Uhr, mit der „Jetzt“ und die
+Schnellwahlen rechnen; auch der Datenstand („Stand 1430“) steht in dieser Zeit. Geht die Uhr des
+Geräts eine Minute oder mehr falsch, steht unter der Uhrzeit „GERÄT +5 MIN“ (das Gerät geht 5
+Minuten vor) bzw. „GERÄT −3 MIN“ (es geht 3 Minuten nach). Uhr und „Jetzt“ stimmen trotzdem;
+stellen lässt sich die Uhr nur in den Einstellungen des Geräts (Datum und Uhrzeit, am besten
+automatisch). Die Zeit des Servers kennt das Gerät aus jeder Antwort und behält sie einen Tag lang,
+auch ohne Netz. War es noch nie verbunden, zeigt die Kopfzeile die Zeit des Geräts.
+
+Dauern stehen in jeder Darstellung gleich: „45 min“, „8 h“, „5 h 01 min“, die Einsatzdauer ab einem
+Tag „2 d 14 h“. Texte, die der Server selbst schreibt (etwa automatische Einträge im Einsatztagebuch
+beim Eintreffen einer Einheit oder zu einer Verpflegung), nennen Zeiten in der Schreibweise von
+Einsatz und Organisation („300640sep26“ bzw. „30.09.26 06:40“) und in deren Zeitzone; die Wahl am
+Gerät ändert sie nicht.
 
 ### Wie Zeitfelder Zeiten lesen
 
-Ein Zeitfeld zeigt seinen Wert als Datum-Zeit-Gruppe: Tag, Stunde und Minute zweistellig, dazu
-Monat und Jahr („171430okt26“). Gelesen werden:
+Ein Zeitfeld zeigt seinen Wert in derselben Schreibweise wie die Zeiten daneben: taktisch als
+Datum-Zeit-Gruppe („171430okt26“), sonst „17.10.26 14:30“. Ein Feld nur für einen Tag zeigt
+„17okt26“ bzw. „17.10.26“. Gelesen werden in jeder Schreibweise:
 
 - **Uhrzeit allein** („1430“, „14:30“, „630“): heute.
 - **Tag und Uhrzeit** („171430“): im laufenden Monat.

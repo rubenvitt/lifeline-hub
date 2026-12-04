@@ -11,6 +11,7 @@ import { parseSchaedenDruckAuswahl, schaedenPfad } from '../routing/deeplinks';
 import { schaedenDruckAuswahl } from './schaeden/druckAuswahl';
 import SchaedenDruckTabelle from './schaeden/SchaedenDruckTabelle';
 import { filterSchaeden } from './schaeden/schadenHelfer';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Druckansicht der Schadensliste (LFH-727, `openspec/changes/archive/2026-10-01-lfh-727-druck-modul-listen/`
@@ -30,7 +31,7 @@ export default function SchaedenDruckPage() {
     queryKey: einsatzKeys.schaedenDruck(einsatzId),
     queryFn: async () => ({
       schaeden: await listeSchaeden(einsatzId),
-      geladenAt: new Date().toISOString(),
+      geladenAt: serverJetzt().toISOString(),
     }),
     ...DRUCK_ABFRAGE,
   });

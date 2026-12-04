@@ -909,6 +909,7 @@ describe('Bereitstellungsraum — eigener Raum und Melden (LFH-1042)', () => {
     einheiten: [{ id: 31, name: 'RTW 1', fahrzeuge: [], unangemeldet: false }],
     fahrzeuge: [],
     belegung: { einheiten: 1, fahrzeuge: 0 },
+    wartezeit_schwelle_min: 120,
   };
   const einheit = (id: number, name: string, br: number | null): Einheit => ({
     id,

@@ -5,7 +5,6 @@ import {
   naechsterTag,
   parseUhrzeit,
   tagesgrenzen,
-  taktischeUhrzeitAus,
   uhrzeitAmTag,
   uhrzeitenAmTag,
   uhrzeitVorDerLuecke,
@@ -43,11 +42,6 @@ describe('parseUhrzeit — Maske der Uhrzeit ohne Datum (LLH-1058)', () => {
     ]) {
       expect(parseUhrzeit(s), s).toBeNull();
     }
-  });
-
-  it('taktische Schreibweise einer gespeicherten Uhrzeit', () => {
-    expect(taktischeUhrzeitAus('06:30')).toBe('0630');
-    expect(taktischeUhrzeitAus('23:00')).toBe('2300');
   });
 
   it('nächster Kalendertag, auch über Monats- und Jahresende', () => {

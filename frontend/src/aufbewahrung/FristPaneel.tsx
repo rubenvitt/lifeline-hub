@@ -1,6 +1,6 @@
 import { App, Button, Flex, Form, Modal, Switch, Typography, theme } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useEffect, useState, type ReactNode } from 'react';
 import { setzeAufbewahrungsfrist } from '../api/aufbewahrung';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -20,6 +20,7 @@ import {
   istFristverkuerzung,
   liegtInDerVergangenheit,
 } from './fristModell';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Aufbewahrungsfrist am Einsatz anzeigen und ändern.
@@ -199,7 +200,7 @@ export function useFristAenderung(
               <ZeitAnzeige wert={rueckfrage.neu} />
             </strong>{' '}
             vorverlegt.{' '}
-            {liegtInDerVergangenheit(rueckfrage.neu, dayjs())
+            {liegtInDerVergangenheit(rueckfrage.neu, serverJetzt())
               ? 'Der Zeitpunkt liegt in der Vergangenheit: der abgeschlossene Einsatz ist sofort für alle gesperrt, auch für die eigene Rolle, und wird zur Löschung vorgemerkt.'
               : 'Ab dann ist der abgeschlossene Einsatz für alle gesperrt und wird zur Löschung vorgemerkt.'}
           </Typography.Paragraph>

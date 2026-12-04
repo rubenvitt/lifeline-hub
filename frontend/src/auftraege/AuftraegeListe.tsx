@@ -64,6 +64,7 @@ import {
   kopfVerlassen,
   useKopfBeimVerlassen,
 } from '../components/listenFenster';
+import { serverJetzt } from '../offline/serveruhr';
 
 /** Abgeschlossen nach der gemeinsamen Phasen-Semantik. */
 function istAuftragAbgeschlossen(a: Auftrag): boolean {
@@ -301,7 +302,8 @@ export default function AuftraegeListe({
             ]
           : [];
       });
-      const quittiertAt = new Date().toISOString();
+      // Vorläufig bis zur Antwort, nach der Serveruhr wie jeder gesendete Zeitpunkt (LFH-1031).
+      const quittiertAt = serverJetzt().toISOString();
       aendere((auftrag) => {
         if (auftrag.id !== auftragId) return auftrag;
         const ziel = auftrag.empfaenger.find((empfaenger) => empfaenger.id === empfaengerId);

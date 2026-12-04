@@ -31,6 +31,8 @@ export const ALARM_FOLGE = [
   'dringend',
   'erinnerung',
   'nachforderung',
+  'zu_lang',
+  'ruhe_zu_kurz',
 ] as const;
 
 export type AlarmArt = (typeof ALARM_FOLGE)[number];
@@ -47,11 +49,14 @@ export const ALARM_ROLLE: Record<AlarmArt, 'alarm' | 'achtung'> = {
   dringend: 'achtung',
   erinnerung: 'achtung',
   nachforderung: 'achtung',
+  zu_lang: 'achtung',
+  ruhe_zu_kurz: 'achtung',
 };
 
 /**
  * Stand einer Quelle. `gesperrt` ist ein Modul, das der Betrachter nicht lesen darf oder das nicht
- * freigegeben ist: die Zeile lässt es weg, ohne den Stand unvollständig zu nennen.
+ * freigegeben ist: es zählt nicht als unvollständig, die Zeile nennt es gedämpft als „ohne …“
+ * (LLH-2277; am Lagemonitor nicht, dort ist es bewusst ausgeblendet).
  */
 export type QuellStand<T> =
   { zustand: 'daten'; wert: T } | { zustand: 'laden' | 'fehler' | 'gesperrt' };
@@ -80,9 +85,12 @@ export interface WasBrenntQuellen {
   /** Einheiten mit Ausfall; `null`, wo es die Quelle nicht gibt (Lagemonitor an einem Server vor
    *  LLH-1929). */
   ausfall: QuellStand<Benannt[]> | null;
+  /** Einstufung der laufenden Dienststrecke je Einheit (LLH-2277, `stufeEin`); `null`, wo es die
+   *  Quelle nicht gibt (Lagemonitor an einem älteren Server). */
+  dienst: QuellStand<{ zuLang: Benannt[]; ruheZuKurz: Benannt[] }> | null;
 }
 
-/** Bezeichnung einer Quelle für „Stand unvollständig“. */
+/** Bezeichnung einer Quelle für „Stand unvollständig“ und „ohne …“. */
 const QUELL_WORT: Record<keyof WasBrenntQuellen, string> = {
   meldungen: 'Meldungen',
   auftraege: 'Aufträge',
@@ -92,6 +100,7 @@ const QUELL_WORT: Record<keyof WasBrenntQuellen, string> = {
   kritisch: 'Einsatzabschnitte',
   rueckmeldung: 'Rückmeldungen',
   ausfall: 'Ausfall',
+  dienst: 'Dienstzeiten',
 };
 
 export interface AlarmEintrag {
@@ -117,6 +126,8 @@ export interface WasBrennt {
   stand: AlarmStand;
   /** Gescheiterte Quellen, für „Stand unvollständig“. */
   fehlend: string[];
+  /** Gesperrte Quellen, für die gedämpfte Marke „ohne …“ (LLH-2277). */
+  gesperrt: string[];
 }
 
 /** Höchstens so viele Namen stehen in einem Eintrag, der Rest als „+n“. */
@@ -216,6 +227,17 @@ export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
     );
   }
 
+  if (q.dienst?.zustand === 'daten') {
+    for (const [art, wort, liste] of [
+      ['zu_lang', 'zu lang', q.dienst.wert.zuLang],
+      ['ruhe_zu_kurz', 'Ruhe zu kurz', q.dienst.wert.ruheZuKurz],
+    ] as const) {
+      if (liste.length === 0) continue;
+      const namen = liste.map((e) => e.name);
+      setze(art, `${wort}: ${namenKurz(namen)}`, `${wort}: ${namen.join(', ')}`, liste);
+    }
+  }
+
   const eintraege: AlarmEintrag[] = ALARM_FOLGE.flatMap((art) => {
     const e = je.get(art);
     return e ? [{ art, rolle: ALARM_ROLLE[art], ...e }] : [];
@@ -223,13 +245,15 @@ export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
 
   let laedt = false;
   const fehlend: string[] = [];
+  const gesperrt: string[] = [];
   for (const schluessel of Object.keys(QUELL_WORT) as (keyof WasBrenntQuellen)[]) {
     const s = q[schluessel];
     if (s == null) continue;
     if (s.zustand === 'laden') laedt = true;
     if (s.zustand === 'fehler') fehlend.push(QUELL_WORT[schluessel]);
+    if (s.zustand === 'gesperrt') gesperrt.push(QUELL_WORT[schluessel]);
   }
   const stand: AlarmStand =
     fehlend.length > 0 ? 'unvollstaendig' : laedt ? 'laedt' : 'vollstaendig';
-  return { eintraege, stand, fehlend };
+  return { eintraege, stand, fehlend, gesperrt };
 }

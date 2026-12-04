@@ -9,7 +9,7 @@ import { legeErinnerungAn } from '../api/erinnerungen';
 import { einsatzKeys } from '../api/queryKeys';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Feld } from '../components/instrument';
-import { serverJetzt } from '../offline/serveruhr';
+import { serverJetzt, serverJetztMs } from '../offline/serveruhr';
 import {
   SCHNELLWAHL_TERMIN,
   VORGABE_FRIST_MINUTEN,
@@ -17,6 +17,7 @@ import {
 } from '../anzeige/zeitSchnellwahl';
 import type { EtbEintragAnzeige } from '../api/types';
 import { pflicht } from '../components/pflichtRegel';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 
 const { TextArea } = Input;
 dayjs.extend(utc);
@@ -69,19 +70,21 @@ export default function WiedervorlageModal({
   const [zeitPruefung, pruefeZeit] = useReducer((wert: number) => wert + 1, 0);
   // Der Wirestring ist UTC ohne Offset. Lokal parsen würde den Instant verschieben. Der
   // Formularwert ist ein Zeitpunkt; in die Anzeigezone wandelt erst das Feld (LFH-692).
+  // Der Termin ist ein Serverzeitpunkt: Chip und Wecker rechnen nach der Serveruhr (LLH-2417).
+  const versatz = useServeruhrVersatz();
   const lagebesprechung = alsZeitpunkt(naechsteLagebesprechungAt) ?? null;
-  const terminBekannt = lagebesprechung?.isAfter(dayjs()) ?? false;
+  const terminBekannt = lagebesprechung?.isAfter(serverJetzt()) ?? false;
   const offen = eintrag !== null;
 
   useEffect(() => {
     if (!offen || !naechsteLagebesprechungAt) return;
-    const rest = dayjs.utc(naechsteLagebesprechungAt).valueOf() - Date.now();
+    const rest = dayjs.utc(naechsteLagebesprechungAt).valueOf() - serverJetztMs();
     if (!(rest > 0)) return;
     // Auch ein lange geöffneter Dialog verliert den Chip am Termin. Sehr ferne
     // Termine brauchen mehrere Timer, weil Browser maximal 2^31-1 ms zulassen.
     const timer = window.setTimeout(pruefeZeit, Math.min(rest, 2_147_483_647));
     return () => window.clearTimeout(timer);
-  }, [offen, naechsteLagebesprechungAt, zeitPruefung]);
+  }, [offen, naechsteLagebesprechungAt, zeitPruefung, versatz]);
 
   /*
    * Kein `onError`: den Grund zeigt die Hülle im Dialog (`speicherung`, LFH-1077). Der Einsatz
@@ -159,7 +162,7 @@ export default function WiedervorlageModal({
             <Button
               onClick={() => {
                 // Ein Systemzeitsprung kann dem Timer zuvorkommen.
-                if (!lagebesprechung?.isAfter(dayjs())) {
+                if (!lagebesprechung?.isAfter(serverJetzt())) {
                   pruefeZeit();
                   return;
                 }

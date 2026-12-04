@@ -8,8 +8,8 @@
  * - **Maske** ({@link parseUhrzeit}): „HHMM“ (Stab-Schreibweise), „HH:MM“ und die kurzen Formen
  *   „HMM“ und „H:MM“, getrimmt, 00:00 bis 23:59, nur ASCII-Ziffern. Heraus geht immer `HH:MM`;
  *   der Server nimmt nur „HH:MM“ und „HHMM“.
- * - **Feld**: taktisch „0630“ ({@link taktischeUhrzeitAus}), so wie man sie tippt. Die
- *   **Anzeige** folgt der Zeitdarstellung (`zeitDarstellung.ts:uhrzeitOhneDatum`, LLH-1437).
+ * - **Feld** und **Anzeige** folgen der Zeitdarstellung (`zeitDarstellung.ts:uhrzeitOhneDatum`,
+ *   LLH-1437, LLH-2278): „0630“ bzw. „06:30“; die Maske liest beides.
  * - **Sommerzeit**: eine Uhrzeit, die es an dem Tag zweimal gibt (Rückstellung, in Berlin
  *   25.10.2026 02:30), gilt beim ersten Mal; eine, die es nicht gibt (Vorstellung, 29.03.2026
  *   02:30), rückt um die Lücke nach vorn (03:30) — nie früher als gewünscht, wie `zuWanduhr`.
@@ -42,14 +42,6 @@ export function parseUhrzeit(eingabe: string): string | null {
   const minute = Number(m[2]);
   if (stunde > 23 || minute > 59) return null;
   return `${String(stunde).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
-
-/**
- * „06:30“ → „0630“: der Text eines Eingabefelds (BOS-Konvention). Die Anzeige nimmt
- * `uhrzeitOhneDatum` aus `zeitDarstellung.ts`, die der gewählten Darstellung folgt (LLH-1437).
- */
-export function taktischeUhrzeitAus(uhrzeit: string): string {
-  return uhrzeit.replace(':', '');
 }
 
 /** Kalendertag `YYYY-MM-DD` danach; reine Kalenderrechnung ohne Zone. */

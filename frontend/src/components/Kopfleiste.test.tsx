@@ -21,7 +21,10 @@ import {
   wortmarkeStil,
   SyncZelle,
   Uhr,
+  uhrAbweichung,
 } from './Kopfleiste';
+import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
+import { merkeServerzeit, serveruhrVergessenFuerTests } from '../offline/serveruhr';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { subscribeWiederherstellung } from '../offline/wiederherstellungOeffnen';
@@ -308,3 +311,80 @@ describe('Handy-Kopf (LLH-1728)', () => {
     expect(zelle.style.paddingInlineEnd).toBe('8px');
   });
 });
+
+describe('uhrAbweichung — Marke der falsch gehenden Geräteuhr (LLH-2324)', () => {
+  it('unter einer Minute keine Marke', () => {
+    expect(uhrAbweichung(0)).toBeNull();
+    expect(uhrAbweichung(-59_999)).toBeNull();
+    expect(uhrAbweichung(59_999)).toBeNull();
+  });
+
+  it('vorgehend mit Plus, nachgehend mit Minus, Dauer in der gemeinsamen Form', () => {
+    // Versatz = Serveruhr minus Geräteuhr: negativ, wenn das Gerät vorgeht.
+    expect(uhrAbweichung(-5 * 60_000 + 500)).toEqual({
+      kurz: 'Gerät +5 min',
+      lang: 'Geräteuhr geht 5 min vor',
+    });
+    expect(uhrAbweichung(3 * 60_000)).toEqual({
+      kurz: 'Gerät −3 min',
+      lang: 'Geräteuhr geht 3 min nach',
+    });
+    expect(uhrAbweichung(-65 * 60_000)?.kurz).toBe('Gerät +1 h 05 min');
+  });
+});
+
+describe('Uhr nach der Serveruhr (LLH-2324)', () => {
+  // Server 17:31:00 Ortszeit, Gerät 5 min vor.
+  mitVorgehenderGeraeteuhr(new Date(2026, 10, 17, 17, 31).getTime());
+
+  it('zeigt die Serverzeit und darunter die Abweichung des Geräts', () => {
+    zeitdarstellungVergessenFuerTests();
+    const { container } = render(<Uhr />);
+    expect(container.querySelector('[data-lfh="kopf-uhr"] time')).toHaveTextContent(/^1731$/);
+    const marke = container.querySelector('[data-lfh="kopf-uhr-abweichung"]')!;
+    expect(marke).toHaveTextContent('Gerät +5 min');
+    expect(marke).toHaveAccessibleName('Geräteuhr geht 5 min vor');
+    expect((marke as HTMLElement).style.color).toBe(hexZuRgb(farbenDunkel.achtung));
+  });
+
+  it('ohne Messung die Geräteuhr und keine Marke', () => {
+    serveruhrVergessenFuerTests();
+    const { container } = render(<Uhr />);
+    expect(container.querySelector('[data-lfh="kopf-uhr"] time')).toHaveTextContent(/^1736$/);
+    expect(container.querySelector('[data-lfh="kopf-uhr-abweichung"]')).toBeNull();
+  });
+
+  it('eine neue Messung stellt Uhr und Marke sofort, ohne auf die Minute zu warten', () => {
+    serveruhrVergessenFuerTests();
+    const { container } = render(<Uhr />);
+    expect(container.querySelector('[data-lfh="kopf-uhr"] time')).toHaveTextContent(/^1736$/);
+    act(() =>
+      merkeServerzeit(
+        new Response(null, {
+          headers: { Date: new Date(new Date(2026, 10, 17, 17, 31).getTime()).toUTCString() },
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-lfh="kopf-uhr"] time')).toHaveTextContent(/^1731$/);
+    expect(container.querySelector('[data-lfh="kopf-uhr-abweichung"]')).toHaveTextContent(
+      'Gerät +5 min',
+    );
+  });
+});
+
+describe('Uhr bei kleiner Abweichung (LLH-2324)', () => {
+  // 30 s vor: korrigiert (über der Rauschgrenze), aber ohne Marke.
+  mitVorgehenderGeraeteuhr(new Date(2026, 10, 17, 17, 31, 10).getTime(), 30_000);
+
+  it('zeigt die Serverzeit ohne Marke', () => {
+    zeitdarstellungVergessenFuerTests();
+    const { container } = render(<Uhr />);
+    expect(container.querySelector('[data-lfh="kopf-uhr"] time')).toHaveTextContent(/^1731$/);
+    expect(container.querySelector('[data-lfh="kopf-uhr-abweichung"]')).toBeNull();
+  });
+});
+
+function hexZuRgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}

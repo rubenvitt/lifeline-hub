@@ -7,7 +7,7 @@ import { spieleAlarmTon } from '../alarm/alarmTon';
 import {
   ALLE_ARTEN,
   BENACHRICHTIGUNG_ARTEN,
-  istAdapterArt,
+  NUR_ADMIN_ARTEN,
 } from '../alarm/benachrichtigungKatalog';
 import {
   desktopPermission,
@@ -308,9 +308,10 @@ function Testbenachrichtigung({ zeile }: { zeile: CSSProperties }) {
 export default function BenachrichtigungenPage() {
   const { token } = theme.useToken();
   const e = useBenachrichtigungsEinstellungen();
-  // Die Störungen einer Anbindung erreichen nur System-Admins (LLH-2026): nur sie schalten sie.
+  // Störungen einer Anbindung und Einsätze ohne Frist erreichen nur System-Admins (LLH-2026,
+  // LLH-2277): nur sie schalten sie.
   const istAdmin = useAuthOptional()?.benutzer?.system_rolle === 'admin';
-  const hinweisArten = HINWEIS_ARTEN.filter((a) => istAdmin || !istAdapterArt(a));
+  const hinweisArten = HINWEIS_ARTEN.filter((a) => istAdmin || !NUR_ADMIN_ARTEN.includes(a));
   const zeile: CSSProperties = {
     display: 'flex',
     alignItems: 'center',

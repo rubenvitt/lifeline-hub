@@ -1198,9 +1198,10 @@ anwendbar), „nicht geprüft" ist keins.
   Drucken, CSV, Listenzugriffe und ähnliche Öffnen-Wege stehen in `kompakt` ab `md` als sekundäre
   Knöpfe, unter `md` und in den Stufen 48 / 72 in jeder Breite hinter EINEM Auslöser „Weitere“
   (`MenueAusloeser`, Name nennt die Seite; Weiche `nebenwegeImMenue`, Seiten mit eigenem Kopf
-  `useNebenwegeImMenue`). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
-  muss: Segmentleiste und genau eine Erfassung, auf Betroffenen- und Tiere-Liste dazu „Vermisst
-  melden“. Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
+  `useNebenwegeImMenue`). Eine Seite, deren Kopf mit Knöpfen je Nebenweg umbräche, setzt
+  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
+  muss: Segmentleiste und genau eine Erfassung, auf der Tiere-Liste dazu „Vermisst melden“ (auf
+  der Betroffenen-Liste ab `md`, darunter hinter „Weitere“, LLH-2420). Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
   Befehl (LFH-1079: Sprung und Drucken über `etb/useZumEtbEintrag.ts` und
   `components/druck/useDruckNebenwege.ts`; ein gesperrter Weg nennt den Grund im `label`).
   Die Kräfteübersicht trägt „In Lagebericht übernehmen“ als Nebenweg (LLH-1786).
@@ -1323,7 +1324,8 @@ anwendbar), „nicht geprüft" ist keins.
   über `keineZukunftstage`/`tagInZone`, Uhrzeiten in Texten über die Rollen der Zeitdarstellung;
   `.local()` steht nur in `anzeige/` (Guard `anzeige/zeitEingabe.guard.test.ts`). Außerhalb eines
   Einsatzes `OrgAnzeigeProvider`. „Jetzt“ beim Erfassen: `frontend/src/offline/AGENTS.md`,
-  „Schreiben ohne Netz“. Bewusst Gerätezeit: Uhr und Datenstand im Kopf. Die Suiten-Zone
+  „Schreiben ohne Netz“. Bewusst in der Zone des Geräts: Uhr und Datenstand im Kopf (beide nach der
+  Serveruhr, LLH-2324). Die Suiten-Zone
   Europe/Berlin legt Vitest selbst fest (`test/suitenZone.ts`, LLH-1433), ein `TZ` der Shell
   wirkt nicht, `TZ_ERZWUNGEN` wählt bewusst eine andere. Zonentests stellen die Prozesszone per
   `test/prozessZone.ts` auf UTC — unter der Suiten-Zone wäre Anzeigezone Berlin blind. Eine
@@ -1376,20 +1378,25 @@ anwendbar), „nicht geprüft" ist keins.
   `anzeige/zeitDarstellungStore.ts` (Profil „Darstellung auf diesem Gerät“, Sprungpalette).
   **Der Druck nimmt nie die Gerätewahl:** die Provider in `AnzeigeKonventionenContext.tsx` lassen
   sie unter `useDruckModus` weg. Kein
-  `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/`
+  `.format('…')` und kein `formatiere(…, '…')` mit `HH`/`mm`/`DD`/`YYYY` außerhalb von `anzeige/zeitDarstellung.ts`
   (Maschinenformate ab `YYYY-MM-DD` ausgenommen); Wächter `anzeige/zeitDarstellung.guard.test.ts`,
-  Schuldmenge `OFFEN` leer (seit LLH-1061). Titelvorschlag und Startinhalt eines Lagevortrags werden
+  Schuldmenge `OFFEN` leer (seit LLH-1061), auch für die Bausteine in `anzeige/` neben dem Kern
+  (LLH-2278). Titelvorschlag und Startinhalt eines Lagevortrags werden
   gespeichert und nehmen `konventionenOhneGeraet` (Einsatz vor Organisation, ohne Gerätewahl, wie
-  Druck und Servertexte; LLH-1437); ein Eingabefeld zeigt seinen Wert taktisch. Nebenformen im Kern:
+  Druck und Servertexte; LLH-1437); ein Eingabefeld und die Zeitraum-Beschriftung zeigen ihren Wert
+  in der wirksamen Darstellung wie jede Zeit daneben; der Parser liest jede Form (LLH-2278).
+  Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`
   (Wanduhrzeit `HH:MM` ohne Tag: Verpflegungsplan, Wechselzeiten), `tagUndUhrzeit` (Anfang eines
   Zeitraums), `leereUhrzeit` (Lücke in Ziffernbreite); „heute“ einer Nebenzeit (Nachtrag, Übergabe,
   Zeitraumende) über das `jetzt` von `zeitKurz`.
 - **Uhr, Dauer und Datenstand** (LLH-1750, Spec `zeitdarstellung`, Entscheidung E5,
   `openspec/changes/archive/2026-11-18-aovwhho1-zeitformate/design.md`): Die **Uhr** im Kopf, im
-  Lagemonitor und im Großbild zeigt die Gerätezeit in der Rolle „Uhrzeit“ der Darstellung (`1731`
+  Lagemonitor und im Großbild zeigt die Serverzeit in der Zone des Geräts (LLH-2324, `useMinutenTakt`
+  bzw. `useUhr`, `frontend/src/offline/AGENTS.md`) in der Rolle „Uhrzeit“ der Darstellung (`1731`
   bzw. `17:31`; `formatiereUhr` in `anzeige/zeitDarstellung.ts`, Darstellung über
-  `useUhrDarstellung`). Keine Seite stellt eine zweite Uhr neben ihren Titel. Eine **Dauer** bildet
+  `useUhrDarstellung`); geht die Geräteuhr ab 1 min falsch, steht im Kopf darunter „GERÄT +5 MIN“
+  (`uhrAbweichung`, Achtungsfarbe). Keine Seite stellt eine zweite Uhr neben ihren Titel. Eine **Dauer** bildet
   nur `anzeige/dauer.ts`: `dauer` („45 min“, „8 h“, „5 h 01 min“, nie mit Doppelpunkt; mit `tage`
   ab 24 h „2 d 14 h“, nur für die Einsatzdauer des Einsatzes), `relativ` („vor/seit/in/noch …“,
   mit Tagen, unter einer Minute „gerade eben“ bzw. „in < 1 min“), `vorText`, `dauerZwischen`,
@@ -1398,8 +1405,9 @@ anwendbar), „nicht geprüft" ist keins.
   (`src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
   `anzeige/dauer.guard.test.ts` (keine `${n} min`, `${h} h`, `{n} min</…>` und kein Stunden:Minuten mit `padStart` außerhalb von
   `anzeige/`; ausgeschriebene Einheiten in festen Sätzen sieht er nicht).
-  Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in Gerätezeit
-  (`components/Datenstand.tsx`, Text `datenstandText`; Alter in ganzen Minuten der Uhr); mit `alter` (Lagebild, Großbild,
+  Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in der Zone des
+  Geräts nach der Serveruhr (`components/Datenstand.tsx`, Text `datenstandText` mit
+  `aufServeruhr(dataUpdatedAt, versatz)`; Alter in ganzen Minuten der Uhr); mit `alter` (Lagebild, Großbild,
   Lagemonitor, `EinsatzSeite datenstandAlter`) ab einer Minute „· vor 2 min“. Nie „Stand vor 0 s“.
 - **Statuswechsel in Kräfte-Listen**: Auslöser ist die Statusanzeige, senkrechtes Menü im Portal
   (`components/StatusWahl.tsx`, `statusBedienung`), am `status`-Slot, nie am `aktion`-Slot
@@ -1594,6 +1602,19 @@ und `pages/personen/`.
 - **Gescheiterter Zustandsübergang meldet sich im Dialog** (LFH-535):
   `entwurf/FreigabeDialog.tsx`, kein `modal.confirm`; `freigabeGrund`, Vorrang Speicherfehler;
   Öffnen ruft `freigebenMutation.reset()`. Test zählt `.ant-message`, offen/zu über `ant-zoom-leave`.
+- **Ein Hinweis trägt seinen Ausweg** (LLH-2274): Ein Hinweis, der Handlungsbedarf meldet (gelbes
+  oder rotes Etikett, Eintrag der Alarmzeile, der Alarmzone oder unter „Braucht Aufmerksamkeit“,
+  Lücke, Zählerplakette), bietet die Handlung, die ihn auflöst, an Ort und Stelle an (Knopf mit dem
+  Verb, etwa „Rückmeldung erfassen“) oder führt mit **einem** Klick genau an die Stelle, an der sie
+  geschieht: das vorbelegte Formular, das Detail mit hervorgehobenem Feld, die auf die Betroffenen
+  eingegrenzte Liste, deren Einträge selbst der Regel folgen. Ein Sprung auf eine ganze Modulseite
+  oder auf einen Datensatz, an dem die Handlung erst gesucht werden muss, genügt nicht. Darf die
+  Person die Handlung nicht, steht sie gesperrt mit Kurzgrund da (M16), nicht weggelassen. Ohne
+  Ausweg bleibt nur ein reiner Zustand ohne Handlung in der App (Stand unvollständig, Sprechwunsch
+  am Funk); er trägt dann weder Gelb noch Rot, außer er ist ein Alarm im Sinne der Statusrollen.
+  Vorbilder: „Schicht beginnen“ an der Karte „ohne Schicht“, „Nachfordern“ mit Vorbelegung an der
+  Fehlmenge der Verpflegung, die Startliste „Einsatz starten“. Bestandsaufnahme und Folgeaufgaben:
+  `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`.
 - **Fehlende Berechtigung wird benannt, nicht stumm weggeschaltet** (M16): `RechteHinweis` zeigt
   „Nur Ansicht · Grund“ über dem Block (Grund aus `components/nurAnsicht.ts`, wenige Wörter,
   Rollen wie in der Mitgliederverwaltung), Primäraktion gesperrt sichtbar; Zeilenaktionsspalte
@@ -1703,7 +1724,9 @@ und `pages/personen/`.
   ein Alarm schiebt den Inhalt um seine Zeile, statt ihn zu verdecken; CLS-Messungen laufen ohne
   anstehenden Alarm. Zweite Ausnahme ist der Präsenzhinweis (LLH-1946, Entscheidung Ruben
   19.11.2026): er ersetzt die Vermerkzeile, und nur an einer Angabe ohne Vermerk kommt eine Zeile
-  dazu.
+  dazu. Dritte Ausnahme ist der Knopf „Ablösung vollziehen“ (LLH-2418, A6): er erscheint erst,
+  wenn die Ablösung ansteht; wo er nicht neben den Zeilen Platz hat (schmal, Handschuh), wächst
+  die Karte einmal um ihn.
 - **Ein Eingang ist Information, kein Alarm** (LLH-1062, LLH-1143, Spec `benachrichtigungen`,
   „Eingangshinweis“): alle Eingänge eines Einsatzes (Stufe `hinweis`) stehen gebündelt im
   Eingangsband **unten** (`alarm/Eingangsband.tsx`, `alarm/useEingangshinweis.tsx`), nie in der

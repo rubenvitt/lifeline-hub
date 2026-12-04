@@ -16,6 +16,7 @@ import { ladeVerpflegung } from '../../api/verpflegung';
 import { ladeEtbVollstaendig } from '../../etb/druckAbruf';
 import { QUELLEN, modulLabel, type QuellenFreigabe, type QuellenSchluessel } from './quellen';
 import { letzterFreigegebenerLagebericht, type LageberichtQuelle } from './verdichtung';
+import { serverJetzt } from '../../offline/serveruhr';
 
 /**
  * Abruf des Einsatzberichts (LFH-726, design.md D4): alle freigegebenen Quellen parallel, EIN
@@ -102,7 +103,7 @@ export async function ladeEinsatzbericht(
   einsatzId: number,
   freigabe: Record<QuellenSchluessel, QuellenFreigabe>,
 ): Promise<EinsatzberichtRoh> {
-  const geladenAt = new Date().toISOString();
+  const geladenAt = serverJetzt().toISOString();
   const schluessel = Object.keys(ABRUF) as QuellenSchluessel[];
   const ergebnisse = await Promise.all(
     // Je Schlüssel stimmt der Typ (`BerichtQuellen`); über die Union hinweg kann TS ihn nicht

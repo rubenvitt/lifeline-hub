@@ -6,8 +6,8 @@ import {
   ZEITFENSTER_LABEL,
   zeitfensterArten,
   zeitfensterWahl,
-  taktisch,
   zeitraumBeschriftung,
+  zeitraumZeit,
   type ZeitfensterArt,
 } from './zeitfenster';
 import { useAnzeigeKonventionen } from './AnzeigeKonventionenContext';
@@ -45,14 +45,15 @@ interface Props {
  * Weiche wie die Zeitfelder).
  */
 export default function ZeitraumWahl({ von, bis, letzteLb, onWahl, kennung }: Props) {
-  // Dieselbe Anzeigezone wie die Zeitfelder darin und der Druckkopf (LFH-692).
-  const zone = useAnzeigeKonventionen().konventionen.zeitzone;
+  // Dieselbe Anzeigezone wie die Zeitfelder darin und der Druckkopf (LFH-692), dieselbe
+  // Darstellung wie jede andere Zeit am Schirm (LLH-2278).
+  const { zeitzone: zone, zeitdarstellung: darstellung } = useAnzeigeKonventionen().konventionen;
   const [offen, setOffen] = useState(false);
   const { abBreite } = useViewport();
   const { token } = theme.useToken();
   const ab = zeitPanelAmFeldAb(token);
   const istBlatt = ab === null || !abBreite(ab);
-  const bezug = { jetzt: serverJetzt(), zone, letzteLb };
+  const bezug = { jetzt: serverJetzt(), zone, letzteLb, darstellung };
   const beschriftung = zeitraumBeschriftung({ von, bis }, bezug);
   const [eigen, setEigen] = useState<Zeitraum | null>(null);
   const ausloeser = useRef<HTMLButtonElement>(null);
@@ -70,7 +71,7 @@ export default function ZeitraumWahl({ von, bis, letzteLb, onWahl, kennung }: Pr
 
   function label(art: ZeitfensterArt): string {
     if (art === 'seitLb' && letzteLb) {
-      return `${ZEITFENSTER_LABEL.seitLb} (${taktisch(letzteLb, bezug)})`;
+      return `${ZEITFENSTER_LABEL.seitLb} (${zeitraumZeit(letzteLb, bezug)})`;
     }
     return ZEITFENSTER_LABEL[art];
   }

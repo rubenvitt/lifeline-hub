@@ -27,6 +27,7 @@ use crate::helfer::anmeldung::{
 };
 use crate::helfer::bestaetigung::{self, Bestaetigt, Bestaetigung};
 use crate::helfer::einladung::{self, HelferEinladungAnzeige};
+use crate::helfer::geraet;
 use crate::helfer::position::{self, Abweisung};
 use crate::helfer::vermittlung;
 use crate::helfer::{self, HelferAnzeige};
@@ -55,6 +56,12 @@ pub struct HelferUebersicht {
     /// Selbstanmeldung aus der App (Helfergerät, ADR-0153): der Einsatz steht in der Liste der
     /// freigeschalteten Geräte der Organisation.
     pub enrollment_open: bool,
+    /// Eine Anmeldung aus der App lässt sich vermitteln: an einem eigenen Einsatz immer, an einem
+    /// Spiegel nur, wenn die Heimat sie vermitteln kann (`vermittlung::hub::is_vermittelbar`).
+    pub relay_supported: bool,
+    /// Nur am Spiegel: Name der führenden Gegenstelle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub led_by: Option<String>,
 }
 
 /// Baut die Übersicht eines Einsatzes samt Ortungsfreigabe der Organisation.
@@ -69,12 +76,24 @@ async fn baue_uebersicht(
             .bind(einsatz_id)
             .fetch_one(&state.pool)
             .await?;
+    let led_by = geraet::fuehrende_gegenstelle(&state.pool, einsatz_id).await?;
+    let relay_supported = match led_by {
+        None => true,
+        Some(_) => {
+            let mut conn = state.pool.acquire().await?;
+            vermittlung::hub::is_vermittelbar(&mut conn, einsatz_id)
+                .await?
+                .is_some()
+        }
+    };
     Ok(HelferUebersicht {
         invitation: einladung::gueltige(&state.pool, einsatz_id).await?,
         helpers: helfer::liste(&state.pool, einsatz_id).await?,
         tracking_enabled: ortung.im_einsatz,
         person_tracking_allowed: ortung.personen,
         enrollment_open,
+        relay_supported,
+        led_by,
     })
 }
 

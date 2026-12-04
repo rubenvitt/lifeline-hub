@@ -1,5 +1,6 @@
 import { IconPlus } from '../icons';
 import { useModulFreigabenStand, useSprungSperre } from '../einsatz/useSprungSperre';
+import { useUhr } from '../abloesung/useUhr';
 import {
   freigabeVon,
   istKeyFreigegeben,
@@ -7,7 +8,7 @@ import {
   modulName,
 } from '../einsatz/modulRegistry';
 import { Breadcrumb, Button, Input, theme } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Select } from '../components/Select';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -18,7 +19,13 @@ import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import {
+  darfErfassungBeantragen,
+  darfImEinsatzSchreiben,
+  istEinsatzLeitung,
+  istMitarbeit,
+} from '../einsatz/schreibrecht';
+import { einsatzRechteGrund, NUR_LEITUNG_FUEHRUNG_MITARBEIT } from '../components/nurAnsicht';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
@@ -28,7 +35,7 @@ import { listeOffeneAuftraege } from '../api/auftraege';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { zulaufBand } from '../kraefte/zulauf';
-import { rueckmeldungJeEinheit } from '../meldungen/rueckmeldung';
+import { rueckmeldungJeEinheit, seitEintreffenJeEinheit } from '../meldungen/rueckmeldung';
 import {
   abrufZustand,
   angehaltenOhneStand,
@@ -96,7 +103,12 @@ import { abschnittDerEinheit } from '../kraefte/kraeftebaumKern';
 import { sicherLesen, sicherSchreiben } from '../lib/sichererSpeicher';
 import AbschnittSicht from '../kraefte/meldebild/AbschnittSicht';
 import { abschnittSpalten } from '../kraefte/meldebild/abschnittSpalten';
-import EinheitSeitenblick from '../kraefte/meldebild/EinheitSeitenblick';
+import EinheitSeitenblick, {
+  type RueckmeldungErfassen,
+} from '../kraefte/meldebild/EinheitSeitenblick';
+import RueckmeldungDialog, {
+  type RueckmeldungEinheit,
+} from '../kraefte/meldebild/RueckmeldungDialog';
 import MeldeblattDruck, { type StatusKontext } from '../kraefte/meldebild/MeldeblattDruck';
 import {
   EinheitZelle,
@@ -121,6 +133,7 @@ import {
   LEERER_FILTER,
   type MeldebildFilter,
 } from '../kraefte/meldebild/filter';
+import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 
 /**
  * Kräfteübersicht (Meldebild; LLH-2241, Spec
@@ -275,16 +288,6 @@ function einheitenSpalten(ctx: EinheitenSpaltenKontext, oeffne: (key: string) =>
   ]);
 }
 
-/** Seitenuhr für das Überfällig-Urteil — schlägt ohne Live-Ereignis um (30-s-Takt). */
-function useJetzt(intervallMs = 30_000): Dayjs {
-  const [jetzt, setJetzt] = useState(() => dayjs());
-  useEffect(() => {
-    const t = window.setInterval(() => setJetzt(dayjs()), intervallMs);
-    return () => window.clearInterval(t);
-  }, [intervallMs]);
-  return jetzt;
-}
-
 export default function KraefteuebersichtPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
@@ -313,7 +316,9 @@ export default function KraefteuebersichtPage() {
   const { token } = theme.useToken();
   const qc = useQueryClient();
   const { konventionen } = useAnzeigeKonventionen();
-  const jetzt = useJetzt();
+  // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
+  // „überfällig“ schlagen ohne Live-Ereignis um.
+  const jetzt = useUhr();
   const druckt = useDruckModus();
 
   // Der Filter ist Zustand der Adresse (LLH-1826): er überlebt Weg und Zurück.
@@ -501,8 +506,9 @@ export default function KraefteuebersichtPage() {
     const m = new Map<string, RueckmeldungAnzeige>();
     if (!rueckmeldungDaten) return m;
     const je = rueckmeldungJeEinheit(rueckmeldungDaten);
+    const seit = seitEintreffenJeEinheit(rueckmeldungDaten);
     for (const z of einheitZeilen(rasterVoll)) {
-      const r = rueckmeldungDerZeile(z, je, jetzt);
+      const r = rueckmeldungDerZeile(z, je, jetzt, seit);
       if (r) m.set(z.key, r);
     }
     return m;
@@ -723,6 +729,24 @@ export default function KraefteuebersichtPage() {
     },
     [rasterVoll, filter.suche],
   );
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
+  // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
+  const [rueckmeldungFuer, setRueckmeldungFuer] = useState<RueckmeldungEinheit | null>(null);
+  const darfRueckmeldung = einsatzQuery.data ? darfErfassungBeantragen(einsatzQuery.data) : false;
+  const onRueckmeldung = useMemo(
+    () =>
+      meldungenLesbar && darfRueckmeldung
+        ? (z: RasterZeile) => {
+            if (z.einheitId == null) return;
+            setRueckmeldungFuer({
+              einheitId: z.einheitId,
+              bezeichnung: z.bezeichnung,
+              funkrufname: z.funkrufname ?? null,
+            });
+          }
+        : undefined,
+    [meldungenLesbar, darfRueckmeldung],
+  );
   const spaltenKontext = useMemo<EinheitenSpaltenKontext>(
     () => ({
       einsatzId,
@@ -732,6 +756,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      onRueckmeldung,
     }),
     [
       einsatzId,
@@ -742,6 +767,7 @@ export default function KraefteuebersichtPage() {
       jetzt,
       sprungGesperrt,
       personalBekannt,
+      onRueckmeldung,
     ],
   );
   const spalten = useMemo(() => einheitenSpalten(spaltenKontext, oeffne), [spaltenKontext, oeffne]);
@@ -762,7 +788,7 @@ export default function KraefteuebersichtPage() {
   const uebernehmen = useMutation({
     mutationFn: async () => {
       // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692).
-      const stand = zeitpunkt(new Date().toISOString(), konventionen);
+      const stand = zeitpunkt(serverJetzt(), konventionen);
       const bild = baueKraeftebild(
         gefiltertRoh.abschnitte,
         gefiltertRoh.einheiten,
@@ -970,6 +996,13 @@ export default function KraefteuebersichtPage() {
   const blickZeile = blickKey
     ? (einheitZeilen(rasterVoll).find((z) => z.key === blickKey) ?? null)
     : null;
+  // Im Seitenblick steht der Ausweg immer: ohne Recht gesperrt mit Kurzgrund (M16).
+  const rueckmeldungImBlick: RueckmeldungErfassen | null =
+    !meldungenLesbar || !blickZeile || blickZeile.einheitId == null || !einsatzQuery.data
+      ? null
+      : onRueckmeldung
+        ? { onOeffnen: () => onRueckmeldung(blickZeile) }
+        : { gesperrt: einsatzRechteGrund(einsatzQuery.data, NUR_LEITUNG_FUEHRUNG_MITARBEIT) };
 
   const leerText =
     // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
@@ -1049,7 +1082,7 @@ export default function KraefteuebersichtPage() {
           zeilen={[
             {
               etikett: 'Stand',
-              wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+              wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
             },
             { etikett: 'Umfang', wert: meta },
             ...(gefiltert
@@ -1329,11 +1362,21 @@ export default function KraefteuebersichtPage() {
         fahrzeugStatus={fahrzeugStatus}
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
+        helferLesbar={istEinsatzLeitung(einsatz)}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
+        rueckmeldungErfassen={rueckmeldungImBlick}
         onSchliessen={() => {
           setBlickKey(null);
           setMarkiert(null);
         }}
+      />
+      <RueckmeldungDialog
+        einsatzId={einsatzId}
+        einheit={rueckmeldungFuer}
+        einheiten={einheitenQuery.data ?? []}
+        abschnitte={abschnitteQuery.data ?? []}
+        ohneLagemeldungsart={istMitarbeit(einsatzQuery.data)}
+        onSchliessen={() => setRueckmeldungFuer(null)}
       />
     </div>
   );

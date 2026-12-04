@@ -101,6 +101,7 @@ pub async fn list_eintraege(
     .await?;
     // Abrufe aller Räume in EINER Abfrage (LLH-1309); nur Einheiten, nach id wie `einheit_ids`.
     let abrufe = belegung_repo::abruf_je_objekt(pool, einsatz_id, None).await?;
+    let schwelle = wartezeit_schwelle_min(pool, einsatz_id).await?;
     Ok(zeilen
         .into_iter()
         .map(|z| BrListenEintrag {
@@ -124,8 +125,21 @@ pub async fn list_eintraege(
                 .collect(),
             abschnitt_name: z.abschnitt_name,
             br: z.br,
+            wartezeit_schwelle_min: schwelle,
         })
         .collect())
+}
+
+/// Die wirksame Schwelle „wartet lange“ eines Einsatzes in Minuten (LLH-2277, Einsatz ??
+/// Organisation ?? Vorgabe).
+pub async fn wartezeit_schwelle_min(pool: &SqlitePool, einsatz_id: i64) -> Result<i64, AppError> {
+    let org_id: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_one(pool)
+        .await?;
+    let einst = crate::einsatz::einstellungen::laden_oder_default(pool, einsatz_id).await?;
+    let org_einst = crate::org::einstellungen::laden_oder_default(pool, org_id).await?;
+    Ok(crate::einsatz::effektiv::effektive_br_wartezeit_schwelle_min(&einst, &org_einst))
 }
 
 /// Lädt einen BR (auch stornierte) eines Einsatzes; `NotFound`, falls er nicht

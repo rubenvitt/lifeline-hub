@@ -274,6 +274,8 @@ pub struct PdfKopf {
     pub uebung: bool,
     /// Version der Kette bei Lagebericht und Befehl, für den Dateinamen.
     pub version: Option<i64>,
+    /// Zone und Darstellung des Einsatzes für die Zeit im Kopf (LLH-2278).
+    pub stil: crate::zeitdarstellung::Zeitstil,
 }
 
 /// Lädt den Kopf des PDFs. `absender_kennung` ohne Inhalt gilt als nicht gesetzt.
@@ -312,11 +314,13 @@ pub async fn pdf_kopf_laden(
         .map(str::trim)
         .filter(|k| !k.is_empty())
         .map_or(org, str::to_string);
+    let stil = crate::zeitdarstellung::zeitstil_laden(&mut *conn, einsatz_id).await?;
     Ok(PdfKopf {
         absender,
         einsatz,
         uebung: art == crate::einsatz::EINSATZART_UEBUNG,
         version,
+        stil,
     })
 }
 
@@ -340,6 +344,7 @@ pub fn baue_pdf_fuer(
     super::pdf::baue_pdf(&super::pdf::PdfVorlage {
         absender: &kopf.absender,
         erzeugt_at,
+        stil: kopf.stil,
         uebung: kopf.uebung,
         betreff,
         an,

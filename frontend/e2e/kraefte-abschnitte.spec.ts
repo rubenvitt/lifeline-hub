@@ -48,14 +48,14 @@ test('nach Abschnitten: Felder je Abschnitt, Untereinheit „unter“ der Oberei
   );
   await expect(nord.getByText('unter 1. Zug Nordwest')).toBeVisible();
   const ohne = sicht.getByRole('region', { name: 'Ohne Abschnitt' });
-  await expect(ohne.getByRole('button', { name: 'Trupp Logistik' })).toBeVisible();
+  await expect(ohne.getByRole('button', { name: 'Trupp Logistik', exact: true })).toBeVisible();
 
   // Die Wahl ist Gerätezustand: nach dem Neuladen steht die Sicht wieder.
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Abschnitte' })).toBeChecked();
   await expect(sicht.getByRole('region', { name: 'Abschnitt Nord' })).toBeVisible();
 
-  await sicht.getByRole('button', { name: '1. Gruppe Nordwest' }).click();
+  await sicht.getByRole('button', { name: '1. Gruppe Nordwest', exact: true }).click();
   await expect(seitenblick(page)).toBeVisible();
   await expect(page.locator('.ant-drawer-open .ant-drawer-title')).toHaveText('1. Gruppe Nordwest');
 });

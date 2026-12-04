@@ -9,6 +9,7 @@ import { wetterAbfrage } from '../api/wetter';
 import { darfZaehlerZeigen } from '../einsatz/useModulZaehler';
 import { erkenneNeue, paarSchluessel, unwetterHinweisText, unwetterLage } from './unwetter';
 import { ladeGedaechtnis, speichereGedaechtnis } from './unwetterGedaechtnis';
+import { serverJetztMs } from '../offline/serveruhr';
 
 interface Args {
   einsatzId: number;
@@ -52,7 +53,8 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
 
   useEffect(() => {
     if (!aktiv || benutzerId == null || !data || !konventionenBereit) return;
-    const jetzt = Date.now();
+    // Serveruhr (LLH-2417): Beginn und Ende der Warnungen kommen von der Quelle.
+    const jetzt = serverJetztMs();
     const lage = unwetterLage(data.warnungen, jetzt);
     // Ohne verwertbaren Stand bleibt auch das Gedächtnis unberührt: eine Lücke ist kein „weg".
     if (!lage) return;

@@ -259,7 +259,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route("/api/helper-devices", get(routes::helfer_geraet::liste))
         .route(
             "/api/helper-devices/invitations",
-            post(routes::helfer_geraet::einladung_anlegen),
+            get(routes::helfer_geraet::einladung_stand)
+                .post(routes::helfer_geraet::einladung_anlegen),
         )
         .route(
             "/api/helper-devices/invitations/revoke",

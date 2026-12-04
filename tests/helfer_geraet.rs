@@ -2151,3 +2151,113 @@ async fn stummes_elw_ist_nicht_erreichbar() {
     assert_eq!(z["relayed"], true, "{z}");
     assert_eq!(z["reachable"], false, "{z}");
 }
+
+const ORG_QR_STAND: &str = "/api/helper-devices/invitations";
+
+#[tokio::test]
+async fn org_qr_stand_ohne_code_und_nach_anlegen_und_widerruf() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+
+    // Ohne gültigen Org-QR: 200 mit `null`.
+    let (s, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v.is_null(), "{v}");
+
+    // Nach dem Anlegen: Zeitpunkt gesetzt, noch nicht eingelöst; der Code steht nicht darin.
+    let code = org_qr(&app, &admin).await;
+    let (s, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(
+        v["created_at"].as_str().is_some_and(|t| !t.is_empty()),
+        "{v}"
+    );
+    assert_eq!(v["redemptions"], 0, "{v}");
+    assert!(!v.to_string().contains(&code), "{v}");
+    assert_eq!(v.as_object().unwrap().len(), 2, "{v}");
+
+    // Ein Antrag zählt als Einlösung.
+    let (s, b) = beantragen(&app, &code, "Max").await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    let (_, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(v["redemptions"], 1, "{v}");
+
+    // Ersetzen: neuer Stand ohne Einlösungen.
+    org_qr(&app, &admin).await;
+    let (_, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(v["redemptions"], 0, "{v}");
+
+    // Widerruf: wieder `null`.
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        "/api/helper-devices/invitations/revoke",
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v.is_null(), "{v}");
+}
+
+#[tokio::test]
+async fn org_qr_stand_nur_fuer_admin_und_nur_eigene_org() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    org_qr(&app, &admin).await;
+    benutzer_anlegen(&app, &admin, "fuehrungskraft", "fuehrungskraft").await;
+    let fk = login_cookie(&app, "fuehrungskraft", "fuehrungskraftpw1").await;
+    let (s, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &fk, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+
+    // Der Org-QR einer fremden Organisation erscheint nicht.
+    let (fremde_org, _) =
+        common::fremde_org_anlegen(&pool, "Fremd", "fremd", "fremdpw123", "keine").await;
+    sqlx::query("UPDATE helfer_org_einladung SET org_id = ?")
+        .bind(fremde_org)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, v) = anfrage_json(&app, "GET", ORG_QR_STAND, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v.is_null(), "{v}");
+}
+
+#[tokio::test]
+async fn uebersicht_nennt_relay_supported_und_led_by() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let lokal = common::einsatz_anlegen_mit(&app, &admin, "Lokal").await;
+    let mit = common::einsatz_anlegen_mit(&app, &admin, "Mit").await;
+    let ohne = common::einsatz_anlegen_mit(&app, &admin, "Ohne").await;
+    als_spiegel(&pool, mit, 30).await;
+    als_spiegel(&pool, ohne, 30).await;
+    mit_faehigkeit(&pool, mit).await;
+
+    let uebersicht = |id: i64| {
+        let (app, admin) = (app.clone(), admin.clone());
+        async move {
+            let (s, v) = anfrage_json(
+                &app,
+                "GET",
+                &format!("/api/incidents/{id}/helpers"),
+                &admin,
+                None,
+            )
+            .await;
+            assert_eq!(s, StatusCode::OK, "{v}");
+            v
+        }
+    };
+    let v = uebersicht(lokal).await;
+    assert_eq!(v["relay_supported"], true, "{v}");
+    assert!(v.get("led_by").is_none_or(|l| l.is_null()), "{v}");
+    let v = uebersicht(mit).await;
+    assert_eq!(v["relay_supported"], true, "{v}");
+    assert_eq!(v["led_by"], "ELW 1", "{v}");
+    let v = uebersicht(ohne).await;
+    assert_eq!(v["relay_supported"], false, "{v}");
+    assert_eq!(v["led_by"], "ELW 1", "{v}");
+}

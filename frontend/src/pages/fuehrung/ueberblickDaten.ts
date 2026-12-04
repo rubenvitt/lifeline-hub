@@ -26,6 +26,7 @@ import type {
   EtbEintragAnzeige,
   Gefahrengebiet,
   LetzteRueckmeldung,
+  RueckmeldungSeitEintreffen,
   PegelAnzeige,
   Programmpunkt,
   Rueckmeldungen,
@@ -47,6 +48,7 @@ import {
   rueckmeldungJeEinheit,
   rueckmeldungUeberfaelligSeit,
   rueckmeldungZustand,
+  seitEintreffenJeEinheit,
 } from '../../meldungen/rueckmeldung';
 import { type ToenungsGrund } from '../../kraefte/meldebildRaster';
 import { prognoseOffen, wasserstandMeter } from '../../pegel/pegelKennzahl';
@@ -237,6 +239,9 @@ export interface AbschnittZeile {
    * {@link rueckmeldungBekannt} `false` ist. Das Urteil hängt an der Uhr: {@link abschnittGruende}.
    */
   einheitenRueckmeldung: (LetzteRueckmeldung | null)[] | null;
+  /** Je Einheit wie {@link einheitenRueckmeldung}: ohne jede Rückmeldung die Frist ab dem
+   *  Eintreffen (LLH-2277), sonst `null`. Optional, damit Testdaten sie weglassen können. */
+  einheitenSeitEintreffen?: (RueckmeldungSeitEintreffen | null)[];
   /** Ausfall der Mittel und des Materials der Einheiten im Teilbaum, gezählt wie die Gründe der
    *  Tönung im Meldebild (`toenungsGruende`, eine Heimat je Zahl). */
   ausfallMittel: number;
@@ -351,6 +356,7 @@ export function abschnittZeilen(r: AbschnittRohdaten): AbschnittZeile[] {
   const { baum } = baueKraeftebild(r.abschnitte, r.einheiten, r.personal, r.fahrzeuge, r.material);
   const ausfallJe = ausfallJeEinheit(r);
   const rueckJe = r.rueckmeldungen != null ? rueckmeldungJeEinheit(r.rueckmeldungen) : null;
+  const seitJe = seitEintreffenJeEinheit(r.rueckmeldungen);
   const abschnittNachId = new Map(r.abschnitte.map((a) => [a.id, a]));
   const einheitNachId = new Map(r.einheiten.map((e) => [e.id, e]));
   const offen = r.auftraege
@@ -410,6 +416,7 @@ export function abschnittZeilen(r: AbschnittRohdaten): AbschnittZeile[] {
           ? letzteImTeilbaum(r.rueckmeldungen, teilbaum, new Set(einheitIds))
           : null,
       einheitenRueckmeldung: rueckJe ? einheitIds.map((eid) => rueckJe.get(eid) ?? null) : null,
+      einheitenSeitEintreffen: einheitIds.map((eid) => seitJe.get(eid) ?? null),
       ausfallMittel: ausfallIds.reduce<number>(
         (n, eid) => n + (ausfallJe.get(eid)?.mittel ?? 0),
         0,
@@ -446,12 +453,14 @@ export function abschnittGruende(zeile: AbschnittZeile, jetzt: Dayjs): ToenungsG
   let ueberfaellig = 0;
   let laengste: number | null = null;
   let keine = 0;
-  for (const r of zeile.einheitenRueckmeldung) {
-    const zustand = rueckmeldungZustand(r, jetzt);
+  for (const [i, r] of zeile.einheitenRueckmeldung.entries()) {
+    // Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen (LLH-2277).
+    const ab = zeile.einheitenSeitEintreffen?.[i] ?? null;
+    const zustand = rueckmeldungZustand(r, jetzt, ab);
     if (zustand === 'keine') keine += 1;
     if (zustand !== 'ueberfaellig') continue;
     ueberfaellig += 1;
-    const seit = rueckmeldungUeberfaelligSeit(r, jetzt);
+    const seit = rueckmeldungUeberfaelligSeit(r, jetzt, ab);
     if (seit != null && (laengste == null || seit > laengste)) laengste = seit;
   }
   if (ueberfaellig > 0) {

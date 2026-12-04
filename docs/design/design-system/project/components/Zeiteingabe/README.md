@@ -5,8 +5,9 @@ Zeiteingabe in der Anzeigezone (Fähigkeit `zeiteingabe`; Regel: `frontend/AGENT
 
 Textfeld zuerst (D1–D8):
 - Getippt wird taktisch („1430“, „101430“, „101430okt26“), deutsch, ISO oder relativ („-5“,
-  „+2h“, „j“); die eine Deutung ist `zeitParser.ts`. Das Feld zeigt seinen Wert als DTG
-  („161430okt26“, Entscheidung E1), beim Tippen daneben die Deutung oder den Grund.
+  „+2h“, „j“); die eine Deutung ist `zeitParser.ts`. Das Feld zeigt seinen Wert in der
+  wirksamen Zeitdarstellung (`161430okt26` bzw. `16.10.26 14:30`), beim Tippen
+  daneben die Deutung oder den Grund.
 - Enter übernimmt (und das Formular sendet wie gewohnt), Verlassen übernimmt eine lesbare
   Eingabe, Escape verwirft. Unlesbares wird nie übernommen und nie still korrigiert: Enter sendet
   dann nicht, und beim Verlassen bleibt der Text samt Grund stehen (löst D3 ab). Der

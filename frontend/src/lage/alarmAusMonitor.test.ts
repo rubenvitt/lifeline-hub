@@ -41,6 +41,10 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
           { id: null, name: 'Ohne Einheit' },
         ],
       },
+      dienst: {
+        zustand: 'daten',
+        wert: { zuLang: [{ id: 10, name: 'Logistiktrupp' }], ruheZuKurz: [] },
+      },
     };
     const monitor = {
       betroffene: { vermisst: 1 },
@@ -58,6 +62,8 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
         ],
         abschnitte_kritisch: ['UHS Turnhalle'],
         ausfall: ['Sanitätszug', 'Logistiktrupp', 'Ohne Einheit'],
+        dienst_zu_lang: ['Logistiktrupp'],
+        ruhe_zu_kurz: [],
       },
     } as unknown as LagemonitorAnzeige;
     const ohneBezug = (q: WasBrenntQuellen) =>
@@ -89,6 +95,7 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
       },
     } as unknown as LagemonitorAnzeige;
     expect(alarmAusMonitor(lage).ausfall).toBeNull();
+    expect(alarmAusMonitor(lage).dienst).toBeNull();
     expect(wasBrennt(alarmAusMonitor(lage), JETZT).stand).toBe('vollstaendig');
   });
 

@@ -1,5 +1,4 @@
 import { Breadcrumb, Typography } from 'antd';
-import dayjs from 'dayjs';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +27,7 @@ import LageberichtUebersicht from '../lageberichte/LageberichtUebersicht';
 import { loadStartinhalt } from '../lageberichte/startinhalt';
 import { hatNachfolger, teileUebersicht, titelVorschlag } from '../lageberichte/uebersicht';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Lageberichte: Übersicht und Anlegen (LLH-1064).
@@ -109,7 +109,7 @@ export default function LageberichtePage() {
   // Kein `onError`: der Grund steht im Seitenhinweis, bis zum nächsten Versuch.
   const anlegenMutation = useMutation({
     mutationFn: async (a: Anlegen) => {
-      const titel = titelVorschlag(a.vorlage, dayjs(), konventionen);
+      const titel = titelVorschlag(a.vorlage, serverJetzt(), konventionen);
       // Scheitert nicht: was fehlt, steht als „— (Grund)“ im Abschnitt.
       const abschnitte: LageberichtAbschnitt[] | undefined = a.ausLagebild
         ? await loadStartinhalt(a.vorlage, {

@@ -9033,7 +9033,7 @@ async fn lagemonitor_alarm_traegt_zahlen_und_nur_einheits_und_abschnittsnamen() 
             "auftraege_ueberfaellig": 0, "erinnerungen_faellig": 0,
             "nachforderungen_ueberfaellig": 0,
             "rueckmeldung_ueberfaellig": [], "abschnitte_kritisch": [], "ausfall": [],
-            "ausgeblendet": []
+            "dienst_zu_lang": [], "ruhe_zu_kurz": [], "ausgeblendet": []
         }),
         "{v}"
     );
@@ -9405,10 +9405,13 @@ async fn lagemonitor_alarm_nennt_ausgeblendete_quellen() {
             "vermisst",
             "kritisch",
             "rueckmeldung",
-            "ausfall"
+            "ausfall",
+            "dienst"
         ]),
         "{v}"
     );
+    assert_eq!(a["dienst_zu_lang"], json!([]), "{v}");
+    assert_eq!(a["ruhe_zu_kurz"], json!([]), "{v}");
     assert_eq!(a["sofort_offen"], json!(0), "{v}");
     assert!(a.get("sofort_aelteste_at").is_none(), "{v}");
     assert_eq!(a["auftraege_ueberfaellig"], json!(0), "{v}");

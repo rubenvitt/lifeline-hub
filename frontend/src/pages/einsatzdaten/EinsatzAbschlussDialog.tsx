@@ -1,9 +1,11 @@
 import { App, Button, Form, Input } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { loadAbschlussPruefung, schliesseEinsatzAb } from '../../api/einsaetze';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import type {
+  AbschlussAufbewahrung,
   AbschlussEintrag,
   AbschlussGruppe,
   AbschlussKraft,
@@ -12,6 +14,7 @@ import type {
   ModulFreigaben,
 } from '../../api/types';
 import { registrierNummer } from '../../anzeige/registrierNummer';
+import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { ErfassungsModal } from '../../components/Erfassung';
 import { PANEEL_NEULADEN } from '../../components/instrument/PaneelZustand';
 import {
@@ -36,6 +39,7 @@ import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offlin
 import { NICHT_FREIGEGEBEN } from '../lage-dashboard/fuehrungsZahlen';
 import {
   auftraegePfad,
+  einsatzEinstellungenPfad,
   kraefteuebersichtPfad,
   meldungenPfad,
   nachforderungenPfad,
@@ -220,6 +224,9 @@ export default function EinsatzAbschlussDialog({
                 {einsatz.einsatznummer_intern}
               </Datenfeld>
             )}
+            <Datenfeld label="Aufbewahrung">
+              <AufbewahrungAngabe einsatzId={einsatz.id} aufbewahrung={daten?.aufbewahrung} />
+            </Datenfeld>
           </Datenraster>
 
           <section aria-labelledby={offenId} data-lfh="abschluss-offen">
@@ -278,6 +285,48 @@ export default function EinsatzAbschlussDialog({
         </Stapel>
       </div>
     </ErfassungsModal>
+  );
+}
+
+/** Wort für einen Einsatz, der ohne Aufbewahrungsfrist abgeschlossen würde (LLH-2277). */
+export const OHNE_FRIST = 'ohne Frist';
+
+/**
+ * Die Frist, die der Abschluss ergibt (LLH-2277, Stelle 9): die eingetragene, sonst die Dauer ab
+ * Abschluss. Ohne beides „ohne Frist“ in Achtung mit dem Weg zur Einstellung; die System-Admins
+ * der Org bekommen dann nach dem Abschluss einen Eingang. Solange die Prüfung lädt: ein Strich.
+ */
+function AufbewahrungAngabe({
+  einsatzId,
+  aufbewahrung,
+}: {
+  einsatzId: number;
+  aufbewahrung: AbschlussAufbewahrung | undefined;
+}) {
+  const { rollen } = useRollen();
+  if (!aufbewahrung) return <span data-lfh="abschluss-aufbewahrung">—</span>;
+  if (aufbewahrung.bis) {
+    return (
+      <span data-lfh="abschluss-aufbewahrung">
+        bis <ZeitAnzeige wert={aufbewahrung.bis} />
+      </span>
+    );
+  }
+  if (aufbewahrung.dauer_tage != null) {
+    return (
+      <span data-lfh="abschluss-aufbewahrung">{aufbewahrung.dauer_tage} Tage ab Abschluss</span>
+    );
+  }
+  return (
+    <span data-lfh="abschluss-aufbewahrung">
+      <span style={{ color: rollen.achtungText }}>{OHNE_FRIST}</span> ·{' '}
+      <Link
+        to={einsatzEinstellungenPfad(einsatzId, 'aufbewahrung')}
+        style={{ color: rollen.bedien }}
+      >
+        Frist eintragen
+      </Link>
+    </span>
   );
 }
 

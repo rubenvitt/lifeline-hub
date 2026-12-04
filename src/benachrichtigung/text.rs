@@ -33,6 +33,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         // Der Titel einer einzelnen Benachrichtigung kommt aus ihrem Bezug
         // ([`abloeser_titel`]); dieser steht für die Art als Ganzes.
         BenachrichtigungArt::AbloesungAbloeser => "Ablösende Einheit",
+        BenachrichtigungArt::PlanWechselFaellig => "Wechsel fällig",
         BenachrichtigungArt::AuftragErteilt => "Neuer Auftrag",
         BenachrichtigungArt::AuftragQuittiert => "Auftrag quittiert",
         BenachrichtigungArt::AuftragErledigt => "Auftrag erledigt",
@@ -41,15 +42,18 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::Lagebericht => "Neuer Lagebericht",
         BenachrichtigungArt::Meldung => "Neue Meldung",
         BenachrichtigungArt::RueckmeldungUeberfaellig => "Rückmeldung überfällig",
+        BenachrichtigungArt::DienstZuLang => "Dienst zu lang",
         BenachrichtigungArt::LagebesprechungVorher => "Lagebesprechung in 10 Minuten",
         BenachrichtigungArt::LagebesprechungFaellig => "Lagebesprechung jetzt fällig",
         BenachrichtigungArt::NachforderungStatus => "Status einer Nachforderung",
+        BenachrichtigungArt::NachforderungUeberfaellig => "Nachforderung überfällig",
         BenachrichtigungArt::Gefahr => "Neue Gefahr",
         BenachrichtigungArt::SichtungEins => "Sichtung I",
         BenachrichtigungArt::Vermisstenmeldung => "Vermisstenmeldung",
         BenachrichtigungArt::WiederVerfuegbar => "Wieder verfügbar",
         BenachrichtigungArt::ChatErwaehnung => "Erwähnt im Chat",
         BenachrichtigungArt::SpeicherKontingent => "Viel Speicher belegt",
+        BenachrichtigungArt::KopplungLaeuftAb => "Kopplung läuft ab",
         BenachrichtigungArt::EinsatzAufnahme => "Aufgenommen in einen Einsatz",
         BenachrichtigungArt::EinsatzNeu => "Neuer Einsatz",
         BenachrichtigungArt::FuehrungUngueltig => "Ungültige Übernahme der Führung",
@@ -59,6 +63,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterEingriff => "Anbindung braucht Eingriff",
         BenachrichtigungArt::AdapterGestoert => "Anbindung gestört",
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
+        BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
     }
 }
 
@@ -67,6 +72,8 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
 pub const fn detail_quelle(typ: BenachrichtigungBezugTyp) -> Option<(&'static str, &'static str)> {
     match typ {
         BenachrichtigungBezugTyp::Einsatz => Some(("einsatz", "bezeichnung")),
+        // Der Gerätename („Tablet 1“), kein Personenbezug (Registry).
+        BenachrichtigungBezugTyp::GeraetKopplung => Some(("geraet_kopplung", "bezeichnung")),
         BenachrichtigungBezugTyp::Meldung | BenachrichtigungBezugTyp::LageUebernahme => {
             Some(("meldung", "lfd_nr"))
         }
@@ -97,7 +104,8 @@ pub const fn detail_quelle(typ: BenachrichtigungBezugTyp) -> Option<(&'static st
         // Mehr als eine Spalte: eigener Weg über `AUFTRAG_EMPFAENGER_SPALTEN`.
         BenachrichtigungBezugTyp::AuftragEmpfaenger => None,
         // Mehr als eine Spalte: eigener Weg über `NACHFORDERUNG_SPALTEN`.
-        BenachrichtigungBezugTyp::NachforderungZugesagt
+        BenachrichtigungBezugTyp::NachforderungAngefordert
+        | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
         | BenachrichtigungBezugTyp::NachforderungAbgelehnt => None,
@@ -158,12 +166,13 @@ async fn detail_abloesung(
     }))
 }
 
-/// Die Spalten der Detailzeile eines Wechselzeitpunkts (LLH-1555 Welle 3): die Blöcke an
-/// Einheiten und der Name ihrer Einheit, alle Retain (Guard `detail_liest_nur_retain_spalten`).
-pub const DETAIL_SCHICHTPLAN_WECHSEL_SPALTEN: [(&str, &str); 6] = [
+/// Die Spalten der Detailzeile eines Wechselzeitpunkts (LLH-1555 Welle 3, LLH-2277): die Blöcke
+/// des Plans und der Name ihrer Einheit, alle Retain (Guard `detail_liest_nur_retain_spalten`).
+pub const DETAIL_SCHICHTPLAN_WECHSEL_SPALTEN: [(&str, &str); 7] = [
     ("einsatz_planschicht", "id"),
     ("einsatz_planschicht", "posten_art"),
     ("einsatz_planschicht", "einheit_id"),
+    ("einsatz_planschicht", "uhs_id"),
     ("einsatz_planschicht", "von"),
     ("einsatz_planschicht", "bis"),
     ("einsatz_einheit", "name"),
@@ -179,35 +188,29 @@ pub fn wechsel_zeitpunkt(minute: i64) -> Option<chrono::DateTime<chrono::Utc>> {
 /// Detailzeile eines Wechselzeitpunkts: „15 Wechsel um 1400“, bei einem einzigen Wechsel die
 /// Einheit wie bei einer Schicht („RTW 1, 1400“). Gezählt werden beim Lesen die Einheiten, die
 /// laut Plan zu diesem Zeitpunkt wechseln, beginnen oder enden, wie in der Wechsel-Leiste
-/// (`wechselpunkte::einheiten_am_zeitpunkt`); Uhrzeit in Zone und Zeitdarstellung des Einsatzes.
+/// (`wechselpunkte::eintraege_am_zeitpunkt`); Uhrzeit in Zone und Zeitdarstellung des Einsatzes.
+/// Wechselt zum Zeitpunkt auch eine UHS oder beginnt bzw. endet eine Pause (LLH-2277), zählt die
+/// Zeile sie mit: „RTW 1, 1 UHS, 1 Pause, 1400“.
 async fn detail_schichtplan_wechsel(
     pool: &SqlitePool,
     einsatz_id: i64,
     minute: i64,
 ) -> Result<Option<String>, AppError> {
-    use crate::abloesung::schichtplan::{wechselpunkte, Posten};
+    use crate::abloesung::schichtplan::wechselpunkte::{self, PlanWechselEintragArt as A};
     let Some(z) = wechsel_zeitpunkt(minute) else {
         return Ok(None);
     };
-    let zeilen: Vec<(i64, i64, String, String)> = sqlx::query_as(
-        "SELECT id, einheit_id, von, bis FROM einsatz_planschicht \
-         WHERE einsatz_id = ? AND posten_art = 'einheit' AND einheit_id IS NOT NULL",
-    )
-    .bind(einsatz_id)
-    .fetch_all(pool)
-    .await?;
-    let bloecke: Vec<wechselpunkte::BlockGrenzen> = zeilen
-        .into_iter()
-        .filter_map(|(id, einheit, von, bis)| {
-            Some(wechselpunkte::BlockGrenzen {
-                id,
-                posten: Posten::Einheit(einheit),
-                von: crate::zeit::parse_utc(&von)?,
-                bis: crate::zeit::parse_utc(&bis)?,
-            })
-        })
-        .collect();
+    let bloecke = {
+        let mut conn = pool.acquire().await?;
+        crate::abloesung::schichtplan::hinweis::grenzen_laden(&mut conn, einsatz_id).await?
+    };
+    let eintraege = wechselpunkte::eintraege_am_zeitpunkt(&bloecke, z);
     let einheiten = wechselpunkte::einheiten_am_zeitpunkt(&bloecke, z);
+    let uhs = eintraege.iter().filter(|e| e.art == A::Uhs).count();
+    let pausen = eintraege
+        .iter()
+        .filter(|e| matches!(e.art, A::PauseBeginn | A::PauseEnde))
+        .count();
     let namen: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM einsatz_einheit \
          WHERE einsatz_id = ? AND id IN (SELECT value FROM json_each(?)) ORDER BY name, id",
@@ -219,11 +222,29 @@ async fn detail_schichtplan_wechsel(
     let uhr = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id)
         .await?
         .uhrzeit(z);
-    Ok(Some(match namen.as_slice() {
-        [] => format!("Wechsel um {uhr}"),
-        [einheit] => format!("{einheit}, {uhr}"),
-        alle => format!("{} Wechsel um {uhr}", alle.len()),
-    }))
+    if uhs == 0 && pausen == 0 {
+        return Ok(Some(match namen.as_slice() {
+            [] => format!("Wechsel um {uhr}"),
+            [einheit] => format!("{einheit}, {uhr}"),
+            alle => format!("{} Wechsel um {uhr}", alle.len()),
+        }));
+    }
+    let mut teile: Vec<String> = Vec::new();
+    match namen.as_slice() {
+        [] => {}
+        [einheit] => teile.push(einheit.clone()),
+        alle => teile.push(format!("{} Einheiten", alle.len())),
+    }
+    if uhs > 0 {
+        teile.push(format!("{uhs} UHS"));
+    }
+    match pausen {
+        0 => {}
+        1 => teile.push("1 Pause".into()),
+        n => teile.push(format!("{n} Pausen")),
+    }
+    teile.push(uhr);
+    Ok(Some(teile.join(", ")))
 }
 
 /// Titel eines Hinweises zur ablösenden Einheit (LLH-1131) aus seinem Bezug; `None` für jeden
@@ -383,6 +404,7 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         }
         BenachrichtigungBezugTyp::Lagebesprechung => format!("{basis}/lagebesprechung"),
         BenachrichtigungBezugTyp::Nachforderung
+        | BenachrichtigungBezugTyp::NachforderungAngefordert
         | BenachrichtigungBezugTyp::NachforderungZugesagt
         | BenachrichtigungBezugTyp::NachforderungUnterwegs
         | BenachrichtigungBezugTyp::NachforderungEingetroffen
@@ -393,6 +415,8 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         BenachrichtigungBezugTyp::Person => format!("{basis}/personen/{id}"),
         BenachrichtigungBezugTyp::Einheit => format!("{basis}/einheiten/{id}"),
         BenachrichtigungBezugTyp::Fahrzeug => format!("{basis}/fahrzeuge?fahrzeug={id}"),
+        // Die Geräteliste mit „Verlängern …“ (LLH-2277), wie `einsatzEinstellungenPfad`.
+        BenachrichtigungBezugTyp::GeraetKopplung => format!("{basis}/einstellungen/geraete"),
         // Ohne gelesene Zeile der Chat; `bilden` setzt den Kanal der Nachricht ein.
         BenachrichtigungBezugTyp::ChatNachricht => format!("{basis}/chat"),
         // Eine Adapterzeile hat keinen Einsatz; ihren Pfad bildet `benachrichtigung::adapter`.
@@ -539,6 +563,9 @@ async fn auftrag_empfaenger_text(
 /// Gegenstück: `nachforderung::benachrichtigung::bezug_typ`.
 pub const fn nachforderung_status(typ: BenachrichtigungBezugTyp) -> Option<NachforderungStatus> {
     match typ {
+        BenachrichtigungBezugTyp::NachforderungAngefordert => {
+            Some(NachforderungStatus::Angefordert)
+        }
         BenachrichtigungBezugTyp::NachforderungZugesagt => Some(NachforderungStatus::Zugesagt),
         BenachrichtigungBezugTyp::NachforderungUnterwegs => Some(NachforderungStatus::Unterwegs),
         BenachrichtigungBezugTyp::NachforderungEingetroffen => {
@@ -601,6 +628,32 @@ async fn nachforderung_text(
 pub struct HinweisEinheiten {
     pub einheit_id: Option<i64>,
     pub durch_einheit_id: Option<i64>,
+}
+
+/// Ein Hinweis trägt seinen Ausweg (LLH-2274): „Rückmeldung überfällig“ öffnet den Seitenblick
+/// der Einheit in der Kräfteübersicht, wo „Rückmeldung erfassen“ bereitsteht. Ist die
+/// Kräfteübersicht im Einsatz ausgeblendet, bleibt der Sprung zur Einheit.
+async fn rueckmeldung_pfad(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: Bezug,
+) -> Result<String, AppError> {
+    let org_id: Option<i64> = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(einsatz_id)
+        .fetch_optional(pool)
+        .await?;
+    let Some(org_id) = org_id else {
+        return Ok(pfad(einsatz_id, bezug));
+    };
+    let ausgeblendet =
+        crate::einsatz::berechtigung::load_ausgeblendete_module(pool, einsatz_id, org_id).await?;
+    if ausgeblendet.contains("kraefteuebersicht") {
+        return Ok(pfad(einsatz_id, bezug));
+    }
+    Ok(format!(
+        "/einsaetze/{einsatz_id}/kraefteuebersicht?einheit={}",
+        bezug.id
+    ))
 }
 
 /// Bildet den Text einer Benachrichtigung ohne festgehaltene Einheit, siehe
@@ -686,6 +739,13 @@ pub async fn bilden_mit_einheit(
     // Eine Anfrage vor Ort beantwortet das Paneel „Führung“ auf den Einsatzdaten (LLH-1678).
     let pfad = if art == BenachrichtigungArt::FuehrungAngefragt {
         format!("/einsaetze/{einsatz_id}/einsatzdaten")
+    } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
+        // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
+        format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")
+    } else if art == BenachrichtigungArt::RueckmeldungUeberfaellig
+        && bezug.typ == BenachrichtigungBezugTyp::Einheit
+    {
+        rueckmeldung_pfad(pool, einsatz_id, bezug).await?
     } else {
         pfad(einsatz_id, bezug)
     };

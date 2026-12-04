@@ -761,6 +761,7 @@ function raum(partial: Partial<BrListenEintrag>): BrListenEintrag {
     belegung: { einheiten: 0, fahrzeuge: 0 },
     einheit_ids: [],
     abrufe: [],
+    wartezeit_schwelle_min: 120,
     ...partial,
   };
 }

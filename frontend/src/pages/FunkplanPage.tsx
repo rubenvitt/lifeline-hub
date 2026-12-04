@@ -97,6 +97,7 @@ import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import './funkplanPrint.css';
 import { isUebung } from '../einsatz/einsatzart';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 
 /**
  * Funkplan des Sachgebiets S6 (FwDV 100 Anlage 5, LFH-548): eine schreibgeschützte, aus dem
@@ -725,7 +726,7 @@ export default function FunkplanPage() {
   // Ein Wortlaut für Lagebericht und Befehl: Baum, Lücken und Kommunikationsskizze. Das
   // Telefon kennt das Markdown nicht.
   const funkplanText = () => {
-    const stand = zeitpunkt(new Date().toISOString(), konventionen);
+    const stand = zeitpunkt(serverJetzt(), konventionen);
     const gueltigAbRoh = netz.schriftfeld?.gueltig_ab;
     const gueltigAb = gueltigAbRoh ? zeitpunkt(gueltigAbRoh, konventionen) : null;
     const text = rendereFunkplanMarkdown(zeilen, stand, luecken, quellen, { netz, gueltigAb });
@@ -953,7 +954,7 @@ export default function FunkplanPage() {
             zeilen={[
               {
                 etikett: 'Stand',
-                wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+                wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
               },
               ...(umfang ? [{ etikett: 'Umfang', wert: umfang }] : []),
             ]}

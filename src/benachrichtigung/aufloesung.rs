@@ -149,8 +149,17 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
                     .collect(),
                 None,
             ),
-            // Nur am Adapter-Ort gemeint; im Einsatz erreicht er niemanden.
-            Adressat::OrgAdmins => (Vec::new(), None),
+            // Am Einsatz die System-Admins seiner Org, auch ohne Mitgliedschaft (LLH-2277): wie
+            // beim Adapter aktiv, Admin und aus dieser Org.
+            Adressat::OrgAdmins => (
+                org_nutzer(pool, recht.einsatz.org_id)
+                    .await?
+                    .into_iter()
+                    .filter(|b| b.aktiv && b.ist_admin() && b.org_id == recht.einsatz.org_id)
+                    .map(|b| b.id)
+                    .collect(),
+                None,
+            ),
             Adressat::Fuehrungskraefte => (
                 org_nutzer(pool, recht.einsatz.org_id)
                     .await?
@@ -231,6 +240,25 @@ async fn funktion_nutzer(
     .await?;
     mitglieder.retain(handelt);
     Ok(mitglieder)
+}
+
+/// Ob die Funktion `funktion` im Einsatz jemanden erreicht und ob `benutzer_id` im Einsatz
+/// handeln darf (Schreibrecht), nach denselben Regeln wie [`empfaenger`]. Für den Ersatz einer
+/// Erinnerung an eine unbesetzte Funktion (LLH-2277, `erinnerung::benachrichtigung`); einen
+/// allgemeinen Ersatz gibt es in der Auflösung nicht.
+pub async fn funktion_besetzt_und_handelt(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    funktion: Fuehrungsfunktion,
+    benutzer_id: i64,
+) -> Result<(bool, bool), AppError> {
+    let recht = Leserecht::laden(pool, einsatz_id).await?;
+    let besetzt = !funktion_nutzer(pool, &recht, funktion).await?.is_empty();
+    let handelt = recht
+        .rollen
+        .get(&benutzer_id)
+        .is_some_and(|r| r.darf_schreiben());
+    Ok((besetzt, handelt))
 }
 
 /// Der verknüpfte Nutzer des Einsatzleiters der Führungsstelle, sofern er aus dem Personal kommt.

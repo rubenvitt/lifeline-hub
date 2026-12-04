@@ -1876,6 +1876,7 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
     meldungen: { anzahl: 0, eintraege: [] },
     nachforderungen: { anzahl: 0, eintraege: [] },
     betroffene: { anzahl: 0, eintraege: [] },
+    aufbewahrung: { bis: null, dauer_tage: 365 },
   };
   /** Wire-Zeit (UTC ohne Zone) vor `stunden` Stunden. */
   const vor = (stunden: number) =>

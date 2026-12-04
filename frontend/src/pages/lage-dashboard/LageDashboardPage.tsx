@@ -44,7 +44,7 @@
  * Grund da, nie als Ausfall und nie als 0.
  */
 import dayjs from 'dayjs';
-import { useMemo, useState, useSyncExternalStore, useEffect } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Alert, Breadcrumb, Button } from 'antd';
@@ -85,6 +85,9 @@ import {
 } from '../../anzeige/AnzeigeKonventionenContext';
 import { formatiereUhr } from '../../anzeige/zeitDarstellung';
 import { useOhneVerbindung } from '../../offline/verbindung';
+import { aufServeruhr } from '../../offline/serveruhr';
+import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
+import { useUhr } from '../../abloesung/useUhr';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import { datenstandText, gemeinsamerDatenstand } from '../../components/Datenstand';
 import { useViewport } from '../../components/useViewport';
@@ -150,15 +153,6 @@ function zustandVon(...queries: UseQueryResult<unknown>[]): Datenzustand {
  *  jede Sekunde zu rendern. */
 const TAKT_MS = 5000;
 
-function useJetzt(taktMs: number): number {
-  const [jetzt, setJetzt] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setJetzt(Date.now()), taktMs);
-    return () => window.clearInterval(id);
-  }, [taktMs]);
-  return jetzt;
-}
-
 export default function LageDashboardPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
@@ -168,7 +162,9 @@ export default function LageDashboardPage() {
   const { konventionen: konv } = useAnzeigeKonventionen();
   const uhrArt = useUhrDarstellung();
   const ohneNetz = useOhneVerbindung();
-  const jetzt = useJetzt(TAKT_MS);
+  // Uhr der Seite nach der Serveruhr (LLH-2324), wie die Kopfzeilenuhr.
+  const jetzt = useUhr(TAKT_MS).valueOf();
+  const versatz = useServeruhrVersatz();
   // Alarmzeile „Was brennt“ (LLH-1743): derselbe Hook wie im Überblick, gegen die Uhr der Seite.
   const wasBrenntDaten = useWasBrennt(einsatzId, dayjs(jetzt));
   const liveStatus = useSyncExternalStore(abonniereLiveStatus, leseLiveStatus, leseLiveStatus);
@@ -634,7 +630,7 @@ export default function LageDashboardPage() {
       {isGrossbild && (
         <LagebildGrossbild
           einsatz={einsatz}
-          meta={`${formatiereUhr(jetzt, uhrArt)} · ${datenstandText(datenstand, jetzt, { alter: true, offline: ohneNetz, konv })}`}
+          meta={`${formatiereUhr(jetzt, uhrArt)} · ${datenstandText(aufServeruhr(datenstand, versatz), jetzt, { alter: true, offline: ohneNetz, konv })}`}
           kennzahlen={
             lagebild?.kennzahlen.map((k) => bandKennzahl(k, kennzahlZustand[k.etikett])) ?? null
           }

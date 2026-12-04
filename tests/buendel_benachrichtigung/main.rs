@@ -30,6 +30,8 @@ mod benachrichtigung_org;
 mod benachrichtigung_rueckmeldung;
 #[path = "../benachrichtigung_sichtung.rs"]
 mod benachrichtigung_sichtung;
+#[path = "../benachrichtigung_stille_grenzen.rs"]
+mod benachrichtigung_stille_grenzen;
 #[path = "../benachrichtigung_verfuegbar.rs"]
 mod benachrichtigung_verfuegbar;
 #[path = "../benachrichtigung_vermisst.rs"]

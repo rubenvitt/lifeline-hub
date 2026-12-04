@@ -749,10 +749,26 @@ pub async fn rueckmeldungen(
         }
         liste
     };
+    // Ohne jede Rückmeldung läuft die Frist ab dem Eintreffen (LLH-2277).
+    let seit_eintreffen = crate::meldung::rueckmeldung::seit_eintreffen(
+        &mut *state.pool.acquire().await?,
+        einsatz_id,
+    )
+    .await?
+    .into_iter()
+    .map(
+        |(einheit_id, eintreffen_at)| crate::meldung::RueckmeldungSeitEintreffen {
+            einheit_id,
+            faellig_at: crate::meldung::rueckmeldung::faellig_at(&eintreffen_at, frist_min),
+            eintreffen_at,
+        },
+    )
+    .collect();
     Ok(Json(crate::meldung::RueckmeldungenAnzeige {
         frist_min,
         einheiten: mit_faelligkeit(repo::letzte_je_einheit(&state.pool, einsatz_id).await?),
         abschnitte: mit_faelligkeit(repo::letzte_je_abschnitt(&state.pool, einsatz_id).await?),
+        seit_eintreffen,
     }))
 }
 

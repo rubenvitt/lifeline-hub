@@ -36,12 +36,14 @@ Zeiten stehen in der App als taktische Datum-Zeit-Gruppe („101430okt26“, in 
 heute und „091430“ für andere Tage), sofern Einsatz oder Organisation nichts anderes vorgeben.
 
 1. Im Profil unter „Darstellung auf diesem Gerät“ „Taktisch“ oder „Datum und Uhrzeit“
-   („10.10.26 14:30“) wählen. Die Wahl wirkt sofort in allen offenen Ansichten.
+   („10.10.26 14:30“) wählen. Die Wahl wirkt sofort in allen offenen Ansichten, auch in
+   Zeitfeldern.
 2. „Vorgabe“ stellt zurück auf die Einstellung von Einsatz und Organisation.
 
 Die Wahl gilt nur auf diesem Gerät und bleibt nach dem Abmelden stehen. In der Sprungpalette
-stehen dieselben Einträge als „Zeitdarstellung: …“. Ausdrucke folgen immer Einsatz und
-Organisation, nie dieser Wahl.
+stehen dieselben Einträge als „Zeitdarstellung: …“. Ausdrucke und Texte, die der Server selbst
+schreibt (etwa automatische Einträge im Einsatztagebuch), folgen Einsatz und Organisation, nie
+dieser Wahl.
 
 ### Das Passwort ändern
 

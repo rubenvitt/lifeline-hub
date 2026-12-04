@@ -3,6 +3,7 @@ import {
   ALLE_ARTEN,
   BENACHRICHTIGUNG_ARTEN,
   ersatzPfad,
+  NUR_ADMIN_ARTEN,
   toastSchluessel,
   ZIEL_SPRUENGE,
   zielPfad,
@@ -40,7 +41,25 @@ describe('Katalog der Benachrichtigungsarten', () => {
       'adapter_eingriff',
       'adapter_gestoert',
       'adapter_wieder_ok',
+      'aufbewahrung_ohne_frist',
     ]);
+  });
+
+  it('Einsatz ohne Aufbewahrungsfrist springt in seine Aufbewahrung (LLH-2277)', () => {
+    expect(BENACHRICHTIGUNG_ARTEN.aufbewahrung_ohne_frist).toMatchObject({
+      stufe: 'hinweis',
+      org: true,
+      einstellbar: true,
+    });
+    expect(NUR_ADMIN_ARTEN).toContain('aufbewahrung_ohne_frist');
+    expect(
+      ersatzPfad({
+        art: 'aufbewahrung_ohne_frist',
+        bezug_typ: 'einsatz',
+        bezug_id: 4,
+        einsatz_id: 4,
+      }),
+    ).toBe('/einsaetze/4/einstellungen/aufbewahrung');
   });
 
   describe('Störung einer Anbindung (LLH-2026)', () => {
@@ -140,6 +159,15 @@ describe('Katalog der Benachrichtigungsarten', () => {
     expect(
       ersatzPfad({ art: 'meldung', bezug_typ: 'lage_uebernahme', bezug_id: 7, einsatz_id: 4 }),
     ).toBe('/einsaetze/4/lagemeldungen');
+    // Die überfällige Rückmeldung öffnet den Seitenblick der Einheit (LLH-2274), wie der Server.
+    expect(
+      ersatzPfad({
+        art: 'rueckmeldung_ueberfaellig',
+        bezug_typ: 'einheit',
+        bezug_id: 3,
+        einsatz_id: 7,
+      }),
+    ).toBe('/einsaetze/7/kraefteuebersicht?einheit=3');
     // Sonst das Modul des Bezugs, Org-Arten der Einsatz.
     expect(
       ersatzPfad({ art: 'auftrag_erteilt', bezug_typ: 'auftrag', bezug_id: 3, einsatz_id: 4 }),

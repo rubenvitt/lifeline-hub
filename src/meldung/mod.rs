@@ -290,6 +290,19 @@ pub struct LetzteRueckmeldung {
     pub faellig_at: String,
 }
 
+/// Eine Einheit ohne jede Rückmeldung, deren offene Einsatzperiode ein Eintreffen trägt
+/// (LLH-2277): ab dem Eintreffen läuft die Rückmeldefrist wie ab einer Rückmeldung. Vor dem
+/// Eintreffen (nur alarmiert) erwartet niemand eine Rückmeldung.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct RueckmeldungSeitEintreffen {
+    /// `einsatz_einheit.id`.
+    pub einheit_id: i64,
+    /// Eintreffen der offenen Periode (UTC, SQLite-Format).
+    pub eintreffen_at: String,
+    /// `eintreffen_at` + Rückmeldefrist (UTC), wie [`LetzteRueckmeldung::faellig_at`].
+    pub faellig_at: String,
+}
+
 /// Antwort von `GET …/reports/check-ins` (LFH-610). Einheiten ohne Eintrag haben
 /// noch nie zurückgemeldet. Die Abschnittsliste enthält nur DIREKT an den Abschnitt
 /// gebundene Meldungen; die Rückmeldung über den Teilbaum rechnet der Client aus beiden.
@@ -299,6 +312,9 @@ pub struct RueckmeldungenAnzeige {
     pub frist_min: i64,
     pub einheiten: Vec<LetzteRueckmeldung>,
     pub abschnitte: Vec<LetzteRueckmeldung>,
+    /// Einheiten ohne jede Rückmeldung, die eingetroffen sind (LLH-2277). Eine Einheit steht
+    /// höchstens in einer der beiden Listen `einheiten` und `seit_eintreffen`.
+    pub seit_eintreffen: Vec<RueckmeldungSeitEintreffen>,
 }
 
 /// Eine Lagemeldung: eine lagerelevante Meldung in der Sicht der Lage (LFH-95; seit LLH-1031 ohne

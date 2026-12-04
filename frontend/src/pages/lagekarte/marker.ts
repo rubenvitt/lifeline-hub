@@ -36,6 +36,7 @@ import {
   fuellfarbe,
   type FreiesZeichenEingabe,
 } from '../../zeichen/freiesZeichen';
+import { serverJetzt } from '../../offline/serveruhr';
 
 export type MarkerTyp =
   | 'einsatzort'
@@ -496,7 +497,7 @@ export interface TaktischeQuelle {
 export function buildTaktischeMarker(
   q: TaktischeQuelle,
   token: Pick<GlobalToken, 'controlHeight'>,
-  jetzt: Date = new Date(),
+  jetzt: Date = serverJetzt().toDate(),
 ): {
   verortet: KarteMarker[];
   nichtVerortet: NichtVerortet[];

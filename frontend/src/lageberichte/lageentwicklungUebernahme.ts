@@ -10,6 +10,7 @@ import { berichtigtText } from '../etb/berichtigung';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { etbTypMehrzahl } from '../theme/statusFarben';
 import { gesperrt, ladeListe, type Geladen, type UebernahmeQuelle } from './uebernahmeQuelle';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
 
 /** Höchstens so viele Entscheidungen, die neuesten zuerst; der Rest als „und n weitere“. */
 const LISTE_MAX = 20;
@@ -175,7 +176,8 @@ export const LAGEENTWICKLUNG_QUELLE: UebernahmeQuelle = {
       return [kopf, ...hinweis, ...zahlen, '', '**Entscheidungen**', ...liste];
     })();
 
-    const stand = gemeinsamerDatenstand(besprechung.stand, etb.stand) || Date.now();
-    return [`**Stand:** ${dtg(new Date(stand).toISOString())}`, '', ...teile, ''].join('\n');
+    // Der Datenstand ist Geräteuhr und steht im Bericht neben Serverzeiten (LLH-2417).
+    const stand = datenstandAufServeruhr(gemeinsamerDatenstand(besprechung.stand, etb.stand));
+    return [`**Stand:** ${dtg(stand.toISOString())}`, '', ...teile, ''].join('\n');
   },
 };

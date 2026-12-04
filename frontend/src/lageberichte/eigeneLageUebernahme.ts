@@ -25,6 +25,7 @@ import { einsatzleiterDarstellung } from '../einsatz/einsatzleiter';
 import { fuehrungsfunktionZeilen } from '../fuehrung/besetzungAusMitgliedern';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { gesperrt, ladeListe, type Geladen, type UebernahmeQuelle } from './uebernahmeQuelle';
+import { datenstandAufServeruhr } from '../offline/serveruhr';
 
 /**
  * Die Listen der beiden Teile, mit dem Modul, das ihren Pfad freigibt (`PFAD_KEY`), und ob die
@@ -144,9 +145,10 @@ export const EIGENE_LAGE_QUELLE: UebernahmeQuelle = {
     };
     const zustaende = (teil: readonly Liste[]): [Liste, AbrufZustand][] =>
       teil.map((l) => [l, listen[l].zustand]);
+    // Der Datenstand ist Geräteuhr und steht im Bericht neben Serverzeiten (LLH-2417).
     const stand = (...teil: Array<Geladen<unknown> | null>) =>
       dtg(
-        new Date(gemeinsamerDatenstand(...teil.map((g) => g?.stand)) || Date.now()).toISOString(),
+        datenstandAufServeruhr(gemeinsamerDatenstand(...teil.map((g) => g?.stand))).toISOString(),
       );
 
     const meldebild = zustaende(MELDEBILD).every(([, z]) => z === 'daten')

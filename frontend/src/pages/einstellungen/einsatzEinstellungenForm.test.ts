@@ -40,6 +40,7 @@ const VOLL = {
   meldung_bestaetigung_frist_min: 30,
   auftrag_quittierung_frist_min: 45,
   rueckmeldung_frist_min: 25,
+  br_wartezeit_schwelle_min: 90,
   auto_etb_eintraege: 0,
   retention_dauer_tage: 90,
   etb_nummer_eingefroren: false,
@@ -51,7 +52,7 @@ const VOLL = {
 } as unknown as EinsatzEinstellungen;
 
 describe('zuUpdate', () => {
-  it('mappt alle 19 Felder des Vollersatz-Payloads aus dem geladenen Zustand', () => {
+  it('mappt alle 20 Felder des Vollersatz-Payloads aus dem geladenen Zustand', () => {
     expect(zuUpdate(VOLL)).toEqual({
       standard_modul: 'etb',
       basemap_modus: 'offline',
@@ -70,6 +71,7 @@ describe('zuUpdate', () => {
       meldung_bestaetigung_frist_min: 30,
       auftrag_quittierung_frist_min: 45,
       rueckmeldung_frist_min: 25,
+      br_wartezeit_schwelle_min: 90,
       auto_etb_eintraege: false,
       retention_dauer_tage: 90,
     });
@@ -164,7 +166,7 @@ describe('normalisiereVerhalten', () => {
     expect(normalisiereVerhalten({ etb_nummer_praefix: '  ' }).etb_nummer_praefix).toBeNull();
   });
 
-  it('reicht alle zehn Verhalten-Felder durch; undefined → null (erbt Org)', () => {
+  it('reicht alle elf Verhalten-Felder durch; undefined → null (erbt Org)', () => {
     expect(
       normalisiereVerhalten({ meldung_nummer_praefix: 'M-', meldung_nummer_start: 7 }),
     ).toEqual({
@@ -177,6 +179,7 @@ describe('normalisiereVerhalten', () => {
       meldung_bestaetigung_frist_min: null,
       auftrag_quittierung_frist_min: null,
       rueckmeldung_frist_min: null,
+      br_wartezeit_schwelle_min: null,
       auto_etb_eintraege: null,
     });
   });
@@ -237,6 +240,7 @@ describe('initial* (Umkehr fuer die Formularvorbelegung)', () => {
       meldung_bestaetigung_frist_min: 30,
       auftrag_quittierung_frist_min: 45,
       rueckmeldung_frist_min: 25,
+      br_wartezeit_schwelle_min: 90,
       auto_etb_eintraege: false,
     });
   });

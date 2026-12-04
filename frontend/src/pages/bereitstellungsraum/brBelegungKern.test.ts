@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import type { BrVerlaufEintrag } from '../../api/types';
-import { folgeSchluessel, seitText, verlaufText, wartezeitMinuten } from './brBelegungKern';
+import {
+  folgeSchluessel,
+  seitText,
+  verlaufText,
+  wartetLange,
+  wartezeitMinuten,
+} from './brBelegungKern';
 
 /** 14:30 Berliner Sommerzeit = 12:30 UTC. */
 const JETZT = dayjs('2026-10-15T14:30:00+02:00');
@@ -21,6 +27,20 @@ describe('Wartezeit in Minuten (LLH-1095 D10)', () => {
 
   it('wird nie negativ, wenn die Geräteuhr hinter der Serverzeit liegt', () => {
     expect(wartezeitMinuten('2026-10-15 12:35:00', JETZT)).toBe(0);
+  });
+});
+
+describe('„wartet lange“ ab der Schwelle (LLH-2277)', () => {
+  it('ab der Schwelle (≥), darunter nicht', () => {
+    expect(wartetLange(119, 120)).toBe(false);
+    expect(wartetLange(120, 120)).toBe(true);
+    expect(wartetLange(300, 120)).toBe(true);
+  });
+
+  it('ohne Schwelle nie', () => {
+    expect(wartetLange(10_000, null)).toBe(false);
+    expect(wartetLange(10_000, undefined)).toBe(false);
+    expect(wartetLange(10_000, 0)).toBe(false);
   });
 });
 

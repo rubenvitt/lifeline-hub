@@ -325,10 +325,11 @@ die Person, die sie angelegt hat, und die Personen, die S4 in ihrer Mitgliedscha
 Hinweis mit der neuen Stufe, etwa „Nachforderung eingetroffen“ mit „2× an Leitstelle“. Art, Details, Ziel, Adressat-Bezeichnung und Ablehnungsgrund
 stehen nie im Hinweis; er führt in das Modul „Nachforderungen“. Auch ein „Rückgängig“ zurück auf
 „Zugesagt“ oder „Unterwegs“ meldet die neue Stufe, eines zurück auf „Angefordert“ meldet nichts.
-Das Absetzen selbst meldet nichts, ebenso wenig ein Zurückziehen oder Bearbeiten.
+Das Absetzen meldet „Nachforderung angefordert“ an die Personen, die S4 in ihrer Mitgliedschaft
+tragen, mit Anzahl und Adressat wie oben. Ein Zurückziehen oder Bearbeiten meldet nichts.
 
-Eigene Aktionen bleiben still: Wer den Stand selbst fortschreibt oder ablehnt, bekommt dazu
-nichts. Wer die Nachforderung angelegt hat und zugleich S4 besetzt, erhält den Hinweis einmal.
+Eigene Aktionen bleiben still: Wer selbst absetzt, den Stand fortschreibt oder ablehnt, bekommt
+dazu nichts. Wer die Nachforderung angelegt hat und zugleich S4 besetzt, erhält den Hinweis einmal.
 Wer das Modul „Nachforderungen“ nicht sehen darf, bekommt keinen Hinweis.
 
 ### Nachforderungen im Einsatztagebuch
@@ -396,9 +397,15 @@ Wartebereich.
 
 Ist das erwartete Eintreffen einer zugesagten oder unterwegs gemeldeten Nachforderung verstrichen,
 trägt ihre Karte „überfällig“, und über den Spalten steht die Zahl, etwa „1 überfällig“. Liegt das
-erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“. Die App gibt
-dabei keinen Ton und keinen Hinweis; nachfragen und eine neue Zeit eintragen (siehe „Eine
-Nachforderung bearbeiten“) bleibt Sache der Führung.
+erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“.
+
+Sobald die erwartete Zeit verstrichen ist, bekommen die Person, die die Nachforderung angelegt hat,
+und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zu den
+Nachforderungen, ohne Inhalt der Nachforderung, wie bei den Benachrichtigungen zum Stand. Je
+erwarteter Zeit kommt er einmal: Wer nachfragt und eine neue Zeit einträgt (siehe „Eine
+Nachforderung bearbeiten“), bekommt ihn wieder, wenn auch diese verstreicht. Eine eingetroffene
+oder abgelehnte Nachforderung meldet nichts mehr. Nachfragen und die neue Zeit bleiben Sache der
+Führung.
 
 ### Zahlen der offenen Nachforderungen
 

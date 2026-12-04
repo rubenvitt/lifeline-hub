@@ -2,7 +2,7 @@
 titel: Bereitstellungsraum am Gerät
 gruppen: [geraete]
 reihenfolge: 740
-quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx]
+quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx]
 ---
 
 ## Überblick
@@ -93,9 +93,12 @@ Im Zustand „geplant“ nimmt der Raum noch keine Kräfte an: die Knöpfe zum Z
 
 1. „Raum“ öffnen. Ruft die Einsatzleitung eine Kraft ab, steht sie ohne Neuladen oben unter
    „Abgerufen“: mit „abgerufen“, der Uhrzeit des Abrufs, dem Ziel und der Auftragsnummer, etwa
-   „abgerufen 1454 → Sanitätsdienst · Auftrag Nr. 6“. Ein Ton erklingt nicht.
+   „abgerufen 1454 → Sanitätsdienst · Auftrag Nr. 6“. Ein neuer Abruf meldet sich: das Gerät
+   vibriert kurz, wo es das kann, ein kurzer Ton erklingt, und die Zeile ist farbig hinterlegt, bis
+   jemand sie antippt. Was beim Öffnen schon abgerufen ist, meldet sich nicht, ein Abruf an
+   diesem Gerät selbst auch nicht.
 
-   ![„Abgerufen“ mit der Betreuungsgruppe, „abgerufen … → Sanitätsdienst · Auftrag Nr. …“ und dem Knopf „Ausrücken buchen“](../bilder/geraet-bereitstellungsraum/abgerufen.png)
+   ![„Abgerufen“ mit der neu abgerufenen Betreuungsgruppe, farbig hinterlegt, „abgerufen … → Sanitätsdienst · Auftrag Nr. …“ und dem Knopf „Ausrücken buchen“](../bilder/geraet-bereitstellungsraum/abgerufen.png)
 
 2. Der Kraft das Ziel nennen und sie ausrücken lassen.
 3. „Ausrücken buchen“ wählen. Die Bestätigung lautet „… ausgerückt“; die Kraft und die mit ihr

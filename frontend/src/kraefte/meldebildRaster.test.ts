@@ -879,6 +879,7 @@ describe('Rückmeldung je Rasterzeile', () => {
   /** E1 in der Frist, E2 überfällig, E3 nie zurückgemeldet. */
   const DATEN: Rueckmeldungen = {
     frist_min: 60,
+    seit_eintreffen: [],
     einheiten: [rm(1, '2026-09-22 12:30:00'), rm(2, '2026-09-22 11:59:00')],
     abschnitte: [],
   };
@@ -993,6 +994,7 @@ describe('einheitenTreffer', () => {
   /** E1 in der Frist, E2 überfällig, E3 nie zurückgemeldet. */
   const RUECKMELDUNGEN: Rueckmeldungen = {
     frist_min: 60,
+    seit_eintreffen: [],
     einheiten: [rm(1, '2026-09-22 12:30:00'), rm(2, '2026-09-22 11:59:00')],
     abschnitte: [],
   };

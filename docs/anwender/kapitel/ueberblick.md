@@ -24,8 +24,9 @@ sind; erfasst wird in den Modulen selbst.
    Stand eines festgelegten Pegels.
 3. Ganz oben die Zeile „Was brennt“ lesen: Sie nennt in Rot offene Sofortmeldungen ab Eingang,
    überfällige Bestätigungen, Vermisste, kritische Abschnitte, überfällige Rückmeldungen, Ausfälle
-   und überfällige Aufträge, danach in Gelb dringende Meldungen, fällige Erinnerungen und
-   überfällige Nachforderungen. Ein Eintrag führt in sein Modul; passt nicht alles in die Zeile,
+   und überfällige Aufträge, danach in Gelb dringende Meldungen, fällige Erinnerungen,
+   überfällige Nachforderungen und Einheiten, die „zu lang“ im Dienst sind oder deren „Ruhe zu
+   kurz“ war. Ein Eintrag führt in sein Modul; passt nicht alles in die Zeile,
    zeigt „+n“ die ganze Liste. Ist nichts davon da, steht dort „Nichts brennt“.
 4. Darunter „Nächste Marken“ lesen: die anstehenden Fristen aus Aufträgen, Erinnerungen,
    Lagebesprechung, Ablösungen, Pegel, Unwetter und Programm, das Überfällige zuerst.
@@ -92,13 +93,18 @@ Für die Einsatzleitung und das Führungspersonal:
 - **Was brennt** zeigt Zustände, solange sie bestehen; anders als die Meldungen der Alarmzone
   verschwindet ein Eintrag erst, wenn der Grund weg ist. Dieselbe Zeile steht im Lagebild und
   auf dem Lagemonitor. Die Zahlen sind dieselben wie in den Modulen: Sofortmeldungen,
-  Bestätigungen, Aufträge, Erinnerungen und Nachforderungen aus deren Zählung, Rückmeldung und
-  Ausfall wie in der Kräfteübersicht, Vermisste wie bei den Betroffenen. Einheiten mit Ausfall
-  stehen in der Reihenfolge der Einheitenliste. Eine Rückmeldung, die
-  ohne neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
+  Bestätigungen, Aufträge, Erinnerungen und Nachforderungen aus deren Zählung, Rückmeldung,
+  Ausfall, „zu lang“ und „Ruhe zu kurz“ wie in der Kräfteübersicht, Vermisste wie bei den
+  Betroffenen. Überfällig ist auch eine Einheit ohne jede Rückmeldung, sobald die Rückmeldefrist ab
+  ihrem Eintreffen abgelaufen ist. Einheiten mit Ausfall, „zu lang“ und „Ruhe zu kurz“ stehen in der
+  Reihenfolge der Einheitenliste; „zu lang“ und „Ruhe zu kurz“ nennen keine aufgelöste Einheit und
+  brauchen das Modul Einheiten, als Quelle heißen sie „Dienstzeiten“. Eine Rückmeldung, die ohne
+  neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
   Abschnitt im Lagezustand „angespannt“ steht nicht darin. Ist eine Quelle nicht abrufbar,
-  steht „Stand unvollständig“ mit ihrem Namen, nie „Nichts brennt“; ein gesperrtes Modul fehlt
-  ohne Hinweis.
+  steht „Stand unvollständig“ mit ihrem Namen, nie „Nichts brennt“. Ein Modul, das die Person
+  nicht sehen darf, zählt nicht als unvollständig; am Ende der Zeile steht dann gedämpft „ohne“
+  mit seinem Namen, etwa „ohne Meldungen“ neben „Nichts brennt“. Am Lagemonitor steht das nicht, dort
+  sind Quellen bewusst ausgeblendet.
 - **Warnstufe** ist die höchste Stufe aller Gefahrengebiete; sie steht wie im Lagebild im
   Seitenkopf, nur ab „mittel“, und daneben, falls es welche gibt, wie viele Gebiete
   „unbestätigt“ sind (Kapitel [Gefahren](gefahren.md)). Ist ein Pegel festgelegt, steht dort auch sein

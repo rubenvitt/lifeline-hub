@@ -1,6 +1,6 @@
-import dayjs from 'dayjs';
 import type { FormInstance } from 'antd';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Stand der Übernahme je Abschnitt (LLH-1357, Spec `lagevortrag-uebernahme`): wann der Text eines
@@ -23,9 +23,9 @@ export function standFeld(schluessel: string): [typeof UEBERNOMMEN_FIELD, string
   return [UEBERNOMMEN_FIELD, schluessel];
 }
 
-/** Jetzt im Wire-Format (UTC ohne Zonenkennung), wie jede Zeit an den Server. */
+/** Jetzt im Wire-Format (UTC ohne Zonenkennung), wie jede Zeit an den Server; nach der Serveruhr (LFH-1031). */
 export function standJetzt(): string {
-  return alsBackendZeit(dayjs());
+  return alsBackendZeit(serverJetzt());
 }
 
 /**

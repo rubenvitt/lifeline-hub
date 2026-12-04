@@ -9,7 +9,7 @@
  * Wächter wüchse der Wildwuchs nach jeder Bereinigung neu.
  *
  * ── Was er prüft ────────────────────────────────────────────────────────────────
- * Produktivcode außerhalb von `anzeige/` ruft kein `.format('…')` mit einem Zeit-Token (`HH`,
+ * Produktivcode außerhalb des Kerns ruft kein `.format('…')` mit einem Zeit-Token (`HH`,
  * `mm`, `DD`, `YYYY`) im Literal, und kein `formatiere(…, '…')` mit einem solchen Literal unter
  * den Argumenten (LLH-1437): ein Helfer dieses Namens reicht ein Format an `dayjs` durch und
  * liefe sonst am Kern vorbei, immer taktisch. Die Koordinaten-`formatiere(lat, lon, 'mgrs')`
@@ -17,6 +17,9 @@
  * - Maschinenformate in ISO-Reihenfolge — das Literal beginnt mit `YYYY-MM-DD` (Wire, Tages-
  *   schlüssel, Dateinamen). Sie sieht kein Mensch als Zeitangabe.
  * - {@link AUSNAHMEN}: begründete Einzelfälle.
+ * Seit LLH-2278 gilt das auch für die übrigen Bausteine in `anzeige/`: Zeitfelder und die
+ * Zeitraum-Beschriftung schrieben dort lange fest taktisch (`'HHmm'`, `'DDHHmm'`), neben einer
+ * anders gewählten Darstellung.
  * Die Schuldmenge {@link OFFEN} (Bestand vom 22.10.2026) ist seit LLH-1061 leer; jede neue Stelle
  * macht den Test rot.
  *
@@ -35,8 +38,8 @@ const dateien = import.meta.glob('/src/**/*.{ts,tsx}', {
   eager: true,
 }) as Record<string, string>;
 
-/** Der Kern und seine Bausteine; dort darf formatiert werden. Tests und Test-Helfer ebenso. */
-const FREI = /^\/src\/(?:anzeige|test)\//;
+/** Der Kern; nur dort darf formatiert werden (LLH-2278). Tests und Test-Helfer ebenso. */
+const FREI = /^\/src\/(?:anzeige\/zeitDarstellung\.ts$|test\/)/;
 
 const produktiv = Object.entries(dateien).filter(
   ([pfad]) => !/\.test\.tsx?$/.test(pfad) && !FREI.test(pfad),
@@ -57,7 +60,10 @@ const ZEIT_TOKEN = /HH|mm|DD|YYYY/;
 const MASCHINENFORMAT = /^YYYY-MM-DD/;
 
 /** Begründete Ausnahmen, Pfad relativ zu `frontend/src/` → Grund. */
-const AUSNAHMEN: Record<string, string> = {};
+const AUSNAHMEN: Record<string, string> = {
+  'anzeige/ZeitKalender.tsx':
+    'Monatskopf des Kalenderblatts („Dezember 2026“, `MMMM YYYY`): eine Überschrift, kein Zeitpunkt',
+};
 
 /**
  * Schuldmenge: Datei → Anzahl der Stellen. Der Bestand vom 22.10.2026 ist mit LLH-1061 abgebaut;
@@ -87,8 +93,8 @@ function funde(quellen: [string, string][] = produktiv): Record<string, number> 
   return ergebnis;
 }
 
-describe('Zeit für Menschen nur über den Kern in anzeige/ (LLH-1053)', () => {
-  it('kein `.format(…)` oder `formatiere(…)` mit Zeit-Token außerhalb von anzeige/ — die Schuldmenge ist leer (LLH-1061, LLH-1437)', () => {
+describe('Zeit für Menschen nur über den Kern anzeige/zeitDarstellung.ts (LLH-1053, LLH-2278)', () => {
+  it('kein `.format(…)` oder `formatiere(…)` mit Zeit-Token außerhalb des Kerns — die Schuldmenge ist leer (LLH-1061, LLH-1437, LLH-2278)', () => {
     expect(OFFEN).toEqual({});
     expect(funde()).toEqual(OFFEN);
   });
@@ -116,6 +122,12 @@ describe('Zeit für Menschen nur über den Kern in anzeige/ (LLH-1053)', () => {
     ]);
     expect(mitNeuem['pages/NeueSeite.tsx']).toBe(1);
     expect(mitNeuem).not.toEqual(OFFEN);
+    // Auch ein Baustein in anzeige/ neben dem Kern zählt (LLH-2278).
+    const imBaustein = funde([
+      ...produktiv,
+      ['/src/anzeige/NeuesFeld.tsx', "export const x = d.format('HHmm');"],
+    ]);
+    expect(imBaustein['anzeige/NeuesFeld.tsx']).toBe(1);
   });
 
   it('das Muster greift auch an `formatiere(…)` (LLH-1437)', () => {

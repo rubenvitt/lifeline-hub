@@ -1,11 +1,12 @@
 import { Alert, Input } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { cloneElement, type ReactElement } from 'react';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { EinsatzOrtsfeld } from '../anzeige/EinsatzOrtsfeld';
 import { Ortsfeld } from '../anzeige/Ortsfeld';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import { uhrzeit, zeitKurz } from '../anzeige/zeitDarstellung';
+import { serverJetztMs } from '../offline/serveruhr';
 
 /** Storno-Stand eines Datensatzes, wie ihn Detail oder Stand-Abfrage liefern (`StornoStand`). */
 export interface StornoStandAnzeige {
@@ -22,7 +23,7 @@ export interface StornoStandAnzeige {
 export function stornoText(
   stand: StornoStandAnzeige,
   konv: AnzeigeKonventionen,
-  jetzt: Dayjs | number = Date.now(),
+  jetzt: Dayjs | number = serverJetztMs(),
 ): string | null {
   if (!stand.storniert_at) return null;
   const kurz = zeitKurz(stand.storniert_at, konv, jetzt);
@@ -46,7 +47,7 @@ interface StornoBannerProps {
  */
 export function StornoBanner({ stand }: StornoBannerProps) {
   const { konventionen } = useAnzeigeKonventionen();
-  const text = stand ? stornoText(stand, konventionen, dayjs()) : null;
+  const text = stand ? stornoText(stand, konventionen) : null;
   if (text === null) return null;
   return (
     <div data-lfh="storno-banner">

@@ -1,7 +1,8 @@
 import type { Dayjs } from 'dayjs';
-import { inZone } from './format';
+import type { Zeitdarstellung } from '../api/types';
 import { tagesgrenzen } from './uhrzeit';
 import { alsBackendZeit, alsZeitpunkt, heuteInZone } from './zeitEingabe';
+import { zeitKurz } from './zeitDarstellung';
 
 /**
  * Zeitfenster-Schnellwahl einer zeitlich gefilterten Liste (LLH-1080, Spec `etb-filterleiste`,
@@ -39,6 +40,8 @@ export interface Zeitbezug {
   zone: string | null | undefined;
   /** `abgehalten_at` der letzten Lagebesprechung (Wire, UTC), falls bekannt und freigegeben. */
   letzteLb?: string | null;
+  /** Wirksame Zeitdarstellung der Beschriftung (LLH-2278); ohne Angabe die Vorgabe. */
+  darstellung?: Zeitdarstellung | null;
 }
 
 /** Grenzen einer Wahl im Wire-Format, oder `null`, wenn sie nicht gilt (keine Lagebesprechung). */
@@ -60,14 +63,15 @@ export function zeitfensterWahl(
 }
 
 /**
- * „1345“ am selben Tag wie jetzt, sonst „161345“ — taktisch, ohne Sekunden. „Heute“ nach der
- * Serveruhr des Bezugs, nie nach der Geräteuhr: die Beschriftung kippte sonst an einer anderen
- * Mitternacht als die Wahl.
+ * Rolle „kurz“ der wirksamen Darstellung (LLH-2278): „1345“ bzw. „13:45“ am selben Tag wie jetzt,
+ * sonst „161345“ bzw. „16.10. 13:45“, ohne Sekunden. „Heute“ nach der Serveruhr des Bezugs, nie
+ * nach der Geräteuhr: die Beschriftung kippte sonst an einer anderen Mitternacht als die Wahl.
  */
-export function taktisch(wire: string, { jetzt, zone }: Pick<Zeitbezug, 'jetzt' | 'zone'>): string {
-  const d = inZone(wire, { zeitzone: zone });
-  const heute = inZone(alsBackendZeit(jetzt), { zeitzone: zone });
-  return d.isSame(heute, 'day') ? d.format('HHmm') : d.format('DDHHmm');
+export function zeitraumZeit(
+  wire: string,
+  { jetzt, zone, darstellung }: Pick<Zeitbezug, 'jetzt' | 'zone' | 'darstellung'>,
+): string {
+  return zeitKurz(wire, { zeitzone: zone, zeitdarstellung: darstellung }, jetzt);
 }
 
 /**
@@ -83,11 +87,11 @@ export function zeitraumBeschriftung(
   if (von && !bis) {
     const heute = zeitfensterWahl('heute', bezug)?.von;
     if (heute && gleich(von, heute)) return 'Heute';
-    if (bezug.letzteLb && gleich(von, bezug.letzteLb)) return `seit LB ${taktisch(von, bezug)}`;
-    return `seit ${taktisch(von, bezug)}`;
+    if (bezug.letzteLb && gleich(von, bezug.letzteLb)) return `seit LB ${zeitraumZeit(von, bezug)}`;
+    return `seit ${zeitraumZeit(von, bezug)}`;
   }
-  if (!von) return `bis ${taktisch(bis!, bezug)}`;
-  return `${taktisch(von, bezug)}–${taktisch(bis!, bezug)}`;
+  if (!von) return `bis ${zeitraumZeit(bis!, bezug)}`;
+  return `${zeitraumZeit(von, bezug)}–${zeitraumZeit(bis!, bezug)}`;
 }
 
 function gleich(a: string, b: string): boolean {
