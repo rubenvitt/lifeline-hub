@@ -1,11 +1,23 @@
 package dev.rubeen.lifeline.helfer
 
 import android.os.Looper
+import dev.rubeen.lifeline.helfer.dienste.Heimat
+import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
+import dev.rubeen.lifeline.helfer.dienste.geraetename
+import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Anzeige
+import dev.rubeen.lifeline.helferkern.Beitreten
+import dev.rubeen.lifeline.helferkern.Einloesung
+import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.Grund
+import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.Phase
+import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.helferkern.Ruhegrund
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.kern.ServerAdresse
+import java.time.Duration
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -18,16 +30,32 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Das Modell führt aus, was die `Anmeldung` im Kern entscheidet (Spec „Ablauf“): Scan → Anmelden
- * → Wartet. Ohne Dienste fragt es kein Netz und ortet nicht.
+ * Das Modell führt aus, was die `Anmeldung` im Kern entscheidet (Spec „Ablauf“, Spec Helfer-App
+ * eigenes Handy): Einrichten → Zuhause, Scan → Anmelden → Wartet, „Ich bin dabei“, „Ich bin raus“.
+ * Ohne Dienste fragt es kein Netz und ortet nicht; mit [Probedienste] steht der Server als Tabelle.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class HelferModellTest {
     private val modell = HelferModell(dienste = null)
     private val link = "https://elw.local:8443/helfer#ab12cd34"
+    private val heimatServer = ServerAdresse.parse("https://hub.musterstadt.example/")
+    private val orgQr = "https://hub.musterstadt.example/helfer-org#org12345"
 
     private fun warte() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun mit(dienste: Probedienste) = HelferModell(dienste, io = Dispatchers.Unconfined)
+
+    private fun freigeschaltet(nutzung: Nutzung = Nutzung.EIGEN) =
+        Heimat(heimatServer, nutzung, "llh_hg_geheim", Freischaltung.FREIGESCHALTET)
+
+    // Einsatz-QR ohne Dienste
+
+    @Test
+    fun `ohne Heimat beginnt die App mit dem Willkommen`() {
+        assertEquals(Phase.Einrichten, modell.phase)
+        assertEquals(Phase.Einrichten, mit(Probedienste()).phase)
+    }
 
     @Test
     fun `ein Scan fuehrt zum Anmelden mit Server, Code und Zielliste`() {
@@ -43,9 +71,9 @@ class HelferModellTest {
     }
 
     @Test
-    fun `ein fremder QR-Code bleibt auf dem Start mit Hinweis`() {
+    fun `ein fremder QR-Code bleibt mit Hinweis stehen`() {
         assertFalse(modell.gescannt("https://example.org/koppeln#X"))
-        assertEquals(Phase.Start, modell.phase)
+        assertEquals(Phase.Einrichten, modell.phase)
         assertEquals(Anzeige.KEINE_EINLADUNG, modell.meldung)
     }
 
@@ -60,13 +88,14 @@ class HelferModellTest {
         modell.gescannt(link)
         warte()
         assertFalse(modell.kannAnmelden)
-        modell.anzeigename = "Max M."
+        modell.eingabeName = "Max M."
         assertFalse("ohne Ziel", modell.kannAnmelden)
         modell.gewaehltesZiel = Beispiel.zielliste.targets.first()
         assertTrue(modell.kannAnmelden)
         modell.anmelden()
         warte()
         assertEquals(Phase.Unbestaetigt, modell.phase)
+        assertEquals("Max M.", modell.angemeldetAls)
     }
 
     @Test
@@ -78,18 +107,18 @@ class HelferModellTest {
     }
 
     @Test
-    fun `Abbrechen vor dem Einloesen fuehrt zurueck zum Start`() {
+    fun `Abbrechen vor dem Einloesen fuehrt ohne Heimat zurueck zum Willkommen`() {
         modell.gescannt(link)
-        modell.abmelden()
+        modell.abbrechen()
         warte()
-        assertEquals(Phase.Start, modell.phase)
+        assertEquals(Phase.Einrichten, modell.phase)
         assertNull(modell.einladung)
     }
 
     @Test
     fun `ein neuer Scan waehrend einer Anmeldung fragt erst`() {
         modell.gescannt(link)
-        modell.anzeigename = "Max M."
+        modell.eingabeName = "Max M."
         modell.gewaehltesZiel = Beispiel.zielliste.targets.first()
         modell.anmelden()
         warte()
@@ -103,11 +132,24 @@ class HelferModellTest {
     }
 
     @Test
-    fun `der Testzustand beendet zeigt den Grund und Neu anmelden fuehrt zum Start`() {
-        val beendet = HelferModell.start(dev.rubeen.lifeline.helferkern.Testzustand.BEENDET) { error("keine Dienste im Test") }
+    fun `Mich orten lassen nur mit Erlaubnis, auch als Person nur mit Ortung`() {
+        modell.gescannt(link)
+        warte()
+        modell.setzePersonOrten(true)
+        assertFalse("ohne Mich orten lassen", modell.personOrten)
+        modell.setzeOrtenLassen(true)
+        modell.setzePersonOrten(true)
+        assertTrue(modell.personOrten)
+        modell.setzeOrtenLassen(false)
+        assertFalse("fällt mit Mich orten lassen", modell.personOrten)
+    }
+
+    @Test
+    fun `der Testzustand beendet zeigt den Grund und Weiter fuehrt nach Zuhause`() {
+        val beendet = HelferModell.start(Testzustand.BEENDET) { error("keine Dienste im Test") }
         assertEquals(Phase.Beendet(Grund.EINSATZ_BEENDET), beendet.phase)
-        beendet.neuAnmelden()
-        assertEquals(Phase.Start, beendet.phase)
+        beendet.weiter()
+        assertEquals(Phase.Zuhause, beendet.phase)
     }
 
     @Test
@@ -117,5 +159,344 @@ class HelferModellTest {
         assertTrue("die Kopplung bleibt", ruht.phase.gekoppelt)
         assertFalse(ruht.phase.ortet)
         assertFalse(ruht.ortungLaeuft)
+    }
+
+    // Einrichten mit Diensten
+
+    @Test
+    fun `Org-QR beantragt mit Profilname und Geraetename, der Schluessel liegt nur in der Heimat`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertTrue(m.heimatGescannt(orgQr))
+        warte()
+        val anfrage = dienste.anfragen("beantragen").single()
+        assertEquals(Antrag("ORG12345", "Max Mustermann", "Pixel 9", shared = false), anfrage.body)
+        assertNull("der Antrag geht ohne Schlüssel", anfrage.schluessel)
+        assertEquals(heimatServer, anfrage.server)
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals("llh_hg_neu", dienste.heimat?.schluessel)
+        assertEquals(Freischaltung.BEANTRAGT, m.freischaltung)
+        assertNotNull(dienste.heimat?.beantragtAm)
+    }
+
+    @Test
+    fun `Org-QR ohne Profil zeigt erst das Profil und beantragt mit Speichern`() {
+        val dienste = Probedienste()
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        m.heimatGescannt(orgQr)
+        warte()
+        assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), m.phase)
+        assertTrue(dienste.anfragen("beantragen").isEmpty())
+        assertFalse("ungültiger Name", m.profilSpeichern(Profil(" ")))
+        assertNotNull(m.meldung)
+        assertTrue(m.profilSpeichern(Profil(" Erika Muster ", listOf("Sanitätshelfer/in"), "0151 1")))
+        warte()
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals(Profil("Erika Muster", listOf("Sanitätshelfer/in"), "0151 1"), dienste.profil)
+        assertEquals("Erika Muster", (dienste.anfragen("beantragen").single().body as Antrag).name)
+        assertEquals(Freischaltung.BEANTRAGT, m.freischaltung)
+    }
+
+    @Test
+    fun `ein geteiltes Geraet beantragt mit dem Geraetenamen und ohne Profil`() {
+        val dienste = Probedienste(profil = Profil("Alt"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.GETEILT)
+        assertNull("geteilt löscht das Profil", dienste.profil)
+        m.heimatGescannt(orgQr)
+        warte()
+        assertEquals(Antrag("ORG12345", "Pixel 9", "Pixel 9", shared = true), dienste.anfragen("beantragen").single().body)
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals(Nutzung.GETEILT, dienste.heimat?.nutzung)
+    }
+
+    @Test
+    fun `ein abgewiesener Code bleibt auf der Heimat mit der Meldung des Servers`() {
+        val dienste = Probedienste(profil = Profil("Max"))
+        dienste.antworten["beantragen"] = Rueckmeldung(401, """{"error":"Code ungültig"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        m.heimatGescannt(orgQr)
+        warte()
+        assertTrue(m.phase is Phase.HeimatWaehlen)
+        assertNull(dienste.heimat)
+        assertNotNull(m.meldung)
+    }
+
+    @Test
+    fun `Adresse eingeben speichert die Heimat ohne Freischaltung`() {
+        val dienste = Probedienste(profil = Profil("Max"))
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertFalse(m.adresseEingegeben("http://hub.example"))
+        assertEquals(Anzeige.EINGABE_UNGUELTIG, m.meldung)
+        assertTrue(m.adresseEingegeben("hub.musterstadt.example"))
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals(heimatServer, dienste.heimat?.server)
+        assertNull(dienste.heimat?.schluessel)
+        assertEquals(Freischaltung.KEINE, m.freischaltung)
+        assertTrue(dienste.protokoll.isEmpty())
+    }
+
+    @Test
+    fun `ein Einsatz-QR auf der Heimat fuehrt zum Anmelden, ohne Heimat zu speichern`() {
+        val dienste = Probedienste()
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertTrue(m.heimatGescannt(link))
+        assertTrue(m.phase is Phase.Anmelden)
+        assertNull(dienste.heimat)
+    }
+
+    @Test
+    fun `der alte Anzeigename wird einmal zum Profilnamen und dann geloescht`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), anzeigename = " Max M., San-Trupp 2 ")
+        val m = mit(dienste)
+        assertEquals(Profil("Max M., San-Trupp 2"), dienste.profil)
+        assertEquals("Max M., San-Trupp 2", m.profil?.name)
+        assertEquals("", dienste.anzeigename)
+        // Ein vorhandenes Profil bleibt.
+        val zweite = Probedienste(profil = Profil("Erika"), anzeigename = "Max")
+        mit(zweite)
+        assertEquals(Profil("Erika"), zweite.profil)
+        assertEquals("", zweite.anzeigename)
+    }
+
+    // Zuhause
+
+    @Test
+    fun `freigeschaltet laedt Katalog und Liste, ein Netzfehler laesst die Liste mit Stand`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, """[{"id":1,"label":"Sanitätshelfer/in"}]""")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(1, m.katalog?.size)
+        assertEquals(listOf(7L), m.einsaetze?.map { it.id })
+        val stand = m.listeStand
+        assertNotNull(stand)
+        assertEquals("llh_hg_geheim", dienste.anfragen("einsaetze").single().schluessel)
+
+        dienste.antworten["einsaetze"] = Rueckmeldung.NETZFEHLER
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(listOf(7L), m.einsaetze?.map { it.id })
+        assertEquals(stand, m.listeStand)
+        assertEquals("der Katalog kommt einmal", 1, dienste.anfragen("katalog").size)
+    }
+
+    @Test
+    fun `401 an der Liste entzieht die Freischaltung und leert die Liste`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        dienste.antworten["einsaetze"] = Rueckmeldung(401, """{"error":"nicht freigeschaltet"}""")
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(Freischaltung.ENTZOGEN, m.freischaltung)
+        assertEquals(Freischaltung.ENTZOGEN, dienste.heimat?.freischaltung)
+        assertEquals(emptyList<Any>(), m.einsaetze)
+        assertEquals("llh_hg_geheim", dienste.heimat?.schluessel)
+    }
+
+    @Test
+    fun `beantragt fragt nur den Stand, bis die Organisation freischaltet`() {
+        val dienste = Probedienste(heimat = freigeschaltet().copy(freischaltung = Freischaltung.BEANTRAGT), profil = Profil("Max"))
+        dienste.antworten["selbst"] = Rueckmeldung(200, """{"state":"pending","org_name":"DRK","shared":false}""")
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        assertTrue(dienste.anfragen("einsaetze").isEmpty())
+        dienste.antworten["selbst"] = Rueckmeldung(200, """{"state":"approved","org_name":"DRK","shared":false}""")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        m.aktualisiereZuhause()
+        warte()
+        assertEquals(Freischaltung.FREIGESCHALTET, m.freischaltung)
+        assertEquals(1, m.einsaetze?.size)
+    }
+
+    @Test
+    fun `die Liste kommt alle 30 s, aber nur im Vordergrund`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        val m = mit(dienste)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idleFor(Duration.ofSeconds(65))
+        assertTrue("im Hintergrund keine Liste", dienste.anfragen("einsaetze").isEmpty())
+        m.szene(aktiv = true)
+        looper.idle()
+        assertEquals(1, dienste.anfragen("einsaetze").size)
+        looper.idleFor(Duration.ofSeconds(31))
+        assertEquals(2, dienste.anfragen("einsaetze").size)
+        m.szene(aktiv = false)
+        looper.idleFor(Duration.ofSeconds(95))
+        assertEquals(2, dienste.anfragen("einsaetze").size)
+    }
+
+    @Test
+    fun `Geraetenutzung geteilt loescht das Profil, zurueck auf eigen oeffnet das Profil`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        val m = mit(dienste)
+        m.nutzungAendern(Nutzung.GETEILT)
+        assertNull(dienste.profil)
+        assertNull(m.profil)
+        assertEquals(Nutzung.GETEILT, dienste.heimat?.nutzung)
+        assertEquals(Phase.Zuhause, m.phase)
+        m.nutzungAendern(Nutzung.EIGEN)
+        assertTrue(m.phase is Phase.ProfilBearbeiten)
+    }
+
+    // Review Focus 3: Einsatz-QR eines anderen Servers
+
+    @Test
+    fun `ein Einsatz-QR eines anderen Servers laesst die Heimat stehen, nach Ich bin raus zeigt Zuhause sie wieder`() {
+        val heimat = freigeschaltet()
+        val dienste = Probedienste(heimat = heimat, profil = Profil("Max Mustermann", listOf("Sanitätshelfer/in")))
+        dienste.antworten["ziele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["einloesen"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        dienste.antworten["raus"] = Rueckmeldung(204, "")
+        val m = mit(dienste)
+        assertEquals(Phase.Zuhause, m.phase)
+        m.gescannt(link)
+        warte()
+        assertEquals("elw.local", m.servername)
+        m.gewaehltesZiel = m.zielliste!!.targets.first()
+        assertTrue("das Profil des Handys geht mit", m.kannAnmelden)
+        m.anmelden()
+        warte()
+        assertEquals(Phase.Unbestaetigt, m.phase)
+        val einloesung = dienste.anfragen("einloesen").single()
+        assertEquals("elw.local", einloesung.server.host)
+        assertNull("kein Geräteschlüssel an einen fremden Server", einloesung.schluessel)
+        assertEquals("Max Mustermann", (einloesung.body as Einloesung).displayName)
+        assertEquals(heimat, dienste.heimat)
+
+        m.raus()
+        warte()
+        assertEquals(1, dienste.anfragen("raus").size)
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals(heimat, dienste.heimat)
+        assertEquals("hub.musterstadt.example", m.servername)
+    }
+
+    // Review Focus 4: geteiltes Gerät
+
+    @Test
+    fun `geteilt ist nach Ich bin raus im Blatt nichts vorbelegt und kein Profil gespeichert`() {
+        val dienste = Probedienste(heimat = freigeschaltet(Nutzung.GETEILT))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        dienste.antworten["heimatZiele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["beitreten"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        dienste.antworten["raus"] = Rueckmeldung(204, "")
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        val einsatz = m.einsaetze!!.first()
+        m.dabei(einsatz)
+        warte()
+        assertEquals(Phase.Dabei(einsatz.id), m.phase)
+        assertFalse(m.zeigtProfil)
+        m.eingabeName = "Erika Muster"
+        m.eingabeQualifikationen = listOf("Betreuungshelfer/in")
+        m.eingabeTelefon = "0151 2"
+        assertTrue("ohne Ortung ist kein Ziel nötig", m.kannBeitreten)
+        m.beitreten()
+        warte()
+        assertEquals(Phase.Unbestaetigt, m.phase)
+        val anfrage = dienste.anfragen("beitreten").single()
+        assertEquals("llh_hg_geheim", anfrage.schluessel)
+        val body = anfrage.body as Beitreten
+        assertEquals("Erika Muster", body.profile.name)
+        assertNull(dienste.profil)
+
+        m.raus()
+        warte()
+        assertEquals(Phase.Zuhause, m.phase)
+        m.dabei(einsatz)
+        warte()
+        assertEquals("", m.eingabeName)
+        assertEquals(emptyList<String>(), m.eingabeQualifikationen)
+        assertEquals("", m.eingabeTelefon)
+        assertNull(m.gewaehltesZiel)
+        assertNull(dienste.profil)
+    }
+
+    @Test
+    fun `im Blatt braucht Mich orten lassen ein Ziel`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        dienste.antworten["heimatZiele"] = Rueckmeldung(200, ZIELE)
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        m.dabei(m.einsaetze!!.first())
+        warte()
+        assertTrue(m.kannBeitreten)
+        m.setzeOrtenLassen(true)
+        assertFalse(m.kannBeitreten)
+        m.gewaehltesZiel = m.zielliste!!.targets.first()
+        assertTrue(m.kannBeitreten)
+        m.zurueck()
+        assertEquals(Phase.Zuhause, m.phase)
+    }
+
+    @Test
+    fun `ohne Ortungswunsch startet der Dienst nur zum Empfang`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        dienste.antworten["heimatZiele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["beitreten"] = Rueckmeldung(201, zustand("aktiv", ortungGewuenscht = false))
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        m.dabei(m.einsaetze!!.first())
+        warte()
+        m.beitreten()
+        warte()
+        assertEquals(Phase.Aktiv, m.phase)
+        assertFalse(m.ortet)
+        val vorgabe = dienste.vorgaben.last()
+        assertFalse(vorgabe.orten)
+        assertTrue(vorgabe.empfangen)
+        assertFalse((dienste.anfragen("beitreten").single().body as Beitreten).track)
+    }
+
+    @Test
+    fun `der Geraetename ist Hersteller und Modell, hoechstens 60 Zeichen`() {
+        assertEquals("Google Pixel 9", geraetename(" Google ", "Pixel 9 "))
+        assertEquals("Android", geraetename("", null))
+        assertEquals(60, geraetename("X".repeat(40), "Y".repeat(40)).length)
+    }
+
+    private companion object {
+        val EINSAETZE = """
+            [{"id":7,"keyword":"ÜBUNG – Starkregen Musterstadt","location":"Musterstadt, Innenstadt",
+              "started_at":"2026-12-04 07:15:00","led_by":"ELW 1","relayed":true,"reachable":true,
+              "relay_supported":true}]
+        """.trimIndent()
+
+        val ZIELE = """
+            {"targets":[{"kind":"unit","id":3,"name":"San-Trupp 2"}],"tracking_allowed":true,
+             "person_tracking_allowed":true}
+        """.trimIndent()
+
+        fun zustand(state: String, ortungGewuenscht: Boolean = true) = """
+            {"state":"$state","incident":{"id":42,"name":"Stadtfest"},"is_tracker":true,
+             "tracking_requested":$ortungGewuenscht,"paused":false,"expires_at":"2026-12-04 22:00:00",
+             "server_time":"2026-12-04 14:00:00"}
+        """.trimIndent()
     }
 }

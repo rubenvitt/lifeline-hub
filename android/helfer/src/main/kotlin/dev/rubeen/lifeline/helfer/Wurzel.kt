@@ -23,53 +23,69 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
-import dev.rubeen.lifeline.helfer.seiten.AuftragSeite
 import dev.rubeen.lifeline.helfer.seiten.AnmeldenSeite
+import dev.rubeen.lifeline.helfer.seiten.AuftragSeite
 import dev.rubeen.lifeline.helfer.seiten.BeendetSeite
+import dev.rubeen.lifeline.helfer.seiten.HeimatSeite
+import dev.rubeen.lifeline.helfer.seiten.ProfilSeite
 import dev.rubeen.lifeline.helfer.seiten.ScannerSeite
-import dev.rubeen.lifeline.helfer.seiten.StartSeite
 import dev.rubeen.lifeline.helfer.seiten.WartetSeite
+import dev.rubeen.lifeline.helfer.seiten.WillkommenSeite
+import dev.rubeen.lifeline.helfer.seiten.ZuhauseSeite
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
 import dev.rubeen.lifeline.helferkern.Phase
 
-/** Grobe Art der Seite, damit ein Wechsel innerhalb einer Seite (aktiv ⇄ pausiert ⇄ ruht) nicht überblendet. */
+/**
+ * Grobe Art der Seite, damit ein Wechsel innerhalb einer Seite (aktiv ⇄ pausiert ⇄ ruht, Zuhause ⇄
+ * Blatt „Ich bin dabei“) nicht überblendet.
+ */
 private fun seitenart(phase: Phase): Int = when (phase) {
-    Phase.Start -> 0
-    is Phase.Anmelden -> 1
-    Phase.Unbestaetigt -> 2
-    Phase.Aktiv, Phase.Pausiert, is Phase.Ruht -> 3
-    is Phase.Beendet -> 4
+    Phase.Einrichten -> 0
+    is Phase.HeimatWaehlen -> 1
+    is Phase.ProfilBearbeiten -> 2
+    Phase.Zuhause, is Phase.Dabei -> 3
+    is Phase.Anmelden -> 4
+    Phase.Unbestaetigt -> 5
+    Phase.Aktiv, Phase.Pausiert, is Phase.Ruht -> 6
+    is Phase.Beendet -> 7
 }
 
 /**
  * Wählt die Seite nach der Phase der `Anmeldung` im Kern; Wechsel sind sanft animiert. Fragt vor dem
- * Anmelden und vor dem Start der Ortung nach dem Standort (fein oder grob, nur im Vordergrund) und
- * nach Benachrichtigungen; nie nach dem Standort im Hintergrund (ADR-0101).
+ * Anmelden und vor dem Start der Ortung nach Benachrichtigungen und, nur mit „Mich orten lassen“,
+ * nach dem Standort (fein oder grob, nur im Vordergrund); nie nach dem Standort im Hintergrund
+ * (ADR-0101).
  */
 @Composable
 fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
     var scannt by rememberSaveable { mutableStateOf(false) }
     // Was nach der Antwort auf die Rechte-Abfrage geschieht (Anmelden oder Ortung starten).
     var danach by rememberSaveable { mutableStateOf<String?>(null) }
-    val rechte = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        when (danach) {
+    val ausfuehren: (String?) -> Unit = { schritt ->
+        when (schritt) {
             NACH_ANMELDEN -> modell.anmelden()
+            NACH_BEITRETEN -> modell.beitreten()
             NACH_FORTSETZEN -> modell.fortsetzen()
             NACH_STARTEN -> modell.starteOrtung()
         }
+    }
+    val rechte = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        ausfuehren(danach)
         danach = null
     }
     val mitRechten: (String) -> Unit = { schritt ->
-        if (!modell.isEcht) {
-            when (schritt) {
-                NACH_ANMELDEN -> modell.anmelden()
-                NACH_FORTSETZEN -> modell.fortsetzen()
-                NACH_STARTEN -> modell.starteOrtung()
-            }
+        // Den Standort braucht nur, wer sich orten lässt (vor dem Anmelden: das Häkchen).
+        val orten = when (schritt) {
+            NACH_ANMELDEN, NACH_BEITRETEN -> modell.ortenLassen
+            else -> modell.ortet
+        }
+        val noetig = noetigeRechte(orten)
+        if (!modell.isEcht || noetig.isEmpty()) {
+            ausfuehren(schritt)
         } else {
             danach = schritt
-            rechte.launch(RECHTE)
+            rechte.launch(noetig)
         }
     }
 
@@ -105,7 +121,14 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
             label = "seite",
         ) { phase ->
             when (phase) {
-                Phase.Start -> StartSeite(modell, onScannen = { scannt = true })
+                Phase.Einrichten -> WillkommenSeite(modell)
+                is Phase.HeimatWaehlen -> HeimatSeite(modell)
+                is Phase.ProfilBearbeiten -> ProfilSeite(modell)
+                Phase.Zuhause, is Phase.Dabei -> ZuhauseSeite(
+                    modell,
+                    onScannen = { scannt = true },
+                    onBeitreten = { mitRechten(NACH_BEITRETEN) },
+                )
                 is Phase.Anmelden -> AnmeldenSeite(modell, onAnmelden = { mitRechten(NACH_ANMELDEN) })
                 Phase.Unbestaetigt -> WartetSeite(modell, onOrtungStarten = { mitRechten(NACH_STARTEN) }, onEinstellungen = onEinstellungen)
                 Phase.Aktiv, Phase.Pausiert, is Phase.Ruht -> {
@@ -146,12 +169,18 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
 }
 
 private const val NACH_ANMELDEN = "anmelden"
+private const val NACH_BEITRETEN = "beitreten"
 private const val NACH_FORTSETZEN = "fortsetzen"
 private const val NACH_STARTEN = "starten"
 
-/** Standort fein oder grob (die Person darf „ungefähr“ wählen) und ab Android 13 Benachrichtigungen. */
-private val RECHTE: Array<String> = buildList {
-    add(Manifest.permission.ACCESS_FINE_LOCATION)
-    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+/**
+ * Rechte vor einem Schritt: mit [orten] der Standort fein oder grob (die Person darf „ungefähr“
+ * wählen), ab Android 13 Benachrichtigungen (Aufträge kommen auch ohne Ortung).
+ */
+private fun noetigeRechte(orten: Boolean): Array<String> = buildList {
+    if (orten) {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()

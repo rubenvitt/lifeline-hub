@@ -18,10 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.rubeen.lifeline.helfer.HelferModell
-import dev.rubeen.lifeline.helferkern.empfaengt
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.empfaengt
 
 /**
  * Bildschirm 3 „Wartet“ (Spec „Bildschirme“): Name des Einsatzes, „Die Einsatzleitung bestätigt
@@ -41,8 +41,8 @@ fun WartetSeite(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstellung
         )
         Karte {
             Wertzeile("Ziel", modell.zielname, R.drawable.symbol_ziel)
-            Wertzeile("Name", modell.anzeigename, R.drawable.symbol_person)
-            Wertzeile("Ortung", if (modell.ortungLaeuft) "an" else "aus", R.drawable.symbol_ortung)
+            Wertzeile("Name", modell.angemeldetAls.orEmpty(), R.drawable.symbol_person)
+            Wertzeile("Ortung", if (modell.ortet && modell.ortungLaeuft) "an" else "aus", R.drawable.symbol_ortung)
         }
         OrtungsHinweise(modell, onOrtungStarten, onEinstellungen)
         modell.meldung?.let { Hinweis(it) }
@@ -52,7 +52,7 @@ fun WartetSeite(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstellung
             }
             Nebenknopf(
                 "Abbrechen",
-                onClick = { modell.abmelden() },
+                onClick = { modell.raus() },
                 modifier = Modifier.testTag("abbrechen"),
                 farbe = farbe.alarmText,
                 enabled = !modell.beschaeftigt,
@@ -109,7 +109,7 @@ fun OrtungsHinweise(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstel
             )
             Nebenknopf("Einstellungen öffnen", onClick = onEinstellungen)
         }
-    } else if (modell.isEcht && modell.phase.empfaengt && !modell.phase.ortet && !modell.dienstLaeuft) {
+    } else if (modell.isEcht && modell.phase.empfaengt && !modell.ortet && !modell.dienstLaeuft) {
         // Nach einem Neustart der App läuft auch der Empfang erst wieder, wenn die Kraft ihn startet.
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Hinweis("Die App wurde neu gestartet. Aufträge kommen erst wieder als Mitteilung, wenn du den Empfang startest.")
@@ -121,7 +121,7 @@ fun OrtungsHinweise(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstel
                 symbol = R.drawable.symbol_auftrag,
             )
         }
-    } else if (modell.phase.ortet && !modell.ortungLaeuft) {
+    } else if (modell.ortet && !modell.ortungLaeuft) {
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Hinweis("Die App wurde neu gestartet. Die Ortung läuft erst wieder, wenn du sie startest.")
             Hauptknopf(

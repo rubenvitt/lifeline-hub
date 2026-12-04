@@ -11,8 +11,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -31,12 +33,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +50,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -58,10 +65,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rubeen.lifeline.helfer.R
@@ -117,6 +126,43 @@ fun Seite(modifier: Modifier = Modifier, inhalt: @Composable ColumnScope.() -> U
                     .fillMaxWidth()
                     .padding(horizontal = Abstand.rinne, vertical = Abstand.lg),
                 verticalArrangement = Arrangement.spacedBy(Abstand.lg),
+                content = inhalt,
+            )
+        }
+    }
+}
+
+/**
+ * Seite, deren Inhalt mindestens so hoch ist wie der Bildschirm: `Modifier.weight` verteilt dann
+ * den freien Platz (Knöpfe unten, Sucher füllt die Mitte); bei großer Schrift rollt sie wie [Seite].
+ */
+@Composable
+fun VolleSeite(
+    modifier: Modifier = Modifier,
+    abstand: Dp = Abstand.lg,
+    inhalt: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .raster()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val hoehe = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = INHALT_MAX)
+                    .fillMaxWidth()
+                    .heightIn(min = hoehe)
+                    .padding(horizontal = Abstand.rinne, vertical = Abstand.lg),
+                verticalArrangement = Arrangement.spacedBy(abstand),
                 content = inhalt,
             )
         }
@@ -189,9 +235,9 @@ fun Markenzeichen(groesse: Dp = 40.dp) {
     }
 }
 
-/** Kopf-Schwarz und Linie der Bildmarke: immer dunkel, wie das App-Symbol. */
-private val KOPF_SCHWARZ = Color(LifelineFarbe.rahmenGrund.nacht)
-private val LINIE_HELL = Color(LifelineFarbe.rahmenText.nacht)
+/** Kopf-Schwarz und Linie der Bildmarke: immer dunkel, wie das App-Symbol (auch Grund des Suchers). */
+internal val KOPF_SCHWARZ = Color(LifelineFarbe.rahmenGrund.nacht)
+internal val LINIE_HELL = Color(LifelineFarbe.rahmenText.nacht)
 
 /** Kopf jeder Seite: Markenzeichen, App-Name und optional der Server. */
 @Composable
@@ -448,4 +494,177 @@ fun Schliessknopf(onClick: () -> Unit, beschreibung: String) {
     ) {
         Icon(painterResource(R.drawable.symbol_schliessen), contentDescription = beschreibung, tint = Color.White)
     }
+}
+
+/**
+ * Eckiger Symbolknopf (44 dp, feine Linie) für Zurück, Schließen und Menü; [beschreibung] ist der
+ * Name für TalkBack.
+ */
+@Composable
+fun Eckknopf(@DrawableRes symbol: Int, beschreibung: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(48.dp)
+            .background(farbe.flaeche, eckig)
+            .border(1.dp, farbe.linieStark, eckig),
+    ) {
+        Icon(painterResource(symbol), contentDescription = beschreibung, tint = farbe.text, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Überschrift einer Seite in der schmalen Display-Schrift. */
+@Composable
+fun Seitentitel(text: String, modifier: Modifier = Modifier, stil: TextStyle = Stil.titel) {
+    Text(text, modifier = modifier.semantics { heading() }, style = stil, color = farbe.text)
+}
+
+/** Profil zum Lesen: Name, Qualifikationen, Telefon (Zuhause, „Ich bin dabei“, Anmelden). */
+@Composable
+fun ProfilKarte(profil: dev.rubeen.lifeline.helferkern.Profil, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(farbe.flaeche, eckig)
+            .border(1.dp, farbe.linie, eckig)
+            .padding(horizontal = Abstand.md, vertical = Abstand.sm + 4.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("profil-karte"),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(profil.name, style = Stil.kartentitel, color = farbe.text)
+        if (profil.qualifikationen.isNotEmpty()) {
+            Text(profil.qualifikationen.joinToString(" · "), style = Stil.klein, color = farbe.text2)
+        }
+        profil.telefon?.let { Text(it, style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily), color = farbe.text2) }
+    }
+}
+
+/** Ein Feld, das eine Auswahl öffnet (Ziel, Qualifikationen): Wert links, Winkel rechts. */
+@Composable
+fun Auswahlfeld(titel: String, wert: String, onClick: () -> Unit, kennung: String, enabled: Boolean = true, leer: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
+        Augenbraue(titel)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Abstand.steuer + 8.dp)
+                .background(farbe.flaeche, eckig)
+                .border(1.dp, farbe.linieStark, eckig)
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = titel, onClick = onClick)
+                .padding(horizontal = Abstand.sm + 2.dp)
+                .testTag(kennung),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                wert,
+                modifier = Modifier.weight(1f).padding(vertical = Abstand.xs),
+                style = Stil.text,
+                color = if (leer || !enabled) farbe.gedaempft else farbe.text,
+            )
+            Icon(painterResource(R.drawable.symbol_weiter_klein), contentDescription = null, tint = farbe.gedaempft, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** Zeile mit Häkchen (Mehrfachwahl, Ortung); die ganze Zeile schaltet. */
+@Composable
+fun Haekchenzeile(
+    text: String,
+    an: Boolean,
+    onAendern: (Boolean) -> Unit,
+    kennung: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val f = farbe
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = Abstand.steuer + 4.dp)
+            .toggleable(value = an, enabled = enabled, role = Role.Checkbox, onValueChange = onAendern)
+            .padding(horizontal = Abstand.md)
+            .testTag(kennung),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Abstand.sm + 2.dp),
+    ) {
+        Checkbox(
+            checked = an,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = CheckboxDefaults.colors(
+                checkedColor = f.bedien,
+                uncheckedColor = f.linieStark,
+                checkmarkColor = f.aufBedien,
+                disabledUncheckedColor = f.linie,
+                disabledCheckedColor = f.bedien.copy(alpha = 0.45f),
+            ),
+        )
+        Text(text, style = Stil.text, color = if (enabled) f.text else f.gedaempft)
+    }
+}
+
+/** Fläche mit feiner Linie, die Zeilen mit Trennlinien trägt (Häkchen, Qualifikationen). */
+@Composable
+fun Liste(modifier: Modifier = Modifier, inhalt: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(farbe.flaeche, eckig)
+            .border(1.dp, farbe.linieStark, eckig),
+        content = inhalt,
+    )
+}
+
+/** Text-Verweis in Bedienblau (Rot ist Marke, nicht Bedienung), mindestens 48 dp hoch. */
+@Composable
+fun Verweis(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, farbe: Color = thema.bedienText, unterstrichen: Boolean = false) {
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), shape = eckig) {
+        Text(
+            text,
+            style = if (unterstrichen) Stil.text.copy(textDecoration = TextDecoration.Underline) else Stil.kartentitel,
+            color = farbe,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Dialog mit Eingaben (Adresse, Code, Gerätenutzung): Titel, Satz, [inhalt], darunter
+ * [bestaetigen] und „Abbrechen“. Eckig auf der Fläche, Knöpfe in Bedienblau.
+ */
+@Composable
+fun Formulardialog(
+    titel: String,
+    onAbbrechen: () -> Unit,
+    bestaetigen: String?,
+    onBestaetigen: () -> Unit,
+    text: String? = null,
+    enabled: Boolean = true,
+    inhalt: @Composable ColumnScope.() -> Unit = {},
+) {
+    AlertDialog(
+        onDismissRequest = onAbbrechen,
+        shape = eckig,
+        containerColor = farbe.flaeche,
+        title = { Text(titel, style = Stil.titel.copy(fontSize = Stil.kartentitel.fontSize * 1.35f, lineHeight = Stil.kartentitel.lineHeight * 1.3f), color = farbe.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Abstand.md)) {
+                if (text != null) Text(text, style = Stil.text, color = farbe.text2)
+                inhalt()
+            }
+        },
+        confirmButton = {
+            if (bestaetigen != null) {
+                TextButton(onClick = onBestaetigen, enabled = enabled, modifier = Modifier.testTag("dialog-ok")) {
+                    Text(bestaetigen, style = Stil.kartentitel, color = if (enabled) farbe.bedienText else farbe.gedaempft)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onAbbrechen, modifier = Modifier.testTag("dialog-abbrechen")) {
+                Text("Abbrechen", style = Stil.kartentitel, color = farbe.text2)
+            }
+        },
+    )
 }

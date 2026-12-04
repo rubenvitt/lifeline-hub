@@ -1,0 +1,134 @@
+package dev.rubeen.lifeline.helfer
+
+import dev.rubeen.lifeline.helfer.dienste.Dienste
+import dev.rubeen.lifeline.helfer.dienste.Dienstvorgabe
+import dev.rubeen.lifeline.helfer.dienste.Heimat
+import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
+import dev.rubeen.lifeline.helfer.dienste.Sitzung
+import dev.rubeen.lifeline.helfer.dienste.Verbindung
+import dev.rubeen.lifeline.helferkern.Antrag
+import dev.rubeen.lifeline.helferkern.Beitreten
+import dev.rubeen.lifeline.helferkern.Einloesung
+import dev.rubeen.lifeline.helferkern.HelperTask
+import dev.rubeen.lifeline.helferkern.Profil
+import dev.rubeen.lifeline.helferkern.ZielEingabe
+import dev.rubeen.lifeline.kern.ServerAdresse
+
+/**
+ * Doppel der Dienste für die Modell-Tests: Ablage im Speicher, Server als Tabelle von Antworten je
+ * Route, jede Anfrage im [protokoll] (mit Server und Schlüssel). Kein Netz, keine Ortung.
+ */
+class Probedienste(
+    var heimat: Heimat? = null,
+    var profil: Profil? = null,
+    var sitzung: Sitzung? = null,
+    override var anzeigename: String = "",
+    override val geraetename: String = "Pixel 9",
+) : Dienste {
+    /** Eine Anfrage: Route, Server, Geräteschlüssel und Body. */
+    data class Anfrage(val route: String, val server: ServerAdresse, val schluessel: String?, val body: Any? = null)
+
+    val protokoll = mutableListOf<Anfrage>()
+    val vorgaben = mutableListOf<Dienstvorgabe>()
+    var gestoppt = 0
+
+    /** Antwort je Route (`beantragen`, `selbst`, `katalog`, `einsaetze`, `heimatZiele`, `beitreten`, …). */
+    val antworten = mutableMapOf<String, Rueckmeldung>()
+
+    /** Sitzung, die `einloesen` und `beitreten` mit 201 setzen. */
+    var neuesCookie: String? = "lifeline_sid=probe"
+
+    fun anfragen(route: String) = protokoll.filter { it.route == route }
+
+    override fun verbindung(server: ServerAdresse, cookie: String?, schluessel: String?): Verbindung =
+        Probeverbindung(server, cookie, schluessel)
+
+    override fun lesen(): Sitzung? = sitzung
+
+    override fun speichern(sitzung: Sitzung) {
+        this.sitzung = sitzung
+    }
+
+    override fun loeschen() {
+        sitzung = null
+    }
+
+    override fun leseHeimat(): Heimat? = heimat
+
+    override fun speichereHeimat(heimat: Heimat) {
+        this.heimat = heimat
+    }
+
+    override fun leseProfil(): Profil? = profil
+
+    override fun speichereProfil(profil: Profil?) {
+        this.profil = profil
+    }
+
+    override val isOrtungErlaubt: Boolean = true
+    override val isMitteilungErlaubt: Boolean = true
+
+    override fun starteDienst(vorgabe: Dienstvorgabe): Boolean {
+        vorgaben += vorgabe
+        return true
+    }
+
+    override fun stoppeDienst() {
+        gestoppt += 1
+    }
+
+    override fun uebernimmAuftraege(liste: List<HelperTask>) = Unit
+
+    override fun ersetzeAuftrag(auftrag: HelperTask) = Unit
+
+    override fun entferneMitteilung(auftragId: Long) = Unit
+
+    private inner class Probeverbindung(
+        override val server: ServerAdresse,
+        override var cookie: String?,
+        private val schluessel: String?,
+    ) : Verbindung {
+        private fun antwort(route: String, body: Any? = null): Rueckmeldung {
+            protokoll += Anfrage(route, server, schluessel, body)
+            return antworten[route] ?: Rueckmeldung.NETZFEHLER
+        }
+
+        override fun ziele(code: String) = antwort("ziele", code)
+
+        override fun einloesen(einloesung: Einloesung) = antwort("einloesen", einloesung).also {
+            if (it.status == 201) cookie = neuesCookie
+        }
+
+        override fun zustand() = antwort("zustand")
+
+        override fun zielAendern(ziel: ZielEingabe) = antwort("zielAendern", ziel)
+
+        override fun pausiere(pausiert: Boolean) = antwort("pausiere", pausiert)
+
+        override fun abmelden() = antwort("abmelden").also { cookie = null }
+
+        override fun raus() = antwort("raus").also { cookie = null }
+
+        override fun auftraege() = antwort("auftraege")
+
+        override fun annehmen(auftragId: Long, empfaengerId: Long) = antwort("annehmen")
+
+        override fun ablehnen(auftragId: Long, empfaengerId: Long, grund: String?) = antwort("ablehnen")
+
+        override fun erledigt(auftragId: Long, empfaengerId: Long, rueckmeldung: String?) = antwort("erledigt")
+
+        override fun beantragen(antrag: Antrag) = antwort("beantragen", antrag)
+
+        override fun selbst() = antwort("selbst")
+
+        override fun katalog() = antwort("katalog")
+
+        override fun einsaetze() = antwort("einsaetze")
+
+        override fun heimatZiele(einsatzId: Long) = antwort("heimatZiele", einsatzId)
+
+        override fun beitreten(einsatzId: Long, beitreten: Beitreten) = antwort("beitreten", beitreten).also {
+            if (it.status == 201) cookie = neuesCookie
+        }
+    }
+}

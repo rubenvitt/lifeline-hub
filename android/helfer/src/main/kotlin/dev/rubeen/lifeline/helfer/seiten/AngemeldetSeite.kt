@@ -1,10 +1,14 @@
 package dev.rubeen.lifeline.helfer.seiten
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import android.view.HapticFeedbackConstants
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.rubeen.lifeline.helfer.HelferModell
 import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.Verbindungsstand
@@ -34,11 +43,10 @@ import java.time.format.DateTimeFormatter
  * Bildschirm 4 „Angemeldet“ (Spec „Bildschirme“): große Anzeige „Ortung an“ mit Ziel, Alter der
  * letzten Sendung und Verbindungszustand, darunter der Bereich „Aufträge“ (ADR-0111, auch pausiert
  * und in der Ruhe), „Pausieren“/„Fortsetzen“, „Abmelden“. In der Ruhe ([Phase.Ruht]) „Angemeldet –
- * Ortung ruht“ mit dem Grund und nur „Abmelden“.
+ * Ortung ruht“ mit dem Grund und nur „Ich bin raus“.
  */
 @Composable
 fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStarten: () -> Unit, onEinstellungen: () -> Unit) {
-    var abmeldenFragen by rememberSaveable { mutableStateOf(false) }
     val pausiert = modell.phase == Phase.Pausiert
     val ruhegrund = (modell.phase as? Phase.Ruht)?.grund
     val jetzt = modell.jetzt
@@ -70,6 +78,16 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
                 flaeche = farbe.achtungFlaeche,
                 pulsiert = false,
             )
+        } else if (!modell.ortungGewuenscht) {
+            // Ohne „Mich orten lassen“: angemeldet, Aufträge kommen, keine Position (LLH-2394).
+            Zustandsbuehne(
+                augenbraue = modell.einsatzname,
+                zustand = "Angemeldet",
+                erklaerung = "Du bist ohne Ortung angemeldet. Aufträge der Einsatzleitung kommen als Mitteilung.",
+                farbe = farbe.normal,
+                flaeche = farbe.normalFlaeche,
+                pulsiert = false,
+            )
         } else {
             Zustandsbuehne(
                 augenbraue = modell.einsatzname,
@@ -83,13 +101,15 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         Karte {
             Wertzeile("Ziel", modell.zielname, R.drawable.symbol_ziel)
             modell.zustand?.person?.let { Wertzeile("Als Person", it.name, R.drawable.symbol_person) }
-            Wertzeile(
-                "Letzte Sendung",
-                modell.letzteSendung?.let { Anzeige.alter(Duration.between(it, jetzt).seconds) } ?: "noch keine",
-                R.drawable.symbol_uhr,
-                modifier = Modifier.testTag("letzte-sendung"),
-                wertStil = Stil.wert,
-            )
+            if (modell.ortungGewuenscht) {
+                Wertzeile(
+                    "Letzte Sendung",
+                    modell.letzteSendung?.let { Anzeige.alter(Duration.between(it, jetzt).seconds) } ?: "noch keine",
+                    R.drawable.symbol_uhr,
+                    modifier = Modifier.testTag("letzte-sendung"),
+                    wertStil = Stil.wert,
+                )
+            }
             when (modell.verbindungsstand) {
                 Verbindungsstand.UNBEKANNT -> Wertzeile("Verbindung", "wird geprüft", R.drawable.symbol_netz)
                 Verbindungsstand.VERBUNDEN -> Wertzeile("Verbindung", "verbunden", R.drawable.symbol_netz)
@@ -112,8 +132,9 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
         modell.meldung?.let { Hinweis(it) }
         UpdateHinweis(modell, gekoppelt = true)
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
-            // In der Ruhe gibt es nichts zu pausieren; die App prüft selbst.
-            if (ruhegrund == null && pausiert) {
+            // In der Ruhe (die App prüft selbst) und ohne Ortung gibt es nichts zu pausieren.
+            val pausierbar = ruhegrund == null && modell.ortungGewuenscht
+            if (pausierbar && pausiert) {
                 Hauptknopf(
                     "Fortsetzen",
                     onClick = onFortsetzen,
@@ -122,7 +143,7 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
                     symbol = R.drawable.symbol_weiter,
                     beschaeftigt = modell.beschaeftigt,
                 )
-            } else if (ruhegrund == null) {
+            } else if (pausierbar) {
                 Hauptknopf(
                     "Pausieren",
                     onClick = { modell.pausieren() },
@@ -132,23 +153,46 @@ fun AngemeldetSeite(modell: HelferModell, onFortsetzen: () -> Unit, onOrtungStar
                     beschaeftigt = modell.beschaeftigt,
                 )
             }
-            Nebenknopf("Abmelden", onClick = { abmeldenFragen = true }, modifier = Modifier.testTag("abmelden"), farbe = farbe.alarmText)
+            Nebenknopf(
+                Anzeige.ICH_BIN_RAUS,
+                onClick = { modell.rausFragen = true },
+                modifier = Modifier.testTag("raus"),
+                farbe = farbe.alarmText,
+                enabled = !modell.beschaeftigt,
+            )
         }
     }
-    if (abmeldenFragen) {
-        AlertDialog(
-            onDismissRequest = { abmeldenFragen = false },
-            shape = eckig,
-            title = { Text("Abmelden?") },
-            text = { Text("Die Ortung endet. Für eine neue Anmeldung brauchst du wieder den QR-Code.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    abmeldenFragen = false
-                    modell.abmelden()
-                }) { Text("Abmelden", color = farbe.alarmText) }
-            },
-            dismissButton = { TextButton(onClick = { abmeldenFragen = false }) { Text("Weiter orten") } },
-        )
+    if (modell.rausFragen) RausDialog(modell)
+}
+
+/** Rückfrage „Ich bin raus?“ (Seite 6b im Seitenentwurf): „Ich bin raus“ in Alarmrot, „Weiter dabei“. */
+@Composable
+fun RausDialog(modell: HelferModell) {
+    Dialog(onDismissRequest = { modell.rausFragen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = Abstand.rinne + Abstand.sm)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .background(farbe.flaeche, eckig)
+                .border(1.dp, farbe.linieStark, eckig)
+                .padding(Abstand.lg)
+                .semantics { paneTitle = Anzeige.RAUS_FRAGE }
+                .testTag("raus-dialog"),
+            verticalArrangement = Arrangement.spacedBy(Abstand.sm + 6.dp),
+        ) {
+            Seitentitel(Anzeige.RAUS_FRAGE, stil = Stil.titel.copy(fontSize = 26.sp, lineHeight = 30.sp))
+            Text(Anzeige.RAUS_TEXT, style = Stil.text, color = farbe.text2)
+            Column(modifier = Modifier.padding(top = Abstand.xs), verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
+                Hauptknopf(
+                    Anzeige.ICH_BIN_RAUS,
+                    onClick = { modell.raus() },
+                    modifier = Modifier.testTag("raus-ja"),
+                    rolle = Knopfrolle.ALARM,
+                )
+                Nebenknopf(Anzeige.WEITER_DABEI, onClick = { modell.rausFragen = false }, modifier = Modifier.testTag("raus-nein"))
+            }
+        }
     }
 }
 

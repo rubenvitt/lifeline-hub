@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haken: freigeschaltet. Eigene Zeichnung im Raster 24 × 24 nach dem Seitenentwurf (LLH-2394); Farbe setzt die Seite. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="3"
+        android:strokeLineJoin="miter"
+        android:pathData="M3,13L9,19L21,5" />
+</vector>

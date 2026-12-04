@@ -33,7 +33,7 @@ class UmschalterschutzTest {
 
     @Test
     fun `die Hauptactivity schaltet das Bild für Letzte Apps ab`() {
-        val intent = Intent(context, MainActivity::class.java).putExtra(Testzustand.EXTRA, Testzustand.START.wert)
+        val intent = Intent(context, MainActivity::class.java).putExtra(Testzustand.EXTRA, Testzustand.ZUHAUSE.wert)
         ActivityScenario.launch<MainActivity>(intent).use { szenario ->
             szenario.onActivity { activity ->
                 assertEquals(false, bildFuerLetzteApps(activity))

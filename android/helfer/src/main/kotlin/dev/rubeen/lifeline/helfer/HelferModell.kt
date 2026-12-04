@@ -1,5 +1,6 @@
 package dev.rubeen.lifeline.helfer
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,23 +12,35 @@ import dev.rubeen.lifeline.helfer.dienste.Auftragsstand
 import dev.rubeen.lifeline.helfer.dienste.Dienste
 import dev.rubeen.lifeline.helfer.dienste.Dienstvorgabe
 import dev.rubeen.lifeline.helfer.dienste.Entscheidung
+import dev.rubeen.lifeline.helfer.dienste.Heimat
 import dev.rubeen.lifeline.helfer.dienste.Ortungsstand
 import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
-import dev.rubeen.lifeline.helfer.dienste.Serververbindung
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
+import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Aktualisierung
-import dev.rubeen.lifeline.helferkern.Antwort
-import dev.rubeen.lifeline.helferkern.Auftraege
 import dev.rubeen.lifeline.helferkern.Anmeldung
+import dev.rubeen.lifeline.helferkern.Antrag
+import dev.rubeen.lifeline.helferkern.Antwort
 import dev.rubeen.lifeline.helferkern.Anzeige
+import dev.rubeen.lifeline.helferkern.Auftraege
+import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Ereignis
+import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.Grund
+import dev.rubeen.lifeline.helferkern.HeimatAntwort
+import dev.rubeen.lifeline.helferkern.HeimatEinsatz
 import dev.rubeen.lifeline.helferkern.HelferZiel
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.helferkern.HelperTaskRecipient
+import dev.rubeen.lifeline.helferkern.Nutzung
+import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Ortungslage
 import dev.rubeen.lifeline.helferkern.Phase
+import dev.rubeen.lifeline.helferkern.Profil
+import dev.rubeen.lifeline.helferkern.Profilpruefung
+import dev.rubeen.lifeline.helferkern.Profilsendung
+import dev.rubeen.lifeline.helferkern.Qualifikation
 import dev.rubeen.lifeline.helferkern.Rolle
 import dev.rubeen.lifeline.helferkern.Ruhegrund
 import dev.rubeen.lifeline.helferkern.Testzustand
@@ -37,10 +50,12 @@ import dev.rubeen.lifeline.helferkern.ZielOption
 import dev.rubeen.lifeline.helferkern.Zielliste
 import dev.rubeen.lifeline.helferkern.Zustand
 import dev.rubeen.lifeline.helferkern.deuteHelferLink
+import dev.rubeen.lifeline.helferkern.deuteOrgLink
 import dev.rubeen.lifeline.helferkern.empfaengt
 import dev.rubeen.lifeline.kern.ServerAdresse
 import dev.rubeen.lifeline.kern.Updatestand
 import java.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,25 +77,96 @@ enum class Verbindungsstand {
 
 /**
  * Das Modell der Helfer-App: hält die eine [Anmeldung] (Zustandsautomat im Kern) und führt ihre
- * Wirkungen aus: Server, Ablage, Ortung und Empfang (ein Helfer-Dienst, ADR-0111). Welche Phase
- * gilt, entscheidet allein [Anmeldung.verarbeite]; die Seiten zeigen nur [phase]. Gegenstück zu
- * `ios/Helfer/App/Modell/HelferModell.swift`, mit denselben Texten und Wegen.
+ * Wirkungen aus: Heimat und Profil (ADR-0153), Server, Ablage, Ortung und Empfang (ein Helfer-Dienst,
+ * ADR-0111). Welche Phase gilt, entscheidet allein [Anmeldung.verarbeite]; die Seiten zeigen nur
+ * [phase]. Gegenstück zu `ios/Helfer/App/Modell/HelferModell.swift`, mit denselben Texten und Wegen.
  *
  * Ohne [dienste] (Tests und Testzustand) fragt es kein Netz, speichert nichts, ortet und empfängt
- * nicht.
+ * nicht. [io] ist der Faden der Anfragen (Tests setzen einen ein, der sofort läuft).
  */
-class HelferModell(private val dienste: Dienste?) : ViewModel() {
+class HelferModell(
+    private val dienste: Dienste?,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
     private var anmeldung = Anmeldung()
 
     var phase: Phase by mutableStateOf(anmeldung.phase)
         private set
 
+    /** „Mich orten lassen“ der laufenden Kopplung ([Anmeldung.ortungGewuenscht]). */
+    var ortungGewuenscht by mutableStateOf(anmeldung.ortungGewuenscht)
+        private set
+
+    /** Ob der Dienst orten soll: die Phase ortet und die Kraft hat es gewünscht ([Anmeldung.ortet]). */
+    val ortet: Boolean get() = phase.ortet && ortungGewuenscht
+
+    // Heimat, Nutzung, Profil (ADR-0153)
+
+    /** Die Heimat mit Freischaltung und Geräteschlüssel; `null` vor dem Einrichten. */
+    var heimat: Heimat? by mutableStateOf(null)
+        private set
+
+    val freischaltung: Freischaltung get() = heimat?.freischaltung ?: Freischaltung.KEINE
+
+    /** Wie das Handy genutzt wird; bis zur Wahl „Dein Handy“. */
+    var nutzung by mutableStateOf(Nutzung.EIGEN)
+        private set
+
+    /** Profil des eigenen Handys; bei [Nutzung.GETEILT] immer `null`. */
+    var profil: Profil? by mutableStateOf(null)
+        private set
+
+    /** Katalog der Qualifikationen der Organisation; nur freigeschaltet, sonst `null` (Freitext). */
+    var katalog: List<Qualifikation>? by mutableStateOf(null)
+        private set
+
+    /** „Laufende Einsätze“; `null`, solange die Liste nie geladen wurde. */
+    var einsaetze: List<HeimatEinsatz>? by mutableStateOf(null)
+        private set
+
+    /** Zeitpunkt der zuletzt geladenen Liste („Stand HH:mm“); bleibt bei einem Netzfehler. */
+    var listeStand: Instant? by mutableStateOf(null)
+        private set
+
+    /** Ziehen zum Aktualisieren läuft. */
+    var listeLaedt by mutableStateOf(false)
+        private set
+
+    /** Der Einsatz des offenen Blatts „Ich bin dabei“. */
+    var dabeiEinsatz: HeimatEinsatz? by mutableStateOf(null)
+        private set
+
+    /** Org-QR ohne Profil: der Antrag braucht den Namen und folgt mit „Speichern“ auf der Seite „Profil“. */
+    private var ausstehenderAntrag: OrgEinladung? = null
+
+    // Anmelden (Einsatz-QR) und Ich bin dabei
+
     /** Server und Code der gelesenen Einladung; nach einem Neustart der App unbekannt. */
     var einladung: HelferZiel? by mutableStateOf(null)
         private set
     var zielliste: Zielliste? by mutableStateOf(null)
-        private set
+        @VisibleForTesting internal set
     var zieleLaden by mutableStateOf(false)
+        private set
+
+    /** Profilfelder zur Eingabe (geteiltes Gerät oder ohne Profil); werden nie gespeichert. */
+    var eingabeName by mutableStateOf("")
+    var eingabeQualifikationen: List<String> by mutableStateOf(emptyList())
+    var eingabeTelefon by mutableStateOf("")
+
+    /** Ziel; im Blatt „Ich bin dabei“ heißt `null` „Teilt mir die Einsatzleitung zu“. */
+    var gewaehltesZiel: ZielOption? by mutableStateOf(null)
+
+    /** „Mich orten lassen“; ohne nimmt es „… auch als Person“ mit. */
+    var ortenLassen by mutableStateOf(false)
+        private set
+
+    /** „… auch als Person“, nur zusammen mit [ortenLassen]. */
+    var personOrten by mutableStateOf(false)
+        private set
+
+    /** Name, mit dem sich die Kraft angemeldet hat (Seite „Wartet“); nach einem Neustart das Profil. */
+    var angemeldetAls: String? by mutableStateOf(null)
         private set
 
     /** Eigener Zustand vom Server (Einsatz, Ziel, Person, Ablauf). */
@@ -144,6 +230,9 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     var ortungVerweigert by mutableStateOf(false)
         private set
 
+    /** Rückfrage „Ich bin raus?“ ist offen. */
+    var rausFragen by mutableStateOf(false)
+
     /** Zählt jede Bestätigung durch die Leitung (Haptik der Seite). */
     var bestaetigungen by mutableIntStateOf(0)
         private set
@@ -158,11 +247,6 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     /** Ein neuer Scan während einer Anmeldung; die Seite fragt, ob die alte enden soll. */
     var ausstehenderScan: HelferZiel? by mutableStateOf(null)
 
-    /** Anzeigename, vorbelegt mit dem zuletzt genutzten. */
-    var anzeigename by mutableStateOf(dienste?.anzeigename.orEmpty())
-    var gewaehltesZiel: ZielOption? by mutableStateOf(null)
-    var personOrten by mutableStateOf(false)
-
     /** Ob das Modell echte Dienste hat (sonst Test oder Testzustand). */
     val isEcht: Boolean get() = dienste != null
 
@@ -173,9 +257,12 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     var updatestand: Updatestand by mutableStateOf(Updatestand.KEINS)
         internal set
 
-    private var verbindung: Serververbindung? = null
+    private var verbindung: Verbindung? = null
     private var abfrage: Job? = null
     private var uhr: Job? = null
+
+    /** Takt der Liste „Laufende Einsätze“, nur im Vordergrund ([LISTE_MS]). */
+    private var heimatAbfrage: Job? = null
 
     /** Prüfung während [Phase.Ruht], alle [Ruhegrund.PRUEFABSTAND_S] Sekunden. */
     private var ruhePruefung: Job? = null
@@ -191,6 +278,16 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
     }
 
     private fun verbindeDienste(dienste: Dienste) {
+        uebernimmAnzeigename(dienste)
+        val gespeichert = dienste.leseHeimat()
+        heimat = gespeichert
+        nutzung = gespeichert?.nutzung ?: Nutzung.EIGEN
+        profil = if (nutzung == Nutzung.EIGEN) dienste.leseProfil() else null
+        val sitzung = dienste.lesen()
+        // Mit gespeicherter Kopplung in ihr, auch ohne Heimat (Update einer laufenden Anmeldung).
+        anmeldung = Anmeldung.start(eingerichtet = gespeichert != null, gekoppelt = sitzung != null)
+        uebernimmPhase()
+        angemeldetAls = profil?.name
         dienste.updater?.let { updater -> viewModelScope.launch { updater.stand.collect { updatestand = it } } }
         viewModelScope.launch { Ortungsstand.laeuft.collect { ortungLaeuft = it } }
         viewModelScope.launch { Ortungsstand.dienstLaeuft.collect { dienstLaeuft = it } }
@@ -210,28 +307,54 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         viewModelScope.launch { Ortungsstand.antworten.collect { verarbeite(it) } }
         // Pausiert in der Benachrichtigung: der Dienst hat es dem Server schon gemeldet.
         viewModelScope.launch { Ortungsstand.pausiert.collect { if (phase == Phase.Aktiv) ereignis(Ereignis.Pausiert) } }
-        val sitzung = dienste.lesen() ?: return
+        if (sitzung == null) return
         verbindung = dienste.verbindung(sitzung.server, sitzung.cookie)
         viewModelScope.launch { aktualisiereZustand() }
     }
 
-    private fun ereignis(e: Ereignis) {
-        anmeldung.verarbeite(e)
-        phase = anmeldung.phase
+    /**
+     * Der Anzeigename der Fassung vor dem Profil wird beim ersten Start der Profilname (wenn er wie
+     * beim Server gilt und noch kein Profil liegt) und danach gelöscht.
+     */
+    private fun uebernimmAnzeigename(dienste: Dienste) {
+        val alt = dienste.anzeigename
+        if (alt.isBlank()) return
+        if (dienste.leseProfil() == null) {
+            (Profil(alt).pruefe() as? Profilpruefung.Gueltig)?.let { dienste.speichereProfil(it.profil) }
+        }
+        dienste.anzeigename = ""
     }
 
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    private fun uebernimmPhase() {
+        phase = anmeldung.phase
+        ortungGewuenscht = anmeldung.ortungGewuenscht
+    }
+
+    private fun ereignis(e: Ereignis) {
+        val vorher = phase
+        anmeldung.verarbeite(e)
+        uebernimmPhase()
+        // Zurück in Zuhause: Freischaltung und Liste gleich holen, nicht erst im nächsten Takt.
+        if (phase == Phase.Zuhause && vorher != Phase.Zuhause && vorher !is Phase.Dabei && imVordergrund) {
+            viewModelScope.launch { aktualisiereHeimat() }
+        }
+    }
+
+    private suspend fun <T> io(block: () -> T): T = withContext(io) { block() }
 
     // Lebenszyklus
 
     /**
-     * Die Activity ist sichtbar oder nicht mehr: im Vordergrund fragt die App alle 15 s ihren
-     * Zustand ab (statt des Live-Kanals), im Hintergrund erfährt der Dienst ihn aus der nächsten
-     * Sendung.
+     * Die Activity ist sichtbar (mindestens `STARTED`) oder nicht mehr: im Vordergrund fragt die App
+     * alle 15 s den Zustand der Kopplung ab (statt des Live-Kanals) und alle 30 s Freischaltung und
+     * „Laufende Einsätze“ der Heimat; im Hintergrund erfährt der Dienst den Zustand aus der nächsten
+     * Sendung, die Liste ruht.
      */
     fun szene(aktiv: Boolean) {
         abfrage?.cancel()
         abfrage = null
+        heimatAbfrage?.cancel()
+        heimatAbfrage = null
         uhr?.cancel()
         uhr = null
         imVordergrund = aktiv
@@ -256,9 +379,396 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
                 delay(ABFRAGE_MS)
             }
         }
+        heimatAbfrage = viewModelScope.launch {
+            while (isActive) {
+                if (phase == Phase.Zuhause || phase is Phase.Dabei) aktualisiereHeimat()
+                delay(LISTE_MS)
+            }
+        }
     }
 
-    // Einladung lesen
+    // Einrichten (Willkommen, Heimat, Profil)
+
+    /** „Los geht's“ ([Nutzung.EIGEN]) oder „Das ist ein geteiltes Gerät“ ([Nutzung.GETEILT]). */
+    fun einrichten(nutzung: Nutzung) {
+        meldung = null
+        this.nutzung = nutzung
+        if (nutzung == Nutzung.GETEILT) {
+            profil = null
+            dienste?.speichereProfil(null)
+        }
+        ereignis(Ereignis.Eingerichtet(nutzung))
+    }
+
+    /**
+     * QR-Code auf der Seite „Heimat“: ein Org-QR beantragt die Freischaltung, ein Einsatz-QR führt
+     * gleich zum Anmelden (ohne Heimat zu speichern); `false` für alles andere.
+     */
+    fun heimatGescannt(text: String): Boolean {
+        meldung = null
+        val org = deuteOrgLink(text)
+        if (org != null) {
+            beantrage(org)
+            return true
+        }
+        if (deuteHelferLink(text) != null) return gescannt(text)
+        meldung = Anzeige.KEINE_EINLADUNG
+        return false
+    }
+
+    /**
+     * „Adresse eingeben“: die App merkt sich nur die Heimat, ohne Freischaltung ([Freischaltung.KEINE]);
+     * dann bleibt der Einsatz-QR. Geprüft wird die Adresse wie die eines Einsatz-QR.
+     */
+    fun adresseEingegeben(text: String): Boolean {
+        if (phase !is Phase.HeimatWaehlen) return false
+        val server = Anzeige.eingabeLink(text, ADRESSE_PRUEFCODE)?.let(::deuteHelferLink)?.server
+        if (server == null) {
+            meldung = Anzeige.EINGABE_UNGUELTIG
+            return false
+        }
+        meldung = null
+        ausstehenderAntrag = null
+        setzeHeimat(Heimat(server, nutzung))
+        ereignis(Ereignis.HeimatGesetzt(profilNoetig = isProfilNoetig))
+        return true
+    }
+
+    /** Eigenes Handy ohne Profil: nach der Heimat folgt die Seite „Profil“. */
+    private val isProfilNoetig: Boolean get() = nutzung == Nutzung.EIGEN && profil == null
+
+    /**
+     * Org-QR einlösen (`POST /api/helper-devices/enroll`) mit dem Namen aus dem Profil (beim geteilten
+     * Gerät dem Gerätenamen) und dem Gerätenamen. Ohne Profil fehlt der Name noch: dann speichert die
+     * App die Heimat, zeigt das Profil und beantragt mit „Speichern“.
+     */
+    private fun beantrage(org: OrgEinladung) {
+        if (phase !is Phase.HeimatWaehlen) return
+        if (isProfilNoetig) {
+            ausstehenderAntrag = org
+            setzeHeimat(Heimat(org.server, nutzung))
+            ereignis(Ereignis.HeimatGesetzt(profilNoetig = true))
+            return
+        }
+        val dienste = dienste
+        if (dienste == null) {
+            setzeHeimat(Heimat(org.server, nutzung, schluessel = "llh_hg_test", beantragtAm = Instant.now()))
+            ereignis(Ereignis.HeimatGesetzt(profilNoetig = false))
+            return
+        }
+        beschaeftigt = true
+        viewModelScope.launch {
+            try {
+                if (sendeAntrag(dienste, org)) ereignis(Ereignis.HeimatGesetzt(profilNoetig = false))
+            } finally {
+                beschaeftigt = false
+            }
+        }
+    }
+
+    /**
+     * Sendet den Antrag; mit Erfolg liegt die Heimat mit Schlüssel gespeichert. Sonst die Meldung des
+     * Servers: ein 401 heißt hier „Code ungültig“ ([Anzeige.meldung]), nicht „entzogen“.
+     */
+    private suspend fun sendeAntrag(dienste: Dienste, org: OrgEinladung): Boolean {
+        val name = if (nutzung == Nutzung.EIGEN) profil?.name ?: dienste.geraetename else dienste.geraetename
+        val antrag = Antrag(org.code, name, dienste.geraetename, shared = nutzung == Nutzung.GETEILT)
+        val rueckmeldung = io { dienste.verbindung(org.server, null).beantragen(antrag) }
+        val antwort = if (rueckmeldung.isErfolg) Wire.antragAntwort(rueckmeldung.text) else null
+        if (antwort == null) {
+            meldung = rueckmeldung.meldung
+            return false
+        }
+        setzeHeimat(
+            Heimat(org.server, nutzung, antwort.key, antwort.freischaltung ?: Freischaltung.BEANTRAGT, Instant.now()),
+        )
+        return true
+    }
+
+    /** Speichert die Heimat; eine andere Heimat oder ein anderer Schlüssel vergisst Liste und Katalog. */
+    private fun setzeHeimat(neu: Heimat) {
+        val alt = heimat
+        if (alt?.server != neu.server || alt.schluessel != neu.schluessel) {
+            einsaetze = null
+            listeStand = null
+            katalog = null
+        }
+        heimat = neu
+        dienste?.speichereHeimat(neu)
+    }
+
+    private fun setzeFreischaltung(f: Freischaltung) {
+        val h = heimat ?: return
+        if (h.freischaltung == f) return
+        setzeHeimat(h.copy(freischaltung = f))
+    }
+
+    /**
+     * „Speichern“ auf der Seite „Profil“: prüft wie der Server, speichert nur auf diesem Handy und
+     * führt nach Zuhause; ein Org-QR ohne Profil beantragt jetzt mit dem Namen. `false` mit
+     * [meldung], wenn ein Feld nicht passt.
+     */
+    fun profilSpeichern(eingabe: Profil): Boolean {
+        if (phase !is Phase.ProfilBearbeiten) return false
+        val gueltig = when (val pruefung = eingabe.pruefe()) {
+            is Profilpruefung.Fehler -> {
+                meldung = pruefung.text
+                return false
+            }
+            is Profilpruefung.Gueltig -> pruefung.profil
+        }
+        meldung = null
+        profil = gueltig
+        angemeldetAls = gueltig.name
+        dienste?.speichereProfil(gueltig)
+        val org = ausstehenderAntrag
+        ausstehenderAntrag = null
+        ereignis(Ereignis.ProfilGespeichert)
+        val dienste = dienste
+        if (org != null && dienste != null) {
+            beschaeftigt = true
+            viewModelScope.launch {
+                try {
+                    // Scheitert der Antrag, steht die Meldung am Zuhause; „Heimat ändern“ versucht es neu.
+                    if (sendeAntrag(dienste, org)) aktualisiereHeimat()
+                } finally {
+                    beschaeftigt = false
+                }
+            }
+        }
+        return true
+    }
+
+    /** Menü „Profil“. */
+    fun profilOeffnen() {
+        meldung = null
+        ereignis(Ereignis.ProfilOeffnen)
+    }
+
+    /** Menü „Heimat ändern“. */
+    fun heimatAendern() {
+        meldung = null
+        ereignis(Ereignis.HeimatAendern)
+    }
+
+    /**
+     * Menü „Gerätenutzung“: der Wechsel auf ein geteiltes Gerät löscht das Profil; zurück auf das
+     * eigene Handy ohne Profil öffnet die Seite „Profil“.
+     */
+    fun nutzungAendern(neu: Nutzung) {
+        if (neu == nutzung) return
+        nutzung = neu
+        if (neu == Nutzung.GETEILT) {
+            profil = null
+            dienste?.speichereProfil(null)
+        }
+        heimat?.let { setzeHeimat(it.copy(nutzung = neu)) }
+        ereignis(Ereignis.Eingerichtet(neu))
+        if (neu == Nutzung.EIGEN && profil == null) ereignis(Ereignis.ProfilOeffnen)
+    }
+
+    /** Zurück (Knopf oder Geste) auf Heimat, Profil und dem Blatt „Ich bin dabei“. */
+    fun zurueck() {
+        meldung = null
+        ereignis(Ereignis.Zurueck)
+    }
+
+    // Zuhause (Liste „Laufende Einsätze“)
+
+    /** Ziehen zum Aktualisieren. */
+    fun aktualisiereZuhause() {
+        if (dienste == null || listeLaedt) return
+        listeLaedt = true
+        viewModelScope.launch {
+            try {
+                aktualisiereHeimat()
+            } finally {
+                listeLaedt = false
+            }
+        }
+    }
+
+    /**
+     * Freischaltung und Liste von der Heimat: beantragt oder entzogen nur `GET …/me` (bis die
+     * Organisation freischaltet), freigeschaltet die Liste (und einmal den Katalog). Ein 401 entzieht
+     * nur die Freischaltung und leert die Liste; ein Netzfehler lässt die letzte Liste mit ihrem Stand.
+     */
+    suspend fun aktualisiereHeimat() {
+        val dienste = dienste ?: return
+        val h = heimat ?: return
+        val schluessel = h.schluessel ?: return
+        val v = dienste.verbindung(h.server, null, schluessel)
+        if (h.freischaltung != Freischaltung.FREIGESCHALTET) {
+            val rueckmeldung = io { v.selbst() }
+            val neu = if (rueckmeldung.isErfolg) Wire.geraetSelbst(rueckmeldung.text)?.freischaltung else null
+            setzeFreischaltung(neu ?: h.freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
+        }
+        if (freischaltung != Freischaltung.FREIGESCHALTET || heimat?.schluessel != schluessel) return
+        if (katalog == null) {
+            val rueckmeldung = io { v.katalog() }
+            if (rueckmeldung.isErfolg) katalog = Wire.katalog(rueckmeldung.text)
+        }
+        val rueckmeldung = io { v.einsaetze() }
+        val liste = if (rueckmeldung.isErfolg) Wire.heimatEinsaetze(rueckmeldung.text) else null
+        when {
+            liste != null -> {
+                einsaetze = liste
+                listeStand = Instant.now()
+            }
+            rueckmeldung.heimatAntwort == HeimatAntwort.ENTZOGEN -> {
+                setzeFreischaltung(Freischaltung.ENTZOGEN)
+                einsaetze = emptyList()
+            }
+            // Netz- oder Serverfehler: die letzte Liste bleibt mit ihrem Stand.
+            else -> Unit
+        }
+    }
+
+    // Ich bin dabei (Blatt über Zuhause)
+
+    /** „Ich bin dabei“ an einer Karte: öffnet das Blatt mit leeren Feldern und lädt die Ziele. */
+    fun dabei(einsatz: HeimatEinsatz) {
+        if (phase != Phase.Zuhause) return
+        setzeFormZurueck()
+        dabeiEinsatz = einsatz
+        ereignis(Ereignis.DabeiGewaehlt(einsatz.id))
+        ladeHeimatZiele(einsatz.id)
+    }
+
+    /** „Ändern“ am Profil im Blatt: schließt es und öffnet die Seite „Profil“. */
+    fun profilAusBlatt() {
+        if (phase !is Phase.Dabei) return
+        ereignis(Ereignis.Zurueck)
+        ereignis(Ereignis.ProfilOeffnen)
+    }
+
+    fun ladeHeimatZiele(einsatzId: Long) {
+        val dienste = dienste
+        if (dienste == null) {
+            zielliste = Beispiel.heimatZielliste
+            return
+        }
+        val h = heimat ?: return
+        zieleLaden = true
+        viewModelScope.launch {
+            try {
+                val rueckmeldung = io { dienste.verbindung(h.server, null, h.schluessel).heimatZiele(einsatzId) }
+                val liste = if (rueckmeldung.isErfolg) Wire.zielliste(rueckmeldung.text) else null
+                if (liste != null) {
+                    zielliste = liste
+                    meldung = null
+                } else {
+                    meldung = rueckmeldung.meldungHeimat
+                    setzeFreischaltung(freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
+                }
+            } finally {
+                zieleLaden = false
+            }
+        }
+    }
+
+    // Profil der Anmeldung (Einsatz-QR und Ich bin dabei)
+
+    /** Ob das Profil des Handys mitgeht (nur lesen); sonst stehen die Felder zur Eingabe. */
+    val zeigtProfil: Boolean get() = nutzung == Nutzung.EIGEN && profil != null
+
+    /** Das Profil, das mit der Anmeldung geht, geprüft wie der Server. */
+    val anmeldeprofil: Profilpruefung
+        get() = profil?.takeIf { zeigtProfil }?.pruefe()
+            ?: Profil(eingabeName, eingabeQualifikationen, eingabeTelefon.ifBlank { null }).pruefe()
+
+    /** „Mich orten lassen“ gibt es nur, wenn die Organisation Ortung erlaubt (`tracking_allowed`). */
+    val isOrtungWaehlbar: Boolean get() = zielliste?.trackingAllowed == true
+
+    /** „… auch als Person“ gibt es nur mit Personenortung der Organisation. */
+    val isPersonWaehlbar: Boolean get() = isOrtungWaehlbar && zielliste?.personTrackingAllowed == true
+
+    fun setzeOrtenLassen(an: Boolean) {
+        ortenLassen = an && isOrtungWaehlbar
+        if (!ortenLassen) personOrten = false
+    }
+
+    /** „… auch als Person“; nur wählbar mit „Mich orten lassen“. */
+    fun setzePersonOrten(an: Boolean) {
+        personOrten = an && ortenLassen && isPersonWaehlbar
+    }
+
+    private val isProfilGueltig: Boolean get() = anmeldeprofil is Profilpruefung.Gueltig
+
+    /** Einsatz-QR: Profil und Ziel sind Pflicht. */
+    val kannAnmelden: Boolean
+        get() = phase is Phase.Anmelden && gewaehltesZiel != null && !beschaeftigt && isProfilGueltig
+
+    /** Ich bin dabei: Profil Pflicht, ein Ziel nur mit „Mich orten lassen“. */
+    val kannBeitreten: Boolean
+        get() = phase is Phase.Dabei && zielliste != null && !beschaeftigt && isProfilGueltig &&
+            (!ortenLassen || gewaehltesZiel != null)
+
+    private fun setzeFormZurueck() {
+        eingabeName = ""
+        eingabeQualifikationen = emptyList()
+        eingabeTelefon = ""
+        gewaehltesZiel = null
+        ortenLassen = false
+        personOrten = false
+        zielliste = null
+        meldung = null
+    }
+
+    /**
+     * „Anmelden“ im Blatt: `POST /api/helper-devices/me/incidents/{id}/join` mit Profil, Ziel und
+     * Häkchen; die Kopplung beginnt wie nach dem Einlösen. Der Dienst startet sofort (ohne
+     * Ortungswunsch nur zum Empfang).
+     */
+    fun beitreten() {
+        val einsatzId = (phase as? Phase.Dabei)?.einsatzId ?: return
+        if (!kannBeitreten) return
+        val gesendet = (anmeldeprofil as Profilpruefung.Gueltig).profil
+        val orten = ortenLassen
+        val body = Beitreten(Profilsendung.from(gesendet), gewaehltesZiel?.eingabe, orten, orten && personOrten)
+        meldung = null
+        val dienste = dienste
+        if (dienste == null) {
+            angemeldetAls = gesendet.name
+            ereignis(Ereignis.Eingeloest(orten))
+            return
+        }
+        val h = heimat ?: return
+        ortungVerweigert = orten && !dienste.isOrtungErlaubt
+        beschaeftigt = true
+        viewModelScope.launch {
+            try {
+                val v = dienste.verbindung(h.server, null, h.schluessel)
+                val rueckmeldung = io { v.beitreten(einsatzId, body) }
+                val cookie = v.cookie
+                if (rueckmeldung.status != 201 || cookie == null) {
+                    meldung = rueckmeldung.meldungHeimat
+                    setzeFreischaltung(freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
+                    return@launch
+                }
+                koppeln(dienste, h.server, cookie, rueckmeldung.text, orten, gesendet.name)
+            } finally {
+                beschaeftigt = false
+            }
+        }
+    }
+
+    /** Nach Einlösen oder Beitreten: Sitzung speichern, Kopplung beginnen, Dienst starten. */
+    private fun koppeln(dienste: Dienste, server: ServerAdresse, cookie: String, text: String, orten: Boolean, name: String) {
+        dienste.speichern(Sitzung(server, cookie))
+        // Eine eigene Verbindung für die Kopplung: ohne Geräteschlüssel, nur mit der Sitzung.
+        verbindung = dienste.verbindung(server, cookie)
+        zustand = Wire.zustand(text)
+        angemeldetAls = name
+        wechsel {
+            ereignis(Ereignis.Eingeloest(orten))
+            zustand?.let { ereignis(Ereignis.Zustand(it.state, it.reason, it.rolle)) }
+        }
+        // Der Dienst startet beim Einlösen immer (ADR-0111), ohne Ortung nur zum Empfang.
+        starteOrtung()
+    }
+
+    // Einladung lesen (Einsatz-QR)
 
     /** QR-Inhalt, Deeplink oder eingegebener Link; `false`, wenn es keine Helfer-Einladung ist. */
     fun gescannt(text: String): Boolean {
@@ -296,18 +806,19 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         ausstehenderScan = null
         if (!ja) return
         viewModelScope.launch {
-            abmeldenUndWarten()
+            rausUndWarten()
             uebernimm(neu)
         }
     }
 
     private fun uebernimm(ziel: HelferZiel) {
+        // Ein Deeplink vor dem Einrichten: wie ein Einsatz-QR auf der Seite „Heimat“ (Kern: Einrichten
+        // nimmt nur „eingerichtet“); die Nutzung bleibt ungespeichert, das Ende führt zum Willkommen.
+        if (phase == Phase.Einrichten) ereignis(Ereignis.Eingerichtet(nutzung))
         ereignis(Ereignis.Gescannt(ziel))
+        if (phase !is Phase.Anmelden) return
         einladung = ziel
-        zielliste = null
-        gewaehltesZiel = null
-        personOrten = false
-        meldung = null
+        setzeFormZurueck()
         ladeZiele()
     }
 
@@ -335,37 +846,38 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         }
     }
 
-    // Anmelden
-
-    val kannAnmelden: Boolean
-        get() = phase is Phase.Anmelden && gewaehltesZiel != null && !beschaeftigt && anzeigename.isNotBlank()
+    // Anmelden (Einsatz-QR)
 
     /**
-     * „Anmelden und Ortung erlauben“: die Seite hat schon nach dem Standort gefragt; die App löst
-     * die Einladung ein und startet sofort die Ortung (Spec „Ablauf“, Schritt 5: schon beim
-     * Einlösen).
+     * „Anmelden“: die Seite hat schon nach den Rechten gefragt (Standort nur mit „Mich orten
+     * lassen“); die App löst die Einladung mit dem Profil ein und startet sofort den Dienst (Spec
+     * „Ablauf“, Schritt 5: schon beim Einlösen).
      */
     fun anmelden() {
         val ziel = (phase as? Phase.Anmelden)?.ziel ?: return
         val gewaehlt = gewaehltesZiel ?: return
         if (!kannAnmelden) return
-        val name = anzeigename.trim()
+        val gesendet = (anmeldeprofil as Profilpruefung.Gueltig).profil
+        val orten = ortenLassen
         meldung = null
         val dienste = dienste
         if (dienste == null) {
-            ereignis(Ereignis.Eingeloest)
+            angemeldetAls = gesendet.name
+            ereignis(Ereignis.Eingeloest(orten))
             return
         }
-        ortungVerweigert = !dienste.isOrtungErlaubt
+        ortungVerweigert = orten && !dienste.isOrtungErlaubt
         beschaeftigt = true
         viewModelScope.launch {
             try {
                 val neu = dienste.verbindung(ziel.server, null)
                 val einloesung = Einloesung(
                     code = ziel.code,
-                    displayName = name,
+                    displayName = gesendet.name,
+                    profile = Profilsendung.from(gesendet),
                     target = gewaehlt.eingabe,
-                    trackPerson = personOrten && zielliste?.personTrackingAllowed == true,
+                    track = orten,
+                    trackPerson = orten && personOrten,
                 )
                 val rueckmeldung = io { neu.einloesen(einloesung) }
                 val cookie = neu.cookie
@@ -373,44 +885,43 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
                     meldung = rueckmeldung.meldung
                     return@launch
                 }
-                dienste.anzeigename = name
-                dienste.speichern(Sitzung(ziel.server, cookie))
-                verbindung = neu
-                zustand = Wire.zustand(rueckmeldung.text)
-                val vorher = phase
-                ereignis(Ereignis.Eingeloest)
-                zustand?.let { ereignis(Ereignis.Zustand(it.state, it.reason, it.rolle)) }
-                // Ohne Rolle, die orten darf, ruht die Kopplung gleich: dann startet keine Ortung.
-                nachWechsel(vorher)
-                // Der Dienst startet beim Einlösen immer (ADR-0111), ohne Ortung nur zum Empfang.
-                starteOrtung()
+                koppeln(dienste, ziel.server, cookie, rueckmeldung.text, orten, gesendet.name)
             } finally {
                 beschaeftigt = false
             }
         }
     }
 
+    /** „Abbrechen“ vor dem Einlösen (Anmelden oder Blatt): zurück nach Zuhause, nichts gesendet. */
+    fun abbrechen() {
+        if (phase !is Phase.Anmelden && phase !is Phase.Dabei) return
+        ereignis(Ereignis.Abgemeldet)
+        einladung = null
+        dabeiEinsatz = null
+        setzeFormZurueck()
+    }
+
     /**
      * Startet den Helfer-Dienst aus dem Vordergrund (Einlösen, Fortsetzen, „Ortung wieder
-     * starten“): er empfängt immer und ortet, solange die Phase es verlangt. Ohne Standortrecht
+     * starten“): er empfängt immer und ortet, solange [ortet] es verlangt. Ohne Standortrecht
      * bleibt die Ortung aus, die Seite zeigt den Weg in die Einstellungen.
      */
     fun starteOrtung() {
         if (!phase.gekoppelt) return
         val dienste = dienste ?: return
-        ortungVerweigert = phase.ortet && !dienste.isOrtungErlaubt
+        ortungVerweigert = ortet && !dienste.isOrtungErlaubt
         if (!aktualisiereDienst()) meldung = ORTUNG_NICHT_GESTARTET
     }
 
     /**
-     * Gibt dem Dienst die Vorgabe der aktuellen Phase: orten oder nicht (Pause, Ruhe), empfangen ab
-     * `aktiv`. Aus dem Hintergrund erreicht sie nur einen laufenden Dienst; `location` nimmt er dort
-     * nur auf, wo Android es zulässt.
+     * Gibt dem Dienst die Vorgabe der aktuellen Phase: orten nur mit Ortungswunsch ([ortet]; sonst
+     * allein `remoteMessaging`), empfangen ab `aktiv`. Aus dem Hintergrund erreicht sie nur einen
+     * laufenden Dienst; `location` nimmt er dort nur auf, wo Android es zulässt.
      */
     private fun aktualisiereDienst(): Boolean {
         val dienste = dienste ?: return true
         if (!phase.gekoppelt) return true
-        val orten = phase.ortet
+        val orten = ortet
         val vorgabe = Dienstvorgabe(
             einsatzId = zustand?.incident?.id ?: 0L,
             einsatz = einsatzname,
@@ -429,7 +940,7 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         return gestartet
     }
 
-    /** Ortung und Empfang aus (Abmelden, Ende der Kopplung). */
+    /** Ortung und Empfang aus (Ich bin raus, Ende der Kopplung). */
     private fun beendeDienst() {
         dienste?.stoppeDienst()
         ortungLaeuft = false
@@ -510,47 +1021,43 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         }
     }
 
-    // Abmelden und Ende
+    // Ich bin raus und Ende
 
     /**
-     * „Abmelden“ oder „Abbrechen“: vor dem Einlösen zurück zum Start, danach
-     * `POST /api/auth/logout` und Ende mit Grund „abgemeldet“. Die Ortung hört in jedem Fall auf.
+     * „Ich bin raus“ (nach der Rückfrage) und „Abbrechen“ auf „Wartet“: `POST /api/devices/me/leave`
+     * beendet die Kopplung und entlässt die Kraft; die App kehrt nach Zuhause zurück (ohne Heimat zum
+     * Willkommen). Ortung und Empfang enden in jedem Fall, auch ohne Antwort des Servers.
      */
-    fun abmelden() {
-        viewModelScope.launch { abmeldenUndWarten() }
+    fun raus() {
+        rausFragen = false
+        viewModelScope.launch { rausUndWarten() }
     }
 
-    private suspend fun abmeldenUndWarten() {
-        if (phase is Phase.Anmelden) {
-            ereignis(Ereignis.Abgemeldet)
-            einladung = null
-            return
-        }
+    private suspend fun rausUndWarten() {
         if (!phase.gekoppelt) return
         beschaeftigt = true
         try {
-            val vorher = phase
             beendeDienst()
-            verbindung?.let { v -> io { v.abmelden() } }
-            ereignis(Ereignis.Abgemeldet)
-            nachWechsel(vorher)
+            verbindung?.let { v -> io { v.raus() } }
+            wechsel { ereignis(Ereignis.Abgemeldet) }
+            weiter()
         } finally {
             beschaeftigt = false
         }
     }
 
-    /** „Neu anmelden“ auf der Seite „Beendet“. */
-    fun neuAnmelden() {
-        anmeldung = Anmeldung()
-        phase = anmeldung.phase
+    /** „Weiter“ auf der Seite „Beendet“: nach Zuhause, ohne Heimat zum Willkommen. */
+    fun weiter() {
+        if (phase !is Phase.Beendet) return
+        ereignis(Ereignis.Weiter)
         einladung = null
-        zielliste = null
+        dabeiEinsatz = null
         zustand = null
         letzteSendung = null
         verbindungsstand = Verbindungsstand.UNBEKANNT
         naechsterVersuch = null
-        gewaehltesZiel = null
-        meldung = null
+        angemeldetAls = profil?.name
+        setzeFormZurueck()
     }
 
     // Antworten
@@ -560,23 +1067,20 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         when (entscheidung.antwort) {
             Antwort.WEITER, Antwort.WARTEN -> verbindungsstand = Verbindungsstand.VERBUNDEN
             Antwort.WIEDERHOLEN -> verbindungsstand = Verbindungsstand.WIEDERHOLT
-            Antwort.VERWERFEN, Antwort.STOPPEN, Antwort.RUHEN -> Unit
+            Antwort.VERWERFEN, Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG -> Unit
         }
-        val vorher = phase
-        ereignis(Ereignis.Antwortet(entscheidung.antwort, entscheidung.grund))
-        nachWechsel(vorher)
+        wechsel { ereignis(Ereignis.Antwortet(entscheidung.antwort, entscheidung.grund)) }
     }
 
     /**
      * Eine Antwort außerhalb der Sendungen: 401, 403 und 404 beenden die Kopplung, ein 403 mit
-     * `Ruhegrund` lässt sie ruhen (die Wirkung trägt [nachWechsel]).
+     * `Ruhegrund` lässt sie ruhen, 403 `tracking_not_requested` nimmt nur den Ortungswunsch (die
+     * Wirkung trägt [nachWechsel]).
      */
     private fun reagiere(rueckmeldung: Rueckmeldung) {
         val antwort = rueckmeldung.antwort
-        if ((antwort != Antwort.STOPPEN && antwort != Antwort.RUHEN) || !phase.gekoppelt) return
-        val vorher = phase
-        ereignis(Ereignis.Antwortet(antwort, rueckmeldung.grund))
-        nachWechsel(vorher)
+        if (antwort !in setOf(Antwort.STOPPEN, Antwort.RUHEN, Antwort.OHNE_ORTUNG) || !phase.gekoppelt) return
+        wechsel { ereignis(Ereignis.Antwortet(antwort, rueckmeldung.grund)) }
     }
 
     /**
@@ -604,57 +1108,57 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         val rueckmeldung = io { v.pausiere(false) }
         if (phase !is Phase.Ruht) return
         when (rueckmeldung.antwort) {
-            Antwort.WEITER, Antwort.WARTEN, Antwort.RUHEN, Antwort.STOPPEN -> {
-                val vorher = phase
-                ereignis(Ereignis.Antwortet(rueckmeldung.antwort, rueckmeldung.grund))
-                nachWechsel(vorher)
-            }
+            Antwort.WEITER, Antwort.WARTEN, Antwort.RUHEN, Antwort.STOPPEN, Antwort.OHNE_ORTUNG ->
+                wechsel { ereignis(Ereignis.Antwortet(rueckmeldung.antwort, rueckmeldung.grund)) }
             Antwort.WIEDERHOLEN, Antwort.VERWERFEN -> Unit
         }
     }
 
-    /** Eigener Zustand vom Server (Abfrage im Vordergrund und nach dem Start der App). */
+    /**
+     * Eigener Zustand vom Server (Abfrage im Vordergrund und nach dem Start der App). Nach einem
+     * Neustart führt er die gespeicherte Kopplung in ihre Phase; ein 401 beendet sie ([Grund.ENTFERNT]).
+     */
     suspend fun aktualisiereZustand() {
-        val dienste = dienste ?: return
+        if (dienste == null) return
         val v = verbindung ?: return
         val rueckmeldung = io { v.zustand() }
         val neu = if (rueckmeldung.isErfolg) Wire.zustand(rueckmeldung.text) else null
         if (neu == null) {
-            if (rueckmeldung.antwort == Antwort.STOPPEN) {
-                if (phase.gekoppelt) {
-                    reagiere(rueckmeldung)
-                } else {
-                    // Gespeicherte Sitzung beim Start ungültig: vergessen.
-                    dienste.loeschen()
-                    verbindung = null
-                }
-            }
+            reagiere(rueckmeldung)
             return
         }
         zustand = neu
-        val vorher = phase
-        // Nach einem Neustart der App führt der Zustand vom Start in die bestehende Kopplung.
-        ereignis(Ereignis.Zustand(neu.state, neu.reason, neu.rolle))
-        if (neu.paused && phase == Phase.Aktiv) {
-            // Pausiert in der Benachrichtigung, während die App nicht lief.
-            ereignis(Ereignis.Pausiert)
-            aktualisiereDienst()
-            ortungLaeuft = false
-        } else if (!neu.paused && phase == Phase.Pausiert) {
-            // Die Pause erreichte den Server nicht: nachholen.
-            io { v.pausiere(true) }
+        wechsel {
+            ereignis(Ereignis.Zustand(neu.state, neu.reason, neu.rolle))
+            if (neu.paused && phase == Phase.Aktiv) {
+                // Pausiert in der Benachrichtigung, während die App nicht lief.
+                ereignis(Ereignis.Pausiert)
+                aktualisiereDienst()
+                ortungLaeuft = false
+            } else if (!neu.paused && phase == Phase.Pausiert) {
+                // Die Pause erreichte den Server nicht: nachholen.
+                io { v.pausiere(true) }
+            }
         }
-        nachWechsel(vorher)
+    }
+
+    /** Führt [block] aus und danach die Wirkungen eines Wechsels von Phase oder Ortungswunsch. */
+    private inline fun wechsel(block: () -> Unit) {
+        val vorher = phase
+        val ortetVorher = ortet
+        block()
+        nachWechsel(vorher, ortetVorher)
     }
 
     /**
      * Wirkungen eines Phasenwechsels: Bestätigung melden, Ruhe beginnen und beenden, dem Dienst die
      * neue Vorgabe geben, am Ende alles abräumen. In der Ruhe ortet der Dienst nicht, empfängt aber
      * weiter (ADR-0111); endet sie im Hintergrund, nimmt er `location` nur auf, wo Android es
-     * zulässt, sonst startet die Ortung beim nächsten Öffnen.
+     * zulässt, sonst startet die Ortung beim nächsten Öffnen. Fällt nur der Ortungswunsch weg (403
+     * `tracking_not_requested`), bekommt der Dienst die Vorgabe „nur Empfang“.
      */
-    private fun nachWechsel(vorher: Phase) {
-        if (phase == vorher) return
+    private fun nachWechsel(vorher: Phase, ortetVorher: Boolean) {
+        if (phase == vorher && ortet == ortetVorher) return
         if (vorher == Phase.Unbestaetigt && phase == Phase.Aktiv) bestaetigungen += 1
         val ruhteVorher = vorher is Phase.Ruht
         if (phase is Phase.Ruht) {
@@ -663,7 +1167,7 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         } else if (ruhteVorher) {
             ruhePruefung?.cancel()
             ruhePruefung = null
-            if (phase.ortet && !imVordergrund) startNachRuhe = true
+            if (ortet && !imVordergrund) startNachRuhe = true
         }
         if (phase is Phase.Beendet) {
             raeumeAb()
@@ -672,10 +1176,11 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         }
     }
 
+    /** Ende der Kopplung: Dienst, Sitzung und alles der Kopplung weg; Heimat und Profil bleiben. */
     private fun raeumeAb() {
+        // Die Abfrage im Vordergrund läuft weiter: ohne Verbindung fragt sie nichts, und eine neue
+        // Kopplung braucht sie wieder.
         beendeDienst()
-        abfrage?.cancel()
-        abfrage = null
         ruhePruefung?.cancel()
         ruhePruefung = null
         startNachRuhe = false
@@ -688,6 +1193,9 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         schrittFehler = emptyMap()
         rueckfrage = null
         rueckfrageText = ""
+        rausFragen = false
+        // Geteiltes Gerät: die Angaben der Person gehen mit dem Ende.
+        setzeFormZurueck()
     }
 
     // Aufträge
@@ -706,7 +1214,6 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         }
     }
 
-    /** Detail eines Auftrags zeigen (aus der Liste oder der Mitteilung) oder schließen (`null`). */
     /**
      * Knopf am Hinweis auf ein Update (`Aktualisierung.Aktion`): installieren (die App schließt
      * sich), die Systemeinstellung „Unbekannte Apps installieren“ öffnen oder nach einer Sperre des
@@ -721,6 +1228,7 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         }
     }
 
+    /** Detail eines Auftrags zeigen (aus der Liste oder der Mitteilung) oder schließen (`null`). */
     fun zeigeAuftrag(id: Long?) {
         offenerAuftrag = id
         if (id != null) dienste?.entferneMitteilung(id)
@@ -813,20 +1321,58 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
 
     val einsatzname: String get() = zustand?.incident?.name ?: "Einsatz"
     val zielname: String get() = zustand?.target?.name ?: gewaehltesZiel?.name ?: "Ohne Ziel"
-    val servername: String get() = (einladung?.server ?: verbindung?.server)?.host.orEmpty()
+    val servername: String get() = (einladung?.server ?: verbindung?.server ?: heimat?.server)?.host.orEmpty()
+
+    /** Host der Heimat für den Kopf von Zuhause. */
+    val heimatname: String get() = heimat?.server?.host.orEmpty()
 
     // Testzustand
 
     private fun zeige(testzustand: Testzustand) {
+        if (testzustand == Testzustand.WILLKOMMEN) return
+        ereignis(Ereignis.Eingerichtet(Nutzung.EIGEN))
+        if (testzustand == Testzustand.HEIMAT) return
+        heimat = Beispiel.heimat(Freischaltung.FREIGESCHALTET)
+        profil = Beispiel.profil
+        angemeldetAls = Beispiel.profil.name
+        katalog = Beispiel.katalog
+        einsaetze = Beispiel.einsaetze
+        listeStand = Instant.now()
+        ereignis(Ereignis.HeimatGesetzt(profilNoetig = false))
+        when (testzustand) {
+            Testzustand.PROFIL -> {
+                ereignis(Ereignis.ProfilOeffnen)
+                return
+            }
+            Testzustand.ZUHAUSE_WARTET -> {
+                heimat = Beispiel.heimat(Freischaltung.BEANTRAGT)
+                einsaetze = null
+                listeStand = null
+                return
+            }
+            Testzustand.ZUHAUSE -> return
+            Testzustand.ZUHAUSE_LEER -> {
+                einsaetze = emptyList()
+                return
+            }
+            Testzustand.DABEI, Testzustand.DABEI_GETEILT -> {
+                if (testzustand == Testzustand.DABEI_GETEILT) {
+                    nutzung = Nutzung.GETEILT
+                    profil = null
+                }
+                dabei(Beispiel.einsaetze.first())
+                return
+            }
+            else -> Unit
+        }
         val einladung = Beispiel.einladung
-        anzeigename = "Max M., San-Trupp 2"
-        if (testzustand == Testzustand.START) return
         ereignis(Ereignis.Gescannt(einladung))
         this.einladung = einladung
         zielliste = Beispiel.zielliste
         gewaehltesZiel = Beispiel.zielliste.targets.first()
+        setzeOrtenLassen(true)
         if (testzustand == Testzustand.ANMELDEN) return
-        ereignis(Ereignis.Eingeloest)
+        ereignis(Ereignis.Eingeloest(ortung = true))
         zustand = Beispiel.zustand("unbestaetigt")
         ortungLaeuft = true
         dienstLaeuft = true
@@ -837,6 +1383,7 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
         verbindungsstand = Verbindungsstand.VERBUNDEN
         empfangVerbunden = true
         when (testzustand) {
+            Testzustand.RAUS -> rausFragen = true
             Testzustand.PAUSIERT -> {
                 ereignis(Ereignis.Pausiert)
                 ortungLaeuft = false
@@ -891,6 +1438,12 @@ class HelferModell(private val dienste: Dienste?) : ViewModel() {
 
     companion object {
         private const val ABFRAGE_MS = 15_000L
+
+        /** Takt der Liste „Laufende Einsätze“ im Vordergrund (Plan LLH-2394, Global Constraints). */
+        const val LISTE_MS = 30_000L
+
+        /** Platzhalter-Code, mit dem „Adresse eingeben“ die Adresse wie einen Einsatz-QR prüft. */
+        private const val ADRESSE_PRUEFCODE = "X"
         const val ORTUNG_NICHT_GESTARTET = "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 
         /** Modell für den Start: im Testzustand ohne Dienste und mit Beispieldaten. */
@@ -905,6 +1458,39 @@ data class OffeneRueckfrage(val auftragId: Long, val zeileId: Long, val schritt:
 /** Beispieldaten für Tests und Bildschirmbilder (gleich wie in der iOS-App). */
 object Beispiel {
     val einladung = HelferZiel(ServerAdresse.parse("https://elw.local:8443/"), "AB12CD34")
+
+    /** Heimat der Bilder (Seitenentwurf LLH-2394). */
+    fun heimat(freischaltung: Freischaltung) = Heimat(
+        server = ServerAdresse.parse("https://hub.musterstadt.example/"),
+        nutzung = Nutzung.EIGEN,
+        schluessel = "llh_hg_beispiel",
+        freischaltung = freischaltung,
+        beantragtAm = Instant.now().minusSeconds(32 * 60),
+    )
+
+    val profil = Profil("Max Mustermann", listOf("Sanitätshelfer/in", "Betreuungshelfer/in"), "0151 2345678")
+
+    val katalog = listOf(
+        Qualifikation(1, "Sanitätshelfer/in"),
+        Qualifikation(2, "Betreuungshelfer/in"),
+        Qualifikation(3, "Rettungssanitäter/in"),
+        Qualifikation(4, "Führerschein C1"),
+    )
+
+    /** Beginn [minuten] vor jetzt in der Form des Servers. */
+    private fun beginn(minuten: Long): String = jetzt(minuten)
+
+    /** Drei Karten: erreichbar über ein anderes ELW, geführt hier, nur vor Ort per QR (Übungslagen). */
+    val einsaetze: List<HeimatEinsatz>
+        get() = listOf(
+            HeimatEinsatz(1, "ÜBUNG – Starkregen Musterstadt", "Musterstadt, Innenstadt", beginn(95), "ELW 1", relayed = true, reachable = false, relaySupported = true),
+            HeimatEinsatz(2, "Sanitätsdienst Stadtfest", "Marktplatz Musterstadt", beginn(40), "diesem Hub", relayed = false, reachable = true, relaySupported = true),
+            HeimatEinsatz(3, "Betreuung Notunterkunft Schule Nord", "Musterstadt-Nord", beginn(26 * 60), "ELW 2", relayed = true, reachable = true, relaySupported = false),
+        )
+
+    /** Ziele eines Einsatzes der Liste; die Organisation erlaubt Ortung und Personenortung. */
+    val heimatZielliste: Zielliste
+        get() = zielliste
 
     val zielliste = Zielliste(
         targets = listOf(

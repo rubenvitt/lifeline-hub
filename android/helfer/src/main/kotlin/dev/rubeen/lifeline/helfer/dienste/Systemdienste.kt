@@ -5,10 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import dev.rubeen.lifeline.aktualisierung.Installation
 import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.aktualisierung.UpdaterTraeger
 import dev.rubeen.lifeline.helferkern.HelperTask
+import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.kern.ServerAdresse
 
 /**
@@ -17,7 +19,11 @@ import dev.rubeen.lifeline.kern.ServerAdresse
  * Netz, keine Ablage, keine Ortung, kein Empfang).
  */
 interface Dienste {
-    fun verbindung(server: ServerAdresse, cookie: String?): Serververbindung
+    /**
+     * Verbindung zu [server] mit der Sitzung [cookie] und, nur für die Routen des Geräts an der
+     * Heimat, dem Geräteschlüssel [schluessel] (ADR-0153).
+     */
+    fun verbindung(server: ServerAdresse, cookie: String?, schluessel: String? = null): Verbindung
 
     fun lesen(): Sitzung?
 
@@ -25,8 +31,25 @@ interface Dienste {
 
     fun loeschen()
 
-    /** Zuletzt genutzter Anzeigename (kein Geheimnis, unverschlüsselt). */
+    /**
+     * Anzeigename der Fassung vor dem Profil (unverschlüsselt). Wird beim ersten Start als Profilname
+     * übernommen und danach geleert (`HelferModell`).
+     */
     var anzeigename: String
+
+    /** Heimat, Nutzung, Freischaltung und Geräteschlüssel ([Heimatablage]); `null` vor dem Einrichten. */
+    fun leseHeimat(): Heimat?
+
+    fun speichereHeimat(heimat: Heimat)
+
+    /** Profil des eigenen Handys ([Profilablage]); `null` ohne. */
+    fun leseProfil(): Profil?
+
+    /** Speichert das Profil; `null` löscht es. */
+    fun speichereProfil(profil: Profil?)
+
+    /** Gerätename für den Antrag: Hersteller und Modell, höchstens 60 Zeichen. */
+    val geraetename: String
 
     /** Ob die Ortung fein oder grob erlaubt ist (nur im Vordergrund, ADR-0101). */
     val isOrtungErlaubt: Boolean
@@ -64,10 +87,13 @@ interface Dienste {
 class Systemdienste(context: Context) : Dienste {
     private val app = context.applicationContext
     private val ablage = Sitzungsablage(app)
+    private val heimatablage = Heimatablage(app)
+    private val profilablage = Profilablage(app)
     private val einstellungen = app.getSharedPreferences("helfer", Context.MODE_PRIVATE)
     private val kennung = OrtungsDienst.kennung(app)
 
-    override fun verbindung(server: ServerAdresse, cookie: String?) = Serververbindung(server, cookie, kennung)
+    override fun verbindung(server: ServerAdresse, cookie: String?, schluessel: String?): Verbindung =
+        Serververbindung(server, cookie, kennung, schluessel)
 
     override fun lesen(): Sitzung? = ablage.lesen()
 
@@ -78,8 +104,24 @@ class Systemdienste(context: Context) : Dienste {
     override var anzeigename: String
         get() = einstellungen.getString("anzeigename", null).orEmpty()
         set(wert) {
-            einstellungen.edit().putString("anzeigename", wert).apply()
+            // Leer heißt gelöscht (nach der Übernahme ins Profil).
+            if (wert.isEmpty()) {
+                einstellungen.edit().remove("anzeigename").apply()
+            } else {
+                einstellungen.edit().putString("anzeigename", wert).apply()
+            }
         }
+
+    override fun leseHeimat(): Heimat? = heimatablage.lesen()
+
+    override fun speichereHeimat(heimat: Heimat) = heimatablage.speichern(heimat)
+
+    override fun leseProfil(): Profil? = profilablage.lesen()
+
+    override fun speichereProfil(profil: Profil?) = profilablage.speichern(profil)
+
+    override val geraetename: String
+        get() = geraetename(Build.MANUFACTURER, Build.MODEL)
 
     override val isOrtungErlaubt: Boolean
         get() = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -112,3 +154,14 @@ class Systemdienste(context: Context) : Dienste {
         }
     }
 }
+
+/** Name des Geräts im Antrag (`device_name`): Hersteller und Modell, getrimmt, höchstens 60 Zeichen wie der Server. */
+fun geraetename(hersteller: String?, modell: String?): String =
+    listOfNotNull(hersteller?.trim(), modell?.trim())
+        .filter { it.isNotEmpty() }
+        .joinToString(" ")
+        .ifEmpty { "Android" }
+        .let { name -> if (name.codePointCount(0, name.length) <= GERAETENAME_MAX) name else name.substring(0, name.offsetByCodePoints(0, GERAETENAME_MAX)).trim() }
+
+/** Längster Gerätename (`check_antrag` in src/helfer/geraet.rs). */
+private const val GERAETENAME_MAX = 60
