@@ -129,16 +129,16 @@ pub async fn vorgabe_setzen(
 
         let inhalt = match (rhythmus_minuten, vorher) {
             (Some(n), Some(v)) => format!(
-                "Ablösung Abschnitt «{abschnitt_name}»: Rhythmus auf {} gesetzt (vorher {}).",
+                "Ablösung Abschnitt «{abschnitt_name}»: Schichtlänge auf {} gesetzt (vorher {}).",
                 rhythmus_text(n),
                 rhythmus_text(v)
             ),
             (Some(n), None) => format!(
-                "Ablösung Abschnitt «{abschnitt_name}»: Rhythmus auf {} gesetzt.",
+                "Ablösung Abschnitt «{abschnitt_name}»: Schichtlänge auf {} gesetzt.",
                 rhythmus_text(n)
             ),
             (None, Some(v)) => format!(
-                "Ablösung Abschnitt «{abschnitt_name}»: Rhythmus-Vorgabe aufgehoben (vorher {}).",
+                "Ablösung Abschnitt «{abschnitt_name}»: Vorgabe der Schichtlänge aufgehoben (vorher {}).",
                 rhythmus_text(v)
             ),
             (None, None) => unreachable!("gleiche Werte sind oben ausgestiegen"),

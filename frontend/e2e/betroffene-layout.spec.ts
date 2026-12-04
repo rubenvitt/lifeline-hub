@@ -124,6 +124,15 @@ test('Liste: Zustand speichern ändert die Zeilenhöhe in KEINER Stufe, eine liv
       name: `Fundort ${dichte}`,
       antreff_ort: 'Deich am Pumpwerk',
     });
+    // Der Fundort steht seit LLH-2420 (B3) nicht in der Vorgabe von „Alle“; eingeschaltet wie
+    // über „Spalten“.
+    if (!page.url().startsWith('http')) await page.goto(`/einsaetze/${einsatzId}/personen`);
+    await page.evaluate(() =>
+      window.localStorage.setItem(
+        'lfh:spalten:personen:alle',
+        JSON.stringify({ aus: [], an: ['fundort'] }),
+      ),
+    );
     await ladeInDichte(page, `/einsaetze/${einsatzId}/personen`, dichte);
     const zeile = (id: number) => page.locator(`tr.ant-table-row[data-row-key="${id}"]`);
     await expect(zeile(erste)).toBeVisible();
@@ -224,20 +233,21 @@ test('Liste: Nachsichtung aus der Zeile in drei Tipps, die Zeile zeigt SK I, die
   ).toBeLessThanOrEqual(1);
 });
 
-test('Schnellerfassung bei 390 px: die Hinweiszeile beim Tippen von „Name sk2 @UHS #lat/lon"', async ({
+test('Schnellerfassung bei 820 px: die Hinweiszeile beim Tippen von „Name sk2 @UHS #lat/lon"', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Ab `md` steht die Kurzeingabe als erste Zeile der Liste (LLH-2420, B5); am Handy gibt es sie
+  // nicht mehr, dort führt nur die Maske (`betroffene-handy.spec.ts`).
+  await page.setViewportSize({ width: 820, height: 1180 });
   await anmelden(page, { startseite: false });
   const einsatzId = await post(page, '/api/incidents', { bezeichnung: `E2E Zeile ${Date.now()}` });
   await post(page, `/api/incidents/${einsatzId}/persons`, { name: 'Anker' });
   await page.goto(`/einsaetze/${einsatzId}/personen`);
   const feld = page.getByRole('textbox', { name: 'Kurzeingabe Person' });
   await expect(feld).toBeVisible();
-  // Was UNTER der Zeile steht: die Lagezeile mit der Sichtungszahl, unter `xl` direkt über der
-  // Liste. Die Statusreiter stehen bei 390 px erst hinter „Filter“ (LLH-1786).
-  const darunter = page.locator('[data-lfh="betroffene-lagezeile"]');
+  // Was UNTER der Zeile steht: der Kopf der Tabelle.
+  const darunter = page.locator('.ant-table-thead').first();
   await expect(darunter).toBeVisible();
   const vorher = await kasten(darunter);
   const werte: string[] = [];
@@ -250,7 +260,7 @@ test('Schnellerfassung bei 390 px: die Hinweiszeile beim Tippen von „Name sk2 
   }
   test.info().annotations.push({
     type: 'messwert',
-    description: `390 px, Verschiebung des Inhalts darunter je Schritt: ${werte.join(' · ')} — größte ${groesste.toFixed(1)}px`,
+    description: `820 px, Verschiebung des Inhalts darunter je Schritt: ${werte.join(' · ')} — größte ${groesste.toFixed(1)}px`,
   });
   // Eine eigene Eingabe darf den Inhalt darunter nicht um mehr als eine Zeile schieben
   // (Kürzel-Hinweis 11 px Mono ≈ 16 px Zeilenhöhe).

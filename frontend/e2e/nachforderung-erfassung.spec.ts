@@ -41,7 +41,10 @@ test('Schnellwahl, Anzahl, Enter: „2× RTW → BR Nord“ an Karte und ETB', a
 
   const karte = page.locator('[data-nachforderung-id]').filter({ hasText: '2× RTW' });
   await expect(karte).toBeVisible();
-  await expect(karte.locator('[data-lfh="nachforderung-ziel"]')).toHaveText('→ BR Nord');
+  // Das Ziel führt auf seinen Raum (LLH-2275): „→ BR Nord ›“ mit dem Namen als Link.
+  const ziel = karte.locator('[data-lfh="nachforderung-ziel"]');
+  await expect(ziel).toHaveText(/^→ BR Nord/);
+  await expect(ziel.getByRole('link', { name: 'BR Nord' })).toBeVisible();
   // Die Serie bleibt offen, „Was“ ist leer, die Vorgabe steht wieder da.
   await expect(paneel.getByRole('combobox', { name: 'Was' })).toHaveValue('');
   await expect(paneel.getByRole('combobox', { name: 'Wohin' })).toHaveValue('BR Nord');

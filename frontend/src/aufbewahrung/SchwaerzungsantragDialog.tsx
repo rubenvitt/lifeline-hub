@@ -10,6 +10,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ZIEL_ART } from './archivText';
 import { Feld } from '../components/instrument';
 import { pflicht } from '../components/pflichtRegel';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Rückfrage vor einem Löschersuchen nach Art. 17 (LFH-751, Spec `aufbewahrung-loeschersuchen`,
@@ -83,7 +84,7 @@ export default function SchwaerzungsantragDialog({
 }: SchwaerzungsantragDialogProps) {
   const qc = useQueryClient();
   const { token } = theme.useToken();
-  const [faellig] = useState(() => vollzugAb(new Date()));
+  const [faellig] = useState(() => vollzugAb(serverJetzt().toDate()));
   const { message } = App.useApp();
   const [form] = Form.useForm<AntragWerte>();
   const aktenzeichen = Form.useWatch('aktenzeichen', form);

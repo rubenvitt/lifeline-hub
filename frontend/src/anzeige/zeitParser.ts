@@ -78,6 +78,8 @@ const ISO = /^([0-9]{4})-([0-9]{2})-([0-9]{2})[ t]([0-9]{1,2}):([0-9]{2})(?::([0
 const RELATIV = /^([+-]) ?([0-9]{1,4}) ?(m|min|h|std)?$/;
 const DEUTSCH_TAG = /^([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{2}|[0-9]{4})?$/;
 const ISO_TAG = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+/** Tagesteil der DTG („10okt26“): so zeigt ein Tagesfeld seinen Wert taktisch (LLH-2278). */
+const DTG_TAG = /^([0-9]{1,2}) ?([a-zäöü]{3,4}) ?([0-9]{2}|[0-9]{4})?$/;
 
 interface Uhr {
   stunde: number;
@@ -233,6 +235,13 @@ function lies(t: string, o: DeutungsOptionen): Ergebnis {
     if (de) {
       const jahr = vollesJahr(de[3], datumAus(heuteInZone(o.zone, o.jetzt)).jahr);
       return vollesDatum({ jahr, monat: +de[2], tag: +de[1] }, ohne, o);
+    }
+    const dtgTag = DTG_TAG.exec(t);
+    if (dtgTag) {
+      const monat = MONATSNAMEN[dtgTag[2]];
+      if (!monat) return { grund: GRUND.monatsname };
+      const jahr = vollesJahr(dtgTag[3], datumAus(heuteInZone(o.zone, o.jetzt)).jahr);
+      return vollesDatum({ jahr, monat, tag: +dtgTag[1] }, ohne, o);
     }
     return { grund: GRUND.unlesbar };
   }

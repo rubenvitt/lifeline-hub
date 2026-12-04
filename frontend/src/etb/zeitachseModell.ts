@@ -7,6 +7,7 @@ import { uhrzeit, zeitKurz } from '../anzeige/zeitDarstellung';
 import type { EtbZeile } from './etbZeile';
 import { istNachgetragen } from './typFarben';
 import { etbTypMehrzahl } from '../theme/statusFarben';
+import { serverJetztMs } from '../offline/serveruhr';
 
 /** Zahl je Typ aus der serverseitigen Zählung (LFH-612). */
 type EtbTypZaehler = EtbZaehler['je_typ'];
@@ -41,7 +42,7 @@ interface Stundengruppe {
 export function stundenKopf(
   utc: string,
   konv: AnzeigeKonventionen,
-  jetzt: number = Date.now(),
+  jetzt: number = serverJetztMs(),
 ): string {
   return zeitKurz(inZone(utc, konv).startOf('hour'), konv, jetzt);
 }

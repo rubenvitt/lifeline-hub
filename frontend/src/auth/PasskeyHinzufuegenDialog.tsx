@@ -27,7 +27,7 @@ import {
 } from '../api/webauthn';
 import { kalenderdatumLang } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { serverJetzt } from '../offline/serveruhr';
+import { serverJetzt, serverJetztMs } from '../offline/serveruhr';
 
 /** Zurück auf diese Adresse leitet der SSO-Weg (mit `bestaetigt=1` bzw. `bestaetigung=…`). */
 export const PASSKEY_NEU_PFAD = '/profil?passkey=neu';
@@ -40,12 +40,15 @@ interface Werte {
   label?: string;
 }
 
-/** `confirmed_until` (UTC, mit oder ohne Zonenangabe) → liegt es noch in der Zukunft? */
+/**
+ * `confirmed_until` (UTC, mit oder ohne Zonenangabe) → liegt es noch in der Zukunft? Nach der
+ * Serveruhr (LLH-2417): der Server setzt und prüft die Frist.
+ */
 function istBestaetigt(bis: string | null | undefined): boolean {
   if (!bis) return false;
   const text = bis.trim().replace(' ', 'T');
   const mitZone = /(?:[zZ]|[+-]\d\d:?\d\d)$/.test(text);
-  return Date.parse(mitZone ? text : `${text}Z`) > Date.now();
+  return Date.parse(mitZone ? text : `${text}Z`) > serverJetztMs();
 }
 
 /**

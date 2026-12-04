@@ -5,8 +5,9 @@
  *
  * Textfeld zuerst (`openspec/changes/archive/2026-10-17-ri685cfi-zeiteingabe-tippen-schnellwahl/design.md`, D1–D8):
  * - Getippt wird taktisch („1430“, „101430“, „101430okt26“), deutsch, ISO oder relativ („-5“,
- *   „+2h“, „j“); die eine Deutung ist `zeitParser.ts`. Das Feld zeigt seinen Wert als DTG
- *   („161430okt26“, Entscheidung E1), beim Tippen daneben die Deutung oder den Grund.
+ *   „+2h“, „j“); die eine Deutung ist `zeitParser.ts`. Das Feld zeigt seinen Wert in der
+ *   wirksamen Zeitdarstellung (`161430okt26` bzw. `16.10.26 14:30`, LLH-2278), beim Tippen
+ *   daneben die Deutung oder den Grund.
  * - Enter übernimmt (und das Formular sendet wie gewohnt), Verlassen übernimmt eine lesbare
  *   Eingabe, Escape verwirft. Unlesbares wird nie übernommen und nie still korrigiert: Enter sendet
  *   dann nicht, und beim Verlassen bleibt der Text samt Grund stehen (LLH-1768, löst D3 ab). Der
@@ -24,6 +25,7 @@
  */
 import { Button, Input, Popover, Space, theme, type InputRef } from 'antd';
 import type { Dayjs } from 'dayjs';
+import type { Zeitdarstellung } from '../api/types';
 import {
   useEffect,
   useId,
@@ -49,7 +51,7 @@ import { useViewport, type AbBreitePunkt } from '../components/useViewport';
 import { IconKalender } from '../icons';
 import { serverJetzt } from '../offline/serveruhr';
 import { useAnzeigeKonventionen } from './AnzeigeKonventionenContext';
-import { formatDtg } from './format';
+import { datum, uhrzeit, zeitpunkt, ZEITDARSTELLUNG_VORGABE } from './zeitDarstellung';
 import { ZeitKalender } from './ZeitKalender';
 import { ZeitSchnellwahlKnoepfe } from './ZeitSchnellwahlKnoepfe';
 import { deuteZeit, type Deutung, type ZeitArt } from './zeitParser';
@@ -77,6 +79,11 @@ export interface ZeitEingabeKontext {
   zone: string | null;
   /** Zu nennende Zone, wenn sie von der Browserzone abweicht, sonst `null`. */
   zonenHinweis: string | null;
+  /**
+   * Wirksame Zeitdarstellung (Gerät vor Einsatz vor Organisation, im Druck ohne Gerät): das Feld
+   * zeigt seinen Wert so wie jede andere Zeit daneben (LLH-2278).
+   */
+  darstellung: Zeitdarstellung;
   /** Liegt der Kalendertag einer Wanduhr nach „heute“ der Anzeigezone? */
   istZukunftstag: (wanduhr: Dayjs) => boolean;
 }
@@ -86,13 +93,15 @@ export function useZeitEingabe(): ZeitEingabeKontext {
   const { konventionen } = useAnzeigeKonventionen();
   const zone = effektiveZone(konventionen.zeitzone);
   const zonenHinweis = zone && kanonisch(zone) !== kanonisch(browserZone()) ? zone : null;
+  const darstellung = konventionen.zeitdarstellung ?? ZEITDARSTELLUNG_VORGABE;
   return useMemo(
     () => ({
       zone,
       zonenHinweis,
+      darstellung,
       istZukunftstag: (w) => istZukunftstag(w, zone),
     }),
-    [zone, zonenHinweis],
+    [zone, zonenHinweis, darstellung],
   );
 }
 
@@ -155,9 +164,20 @@ function gleich(a: Dayjs | null | undefined, b: Dayjs | null | undefined): boole
   return a.valueOf() === b.valueOf();
 }
 
-/** Anzeige eines Tages ohne Uhrzeit (`nurTag`): keine DTG, ein Tag ist kein Zeitpunkt. */
-function formatTag(zeitpunkt: Dayjs, zone: string | null): string {
-  return zuWanduhr(zeitpunkt, zone).format('DD.MM.YYYY');
+/**
+ * Text des Felds für einen Wert, in der wirksamen Darstellung (LLH-2278): ein Tag ohne Uhrzeit
+ * (`nurTag`) wie {@link datum} (`10okt26` bzw. `10.10.26`), heute mit `kurz` nur die Uhrzeit,
+ * sonst der volle Zeitpunkt. Der Parser liest jede dieser Formen zurück.
+ */
+function feldText(
+  wert: Dayjs,
+  z: Pick<ZeitEingabeKontext, 'zone' | 'darstellung'>,
+  form: 'tag' | 'kurz' | 'zeitpunkt',
+): string {
+  const konv = { zeitzone: z.zone, zeitdarstellung: z.darstellung };
+  if (form === 'tag') return datum(wert, konv);
+  if (form === 'kurz' && istHeute(wert, z.zone)) return uhrzeit(wert, konv);
+  return zeitpunkt(wert, konv);
 }
 
 export interface ZeitpunktEingabeProps {
@@ -325,11 +345,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
   }
 
   const anzeige = wert
-    ? nurTag
-      ? formatTag(wert, z.zone)
-      : kurzAnzeige && istHeute(wert, z.zone)
-        ? zuWanduhr(wert, z.zone).format('HHmm')
-        : formatDtg(wert, z.zone)
+    ? feldText(wert, z, nurTag ? 'tag' : kurzAnzeige ? 'kurz' : 'zeitpunkt')
     : '';
   const deutung: Deutung | null =
     text === null || text === anzeige
@@ -387,7 +403,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
     : deutung?.ok && deutung.zeitpunkt
       ? {
           art: 'deutung',
-          text: `= ${nurTag ? formatTag(deutung.zeitpunkt, z.zone) : formatDtg(deutung.zeitpunkt, z.zone)}${
+          text: `= ${feldText(deutung.zeitpunkt, z, nurTag ? 'tag' : 'zeitpunkt')}${
             deutung.hinweis ? ` · ${deutung.hinweis}` : ''
           }`,
         }
@@ -435,6 +451,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
       wert={wert}
       zone={z.zone}
       zonenHinweis={z.zonenHinweis}
+      darstellung={z.darstellung}
       jetzt={serverJetzt}
       art={art}
       keineZukunftstage={keineZukunftstage}

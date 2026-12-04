@@ -2,7 +2,7 @@
 titel: Personal
 gruppen: [fuehrung]
 reihenfolge: 220
-quellen: [frontend/src/pages/PersonalPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/pages/PersonalPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/EinsatzkraftPage.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx, frontend/src/kraefte/einteilungKern.ts, frontend/src/kraefte/useEinteilungSchreiben.ts, frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/einsatzfunktionKern.ts, frontend/src/pages/lagekarte/leistenDaten.ts, frontend/src/pages/lagekarte/marker.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/kraefte/PersonalDisponierenModal.tsx, frontend/src/kraefte/SammelGruende.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/AdhocPersonModal.tsx, frontend/src/kraefte/statusAchse.ts, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_personal.rs, src/routes/zeitachse.rs, src/routes/einsatz_einheit.rs, src/personal/repo.rs, src/personal/disposition_repo.rs, src/personal/ruecknahme.rs, frontend/src/kraefte/ruecknahmeSatz.ts, src/kraefte_disposition.rs, src/entlassung.rs, src/auth/bootstrap.rs, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/BemerkungZelle.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
 ---
 
 ## Überblick
@@ -79,15 +79,19 @@ Ad-hoc-Kräfte tragen in der Liste die Marke „ad-hoc“.
 Für Einsatzleitung und Führungspersonal, in der Liste oder in der Ansicht der Person:
 
 1. In der Spalte „Einheit“ der Person „Einheit eintragen“ wählen, bei einer schon gesetzten
-   Einheit auf ihren Namen klicken.
+   Einheit den Stift „Einheit bearbeiten“ neben ihrem Namen. Der Name selbst führt zur Einheit.
 2. Die Einheit wählen und „Speichern“ wählen. Die Auswahl ist nach Abschnitt gruppiert, Einheiten
    ohne Abschnitt stehen zuletzt unter „ohne Abschnitt“. Erst „Speichern“ ändert etwas; Escape
-   oder „Abbrechen“ verwirft die Wahl.
+   oder „Abbrechen“ verwirft die Wahl. Gibt es die Einheit noch nicht, ihren Namen tippen und
+   „„‹Name›“ als Einheit anlegen“ wählen: Die Einheit entsteht mit diesem Namen und ist gewählt;
+   Typ, Abschnitt und Führung ergänzt ihre eigene Seite.
 
    ![Personalliste; an der Zeile einer nicht eingeteilten Person schwebt die Einheitsauswahl, gewählt „Rettungsstaffel“, darunter „Speichern“ und „Abbrechen“](../bilder/personal/einteilen.png)
 
 3. Ebenso in der Spalte „Fahrzeug“ das Fahrzeug wählen. Die Fahrzeuge der eigenen Einheit stehen
-   oben unter „Einheit «…»“, die übrigen unter „Weitere Fahrzeuge“.
+   oben unter „Einheit «…»“, die übrigen unter „Weitere Fahrzeuge“. Ein Fahrzeug, das es im
+   Einsatz noch nicht gibt, entsteht über „„‹Funkrufname›“ als Fahrzeug anlegen“ als
+   Ad-hoc-Fahrzeug.
 4. In der Spalte „Position“ Führer, Unterführer oder Mannschaft wählen und speichern. Die Liste
    zeigt die Position als „F“, „UF“ oder „M“.
 5. Zum Entfernen einer Angabe das Feld leeren und speichern; die Person steht dann wieder unter

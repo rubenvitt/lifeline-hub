@@ -93,6 +93,7 @@ function brDetail(
     geaendert_at: 'x',
     geaendert_von: 1,
     storniert_at: null,
+    wartezeit_schwelle_min: 120,
     ...over,
     einheiten,
     fahrzeuge,
@@ -2079,6 +2080,25 @@ describe('BrDetailPage — Zeile je Kraft mit Wartezeit (LLH-1095 D10)', () => {
     expect(belegungsZeile('1. Zug')).toHaveTextContent('seit 1342 · 49 min');
     expect(kennzahl('Längste Wartezeit')).toHaveTextContent('49 min');
     expect(zaehler.detail).toBe(abrufe);
+  });
+
+  it('ab der Schwelle gelb mit „wartet lange“, Zeile und Kennzahl (LLH-2277)', async () => {
+    stelleBelegtBereit({ ...BELEGT, wartezeit_schwelle_min: 45 });
+    renderBrDetail();
+    await screen.findByText('1. Zug');
+    // 1. Zug wartet 48 min (über 45), Trupp 2 erst 25 min.
+    expect(belegungsZeile('1. Zug')).toHaveTextContent('seit 1342 · 48 min · wartet lange');
+    expect(belegungsZeile('Trupp 2')).not.toHaveTextContent('wartet lange');
+    expect(kennzahl('Längste Wartezeit')).toHaveTextContent('seit 1342 · wartet lange');
+    expect(kennzahl('Längste Wartezeit')).toHaveAttribute('data-ton', 'achtung');
+  });
+
+  it('unter der Schwelle bleibt alles neutral', async () => {
+    stelleBelegtBereit();
+    renderBrDetail();
+    await screen.findByText('1. Zug');
+    expect(belegungsZeile('1. Zug')).not.toHaveTextContent('wartet lange');
+    expect(kennzahl('Längste Wartezeit')).not.toHaveTextContent('wartet lange');
   });
 
   it('Einheit mit Typ, Stärke und den Funkrufnamen ihrer Fahrzeuge', async () => {

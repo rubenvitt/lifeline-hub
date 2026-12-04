@@ -3,11 +3,11 @@ import { STAERKE_AUSGESCHRIEBEN, STAERKE_SCHREIBWEISE } from '../../anzeige/stae
 import { IconBericht, IconPlus } from '../../icons';
 import { useWasBrennt } from '../../lage/useWasBrennt';
 import { alarmZiel } from '../../lage/alarmZiel';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Breadcrumb, Button } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import EinsatzSeite from '../../components/EinsatzSeite';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import {
@@ -80,6 +80,7 @@ import {
 import { listeAbloesungen } from '../../api/abloesungen';
 import { listeEinheitenPerioden } from '../../api/kraefteZeitachse';
 import { findOhneSchicht } from '../../abloesung/ohneSchicht';
+import { useUhr } from '../../abloesung/useUhr';
 import { darfZaehlerZeigen } from '../../einsatz/useModulZaehler';
 import {
   auftraegePfad,
@@ -219,16 +220,6 @@ function zustandVon(freigaben: FreigabenStand, ...quellen: Quelle[]): Zustand {
   );
 }
 
-/** Die Uhr der Seite — tickt alle 30 s, damit „in 60 min" und Fristfarben mitlaufen. */
-function useJetzt(intervallMs = 30_000): Dayjs {
-  const [jetzt, setJetzt] = useState(() => dayjs());
-  useEffect(() => {
-    const t = window.setInterval(() => setJetzt(dayjs()), intervallMs);
-    return () => window.clearInterval(t);
-  }, [intervallMs]);
-  return jetzt;
-}
-
 /** Icon mit `aria-hidden`-Hülle (Bedien-Leitlinie: der Name kommt aus dem Text). */
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -249,7 +240,9 @@ export default function UeberblickPage() {
   const { waehle, linkFaenger } = useModulWahl();
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
-  const jetzt = useJetzt();
+  // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
+  // „überfällig“ schlagen ohne Live-Ereignis um.
+  const jetzt = useUhr();
   const { benutzer } = useAuth();
   // „Offene Vorgänge“ für alle oder meine Stelle (LLH-1145 D5): die Wahl steht in der URL.
   const [suche, setSuche] = useSearchParams();

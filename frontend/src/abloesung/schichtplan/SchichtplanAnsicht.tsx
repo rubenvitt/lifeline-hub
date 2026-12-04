@@ -34,7 +34,7 @@ import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
 import { useModulFreigaben } from '../../einsatz/useSprungSperre';
 import { formatRegelKurz } from '../schichtmodellText';
 import { useUhr } from '../useUhr';
-import GrenzwerteZeile from './GrenzwerteZeile';
+import SchichtplanEinlesen from './SchichtplanEinlesen';
 import HelferListe from './HelferListe';
 import { spanneAus, type SpannenWahl } from './raster';
 import SchichtplanEditor, { type SchichtplanEditorAdapter } from './SchichtplanEditor';
@@ -46,6 +46,8 @@ import {
   personenOptionen,
   postenSchluessel,
 } from './schichtplanZeilen';
+import { serverJetztMs } from '../../offline/serveruhr';
+import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
 
 /**
  * Ansicht „Schichtplan“ der Ablösung (`?ansicht=plan`, LLH-1554, Konzept LLH-1523 Abschnitt 6):
@@ -64,11 +66,11 @@ import {
  * LLH-1555 Welle 3: über dem Raster die Wechsel-Leiste (`SchichtplanWechselLeiste`), je Zeitpunkt
  * die Wechsel laut Plan mit ihrem Griff; ein gebündelter Hinweis springt mit `?wechsel=` hinein.
  *
- * LLH-1603: Unter der Werkzeugzeile nennt `GrenzwerteZeile` Höchstdienst und Mindestruhe; bedient
- * werden sie nur in Einstellungen › Ablösung.
+ * LLH-1603: Höchstdienst und Mindestruhe stehen und werden bedient nur in Einstellungen › Ablösung
+ * (LLH-2418, A4: die Lesezeile über dem Raster ist entfallen).
  *
  * LLH-1584: Strg/Alt beim Verschieben kopiert den Block (mit Personen, ohne Notiz), der Blockdialog
- * kopiert ihn als nächsten Block (ohne Personen) und öffnet die Kopie, „Schichten erzeugen“ füllt
+ * kopiert ihn als nächsten Block (ohne Personen) und öffnet die Kopie, „Blöcke erzeugen“ füllt
  * einen Zeitraum am Posten (`SchichtenErzeugenDialog`).
  *
  * Hülle des gemeinsamen `SchichtplanEditor` (Change `y106s29r-blockplan-kern`, D6): hier stehen
@@ -94,8 +96,10 @@ interface SchichtplanAnsichtProps {
    * (LLH-1604, `SchichtplanSchleuse`, `bereit`). Vorgabe `true`.
    */
   abschnitteBereit?: boolean;
-  /** Weitere Werkzeuge rechts neben „Block anlegen“ (etwa „Schichtplan einlesen“, LLH-1556). */
+  /** Weitere Werkzeuge rechts in der Werkzeugzeile (etwa der Fehler der Excel-Mappe). */
   werkzeuge?: ReactNode;
+  /** „Schichtplan einlesen“ (LLH-1556) im Menü „Mehr“ anbieten (Schreibrecht und Personal). */
+  einlesen?: boolean;
   /** Sprung `?wechsel=<minute>` (LLH-1555): dieser Zeitpunkt steht in der Wechsel-Leiste gewählt. */
   wechselSprung?: number;
   /** Kennung des Sprungs (`location.key`): derselbe Sprung noch einmal wählt erneut. */
@@ -117,6 +121,7 @@ export default function SchichtplanAnsicht({
   abschnitte,
   abschnitteBereit = true,
   werkzeuge,
+  einlesen = false,
   wechselSprung,
   wechselSprungKennung,
   onVollziehen,
@@ -127,6 +132,7 @@ export default function SchichtplanAnsicht({
   const jetzt = useUhr().valueOf();
   const [spannenWahl, setSpannenWahl] = useState<SpannenWahl>('12h');
   const [isHelferOpen, setHelferOpen] = useState(false);
+  const [einlesenOffen, setEinlesenOffen] = useState(false);
   // Gewählter Zeitpunkt der Wechsel-Leiste; ein neuer Sprung wählt seinen.
   const [wechselGewaehlt, setWechselGewaehlt] = useState<number | null>(wechselSprung ?? null);
   useEffect(() => {
@@ -173,17 +179,19 @@ export default function SchichtplanAnsicht({
   const einsatzModell = einsatzVorgabeQuery.data?.schichtmodell ?? null;
   const schichtmodellKurz = einsatzModell ? formatRegelKurz(einsatzModell, konventionen) : null;
 
-  // Uhrabhängige Befunde (Plan gegen Ist ab Blockbeginn + 10 min) ändern sich ohne Ereignis.
+  // Uhrabhängige Befunde (Plan gegen Ist ab Blockbeginn + 10 min) ändern sich ohne Ereignis. Der
+  // Wecker rechnet nach der Serveruhr (LLH-2417): `naechste_pruefung_at` ist ein Serverzeitpunkt.
   const naechstePruefung = planQuery.data?.naechste_pruefung_at ?? null;
+  const versatz = useServeruhrVersatz();
   useEffect(() => {
     if (!naechstePruefung) return;
-    const bis = (alsZeitpunkt(naechstePruefung)?.valueOf() ?? 0) - Date.now();
+    const bis = (alsZeitpunkt(naechstePruefung)?.valueOf() ?? 0) - serverJetztMs();
     const t = window.setTimeout(
       () => void qc.invalidateQueries({ queryKey: einsatzKeys.schichtplan(einsatzId) }),
       Math.max(1_000, Math.min(bis + 1_000, 2_147_000_000)),
     );
     return () => window.clearTimeout(t);
-  }, [naechstePruefung, qc, einsatzId]);
+  }, [naechstePruefung, qc, einsatzId, versatz]);
 
   const plan = planQuery.data;
   const bloecke = useMemo(() => (plan?.bloecke ?? []).map(alsRasterBlock), [plan]);
@@ -296,6 +304,15 @@ export default function SchichtplanAnsicht({
     isErzeugenDisabled: !plan,
     beschriftung: 'Schichtplan',
     fehlerTitel: 'Schichtplan nicht geändert',
+    mehr: einlesen
+      ? [
+          {
+            key: 'einlesen',
+            label: 'Schichtplan einlesen',
+            onWahl: () => setEinlesenOffen(true),
+          },
+        ]
+      : [],
     tools: (
       <>
         <SegmentUmschalter
@@ -306,6 +323,13 @@ export default function SchichtplanAnsicht({
           zahl={helferAnzahl == null ? undefined : String(helferAnzahl)}
         />
         {werkzeuge}
+        {einlesen && (
+          <SchichtplanEinlesen
+            einsatzId={einsatzId}
+            offen={einlesenOffen}
+            onSchliessen={() => setEinlesenOffen(false)}
+          />
+        )}
       </>
     ),
     // Ohne geladenen Plan bleibt das Raster mit Ladekreis bzw. Fehlerhinweis stehen: eine leere
@@ -330,13 +354,6 @@ export default function SchichtplanAnsicht({
       ) : undefined,
     header: (
       <>
-        {plan && (
-          <GrenzwerteZeile
-            einsatzId={einsatzId}
-            grenzwerte={plan.grenzwerte}
-            canWrite={darfSchreiben}
-          />
-        )}
         {planQuery.isError && (
           <Alert
             type="error"
@@ -362,6 +379,14 @@ export default function SchichtplanAnsicht({
     },
     wechsel: {
       canWechsel: wechselMoeglich,
+      vollzug: (b) => {
+        if (!darfSchreiben || !onVollziehen) return undefined;
+        const eintrag = plan?.wechsel
+          .flatMap((w) => w.eintraege)
+          .find((e) => e.block_id === b.id && e.art === 'einheit' && e.stand === 'offen');
+        const id = eintrag?.abloesung_id;
+        return id != null ? () => onVollziehen(id) : undefined;
+      },
       renderLeiste: (griff) =>
         plan && (
           <SchichtplanWechselLeiste

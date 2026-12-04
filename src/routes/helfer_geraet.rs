@@ -116,6 +116,17 @@ pub async fn liste(
     Ok(Json(geraet::liste(&state.pool, admin.0.org_id).await?))
 }
 
+/// GET /api/helper-devices/invitations — Stand des gültigen Org-QR (ohne Code): erstellt und
+/// eingelöst. 200 mit `null`, wenn es keinen gültigen gibt.
+pub async fn einladung_stand(
+    State(state): State<AppState>,
+    admin: AdminUser,
+) -> Result<Json<Option<geraet::HelferGeraetEinladungStand>>, AppError> {
+    Ok(Json(
+        geraet::einladung_stand(&state.pool, admin.0.org_id).await?,
+    ))
+}
+
 /// POST /api/helper-devices/invitations — neuer Org-QR; ersetzt einen gültigen alten. 201 mit
 /// dem Code.
 pub async fn einladung_anlegen(

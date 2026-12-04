@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import { formatDtg, MONATE_DTG, formatKoordinate, formatDistanz } from './format';
+import { MONATE_DTG, formatKoordinate, formatDistanz } from './format';
+import { zeitpunkt } from './zeitDarstellung';
+
+/** Volle DTG in der Zone, taktisch (Rolle „Zeitpunkt“). */
+const formatDtg = (d: dayjs.Dayjs, zeitzone: string) =>
+  zeitpunkt(d, { zeitzone, zeitdarstellung: 'taktisch' });
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -82,9 +87,5 @@ describe('formatDtg (DTG nach FwDV/DV 810, Entscheidung E1)', () => {
 
   it('nimmt beim Jahreswechsel Tag, Monat und Jahr der Anzeigezone', () => {
     expect(formatDtg(dayjs.utc('2026-12-31 23:30:00'), 'Europe/Berlin')).toBe('010030jan27');
-  });
-
-  it('bleibt taktisch: das Zeitfeld zeigt immer die DTG (Spec `zeiteingabe`)', () => {
-    expect(formatDtg(dayjs.utc('2026-10-17 12:30:00'), 'Europe/Berlin')).toBe('171430okt26');
   });
 });

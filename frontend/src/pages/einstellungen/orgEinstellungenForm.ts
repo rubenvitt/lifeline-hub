@@ -51,6 +51,7 @@ export interface FormWerteEinsatz {
   meldung_bestaetigung_frist_min?: number;
   auftrag_quittierung_frist_min?: number;
   rueckmeldung_frist_min?: number;
+  br_wartezeit_schwelle_min?: number;
   auto_etb_eintraege: boolean;
   /** „Ortung im Einsatz“ (Helfer-App); an erst nach dem Bestätigungsdialog. */
   ortung_im_einsatz: boolean;
@@ -84,6 +85,7 @@ export function zuUpdate(e: OrgEinstellungen): OrgEinstellungenUpdate {
     meldung_bestaetigung_frist_min: e.meldung_bestaetigung_frist_min ?? null,
     auftrag_quittierung_frist_min: e.auftrag_quittierung_frist_min ?? null,
     rueckmeldung_frist_min: e.rueckmeldung_frist_min ?? null,
+    br_wartezeit_schwelle_min: e.br_wartezeit_schwelle_min ?? null,
     // 0 = aus; null/1 = an (Default an).
     auto_etb_eintraege: e.auto_etb_eintraege !== 0,
   };
@@ -124,6 +126,7 @@ export function normalisiereEinsatz(
   | 'meldung_bestaetigung_frist_min'
   | 'auftrag_quittierung_frist_min'
   | 'rueckmeldung_frist_min'
+  | 'br_wartezeit_schwelle_min'
   | 'auto_etb_eintraege'
   | 'aufbewahrung_kategorien'
   | 'ortung_im_einsatz'
@@ -140,6 +143,7 @@ export function normalisiereEinsatz(
     meldung_bestaetigung_frist_min: w.meldung_bestaetigung_frist_min ?? null,
     auftrag_quittierung_frist_min: w.auftrag_quittierung_frist_min ?? null,
     rueckmeldung_frist_min: w.rueckmeldung_frist_min ?? null,
+    br_wartezeit_schwelle_min: w.br_wartezeit_schwelle_min ?? null,
     auto_etb_eintraege: w.auto_etb_eintraege,
     aufbewahrung_kategorien: kategorieVorgaben(w.kategorien),
     ortung_im_einsatz: w.ortung_im_einsatz,
@@ -189,6 +193,7 @@ export function initialEinsatz(e: OrgEinstellungen): FormWerteEinsatz {
     meldung_bestaetigung_frist_min: e.meldung_bestaetigung_frist_min ?? undefined,
     auftrag_quittierung_frist_min: e.auftrag_quittierung_frist_min ?? undefined,
     rueckmeldung_frist_min: e.rueckmeldung_frist_min ?? undefined,
+    br_wartezeit_schwelle_min: e.br_wartezeit_schwelle_min ?? undefined,
     auto_etb_eintraege: e.auto_etb_eintraege !== 0,
     ortung_im_einsatz: e.ortung_im_einsatz,
     ortung_personen: e.ortung_im_einsatz && e.ortung_personen,

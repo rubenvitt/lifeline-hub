@@ -65,16 +65,17 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await waehleStehend(page, EINHEIT);
   await page.getByRole('button', { name: `Einheit zu ${NAME} speichern` }).click();
   const einheitWert = zeile.getByRole('button', { name: `Einheit zu ${NAME} bearbeiten` });
-  await expect(einheitWert).toHaveText(EINHEIT);
+  // Der Wert ist der Rückverweis; der Stift nennt ihn als Beschreibung (LLH-2275).
+  await expect(einheitWert).toHaveAccessibleDescription(EINHEIT);
 
   // ── Fahrzeug: die Fahrzeuge der eigenen Einheit stehen vorn ──
   await zeile.getByRole('button', { name: `Fahrzeug zu ${NAME} eintragen` }).click();
   await page.getByRole('combobox', { name: `Fahrzeug zu ${NAME}` }).click();
   await waehleStehend(page, FAHRZEUG);
   await page.getByRole('button', { name: `Fahrzeug zu ${NAME} speichern` }).click();
-  await expect(zeile.getByRole('button', { name: `Fahrzeug zu ${NAME} bearbeiten` })).toHaveText(
-    FAHRZEUG,
-  );
+  await expect(
+    zeile.getByRole('button', { name: `Fahrzeug zu ${NAME} bearbeiten` }),
+  ).toHaveAccessibleDescription(FAHRZEUG);
   // Eigenes Fahrzeug der Einheit: keine Marke „andere Einheit“.
   await expect(zeile.getByText('andere Einheit')).toHaveCount(0);
 
@@ -92,8 +93,12 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await region.getByRole('link', { name: NAME }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${s.einsatzId}/personal/${s.epId}$`));
   await expect(page.getByRole('heading', { name: new RegExp(NAME), level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Einheit bearbeiten' })).toHaveText(EINHEIT);
-  await expect(page.getByRole('button', { name: 'Fahrzeug bearbeiten' })).toHaveText(FAHRZEUG);
+  await expect(
+    page.getByRole('button', { name: 'Einheit bearbeiten' }),
+  ).toHaveAccessibleDescription(EINHEIT);
+  await expect(
+    page.getByRole('button', { name: 'Fahrzeug bearbeiten' }),
+  ).toHaveAccessibleDescription(FAHRZEUG);
   // Die Ansicht trägt keinen Aufklapper, die Zeitachse steht als Paneel.
   await expect(page.getByRole('heading', { name: 'Zeitachse', exact: true })).toBeVisible();
 

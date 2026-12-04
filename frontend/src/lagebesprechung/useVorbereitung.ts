@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AbrufZustand } from '../api/abrufZustand';
@@ -13,6 +13,7 @@ import {
 import { baueLagebild, kennzahlReihe } from '../pages/lage-dashboard/lagebild';
 import { kraefteZustand, useLagebild } from '../pages/lage-dashboard/useLagebild';
 import { quellenLaden, vorbereitungsZeilen, type VorbereitungsZeile } from './vorbereitung';
+import { useUhr } from '../abloesung/useUhr';
 
 dayjs.extend(utc);
 
@@ -61,11 +62,8 @@ export function useVorbereitung({
   besprechungStand,
 }: VorbereitungsEingang): Vorbereitung {
   const { konventionen: konv } = useAnzeigeKonventionen();
-  const [jetzt, setJetzt] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setJetzt(Date.now()), TAKT_MS);
-    return () => window.clearInterval(t);
-  }, []);
+  // Serveruhr (LLH-2417): das Alter der Lagedaten misst sich an Zeitpunkten des Servers.
+  const jetzt = useUhr(TAKT_MS).valueOf();
 
   const { q, zustand, basis, stand: standVon } = useLagebild(einsatzId, { mitPegel: false });
   // Die Lageplätze (Pegel, Evakuiert) zeigt die Vorbereitung nicht: sie baut mit der Reihe ohne

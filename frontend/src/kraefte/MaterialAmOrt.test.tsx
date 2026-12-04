@@ -792,10 +792,27 @@ describe('MaterialAmOrt: Lösen bei Verbrauchsgut im ⋮ (LLH-1924)', () => {
     expect(within(decke).queryByRole('button', { name: 'Aktionen zu Wolldecke' })).toBeNull();
   });
 
-  it('das Kontextmenü am Namen bietet dasselbe „Lösen“', async () => {
+  it('das Kontextmenü am Namen bietet dasselbe „Lösen“ (Taste; auf dem Link bleibt das Browsermenü)', async () => {
     zeige();
-    fireEvent.contextMenu(screen.getByText('Wolldecke'), { button: 2 });
+    const name = screen.getByRole('link', { name: 'Wolldecke' });
+    fireEvent.contextMenu(name, { button: 2 });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.keyDown(name, { key: 'ContextMenu' });
     const liste = await waitFor(() => screen.getByRole('menu'));
     expect(within(liste).getByRole('menuitem', { name: 'Lösen' })).toBeInTheDocument();
+  });
+
+  it('der Postenname führt auf seine Zeile in der Materialliste (LLH-2275)', () => {
+    zeige();
+    expect(screen.getByRole('link', { name: 'Wolldecke' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/material?material=1',
+    );
+  });
+
+  it('ohne Freigabe Material steht der Postenname als Text', () => {
+    zeige({ materialFrei: false, angebot: undefined });
+    expect(screen.getByText('Wolldecke')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wolldecke' })).toBeNull();
   });
 });

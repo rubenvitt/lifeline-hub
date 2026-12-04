@@ -132,19 +132,36 @@ test('„Menge …“ 60 bucht sofort eine Ausgabe über 60 EP', async ({ page }
   expect(z.ausgaben.map((a) => a.menge)).toEqual([60]);
 });
 
-test('vergangenes Zeitfenster: Zähltasten gesperrt, „Ausgabe nachtragen“ trägt nach', async ({
+test('vergangenes Zeitfenster: Rückfrage statt Sperre, „Ausgabe nachtragen“ trägt nach (LLH-2276)', async ({
   page,
 }) => {
   const { e, zf } = await saeen(page, -180, -60);
   await oeffne(page, e, zf);
   await expect(plus1(page)).toBeDisabled();
   await expect(page.locator('[data-lfh="zaehltasten-grund"]')).toHaveText('Zeitfenster vorbei');
-  await page.getByRole('button', { name: 'Ausgabe nachtragen', exact: true }).click();
+  const rueckfrage = page.getByRole('group', { name: 'Rückfrage' });
+  await expect(rueckfrage).toContainText('Gezählt wird mit der Uhrzeit jetzt.');
+  await rueckfrage.getByRole('button', { name: 'Ausgabe nachtragen', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Ausgabe nachtragen: Mittag Deich' });
   await dialog.getByLabel('Menge (EP)').fill('25');
   await dialog.getByRole('button', { name: 'Nachtragen' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('[data-lfh="ausgabe-zeile"]')).toContainText('25 EP');
+});
+
+test('vergangenes Zeitfenster: „Trotzdem zählen“ zählt mit der Uhrzeit jetzt (LLH-2276)', async ({
+  page,
+}) => {
+  const { e, zf } = await saeen(page, -180, -60);
+  await oeffne(page, e, zf);
+  await page.getByRole('button', { name: 'Trotzdem zählen', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Rückfrage' })).toHaveCount(0);
+  await expect(plus1(page)).toBeEnabled();
+  await plus1(page).click();
+  await page.getByRole('button', { name: 'Buchen', exact: true }).click();
+  await expect
+    .poll(async () => (await zeitfenster(page, e)).ausgegeben.gesamt, { timeout: 10_000 })
+    .toBe(1);
 });
 
 test('ohne Netz: gezählt steht „ausstehend“, nach der Rückkehr läuft genau eine Ausgabe ein', async ({

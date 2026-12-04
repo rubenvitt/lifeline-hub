@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react';
 import { renderMitProviders } from '../../test/utils';
 import type { RueckmeldungAnzeige } from '../meldebildRaster';
 import {
+  EinheitZelle,
   FahrzeugChips,
   KraefteZelle,
   LageZelle,
@@ -62,6 +63,41 @@ const ctx = (teil: Partial<EinheitenSpaltenKontext> = {}): EinheitenSpaltenKonte
   sprungGesperrt: () => false,
   personalBekannt: true,
   ...teil,
+});
+
+describe('Spalte Einheit', () => {
+  const imAbschnitt = {
+    key: 'eh-1',
+    tiefe: 0,
+    zeile: { ...einheit, zusatz: 'Staffel', abschnitt: 'EA Nord' },
+  };
+
+  it('der Abschnitt im Nebentext führt auf seinen Abschnitt (LLH-2275)', () => {
+    renderMitProviders(
+      <EinheitZelle zeile={imAbschnitt} ctx={ctx({ abschnittVon: () => 5 })} onOeffne={() => {}} />,
+    );
+    expect(screen.getByRole('link', { name: 'EA Nord' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einsatzabschnitte?abschnitt=5',
+    );
+    expect(document.querySelector('[data-lfh="kraeftebaum-nebentext"]')).toHaveTextContent(
+      'Staffel · EA Nord',
+    );
+  });
+
+  it('ohne Recht auf Einsatzabschnitte steht der Abschnitt als Text', () => {
+    renderMitProviders(
+      <EinheitZelle
+        zeile={imAbschnitt}
+        ctx={ctx({
+          abschnittVon: () => 5,
+          sprungGesperrt: (m) => m === 'einsatzabschnitte',
+        })}
+      />,
+    );
+    expect(screen.getByText('Staffel · EA Nord')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'EA Nord' })).toBeNull();
+  });
 });
 
 describe('Spalte Lage', () => {
@@ -188,5 +224,46 @@ describe('Spalte Rückmeldung', () => {
       />,
     );
     expect(screen.getByText('…')).toBeInTheDocument();
+  });
+
+  it('mit Ausweg ist ein Problem ein Knopf, der die Erfassung öffnet (LLH-2274)', () => {
+    const aufgerufen: string[] = [];
+    const mitAusweg = ctx({
+      rueckmeldung: {
+        zustand: 'daten',
+        jeZeile: new Map([['eh-1', r({ zustand: 'keine' })]]),
+      },
+      onRueckmeldung: (z) => aufgerufen.push(z.key),
+    });
+    const { rerender } = renderMitProviders(<RueckmeldungKurz zeile={einheit} ctx={mitAusweg} />);
+    const knopf = screen.getByRole('button', {
+      name: `Keine Rückmeldung, Rückmeldung ${einheit.bezeichnung} erfassen`,
+    });
+    knopf.click();
+    expect(aufgerufen).toEqual(['eh-1']);
+    // In der Frist ist es kein Hinweis: Text, kein Knopf.
+    const letzte = {
+      ereigniszeit: JETZT.subtract(12, 'minute').toISOString(),
+      faellig_at: JETZT.add(48, 'minute').toISOString(),
+      lfd_nr: 3,
+      meldeweg: 'funk',
+      meldung_id: 3,
+    } as RueckmeldungAnzeige['letzte'];
+    rerender(
+      <RueckmeldungKurz
+        zeile={einheit}
+        ctx={{
+          ...mitAusweg,
+          rueckmeldung: { zustand: 'daten', jeZeile: new Map([['eh-1', r({ letzte })]]) },
+        }}
+      />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    // Ohne Ausweg (kein Recht) bleibt das Problem Text.
+    rerender(
+      <RueckmeldungKurz zeile={einheit} ctx={{ ...mitAusweg, onRueckmeldung: undefined }} />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Keine Rückmeldung')).toBeInTheDocument();
   });
 });

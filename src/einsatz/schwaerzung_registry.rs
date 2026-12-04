@@ -1268,6 +1268,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Merker „Überfälligkeit dieser Rückmeldung gemeldet“ (LLH-1425, Mig 0255): Verweis
             // auf die Meldung, kein Personenbezug.
             retain("rueckmeldung_ueberfaellig_meldung_id", G_FK),
+            // Merker „schon gemeldet“ (LLH-2277, Mig 0418): das Eintreffen, ab dem die Frist
+            // einer Einheit ohne Rückmeldung lief, und der Beginn der Dienststrecke, deren
+            // Überschreitung gemeldet ist. Zeitpunkte ohne Personenbezug.
+            retain("rueckmeldung_ueberfaellig_eintreffen_at", G_ZEIT),
+            retain("dienst_zu_lang_beginn_at", G_ZEIT),
         ],
     },
     // Letzte Besetzung einer aufgelösten Einheit (LLH-1266, Mig 0252): wer und was beim Auflösen
@@ -2183,6 +2188,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("meldung_bestaetigung_frist_min", G_KONFIG),
             retain("auftrag_quittierung_frist_min", G_KONFIG),
             retain("rueckmeldung_frist_min", G_KONFIG),
+            retain("br_wartezeit_schwelle_min", G_KONFIG),
             retain("auto_etb_eintraege", G_KONFIG),
             retain("retention_dauer_tage", G_KONFIG),
             retain("schichtplan_max_dienst_min", G_KONFIG),
@@ -2810,6 +2816,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // Restposition bleiben. Der Grund des Zurückziehens ist Freitext.
             scrub("zusage_rufnamen", Strategie::NullSetzen, Z_EINSATZ),
             retain("eintreffen_erwartet_at", G_ZEIT),
+            // Merker der Meldung „Nachforderung überfällig“ (LLH-2277, Mig 0418): die gemeldete Zeit.
+            retain("ueberfaellig_gemeldet_fuer_at", G_ZEIT),
             retain("anzahl_angefordert", G_ZAEHLER),
             retain("teilung_aus_id", G_FK),
             retain("zurueckgezogen_at", G_ZEIT),
@@ -3357,6 +3365,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // ferne Kennung ein Zufallswert ohne Personenbezug; der quittierte Stand trägt das
             // Profil und fällt mit ihm.
             retain("vermittelt_an", G_FK),
+            // Merker der Vorwarnung vor dem Ablauf (LLH-2277, Mig 0418): das Ende, vor dem gewarnt
+            // ist.
+            retain("vorgewarnt_fuer_ablauf_at", G_ZEIT),
             retain("instanz_kopplung_id", G_FK),
             retain("ferne_kennung", "Zufällige Kennung der vermittelten Kopplung (UUID, kein Personenbezug)"),
             retain("vermittlung_meldung_bis", G_ZAEHLER),
@@ -3470,6 +3481,19 @@ pub const TABELLEN: &[TabellenRegel] = &[
     // Keine Textspalte: der Text entsteht beim Lesen aus dem Bezug, der selbst gescrubbt wird.
     // Die Zeilen leben kurz (Scheduler: offen 12 h, nach dem Quittieren 24 h) und fallen mit dem
     // Einsatz (CASCADE).
+    // Merker der Hinweise zu UHS- und Pausenwechseln (LLH-2277, Mig 0418): je Einsatz und
+    // Zeitpunkt des Schichtplans einmal. Nur Zeitpunkte, fällt mit dem Einsatz.
+    TabellenRegel {
+        tabelle: "plan_wechsel_hinweis",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("einsatz_id", G_SCOPE),
+            retain("minute", G_ZAEHLER),
+            retain("gemeldet_at", G_ZEIT),
+        ],
+    },
     TabellenRegel {
         tabelle: "benachrichtigung",
         scoping: Scoping::EinsatzId,

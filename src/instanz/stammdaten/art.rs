@@ -126,6 +126,7 @@ pub const BESCHREIBUNGEN: &[ArtBeschreibung] = &[
             "auftrag_quittierung_frist_min",
             "auto_etb_eintraege",
             "rueckmeldung_frist_min",
+            "br_wartezeit_schwelle_min",
             "einsatz_nummer_praefix",
             "skelett_dauer_tage",
             "nachbereitung_tage",

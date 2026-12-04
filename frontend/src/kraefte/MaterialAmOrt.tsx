@@ -397,8 +397,19 @@ export default function MaterialAmOrt({
                 gap: token.marginXS,
               }}
             >
-              {/* Die Zeile hat einen Regler: das Kontextmenü nur am Namen (LLH-1599). */}
-              <span {...(isGeloest ? {} : kontext.ausloeser(p))}>{p.bezeichnung}</span>
+              {/* Die Zeile hat einen Regler: das Kontextmenü nur am Namen (LLH-1599). Der Name
+                  führt auf den Posten in der Materialliste (LLH-2275, Zeilenmarke `?material=`);
+                  auf dem Link bleibt das Browsermenü, die Kontextmenü-Taste öffnet auch dort, und
+                  das Lösen steht ohnehin sichtbar in der Zeile. Die gehaltene Zeile bleibt träge. */}
+              <span {...(isGeloest ? {} : kontext.ausloeser(p))}>
+                {materialFrei && !isGeloest ? (
+                  <KennungsLink to={materialPfad(einsatzId, { material: p.id })}>
+                    {p.bezeichnung}
+                  </KennungsLink>
+                ) : (
+                  p.bezeichnung
+                )}
+              </span>
               {p.kategorie && <Typography.Text type="secondary">{p.kategorie}</Typography.Text>}
               {/* Eine Zahl bricht nicht um. Mit Ausgabe steht „30 von 50 übrig“ (`mengeText`), das
                   Wörter trägt: dann Textschrift (ADR-0094). */}

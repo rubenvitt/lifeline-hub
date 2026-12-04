@@ -20,6 +20,20 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Filter, Tabelle und Dialog nennen den Status gleich („Erfasst“, nie „Neu“). Summen heißen
   „gesamt“, weil „erfasst“ ein Status ist. Unter `xl` steht die `Sichtungszeile` über dem
   Statusfilter (die Seitenleiste rutscht unter die Liste).
+- **Ein Erfassungsweg je Kontext** (LLH-2420, Entwurf
+  `docs/superpowers/specs/2026-12-03-jpx6d525-betroffene-uebersichtlicher-design.md`, B5): mit
+  Maus und Tastatur (Stufe `kompakt` ab `md`, `!useNebenwegeImMenue()`) ist die Kurzeingabe
+  (`BetroffeneZeile`) die erste Zeile im Rahmen der Liste (`Datensicht.vorDenZeilen`, ein
+  Freiraum der Zuflussschleuse: Fokus dort hält nicht, die neue Person erscheint als Zeile), im
+  Raster und in der Karte über der Ansicht; „Maske“ in ihr öffnet die Maske mit dem Getippten
+  (`befehlZuVorbelegung`). Am Touch (unter `md`, Stufe 48/72) gibt es nur die Maske. Der Kopf ist
+  eine Zeile: „Betroffene erfassen“, ab `md` „Vermisst melden“, alle übrigen Wege hinter
+  „Weitere“ (`weitere.gebuendelt`).
+- **Spalten je Statusreiter** (LLH-2420, B3): Vorgabe `SPALTEN_AUS_JE_REITER`, die Wahl über
+  „Spalten“ merkt sich je Reiter (`mitSpaltenJeKontext`, Schlüssel `lfh:spalten:personen:<reiter>`).
+  Keine Spalte „Status“ in der Vorgabe: ein Status ungleich „betroffen“ steht als Marke am Namen.
+  „Zustand / Verdacht“ einzeilig mit Auslassung. Kein getönter Zeilengrund für Lücken: das Wort in
+  der Personenzelle und die Zelle („offen“) sagen es, die Seitenleiste zählt.
 - **Personen-Detail** (LLH-1094, Spec `personen-detail`): eine Spalte in fester Folge —
   Patientenkopf, Verlauf, Personendaten, eingeklappt Bezüge, Fotos und Dateien,
   Zugriffsprotokoll; ein Baum. Der Seitentitel nennt „Name, Vorname“ und klein die Kennung
@@ -47,22 +61,30 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Einordnung (Raster oder Zeile „Ohne Angabe“) gilt vom Stand beim Öffnen (`onOeffnen`/
   `onSchliessen`), auch während der Rückfrage; ein neuer Stand hängt es nicht aus.
 - **Patientenkopf mit vollem PAT-Kern** (`personen/Patientenkopf.tsx`, Change
-  `y18v58dt-pat-kern`, D14): Kopfzeile mit PAT-Nummer und Marke „kontaminiert“
-  (`personen/PatKennzeichen.tsx`), darunter ab `lg` zwei Spalten — links Sichtung (DTG, „vor n
-  min“, „bestätigt: Name“), „Anlass“, „Zustand / Verdacht“, Aufenthalt bzw. Verbleib, Transport; rechts
-  Maßnahmen, Verletzungen (Liste, ab `md` Mini-Figur) und letzte Notiz. Maßnahmen und
-  Verletzungen mit Uhrzeit, die jüngsten zuerst, höchstens drei, dann „+ n weitere“: bei 1280 × 800 und 1440 × 900 steht alles
-  ohne Bildlauf (Nachweis `e2e/personen-detail.spec.ts`). Sichten, Verbleib, Transport, Maßnahme
-  und Verletzung haben je ein Paneel, die Notiz eine Zeile; kein Dialog, Grund am Ort. Alle
-  Mutationen liegen im Kopf: immer nur ein Paneel offen, der Wechsel ist gesperrt, solange eines
-  speichert; ein Paneel räumt beim Öffnen die Gründe seiner Mutationen (LFH-1077). **Eine Form
-  für „Bearbeiten“** (LLH-1769): ein gesetzter Stand (Anlass, Transport, wie die Personendaten)
-  wird am Wert mit Stift geändert („… bearbeiten“, `StandAngabe`), eine leere Angabe fordert als
-  Wort auf („… festlegen“, „… eintragen“), ein neuer Eintrag entsteht über einen Rahmenknopf
-  („Maßnahme erfassen“, „Verletzung markieren“, „Verbleib erfassen“). Das Aufheben
-  einer Maßnahme fragt nach („Maßnahme aufheben“, LFH-363), am Sternchen ist der zweite Tipp die
-  Rückfrage. Die Sperren ohne Netz fragen `useOhneVerbindung`, nie `navigator.onLine` allein. Transport, Maßnahme und Verletzung nur mit `darfBehandeln` (am Gerät
-  `geraetDarf('person-behandlung')`, nur UHS). Die Lesefassung (`modus="lesen"`) dient den
+  `y18v58dt-pat-kern`, D14; LLH-2420 B4): Kopfzeile mit gesetzter PAT-Nummer und Marke
+  „kontaminiert“ (`personen/PatKennzeichen.tsx`), darunter ab `lg` zwei Spalten, jede so hoch wie
+  ihr Inhalt — links Sichtung (DTG, „vor n min“, „bestätigt: Name“), „Anlass“, „Zustand /
+  Verdacht“, „Versorgt von“, Transport, Rettungsmittel; rechts Aufenthalt bzw. Verbleib, Maßnahmen,
+  Verletzungen (Liste, ab `md` Mini-Figur) und letzte Notiz. Sichtung, Zustand und Aufenthalt
+  stehen immer, alles andere nur mit Inhalt: **leere Angaben stehen in EINER Zeile „Ohne Angabe“**
+  am Fuß des Kopfs (`personen/ohneAngabe.tsx`, wie bei den Personendaten), bedienbar als „+ Anlass
+  · + Versorgt von · + Transport · + Maßnahme · + Verletzung · + PAT-Nummer · + Kontamination“
+  (Name „… festlegen/erfassen/markieren/eintragen“), ohne Bedienung als Satz; kein Kasten mit
+  „keine“. Ein aus der Zeile geöffnetes Feld bleibt dort, bis es schließt (`useAngabeOrte`).
+  Maßnahmen und Verletzungen mit Uhrzeit, die jüngsten zuerst, höchstens drei, dann „+ n weitere“:
+  bei 1280 × 800 und 1440 × 900 steht alles ohne Bildlauf (Nachweis `e2e/personen-detail.spec.ts`).
+  Sichten, Verbleib, Transport, Maßnahme und Verletzung haben je ein Paneel, die Notiz eine Zeile;
+  kein Dialog, Grund am Ort. Alle Mutationen liegen im Kopf: immer nur ein Paneel offen, der
+  Wechsel ist gesperrt, solange eines speichert; ein Paneel räumt beim Öffnen die Gründe seiner
+  Mutationen (LFH-1077). **Ein Aktionsstil** (LLH-1769, LLH-2420): ein gesetzter Stand (Anlass,
+  Transport) wird am Wert mit Stift geändert („… bearbeiten“, `StandAngabe`), ein weiterer Eintrag
+  entsteht über den Textknopf „+ Etikett“ unter seiner Liste, die Handlungen am Aufenthalt
+  („Verlegen“, „Austragen“, „In UHS aufnehmen“, „Verbleib erfassen“) sind Textknöpfe in einer
+  Reihe; nur „Übergabe quittieren“ ist primär. „Austragen“ ist nicht rot (umkehrbar, LLH-1924), Rot
+  bleibt dem Storno. Das Aufheben einer Maßnahme fragt nach („Maßnahme aufheben“, LFH-363), am
+  Sternchen ist der zweite Tipp die Rückfrage. Die Sperren ohne Netz fragen `useOhneVerbindung`,
+  nie `navigator.onLine` allein. Transport, Maßnahme und Verletzung nur mit `darfBehandeln` (am
+  Gerät `geraetDarf('person-behandlung')`, nur UHS). Die Lesefassung (`modus="lesen"`) dient den
   Schnellansichten.
 - **Ein Schreibweg für die medizinischen Einträge** (`personen/personEintragSpeichern.ts`,
   `useSavePersonEintrag`): Sichtung, Anlass, Verbleib, Notiz, Transport, Maßnahme und Verletzung gehen an
@@ -174,12 +196,15 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   lassen sie immer weg (`ohneAbgeschlossene`, `versorgungsBilanz`); Druck, CSV, Einsatzbericht,
   Sprungpalette und Detailseite bleiben vollständig. Sichtungszeile und Sichtungsbild zählen ohne
   Abgeschlossene, die Verbleib-Zählung mit.
-- **Sichtungsboard** (LLH-1332, Spec `sichtungsboard`, `personen/Sichtungsboard.tsx`): die Ansicht
-  `raster` ist ein Board, keine `Datensicht`. Alle Spalten in der Folge `SICHTUNGSBILD_REIHE`
-  immer, auch leer; Kopf aus `sichtungsflaechen` mit Wort und Zahl. Die Karte ist kein Klickziel
-  im Klickziel: Kennung und Name sind der Link zur Detailseite, die Sichtungsmarke daneben ist
-  `ZeilenSichtung`. Die Zuflussschleuse hält Spalte (`gruppeVon`) und Folge. Unter `lg` gestapelt
-  und einklappbar.
+- **Sichtungsboard** (LLH-1332, Spec `sichtungsboard`, `personen/Sichtungsboard.tsx`; LLH-2420
+  Raster A „Bahnen“): die Ansicht `raster` ist ein Board, keine `Datensicht`. Eine waagrechte Bahn
+  je Kategorie in der Folge `SICHTUNGSBILD_REIHE`, immer, auch leer (dann eine schmale Zeile);
+  ab `md` der Bahnkopf links (Kürzel, Wort, Zahl auf `sichtungsflaechen`), die Karten rechts mit
+  fester Mindestbreite 232 px, die in der Bahn umbrechen; unter `md` der Kopf über den Karten.
+  Nichts klappt ein. Die Karte ist kein Klickziel im Klickziel: Kennung und Name (ganz, bis zwei
+  Zeilen) sind der Link zur Detailseite, die Sichtungsmarke rechts oben ist `ZeilenSichtung`;
+  darunter Zustand einzeilig, „gesichtet vor …“ und Aufenthalt. Die Zuflussschleuse hält Bahn
+  (`gruppeVon`) und Folge.
 - **`SK_META`** führt Schlüssel von `sichtungsfarben` oder `null`, keine CSS-Werte.
 - **Verortungsauftrag** per `lagekartePfad(…, { platzieren })` → `?platzieren=<typ>:<id>`;
   `parsePlatzierenAuftrag` verwirft Unbrauchbares ganz; die Karte räumt den Parameter und betritt
@@ -209,7 +234,7 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Storno, führt die Seite ihn mit dem Detail zusammen; eine Notiz in Arbeit bleibt lesbar.
 - **Zugriffsprotokoll** (LFH-916, Spec `personen-zugriffsprotokoll`): nur die Einsatzleitung sieht
   es, die Einsicht selbst ist unprotokolliert und nicht live. Die Listenzugriffe (Export, Druck)
-  öffnet der Kopf-Knopf „Listenzugriffe“ der Personenliste als Schnellansicht
+  öffnet der Nebenweg „Listenzugriffe“ der Personenliste (hinter „Weitere“) als Schnellansicht
   (`personen/ListenzugriffeDrawer.tsx`, lädt erst offen); das Zugriffs-Audit der Detailseite zeigt
   zusätzlich die Listenzugriffe aus dem Erfassungsfenster der Person (Server:
   `person/audit_repo.rs`, `liste_je_person`).

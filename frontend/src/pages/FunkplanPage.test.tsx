@@ -325,7 +325,11 @@ describe('FunkplanPage — Lücken und Rechteweiche', () => {
     expect(within(luecken()).queryByText(/Erreichbarkeit/)).toBeNull();
     const lokal = lueckenZeile('Einsatzlokale Sprechgruppen ohne Zuordnung');
     expect(within(lokal).getByText('1')).toBeInTheDocument();
-    expect(within(lokal).getByText('DMO 999')).toBeInTheDocument();
+    // LLH-2275: die Sprechgruppe führt auf ihre Zeile in der Kanalbelegung.
+    expect(within(lokal).getByRole('link', { name: 'DMO 999' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen',
+    );
   });
 
   it('zeigt die Zahl der Lücken im Kopf des Paneels (LLH-1124)', async () => {

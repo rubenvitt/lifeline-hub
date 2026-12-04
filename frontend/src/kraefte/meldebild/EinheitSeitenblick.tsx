@@ -17,13 +17,14 @@ import {
   useRollen,
 } from '../../components/instrument';
 import { statusFlaeche } from '../../components/instrument/statusFlaeche';
+import { KennungsLink } from '../../components/kennungsLink';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../../components/useZeilenFehler';
 import { useViewport } from '../../components/useViewport';
 import { MODUL_AUFTRAEGE_GESPERRT } from '../../components/nurAnsicht';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { MELDEWEG_WORT } from '../../meldungen/rueckmeldung';
-import { einheitDetailPfad } from '../../routing/deeplinks';
+import { auftraegePfad, einheitDetailPfad, einsatzabschnittePfad } from '../../routing/deeplinks';
 import type { SchichtplanGrenzwerte } from '../../api/types';
 import DauerMitEinstufung from '../DauerMitEinstufung';
 import EinheitZeichen from '../EinheitZeichen';
@@ -34,13 +35,20 @@ import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
 import { rueckmeldungText } from './einheitenSpalten';
 import type { Hinweis } from './hinweise';
 import { lagewort } from './lagewort';
+import {
+  HelferTelefon,
+  HelferZeichen,
+  useSeitenblickHelfer,
+  type SeitenblickHelfer,
+} from './seitenblickHelfer';
 
 /**
  * Seitenblick einer Einheit (LLH-2241, design.md D6): die ganze Einheit auf einen Blick, rechts
  * als Drawer, am Handy als Vollbild. Nur ansehen (`frontend/AGENTS.md`, „Nur ansehen: Drawer“);
  * bedient wird allein der Status: der Handstatus einer Einheit ohne Fahrzeug und der FMS-Status
  * jedes Fahrzeugs (LLH-2245), beide als Auslöser an der Statusanzeige. Personen und Material
- * stehen nur zum Lesen.
+ * stehen nur zum Lesen. Was die Einheit nennt (Abschnitt, Auftrag, Fahrzeuge, Personen, Material),
+ * führt auf dessen Ansicht (LLH-2275, „Eine Verknüpfung steht an beiden Enden“).
  *
  * Datenquelle ist die Einheitenzeile des UNGEFILTERTEN Rasters: auch wenn die Suche nur eine
  * Person trifft, steht hier die ganze Einheit, und `markiert` hebt den Treffer hervor.
@@ -77,8 +85,54 @@ interface EinheitSeitenblickProps {
   /** Grund einer Ablehnung je Fahrzeug (`mittelId`), unter dessen Zeile. */
   fahrzeugFehler: (efId: number) => ZeilenGrund | null;
   sprungGesperrt: SprungGesperrt;
+  /** Wirksamer Abschnitt der Einheit: Ziel ihres Abschnittsnamens (LLH-2275); fehlt er, Text. */
+  abschnittVon?: (einheitId: number) => number | null;
+  /**
+   * Darf die Helfer-Übersicht gelesen werden (Einsatzleitung, `istEinsatzLeitung`)? Nur dann
+   * zeigen Personen mit aktivem Helfer das Zeichen „Helfer-App“ und die Telefonnummer (LLH-2393).
+   */
+  helferLesbar?: boolean;
+  /**
+   * Ausweg der Rückmeldung (LLH-2274, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“):
+   * öffnet die vorbelegte Erfassung, oder gesperrt mit Kurzgrund. Fehlt er, gibt es keinen Knopf
+   * (etwa ohne lesbare Meldungen).
+   */
+  rueckmeldungErfassen?: RueckmeldungErfassen | null;
   onEinheit: (einheitId: number) => void;
   onSchliessen: () => void;
+}
+
+export type RueckmeldungErfassen = { onOeffnen: () => void } | { gesperrt: string };
+
+/** Der Knopf „Rückmeldung erfassen“; gesperrt steht der Grund sichtbar daneben (M16). */
+function RueckmeldungKnopf({ erfassen }: { erfassen: RueckmeldungErfassen }) {
+  const { token, rollen } = useRollen();
+  const gesperrt = 'gesperrt' in erfassen ? erfassen.gesperrt : null;
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: token.marginXS,
+      }}
+    >
+      <Button
+        data-lfh="rueckmeldung-erfassen"
+        disabled={gesperrt != null}
+        onClick={'onOeffnen' in erfassen ? erfassen.onOeffnen : undefined}
+      >
+        Rückmeldung erfassen
+      </Button>
+      {gesperrt && (
+        <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>{gesperrt}</span>
+      )}
+    </span>
+  );
+}
+
+function istRueckmeldungHinweis(h: Hinweis): boolean {
+  return h.art === 'rueckmeldung_keine' || h.art === 'rueckmeldung_ueberfaellig';
 }
 
 export const SEITENBLICK_BREITE = 480;
@@ -91,6 +145,24 @@ function auftragText(zustand: AbrufZustand, z: RasterZeile): string {
   const a = z.auftrag;
   if (!a) return 'kein Auftrag';
   return [a.nr != null ? `Nr. ${a.nr}` : null, a.text].filter(Boolean).join(' ');
+}
+
+/** Der Auftrag führt auf seine Zeile, wie in der Lage-Spalte der Liste (`einheitenSpalten`). */
+function AuftragAngabe({
+  zustand,
+  zeile: z,
+  einsatzId,
+}: {
+  zustand: AbrufZustand;
+  zeile: RasterZeile;
+  einsatzId: number;
+}) {
+  const text = auftragText(zustand, z);
+  return zustand === 'daten' && z.auftrag ? (
+    <KennungsLink to={auftraegePfad(einsatzId, { auftrag: z.auftrag.id })}>{text}</KennungsLink>
+  ) : (
+    <>{text}</>
+  );
 }
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
@@ -116,6 +188,7 @@ function MittelZeile({
   einzug = 0,
   nebentext,
   ausloeser,
+  helfer,
 }: {
   zeile: RasterZeile;
   einsatzId: number;
@@ -125,6 +198,8 @@ function MittelZeile({
   nebentext?: string | null;
   /** Bedienbarer Status statt der Anzeige (`frontend/AGENTS.md`, „Statuswechsel in Kräfte-Listen“). */
   ausloeser?: ReactNode;
+  /** Aktiver Helfer der Person: Zeichen am Namen, Telefon rechts. */
+  helfer?: SeitenblickHelfer;
 }) {
   const { token, rollen } = useRollen();
   return (
@@ -143,14 +218,19 @@ function MittelZeile({
         borderBlockEnd: `1px solid ${rollen.linie}`,
       }}
     >
-      <span style={{ minWidth: 0 }}>
-        <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
+      {/* Der Name nimmt den Platz: Telefon und Status stehen zusammen rechts. */}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXS }}>
+          <KraeftebaumZelle zeile={z} einsatzId={einsatzId} gesperrt={gesperrt} />
+          {helfer && <HelferZeichen />}
+        </span>
         {nebentext && (
           <span style={{ display: 'block', ...schriftStil('textKlein'), color: rollen.gedaempft }}>
             {nebentext}
           </span>
         )}
       </span>
+      {helfer && <HelferTelefon phone={helfer.phone} />}
       {ausloeser ??
         (z.status && (
           <Status
@@ -181,6 +261,9 @@ export default function EinheitSeitenblick({
   fahrzeugStatus,
   fahrzeugFehler,
   sprungGesperrt,
+  abschnittVon,
+  helferLesbar = false,
+  rueckmeldungErfassen = null,
   onEinheit,
   onSchliessen,
 }: EinheitSeitenblickProps) {
@@ -189,6 +272,9 @@ export default function EinheitSeitenblick({
   const navigate = useNavigate();
   const { konventionen } = useAnzeigeKonventionen();
   const zeit = (utc: string) => zeitKurz(utc, konventionen);
+  const helferJePerson = useSeitenblickHelfer(einsatzId, z != null && helferLesbar);
+  const helferVon = (p: RasterZeile) =>
+    p.art === 'person' && p.mittelId != null ? helferJePerson.get(p.mittelId) : undefined;
 
   useEffect(() => {
     if (!z || !markiert) return;
@@ -213,6 +299,11 @@ export default function EinheitSeitenblick({
   const einheitenGesperrt = sprungGesperrt('einheiten');
   const l = z ? lagewort(z.einheitStatus) : null;
   const letzte = rueckmeldung?.letzte ?? null;
+  const abschnittId = z?.einheitId != null ? (abschnittVon?.(z.einheitId) ?? null) : null;
+  const abschnittZiel =
+    abschnittId != null && !sprungGesperrt('einsatzabschnitte')
+      ? einsatzabschnittePfad(einsatzId, { abschnitt: abschnittId })
+      : null;
 
   return (
     <Drawer
@@ -241,10 +332,23 @@ export default function EinheitSeitenblick({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: token.marginSM }}>
             <EinheitZeichen tz={z.tz} />
-            <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
-              {[z.zusatz, z.abschnitt, z.abgestelltAus ? `aus ${z.abgestelltAus}` : null]
+            <span
+              data-lfh="seitenblick-zusatz"
+              style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}
+            >
+              {[
+                z.zusatz,
+                z.abschnitt && abschnittZiel ? (
+                  <KennungsLink key="abschnitt" to={abschnittZiel}>
+                    {z.abschnitt}
+                  </KennungsLink>
+                ) : (
+                  z.abschnitt
+                ),
+                z.abgestelltAus ? `aus ${z.abgestelltAus}` : null,
+              ]
                 .filter(Boolean)
-                .join(' · ')}
+                .flatMap((teil, i) => (i > 0 ? [' · ', teil] : [teil]))}
             </span>
           </div>
 
@@ -258,7 +362,9 @@ export default function EinheitSeitenblick({
                 </span>
               )}
             </Datenfeld>
-            <Datenfeld label="Auftrag">{auftragText(auftraege, z)}</Datenfeld>
+            <Datenfeld label="Auftrag">
+              <AuftragAngabe zustand={auftraege} zeile={z} einsatzId={einsatzId} />
+            </Datenfeld>
             <Datenfeld
               label={
                 <>
@@ -281,6 +387,12 @@ export default function EinheitSeitenblick({
                 </span>
               ) : (
                 '—'
+              )}
+              {/* Einmal je Seitenblick: steht ein Hinweis zur Rückmeldung, trägt er den Knopf. */}
+              {rueckmeldungErfassen && !hinweise.some(istRueckmeldungHinweis) && (
+                <div style={{ marginTop: token.marginXXS }}>
+                  <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                </div>
               )}
             </Datenfeld>
             {imEinsatz && (
@@ -320,7 +432,22 @@ export default function EinheitSeitenblick({
                       paddingBlock: token.paddingXXS,
                     }}
                   >
-                    {h.text}
+                    {rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
+                      <span
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: token.marginXS,
+                        }}
+                      >
+                        {h.text}
+                        <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                      </span>
+                    ) : (
+                      h.text
+                    )}
                   </li>
                 ))}
               </ul>
@@ -352,6 +479,7 @@ export default function EinheitSeitenblick({
                           gesperrt={sprungGesperrt}
                           markiert={markiert}
                           einzug={token.paddingLG}
+                          helfer={helferVon(k)}
                         />
                       ))}
                   </div>
@@ -369,6 +497,7 @@ export default function EinheitSeitenblick({
                   einsatzId={einsatzId}
                   gesperrt={sprungGesperrt}
                   markiert={markiert}
+                  helfer={helferVon(p)}
                 />
               ))}
             </Abschnitt>

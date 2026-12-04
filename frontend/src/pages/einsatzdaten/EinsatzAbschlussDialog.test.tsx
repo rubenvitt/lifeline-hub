@@ -9,6 +9,7 @@ import { freigabenFixture } from '../../test/fixtures';
 import type { AbschlussPruefung } from '../../api/types';
 import EinsatzAbschlussDialog, {
   KRAEFTE_SATZ,
+  OHNE_FRIST,
   matchesEinsatzkennung,
 } from './EinsatzAbschlussDialog';
 
@@ -25,6 +26,7 @@ const nichtsOffen: AbschlussPruefung = {
   meldungen: leer,
   nachforderungen: leer,
   betroffene: leer,
+  aufbewahrung: { bis: null, dauer_tage: 365 },
 };
 const offen: AbschlussPruefung = {
   kraefte: {
@@ -42,6 +44,7 @@ const offen: AbschlussPruefung = {
   meldungen: leer,
   nachforderungen: leer,
   betroffene: { anzahl: 1, eintraege: [{ id: 31, nummer: 42, bezeichnung: 'Verbleib offen' }] },
+  aufbewahrung: { bis: null, dauer_tage: 365 },
 };
 
 const einsatz = {
@@ -114,6 +117,22 @@ describe('EinsatzAbschlussDialog (LLH-1814)', () => {
     const d = await screen.findByRole('dialog');
     expect(within(d).getByText(einsatz.bezeichnung)).toBeInTheDocument();
     expect(within(d).getByText('HW-2026-001')).toBeInTheDocument();
+  });
+
+  it('nennt die Aufbewahrung nach dem Abschluss (LLH-2277)', async () => {
+    setup();
+    const d = await screen.findByRole('dialog');
+    expect(await within(d).findByText('365 Tage ab Abschluss')).toBeInTheDocument();
+  });
+
+  it('nennt „ohne Frist“ mit dem Weg zur Aufbewahrung des Einsatzes (LLH-2277)', async () => {
+    setup({ pruefung: { ...offen, aufbewahrung: { bis: null, dauer_tage: null } } });
+    const d = await screen.findByRole('dialog');
+    expect(await within(d).findByText(OHNE_FRIST)).toBeInTheDocument();
+    expect(within(d).getByRole('link', { name: 'Frist eintragen' })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/einstellungen/aufbewahrung',
+    );
   });
 
   it('lässt den roten Knopf inaktiv bei falschem Text', async () => {

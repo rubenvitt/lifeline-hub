@@ -29,7 +29,7 @@ import { useEinsatzPfade } from '../routing/EinsatzPfade';
 import { rollenFarbe, verpflegungDeckung } from '../theme/statusFarben';
 import EmpfaengerStand from './EmpfaengerStand';
 import ZeitfensterBearbeiten from './ZeitfensterBearbeiten';
-import { FEHLT_TON, deckungEinstufung, istVergangen } from './deckung';
+import { FEHLT_TON, deckungEinstufung } from './deckung';
 import {
   LEERE_EMPFAENGER,
   empfaengerText,
@@ -141,7 +141,8 @@ interface Aktion {
  * Kennzahlen in einer Zeile (V6).
  *
  * Aktionen (LLH-1032, design.md D8): Erfasst wird in der Ausgabeansicht; dorthin führt der Sprung
- * „Ausgabe öffnen“, nur bei laufendem oder anstehendem Zeitfenster und mit Schreibrecht. Als
+ * „Ausgabe öffnen“ mit Schreibrecht, auch bei einem vergangenen Zeitfenster: dort fragt die
+ * Ausgabeansicht einmal nach, statt das Zählen zu sperren (LLH-2276). Als
  * Sprung (LFH-616) zählt er nicht zu den Aktionen und trägt die Steuerhöhe über `SprungKnopf`.
  * „Ausgabe nachtragen“, „Bedarf bearbeiten“, „Nachfordern“ bzw. „Fehlmenge melden“ und „Löschen“
  * sind gleichrangige Aktionen: ab drei nach der Rechteprüfung liegen ALLE im Dreipunkt-Menü, am
@@ -241,7 +242,7 @@ export default function ZeitfensterKarte({
     : darfAusgeben && onAusgabeNachtragen
       ? [{ key: 'nachtragen', label: 'Ausgabe nachtragen' }]
       : [];
-  const sprung = darfAusgeben && !istVergangen(zf, jetzt);
+  const sprung = darfAusgeben;
   const jeStelle = zeilenJeStelle(zf, stellen);
   /** Stelle statt Ort: eine Ausgabe an einer Stelle nennt die Stelle, ohne den Ort. */
   const woText = (stelleId: number | null | undefined, ort: string | null | undefined) =>

@@ -30,6 +30,80 @@ use sqlx::SqlitePool;
 /// Vorlauf der Warnung vor dem Ablauf einer bestätigten Helfer-Kopplung.
 pub const HELFER_WARNUNG_MINUTEN: i64 = 30;
 
+/// Vorlauf des Hinweises „Kopplung läuft ab“ an die Einsatzleitung (LLH-2277): die letzte
+/// Stunde, die das Gerät selbst hervorhebt.
+pub const VORWARNUNG_MINUTEN: i64 = 60;
+
+/// Hinweis „Kopplung läuft ab“ (LLH-2277, Entwurf 8): je gekoppeltem Gerät eines aktiven
+/// Einsatzes, dessen Ablauf binnen [`VORWARNUNG_MINUTEN`] bevorsteht, einmal je Ablaufzeit an die
+/// Einsatzleitung (sie darf verlängern). Der Merker `vorgewarnt_fuer_ablauf_at` hält die Ablaufzeit,
+/// zu der gewarnt ist; er wird VOR dem Melden per Vergleich gesetzt, also meldet ein Verlängern
+/// (neue Ablaufzeit) wieder, ein Neustart nicht. Helfer-Kopplungen bleiben bei ihrer ETB-Warnung
+/// ([`warne_helfer`]); noch nie eingelöste Kopplungen und Spiegel bleiben still. Liefert die Zahl
+/// der Hinweise; Fehler werden geloggt.
+pub async fn vorwarnen(pool: &SqlitePool, live: &LiveHub, jetzt: DateTime<Utc>) -> usize {
+    use crate::benachrichtigung::{
+        melden, Adressat, Anlass, BenachrichtigungArt, BenachrichtigungBezugTyp, Bezug,
+    };
+    let zeilen: Result<Vec<(i64, i64, String)>, sqlx::Error> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT gk.id, gk.einsatz_id, gk.laeuft_ab_at \
+             FROM geraet_kopplung gk JOIN einsatz e ON e.id = gk.einsatz_id \
+             WHERE gk.ansicht <> 'helfer' AND gk.widerrufen_at IS NULL \
+               AND gk.gekoppelt_at IS NOT NULL \
+               AND gk.laeuft_ab_at > ? AND gk.laeuft_ab_at <= ? \
+               AND gk.vorgewarnt_fuer_ablauf_at IS NOT gk.laeuft_ab_at \
+               AND e.status = 'aktiv' AND e.geloescht_at IS NULL AND {} \
+             ORDER BY gk.einsatz_id, gk.laeuft_ab_at, gk.id",
+            crate::einsatz::spiegel_filter::nicht_gespiegelt("gk.einsatz_id")
+        )))
+        .bind(crate::zeit::formatiere_utc(jetzt))
+        .bind(crate::zeit::formatiere_utc(
+            jetzt + Duration::minutes(VORWARNUNG_MINUTEN),
+        ))
+        .fetch_all(pool)
+        .await;
+    let zeilen = match zeilen {
+        Ok(z) => z,
+        Err(e) => {
+            tracing::warn!("Ablauf der Kopplungen nicht geprüft: {e}");
+            return 0;
+        }
+    };
+    let mut n = 0;
+    for (id, einsatz_id, laeuft_ab_at) in zeilen {
+        let gemerkt = sqlx::query(
+            "UPDATE geraet_kopplung SET vorgewarnt_fuer_ablauf_at = ?1 \
+             WHERE id = ?2 AND laeuft_ab_at = ?1 AND vorgewarnt_fuer_ablauf_at IS NOT ?1",
+        )
+        .bind(&laeuft_ab_at)
+        .bind(id)
+        .execute(pool)
+        .await;
+        match gemerkt {
+            Ok(r) if r.rows_affected() == 1 => {}
+            Ok(_) => continue,
+            Err(e) => {
+                tracing::warn!(kopplung_id = id, fehler = %e, "Ablauf der Kopplung nicht gemerkt");
+                continue;
+            }
+        }
+        melden(
+            pool,
+            live,
+            Anlass::neu(
+                einsatz_id,
+                BenachrichtigungArt::KopplungLaeuftAb,
+                Bezug::neu(BenachrichtigungBezugTyp::GeraetKopplung, id),
+            )
+            .an(Adressat::Einsatzleitung),
+        )
+        .await;
+        n += 1;
+    }
+    n
+}
+
 /// Einsätze mit einer nicht widerrufenen Kopplung an einer Verpflegungsstelle, deren Ende in
 /// `(seit, bis]` liegt.
 pub async fn einsaetze_mit_ablauf(
@@ -109,7 +183,7 @@ pub async fn warne_helfer(
     for (einsatz_id, von, liste) in je_einsatz {
         // Je Einsatz für sich: ein Fehler hier hielte sonst das Fenster an, und der nächste Takt
         // schriebe die Warnungen der übrigen Einsätze ein zweites Mal.
-        match warne_einsatz(pool, einsatz_id, von, &warnung_text(&liste)).await {
+        match warne_einsatz(pool, einsatz_id, von, &liste).await {
             Ok(etb_id) => {
                 live.publiziere(einsatz_id, etb_id);
                 n += 1;
@@ -124,11 +198,14 @@ async fn warne_einsatz(
     pool: &SqlitePool,
     einsatz_id: i64,
     von: i64,
-    text: &str,
+    liste: &[BaldAbgelaufen],
 ) -> Result<i64, AppError> {
     let startwert = crate::einsatz::einstellungen::etb_startwert(pool, einsatz_id).await?;
+    // Zone und Darstellung des Einsatzes wie jeder andere Servertext (LLH-2278), nie UTC roh.
+    let stil = crate::zeitdarstellung::zeitstil_laden(pool, einsatz_id).await?;
+    let text = warnung_text(liste, &stil);
     crate::write_retry!(pool, |conn| {
-        crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, text).await
+        crate::etb::system_audit_tx(conn, einsatz_id, von, startwert, &text).await
     })
 }
 
@@ -174,16 +251,20 @@ pub async fn raeume_vermittlung(pool: &SqlitePool) {
     }
 }
 
-fn warnung_text(liste: &[BaldAbgelaufen]) -> String {
+/// ETB-Text der Vorwarnung; das Ende in Zone und Darstellung des Einsatzes (LLH-2278).
+fn warnung_text(liste: &[BaldAbgelaufen], stil: &crate::zeitdarstellung::Zeitstil) -> String {
     let namen: Vec<String> = liste
         .iter()
         .map(|z| format!("„{}“", z.anzeigename))
         .collect();
-    let ende = liste.last().map(|z| z.laeuft_ab_at.as_str()).unwrap_or("");
+    let ende = liste
+        .last()
+        .map(|z| stil.zeitpunkt_text(&z.laeuft_ab_at))
+        .unwrap_or_default();
     match namen.as_slice() {
-        [einer] => format!("Anmeldung von Helfer {einer} endet um {ende} UTC."),
+        [einer] => format!("Anmeldung von Helfer {einer} endet um {ende}."),
         _ => format!(
-            "Anmeldung von {} Helfern endet bis {ende} UTC: {}.",
+            "Anmeldung von {} Helfern endet bis {ende}: {}.",
             namen.len(),
             namen.join(", ")
         ),
@@ -228,5 +309,39 @@ impl AblaufFenster {
         let n = ergebnis?;
         self.letzter = jetzt;
         Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::zeitdarstellung::{Zeitdarstellung, Zeitstil};
+
+    fn kopplung(name: &str, ende: &str) -> BaldAbgelaufen {
+        BaldAbgelaufen {
+            einsatz_id: 1,
+            anzeigename: name.to_string(),
+            laeuft_ab_at: ende.to_string(),
+            von: 1,
+        }
+    }
+
+    /// LLH-2278: Das Ende steht in Zone und Darstellung des Einsatzes, nicht als UTC-Rohwert.
+    #[test]
+    fn warnung_nennt_ende_in_der_schreibweise_des_einsatzes() {
+        let eine = [kopplung("Anna", "2026-12-03 13:30:00")];
+        assert_eq!(
+            warnung_text(&eine, &Zeitstil::VORGABE),
+            "Anmeldung von Helfer „Anna“ endet um 031430dez26."
+        );
+        let datum = Zeitstil::new(chrono_tz::Europe::Berlin, Zeitdarstellung::DatumUhrzeit);
+        let zwei = [
+            kopplung("Anna", "2026-12-03 13:30:00"),
+            kopplung("Ben", "2026-12-03 13:40:00"),
+        ];
+        assert_eq!(
+            warnung_text(&zwei, &datum),
+            "Anmeldung von 2 Helfern endet bis 03.12.26 14:40: „Anna“, „Ben“."
+        );
     }
 }

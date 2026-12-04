@@ -121,8 +121,11 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 2. Eine Person aus dem disponierten Personal wählen. Für einen Einsatzleiter, der nicht im
    Personal steht, den Namen eintippen und den Vorschlag „… als externen Einsatzleiter
    übernehmen“ wählen.
-3. Unter „seit“ die Uhrzeit der Übernahme eintragen. Leer gilt die Zeit des Speicherns.
-4. „Speichern“ wählen. „Einsatzleiter leeren“ und dann „Speichern“ nimmt die Angabe zurück.
+3. Unter „seit“ die Uhrzeit der Übernahme eintragen. Leer gilt die Zeit des Speicherns. Eine
+   Zeit in der Zukunft, etwa für eine geplante Übernahme, nennt die App mit dem Abstand („„seit“
+   liegt 1 d 02 h in der Zukunft“); die Angabe gilt trotzdem schon ab dem Speichern.
+4. „Speichern“ wählen. Liegt „seit“ in der Zukunft, heißt der Knopf danach „Trotzdem speichern“
+   und speichert erst beim zweiten Mal. „Einsatzleiter leeren“ und dann „Speichern“ nimmt die Angabe zurück.
 
 ### Zum Zugriff wechseln
 

@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import { useAuthOptional } from '../auth/AuthContext';
 import { ladeBenutzerEinstellungen, setzeBenutzerEinstellung } from '../api/benutzerEinstellungen';
 import { globalKeys } from '../api/queryKeys';
 import type { BenutzerEinstellungen } from '../api/types';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
+import { serverJetzt } from '../offline/serveruhr';
 
 /**
  * Stand des Benutzer-Einstellungsfachs und ein Merker für Hinweise, die nur einmal erscheinen
@@ -34,7 +34,7 @@ export function useEinstellungMerken(): {
       // Sofort im Cache und nur den eigenen Schlüssel im geteilten Fach ergänzen, nie den ganzen
       // Stand ersetzen: sonst überschriebe die späte Antwort, was `useZuletztBefehle` inzwischen
       // gemerkt hat. Ein Fehler kostet höchstens ein erneutes Erscheinen in einer späteren Sitzung.
-      const wert = alsBackendZeit(dayjs());
+      const wert = alsBackendZeit(serverJetzt());
       client.setQueryData<BenutzerEinstellungen>(key, (alt) =>
         alt ? { ...alt, eintraege: { ...alt.eintraege, [schluessel]: wert } } : alt,
       );

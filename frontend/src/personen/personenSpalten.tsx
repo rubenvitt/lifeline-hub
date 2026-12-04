@@ -2,7 +2,7 @@ import { Button, Typography } from 'antd';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import SichtungsTag from '../components/SichtungsTag';
-import { BemerkungZelle } from '../components/BemerkungZelle';
+import { BemerkungZelle, EINZEILIG_STIL } from '../components/BemerkungZelle';
 import { MenueAusloeser, type MenueEintrag } from '../components/MenueAusloeser';
 import { sprungGesperrtText } from '../components/Sprung';
 import { Select } from '../components/Select';
@@ -16,6 +16,9 @@ import { fehlerText } from '../api/client';
 import { PERSON_ZUSTAND_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys } from '../api/queryKeys';
 import { personDetailPfad } from '../routing/deeplinks';
+import { GERAET_BETREUUNG_PFADE, useEinsatzPfade } from '../routing/EinsatzPfade';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { KennungsLink } from '../components/kennungsLink';
 import type { Person, PersonStatus } from '../api/types';
 import { formatKalenderdatum } from '../anzeige/kalenderdatum';
 import {
@@ -67,8 +70,8 @@ import { Status } from '../components/instrument/Status';
  * Zustand-Spalte Einsatz und Schreibrecht. Durch `spaltenFuer<Person>()` geführt, NIE annotiert
  * — eine Annotation weitete die Schlüssel auf `string`, und der Kartenplan nähme Tippfehler an.
  *
- * Zweiter Kanal der Lückentönung: eine Zeile ohne Verbleib/Fundort trägt `lueckeZeile`; das
- * WORT („Verbleib offen") steht in der Personenzelle, weil nur sie in BEIDEN Zweigen steht.
+ * Eine Lücke (Verbleib/Fundort offen) nennt das WORT („Verbleib offen") in der Personenzelle,
+ * weil nur sie in BEIDEN Zweigen steht; die Zeilentönung ist entfallen (LLH-2420, B3).
  */
 
 /** Alter-Anzeige: Geburtsdatum > geschätztes Alter (mit Tilde — das Feld IST geschätzt). */
@@ -124,6 +127,9 @@ function PersonZelle({ p }: { p: Person }) {
             `achtung` mit Wort; „nein“ und „keine Angabe“ tragen keine. Die Personenzelle steht
             in Liste, Karte und Patientenliste am Gerät. */}
         {p.kontamination === true && <Status darstellung={kontamination} />}
+        {/* Der Status als Marke, sobald er nicht der Regelfall ist (LLH-2420, B3): die Spalte
+            „Status“ steht nicht mehr in der Vorgabe. */}
+        {p.status !== 'betroffen' && <Status darstellung={personStatusDarstellung(p.status)} />}
       </span>
       {offen && (
         <div data-lfh="luecke" style={{ ...schriftStil('meta'), color: rollen.achtungText }}>
@@ -370,7 +376,16 @@ const alsZustand = (z: string): string | null => (z.trim() === '' ? null : z);
  * - Ein Fehler steht AN DER ZELLE (`data-fehler`, Rand aus `colorError`, Satz in `alarmText`),
  *   kein Toast. Er geht beim nächsten Versuch von selbst. Während der Rückfrage steht er nicht.
  */
-export function ZustandSchreiben({ p, einsatzId }: { p: Person; einsatzId: number }) {
+export function ZustandSchreiben({
+  p,
+  einsatzId,
+  einzeilig = false,
+}: {
+  p: Person;
+  einsatzId: number;
+  /** In der Liste einzeilig mit Auslassung (LLH-2420, B3); im Patientenkopf der ganze Text. */
+  einzeilig?: boolean;
+}) {
   const qc = useQueryClient();
   const { token, rollen } = useRollen();
   // Ohne Verbindung gesperrt mit Grund, im Kopf wie in der Liste (LLH-1103, design.md D8). Bis
@@ -436,6 +451,7 @@ export function ZustandSchreiben({ p, einsatzId }: { p: Person; einsatzId: numbe
         darfSchreiben
         bezeichnung="Zustand / Verdacht"
         kennung={registrierAnzeige(p.registrier_nr)}
+        einzeilig={einzeilig}
         max={PERSON_ZUSTAND_MAX}
         gesperrt={ohneVerbindung ? OHNE_VERBINDUNG_NICHT_AENDERBAR : undefined}
         onOeffnen={() => {
@@ -464,8 +480,11 @@ function ZustandZelle({ p, bedienung }: { p: Person; bedienung?: PersonenBedienu
   // Der Zustand beschreibt eine ANGETROFFENE Person — einer vermissten wird er nicht angeboten.
   if (!bedienung?.darfSchreiben || !istAngetroffen(p)) {
     return p.zustand ? (
+      // Einzeilig mit Auslassung (LLH-2420, B3); ganz im Titel, im Seitenblick und auf der Seite.
       <Textstufe stufe="textKlein" ton="text2">
-        {p.zustand}
+        <span title={p.zustand} style={EINZEILIG_STIL}>
+          {p.zustand}
+        </span>
       </Textstufe>
     ) : (
       <span style={{ color: rollen.schwach }}>—</span>
@@ -475,7 +494,7 @@ function ZustandZelle({ p, bedienung }: { p: Person; bedienung?: PersonenBedienu
     // Der Klick gehört der Zelle, sonst navigierte die Zeile zusätzlich auf die Detailseite
     // (`onZeileKlick` greift nur Anker ab).
     <div onClick={(e) => e.stopPropagation()}>
-      <ZustandSchreiben p={p} einsatzId={bedienung.einsatzId} />
+      <ZustandSchreiben p={p} einsatzId={bedienung.einsatzId} einzeilig />
     </div>
   );
 }
@@ -497,6 +516,28 @@ export function verbleibText(
 }
 
 /**
+ * Name einer UHS als Rückverweis auf ihre Seite (LLH-2275, „Eine Verknüpfung steht an beiden
+ * Enden“), in der Verbleib-Zelle und im Aufenthalt des Patientenkopfs: am Stab die UHS-Ansicht, am
+ * Gerät der UHS deren Grundriss. Das Gerät einer Betreuungsstelle hat keine UHS-Seite, ein
+ * gesperrtes Modul keinen Sprung: dann Text. Eigenes Bauteil, damit nur liest, wer springen könnte.
+ * In einer Zeile fängt die Zeile den Klick nicht ab (`onZeileKlick` lässt Anker durch).
+ */
+export function UhsVerweis({
+  einsatzId,
+  uhsId,
+  name,
+}: {
+  einsatzId: number;
+  uhsId: number;
+  name: string;
+}) {
+  const pfade = useEinsatzPfade();
+  const gesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
+  if (gesperrt || pfade === GERAET_BETREUUNG_PFADE) return <>{name}</>;
+  return <KennungsLink to={pfade.uhsDetail(einsatzId, uhsId)}>{name}</KennungsLink>;
+}
+
+/**
  * Verbleib-Zelle. Bei offenem Verbleib einer angetroffenen Person steht dort „Verbleib erfassen“
  * (LLH-1130, design.md D2): die Lücke schließt in der Zelle, in der sie steht, auch unter „Nur
  * Lücken zeigen“. Der Knopf öffnet den Dialog der Seite (`VerbleibErfassung`, Fehler im Dialog).
@@ -510,7 +551,21 @@ function VerbleibZelle({
   uhsName: (id: number) => string | undefined;
   bedienung?: PersonenBedienung;
 }) {
+  const { rollen } = useRollen();
   const text = verbleibText(p, uhsName);
+  // „UHS ‹Name›“ ist das andere Ende einer Verknüpfung (LLH-2275): der Name führt auf die UHS.
+  // Sortieren, Suchen und Filtern lesen weiter `verbleibText`. Ohne Einsatz (reine Anzeige) oder
+  // ohne Namen bleibt es Text.
+  const uhsId = verbleibKlasse(p) === 'uhs' ? p.aktuelle_uhs_id : null;
+  const name = uhsId != null ? uhsName(uhsId) : undefined;
+  const anzeige =
+    bedienung && uhsId != null && name ? (
+      <>
+        UHS <UhsVerweis einsatzId={bedienung.einsatzId} uhsId={uhsId} name={name} />
+      </>
+    ) : (
+      text
+    );
   // Ein vorgemerkter Verbleib (LLH-1138) steht neben dem Serverstand, nicht an seiner Stelle.
   const vorgemerkt = bedienung?.vorgemerkt?.get(p.id)?.has('verbleib') && (
     <div data-lfh="zeile-vorgemerkt">
@@ -524,7 +579,7 @@ function VerbleibZelle({
       <>
         {text != null && (
           <Textstufe stufe="textKlein" ton="text2">
-            {text}
+            {anzeige}
           </Textstufe>
         )}
         {vorgemerkt}
@@ -533,9 +588,11 @@ function VerbleibZelle({
   }
   if (text != null) {
     return (
-      <Textstufe stufe="textKlein" ton="text2">
-        {text}
-      </Textstufe>
+      <span title={text} style={EINZEILIG_STIL}>
+        <Textstufe stufe="textKlein" ton="text2">
+          {anzeige}
+        </Textstufe>
+      </span>
     );
   }
   const offen = lueckenVon(p).verbleib;
@@ -550,9 +607,10 @@ function VerbleibZelle({
         e.stopPropagation();
         onVerbleib(p);
       }}
-      style={{ paddingInline: 0 }}
+      // Sichtbar die Marke „offen“ wie die Lücke (LLH-2420, B3), der Name nennt die Handlung.
+      style={{ paddingInline: 0, color: rollen.achtungText }}
     >
-      Verbleib erfassen
+      offen
     </Button>
   );
 }
@@ -566,7 +624,7 @@ export function personenSpalten(
     {
       title: 'Nr.',
       key: 'reg',
-      width: 84,
+      width: 76,
       immerSichtbar: true,
       zahl: true,
       // Sortiert wird über die ZAHL — über den Anzeigetext läge „R-10" vor „R-9".
@@ -591,7 +649,7 @@ export function personenSpalten(
     {
       title: 'Sichtung',
       key: 'sk',
-      width: 104,
+      width: 140,
       // In der Reihe der Dringlichkeit (`SK_REIHE`), ohne Sichtung hinten.
       sortWert: (p) => {
         const k = personSichtung(p.aktuelle_sichtung);
@@ -617,9 +675,11 @@ export function personenSpalten(
     {
       title: 'Zustand / Verdacht',
       key: 'zustand',
-      // Feste Breite mit Platz für den Platzhalter-Knopf — KEINE weitere Fließspalte neben Person
-      // und Vermerk.
-      width: 140,
+      // Breiter als vorher (LLH-2420, B3): Status, Fundort und Transport stehen nicht mehr in der
+      // Vorgabe. Fließspalte bleibt die Person (genau eine je Tabelle, `fliessBreite`); einzeilig
+      // mit Auslassung, ganz in Seitenblick und Titel. Mit Verbleib und Zeit am Fükw (1440 px samt
+      // Seitenleiste) ohne Querrollen.
+      width: 170,
       // Weder Sortierung noch Filter (LLH-1096): Freitext ist kein Vergleichswert.
       suchText: (p) => p.zustand,
       render: (_, p) => <ZustandZelle p={p} bedienung={bedienung} />,
@@ -635,6 +695,9 @@ export function personenSpalten(
     {
       title: 'Fundort',
       key: 'fundort',
+      // Feste Breite neben der Fließspalte Person (LFH-523); in der Vorgabe von „Erfasst“,
+      // „Vermisst“ und „Verstorben“ (LLH-2420, B3).
+      width: 160,
       abBreite: 'lg',
       // Weder Sortierung noch Filter (LLH-1096): Freitext samt Koordinate, kein Vergleichswert.
       suchText: (p) => [p.antreff_ort, koordinatenText(p)].filter(Boolean).join(' ') || null,
@@ -643,6 +706,9 @@ export function personenSpalten(
     {
       title: 'Verbleib',
       key: 'verbleib',
+      // Feste Breite: neben der Fließspalte Person rechnet die Tabelle sonst nicht aus (LFH-523);
+      // ein langer Verbleib endet mit „…“, ganz im Titel.
+      width: 130,
       sortWert: (p) => verbleibText(p, uhsName),
       filter: {
         werte: VERBLEIB_WERTE,
@@ -693,7 +759,9 @@ export function personenSpalten(
       title: 'Vermerk',
       key: 'vermerk',
       abBreite: 'xxl',
-      mindestBreite: 160,
+      // Feste Breite, einzeilig mit Auslassung: Fließspalte ist die Person (genau eine,
+      // `fliessBreite`); der Vermerk steht in der Vorgabe von „Vermisst“ (LLH-2420, B3).
+      width: 200,
       // Weder Sortierung noch Filter (LLH-1096): eine Notiz in Freitext ist kein Vergleichswert.
       suchText: (p) => p.notiz,
       render: (_, p) =>
@@ -780,13 +848,13 @@ export type PersonenSpaltenKey = ReturnType<typeof personenSpalten>[number]['key
 type KartenPlanZweig<T, K extends string> = Extract<Kartenplan<T, K>, { art: 'plan' }>;
 
 /**
- * Kartenplan: Nr. als Titel-Link, Personenstatus im Status-Slot, Person (samt Lückenvermerk),
- * Sichtung und Zeit als Sekundärfelder.
+ * Kartenplan: Nr. als Titel-Link, Person (samt Lückenvermerk), Sichtung und Zeit als
+ * Sekundärfelder. Kein Status-Slot (LLH-2420, B3): ein Status außer „betroffen“ steht wie in den
+ * Zeilen als Marke am Namen, sonst stünde er doppelt.
  */
 export const personenKarte = (einsatzId: number): KartenPlanZweig<Person, PersonenSpaltenKey> => ({
   art: 'plan',
   titel: { spalte: 'reg', ziel: (p) => personDetailPfad(einsatzId, p.id) },
-  status: (p) => personStatusDarstellung(p.status),
   sekundaer: ['person', 'sk', 'seit'],
 });
 

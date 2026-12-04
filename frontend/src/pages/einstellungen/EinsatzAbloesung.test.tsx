@@ -11,8 +11,8 @@ import type { ModulFreigaben } from '../../api/types';
 import EinsatzAbloesung from './EinsatzAbloesung';
 
 /**
- * Sektion „Ablösung“ der Einsatz-Einstellungen (LLH-1122): Vorgabe des Einsatzes. Dazu das
- * Paneel „Dienst und Ruhe“ (LLH-1603): Höchstdienst und Mindestruhe des Einsatzes.
+ * Sektion „Ablösung“ der Einsatz-Einstellungen (LLH-1122): Vorgabe des Einsatzes. Dazu die
+ * Paneele „Schichtlänge je Abschnitt“ (LLH-2418) und „Dienst und Ruhe“ (LLH-1603).
  */
 
 const SPIEGEL = {
@@ -87,11 +87,29 @@ interface Aufbau {
   freigaben?: ModulFreigaben;
   putStatus?: number;
   grenzwerte?: Grenzwerte;
+  /** Schichtlänge je Abschnitt (LLH-2418); Vorgabe: zwei Abschnitte. */
+  abschnitte?: unknown[];
 }
+
+const ABSCHNITTE = [
+  {
+    abschnitt_id: 7,
+    abschnitt_name: 'Deichwache Nord',
+    rhythmus_minuten: 360,
+    laufende_schichten: 2,
+  },
+  {
+    abschnitt_id: 8,
+    abschnitt_name: 'Deichwache Süd',
+    rhythmus_minuten: null,
+    laufende_schichten: 0,
+  },
+];
 
 function stelleBereit(a: Aufbau = {}) {
   const puts: unknown[] = [];
   const patches: Record<string, number | null>[] = [];
+  const laengen: { abschnitt: string; body: unknown }[] = [];
   let lesend = 0;
   let grenzwerte: Grenzwerte = a.grenzwerte ?? VORGABEN;
   let stand: unknown = a.vorgabe === undefined ? HOCHWASSER : a.vorgabe;
@@ -109,6 +127,13 @@ function stelleBereit(a: Aufbau = {}) {
       HttpResponse.json(a.freigaben ?? freigabenFixture()),
     ),
     http.get('/api/shift-models', () => HttpResponse.json(MODELLE)),
+    http.get('/api/incidents/1/reliefs/defaults', () =>
+      HttpResponse.json(a.abschnitte ?? ABSCHNITTE),
+    ),
+    http.put('/api/incidents/1/reliefs/defaults/:abschnitt', async ({ request, params }) => {
+      laengen.push({ abschnitt: String(params.abschnitt), body: await request.json() });
+      return HttpResponse.json(a.abschnitte ?? ABSCHNITTE);
+    }),
     // Das Paneel „Dienst und Ruhe“ liest nur `grenzwerte` aus dem Plan (LLH-1603, D2).
     http.get('/api/incidents/1/reliefs/shift-plan', () => HttpResponse.json({ grenzwerte })),
     http.patch('/api/incidents/1/reliefs/shift-plan/limits', async ({ request }) => {
@@ -152,7 +177,7 @@ function stelleBereit(a: Aufbau = {}) {
       return HttpResponse.json(antwort());
     }),
   );
-  return { puts, patches, lesend: () => lesend };
+  return { puts, patches, laengen, lesend: () => lesend };
 }
 
 function rendern() {
@@ -206,7 +231,7 @@ describe('EinsatzAbloesung (LLH-1122)', () => {
     await userEvent.click(option);
     await userEvent.click(within(p).getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() => expect(puts).toEqual([{ schichtmodell_id: 3 }]));
-    expect(await within(p).findByText('Rhythmus 6 h')).toBeInTheDocument();
+    expect(await within(p).findByText('Schichtlänge 6 h')).toBeInTheDocument();
   });
 
   it('entfernt die Vorgabe ohne Rückfrage; Rückgängig setzt die alten Werte wieder', async () => {
@@ -365,5 +390,68 @@ describe('EinsatzAbloesung, Paneel „Dienst und Ruhe“ (LLH-1603)', () => {
     await within(p).findByText('10 h');
     expect(within(p).queryByRole('button', { name: 'Werte ändern' })).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Vorgaben wiederherstellen' })).toBeNull();
+  });
+});
+
+describe('EinsatzAbloesung, Paneel „Schichtlänge je Abschnitt“ (LLH-2418, A4)', () => {
+  const laengenPaneel = () => screen.findByRole('region', { name: 'Schichtlänge je Abschnitt' });
+
+  it('nennt je Abschnitt Schichtlänge und laufende Schichten', async () => {
+    stelleBereit();
+    rendern();
+    const p = await laengenPaneel();
+    const zeilen = await within(p).findAllByText(/Deichwache/);
+    expect(
+      zeilen.map((z) => z.closest('[data-lfh="schichtlaenge-abschnitt"]')?.textContent),
+    ).toEqual(['Deichwache Nord 6 h · 2 laufend', 'Deichwache Süd keine Vorgabe']);
+  });
+
+  it('setzt die Schichtlänge in Minuten, leer entfernt sie; Platzhalter „keine Vorgabe“', async () => {
+    const { laengen } = stelleBereit();
+    rendern();
+    const p = await laengenPaneel();
+    const aendern = async () =>
+      userEvent.click(
+        await within(p).findByRole('button', { name: 'Schichtlänge Deichwache Nord ändern' }),
+      );
+    await aendern();
+    let dialog = await screen.findByRole('dialog');
+    const feld = within(dialog).getByRole('textbox', { name: 'Schichtlänge' });
+    expect(feld).toHaveValue('6 h');
+    expect(feld).toHaveAttribute('placeholder', 'keine Vorgabe');
+    expect(within(dialog).queryByText(/Leer|behalten/)).toBeNull();
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '8');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(laengen).toEqual([{ abschnitt: '7', body: { rhythmus_minuten: 480 } }]),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await aendern();
+    dialog = await screen.findByRole('dialog');
+    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Schichtlänge' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(laengen[laengen.length - 1]).toEqual({
+        abschnitt: '7',
+        body: { rhythmus_minuten: null },
+      }),
+    );
+  });
+
+  it('ohne Abschnitte: kurzer Zustand', async () => {
+    stelleBereit({ abschnitte: [] });
+    rendern();
+    const p = await laengenPaneel();
+    expect(await within(p).findByText('Keine Einsatzabschnitte')).toBeInTheDocument();
+  });
+
+  it('ohne Schreibrecht: Werte sichtbar, kein Stift', async () => {
+    stelleBereit({ rolle: 'beobachter' });
+    rendern();
+    const p = await laengenPaneel();
+    await within(p).findByText('Deichwache Nord');
+    expect(within(p).queryByRole('button', { name: /^Schichtlänge .* ändern$/ })).toBeNull();
   });
 });

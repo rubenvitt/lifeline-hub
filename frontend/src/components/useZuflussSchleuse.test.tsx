@@ -12,7 +12,15 @@ interface Zeile {
 const schluessel = (z: Zeile) => z.id;
 
 /** Kleinster Abnehmer: eine flache Liste mit Schleuse, wie `ListeDetail` sie trägt. */
-function Liste({ zeilen, mitMenue = false }: { zeilen: Zeile[]; mitMenue?: boolean }) {
+function Liste({
+  zeilen,
+  mitMenue = false,
+  mitFreiraum = false,
+}: {
+  zeilen: Zeile[];
+  mitMenue?: boolean;
+  mitFreiraum?: boolean;
+}) {
   const wurzel = useRef<HTMLUListElement>(null);
   const steuerung = useZuflussSteuerung<Zeile>();
   const bereich = useZuflussSchleuse(steuerung, {
@@ -36,6 +44,11 @@ function Liste({ zeilen, mitMenue = false }: { zeilen: Zeile[]; mitMenue?: boole
         </button>
       )}
       <ul ref={wurzel} aria-label="Liste" {...bereich}>
+        {mitFreiraum && (
+          <li data-zufluss-frei="">
+            <input aria-label="Erfassungszeile" />
+          </li>
+        )}
         {gezeigt.map((z) => (
           <li key={z.id}>
             <button type="button">{z.name}</button>
@@ -67,6 +80,7 @@ const C = { id: 3, name: 'Charlie' };
 function namen() {
   return screen
     .getAllByRole('listitem')
+    .filter((li) => !li.hasAttribute('data-zufluss-frei'))
     .map((li) => li.textContent)
     .join(',');
 }
@@ -140,6 +154,28 @@ describe('useZuflussSchleuse', () => {
     fireEvent.focus(alpha);
     fireEvent.blur(alpha, { relatedTarget: document.body });
     rerender(<Liste zeilen={[C, A, B]} />);
+    expect(namen()).toBe('Charlie,Alpha,Bravo');
+  });
+
+  // LLH-2420: die Kurzeingabe der Betroffenen steht im Rahmen der Liste; wer dort erfasst, soll die
+  // neue Zeile sehen, nicht den Sammelbanner.
+  it('Fokus und Zeiger im Freiraum (`data-zufluss-frei`) halten nicht', () => {
+    const { rerender } = render(<Liste zeilen={[A, B]} mitFreiraum />);
+    const feld = screen.getByRole('textbox', { name: 'Erfassungszeile' });
+    fireEvent.focus(feld);
+    fireEvent.pointerMove(feld, { pointerType: 'mouse' });
+    rerender(<Liste zeilen={[C, A, B]} mitFreiraum />);
+    expect(namen()).toBe('Charlie,Alpha,Bravo');
+  });
+
+  it('Fokus, der aus einer Zeile in den Freiraum wandert, gibt frei', () => {
+    const { rerender } = render(<Liste zeilen={[A, B]} mitFreiraum />);
+    const alpha = screen.getByRole('button', { name: 'Alpha' });
+    fireEvent.focus(alpha);
+    const feld = screen.getByRole('textbox', { name: 'Erfassungszeile' });
+    fireEvent.blur(alpha, { relatedTarget: feld });
+    fireEvent.focus(feld);
+    rerender(<Liste zeilen={[C, A, B]} mitFreiraum />);
     expect(namen()).toBe('Charlie,Alpha,Bravo');
   });
 });

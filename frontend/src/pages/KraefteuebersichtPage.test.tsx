@@ -208,7 +208,12 @@ const AUFTRAG_A3 = {
   empfaenger: [{ id: 31, einheit_id: 20 }],
 } as unknown as Auftrag;
 
-const KEINE_RUECKMELDUNGEN: Rueckmeldungen = { frist_min: 60, einheiten: [], abschnitte: [] };
+const KEINE_RUECKMELDUNGEN: Rueckmeldungen = {
+  frist_min: 60,
+  seit_eintreffen: [],
+  einheiten: [],
+  abschnitte: [],
+};
 
 /** Wire-Format der Rückmeldungs-Zeitstempel: UTC ohne Zonenkennung. */
 const wire = (d: dayjs.Dayjs) => d.utc().format('YYYY-MM-DD HH:mm:ss');
@@ -1582,6 +1587,47 @@ describe('KraefteuebersichtPage — Filterwahrheit', () => {
     fireEvent.click(marke.closest('[data-lfh="status"], [data-marke]')!.querySelector('button')!);
     await waitFor(() => expect(screen.queryByText('Abschnitt: Abschnitt Nord')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — Rückmeldung am Hinweis erfassen (LLH-2274)', () => {
+  it('„Keine Rückmeldung“ in der Liste öffnet die vorbelegte Erfassung', async () => {
+    mitEinheit();
+    setup();
+    const z = await warteAufZeile('eh-20');
+    const knopf = await waitFor(() =>
+      within(z).getByRole('button', { name: 'Keine Rückmeldung, Rückmeldung 1. Zug erfassen' }),
+    );
+    fireEvent.click(knopf);
+    const dialog = await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' });
+    expect(within(dialog).getByLabelText('Inhalt / Wortlaut')).toHaveValue('Lage unverändert');
+    // Der Klick öffnet nur die Erfassung, nicht zugleich den Seitenblick.
+    expect(seitenblick()).toBeNull();
+  });
+
+  it('der Seitenblick trägt den Knopf am Hinweis', async () => {
+    mitEinheit();
+    setup();
+    const blick = await oeffneZeile('eh-20');
+    const hinweise = within(blick).getByRole('region', { name: 'Hinweise' });
+    fireEvent.click(within(hinweise).getByRole('button', { name: 'Rückmeldung erfassen' }));
+    expect(await screen.findByRole('dialog', { name: 'Rückmeldung 1. Zug' })).toBeInTheDocument();
+  });
+
+  it('abgeschlossen: gesperrt mit Grund, die Liste bleibt Text', async () => {
+    mitEinheit();
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, status: 'abgeschlossen' });
+    setup();
+    const z = await warteAufZeile('eh-20');
+    await waitFor(() =>
+      expect(z.querySelector('[data-lfh="einheit-rueckmeldung"]')).toHaveTextContent(
+        'Keine Rückmeldung',
+      ),
+    );
+    expect(within(z).queryByRole('button', { name: /Rückmeldung 1. Zug erfassen/ })).toBeNull();
+    const blick = await oeffneZeile('eh-20');
+    expect(within(blick).getByRole('button', { name: 'Rückmeldung erfassen' })).toBeDisabled();
+    expect(within(blick).getByText('Einsatz abgeschlossen')).toBeInTheDocument();
   });
 });
 

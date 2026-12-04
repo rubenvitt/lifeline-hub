@@ -30,6 +30,7 @@ import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import type { Zeitdarstellung } from '../api/types';
 import type { AnzeigeKonventionen } from './format';
+import { serverJetztMs } from '../offline/serveruhr';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -125,12 +126,13 @@ export function zeitpunkt(wert: Zeitwert, konv: AnzeigeKonventionen): string {
 /**
  * Rolle „kurz“ für Listen, Zeitachsen und Kennzahlen: heute nur die Uhrzeit, sonst Tag und
  * Uhrzeit. „Heute“ gilt in DERSELBEN Zone wie die Formatierung, sonst kippt die Tagesgrenze.
- * `jetzt` nur für Tests und reine Modelle, die ihre Uhr hereinreichen.
+ * `jetzt` nur für Tests und reine Modelle, die ihre Uhr hereinreichen; sonst gilt die Serveruhr
+ * (LLH-2417), damit ein falsch gehendes Gerät den Tageswechsel nicht verschiebt.
  */
 export function zeitKurz(
   wert: Zeitwert,
   konv: AnzeigeKonventionen,
-  jetzt: Dayjs | number = Date.now(),
+  jetzt: Dayjs | number = serverJetztMs(),
 ): string {
   const d = wanduhr(wert, konv);
   if (!d) return '';
@@ -218,8 +220,8 @@ const WANDUHRZEIT = /^(\d{2}):(\d{2})/;
  * Mahlzeit im Verpflegungsplan, Wechselzeit eines Schichtmodells) in der Schreibweise von
  * {@link uhrzeit}: `1430` bzw. `14:30` (LLH-1437). Ohne Zonenrechnung, wie {@link kalendertag}:
  * die Wanduhrzeit IST schon die Uhrzeit. Unlesbares steht, wie es kam; umgedeutet wird nichts.
- * Nur für die Anzeige — ein Eingabefeld zeigt seinen Wert taktisch (`uhrzeit.ts`,
- * `taktischeUhrzeitAus`), so wie man ihn tippt.
+ * Auch ein Eingabefeld zeigt seinen Wert so (LLH-2278); die Maske (`uhrzeit.ts:parseUhrzeit`)
+ * liest beide Formen.
  */
 export function uhrzeitOhneDatum(
   hhmm: string | null | undefined,

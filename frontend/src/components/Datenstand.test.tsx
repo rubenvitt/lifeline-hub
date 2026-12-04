@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../test/utils';
+import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
 import Datenstand, {
   datenstandText,
   formatiereDatenstand,
@@ -139,5 +140,22 @@ describe('Eine Form für den Datenstand (LLH-1750, Spec zeitdarstellung)', () =>
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Datenstand nach der Serveruhr (LLH-2324)', () => {
+  // Server 14:07, Gerät 5 min vor: die Antwort kam um 14:12 Gerätezeit.
+  mitVorgehenderGeraeteuhr(heuteUm(14, 7));
+
+  it('nennt den Stand auf der Serveruhr wie die Kopfzeilenuhr, data-stand bleibt roh', () => {
+    const geraet = heuteUm(14, 12);
+    renderMitProviders(<Datenstand dataUpdatedAt={geraet} />);
+    const stand = screen.getByText('Stand 1407');
+    expect(stand).toHaveAttribute('data-stand', String(geraet));
+  });
+
+  it('das Alter zählt Serveruhr gegen Serveruhr', () => {
+    renderMitProviders(<Datenstand dataUpdatedAt={Date.now() - 3 * 60_000} alter />);
+    expect(screen.getByText(/^Stand \d{4} · vor 3 min$/)).toBeInTheDocument();
   });
 });

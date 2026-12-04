@@ -74,6 +74,19 @@ describe('AlarmZeile (Spec lage-alarmzeile)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('nennt gesperrte Module gedämpft hinter der Ruhe, nicht am Lagemonitor (LLH-2277)', () => {
+    const gesperrt = { ...daten([]), gesperrt: ['Meldungen', 'Aufträge'] };
+    const { container, rerender } = renderMitProviders(<AlarmZeile daten={gesperrt} />);
+    expect(zeile(container)).toHaveTextContent('Nichts brennt');
+    expect(zeile(container).querySelector('[data-lfh="alarm-gesperrt"]')).toHaveTextContent(
+      'ohne Meldungen, Aufträge',
+    );
+    rerender(<AlarmZeile daten={gesperrt} groesse="gross" />);
+    expect(zeile(container).querySelector('[data-lfh="alarm-gesperrt"]')).toBeNull();
+    rerender(<AlarmZeile daten={daten([])} />);
+    expect(zeile(container).querySelector('[data-lfh="alarm-gesperrt"]')).toBeNull();
+  });
+
   it('Ruhe nur bei vollständigem Stand', () => {
     const { container, rerender } = renderMitProviders(<AlarmZeile daten={daten([])} />);
     expect(zeile(container)).toHaveTextContent('Nichts brennt');

@@ -143,7 +143,7 @@ fn check_einsatzleiter(body: EinsatzleiterBody) -> Result<CheckedEinsatzleiter, 
     {
         // Ein Tippfehler im Jahr landete sonst als Ereigniszeit im ETB (LFH-924).
         Some(roh) => crate::zeit::im_jahresbereich(crate::etb::normalisiere_zeit(roh)?, "seit")?,
-        None => jetzt.clone(),
+        None => jetzt,
     };
     match art {
         EinsatzleiterArt::Personal => {
@@ -169,14 +169,9 @@ fn check_einsatzleiter(body: EinsatzleiterBody) -> Result<CheckedEinsatzleiter, 
             }
         }
     }
-    // Uhrabweichung wie die Zeitachse.
-    let grenze = crate::zeit::plus_minuten(&jetzt, crate::routes::zeitachse::UHRENTOLERANZ_MINUTEN)
-        .unwrap_or_else(|| jetzt.clone());
-    if seit > grenze {
-        return Err(AppError::UnprocessableEntity(
-            "„seit“ liegt in der Zukunft".into(),
-        ));
-    }
+    // Ein „seit“ in der Zukunft ist ungewöhnlich, aber kein Fehler (LLH-2276, `src/AGENTS.md`,
+    // „Plausibilität ist keine Validierung“): die Oberfläche fragt einmal nach, der Server nimmt
+    // es an, wie jede geplante Übernahme.
     Ok(CheckedEinsatzleiter {
         art,
         personal_id: body.personal_id,

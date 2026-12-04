@@ -49,10 +49,16 @@ import {
 } from './personMeta';
 import { nummeriere, regionName } from './koerperschema/koerperschemaKern';
 import Koerperschema, { KoerperschemaMini } from './koerperschema/Koerperschema';
-import PatKennzeichen from './PatKennzeichen';
+import PatKennzeichen, {
+  KontaminationAngabe,
+  PatNummerAngabe,
+  kontaminationGesetzt,
+  patGesetzt,
+} from './PatKennzeichen';
+import { ANGABE_FELD_ATTR, OhneAngabeKnopf, OhneAngabeZeile, useAngabeOrte } from './ohneAngabe';
 import { AnlassPaneel, MassnahmePaneel, TransportPaneel } from './PatientenkopfPaneele';
 import { istAngetroffen } from './personenBilanz';
-import { ZustandSchreiben } from './personenSpalten';
+import { UhsVerweis, ZustandSchreiben } from './personenSpalten';
 import { SichtungFelder, useSaveSichtung, type SichtungWerte } from './SichtungDialog';
 import { useSavePersonEintrag, vormerkungText } from './personEintragSpeichern';
 import { useVerbleibFelder } from './VerbleibErfassung';
@@ -223,6 +229,131 @@ export default function Patientenkopf({
     (v) => v.aktion.person_id === person.id,
   );
   const vorgemerkteNotizen = vorgemerkt.filter((v) => v.aktion.art === 'notiz');
+  // Leere Angaben in EINER Zeile „Ohne Angabe“ (LLH-2420, B4), in der Folge des Rasters; ein
+  // offenes Feld bleibt an seinem Ort (`useAngabeOrte`). Die Paneele stehen ohnehin unter dem Kopf.
+  const orte = useAngabeOrte();
+  const anlassBedienbar = erfassbar && darfSichten && angetroffen;
+  const versorgtBedienbar = bedienbar && angetroffen;
+  const versorgtImRaster =
+    (versorgtBedienbar && !amGeraet && orte.ort('versorgt', hatVersorgtVon(person)) === 'raster') ||
+    (!(versorgtBedienbar && !amGeraet) && hatVersorgtVon(person));
+  const kennzeichenSchreibbar = bedienbar && !ohneVerbindung;
+  const ohneAngabe: { key: string; inhalt: ReactNode }[] = [];
+  if (anlassBedienbar && !person.anlass) {
+    ohneAngabe.push({
+      key: 'anlass',
+      inhalt: (
+        <OhneAngabeKnopf
+          etikett="Anlass"
+          name="Anlass festlegen"
+          offen={offen === 'anlass'}
+          disabled={isSpeichernd}
+          onClick={() => toggle('anlass')}
+        />
+      ),
+    });
+  }
+  if (versorgtBedienbar && !amGeraet && !versorgtImRaster) {
+    ohneAngabe.push({
+      key: 'versorgt',
+      inhalt: (
+        <VersorgtVon
+          einsatzId={einsatzId}
+          person={person}
+          bedienbar
+          onGeschrieben={onGeschrieben}
+          inZeileOhneAngabe
+          onOeffnen={() => orte.oeffnet('versorgt', 'zeile')}
+          onSchliessen={() => orte.schliesst('versorgt')}
+        />
+      ),
+    });
+  }
+  if (behandelbar && !transport) {
+    ohneAngabe.push({
+      key: 'transport',
+      inhalt: (
+        <OhneAngabeKnopf
+          etikett="Transport"
+          name="Transport festlegen"
+          offen={offen === 'transport'}
+          disabled={isSpeichernd}
+          onClick={() => toggle('transport')}
+        />
+      ),
+    });
+  }
+  if (behandelbar && massnahmen.length === 0) {
+    ohneAngabe.push({
+      key: 'massnahme',
+      inhalt: (
+        <OhneAngabeKnopf
+          etikett="Maßnahme"
+          name="Maßnahme erfassen"
+          offen={offen === 'massnahme'}
+          disabled={isSpeichernd}
+          onClick={() => toggle('massnahme')}
+        />
+      ),
+    });
+  }
+  if (behandelbar && verletzungen.length === 0) {
+    ohneAngabe.push({
+      key: 'verletzung',
+      inhalt: (
+        <OhneAngabeKnopf
+          etikett="Verletzung"
+          name="Verletzung markieren"
+          offen={offen === 'verletzung'}
+          disabled={isSpeichernd}
+          onClick={() => toggle('verletzung')}
+        />
+      ),
+    });
+  }
+  if (kennzeichenSchreibbar && orte.ort('pat', patGesetzt(person)) === 'zeile') {
+    ohneAngabe.push({
+      key: 'pat',
+      inhalt: (
+        <PatNummerAngabe
+          einsatzId={einsatzId}
+          person={person}
+          onGeschrieben={onGeschrieben}
+          inZeileOhneAngabe
+          onOeffnen={() => orte.oeffnet('pat', 'zeile')}
+          onSchliessen={() => orte.schliesst('pat')}
+        />
+      ),
+    });
+  }
+  if (
+    kennzeichenSchreibbar &&
+    orte.ort('kontamination', kontaminationGesetzt(person)) === 'zeile'
+  ) {
+    ohneAngabe.push({
+      key: 'kontamination',
+      inhalt: (
+        <KontaminationAngabe
+          einsatzId={einsatzId}
+          person={person}
+          onGeschrieben={onGeschrieben}
+          inZeileOhneAngabe
+          onOeffnen={() => orte.oeffnet('kontamination', 'zeile')}
+          onSchliessen={() => orte.schliesst('kontamination')}
+        />
+      ),
+    });
+  }
+  // Ohne jede Bedienung (Schnellansicht, nur lesen) der Satz; was nur ein anderer Platz bedient
+  // (Transport an der Betreuungsstelle), bleibt ungenannt.
+  const ohneAngabeLesen = erfassbar
+    ? []
+    : [
+        !person.anlass && 'Anlass',
+        !transport && 'Transport',
+        massnahmen.length === 0 && 'Maßnahmen',
+        verletzungen.length === 0 && 'Verletzungen',
+      ].filter((t): t is string => typeof t === 'string');
   // Das Körperschema öffnet unter dem Kopf: ins Bild damit, sonst stünde es außer Sicht (LLH-1769).
   // `scrollIntoView` fehlt in jsdom.
   const verletzungPaneel = useRef<HTMLElement>(null);
@@ -241,15 +372,19 @@ export default function Patientenkopf({
         person={person}
         bedienbar={bedienbar}
         onGeschrieben={onGeschrieben}
+        orte={orte}
       />
 
-      {/* Zwei Spalten ab lg (design.md D14): links die Lage des Patienten, rechts was an ihm
-          getan und gefunden ist. Darunter gestapelt, die Lage zuerst (Spec, 390 × 844). */}
+      {/* Zwei Spalten ab lg (design.md D14): links die Lage des Patienten, rechts wo er ist und
+          was an ihm getan und gefunden ist. Darunter gestapelt, die Lage zuerst (Spec, 390 × 844).
+          Jede Spalte so hoch wie ihr Inhalt (LLH-2420): leere Angaben stehen in der Zeile „Ohne
+          Angabe“, nicht als Kasten mit „keine“. */}
       <div
         data-lfh="patientenkopf-raster"
         style={{
           display: 'grid',
           gridTemplateColumns: zweiSpalten ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+          alignItems: 'start',
           gap: token.marginSM,
         }}
       >
@@ -276,18 +411,19 @@ export default function Patientenkopf({
 
           {/* Anlass der Hilfeleistung (LLH-1566): wer sichten darf, legt ihn fest; am Gerät nur
               die UHS. Ein Gesundheitsdatum, nie im ETB. */}
-          <Datenfeld label="Anlass">
-            <StandAngabe
-              etikett="Anlass"
-              lfh="anlass"
-              bedienbar={erfassbar && darfSichten && angetroffen}
-              offen={offen === 'anlass'}
-              gesperrt={isSpeichernd}
-              onClick={() => toggle('anlass')}
-              wert={person.anlass ? ANLASS_WORT[person.anlass] : null}
-              leer="kein Anlass"
-            />
-          </Datenfeld>
+          {person.anlass && (
+            <Datenfeld label="Anlass">
+              <StandAngabe
+                etikett="Anlass"
+                lfh="anlass"
+                bedienbar={anlassBedienbar}
+                offen={offen === 'anlass'}
+                gesperrt={isSpeichernd}
+                onClick={() => toggle('anlass')}
+                wert={ANLASS_WORT[person.anlass]}
+              />
+            </Datenfeld>
+          )}
 
           <Datenfeld label="Zustand / Verdacht">
             {/* Ohne Netz sperrt `ZustandSchreiben` selbst, mit Grund am Feld (LLH-1103, D8); ein
@@ -299,26 +435,74 @@ export default function Patientenkopf({
             )}
           </Datenfeld>
 
-          {/* Versorgende Einheit und Herkunftsmeldung (LLH-1567, design.md D4/D6): eine Zeile,
-              lesend nur, wenn es etwas zu nennen gibt. */}
-          {((bedienbar && angetroffen && !amGeraet) || hatVersorgtVon(person)) && (
+          {/* Versorgende Einheit und Herkunftsmeldung (LLH-1567, design.md D4/D6): eine Zeile mit
+              Stand; leer und bedienbar steht „+ Versorgt von“ in der Zeile „Ohne Angabe“. */}
+          {versorgtImRaster && (
             <Datenfeld label="Versorgt von">
-              <VersorgtVon
-                einsatzId={einsatzId}
-                person={person}
-                bedienbar={bedienbar && angetroffen}
-                onGeschrieben={onGeschrieben}
+              <div {...{ [ANGABE_FELD_ATTR]: 'versorgt' }}>
+                <VersorgtVon
+                  einsatzId={einsatzId}
+                  person={person}
+                  bedienbar={versorgtBedienbar}
+                  onGeschrieben={onGeschrieben}
+                  onOeffnen={() => orte.oeffnet('versorgt', 'raster')}
+                  onSchliessen={() => orte.schliesst('versorgt')}
+                />
+              </div>
+            </Datenfeld>
+          )}
+
+          {transport && (
+            <Datenfeld label="Transport">
+              <StandAngabe
+                etikett="Transport"
+                lfh="transport"
+                bedienbar={behandelbar}
+                offen={offen === 'transport'}
+                gesperrt={isSpeichernd}
+                onClick={() => toggle('transport')}
+                wert={
+                  <>
+                    {transport}
+                    {person.transport_at && (
+                      <Typography.Text type="secondary">
+                        {' '}
+                        · <ZeitAnzeige wert={person.transport_at} rolle="kurz" />
+                        {letzterTransport?.bestaetigt_name &&
+                          ` · bestätigt: ${letzterTransport.bestaetigt_name}`}
+                      </Typography.Text>
+                    )}
+                  </>
+                }
               />
             </Datenfeld>
           )}
 
+          {/* Angefordertes Rettungsmittel (LLH-1573, design.md D3/D4): lesend nur mit Stand; leer
+              und bedienbar bleibt es der Sprung „Rettungsmittel anfordern ›“. */}
+          {((bedienbar && angetroffen && !amGeraet) || hatRettungsmittel(person)) && (
+            <Datenfeld label="Rettungsmittel">
+              <RettungsmittelZeile
+                einsatzId={einsatzId}
+                person={person}
+                bedienbar={bedienbar && angetroffen}
+              />
+            </Datenfeld>
+          )}
+        </Datenraster>
+
+        <Datenraster spalten={1} beschriftung="Behandlung">
           <Datenfeld label={person.aufenthalt || !letzterVerbleib ? 'Aufenthalt' : 'Verbleib'}>
             <Stapel abstand="xs">
               <span data-lfh="aufenthalt">
                 {person.aufenthalt ? (
                   <>
-                    {person.aufenthalt.uhs_bezeichnung} ·{' '}
-                    {person.aufenthalt.platz_bezeichnung ?? 'Wartebereich'}
+                    <UhsVerweis
+                      einsatzId={einsatzId}
+                      uhsId={person.aufenthalt.uhs_id}
+                      name={person.aufenthalt.uhs_bezeichnung}
+                    />{' '}
+                    · {person.aufenthalt.platz_bezeichnung ?? 'Wartebereich'}
                     {person.aufenthalt.seit && (
                       <>
                         {' '}
@@ -335,9 +519,10 @@ export default function Patientenkopf({
                   <Typography.Text type="secondary">ohne Aufenthalt</Typography.Text>
                 )}
               </span>
+              {/* Die Handlungen am Aufenthalt als Textknöpfe in einer Reihe (LLH-2420, ein
+                  Aktionsstil); nur die quittierte Übergabe ist der nächste Schritt (primär). */}
               {modus === 'bedienen' && (
                 <Stapel richtung="zeile" umbruch abstand="sm">
-                  {aufenthaltAktionen}
                   {/* Ein Eigentransport endet mit der quittierten Übergabe (LLH-1332). */}
                   {bedienbar && angetroffen && person.versorgung === 'unterwegs' && (
                     <Button
@@ -349,8 +534,10 @@ export default function Patientenkopf({
                       Übergabe quittieren
                     </Button>
                   )}
+                  {aufenthaltAktionen}
                   {erfassbar && angetroffen && (
                     <Button
+                      type="text"
                       aria-expanded={offen === 'verbleib'}
                       disabled={isSpeichernd}
                       onClick={() => toggle('verbleib')}
@@ -363,123 +550,89 @@ export default function Patientenkopf({
             </Stapel>
           </Datenfeld>
 
-          <Datenfeld label="Transport">
-            <StandAngabe
-              etikett="Transport"
-              lfh="transport"
-              bedienbar={behandelbar}
-              offen={offen === 'transport'}
-              gesperrt={isSpeichernd}
-              onClick={() => toggle('transport')}
-              wert={
-                transport ? (
-                  <>
-                    {transport}
-                    {person.transport_at && (
-                      <Typography.Text type="secondary">
-                        {' '}
-                        · <ZeitAnzeige wert={person.transport_at} rolle="kurz" />
-                        {letzterTransport?.bestaetigt_name &&
-                          ` · bestätigt: ${letzterTransport.bestaetigt_name}`}
-                      </Typography.Text>
-                    )}
-                  </>
-                ) : null
-              }
-              leer="kein Transport"
-            />
-          </Datenfeld>
-
-          {/* Angefordertes Rettungsmittel (LLH-1573, design.md D3/D4): lesend nur mit Stand. */}
-          {((bedienbar && angetroffen && !amGeraet) || hatRettungsmittel(person)) && (
-            <Datenfeld label="Rettungsmittel">
-              <RettungsmittelZeile
-                einsatzId={einsatzId}
-                person={person}
-                bedienbar={bedienbar && angetroffen}
-              />
-            </Datenfeld>
-          )}
-        </Datenraster>
-
-        <Datenraster spalten={1} beschriftung="Behandlung">
-          <Datenfeld label="Maßnahmen">
-            <div data-lfh="massnahmen">
-              <GekuerzteListe
-                beschriftung="Maßnahmen"
-                eintraege={massnahmen.map((m) => ({
-                  key: m.id,
-                  inhalt: (
-                    <>
-                      {MASSNAHME_WORT[m.art]} · <ZeitAnzeige wert={m.zeitpunkt_at} rolle="kurz" />
-                    </>
-                  ),
-                }))}
-              />
-            </div>
-            {behandelbar && (
-              <PaneelKnopf
-                offen={offen === 'massnahme'}
-                gesperrt={isSpeichernd}
-                onClick={() => toggle('massnahme')}
-              >
-                Maßnahme erfassen
-              </PaneelKnopf>
-            )}
-          </Datenfeld>
-          <Datenfeld label="Verletzungen">
-            <div
-              data-lfh="verletzungen"
-              style={{ display: 'flex', gap: token.marginSM, alignItems: 'flex-start' }}
-            >
-              {/* Ab md die kleine Figur (design.md D13); den Text trägt die Liste daneben. */}
-              {mitFigur && (
-                <KoerperschemaMini
-                  verletzungen={person.verletzungen ?? []}
-                  geschlecht={person.geschlecht}
-                />
-              )}
-              <div style={{ minWidth: 0 }}>
+          {massnahmen.length > 0 && (
+            <Datenfeld label="Maßnahmen">
+              <div data-lfh="massnahmen">
                 <GekuerzteListe
-                  beschriftung="Verletzungen"
-                  eintraege={juengsteVerletzungen.map(({ nummer, verletzung: v }) => ({
-                    key: v.id,
+                  beschriftung="Maßnahmen"
+                  eintraege={massnahmen.map((m) => ({
+                    key: m.id,
                     inhalt: (
                       <>
-                        <span style={monoStil('mono')}>{nummer}</span>{' '}
-                        {regionName(v.ansicht, v.region)} · {VERLETZUNG_ART_WORT[v.art]}
-                        {v.schwere && ` · ${VERLETZUNG_SCHWERE_WORT[v.schwere]}`} ·{' '}
-                        <ZeitAnzeige wert={v.zeitpunkt_at} rolle="kurz" />
+                        {MASSNAHME_WORT[m.art]} · <ZeitAnzeige wert={m.zeitpunkt_at} rolle="kurz" />
                       </>
                     ),
                   }))}
                 />
               </div>
-            </div>
-            {behandelbar && (
-              <PaneelKnopf
-                offen={offen === 'verletzung'}
-                gesperrt={isSpeichernd}
-                onClick={() => toggle('verletzung')}
+              {behandelbar && (
+                <PaneelKnopf
+                  name="Maßnahme erfassen"
+                  offen={offen === 'massnahme'}
+                  gesperrt={isSpeichernd}
+                  onClick={() => toggle('massnahme')}
+                >
+                  + Maßnahme
+                </PaneelKnopf>
+              )}
+            </Datenfeld>
+          )}
+          {verletzungen.length > 0 && (
+            <Datenfeld label="Verletzungen">
+              <div
+                data-lfh="verletzungen"
+                style={{ display: 'flex', gap: token.marginSM, alignItems: 'flex-start' }}
               >
-                Verletzung markieren
-              </PaneelKnopf>
-            )}
-          </Datenfeld>
-          <Datenfeld label="Letzte Notiz">
-            {letzteNotiz ? (
+                {/* Ab md die kleine Figur (design.md D13); den Text trägt die Liste daneben. */}
+                {mitFigur && (
+                  <KoerperschemaMini
+                    verletzungen={person.verletzungen ?? []}
+                    geschlecht={person.geschlecht}
+                  />
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <GekuerzteListe
+                    beschriftung="Verletzungen"
+                    eintraege={juengsteVerletzungen.map(({ nummer, verletzung: v }) => ({
+                      key: v.id,
+                      inhalt: (
+                        <>
+                          <span style={monoStil('mono')}>{nummer}</span>{' '}
+                          {regionName(v.ansicht, v.region)} · {VERLETZUNG_ART_WORT[v.art]}
+                          {v.schwere && ` · ${VERLETZUNG_SCHWERE_WORT[v.schwere]}`} ·{' '}
+                          <ZeitAnzeige wert={v.zeitpunkt_at} rolle="kurz" />
+                        </>
+                      ),
+                    }))}
+                  />
+                </div>
+              </div>
+              {behandelbar && (
+                <PaneelKnopf
+                  name="Verletzung markieren"
+                  offen={offen === 'verletzung'}
+                  gesperrt={isSpeichernd}
+                  onClick={() => toggle('verletzung')}
+                >
+                  + Verletzung
+                </PaneelKnopf>
+              )}
+            </Datenfeld>
+          )}
+          {letzteNotiz && (
+            <Datenfeld label="Letzte Notiz">
               <span data-lfh="letzte-notiz">
                 {letzteNotiz.text}{' '}
                 <Typography.Text type="secondary">
                   · <ZeitAnzeige wert={letzteNotiz.erfasst_at} rolle="kurz" />
                 </Typography.Text>
               </span>
-            ) : (
-              <Typography.Text type="secondary">keine</Typography.Text>
-            )}
-          </Datenfeld>
+            </Datenfeld>
+          )}
         </Datenraster>
       </div>
+
+      <OhneAngabeZeile eintraege={ohneAngabe} lesen={ohneAngabeLesen} />
 
       {modus === 'bedienen' && (
         <VorgemerktBlock eintraege={vorgemerkt.filter((v) => v.aktion.art !== 'notiz')} />
@@ -753,12 +906,12 @@ function GekuerzteListe({
 type Paneel =
   'sichtung' | 'anlass' | 'verbleib' | 'uebergabe' | 'transport' | 'massnahme' | 'verletzung';
 
-/** Auslöser eines Paneels im Datenfeld; solange ein Paneel speichert, wechselt keiner. */
 /**
- * Ein Stand im Kopf, der über ein Paneel gesetzt wird (Anlass, Transport). Eine Form für
- * „Bearbeiten“ (LLH-1769, `frontend/src/personen/AGENTS.md`, „Patientenkopf“): gesetzt der Wert
- * mit Stift (Name „{Etikett} bearbeiten“), leer die Aufforderung als Wort („{Etikett}
- * festlegen“), ohne Recht nur der Text. Der Wert trägt keine eigenen Ziele.
+ * Ein gesetzter Stand im Kopf, der über ein Paneel geändert wird (Anlass, Transport). Eine Form für
+ * „Bearbeiten“ (LLH-1769, `frontend/src/personen/AGENTS.md`, „Patientenkopf“): der Wert mit Stift
+ * (Name „{Etikett} bearbeiten“), ohne Recht nur der Text. Leer steht die Angabe nicht hier, sondern
+ * als „+ Etikett“ in der Zeile „Ohne Angabe“ (LLH-2420). Solange ein Paneel speichert, wechselt
+ * keiner.
  */
 function StandAngabe({
   etikett,
@@ -768,7 +921,6 @@ function StandAngabe({
   gesperrt,
   onClick,
   wert,
-  leer,
 }: {
   etikett: string;
   lfh: string;
@@ -776,30 +928,10 @@ function StandAngabe({
   offen: boolean;
   gesperrt: boolean;
   onClick: () => void;
-  wert: ReactNode | null;
-  leer: string;
+  wert: ReactNode;
 }) {
-  const { token, rollen } = useRollen();
-  if (!bedienbar) {
-    return (
-      <span data-lfh={lfh}>
-        {wert ?? <Typography.Text type="secondary">{leer}</Typography.Text>}
-      </span>
-    );
-  }
-  if (wert == null) {
-    return (
-      <Button
-        type="link"
-        aria-expanded={offen}
-        disabled={gesperrt}
-        style={leerKnopfStil(token, rollen.bedienText)}
-        onClick={onClick}
-      >
-        {`${etikett} festlegen`}
-      </Button>
-    );
-  }
+  const { token } = useRollen();
+  if (!bedienbar) return <span data-lfh={lfh}>{wert}</span>;
   return (
     <Button
       type="text"
@@ -818,21 +950,34 @@ function StandAngabe({
   );
 }
 
-/** Rahmenknopf für einen neuen Eintrag (Maßnahme, Verletzung): er öffnet sein Paneel. */
+/**
+ * Textknopf „+ Etikett“ für einen weiteren Eintrag (Maßnahme, Verletzung) unter der Liste; er
+ * öffnet sein Paneel. Der zugängliche Name nennt die Handlung („Maßnahme erfassen“).
+ */
 function PaneelKnopf({
+  name,
   offen,
   gesperrt,
   onClick,
   children,
 }: {
+  name: string;
   offen: boolean;
   gesperrt: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
+  const { token, rollen } = useRollen();
   return (
     <div>
-      <Button aria-expanded={offen} disabled={gesperrt} onClick={onClick}>
+      <Button
+        type="link"
+        aria-label={name}
+        aria-expanded={offen}
+        disabled={gesperrt}
+        style={leerKnopfStil(token, rollen.bedienText)}
+        onClick={onClick}
+      >
         {children}
       </Button>
     </div>

@@ -321,13 +321,13 @@ describe('ZeitfensterKarte — Aktionen (LFH-365)', () => {
     expect(screen.getByRole('link', { name: `Ausgabe öffnen zu ${kennung}` })).toBeInTheDocument();
   });
 
-  it('vergangen: kein Sprung, nur „Ausgabe nachtragen"', async () => {
+  it('vergangen: der Sprung bleibt, die Ausgabeansicht fragt nach (LLH-2276); „Ausgabe nachtragen" daneben', async () => {
     const zf = zeitfenster({
       ausgegeben: { gesamt: 250, sonderkost: { ...KEINE_SONDERKOST, vegan: 3 } },
       fehlmenge: { gesamt: 0, sonderkost: KEINE_SONDERKOST },
     });
     const { props } = zeige(zf, { jetzt: VORBEI, onBedarfSpeichern: undefined });
-    expect(screen.queryByRole('link', { name: /^Ausgabe öffnen/ })).toBeNull();
+    expect(screen.getByRole('link', { name: `Ausgabe öffnen zu ${kennung}` })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: `Ausgabe nachtragen zu ${kennung}` }));
     expect(props.onAusgabeNachtragen).toHaveBeenCalledWith(zf);
   });
@@ -554,6 +554,11 @@ describe('ZeitfensterKarte — Stellen (LLH-1040, D13 Punkt 4)', () => {
     const { karte } = zeige(mittagMitStellen, { stellen: v.stellen, darfSchreiben: false });
     expect(zeilen(karte)).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /^Ausgabe öffnen/ })).toBeNull();
+  });
+
+  it('nach dem Ende bleibt der Sprung; die Ausgabeansicht fragt nach (LLH-2276)', () => {
+    zeige(mittagMitStellen, { stellen: v.stellen, jetzt: VORBEI });
+    expect(screen.getAllByRole('link', { name: /^Ausgabe öffnen/ })).toHaveLength(1);
   });
 
   it('eine Ausgabe an einer Stelle nennt die Stelle statt des Orts', () => {

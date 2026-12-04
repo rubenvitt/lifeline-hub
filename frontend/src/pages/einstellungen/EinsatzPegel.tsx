@@ -41,6 +41,7 @@ import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import PegelPrognoseModal from './PegelPrognoseModal';
 import { wiederherstellBody } from './pegelPrognoseKern';
 import { Marke } from '../../components/instrument/Marke';
+import { serverJetztMs } from '../../offline/serveruhr';
 
 /** Eine wählbare PEGELONLINE-Station aus der Fachebene (`properties` der Features). */
 interface PegelStation {
@@ -321,7 +322,7 @@ export default function EinsatzPegel() {
     return [
       `${wasserstandMeter(m.wasserstand_cm)} m`,
       trendText(m.trend_cm_pro_h),
-      `Stand ${standZeit(m.zeitpunkt, Date.now(), konv)}`,
+      `Stand ${standZeit(m.zeitpunkt, serverJetztMs(), konv)}`,
     ].join(' · ');
   };
 
@@ -385,9 +386,9 @@ export default function EinsatzPegel() {
                       {[p.gewaesser, messText(p)].filter(Boolean).join(' · ')}
                       {p.prognose && (
                         <span data-lfh="pegel-prognose" style={{ display: 'block' }}>
-                          {prognoseOffen(p.prognose, Date.now())
-                            ? prognoseText(p.prognose, Date.now(), konv)
-                            : `${prognoseText(p.prognose, Date.now(), konv)} · abgelaufen`}
+                          {prognoseOffen(p.prognose, serverJetztMs())
+                            ? prognoseText(p.prognose, serverJetztMs(), konv)
+                            : `${prognoseText(p.prognose, serverJetztMs(), konv)} · abgelaufen`}
                         </span>
                       )}
                     </span>

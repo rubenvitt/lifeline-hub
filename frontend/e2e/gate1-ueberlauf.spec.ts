@@ -2279,9 +2279,8 @@ test.describe('Gate 1 · Tabellen am Führungsarbeitsplatz (LFH-1149)', () => {
       await expect(page.locator('html')).toHaveAttribute('data-dichte', 'kompakt');
       const region = page.getByRole('region', { name: 'Fahrzeuge im Einsatz', exact: true });
       for (const [name, grenzen] of Object.entries(silben)) {
-        const knopf = region
-          .getByRole('button', { name: /^Einheit zu Musterstadt 83-\d bearbeiten$/ })
-          .filter({ hasText: name });
+        // Der Name ist der Rückverweis neben dem Stift (LLH-2275), nicht mehr der Knopf.
+        const knopf = region.getByRole('link', { name, exact: true });
         await expect(knopf).toHaveCount(1);
         const trennung = await knopf.evaluate((el, wort) => {
           const text = Array.from(el.querySelectorAll('span'))

@@ -45,6 +45,7 @@ import type { Fernmeldenetz, NetzStelle } from '../fernmeldeskizze';
 import { STELLENART_LABEL } from '../kommunikationsplan';
 import { HERKUNFT_LABEL } from '../sprechgruppenplan';
 import { linkZeilenzielStil } from '../../components/linkZeilenziel';
+import { KennungsLink } from '../../components/kennungsLink';
 import {
   KOMPONENTENARTEN,
   VERBINDUNGSARTEN,
@@ -499,7 +500,16 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
                     const s = netz.stellen.find((x) => x.key === t.element);
                     return (
                       <li key={t.element}>
-                        {s ? anzeigeName(s) : t.element}
+                        {/* Jeder Teilnehmer führt auf seinen Datensatz wie in der Kanalbelegung
+                            (LLH-2275): `ziel` der Stelle, dasselbe Modell. Eine Komponente lebt
+                            nur in der Skizze und bleibt Text. */}
+                        {s?.ziel ? (
+                          <KennungsLink to={s.ziel}>{anzeigeName(s)}</KennungsLink>
+                        ) : s ? (
+                          anzeigeName(s)
+                        ) : (
+                          t.element
+                        )}
                         {s && rufnamenZeile(s) && s.art !== 'extern'
                           ? ` · ${rufnamenZeile(s)}`
                           : ''}

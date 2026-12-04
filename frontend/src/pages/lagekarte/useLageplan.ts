@@ -9,6 +9,7 @@ import type { BeginneKartenHandlung } from './useKartenFehler';
 import { zeitpunkt } from '../../anzeige/zeitDarstellung';
 import type { DruckEinsatz } from '../../components/druck/Druckkopf';
 import { isUebung } from '../../einsatz/einsatzart';
+import { serverJetzt, serverJetztMs } from '../../offline/serveruhr';
 
 /** Was der Kopf des Lageplans nennt; die Seite weiß es, der Hook liest es erst bei der Aufnahme. */
 export interface LageplanKopf {
@@ -117,8 +118,9 @@ export function useLageplan({
     if (!k) return null;
     const aufnahme = (await kartenRef.current?.nimmBildAuf()) ?? null;
     if (!aufnahme) return null;
-    const stand = k.stand ?? new Date().toISOString();
-    const legende = lageplanLegende({ ...quellenRef.current, jetztMs: Date.now() });
+    // Serveruhr (LLH-2417): Stand und Alter in der Legende stehen neben Serverzeitpunkten.
+    const stand = k.stand ?? serverJetzt().toISOString();
+    const legende = lageplanLegende({ ...quellenRef.current, jetztMs: serverJetztMs() });
     const zeilen = kopfZeilen(k, stand, (iso) => zeitpunkt(iso, konventionenRef.current));
     return { aufnahme, stand, legende, zeilen, einsatz: k.einsatz };
   }, [kartenRef]);

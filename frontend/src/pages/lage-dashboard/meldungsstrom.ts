@@ -9,6 +9,7 @@ import { verfasserText } from '../../etb/verfasser';
 import { DEFAULT_KONVENTIONEN, type AnzeigeKonventionen } from '../../anzeige/format';
 import { MELDEWEG_OPTIONEN } from '../../etb/schnellerfassungModell';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import { serverJetztMs } from '../../offline/serveruhr';
 
 /** Wie viele Einträge das Paneel zeigt (Entwurf S3). */
 const STROM_ZEIGEN = 7;
@@ -92,7 +93,7 @@ export function stromQuelle(e: EtbEintragAnzeige): string {
 export function stromZeit(
   e: EtbEintragAnzeige,
   konv: AnzeigeKonventionen = DEFAULT_KONVENTIONEN,
-  jetzt: number = Date.now(),
+  jetzt: number = serverJetztMs(),
 ): string {
   return zeitKurz(e.ereigniszeit, konv, jetzt);
 }

@@ -5,6 +5,10 @@ import type { EinsatzFahrzeug } from '../api/types';
 import { renderMitProviders } from '../test/utils';
 import { oeffne, waehle } from '../test/auswahlListe';
 import FahrzeugAngabe, { type FahrzeugAngabeProps } from './FahrzeugAngabe';
+import { disponiereAdhoc } from '../api/einsatzFahrzeuge';
+import { fahrzeugePfad } from '../routing/deeplinks';
+
+vi.mock('../api/einsatzFahrzeuge', () => ({ disponiereAdhoc: vi.fn() }));
 
 const FAHRZEUGE = [
   { id: 5, funkrufname: '83-1', fahrzeugtyp: 'RTW', einheit_id: 10 },
@@ -20,6 +24,7 @@ function angabe(p: Partial<FahrzeugAngabeProps> = {}) {
   const onSpeichern = p.onSpeichern ?? vi.fn().mockResolvedValue(undefined);
   renderMitProviders(
     <FahrzeugAngabe
+      einsatzId={7}
       kennung="Anna"
       wert={null}
       einheitId={10}
@@ -86,5 +91,27 @@ describe('FahrzeugAngabe (LLH-1060)', () => {
     angabe({ darfSchreiben: false });
     expect(screen.getByText('—')).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('der Funkrufname führt auf die Fahrzeugliste mit dieser Zeile (LLH-2275)', () => {
+    angabe({ wert: 6 });
+    expect(screen.getByRole('link', { name: /46-1/ })).toHaveAttribute(
+      'href',
+      fahrzeugePfad(7, { fahrzeug: 6 }),
+    );
+    expect(screen.getByRole('button', { name: 'Fahrzeug zu Anna bearbeiten' })).toBeInTheDocument();
+  });
+
+  it('ein unbekannter Funkrufname wird ad hoc disponiert und gewählt (LLH-2275)', async () => {
+    vi.mocked(disponiereAdhoc).mockResolvedValue({ id: 30, funkrufname: '12-83-9' } as never);
+    const onSpeichern = angabe({ darfAnlegen: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Fahrzeug zu Anna eintragen' }));
+    await userEvent.type(screen.getByRole('combobox', { name: FELD }), '12-83-9');
+    await waehle(FELD, '„12-83-9“ als Fahrzeug anlegen');
+    await waitFor(() =>
+      expect(disponiereAdhoc).toHaveBeenCalledWith(7, { funkrufname: '12-83-9' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Fahrzeug zu Anna speichern' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledWith(30, null));
   });
 });

@@ -70,7 +70,9 @@ async function saeen(page: Page) {
   for (const id of [zug, eins, zwei]) {
     await senden(page, 'post', `${basis}/units/${id}/timeline`, {
       art: 'eintreffen',
-      zeitpunkt_at: zeit(-60),
+      // Unter der Rückmeldefrist (Vorgabe 60 min ab Eintreffen): sonst meldet sich die Einheit
+      // als überfällig, und das Eingangsband legt sich über die Ausgabe.
+      zeitpunkt_at: zeit(-30),
     });
   }
   return { e, zf };

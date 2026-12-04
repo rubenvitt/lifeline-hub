@@ -7,6 +7,7 @@ import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import { tippeZeit } from '../test/zeitEingabe';
+import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
 import NachbereitungPaneel from './NachbereitungPaneel';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
 import type { BenutzerAnzeige, EinsatzVerwahrungAnzeige } from '../api/types';
@@ -90,5 +91,17 @@ describe('NachbereitungPaneel', () => {
   it('ist ohne Recht gesperrt', async () => {
     zeige(ME_HELFER, { nachbereitung_bis: '2026-12-01 10:00:00' });
     expect(await screen.findByRole('button', { name: 'Nachbereitung ändern' })).toBeDisabled();
+  });
+});
+
+describe('NachbereitungPaneel — Gerät mit 5 min Vorlauf (LLH-2417)', () => {
+  mitVorgehenderGeraeteuhr(Date.parse('2026-12-03T12:00:00Z'));
+
+  it('nennt die wartende Verwahrung erst nach dem Ende nach der Serveruhr', async () => {
+    const verwahrung = { gegenstelle: 'Hub Kreis', grund: '1 Anhang fehlt' };
+    // Ende 3 min nach der Serverzeit: das Gerät sähe es schon vorbei.
+    zeige(ME_ADMIN, { nachbereitung_bis: '2026-12-03 12:03:00', verwahrung });
+    await screen.findByRole('button', { name: 'Nachbereitung ändern' });
+    expect(screen.queryByText(/Wartet auf/)).toBeNull();
   });
 });

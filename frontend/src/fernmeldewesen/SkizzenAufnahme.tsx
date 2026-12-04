@@ -9,6 +9,7 @@ import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import { skizzeAlsPng } from './skizze/skizzeAlsBild';
 import { useNetzQuellen } from './useNetzQuellen';
 import { useModulFreigabe } from '../einsatz/useModulFreigabe';
+import { serverJetzt } from '../offline/serveruhr';
 
 /** Die Skizze als Bild mit dem Zeitpunkt, der darin als „Stand“ steht. */
 export interface SkizzenBild {
@@ -56,7 +57,7 @@ export default function SkizzenAufnahme({
   } = q;
   // Der Zeitpunkt der Aufnahme steht im Schriftfeld und an der Anlage, nicht der letzte Stand der
   // Skizzendaten: das Bild zeigt das ganze Netz zu diesem Zeitpunkt.
-  const [standAt] = useState(() => new Date().toISOString());
+  const [standAt] = useState(() => serverJetzt().toISOString());
   const netz = useMemo(
     (): Fernmeldenetz => ({
       ...baueFernmeldenetz({

@@ -1684,6 +1684,8 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     );
     render(einsatzAktiv, [{ ...em, einheit_id: 1 }]);
     await screen.findByText('Wolldecke');
+    // Mit dem Namen des Orts steht er als Link, der Stift daneben (LLH-2275): erst dann klicken.
+    await screen.findByRole('link', { name: 'Staffel A' });
     await userEvent.click(
       await screen.findByRole('button', { name: 'Ort zu Wolldecke bearbeiten' }),
     );
@@ -1712,6 +1714,7 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     );
     render(einsatzAktiv, [stand]);
     await screen.findByText('Wolldecke');
+    await screen.findByRole('link', { name: 'Staffel A' });
     await userEvent.click(
       await screen.findByRole('button', { name: 'Ort zu Wolldecke bearbeiten' }),
     );
@@ -1724,9 +1727,10 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     expect(dialog).toHaveTextContent('Ort inzwischen: „Staffel B“');
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
     expect(aufrufe).toHaveLength(1);
-    expect(
-      await screen.findByRole('button', { name: 'Ort zu Wolldecke bearbeiten' }),
-    ).toHaveTextContent('Staffel B');
+    expect(await screen.findByRole('link', { name: 'Staffel B' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einheiten/2',
+    );
   });
 
   it('Ort: „ohne Ort“ löst über das Feld des bisherigen Orts', async () => {
@@ -1739,6 +1743,7 @@ describe('MaterialPage · Materialliste (LLH-1093)', () => {
     );
     render(einsatzAktiv, [{ ...em, einsatz_fahrzeug_id: 4 }]);
     await screen.findByText('Wolldecke');
+    await screen.findByRole('link', { name: 'Florian 1/83-1' });
     await userEvent.click(
       await screen.findByRole('button', { name: 'Ort zu Wolldecke bearbeiten' }),
     );
@@ -2562,6 +2567,8 @@ describe('MaterialPage · Rückfrage bei geänderter Inline-Angabe (LLH-1468)', 
   /** Öffnet den Ort der Wolldecke; mit `wahl` steht danach ein geänderter Entwurf. */
   async function oeffneOrt(wahl?: string) {
     await screen.findByText('Wolldecke');
+    // Erst mit dem Namen des Orts steht der Stift (LLH-2275, `verweis`).
+    await screen.findByRole('link', { name: 'Staffel A' });
     await userEvent.click(await screen.findByRole('button', { name: `${FELD} bearbeiten` }));
     if (wahl) await waehle(FELD, wahl);
   }
@@ -2642,6 +2649,8 @@ describe('MaterialPage · eine offene Angabe zur Zeit (LLH-1480)', () => {
       { ...feldbett, einheit_id: 1 },
     ]);
     await screen.findByText('Feldbett');
+    // Erst mit dem Namen des Orts steht der Stift (LLH-2275, `verweis`).
+    await screen.findAllByRole('link', { name: 'Staffel A' });
     await userEvent.click(screen.getByRole('button', { name: 'Ort zu Wolldecke bearbeiten' }));
     await waehle('Ort zu Wolldecke', 'UHS Turnhalle');
 
