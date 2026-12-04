@@ -112,6 +112,26 @@ describe('PersonVerlauf', () => {
     expect(renderVerlauf(person).container.textContent).not.toContain('bestätigt');
   });
 
+  it('zeigt eine Sichtung aus der Helfer-App mit Namen (LLH-2444)', () => {
+    const mit = renderVerlauf({
+      ...person,
+      sichtungen: [
+        { ...person.sichtungen[0], herkunft: 'helfer_app', herkunft_name: 'J. Muster' },
+      ],
+    });
+    const zeilen = [...mit.container.querySelectorAll('li')].map((li) => li.textContent ?? '');
+    expect(zeilen[2]).toContain('über Helfer-App · J. Muster');
+    mit.unmount();
+    const ohneName = renderVerlauf({
+      ...person,
+      sichtungen: [{ ...person.sichtungen[0], herkunft: 'helfer_app' }],
+    });
+    expect(ohneName.container.textContent).toContain('über Helfer-App');
+    expect(ohneName.container.textContent).not.toContain('über Helfer-App ·');
+    ohneName.unmount();
+    expect(renderVerlauf(person).container.textContent).not.toContain('Helfer-App');
+  });
+
   it('rendert den Zeitstempel taktisch (DTG), nicht als Wire-String', () => {
     const { container } = renderVerlauf(person);
     const text = container.textContent ?? '';

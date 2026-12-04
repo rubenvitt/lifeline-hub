@@ -23,6 +23,17 @@ function Bestaetigt({ name }: { name?: string | null }) {
   return <Typography.Text type="secondary"> · bestätigt: {name}</Typography.Text>;
 }
 
+/** Sichtung aus der Helfer-App (LLH-2444), mit dem Namen „gesichtet von“, falls bekannt. */
+function HelferApp({ herkunft, name }: { herkunft?: string | null; name?: string | null }) {
+  if (herkunft !== 'helfer_app') return null;
+  return (
+    <Typography.Text type="secondary">
+      {' '}
+      · über Helfer-App{name ? ` · ${name}` : ''}
+    </Typography.Text>
+  );
+}
+
 /** Ein nachgereichter Eintrag (Spec `personen-verlauf`): angekommen nach seiner Erfassungszeit. */
 function Nachgetragen({ erfassung, eingang }: { erfassung: string; eingang?: string | null }) {
   if (!istNachgetragen(erfassung, eingang)) return null;
@@ -64,6 +75,7 @@ export default function PersonVerlauf({ person }: { person: PersonDetail }) {
           <SichtungsTag kategorie={s.kategorie} />
           {s.notiz && <Typography.Text type="secondary"> — {s.notiz}</Typography.Text>}
           <Bestaetigt name={s.bestaetigt_name} />
+          <HelferApp herkunft={s.herkunft} name={s.herkunft_name} />
           <Nachgetragen erfassung={s.gesichtet_at} eingang={s.eingegangen_at} />
         </span>
       ),
