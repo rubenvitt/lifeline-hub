@@ -87,7 +87,8 @@ Für Einsatzleitung und Führungspersonal, wenn „Eintreffen melden“ zu früh
 Karte gewählt wurde und der Hinweis schon weg ist:
 
 1. In der Spalte „Eingetroffen“ an der Karte das Menü ⋮ öffnen.
-2. „Eintreffen zurücknehmen“ wählen. Eine Rückfrage gibt es nicht.
+2. „Eintreffen zurücknehmen“ wählen. Eine Rückfrage gibt es nicht; „Rückgängig“ holt den
+   Schritt zurück.
 
 Die Karte steht wieder unter „Unterwegs“; der Hinweis unten bietet einige Sekunden lang
 „Rückgängig“. Ist aus der Nachforderung Material übernommen oder eine Einheit mit ihr verknüpft,
@@ -191,7 +192,7 @@ sind, etwa wenn die Tauchpumpe der falschen Nachforderung zugeordnet wurde:
 1. An der Karte „Material ›“ wählen; die [Materialliste](material.md) öffnet sich, bei einem
    Posten mit hervorgehobener Zeile.
 2. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Von Nachforderung lösen“ wählen. Eine
-   Rückfrage gibt es nicht.
+   Rückfrage gibt es nicht; „Rückgängig“ holt den Schritt zurück.
 3. Der Verweis „aus Nachforderung: …“ verschwindet. Der Hinweis unten bietet einige Sekunden lang
    „Rückgängig“; das verknüpft den Posten wieder mit derselben Nachforderung.
 

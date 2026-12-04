@@ -5,7 +5,8 @@ import type { EtbBaustein, EtbTyp, MeldeWeg } from '../api/types';
 import type { NeuerEintrag } from '../api/etb';
 import { ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../api/eingabegrenzen';
 import { grenzeText, istZuLang, zeichenZahl } from '../components/zeichenGrenze';
-import { deuteZeit, GRUND } from '../anzeige/zeitParser';
+import { deuteZeit } from '../anzeige/zeitParser';
+import { ZUKUNFT_TOLERANZ_S, zukunftGrund } from '../anzeige/zukunftGrund';
 
 dayjs.extend(utc);
 
@@ -226,24 +227,17 @@ export function laengenVerstoss(inhalt: string, metadaten: MetadatenWerte): stri
   return gruende.length > 0 ? `${gruende.join(' · ')}. Bitte kürzen.` : null;
 }
 
-/**
- * Wie weit eine Ereigniszeit vor der Serveruhr liegen darf (LLH-1088): dieselbe Toleranz, die der
- * Server Zeitpunkten aus dem Client lässt (`ZUKUNFT_TOLERANZ_SEKUNDEN`, `src/routes/support.rs`) —
- * Uhren gehen nie gleich.
- */
-export const ZUKUNFT_TOLERANZ_S = 60;
+export { ZUKUNFT_TOLERANZ_S };
 
 /**
  * Liegt die Ereigniszeit mehr als {@link ZUKUNFT_TOLERANZ_S} nach `jetzt` (Serveruhr)? Dann nennt
- * die Erfassung den Grund am Zeit-Chip und sendet nicht (Spec `etb-schnellerfassung-tastatur`,
- * „Keine Ereigniszeit in der Zukunft“), geprüft vor Upload und Warteschlange wie die
- * Zeichengrenzen. Nur im Client: der Server begrenzt die Ereigniszeit nicht, ein vorgemerkter
- * Eintrag mit vergangener Zeit kommt also später an.
+ * die Fußzeile den Abstand („liegt 25 min in der Zukunft“). Das ist ungewöhnlich, nicht verboten
+ * (LLH-2276, `components/ungewoehnlich.tsx`; ersetzt die Sperre aus LLH-1088): das erste
+ * „Erfassen“ sendet nicht, das zweite sendet mit dieser Zeit. Geprüft vor Upload und
+ * Warteschlange; der Server begrenzt die Ereigniszeit nicht.
  */
 export function zukunftsVerstoss(metadaten: MetadatenWerte, jetzt: dayjs.Dayjs): string | null {
-  const zeit = metadaten.ereigniszeit;
-  if (zeit == null) return null;
-  return zeit.diff(jetzt, 'second') > ZUKUNFT_TOLERANZ_S ? GRUND.zukunft : null;
+  return zukunftGrund(metadaten.ereigniszeit, jetzt);
 }
 
 /**
@@ -409,7 +403,7 @@ export function hatFormatierung(text: string): boolean {
 /**
  * Wie viele volle Minuten die Ereigniszeit vor `jetzt` liegt, ab einer Minute; sonst `null`
  * (Spec „Abweichende Ereigniszeit bleibt sichtbar“). Eine Zeit in der Zukunft ist kein Nachtrag,
- * sie ist ein Fehler ({@link zukunftsVerstoss}).
+ * sie ist ungewöhnlich ({@link zukunftsVerstoss}).
  */
 export function nachtragMinuten(
   ereigniszeit: dayjs.Dayjs | undefined,
