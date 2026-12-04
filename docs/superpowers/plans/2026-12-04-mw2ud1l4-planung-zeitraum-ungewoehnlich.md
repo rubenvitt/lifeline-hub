@@ -220,8 +220,29 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
 
 ### Task 6: Ansehen und Gates
 
-- [ ] **Step 1:** Skill `verify`: Dialog „Planung anlegen“ mit 18 Tagen (Hinweis, „Trotzdem
+- [x] **Step 1:** Skill `verify`: Dialog „Planung anlegen“ mit 18 Tagen (Hinweis, „Trotzdem
   anlegen“), Kopf mit geändertem Zeitraum, eine Planung mit 366 Tagen: Tageswahl und „Ganze
   Planung“ bedienbar. Bilder der zwei Stellen für den PR. Befund zum Raster bei 366 Tagen notieren.
 - [ ] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün (ein Aufruf, kein `| tail`).
-- [ ] **Step 3:** Review nach Ermessen prüfen (`dev-zunder-ausfuehren`), Ergebnis im PR unter „Geprüft“.
+- [x] **Step 3:** Review nach Ermessen prüfen (`dev-zunder-ausfuehren`), Ergebnis im PR unter „Geprüft“.
+
+## Abweichungen bei der Umsetzung
+
+- **Aufgabe 1:** Der Fall „über der Obergrenze ist nichts ungewöhnlich“ kam erst mit Aufgabe 4;
+  vorher stand `PLANUNG_ZEITRAUM_MAX_TAGE` noch auf 14.
+- **Aufgabe 2:** `UngewoehnlichFelderProvider` und der Hook tragen zusätzlich `hinweisId`: der
+  Hauptknopf steht außerhalb des Kontexts und braucht die `id` des Hinweises für
+  `aria-describedby`.
+- **Aufgabe 4:** Der Hinweis am Zeitraum erscheint beim Verlassen des Felds, nicht beim Tippen:
+  `ZeitraumEingabe` meldet ihren Wert erst dann.
+- **Nach dem Review** (ein frischer Agent über den ganzen Branch, nichts Kritisches):
+  - Der Fokus nach einem Druck, der nicht sendet, kommt aus den Werten dieses Drucks
+    (`erstesFeldVon`); die Bestätigung endet auch, wenn ein Paneel von außen geschlossen wird;
+    Prüfungen bekommen ehrlich einen möglicherweise fehlenden Wert.
+  - Der Hinweis zählt mit einer Stunde Spiel: 14 Kalendertage über das Ende der Sommerzeit sind
+    üblich. Die freigegebene Entscheidung „14 Tage 1 h sind 15 Tage“ gilt damit erst ab 14 Tagen
+    und mehr als einer Stunde.
+  - Kopf und Liste nennen über eine Monatsgrenze Monat und Jahr (`zeitraumVonBis`), Entscheidung
+    von Ruben am 04.12.2026.
+  - Eigene Aufgaben: LLH-2474 (Stundenmarken im Raster bei „Ganze Planung“), LLH-2475
+    (Doppelklick überspringt die Rückfrage), LLH-2470 (Blockliste nennt nur Tag und Uhrzeit).
