@@ -247,7 +247,6 @@ Fensterbeginn gezählt), Station im Kopf auch am Handy.
 ## Was sich mitändert
 
 - **Backend:** `src/wetter/abruf.rs` (`vorhersage_url`, 27 h) mit seinem URL-Test.
-
 - **Tests:** `pages/WetterPegelPage.test.tsx` (Reihenfolge, Vorhersagezeilen, Quellenvermerk
   einmal), `wetter/AktuellPaneel.test.tsx` (Fuß, Band), `wetter/Verlaufslinie.test.tsx`
   (Beschriftungen, Achsen), neue Tests für Blockbildung, Marken und Warnzeitraum;
