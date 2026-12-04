@@ -27,6 +27,7 @@ import type { BelegungKopfzahl, Kostform, KostformZaehlung, ModulFreigaben } fro
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { verdichte } from '../kraefte/kraeftebild';
 import { KOSTFORMEN } from './verpflegungText';
+import { serverJetzt } from '../offline/serveruhr';
 
 dayjs.extend(utc);
 
@@ -161,7 +162,7 @@ export function useBedarfsvorschlag({
     betreute = betreuteVorschlag(
       kopfzahlQ.data,
       vonAt,
-      jetzt ?? dayjs(),
+      jetzt ?? serverJetzt(),
       standVon(kopfzahlQ.dataUpdatedAt),
     );
   }

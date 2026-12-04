@@ -133,6 +133,7 @@ import {
   LEERER_FILTER,
   type MeldebildFilter,
 } from '../kraefte/meldebild/filter';
+import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
 
 /**
  * Kräfteübersicht (Meldebild; LLH-2241, Spec
@@ -787,7 +788,7 @@ export default function KraefteuebersichtPage() {
   const uebernehmen = useMutation({
     mutationFn: async () => {
       // Stand in der Anzeigezone: die DTG landet als Text im Lagebericht (LFH-692).
-      const stand = zeitpunkt(new Date().toISOString(), konventionen);
+      const stand = zeitpunkt(serverJetzt(), konventionen);
       const bild = baueKraeftebild(
         gefiltertRoh.abschnitte,
         gefiltertRoh.einheiten,
@@ -1081,7 +1082,7 @@ export default function KraefteuebersichtPage() {
           zeilen={[
             {
               etikett: 'Stand',
-              wert: zeitpunkt(new Date(datenstand || Date.now()).toISOString(), konventionen),
+              wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
             },
             { etikett: 'Umfang', wert: meta },
             ...(gefiltert

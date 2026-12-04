@@ -18,6 +18,7 @@ import {
   type PrognoseFormWerte,
 } from './pegelPrognoseKern';
 import { pflicht } from '../../components/pflichtRegel';
+import { serverJetztMs } from '../../offline/serveruhr';
 
 interface PegelPrognoseModalProps {
   einsatzId: number;
@@ -50,7 +51,8 @@ export default function PegelPrognoseModal({
   const { konventionen: konv } = useAnzeigeKonventionen();
   const [form] = Form.useForm<PrognoseFormWerte>();
   const [vorbelegung] = useState(() => prognoseVorbelegung(pegel.prognose));
-  const [jetzt] = useState(() => Date.now());
+  // Serveruhr (LLH-2417): die Vorhersage trägt Zeitpunkte der Quelle.
+  const [jetzt] = useState(() => serverJetztMs());
 
   const vorhersageQ = useQuery({
     queryKey: einsatzKeys.pegelVorhersage(einsatzId, pegel.id),

@@ -24,6 +24,7 @@ import { Bildmarke } from '../marke/Bildmarke';
 import { neueClientId } from '../offline/clientId';
 import { kartenAnfrageMitSchluessel, lagebildKartenDaten } from './lagebildKarte';
 import { seiteNeuLaden } from './seiteNeuLaden';
+import { useUhr } from '../abloesung/useUhr';
 
 /** Takt der Seite (design.md D9). */
 export const ABRUF_MS = 30_000;
@@ -87,7 +88,9 @@ export default function LagebildExternPage() {
   const { token, rollen } = useRollen();
   const letzte = useRef<LagebildExtern | undefined>(undefined);
   const [beendet, setBeendet] = useState(false);
-  const [jetzt, setJetzt] = useState(() => Date.now());
+  // Uhr für „keine Verbindung seit …“ am Spiegel, nach der Serveruhr (LLH-2417):
+  // `letzter_abgleich_at` ist ein Serverzeitpunkt.
+  const jetzt = useUhr(15_000).valueOf();
 
   const abfrage = useQuery({
     queryKey: globalKeys.lagebildExtern(),
@@ -116,12 +119,6 @@ export default function LagebildExternPage() {
   useEffect(() => {
     window.addEventListener('hashchange', seiteNeuLaden);
     return () => window.removeEventListener('hashchange', seiteNeuLaden);
-  }, []);
-
-  // Uhr für „keine Verbindung seit …“ am Spiegel.
-  useEffect(() => {
-    const t = window.setInterval(() => setJetzt(Date.now()), 15_000);
-    return () => window.clearInterval(t);
   }, []);
 
   // Der Karten-Proxy nimmt den Schlüssel wie eine Sitzung (`kartenAnfrageMitSchluessel`).

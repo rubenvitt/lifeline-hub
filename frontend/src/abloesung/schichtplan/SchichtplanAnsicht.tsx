@@ -46,6 +46,8 @@ import {
   personenOptionen,
   postenSchluessel,
 } from './schichtplanZeilen';
+import { serverJetztMs } from '../../offline/serveruhr';
+import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
 
 /**
  * Ansicht „Schichtplan“ der Ablösung (`?ansicht=plan`, LLH-1554, Konzept LLH-1523 Abschnitt 6):
@@ -177,17 +179,19 @@ export default function SchichtplanAnsicht({
   const einsatzModell = einsatzVorgabeQuery.data?.schichtmodell ?? null;
   const schichtmodellKurz = einsatzModell ? formatRegelKurz(einsatzModell, konventionen) : null;
 
-  // Uhrabhängige Befunde (Plan gegen Ist ab Blockbeginn + 10 min) ändern sich ohne Ereignis.
+  // Uhrabhängige Befunde (Plan gegen Ist ab Blockbeginn + 10 min) ändern sich ohne Ereignis. Der
+  // Wecker rechnet nach der Serveruhr (LLH-2417): `naechste_pruefung_at` ist ein Serverzeitpunkt.
   const naechstePruefung = planQuery.data?.naechste_pruefung_at ?? null;
+  const versatz = useServeruhrVersatz();
   useEffect(() => {
     if (!naechstePruefung) return;
-    const bis = (alsZeitpunkt(naechstePruefung)?.valueOf() ?? 0) - Date.now();
+    const bis = (alsZeitpunkt(naechstePruefung)?.valueOf() ?? 0) - serverJetztMs();
     const t = window.setTimeout(
       () => void qc.invalidateQueries({ queryKey: einsatzKeys.schichtplan(einsatzId) }),
       Math.max(1_000, Math.min(bis + 1_000, 2_147_000_000)),
     );
     return () => window.clearTimeout(t);
-  }, [naechstePruefung, qc, einsatzId]);
+  }, [naechstePruefung, qc, einsatzId, versatz]);
 
   const plan = planQuery.data;
   const bloecke = useMemo(() => (plan?.bloecke ?? []).map(alsRasterBlock), [plan]);

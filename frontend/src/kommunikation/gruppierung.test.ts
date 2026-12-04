@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { faelligGruppe, GRUPPE_LABEL, GRUPPE_ORDNUNG } from './gruppierung';
 import { mitProzessZone } from '../test/prozessZone';
+import { mitVorgehenderGeraeteuhr } from '../test/vorgehendeUhr';
 
 dayjs.extend(utc);
 
@@ -64,5 +65,15 @@ describe('faelligGruppe — Tag der Anzeigezone (LFH-692)', () => {
 
   it('ohne Anzeigezone gilt der Tag des Browsers (hier UTC: 15.07. ist morgen)', () => {
     expect(faelligGruppe('2026-07-15 06:00:00', false, null, JETZT)).toBe('spaeter');
+  });
+});
+
+describe('faelligGruppe ohne `jetzt` nach der Serveruhr (LLH-2417)', () => {
+  mitProzessZone('UTC');
+  // Server 10.10. 23:58 Berlin, das Gerät geht 5 min vor und steht schon im 11.10.
+  mitVorgehenderGeraeteuhr(Date.parse('2026-10-10T21:58:00Z'));
+
+  it('eine Frist am Abend des Servertags ist heute, nicht schon überfällig', () => {
+    expect(faelligGruppe('2026-10-10 21:59:00', false, 'Europe/Berlin')).toBe('heute');
   });
 });

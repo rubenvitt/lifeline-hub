@@ -145,6 +145,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { waermeVokabularAuf } from './lagekarte/zeichenWahl';
 import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../api/anhangAbruf';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { aufServeruhr } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 
 /**
  * So viele Quellen werden namentlich genannt, bevor der Rest zur Zahl wird. Beim Totalausfall
@@ -323,6 +325,7 @@ export default function LagekartePage() {
     einsatz: einsatzDaten,
     abschnitteOhneFlaeche,
   } = useLagekarteDaten({ einsatzId, zeigeZonen: layer.zone, aktiveAnsichtId, quelle });
+  const versatz = useServeruhrVersatz();
   // Fällt das Schreibrecht weg (eingefrorener Stand, Rolle), ist das Menü zu und bleibt es auch
   // danach — im Render statt per Effekt (React: State bei Prop-Wechsel anpassen).
   if (!darfSchreiben && werkzeugmenueOffen) setWerkzeugmenueOffen(false);
@@ -1360,12 +1363,13 @@ export default function LagekartePage() {
             grundlageOptionen(lageplanStile, !!config?.offline_verfuegbar).find(
               (o) => o.wert === grundlageWert(basemap, onlineStilName, lageplanStile),
             )?.label ?? null,
-          // Gesicherter Stand bzw. Datenstand; ohne beides der Zeitpunkt der Aufnahme.
+          // Gesicherter Stand bzw. Datenstand; ohne beides der Zeitpunkt der Aufnahme. Der
+          // Datenstand ist Geräteuhr und geht auf die Serveruhr (LLH-2417).
           stand:
             snapshotParam != null
               ? (aktiverSnapshot?.stand_at ?? null)
               : datenstand
-                ? new Date(datenstand).toISOString()
+                ? new Date(aufServeruhr(datenstand, versatz)).toISOString()
                 : null,
         }
       : null,
