@@ -4,7 +4,7 @@ import type { Zeitraum } from '../anzeige/ZeitpunktEingabe';
 import { dauerMinuten, dauerRegel } from '../abloesung/dauer';
 
 /**
- * Prüfungen der Vorplanung wie der Server (LLH-1585, `planung::repo::pruefe_zeitraum`,
+ * Prüfungen der Vorplanung wie der Server (LLH-1585, `planung::repo::check_zeitraum`,
  * `abloesung::schichtplan::{MAX_DIENST_BEREICH, MIN_RUHE_BEREICH}`).
  */
 
@@ -24,17 +24,19 @@ export const PLANUNG_ZEITRAUM_UEBLICH_TAGE = 14;
 /**
  * Ein Zeitraum, der möglich, aber vermutlich ein Versehen ist (`frontend/AGENTS.md`, „Drei Sorten
  * Grenze“): länger als {@link PLANUNG_ZEITRAUM_UEBLICH_TAGE} Tage. Der Grund nennt die
- * angefangenen Tage. Was {@link zeitraumRegel} sperrt (unvollständig, verkehrt), ist nicht
- * ungewöhnlich.
+ * angefangenen Tage. Was {@link zeitraumRegel} sperrt (unvollständig, verkehrt, über
+ * `PLANUNG_ZEITRAUM_MAX_TAGE`), ist nicht ungewöhnlich.
  */
 export function zeitraumUngewoehnlich(z: Zeitraum | null | undefined): string | null {
   if (!z || !z[0] || !z[1]) return null;
   const dauer = z[1].valueOf() - z[0].valueOf();
   if (dauer <= PLANUNG_ZEITRAUM_UEBLICH_TAGE * TAG_MS) return null;
+  // Über der Sperre nennt die Regel den Grund; zwei Hinweise am selben Feld wären einer zu viel.
+  if (dauer > PLANUNG_ZEITRAUM_MAX_TAGE * TAG_MS) return null;
   return `umfasst ${Math.ceil(dauer / TAG_MS)} Tage, üblich sind höchstens ${PLANUNG_ZEITRAUM_UEBLICH_TAGE}`;
 }
 
-/** Beginn und Ende, Ende nach Beginn, höchstens 14 Tage. */
+/** Beginn und Ende, Ende nach Beginn, höchstens `PLANUNG_ZEITRAUM_MAX_TAGE` Tage (Sperre). */
 export const zeitraumRegel: FormRule = {
   validator: (_, z: Zeitraum | null | undefined) => {
     if (!z || !z[0] || !z[1]) return Promise.reject(new Error('Beginn und Ende angeben'));

@@ -23,6 +23,7 @@ import {
   MIN_RUHE_VORGABE,
   minRuheRegel,
   zeitraumRegel,
+  zeitraumUngewoehnlich,
 } from './planungRegeln';
 import { applyPlanung } from './planungCache';
 import { pflicht } from '../components/pflichtRegel';
@@ -133,6 +134,8 @@ export default function PlanungKopf({
       anzeige: `${tagUndUhrzeit(kopf.von, konventionen)}–${tagUndUhrzeit(kopf.bis, konventionen)}`,
       eingabe: <ZeitraumEingabe art="frist" />,
       regeln: [zeitraumRegel],
+      // Fragt nur bei geändertem Zeitraum (LLH-2425): eine lange Planung bleibt bearbeitbar.
+      ungewoehnlich: (_, werte) => zeitraumUngewoehnlich(werte.zeitraum),
       breit: true,
       mono: true,
     },

@@ -247,8 +247,11 @@ export const PLANUNG_ABSCHNITT_MAX = 200;
 export const PLANUNG_ORT_MAX = 500;
 /** Posten je Planung (LLH-1585). */
 export const PLANUNG_POSTEN_MAX = 100;
-/** Höchstens so viele Tage zwischen Beginn und Ende einer Planung (LLH-1585). */
-export const PLANUNG_ZEITRAUM_MAX_TAGE = 14;
+/**
+ * Höchstens so viele Tage zwischen Beginn und Ende einer Planung (LLH-1585; seit LLH-2425 366,
+ * über 14 Tagen fragt die Oberfläche einmal nach, `planung/planungRegeln.ts`).
+ */
+export const PLANUNG_ZEITRAUM_MAX_TAGE = 366;
 /** Leitung einer Betreuungsstelle (LLH-1044). */
 export const BETREUUNG_LEITUNG_MAX = 200;
 /** Kontakt der Leitung einer Betreuungsstelle (LLH-1044, Spalte `kontaktweg`). */

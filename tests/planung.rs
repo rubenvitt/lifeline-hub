@@ -176,7 +176,7 @@ async fn grenzen_400_und_veralteter_stand_409() {
         json!({"bezeichnung": "x".repeat(201), "von": "2027-03-13 08:00:00", "bis": "2027-03-13 10:00:00"}),
         json!({"bezeichnung": "  ", "von": "2027-03-13 08:00:00", "bis": "2027-03-13 10:00:00"}),
         json!({"bezeichnung": "A", "von": "2027-03-13 10:00:00", "bis": "2027-03-13 10:00:00"}),
-        json!({"bezeichnung": "A", "von": "2027-03-01 08:00:00", "bis": "2027-03-16 08:00:00"}),
+        json!({"bezeichnung": "A", "von": "2027-03-01 08:00:00", "bis": "2028-03-02 08:00:01"}),
         json!({"bezeichnung": "A", "von": "2027-03-13 08:00:00", "bis": "2027-03-13 10:00:00", "einsatzart": "quatsch"}),
         json!({"bezeichnung": "A", "von": "2027-03-13 08:00:00", "bis": "2027-03-13 10:00:00", "unbekannt": 1}),
     ] {
@@ -207,6 +207,69 @@ async fn grenzen_400_und_veralteter_stand_409() {
     )
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "veralteter Stand");
+}
+
+/// LLH-2425: 14 Tage sind keine Sperre mehr (die Oberfläche fragt dort einmal nach), gesperrt ist
+/// erst über `ZEITRAUM_MAX_TAGE` (366), an der Route (400) wie am zusammengesetzten Stand (422).
+#[tokio::test]
+async fn zeitraum_ueber_14_tage_wird_angenommen_ueber_366_gesperrt() {
+    let app = setup().await;
+    let admin = admin(&app).await;
+    const GRENZE: &str = "Eine Planung umfasst höchstens 366 Tage";
+
+    let (s, plan) = post(
+        &app,
+        &admin,
+        PFAD,
+        json!({"bezeichnung": "Zeltlager", "von": "2027-03-01 08:00:00", "bis": "2027-03-16 08:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "15 Tage: {plan}");
+    let p = plan["kopf"]["id"].as_i64().unwrap();
+
+    let (s, plan) = patch(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}"),
+        json!({"version": 1, "von": "2027-03-01 08:00:00", "bis": "2027-03-21 08:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "20 Tage: {plan}");
+    assert_eq!(plan["kopf"]["bis"], "2027-03-21 08:00:00");
+
+    // Nur `bis`: die Grenze gilt dem zusammengesetzten Stand, nicht dem einzelnen Feld.
+    erwarte(
+        patch(
+            &app,
+            &admin,
+            &format!("{PFAD}/{p}"),
+            json!({"version": 2, "bis": "2028-03-02 08:00:01"}),
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        GRENZE,
+    );
+
+    let (s, plan) = post(
+        &app,
+        &admin,
+        PFAD,
+        json!({"bezeichnung": "Jahresdienst", "von": "2027-03-01 08:00:00", "bis": "2028-03-01 08:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "genau 366 Tage: {plan}");
+
+    erwarte(
+        post(
+            &app,
+            &admin,
+            PFAD,
+            json!({"bezeichnung": "Zu lang", "von": "2027-03-01 08:00:00", "bis": "2028-03-01 08:00:01"}),
+        )
+        .await,
+        StatusCode::BAD_REQUEST,
+        GRENZE,
+    );
 }
 
 #[tokio::test]
