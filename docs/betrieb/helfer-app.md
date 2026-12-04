@@ -115,9 +115,12 @@ App Store LLH-2384, [ADR-0154](../architektur/entscheidungen/ADR-0154-die-iphone
 Vorab, ohne laufende Einladung, gibt sie die Seite **„Helfer-App“ der Website** weiter
 (`https://lifeline-hub.de/helfer-app/`, LLH-2385): TestFlight-Link und die feste APK je Kanal
 (Wahl Stabil, Beta, Alpha; Vorgabe Beta), je als QR-Code mit drei Schritten, druckbar als Blatt
-mit dem gewählten Kanal. Die Weiche verweist mit „Installationsanleitung“ dorthin. Die Links der
-Website sind eine Kopie (`website/src/daten/helfer-app.json`); ändert sich ein Link in
-`helferBezug.ts`, schlägt der Wächter `helferBezug.guard.test.ts` an, bis die Kopie nachgezogen ist.
+mit dem gewählten Kanal. Sobald der App-Store-Link gesetzt ist (LLH-2406), steht die Wahl über
+beiden Paneelen und gilt auch für das iPhone: Stabil zeigt den App Store, Beta und Alpha
+TestFlight, wie die Weiche nach dem Stand des Servers. Die Weiche verweist mit
+„Installationsanleitung“ dorthin. Die Links der Website sind eine Kopie
+(`website/src/daten/helfer-app.json`); ändert sich ein Link in `helferBezug.ts`, schlägt der
+Wächter `helferBezug.guard.test.ts` an, bis die Kopie nachgezogen ist.
 Dieselbe Seite ist mit ihrem Abschnitt „Hilfe“ die Support-URL im App Store; Datenschutz:
 `https://lifeline-hub.de/datenschutz/helfer-app/` (Anbieterangaben in `website/src/daten/anbieter.ts`).
 
@@ -270,8 +273,11 @@ einen Stand nur, wenn sich die Version der App ändert.
   Review-Notizen nennt den Wunsch schon. Lehnt Apple den Antrag ab, bleibt die App öffentlich
   gelistet; ein neuer Antrag ist möglich.
 - **Nach der ersten Freigabe** `HELFER_APPSTORE_LINK` in `frontend/src/geraet/helferBezug.ts`
-  auf `https://apps.apple.com/app/id6838950939` setzen; ab dann zeigt die Weiche stabilen
-  Servern den App Store.
+  auf `https://apps.apple.com/app/id6838950939` setzen und denselben Link als `appstore` in die
+  Kopie der Website (`website/src/daten/helfer-app.json`) schreiben; der Wächter
+  `helferBezug.guard.test.ts` ist rot, solange beide auseinanderlaufen. Ab dann zeigt die Weiche
+  stabilen Servern den App Store, und die Seite „Helfer-App“ der Website zeigt ihn im Kanal
+  Stabil (LLH-2406).
 
 ## Updates (Android)
 
