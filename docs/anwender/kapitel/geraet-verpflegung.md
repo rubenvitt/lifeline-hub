@@ -40,8 +40,8 @@ oder „Unterdeckung“ (Fehlmenge, Zeitfenster hat begonnen).
 
 ### Portionen zählen
 
-1. Beim laufenden oder anstehenden Zeitfenster „Ausgabe öffnen“ wählen. Oben stehen „Bedarf“,
-   „ausgegeben“ und „fehlt“, unten die Zähltasten; die Navigation zeigt weiter „Verpflegung“.
+1. Am Zeitfenster „Ausgabe öffnen“ wählen. Oben stehen „Bedarf“, „ausgegeben“ und „fehlt“,
+   unten die Zähltasten; die Navigation zeigt weiter „Verpflegung“.
 2. Unter den Zahlen die eigene Stelle wählen oder „ohne Stelle“. Ist dem Zeitfenster genau eine
    Stelle zugeordnet, ist sie schon gewählt. Daneben steht, wie viel an ihr ausgegeben ist, etwa
    „an der Stelle 80 EP“. An einer Stelle gekoppelt gibt es keine Wahl: Dort steht fest
@@ -142,9 +142,11 @@ gewählt wird. Die Ausgabe trägt Stelle und Empfänger, die bei ihrer ersten Po
 waren. Den Empfänger merkt sich das Tablet nicht. Eine aufgelöste Stelle steht nicht zur
 Wahl. Die gewählte Stelle merkt sich das Tablet nicht; geöffnet wird mit der einzigen
 zugeordneten Stelle, sonst ohne Stelle. Die Wahl beim Öffnen bleibt, auch wenn die Einsatzleitung währenddessen die Stellen des
-Zeitfensters ändert; nur das Auflösen der gewählten Stelle setzt sie auf „ohne Stelle“. Bei einem vergangenen Zeitfenster sind die
-Zähltasten gesperrt („Zeitfenster vorbei“). „fehlt“ zählt nur Gebuchtes; die Sammlung steht
-daneben.
+Zeitfensters ändert; nur das Auflösen der gewählten Stelle setzt sie auf „ohne Stelle“.
+
+Bei einem vergangenen Zeitfenster fragt die Ausgabe einmal nach; erst nach „Trotzdem zählen“
+zählen die Tasten, mit der Uhrzeit jetzt. Für eine früher ausgegebene Mahlzeit ist „Ausgabe
+nachtragen“ der passendere Weg. „fehlt“ zählt nur Gebuchtes; die Sammlung steht daneben.
 
 Zählt ein zweites Gerät am selben Zeitfenster, stehen seine Ausgaben sofort in „ausgegeben“ und
 „fehlt“. Unter „Letzte Buchungen“ rücken sie nicht ein, solange die Maus, der Stift oder der
