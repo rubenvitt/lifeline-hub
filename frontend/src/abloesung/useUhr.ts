@@ -1,19 +1,26 @@
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import type { Abloesung } from '../api/types';
+import { serverJetzt } from '../offline/serveruhr';
+import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
 import { abloesungZeit } from './einstufung';
 
 /**
  * Die Uhr der Ablösungsseite — tickt alle 30 s, damit Einstufung und „in x min" ohne neuen
  * Abruf weiterlaufen. Kein Blinken: nur der Wert wechselt.
+ *
+ * Läuft nach der Serveruhr (LLH-2324, `serverJetzt()`): Fälligkeiten und Zeitpunkte, mit denen sie
+ * verglichen wird, stammen vom Server. Ändert sich der Versatz, liest sie sofort neu.
  */
 export function useUhr(intervallMs = 30_000): Dayjs {
-  const [jetzt, setJetzt] = useState(() => dayjs());
+  const versatz = useServeruhrVersatz();
+  const [stand, setStand] = useState(() => ({ jetzt: serverJetzt(), versatz }));
+  if (stand.versatz !== versatz) setStand({ jetzt: serverJetzt(), versatz });
   useEffect(() => {
-    const t = window.setInterval(() => setJetzt(dayjs()), intervallMs);
+    const t = window.setInterval(() => setStand({ jetzt: serverJetzt(), versatz }), intervallMs);
     return () => window.clearInterval(t);
-  }, [intervallMs]);
-  return jetzt;
+  }, [intervallMs, versatz]);
+  return stand.jetzt;
 }
 
 /**
@@ -44,11 +51,12 @@ export function findNextChange(liste: readonly Abloesung[], jetzt: Dayjs): Dayjs
  */
 export function useEinstufungsUhr(liste: readonly Abloesung[] | undefined): Dayjs {
   const [takt, setTakt] = useState(0);
+  const versatz = useServeruhrVersatz();
   // Neu gelesen bei neuer Liste ODER abgelaufenem Wecker — den einzigen Momenten, in denen sich
-  // die Einstufung ändern kann. `liste` und `takt` werden im Rumpf nicht gelesen, sie SIND der
-  // Anlass, die Uhr neu zu lesen.
+  // die Einstufung ändern kann, dazu ein neuer Versatz zur Serveruhr (LLH-2324). `liste`, `takt`
+  // und `versatz` werden im Rumpf nicht gelesen, sie SIND der Anlass, die Uhr neu zu lesen.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const jetzt = useMemo(() => dayjs(), [liste, takt]);
+  const jetzt = useMemo(() => serverJetzt(), [liste, takt, versatz]);
   useEffect(() => {
     if (!liste) return;
     const wechsel = findNextChange(liste, jetzt);

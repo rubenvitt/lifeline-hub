@@ -1324,7 +1324,8 @@ anwendbar), „nicht geprüft" ist keins.
   über `keineZukunftstage`/`tagInZone`, Uhrzeiten in Texten über die Rollen der Zeitdarstellung;
   `.local()` steht nur in `anzeige/` (Guard `anzeige/zeitEingabe.guard.test.ts`). Außerhalb eines
   Einsatzes `OrgAnzeigeProvider`. „Jetzt“ beim Erfassen: `frontend/src/offline/AGENTS.md`,
-  „Schreiben ohne Netz“. Bewusst Gerätezeit: Uhr und Datenstand im Kopf. Die Suiten-Zone
+  „Schreiben ohne Netz“. Bewusst in der Zone des Geräts: Uhr und Datenstand im Kopf (beide nach der
+  Serveruhr, LLH-2324). Die Suiten-Zone
   Europe/Berlin legt Vitest selbst fest (`test/suitenZone.ts`, LLH-1433), ein `TZ` der Shell
   wirkt nicht, `TZ_ERZWUNGEN` wählt bewusst eine andere. Zonentests stellen die Prozesszone per
   `test/prozessZone.ts` auf UTC — unter der Suiten-Zone wäre Anzeigezone Berlin blind. Eine
@@ -1388,9 +1389,11 @@ anwendbar), „nicht geprüft" ist keins.
   Zeitraumende) über das `jetzt` von `zeitKurz`.
 - **Uhr, Dauer und Datenstand** (LLH-1750, Spec `zeitdarstellung`, Entscheidung E5,
   `openspec/changes/archive/2026-11-18-aovwhho1-zeitformate/design.md`): Die **Uhr** im Kopf, im
-  Lagemonitor und im Großbild zeigt die Gerätezeit in der Rolle „Uhrzeit“ der Darstellung (`1731`
+  Lagemonitor und im Großbild zeigt die Serverzeit in der Zone des Geräts (LLH-2324, `useMinutenTakt`
+  bzw. `useUhr`, `frontend/src/offline/AGENTS.md`) in der Rolle „Uhrzeit“ der Darstellung (`1731`
   bzw. `17:31`; `formatiereUhr` in `anzeige/zeitDarstellung.ts`, Darstellung über
-  `useUhrDarstellung`). Keine Seite stellt eine zweite Uhr neben ihren Titel. Eine **Dauer** bildet
+  `useUhrDarstellung`); geht die Geräteuhr ab 1 min falsch, steht im Kopf darunter „GERÄT +5 MIN“
+  (`uhrAbweichung`, Achtungsfarbe). Keine Seite stellt eine zweite Uhr neben ihren Titel. Eine **Dauer** bildet
   nur `anzeige/dauer.ts`: `dauer` („45 min“, „8 h“, „5 h 01 min“, nie mit Doppelpunkt; mit `tage`
   ab 24 h „2 d 14 h“, nur für die Einsatzdauer des Einsatzes), `relativ` („vor/seit/in/noch …“,
   mit Tagen, unter einer Minute „gerade eben“ bzw. „in < 1 min“), `vorText`, `dauerZwischen`,
@@ -1399,8 +1402,9 @@ anwendbar), „nicht geprüft" ist keins.
   (`src/zeitdarstellung.rs:dauer_text`), beide lesen `anzeige/dauer.faelle.json`. Wächter
   `anzeige/dauer.guard.test.ts` (keine `${n} min`, `${h} h`, `{n} min</…>` und kein Stunden:Minuten mit `padStart` außerhalb von
   `anzeige/`; ausgeschriebene Einheiten in festen Sätzen sieht er nicht).
-  Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in Gerätezeit
-  (`components/Datenstand.tsx`, Text `datenstandText`; Alter in ganzen Minuten der Uhr); mit `alter` (Lagebild, Großbild,
+  Der **Datenstand** heißt überall „Stand 1731“, ohne Netz „· offline“ am Ende, in der Zone des
+  Geräts nach der Serveruhr (`components/Datenstand.tsx`, Text `datenstandText` mit
+  `aufServeruhr(dataUpdatedAt, versatz)`; Alter in ganzen Minuten der Uhr); mit `alter` (Lagebild, Großbild,
   Lagemonitor, `EinsatzSeite datenstandAlter`) ab einer Minute „· vor 2 min“. Nie „Stand vor 0 s“.
 - **Statuswechsel in Kräfte-Listen**: Auslöser ist die Statusanzeige, senkrechtes Menü im Portal
   (`components/StatusWahl.tsx`, `statusBedienung`), am `status`-Slot, nie am `aktion`-Slot
