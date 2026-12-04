@@ -987,6 +987,29 @@ html[data-dichte='kompakt'] .lfh-aufforderung-einzeilig .ant-table-cell [data-lf
   border-block: max(0px, calc((var(--lfh-ortspfad-ziel) - 1lh) / 2)) solid transparent;
   background-clip: padding-box;
 }
+@media (min-width: 768px) {
+  .lfh-seitenkopf__pfad {
+    flex: 1 1 0%;
+    min-width: min-content;
+    max-width: max-content;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol {
+    flex-wrap: nowrap;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li {
+    flex-shrink: 0;
+  }
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:not(.ant-breadcrumb-separator):not(:has(a)) {
+    flex-shrink: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    word-break: break-all;
+    min-width: min(max-content, 6em);
+  }
+}
 @media (max-width: 767.98px) {
   .lfh-seitenkopf__meta {
     flex-basis: 100%;
