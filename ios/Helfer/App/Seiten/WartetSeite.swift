@@ -51,10 +51,10 @@ struct WartetSeite: View {
                 farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
                 Wertzeile(bezeichnung: "Ziel", wert: modell.zielname, symbol: "scope")
-                Wertzeile(bezeichnung: "Name", wert: modell.anzeigename, symbol: "person")
+                Wertzeile(bezeichnung: "Name", wert: modell.anmeldename, symbol: "person")
                 Wertzeile(
                     bezeichnung: "Ortung", wert: modell.ortungLaeuft ? "an" : "aus",
-                    symbol: "location.fill")
+                    symbol: modell.anmeldung.ortungGewuenscht ? "location.fill" : "location.slash")
             }
             .karte()
             OrtungsHinweise(modell: modell)
@@ -65,8 +65,9 @@ struct WartetSeite: View {
                         .accessibilityIdentifier("ziel-aendern")
                 }
                 Button("Abbrechen", role: .destructive) {
-                    Task { await modell.abmelden() }
+                    Task { await modell.raus() }
                 }
+                .disabled(modell.beschaeftigt)
                 .buttonStyle(Nebenknopfstil(farbe: Farbe.alarmText))
                 .accessibilityIdentifier("abbrechen")
             }
@@ -113,7 +114,7 @@ struct OrtungsHinweise: View {
                         .buttonStyle(Nebenknopfstil())
                 }
             }
-        } else if modell.phase.ortet && !modell.ortungLaeuft {
+        } else if modell.anmeldung.ortet && !modell.ortungLaeuft {
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
                 Hinweis(text: "Die App wurde neu gestartet. Die Ortung läuft erst wieder, wenn du sie startest.")
                 Button {

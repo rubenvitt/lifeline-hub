@@ -87,7 +87,7 @@ public struct Sendeplan: Sendable {
         case .wiederholen:
             naechsterVersuch = jetzt.addingTimeInterval(TimeInterval(wiederholung.naechsterAbstandS()))
             return nil
-        case .stoppen, .ruhen:
+        case .stoppen, .ruhen, .ohneOrtung:
             stoppe()
             return nil
         }

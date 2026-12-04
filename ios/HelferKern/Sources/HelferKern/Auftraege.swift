@@ -644,16 +644,19 @@ extension Phase {
     public var zeigtAuftraege: Bool {
         switch self {
         case .aktiv, .pausiert, .ruht: true
-        case .start, .anmelden, .unbestaetigt, .beendet: false
+        case .einrichten, .heimatWaehlen, .profilBearbeiten, .zuhause, .dabei, .anmelden, .unbestaetigt,
+            .beendet:
+            false
         }
     }
 
     /// Was ein Tippen auf die Mitteilung eines Auftrags tut. Beim Kaltstart kommt es, solange die
-    /// Phase noch `.start` ist (der Zustand vom Server steht aus): dann wartet es, bis sie bekannt
-    /// ist, statt verloren zu gehen.
+    /// Phase noch `.unbestaetigt` ist (mit gespeicherter Kopplung beginnt die App dort, der
+    /// Zustand vom Server steht aus; `startphase(eingerichtet:gekoppelt:)`): dann wartet es, bis
+    /// die Phase bekannt ist, statt verloren zu gehen. Ohne Kopplung gibt es keine Aufträge.
     public var meldungstipp: Meldungstipp {
         if zeigtAuftraege { return .oeffnen }
-        return self == .start ? .warten : .verwerfen
+        return self == .unbestaetigt ? .warten : .verwerfen
     }
 }
 

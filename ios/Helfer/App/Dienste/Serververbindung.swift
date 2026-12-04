@@ -42,14 +42,19 @@ final class OhneWeiterleitung: NSObject, URLSessionTaskDelegate, Sendable {
 }
 
 /// Verbindung zum Server der einen Kopplung (ADR-0101: nur an diesen Server und nur mit der
-/// Sitzung dieser Kopplung, ohne Weiterleitungen). Eine eigene `URLSession` ohne gemeinsamen
-/// Cookie-Speicher: das Cookie `lifeline_sid` nimmt die Verbindung aus `Set-Cookie` selbst an und
-/// schickt es selbst mit, die Ablage ist der Schlüsselbund (`Sitzungsablage`). So landet es nie in
-/// einer Datei des Systems.
+/// Sitzung dieser Kopplung, ohne Weiterleitungen) oder zur Heimat (ADR-0153: mit dem
+/// Geräteschlüssel). Eine eigene `URLSession` ohne gemeinsamen Cookie-Speicher: das Cookie
+/// `lifeline_sid` nimmt die Verbindung aus `Set-Cookie` selbst an und schickt es selbst mit, die
+/// Ablage ist der Schlüsselbund (`Sitzungsablage`). So landet es nie in einer Datei des Systems.
+/// Den Geräteschlüssel schickt sie nur als `Authorization: Bearer` und nur an
+/// `/api/helper-devices/…` (`geraetePfad`); die Heimat-Verbindung legt das Modell nur für die
+/// Adresse der Heimat an.
 @MainActor
 final class Serververbindung {
     /// `SESSION_COOKIE` in src/auth/session.rs.
     static let cookieName = "lifeline_sid"
+    /// Die einzigen Routen, an die der Geräteschlüssel geht (src/app.rs, ADR-0153).
+    static let geraetePfad = "api/helper-devices/"
 
     /// Eine Sitzung für alle Verbindungen: ohne Cookie-Speicher und Cache, ohne Weiterleitungen.
     /// Geteilt, weil eine `URLSession` mit Delegate bis zum `invalidate` lebt.
@@ -73,10 +78,13 @@ final class Serververbindung {
 
     let server: URL
     private(set) var cookie: String?
+    /// Geräteschlüssel der Heimat (`llh_hg_…`); nie loggen.
+    private let schluessel: String?
 
-    init(server: URL, cookie: String?) {
+    init(server: URL, cookie: String?, schluessel: String? = nil) {
         self.server = server
         self.cookie = cookie
+        self.schluessel = schluessel
     }
 
     /// Eigene Kennung und Version, damit der Server die Helfer-App erkennt.
@@ -143,27 +151,75 @@ final class Serververbindung {
         await anfrage("DELETE", "api/devices/me/push")
     }
 
-    func abmelden() async -> Rueckmeldung {
-        let antwort = await anfrage("POST", "api/auth/logout")
+    /// „Ich bin raus“: beendet die Kopplung und entlässt die zugeordnete Kraft (LLH-2391); 204, die
+    /// Sitzung ist danach ungültig.
+    func raus() async -> Rueckmeldung {
+        let antwort = await anfrage("POST", "api/devices/me/leave")
         cookie = nil
         return antwort
     }
 
+    // MARK: Heimat (Geräteschlüssel, ADR-0153; src/routes/helfer_geraet.rs)
+
+    /// Freischaltung beantragen mit dem Code des Org-QR (im Body, nie in der Adresse); 201
+    /// `AntragAntwort`, 401 Code unbekannt oder widerrufen, 429 gedrosselt. Ohne Schlüssel.
+    func beantragen(_ antrag: Antrag) async -> Rueckmeldung {
+        await anfrage("POST", "api/helper-devices/enroll", body: antrag)
+    }
+
+    /// Stand der Freischaltung (`GeraetSelbst`); 401 ohne gültigen Schlüssel.
+    func geraet() async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me")
+    }
+
+    /// Katalog der Qualifikationen der Organisation (`[Qualifikation]`).
+    func katalog() async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me/qualifications")
+    }
+
+    /// Laufende Einsätze mit offener Selbstanmeldung (`[HeimatEinsatz]`).
+    func einsaetze() async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me/incidents")
+    }
+
+    /// Ziele eines Einsatzes der Liste (`Zielliste`); 409 `enrollment_closed`/`relay_unsupported`.
+    func ziele(einsatz: Int64) async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me/incidents/\(einsatz)/targets")
+    }
+
+    /// „Ich bin dabei“: 201 mit `Set-Cookie` und `Zustand`, wie das Einlösen.
+    func beitreten(einsatz: Int64, _ beitreten: Beitreten) async -> Rueckmeldung {
+        await anfrage("POST", "api/helper-devices/me/incidents/\(einsatz)/join", body: beitreten)
+    }
+
     // MARK: Anfrage
 
-    private func anfrage(
+    /// Die Anfrage an `pfad` auf dem Server dieser Verbindung: Sitzung als `Cookie`, der
+    /// Geräteschlüssel nur an `geraetePfad`. `nil`, wenn der Body nicht kodierbar ist.
+    func baueAnfrage(
         _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil
-    ) async -> Rueckmeldung {
-        let url = server.appendingPathComponent(pfad)
-        var request = URLRequest(url: url)
+    ) -> URLRequest? {
+        var request = URLRequest(url: server.appendingPathComponent(pfad))
         request.httpMethod = methode
         if let body {
-            guard let daten = try? Wire.encoder.encode(body) else { return .netzfehler }
+            guard let daten = try? Wire.encoder.encode(body) else { return nil }
             request.httpBody = daten
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let cookie {
             request.setValue("\(Self.cookieName)=\(cookie)", forHTTPHeaderField: "Cookie")
+        }
+        if let schluessel, pfad.hasPrefix(Self.geraetePfad) {
+            request.setValue("Bearer \(schluessel)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
+    private func anfrage(
+        _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil
+    ) async -> Rueckmeldung {
+        guard let request = baueAnfrage(methode, pfad, body: body), let url = request.url else {
+            return .netzfehler
         }
         do {
             let (daten, antwort) = try await Self.session.data(for: request)

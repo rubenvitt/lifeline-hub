@@ -313,3 +313,152 @@ struct Alter: View {
         }
     }
 }
+
+/// Wie `Seite`, aber mindestens so hoch wie der Bildschirm: ein `Spacer` schiebt Knöpfe nach
+/// unten (Willkommen, Heimat, Profil, Zuhause). Bei großer Schrift scrollt sie wie `Seite`.
+struct VolleSeite<Inhalt: View>: View {
+    @ViewBuilder let inhalt: Inhalt
+
+    var body: some View {
+        GeometryReader { geometrie in
+            ScrollView {
+                VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelLg) {
+                    inhalt
+                }
+                .padding(.horizontal, LifelineAbstand.seitenrinneBreit)
+                .padding(.vertical, LifelineAbstand.abstandKomfortabelLg)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity, minHeight: geometrie.size.height, alignment: .top)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .seitengrund()
+    }
+}
+
+/// Überschrift einer Seite in der Display-Schrift.
+struct Seitentitel: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .schrift(Stil.titel, relativeTo: .largeTitle)
+            .foregroundStyle(Farbe.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Eckiger Knopf 44 × 44 mit feiner Linie für ein Symbol (Zurück, Schließen, Menü). Wer ihn nutzt,
+/// gibt ihm eine `accessibilityLabel`.
+struct Symbolknopfstil: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Farbe.text)
+            .frame(width: 44, height: 44)
+            .background(configuration.isPressed ? Farbe.flaeche2 : Farbe.flaeche, in: eckig)
+            .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
+            .contentShape(eckig)
+    }
+}
+
+/// Leiser Knopf als Text (Bedienfarbe, unterstrichen), etwa „Das ist ein geteiltes Gerät“.
+struct Textknopfstil: ButtonStyle {
+    var farbe: Color = Farbe.bedienText
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .schrift(Stil.text, relativeTo: .body)
+            .underline()
+            .multilineTextAlignment(.center)
+            .foregroundStyle(farbe)
+            .padding(.vertical, LifelineAbstand.abstandKomfortabelSm)
+            .padding(.horizontal, LifelineAbstand.abstandKomfortabelXs)
+            .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Kopfzeile einer Unterseite: Zurück (wenn es eins gibt) und die Augenbraue der Seite.
+struct Zurueckzeile: View {
+    let titel: String
+    var zurueck: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+            if let zurueck {
+                Button(action: zurueck) {
+                    Image(systemName: "chevron.left")
+                        .font(.body.weight(.semibold))
+                }
+                .buttonStyle(Symbolknopfstil())
+                .accessibilityLabel("Zurück")
+                .accessibilityIdentifier("zurueck")
+            }
+            Augenbraue(titel)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Drei Quadrate übereinander: das Symbol des Menüs am Zuhause.
+struct Menuesymbol: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+                Rectangle().fill(Farbe.text).frame(width: 4, height: 4)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .background(Farbe.flaeche, in: eckig)
+        .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
+        .contentShape(eckig)
+    }
+}
+
+/// Eine Zeile mit Häkchen (eckig), etwa „Mich orten lassen“. Gesperrt ist sie gedämpft und nicht
+/// tippbar.
+struct Haekchenzeile: View {
+    let titel: String
+    @Binding var an: Bool
+    var gesperrt = false
+    var kennung: String
+
+    var body: some View {
+        Button {
+            an.toggle()
+        } label: {
+            HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+                Image(systemName: an ? "checkmark.square.fill" : "square")
+                    .font(.title2)
+                    .foregroundStyle(an ? Farbe.bedien : Farbe.linieStark)
+                    .accessibilityHidden(true)
+                Text(titel)
+                    .schrift(Stil.text, relativeTo: .body)
+                    .foregroundStyle(gesperrt ? Farbe.gedaempft : Farbe.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, LifelineAbstand.abstandKomfortabelMd)
+            .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel + 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(gesperrt)
+        .opacity(gesperrt ? 0.6 : 1)
+        .accessibilityAddTraits(an ? .isSelected : [])
+        .accessibilityIdentifier(kennung)
+    }
+}
+
+/// Feine Trennlinie zwischen Zeilen einer Karte.
+struct Trennlinie: View {
+    var body: some View {
+        Rectangle().fill(Farbe.linie).frame(height: 1)
+    }
+}

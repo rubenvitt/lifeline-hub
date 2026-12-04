@@ -26,7 +26,7 @@ enum GemeinsameFaelle {
 }
 
 /// QR, Deeplink, Antwortcodes, Takt, Wiederholung und Sendeplan gegen
-/// `src-tauri/faelle/helfer.json`.
+/// `src-tauri/faelle/helfer.json` (auch `ohne_ortung`, LLH-2391).
 final class HelferFaelleTests: XCTestCase {
     struct Datei: Decodable {
         let deute: [DeuteFall]
@@ -168,6 +168,229 @@ final class HelferFaelleTests: XCTestCase {
         let faelle = try datei().antwort
         let genannt = Set(faelle.map(\.entscheidung))
         XCTAssertEqual(genannt, Set(Antwort.allCases.map(\.rawValue)))
+    }
+}
+
+/// Profilprüfung gegen `src-tauri/faelle/helfer-profil.json` (LLH-2394); der Server prüft dieselben
+/// Fälle im Rust-Test `profilfaelle_wie_die_apps`.
+final class HelferProfilFaelleTests: XCTestCase {
+    struct Daten: Decodable {
+        let name: String
+        let qualifications: [String]
+        let phone: String?
+
+        var profil: Profil { Profil(name: name, qualifikationen: qualifications, telefon: phone) }
+    }
+
+    struct Fall: Decodable {
+        let name: String
+        let eingabe: Daten
+        let ergebnis: Daten?
+        let feld: String?
+    }
+
+    struct Datei: Decodable {
+        let faelle: [Fall]
+    }
+
+    /// Zeichenfolgen als Skalarwerte: Swift hielte „é“ und „e´“ sonst für gleich.
+    func skalare(_ profil: Profil) -> [[UInt32]] {
+        ([profil.name] + profil.qualifikationen + [profil.telefon ?? "\u{0}nil"]).map {
+            $0.unicodeScalars.map(\.value)
+        }
+    }
+
+    func testJederGemeinsameFallVonProfilGilt() throws {
+        let faelle = try GemeinsameFaelle.load("helfer-profil.json", as: Datei.self).faelle
+        XCTAssertGreaterThanOrEqual(faelle.count, 30)
+        for fall in faelle {
+            switch fall.eingabe.profil.pruefe() {
+            case .gueltig(let profil):
+                let erwartet = try XCTUnwrap(fall.ergebnis, fall.name).profil
+                XCTAssertEqual(skalare(profil), skalare(erwartet), fall.name)
+                XCTAssertNil(fall.feld, fall.name)
+            case .fehler(let feld, let text):
+                XCTAssertNil(fall.ergebnis, "\(fall.name): \(text)")
+                XCTAssertEqual(feld.wire, fall.feld, fall.name)
+            }
+        }
+    }
+
+    /// Jedes Feld kommt als abgewiesenes Feld in den Fällen vor.
+    func testDieFaelleVonProfilDeckenJedesFeld() throws {
+        let faelle = try GemeinsameFaelle.load("helfer-profil.json", as: Datei.self).faelle
+        XCTAssertEqual(Set(faelle.compactMap(\.feld)), Set(Profilfeld.allCases.map(\.wire)))
+    }
+}
+
+/// Org-QR, Freischaltung, Antworten der Heimat, Automat und Startphase gegen
+/// `src-tauri/faelle/helfer-einrichtung.json` (LLH-2394).
+final class HelferEinrichtungFaelleTests: XCTestCase {
+    struct OrgFall: Decodable {
+        let text: String
+        let server: String?
+        let code: String?
+    }
+
+    struct FreischaltungFall: Decodable {
+        let state: String?
+        let wert: String?
+    }
+
+    struct HeimatFall: Decodable {
+        let status: Int
+        let reason: String?
+        let wert: String
+    }
+
+    struct AutomatFall: Decodable {
+        let name: String
+        let start: String
+        let ereignisse: [String]
+        let ende: String
+    }
+
+    struct StartFall: Decodable {
+        let eingerichtet: Bool
+        let gekoppelt: Bool
+        let phase: String
+    }
+
+    struct Datei: Decodable {
+        let deute_org: [OrgFall]
+        let freischaltung: [FreischaltungFall]
+        let antwort_heimat: [HeimatFall]
+        let automat: [AutomatFall]
+        let startphase: [StartFall]
+    }
+
+    func datei() throws -> Datei { try GemeinsameFaelle.load("helfer-einrichtung.json", as: Datei.self) }
+
+    /// Einsatz-QR des Ereignisses `gescannt` und der Startphase `anmelden`.
+    let einsatzQr = HelferZiel(server: URL(string: "https://elw.local:8443/")!, code: "AB12CD34")
+
+    /// Name der Phase in den Fällen; Pausiert und Ruht kommen dort nicht vor.
+    func kennwort(_ phase: Phase) -> String {
+        switch phase {
+        case .einrichten: "einrichten"
+        case .heimatWaehlen: "heimat_waehlen"
+        case .profilBearbeiten: "profil_bearbeiten"
+        case .zuhause: "zuhause"
+        case .dabei: "dabei"
+        case .anmelden: "anmelden"
+        case .unbestaetigt: "unbestaetigt"
+        case .aktiv: "aktiv"
+        case .pausiert: "pausiert"
+        case .ruht: "ruht"
+        case .beendet: "beendet"
+        }
+    }
+
+    /// Startphase nach dem `zweck` der Fälle.
+    func phase(_ name: String) throws -> Phase {
+        switch name {
+        case "einrichten": .einrichten
+        case "heimat_waehlen": .heimatWaehlen(ersteinrichtung: false)
+        case "profil_bearbeiten": .profilBearbeiten(ersteinrichtung: false)
+        case "zuhause": .zuhause
+        case "dabei": .dabei(einsatzId: 1)
+        case "anmelden": .anmelden(einsatzQr)
+        case "unbestaetigt": .unbestaetigt
+        case "aktiv": .aktiv
+        case "beendet": .beendet(.abgemeldet)
+        default: throw XCTSkip("unbekannte Phase \(name)")
+        }
+    }
+
+    func ereignis(_ name: String) throws -> Ereignis {
+        switch name {
+        case "eingerichtet_eigen": .eingerichtet(.eigen)
+        case "eingerichtet_geteilt": .eingerichtet(.geteilt)
+        case "heimat_gesetzt": .heimatGesetzt(profilNoetig: false)
+        case "heimat_gesetzt_profil": .heimatGesetzt(profilNoetig: true)
+        case "profil_gespeichert": .profilGespeichert
+        case "profil_oeffnen": .profilOeffnen
+        case "heimat_aendern": .heimatAendern
+        case "dabei": .dabeiGewaehlt(einsatzId: 1)
+        case "gescannt": .gescannt(einsatzQr)
+        case "eingeloest": .eingeloest(ortung: true)
+        case "abgemeldet": .abgemeldet
+        case "zurueck": .zurueck
+        case "weiter": .weiter
+        default: throw XCTSkip("unbekanntes Ereignis \(name)")
+        }
+    }
+
+    func testJederGemeinsameFallVonDeuteOrgGilt() throws {
+        let faelle = try datei().deute_org
+        XCTAssertGreaterThanOrEqual(faelle.count, 12)
+        for fall in faelle {
+            let einladung = deuteOrgLink(fall.text)
+            XCTAssertEqual(einladung?.server.absoluteString, fall.server, fall.text)
+            XCTAssertEqual(einladung?.code, fall.code, fall.text)
+        }
+    }
+
+    func testJederGemeinsameFallVonFreischaltungGilt() throws {
+        let faelle = try datei().freischaltung
+        XCTAssertGreaterThanOrEqual(faelle.count, 4)
+        for fall in faelle {
+            XCTAssertEqual(Freischaltung(wire: fall.state)?.rawValue, fall.wert, "\(fall.state ?? "nil")")
+        }
+    }
+
+    func testJederGemeinsameFallVonAntwortHeimatGilt() throws {
+        let faelle = try datei().antwort_heimat
+        XCTAssertGreaterThanOrEqual(faelle.count, 12)
+        for fall in faelle {
+            XCTAssertEqual(
+                entscheideHeimat(status: fall.status, grund: fall.reason).rawValue, fall.wert,
+                "\(fall.status) \(fall.reason ?? "")")
+        }
+    }
+
+    /// Jede Antwort der Heimat kommt in den Fällen vor.
+    func testDieFaelleVonAntwortHeimatDeckenJedeAntwort() throws {
+        XCTAssertEqual(
+            Set(try datei().antwort_heimat.map(\.wert)), Set(HeimatAntwort.allCases.map(\.rawValue)))
+    }
+
+    func testJederGemeinsameFallVonAutomatGilt() throws {
+        let faelle = try datei().automat
+        XCTAssertGreaterThanOrEqual(faelle.count, 20)
+        for fall in faelle {
+            var anmeldung = Anmeldung(phase: try phase(fall.start), eingerichtet: fall.start != "einrichten")
+            for name in fall.ereignisse { anmeldung.verarbeite(try ereignis(name)) }
+            XCTAssertEqual(kennwort(anmeldung.phase), fall.ende, fall.name)
+        }
+    }
+
+    /// Jede Phase der Einrichtung und jedes Ereignis kommen in den Fällen vor.
+    func testDieFaelleVonAutomatDeckenJedePhaseUndJedesEreignis() throws {
+        let faelle = try datei().automat
+        XCTAssertEqual(
+            Set(faelle.flatMap { [$0.start, $0.ende] }),
+            [
+                "einrichten", "heimat_waehlen", "profil_bearbeiten", "zuhause", "dabei", "anmelden",
+                "unbestaetigt", "aktiv", "beendet",
+            ])
+        XCTAssertEqual(
+            Set(faelle.flatMap(\.ereignisse)),
+            [
+                "eingerichtet_eigen", "eingerichtet_geteilt", "heimat_gesetzt", "heimat_gesetzt_profil",
+                "profil_gespeichert", "profil_oeffnen", "heimat_aendern", "dabei", "gescannt",
+                "eingeloest", "abgemeldet", "zurueck", "weiter",
+            ])
+    }
+
+    func testJederGemeinsameFallVonStartphaseGilt() throws {
+        let faelle = try datei().startphase
+        XCTAssertEqual(faelle.count, 4)
+        for fall in faelle {
+            XCTAssertEqual(
+                kennwort(startphase(eingerichtet: fall.eingerichtet, gekoppelt: fall.gekoppelt)),
+                fall.phase, "\(fall.eingerichtet) \(fall.gekoppelt)")
+        }
     }
 }
 
