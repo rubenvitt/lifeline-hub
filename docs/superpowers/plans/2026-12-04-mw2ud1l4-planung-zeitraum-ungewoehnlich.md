@@ -53,16 +53,16 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
 - Produces: `export const PLANUNG_ZEITRAUM_UEBLICH_TAGE = 14;`
   `export function zeitraumUngewoehnlich(z: Zeitraum | null | undefined): string | null`
 
-- [ ] **Step 1: Test schreiben** (`describe('zeitraumUngewoehnlich (LLH-2425)')`, Zeiten als `dayjs`):
+- [x] **Step 1: Test schreiben** (`describe('zeitraumUngewoehnlich (LLH-2425)')`, Zeiten als `dayjs`):
   - genau 14 × 24 h → `null`
   - 14 Tage 1 h → `'umfasst 15 Tage, üblich sind höchstens 14'`
   - 18 Tage → `'umfasst 18 Tage, üblich sind höchstens 14'`
   - `null`, `[von, null]`, Ende vor Beginn → `null`
   - länger als `PLANUNG_ZEITRAUM_MAX_TAGE` Tage → `null` (gesperrt, nicht ungewöhnlich)
-- [ ] **Step 2:** `mise exec -- pnpm exec vitest run src/planung/planungRegeln.test.ts` → rot (Export fehlt).
-- [ ] **Step 3:** Konstante und Funktion ergänzen; `zeitraumRegel` bleibt in dieser Aufgabe unverändert.
-- [ ] **Step 4:** Test grün.
-- [ ] **Step 5:** Commit `feat(planung): Zeitraum über 14 Tage als ungewöhnlich erkennen (LLH-2425)`.
+- [x] **Step 2:** `mise exec -- pnpm exec vitest run src/planung/planungRegeln.test.ts` → rot (Export fehlt).
+- [x] **Step 3:** Konstante und Funktion ergänzen; `zeitraumRegel` bleibt in dieser Aufgabe unverändert.
+- [x] **Step 4:** Test grün.
+- [x] **Step 5:** Commit `feat(planung): Zeitraum über 14 Tage als ungewöhnlich erkennen (LLH-2425)`.
 
 ### Task 2: Rückfrage in `ErfassungsFormular`, Hinweis in `Feld`
 
@@ -102,12 +102,12 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
 - `Feld` zeigt für seinen `name` unter dem Steuerelement `<UngewoehnlichHinweis id>` (über `extra`,
   ein vorhandenes `extra` bleibt davor stehen).
 
-- [ ] **Step 1: Hook-Tests** in `ungewoehnlich.test.tsx` (`describe('useUngewoehnlichFelder (LLH-2425)')`):
+- [x] **Step 1: Hook-Tests** in `ungewoehnlich.test.tsx` (`describe('useUngewoehnlichFelder (LLH-2425)')`):
   ohne Prüfungen `gruende` leer und `vorAbsenden` `true`; ein ungewöhnliches Feld: erster Aufruf
   `false`, zweiter `true`, `bereit` dazwischen `true`; anderer ungewöhnlicher Wert fragt erneut;
   mit `ausgangswerte` gleichen Inhalts kein Grund; zwei Felder: `erstesFeld` ist das erste in der
   Reihenfolge der Prüfungen, ein Druck bestätigt beide.
-- [ ] **Step 2: Hüllen-Tests** in `Erfassung.ungewoehnlich.test.tsx` (Harness: `ErfassungsFormular`
+- [x] **Step 2: Hüllen-Tests** in `Erfassung.ungewoehnlich.test.tsx` (Harness: `ErfassungsFormular`
   mit `Feld name="menge"` als `Input`, Prüfung „Wert über 100“ → `'ist mit 500 ungewöhnlich hoch'`,
   `verb: 'erfassen'`):
   - Hinweis steht mit `data-ungewoehnlich` unter dem Feld, sobald der Wert ungewöhnlich ist
@@ -121,14 +121,14 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
     Aktion (Review Focus 1)
   - `ErfassungsModal`: nach „Abbrechen“ und erneutem Öffnen mit demselben Wert fragt der erste
     Druck wieder (Review Focus 5)
-- [ ] **Step 3:** beide Dateien laufen rot.
-- [ ] **Step 4:** umsetzen. Die Prüfung sitzt in `abschicken` **nach** dem Lesen und Leeren von
+- [x] **Step 3:** beide Dateien laufen rot.
+- [x] **Step 4:** umsetzen. Die Prüfung sitzt in `abschicken` **nach** dem Lesen und Leeren von
   `serienlaufRef`/`nebenaktionRef` und vor dem Senden; bei „nicht senden“ Fokus über
   `form.scrollToField(erstesFeld, { block: 'center', focus: true })`. Nach erfolgreichem Erfassen
   und im Abbruchweg `zuruecksetzen()`. Hauptknopf: `trotzdemText(…, erfassenText, verb)`.
-- [ ] **Step 5:** beide Dateien grün, dazu `src/components/Erfassung.test.tsx` und
+- [x] **Step 5:** beide Dateien grün, dazu `src/components/Erfassung.test.tsx` und
   `src/components/instrument/Feld.test.tsx` unverändert grün.
-- [ ] **Step 6:** Commit `feat(erfassung): Rückfrage bei Ungewöhnlichem in der Erfassungs-Hülle (LLH-2425)`.
+- [x] **Step 6:** Commit `feat(erfassung): Rückfrage bei Ungewöhnlichem in der Erfassungs-Hülle (LLH-2425)`.
 
 ### Task 3: Rückfrage in `BearbeitbaresPaneel`
 
@@ -143,7 +143,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
   `SpeicherKnopf`-Props `text?: string` (Vorgabe „Speichern“) und `beschriebenVon?: string`
   (weitere `id` für `aria-describedby`).
 
-- [ ] **Step 1: Tests** (`describe('BearbeitbaresPaneel · Ungewöhnliches (LLH-2425)')`, `FunkPaneel`
+- [x] **Step 1: Tests** (`describe('BearbeitbaresPaneel · Ungewöhnliches (LLH-2425)')`, `FunkPaneel`
   mit Prüfung am Feld `kanal`: über 100 → `'Kanal 500 ist ungewöhnlich hoch'`):
   - Kanal auf 500: Hinweis unter der Zelle; erster Druck auf „Speichern“ ruft `onSpeichern` nicht,
     Fokus im Feld, Knopf „Trotzdem speichern“; zweiter Druck sendet `{ kanal: 500 }`
@@ -151,12 +151,12 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
     (Review Focus 3)
   - gespeicherter Wert 500, geändert auf 600: fragt
   - `SpeicherKnopf`: `text` ersetzt die Beschriftung, `beschriebenVon` steht neben der Stand-`id`
-- [ ] **Step 2:** rot.
-- [ ] **Step 3:** umsetzen: Prüfungen aus `felder` sammeln, `ausgangswerte = sitzung.werte`, in
+- [x] **Step 2:** rot.
+- [x] **Step 3:** umsetzen: Prüfungen aus `felder` sammeln, `ausgangswerte = sitzung.werte`, in
   `absenden` vor dem Patch prüfen; `DatenfeldEingabe` hängt den Hinweis wie `Feld` an `extra`.
   „Meine Änderung übernehmen“ (`sende(konflikt.patch, undefined)`) bleibt ohne Prüfung.
-- [ ] **Step 4:** grün, dazu `DatenfeldEingabe.test.tsx` und `speicherKnopf.guard.test.ts`.
-- [ ] **Step 5:** Commit `feat(formular): Rückfrage bei Ungewöhnlichem im bearbeitbaren Paneel (LLH-2425)`.
+- [x] **Step 4:** grün, dazu `DatenfeldEingabe.test.tsx` und `speicherKnopf.guard.test.ts`.
+- [x] **Step 5:** Commit `feat(formular): Rückfrage bei Ungewöhnlichem im bearbeitbaren Paneel (LLH-2425)`.
 
 ### Task 4: Umstellung der Planung (Server, Spiegel, Dialog, Kopf, Tageswahl)
 
@@ -172,18 +172,18 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
 **Interfaces:**
 - Consumes: `zeitraumUngewoehnlich` (Task 1), Prop `ungewoehnlich` (Task 2), Feld-`ungewoehnlich` (Task 3).
 
-- [ ] **Step 1: Rust-Tests.** In `grenzen_400_und_veralteter_stand_409` wird der Fall
+- [x] **Step 1: Rust-Tests.** In `grenzen_400_und_veralteter_stand_409` wird der Fall
   `2027-03-01 … 2027-03-16` zu `2027-03-01 08:00:00 … 2028-03-02 08:00:01` (über 366 Tage). Neuer
   Test `zeitraum_ueber_14_tage_wird_angenommen_ueber_366_gesperrt`: `POST` 15 Tage → 201; `PATCH`
   mit `von` und `bis` über 20 Tage → 200; `PATCH` nur `bis` auf über 366 Tage → 422 mit Text
   `Eine Planung umfasst höchstens 366 Tage`; `POST` 366 Tage genau → 201; `POST` 366 Tage 1 s → 400.
-- [ ] **Step 2:** `cargo test --test buendel_kraefte planung::zeitraum_` → rot (15 Tage sind 400).
-- [ ] **Step 3:** `ZEITRAUM_MAX_TAGE = 366` mit Doc-Kommentar (Sorte Sperre, Grund Tageswahl und
+- [x] **Step 2:** `cargo test --test buendel_kraefte planung::zeitraum_` → rot (15 Tage sind 400).
+- [x] **Step 3:** `ZEITRAUM_MAX_TAGE = 366` mit Doc-Kommentar (Sorte Sperre, Grund Tageswahl und
   Raster, Verweis LLH-2425 und `frontend/AGENTS.md`, „Drei Sorten Grenze“); Spiegel
   `PLANUNG_ZEITRAUM_MAX_TAGE = 366`.
-- [ ] **Step 4:** `cargo test --test buendel_kraefte planung::` und
+- [x] **Step 4:** `cargo test --test buendel_kraefte planung::` und
   `cargo test --test buendel_personen eingabegrenzen_spiegel` grün.
-- [ ] **Step 5: Frontend-Tests.**
+- [x] **Step 5: Frontend-Tests.**
   - `planungRegeln.test.ts`: `zeitraumRegel` lehnt 367 Tage mit `Höchstens 366 Tage` ab, nimmt 18 an.
   - `PlanungenPage.test.tsx`: „ein Zeitraum über 14 Tage wird abgewiesen …“ wird zu „… fragt einmal
     nach und legt beim zweiten Druck an“ (01.06.–20.06.27: Hinweis `umfasst 19 Tage, üblich sind
@@ -193,30 +193,30 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
     sendet `PATCH`; Zeitraum auf 20 Tage → erster Druck sendet nicht, „Trotzdem speichern“ sendet.
   - `planungZeilen.test.ts`: 40 Tage → 40 Einträge; 366 Tage ab Mitternacht der Zone → 366 Einträge,
     der letzte ist der letzte Tag.
-- [ ] **Step 6:** rot; dann `zeitraumRegel` (Text aus `PLANUNG_ZEITRAUM_MAX_TAGE`, Kommentar
+- [x] **Step 6:** rot; dann `zeitraumRegel` (Text aus `PLANUNG_ZEITRAUM_MAX_TAGE`, Kommentar
   „höchstens 14 Tage“ und Verweis `pruefe_zeitraum` → `check_zeitraum` berichtigen), Dialog
   (`ungewoehnlich={{ felder: { zeitraum: zeitraumUngewoehnlich }, verb: 'anlegen' }}`), Kopf
   (`ungewoehnlich` am Feld `zeitraum`), `TAGE_MAX = PLANUNG_ZEITRAUM_MAX_TAGE + 1` mit Kommentar.
-- [ ] **Step 7:** die vier Dateien grün, dazu `mise exec -- pnpm exec vitest run src/planung src/components`.
-- [ ] **Step 8:** Commit `feat(planung): Zeitraum bis 366 Tage, über 14 Tagen Rückfrage (LLH-2425)`.
+- [x] **Step 7:** die vier Dateien grün, dazu `mise exec -- pnpm exec vitest run src/planung src/components`.
+- [x] **Step 8:** Commit `feat(planung): Zeitraum bis 366 Tage, über 14 Tagen Rückfrage (LLH-2425)`.
 
 ### Task 5: Regeln und Doku
 
 **Files:**
 - Modify: `frontend/AGENTS.md` („Drei Sorten Grenze“), `docs/anwender/kapitel/vorplanung.md`
 
-- [ ] **Step 1:** `frontend/AGENTS.md`: Beispiele der Sorte „Ungewöhnlich“ um „Planung über 14 Tage“
+- [x] **Step 1:** `frontend/AGENTS.md`: Beispiele der Sorte „Ungewöhnlich“ um „Planung über 14 Tage“
   ergänzen; beim Muster neben `InlineAngabe` die Prop `ungewoehnlich` von
   `ErfassungsFormular`/`ErfassungsModal` und von `BearbeitbaresFeld` nennen (im Paneel nur für
   geänderte Felder); Satz, dass „Zeitraum (höchstens 14 Tage)“ der eingefrorenen Spec `vorplanung`
   überholt ist (366 Tage als Sperre).
-- [ ] **Step 2:** Kapitel `vorplanung`, „Eine Planung anlegen“, Schritt 2: statt „umfasst höchstens
+- [x] **Step 2:** Kapitel `vorplanung`, „Eine Planung anlegen“, Schritt 2: statt „umfasst höchstens
   14 Tage“: höchstens 366 Tage; bei mehr als 14 Tagen fragt die App einmal nach, „Trotzdem
   anlegen“ legt an. „Den Kopf einer Planung ändern“: derselbe Hinweis beim Ändern des Zeitraums.
   Prüfen, ob ein Bild des Kapitels Dialog oder Kopf zeigt; wenn ja, neu erzeugen.
-- [ ] **Step 3:** `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts` und
+- [x] **Step 3:** `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts` und
   `mise exec -- pnpm exec prettier --check AGENTS.md` grün.
-- [ ] **Step 4:** Commit `docs(planung): Zeitraum über 14 Tage fragt nach (LLH-2425)`.
+- [x] **Step 4:** Commit `docs(planung): Zeitraum über 14 Tage fragt nach (LLH-2425)`.
 
 ### Task 6: Ansehen und Gates
 
