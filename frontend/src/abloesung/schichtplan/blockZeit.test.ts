@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { mitProzessZone } from '../../test/prozessZone';
-import { blockZeitraum, dauerMinutenVon, langeDauerGrund } from './blockZeit';
+import { blockZeitraum, dauerMinutenVon, langeDauerGrund, langeLaengeGrund } from './blockZeit';
 
 dayjs.extend(utc);
 
@@ -45,6 +45,15 @@ describe('Grund einer langen Schicht (LLH-2424)', () => {
     expect(langeDauerGrund(1445)).toBe('dauert 24 h 05 min');
     expect(langeDauerGrund(1800)).toBe('dauert 30 h');
     expect(langeDauerGrund(3240)).toBe('dauert 54 h');
+  });
+
+  it('eine eingegebene Länge fragt nur, wenn die Feldregel sie annimmt', () => {
+    expect(langeLaengeGrund(null)).toBeNull();
+    expect(langeLaengeGrund(1440)).toBeNull();
+    expect(langeLaengeGrund(2880)).toBe('dauert 48 h');
+    expect(langeLaengeGrund(10_080)).toBe('dauert 168 h');
+    expect(langeLaengeGrund(10_085)).toBeNull();
+    expect(langeLaengeGrund(1443)).toBeNull();
   });
 
   it('die Dauer zählt echte Minuten zwischen Beginn und Ende', () => {

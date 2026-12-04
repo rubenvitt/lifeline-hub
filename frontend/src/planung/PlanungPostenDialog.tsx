@@ -17,7 +17,9 @@ import type {
   UhsTyp,
 } from '../api/types';
 import { dauerFeldText, dauerMinuten } from '../abloesung/dauer';
+import { langeLaengeGrund } from '../abloesung/schichtplan/blockZeit';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
+import { trotzdemText, UngewoehnlichHinweis, useUngewoehnlich } from '../components/ungewoehnlich';
 import { Select } from '../components/Select';
 import { teilwortSuche } from '../components/teilwortSuche';
 import { mitVorgabe } from '../components/vorgabeText';
@@ -109,6 +111,9 @@ export function postenBody(w: PostenWerte): PlanungPostenBody {
  * aus einem Stamm-Fahrzeug oder als UHS mit Typ. Die Herkunft wählt man nur beim Anlegen; sie gibt
  * Bezeichnung und Soll vor (leer = das der Herkunft, der Platzhalter nennt es). Die Schichtlänge
  * teilt „Schichten erzeugen“ ohne eigene Länge.
+ *
+ * LLH-2424: Eine Schichtlänge über 24 h ist ungewöhnlich, nicht gesperrt; der Dialog fragt einmal
+ * nach, und nur, wenn sich der Wert gegenüber dem gespeicherten ändert.
  */
 export default function PlanungPostenDialog({
   posten,
@@ -173,7 +178,18 @@ export default function PlanungPostenDialog({
     if (name && !form.getFieldValue('bezeichnung')?.trim()) form.setFieldValue('bezeichnung', name);
   };
 
+  const gespeicherteLaenge = posten?.schichtlaenge_minuten ?? null;
+  const lang = useUngewoehnlich<number | null>(
+    dauerMinuten(Form.useWatch('schichtlaenge', form) ?? anfang.schichtlaenge),
+    (minuten) =>
+      posten != null && minuten === gespeicherteLaenge ? null : langeLaengeGrund(minuten),
+  );
+
   const speichern = (w: PostenWerte) => {
+    if (!lang.vorAbsenden(dauerMinuten(w.schichtlaenge))) {
+      form.focusField('schichtlaenge');
+      return Promise.reject(new Error('Rückfrage'));
+    }
     if (!posten) return onSpeichern({ art: 'anlegen', body: postenBody(w) });
     const body = postenAenderung(posten, w);
     if (Object.keys(body).length === 0) return Promise.resolve();
@@ -192,7 +208,11 @@ export default function PlanungPostenDialog({
       titel={posten ? `Posten ${posten.bezeichnung}` : 'Posten anlegen'}
       form={form}
       initialValues={anfang}
-      erfassenText={posten ? 'Speichern' : 'Anlegen'}
+      erfassenText={
+        posten
+          ? trotzdemText(lang, 'Speichern', 'speichern')
+          : trotzdemText(lang, 'Anlegen', 'anlegen')
+      }
       laeuft={laeuft}
       speicherung={speicherung}
       speicherFehlerTitel={posten ? 'Posten nicht gespeichert' : 'Posten nicht angelegt'}
@@ -263,7 +283,12 @@ export default function PlanungPostenDialog({
         <Feld<PostenWerte> label="Abschnitt" name="abschnitt">
           <Input maxLength={PLANUNG_ABSCHNITT_MAX} />
         </Feld>
-        <Feld<PostenWerte> label="Schichtlänge" name="schichtlaenge" rules={schichtlaengeRegeln}>
+        <Feld<PostenWerte>
+          label="Schichtlänge"
+          name="schichtlaenge"
+          rules={schichtlaengeRegeln}
+          extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
+        >
           <Input placeholder="z. B. 4 h" autoComplete="off" />
         </Feld>
         <Feld<PostenWerte> label="Soll" name="soll">

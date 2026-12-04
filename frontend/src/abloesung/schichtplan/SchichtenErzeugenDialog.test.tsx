@@ -111,3 +111,58 @@ describe('SchichtenErzeugenDialog (LLH-1584)', () => {
     expect(konfliktZeilen(new Error('x'))).toEqual([]);
   });
 });
+
+describe('SchichtenErzeugenDialog · Länge über 24 h (LLH-2424)', () => {
+  const hinweis = (dialog: HTMLElement) => dialog.querySelector('[data-ungewoehnlich]');
+  const laenge = (dialog: HTMLElement) =>
+    within(dialog).getByRole('textbox', { name: 'Länge je Schicht' });
+
+  it('eine eingegebene Länge über 24 h fragt einmal nach und geht dann hinaus', async () => {
+    const { onErzeugen, dialog } = zeige('4 h');
+    await oeffne('Posten');
+    await waehle('Posten', 'UHS Markt');
+    await fuelleZeit(dialog);
+    await userEvent.type(laenge(dialog), '30 h');
+    await waitFor(() => expect(hinweis(dialog)).toHaveTextContent('dauert 30 h'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem erzeugen' });
+    expect(onErzeugen).not.toHaveBeenCalled();
+    expect(laenge(dialog)).toHaveFocus();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(onErzeugen).toHaveBeenCalledTimes(1));
+    expect(onErzeugen.mock.calls[0][0]).toMatchObject({ laenge_minuten: 1800 });
+  });
+
+  it('genau 24 h fragt nicht', async () => {
+    const { onErzeugen, dialog } = zeige('4 h');
+    await oeffne('Posten');
+    await waehle('Posten', 'UHS Markt');
+    await fuelleZeit(dialog);
+    await userEvent.type(laenge(dialog), '24 h');
+    expect(hinweis(dialog)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
+    await waitFor(() => expect(onErzeugen).toHaveBeenCalledTimes(1));
+  });
+
+  it('über 7 Tage ist ein Feldfehler, keine Rückfrage', async () => {
+    const { onErzeugen, dialog } = zeige('4 h');
+    await oeffne('Posten');
+    await waehle('Posten', 'UHS Markt');
+    await fuelleZeit(dialog);
+    await userEvent.type(laenge(dialog), '169 h');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
+    expect(await within(dialog).findByText('Zwischen 10 min und 168 h')).toBeInTheDocument();
+    expect(hinweis(dialog)).toBeNull();
+    expect(onErzeugen).not.toHaveBeenCalled();
+  });
+
+  it('ohne eingegebene Länge fragt der Dialog nicht, auch wenn die Vorgabe lang ist', async () => {
+    const { onErzeugen, dialog } = zeige('48 h');
+    await oeffne('Posten');
+    await waehle('Posten', 'UHS Markt');
+    await fuelleZeit(dialog);
+    expect(hinweis(dialog)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Blöcke erzeugen' }));
+    await waitFor(() => expect(onErzeugen).toHaveBeenCalledTimes(1));
+  });
+});

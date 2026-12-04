@@ -1,5 +1,5 @@
 import type { FormRule } from 'antd';
-import { PLANUNG_ZEITRAUM_MAX_TAGE } from '../api/eingabegrenzen';
+import { ABLOESUNG_RHYTHMUS_MAX_MINUTEN, PLANUNG_ZEITRAUM_MAX_TAGE } from '../api/eingabegrenzen';
 import type { Zeitraum } from '../anzeige/ZeitpunktEingabe';
 import { dauerMinuten, dauerRegel } from '../abloesung/dauer';
 
@@ -29,9 +29,12 @@ export const zeitraumRegel: FormRule = {
 
 export const maxDienstRegel = dauerRegel({ pflicht: false, min: 60, max: 1_440 });
 export const minRuheRegel = dauerRegel({ pflicht: false, min: 0, max: 1_440 });
-/** Schichtlänge eines Postens wie die Länge eines Blocks (10 min bis 24 h, Raster 5 min). */
+/**
+ * Schichtlänge eines Postens wie die Länge je Schicht beim Erzeugen (10 min bis 7 Tage, Raster
+ * 5 min; Server `zerlegung::pruefe_laenge`). Über 24 h fragt der Dialog nach (LLH-2424).
+ */
 export const schichtlaengeRegeln: FormRule[] = [
-  dauerRegel({ pflicht: false, min: 10, max: 1_440 }),
+  dauerRegel({ pflicht: false, min: 10, max: ABLOESUNG_RHYTHMUS_MAX_MINUTEN }),
   {
     validator: (_, wert: string | undefined) => {
       const m = dauerMinuten(wert);

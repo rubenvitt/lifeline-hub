@@ -1,5 +1,8 @@
 import dayjs from 'dayjs';
-import { SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN } from '../../api/eingabegrenzen';
+import {
+  ABLOESUNG_RHYTHMUS_MAX_MINUTEN,
+  SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN,
+} from '../../api/eingabegrenzen';
 import { dauer } from '../../anzeige/dauer';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { tagUndUhrzeit, uhrzeit } from '../../anzeige/zeitDarstellung';
@@ -21,6 +24,15 @@ export function dauerMinutenVon(vonMs: number, bisMs: number): number {
 /** Der Grund der Rückfrage („dauert 30 h“); `null`, solange die Dauer üblich ist (bis 24 h). */
 export function langeDauerGrund(minuten: number): string | null {
   return minuten > SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN ? `dauert ${dauer(minuten)}` : null;
+}
+
+/**
+ * Grund einer eingegebenen Länge („Länge je Schicht“, Schichtlänge eines Postens). Leer, über
+ * 7 Tage oder neben dem 5-Minuten-Raster fragt nicht: das lehnt die Feldregel ab.
+ */
+export function langeLaengeGrund(minuten: number | null): string | null {
+  if (minuten == null || minuten > ABLOESUNG_RHYTHMUS_MAX_MINUTEN || minuten % 5 !== 0) return null;
+  return langeDauerGrund(minuten);
 }
 
 /**
