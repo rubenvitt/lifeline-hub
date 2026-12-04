@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { parseEinheitFeld } from './deeplinks';
 import { ROLL_FRIST_MS } from './rollGedaechtnis';
 import { useFeldmarke, type FeldmarkeLage } from './useFeldmarke';
@@ -27,15 +27,26 @@ function Probe({
   lage,
   traeger = 1,
   ausloeser = true,
+  parseJeRender = false,
 }: {
   lage: FeldmarkeLage;
   traeger?: number;
   ausloeser?: boolean;
+  /** Eine Abhängigkeit, die sich mit jedem Render ändert (wie ein neu gebauter Handler). */
+  parseJeRender?: boolean;
 }) {
-  const feld = useFeldmarke(parseEinheitFeld, lage, traeger);
+  const feld = useFeldmarke(
+    parseJeRender ? (p: URLSearchParams) => parseEinheitFeld(p) : parseEinheitFeld,
+    lage,
+    traeger,
+  );
   const location = useLocation();
+  const navigate = useNavigate();
   return (
     <>
+      <button type="button" onClick={() => void navigate('/x?feld=funkrufname')}>
+        neuer Link
+      </button>
       <output data-testid="adresse">{location.search}</output>
       <output data-testid="feld">{feld ?? ''}</output>
       <div data-feldmarke="funkrufname" data-testid="ziel" tabIndex={-1}>
@@ -53,7 +64,10 @@ function setup(adresse: string, props: Parameters<typeof Probe>[0] = { lage: 'be
     </MemoryRouter>
   );
   const ergebnis = render(wurzel(props));
-  return { neu: (p: Parameters<typeof Probe>[0]) => ergebnis.rerender(wurzel(p)) };
+  return {
+    neu: (p: Parameters<typeof Probe>[0]) => ergebnis.rerender(wurzel(p)),
+    unmount: ergebnis.unmount,
+  };
 }
 
 const adresse = () => screen.getByTestId('adresse').textContent;
@@ -160,6 +174,39 @@ describe('useFeldmarke (LLH-2432)', () => {
     neu({ lage: 'bereit' });
     expect(rollen).toHaveBeenCalledTimes(vorher);
     expect(feld()).toBe('funkrufname');
+  });
+
+  // Der Router räumt in einer Transition: der Render nach `setMarke` sieht den Auftrag noch in
+  // `searchParams`. Ändert sich dabei eine Abhängigkeit, liefe er ohne `verbraucht()` erneut.
+  it('springt nicht erneut, solange die Adresse den geräumten Auftrag noch zeigt', async () => {
+    setup('/x?feld=funkrufname', { lage: 'bereit', parseJeRender: true });
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(rollen).toHaveBeenCalledTimes(1);
+    expect(beobachter).toHaveLength(1);
+  });
+
+  it('ein neuer Link springt erneut und löst das alte Halten ab', async () => {
+    setup('/x?feld=funkrufname');
+    await waitFor(() => expect(adresse()).toBe(''));
+    act(() => screen.getByRole('button', { name: 'neuer Link' }).click());
+    await waitFor(() => expect(rollen).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(adresse()).toBe(''));
+    // Genau ein Beobachter: wächst die Seite, rollt sie einmal, nicht je früherem Sprung.
+    expect(beobachter).toHaveLength(1);
+    seiteWaechst();
+    expect(rollen).toHaveBeenCalledTimes(3);
+  });
+
+  it('mit der Seite endet das Halten: kein Beobachter und kein Lauscher bleibt zurück', async () => {
+    const entfernt = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = setup('/x?feld=funkrufname');
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(beobachter).toHaveLength(1);
+    entfernt.mockClear();
+    unmount();
+    expect(beobachter).toHaveLength(0);
+    expect(entfernt).toHaveBeenCalledWith('wheel', expect.any(Function));
+    entfernt.mockRestore();
   });
 
   it('die Hervorhebung endet mit dem Träger und kommt nicht wieder', async () => {
