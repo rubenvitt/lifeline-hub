@@ -32,14 +32,14 @@ herleitung:
 - MUST NOT: Profildaten außerhalb einer Helfer-Kopplung auf dem Server speichern.
 
 Die Regeln zur Vermittlung gelten ab LLH-2392 und stehen schon hier, damit der Weg dorthin
-dieselbe Grenze hat. Die Log-Prüfung unten sieht nur einzeilige Aufrufe von `tracing::…!`; mehrzeilige deckt das Review ab.
+dieselbe Grenze hat. Die Log-Prüfung unten sieht nur einzeilige Aufrufe von `tracing::…!` und nur Felder (`feld = …`, `%feld`, `?wert.feld`, Kurzform `feld,`) an einer Argumentstelle, kein Wort im Freitext; mehrzeilige deckt das Review ab.
 
 ## Prüfung
 
 ```sh
 verlange '^(pub )?const HELFERGERAET_ROUTEN' 'src/helfer/geraet.rs'
 verbiete '(telefon|qualifikation)' 'migrations/*helfer_geraet*.sql'
-verbiete 'tracing::[a-z]+!\(.*[%?( ](name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung)[ ,=)]' 'src/helfer/vermittlung/**'
+verbiete 'tracing::[a-z]+!\((.*,)? *[%?]?([a-z_]+\.)*(name|anzeigename|telefon|qualifikationen|lat|lon|daten|kennung|ferne_kennung) *[,=)]' 'src/helfer/vermittlung/**'
 verbiete 'INSERT INTO|UPDATE |CREATE TABLE' 'src/helfer/vermittlung/positionen.rs'
 verlange 'helfer_vermittlung_ausgang' 'src/instanz/spiegel/art.rs'
 ```
@@ -59,7 +59,7 @@ Geräteschlüssel für Liste und Selbstanmeldung, und ein Sperren nimmt beides, 
 Kopplung zu beenden (die führt die Leitung). Die Einsatzleitung behält die Bestätigung. Name,
 Qualifikationen und Telefon liegen nur auf dem Handy und gehen bei jeder Anmeldung mit; am Server
 stehen sie nur an der Kopplung. Läuft ein Einsatz an einem ELW, hängt die Liste dort an der
-Vermittlung der Heimat; ohne sie bleibt „nur vor Ort per QR“.
+Vermittlung der Heimat; ohne sie bleibt „nur vor Ort per QR“. Logs der Vermittlung tragen nur lokale IDs, `art`, Status und Anzahlen, nie die Kennung (`ferne_kennung`, `kennung` im Paket): Sie ist das eine Merkmal, das dieselbe Kraft über Hub und ELW, Paket, Positionspuffer und beide Logs hinweg verbindet, also ein Pseudonym mit Personenbezug; eine lokale `kopplung_id` verknüpft nur innerhalb einer Instanz, wo die Kopplung ohnehin steht.
 
 ## Nachtrag LLH-2392: Vermittlung
 
@@ -69,7 +69,7 @@ Umsetzung freigegeben. Die Fähigkeit heißt `helfer_vermittlung`.
 1. ★ Eine ferne Kopplung am ELW hängt an einem Stellvertreter-Gerätekonto (ohne Sitzung und Code), weil `geraet_kopplung.benutzer_id` und `erstellt_von` `NOT NULL` sind und ETB, Entlassen und `status_folgt` einen Akteur brauchen.
 2. ★ `widerrufe_am_spiegel` bekommt keine Ausnahme: Vermittelte Kopplungen enden nur dort, wo der Einsatz endet (Abschluss, Wiedereröffnung, verpasster Abschluss), und das ELW beendet seine fernen Kopplungen beim Abschluss selbst.
 3. ★ Das ELW meldet Entscheide als aktuellen Stand je ferner Kopplung statt als Ereignis; der Hub quittiert über `helfer_entscheid_quittungen`.
-4. ★ Je Einsatz stehen höchstens 500 Meldungen offen; sind es 500, nimmt der Hub `join`, Ziel, Pause und Quittung nicht an (503 `relay_backlog`). Nach 24 Stunden ohne Zustellung löscht er sie, außer „Ich bin raus“ und Abmelden: die gehen immer und bleiben bis zur Quittung, sonst hielte das ELW eine bestätigte Kraft weiter. Meldet das ELW eine hier beendete Kopplung als laufend und steht nichts mehr im Ausgang, reiht der Hub `abgemeldet` neu ein.
+4. ★ Je Einsatz stehen höchstens 500 Meldungen offen; sind es 500, nimmt der Hub `join`, Ziel, Pause und Quittung nicht an (503 `relay_backlog`). Nach 24 Stunden ohne Zustellung löscht er sie, außer „Ich bin raus“ und Abmelden: die gehen immer und bleiben bis zur Quittung, sonst hielte das ELW eine bestätigte Kraft weiter. Meldet das ELW eine Kopplung als laufend, die hier das Gerät selbst beendet hat, und steht keine Abmeldung mehr im Ausgang, reiht der Hub `abgemeldet` neu ein (nach Widerruf oder Führungswechsel nicht, LLH-2409).
 5. ★ Den Grund „Führung gewechselt“ liest die App nach dem Ende aus `GET /api/helper-devices/me` als `last_end_reason` (`lead_changed`), weil die Kopplungssitzung dann weg ist.
 6. Vermittelt wird nur `join`; einen Einsatz-QR gibt es am Spiegel nicht, weil `helfer_einladung` nicht gespiegelt wird.
 7. Jede Meldung trägt eine `id` (die des Ausgangs); das ELW merkt sich je ferner Kopplung die höchste verarbeitete `id`, verwirft Wiederholungen und quittiert unbekannte Arten, ohne sie auszuführen.
