@@ -354,13 +354,26 @@ schritt_7() {
     IFS=',' read -ra projekte <<< "$PW_PROJEKTE"
     for projekt in "${projekte[@]}"; do projekt_args+=("--project=$projekt"); done
   fi
+  # Ein Anteil (`PW_SHARD=k/n`, CI) fährt die Tests, die `scripts/e2e-anteile.mjs` ihm nach
+  # gemessener Laufzeit zuteilt, je TEST statt je Datei (LFH-1117, LLH-2484): erst alle Tests
+  # nennen lassen, dann die Testliste des Anteils schreiben, dann `--test-list`. Nicht `--shard`:
+  # das schnitte nach Testzahl und ließe jede Datei ganz.
+  local liste_args=() liste_dir
+  if [ -n "${PW_SHARD:-}" ]; then
+    liste_dir="$(mktemp -d)"
+    PW_BINAER="$binaer" PW_SHARD="$PW_SHARD" PLAYWRIGHT_JSON_OUTPUT_FILE="$liste_dir/tests.json" \
+      $PNPM -C "$FE" exec playwright test --list --reporter=json \
+      ${projekt_args[@]+"${projekt_args[@]}"} > /dev/null
+    $PNPM -C "$FE" exec node "$ROOT/scripts/e2e-anteile.mjs" liste --aus "$liste_dir/tests.json" \
+      --laufzeiten "$FE/e2e/laufzeiten.json" --anteil "$PW_SHARD" --nach "$liste_dir/anteil.txt"
+    liste_args=(--test-list "$liste_dir/anteil.txt")
+  fi
   # Den ermittelten Pfad weitergeben: die Suite nimmt genau das Binary, das hier geprüft wurde,
   # statt Cargo ein zweites Mal (unter `mise exec`, womöglich mit anderer Umgebung) zu fragen.
-  # `PW_SHARD` geht als Umgebung an die Config, nicht als `--shard`: sie verteilt nach
-  # gemessener Laufzeit statt nach Testzahl (LFH-1117, `scripts/e2e-anteile.mjs`).
+  # `PW_SHARD` benennt in der Config den Bericht des Anteils.
   # `${a[@]+…}`: ein leeres Array unter `set -u` bricht in Bash 3.2 (macOS) sonst ab.
   PW_BINAER="$binaer" PW_SHARD="$PW_SHARD" $PNPM -C "$FE" exec playwright test \
-    ${projekt_args[@]+"${projekt_args[@]}"}
+    ${projekt_args[@]+"${projekt_args[@]}"} ${liste_args[@]+"${liste_args[@]}"}
 }
 
 schritt_8() {

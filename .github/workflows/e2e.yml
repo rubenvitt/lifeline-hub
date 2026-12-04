@@ -1,10 +1,10 @@
-# e2e — die e2e-Suite (Binary, vier Anteile, Bericht) als wiederverwendbarer Workflow.
+# e2e — die e2e-Suite (Binary, 16 Anteile, Bericht) als wiederverwendbarer Workflow.
 #
 # WIRD AUFGERUFEN, LÄUFT NICHT SELBST LOS (LLH-1889/LLH-1896, ADR „Ein Workflow je Ereignis“):
 # `suiten.yml` ruft ihn auf, und den rufen `ci.yml` bei jedem Push auf `alpha`, `beta`, `main` und
 # `pr.yml` an einem PR mit dem Label `voll` (`workflow_call`, `github.event_name` ist das Ereignis
 # des obersten Aufrufers). Die Checks heißen dann `Suiten / e2e / e2e-Binary`,
-# `Suiten (voll) / e2e / e2e 1/4` usw. Pflicht im Ruleset sind sie nicht (Liste in
+# `Suiten (voll) / e2e / e2e 1/16` usw. Pflicht im Ruleset sind sie nicht (Liste in
 # `scripts/ruleset-pruefen.sh`, scripts/AGENTS.md, „Leichte PR-Prüfung“). Die frühere zweite Stufe an fertigen PRs (LLH-1662, ADR-0026) ist
 # ersetzt; mit ihr fielen die Auslöser am PR, die Gruppenlogik und der Matrix-Trick weg, der
 # Pflicht-Checks fehlen ließ.
@@ -36,6 +36,8 @@ env:
   # ERR_CONNECTION_REFUSED, Kopf von `workers` in frontend/playwright.config.ts), zuerst hier
   # zurücknehmen. Messwerte vorher/nachher an der Aufgabe LLH-1664.
   PW_WORKERS: 3
+  # Zahl der e2e-Anteile (LLH-2484); dieselbe Zahl steht in der Matrix und in `PW_SHARD`.
+  E2E_ANTEILE: "16"
   TZ: Europe/Berlin
 
 jobs:
@@ -79,27 +81,26 @@ jobs:
           path: target/debug/lifeline-hub
           retention-days: 1
 
-  # ── e2e-Suite, auf vier Runner geteilt ──────────────────────────────────────────────
+  # ── e2e-Suite, auf 16 Runner geteilt, je Test ──────────────────────────────────────────
   e2e:
-    name: e2e ${{ matrix.shard }}/4
+    name: e2e ${{ matrix.shard }}/16
     needs: binaer
     # Ein rotes Binary lässt die Anteile aus.
     if: ${{ !cancelled() && needs.binaer.result == 'success' }}
     runs-on: ubuntu-latest
-    # 75 min (LLH-1488): gemessen am 27.10.2026 (Lauf 40581848993) brauchten die Tests je Shard
-    # 33, 58, 47 und 49 min; Shard 2 lief zweimal in die alte Frist von 60 min, ohne roten Test.
-    # Die Suite hat sich seit der Laufzeittabelle von LFH-1117 verdoppelt (180 → 267 Dateien,
-    # 173 → 337 Testminuten); nach der aufgefrischten `frontend/e2e/laufzeiten.json` sind es
-    # rechnerisch 45 min je Shard, `gate3-trefflaeche` allein 35 min. 45 von 75 min lässt Luft
-    # für langsame Runner und die Firefox/WebKit-Systempakete bei leerem apt-Cache (34 min bei
-    # einem langsamen Ubuntu-Mirror, PR #338).
-    timeout-minutes: 75
+    # 16 Anteile, je TEST nach Laufzeit verteilt (LLH-2484, ADR-0160): mit 4 Anteilen je Datei
+    # brauchte ein Anteil bis 57 min, `gate3-trefflaeche` allein über 50 min in einem Worker. Nach
+    # den Messwerten vom 04.12.2026 (33 000 Testsekunden) sind es rechnerisch 12 min je Anteil.
+    # Die Frist lässt Luft für langsame Runner und die Firefox/WebKit-Systempakete bei leerem
+    # apt-Cache (34 min bei einem langsamen Ubuntu-Mirror, PR #338).
+    timeout-minutes: 45
     strategy:
       # Ohne fail-fast: ein roter Shard darf den anderen drei nicht die Diagnose nehmen.
       fail-fast: false
-      # Die Shard-Zahl steht auch in `scripts/e2e-anteile.mjs` und im Bericht (vier Blobs).
+      # Die Zahl der Anteile steht auch in `E2E_ANTEILE` (Kopf), im Namen und in `PW_SHARD`;
+      # `scripts/ci-stufen.test.sh` hält die Stellen gleich.
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -204,9 +205,9 @@ jobs:
         run: chmod +x bin/lifeline-hub
       - name: Runner-Größe
         run: echo "Kerne $(nproc), Speicher $(free -h | awk '/^Mem:/ {print $2}')" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: e2e-Suite (Anteil ${{ matrix.shard }}/4)
+      - name: e2e-Suite (Anteil ${{ matrix.shard }}/16)
         env:
-          PW_SHARD: ${{ matrix.shard }}/4
+          PW_SHARD: ${{ matrix.shard }}/16
           # Erspart die Rust-Toolchain: ohne die Variable fragte die Playwright-Config
           # `cargo metadata` nach dem Target-Verzeichnis.
           PW_BINAER: ${{ github.workspace }}/bin/lifeline-hub
@@ -254,8 +255,8 @@ jobs:
           if [ -d frontend/all-blob-reports ]; then
             p="$(find frontend/all-blob-reports -name '*.zip' | wc -l | tr -d ' ')"
           fi
-          echo "Playwright-Blobs: $p von 4"
-          [ "$p" -eq 4 ] || {
+          echo "Playwright-Blobs: $p von $E2E_ANTEILE"
+          [ "$p" -eq "$E2E_ANTEILE" ] || {
             echo "WARNUNG: nicht alle Anteile haben einen Bericht hinterlassen." >&2
             echo "         Der zusammengeführte Bericht deckt dann WENIGER ab als die Suite." >&2
           }
@@ -275,18 +276,19 @@ jobs:
       # Hier entsteht dieselbe Tabelle aus diesem Lauf, als Artefakt `e2e-laufzeiten`; die
       # Zusammenfassung zeigt, wie die bisherige Tabelle unter den neuen Messwerten trägt. Liegt
       # der langsamste Anteil spürbar über dem Mittel, die Datei aus dem Artefakt einchecken.
-      # Nur bei vier Blobs: ein Teilbericht ergäbe eine Tabelle ohne die fehlenden Dateien. Gezählt
+      # Nur mit allen Blobs: ein Teilbericht ergäbe eine Tabelle ohne die fehlenden Dateien. Gezählt
       # nur `report-k.zip` auf oberster Ebene: der HTML-Bericht davor entpackt die Traces roter
       # Tests als `resources/*.zip` in dasselbe Verzeichnis.
       - name: e2e-Laufzeiten
         continue-on-error: true
         run: |
           set -euo pipefail
-          [ "$(find frontend/all-blob-reports -maxdepth 1 -name 'report-*.zip' | wc -l | tr -d ' ')" -eq 4 ] || {
-            echo "Nicht alle vier e2e-Blobs da: keine Laufzeittabelle."; exit 0; }
+          [ "$(find frontend/all-blob-reports -maxdepth 1 -name 'report-*.zip' | wc -l | tr -d ' ')" -eq "$E2E_ANTEILE" ] || {
+            echo "Nicht alle $E2E_ANTEILE e2e-Blobs da: keine Laufzeittabelle."; exit 0; }
           mise exec -- pnpm -C frontend exec playwright merge-reports --reporter json ./all-blob-reports > e2e-bericht.json
           cp frontend/e2e/laufzeiten.json laufzeiten.json
           mise exec -- node scripts/e2e-anteile.mjs aktualisieren --aus e2e-bericht.json --nach laufzeiten.json \
+            --anteile "$E2E_ANTEILE" \
             >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && hashFiles('laufzeiten.json') != '' }}

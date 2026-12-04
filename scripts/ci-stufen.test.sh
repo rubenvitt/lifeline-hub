@@ -280,7 +280,13 @@ pruefe "e2e.yml hat keine eigene Nebenläufigkeit, auch an keinem Job (die steue
   fehlt "$(code_ohne_kommentar "$E2E")" "concurrency:"
 pruefe "e2e.yml kennt das Label e2e nicht mehr" fehlt "$(code_ohne_kommentar "$E2E")" "'e2e'"
 pruefe "Binary heißt e2e-Binary" enthaelt "$(job "$E2E" binaer)" "name: e2e-Binary"
-pruefe "Anteile heißen e2e k/4" enthaelt "$(job "$E2E" e2e)" "name: e2e \${{ matrix.shard }}/4"
+# Die Zahl der Anteile steht an vier Stellen (LLH-2484): Matrix, Name, PW_SHARD und E2E_ANTEILE.
+E2E_N="$(sed -n 's/^  E2E_ANTEILE: "\([0-9]*\)"$/\1/p' "$E2E")"
+pruefe "e2e.yml nennt die Zahl der Anteile (E2E_ANTEILE)" test -n "$E2E_N"
+pruefe "Anteile heißen e2e k/n" enthaelt "$(job "$E2E" e2e)" "name: e2e \${{ matrix.shard }}/$E2E_N"
+pruefe "PW_SHARD nennt dieselbe Zahl" enthaelt "$(job "$E2E" e2e)" "PW_SHARD: \${{ matrix.shard }}/$E2E_N"
+pruefe "die Matrix hat so viele Anteile" enthaelt "$(job "$E2E" e2e)" \
+  "shard: [$(seq -s ', ' 1 "${E2E_N:-0}")]"
 pruefe "Anteile nur nach grünem Binary" enthaelt "$(job_if "$E2E" e2e)" "needs.binaer.result == 'success'"
 for id in binaer e2e; do
   pruefe "e2e.yml: $id läuft auf GitHub" enthaelt "$(job "$E2E" "$id")" "    runs-on: ubuntu-latest"

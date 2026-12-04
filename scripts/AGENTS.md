@@ -371,16 +371,22 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `alpha` vorgezogen ist
   (`openspec/changes/archive/2026-09-30-lfh-520-cargo-artefakte-isolieren/design.md`).
 - **Playwright fährt drei Projekte** (LFH-729): `chromium` alles, `firefox` und `webkit` nur die
-  Druck-Specs (`frontend/playwright.config.ts`). Die vier Shards `e2e k/4` fahren alle
+  Druck-Specs (`frontend/playwright.config.ts`). Die 16 Anteile `e2e k/16` fahren alle
   drei und installieren alle drei Browser. `PW_PROJEKTE=chromium` wählt lokal eine Teilmenge. Schritt 7 bricht vorab
   ab, wenn ein Browser fehlt, und überspringt nie still
   (`openspec/changes/archive/2026-10-01-lfh-729-druck-firefox-webkit-pdf-nachweis/design.md`, D1/D2).
-- **Die e2e-Anteile teilen nach gemessener Laufzeit, nicht nach Testzahl** (LFH-1117):
-  `PW_SHARD=k/n` geht an `frontend/playwright.config.ts`, die mit `scripts/e2e-anteile.mjs` und
-  `frontend/e2e/laufzeiten.json` die Dateien des Anteils wählt; nie zusätzlich `--shard` (die
-  Config bricht ab). Eine neue Spec zählt bis zur nächsten Messung mit dem Median. Auffrischen:
-  das Artefakt `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs
-  „e2e-Bericht“ (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
+- **Die e2e-Anteile teilen je Test nach gemessener Laufzeit, nicht nach Testzahl** (LFH-1117,
+  je Test seit LLH-2484): mit `PW_SHARD=k/n` lässt Schritt 7 alle Tests nennen (`--list`),
+  `scripts/e2e-anteile.mjs liste` wählt mit `frontend/e2e/laufzeiten.json` die des Anteils, die
+  Suite läuft mit `--test-list`; nie zusätzlich `--shard` (die Config bricht ab). Die Tests einer
+  Datei laufen im Anteil weiter nacheinander, aber ein Test darf sich nicht darauf verlassen, dass
+  ein früherer derselben Datei vorher lief (Saat je Worker per `??=`, wie `gate1-ueberlauf`). Ein
+  Testtitel ohne `›` und `>`: Playwrights Testliste trennt daran, und ein solcher Test zöge seinen
+  ganzen Describe-Block (oder die Datei) in eine Einheit. Ein neuer Test zählt bis zur nächsten
+  Messung mit dem Median. Die Zahl der Anteile steht in `E2E_ANTEILE` (`e2e.yml`), in der Matrix,
+  im Namen und in `PW_SHARD` (`ci-stufen.test.sh` hält sie gleich). Auffrischen: das Artefakt
+  `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs „e2e-Bericht“
+  (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
 - **Keine Namen, die sich nur in der Groß-/Kleinschreibung unterscheiden** (LFH-1053, Schritt 14,
   `scripts/check-schreibweisen.sh`): je Verzeichnis weder ganze Namen noch Modulnamen (ohne
   TS/JS-Endung, Verzeichnisse zählen mit). Die CI läuft nur unter Linux; den Konflikt sah erst
