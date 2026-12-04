@@ -99,7 +99,7 @@ test('Aushang je Posten: Blatt je Posten auf neuer Seite, Zeilen ganz, nichts ra
 
   // Einstieg aus der Ansicht Schichtplan.
   await page.goto(`/einsaetze/${einsatzId}/abloesung?ansicht=plan`);
-  await waehleDruckweg(page, { name: 'Druckansicht', weitere: 'Weitere Aktionen zum Schichtplan' });
+  await waehleDruckweg(page, { name: 'Druckansicht', weitere: 'Weitere Aktionen zur Ablösung' });
   await expect(page).toHaveURL(/\/abloesung\/schichtplan\/druck$/);
 
   const blaetter = page.locator('[data-lfh="druckwurzel"] [data-lfh="druck-kapitel"]');
