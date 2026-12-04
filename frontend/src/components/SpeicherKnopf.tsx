@@ -29,9 +29,15 @@ export function aenderungsText(anzahl: number): string {
 export default function SpeicherKnopf({
   loading,
   disabled,
+  text = 'Speichern',
+  beschriebenVon,
 }: {
   loading?: boolean;
   disabled?: boolean;
+  /** Beschriftung; nach einer Rückfrage bei Ungewöhnlichem „Trotzdem speichern“ (LLH-2425). */
+  text?: string;
+  /** Weitere `id` für `aria-describedby`, etwa der Hinweis am ungewöhnlichen Feld. */
+  beschriebenVon?: string;
 }) {
   const anzahl = useAenderungsanzahl();
   const standId = useId();
@@ -51,9 +57,11 @@ export default function SpeicherKnopf({
         htmlType="submit"
         loading={loading}
         disabled={disabled || ohneAenderung}
-        aria-describedby={mitStand ? standId : undefined}
+        aria-describedby={
+          [mitStand ? standId : undefined, beschriebenVon].filter(Boolean).join(' ') || undefined
+        }
       >
-        Speichern
+        {text}
       </Button>
       {mitStand ? (
         <span aria-live="polite">
