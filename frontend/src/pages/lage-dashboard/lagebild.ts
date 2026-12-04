@@ -30,7 +30,12 @@ import { baueKraeftebild } from '../../kraefte/kraeftebild';
 import { LAGEBERICHT_STATUS } from '../../kommunikation/phase';
 import { warnstufeKennzahl } from '../../theme/statusFarben';
 import type { KennzahlTon } from '../../components/instrument';
-import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
+import {
+  einsatzEinstellungenPfad,
+  kraefteuebersichtPfad,
+  personenPfad,
+  schaedenPfad,
+} from '../../routing/deeplinks';
 import { pegelKennzahl } from '../../pegel/pegelKennzahl';
 import {
   anlassbild,
@@ -538,6 +543,10 @@ export function baueLagebild(
           : 'wohin nicht erfasst',
       ton: versorgung.offen > 0 ? 'achtung' : 'neutral',
       route: 'personen',
+      zielPfad:
+        versorgung.offen > 0
+          ? personenPfad(r.einsatz.id, { ansicht: 'zeilen', verbleibOffen: true })
+          : undefined,
     },
     Betroffene: {
       etikett: 'Betroffene',
@@ -567,6 +576,10 @@ export function baueLagebild(
       notiz: vermisstNotiz(betroffene.vermisst, lang),
       ton: betroffene.vermisst > 0 ? 'alarm' : 'neutral',
       route: 'personen',
+      zielPfad:
+        betroffene.vermisst > 0
+          ? personenPfad(r.einsatz.id, { ansicht: 'zeilen', filter: 'vermisst' })
+          : undefined,
     },
     Evakuiert: {
       // Kein Ton: für „Evakuiert" gibt es keine Schwelle; mehr als geplant ist keine Alarmlage.
@@ -591,6 +604,7 @@ export function baueLagebild(
       notiz: `von ${schaeden.gesamt} gemeldet`,
       ton: schaeden.offen > 0 ? 'achtung' : 'neutral',
       route: 'schaeden',
+      zielPfad: schaeden.offen > 0 ? schaedenPfad(r.einsatz.id, { sicht: 'offen' }) : undefined,
     },
     Einsatzdauer: {
       etikett: 'Einsatzdauer',
@@ -635,7 +649,14 @@ export function baueLagebild(
       wert: String(einheitenFrei.verfuegbar),
       notiz: einheitenNotiz(einheitenFrei.aktiv, r.personen),
       ton: einheitenFrei.aktiv > 0 && einheitenFrei.verfuegbar === 0 ? 'achtung' : 'neutral',
+      // Die Einheitenliste kennt keinen Filter; sie bleibt der Ausweichweg der Seite, wenn die
+      // Kräfteübersicht nicht frei ist. Ohne freie Einheit zeigt die Übersicht alle: eine leere
+      // Sicht „Frei“ wäre eine Sackgasse.
       route: 'einheiten',
+      zielPfad: kraefteuebersichtPfad(
+        r.einsatz.id,
+        einheitenFrei.verfuegbar > 0 ? { sicht: 'frei' } : {},
+      ),
     },
   };
   const kennzahlen = reihe.map((e) => alle[e]);

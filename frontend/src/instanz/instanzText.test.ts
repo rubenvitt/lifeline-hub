@@ -144,8 +144,7 @@ describe('instanzText', () => {
     );
     expect(iosPushHubBandText('08:15')).toBe(
       'Das Push-Relais sperrt den Hub seit 08:15. Alarme erreichen iPhones von Hub-Konten nicht; ' +
-        'Web Push und die offene App bleiben. Wichtiges auf anderem Weg absichern und den ' +
-        'Betreiber des Hubs informieren.',
+        'Web Push und die offene App bleiben. Den Betreiber des Hubs informieren.',
     );
   });
 

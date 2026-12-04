@@ -173,13 +173,13 @@ export function iosPushHubBandTitel(hubName: string): string {
   return `iOS-Push über den Hub „${hubName}“ wird nicht zugestellt`;
 }
 
-/** Text dazu: seit wann, was nicht ankommt, was bleibt und was zu tun ist; `seit` ist schon in
- *  der Anzeigezone formatiert. */
+/** Text dazu: seit wann, was nicht ankommt, was bleibt und wer die Sperre aufhebt; `seit` ist
+ *  schon in der Anzeigezone formatiert. Den anderen Weg nennt kein Satz: dorthin führt der Sprung
+ *  „Kommunikationsplan“ am Band (LLH-2433). */
 export function iosPushHubBandText(seit: string): string {
   return (
     `Das Push-Relais sperrt den Hub seit ${seit}. Alarme erreichen iPhones von Hub-Konten nicht; ` +
-    'Web Push und die offene App bleiben. Wichtiges auf anderem Weg absichern und den ' +
-    'Betreiber des Hubs informieren.'
+    'Web Push und die offene App bleiben. Den Betreiber des Hubs informieren.'
   );
 }
 
