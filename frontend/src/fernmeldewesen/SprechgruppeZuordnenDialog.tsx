@@ -85,21 +85,21 @@ export default function SprechgruppeZuordnenDialog({
   const gewaehlt = Form.useWatch('stellen', form);
 
   // Die Sprechgruppe gibt es nicht mehr (gelöscht, während der Dialog offen ist): schließen.
-  const verschwunden = lage === null;
+  const isGone = lage === null;
   useEffect(() => {
-    if (verschwunden) onSchliessen();
-  }, [verschwunden, onSchliessen]);
+    if (isGone) onSchliessen();
+  }, [isGone, onSchliessen]);
 
   // Live: eine gewählte Stelle, die die Sprechgruppe inzwischen trägt oder das Netz verlassen
   // hat, fällt aus der Auswahl. Sonst sendete „Zuordnen“ eine Stelle, die niemand mehr sieht.
-  const waehlbar = useMemo(
+  const selectable = useMemo(
     () => new Set(lage?.gruppen.flatMap((g) => g.stellen.map((s) => s.key)) ?? []),
     [lage],
   );
   useEffect(() => {
-    if (!gewaehlt?.some((k) => !waehlbar.has(k))) return;
-    form.setFieldsValue({ stellen: gewaehlt.filter((k) => waehlbar.has(k)) });
-  }, [form, gewaehlt, waehlbar]);
+    if (!gewaehlt?.some((k) => !selectable.has(k))) return;
+    form.setFieldsValue({ stellen: gewaehlt.filter((k) => selectable.has(k)) });
+  }, [form, gewaehlt, selectable]);
 
   if (lage === null) return null;
 

@@ -526,8 +526,8 @@ function LueckenZeile<T>({
   const rest = luecke.treffer.length - gezeigt.length;
   // Rangfolge je Treffer: in der Skizze wählt er sein Element, sonst handelt er (Dialog), sonst
   // führt er weg oder bleibt Text.
-  const handelt = (t: LueckenTreffer) => !druckt && !(onWahl && t.element) && t.zuordnen != null;
-  const grundZeigen = !onZuordnen && zuordnenGrund != null && gezeigt.some(handelt);
+  const hasAction = (t: LueckenTreffer) => !druckt && !(onWahl && t.element) && t.zuordnen != null;
+  const showGrund = !onZuordnen && zuordnenGrund != null && gezeigt.some(hasAction);
   return (
     <PaneelZeile style={letzte ? { borderBlockEnd: 'none' } : undefined}>
       <div data-lfh="funkplan-luecke">
@@ -541,14 +541,14 @@ function LueckenZeile<T>({
               <span style={{ color: rollen.gedaempft }}>{ZUSTAND_GRUND[luecke.zustand]}</span>
             </>
           )}
-          {grundZeigen && <span style={{ color: rollen.gedaempft }}>{zuordnenGrund}</span>}
+          {showGrund && <span style={{ color: rollen.gedaempft }}>{zuordnenGrund}</span>}
         </Stapel>
         {gezeigt.length > 0 && (
           <Flex wrap align="center">
             {gezeigt.map((t) =>
               onWahl && t.element ? (
                 <WahlKnopf key={t.key} name={t.name} onWahl={() => onWahl(t.element!)} />
-              ) : handelt(t) ? (
+              ) : hasAction(t) ? (
                 <WahlKnopf
                   key={t.key}
                   name={t.name}

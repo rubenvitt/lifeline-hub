@@ -14,26 +14,26 @@ export type FeldmarkeLage = 'warten' | 'bereit' | 'verwerfen';
  * Hält das Feld im Bild, solange darüber Inhalt nachwächst (Paneele laden später): bis die Person
  * selbst eingreift, höchstens {@link ROLL_FRIST_MS}. Vorbild `components/RollWiederherstellung.tsx`.
  */
-function halteImBild(ziel: HTMLElement): () => void {
+function keepInView(ziel: HTMLElement): () => void {
   let beobachter: ResizeObserver | null = null;
-  const rolle = () => {
+  const scroll = () => {
     if (ziel.isConnected) ziel.scrollIntoView?.({ block: 'start' });
   };
-  const aufhoeren = () => {
+  const stop = () => {
     clearTimeout(frist);
     beobachter?.disconnect();
     beobachter = null;
-    for (const art of EIGENE_EINGABE) window.removeEventListener(art, aufhoeren);
+    for (const art of EIGENE_EINGABE) window.removeEventListener(art, stop);
   };
-  const frist = setTimeout(aufhoeren, ROLL_FRIST_MS);
-  for (const art of EIGENE_EINGABE) window.addEventListener(art, aufhoeren, { passive: true });
-  rolle();
+  const frist = setTimeout(stop, ROLL_FRIST_MS);
+  for (const art of EIGENE_EINGABE) window.addEventListener(art, stop, { passive: true });
+  scroll();
   if (typeof ResizeObserver !== 'undefined') {
-    beobachter = new ResizeObserver(rolle);
+    beobachter = new ResizeObserver(scroll);
     beobachter.observe(document.documentElement);
     beobachter.observe(document.body);
   }
-  return aufhoeren;
+  return stop;
 }
 
 /**
@@ -58,7 +58,7 @@ export function useFeldmarke<F extends string>(
   const [params] = useSearchParams();
   const auftrag = useLinkAuftrag();
   const [marke, setMarke] = useState<{ feld: F; traeger: string | number | null } | null>(null);
-  const loslassen = useRef<(() => void) | null>(null);
+  const release = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!params.has('feld') || auftrag.verbraucht()) return;
@@ -75,8 +75,8 @@ export function useFeldmarke<F extends string>(
       return;
     }
     setMarke({ feld, traeger });
-    loslassen.current?.();
-    loslassen.current = halteImBild(ziel);
+    release.current?.();
+    release.current = keepInView(ziel);
     // Der erste Knopf im Feld ist der Auslöser seiner Angabe („… eintragen“, „… bearbeiten“), wie
     // beim Sprung auf ein Paneel der Einsatzdaten (`usePaneelSprung`).
     const ausloeser = ziel.querySelector<HTMLElement>('button:not([disabled])');
@@ -85,7 +85,7 @@ export function useFeldmarke<F extends string>(
   }, [params, lage, traeger, parse, auftrag]);
 
   // Das Halten überlebt das Räumen des Parameters; es endet mit der Seite.
-  useEffect(() => () => loslassen.current?.(), []);
+  useEffect(() => () => release.current?.(), []);
 
   // Ein anderer Datensatz: die Hervorhebung ist vorbei und kommt nicht wieder.
   useEffect(() => {
