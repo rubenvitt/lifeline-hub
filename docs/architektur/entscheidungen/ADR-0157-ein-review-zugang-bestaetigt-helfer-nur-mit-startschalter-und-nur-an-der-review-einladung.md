@@ -25,7 +25,9 @@ herleitung:
 
 - MUST: Eine Helfer-Kopplung bestätigt außer der Einsatzleitung (`src/routes/helfer.rs`) nur
   `helfer::review_zugang`, und nur, wenn der Startschalter `LIFELINE_REVIEW_ZUGANG_CODE` gesetzt
-  ist und die Kopplung aus der Review-Einladung mit dem Code des Schalters stammt.
+  ist und die Kopplung aus der Review-Einladung mit dem Code des Schalters stammt. Das ist die
+  einzige Ausnahme von „bleibt `unbestaetigt`, bis die Einsatzleitung bestätigt“ (ADR-0153);
+  Aufträge gehen weiter nur an bestätigte Kopplungen (ADR-0111).
 - MUST NOT: Keine Route und kein Request-Typ setzt die Marke `helfer_einladung.review_zugang`;
   sie schreibt nur `helfer::review_zugang`. Die Einladung eines Review-Einsatzes lässt sich über
   die Routen weder anlegen (ersetzen) noch widerrufen (409).

@@ -24,7 +24,8 @@ herleitung:
 - MUST: Die Liste zeigt nur aktive Einsätze der Organisation des Geräts mit offener
   Selbstanmeldung, und nur Stichwort, Ort, Beginn und führende Stelle.
 - MUST: Jede Anmeldung, ob per Liste, Einsatz-QR oder vermittelt, bleibt `unbestaetigt`, bis die
-  führende Einsatzleitung sie bestätigt (ADR-0101 und ADR-0111 unverändert).
+  führende Einsatzleitung sie bestätigt (ADR-0101 und ADR-0111 unverändert). Einzige Ausnahme
+  ist die Review-Einladung eines Testservers mit Startschalter (ADR-0157).
 - MUST: Die App spricht nur mit ihrer Heimat bzw. dem Server des gescannten Einsatz-QR. Eine
   vermittelte Kopplung hält Gerätekonto, Sitzung und Push an der Heimat.
 - MUST: Die Heimat reicht Profil, Positionen und Quittungen nur an die Instanz weiter, die den
