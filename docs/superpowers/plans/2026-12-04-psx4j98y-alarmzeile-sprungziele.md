@@ -79,13 +79,13 @@ sqlx (SQLite).
   - `type AbschnitteNur = 'kritisch'`, `ABSCHNITTE_NUR_ERLAUBT`
   - jeder der fünf Pfad-Helfer nimmt in `opts` zusätzlich `nur?: <Typ>`.
 
-- [ ] **Step 1: Tests in `deeplinks.test.ts`** – je Helfer ein Fall:
+- [x] **Step 1: Tests in `deeplinks.test.ts`** – je Helfer ein Fall:
   `meldungenPfad(5, { nur: 'sofort' })` → `'/einsaetze/5/meldungen?nur=sofort'`,
   `auftraegePfad(5, { nur: 'ueberfaellig' })` → `…/auftraege?nur=ueberfaellig`,
   `erinnerungenPfad(5, { nur: 'faellig' })`, `nachforderungenPfad(5, { nur: 'ueberfaellig' })`,
   `einsatzabschnittePfad(5, { nur: 'kritisch' })`; die genauen Modulsegmente aus den
   Nachbartests übernehmen.
-- [ ] **Step 2: Tests in `alarmZiel.test.ts`** – `it.each` über alle zwölf Arten aus
+- [x] **Step 2: Tests in `alarmZiel.test.ts`** – `it.each` über alle zwölf Arten aus
   `ALARM_FOLGE` mit erwartetem Pfad: `sofort` → `?nur=sofort`, `bestaetigung` →
   `?nur=bestaetigung`, `dringend` → `?nur=dringend`, `kritisch` mit `bezug: [3]` →
   `?abschnitt=3`, mit `bezug: [3, 4]` → `?nur=kritisch`, `auftrag` → `?nur=ueberfaellig`,
@@ -93,10 +93,10 @@ sqlx (SQLite).
   Kräfte-Arten unverändert. Dazu ein Fall mit gesperrtem Zielmodul (Freigaben ohne Meldungen)
   → `undefined`. Der Fall muss scheitern, wenn eine neue Art in `ALARM_FOLGE` ohne Erwartung
   bleibt (Erwartungen als `Record<AlarmArt, …>`).
-- [ ] **Step 3: Tests laufen lassen**, erwartet rot (Typfehler bzw. alter Pfad).
-- [ ] **Step 4: Typen, Records und `nur` in den fünf Helfern; `alarmZiel` umstellen.**
-- [ ] **Step 5: Tests grün**, dazu `routing/rollGedaechtnis.guard.test.ts`.
-- [ ] **Step 6: Commit** `feat(lage): Alarmzeile springt mit ?nur= auf die Betroffenen (LLH-2428)`
+- [x] **Step 3: Tests laufen lassen**, erwartet rot (Typfehler bzw. alter Pfad).
+- [x] **Step 4: Typen, Records und `nur` in den fünf Helfern; `alarmZiel` umstellen.**
+- [x] **Step 5: Tests grün**, dazu `routing/rollGedaechtnis.guard.test.ts`.
+- [x] **Step 6: Commit** `feat(lage): Alarmzeile springt mit ?nur= auf die Betroffenen (LLH-2428)`
 
 ### Task 2: Prädikate der Meldungen aus einer Stelle
 

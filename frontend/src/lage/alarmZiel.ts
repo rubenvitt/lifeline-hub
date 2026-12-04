@@ -1,8 +1,10 @@
 /**
  * Sprungziele der Alarmzeile (LLH-1743, Spec `lage-alarmzeile`, „Sprung zur Stelle“, design.md
  * D9): je Art die Stelle, an der sie bearbeitet wird. Nennt der Eintrag genau eine Einheit oder
- * einen Abschnitt, springt er auf sie. Ein Ziel, das der Betrachter nicht öffnen darf, kommt
- * ohne Link (Lesart der Navigation: `istSprungGesperrt`).
+ * einen Abschnitt, springt er auf sie. Sonst führt er auf die Liste, eingegrenzt auf die
+ * Betroffenen (`?nur=`, LLH-2428, ADR-0157): die Zielseite wendet die Regel des Zählers an und
+ * hebt einen einzelnen Treffer selbst hervor. Ein Ziel, das der Betrachter nicht öffnen darf,
+ * kommt ohne Link (Lesart der Navigation: `istSprungGesperrt`).
  */
 import type { ModulFreigaben } from '../api/types';
 import { istSprungGesperrt } from '../einsatz/modulRegistry';
@@ -47,11 +49,16 @@ export function alarmZiel(
     case 'sofort':
     case 'bestaetigung':
     case 'dringend':
-      return meldungenPfad(einsatzId);
+      return meldungenPfad(einsatzId, { nur: e.art });
     case 'vermisst':
       return personenPfad(einsatzId, { filter: 'vermisst' });
-    case 'kritisch':
-      return einsatzabschnittePfad(einsatzId, { abschnitt: einzeln(e.bezug) });
+    case 'kritisch': {
+      const abschnitt = einzeln(e.bezug);
+      return einsatzabschnittePfad(
+        einsatzId,
+        abschnitt != null ? { abschnitt } : { nur: 'kritisch' },
+      );
+    }
     case 'rueckmeldung':
     case 'ausfall':
     case 'zu_lang':
@@ -64,10 +71,10 @@ export function alarmZiel(
       );
     }
     case 'auftrag':
-      return auftraegePfad(einsatzId);
+      return auftraegePfad(einsatzId, { nur: 'ueberfaellig' });
     case 'erinnerung':
-      return erinnerungenPfad(einsatzId);
+      return erinnerungenPfad(einsatzId, { nur: 'faellig' });
     case 'nachforderung':
-      return nachforderungenPfad(einsatzId);
+      return nachforderungenPfad(einsatzId, { nur: 'ueberfaellig' });
   }
 }

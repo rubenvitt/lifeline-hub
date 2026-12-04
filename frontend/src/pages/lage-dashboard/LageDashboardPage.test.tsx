@@ -1773,7 +1773,7 @@ describe('LageDashboardPage — Stand und Alarmzeile (LLH-1743)', () => {
     expect(screen.queryByText('Meldungen offen')).toBeNull();
     expect(within(zeile).getByRole('link', { name: '1 Auftrag überfällig' })).toHaveAttribute(
       'href',
-      '/einsaetze/1/auftraege',
+      '/einsaetze/1/auftraege?nur=ueberfaellig',
     );
   });
 
