@@ -14,7 +14,13 @@ import { Select } from '../components/Select';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { einheitenPfad, lageberichtDetailPfad, nachforderungenPfad } from '../routing/deeplinks';
+import {
+  einheitenPfad,
+  fahrzeugePfad,
+  kraefteuebersichtPfad,
+  lageberichtDetailPfad,
+  nachforderungenPfad,
+} from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -1118,6 +1124,20 @@ export default function KraefteuebersichtPage() {
             // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
             zulauf={gefiltert ? null : zulauf}
             zulaufZiel={nachforderungenPfad(einsatzId)}
+            // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
+            // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
+            einheitenZiel={kraefteuebersichtPfad(einsatzId, {
+              sicht: 'ohne-auftrag',
+              abschnitt: filter.abschnittId,
+              traeger: filter.traeger,
+            })}
+            fahrzeugeZiel={fahrzeugePfad(einsatzId, {
+              filter: {
+                status: 'nicht_verfuegbar',
+                abschnitt: filter.abschnittId == null ? null : abschnittName(filter.abschnittId),
+                traeger: filter.traeger,
+              },
+            })}
             onNeuladen={() => {
               // Nur freie Listen: `refetch` liefe trotz `enabled: false` in den 403.
               if (freigabenGescheitert) freigabenWiederholen();

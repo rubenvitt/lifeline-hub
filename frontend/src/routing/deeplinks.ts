@@ -251,11 +251,20 @@ export function ueberblickPfad(einsatzId: number): string {
  */
 export function kraefteuebersichtPfad(
   einsatzId: number,
-  opts: { einheit?: number; sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei' } = {},
+  opts: {
+    einheit?: number;
+    sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
+    /** Filter „Abschnitt“ der Seite (`filter_abschnitt`, kein Deeplink-Ziel). */
+    abschnitt?: number | null;
+    /** Filter „Trägerorganisation“ der Seite. */
+    traeger?: string | null;
+  } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     einheit: opts.einheit,
     sicht: opts.sicht,
+    filter_abschnitt: opts.abschnitt ?? undefined,
+    traeger: opts.traeger ?? undefined,
   });
 }
 
@@ -1025,15 +1034,37 @@ export function einheitAusVorlagePfad(einsatzId: number, vorlageId: number): str
  */
 export type FahrzeugeAnsicht = 'liste' | 'tableau';
 
-/** `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). */
+/**
+ * Kopffilter der Fahrzeugliste, mit denen ein Sprung sie eingrenzt (LLH-2431): die Spalten
+ * `status` (Kategorie), `abschnitt` und `traeger` der Seite, je ein Wert.
+ */
+export type FahrzeugeFilter = Partial<Record<'status' | 'abschnitt' | 'traeger', string | null>>;
+
+/**
+ * `ansicht` ist Zustand der Adresse wie bei {@link personenPfad} (LLH-1826). `besatzung` ist ein
+ * AUFTRAG zu `fahrzeug` (LLH-2431): der Bereich „Details“ der Zeile klappt auf, dort steht die
+ * Besatzung. `filter` schreibt den Listenzustand der Seite ({@link listenZustandParams}), damit
+ * eine Zahl auf genau die gezählten Fahrzeuge führt; die Sortierung bleibt die Vorgabe der Liste.
+ */
 export function fahrzeugePfad(
   einsatzId: number,
-  opts: { fahrzeug?: number; ansicht?: FahrzeugeAnsicht } = {},
+  opts: {
+    fahrzeug?: number;
+    ansicht?: FahrzeugeAnsicht;
+    besatzung?: boolean;
+    filter?: FahrzeugeFilter;
+  } = {},
 ): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'fahrzeuge'), {
+  const pfad = mitQuery(einsatzModulPfad(einsatzId, 'fahrzeuge'), {
     fahrzeug: opts.fahrzeug,
     ansicht: opts.ansicht,
+    besatzung: opts.besatzung ? 1 : undefined,
   });
+  const filter: Record<string, string[]> = {};
+  for (const [spalte, wert] of Object.entries(opts.filter ?? {})) if (wert) filter[spalte] = [wert];
+  const liste = listenZustandParams(new URLSearchParams(), { filter, suche: '' }).toString();
+  if (liste === '') return pfad;
+  return `${pfad}${pfad.includes('?') ? '&' : '?'}${liste}`;
 }
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */

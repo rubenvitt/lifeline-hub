@@ -74,6 +74,7 @@ import {
   einheitDetailPfad,
   fahrzeugePfad,
   parseFahrzeugeAnsicht,
+  parseListenZustand,
   einsatzabschnittePfad,
   parseAbschnitteAnsicht,
   parseFunkplanAnsicht,
@@ -298,6 +299,16 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
   it('kraefteuebersichtPfad mit ?sicht= stellt die Sicht (LLH-2241)', () => {
     expect(kraefteuebersichtPfad(E, { sicht: 'aufmerksamkeit' })).toBe(
       '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',
+    );
+  });
+
+  it('kraefteuebersichtPfad trägt Abschnitt und Träger des Filters mit (LLH-2431)', () => {
+    // Die Kennzahl „n ohne Auftrag“ zählt unter dem gesetzten Filter; ihr Sprung zeigt dieselbe
+    // Menge nur, wenn er ihn mitnimmt.
+    expect(
+      kraefteuebersichtPfad(E, { sicht: 'ohne-auftrag', abschnitt: 3, traeger: 'DRK & Co' }),
+    ).toBe(
+      '/einsaetze/5/kraefteuebersicht?sicht=ohne-auftrag&filter_abschnitt=3&traeger=DRK%20%26%20Co',
     );
   });
 
@@ -821,6 +832,31 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   });
   it('fahrzeugePfad mit ?fahrzeug=', () => {
     expect(fahrzeugePfad(E, { fahrzeug: 6 })).toBe('/einsaetze/5/fahrzeuge?fahrzeug=6');
+  });
+  it('fahrzeugePfad mit Kopffilter: die Liste liest ihn als ihren Listenzustand (LLH-2431)', () => {
+    const pfad = fahrzeugePfad(E, {
+      filter: { status: 'nicht_verfuegbar', abschnitt: 'EA Nord, West', traeger: 'DRK' },
+    });
+    expect(pfad.startsWith('/einsaetze/5/fahrzeuge?')).toBe(true);
+    const gelesen = parseListenZustand(new URLSearchParams(pfad.split('?')[1]));
+    expect(gelesen.filter).toEqual({
+      status: ['nicht_verfuegbar'],
+      abschnitt: ['EA Nord, West'],
+      traeger: ['DRK'],
+    });
+    // Keine Sortierung in der Adresse: die Liste nimmt ihre Vorgabe.
+    expect(gelesen.sortierung).toBeUndefined();
+  });
+  it('fahrzeugePfad ohne Filterwert schreibt keinen Listenparameter', () => {
+    expect(fahrzeugePfad(E, { filter: { status: 'nicht_verfuegbar', traeger: null } })).toBe(
+      '/einsaetze/5/fahrzeuge?f.status=nicht_verfuegbar',
+    );
+    expect(fahrzeugePfad(E, { filter: {} })).toBe('/einsaetze/5/fahrzeuge');
+  });
+  it('fahrzeugePfad mit ?besatzung=1 klappt die Besatzung des Fahrzeugs auf (LLH-2431)', () => {
+    expect(fahrzeugePfad(E, { fahrzeug: 6, besatzung: true })).toBe(
+      '/einsaetze/5/fahrzeuge?fahrzeug=6&besatzung=1',
+    );
   });
   it('fahrzeugePfad mit ?ansicht= (Sprungmarke FMS-Tableau, LFH-642)', () => {
     expect(fahrzeugePfad(E, { ansicht: 'tableau' })).toBe('/einsaetze/5/fahrzeuge?ansicht=tableau');

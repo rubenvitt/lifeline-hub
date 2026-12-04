@@ -44,6 +44,7 @@ import type {
   Nachforderung,
   Rueckmeldungen,
 } from '../api/types';
+import { fahrzeugePfad } from '../routing/deeplinks';
 
 dayjs.extend(utc);
 
@@ -575,6 +576,55 @@ describe('KraefteuebersichtPage — Kennzahlen (LLH-2241 D2)', () => {
     const f = await kennzahl('Fahrzeuge');
     await waitFor(() => expect(f).toHaveTextContent('1 nicht einsatzbereit'));
     expect(f.querySelector('[data-lfh="kennzahl-punkt"]')).not.toBeNull();
+  });
+
+  describe('Ausweg der Teilzahlen (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+    const ausfall = () =>
+      vi
+        .mocked(listeEinsatzFahrzeuge)
+        .mockResolvedValue([
+          { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
+        ]);
+
+    it('„ohne Auftrag“ stellt die Sicht „Ohne Auftrag“', async () => {
+      mitEinheit();
+      setupMitSprung('');
+      const link = await screen.findByRole('link', {
+        name: /1 ohne Auftrag: ohne Auftrag zeigen$/,
+      });
+      expect(link).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag');
+      fireEvent.click(link);
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: 'Ohne Auftrag' })).toBeChecked(),
+      );
+    });
+
+    it('„nicht einsatzbereit“ führt auf die Fahrzeugliste mit dem Statusfilter', async () => {
+      mitEinheit();
+      ausfall();
+      setupMitSprung('');
+      const link = await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ });
+      expect(link).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, { filter: { status: 'nicht_verfuegbar' } }),
+      );
+    });
+
+    it('unter einem Abschnittsfilter nehmen beide Sprünge ihn mit: dieselbe Menge wie die Zahl', async () => {
+      mitEinheit();
+      ausfall();
+      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
+      expect(await screen.findByRole('link', { name: /ohne Auftrag zeigen$/ })).toHaveAttribute(
+        'href',
+        `/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag&filter_abschnitt=${ABSCHNITT_A1.id}`,
+      );
+      expect(
+        await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ }),
+      ).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, { filter: { status: 'nicht_verfuegbar', abschnitt: 'Abschnitt Nord' } }),
+      );
+    });
   });
 
   it('meldet einen gescheiterten Abruf als „Stand unbekannt", nicht als Null, mit Neuladen', async () => {
