@@ -116,11 +116,11 @@ mit einem eigenen Wert ersetzen.
 
 ### Ortung
 
-Ohne „Ortung im Einsatz“ lädt kein Einsatz der Organisation Helfer ein; „Helfer einladen“ bleibt
-gesperrt. Der Server hält fest, wer die Ortung wann bestätigt hat, und jedes Ein- und Ausschalten
-beider Schalter steht im [Zugangsprotokoll](zugangsprotokoll.md). „Auch Personen orten“ erlaubt,
-einem Helfer eine Kraft des Einsatzes zuzuordnen. Wie Helfende sich anmelden und was geortet
-wird, beschreibt [Helfer anmelden](helfer-anmelden.md). Die Rückfrage nennt zudem die Vorlage zur
+Helfer anmelden geht auch ohne „Ortung im Einsatz“, dann ohne Position: Die Helfer-App bietet
+„Mich orten lassen“ nur mit diesem Schalter an und „… auch als Person“ nur zusätzlich mit „Auch
+Personen orten“. Der Server hält fest, wer die Ortung wann bestätigt hat, und jedes Ein- und
+Ausschalten beider Schalter steht im [Zugangsprotokoll](zugangsprotokoll.md). Wie Helfende sich
+anmelden und was geortet wird, beschreibt [Helfer anmelden](helfer-anmelden.md). Die Rückfrage nennt zudem die Vorlage zur
 Datenschutz-Folgenabschätzung im Repository (`docs/datenschutz/dsfa-vorlage-ortung.md`).
 
 ### Ort-Vorschau

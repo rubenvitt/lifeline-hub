@@ -14,7 +14,9 @@ Führungsfunktionen, Schichtmodelle), sowie Name, Logo und Zeichen der Organisat
 Einsatz-Vorlagen legen fest, welche Module ein neuer Einsatz zeigt. Einheiten-Vorlagen
 beschreiben stehende Einheiten wie einen Sanitätszug mit seinen Untereinheiten, Fahrzeugen und
 seiner Stammbesetzung. Der Verpflegungsplan nennt die Mahlzeiten eines Einsatztags. Im Einsatz
-werden aus den Stammdaten Kräfte disponiert und Einträge vorbelegt.
+werden aus den Stammdaten Kräfte disponiert und Einträge vorbelegt. Unter „Helfergeräte“ stehen
+der Org-QR und die Handys der Helfer-App, die sich damit angemeldet haben; das Freischalten
+beschreibt [Helfer anmelden](helfer-anmelden.md).
 
 Gepflegt werden die Stammdaten in der Verwaltung unter „Stammdaten“, und zwar nur von
 System-Admins. Führungskräfte der Organisation sehen sie zum Nachschlagen. Die Verwaltung öffnet

@@ -1,0 +1,64 @@
+<!-- Skizze „Einsatz am ELW, Handy am Hub“ (Kapitel helfer-anmelden, Hintergrund). Bild:
+     bilder/helfer-anmelden/skizze-vermittlung.png, erzeugt mit pnpm doku:bilder (LLH-2396).
+     Farben nur über die Rollen der App. -->
+<svg class="skz" xmlns="http://www.w3.org/2000/svg" width="952" height="212" viewBox="0 0 952 212" role="img" aria-label="Handy meldet sich am Hub an, der Hub vermittelt im Abgleich an das ELW, das den Einsatz führt">
+  <style>
+    .skz text { font-family: var(--lfh-schrift-text); fill: var(--lfh-text); font-size: 13.5px; }
+    .skz .aug { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--lfh-gedaempft); }
+    .skz .titel { font-family: var(--lfh-schrift-display); font-size: 20px; font-weight: 600; }
+    .skz .klein { font-size: 12px; fill: var(--lfh-gedaempft); }
+    .skz .betont { font-weight: 600; fill: var(--lfh-bedien-text); }
+    .skz .kasten { fill: var(--lfh-paneel); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .kopf { fill: var(--lfh-kopf); stroke: var(--lfh-linie-stark); stroke-width: 1; }
+    .skz .marke { fill: var(--lfh-marke); }
+    .skz .pfeil { stroke: var(--lfh-bedien); stroke-width: 1.5; fill: none; }
+    .skz .spitze { fill: var(--lfh-bedien); }
+  </style>
+  <defs>
+    <marker id="spitze-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="spitze" d="M0 0 L10 5 L0 10 Z"/>
+    </marker>
+  </defs>
+
+  <!-- Handy -->
+  <rect class="kasten" x="0.5" y="20.5" width="220" height="170"/>
+  <rect class="kopf" x="0.5" y="20.5" width="220" height="58"/>
+  <text class="aug" x="16" y="44">HELFER-APP</text>
+  <text class="titel" x="16" y="68">Handy</text>
+  <text x="16" y="104">spricht nur mit</text>
+  <text x="16" y="122">seiner Heimat</text>
+  <text class="klein" x="16" y="170">Profil bleibt auf dem Handy</text>
+
+  <!-- Handy und Hub -->
+  <text class="betont" x="285" y="92" text-anchor="middle">Ich bin dabei</text>
+  <line class="pfeil" x1="226" y1="104" x2="344" y2="104" marker-end="url(#spitze-v)"/>
+  <line class="pfeil" x1="344" y1="146" x2="226" y2="146" marker-end="url(#spitze-v)"/>
+  <text class="klein" x="285" y="166" text-anchor="middle">Zustand, Aufträge</text>
+
+  <!-- Hub -->
+  <rect class="kasten" x="350.5" y="20.5" width="220" height="170"/>
+  <rect class="kopf" x="350.5" y="20.5" width="220" height="58"/>
+  <text class="aug" x="366" y="44">HEIMAT · SPIEGEL</text>
+  <text class="titel" x="366" y="68">Hub</text>
+  <text x="366" y="104">nimmt die Anmeldung an</text>
+  <text x="366" y="122">und reicht sie weiter</text>
+  <text class="klein" x="366" y="170">Position nur im Speicher</text>
+
+  <!-- Abgleich -->
+  <text class="klein" x="650" y="92" text-anchor="middle">Anmeldung, Position</text>
+  <line class="pfeil" x1="576" y1="104" x2="724" y2="104" marker-end="url(#spitze-v)"/>
+  <text class="betont" x="650" y="130" text-anchor="middle">Abgleich</text>
+  <line class="pfeil" x1="724" y1="146" x2="576" y2="146" marker-end="url(#spitze-v)"/>
+  <text class="klein" x="650" y="166" text-anchor="middle">Bestätigung, Aufträge</text>
+  <text class="klein" x="650" y="184" text-anchor="middle">das ELW fragt alle 5 s</text>
+
+  <!-- ELW -->
+  <rect class="kasten" x="730.5" y="20.5" width="220" height="170"/>
+  <rect class="kopf" x="730.5" y="20.5" width="220" height="58"/>
+  <rect class="marke" x="746" y="36" width="8" height="8"/>
+  <text class="aug" x="762" y="44">FÜHRT DEN EINSATZ</text>
+  <text class="titel" x="746" y="68">ELW</text>
+  <text x="746" y="104">Einsatzleitung bestätigt</text>
+  <text x="746" y="122">und gibt Aufträge</text>
+  <text class="klein" x="746" y="170">Anmeldung „über … (Hub)“</text>
+</svg>
