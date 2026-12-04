@@ -15,6 +15,7 @@
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::geraet::code;
+use crate::helfer::bestaetigung::{self, Aufnahme, Bestaetigt, Bestaetigung, KraftWahl};
 use sqlx::{SqliteConnection, SqlitePool};
 use std::sync::Arc;
 use std::time::Duration;
@@ -357,7 +358,333 @@ async fn lauf(state: &AppState, zuletzt: Option<Gesichert>) -> Option<Gesichert>
             ),
         }
     }
+    if matches!(ergebnis, Gesichert::Eingerichtet { .. }) {
+        match nachzuegler(state).await {
+            Ok(0) => {}
+            Ok(anzahl) => tracing::info!(anzahl, "Review-Zugang: wartende Helfer nachbestätigt"),
+            Err(e) => tracing::warn!(fehler = %e, "Review-Zugang: Nachbestätigen fehlgeschlagen"),
+        }
+    }
     Some(ergebnis)
+}
+
+// ---------- Vorbestätigung und Beispielauftrag ----------
+
+/// Text des Beispielauftrags, deutsch mit englischem Zusatz für die Prüfer.
+pub const AUFTRAG_TEXT: &str = "Beispielauftrag für die App-Prüfung: Bitte am Sammelpunkt \
+     melden. (Sample task for app review: please report to the assembly point.)";
+
+/// Eine Helfer-Kopplung aus der Review-Einladung ([`is_review_kopplung`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
+pub struct ReviewKopplung {
+    pub einsatz_id: i64,
+    pub org_id: i64,
+    /// Ersteller der Review-Einladung; steht als `bestaetigt_von` und als Ersteller des Auftrags.
+    pub ersteller: i64,
+}
+
+/// Die EINE Bedingung der Vorbestätigung (ADR-0157): der Schalter ist gesetzt, und die Kopplung
+/// stammt aus einer nicht widerrufenen Einladung mit Marke und dem Code des Schalters am Einsatz
+/// der Kopplung. Die Marke allein reicht nie. Ein Helfergerät und eine vermittelte Kopplung
+/// haben keine Einladung.
+pub async fn is_review_kopplung(
+    conn: &mut SqliteConnection,
+    schalter: &Schalter,
+    kopplung_id: i64,
+) -> Result<Option<ReviewKopplung>, AppError> {
+    let Some(hash) = schalter.code_hash() else {
+        return Ok(None);
+    };
+    Ok(sqlx::query_as(
+        "SELECT gk.einsatz_id, e.org_id, h.erstellt_von AS ersteller \
+         FROM geraet_kopplung gk \
+         JOIN helfer_einladung h ON h.id = gk.einladung_id AND h.einsatz_id = gk.einsatz_id \
+         JOIN einsatz e ON e.id = gk.einsatz_id \
+         WHERE gk.id = ? AND gk.ansicht = 'helfer' \
+           AND h.review_zugang = 1 AND h.widerrufen_at IS NULL AND h.code_hash = ?",
+    )
+    .bind(kopplung_id)
+    .bind(hash)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Bestätigt eine wartende Kopplung der Review-Einladung wie „Aufnehmen“ der Leitung: Ziel wie
+/// gewählt, Kraft aus dem Profil, Ortungsgerät genau dann, wenn die Kraft „Mich orten lassen“
+/// gewählt hat (der jüngste Prüfer übernimmt die Rolle). `true` nur, wenn dieser Aufruf sie
+/// bestätigt hat; hat die Leitung schon bestätigt oder abgelehnt, bleibt alles, wie es ist.
+pub async fn bestaetige(state: &AppState, kopplung_id: i64) -> Result<bool, AppError> {
+    let schalter = &state.review_zugang;
+    let vorab = {
+        let mut conn = state.pool.acquire().await?;
+        is_review_kopplung(&mut conn, schalter, kopplung_id).await?
+    };
+    let Some(vorab) = vorab else {
+        return Ok(false);
+    };
+    let katalog: Vec<String> =
+        crate::personal::qualifikation_repo::liste(&state.pool, vorab.org_id)
+            .await?
+            .into_iter()
+            .map(|q| q.label)
+            .collect();
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        // In der Transaktion erneut: Schalter, Marke und Zustand können sich geändert haben.
+        let Some(rk) = is_review_kopplung(conn, schalter, kopplung_id).await? else {
+            return Ok(None);
+        };
+        let stand = bestaetigung::stand(conn, rk.einsatz_id, kopplung_id).await?;
+        if !stand.ist_unbestaetigt() {
+            return Ok(None);
+        }
+        let ziel = stand.ziel();
+        let ortungsgeraet = stand.ortung_gewuenscht && ziel.is_some();
+        let eingabe = Bestaetigung {
+            ziel,
+            // Je Versuch neu: `write_retry!` kann den Block wiederholen.
+            kraft: KraftWahl::Aufnahme(Aufnahme {
+                staerke_position: None,
+                funktion: None,
+                katalog: katalog.clone(),
+            }),
+            org_id: rk.org_id,
+            ortungsgeraet,
+            ersetzen: true,
+            von: rk.ersteller,
+        };
+        match bestaetigung::bestaetigen(conn, &stand, eingabe).await? {
+            Bestaetigt::Ja {
+                ziel_name,
+                ersetzt,
+                alte_person,
+                kraft,
+                ..
+            } => {
+                let mut text = format!(
+                    "Helfer „{}“ automatisch bestätigt und aufgenommen (Review-Zugang).",
+                    stand.anzeigename
+                );
+                text.push_str(&bestaetigung::ortungsgeraet_satz(
+                    ziel_name.as_deref(),
+                    ortungsgeraet,
+                    ersetzt.as_deref(),
+                ));
+                let startwert =
+                    crate::einsatz::einstellungen::etb_startwert(&mut *conn, rk.einsatz_id).await?;
+                let etb_id =
+                    crate::etb::system_audit_tx(conn, rk.einsatz_id, rk.ersteller, startwert, &text)
+                        .await?;
+                Ok(Some((rk.einsatz_id, etb_id, alte_person, kraft)))
+            }
+            // Mit `ersetzen` und nur gewünschter Ortung nicht erreichbar; nichts geschrieben.
+            Bestaetigt::Belegt { .. } | Bestaetigt::OrtungNichtGewuenscht => Err(
+                AppError::Internal("Review-Zugang: Bestätigung unerwartet abgewiesen".into()),
+            ),
+        }
+    })?;
+    let Some((einsatz_id, etb_id, alte_person, kraft)) = ergebnis else {
+        return Ok(false);
+    };
+    // Dieselben Live-Meldungen wie die Route der Leitung (`routes::helfer::bestaetigen`).
+    state.live.publiziere(einsatz_id, etb_id);
+    state.live.publiziere_helfer(einsatz_id, kopplung_id);
+    if let Some(pid) = alte_person {
+        crate::ortung::publiziere(state, einsatz_id, crate::ortung::Ortungsziel::Person(pid));
+    }
+    if let Some(k) = kraft {
+        crate::routes::einsatz_personal::sse_personal(state, einsatz_id, k.ep_id);
+        if let Some(eid) = k.einheit_id {
+            crate::routes::einsatz_einheit::sse_einheit(state, einsatz_id, eid);
+        }
+        if let Some(fid) = k.fahrzeug_id {
+            crate::routes::einsatz_fahrzeug::sse_fahrzeug(state, einsatz_id, fid);
+        }
+    }
+    tracing::info!(kopplung_id, einsatz_id, "Review-Zugang: Helfer bestätigt");
+    Ok(true)
+}
+
+/// Legt den Beispielauftrag an die Person der Kopplung an und stellt ihn zu. An die Einheit
+/// ginge er an jeden, der gerade über den Review-Zugang angemeldet ist. `None`, wenn die Kopplung
+/// nicht mehr aktiv ist, keine Person hat, der Einsatz nicht mehr aktiv ist oder die Person ihn
+/// schon bekommen hat.
+pub async fn beispielauftrag(state: &AppState, kopplung_id: i64) -> Result<Option<i64>, AppError> {
+    let schalter = &state.review_zugang;
+    let vorab = {
+        let mut conn = state.pool.acquire().await?;
+        is_review_kopplung(&mut conn, schalter, kopplung_id).await?
+    };
+    let Some(vorab) = vorab else {
+        return Ok(None);
+    };
+    let einst =
+        crate::einsatz::einstellungen::laden_oder_default(&state.pool, vorab.einsatz_id).await?;
+    let jetzt = crate::zeit::jetzt();
+    let angelegt = crate::write_retry!(&state.pool, |conn| {
+        let Some(rk) = is_review_kopplung(conn, schalter, kopplung_id).await? else {
+            return Ok(None);
+        };
+        let person: Option<Option<i64>> = sqlx::query_scalar(
+            "SELECT gk.person_id FROM geraet_kopplung gk \
+             JOIN einsatz e ON e.id = gk.einsatz_id \
+             WHERE gk.id = ? AND gk.helfer_zustand = 'aktiv' AND gk.widerrufen_at IS NULL \
+               AND gk.laeuft_ab_at > datetime('now') \
+               AND e.status = 'aktiv' AND e.geloescht_at IS NULL AND e.spiegel = 0",
+        )
+        .bind(kopplung_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let Some(person_id) = person.flatten() else {
+            return Ok(None);
+        };
+        let schon: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM auftrag a \
+                            JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+                            WHERE a.einsatz_id = ? AND ae.person_id = ? AND a.auftrag_text = ?)",
+        )
+        .bind(rk.einsatz_id)
+        .bind(person_id)
+        .bind(AUFTRAG_TEXT)
+        .fetch_one(&mut *conn)
+        .await?;
+        if schon {
+            return Ok(None);
+        }
+        let daten = crate::auftrag::repo::AuftragDaten {
+            auftrag_text: AUFTRAG_TEXT,
+            absicht: None,
+            lage: None,
+            ort: None,
+            ort_punkt: None,
+            zeit: None,
+            mittel: None,
+            verbindung: None,
+            sicherheit: None,
+            weg: None,
+            prioritaet: crate::auftrag::PRIO_NORMAL,
+            richtung: crate::kommunikation::Richtung::Intern.as_str(),
+            frist_at: None,
+            erteilt_at: &jetzt,
+            empfaenger: vec![crate::auftrag::repo::EmpfaengerEingabe {
+                empfaenger_typ: crate::auftrag::EMPF_PERSON.to_string(),
+                abschnitt_id: None,
+                einheit_id: None,
+                person_id: Some(person_id),
+                fahrzeug_id: None,
+                funktion_text: None,
+                funktion: None,
+                extern_kategorie: None,
+                extern_bezeichnung: None,
+            }],
+        };
+        let id = crate::auftrag::repo::anlegen_tx(
+            conn,
+            rk.einsatz_id,
+            rk.ersteller,
+            einst.auftrag_startwert(),
+            einst.etb_startwert(),
+            true,
+            &daten,
+        )
+        .await?;
+        Ok(Some((id, rk)))
+    })?;
+    let Some((auftrag_id, rk)) = angelegt else {
+        return Ok(None);
+    };
+    // Wie nach jedem erteilten Auftrag: ETB live, Benachrichtigung, Zustellung an die Helfer-App.
+    crate::auftrag::nach_erteilung(state, rk.einsatz_id, auftrag_id, rk.ersteller, &jetzt).await?;
+    Ok(Some(auftrag_id))
+}
+
+/// Vom Einlösen gerufen (`routes::helfer::einloesen`), nach dessen Commit. Mit Schalter und an
+/// einer Kopplung der Review-Einladung startet eine Aufgabe im Hintergrund: warten, bestätigen,
+/// warten, Beispielauftrag. Die Antwort auf das Einlösen bleibt `unbestaetigt`. Fehler sind nur
+/// eine Warnzeile; geht die Aufgabe mit einem Neustart verloren, bestätigt [`nachzuegler`].
+pub fn nach_einloesen(state: &AppState, kopplung_id: i64) {
+    let Some((bestaetigen_nach, _)) = state.review_zugang.fristen() else {
+        return;
+    };
+    let state = state.clone();
+    tokio::spawn(async move {
+        let review = async {
+            let mut conn = state.pool.acquire().await?;
+            is_review_kopplung(&mut conn, &state.review_zugang, kopplung_id).await
+        }
+        .await;
+        match review {
+            Ok(Some(_)) => {}
+            Ok(None) => return,
+            Err(e) => {
+                tracing::warn!(kopplung_id, fehler = %e, "Review-Zugang: Prüfung fehlgeschlagen");
+                return;
+            }
+        }
+        tokio::time::sleep(bestaetigen_nach).await;
+        bestaetige_und_beauftrage(&state, kopplung_id).await;
+    });
+}
+
+/// Bestätigt und schickt, wenn dieser Aufruf bestätigt hat, nach der zweiten Frist den
+/// Beispielauftrag: je Kopplung höchstens einer.
+async fn bestaetige_und_beauftrage(state: &AppState, kopplung_id: i64) {
+    match bestaetige(state, kopplung_id).await {
+        Ok(true) => {}
+        Ok(false) => return,
+        Err(e) => {
+            tracing::warn!(kopplung_id, fehler = %e, "Review-Zugang: Bestätigung fehlgeschlagen");
+            return;
+        }
+    }
+    let Some((_, auftrag_nach)) = state.review_zugang.fristen() else {
+        return;
+    };
+    tokio::time::sleep(auftrag_nach).await;
+    if let Err(e) = beispielauftrag(state, kopplung_id).await {
+        tracing::warn!(kopplung_id, fehler = %e, "Review-Zugang: Beispielauftrag fehlgeschlagen");
+    }
+}
+
+/// Schritt 5 von „Einrichten und Halten“: Kopplungen der Review-Einladung, die länger als die
+/// Frist der Vorbestätigung `unbestaetigt` sind (ein Neustart zwischen Anmeldung und
+/// Bestätigung), werden bestätigt; der Beispielauftrag folgt wie sonst. Liefert, wie viele.
+pub async fn nachzuegler(state: &AppState) -> Result<u64, AppError> {
+    let schalter = &state.review_zugang;
+    let (Some(hash), Some((bestaetigen_nach, _))) = (schalter.code_hash(), schalter.fristen())
+    else {
+        return Ok(0);
+    };
+    let wartende: Vec<i64> = sqlx::query_scalar(
+        "SELECT gk.id FROM geraet_kopplung gk \
+         JOIN helfer_einladung h ON h.id = gk.einladung_id AND h.einsatz_id = gk.einsatz_id \
+         WHERE h.review_zugang = 1 AND h.widerrufen_at IS NULL AND h.code_hash = ? \
+           AND gk.ansicht = 'helfer' AND gk.helfer_zustand = 'unbestaetigt' \
+           AND gk.widerrufen_at IS NULL AND gk.laeuft_ab_at > datetime('now') \
+           AND gk.erstellt_at <= datetime('now', ?) \
+         ORDER BY gk.id",
+    )
+    .bind(hash)
+    .bind(format!("-{} seconds", bestaetigen_nach.as_secs()))
+    .fetch_all(&state.pool)
+    .await?;
+    let mut bestaetigt = 0;
+    for kopplung_id in wartende {
+        let state = state.clone();
+        // Dieselbe Folge wie nach dem Einlösen, ohne die erste Frist.
+        if bestaetige(&state, kopplung_id).await? {
+            bestaetigt += 1;
+            tokio::spawn(async move {
+                let Some((_, auftrag_nach)) = state.review_zugang.fristen() else {
+                    return;
+                };
+                tokio::time::sleep(auftrag_nach).await;
+                if let Err(e) = beispielauftrag(&state, kopplung_id).await {
+                    tracing::warn!(kopplung_id, fehler = %e, "Review-Zugang: Beispielauftrag fehlgeschlagen");
+                }
+            });
+        }
+    }
+    Ok(bestaetigt)
 }
 
 #[cfg(test)]

@@ -519,6 +519,9 @@ pub async fn einloesen(
     }
     tracing::info!(kopplung_id = neu.kopplung_id, peer_ip = ?peer_ip, "Helfer angemeldet");
     state.live.publiziere_helfer(einsatz_id, neu.kopplung_id);
+    // Review-Zugang (ADR-0157): nur mit Startschalter und nur an der Review-Einladung bestätigt
+    // der Server gleich selbst; die Antwort hier bleibt `unbestaetigt`.
+    crate::helfer::review_zugang::nach_einloesen(&state, neu.kopplung_id);
     crate::auth::audit::schreibe(
         &state.pool,
         crate::auth::audit::AuditEintrag {

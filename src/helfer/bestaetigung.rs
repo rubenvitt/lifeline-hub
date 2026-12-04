@@ -590,7 +590,7 @@ pub async fn bestaetigen(
 }
 
 /// Satz zum Ortungsgerät am Ende eines ETB-Texts (leer ohne Ortungsrolle).
-fn ortungsgeraet_satz(
+pub(super) fn ortungsgeraet_satz(
     ziel_name: Option<&str>,
     ortungsgeraet: bool,
     ersetzt: Option<&str>,

@@ -5,11 +5,14 @@
 //! Marke allein eine gewöhnliche Anmeldung bestätigt.
 
 use axum::http::StatusCode;
+use lifeline_hub::app::AppState;
 use lifeline_hub::geraet::code;
 use lifeline_hub::helfer::einladung;
 use lifeline_hub::helfer::review_zugang::{self, Gesichert, Schalter};
+use lifeline_hub::live::LiveHub;
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
+use std::time::Duration;
 
 use crate::common;
 use common::{anfrage_json, einsatz_anlegen, login_cookie, setup_mit_pool};
@@ -257,5 +260,460 @@ async fn zaehler_folgt_den_offenen_kopplungen() {
     assert!(einladung::einladung_pruefen(&pool, CODE).await.is_ok());
 }
 
-#[allow(dead_code)]
-fn _unbenutzt(_: Value) {}
+// ---------- Vorbestätigung und Beispielauftrag ----------
+
+struct Antwort {
+    status: StatusCode,
+    cookie: Option<String>,
+    body: Value,
+}
+
+/// Anfrage ohne Personensitzung, optional mit dem Cookie einer Helfer-Kopplung.
+async fn oeffentlich(
+    app: &axum::Router,
+    methode: &str,
+    uri: &str,
+    cookie: Option<&str>,
+    body: Option<Value>,
+) -> Antwort {
+    use axum::body::{to_bytes, Body};
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+    let mut req = Request::builder().method(methode).uri(uri);
+    if let Some(c) = cookie {
+        req = req.header(header::COOKIE, c);
+    }
+    let body = match body {
+        Some(b) => {
+            req = req.header(header::CONTENT_TYPE, "application/json");
+            Body::from(b.to_string())
+        }
+        None => Body::empty(),
+    };
+    let resp = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+    let status = resp.status();
+    let cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string());
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    Antwort {
+        status,
+        cookie,
+        body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    }
+}
+
+/// Ein Server mit Review-Zugang: App, Pool, der `AppState` der App und der eingerichtete Einsatz
+/// mit seiner Einheit „Review-Team“.
+struct Review {
+    app: axum::Router,
+    pool: SqlitePool,
+    state: AppState,
+    admin: String,
+    einsatz: i64,
+    einheit: i64,
+}
+
+/// Baut den Server mit dem Schalter `schalter` (Fristen wie übergeben) und richtet ein, wenn er
+/// an ist.
+async fn review_mit(schalter: Schalter) -> Review {
+    let pool = lifeline_hub::db::test_pool().await;
+    common::start_admin(&pool).await;
+    common::pool_merken(&pool);
+    let mut state = common::test_state(&pool, &LiveHub::new());
+    state.review_zugang = schalter;
+    let app = lifeline_hub::app::build_router(state.clone());
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (einsatz, einheit) = if state.review_zugang.is_an() {
+        let (einsatz, _) = eingerichtet(&pool, &state.review_zugang).await;
+        let einheit: i64 =
+            sqlx::query_scalar("SELECT id FROM einsatz_einheit WHERE einsatz_id = ?")
+                .bind(einsatz)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        (einsatz, einheit)
+    } else {
+        (0, 0)
+    };
+    Review {
+        app,
+        pool,
+        state,
+        admin,
+        einsatz,
+        einheit,
+    }
+}
+
+/// Review-Zugang ohne Wartezeiten: Bestätigung und Auftrag kommen sofort nach dem Einlösen.
+async fn review() -> Review {
+    review_mit(an().mit_fristen(Duration::ZERO, Duration::ZERO)).await
+}
+
+/// Review-Zugang, dessen Hintergrundaufgabe im Test nie fällig wird: der Test ruft die Schritte
+/// selbst.
+async fn review_von_hand() -> Review {
+    review_mit(an().mit_fristen(Duration::from_secs(3600), Duration::ZERO)).await
+}
+
+/// Löst `code` mit dem Ziel `einheit` ein. Liefert `(kopplung_id, cookie, antwort)`.
+async fn einloesen(
+    r: &Review,
+    code: &str,
+    einheit: i64,
+    name: &str,
+    track: bool,
+) -> (i64, String, Value) {
+    let a = oeffentlich(
+        &r.app,
+        "POST",
+        "/api/devices/helpers/redeem",
+        None,
+        Some(json!({
+            "code": code,
+            "display_name": name,
+            "target": {"kind": "unit", "id": einheit},
+            "track": track,
+            "track_person": false,
+        })),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::CREATED, "{}", a.body);
+    let gid: i64 = sqlx::query_scalar(
+        "SELECT id FROM geraet_kopplung WHERE ansicht = 'helfer' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&r.pool)
+    .await
+    .unwrap();
+    (gid, a.cookie.unwrap(), a.body)
+}
+
+async fn zustand(pool: &SqlitePool, gid: i64) -> String {
+    sqlx::query_scalar("SELECT helfer_zustand FROM geraet_kopplung WHERE id = ?")
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Wartet bis zu 5 Sekunden, bis die Kopplung `aktiv` ist.
+async fn bis_aktiv(pool: &SqlitePool, gid: i64) {
+    for _ in 0..250 {
+        if zustand(pool, gid).await == "aktiv" {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("Kopplung {gid} wurde nicht bestätigt");
+}
+
+/// Die Texte der Beispielaufträge an die Person der Kopplung.
+async fn auftraege_an(pool: &SqlitePool, gid: i64) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM auftrag a JOIN auftrag_empfaenger ae ON ae.auftrag_id = a.id \
+         JOIN geraet_kopplung gk ON gk.id = ? \
+         WHERE a.einsatz_id = gk.einsatz_id AND ae.empfaenger_typ = 'person' \
+           AND ae.person_id = gk.person_id AND a.auftrag_text = ?",
+    )
+    .bind(gid)
+    .bind(review_zugang::AUFTRAG_TEXT)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// Wartet bis zu 5 Sekunden auf den Beispielauftrag der Kopplung.
+async fn bis_auftrag(pool: &SqlitePool, gid: i64) {
+    for _ in 0..250 {
+        if auftraege_an(pool, gid).await == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("Kopplung {gid} bekam keinen Beispielauftrag");
+}
+
+async fn meine_auftraege(r: &Review, cookie: &str) -> Vec<String> {
+    let a = oeffentlich(&r.app, "GET", "/api/devices/me/tasks", Some(cookie), None).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.body);
+    a.body["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["text"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn einloesen_antwortet_unbestaetigt_und_wird_dann_aktiv_mit_kraft_etb_und_auftrag() {
+    let r = review().await;
+    let (gid, cookie, antwort) = einloesen(&r, "rev1-ew23", r.einheit, "Prüfer A", false).await;
+    assert_eq!(antwort["state"], "unbestaetigt", "{antwort}");
+
+    bis_aktiv(&r.pool, gid).await;
+    let (person, bestaetigt_von, ortungsgeraet): (Option<i64>, Option<i64>, bool) = sqlx::query_as(
+        "SELECT person_id, bestaetigt_von, ortungsgeraet <> 0 FROM geraet_kopplung WHERE id = ?",
+    )
+    .bind(gid)
+    .fetch_one(&r.pool)
+    .await
+    .unwrap();
+    let person = person.expect("als Kraft aufgenommen");
+    assert!(bestaetigt_von.is_some());
+    assert!(!ortungsgeraet, "ohne „Mich orten lassen“ kein Ortungsgerät");
+    let in_einheit: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM einsatz_personal WHERE id = ? AND einsatz_id = ? AND einheit_id = ?",
+    )
+    .bind(person)
+    .bind(r.einsatz)
+    .bind(r.einheit)
+    .fetch_one(&r.pool)
+    .await
+    .unwrap();
+    assert_eq!(in_einheit, 1, "die Kraft steht an der Einheit Review-Team");
+
+    let etb = common::system_etb_inhalte(&r.app, &r.admin, r.einsatz).await;
+    assert!(
+        etb.iter().any(|t| t
+            == "Helfer „Prüfer A“ automatisch bestätigt und aufgenommen (Review-Zugang)."),
+        "{etb:?}"
+    );
+
+    bis_auftrag(&r.pool, gid).await;
+    assert_eq!(
+        meine_auftraege(&r, &cookie).await,
+        vec![review_zugang::AUFTRAG_TEXT.to_string()]
+    );
+    assert_eq!(
+        review_zugang::AUFTRAG_TEXT,
+        "Beispielauftrag für die App-Prüfung: Bitte am Sammelpunkt melden. (Sample task for app \
+         review: please report to the assembly point.)"
+    );
+}
+
+#[tokio::test]
+async fn zweiter_helfer_sieht_den_auftrag_des_ersten_nicht() {
+    let r = review().await;
+    let (a, cookie_a, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    bis_auftrag(&r.pool, a).await;
+    let (b, cookie_b, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", false).await;
+    bis_auftrag(&r.pool, b).await;
+    assert_eq!(meine_auftraege(&r, &cookie_a).await.len(), 1);
+    assert_eq!(meine_auftraege(&r, &cookie_b).await.len(), 1);
+    assert_eq!(zahl(&r.pool, "SELECT COUNT(*) FROM auftrag").await, 2);
+}
+
+#[tokio::test]
+async fn mit_ortungswunsch_wird_der_helfer_ortungsgeraet_und_ersetzt_den_vorigen() {
+    let r = review().await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "PUT",
+        "/api/org-settings",
+        &r.admin,
+        Some(&json!({"ortung_im_einsatz": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (a, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", true).await;
+    bis_aktiv(&r.pool, a).await;
+    let ortet = |gid: i64| {
+        let pool = r.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, bool>(
+                "SELECT ortungsgeraet <> 0 FROM geraet_kopplung WHERE id = ?",
+            )
+            .bind(gid)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert!(ortet(a).await);
+    let (b, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", true).await;
+    bis_aktiv(&r.pool, b).await;
+    assert!(ortet(b).await, "der jüngste Prüfer übernimmt die Ortungsrolle");
+    assert!(!ortet(a).await);
+}
+
+/// Legt an einem gewöhnlichen Einsatz mit Einheit eine gewöhnliche Einladung an. Liefert
+/// `(einsatz, einheit, code, einladung_id)`.
+async fn gewoehnliche_einladung(r: &Review) -> (i64, i64, String, i64) {
+    let einsatz = einsatz_anlegen(&r.app, &r.admin).await;
+    let einheit = common::einheit_bilden(&r.app, &r.admin, einsatz, "San-Trupp 2").await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/helpers/invitations"),
+        &r.admin,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    (
+        einsatz,
+        einheit,
+        v["code"].as_str().unwrap().to_string(),
+        v["id"].as_i64().unwrap(),
+    )
+}
+
+/// Gegenprobe 1: der Schalter bestätigt nur die Review-Einladung.
+#[tokio::test]
+async fn gewoehnliche_einladung_bleibt_unbestaetigt_trotz_schalter() {
+    let r = review().await;
+    let (_einsatz, einheit, code, _) = gewoehnliche_einladung(&r).await;
+    let (gid, _, antwort) = einloesen(&r, &code, einheit, "Max M.", false).await;
+    assert_eq!(antwort["state"], "unbestaetigt");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+    assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap());
+    assert_eq!(review_zugang::nachzuegler(&r.state).await.unwrap(), 0);
+    assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+}
+
+/// Gegenprobe 2: die Marke allein reicht nie, weder ohne Schalter noch mit einem anderen Code.
+#[tokio::test]
+async fn marke_allein_bestaetigt_nicht() {
+    for schalter in [
+        aus(),
+        Schalter::aus_code(Some("ANDERER1"))
+            .unwrap()
+            .mit_fristen(Duration::ZERO, Duration::ZERO),
+    ] {
+        let r = review_mit(schalter).await;
+        let (_einsatz, einheit, code, einladung_id) = gewoehnliche_einladung(&r).await;
+        sqlx::query("UPDATE helfer_einladung SET review_zugang = 1 WHERE id = ?")
+            .bind(einladung_id)
+            .execute(&r.pool)
+            .await
+            .unwrap();
+        let (gid, _, _) = einloesen(&r, &code, einheit, "Max M.", false).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+        assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap());
+        assert_eq!(review_zugang::nachzuegler(&r.state).await.unwrap(), 0);
+        assert_eq!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap(), None);
+        assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+    }
+}
+
+/// Review Focus 2: bestätigt oder lehnt die Leitung zuerst, schreibt der Automat nichts.
+#[tokio::test]
+async fn leitung_war_schneller() {
+    let r = review_von_hand().await;
+    let (bestaetigt, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!("/api/incidents/{}/helpers/{bestaetigt}/confirm", r.einsatz),
+        &r.admin,
+        Some(&json!({
+            "is_tracker": false,
+            "expected_target": {"kind": "unit", "id": r.einheit},
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let etb_vorher = common::system_etb_anzahl(&r.app, &r.admin, r.einsatz).await;
+    assert!(!review_zugang::bestaetige(&r.state, bestaetigt).await.unwrap());
+    assert_eq!(
+        common::system_etb_anzahl(&r.app, &r.admin, r.einsatz).await,
+        etb_vorher,
+        "kein zweiter ETB-Eintrag"
+    );
+
+    let (abgelehnt, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", false).await;
+    let (s, v) = anfrage_json(
+        &r.app,
+        "POST",
+        &format!("/api/incidents/{}/helpers/{abgelehnt}/reject", r.einsatz),
+        &r.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!review_zugang::bestaetige(&r.state, abgelehnt).await.unwrap());
+    assert_eq!(zustand(&r.pool, abgelehnt).await, "abgelehnt");
+    assert_eq!(review_zugang::beispielauftrag(&r.state, abgelehnt).await.unwrap(), None);
+    assert_eq!(zahl(&r.pool, "SELECT COUNT(*) FROM auftrag").await, 0);
+}
+
+/// Review Focus 4: kein Beispielauftrag nach dem Abmelden oder dem Ende des Einsatzes.
+#[tokio::test]
+async fn kein_auftrag_nach_abmelden_oder_einsatzende() {
+    let r = review_von_hand().await;
+    let (weg, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    assert!(review_zugang::bestaetige(&r.state, weg).await.unwrap());
+    sqlx::query("UPDATE geraet_kopplung SET widerrufen_at = datetime('now') WHERE id = ?")
+        .bind(weg)
+        .execute(&r.pool)
+        .await
+        .unwrap();
+    assert_eq!(review_zugang::beispielauftrag(&r.state, weg).await.unwrap(), None);
+
+    let (da, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer B", false).await;
+    assert!(review_zugang::bestaetige(&r.state, da).await.unwrap());
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(r.einsatz)
+        .execute(&r.pool)
+        .await
+        .unwrap();
+    assert_eq!(review_zugang::beispielauftrag(&r.state, da).await.unwrap(), None);
+    assert_eq!(zahl(&r.pool, "SELECT COUNT(*) FROM auftrag").await, 0);
+}
+
+#[tokio::test]
+async fn beispielauftrag_kommt_je_kopplung_hoechstens_einmal() {
+    let r = review_von_hand().await;
+    let (gid, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    assert!(review_zugang::bestaetige(&r.state, gid).await.unwrap());
+    assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap(), "nur einmal bestätigt");
+    assert!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap().is_some());
+    assert_eq!(review_zugang::beispielauftrag(&r.state, gid).await.unwrap(), None);
+    assert_eq!(auftraege_an(&r.pool, gid).await, 1);
+}
+
+#[tokio::test]
+async fn nachzuegler_bestaetigt_wartende_nach_einem_neustart() {
+    let r = review_von_hand().await;
+    let (gid, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    // Frisch angemeldet: die Frist der Vorbestätigung (hier eine Stunde) ist nicht um.
+    assert_eq!(review_zugang::nachzuegler(&r.state).await.unwrap(), 0);
+    assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+    // Nach einem Neustart läuft der Server mit den echten Fristen; die Anmeldung ist älter.
+    sqlx::query("UPDATE geraet_kopplung SET erstellt_at = datetime('now', '-10 seconds') WHERE id = ?")
+        .bind(gid)
+        .execute(&r.pool)
+        .await
+        .unwrap();
+    let mut neu = r.state.clone();
+    neu.review_zugang = an().mit_fristen(Duration::from_secs(2), Duration::ZERO);
+    assert_eq!(review_zugang::nachzuegler(&neu).await.unwrap(), 1);
+    assert_eq!(zustand(&r.pool, gid).await, "aktiv");
+    bis_auftrag(&r.pool, gid).await;
+}
+
+#[tokio::test]
+async fn kopplung_ohne_einladung_wird_nie_bestaetigt() {
+    let r = review_von_hand().await;
+    let (gid, _, _) = einloesen(&r, CODE, r.einheit, "Prüfer A", false).await;
+    // Wie ein Helfergerät oder eine vermittelte Kopplung: am Review-Einsatz, ohne Einladung.
+    sqlx::query("UPDATE geraet_kopplung SET einladung_id = NULL WHERE id = ?")
+        .bind(gid)
+        .execute(&r.pool)
+        .await
+        .unwrap();
+    let mut conn = r.pool.acquire().await.unwrap();
+    assert_eq!(
+        review_zugang::is_review_kopplung(&mut conn, &r.state.review_zugang, gid)
+            .await
+            .unwrap(),
+        None
+    );
+    drop(conn);
+    assert!(!review_zugang::bestaetige(&r.state, gid).await.unwrap());
+    assert_eq!(zustand(&r.pool, gid).await, "unbestaetigt");
+}
