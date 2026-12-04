@@ -155,6 +155,10 @@ Für Einsatzleitung und Führungspersonal:
    geändert und der Posten nicht aufgeteilt wurde.
 2. In der Spalte „Bemerkung“ „Bemerkung hinzufügen“ wählen und den Text eintragen.
 
+Den Status eines Postens an einer Einheit oder in der Beladung ihrer Fahrzeuge setzt auch der
+Seitenblick der Kräfteübersicht; dort steht am Hinweis „Desinfektion nötig“ der Knopf
+„Desinfektion erfassen“ (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+
 ### Angaben eines Ad-hoc-Postens korrigieren
 
 Für Einsatzleitung und Führungspersonal, etwa bei einem Tippfehler in der Bezeichnung:

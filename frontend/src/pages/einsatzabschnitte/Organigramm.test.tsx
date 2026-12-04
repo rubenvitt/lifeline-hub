@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { renderMitProviders } from '../../test/utils';
 import { ladeFuehrungsstelle, ladeMitglieder, ladeModulFreigaben } from '../../api/einsaetze';
 import { freigabenFixture } from '../../test/fixtures';
+import { waehleMenueEintrag } from '../../test/menue';
+import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { legeLageberichtAn } from '../../api/lageberichte';
 import { ApiError } from '../../api/client';
 import type {
@@ -714,6 +716,83 @@ describe('Organigramm — Sammelzeile der fehlenden Leitung (LLH-1742)', () => {
       .closest('[data-lfh="org-knoten"]') as HTMLElement;
     expect(deich.querySelector('[data-lfh="org-lagezustand"]')).toHaveTextContent('kritisch');
     expect(screen.queryByRole('button', { name: /anzeigen/ })).toBeNull();
+  });
+});
+
+describe('Organigramm — Ausweg der fehlenden Leitung (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+  beforeEach(() => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ stab: { sichtbar: false } }),
+    );
+    vi.mocked(ladeMitglieder).mockReset().mockResolvedValue([]);
+    navigiere.mockReset();
+  });
+
+  const werkzeuge = (c: HTMLElement) =>
+    within(c.querySelector('[data-lfh="org-werkzeuge"]') as HTMLElement);
+
+  it('ein Abschnitt ohne Leitung: ein Sprung in sein offenes Leiterfeld', () => {
+    const { container } = renderMitProviders(
+      <Organigramm einsatz={EINSATZ} abschnitte={ABSCHNITTE} einheiten={daten(EINHEITEN)} />,
+    );
+    expect(
+      werkzeuge(container).getByRole('link', {
+        name: 'Abschnittsleiter eintragen für Abschnitt UA Deich',
+      }),
+    ).toHaveAttribute('href', '/einsaetze/1/einsatzabschnitte?abschnitt=2&leiter=1');
+  });
+
+  it('mehrere: ein Menü mit den Abschnitten, jeder führt in sein Leiterfeld', async () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={[...ABSCHNITTE, abschnitt(3, { name: 'EA West' })]}
+        einheiten={daten(EINHEITEN)}
+      />,
+    );
+    expect(werkzeuge(container).queryByRole('link')).toBeNull();
+    await waehleMenueEintrag(
+      werkzeuge(container).getByRole('button', {
+        name: 'Abschnittsleiter eintragen: 2 Abschnitte ohne Leitung',
+      }),
+      'EA West',
+    );
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einsatzabschnitte?abschnitt=3&leiter=1');
+  });
+
+  it('überall besetzt: kein Ausweg', () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={[abschnitt(1, { name: 'EA Nord', leiter_name: 'Anna Leiter' })]}
+        einheiten={daten([])}
+      />,
+    );
+    expect(werkzeuge(container).queryByText(/Abschnittsleiter eintragen/)).toBeNull();
+  });
+
+  it('ohne Schreibrecht gesperrt, der Kurzgrund steht daneben (M16)', () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={{ ...EINSATZ, meine_rolle: 'beobachter' } as EinsatzAnzeige}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten(EINHEITEN)}
+      />,
+    );
+    const knopf = werkzeuge(container).getByRole('button', { name: /Abschnittsleiter eintragen/ });
+    expect(knopf).toBeDisabled();
+    expect(knopf).toHaveAccessibleDescription(NUR_LEITUNG_FUEHRUNG);
+    expect(werkzeuge(container).getByText(NUR_LEITUNG_FUEHRUNG)).toBeInTheDocument();
+    expect(werkzeuge(container).queryByRole('link')).toBeNull();
+  });
+
+  it('steht in der Werkzeugzeile und wird nicht gedruckt', () => {
+    const { container } = renderMitProviders(
+      <Organigramm einsatz={EINSATZ} abschnitte={ABSCHNITTE} einheiten={daten(EINHEITEN)} />,
+    );
+    const sprung = screen.getByRole('link', { name: /Abschnittsleiter eintragen/ });
+    expect(sprung.closest('.organigramm-no-print')).not.toBeNull();
+    expect(container.querySelector('[data-lfh="org-ohne-leitung"]')!.contains(sprung)).toBe(false);
   });
 });
 

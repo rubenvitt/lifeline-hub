@@ -7,6 +7,7 @@ import { baueFunkplan, type FunkplanZeile } from '../../fernmeldewesen/funkplan'
 import type { EinsatzleiterDarstellung } from '../../einsatz/einsatzleiter';
 import { abschnittStaerken } from './abschnittStaerke';
 import {
+  abschnitteOhneLeitung,
   buildFuehrungsorganisation,
   countOhneLeitung,
   ohneLeitungText,
@@ -253,6 +254,26 @@ describe('countOhneLeitung und ohneLeitungText (LLH-1742)', () => {
     const z = countOhneLeitung(org);
     expect(z).toEqual({ abschnitte: 2, einheiten: 3 });
     expect(ohneLeitungText(z)).toBe('2 Abschnitte ohne Leitung · 3 Einheiten ohne Führer');
+  });
+
+  it('nennt die Abschnitte ohne Leitung in der Folge des Baums, Unterabschnitte mit (LLH-2431)', () => {
+    const org = buildFuehrungsorganisation(
+      [
+        abschnitt(1, { name: 'Nord' }),
+        abschnitt(2, { name: 'Deich', ueber_abschnitt_id: 1 }),
+        abschnitt(3, { name: 'Süd', leiter_name: 'Vitt' }),
+        abschnitt(4, { name: 'West' }),
+      ],
+      [einheit(10, { abschnitt_id: 3 })],
+    );
+    const liste = abschnitteOhneLeitung(org);
+    expect(liste).toEqual([
+      { id: 1, name: 'Nord' },
+      { id: 2, name: 'Deich' },
+      { id: 4, name: 'West' },
+    ]);
+    // Dieselbe Menge wie die Zahl der Sammelzeile.
+    expect(liste).toHaveLength(countOhneLeitung(org).abschnitte);
   });
 
   it('schreibt Einzahl und lässt einen Teil mit 0 weg', () => {
