@@ -39,7 +39,7 @@ export const MARKENZELLE_BILDMARKE_HOEHE = 22;
  * Breite der Rail und damit der Markenzelle links oben — beide fluchten im Entwurf. Die
  * 90 px sind ein BODEN, nicht die Breite: gelesen wird immer {@link railBreite}. 90 seit
  * LLH-2279: die Kategorien stehen voll da statt gekürzt („Betroff.“, „Komm.“), das längste
- * Etikett „KOMMUNIKATION“ misst in der schmalen Schrift 83 px plus Polster und Haarlinie (vorher
+ * Etikett „KOMMUNIKATION“ misst in der schmalen Schrift 83 bis 86 px plus Haarlinie (vorher
  * 64 seit dem Schriftboden LLH-2044, davor 60).
  */
 const RAIL_BREITE = 90;

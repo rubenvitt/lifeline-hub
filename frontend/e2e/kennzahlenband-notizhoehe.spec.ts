@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { serveruhrGestellt } from './netz-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
@@ -160,6 +161,9 @@ for (const breite of BREITEN) {
 
     const messe = async (lang: boolean) => {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
+      // Die Notiz rechnet nach der Serveruhr, gemessen am `Date`-Kopf der Antworten: die
+      // Antworten tragen die feste Uhr, sonst stünde die Prognose in der Vergangenheit.
+      await serveruhrGestellt(page, () => FEST);
       await page.route(`**/api/incidents/${einsatzId}/gauges`, (r) =>
         r.request().method() === 'GET'
           ? r.fulfill({ json: pegelAntwort(lang, FEST) })

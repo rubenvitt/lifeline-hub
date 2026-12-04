@@ -970,6 +970,7 @@ export function InlineAngabe<T>({
           disabled={isGesperrt}
           aria-label={kennung ? `${name} eintragen` : undefined}
           aria-describedby={isGesperrt ? sperrBeschreibung : undefined}
+          data-lfh="aufforderung"
           style={leerKnopfStil(token, rollen.bedienText)}
           onClick={oeffnen}
         >

@@ -1,4 +1,4 @@
-import type { APIResponse, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 
 /**
  * `route.fetch()` mit der Herkunft, die der Browser selbst meldet (LLH-2190, ADR-0141).
@@ -13,4 +13,36 @@ export function durchreichen(route: Route): Promise<APIResponse> {
   return route.fetch({
     headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
   });
+}
+
+/**
+ * Die API-Antworten tragen im `Date`-Kopf die gestellte Uhr (LLH-2417): Die Seite rechnet nach
+ * der Serveruhr (`offline/serveruhr.ts`) und misst sie am `Date`-Kopf jeder eigenen Antwort.
+ * Stünde dort die echte Zeit, rechnete sie eine mit `page.clock` gestellte Uhr auf die echte
+ * zurück. Nur der Pfad `/api/` (`**\/api/**` träfe auch die Module unter `src/api/`), der
+ * Live-Strom misst nicht und geht unverändert durch. `zeit` liefert die gestellte Zeit beim
+ * Empfang der Antwort.
+ */
+export async function serveruhrGestellt(page: Page, zeit: () => Date): Promise<void> {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      if (route.request().headers()['accept']?.includes('text/event-stream')) {
+        await route.continue();
+        return;
+      }
+      let antwort;
+      try {
+        antwort = await durchreichen(route);
+      } catch {
+        // Ein Abriss beim Umweg ist Netz, nicht Prüfgegenstand: die Seite bekommt ihn wie echt.
+        await route.abort('connectionreset').catch(() => {});
+        return;
+      }
+      await route.fulfill({
+        response: antwort,
+        headers: { ...antwort.headers(), date: zeit().toUTCString() },
+      });
+    },
+  );
 }

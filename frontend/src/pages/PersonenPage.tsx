@@ -1171,6 +1171,9 @@ export default function PersonenPage() {
       titel={modulName('personen')}
       // „gesamt“, nicht „erfasst“: das ist ein Personenstatus (LFH-963, `personen/AGENTS.md`).
       meta={personenQuery.data ? `${alle.length} gesamt` : undefined}
+      // Hält die Breite der Meta vom ersten Bild an: bei 1366 px bricht die Gruppe aus Meta und
+      // Datenstand unter den Titel, und kam „2 gesamt“ erst mit den Daten, rückte alles darunter.
+      metaPlatzhalter="0 gesamt"
       breadcrumb={
         <Breadcrumb
           items={[

@@ -2084,7 +2084,9 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
  */
 const FUEKW_TABELLE = { width: 1440, height: 900 } as const;
 /** Stammfahrzeug: der Funkrufname ist je Lauf eindeutig, mit kurzem Zusatz. */
-const FAHRZEUG_SOLL = 'Florian Musterstadt 46/12';
+// Mit Suffix 25 Zeichen: so viel trägt die Funkrufnamen-Spalte bei 1440 neben der 90-px-Rail in
+// einer Zeile (`FahrzeugePage.tsx`, „Gemessen gegen 1440“).
+const FAHRZEUG_SOLL = 'Florian Muster 46/12';
 const DOKUMENT_FOTO = 'Mühlbach an der Brücke';
 const DOKUMENT_PLAN = 'Lageplan Ortsteil Nord';
 
