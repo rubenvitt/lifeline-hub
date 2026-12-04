@@ -2,7 +2,8 @@
 
 Die Helfer-App ist eine **eigene native App** (SwiftUI, Compose), kein Webview und keine Hülle
 ([ADR-0101](../architektur/entscheidungen/ADR-0101-die-helfer-app-ist-eine-eigene-native-app-und-ortet-im-hintergrund-nur-fuer-eine-aktive-helfer-kopplung.md)).
-Helfende melden damit ihre Position an die Einsatzleitung; die Bedienung steht im Anwenderkapitel
+Helfende melden sich damit an einem Einsatz an, empfangen Aufträge und melden auf Wunsch ihre
+Position an die Einsatzleitung; die Bedienung steht im Anwenderkapitel
 [Helfer anmelden](../anwender/kapitel/helfer-anmelden.md), die Datenschutzvorlage unter
 [`docs/datenschutz/dsfa-vorlage-ortung.md`](../datenschutz/dsfa-vorlage-ortung.md). Neben ihr
 bleiben die [iOS-App](ios-app.md) und die [Android-App](android-app.md) unverändert.
@@ -10,7 +11,9 @@ bleiben die [iOS-App](ios-app.md) und die [Android-App](android-app.md) unverän
 Quellcode und Regeln: `ios/Helfer/` ([`ios/Helfer/AGENTS.md`](../../ios/Helfer/AGENTS.md)),
 `android/helfer/` ([`android/helfer/AGENTS.md`](../../android/helfer/AGENTS.md)) und die Kerne
 `ios/HelferKern`, `android/helferkern`. Herleitung:
-`docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`.
+`docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`, für Heimat, Helfergerät und
+Vermittlung `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy-design.md`
+([ADR-0153](../architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md)).
 
 ## Kennungen
 
@@ -31,13 +34,77 @@ mehr aktualisieren.
 
 ## Org-Schalter: Ortung einschalten
 
-Ohne Schalter gibt es keine Ortung, auch mit installierter App nicht. Die Organisation schaltet in
+Anmelden, Bestätigen und Aufträge gehen ohne Schalter; ohne ihn gibt es nur keine Ortung, auch mit
+installierter App nicht: Die App bietet „Mich orten lassen“ dann nicht an. Die Organisation schaltet in
 der Verwaltung unter „Einsatz-Vorgaben“ im Bereich „Ortung“ **„Ortung im Einsatz“** ein. Der
 Dialog verlangt die Bestätigung, dass eine Einwilligung der Helfenden bzw. eine
 Betriebsvereinbarung vorliegt; der Server speichert, wer es wann bestätigt hat. „Auch Personen
 orten“ ist ein zweiter Schalter und nur bei eingeschalteter Ortung frei. Vorher die Vorlage
-`docs/datenschutz/dsfa-vorlage-ortung.md` durcharbeiten. Ausschalten geht ohne Rückfrage, nimmt
-„Auch Personen orten“ mit und sperrt „Helfer einladen“.
+`docs/datenschutz/dsfa-vorlage-ortung.md` durcharbeiten. Ausschalten geht ohne Rückfrage und nimmt
+„Auch Personen orten“ mit; die Positionen der Personen laufender Helfer verschwinden dabei von der
+Karte (`src/org/einstellungen.rs`, `speichern`).
+
+## Heimat, Org-QR und Helfergerät
+
+LLH-2391, LLH-2393, ADR-0153. Die App hat eine **Heimat**: den Server ihrer Organisation, meist den
+Hub. Sie wird bei der Ersteinrichtung gesetzt, mit dem **Org-QR** oder nur als Adresse, und
+bleibt nach „Ich bin raus“ und nach dem Ende einer Anmeldung; erst „Heimat ändern“ ersetzt sie.
+
+- **Org-QR:** `https://<server>/helfer-org#<CODE>`, angelegt in der Verwaltung unter „Stammdaten“ →
+  „Helfergeräte“ (nur System-Admins). Code wie bei der Helfer-Einladung (8 Zeichen, nur als
+  SHA-256 gespeichert), ohne Ablauf; je Organisation gilt einer, „Ersetzen …“ widerruft den alten.
+  Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen; das Blatt „Drucken …“
+  danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
+  den Scanner der App.
+- **Antrag:** `POST /api/helper-devices/enroll` mit Code, Name aus dem Profil (bzw. „Geteiltes
+  Gerät“), Gerätename (Android `MANUFACTURER MODEL`, iOS das Gerätemodell) und ob es ein
+  geteiltes Gerät ist.
+  Öffentlich, gedrosselt wie das Einlösen einer Helfer-Einladung. Die App erhält einmal den
+  **Geräteschlüssel** `llh_hg_…` (Bearer); der Server speichert nur den Hash. Der Schlüssel öffnet
+  nur die Routen aus `HELFERGERAET_ROUTEN` (`src/helfer/geraet.rs`): eigener Stand, Liste der
+  Einsätze, Ziele, „Ich bin dabei“. Er ist kein Konto und keine Sitzung.
+- **Freischalten:** der Admin unter „Helfergeräte“ („Freischalten“, „Ablehnen“, „Sperren“,
+  „Entfernen“); jede Aktion steht in der Admin-Spur als „Helfergerät #<id>“, ohne Namen. Ein
+  abgelehnter Antrag wird gelöscht. Beide Tabellen (`helfer_geraet`, `helfer_org_einladung`) sind
+  instanzlokal und werden nicht gespiegelt: Ein Handy ist nur an seiner Heimat freigeschaltet.
+- **Liste:** laufende Einsätze der Organisation mit „Selbstanmeldung aus der App“, nur Stichwort,
+  Ort, Beginn und führende Stelle. Die App lädt sie bei geöffneter Seite alle 30 Sekunden.
+- **Auf dem Gerät** liegen Heimat, Nutzung und Stand der Freischaltung im Klartext, der
+  Geräteschlüssel verschlüsselt (Android: AES/GCM mit Schlüssel aus dem Keystore; iOS:
+  Schlüsselbund, nur dieses Gerät), das Profil nur bei „Mein Handy“ (Android verschlüsselt, iOS
+  Datei mit Data Protection) und nie in der Gerätesicherung
+  (`android/helfer/.../dienste/Heimatablage.kt`, `Profilablage.kt`,
+  `ios/Helfer/App/Dienste/Heimatablage.swift`, `Profilablage.swift`).
+
+Der Einsatz-QR (Helfer-Einladung, `/helfer#…`) bleibt daneben: für Handys ohne Freischaltung, für
+Einsätze, die die Liste nicht anbietet, und für einen anderen Server als die Heimat.
+
+## Vermittlung Hub → ELW
+
+LLH-2392, ADR-0153 (Nachtrag). Führt ein ELW den Einsatz und hält der Hub nur den Spiegel, meldet
+sich das Handy trotzdem an seiner Heimat, dem Hub, an. Der Hub legt dort eine vermittelte
+Helfer-Kopplung an und reicht Anmeldung, Zieländerung, Pause, „Ich bin raus“, Abmeldung und
+Quittungen über die Instanzkopplung an das ELW weiter (`src/helfer/vermittlung/`); Bestätigung,
+Ablehnung, Aufträge und Ende schickt das ELW im selben Abgleich zurück. Positionen puffert der Hub
+nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
+
+- **Fähigkeit `helfer_vermittlung`:** Das ELW nennt sie in jeder Meldung (`MeldenAnfrage`,
+  `src/instanz/melden.rs`); der Hub speichert sie an der Kopplung
+  (`instanz_kopplung.gegenueber_helfer_vermittlung`). Jede Instanz dieser Fassung nennt sie
+  immer; es gibt keinen Schalter. Ein ELW älterer Fassung nennt sie nicht, dann zeigt die App am
+  Einsatz „Nur vor Ort per QR“.
+- **Nur über eine Standardkopplung,** bei der sich das ELW beim Hub meldet; über eine
+  Direktkopplung vor Ort wird nicht vermittelt („Nur vor Ort per QR“).
+- **Takt:** Das ELW holt die Meldungen mit dem Abgleich des Spiegels, alle 5 Sekunden. Hat es sich
+  länger als 180 Sekunden nicht gemeldet, zeigt die App „ELW gerade nicht erreichbar“; die
+  Anmeldung wartet im Ausgang des Hubs.
+- **Ausgang:** Eine Meldung bleibt in `helfer_vermittlung_ausgang`, bis das ELW sie quittiert.
+  Höchstens 500 offene Meldungen je Einsatz; darüber antwortet der Hub dem Handy mit 503
+  `relay_backlog` („Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.“).
+  Nach 24 Stunden löscht der Takt eine unzugestellte Meldung, außer „Ich bin raus“ und Abmeldung.
+- **Führungswechsel:** Wechselt die Führung des Einsatzes, enden alle Helfer-Kopplungen des
+  Einsatzes an beiden Seiten (Grund `lead_changed`); Helfende melden sich neu an.
+- **Am Spiegel** gibt es keinen Einsatz-QR; Einladungen legt die Einsatzleitung am ELW an.
 
 ## Bezug und Installation
 
@@ -159,7 +226,9 @@ einen Stand nur, wenn sich die Version der App ändert.
 **Einreichen (je Version, von Hand):**
 
 1. Auf einem Testserver mit eingeschalteter Ortung eine Helfer-Einladung erzeugen (Gültigkeit
-   72 Stunden, [Helfer anmelden](../anwender/kapitel/helfer-anmelden.md)).
+   72 Stunden, [Helfer anmelden](../anwender/kapitel/helfer-anmelden.md)). Die Review richtet die
+   App mit „Adresse eingeben“ ein und meldet sich über „Code eingeben“ an (Schritte in
+   `review-notizen.txt`); ein Org-QR bräuchte zusätzlich die Freischaltung durch einen Admin.
 2. App Store Connect → Lifeline Helfer → Version: in den Review-Notizen die Zeile `Zugang: <…>`
    durch Serveradresse und Code ersetzen; Kontaktdaten der App-Review prüfen.
 3. „Zur Prüfung einreichen“. Während der Prüfung den Testserver mehrmals am Tag ansehen und
@@ -174,8 +243,8 @@ einen Stand nur, wenn sich die Version der App ändert.
   (`ios/Helfer/App/PrivacyInfo.xcprivacy`, geprüft in `ios/HelferTests/PrivacyManifestTests.swift`).
   „Ja, wir erheben Daten“, und je Typ: Zweck nur „App-Funktionalität“, mit der Identität
   verknüpft, nicht für Tracking:
-  - Kontaktinformationen → **Name** (Anzeigename, Name aus dem Profil) und **Telefonnummer**
-    (optional im Profil);
+  - Kontaktinformationen → **Name** (Name aus dem Profil, mit dem Antrag des Helfergeräts und
+    mit jeder Anmeldung) und **Telefonnummer** (optional im Profil);
   - Standort → **Genauer Standort** (nur während der Anmeldung, ohne Verlauf);
   - Kennungen → **Geräte-ID** (APNs-Token und Push-Kennung);
   - Sonstige Daten → **Andere Datentypen** (Qualifikationen aus dem Profil).
@@ -189,8 +258,8 @@ einen Stand nur, wenn sich die Version der App ändert.
   und Antworten auf Aufträge (Bedienung, keine Nutzungsanalyse). Manifest, Test und Angabe
   ändern sich nur gemeinsam.
 - **Bildschirmbilder** 6,9″ (1320 × 2868): auf einem Mac im Simulator „iPhone 17 Pro Max“ die
-  UI-Tests der Helfer-App fahren (`-HelferTestzustand <seite>`, Seiten Start, Anmelden,
-  Angemeldet, Aufträge) oder die Seiten dort öffnen und mit `xcrun simctl io booted screenshot`
+  UI-Tests der Helfer-App fahren (`-HelferTestzustand <seite>`, etwa `zuhause`, `anmelden`,
+  `angemeldet`, `auftraege`; alle in `ios/HelferKern/Sources/HelferKern/Testzustand.swift`) oder die Seiten dort öffnen und mit `xcrun simctl io booted screenshot`
   aufnehmen; in App Store Connect hochladen.
 - **Altersfreigabe** ausfüllen (keine der Inhaltsfragen trifft zu), Kategorie
   „Dienstprogramme“, Preis kostenlos.
@@ -261,14 +330,18 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 
 ## Berechtigungen am Gerät
 
+Den Standort fragt die App erst, wenn jemand „Mich orten lassen“ wählt; ohne Ortung braucht sie
+keine Standortfreigabe.
+
 - **iOS:** „Beim Verwenden der App“ für den Standort (nie „Immer“), dazu die Kamera für den
   QR-Scanner. Die Ortung im Hintergrund läuft über `UIBackgroundModes location` mit
   Standortanzeige und Live-Aktivität.
-- **Android:** Standort „Nur während der Nutzung der App“ und Benachrichtigungen; die Ortung
-  läuft als Vordergrund-Dienst vom Typ `location` mit dauerhafter Benachrichtigung („Pausieren“).
-  `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
+- **Android:** Standort „Nur während der Nutzung der App“ und Benachrichtigungen (ab Android 13);
+  die Ortung läuft als Vordergrund-Dienst vom Typ `location` mit dauerhafter Benachrichtigung
+  („Pausieren“). `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
 
-Wo die App sendet: nur an den Server ihrer Kopplung und nur mit deren Sitzung. Auf Android liest
-dazu der Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung.
-Das Gerät hält nur die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht
-nirgends.
+Wo die App sendet: an ihre Heimat mit dem Geräteschlüssel (Antrag, Stand, Liste, „Ich bin
+dabei“) und an den Server ihrer Kopplung mit deren Sitzung; beides ist der Server der eigenen
+Organisation (bei einem Einsatz-QR eines anderen Servers dieser). Auf Android liest dazu der
+Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung. Das Gerät
+hält nur die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht nirgends.
