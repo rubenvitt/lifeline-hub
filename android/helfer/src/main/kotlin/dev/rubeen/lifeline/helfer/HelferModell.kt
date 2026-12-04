@@ -590,8 +590,12 @@ class HelferModell(
         if (neu == Nutzung.EIGEN && profil == null) ereignis(Ereignis.ProfilOeffnen)
     }
 
-    /** Zurück (Knopf oder Geste) auf Heimat, Profil und dem Blatt „Ich bin dabei“. */
+    /**
+     * Zurück (Knopf oder Geste) auf Heimat, Profil und dem Blatt „Ich bin dabei“; nicht, solange
+     * eine Anfrage läuft (Antrag, Beitritt), sonst landete ihre Antwort in einer anderen Phase.
+     */
     fun zurueck() {
+        if (beschaeftigt) return
         meldung = null
         ereignis(Ereignis.Zurueck)
     }
@@ -774,11 +778,20 @@ class HelferModell(
                     setzeFreischaltung(freischaltung.nachAntwort(rueckmeldung.heimatAntwort))
                     return@launch
                 }
+                if (phase != Phase.Dabei(einsatzId)) return@launch verwirf(v)
                 koppeln(dienste, h.server, cookie, rueckmeldung.text, orten, gesendet.name)
             } finally {
                 beschaeftigt = false
             }
         }
+    }
+
+    /**
+     * Die Phase passt nicht mehr zur Antwort (etwa ein neuer Einsatz-QR, während das Einlösen lief):
+     * die Kopplung am Server gleich wieder beenden, nichts speichern.
+     */
+    private suspend fun verwirf(v: Verbindung) {
+        io { v.raus() }
     }
 
     /** Nach Einlösen oder Beitreten: Sitzung speichern, Kopplung beginnen, Dienst starten. */
@@ -912,6 +925,7 @@ class HelferModell(
                     meldung = rueckmeldung.meldung
                     return@launch
                 }
+                if (phase != Phase.Anmelden(ziel)) return@launch verwirf(neu)
                 koppeln(dienste, ziel.server, cookie, rueckmeldung.text, orten, gesendet.name)
             } finally {
                 beschaeftigt = false
@@ -919,9 +933,12 @@ class HelferModell(
         }
     }
 
-    /** „Abbrechen“ vor dem Einlösen (Anmelden oder Blatt): zurück nach Zuhause, nichts gesendet. */
+    /**
+     * „Abbrechen“ vor dem Einlösen (Anmelden oder Blatt): zurück nach Zuhause, nichts gesendet; nicht,
+     * solange das Einlösen läuft.
+     */
     fun abbrechen() {
-        if (phase !is Phase.Anmelden && phase !is Phase.Dabei) return
+        if (beschaeftigt || (phase !is Phase.Anmelden && phase !is Phase.Dabei)) return
         ereignis(Ereignis.Abgemeldet)
         einladung = null
         dabeiEinsatz = null

@@ -501,6 +501,53 @@ class HelferModellTest {
     }
 
     @Test
+    fun `waehrend des Beitritts schliessen Zurueck und Abbrechen das Blatt nicht`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
+        dienste.antworten["katalog"] = Rueckmeldung(200, "[]")
+        dienste.antworten["einsaetze"] = Rueckmeldung(200, EINSAETZE)
+        dienste.antworten["heimatZiele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["beitreten"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        val m = mit(dienste)
+        m.aktualisiereZuhause()
+        warte()
+        val einsatz = m.einsaetze!!.first()
+        m.dabei(einsatz)
+        warte()
+        dienste.beiAnfrage = { route ->
+            if (route == "beitreten") {
+                assertTrue(m.beschaeftigt)
+                m.zurueck()
+                m.abbrechen()
+                assertEquals(Phase.Dabei(einsatz.id), m.phase)
+            }
+        }
+        m.beitreten()
+        warte()
+        assertEquals("die Kopplung des Servers kommt an", Phase.Unbestaetigt, m.phase)
+        assertNotNull(dienste.sitzung)
+    }
+
+    @Test
+    fun `passt die Phase nach dem Einloesen nicht mehr, endet die Kopplung am Server gleich wieder`() {
+        val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max Mustermann"))
+        dienste.antworten["ziele"] = Rueckmeldung(200, ZIELE)
+        dienste.antworten["einloesen"] = Rueckmeldung(201, zustand("unbestaetigt"))
+        dienste.antworten["raus"] = Rueckmeldung(204, "")
+        val m = mit(dienste)
+        m.gescannt(link)
+        warte()
+        m.gewaehltesZiel = m.zielliste!!.targets.first()
+        // Ein neuer Einsatz-QR, während das Einlösen läuft.
+        dienste.beiAnfrage = { route -> if (route == "einloesen") m.gescannt("https://anderer.example/helfer#ZZ99") }
+        m.anmelden()
+        warte()
+        assertEquals("ZZ99", (m.phase as Phase.Anmelden).ziel.code)
+        assertNull("nichts gespeichert", dienste.sitzung)
+        assertEquals(1, dienste.anfragen("raus").size)
+        assertTrue(dienste.vorgaben.isEmpty())
+    }
+
+    @Test
     fun `im Blatt braucht Mich orten lassen ein Ziel`() {
         val dienste = Probedienste(heimat = freigeschaltet(), profil = Profil("Max"))
         dienste.antworten["katalog"] = Rueckmeldung(200, "[]")

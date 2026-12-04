@@ -35,13 +35,20 @@ import dev.rubeen.lifeline.helferkern.Anzeige
  */
 @Composable
 fun HeimatSeite(modell: HelferModell) {
+    // Während der Antrag läuft, bleibt die Seite (das Modell nimmt Zurück dann nicht an).
     BackHandler { modell.zurueck() }
     var adresse by rememberSaveable { mutableStateOf(false) }
     // Nach einem abgewiesenen Code liest der Sucher neu.
     var versuch by rememberSaveable { mutableIntStateOf(0) }
     VolleSeite(abstand = Abstand.md + 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
-            Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { modell.zurueck() }, modifier = Modifier.testTag("zurueck"))
+            Eckknopf(
+                R.drawable.symbol_zurueck,
+                Anzeige.ZURUECK,
+                onClick = { modell.zurueck() },
+                modifier = Modifier.testTag("zurueck"),
+                enabled = !modell.beschaeftigt,
+            )
             Augenbraue(Anzeige.HEIMAT)
         }
         Seitentitel(Anzeige.ORG_QR_SCANNEN, stil = Stil.titel.copy(fontSize = 34.sp, lineHeight = 39.sp))

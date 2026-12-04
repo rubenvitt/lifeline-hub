@@ -499,12 +499,19 @@ fun Schliessknopf(onClick: () -> Unit, beschreibung: String) {
 
 /**
  * Eckiger Symbolknopf (44 dp, feine Linie) für Zurück, Schließen und Menü; [beschreibung] ist der
- * Name für TalkBack.
+ * Name für TalkBack. Gesperrt ([enabled] `false`), solange eine Anfrage läuft, die er abbräche.
  */
 @Composable
-fun Eckknopf(@DrawableRes symbol: Int, beschreibung: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Eckknopf(
+    @DrawableRes symbol: Int,
+    beschreibung: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .size(48.dp)
             .background(farbe.flaeche, eckig)

@@ -47,10 +47,12 @@ import dev.rubeen.lifeline.helferkern.HeimatEinsatz
  * Blatt „Ich bin dabei“ (Seite 5 im Seitenentwurf LLH-2394) über Zuhause: Einsatz, Profil (auf dem
  * eigenen Handy zum Lesen mit „Ändern“, auf einem geteilten Gerät die Felder), Ziel (freiwillig, mit
  * „Mich orten lassen“ Pflicht), Häkchen, Einwilligung und „Anmelden“. Schließen und Zurück führen
- * nach Zuhause. [onBeitreten] fragt mit Ortung erst nach dem Standort.
+ * nach Zuhause, aber nicht, solange „Anmelden“ läuft. [onBeitreten] fragt mit Ortung erst nach dem
+ * Standort.
  */
 @Composable
 fun DabeiBlatt(modell: HelferModell, onBeitreten: () -> Unit) {
+    // Das Modell nimmt Zurück nicht an, solange der Beitritt läuft; die Geste bleibt im Blatt.
     BackHandler { modell.zurueck() }
     val einsatz = modell.dabeiEinsatz
     Box(
@@ -83,7 +85,7 @@ fun DabeiBlatt(modell: HelferModell, onBeitreten: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(Abstand.md),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).background(farbe.linieStark))
-                Kopf(einsatz, onSchliessen = { modell.zurueck() })
+                Kopf(einsatz, schliessbar = !modell.beschaeftigt, onSchliessen = { modell.zurueck() })
                 Anmeldeprofil(modell, onAendern = { modell.profilAusBlatt() })
                 Zielfeld(modell)
                 Ortungswahl(modell)
@@ -103,7 +105,7 @@ fun DabeiBlatt(modell: HelferModell, onBeitreten: () -> Unit) {
 }
 
 @Composable
-private fun Kopf(einsatz: HeimatEinsatz?, onSchliessen: () -> Unit) {
+private fun Kopf(einsatz: HeimatEinsatz?, schliessbar: Boolean, onSchliessen: () -> Unit) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Abstand.xs)) {
             Augenbraue(Anzeige.ICH_BIN_DABEI)
@@ -111,7 +113,13 @@ private fun Kopf(einsatz: HeimatEinsatz?, onSchliessen: () -> Unit) {
             val zeile = listOfNotNull(einsatz?.location, Anzeige.gefuehrtVon(einsatz?.ledBy)).joinToString(" · ")
             if (zeile.isNotEmpty()) Text(zeile, style = Stil.klein, color = farbe.text2)
         }
-        Eckknopf(R.drawable.symbol_schliessen, Anzeige.SCHLIESSEN, onClick = onSchliessen, modifier = Modifier.testTag("schliessen"))
+        Eckknopf(
+            R.drawable.symbol_schliessen,
+            Anzeige.SCHLIESSEN,
+            onClick = onSchliessen,
+            modifier = Modifier.testTag("schliessen"),
+            enabled = schliessbar,
+        )
     }
 }
 

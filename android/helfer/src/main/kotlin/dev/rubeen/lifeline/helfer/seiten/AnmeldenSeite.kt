@@ -53,7 +53,8 @@ import dev.rubeen.lifeline.helferkern.ZielOption
  */
 @Composable
 fun AnmeldenSeite(modell: HelferModell, onAnmelden: () -> Unit) {
-    // Zurück (auch die vorausschauende Geste) bricht ab: Zuhause oder Willkommen (Kern).
+    // Zurück (auch die vorausschauende Geste) bricht ab: Zuhause oder Willkommen (Kern); nicht,
+    // solange das Einlösen läuft (das Modell nimmt es dann nicht an).
     BackHandler { modell.abbrechen() }
     Seite {
         Seitenkopf(untertitel = modell.servername)
@@ -74,7 +75,13 @@ fun AnmeldenSeite(modell: HelferModell, onAnmelden: () -> Unit) {
                 enabled = modell.kannAnmelden,
                 beschaeftigt = modell.beschaeftigt,
             )
-            Nebenknopf(Anzeige.ABBRECHEN, onClick = { modell.abbrechen() }, modifier = Modifier.testTag("abbrechen"), farbe = farbe.gedaempft)
+            Nebenknopf(
+                Anzeige.ABBRECHEN,
+                onClick = { modell.abbrechen() },
+                modifier = Modifier.testTag("abbrechen"),
+                farbe = farbe.gedaempft,
+                enabled = !modell.beschaeftigt,
+            )
         }
     }
 }
