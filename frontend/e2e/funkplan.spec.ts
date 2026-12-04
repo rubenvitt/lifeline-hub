@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   ABSCHNITT,
   A4_DRUCKBREITE,
@@ -28,6 +28,9 @@ import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
 import { wechsleZuRolle } from './rollen-kern';
 import { doppelteSchluesselVerbieten } from './react-schluessel-kern';
 import { waehleDruckweg } from './druckweg-kern';
+import { waehleStehend, zeigtWahl } from './auswahl-kern';
+import { dialogSteht } from './dialog-kern';
+import { einsatzPerApi } from './einsatz-kern';
 
 /**
  * Funkplan S6 (LFH-548): die Nachweise, die NUR im Browser gehen. jsdom rechnet kein Layout,
@@ -53,6 +56,11 @@ import { waehleDruckweg } from './druckweg-kern';
  *   dazu: keine Zeile rückt, der Sammelbanner nennt sie.
  *
  * Mutationsprobe (LFH-977): mit dem `Datensicht` von vor LFH-977 wird der Einzug rot.
+ *
+ * - LÜCKEN MIT AUSWEG (LLH-2432): ein Treffer an einer Einheit landet auf dem Feld (im Bild,
+ *   hervorgehoben, Fokus auf dem Auslöser, nichts offen); die Sprechgruppen-Lücken ordnen am
+ *   Treffer zu, und Zeile und Zahl im Kopf folgen ohne Neuladen. Ablauf über zwei Seiten, Lage im
+ *   Bild und Fokus: das zeigt nur der Browser.
  */
 
 doppelteSchluesselVerbieten();
@@ -488,4 +496,111 @@ test('Sprechgruppen: die Führungsstelle ist Teilnehmer, ohne sie keine Vollstä
   await expect(sgZeile(page, LOKAL)).toContainText('Führungsstelle nicht freigegeben');
   await expect(sgZeile(page, LOKAL)).not.toContainText('keine');
   await expect(sgZeile(page, NUR_FS)).toContainText('Führungsstelle nicht freigegeben');
+});
+
+const lueckenZeile = (page: Page, titel: string) =>
+  page
+    .getByRole('region', { name: 'Lücken' })
+    .locator('[data-lfh="funkplan-luecke"]')
+    .filter({ hasText: titel });
+
+/** Die Zahl im Kopf des Paneels („6 Lücken“); sie steht erst, wenn alle Quellen geladen sind. */
+async function lueckenZahl(page: Page): Promise<number> {
+  const text = await page
+    .getByRole('region', { name: 'Lücken' })
+    .getByText(/^\d+ Lücken?$/)
+    .textContent();
+  return Number.parseInt(text ?? '', 10);
+}
+
+const OHNE_RUF = 'Betreuungsgruppe Musterstadt-Süd';
+
+test('Lücke an einer Einheit führt auf das Feld: im Bild, hervorgehoben, Fokus auf dem Auslöser (LLH-2432)', async ({
+  page,
+}) => {
+  await page.setViewportSize(FUEKW);
+  await anmelden(page, { startseite: false });
+  const einsatzId = await einsatzPerApi(page, `E2E Feldmarke ${Date.now()}`);
+  await seede(page, einsatzId);
+  const ohne = await page.request.post(`/api/incidents/${einsatzId}/units`, {
+    data: { name: OHNE_RUF },
+  });
+  expect(ohne.ok(), `Seeding Einheit: ${ohne.status()} ${await ohne.text()}`).toBeTruthy();
+  await oeffne(page, einsatzId);
+
+  await lueckenZeile(page, 'Einheiten ohne Funkrufname')
+    .getByRole('link', { name: OHNE_RUF })
+    .click();
+  const funkrufname = page.locator('[data-feldmarke="funkrufname"]');
+  await expect(funkrufname).toHaveClass(/feld-hervorgehoben/);
+  await expect(funkrufname).toBeInViewport();
+  // Der Auftrag ist verbraucht: ein Neuladen oder Lesezeichen springt nicht erneut.
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/einheiten/\\d+$`));
+  await expect(funkrufname.getByRole('button', { name: /Funkrufname eintragen/ })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Funkrufname' })).toHaveCount(0);
+
+  // Am Handschirm liegt „Sprechgruppen“ unter dem ersten Bild: die Ankunft rollt dorthin.
+  await page.setViewportSize(HANDSCHIRM);
+  await oeffne(page, einsatzId);
+  await lueckenZeile(page, 'Einheiten ohne Sprechgruppe')
+    .getByRole('link', { name: EINHEIT, exact: true })
+    .click();
+  const sprechgruppen = page.locator('[data-feldmarke="sprechgruppen"]');
+  await expect(sprechgruppen).toHaveClass(/feld-hervorgehoben/);
+  await expect(sprechgruppen).toBeInViewport();
+  await expect(
+    sprechgruppen.getByRole('button', { name: 'Sprechgruppen bearbeiten' }),
+  ).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Sprechgruppen' })).toHaveCount(0);
+});
+
+test('Sprechgruppen-Lücken ordnen am Treffer zu: Zeile und Zahl im Kopf folgen (LLH-2432)', async ({
+  page,
+}) => {
+  await page.setViewportSize(FUEKW);
+  await anmelden(page, { startseite: false });
+  const einsatzId = await einsatzPerApi(page, `E2E Zuordnen ${Date.now()}`);
+  await seede(page, einsatzId);
+  await oeffne(page, einsatzId);
+
+  const einTeilnehmer = lueckenZeile(page, 'Sprechgruppen mit nur einem Teilnehmer');
+  const ohneZuordnung = lueckenZeile(page, 'Einsatzlokale Sprechgruppen ohne Zuordnung');
+  await expect(einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' })).toBeVisible();
+  const vorher = await lueckenZahl(page);
+
+  /** Wählt Stellen im offenen Dialog und ordnet zu; der Dialog schließt von selbst. */
+  const ordneZu = async (zeichen: string, stellen: string[]) => {
+    const dialog = await dialogSteht(page, `${zeichen} zuordnen`);
+    const feld = dialog.getByRole('combobox', { name: 'Stellen' });
+    await feld.click();
+    for (const stelle of stellen) {
+      await waehleStehend(page, stelle);
+      await zeigtWahl(feld, stelle);
+    }
+    // Die Liste der Mehrfachauswahl bleibt offen und läge über dem Fuß: erst schließen.
+    await dialog.getByText('Teilnehmer', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Zuordnen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  // Eine einsatzlokale Sprechgruppe braucht zwei Teilnehmer, sonst wanderte sie nur in die Zeile
+  // „nur ein Teilnehmer“ und die Zahl bliebe gleich: der Dialog nimmt beide in einem Zug.
+  await ohneZuordnung.getByRole('button', { name: `${LOKAL} zuordnen` }).click();
+  await ordneZu(LOKAL, [ABSCHNITT, EINHEIT]);
+  await expect(ohneZuordnung.getByRole('button', { name: `${LOKAL} zuordnen` })).toHaveCount(0);
+  await expect(einTeilnehmer).not.toContainText(LOKAL);
+  // Die Einheit trug bisher keine Sprechgruppe: ihre eigene Lücke schließt mit.
+  await expect(lueckenZeile(page, 'Einheiten ohne Sprechgruppe')).not.toContainText(EINHEIT);
+  await expect.poll(() => lueckenZahl(page)).toBe(vorher - 2);
+
+  // „DMO 505“ trägt nur der Abschnitt; er steht als Teilnehmer da, mit dem Weg zum Lösen.
+  await einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' }).click();
+  const dialog = await dialogSteht(page, 'DMO 505 zuordnen');
+  await expect(dialog.getByRole('link', { name: ABSCHNITT })).toHaveAttribute(
+    'href',
+    /\/einsatzabschnitte\?abschnitt=\d+&feld=sprechgruppen$/,
+  );
+  await ordneZu('DMO 505', [EINHEIT]);
+  await expect(einTeilnehmer.getByRole('button', { name: 'DMO 505 zuordnen' })).toHaveCount(0);
+  await expect.poll(() => lueckenZahl(page)).toBe(vorher - 3);
 });

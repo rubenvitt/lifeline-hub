@@ -152,6 +152,46 @@ for (const modus of ['light', 'dark'] as const) {
     }
   });
 
+  test(`${modus}: Feld per Feldmarke — Etikett und Wert auf der Hervorhebung (LLH-2432)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await anmelden(page, modus);
+    const { id: einsatzId } = await post(page, '/api/incidents', {
+      bezeichnung: `E2E 2432 ${modus} ${Date.now()}`,
+    });
+    const einheit = await post(page, `/api/incidents/${einsatzId}/units`, {
+      name: 'Fachgruppe Wasserschaden',
+      funkrufname: 'Florian Musterstadt 1/10',
+    });
+
+    await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheit.id}?feld=funkrufname`);
+    const feld = page.locator('[data-feldmarke="funkrufname"]');
+    // Ein Feld desselben Rasters ohne Marke: der Grund, von dem sich die Linie abheben muss.
+    const nachbar = page.locator('[data-lfh="datenfeld"]:not([data-feldmarke])').first();
+    await expect(feld).toHaveClass(/feld-hervorgehoben/);
+    await zeigerWeg(page);
+
+    // `toPass`, weil die Klasse erst mit der Ankunft der Feldmarke gesetzt wird.
+    await expect(async () => {
+      const m = await schattenKontrast(feld, nachbar);
+      const text = JSON.stringify(m);
+      expect(m.gegenFlaeche, text).toBeGreaterThanOrEqual(LINIE);
+      expect(m.gegenNachbar, text).toBeGreaterThanOrEqual(LINIE);
+      await pruefeRollen(page, feld, nachbar, 'Feld');
+      for (const [name, ziel] of [
+        ['Etikett', feld.locator('dt')],
+        ['Wert', feld.getByText('Florian Musterstadt 1/10', { exact: true })],
+      ] as const) {
+        const k = await kontrast(ziel);
+        expect(k.verhaeltnis, `${name}: ${JSON.stringify(k)}`).toBeGreaterThanOrEqual(TEXT[modus]);
+      }
+    }).toPass({ timeout: 10_000 });
+    // Das Nachbarfeld trägt weder Fläche noch Linie.
+    expect(await nachbar.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+  });
+
   test(`${modus}: Materialposten per ?material= — dieselbe Fläche und Linie (LLH-1260)`, async ({
     page,
   }) => {
