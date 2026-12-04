@@ -1,5 +1,6 @@
 import type { Meldung } from '../api/types';
 import { MELDUNG_STATUS, istAbgeschlossen } from '../kommunikation';
+import { istSofort } from './meldungKorrekturKern';
 
 /** Anzeigename je Meldungsart (Karte und Lagevortrag, LFH-871). */
 export const MELDUNGSART_LABEL: Record<string, string> = {
@@ -18,6 +19,20 @@ export const MELDUNGSART_LABEL: Record<string, string> = {
  */
 export function istAlarmiert(m: Meldung): boolean {
   return !!(m.bestaetigung_pflicht && !m.ist_bestaetigt && (m.ist_ueberfaellig || m.eskaliert));
+}
+
+/**
+ * Offene, unbestätigte Sofortmeldung: die Regel des Zählers `sofort_offen`
+ * (`src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
+ * Gegen die Zählregel des Servers geprüft in `lage/verdichtungFixture.test.ts`.
+ */
+export function istSofortOffen(m: Meldung): boolean {
+  return istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
+}
+
+/** Offen, unbestätigt, dringend und keine Sofortmeldung: Zähler `dringend_offen`, `?nur=dringend`. */
+export function istDringendOffen(m: Meldung): boolean {
+  return m.prioritaet === 'dringend' && !istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
 }
 
 interface MeldungKennzahlen {

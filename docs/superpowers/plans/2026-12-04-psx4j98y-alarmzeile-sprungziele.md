@@ -110,13 +110,13 @@ sqlx (SQLite).
   !m.ist_bestaetigt`; `istDringendOffen(m: Meldung): boolean` = `m.prioritaet === 'dringend' &&
   !istSofort(m) && m.ist_offen && !m.ist_bestaetigt`. `istAlarmiert` bleibt.
 
-- [ ] **Step 1: Fixture-Test umstellen** – die im Test inline gebauten `sofortOffen` und
+- [x] **Step 1: Fixture-Test umstellen** – die im Test inline gebauten `sofortOffen` und
   `dringendOffen` durch die neuen Exporte ersetzen; die Erwartung gegen
   `tests/fixtures/verdichtung/regeln.json` bleibt dieselbe.
-- [ ] **Step 2: rot** (Export fehlt).
-- [ ] **Step 3: Beide Prädikate schreiben.**
-- [ ] **Step 4: grün.**
-- [ ] **Step 5: Commit** `refactor(meldungen): Regeln für offene Sofort- und dringende Meldungen an einer Stelle (LLH-2428)`
+- [x] **Step 2: rot** (Export fehlt).
+- [x] **Step 3: Beide Prädikate schreiben.**
+- [x] **Step 4: grün.**
+- [x] **Step 5: Commit** `refactor(meldungen): Regeln für offene Sofort- und dringende Meldungen an einer Stelle (LLH-2428)`
 
 ### Task 3: Server – Liste mit `bestaetigung_ueberfaellig`
 
