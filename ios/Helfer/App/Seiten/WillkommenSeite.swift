@@ -1,0 +1,37 @@
+import HelferKern
+import SwiftUI
+
+/// Seite 1 „Willkommen“ (Spec Helfer-App eigenes Handy, „Die Helfer-App“; `Phase.einrichten`): „Los
+/// geht's“ nimmt „Dein Handy“ an, darunter klein „Das ist ein geteiltes Gerät“. Beides führt zur
+/// Heimat.
+struct WillkommenSeite: View {
+    @Bindable var modell: HelferModell
+
+    var body: some View {
+        VolleSeite {
+            Seitenkopf()
+            Spacer(minLength: LifelineAbstand.abstandKomfortabelXl)
+            VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
+                Augenbraue("Willkommen")
+                Text(Anzeige.willkommen)
+                    .schrift(Stil.zustand, relativeTo: .largeTitle)
+                    .foregroundStyle(Farbe.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: LifelineAbstand.abstandKomfortabelXl)
+            if let meldung = modell.meldung {
+                Hinweis(text: meldung)
+            }
+            VStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+                Button(Anzeige.losGehts) { modell.einrichten(.eigen) }
+                    .buttonStyle(Hauptknopfstil())
+                    .accessibilityIdentifier("los-gehts")
+                Button(Anzeige.geteiltesGeraet) { modell.einrichten(.geteilt) }
+                    .buttonStyle(Textknopfstil())
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("geteiltes-geraet")
+            }
+        }
+    }
+}

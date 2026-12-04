@@ -36,8 +36,8 @@ final class Ortungsdienst: NSObject, CLLocationManagerDelegate {
 
     /// Schickt eine Position an den Server der Kopplung (setzt das Modell).
     var senden: (@MainActor (Position) async -> Rueckmeldung)?
-    /// Entscheidung zu einer Antwort mit `reason` des Fehler-Bodys; bei `.stoppen` und `.ruhen`
-    /// ist der Dienst schon aus.
+    /// Entscheidung zu einer Antwort mit `reason` des Fehler-Bodys; bei `.stoppen`, `.ruhen` und
+    /// `.ohneOrtung` ist der Dienst schon aus.
     var beiAntwort: (@MainActor (Antwort, String?) -> Void)?
     /// Nächster Versuch nach einem Fehler, `nil` wieder verbunden.
     var beiWiederholung: (@MainActor (Date?) -> Void)?
@@ -179,7 +179,7 @@ final class Ortungsdienst: NSObject, CLLocationManagerDelegate {
             beiWiederholung?(nil)
         case .wiederholen:
             planeVersuch()
-        case .stoppen, .ruhen:
+        case .stoppen, .ruhen, .ohneOrtung:
             stoppe()
         case .verwerfen:
             break

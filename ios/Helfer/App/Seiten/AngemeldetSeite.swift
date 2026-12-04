@@ -2,13 +2,12 @@ import HelferKern
 import SwiftUI
 
 /// Bildschirm 4 „Angemeldet“ (Spec „Bildschirme“): große Anzeige „Ortung an“ mit Ziel, Alter der
-/// letzten Sendung und Verbindungszustand, „Pausieren“/„Fortsetzen“, „Abmelden“. In der Ruhe
-/// (`Phase.ruht`) „Angemeldet – Ortung ruht“ mit dem Grund und nur „Abmelden“. Unter der
-/// Ortungsanzeige in jeder dieser Phasen der Bereich „Aufträge“ (ADR-0111).
+/// letzten Sendung und Verbindungszustand, „Pausieren“/„Fortsetzen“, „Ich bin raus“. In der Ruhe
+/// (`Phase.ruht`) „Angemeldet – Ortung ruht“ mit dem Grund und nur „Ich bin raus“; ohne „Mich orten
+/// lassen“ nur „Angemeldet“, ohne Ortung und ohne Pausieren. Unter der Anzeige in jeder dieser
+/// Phasen der Bereich „Aufträge“ (ADR-0111).
 struct AngemeldetSeite: View {
     @Bindable var modell: HelferModell
-    @State private var abmeldenFragen = false
-
     private var pausiert: Bool { modell.phase == .pausiert }
 
     private var ruhegrund: Ruhegrund? {
@@ -24,6 +23,11 @@ struct AngemeldetSeite: View {
                     augenbraue: modell.einsatzname, zustand: Ruhegrund.titel,
                     erklaerung: ruhegrund.text,
                     farbe: Farbe.achtung, flaeche: Farbe.achtungFlaeche, pulsiert: false)
+            } else if !modell.anmeldung.ortungGewuenscht {
+                Zustandsbuehne(
+                    augenbraue: modell.einsatzname, zustand: "Angemeldet",
+                    erklaerung: "Die Einsatzleitung sieht dich mit deinem Profil. Deine Position geht nicht raus.",
+                    farbe: Farbe.normal, flaeche: Farbe.normalFlaeche, pulsiert: false)
             } else if pausiert {
                 Zustandsbuehne(
                     augenbraue: modell.einsatzname, zustand: "Ortung pausiert",
@@ -39,6 +43,9 @@ struct AngemeldetSeite: View {
             AuftraegeBereich(modell: modell)
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
                 Wertzeile(bezeichnung: "Ziel", wert: modell.zielname, symbol: "scope")
+                if !modell.anmeldename.isEmpty {
+                    Wertzeile(bezeichnung: "Name", wert: modell.anmeldename, symbol: "person")
+                }
                 if let person = modell.zustand?.person {
                     Wertzeile(bezeichnung: "Als Person", wert: person.name, symbol: "person.fill")
                 }
@@ -66,8 +73,8 @@ struct AngemeldetSeite: View {
                 Hinweis(text: meldung)
             }
             VStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
-                if ruhegrund != nil {
-                    // In der Ruhe gibt es nichts zu pausieren; die App prüft selbst.
+                if ruhegrund != nil || !modell.anmeldung.ortungGewuenscht {
+                    // In der Ruhe oder ohne Ortung gibt es nichts zu pausieren.
                 } else if pausiert {
                     Button {
                         Task { await modell.fortsetzen() }
@@ -87,17 +94,18 @@ struct AngemeldetSeite: View {
                     .disabled(modell.beschaeftigt)
                     .accessibilityIdentifier("pausieren")
                 }
-                Button("Abmelden", role: .destructive) { abmeldenFragen = true }
+                Button(Anzeige.ichBinRaus, role: .destructive) { modell.rausFragen = true }
                     .buttonStyle(Nebenknopfstil(farbe: Farbe.alarmText))
-                    .accessibilityIdentifier("abmelden")
+                    .disabled(modell.beschaeftigt)
+                    .accessibilityIdentifier("raus")
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pausiert)
-        .confirmationDialog("Abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
-            Button("Abmelden", role: .destructive) { Task { await modell.abmelden() } }
-            Button("Weiter orten", role: .cancel) {}
+        .alert(Anzeige.rausFrage, isPresented: $modell.rausFragen) {
+            Button(Anzeige.ichBinRaus, role: .destructive) { Task { await modell.raus() } }
+            Button(Anzeige.weiterDabei, role: .cancel) {}
         } message: {
-            Text("Die Ortung endet. Für eine neue Anmeldung brauchst du wieder den QR-Code.")
+            Text(Anzeige.rausText)
         }
     }
 
