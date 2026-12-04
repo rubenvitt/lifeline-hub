@@ -211,7 +211,7 @@ export default function LageplanAnlageDialog({
       onCancel={abbrechen}
       destroyOnHidden
       closable={!laeuft}
-      mask={{ closable: !laeuft }}
+      mask={{ closable: false }}
       keyboard={!laeuft}
       footer={
         <Knopfreihe fuss>
