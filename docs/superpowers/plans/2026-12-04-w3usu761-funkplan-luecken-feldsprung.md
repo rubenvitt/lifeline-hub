@@ -84,7 +84,7 @@ Playwright (e2e).
   - `einsatzabschnittePfad(einsatzId, opts?: { abschnitt?; neu?; ansicht?; feld?: AbschnittFeld }): string`
   - `EIGENE_EINGABE` (`['wheel','touchstart','keydown','pointerdown'] as const`) aus `routing/rollGedaechtnis.ts`
 
-- [ ] **Step 1: Tests schreiben** (`deeplinks.test.ts`, `rollGedaechtnis.test.ts`)
+- [x] **Step 1: Tests schreiben** (`deeplinks.test.ts`, `rollGedaechtnis.test.ts`)
 
 ```ts
 it('die Feldmarke hängt an Einheit und Abschnitt und kommt zurück', () => {
@@ -113,20 +113,20 @@ Die genaue Form der vorhandenen Pfade (Basis `/einsaetze/1/…`) vorher an einem
 ablesen und die erwarteten Zeichenketten daran angleichen; die Reihenfolge der Parameter folgt
 `mitQuery` (erst `abschnitt`, dann `feld`).
 
-- [ ] **Step 2: Laufen lassen, rot sehen**
+- [x] **Step 2: Laufen lassen, rot sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/routing/deeplinks.test.ts src/routing/rollGedaechtnis.test.ts`
 Expected: FAIL (`parseEinheitFeld` fehlt, `feld` nicht in der Adresse)
 
-- [ ] **Step 3: Umsetzen.** Feldnamen als erschöpfender `Record<…, true>` mit `parse…` wie
+- [x] **Step 3: Umsetzen.** Feldnamen als erschöpfender `Record<…, true>` mit `parse…` wie
   `FUNKPLAN_ANSICHT_ERLAUBT`/`parseFunkplanAnsicht`; `feld` über `mitQuery`. `'feld'` an
   `ZIEL_PARAMETER` anhängen. `EIGENE_EINGABE` aus `RollWiederherstellung.tsx` nach
   `rollGedaechtnis.ts` verschieben und dort importieren (kein Verhalten ändert sich).
 
-- [ ] **Step 4: Grün sehen**, dazu `src/routing/rollGedaechtnis.guard.test.ts` und
+- [x] **Step 4: Grün sehen**, dazu `src/routing/rollGedaechtnis.guard.test.ts` und
   `src/components/RollWiederherstellung.test.tsx` (kein Filter heißt `feld`).
 
-- [ ] **Step 5: Commit** `feat(routing): Feldmarke ?feld= an Einheit und Abschnitt (LLH-2432)`
+- [x] **Step 5: Commit** `feat(routing): Feldmarke ?feld= an Einheit und Abschnitt (LLH-2432)`
 
 ---
 
@@ -164,7 +164,7 @@ Expected: FAIL (`parseEinheitFeld` fehlt, `feld` nicht in der Adresse)
    `ROLL_FRIST_MS` um ist. Aufräumen beim Aushängen. Das Halten überlebt das Räumen des
    Parameters (eigener Ref, nicht an den Parameterwert gebunden).
 
-- [ ] **Step 1: Tests schreiben** (`useFeldmarke.test.tsx`; Probe-Komponente mit
+- [x] **Step 1: Tests schreiben** (`useFeldmarke.test.tsx`; Probe-Komponente mit
   `<div data-feldmarke="funkrufname"><span data-lfh="angabe-anker"><button>Funkrufname
   eintragen</button></span></div>` in einem `MemoryRouter`, `scrollIntoView` als `vi.fn()` am
   Prototyp, `ResizeObserver` als Doppel, das seinen Callback herausgibt, `vi.useFakeTimers()`):
@@ -189,11 +189,11 @@ Expected: FAIL (`parseEinheitFeld` fehlt, `feld` nicht in der Adresse)
     Grund“ (`toHaveClass('feld-hervorgehoben')`, `style.background === ''`, `data-feldmarke`,
     `tabindex="-1"`); „ohne Marke bleibt alles wie bisher“ (kein `tabindex`, Grund inline).
 
-- [ ] **Step 2: Rot sehen**
+- [x] **Step 2: Rot sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/routing/useFeldmarke.test.tsx src/components/instrument/Datenraster.test.tsx`
 
-- [ ] **Step 3: Umsetzen.** `datenfeldStil` bekommt einen vierten Parameter `hervorgehoben:
+- [x] **Step 3: Umsetzen.** `datenfeldStil` bekommt einen vierten Parameter `hervorgehoben:
   boolean` und lässt dann `background` weg. Klasse in `index.css` direkt unter der Regel für
   `.zeile-hervorgehoben`, mit denselben Werten:
 
@@ -206,10 +206,10 @@ Run: `mise exec -- pnpm -C frontend vitest run src/routing/useFeldmarke.test.tsx
 }
 ```
 
-- [ ] **Step 4: Grün sehen**, dazu `mise exec -- pnpm -C frontend tsc --noEmit` (alle Aufrufer
+- [x] **Step 4: Grün sehen**, dazu `mise exec -- pnpm -C frontend tsc --noEmit` (alle Aufrufer
   von `datenfeldStil` angepasst).
 
-- [ ] **Step 5: Commit** `feat(frontend): Baustein Feldmarke, Datenfeld hervorhebbar (LLH-2432)`
+- [x] **Step 5: Commit** `feat(frontend): Baustein Feldmarke, Datenfeld hervorhebbar (LLH-2432)`
 
 ---
 
@@ -223,7 +223,7 @@ Run: `mise exec -- pnpm -C frontend vitest run src/routing/useFeldmarke.test.tsx
 - Consumes: `useFeldmarke`, `parseEinheitFeld`, `EinheitFeld`, `Datenfeld`-Props, `FeldmarkeZiel`
 - Produces: Prop `feldmarke?: EinheitFeld | null` an `EinheitKopf` und `EinheitFunk`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `EinheitFunk.test.tsx`: „das Feld Sprechgruppen ist Ziel der Feldmarke und hervorgehoben,
     wenn sie es nennt“ (`[data-feldmarke="sprechgruppen"]` mit Klasse bei
     `feldmarke="sprechgruppen"`, ohne Klasse sonst); dasselbe für `telefon` (die Hülle um
@@ -241,19 +241,19 @@ Run: `mise exec -- pnpm -C frontend vitest run src/routing/useFeldmarke.test.tsx
   `data-lfh="angabe-anker"` um sich, bekommt er es dort (eine Zeile), nicht einen zweiten Selektor
   im Hook.
 
-- [ ] **Step 2: Rot sehen**
+- [x] **Step 2: Rot sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/pages/EinheitDetailPage.test.tsx src/pages/einheit/EinheitFunk.test.tsx src/pages/einheit/EinheitKopf.test.tsx`
 
-- [ ] **Step 3: Umsetzen.** Seite: `const feldmarke = useFeldmarke(parseEinheitFeld, einheit ?
+- [x] **Step 3: Umsetzen.** Seite: `const feldmarke = useFeldmarke(parseEinheitFeld, einheit ?
   'bereit' : 'warten', einheitId)`; an Kopf und Funk durchreichen. Scheitert das Laden der
   Einheit (Fehlerzustand der Seite), `'verwerfen'`. Kopf und Funk: `feldmarke="…"` und
   `hervorgehoben={feldmarke === '…'}` am `Datenfeld`; das Telefon-Paneel bekommt `FeldmarkeZiel`
   um die Angabe.
 
-- [ ] **Step 4: Grün sehen** (die drei Dateien, dazu `src/pages/einheit`).
+- [x] **Step 4: Grün sehen** (die drei Dateien, dazu `src/pages/einheit`).
 
-- [ ] **Step 5: Commit** `feat(einheiten): Feldmarke auf Sprechgruppen, Funkrufname und Telefon (LLH-2432)`
+- [x] **Step 5: Commit** `feat(einheiten): Feldmarke auf Sprechgruppen, Funkrufname und Telefon (LLH-2432)`
 
 ---
 
@@ -273,7 +273,7 @@ Abschnitt gewählt ist und die Ansicht „Gliederung“ sein Detail zeichnet; so
 (Abschnitt gibt es nicht, oder der Link trug nur `feld`). `traeger` ist die ID des gewählten
 Abschnitts.
 
-- [ ] **Step 1: Tests schreiben** (`EinsatzabschnittePage.test.tsx`)
+- [x] **Step 1: Tests schreiben** (`EinsatzabschnittePage.test.tsx`)
   - „`?abschnitt=2&feld=sprechgruppen` wählt den Abschnitt, hebt das Feld Sprechgruppen hervor
     und räumt beide Parameter“ (`location.search === ''`, Klasse am
     `[data-feldmarke="sprechgruppen"]`, Fokus auf „Sprechgruppen eintragen“).
@@ -283,16 +283,16 @@ Abschnitts.
   - „`?feld=sprechgruppen` allein wird still geräumt“.
   - `AbschnittDetail.test.tsx`: Feld trägt `data-feldmarke`, Klasse nur mit `feldmarke`.
 
-- [ ] **Step 2: Rot sehen**
+- [x] **Step 2: Rot sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/pages/EinsatzabschnittePage.test.tsx src/pages/einsatzabschnitte/AbschnittDetail.test.tsx`
 
-- [ ] **Step 3: Umsetzen** wie beschrieben; `useQueryParamSelektion('abschnitt', …)` bleibt
+- [x] **Step 3: Umsetzen** wie beschrieben; `useQueryParamSelektion('abschnitt', …)` bleibt
   unverändert.
 
-- [ ] **Step 4: Grün sehen.**
+- [x] **Step 4: Grün sehen.**
 
-- [ ] **Step 5: Commit** `feat(abschnitte): Feldmarke auf das Feld Sprechgruppen (LLH-2432)`
+- [x] **Step 5: Commit** `feat(abschnitte): Feldmarke auf das Feld Sprechgruppen (LLH-2432)`
 
 ---
 
@@ -306,7 +306,7 @@ Run: `mise exec -- pnpm -C frontend vitest run src/pages/EinsatzabschnittePage.t
 - Consumes: `einheitDetailPfad(…, { feld })`, `einsatzabschnittePfad(…, { abschnitt, feld })`,
   `einsatzdatenPfad(einsatzId, { paneel: 'fuehrungsstelle' })`
 
-- [ ] **Step 1: Test schreiben**
+- [x] **Step 1: Test schreiben**
 
 ```tsx
 it('jede Lücke an Abschnitt oder Einheit führt auf das Feld, an dem die Angabe fehlt', async () => {
@@ -329,16 +329,16 @@ it('jede Lücke an Abschnitt oder Einheit führt auf das Feld, an dem die Angabe
   Tabelle führen weiter auf den Datensatz, ohne Feldmarke“ (vorhandener Test „führt jede Zeile
   per Link zu ihrem Pflegeort“ bleibt grün und unverändert).
 
-- [ ] **Step 2: Rot sehen**
+- [x] **Step 2: Rot sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/pages/FunkplanPage.test.tsx -t "Lücken"`
 
-- [ ] **Step 3: Umsetzen.** Eigene Zielbauer nur für die Lücken (`lueckeAbschnittZiel`,
+- [x] **Step 3: Umsetzen.** Eigene Zielbauer nur für die Lücken (`lueckeAbschnittZiel`,
   `lueckeEinheitZiel(id, feld)`); `abschnittZiel` und `funkplanKarte.titel.ziel` bleiben.
 
-- [ ] **Step 4: Grün sehen** (ganze Datei).
+- [x] **Step 4: Grün sehen** (ganze Datei).
 
-- [ ] **Step 5: Commit** `feat(funkplan): Lücken an Abschnitt und Einheit springen auf das Feld (LLH-2432)`
+- [x] **Step 5: Commit** `feat(funkplan): Lücken an Abschnitt und Einheit springen auf das Feld (LLH-2432)`
 
 ---
 
@@ -399,7 +399,7 @@ Run: `mise exec -- pnpm -C frontend vitest run src/pages/FunkplanPage.test.tsx -
   Schreibrecht „Kein Schreibrecht im Einsatz“ (die Konstante aus `skizze/bedienung.ts`
   exportieren und nutzen, nicht kopieren), mit Aktionen `null`.
 
-- [ ] **Step 1: Kern-Tests schreiben** (`sprechgruppeZuordnen.test.ts`, Netz über
+- [x] **Step 1: Kern-Tests schreiben** (`sprechgruppeZuordnen.test.ts`, Netz über
   `baueFernmeldenetz` mit kleinem Bestand wie in `fernmeldeskizze.test.ts`)
   - „bietet alle Stellen an, die die Sprechgruppe noch nicht tragen, in der Folge der
     Kanalbelegung“ (Teilnehmer fehlt unter `gruppen`, Titel und Reihenfolge wie oben).
@@ -413,13 +413,13 @@ Run: `mise exec -- pnpm -C frontend vitest run src/pages/FunkplanPage.test.tsx -
   - „hält bei der ersten Ablehnung an“: zweiter Aufruf wirft `new ApiError(403, …)`; dritter wird
     nie gerufen; Ergebnis `angekommen: ['ab-2']`, `fehler` ist der Fehler.
 
-- [ ] **Step 2: Rot sehen**, **Step 3: Kern umsetzen**, **Step 4: Grün sehen**
+- [x] **Step 2: Rot sehen**, **Step 3: Kern umsetzen**, **Step 4: Grün sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/fernmeldewesen/sprechgruppeZuordnen.test.ts`
 
-- [ ] **Step 5: Commit** `feat(fernmeldewesen): Kern für „Sprechgruppe zuordnen“ (LLH-2432)`
+- [x] **Step 5: Commit** `feat(fernmeldewesen): Kern für „Sprechgruppe zuordnen“ (LLH-2432)`
 
-- [ ] **Step 6: Dialog-Tests schreiben** (`SprechgruppeZuordnenDialog.test.tsx`)
+- [x] **Step 6: Dialog-Tests schreiben** (`SprechgruppeZuordnenDialog.test.tsx`)
   - „nennt die Sprechgruppe im Titel und ihre Teilnehmer mit Link“ (Dialog mit Namen „DMO 505
     zuordnen“; Link „Abschnitt Nord“ → `…?abschnitt=1&feld=sprechgruppen`).
   - „ohne Teilnehmer steht ‚keine‘“.
@@ -432,11 +432,11 @@ Run: `mise exec -- pnpm -C frontend vitest run src/fernmeldewesen/sprechgruppeZu
   - „eine Stelle ohne Schreibrecht ist nicht wählbar und nennt ihren Grund“.
   - „verschwindet die Sprechgruppe, schließt der Dialog“ (neu rendern mit Netz ohne sie).
 
-- [ ] **Step 7: Rot sehen**, **Step 8: Dialog umsetzen**, **Step 9: Grün sehen**
+- [x] **Step 7: Rot sehen**, **Step 8: Dialog umsetzen**, **Step 9: Grün sehen**
 
 Run: `mise exec -- pnpm -C frontend vitest run src/fernmeldewesen/SprechgruppeZuordnenDialog.test.tsx`
 
-- [ ] **Step 10: Seiten-Tests schreiben** (`FunkplanPage.test.tsx`; die Schreibaufrufe der Seite
+- [x] **Step 10: Seiten-Tests schreiben** (`FunkplanPage.test.tsx`; die Schreibaufrufe der Seite
   über `vi.mock('../fernmeldewesen/useSkizzenAktionen')` mit einem Doppel, das `ordneZu` als
   `vi.fn()` liefert bzw. `null`; `skizzenRechte` bleibt echt über `importOriginal`)
   - „eine einsatzlokale Sprechgruppe ohne Zuordnung öffnet am Treffer den Dialog“ (Knopf „DMO 999
@@ -451,11 +451,11 @@ Run: `mise exec -- pnpm -C frontend vitest run src/fernmeldewesen/SprechgruppeZu
     die Seite eine eigene Druckfassung der Lücken rendert; sonst entfällt der Fall und die
     Druck-CSS regelt es wie für `WahlKnopf`).
 
-- [ ] **Step 11: Rot sehen**, **Step 12: Seite verdrahten** (Zustand `zuordnenId: number |
+- [x] **Step 11: Rot sehen**, **Step 12: Seite verdrahten** (Zustand `zuordnenId: number |
   null`, Dialog nur mit `aktionen`), **Step 13: Grün sehen** (ganze Datei, dazu
   `mise exec -- pnpm -C frontend tsc --noEmit`)
 
-- [ ] **Step 14: Commit** `feat(funkplan): Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-2432)`
+- [x] **Step 14: Commit** `feat(funkplan): Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-2432)`
 
 ---
 
@@ -465,12 +465,12 @@ Run: `mise exec -- pnpm -C frontend vitest run src/fernmeldewesen/SprechgruppeZu
 - Modify: `frontend/AGENTS.md` („Deeplink-Muster“ ~Zeile 1983, „Deeplink-Hervorhebung“ ~Zeile 789), `frontend/src/fernmeldewesen/AGENTS.md` (Funkplan)
 - Create: `docs/architektur/entscheidungen/ADR-<n>-ein-hinweis-auf-eine-fehlende-angabe-springt-mit-der-feldmarke-auf-das-feld-und-oeffnet-nichts.md`
 
-- [ ] **Step 1: Nummer bestimmen.** `git fetch origin alpha`, höchste Nummer unter
+- [x] **Step 1: Nummer bestimmen.** `git fetch origin alpha`, höchste Nummer unter
   `docs/architektur/entscheidungen/` auf `origin/alpha` und in offenen PRs
   (`gh api 'repos/rubenvitt/lifeline-hub/pulls?state=open&per_page=100'`, Dateien mit `ADR-`)
   ansehen; die nächste freie nehmen (Stand beim Schreiben: ADR-0156 ist die letzte).
 
-- [ ] **Step 2: ADR schreiben** nach `VORLAGE.md`, unter 80 Zeilen. Kopf: `status: angenommen`,
+- [x] **Step 2: ADR schreiben** nach `VORLAGE.md`, unter 80 Zeilen. Kopf: `status: angenommen`,
   `datum: 2026-12-04`, `gilt_fuer`: `frontend/src/routing/deeplinks.ts`,
   `frontend/src/routing/rollGedaechtnis.ts`, `frontend/src/routing/useFeldmarke.ts`,
   `frontend/src/pages/EinheitDetailPage.tsx`, `frontend/src/pages/EinsatzabschnittePage.tsx`;
@@ -485,7 +485,7 @@ verlange 'feld\?: EinheitFeld' 'frontend/src/routing/deeplinks.ts'
 verlange 'feld\?: AbschnittFeld' 'frontend/src/routing/deeplinks.ts'
 ```
 
-- [ ] **Step 3: Regelzeilen schreiben.** „Deeplink-Muster“: ein Spiegelstrich **Feldmarke**
+- [x] **Step 3: Regelzeilen schreiben.** „Deeplink-Muster“: ein Spiegelstrich **Feldmarke**
   (Auftrag an Item-Route oder Auswahl, Namen erschöpfend, Verhalten in vier Stichworten: rollt
   und bleibt im Bild, hebt hervor, Fokus auf den Auslöser, öffnet nichts; Baustein
   `routing/useFeldmarke.ts`, Ziel über `Datenfeld feldmarke` oder `FeldmarkeZiel`; Verweis auf
@@ -494,13 +494,13 @@ verlange 'feld\?: AbschnittFeld' 'frontend/src/routing/deeplinks.ts'
   Ausweg (Feldmarke oder Dialog ‚zuordnen‘); zugeordnet wird aus dem Paneel nur über
   `SkizzenAktionen.ordneZu`.“ Keine Regel doppelt; Begründungen bleiben im Design-Doc.
 
-- [ ] **Step 4: Prüfen**
+- [x] **Step 4: Prüfen**
 
 Run: `./scripts/check-all.sh --nur schnell` (bzw. das Bündel, das ADR-Prüfung und Prettier der
 `AGENTS.md` trägt; Name im Skriptkopf nachlesen)
 Expected: grün, die ADR-Prüfung nennt die neue ADR als erfüllt
 
-- [ ] **Step 5: Commit** `docs(regeln): Feldmarke als Deeplink-Muster, ADR (LLH-2432)`
+- [x] **Step 5: Commit** `docs(regeln): Feldmarke als Deeplink-Muster, ADR (LLH-2432)`
 
 ---
 
