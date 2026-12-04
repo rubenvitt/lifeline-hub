@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Bereitet die App-Store-Version der Helfer-App vor (LLH-2384, ADR-0154). Eingereicht wird von
- * Hand: die App-Review braucht je Einreichung einen frischen Zugang (Einladung eines Testservers,
- * höchstens 72 Stunden gültig), den nur Ruben erzeugt.
+ * Hand. Den Zugang für die App-Review trägt das Skript aus `HELFER_REVIEW_ZUGANG` in leere
+ * Review-Notizen ein (LLH-2405, ADR-0157: stehender Review-Zugang eines Testservers); ohne die
+ * Variable bleibt der Platzhalter stehen, und Ruben ersetzt ihn von Hand.
  *
  *   TAG=v1.0.0 BUILD_NUMMER=1042 ASC_KEY_PATH=… node scripts/ios/appstore-vorbereiten.mjs
  *   TAG=v1.0.0-beta.3 STORE=true BUILD_NUMMER=1042 ASC_KEY_PATH=… node scripts/ios/appstore-vorbereiten.mjs
@@ -27,6 +28,8 @@
  *   TAG              Pflicht, freigegebener Release-Tag
  *   BUILD_NUMMER     Pflicht, CFBundleVersion des Builds (Ausgabe `build` von testflight.sh)
  *   STORE            optional, `true` nimmt auch einen Beta-Tag
+ *   HELFER_REVIEW_ZUGANG   optional, eine Zeile (Serveradresse und Code des Review-Zugangs); steht
+ *                    in keiner Ausgabe
  *   WARTE_MINUTEN    optional, so lange auf die Verarbeitung warten; Vorgabe 45
  *   GITHUB_STEP_SUMMARY  optional, dorthin kommen Ergebnis und die Schritte von Hand
  * Selbsttest: appstore-vorbereiten.test.mjs daneben.
@@ -68,6 +71,27 @@ const TEXTE = {
   datenschutzUrl: { datei: 'datenschutz-url.txt', url: true },
   reviewNotizen: { datei: 'review-notizen.txt', max: 4000 },
 };
+
+/** Platzhalterzeile der Vorlage `review-notizen.txt`, die den Zugang trägt. */
+const ZUGANG_ZEILE = /^Zugang: <[^\n]*$/m;
+
+/**
+ * Setzt den Review-Zugang (eine Zeile, etwa „https://<testserver> · Code XXXX-XXXX“) in die
+ * Vorlage der Review-Notizen. Ohne Zugang bleibt die Vorlage, wie sie ist. Die Fehler nennen den
+ * Wert nicht: er ist ein Geheimnis.
+ */
+export function notizenMitZugang(vorlage, zugang) {
+  const wert = (zugang ?? '').trim();
+  if (!wert) return vorlage;
+  if (/[\r\n]/.test(wert)) throw new Error('HELFER_REVIEW_ZUGANG: erwartet genau eine Zeile');
+  if (!ZUGANG_ZEILE.test(vorlage)) throw new Error('review-notizen.txt: die Platzhalterzeile „Zugang: <…>“ fehlt');
+  const notizen = vorlage.replace(ZUGANG_ZEILE, () => `Zugang: ${wert}`);
+  const laenge = [...notizen].length;
+  if (laenge > TEXTE.reviewNotizen.max) {
+    throw new Error(`Review-Notizen mit Zugang: ${laenge} Zeichen, Apple erlaubt höchstens ${TEXTE.reviewNotizen.max}`);
+  }
+  return notizen;
+}
 
 export const zustandVon = (version) => version.attributes.appVersionState ?? version.attributes.appStoreState;
 
@@ -242,7 +266,7 @@ export async function vorbereiten({
 }
 
 /** Zusammenfassung des Laufs (Markdown): Ergebnis und was Ruben von Hand tut. */
-export function zusammenfassung({ ergebnis, zustand, version, buildNummer, erste }) {
+export function zusammenfassung({ ergebnis, zustand, version, buildNummer, erste, zugang = false }) {
   if (ergebnis === 'bei-apple') {
     return `### App Store: ${APP_NAME} ${version}\n\nDie Version liegt schon bei Apple (${zustand}); dieser Build ist nur in TestFlight. Einen neuen Build bekommt der Store erst nach dieser Prüfung mit höherer \`HELFER_VERSION\` (\`scripts/ios/helfer-version.sh\`).\n`;
   }
@@ -254,11 +278,19 @@ export function zusammenfassung({ ergebnis, zustand, version, buildNummer, erste
     '',
     `Version, Build und Texte stehen in App Store Connect (${ASC_VERSION_LINK}). Einreichen von Hand (docs/betrieb/helfer-app.md, „App Store“):`,
     '',
-    '1. Auf einem Testserver eine Helfer-Einladung erzeugen (höchstens 72 Stunden gültig).',
-    '2. In den Review-Notizen „Zugang“ durch Serveradresse und Code ersetzen; Kontakt prüfen.',
-    ...(erste ? ['3. Erste Version: Bildschirmbilder (6,9″) und App-Datenschutz prüfen.'] : []),
-    `${erste ? 4 : 3}. „Zur Prüfung einreichen“. Nach bestandener Prüfung gibt Apple die Version selbst frei.`,
-    ...(erste ? ['5. Danach als Kontoinhaber „nicht gelistet“ beantragen (Formular Unlisted App Distribution).'] : []),
+    ...[
+      // Mit dem Geheimnis steht der stehende Review-Zugang schon in neu gefüllten Notizen;
+      // vorhandene Notizen überschreibt das Skript nie (ADR-0154).
+      ...(zugang
+        ? ['Review-Notizen prüfen: neu gefüllte tragen den Zugang aus dem Geheimnis HELFER_REVIEW_ZUGANG, vorhandene bleiben unverändert; Kontakt prüfen.']
+        : [
+          'Auf einem Testserver eine Helfer-Einladung erzeugen (höchstens 72 Stunden gültig).',
+          'In den Review-Notizen „Zugang“ durch Serveradresse und Code ersetzen; Kontakt prüfen.',
+        ]),
+      ...(erste ? ['Erste Version: Bildschirmbilder (6,9″) und App-Datenschutz prüfen.'] : []),
+      '„Zur Prüfung einreichen“. Nach bestandener Prüfung gibt Apple die Version selbst frei.',
+      ...(erste ? ['Danach als Kontoinhaber „nicht gelistet“ beantragen (Formular Unlisted App Distribution).'] : []),
+    ].map((schritt, i) => `${i + 1}. ${schritt}`),
     '',
   ].join('\n');
 }
@@ -278,6 +310,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const version = helferVersion(readFileSync(join(WURZEL, 'scripts', 'ios', 'helfer-version.sh'), 'utf8'));
     const texte = storeTexte();
+    const zugang = Boolean(env.HELFER_REVIEW_ZUGANG?.trim());
+    texte.reviewNotizen = notizenMitZugang(texte.reviewNotizen, env.HELFER_REVIEW_ZUGANG);
     const request = client({
       keyId: env.APP_STORE_CONNECT_KEY_ID,
       issuerId: env.APP_STORE_CONNECT_ISSUER_ID,
@@ -292,7 +326,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       texte,
       warteMs: Number(env.WARTE_MINUTEN || 45) * 60_000,
     });
-    const text = zusammenfassung({ ...ergebnis, version, buildNummer: env.BUILD_NUMMER });
+    const text = zusammenfassung({ ...ergebnis, version, buildNummer: env.BUILD_NUMMER, zugang });
     console.log(text);
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, text);
   } catch (err) {

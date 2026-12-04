@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  STORE_ORDNER, helferVersion, storeErlaubt, storeTexte, vorbereiten, zusammenfassung,
+  STORE_ORDNER, helferVersion, notizenMitZugang, storeErlaubt, storeTexte, vorbereiten, zusammenfassung,
 } from './appstore-vorbereiten.mjs';
 
 const TEXTE = storeTexte();
@@ -198,6 +198,67 @@ test('zusammenfassung: Schritte von Hand, bei der ersten Version Bilder, Datensc
   assert.match(zusammenfassung({ ergebnis: 'bei-apple', zustand: 'IN_REVIEW', version: '1.0.0' }), /liegt schon bei Apple \(IN_REVIEW\)/);
 });
 
+// ---------- Review-Zugang aus dem Geheimnis (LLH-2405, ADR-0157) ----------
+
+const ZUGANG = 'https://test.example · Code ABCD-EFGH';
+
+test('review-notizen.txt: stehender Zugang, der Server bestätigt selbst', () => {
+  assert.match(TEXTE.reviewNotizen, /Access for review \(standing test access\)/);
+  assert.match(TEXTE.reviewNotizen, /^Zugang: </m);
+  assert.match(TEXTE.reviewNotizen, /within about 15 seconds/);
+  assert.match(TEXTE.reviewNotizen, /sample task/i);
+  assert.doesNotMatch(TEXTE.reviewNotizen, /72 hours/);
+  assert.doesNotMatch(TEXTE.reviewNotizen, /several times a day/);
+});
+
+test('notizenMitZugang: ersetzt nur die Platzhalterzeile, ohne Zugang bleibt die Vorlage', () => {
+  const mit = notizenMitZugang(TEXTE.reviewNotizen, `  ${ZUGANG}\n`);
+  assert.match(mit, /^Zugang: https:\/\/test\.example · Code ABCD-EFGH$/m);
+  assert.doesNotMatch(mit, /<Serveradresse/);
+  const zeilen = (t) => t.split('\n').filter((z) => !z.startsWith('Zugang: '));
+  assert.deepEqual(zeilen(mit), zeilen(TEXTE.reviewNotizen));
+  for (const leer of [undefined, null, '', '  \n']) {
+    assert.equal(notizenMitZugang(TEXTE.reviewNotizen, leer), TEXTE.reviewNotizen);
+  }
+});
+
+test('notizenMitZugang: Ersatzmuster im Wert bleiben wörtlich', () => {
+  const mit = notizenMitZugang(TEXTE.reviewNotizen, 'https://t.example/$&$1 · Code $`X');
+  assert.match(mit, /^Zugang: https:\/\/t\.example\/\$&\$1 · Code \$`X$/m);
+});
+
+test('notizenMitZugang: bricht ab, ohne den Wert zu nennen', () => {
+  const nennt = (err) => !/geheim/.test(err.message);
+  assert.throws(() => notizenMitZugang(TEXTE.reviewNotizen, 'geheim-1\ngeheim-2'), (err) => /eine Zeile/.test(err.message) && nennt(err));
+  assert.throws(() => notizenMitZugang('ohne Platzhalter', 'geheim'), (err) => /Zugang: </.test(err.message) && nennt(err));
+  assert.throws(() => notizenMitZugang(TEXTE.reviewNotizen, 'geheim'.repeat(700)), (err) => /4000/.test(err.message) && nennt(err));
+});
+
+test('mit Zugang: leere Notizen bekommen ihn, vorhandene bleiben unberührt', async () => {
+  const texte = { ...TEXTE, reviewNotizen: notizenMitZugang(TEXTE.reviewNotizen, ZUGANG) };
+  const neu = api({ detail: 404 });
+  await lauf(neu, { texte });
+  assert.match(schreibend(neu).at(-1).body.data.attributes.notes, /^Zugang: https:\/\/test\.example · Code ABCD-EFGH$/m);
+  const leer = api({ detail: { id: 'd1', attributes: { notes: ' ' } } });
+  await lauf(leer, { texte });
+  assert.match(schreibend(leer).at(-1).body.data.attributes.notes, /Code ABCD-EFGH/);
+  const alt = api({ detail: { id: 'd1', attributes: { notes: 'Zugang: alt' } } });
+  await lauf(alt, { texte });
+  assert.equal(schreibend(alt).some((c) => c.path.startsWith('/v1/appStoreReviewDetails')), false);
+});
+
+test('zusammenfassung: mit Zugang kein Handschritt für die Einladung', () => {
+  const mit = zusammenfassung({ ergebnis: 'bereit', version: '1.1.0', buildNummer: '1050', erste: false, zugang: true });
+  assert.doesNotMatch(mit, /Einladung erzeugen/);
+  assert.match(mit, /^1\. Review-Notizen prüfen/m);
+  assert.match(mit, /HELFER_REVIEW_ZUGANG/);
+  assert.match(mit, /^2\. „Zur Prüfung einreichen“/m);
+  const erst = zusammenfassung({ ergebnis: 'bereit', version: '1.0.0', buildNummer: '1042', erste: true, zugang: true });
+  assert.match(erst, /^2\. Erste Version: Bildschirmbilder/m);
+  assert.match(erst, /^3\. „Zur Prüfung einreichen“/m);
+  assert.match(erst, /^4\. Danach als Kontoinhaber/m);
+});
+
 const cli = (env) => execFileSync(process.execPath, [fileURLToPath(new URL('./appstore-vorbereiten.mjs', import.meta.url))], {
   env: {
     PATH: process.env.PATH, APP_STORE_CONNECT_KEY_ID: 'K', APP_STORE_CONNECT_ISSUER_ID: 'I',
@@ -209,6 +270,13 @@ const cli = (env) => execFileSync(process.execPath, [fileURLToPath(new URL('./ap
 test('CLI: Alpha nie, Beta ohne Schalter nicht, beides grün ohne Netz und ohne Schlüssel', () => {
   assert.match(cli({ TAG: 'v1.0.0-alpha.212', STORE: 'true' }), /Kanal alpha: Lifeline Helfer geht nicht in den App Store \(Alpha geht nie/);
   assert.match(cli({ TAG: 'v1.0.0-beta.3' }), /Kanal beta: .*Beta nur mit dem Schalter store/);
+});
+
+test('CLI: der Zugang steht in keiner Ausgabe', () => {
+  const geheim = 'https://geheim.example · Code GEHE-IM12';
+  assert.doesNotMatch(cli({ TAG: 'v1.0.0-alpha.212', HELFER_REVIEW_ZUGANG: geheim }), /geheim|GEHE/);
+  assert.throws(() => cli({ TAG: 'v1.0.0', HELFER_REVIEW_ZUGANG: geheim }), (err) => err.status === 1 && !/geheim|GEHE/.test(err.stderr + err.stdout));
+  assert.throws(() => cli({ TAG: 'v1.0.0', HELFER_REVIEW_ZUGANG: 'geheim-1\ngeheim-2' }), (err) => err.status === 1 && /eine Zeile/.test(err.stderr) && !/geheim/.test(err.stderr + err.stdout));
 });
 
 test('CLI: stabiler Tag ohne lesbaren Schlüssel bricht rot ab (kein stilles Auslassen)', () => {
