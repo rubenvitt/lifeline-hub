@@ -48,7 +48,7 @@ am Hinweis.
 seine Karte hervorgehoben und einmal ins Bild gerollt; bei den Aufträgen ist er gewählt, sodass
 Quittieren und „Vollzug melden“ rechts stehen. Die Handlung steht an der Karte schon heute
 (Bestätigen, Erledigt, Status weiterschalten, Lagezustand setzen); die Karten selbst ändert diese
-Aufgabe nicht. Eine Ausnahme davon ist offen, siehe „Offene Frage“.
+Aufgabe nicht (siehe „Entschieden: ‚n dringend‘“).
 
 ## Ansätze
 
@@ -209,9 +209,9 @@ Gruppe „Fällig“ auch getragene Fristen zeigt, ändert diese Aufgabe nicht.
 - e2e, ein Fall: Überblick, Klick auf „1 Sofortmeldung“, Band und hervorgehobene Karte, „Bestätigen“,
   Liste nennt „Keine offenen Sofortmeldungen“.
 
-## Offene Frage: „n dringend“ und Sofortmeldungen ohne Bestätigungspflicht
+## Entschieden: „n dringend“ und Sofortmeldungen ohne Bestätigungspflicht
 
-Gefunden beim Gegenlesen. „n dringend“ zählt offene, unbestätigte dringende Meldungen. „Bestätigen“
+Gefunden beim Gegenlesen, entschieden von Ruben am 04.12.2026: **a, die Karte bleibt.** „n dringend“ zählt offene, unbestätigte dringende Meldungen. „Bestätigen“
 gibt es an der Karte nur bei Bestätigungspflicht, und die ist nur bei Sofortmeldungen vorbelegt
 (dort abwählbar). Eine dringende Meldung verlässt die Zahl deshalb erst mit „erledigt“. Die Karte
 zeigt als Knopf den nächsten Statusschritt: „Sichten“ (neu), „Bearbeitung beginnen“ (gesichtet),
@@ -219,18 +219,17 @@ zeigt als Knopf den nächsten Statusschritt: „Sichten“ (neu), „Bearbeitung
 melden“ im ⋮. Nach der Regel genügt ein Datensatz nicht, an dem die Handlung erst gesucht werden
 muss.
 
-- **a (Empfehlung): Die Karte bleibt.** Der Knopf an der Karte ist der nächste Schritt der
+- **a (gewählt): Die Karte bleibt.** Der Knopf an der Karte ist der nächste Schritt der
   Bearbeitung, und das ist die Handlung, die eine dringende Meldung verlangt; „erledigt“ ist ihr
   Ende, nicht ihr erster Griff. Zeile 3 der Bestandsaufnahme gilt mit der eingegrenzten Liste als
   erfüllt. Ob „n dringend“ besser nur ungesichtete zählt (dann löste „Sichten“ den Eintrag), ist
   eine Frage an die Zählregel und wird eine Folgeaufgabe.
-- **b: Unter `nur=dringend` und `nur=sofort` steht „Als erledigt melden“ zusätzlich als Knopf.**
+- **b (verworfen): Unter `nur=dringend` und `nur=sofort` steht „Als erledigt melden“ zusätzlich als Knopf.**
   Löst den Eintrag mit einem Klick, aber die Karte sähe je nach Eingrenzung anders aus und lüde
   dazu ein, eine dringende Meldung ungesichtet abzuhaken.
 
-## Entscheidungen des Bauenden (in der Abstimmung nicht einzeln besprochen)
+## Entscheidungen des Bauenden (mit dem Design-Doc am 04.12.2026 freigegeben)
 
-Zum Prüfen beim Lesen:
 
 1. Die Eingrenzung gilt nur in der Vorgabe-Sicht; ein Sicht-, Ansichts- oder Reiterwechsel löst sie.
 2. Erledigte Meldungen mit überfälliger Bestätigung stehen als eigene Gruppe in der Sicht „Offen“,
