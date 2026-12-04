@@ -32,6 +32,20 @@ use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
 
+/// SQL-Bedingung „der Einsatz `e` darf die Instanz verlassen“ (ADR-0157): kein Demo-Einsatz
+/// (LFH-690) und kein Review-Einsatz. Jede Abfrage, die Einsätze spiegelt, mit einer
+/// Führungsakte versieht, Hinweise über einen Hub schickt oder archiviert, nimmt diesen Baustein;
+/// eine eigene Bedingung auf `demo_import` verbietet die Prüfung der ADR. Erwartet den Alias `e`.
+macro_rules! verlaesst_instanz_sql {
+    () => {
+        concat!(
+            "NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) AND NOT ",
+            crate::helfer::review_zugang::review_einsatz_sql!()
+        )
+    };
+}
+pub(crate) use verlaesst_instanz_sql;
+
 /// Höchstlänge der meldenden Stelle nach dem Trimmen (LFH-1194, `src/AGENTS.md`,
 /// „Eingabegrenzen“). Gleich [`crate::externe_stelle::BEZEICHNUNG_MAX`]: jede Stelle aus dem
 /// Katalog passt hinein. Geprüft nur beim Ändern; ein längerer Altwert bleibt stehen.

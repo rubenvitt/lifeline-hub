@@ -29,8 +29,10 @@ use utoipa::ToSchema;
 
 /// Kandidaten zum Archivieren (Bind 1: Status, 2: jetzt). Wie die Übergabe an der meldenden Seite
 /// (`spiegel::lebensende::faellige_verwahrungen`): kein Spiegel, nicht vorgemerkt, nicht
-/// geschwärzt, kein offenes Löschersuchen, kein Demo-Einsatz, nicht beim Abräumen.
-const FAELLIG: &str = "FROM einsatz e \
+/// geschwärzt, kein offenes Löschersuchen, kein Demo- oder Review-Einsatz
+/// (`verlaesst_instanz_sql!`), nicht beim Abräumen.
+const FAELLIG: &str = concat!(
+    "FROM einsatz e \
      WHERE e.spiegel = 0 AND e.status = ?1 \
        AND e.geloescht_at IS NULL AND e.geschwaerzt_at IS NULL \
        AND e.nachbereitung_bis GLOB \
@@ -42,12 +44,13 @@ const FAELLIG: &str = "FROM einsatz e \
        AND NOT EXISTS (SELECT 1 FROM instanz_kopplung_org ko \
                        JOIN instanz_kopplung k ON k.id = ko.kopplung_id \
                        WHERE ko.org_id = e.org_id AND k.richtung = 'meldet_sich' \
-                         AND k.art = 'standard' AND ko.widerrufen_at IS NULL) \
-       AND NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) \
-       AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
+                         AND k.art = 'standard' AND ko.widerrufen_at IS NULL) AND ",
+    crate::einsatz::verlaesst_instanz_sql!(),
+    " AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
        AND NOT EXISTS (SELECT 1 FROM einsatz_archiv a WHERE a.einsatz_id = e.id) \
        AND NOT EXISTS (SELECT 1 FROM schwaerzung_antrag s WHERE s.einsatz_id = e.id \
-                       AND s.zurueckgenommen_at IS NULL AND s.vollzogen_at IS NULL)";
+                       AND s.zurueckgenommen_at IS NULL AND s.vollzogen_at IS NULL)"
+);
 
 /// Einsätze, die zu `jetzt` zu archivieren sind.
 pub async fn faellige(pool: &SqlitePool, jetzt: &str) -> Result<Vec<i64>, AppError> {

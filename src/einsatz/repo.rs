@@ -466,14 +466,15 @@ macro_rules! spiegel_spalten {
 /// Die Hubs, über die die Hinweise des Einsatzes `e` reisen und deren iOS-Push das Relais sperrt
 /// (LLH-2074), als JSON-Liste von `instanz::spiegel::hinweis::IosPushHubSperre`, wortgleich in
 /// `laden` und `liste_fuer`. Die Menge ist die von `instanz::spiegel::hinweis::ziele` (aktive
-/// meldende Kopplung, die Hinweise annimmt, Zuordnung nicht widerrufen, kein Spiegel-, Demo- oder
-/// abzuräumender Einsatz), dazu iOS-Push angeboten und gesperrt und mindestens ein Konto aus der
+/// meldende Kopplung, die Hinweise annimmt, Zuordnung nicht widerrufen, kein Spiegel-, Demo-,
+/// Review- oder abzuräumender Einsatz), dazu iOS-Push angeboten und gesperrt und mindestens ein Konto aus der
 /// Kopplung (nur ihm pusht der Hub, `konten_am_hub`; eine Direktkopplung vor Ort trägt keine).
 /// Korreliert, damit keine der
 /// beiden Abfragen einen weiteren Join braucht.
 macro_rules! ios_push_hub_gesperrt_spalte {
     () => {
-        "COALESCE((SELECT json_group_array(json_object('hub_name', ik.gegenueber_name, \
+        concat!(
+            "COALESCE((SELECT json_group_array(json_object('hub_name', ik.gegenueber_name, \
                      'since', ik.gegenueber_ios_push_gesperrt_seit)) \
             FROM instanz_kopplung_org io JOIN instanz_kopplung ik ON ik.id = io.kopplung_id \
             WHERE io.org_id = e.org_id AND io.widerrufen_at IS NULL AND e.spiegel = 0 \
@@ -481,10 +482,11 @@ macro_rules! ios_push_hub_gesperrt_spalte {
               AND ik.gegenueber_hinweise = 1 AND ik.gegenueber_ios_push = 1 \
               AND ik.gegenueber_ios_push_gesperrt_seit IS NOT NULL \
               AND EXISTS (SELECT 1 FROM stammdaten_herkunft h \
-                          WHERE h.kopplung_org_id = io.id AND h.art = 'konto') \
-              AND NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) \
-              AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id)), \
+                          WHERE h.kopplung_org_id = io.id AND h.art = 'konto') AND ",
+            crate::einsatz::verlaesst_instanz_sql!(),
+            " AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id)), \
             '[]') AS ios_push_hub_gesperrt"
+        )
     };
 }
 

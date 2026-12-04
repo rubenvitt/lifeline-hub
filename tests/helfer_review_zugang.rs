@@ -899,3 +899,209 @@ async fn ohne_schalter_sind_die_routen_am_alten_review_einsatz_frei() {
         .unwrap();
     assert_eq!(marke, 0, "eine Route setzt die Marke nie");
 }
+
+// ---------- Der Review-Einsatz verlässt die Instanz nicht ----------
+
+/// Ein Server mit eingerichtetem Review-Einsatz, einem gewöhnlichen Einsatz als Gegenprobe und
+/// einer aktiven Kopplung zu einem Hub, die Hinweise annimmt. Liefert
+/// `(app, pool, admin, review, gewoehnlich, org)`.
+async fn gekoppelt() -> (axum::Router, SqlitePool, String, i64, i64, i64) {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let (review, _) = eingerichtet(&pool, &an()).await;
+    let gewoehnlich = einsatz_anlegen(&app, &admin).await;
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM einsatz WHERE id = ?")
+        .bind(review)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    lifeline_hub::instanz::identitaet::load_or_create(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung (id, gegenueber_kennung, gegenueber_schluessel, \
+         gegenueber_name, richtung, zustand, gegenueber_adresse, gegenueber_hinweise) \
+         VALUES (1, 'gegen', 'x', 'Hub', 'meldet_sich', 'aktiv', 'https://hub.example.org', 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instanz_kopplung_org (id, kopplung_id, org_id, fremde_org_kennung, \
+         fremde_org_name) VALUES (1, 1, ?, 'hub/1', 'Org')",
+    )
+    .bind(org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    (app, pool, admin, review, gewoehnlich, org)
+}
+
+async fn gefuehrte(pool: &SqlitePool, org: i64) -> Vec<i64> {
+    let mut conn = pool.acquire().await.unwrap();
+    lifeline_hub::instanz::spiegel::liefern::list_gefuehrt(
+        &mut conn,
+        org,
+        &std::collections::HashMap::new(),
+    )
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|g| g.id)
+    .collect()
+}
+
+#[tokio::test]
+async fn review_einsatz_steht_nicht_in_list_gefuehrt_auch_nicht_nach_widerruf() {
+    let (_app, pool, _admin, review, gewoehnlich, org) = gekoppelt().await;
+    assert_eq!(gefuehrte(&pool, org).await, vec![gewoehnlich]);
+    // Ohne Schalter ist die Einladung widerrufen; der Einsatz bleibt trotzdem lokal.
+    review_zugang::sichern(&pool, &aus()).await.unwrap();
+    let ids = gefuehrte(&pool, org).await;
+    assert!(!ids.contains(&review), "{ids:?}");
+    assert!(ids.contains(&gewoehnlich));
+}
+
+#[tokio::test]
+async fn review_einsatz_bekommt_keine_fuehrungsakte() {
+    let (_app, pool, _admin, review, gewoehnlich, _org) = gekoppelt().await;
+    sqlx::query("UPDATE instanz_identitaet SET fuehrung_an = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    lifeline_hub::instanz::fuehrung::repo::ensure_akten(&mut conn)
+        .await
+        .unwrap();
+    drop(conn);
+    let akten: Vec<i64> =
+        sqlx::query_scalar("SELECT einsatz_id FROM einsatz_fuehrung ORDER BY einsatz_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(akten, vec![gewoehnlich], "Akte nur am gewöhnlichen Einsatz");
+    let kennung: Option<String> = sqlx::query_scalar("SELECT kennung FROM einsatz WHERE id = ?")
+        .bind(review)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        kennung, None,
+        "der Review-Einsatz bekommt keine Kennung zum Spiegeln"
+    );
+}
+
+#[tokio::test]
+async fn review_einsatz_hat_keine_hinweisziele() {
+    let (_app, pool, _admin, review, gewoehnlich, _org) = gekoppelt().await;
+    let mut conn = pool.acquire().await.unwrap();
+    let am_review = lifeline_hub::instanz::spiegel::hinweis::ziele(&mut conn, review)
+        .await
+        .unwrap();
+    assert!(am_review.is_empty(), "kein Hinweis verlässt die Instanz");
+    let am_gewoehnlichen = lifeline_hub::instanz::spiegel::hinweis::ziele(&mut conn, gewoehnlich)
+        .await
+        .unwrap();
+    assert_eq!(am_gewoehnlichen.len(), 1, "Gegenprobe");
+}
+
+/// Beide Einsätze abgeschlossen und über die Nachbereitung hinaus.
+async fn beide_faellig(pool: &SqlitePool, einsaetze: [i64; 2]) {
+    for id in einsaetze {
+        sqlx::query(
+            "UPDATE einsatz SET status = 'abgeschlossen', \
+             nachbereitung_bis = '2026-11-01 00:00:00' WHERE id = ?",
+        )
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn review_einsatz_wird_nicht_zur_verwahrung_faellig() {
+    let (_app, pool, _admin, review, gewoehnlich, _org) = gekoppelt().await;
+    beide_faellig(&pool, [review, gewoehnlich]).await;
+    let mut conn = pool.acquire().await.unwrap();
+    let orgs = lifeline_hub::instanz::repo::list_orgs_aktiv(&mut conn, 1)
+        .await
+        .unwrap();
+    assert_eq!(orgs.len(), 1, "Vorbedingung");
+    lifeline_hub::instanz::spiegel::lebensende::faellige_verwahrungen(
+        &mut conn,
+        "ich",
+        &orgs,
+        "2026-12-04 12:00:00",
+    )
+    .await
+    .unwrap();
+    drop(conn);
+    // Fällig heißt: der Einsatz bekommt seine Kennung zum Liefern.
+    let kennungen: Vec<(i64, Option<String>)> =
+        sqlx::query_as("SELECT id, kennung FROM einsatz WHERE id IN (?, ?) ORDER BY id")
+            .bind(review)
+            .bind(gewoehnlich)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    for (id, kennung) in kennungen {
+        assert_eq!(kennung.is_some(), id == gewoehnlich, "Einsatz {id}");
+    }
+}
+
+#[tokio::test]
+async fn review_einsatz_wird_nicht_archiviert() {
+    let (_app, pool, _admin, review, gewoehnlich, org) = gekoppelt().await;
+    // Das Archiv greift nur ohne meldende Standardkopplung.
+    sqlx::query("DELETE FROM instanz_kopplung_org")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO org_archiv_empfaenger (org_id, empfaenger, bezeichnung, fingerabdruck, \
+         geprueft_at) VALUES (?, 'age1x', 'Archiv', 'fp', '2026-11-01 00:00:00')",
+    )
+    .bind(org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    beide_faellig(&pool, [review, gewoehnlich]).await;
+    let faellig = lifeline_hub::einsatz::archiv::faellige(&pool, "2026-12-04 12:00:00")
+        .await
+        .unwrap();
+    assert_eq!(faellig, vec![gewoehnlich]);
+}
+
+/// Das Band „iOS-Push des Hubs gesperrt“ liest dieselbe Grundmenge wie die Hinweisziele.
+#[tokio::test]
+async fn review_einsatz_nennt_keine_gesperrten_hubs() {
+    let (app, pool, admin, review, gewoehnlich, org) = gekoppelt().await;
+    sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_ios_push = 1, \
+         gegenueber_ios_push_gesperrt_seit = '2026-11-23 06:00:00'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO stammdaten_herkunft (kopplung_org_id, org_id, art, fremder_schluessel, \
+         lokaler_schluessel) VALUES (1, ?, 'konto', 'h1', '1')",
+    )
+    .bind(org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let hubs = |id: i64| {
+        let app = app.clone();
+        let admin = admin.clone();
+        async move {
+            let (s, v) =
+                anfrage_json(&app, "GET", &format!("/api/incidents/{id}"), &admin, None).await;
+            assert_eq!(s, StatusCode::OK, "{v}");
+            v["ios_push_hub_gesperrt"].as_array().map_or(0, Vec::len)
+        }
+    };
+    assert_eq!(hubs(gewoehnlich).await, 1, "Gegenprobe");
+    assert_eq!(hubs(review).await, 0);
+}
