@@ -7,7 +7,7 @@ gilt_fuer:
   - src/helfer/sichtung.rs
   - src/routes/helfer_geraet.rs
   - src/routes/helfer.rs
-  - migrations/0421_helfer_sichtung.sql
+  - migrations/0422_helfer_sichtung.sql
 herleitung:
   - Zunder LLH-2443 (Entwurf, freigegeben 04.12.2026) und LLH-2444 (Bauplan)
   - docs/architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md
