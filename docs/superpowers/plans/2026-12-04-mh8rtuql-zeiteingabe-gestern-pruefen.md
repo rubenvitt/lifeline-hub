@@ -127,7 +127,7 @@ Zukunft`).
   Schlüssel fehlt, wenn nicht ungewöhnlich). Neue Prop `ohneZukunftHinweis?: boolean` an
   `ZeitpunktEingabe`: der Aufrufer nennt die Zukunft am geltenden Wert selbst.
 
-- [ ] **Step 1: Tests schreiben** (im `describe` mit `uhrSteht('2026-11-12T16:59:00Z')`, 17:59 Berlin)
+- [x] **Step 1: Tests schreiben** (im `describe` mit `uhrSteht('2026-11-12T16:59:00Z')`, 17:59 Berlin)
 
 ```tsx
 it('Ereignisfeld nennt eine Zeit knapp voraus in Achtung, beim Tippen und danach (LLH-2426)', async () => {
@@ -153,15 +153,15 @@ it('harte Grenze: „1810“ wird nicht übernommen, das Feld nennt „liegt in 
 `EinsatzdatenPage.test.tsx`, bestehender Test „seit in der Zukunft“: zusätzlich kein Text
 `/^in \d/` neben dem Hinweis „liegt … in der Zukunft“.
 
-- [ ] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/anzeige/ZeitpunktEingabe.test.tsx src/anzeige/zukunftGrund.test.ts src/pages/EinsatzdatenPage.test.tsx`
-- [ ] **Step 3: Umsetzen** — Ereignisfeld = `art === 'ereignis' || (art === undefined &&
+- [x] **Step 2: Rot sehen** — `mise exec -- pnpm exec vitest run src/anzeige/ZeitpunktEingabe.test.tsx src/anzeige/zukunftGrund.test.ts src/pages/EinsatzdatenPage.test.tsx`
+- [x] **Step 3: Umsetzen** — Ereignisfeld = `art === 'ereignis' || (art === undefined &&
   keineZukunftstage)`. Beim Tippen hängt die Kurzform an der Deutung (statt „morgen“), am geltenden
   Wert steht sie als Hinweis der Art `tag` (vor „morgen“), außer mit `ohneZukunftHinweis` oder
   `nurTag`. Farbe und `data-ungewoehnlich` am Suffix; der Effekt für `onHinweis` hängt zusätzlich an
   `ungewoehnlich`. `EinsatzleiterAngabe` setzt `ohneZukunftHinweis`. Kopfkommentar des Bausteins
   nachziehen.
-- [ ] **Step 4: Grün sehen** — dieselben drei Dateien.
-- [ ] **Step 5: Commit** — `feat(zeiteingabe): Ereignisfeld nennt eine Zeit in der Zukunft in Achtung`
+- [x] **Step 4: Grün sehen** — dieselben drei Dateien.
+- [x] **Step 5: Commit** — `feat(zeiteingabe): Ereignisfeld nennt eine Zeit in der Zukunft in Achtung`
 
 ### Task 3: ETB — Rückfrage greift bei bloßer Uhrzeit
 

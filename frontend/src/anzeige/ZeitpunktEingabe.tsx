@@ -15,6 +15,10 @@
  *   Formular mit `Feld` sendet dann nicht, statt still den alten Wert zu senden.
  * - Liegt der geltende Wert gestern oder morgen, steht das am Feld, auch nach der Übernahme
  *   (LLH-1768): „1700“ um 17:59 in einem Fristfeld ist morgen.
+ * - Ein Ereignisfeld nennt eine Zeit in der Zukunft in Achtung („in 10 min“), beim Tippen an der
+ *   Deutung und danach am geltenden Wert (LLH-2426, `frontend/AGENTS.md`, „Zeiteingabe ist ein
+ *   Textfeld“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
+ *   übernimmt sie nicht und nennt den Grund.
  * - `value`/`onChange` tauschen ABSOLUTE Zeitpunkte; `onChange` feuert nur bei einem anderen
  *   Zeitpunkt, ein unberührtes Feld behält den gelesenen (Spec: „Unverändertes Speichern
  *   verschiebt nichts“).
@@ -56,17 +60,22 @@ import { ZeitKalender } from './ZeitKalender';
 import { ZeitSchnellwahlKnoepfe } from './ZeitSchnellwahlKnoepfe';
 import { deuteZeit, type Deutung, type ZeitArt } from './zeitParser';
 import { browserZone, effektiveZone, istZukunftstag, zuWanduhr } from './zeitEingabe';
+import { zukunftKurz } from './zukunftGrund';
 import './ZeitpunktEingabe.css';
 
 export type { ZeitArt } from './zeitParser';
 
 /**
  * Was das Feld neben der Eingabe sagt: der Grund einer unlesbaren Eingabe, die Deutung beim Tippen
- * („= 171430okt26 · gestern“) oder „gestern“/„morgen“ am geltenden Wert.
+ * („= 171430okt26 · gestern“) oder „gestern“/„morgen“ am geltenden Wert. In einem Ereignisfeld
+ * steht statt des Tags der Abstand einer Zeit in der Zukunft („in 10 min“), dann mit
+ * `ungewoehnlich` (LLH-2426): der Aufrufer zeigt ihn in Achtung.
  */
 export interface ZeitHinweis {
   art: 'grund' | 'deutung' | 'tag';
   text: string;
+  /** Die Zeit liegt in einem Ereignisfeld in der Zukunft; fehlt sonst. */
+  ungewoehnlich?: true;
 }
 
 /** Kanonischer Name einer Zone (Aliasse wie `Etc/UTC` → `UTC`), damit der Hinweis nicht flackert. */
@@ -198,6 +207,11 @@ export interface ZeitpunktEingabeProps {
    * Hinweis die Eingabe verdrängte (ETB-Feldzeile, LLH-1917). Der rote Rahmen bleibt am Feld.
    */
   onHinweis?: (hinweis: ZeitHinweis | null) => void;
+  /**
+   * Der Aufrufer nennt eine Zeit in der Zukunft am geltenden Wert selbst (etwa über
+   * `InlineAngabe ungewoehnlich`); das Feld nennt sie dann nur noch beim Tippen (LLH-2426).
+   */
+  ohneZukunftHinweis?: boolean;
   /** Ereignis (Vergangenheit) oder Frist (Zukunft): wohin eine Uhrzeit ohne Tag fällt. */
   art?: ZeitArt;
   /** Tage nach „heute“ (Kalender der Anzeigezone) sind nicht wählbar; ohne `art` = Ereignis. */
@@ -252,6 +266,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
     onOk,
     onDiscard,
     onHinweis,
+    ohneZukunftHinweis,
     art,
     keineZukunftstage,
     schnellwahl,
@@ -398,18 +413,31 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
   /** „gestern“/„morgen“ am geltenden Wert, solange nicht getippt wird (LLH-1768). */
   const tagHinweis =
     wert && !nurTag && deutung === null ? tagNachbar(wert, z.zone, serverJetzt()) : null;
+  // Ein Ereignis in der Zukunft ist ungewöhnlich (LLH-2426): der Abstand geht dem Tag vor.
+  const istEreignis = art === 'ereignis' || (art === undefined && keineZukunftstage === true);
+  const voraus = (zeit: Dayjs | null | undefined) =>
+    istEreignis && !nurTag ? zukunftKurz(zeit, serverJetzt()) : null;
+  const vorausGetippt = deutung?.ok ? voraus(deutung.zeitpunkt) : null;
+  const vorausAmWert = deutung === null && !ohneZukunftHinweis ? voraus(wert) : null;
   const hinweis: ZeitHinweis | null = grund
     ? { art: 'grund', text: grund }
     : deutung?.ok && deutung.zeitpunkt
       ? {
           art: 'deutung',
           text: `= ${feldText(deutung.zeitpunkt, z, nurTag ? 'tag' : 'zeitpunkt')}${
-            deutung.hinweis ? ` · ${deutung.hinweis}` : ''
+            vorausGetippt
+              ? ` · ${vorausGetippt}`
+              : deutung.hinweis
+                ? ` · ${deutung.hinweis}`
+                : ''
           }`,
+          ...(vorausGetippt ? { ungewoehnlich: true as const } : {}),
         }
-      : tagHinweis
-        ? { art: 'tag', text: tagHinweis }
-        : null;
+      : vorausAmWert
+        ? { art: 'tag', text: vorausAmWert, ungewoehnlich: true }
+        : tagHinweis
+          ? { art: 'tag', text: tagHinweis }
+          : null;
   // Gemeldet wird nur ein anderer Hinweis; beim Aushängen steht keiner mehr.
   const onHinweisRef = useRef(onHinweis);
   useLayoutEffect(() => {
@@ -417,25 +445,39 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
   });
   const hinweisArt = hinweis?.art ?? null;
   const hinweisWort = hinweis?.text ?? null;
+  const hinweisUngewoehnlich = hinweis?.ungewoehnlich === true;
   useEffect(() => {
     onHinweisRef.current?.(
-      hinweisArt && hinweisWort !== null ? { art: hinweisArt, text: hinweisWort } : null,
+      hinweisArt && hinweisWort !== null
+        ? {
+            art: hinweisArt,
+            text: hinweisWort,
+            ...(hinweisUngewoehnlich ? { ungewoehnlich: true as const } : {}),
+          }
+        : null,
     );
-  }, [hinweisArt, hinweisWort]);
+  }, [hinweisArt, hinweisWort, hinweisUngewoehnlich]);
   useEffect(() => () => onHinweisRef.current?.(null), []);
   const grundImFormular = stelleZeigtGrund && discarded !== null && grund === discarded;
   const hinweisText = onHinweis || grundImFormular ? '' : (hinweis?.text ?? '');
   // Das Suffix steht IMMER im DOM: antds `Input` baut sein Gerüst um, sobald ein Suffix kommt oder
   // geht, und das Feld verlöre mitten im Tippen den Fokus.
   // Mono nur für die reine Deutung („= 231430nov26“); „gestern“/„morgen“ sind Wörter (ADR-0094).
-  const hinweisInMono = hinweis?.art === 'deutung' && !(deutung?.ok && deutung.hinweis);
+  const hinweisInMono =
+    hinweis?.art === 'deutung' && !(deutung?.ok && deutung.hinweis) && !hinweisUngewoehnlich;
   const suffix = (
     <span
       id={hinweisId}
       aria-live="polite"
+      // Prüfgriff der Sorte „ungewöhnlich“ wie am `UngewoehnlichHinweis`: Achtung, nie Rot.
+      data-ungewoehnlich={hinweisUngewoehnlich && hinweisText ? '' : undefined}
       style={{
         ...(grund ? {} : hinweisInMono ? monoStil('monoKlein') : schriftStil('textKlein')),
-        color: grund ? rollen.alarmText : rollen.gedaempft,
+        color: grund
+          ? rollen.alarmText
+          : hinweisUngewoehnlich
+            ? rollen.achtungText
+            : rollen.gedaempft,
       }}
     >
       {hinweisText}
