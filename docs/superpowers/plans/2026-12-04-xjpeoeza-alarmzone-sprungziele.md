@@ -386,7 +386,7 @@ sache="Kopplung" />` steht über der Liste im Paneel „Gekoppelte Geräte“. `
   `filtereLagemeldungen(eintraege, filter)` und `filterZuruecksetzen` der Seite; `HERVORGEHOBEN`;
   `DeeplinkHinweis`. `meldung` steht schon in `ZIEL_PARAMETER`.
 
-- [ ] **Step 1: Rote Tests schreiben**
+- [x] **Step 1: Rote Tests schreiben**
 
   Neuer `describe('Sprung auf eine Lagemeldung (LLH-2429)')` mit `renderPage` der Datei und zwei
   Lagemeldungen (Zeile A: `meldung_id` 3, ohne Koordinaten; Zeile B: `meldung_id` 4, mit):
@@ -398,12 +398,12 @@ sache="Kopplung" />` steht über der Liste im Paneel „Gekoppelte Geräte“. `
   - `?meldung=4&ort=mit` (der Filter verbirgt B nicht): B hervorgehoben, `ort=mit` bleibt.
   - `?meldung=99`: `await screen.findByText('Lagemeldung #99 gibt es nicht (mehr)')`.
 
-- [ ] **Step 2: Rot bestätigen**
+- [x] **Step 2: Rot bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/pages/LagemeldungenPage.test.tsx -t 'Sprung auf eine Lagemeldung'`
   Expected: FAIL.
 
-- [ ] **Step 3: Sprung einbauen**
+- [x] **Step 3: Sprung einbauen**
 
   Vor den frühen Rückgaben: Zustand `hervorgehobenMeldungId` und `scrollZiel`;
   `anwenden(mid)`: Zeile über `eintraege.find((l) => l.meldung_id === mid)` suchen, sonst `return
@@ -416,12 +416,12 @@ false`; verbirgt der aktuelle Filter sie (`!filtereLagemeldungen([zeile], filter
   die Räumung sich sonst überschreiben (`frontend/AGENTS.md`, „Ansicht und Filter gehören in die
   Adresse“: mehrere Schreiber im selben Zug).
 
-- [ ] **Step 4: Grün bestätigen**
+- [x] **Step 4: Grün bestätigen**
 
   Run: `mise exec -- pnpm vitest run src/pages/LagemeldungenPage.test.tsx src/routing/rollGedaechtnis.guard.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `feat(lagemeldungen): „In die Lage übernommen“ springt zur Zeile der Meldung (LLH-2429)`
 
