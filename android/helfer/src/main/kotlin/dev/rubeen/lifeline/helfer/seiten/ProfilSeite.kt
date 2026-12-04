@@ -26,12 +26,13 @@ import dev.rubeen.lifeline.helferkern.Profil
 
 /**
  * Seite 3 „Profil“ (Seitenentwurf LLH-2394): Name, Qualifikationen (mit Katalog Suche und Häkchen,
- * sonst freie Eingabe) und Telefon, nur auf diesem Handy. Bei der Ersteinrichtung ohne Zurück.
+ * sonst freie Eingabe) und Telefon, nur auf diesem Handy. Bei der Ersteinrichtung ohne Zurück-Knopf;
+ * die Zurück-Geste führt dort zur Heimat (Kern), nicht aus der App.
  */
 @Composable
 fun ProfilSeite(modell: HelferModell) {
     val ersteinrichtung = (modell.phase as? Phase.ProfilBearbeiten)?.ersteinrichtung ?: false
-    if (!ersteinrichtung) BackHandler { modell.zurueck() }
+    BackHandler { modell.zurueck() }
     val vorher = modell.profil
     var name by rememberSaveable { mutableStateOf(vorher?.name.orEmpty()) }
     var qualifikationen by rememberSaveable { mutableStateOf(vorher?.qualifikationen.orEmpty()) }

@@ -10,8 +10,9 @@ public enum Phase: Equatable, Sendable {
     /// Seite „Heimat“: Org-QR scannen oder Adresse eingeben. `ersteinrichtung`: aus „Willkommen“
     /// (Zurück führt dorthin), sonst aus dem Menü „Heimat ändern“ (Zurück führt nach Zuhause).
     case heimatWaehlen(ersteinrichtung: Bool)
-    /// Seite „Profil“ („Wer bist du?“). Bei der `ersteinrichtung` ist das Profil Pflicht und hat
-    /// kein Zurück; aus dem Menü „Profil“ führt Zurück nach Zuhause.
+    /// Seite „Profil“ („Wer bist du?“). Bei der `ersteinrichtung` ist das Profil Pflicht, ohne
+    /// Zurück-Knopf; die Zurück-Geste (Android) führt zur Heimat. Aus dem Menü „Profil“ führt
+    /// Zurück nach Zuhause.
     case profilBearbeiten(ersteinrichtung: Bool)
     /// Seite „Zuhause“: Heimat, Freischaltung und „Laufende Einsätze“, keine Kopplung.
     case zuhause
@@ -117,9 +118,12 @@ public enum Ereignis: Equatable, Sendable {
 /// Phase beim Start der App: mit gespeicherter Kopplung `.unbestaetigt`, bis der Zustand des
 /// Servers sie herstellt (auch ohne Heimat, etwa nach dem Update auf die Fassung mit Heimat: erst
 /// nach dem Ende kommt die Einrichtung); sonst ohne Heimat `.einrichten`, mit Heimat `.zuhause`.
-public func startphase(eingerichtet: Bool, gekoppelt: Bool) -> Phase {
+/// `antragOffen`: ein Org-QR der Ersteinrichtung wartet auf das Profil (gespeichert mit der
+/// Heimat); dann geht es auf der Seite „Profil“ weiter, wo es vor dem Ende des Prozesses stand.
+public func startphase(eingerichtet: Bool, gekoppelt: Bool, antragOffen: Bool = false) -> Phase {
     if gekoppelt { return .unbestaetigt }
-    return eingerichtet ? .zuhause : .einrichten
+    if !eingerichtet { return .einrichten }
+    return antragOffen ? .profilBearbeiten(ersteinrichtung: true) : .zuhause
 }
 
 /// Zustandsautomat der Helfer-App. Ein Ereignis, das in der Phase keinen Sinn hat, ändert nichts.
@@ -145,10 +149,13 @@ public struct Anmeldung: Equatable, Sendable {
         self.eingerichtet = eingerichtet ?? (phase != .einrichten)
     }
 
-    /// Automat beim Start der App (`startphase(eingerichtet:gekoppelt:)`).
-    public static func start(eingerichtet: Bool, gekoppelt: Bool) -> Anmeldung {
+    /// Automat beim Start der App (`startphase(eingerichtet:gekoppelt:antragOffen:)`).
+    public static func start(eingerichtet: Bool, gekoppelt: Bool, antragOffen: Bool = false)
+        -> Anmeldung
+    {
         Anmeldung(
-            phase: startphase(eingerichtet: eingerichtet, gekoppelt: gekoppelt),
+            phase: startphase(
+                eingerichtet: eingerichtet, gekoppelt: gekoppelt, antragOffen: antragOffen),
             eingerichtet: eingerichtet)
     }
 
@@ -232,11 +239,12 @@ public struct Anmeldung: Equatable, Sendable {
     }
 
     /// Zurück: Heimat und Profil aus dem Menü und das Blatt führen nach Zuhause, die Heimat der
-    /// Ersteinrichtung zum Willkommen; das Pflichtprofil hat kein Zurück.
+    /// Ersteinrichtung zum Willkommen und das Pflichtprofil der Ersteinrichtung zurück zur Heimat.
     private static func zurueck(aus phase: Phase) -> Phase? {
         switch phase {
         case .heimatWaehlen(let ersteinrichtung): ersteinrichtung ? .einrichten : .zuhause
-        case .profilBearbeiten(let ersteinrichtung): ersteinrichtung ? nil : .zuhause
+        case .profilBearbeiten(let ersteinrichtung):
+            ersteinrichtung ? .heimatWaehlen(ersteinrichtung: true) : .zuhause
         case .dabei: .zuhause
         default: nil
         }

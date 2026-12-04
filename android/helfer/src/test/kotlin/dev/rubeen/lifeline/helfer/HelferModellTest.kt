@@ -202,6 +202,29 @@ class HelferModellTest {
     }
 
     @Test
+    fun `der Org-QR ohne Profil bleibt ueber Zurueck und Neustart und wird mit Speichern eingeloest`() {
+        val dienste = Probedienste()
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        m.heimatGescannt(orgQr)
+        assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), m.phase)
+        assertEquals("ORG12345", dienste.antrag?.code)
+        m.zurueck()
+        assertEquals("Zurück führt zur Heimat, nicht aus der App", Phase.HeimatWaehlen(ersteinrichtung = true), m.phase)
+        assertNotNull("der Org-QR wartet weiter", dienste.antrag)
+        // Neustart des Prozesses: die Seite „Profil“ der Ersteinrichtung kommt wieder.
+        val neu = mit(dienste)
+        assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), neu.phase)
+        assertTrue(neu.profilSpeichern(Profil("Erika Muster")))
+        warte()
+        assertEquals("Erika Muster", (dienste.anfragen("beantragen").single().body as Antrag).name)
+        assertNull("eingelöst und gelöscht", dienste.antrag)
+        assertEquals(Freischaltung.BEANTRAGT, neu.freischaltung)
+        assertEquals(Phase.Zuhause, mit(dienste).phase)
+    }
+
+    @Test
     fun `ein geteiltes Geraet beantragt mit dem Geraetenamen und ohne Profil`() {
         val dienste = Probedienste(profil = Profil("Alt"))
         dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")

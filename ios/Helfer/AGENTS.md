@@ -19,7 +19,9 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
 - **Heimat und Profil** (ADR-0153): die Heimat (Serveradresse der Einrichtung) und der Geräteschlüssel
   bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel im Schlüsselbund (nie in
   `UserDefaults`, nie in der Sicherung). Das Profil (Name, Qualifikationen, Telefon) liegt nur auf
-  dem Handy; der Server sieht es erst mit einer Anmeldung.
+  dem Handy; der Server sieht es erst mit einer Anmeldung. Ein Org-QR ohne Profil wartet in der
+  `Heimatablage` (Server und Code) bis „Speichern“ auf „Wer bist du?“; nach einem Neustart beginnt
+  die App dann wieder auf dieser Seite.
 - **Seitenfolge** (LLH-2394): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
   entscheidet `Anmeldung` (Phasen `einrichten`, `heimatWaehlen`, `profilBearbeiten`, `zuhause`,
   `dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s, nur

@@ -18,8 +18,8 @@ sealed interface Phase {
     data class HeimatWaehlen(val ersteinrichtung: Boolean) : Phase
 
     /**
-     * Seite „Profil“ („Wer bist du?“). Bei der [ersteinrichtung] ist das Profil Pflicht und hat kein
-     * Zurück; aus dem Menü „Profil“ führt Zurück nach Zuhause.
+     * Seite „Profil“ („Wer bist du?“). Bei der [ersteinrichtung] ist das Profil Pflicht, ohne
+     * Zurück-Knopf; die Zurück-Geste führt zur Heimat. Aus dem Menü „Profil“ führt Zurück nach Zuhause.
      */
     data class ProfilBearbeiten(val ersteinrichtung: Boolean) : Phase
 
@@ -141,10 +141,13 @@ sealed interface Ereignis {
  * Phase beim Start der App: mit gespeicherter Kopplung [Phase.Unbestaetigt], bis der Zustand des
  * Servers sie herstellt (auch ohne Heimat, etwa nach dem Update auf die Fassung mit Heimat: erst nach
  * dem Ende kommt die Einrichtung); sonst ohne Heimat [Phase.Einrichten], mit Heimat [Phase.Zuhause].
+ * [antragOffen]: ein Org-QR der Ersteinrichtung wartet auf das Profil (gespeichert mit der Heimat);
+ * dann geht es auf der Seite „Profil“ weiter, wo es vor dem Ende des Prozesses stand.
  */
-fun startphase(eingerichtet: Boolean, gekoppelt: Boolean): Phase = when {
+fun startphase(eingerichtet: Boolean, gekoppelt: Boolean, antragOffen: Boolean = false): Phase = when {
     gekoppelt -> Phase.Unbestaetigt
     !eingerichtet -> Phase.Einrichten
+    antragOffen -> Phase.ProfilBearbeiten(ersteinrichtung = true)
     else -> Phase.Zuhause
 }
 
@@ -232,10 +235,13 @@ class Anmeldung(phase: Phase = Phase.Einrichten, eingerichtet: Boolean = phase !
         else -> null
     }
 
-    /** Zurück: Heimat und Profil aus dem Menü und das Blatt führen nach Zuhause, die Heimat der Ersteinrichtung zum Willkommen. */
+    /**
+     * Zurück: Heimat und Profil aus dem Menü und das Blatt führen nach Zuhause, die Heimat der
+     * Ersteinrichtung zum Willkommen und das Profil der Ersteinrichtung zurück zur Heimat.
+     */
     private fun zurueck(phase: Phase): Phase? = when (phase) {
         is Phase.HeimatWaehlen -> if (phase.ersteinrichtung) Phase.Einrichten else Phase.Zuhause
-        is Phase.ProfilBearbeiten -> if (phase.ersteinrichtung) null else Phase.Zuhause
+        is Phase.ProfilBearbeiten -> if (phase.ersteinrichtung) Phase.HeimatWaehlen(ersteinrichtung = true) else Phase.Zuhause
         is Phase.Dabei -> Phase.Zuhause
         else -> null
     }
@@ -280,7 +286,7 @@ class Anmeldung(phase: Phase = Phase.Einrichten, eingerichtet: Boolean = phase !
 
     companion object {
         /** Automat beim Start der App ([startphase]). */
-        fun start(eingerichtet: Boolean, gekoppelt: Boolean): Anmeldung =
-            Anmeldung(startphase(eingerichtet, gekoppelt), eingerichtet)
+        fun start(eingerichtet: Boolean, gekoppelt: Boolean, antragOffen: Boolean = false): Anmeldung =
+            Anmeldung(startphase(eingerichtet, gekoppelt, antragOffen), eingerichtet)
     }
 }

@@ -10,6 +10,7 @@ import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.HelperTask
+import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.helferkern.ZielEingabe
 import dev.rubeen.lifeline.kern.ServerAdresse
@@ -22,6 +23,7 @@ class Probedienste(
     var heimat: Heimat? = null,
     var profil: Profil? = null,
     var sitzung: Sitzung? = null,
+    var antrag: OrgEinladung? = null,
     override var anzeigename: String = "",
     override val geraetename: String = "Pixel 9",
 ) : Dienste {
@@ -57,6 +59,12 @@ class Probedienste(
 
     override fun speichereHeimat(heimat: Heimat) {
         this.heimat = heimat
+    }
+
+    override fun leseAntrag(): OrgEinladung? = antrag
+
+    override fun speichereAntrag(antrag: OrgEinladung?) {
+        this.antrag = antrag
     }
 
     override fun leseProfil(): Profil? = profil

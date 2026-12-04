@@ -10,6 +10,7 @@ import dev.rubeen.lifeline.aktualisierung.Installation
 import dev.rubeen.lifeline.aktualisierung.Updater
 import dev.rubeen.lifeline.aktualisierung.UpdaterTraeger
 import dev.rubeen.lifeline.helferkern.HelperTask
+import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.kern.ServerAdresse
 
@@ -41,6 +42,15 @@ interface Dienste {
     fun leseHeimat(): Heimat?
 
     fun speichereHeimat(heimat: Heimat)
+
+    /**
+     * Org-QR der Ersteinrichtung, der auf das Profil wartet ([Heimatablage]): bleibt über Zurück und
+     * das Ende des Prozesses, bis „Speichern“ auf der Seite „Profil“ ihn einlöst; `null` ohne.
+     */
+    fun leseAntrag(): OrgEinladung?
+
+    /** Speichert den wartenden Org-QR; `null` löscht ihn. */
+    fun speichereAntrag(antrag: OrgEinladung?)
 
     /** Profil des eigenen Handys ([Profilablage]); `null` ohne. */
     fun leseProfil(): Profil?
@@ -115,6 +125,10 @@ class Systemdienste(context: Context) : Dienste {
     override fun leseHeimat(): Heimat? = heimatablage.lesen()
 
     override fun speichereHeimat(heimat: Heimat) = heimatablage.speichern(heimat)
+
+    override fun leseAntrag(): OrgEinladung? = heimatablage.leseAntrag()
+
+    override fun speichereAntrag(antrag: OrgEinladung?) = heimatablage.speichereAntrag(antrag)
 
     override fun leseProfil(): Profil? = profilablage.lesen()
 

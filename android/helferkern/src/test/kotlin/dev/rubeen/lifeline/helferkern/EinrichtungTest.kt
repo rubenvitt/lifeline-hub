@@ -22,6 +22,23 @@ class EinrichtungTest {
         assertEquals(Phase.Zuhause, startphase(eingerichtet = true, gekoppelt = false))
         assertEquals(Phase.Unbestaetigt, startphase(eingerichtet = true, gekoppelt = true))
         assertEquals(Phase.Unbestaetigt, startphase(eingerichtet = false, gekoppelt = true))
+        assertEquals(
+            Phase.ProfilBearbeiten(ersteinrichtung = true),
+            startphase(eingerichtet = true, gekoppelt = false, antragOffen = true),
+            "der Org-QR wartet auf das Profil",
+        )
+        assertEquals(Phase.Unbestaetigt, startphase(eingerichtet = true, gekoppelt = true, antragOffen = true))
+    }
+
+    @Test
+    fun `Zurueck aus dem Pflichtprofil fuehrt zur Heimat`() {
+        val a = Anmeldung(Phase.ProfilBearbeiten(ersteinrichtung = true))
+        a.verarbeite(Ereignis.Zurueck)
+        assertEquals(Phase.HeimatWaehlen(ersteinrichtung = true), a.phase)
+        val b = Anmeldung.start(eingerichtet = true, gekoppelt = false, antragOffen = true)
+        assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), b.phase)
+        b.verarbeite(Ereignis.ProfilGespeichert)
+        assertEquals(Phase.Zuhause, b.phase)
     }
 
     /** Review-Fokus 1: nach dem Update steht noch keine Heimat, aber eine Kopplung läuft. */

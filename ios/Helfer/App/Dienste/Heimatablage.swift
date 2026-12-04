@@ -6,7 +6,8 @@ import Security
 /// Nutzung, Stand der Freischaltung und Zeitpunkt des Antrags in `UserDefaults` (keine Geheimnisse),
 /// der Geräteschlüssel im Schlüsselbund, lesbar nach dem ersten Entsperren, nur auf diesem Gerät
 /// (nie in `UserDefaults`, nie in der Sicherung, nie im Log). Alles bleibt nach „Ich bin raus“ und
-/// nach dem Ende einer Kopplung; erst eine neue Heimat ersetzt es.
+/// nach dem Ende einer Kopplung; erst eine neue Heimat ersetzt es. Dazu, nur während der
+/// Ersteinrichtung, ein Org-QR, der auf das Profil wartet.
 struct Heimatablage {
     /// Was beim Start gelesen wird.
     struct Stand: Equatable, Sendable {
@@ -15,6 +16,8 @@ struct Heimatablage {
         var freischaltung: Freischaltung = .keine
         var beantragtAm: Date?
         var schluessel: String?
+        /// Org-QR der Ersteinrichtung, der auf das Profil wartet; `nil` ohne.
+        var antrag: OrgEinladung?
     }
 
     let defaults: UserDefaults
@@ -30,6 +33,8 @@ struct Heimatablage {
         static let nutzung = "nutzung"
         static let freischaltung = "freischaltung"
         static let beantragtAm = "beantragtAm"
+        static let antragServer = "antragServer"
+        static let antragCode = "antragCode"
     }
 
     private static let konto = "geraeteschluessel"
@@ -42,7 +47,28 @@ struct Heimatablage {
             freischaltung: defaults.string(forKey: Schluessel.freischaltung)
                 .flatMap(Freischaltung.init(rawValue:)) ?? .keine,
             beantragtAm: defaults.object(forKey: Schluessel.beantragtAm) as? Date,
-            schluessel: leseSchluessel())
+            schluessel: leseSchluessel(),
+            antrag: leseAntrag())
+    }
+
+    private func leseAntrag() -> OrgEinladung? {
+        guard let server = defaults.string(forKey: Schluessel.antragServer).flatMap(URL.init(string:)),
+            let code = defaults.string(forKey: Schluessel.antragCode)
+        else { return nil }
+        return OrgEinladung(server: server, code: code)
+    }
+
+    /// Der Org-QR der Ersteinrichtung, solange er auf das Profil wartet (Server und Code neben der
+    /// Heimat); `nil` löscht ihn. So überlebt er Zurück und das Ende des Prozesses, bis „Speichern“
+    /// auf „Wer bist du?“ ihn einlöst.
+    func speichereAntrag(_ antrag: OrgEinladung?) {
+        if let antrag {
+            defaults.set(antrag.server.absoluteString, forKey: Schluessel.antragServer)
+            defaults.set(antrag.code, forKey: Schluessel.antragCode)
+        } else {
+            defaults.removeObject(forKey: Schluessel.antragServer)
+            defaults.removeObject(forKey: Schluessel.antragCode)
+        }
     }
 
     func speichereNutzung(_ nutzung: Nutzung) {

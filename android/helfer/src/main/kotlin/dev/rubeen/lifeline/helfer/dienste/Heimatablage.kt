@@ -3,6 +3,7 @@ package dev.rubeen.lifeline.helfer.dienste
 import android.content.Context
 import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.Nutzung
+import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.kern.AdressException
 import dev.rubeen.lifeline.kern.ServerAdresse
 import java.time.Instant
@@ -67,8 +68,34 @@ class Heimatablage(context: Context) {
         edit.apply()
     }
 
+    /**
+     * Der Org-QR der Ersteinrichtung, solange er auf das Profil wartet (Server und Code im Klartext
+     * neben der Heimat, keine Sicherung); `null` ohne.
+     */
+    fun leseAntrag(): OrgEinladung? {
+        val server = einstellungen.getString(ANTRAG_SERVER, null) ?: return null
+        val code = einstellungen.getString(ANTRAG_CODE, null) ?: return null
+        return try {
+            OrgEinladung(ServerAdresse.parse(server), code)
+        } catch (_: AdressException) {
+            null
+        }
+    }
+
+    fun speichereAntrag(antrag: OrgEinladung?) {
+        val edit = einstellungen.edit()
+        if (antrag == null) {
+            edit.remove(ANTRAG_SERVER).remove(ANTRAG_CODE)
+        } else {
+            edit.putString(ANTRAG_SERVER, antrag.server.text).putString(ANTRAG_CODE, antrag.code)
+        }
+        edit.apply()
+    }
+
     private companion object {
         const val DATEI = "helfer-heimat"
+        const val ANTRAG_SERVER = "antrag_server"
+        const val ANTRAG_CODE = "antrag_code"
         const val ALIAS = "helfer-heimat"
         const val SERVER = "server"
         const val NUTZUNG = "nutzung"

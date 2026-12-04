@@ -135,6 +135,27 @@ final class HelferModellTests: XCTestCase {
         XCTAssertNotNil(modell.meldung)
     }
 
+    /// Der Org-QR ohne Profil überlebt Zurück und einen Neustart (Stand der Heimatablage) und wird
+    /// erst mit „Speichern“ eingelöst.
+    func testDerOrgQRDerErsteinrichtungBleibtUeberZurueckUndNeustart() async throws {
+        let modell = HelferModell(umgebung: .test)
+        modell.einrichten(.eigen)
+        await modell.heimatGescannt(orgLink)
+        XCTAssertEqual(modell.phase, .profilBearbeiten(ersteinrichtung: true))
+        modell.zurueck()
+        XCTAssertEqual(modell.phase, .heimatWaehlen(ersteinrichtung: true), "Zurück führt zur Heimat")
+
+        let org = try XCTUnwrap(deuteOrgLink(orgLink))
+        let neu = HelferModell(
+            umgebung: .test, heimat: Heimatablage.Stand(heimat: org.server, antrag: org))
+        XCTAssertEqual(neu.phase, .profilBearbeiten(ersteinrichtung: true), "der Org-QR wartet noch")
+        XCTAssertEqual(neu.freischaltung, .keine)
+        let gespeichert = await neu.speichereProfil(entwurf("Erika Muster"))
+        XCTAssertTrue(gespeichert)
+        XCTAssertEqual(neu.phase, .zuhause)
+        XCTAssertEqual(neu.freischaltung, .beantragt, "mit „Speichern“ beantragt")
+    }
+
     /// Ein Einsatz-QR eines anderen Servers als der Heimat: anmelden, „Ich bin raus“, und die App
     /// ist wieder auf Zuhause mit derselben Heimat und demselben Profil.
     func testNachIchBinRausBleibenHeimatUndProfil() async throws {

@@ -94,7 +94,8 @@ final class HelferModell {
     /// Geräteschlüssel der Heimat; nie loggen, nie anzeigen.
     @ObservationIgnored private var geraeteschluessel: String?
     /// Org-QR der Ersteinrichtung, solange das Profil noch fehlt: beantragt wird mit dessen Namen
-    /// beim Speichern. Nur im Speicher.
+    /// beim Speichern. Liegt dazu in der `Heimatablage`, damit Zurück oder das Ende des Prozesses ihn
+    /// nicht verlieren; nach dem Einlösen gelöscht.
     @ObservationIgnored private var ausstehenderAntrag: OrgEinladung?
     private let heimatablage: Heimatablage?
     private let profilablage: Profilablage?
@@ -167,9 +168,12 @@ final class HelferModell {
     /// Gerätename und „geteilt“).
     static let geteiltesGeraetName = "Geteiltes Gerät"
 
-    /// `profilablage` nur in Tests mit `Umgebung.test` (ein Wegwerf-Verzeichnis); im Testzustand
-    /// speichert die App nichts.
-    init(umgebung: Umgebung, profilablage testablage: Profilablage? = nil) {
+    /// `profilablage` und `heimat` nur in Tests mit `Umgebung.test` (ein Wegwerf-Verzeichnis, ein
+    /// Stand der Heimatablage wie beim Start); im Testzustand speichert die App nichts.
+    init(
+        umgebung: Umgebung, profilablage testablage: Profilablage? = nil,
+        heimat teststand: Heimatablage.Stand? = nil
+    ) {
         self.umgebung = umgebung
         switch umgebung {
         case .echt:
@@ -188,23 +192,31 @@ final class HelferModell {
             if stand.nutzung == .geteilt { profilablage?.loeschen() }
             self.heimatablage = heimatablage
             self.profilablage = profilablage
-            heimat = stand.heimat
-            nutzung = stand.nutzung
-            freischaltung = stand.freischaltung
-            beantragtAm = stand.beantragtAm
-            geraeteschluessel = stand.schluessel
             profil = stand.nutzung == .eigen ? profilablage?.lesen() : nil
-            // Mit gespeicherter Kopplung beginnt die App in ihr, auch ohne Heimat (Update einer
-            // laufenden Anmeldung): erst nach dem Ende kommt die Einrichtung.
-            anmeldung = .start(
-                eingerichtet: stand.heimat != nil, gekoppelt: Sitzungsablage.lesen() != nil)
+            uebernimmHeimat(stand, gekoppelt: Sitzungsablage.lesen() != nil)
         case .test:
             ortung = nil
             aktivitaet = nil
             heimatablage = nil
             profilablage = testablage
-            profil = testablage?.lesen()
+            if let teststand { uebernimmHeimat(teststand, gekoppelt: false) }
+            profil = nutzung == .eigen ? testablage?.lesen() : nil
         }
+    }
+
+    /// Stand der Heimatablage beim Start. Mit gespeicherter Kopplung beginnt die App in ihr, auch
+    /// ohne Heimat (Update einer laufenden Anmeldung): erst nach dem Ende kommt die Einrichtung.
+    /// Ein wartender Org-QR führt zurück auf „Wer bist du?“ der Ersteinrichtung.
+    private func uebernimmHeimat(_ stand: Heimatablage.Stand, gekoppelt: Bool) {
+        heimat = stand.heimat
+        nutzung = stand.nutzung
+        freischaltung = stand.freischaltung
+        beantragtAm = stand.beantragtAm
+        geraeteschluessel = stand.schluessel
+        ausstehenderAntrag = stand.heimat == nil ? nil : stand.antrag
+        anmeldung = .start(
+            eingerichtet: stand.heimat != nil, gekoppelt: gekoppelt,
+            antragOffen: ausstehenderAntrag != nil)
     }
 
     /// Modell für den Start der App: echt, oder mit Beispieldaten im Testzustand.
@@ -291,6 +303,8 @@ final class HelferModell {
 
     /// „Los geht's“ (`.eigen`) oder „Das ist ein geteiltes Gerät“ (`.geteilt`) auf „Willkommen“.
     func einrichten(_ neu: Nutzung) {
+        // Neu von „Willkommen“: ein Org-QR, der noch auf das Profil wartete, gilt nicht mehr.
+        if ausstehenderAntrag != nil { setzeAntrag(nil) }
         setzeNutzung(neu)
         meldung = nil
         anmeldung.verarbeite(.eingerichtet(neu))
@@ -336,7 +350,7 @@ final class HelferModell {
         }
         guard case .heimatWaehlen = phase else { return }
         if profilNoetig {
-            ausstehenderAntrag = org
+            setzeAntrag(org)
             setzeHeimat(org.server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
             anmeldung.verarbeite(.heimatGesetzt(profilNoetig: true))
             return
@@ -358,7 +372,7 @@ final class HelferModell {
             meldung = Anzeige.adresseUngueltig
             return false
         }
-        ausstehenderAntrag = nil
+        setzeAntrag(nil)
         meldung = nil
         setzeHeimat(server, schluessel: nil, freischaltung: .keine, beantragtAm: nil)
         anmeldung.verarbeite(.heimatGesetzt(profilNoetig: profilNoetig))
@@ -372,6 +386,7 @@ final class HelferModell {
     /// „entzogen“.
     private func beantrage(_ org: OrgEinladung, name: String) async -> Bool {
         if umgebung == .test {
+            setzeAntrag(nil)
             setzeHeimat(org.server, schluessel: nil, freischaltung: .beantragt, beantragtAm: Date())
             return true
         }
@@ -386,10 +401,18 @@ final class HelferModell {
             meldung = Self.text(fuer: rueckmeldung)
             return false
         }
+        setzeAntrag(nil)
         setzeHeimat(
             org.server, schluessel: antwort.key,
             freischaltung: Freischaltung(wire: antwort.state) ?? .beantragt, beantragtAm: Date())
         return true
+    }
+
+    /// Merkt sich den Org-QR, der auf das Profil wartet, auch in der Heimatablage; `nil` vergisst
+    /// ihn.
+    private func setzeAntrag(_ org: OrgEinladung?) {
+        ausstehenderAntrag = org
+        heimatablage?.speichereAntrag(org)
     }
 
     private func setzeHeimat(
@@ -470,6 +493,8 @@ final class HelferModell {
         if let org = ausstehenderAntrag {
             ausstehenderAntrag = nil
             _ = await beantrage(org, name: geprueft.name)
+            // Erst nach dem Versuch: endet der Prozess vorher, wartet der Org-QR beim Start noch.
+            heimatablage?.speichereAntrag(nil)
         }
         anmeldung.verarbeite(.profilGespeichert)
         return true

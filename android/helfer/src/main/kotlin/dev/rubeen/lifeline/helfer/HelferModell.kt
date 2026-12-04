@@ -136,7 +136,11 @@ class HelferModell(
     var dabeiEinsatz: HeimatEinsatz? by mutableStateOf(null)
         private set
 
-    /** Org-QR ohne Profil: der Antrag braucht den Namen und folgt mit „Speichern“ auf der Seite „Profil“. */
+    /**
+     * Org-QR ohne Profil: der Antrag braucht den Namen und folgt mit „Speichern“ auf der Seite
+     * „Profil“. Liegt mit der Heimat in der Ablage ([Dienste.leseAntrag]), damit Zurück oder das Ende
+     * des Prozesses ihn nicht verlieren; nach dem Einlösen gelöscht.
+     */
     private var ausstehenderAntrag: OrgEinladung? = null
 
     // Anmelden (Einsatz-QR) und Ich bin dabei
@@ -283,9 +287,15 @@ class HelferModell(
         heimat = gespeichert
         nutzung = gespeichert?.nutzung ?: Nutzung.EIGEN
         profil = if (nutzung == Nutzung.EIGEN) dienste.leseProfil() else null
+        ausstehenderAntrag = gespeichert?.let { dienste.leseAntrag() }
         val sitzung = dienste.lesen()
-        // Mit gespeicherter Kopplung in ihr, auch ohne Heimat (Update einer laufenden Anmeldung).
-        anmeldung = Anmeldung.start(eingerichtet = gespeichert != null, gekoppelt = sitzung != null)
+        // Mit gespeicherter Kopplung in ihr, auch ohne Heimat (Update einer laufenden Anmeldung); ein
+        // wartender Org-QR führt zurück auf die Seite „Profil“ der Ersteinrichtung.
+        anmeldung = Anmeldung.start(
+            eingerichtet = gespeichert != null,
+            gekoppelt = sitzung != null,
+            antragOffen = ausstehenderAntrag != null,
+        )
         uebernimmPhase()
         angemeldetAls = profil?.name
         dienste.updater?.let { updater -> viewModelScope.launch { updater.stand.collect { updatestand = it } } }
@@ -392,6 +402,8 @@ class HelferModell(
     /** „Los geht's“ ([Nutzung.EIGEN]) oder „Das ist ein geteiltes Gerät“ ([Nutzung.GETEILT]). */
     fun einrichten(nutzung: Nutzung) {
         meldung = null
+        // Neu von „Willkommen“: ein Org-QR, der noch auf das Profil wartete, gilt nicht mehr.
+        if (ausstehenderAntrag != null) setzeAntrag(null)
         this.nutzung = nutzung
         if (nutzung == Nutzung.GETEILT) {
             profil = null
@@ -428,7 +440,7 @@ class HelferModell(
             return false
         }
         meldung = null
-        ausstehenderAntrag = null
+        setzeAntrag(null)
         setzeHeimat(Heimat(server, nutzung))
         ereignis(Ereignis.HeimatGesetzt(profilNoetig = isProfilNoetig))
         return true
@@ -445,7 +457,7 @@ class HelferModell(
     private fun beantrage(org: OrgEinladung) {
         if (phase !is Phase.HeimatWaehlen) return
         if (isProfilNoetig) {
-            ausstehenderAntrag = org
+            setzeAntrag(org)
             setzeHeimat(Heimat(org.server, nutzung))
             ereignis(Ereignis.HeimatGesetzt(profilNoetig = true))
             return
@@ -479,10 +491,17 @@ class HelferModell(
             meldung = rueckmeldung.meldung
             return false
         }
+        setzeAntrag(null)
         setzeHeimat(
             Heimat(org.server, nutzung, antwort.key, antwort.freischaltung ?: Freischaltung.BEANTRAGT, Instant.now()),
         )
         return true
+    }
+
+    /** Merkt sich den Org-QR, der auf das Profil wartet, auch in der Ablage; `null` vergisst ihn. */
+    private fun setzeAntrag(org: OrgEinladung?) {
+        ausstehenderAntrag = org
+        dienste?.speichereAntrag(org)
     }
 
     /** Speichert die Heimat; eine andere Heimat oder ein anderer Schlüssel vergisst Liste und Katalog. */
@@ -530,7 +549,10 @@ class HelferModell(
             viewModelScope.launch {
                 try {
                     // Scheitert der Antrag, steht die Meldung am Zuhause; „Heimat ändern“ versucht es neu.
-                    if (sendeAntrag(dienste, org)) aktualisiereHeimat()
+                    val beantragt = sendeAntrag(dienste, org)
+                    // Erst nach dem Versuch: endet der Prozess vorher, wartet der Org-QR beim Start noch.
+                    dienste.speichereAntrag(null)
+                    if (beantragt) aktualisiereHeimat()
                 } finally {
                     beschaeftigt = false
                 }

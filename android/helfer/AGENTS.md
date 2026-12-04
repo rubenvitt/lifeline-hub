@@ -17,6 +17,8 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   bleiben nach „Ich bin raus“ und `logout` gespeichert, der Schlüssel verschlüsselt mit einem
   Schlüssel aus dem Android Keystore (wie die Sitzung, keine Sicherung). Das Profil (Name,
   Qualifikationen, Telefon) liegt nur auf dem Handy; der Server sieht es erst mit einer Anmeldung.
+  Ein Org-QR ohne Profil wartet in der `Heimatablage` (Server und Code) bis „Speichern“ auf der Seite
+  „Profil“; nach einem Neustart beginnt die App dann wieder dort, Zurück führt zur Heimat.
 - **Seitenfolge** (LLH-2395): Willkommen, Heimat, Profil, dann Zuhause; welche Seite gilt,
   entscheidet `Anmeldung` (Phasen `Einrichten`, `HeimatWaehlen`, `ProfilBearbeiten`, `Zuhause`,
   `Dabei`). Zuhause listet die Einsätze über `GET /api/helper-devices/me/incidents`, alle 30 s (`LISTE_MS`), nur

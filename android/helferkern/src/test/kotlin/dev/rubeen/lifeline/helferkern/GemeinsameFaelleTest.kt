@@ -393,7 +393,7 @@ class GemeinsameFaelleTest {
     private class AutomatFall(val name: String, val start: String, val ereignisse: List<String>, val ende: String)
 
     @Serializable
-    private class StartFall(val eingerichtet: Boolean, val gekoppelt: Boolean, val phase: String)
+    private class StartFall(val eingerichtet: Boolean, val gekoppelt: Boolean, val antrag_offen: Boolean = false, val phase: String)
 
     private fun einrichtung() = GemeinsameFaelle.load("helfer-einrichtung.json", EinrichtungsDatei.serializer())
 
@@ -518,9 +518,11 @@ class GemeinsameFaelleTest {
     @Test
     fun `jeder gemeinsame Fall von startphase gilt`() {
         val faelle = einrichtung().startphase
-        assertEquals(4, faelle.size)
+        assertEquals(7, faelle.size)
         for (fall in faelle) {
-            assertEquals(fall.phase, startphase(fall.eingerichtet, fall.gekoppelt).kennwort(), "${fall.eingerichtet} ${fall.gekoppelt}")
+            val phase = startphase(fall.eingerichtet, fall.gekoppelt, fall.antrag_offen)
+            assertEquals(fall.phase, phase.kennwort(), "${fall.eingerichtet} ${fall.gekoppelt} ${fall.antrag_offen}")
+            if (fall.phase == "profil_bearbeiten") assertEquals(Phase.ProfilBearbeiten(ersteinrichtung = true), phase)
         }
     }
 }

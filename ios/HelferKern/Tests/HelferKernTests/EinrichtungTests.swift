@@ -16,6 +16,10 @@ final class EinrichtungTests: XCTestCase {
         XCTAssertEqual(startphase(eingerichtet: true, gekoppelt: false), .zuhause)
         XCTAssertEqual(startphase(eingerichtet: true, gekoppelt: true), .unbestaetigt)
         XCTAssertEqual(startphase(eingerichtet: false, gekoppelt: true), .unbestaetigt)
+        XCTAssertEqual(
+            startphase(eingerichtet: true, gekoppelt: false, antragOffen: true),
+            .profilBearbeiten(ersteinrichtung: true), "der Org-QR wartet auf das Profil")
+        XCTAssertEqual(startphase(eingerichtet: true, gekoppelt: true, antragOffen: true), .unbestaetigt)
     }
 
     /// Review-Fokus 1: nach dem Update steht noch keine Heimat, aber eine Kopplung läuft.
@@ -140,10 +144,14 @@ final class EinrichtungTests: XCTestCase {
         XCTAssertEqual(b.phase, .zuhause)
     }
 
-    func testDasPflichtprofilHatKeinZurueck() {
+    func testZurueckAusDemPflichtprofilFuehrtZurHeimat() {
         var a = Anmeldung(phase: .profilBearbeiten(ersteinrichtung: true))
         a.verarbeite(.zurueck)
-        XCTAssertEqual(a.phase, .profilBearbeiten(ersteinrichtung: true))
+        XCTAssertEqual(a.phase, .heimatWaehlen(ersteinrichtung: true))
+        var b = Anmeldung.start(eingerichtet: true, gekoppelt: false, antragOffen: true)
+        XCTAssertEqual(b.phase, .profilBearbeiten(ersteinrichtung: true))
+        b.verarbeite(.profilGespeichert)
+        XCTAssertEqual(b.phase, .zuhause)
     }
 
     func testDieAntwortenDerHeimatNachDemPlan() {

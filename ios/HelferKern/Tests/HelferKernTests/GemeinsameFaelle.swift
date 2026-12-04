@@ -253,6 +253,8 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
     struct StartFall: Decodable {
         let eingerichtet: Bool
         let gekoppelt: Bool
+        /// Fehlt: `false`.
+        let antrag_offen: Bool?
         let phase: String
     }
 
@@ -385,11 +387,17 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
 
     func testJederGemeinsameFallVonStartphaseGilt() throws {
         let faelle = try datei().startphase
-        XCTAssertEqual(faelle.count, 4)
+        XCTAssertEqual(faelle.count, 7)
         for fall in faelle {
+            let phase = startphase(
+                eingerichtet: fall.eingerichtet, gekoppelt: fall.gekoppelt,
+                antragOffen: fall.antrag_offen ?? false)
             XCTAssertEqual(
-                kennwort(startphase(eingerichtet: fall.eingerichtet, gekoppelt: fall.gekoppelt)),
-                fall.phase, "\(fall.eingerichtet) \(fall.gekoppelt)")
+                kennwort(phase), fall.phase,
+                "\(fall.eingerichtet) \(fall.gekoppelt) \(String(describing: fall.antrag_offen))")
+            if fall.phase == "profil_bearbeiten" {
+                XCTAssertEqual(phase, .profilBearbeiten(ersteinrichtung: true))
+            }
         }
     }
 }
