@@ -2177,7 +2177,7 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   Ereignis `einsatz` mit leerer Gate-Menge (Tür des Stroms = Tür des Kopf-GET; leer steht nur
   `einsatz`, `mitglieder`, `lagged`, der empfängergebundenen `benachrichtigung` und dem
   leitungsgebundenen `helfer` zu, Guard
-  `ungegatet_sind_nur_lagged_einsatz_mitglieder_und_benachrichtigung`), invalidiert Kopf und
+  `ungegatet_sind_nur_lagged_einsatz_mitglieder_benachrichtigung_und_sprechgruppe`), invalidiert Kopf und
   Stand der Lagebesprechung. **`mitglieder`** (i6k6mzed, D2) feuert bei `PUT`/`DELETE
 …/members/…` neben `einsatz` und invalidiert Mitglieder, Aufträge, Erinnerungen und
   Modulzähler: die Mitgliedschaft ist die eine Quelle der Auflösung S1–S6 → Person. Es feuern PATCH, Abschluss, Frist und Termin oder Abschluss der

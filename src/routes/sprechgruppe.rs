@@ -5,6 +5,7 @@ use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::katalog::Betriebsart;
+use crate::live::LiveEvent;
 use crate::routes::support::{
     deserialize_optional_field, hoechstens, optional_max, parse_enum, pflicht, trimme_tri,
 };
@@ -315,7 +316,7 @@ pub async fn anlegen_einsatz_lokal(
     let einsatz_id = ctx.einsatz.id;
     let n = normalisiere_lokal(body)?;
     // org_id kommt vom Einsatz, nicht vom Aufrufer (Cross-Org-Zugriff möglich).
-    let sg = sg_repo::anlegen_einsatz_lokal(
+    let (sg, neu) = sg_repo::anlegen_einsatz_lokal(
         &state.pool,
         ctx.einsatz.org_id,
         einsatz_id,
@@ -328,6 +329,12 @@ pub async fn anlegen_einsatz_lokal(
         },
     )
     .await?;
+    // Nur das wirksame Anlegen meldet (LLH-2413); der idempotente Treffer ändert nichts.
+    if neu {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::Sprechgruppe);
+    }
     Ok((StatusCode::CREATED, Json(sg.anzeige())))
 }
 

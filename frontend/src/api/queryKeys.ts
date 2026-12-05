@@ -430,6 +430,17 @@ export const EINSATZ_STREAM_EVENTS = {
   // Fernmeldewesen (LLH-1180): Kommunikationsplan und Skizze. Kein Modulzähler (das Modul zählt
   // nichts); die Besetzung im Nebentext kommt über `mitglieder`.
   fernmeldewesen: [EINSATZ_KEYS.fernmeldewesen],
+  // Eine einsatzlokale Sprechgruppe (LLH-2413): ihr Name steht in der Sprechgruppenliste und in
+  // allen Listen, die sie anzeigen (Abschnitte, Einheiten, Führungsstelle, Kommunikationsplan).
+  // Einheiten und Abschnitte sind gezählte Listen, deshalb hängt der Modulzähler mit dran.
+  sprechgruppe: [
+    EINSATZ_KEYS.sprechgruppen,
+    EINSATZ_KEYS.fernmeldewesen,
+    EINSATZ_KEYS.einheiten,
+    EINSATZ_KEYS.abschnitte,
+    EINSATZ_KEYS.fuehrungsstelle,
+    EINSATZ_KEYS.modulZaehler,
+  ],
   // Der ETB-Nachweis kommt über das eigene `etb`-Ereignis.
   dokument: [EINSATZ_KEYS.dokumente, EINSATZ_KEYS.modulZaehler],
   // Schichten und Rhythmus-Vorgaben hängen unter EINEM Prefix (Sub-Keys 'liste'/'vorgaben'). Trägt
@@ -576,7 +587,7 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  * `queryKeys.guard.test.ts` verlangt, dass jeder Key aus {@link EINSATZ_KEYS} entweder in
  * {@link EINSATZ_STREAM_EVENTS} auftaucht ODER hier steht.
  *
- * - `einstellungen`/`sprechgruppen`: selten geändert, kein Live-Event. Der Einsatzkopf
+ * - `einstellungen`: selten geändert, kein Live-Event. Der Einsatzkopf
  *   `einsatz` ist seit LFH-555 live, die Mitglieder sind es seit i6k6mzed (`mitglieder`).
  * - `mitgliedAuswahl` (LFH-1141): die eigene Aufnahme oder Entfernung invalidiert sie, eine neu
  *   angelegte Person erscheint beim nächsten Abruf.
@@ -648,7 +659,6 @@ export const EINSATZ_STREAM_ZIELE: Partial<
 export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.einstellungen,
   EINSATZ_KEYS.mitgliedAuswahl,
-  EINSATZ_KEYS.sprechgruppen,
   EINSATZ_KEYS.modulOverrides,
   EINSATZ_KEYS.modulVorgaben,
   EINSATZ_KEYS.abschlussPruefung,

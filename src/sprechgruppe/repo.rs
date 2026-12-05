@@ -293,7 +293,8 @@ pub struct Zusatz<'a> {
 /// Legt eine einsatz-lokale Sprechgruppe an, idempotent: trifft die Zeile den Unique-Index
 /// `(einsatz_id, betriebsart, bezeichnung)`, kommt der vorhandene Eintrag zurück. Trägt eine
 /// Katalog-Sprechgruppe den Namen (aktiv oder im Einsatz genutzt), `Conflict` (LLH-1645): sonst
-/// fiele das Paar am Spiegel auf eine Zeile.
+/// fiele das Paar am Spiegel auf eine Zeile. Das `bool` sagt, ob die Zeile wirklich neu eingefügt
+/// wurde (LLH-2413): nur dann meldet die Route das Live-Ereignis.
 pub async fn anlegen_einsatz_lokal(
     pool: &SqlitePool,
     org_id: i64,
@@ -301,7 +302,7 @@ pub async fn anlegen_einsatz_lokal(
     bezeichnung: &str,
     betriebsart: &str,
     zusatz: Zusatz<'_>,
-) -> Result<Sprechgruppe, AppError> {
+) -> Result<(Sprechgruppe, bool), AppError> {
     // Prüfung und Einfügen in EINER Schreibtransaktion (`src/tx.rs`).
     crate::write_retry!(pool, |conn| {
         if katalog_gleichen_namens(conn, org_id, einsatz_id, bezeichnung, betriebsart)
@@ -312,7 +313,7 @@ pub async fn anlegen_einsatz_lokal(
                 "Sprechgruppe „{bezeichnung}“ ({betriebsart}) steht schon im Katalog"
             )));
         }
-        sqlx::query(
+        let eingefuegt = sqlx::query(
             "INSERT INTO sprechgruppe \
              (org_id, einsatz_id, bezeichnung, betriebsart, hinweis, netz, sicherheit) \
          VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
@@ -325,7 +326,9 @@ pub async fn anlegen_einsatz_lokal(
         .bind(zusatz.netz)
         .bind(zusatz.sicherheit)
         .execute(&mut *conn)
-        .await?;
+        .await?
+        .rows_affected()
+            > 0;
 
         let sg = sqlx::query_as::<_, Sprechgruppe>(sqlx::AssertSqlSafe(format!(
             "SELECT {SPALTEN} FROM sprechgruppe \
@@ -338,7 +341,7 @@ pub async fn anlegen_einsatz_lokal(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(AppError::NotFound)?;
-        Ok(sg)
+        Ok((sg, eingefuegt))
     })
 }
 
@@ -840,7 +843,8 @@ mod tests {
         .unwrap();
         let lokal = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[kat.id, lokal.id])
             .await
             .unwrap();
@@ -901,7 +905,7 @@ mod tests {
             AppError::UnprocessableEntity(_)
         ));
         assert!(matches!(
-            setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[lokal_woanders.id])
+            setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[lokal_woanders.0.id])
                 .await
                 .unwrap_err(),
             AppError::UnprocessableEntity(_)
@@ -1487,10 +1491,12 @@ mod tests {
         .unwrap();
         let a = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         let b = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         assert_eq!(a.id, b.id, "kein Duplikat, gleicher Eintrag");
         assert_eq!(a.einsatz_id, Some(e));
     }
@@ -1544,7 +1550,8 @@ mod tests {
         .unwrap();
         let lokal = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         let ids: Vec<i64> = liste_fuer_einsatz(&pool, 1, e)
             .await
             .unwrap()
