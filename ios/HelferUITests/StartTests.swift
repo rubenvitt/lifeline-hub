@@ -366,9 +366,6 @@ final class StartTests: XCTestCase {
         bild("helfer-zuhause-ax3")
     }
 
-    // MARK: Hilfen
-
-    @MainActor
     // MARK: Sichtung am Handy (LLH-2445)
 
     /// Willkommen zeigt „Patient sichten“ ohne Einrichtung (E1); der Knopf öffnet das Sichten.
@@ -477,6 +474,9 @@ final class StartTests: XCTestCase {
         return hell
     }
 
+    // MARK: Hilfen
+
+    @MainActor
     private func launch(_ testzustand: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-HelferTestzustand", testzustand]

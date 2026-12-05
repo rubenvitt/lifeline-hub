@@ -42,21 +42,17 @@ final class Fundortdienst: NSObject, CLLocationManagerDelegate {
             return Self.fundort(letzte)
         }
         guard isFreigegeben else { return nil }
-        return await withTaskGroup(of: Fundort?.self) { gruppe in
-            gruppe.addTask { @MainActor in
-                await withCheckedContinuation { fortsetzung in
-                    self.warten.append(fortsetzung)
-                    if self.warten.count == 1 { self.manager.requestLocation() }
-                }
-            }
-            gruppe.addTask { [frist] in
-                try? await Task.sleep(for: frist)
-                return nil
-            }
-            let erstes = await gruppe.next() ?? nil
-            gruppe.cancelAll()
-            if erstes == nil { self.beende(mit: nil) }
-            return erstes
+        // Die Frist beendet das Warten über `beende(mit: nil)`; was zuerst kommt, gilt, denn
+        // `beende` nimmt die Wartenden nur einmal.
+        let fristTask = Task { [frist] in
+            try? await Task.sleep(for: frist)
+            guard !Task.isCancelled else { return }
+            self.beende(mit: nil)
+        }
+        defer { fristTask.cancel() }
+        return await withCheckedContinuation { fortsetzung in
+            warten.append(fortsetzung)
+            if warten.count == 1 { manager.requestLocation() }
         }
     }
 
