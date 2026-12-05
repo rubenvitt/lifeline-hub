@@ -305,12 +305,9 @@ function MeldungKarte({
                   },
             ]
           : []),
-        // Nur eine nachträgliche, noch geltende Verknüpfung lässt sich lösen: die Herkunft eines
-        // erteilten Auftrags bleibt, ein aufgehobener ersetzt sich beim nächsten Verknüpfen.
-        ...(m.auftrag_id != null &&
-        m.is_auftrag_verknuepft &&
-        !m.is_auftrag_aufgehoben &&
-        onAuftragLoesen
+        // Nur eine nachträgliche Verknüpfung lässt sich lösen, auch wenn ihr Auftrag inzwischen
+        // aufgehoben ist (Design §5): die Herkunft eines erteilten Auftrags bleibt.
+        ...(m.auftrag_id != null && m.is_auftrag_verknuepft && onAuftragLoesen
           ? [
               auftragGesperrt
                 ? {

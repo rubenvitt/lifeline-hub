@@ -638,7 +638,7 @@ export default function MeldungenPage() {
    * Meldungen und Aufträge nach. Den Meldungsstatus ändert keines von beiden (anders als „Auftrag
    * erteilen“): wer zuordnet, hat die Meldung nicht deshalb bearbeitet.
    */
-  const invalidiereAuftragsbezug = useCallback(
+  const invalidateAuftragsbezug = useCallback(
     (eid: number) => {
       invalidiere(eid);
       qc.invalidateQueries({ queryKey: einsatzKeys.auftraege(eid) });
@@ -650,7 +650,7 @@ export default function MeldungenPage() {
     mutationFn: (v: { einsatzId: number; meldungId: number; taskId: number }) =>
       verknuepfeAuftrag(v.einsatzId, v.meldungId, v.taskId),
     onSuccess: (_daten, v) => {
-      invalidiereAuftragsbezug(v.einsatzId);
+      invalidateAuftragsbezug(v.einsatzId);
       setVerknuepfAuswahl(ohneDialogZu(v));
       message.success('Mit Auftrag verknüpft');
     },
@@ -660,7 +660,7 @@ export default function MeldungenPage() {
     mutationFn: (v: { einsatzId: number; meldungId: number; taskId: number }) =>
       verknuepfeAuftrag(v.einsatzId, v.meldungId, v.taskId),
     onMutate: () => setSeitenFehler(null),
-    onSuccess: (_daten, v) => invalidiereAuftragsbezug(v.einsatzId),
+    onSuccess: (_daten, v) => invalidateAuftragsbezug(v.einsatzId),
     onError: (e, v) => {
       if (v.einsatzId === einsatzJetzt.current)
         setSeitenFehler({ einsatzId: v.einsatzId, fehler: e });
@@ -672,7 +672,7 @@ export default function MeldungenPage() {
       loeseAuftrag(v.einsatzId, v.meldungId),
     onMutate: (v) => beginneKarte(v.meldungId),
     onSuccess: (_daten, v) => {
-      invalidiereAuftragsbezug(v.einsatzId);
+      invalidateAuftragsbezug(v.einsatzId);
       zeigeRueckgaengig(message, 'Vom Auftrag gelöst', () => wiederVerknuepfenMutation.mutate(v));
     },
     onError: (e, v) => meldeAnKarte(v.einsatzId, v.meldungId, e, 'Lösen fehlgeschlagen'),

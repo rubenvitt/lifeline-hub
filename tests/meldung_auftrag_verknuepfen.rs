@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use crate::common;
 use common::{
-    anfrage, benutzer_anlegen, einsatz_anlegen, login_cookie, recv_until_tag, rolle_setzen,
-    setup, setup_mit_pool_und_live,
+    anfrage, benutzer_anlegen, einsatz_anlegen, login_cookie, recv_until_tag, rolle_setzen, setup,
+    setup_mit_pool_und_live,
 };
 
 fn meldung_body() -> String {
@@ -100,7 +100,10 @@ async fn auftrag_nennt_die_meldung_aus_der_er_erteilt_wurde() {
     .await;
     assert_eq!(s, StatusCode::CREATED, "{m}");
     let aid = m["auftrag_id"].as_i64().unwrap();
-    assert_eq!(m["is_auftrag_verknuepft"], false, "erteilt, nicht verknüpft");
+    assert_eq!(
+        m["is_auftrag_verknuepft"], false,
+        "erteilt, nicht verknüpft"
+    );
 
     let a = auftrag_laden(&app, &admin, e, aid).await;
     assert_eq!(a["meldung_id"], mid);
@@ -116,7 +119,10 @@ async fn auftrag_nennt_die_meldung_aus_der_er_erteilt_wurde() {
     .await;
     let liste = liste.as_array().unwrap();
     let aus_liste = liste.iter().find(|x| x["id"] == aid).unwrap();
-    assert_eq!(aus_liste["meldung_id"], mid, "die Liste trägt die Herkunft auch");
+    assert_eq!(
+        aus_liste["meldung_id"], mid,
+        "die Liste trägt die Herkunft auch"
+    );
     let ohne = liste.iter().find(|x| x["id"] == direkt).unwrap();
     assert!(
         ohne.get("meldung_id").is_none(),
@@ -197,7 +203,10 @@ async fn verknuepfen_setzt_den_auftrag_und_der_auftrag_nennt_die_meldung() {
     assert_eq!(s, StatusCode::OK, "{m}");
     assert_eq!(m["auftrag_id"], aid);
     assert_eq!(m["is_auftrag_verknuepft"], true);
-    assert_eq!(m["status"], status_vorher, "ein Verweis ist keine Bearbeitung");
+    assert_eq!(
+        m["status"], status_vorher,
+        "ein Verweis ist keine Bearbeitung"
+    );
 
     let a = auftrag_laden(&app, &admin, e, aid).await;
     assert_eq!(a["meldung_id"], mid);
@@ -214,8 +223,14 @@ async fn verknuepfen_einer_meldung_mit_geltendem_auftrag_ist_409() {
 
     let (s, v) = verknuepfen(&app, &admin, e, mid, anderer).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
-    assert!(v.to_string().contains("erteilt"), "der Grund nennt die Erteilung: {v}");
-    assert_eq!(meldung_laden(&app, &admin, e, mid).await["auftrag_id"], erteilt);
+    assert!(
+        v.to_string().contains("erteilt"),
+        "der Grund nennt die Erteilung: {v}"
+    );
+    assert_eq!(
+        meldung_laden(&app, &admin, e, mid).await["auftrag_id"],
+        erteilt
+    );
 }
 
 /// Review LLH-2411 (I2): ist die Meldung schon nachträglich verknüpft, nennt der 409 die
@@ -239,7 +254,10 @@ async fn verknuepfen_einer_schon_verknuepften_meldung_nennt_den_auftrag() {
         grund.contains(&format!("schon mit Auftrag #{lfd} verknüpft")),
         "der Grund nennt den verknüpften Auftrag: {grund}"
     );
-    assert!(!grund.contains("erteilt"), "keine Erteilung behaupten: {grund}");
+    assert!(
+        !grund.contains("erteilt"),
+        "keine Erteilung behaupten: {grund}"
+    );
 }
 
 #[tokio::test]
@@ -261,7 +279,10 @@ async fn verknuepfen_eines_auftrags_mit_meldung_ist_409() {
     );
     let m = meldung_laden(&app, &admin, e, zweite).await;
     assert!(m.get("auftrag_id").is_none_or(Value::is_null), "{m}");
-    assert_eq!(auftrag_laden(&app, &admin, e, aid).await["meldung_id"], erste);
+    assert_eq!(
+        auftrag_laden(&app, &admin, e, aid).await["meldung_id"],
+        erste
+    );
 }
 
 #[tokio::test]
@@ -380,7 +401,8 @@ async fn loesen_ohne_auftrag_ist_422() {
 }
 
 #[tokio::test]
-async fn verknuepfen_nach_aufgehobenem_erteiltem_auftrag_gelingt_und_der_alte_verliert_die_meldung() {
+async fn verknuepfen_nach_aufgehobenem_erteiltem_auftrag_gelingt_und_der_alte_verliert_die_meldung()
+{
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_anlegen(&app, &admin).await;
