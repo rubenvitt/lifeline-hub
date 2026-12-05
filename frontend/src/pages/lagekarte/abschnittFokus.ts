@@ -1,5 +1,9 @@
 import type { EinsatzFahrzeug, Einsatzabschnitt } from '../../api/types';
-import { abschnittDerEinheit, type AbschnittTraeger } from '../../kraefte/kraeftebaumKern';
+import {
+  abschnittDerEinheit,
+  eigeneAbschnitte,
+  type AbschnittTraeger,
+} from '../../kraefte/kraeftebaumKern';
 import type { GeoJsonPolygon } from './geo';
 import type { KarteMarker } from './marker';
 
@@ -34,30 +38,6 @@ export interface FokusSicht {
 
 /** Rahmen eines Anflugs: `[[west, süd], [ost, nord]]`, wie `fitBounds` ihn nimmt. */
 export type Rahmen = [[number, number], [number, number]];
-
-/** Ein Abschnitt und alle darunter (über `ueber_abschnitt_id`), zyklenfest. */
-export function eigeneAbschnitte(
-  abschnittId: number,
-  abschnitte: readonly Pick<Einsatzabschnitt, 'id' | 'ueber_abschnitt_id'>[],
-): Set<number> {
-  const kinder = new Map<number, number[]>();
-  for (const a of abschnitte) {
-    if (a.ueber_abschnitt_id == null) continue;
-    const liste = kinder.get(a.ueber_abschnitt_id) ?? [];
-    liste.push(a.id);
-    kinder.set(a.ueber_abschnitt_id, liste);
-  }
-  const eigene = new Set<number>([abschnittId]);
-  const offen = [abschnittId];
-  while (offen.length) {
-    for (const kind of kinder.get(offen.pop()!) ?? []) {
-      if (eigene.has(kind)) continue;
-      eigene.add(kind);
-      offen.push(kind);
-    }
-  }
-  return eigene;
-}
 
 /**
  * Abschnitt je Kräfte-Marker. Einheiten nach `abschnittDerEinheit` (eigener, sonst geerbter — die

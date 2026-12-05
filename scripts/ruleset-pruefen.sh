@@ -38,7 +38,10 @@ set -euo pipefail
 # ── DIE PFLICHTLISTE, die einzige Stelle im Repository ───────────────────────────────────────
 # <name>|<art>. Art `pflichtnummer` (LLH-2210b): Check-Run der Prüf-App (`pflichtnummern.yml`),
 # MUSS im Ruleset genau die Quelle PRUEF_APP_ID tragen. Art `check`: Check-Run eines
-# Jobs (Token von GitHub Actions); ohne Quelle oder mit GitHub Actions. Diese laufen bewusst mit
+# Jobs (Token von GitHub Actions); MUSS genau die Quelle GitHub Actions tragen (LLH-2402): ohne
+# Quelle zählte ein Status oder Check-Run jeder Quelle. Ein Schutz vor PR-Code ist das NICHT: ein
+# Commit-Status, den ein Workflow mit dem GITHUB_TOKEN setzt, zählt als von GitHub Actions
+# (gemessen am 04.12.2026, `docs/betrieb/pruef-app.md`, „Grenzen“). Diese laufen bewusst mit
 # PR-Code und sind ein Qualitätsriegel, kein Schutz (ADR-0131). `Baut mit Ziel-Branch` ist seit
 # LLH-1899 abgeschafft. `Server-Binary` (LLH-2033): das Binary ohne Dev-Abhängigkeiten, Job
 # `binaer` in `pr.yml`.
@@ -398,7 +401,7 @@ if ! eintraege="$(jq -r '.[] | .parameters.required_status_checks // []
   exit 2
 fi
 
-art_von() { # <name> → status | check | leer
+art_von() { # <name> → pflichtnummer | check | leer
   local p
   for p in "${PFLICHT[@]}"; do
     [ "${p%%|*}" = "$1" ] && { printf '%s' "${p##*|}"; return 0; }
@@ -415,15 +418,18 @@ while IFS=$'\t' read -r name quelle; do
   [ "$quelle" != - ] || quelle=""
   gesehen+="$name"$'\n'
   art="$(art_von "$name")"
+  # Für die Meldung: „App <id>“ oder, ohne Quelle, der Name aus der Oberfläche.
+  quelle_text="${quelle:+App $quelle}"
+  quelle_text="${quelle_text:-„Any source“}"
   case "$art" in
     "")
       befunde+=("\`$name\` ist im Ruleset Pflicht, aber nicht vereinbart (läuft er im PR überhaupt?). Austragen oder in die Liste in scripts/ruleset-pruefen.sh aufnehmen.") ;;
     pflichtnummer)
       [ "$quelle" = "$PRUEF_APP" ] \
-        || befunde+=("\`$name\` trägt im Ruleset die Quelle ${quelle:+App $quelle}${quelle:-„Any source“} statt der Prüf-App $PRUEF_APP. Dann zählt auch ein Status oder Check-Run, den ein PR selbst setzt (ADR-0131), oder der Check der Prüf-App zählt nicht. Quelle auf die Prüf-App stellen.") ;;
+        || befunde+=("\`$name\` trägt im Ruleset die Quelle $quelle_text statt der Prüf-App $PRUEF_APP. Dann zählt auch ein Status oder Check-Run, den ein PR selbst setzt (ADR-0131), oder der Check der Prüf-App zählt nicht. Quelle auf die Prüf-App stellen.") ;;
     check)
-      [ -z "$quelle" ] || [ "$quelle" = "$GITHUB_ACTIONS_APP" ] \
-        || befunde+=("\`$name\` trägt im Ruleset die Quelle App $quelle statt GitHub Actions. Quelle auf „Any source“ oder „GitHub Actions“ stellen.") ;;
+      [ "$quelle" = "$GITHUB_ACTIONS_APP" ] \
+        || befunde+=("\`$name\` trägt im Ruleset die Quelle $quelle_text statt GitHub Actions (App $GITHUB_ACTIONS_APP). Ohne Quelle zählt ein Status oder Check-Run jeder Quelle; mit einer fremden App zählt der Check-Run des Jobs nicht, und jeder PR hängt. Quelle auf „GitHub Actions“ stellen.") ;;
   esac
 done <<< "$eintraege"
 

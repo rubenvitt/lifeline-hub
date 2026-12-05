@@ -1595,6 +1595,8 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
         '12.06.2026 14:00{Tab}',
       );
       expect(await p.findByText('„seit“ liegt 1 d 02 h in der Zukunft')).toBeVisible();
+      // Den Abstand nennt die Angabe; das Feld nennt ihn nicht ein zweites Mal (LLH-2426).
+      expect(p.queryByText('in 1 d 02 h')).not.toBeInTheDocument();
       // Der erste Druck sendet nicht, der Knopf heißt danach „Trotzdem speichern“.
       await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
       const trotzdem = await p.findByRole('button', { name: 'Einsatzleiter trotzdem speichern' });

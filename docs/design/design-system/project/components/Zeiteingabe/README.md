@@ -14,6 +14,10 @@ Textfeld zuerst (D1–D8):
   Grund geht an die Eingabesperre darüber (`components/instrument/eingabeSperre.tsx`): ein
   Formular mit `Feld` sendet dann nicht, statt still den alten Wert zu senden.
 - Liegt der geltende Wert gestern oder morgen, steht das am Feld, auch nach der Übernahme: „1700“ um 17:59 in einem Fristfeld ist morgen.
+- Ein Ereignisfeld nennt eine Zeit in der Zukunft in Achtung („in 10 min“), beim Tippen an der
+  Deutung und danach am geltenden Wert (`frontend/AGENTS.md`, „Knapp voraus bleibt
+  heute“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
+  übernimmt sie nicht und nennt den Grund.
 - `value`/`onChange` tauschen ABSOLUTE Zeitpunkte; `onChange` feuert nur bei einem anderen
   Zeitpunkt, ein unberührtes Feld behält den gelesenen (Spec: „Unverändertes Speichern
   verschiebt nichts“).

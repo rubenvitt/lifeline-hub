@@ -23,7 +23,8 @@
 #
 # NUR GITHUB (ADR-0078): Alle Jobs laufen auf `ubuntu-latest`; der eigene Server ist zurückgebaut.
 #
-# Coverage steht in coverage.yml: ein langer Coverage-Job hielte jeden Folge-Push auf „pending".
+# Coverage läuft nachts in coverage.yml (ADR-0160): ein langer Coverage-Job hielte jeden Folge-Push
+# auf „pending".
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar): ein kompromittierter,
 # verschobener Upstream-Tag liefe sonst mit den Rechten dieses Workflows. Dependabot hält die

@@ -255,6 +255,21 @@ export function countOhneLeitung(org: Fuehrungsorganisation): OhneLeitung {
 }
 
 /**
+ * Die Abschnitte ohne Leitung in der Folge des Baums: dieselbe Menge wie
+ * {@link countOhneLeitung}`.abschnitte`. Für den Ausweg der Sammelzeile (LLH-2431,
+ * `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“).
+ */
+export function abschnitteOhneLeitung(org: Fuehrungsorganisation): { id: number; name: string }[] {
+  const liste: { id: number; name: string }[] = [];
+  const visit = (k: OrgKnoten) => {
+    if (k.art === 'abschnitt' && k.leitung == null) liste.push({ id: k.id, name: k.name });
+    k.kinder.forEach(visit);
+  };
+  org.wurzeln.forEach(visit);
+  return liste;
+}
+
+/**
  * Die Teile der Sammelzeile: „2 Abschnitte ohne Leitung“, „7 Einheiten ohne Führer“. Ein Teil mit
  * 0 (oder ohne Zahl) entfällt. Der Bildschirm setzt je Teil einen Chip.
  */

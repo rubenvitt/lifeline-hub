@@ -55,7 +55,7 @@ import {
   type Einfrierstand,
 } from '../infotelefon/zufluss';
 import { ANLIEGEN_LABEL, ANLIEGEN_REIHENFOLGE } from '../infotelefon/labels';
-import { personenPfad } from '../routing/deeplinks';
+import { infotelefonPfad, personenPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
@@ -512,6 +512,8 @@ export default function InfotelefonPage() {
                 zustand={zustand}
                 ton={offen > 0 ? 'achtung' : 'neutral'}
                 groesse="klein"
+                // Die Zahl führt auf die Gezählten (LLH-2433); ohne Rückruf gäbe es nichts zu zeigen.
+                ziel={offen > 0 ? infotelefonPfad(einsatzId, { sicht: 'offen' }) : undefined}
               />
             </Stapel>
             {aufgliederung}

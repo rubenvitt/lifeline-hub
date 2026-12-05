@@ -858,6 +858,21 @@ describe('InfotelefonPage · Filter in der Adresse (LLH-1826)', () => {
     await waitFor(() => expect(screen.getByTestId('ort').textContent).toBe(''));
   });
 
+  it('die Kennzahl „offene Rückrufe“ führt auf die offenen Rückrufe (LLH-2433)', async () => {
+    setupWithLocation('/einsaetze/1/infotelefon');
+    await userEvent.click(await screen.findByRole('link', { name: /offene Rückrufe/ }));
+    await waitFor(() => expect(screen.getByTestId('ort').textContent).toBe('?sicht=offen'));
+    expect(screen.getByRole('radio', { name: 'offene Rückrufe' })).toBeChecked();
+  });
+
+  it('ohne offenen Rückruf ist die Kennzahl kein Link (LLH-2433)', async () => {
+    vi.mocked(loadAnrufZaehler).mockResolvedValue(zaehler({ offen: 0 }));
+    setupWithLocation('/einsaetze/1/infotelefon');
+    await screen.findByRole('list', { name: 'Anrufprotokoll' });
+    await within(kennzahl('offene Rückrufe').parentElement!).findByText('0');
+    expect(screen.queryByRole('link', { name: /offene Rückrufe/ })).toBeNull();
+  });
+
   it('?sicht=offen zeigt die offenen Rückrufe', async () => {
     setupWithLocation('/einsaetze/1/infotelefon?sicht=offen');
     expect(await screen.findByRole('radio', { name: 'offene Rückrufe' })).toBeChecked();

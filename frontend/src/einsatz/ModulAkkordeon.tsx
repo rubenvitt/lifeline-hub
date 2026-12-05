@@ -35,7 +35,7 @@ interface Props {
   /** Modulfreigaben des Servers (LFH-669); wird an die Modulliste durchgereicht. */
   freigaben?: ModulFreigaben;
   onKategorieKlick: (key: KategorieKey) => void;
-  onModulKlick: (modul: ModulEintrag) => void;
+  onModulKlick: (modul: ModulEintrag, pfad: string) => void;
   /** Sprungmarken (LFH-620) — dieselben wie im Panel, je Kategorie. */
   onSprungKlick?: (marke: Sprungmarke) => void;
   zaehler?: ModulZaehlerMap;

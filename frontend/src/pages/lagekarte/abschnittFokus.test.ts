@@ -3,7 +3,6 @@ import {
   baueFokusSicht,
   daempfeFlaechen,
   daempfeMarker,
-  eigeneAbschnitte,
   escZiel,
   fokusRahmen,
   kraefteZuordnung,
@@ -62,21 +61,6 @@ const QUELLE: FokusQuelle = {
     { id: 700, einheit_id: null },
   ],
 };
-
-describe('eigeneAbschnitte (LLH-1057)', () => {
-  it('nimmt den Abschnitt samt aller Unterabschnitte', () => {
-    expect([...eigeneAbschnitte(1, QUELLE.abschnitte)].sort()).toEqual([1, 11]);
-    expect([...eigeneAbschnitte(2, QUELLE.abschnitte)]).toEqual([2]);
-  });
-
-  it('bricht einen Zyklus ab', () => {
-    const zyklus = [
-      { id: 1, ueber_abschnitt_id: 2 },
-      { id: 2, ueber_abschnitt_id: 1 },
-    ];
-    expect([...eigeneAbschnitte(1, zyklus)].sort()).toEqual([1, 2]);
-  });
-});
 
 describe('kraefteZuordnung (LLH-1057)', () => {
   it('ordnet Einheiten (eigener oder geerbter Abschnitt), Fahrzeuge über die Einheit und Abschnittszeichen zu', () => {

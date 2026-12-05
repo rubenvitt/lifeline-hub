@@ -50,14 +50,14 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     `suiten.yml` (am Commit `Suiten / …`); ein Pflicht-Check-Job darf dort nicht stehen, weil er
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
-  - **Namen und Laufnamen** (LLH-2427, ADR-0155): Workflow-Name mit Präfix nach Anlass
+  - **Namen und Laufnamen** (LLH-2427, ADR-0155, abgelöst durch ADR-0160): Workflow-Name mit Präfix nach Anlass
     (`PR · …`, `Kanal · …`, `Release · …`, `Wache · …`, `Werkzeug · …`); jeder Workflow mit
     eigenem Auslöser trägt `run-name` (Workflow zuerst, dann PR-Nummer und Titel, Branch oder Tag,
     nie die Commit-Nachricht). `stau-waechter.yml` hört per `workflow_run` auf den NAMEN von
     `ci.yml`: wer ihn ändert, zieht ihn dort nach (`ci-stufen.test.sh` prüft).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
     Art (`pflichtnummer`: genau die Prüf-App als Quelle, Repo-Variable `PRUEF_APP_ID` Pflicht, s.
-    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
+    „Pflichtnummern nur von der Prüf-App“; `check`: genau GitHub Actions als Quelle, LLH-2402; kein Schutz vor PR-Code, `docs/betrieb/pruef-app.md`, „Grenzen“). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
