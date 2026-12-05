@@ -81,7 +81,7 @@ Urteil: **a** Handlung am Ziel sofort da · **b** ein Klick genau an die Stelle 
 | `wieder_verfuegbar`                                             | `fahrzeug` / `einheit`                     | `/fahrzeuge?fahrzeug=<id>` / `/einheiten/<id>`                                     | Info                                                                                                 | bleibt                                 |
 | `kopplung_laeuft_ab`                                            | `geraet_kopplung`                          | `/einstellungen/geraete`                                                           | **c**: „Verlängern …“ im Menü einer Zeile, die gesucht werden muss                                   | `/einstellungen/geraete?kopplung=<id>` |
 | `chat_erwaehnung`                                               | `chat_nachricht`                           | `/chat?kanal=<kanal>` (ohne Zeile `/chat`)                                         | b                                                                                                    | bleibt                                 |
-| `speicher_kontingent`                                           | `einsatz`                                  | Einsatz (Standardmodul)                                                            | –: die App zeigt die Belegung nirgends                                                               | bleibt, Folgeaufgabe LLH-2459          |
+| `speicher_kontingent`                                           | `einsatz`                                  | `/einstellungen/speicher`                                                          | a: Belegung je Ablage, größte Dateien, „Öffnen“ zur Ablage                                           | geschlossen (LLH-2459)                 |
 | `fuehrung_uebernommen`                                          | `einsatz`                                  | Einsatz (Standardmodul)                                                            | a: das Band „Übernahme bestätigen / Widersprechen“ steht auf jeder Seite des Einsatzes               | bleibt                                 |
 | `fuehrung_ungueltig`                                            | `einsatz`                                  | Einsatz (Standardmodul)                                                            | **c**: der Zusammenhang steht im Paneel „Führung“                                                    | `/einsatzdaten?paneel=fuehrung`        |
 | `fuehrung_angefragt`                                            | `einsatz`                                  | `/einsatzdaten`                                                                    | **c**: „Übergeben / Ablehnen“ liegt im Paneel „Führung“ weit unten                                   | `/einsatzdaten?paneel=fuehrung`        |
@@ -223,8 +223,9 @@ des Rahmens, die den Grund nennt.
 
 - **Keine ablösende Einheit geplant:** Sprung auf die hervorgehobene Schicht; „Ablösung planen“
   liegt im Menü der Karte (Entscheidung 6 der Scope-Map).
-- **Viel Speicher belegt:** Sprung in den Einsatz. Die App zeigt die Belegung nirgends und bietet
-  keinen Ort zum Aufräumen; den schafft LLH-2459.
+- **Viel Speicher belegt:** Sprung in die Sektion „Speicher“ der Einsatz-Einstellungen
+  (LLH-2459): Belegung je Ablage, die größten Dateien und je Ablage der Weg zum Aufräumen. Bis
+  dahin sprang der Hinweis in den Einsatz, weil die App die Belegung nirgends zeigte.
 - **Sammel-Sprung des Eingangsbands** bei mehreren Eingängen desselben Ziels: bleibt auf der
   Modulseite. Er ist ein eigenes Bedienelement mit eigenen Zielen und Knopftexten und überschneidet
   sich mit der Alarmzeile (LLH-2428) und den Bändern (LLH-2433); ihn schärft LLH-2462. Der
