@@ -82,6 +82,7 @@ export default function AbschnittWahl({
         loading={anlegen.laeuft}
         showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
         notFoundContent={nichtGefundenInhalt(abschnitte, {
+          kein403: 'Abschnitte nicht freigegeben',
           allgemein: 'Abschnitte konnten nicht geladen werden',
         })}
         onChange={(w) => {

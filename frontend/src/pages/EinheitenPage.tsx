@@ -31,6 +31,7 @@ import {
   kraefteuebersichtPfad,
   parseRouteId,
 } from '../routing/deeplinks';
+import AbschnittWahl from './einsatzabschnitte/AbschnittWahl';
 import { KennungsLink } from '../components/kennungsLink';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
@@ -205,12 +206,14 @@ function gliederungSpalten(
 
 /**
  * Feldsatz des „Einheit bilden"-Dialogs — bewusst wenige Felder (siehe `bilden`). Mit Vorlage
- * (LLH-1049) steht nur sie; Name, Typ und alles Weitere stehen auf der Seite „Aus Vorlage“.
+ * (LLH-1049) weichen Name und Typ, die die Seite „Aus Vorlage“ fragt; der Abschnitt bleibt und geht
+ * dorthin mit (LLH-2410).
  */
 interface BildenWerte {
   vorlage_id?: number | null;
   name: string;
   typ_id?: number | null;
+  abschnitt_id?: number | null;
 }
 
 /**
@@ -317,12 +320,17 @@ export default function EinheitenPage() {
    * „Einheit bilden" fragt zuerst: ein sofort geschriebener Platzhalter stünde nach einem Fehlklick
    * in jedem Baum, jeder Zuordnungsliste und jeder Stärkeaggregation.
    *
-   * Zwei Felder: Name (Pflicht) und Typ; alles Weitere gehört auf die Detailseite (Feldbudget ~3).
+   * Drei Felder: Name (Pflicht), Typ und Abschnitt (LLH-2410: die Einheit steht von Anfang an in
+   * ihrem Abschnitt); alles Weitere gehört auf die Detailseite (Feldbudget ~3, mit „Vorlage“ vier).
    * Kein `serie`: eine Einheit zu bilden ist keine Minutentakt-Erfassung.
    */
   const bilden = useMutation({
     mutationFn: (werte: Omit<BildenWerte, 'vorlage_id'>) =>
-      bildeEinheit(einsatzId, { name: werte.name.trim(), typ_id: werte.typ_id ?? null }),
+      bildeEinheit(einsatzId, {
+        name: werte.name.trim(),
+        typ_id: werte.typ_id ?? null,
+        abschnitt_id: werte.abschnitt_id ?? null,
+      }),
     onSuccess: (e) => {
       qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
       qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
@@ -492,7 +500,7 @@ export default function EinheitenPage() {
         // (design.md D1). Die Hülle leert danach und schließt wie nach jedem Erfolg.
         onErfassen={(w) => {
           if (w.vorlage_id != null) {
-            void navigate(einheitAusVorlagePfad(einsatzId, w.vorlage_id));
+            void navigate(einheitAusVorlagePfad(einsatzId, w.vorlage_id, w.abschnitt_id));
             return Promise.resolve();
           }
           return bilden.mutateAsync(w);
@@ -528,6 +536,15 @@ export default function EinheitenPage() {
             </Feld>
           </>
         )}
+        {/* Mit und ohne Vorlage (LLH-2410): ein fehlender Abschnitt lässt sich hier anlegen. */}
+        <Feld label="Abschnitt" name="abschnitt_id">
+          <AbschnittWahl
+            einsatzId={einsatzId}
+            abschnitte={abschnitteQuery}
+            darfAnlegen={darfSchreiben && !sprungGesperrt('einsatzabschnitte')}
+            placeholder="ohne Abschnitt"
+          />
+        </Feld>
       </ErfassungsModal>
     </EinsatzSeite>
   );

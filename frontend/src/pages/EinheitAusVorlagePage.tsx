@@ -1,7 +1,7 @@
 import { App, Breadcrumb, Button, Checkbox, Form, Input, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -33,12 +33,10 @@ import {
 } from '../components/instrument';
 import type { PaneelUeberschrift } from '../components/instrument/Paneel';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
-import { Select } from '../components/Select';
 import {
   istNichtGefunden,
   SeitenFehler,
   SeitenNichtGefunden,
-  nichtGefundenInhalt,
 } from '../components/SeitenZustand';
 import { RechteHinweis, ZeilenFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
@@ -81,6 +79,7 @@ import { Marke } from '../components/instrument/Marke';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import AbschnittWahl, { type AbschnittWahlProps } from './einsatzabschnitte/AbschnittWahl';
 
 /**
  * Einheit aus Vorlage bilden (LLH-1049, Spec `einheit-vorlagen`, „Seite zum Bilden aus der
@@ -97,6 +96,7 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  */
 export default function EinheitAusVorlagePage() {
   const { id, vorlageId } = useParams();
+  const [searchParams] = useSearchParams();
   const einsatzId = Number(id);
   const vorlage = parseRouteId(vorlageId);
   // Ein Wechsel von Einsatz oder Vorlage räumt Wahl und Gründe (`frontend/AGENTS.md`, „Rückwege
@@ -106,6 +106,7 @@ export default function EinheitAusVorlagePage() {
       key={`${einsatzId}-${vorlage ?? ''}`}
       einsatzId={einsatzId}
       vorlageId={vorlage}
+      vorAbschnittId={parseRouteId(searchParams.get('abschnitt') ?? undefined)}
     />
   );
 }
@@ -118,9 +119,12 @@ interface KopfWerte {
 function EinheitAusVorlage({
   einsatzId,
   vorlageId,
+  vorAbschnittId,
 }: {
   einsatzId: number;
   vorlageId: number | null;
+  /** Der Abschnitt, den „Einheit bilden“ mitgab (`?abschnitt=`, LLH-2410); belegt das Feld vor. */
+  vorAbschnittId: number | null;
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -161,6 +165,20 @@ function EinheitAusVorlage({
   });
 
   const vorschau = vorschauQuery.data;
+  /*
+   * Den mitgegebenen Abschnitt einmal ins Feld, sobald Formular und Abschnitte stehen (LLH-2410).
+   * Nur einen, den es gibt: eine fremde Kennung stünde sonst als Zahl im Feld.
+   */
+  const abschnitteDa = abschnitteQuery.data;
+  const vorbelegtRef = useRef(false);
+  useEffect(() => {
+    if (vorbelegtRef.current || vorAbschnittId == null || !vorschau || !abschnitteDa) return;
+    vorbelegtRef.current = true;
+    if (!abschnitteDa.some((a) => a.id === vorAbschnittId)) return;
+    if (form.getFieldValue('abschnitt_id') == null) {
+      form.setFieldValue('abschnitt_id', vorAbschnittId);
+    }
+  }, [vorAbschnittId, vorschau, abschnitteDa, form]);
   // Wahl je Stamm-ID über Abgleiche hinweg (D14): eine neu erscheinende Zeile bekommt ihre
   // Vorgabe, eine getroffene Wahl bleibt. Der Effekt hält sie fest; gerendert wird schon vorher
   // mit dem Abgleich, damit eine neue Zeile nicht einen Takt lang ohne Vorgabe steht.
@@ -319,12 +337,11 @@ function EinheitAusVorlage({
         }
       >
         <KopfFelder
+          einsatzId={einsatzId}
           einheiten={einheiten}
-          abschnitteInhalt={nichtGefundenInhalt(abschnitteQuery, {
-            kein403: 'Abschnitte nicht freigegeben',
-            allgemein: 'Abschnitte konnten nicht geladen werden',
-          })}
-          abschnitte={(abschnitteQuery.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
+          abschnitte={abschnitteQuery}
+          // Anlegen braucht die Freigabe Einsatzabschnitte (Server: `EinsatzSchreibzugriff`).
+          darfAbschnittAnlegen={darfSchreiben && !sprungGesperrt('einsatzabschnitte')}
         />
         <Baum
           vorschau={vorschau}
@@ -363,15 +380,20 @@ function zeilenNamen(v: VorlageVorschau): Map<string, string> {
   return m;
 }
 
-/** Name der obersten Einheit und Abschnitt (D1: der Abschnitt steht hier, nicht im Dialog). */
+/**
+ * Name der obersten Einheit und Abschnitt. Den Abschnitt fragt auch der Dialog „Einheit bilden“
+ * und gibt ihn mit (LLH-2410); hier lässt er sich noch ändern oder anlegen.
+ */
 function KopfFelder({
+  einsatzId,
   einheiten,
   abschnitte,
-  abschnitteInhalt,
+  darfAbschnittAnlegen,
 }: {
+  einsatzId: number;
   einheiten: Parameters<typeof isNameVergeben>[1];
-  abschnitte: { value: number; label: string }[];
-  abschnitteInhalt: string | undefined;
+  abschnitte: AbschnittWahlProps['abschnitte'];
+  darfAbschnittAnlegen: boolean;
 }) {
   const name =
     (Form.useWatch('name', Form.useFormInstance<KopfWerte>()) as string | undefined) ?? '';
@@ -389,11 +411,11 @@ function KopfFelder({
         <Input maxLength={EINHEIT_NAME_MAX} />
       </Feld>
       <Feld label="Abschnitt" name="abschnitt_id">
-        <Select<number>
-          allowClear
+        <AbschnittWahl
+          einsatzId={einsatzId}
+          abschnitte={abschnitte}
+          darfAnlegen={darfAbschnittAnlegen}
           placeholder="ohne Abschnitt"
-          options={abschnitte}
-          notFoundContent={abschnitteInhalt}
         />
       </Feld>
     </>
