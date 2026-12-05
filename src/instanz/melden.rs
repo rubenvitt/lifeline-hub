@@ -201,8 +201,8 @@ pub struct MeldenAntwort {
     #[serde(default)]
     pub ios_push: bool,
     /// Seit wann das Push-Relais die erreichte Seite sperrt (`ios_push_relais.gesperrt_at`, UTC;
-    /// LLH-2074). Nur mit iOS-Push; die Sperre zählt, bis wieder ein Versand durchgeht, auch nach
-    /// Ablauf von `SPERRE_GILT_STUNDEN`. Die meldende Seite zeigt sie der Einsatzleitung, pusht
+    /// LLH-2074). Nur mit iOS-Push; die Sperre zählt, bis das Relais wieder annimmt (ein Versand
+    /// oder die Nachfrage alle `SPERRE_GILT_MINUTEN`, ADR-0163); der Zeitpunkt ist ihr Beginn. Die meldende Seite zeigt sie der Einsatzleitung, pusht
     /// aber nicht selbst: die Geräte sind am Hub angemeldet. Ein älterer Stand nennt es nicht:
     /// dann nicht gesperrt.
     #[serde(default, skip_serializing_if = "Option::is_none")]

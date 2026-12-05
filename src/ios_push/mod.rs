@@ -43,11 +43,13 @@ const RELAIS_FRIST: Duration = Duration::from_secs(10);
 /// liest und erloschene Anmeldungen löscht. Der Versand läuft in einem eigenen Task, niemand
 /// wartet sonst darauf.
 const RELAIS_SENDEN_FRIST: Duration = Duration::from_secs(30);
-/// So lange gilt eine Sperre des Relais (`403`), ohne dass der Server es erneut fragt. Danach
-/// versucht der nächste Versand es einmal mit dem gespeicherten Zugang: Hat der Betreiber den
-/// Server entsperrt, fällt die Sperre; sonst gilt sie ab jetzt wieder so lange. Ein Tag hält den
-/// Kontakt zu einem gesperrten Server selten, ohne dass ein entsperrter lange stumm bleibt.
-pub const SPERRE_GILT_STUNDEN: i64 = 24;
+/// So lange gilt eine Sperre des Relais (`403`) nach der letzten Abweisung, ohne dass der Server
+/// es erneut fragt. Danach versucht der nächste Versand es einmal mit dem gespeicherten Zugang,
+/// und ohne Versand fragt [`IosPush::check_sperre`] mit leerem `senden` nach: Hat der Betreiber
+/// den Server entsperrt, fällt die Sperre; sonst gilt sie ab jetzt wieder so lange (ADR-0163).
+/// 15 Minuten halten einen entsperrten Hub kurz stumm und einen gesperrten bei rund 96 Anfragen
+/// am Tag.
+pub const SPERRE_GILT_MINUTEN: u64 = 15;
 
 /// Eine Benachrichtigung für einen Nutzer: an jedes seiner Geräte.
 #[derive(Debug, Clone)]
@@ -112,6 +114,11 @@ struct Inner {
     /// Serialisiert Registrierung und Neuregistrierung, damit parallele Versände nicht je einen
     /// eigenen Zugang anlegen.
     registrierung: tokio::sync::Mutex<()>,
+    /// Wann das Relais diesen Server zuletzt abgewiesen hat (`403`), seit dem Start. Davon zählt
+    /// die Frist [`SPERRE_GILT_MINUTEN`]; `gesperrt_at` bleibt der Beginn der Sperre, den Band
+    /// und Verwaltung als „seit …“ zeigen. Fehlt der Wert (nach einem Neustart), zählt die Frist
+    /// ab `gesperrt_at`.
+    letzte_abweisung: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
 /// Liest eine Antwort des Relais gedeckelt (LLH-2202): Ein übergroßer Rumpf endet am Deckel,
@@ -162,6 +169,7 @@ impl IosPush {
                 kontakt,
                 client,
                 registrierung: tokio::sync::Mutex::new(()),
+                letzte_abweisung: std::sync::Mutex::new(None),
             }),
         })
     }
@@ -296,8 +304,8 @@ impl IosPush {
     }
 
     /// Der gespeicherte Zugang; fehlt er, registriert sich der Server beim Relais
-    /// (`POST /v1/server`) und speichert ihn. `None`, solange eine Sperre des Relais jünger als
-    /// [`SPERRE_GILT_STUNDEN`] ist: dann kein Kontakt. Eine ältere Sperre liefert den Zugang
+    /// (`POST /v1/server`) und speichert ihn. `None`, solange die Frist einer Sperre des Relais
+    /// läuft ([`Self::frist_laeuft`]): dann kein Kontakt. Nach Ablauf liefert sie den Zugang
     /// (`gesperrt` gesetzt), damit [`Self::senden`] es einmal versucht.
     async fn zugang(&self) -> Result<Option<RelaisZugang>, RelaisFehler> {
         let _sperre = self.inner.registrierung.lock().await;
@@ -305,10 +313,32 @@ impl IosPush {
             .await
             .map_err(|e| RelaisFehler::Speicher(e.to_string()))?;
         match gespeichert {
-            Some(z) if z.gesperrt && !z.sperre_abgelaufen => Ok(None),
+            Some(z) if z.gesperrt && self.frist_laeuft(&z) => Ok(None),
             Some(z) => Ok(Some(z)),
             None => self.registrieren().await.map(Some),
         }
+    }
+
+    /// Ob die Frist [`SPERRE_GILT_MINUTEN`] eines gesperrten Zugangs noch läuft: ab der letzten
+    /// Abweisung seit dem Start, sonst ab `gesperrt_at` (`sperre_abgelaufen` aus der Datenbank).
+    fn frist_laeuft(&self, zugang: &RelaisZugang) -> bool {
+        let letzte = *self
+            .inner
+            .letzte_abweisung
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        match letzte {
+            Some(t) => t.elapsed() < Duration::from_secs(SPERRE_GILT_MINUTEN * 60),
+            None => !zugang.sperre_abgelaufen,
+        }
+    }
+
+    fn set_letzte_abweisung(&self, wert: Option<std::time::Instant>) {
+        *self
+            .inner
+            .letzte_abweisung
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = wert;
     }
 
     /// Registriert den Server neu und speichert den Zugang. Der Aufrufer hält die Sperre.
@@ -372,9 +402,10 @@ impl IosPush {
     /// - Ohne Zugang meldet sich der Server zuerst an (einmalig, dann gespeichert).
     /// - `401` (Zugang dem Relais unbekannt): Zugang verwerfen, einmal neu anmelden und
     ///   wiederholen; weist das Relais auch den neuen ab, `Abgewiesen`.
-    /// - `403` (gesperrt): Sperre merken (oder erneuern), warnen, `Gesperrt`; keine Neuanmeldung
-    ///   und [`SPERRE_GILT_STUNDEN`] lang kein Kontakt. Danach versucht der nächste Versand es
-    ///   einmal mit dem gespeicherten Zugang; nimmt das Relais ihn an, fällt die Sperre.
+    /// - `403` (gesperrt): Sperre merken (der Beginn bleibt), beim Beginn warnen, `Gesperrt`;
+    ///   keine Neuanmeldung und [`SPERRE_GILT_MINUTEN`] lang kein Kontakt. Danach versucht der
+    ///   nächste Versand es einmal mit dem gespeicherten Zugang; nimmt das Relais ihn an, fällt
+    ///   die Sperre. Eine leere `nachrichten`-Liste ist die Nachfrage aus [`Self::check_sperre`].
     /// - `429`: `Gedrosselt`, nichts wird wiederholt.
     ///
     /// Der Aufrufer wartet nie darauf, dass dies gelingt (`tokio::spawn`); Token und Nutzlast
@@ -405,6 +436,7 @@ impl IosPush {
                         return Err(RelaisFehler::Antwort("falsche Anzahl Ergebnisse".into()));
                     }
                     if zugang.gesperrt {
+                        self.set_letzte_abweisung(None);
                         // Zugestellt ist schon; die Ergebnisse gehen auch ohne Speicher zurück.
                         match repo::relais_sperre_aufheben(&self.inner.pool, &zugang.server_id)
                             .await
@@ -423,13 +455,18 @@ impl IosPush {
                 }
                 StatusCode::UNAUTHORIZED => return Err(RelaisFehler::Abgewiesen),
                 StatusCode::FORBIDDEN => {
+                    self.set_letzte_abweisung(Some(std::time::Instant::now()));
                     repo::relais_gesperrt_setzen(&self.inner.pool)
                         .await
                         .map_err(|e| RelaisFehler::Speicher(e.to_string()))?;
-                    tracing::warn!(
-                        "iOS-Push: das Relais hat diesen Server gesperrt; bis zum nächsten \
-                         Versuch in {SPERRE_GILT_STUNDEN} Stunden wird nichts gesendet"
-                    );
+                    if zugang.gesperrt {
+                        tracing::debug!("iOS-Push: das Relais sperrt diesen Server weiter");
+                    } else {
+                        tracing::warn!(
+                            "iOS-Push: das Relais hat diesen Server gesperrt; bis zum nächsten \
+                             Versuch in {SPERRE_GILT_MINUTEN} Minuten wird nichts gesendet"
+                        );
+                    }
                     return Err(RelaisFehler::Gesperrt);
                 }
                 StatusCode::TOO_MANY_REQUESTS => return Err(RelaisFehler::Gedrosselt),

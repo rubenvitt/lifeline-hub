@@ -641,8 +641,8 @@ mod relais_client {
         }
     }
 
-    /// Ein gespeicherter Zugang, den das Relais vor `stunden` Stunden gesperrt hat.
-    async fn gesperrt_vor(pool: &sqlx::SqlitePool, stunden: i64) {
+    /// Ein gespeicherter Zugang, den das Relais vor `minuten` Minuten gesperrt hat.
+    async fn gesperrt_vor(pool: &sqlx::SqlitePool, minuten: i64) {
         repo::relais_zugang_speichern(
             pool,
             &RelaisZugang {
@@ -658,7 +658,7 @@ mod relais_client {
             "UPDATE ios_push_relais \
              SET gesperrt_at = datetime('now', ?)",
         )
-        .bind(format!("-{stunden} hours"))
+        .bind(format!("-{minuten} minutes"))
         .execute(pool)
         .await
         .unwrap();
@@ -676,9 +676,9 @@ mod relais_client {
     }
 
     #[tokio::test]
-    async fn sperre_juenger_als_einen_tag_kein_kontakt() {
+    async fn sperre_in_der_frist_kein_kontakt() {
         let (pool, ios, gesehen) = aufbau(vec![]).await;
-        gesperrt_vor(&pool, 23).await;
+        gesperrt_vor(&pool, 14).await;
         let f = ios.senden(&[nachricht()]).await.unwrap_err();
         assert!(matches!(f, RelaisFehler::Gesperrt), "{f:?}");
         assert!(pfade(&gesehen).is_empty());
@@ -687,7 +687,7 @@ mod relais_client {
     #[tokio::test]
     async fn abgelaufene_sperre_versucht_einmal_und_freigegeben_hebt_sie_auf() {
         let (pool, ios, gesehen) = aufbau(vec![]).await;
-        gesperrt_vor(&pool, 25).await;
+        gesperrt_vor(&pool, 16).await;
         let e = ios.senden(&[nachricht()]).await.unwrap();
         assert_eq!(e.len(), 1);
         assert_eq!(pfade(&gesehen), ["/v1/senden"], "keine Neuregistrierung");
@@ -702,15 +702,19 @@ mod relais_client {
     }
 
     #[tokio::test]
-    async fn abgelaufene_sperre_wieder_gesperrt_erneuert_den_zeitpunkt() {
+    async fn abgelaufene_sperre_wieder_gesperrt_behaelt_den_beginn_und_wartet_die_frist() {
         let (pool, ios, gesehen) = aufbau(vec![(403, json!({ "fehler": "gesperrt" }))]).await;
-        gesperrt_vor(&pool, 25).await;
+        gesperrt_vor(&pool, 16).await;
         let f = ios.senden(&[nachricht()]).await.unwrap_err();
         assert!(matches!(f, RelaisFehler::Gesperrt), "{f:?}");
         assert_eq!(pfade(&gesehen), ["/v1/senden"], "keine Neuregistrierung");
         assert!(repo::relais_zugang(&pool).await.unwrap().unwrap().gesperrt);
-        assert!(gerade_gesperrt(&pool).await, "gesperrt_at erneuert");
-        // Die erneuerte Sperre gilt wieder einen Tag: kein weiterer Kontakt.
+        // `gesperrt_at` nennt den Beginn der Sperre (Band „seit …“), nicht die letzte Abweisung.
+        assert!(
+            !gerade_gesperrt(&pool).await,
+            "gesperrt_at bleibt der Beginn"
+        );
+        // Die erneuerte Sperre gilt wieder 15 Minuten: kein weiterer Kontakt.
         let f = ios.senden(&[nachricht()]).await.unwrap_err();
         assert!(matches!(f, RelaisFehler::Gesperrt), "{f:?}");
         assert_eq!(pfade(&gesehen), ["/v1/senden"]);
