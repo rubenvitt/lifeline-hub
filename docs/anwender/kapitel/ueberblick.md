@@ -26,7 +26,9 @@ sind; erfasst wird in den Modulen selbst.
    überfällige Bestätigungen, Vermisste, kritische Abschnitte, überfällige Rückmeldungen, Ausfälle
    und überfällige Aufträge, danach in Gelb dringende Meldungen, fällige Erinnerungen,
    überfällige Nachforderungen und Einheiten, die „zu lang“ im Dienst sind oder deren „Ruhe zu
-   kurz“ war. Ein Eintrag führt in sein Modul; passt nicht alles in die Zeile,
+   kurz“ war. Ein Eintrag führt in sein Modul und zeigt dort nur die Betroffenen: über der Liste
+   steht „Gefiltert“ mit dem Merkmal, etwa „überfällig“, und „Filter zurücksetzen“. Ist es genau
+   einer, ist er hervorgehoben. Passt nicht alles in die Zeile,
    zeigt „+n“ die ganze Liste. Ist nichts davon da, steht dort „Nichts brennt“.
 4. Darunter „Nächste Marken“ lesen: die anstehenden Fristen aus Aufträgen, Erinnerungen,
    Lagebesprechung, Ablösungen, Pegel, Unwetter und Programm, das Überfällige zuerst.

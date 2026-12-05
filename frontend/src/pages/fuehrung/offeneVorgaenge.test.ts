@@ -17,11 +17,11 @@ import {
   nachforderungFuerMich,
   sichtAusUrl,
   vorgangsAbloesungen,
-  bezugTraeger,
   vorgangsErinnerungen,
   vorgangsMeldungen,
   vorgangsNachforderungen,
 } from './offeneVorgaenge';
+import { bezugTraeger } from '../../erinnerung/amBezug';
 
 const JETZT = Date.UTC(2026, 8, 13, 12, 0);
 const um = (h: number, m: number) =>

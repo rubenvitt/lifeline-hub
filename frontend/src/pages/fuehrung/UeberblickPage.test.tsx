@@ -2651,7 +2651,7 @@ describe('UeberblickPage Sprungziele (LFH-888)', () => {
     const zeile = await screen.findByRole('status', { name: 'Was brennt' });
     expect(
       await within(zeile).findByRole('link', { name: '1 Auftrag überfällig' }),
-    ).toHaveAttribute('href', '/einsaetze/1/auftraege');
+    ).toHaveAttribute('href', '/einsaetze/1/auftraege?nur=ueberfaellig');
   });
 
   it('gesperrte Lagebesprechung: die Marke steht ohne Link', async () => {

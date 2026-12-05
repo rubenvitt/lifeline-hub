@@ -39,12 +39,19 @@ import { ersetzeAuftraege, findeAuftrag } from './auftragCache';
 import AuftragErteilenDialog from './AuftragErteilenDialog';
 import EmpfaengerFilter, { istEmpfaengerFilter, parseEmpfaengerFilter } from './EmpfaengerFilter';
 import {
+  AUFTRAEGE_NUR_ERLAUBT,
   OFFEN_ABGESCHLOSSEN_ERLAUBT,
   RICHTUNG_ERLAUBT,
   type OffenAbgeschlossen,
   type RichtungFilter,
 } from '../routing/deeplinks';
-import { useAdressSuche, useAdressText, useAdressWert } from '../routing/useAdressWert';
+import {
+  useAdressSuche,
+  useAdressText,
+  useAdressWahl,
+  useAdressWert,
+} from '../routing/useAdressWert';
+import Filterhinweis from '../components/instrument/Filterhinweis';
 import { useSearchParams } from 'react-router';
 import { Select } from '../components/Select';
 import AuftragListenKarte from './AuftragListenKarte';
@@ -119,6 +126,11 @@ export default function AuftraegeListe({
   const [ansicht, setAnsicht] = useAdressWert('sicht', OFFEN_ABGESCHLOSSEN_ERLAUBT, 'offen');
   const [richtungsKey, setRichtung] = useAdressWert('richtung', RICHTUNG_ERLAUBT, 'alle');
   const richtungFilter = richtungsKey === 'alle' ? undefined : richtungsKey;
+  // `?nur=ueberfaellig` grenzt die offene Liste auf Aufträge über ihrer Frist ein (LLH-2428,
+  // ADR-0161): dieselbe Regel wie der Modulzähler (`ist_ueberfaellig`), nicht die Tagesgruppe
+  // „Überfällig“. Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
+  const [nur, setNur] = useAdressWahl('nur', AUFTRAEGE_NUR_ERLAUBT);
+  const eingrenzung = ansicht === 'offen' ? nur : undefined;
   // Empfänger-Filter: kodiert als "abschnitt:<id>" bzw. "einheit:<id>" (`EmpfaengerFilter`).
   const [empfFilter, setEmpfFilter] = useAdressText('empf', istEmpfaengerFilter);
   const { abschnittId, einheitId } = parseEmpfaengerFilter(empfFilter);
@@ -192,6 +204,7 @@ export default function AuftraegeListe({
     setRichtung('alle');
     setEmpfFilter(undefined);
     setSuchEingabe('');
+    setNur(undefined);
     const nr = deeplinkNr + 1;
     setDeeplinkNr(nr);
     setGewaehlt(aid);
@@ -220,8 +233,15 @@ export default function AuftraegeListe({
   if (ansichtZiel !== null && ansicht === ansichtZiel) setAnsichtZiel(null);
   const changeAnsicht = (neu: OffenAbgeschlossen) => {
     setAnsicht(neu);
+    setNur(undefined);
     setAnsichtZiel(neu === ansicht ? null : neu);
     select(null);
+  };
+  const filterZuruecksetzen = () => {
+    setNur(undefined);
+    setRichtung('alle');
+    setEmpfFilter(undefined);
+    setSuchEingabe('');
   };
   const verlinkteQuery = useQuery({
     queryKey: einsatzKeys.auftragEinzeln(einsatzId, verlinkteId ?? 0),
@@ -453,6 +473,11 @@ export default function AuftraegeListe({
       (offeneQuery.data ?? []).filter((a) => !istAuftragAbgeschlossen(a)).sort(vergleicheOffen),
     [offeneQuery.data],
   );
+  // Unter `?nur=ueberfaellig` nur die Betroffenen; die Zahl im Segment „Offen“ bleibt der Bestand.
+  const offeneGezeigt = useMemo(
+    () => (eingrenzung ? offene.filter((a) => a.ist_ueberfaellig) : offene),
+    [offene, eingrenzung],
+  );
   const offeneGruppen = useMemo<ListeDetailGruppen<Auftrag>>(
     () => ({
       von: (a) => faelligGruppe(a.frist_at, a.ist_ueberfaellig, konventionen.zeitzone),
@@ -656,6 +681,29 @@ export default function AuftraegeListe({
         />
       </div>
 
+      {eingrenzung && (
+        <div style={{ marginBottom: token.margin }}>
+          <Filterhinweis
+            merkmale={[
+              'überfällig',
+              ...(richtungFilter ? [richtungFilter === 'intern' ? 'Intern' : 'Extern'] : []),
+              ...(empfFilter
+                ? [
+                    `Empfänger ${
+                      (abschnittId != null
+                        ? abschnitte.find((a) => a.id === abschnittId)
+                        : einheiten.find((e) => e.id === einheitId)
+                      )?.name ?? 'gewählt'
+                    }`,
+                  ]
+                : []),
+              ...(suche ? [`„${suche}“`] : []),
+            ]}
+            onZuruecksetzen={filterZuruecksetzen}
+            dinge="Aufträgen"
+          />
+        </div>
+      )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Auftrag" />
       {!imOffenen && kopfVerlassen(abgeschlosseneQuery.data) && (
         <ZumKopfKnopf
@@ -665,7 +713,7 @@ export default function AuftraegeListe({
       )}
       <ListeDetail<Auftrag>
         bezeichnung={imOffenen ? 'Offene Aufträge' : 'Abgeschlossene Aufträge'}
-        eintraege={imOffenen ? offene : abgeschlosseneEintraege}
+        eintraege={imOffenen ? offeneGezeigt : abgeschlosseneEintraege}
         schluessel={auftragSchluessel}
         gewaehlt={gewaehlt}
         onWahl={select}
@@ -687,9 +735,11 @@ export default function AuftraegeListe({
         }
         leer={
           <SeitenLeer
-            titel="Keine Aufträge"
+            titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
             aktion={
-              darfSchreiben ? { label: 'Auftrag erteilen', onClick: openErteilen } : undefined
+              darfSchreiben && !eingrenzung
+                ? { label: 'Auftrag erteilen', onClick: openErteilen }
+                : undefined
             }
           />
         }

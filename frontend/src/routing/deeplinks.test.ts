@@ -1579,3 +1579,41 @@ describe('deeplinks — Teil-Vorbelegung einer Nachforderung (LLH-1133, „Fehlm
     expect(parseNachforderungVorbelegung(p)).toBeNull();
   });
 });
+
+describe('?nur= grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2428)', () => {
+  it('meldungenPfad', () => {
+    expect(meldungenPfad(5, { nur: 'sofort' })).toBe('/einsaetze/5/meldungen?nur=sofort');
+    expect(meldungenPfad(5, { nur: 'dringend' })).toBe('/einsaetze/5/meldungen?nur=dringend');
+    expect(meldungenPfad(5, { nur: 'bestaetigung' })).toBe(
+      '/einsaetze/5/meldungen?nur=bestaetigung',
+    );
+  });
+
+  it('auftraegePfad', () => {
+    expect(auftraegePfad(5, { nur: 'ueberfaellig' })).toBe(
+      '/einsaetze/5/auftraege?nur=ueberfaellig',
+    );
+  });
+
+  it('auftraegePfad: im Reiter Befehle gibt es keine Eingrenzung', () => {
+    expect(auftraegePfad(5, { nur: 'ueberfaellig', reiter: 'befehle' })).toBe(
+      '/einsaetze/5/auftraege?reiter=befehle',
+    );
+  });
+
+  it('erinnerungenPfad', () => {
+    expect(erinnerungenPfad(5, { nur: 'faellig' })).toBe('/einsaetze/5/erinnerungen?nur=faellig');
+  });
+
+  it('nachforderungenPfad', () => {
+    expect(nachforderungenPfad(5, { nur: 'ueberfaellig' })).toBe(
+      '/einsaetze/5/nachforderungen?nur=ueberfaellig',
+    );
+  });
+
+  it('einsatzabschnittePfad', () => {
+    expect(einsatzabschnittePfad(5, { nur: 'kritisch' })).toBe(
+      '/einsaetze/5/einsatzabschnitte?nur=kritisch',
+    );
+  });
+});

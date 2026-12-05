@@ -399,6 +399,10 @@ Ist das erwartete Eintreffen einer zugesagten oder unterwegs gemeldeten Nachford
 trägt ihre Karte „überfällig“, und über den Spalten steht die Zahl, etwa „1 überfällig“. Liegt das
 erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“.
 
+Der Eintrag „Nachforderungen überfällig“ der Zeile „Was brennt“ öffnet das Brett auf diese
+Karten eingegrenzt: über den Spalten steht „Gefiltert“ mit „überfällig“, eine einzige Karte ist
+hervorgehoben. „Filter zurücksetzen“ zeigt wieder alle.
+
 Sobald die erwartete Zeit verstrichen ist, bekommen die Person, die die Nachforderung angelegt hat,
 und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zur
 Karte der Nachforderung, ohne Inhalt der Nachforderung, wie bei den Benachrichtigungen zum Stand. Je

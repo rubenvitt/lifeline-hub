@@ -102,14 +102,14 @@ Gelesen aus dem Code am Stand `80a1f5ea` (alpha), nicht im Browser geprüft. Err
 
 | # | Hinweis | Ort | Heute | Verdikt |
 |---|---|---|---|---|
-| 1 | „n Sofortmeldung(en) · älteste x min“ | Alarmzeile (Überblick, Lagebild, Großbild) | c: Meldungen-Liste | F1 |
-| 2 | „n Bestätigung(en) überfällig“ | Alarmzeile | c: Meldungen-Liste | F1 |
-| 3 | „n dringend“ | Alarmzeile | c: Meldungen-Liste | F1 |
+| 1 | „n Sofortmeldung(en) · älteste x min“ | Alarmzeile (Überblick, Lagebild, Großbild) | c: Meldungen-Liste | erfüllt (LLH-2428): b, auf die Betroffenen eingegrenzte Liste (`?nur=`, ADR-0161) |
+| 2 | „n Bestätigung(en) überfällig“ | Alarmzeile | c: Meldungen-Liste | erfüllt (LLH-2428): b, auf die Betroffenen eingegrenzte Liste (`?nur=`, ADR-0161) |
+| 3 | „n dringend“ | Alarmzeile | c: Meldungen-Liste | erfüllt (LLH-2428): b, auf die Betroffenen eingegrenzte Liste (`?nur=`, ADR-0161) |
 | 4 | „n vermisst“ | Alarmzeile | b: Personen, Filter vermisst | erfüllt |
-| 5 | „kritisch: A, B +n“ | Alarmzeile | b bei einem Abschnitt, sonst c | F1 |
+| 5 | „kritisch: A, B +n“ | Alarmzeile | b bei einem Abschnitt, sonst c | erfüllt (LLH-2428): b, auf die Betroffenen eingegrenzte Liste (`?nur=`, ADR-0161) |
 | 6 | „Rückmeldung überfällig: X … · längste“ | Alarmzeile | c | **dieser PR** |
 | 7 | „Ausfall: X, Y“ | Alarmzeile | b: Seitenblick, dort Status setzbar | erfüllt |
-| 8 | „n Aufträge überfällig“ / „n Erinnerungen fällig“ / „n Nachforderungen überfällig“ | Alarmzeile | c: Modulliste ungefiltert | F1 |
+| 8 | „n Aufträge überfällig“ / „n Erinnerungen fällig“ / „n Nachforderungen überfällig“ | Alarmzeile | c: Modulliste ungefiltert | erfüllt (LLH-2428): b, auf die Betroffenen eingegrenzte Liste (`?nur=`, ADR-0161) |
 | 9 | „Stand unvollständig: … nicht geladen“ | Alarmzeile | d | reiner Zustand, grau: erfüllt |
 | 10 | Alarmzone-Eingänge („Rückmeldung überfällig“, „Auftrag überfällig“, „Ablösung fällig“ …) | Kopf | „Öffnen“ springt je Bezug; Rückmeldung → Einheit-Detail (c) | Rückmeldung **dieser PR**; übrige F2 |
 | 11 | „Rückm. überfällig seit x“, „keine Rückm.“, „n Ausfall“ | Überblick, Abschnittskarte | c: Zeile → Abschnitt | F3 |

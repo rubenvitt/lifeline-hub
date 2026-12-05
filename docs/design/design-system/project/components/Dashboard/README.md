@@ -8,7 +8,9 @@ Warnstufe ist keine Kennzahl). Darunter, vor Band und Paneelen, auf Überblick, 
 die **Alarmzeile „Was brennt“** (`AlarmZeile`): Einträge,
 Folge und Wortlaut nur aus `lage/wasBrennt.ts`, auf den Übersichten über `lage/useWasBrennt.ts`,
 am Monitor über `lage/alarmAusMonitor.ts`; feste Höhe, „Nichts brennt“ nur bei vollständigen
-Quellen, Sprungziele aus `lage/alarmZiel.ts`. Sie zeigt Zustände, die Alarmzone Ereignisse; keine
+Quellen, Sprungziele aus `lage/alarmZiel.ts`: steht hinter einem Eintrag eine Teilmenge einer
+Liste, grenzt der Sprung über `?nur=` auf sie ein (Regel unter „Ansicht und
+Filter gehören in die Adresse“). Sie zeigt Zustände, die Alarmzone Ereignisse; keine
 Seite baut eine zweite Sammlung. Im Großbild des Lagebilds steht sie in der Größe `grossbild`
 (Maße über `grossMass`, ohne Sprünge), mit den Daten der Seite; das Großbild der
 Lagebesprechung trägt keine. Nur im Überblick folgt ihr die Reihe **„Einsatz starten“**: eine eigene `PaneelReihe` mit genau einem `ListenPaneel`,

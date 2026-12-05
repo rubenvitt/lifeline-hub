@@ -2,9 +2,19 @@ import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ladeEinsatz } from '../api/einsaetze';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
+import { listeOffeneMeldungen } from '../api/meldungen';
+import { listeOffeneAuftraege } from '../api/auftraege';
+import { bezugTraeger, isFaelligUngetragen } from '../erinnerung/amBezug';
+import Filterhinweis from '../components/instrument/Filterhinweis';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
 import { ApiError } from '../api/client';
@@ -39,7 +49,7 @@ import type { Speicherung } from '../components/Erfassung';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { GewanderteGruende } from '../components/GewanderteGruende';
 import { useZeilenFehler } from '../components/useZeilenFehler';
-import { modulName } from '../einsatz/modulRegistry';
+import { freigabeVon, modulName } from '../einsatz/modulRegistry';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import ZumKopfKnopf from '../components/ZumKopfKnopf';
@@ -50,8 +60,12 @@ import {
   zumKopf,
 } from '../components/listenFenster';
 import { flaeche } from '../theme/tokens';
-import { OFFEN_ABGESCHLOSSEN_ERLAUBT } from '../routing/deeplinks';
-import { useAdressWert } from '../routing/useAdressWert';
+import {
+  ERINNERUNGEN_NUR_ERLAUBT,
+  OFFEN_ABGESCHLOSSEN_ERLAUBT,
+  type OffenAbgeschlossen,
+} from '../routing/deeplinks';
+import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { SeitenFehler, SeitenSkeleton, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { segmentLabel } from '../anzeige/anzahl';
 
@@ -64,6 +78,14 @@ export default function ErinnerungenPage() {
 
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück.
   const [ansicht, setAnsicht] = useAdressWert('sicht', OFFEN_ABGESCHLOSSEN_ERLAUBT, 'offen');
+  // `?nur=faellig` grenzt die offene Liste auf das ein, was der Zähler „fällig“ zählt (LLH-2428,
+  // ADR-0161). Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
+  const [nur, setNur] = useAdressWahl('nur', ERINNERUNGEN_NUR_ERLAUBT);
+  const eingrenzung = ansicht === 'offen' ? nur : undefined;
+  const selectAnsicht = (neu: OffenAbgeschlossen) => {
+    setAnsicht(neu);
+    setNur(undefined);
+  };
   // Inline-Anlegen-Formular: per Kopf-Button auf-/zugeklappt, kein Drawer.
   const [formOffen, setFormOffen] = useState(false);
   // Sprung `?erinnerung=` (LLH-1429): die angesprungene Karte, die noch ins Bild zu rollende und
@@ -82,6 +104,30 @@ export default function ErinnerungenPage() {
   const offeneQuery = useQuery({
     queryKey: einsatzKeys.erinnerungenPhase(einsatzId, 'offen'),
     queryFn: () => listeOffeneErinnerungen(einsatzId),
+  });
+  /*
+   * Der Zähler lässt automatische Fristen aus, die ihr offener Bezug selbst zeigt (LLH-1908,
+   * `src/AGENTS.md`, „Automatische Fristen stehen am Bezug“). Für dieselbe Menge braucht die Seite
+   * unter `?nur=faellig` die Freigaben und die offenen Meldungen und Aufträge, mit den Schlüsseln
+   * der Modulseiten (ein Abruf, ein Cache). Ohne `nur` lädt sie nichts davon.
+   */
+  const mitBezug = eingrenzung === 'faellig';
+  const freigabenQuery = useQuery({
+    queryKey: einsatzKeys.modulFreigaben(einsatzId),
+    queryFn: () => ladeModulFreigaben(einsatzId),
+    enabled: mitBezug,
+  });
+  const meldungenFrei = freigabeVon('meldungen', freigabenQuery.data);
+  const auftraegeFrei = freigabeVon('auftraege', freigabenQuery.data);
+  const bezugMeldungenQuery = useQuery({
+    queryKey: einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle'),
+    queryFn: () => listeOffeneMeldungen(einsatzId),
+    enabled: mitBezug && meldungenFrei === true,
+  });
+  const bezugAuftraegeQuery = useQuery({
+    queryKey: einsatzKeys.auftraegePhase(einsatzId, 'offen', 'alle', 'alle'),
+    queryFn: () => listeOffeneAuftraege(einsatzId),
+    enabled: mitBezug && auftraegeFrei === true,
   });
   const kennzahlenQuery = useQuery({
     queryKey: einsatzKeys.erinnerungKennzahlen(einsatzId),
@@ -137,6 +183,7 @@ export default function ErinnerungenPage() {
     'erinnerung',
     deeplinkStand([offeneQuery, einsatzQuery]),
     (eid) => {
+      setNur(undefined);
       if ((offeneQuery.data ?? []).some((e) => e.id === eid)) {
         setSucheErinnerung(null);
         springeZu(eid, 'offen');
@@ -180,14 +227,63 @@ export default function ErinnerungenPage() {
     meldeUnbekannt,
     springeZu,
   ]);
-  // Einmal ins Bild rollen, sobald die Karte steht (nach dem Ansichtswechsel oder den Daten).
+  // Einmal ins Bild rollen, sobald die Karte steht (nach dem Ansichtswechsel, den Daten oder dem
+  // Ende der Eingrenzung: ein Einzel-Deeplink neben `?nur=` hebt sie erst im nächsten Zug auf).
   useEffect(() => {
     if (scrollZiel == null) return;
     const karte = document.querySelector(`[data-erinnerung-id="${scrollZiel}"]`);
     if (!karte) return;
     karte.scrollIntoView?.({ block: 'center' });
     setScrollZiel(null);
-  }, [scrollZiel, ansicht, offeneQuery.data, abgeschlossene, einsatzQuery.data]);
+  }, [scrollZiel, ansicht, eingrenzung, offeneQuery.data, abgeschlossene, einsatzQuery.data]);
+
+  /*
+   * Die Betroffenen unter `?nur=faellig`: offen, fällig und nicht am offenen Bezug getragen, wie
+   * `repo::faellige_offene` am Server. Solange Freigaben oder eine Bezugsliste laden, gilt die
+   * Frist als getragen (sonst blitzte sie auf); scheitert ein Abruf, trägt das Modul nichts: eine
+   * fällige Frist zu viel ist besser als eine verschwiegene.
+   */
+  // Ohne Stand und ohne Aussicht darauf: gescheitert, oder ohne Netz angehalten (`paused`).
+  type BezugAbruf = Pick<UseQueryResult<unknown>, 'data' | 'isError' | 'isPending' | 'fetchStatus'>;
+  const hasNoStand = (q: BezugAbruf) =>
+    q.data === undefined && (q.isError || (q.isPending && q.fetchStatus === 'paused'));
+  const bezugListe = <T extends { id: number }>(
+    frei: boolean | undefined,
+    q: BezugAbruf & { data: T[] | undefined },
+  ) => {
+    if (hasNoStand(freigabenQuery)) return null;
+    if (frei === undefined) return undefined;
+    if (!frei || hasNoStand(q)) return null;
+    return q.data;
+  };
+  const traegt = bezugTraeger({
+    meldungen: bezugListe(meldungenFrei, bezugMeldungenQuery),
+    auftraege: bezugListe(auftraegeFrei, bezugAuftraegeQuery),
+    abloesung: freigabeVon('abloesung', freigabenQuery.data) ?? !hasNoStand(freigabenQuery),
+  });
+  const offeneGezeigt = mitBezug
+    ? (offeneQuery.data ?? []).filter((e) => isFaelligUngetragen(e, traegt))
+    : (offeneQuery.data ?? []);
+  // Genau ein Treffer: hervorgehoben und einmal je Ankunft in den Blick gerollt. Geprüft wird erst
+  // mit vollständigem Stand; löst sich später ein Treffer, springt die Liste nicht.
+  const isBezugLoading =
+    (freigabenQuery.isPending && !hasNoStand(freigabenQuery)) ||
+    (meldungenFrei === true && bezugMeldungenQuery.isPending && !hasNoStand(bezugMeldungenQuery)) ||
+    (auftraegeFrei === true && bezugAuftraegeQuery.isPending && !hasNoStand(bezugAuftraegeQuery));
+  const isTrefferReady =
+    mitBezug && offeneQuery.isSuccess && einsatzQuery.isSuccess && !isBezugLoading;
+  const einzelTreffer = isTrefferReady && offeneGezeigt.length === 1 ? offeneGezeigt[0].id : null;
+  const { key: verlaufsEintrag } = useLocation();
+  const ankunftGeprueft = useRef<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const hasErinnerungLink = searchParams.has('erinnerung');
+  useEffect(() => {
+    // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
+    if (hasErinnerungLink) return;
+    if (!isTrefferReady || ankunftGeprueft.current === verlaufsEintrag) return;
+    ankunftGeprueft.current = verlaufsEintrag;
+    if (einzelTreffer != null && hervorgehobenId == null) setScrollZiel(einzelTreffer);
+  }, [hasErinnerungLink, isTrefferReady, verlaufsEintrag, einzelTreffer, hervorgehobenId]);
 
   // „Heute fällig“ nach dem Kalendertag der Anzeigezone (LFH-692).
   const { konventionen } = useAnzeigeKonventionen();
@@ -347,7 +443,7 @@ export default function ErinnerungenPage() {
   const offeneGruppen: { gruppe: FaelligGruppe; erinnerungen: Erinnerung[] }[] = GRUPPE_ORDNUNG.map(
     (gruppe) => ({
       gruppe,
-      erinnerungen: offene
+      erinnerungen: offeneGezeigt
         .filter((e) => faelligGruppe(e.faellig_at, e.ist_faellig, konventionen.zeitzone) === gruppe)
         .sort((a, b) => (a.faellig_at ?? '￿').localeCompare(b.faellig_at ?? '￿')),
     }),
@@ -358,14 +454,15 @@ export default function ErinnerungenPage() {
     onErledigen: (eid: number) => erledigenMutation.mutate({ einsatzId, eid }),
     onQuittieren: (eid: number) => quittierenMutation.mutate({ einsatzId, eid }),
     zeilenFehler: kartenFehler.grund,
-    hervorgehobenId,
+    // Die ausdrückliche Hervorhebung eines Deeplinks gewinnt vor dem einzigen Treffer.
+    hervorgehobenId: hervorgehobenId ?? einzelTreffer,
   };
   /*
    * Steht die Karte eines Grundes in der gezeigten Ansicht nicht (Ansicht gewechselt, Karte
    * gewandert), hätte er keinen Ort mehr: dann steht er im Seitenhinweis, schließbar. Solange die
    * Ansicht noch lädt, hat kein Grund seinen Ort verloren.
    */
-  const gezeigt = ansicht === 'offen' ? offene : abgeschlossene;
+  const gezeigt = ansicht === 'offen' ? offeneGezeigt : abgeschlossene;
   const ansichtLaedt = ansicht === 'offen' ? offeneQuery.isPending : abgeschlosseneQuery.isPending;
   const gewanderte = ansichtLaedt
     ? []
@@ -464,13 +561,22 @@ export default function ErinnerungenPage() {
         <Segmentleiste
           beschriftung="Ansicht"
           wert={ansicht}
-          onWechsel={setAnsicht}
+          onWechsel={selectAnsicht}
           optionen={[
             { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
           ]}
         />
       </div>
+      {eingrenzung && (
+        <div style={{ marginBottom: token.margin }}>
+          <Filterhinweis
+            merkmale={['fällig']}
+            onZuruecksetzen={() => setNur(undefined)}
+            dinge="Erinnerungen"
+          />
+        </div>
+      )}
       {listenZustand === 'veraltet' && (
         <div style={{ marginBottom: token.marginSM }}>
           <SeitenStandVeraltet onWiederholen={erneutAbrufen} />
@@ -486,8 +592,16 @@ export default function ErinnerungenPage() {
           onWiederholen={erneutAbrufen}
         />
       ) : ansicht === 'offen' ? (
-        offeneGruppen.length === 0 ? (
-          <ErinnerungListe erinnerungen={[]} ansicht="offen" {...listenProps} />
+        mitBezug && isBezugLoading && offeneGruppen.length === 0 ? (
+          // Solange ein Bezug lädt, gilt seine Frist als getragen: „keine“ wäre voreilig.
+          <SeitenSkeleton />
+        ) : offeneGruppen.length === 0 ? (
+          <ErinnerungListe
+            erinnerungen={[]}
+            ansicht="offen"
+            leerTitel={eingrenzung ? 'Keine fälligen Erinnerungen' : undefined}
+            {...listenProps}
+          />
         ) : (
           <Stapel abstand="md">
             {offeneGruppen.map(({ gruppe, erinnerungen }) => (

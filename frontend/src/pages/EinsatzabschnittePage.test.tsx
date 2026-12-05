@@ -1536,6 +1536,170 @@ describe('EinsatzabschnittePage — Ansicht Organigramm (LFH-626)', () => {
  * an sich selbst, Auflösen im Detailpaneel, kein Fehler-Toast. Der Grund bleibt bis zum nächsten
  * Absenden; Abbrechen und der Wechsel des Abschnitts räumen ihn.
  */
+describe('EinsatzabschnittePage · ?nur=kritisch grenzt die Gliederung ein (LLH-2428)', () => {
+  function SuchAnzeige() {
+    return <span data-testid="suche">{useLocation().search}</span>;
+  }
+  function rendereMit(route: string) {
+    return renderMitProviders(
+      <>
+        <Routes>
+          <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
+        </Routes>
+        <SuchAnzeige />
+      </>,
+      { route },
+    );
+  }
+  function a(id: number, name: string, ueber: number | null, lagezustand: string | null = null) {
+    return {
+      id,
+      einsatz_id: 1,
+      ueber_abschnitt_id: ueber,
+      name,
+      leiter_id: null,
+      leiter_name: null,
+      bemerkung: null,
+      sortier: id,
+      lagezustand,
+    };
+  }
+  // Nord ─ Nord-A (kritisch), Nord ─ Nord-B · Süd · West (kritisch) ─ West-A
+  const GLIEDERUNG = [
+    a(1, 'Nord', null, 'planmaessig'),
+    a(2, 'Nord-A', 1, 'kritisch'),
+    a(3, 'Nord-B', 1),
+    a(4, 'Süd', null, 'angespannt'),
+    a(5, 'West', null, 'kritisch'),
+    a(6, 'West-A', 5),
+  ];
+  const mit = (abschnitte: unknown[]) => [
+    ...handlers('einsatzleitung', 'aktiv', abschnitte),
+    http.get('/api/incidents/1/stab', () => HttpResponse.json({ besetzung: [] })),
+  ];
+  const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+  const suche = () => screen.getByTestId('suche').textContent;
+  const imBaum = (name: string) => within(screen.getByRole('tree')).queryByText(name);
+
+  it('zeigt die kritischen Abschnitte mit ihren Vorfahren, aufgeklappt, das Band nennt es', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    expect(await findInTree('Nord-A')).toBeInTheDocument();
+    expect(imBaum('Nord')).toBeInTheDocument();
+    expect(imBaum('West')).toBeInTheDocument();
+    expect(imBaum('Nord-B')).toBeNull();
+    expect(imBaum('Süd')).toBeNull();
+    expect(imBaum('West-A')).toBeNull();
+    expect(band()).toHaveTextContent('kritisch');
+    expect(suche()).toBe('?nur=kritisch');
+  });
+
+  it('wählt den ersten kritischen Abschnitt in Gliederungsfolge vor', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    expect(await screen.findByText('Abschnitt: Nord-A')).toBeInTheDocument();
+  });
+
+  it('die Vorwahl ist kein Zwang: eine andere Wahl bleibt', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    await screen.findByText('Abschnitt: Nord-A');
+    await userEvent.click(await findInTree('West'));
+    expect(await screen.findByText('Abschnitt: West')).toBeInTheDocument();
+    expect(suche()).toBe('?nur=kritisch');
+  });
+
+  it('löst sich der gewählte Abschnitt, bleibt er im Detail und verlässt die Gliederung', async () => {
+    server.use(...mit(GLIEDERUNG));
+    const { client } = rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    await screen.findByText('Abschnitt: Nord-A');
+    server.use(
+      ...mit(GLIEDERUNG.map((x) => (x.id === 2 ? { ...x, lagezustand: 'planmaessig' } : x))),
+    );
+    await client.refetchQueries({ queryKey: einsatzKeys.abschnitte(1) });
+    await waitFor(() => expect(imBaum('Nord-A')).toBeNull());
+    expect(imBaum('West')).toBeInTheDocument();
+    expect(screen.getByText('Abschnitt: Nord-A')).toBeInTheDocument();
+  });
+
+  it('ohne kritischen Abschnitt steht „Kein Abschnitt kritisch“', async () => {
+    server.use(...mit(GLIEDERUNG.map((x) => ({ ...x, lagezustand: 'planmaessig' }))));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    expect(await screen.findByText('Kein Abschnitt kritisch')).toBeInTheDocument();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(band()).toHaveTextContent('kritisch');
+  });
+
+  it('„Filter zurücksetzen“ zeigt wieder die ganze Gliederung', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    await findInTree('Nord-A');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(await findInTree('Süd')).toBeInTheDocument();
+    expect(imBaum('Nord-B')).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(suche()).toBe('');
+  });
+
+  it('der Wechsel auf das Organigramm löscht die Eingrenzung', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    await findInTree('Nord-A');
+    const ansicht = screen.getByRole('radiogroup', { name: 'Ansicht' });
+    await userEvent.click(within(ansicht).getByRole('radio', { name: 'Organigramm' }));
+    const organigramm = await screen.findByRole('region', { name: 'Organigramm' });
+    expect(within(organigramm).getByRole('link', { name: 'Süd' })).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(suche()).toBe('?ansicht=organigramm');
+  });
+
+  it('neben ?ansicht=organigramm greift die Eingrenzung nicht: Organigramm ohne Band', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch&ansicht=organigramm');
+    const organigramm = await screen.findByRole('region', { name: 'Organigramm' });
+    expect(await within(organigramm).findByRole('link', { name: 'Süd' })).toBeInTheDocument();
+    expect(band()).toBeNull();
+  });
+
+  it('ein Einzel-Deeplink gewinnt: ?abschnitt= hebt die Eingrenzung auf', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch&abschnitt=4');
+    expect(await screen.findByText('Abschnitt: Süd')).toBeInTheDocument();
+    await waitFor(() => expect(suche()).toBe(''));
+    expect(await findInTree('Nord-B')).toBeInTheDocument();
+    expect(band()).toBeNull();
+  });
+
+  it('ein neu angelegter Abschnitt hebt die Eingrenzung auf: er steht gewählt in der ganzen Gliederung', async () => {
+    const bestand = [...GLIEDERUNG];
+    server.use(
+      ...handlers('einsatzleitung', 'aktiv', bestand),
+      http.get('/api/incidents/1/sectors', () => HttpResponse.json(bestand)),
+      http.post('/api/incidents/1/sectors', () => {
+        const neu = a(9, 'Deich', null);
+        bestand.push(neu);
+        return HttpResponse.json(neu, { status: 201 });
+      }),
+    );
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch');
+    await findInTree('Nord-A');
+    await userEvent.click(screen.getByRole('button', { name: 'Abschnitt anlegen' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Deich{Enter}');
+    expect(await screen.findByText('Abschnitt: Deich')).toBeInTheDocument();
+    expect(await findInTree('Süd')).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(suche()).toBe('');
+  });
+
+  it('ein unbekannter Wert gilt als nicht gesetzt', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=irgendwas');
+    expect(await findInTree('Süd')).toBeInTheDocument();
+    expect(band()).toBeNull();
+    expect(screen.getByText('Abschnitt: Nord')).toBeInTheDocument();
+  });
+});
+
 describe('EinsatzabschnittePage · Speicherfehler am Ort (LFH-1077)', () => {
   const sued = { ...funkAbschnitt, id: 6, name: 'Süd', sprechgruppen: [] };
   const detail = (name: string) => screen.getByRole('region', { name: `Abschnitt: ${name}` });
