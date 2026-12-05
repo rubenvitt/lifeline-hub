@@ -430,8 +430,15 @@ export default function PersonenPage() {
     vorwahl: number | null;
   } | null>(null);
   const uhsZeilen = useZeilenFehler<number>();
+  const { verwirf: verwirfUhsGrund } = uhsZeilen;
+  const { verwirf: verwirfSichtungsGrund } = sichtungZeilen;
   const { austrittMutation } = useUhsAustragen(einsatzId, {
-    beginne: uhsZeilen.beginne,
+    // Die jüngste Aktion der Zeile räumt auch den Grund der anderen, sonst verdeckte ein alter
+    // Sichtungsgrund den neuen (`zeilenGrund` unten, Review LLH-2414).
+    beginne: (id) => {
+      verwirfSichtungsGrund(id);
+      uhsZeilen.beginne(id);
+    },
     melde: uhsZeilen.melde,
   });
   const austragen = austrittMutation.mutate;
@@ -773,11 +780,18 @@ export default function PersonenPage() {
     if (!auftrag || auftrag.personId == null || aufnahmeAuftrag.verbraucht()) return;
     if (!personenFuerAuftrag || !einsatzFuerAuftrag) return;
     const person = personenFuerAuftrag.find((p) => p.id === auftrag.personId && !p.storniert_at);
-    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag)) {
+    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag) && !uhsGesperrt) {
       setUhsFuer({ einsatzId, person, vorwahl: auftrag.uhsId });
     }
     aufnahmeAuftrag.raeume('aufnahme_uhs', 'aufnahme_person');
-  }, [searchParams, aufnahmeAuftrag, personenFuerAuftrag, einsatzFuerAuftrag, einsatzId]);
+  }, [
+    searchParams,
+    aufnahmeAuftrag,
+    personenFuerAuftrag,
+    einsatzFuerAuftrag,
+    einsatzId,
+    uhsGesperrt,
+  ]);
 
   const csvExport = useCsvExport(einsatzId, 'personen', ladePersonenExport);
   const passExport = useCsvExport(einsatzId, 'pass-liste', loadPassListeExport);
@@ -829,7 +843,10 @@ export default function PersonenPage() {
   }, [einsatzId, leereSichtungZeilen]);
   const rueckmeldung = useMemo<ZeilenRueckmeldung>(
     () => ({
-      beginne: beginneSichtung,
+      beginne: (personId) => {
+        verwirfUhsGrund(personId);
+        beginneSichtung(personId);
+      },
       melde: (personId, fehler, zielEinsatzId) => {
         // Eine Ablehnung aus dem alten Einsatz meldet sich nicht im neuen (LFH-1138).
         if (zielEinsatzId !== quittungKontextRef.current.einsatzId) return;
@@ -837,7 +854,7 @@ export default function PersonenPage() {
       },
       hold,
     }),
-    [beginneSichtung, meldeSichtung, hold],
+    [beginneSichtung, meldeSichtung, hold, verwirfUhsGrund],
   );
   /** Öffnen und Abbrechen räumen den Grund einer früheren Ablehnung im Dialog. */
   const oeffneAbgleich = useCallback(
@@ -878,6 +895,7 @@ export default function PersonenPage() {
         ? {
             breite: aktionsBreite,
             lagekarte: karteGesperrt ? ('gesperrt' as const) : ('frei' as const),
+            uhs: uhsGesperrt ? ('gesperrt' as const) : ('frei' as const),
             onWahl: selectZeilenAktion,
           }
         : undefined,
@@ -891,6 +909,7 @@ export default function PersonenPage() {
       vorgemerkt,
       aktionsBreite,
       karteGesperrt,
+      uhsGesperrt,
       selectZeilenAktion,
     ],
   );

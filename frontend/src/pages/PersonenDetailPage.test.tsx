@@ -1619,6 +1619,40 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     );
   });
 
+  it('bei gesperrtem Modul Unfallhilfsstellen: kein „UHS anlegen“, kein Dialog vom Rückweg', async () => {
+    const gesperrt = http.get('/api/incidents/1/module-access', () =>
+      HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+    );
+    render(einsatzAktiv, detail, [
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+      gesperrt,
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
+    const feld = await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await userEvent.click(feld);
+    await userEvent.type(feld, 'BHP 2');
+    await waitFor(() => expect(screen.queryByTitle('„BHP 2“ als UHS anlegen')).toBeNull());
+  });
+
+  it('bei gesperrtem Modul öffnet der Rückweg keinen Dialog', async () => {
+    render(
+      einsatzAktiv,
+      detail,
+      [
+        http.get('/api/incidents/1/module-access', () =>
+          HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+        ),
+      ],
+      false,
+      '/einsaetze/1/personen/10?aufnahme_uhs=5',
+    );
+    await screen.findByRole('heading', { name: /R-001/ });
+    // Die Freigaben laden nach der Person: erst danach ist die Sperre bekannt.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('ohne Schreibrecht öffnet der Rückweg keinen Dialog', async () => {
     render(einsatzBeobachter, detail, [], false, '/einsaetze/1/personen/10?aufnahme_uhs=5');
     await screen.findByRole('heading', { name: /R-001/ });

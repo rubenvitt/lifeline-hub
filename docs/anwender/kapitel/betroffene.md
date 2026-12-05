@@ -337,7 +337,8 @@ nicht, sagt die Seite „Person nicht gefunden“.
    „Aktivieren und aufnehmen“ nimmt sie in Betrieb.
 3. Gibt es die UHS noch nicht, ihren Namen tippen und „„…“ als UHS anlegen“ wählen. Die Seite
    „Unfallhilfsstellen“ öffnet die Erfassung mit dem Namen; nach „Anlegen“ geht es zurück zur
-   Person, die neue UHS ist vorgewählt.
+   Person oder zur Liste, je nachdem, wo die Aufnahme begann, und die neue UHS ist vorgewählt.
+   „Abbrechen“ führt ohne neue UHS zurück.
 4. Gehört der Person ein Tier oder ist sie bei einem Schaden geschädigt, „Bezüge“ aufklappen und
    „Bezug hinzufügen“ wählen.
 5. Im Feld „Tier oder Schaden“ nach Kennung, Art, Name oder Ort suchen, den Treffer wählen und

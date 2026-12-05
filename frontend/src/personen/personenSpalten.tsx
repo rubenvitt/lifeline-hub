@@ -326,6 +326,11 @@ export interface PersonenZeilenMenue {
   breite: number;
   /** Lagekarte für den Verortungsauftrag: frei, oder gesperrt mit Grund (LFH-888). */
   lagekarte: 'frei' | 'gesperrt';
+  /**
+   * Modul Unfallhilfsstellen, an dem die Belegung hängt (LLH-2414): frei, oder gesperrt mit Grund
+   * (M16); gesperrt entfällt der Stift an der Verbleib-Zelle. Fehlt es, gilt frei.
+   */
+  uhs?: 'frei' | 'gesperrt';
   onWahl: (aktion: PersonZeilenAktion, p: Person) => void;
 }
 
@@ -356,7 +361,13 @@ export function zeilenMenueEintraege(
       : []),
     ...(bedienung.onVerbleib ? [{ key: 'verbleib' as const, label: 'Verbleib erfassen' }] : []),
     // LLH-2414: der Aufenthalt in einer UHS ist auch aus der Liste änderbar.
-    ...(bedienung.onUhs ? uhsAktionen(p) : []),
+    ...(bedienung.onUhs
+      ? uhsAktionen(p).map((e) =>
+          menue.uhs === 'gesperrt'
+            ? { ...e, label: sprungGesperrtText(e.label), gesperrt: true }
+            : e,
+        )
+      : []),
     menue.lagekarte === 'gesperrt'
       ? { key: 'verorten', label: sprungGesperrtText(VERORTEN), gesperrt: true }
       : { key: 'verorten', label: VERORTEN },
@@ -626,7 +637,11 @@ function VerbleibZelle({
   }
   // Der Stift neben dem UHS-Link öffnet „Verlegen“ (LLH-2414), wie `InlineAngabe` mit `verweis`.
   const onUhs =
-    bedienung?.darfSchreiben && uhsId != null && name && !p.storniert_at
+    bedienung?.darfSchreiben &&
+    bedienung.menue?.uhs !== 'gesperrt' &&
+    uhsId != null &&
+    name &&
+    !p.storniert_at
       ? bedienung.onUhs
       : undefined;
   if (text != null && onUhs) {

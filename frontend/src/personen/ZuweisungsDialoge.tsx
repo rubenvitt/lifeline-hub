@@ -1,4 +1,4 @@
-import { Form, Input } from 'antd';
+import { App, Form, Input } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../api/queryKeys';
@@ -9,6 +9,7 @@ import {
   schadenRegistrierAnzeige,
 } from '../api/einsatzSchaden';
 import { aenderePersonBelegung, ladeUhs, listeUhs, setzeUhsStatus } from '../api/einsatzUhs';
+import type { Uhs } from '../api/types';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import { SPEZIES_META } from '../pages/tiere/tierHelfer';
@@ -92,7 +93,10 @@ export function UhsZuweisenDialog({
 }) {
   const [form] = Form.useForm<UhsWerte>();
   const qc = useQueryClient();
+  const { message } = App.useApp();
   const belegt = aktuell != null;
+  /** Name der UHS, die dieser Versuch aktiviert hat (Hinweis, falls die Belegung danach scheitert). */
+  const aktiviert = useRef<string | null>(null);
   const [suche, setSuche] = useState('');
   const uhsQuery = useQuery({
     queryKey: einsatzKeys.uhs(einsatzId),
@@ -107,14 +111,22 @@ export function UhsZuweisenDialog({
     queryFn: () => ladeUhs(einsatzId, uhsId!),
     enabled: offen && uhsId != null && uhsId > 0,
   });
-  const { personen } = useUhsPersonen(einsatzId, offen);
+  const { personen, zustand: personenZustand } = useUhsPersonen(einsatzId, offen);
   const plaetze = uhsId != null && detailQuery.data?.id === uhsId ? detailQuery.data.plaetze : null;
   const platzOptionen = platzWahlOptionen({
     plaetze: plaetze ?? [],
     belegt: uhsId != null ? belegtePlaetze({ id: uhsId }, personen) : new Set<number>(),
     personId,
+    uhsId: uhsId ?? null,
     aktuell,
   });
+  // Ein Ladefehler sagt es am Feld, statt still „keine UHS“ oder nur den Wartebereich zu zeigen
+  // (Review LLH-2414): sonst legte man eine vorhandene UHS ein zweites Mal an.
+  const platzHinweis = detailQuery.isError
+    ? 'Plätze nicht geladen: nur der Wartebereich ist wählbar.'
+    : personenZustand === 'fehler'
+      ? 'Belegung nicht geladen: ein Platz kann schon belegt sein.'
+      : undefined;
 
   // Vorwahl des Platzes je gewählter UHS, einmal, sobald ihre Plätze da sind: ein reservierter
   // Platz, sonst der Wartebereich. Ein Live-Stand danach ändert die Wahl nicht mehr.
@@ -137,7 +149,15 @@ export function UhsZuweisenDialog({
     mutationFn: async (v: UhsWerte & { aktivieren: boolean }) => {
       // Zwei Anfragen: scheitert die Belegung, bleibt die UHS aktiv (gewollt, sie nimmt ja auf);
       // der Grund steht im Dialog, ein zweiter Versuch aktiviert nicht noch einmal.
-      if (v.aktivieren) await setzeUhsStatus(einsatzId, v.uhs_id, 'aktiv');
+      if (v.aktivieren) {
+        const neu = await setzeUhsStatus(einsatzId, v.uhs_id, 'aktiv');
+        aktiviert.current = neu.bezeichnung;
+        // Sofort in die Liste: ein zweiter Versuch aktiviert nicht noch einmal (aktiv → aktiv
+        // lehnt der Server ab), auch bevor die Liste neu geladen ist (Review LLH-2414).
+        qc.setQueryData<Uhs[]>(einsatzKeys.uhs(einsatzId), (alt) =>
+          alt?.map((u) => (u.id === neu.id ? neu : u)),
+        );
+      }
       return aenderePersonBelegung(einsatzId, personId, {
         art: belegt ? 'wechsel' : 'eintritt',
         uhs_id: v.uhs_id,
@@ -145,23 +165,34 @@ export function UhsZuweisenDialog({
         notiz: v.notiz ?? null,
       });
     },
+    onMutate: () => {
+      aktiviert.current = null;
+    },
     onSettled: (_d, _e, v) => {
       if (v.aktivieren) void qc.invalidateQueries({ queryKey: einsatzKeys.uhs(einsatzId) });
     },
-    onSuccess: onZugewiesen,
+    // Halb geschrieben, aber nicht still: die UHS ist aktiv, die Aufnahme ist gescheitert.
+    onError: () => {
+      if (aktiviert.current) void message.info(`${aktiviert.current} ist jetzt aktiv`);
+    },
+    onSuccess: () => {
+      setSuche('');
+      onZugewiesen();
+    },
   });
 
-  const anlegen = onUhsAnlegen
-    ? (anlegenEintrag(
-        suche,
-        'UHS',
-        UHS_ANLEGEN,
-        (uhsQuery.data ?? []).map((u) => u.bezeichnung),
-      ) ??
-      (uhsOptionen.length === 0 && !suche.trim()
-        ? { value: UHS_ANLEGEN, label: 'UHS anlegen', suchtext: 'UHS anlegen' }
-        : null))
-    : null;
+  const anlegen =
+    onUhsAnlegen && uhsQuery.isSuccess
+      ? (anlegenEintrag(
+          suche,
+          'UHS',
+          UHS_ANLEGEN,
+          (uhsQuery.data ?? []).map((u) => u.bezeichnung),
+        ) ??
+        (uhsOptionen.length === 0 && !suche.trim()
+          ? { value: UHS_ANLEGEN, label: 'UHS anlegen', suchtext: 'UHS anlegen' }
+          : null))
+      : null;
   const verb = belegt ? 'Verlegen' : 'Aufnehmen';
   const erfassenText = gewaehlt?.geplant ? `Aktivieren und ${verb.toLowerCase()}` : verb;
 
@@ -193,7 +224,22 @@ export function UhsZuweisenDialog({
       <Feld
         label="Unfallhilfsstelle"
         name="uhs_id"
-        rules={[pflicht('Unfallhilfsstelle')]}
+        rules={[
+          pflicht('Unfallhilfsstelle'),
+          {
+            // Vorwahl vom Rückweg oder ein veralteter Stand: gesendet wird nur eine UHS der Liste.
+            validator: (_r, v: number | undefined) =>
+              v == null || uhsOptionen.some((o) => o.value === v)
+                ? Promise.resolve()
+                : Promise.reject(
+                    new Error(
+                      uhsQuery.isFetching
+                        ? 'Die UHS wird noch geladen.'
+                        : 'Diese UHS nimmt niemanden auf.',
+                    ),
+                  ),
+          },
+        ]}
         // Der Eintrag „anlegen“ ist keine Wahl: das Feld behält seinen Wert, die Seite springt.
         normalize={(neu: number | undefined, alt: number | undefined) =>
           neu === UHS_ANLEGEN ? alt : neu
@@ -203,9 +249,17 @@ export function UhsZuweisenDialog({
           placeholder="UHS wählen"
           loading={uhsQuery.isLoading}
           showSearch={{ optionFilterProp: 'label', onSearch: setSuche }}
-          notFoundContent={uhsQuery.isLoading ? '…' : 'keine aktive oder geplante UHS'}
+          notFoundContent={
+            uhsQuery.isLoading
+              ? '…'
+              : uhsQuery.isError
+                ? 'UHS nicht geladen'
+                : 'keine aktive oder geplante UHS'
+          }
           onSelect={(v) => {
             if (v === UHS_ANLEGEN) onUhsAnlegen?.(suche.trim());
+            // Die Auswahl meldet das Leeren der Suche nicht: der getippte Text bliebe sonst stehen.
+            setSuche('');
           }}
           options={[
             ...uhsOptionen.map((o) => ({ value: o.value, label: o.label })),
@@ -218,6 +272,7 @@ export function UhsZuweisenDialog({
           label="Platz"
           name="platz_id"
           dependencies={['uhs_id']}
+          extra={platzHinweis}
           rules={[
             {
               validator: (_r, platz: number) =>

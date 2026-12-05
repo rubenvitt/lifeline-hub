@@ -66,6 +66,7 @@ describe('platzWahlOptionen', () => {
       plaetze,
       belegt: new Set([11]),
       personId: 7,
+      uhsId: 1,
       aktuell: null,
     });
     expect(optionen.map((o) => [o.value, o.label, o.disabled])).toEqual([
@@ -84,6 +85,7 @@ describe('platzWahlOptionen', () => {
       plaetze: [platz({ id: 10, bezeichnung: 'Bett 1' })],
       belegt: new Set([10]),
       personId: 7,
+      uhsId: 1,
       aktuell: { uhsId: 1, platzId: 10 },
     });
     expect(optionen[1]).toMatchObject({
@@ -98,9 +100,33 @@ describe('platzWahlOptionen', () => {
       plaetze: [platz({ id: 10, bezeichnung: 'Bett 1', uhs_id: 2 })],
       belegt: new Set(),
       personId: 7,
+      uhsId: 2,
       aktuell: { uhsId: 1, platzId: 10 },
     });
     expect(optionen[1]).toMatchObject({ value: 10, label: 'Bett 1', disabled: false });
+  });
+
+  it('nennt den Wartebereich „derzeit hier“, wenn die Person dort wartet, und lässt ihn wählbar', () => {
+    const hier = platzWahlOptionen({
+      plaetze: [],
+      belegt: new Set(),
+      personId: 7,
+      uhsId: 1,
+      aktuell: { uhsId: 1, platzId: null },
+    });
+    expect(hier[0]).toMatchObject({
+      value: OHNE_PLATZ,
+      label: 'Wartebereich (ohne Platz) · derzeit hier',
+      disabled: false,
+    });
+    const anderswo = platzWahlOptionen({
+      plaetze: [],
+      belegt: new Set(),
+      personId: 7,
+      uhsId: 2,
+      aktuell: { uhsId: 1, platzId: null },
+    });
+    expect(anderswo[0].label).toBe('Wartebereich (ohne Platz)');
   });
 });
 

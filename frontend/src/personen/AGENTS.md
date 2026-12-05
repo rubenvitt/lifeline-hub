@@ -174,7 +174,11 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   vorgewählt. Eine Wahl ohne Bewegung lehnt das Feld ab. „UHS anlegen“ in der Auswahl springt in
   die UHS-Erfassung (`?neu=1&bezeichnung=…&aufnahme=<id>&aufnahme_von=person|liste`) und kehrt mit
   `?aufnahme_uhs=` zurück, der Dialog öffnet mit der neuen UHS vorgewählt; Abbrechen kehrt ohne
-  Auftrag zurück. „Austragen“ geht an beiden Enden über `useUhsAustragen` (mit „Rückgängig“).
+  Auftrag zurück. „Austragen“ geht in Patientenkopf und Liste über `useUhsAustragen` (mit
+  „Rückgängig“); der Grundriss der UHS hat seinen eigenen Weg. Ist das Modul Unfallhilfsstellen
+  gesperrt, stehen die Einträge im Zeilenmenü gesperrt mit Grund, Stift und Rückweg entfallen.
+  Ein Ladefehler steht am Feld, nie als „keine UHS“ mit „UHS anlegen“; scheitert die Belegung
+  nach dem Aktivieren, sagt ein Hinweis, dass die UHS jetzt aktiv ist.
 - **Sortieren und Filtern der Betroffenenliste** (LLH-1096, Spec `tabellen-sortieren-filtern`):
   Sichtung, Status, Verbleib (nach `verbleibKlasse`) und Abschnitt (der der aktuellen UHS, nur mit
   freien Einsatzabschnitten) filtern im Spaltenkopf, im Kartenzweig ohne Auswahlfeld

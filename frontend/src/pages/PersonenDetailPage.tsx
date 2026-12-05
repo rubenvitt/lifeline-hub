@@ -225,6 +225,8 @@ export default function PersonenDetailPage() {
   const aufnahmeAuftrag = useLinkAuftrag();
   const einsatzFuerAuftrag = einsatzQuery.data;
   const personFuerAuftrag = detailQuery.data;
+  // Recht zum Anlegen einer UHS: Schreibrecht im Einsatz und das Modul frei (LLH-2414).
+  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
   useEffect(() => {
     const auftrag = parseUhsAufnahmeAuftrag(searchParams);
     if (!auftrag || aufnahmeAuftrag.verbraucht()) return;
@@ -232,15 +234,14 @@ export default function PersonenDetailPage() {
     const bedienbar =
       darf('person-zuordnungen') &&
       darfImEinsatzSchreiben(einsatzFuerAuftrag) &&
+      !uhsGesperrt &&
       !personFuerAuftrag.storniert_at;
     if (bedienbar) {
       setUhsVorwahl(auftrag.uhsId);
       setUhsModalOffen(true);
     }
     aufnahmeAuftrag.raeume('aufnahme_uhs');
-  }, [searchParams, aufnahmeAuftrag, einsatzFuerAuftrag, personFuerAuftrag, darf]);
-  // Recht zum Anlegen einer UHS: Schreibrecht im Einsatz und das Modul frei (LLH-2414).
-  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
+  }, [searchParams, aufnahmeAuftrag, einsatzFuerAuftrag, personFuerAuftrag, darf, uhsGesperrt]);
   // Solange im Patientenkopf „Verletzung markieren“ offen ist, klebt der Seitenkopf nicht
   // (`Patientenkopf`, `onMarkierenOffen`): sonst fehlt der klebenden Wahl der Art die Höhe.
   const [markierenOffen, setMarkierenOffen] = useState(false);

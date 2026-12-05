@@ -203,6 +203,75 @@ describe('UhsZuweisenDialog — geplante UHS (LLH-2414)', () => {
   });
 });
 
+describe('UhsZuweisenDialog — halb geschrieben (Review LLH-2414)', () => {
+  it('scheitert die Belegung nach dem Aktivieren: Grund im Dialog, Hinweis, zweiter Versuch ohne Aktivieren', async () => {
+    const gesendet = standardServer([uhs(5, 'BHP 50', 'geplant')]);
+    let versuche = 0;
+    // Der Server kennt die UHS nach dem Aktivieren als aktiv.
+    server.use(
+      http.get('/api/incidents/1/uhs', () =>
+        HttpResponse.json([uhs(5, 'BHP 50', gesendet.status ? 'aktiv' : 'geplant')]),
+      ),
+      http.post('/api/incidents/1/persons/10/uhs-occupancy', async ({ request }) => {
+        gesendet.belegung = (await request.json()) as Record<string, unknown>;
+        gesendet.reihenfolge.push('belegung');
+        versuche += 1;
+        return versuche === 1
+          ? HttpResponse.json({ error: 'Platz ist belegt' }, { status: 409 })
+          : antwort('eintritt');
+      }),
+    );
+    const { onZugewiesen } = zeige();
+    const dialog = await waehleUhs('BHP 50 · geplant');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aktivieren und aufnehmen' }));
+    expect(await within(dialog).findByText(/Platz ist belegt/)).toBeInTheDocument();
+    expect(await screen.findByText('BHP 50 ist jetzt aktiv')).toBeInTheDocument();
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Aufnehmen' }));
+    await waitFor(() => expect(onZugewiesen).toHaveBeenCalled());
+    expect(gesendet.reihenfolge).toEqual(['status', 'belegung', 'belegung']);
+  });
+
+  it('ohne geladene UHS-Liste: Grund statt „keine UHS“, kein „UHS anlegen“', async () => {
+    standardServer();
+    server.use(
+      http.get('/api/incidents/1/uhs', () =>
+        HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+      ),
+    );
+    zeige({ onUhsAnlegen: vi.fn() });
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ }));
+    expect(await screen.findByText('UHS nicht geladen')).toBeInTheDocument();
+    expect(screen.queryByTitle('UHS anlegen')).toBeNull();
+  });
+
+  it('sendet eine Vorwahl nicht, die nicht in der Liste steht', async () => {
+    const gesendet = standardServer();
+    zeige({ vorwahlUhsId: 9 });
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog)
+      .findByText('BHP 50', {}, { timeout: 50 })
+      .catch(() => undefined);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(await within(dialog).findByText('Diese UHS nimmt niemanden auf.')).toBeInTheDocument();
+    expect(gesendet.belegung).toBeNull();
+  });
+
+  it('„UHS anlegen“ ändert die Wahl nicht', async () => {
+    standardServer();
+    const onUhsAnlegen = vi.fn();
+    zeige({ aktuell: { uhsId: 5, platzId: null }, onUhsAnlegen });
+    const dialog = await screen.findByRole('dialog');
+    const feld = within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await waitFor(() => expect(feld.closest('.ant-select')).toHaveTextContent('BHP 50'));
+    await userEvent.click(feld);
+    await userEvent.type(feld, 'BHP 2');
+    await userEvent.click(await screen.findByTitle('„BHP 2“ als UHS anlegen'));
+    expect(onUhsAnlegen).toHaveBeenCalledWith('BHP 2');
+    await waitFor(() => expect(feld.closest('.ant-select')).toHaveTextContent('BHP 50'));
+  });
+});
+
 describe('UhsZuweisenDialog — UHS anlegen (LLH-2414)', () => {
   it('bietet den getippten Namen zum Anlegen an und reicht ihn weiter', async () => {
     standardServer();

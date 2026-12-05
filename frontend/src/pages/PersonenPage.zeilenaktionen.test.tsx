@@ -858,6 +858,28 @@ describe('UHS aus der Zeile (LLH-2414)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Verlegen' })).toBeNull());
   });
 
+  it('gesperrtes Modul Unfallhilfsstellen: Einträge gesperrt mit Grund, kein Stift', async () => {
+    mitUhs();
+    server.use(
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+      ),
+    );
+    const user = userEvent.setup();
+    render(() => [inUhs]);
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    await waitFor(() =>
+      expect(
+        within(menue).getByRole('menuitem', { name: 'Austragen (Keine Berechtigung)' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Verlegen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: 'UHS zu R-007 bearbeiten' })).toBeNull();
+  });
+
   it('„Austragen“ aus dem Zeilenmenü; eine Ablehnung steht an der Zeile', async () => {
     const gesendet: unknown[] = [];
     mitUhs(gesendet, () => abgelehnt('Bereits entlassen', 409));

@@ -79,19 +79,30 @@ export function platzWahlOptionen({
   plaetze,
   belegt,
   personId,
+  uhsId,
   aktuell,
 }: {
   plaetze: readonly UhsPlatz[];
   /** Belegte Plätze wie im Grundriss (`belegtePlaetze` in `pages/uhs/uhsLage.ts`). */
   belegt: ReadonlySet<number>;
   personId: number;
+  /** Die gewählte UHS: liegt die Person dort im Wartebereich, sagt es der Wartebereich. */
+  uhsId: number | null;
   aktuell: AktuellerAufenthalt | null;
 }): PlatzWahlOption[] {
   const sortiert = plaetze
     .filter((p) => !p.storniert_at)
     .sort((a, b) => NATUERLICH(a.bezeichnung, b.bezeichnung));
   return [
-    { value: OHNE_PLATZ, label: 'Wartebereich (ohne Platz)', disabled: false },
+    {
+      value: OHNE_PLATZ,
+      // Nicht gesperrt: der Wartebereich ist Vorwahl; die Prüfung am Feld nennt den Grund.
+      label:
+        aktuell && aktuell.uhsId === uhsId && aktuell.platzId == null
+          ? 'Wartebereich (ohne Platz) · derzeit hier'
+          : 'Wartebereich (ohne Platz)',
+      disabled: false,
+    },
     ...sortiert.map((p) => {
       const grund = sperrgrund(p, belegt, personId, aktuell);
       const fuerSie = p.verfuegbarkeit === 'reserviert' && p.reserviert_fuer_person_id === personId;
