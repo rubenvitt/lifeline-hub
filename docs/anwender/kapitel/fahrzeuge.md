@@ -350,6 +350,12 @@ weitergegebener Link zeigen dieselbe Liste. Wer die Liste später über das Modu
 findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten ausgeblendet sind,
 merkt sich das Gerät.
 
+Ein Sprung auf ein bestimmtes Fahrzeug, etwa „Besatzung erfassen ›“ aus dem Seitenblick, öffnet
+die Liste ohne die Einschränkung vom letzten Mal, damit das Fahrzeug sicher dasteht; beim nächsten
+Öffnen über das Modulpanel gilt sie wieder. Verbirgt die Einschränkung der gerade offenen Liste das
+Ziel, steht darüber „‹Funkrufname› ist vom Filter verborgen“; „‹Funkrufname› zeigen“ setzt Suche
+und Filter zurück und führt an die Zeile.
+
 ### Angaben aus dem Stamm
 
 Funkrufname, Typ, Kennzeichen, Trägerorganisation und OPTA eines Fahrzeugs aus dem Stamm gehören
