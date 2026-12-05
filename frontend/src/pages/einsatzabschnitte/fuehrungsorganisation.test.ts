@@ -8,6 +8,7 @@ import type { EinsatzleiterDarstellung } from '../../einsatz/einsatzleiter';
 import { abschnittStaerken } from './abschnittStaerke';
 import {
   abschnitteOhneLeitung,
+  einheitenOhneFuehrer,
   buildFuehrungsorganisation,
   countOhneLeitung,
   ohneLeitungText,
@@ -274,6 +275,30 @@ describe('countOhneLeitung und ohneLeitungText (LLH-1742)', () => {
     ]);
     // Dieselbe Menge wie die Zahl der Sammelzeile.
     expect(liste).toHaveLength(countOhneLeitung(org).abschnitte);
+  });
+
+  it('nennt die Einheiten ohne Führer in der Folge des Baums, Untereinheiten und Sammelknoten mit (LLH-2467)', () => {
+    const org = buildFuehrungsorganisation(
+      [abschnitt(1, { name: 'Nord' }), abschnitt(2, { name: 'Süd' })],
+      [
+        einheit(10, { abschnitt_id: 2, name: 'RTW 2' }),
+        einheit(11, { abschnitt_id: 1, name: 'ELW', fuehrer_name: 'Muster' }),
+        einheit(12, { ueber_einheit_id: 11, name: 'KTW 1' }),
+        einheit(20, { name: 'Reserve' }),
+      ],
+    );
+    const liste = einheitenOhneFuehrer(org);
+    expect(liste).toEqual([
+      { id: 12, name: 'KTW 1' },
+      { id: 10, name: 'RTW 2' },
+      { id: 20, name: 'Reserve' },
+    ]);
+    // Dieselbe Menge wie die Zahl der Sammelzeile.
+    expect(liste).toHaveLength(countOhneLeitung(org).einheiten!);
+  });
+
+  it('nennt ohne geladene Einheiten keine — die Sammelzeile zählt dann auch keine (LLH-2467)', () => {
+    expect(einheitenOhneFuehrer(buildFuehrungsorganisation([abschnitt(1)], null))).toEqual([]);
   });
 
   it('schreibt Einzahl und lässt einen Teil mit 0 weg', () => {

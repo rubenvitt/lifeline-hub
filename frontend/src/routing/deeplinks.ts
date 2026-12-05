@@ -1068,13 +1068,15 @@ export function einheitDetailPfad(
  * `frontend/AGENTS.md`, „Deeplink-Muster“). Ein Auftrag: die Seite rollt zum Feld, hebt es hervor
  * und räumt den Parameter (`routing/useFeldmarke.ts`).
  */
-export type EinheitFeld = 'sprechgruppen' | 'funkrufname' | 'telefon';
+/** `fuehrer`: Ausweg von „n Einheiten ohne Führer“ im Organigramm (LLH-2467). */
+export type EinheitFeld = 'sprechgruppen' | 'funkrufname' | 'telefon' | 'fuehrer';
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
 const EINHEIT_FELD_ERLAUBT: Record<EinheitFeld, true> = {
   sprechgruppen: true,
   funkrufname: true,
   telefon: true,
+  fuehrer: true,
 };
 
 /** Umkehr der Feldmarke an {@link einheitDetailPfad}: ein unbekannter Wert wird GANZ verworfen. */

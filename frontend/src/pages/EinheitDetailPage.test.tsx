@@ -1718,6 +1718,18 @@ describe('EinheitDetailPage · Feldmarke ?feld= (LLH-2432)', () => {
     expect(document.activeElement?.tagName).toBe('BUTTON');
   });
 
+  it('?feld=fuehrer: das Feld „Einheitsführer“, Fokus auf „Einheitsführer eintragen“, nichts öffnet sich (LLH-2467)', async () => {
+    springe('fuehrer');
+    await geraeumt();
+    const feld = ziel('fuehrer');
+    expect(feld).toHaveClass('feld-hervorgehoben');
+    expect(feld).toHaveTextContent('Einheitsführer');
+    expect(rollen.mock.contexts).toContain(feld);
+    expect(within(feld).getByRole('button', { name: /Einheitsführer eintragen/ })).toHaveFocus();
+    expect(screen.queryByRole('combobox', { name: 'Einheitsführer' })).toBeNull();
+    expect(ziel('funkrufname')).not.toHaveClass('feld-hervorgehoben');
+  });
+
   it('ohne Schreibrecht bekommt das Feld selbst den Fokus', async () => {
     springe('funkrufname', 'beobachter');
     await geraeumt();
