@@ -139,6 +139,8 @@ function handlers(
     http.get('/api/incidents/1/units', () => HttpResponse.json([])),
     http.get('/api/incidents/1/personnel', () => HttpResponse.json([])),
     http.get('/api/incidents/1/talk-groups', () => HttpResponse.json(sprechgruppen)),
+    // Block „Aufträge“ am Abschnitt-Detail (LLH-2411).
+    http.get('/api/incidents/1/tasks', () => HttpResponse.json([])),
   ];
 }
 

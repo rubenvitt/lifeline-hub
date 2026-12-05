@@ -293,6 +293,7 @@ async function waehleImMenue(name: string, eintrag: string) {
 const PANEELE = [
   'Fahrzeuge und Besatzung',
   'Kopfdaten',
+  'Aufträge',
   'Zeitachse',
   'Material',
   'Funk',
@@ -366,6 +367,7 @@ describe('EinheitDetailPage · die Route selbst', () => {
       expect(spruenge).toEqual([
         'Fahrzeuge und Besatzung',
         'Kopfdaten',
+        'Aufträge',
         'Zeitachse',
         'Material',
         'Funk',

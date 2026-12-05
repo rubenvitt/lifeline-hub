@@ -84,6 +84,7 @@ import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { SprungKnopf } from '../components/Sprung';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { AuftraegeAmAbschnitt } from '../auftraege/AuftraegeDesEmpfaengers';
 import type { Quelle } from '../api/abrufZustand';
 import Organigramm from './einsatzabschnitte/Organigramm';
 import { modulName } from '../einsatz/modulRegistry';
@@ -1216,6 +1217,7 @@ export default function EinsatzabschnittePage() {
                   )}
 
                   {einheitenListe}
+                  <AuftraegeAmAbschnitt einsatzId={einsatzId} abschnittId={aktuell.id} />
                 </>
               )}
             </Paneel>
