@@ -4,7 +4,6 @@ import {
   druckText,
   entfernungText,
   ergaenztVon,
-  niederschlagText,
   prozentText,
   sichtText,
   stationText,
@@ -56,12 +55,6 @@ describe('Messwerte — ein fehlender Wert ist ein Strich, nie 0', () => {
     expect(temperaturText(undefined)).toBe('—');
   });
 
-  it('Niederschlag mit Wahrscheinlichkeit', () => {
-    expect(niederschlagText(0, 20)).toBe('0,0 mm · 20 %');
-    expect(niederschlagText(1.25, undefined)).toBe('1,3 mm · —');
-    expect(niederschlagText(undefined, undefined)).toBe('— · —');
-  });
-
   it('Wind mit Richtung und Böen', () => {
     expect(windText(11.1, 18.5, 192)).toBe('aus S 11 km/h · Böen 19 km/h');
     // Eine fehlende Richtung ist fehlend markiert, nicht still weggelassen.
@@ -71,15 +64,28 @@ describe('Messwerte — ein fehlender Wert ist ein Strich, nie 0', () => {
 });
 
 describe('warnZeitraum', () => {
-  it('geltende Warnung: „seit … · bis …"', () => {
+  it('beide Enden heute: „seit … · bis …" ohne Tag', () => {
     expect(warnZeitraum('2026-09-22T11:00:00Z', '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe(
       'seit 1300 · bis 1600',
     );
   });
 
-  it('angekündigte Warnung: „ab … · bis …", am anderen Tag mit Tag davor', () => {
+  it('reicht der Zeitraum über heute hinaus, tragen BEIDE Enden den Tag (LLH-2421)', () => {
     expect(warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, BERLIN)).toBe(
-      'ab 1700 · bis 230800',
+      'ab 221700 · bis 230800',
+    );
+    expect(warnZeitraum('2026-09-21T20:00:00Z', '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe(
+      'seit 212200 · bis 221600',
+    );
+  });
+
+  it('in der Schreibweise „Datum und Uhrzeit" ebenso', () => {
+    const zivil = { zeitzone: 'Europe/Berlin', zeitdarstellung: 'datum_uhrzeit' as const };
+    expect(warnZeitraum('2026-09-22T11:00:00Z', '2026-09-22T14:00:00Z', JETZT, zivil)).toBe(
+      'seit 13:00 · bis 16:00',
+    );
+    expect(warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, zivil)).toBe(
+      'ab 22.09. 17:00 · bis 23.09. 08:00',
     );
   });
 
@@ -87,7 +93,18 @@ describe('warnZeitraum', () => {
     expect(warnZeitraum('2026-09-22T11:00:00Z', null, JETZT, BERLIN)).toBe(
       'seit 1300 · bis auf Weiteres',
     );
+    expect(warnZeitraum('2026-09-21T20:00:00Z', null, JETZT, BERLIN)).toBe(
+      'seit 212200 · bis auf Weiteres',
+    );
     expect(warnZeitraum(null, '2026-09-22T14:00:00Z', JETZT, BERLIN)).toBe('bis 1600');
+    expect(warnZeitraum(null, '2026-09-23T06:00:00Z', JETZT, BERLIN)).toBe('bis 230800');
+  });
+
+  it('eine eigene Zeitform (Lagevortrag, DTG) bleibt unberührt', () => {
+    const eigene = (z: string) => `<${z.slice(8, 13)}>`;
+    expect(
+      warnZeitraum('2026-09-22T15:00:00Z', '2026-09-23T06:00:00Z', JETZT, BERLIN, eigene),
+    ).toBe('ab <22T15> · bis <23T06>');
   });
 });
 
@@ -96,6 +113,9 @@ describe('aktuelle Bedingungen (LFH-864) — ein fehlender Wert ist ein Strich, 
     expect(zahlText(15.25, 1)).toBe('15,3');
     expect(zahlText(-0.4, 1)).toBe('−0,4');
     expect(zahlText(0, 1)).toBe('0,0');
+    // Was auf null rundet, trägt kein Minus: „−0,0“ läse sich wie Frost.
+    expect(zahlText(-0.04, 1)).toBe('0,0');
+    expect(zahlText(-0.4, 0)).toBe('0');
     expect(zahlText(16.6, 0)).toBe('17');
     expect(zahlText(null, 1)).toBe('—');
     expect(zahlText(Number.NaN, 0)).toBe('—');

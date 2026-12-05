@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { farbenHell } from '../theme/tokens';
-import Verlaufslinie, { beschriftungsHoehen, verlaufsAussage, verlaufsPfad } from './Verlaufslinie';
+import Verlaufslinie, { hoehenlinien, verlaufsAussage, verlaufsPfad } from './Verlaufslinie';
 
 /** 14:05 Berliner Sommerzeit = 12:05 UTC. */
 const ENDE = '2026-09-22T14:05:00+02:00';
@@ -25,6 +25,12 @@ describe('verlaufsPfad (reine Geometrie)', () => {
     expect(g!.letzter).toEqual({ x: g!.punkte[2].x, y: g!.punkte[2].y });
     expect(g!.minCm).toBe(600);
     expect(g!.maxCm).toBe(700);
+    // Fenster und Skala gehen mit hinaus: Achsen und Höhenlinien rechnen daraus.
+    expect(g!.fenster).toEqual({ von: Date.parse(ENDE) - 24 * 60 * 60_000, bis: Date.parse(ENDE) });
+    expect(g!.unten).toBeLessThan(600);
+    expect(g!.oben).toBeGreaterThan(700);
+    expect(g!.yFuer(g!.unten)).toBeCloseTo(60);
+    expect(g!.yFuer(g!.oben)).toBeCloseTo(0);
   });
 
   it('eine kurze Reihe (3 h) steht ehrlich am rechten Rand, nicht über die ganze Breite gedehnt', () => {
@@ -69,23 +75,52 @@ describe('verlaufsPfad (reine Geometrie)', () => {
   });
 });
 
-describe('beschriftungsHoehen', () => {
-  it('Höchst- und Tiefstwert stehen AUF der Höhe ihrer Werte, nicht an den Rändern', () => {
-    // Reihe 560–640 cm, Prognose 710: weit genug gespreizt, dass kein Auseinanderrücken greift.
-    const g = verlaufsPfad([punkt(60, 560), punkt(0, 640)], 240, 48, 710)!;
-    const lage = beschriftungsHoehen(g, 6, 14);
-    expect(lage.max).toBeCloseTo(6 + g.yFuer(640));
-    expect(lage.min).toBeCloseTo(6 + g.yFuer(560));
-    // Die Prognose liegt deutlich darüber — die Beschriftung „6,40 m" steht nicht neben ihr.
-    expect(6 + g.yFuer(710)).toBeLessThan(lage.max - 14);
+describe('hoehenlinien', () => {
+  const SCHRITTE = [5, 10, 20, 50, 100, 200, 500];
+  /** Jede Linie ist ein Vielfaches EINES runden Schritts (oder eines Vielfachen davon). */
+  const rund = (linien: number[]) => SCHRITTE.some((s) => linien.every((l) => l % s === 0));
+
+  it('runde Werte im Bereich, der kleinste Schritt mit höchstens vier Linien', () => {
+    expect(hoehenlinien(300, 340)).toEqual([300, 320, 340]);
+    expect(hoehenlinien(552, 694)).toEqual([600, 650]);
+    expect(hoehenlinien(-30, 30)).toEqual([-20, 0, 20]);
   });
 
-  it('liegen beide dicht, rücken sie symmetrisch auf den Mindestabstand auseinander', () => {
-    const g = verlaufsPfad([punkt(60, 500), punkt(0, 501)], 240, 48)!;
-    const lage = beschriftungsHoehen(g, 6, 14);
-    expect(lage.min - lage.max).toBeCloseTo(14);
-    const mitte = 6 + (g.yFuer(500) + g.yFuer(501)) / 2;
-    expect((lage.min + lage.max) / 2).toBeCloseTo(mitte);
+  it('die Mindestspanne von 20 cm trägt zwei bis vier Linien', () => {
+    expect(hoehenlinien(490, 510)).toEqual([490, 500, 510]);
+    expect(hoehenlinien(490.5, 510.5)).toEqual([495, 500, 505, 510]);
+  });
+
+  it('gibt kein Schritt zwei bis vier Linien her, wird der dichtere ausgedünnt', () => {
+    // Schritt 20 gäbe fünf Linien, Schritt 50 nur eine.
+    expect(hoehenlinien(51, 149)).toEqual([60, 100, 140]);
+  });
+
+  it('immer zwei bis vier Linien, alle im Bereich und rund', () => {
+    for (const [unten, oben] of [
+      [0, 20],
+      [1, 21.5],
+      [-12, 13],
+      [51, 149],
+      [300, 1300],
+      [0, 4000],
+      [687.3, 742.9],
+      [99.9, 120.1],
+    ]) {
+      const linien = hoehenlinien(unten, oben);
+      expect(linien.length, `${unten}–${oben}`).toBeGreaterThanOrEqual(2);
+      expect(linien.length, `${unten}–${oben}`).toBeLessThanOrEqual(4);
+      for (const l of linien) {
+        expect(l).toBeGreaterThanOrEqual(unten);
+        expect(l).toBeLessThanOrEqual(oben);
+      }
+      expect(rund(linien), `${unten}–${oben}: ${linien.join(', ')}`).toBe(true);
+    }
+  });
+
+  it('ohne Bereich keine Linie', () => {
+    expect(hoehenlinien(5, 5)).toEqual([]);
+    expect(hoehenlinien(Number.NaN, 5)).toEqual([]);
   });
 });
 
@@ -101,15 +136,79 @@ describe('verlaufsAussage', () => {
 describe('<Verlaufslinie>', () => {
   const reihe = [punkt(1440, 562), punkt(720, 600), punkt(0, 684)];
 
-  it('ist ein Bild mit der Aussage als Namen; min und max stehen als Text', () => {
+  it('ist ein Bild mit der Aussage als Namen', () => {
     render(<Verlaufslinie punkte={reihe} richtung="steigend" />);
     const bild = screen.getByRole('img', {
       name: 'Verlauf 24 h: 5,62 m bis 6,84 m, zuletzt steigend',
     });
     expect(bild.tagName.toLowerCase()).toBe('svg');
-    expect(screen.getByText('6,84 m')).toBeInTheDocument();
-    expect(screen.getByText('5,62 m')).toBeInTheDocument();
-    expect(screen.getByText('−24 h')).toBeInTheDocument();
+  });
+
+  it('Höhenlinien in runden Schritten, jede mit ihrer Meterangabe links neben dem Bild', () => {
+    const { container } = render(<Verlaufslinie punkte={reihe} richtung="steigend" />);
+    // Reihe 562–684 cm: die runden Höhen darin sind 6,00 m und 6,50 m.
+    const linien = container.querySelectorAll('svg [data-lfh="verlauf-hoehenlinie"]');
+    const angaben = Array.from(container.querySelectorAll('[data-lfh="verlauf-hoehe"]'));
+    expect(linien).toHaveLength(2);
+    expect(angaben.map((a) => a.textContent)).toEqual(['6,50 m', '6,00 m']);
+    // Die Aussage des Bilds trägt die Zahlen; die Achse ist für Vorleser stumm.
+    for (const a of angaben) expect(a.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('die alten Randbeschriftungen entfallen: die Achsen tragen Höhe und Zeit', () => {
+    const { container } = render(<Verlaufslinie punkte={reihe} richtung="steigend" />);
+    expect(screen.queryByText('−24 h')).toBeNull();
+    for (const alt of ['verlauf-max', 'verlauf-min', 'verlauf-ende']) {
+      expect(container.querySelector(`[data-lfh="${alt}"]`)).toBeNull();
+    }
+  });
+
+  it('die Zeitachse zählt in Sechs-Stunden-Schritten nach der Uhr', () => {
+    const { container } = render(
+      <Verlaufslinie punkte={reihe} richtung="steigend" konv={{ zeitzone: 'Europe/Berlin' }} />,
+    );
+    // Fenster 21.09. 14:05 bis 22.09. 14:05 Berliner Zeit.
+    const achse = container.querySelector('[data-lfh="diagramm-zeitachse"]')!;
+    expect(Array.from(achse.querySelectorAll('text')).map((x) => x.textContent)).toEqual([
+      '18',
+      '00',
+      '06',
+      '12',
+    ]);
+  });
+
+  it('am Tageswechsel steht eine senkrechte Linie mit dem Tag, genau bei 00', () => {
+    const { container } = render(
+      <Verlaufslinie punkte={reihe} richtung="steigend" konv={{ zeitzone: 'Europe/Berlin' }} />,
+    );
+    const wechsel = container.querySelectorAll('[data-lfh="verlauf-tageswechsel"]');
+    expect(wechsel).toHaveLength(1);
+    expect(wechsel[0]).toHaveTextContent('22sep26');
+    const linie = wechsel[0].querySelector('line')!;
+    expect(linie.getAttribute('x1')).toBe(linie.getAttribute('x2'));
+    const mitternacht = Array.from(
+      container.querySelectorAll('[data-lfh="diagramm-zeitachse"] text'),
+    ).find((x) => x.textContent === '00')!;
+    expect(Number(linie.getAttribute('x1'))).toBeCloseTo(Number(mitternacht.getAttribute('x')));
+  });
+
+  it('ein einziger Punkt und eine waagerechte Reihe ergeben ein Bild mit Achsen', () => {
+    for (const punkte of [[punkt(0, 500)], [punkt(600, 500), punkt(0, 500)]]) {
+      const { container, unmount } = render(<Verlaufslinie punkte={punkte} richtung={null} />);
+      expect(
+        screen.getByRole('img', { name: 'Verlauf 24 h: 5,00 m bis 5,00 m' }),
+      ).toBeInTheDocument();
+      const angaben = container.querySelectorAll('[data-lfh="verlauf-hoehe"]');
+      expect(angaben.length).toBeGreaterThanOrEqual(2);
+      expect(angaben.length).toBeLessThanOrEqual(4);
+      for (const zahl of container.querySelectorAll('svg [x1], svg [y1], svg [cx], svg [cy]')) {
+        for (const attr of ['x1', 'y1', 'cx', 'cy']) {
+          const v = zahl.getAttribute(attr);
+          if (v != null) expect(Number.isFinite(Number(v)), `${attr}=${v}`).toBe(true);
+        }
+      }
+      unmount();
+    }
   });
 
   it('die Prognose-Hilfslinie erscheint nur mit Prognosewert', () => {
@@ -131,33 +230,29 @@ describe('<Verlaufslinie>', () => {
     }
   });
 
-  it('der Zeiger liest den nächstgelegenen Messpunkt in der Box ab; unten steht die jüngste Zeit', () => {
+  it('der Zeiger liest den nächstgelegenen Messpunkt in der Box ab', () => {
     render(
       <Verlaufslinie punkte={reihe} richtung="steigend" konv={{ zeitzone: 'Europe/Berlin' }} />,
     );
     const svg = screen.getByRole('img');
-    // Absichtlich ≠ gezeichnete Breite (240): ein falscher Maßstab fiele auf.
+    // Absichtlich ≠ gezeichnete Breite (480 vor der ersten Messung): ein falscher Maßstab fiele auf.
     vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
       left: 0,
       top: 0,
-      width: 480,
-      height: 120,
-      right: 480,
-      bottom: 120,
+      width: 960,
+      height: 240,
+      right: 960,
+      bottom: 240,
       x: 0,
       y: 0,
       toJSON: () => ({}),
     } as DOMRect);
-    const ende = () => document.querySelector('[data-lfh="verlauf-ende"]')!.textContent;
     const box = () => document.querySelector('[data-lfh="diagramm-ablesung"]');
-    // Die Zeit des jüngsten Punkts (221405: taktisch, Rolle „kurz“, nicht von heute).
-    expect(ende()).toBe('221405');
     expect(box()).toBeNull();
-    // Knapp rechts der Mitte (Pixel 250 von 480 ≈ 125 von 240): der mittlere Punkt,
-    // −12 h = 0205, 6,00 m.
-    fireEvent.pointerMove(svg, { clientX: 250, clientY: 60 });
+    // Knapp rechts der Mitte (Pixel 500 von 960 ≈ 250 von 480): der mittlere Punkt,
+    // −12 h = 0205 (taktisch, Rolle „kurz“, nicht von heute: mit Tag), 6,00 m.
+    fireEvent.pointerMove(svg, { clientX: 500, clientY: 60 });
     expect(box()).toHaveTextContent('2202056,00 m');
-    expect(ende()).toBe('221405');
     fireEvent.pointerLeave(svg);
     expect(box()).toBeNull();
   });

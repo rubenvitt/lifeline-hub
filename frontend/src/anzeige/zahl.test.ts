@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { zahlText } from './zahl';
+import { gerundet, zahlText } from './zahl';
 
 // LLH-1146: Dezimalzahlen der Anzeige deutsch — Komma, Tausenderpunkt, echtes Minus.
 describe('zahlText', () => {
@@ -20,5 +20,21 @@ describe('zahlText', () => {
 
   it('nimmt das echte Minuszeichen', () => {
     expect(zahlText(-3.5, { stellen: 1 })).toBe('−3,5');
+  });
+});
+
+describe('gerundet', () => {
+  it('rundet halbe Werte vom Nullpunkt weg, in beide Richtungen gleich', () => {
+    expect(gerundet(0.05, 1)).toBe(0.1);
+    expect(gerundet(-0.05, 1)).toBe(-0.1);
+    expect(gerundet(-10.05, 1)).toBe(-10.1);
+    expect(gerundet(64.5, 0)).toBe(65);
+    expect(gerundet(-64.5, 0)).toBe(-65);
+    expect(gerundet(25.04, 1)).toBe(25);
+  });
+
+  it('was auf null rundet, ist null ohne Vorzeichen', () => {
+    expect(Object.is(gerundet(-0.04, 1), 0)).toBe(true);
+    expect(Object.is(gerundet(-0.4, 0), 0)).toBe(true);
   });
 });

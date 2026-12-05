@@ -1809,6 +1809,53 @@ und `pages/personen/`.
   Ziel Zahl und Eintrag „Eingänge“, kein eigener Knopf: der Kopf hat dort keine 48 px übrig.
   Ab `lg` gibt die Suche die Breite des Knopfs her (Raster aus Name und Suche, `kopfRasterSpalten`).
 
+## Frontend — Wetter & Pegel (LLH-2421)
+
+Gilt für die Modulseite „Wetter & Pegel“ (`pages/WetterPegelPage.tsx`, `wetter/`). Löst die
+Anforderungen „Reihenfolge der Modulseite“ und „Vorhersage im 3-h-Takt“ der eingefrorenen Spec
+`lage-wetter-pegel` ab; ihre übrigen Anforderungen (Datenstand je Teil, Wetterwarnung im
+Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
+`docs/superpowers/specs/2026-12-04-x110yxvo-wetter-pegel-lesbar-design.md`.
+
+- **Das Kommende zuerst, einspaltig:** Amtliche Warnungen, Vorhersage 24 h, Pegel (nur wenn am
+  Einsatz festgelegt, LLH-1117), Aktuelle Bedingungen, Quellenzeile; ohne festgelegten Pegel steht
+  er als eine Zeile ganz unten. Was gerade ist, sieht die Einsatzkraft vor Ort selbst. Jedes
+  Paneel in voller Breite, kein Raster nebeneinander.
+- **Die Vorhersage ist eine Tabelle aus Blöcken zu drei Stunden** (`wetter/vorhersageBloecke.ts`,
+  `wetter/VorhersageTabelle.tsx`): acht Blöcke ab der laufenden vollen Stunde. Die Quelle gibt
+  Regen, Regenwahrscheinlichkeit, Wind und Böen für die Stunde **vor** dem Zeitstempel an, die
+  Temperatur **zu** ihm. Ein Block mit Beginn T nimmt deshalb die Temperatur aus dem Eintrag T
+  und alles andere aus T + 1 h … T + 3 h: Regen als Summe, Wahrscheinlichkeit und Böen als
+  Höchstwert, Wind aus der ersten Stunde. Fehlt eine Stunde, steht ein Strich, nie eine Teilsumme;
+  fehlen Einträge am Ende, entfällt der Block. Das Backend holt dafür 27 h
+  (`src/wetter/abruf.rs`).
+- **Einheit im Spaltenkopf, in der Zelle die Zahl.** Der Tag steht als Zwischenzeile („Heute
+  04dez26“), nie in der Zeitspalte. Die Spalte „Warnkriterium“ ist so breit wie ihr längstes
+  Wort; misst der Rahmen der Tabelle weniger als 800 px (Tablet hochkant), entfällt sie und die
+  Marken stehen in einer Zeile unter ihrem Block. Unter `md` dazu sechs schmale Spalten mit
+  kurzen Köpfen. Die Tabelle passt an jeder Breite in ihren Rahmen
+  (`e2e/wetter-pegel.spec.ts`).
+- **Balken sind Schmuck auf fester Skala** (voll bei 40 mm in drei Stunden bzw. 120 km/h), in
+  Textfarbe und `aria-hidden`; sie bewerten nichts und ersetzen keine Zahl.
+- **Bewertet wird nur nach den Warnkriterien des DWD** (`dwdWarnkriterium` und die Funktionen
+  `dwdKriterium…` in `theme/statusFarben.ts`, Quelle im Kommentar): je Stundenwert, je Block und
+  Größe höchstens eine Marke, immer mit Wort. Keine eigenen Schwellen. Eine Marke ist keine
+  amtliche Warnung (der Satz unter der Tabelle sagt es) und löst nichts aus: kein Alarm, kein
+  Zähler im Seitenkopf, kein Eintrag in Alarmzone, Lagebild oder Lagevortrag. Verglichen wird der
+  Wert in der Genauigkeit, in der die Seite ihn zeigt.
+- **Die aktuellen Bedingungen bewerten nichts** (LFH-864): Kennzahlen ohne Ton.
+- **Eine Warnung zeigt Stufe, Ereignis und Zeitraum.** Reicht der Zeitraum über heute hinaus,
+  tragen beide Enden den Tag, sonst keines (`warnZeitraum` in `wetter/wetterText.ts`). Die
+  Überschrift des DWD in Versalien steht im aufgeklappten Wortlaut, unverändert.
+- **Die Quellen nennt eine Zeile am Seitenende** (`Quellenzeile` in `wetter/WetterPaneele.tsx`),
+  immer sichtbar: Pflicht nach den Nutzungsbedingungen, aber einmal je Seite, nicht je Paneel. Sie
+  nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“). Station und Entfernung stehen im Kopf
+  des Paneels.
+- **Die Pegelkurve hat Achsen** (`wetter/Verlaufslinie.tsx`): runde Höhenlinien mit Meterangabe,
+  Zeitachse in Sechs-Stunden-Schritten nach der Uhr, Tageswechsel als Linie mit dem Tag; festes
+  24-h-Fenster und Mindestspanne bleiben. Meldestufen zeichnet sie nicht, solange die Quelle am
+  Messwert keine liefert (Kennwerte als Bezugslinien: LLH-2461).
+
 ## Frontend — Keine Arbeitsplatzachse (LFH-456)
 
 Neben Form (LFH-19) und Kontext (LFH-327) gibt es **keine dritte Bedienachse „Arbeitsplatz“**
