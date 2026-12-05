@@ -9,7 +9,8 @@ import {
 } from '../../components/instrument';
 import { SeitenFehler } from '../../components/SeitenZustand';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
-import { zeitraumVonBis } from '../../anzeige/zeitDarstellung';
+import { datum, uhrzeit, zeitpunkt } from '../../anzeige/zeitDarstellung';
+import type { AnzeigeKonventionen } from '../../anzeige/format';
 import {
   VERANSTALTUNG_ART_TEXT,
   VERANSTALTUNG_STATUS_TEXT,
@@ -18,6 +19,15 @@ import {
 import { globalKeys } from '../../api/queryKeys';
 import type { VeranstaltungsStatus } from '../../api/types';
 import { ANBINDUNGEN_ABRUF_MS } from './anbindungAnzeige';
+
+/**
+ * Zeitraum einer Veranstaltung: der Beginn immer mit Monat, denn die Liste reicht über Monate und
+ * `120700` hieße im Dezember und im Januar dasselbe; das Ende am selben Tag nur als Uhrzeit.
+ */
+function zeitraum(von: string, bis: string, konv: AnzeigeKonventionen): string {
+  const ende = datum(von, konv) === datum(bis, konv) ? uhrzeit(bis, konv) : zeitpunkt(bis, konv);
+  return `${zeitpunkt(von, konv)}–${ende}`;
+}
 
 /** Status, die keinen geplanten Dienst mehr meinen: der Name tritt zurück. */
 const VORBEI: readonly VeranstaltungsStatus[] = ['abgesagt', 'entfernt'];
@@ -79,8 +89,8 @@ export default function AdapterVeranstaltungen({ adapterId }: { adapterId: strin
             <PaneelZeile key={v.id}>
               <div data-lfh="adapter-veranstaltung" data-status={v.status}>
                 <Stapel richtung="zeile" umbruch abstand="md" ausrichten="baseline">
-                  <span style={monoStil('monoKlein')}>
-                    {zeitraumVonBis(v.starts_at, v.ends_at, konv)}
+                  <span data-lfh="veranstaltung-zeitraum" style={monoStil('monoKlein')}>
+                    {zeitraum(v.starts_at, v.ends_at, konv)}
                   </span>
                   <span
                     data-lfh="veranstaltung-name"

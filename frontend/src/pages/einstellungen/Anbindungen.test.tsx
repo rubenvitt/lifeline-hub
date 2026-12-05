@@ -439,6 +439,19 @@ describe('Anbindungen · Rechte ohne Weg (LLH-2335)', () => {
     expect(patch.scopes).toBeUndefined();
   });
 
+  it('markiert vorhandene Rechte ohne Weg auch beim Bearbeiten', async () => {
+    stelleBereit([zugang('a', { scopes: ['alarmmeldungen:write', 'positionen:write'] })]);
+    const user = userEvent.setup();
+    renderSeiten('/admin/einstellungen/anbindungen/a');
+    await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
+    for (const name of [/Alarmmeldungen einliefern/, /Positionen einliefern/]) {
+      const kaestchen = screen.getByRole('checkbox', { name });
+      expect(kaestchen).toBeEnabled();
+      expect(kaestchen.closest('label')!.textContent).toContain('(ohne Wirkung)');
+    }
+    expect(document.querySelector('[data-lfh="anbindung-rechte-ohne-weg"]')).not.toBeNull();
+  });
+
   it('nennt am ELW beide Sperrgründe', async () => {
     stelleBereit([], HUB);
     const user = userEvent.setup();

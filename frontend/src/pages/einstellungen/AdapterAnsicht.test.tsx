@@ -638,6 +638,23 @@ describe('AdapterAnsicht · abgerufene Veranstaltungen (LLH-2335)', () => {
     expect(within(liste).queryAllByRole('button')).toEqual([]);
   });
 
+  it('nennt den Monat, damit gleiche Tage verschiedener Monate unterscheidbar bleiben', async () => {
+    stelleBereit(VERANSTALTUNGS_ADAPTER);
+    liefere([
+      veranstaltung({ starts_at: '2026-12-12 07:00:00', ends_at: '2026-12-12 21:00:00' }),
+      veranstaltung({
+        id: 'v2',
+        starts_at: '2027-01-12 07:00:00',
+        ends_at: '2027-01-12 21:00:00',
+      }),
+    ]);
+    rendere();
+    const zeilen = await zeilenDerListe();
+    const zeitraum = (z: HTMLElement) =>
+      z.querySelector('[data-lfh="veranstaltung-zeitraum"]')!.textContent;
+    expect(zeitraum(zeilen[0])).not.toBe(zeitraum(zeilen[1]));
+  });
+
   it('setzt abgesagte und entfernte Veranstaltungen ab', async () => {
     stelleBereit(VERANSTALTUNGS_ADAPTER);
     liefere([

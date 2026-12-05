@@ -53,7 +53,6 @@ export function RechteAuswahl({
   const { rollen } = useRollen();
   const gesperrt = (s: Scope) =>
     !behalten.includes(s) && (!SCOPE_WIRKT[s] || (amHubGrund != null && s !== AM_HUB_SCOPE));
-  const ohneWeg = SCOPES_OHNE_WEG.filter((s) => !behalten.includes(s));
   return (
     <Stapel abstand="xs">
       <Checkbox.Group<Scope> {...gruppe}>
@@ -62,14 +61,15 @@ export function RechteAuswahl({
             <Checkbox key={s} value={s} disabled={gesperrt(s)}>
               {SCOPE_TEXT[s]}{' '}
               <span style={{ ...monoStil('monoFein', 500), color: rollen.schwach }}>{s}</span>
+              {!SCOPE_WIRKT[s] && <span style={{ color: rollen.schwach }}> (ohne Wirkung)</span>}
             </Checkbox>
           ))}
         </Stapel>
       </Checkbox.Group>
-      {ohneWeg.length > 0 && (
+      {SCOPES_OHNE_WEG.length > 0 && (
         <Typography.Text type="secondary" data-lfh="anbindung-rechte-ohne-weg">
-          {`${ohneWeg.map((s) => `„${SCOPE_TEXT[s]}“`).join(' und ')} ${
-            ohneWeg.length > 1 ? 'öffnen' : 'öffnet'
+          {`${SCOPES_OHNE_WEG.map((s) => `„${SCOPE_TEXT[s]}“`).join(' und ')} ${
+            SCOPES_OHNE_WEG.length > 1 ? 'öffnen' : 'öffnet'
           } bei einer Anbindung noch nichts. Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (Paneel „Einwurf-Zugänge“ auf der Seite „Anbindungen“).`}
         </Typography.Text>
       )}
