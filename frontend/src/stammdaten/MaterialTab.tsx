@@ -1,7 +1,7 @@
 import { Button } from 'antd';
 import DemoMarke from '../components/DemoMarke';
 import AdminPage from '../components/AdminPage';
-import { Stapel, monoStil } from '../components/instrument';
+import { Stapel, Status, monoStil } from '../components/instrument';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import KatalogTabelle, {
   KENNUNG_SCHMAL_BREITE,
@@ -21,6 +21,11 @@ import MaterialFormModal from './MaterialFormModal';
 import { globalKeys } from '../api/queryKeys';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
 import { ART_LABEL } from '../kraefte/materialPosten';
+import { loadEinheitVorlagen } from '../api/einheitVorlagen';
+import { KennungsLink } from '../components/kennungsLink';
+import { einheitVorlageDetailPath } from './stammdatenDetail';
+import { vorlagenJeMaterial, type MaterialVerweis } from './vorlagenVerweise';
+import { AufFahrzeug } from './VorlagenPaneel';
 import { HerkunftAbzeichen, useStammdatenHerkunft } from '../instanz/herkunft';
 import {
   DIENSTSTATUS_FEHLER,
@@ -46,6 +51,13 @@ export default function MaterialTab() {
     queryKey: globalKeys.materialKategorien(),
     queryFn: listeKategorien,
   });
+
+  // Rückrichtung der Einheiten-Vorlagen (LLH-2416): dieselbe Query wie die Vorlagen-Verwaltung.
+  const vorlagenQuery = useQuery({
+    queryKey: globalKeys.einheitVorlagenListe('alle'),
+    queryFn: () => loadEinheitVorlagen('alle'),
+  });
+  const inVorlagen = vorlagenJeMaterial(vorlagenQuery.data ?? []);
 
   const dienststatusMutation = useDienststatusMutation(setzeDienststatus, globalKeys.material());
 
@@ -135,6 +147,16 @@ export default function MaterialTab() {
       onFilter: (wert, m) => m.traegerorganisation === wert,
       render: (t) => t ?? '—',
     },
+    {
+      // Rückrichtung der Einheiten-Vorlagen (LLH-2416, `frontend/AGENTS.md`, „Eine Verknüpfung
+      // steht an beiden Enden“, Punkt 5): je Position der Vorlage ein Link, Menge und Ort. Nur
+      // lesend, geändert wird an der Vorlage. Fällt unter `lg` weg wie der Träger.
+      title: 'Vorlagen',
+      key: 'vorlagen',
+      abBreite: 'lg',
+      sorter: nachZahl((m: Material) => inVorlagen.get(m.id)?.length ?? 0),
+      render: (_, m) => <VorlagenZelle verweise={inVorlagen.get(m.id) ?? []} />,
+    },
     ...dienststatusSpalten<Material>(dienstOptionen),
   ];
 
@@ -205,5 +227,29 @@ export default function MaterialTab() {
         onClose={() => setModalOffen(false)}
       />
     </AdminPage>
+  );
+}
+
+/** Die Vorlagen eines Materials: „Betreuungsgruppe · Menge 20 · auf GW-Bt 1“, eine Zeile je Position. */
+function VorlagenZelle({ verweise }: { verweise: readonly MaterialVerweis[] }) {
+  if (verweise.length === 0) return <>—</>;
+  return (
+    <Stapel abstand="xs">
+      {verweise.map((v, i) => (
+        <Stapel key={`${v.vorlageId}-${i}`} richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
+          <KennungsLink to={einheitVorlageDetailPath(v.vorlageId)}>{v.name}</KennungsLink>
+          {!v.aktiv && <Status groesse="klein" ton="neutral" wort="Inaktiv" />}
+          <span>· Menge {v.menge}</span>
+          {v.fahrzeug ? (
+            <>
+              <span aria-hidden>·</span>
+              <AufFahrzeug fahrzeug={v.fahrzeug} />
+            </>
+          ) : (
+            <span>· an der Einheit</span>
+          )}
+        </Stapel>
+      ))}
+    </Stapel>
   );
 }
