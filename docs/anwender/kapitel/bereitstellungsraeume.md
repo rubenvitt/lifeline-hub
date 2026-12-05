@@ -270,7 +270,8 @@ Für Einsatzleitung und Führungspersonal:
 Ein Raum durchläuft „geplant“, „aktiv“ und „aufgelöst“. Kräfte lassen sich nur einem aktiven Raum
 zuweisen, Material schon einem geplanten: so lässt sich ein Raum vorbereiten. Ein aufgelöster Raum
 nimmt kein Material mehr an; „Material zuordnen …“ steht dort gesperrt mit „BR aufgelöst“, und
-Material, das noch dort liegt, lässt sich lösen. Bezeichnung, Standort und Notiz lassen sich ändern, solange der Raum geplant oder aktiv
+Material, das noch dort liegt, lässt sich lösen. Ohne Freigabe des Moduls Material steht unter den
+Fahrzeugen „Material“ mit „Modul Material gesperrt“ statt der Posten. Bezeichnung, Standort und Notiz lassen sich ändern, solange der Raum geplant oder aktiv
 ist; ein aufgelöster Raum ist nur zu lesen.
 
 ### Wer zugewiesen werden kann

@@ -669,8 +669,11 @@ function FahrzeugeInhalt() {
   });
   const abschnitteFrei = istKeyFreigegeben('einsatzabschnitte', freigabenQuery.data);
   // Beladung im Aufklapper (LLH-1225, design.md D11): Fahrzeuge haben kein eigenes Material-DTO,
-  // die Posten kommen aus der Materialliste. Ohne Freigabe Material weder Block noch Abruf (D9).
-  const materialFrei = istKeyFreigegeben('material', freigabenQuery.data);
+  // die Posten kommen aus der Materialliste. Ohne Freigabe Material kein Abruf (D9); der Block
+  // steht dann gesperrt mit Grund statt der unbekannten Posten (LLH-2415, M16). Solange die
+  // Freigaben laden (`undefined`), steht er nicht: dort dürfte noch kein Grund stehen.
+  const materialFreigabe = freigabeVon('material', freigabenQuery.data);
+  const materialFrei = materialFreigabe === true;
   const materialQuery = useQuery({
     queryKey: einsatzKeys.material(einsatzId),
     queryFn: () => listEinsatzMaterial(einsatzId),
@@ -1627,7 +1630,7 @@ function FahrzeugeInhalt() {
                           : null
                       }
                     />
-                    {materialFrei && (
+                    {materialFreigabe != null && (
                       <div
                         data-lfh="beladung-block"
                         style={{ paddingLeft: token.paddingSM, marginTop: token.margin }}
@@ -1635,9 +1638,13 @@ function FahrzeugeInhalt() {
                         <MaterialAmOrt
                           einsatzId={einsatzId}
                           ort={{ art: 'fahrzeug', id: ef.id }}
-                          posten={(materialQuery.data ?? []).filter(
-                            (em) => em.einsatz_fahrzeug_id === ef.id,
-                          )}
+                          posten={
+                            materialFrei
+                              ? (materialQuery.data ?? []).filter(
+                                  (em) => em.einsatz_fahrzeug_id === ef.id,
+                                )
+                              : null
+                          }
                           angebot={materialQuery}
                           darfSchreiben={darfSchreiben}
                           materialFrei={materialFrei}

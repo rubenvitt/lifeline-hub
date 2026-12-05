@@ -1829,12 +1829,16 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(within(sektion()).queryByRole('combobox')).toBeNull();
   });
 
-  it('ohne Freigabe Material: keine Sektion und kein Abruf der Materialliste', async () => {
+  it('ohne Freigabe Material: die Sektion steht gesperrt mit Grund, kein Abruf der Materialliste (LLH-2415)', async () => {
     const { abrufe } = seite(brDetail(), { freigaben: { material: { zugriff: false } } });
-    expect(await screen.findByText('Bereitgestellte Einheiten')).toBeInTheDocument();
-    // Die Freigaben sind da (das Belegen hängt nicht an ihnen), die Sektion bleibt weg.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId('br-material')).toBeNull();
+    // M16: die Sektion fehlt nicht, sie nennt die Sperre statt der (unbekannten) Posten.
+    const feld = within(await screen.findByTestId('br-material')).getByRole('combobox', {
+      name: 'Material zuordnen',
+    });
+    expect(feld).toBeDisabled();
+    expect(feld).toHaveAccessibleDescription('Modul Material gesperrt');
+    expect(sektion()).not.toHaveTextContent('Kein Material');
+    expect(within(sektion()).queryByText('Lichtmast')).toBeNull();
     expect(abrufe).toEqual([]);
   });
 
@@ -1854,12 +1858,14 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(abrufe).toContain('material');
   });
 
-  it('am BR-Gerät ohne Freigabe Material: keine Sektion und kein Abruf', async () => {
+  it('am BR-Gerät ohne Freigabe Material: nur der Grund, ohne Bedienung und ohne Abruf (LLH-2415)', async () => {
     server.use(http.get('/api/auth/me', () => HttpResponse.json(GERAET_BR_ME)));
     const { abrufe } = seite(brDetail(), { freigaben: { material: { zugriff: false } } });
-    expect(await screen.findByText('Bereitgestellte Einheiten')).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId('br-material')).toBeNull();
+    expect(
+      await within(await screen.findByTestId('br-material')).findByText('Modul Material gesperrt'),
+    ).toBeInTheDocument();
+    expect(within(sektion()).queryByRole('combobox')).toBeNull();
+    expect(within(sektion()).queryByRole('button')).toBeNull();
     expect(abrufe).toEqual([]);
   });
 });
