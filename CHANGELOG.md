@@ -1,3 +1,79 @@
+## [1.0.0-alpha.215](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.214...v1.0.0-alpha.215) (2026-12-05)
+
+### Wichtige Änderungen
+
+- **Neuer Startschalter für den Review-Zugang der Helfer-App:** Mit `--review-zugang-code` (Umgebungsvariable `LIFELINE_REVIEW_ZUGANG_CODE`) hält der Server einen dauerhaften Testzugang. Ein Wert in falscher Form bricht den Start ab, ohne den Wert zu nennen. **Ohne den Schalter widerruft der Start jede bestehende Review-Einladung.** Der Store-Upload für iOS nutzt das Geheimnis `HELFER_REVIEW_ZUGANG`.
+- **Datenbankmigrationen** (laufen beim Start automatisch):
+  - Die Schichtlänge eines Postens in der Vorplanung ist nicht mehr auf 24 Stunden begrenzt, sondern auf bis zu 7 Tage.
+  - Neue Spalte, die die vom Server gehaltene Review-Einladung markiert.
+  - Der Standard-FMS-Status 0 heißt im Bestand jetzt „0 – Priorisierter Sprechwunsch“. Betroffen sind nur Zeilen mit unverändertem Namen. Umbenannte Status, Namenskollisionen und vom Hub verteilte Zeilen auf gekoppelten Instanzen bleiben unangetastet; Letztere erhalten den Namen über die Verteilung vom Hub.
+- **Schnittstellen:**
+  - Der Server nimmt Schichtblöcke über 24 Stunden an. Die bisherige Ablehnung entfällt.
+  - Maßnahmen mit einem Zeitpunkt vor der Alarmzeit werden nicht mehr mit Fehler 400 abgewiesen. Abgewiesen wird nur ein Zeitpunkt in der Zukunft.
+  - Planungszeiträume sind bis 366 Tage zulässig, bisher 14.
+  - Die Meldungsliste kennt den Filter `bestaetigung_ueberfaellig=true`.
+  - Die Vorhersage für Wetter & Pegel wird für 27 statt 24 Stunden abgerufen; das Datenformat bleibt gleich.
+  - Neue Adressparameter für Sprungziele: `?nur=`, `?feld=`, `?meldung=`, `?kopplung=`. Bestehende Adressen funktionieren weiter.
+
+### Führung und Lage
+
+- **Alarmzeile grenzt auf die Betroffenen ein:** Ein Hinweis wie „1 Sofortmeldung“ öffnet die Zielseite jetzt mit genau den Einträgen, die der Zähler zählt. Das gilt für Meldungen (sofort, dringend, Bestätigung überfällig), überfällige Aufträge, fällige Erinnerungen, überfällige Nachforderungen und kritische Abschnitte.
+  - Ein Band nennt die Eingrenzung und lässt sich zurücksetzen.
+  - Ein einzelner Treffer ist hervorgehoben und wird ins Bild gerollt.
+  - Bei kritischen Abschnitten zeigt die Gliederung nur diese und ihre übergeordneten Abschnitte, aufgeklappt.
+- **„Öffnen“ an einem Eingang führt dorthin, wo gehandelt wird:**
+  - Nachforderung: hervorgehobene Karte.
+  - „In die Lage übernommen“: Zeile der Meldung in den Lagemeldungen.
+  - „Kopplung läuft ab“: Gerät mit geöffnetem „Verlängern“.
+  - „Führung angefragt“ und „Ungültige Übernahme der Führung“: Paneel „Führung“ der Einsatzdaten.
+  - „Dienst zu lang“: laufende Schicht mit „Ablösung planen“ und „Schicht ändern“. Ohne Schicht öffnet sich der Seitenblick der Einheit in der Kräfteübersicht.
+
+### Kräfte und Mittel
+
+- **Schichten über 24 Stunden sind ungewöhnlich, nicht mehr gesperrt:**
+  - Die Länge je Schicht und die Schichtlänge eines Postens gehen bis 7 Tage. Über 24 Stunden fragen Dialoge und Raster einmal nach („Trotzdem anlegen/ändern“ oder „Verwerfen“).
+  - Das Ende eines Blocks nennt ab 24 Stunden den Tag.
+  - Beim Einlesen eines Schichtplans erscheinen lange Schichten als Hinweis und bleiben übernehmbar.
+- **FMS-Status 0** heißt im Standardkatalog „0 – Priorisierter Sprechwunsch“. Bestehende Tagebucheinträge behalten ihren Text.
+
+### Kommunikation
+
+- **Funkplan-Lücken springen aufs Feld:** Ein Treffer führt direkt zum Feld, in dem die Angabe fehlt (Sprechgruppen, Funkrufname, Telefon). Das Feld wird hervorgehoben und erhält den Fokus. Eine fehlende Gegenstelle führt zum Paneel „Führungsstelle“ der Einsatzdaten.
+- **Dialog „Sprechgruppe zuordnen“:** Bei Lücken zu Sprechgruppen ohne Zuordnung oder mit nur einem Teilnehmer lassen sich mehrere Stellen in einem Zug zuordnen. Der Dialog zeigt die heutigen Teilnehmer. Lehnt der Server eine Stelle ab, bleibt der Dialog offen und die übrige Auswahl bestehen. Ohne Schreibrecht oder Verbindung ist er gesperrt und nennt den Grund.
+
+### Betroffene
+
+- **Maßnahme vor der Alarmzeit:** Das Paneel „Maßnahme erfassen“ fragt einmal nach („Trotzdem erfassen“), statt einen Fehler zu zeigen. Der Hinweis nennt die Alarmzeit und den Abstand dazu. Die Hinweiszeile ist immer vorhanden, damit ein Mausklick auf „Erfassen“ nicht verloren geht.
+
+### Planung und Formulare
+
+- **Vorplanung:** Zeiträume bis 366 Tage sind möglich. Über 14 Tagen fragen „Planung anlegen“ und der Kopf der Planung einmal nach. Beim Ändern fragt der Kopf nur, wenn sich der Zeitraum ändert.
+- **Zeitraum über Monatsgrenzen:** Er wird mit Monat und Jahr dargestellt, damit er nicht mehr mehrdeutig erscheint.
+- **Rückfrage bei Ungewöhnlichem in Formularen:** Der Grund steht am Feld, der erste Druck sendet nicht, der Knopf heißt danach „Trotzdem …“. Eine gehaltene Enter-Taste bestätigt die Rückfrage nicht.
+
+### Wetter und Pegel
+
+- **Kommendes zuerst:** Die Seite ist einspaltig. Reihenfolge: amtliche Warnungen, Vorhersage, Pegel, zuletzt die aktuellen Bedingungen als Band mit vier Kennzahlen.
+- **Vorhersage als Tabelle:**
+  - Sie besteht aus Drei-Stunden-Blöcken mit Balken für Regen und Böen.
+  - Marken mit Wort zeigen erreichte Warnkriterien des DWD, etwa „Frost“ oder „Extrem heftiger Starkregen“.
+  - Die Tabelle passt sich schmalen Bildschirmen an.
+  - Zahl und Marke runden gleich; „−0,0“ erscheint nicht mehr.
+  - Die Vorhersage reißt nach einem Stundenwechsel nicht mehr ab.
+- **Warnungen:** Die DWD-Überschrift in Versalien steht im aufgeklappten Wortlaut. Der Warnzeitraum nennt den Tag an beiden Enden, wenn er über heute hinausreicht.
+- **Pegel:** Die Verlaufskurve ist größer, mit Höhenlinien in Metern und einer Zeitachse in Sechs-Stunden-Schritten mit Tageswechsel.
+- **Quellen:** Eine Zeile am Seitenende nennt die Datenbasis. Die einzelnen Paneelfüße entfallen.
+
+### Helfer-App
+
+- **Review-Zugang ohne Handbestätigung:** Der Server legt den Einsatz „App-Review (Testzugang)“ mit der Einheit „Review-Team“ und einer Einladung ohne Ablauf an und hält sie. Nach dem Einlösen bestätigt er die Anmeldung nach zwei Sekunden selbst und schickt 30 Sekunden später einen Beispielauftrag. Hat die Einsatzleitung bereits entschieden, tut der Server nichts. Wartende Anmeldungen holt er nach einem Neustart nach.
+- **Schutz der Einladung:** Die Einladung des Review-Einsatzes lässt sich über die Oberfläche weder anlegen noch widerrufen (Fehler 409). Das Paneel „Helfer“ nennt dort stattdessen, dass der Server sie verwaltet und wie der Zugang abgeschaltet wird. Bei einem Codewechsel wird die Einladung mit dem alten Code widerrufen, auch wenn sich der neue nicht einrichten lässt.
+
+### Betrieb und Installation
+
+- **Review-Einsatz bleibt lokal:** Wie ein Demo-Einsatz wird er nicht an den Hub gespiegelt, auch nicht in Führungsakte, Archiv und Verwahrung. Das gilt auch nach Widerruf der Einladung.
+- **Review-Einsatz ohne Dauerabgleich:** Er hält den Abgleich einer Instanzkopplung nicht im kurzen Takt.
+
 ## [1.0.0-alpha.214](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.213...v1.0.0-alpha.214) (2026-12-05)
 
 ### Wichtige Änderungen

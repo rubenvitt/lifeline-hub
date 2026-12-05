@@ -4708,7 +4708,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-desktop"
-version = "1.0.0-alpha.214"
+version = "1.0.0-alpha.215"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4737,7 +4737,7 @@ dependencies = [
 
 [[package]]
 name = "lifeline-hub"
-version = "1.0.0-alpha.214"
+version = "1.0.0-alpha.215"
 dependencies = [
  "age",
  "anyhow",
