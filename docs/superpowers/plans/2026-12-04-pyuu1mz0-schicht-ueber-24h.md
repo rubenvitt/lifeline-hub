@@ -50,7 +50,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
 - Ändern: `src/abloesung/schichtplan/mod.rs` (Konstante), `src/abloesung/schichtplan/zerlegung.rs`,
   `src/routes/abloesung_schichtplan.rs` (Kommentare), `src/routes/planung.rs:119-123` (Meldung),
   `frontend/src/api/eingabegrenzen.ts`, `tests/eingabegrenzen_spiegel.rs`
-- Neu (Nachtrag aus der Umsetzung): `migrations/0423_planung_posten_schichtlaenge_7_tage.sql`
+- Neu (Nachtrag aus der Umsetzung): `migrations/0424_planung_posten_schichtlaenge_7_tage.sql`
   hebt das CHECK der Schichtlänge eines Postens von 1440 auf 10 080 min; der Entwurf kannte die
   Regel in der Datenbank nicht. Test: `db::tests::migration_0423_planung_posten_schichtlaenge_bis_7_tage`.
 - Tests: `src/abloesung/schichtplan/zerlegung.rs` (Modul `tests`), `tests/schichtplan.rs`,
