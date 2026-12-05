@@ -377,6 +377,7 @@ async fn delete_mit_teilnehmer_ist_409_ohne_zahl() {
         format!("{b}/staff/comms-plan/positions/{ils}/talk-groups/{sg}"),
         format!("{b}/staff/comms-sketch/components/{ko}/talk-groups/{sg}"),
     ];
+    let mut rx = a.live.abonniere(a.einsatz);
     for pfad in &ziele {
         let body = pfad
             .contains("/positions/")
@@ -386,6 +387,11 @@ async fn delete_mit_teilnehmer_ist_409_ohne_zahl() {
 
         let (status, json) = entfernen(&a, a.einsatz, sg).await;
         assert_eq!(status, StatusCode::CONFLICT, "{pfad}: {json:?}");
+        assert_eq!(
+            zaehle(&mut rx, LiveEvent::Sprechgruppe),
+            0,
+            "abgelehntes DELETE meldet nichts: {pfad}"
+        );
         let text = json.to_string();
         assert!(
             text.contains(
@@ -419,6 +425,7 @@ async fn delete_katalog_fremd_oder_weg_ist_404() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let katalog_id = katalog["id"].as_i64().unwrap();
+    let mut rx = a.live.abonniere(a.einsatz);
     let (status, _) = entfernen(&a, a.einsatz, katalog_id).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
@@ -427,10 +434,79 @@ async fn delete_katalog_fremd_oder_weg_ist_404() {
     let (status, _) = entfernen(&a, a.einsatz, fremd).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(bezeichnungen(&a, anderer).await.contains(&"311".into()));
+    assert_eq!(
+        zaehle(&mut rx, LiveEvent::Sprechgruppe),
+        0,
+        "abgelehntes DELETE (404) meldet nichts"
+    );
 
     let eigene = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    assert_eq!(
+        zaehle(&mut rx, LiveEvent::Sprechgruppe),
+        1,
+        "das Anlegen meldet"
+    );
     let (status, _) = entfernen(&a, a.einsatz, eigene).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = entfernen(&a, a.einsatz, eigene).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "zweites DELETE");
+    assert_eq!(
+        zaehle(&mut rx, LiveEvent::Sprechgruppe),
+        1,
+        "nur das wirksame DELETE meldet, das zweite (404) nicht"
+    );
+}
+
+/// Ein Mitglied mit Rolle `beobachter` liest die Sprechgruppen, ändert und entfernt aber nichts
+/// (`EinsatzSchreibzugriff`): 403, die Sprechgruppe bleibt, kein Ereignis.
+#[tokio::test]
+async fn beobachter_darf_weder_aendern_noch_entfernen() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    let erika = benutzer_anlegen(&a.app, &a.admin, "erika", "keine").await;
+    rolle_setzen(&a.app, &a.admin, a.einsatz, erika, "beobachter").await;
+    let erika_c = login_cookie(&a.app, "erika", "erikapw1").await;
+    let pfad = format!("/api/incidents/{}/talk-groups/{sg}", a.einsatz);
+    let mut rx = a.live.abonniere(a.einsatz);
+
+    let (status, _) = anfrage_json(
+        &a.app,
+        "PATCH",
+        &pfad,
+        &erika_c,
+        Some(&json!({"bezeichnung": "506"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "PATCH");
+    let (status, _) = anfrage(&a.app, "DELETE", &pfad, &erika_c, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "DELETE");
+
+    assert_eq!(bezeichnungen(&a, a.einsatz).await, vec!["505".to_string()]);
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 0);
+}
+
+/// Im abgeschlossenen Einsatz bleibt die Sprechgruppe, wie sie ist: 409 für beide Verben.
+#[tokio::test]
+async fn abgeschlossener_einsatz_lehnt_aendern_und_entfernen_ab() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    let (status, json) = anfrage(
+        &a.app,
+        "POST",
+        &format!("/api/incidents/{}/close", a.einsatz),
+        &a.admin,
+        None,
+    )
+    .await;
+    assert!(status.is_success(), "abschließen: {status} {json}");
+    let pfad = format!("/api/incidents/{}/talk-groups/{sg}", a.einsatz);
+    let mut rx = a.live.abonniere(a.einsatz);
+
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"bezeichnung": "506"})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "PATCH");
+    let (status, _) = anfrage(&a.app, "DELETE", &pfad, &a.admin, None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "DELETE");
+
+    assert_eq!(bezeichnungen(&a, a.einsatz).await, vec!["505".to_string()]);
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 0);
 }
