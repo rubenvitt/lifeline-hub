@@ -2,7 +2,7 @@
 titel: Betroffene und Sichtung
 gruppen: [alle, fuehrung]
 reihenfolge: 300
-quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs]
+quellen: [frontend/src/anzeige/vorBeginnGrund.ts, frontend/src/personen/usePersonenSicht.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/personen/VerbleibText.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/personen/Personendaten.tsx, frontend/src/components/offeneBearbeitung.tsx, frontend/src/anzeige/kalenderdatum.ts, frontend/src/pages/lagekarte/verortungsauftrag.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/BetroffeneZeile.tsx, frontend/src/personen/personBefehl.ts, frontend/src/personen/BetroffenenSeitenleiste.tsx, frontend/src/personen/personenBilanz.ts, frontend/src/personen/personenSpalten.tsx, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/personen/personenFilter.ts, frontend/src/personen/BetroffeneKarte.tsx, frontend/src/personen/SichtungDialog.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/PatKennzeichen.tsx, frontend/src/personen/ohneAngabe.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/PersonVerlauf.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/pages/PersonDruckPage.tsx, frontend/src/personen/PersonBezuege.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/personen/uhsAufnahmeKern.ts, frontend/src/personen/useUhsAustragen.ts, frontend/src/personen/VerbleibErfassung.tsx, frontend/src/personen/RettungsmittelFeld.tsx, frontend/src/personen/UebergabeQuittieren.tsx, frontend/src/personen/Sichtungsboard.tsx, frontend/src/personen/AbgleichVorschlagModal.tsx, frontend/src/personen/personMeta.ts, frontend/src/offline/lagebildKuerzung.ts, src/routes/einsatz_person.rs, src/person/mod.rs, src/person/abgleich_repo.rs, src/person/audit_repo.rs, src/person/sichtung_repo.rs, src/routes/person_transport.rs, src/routes/person_massnahme.rs, src/routes/person_verletzung.rs, frontend/src/personen/AnlassWahl.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/personen/FlaechenWahl.tsx, src/routes/person_anlass.rs, src/person/anlass_repo.rs, frontend/src/personen/VersorgtVon.tsx, frontend/src/anzeige/Ortsfeld.tsx, src/person/repo.rs, frontend/src/components/StornoBanner.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FilterKnopf.tsx, frontend/src/personen/ListenzugriffeDrawer.tsx, frontend/src/personen/zugriffArt.ts, frontend/src/components/EinsatzSeite.tsx, src/benachrichtigung/aufloesung.rs, src/einsatz/schwaerzung_registry.rs, src/betreuung/registrierung.rs]
 ---
 
 ## Überblick
@@ -326,14 +326,23 @@ nicht, sagt die Seite „Person nicht gefunden“.
 ### Aufenthalt und Bezüge pflegen
 
 1. Steht die Person in keiner Unfallhilfsstelle, im Kopf „In UHS aufnehmen“ wählen und die UHS
-   wählen. Steht sie schon in einer, verlegen „Verlegen“ und „Austragen“ sie. Nach „Austragen“
-   holt „Rückgängig“ im Hinweis sie mit Platz und bisheriger Wartezeit zurück, solange sie nicht
-   weiter gebucht ist und höchstens zehn Minuten vergangen sind.
-2. Gehört der Person ein Tier oder ist sie bei einem Schaden geschädigt, „Bezüge“ aufklappen und
+   wählen. Steht sie schon in einer, verlegen „Verlegen“ und „Austragen“ sie. In der Liste stehen
+   dieselben Einträge im Menü der Zeile, dazu der Stift „UHS zu R-… bearbeiten“ neben dem
+   Verbleib. Nach „Austragen“ holt „Rückgängig“ im Hinweis sie mit Platz und bisheriger
+   Wartezeit zurück, solange sie nicht weiter gebucht ist und höchstens zehn Minuten vergangen
+   sind.
+2. Unter „Platz“ den Wartebereich oder einen freien Platz wählen. Nicht wählbare Plätze stehen
+   mit ihrem Grund darin („belegt“, „in Aufbereitung“, „derzeit hier“); ein für die Person
+   reservierter Platz ist vorgewählt. Eine geplante UHS steht mit „· geplant“ in der Auswahl,
+   „Aktivieren und aufnehmen“ nimmt sie in Betrieb.
+3. Gibt es die UHS noch nicht, ihren Namen tippen und „„…“ als UHS anlegen“ wählen. Die Seite
+   „Unfallhilfsstellen“ öffnet die Erfassung mit dem Namen; nach „Anlegen“ geht es zurück zur
+   Person, die neue UHS ist vorgewählt.
+4. Gehört der Person ein Tier oder ist sie bei einem Schaden geschädigt, „Bezüge“ aufklappen und
    „Bezug hinzufügen“ wählen.
-3. Im Feld „Tier oder Schaden“ nach Kennung, Art, Name oder Ort suchen, den Treffer wählen und
+5. Im Feld „Tier oder Schaden“ nach Kennung, Art, Name oder Ort suchen, den Treffer wählen und
    „Zuordnen“ wählen. Die Liste nennt den Bezug dann etwa „Halter von T-003 · Hund „Bello““.
-4. „Bezug lösen“ an der Zeile hebt einen Bezug wieder auf.
+6. „Bezug lösen“ an der Zeile hebt einen Bezug wieder auf.
 
 ### Personendaten ergänzen und berichtigen
 
