@@ -57,7 +57,7 @@ test.describe(KAPITEL, () => {
     const gliederung = page.getByRole('region', { name: 'Gliederung' });
     await gliederung.getByText('Sanitätsdienst').first().click();
     const detail = page.getByRole('region', { name: 'Abschnitt: Sanitätsdienst' });
-    const auswahl = detail.getByRole('combobox', { name: 'Einheit hinzufügen …' });
+    const auswahl = detail.getByRole('combobox', { name: 'Einheit hinzufügen', exact: true });
     await auswahl.click();
     const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
     await expect(liste.locator('.ant-select-item-option').first()).toBeVisible();
