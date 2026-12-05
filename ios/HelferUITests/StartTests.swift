@@ -463,13 +463,11 @@ final class StartTests: XCTestCase {
     private func hellUndDunkel(
         _ testzustand: String, bild name: String, pruefe: (XCUIApplication) -> Void
     ) -> XCUIApplication {
-        XCUIDevice.shared.appearance = .dark
-        let dunkel = launch(testzustand)
+        let dunkel = launch(testzustand, aussehen: "dunkel")
         pruefe(dunkel)
         bild("\(name)-dunkel")
         dunkel.terminate()
-        XCUIDevice.shared.appearance = .light
-        let hell = launch(testzustand)
+        let hell = launch(testzustand, aussehen: "hell")
         pruefe(hell)
         bild(name)
         return hell
@@ -478,9 +476,11 @@ final class StartTests: XCTestCase {
     // MARK: Hilfen
 
     @MainActor
-    private func launch(_ testzustand: String) -> XCUIApplication {
+    private func launch(_ testzustand: String, aussehen: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-HelferTestzustand", testzustand]
+        // `XCUIDevice.appearance` greift im Simulator der CI nicht; die App setzt es selbst.
+        if let aussehen { app.launchArguments += ["-HelferAussehen", aussehen] }
         app.launch()
         return app
     }

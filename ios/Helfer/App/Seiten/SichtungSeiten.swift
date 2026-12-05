@@ -224,6 +224,8 @@ struct SichtungUebersicht: View {
                     Text("\(Anzeige.patientenAnzahl(lage.patienten.count)) · seit \(Uhrzeit.text(lage.begonnen))")
                         .schrift(Stil.wert, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .accessibilityIdentifier("sichtung-stand")
                 }
             }
