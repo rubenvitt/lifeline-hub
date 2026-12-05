@@ -20,6 +20,7 @@ import {
   apkErsetzen,
   entscheide as entscheideIn,
   helferApkEntscheidung,
+  helferApkName,
   helferEntscheide,
   helferKanaeleFuer,
   helferManifest,
@@ -313,4 +314,32 @@ test('Helfer: Aufruf über die Kommandozeile (--app helfer)', () => {
   assert.equal(node('--app', 'helfer', '--apk-ersetzen', 'android-helfer-alpha', ...pfade), 'ja');
   assert.equal(node('--app', 'helfer', '--kanal', 'android-helfer-alpha', '--neu', join(ordner, 'neu.json'), '--alt', join(ordner, 'fehlt.json')), 'hochladen');
   assert.throws(() => node('--app', 'lifeline', '--kanaele-fuer', '1.0.0'));
+});
+
+// LLH-2442: Die Jobs `ablegen` und `kanal` von android-helfer.yml fragen den Namen hier ab, statt
+// ihn als Ausgabe des Signier-Jobs zu bekommen (GitHub verwirft eine Ausgabe, deren Wert ein
+// Geheimnis enthält, und der Key-Alias steht im Namen).
+test('Helfer: Name der versionierten APK ist der aus der Manifest-Adresse', () => {
+  assert.equal(helferApkName('0.1.0', 1042), 'lifeline-helfer-android-0.1.0-1042.apk');
+  const m = helferManifest({ version: '1.0.0', versionCode: 1242, release: '1.0.0-alpha.212', sha256: SHA, repo: 'a/b' });
+  assert.equal(m.url.split('/').at(-1), helferApkName('1.0.0', 1242));
+  assert.throws(() => helferApkName('', 1042), /Keine zulässige Version/);
+  assert.throws(() => helferApkName('../1.0.0', 1042), /Keine zulässige Version/);
+  assert.throws(() => helferApkName('0.1.0', 0), /Kein zulässiger version_code/);
+  assert.throws(() => helferApkName('0.1.0', '1042'), /Kein zulässiger version_code/);
+});
+
+test('Helfer: --apk-name über die Kommandozeile, leere Eingaben brechen ab', () => {
+  const skript = fileURLToPath(new URL('./android-kanal.mjs', import.meta.url));
+  const node = (...args) => execFileSync(process.execPath, [skript, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  assert.equal(
+    node('--app', 'helfer', '--apk-name', '--version', '1.0.0', '--version-code', '1242'),
+    'lifeline-helfer-android-1.0.0-1242.apk',
+  );
+  // Eine verworfene Ausgabe kommt als leerer Text an: rot, nie ein halber Name.
+  assert.throws(() => node('--app', 'helfer', '--apk-name', '--version', '', '--version-code', '1242'));
+  assert.throws(() => node('--app', 'helfer', '--apk-name', '--version', '1.0.0', '--version-code', ''));
+  assert.throws(() => node('--app', 'helfer', '--apk-name', '--version', '1.0.0', '--version-code', '1e3'));
+  // Nur die Helfer-App: der Name der Lifeline-APK kommt aus dem Tag (apk-ablegen.sh).
+  assert.throws(() => node('--apk-name', '--version', '1.0.0', '--version-code', '1242'));
 });

@@ -1,8 +1,10 @@
 import { Button, Flex, Form, Popconfirm, Typography } from 'antd';
-import type { UseMutationResult } from '@tanstack/react-query';
+import { useQuery, type UseMutationResult } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
+import { ladeEinsatz } from '../api/einsaetze';
 import type { AnlassEingabe, MassnahmeEingabe, TransportEingabe } from '../api/einsatzPerson';
+import { einsatzKeys } from '../api/queryKeys';
 import type {
   Fachrichtung,
   Massnahme,
@@ -20,6 +22,12 @@ import { ErfassungsFormular } from '../components/Erfassung';
 import { Feld, Segmentleiste, Stapel, useRollen } from '../components/instrument';
 import { Select } from '../components/Select';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
+import {
+  trotzdemText,
+  UngewoehnlichHinweis,
+  useUngewoehnlich,
+  vorBeginnGrund,
+} from '../components/ungewoehnlich';
 import BestaetigtVonFeld, { BESTAETIGT_FELD } from '../geraet/BestaetigtVonFeld';
 import AnlassWahl from './AnlassWahl';
 import FlaechenWahl from './FlaechenWahl';
@@ -232,8 +240,16 @@ export function massnahmeEingabe(v: MassnahmeWerte & { art: MassnahmeArt }): Mas
   };
 }
 
+/** Zwei Zeiten der Durchführung sind dieselbe, wenn sie denselben Augenblick meinen. */
+const gleicheZeit = (a: Dayjs | null, b: Dayjs | null) =>
+  a === b || (a != null && b != null && a.valueOf() === b.valueOf());
+
 /**
  * Maßnahme erfassen: Wahl aus dem Katalog als Flächen, optional die Uhrzeit der Durchführung.
+ * Eine Durchführung vor dem Einsatzbeginn ist ungewöhnlich, nicht verboten (LLH-2423,
+ * `frontend/AGENTS.md`, „Drei Sorten Grenze“): der Einsatz wird oft später angelegt, als er
+ * begann. Das Paneel fragt einmal nach, mit dem Beginn aus dem Einsatzkopf; kennt es ihn nicht
+ * (lädt noch, ohne Netz ohne Zwischenstand), fragt es nicht, und der Server nimmt die Zeit an.
  * Darunter die gültigen Maßnahmen mit „Aufheben“ (genau einmal, Spec `personen-massnahmen`):
  * eine versehentlich erfasste Maßnahme wird so korrigiert, sie bleibt im Verlauf. Das Aufheben
  * hat keinen Rückweg (kein „wieder gültig“ am Server): deshalb die Rückfrage mit benannter
@@ -258,6 +274,17 @@ export function MassnahmePaneel({
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
   const [form] = Form.useForm<MassnahmeWerte>();
+  const einsatzQuery = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+  });
+  const beginn = einsatzQuery.data?.begonnen_at;
+  const durchgefuehrt = Form.useWatch('durchgefuehrt', form) ?? null;
+  const vorBeginn = useUngewoehnlich<Dayjs | null>(
+    durchgefuehrt,
+    (zeit) => vorBeginnGrund(zeit, beginn, konventionen),
+    gleicheZeit,
+  );
   const erfasst = gueltig(person.massnahmen ?? []);
   // Öffnen räumt den Grund eines früheren Aufhebens (LFH-1077): die Mutation hält der Kopf über
   // ein Schließen hinweg. Den Grund des Erfassens räumt die Hülle (`speicherung`).
@@ -273,10 +300,15 @@ export function MassnahmePaneel({
     <section aria-label="Maßnahme erfassen" data-lfh="massnahme-paneel">
       <ErfassungsFormular<MassnahmeWerte>
         form={form}
-        erfassenText="Erfassen"
+        erfassenText={trotzdemText(vorBeginn, 'Erfassen', 'erfassen')}
         laeuft={mutation.isPending}
         speicherung={mutation}
         speicherFehlerTitel="Maßnahme nicht erfasst"
+        vorAbsenden={(v) => {
+          if (vorBeginn.vorAbsenden(v.durchgefuehrt ?? null)) return true;
+          form.scrollToField('durchgefuehrt', { block: 'nearest', focus: true });
+          return false;
+        }}
         onErfassen={(v) => mutation.mutateAsync(massnahmeEingabe({ ...v, art: v.art! }))}
         onFertig={onSchliessen}
         onAbbrechen={onSchliessen}
@@ -284,7 +316,18 @@ export function MassnahmePaneel({
         <Feld label="Maßnahme" name="art" rules={[pflicht('Maßnahme')]}>
           <FlaechenWahl<MassnahmeArt> optionen={MASSNAHME_OPTIONEN} aria-label="Maßnahme" />
         </Feld>
-        <Feld label="Durchgeführt (optional)" name="durchgefuehrt">
+        <Feld
+          label="Durchgeführt (optional)"
+          name="durchgefuehrt"
+          // Die Zeile steht immer: das Feld übernimmt beim Verlassen, also auch mit dem Mausdruck
+          // auf „Erfassen“. Käme sie erst mit dem Grund, rutschte der Knopf unter dem Zeiger weg,
+          // und der Klick ginge verloren (LLH-2423, `e2e/personen-detail.spec.ts`).
+          extra={
+            <div data-lfh="hinweis-zeile">
+              <UngewoehnlichHinweis>{vorBeginn.grund}</UngewoehnlichHinweis>
+            </div>
+          }
+        >
           <ZeitpunktEingabe art="ereignis" keineZukunftstage />
         </Feld>
         <BestaetigtVonFeld einsatzId={einsatzId} />

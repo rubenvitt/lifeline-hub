@@ -5,6 +5,10 @@
  * {@link pegelZeile}, damit Dashboard, Überblick und diese Seite dieselben Schwellen lesen.
  * Der Verlauf ist eine eigene Abfrage; fällt nur sie aus, bleiben die Werte stehen.
  *
+ * Je Pegel links der Block (Name, Wasserstand, Trend, Stand, Prognose) in fester Breite, rechts
+ * die Verlaufskurve über die restliche Breite; reicht der Platz nicht, steht die Kurve darunter
+ * (LLH-2421, W2; `frontend/AGENTS.md`, „Wetter & Pegel“).
+ *
  * Ohne festgelegten Pegel steht statt des Paneels {@link PegelLeerzeile} (LLH-1117).
  */
 import type { PegelAnzeige, PegelVerlauf } from '../api/types';
@@ -16,13 +20,16 @@ import {
   PaneelZustand,
   Stapel,
   Textstufe,
-  monoStil,
+  schriftStil,
   useRollen,
   type PaneelDatenzustand,
 } from '../components/instrument';
 import { KEIN_PEGEL, VERALTET, pegelZeile, prognoseOffen } from '../pegel/pegelKennzahl';
 import Verlaufslinie from './Verlaufslinie';
 
+/** Breite des Blocks links und die Breite, unter der die Kurve in eine eigene Zeile umbricht. */
+const BLOCK_BREITE = 240;
+const KURVE_MINDESTENS = 320;
 const VERLAUF_FEHLT = 'Verlauf nicht abrufbar';
 const KEIN_VERLAUF = 'noch kein Verlauf';
 /** Wortlaut des Leerzustands — bewusst NICHT „Pegel festlegen": so heißt der Nebenweg im
@@ -30,8 +37,8 @@ const KEIN_VERLAUF = 'noch kein Verlauf';
 const ZU_DEN_EINSTELLUNGEN = 'Zu Einstellungen › Pegel';
 
 /**
- * Der Pegel als EINE Zeile, wenn am Einsatz kein Pegel festgelegt ist (LLH-1117, Spec
- * `lage-wetter-pegel`, „Reihenfolge der Modulseite"): nur der Kopf eines Paneels, „kein Pegel
+ * Der Pegel als EINE Zeile, wenn am Einsatz kein Pegel festgelegt ist (LLH-1117;
+ * `frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“): nur der Kopf eines Paneels, „kein Pegel
  * festgelegt" als Meta, der Weg zu Einstellungen › Pegel als Aktion. Ein Pegel ist nur in einer
  * Hochwasserlage die führende Größe; sonst steht er zuletzt und klein.
  */
@@ -92,8 +99,8 @@ export default function PegelPaneel({
                 data-fall={z.fall}
                 data-ton={z.ton}
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+                  display: 'flex',
+                  flexWrap: 'wrap',
                   gap: token.marginSM,
                   alignItems: 'center',
                   paddingBlock: token.paddingSM,
@@ -103,13 +110,15 @@ export default function PegelPaneel({
                   boxShadow: z.ton === 'achtung' ? `inset 3px 0 0 ${rollen.achtung}` : undefined,
                 }}
               >
-                <div style={{ minWidth: 0 }}>
+                <div style={{ flex: `0 1 ${BLOCK_BREITE}px`, minWidth: 0 }}>
                   <Augenbraue als="h3">
                     {z.name}
                     {z.gewaesser ? ` · ${z.gewaesser}` : ''}
                   </Augenbraue>
                   <Stapel richtung="zeile" abstand="xs" ausrichten="baseline">
-                    <span style={{ ...monoStil(28, 500), color: rollen.text }}>{z.wert}</span>
+                    <span style={{ ...schriftStil('datenwert'), color: rollen.text }}>
+                      {z.wert}
+                    </span>
                     {z.einheit && <Textstufe ton="gedaempft">{z.einheit}</Textstufe>}
                   </Stapel>
                   <Textstufe als="div" stufe="textKlein" ton="text2">
@@ -127,7 +136,7 @@ export default function PegelPaneel({
                     </Textstufe>
                   )}
                 </div>
-                <div style={{ minWidth: 0 }}>
+                <div style={{ flex: `1 1 ${KURVE_MINDESTENS}px`, minWidth: 0 }}>
                   {z.fall === 'ausfall' ? null : verlauf === null ? (
                     <Textstufe stufe="textKlein" ton="gedaempft">
                       {VERLAUF_FEHLT}

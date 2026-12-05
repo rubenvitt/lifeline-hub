@@ -226,6 +226,195 @@ describe('EinheitSeitenblick', () => {
     expect(screen.getByRole('button', { name: 'In Einheiten öffnen' })).toBeDisabled();
   });
 
+  describe('Material: Status und „Desinfektion erfassen“ (LLH-2431)', () => {
+    const hinweisMaterial = {
+      art: 'material' as const,
+      rolle: 'achtung' as const,
+      text: 'Material: Sanitätsrucksack, Desinfektion nötig',
+      mittelKey: 'em-3',
+    };
+
+    it('Materialstatus mit Auslöser: steht statt des Chips an der Materialzeile', async () => {
+      const materialStatus = vi.fn((z) => (
+        <button type="button">Status von {z.bezeichnung}</button>
+      ));
+      renderMitProviders(
+        <EinheitSeitenblick {...basis} zeile={einheit} materialStatus={materialStatus} />,
+      );
+      await screen.findByRole('dialog');
+      const zeile = document.querySelector<HTMLElement>('[data-key="em-3"]')!;
+      expect(
+        within(zeile).getByRole('button', { name: 'Status von Sanitätsrucksack' }),
+      ).toBeInTheDocument();
+      expect(zeile).not.toHaveTextContent('Desinfektion nötig');
+      expect(materialStatus.mock.calls.every(([z]) => z.art === 'material')).toBe(true);
+    });
+
+    it('auch die Beladung eines Fahrzeugs trägt den Auslöser', async () => {
+      const beladung = testZeile({
+        key: 'em-9',
+        art: 'material',
+        mittelId: 9,
+        bezeichnung: 'Trage',
+        status: { ton: 'achtung', wort: 'Defekt', code: null },
+      });
+      const ktwBeladen = {
+        ...ktw,
+        children: [lena, testZeile({ key: 'bel-2', art: 'material-gruppe', children: [beladung] })],
+      };
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={{ ...einheit, children: [ktwBeladen] }}
+          materialStatus={(z) => <button type="button">Status von {z.bezeichnung}</button>}
+        />,
+      );
+      await screen.findByRole('dialog');
+      const zeile = document.querySelector<HTMLElement>('[data-key="em-9"]')!;
+      expect(within(zeile).getByRole('button', { name: 'Status von Trage' })).toBeInTheDocument();
+      // Die Person daneben bleibt lesend.
+      expect(
+        within(document.querySelector<HTMLElement>('[data-key="ep-7"]')!).queryByRole('button'),
+      ).toBeNull();
+    });
+
+    it('der Grund einer Ablehnung steht unter genau dieser Materialzeile', async () => {
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={einheit}
+          materialFehler={(emId) =>
+            emId === 3 ? { fehler: new ApiError(409, 'Posten wurde entlassen') } : null
+          }
+        />,
+      );
+      const grund = await screen.findByText('Posten wurde entlassen');
+      expect(grund).toHaveAttribute('data-fehler');
+      expect(document.querySelector('[data-key="em-3"]')?.parentElement).toContainElement(grund);
+    });
+
+    it('der Hinweis trägt „Desinfektion erfassen“, ein Klick erfasst sie', async () => {
+      const onErfassen = vi.fn();
+      const desinfektion = vi.fn((key: string) => (key === 'em-3' ? { onErfassen } : null));
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={einheit}
+          hinweise={[hinweisMaterial]}
+          desinfektionErfassen={desinfektion}
+        />,
+      );
+      const hinweise = await screen.findByRole('region', { name: 'Hinweise' });
+      fireEvent.click(
+        within(hinweise).getByRole('button', {
+          name: 'Desinfektion erfassen für Sanitätsrucksack',
+        }),
+      );
+      expect(onErfassen).toHaveBeenCalledTimes(1);
+    });
+
+    it('gesperrt mit sichtbarem Grund (M16)', async () => {
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={einheit}
+          hinweise={[hinweisMaterial]}
+          desinfektionErfassen={() => ({ gesperrt: 'Einsatz abgeschlossen' })}
+        />,
+      );
+      const hinweise = await screen.findByRole('region', { name: 'Hinweise' });
+      expect(
+        within(hinweise).getByRole('button', { name: /Desinfektion erfassen/ }),
+      ).toBeDisabled();
+      expect(within(hinweise).getByText('Einsatz abgeschlossen')).toBeInTheDocument();
+    });
+
+    it('ein anderer Materialhinweis (defekt) trägt keinen Knopf „Desinfektion erfassen“', async () => {
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={einheit}
+          hinweise={[{ ...hinweisMaterial, text: 'Material: Sanitätsrucksack, Defekt' }]}
+          desinfektionErfassen={() => null}
+        />,
+      );
+      const hinweise = await screen.findByRole('region', { name: 'Hinweise' });
+      expect(within(hinweise).queryByRole('button')).toBeNull();
+    });
+  });
+
+  describe('„Besatzung nicht erfasst“ führt zur Besatzung (LLH-2431)', () => {
+    const ohneBesatzung = {
+      ...ktw,
+      children: [],
+      besatzung: {
+        ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 0 },
+        soll: null,
+        urteil: 'nicht_erfasst' as const,
+        fremd: [],
+      },
+    };
+
+    it('der Link „Besatzung erfassen“ steht an der Fahrzeugzeile und trägt das Ziel', async () => {
+      const ziel = vi.fn((z) => `/ziel/${z.mittelId}`);
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={{ ...einheit, children: [ohneBesatzung] }}
+          besatzungZiel={ziel}
+        />,
+      );
+      await screen.findByRole('dialog');
+      const zeile = document.querySelector<HTMLElement>('[data-key="ef-2"]')!;
+      expect(zeile).toHaveTextContent('Besatzung nicht erfasst');
+      expect(
+        within(zeile).getByRole('link', {
+          name: 'Besatzung erfassen für Rotkreuz Musterstadt 85-2',
+        }),
+      ).toHaveAttribute('href', '/ziel/2');
+    });
+
+    it('mit erfasster Besatzung kein Link', async () => {
+      const besetzt = {
+        ...ohneBesatzung,
+        besatzung: {
+          ...ohneBesatzung.besatzung,
+          ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 1 },
+          urteil: 'kein_soll' as const,
+        },
+      };
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={{ ...einheit, children: [besetzt] }}
+          besatzungZiel={() => '/ziel'}
+        />,
+      );
+      await screen.findByRole('dialog');
+      expect(screen.queryByRole('link', { name: /Besatzung erfassen/ })).toBeNull();
+    });
+
+    it('ohne Ziel (nur Ansicht) oder ohne bekanntes Personal bleibt es beim Text', async () => {
+      const { unmount } = renderMitProviders(
+        <EinheitSeitenblick {...basis} zeile={{ ...einheit, children: [ohneBesatzung] }} />,
+      );
+      await screen.findByRole('dialog');
+      expect(screen.getByText('Besatzung nicht erfasst')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Besatzung erfassen/ })).toBeNull();
+      unmount();
+      renderMitProviders(
+        <EinheitSeitenblick
+          {...basis}
+          zeile={{ ...einheit, children: [ohneBesatzung] }}
+          personalBekannt={false}
+          besatzungZiel={() => '/ziel'}
+        />,
+      );
+      await screen.findByRole('dialog');
+      expect(screen.queryByRole('link', { name: /Besatzung erfassen/ })).toBeNull();
+    });
+  });
+
   describe('Rückmeldung erfassen (LLH-2274)', () => {
     const keine = { zustand: 'keine' as const, letzte: null, seitMin: null };
     const aktuell = {

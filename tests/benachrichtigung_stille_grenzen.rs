@@ -233,6 +233,121 @@ async fn dienst_zu_lang_nicht_an_aufgeloesten_einheiten() {
     assert!(w.zeilen("dienst_zu_lang").await.is_empty());
 }
 
+/// Aufbau für den Sprung von „Dienst zu lang“ (LLH-2429): die Einheit ist seit 06:00 im Einsatz,
+/// der Takt um 18:01 meldet sie. Liefert den Pfad des Eingangs.
+async fn dienst_zu_lang_pfad(w: &Welt, einheit: i64) -> Value {
+    use lifeline_hub::zeitachse::einstufung::zu_lange_melden;
+    w.zeitachse(einheit, "eintreffen", "2026-12-03 06:00:00")
+        .await;
+    assert_eq!(
+        zu_lange_melden(&w.pool, &w.live, t("2026-12-03 18:01:00")).await,
+        1
+    );
+    w.eintrag("dienst_zu_lang").await["pfad"].clone()
+}
+
+impl Welt {
+    /// Eine laufende Schicht an der Einheit; liefert ihre Kennung.
+    async fn laufende_schicht(&self, einheit: i64) -> i64 {
+        sqlx::query_scalar(
+            "INSERT INTO einsatz_abloesung (einsatz_id, einheit_id, beginn_at, rhythmus_minuten, \
+             rhythmus_quelle, faellig_at, angelegt_von_id) \
+             VALUES (?, ?, '2026-12-03 06:00:00', 720, 'einheit', '2026-12-03 18:00:00', ?) \
+             RETURNING id",
+        )
+        .bind(self.einsatz)
+        .bind(einheit)
+        .bind(self.admin_id)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
+    /// Blendet ein Modul im Einsatz aus (wie `benachrichtigung_rueckmeldung.rs`).
+    async fn modul_ausblenden(&self, modul: &str) {
+        sqlx::query(
+            "INSERT INTO einsatz_modul_override (einsatz_id, modul_key, sichtbar) VALUES (?, ?, 0)",
+        )
+        .bind(self.einsatz)
+        .bind(modul)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+}
+
+/// Ein Hinweis trägt seinen Ausweg (LLH-2429): „Dienst zu lang“ springt zur laufenden Schicht der
+/// Einheit, wo „Ablösung planen“ und „Schicht ändern“ stehen.
+#[tokio::test]
+async fn dienst_zu_lang_springt_zur_laufenden_schicht() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    let schicht = w.laufende_schicht(zug).await;
+    assert_eq!(
+        dienst_zu_lang_pfad(&w, zug).await,
+        format!("/einsaetze/{}/abloesung?schicht={schicht}", w.einsatz)
+    );
+}
+
+/// Die Schicht einer Untereinheit trägt ihr Verband (Knoten-Modell): der Sprung nimmt dessen
+/// Schicht.
+#[tokio::test]
+async fn dienst_zu_lang_einer_untereinheit_springt_zur_schicht_des_verbands() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    let trupp = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Trupp").await;
+    sqlx::query("UPDATE einsatz_einheit SET ueber_einheit_id = ? WHERE id = ?")
+        .bind(zug)
+        .bind(trupp)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let schicht = w.laufende_schicht(zug).await;
+    assert_eq!(
+        dienst_zu_lang_pfad(&w, trupp).await,
+        format!("/einsaetze/{}/abloesung?schicht={schicht}", w.einsatz)
+    );
+}
+
+/// Ohne laufende Schicht öffnet der Sprung den Seitenblick der Einheit in der Kräfteübersicht.
+#[tokio::test]
+async fn dienst_zu_lang_ohne_schicht_oeffnet_den_seitenblick() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    assert_eq!(
+        dienst_zu_lang_pfad(&w, zug).await,
+        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+    );
+}
+
+/// Ein Sprung auf eine gesperrte Seite wäre keiner: ist die Ablösung ausgeblendet, bleibt der
+/// Seitenblick.
+#[tokio::test]
+async fn dienst_zu_lang_bei_ausgeblendeter_abloesung_oeffnet_den_seitenblick() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    w.laufende_schicht(zug).await;
+    w.modul_ausblenden("abloesung").await;
+    assert_eq!(
+        dienst_zu_lang_pfad(&w, zug).await,
+        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+    );
+}
+
+/// Sind Ablösung und Kräfteübersicht ausgeblendet, bleibt als letzte Stufe die Einheit.
+#[tokio::test]
+async fn dienst_zu_lang_ohne_abloesung_und_kraefteuebersicht_springt_zur_einheit() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    w.laufende_schicht(zug).await;
+    w.modul_ausblenden("abloesung").await;
+    w.modul_ausblenden("kraefteuebersicht").await;
+    assert_eq!(
+        dienst_zu_lang_pfad(&w, zug).await,
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
+    );
+}
+
 // ── 3a: Nachforderung überfällig ────────────────────────────────────────────────────────────────
 
 /// Spec „Nachforderung überfällig“: zugesagt mit erwarteter Eintreffzeit; nach ihr ein Eingang an
@@ -292,9 +407,15 @@ async fn nachforderung_ueberfaellig_je_erwarteter_zeit() {
         w.zeilen("nachforderung_ueberfaellig").await,
         vec![(w.admin_id, "hinweis".into(), "nachforderung".into(), nf)]
     );
+    let eintrag = w.eintrag("nachforderung_ueberfaellig").await;
+    assert_eq!(eintrag["titel"], "Nachforderung überfällig");
+    // Ein Hinweis trägt seinen Ausweg (LLH-2429): der Sprung hebt die Karte hervor.
     assert_eq!(
-        w.eintrag("nachforderung_ueberfaellig").await["titel"],
-        "Nachforderung überfällig"
+        eintrag["pfad"],
+        format!(
+            "/einsaetze/{}/nachforderungen?nachforderung={nf}",
+            w.einsatz
+        )
     );
 
     setze("unterwegs", "2026-12-03 12:00:00").await;
@@ -455,7 +576,10 @@ async fn kopplung_laeuft_ab_einmal_je_ablaufzeit() {
     assert_eq!(eintrag["detail"], "Tablet 1");
     assert_eq!(
         eintrag["pfad"],
-        format!("/einsaetze/{}/einstellungen/geraete", w.einsatz)
+        format!(
+            "/einsaetze/{}/einstellungen/geraete?kopplung={kopplung}",
+            w.einsatz
+        )
     );
 
     // Verlängert: die neue Ablaufzeit meldet wieder.

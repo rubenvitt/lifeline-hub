@@ -490,6 +490,13 @@ interface Aufklappbereich<T> {
   /** Zugänglicher Name MIT Zeilenkennung („Verlauf zu Bezirk Uferstraße“). */
   zugaenglicherName: (zeile: T) => string;
   inhalt: (zeile: T) => ReactNode;
+  /**
+   * Auftrag von außen (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): der
+   * Bereich dieser Zeile klappt auf, etwa weil ein Hinweis in der Zeile oder ein Deeplink dorthin
+   * führt. Jeder Auftrag ist ein NEUES Objekt: derselbe Schlüssel öffnet erneut, auch wenn die
+   * Person inzwischen zugeklappt hat. Zuklappen bleibt allein dem Auslöser.
+   */
+  oeffnen?: { schluessel: Key } | null;
 }
 
 /** Rekursive Sicht. EIN Prop, damit Feldname und Aufklappzustand nicht getrennt setzbar sind. */
@@ -1499,6 +1506,12 @@ export default function Datensicht<T extends object, const K extends string>(
       setAufgeklappt((jetzt) => (jetzt.includes(k) ? jetzt.filter((x) => x !== k) : [...jetzt, k])),
     [],
   );
+  const aufklappAuftrag = aufklappen?.oeffnen ?? null;
+  useEffect(() => {
+    if (aufklappAuftrag == null) return;
+    const k = aufklappAuftrag.schluessel;
+    setAufgeklappt((jetzt) => (jetzt.includes(k) ? jetzt : [...jetzt, k]));
+  }, [aufklappAuftrag]);
   // IDs für `aria-controls`/`aria-labelledby` im Kartenzweig. Die Zeilenkennung hängt kodiert
   // dahinter; ein Schlüssel mit Leerzeichen (Funkrufname) zerbräche sonst die IDREF-Liste.
   const idPraefix = useId();

@@ -127,7 +127,7 @@ for (const dichte of DICHTEN) {
 test.describe('Einsatzabschnitt auf der Karte zeigen', () => {
   test.use({ viewport: FUEKW });
 
-  test('„Auf Karte zeigen ›“ öffnet die Lagekarte im Fokus, der Parameter wird geräumt', async ({
+  test('„Auf Karte zeigen“ öffnet die Lagekarte im Fokus, der Parameter wird geräumt', async ({
     page,
   }) => {
     test.setTimeout(120_000);

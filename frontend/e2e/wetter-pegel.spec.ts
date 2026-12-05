@@ -5,9 +5,10 @@ import { weitereOeffnen } from './nebenweg-kern';
 
 /**
  * Browser-Nachweise für „Wetter & Pegel": „Stand unbekannt" ist wirklich SICHTBAR und die
- * Pegelwerte bleiben daneben stehen, kein Querlauf auf 1366/1024/390 px (Gate 1), Trefflächen
- * über die Dichte-Staffel (Gate 3) und Kontrast der Warnstufen-Chips in beiden Modi
- * (Tag ≥ 7 : 1, Nacht ≥ 5 : 1).
+ * Pegelwerte bleiben daneben stehen, kein Querlauf auf 1366/1024/390 px (Gate 1; die
+ * Vorhersagetabelle passt dort und bei 820 px auch ohne eigenes Rollen, LLH-2421),
+ * Trefflächen über die Dichte-Staffel (Gate 3) und Kontrast der Warnstufen-Chips und der Marken
+ * der Vorhersage in beiden Modi (Tag ≥ 7 : 1, Nacht ≥ 5 : 1).
  *
  * HERMETISCH: Pegel, Verlauf und Wetter kommen per `page.route` aus Literalen in der Wire-Form
  * von `api/types.generated.ts` — sonst ginge das Backend an PEGELONLINE und Bright Sky.
@@ -108,15 +109,18 @@ const wetter = (warnAlterMin = 2) => ({
     daten: {
       station: 'BREMEN',
       entfernung_m: 4200,
-      stunden: Array.from({ length: 25 }, (_, i) => ({
+      // 28 Einträge wie das Backend (27 h). Jede Stunde erreicht drei Warnkriterien mit langem
+      // Wort (Extrem heftiger Starkregen, Orkanartige Böen, Strenger Frost): der schwierigste
+      // Fall für die Markenzeile bei 390 px.
+      stunden: Array.from({ length: 28 }, (_, i) => ({
         zeitpunkt: new Date(
           Math.floor(Date.now() / 3_600_000) * 3_600_000 + i * 3_600_000,
         ).toISOString(),
         temperatur_c: -12.4,
-        niederschlag_mm: 12.6,
+        niederschlag_mm: 42.6,
         niederschlag_wahrscheinlichkeit: 100,
-        wind_kmh: 118,
-        boeen_kmh: 142,
+        wind_kmh: 96,
+        boeen_kmh: 118,
         windrichtung_grad: 292,
       })),
     },
@@ -212,7 +216,7 @@ test('Quellausfall: „Stand unbekannt" sichtbar, ohne Liste — die Pegelwerte 
     await expect(u).toContainText('Stand unbekannt');
   }
   await expect(page.locator('[data-lfh="wetter-warnung"]')).toHaveCount(0);
-  await expect(page.locator('[data-lfh="wetter-stunde"]')).toHaveCount(0);
+  await expect(page.locator('[data-lfh="wetter-block"]')).toHaveCount(0);
   // Der Pegel daneben ist unberührt: Wert und Verlauf stehen.
   const leit = page.locator('[data-lfh="pegel-zeile"]').first();
   await expect(leit).toContainText('6,84');
@@ -237,13 +241,32 @@ test('Gate 1: kein waagerechter Querlauf auf 1366, 1024 und 390 px — auch aufg
   const einsatzId = await einsatzAnlegen(page, `E2E Wetter Gate1 ${Date.now()}`);
   await stelle(page, einsatzId, wetter());
   const messwerte: string[] = [];
-  for (const { breite, hoehe } of BREITEN) {
+  // 820 px (Tablet hochkant) gehört nicht zu den Breiten von Gate 1, ist aber die Breite, bei der
+  // die Spalte „Warnkriterium“ nicht mehr passt (LLH-2421).
+  for (const { breite, hoehe } of [...BREITEN, { breite: 820, hoehe: 1180 }]) {
     await page.setViewportSize({ width: breite, height: hoehe });
     await oeffne(page, einsatzId);
-    await expect(page.locator('[data-lfh="wetter-stunde"]')).toHaveCount(8);
+    await expect(page.locator('[data-lfh="wetter-block"]')).toHaveCount(8);
     await expect(page.locator('[data-lfh="wetter-aktuell"]')).toContainText('Mittenwald');
+    // Die Vorhersagetabelle passt an jeder Breite in ihren Rahmen, auch mit drei langen Marken
+    // je Block. Reicht der Rahmen nicht für die Spalte „Warnkriterium“ (Handy, Tablet
+    // hochkant), stehen die Marken in der Folgezeile.
+    const rahmen = page.locator('[data-lfh="wetter-vorhersage-rahmen"]');
+    const innen = await rahmen.evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(innen, `Vorhersagetabelle rollt bei ${breite}px`).toBeLessThanOrEqual(1);
+    await expect(page.locator('[data-lfh="wetter-block-marken"]')).toHaveCount(
+      breite < 1024 ? 8 : 0,
+    );
     // Aufgeklappt ist der längste Zustand der Seite.
-    await page.getByRole('button', { name: 'Beschreibung und Handlungsempfehlung' }).click();
+    // Jede Warnung mit Überschrift oder Text hat ihren Umschalter (LLH-2421): alle auf. Offen
+    // heißt der Knopf „Beschreibung ausblenden …“, deshalb je Warnung beim Namen.
+    for (const ereignis of ['Sturmböen', 'Orkanartige Böen']) {
+      await page
+        .getByRole('button', { name: `Beschreibung und Handlungsempfehlung zu ${ereignis}` })
+        .click();
+    }
+    await expect(page.getByRole('button', { name: /^Beschreibung ausblenden zu / })).toHaveCount(2);
+    await expect(page.getByText('Amtliche UNWETTERWARNUNG', { exact: false })).toBeVisible();
     const ueber = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -283,7 +306,9 @@ test('Gate 3: Nebenweg „Pegel festlegen“ und Beschreibungs-Umschalter folgen
     );
     if (dichte !== 'kompakt') await page.keyboard.press('Escape');
     const umschalter = await haeltStufe(
-      page.getByRole('button', { name: 'Beschreibung und Handlungsempfehlung' }),
+      page.getByRole('button', {
+        name: 'Beschreibung und Handlungsempfehlung zu Orkanartige Böen',
+      }),
       soll,
       `Umschalter ${dichte}`,
     );
@@ -307,6 +332,15 @@ for (const modus of ['light', 'dark'] as const) {
         .locator(`[data-lfh="wetter-warnung"][data-stufe="${stufe}"] [data-lfh="status"]`)
         .last();
       await pruefe(chip, boden, `${modus} ${stufe}`);
+    }
+    // LLH-2421: die Marken der Vorhersage, beide Töne.
+    const block = page.locator('[data-lfh="wetter-block"]').first();
+    for (const wort of ['Orkanartige Böen', 'Strenger Frost']) {
+      await pruefe(
+        block.locator('[data-lfh="status"]', { hasText: wort }),
+        boden,
+        `${modus} Marke ${wort}`,
+      );
     }
     // LFH-864: Herkunft eines ergänzten Werts und das Wort der Wetterlage.
     const aktuell = page.locator('[data-lfh="wetter-aktuell"]');

@@ -11,6 +11,16 @@ vi.mock('../auth/AuthContext', () => ({
 
 import { useAuth } from '../auth/AuthContext';
 import { adminFixture, authWertFixture, benutzerFixture } from '../test/fixtures';
+import { einsatzKeys } from '../api/queryKeys';
+import type { ModulFreigaben } from '../api/types';
+import { QueryClient } from '@tanstack/react-query';
+
+/** Die Freigaben liegen im Cache des Einsatzrahmens; das Band fragt sie nicht selbst ab. */
+function mitFreigaben(freigaben: ModulFreigaben): QueryClient {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(einsatzKeys.modulFreigaben(7), freigaben);
+  return queryClient;
+}
 
 const NORD: IosPushHubSperre = { hub_name: 'Hub Nord', since: '2026-11-23 08:15:00' };
 
@@ -33,11 +43,30 @@ describe('IosPushHubBand (LLH-2074)', () => {
     vi.mocked(useAuth).mockReturnValue(authWertFixture(benutzerFixture()));
   });
 
-  it('die Einsatzleitung sieht die Sperre mit Folge und Handgriff', () => {
+  it('die Einsatzleitung sieht die Sperre mit ihrer Folge', () => {
     renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />);
     expect(screen.getByText(TITEL)).toBeInTheDocument();
     expect(screen.getByText(/Alarme erreichen iPhones von Hub-Konten nicht/)).toBeInTheDocument();
-    expect(screen.getByText(/Wichtiges auf anderem Weg absichern/)).toBeInTheDocument();
+  });
+
+  // LLH-2433 („Ein Hinweis trägt seinen Ausweg“): der andere Weg ist ein Sprung, kein Satz.
+  it('führt mit einem Klick in den Kommunikationsplan', () => {
+    renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />);
+    expect(screen.getByRole('link', { name: /Kommunikationsplan/ })).toHaveAttribute(
+      'href',
+      '/einsaetze/7/fernmeldewesen/kommunikationsplan',
+    );
+    expect(screen.queryByText(/Wichtiges auf anderem Weg absichern/)).toBeNull();
+  });
+
+  it('ohne Zugriff auf das Fernmeldewesen steht der Sprung gesperrt mit Grund da', () => {
+    renderMitProviders(<IosPushHubBand einsatz={einsatz('einsatzleitung', [NORD])} />, {
+      client: mitFreigaben({ fernmeldewesen: { sichtbar: true, zugriff: false } }),
+    });
+    expect(screen.queryByRole('link', { name: /Kommunikationsplan/ })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Kommunikationsplan (Keine Berechtigung)' }),
+    ).toBeDisabled();
   });
 
   it('der Admin der Einsatz-Org sieht sie auch ohne Rolle im Einsatz', () => {

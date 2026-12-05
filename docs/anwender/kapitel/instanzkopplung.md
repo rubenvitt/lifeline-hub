@@ -364,7 +364,8 @@ eingelöst hat. Keine gibt still ab:
 - Eine Notübernahme braucht immer einen Beweis, die Unterschrift eines Admins oder den Code der
   anderen Installation. Die übernehmende Installation führt sofort. Die andere schreibt weiter,
   bis ihre Einsatzleitung „Übernahme bestätigen“ oder „Widersprechen“ wählt. Ohne gültigen Beweis
-  führt sie weiter und meldet „Ungültige Übernahme der Führung“.
+  führt sie weiter und meldet „Ungültige Übernahme der Führung“; „Öffnen“ führt zum Paneel
+  „Führung“ auf „Einsatzdaten“.
 - Widerspricht sie, gibt die übernehmende Installation die Führung zurück und meldet ihrer
   Einsatzleitung ebenfalls „Ungültige Übernahme der Führung“; an der Kopplung steht „… hat der
   Notübernahme widersprochen“.
@@ -543,8 +544,10 @@ Einsatzleitung und den Admins der Organisation das gelbe Band „iOS-Push über 
 nicht zugestellt“. An der Kopplung steht „iOS-Push an Hub-Konten kommt nicht an: das Push-Relais
 sperrt den Hub (seit …)“. Die Zeit nennt, wann das Relais den Hub zuletzt abgewiesen hat. Web
 Push und die offene App bleiben. Der Einsatzleitwagen springt nicht selbst ein; wichtige
-Meldungen sichert die Einsatzleitung auf anderem Weg ab, etwa über Funk oder Telefon. Den
-Betreiber des Hubs informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub merkt das
+Meldungen sichert die Einsatzleitung auf anderem Weg ab, etwa über Funk oder Telefon. Dafür führt
+„Kommunikationsplan“ am Band in den Kommunikationsplan des Einsatzes; ohne Zugriff auf das
+Fernmeldewesen steht dort „Kommunikationsplan (Keine Berechtigung)“. Den Betreiber des Hubs
+informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub merkt das
 erst, wenn er wieder etwas sendet, frühestens einen Tag nach der letzten Abweisung. Danach
 verschwinden Band und Hinweis mit der nächsten Meldung des Einsatzleitwagens, auch in schon
 offenen Seiten.

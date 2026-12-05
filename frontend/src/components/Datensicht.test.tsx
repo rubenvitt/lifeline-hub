@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
@@ -1253,6 +1254,46 @@ describe('Datensicht · Aufklappbereich (LFH-676)', () => {
       // Die Karte hängt den Inhalt ab, antds Tabelle blendet die Aufklappzeile nur aus.
       const zu = screen.queryByText('Reihe von Florian 1');
       if (zu) expect(zu).not.toBeVisible();
+    },
+  );
+
+  it.each(['karte', 'tabelle'] as const)(
+    '%s: ein Auftrag von außen klappt genau seine Zeile auf, ein neuer Auftrag wieder (LLH-2431)',
+    async (form) => {
+      const basis = aufklappenMit((f) => `Reihe von ${f.funkrufname}`);
+      function Fall() {
+        const [auftrag, setAuftrag] = useState<{ schluessel: number } | null>(null);
+        return (
+          <>
+            <button type="button" onClick={() => setAuftrag({ schluessel: 1 })}>
+              Auftrag
+            </button>
+            <Datensicht<Fahrzeug, FahrzeugKey>
+              bezeichnung="Fahrzeuge im Einsatz"
+              spalten={spalten}
+              daten={DREI}
+              zeilenSchluessel="id"
+              karte={karte}
+              form={form}
+              aufklappen={{ ...basis, oeffnen: auftrag }}
+            />
+          </>
+        );
+      }
+      renderMitProviders(<Fall />);
+      const knopf = () => screen.getByRole('button', { name: 'Verlauf zu Florian 1' });
+      expect(knopf()).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Auftrag' }));
+      expect(knopf()).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Reihe von Florian 1')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(1);
+
+      // Von Hand zugeklappt bleibt zu, solange derselbe Auftrag steht; ein neuer öffnet wieder.
+      await userEvent.click(knopf());
+      expect(knopf()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(screen.getByRole('button', { name: 'Auftrag' }));
+      expect(knopf()).toHaveAttribute('aria-expanded', 'true');
     },
   );
 
