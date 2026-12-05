@@ -17,12 +17,15 @@ import {
  *   gliederung.png         frontend/src/pages/EinsatzabschnittePage.tsx,
  *                          frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx,
  *                          frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx (Griffe)
+ *   einheit-hinzufuegen.png frontend/src/pages/einsatzabschnitte/AbschnittEinheiten.tsx
+ *                          (Auswahl „Einheit hinzufügen …“, geöffnet)
  *   verschieben-unter.png  frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx
  *   abschnitt-anlegen.png  frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx
  *   organigramm.png        frontend/src/pages/einsatzabschnitte/Organigramm.tsx
  *
  * Daten: Abschnitte, Unterabschnitt und Einheiten stammen aus den Demo-Daten; der neue Abschnitt
- * wird nur ausgefüllt, nicht angelegt, der Dialog „Verschieben unter …“ nur geöffnet.
+ * wird nur ausgefüllt, nicht angelegt, der Dialog „Verschieben unter …“ und die Auswahl „Einheit
+ * hinzufügen …“ nur geöffnet. Die Auswahl öffnet im Body, darum zeigt ihr Bild die Seite.
  */
 
 const KAPITEL = 'einsatzabschnitte';
@@ -44,6 +47,22 @@ test.describe(KAPITEL, () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await expect(gliederung.getByText('Live', { exact: true })).toBeVisible();
     await fotografiere(page, KAPITEL, 'gliederung');
+  });
+
+  test('Auswahl „Einheit hinzufügen …“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einsatzabschnitte`);
+    const gliederung = page.getByRole('region', { name: 'Gliederung' });
+    await gliederung.getByText('Sanitätsdienst').first().click();
+    const detail = page.getByRole('region', { name: 'Abschnitt: Sanitätsdienst' });
+    const auswahl = detail.getByRole('combobox', { name: 'Einheit hinzufügen …' });
+    await auswahl.click();
+    const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+    await expect(liste.locator('.ant-select-item-option').first()).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'einheit-hinzufuegen');
   });
 
   test('Dialog „Verschieben unter …“', async ({ page }) => {
