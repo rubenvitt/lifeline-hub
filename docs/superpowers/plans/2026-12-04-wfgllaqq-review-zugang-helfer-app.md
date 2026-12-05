@@ -39,7 +39,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Bestätigung 2 s nach dem Einlösen, Beispielauftrag 30 s danach.
 - Bezeichner: Fachbegriffe deutsch, Technik englisch; neues Wire-Feld `review_access`
   (`AGENTS.md`, „Bezeichner-Sprache“). Zeiten UTC `%Y-%m-%d %H:%M:%S` (ADR-0012).
-- Migration nur anhängen: `migrations/0424_helfer_review_zugang.sql` (`migrations/AGENTS.md`).
+- Migration nur anhängen: `migrations/0426_helfer_review_zugang.sql` (`migrations/AGENTS.md`).
 - Jede Aufgabe test-first (`superpowers:test-driven-development`), Commit je Aufgabe, deutsch, mit
   der Zeile `Zunder: https://zunder.rubeen.dev/#/aufgabe/wfgllaqqehhq98bm86sni1ov`.
 - Vor dem PR: `./scripts/check-all.sh --geaendert --ohne-e2e`, ohne `| tail`.
@@ -66,7 +66,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 
 | Datei | Verantwortung |
 | --- | --- |
-| `migrations/0424_helfer_review_zugang.sql` (neu) | Spalte `review_zugang` |
+| `migrations/0426_helfer_review_zugang.sql` (neu) | Spalte `review_zugang` |
 | `src/helfer/review_zugang.rs` (neu) | Schalter, `sichern`, Vorbestätigung, Beispielauftrag, SQL-Baustein „Review-Einsatz“ |
 | `src/helfer/mod.rs` | `pub mod review_zugang;` |
 | `src/config.rs`, `src/main.rs`, `src/app.rs` | Schalter lesen, prüfen, in den `AppState`, Start und Takt |
@@ -85,7 +85,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 ### Task 1: Marke, Schalter und Weg in den `AppState`
 
 **Files:**
-- Create: `migrations/0424_helfer_review_zugang.sql`, `src/helfer/review_zugang.rs`
+- Create: `migrations/0426_helfer_review_zugang.sql`, `src/helfer/review_zugang.rs`
 - Modify: `src/helfer/mod.rs`, `src/config.rs`, `src/app.rs` (Feld `review_zugang` in `AppState`,
   Test-State bei Zeile ~3685), `src/karte/auto_aktualisierung.rs:724`, `src/routes/karte.rs`
   (Test-State), `src/main.rs` (State bauen, Warnzeile), `tests/common/mod.rs` (`test_state`)

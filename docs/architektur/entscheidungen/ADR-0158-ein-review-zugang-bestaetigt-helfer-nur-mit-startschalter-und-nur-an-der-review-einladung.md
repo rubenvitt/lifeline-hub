@@ -15,7 +15,7 @@ gilt_fuer:
   - src/main.rs
   - src/instanz/spiegel/**
   - src/instanz/fuehrung/repo.rs
-  - migrations/0424_helfer_review_zugang.sql
+  - migrations/0426_helfer_review_zugang.sql
   - scripts/ios/appstore-vorbereiten.mjs
   - ios/Helfer/Store/**
 herleitung:
