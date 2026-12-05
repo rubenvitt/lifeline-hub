@@ -15,7 +15,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{DateTime, SubsecRound, Utc};
 use matrix_sdk::attachment::{AttachmentConfig, AttachmentInfo, BaseImageInfo};
 use matrix_sdk::config::SyncSettings;
 use matrix_sdk::ruma::api::client::filter::{
@@ -369,76 +369,91 @@ fn fehlschlag(fehler: Zustellfehler, grund: &str, teile: Vec<(i64, String)>) -> 
     }
 }
 
+/// Ab wann der Homeserver nach `M_LIMIT_EXCEEDED` wieder annimmt, auf die volle Sekunde
+/// aufgerundet: gespeichert wird sekundengenau, abgeschnitten läge der nächste Versuch bis zu einer
+/// Sekunde vor dem Ende der Sperre.
+fn frei_ab(warte: Duration) -> Option<DateTime<Utc>> {
+    let frei = Utc::now().checked_add_signed(chrono::Duration::from_std(warte).ok()?)?;
+    frei.checked_add_signed(chrono::Duration::milliseconds(999))
+        .map(|t| t.trunc_subsecs(0))
+}
+
 /// Ordnet einen Fehler des Homeservers oder des SDK zu (Spec Abschnitt 6, „Fehlerzuordnung
 /// Matrix“), mit festem Grund für das ETB (samt Matrix-Code, nie Text des Servers). Nichts ist
 /// `ungewiss`: dieselbe Transaktions-ID macht eine Wiederholung unschädlich.
 fn matrix_fehlschlag(f: MatrixFehler, teile: Vec<(i64, String)>) -> Fehlschlag {
     let voruebergehend = |nicht_vor| Zustellfehler::Voruebergehend { nicht_vor };
     let anbindung = |pruefung_vorziehen| Zustellfehler::Anbindung { pruefung_vorziehen };
-    let (fehler, grund) =
-        match f {
-            MatrixFehler::Netz => (voruebergehend(None), "Homeserver nicht erreichbar"),
-            MatrixFehler::Zeit => (voruebergehend(None), "Homeserver antwortet nicht"),
-            MatrixFehler::Dns => (voruebergehend(None), "Homeserver nicht gefunden"),
-            MatrixFehler::Speicher => (
-                voruebergehend(None),
-                "Matrix-Speicher vorübergehend nicht nutzbar",
-            ),
-            MatrixFehler::RateLimit(warte) => (
-                voruebergehend(warte.and_then(|w| {
-                    Utc::now().checked_add_signed(chrono::Duration::from_std(w).ok()?)
-                })),
-                "Homeserver bremst (M_LIMIT_EXCEEDED)",
-            ),
-            MatrixFehler::Token => (anbindung(true), "Access-Token abgelehnt (M_UNKNOWN_TOKEN)"),
-            MatrixFehler::SchluesselPassenNicht => (
-                anbindung(true),
-                "Schlüsselspeicher passt nicht zum Gerät des Tokens",
-            ),
-            MatrixFehler::SchluesselabgleichVerweigert => (
-                anbindung(true),
-                "Homeserver verweigert den Schlüsselabgleich",
-            ),
-            MatrixFehler::ZielIntern => (anbindung(false), "Adresse des Homeservers nicht erlaubt"),
-            MatrixFehler::Verboten => (
-                Zustellfehler::KeinZutritt,
-                "kein Zutritt zum Raum (M_FORBIDDEN)",
-            ),
-            MatrixFehler::NichtGefunden => (
-                Zustellfehler::KeinZutritt,
-                "kein Zutritt zum Raum, Raum unbekannt (M_NOT_FOUND)",
-            ),
-            MatrixFehler::SendenVerweigert(status) => (
-                Zustellfehler::Abgelehnt,
-                if status == 404 {
-                    "Senden oder Schlüsselverteilung vom Homeserver verweigert (M_NOT_FOUND)"
-                } else {
-                    "Senden oder Schlüsselverteilung vom Homeserver verweigert (M_FORBIDDEN)"
-                },
-            ),
-            MatrixFehler::ZuGross => (
-                Zustellfehler::ZuGross,
-                "Anlage zu groß für den Homeserver (M_TOO_LARGE)",
-            ),
-            MatrixFehler::Verschluesselung => (
-                Zustellfehler::Verschluesselung,
-                "Verschlüsseln nicht möglich",
-            ),
-            MatrixFehler::KeineUploadGrenze => (
-                Zustellfehler::Abgelehnt,
-                "Homeserver nennt keine Grenze für Anlagen",
-            ),
-            MatrixFehler::Antwort => (
-                Zustellfehler::Abgelehnt,
-                "vom Homeserver abgelehnt (Antwort nicht verwertbar)",
-            ),
-        };
+    let (fehler, grund) = match f {
+        MatrixFehler::Netz => (voruebergehend(None), "Homeserver nicht erreichbar"),
+        MatrixFehler::Zeit => (voruebergehend(None), "Homeserver antwortet nicht"),
+        MatrixFehler::Dns => (voruebergehend(None), "Homeserver nicht gefunden"),
+        MatrixFehler::Speicher => (
+            voruebergehend(None),
+            "Matrix-Speicher vorübergehend nicht nutzbar",
+        ),
+        MatrixFehler::RateLimit(warte) => (
+            voruebergehend(warte.and_then(frei_ab)),
+            "Homeserver bremst (M_LIMIT_EXCEEDED)",
+        ),
+        MatrixFehler::Token => (anbindung(true), "Access-Token abgelehnt (M_UNKNOWN_TOKEN)"),
+        MatrixFehler::SchluesselPassenNicht => (
+            anbindung(true),
+            "Schlüsselspeicher passt nicht zum Gerät des Tokens",
+        ),
+        MatrixFehler::SchluesselabgleichVerweigert => (
+            anbindung(true),
+            "Homeserver verweigert den Schlüsselabgleich",
+        ),
+        MatrixFehler::ZielIntern => (anbindung(false), "Adresse des Homeservers nicht erlaubt"),
+        MatrixFehler::Verboten => (
+            Zustellfehler::KeinZutritt,
+            "kein Zutritt zum Raum (M_FORBIDDEN)",
+        ),
+        MatrixFehler::NichtGefunden => (
+            Zustellfehler::KeinZutritt,
+            "kein Zutritt zum Raum, Raum unbekannt (M_NOT_FOUND)",
+        ),
+        MatrixFehler::SendenVerweigert(status) => (
+            Zustellfehler::Abgelehnt,
+            if status == 404 {
+                "Senden oder Schlüsselverteilung vom Homeserver verweigert (M_NOT_FOUND)"
+            } else {
+                "Senden oder Schlüsselverteilung vom Homeserver verweigert (M_FORBIDDEN)"
+            },
+        ),
+        MatrixFehler::ZuGross => (
+            Zustellfehler::ZuGross,
+            "Anlage zu groß für den Homeserver (M_TOO_LARGE)",
+        ),
+        MatrixFehler::Verschluesselung => (
+            Zustellfehler::Verschluesselung,
+            "Verschlüsseln nicht möglich",
+        ),
+        MatrixFehler::KeineUploadGrenze => (
+            Zustellfehler::Abgelehnt,
+            "Homeserver nennt keine Grenze für Anlagen",
+        ),
+        MatrixFehler::Antwort => (
+            Zustellfehler::Abgelehnt,
+            "vom Homeserver abgelehnt (Antwort nicht verwertbar)",
+        ),
+    };
     fehlschlag(fehler, grund, teile)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sperre_des_servers_endet_auf_einer_vollen_sekunde_nicht_davor() {
+        let vorher = Utc::now() + chrono::Duration::seconds(600);
+        let frei = frei_ab(Duration::from_secs(600)).expect("Zeitpunkt");
+        assert_eq!(frei.timestamp_subsec_nanos(), 0, "{frei}");
+        assert!(frei >= vorher, "{frei} vor {vorher}");
+        assert!(frei < vorher + chrono::Duration::seconds(2), "{frei}");
+    }
 
     #[test]
     fn text_ist_betreff_fett_und_inhalt_mit_zeilen() {

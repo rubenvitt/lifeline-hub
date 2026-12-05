@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../api/queryKeys';
 import { PERSON_ZUSTAND_MAX, VERLAUFSNOTIZ_MAX } from '../api/eingabegrenzen';
 import type { Massnahme, PersonDetail, Verletzung } from '../api/types';
-import { benutzerFixture, freigabenFixture } from '../test/fixtures';
+import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { EinsatzPfadeProvider, GERAET_BETREUUNG_PFADE } from '../routing/EinsatzPfade';
 import { meHandler, server } from '../test/server';
 import { setzeViewportBreite } from '../test/viewport';
@@ -27,6 +27,9 @@ import { PAT_OHNE_NETZ } from './PatKennzeichen';
 import { EINHEIT_OHNE_NETZ } from './VersorgtVon';
 import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import { cssForm } from '../test/cssForm';
+import dayjs, { type Dayjs } from 'dayjs';
+import { MONATE_DTG } from '../anzeige/zeitDarstellung';
+import { alsBackendZeit } from '../anzeige/zeitEingabe';
 
 /**
  * Der Patientenkopf (LLH-1094, Spec `personen-detail`): die Patientenfragen auf einen Blick, Sichten,
@@ -120,6 +123,8 @@ let gesendet: { pfad: string; body: unknown }[];
 beforeEach(() => {
   gesendet = [];
   server.use(
+    // Das Maßnahmen-Paneel liest den Einsatzbeginn (LLH-2423); hier liegt er weit zurück.
+    http.get('/api/incidents/1', () => HttpResponse.json(einsatzFixture())),
     http.get('/api/incidents/1/persons/transport-means', () =>
       HttpResponse.json({ im_einsatz: [], bisher: [], stamm: [] }),
     ),
@@ -1516,7 +1521,9 @@ describe('Patientenkopf — Review PAT-Kern', () => {
     await waitFor(() =>
       expect(client.getQueryState(einsatzKeys.modulFreigaben(1))?.status).toBe('success'),
     );
-    // Das Gerät hat ein Netz (`navigator.onLine`), aber der Server antwortet nicht.
+    // Das Gerät hat ein Netz (`navigator.onLine`), aber der Server antwortet nicht: auch nicht auf
+    // die Frage nach dem Einsatzbeginn, die das Maßnahmen-Paneel beim Öffnen stellt (LLH-2423).
+    server.use(http.get('/api/incidents/1', () => HttpResponse.error()));
     act(() => meldeServerErreichbar(false));
     expect(within(kopf).queryByRole('button', { name: /PAT-Nummer/ })).toBeNull();
     expect(within(kopf).getByText(PAT_OHNE_NETZ)).toBeInTheDocument();
@@ -2046,5 +2053,162 @@ describe('Patientenkopf — eine Form für Bearbeiten (LLH-1769)', () => {
     expect(within(kopf).getByRole('button', { name: 'Verbleib erfassen' }).className).toMatch(
       /ant-btn-text/,
     );
+  });
+});
+
+describe('Patientenkopf — Maßnahme vor dem Einsatzbeginn (LLH-2423)', () => {
+  /** Einsatzbeginn vor einer Stunde, auf die Minute. */
+  const beginn = () => dayjs().startOf('minute').subtract(60, 'minute');
+  /** Volle Zeitgruppe, wie das Feld sie liest (ohne Konventionen: taktisch, Browserzone). */
+  const dtg = (d: Dayjs) => `${d.format('DDHHmm')}${MONATE_DTG[d.month()]}${d.format('YY')}`;
+
+  function einsatzMitBeginn(d: Dayjs) {
+    server.use(
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(einsatzFixture({ begonnen_at: alsBackendZeit(d) })),
+      ),
+    );
+  }
+
+  async function oeffnePaneel() {
+    const { kopf, onGeschrieben } = zeige();
+    const nutzer = userEvent.setup();
+    await nutzer.click(within(kopf).getByRole('button', { name: 'Maßnahme erfassen' }));
+    const paneel = screen.getByRole('region', { name: 'Maßnahme erfassen' });
+    await nutzer.click(within(paneel).getByRole('radio', { name: 'Blutstillung' }));
+    const feld = within(paneel).getByLabelText('Durchgeführt (optional)');
+    const trage = async (d: Dayjs | null) => {
+      await nutzer.clear(feld);
+      if (d) await nutzer.type(feld, dtg(d));
+      await nutzer.tab();
+    };
+    const hinweis = () => paneel.querySelector('[data-ungewoehnlich]');
+    return { nutzer, paneel, feld, trage, hinweis, onGeschrieben };
+  }
+
+  // Der Mausdruck auf „Erfassen“ übernimmt die Zeit erst; käme die Zeile des Hinweises dann neu
+  // dazu, rutschte der Knopf unter dem Zeiger weg. Die Geometrie belegt
+  // `e2e/personen-detail.spec.ts`, hier steht, dass die Zeile nicht am Grund hängt.
+  it('hält die Zeile des Hinweises frei, bevor es einen gibt', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { paneel, trage, hinweis } = await oeffnePaneel();
+
+    const zeile = paneel.querySelector('[data-lfh="hinweis-zeile"]');
+    expect(zeile).toBeInTheDocument();
+    expect(hinweis()).toBeNull();
+
+    await trage(b.subtract(20, 'minute'));
+    await waitFor(() => expect(hinweis()).toBeInTheDocument());
+    expect(zeile).toContainElement(hinweis() as HTMLElement);
+  });
+
+  it('fragt einmal nach und speichert beim zweiten Druck die Zeit vor dem Beginn', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { nutzer, paneel, feld, trage, hinweis, onGeschrieben } = await oeffnePaneel();
+    const zeit = b.subtract(20, 'minute');
+    await trage(zeit);
+
+    await waitFor(() =>
+      expect(hinweis()).toHaveTextContent(/^liegt 20 min vor der Alarmzeit \(.+\)$/),
+    );
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+
+    expect(
+      await within(paneel).findByRole('button', { name: 'Trotzdem erfassen' }),
+    ).toBeInTheDocument();
+    expect(gesendet).toEqual([]);
+    await waitFor(() => expect(feld).toHaveFocus());
+
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Trotzdem erfassen' }));
+
+    await waitFor(() => expect(onGeschrieben).toHaveBeenCalledTimes(1));
+    expect(gesendet).toEqual([
+      {
+        pfad: 'interventions',
+        body: {
+          art: 'blutstillung',
+          zeitpunkt_at: alsBackendZeit(zeit),
+          client_id: expect.any(String),
+        },
+      },
+    ]);
+  });
+
+  it('eine Zeit nach dem Beginn sendet ohne Rückfrage', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { nutzer, paneel, trage, hinweis } = await oeffnePaneel();
+    await trage(b.add(10, 'minute'));
+
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(hinweis()).toBeNull();
+  });
+
+  it('die Bestätigung gilt nur für diese Zeit: eine andere vor dem Beginn fragt erneut', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { nutzer, paneel, trage } = await oeffnePaneel();
+    await trage(b.subtract(20, 'minute'));
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+    await within(paneel).findByRole('button', { name: 'Trotzdem erfassen' });
+
+    await trage(b.subtract(30, 'minute'));
+
+    const knopf = await within(paneel).findByRole('button', { name: 'Erfassen' });
+    await nutzer.click(knopf);
+    await within(paneel).findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(gesendet).toEqual([]);
+  });
+
+  it('ohne Zeit sendet es sofort, auch nach einer Anfrage', async () => {
+    const b = beginn();
+    einsatzMitBeginn(b);
+    const { nutzer, paneel, trage } = await oeffnePaneel();
+    await trage(b.subtract(20, 'minute'));
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+    await within(paneel).findByRole('button', { name: 'Trotzdem erfassen' });
+
+    await trage(null);
+    await nutzer.click(await within(paneel).findByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0].body).toEqual({ art: 'blutstillung', client_id: expect.any(String) });
+  });
+
+  it('kennt das Gerät den Einsatzbeginn nicht, fragt es nicht und sendet', async () => {
+    server.use(
+      http.get('/api/incidents/1', () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })),
+    );
+    const { nutzer, paneel, trage, hinweis } = await oeffnePaneel();
+    const zeit = beginn().subtract(20, 'minute');
+    await trage(zeit);
+
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(hinweis()).toBeNull();
+    expect(gesendet[0].body).toMatchObject({ zeitpunkt_at: alsBackendZeit(zeit) });
+  });
+
+  it('lädt der Einsatz noch, fragt das Paneel nicht und sendet', async () => {
+    server.use(
+      http.get('/api/incidents/1', async () => {
+        await delay('infinite');
+        return HttpResponse.json(einsatzFixture());
+      }),
+    );
+    const { nutzer, paneel, trage, hinweis } = await oeffnePaneel();
+    const zeit = beginn().subtract(20, 'minute');
+    await trage(zeit);
+
+    await nutzer.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(hinweis()).toBeNull();
+    expect(gesendet[0].body).toMatchObject({ zeitpunkt_at: alsBackendZeit(zeit) });
   });
 });

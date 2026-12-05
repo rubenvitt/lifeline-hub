@@ -1,9 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { leseAnteil, verteile } from '../scripts/e2e-anteile.mjs';
+import { leseAnteil } from '../scripts/e2e-anteile.mjs';
 import {
   backendBinaer,
   e2eGeheimnisSchluessel,
@@ -90,14 +89,12 @@ const OHNE_WEBGL_SPECS =
 const CSP_SPECS = /\/(csp-prod-bundle)\.spec\.ts$/;
 
 /*
- * ANTEILE NACH LAUFZEIT (LFH-1117): `PW_SHARD=k/n` wählt die Spec-Dateien des Anteils k, verteilt
- * nach den Messwerten in `e2e/laufzeiten.json` (`scripts/e2e-anteile.mjs`). Playwrights eigenes
- * `--shard` schneidet nach Testzahl in Dateireihenfolge, und die langsamen Layout-Gates stehen
- * alphabetisch beieinander: e2e 2/4 brauchte 33–36 min, die übrigen 19–26. Eine Datei ohne
- * Messwert zählt mit dem Median; die Tabelle frischt der Job „e2e-Bericht" (e2e.yml) auf.
- * Die Rechnung ist deterministisch, jeder Worker-Prozess kommt auf dieselbe Menge.
+ * ANTEILE NACH LAUFZEIT (LFH-1117, je Test seit LLH-2484): `PW_SHARD=k/n` benennt hier nur den
+ * Bericht des Anteils. WELCHE Tests er fährt, wählt `scripts/check-all.sh` (Schritt 7): es lässt
+ * sich alle Tests nennen (`--list`), verteilt sie mit `scripts/e2e-anteile.mjs` nach den
+ * Messwerten in `e2e/laufzeiten.json` und startet die Suite mit `--test-list`. Playwrights eigenes
+ * `--shard` schnitte nach Testzahl und ließe jede Datei ganz.
  */
-const SPEC_DATEI = /\.spec\.ts$/;
 const anteilText = process.env.PW_SHARD;
 const anteil = anteilText ? leseAnteil(anteilText) : undefined;
 if (anteil && !vorbelegt && process.argv.some((a) => a.startsWith('--shard'))) {
@@ -109,34 +106,6 @@ const projektMuster: Record<string, RegExp | undefined> = {
   firefox: new RegExp(`${DRUCK_SPECS.source}|${OHNE_WEBGL_SPECS.source}|${CSP_SPECS.source}`),
   webkit: new RegExp(`${DRUCK_SPECS.source}|${KARTEN_DRUCK_SPECS.source}|${CSP_SPECS.source}`),
 };
-const anteilDateien: Record<string, string[]> | undefined = anteil
-  ? (() => {
-      const testDir = join(frontendVerzeichnis, 'e2e');
-      const dateien = (readdirSync(testDir, { recursive: true }) as string[])
-        .map((d) => d.split(sep).join('/'))
-        .filter((d) => SPEC_DATEI.test(d));
-      const einheiten = Object.entries(projektMuster).flatMap(([projekt, muster]) =>
-        dateien.filter((d) => !muster || muster.test(`/${d}`)).map((datei) => ({ projekt, datei })),
-      );
-      const laufzeiten = JSON.parse(readFileSync(join(testDir, 'laufzeiten.json'), 'utf8'));
-      const meine = verteile(einheiten, laufzeiten, anteil.gesamt)[anteil.nummer - 1];
-      return Object.fromEntries(
-        Object.keys(projektMuster).map((projekt) => [
-          projekt,
-          meine.filter((e) => e.projekt === projekt).map((e) => e.datei),
-        ]),
-      );
-    })()
-  : undefined;
-
-/** Ohne Anteil das Muster des Projekts, mit Anteil genau dessen Dateien (leer: keine). */
-function testMatch(projekt: string): RegExp | undefined {
-  if (!anteilDateien) return projektMuster[projekt];
-  const dateien = anteilDateien[projekt];
-  if (dateien.length === 0) return /(?!)/;
-  const flucht = (d: string) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`/(?:${dateien.map(flucht).join('|')})$`);
-}
 
 const { backendPort, frontendPort, datenbank } = lauf;
 const backendUrl = `http://127.0.0.1:${backendPort}`;
@@ -216,14 +185,14 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testMatch: testMatch('chromium'),
+      testMatch: projektMuster.chromium,
       use: {
         ...devices['Desktop Chrome'],
         ...(fallbackChromium ? { launchOptions: { executablePath: fallbackChromium } } : {}),
       },
     },
-    { name: 'firefox', testMatch: testMatch('firefox'), use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', testMatch: testMatch('webkit'), use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox', testMatch: projektMuster.firefox, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testMatch: projektMuster.webkit, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: [
     {

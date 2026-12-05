@@ -834,14 +834,17 @@ export function parseEtbDruckFilter(params: URLSearchParams): EtbFilterWerte {
 /**
  * Lagemeldungen mit Zeitraum (LLH-1322): dieselben absoluten, minutengenauen Grenzen wie
  * {@link etbPfad} (Schnellwahl `anzeige/ZeitraumWahl.tsx`), damit ein Link beim Empfänger dieselbe
- * Menge zeigt. Die übrigen Filter der Seite reisen nicht mit.
+ * Menge zeigt. Die übrigen Filter der Seite reisen nicht mit. `?meldung=<id>` ist Zeilenmarke
+ * (LLH-2429, Sprung aus „In die Lage übernommen“): die Seite hebt die Lagemeldung dieser Meldung
+ * hervor, rollt sie ins Bild und räumt den Parameter.
  */
 export function lagemeldungenPfad(
   einsatzId: number,
   /** `neu` öffnet das Formular mit der Art Lagemeldung (Schnellaktion, Leser `LagemeldungenPage`). */
-  opts: { von?: string; bis?: string; neu?: boolean } = {},
+  opts: { von?: string; bis?: string; neu?: boolean; meldung?: number } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'lagemeldungen'), {
+    meldung: opts.meldung,
     von: opts.von,
     bis: opts.bis,
     neu: opts.neu ? 1 : undefined,
@@ -1746,15 +1749,18 @@ export const EINSTELLUNGEN_SEKTIONEN: readonly { key: EinstellungenSektion; labe
  * Sektion umleitet. `neu` ist der Auftrag der Schnellaktion „Mitglied aufnehmen“ (LFH-1170): die
  * Sektion „Zugriff“ öffnet damit die Personenauswahl. `einheit` ist der Auftrag „Gerät koppeln“
  * aus dem Einheiten-Detail (LLH-1579): die Sektion „Geräte“ öffnet die Kopplung vorbelegt.
+ * `kopplung` ist der Auftrag „Verlängern“ aus „Kopplung läuft ab“ (LLH-2429): die Sektion
+ * „Geräte“ hebt die Kopplung hervor und öffnet „Verlängern“, solange sie läuft.
  */
 export function einsatzEinstellungenPfad(
   einsatzId: number,
   sektion: EinstellungenSektion = 'allgemein',
-  opts: { neu?: boolean; einheit?: number } = {},
+  opts: { neu?: boolean; einheit?: number; kopplung?: number } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'einstellungen')}/${sektion}`, {
     neu: opts.neu ? 1 : undefined,
     einheit: opts.einheit,
+    kopplung: opts.kopplung,
   });
 }
 

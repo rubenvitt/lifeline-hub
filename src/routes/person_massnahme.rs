@@ -59,12 +59,11 @@ pub async fn erfassen(
     ctx.fordere_aktiv()?;
     let art = parse_enum(MassnahmeArt::parse, &body.art, "Unbekannte Maßnahme")?;
     let person = repo::laden(&state.pool, einsatz_id, person_id).await?;
-    // Darf vor der Registrierung liegen (Tourniquet am Fundort), nicht vor dem Einsatzbeginn.
+    // Darf vor der Registrierung liegen (Tourniquet am Fundort) und vor dem Einsatzbeginn
+    // (LLH-2423: die Rückfrage stellt das Paneel); abgewiesen wird nur die Zukunft.
     let zeitpunkt_at = crate::routes::support::durchfuehrungszeitpunkt(
         body.zeitpunkt_at.as_deref(),
         chrono::Utc::now(),
-        &ctx.einsatz.begonnen_at,
-        &person.erfasst_at,
     )?;
     fordere_angetroffen(&person, "keine Maßnahme")?;
     // Zur Durchführung (D7): eine danach entlassene Kraft bestätigt weiter.

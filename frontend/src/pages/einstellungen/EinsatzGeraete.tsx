@@ -7,7 +7,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { IconKreuz, IconPlus, IconSchluessel, IconUhr } from '../../icons';
 import { Feld, Formularpaneel, MetaZeile, monoStil, useRollen } from '../../components/instrument';
 import { Liste, ListenEintrag, ListenEintragMeta } from '../../components/Liste';
-import type { WeitereAktionen } from '../../components/Datensicht';
+import { HERVORGEHOBEN, type WeitereAktionen } from '../../components/Datensicht';
+import { DeeplinkHinweis } from '../../components/DeeplinkHinweis';
 import { ZeilenMenueAusloeser } from '../../components/ZeilenMenueAusloeser';
 import { useZeilenMenueKontext } from '../../components/useDatensatzKontextMenue';
 import { Select } from '../../components/Select';
@@ -49,6 +50,7 @@ import {
 } from '../../einsatz/schreibrecht';
 import { modulRegistry } from '../../einsatz/modulRegistry';
 import { koppelnAdresse, parseRouteId } from '../../routing/deeplinks';
+import { deeplinkStand, useQueryParamSelektion } from '../../routing/useQueryParamSelektion';
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
 import {
   ANSICHT_LABEL,
@@ -109,6 +111,11 @@ function modulName(key: string): string {
  *
  * `?einheit=<id>` ist der Auftrag „Gerät koppeln“ aus dem Einheiten-Detail (LLH-1579): die Maske
  * öffnet mit Ansicht „Einheit“ und dieser Einheit; der Auftrag verfällt danach.
+ *
+ * `?kopplung=<id>` ist der Auftrag „Verlängern“ aus dem Eingang „Kopplung läuft ab“ (LLH-2429,
+ * `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): die Zeile ist hervorgehoben und im
+ * Bild, „Verlängern“ öffnet sich für sie. Eine beendete Kopplung oder eine Person, die nicht
+ * koppeln darf (Spiegel), sieht nur die Zeile; eine unbekannte Kennung nennt die Hinweisleiste.
  */
 export default function EinsatzGeraete() {
   const { id } = useParams();
@@ -254,6 +261,34 @@ export default function EinsatzGeraete() {
     },
   });
 
+  // Auftrag aus „Kopplung läuft ab“: einmal anwenden, dann räumt der Hook den Parameter. Ohne
+  // Einsatzleitung gibt es keine Liste: der Auftrag verfällt still, die Sektion nennt ihren Grund.
+  const [hervorgehobenId, setHervorgehobenId] = useState<number | null>(null);
+  const [scrollZiel, setScrollZiel] = useState<number | null>(null);
+  const kopplungHinweis = useQueryParamSelektion(
+    'kopplung',
+    leitung ? deeplinkStand([geraeteQ]) : !daten.laedt,
+    (kid) => {
+      if (!leitung) return;
+      const k = geraeteQ.data?.kopplungen.find((x) => x.id === kid);
+      if (!k) return false;
+      setHervorgehobenId(kid);
+      setScrollZiel(kid);
+      if (darfKoppeln && !istBeendet(k)) {
+        verlaengern.reset();
+        setVerlaengernFuer(k);
+      }
+    },
+  );
+  // Einmal ins Bild rollen, sobald die Zeile steht.
+  useEffect(() => {
+    if (scrollZiel == null) return;
+    const zeile = document.querySelector(`[data-kopplung-id="${scrollZiel}"]`);
+    if (!zeile) return;
+    zeile.scrollIntoView?.({ block: 'center' });
+    setScrollZiel(null);
+  }, [scrollZiel, geraeteQ.data]);
+
   /**
    * Aktionen einer Kopplung, EINE Quelle für ⋮ und Kontextmenü (LLH-1599, design.md D3). Läuft
    * eine Aktion, ist jeder Auslöser gesperrt und zeigt das (wie bisher).
@@ -346,6 +381,7 @@ export default function EinsatzGeraete() {
           )
         }
       >
+        <DeeplinkHinweis lage={kopplungHinweis} sache="Kopplung" />
         <Liste<KopplungAnzeige>
           // Ohne `unterEbene`: eine Einstellungsliste, keine eigenständigen Gegenstände (LFH-826).
           bordered
@@ -354,7 +390,14 @@ export default function EinsatzGeraete() {
           emptyText="Noch kein Gerät gekoppelt"
           renderItem={(k) => (
             // Hülle für das Kontextmenü: `ListenEintrag` nimmt keine Ereignis-Props (LLH-1599 D3).
-            <div data-lfh="geraet-eintrag" {...(kopplungMenue ? kontext.ausloeser(k) : {})}>
+            // Die Marke der `Datensicht`-Karte trägt die Hervorhebung nach dem Sprung
+            // (`?kopplung=`, LLH-2429): dieselbe Regel in `index.css` wie an jeder anderen Zeile.
+            <div
+              data-lfh="datensicht-karte"
+              data-kopplung-id={k.id}
+              className={k.id === hervorgehobenId ? HERVORGEHOBEN : undefined}
+              {...(kopplungMenue ? kontext.ausloeser(k) : {})}
+            >
               <ListenEintrag
                 actions={
                   kopplungMenue && !istBeendet(k)
