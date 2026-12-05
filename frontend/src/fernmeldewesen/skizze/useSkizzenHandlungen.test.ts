@@ -308,3 +308,53 @@ describe('useSkizzenHandlungen — Rufname mit Altwert (LLH-1945)', () => {
     expect(h.befehle.stand()).toMatchObject({ rueckgaengig: 0, wiederholen: 0 });
   });
 });
+
+describe('useSkizzenHandlungen — Sprechgruppe anlegen (LLH-2413)', () => {
+  const neu = {
+    id: 31,
+    bezeichnung: '505',
+    betriebsart: 'DMO' as const,
+    aktiv: true,
+    einsatz_lokal: true,
+    sortier: 31,
+  };
+
+  it('anlegen_neuer_name_legt_rueckgaengig_eintrag: Rückgängig entfernt genau die neue Sprechgruppe', async () => {
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(neu);
+    const h = haken(netz(), aktionen);
+    let id: number | undefined;
+    await act(async () => {
+      id = await h.result.current.legeSprechgruppeAn('505', 'DMO', false);
+    });
+    expect(id).toBe(31);
+    expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('505', 'DMO');
+    expect(h.befehle.stand().rueckgaengig).toBe(1);
+    await act(() => h.result.current.rueckgaengig());
+    expect(aktionen.entferneSprechgruppe).toHaveBeenCalledWith(31);
+  });
+
+  it('anlegen_vorhandener_name_legt_keinen_rueckgaengig_eintrag: nichts, was Rückgängig entfernen könnte', async () => {
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(neu);
+    const h = haken(netz(), aktionen);
+    let id: number | undefined;
+    await act(async () => {
+      id = await h.result.current.legeSprechgruppeAn('505', 'DMO', true);
+    });
+    expect(id).toBe(31);
+    expect(h.befehle.stand().rueckgaengig).toBe(0);
+    await act(() => h.result.current.rueckgaengig());
+    expect(aktionen.entferneSprechgruppe).not.toHaveBeenCalled();
+  });
+
+  it('ein abgelehntes Anlegen wirft weiter und legt nichts auf den Stapel', async () => {
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockRejectedValue(new ApiError(409, 'Gibt es schon', {}));
+    const h = haken(netz(), aktionen);
+    await expect(
+      act(() => h.result.current.legeSprechgruppeAn('505', 'DMO', false)),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(h.befehle.stand().rueckgaengig).toBe(0);
+  });
+});

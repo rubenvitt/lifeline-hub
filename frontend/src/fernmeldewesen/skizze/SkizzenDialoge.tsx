@@ -7,9 +7,10 @@
  */
 import { Button, Form, Input, Modal, Typography } from 'antd';
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Betriebsart } from '../../api/types';
 import type { Komponentenart, Verbindungsart } from '../../api/fernmeldeskizzeVertrag';
 import { ErfassungsModal } from '../../components/Erfassung';
-import { Feld, Stapel, Textstufe, useRollen } from '../../components/instrument/index';
+import { Feld, SegmentFeld, Stapel, Textstufe, useRollen } from '../../components/instrument/index';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import type { Fernmeldenetz } from '../fernmeldeskizze';
@@ -26,7 +27,7 @@ import { pflicht } from '../../components/pflichtRegel';
 
 // ── Anlegen ──────────────────────────────────────────────────────────────────────────────────
 
-export type AnlegenArt = 'extern' | 'komponente' | 'bereich';
+export type AnlegenArt = 'extern' | 'komponente' | 'bereich' | 'sprechgruppe';
 
 /** Vorgabe der Bezeichnung eines neuen Bereichs (Spec „Bereich anlegen“). */
 export const BEREICH_VORGABE = 'Rückwärtiger Bereich';
@@ -35,25 +36,34 @@ interface AnlegenWerte {
   stellenart?: ExterneStellenart;
   komponentenart?: Komponentenart;
   bezeichnung?: string;
+  betriebsart?: Betriebsart;
 }
 
 const TITEL: Record<AnlegenArt, string> = {
   extern: 'Externe Stelle anlegen',
   komponente: 'Komponente anlegen',
   bereich: 'Bereich anlegen',
+  sprechgruppe: 'Sprechgruppe anlegen',
 };
+
+const BETRIEBSART_OPTIONEN = [
+  { wert: 'TMO', label: 'TMO' },
+  { wert: 'DMO', label: 'DMO' },
+] as const satisfies readonly { wert: Betriebsart; label: string }[];
 
 export function AnlegenDialog({
   art,
   onExtern,
   onKomponente,
   onBereich,
+  onSprechgruppe,
   onSchliessen,
 }: {
   art: AnlegenArt;
   onExtern: (stellenart: ExterneStellenart, bezeichnung: string) => Promise<unknown>;
   onKomponente: (art: Komponentenart, bezeichnung: string | null) => Promise<unknown>;
   onBereich: (bezeichnung: string) => Promise<unknown>;
+  onSprechgruppe: (bezeichnung: string, betriebsart: Betriebsart) => Promise<unknown>;
   onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<AnlegenWerte>();
@@ -64,7 +74,9 @@ export function AnlegenDialog({
       ? { stellenart: 'leitstelle' }
       : art === 'komponente'
         ? { komponentenart: 'repeater' }
-        : { bezeichnung: BEREICH_VORGABE };
+        : art === 'sprechgruppe'
+          ? {}
+          : { bezeichnung: BEREICH_VORGABE };
   return (
     <ErfassungsModal<AnlegenWerte>
       offen
@@ -80,6 +92,7 @@ export function AnlegenDialog({
           const bezeichnung = w.bezeichnung?.trim() ?? '';
           if (art === 'extern') await onExtern(w.stellenart!, bezeichnung);
           else if (art === 'komponente') await onKomponente(w.komponentenart!, bezeichnung || null);
+          else if (art === 'sprechgruppe') await onSprechgruppe(bezeichnung, w.betriebsart!);
           else await onBereich(bezeichnung || BEREICH_VORGABE);
         } catch (e) {
           setFehler(e);
@@ -109,12 +122,19 @@ export function AnlegenDialog({
         label="Bezeichnung"
         name="bezeichnung"
         rules={[
-          ...(art === 'extern' ? [pflicht('Bezeichnung', { whitespace: true })] : []),
+          ...(art === 'extern' || art === 'sprechgruppe'
+            ? [pflicht('Bezeichnung', { whitespace: true })]
+            : []),
           { max: 100, message: 'Höchstens 100 Zeichen' },
         ]}
       >
         <Input />
       </Feld>
+      {art === 'sprechgruppe' ? (
+        <Feld label="Betriebsart" name="betriebsart" rules={[pflicht('Betriebsart')]}>
+          <SegmentFeld<Betriebsart> beschriftung="Betriebsart" optionen={BETRIEBSART_OPTIONEN} />
+        </Feld>
+      ) : null}
       <SpeicherFehler fehler={fehler} />
     </ErfassungsModal>
   );

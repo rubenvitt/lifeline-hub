@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { ApiError } from '../../api/client';
 import type { SprechgruppeFelder } from '../../api/sprechgruppen';
+import type { Betriebsart } from '../../api/types';
 import type {
   Komponentenart,
   Schriftfeld,
@@ -464,6 +465,34 @@ export function useSkizzenHandlungen(
     [tue, name, pflicht],
   );
 
+  /**
+   * Legt eine einsatzlokale Sprechgruppe an und nennt ihre ID. Neu (`vorhanden === false`) ist es
+   * ein Befehl: Rückgängig entfernt genau die Sprechgruppe, die DIESES Anlegen erzeugt hat, und
+   * Wiederholen legt sie neu an. Gibt es Betriebsart und Bezeichnung schon (`vorhanden`, rechnet der
+   * Aufrufer), legt es keinen Eintrag an: Rückgängig dürfte nichts entfernen, was schon bestand.
+   * Auf die Fläche setzt und wählt die Seite danach.
+   */
+  const legeSprechgruppeAn = useCallback(
+    async (bezeichnung: string, betriebsart: Betriebsart, vorhanden: boolean) => {
+      if (vorhanden) return (await pflicht().legeSprechgruppeAn(bezeichnung, betriebsart)).id;
+      let id: number | null = null;
+      await tue({
+        beschreibung: `Sprechgruppe ${bedingungszeichenText(betriebsart, bezeichnung)} anlegen`,
+        element: 'sprechgruppe',
+        ausfuehren: async () => {
+          id = (await pflicht().legeSprechgruppeAn(bezeichnung, betriebsart)).id;
+        },
+        zuruecknehmen: async () => {
+          if (id != null) await pflicht().entferneSprechgruppe(id);
+        },
+        // Der Name ist vergeben: der Server sagt es („… gibt es in diesem Einsatz schon“).
+        grund: (e) => (e instanceof ApiError && e.status === 409 ? e.message : null),
+      });
+      return id!;
+    },
+    [tue, pflicht],
+  );
+
   /** Unumkehrbar am Server (neue ID); die Seite fragt vorher nach. Rückgängig legt neu an. */
   const entferneKomponente = useCallback(
     (
@@ -725,6 +754,7 @@ export function useSkizzenHandlungen(
     legeKomponenteAn,
     aendereKomponente,
     aendereSprechgruppe,
+    legeSprechgruppeAn,
     entferneKomponente,
     legeExterneStelleAn,
     legeBereichAn,

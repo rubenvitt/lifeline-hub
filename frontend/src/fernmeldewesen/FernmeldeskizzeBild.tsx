@@ -67,6 +67,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { Verbindungsart } from '../api/fernmeldeskizzeVertrag';
+import type { Betriebsart } from '../api/types';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import { useRollen } from '../components/instrument/index';
 import Tastenkuerzel from '../components/Tastenkuerzel';
@@ -561,6 +562,20 @@ function Skizze({
     );
   };
 
+  /**
+   * Legt die einsatzlokale Sprechgruppe an und setzt ihre Schiene in die Mitte des Ausschnitts
+   * (wie der Palettenknopf „Setzen“). Gibt es Betriebsart und Bezeichnung schon, entsteht kein
+   * Rückgängig-Eintrag (`useSkizzenHandlungen.legeSprechgruppeAn`).
+   */
+  const sprechgruppeAnlegen = async (bezeichnung: string, betriebsart: Betriebsart) => {
+    const name = bezeichnung.trim();
+    const vorhanden = angezeigt.sprechgruppen.some(
+      (s) => s.betriebsart === betriebsart && s.bezeichnung.trim() === name,
+    );
+    const id = await h.legeSprechgruppeAn(name, betriebsart, vorhanden);
+    aufFlaeche(id);
+  };
+
   const bereichAnlegen = (bezeichnung: string) => {
     const x = Math.max(
       0,
@@ -852,6 +867,7 @@ function Skizze({
           onExtern={(art, bezeichnung) => h.legeExterneStelleAn(art, bezeichnung)}
           onKomponente={(art, bezeichnung) => h.legeKomponenteAn(art, bezeichnung)}
           onBereich={bereichAnlegen}
+          onSprechgruppe={sprechgruppeAnlegen}
           onSchliessen={() => setDialog(null)}
         />
       ) : null}

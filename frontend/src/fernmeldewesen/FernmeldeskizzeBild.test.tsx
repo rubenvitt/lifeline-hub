@@ -1063,6 +1063,28 @@ describe('Fernmeldeskizze — Rechte und Geräte (6.5)', () => {
     expect(aktionen.legeKomponenteAn).not.toHaveBeenCalled();
   });
 
+  it('Sprechgruppe anlegen: Palette, Dialog verlangt Bezeichnung und Betriebsart, danach steht die Schiene', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(sg(9, 'DMO', '606', true));
+    bild(netz(), aktionen);
+    await user.click(screen.getByRole('button', { name: 'Palette' }));
+    await user.click(screen.getByRole('button', { name: 'Sprechgruppe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sprechgruppe anlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    expect(await within(dialog).findByText('Bezeichnung fehlt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Betriebsart fehlt')).toBeInTheDocument();
+    expect(aktionen.legeSprechgruppeAn).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung' }), ' 606 ');
+    await user.click(within(dialog).getByRole('radio', { name: /DMO/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'DMO'));
+    // Die Schiene kommt auf die Fläche (Lage geschrieben).
+    await waitFor(() =>
+      expect(aktionen.verschiebe).toHaveBeenCalledWith('sg-9', expect.any(Object), null),
+    );
+  });
+
   it('Bereich anlegen: Vorgabe „Rückwärtiger Bereich“, im sichtbaren Ausschnitt', async () => {
     const user = userEvent.setup();
     const aktionen = aktionenAttrappe();
