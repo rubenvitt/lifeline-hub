@@ -1193,18 +1193,24 @@ pub async fn verknuepfe_auftrag_tx(
         .await?;
         let aufgehoben = aufgehoben.ok_or(AppError::NotFound)?;
 
-        let has_geltenden_auftrag: Option<bool> = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM auftrag a \
-                            WHERE a.id = m.auftrag_id AND a.aufgehoben_at IS NULL) \
-             FROM meldung m WHERE m.id = ?",
+        // Der geltende Auftrag der Meldung samt Art des Bezugs: der Grund des 409 nennt, ob er
+        // erteilt oder nur verknüpft wurde (Review LLH-2411). `lfd_nr` fehlt bei Altbeständen.
+        let meldung: Option<(Option<i64>, Option<i64>, bool)> = sqlx::query_as(
+            "SELECT a.id, a.lfd_nr, m.auftrag_verknuepft_at IS NOT NULL \
+             FROM meldung m \
+             LEFT JOIN auftrag a ON a.id = m.auftrag_id AND a.aufgehoben_at IS NULL \
+             WHERE m.id = ?",
         )
         .bind(meldung_id)
         .fetch_optional(&mut *conn)
         .await?;
-        if has_geltenden_auftrag.ok_or(AppError::NotFound)? {
-            return Err(AppError::Conflict(
-                "Aus dieser Meldung wurde bereits ein Auftrag erteilt".into(),
-            ));
+        let (geltender, lfd_nr, is_verknuepft) = meldung.ok_or(AppError::NotFound)?;
+        if geltender.is_some() {
+            return Err(AppError::Conflict(match (is_verknuepft, lfd_nr) {
+                (true, Some(n)) => format!("Die Meldung ist schon mit Auftrag #{n} verknüpft"),
+                (true, None) => "Die Meldung ist schon mit einem Auftrag verknüpft".into(),
+                (false, _) => "Aus dieser Meldung wurde bereits ein Auftrag erteilt".into(),
+            }));
         }
         if aufgehoben {
             return Err(AppError::UnprocessableEntity(
@@ -1240,12 +1246,11 @@ pub async fn verknuepfe_auftrag_tx(
 /// `UnprocessableEntity`, denn den erteilten schreibt der Fachvorgang fest.
 pub async fn loese_auftrag_tx(pool: &SqlitePool, meldung_id: i64) -> Result<(), AppError> {
     crate::write_retry!(pool, |conn| {
-        let zeile: Option<(Option<i64>, Option<String>)> = sqlx::query_as(
-            "SELECT auftrag_id, auftrag_verknuepft_at FROM meldung WHERE id = ?",
-        )
-        .bind(meldung_id)
-        .fetch_optional(&mut *conn)
-        .await?;
+        let zeile: Option<(Option<i64>, Option<String>)> =
+            sqlx::query_as("SELECT auftrag_id, auftrag_verknuepft_at FROM meldung WHERE id = ?")
+                .bind(meldung_id)
+                .fetch_optional(&mut *conn)
+                .await?;
         match zeile.ok_or(AppError::NotFound)? {
             (None, _) => {
                 return Err(AppError::UnprocessableEntity(
