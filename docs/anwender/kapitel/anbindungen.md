@@ -497,9 +497,12 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
   Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
   Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
 
-Mit den übrigen Rechten prüft ein Fremdsystem bisher nur seine Anmeldung. Einliefern lässt sich
-heute über einen Einwurf-Zugang (siehe unten). Welche Daten die übrigen Rechte später öffnen,
-nennt dieses Kapitel, sobald es sie gibt. Neben jedem Recht steht der technische Name, etwa
+„Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen an einer Anbindung noch nichts:
+Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (siehe unten).
+„Anbindung anlegen“ zeigt die beiden Rechte deshalb gesperrt und nennt darunter den
+Einwurf-Zugang. Eine Anbindung, die eines davon schon trägt, behält es und kann es beim
+Bearbeiten abwählen, aber nicht neu wählen; ihre Rechte nennen es „(ohne Wirkung)“. Welche Daten
+die beiden Rechte später öffnen, nennt dieses Kapitel, sobald es sie gibt. Neben jedem Recht steht der technische Name, etwa
 `alarmmeldungen:write`; so lässt es sich mit der Doku des Fremdsystems vergleichen. Ein
 Fremdsystem legt nie selbst einen Einsatz an.
 
@@ -857,8 +860,14 @@ mit „Antwort nicht lesbar“, behält den letzten Stand und steht auf „gest�
 liefernde Anwendung eine neuere Fassung des Vertrags („Unbekannte Schnittstellenversion“) oder
 lehnt sie den Schlüssel ab („Zugang abgelehnt“), steht der Adapter auf „braucht Eingriff“.
 
-Eine Veranstaltung wird 14 Tage nach ihrem Ende gelöscht, und mit ihrem Adapter. Eine Ansicht
-der abgerufenen Veranstaltungen gibt es in der App nicht.
+Eine Veranstaltung wird 14 Tage nach ihrem Ende gelöscht, und mit ihrem Adapter.
+
+Die Ansicht eines solchen Adapters zeigt im Paneel „Abgerufene Veranstaltungen“ den letzten Stand
+jeder Veranstaltung, nach Beginn geordnet: Zeitraum, Name, Art, Status, Ort und Veranstalter,
+darunter die Bemerkung. Eine abgesagte oder entfernte Veranstaltung bleibt stehen, gedämpft und
+mit ihrem Status; „entfernt“ heißt, dass die liefernde Anwendung sie nicht mehr nennt, ohne sie
+abzusagen. Das Paneel sehen der System-Admin und die Führungskraft. Es dient zum Prüfen, ob der
+Abruf ankommt: Ein Einsatz entsteht aus einer Veranstaltung noch nicht.
 
 ### Am ELW
 
