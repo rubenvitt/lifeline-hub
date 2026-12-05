@@ -1196,7 +1196,7 @@ anwendbar), „nicht geprüft" ist keins.
   3. **Änderbar an den Ansichten beider Enden** (Detail-, Personen- und Einheit-Ansicht, Listenzelle
      mit Inline-Angabe): setzen, ändern und lösen über dieselben Endpunkte, mit denselben Wörtern
      und Sicherungen („Beenden: Verb, Ort und Sicherung je Art“). Leseflächen (Seitenblick,
-     Vorschau der Sprungpalette, Organigramm, Funkplan, Druck) zeigen und verlinken nur. Was ein
+     Vorschau der Sprungpalette, Organigramm, Funkplan-Tabelle, Druck) zeigen und verlinken nur. Was ein
      Fachvorgang festschreibt (Empfänger nach der ersten Quittung, Herkunft eines Auftrags aus einer
      Meldung), bleibt dort lesend.
   4. **Fehlt das Ziel, lässt es sich in der Auswahl anlegen.** Findet die Auswahl den getippten
