@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { EinheitVorlage } from '../api/types';
-import {
-  vorlagenJeMaterial,
-  vorlagenMitFahrzeug,
-  vorlagenMitPerson,
-} from './vorlagenVerweise';
+import { vorlagenJeMaterial, vorlagenMitFahrzeug, vorlagenMitPerson } from './vorlagenVerweise';
 
-function vorlage(teil: Partial<EinheitVorlage> & Pick<EinheitVorlage, 'id' | 'name'>): EinheitVorlage {
+function vorlage(
+  teil: Partial<EinheitVorlage> & Pick<EinheitVorlage, 'id' | 'name'>,
+): EinheitVorlage {
   return {
     aktiv: true,
     fahrzeuge: [],

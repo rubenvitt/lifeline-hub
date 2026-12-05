@@ -236,7 +236,13 @@ function VorlagenZelle({ verweise }: { verweise: readonly MaterialVerweis[] }) {
   return (
     <Stapel abstand="xs">
       {verweise.map((v, i) => (
-        <Stapel key={`${v.vorlageId}-${i}`} richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
+        <Stapel
+          key={`${v.vorlageId}-${i}`}
+          richtung="zeile"
+          umbruch
+          abstand="xs"
+          ausrichten="mitte"
+        >
           <KennungsLink to={einheitVorlageDetailPath(v.vorlageId)}>{v.name}</KennungsLink>
           {!v.aktiv && <Status groesse="klein" ton="neutral" wort="Inaktiv" />}
           <span>· Menge {v.menge}</span>

@@ -19,9 +19,10 @@ import {
   replaceVorlageMaterial,
   replaceVorlagePersonal,
 } from '../api/einheitVorlagen';
-import { listeFahrzeuge } from '../api/fahrzeuge';
-import { listeMaterial } from '../api/material';
-import { POSITION_LABELS, POSITION_OPTIONEN, listePersonal } from '../api/personal';
+import { legeFahrzeugAn, listeFahrzeuge } from '../api/fahrzeuge';
+import { legeMaterialAn, listeMaterial } from '../api/material';
+import { POSITION_LABELS, POSITION_OPTIONEN, legePersonAn, listePersonal } from '../api/personal';
+import { AnlegenFehler, useAnlegenInAuswahl } from '../components/anlegenInAuswahl';
 import { globalKeys } from '../api/queryKeys';
 import type {
   EinheitVorlage,
@@ -29,6 +30,10 @@ import type {
   EinheitVorlageMaterialEingabe,
   EinheitVorlagePersonal,
   EinheitVorlagePersonalEingabe,
+  Fahrzeug,
+  Material,
+  MaterialArt,
+  Personal,
   StaerkePosition,
 } from '../api/types';
 import { ART_LABEL } from '../kraefte/materialPosten';
@@ -40,6 +45,7 @@ import {
 } from './stammdatenDetail';
 import { treeIds } from './einheitVorlagenBaum';
 import EinheitVorlageFormModal from './EinheitVorlageFormModal';
+import { AufFahrzeug } from './VorlagenPaneel';
 import { ZahlFeld } from '../components/ZahlFeld';
 
 /**
@@ -48,7 +54,20 @@ import { ZahlFeld } from '../components/ZahlFeld';
  * `einheit-vorlagen`, „Fahrzeuge und Stammbesetzung der Vorlage“, „Material der Vorlage“); der Grund einer Ablehnung steht im Paneel, bis zum
  * nächsten Versuch (LFH-1077). Warnungen stehen als Wort am Eintrag („außer Dienst“, „auch in …“),
  * nie nur als Farbe.
+ *
+ * Fehlt in einer Auswahl das Ziel, legt „„‹Name›“ als … anlegen“ es mit dem Namen an (LLH-2416,
+ * `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“, Punkt 4); danach ist es gewählt,
+ * „… hinzufügen“ nimmt es auf. Material braucht dazu seine Art, deshalb zwei Einträge.
  */
+
+/** Auswahlwerte der Einträge „… anlegen“; keine echte Option ist negativ. */
+const ANLEGEN = -2;
+const ANLEGEN_VERBRAUCHSGUT = -3;
+
+/** Ein eben angelegter Eintrag, bis die Liste ihn liefert; sonst stünde die rohe ID im Feld. */
+function neuOption(neu: { id: number; label: string } | null, ids: readonly number[]) {
+  return neu && !ids.includes(neu.id) ? [{ value: neu.id, label: neu.label }] : [];
+}
 
 interface SectionProps {
   vorlage: EinheitVorlage;
@@ -188,6 +207,20 @@ export function FahrzeugeSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
   const candidates = (fahrzeugeQuery.data ?? []).filter(
     (f) => f.dienststatus === 'in_dienst' && !inTree.has(f.id),
   );
+  const [neu, setNeu] = useState<{ id: number; label: string } | null>(null);
+  const anlegen = useAnlegenInAuswahl<number, Fahrzeug>({
+    sache: 'Fahrzeug',
+    wert: ANLEGEN,
+    darfAnlegen: isAdmin,
+    // Gegen alle Fahrzeuge, auch die außer Dienst: der Funkrufname ist eindeutig.
+    vorhandene: (fahrzeugeQuery.data ?? []).map((f) => f.funkrufname),
+    anlegen: (funkrufname) => legeFahrzeugAn({ funkrufname }),
+    onAngelegt: (f) => {
+      setNeu({ id: f.id, label: f.funkrufname });
+      setSelected(f.id);
+      void qc.invalidateQueries({ queryKey: globalKeys.fahrzeuge() });
+    },
+  });
 
   return (
     <Paneel
@@ -237,7 +270,10 @@ export function FahrzeugeSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
               onClick={() => {
                 if (selected == null) return;
                 replace.mutate([...current, selected], {
-                  onSuccess: () => setSelected(undefined),
+                  onSuccess: () => {
+                    setSelected(undefined);
+                    setNeu(null);
+                  },
                 });
               }}
             >
@@ -251,13 +287,26 @@ export function FahrzeugeSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
               aria-label="Fahrzeug wählen"
               placeholder="Fahrzeug wählen"
               value={selected}
-              onChange={setSelected}
-              loading={fahrzeugeQuery.isLoading}
-              options={demoGroupedOptions(
-                candidates,
-                (f) => `${f.funkrufname}${f.fahrzeugtyp ? ` (${f.fahrzeugtyp})` : ''}`,
-              )}
+              onChange={(v) => {
+                if (anlegen.waehle(v)) return;
+                setSelected(v);
+              }}
+              onOpenChange={(offen) => offen && anlegen.raeume()}
+              showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
+              loading={fahrzeugeQuery.isLoading || anlegen.laeuft}
+              options={[
+                ...demoGroupedOptions(
+                  candidates,
+                  (f) => `${f.funkrufname}${f.fahrzeugtyp ? ` (${f.fahrzeugtyp})` : ''}`,
+                ),
+                ...neuOption(
+                  neu,
+                  candidates.map((f) => f.id),
+                ),
+                ...(anlegen.eintrag ? [anlegen.eintrag] : []),
+              ]}
             />
+            <AnlegenFehler sache="Fahrzeug" fehler={anlegen.fehler} />
           </div>
         </Row>
       )}
@@ -306,6 +355,25 @@ export function StammbesetzungSection({ vorlage, vorlagen, isAdmin }: SectionPro
   );
   const candidates = (personalQuery.data ?? []).filter(
     (p) => p.dienststatus === 'in_dienst' && !inTree.has(p.id),
+  );
+  const [neu, setNeu] = useState<{ id: number; label: string } | null>(null);
+  const anlegen = useAnlegenInAuswahl<number, Personal>({
+    sache: 'Person',
+    wert: ANLEGEN,
+    darfAnlegen: isAdmin,
+    vorhandene: (personalQuery.data ?? []).map((p) => p.name),
+    anlegen: (name) => legePersonAn({ name }),
+    onAngelegt: (p) => {
+      setNeu({ id: p.id, label: p.name });
+      setSelected(p.id);
+      void qc.invalidateQueries({ queryKey: globalKeys.personal() });
+    },
+  });
+  const fahrzeugDerVorlage = new Map(
+    vorlage.fahrzeuge.map((f) => [
+      f.fahrzeug_id,
+      { id: f.fahrzeug_id, funkrufname: f.funkrufname },
+    ]),
   );
   const fahrzeugOptions = vorlage.fahrzeuge.map((f) => ({
     value: f.fahrzeug_id,
@@ -370,6 +438,10 @@ export function StammbesetzungSection({ vorlage, vorlagen, isAdmin }: SectionPro
               }
             >
               <KennungsLink to={personalDetailPfad(p.personal_id)}>{p.name}</KennungsLink>
+              {/* Das Fahrzeug der Stammbesetzung als Rückverweis (LLH-2416); gewählt im Feld rechts. */}
+              {p.fahrzeug_id != null && fahrzeugDerVorlage.has(p.fahrzeug_id) && (
+                <AufFahrzeug fahrzeug={fahrzeugDerVorlage.get(p.fahrzeug_id)!} />
+              )}
               {p.ist_demo && <DemoMarke />}
               <Warnings dienststatus={p.dienststatus} auchIn={p.auch_in} names={names} />
             </Row>
@@ -385,7 +457,10 @@ export function StammbesetzungSection({ vorlage, vorlagen, isAdmin }: SectionPro
               onClick={() => {
                 if (selected == null) return;
                 replace.mutate([...toInput(vorlage.personal), { personal_id: selected }], {
-                  onSuccess: () => setSelected(undefined),
+                  onSuccess: () => {
+                    setSelected(undefined);
+                    setNeu(null);
+                  },
                 });
               }}
             >
@@ -399,10 +474,23 @@ export function StammbesetzungSection({ vorlage, vorlagen, isAdmin }: SectionPro
               aria-label="Person wählen"
               placeholder="Person wählen"
               value={selected}
-              onChange={setSelected}
-              loading={personalQuery.isLoading}
-              options={demoGroupedOptions(candidates, (p) => p.name)}
+              onChange={(v) => {
+                if (anlegen.waehle(v)) return;
+                setSelected(v);
+              }}
+              onOpenChange={(offen) => offen && anlegen.raeume()}
+              showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
+              loading={personalQuery.isLoading || anlegen.laeuft}
+              options={[
+                ...demoGroupedOptions(candidates, (p) => p.name),
+                ...neuOption(
+                  neu,
+                  candidates.map((p) => p.id),
+                ),
+                ...(anlegen.eintrag ? [anlegen.eintrag] : []),
+              ]}
             />
+            <AnlegenFehler sache="Person" fehler={anlegen.fehler} />
           </div>
         </Row>
       )}
@@ -524,6 +612,39 @@ export function MaterialSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
     value: f.fahrzeug_id,
     label: f.funkrufname,
   }));
+  const fahrzeugDerVorlage = new Map(
+    vorlage.fahrzeuge.map((f) => [
+      f.fahrzeug_id,
+      { id: f.fahrzeug_id, funkrufname: f.funkrufname },
+    ]),
+  );
+  const [neu, setNeu] = useState<{ id: number; label: string } | null>(null);
+  // Material braucht seine Art: ein Eintrag je Art, beide zum selben getippten Namen.
+  const anlegenAls = (art: MaterialArt, wert: number) => ({
+    sache: ART_LABEL[art],
+    wert,
+    darfAnlegen: isAdmin,
+    vorhandene: (materialQuery.data ?? []).map((m) => m.bezeichnung),
+    anlegen: (bezeichnung: string) =>
+      legeMaterialAn({
+        bezeichnung,
+        art,
+        kategorie: null,
+        bestandsnummer: null,
+        traegerorganisation: null,
+        standort: null,
+        bemerkung: null,
+      }),
+    onAngelegt: (m: Material) => {
+      setNeu({ id: m.id, label: m.bezeichnung });
+      setSelected(m.id);
+      void qc.invalidateQueries({ queryKey: globalKeys.material() });
+    },
+  });
+  const alsGeraet = useAnlegenInAuswahl<number, Material>(anlegenAls('geraet', ANLEGEN));
+  const alsVerbrauchsgut = useAnlegenInAuswahl<number, Material>(
+    anlegenAls('verbrauchsgut', ANLEGEN_VERBRAUCHSGUT),
+  );
 
   return (
     <Paneel
@@ -578,6 +699,10 @@ export function MaterialSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
               <span>{m.bezeichnung}</span>
               {m.bestandsnummer && <span style={monoStil('mono')}>{m.bestandsnummer}</span>}
               <Typography.Text type="secondary">{ART_LABEL[m.art]}</Typography.Text>
+              {/* Der Ort als Rückverweis (LLH-2416); gewählt im Feld rechts. */}
+              {m.fahrzeug_id != null && fahrzeugDerVorlage.has(m.fahrzeug_id) && (
+                <AufFahrzeug fahrzeug={fahrzeugDerVorlage.get(m.fahrzeug_id)!} />
+              )}
               {m.ist_demo && <DemoMarke />}
               {m.dienststatus === 'ausser_dienst' && (
                 <Status groesse="klein" ton="achtung" wort="außer Dienst" />
@@ -596,7 +721,12 @@ export function MaterialSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
                 if (selected == null) return;
                 replace.mutate(
                   [...toMaterialInput(vorlage.material), { material_id: selected, menge: 1 }],
-                  { onSuccess: () => setSelected(undefined) },
+                  {
+                    onSuccess: () => {
+                      setSelected(undefined);
+                      setNeu(null);
+                    },
+                  },
                 );
               }}
             >
@@ -610,13 +740,37 @@ export function MaterialSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
               aria-label="Material wählen"
               placeholder="Material wählen"
               value={selected}
-              onChange={setSelected}
-              loading={materialQuery.isLoading}
-              options={demoGroupedOptions(
-                candidates,
-                (m) => `${m.bezeichnung}${m.bestandsnummer ? ` (${m.bestandsnummer})` : ''}`,
-              )}
+              onChange={(v) => {
+                if (alsGeraet.waehle(v) || alsVerbrauchsgut.waehle(v)) return;
+                setSelected(v);
+              }}
+              onOpenChange={(offen) => {
+                if (!offen) return;
+                alsGeraet.raeume();
+                alsVerbrauchsgut.raeume();
+              }}
+              showSearch={{
+                optionFilterProp: 'label',
+                onSearch: (text) => {
+                  alsGeraet.beiSuche(text);
+                  alsVerbrauchsgut.beiSuche(text);
+                },
+              }}
+              loading={materialQuery.isLoading || alsGeraet.laeuft || alsVerbrauchsgut.laeuft}
+              options={[
+                ...demoGroupedOptions(
+                  candidates,
+                  (m) => `${m.bezeichnung}${m.bestandsnummer ? ` (${m.bestandsnummer})` : ''}`,
+                ),
+                ...neuOption(
+                  neu,
+                  candidates.map((m) => m.id),
+                ),
+                ...(alsGeraet.eintrag ? [alsGeraet.eintrag] : []),
+                ...(alsVerbrauchsgut.eintrag ? [alsVerbrauchsgut.eintrag] : []),
+              ]}
             />
+            <AnlegenFehler sache="Material" fehler={alsGeraet.fehler ?? alsVerbrauchsgut.fehler} />
           </div>
         </Row>
       )}
