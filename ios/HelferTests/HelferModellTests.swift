@@ -412,6 +412,14 @@ final class HelferModellTests: XCTestCase {
             .auftragErledigt: .aktiv,
             .auftragAufgehoben: .aktiv,
             .schrittFehler: .aktiv,
+            // Sichtung (LLH-2445): Vollbild-Hülle über Zuhause.
+            .sichtungZuhause: .zuhause,
+            .sichtenNummer: .zuhause,
+            .sichtenKategorie: .zuhause,
+            .sichtenGespeichert: .zuhause,
+            .sichtungUebersicht: .zuhause,
+            .sichtungPatient: .zuhause,
+            .sichtungBeenden: .zuhause,
         ]
         for zustand in HelferKern.Testzustand.allCases {
             let modell = HelferModell.start(argumente: ["-HelferTestzustand", zustand.rawValue])

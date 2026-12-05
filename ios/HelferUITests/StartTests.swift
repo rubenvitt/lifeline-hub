@@ -450,7 +450,8 @@ final class StartTests: XCTestCase {
         let app = hellUndDunkel("sichtung-beenden", bild: "helfer-sichtung-beenden") { app in
             XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 15))
         }
-        app.alerts.buttons["beenden-loeschen"].firstMatch.tap()
+        // Knöpfe eines Alerts tragen keinen Bezeichner in XCUITest; der Wortlaut ist Anzeige.loeschen.
+        app.alerts.firstMatch.buttons["Löschen"].tap()
         XCTAssertTrue(app.buttons["patient-sichten"].waitForExistence(timeout: 5))
         XCTAssertFalse(self.element(app, "sichtung-karte").exists, "alles gelöscht")
     }
