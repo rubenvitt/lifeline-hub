@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ApiError } from '../../api/client';
+import type { SprechgruppeFelder } from '../../api/sprechgruppen';
 import type {
   Komponentenart,
   Schriftfeld,
@@ -440,6 +441,29 @@ export function useSkizzenHandlungen(
     [tue, name, pflicht],
   );
 
+  /**
+   * Ändert die einsatzlokale Sprechgruppe (Bezeichnung, Betriebsart, Netz, Sicherheit, Hinweis);
+   * `vorher` trägt dieselben Felder wie `felder` mit den Werten davor und ist die Gegenhandlung
+   * (Tri-State: `null` leert). Ein Namenskonflikt (409) scheitert am Element; Rückgängig kann
+   * ebenso scheitern, wenn der alte Name inzwischen vergeben ist.
+   */
+  const aendereSprechgruppe = useCallback(
+    (key: string, id: number, felder: SprechgruppeFelder, vorher: SprechgruppeFelder) =>
+      tue({
+        beschreibung: `Sprechgruppe ${name(key)} ändern`,
+        element: key,
+        ausfuehren: async () => {
+          await pflicht().aendereSprechgruppe(id, felder);
+        },
+        zuruecknehmen: async () => {
+          await pflicht().aendereSprechgruppe(id, vorher);
+        },
+        // Der Name ist vergeben: der Server sagt es („… gibt es in diesem Einsatz schon“).
+        grund: (e) => (e instanceof ApiError && e.status === 409 ? e.message : null),
+      }),
+    [tue, name, pflicht],
+  );
+
   /** Unumkehrbar am Server (neue ID); die Seite fragt vorher nach. Rückgängig legt neu an. */
   const entferneKomponente = useCallback(
     (
@@ -700,6 +724,7 @@ export function useSkizzenHandlungen(
     entferneVerbindung,
     legeKomponenteAn,
     aendereKomponente,
+    aendereSprechgruppe,
     entferneKomponente,
     legeExterneStelleAn,
     legeBereichAn,

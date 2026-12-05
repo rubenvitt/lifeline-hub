@@ -36,6 +36,7 @@ import { ZURUECK_DECKKRAFT } from './skizze/SkizzenElemente';
 import { VERSCHOBEN_MELDUNG } from './skizze/useSkizzenHandlungen';
 import { tippeZeit } from '../test/zeitEingabe';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
+import type { SprechgruppenZeile } from './sprechgruppenplan';
 
 /**
  * Die Zeichenfläche als Ganzes (LFH-893, Spec-Szenarien aus `stab-fernmeldeskizze` und
@@ -1136,5 +1137,124 @@ describe('Fernmeldeskizze — Rechte und Geräte (6.5)', () => {
     await user.type(await screen.findByRole('combobox'), 'Marsch{Enter}');
     const menue = await screen.findByRole('menu', { name: 'Art der Verbindung' });
     expect(menue).toHaveAttribute('data-radial', 'true');
+  });
+});
+
+describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)', () => {
+  /** Einsatzlokal, vom Abschnitt „EA 1“ getragen. */
+  const LOKAL = sg(5, 'DMO', '505', true);
+
+  function netzLokal(): Fernmeldenetz {
+    return baueFernmeldenetz({
+      ...quellen({
+        sprechgruppen: daten([BN_BOS, LOKAL]),
+        abschnitte: daten([
+          abschnitt(1, { name: 'EA 1', sprechgruppen: [BN_BOS, LOKAL] }),
+          abschnitt(2, { name: 'EA 2', sprechgruppen: [BN_BOS] }),
+        ]),
+        einheiten: daten([]),
+      }),
+      rechte: ALLE,
+    });
+  }
+
+  /** Die Kanalbelegung dazu: nur auf die Vollständigkeit der Teilnehmer kommt es an. */
+  const PLAN: readonly SprechgruppenZeile[] = [
+    {
+      key: 'sg-5',
+      id: 5,
+      bezeichnung: '505',
+      betriebsart: 'DMO',
+      bedingung: 'DMO',
+      hinweis: null,
+      herkunft: 'einsatzlokal',
+      teilnehmer: { art: 'vollstaendig', teilnehmer: [] },
+    },
+  ];
+
+  function lokalBild(extra: object = { sprechgruppenplan: PLAN }) {
+    const aktionen = aktionenAttrappe();
+    vi.mocked(aktionen.aendereSprechgruppe).mockImplementation(async (id, felder) => ({
+      ...LOKAL,
+      id,
+      ...felder,
+    }));
+    return bild(netzLokal(), aktionen, extra);
+  }
+
+  it('„Teilnehmer hinzufügen …“ öffnet den Zuordnen-Dialog, auch an der Katalog-Schiene', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal());
+    await user.click(element('sg-1')!);
+    await user.click(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'TMO BN_BOS zuordnen' });
+    expect(within(dialog).getByRole('button', { name: 'Zuordnen' })).toBeInTheDocument();
+  });
+
+  it('Katalog-Schiene: die Angaben stehen lesend da, ohne „Entfernen“', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal());
+    await user.click(element('sg-1')!);
+    expect(within(paneel()).queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
+    expect(within(paneel()).queryByRole('button', { name: 'Entfernen' })).toBeNull();
+  });
+
+  it('einsatzlokal: die Bezeichnung ändern ruft den PATCH-Weg, Strg+Z mit dem alten Wert', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Bezeichnung bearbeiten' }));
+    const feld = within(paneel()).getByRole('textbox', { name: 'Bezeichnung' });
+    await user.clear(feld);
+    await user.type(feld, '506{Enter}');
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenCalledWith(5, { bezeichnung: '506' }),
+    );
+    act(() => element('sg-5')!.focus());
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenLastCalledWith(5, { bezeichnung: '505' }),
+    );
+  });
+
+  it('einsatzlokal: die Betriebsart wechseln sendet nur sie', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('radio', { name: /TMO/ }));
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenCalledWith(5, { betriebsart: 'TMO' }),
+    );
+  });
+
+  it('einsatzlokal: „Entfernen“ fragt zurück und entfernt erst mit „Lösen und entfernen“', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(frage).toHaveTextContent('DMO 505 ist 1 Stelle zugeordnet: EA 1.');
+    expect(aktionen!.entferneSprechgruppe).not.toHaveBeenCalled();
+    await user.click(within(frage).getByRole('button', { name: 'Lösen und entfernen' }));
+    await waitFor(() => expect(aktionen!.entferneSprechgruppe).toHaveBeenCalledWith(5));
+    expect(aktionen!.loese).toHaveBeenCalledWith('ab-1', 5);
+  });
+
+  it('ohne bekannte Teilnehmerliste ist „Entfernen“ gesperrt, mit dem Grund', async () => {
+    const user = userEvent.setup();
+    lokalBild({});
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(within(paneel()).getByText(/Teilnehmer nicht vollständig bekannt/)).toBeInTheDocument();
+  });
+
+  it('ohne Schreibweg: Knöpfe gesperrt mit dem Grund, die Angaben lesend', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal(), null, { sprechgruppenplan: PLAN });
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ })).toBeDisabled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(within(paneel()).getByText('Kein Schreibrecht im Einsatz')).toBeInTheDocument();
+    expect(within(paneel()).queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
   });
 });

@@ -38,6 +38,7 @@ import type {
 } from '../api/types';
 import type { Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
+import type { SprechgruppenZeile } from '../fernmeldewesen/sprechgruppenplan';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -77,6 +78,7 @@ interface BildProps {
   gewaehlt?: string | null;
   onWahl?: (key: string | null) => void;
   druckt?: boolean;
+  sprechgruppenplan?: readonly SprechgruppenZeile[];
 }
 const { bild } = vi.hoisted(() => ({ bild: { props: null as BildProps | null } }));
 vi.mock('../fernmeldewesen/FernmeldeskizzeBild', () => ({
@@ -1942,6 +1944,20 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
       within(zeile(container, 9)).getByRole('button', { name: /Teilnehmer hinzufügen/ }),
     ).toBeDisabled();
     expect(within(kanal(container)).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+  });
+
+  it('die Skizze bekommt die Kanalbelegung: daraus liest sie die Vollständigkeit der Teilnehmer', async () => {
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/fernmeldewesen?ansicht=skizze' },
+    );
+    await screen.findByRole('region', { name: 'Fernmeldeskizze' });
+    await waitFor(() => {
+      const zeile = bild.props?.sprechgruppenplan?.find((z) => z.id === 1);
+      expect(zeile?.teilnehmer.art).toBe('vollstaendig');
+    });
   });
 
   it('der Druck trägt keine Aktionen', async () => {

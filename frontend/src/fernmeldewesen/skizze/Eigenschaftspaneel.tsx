@@ -8,8 +8,10 @@
  *   Lücken, „Verbinden mit …“ und „zum Datensatz ›“ (ein Sprung, keine Handlung).
  * - **Ohne Recht** (D8) nennt das Paneel den Grund („Einheiten: kein Schreibrecht“) und zeigt
  *   die Werte nur lesend; ohne Schreibweg im Einsatz und mobil ebenso.
- * - **Schiene:** nur lesend (Katalog-Einträge gelten org-weit), mit Verweis auf die
- *   Sprechgruppen-Darstellung des Funkplans.
+ * - **Schiene** (LLH-2413, das Ende „Sprechgruppe“): „Teilnehmer hinzufügen …“ öffnet den
+ *   Zuordnen-Dialog. Eine einsatzlokale Sprechgruppe lässt sich hier ändern (Inline-Angaben über
+ *   `aendereSprechgruppe`, mit Rückgängig) und entfernen (Rückfrage); Katalog-Einträge gelten
+ *   org-weit und stehen lesend da. Dazu der Verweis auf die Kanalbelegung des Funkplans.
  */
 import { Alert, Button, Flex, Input, theme } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -18,6 +20,7 @@ import { Link } from 'react-router';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { ZeitpunktEingabe, type ZeitArt } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
+import type { Betriebsart } from '../../api/types';
 import type {
   Komponentenart,
   Verbindungsart,
@@ -39,11 +42,13 @@ import {
   useRollen,
 } from '../../components/instrument/index';
 import { Select } from '../../components/Select';
+import { SPRECHGRUPPE_BEDINGUNG_MAX } from '../../api/eingabegrenzen';
 import Tastenkuerzel from '../../components/Tastenkuerzel';
 import { funkplanPfad } from '../../routing/deeplinks';
 import type { Fernmeldenetz, NetzStelle } from '../fernmeldeskizze';
 import { STELLENART_LABEL } from '../kommunikationsplan';
-import { HERKUNFT_LABEL } from '../sprechgruppenplan';
+import { entfernenLage } from '../sprechgruppeEntfernen';
+import { HERKUNFT_LABEL, type SprechgruppenZeile } from '../sprechgruppenplan';
 import { linkZeilenzielStil } from '../../components/linkZeilenziel';
 import { KennungsLink } from '../../components/kennungsLink';
 import {
@@ -250,7 +255,21 @@ export interface EigenschaftspaneelProps {
   onEntfernenFrage: (key: string) => void;
   /** Wählt ein Element der Fläche (Leerzustand: das Schriftfeld). */
   onWahl: (key: string) => void;
+  /** Öffnet den Dialog „Teilnehmer hinzufügen“ für die Sprechgruppe (LLH-2413). */
+  onZuordnen: (sprechgruppeId: number) => void;
+  /** Öffnet die Rückfrage „Sprechgruppe entfernen“ (LLH-2413). */
+  onEntfernenSprechgruppe: (sprechgruppeId: number) => void;
+  /**
+   * Die Kanalbelegung des Funkplans (`baueSprechgruppenplan`): aus ihr kommt, ob die Teilnehmer
+   * vollständig bekannt sind. Fehlt sie, ist „Entfernen“ gesperrt.
+   */
+  sprechgruppenplan?: readonly SprechgruppenZeile[];
 }
+
+const BETRIEBSART_OPTIONEN = [
+  { wert: 'TMO', label: 'TMO' },
+  { wert: 'DMO', label: 'DMO' },
+] as const satisfies readonly { wert: Betriebsart; label: string }[];
 
 /** Das Paneel; die Überschrift ist das Ziel von Enter auf der Fläche (`ref`). */
 const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProps>(
@@ -265,6 +284,9 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
       onVerbinden,
       onEntfernenFrage,
       onWahl,
+      onZuordnen,
+      onEntfernenSprechgruppe,
+      sprechgruppenplan,
     } = props;
     const { token, rollen } = useRollen();
     const stiche = stichleitungen(netz);
@@ -472,24 +494,87 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
         </>
       );
     } else if (schiene) {
+      // Zuordnen braucht den Schreibweg, nicht das Recht auf Skizzeneigenes; mobil nur lesen wie
+      // jede Fläche. Katalog-Einträge ändert und entfernt nur die Stammdatenpflege.
+      const darf = skizzeGrund == null;
+      const lokal = schiene.herkunft === 'einsatzlokal';
+      const vorher = {
+        bezeichnung: schiene.bezeichnung,
+        betriebsart: schiene.betriebsart,
+        hinweis: schiene.hinweis,
+        netz: schiene.netz,
+        sicherheit: schiene.sicherheit,
+      };
+      const aendere = (felder: Parameters<typeof h.aendereSprechgruppe>[2]) =>
+        h
+          .aendereSprechgruppe(
+            schiene.key,
+            schiene.id,
+            felder,
+            Object.fromEntries(
+              Object.keys(felder).map((k) => [k, vorher[k as keyof typeof vorher]]),
+            ),
+          )
+          .catch(() => {});
+      const entfernenGrund = !darf
+        ? skizzeGrund
+        : (entfernenLage(
+            netz,
+            schiene.id,
+            sprechgruppenplan?.find((z) => z.id === schiene.id)?.teilnehmer ?? {
+              art: 'unbekannt',
+              fehlend: [],
+            },
+          )?.gesperrt ?? null);
+      const textFeld = (etikett: string, feld: 'hinweis' | 'netz' | 'sicherheit') => (
+        <TextAngabe
+          etikett={etikett}
+          wert={schiene[feld]}
+          darf={lokal && darf}
+          // Wie im Dialog: Netz und Sicherheit sind kurz (`SPRECHGRUPPE_BEDINGUNG_MAX`), der Hinweis frei.
+          maxLaenge={feld === 'hinweis' ? undefined : SPRECHGRUPPE_BEDINGUNG_MAX}
+          onSpeichern={(w) => aendere({ [feld]: w })}
+        />
+      );
       inhalt = (
         <>
           {kopf(schiene.zeichen, 'Sammelschiene')}
+          {grundHinweis(skizzeGrund)}
           {meldungHinweis}
           <Datenraster spalten={1} beschriftung={`Angaben zu ${schiene.zeichen}`}>
-            <Datenfeld label="Betriebsart">{schiene.betriebsart}</Datenfeld>
+            <Datenfeld label="Betriebsart">
+              {lokal && darf ? (
+                <Segmentleiste<Betriebsart>
+                  beschriftung="Betriebsart"
+                  optionen={BETRIEBSART_OPTIONEN}
+                  wert={schiene.betriebsart}
+                  onWechsel={(betriebsart) => {
+                    if (betriebsart !== schiene.betriebsart) void aendere({ betriebsart });
+                  }}
+                />
+              ) : (
+                schiene.betriebsart
+              )}
+            </Datenfeld>
             <Datenfeld label="Bezeichnung" mono>
-              {schiene.bezeichnung}
+              {lokal && darf ? (
+                <TextAngabe
+                  etikett="Bezeichnung"
+                  wert={schiene.bezeichnung}
+                  darf
+                  onSpeichern={(w) =>
+                    w == null
+                      ? Promise.reject(new Error('Bezeichnung fehlt'))
+                      : aendere({ bezeichnung: w })
+                  }
+                />
+              ) : (
+                schiene.bezeichnung
+              )}
             </Datenfeld>
-            <Datenfeld label="Netz">
-              <Wert>{schiene.netz}</Wert>
-            </Datenfeld>
-            <Datenfeld label="Sicherheit">
-              <Wert>{schiene.sicherheit}</Wert>
-            </Datenfeld>
-            <Datenfeld label="Hinweis">
-              <Wert>{schiene.hinweis}</Wert>
-            </Datenfeld>
+            <Datenfeld label="Netz">{textFeld('Netz', 'netz')}</Datenfeld>
+            <Datenfeld label="Sicherheit">{textFeld('Sicherheit', 'sicherheit')}</Datenfeld>
+            <Datenfeld label="Hinweis">{textFeld('Hinweis', 'hinweis')}</Datenfeld>
             <Datenfeld label="Herkunft">{HERKUNFT_LABEL[schiene.herkunft]}</Datenfeld>
             <Datenfeld label="Teilnehmer">
               {schiene.teilnehmer.length === 0 ? (
@@ -530,6 +615,30 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
               </Datenfeld>
             ) : null}
           </Datenraster>
+          <Flex
+            gap={token.marginSM}
+            wrap
+            align="center"
+            style={{ marginBlockStart: token.marginSM }}
+          >
+            <Button disabled={!darf} onClick={() => onZuordnen(schiene.id)}>
+              Teilnehmer hinzufügen …
+            </Button>
+            {lokal ? (
+              <Button
+                danger
+                disabled={entfernenGrund != null}
+                onClick={() => onEntfernenSprechgruppe(schiene.id)}
+              >
+                Entfernen
+              </Button>
+            ) : null}
+          </Flex>
+          {lokal && darf && entfernenGrund ? (
+            <div style={{ color: rollen.gedaempft, marginBlockStart: token.marginXS }}>
+              {entfernenGrund}
+            </div>
+          ) : null}
           <div style={{ marginBlockStart: token.marginSM }}>
             <Sprung ziel={funkplanPfad(netz.einsatzId, { ansicht: 'sprechgruppen' })}>
               Sprechgruppe in der Kanalbelegung

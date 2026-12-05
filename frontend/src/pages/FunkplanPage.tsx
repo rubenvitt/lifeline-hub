@@ -758,6 +758,7 @@ function SkizzenBereich({
   druckt,
   befehle,
   onHalten,
+  sprechgruppenplan,
 }: {
   abschnitte: AbrufZustand;
   netz: Fernmeldenetz;
@@ -771,6 +772,8 @@ function SkizzenBereich({
   druckt: boolean;
   befehle: Befehlsstapel;
   onHalten: (halten: boolean) => void;
+  /** Die Kanalbelegung: die Skizze liest daraus die Vollständigkeit der Teilnehmer (LLH-2413). */
+  sprechgruppenplan: readonly SprechgruppenZeile[];
 }) {
   const { rollen } = useRollen();
   if (abschnitte === 'laden') return <SeitenSkeleton />;
@@ -794,6 +797,7 @@ function SkizzenBereich({
       druckt={druckt}
       befehle={befehle}
       onHalten={onHalten}
+      sprechgruppenplan={sprechgruppenplan}
     />
   );
 }
@@ -1030,7 +1034,9 @@ export default function FunkplanPage() {
   // externe Stellen und Komponenten (LFH-893).
   const sprechgruppenplan = useMemo(
     () =>
-      ansicht === 'sprechgruppen'
+      // Auch die Skizze liest daraus, ob die Teilnehmer einer Sprechgruppe vollständig bekannt
+      // sind, bevor sie „Entfernen“ anbietet (LLH-2413): dieselbe Rechnung, keine eigene.
+      ansicht === 'sprechgruppen' || ansicht === 'skizze'
         ? baueSprechgruppenplan(quellen, einsatzId, { stellen, skizze: skizzenDaten })
         : [],
     [ansicht, quellen, einsatzId, stellen, skizzenDaten],
@@ -1437,6 +1443,7 @@ export default function FunkplanPage() {
               druckt={druckt}
               befehle={befehle}
               onHalten={onSkizzeHaelt}
+              sprechgruppenplan={sprechgruppenplan}
             />
           ) : ansicht === 'sprechgruppen' ? (
             <SprechgruppenSicht
