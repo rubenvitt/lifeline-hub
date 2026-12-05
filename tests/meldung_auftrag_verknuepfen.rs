@@ -214,7 +214,32 @@ async fn verknuepfen_einer_meldung_mit_geltendem_auftrag_ist_409() {
 
     let (s, v) = verknuepfen(&app, &admin, e, mid, anderer).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert!(v.to_string().contains("erteilt"), "der Grund nennt die Erteilung: {v}");
     assert_eq!(meldung_laden(&app, &admin, e, mid).await["auftrag_id"], erteilt);
+}
+
+/// Review LLH-2411 (I2): ist die Meldung schon nachträglich verknüpft, nennt der 409 die
+/// Verknüpfung mit ihrem Auftrag, nicht eine Erteilung, die es nie gab.
+#[tokio::test]
+async fn verknuepfen_einer_schon_verknuepften_meldung_nennt_den_auftrag() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let mid = meldung_anlegen(&app, &admin, e).await;
+    let erster = auftrag_anlegen(&app, &admin, e, "erster").await;
+    let zweiter = auftrag_anlegen(&app, &admin, e, "zweiter").await;
+    let lfd = auftrag_laden(&app, &admin, e, erster).await["lfd_nr"].clone();
+
+    let (s, v) = verknuepfen(&app, &admin, e, mid, erster).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = verknuepfen(&app, &admin, e, mid, zweiter).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    let grund = v.to_string();
+    assert!(
+        grund.contains(&format!("schon mit Auftrag #{lfd} verknüpft")),
+        "der Grund nennt den verknüpften Auftrag: {grund}"
+    );
+    assert!(!grund.contains("erteilt"), "keine Erteilung behaupten: {grund}");
 }
 
 #[tokio::test]

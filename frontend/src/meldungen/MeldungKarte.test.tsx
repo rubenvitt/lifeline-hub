@@ -212,6 +212,21 @@ describe('MeldungKarte — mit Auftrag verknüpfen und lösen (LLH-2411)', () =>
     expect(cb.onAuftragLoesen).toHaveBeenCalledWith(m);
   });
 
+  it('ein verknüpfter, inzwischen aufgehobener Auftrag lässt sich lösen (Spec §5)', async () => {
+    const cb = mitVerknuepfen();
+    const m = meldung({
+      status: 'neu',
+      auftrag_id: 99,
+      is_auftrag_verknuepft: true,
+      is_auftrag_aufgehoben: true,
+    });
+    renderKarte(<MeldungKarte meldung={m} einsatzId={7} {...cb} />);
+    await userEvent.click(
+      within(await oeffneAktionsmenue()).getByRole('menuitem', { name: 'Vom Auftrag lösen' }),
+    );
+    expect(cb.onAuftragLoesen).toHaveBeenCalledWith(m);
+  });
+
   it('ein aus der Meldung erteilter Auftrag bietet weder Lösen noch Verknüpfen an', async () => {
     renderKarte(
       <MeldungKarte
