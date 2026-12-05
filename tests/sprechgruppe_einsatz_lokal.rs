@@ -73,3 +73,191 @@ async fn anlegen_sendet_sprechgruppe_nur_wenn_neu() {
         "nur das wirksame Anlegen meldet"
     );
 }
+
+async fn patch(
+    a: &Aufbau,
+    einsatz: i64,
+    sg: i64,
+    body: serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    anfrage_json(
+        &a.app,
+        "PATCH",
+        &format!("/api/incidents/{einsatz}/talk-groups/{sg}"),
+        &a.admin,
+        Some(&body),
+    )
+    .await
+}
+
+fn meldung(json: &serde_json::Value) -> String {
+    json.to_string()
+}
+
+#[tokio::test]
+async fn patch_benennt_um_und_behaelt_zuordnung() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let eh = einheit_bilden(&a.app, &a.admin, a.einsatz, "1. Zug").await;
+    let (status, _) = anfrage(
+        &a.app,
+        "PUT",
+        &format!("/api/incidents/{}/units/{eh}/talk-groups/{sg}", a.einsatz),
+        &a.admin,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let mut rx = a.live.abonniere(a.einsatz);
+
+    let (status, json) = patch(&a, a.einsatz, sg, json!({"bezeichnung": "312"})).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["bezeichnung"], "312");
+    assert_eq!(json["id"], sg);
+
+    let (_, einheiten) = anfrage(
+        &a.app,
+        "GET",
+        &format!("/api/incidents/{}/units", a.einsatz),
+        &a.admin,
+        None,
+    )
+    .await;
+    let einheit = einheiten
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == eh)
+        .unwrap();
+    assert_eq!(einheit["sprechgruppen"][0]["id"], sg);
+    assert_eq!(einheit["sprechgruppen"][0]["bezeichnung"], "312");
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 1);
+}
+
+#[tokio::test]
+async fn patch_aendert_kein_etb() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let mut rx = a.live.abonniere(a.einsatz);
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"hinweis": "Führung"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zaehle(&mut rx, LiveEvent::Etb), 0);
+}
+
+#[tokio::test]
+async fn patch_ohne_wirkung_sendet_nichts() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let mut rx = a.live.abonniere(a.einsatz);
+    let (status, _) = patch(&a, a.einsatz, sg, json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"bezeichnung": "311"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 0);
+}
+
+#[tokio::test]
+async fn patch_tri_state() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let (status, json) = patch(&a, a.einsatz, sg, json!({"hinweis": "Führung"})).await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    assert_eq!(json["hinweis"], "Führung");
+    let (_, json) = patch(&a, a.einsatz, sg, json!({})).await;
+    assert_eq!(json["hinweis"], "Führung", "fehlendes Feld lässt stehen");
+    let (_, json) = patch(&a, a.einsatz, sg, json!({"hinweis": null})).await;
+    assert!(json["hinweis"].is_null(), "null leert");
+
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"netz": "x".repeat(41)})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"bezeichnung": "  "})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = patch(&a, a.einsatz, sg, json!({"betriebsart": "XYZ"})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn patch_auf_vorhandenen_namen_ist_409() {
+    let a = aufbau().await;
+    lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let zweite = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "312", "TMO").await;
+    let mut rx = a.live.abonniere(a.einsatz);
+    let (status, json) = patch(&a, a.einsatz, zweite, json!({"bezeichnung": "311"})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json:?}");
+    assert!(
+        meldung(&json).contains("gibt es in diesem Einsatz schon"),
+        "{json:?}"
+    );
+    let (_, liste) = anfrage(
+        &a.app,
+        "GET",
+        &format!("/api/incidents/{}/talk-groups", a.einsatz),
+        &a.admin,
+        None,
+    )
+    .await;
+    let namen: Vec<&str> = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["bezeichnung"].as_str().unwrap())
+        .collect();
+    assert!(namen.contains(&"312"), "312 unverändert: {namen:?}");
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 0);
+}
+
+#[tokio::test]
+async fn patch_auf_katalognamen_ist_409() {
+    let a = aufbau().await;
+    let (status, _) = anfrage_json(
+        &a.app,
+        "POST",
+        "/api/talk-groups",
+        &a.admin,
+        Some(&json!({"bezeichnung": "401", "betriebsart": "TMO"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "311", "TMO").await;
+    let (status, json) = patch(&a, a.einsatz, sg, json!({"bezeichnung": "401"})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json:?}");
+    assert!(
+        meldung(&json).contains("steht schon im Katalog"),
+        "{json:?}"
+    );
+}
+
+#[tokio::test]
+async fn patch_katalog_oder_fremder_einsatz_ist_404() {
+    let a = aufbau().await;
+    let (status, katalog) = anfrage_json(
+        &a.app,
+        "POST",
+        "/api/talk-groups",
+        &a.admin,
+        Some(&json!({"bezeichnung": "401", "betriebsart": "TMO"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let katalog_id = katalog["id"].as_i64().unwrap();
+    let (status, _) = patch(&a, a.einsatz, katalog_id, json!({"hinweis": "x"})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let anderer = einsatz_anlegen(&a.app, &a.admin).await;
+    let fremd = lokale_sprechgruppe(&a.app, &a.admin, anderer, "311", "TMO").await;
+    let (status, _) = patch(&a, a.einsatz, fremd, json!({"bezeichnung": "999"})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, liste) = anfrage(
+        &a.app,
+        "GET",
+        &format!("/api/incidents/{anderer}/talk-groups"),
+        &a.admin,
+        None,
+    )
+    .await;
+    assert!(liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["id"] == fremd && s["bezeichnung"] == "311"));
+}

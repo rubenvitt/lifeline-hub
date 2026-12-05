@@ -345,6 +345,110 @@ pub async fn anlegen_einsatz_lokal(
     })
 }
 
+/// Teil-Patch einer einsatz-lokalen Sprechgruppe (LLH-2413), Tri-State wie [`KatalogPatch`],
+/// aber ohne `sortier`.
+#[derive(Debug, Default)]
+pub struct LokalPatch<'a> {
+    pub bezeichnung: Option<&'a str>,
+    pub betriebsart: Option<&'a str>,
+    pub hinweis: Option<Option<&'a str>>,
+    pub netz: Option<Option<&'a str>>,
+    pub sicherheit: Option<Option<&'a str>>,
+}
+
+/// Übersetzt einen Unique-Verstoß auf dem Einsatz-Index in `Conflict` (anders als
+/// [`sprechgruppe_conflict`], dessen Text vom Katalog spricht).
+fn lokal_conflict<T>(e: sqlx::Error, bezeichnung: &str, betriebsart: &str) -> Result<T, AppError> {
+    if let sqlx::Error::Database(db) = &e {
+        if db.is_unique_violation() {
+            return Err(AppError::Conflict(format!(
+                "Sprechgruppe „{bezeichnung}“ ({betriebsart}) gibt es in diesem Einsatz schon"
+            )));
+        }
+    }
+    Err(e.into())
+}
+
+/// Lädt die einsatz-lokale Sprechgruppe `id` dieses Einsatzes; Katalogzeile, fremder Einsatz oder
+/// fremde Org sind `NotFound`.
+async fn lade_einsatz_lokal(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<Sprechgruppe, AppError> {
+    sqlx::query_as::<_, Sprechgruppe>(sqlx::AssertSqlSafe(format!(
+        "SELECT {SPALTEN} FROM sprechgruppe WHERE id = ? AND org_id = ? AND einsatz_id = ?"
+    )))
+    .bind(id)
+    .bind(org_id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// Ändert eine einsatz-lokale Sprechgruppe (LLH-2413). Die `id` bleibt, damit Zuordnungen und Lage
+/// halten. Ein neuer Name, der im Einsatz oder im Katalog schon vorkommt, ist `Conflict`; das
+/// `bool` sagt, ob sich eine Spalte wirklich geändert hat (nur dann meldet die Route live).
+pub async fn aendere_einsatz_lokal(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+    patch: LokalPatch<'_>,
+) -> Result<(Sprechgruppe, bool), AppError> {
+    crate::write_retry!(pool, |conn| {
+        let vorher = lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let bezeichnung = patch.bezeichnung.unwrap_or(&vorher.bezeichnung);
+        let betriebsart = patch.betriebsart.unwrap_or(vorher.betriebsart.as_str());
+        let name_aendert =
+            bezeichnung != vorher.bezeichnung || betriebsart != vorher.betriebsart.as_str();
+        if name_aendert
+            && katalog_gleichen_namens(conn, org_id, einsatz_id, bezeichnung, betriebsart)
+                .await?
+                .is_some()
+        {
+            return Err(AppError::Conflict(format!(
+                "Sprechgruppe „{bezeichnung}“ ({betriebsart}) steht schon im Katalog"
+            )));
+        }
+        let ergebnis = sqlx::query(
+            "UPDATE sprechgruppe SET \
+            bezeichnung = CASE WHEN ?1 IS NULL THEN bezeichnung ELSE ?2 END, \
+            betriebsart = CASE WHEN ?3 IS NULL THEN betriebsart ELSE ?4 END, \
+            hinweis = CASE WHEN ?5 IS NULL THEN hinweis ELSE ?6 END, \
+            netz = CASE WHEN ?7 IS NULL THEN netz ELSE ?8 END, \
+            sicherheit = CASE WHEN ?9 IS NULL THEN sicherheit ELSE ?10 END \
+         WHERE id = ?11 AND org_id = ?12 AND einsatz_id = ?13",
+        )
+        .bind(patch.bezeichnung.map(|_| 1_i64))
+        .bind(patch.bezeichnung)
+        .bind(patch.betriebsart.map(|_| 1_i64))
+        .bind(patch.betriebsart)
+        .bind(patch.hinweis.map(|_| 1_i64))
+        .bind(patch.hinweis.and_then(|v| v))
+        .bind(patch.netz.map(|_| 1_i64))
+        .bind(patch.netz.and_then(|v| v))
+        .bind(patch.sicherheit.map(|_| 1_i64))
+        .bind(patch.sicherheit.and_then(|v| v))
+        .bind(id)
+        .bind(org_id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await;
+        if let Err(e) = ergebnis {
+            return lokal_conflict(e, bezeichnung, betriebsart);
+        }
+        let nachher = lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let geaendert = (&nachher.bezeichnung, nachher.betriebsart, &nachher.hinweis)
+            != (&vorher.bezeichnung, vorher.betriebsart, &vorher.hinweis)
+            || nachher.netz != vorher.netz
+            || nachher.sicherheit != vorher.sicherheit;
+        Ok((nachher, geaendert))
+    })
+}
+
 /// Alle Paare aus Katalog-Sprechgruppe und gleichnamiger Einsatz-Sprechgruppe der Org, die am
 /// Spiegel kollidieren (LLH-1645, Altbestand vor der Sperre), je Katalog-Sprechgruppe nach Einsatz
 /// sortiert. Nur erkannt, nie umbenannt.

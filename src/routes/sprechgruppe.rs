@@ -183,6 +183,32 @@ fn bedingung_tri(
     Ok(wert)
 }
 
+/// Body von `PATCH /api/incidents/{id}/talk-groups/{sg}` (LLH-2413): Tri-State wie
+/// [`PatchKatalog`], ohne `sortier`.
+#[derive(Debug, Deserialize)]
+pub struct PatchEinsatzLokal {
+    pub bezeichnung: Option<String>,
+    pub betriebsart: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub hinweis: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub netz: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub sicherheit: Option<Option<String>>,
+}
+
+/// Dieselbe Prüfung wie `normalisiere_patch_katalog`; `sortier` gibt es hier nicht.
+fn normalisiere_patch_lokal(body: PatchEinsatzLokal) -> Result<PatchNormalisiert, AppError> {
+    normalisiere_patch_katalog(PatchKatalog {
+        bezeichnung: body.bezeichnung,
+        betriebsart: body.betriebsart,
+        hinweis: body.hinweis,
+        netz: body.netz,
+        sicherheit: body.sicherheit,
+        sortier: None,
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Normalisierung einsatz-lokal
 // ---------------------------------------------------------------------------
@@ -336,6 +362,39 @@ pub async fn anlegen_einsatz_lokal(
             .publiziere_einsatz(einsatz_id, LiveEvent::Sprechgruppe);
     }
     Ok((StatusCode::CREATED, Json(sg.anzeige())))
+}
+
+/// PATCH /api/incidents/{id}/talk-groups/{sg} — einsatz-lokale Sprechgruppe ändern (LLH-2413).
+/// Schreibrecht + aktiver Einsatz; Katalogzeile oder Sprechgruppe eines anderen Einsatzes → 404,
+/// Name im Einsatz oder Katalog vorhanden → 409. Live nur bei wirksamer Änderung; kein ETB.
+pub async fn aendern_einsatz_lokal(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff,
+    PfadParam((_, sg_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<PatchEinsatzLokal>,
+) -> Result<Json<SprechgruppeAnzeige>, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    let n = normalisiere_patch_lokal(body)?;
+    let (sg, geaendert) = sg_repo::aendere_einsatz_lokal(
+        &state.pool,
+        ctx.einsatz.org_id,
+        einsatz_id,
+        sg_id,
+        sg_repo::LokalPatch {
+            bezeichnung: n.bezeichnung.as_deref(),
+            betriebsart: n.betriebsart.as_deref(),
+            hinweis: n.hinweis.as_ref().map(|v| v.as_deref()),
+            netz: n.netz.as_ref().map(|v| v.as_deref()),
+            sicherheit: n.sicherheit.as_ref().map(|v| v.as_deref()),
+        },
+    )
+    .await?;
+    if geaendert {
+        state
+            .live
+            .publiziere_einsatz(einsatz_id, LiveEvent::Sprechgruppe);
+    }
+    Ok(Json(sg.anzeige()))
 }
 
 // ---------------------------------------------------------------------------
