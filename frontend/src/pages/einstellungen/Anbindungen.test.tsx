@@ -177,13 +177,13 @@ describe('Anbindungen (LLH-1652)', () => {
     await user.click(screen.getByRole('button', { name: /Anbindung anlegen/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Traccar-Brücke');
-    await user.click(within(dialog).getByRole('checkbox', { name: /Positionen einliefern/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /Rechner nutzen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Anlegen und Code zeigen' }));
     await waitFor(() =>
       expect(aufrufe).toEqual([
         {
           pfad: 'anlegen',
-          body: { name: 'Traccar-Brücke', scopes: ['positionen:write'], gueltig_bis: null },
+          body: { name: 'Traccar-Brücke', scopes: ['rechner:use'], gueltig_bis: null },
         },
       ]),
     );
@@ -385,6 +385,76 @@ describe('Anbindungen (LLH-1652)', () => {
     await user.click(screen.getByRole('button', { name: 'Zugang bearbeiten' }));
     expect(screen.getByRole('checkbox', { name: /Lage lesen/ })).toBeEnabled();
     expect(screen.getByRole('checkbox', { name: /Rechner nutzen/ })).toBeDisabled();
+  });
+});
+
+describe('Anbindungen · Rechte ohne Weg (LLH-2335)', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+
+  it('sperrt beim Anlegen Rechte ohne Weg und nennt den Einwurf-Zugang', async () => {
+    stelleBereit([]);
+    const user = userEvent.setup();
+    renderSeiten();
+    await user.click(await screen.findByRole('button', { name: /Anbindung anlegen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Alarmmeldungen einliefern/ }),
+    ).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: /Positionen einliefern/ })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: /Lage lesen/ })).toBeEnabled();
+    const hinweis = dialog.querySelector('[data-lfh="anbindung-rechte-ohne-weg"]')!;
+    expect(hinweis.textContent).toContain('„Alarmmeldungen einliefern“');
+    expect(hinweis.textContent).toContain('„Positionen einliefern“');
+    expect(hinweis.textContent).toContain('Einwurf-Zugang');
+  });
+
+  it('markiert ein vorhandenes Recht ohne Weg in der Liste', async () => {
+    stelleBereit([zugang('a', { scopes: ['alarmmeldungen:write', 'lage:read'] })]);
+    renderSeiten();
+    await screen.findByText('Adapter a');
+    const rechte = document.querySelector('[data-lfh="anbindung-rechte"]')!;
+    expect(rechte.textContent).toBe(
+      'Alarmmeldungen einliefern alarmmeldungen:write (ohne Wirkung) · Lage lesen lage:read',
+    );
+  });
+
+  it('behält ein vorhandenes Recht ohne Weg in der Ansicht und lässt es abwählen', async () => {
+    const aufrufe = stelleBereit([zugang('a', { scopes: ['alarmmeldungen:write', 'lage:read'] })]);
+    const user = userEvent.setup();
+    renderSeiten('/admin/einstellungen/anbindungen/a');
+    await user.click(await screen.findByRole('button', { name: 'Zugang bearbeiten' }));
+    const alarm = screen.getByRole('checkbox', { name: /Alarmmeldungen einliefern/ });
+    expect(alarm).toBeChecked();
+    expect(alarm).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: /Positionen einliefern/ })).toBeDisabled();
+    // Nur umbenennen: das Recht geht unverändert mit, nichts wird still entfernt.
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Leitstelle');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(aufrufe.some((a) => a.pfad === 'aendern')).toBe(true));
+    const patch = aufrufe.find((a) => a.pfad === 'aendern')!.body as Record<string, unknown>;
+    expect(patch.scopes).toBeUndefined();
+  });
+
+  it('nennt am ELW beide Sperrgründe', async () => {
+    stelleBereit([], HUB);
+    const user = userEvent.setup();
+    renderSeiten();
+    await user.click(await screen.findByRole('button', { name: /Anbindung anlegen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Anbindung anlegen' });
+    expect(dialog.querySelector('[data-lfh="anbindung-rechte-am-hub"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-lfh="anbindung-rechte-ohne-weg"]')).not.toBeNull();
+  });
+
+  it('zeigt einen unbekannten Scope ohne Markierung', async () => {
+    stelleBereit([zugang('a', { scopes: ['neu:read'] })]);
+    renderSeiten();
+    await screen.findByText('Adapter a');
+    const rechte = document.querySelector('[data-lfh="anbindung-rechte"]')!;
+    expect(rechte.textContent).toBe('neu:read neu:read');
   });
 });
 

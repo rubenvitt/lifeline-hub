@@ -5,7 +5,15 @@ import { Stapel, monoStil, useRollen } from '../../components/instrument';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
-import { AM_HUB_SCOPE, SCOPES, SCOPE_TEXT, scopeText } from '../../api/anbindungen';
+import {
+  AM_HUB_SCOPE,
+  SCOPES,
+  SCOPES_OHNE_WEG,
+  SCOPE_TEXT,
+  SCOPE_WIRKT,
+  scopeText,
+  scopeWirkt,
+} from '../../api/anbindungen';
 import type { AnbindungAnzeige, AnbindungCode, Scope } from '../../api/types';
 
 /** Rechte eines Zugangs: Klartext und daneben der Wire-Wert für den Abgleich mit dem Fremdsystem. */
@@ -18,6 +26,9 @@ export function RechteText({ scopes }: { scopes: readonly string[] }) {
           {i > 0 && ' · '}
           {scopeText(s)}{' '}
           <span style={{ ...monoStil('monoFein', 500), color: rollen.schwach }}>{s}</span>
+          {scopeWirkt(s) === false && (
+            <span style={{ color: rollen.schwach }}> (ohne Wirkung)</span>
+          )}
         </span>
       ))}
     </span>
@@ -27,8 +38,9 @@ export function RechteText({ scopes }: { scopes: readonly string[] }) {
 /**
  * Auswahl der Rechte für Anlegen und Bearbeiten (Form-Steuerelement: `value`/`onChange` gehen an
  * die Gruppe). Meldet sich die Instanz bei einem Hub (`amHubGrund`, der Grund vom Server), ist nur
- * „Meldungen einreichen“ wählbar (LLH-2112); ein Recht, das der Zugang schon hat (`behalten`),
- * lässt sich dort noch abwählen.
+ * „Meldungen einreichen“ wählbar (LLH-2112). Ein Recht ohne Weg (`SCOPE_WIRKT`, LLH-2335) ist nie
+ * neu wählbar; die Zeile darunter nennt den Einwurf-Zugang. Ein Recht, das der Zugang schon hat
+ * (`behalten`), lässt sich in beiden Fällen noch abwählen.
  */
 export function RechteAuswahl({
   amHubGrund = null,
@@ -39,7 +51,9 @@ export function RechteAuswahl({
   behalten?: readonly Scope[];
 } & ComponentProps<typeof Checkbox.Group<Scope>>) {
   const { rollen } = useRollen();
-  const gesperrt = (s: Scope) => amHubGrund != null && s !== AM_HUB_SCOPE && !behalten.includes(s);
+  const gesperrt = (s: Scope) =>
+    !behalten.includes(s) && (!SCOPE_WIRKT[s] || (amHubGrund != null && s !== AM_HUB_SCOPE));
+  const ohneWeg = SCOPES_OHNE_WEG.filter((s) => !behalten.includes(s));
   return (
     <Stapel abstand="xs">
       <Checkbox.Group<Scope> {...gruppe}>
@@ -52,6 +66,13 @@ export function RechteAuswahl({
           ))}
         </Stapel>
       </Checkbox.Group>
+      {ohneWeg.length > 0 && (
+        <Typography.Text type="secondary" data-lfh="anbindung-rechte-ohne-weg">
+          {`${ohneWeg.map((s) => `„${SCOPE_TEXT[s]}“`).join(' und ')} ${
+            ohneWeg.length > 1 ? 'öffnen' : 'öffnet'
+          } bei einer Anbindung noch nichts. Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (Paneel „Einwurf-Zugänge“ auf der Seite „Anbindungen“).`}
+        </Typography.Text>
+      )}
       {amHubGrund != null && (
         <Typography.Text type="secondary" data-lfh="anbindung-rechte-am-hub">
           {`${amHubGrund} Hier ist nur „${SCOPE_TEXT[AM_HUB_SCOPE]}“ wählbar.`}
