@@ -1577,7 +1577,7 @@ export default function PersonenPage() {
 
       {sichtungFuer?.einsatzId === einsatzId && (
         <SichtungDialog
-          key={sichtungFuer.person.id}
+          key={`sichten-${sichtungFuer.person.id}`}
           einsatzId={einsatzId}
           person={sichtungFuer.person}
           offen
@@ -1592,7 +1592,7 @@ export default function PersonenPage() {
       )}
       {uebergabeFuer?.einsatzId === einsatzId && (
         <UebergabeDialog
-          key={uebergabeFuer.person.id}
+          key={`uebergabe-${uebergabeFuer.person.id}`}
           einsatzId={einsatzId}
           person={uebergabeFuer.person}
           onErfasst={() => {
@@ -1606,7 +1606,7 @@ export default function PersonenPage() {
       )}
       {uhsFuer?.einsatzId === einsatzId && (
         <UhsZuweisenDialog
-          key={uhsFuer.person.id}
+          key={`uhs-${uhsFuer.person.id}`}
           einsatzId={einsatzId}
           personId={uhsFuer.person.id}
           offen
@@ -1644,7 +1644,7 @@ export default function PersonenPage() {
       )}
       {verbleibFuer?.einsatzId === einsatzId && (
         <VerbleibErfassung
-          key={verbleibFuer.person.id}
+          key={`verbleib-${verbleibFuer.person.id}`}
           einsatzId={einsatzId}
           person={verbleibFuer.person}
           onErfasst={() => {

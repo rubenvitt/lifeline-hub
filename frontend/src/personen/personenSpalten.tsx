@@ -567,6 +567,14 @@ export function UhsVerweis({
   return <KennungsLink to={pfade.uhsDetail(einsatzId, uhsId)}>{name}</KennungsLink>;
 }
 
+const KUERZBAR_STIL: CSSProperties = {
+  flex: '0 1 auto',
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
 /**
  * Verbleib-Zelle. Bei offenem Verbleib einer angetroffenen Person steht dort „Verbleib erfassen“
  * (LLH-1130, design.md D2): die Lücke schließt in der Zelle, in der sie steht, auch unter „Nur
@@ -623,16 +631,10 @@ function VerbleibZelle({
       : undefined;
   if (text != null && onUhs) {
     return (
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: token.paddingXS,
-          minWidth: 0,
-          maxWidth: '100%',
-        }}
-      >
-        <span title={text} style={EINZEILIG_STIL}>
+      // Kein `EINZEILIG_STIL` am Text: dessen `width: 0` rechnet in einer Flex-Reihe auf null und
+      // kürzte den Namen auf „U…“; hier kürzt der Text, der Stift behält seine Breite.
+      <span style={{ display: 'flex', alignItems: 'center', gap: token.paddingXS, minWidth: 0 }}>
+        <span title={text} style={KUERZBAR_STIL}>
           <Textstufe stufe="textKlein" ton="text2">
             {anzeige}
           </Textstufe>

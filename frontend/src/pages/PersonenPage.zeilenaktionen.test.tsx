@@ -846,6 +846,18 @@ describe('UHS aus der Zeile (LLH-2414)', () => {
     expect(screen.queryByText('Detailseite')).toBeNull();
   });
 
+  it('der Dialog schließt auch, wenn die Person dieselbe Kennung wie der Einsatz trägt', async () => {
+    // Regression: der Dialog trug `key={person.id}` neben Geschwistern mit `key={einsatzId}`;
+    // Person 1 in Einsatz 1 ergab doppelte Schlüssel, „Abbrechen“ schloss ihn nicht mehr.
+    mitUhs();
+    const user = userEvent.setup();
+    render(() => [{ ...inUhs, id: 1 }]);
+    await user.click(await screen.findByRole('button', { name: 'UHS zu R-007 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Verlegen' })).toBeNull());
+  });
+
   it('„Austragen“ aus dem Zeilenmenü; eine Ablehnung steht an der Zeile', async () => {
     const gesendet: unknown[] = [];
     mitUhs(gesendet, () => abgelehnt('Bereits entlassen', 409));
