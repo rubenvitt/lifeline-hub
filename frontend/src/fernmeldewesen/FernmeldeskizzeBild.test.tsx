@@ -701,6 +701,49 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
     await waitFor(() => expect(aktionen!.ordneZu).toHaveBeenCalledTimes(2));
   });
 
+  it('„Verbinden mit …“ legt an: erst die Betriebsart, dann anlegen und zuordnen; Strg+Z löst nur die Zuordnung', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(sg(9, 'DMO', '606', true));
+    bild(netz(), aktionen);
+    await tabBis(user, 'eh-10');
+    await user.keyboard('v');
+    await user.type(await screen.findByRole('combobox'), '606{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    // Der Betriebsart-Schritt: noch nichts angelegt, TMO hat den Fokus.
+    expect(within(dialog).getByRole('menuitem', { name: 'TMO' })).toHaveFocus();
+    expect(aktionen.legeSprechgruppeAn).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}');
+    expect(within(dialog).getByRole('menuitem', { name: 'DMO' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'DMO'));
+    await waitFor(() => expect(aktionen.ordneZu).toHaveBeenCalledWith('eh-10', 9, undefined));
+    expect(aktionen.legeSprechgruppeAn.mock.invocationCallOrder[0]).toBeLessThan(
+      aktionen.ordneZu.mock.invocationCallOrder[0],
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(element('eh-10')));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(aktionen.loese).toHaveBeenCalledWith('eh-10', 9));
+    expect(aktionen.entferneSprechgruppe).not.toHaveBeenCalled();
+  });
+
+  it('„Verbinden mit …“ legt an: ein Scheitern des Anlegens steht im Dialog und ordnet nichts zu', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockRejectedValue(new ApiError(409, 'Gibt es schon', {}));
+    bild(netz(), aktionen);
+    await tabBis(user, 'eh-10');
+    await user.keyboard('v');
+    await user.type(await screen.findByRole('combobox'), '606{Enter}');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('menuitem', { name: 'TMO' }),
+    );
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'TMO'));
+    expect(aktionen.ordneZu).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('Datensatz inzwischen gelöscht: Rückgängig meldet, dass er nicht mehr besteht', async () => {
     const user = userEvent.setup();
     const { aktionen, neu } = bild();

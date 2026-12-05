@@ -163,6 +163,48 @@ export function radialPlatz(i: number, n: number, halbmesser: number): { x: numb
 }
 
 /**
+ * Der zweite Schritt von „‹Name› als Sprechgruppe anlegen“: die Betriebsart als Menü nach dem
+ * Muster von {@link ArtAuswahl}. Pfeile bewegen den Fokus, Enter wählt, Escape geht zurück.
+ */
+export function BetriebsartAuswahl({
+  onWahl,
+  onAbbrechen,
+}: {
+  onWahl: (betriebsart: Betriebsart) => void;
+  onAbbrechen: () => void;
+}) {
+  const taste = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onAbbrechen();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const knoepfe = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const i = knoepfe.findIndex((k) => k === document.activeElement);
+      const n = knoepfe.length;
+      knoepfe[(i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n]?.focus();
+    }
+  };
+  return (
+    <div role="menu" aria-label="Betriebsart" data-lfh="skizze-betriebsartwahl" onKeyDown={taste}>
+      <Stapel abstand="xxs">
+        {BETRIEBSART_OPTIONEN.map((o, i) => (
+          <Button
+            key={o.wert}
+            role="menuitem"
+            autoFocus={i === 0}
+            style={{ justifyContent: 'flex-start' }}
+            onClick={() => onWahl(o.wert)}
+          >
+            {o.label}
+          </Button>
+        ))}
+      </Stapel>
+    </div>
+  );
+}
+
+/**
  * Die Art einer neuen Verbindung als Menü (D6): am Tablet radial um den Finger, am Fükw als
  * Liste. Medium und Status bekommen Vorgaben und stehen danach im Eigenschaftspaneel.
  */
@@ -296,6 +338,7 @@ export function VerbindenDialog({
   quelle,
   radial,
   onZuordnen,
+  onAnlegenUndZuordnen,
   onVerbinden,
   onSchliessen,
 }: {
@@ -303,6 +346,8 @@ export function VerbindenDialog({
   quelle: string;
   radial: boolean;
   onZuordnen: (sprechgruppeId: number) => Promise<unknown>;
+  /** Legt die einsatzlokale Sprechgruppe an und ordnet sie der Stelle zu. */
+  onAnlegenUndZuordnen: (bezeichnung: string, betriebsart: Betriebsart) => Promise<unknown>;
   onVerbinden: (nach: string, art: Verbindungsart) => Promise<unknown>;
   onSchliessen: () => void;
 }) {
@@ -346,14 +391,25 @@ export function VerbindenDialog({
   return (
     <Modal
       open
-      title={ziel ? `Verbindung ${name} – ${ziel.label}` : `Verbinden mit … (${name})`}
+      title={
+        ziel?.art === 'anlegen'
+          ? `Betriebsart der neuen Sprechgruppe „${ziel.name}“`
+          : ziel
+            ? `Verbindung ${name} – ${ziel.label}`
+            : `Verbinden mit … (${name})`
+      }
       footer={null}
       onCancel={onSchliessen}
       destroyOnHidden
-      width={ziel && radial ? 'auto' : undefined}
+      width={ziel && ziel.art !== 'anlegen' && radial ? 'auto' : undefined}
     >
       <div data-lfh="skizze-verbinden-dialog">
-        {ziel ? (
+        {ziel?.art === 'anlegen' ? (
+          <BetriebsartAuswahl
+            onAbbrechen={() => setZiel(null)}
+            onWahl={(betriebsart) => ausfuehren(onAnlegenUndZuordnen(ziel.name ?? '', betriebsart))}
+          />
+        ) : ziel ? (
           <ArtAuswahl
             radial={radial}
             onAbbrechen={() => setZiel(null)}
@@ -412,7 +468,11 @@ export function VerbindenDialog({
                   }}
                 >
                   <span style={{ color: rollen.gedaempft, minWidth: '5em' }}>
-                    {z.art === 'schiene' ? 'Zuordnen' : 'Verbindung'}
+                    {z.art === 'schiene'
+                      ? 'Zuordnen'
+                      : z.art === 'anlegen'
+                        ? 'Anlegen'
+                        : 'Verbindung'}
                   </span>
                   <span
                     style={z.art === 'schiene' ? { fontFamily: token.fontFamilyCode } : undefined}

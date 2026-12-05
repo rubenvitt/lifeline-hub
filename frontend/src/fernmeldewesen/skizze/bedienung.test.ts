@@ -169,6 +169,13 @@ describe('Rechte am Element (D8, Spec „Bearbeiten nur mit Recht am Datensatz�
   });
 });
 
+const ALLE_RECHTE = {
+  fernmeldewesen: true,
+  einheiten: true,
+  einsatzabschnitte: true,
+  verwaltung: true,
+};
+
 describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
   it('Schienen ohne die schon zugeordneten, dann Stellen ohne sich selbst; Suche über Zeichen und Namen', () => {
     const n = netz({
@@ -179,9 +186,10 @@ describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
     });
     const ziele = verbindenZiele(n, 'ab-1', '');
     expect(ziele.map((z) => z.key)).toEqual(['sg-2', 'fs', 'eh-10', 'ks-5', 'ko-3']);
-    expect(verbindenZiele(n, 'eh-10', '314').map((z) => z.key)).toEqual(['sg-2']);
-    expect(verbindenZiele(n, 'eh-10', 'ils').map((z) => z.key)).toEqual(['ks-5']);
-    expect(verbindenZiele(n, 'ab-1', 'florian').map((z) => z.key)).toEqual(['eh-10']);
+    // Ein getippter Name, den es nicht ganz gibt, bietet zusätzlich „… anlegen“ an (letztes Ziel).
+    expect(verbindenZiele(n, 'eh-10', '314').map((z) => z.key)).toEqual(['sg-2', 'anlegen']);
+    expect(verbindenZiele(n, 'eh-10', 'ils').map((z) => z.key)).toEqual(['ks-5', 'anlegen']);
+    expect(verbindenZiele(n, 'ab-1', 'florian').map((z) => z.key)).toEqual(['eh-10', 'anlegen']);
   });
 
   it('auch Katalog-Sprechgruppen ohne Schiene sind Ziele', () => {
@@ -197,6 +205,31 @@ describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
       ['sg-2', 'schiene'],
       ['fs', 'stelle'],
     ]);
+  });
+
+  it('ohne Treffer bietet die Suche als letztes Ziel „als Sprechgruppe anlegen“ an', () => {
+    const n = netz(ALLE_RECHTE);
+    const ziele = verbindenZiele(n, 'ab-1', ' 505 ');
+    const letztes = ziele[ziele.length - 1];
+    expect(letztes).toMatchObject({
+      art: 'anlegen',
+      sprechgruppeId: null,
+      label: '„505“ als Sprechgruppe anlegen',
+      name: '505',
+    });
+    expect(ziele.filter((z) => z.art === 'anlegen')).toHaveLength(1);
+  });
+
+  it('eine vorhandene Sprechgruppe (Groß/Klein und Rand egal) oder eine Leersuche bietet nichts zum Anlegen an', () => {
+    const n = netz(ALLE_RECHTE);
+    expect(verbindenZiele(n, 'ab-1', '  314_f* ').some((z) => z.art === 'anlegen')).toBe(false);
+    expect(verbindenZiele(n, 'ab-1', '').some((z) => z.art === 'anlegen')).toBe(false);
+    expect(verbindenZiele(n, 'ab-1', '   ').some((z) => z.art === 'anlegen')).toBe(false);
+  });
+
+  it('ohne Recht am Datensatz der Stelle gibt es kein Anlegen', () => {
+    const n = netz({ fernmeldewesen: true });
+    expect(verbindenZiele(n, 'eh-10', '505').some((z) => z.art === 'anlegen')).toBe(false);
   });
 
   it('ohne Recht am Datensatz keine Schienen, ohne Stab keine Stellen', () => {

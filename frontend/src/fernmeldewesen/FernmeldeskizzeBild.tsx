@@ -576,6 +576,22 @@ function Skizze({
     aufFlaeche(id);
   };
 
+  /**
+   * „Verbinden mit …“ › „‹Name› als Sprechgruppe anlegen“ (LLH-2413, R2): legt an, ohne eigenen
+   * Rückgängig-Eintrag, und ordnet mit der vorhandenen Handlung zu; deren Rückgängig löst nur die
+   * Zuordnung, die Sprechgruppe bleibt. Scheitert das Zuordnen, steht die Sprechgruppe schon im
+   * Netz und ist dann ein Ziel der Liste.
+   */
+  const sprechgruppeAnlegenUndZuordnen = async (
+    quelle: string,
+    bezeichnung: string,
+    betriebsart: Betriebsart,
+  ) => {
+    if (!aktionen) throw new Error('Die Skizze ist schreibgeschützt.');
+    const neu = await aktionen.legeSprechgruppeAn(bezeichnung.trim(), betriebsart);
+    await h.zuordnen(quelle, neu.id);
+  };
+
   const bereichAnlegen = (bezeichnung: string) => {
     const x = Math.max(
       0,
@@ -877,6 +893,9 @@ function Skizze({
           quelle={dialog.quelle}
           radial={istBeruehrung}
           onZuordnen={(sg) => h.zuordnen(dialog.quelle, sg)}
+          onAnlegenUndZuordnen={(bezeichnung, betriebsart) =>
+            sprechgruppeAnlegenUndZuordnen(dialog.quelle, bezeichnung, betriebsart)
+          }
           onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
           onSchliessen={() => {
             const quelle = dialog.quelle;
