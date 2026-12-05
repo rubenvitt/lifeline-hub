@@ -2,7 +2,7 @@
 titel: Ablösung
 gruppen: [fuehrung]
 reihenfolge: 280
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/taktgeber.ts, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs, src/abloesung/schichtplan/hinweis.rs, src/zeitachse/einstufung.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/pages/AbloesungPage.tsx, frontend/src/abloesung/AbloesungKarte.tsx, frontend/src/abloesung/OhneSchichtKarte.tsx, frontend/src/abloesung/ohneSchicht.ts, frontend/src/abloesung/zufluss.ts, frontend/src/abloesung/AbloesungDialoge.tsx, frontend/src/abloesung/einstufung.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/abloesung.rs, src/abloesung/repo.rs, src/abloesung/kopplung.rs, src/zeitachse/repo.rs, src/abloesung/hinweis.rs, src/erinnerung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/bereitstellungsraum/eintreffen.rs, src/schichtmodell/mod.rs, frontend/src/abloesung/dauer.ts, frontend/src/abloesung/planungWarnung.ts, frontend/src/abloesung/abloeser.ts, frontend/src/abloesung/abloeserStand.ts, frontend/src/abloesung/besatzung.ts, frontend/src/alarm/benachrichtigungKatalog.ts, frontend/src/routing/deeplinks.ts, frontend/src/abloesung/schichtmodellText.ts, frontend/src/components/vorgabeText.ts, frontend/src/abloesung/beginnText.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/einsatz/sprungmarken.ts, openspec/specs/kraefte-abloesung/spec.md, src/schichtmodell/repo.rs, frontend/src/pages/EinsaetzePage.tsx, frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanPersonen.tsx, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/raster.ts, frontend/src/abloesung/schichtplan/blockZeit.ts, frontend/src/abloesung/schichtplan/schichtplanZeilen.ts, frontend/src/api/schichtplan.ts, src/abloesung/schichtplan/pruefung.rs, frontend/src/abloesung/lautPlan.ts, src/abloesung/schichtplan/kopplung.rs, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, src/abloesung/schichtplan/repo.rs, src/abloesung/schichtplan/zerlegung.rs, frontend/src/abloesung/schichtplan/SchichtplanEinlesen.tsx, src/abloesung/schichtplan/uebernahme/datei.rs, src/abloesung/schichtplan/uebernahme/abgleich.rs, src/abloesung/schichtplan/uebernahme/repo.rs, frontend/public/beispiele/schichtplan-stadtfest.csv, frontend/src/pages/SchichtplanDruckPage.tsx, frontend/src/abloesung/schichtplan/ausgabe/, frontend/src/abloesung/schichtplan/SchichtplanWechselDialog.tsx, src/abloesung/schichtplan/vollzug.rs, src/abloesung/schichtplan/ausgabe/, src/routes/abloesung_schichtplan.rs, frontend/src/abloesung/grenzwerte.ts, frontend/src/abloesung/taktgeber.ts, frontend/src/pages/einstellungen/EinsatzSchichtlaengen.tsx, frontend/src/abloesung/schichtplan/SchichtplanWechselLeiste.tsx, src/abloesung/schichtplan/wechselpunkte.rs, frontend/src/abloesung/schichtplan/HelferListe.tsx, src/abloesung/repo/lesen.rs, src/abloesung/repo/beginn.rs, src/abloesung/repo/planung.rs, src/abloesung/repo/fristen.rs, src/abloesung/repo/vorgabe.rs, src/abloesung/repo/vollzug.rs, src/abloesung/repo/ruecknahme.rs, src/abloesung/schichtplan/hinweis.rs, src/zeitachse/einstufung.rs]
 ---
 
 ## Überblick
@@ -195,7 +195,8 @@ Für Einsatzleitung und Führungspersonal:
    nach Schichtlänge beginnt man unter „Laufend“.
 2. Einen Block anlegen: in der Zeile des Postens mit der Maus von Beginn bis Ende ziehen. Die Zeit
    rastet auf 5 Minuten ein, ein Block dauert mindestens 10 Minuten. Während des Ziehens steht
-   die Zeit am Schatten; „Esc“ bricht ab.
+   die Zeit am Schatten; „Esc“ bricht ab. Dauert ein Block mehr als 24 Stunden, fragt die App
+   einmal nach (siehe „Ein Block über 24 Stunden“ weiter unten).
 3. Einen Block verschieben: ihn in der Mitte fassen und an eine andere Zeit oder in die Zeile
    eines anderen Postens ziehen. Seine Dauer bleibt. Die Länge ändern: an der linken oder rechten
    Kante ziehen.
@@ -242,6 +243,25 @@ Ein kurzer Block, in dem der Platz nicht reicht, zeigt nur Beginn und Zahl der P
 Ein neuer Block ohne eigenes Soll übernimmt das des Postens: die Soll-Stärke der Einheit oder ihres
 Typs bzw. die Soll-Anzahl der UHS, ebenso das Qualifikationssoll. Im Dialog steht dieser Wert mit
 „(Vorgabe)“. Ändert sich später das Soll des Postens, bleibt das der vorhandenen Blöcke.
+
+**Ein Block über 24 Stunden** ist möglich, etwa eine Bereitschaft über ein Wochenende. Weil er
+meist ein Versehen ist, fragt die App einmal nach:
+
+- Im Dialog des Blocks steht unter „Beginn“ und „Ende“ die Dauer, etwa „dauert 30 h“. Der erste
+  Druck auf „Anlegen“ oder „Speichern“ sendet nicht; der Knopf heißt danach „Trotzdem anlegen“
+  bzw. „Trotzdem speichern“, und der zweite Druck übernimmt. Ändert man die Zeit, fragt die App
+  erneut.
+- Nach dem Ziehen im Raster steht über dem Raster eine Rückfrage, etwa „Block „RTW 1“
+  (0600–051200) dauert 30 h.“ „Trotzdem ändern“ bzw. „Trotzdem anlegen“ übernimmt, „Verwerfen“
+  lässt alles, wie es war. Bis dahin bleibt der Block an seinem Platz.
+- Unter „Blöcke erzeugen“ fragt die App ebenso, wenn die eingetragene „Länge je Schicht“ über
+  24 Stunden liegt. Möglich sind 10 Minuten bis 168 Stunden (7 Tage).
+
+Wer einen schon langen Block nur verschiebt oder nur Personen, Soll oder Notiz ändert, wird nicht
+erneut gefragt. Ab 24 Stunden nennt ein Block im Raster, in der Liste und im Druck beim Ende auch
+den Tag, etwa „0600–051200“ für 06:00 Uhr bis 12:00 Uhr am 5.; so liest sich ein Block von
+30 Stunden nicht wie einer von sechs. Wer in einem Block über 24 Stunden eingeteilt ist, trägt
+den Befund „zu lange im Dienst“: der Höchstdienst des Einsatzes reicht höchstens bis 24 Stunden.
 
 Auf dem Handy steht statt des Rasters je Posten, was „jetzt“ läuft und was „als Nächstes“ beginnt.
 Ein Eintrag öffnet den Dialog des Blocks; angelegt wird über „Block anlegen“ und unter „Mehr“
@@ -330,7 +350,9 @@ einer Tabelle steht, etwa aus der Helferplanung der Gliederung:
    ändert das Ziel; eine neue Einheit kann aus einer Einheitenvorlage kommen. Unter „Personen“
    steht ebenso, wer gefunden ist; „Neu als Helfer“ legt die Person als Helfer des Plans an.
 4. Fehler und Hinweise stehen mit ihrer Zeile in der Datei. Solange es Fehler gibt, ist
-   „Übernehmen“ gesperrt; dann die Datei berichtigen und über „Andere Datei“ neu wählen.
+   „Übernehmen“ gesperrt; dann die Datei berichtigen und über „Andere Datei“ neu wählen. Eine
+   Schicht über 24 Stunden ist ein Hinweis, etwa „Die Schicht dauert 30 h“: bitte prüfen, ob
+   Beginn und Ende stimmen.
 5. „Übernehmen“ schreibt den Plan. Danach stehen die Blöcke im Raster und die neuen Helfer in der
    Leiste „Personen“ unter „Helfer“.
 
@@ -860,7 +882,8 @@ Person in einer Schicht. Zeilen mit gleichem Posten, Beginn und Ende bilden eine
 Eine Zeit mit Versatz (`+02:00`) gilt, wie sie ist. Eine Zeit ohne Versatz und eine Datumszelle
 aus Excel gelten als Ortszeit in der Zone des Einsatzes; die Vorschau nennt das als Hinweis. In
 der Nacht der Zeitumstellung gilt eine doppelte Stunde als die frühere, eine ausgefallene ist ein
-Fehler. Beginn und Ende liegen auf 5 Minuten, ein Block dauert 10 Minuten bis 24 Stunden.
+Fehler. Beginn und Ende liegen auf 5 Minuten, ein Block dauert mindestens 10 Minuten; über
+24 Stunden nennt die Vorschau die Dauer als Hinweis.
 Unbekannte Spalten und Qualifikationen, die der Katalog der Organisation nicht kennt, sind
 Hinweise und fallen weg.
 

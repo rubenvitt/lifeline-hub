@@ -21,7 +21,8 @@ use super::{
     PersonAngabe, PlanPaket, QualiAngabe, HERKUNFT_MAX, KENNUNG_MAX, POSTEN_TEXT_MAX,
 };
 use crate::abloesung::schichtplan::{
-    zerlegung, HELFER_QUALIFIKATIONEN_MAX, HELFER_TELEFON_MAX, HELFER_TEXT_MAX, SOLL_ANZAHL_MAX,
+    zerlegung, BLOCK_UEBLICH_MAX_MINUTEN, HELFER_QUALIFIKATIONEN_MAX, HELFER_TELEFON_MAX,
+    HELFER_TEXT_MAX, SOLL_ANZAHL_MAX,
 };
 use crate::einlesen::namen::{herkunft_norm, norm, telefon_norm};
 pub use crate::einlesen::tabelle::{excel_seriell, lies_tabelle, Tabelle, Zelle};
@@ -570,6 +571,18 @@ pub fn lies_paket(bytes: &[u8], zone: Tz) -> Result<(PlanPaket, Vec<ImportMeldun
                 *bi
             }
             None => {
+                // Über 24 h ist ungewöhnlich, aber kein Fehler (LLH-2424): einmal je Schicht,
+                // an ihrer ersten Zeile.
+                let minuten = (zeile.bis - zeile.von).num_minutes();
+                if minuten > BLOCK_UEBLICH_MAX_MINUTEN {
+                    meldungen.push(ImportMeldung::hinweis(
+                        Some(zeile.nr),
+                        format!(
+                            "Die Schicht dauert {}",
+                            crate::zeitdarstellung::dauer_text(minuten)
+                        ),
+                    ));
+                }
                 paket.bloecke.push(PaketBlock {
                     posten: paket.posten[pi].schluessel.clone(),
                     von: crate::zeit::formatiere_utc(zeile.von),
@@ -895,6 +908,27 @@ mod tests {
             vec![2, 3, 4, 5, 6, 7]
         );
         assert_eq!(p.bloecke.len(), 1);
+    }
+
+    /// LLH-2424: über 24 h ist ungewöhnlich, nicht gesperrt. Der Hinweis steht einmal je Schicht,
+    /// an ihrer ersten Zeile; genau 24 h ist üblich.
+    #[test]
+    fn schicht_ueber_24_stunden_ist_ein_hinweis_je_schicht() {
+        let text = "Posten;Beginn;Ende;Nachname\n\
+            A;2026-08-15 06:00;2026-08-16 12:00;X\n\
+            A;2026-08-15 06:00;2026-08-16 12:00;Y\n\
+            B;2026-08-15 06:00;2026-08-16 06:00;Z\n";
+        let (p, m) = csv(text);
+        assert!(fehler(&m).is_empty(), "{m:?}");
+        assert_eq!(p.bloecke.len(), 2);
+        let lang: Vec<(Option<u32>, &str)> = m
+            .iter()
+            .filter(|m| {
+                m.stufe == MeldungStufe::Hinweis && m.text.starts_with("Die Schicht dauert")
+            })
+            .map(|m| (m.zeile, m.text.as_str()))
+            .collect();
+        assert_eq!(lang, vec![(Some(2), "Die Schicht dauert 30 h")]);
     }
 
     #[test]

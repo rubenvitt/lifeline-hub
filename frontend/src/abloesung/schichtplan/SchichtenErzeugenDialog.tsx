@@ -5,10 +5,17 @@ import { ApiError } from '../../api/client';
 import type { SchichtplanErzeugenBody } from '../../api/types';
 import { ZeitraumEingabe, type Zeitraum } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { ABLOESUNG_RHYTHMUS_MAX_MINUTEN } from '../../api/eingabegrenzen';
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
+import {
+  trotzdemText,
+  UngewoehnlichHinweis,
+  useUngewoehnlich,
+} from '../../components/ungewoehnlich';
 import { einsatzVorgabe, mitVorgabe } from '../../components/vorgabeText';
 import { Feld } from '../../components/instrument';
 import { dauerMinuten, dauerRegel } from '../dauer';
+import { langeLaengeGrund } from './blockZeit';
 import type { RasterZeile } from './raster';
 import { MINDEST_MS } from './raster';
 import { PAUSE, postenEingabe } from './schichtplanZeilen';
@@ -27,11 +34,18 @@ import { pflicht } from '../../components/pflichtRegel';
  *
  * Vorplanung (LLH-1586): dort gibt es kein Schichtmodell; ohne Länge teilt der Server nach der
  * Schichtlänge des gewählten Postens (`laengeVorgabe`). Hat der Posten keine, ist die Länge Pflicht.
+ *
+ * LLH-2424: Eine eingegebene Länge über 24 h ist ungewöhnlich, nicht gesperrt; der Dialog fragt
+ * einmal nach. Kommt die Länge aus dem Schichtmodell oder vom Posten, fragt er nicht: der Wert
+ * wurde dort gesetzt, wo er herkommt.
  */
 
-/** Grenzen der Länge wie der Server (`BLOCK_MIN_MINUTEN`, `BLOCK_MAX_MINUTEN`, Raster 5 min). */
+/**
+ * Grenzen der Länge wie der Server (`zerlegung::pruefe_laenge`: `BLOCK_MIN_MINUTEN` bis
+ * `abloesung::RHYTHMUS_MAX_MINUTEN`, Raster 5 min).
+ */
 const LAENGE_MIN = 10;
-const LAENGE_MAX = 1_440;
+const LAENGE_MAX = ABLOESUNG_RHYTHMUS_MAX_MINUTEN;
 
 export interface ErzeugenWerte {
   posten: string;
@@ -90,10 +104,19 @@ export default function SchichtenErzeugenDialog({
         ? einsatzVorgabe(schichtmodell)
         : undefined;
 
+  const lang = useUngewoehnlich<number | null>(
+    dauerMinuten(Form.useWatch('laenge', form)),
+    langeLaengeGrund,
+  );
+
   const erzeugen = (w: ErzeugenWerte) => {
     if (!zeitraumGueltig(w.zeit)) return Promise.reject(new Error('Zeit fehlt'));
     const posten = postenEingabe(w.posten);
     if (!posten) return Promise.reject(new Error('Posten fehlt'));
+    if (!lang.vorAbsenden(dauerMinuten(w.laenge))) {
+      form.focusField('laenge');
+      return Promise.reject(new Error('Rückfrage'));
+    }
     const body: SchichtplanErzeugenBody = {
       posten,
       von: alsBackendZeit(w.zeit[0]),
@@ -110,7 +133,7 @@ export default function SchichtenErzeugenDialog({
       titel="Blöcke erzeugen"
       form={form}
       initialValues={{ zeit: null }}
-      erfassenText="Blöcke erzeugen"
+      erfassenText={trotzdemText(lang, 'Blöcke erzeugen', 'erzeugen')}
       laeuft={laeuft}
       gesperrt={!darfSchreiben}
       speicherung={huelle}
@@ -144,6 +167,7 @@ export default function SchichtenErzeugenDialog({
         name="laenge"
         label="Länge je Schicht"
         required={isLaengePflicht}
+        extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
         // Die Pflicht hängt am Posten (dessen Schichtlänge ist die Vorgabe): ein Wechsel prüft neu.
         dependencies={['posten']}
         rules={[

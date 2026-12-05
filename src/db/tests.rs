@@ -16005,6 +16005,97 @@ async fn migration_0374_stammdaten_kennung() {
     );
 }
 
+/// LLH-2424: Die Schichtlänge eines Postens der Planung geht bis 7 Tage (10080 min) statt bis
+/// 24 h. Bestehende Werte bleiben, ebenso die übrigen Regeln (mindestens 10 min, volle 5 min).
+#[tokio::test]
+async fn migration_0425_planung_posten_schichtlaenge_bis_7_tage() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 425;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    sqlx::query("INSERT INTO organisation (id, name) VALUES (1, 'Org')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO planung (id, org_id, bezeichnung, von, bis) \
+             VALUES (1, 1, 'Stadtfest', '2026-11-15 09:00:00', '2026-11-15 18:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let posten = |bezeichnung: &'static str, laenge: Option<i64>| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO planung_posten (planung_id, bezeichnung, art, schichtlaenge_min) \
+                     VALUES (1, ?, 'einheit', ?)",
+            )
+            .bind(bezeichnung)
+            .bind(laenge)
+            .execute(&pool)
+            .await
+        }
+    };
+    posten("Streife", Some(480)).await.unwrap();
+    posten("Wache", None).await.unwrap();
+    // Ein Block am Posten: der Spaltentausch darf den Verweis nicht lösen.
+    sqlx::query(
+        "INSERT INTO planung_schicht (planung_id, posten_id, von, bis) \
+             SELECT 1, id, '2026-11-15 09:00:00', '2026-11-15 13:00:00' \
+             FROM planung_posten WHERE bezeichnung = 'Streife'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(
+        posten("Bereitschaft", Some(2880)).await.is_err(),
+        "vor der Migration endet die Schichtlänge bei 24 h"
+    );
+
+    migriere_bis(&pool, VERSION).await;
+
+    let bestand: Vec<(String, Option<i64>)> = sqlx::query_as(
+        "SELECT bezeichnung, schichtlaenge_min FROM planung_posten ORDER BY bezeichnung",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        bestand,
+        vec![
+            ("Streife".to_string(), Some(480)),
+            ("Wache".to_string(), None)
+        ]
+    );
+    let am_posten: Option<String> = sqlx::query_scalar(
+        "SELECT p.bezeichnung FROM planung_schicht s JOIN planung_posten p ON p.id = s.posten_id",
+    )
+    .fetch_optional(&pool)
+    .await
+    .unwrap();
+    assert_eq!(am_posten.as_deref(), Some("Streife"));
+    assert!(posten("Bereitschaft", Some(2880)).await.is_ok());
+    assert!(posten("Woche", Some(10_080)).await.is_ok());
+    assert!(
+        posten("Zu lang", Some(10_085)).await.is_err(),
+        "über 7 Tage"
+    );
+    assert!(
+        posten("Krumm", Some(1443)).await.is_err(),
+        "volle 5 Minuten"
+    );
+    assert!(posten("Kurz", Some(5)).await.is_err(), "mindestens 10 min");
+    let verletzt: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(verletzt.is_empty(), "{verletzt:?}");
+}
+
 /// LLH-1194: höchstens ein offener Schnappschuss je Adapter, nur ein offener trägt Inhalt, Löschen
 /// des Adapters kaskadiert; `adapter.vorlegen_erzwingen` steht auf 0.
 #[tokio::test]

@@ -15,11 +15,17 @@ import { ZeitraumEingabe, type Zeitraum } from '../../anzeige/ZeitpunktEingabe';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
+import {
+  trotzdemText,
+  UngewoehnlichHinweis,
+  useUngewoehnlich,
+} from '../../components/ungewoehnlich';
 import { Feld } from '../../components/instrument';
 import { mitVorgabe } from '../../components/vorgabeText';
 import { zeichenGrenze, zeichenRegel } from '../../components/zeichenGrenze';
 import QualiSollFeld, { vollstaendig, type QualiSollZeile } from '../../kraefte/QualiSollFeld';
 import { gleichesQualiSoll, qualiSollEingabe, qualiSollText } from '../../kraefte/qualiSoll';
+import { dauerMinutenVon, langeDauerGrund } from './blockZeit';
 import type { RasterZeile } from './raster';
 import { MINDEST_MS } from './raster';
 import {
@@ -49,6 +55,10 @@ import { pflicht } from '../../components/pflichtRegel';
  * „Als nächsten Block kopieren“ legt am Ende des Blocks einen gleich langen an, mit Soll und ohne
  * Personen; mit ungespeicherten Änderungen ist der Knopf gesperrt, damit klar bleibt, welcher
  * Stand kopiert wird.
+ *
+ * LLH-2424: Ein Zeitraum über 24 h ist ungewöhnlich, nicht gesperrt (`frontend/AGENTS.md`, „Drei
+ * Sorten Grenze“). Der Grund steht am Feld „Zeit“, der erste Druck sendet nicht, der zweite heißt
+ * „Trotzdem …“. Beim Ändern fragt der Dialog nur, wenn sich die Dauer ändert.
  */
 
 export interface BlockWerte {
@@ -104,6 +114,15 @@ interface SchichtplanBlockDialogProps {
 
 function zeitraumGueltig(z: Zeitraum | null | undefined): z is [Dayjs, Dayjs] {
   return !!z && !!z[0] && !!z[1];
+}
+
+function dauerMinuten(z: Zeitraum | null | undefined): number | null {
+  return zeitraumGueltig(z) ? dauerMinutenVon(z[0].valueOf(), z[1].valueOf()) : null;
+}
+
+function gleicherZeitraum(a: Zeitraum | null | undefined, b: Zeitraum | null | undefined) {
+  if (!zeitraumGueltig(a) || !zeitraumGueltig(b)) return a === b;
+  return a[0].valueOf() === b[0].valueOf() && a[1].valueOf() === b[1].valueOf();
 }
 
 export default function SchichtplanBlockDialog({
@@ -258,10 +277,27 @@ export default function SchichtplanBlockDialog({
     return body;
   };
 
+  // Über 24 h (LLH-2424): ungewöhnlich. Die Dauer des gespeicherten Blocks ist schon bestätigt.
+  const zeitWert = Form.useWatch('zeit', form);
+  const gespeicherteDauer = dauerMinuten(anfang.zeit);
+  const lang = useUngewoehnlich<Zeitraum | null | undefined>(
+    zeitWert === undefined ? anfang.zeit : zeitWert,
+    (z) => {
+      const minuten = dauerMinuten(z);
+      if (minuten == null || (block != null && minuten === gespeicherteDauer)) return null;
+      return langeDauerGrund(minuten);
+    },
+    gleicherZeitraum,
+  );
+
   const speichern = (w: BlockWerte) => {
     if (!zeitraumGueltig(w.zeit)) return Promise.reject(new Error('Zeit fehlt'));
     const p = postenEingabe(w.posten);
     if (!p) return Promise.reject(new Error('Posten fehlt'));
+    if (!lang.vorAbsenden(w.zeit)) {
+      form.focusField('zeit');
+      return Promise.reject(new Error('Rückfrage'));
+    }
     const von = alsBackendZeit(w.zeit[0]);
     const bis = alsBackendZeit(w.zeit[1]);
     const pause = w.posten === PAUSE;
@@ -323,7 +359,11 @@ export default function SchichtplanBlockDialog({
       titel={titel}
       form={form}
       initialValues={anfang}
-      erfassenText={block ? 'Speichern' : 'Anlegen'}
+      erfassenText={
+        block
+          ? trotzdemText(lang, 'Speichern', 'speichern')
+          : trotzdemText(lang, 'Anlegen', 'anlegen')
+      }
       laeuft={laeuft}
       gesperrt={!darfSchreiben || !!kopierenLaeuft}
       speicherung={speicherung}
@@ -367,6 +407,7 @@ export default function SchichtplanBlockDialog({
         <Feld<BlockWerte>
           name="zeit"
           label="Zeit"
+          extra={lang.grund && <UngewoehnlichHinweis>{lang.grund}</UngewoehnlichHinweis>}
           rules={[
             {
               validator: (_, z: Zeitraum | null) => {

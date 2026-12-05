@@ -139,6 +139,9 @@ const ABSCHNITTE = [
   { abschnitt_id: 7, abschnitt_name: 'Nord', rhythmus_minuten: 360 },
 ] as unknown as AbloesungVorgabe[];
 
+/** Zeigt in der gerenderten Ansicht einen anderen Einsatz (gesetzt von `zeige`). */
+let zeigeEinsatz: ((einsatzId: number) => void) | null = null;
+
 const huelle: PlanEditorHuelle = {
   beschriftung: 'Schichtplan',
   fehlerTitel: 'Schichtplan nicht geändert',
@@ -150,15 +153,18 @@ const huelle: PlanEditorHuelle = {
   personenA: [{ art: 'stamm', personal_id: 50 }],
   zeige: ({ personalGesperrt = false } = {}) => {
     freigaben.wert = freigabenFixture(personalGesperrt ? { personal: { zugriff: false } } : {});
-    renderMitProviders(
+    const ansicht = (einsatzId: number) => (
       <SchichtplanAnsicht
-        einsatzId={EINSATZ_ID}
+        einsatzId={einsatzId}
         einsatzBeginn={wire(STUNDE_NULL - 3 * STUNDE)}
         darfSchreiben
         abschnitte={ABSCHNITTE}
-      />,
+      />
     );
+    const { rerender } = renderMitProviders(ansicht(EINSATZ_ID));
+    zeigeEinsatz = (einsatzId) => rerender(ansicht(einsatzId));
   },
+  wechslePlan: () => zeigeEinsatz?.(EINSATZ_ID + 1),
   kopieVarianten: [
     { titel: 'mit Freigabe Personal', mitPersonen: true },
     { titel: 'ohne Freigabe Personal', personalGesperrt: true, mitPersonen: false },
