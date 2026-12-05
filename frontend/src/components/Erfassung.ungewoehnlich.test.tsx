@@ -89,6 +89,20 @@ describe('ErfassungsFormular — Ungewöhnliches fragt einmal nach (LLH-2425)', 
     expect(onErfassen).toHaveBeenCalledWith({ menge: '500', ort: undefined });
   });
 
+  it('eine gehaltene Enter-Taste bestätigt die Rückfrage nicht', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    zeige({ onErfassen });
+    const nutzer = userEvent.setup();
+    await nutzer.type(screen.getByLabelText('Menge'), '500');
+    // Gehalten: ein Druck und drei Wiederholungen (`repeat`), dann losgelassen.
+    await nutzer.keyboard('{Enter>4/}');
+    await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(onErfassen).not.toHaveBeenCalled();
+    // Der zweite, eigene Druck sendet.
+    await nutzer.keyboard('{Enter}');
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+  });
+
   it('Wert und Druck im selben Zug: der Fokus geht trotzdem aufs Feld', async () => {
     const onErfassen = vi.fn().mockResolvedValue(undefined);
     zeige({ onErfassen });

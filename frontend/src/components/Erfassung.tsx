@@ -576,11 +576,11 @@ export function ErfassungsFormular<T extends object>({
   }, [form]);
 
   function aufTaste(e: KeyboardEvent<HTMLDivElement>) {
-    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423): die Tastenwiederholung
+    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423, LLH-2425): die Tastenwiederholung
     // sendete sonst als „zweiter Druck“, bevor jemand den Hinweis lesen konnte. Im Textfeld
     // bleibt die Wiederholung der Zeilenumbruch.
     if (
-      vorAbsenden &&
+      (vorAbsenden || hatUngewoehnlich) &&
       e.key === 'Enter' &&
       e.repeat &&
       !(e.target instanceof HTMLTextAreaElement)
