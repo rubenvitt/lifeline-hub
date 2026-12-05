@@ -448,11 +448,9 @@ pub async fn aendern(
             };
             freigabe_entziehen_tx(&mut *conn, &nachher.id, von, &text).await?
         } else if vorher.is_abgelaufen(&jetzt) {
-            let text = format!(
-                "Die Freigabe dieses Einsatzes für die Anbindung „{}“ ist mit deren Ablauf \
-                 beendet.",
-                nachher.name
-            );
+            // Rückfallnetz: Meist hat der Takt des Erinnerungs-Planers die Freigabe schon mit
+            // dem Ablauf beendet (LLH-2337, `einsatz_anbindungen::abgelaufene_beenden`).
+            let text = super::einsatz_anbindungen::ablauf_text(&nachher.name);
             freigabe_entziehen_tx(&mut *conn, &nachher.id, von, &text).await?
         } else {
             None

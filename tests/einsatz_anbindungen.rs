@@ -1120,7 +1120,11 @@ async fn ablauf_am_spiegel_geht_als_antrag_an_den_fuehrer() {
     ablaufen_lassen(&hub.pool, &wache.zugang_id).await;
     takt(&hub.pool).await;
     takt(&hub.pool).await;
-    assert_eq!(freigaben(&hub.pool).await, 0, "beide Freigaben sind beendet");
+    assert_eq!(
+        freigaben(&hub.pool).await,
+        0,
+        "beide Freigaben sind beendet"
+    );
     let antraege: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT json_extract(daten, '$.inhalt'), json_extract(daten, '$.von'), \
                 json_extract(daten, '$.ereigniszeit') \
@@ -1131,7 +1135,11 @@ async fn ablauf_am_spiegel_geht_als_antrag_an_den_fuehrer() {
     .fetch_all(&hub.pool)
     .await
     .unwrap();
-    assert_eq!(antraege.len(), 1, "nur Erika leitet den Spiegel: {antraege:?}");
+    assert_eq!(
+        antraege.len(),
+        1,
+        "nur Erika leitet den Spiegel: {antraege:?}"
+    );
     assert!(antraege[0].0.contains(ABLAUF_TEXT), "{antraege:?}");
     assert_eq!(antraege[0].1, "Erika");
     assert_eq!(antraege[0].2, ablauf, "Ereigniszeit ist der Ablauf");
