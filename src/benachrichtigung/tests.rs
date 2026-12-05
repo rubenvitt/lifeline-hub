@@ -1434,3 +1434,20 @@ async fn detail_adapter_liest_nur_adapterspalten() {
         .unwrap_or_else(|e| panic!("{tabelle}.{spalte}: {e}"));
     }
 }
+
+/// Ein Hinweis trägt seinen Ausweg (LLH-2459): „Viel Speicher belegt“ springt in die Sektion
+/// „Speicher“ der Einsatz-Einstellungen, die Belegung und Orte zum Aufräumen zeigt.
+#[tokio::test]
+async fn speicherhinweis_springt_in_die_sektion_speicher() {
+    let pool = crate::db::test_pool().await;
+    let (_, e) = setup(&pool).await;
+    let t = text::bilden(
+        &pool,
+        e,
+        BenachrichtigungArt::SpeicherKontingent,
+        Bezug::neu(BenachrichtigungBezugTyp::Einsatz, e),
+    )
+    .await
+    .unwrap();
+    assert_eq!(t.pfad, format!("/einsaetze/{e}/einstellungen/speicher"));
+}

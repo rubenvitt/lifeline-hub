@@ -58,6 +58,8 @@ mod pegel;
 mod rechner_api;
 #[path = "../transfer_grenzen.rs"]
 mod transfer_grenzen;
+#[path = "../speicher_belegung.rs"]
+mod speicher_belegung;
 #[path = "../upload_grenzen.rs"]
 mod upload_grenzen;
 #[path = "../verdichtung_fixture.rs"]
