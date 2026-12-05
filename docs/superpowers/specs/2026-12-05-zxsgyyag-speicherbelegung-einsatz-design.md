@@ -117,7 +117,8 @@ Speicher
   ```
   IncidentStorage {
     used_bytes: i64,              // == speicher::einsatz_belegt
-    notice_threshold_bytes: i64,  // state.speicher.einsatz_hinweis_ab
+    notice_threshold_bytes: Option<i64>,  // state.speicher.einsatz_hinweis_ab; am Spiegel None
+    mirror_of: Option<String>,    // Name der führenden Instanz, nur am Spiegel
     areas: [ { area: StorageArea, bytes: i64, files: i64 } ],
     largest_files: [ { area: StorageArea, name: Option<String>, bytes: i64,
                        created_at: Option<String>, owner_id: Option<i64> } ]  // höchstens 10
@@ -133,6 +134,12 @@ Speicher
   → `removed`; sonst → `unassigned`. Die übrigen Tabellen sind je eine Ablage. Invariante, als
   Test: Summe der `areas` = `used_bytes` = `einsatz_belegt`.
 - `layer_snapshots` = Bytes in `karte_fremdebene_stand`; `foreign_layers` = `_daten`.
+- **Grenzfälle der Aufteilung** (meine Entscheidung, aus der Gegenlese): Eine Datei, die die
+  Schwärzung zur Entfernung vorgesehen hat (`zur_entfernung_vorgesehen_sql`), zählt zu `removed`;
+  das Modul zeigt sie nicht mehr, ein Sprung liefe ins Leere. Dateien und UHS-Pläne eines
+  stornierten Besitzers (Person, Tier, Schaden, UHS) bleiben in ihrer Ablage; das Entfernen dort
+  lehnt der Server mit 409 ab, der Wortlaut der Ablage nennt das („gibt Platz frei, außer bei
+  stornierten Einträgen“), die Liste der größten Dateien zeigt sie ohne Sprung.
 - **Dateinamen und Sprungziel** (Entscheidung 4): `name` und `owner_id` nur, wenn
   `EinsatzKontext::darf_modul` für das Modul der Ablage `true` ist (Dokumente `dokumente`, ETB
   `etb`, Personen `personen`, Schäden `schaeden`, Tiere `tiere`, UHS-Dateien und -Pläne
@@ -142,6 +149,21 @@ Speicher
   und `layer_snapshots` erscheinen nicht in `largest_files` (kein Ort zum Handeln).
 - **Kein BLOB laden** (wie `einsatz_belegt`): Größen aus `groesse` bzw. `length()`.
 - Typ-Codegen nachziehen (`scripts/check-typ-codegen.sh`).
+
+## Gespiegelter Einsatz (Vorschlag, Freigabe offen)
+
+Hinweise eines geführten Einsatzes reisen zum Hub (LLH-1495) und werden dort auf den Spiegel
+abgebildet; „Öffnen“ landet also oft auf dem Spiegel. Dort zählt `einsatz_belegt` die Kopien des
+Hubs (Lagestände kommen auf Abruf, laufende Übertragungen liegen in `spiegel_anhang`), die
+Hinweisgrenze wäre die des Hubs, und alle Module sind schreibgeschützt.
+
+**Vorschlag:** Am Spiegel zeigt die Sektion die Zahlen dieser Instanz unter einem Hinweis „Diesen
+Einsatz führt `<Instanz>`. Die Speicherwarnung gilt für den Server dort; aufräumen lässt sich nur
+dort. Die Zahlen unten sind die Kopie auf diesem Server.“ Ohne Hinweisgrenze und ohne Balken, die
+Spalte „Entfernen“ entfällt; die Sprünge bleiben als Lesewege. Die Antwort trägt dafür
+`mirror_of: Option<String>` (Name der führenden Instanz) und `notice_threshold_bytes` als
+`Option`. Alternativen: (b) die Zahlen des führenden Servers über die Kopplung mitliefern
+(Paketänderung, deutlich größer); (c) am Spiegel nur den Hinweis ohne Zahlen.
 
 ## Sprungziel
 
@@ -159,9 +181,13 @@ Speicher
   Route in `App.tsx`, `deeplinks.test.ts` (gepinnte Liste).
 - `pages/einstellungen/EinsatzSpeicher.tsx` mit Test; Größen über `karten/formatGroesse`,
   Zeiten über `anzeige/` (ADR-0012), Query-Key über `api/queryKeys` (`frontend/AGENTS.md`).
-- Sprungziele je Ablage über die vorhandenen Deeplink-Funktionen.
-- Hilfekapitel der Einstellungen um einen Absatz „Speicher“ (`docs/anwender/`, Mitänderungsregel
-  dort prüfen).
+- Sprungziele je Ablage über die vorhandenen Deeplink-Funktionen; wo eine einzelne Datei noch
+  nicht adressierbar ist (Dokumente, ETB-Eintrag), bekommt die Funktion einen Parameter nach dem
+  Muster der übrigen (`useLinkAuftrag`).
+- „Öffnen“ je Ablage zeigt das Frontend nach seiner Modulsicht (`modulRegistry`, Sichtbarkeit des
+  Moduls); der Server entscheidet nur über Namen und Sprung je Datei.
+- Hilfekapitel `docs/anwender/kapitel/einsatz-einstellungen.md` um einen Absatz „Speicher“
+  (Mitänderungsregel in `docs/anwender/AGENTS.md`).
 
 ## Dem Bauenden überlassen
 
