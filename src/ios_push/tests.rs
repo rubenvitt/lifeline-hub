@@ -719,6 +719,69 @@ mod relais_client {
         assert!(matches!(f, RelaisFehler::Gesperrt), "{f:?}");
         assert_eq!(pfade(&gesehen), ["/v1/senden"]);
     }
+
+    // ---- Nachfrage bei einer Sperre (LLH-2338, ADR-0163) ----
+
+    #[tokio::test]
+    async fn nachfrage_ohne_zugang_kein_kontakt() {
+        let (pool, ios, gesehen) = aufbau(vec![]).await;
+        ios.check_sperre().await;
+        assert!(
+            pfade(&gesehen).is_empty(),
+            "keine Registrierung durch die Nachfrage"
+        );
+        assert!(repo::relais_zugang(&pool).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn nachfrage_ohne_sperre_kein_kontakt() {
+        let (pool, ios, gesehen) = aufbau(vec![]).await;
+        repo::relais_zugang_speichern(
+            &pool,
+            &RelaisZugang {
+                server_id: "s0".into(),
+                geheimnis: "g0".into(),
+                gesperrt: false,
+                sperre_abgelaufen: false,
+            },
+        )
+        .await
+        .unwrap();
+        ios.check_sperre().await;
+        assert!(pfade(&gesehen).is_empty());
+    }
+
+    #[tokio::test]
+    async fn nachfrage_in_der_frist_kein_kontakt() {
+        let (pool, ios, gesehen) = aufbau(vec![]).await;
+        gesperrt_vor(&pool, 14).await;
+        ios.check_sperre().await;
+        assert!(pfade(&gesehen).is_empty());
+        assert!(repo::relais_zugang(&pool).await.unwrap().unwrap().gesperrt);
+    }
+
+    #[tokio::test]
+    async fn nachfrage_nach_der_frist_hebt_freigegebene_sperre_auf() {
+        let (pool, ios, gesehen) = aufbau(vec![(200, json!({ "ergebnisse": [] }))]).await;
+        gesperrt_vor(&pool, 16).await;
+        ios.check_sperre().await;
+        assert_eq!(pfade(&gesehen), ["/v1/senden"]);
+        let (_, auth, rumpf) = gesehen.lock().unwrap()[0].clone();
+        assert_eq!(auth.as_deref(), Some("Bearer s0.g0"));
+        assert_eq!(rumpf, json!({ "nachrichten": [] }));
+        assert!(!repo::relais_zugang(&pool).await.unwrap().unwrap().gesperrt);
+    }
+
+    #[tokio::test]
+    async fn nachfrage_nach_der_frist_wartet_bei_bestehender_sperre_erneut() {
+        let (pool, ios, gesehen) = aufbau(vec![(403, json!({ "fehler": "gesperrt" }))]).await;
+        gesperrt_vor(&pool, 16).await;
+        ios.check_sperre().await;
+        assert_eq!(pfade(&gesehen), ["/v1/senden"]);
+        assert!(repo::relais_zugang(&pool).await.unwrap().unwrap().gesperrt);
+        ios.check_sperre().await;
+        assert_eq!(pfade(&gesehen), ["/v1/senden"], "die Frist läuft wieder");
+    }
 }
 
 // ---- Klartext, Kürzung, Kollaps (Aufgabe 7) ----

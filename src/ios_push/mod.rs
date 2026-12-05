@@ -50,6 +50,9 @@ const RELAIS_SENDEN_FRIST: Duration = Duration::from_secs(30);
 /// 15 Minuten halten einen entsperrten Hub kurz stumm und einen gesperrten bei rund 96 Anfragen
 /// am Tag.
 pub const SPERRE_GILT_MINUTEN: u64 = 15;
+/// Takt, in dem [`IosPush::start_sperre_check`] prüft, ob eine Nachfrage fällig ist. Er liest nur
+/// die Zeile `ios_push_relais`; das Relais hört davon höchstens alle [`SPERRE_GILT_MINUTEN`].
+const SPERRE_CHECK_TAKT: Duration = Duration::from_secs(60);
 
 /// Eine Benachrichtigung für einen Nutzer: an jedes seiner Geräte.
 #[derive(Debug, Clone)]
@@ -294,6 +297,38 @@ impl IosPush {
                 Err(e) => fehler_melden("Relais nicht erreichbar", &e),
             }
         }
+    }
+
+    /// Ein Schritt der Nachfrage (LLH-2338, ADR-0163): Steht eine Sperre des Relais und ist ihre
+    /// Frist abgelaufen, fragt ein leeres `senden` nach, ob der Server entsperrt ist; nimmt das
+    /// Relais an, fällt die Sperre, und Band, Hinweis und Warnungen verschwinden ohne echten
+    /// Versand. Ohne Zugang, ohne Sperre und in der Frist kein Kontakt.
+    pub async fn check_sperre(&self) {
+        let zugang = match repo::relais_zugang(&self.inner.pool).await {
+            Ok(z) => z,
+            Err(e) => return fehler_melden("Sperre nicht lesbar", &e),
+        };
+        if !zugang.is_some_and(|z| z.gesperrt) {
+            return;
+        }
+        match self.senden(&[]).await {
+            // Gesperrt hat `senden` schon vermerkt (oder die Frist läuft noch).
+            Ok(_) | Err(RelaisFehler::Gesperrt) => {}
+            Err(e) => fehler_melden("Nachfrage beim Relais", &e),
+        }
+    }
+
+    /// Startet die Nachfrage: jede Minute ein [`Self::check_sperre`], solange der Prozess läuft.
+    pub fn start_sperre_check(&self) {
+        let ios = self.clone();
+        tokio::spawn(async move {
+            let mut takt = tokio::time::interval(SPERRE_CHECK_TAKT);
+            takt.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                takt.tick().await;
+                ios.check_sperre().await;
+            }
+        });
     }
 
     fn url(&self, pfad: &str) -> Result<Url, RelaisFehler> {
