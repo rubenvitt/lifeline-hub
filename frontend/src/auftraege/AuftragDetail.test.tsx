@@ -17,6 +17,12 @@ import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import AuftragDetail, { type AuftragDetailProps } from './AuftragDetail';
 
+const geraet = vi.hoisted(() => ({ darf: true }));
+vi.mock('../geraet/geraetSicht', async (importOriginal) => {
+  const echt = await importOriginal<typeof import('../geraet/geraetSicht')>();
+  return { ...echt, useGeraetDarf: () => () => geraet.darf };
+});
+
 // MapLibre läuft in jsdom nicht; der Ausschnitt hat eigene Tests (`anzeige/Kartenausschnitt.test.tsx`).
 vi.mock('../anzeige/Kartenausschnitt', () => ({
   Kartenausschnitt: ({
@@ -163,6 +169,18 @@ describe('AuftragDetail (Spec `auftraege-befehle`)', () => {
       expect(screen.queryByRole('link', { name: 'Logistiktrupp' })).toBeNull(),
     );
     expect(screen.getByText('Logistiktrupp')).toBeInTheDocument();
+  });
+
+  it('am Gerät bleibt der Empfängername Text: kein Sprung in fremde Module (LLH-2437)', () => {
+    geraet.darf = false;
+    try {
+      renderDetail({ auftrag: auftrag() });
+      expect(screen.getByText('Logistiktrupp')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Logistiktrupp' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /2\. Zug/ })).toBeNull();
+    } finally {
+      geraet.darf = true;
+    }
   });
 
   it('Quittieren im Detail ruft die Quittung für genau diesen Empfänger', async () => {
