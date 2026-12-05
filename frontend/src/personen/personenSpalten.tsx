@@ -10,7 +10,8 @@ import { spaltenFuer, type Kartenplan } from '../components/Datensicht';
 import { FELD_KLASSE, monoStil, schriftStil, Textstufe, useRollen } from '../components/instrument';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { ladePerson, registrierAnzeige, savePersonFeld } from '../api/einsatzPerson';
-import { OFFEN_LASSEN } from '../components/InlineAngabe';
+import { OFFEN_LASSEN, verweisStiftStil } from '../components/InlineAngabe';
+import { IconStift } from '../icons';
 import { useFeldKonflikt, VERWORFEN } from '../components/useFeldKonflikt';
 import { fehlerText } from '../api/client';
 import { PERSON_ZUSTAND_MAX } from '../api/eingabegrenzen';
@@ -268,6 +269,13 @@ export interface PersonenBedienung {
   /** Das Zeilenmenü (design.md D3); fehlt es, gibt es keine Aktionsspalte (Gerät). */
   menue?: PersonenZeilenMenue;
   /**
+   * Der Aufenthalt in einer UHS aus der Zeile (LLH-2414, `frontend/AGENTS.md`, „Eine Verknüpfung
+   * steht an beiden Enden“, Punkt 3): „In UHS aufnehmen“/„Verlegen“ öffnen den Dialog der Seite,
+   * „Austragen“ trägt aus. Der Stift neben dem UHS-Link öffnet „Verlegen“, das Zeilenmenü trägt
+   * alle drei. Fehlt es (Gerät, ohne Schreibrecht), bleibt die UHS Anzeige mit Rückverweis.
+   */
+  onUhs?: (aktion: UhsZeilenAktion, p: Person) => void;
+  /**
    * Ohne Netz vorgemerkte Einträge je Person (LLH-1138, `vorgemerktJePerson`): Sichtungs- und
    * Verbleib-Zelle zeigen „Offline vorgemerkt“, getrennt vom Serverstand.
    */
@@ -290,8 +298,28 @@ export function vorgemerktJePerson(
   return je;
 }
 
+/** Die Handlungen am Aufenthalt in einer UHS, mit denselben Wörtern wie im Patientenkopf. */
+export type UhsZeilenAktion = 'aufnehmen' | 'verlegen' | 'austragen';
+
 /** Die Handlungen des Zeilenmenüs. */
-export type PersonZeilenAktion = 'sichten' | 'verbleib' | 'uebergabe' | 'verorten';
+export type PersonZeilenAktion =
+  'sichten' | 'verbleib' | 'uebergabe' | 'verorten' | UhsZeilenAktion;
+
+/**
+ * Welche Handlungen am UHS-Aufenthalt eine Person anbietet: in einer UHS „Verlegen“ und
+ * „Austragen“, ohne UHS und ohne Verbleib „In UHS aufnehmen“ (wie der Patientenkopf,
+ * Grundriss-Konsistenz). Eine stornierte Person nichts.
+ */
+function uhsAktionen(p: Person): { key: UhsZeilenAktion; label: string }[] {
+  if (p.storniert_at) return [];
+  if (p.aktuelle_uhs_id != null) {
+    return [
+      { key: 'verlegen', label: 'Verlegen' },
+      { key: 'austragen', label: 'Austragen' },
+    ];
+  }
+  return p.aktueller_verbleib ? [] : [{ key: 'aufnehmen', label: 'In UHS aufnehmen' }];
+}
 
 export interface PersonenZeilenMenue {
   /** Breite der Aktionsspalte: Steuerhöhe der Dichte plus Zellpolster beidseits. */
@@ -306,8 +334,8 @@ const VERORTEN = 'Auf Lagekarte verorten';
 
 /**
  * Die Einträge des Zeilenmenüs einer Person (LLH-1130, design.md D3): „Sichten“, bei einem
- * Patienten im Eigentransport „Übergabe quittieren“ (LLH-1332), „Verbleib erfassen“, „Auf
- * Lagekarte verorten“. Nur für eine angetroffene, nicht stornierte Person und nur
+ * Patienten im Eigentransport „Übergabe quittieren“ (LLH-1332), „Verbleib erfassen“, „In UHS
+ * aufnehmen“ bzw. „Verlegen“ und „Austragen“ (LLH-2414), „Auf Lagekarte verorten“. Nur für eine angetroffene, nicht stornierte Person und nur
  * mit Schreibrecht; eine gesperrte Lagekarte steht gesperrt mit Grund da (M16). Gebündelt wird ab
  * drei Einträgen (`frontend/AGENTS.md`, „Datensatz-Aktionen werden gebündelt“); darunter gibt es
  * kein Menü, Sichtung und Verbleib bleiben in ihren Zellen.
@@ -327,6 +355,8 @@ export function zeilenMenueEintraege(
       ? [{ key: 'uebergabe' as const, label: 'Übergabe quittieren' }]
       : []),
     ...(bedienung.onVerbleib ? [{ key: 'verbleib' as const, label: 'Verbleib erfassen' }] : []),
+    // LLH-2414: der Aufenthalt in einer UHS ist auch aus der Liste änderbar.
+    ...(bedienung.onUhs ? uhsAktionen(p) : []),
     menue.lagekarte === 'gesperrt'
       ? { key: 'verorten', label: sprungGesperrtText(VERORTEN), gesperrt: true }
       : { key: 'verorten', label: VERORTEN },
@@ -551,7 +581,7 @@ function VerbleibZelle({
   uhsName: (id: number) => string | undefined;
   bedienung?: PersonenBedienung;
 }) {
-  const { rollen } = useRollen();
+  const { rollen, token } = useRollen();
   const text = verbleibText(p, uhsName);
   // „UHS ‹Name›“ ist das andere Ende einer Verknüpfung (LLH-2275): der Name führt auf die UHS.
   // Sortieren, Suchen und Filtern lesen weiter `verbleibText`. Ohne Einsatz (reine Anzeige) oder
@@ -584,6 +614,42 @@ function VerbleibZelle({
         )}
         {vorgemerkt}
       </>
+    );
+  }
+  // Der Stift neben dem UHS-Link öffnet „Verlegen“ (LLH-2414), wie `InlineAngabe` mit `verweis`.
+  const onUhs =
+    bedienung?.darfSchreiben && uhsId != null && name && !p.storniert_at
+      ? bedienung.onUhs
+      : undefined;
+  if (text != null && onUhs) {
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: token.paddingXS,
+          minWidth: 0,
+          maxWidth: '100%',
+        }}
+      >
+        <span title={text} style={EINZEILIG_STIL}>
+          <Textstufe stufe="textKlein" ton="text2">
+            {anzeige}
+          </Textstufe>
+        </span>
+        <Button
+          type="text"
+          size="small"
+          aria-label={`UHS zu ${registrierAnzeige(p.registrier_nr)} bearbeiten`}
+          icon={<IconStift />}
+          // Der Klick gehört der Zelle, sonst öffnete die Zeile die Detailseite.
+          onClick={(e) => {
+            e.stopPropagation();
+            onUhs('verlegen', p);
+          }}
+          style={verweisStiftStil(token)}
+        />
+      </span>
     );
   }
   if (text != null) {

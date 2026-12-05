@@ -3,7 +3,7 @@ import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { KEINE_BERECHTIGUNG, modulName } from '../einsatz/modulRegistry';
 import { abgleichStatus } from '../theme/statusFarben';
 import SichtungsTag from '../components/SichtungsTag';
-import { Alert, App, Breadcrumb, Button, Collapse, Modal, Spin, Typography } from 'antd';
+import { Alert, Breadcrumb, Button, Collapse, Modal, Spin, Typography } from 'antd';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import {
   istNichtGefunden,
@@ -30,8 +30,7 @@ import {
   setzePersonStatus,
   stornierePerson,
 } from '../api/einsatzPerson';
-import { aenderePersonBelegung, nimmUhsAustrittZurueck } from '../api/einsatzUhs';
-import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { useUhsAustragen } from '../personen/useUhsAustragen';
 import { einsatzKeys } from '../api/queryKeys';
 import { STATUS_META, personSichtung, personStatusDarstellung } from '../personen/personMeta';
 import { druckansichtNebenweg } from '../components/druck/useDruckNebenwege';
@@ -46,7 +45,7 @@ import PersonBezuege from '../personen/PersonBezuege';
 import Personendaten from '../personen/Personendaten';
 import { UhsZuweisenDialog } from '../personen/ZuweisungsDialoge';
 import KatalogTabelle from '../components/KatalogTabelle';
-import type { Person, PersonDetail, PersonStatus, PersonZugriff, UhsBelegung } from '../api/types';
+import type { Person, PersonDetail, PersonStatus, PersonZugriff } from '../api/types';
 import {
   lagekartePfad,
   parseRouteId,
@@ -349,38 +348,8 @@ export default function PersonenDetailPage() {
     invalidateDetail();
     qc.invalidateQueries({ queryKey: einsatzKeys.uhs(einsatzId) });
   }
-  // Austragen ist umkehrbar (LLH-1924, Spec `personen-detail`, „Austragen rückgängig im
-  // Patientenkopf“): der Hinweis nimmt genau diesen Austritt zurück, mit Platz und Wartezeit.
-  const { message } = App.useApp();
-  const austrittZurueckMutation = useMutation({
-    // Person und Austritt aus dem Austragen, nicht aus dem Render beim Klick (Review LLH-1924).
-    mutationFn: (v: { austrittId: number; personId: number; kennung: string; uhs: string }) =>
-      nimmUhsAustrittZurueck(einsatzId, v.personId, v.austrittId),
-    onSuccess: (antwort, v) => {
-      if (antwort.ohne_platz) {
-        void message.info(
-          `${v.kennung} wieder in ${v.uhs}, im Wartebereich: der Platz ist nicht frei`,
-        );
-      }
-      invalidateUhs();
-    },
-  });
-  // Kennung und UHS reisen als Variablen nur für den Hinweis mit.
-  const austrittMutation = useMutation<UhsBelegung, Error, { kennung: string; uhs: string }>({
-    mutationFn: () => aenderePersonBelegung(einsatzId, personId, { art: 'austritt' }),
-    onMutate: () => austrittZurueckMutation.reset(),
-    onSuccess: (antwort, v) => {
-      invalidateUhs();
-      zeigeRueckgaengig(message, `${v.kennung} aus ${v.uhs} ausgetragen`, () =>
-        austrittZurueckMutation.mutate({
-          ...v,
-          austrittId: antwort.id,
-          // Die Person dieser Seite; die Antwort nennt sie ohne Personen-Recht nicht (LLH-2198).
-          personId,
-        }),
-      );
-    },
-  });
+  // Austragen ist umkehrbar (LLH-1924): ein Weg mit dem Zeilenmenü der Liste (LLH-2414).
+  const { austrittMutation, zurueckMutation: austrittZurueckMutation } = useUhsAustragen(einsatzId);
 
   const abgleichEntscheidenMutation = useMutation({
     mutationFn: (v: {
@@ -835,6 +804,7 @@ export default function PersonenDetailPage() {
             loading={austrittMutation.isPending}
             onClick={() =>
               austrittMutation.mutate({
+                personId,
                 kennung: registrierAnzeige(p.registrier_nr),
                 uhs: p.aufenthalt?.uhs_bezeichnung ?? 'der UHS',
               })

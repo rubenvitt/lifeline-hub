@@ -14,9 +14,11 @@ import {
 } from 'react';
 import {
   lagekartePfad,
+  parseUhsAufnahmeAuftrag,
   passListeDruckPfad,
   personDetailPfad,
   personenDruckPfad,
+  unfallhilfsstellenListePfad,
 } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { angehaltenOhneStand } from '../api/abrufZustand';
@@ -55,7 +57,10 @@ import {
   type PersonenAbschnitt,
   type PersonenSpaltenKey,
   type PersonZeilenAktion,
+  type UhsZeilenAktion,
 } from '../personen/personenSpalten';
+import { UhsZuweisenDialog } from '../personen/ZuweisungsDialoge';
+import { useUhsAustragen } from '../personen/useUhsAustragen';
 import { mitSpaltenJeKontext, useListenGedaechtnis } from '../components/listenGedaechtnis';
 import type { MaskenVorbelegung } from '../personen/personBefehl';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -414,6 +419,38 @@ export default function PersonenPage() {
   const [sichtungFuer, setSichtungFuer] = useState<{ einsatzId: number; person: Person } | null>(
     null,
   );
+  /**
+   * Der Aufenthalt in einer UHS aus der Zeile (LLH-2414): „In UHS aufnehmen“/„Verlegen“ öffnen den
+   * Dialog der Detailseite (`UhsZuweisenDialog`), „Austragen“ geht über denselben Weg wie im
+   * Patientenkopf (`useUhsAustragen`), sein Grund steht an der Zeile.
+   */
+  const [uhsFuer, setUhsFuer] = useState<{
+    einsatzId: number;
+    person: Person;
+    vorwahl: number | null;
+  } | null>(null);
+  const uhsZeilen = useZeilenFehler<number>();
+  const { austrittMutation } = useUhsAustragen(einsatzId, {
+    beginne: uhsZeilen.beginne,
+    melde: uhsZeilen.melde,
+  });
+  const austragen = austrittMutation.mutate;
+  const onUhs = useCallback(
+    (aktion: UhsZeilenAktion, p: Person) => {
+      if (aktion !== 'austragen') {
+        setUhsFuer({ einsatzId, person: p, vorwahl: null });
+        return;
+      }
+      austragen({
+        personId: p.id,
+        kennung: registrierAnzeige(p.registrier_nr),
+        uhs: uhsQuery.data?.find((u) => u.id === p.aktuelle_uhs_id)?.bezeichnung ?? 'der UHS',
+      });
+    },
+    [einsatzId, austragen, uhsQuery.data],
+  );
+  // Recht zum Anlegen einer UHS aus der Auswahl: Schreibrecht und das Modul frei (LLH-2414).
+  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
   // Verortungsauftrag nur in eine freie Lagekarte (LFH-888), wie auf der Detailseite.
   const karteGesperrt = useSprungSperre(einsatzId)('lagekarte');
   /**
@@ -427,13 +464,15 @@ export default function PersonenPage() {
       if (aktion === 'sichten') setSichtungFuer({ einsatzId, person: p });
       else if (aktion === 'verbleib') setVerbleibFuer({ einsatzId, person: p });
       else if (aktion === 'uebergabe') setUebergabeFuer({ einsatzId, person: p });
+      else if (aktion === 'aufnehmen' || aktion === 'verlegen' || aktion === 'austragen')
+        onUhs(aktion, p);
       else
         navigate(
           // Mit Herkunft: „Zurück zu R-…“ führt danach auf die Person (LLH-1125).
           lagekartePfad(einsatzId, { platzieren: { typ: 'person', id: p.id, zurueck: true } }),
         );
     },
-    [einsatzId, navigate],
+    [einsatzId, navigate, onUhs],
   );
   /*
    * Unter „Nur Lücken zeigen“ bleibt eine Zeile stehen, deren Lücke gerade aus ihr geschlossen
@@ -721,6 +760,25 @@ export default function PersonenPage() {
     neuAuftrag.raeume('neu');
   }, [searchParams, neuAuftrag, einsatzQuery.isLoading, einsatzQuery.data, benutzer, einsatzId]);
 
+  /**
+   * `?aufnahme_uhs=<id>&aufnahme_person=<pid>`: zurück aus „UHS anlegen“ (LLH-2414,
+   * `uhsAufnahmeZurueckPfad`). Der Dialog der Person geht mit der neuen UHS wieder auf, sobald die
+   * Liste sie kennt; ohne Schreibrecht oder ohne die Person verfällt der Auftrag.
+   */
+  const aufnahmeAuftrag = useLinkAuftrag();
+  const personenFuerAuftrag = personenQuery.data;
+  const einsatzFuerAuftrag = einsatzQuery.data;
+  useEffect(() => {
+    const auftrag = parseUhsAufnahmeAuftrag(searchParams);
+    if (!auftrag || auftrag.personId == null || aufnahmeAuftrag.verbraucht()) return;
+    if (!personenFuerAuftrag || !einsatzFuerAuftrag) return;
+    const person = personenFuerAuftrag.find((p) => p.id === auftrag.personId && !p.storniert_at);
+    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag)) {
+      setUhsFuer({ einsatzId, person, vorwahl: auftrag.uhsId });
+    }
+    aufnahmeAuftrag.raeume('aufnahme_uhs', 'aufnahme_person');
+  }, [searchParams, aufnahmeAuftrag, personenFuerAuftrag, einsatzFuerAuftrag, einsatzId]);
+
   const csvExport = useCsvExport(einsatzId, 'personen', ladePersonenExport);
   const passExport = useCsvExport(einsatzId, 'pass-liste', loadPassListeExport);
 
@@ -812,6 +870,7 @@ export default function PersonenPage() {
       darfSchreiben: darfSchreibenListe,
       rueckmeldung,
       onVerbleib: openVerbleib,
+      onUhs: darfSchreibenListe ? onUhs : undefined,
       vorgemerkt,
       // Ohne Schreibrecht entfällt die Zeilenaktionsspalte ganz (`frontend/AGENTS.md`, M45), wie
       // das Menü der Karte (`weitere` unten).
@@ -828,6 +887,7 @@ export default function PersonenPage() {
       darfSchreibenListe,
       rueckmeldung,
       openVerbleib,
+      onUhs,
       vorgemerkt,
       aktionsBreite,
       karteGesperrt,
@@ -1017,10 +1077,13 @@ export default function PersonenPage() {
     isZeileHolding ||
     verbleibFuer?.einsatzId === einsatzId ||
     uebergabeFuer?.einsatzId === einsatzId ||
-    sichtungFuer?.einsatzId === einsatzId;
+    sichtungFuer?.einsatzId === einsatzId ||
+    uhsFuer?.einsatzId === einsatzId;
   /** Ein Grund je Zeile: die jüngste Aktion der Zeile räumt ihren, die Abgleichspalte ihren. */
   const zeilenGrund = (p: Person) =>
-    sichtungZeilen.grund(p.id) ?? (abgleichSpalteDa ? abgleichZeilen.grund(p.id) : null);
+    sichtungZeilen.grund(p.id) ??
+    uhsZeilen.grund(p.id) ??
+    (abgleichSpalteDa ? abgleichZeilen.grund(p.id) : null);
   const uhsNamen = new Map(uhsListe.map((u) => [u.id, u.bezeichnung]));
   const uhsName = (id: number) => uhsNamen.get(id);
 
@@ -1539,6 +1602,44 @@ export default function PersonenPage() {
             void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
           }}
           onSchliessen={() => setUebergabeFuer(null)}
+        />
+      )}
+      {uhsFuer?.einsatzId === einsatzId && (
+        <UhsZuweisenDialog
+          key={uhsFuer.person.id}
+          einsatzId={einsatzId}
+          personId={uhsFuer.person.id}
+          offen
+          aktuell={
+            uhsFuer.person.aktuelle_uhs_id != null
+              ? {
+                  uhsId: uhsFuer.person.aktuelle_uhs_id,
+                  platzId: uhsFuer.person.aktueller_platz_id ?? null,
+                }
+              : null
+          }
+          vorwahlUhsId={uhsFuer.vorwahl}
+          onUhsAnlegen={
+            darfSchreibenListe && !uhsGesperrt
+              ? (name) =>
+                  navigate(
+                    unfallhilfsstellenListePfad(einsatzId, {
+                      neu: true,
+                      bezeichnung: name,
+                      aufnahme: { personId: uhsFuer.person.id, von: 'liste' },
+                    }),
+                  )
+              : undefined
+          }
+          onZugewiesen={() => {
+            const personId = uhsFuer.person.id;
+            uhsZeilen.verwirf(personId);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.personen(einsatzId) });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.person(einsatzId, personId) });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.uhs(einsatzId) });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
+          }}
+          onSchliessen={() => setUhsFuer(null)}
         />
       )}
       {verbleibFuer?.einsatzId === einsatzId && (
