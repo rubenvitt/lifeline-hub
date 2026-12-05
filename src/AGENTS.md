@@ -148,7 +148,9 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
   gemeinsamer Platz (503), Mindestdurchsatz (408) und nach 2xx den Speicherhinweis. Kein Handler
   prüft davon etwas selbst. Gemeint sind Routen mit Body-Grenze über 4 MiB
   (`tests/zulassung_guard.rs`); Organisationslogo und kleine Importe bleiben bewusst ohne.
-- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`.**
+- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`** und
+  bekommt in `speicher_belegung` eine Ablage (LLH-2459), sonst geht die Summe der Sektion
+  „Speicher“ nicht auf (`tests/speicher_belegung.rs`, `summe_der_ablagen_ist_die_belegung`).
 - **Grenzen reisen in `AppState::speicher` und `RouterOptionen::upload_durchsatz`**, nie in einem
   prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
   `setup_mit_optionen`.
