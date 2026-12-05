@@ -43,23 +43,23 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qsnklrvvba2jtq6ojfims873
 **Interfaces:**
 - Produces: `SCOPE_WIRKT: Record<Scope, boolean>`, `scopeWirkt(scope: string): boolean | null` (`null` für unbekannte Wire-Werte), `SCOPES_OHNE_WEG: Scope[]`.
 
-- [ ] **Step 1: Failing tests in `Anbindungen.test.tsx`**
+- [x] **Step 1: Failing tests in `Anbindungen.test.tsx`**
   - „sperrt beim Anlegen Rechte ohne Weg und nennt den Einwurf-Zugang“: Dialog öffnen; Checkboxen `/Alarmmeldungen einliefern/` und `/Positionen einliefern/` sind `disabled`, `/Lage lesen/` nicht; Text unter `[data-lfh="anbindung-rechte-ohne-weg"]` enthält „Alarmmeldungen einliefern“, „Positionen einliefern“ und „Einwurf-Zugang“.
   - „markiert ein vorhandenes Recht ohne Weg in Liste und Ansicht“: Zugang mit `scopes: ['alarmmeldungen:write','lage:read']`; in der Zeile steht „(ohne Wirkung)“ genau einmal (hinter Alarmmeldungen).
   - „behält ein vorhandenes Recht ohne Weg in der Ansicht und lässt es abwählen“: Ansicht des Zugangs, Rechte bearbeiten; Checkbox `/Alarmmeldungen einliefern/` angehakt und nicht `disabled`, `/Positionen einliefern/` `disabled`.
   - „nennt am ELW beide Sperrgründe“: `stelleBereit([], HUB)`; im Dialog `[data-lfh="anbindung-rechte-am-hub"]` und `[data-lfh="anbindung-rechte-ohne-weg"]` beide da.
   - „zeigt einen unbekannten Scope ohne Markierung“: Zugang mit `scopes: ['neu:read']`; Text `neu:read` da, kein „(ohne Wirkung)“.
 
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/pages/einstellungen/Anbindungen.test.tsx` → die neuen Tests FAIL.
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/pages/einstellungen/Anbindungen.test.tsx` → die neuen Tests FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - `SCOPE_WIRKT` vollständig, Werte wie in Global Constraints; `SCOPES_OHNE_WEG = SCOPES.filter((s) => !SCOPE_WIRKT[s])`; `scopeWirkt` wie `scopeText` mit `hasOwnProperty`.
   - `RechteAuswahl`: `gesperrt(s)` = nicht in `behalten` und (`!SCOPE_WIRKT[s]` oder am Hub und `s !== AM_HUB_SCOPE`). Hinweiszeile (`Typography.Text type="secondary"`, `data-lfh="anbindung-rechte-ohne-weg"`) sobald ein Scope aus `SCOPES_OHNE_WEG` nicht in `behalten` steht; Namen aus `SCOPE_TEXT` in „…“ mit „und“ verbunden, dann „ öffnen bei einer Anbindung noch nichts. Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (weiter unten auf dieser Seite).“ Kommentar am Bauteil um LLH-2335 ergänzen.
   - `RechteText`: hinter dem Wire-Wert ` (ohne Wirkung)` in `rollen.schwach`, nur wenn `scopeWirkt(s) === false`.
 
-- [ ] **Step 4:** Testlauf wie Step 2 → PASS; `mise exec -- pnpm -C frontend exec tsc -b` grün.
+- [x] **Step 4:** Testlauf wie Step 2 → PASS; `mise exec -- pnpm -C frontend exec tsc -b` grün.
 
-- [ ] **Step 5: Commit** `feat(anbindungen): Rechte ohne Weg gesperrt und als „ohne Wirkung“ markiert` mit Zunder-Zeile.
+- [x] **Step 5: Commit** `feat(anbindungen): Rechte ohne Weg gesperrt und als „ohne Wirkung“ markiert` mit Zunder-Zeile.
 
 ### Task 2: Route der abgerufenen Veranstaltungen
 
@@ -75,22 +75,22 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qsnklrvvba2jtq6ojfims873
 **Interfaces:**
 - Produces: `GET /api/admin/adapter/{id}/planned-events` → `Vec<VeranstaltungAnzeige>`, sortiert nach `starts_at`, dann `id`; TS-Typ `VeranstaltungAnzeige`, `VeranstaltungsArt`, `VeranstaltungsStatus` in `types.generated.ts`.
 
-- [ ] **Step 1: Failing tests in `tests/adapter_admin.rs`**
+- [x] **Step 1: Failing tests in `tests/adapter_admin.rs`**
   - Helfer `veranstaltung(pool, adapter_id, extern_id, beginn, status)` schreibt per SQL eine Zeile in `veranstaltung_extern` (org 1, alle Pflichtspalten, `fingerabdruck` beliebig).
   - `abgerufene_veranstaltungen_lesen_admin_und_fuehrungskraft_nach_beginn`: zwei Zeilen (spätere zuerst eingefügt, eine `abgesagt`); Admin und Führungskraft bekommen 200, Reihenfolge nach Beginn, Felder `id`, `kind` = `"sanitaetsdienst"`, `status` = `"abgesagt"`, `starts_at` im Format `YYYY-MM-DD HH:MM:SS`; kein Feld `org_id`, `adapter_id`, `fingerabdruck`.
   - `ohne_veranstaltungen_ist_die_liste_leer`: Test-Adapter ohne Zeilen → 200 `[]`.
   - In `fremde_org_sieht_und_trifft_nichts` die Zeile `("GET", format!("{LISTE}/{id}/planned-events"), None)` ergänzen (→ 404).
 
-- [ ] **Step 2:** `cargo test --test <crate der tests/> adapter_admin` (Name aus `Cargo.toml`/`tests/`-Einstieg ablesen) → FAIL (404 der unbekannten Route).
+- [x] **Step 2:** `cargo test --test <crate der tests/> adapter_admin` (Name aus `Cargo.toml`/`tests/`-Einstieg ablesen) → FAIL (404 der unbekannten Route).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - `VeranstaltungAnzeige` (`Serialize`, `ToSchema`) mit den Feldern aus Global Constraints, `kind: VeranstaltungsArt`, `status: VeranstaltungsStatus`, Rest `String`; `impl From<VeranstaltungExtern>`.
   - `list_veranstaltungen` gebaut wie `list_versuche` (Doc-Kommentar `/// GET /api/admin/adapter/{id}/planned-events — …`), Daten aus `veranstaltung_extern::repo::load_for_adapter`. Keine Prüfung der Art.
   - Route und Glossarzeile eintragen.
 
-- [ ] **Step 4:** Testlauf wie Step 2 → PASS; `scripts/check-api-routen.sh` grün; `scripts/check-typ-codegen.sh` laufen lassen, beide generierten Dateien übernehmen; `cargo fmt`.
+- [x] **Step 4:** Testlauf wie Step 2 → PASS; `scripts/check-api-routen.sh` grün; `scripts/check-typ-codegen.sh` laufen lassen, beide generierten Dateien übernehmen; `cargo fmt`.
 
-- [ ] **Step 5: Commit** `feat(adapter): abgerufene Veranstaltungen lesen` samt generierten Dateien.
+- [x] **Step 5: Commit** `feat(adapter): abgerufene Veranstaltungen lesen` samt generierten Dateien.
 
 ### Task 3: Paneel „Abgerufene Veranstaltungen“
 
@@ -106,7 +106,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qsnklrvvba2jtq6ojfims873
 - Consumes: Route und Typen aus Task 2.
 - Produces: `loadAdapterVeranstaltungen(id: string): Promise<VeranstaltungAnzeige[]>`; `globalKeys.adapterVeranstaltungen(adapterId: string)`; Default-Export `AdapterVeranstaltungen({ adapterId }: { adapterId: string })`.
 
-- [ ] **Step 1: Failing tests in `AdapterAnsicht.test.tsx`** (Adapter-Literal mit `art: 'veranstaltungen_abruf'`, msw für `/api/admin/adapter/a1/planned-events`)
+- [x] **Step 1: Failing tests in `AdapterAnsicht.test.tsx`** (Adapter-Literal mit `art: 'veranstaltungen_abruf'`, msw für `/api/admin/adapter/a1/planned-events`)
   - „zeigt die abgerufenen Veranstaltungen nach Beginn mit Art und Status“: Titel enthält „Abgerufene Veranstaltungen“ und „2“; Kopfzeile wörtlich wie Global Constraints; Name, „Sanitätsdienst“, „zugesagt“, Ort, Veranstalter, Bemerkung sichtbar; Reihenfolge der Namen wie geliefert.
   - „setzt abgesagte Veranstaltungen ab“: Zeile mit `status: 'abgesagt'` trägt den Status-Text „abgesagt“ und `data-status="abgesagt"`.
   - „lässt leere Felder weg“: `location: ''`, `organizer: ''`, `remark: ''` → keine leere Bemerkungszeile (`[data-lfh="veranstaltung-bemerkung"]` fehlt), kein „ · “ am Zeilenende.
@@ -114,27 +114,27 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qsnklrvvba2jtq6ojfims873
   - „zeigt das Paneel nur bei Veranstaltungs-Adaptern“: Standard-Adapter (`art: 'test'`) → kein Text „Abgerufene Veranstaltungen“, keine Anfrage an `planned-events`.
   - Keine Schaltfläche im Paneel (`within(paneel).queryAllByRole('button')` leer).
 
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/pages/einstellungen/AdapterAnsicht.test.tsx` → FAIL.
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/pages/einstellungen/AdapterAnsicht.test.tsx` → FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
   - Query mit `refetchInterval: ANBINDUNGEN_ABRUF_MS` wie der Verlauf; Fehler wie im Verlauf (`SeitenFehler`/Muster aus `Verlauf`).
   - `Paneel` mit `PaneelZeile` je Veranstaltung (`data-lfh="adapter-veranstaltung"`, `data-status`): Zeitraum über die Anzeige-Helfer aus `frontend/src/anzeige/` (wie `zeit` in `AdapterAnsicht`), Name, Art- und Statustext, Ort und Veranstalter mit „ · “ nur zwischen nicht leeren Teilen; Bemerkung als zweite Zeile in `rollen.schwach`, nur wenn nicht leer. Bei `abgesagt`/`entfernt` Name in `rollen.schwach`.
   - Art-Texte: Sanitätsdienst, Betreuung, Übung, Sonstiges. Status-Texte: angefragt, zugesagt, abgesagt, entfernt (aus der Lieferung verschwunden).
   - Konstante `VERANSTALTUNGEN_ABRUF = 'veranstaltungen_abruf'` neben `STAMMDATEN_ABRUF`.
 
-- [ ] **Step 4:** Testlauf wie Step 2 → PASS; `vitest run src/api/queryKeys` grün; `tsc -b` und `pnpm -C frontend lint` grün.
+- [x] **Step 4:** Testlauf wie Step 2 → PASS; `vitest run src/api/queryKeys` grün; `tsc -b` und `pnpm -C frontend lint` grün.
 
-- [ ] **Step 5: Commit** `feat(adapter): Paneel „Abgerufene Veranstaltungen“`.
+- [x] **Step 5: Commit** `feat(adapter): Paneel „Abgerufene Veranstaltungen“`.
 
 ### Task 4: Kapitel „Anbindungen“
 
 **Files:**
 - Modify: `docs/anwender/kapitel/anbindungen.md` (Abschnitte „Rechte“, „Abgerufene Veranstaltungen“)
 
-- [ ] **Step 1:** „Rechte“: „Heute öffnen fünf Rechte etwas“ bleibt; den Absatz „Mit den übrigen Rechten prüft …“ ersetzen: „Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen bei einer Anbindung noch nichts und sind in „Anbindung anlegen“ gesperrt; Alarme und Positionen liefert ein Fremdsystem über einen Einwurf-Zugang (unten). Eine Anbindung, die eines davon schon trägt, behält es und kann es abwählen; ihre Rechte nennen es „(ohne Wirkung)“. Satz zu technischen Namen und „legt nie selbst einen Einsatz an“ bleibt.
-- [ ] **Step 2:** „Abgerufene Veranstaltungen“: letzten Satz ersetzen durch das Paneel in der Ansicht des Adapters (wer es sieht: System-Admin und Führungskraft; was es zeigt; „entfernt“ = aus der Lieferung verschwunden; abgesagte gedämpft; daraus entsteht noch kein Einsatz). Kein Bild (das Kapitel zeigt nur Adapter-Liste, Prüfung, Geheimnis; die fotografierten Ansichten ändern sich nicht).
-- [ ] **Step 3:** `scripts/check-all.sh --nur <Bündel des Doku-Wächters>` bzw. den Wächter aus `docs/anwender/AGENTS.md`, „Wächter“, laufen lassen → grün.
-- [ ] **Step 4: Commit** `docs(anbindungen): Rechte ohne Weg und Liste der Veranstaltungen`.
+- [x] **Step 1:** „Rechte“: „Heute öffnen fünf Rechte etwas“ bleibt; den Absatz „Mit den übrigen Rechten prüft …“ ersetzen: „Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen bei einer Anbindung noch nichts und sind in „Anbindung anlegen“ gesperrt; Alarme und Positionen liefert ein Fremdsystem über einen Einwurf-Zugang (unten). Eine Anbindung, die eines davon schon trägt, behält es und kann es abwählen; ihre Rechte nennen es „(ohne Wirkung)“. Satz zu technischen Namen und „legt nie selbst einen Einsatz an“ bleibt.
+- [x] **Step 2:** „Abgerufene Veranstaltungen“: letzten Satz ersetzen durch das Paneel in der Ansicht des Adapters (wer es sieht: System-Admin und Führungskraft; was es zeigt; „entfernt“ = aus der Lieferung verschwunden; abgesagte gedämpft; daraus entsteht noch kein Einsatz). Kein Bild (das Kapitel zeigt nur Adapter-Liste, Prüfung, Geheimnis; die fotografierten Ansichten ändern sich nicht).
+- [x] **Step 3:** `scripts/check-all.sh --nur <Bündel des Doku-Wächters>` bzw. den Wächter aus `docs/anwender/AGENTS.md`, „Wächter“, laufen lassen → grün.
+- [x] **Step 4: Commit** `docs(anbindungen): Rechte ohne Weg und Liste der Veranstaltungen`.
 
 ### Task 5: Gesamtprüfung
 
