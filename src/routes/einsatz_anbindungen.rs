@@ -66,7 +66,7 @@ async fn spiegel_lage(
 
 /// Gehört die Person im Einsatz zur Führung? Nur von ihr nimmt der Führer einen Antrag an; sonst
 /// lehnte er ihn ab, und er bliebe als abgelehnt stehen.
-async fn gehoert_zur_fuehrung(
+async fn is_in_fuehrung(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     benutzer_id: i64,
@@ -101,7 +101,7 @@ async fn im_frueheren_vermerken(
         None => etb_vermerken(conn, einsatz_id, None, von, text).await,
         Some(false) => Ok(None),
         Some(true) => {
-            if !gehoert_zur_fuehrung(conn, einsatz_id, von).await? {
+            if !is_in_fuehrung(conn, einsatz_id, von).await? {
                 return Ok(None);
             }
             etb_vermerken(
@@ -266,7 +266,6 @@ pub(crate) fn ablauf_text(name: &str) -> String {
 /// Eine Freigabe, deren Zugang abgelaufen ist.
 #[derive(sqlx::FromRow)]
 struct AbgelaufeneFreigabe {
-    zugang_id: String,
     einsatz_id: i64,
     name: String,
     gueltig_bis: String,
@@ -274,18 +273,130 @@ struct AbgelaufeneFreigabe {
     von: Option<i64>,
 }
 
-/// Beendet die Freigaben abgelaufener Zugänge (LLH-2337), aus dem Takt des Erinnerungs-Planers.
-/// Die Zeile fällt in derselben Transaktion wie der Eintrag: jeder Ablauf zählt genau einmal, auch
-/// einer während eines Neustarts. An einem laufenden, hier geführten Einsatz nennt das ETB das
-/// Ende mit dem Zeitpunkt des Ablaufs; an einem Spiegel geht es als Antrag an den Führer, im
-/// Namen der Person, die freigegeben hat, wenn sie dort zur Führung gehört und der Abgleich läuft.
-/// Jede Freigabe für sich: ein Fehler kostet nur sie, der nächste Takt versucht sie erneut.
-/// Liefert die Zahl der beendeten Freigaben.
+/// Was [`ablauf_beenden_tx`] beendet hat.
+pub(crate) struct AblaufEnde {
+    pub einsatz_id: i64,
+    /// Der Einsatz läuft: offene Vorschläge des Zugangs sind mit dem Ende verfallen (LLH-2180).
+    pub laeuft: bool,
+    /// Der ETB-Eintrag, falls hier einer entstand (geführter Einsatz); für den Live-Kanal.
+    pub etb_id: Option<i64>,
+}
+
+/// Beendet die Freigabe eines Zugangs, dessen „gültig bis“ bis `jetzt` verstrichen ist (LLH-2337),
+/// und nennt das Ende mit dem Zeitpunkt des Ablaufs: im ETB eines laufenden, hier geführten
+/// Einsatzes als Systemeintrag; an einem Spiegel als Antrag an den Führer, im Namen der Person,
+/// die freigegeben hat, wenn sie dort zur Führung gehört und der Abgleich läuft. `None`: kein
+/// abgelaufener Zugang mit Freigabe, auch wenn er inzwischen verlängert oder widerrufen ist. Die
+/// Prüfung steht in derselben Transaktion wie das Löschen: jeder Ablauf zählt genau einmal, und
+/// eine nach einer Verlängerung neu erteilte Freigabe fällt nicht mit.
+pub(crate) async fn ablauf_beenden_tx(
+    conn: &mut SqliteConnection,
+    zugang_id: &str,
+    jetzt: &str,
+) -> Result<Option<AblaufEnde>, AppError> {
+    let Some(f): Option<AbgelaufeneFreigabe> = sqlx::query_as(
+        "SELECT f.einsatz_id, z.name, z.gueltig_bis, \
+                COALESCE(f.freigegeben_von, z.angelegt_von) AS von \
+         FROM maschinenzugang_freigabe f JOIN maschinenzugang z ON z.id = f.zugang_id \
+         WHERE f.zugang_id = ? AND z.zustand <> 'widerrufen' AND z.gueltig_bis IS NOT NULL \
+           AND z.gueltig_bis <= ?",
+    )
+    .bind(zugang_id)
+    .bind(jetzt)
+    .fetch_optional(&mut *conn)
+    .await?
+    else {
+        return Ok(None);
+    };
+    if !freigabe::beenden_tx(conn, zugang_id, f.einsatz_id).await? {
+        return Ok(None);
+    }
+    let laeuft: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz \
+         WHERE id = ? AND status = 'aktiv' AND geloescht_at IS NULL)",
+    )
+    .bind(f.einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let mut ende = AblaufEnde {
+        einsatz_id: f.einsatz_id,
+        laeuft,
+        etb_id: None,
+    };
+    if !laeuft {
+        return Ok(Some(ende));
+    }
+    let Some(von) = f.von else {
+        tracing::warn!(
+            zugang_id,
+            einsatz_id = f.einsatz_id,
+            "Freigabe abgelaufen; ohne Konto für den ETB-Eintrag"
+        );
+        return Ok(Some(ende));
+    };
+    let text = ablauf_text(&f.name);
+    match spiegel_lage(conn, f.einsatz_id).await? {
+        None => {
+            let startwert =
+                crate::einsatz::einstellungen::etb_startwert(&mut *conn, f.einsatz_id).await?;
+            ende.etb_id = Some(
+                crate::etb::system_audit_zu_tx(
+                    conn,
+                    f.einsatz_id,
+                    von,
+                    startwert,
+                    &text,
+                    &f.gueltig_bis,
+                )
+                .await?,
+            );
+        }
+        Some(false) => {}
+        Some(true) => {
+            if is_in_fuehrung(conn, f.einsatz_id, von).await? {
+                let name: String =
+                    sqlx::query_scalar("SELECT anzeigename FROM benutzer WHERE id = ?")
+                        .bind(von)
+                        .fetch_one(&mut *conn)
+                        .await?;
+                let eintrag = crate::instanz::spiegel::antrag::EtbAntrag {
+                    typ: crate::etb::EtbTyp::Entscheidung,
+                    inhalt: &text,
+                    von: &name,
+                    an: &f.name,
+                    ereigniszeit: Some(&f.gueltig_bis),
+                };
+                crate::instanz::spiegel::antrag::etb_beantragen_zu_tx(
+                    conn,
+                    f.einsatz_id,
+                    von,
+                    &eintrag,
+                )
+                .await?;
+            }
+        }
+    }
+    Ok(Some(ende))
+}
+
+/// Verteilt das Ende einer Freigabe durch Ablauf nach dem Commit.
+pub(crate) fn ablauf_verteilen(live: &LiveHub, ende: &AblaufEnde) {
+    if let Some(etb_id) = ende.etb_id {
+        live.publiziere(ende.einsatz_id, etb_id);
+    }
+    if ende.laeuft {
+        live.publiziere_einsatz(ende.einsatz_id, crate::live::LiveEvent::MeldungVorschlag);
+    }
+}
+
+/// Beendet die Freigaben abgelaufener Zugänge (LLH-2337), aus dem Takt des Erinnerungs-Planers
+/// ([`ablauf_beenden_tx`]). Das richtet sich nach dem Zustand, nicht nach einem Zeitfenster, und
+/// holt deshalb auch einen Ablauf während eines Neustarts nach. Jede Freigabe für sich: ein Fehler
+/// kostet nur sie, der nächste Takt versucht sie erneut. Liefert die Zahl der beendeten Freigaben.
 pub async fn abgelaufene_beenden(pool: &SqlitePool, live: &LiveHub, jetzt: &str) -> usize {
     let (n, luecken) = crate::etb::nachlauf::klammer(pool, async {
-        let zeilen: Vec<AbgelaufeneFreigabe> = match sqlx::query_as(
-            "SELECT f.zugang_id, f.einsatz_id, z.name, z.gueltig_bis, \
-                    COALESCE(f.freigegeben_von, z.angelegt_von) AS von \
+        let zugaenge: Vec<String> = match sqlx::query_scalar(
+            "SELECT f.zugang_id \
              FROM maschinenzugang_freigabe f JOIN maschinenzugang z ON z.id = f.zugang_id \
              WHERE z.zustand <> 'widerrufen' AND z.gueltig_bis IS NOT NULL \
                AND z.gueltig_bis <= ? \
@@ -302,26 +413,18 @@ pub async fn abgelaufene_beenden(pool: &SqlitePool, live: &LiveHub, jetzt: &str)
             }
         };
         let mut n = 0;
-        for f in &zeilen {
-            match ablauf_beenden(pool, f).await {
+        for zugang_id in &zugaenge {
+            match crate::write_retry!(pool, |conn| {
+                ablauf_beenden_tx(conn, zugang_id, jetzt).await
+            }) {
                 Ok(None) => {}
-                Ok(Some((laeuft, etb))) => {
+                Ok(Some(ende)) => {
                     n += 1;
-                    if let Some(etb_id) = etb {
-                        live.publiziere(f.einsatz_id, etb_id);
-                    }
-                    // Offene Vorschläge des Zugangs sind mit dem Ende verfallen (LLH-2180).
-                    if laeuft {
-                        live.publiziere_einsatz(
-                            f.einsatz_id,
-                            crate::live::LiveEvent::MeldungVorschlag,
-                        );
-                    }
+                    ablauf_verteilen(live, &ende);
                 }
                 Err(e) => tracing::error!(
                     error = %e,
-                    zugang_id = %f.zugang_id,
-                    einsatz_id = f.einsatz_id,
+                    zugang_id = %zugang_id,
                     "Abgelaufene Freigabe nicht beendet"
                 ),
             }
@@ -333,79 +436,4 @@ pub async fn abgelaufene_beenden(pool: &SqlitePool, live: &LiveHub, jetzt: &str)
         tracing::error!("{}", crate::etb::nachlauf::melde(&luecken));
     }
     n
-}
-
-/// Beendet eine abgelaufene Freigabe. `None`: schon beendet (etwa von der Einsatzleitung
-/// dazwischen). Sonst, ob der Einsatz läuft, und der ETB-Eintrag, falls einer hier entstand.
-async fn ablauf_beenden(
-    pool: &SqlitePool,
-    f: &AbgelaufeneFreigabe,
-) -> Result<Option<(bool, Option<i64>)>, AppError> {
-    crate::write_retry!(pool, |conn| {
-        if !freigabe::beenden_tx(conn, &f.zugang_id, f.einsatz_id).await? {
-            return Ok(None);
-        }
-        let laeuft: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM einsatz \
-             WHERE id = ? AND status = 'aktiv' AND geloescht_at IS NULL)",
-        )
-        .bind(f.einsatz_id)
-        .fetch_one(&mut *conn)
-        .await?;
-        if !laeuft {
-            return Ok(Some((false, None)));
-        }
-        let Some(von) = f.von else {
-            tracing::warn!(
-                zugang_id = %f.zugang_id,
-                einsatz_id = f.einsatz_id,
-                "Freigabe abgelaufen; ohne Konto für den ETB-Eintrag"
-            );
-            return Ok(Some((true, None)));
-        };
-        let text = ablauf_text(&f.name);
-        let etb = match spiegel_lage(conn, f.einsatz_id).await? {
-            None => {
-                let startwert =
-                    crate::einsatz::einstellungen::etb_startwert(&mut *conn, f.einsatz_id).await?;
-                Some(
-                    crate::etb::system_audit_zu_tx(
-                        conn,
-                        f.einsatz_id,
-                        von,
-                        startwert,
-                        &text,
-                        &f.gueltig_bis,
-                    )
-                    .await?,
-                )
-            }
-            Some(false) => None,
-            Some(true) => {
-                if gehoert_zur_fuehrung(conn, f.einsatz_id, von).await? {
-                    let name: String =
-                        sqlx::query_scalar("SELECT anzeigename FROM benutzer WHERE id = ?")
-                            .bind(von)
-                            .fetch_one(&mut *conn)
-                            .await?;
-                    let eintrag = crate::instanz::spiegel::antrag::EtbAntrag {
-                        typ: crate::etb::EtbTyp::Entscheidung,
-                        inhalt: &text,
-                        von: &name,
-                        an: &f.name,
-                        ereigniszeit: Some(&f.gueltig_bis),
-                    };
-                    crate::instanz::spiegel::antrag::etb_beantragen_zu_tx(
-                        conn,
-                        f.einsatz_id,
-                        von,
-                        &eintrag,
-                    )
-                    .await?;
-                }
-                None
-            }
-        };
-        Ok(Some((true, etb)))
-    })
 }

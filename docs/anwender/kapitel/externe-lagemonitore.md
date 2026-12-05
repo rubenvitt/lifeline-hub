@@ -154,9 +154,9 @@ die Instanz ihn führt oder die Person auch dort zur Führung gehört.
 
 Widerruft der System-Admin die Anbindung oder ändert er diese Rechte, steht das im
 Einsatztagebuch des gelesenen Einsatzes, wenn die Instanz ihn führt, und immer im
-[Zugangsprotokoll](zugangsprotokoll.md). Verstreicht das „Gültig bis“ der Anbindung, endet die
-Freigabe binnen 30 Sekunden von selbst, und das Einsatztagebuch des laufenden Einsatzes nennt
-das Ende mit dem Zeitpunkt des Ablaufs, ohne dass jemand die Anbindung ändert. An einem Spiegel
+[Zugangsprotokoll](zugangsprotokoll.md). Verstreicht das „Gültig bis“ der Anbindung, liest sie
+ab diesem Zeitpunkt nicht mehr, und binnen 30 Sekunden nennt das Einsatztagebuch des laufenden
+Einsatzes das Ende mit dem Zeitpunkt des Ablaufs, ohne dass jemand die Anbindung ändert. An einem Spiegel
 geht der Eintrag als Antrag an die führende Instanz, im Namen der Person, die freigegeben hat,
 wenn sie dort zur Führung gehört und der Abgleich noch läuft; sonst endet die Freigabe ohne
 Eintrag.

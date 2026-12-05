@@ -502,13 +502,7 @@ async fn ablauf_beendet_die_freigabe_auch_wenn_der_zugang_verlaengert_wird() {
     );
 
     // Abgelaufen: 401 für das Fremdsystem, die Verwaltung nennt keinen Einsatz mehr.
-    sqlx::query(
-        "UPDATE maschinenzugang SET gueltig_bis = datetime('now', '-1 minute') WHERE id = ?",
-    )
-    .bind(&zid)
-    .execute(&pool)
-    .await
-    .unwrap();
+    let ablauf = ablaufen_lassen(&pool, &zid).await;
     assert!(lage(&app, &monitor).await.is_none(), "401 nach dem Ablauf");
     let a = anbindung(&app, &admin, &zid).await;
     assert_eq!(a["einsatz_freigebbar"], json!(false));
@@ -542,6 +536,17 @@ async fn ablauf_beendet_die_freigabe_auch_wenn_der_zugang_verlaengert_wird() {
         1,
         "{etb:?}"
     );
+    // Auch über die Änderung steht das Ende zum Zeitpunkt des Ablaufs, nicht der Änderung
+    // (LLH-2337).
+    let zeit: String = sqlx::query_scalar(
+        "SELECT ereigniszeit FROM etb_eintrag \
+         WHERE einsatz_id = ? AND inhalt LIKE '%mit deren Ablauf beendet%'",
+    )
+    .bind(einsatz)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(zeit, ablauf, "Ereigniszeit ist der Ablauf");
 
     // Die Einsatzleitung gibt neu frei.
     freigeben(&app, &admin, einsatz, &zid).await;
@@ -595,6 +600,11 @@ async fn ablauf_steht_ohne_aenderung_mit_seinem_zeitpunkt_im_etb() {
     freigeben(&app, &admin, einsatz, &zid).await;
 
     // Vor dem Ablauf ändert der Takt nichts.
+    sqlx::query("UPDATE maschinenzugang SET gueltig_bis = datetime('now', '+1 hour') WHERE id = ?")
+        .bind(&zid)
+        .execute(&pool)
+        .await
+        .unwrap();
     takt(&pool).await;
     assert_eq!(freigaben(&pool).await, 1);
 
@@ -625,6 +635,35 @@ async fn ablauf_steht_ohne_aenderung_mit_seinem_zeitpunkt_im_etb() {
     assert_eq!(s, StatusCode::OK, "{v}");
     let etb = system_etb_inhalte(&app, &admin, einsatz).await;
     assert_eq!(zaehle(&etb, ABLAUF_TEXT), 1, "{etb:?}");
+
+    // An einem Einsatz, der nicht mehr läuft, fällt die Zeile ohne Eintrag.
+    let zweiter = einsatz_anlegen_mit(&app, &admin, "Marathon").await;
+    let wache = angebunden_als(
+        &app,
+        &admin,
+        "Wache",
+        json!(["lage:read"]),
+        &schluessel(2),
+        IP,
+    )
+    .await;
+    freigeben(&app, &admin, zweiter, &wache.zugang_id).await;
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(zweiter)
+        .execute(&pool)
+        .await
+        .unwrap();
+    ablaufen_lassen(&pool, &wache.zugang_id).await;
+    takt(&pool).await;
+    assert_eq!(freigaben(&pool).await, 0);
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE '%Ablauf beendet%'",
+    )
+    .bind(zweiter)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0, "kein Eintrag an einem abgeschlossenen Einsatz");
 }
 
 /// Die Org des Admins meldet sich bei einem Hub (aktive Kopplung, meldende Seite).
