@@ -11,7 +11,7 @@ import {
   SMTP_ART,
   smtpAdapterFixture,
 } from '../../test/adapterDaten';
-import type { AdapterAnzeige, AdapterListe } from '../../api/types';
+import type { AdapterAnzeige, AdapterListe, VeranstaltungAnzeige } from '../../api/types';
 import { globalKeys } from '../../api/queryKeys';
 import AdapterAnsicht, { adapterPatch } from './AdapterAnsicht';
 
@@ -563,5 +563,118 @@ describe('AdapterAnsicht', () => {
     const zustand = await waitFor(() => paneel('Zustand'));
     expect(zustand).toHaveTextContent('Zuletzt erfolgreich');
     expect(paneel('Letzte Versuche')).toBeInTheDocument();
+  });
+});
+
+describe('AdapterAnsicht · abgerufene Veranstaltungen (LLH-2335)', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authWertFixture(adminFixture()));
+  });
+
+  const VERANSTALTUNGS_ADAPTER = adapterFixture('a1', {
+    art: 'veranstaltungen_abruf',
+    art_bezeichnung: 'Veranstaltungen (Schnittstelle v1)',
+  });
+
+  const veranstaltung = (extra: Partial<VeranstaltungAnzeige> = {}): VeranstaltungAnzeige => ({
+    id: 'v1',
+    name: 'Stadtfest',
+    kind: 'sanitaetsdienst',
+    status: 'zugesagt',
+    location: 'Marktplatz',
+    organizer: 'Stadtmarketing',
+    remark: 'Zwei Trupps',
+    starts_at: '2026-12-12 07:00:00',
+    ends_at: '2026-12-12 21:00:00',
+    changed_at: '2026-12-01 08:00:00',
+    ...extra,
+  });
+
+  /** Die Zeilen des Paneels, sobald sie da sind. */
+  async function zeilenDerListe() {
+    let zeilen: HTMLElement[] = [];
+    await waitFor(() => {
+      zeilen = [...document.querySelectorAll<HTMLElement>('[data-lfh="adapter-veranstaltung"]')];
+      expect(zeilen.length).toBeGreaterThan(0);
+    });
+    return zeilen;
+  }
+
+  function liefere(liste: VeranstaltungAnzeige[]) {
+    const abrufe = { anzahl: 0 };
+    server.use(
+      http.get('/api/admin/adapter/a1/planned-events', () => {
+        abrufe.anzahl += 1;
+        return HttpResponse.json(liste);
+      }),
+    );
+    return abrufe;
+  }
+
+  it('zeigt die abgerufenen Veranstaltungen nach Beginn mit Art und Status', async () => {
+    stelleBereit(VERANSTALTUNGS_ADAPTER);
+    liefere([
+      veranstaltung(),
+      veranstaltung({ id: 'v2', name: 'Übung Wache', kind: 'uebung', status: 'angefragt' }),
+    ]);
+    rendere();
+    const zeilen = await zeilenDerListe();
+    const liste = paneel('Abgerufene Veranstaltungen');
+    expect(liste).toHaveTextContent('2');
+    expect(liste).toHaveTextContent(
+      'Letzter Stand jeder Veranstaltung aus der liefernden Anwendung. Ein Einsatz entsteht daraus nicht.',
+    );
+    expect(
+      zeilen.map((z) => z.querySelector('[data-lfh="veranstaltung-name"]')!.textContent),
+    ).toEqual(['Stadtfest', 'Übung Wache']);
+    expect(zeilen[0]).toHaveTextContent('Sanitätsdienst');
+    expect(zeilen[0]).toHaveTextContent('zugesagt');
+    expect(zeilen[0]).toHaveTextContent('Marktplatz · Stadtmarketing');
+    expect(zeilen[0].querySelector('[data-lfh="veranstaltung-bemerkung"]')!.textContent).toBe(
+      'Zwei Trupps',
+    );
+    expect(zeilen[1]).toHaveTextContent('Übung');
+    expect(zeilen[1]).toHaveTextContent('angefragt');
+    expect(within(liste).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('setzt abgesagte und entfernte Veranstaltungen ab', async () => {
+    stelleBereit(VERANSTALTUNGS_ADAPTER);
+    liefere([
+      veranstaltung({ status: 'abgesagt' }),
+      veranstaltung({ id: 'v2', status: 'entfernt' }),
+    ]);
+    rendere();
+    const zeilen = await zeilenDerListe();
+    expect(zeilen[0]).toHaveAttribute('data-status', 'abgesagt');
+    expect(zeilen[0]).toHaveTextContent('abgesagt');
+    expect(zeilen[1]).toHaveAttribute('data-status', 'entfernt');
+    expect(zeilen[1]).toHaveTextContent('entfernt');
+  });
+
+  it('lässt leere Felder weg', async () => {
+    stelleBereit(VERANSTALTUNGS_ADAPTER);
+    liefere([veranstaltung({ location: '', organizer: '', remark: '' })]);
+    rendere();
+    const [zeile] = await zeilenDerListe();
+    expect(zeile.querySelector('[data-lfh="veranstaltung-bemerkung"]')).toBeNull();
+    expect(zeile.querySelector('[data-lfh="veranstaltung-ort"]')).toBeNull();
+    expect(zeile.textContent).not.toMatch(/·\s*$/);
+  });
+
+  it('nennt eine leere Liste', async () => {
+    stelleBereit(VERANSTALTUNGS_ADAPTER);
+    liefere([]);
+    rendere();
+    expect(await screen.findByText('Noch keine Veranstaltung abgerufen.')).toBeInTheDocument();
+  });
+
+  it('zeigt das Paneel nur bei Veranstaltungs-Adaptern', async () => {
+    stelleBereit(adapterFixture('a1'));
+    const abrufe = liefere([veranstaltung()]);
+    rendere();
+    await screen.findByRole('heading', { name: 'Letzte Versuche' });
+    expect(screen.queryByText('Abgerufene Veranstaltungen')).not.toBeInTheDocument();
+    expect(abrufe.anzahl).toBe(0);
   });
 });

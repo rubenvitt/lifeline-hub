@@ -1191,6 +1191,8 @@ export const GLOBAL_KEYS = {
   adapter: 'adapter',
   // Verlauf der Abrufversuche eines Adapters (LLH-2018).
   adapterVersuche: 'adapter-versuche',
+  // Abgerufene Veranstaltungen eines Adapters (LLH-2335).
+  adapterVeranstaltungen: 'adapter-veranstaltungen',
   // Lagebild für Externe (LLH-1496): Abruf der Seite `/extern` mit dem Schlüssel aus dem Link.
   lagebildExtern: 'lagebild-extern',
   // Instanzkopplung (LLH-1490): Identität, Kopplungen und Unterschriftsschlüssel der Org.
@@ -1338,6 +1340,8 @@ export const globalKeys = {
   /** Adapter der Org samt Arten und Zustand des Geheimnisspeichers (LLH-2018). */
   adapter: () => [GLOBAL_KEYS.adapter] as const,
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
+  adapterVeranstaltungen: (adapterId: string) =>
+    [GLOBAL_KEYS.adapterVeranstaltungen, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
   /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
@@ -1584,6 +1588,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  * - `adapter`, `adapterVersuche` (LLH-2018): Verwaltung der Adapter und Verlauf ihrer Abrufe; die
  *   eigene Änderung setzt die Antwort, den Zustand aus dem Lauf im Hintergrund zeigt der nächste
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
+ * - `adapterVeranstaltungen` (LLH-2335): abgerufene Veranstaltungen eines Adapters; der Lauf im
+ *   Hintergrund schreibt sie, der nächste Abruf (30 s) zeigt sie, kein Ereignis je Abruf.
  * - `lagebildExtern` (LLH-1496): Seite ohne Sitzung und ohne Live-Verbindung; sie fragt alle 30 s.
  * - `instanzkopplung` (LLH-1490): Verwaltung der Kopplungen; „zuletzt gesehen“ frischt ein Abruf
  *   alle 30 s auf, kein Org-Ereignis (die Meldungen einer anderen Instanz sind keine Fachdaten).
@@ -1625,6 +1631,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.helferGeraeteOrgQr,
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
+  GLOBAL_KEYS.adapterVeranstaltungen,
   GLOBAL_KEYS.lagebildExtern,
   GLOBAL_KEYS.instanzkopplung,
   GLOBAL_KEYS.orgArchivSchluessel,
