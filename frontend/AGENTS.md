@@ -2045,7 +2045,7 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   Personenansicht (`einsatzkraftPfad`), ihre Brotkrume führt auf die Zeilenmarke zurück.
   `?befehl=` wählt einen Befehl im Reiter „Einsatzbefehle“ (`auftraegePfad`), die Item-Route des
   Befehls bleibt Vollseite für Entwurf, Druck und Deeplink.
-- **Feldmarke** (LLH-2432, ADR-0157): `?feld=<name>` ist ein Auftrag an einer Detailansicht
+- **Feldmarke** (LLH-2432, ADR-0162): `?feld=<name>` ist ein Auftrag an einer Detailansicht
   (Item-Route oder Auswahl wie `?abschnitt=`) und führt einen Hinweis auf eine fehlende Angabe an
   ihr Feld. Die Namen sind je Seite ein erschöpfender Typ in `routing/deeplinks.ts` (`EinheitFeld`,
   `AbschnittFeld`). Die Ankunft läuft nur über `routing/useFeldmarke.ts`: das Feld rollt ins Bild

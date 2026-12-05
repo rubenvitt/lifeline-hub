@@ -29,7 +29,7 @@ Abschnitten, Einheiten, Fahrzeugen, Personal, Sprechgruppen (`fernmeldewesen/fun
 jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit Grund. Lücken nur über
 `fernmeldewesen/luecken.ts`, ihre Zahl im Kopf des Paneels nur über `countLuecken`. Jede Zeile des Paneels
 „Lücken“ trägt ihren Ausweg (LLH-2432): ein Treffer an Abschnitt oder Einheit führt mit Feldmarke
-auf das Feld (ADR-0157), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
+auf das Feld (ADR-0162), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
 (`fernmeldewesen/SprechgruppeZuordnenDialog.tsx`), in der Skizze wählt ein Treffer sein Element.
 Zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`; ohne Schreibweg stehen die
 Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Tabellen bleiben schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
