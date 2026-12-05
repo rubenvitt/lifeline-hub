@@ -15,7 +15,7 @@ weiß nicht, aus welcher Meldung er stammt. Eine Meldung, zu der schon ein Auftr
 erteilt, Meldung später erfasst), lässt sich nicht mit ihm verbinden. Nach dieser Aufgabe steht
 jede dieser Verknüpfungen an beiden Enden, wie die Regel es verlangt.
 
-## Entscheidungen (Ruben, 05.12.2026, Scope-Checkpoint)
+## Entscheidungen (Ruben, 05.12.2026, Scope-Checkpoint und Freigabe des Entwurfs)
 
 - Die Aufträge am Abschnitt baut D, nicht C (Kommentar an LLH-2410 ist geschrieben).
 - Meldung ↔ Auftrag: verknüpfen **und** lösen, lösen aber **nur** bei einer nachträglichen
@@ -57,7 +57,7 @@ jede dieser Verknüpfungen an beiden Enden, wie die Regel es verlangt.
 aufgehoben, darf die Meldung einen neuen bekommen, erteilt oder verknüpft. Der Verweis
 `meldung.auftrag_id` wandert dann auf den neuen, und der aufgehobene nennt seine Meldung nicht
 mehr; er bleibt über seine ETB-Anordnung und die Abgeschlossen-Ansicht nachvollziehbar. Ein Test
-hält das fest. (Vorbehalt der Freigabe: Frage „Herkunft eines aufgehobenen Auftrags“.)
+hält das fest. (Ruben, 05.12.2026: „Ja, wie LLH-1177“.)
 
 ## Ansätze
 
