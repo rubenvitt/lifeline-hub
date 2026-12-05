@@ -81,7 +81,7 @@ Spiegel `SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN` in `frontend/src/api/eingabegren
   laufen lassen.
 - **Nachtrag aus der Umsetzung (04.12.2026):** „Keine Migration“ stimmte nicht. Die Schichtlänge
   eines Postens der Planung trägt in der Datenbank ein CHECK bis 1440 min (Migration 0296); der
-  Server hätte 48 h angenommen und die Datenbank abgelehnt. Migration 0424 hebt die Regel auf
+  Server hätte 48 h angenommen und die Datenbank abgelehnt. Migration 0425 hebt die Regel auf
   10 080 min, als Spaltentausch ohne Tabellenumbau. Die Blöcke selbst hatten nie eine Obergrenze in
   der Datenbank.
 

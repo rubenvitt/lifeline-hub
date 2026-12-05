@@ -7,7 +7,7 @@
 -- Regel übernimmt die Werte, die alte fällt weg (DROP COLUMN nimmt ihr CHECK mit), und die neue
 -- bekommt den alten Namen. Ein Tabellenumbau ist nicht nötig; die Spalte steht danach am Ende
 -- der Tabelle, gelesen und geschrieben wird sie überall mit Namen.
--- Getestet in `db::tests::migration_0424_planung_posten_schichtlaenge_bis_7_tage`.
+-- Getestet in `db::tests::migration_0425_planung_posten_schichtlaenge_bis_7_tage`.
 ALTER TABLE planung_posten ADD COLUMN schichtlaenge_neu INTEGER
     CHECK (schichtlaenge_neu IS NULL
         OR (schichtlaenge_neu BETWEEN 10 AND 10080 AND schichtlaenge_neu % 5 = 0));

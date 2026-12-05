@@ -16008,9 +16008,9 @@ async fn migration_0374_stammdaten_kennung() {
 /// LLH-2424: Die Schichtlänge eines Postens der Planung geht bis 7 Tage (10080 min) statt bis
 /// 24 h. Bestehende Werte bleiben, ebenso die übrigen Regeln (mindestens 10 min, volle 5 min).
 #[tokio::test]
-async fn migration_0424_planung_posten_schichtlaenge_bis_7_tage() {
+async fn migration_0425_planung_posten_schichtlaenge_bis_7_tage() {
     // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
-    const VERSION: i64 = 424;
+    const VERSION: i64 = 425;
     let pool = pool_bis(
         SqliteConnectOptions::new().filename(":memory:"),
         VERSION - 1,

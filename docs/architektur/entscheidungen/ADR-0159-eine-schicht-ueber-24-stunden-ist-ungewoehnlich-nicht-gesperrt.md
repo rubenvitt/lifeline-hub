@@ -9,7 +9,7 @@ gilt_fuer:
   - src/routes/planung.rs
   - frontend/src/abloesung/schichtplan/**
   - frontend/src/planung/PlanungPostenDialog.tsx
-  - migrations/0424_planung_posten_schichtlaenge_7_tage.sql
+  - migrations/0425_planung_posten_schichtlaenge_7_tage.sql
 herleitung:
   - docs/superpowers/specs/2026-12-04-pyuu1mz0-schicht-ueber-24h-design.md
   - Zunder LLH-2424 (Entwurf, freigegeben 04.12.2026), Nachzug aus LLH-2276
@@ -38,7 +38,7 @@ herleitung:
 verbiete 'BLOCK_MAX_MINUTEN' 'src/**/*.rs' 'tests/**/*.rs'
 verlange 'pub const BLOCK_UEBLICH_MAX_MINUTEN: i64 = 1_440' 'src/abloesung/schichtplan/mod.rs'
 verlange 'SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN = 1_440' 'frontend/src/api/eingabegrenzen.ts'
-verlange 'BETWEEN 10 AND 10080' 'migrations/0424_planung_posten_schichtlaenge_7_tage.sql'
+verlange 'BETWEEN 10 AND 10080' 'migrations/0425_planung_posten_schichtlaenge_7_tage.sql'
 ```
 
 ## Kontext
