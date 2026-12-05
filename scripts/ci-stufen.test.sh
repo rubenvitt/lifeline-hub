@@ -245,6 +245,10 @@ pruefe "rust: Anteil aus der Matrix" enthaelt "$r_job" "RUST_ANTEIL: \${{ matrix
 pruefe "rust: Unit- und Integrationstests in Anteilen, dazu rest" test \
   "$(grep -oE '\{ teil: [a-z]+, anteil: [^ ]+ \}' <<< "$r_job" | sed 's/{ teil: //; s/, anteil: / /; s/ }//' | tr '\n' ',')" \
   = 'bibliothek 1/3,bibliothek 2/3,bibliothek 3/3,integration 1/3,integration 2/3,integration 3/3,rest "",'
+# rust-cache nimmt jede `RUST…`-Variable der Umgebung in den Schlüssel; am Job gesetzt, fände kein
+# Anteil den Cache von `rest`. Bis zum Cache-Schritt darf keine stehen.
+pruefe "rust: Teil und Anteil nicht im Cache-Schlüssel (erst am Schritt gesetzt)" \
+  fehlt "$(sed '/Swatinem\/rust-cache/q' <<< "$r_job")" "RUST_"
 pruefe "rust: nur rest schreibt den Cache" enthaelt "$r_job" "save-if: \${{ matrix.teil == 'rest' }}"
 pruefe "rust: Wächter je Anteil" enthaelt "$r_job" "WAECHTER_KONTEXT: Rust-Suite Wächter \${{ matrix.teil }}"
 pruefe "frontend: Gruppe je Anteil und Branch ohne Abbruch (läuft zu Ende)" \
@@ -892,7 +896,7 @@ pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migra
 # Kanal-Lauf (Environment `pruefung`) nennt ihn nicht mehr, auch nicht im Übergang.
 pruefe "migrationen-kanal.yml: keine Release-App mehr" fehlt "$(code_ohne_kommentar "$MIGK")" "RELEASE_APP_"
 r="$(schritt "$SUITEN" rust "Rust-Suite")"
-pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" "./scripts/check-all.sh --nur \"$buendel\""
+pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" './scripts/check-all.sh --nur "$buendel"'
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
 pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
   enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"

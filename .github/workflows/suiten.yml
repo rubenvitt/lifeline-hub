@@ -86,8 +86,6 @@ jobs:
       contents: read
       statuses: write
     env:
-      RUST_TEIL: ${{ matrix.teil }}
-      RUST_ANTEIL: ${{ matrix.anteil }}
       # Je Anteil ein eigener Status, sonst überschriebe ein grüner Anteil einen roten.
       WAECHTER_KONTEXT: Rust-Suite Wächter ${{ matrix.teil }}${{ matrix.anteil && format(' {0}', matrix.anteil) || '' }}
     steps:
@@ -177,6 +175,12 @@ jobs:
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
         # Gesetzt wird er vom Melder (Schritt davor); hier steht bewusst kein Token (LLH-2210).
+        # RUST_TEIL und RUST_ANTEIL stehen am Schritt, nicht am Job: rust-cache nimmt jede
+        # `RUST…`-Variable der Umgebung in den Schlüssel auf, dann fände kein Anteil den Cache,
+        # den `rest` ablegt (LLH-2484).
+        env:
+          RUST_TEIL: ${{ matrix.teil }}
+          RUST_ANTEIL: ${{ matrix.anteil }}
         run: |
           # Ohne `pipefail` zählte nur der Exit von `tee` (unten): Seit LLH-2153 (27.11.) war der
           # Job grün, auch wenn check-all.sh „ROT“ meldete (LLH-2164). `run:` ohne `shell:` läuft
