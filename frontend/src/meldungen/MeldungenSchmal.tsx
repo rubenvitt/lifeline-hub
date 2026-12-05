@@ -65,12 +65,14 @@ export function MeldungKennzahlZeile({
           <Fragment key={t.wort}>
             {i > 0 && ' · '}
             {/* Der Ton bleibt das Warnsignal, der Unterstrich zeigt den Link (abgestimmt
-                05.12.2026); Trefffläche über `linkZeilenzielStil`. */}
+                05.12.2026). Trefffläche über `linkZeilenzielStil`, aber ohne seitliche
+                Polsterung: die Breite trägt der Text, sonst risse sie eine Lücke vor „·“. */}
             {t.ziel != null && !laedt ? (
               <Link
                 to={t.ziel}
                 style={{
                   ...linkZeilenzielStil(token),
+                  paddingInline: 0,
                   gap: '0.25em',
                   color: t.farbe ?? rollen.text,
                   textDecoration: 'underline',
