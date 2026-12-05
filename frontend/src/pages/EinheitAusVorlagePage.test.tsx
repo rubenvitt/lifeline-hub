@@ -227,7 +227,10 @@ describe('EinheitAusVorlagePage · Kopf', () => {
     zeige(
       http.post('/api/incidents/1/sectors', async ({ request }) => {
         angelegt = await request.json();
-        return HttpResponse.json({ id: 8, einsatz_id: 1, name: 'Süd', sortier: 1 }, { status: 201 });
+        return HttpResponse.json(
+          { id: 8, einsatz_id: 1, name: 'Süd', sortier: 1 },
+          { status: 201 },
+        );
       }),
     );
     await warteAufBaum();

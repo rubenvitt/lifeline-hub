@@ -33,11 +33,7 @@ import {
 } from '../components/instrument';
 import type { PaneelUeberschrift } from '../components/instrument/Paneel';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
-import {
-  istNichtGefunden,
-  SeitenFehler,
-  SeitenNichtGefunden,
-} from '../components/SeitenZustand';
+import { istNichtGefunden, SeitenFehler, SeitenNichtGefunden } from '../components/SeitenZustand';
 import { RechteHinweis, ZeilenFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import {

@@ -933,7 +933,10 @@ describe('EinheitenPage · Einheit bilden aus Vorlage (LLH-1049)', () => {
     const angelegt = seite(
       http.post('/api/incidents/1/sectors', async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ id: 8, einsatz_id: 1, name: 'EA West', sortier: 0 }, { status: 201 });
+        return HttpResponse.json(
+          { id: 8, einsatz_id: 1, name: 'EA West', sortier: 0 },
+          { status: 201 },
+        );
       }),
     );
     const dialog = await dialogMitVorlage();
