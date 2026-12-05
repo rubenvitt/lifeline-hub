@@ -35,8 +35,9 @@ set -euo pipefail
 #                    Dev-Seed mit Feature dev-seeds          (~19 min)
 #   --nur rust-tests nur Schritt 4 (cargo test), für die Anteile der CI: mit RUST_TEIL=bibliothek
 #                    oder integration und RUST_ANTEIL=k/n fährt er jeden n-ten Test (LLH-2484);
-#                    RUST_TEIL=rest mit `--nur rust` den Rest (Binaries, Beispiele, Doku-Tests,
-#                    Hülle) samt Schritt 15 und 19. Ein Ausschnitt aus `rust`, zählt nicht mit.
+#                    RUST_TEIL=rest mit `--nur rust-rest` den Rest (Binaries, Beispiele,
+#                    Doku-Tests, Hülle) samt Schritt 19; `--nur dev-seeds` Schritt 15 auf
+#                    eigenem Runner. Ausschnitte aus `rust`, zählen nicht mit.
 #   --nur frontend   Vitest                                  (~16 min, shardbar)
 #   --nur e2e        Playwright                              (~18 min, shardbar)
 #   --nur binaer     nur das Server-Binary wie im Release, ohne Dev-Abhängigkeiten (LLH-2033),
@@ -831,9 +832,13 @@ BUENDEL_baut="17"
 BUENDEL_ios="18"
 BUENDEL_android="20"
 # `binaer` ist ein Ausschnitt aus `rust` für den Pflicht-Check im PR und zählt unten nicht mit,
-# ebenso `rust-tests` für die Anteile der Rust-Suite in der CI (LLH-2484).
+# ebenso `rust-tests`, `rust-rest` und `dev-seeds` für die Teile der Rust-Suite in der CI
+# (LLH-2484): Schritt 15 läuft dort neben `rest`, nicht danach. Schritt 19 bleibt in `rest`, weil
+# dessen Cache die Abhängigkeiten ohne Dev-Features für alle Binary-Jobs mitbringen muss.
 BUENDEL_binaer="19"
 BUENDEL_rusttests="4"
+BUENDEL_rustrest="4 19"
+BUENDEL_devseeds="15"
 BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22"
 
 # SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die einundzwanzig Schritte von `alle`, jeden
@@ -896,11 +901,13 @@ case "$NUR" in
   baut)     lauf="$BUENDEL_baut" ;;
   binaer)   lauf="$BUENDEL_binaer" ;;
   rust-tests) lauf="$BUENDEL_rusttests" ;;
+  rust-rest) lauf="$BUENDEL_rustrest" ;;
+  dev-seeds) lauf="$BUENDEL_devseeds" ;;
   ios)      lauf="$BUENDEL_ios" ;;
   android)  lauf="$BUENDEL_android" ;;
   *)
     echo "FEHLER: unbekanntes Bündel '$NUR'." >&2
-    echo "        Erlaubt: alle (Vorgabe), schnell, rust, rust-tests, frontend, e2e, ios, android, baut, binaer" >&2
+    echo "        Erlaubt: alle (Vorgabe), schnell, rust, rust-tests, rust-rest, dev-seeds, frontend, e2e, ios, android, baut, binaer" >&2
     exit 2
     ;;
 esac

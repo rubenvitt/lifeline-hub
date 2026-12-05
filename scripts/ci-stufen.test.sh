@@ -244,7 +244,7 @@ pruefe "rust: Teil und Anteil aus der Matrix" enthaelt "$r_job" "RUST_TEIL: \${{
 pruefe "rust: Anteil aus der Matrix" enthaelt "$r_job" "RUST_ANTEIL: \${{ matrix.anteil }}"
 pruefe "rust: Unit- und Integrationstests in Anteilen, dazu rest" test \
   "$(grep -oE '\{ teil: [a-z]+, anteil: [^ ]+ \}' <<< "$r_job" | sed 's/{ teil: //; s/, anteil: / /; s/ }//' | tr '\n' ',')" \
-  = 'bibliothek 1/3,bibliothek 2/3,bibliothek 3/3,integration 1/3,integration 2/3,integration 3/3,rest "",'
+  = 'bibliothek 1/3,bibliothek 2/3,bibliothek 3/3,integration 1/3,integration 2/3,integration 3/3,rest "",seeds "",'
 # rust-cache nimmt jede `RUST…`-Variable der Umgebung in den Schlüssel; am Job gesetzt, fände kein
 # Anteil den Cache von `rest`. Bis zum Cache-Schritt darf keine stehen.
 pruefe "rust: Teil und Anteil nicht im Cache-Schlüssel (erst am Schritt gesetzt)" \
@@ -897,6 +897,10 @@ pruefe "migrationen-kanal.yml: der Push-Schritt pusht nur" enthaelt "$pu" "migra
 pruefe "migrationen-kanal.yml: keine Release-App mehr" fehlt "$(code_ohne_kommentar "$MIGK")" "RELEASE_APP_"
 r="$(schritt "$SUITEN" rust "Rust-Suite")"
 pruefe "suiten.yml: Rust-Suite über check-all.sh" enthaelt "$r" './scripts/check-all.sh --nur "$buendel"'
+# Zusammen fahren die Teile das ganze Bündel `rust` (4 15 19): rest, seeds, Anteile (LLH-2484).
+pruefe "suiten.yml: rest fährt rust-rest" enthaelt "$r" 'rest) buendel=rust-rest ;;'
+pruefe "suiten.yml: seeds fährt dev-seeds" enthaelt "$r" 'seeds) buendel=dev-seeds ;;'
+pruefe "suiten.yml: die Anteile fahren rust-tests" enthaelt "$r" '*) buendel=rust-tests ;;'
 pruefe "suiten.yml: Rust-Suite ohne GH_TOKEN (der Melder hält es)" fehlt "$r" "GH_TOKEN"
 pruefe "Gegenprobe: der Melder-Schritt hat das Token (schritt liest den richtigen Block)" \
   enthaelt "$(schritt "$SUITEN" rust "Wächter-Melder starten")" "GH_TOKEN: \${{ github.token }}"
