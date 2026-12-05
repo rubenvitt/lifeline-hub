@@ -34,6 +34,7 @@ import {
 import { UEBERNAHMEN, uebernahmeFuer } from '../lageberichte/uebernahmen';
 import { einstiegsAbschnitt } from '../entwurf/Einstiegsfokus';
 import FreigabeDialog from '../entwurf/FreigabeDialog';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 import EntwurfNavigationSchutz from '../entwurf/EntwurfNavigationSchutz';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
@@ -355,6 +356,9 @@ function LageberichtDetail() {
         titel="Lagebericht freigeben?"
         warnung="Endgültig: geht ins ETB, Korrektur nur per Fortschreibung."
         {...freigabe.dialog}
+        // Ein Zeitstand in der Zukunft fragt hier nach, nicht beim Speichern: der Entwurf speichert
+        // beim Verlassen des Felds, endgültig wird er erst mit der Freigabe (LLH-2468).
+        ungewoehnlich={zeitstandGrund(freigabe.werte?.zeitstand)}
       />
       {/* Seitenkopf (`EinsatzSeite`) — Zwilling in `BefehlDetailPage`. Die Aktionsleiste bricht
           im Kopf selbst um, „Freigeben" bleibt auf 390 px erreichbar. Im Druck blendet
@@ -596,4 +600,10 @@ function LageberichtDetail() {
       </EinsatzSeite>
     </div>
   );
+}
+
+/** Der Grund eines Zeitstands in der Zukunft für die Freigabe-Rückfrage (LLH-2468). */
+function zeitstandGrund(zeitstand: Dayjs | undefined): string | null {
+  const grund = ereignisZukunft(zeitstand);
+  return grund && `Zeitstand ${grund}`;
 }
