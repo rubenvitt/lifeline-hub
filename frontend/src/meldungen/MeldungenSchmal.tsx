@@ -1,8 +1,10 @@
-import { Button, Dropdown } from 'antd';
+import { Button, Dropdown, theme } from 'antd';
 import { Fragment } from 'react';
+import { Link } from 'react-router';
 import { IconHaken, IconTrichter } from '../icons';
 import { monoStil, useRollen } from '../components/instrument';
 import type { MeldungKennzahlen } from '../api/types';
+import { linkZeilenzielStil } from '../components/linkZeilenziel';
 
 /**
  * Bausteine der Meldungsseite unter `md` (LFH-974, Spec `meldungen-handy`): eine Zeile statt des
@@ -14,23 +16,32 @@ import type { MeldungKennzahlen } from '../api/types';
 export function MeldungKennzahlZeile({
   kennzahlen,
   laedt,
+  ziele,
 }: {
   kennzahlen: MeldungKennzahlen | undefined;
   /** Ohne Zahlen (Laden, Fehler) steht „—" statt einer erfundenen Null. */
   laedt: boolean;
+  /**
+   * Ziele wie im Band (LLH-2463): wer eines gibt, macht den Teil zum Link auf die gezählten
+   * Meldungen. Die Seite gibt es nur, solange die Zahl etwas zählt.
+   */
+  ziele?: { unbearbeitet?: string; alarmiert?: string };
 }) {
   const { rollen } = useRollen();
-  const teile: { wert: number | undefined; wort: string; farbe?: string }[] = [
+  const { token } = theme.useToken();
+  const teile: { wert: number | undefined; wort: string; farbe?: string; ziel?: string }[] = [
     {
       wert: kennzahlen?.unbearbeitet,
       wort: 'unbearbeitet',
       farbe: (kennzahlen?.unbearbeitet ?? 0) > 0 ? rollen.achtungText : undefined,
+      ziel: ziele?.unbearbeitet,
     },
     { wert: kennzahlen?.in_arbeit, wort: 'in Arbeit' },
     {
       wert: kennzahlen?.alarmiert,
       wort: 'Bestätigung überfällig',
       farbe: (kennzahlen?.alarmiert ?? 0) > 0 ? rollen.alarmText : undefined,
+      ziel: ziele?.alarmiert,
     },
     { wert: kennzahlen?.erledigt, wort: 'erledigt' },
   ];
@@ -41,15 +52,38 @@ export function MeldungKennzahlZeile({
       aria-label="Meldungen in Zahlen"
       style={{ margin: 0, color: rollen.text2 }}
     >
-      {teile.map((t, i) => (
-        <Fragment key={t.wort}>
-          {i > 0 && ' · '}
-          <strong style={{ ...monoStil('monoGross'), color: t.farbe ?? rollen.text }}>
-            {laedt || t.wert == null ? '—' : t.wert}
-          </strong>{' '}
-          <span style={t.farbe ? { color: t.farbe } : undefined}>{t.wort}</span>
-        </Fragment>
-      ))}
+      {teile.map((t, i) => {
+        const inhalt = (
+          <>
+            <strong style={{ ...monoStil('monoGross'), color: t.farbe ?? rollen.text }}>
+              {laedt || t.wert == null ? '—' : t.wert}
+            </strong>{' '}
+            <span style={t.farbe ? { color: t.farbe } : undefined}>{t.wort}</span>
+          </>
+        );
+        return (
+          <Fragment key={t.wort}>
+            {i > 0 && ' · '}
+            {/* Der Ton bleibt das Warnsignal, der Unterstrich zeigt den Link (abgestimmt
+                05.12.2026); Trefffläche über `linkZeilenzielStil`. */}
+            {t.ziel != null && !laedt ? (
+              <Link
+                to={t.ziel}
+                style={{
+                  ...linkZeilenzielStil(token),
+                  gap: '0.25em',
+                  color: t.farbe ?? rollen.text,
+                  textDecoration: 'underline',
+                }}
+              >
+                {inhalt}
+              </Link>
+            ) : (
+              inhalt
+            )}
+          </Fragment>
+        );
+      })}
     </p>
   );
 }
