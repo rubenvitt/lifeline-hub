@@ -1766,6 +1766,7 @@ export type EinstellungenSektion =
   | 'benachrichtigungen'
   | 'geraete'
   | 'zugriff'
+  | 'speicher'
   | 'anzeige';
 
 /**
@@ -1796,6 +1797,9 @@ export const EINSTELLUNGEN_SEKTIONEN: readonly { key: EinstellungenSektion; labe
   // Mitglieder und Rollen (LFH-1170): von den Einsatzdaten hierher, dieselbe Rechtegrenze wie
   // die Gerätekopplung.
   { key: 'zugriff', label: 'Zugriff' },
+  // Belegung der Dateien des Einsatzes (LLH-2459): Ziel des Hinweises „Viel Speicher belegt“;
+  // nur lesend, aufgeräumt wird am Ort der Ablage. Vor „Anzeige“, die gerätebezogen zuletzt steht.
+  { key: 'speicher', label: 'Speicher' },
   // Darstellung, Bediendichte, Helligkeit dieses Geräts (LLH-1730): dort, wo man Einstellungen
   // sucht. Keine Einstellung des Einsatzes, deshalb ohne Recht und zuletzt.
   { key: 'anzeige', label: 'Anzeige' },

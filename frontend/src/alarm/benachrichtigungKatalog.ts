@@ -409,6 +409,8 @@ export function ersatzPfad(
   if (e.art === 'aufbewahrung_ohne_frist') {
     return einsatzEinstellungenPfad(einsatz, 'aufbewahrung');
   }
+  // Die Sektion „Speicher“ zeigt die Belegung und wohin man zum Aufräumen geht (LLH-2459).
+  if (e.art === 'speicher_kontingent') return einsatzEinstellungenPfad(einsatz, 'speicher');
   if (istOrgArt(e.art)) return einsatzPfad(einsatz);
   // Anfrage und ungültige Übernahme klärt das Paneel „Führung“ der Einsatzdaten.
   if (e.art === 'fuehrung_angefragt' || e.art === 'fuehrung_ungueltig') {
