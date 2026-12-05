@@ -119,6 +119,9 @@ function aktionenAttrappe() {
     neuAnordnen: vi.fn(async () => {}),
     ordneZu: vi.fn(async () => {}),
     loese: vi.fn(async () => {}),
+    legeSprechgruppeAn: vi.fn(),
+    aendereSprechgruppe: vi.fn(),
+    entferneSprechgruppe: vi.fn(async () => {}),
     legeVerbindungAn: vi.fn(async (von, nach, felder) => ({
       id: 99,
       von,
