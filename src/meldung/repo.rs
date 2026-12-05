@@ -136,6 +136,7 @@ const ANZEIGE_SELECT: &str = concat!(
             m.lagerelevant, m.ereigniszeit, m.eingang_at, m.etb_meldung_id, m.auftrag_id, \
             EXISTS (SELECT 1 FROM auftrag a WHERE a.id = m.auftrag_id AND a.aufgehoben_at IS NOT NULL) \
               AS is_auftrag_aufgehoben, \
+            m.auftrag_verknuepft_at IS NOT NULL AS is_auftrag_verknuepft, \
             m.erfasst_von_id, m.erstellt_at, ",
     ist_offen_sql!(),
     " AS ist_offen, \
@@ -1156,7 +1157,8 @@ pub async fn erteile_auftrag_tx(
         )
         .await?;
 
-        sqlx::query("UPDATE meldung SET auftrag_id = ? WHERE id = ?")
+        // Erteilt, nicht verknüpft: auch nach einem aufgehobenen verknüpften Auftrag (LLH-2411).
+        sqlx::query("UPDATE meldung SET auftrag_id = ?, auftrag_verknuepft_at = NULL WHERE id = ?")
             .bind(auftrag_id)
             .bind(meldung_id)
             .execute(&mut *conn)
@@ -1165,6 +1167,106 @@ pub async fn erteile_auftrag_tx(
         Ok(auftrag_id)
     })?;
     Ok(auftrag_id)
+}
+
+/// Verknüpft eine Meldung nachträglich mit einem bestehenden Auftrag desselben Einsatzes
+/// (LLH-2411), in EINEM Commit. Prüfreihenfolge: Auftrag im Einsatz (sonst `NotFound`) → die
+/// Meldung hat keinen geltenden Auftrag (sonst `Conflict`, wie beim Erteilen; ein aufgehobener
+/// sperrt nicht, LLH-1177) → der Auftrag ist nicht aufgehoben (`UnprocessableEntity`) → der
+/// Auftrag hat noch keine Meldung (`Conflict`, die Herkunft bleibt eindeutig). Überschreibt also
+/// nie eine geltende Verknüpfung; ein Rückgängig nach dem Lösen ist derselbe Aufruf.
+/// Die Zugehörigkeit der Meldung zum Einsatz prüft der Handler (`gehoert_pruefen`).
+pub async fn verknuepfe_auftrag_tx(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    meldung_id: i64,
+    auftrag_id: i64,
+) -> Result<(), AppError> {
+    let jetzt = crate::zeit::jetzt();
+    crate::write_retry!(pool, |conn| {
+        let aufgehoben: Option<bool> = sqlx::query_scalar(
+            "SELECT aufgehoben_at IS NOT NULL FROM auftrag WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(auftrag_id)
+        .bind(einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let aufgehoben = aufgehoben.ok_or(AppError::NotFound)?;
+
+        let has_geltenden_auftrag: Option<bool> = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM auftrag a \
+                            WHERE a.id = m.auftrag_id AND a.aufgehoben_at IS NULL) \
+             FROM meldung m WHERE m.id = ?",
+        )
+        .bind(meldung_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if has_geltenden_auftrag.ok_or(AppError::NotFound)? {
+            return Err(AppError::Conflict(
+                "Aus dieser Meldung wurde bereits ein Auftrag erteilt".into(),
+            ));
+        }
+        if aufgehoben {
+            return Err(AppError::UnprocessableEntity(
+                "Ein aufgehobener Auftrag lässt sich nicht verknüpfen".into(),
+            ));
+        }
+
+        let andere: Option<i64> = sqlx::query_scalar(
+            "SELECT lfd_nr FROM meldung WHERE auftrag_id = ? AND id <> ? ORDER BY id LIMIT 1",
+        )
+        .bind(auftrag_id)
+        .bind(meldung_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(lfd_nr) = andere {
+            return Err(AppError::Conflict(format!(
+                "Auftrag ist schon mit Meldung #{lfd_nr} verknüpft"
+            )));
+        }
+
+        sqlx::query("UPDATE meldung SET auftrag_id = ?, auftrag_verknuepft_at = ? WHERE id = ?")
+            .bind(auftrag_id)
+            .bind(&jetzt)
+            .bind(meldung_id)
+            .execute(&mut *conn)
+            .await?;
+        Ok(())
+    })
+}
+
+/// Löst die nachträgliche Verknüpfung einer Meldung mit ihrem Auftrag (LLH-2411); der Auftrag
+/// bleibt. Ohne Auftrag oder bei einem aus der Meldung erteilten (`auftrag_verknuepft_at` leer):
+/// `UnprocessableEntity`, denn den erteilten schreibt der Fachvorgang fest.
+pub async fn loese_auftrag_tx(pool: &SqlitePool, meldung_id: i64) -> Result<(), AppError> {
+    crate::write_retry!(pool, |conn| {
+        let zeile: Option<(Option<i64>, Option<String>)> = sqlx::query_as(
+            "SELECT auftrag_id, auftrag_verknuepft_at FROM meldung WHERE id = ?",
+        )
+        .bind(meldung_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        match zeile.ok_or(AppError::NotFound)? {
+            (None, _) => {
+                return Err(AppError::UnprocessableEntity(
+                    "Die Meldung ist mit keinem Auftrag verknüpft".into(),
+                ))
+            }
+            (Some(_), None) => {
+                return Err(AppError::UnprocessableEntity(
+                    "Ein aus der Meldung erteilter Auftrag bleibt mit ihr verbunden".into(),
+                ))
+            }
+            (Some(_), Some(_)) => {}
+        }
+        sqlx::query(
+            "UPDATE meldung SET auftrag_id = NULL, auftrag_verknuepft_at = NULL WHERE id = ?",
+        )
+        .bind(meldung_id)
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
+    })
 }
 
 /// SELECT-Projektion einer Lagemeldung: eine lagerelevante Meldung (LLH-1031, LLH-1027 D6) in
