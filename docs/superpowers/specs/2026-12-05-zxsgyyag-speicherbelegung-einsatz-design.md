@@ -72,6 +72,8 @@ räumt der Sweep nach 24 h (`anhang::repo::sweep_verwaiste`).
 3. Weich Entferntes zählt weiter und steht als eigene Zeile mit Erklärung.
 4. Dateinamen in der Liste der größten Dateien nur, wo man das Modul lesen darf; sonst nur
    Ablage, Größe, Datum.
+5. Am Spiegel: lokale Zahlen mit Hinweis auf die führende Instanz (Freigabe des Entwurfs,
+   05.12.2026, samt meiner Grenzfall-Entscheidungen).
 
 ## Bediensicht
 
@@ -150,14 +152,14 @@ Speicher
 - **Kein BLOB laden** (wie `einsatz_belegt`): Größen aus `groesse` bzw. `length()`.
 - Typ-Codegen nachziehen (`scripts/check-typ-codegen.sh`).
 
-## Gespiegelter Einsatz (Vorschlag, Freigabe offen)
+## Gespiegelter Einsatz (Entscheidung 5)
 
 Hinweise eines geführten Einsatzes reisen zum Hub (LLH-1495) und werden dort auf den Spiegel
 abgebildet; „Öffnen“ landet also oft auf dem Spiegel. Dort zählt `einsatz_belegt` die Kopien des
 Hubs (Lagestände kommen auf Abruf, laufende Übertragungen liegen in `spiegel_anhang`), die
 Hinweisgrenze wäre die des Hubs, und alle Module sind schreibgeschützt.
 
-**Vorschlag:** Am Spiegel zeigt die Sektion die Zahlen dieser Instanz unter einem Hinweis „Diesen
+**Entschieden (05.12.2026, Variante a):** Am Spiegel zeigt die Sektion die Zahlen dieser Instanz unter einem Hinweis „Diesen
 Einsatz führt `<Instanz>`. Die Speicherwarnung gilt für den Server dort; aufräumen lässt sich nur
 dort. Die Zahlen unten sind die Kopie auf diesem Server.“ Ohne Hinweisgrenze und ohne Balken, die
 Spalte „Entfernen“ entfällt; die Sprünge bleiben als Lesewege. Die Antwort trägt dafür
