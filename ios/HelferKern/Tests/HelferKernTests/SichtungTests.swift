@@ -203,6 +203,19 @@ final class SichtungslageTests: XCTestCase {
         XCTAssertEqual(Sichtungslage.nummerMax, 32)
     }
 
+    func testDieNotizZaehltWieDerServerInUnicodeZeichen() {
+        var lage = Sichtungslage(kuerzel: "S2", jetzt: start)
+        guard case .ok(let id) = lage.erfasse(nummer: nil, kategorie: .sk2, jetzt: start) else {
+            return XCTFail()
+        }
+        // Eine Familie ist ein Zeichen für Swift, aber sieben für den Server (`chars()`).
+        let familie = "👨‍👩‍👧‍👦"
+        lage.setzeNotiz(clientId: id, text: String(repeating: familie, count: 100), jetzt: start)
+        let notiz = lage.patient(clientId: id)?.notiz ?? ""
+        XCTAssertLessThanOrEqual(notiz.unicodeScalars.count, Sichtungslage.notizMax)
+        XCTAssertFalse(notiz.isEmpty)
+    }
+
     func testDieAblageLiestWasSieSchreibt() throws {
         var lage = Sichtungslage(kuerzel: "S2", jetzt: start)
         _ = lage.erfasse(

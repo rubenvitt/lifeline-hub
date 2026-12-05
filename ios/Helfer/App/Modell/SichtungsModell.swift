@@ -1,5 +1,6 @@
 import Foundation
 import HelferKern
+import Observation
 
 /// Sichtung am Handy (LLH-2445, Entwurf LLH-2443 E1–E7, E17): führt nur aus, was der Kern
 /// (`Sichtungslage`) entscheidet, und hält die Seiten offen. Ohne Server, ohne Einsatz und ohne
@@ -35,6 +36,9 @@ final class SichtungsModell {
 
     @ObservationIgnored private let ablage: Sichtungsablage?
     @ObservationIgnored private let fundortdienst: Fundortdienst?
+    /// Die Ablage liegt da, ließ sich aber nicht lesen (vor dem ersten Entsperren gestartet):
+    /// bis sie gelesen ist, schreibt nichts darüber.
+    @ObservationIgnored private var ablageGesperrt = false
     /// Name „gesichtet von“: das Profil am eigenen Handy, am geteilten Gerät keiner.
     @ObservationIgnored var verfasser: () -> String? = { nil }
     @ObservationIgnored var jetzt: () -> Date = Date.init
@@ -43,10 +47,23 @@ final class SichtungsModell {
         if echt {
             ablage = Sichtungsablage.standard
             fundortdienst = Fundortdienst()
-            lage = ablage?.lesen()
+            laden()
         } else {
             ablage = nil
             fundortdienst = nil
+        }
+    }
+
+    /// Liest die Ablage, solange noch keine Lage im Speicher ist: beim Start und bei jeder Rückkehr
+    /// in den Vordergrund, denn vor dem ersten Entsperren ist sie nicht lesbar.
+    func laden() {
+        guard let ablage, lage == nil else { return }
+        switch ablage.lesen() {
+        case .leer: ablageGesperrt = false
+        case .lage(let l):
+            ablageGesperrt = false
+            lage = l
+        case .gesperrt: ablageGesperrt = true
         }
     }
 
@@ -75,6 +92,7 @@ final class SichtungsModell {
     func sichtenStarten() {
         meldung = nil
         schritt = .nummer
+        laden()
         if lage == nil {
             var gen = SystemRandomNumberGenerator()
             lage = Sichtungslage(kuerzel: Sichtungslage.zufallsKuerzel(using: &gen), jetzt: jetzt())
@@ -149,6 +167,7 @@ final class SichtungsModell {
     func beenden() {
         ablage?.loeschen()
         Sichtungspdf.aufraeumen()
+        ablageGesperrt = false
         lage = nil
         pfad = []
         beendenFragen = false
@@ -158,6 +177,7 @@ final class SichtungsModell {
     /// Bei jedem Start und jeder Rückkehr in den Vordergrund: nach der Frist ohne Zutun löschen.
     /// Verbunden mit einem Einsatz gilt das erst nach der vollen Quittung des Hubs (LLH-2447).
     func pruefeFrist() {
+        laden()
         guard let lage, !lage.patienten.isEmpty, lage.isAbgelaufen(jetzt: jetzt()) else { return }
         beenden()
     }
@@ -166,6 +186,11 @@ final class SichtungsModell {
 
     private func speichern() {
         guard let ablage, let lage else { return }
+        if ablageGesperrt { laden() }
+        guard !ablageGesperrt else {
+            meldung = Anzeige.sichtungNichtGespeichert
+            return
+        }
         do {
             try ablage.speichern(lage)
         } catch {

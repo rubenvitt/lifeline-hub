@@ -60,7 +60,7 @@ final class Fundortdienst: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    private static func fundort(_ ort: CLLocation) -> Fundort {
+    nonisolated private static func fundort(_ ort: CLLocation) -> Fundort {
         Fundort(
             lat: ort.coordinate.latitude, lon: ort.coordinate.longitude,
             genauigkeitM: ort.horizontalAccuracy.rounded())

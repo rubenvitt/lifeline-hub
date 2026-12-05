@@ -42,7 +42,10 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   jeder Phase (`SichtungHuelle`). Was gilt (Nummer der Tasche aufbereiten, vorläufige Nummer
   `S7-001`, „Betroffen, nicht gesichtet“ nur zuerst, Zähler, Liste, Grenzen wie am Server,
   72-h-Frist, Inhalt des PDF), entscheidet `Sichtungslage` im Kern mit den Fällen
-  `src-tauri/faelle/helfer-sichtung.json`; ihre Felder heißen wie der Body von `POST …/triage`.
+  `src-tauri/faelle/helfer-sichtung.json`; ihre Feldnamen folgen dem Body von `POST …/triage`, die
+  Ablageform ist aber nicht der Body (Fundort als Objekt, `changed_at`): das Senden (LLH-2447) baut
+  den Body eigens und sichert ihn mit einem gemeinsamen Fall. Eine Ablage, die da ist, aber nicht
+  lesbar (vor dem ersten Entsperren), wird nie überschrieben und ihr Schlüssel nie ersetzt.
   Keine Namen von Patienten. Ablage nur in `Sichtungsablage`: `sichtung.bin` im Verzeichnis der
   `Profilablage` (ohne Sicherung), AES-GCM mit eigenem Schlüssel im Schlüsselbund
   (`…WhenUnlockedThisDeviceOnly`), Dateischutz `.complete`; „Sichtung beenden“ und die Frist nehmen

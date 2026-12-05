@@ -325,13 +325,20 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         return .ok(clientId: clientId)
     }
 
-    /// Setzt die Notiz: getrimmt, höchstens `notizMax` Zeichen, leer entfernt sie.
+    /// Setzt die Notiz: getrimmt, höchstens `notizMax` Unicode-Zeichen wie der Server (`chars()`),
+    /// nur ganze sichtbare Zeichen; leer entfernt sie.
     @discardableResult
     public mutating func setzeNotiz(clientId: String, text: String, jetzt: Date) -> Sichtungsergebnis {
         guard let i = patienten.firstIndex(where: { $0.clientId == clientId }) else {
             return .abgewiesen(.unbekannt)
         }
-        let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.notizMax))
+        var t = ""
+        var skalare = 0
+        for zeichen in text.trimmingCharacters(in: .whitespacesAndNewlines) {
+            skalare += zeichen.unicodeScalars.count
+            guard skalare <= Self.notizMax else { break }
+            t.append(zeichen)
+        }
         let neu = t.isEmpty ? nil : t
         guard neu != patienten[i].notiz else { return .ok(clientId: clientId) }
         patienten[i].notiz = neu
