@@ -20,6 +20,8 @@ import { useAuth } from '../auth/AuthContext';
 import KoordinatenAnzeige from '../anzeige/KoordinatenAnzeige';
 import { inZone, uhrzeit, zeitKurz } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
+import { HERVORGEHOBEN } from '../components/Datensicht';
+import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { SeitenLeer, SeitenSkeleton } from '../components/SeitenZustand';
 import { SeitenHinweise, ZeilenFehler } from '../components/SpeicherHinweis';
 import type { Speicherung } from '../components/Erfassung';
@@ -53,6 +55,7 @@ import { useOhneVerbindung } from '../offline/verbindung';
 import { meldungenPfad, parseLageZeitraum } from '../routing/deeplinks';
 import { useAdressSuche, useAdressWert } from '../routing/useAdressWert';
 import { useAdressAenderung } from '../routing/useLinkAuftrag';
+import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { etbTyp } from '../theme/statusFarben';
 import {
   HERKUNFT_ERLAUBT,
@@ -186,6 +189,9 @@ export default function LagemeldungenPage() {
   const schliesseDialog = () => setFormOffenFuer((f) => (f === einsatzId ? null : f));
   // Die Zeile, deren Lage-Angaben gerade bearbeitet werden (Kennung der Meldung).
   const [bearbeitetId, setBearbeitetId] = useState<number | null>(null);
+  // Die Meldung, auf die ein Sprung zeigt (`?meldung=`, LLH-2429), und ihr einmaliges Rollziel.
+  const [hervorgehobenMeldungId, setHervorgehobenMeldungId] = useState<number | null>(null);
+  const [scrollZiel, setScrollZiel] = useState<number | null>(null);
   const { benutzer } = useAuth();
   // Auf diesem Gerät vorgemerkte Lagemeldungen (LLH-1758): über der Zeitachse, nicht in ihr.
   const nichtGesendet = useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'meldung').filter(
@@ -307,6 +313,7 @@ export default function LagemeldungenPage() {
     // geöffneten Dialog DIESES Einsatzes lässt der Reset beim Einhängen stehen.
     setFormOffenFuer((f) => (f === einsatzId ? f : null));
     setBearbeitetId(null);
+    setHervorgehobenMeldungId(null);
   }, [einsatzId, leere, alleGesehenReset]);
 
   const eintraege = useMemo(() => lageQuery.data ?? [], [lageQuery.data]);
@@ -331,6 +338,31 @@ export default function LagemeldungenPage() {
       seitLb ? nachtraegeVorLb(eintraege, filter, { von: letzteLb, abgehaltenAt: lbEnde }) : [],
     [seitLb, eintraege, filter, letzteLb, lbEnde],
   );
+
+  /*
+   * Sprung aus dem Eingang „In die Lage übernommen“ (LLH-2429, ADR-0157): `?meldung=<id>` hebt die
+   * Zeile der Meldung hervor und rollt sie einmal ins Bild. Verbirgt der Filter die Zeile, fällt
+   * er; seine Räumung und die des Auftrags bauen im selben Zug aufeinander auf
+   * (`useAdressAenderung`). Eine unbekannte Kennung steht als Hinweis über der Achse (LLH-1827).
+   */
+  const meldungHinweis = useQueryParamSelektion(
+    'meldung',
+    deeplinkStand([lageQuery, einsatzQuery]),
+    (meldungId) => {
+      const ziel = eintraege.find((l) => l.meldung_id === meldungId);
+      if (!ziel) return false;
+      if (filtereLagemeldungen([ziel], filter).length === 0) filterZuruecksetzen();
+      setHervorgehobenMeldungId(meldungId);
+      setScrollZiel(meldungId);
+    },
+  );
+  useEffect(() => {
+    if (scrollZiel == null) return;
+    const ziel = document.querySelector(`[data-meldung-id="${scrollZiel}"]`);
+    if (!ziel) return;
+    ziel.scrollIntoView?.({ block: 'center' });
+    setScrollZiel(null);
+  }, [scrollZiel, angezeigt, einsatzQuery.data]);
 
   if (einsatzQuery.isLoading) {
     return (
@@ -391,6 +423,14 @@ export default function LagemeldungenPage() {
     <Zeitachseneintrag
       key={l.id}
       als="li"
+      // Marken der hervorgehobenen Zeile wie im ETB (`etb/EtbZeitachse.tsx`): der Baustein setzt
+      // seinen Grund inline, deshalb trägt die Hervorhebung die Rollenfläche selbst.
+      data-lfh="datensicht-karte"
+      data-meldung-id={l.meldung_id}
+      className={l.meldung_id === hervorgehobenMeldungId ? HERVORGEHOBEN : undefined}
+      style={
+        l.meldung_id === hervorgehobenMeldungId ? { background: rollen.bedienFlaeche } : undefined
+      }
       zeit={uhrzeit(l.ereigniszeit, konventionen)}
       typ="lage"
       typwort={
@@ -595,6 +635,7 @@ export default function LagemeldungenPage() {
           eigeneStelle={eigeneStelle}
         />
       )}
+      <DeeplinkHinweis lage={meldungHinweis} sache="Lagemeldung" />
       {angezeigteNeue.length > 0 && darfSchreiben && (
         <div
           style={{ display: 'flex', justifyContent: 'flex-end', marginBlockEnd: token.marginSM }}

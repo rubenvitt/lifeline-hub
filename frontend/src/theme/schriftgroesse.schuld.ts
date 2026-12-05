@@ -35,5 +35,4 @@ export const SCHULD: Readonly<Record<string, number>> = {
   'personen/BetroffenenSeitenleiste.tsx': 1,
   'theme/sprache.css': 2,
   'verpflegung/AusgabeAnsicht.tsx': 2,
-  'wetter/PegelPaneel.tsx': 1,
 };

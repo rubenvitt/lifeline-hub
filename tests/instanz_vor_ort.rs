@@ -2736,7 +2736,10 @@ async fn eine_neue_anfrage_nach_der_ablehnung_zeigt_sich_auch_ohne_zwischenmeldu
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{b}");
-    assert_eq!(b["pfad"], format!("/einsaetze/{}/einsatzdaten", v.e1));
+    assert_eq!(
+        b["pfad"],
+        format!("/einsaetze/{}/einsatzdaten?paneel=fuehrung", v.e1)
+    );
 }
 
 #[tokio::test]

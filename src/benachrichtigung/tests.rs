@@ -305,6 +305,28 @@ fn sprung_zur_chat_nachricht_liest_nur_retain_spalten() {
     }
 }
 
+/// Dasselbe für den Sprung von „Dienst zu lang“ zur laufenden Schicht (LLH-2429): Schicht und
+/// Gliederung, kein Scrub-Wert.
+#[tokio::test]
+async fn sprung_zur_laufenden_schicht_liest_nur_retain_spalten() {
+    for &(tabelle, spalte) in text::LAUFENDE_SCHICHT_SPALTEN {
+        assert!(
+            matches!(
+                klassifikation_von(tabelle, spalte),
+                Some(Klassifikation::Retain(_))
+            ),
+            "{tabelle}.{spalte} ist kein Retain-Wert"
+        );
+    }
+    let pool = crate::db::test_pool().await;
+    sqlx::query(text::LAUFENDE_SCHICHT_SQL)
+        .bind(0_i64)
+        .bind(0_i64)
+        .fetch_optional(&pool)
+        .await
+        .expect("Abfrage der laufenden Schicht");
+}
+
 #[test]
 fn jede_tabellenspalte_der_benachrichtigung_ist_retain() {
     for spalte in [
@@ -336,8 +358,33 @@ fn pfade_folgen_den_deeplinks() {
     let p = |typ, id| text::pfad(7, Bezug::neu(typ, id));
     assert_eq!(p(B::Einsatz, 7), "/einsaetze/7");
     assert_eq!(p(B::Meldung, 3), "/einsaetze/7/meldungen?meldung=3");
-    // Die Übernahme in die Lage springt in die Lage-Sicht (LLH-1062).
-    assert_eq!(p(B::LageUebernahme, 3), "/einsaetze/7/lagemeldungen");
+    // Die Übernahme in die Lage springt zur Zeile der Meldung in der Lage-Sicht (LLH-1062,
+    // LLH-2429).
+    assert_eq!(
+        p(B::LageUebernahme, 3),
+        "/einsaetze/7/lagemeldungen?meldung=3"
+    );
+    // Jede Benachrichtigung zu einer Nachforderung springt zu ihrer Karte (LLH-2429).
+    for typ in [
+        B::Nachforderung,
+        B::NachforderungAngefordert,
+        B::NachforderungZugesagt,
+        B::NachforderungUnterwegs,
+        B::NachforderungEingetroffen,
+        B::NachforderungAbgelehnt,
+    ] {
+        assert_eq!(
+            p(typ, 5),
+            "/einsaetze/7/nachforderungen?nachforderung=5",
+            "{}",
+            typ.as_str()
+        );
+    }
+    // Der Ablauf einer Kopplung öffnet „Verlängern“ am Gerät (LLH-2429).
+    assert_eq!(
+        p(B::GeraetKopplung, 6),
+        "/einsaetze/7/einstellungen/geraete?kopplung=6"
+    );
     assert_eq!(p(B::Auftrag, 4), "/einsaetze/7/auftraege?auftrag=4");
     // Ohne gelesene Zeile die Liste; `bilden` setzt den Auftrag ein.
     assert_eq!(p(B::AuftragEmpfaenger, 4), "/einsaetze/7/auftraege");
@@ -913,7 +960,10 @@ async fn nachforderung_titel_nennt_den_status_des_wechsels() {
     .unwrap();
     assert_eq!(t.titel, "Nachforderung zugesagt");
     assert_eq!(t.detail.as_deref(), Some("2× an Nachbar-EA"));
-    assert_eq!(t.pfad, format!("/einsaetze/{e}/nachforderungen"));
+    assert_eq!(
+        t.pfad,
+        format!("/einsaetze/{e}/nachforderungen?nachforderung={nf}")
+    );
     sqlx::query("UPDATE nachforderung SET anzahl = NULL WHERE id = ?")
         .bind(nf)
         .execute(&pool)

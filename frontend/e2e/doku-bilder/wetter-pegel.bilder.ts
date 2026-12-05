@@ -8,9 +8,12 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep wetter-pegel`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   wetter-pegel.png     frontend/src/pages/WetterPegelPage.tsx,
- *                        frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx
- *                        (Hochwasserlage: Pegel festgelegt, Reihenfolge Warnungen · Pegel · …,
- *                        LLH-1117)
+ *                        frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/WetterPaneele.tsx,
+ *                        frontend/src/wetter/VorhersageTabelle.tsx,
+ *                        frontend/src/wetter/Verlaufslinie.tsx
+ *                        (Hochwasserlage: Pegel festgelegt, Reihenfolge Warnungen · Vorhersage ·
+ *                        Pegel · Aktuelle Bedingungen, LLH-1117, LLH-2421)
+ *   pegel-verlauf.png    frontend/src/wetter/PegelPaneel.tsx, frontend/src/wetter/Verlaufslinie.tsx
  *   warnung-offen.png    frontend/src/wetter/WetterPaneele.tsx (WarnungenPaneel)
  *   unwetter-hinweis.png frontend/src/einsatz/AlarmZentrale.tsx,
  *                        frontend/src/wetter/useUnwetterHinweis.ts
@@ -76,6 +79,10 @@ const VERLAUF = [
   },
 ];
 
+/** Regen und Böen je Stundeneintrag der Vorhersage, wo sie vom ruhigen Verlauf abweichen. */
+const REGEN_UNWETTER: Record<number, number> = { 4: 12.5, 5: 28, 6: 16 };
+const BOEEN_UNWETTER: Record<number, number> = { 4: 58, 5: 68, 6: 61, 7: 54, 8: 47, 9: 41 };
+
 const WETTER = {
   ort: { name: 'Musterstadt', kreis: 'Landkreis Musterland', land: 'Niedersachsen' },
   warnungen: {
@@ -113,16 +120,20 @@ const WETTER = {
     daten: {
       station: 'MUSTERSTADT',
       entfernung_m: 3800,
-      stunden: Array.from({ length: 25 }, (_, i) => ({
+      // 28 Einträge wie das Backend (27 h). Die Werte eines Eintrags gelten für die Stunde vor
+      // seinem Zeitstempel: die Stunden 4 bis 6 (zweiter Block) tragen den Starkregen der
+      // angekündigten Unwetterwarnung, der Block bekommt die Marken „Heftiger Starkregen“ und
+      // „Sturmböen“, der dritte „Windböen“.
+      stunden: Array.from({ length: 28 }, (_, i) => ({
         zeitpunkt: new Date(
           Math.floor(Date.now() / 3_600_000) * 3_600_000 + i * 3_600_000,
         ).toISOString(),
         temperatur_c: 14 - Math.abs(12 - i) * 0.3,
-        niederschlag_mm: i >= 3 && i <= 6 ? 8.5 : 1.2,
-        niederschlag_wahrscheinlichkeit: i >= 3 && i <= 6 ? 90 : 60,
-        wind_kmh: 18,
-        boeen_kmh: i >= 3 && i <= 6 ? 52 : 34,
-        windrichtung_grad: 240,
+        niederschlag_mm: REGEN_UNWETTER[i] ?? (i <= 12 ? 1.2 : 0.4),
+        niederschlag_wahrscheinlichkeit: i >= 4 && i <= 6 ? 95 : i <= 12 ? 70 : 40,
+        wind_kmh: i >= 4 && i <= 9 ? 31 : 18,
+        boeen_kmh: BOEEN_UNWETTER[i] ?? 34,
+        windrichtung_grad: i >= 4 && i <= 9 ? 270 : 240,
       })),
     },
   },
@@ -240,6 +251,12 @@ test.describe(KAPITEL, () => {
     await expect(page.getByLabel('Vorhersage je drei Stunden')).toBeVisible();
     await unwetterHinweisSchliessen(page);
     await fotografiere(page, KAPITEL, 'wetter-pegel');
+    // Das Paneel „Pegel“ steht unter der Vorhersage und damit unter der Falz: eigenes Bild.
+    const pegel = page.getByRole('region', { name: 'Pegel', exact: true });
+    await pegel.scrollIntoViewIfNeeded();
+    await expect(pegel.locator('[data-lfh="verlauf"]')).toHaveCount(2);
+    await expect(pegel.locator('[data-lfh="verlauf-hoehe"]').first()).toBeVisible();
+    await fotografiere(pegel, KAPITEL, 'pegel-verlauf');
     // Ablauf weiter: vom Nebenweg im Seitenkopf zu den maßgeblichen Pegeln.
     await page.getByRole('button', { name: 'Pegel festlegen' }).click();
     await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/einstellungen/pegel`));
@@ -258,7 +275,7 @@ test.describe(KAPITEL, () => {
   test('Warnung mit Beschreibung und Handlungsempfehlung', async ({ page }) => {
     const id = await vorbereiten(page);
     await page.goto(`/einsaetze/${id}/wetter-pegel`);
-    const paneel = page.getByRole('region', { name: 'Warnungen (DWD)' });
+    const paneel = page.getByRole('region', { name: 'Amtliche Warnungen' });
     await paneel
       .getByRole('button', { name: /^Beschreibung und Handlungsempfehlung zu Dauerregen/i })
       .click();
