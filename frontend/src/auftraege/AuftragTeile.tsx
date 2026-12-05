@@ -12,6 +12,7 @@ import {
   einsatzkraftPfad,
   etbPfad,
   fahrzeugePfad,
+  meldungenPfad,
 } from '../routing/deeplinks';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import { istPfadGesperrt } from '../einsatz/modulRegistry';
@@ -85,16 +86,35 @@ export function auftragKante(a: Auftrag): { alarm: boolean; unbearbeitet: boolea
   return { alarm: a.ist_ueberfaellig, unbearbeitet: !!status.unbearbeitet && !a.ist_ueberfaellig };
 }
 
-/** Kopfzeile: Priorität, Phase, Extern, ETB-Sprung; rechts Überfällig und Frist. */
+/**
+ * Die Meldung, aus der der Auftrag erteilt oder mit der er verknüpft ist (LLH-2411, Regel „Eine
+ * Verknüpfung steht an beiden Enden“, `frontend/AGENTS.md`): ein Sprung in die Meldungen, ohne
+ * deren Freigabe der Name als Text.
+ */
+function MeldungHerkunft({ auftrag: a, einsatzId }: { auftrag: Auftrag; einsatzId: number }) {
+  const freigaben = useModulFreigaben(a.einsatz_id);
+  if (a.meldung_id == null) return null;
+  const name = `Meldung #${a.meldung_lfd_nr ?? a.meldung_id}`;
+  const pfad = meldungenPfad(einsatzId, { meldung: a.meldung_id });
+  if (istPfadGesperrt(pfad, freigaben)) {
+    return <Text type="secondary">aus {name}</Text>;
+  }
+  return <KennungsLink to={pfad}>› {name}</KennungsLink>;
+}
+
+/** Kopfzeile: Priorität, Phase, Extern, Herkunft (ETB-Eintrag, Meldung); rechts Überfällig und Frist. */
 export function AuftragKopf({
   auftrag: a,
   einsatzId,
-  mitEtbSprung = true,
+  mitHerkunft = true,
 }: {
   auftrag: Auftrag;
   einsatzId?: number;
-  /** In der Listenkarte ohne Sprung: die Karte trägt nur das Auswahlziel und Kennungs-Links. */
-  mitEtbSprung?: boolean;
+  /**
+   * Sprünge auf die Herkunft (ETB-Eintrag, Meldung). In der Listenkarte ohne: die Karte trägt nur
+   * das Auswahlziel und Kennungs-Links; das Detail nennt die Herkunft selbst.
+   */
+  mitHerkunft?: boolean;
 }) {
   const { rollen, token } = useRollen();
   // Zeiten in der Anzeigezone, wie im Formular dazu (LFH-692).
@@ -117,11 +137,12 @@ export function AuftragKopf({
           ton={status.ton}
         />
         {a.richtung === 'extern' && <Status groesse="klein" ton="neutral" wort="Extern" />}
-        {mitEtbSprung && a.quell_etb_eintrag_id != null && einsatzId != null && (
+        {mitHerkunft && a.quell_etb_eintrag_id != null && einsatzId != null && (
           <KennungsLink to={etbPfad(einsatzId, { eintrag: a.quell_etb_eintrag_id })}>
             › ETB-Eintrag
           </KennungsLink>
         )}
+        {mitHerkunft && einsatzId != null && <MeldungHerkunft auftrag={a} einsatzId={einsatzId} />}
       </Space>
       <Space size={token.margin} wrap>
         {a.ist_ueberfaellig && (

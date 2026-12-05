@@ -9,7 +9,7 @@ import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { Kartenausschnitt } from '../anzeige/Kartenausschnitt';
 import type { LatLon } from '../anzeige/koordinaten';
 import { useModulFreigabe } from '../einsatz/useModulFreigabe';
-import { auftragDruckPfad, etbPfad, lagekartePfad } from '../routing/deeplinks';
+import { auftragDruckPfad, etbPfad, lagekartePfad, meldungenPfad } from '../routing/deeplinks';
 import { mitBesetzung } from '../fuehrung/funktionsOptionenKern';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
 import {
@@ -76,6 +76,26 @@ export function auftragVerlauf(a: Auftrag): VerlaufEintrag[] {
 
 /** Höhe des Zielausschnitts: wie die Vorschau im Ortsfeld des Formulars (`anzeige/Ortsfeld.tsx`). */
 const ZIEL_KARTE_HOEHE = 160;
+
+/**
+ * Die Meldung, aus der der Auftrag stammt (LLH-2411): ein `DetailSprung` wie „ETB-Eintrag“, nur bei
+ * freien Meldungen (fail-closed über `useModulFreigabe`); sonst ihr Name als Text.
+ */
+function MeldungSprung({
+  einsatzId,
+  meldungId,
+  name,
+}: {
+  einsatzId: number;
+  meldungId: number;
+  name: string;
+}) {
+  const meldungen = useModulFreigabe(einsatzId, 'meldungen');
+  if (meldungen.zustand !== 'frei') return <Textstufe ton="gedaempft">aus {name}</Textstufe>;
+  return (
+    <DetailSprung ziel={meldungenPfad(einsatzId, { meldung: meldungId })}>{name}</DetailSprung>
+  );
+}
 
 /**
  * Das verortete Ziel (LLH-1407, Koordinate seit LLH-1114): Kartenausschnitt mit der Nadel, darunter
@@ -163,7 +183,7 @@ export default function AuftragDetail({
           style={{ marginBottom: token.marginSM }}
         />
       )}
-      <AuftragKopf auftrag={a} mitEtbSprung={false} />
+      <AuftragKopf auftrag={a} mitHerkunft={false} />
       <Textstufe stufe="kartentitel" als="div">
         {a.auftrag_text}
       </Textstufe>
@@ -231,6 +251,13 @@ export default function AuftragDetail({
           <DetailSprung ziel={etbPfad(einsatzId, { eintrag: a.quell_etb_eintrag_id })}>
             ETB-Eintrag
           </DetailSprung>
+        )}
+        {a.meldung_id != null && (
+          <MeldungSprung
+            einsatzId={einsatzId}
+            meldungId={a.meldung_id}
+            name={`Meldung #${a.meldung_lfd_nr ?? a.meldung_id}`}
+          />
         )}
       </div>
     </Paneel>

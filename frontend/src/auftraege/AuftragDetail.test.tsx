@@ -110,6 +110,14 @@ describe('AuftragDetail (Spec `auftraege-befehle`)', () => {
     );
   });
 
+  it('nennt die Meldung, aus der der Auftrag stammt, als Sprung (LLH-2411)', async () => {
+    renderDetail({ auftrag: auftrag({ meldung_id: 5, meldung_lfd_nr: 2 } as Partial<Auftrag>) });
+    expect(await screen.findByRole('link', { name: /Meldung #2/ })).toHaveAttribute(
+      'href',
+      '/einsaetze/5/meldungen?meldung=5',
+    );
+  });
+
   it('jeder Empfängername führt auf seine Ansicht, eine Funktion bleibt Text (LLH-2275)', () => {
     renderDetail({
       onQuittieren: vi.fn(),
