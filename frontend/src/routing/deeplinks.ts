@@ -354,7 +354,7 @@ export function erinnerungenPfad(
 }
 
 /**
- * `?nur=` grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0157; Regel
+ * `?nur=` grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0161; Regel
  * `frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“): die Alarmzeile hängt den
  * Wert an, die Zielseite wendet die Regel des Zählers auf ihren offenen Bestand an. Ein Filter,
  * kein Deeplink-Ziel: er steht nicht in `ZIEL_PARAMETER`. Je Seite ein exhaustiver Record aus

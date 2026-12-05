@@ -311,7 +311,7 @@ sqlx (SQLite).
 **Files:**
 - Modify: `frontend/AGENTS.md` (Absatz Alarmzeile ~361–364; „Ansicht und Filter gehören in die
   Adresse“ ~2026–2046)
-- Create: `docs/architektur/entscheidungen/ADR-0157-ein-hinweis-grenzt-ueber-nur-ein-die-zielseite-entscheidet.md`
+- Create: `docs/architektur/entscheidungen/ADR-0161-ein-hinweis-grenzt-ueber-nur-ein-die-zielseite-entscheidet.md`
   (Nummer nach `git fetch origin alpha` und Blick in offene PRs prüfen)
 - Modify: `docs/anwender/kapitel/ueberblick.md:29`, `lagebild.md:27`, dazu je ein Satz zum Band
   in `meldungen.md`, `auftraege-befehle.md`, `erinnerungen.md`, `nachforderung.md`,
@@ -322,7 +322,7 @@ sqlx (SQLite).
 - [x] **Step 1: `frontend/AGENTS.md`** – ein Satz bei den Adressfiltern (`nur` grenzt auf die
   Betroffenen eines Hinweises ein; die Zielseite wendet die Regel des Zählers an; gilt nur in der
   Vorgabe-Ansicht; kein Deeplink-Ziel) und im Alarmzeilen-Absatz der Verweis darauf.
-- [x] **Step 2: ADR-0157** nach `VORLAGE.md`: Regeln (MUST: Sprung über `?nur=`, Zielseite
+- [x] **Step 2: ADR-0161** nach `VORLAGE.md`: Regeln (MUST: Sprung über `?nur=`, Zielseite
   filtert mit der Zählerregel, Einzeltreffer hebt die Zielseite hervor; MUST NOT: die Alarmzeile
   lädt Listen, der Zähler liefert Kennungen, `nur` in `ZIEL_PARAMETER`), Prüfung als `sh`-Block
   (`verlange`/`verbiete` auf `lage/alarmZiel.ts` und `routing/rollGedaechtnis.ts`), `gilt_fuer`

@@ -207,7 +207,7 @@ export default function MeldungenPage() {
   const [richtungsKey, setRichtung] = useAdressWert('richtung', RICHTUNG_ERLAUBT, 'alle');
   const richtungFilter = richtungsKey === 'alle' ? undefined : richtungsKey;
   const setRichtungFilter = (v: RichtungFilter | undefined) => setRichtung(v ?? 'alle');
-  // `?nur=` grenzt die offene Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0157;
+  // `?nur=` grenzt die offene Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0161;
   // `frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“). Nur in der Sicht „Offen“;
   // wer die Sicht wechselt oder einem Einzel-Deeplink folgt, löscht ihn.
   const [nur, setNur] = useAdressWahl('nur', MELDUNGEN_NUR_ERLAUBT);

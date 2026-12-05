@@ -1,5 +1,5 @@
 ---
-id: ADR-0157
+id: ADR-0161
 titel: Ein Hinweis der Alarmzeile grenzt über den Parameter nur ein, die Zielseite wendet die Regel des Zählers an
 status: akzeptiert
 datum: 2026-12-04
@@ -19,7 +19,7 @@ herleitung:
   - Zunder LLH-2428 (Entwurf freigegeben 04.12.2026)
 ---
 
-# ADR-0157: Ein Hinweis der Alarmzeile grenzt über den Parameter nur ein, die Zielseite wendet die Regel des Zählers an
+# ADR-0161: Ein Hinweis der Alarmzeile grenzt über den Parameter nur ein, die Zielseite wendet die Regel des Zählers an
 
 ## Regeln
 

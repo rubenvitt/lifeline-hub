@@ -3,7 +3,7 @@ import type { GliederungKnoten } from './gliederungDragKern';
 
 /**
  * Ist dieser Abschnitt kritisch? Die eine Regel für die Alarmzeile („kritisch: …“,
- * `lage/useWasBrennt.ts`) und für die Gliederung unter `?nur=kritisch` (LLH-2428, ADR-0157).
+ * `lage/useWasBrennt.ts`) und für die Gliederung unter `?nur=kritisch` (LLH-2428, ADR-0161).
  */
 export function isKritisch(a: Pick<Einsatzabschnitt, 'lagezustand'>): boolean {
   return a.lagezustand === 'kritisch';
@@ -11,7 +11,7 @@ export function isKritisch(a: Pick<Einsatzabschnitt, 'lagezustand'>): boolean {
 
 /**
  * Die Gliederung, eingegrenzt auf die kritischen Abschnitte und ihre Vorfahren (LLH-2428,
- * ADR-0157): das Ziel des Hinweises „n Abschnitte kritisch“. Die Vorfahren bleiben, damit der Ort
+ * ADR-0161): das Ziel des Hinweises „n Abschnitte kritisch“. Die Vorfahren bleiben, damit der Ort
  * in der Gliederung lesbar ist; Geschwister und Kinder ohne kritischen Nachfahren fallen weg.
  * `kritisch` kommt aus dem frischen Bestand, nicht aus dem gehaltenen Baum: der Lagezustand ist
  * Inhalt, kein Ort.

@@ -156,7 +156,7 @@ export default function NachforderungenPage() {
     setSearchParams(naechste, { replace: true });
   };
   // `?nur=ueberfaellig` grenzt das Brett auf Zusagen über ihrem erwarteten Eintreffen ein
-  // (LLH-2428, ADR-0157): die Regel des Zählers (`istUeberfaellig`). Neben „für Stelle“ wirken
+  // (LLH-2428, ADR-0161): die Regel des Zählers (`istUeberfaellig`). Neben „für Stelle“ wirken
   // beide; das Zurücksetzen löscht beide in einem Zug.
   const [nur, setNur] = useAdressWahl('nur', NACHFORDERUNGEN_NUR_ERLAUBT);
   const aendereAdresse = useAdressAenderung();

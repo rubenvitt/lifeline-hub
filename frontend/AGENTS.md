@@ -362,7 +362,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Folge und Wortlaut nur aus `lage/wasBrennt.ts`, auf den Übersichten über `lage/useWasBrennt.ts`,
   am Monitor über `lage/alarmAusMonitor.ts`; feste Höhe, „Nichts brennt“ nur bei vollständigen
   Quellen, Sprungziele aus `lage/alarmZiel.ts`: steht hinter einem Eintrag eine Teilmenge einer
-  Liste, grenzt der Sprung über `?nur=` auf sie ein (LLH-2428, ADR-0157; Regel unter „Ansicht und
+  Liste, grenzt der Sprung über `?nur=` auf sie ein (LLH-2428, ADR-0161; Regel unter „Ansicht und
   Filter gehören in die Adresse“). Sie zeigt Zustände, die Alarmzone Ereignisse; keine
   Seite baut eine zweite Sammlung. Im Großbild des Lagebilds steht sie in der Größe `grossbild`
   (Maße über `grossMass`, ohne Sprünge), mit den Daten der Seite (LLH-1931); das Großbild der
@@ -2067,14 +2067,14 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   gemeinsame Kodierung (LLH-1086, `listenZustandParams`/`parseListenZustand`): `sort=<spalte>:auf|ab`
   (`aus` = bewusst unsortiert, die Vorgabe steht nicht da), `f.<spalte>=a,b`, `q=`; geschrieben
   mit `replace`, fremde Parameter bleiben, Unbekanntes prüft `bereinigeListenZustand` weg.
-  **`nur` grenzt auf die Betroffenen eines Hinweises ein** (LLH-2428, ADR-0157): die Alarmzeile
+  **`nur` grenzt auf die Betroffenen eines Hinweises ein** (LLH-2428, ADR-0161): die Alarmzeile
   hängt `?nur=<wert>` an (Werte je Seite in `…_NUR_ERLAUBT`, `routing/deeplinks.ts`), die Zielseite
   liest es mit `useAdressWahl`, filtert ihren geladenen offenen Bestand mit der Regel des Zählers
   (dieselbe Funktion oder dasselbe Feld, nie eine zweite Fassung) und zeigt `Filterhinweis` ohne
   Zahlen. Es wirkt nur in der Vorgabe-Ansicht; ein Wechsel von Ansicht oder Reiter und ein
   Einzel-Deeplink löschen es, „Filter zurücksetzen“ löscht alle Merkmale des Bands. Den einzigen
   Treffer findet man bei der Ankunft ohne Suchen (hervorgehoben und gerollt, oder im Detail
-  gewählt; je Seitenform: ADR-0157). `nur` ist ein Filter, kein Ziel: nicht in `ZIEL_PARAMETER`.
+  gewählt; je Seitenform: ADR-0161). `nur` ist ein Filter, kein Ziel: nicht in `ZIEL_PARAMETER`.
 - **Ortspfad zur Liste über `ListenRueckweg`** (LLH-1997): Ein Ortspfad-Glied, das auf eine Liste
   oder eine übergeordnete Seite führt, ist `ListenRueckweg` (`components/ListenRueckweg.tsx`), nie
   ein nackter `Link`, im Einsatz wie in der Verwaltung. Kam man per PUSH von genau diesem Pfad

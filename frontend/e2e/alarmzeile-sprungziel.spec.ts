@@ -4,7 +4,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
  * Ein Hinweis der Alarmzeile führt mit einem Klick an die auflösende Handlung (LLH-2428,
- * ADR-0157): der Ablauf über zwei Seiten, den kein Seitentest zeigt.
+ * ADR-0161): der Ablauf über zwei Seiten, den kein Seitentest zeigt.
  *
  * GESÄT: ein Einsatz mit drei gewöhnlichen Meldungen und einer Sofortmeldung, über die API.
  *

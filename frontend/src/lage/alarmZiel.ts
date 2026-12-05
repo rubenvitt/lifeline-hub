@@ -2,7 +2,7 @@
  * Sprungziele der Alarmzeile (LLH-1743, Spec `lage-alarmzeile`, „Sprung zur Stelle“, design.md
  * D9): je Art die Stelle, an der sie bearbeitet wird. Nennt der Eintrag genau eine Einheit oder
  * einen Abschnitt, springt er auf sie. Sonst führt er auf die Liste, eingegrenzt auf die
- * Betroffenen (`?nur=`, LLH-2428, ADR-0157): die Zielseite wendet die Regel des Zählers an und
+ * Betroffenen (`?nur=`, LLH-2428, ADR-0161): die Zielseite wendet die Regel des Zählers an und
  * hebt einen einzelnen Treffer selbst hervor. Ein Ziel, das der Betrachter nicht öffnen darf,
  * kommt ohne Link (Lesart der Navigation: `istSprungGesperrt`).
  */

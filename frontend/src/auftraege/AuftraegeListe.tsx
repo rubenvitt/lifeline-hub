@@ -127,7 +127,7 @@ export default function AuftraegeListe({
   const [richtungsKey, setRichtung] = useAdressWert('richtung', RICHTUNG_ERLAUBT, 'alle');
   const richtungFilter = richtungsKey === 'alle' ? undefined : richtungsKey;
   // `?nur=ueberfaellig` grenzt die offene Liste auf Aufträge über ihrer Frist ein (LLH-2428,
-  // ADR-0157): dieselbe Regel wie der Modulzähler (`ist_ueberfaellig`), nicht die Tagesgruppe
+  // ADR-0161): dieselbe Regel wie der Modulzähler (`ist_ueberfaellig`), nicht die Tagesgruppe
   // „Überfällig“. Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
   const [nur, setNur] = useAdressWahl('nur', AUFTRAEGE_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'offen' ? nur : undefined;

@@ -79,7 +79,7 @@ export default function ErinnerungenPage() {
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück.
   const [ansicht, setAnsicht] = useAdressWert('sicht', OFFEN_ABGESCHLOSSEN_ERLAUBT, 'offen');
   // `?nur=faellig` grenzt die offene Liste auf das ein, was der Zähler „fällig“ zählt (LLH-2428,
-  // ADR-0157). Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
+  // ADR-0161). Nur in der Sicht „Offen“; Sichtwechsel und Einzel-Deeplink löschen ihn.
   const [nur, setNur] = useAdressWahl('nur', ERINNERUNGEN_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'offen' ? nur : undefined;
   const selectAnsicht = (neu: OffenAbgeschlossen) => {

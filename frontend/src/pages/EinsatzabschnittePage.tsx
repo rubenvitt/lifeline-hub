@@ -259,7 +259,7 @@ export default function EinsatzabschnittePage() {
     'gliederung',
   );
   const ansicht: AbschnitteAnsicht = searchParams.get('neu') === '1' ? 'gliederung' : adressAnsicht;
-  // `?nur=kritisch` grenzt die Gliederung auf die kritischen Abschnitte ein (LLH-2428, ADR-0157):
+  // `?nur=kritisch` grenzt die Gliederung auf die kritischen Abschnitte ein (LLH-2428, ADR-0161):
   // das Ziel des Hinweises „n Abschnitte kritisch“. Nur in der Gliederung; jeder Wechsel der
   // Ansicht, ein Einzel-Deeplink und ein neu angelegter Abschnitt heben die Eingrenzung auf.
   const [nur, setNur] = useAdressWahl('nur', ABSCHNITTE_NUR_ERLAUBT);

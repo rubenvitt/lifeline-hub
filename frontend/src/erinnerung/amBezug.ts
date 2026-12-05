@@ -31,7 +31,7 @@ export function amBezugGetragen(
 }
 
 /**
- * Zählt diese Erinnerung unter „n Erinnerungen fällig“ (LLH-2428, ADR-0157)? Offen, fällig und
+ * Zählt diese Erinnerung unter „n Erinnerungen fällig“ (LLH-2428, ADR-0161)? Offen, fällig und
  * nicht am offenen Bezug getragen, wie `repo::faellige_offene` am Server. Die eine Regel für die
  * Liste unter `?nur=faellig`.
  */
