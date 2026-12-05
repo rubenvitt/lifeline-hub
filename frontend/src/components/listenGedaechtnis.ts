@@ -236,6 +236,13 @@ export function useListenGedaechtnis<K extends string = string>(
     ausDaten?: readonly NoInfer<K>[];
     /** `false`: der Suchbegriff steht nur in der Sitzung, nie in der Adresse (Personendaten). */
     sucheInAdresse?: boolean;
+    /**
+     * Der Deeplink-Parameter, mit dem die Seite eine Zeile ansteuert (`fahrzeug`, LLH-2473). Steht
+     * er in der Adresse, gewinnt das Ziel: der gemerkte Stand der Sitzung wird für diesen Aufruf
+     * nicht hergestellt, sonst verbärge ein vergessener Filter die Zeile. Er bleibt in der Sitzung
+     * für den nächsten Einstieg ohne Ziel; ein Listenstand in der Adresse gilt weiter.
+     */
+    zielParameter?: string;
   } = {},
 ): ListenGedaechtnis<K> {
   const [searchParams] = useSearchParams();
@@ -250,7 +257,9 @@ export function useListenGedaechtnis<K extends string = string>(
   const [anfang] = useState(() => {
     const adresse = sucheInAdresse ? searchParams : ohneListenSuche(searchParams);
     const ausAdresse = hatListenZustand(adresse);
-    const quelle = ausAdresse ? adresse : new URLSearchParams(sitzungLesen(listenSchluessel) ?? '');
+    const mitZiel = optionen.zielParameter != null && searchParams.has(optionen.zielParameter);
+    const quelle =
+      ausAdresse || mitZiel ? adresse : new URLSearchParams(sitzungLesen(listenSchluessel) ?? '');
     return {
       zustand: bereinigeListenZustand<K>(
         parseListenZustand(quelle),
