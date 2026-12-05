@@ -49,8 +49,10 @@ entfernen und eine neue anlegen, ohne in ein anderes Modul zu springen.
   ändert keine Darstellung, nur Bedienwege an bestehenden Stellen; LLH-2309 kann darauf aufbauen.
 
 **Anti-Ziele** (wäre ein Fehlschlag, auch wenn es technisch läuft)
-- Eine Zuordnung verschwindet ohne Tagebucheintrag oder an einem Datensatz, an dem die Person
-  kein Schreibrecht hat (darum löst der Server beim Entfernen nichts selbst).
+- Eine Zuordnung verschwindet anders als über ihren eigenen Weg: ohne den Tagebucheintrag, den
+  dieser Weg schreibt (Abschnitt, Einheit, Führungsstelle), oder an einem Datensatz, an dem die
+  Person kein Schreibrecht hat (darum löst der Server beim Entfernen nichts selbst). Externe Stellen
+  und Komponenten schreiben heute keinen Eintrag; daran ändert diese Aufgabe nichts.
 - Zwei Wege für dieselbe Zuordnung: geschrieben wird nur über `SkizzenAktionen.ordneZu`/`loese`
   (dieselben Endpunkte wie am anderen Ende).
 - Ein Klick entfernt still Daten: Entfernen fragt immer zurück.
@@ -88,7 +90,9 @@ entfernen und eine neue anlegen, ohne in ein anderes Modul zu springen.
 
 ### Backend
 
-**`PATCH /api/incidents/{einsatz_id}/talk-groups/{id}`** (neu, `routes::sprechgruppe`)
+**`PATCH /api/incidents/{id}/talk-groups/{sg}`** (neu, `routes::sprechgruppe`; Parameternamen wie
+ die übrigen Routen an dieser Stelle, sonst lehnt der Router ab; Eintrag in `src/einsatz/modul.rs`
+ wie die Nachbarrouten)
 - Zugriff wie das Anlegen: `EinsatzSchreibzugriff` ohne Modul, aktiver Einsatz. Gespiegelte
   Einsätze lehnt der bestehende Spiegelschutz ab (Trigger `sprechgruppe_spiegelschutz_u`), wie
   beim Anlegen.
@@ -102,20 +106,24 @@ entfernen und eine neue anlegen, ohne in ein anderes Modul zu springen.
   auf einen vorhandenen Namen.
 - Antwort: die `SprechgruppeAnzeige`. Wirkt die Änderung, Live-Ereignis (unten).
 
-**`DELETE /api/incidents/{einsatz_id}/talk-groups/{id}`** (neu)
+**`DELETE /api/incidents/{id}/talk-groups/{sg}`** (neu)
 - Zugriff und 404 wie `PATCH`.
 - In einer Schreibtransaktion: hat die Sprechgruppe noch Teilnehmer in einer der fünf
-  Zuordnungstabellen (Führungsstelle, Abschnitt, Einheit, externe Stelle, Komponente), 409 mit der
-  Zahl („505 ist noch 2 Stellen zugeordnet“). Sonst `vergiss(Element::Sprechgruppe(id))`
+  Zuordnungstabellen (Führungsstelle, Abschnitt, Einheit, externe Stelle, Komponente), 409 ohne
+  Zahl und ohne Namen („Die Sprechgruppe ist noch Stellen zugeordnet. Erst die Zuordnungen
+  lösen.“): Zahl oder Namen verrieten Stellen, die die Person ohne Modulrecht nicht sieht. Sonst `vergiss(Element::Sprechgruppe(id))`
   (Skizzenlage `sg-<id>`, `src/AGENTS.md`/Fernmeldewesen: „jeder Löschpfad ruft `vergiss`“), dann
   die Zeile löschen. 204, Live-Ereignis.
 - Die Zuordnungstabellen hängen per `ON DELETE CASCADE`; nach der Prüfung ist das nur ein Netz.
 
 **Live-Ereignis `sprechgruppe`** (neu in `src/live/mod.rs`)
-- Gesendet bei wirksamem Anlegen (der idempotente Treffer eines vorhandenen Namens sendet nichts),
-  Ändern und Entfernen einer einsatzlokalen Sprechgruppe.
+- Gesendet bei wirksamem Anlegen, Ändern und Entfernen einer einsatzlokalen Sprechgruppe. Der
+  idempotente Treffer eines vorhandenen Namens sendet nichts: `anlegen_einsatz_lokal` meldet
+  dafür, ob es eingefügt hat (`rows_affected` des `INSERT … ON CONFLICT DO NOTHING`). Die Antwort
+  des `POST` bleibt unverändert (201 mit der Sprechgruppe).
 - `modul_keys`: leer, denn die Liste `GET …/talk-groups` gehört keinem Modul (wie `Einsatz`).
-  Begründung als Kommentar an der Stelle (Füll-Regel dort).
+  Begründung als Kommentar an der Stelle (Füll-Regel dort). Der gepinnte Test der ungegateten
+  Ereignisse (`src/live/mod.rs`, `ungegatet_sind_nur_…`) wird bewusst nachgezogen.
 - Client (`EINSATZ_STREAM_EVENTS`): das Ereignis frischt die Sprechgruppen-Liste des Einsatzes auf
   und alles, was ihren Namen trägt: Fernmeldewesen (Skizze, Kommunikationsplan), Einheiten,
   Abschnitte, Einsatzkopf (Führungsstelle). `sprechgruppen` fällt aus der Liste der Keys ohne
@@ -138,8 +146,13 @@ Response-Änderung; Typ-Codegen nur, falls Request-Typen generiert werden (`src/
   - Titel „‹Zeichen› entfernen?“ (Zeichen wie am Bedingungszeichen, „DMO 505“).
   - Ohne Teilnehmer: Satz „Die Sprechgruppe wird aus dem Einsatz entfernt.“, Knopf „Entfernen“.
   - Mit Teilnehmern: Satz „‹Zeichen› ist n Stellen zugeordnet: A, B, C. Die Zuordnungen werden
-    gelöst und im Einsatztagebuch vermerkt.“ (Namen verlinkt wie im Zuordnen-Dialog),
-    Knopf „Lösen und entfernen“.
+    gelöst.“ (Namen verlinkt wie im Zuordnen-Dialog), Knopf „Lösen und entfernen“. Den
+    Tagebucheintrag schreiben die Wege von Abschnitt, Einheit und Führungsstelle selbst; der Satz
+    verspricht ihn nicht, weil externe Stellen und Komponenten keinen schreiben.
+  - Ist die Teilnehmerliste nicht vollständig bekannt (`TeilnehmerAngabe` `unvollstaendig` oder
+    `unbekannt`, etwa ohne Freigabe der Einheiten), ist „Entfernen“ schon im ⋮ bzw. Paneel gesperrt
+    mit dem Grund aus `fehlendText` („Teilnehmer nicht vollständig bekannt: Einheiten nicht
+    geladen“). Das `DELETE` wird dann nicht versucht.
   - Fehlt an einem Teilnehmer das Schreibrecht (`NetzStelle.schreibbar`), ist der Knopf gesperrt
     und der Satz nennt den Datensatz und den Grund (`rechtGrund`).
   - Ablauf: `loese` je Teilnehmer der Reihe nach, stoppt bei der ersten Ablehnung (Dialog bleibt
@@ -172,10 +185,9 @@ DMO 505       DMO                   Katalog   keine                             
   Zeile hält „Gelöst · Rückgängig“ (`components/useHoldGeloest.ts`); Rückgängig ordnet wieder zu
   (`ordneZu`). Ein `?nur_wenn_frei` braucht es nicht, eine Stelle kann viele Sprechgruppen tragen.
   Eine Komponente lässt sich hier ebenfalls lösen (ihr Weg ist `loese` wie bei allen).
-- Ohne Schreibweg (offline, ohne Recht, mobil wie die Skizze?): Aktionen gesperrt mit Grund, nicht
-  ausgeblendet (`offline/AGENTS.md`, M16). Mobil bleibt die Kanalbelegung bedienbar, weil sie eine
-  Liste ist; gesperrt wird nur, was der Schreibweg nicht kann (der Plan prüft, ob
-  `useSkizzenAktionen` mobil `null` liefert und trennt das dann für die Liste).
+- Ohne Schreibweg (ohne Verbindung, ohne Schreibrecht; `useSkizzenAktionen` liefert dann `null`):
+  Aktionen gesperrt mit Grund, nicht ausgeblendet (`offline/AGENTS.md`, M16). Mobil bleibt die
+  Kanalbelegung bedienbar: die Sperre für schmale Schirme sitzt nur in der Skizze.
 - Ein Teilnehmer ohne Schreibrecht am Datensatz: sein „lösen“ ist gesperrt mit `rechtGrund`.
 - Druck und Lagebericht: ohne Aktionen (wie heute).
 
@@ -191,14 +203,18 @@ DMO 505       DMO                   Katalog   keine                             
 - **Palette:** unter „Anlegen“ ein vierter Knopf „Sprechgruppe“. Er öffnet einen kleinen Dialog
   (Bezeichnung, Betriebsart) als neue `AnlegenArt` `'sprechgruppe'` in `SkizzenDialoge.tsx`;
   danach steht die Schiene auf der Fläche (Weg wie „Auf die Fläche“) und ist gewählt. Rückgängig
-  (`skizzenBefehle.ts`): entfernt die Sprechgruppe wieder, solange sie keine Teilnehmer hat;
-  sonst scheitert der Schritt mit dem Grund des Servers.
+  (`skizzenBefehle.ts`) gibt es nur, wenn der Name vorher nicht im Netz stand (sonst war das
+  Anlegen der idempotente Treffer einer vorhandenen Sprechgruppe): es entfernt die Sprechgruppe
+  wieder, solange sie keine Teilnehmer hat; sonst scheitert der Schritt mit dem Grund des Servers.
+  Ein anderer Arbeitsplatz, der in denselben Sekunden denselben Namen anlegt, meint dieselbe
+  Sprechgruppe; dieses Restfenster wird hingenommen.
 - **„Verbinden mit …“:** findet die Suche keine Sprechgruppe und keine Stelle mit dem getippten
   Namen, steht als letzter Eintrag „„505“ als Sprechgruppe anlegen“ (`anlegenEintrag` aus
   `components/anlegenInAuswahl.tsx`; verglichen wird gegen die Bezeichnungen aller Sprechgruppen
   des Netzes). Wahl → zweiter Schritt wie die Artwahl: „Betriebsart“ mit zwei Knöpfen TMO und DMO
   → anlegen, dann `ordneZu(quelle, neu.id)`. Ein Fehler beim Zuordnen lässt die angelegte
-  Sprechgruppe stehen (sie ist dann in der Palette), der Grund steht im Dialog.
+  Sprechgruppe stehen (sie ist dann in der Palette), der Grund steht im Dialog. Rückgängig nimmt
+  wie bei jedem Zuordnen nur die Zuordnung zurück; die Sprechgruppe bleibt.
 - Recht und Sichtbarkeit wie die übrigen Skizzenwege: Palette nur mit Recht auf Skizzeneigenes und
   nicht mobil; das Anlegen der Sprechgruppe selbst braucht nur Schreibzugriff auf den Einsatz.
 
@@ -233,13 +249,18 @@ DMO 505       DMO                   Katalog   keine                             
 5. Katalog-Sprechgruppen: in Kanalbelegung und Skizze nur Teilnehmer, kein Link in die Stammdaten
    (die sind Admin-Fläche).
 6. Der `PATCH`-Body trägt die Feldnamen des `POST` (deutsch), als Teil-Patch eines bestehenden
-   Typs; die Route selbst ist englisch (`/talk-groups/{id}`).
+   Typs; die Route selbst ist englisch (`/talk-groups/{sg}`).
+7. Externe Stellen und Komponenten bekommen keinen Tagebucheintrag beim Lösen (wie heute); die
+   Texte versprechen ihn nicht.
+8. Entfernen ist gesperrt, solange die Teilnehmer nicht vollständig bekannt sind; die 409 des
+   Servers nennt weder Zahl noch Namen.
+9. Rückgängig nach „Anlegen › Sprechgruppe“ nur, wenn der Name vorher nicht im Netz stand; nach
+   dem Anlegen in „Verbinden mit …“ nimmt Rückgängig nur die Zuordnung zurück.
 
 ## Dem Plan überlassen
 
 - Ob die Formularfelder aus `SprechgruppeFormModal` als Baustein herausgezogen werden.
 - Genaue Key-Liste des Live-Ereignisses im Client.
-- Ob `useSkizzenAktionen` für die Kanalbelegung mobil getrennt werden muss.
 - Testschnitt: Rust-Integrationstests für `PATCH`/`DELETE` (404 fremd/Katalog, 409 Name, 409
   Teilnehmer, Lage geräumt, Live gesendet), Vitest für Rückfrage-Kern und Zuordnen-Folgen,
   Komponenten-Tests für Kanalbelegung und Paneel, e2e nur, wenn bestehende Funkplan-Specs die
