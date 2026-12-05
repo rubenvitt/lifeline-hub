@@ -1,16 +1,19 @@
 //! Zeitregeln eines Blocks und „Schichten erzeugen“ (LLH-1552, design.md D3 und D6). Rein.
 //!
-//! - [`pruefe_zeitraum`]: volle 5 Minuten ohne Sekunden, 10 min bis 24 h (400).
+//! - [`pruefe_zeitraum`]: volle 5 Minuten ohne Sekunden, mindestens 10 min (400). Eine Höchstdauer
+//!   gibt es nicht (LLH-2424): über 24 h ist ungewöhnlich, nicht gesperrt
+//!   ([`super::BLOCK_UEBLICH_MAX_MINUTEN`]).
 //! - [`zerlege`]: einen Zeitraum in Blöcke teilen, mit einer Länge oder nach dem Schichtmodell des
 //!   Einsatzes (Rhythmus oder Wechselzeiten in der Zone des Einsatzes, über
 //!   [`faelligkeit_wechselzeiten`], so bleibt die Zeitumstellung richtig). Ein Rest unter 10 min
 //!   wird dem Nachbarn zugeschlagen. Mehr als [`ERZEUGEN_MAX`] Blöcke sind 400; ein Modell, das
-//!   Blöcke außerhalb des Rasters oder über 24 h ergäbe, ist 422.
+//!   Blöcke außerhalb des Rasters ergäbe, ist 422.
 
 use chrono::{DateTime, Duration, Timelike, Utc};
 use chrono_tz::Tz;
 
-use super::{BLOCK_MAX_MINUTEN, BLOCK_MIN_MINUTEN, ERZEUGEN_MAX, RASTER_MINUTEN};
+use super::{BLOCK_MIN_MINUTEN, ERZEUGEN_MAX, RASTER_MINUTEN};
+use crate::abloesung::RHYTHMUS_MAX_MINUTEN;
 use crate::error::AppError;
 use crate::schichtmodell::{faelligkeit_wechselzeiten, Regel};
 
@@ -20,7 +23,7 @@ pub fn im_raster(t: DateTime<Utc>) -> bool {
     t.second() == 0 && t.nanosecond() == 0 && i64::from(t.minute()) % RASTER_MINUTEN == 0
 }
 
-/// Feldprüfung eines Zeitraums (400): Raster, Mindest- und Höchstlänge.
+/// Feldprüfung eines Zeitraums (400): Raster und Mindestlänge. Keine Höchstlänge (LLH-2424).
 pub fn pruefe_zeitraum(von: DateTime<Utc>, bis: DateTime<Utc>) -> Result<(), AppError> {
     if !im_raster(von) || !im_raster(bis) {
         return Err(AppError::Validation(format!(
@@ -32,11 +35,6 @@ pub fn pruefe_zeitraum(von: DateTime<Utc>, bis: DateTime<Utc>) -> Result<(), App
         return Err(AppError::Validation(format!(
             "Eine Schicht dauert mindestens {BLOCK_MIN_MINUTEN} Minuten"
         )));
-    }
-    if minuten > BLOCK_MAX_MINUTEN {
-        return Err(AppError::Validation(
-            "Eine Schicht dauert höchstens 24 Stunden".into(),
-        ));
     }
     Ok(())
 }
@@ -50,12 +48,14 @@ pub enum Teilung {
     Modell { regel: Regel, zone: Tz },
 }
 
-/// Feldprüfung einer Länge (400): Raster, 10 min bis 24 h.
+/// Feldprüfung einer Länge (400): Raster, 10 min bis 7 Tage. Die Obergrenze ist die des Rhythmus
+/// im Schichtmodell ([`RHYTHMUS_MAX_MINUTEN`]), der in dieselbe Zerlegung läuft (LLH-2424).
 pub fn pruefe_laenge(minuten: i64) -> Result<i64, AppError> {
-    if !(BLOCK_MIN_MINUTEN..=BLOCK_MAX_MINUTEN).contains(&minuten) || minuten % RASTER_MINUTEN != 0
+    if !(BLOCK_MIN_MINUTEN..=RHYTHMUS_MAX_MINUTEN).contains(&minuten)
+        || minuten % RASTER_MINUTEN != 0
     {
         return Err(AppError::Validation(format!(
-            "laenge_minuten: {BLOCK_MIN_MINUTEN} bis {BLOCK_MAX_MINUTEN} in Schritten von \
+            "laenge_minuten: {BLOCK_MIN_MINUTEN} bis {RHYTHMUS_MAX_MINUTEN} in Schritten von \
              {RASTER_MINUTEN}"
         )));
     }
@@ -124,12 +124,6 @@ pub fn zerlege(
                  Minuten; bitte eine Länge angeben"
             )));
         }
-        if (*b - *a).num_minutes() > BLOCK_MAX_MINUTEN {
-            return Err(AppError::UnprocessableEntity(
-                "Das Schichtmodell ergibt Schichten über 24 Stunden; bitte eine Länge angeben"
-                    .into(),
-            ));
-        }
     }
     Ok(bloecke)
 }
@@ -176,7 +170,6 @@ mod tests {
             ("2026-11-07 14:02:00", "2026-11-07 15:00:00"),
             ("2026-11-07 14:00:30", "2026-11-07 15:00:00"),
             ("2026-11-07 14:00:00", "2026-11-07 14:05:00"),
-            ("2026-11-07 14:00:00", "2026-11-08 14:05:00"),
         ] {
             assert!(matches!(
                 pruefe_zeitraum(utc(a), utc(b)),
@@ -184,10 +177,19 @@ mod tests {
             ));
         }
         assert!(pruefe_zeitraum(utc("2026-11-07 14:00:00"), utc("2026-11-08 14:00:00")).is_ok());
-        assert!(pruefe_laenge(120).is_ok());
-        for falsch in [5, 12, 1445] {
-            assert!(pruefe_laenge(falsch).is_err());
+        for gut in [120, 1445, 10_080] {
+            assert!(pruefe_laenge(gut).is_ok(), "{gut}");
         }
+        for falsch in [5, 12, 10_085] {
+            assert!(pruefe_laenge(falsch).is_err(), "{falsch}");
+        }
+    }
+
+    /// LLH-2424: Über 24 h ist ungewöhnlich, nicht gesperrt; die Oberfläche fragt nach.
+    #[test]
+    fn zeitraum_ueber_24_stunden_ist_gueltig() {
+        assert!(pruefe_zeitraum(utc("2026-11-07 14:00:00"), utc("2026-11-08 14:05:00")).is_ok());
+        assert!(pruefe_zeitraum(utc("2026-11-07 06:00:00"), utc("2026-11-09 12:00:00")).is_ok());
     }
 
     /// Szenario „Eigene Länge“: 18:00–00:00 mit 2 h ergibt drei Blöcke (UTC wie Ortszeit egal).
@@ -283,16 +285,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(b.len(), 3);
-        // Über 24 h je Block → 422.
-        let zu_lang = zerlege(
+        // Ein Schichtmodell über 24 h je Block ergibt lange Blöcke (LLH-2424), keine 422.
+        let lang = zerlege(
             utc("2026-11-07 06:00:00"),
             utc("2026-11-09 06:00:00"),
             &Teilung::Modell {
                 regel: Regel::Rhythmus { minuten: 2880 },
                 zone: chrono_tz::Europe::Berlin,
             },
-        );
-        assert!(matches!(zu_lang, Err(AppError::UnprocessableEntity(_))));
+        )
+        .unwrap();
+        assert_eq!(texte(&lang), ["07. 06:00–09. 06:00"]);
         // Mehr als 100 Blöcke → 400.
         let viele = zerlege(
             utc("2026-11-07 00:00:00"),

@@ -227,6 +227,12 @@ export const SCHICHTPLAN_PERSONEN_MAX = 50;
 export const SCHICHTPLAN_SOLL_ANZAHL_MAX = 200;
 /** Schichten, die „Schichten erzeugen“ auf einmal anlegt (LLH-1552). */
 export const SCHICHTPLAN_ERZEUGEN_MAX = 100;
+/**
+ * Bis zu dieser Dauer in Minuten ist ein Block des Schichtplans üblich; darüber fragt die
+ * Oberfläche einmal nach, statt zu sperren (Spiegel
+ * `abloesung::schichtplan::BLOCK_UEBLICH_MAX_MINUTEN`, LLH-2424).
+ */
+export const SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN = 1_440;
 /** Notiz einer Schicht des Schichtplans (LLH-1552). */
 export const SCHICHTPLAN_NOTIZ_MAX = 500;
 /** Größte Schichtplan-Datei zum Einlesen in Bytes, 2 MiB (LLH-1556). */
@@ -247,8 +253,11 @@ export const PLANUNG_ABSCHNITT_MAX = 200;
 export const PLANUNG_ORT_MAX = 500;
 /** Posten je Planung (LLH-1585). */
 export const PLANUNG_POSTEN_MAX = 100;
-/** Höchstens so viele Tage zwischen Beginn und Ende einer Planung (LLH-1585). */
-export const PLANUNG_ZEITRAUM_MAX_TAGE = 14;
+/**
+ * Höchstens so viele Tage zwischen Beginn und Ende einer Planung (LLH-1585; seit LLH-2425 366,
+ * über 14 Tagen fragt die Oberfläche einmal nach, `planung/planungRegeln.ts`).
+ */
+export const PLANUNG_ZEITRAUM_MAX_TAGE = 366;
 /** Leitung einer Betreuungsstelle (LLH-1044). */
 export const BETREUUNG_LEITUNG_MAX = 200;
 /** Kontakt der Leitung einer Betreuungsstelle (LLH-1044, Spalte `kontaktweg`). */

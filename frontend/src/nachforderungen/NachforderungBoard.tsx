@@ -137,6 +137,8 @@ interface NachforderungBoardProps {
   ansicht: BoardAnsicht;
   onAnsicht: (ansicht: BoardAnsicht) => void;
   karten: BoardKartenProps;
+  /** Text des leeren Bretts; ein eingegrenztes Brett nennt die leere Menge (LLH-2428). */
+  leerTitel?: string;
 }
 
 /** Die Spalten, wie das Board sie zeigt — rein, damit die Seite den Ort einer Karte kennt. */
@@ -227,6 +229,7 @@ export default function NachforderungBoard({
   ansicht,
   onAnsicht,
   karten,
+  leerTitel = 'Keine Nachforderungen',
 }: NachforderungBoardProps) {
   const { token, rollen } = useRollen();
   const schmal = !useViewport().abBreite('md');
@@ -414,7 +417,7 @@ export default function NachforderungBoard({
           <Status groesse="klein" ton="achtung" code={ueberfaellig} wort="überfällig" />
         </div>
       )}
-      {leer && <SeitenLeer titel="Keine Nachforderungen" />}
+      {leer && <SeitenLeer titel={leerTitel} />}
       {schmal && !leer && (
         <div style={{ marginBottom: token.marginSM }}>
           <Segmentleiste

@@ -30,7 +30,8 @@ interface SchichtplanListeProps {
   zeilen: readonly RasterZeile[];
   bloecke: readonly RasterBlock[];
   jetzt: number;
-  formatZeit: (ms: number) => string;
+  /** Zeitraum eines Blocks (`blockZeit.ts`; die Vorplanung nennt an beiden Enden den Tag). */
+  formatZeitraum: (von: number, bis: number) => string;
   onOeffnen: (blockId: number) => void;
   /** Alle Blöcke je Posten nach Beginn, ohne „jetzt“ und „als Nächstes“. */
   alleBloecke?: boolean;
@@ -40,7 +41,7 @@ export default function SchichtplanListe({
   zeilen,
   bloecke,
   jetzt,
-  formatZeit,
+  formatZeitraum,
   onOeffnen,
   alleBloecke = false,
 }: SchichtplanListeProps) {
@@ -73,7 +74,7 @@ export default function SchichtplanListe({
               </div>
             );
           const ton = statusFlaeche(rollen, AMPEL_TON[b.ampel]);
-          const zeit = `${formatZeit(b.von)}–${formatZeit(b.bis)}`;
+          const zeit = formatZeitraum(b.von, b.bis);
           return (
             <button
               type="button"

@@ -2,7 +2,7 @@ import { IconChevronHoch, IconKreuz, IconPlus } from '../icons';
 import { Alert, App, Breadcrumb, Button, Spin } from 'antd';
 import { Select } from '../components/Select';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { einsatzKeys } from '../api/queryKeys';
@@ -28,6 +28,7 @@ import {
   ladeMeldung,
   ladeMeldungKennzahlen,
   listeAbgeschlosseneMeldungen,
+  listeErledigteBestaetigungUeberfaellig,
   listeOffeneMeldungen,
   markiereLagerelevant,
   setzeMeldungStatus,
@@ -47,11 +48,16 @@ import EinheitUebernahme from './einheit/EinheitUebernahme';
 import { KennungsLink } from '../components/kennungsLink';
 import {
   einheitDetailPfad,
+  MELDUNGEN_NUR_ERLAUBT,
   RICHTUNG_ERLAUBT,
   OFFEN_ABGESCHLOSSEN_ERLAUBT,
+  type MeldungenNur,
+  type OffenAbgeschlossen,
   type RichtungFilter,
 } from '../routing/deeplinks';
-import { useAdressWert } from '../routing/useAdressWert';
+import Filterhinweis from '../components/instrument/Filterhinweis';
+import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
+import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { erfasseMeldungOfflineFaehig, erfassePersonOfflineFaehig } from '../offline/schreiben';
 import { ladeVersorgendeEinheiten, registrierAnzeige } from '../api/einsatzPerson';
 import PersonErfassungModal, { type AusMeldung } from '../personen/PersonErfassungModal';
@@ -122,6 +128,30 @@ function istErledigt(m: Meldung): boolean {
   return istAbgeschlossen(MELDUNG_STATUS[m.status]?.phase ?? 'offen');
 }
 
+/**
+ * `?nur=` (LLH-2428): die Regel je Wert ist die des Modulzählers (`src/einsatz/zaehler.rs`), damit
+ * die Liste zeigt, was die Alarmzeile zählt. Merkmal und Leertext im Wortlaut des Entwurfs.
+ */
+const NUR_REGEL: Record<MeldungenNur, (m: Meldung) => boolean> = {
+  sofort: isSofortOffen,
+  dringend: isDringendOffen,
+  bestaetigung: istAlarmiert,
+};
+const NUR_MERKMAL: Record<MeldungenNur, string> = {
+  sofort: 'Sofortmeldungen',
+  dringend: 'dringend',
+  bestaetigung: 'Bestätigung überfällig',
+};
+const NUR_LEER: Record<MeldungenNur, string> = {
+  sofort: 'Keine offenen Sofortmeldungen',
+  dringend: 'Keine offenen dringenden Meldungen',
+  bestaetigung: 'Keine Bestätigung überfällig',
+};
+const RICHTUNG_MERKMAL: Record<Exclude<RichtungFilter, 'alle'>, string> = {
+  intern: 'Intern',
+  extern: 'Extern',
+};
+
 /** Stabile Vorgabe, damit `memo` an `MeldungKarte` bei fehlenden Mitgliedern greift. */
 const KEINE_MITGLIEDER: { benutzer_id: number; anzeigename: string }[] = [];
 
@@ -177,6 +207,19 @@ export default function MeldungenPage() {
   const [richtungsKey, setRichtung] = useAdressWert('richtung', RICHTUNG_ERLAUBT, 'alle');
   const richtungFilter = richtungsKey === 'alle' ? undefined : richtungsKey;
   const setRichtungFilter = (v: RichtungFilter | undefined) => setRichtung(v ?? 'alle');
+  // `?nur=` grenzt die offene Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0161;
+  // `frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“). Nur in der Sicht „Offen“;
+  // wer die Sicht wechselt oder einem Einzel-Deeplink folgt, löscht ihn.
+  const [nur, setNur] = useAdressWahl('nur', MELDUNGEN_NUR_ERLAUBT);
+  const eingrenzung = ansicht === 'offen' ? nur : undefined;
+  const selectAnsicht = (neu: OffenAbgeschlossen) => {
+    setAnsicht(neu);
+    setNur(undefined);
+  };
+  const filterZuruecksetzen = () => {
+    setNur(undefined);
+    setRichtung('alle');
+  };
   const richtungWaehlen = (v: string) =>
     setRichtung(
       Object.prototype.hasOwnProperty.call(RICHTUNG_ERLAUBT, v) ? (v as RichtungFilter) : 'alle',
@@ -255,6 +298,15 @@ export default function MeldungenPage() {
     placeholderData: (prev) => prev,
   });
 
+  // Erledigte Meldungen mit überfälliger Bestätigung: der Zähler zählt quer zur Phase, also zeigt
+  // `?nur=bestaetigung` sie neben den offenen Treffern. Nur dann wird geladen.
+  const erledigteUeberfaelligQuery = useQuery({
+    queryKey: einsatzKeys.meldungenBestaetigungUeberfaellig(einsatzId, richtungsKey),
+    queryFn: () => listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter),
+    enabled: eingrenzung === 'bestaetigung',
+    placeholderData: (prev) => prev,
+  });
+
   // Ableitungen nur bei geändertem Bestand (D6). `offene` sortiert der Client nach: die
   // optimistische Einfügung nach dem Anlegen steht sonst vorn statt an ihrem Triage-Platz.
   const offene = useMemo(
@@ -284,14 +336,33 @@ export default function MeldungenPage() {
   // angefasst", nicht „was ist am dringendsten". Eine gesichtete Sofortmeldung steht danach unter
   // einer neuen Normalmeldung; das ist gewollt. Innerhalb jeder Gruppe ordnet `vergleicheMeldung` —
   // `offene` ist sortiert, `filter` erhält die Reihenfolge.
+  // Unter `?nur=` nur die Betroffenen, mit der Regel des Zählers (`NUR_REGEL`); die Gruppen bleiben.
+  const offeneGezeigt = useMemo(
+    () => (eingrenzung ? offene.filter(NUR_REGEL[eingrenzung]) : offene),
+    [offene, eingrenzung],
+  );
+  const erledigteUeberfaellige = useMemo(
+    () => (eingrenzung === 'bestaetigung' ? (erledigteUeberfaelligQuery.data ?? []) : []),
+    [eingrenzung, erledigteUeberfaelligQuery.data],
+  );
   const offeneGruppen = useMemo(() => {
-    const neue = offene.filter((m) => MELDUNG_STATUS[m.status]?.unbearbeitet);
-    const angefasste = offene.filter((m) => !MELDUNG_STATUS[m.status]?.unbearbeitet);
+    const neue = offeneGezeigt.filter((m) => MELDUNG_STATUS[m.status]?.unbearbeitet);
+    const angefasste = offeneGezeigt.filter((m) => !MELDUNG_STATUS[m.status]?.unbearbeitet);
     return [
       { titel: `Neu (${neue.length})`, meldungen: neue },
       { titel: `In Arbeit (${angefasste.length})`, meldungen: angefasste },
     ].filter((g) => g.meldungen.length > 0);
-  }, [offene]);
+  }, [offeneGezeigt]);
+  // Genau ein Treffer: die Seite hebt ihn selbst hervor (die Alarmzeile kennt keine Kennungen).
+  // Erst mit vollständigem Stand, sonst spränge die Hervorhebung beim Nachladen um.
+  const isTrefferReady =
+    eingrenzung != null &&
+    offeneQuery.isSuccess &&
+    !offeneQuery.isPlaceholderData &&
+    (eingrenzung !== 'bestaetigung' ||
+      (erledigteUeberfaelligQuery.isSuccess && !erledigteUeberfaelligQuery.isPlaceholderData));
+  const treffer = isTrefferReady ? [...offeneGezeigt, ...erledigteUeberfaellige] : [];
+  const einzelTreffer = treffer.length === 1 ? treffer[0].id : null;
 
   // Cross-Modul-Deeplink ?meldung=<id> hebt die Meldung hervor. Liegt sie nicht in den offenen,
   // holt die Seite sie einzeln (D4) und zeigt sie über der abgeschlossenen Liste, bis sie in einer
@@ -306,6 +377,7 @@ export default function MeldungenPage() {
   const [scrollZiel, setScrollZiel] = useState<number | null>(null);
   const deeplinkHinweis = useQueryParamSelektion('meldung', offeneQuery.isSuccess, (mid) => {
     setRichtungFilter(undefined);
+    setNur(undefined);
     setHighlightMeldungId(mid);
     setScrollZiel(mid);
     setDeeplinkNr((n) => n + 1);
@@ -353,16 +425,28 @@ export default function MeldungenPage() {
     if (!karte) return;
     karte.scrollIntoView?.({ block: 'center' });
     setScrollZiel(null);
-  }, [scrollZiel, ansicht, verlinkteAngeheftet, offene, abgeschlossene]);
+  }, [scrollZiel, ansicht, verlinkteAngeheftet, offene, abgeschlossene, erledigteUeberfaellige]);
+  // Der einzige Treffer rollt einmal je Ankunft in den Blick: geprüft wird, sobald der Stand da
+  // ist; löst sich später ein Treffer und bleibt einer übrig, springt die Liste nicht.
+  const { key: verlaufsEintrag } = useLocation();
+  const ankunftGeprueft = useRef<string | null>(null);
+  const hasMeldungLink = searchParams.has('meldung');
+  useEffect(() => {
+    // Ein Einzel-Deeplink daneben rollt selbst zu seiner Karte und hebt die Eingrenzung auf.
+    if (hasMeldungLink) return;
+    if (!isTrefferReady || ankunftGeprueft.current === verlaufsEintrag) return;
+    ankunftGeprueft.current = verlaufsEintrag;
+    if (einzelTreffer != null && highlightMeldungId == null) setScrollZiel(einzelTreffer);
+  }, [hasMeldungLink, isTrefferReady, verlaufsEintrag, einzelTreffer, highlightMeldungId]);
 
   /** Alles Geladene samt verlinkter Meldung, für Rückrufe, die eine Meldung über ihre id
    *  brauchen. */
   const geladene = useMemo(() => {
     const karte = new Map<number, Meldung>();
     if (verlinkte) karte.set(verlinkte.id, verlinkte);
-    for (const m of [...offene, ...abgeschlossene]) karte.set(m.id, m);
+    for (const m of [...offene, ...abgeschlossene, ...erledigteUeberfaellige]) karte.set(m.id, m);
     return karte;
-  }, [offene, abgeschlossene, verlinkte]);
+  }, [offene, abgeschlossene, erledigteUeberfaellige, verlinkte]);
   // Die Rückrufe lesen den Bestand über einen Ref, damit sie über Live-Abgleiche stabil bleiben
   // und `memo` an `MeldungKarte` auch dann trägt, wenn sich nur eine Meldung ändert.
   const geladeneRef = useRef(geladene);
@@ -772,7 +856,8 @@ export default function MeldungenPage() {
     darfKorrigieren: (m: Meldung) => darfMeldungKorrigieren(einsatz, m, benutzer?.id),
     ohneLagemeldungsart,
     mitglieder,
-    highlightId: highlightMeldungId,
+    // Die ausdrückliche Hervorhebung eines Deeplinks gewinnt vor dem einzigen Treffer.
+    highlightId: highlightMeldungId ?? einzelTreffer,
     onStatus,
     onZuweisen,
     onLagerelevant,
@@ -851,7 +936,7 @@ export default function MeldungenPage() {
    */
   const gezeigt =
     ansicht === 'offen'
-      ? offene
+      ? [...offeneGezeigt, ...erledigteUeberfaellige]
       : verlinkteAngeheftet
         ? [verlinkteAngeheftet, ...abgeschlossene]
         : abgeschlossene;
@@ -1040,7 +1125,7 @@ export default function MeldungenPage() {
         <Segmentleiste
           beschriftung="Ansicht"
           wert={ansicht}
-          onWechsel={setAnsicht}
+          onWechsel={selectAnsicht}
           optionen={[
             { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
@@ -1065,6 +1150,18 @@ export default function MeldungenPage() {
           </div>
         )}
       </div>
+      {eingrenzung && (
+        <div style={{ marginBottom: token.margin }}>
+          <Filterhinweis
+            merkmale={[
+              NUR_MERKMAL[eingrenzung],
+              ...(richtungFilter ? [RICHTUNG_MERKMAL[richtungFilter]] : []),
+            ]}
+            onZuruecksetzen={filterZuruecksetzen}
+            dinge="Meldungen"
+          />
+        </div>
+      )}
       {/* Meldungen kennen keine Wahl: ein Klick in eine Karte zählt als solche und schließt den
           Deeplink-Hinweis (LLH-1827). */}
       <div onClickCapture={schliesseHinweis}>
@@ -1083,18 +1180,50 @@ export default function MeldungenPage() {
             onWiederholen={erneutAbrufen}
           />
         ) : ansicht === 'offen' ? (
-          offeneGruppen.length === 0 ? (
-            <MeldungListe meldungen={[]} ansicht="offen" {...listenProps} />
-          ) : (
-            offeneGruppen.map(({ titel, meldungen }) => (
+          <>
+            {offeneGruppen.map(({ titel, meldungen }) => (
               <div key={titel} style={{ marginBottom: token.margin }}>
                 <Augenbraue als="h2" style={{ display: 'block', marginBottom: token.marginXS }}>
                   {titel}
                 </Augenbraue>
                 <MeldungListe meldungen={meldungen} ansicht="offen" {...listenProps} />
               </div>
-            ))
-          )
+            ))}
+            {eingrenzung === 'bestaetigung' &&
+              (erledigteUeberfaelligQuery.isPending ? (
+                <SeitenSkeleton />
+              ) : erledigteUeberfaelligQuery.isError && erledigteUeberfaellige.length === 0 ? (
+                <SeitenFehler
+                  text="Erledigte Meldungen mit überfälliger Bestätigung konnten nicht geladen werden"
+                  ursache={erledigteUeberfaelligQuery.error}
+                  laedt={erledigteUeberfaelligQuery.isFetching}
+                  onWiederholen={() => void erledigteUeberfaelligQuery.refetch()}
+                />
+              ) : (
+                erledigteUeberfaellige.length > 0 && (
+                  <div style={{ marginBottom: token.margin }}>
+                    <Augenbraue als="h2" style={{ display: 'block', marginBottom: token.marginXS }}>
+                      {`Erledigt, Bestätigung überfällig (${erledigteUeberfaellige.length})`}
+                    </Augenbraue>
+                    <MeldungListe
+                      meldungen={erledigteUeberfaellige}
+                      ansicht="abgeschlossen"
+                      {...listenProps}
+                    />
+                  </div>
+                )
+              ))}
+            {offeneGruppen.length === 0 &&
+              (eingrenzung !== 'bestaetigung' ||
+                (erledigteUeberfaelligQuery.isSuccess && erledigteUeberfaellige.length === 0)) && (
+                <MeldungListe
+                  meldungen={[]}
+                  ansicht="offen"
+                  leerTitel={eingrenzung ? NUR_LEER[eingrenzung] : undefined}
+                  {...listenProps}
+                />
+              )}
+          </>
         ) : (
           <>
             {verlinkteAngeheftet && (

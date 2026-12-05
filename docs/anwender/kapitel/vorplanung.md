@@ -2,7 +2,7 @@
 titel: Vorplanung
 gruppen: [fuehrung, administration]
 reihenfolge: 290
-quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs, src/demo/entfernen.rs]
+quellen: [src/abloesung/schichtplan/plan_repo.rs, frontend/src/planung/PlanungenPage.tsx, frontend/src/planung/PlanungAnlegenDialog.tsx, frontend/src/planung/PlanungPage.tsx, frontend/src/planung/PlanungKopf.tsx, frontend/src/planung/PlanungPostenListe.tsx, frontend/src/planung/PlanungPostenDialog.tsx, frontend/src/abloesung/schichtplan/HelferListe.tsx, frontend/src/planung/PlanungSchichtplan.tsx, frontend/src/abloesung/schichtplan/SchichtplanEditor.tsx, frontend/src/planung/planungZeilen.ts, frontend/src/planung/planungRegeln.ts, frontend/src/abloesung/schichtplan/SchichtplanRaster.tsx, frontend/src/abloesung/schichtplan/SchichtplanListe.tsx, frontend/src/abloesung/schichtplan/SchichtplanSchleuse.tsx, frontend/src/abloesung/schichtplan/zeilenSchleuse.ts, frontend/src/abloesung/schichtplan/SchichtplanBlockDialog.tsx, frontend/src/abloesung/schichtplan/blockZeit.ts, frontend/src/abloesung/schichtplan/blockMenue.ts, frontend/src/abloesung/schichtplan/SchichtenErzeugenDialog.tsx, frontend/src/components/AppLayout.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/planungen.ts, src/routes/planung.rs, src/planung/mod.rs, src/planung/repo.rs, src/planung/zugriff.rs, src/abloesung/schichtplan/pruefung.rs, openspec/specs/vorplanung/spec.md, frontend/src/planung/PlanungDruckPage.tsx, frontend/src/planung/ausPlanung.ts, frontend/src/abloesung/schichtplan/ausgabe/, src/abloesung/schichtplan/ausgabe/, frontend/src/planung/PlanungUebernahmeDialog.tsx, frontend/src/planung/PlanungAblauf.tsx, src/planung/programm.rs, frontend/src/abloesung/schichtplan/ImportVorschauAnsicht.tsx, src/planung/uebernahme.rs, src/abloesung/schichtplan/uebernahme/repo.rs, src/demo/entfernen.rs]
 ---
 
 ## Überblick
@@ -22,9 +22,11 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 1. In der Kopfleiste „Planungen“ öffnen. Die Liste zeigt offene Planungen zuerst, dann nach Beginn,
    mit Zeitraum, Ort und den Zahlen „Soll“, „Ist“, „Offen“ und „Konflikte“.
 2. „Planung anlegen“ wählen und „Bezeichnung“, „Einsatzart“, „Ort“ sowie „Beginn“ und „Ende“
-   eintragen. Ohne Einsatzart wird es ein Sanitätsdienst. Eine Planung umfasst höchstens 14 Tage,
+   eintragen. Ohne Einsatzart wird es ein Sanitätsdienst. Eine Planung umfasst höchstens 366 Tage,
    und keine zwei Planungen der Organisation tragen dieselbe Bezeichnung.
-3. „Anlegen“ übernimmt und öffnet die neue Planung.
+3. „Anlegen“ übernimmt und öffnet die neue Planung. Umfasst der Zeitraum mehr als 14 Tage, steht
+   der Hinweis unter dem Zeitraum, und der erste Druck legt nichts an: der Knopf heißt danach
+   „Trotzdem anlegen“ und legt beim zweiten Druck an.
 
 ### Den Kopf einer Planung ändern
 
@@ -32,8 +34,10 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
 2. Bezeichnung, Einsatzart, Ort, Zeitraum, „Höchstens im Dienst“ und „Mindestens Ruhe“ ändern. Die
    beiden Grenzwerte nehmen eine Dauer wie „10 h“ oder „45 min“; leer gilt die Vorgabe von 12 h im
    Dienst und 8 h Ruhe, im Feld steht sie mit „(Vorgabe)“.
-3. „Speichern“ übernimmt. Hat jemand anderes die Planung inzwischen gespeichert, fragt die Seite,
-   ob die eigene Änderung übernommen oder verworfen werden soll.
+3. „Speichern“ übernimmt. Wird der Zeitraum auf mehr als 14 Tage geändert, steht der Hinweis
+   unter dem Zeitraum, und erst „Trotzdem speichern“ übernimmt. Hat jemand anderes die Planung
+   inzwischen gespeichert, fragt die Seite, ob die eigene Änderung übernommen oder verworfen
+   werden soll.
 
 ### Posten anlegen und ordnen
 
@@ -43,7 +47,9 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    Namen in „Bezeichnung“ ein, solange dort noch nichts steht.
 3. Optional „Abschnitt“, „Schichtlänge“ (etwa „4 h“), „Soll“ und „Qualifikationssoll“ eintragen.
    Leer übernimmt der Posten das Soll der Vorlage bzw. die Stärke des Fahrzeugs; das Feld nennt es
-   mit „(Vorgabe)“.
+   mit „(Vorgabe)“. Die Schichtlänge reicht von 10 Minuten bis 168 Stunden (7 Tage); über
+   24 Stunden steht die Dauer am Feld, und die App fragt einmal nach („Trotzdem anlegen“ bzw.
+   „Trotzdem speichern“).
 4. „Anlegen“ übernimmt. Über das Menü ⋮ einer Zeile lässt sich ein Posten bearbeiten, „Nach
    oben“ und „Nach unten“ verschieben oder löschen. In dieser Reihenfolge stehen die Zeilen im Plan.
 
@@ -69,7 +75,8 @@ Planen dürfen der System-Admin und die Führungskräfte der Organisation. Für 
    „Länge je Schicht“ teilt die Schichtlänge des Postens den Zeitraum, im Feld steht sie mit
    „(Vorgabe)“; hat der Posten keine, ist die Länge Pflicht.
 3. Einzelne Blöcke aufziehen, verschieben, an den Kanten ändern und mit „Strg“ oder „Alt“
-   kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)).
+   kopieren wie im Schichtplan eines Einsatzes (Kapitel [Ablösung](abloesung.md)). Auch hier
+   fragt die App bei einem Block über 24 Stunden einmal nach.
 4. Personen einteilen: aus der Leiste „Personen“ einen Namen auf den Block ziehen. Die Leiste
    führt das Stamm-Personal im Dienst unter „Stamm“ und die Helfer der Planung unter „Helfer“.
 

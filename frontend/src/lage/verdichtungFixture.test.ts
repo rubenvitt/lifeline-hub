@@ -18,8 +18,7 @@ import type {
 import { summiereStaerke } from '../anzeige/staerke';
 import { staerkeImRaum } from '../bereitstellungsraum/brZahlen';
 import { baueKraeftebild, verdichte, type MeldebildZeile } from '../kraefte/kraeftebild';
-import { istAlarmiert } from '../meldungen/meldungKennzahlen';
-import { istSofort } from '../meldungen/meldungKorrekturKern';
+import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
 import { istOffen } from '../pages/fuehrung/ueberblickDaten';
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { abschnittStaerken } from '../pages/einsatzabschnitte/abschnittStaerke';
@@ -219,11 +218,10 @@ describe('Fixture: Meldungen', () => {
 
   // Sofort und Dringend (LLH-1743): offen und unbestätigt; die Art kommt aus `istSofort`, wie
   // die Stufe im Überblick (`meldungsStufe`). Der Client zählt nicht selbst (Modulzähler), aber
-  // seine Einordnung einer Meldung muss der Zählregel des Servers entsprechen.
-  const offenUnbestaetigt = (m: (typeof faelle)[number]) => m.ist_offen && !m.ist_bestaetigt;
-  const sofortOffen = (m: (typeof faelle)[number]) => istSofort(m) && offenUnbestaetigt(m);
-  const dringendOffen = (m: (typeof faelle)[number]) =>
-    m.prioritaet === 'dringend' && !istSofort(m) && offenUnbestaetigt(m);
+  // seine Einordnung einer Meldung muss der Zählregel des Servers entsprechen: mit denselben
+  // Prädikaten grenzt die Meldungsseite über `?nur=` ein (LLH-2428).
+  const sofortOffen = (m: (typeof faelle)[number]) => isSofortOffen(m as unknown as Meldung);
+  const dringendOffen = (m: (typeof faelle)[number]) => isDringendOffen(m as unknown as Meldung);
 
   it.each(faelle.map((f) => [f.name, f] as const))('%s', (_name, f) => {
     expect(istAlarmiert(f as unknown as Meldung)).toBe(f.bestaetigung_ueberfaellig);

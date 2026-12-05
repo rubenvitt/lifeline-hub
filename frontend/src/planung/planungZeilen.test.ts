@@ -146,6 +146,28 @@ describe('planungZeilen (LLH-1586)', () => {
     expect(tage[0].bis - tage[0].von).toBe(24 * 3_600_000);
   });
 
+  it('lange Planungen (LLH-2425): 40 Tage, 366 Tage ab Mitternacht und 366 Tage ab 08:00', () => {
+    // 01.06. 00:00 bis 11.07. 00:00 Berliner Sommerzeit.
+    expect(
+      planungTage({ von: '2027-05-31 22:00:00', bis: '2027-07-10 22:00:00' }, 'Europe/Berlin'),
+    ).toHaveLength(40);
+    // 01.03.2027 00:00 bis 01.03.2028 00:00 Berliner Winterzeit: 366 Tage (Schaltjahr 2028).
+    const jahr = planungTage(
+      { von: '2027-02-28 23:00:00', bis: '2028-02-29 23:00:00' },
+      'Europe/Berlin',
+    );
+    expect(jahr).toHaveLength(366);
+    expect(jahr[0].schluessel).toBe('tag:2027-03-01');
+    expect(jahr[365].schluessel).toBe('tag:2028-02-29');
+    // Dieselbe Dauer ab 08:00 berührt einen Kalendertag mehr.
+    const versetzt = planungTage(
+      { von: '2027-03-01 07:00:00', bis: '2028-03-01 07:00:00' },
+      'Europe/Berlin',
+    );
+    expect(versetzt).toHaveLength(367);
+    expect(versetzt[366].schluessel).toBe('tag:2028-03-01');
+  });
+
   it('Tage der Planung in der Anzeigezone, auch wenn der Browser in einer anderen Zone läuft', () => {
     // Zeitumstellung in Berlin am 25.10.2026: der Tag hat 25 Stunden. Der Browser steht in New York,
     // dessen Umstellung erst eine Woche später kommt.

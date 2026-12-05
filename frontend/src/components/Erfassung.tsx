@@ -28,6 +28,12 @@ import { VerwerfenDialog } from './VerlassenRueckfrage';
 import { useTastaturVersatz } from './tastaturVersatz';
 import { useViewport } from './useViewport';
 import { useRollen } from './instrument/rollenwerte';
+import {
+  UngewoehnlichFelderProvider,
+  trotzdemText,
+  useUngewoehnlichFelder,
+  type UngewoehnlichPruefungen,
+} from './ungewoehnlich';
 import './Erfassung.css';
 
 export { MASKE_HAELT_FOKUS };
@@ -215,6 +221,14 @@ interface ErfassungsFormularProps<T> {
   /** Beschriftung des Primär-Knopfes. Default `'Erfassen'`. */
   erfassenText?: string;
   /**
+   * Ungewöhnliches mit Rückfrage (LLH-2425, `frontend/AGENTS.md`, „Drei Sorten Grenze“): je Feld
+   * eine Prüfung, die den Grund liefert. Der Grund steht am Feld (`Feld` zeigt ihn selbst); der
+   * erste Druck auf einen Abschluss (Hauptknopf, „Speichern und nächste“, Nebenaktion) sendet
+   * nicht und setzt den Fokus aufs Feld, der Hauptknopf heißt danach „Trotzdem <verb>“. `verb`
+   * ist das kleingeschriebene Verb von `erfassenText` („anlegen“).
+   */
+  ungewoehnlich?: { felder: UngewoehnlichPruefungen<T>; verb: string };
+  /**
    * Der Primär-Knopf bestätigt eine UNUMKEHRBARE Handlung (LFH-363): rot (`danger`). Nur für
    * Rückfragen mit Pflichtangabe (z. B. Streichgrund), nie für ein gewöhnliches Erfassen.
    */
@@ -318,6 +332,7 @@ export function ErfassungsFormular<T extends object>({
   onAbbrechen,
   laeuft = false,
   erfassenText = 'Erfassen',
+  ungewoehnlich,
   unumkehrbar = false,
   gesperrt = false,
   ohneErfassenKnopf = false,
@@ -351,6 +366,15 @@ export function ErfassungsFormular<T extends object>({
   /** Das erste fehlerhafte Feld und ein Zähler, der das Rollen nach dem Commit auslöst. */
   const rollZielRef = useRef<(string | number)[] | null>(null);
   const [rollTick, setRollTick] = useState(0);
+  // Ungewöhnliches (LLH-2425). Beobachtet werden die Werte nur mit Prüfungen: ein Formular ohne
+  // sie rendert nicht bei jedem Tastendruck neu.
+  const hatUngewoehnlich = ungewoehnlich !== undefined;
+  const beobachtet = Form.useWatch((werte: T) => (hatUngewoehnlich ? werte : undefined), form) as
+    Partial<T> | undefined;
+  const ungew = useUngewoehnlichFelder<T>(beobachtet, ungewoehnlich?.felder);
+  const ungewVorAbsenden = ungew.vorAbsenden;
+  const ungewZuruecksetzen = ungew.zuruecksetzen;
+  const ungewErstesFeldVon = ungew.erstesFeldVon;
   const { istSchmal } = useViewport();
   // Unter `md` klebt nur der Abschluss (LLH-1763), im Dialog wie auf der Seite (LLH-1761):
   // Einstellung und Serienknopf stehen am Formularende. „Abbrechen“ wandert nur im Dialog in den
@@ -455,13 +479,26 @@ export function ErfassungsFormular<T extends object>({
         nebenaktionRef.current = undefined;
         return;
       }
-      sendetRef.current = true;
-      setPruefFehler([]);
-      const abbruchGeneration = abbruchGenerationRef.current;
       const serienlauf = serienlaufRef.current;
       serienlaufRef.current = false;
       const aktion = nebenaktionRef.current;
       nebenaktionRef.current = undefined;
+      // Ungewöhnliches fragt einmal nach (LLH-2425): der erste Druck sendet nicht, der Fokus geht
+      // aufs Feld. Die Marken oben sind schon geräumt, damit der nächste Druck auf den Hauptknopf
+      // weder Serie noch Nebenaktion dieses Drucks trägt.
+      if (!ungewVorAbsenden(werte)) {
+        // Aus den Werten dieses Drucks, nicht aus dem letzten Render (der hinkt nach, wenn ein
+        // Feld seinen Wert erst in diesem Zug gemeldet hat).
+        const feld = ungewErstesFeldVon(werte);
+        if (feld !== null) {
+          rollZielRef.current = [feld];
+          setRollTick((n) => n + 1);
+        }
+        return;
+      }
+      sendetRef.current = true;
+      setPruefFehler([]);
+      const abbruchGeneration = abbruchGenerationRef.current;
       // Werte VOR dem Zurücksetzen sichern — danach sind sie weg.
       const behaltene = Object.fromEntries(
         (uebernahme ?? []).map((feld) => [feld, werte[feld]]),
@@ -501,6 +538,8 @@ export function ErfassungsFormular<T extends object>({
         // Gespeichert ist nichts mehr zu verwerfen: eine offene Rückfrage geht mit (LLH-1755).
         rueckfrageOffenRef.current = false;
         setRueckfrageOffen(false);
+        // Die Bestätigung galt diesem Satz; der nächste mit demselben Wert fragt wieder.
+        ungewZuruecksetzen();
         if (!serienlauf) {
           form.resetFields();
           onFertig();
@@ -513,7 +552,18 @@ export function ErfassungsFormular<T extends object>({
         sendetRef.current = false;
       }
     },
-    [behalten, form, onErfassen, onErfasst, onFertig, uebernahme, vorAbsenden],
+    [
+      behalten,
+      form,
+      onErfassen,
+      onErfasst,
+      onFertig,
+      uebernahme,
+      ungewErstesFeldVon,
+      ungewVorAbsenden,
+      ungewZuruecksetzen,
+      vorAbsenden,
+    ],
   );
 
   /**
@@ -531,9 +581,10 @@ export function ErfassungsFormular<T extends object>({
   function aufTaste(e: KeyboardEvent<HTMLDivElement>) {
     // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423): die Tastenwiederholung
     // sendete sonst als „zweiter Druck“, bevor jemand den Hinweis lesen konnte. Im Textfeld
-    // bleibt die Wiederholung der Zeilenumbruch.
+    // bleibt die Wiederholung der Zeilenumbruch. Dasselbe gilt für die Rückfrage je Feld
+    // (`ungewoehnlich`, LLH-2425).
     if (
-      vorAbsenden &&
+      (vorAbsenden || ungewoehnlich) &&
       e.key === 'Enter' &&
       e.repeat &&
       !(e.target instanceof HTMLTextAreaElement)
@@ -569,9 +620,10 @@ export function ErfassungsFormular<T extends object>({
     touchedFieldsRef.current.clear();
     form.resetFields();
     setPruefFehler([]);
+    ungewZuruecksetzen();
     raeumeSpeicherFehler();
     onAbbrechen?.();
-  }, [form, onAbbrechen, raeumeSpeicherFehler]);
+  }, [form, onAbbrechen, raeumeSpeicherFehler, ungewZuruecksetzen]);
 
   /** Weicht ein angefasstes Feld vom Startwert ab? (leer ≙ `null` ≙ nie gesetzt) */
   const hasAenderungen = useCallback(() => {
@@ -702,7 +754,9 @@ export function ErfassungsFormular<T extends object>({
           setPruefFehler(form.getFieldsError().flatMap((f) => f.errors));
         }}
       >
-        {children}
+        <UngewoehnlichFelderProvider gruende={ungew.gruende} hinweisId={ungew.hinweisId}>
+          {children}
+        </UngewoehnlichFelderProvider>
         {speicherung && (
           <SpeicherFehler
             fehler={speicherung.error}
@@ -821,12 +875,17 @@ export function ErfassungsFormular<T extends object>({
                       [
                         zusammenfassung != null ? zusammenfassungId : undefined,
                         pruefFehler.length > 0 ? pruefungId : undefined,
+                        ungew.bereit && ungew.erstesFeld !== null
+                          ? ungew.hinweisId(ungew.erstesFeld)
+                          : undefined,
                       ]
                         .filter(Boolean)
                         .join(' ') || undefined
                     }
                   >
-                    {erfassenText}
+                    {ungewoehnlich
+                      ? trotzdemText(ungew, erfassenText, ungewoehnlich.verb)
+                      : erfassenText}
                   </Button>
                 )}
               </Knopfreihe>

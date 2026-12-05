@@ -361,7 +361,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   die **Alarmzeile „Was brennt“** (`AlarmZeile`, LLH-1743, Spec `lage-alarmzeile`): Einträge,
   Folge und Wortlaut nur aus `lage/wasBrennt.ts`, auf den Übersichten über `lage/useWasBrennt.ts`,
   am Monitor über `lage/alarmAusMonitor.ts`; feste Höhe, „Nichts brennt“ nur bei vollständigen
-  Quellen, Sprungziele aus `lage/alarmZiel.ts`. Sie zeigt Zustände, die Alarmzone Ereignisse; keine
+  Quellen, Sprungziele aus `lage/alarmZiel.ts`: steht hinter einem Eintrag eine Teilmenge einer
+  Liste, grenzt der Sprung über `?nur=` auf sie ein (LLH-2428, ADR-0161; Regel unter „Ansicht und
+  Filter gehören in die Adresse“). Sie zeigt Zustände, die Alarmzone Ereignisse; keine
   Seite baut eine zweite Sammlung. Im Großbild des Lagebilds steht sie in der Größe `grossbild`
   (Maße über `grossMass`, ohne Sprünge), mit den Daten der Seite (LLH-1931); das Großbild der
   Lagebesprechung trägt keine. Nur im Überblick folgt ihr die Reihe **„Einsatz starten“**
@@ -1451,7 +1453,9 @@ anwendbar), „nicht geprüft" ist keins.
   Nebenformen im Kern:
   `datum`/`kalendertag` (Tag ohne Uhrzeit, `10okt26` bzw. `10.10.26`), `uhrzeitOhneDatum`
   (Wanduhrzeit `HH:MM` ohne Tag: Verpflegungsplan, Wechselzeiten), `tagUndUhrzeit` (Anfang eines
-  Zeitraums), `leereUhrzeit` (Lücke in Ziffernbreite); „heute“ einer Nebenzeit (Nachtrag, Übergabe,
+  Zeitraums), `zeitraumVonBis` (Beginn und Ende, etwa einer Vorplanung: im selben Monat Tag und
+  Uhrzeit, über eine Monatsgrenze beide Enden als „Zeitpunkt“, LLH-2425), `leereUhrzeit` (Lücke in
+  Ziffernbreite); „heute“ einer Nebenzeit (Nachtrag, Übergabe,
   Zeitraumende) über das `jetzt` von `zeitKurz`.
 - **Uhr, Dauer und Datenstand** (LLH-1750, Spec `zeitdarstellung`, Entscheidung E5,
   `openspec/changes/archive/2026-11-18-aovwhho1-zeitformate/design.md`): Die **Uhr** im Kopf, im
@@ -1623,18 +1627,27 @@ und `pages/personen/`.
     Offline-Erfassung. Bleibt hart: `pruefe`/`FeldFehler`, harte Zeitgrenze `keineZukunftstage`;
     eine neue braucht einen Eintrag mit Sorte und Grund in `components/ungewoehnlich.guard.test.ts`.
   - **Ungewöhnlich**: möglich, aber vermutlich ein Versehen (ETB-Zeit in der Zukunft,
-    Einsatzleiter „seit“ morgen, Zählen nach dem Ende eines Zeitfensters). **Einmal nachfragen,
+    Einsatzleiter „seit“ morgen, Zählen nach dem Ende eines Zeitfensters, eine Planung über
+    14 Tage). **Einmal nachfragen,
     nie verbieten**, mit `components/ungewoehnlich.tsx`: der Grund steht sofort am Ort in Achtung
     (nie Rot) und nennt den Wert („liegt 25 min in der Zukunft“, `zukunftGrund`); der erste Druck
     auf den Hauptknopf (oder Enter) sendet nicht, setzt den Fokus aufs Feld und schaltet den Knopf
     auf „Trotzdem <Verb>“ (`useUngewoehnlich`, `trotzdemText`; an `InlineAngabe` die Prop
     `ungewoehnlich`, am `ErfassungsFormular` die Prop `vorAbsenden`, die den Lauf zurückhält,
-    LLH-2423); der zweite sendet, eine gehaltene Enter-Taste zählt dort nicht als zweiter. Die Bestätigung gilt nur für **diesen** Wert. Gibt es
+    LLH-2423); der zweite sendet, eine gehaltene Enter-Taste zählt dort nicht als zweiter. Die
+    Bestätigung gilt nur für **diesen** Wert. In den Formularhüllen ist es eine Angabe je Feld,
+    nichts von Hand (LLH-2425): `ungewoehnlich` an `ErfassungsFormular`/`ErfassungsModal`
+    (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)
+    und an einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht);
+    den Grund zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit
+    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Gibt es
     einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
     (`src/AGENTS.md`, Statuscode-Konvention). Die Anforderung „Keine Ereigniszeit in der Zukunft“
-    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt. Ein Zeitfeld für
+    der eingefrorenen Spec `etb-schnellerfassung-tastatur` ist damit überholt, ebenso „Zeitraum
+    (höchstens 14 Tage)“ der Spec `vorplanung`: gesperrt ist eine Planung erst über 366 Tagen
+    (`PLANUNG_ZEITRAUM_MAX_TAGE`, Grund am Server in `src/planung/mod.rs`). Ein Zeitfeld für
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
@@ -2124,6 +2137,14 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   gemeinsame Kodierung (LLH-1086, `listenZustandParams`/`parseListenZustand`): `sort=<spalte>:auf|ab`
   (`aus` = bewusst unsortiert, die Vorgabe steht nicht da), `f.<spalte>=a,b`, `q=`; geschrieben
   mit `replace`, fremde Parameter bleiben, Unbekanntes prüft `bereinigeListenZustand` weg.
+  **`nur` grenzt auf die Betroffenen eines Hinweises ein** (LLH-2428, ADR-0161): die Alarmzeile
+  hängt `?nur=<wert>` an (Werte je Seite in `…_NUR_ERLAUBT`, `routing/deeplinks.ts`), die Zielseite
+  liest es mit `useAdressWahl`, filtert ihren geladenen offenen Bestand mit der Regel des Zählers
+  (dieselbe Funktion oder dasselbe Feld, nie eine zweite Fassung) und zeigt `Filterhinweis` ohne
+  Zahlen. Es wirkt nur in der Vorgabe-Ansicht; ein Wechsel von Ansicht oder Reiter und ein
+  Einzel-Deeplink löschen es, „Filter zurücksetzen“ löscht alle Merkmale des Bands. Den einzigen
+  Treffer findet man bei der Ankunft ohne Suchen (hervorgehoben und gerollt, oder im Detail
+  gewählt; je Seitenform: ADR-0161). `nur` ist ein Filter, kein Ziel: nicht in `ZIEL_PARAMETER`.
 - **Ortspfad zur Liste über `ListenRueckweg`** (LLH-1997): Ein Ortspfad-Glied, das auf eine Liste
   oder eine übergeordnete Seite führt, ist `ListenRueckweg` (`components/ListenRueckweg.tsx`), nie
   ein nackter `Link`, im Einsatz wie in der Verwaltung. Kam man per PUSH von genau diesem Pfad

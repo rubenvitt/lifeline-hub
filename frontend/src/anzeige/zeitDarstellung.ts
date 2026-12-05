@@ -184,6 +184,19 @@ export function tagUndUhrzeit(wert: Zeitwert, konv: AnzeigeKonventionen): string
 }
 
 /**
+ * Ein Zeitraum mit Beginn und Ende (LLH-2425), etwa einer Vorplanung: im selben Monat Tag und
+ * Uhrzeit (`010800–140800`), über eine Monatsgrenze beide Enden in der Rolle „Zeitpunkt“
+ * (`010800jun27–010800jul27`). Ohne Monat läse sich eine Planung vom 01.06. bis zum 01.07. wie
+ * eine von null Minuten. Der Monat gilt in der Anzeigezone; ein unlesbares Ende bleibt leer.
+ */
+export function zeitraumVonBis(von: Zeitwert, bis: Zeitwert, konv: AnzeigeKonventionen): string {
+  const [a, b] = [wanduhr(von, konv), wanduhr(bis, konv)];
+  const gleicherMonat = a && b && a.year() === b.year() && a.month() === b.month();
+  const form = gleicherMonat || !a || !b ? tagUndUhrzeit : zeitpunkt;
+  return `${form(von, konv)}–${form(bis, konv)}`;
+}
+
+/**
  * Die Uhr im Kopf, im Lagemonitor und im Großbild (LLH-1750, Spec `zeitdarstellung`, „Uhr im Kopf
  * in der Darstellung“, Entscheidung E5): die GERÄTEZEIT in der Rolle „Uhrzeit“ der wirksamen
  * Darstellung, `1731` bzw. `17:31`. Die Zone bleibt die des Geräts: eine Uhr, die je Route die Zone

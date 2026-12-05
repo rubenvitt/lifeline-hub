@@ -2,7 +2,7 @@
 titel: Einsatzabschnitte und Führungsorganisation
 gruppen: [fuehrung]
 reihenfolge: 130
-quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx]
+quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/pages/einsatzabschnitte/nurKritische.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx]
 ---
 
 ## Überblick
@@ -159,6 +159,13 @@ Lageberichte freigegeben ist. Den Stab zeigt das Organigramm allen, die den Eins
 Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
 lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
+
+### Kritische Abschnitte in der Zeile „Was brennt“
+
+Ein kritischer Abschnitt steht in der Zeile „Was brennt“. Bei genau einem führt der Eintrag auf
+diesen Abschnitt, bei mehreren auf die Gliederung mit nur den kritischen Abschnitten und ihren
+Über-Abschnitten: darüber steht „Gefiltert“ mit „kritisch“, gewählt ist der erste kritische.
+„Filter zurücksetzen“ und der Wechsel auf „Organigramm“ zeigen wieder alle.
 
 ### Was ins Einsatztagebuch geht
 

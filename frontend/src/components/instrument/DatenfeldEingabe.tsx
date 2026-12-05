@@ -8,6 +8,7 @@ import GeaendertPunkt from './GeaendertPunkt';
 import { useRollen } from './rollenwerte';
 import { datenfeldStil } from './datenrasterStil';
 import { SperrStelle, useSperrStelle } from './eingabeSperre';
+import { UngewoehnlichHinweis, useUngewoehnlichFeld } from '../ungewoehnlich';
 
 /**
  * DatenfeldEingabe — ein `Datenfeld` im Bearbeiten-Modus einer Detailseite (LLH-1101): dieselbe
@@ -66,6 +67,9 @@ export default function DatenfeldEingabe({
   const grenze = breite === undefined ? undefined : FELDBREITE[breite];
   // Eingabesperre wie in `Feld` (LLH-1768).
   const sperre = useSperrStelle(name);
+  // Ungewöhnliches (LLH-2425): den Grund reicht das `BearbeitbaresPaneel`, er steht wie in `Feld`
+  // unter der Eingabe, hinter der Hilfe.
+  const ungew = useUngewoehnlichFeld(name);
   return (
     <div data-lfh="datenfeld" style={datenfeldStil(rollen, token, breit)}>
       <Feldetikett als="dt">
@@ -79,7 +83,16 @@ export default function DatenfeldEingabe({
           <Form.Item
             name={name}
             rules={[...(rules ?? []), sperre.regel]}
-            extra={hilfe}
+            extra={
+              ungew ? (
+                <>
+                  {hilfe}
+                  <UngewoehnlichHinweis id={ungew.id}>{ungew.grund}</UngewoehnlichHinweis>
+                </>
+              ) : (
+                hilfe
+              )
+            }
             className={FELD_KLASSE}
             style={
               {

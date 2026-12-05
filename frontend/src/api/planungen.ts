@@ -38,7 +38,7 @@ export function loadPlanung(id: number): Promise<Planung> {
   return apiGet<Planung>(basis(id));
 }
 
-/** Bezeichnung doppelt (ohne Groß und Klein) ist 409, Zeitraum über 14 Tage 400. */
+/** Bezeichnung doppelt (ohne Groß und Klein) ist 409, Zeitraum über 366 Tage 400. */
 export function createPlanung(body: PlanungBody): Promise<Planung> {
   return apiSend<Planung>('/api/plans', 'POST', body);
 }

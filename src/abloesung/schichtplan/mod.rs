@@ -70,8 +70,10 @@ pub const RASTER_MINUTEN: i64 = 5;
 /// Kürzester Block in Minuten (wie die Suite).
 pub const BLOCK_MIN_MINUTEN: i64 = 10;
 
-/// Längster Block in Minuten: ein Tag.
-pub const BLOCK_MAX_MINUTEN: i64 = 1_440;
+/// Übliche Höchstdauer eines Blocks in Minuten: ein Tag. Keine Sperre (LLH-2424): der Server nimmt
+/// längere Blöcke an, die Oberfläche fragt darüber einmal nach, und das Einlesen nennt sie als
+/// Hinweis. Spiegel im Client: `SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN`.
+pub const BLOCK_UEBLICH_MAX_MINUTEN: i64 = 1_440;
 
 /// Ab Blockbeginn plus so vielen Minuten meldet der Plan „weicht vom Ist ab“.
 pub const ABWEICHUNG_NACH_MINUTEN: i64 = 10;

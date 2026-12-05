@@ -4,6 +4,7 @@ import type { NamePath } from 'antd/es/form/interface';
 import { FELDBREITE, type Feldbreite } from '../../theme/tokens';
 import GeaendertPunkt from './GeaendertPunkt';
 import { SperrStelle, useSperrStelle } from './eingabeSperre';
+import { UngewoehnlichHinweis, useUngewoehnlichFeld } from '../ungewoehnlich';
 
 /**
  * Feld — ein Formularfeld mit benannter Obergrenze (Spec `feldbreiten`, LLH-1810). Hülle um antds
@@ -69,15 +70,29 @@ export default function Feld<Values = unknown>({
   label,
   messageVariables,
   rules,
+  extra,
   ...props
 }: FeldProps<Values>) {
   const name = props.name as NamePath | undefined;
   // Eingabesperre (LLH-1768): ein Steuerelement, das unlesbaren Text stehen lässt, sperrt das
   // Senden über diese Regel. Die Stelle steht AUSSEN, damit `Form.Item` sein Kind klonen kann.
   const sperre = useSperrStelle(name);
+  // Ungewöhnliches (LLH-2425): den Grund reicht die Hülle (`ErfassungsFormular`), er steht unter
+  // dem Feld hinter einem eigenen Hinweis des Aufrufers.
+  const ungew = useUngewoehnlichFeld(name);
   const item = (
     <Form.Item<Values>
       {...props}
+      extra={
+        ungew ? (
+          <>
+            {extra}
+            <UngewoehnlichHinweis id={ungew.id}>{ungew.grund}</UngewoehnlichHinweis>
+          </>
+        ) : (
+          extra
+        )
+      }
       rules={name === undefined ? rules : [...(rules ?? []), sperre.regel]}
       // Das Etikett ist unten ein Fragment; antd setzte `${label}` in Prüfmeldungen sonst aus dem
       // Feldnamen. Ein Text-Etikett geht deshalb ausdrücklich mit (LLH-1829, Review).

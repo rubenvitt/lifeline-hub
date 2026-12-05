@@ -3,9 +3,10 @@ import { theme } from 'antd';
 import { useMemo, type ReactNode } from 'react';
 import dayjs from 'dayjs';
 import { useAnzeigeKonventionen } from '../../../anzeige/AnzeigeKonventionenContext';
-import { datum, inZone, uhrzeit, zeitpunkt } from '../../../anzeige/zeitDarstellung';
+import { datum, inZone, zeitpunkt } from '../../../anzeige/zeitDarstellung';
 import Druckkopf, { type DruckEinsatz } from '../../../components/druck/Druckkopf';
 import DruckTabelle, { type DruckSpalte } from '../../../druck/DruckTabelle';
+import { blockZeitraum } from '../blockZeit';
 
 import {
   aushaenge,
@@ -65,8 +66,7 @@ export default function SchichtplanBlaetter({
   );
   const stand = zeitpunkt(geladenAt, konventionen);
   const tag = (s: AusgabeSchicht) => datum(dayjs(s.vonMs), konventionen);
-  const zeit = (s: AusgabeSchicht) =>
-    `${uhrzeit(dayjs(s.vonMs), konventionen)}–${uhrzeit(dayjs(s.bisMs), konventionen)}`;
+  const zeit = (s: AusgabeSchicht) => blockZeitraum(s.vonMs, s.bisMs, konventionen);
   const zeilenweise = (eintraege: readonly ReactNode[]) =>
     eintraege.map((e, i) => <div key={i}>{e}</div>);
   const qualis = (p: AusgabePerson) =>

@@ -271,6 +271,10 @@ fn backend() -> BTreeMap<&'static str, usize> {
         ("ABLOESUNG_BESATZUNG_MAX", abloesung::BESATZUNG_MAX),
         ("SCHICHTPLAN_PERSONEN_MAX", schichtplan::PLAN_PERSONEN_MAX),
         ("SCHICHTPLAN_ERZEUGEN_MAX", schichtplan::ERZEUGEN_MAX),
+        (
+            "SCHICHTPLAN_BLOCK_UEBLICH_MAX_MINUTEN",
+            usize::try_from(schichtplan::BLOCK_UEBLICH_MAX_MINUTEN).unwrap(),
+        ),
         ("SCHICHTPLAN_NOTIZ_MAX", schichtplan::NOTIZ_MAX),
         (
             "SCHICHTPLAN_DATEI_MAX_BYTES",

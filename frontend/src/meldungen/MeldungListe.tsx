@@ -12,6 +12,8 @@ interface BearbeiterOption {
 
 interface MeldungListeProps {
   meldungen: Meldung[];
+  /** Text der leeren Liste; eine eingegrenzte Liste nennt die leere Menge (LLH-2428). */
+  leerTitel?: string;
   /** Steuert die Abschluss-Spalte (Erledigt-Zeitpunkt) der Karte. */
   ansicht?: 'offen' | 'abgeschlossen';
   /** Einsatz-id für den Backlink auf den ausgelösten Auftrag (`/einsaetze/:id/auftraege`). */
@@ -77,8 +79,9 @@ export default function MeldungListe({
   personenGesperrt,
   kartenFehler,
   uebernahme,
+  leerTitel = 'Keine Meldungen',
 }: MeldungListeProps) {
-  if (meldungen.length === 0) return <SeitenLeer titel="Keine Meldungen" />;
+  if (meldungen.length === 0) return <SeitenLeer titel={leerTitel} />;
   return (
     <>
       {meldungen.map((m) => (

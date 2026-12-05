@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -69,6 +69,11 @@ export interface PlanEditorHuelle {
   personenA: unknown[];
   /** Rendert die Hülle; `personalGesperrt` nur, wo die Hülle Freigaben kennt. */
   zeige: (o?: { personalGesperrt?: boolean }) => void;
+  /**
+   * Zeigt in der gerenderten Hülle einen anderen Plan (anderer Einsatz), ohne sie auszuhängen.
+   * Fehlt, wo die Hülle beim Wechsel ohnehin neu einhängt (Vorplanung: die Seite lädt neu).
+   */
+  wechslePlan?: () => void;
   /**
    * Wie die Kopie eines gezogenen Blocks seine Personen mitnimmt. Einsatz: mit Freigabe Personal
    * ja, ohne nein; Vorplanung: immer.
@@ -208,6 +213,202 @@ export function planEditorFaelle(h: PlanEditorHuelle): void {
       zieheBlock(block, pxJeStunde(block, a));
       expect(await screen.findByText(h.fehlerTitel)).toBeInTheDocument();
       expect(screen.getByText('Der Block wurde inzwischen geändert')).toBeInTheDocument();
+    });
+  });
+
+  describe('Zug über 24 h (LLH-2424)', () => {
+    const band = () => document.querySelector<HTMLElement>('[data-lfh="ungewoehnlich-rueckfrage"]');
+    /** x im Raster zu einem Zeitpunkt, aus Lage und Breite von Block A. */
+    const xVon = (block: HTMLElement, ms: number) =>
+      parseFloat(block.style.left) + ((ms - a.von) / STUNDE) * pxJeStunde(block, a);
+    /** Zieht die Endkante von Block A auf den Zeitpunkt `bis`. */
+    const zieheEndeAuf = (block: HTMLElement, bis: number) => {
+      const start = RECHTECK_A.left + RECHTECK_A.width - 2;
+      const ziel = xVon(block, bis);
+      fireEvent.pointerDown(block, { ...zeiger, clientX: start, clientY: 15 });
+      fireEvent.pointerMove(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      fireEvent.pointerUp(document, { ...zeiger, clientX: ziel, clientY: 15 });
+    };
+    const aufDreissigStunden = async () => {
+      h.zeige();
+      const block = await blockA();
+      rechtecke = stelleRechtecke(h.bloecke);
+      zieheEndeAuf(block, a.von + 30 * STUNDE);
+      await waitFor(() => expect(band()).not.toBeNull());
+      return block;
+    };
+
+    it('eine Kante auf 30 h gezogen sendet nicht, sondern fragt über dem Raster', async () => {
+      await aufDreissigStunden();
+      expect(band()).toHaveTextContent(/Block „RTW 1“ .*dauert 30 h/);
+      expect(h.api.update).not.toHaveBeenCalled();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Trotzdem ändern' }));
+      await waitFor(() => expect(h.api.update).toHaveBeenCalledTimes(1));
+      expect(h.api.update).toHaveBeenCalledWith(h.planId, a.id, {
+        version: a.version,
+        bis: wire(a.von + 30 * STUNDE),
+      });
+      expect(band()).toBeNull();
+    });
+
+    it('„Verwerfen“ sendet nichts und räumt die Rückfrage', async () => {
+      await aufDreissigStunden();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Verwerfen' }));
+      expect(band()).toBeNull();
+      expect(h.api.update).not.toHaveBeenCalled();
+    });
+
+    it('ein weiterer Zug unter 24 h räumt die Rückfrage und sendet', async () => {
+      const block = await aufDreissigStunden();
+      zieheBlock(block, pxJeStunde(block, a));
+      await waitFor(() => expect(h.api.update).toHaveBeenCalledTimes(1));
+      expect(h.api.update).toHaveBeenCalledWith(h.planId, a.id, {
+        version: a.version,
+        von: wire(a.von + STUNDE),
+        bis: wire(a.bis + STUNDE),
+      });
+      expect(band()).toBeNull();
+    });
+
+    it('ein geöffneter Dialog räumt die Rückfrage', async () => {
+      await aufDreissigStunden();
+      fireEvent.click(await blockB());
+      await screen.findByRole('dialog', { name: 'Block RTW 2' });
+      expect(band()).toBeNull();
+    });
+
+    it('verschwindet der Block aus dem Plan, verschwindet die Rückfrage', async () => {
+      await aufDreissigStunden();
+      const menue = await oeffneKontextmenue(await blockA());
+      await userEvent.click(within(menue).getByRole('menuitem', { name: 'Block löschen …' }));
+      const rueckfrage = await screen.findByRole('dialog', { name: 'Block löschen?' });
+      h.api.load.mockResolvedValue(h.stand({ ohne: [a.id] }));
+      await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Block löschen' }));
+      await waitFor(() => expect(band()).toBeNull());
+      expect(h.api.update).not.toHaveBeenCalled();
+    });
+
+    /** Der Stand des Servers mit einem geänderten Block A (gleich in welcher Hülle er liegt). */
+    const standMitA = (aendern: (blockA: Record<string, unknown>) => void): unknown => {
+      const stand = JSON.parse(JSON.stringify(h.stand())) as unknown;
+      const suche = (knoten: unknown): void => {
+        if (Array.isArray(knoten)) return knoten.forEach(suche);
+        if (knoten == null || typeof knoten !== 'object') return;
+        const o = knoten as Record<string, unknown>;
+        if (o.id === a.id && o.version === a.version && typeof o.von === 'string') aendern(o);
+        else Object.values(o).forEach(suche);
+      };
+      suche(stand);
+      return stand;
+    };
+    const lang = { ...a, bis: a.von + 30 * STUNDE };
+    const mitLangemA = () => standMitA((o) => (o.bis = wire(lang.bis)));
+    /** „Als nächsten Block kopieren“ an Block B: bringt `stand` in den Editor, ohne A anzufassen. */
+    const kopiereB = async (stand: unknown) => {
+      h.api.create.mockResolvedValue(stand);
+      h.api.load.mockResolvedValue(stand);
+      const menue = await oeffneKontextmenue(await blockB());
+      await userEvent.click(
+        within(menue).getByRole('menuitem', { name: 'Als nächsten Block kopieren' }),
+      );
+      await waitFor(() => expect(h.api.create).toHaveBeenCalledTimes(1));
+    };
+
+    it('ein Block über 24 h nennt im Raster das Ende mit Tag', async () => {
+      h.api.load.mockResolvedValue(mitLangemA());
+      h.zeige();
+      const block = await blockA();
+      // „0600–051200“ bzw. „06:00–05.12. 12:00“, nie nur zwei Uhrzeiten.
+      expect(block.title).toMatch(/^[\d:]+–(\d{6}|\d{2}\.\d{2}\. \d{2}:\d{2}) · /);
+    });
+
+    it('ein schon langer Block wird verschoben, ohne dass die App fragt', async () => {
+      h.api.load.mockResolvedValue(mitLangemA());
+      h.zeige();
+      const block = await blockA();
+      rechtecke = stelleRechtecke(h.bloecke);
+      // Die Breite von A endet an der Zeitspanne; den Maßstab gibt der kurze Block B.
+      zieheBlock(block, pxJeStunde(await blockB(), b));
+      await waitFor(() => expect(h.api.update).toHaveBeenCalledTimes(1));
+      expect(h.api.update).toHaveBeenCalledWith(h.planId, a.id, {
+        version: a.version,
+        von: wire(lang.von + STUNDE),
+        bis: wire(lang.bis + STUNDE),
+      });
+      expect(band()).toBeNull();
+    });
+
+    it('ändert jemand anderes den Block, verschwindet die Rückfrage', async () => {
+      await aufDreissigStunden();
+      await kopiereB(standMitA((o) => (o.version = a.version + 1)));
+      await waitFor(() => expect(band()).toBeNull());
+      expect(h.api.update).not.toHaveBeenCalled();
+    });
+
+    it('eine verschwundene Rückfrage kommt nicht zurück, wenn ein Block dieselbe Kennung trägt', async () => {
+      await aufDreissigStunden();
+      const menue = await oeffneKontextmenue(await blockA());
+      await userEvent.click(within(menue).getByRole('menuitem', { name: 'Block löschen …' }));
+      const rueckfrage = await screen.findByRole('dialog', { name: 'Block löschen?' });
+      h.api.load.mockResolvedValue(h.stand({ ohne: [a.id] }));
+      await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Block löschen' }));
+      await waitFor(() => expect(band()).toBeNull());
+      // Der Server vergibt die Kennung neu: der Stand trägt wieder einen Block mit ihr.
+      await kopiereB(h.stand());
+      await blockA();
+      expect(band()).toBeNull();
+    });
+
+    it.skipIf(h.wechslePlan == null)(
+      'ein anderer Plan räumt die Rückfrage für einen neuen Block',
+      async () => {
+        h.zeige();
+        const block = await blockA();
+        rechtecke = stelleRechtecke(h.bloecke);
+        const spur = block.closest<HTMLElement>('[data-lfh="schichtplan-spur"]')!;
+        const start = xVon(block, b.bis + STUNDE);
+        const ziel = xVon(block, b.bis + 31 * STUNDE);
+        fireEvent.pointerDown(spur, { ...zeiger, clientX: start, clientY: 15 });
+        fireEvent.pointerMove(document, { ...zeiger, clientX: ziel, clientY: 15 });
+        fireEvent.pointerUp(document, { ...zeiger, clientX: ziel, clientY: 15 });
+        await waitFor(() => expect(band()).not.toBeNull());
+        act(() => h.wechslePlan!());
+        await blockA();
+        expect(band()).toBeNull();
+        expect(h.api.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('lehnt der Server nach „Trotzdem ändern“ ab, steht der Fehler über dem Raster', async () => {
+      h.api.update.mockRejectedValue(new ApiError(409, 'Der Block wurde inzwischen geändert'));
+      await aufDreissigStunden();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Trotzdem ändern' }));
+      expect(await screen.findByText(h.fehlerTitel)).toBeInTheDocument();
+      expect(screen.getByText('Der Block wurde inzwischen geändert')).toBeInTheDocument();
+      expect(band()).toBeNull();
+    });
+
+    it('ein neu aufgezogener Block über 24 h fragt mit „Trotzdem anlegen“', async () => {
+      h.zeige();
+      const block = await blockA();
+      rechtecke = stelleRechtecke(h.bloecke);
+      const spur = block.closest<HTMLElement>('[data-lfh="schichtplan-spur"]')!;
+      const von = b.bis + STUNDE;
+      const start = xVon(block, von);
+      const ziel = xVon(block, von + 30 * STUNDE);
+      fireEvent.pointerDown(spur, { ...zeiger, clientX: start, clientY: 15 });
+      fireEvent.pointerMove(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      fireEvent.pointerUp(document, { ...zeiger, clientX: ziel, clientY: 15 });
+      await waitFor(() => expect(band()).not.toBeNull());
+      expect(band()).toHaveTextContent(/Block „RTW 1“ .*dauert 30 h/);
+      expect(h.api.create).not.toHaveBeenCalled();
+      await userEvent.click(within(band()!).getByRole('button', { name: 'Trotzdem anlegen' }));
+      await waitFor(() => expect(h.api.create).toHaveBeenCalledTimes(1));
+      expect(h.api.create).toHaveBeenCalledWith(h.planId, {
+        ...h.postenRtw1,
+        von: wire(von),
+        bis: wire(von + 30 * STUNDE),
+      });
     });
   });
 

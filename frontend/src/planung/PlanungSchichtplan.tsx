@@ -166,5 +166,6 @@ export default function PlanungSchichtplan({
     // Die Vorplanung kennt keinen Wechsel aus dem Plan.
   };
 
-  return <SchichtplanEditor adapter={adapter} />;
+  // Je Planung ein eigener Editor, wie im Einsatz (`SchichtplanAnsicht.tsx`).
+  return <SchichtplanEditor key={planungId} adapter={adapter} />;
 }

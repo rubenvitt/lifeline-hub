@@ -343,9 +343,27 @@ export { parseBerichtAuswahl };
  * ihre Ansicht (offen oder abgeschlossen), rollt die Karte ins Bild und hebt sie hervor (Spec
  * `deeplink-hervorhebung`); der Parameter wird nach dem Lesen geräumt.
  */
-export function erinnerungenPfad(einsatzId: number, opts: { erinnerung?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'erinnerungen'), { erinnerung: opts.erinnerung });
+export function erinnerungenPfad(
+  einsatzId: number,
+  opts: { erinnerung?: number; nur?: ErinnerungenNur } = {},
+): string {
+  return mitQuery(einsatzModulPfad(einsatzId, 'erinnerungen'), {
+    erinnerung: opts.erinnerung,
+    nur: opts.nur,
+  });
 }
+
+/**
+ * `?nur=` grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2428, ADR-0161; Regel
+ * `frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“): die Alarmzeile hängt den
+ * Wert an, die Zielseite wendet die Regel des Zählers auf ihren offenen Bestand an. Ein Filter,
+ * kein Deeplink-Ziel: er steht nicht in `ZIEL_PARAMETER`. Je Seite ein exhaustiver Record aus
+ * demselben Grund wie {@link ETB_TYP_ERLAUBT}.
+ *
+ * Erinnerungen: `faellig` = offen, fällig und nicht am offenen Bezug getragen (`amBezugGetragen`).
+ */
+export type ErinnerungenNur = 'faellig';
+export const ERINNERUNGEN_NUR_ERLAUBT: Record<ErinnerungenNur, true> = { faellig: true };
 
 // ── Listen mit Query-Selektion / Schnellerfassung ────────────────────────────
 
@@ -1172,6 +1190,7 @@ export function einsatzabschnittePfad(
     neu?: boolean;
     ansicht?: AbschnitteAnsicht;
     feld?: AbschnittFeld;
+    nur?: AbschnitteNur;
     /**
      * Auftrag zu `abschnitt` (LLH-2431): das Feld „Abschnittsleiter“ steht nach dem Sprung offen.
      * Ausweg des Hinweises „ohne Leiter“; die Seite räumt ihn mit dem Ziel.
@@ -1185,8 +1204,13 @@ export function einsatzabschnittePfad(
     neu: opts.neu ? 1 : undefined,
     ansicht: opts.ansicht,
     feld: opts.feld,
+    nur: opts.nur,
   });
 }
+
+/** `?nur=kritisch`: die Gliederung zeigt nur Abschnitte im Lagezustand „kritisch“ (LLH-2428). */
+export type AbschnitteNur = 'kritisch';
+export const ABSCHNITTE_NUR_ERLAUBT: Record<AbschnitteNur, true> = { kritisch: true };
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
 export const ABSCHNITTE_ANSICHT_ERLAUBT: Record<AbschnitteAnsicht, true> = {
@@ -1226,13 +1250,26 @@ export const RICHTUNG_ERLAUBT: Record<RichtungFilter, true> = {
 /** `neu` öffnet das Meldungsformular (Schnellaktion „Meldung erfassen“, Leser `MeldungenPage`). */
 export function meldungenPfad(
   einsatzId: number,
-  opts: { meldung?: number; neu?: boolean } = {},
+  opts: { meldung?: number; neu?: boolean; nur?: MeldungenNur } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'meldungen'), {
     meldung: opts.meldung,
     neu: opts.neu ? 1 : undefined,
+    nur: opts.nur,
   });
 }
+
+/**
+ * `?nur=` der Meldungen (LLH-2428): `sofort` und `dringend` = offen und unbestätigt
+ * (`isSofortOffen`, `isDringendOffen`), `bestaetigung` = Bestätigung überfällig
+ * (`istAlarmiert`), über offene und erledigte Meldungen.
+ */
+export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung';
+export const MELDUNGEN_NUR_ERLAUBT: Record<MeldungenNur, true> = {
+  sofort: true,
+  dringend: true,
+  bestaetigung: true,
+};
 
 /**
  * Chat; `?kanal=` wählt den Kanal (Sprung einer Erwähnung, LLH-1220). Gebaut wie der Pfad in
@@ -1278,6 +1315,7 @@ export function nachforderungenPfad(
     bezugStelle?: number;
     bezugPerson?: number;
     stelle?: number;
+    nur?: NachforderungenNur;
   } = {},
 ): string {
   const v = opts.vorbelegung;
@@ -1291,8 +1329,15 @@ export function nachforderungenPfad(
     betreuungsstelle: opts.bezugStelle,
     person: opts.bezugPerson,
     stelle: opts.stelle,
+    nur: opts.nur,
   });
 }
+
+/** `?nur=ueberfaellig`: Nachforderungen über ihrer Frist (`istUeberfaellig`, LLH-2428). */
+export type NachforderungenNur = 'ueberfaellig';
+export const NACHFORDERUNGEN_NUR_ERLAUBT: Record<NachforderungenNur, true> = {
+  ueberfaellig: true,
+};
 
 /** Der Query-Schlüssel des Stellenbezugs einer neuen Nachforderung (LLH-1082) — die Seite räumt ihn. */
 export const NACHFORDERUNG_BEZUG_PARAM = 'betreuungsstelle';
@@ -1376,7 +1421,13 @@ export type AuftraegeReiter = 'auftraege' | 'befehle';
 export function auftraegePfad(
   einsatzId: number,
   /** `neu` öffnet „Auftrag erteilen“ (Schnellaktion, Leser `AuftraegePage`). */
-  opts: { auftrag?: number; befehl?: number; reiter?: AuftraegeReiter; neu?: boolean } = {},
+  opts: {
+    auftrag?: number;
+    befehl?: number;
+    reiter?: AuftraegeReiter;
+    neu?: boolean;
+    nur?: AuftraegeNur;
+  } = {},
 ): string {
   // `?befehl=` wählt einen Befehl in der Liste (oxgob5gk D6) und meint immer den Reiter Befehle.
   const befehl = opts.auftrag === undefined ? opts.befehl : undefined;
@@ -1390,8 +1441,14 @@ export function auftraegePfad(
         ? 'befehle'
         : undefined,
     neu: opts.neu ? 1 : undefined,
+    // Die Eingrenzung gilt der Auftragsliste; im Reiter Befehle gibt es sie nicht.
+    nur: opts.reiter === 'befehle' || befehl !== undefined ? undefined : opts.nur,
   });
 }
+
+/** `?nur=ueberfaellig`: offene Aufträge mit abgelaufener Frist (`ist_ueberfaellig`, LLH-2428). */
+export type AuftraegeNur = 'ueberfaellig';
+export const AUFTRAEGE_NUR_ERLAUBT: Record<AuftraegeNur, true> = { ueberfaellig: true };
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
 const AUFTRAEGE_REITER_ERLAUBT: Record<AuftraegeReiter, true> = {

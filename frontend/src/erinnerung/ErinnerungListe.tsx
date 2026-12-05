@@ -14,6 +14,8 @@ interface ErinnerungListeProps {
   zeilenFehler?: (id: number) => ZeilenGrund | null;
   /** Per `?erinnerung=` angesprungene Erinnerung (LLH-1429): ihre Karte wird hervorgehoben. */
   hervorgehobenId?: number | null;
+  /** Text der leeren Liste; eine eingegrenzte Liste nennt die leere Menge (LLH-2428). */
+  leerTitel?: string;
 }
 
 /** Kartenboard der Erinnerungen; Darstellung und Logik liegen in der Karte. */
@@ -25,8 +27,9 @@ export default function ErinnerungListe({
   onQuittieren,
   zeilenFehler,
   hervorgehobenId,
+  leerTitel = 'Keine Erinnerungen',
 }: ErinnerungListeProps) {
-  if (erinnerungen.length === 0) return <SeitenLeer titel="Keine Erinnerungen" />;
+  if (erinnerungen.length === 0) return <SeitenLeer titel={leerTitel} />;
   return (
     <>
       {erinnerungen.map((e) => (

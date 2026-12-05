@@ -59,4 +59,20 @@ describe('SpeicherKnopf (LLH-1829)', () => {
     expect(knopf()).toBeDisabled();
     expect(screen.queryByText('Keine Änderungen')).toBeNull();
   });
+  it('`text` ersetzt die Beschriftung, `beschriebenVon` steht neben dem Stand (LLH-2425)', async () => {
+    renderMitProviders(
+      <Form initialValues={{ name: 'A' }}>
+        <AenderungsstandProvider ausgangswerte={{ name: 'A' }}>
+          <Form.Item name="name" label="Name">
+            <Input />
+          </Form.Item>
+          <SpeicherKnopf text="Trotzdem speichern" beschriebenVon="hinweis-1" />
+        </AenderungsstandProvider>
+      </Form>,
+    );
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'B' } });
+    const stand = await screen.findByText('1 Änderung');
+    const k = screen.getByRole('button', { name: 'Trotzdem speichern' });
+    expect(k).toHaveAttribute('aria-describedby', `${stand.id} hinweis-1`);
+  });
 });

@@ -51,6 +51,8 @@ const weiseBearbeiterZu = vi.fn();
 const markiereLagerelevant = vi.fn();
 const bestaetigeMeldung = vi.fn();
 const erteileAuftragAusMeldung = vi.fn();
+/** Spion auf den Abruf der erledigten Meldungen mit überfälliger Bestätigung (LLH-2428). */
+const erledigteUeberfaellig = vi.fn();
 // Die Seite liest offen, abgeschlossen, Kennzahlen und Einzelabruf getrennt (LFH-940). Die
 // Bestandstests geben weiter EINE Liste vor (`listeMeldungen`); die Attrappe schneidet daraus, was
 // der Server je Abruf liefern würde. Eigene Aussagen zum Blättern: `MeldungenPage.blaettern.test`.
@@ -72,6 +74,16 @@ vi.mock('../api/meldungen', async () => {
         .sort((a, b) =>
           (b.erledigt_at ?? b.ereigniszeit).localeCompare(a.erledigt_at ?? a.ereigniszeit),
         ),
+    listeErledigteBestaetigungUeberfaellig: async (id: number, richtung?: string) => {
+      erledigteUeberfaellig(id, richtung);
+      return (await liste(id, richtung)).filter(
+        (m) =>
+          m.status === 'erledigt' &&
+          m.bestaetigung_pflicht &&
+          !m.ist_bestaetigt &&
+          (m.ist_ueberfaellig || m.eskaliert),
+      );
+    },
     ladeMeldungKennzahlen: async (id: number, richtung?: string) => {
       const k = meldungKennzahlen(await liste(id, richtung));
       return {
@@ -1905,5 +1917,248 @@ describe('MeldungenPage — Sicht und Richtung in der Adresse (LLH-1826)', () =>
       ),
     );
     expect(screen.getByTestId('loc-search').textContent).toBe('');
+  });
+});
+
+describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein (LLH-2428)', () => {
+  const sofort = (over: Partial<Meldung> = {}) =>
+    meldung({ id: 1, lfd_nr: 1, inhalt: 'Sofort offen', ...over });
+  const dringend = (over: Partial<Meldung> = {}) =>
+    meldung({
+      id: 2,
+      lfd_nr: 2,
+      meldungsart: 'lagemeldung',
+      prioritaet: 'dringend',
+      inhalt: 'Dringend offen',
+      ...over,
+    });
+  const bestaetigt = () =>
+    meldung({ id: 3, lfd_nr: 3, ist_bestaetigt: true, inhalt: 'Sofort bestätigt' });
+  const normal = () =>
+    meldung({ id: 4, lfd_nr: 4, meldungsart: 'lagemeldung', inhalt: 'Normal offen' });
+  const offenUeberfaellig = (over: Partial<Meldung> = {}) =>
+    meldung({
+      id: 5,
+      lfd_nr: 5,
+      meldungsart: 'lagemeldung',
+      bestaetigung_pflicht: true,
+      ist_ueberfaellig: true,
+      inhalt: 'Offen überfällig',
+      ...over,
+    });
+  const erledigtUeberfaellig = () =>
+    meldung({
+      id: 6,
+      lfd_nr: 6,
+      meldungsart: 'lagemeldung',
+      status: 'erledigt',
+      ist_offen: false,
+      erledigt_at: '2026-06-12 09:30:00',
+      bestaetigung_pflicht: true,
+      eskaliert: true,
+      inhalt: 'Erledigt überfällig',
+    });
+  const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+  const adresse = () => screen.getByTestId('loc-search').textContent;
+  const scroll = vi.fn();
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    setzeOnline(true);
+    await queueLeerenFuerTests();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it('nur=sofort zeigt nur offene, unbestätigte Sofortmeldungen und das Band', async () => {
+    listeMeldungen.mockResolvedValue([
+      sofort(),
+      sofort({ id: 7, lfd_nr: 7 }),
+      dringend(),
+      bestaetigt(),
+      normal(),
+    ]);
+    renderPage('/einsaetze/1/meldungen?nur=sofort');
+    expect(await screen.findAllByText('Sofort offen')).toHaveLength(2);
+    expect(screen.queryByText('Dringend offen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sofort bestätigt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Normal offen')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('Sofortmeldungen');
+    expect(screen.getByText('Neu (2)')).toBeInTheDocument();
+    // Ein Filter bleibt in der Adresse stehen (kein Deeplink-Ziel).
+    expect(adresse()).toBe('?nur=sofort');
+    expect(erledigteUeberfaellig).not.toHaveBeenCalled();
+  });
+
+  it('nur=dringend zeigt nur offene, unbestätigte dringende Meldungen', async () => {
+    listeMeldungen.mockResolvedValue([
+      sofort(),
+      dringend(),
+      dringend({ id: 8, lfd_nr: 8, status: 'gesichtet', inhalt: 'Dringend gesichtet' }),
+      normal(),
+    ]);
+    renderPage('/einsaetze/1/meldungen?nur=dringend');
+    expect(await screen.findByText('Dringend offen')).toBeInTheDocument();
+    expect(screen.getByText('Dringend gesichtet')).toBeInTheDocument();
+    expect(screen.queryByText('Sofort offen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Normal offen')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('dringend');
+  });
+
+  it('nur=bestaetigung zeigt offene Treffer und die erledigten in einer eigenen Gruppe', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), offenUeberfaellig(), erledigtUeberfaellig()]);
+    renderPage('/einsaetze/1/meldungen?nur=bestaetigung');
+    expect(await screen.findByText('Offen überfällig')).toBeInTheDocument();
+    expect(await screen.findByText('Erledigt überfällig')).toBeInTheDocument();
+    expect(screen.getByText('Erledigt, Bestätigung überfällig (1)')).toBeInTheDocument();
+    expect(screen.queryByText('Sofort offen')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('Bestätigung überfällig');
+    expect(erledigteUeberfaellig).toHaveBeenCalledWith(1, undefined);
+  });
+
+  it('nur=bestaetigung neben einer Richtung: beide Merkmale im Band, der Abruf folgt der Richtung', async () => {
+    listeMeldungen.mockResolvedValue([offenUeberfaellig(), erledigtUeberfaellig()]);
+    renderPage('/einsaetze/1/meldungen?nur=bestaetigung&richtung=intern');
+    await screen.findByText('Offen überfällig');
+    expect(band()).toHaveTextContent('Bestätigung überfällig');
+    expect(band()).toHaveTextContent('Intern');
+    await waitFor(() => expect(erledigteUeberfaellig).toHaveBeenCalledWith(1, 'intern'));
+  });
+
+  it('genau ein Treffer ist hervorgehoben und einmal in den Blick gerollt', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), dringend(), normal()]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort');
+    await screen.findByText('Sofort offen');
+    const karte = container.querySelector('[data-meldung-id="1"]');
+    await waitFor(() => expect(karte).toHaveAttribute('data-hervorgehoben', 'true'));
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    expect(adresse()).toBe('?nur=sofort');
+  });
+
+  it('genau ein Treffer unter den erledigten Bestätigungen ist hervorgehoben', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), erledigtUeberfaellig()]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=bestaetigung');
+    await screen.findByText('Erledigt überfällig');
+    await waitFor(() =>
+      expect(container.querySelector('[data-meldung-id="6"]')).toHaveAttribute(
+        'data-hervorgehoben',
+        'true',
+      ),
+    );
+  });
+
+  it('mehrere Treffer: keine Karte ist hervorgehoben', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), sofort({ id: 7, lfd_nr: 7 })]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort');
+    await screen.findAllByText('Sofort offen');
+    expect(container.querySelector('[data-hervorgehoben="true"]')).toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sofort', 'Keine offenen Sofortmeldungen'],
+    ['dringend', 'Keine offenen dringenden Meldungen'],
+    ['bestaetigung', 'Keine Bestätigung überfällig'],
+  ])('nur=%s ohne Treffer nennt die leere Menge, das Band bleibt', async (nur, text) => {
+    listeMeldungen.mockResolvedValue([normal()]);
+    renderPage(`/einsaetze/1/meldungen?nur=${nur}`);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText('Normal offen')).not.toBeInTheDocument();
+    expect(band()).not.toBeNull();
+  });
+
+  it('„Filter zurücksetzen“ löscht nur und Richtung und zeigt die ganze Liste', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    renderPage('/einsaetze/1/meldungen?nur=sofort&richtung=intern');
+    await screen.findByText('Sofort offen');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(await screen.findByText('Normal offen')).toBeInTheDocument();
+    expect(adresse()).toBe('');
+    expect(band()).toBeNull();
+  });
+
+  it('der Wechsel auf „Abgeschlossen“ löscht nur', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    renderPage('/einsaetze/1/meldungen?nur=sofort');
+    await screen.findByText('Sofort offen');
+    await userEvent.click(screen.getByRole('radio', { name: /Abgeschlossen/ }));
+    await waitFor(() => expect(adresse()).toBe('?sicht=abgeschlossen'));
+    expect(band()).toBeNull();
+  });
+
+  it('ein Einzel-Deeplink gewinnt und löscht nur', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort&meldung=4');
+    await screen.findByText('Normal offen');
+    await waitFor(() =>
+      expect(container.querySelector('[data-meldung-id="4"]')).toHaveAttribute(
+        'data-hervorgehoben',
+        'true',
+      ),
+    );
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(band()).toBeNull();
+  });
+
+  it('gerollt wird zur angesprungenen Karte, nicht zum einzigen Treffer der Eingrenzung', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort&meldung=4');
+    await screen.findByText('Normal offen');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(adresse()).toBe(''));
+    expect(scroll.mock.contexts).toEqual([container.querySelector('[data-meldung-id="4"]')]);
+  });
+
+  it('ein unbekannter Wert grenzt nicht ein', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    renderPage('/einsaetze/1/meldungen?nur=quatsch');
+    expect(await screen.findByText('Normal offen')).toBeInTheDocument();
+    expect(screen.getByText('Sofort offen')).toBeInTheDocument();
+    expect(band()).toBeNull();
+  });
+
+  it('in der Sicht „Abgeschlossen“ gilt nur nicht', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), erledigtUeberfaellig()]);
+    renderPage('/einsaetze/1/meldungen?nur=sofort&sicht=abgeschlossen');
+    expect(await screen.findByText('Erledigt überfällig')).toBeInTheDocument();
+    expect(band()).toBeNull();
+  });
+
+  it('ohne nur bleibt die Seite, wie sie ist: kein Band, auch mit Richtung', async () => {
+    listeMeldungen.mockResolvedValue([sofort(), normal()]);
+    renderPage('/einsaetze/1/meldungen?richtung=intern');
+    await screen.findByText('Normal offen');
+    expect(band()).toBeNull();
+    expect(erledigteUeberfaellig).not.toHaveBeenCalled();
+  });
+
+  it('aus zwei Treffern wird einer: hervorgehoben, aber kein Sprung; aus einem keiner: Leertext', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    listeMeldungen.mockResolvedValue([
+      sofort(),
+      sofort({ id: 7, lfd_nr: 7, inhalt: 'Sofort zwei' }),
+    ]);
+    const { container } = renderPage('/einsaetze/1/meldungen?nur=sofort', client);
+    await screen.findByText('Sofort zwei');
+
+    listeMeldungen.mockResolvedValue([
+      sofort(),
+      sofort({ id: 7, lfd_nr: 7, ist_bestaetigt: true }),
+    ]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.meldungen(1) }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-meldung-id="1"]')).toHaveAttribute(
+        'data-hervorgehoben',
+        'true',
+      ),
+    );
+    expect(scroll).not.toHaveBeenCalled();
+
+    listeMeldungen.mockResolvedValue([sofort({ ist_bestaetigt: true })]);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.meldungen(1) }));
+    expect(await screen.findByText('Keine offenen Sofortmeldungen')).toBeInTheDocument();
+    expect(band()).toHaveTextContent('Sofortmeldungen');
   });
 });

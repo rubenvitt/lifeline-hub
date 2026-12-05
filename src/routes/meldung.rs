@@ -38,6 +38,9 @@ pub struct ListeParams {
     pub vor_id: Option<i64>,
     /// Seitengröße nur mit `phase=abgeschlossen` (Vorgabe 100, geklemmt auf 1…500).
     pub limit: Option<i64>,
+    /// `true`: nur Meldungen, deren Bestätigung überfällig ist, gezählt wie der Modulzähler
+    /// (LLH-2428). Mit `phase`, `richtung` und dem Blättern kombinierbar.
+    pub bestaetigung_ueberfaellig: Option<bool>,
 }
 
 /// Status- und Richtungsfilter prüfen (400 bei unbekanntem Wert).
@@ -79,6 +82,7 @@ pub async fn liste(
         erfasst_von: ctx.geraet.is_some().then_some(ctx.benutzer.id),
         phase,
         seite,
+        bestaetigung_ueberfaellig: params.bestaetigung_ueberfaellig.unwrap_or(false),
     };
     let mut liste = repo::liste(&state.pool, einsatz_id, &filter, &jetzt()).await?;
     for m in &mut liste {

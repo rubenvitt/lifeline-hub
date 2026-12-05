@@ -108,7 +108,8 @@ pub(crate) fn planzeit(wert: &str, was: &str) -> Result<String, AppError> {
     Ok(normal)
 }
 
-/// Beginn und Ende eines Blocks als Feldprüfung (400): Raster, 10 min bis 24 h.
+/// Beginn und Ende eines Blocks als Feldprüfung (400): Raster, mindestens 10 min. Über 24 h ist
+/// erlaubt (LLH-2424); die Rückfrage stellt die Oberfläche.
 pub(crate) fn zeitraum(von: &str, bis: &str) -> Result<(String, String), AppError> {
     let (von, bis) = (planzeit(von, "Beginn")?, planzeit(bis, "Ende")?);
     let (a, b) = (
@@ -369,7 +370,8 @@ pub struct Erzeugen {
     posten: PostenEingabe,
     von: String,
     bis: String,
-    /// Länge je Schicht; fehlt = Schichtmodell des Einsatzes.
+    /// Länge je Schicht, 10 bis 10080 Minuten in Schritten von 5; fehlt = Schichtmodell des
+    /// Einsatzes.
     #[serde(default)]
     laenge_minuten: Option<i64>,
 }
@@ -952,7 +954,6 @@ mod tests {
     fn zeitraum_grenzen_sind_400() {
         for (von, bis) in [
             ("2026-11-06 10:00:00", "2026-11-06 10:05:00"),
-            ("2026-11-06 10:00:00", "2026-11-07 10:05:00"),
             ("2026-11-06 10:00:00", "2026-11-06 09:00:00"),
         ] {
             assert_eq!(
@@ -963,6 +964,9 @@ mod tests {
         }
         assert!(zeitraum("2026-11-06 10:00:00", "2026-11-06 10:10:00").is_ok());
         assert!(zeitraum("2026-11-06 10:00:00", "2026-11-07 10:00:00").is_ok());
+        // Über 24 h ist ungewöhnlich, aber erlaubt (LLH-2424): gefragt wird im Client.
+        assert!(zeitraum("2026-11-06 10:00:00", "2026-11-07 10:05:00").is_ok());
+        assert!(zeitraum("2026-11-06 10:00:00", "2026-11-09 16:00:00").is_ok());
     }
 
     #[test]

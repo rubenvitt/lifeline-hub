@@ -69,6 +69,22 @@ macro_rules! ist_ueberfaellig_sql {
     };
 }
 
+/// Bestätigung überfällig, wie Modulzähler und Kennzahl sie zählen
+/// ([`crate::einsatz::zaehler::zaehle_meldungen_gewichtet`]): pflichtig, unbestätigt, Frist
+/// abgelaufen oder eskaliert — quer zur Phase. Liste (LLH-2428) und Kennzahl beziehen die Regel
+/// von hier. Trägt EIN `?` für `jetzt`.
+macro_rules! bestaetigung_ueberfaellig_sql {
+    () => {
+        concat!(
+            "(m.bestaetigung_pflicht = 1 AND NOT ",
+            ist_bestaetigt_sql!(),
+            " AND (",
+            ist_ueberfaellig_sql!(),
+            " OR m.eskaliert = 1))"
+        )
+    };
+}
+
 /// In der Lage: die Meldung (Alias `m`) ist lagerelevant (LLH-1031, LLH-1027 D1). Liste,
 /// Kenntnisnahme und Modulzähler der Lagemeldungen beziehen das Prädikat von hier.
 macro_rules! lage_sicht_sql {
@@ -664,6 +680,9 @@ pub struct MeldungFilter<'a> {
     pub erfasst_von: Option<i64>,
     pub phase: Option<crate::kommunikation::ListenPhase>,
     pub seite: Option<crate::kommunikation::Seite>,
+    /// Nur Meldungen, deren Bestätigung überfällig ist ([`bestaetigung_ueberfaellig_sql`]): die
+    /// Menge hinter dem Eintrag „n Bestätigungen überfällig“ der Alarmzeile (LLH-2428).
+    pub bestaetigung_ueberfaellig: bool,
 }
 
 /// WHERE-Ergänzungen (ohne Cursor) samt Bindwerten in textueller Reihenfolge.
@@ -688,12 +707,18 @@ fn filter_bedingung(f: &MeldungFilter<'_>) -> (String, Vec<FilterWert>) {
         sql.push_str(" AND m.erfasst_von_id = ?");
         werte.push(FilterWert::Zahl(von));
     }
+    if f.bestaetigung_ueberfaellig {
+        sql.push_str(concat!(" AND ", bestaetigung_ueberfaellig_sql!()));
+        werte.push(FilterWert::Jetzt);
+    }
     (sql, werte)
 }
 
 enum FilterWert {
     Text(String),
     Zahl(i64),
+    /// Der Zeitpunkt der Abfrage: ein Fragment mit `jetzt`-Vergleich steht in der Bedingung.
+    Jetzt,
 }
 
 /// Listet Meldungen eines Einsatzes.
@@ -745,6 +770,7 @@ pub async fn liste(
         query = match w {
             FilterWert::Text(t) => query.bind(t),
             FilterWert::Zahl(z) => query.bind(z),
+            FilterWert::Jetzt => query.bind(jetzt),
         };
     }
     if let Some(seite) = seite {
@@ -804,12 +830,9 @@ pub async fn kennzahlen(
         concat!(
             "SELECT ",
             ist_offen_sql!(),
-            " AS ist_offen, (m.status = 'neu') AS ist_neu, \
-             (m.bestaetigung_pflicht = 1 AND NOT ",
-            ist_bestaetigt_sql!(),
-            " AND (",
-            ist_ueberfaellig_sql!(),
-            " OR m.eskaliert = 1)) AS ist_alarmiert, COUNT(*) AS anzahl \
+            " AS ist_offen, (m.status = 'neu') AS ist_neu, ",
+            bestaetigung_ueberfaellig_sql!(),
+            " AS ist_alarmiert, COUNT(*) AS anzahl \
              FROM meldung m",
             quittung_join_sql!(),
             " WHERE m.einsatz_id = ?{} GROUP BY 1, 2, 3"
@@ -823,6 +846,7 @@ pub async fn kennzahlen(
         query = match w {
             FilterWert::Text(t) => query.bind(t),
             FilterWert::Zahl(z) => query.bind(z),
+            FilterWert::Jetzt => query.bind(jetzt),
         };
     }
     let mut k = super::MeldungKennzahlen::default();
@@ -1724,6 +1748,102 @@ mod tests {
             liste[0].inhalt, "sofort",
             "sofort vor normal trotz älterer Ereigniszeit"
         );
+    }
+
+    /// Setzt Pflicht und abgelaufene Frist direkt (die Liste rechnet gegen ihr `jetzt`).
+    async fn pflicht_ueberfaellig(pool: &SqlitePool, id: i64) {
+        sqlx::query(
+            "UPDATE meldung SET bestaetigung_pflicht = 1, \
+             bestaetigung_frist_at = '2026-06-12 09:30:00' WHERE id = ?",
+        )
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn liste_mit_ueberfaelliger_bestaetigung_gleicht_dem_modulzaehler() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        let mut ids = Vec::new();
+        for inhalt in ["A", "B", "C"] {
+            let m = anlegen(
+                &pool,
+                e,
+                b,
+                daten(inhalt, "2026-06-12 09:00:00", "2026-06-12 09:00:00"),
+            )
+            .await
+            .unwrap();
+            ids.push(m.id);
+        }
+        pflicht_ueberfaellig(&pool, ids[0]).await;
+        // Erledigt und eskaliert: zählt quer zur Phase.
+        sqlx::query(
+            "UPDATE meldung SET bestaetigung_pflicht = 1, eskaliert = 1, status = 'erledigt', \
+             erledigt_at = '2026-06-12 09:40:00' WHERE id = ?",
+        )
+        .bind(ids[1])
+        .execute(&pool)
+        .await
+        .unwrap();
+        let jetzt = "2026-06-12 10:00:00";
+        let treffer = liste(
+            &pool,
+            e,
+            &MeldungFilter {
+                bestaetigung_ueberfaellig: true,
+                ..Default::default()
+            },
+            jetzt,
+        )
+        .await
+        .unwrap();
+        let zaehler = zaehlen(&pool, e, jetzt).await.unwrap();
+        assert_eq!(treffer.len() as i64, zaehler.bestaetigung_ueberfaellig);
+        assert_eq!(treffer.len(), 2);
+        // Vor Ablauf der Frist ist nur die eskalierte überfällig.
+        let frueher = liste(
+            &pool,
+            e,
+            &MeldungFilter {
+                bestaetigung_ueberfaellig: true,
+                ..Default::default()
+            },
+            "2026-06-12 09:10:00",
+        )
+        .await
+        .unwrap();
+        assert_eq!(frueher.iter().map(|m| m.id).collect::<Vec<_>>(), [ids[1]]);
+    }
+
+    #[tokio::test]
+    async fn ein_geraet_sieht_nur_seine_eigenen_ueberfaelligen_bestaetigungen() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        let m = anlegen(
+            &pool,
+            e,
+            b,
+            daten("A", "2026-06-12 09:00:00", "2026-06-12 09:00:00"),
+        )
+        .await
+        .unwrap();
+        pflicht_ueberfaellig(&pool, m.id).await;
+        let fuer = |erfasst_von| MeldungFilter {
+            bestaetigung_ueberfaellig: true,
+            erfasst_von: Some(erfasst_von),
+            ..Default::default()
+        };
+        let eigene = liste(&pool, e, &fuer(b), "2026-06-12 10:00:00")
+            .await
+            .unwrap();
+        assert_eq!(eigene.len(), 1);
+        let fremde = liste(&pool, e, &fuer(b + 1), "2026-06-12 10:00:00")
+            .await
+            .unwrap();
+        assert!(fremde.is_empty());
     }
 
     #[tokio::test]

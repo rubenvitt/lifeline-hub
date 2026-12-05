@@ -183,11 +183,11 @@ async fn bloecke_an_einheit_uhs_und_pause_ohne_ueberschneidung() {
     .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 
-    // Feldprüfungen: Raster, Länge, Art, unbekanntes Feld → 400.
+    // Feldprüfungen: Raster, Mindestlänge, Art, unbekanntes Feld → 400. Eine Obergrenze der
+    // Länge gibt es nicht mehr (LLH-2424).
     for body in [
         json!({"posten": {"art": "pause"}, "von": "2026-11-06 15:03:00", "bis": "2026-11-06 16:00:00"}),
         json!({"posten": {"art": "pause"}, "von": "2026-11-06 15:00:00", "bis": "2026-11-06 15:05:00"}),
-        json!({"posten": {"art": "pause"}, "von": "2026-11-06 15:00:00", "bis": "2026-11-07 15:05:00"}),
         json!({"posten": {"art": "zelt"}, "von": "2026-11-06 15:00:00", "bis": "2026-11-06 16:00:00"}),
         json!({"posten": {"art": "einheit"}, "von": "2026-11-06 15:00:00", "bis": "2026-11-06 16:00:00"}),
         json!({"posten": {"art": "pause"}, "von": "2026-11-06 15:00:00", "bis": "2026-11-06 16:00:00", "farbe": "rot"}),
@@ -641,6 +641,77 @@ async fn personen_und_helfer_pruefen() {
     assert!(plan["helfer"].as_array().unwrap().is_empty());
 }
 
+/// LLH-2424: Ein Block über 24 h ist ungewöhnlich, nicht gesperrt. Der Server nimmt ihn beim
+/// Anlegen, Ändern und Erzeugen an; die Mindestlänge bleibt eine Sperre.
+#[tokio::test]
+async fn block_ueber_24_stunden_wird_angelegt_und_geaendert() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let rtw = einheit_bilden(&app, &admin, e, "RTW 1").await;
+    let ktw = einheit_bilden(&app, &admin, e, "KTW 1").await;
+
+    // 30 h: angelegt.
+    let (s, plan) = block(
+        &app,
+        &admin,
+        e,
+        json!({"posten": {"art": "einheit", "einheit_id": rtw},
+               "von": "2026-11-06 06:00:00", "bis": "2026-11-07 12:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{plan}");
+    let lang = finde(&plan, "einheit", "2026-11-06 06:00:00");
+    assert_eq!(lang["bis"], "2026-11-07 12:00:00");
+    let block_pfad = format!("{}/blocks/{}", pfad(e), lang["id"].as_i64().unwrap());
+
+    // Auf 54 h verlängert: gespeichert.
+    let (s, plan) = anfrage_json(
+        &app,
+        "PATCH",
+        &block_pfad,
+        &admin,
+        Some(&json!({"version": 1, "bis": "2026-11-08 12:00:00"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{plan}");
+    assert_eq!(
+        finde(&plan, "einheit", "2026-11-06 06:00:00")["bis"],
+        "2026-11-08 12:00:00"
+    );
+
+    // Unter der Mindestlänge bleibt gesperrt (Zusammenhang mit dem Stand: 422).
+    let (s, _) = anfrage_json(
+        &app,
+        "PATCH",
+        &block_pfad,
+        &admin,
+        Some(&json!({"version": 2, "bis": "2026-11-06 06:05:00"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // „Blöcke erzeugen“ mit 30 h Länge über 60 h: zwei Blöcke.
+    let (s, plan) = anfrage_json(
+        &app,
+        "POST",
+        &format!("{}/generate", pfad(e)),
+        &admin,
+        Some(&json!({"posten": {"art": "einheit", "einheit_id": ktw},
+                     "von": "2026-11-06 06:00:00", "bis": "2026-11-08 18:00:00",
+                     "laenge_minuten": 1800})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{plan}");
+    let am_ktw: Vec<&Value> = plan["bloecke"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|b| b["posten"]["einheit_id"] == ktw)
+        .collect();
+    assert_eq!(am_ktw.len(), 2, "{plan}");
+}
+
 #[tokio::test]
 async fn schichten_erzeugen_aus_laenge_und_schichtmodell() {
     let app = setup().await;
@@ -662,7 +733,7 @@ async fn schichten_erzeugen_aus_laenge_und_schichtmodell() {
     )
     .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    for laenge in [5, 1445, 62] {
+    for laenge in [5, 10_085, 62] {
         let (s, _) = anfrage_json(
             &app,
             "POST",

@@ -155,6 +155,60 @@ describe('PlanungPage (LLH-1586)', () => {
     expect((await screen.findAllByText('Stadtfest Süd')).length).toBeGreaterThan(0);
   });
 
+  describe('Kopf einer langen Planung (LLH-2425)', () => {
+    const lang = () =>
+      planung({ kopf: { ...planung().kopf, bis: '2027-06-30 06:00:00' }, bloecke: [] });
+    function mitPatch() {
+      const bodies: unknown[] = [];
+      setup(lang());
+      server.use(
+        http.patch('/api/plans/5', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(lang());
+        }),
+      );
+      return bodies;
+    }
+
+    it('der Zeitraum über eine Monatsgrenze nennt Monat und Jahr', async () => {
+      setup(planung({ kopf: { ...planung().kopf, bis: '2027-07-12 06:00:00' }, bloecke: [] }));
+      await screen.findByRole('heading', { level: 1, name: 'Stadtfest' });
+      // Ohne Monat stünde hier „120800–120800“, wie bei einer Planung von null Minuten.
+      expect(screen.getByText(/^12\d{4}jun27–12\d{4}jul27$/)).toBeVisible();
+    });
+
+    it('18 Tage, nur die Bezeichnung geändert: ein Druck speichert, keine Rückfrage', async () => {
+      const bodies = mitPatch();
+      await userEvent.click(await screen.findByRole('button', { name: 'Planung bearbeiten' }));
+      await userEvent.type(screen.getByLabelText('Bezeichnung'), ' Nord');
+      expect(document.querySelector('[data-ungewoehnlich]')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(bodies).toEqual([{ version: 3, bezeichnung: 'Stadtfest Nord' }]));
+    });
+
+    it('Zeitraum auf 20 Tage geändert: der erste Druck fragt, „Trotzdem speichern“ sendet', async () => {
+      const bodies = mitPatch();
+      await userEvent.click(await screen.findByRole('button', { name: 'Planung bearbeiten' }));
+      const ende = screen.getByPlaceholderText('Ende');
+      await userEvent.clear(ende);
+      await userEvent.type(ende, '02.07.27 08:00');
+      await userEvent.tab();
+      await waitFor(() =>
+        expect(document.querySelector('[data-ungewoehnlich]')).toHaveTextContent(
+          'umfasst 20 Tage, üblich sind höchstens 14',
+        ),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      const trotzdem = await screen.findByRole('button', { name: 'Trotzdem speichern' });
+      expect(bodies).toEqual([]);
+      await userEvent.click(trotzdem);
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toEqual(
+        expect.objectContaining({ version: 3, bis: '2027-07-02 06:00:00' }),
+      );
+    });
+  });
+
   it('Posten nach unten schickt die ganze Reihenfolge', async () => {
     let body: unknown;
     setup(planung(), planungPfad(5, 'posten'));

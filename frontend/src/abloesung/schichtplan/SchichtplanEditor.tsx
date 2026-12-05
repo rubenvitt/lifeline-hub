@@ -26,9 +26,11 @@ import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { useRollen } from '../../components/instrument';
 import { MenueAusloeser } from '../../components/MenueAusloeser';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
+import { UngewoehnlichRueckfrage } from '../../components/ungewoehnlich';
 import { useViewport } from '../../components/useViewport';
 import { ZugPointerSensor } from '../../components/zugPointerSensor';
-import type { RasterBlock, RasterZeile, Spanne, ZugStand } from './raster';
+import { blockZeitraum, zugDauerGrund } from './blockZeit';
+import { titelVon, type RasterBlock, type RasterZeile, type Spanne, type ZugStand } from './raster';
 import SchichtenErzeugenDialog from './SchichtenErzeugenDialog';
 import { useBlockMenue } from './blockMenue';
 import SchichtplanBlockDialog, { type BlockSpeichern } from './SchichtplanBlockDialog';
@@ -148,6 +150,18 @@ type Dialog =
   | { art: 'wechsel'; blockId: number }
   | { art: 'erzeugen' };
 
+/**
+ * Ein Zug, der auf Antwort wartet (LLH-2424): seine Dauer liegt über 24 h. `version` ist die des
+ * Blocks beim Zug; ändert er sich oder verschwindet er, gilt die Rückfrage nicht mehr.
+ */
+interface ZugFrage {
+  blockId: number | null;
+  version: number | null;
+  grund: string;
+  bestaetigen: string;
+  ausfuehren: () => void;
+}
+
 /** Ansagen an Hilfstechnik beim Ziehen einer Person (deutsch statt dnd-kits Vorgabe). */
 const personName = (d: unknown) => (d as PersonZugDaten | undefined)?.option.name ?? 'Person';
 const zielName = (d: unknown) => (d as BlockZielDaten | undefined)?.name;
@@ -265,6 +279,46 @@ export default function SchichtplanEditor<P>({
 
   const blockVon = (id: number) => bloecke.find((b) => b.id === id) ?? null;
   const zeitText = (ms: number) => uhrzeit(dayjs(ms), konventionen);
+  const zeitraumText = (von: number, bis: number) => blockZeitraum(von, bis, konventionen);
+  // Über 24 h (LLH-2424, `frontend/AGENTS.md`, „Drei Sorten Grenze“): ein Zug mit einer solchen
+  // Dauer wird nicht gesendet, sondern steht als Rückfrage über dem Raster. Ein weiterer Zug, ein
+  // Dialog und der Wechsel auf einen anderen Reiter räumen sie; ein anderer Plan hängt den Editor
+  // neu ein (`key` in den Hüllen).
+  const [zugFrage, setZugFrage] = useState<ZugFrage | null>(null);
+  if (zugFrage != null && adapter.alternative != null) setZugFrage(null);
+  const offeneFrage =
+    zugFrage != null &&
+    (zugFrage.blockId == null || blockVon(zugFrage.blockId)?.version === zugFrage.version)
+      ? zugFrage
+      : null;
+  // Gilt die Rückfrage nicht mehr (Block weg oder inzwischen geändert), fällt sie ganz: sonst
+  // käme sie zurück, sobald ein neuer Block dieselbe Kennung und Version trägt.
+  if (zugFrage != null && offeneFrage == null) setZugFrage(null);
+  /** Sendet den Zug oder stellt ihn als Rückfrage zurück, wenn seine Dauer ungewöhnlich ist. */
+  const zugMitRueckfrage = (
+    stand: ZugStand,
+    block: SchichtplanBlock | null,
+    senden: () => void,
+  ) => {
+    const bisher = block ? adapter.rasterBloecke.find((b) => b.id === block.id) : null;
+    const dauerGrund = zugDauerGrund(stand.von, stand.bis, bisher);
+    if (dauerGrund == null) {
+      setZugFrage(null);
+      senden();
+      return;
+    }
+    setZugFehler(null);
+    const zeile = zeilen.find((z) => z.schluessel === stand.zeile);
+    const name = zeile ? `„${titelVon(zeile)}“ ` : '';
+    setZugFrage({
+      blockId: block?.id ?? null,
+      version: block?.version ?? null,
+      grund: `Block ${name}(${zeitraumText(stand.von, stand.bis)}) ${dauerGrund}.`,
+      bestaetigen: block ? 'Trotzdem ändern' : 'Trotzdem anlegen',
+      ausfuehren: senden,
+    });
+  };
+  const listeZeit = adapter.liste?.formatZeit;
   const markeText = (ms: number) => {
     const u = uhrzeit(dayjs(ms), konventionen);
     return /^00:?00$/.test(u) ? datum(dayjs(ms), konventionen) : u;
@@ -273,12 +327,14 @@ export default function SchichtplanEditor<P>({
   const onAnlegen = (zeile: string, von: number, bis: number) => {
     const posten = postenEingabe(zeile);
     if (!posten) return;
-    zugSchreiben(
-      anlegenMut.mutateAsync({
-        posten,
-        von: alsBackendZeit(dayjs(von)),
-        bis: alsBackendZeit(dayjs(bis)),
-      }),
+    zugMitRueckfrage({ zeile, von, bis }, null, () =>
+      zugSchreiben(
+        anlegenMut.mutateAsync({
+          posten,
+          von: alsBackendZeit(dayjs(von)),
+          bis: alsBackendZeit(dayjs(bis)),
+        }),
+      ),
     );
   };
   const onAendern = (blockId: number, stand: ZugStand) => {
@@ -291,7 +347,7 @@ export default function SchichtplanEditor<P>({
     const bis = alsBackendZeit(dayjs(stand.bis));
     if (von !== block.von) body.von = von;
     if (bis !== block.bis) body.bis = bis;
-    zugSchreiben(aendernMut.mutateAsync({ blockId, body }));
+    zugMitRueckfrage(stand, block, () => zugSchreiben(aendernMut.mutateAsync({ blockId, body })));
   };
 
   const sensoren = useSensors(
@@ -303,6 +359,8 @@ export default function SchichtplanEditor<P>({
     const block = blockVon(blockId);
     const posten = postenEingabe(stand.zeile);
     if (!block || !posten) return;
+    // Die Kopie behält die Dauer des Originals: keine Rückfrage, eine offene ist überholt.
+    setZugFrage(null);
     zugSchreiben(
       anlegenMut.mutateAsync(
         kopieBody(
@@ -367,21 +425,26 @@ export default function SchichtplanEditor<P>({
       ? anlegenMut.mutateAsync(s.body)
       : aendernMut.mutateAsync({ blockId: s.blockId, body: s.body });
 
+  // Jeder Dialog räumt eine offene Rückfrage zum Zug (LLH-2424).
+  const openDialog = (d: Dialog) => {
+    setZugFrage(null);
+    setDialog(d);
+  };
   const openAnlegen = () => {
     anlegenMut.reset();
-    setDialog({ art: 'anlegen' });
+    openDialog({ art: 'anlegen' });
   };
   const openBlock = (blockId: number) => {
     aendernMut.reset();
     loeschenMut.reset();
     kopierenMut.reset();
-    setDialog({ art: 'block', blockId });
+    openDialog({ art: 'block', blockId });
   };
   const openErzeugen = () => {
     erzeugenMut.reset();
-    setDialog({ art: 'erzeugen' });
+    openDialog({ art: 'erzeugen' });
   };
-  const openWechsel = (b: SchichtplanBlock) => setDialog({ art: 'wechsel', blockId: b.id });
+  const openWechsel = (b: SchichtplanBlock) => openDialog({ art: 'wechsel', blockId: b.id });
   const dialogBlock = dialog?.art === 'block' ? blockVon(dialog.blockId) : null;
   // Ausweg im Block-Dialog: Wechsel an UHS/Pause, an einer Einheit der Vollzug ihrer Ablösung.
   const wechselImDialog = (
@@ -458,6 +521,19 @@ export default function SchichtplanEditor<P>({
           <SpeicherFehler fehler={zugFehler} titel={adapter.fehlerTitel} />
         </div>
       )}
+      {offeneFrage != null && (
+        <div style={{ marginBottom: token.marginSM }}>
+          <UngewoehnlichRueckfrage
+            grund={offeneFrage.grund}
+            bestaetigen={offeneFrage.bestaetigen}
+            onBestaetigen={() => {
+              setZugFrage(null);
+              offeneFrage.ausfuehren();
+            }}
+            weiterer={{ text: 'Verwerfen', onClick: () => setZugFrage(null) }}
+          />
+        </div>
+      )}
       {adapter.alternative == null &&
         wechsel?.renderLeiste((blockId) => {
           const b = blockVon(blockId);
@@ -479,7 +555,9 @@ export default function SchichtplanEditor<P>({
               zeilen={z}
               bloecke={adapter.rasterBloecke}
               jetzt={jetzt}
-              formatZeit={adapter.liste?.formatZeit ?? zeitText}
+              formatZeitraum={
+                listeZeit ? (von, bis) => `${listeZeit(von)}–${listeZeit(bis)}` : zeitraumText
+              }
               onOeffnen={openBlock}
               alleBloecke={adapter.liste?.alleBloecke}
             />
@@ -517,6 +595,7 @@ export default function SchichtplanEditor<P>({
                   zone={konventionen.zeitzone}
                   formatMarke={markeText}
                   formatZeit={zeitText}
+                  formatZeitraum={zeitraumText}
                   onAnlegen={onAnlegen}
                   onAendern={onAendern}
                   onKopieren={onKopieren}

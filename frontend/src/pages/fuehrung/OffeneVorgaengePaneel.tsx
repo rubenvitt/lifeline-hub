@@ -44,7 +44,6 @@ import { empfaengerText } from './ueberblickDaten';
 import {
   VORGAENGE_JE_ABSCHNITT,
   auftragFuerMich,
-  bezugTraeger,
   erinnerungFuerMich,
   listenStand,
   meldungFuerMich,
@@ -60,6 +59,7 @@ import {
   type MeineStelle,
   type VorgangsSicht,
 } from './offeneVorgaenge';
+import { bezugTraeger } from '../../erinnerung/amBezug';
 
 /** Eine Listenquelle eines Abschnitts: Freigabe des Moduls und die Abfrage. */
 export interface VorgangsQuelle<T> {
