@@ -2,7 +2,7 @@
 titel: Meldungen
 gruppen: [alle, fuehrung]
 reihenfolge: 520
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, src/meldung/repo.rs, src/meldung/mod.rs, src/meldung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/routes/auftrag.rs, src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, src/meldung/vorschlag.rs, src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts]
+quellen: [frontend/src/meldungen/AuftragVerknuepfenModal.tsx, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, src/meldung/repo.rs, src/meldung/mod.rs, src/meldung/benachrichtigung.rs, src/benachrichtigung/text.rs, src/routes/auftrag.rs, src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, src/meldung/vorschlag.rs, src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts]
 ---
 
 ## Überblick
@@ -156,8 +156,28 @@ Die Meldung geht dabei in Bearbeitung. Ist das Modul Aufträge im Einsatz nicht 
 der Punkt gesperrt als „Auftrag erteilen (keine Berechtigung)“ da.
 
 Wird der Auftrag später aufgehoben, steht an der Karte „Auftrag aufgehoben“ statt des Verweises,
-und „Auftrag erteilen“ ist wieder da. Ein neu erteilter Auftrag tritt an die Stelle des alten; der
-aufgehobene bleibt in den Aufträgen unter „Abgeschlossen“ und im Einsatztagebuch nachlesbar.
+und „Auftrag erteilen“ ist wieder da. Ein neu erteilter oder verknüpfter Auftrag tritt an die
+Stelle des alten; der aufgehobene bleibt in den Aufträgen unter „Abgeschlossen“ und im
+Einsatztagebuch nachlesbar.
+
+### Eine Meldung mit einem bestehenden Auftrag verknüpfen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. An der Karte „Mit Auftrag verknüpfen …“ wählen, bei vielen Aktionen im Menü der Karte. Der Punkt
+   steht dort, wo auch „Auftrag erteilen“ steht.
+2. Unter „Auftrag“ den Auftrag wählen. Die Auswahl zeigt Kennung, Text und Empfänger, offene
+   Aufträge zuerst; aufgehobene und solche, die schon eine Meldung haben, fehlen.
+3. „Verknüpfen“ wählen.
+
+Die Karte zeigt danach „› Auftrag“, der Auftrag nennt „Meldung #…“. Der Status der Meldung bleibt.
+Hat ein anderer Arbeitsplatz den Auftrag inzwischen mit einer anderen Meldung verknüpft, steht der
+Grund unter „Nicht verknüpft“ im Dialog.
+
+Eine so verknüpfte Meldung lässt sich mit „Vom Auftrag lösen“ wieder lösen, ohne Rückfrage: ein
+Hinweis bietet sechs Sekunden lang „Rückgängig“. Der Auftrag selbst bleibt. Ein aus der Meldung
+erteilter Auftrag bleibt mit ihr verbunden. Ist das Modul Aufträge im Einsatz nicht freigegeben,
+stehen beide Punkte gesperrt mit „(Keine Berechtigung)“ da.
 
 ### Aus einer Meldung einen Patienten anlegen
 
