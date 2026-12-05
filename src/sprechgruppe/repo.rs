@@ -449,6 +449,52 @@ pub async fn aendere_einsatz_lokal(
     })
 }
 
+/// Entfernt eine einsatz-lokale Sprechgruppe (LLH-2413), nur ohne Teilnehmer: Abschnitt, Einheit,
+/// Führungsstelle, externe Stelle und Komponente müssen sie vorher gelöst haben, sonst `Conflict`
+/// (ohne Zahl, ohne Namen). Die Lage in der Fernmeldeskizze räumt der Pfad selbst ab. Katalogzeile,
+/// fremder Einsatz oder schon entfernt sind `NotFound`.
+pub async fn entferne_einsatz_lokal(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<(), AppError> {
+    crate::write_retry!(pool, |conn| {
+        lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let hat_teilnehmer: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM einsatz_fuehrungsstelle_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatzabschnitt_sprechgruppe WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatz_einheit_sprechgruppe WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatz_kommunikation_stelle_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM fernmeldeskizze_komponente_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1)",
+        )
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?;
+        if hat_teilnehmer {
+            return Err(AppError::Conflict(
+                "Die Sprechgruppe ist noch Stellen zugeordnet. Erst die Zuordnungen lösen.".into(),
+            ));
+        }
+        crate::fernmeldewesen::fernmeldeskizze::vergiss(
+            conn,
+            einsatz_id,
+            crate::fernmeldewesen::fernmeldeskizze::Element::Sprechgruppe(id),
+        )
+        .await?;
+        sqlx::query("DELETE FROM sprechgruppe WHERE id = ? AND org_id = ? AND einsatz_id = ?")
+            .bind(id)
+            .bind(org_id)
+            .bind(einsatz_id)
+            .execute(&mut *conn)
+            .await?;
+        Ok(())
+    })
+}
+
 /// Alle Paare aus Katalog-Sprechgruppe und gleichnamiger Einsatz-Sprechgruppe der Org, die am
 /// Spiegel kollidieren (LLH-1645, Altbestand vor der Sperre), je Katalog-Sprechgruppe nach Einsatz
 /// sortiert. Nur erkannt, nie umbenannt.

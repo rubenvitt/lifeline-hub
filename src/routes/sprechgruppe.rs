@@ -397,6 +397,22 @@ pub async fn aendern_einsatz_lokal(
     Ok(Json(sg.anzeige()))
 }
 
+/// DELETE /api/incidents/{id}/talk-groups/{sg} — einsatz-lokale Sprechgruppe entfernen
+/// (LLH-2413). Noch Teilnehmer → 409 (die Stellen löst der Aufrufer vorher); Katalogzeile,
+/// fremder Einsatz oder schon weg → 404. Live bei wirksamem Entfernen; kein ETB.
+pub async fn entfernen_einsatz_lokal(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff,
+    PfadParam((_, sg_id)): PfadParam<(i64, i64)>,
+) -> Result<StatusCode, AppError> {
+    let einsatz_id = ctx.einsatz.id;
+    sg_repo::entferne_einsatz_lokal(&state.pool, ctx.einsatz.org_id, einsatz_id, sg_id).await?;
+    state
+        .live
+        .publiziere_einsatz(einsatz_id, LiveEvent::Sprechgruppe);
+    Ok(StatusCode::NO_CONTENT)
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------

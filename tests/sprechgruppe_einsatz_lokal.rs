@@ -261,3 +261,176 @@ async fn patch_katalog_oder_fremder_einsatz_ist_404() {
         .iter()
         .any(|s| s["id"] == fremd && s["bezeichnung"] == "311"));
 }
+
+async fn entfernen(a: &Aufbau, einsatz: i64, sg: i64) -> (StatusCode, serde_json::Value) {
+    anfrage(
+        &a.app,
+        "DELETE",
+        &format!("/api/incidents/{einsatz}/talk-groups/{sg}"),
+        &a.admin,
+        None,
+    )
+    .await
+}
+
+async fn bezeichnungen(a: &Aufbau, einsatz: i64) -> Vec<String> {
+    let (_, liste) = anfrage(
+        &a.app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/talk-groups"),
+        &a.admin,
+        None,
+    )
+    .await;
+    liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["bezeichnung"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn delete_ohne_teilnehmer_raeumt_lage() {
+    let a = aufbau().await;
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    let skizze = format!("/api/incidents/{}/staff/comms-sketch", a.einsatz);
+    let (status, json) = anfrage_json(
+        &a.app,
+        "PUT",
+        &format!("{skizze}/layout/sg-{sg}"),
+        &a.admin,
+        Some(&json!({"x": 0, "y": 0, "version": null})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json:?}");
+    let (_, vorher) = anfrage(&a.app, "GET", &skizze, &a.admin, None).await;
+    assert!(vorher["lage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|l| l["element"] == format!("sg-{sg}")));
+    let mut rx = a.live.abonniere(a.einsatz);
+
+    let (status, _) = entfernen(&a, a.einsatz, sg).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    assert!(!bezeichnungen(&a, a.einsatz).await.contains(&"505".into()));
+    let (_, nachher) = anfrage(&a.app, "GET", &skizze, &a.admin, None).await;
+    assert!(
+        !nachher["lage"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["element"] == format!("sg-{sg}")),
+        "Lage ist abgeräumt"
+    );
+    assert_eq!(zaehle(&mut rx, LiveEvent::Sprechgruppe), 1);
+}
+
+#[tokio::test]
+async fn delete_mit_teilnehmer_ist_409_ohne_zahl() {
+    let a = aufbau().await;
+    let b = format!("/api/incidents/{}", a.einsatz);
+    let sg = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    let (_, abschnitt) = anfrage_json(
+        &a.app,
+        "POST",
+        &format!("{b}/sectors"),
+        &a.admin,
+        Some(&json!({"name": "EA 1"})),
+    )
+    .await;
+    let ab = abschnitt["id"].as_i64().unwrap();
+    let eh = einheit_bilden(&a.app, &a.admin, a.einsatz, "1. Zug").await;
+    let (status, plan) = anfrage_json(
+        &a.app,
+        "POST",
+        &format!("{b}/staff/comms-plan/positions"),
+        &a.admin,
+        Some(&json!({"stellenart": "leitstelle", "bezeichnung": "ILS Musterhausen"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{plan:?}");
+    let ils = plan
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_i64().unwrap())
+        .max()
+        .unwrap();
+    let (status, komp) = anfrage_json(
+        &a.app,
+        "POST",
+        &format!("{b}/staff/comms-sketch/components"),
+        &a.admin,
+        Some(&json!({"art": "repeater"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{komp:?}");
+    let ko = komp["id"].as_i64().unwrap();
+
+    let ziele = [
+        format!("{b}/sectors/{ab}/talk-groups/{sg}"),
+        format!("{b}/units/{eh}/talk-groups/{sg}"),
+        format!("{b}/command-post/talk-groups/{sg}"),
+        format!("{b}/staff/comms-plan/positions/{ils}/talk-groups/{sg}"),
+        format!("{b}/staff/comms-sketch/components/{ko}/talk-groups/{sg}"),
+    ];
+    for pfad in &ziele {
+        let body = pfad
+            .contains("/positions/")
+            .then(|| r#"{"status":"bestehend"}"#);
+        let (status, json) = anfrage(&a.app, "PUT", pfad, &a.admin, body).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{pfad}: {json:?}");
+
+        let (status, json) = entfernen(&a, a.einsatz, sg).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{pfad}: {json:?}");
+        let text = json.to_string();
+        assert!(
+            text.contains(
+                "Die Sprechgruppe ist noch Stellen zugeordnet. Erst die Zuordnungen lösen."
+            ),
+            "{text}"
+        );
+        assert!(
+            !text.chars().any(|c| c.is_ascii_digit()),
+            "keine Zahl: {text}"
+        );
+        assert!(bezeichnungen(&a, a.einsatz).await.contains(&"505".into()));
+
+        let (status, _) = anfrage(&a.app, "DELETE", pfad, &a.admin, None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "lösen: {pfad}");
+    }
+    let (status, _) = entfernen(&a, a.einsatz, sg).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn delete_katalog_fremd_oder_weg_ist_404() {
+    let a = aufbau().await;
+    let (status, katalog) = anfrage_json(
+        &a.app,
+        "POST",
+        "/api/talk-groups",
+        &a.admin,
+        Some(&json!({"bezeichnung": "401", "betriebsart": "TMO"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let katalog_id = katalog["id"].as_i64().unwrap();
+    let (status, _) = entfernen(&a, a.einsatz, katalog_id).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let anderer = einsatz_anlegen(&a.app, &a.admin).await;
+    let fremd = lokale_sprechgruppe(&a.app, &a.admin, anderer, "311", "TMO").await;
+    let (status, _) = entfernen(&a, a.einsatz, fremd).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(bezeichnungen(&a, anderer).await.contains(&"311".into()));
+
+    let eigene = lokale_sprechgruppe(&a.app, &a.admin, a.einsatz, "505", "DMO").await;
+    let (status, _) = entfernen(&a, a.einsatz, eigene).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = entfernen(&a, a.einsatz, eigene).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "zweites DELETE");
+}
