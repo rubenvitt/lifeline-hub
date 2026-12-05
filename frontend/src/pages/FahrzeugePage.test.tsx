@@ -3033,7 +3033,9 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
     await screen.findByText('Florian 2');
     expect(screen.queryByText('Florian 1')).toBeNull();
     expect(screen.queryByText('Florian 3')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Filter Träger: ASB entfernen' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Filter Träger: ASB entfernen' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Filter Abschnitt: Süd entfernen' }),
     ).toBeInTheDocument();
