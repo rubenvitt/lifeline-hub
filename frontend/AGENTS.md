@@ -1633,11 +1633,11 @@ und `pages/personen/`.
     `ungewoehnlich`, am `ErfassungsFormular` die Prop `vorAbsenden`, die den Lauf zurückhält,
     LLH-2423); der zweite sendet, eine gehaltene Enter-Taste zählt dort nicht als zweiter. Die
     Bestätigung gilt nur für **diesen** Wert. In den Formularhüllen ist es eine Angabe je Feld,
-    nichts von Hand (LLH-2425): `ungewoehnlich` an `ErfassungsFormular`/`ErfassungsModal` (Prüfung
-    je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text) und an
-    einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht); den Grund
-    zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit diesem
-    `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Gibt es
+    nichts von Hand (LLH-2425): `ungewoehnlich` an `ErfassungsFormular`/`ErfassungsModal`
+    (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)
+    und an einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht);
+    den Grund zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit
+    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Gibt es
     einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“

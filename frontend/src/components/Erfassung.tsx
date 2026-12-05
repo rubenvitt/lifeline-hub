@@ -473,13 +473,16 @@ export function ErfassungsFormular<T extends object>({
       // Der Riegel liegt HIER und nicht am Knopf: eine gehaltene Taste erreicht den Knopf nie, und
       // `loading` blockiert nur Klicks.
       if (sendetRef.current) return;
+      if (vorAbsenden && !vorAbsenden(werte)) {
+        // Zurückgehalten: die Marken dieses Laufs gelten nicht für den nächsten Druck.
+        serienlaufRef.current = false;
+        nebenaktionRef.current = undefined;
+        return;
+      }
       const serienlauf = serienlaufRef.current;
       serienlaufRef.current = false;
       const aktion = nebenaktionRef.current;
       nebenaktionRef.current = undefined;
-      // Zurückgehalten vom Aufrufer (LLH-2423): die Marken oben sind schon geräumt, sie gelten
-      // nicht für den nächsten Druck.
-      if (vorAbsenden && !vorAbsenden(werte)) return;
       // Ungewöhnliches fragt einmal nach (LLH-2425): der erste Druck sendet nicht, der Fokus geht
       // aufs Feld. Die Marken oben sind schon geräumt, damit der nächste Druck auf den Hauptknopf
       // weder Serie noch Nebenaktion dieses Drucks trägt.
@@ -576,11 +579,12 @@ export function ErfassungsFormular<T extends object>({
   }, [form]);
 
   function aufTaste(e: KeyboardEvent<HTMLDivElement>) {
-    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423, LLH-2425): die Tastenwiederholung
+    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423): die Tastenwiederholung
     // sendete sonst als „zweiter Druck“, bevor jemand den Hinweis lesen konnte. Im Textfeld
-    // bleibt die Wiederholung der Zeilenumbruch.
+    // bleibt die Wiederholung der Zeilenumbruch. Dasselbe gilt für die Rückfrage je Feld
+    // (`ungewoehnlich`, LLH-2425).
     if (
-      (vorAbsenden || hatUngewoehnlich) &&
+      (vorAbsenden || ungewoehnlich) &&
       e.key === 'Enter' &&
       e.repeat &&
       !(e.target instanceof HTMLTextAreaElement)
