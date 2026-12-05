@@ -13,8 +13,8 @@ use lifeline_hub::speicher_belegung::{load_areas, load_largest, StorageArea};
 
 const GRENZE: &str = "LLHSPEICHERBELEGUNG";
 
-/// Ein ungebundener Upload über die generische Route; liefert die Antwort als JSON.
-async fn hochladen(app: &axum::Router, cookie: &str, einsatz: i64, daten: &[u8]) {
+/// Ein ungebundener Upload über die generische Route; liefert die ID des Anhangs.
+async fn hochladen(app: &axum::Router, cookie: &str, einsatz: i64, daten: &[u8]) -> i64 {
     let mut body = format!(
         "--{GRENZE}\r\nContent-Disposition: form-data; name=\"datei\"; \
          filename=\"foto.jpg\"\r\nContent-Type: application/octet-stream\r\n\r\n"
@@ -39,6 +39,12 @@ async fn hochladen(app: &axum::Router, cookie: &str, einsatz: i64, daten: &[u8])
         .await
         .unwrap();
     assert_eq!(antwort.status(), StatusCode::CREATED);
+    let bytes = axum::body::to_bytes(antwort.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()[0]["id"]
+        .as_i64()
+        .unwrap()
 }
 
 /// Ein Kartenhintergrund mit `bytes` Bytes, direkt in der Datenbank.
@@ -218,4 +224,142 @@ async fn groesste_dateien_absteigend_mit_namen_und_besitzer() {
     assert_eq!(dateien[2].owner_id, Some(person));
     assert!(!dateien[2].is_storniert);
     assert_eq!(load_largest(&pool, einsatz, 1).await.unwrap().len(), 1);
+}
+
+// ── Route `GET /api/incidents/{id}/storage` (Task 2) ──────────────────────────────────────────
+
+async fn belegung(app: &axum::Router, cookie: &str, einsatz: i64) -> (StatusCode, serde_json::Value) {
+    common::anfrage(
+        app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/storage"),
+        cookie,
+        None,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn storage_liefert_belegung_und_grenze() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    kartenbild(&pool, einsatz, "lageplan.png", 700).await;
+
+    let (s, v) = belegung(&app, &admin, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["used_bytes"].as_i64().unwrap(),
+        lifeline_hub::speicher::einsatz_belegt(&pool, einsatz)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        v["notice_threshold_bytes"].as_i64(),
+        Some(2048 * 1024 * 1024)
+    );
+    assert!(v["mirror_of"].is_null());
+    assert_eq!(v["areas"][0]["area"], "map_backgrounds");
+    assert_eq!(v["areas"][0]["files"], 1);
+    assert_eq!(v["largest_files"][0]["area"], "map_backgrounds");
+    assert_eq!(v["largest_files"][0]["name"], "lageplan.png");
+    assert_eq!(v["largest_files"][0]["bytes"], 700);
+}
+
+/// Ohne Leserecht auf das Modul bleiben Größe und Ablage, Name und Besitzer fallen weg.
+#[tokio::test]
+async fn ohne_modulrecht_kein_name() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    common::person_anhang(&pool, einsatz).await;
+    // Ausblenden sperrt nicht, die benötigte Rolle schon: „Personen“ nur für System-Admins.
+    sqlx::query(
+        "INSERT INTO einsatz_modul_override (einsatz_id, modul_key, benoetigte_rolle) \
+         VALUES (?, 'personen', 'admin')",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let helfer = common::benutzer_anlegen(&app, &admin, "helfer", "keine").await;
+    common::rolle_setzen(&app, &admin, einsatz, helfer, "fuehrungspersonal").await;
+    let helfer = login_cookie(&app, "helfer", "helferpw1").await;
+
+    let (s, v) = belegung(&app, &helfer, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let datei = &v["largest_files"][0];
+    assert_eq!(datei["area"], "persons");
+    assert!(datei["name"].is_null(), "{datei}");
+    assert!(datei["owner_id"].is_null(), "{datei}");
+    assert_eq!(datei["bytes"].as_i64(), Some(MINI_JPEG.len() as i64));
+}
+
+/// Chat-Dateien zeigen nie einen Namen: wer sie sehen darf, regelt der Kanal, nicht das Modul.
+#[tokio::test]
+async fn chat_datei_ohne_namen() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let aid = hochladen(&app, &admin, einsatz, MINI_JPEG).await;
+    let (s, kanaele) = common::anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/chat/channels"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let kanal = kanaele[0]["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/chat/channels/{kanal}/messages"),
+        &admin,
+        Some(&format!(r#"{{"inhalt":"Foto","anhang_ids":[{aid}]}}"#)),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+
+    let (s, v) = belegung(&app, &admin, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let datei = &v["largest_files"][0];
+    assert_eq!(datei["area"], "chat");
+    assert!(datei["name"].is_null(), "{datei}");
+}
+
+#[tokio::test]
+async fn fremder_ohne_lesezugriff_403() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    common::benutzer_anlegen(&app, &admin, "fremd", "keine").await;
+    let fremd = login_cookie(&app, "fremd", "fremdpw1").await;
+
+    let (s, _) = belegung(&app, &fremd, einsatz).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+/// Am Spiegel gilt die Grenze der führenden Instanz: keine Grenze, dafür ihr Name.
+#[tokio::test]
+async fn am_spiegel_ohne_grenze_mit_fuehrender_instanz() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    kartenbild(&pool, einsatz, "lageplan.png", 300).await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+         INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES ({einsatz}, 'fremd/{einsatz}'); \
+         DELETE FROM spiegel_uebernahme"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (s, v) = belegung(&app, &admin, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["notice_threshold_bytes"].is_null(), "{v}");
+    assert!(v["mirror_of"].is_string(), "{v}");
+    assert_eq!(v["used_bytes"], 300);
 }

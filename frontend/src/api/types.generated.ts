@@ -5293,6 +5293,29 @@ export interface components {
             uhs_neu: number;
         };
         /**
+         * @description Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt
+         *     (`GET /api/incidents/{id}/storage`).
+         */
+        IncidentStorage: {
+            /** @description Ablagen mit Bytes, absteigend nach Größe. */
+            areas: components["schemas"]["StorageAreaUsage"][];
+            /** @description Die größten Dateien (höchstens zehn), ohne Entferntes, Unzugeordnetes und Lagestände. */
+            largest_files: components["schemas"]["StorageFile"][];
+            /** @description Am Spiegel: die führende Instanz, nur dort lässt sich aufräumen. */
+            mirror_of?: string | null;
+            /**
+             * Format: int64
+             * @description Ab hier meldet der Server „Viel Speicher belegt“. Fehlt am Spiegel: dort gilt die Grenze
+             *     der führenden Instanz.
+             */
+            notice_threshold_bytes?: number | null;
+            /**
+             * Format: int64
+             * @description Belegte Bytes, wie der Speicherhinweis sie zählt (`speicher::einsatz_belegt`).
+             */
+            used_bytes: number;
+        };
+        /**
          * @description Anliegen eines Anrufs. Wire == `as_str()`.
          * @enum {string}
          */
@@ -9549,6 +9572,40 @@ export interface components {
              *     Fehlt ohne Kopplung.
              */
             vorlage_id?: number | null;
+        };
+        /**
+         * @description Wo die Bytes eines Einsatzes liegen. `removed` ist weich Entferntes (Linker gelöscht,
+         *     Chat-Nachricht als Tombstone, von der Schwärzung zur Entfernung vorgesehen): es bleibt bis
+         *     zur Schwärzung gespeichert. `unassigned` sind Uploads ohne Bindung, die der Sweep nach
+         *     24 h verwirft.
+         * @enum {string}
+         */
+        StorageArea: "documents" | "chat" | "etb" | "persons" | "damages" | "animals" | "uhs_files" | "uhs_plans" | "report_attachments" | "order_attachments" | "map_backgrounds" | "foreign_layers" | "layer_snapshots" | "removed" | "unassigned";
+        /** @description Bytes und Dateien einer Ablage. */
+        StorageAreaUsage: {
+            area: components["schemas"]["StorageArea"];
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            files: number;
+        };
+        /**
+         * @description Eine der größten Dateien. `name` und `owner_id` fehlen, wenn das Konto das Modul der Ablage
+         *     nicht lesen darf, bei Chat-Dateien immer; `owner_id` auch, wenn der Besitzer storniert ist.
+         */
+        StorageFile: {
+            area: components["schemas"]["StorageArea"];
+            /** Format: int64 */
+            bytes: number;
+            /** @description Zeitpunkt im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC). */
+            created_at?: string | null;
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Besitzer in der Ablage (Dokument, Person, Schaden, Tier, UHS, Lagebericht, Befehl,
+             *     Fremdebene, ETB-Eintrag) für den Sprung dorthin.
+             */
+            owner_id?: number | null;
         };
         /**
          * @description Storno-Stand eines Datensatzes für eine offene Detailseite (LLH-1832, Spec `storno-sperre`):

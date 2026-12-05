@@ -106,6 +106,7 @@ pub mod schaden_anhang;
 pub mod schichtmodell;
 pub mod shell;
 pub mod sitzung;
+pub mod speicher_belegung;
 pub mod sprechgruppe;
 pub mod stammdaten_eingang;
 pub mod stammdaten_schnappschuss;

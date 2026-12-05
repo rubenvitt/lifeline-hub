@@ -79,6 +79,37 @@ pub struct FileRow {
     pub is_storniert: bool,
 }
 
+/// Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt
+/// (`GET /api/incidents/{id}/storage`).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct IncidentStorage {
+    /// Belegte Bytes, wie der Speicherhinweis sie zählt (`speicher::einsatz_belegt`).
+    pub used_bytes: i64,
+    /// Ab hier meldet der Server „Viel Speicher belegt“. Fehlt am Spiegel: dort gilt die Grenze
+    /// der führenden Instanz.
+    pub notice_threshold_bytes: Option<i64>,
+    /// Am Spiegel: die führende Instanz, nur dort lässt sich aufräumen.
+    pub mirror_of: Option<String>,
+    /// Ablagen mit Bytes, absteigend nach Größe.
+    pub areas: Vec<StorageAreaUsage>,
+    /// Die größten Dateien (höchstens zehn), ohne Entferntes, Unzugeordnetes und Lagestände.
+    pub largest_files: Vec<StorageFile>,
+}
+
+/// Eine der größten Dateien. `name` und `owner_id` fehlen, wenn das Konto das Modul der Ablage
+/// nicht lesen darf, bei Chat-Dateien immer; `owner_id` auch, wenn der Besitzer storniert ist.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct StorageFile {
+    pub area: StorageArea,
+    pub name: Option<String>,
+    pub bytes: i64,
+    /// Zeitpunkt im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC).
+    pub created_at: Option<String>,
+    /// Besitzer in der Ablage (Dokument, Person, Schaden, Tier, UHS, Lagebericht, Befehl,
+    /// Fremdebene, ETB-Eintrag) für den Sprung dorthin.
+    pub owner_id: Option<i64>,
+}
+
 /// Lebender Modul-Linker einer Ablage: `(Tabelle, Ablage, Linker hat geloescht_at)`. Höchstens
 /// einer je Anhang (`anhang_id UNIQUE`); die Reihenfolge ist die des Registers
 /// `anhang::repo::MODUL_LINKER`, dessen Wächter jeden Linker kennt.

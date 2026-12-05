@@ -13171,6 +13171,51 @@
           }
         }
       },
+      "IncidentStorage": {
+        "type": "object",
+        "description": "Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt\n(`GET /api/incidents/{id}/storage`).",
+        "required": [
+          "used_bytes",
+          "areas",
+          "largest_files"
+        ],
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageAreaUsage"
+            },
+            "description": "Ablagen mit Bytes, absteigend nach Größe."
+          },
+          "largest_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageFile"
+            },
+            "description": "Die größten Dateien (höchstens zehn), ohne Entferntes, Unzugeordnetes und Lagestände."
+          },
+          "mirror_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Am Spiegel: die führende Instanz, nur dort lässt sich aufräumen."
+          },
+          "notice_threshold_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ab hier meldet der Server „Viel Speicher belegt“. Fehlt am Spiegel: dort gilt die Grenze\nder führenden Instanz."
+          },
+          "used_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Belegte Bytes, wie der Speicherhinweis sie zählt (`speicher::einsatz_belegt`)."
+          }
+        }
+      },
       "InfotelefonAnliegen": {
         "type": "string",
         "description": "Anliegen eines Anrufs. Wire == `as_str()`.",
@@ -23813,6 +23858,87 @@
             ],
             "format": "int64",
             "description": "Gekoppelte Einsatz-Vorlage derselben Organisation (LLH-1375): wählt der Anlegedialog\ndieses Stichwort, stellt sich die Vorlage ein, solange niemand sie von Hand gewählt hat.\nFehlt ohne Kopplung."
+          }
+        }
+      },
+      "StorageArea": {
+        "type": "string",
+        "description": "Wo die Bytes eines Einsatzes liegen. `removed` ist weich Entferntes (Linker gelöscht,\nChat-Nachricht als Tombstone, von der Schwärzung zur Entfernung vorgesehen): es bleibt bis\nzur Schwärzung gespeichert. `unassigned` sind Uploads ohne Bindung, die der Sweep nach\n24 h verwirft.",
+        "enum": [
+          "documents",
+          "chat",
+          "etb",
+          "persons",
+          "damages",
+          "animals",
+          "uhs_files",
+          "uhs_plans",
+          "report_attachments",
+          "order_attachments",
+          "map_backgrounds",
+          "foreign_layers",
+          "layer_snapshots",
+          "removed",
+          "unassigned"
+        ]
+      },
+      "StorageAreaUsage": {
+        "type": "object",
+        "description": "Bytes und Dateien einer Ablage.",
+        "required": [
+          "area",
+          "bytes",
+          "files"
+        ],
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/StorageArea"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StorageFile": {
+        "type": "object",
+        "description": "Eine der größten Dateien. `name` und `owner_id` fehlen, wenn das Konto das Modul der Ablage\nnicht lesen darf, bei Chat-Dateien immer; `owner_id` auch, wenn der Besitzer storniert ist.",
+        "required": [
+          "area",
+          "bytes"
+        ],
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/StorageArea"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zeitpunkt im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC)."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Besitzer in der Ablage (Dokument, Person, Schaden, Tier, UHS, Lagebericht, Befehl,\nFremdebene, ETB-Eintrag) für den Sprung dorthin."
           }
         }
       },

@@ -619,6 +619,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/retention-categories",
             get(routes::einsatz::kategorien_lesen),
         )
+        // Speicherbelegung für die Sektion „Speicher“ (LLH-2459).
+        .route(
+            "/api/incidents/{id}/storage",
+            get(routes::speicher_belegung::load_speicher_belegung),
+        )
         .route(
             "/api/incidents/{id}/settings",
             get(routes::einsatz::einstellungen_laden).put(routes::einsatz::einstellungen_setzen),
