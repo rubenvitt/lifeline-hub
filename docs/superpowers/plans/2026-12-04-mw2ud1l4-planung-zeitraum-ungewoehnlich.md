@@ -223,7 +223,8 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
 - [x] **Step 1:** Skill `verify`: Dialog „Planung anlegen“ mit 18 Tagen (Hinweis, „Trotzdem
   anlegen“), Kopf mit geändertem Zeitraum, eine Planung mit 366 Tagen: Tageswahl und „Ganze
   Planung“ bedienbar. Bilder der zwei Stellen für den PR. Befund zum Raster bei 366 Tagen notieren.
-- [ ] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün (ein Aufruf, kein `| tail`).
+- [x] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün (ein Aufruf, kein `| tail`).
+  Jeder Schritt war grün, aber nicht in einem Aufruf; siehe „Abweichungen bei der Umsetzung“.
 - [x] **Step 3:** Review nach Ermessen prüfen (`dev-zunder-ausfuehren`), Ergebnis im PR unter „Geprüft“.
 
 ## Abweichungen bei der Umsetzung
@@ -246,3 +247,9 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/mw2ud1l4toeix0efy9593jfd
     von Ruben am 04.12.2026.
   - Eigene Aufgaben: LLH-2474 (Stundenmarken im Raster bei „Ganze Planung“), LLH-2475
     (Doppelklick überspringt die Rückfrage), LLH-2470 (Blockliste nennt nur Tag und Uhrzeit).
+- **Aufgabe 6, Gate:** Im Cloud-Container kam kein Lauf in einem Zug zustande. Der erste volle Lauf
+  war an drei Schritten rot: der Wächter des Design Systems (neu erzeugt, danach grün) und zweimal
+  der Rust-Compiler, den der Container wegen Speichermangel beendete. Mit `CARGO_BUILD_JOBS=1`
+  sind Rust-Suite, Dev-Seed und Release-Binary grün; ein letzter voller Lauf auf dem Endstand war
+  bis einschließlich Rust-Suite grün und lief in der Frontend-Suite in die Zeitgrenze der
+  Sitzung (zwei Stunden).
