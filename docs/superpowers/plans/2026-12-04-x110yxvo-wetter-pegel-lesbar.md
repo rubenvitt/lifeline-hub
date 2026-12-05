@@ -281,7 +281,7 @@ erzeugte Dateien unter `docs/design/design-system/project/`, ggf.
 
 ### Task 9: Gates und PR
 
-- [ ] **Schritt 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ohne `| tail`).
-- [ ] **Schritt 2:** Bilder der Änderung (vorher/nachher) für PR und Meldung.
-- [ ] **Schritt 3:** Push, PR gegen `alpha` mit Entwurf, Plan und Umsetzung; Zunder `review` mit
+- [x] **Schritt 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` (ein Aufruf, ohne `| tail`).
+- [x] **Schritt 2:** Bilder der Änderung (vorher/nachher) für PR und Meldung.
+- [x] **Schritt 3:** Push, PR gegen `alpha` mit Entwurf, Plan und Umsetzung; Zunder `review` mit
   `pr_url`.
