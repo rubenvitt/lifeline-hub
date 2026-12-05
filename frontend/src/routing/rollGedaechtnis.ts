@@ -33,6 +33,7 @@ export const ZIEL_PARAMETER = [
   'nachforderung',
   'person',
   'uhs',
+  'kopplung',
 ] as const;
 
 let ersatz = new Map<string, number>();

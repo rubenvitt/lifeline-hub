@@ -230,7 +230,10 @@ async fn nachforderung_eingetroffen_erreicht_ersteller_und_s4() {
         assert_eq!(neueste["detail"], "2× an Leitstelle");
         assert_eq!(
             neueste["pfad"],
-            format!("/einsaetze/{}/nachforderungen", w.einsatz)
+            format!(
+                "/einsaetze/{}/nachforderungen?nachforderung={nf}",
+                w.einsatz
+            )
         );
         // Ältere Hinweise nennen den Status ihres Wechsels, nicht den heutigen.
         let titel: Vec<&str> = gelesen
@@ -387,7 +390,10 @@ async fn absetzen_meldet_s4() {
     assert_eq!(gelesen[0]["detail"], "2× an Leitstelle");
     assert_eq!(
         gelesen[0]["pfad"],
-        format!("/einsaetze/{}/nachforderungen", w.einsatz)
+        format!(
+            "/einsaetze/{}/nachforderungen?nachforderung={nf}",
+            w.einsatz
+        )
     );
     assert!(w.lesen_alle(&w.cookie("annika").await).await.is_empty());
     assert!(w.lesen_alle(&w.cookie("carla").await).await.is_empty());

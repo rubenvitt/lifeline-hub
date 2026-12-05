@@ -2056,8 +2056,9 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
 
 - **Item-Route** `/einsaetze/:id/<modul>/:<modul>Id` bei Vollseiten-Detail (uhs, br, lagebericht,
   befehl, person, tier, schaden, einheiten, personal), sonst **Query-Param** `?<modul>=<id>`
-  (`?fahrzeug=`, `?abschnitt=`, `?meldung=`, `?auftrag=`, `?erinnerung=`, `?gefahrengebiet=`, ETB
-  `?eintrag=`);
+  (`?fahrzeug=`, `?abschnitt=`, `?meldung=` an Meldungen und Lagemeldungen, `?auftrag=`,
+  `?erinnerung=`, `?gefahrengebiet=`, ETB `?eintrag=`; `?kopplung=` an der Geräteliste des
+  Einsatzes hebt das Gerät hervor und öffnet „Verlängern“, LLH-2429);
   `?neu=1` fokussiert die Schnellerfassung. Stabile DB-`id`; `parseRouteId`.
 - **Ein Objekt, das es nicht (mehr) gibt** (LLH-1827, Spec `seiten-zustaende`, Change
   `a12ms7g9-seitenzustaende` D4/D5), eine Form je Weg:
