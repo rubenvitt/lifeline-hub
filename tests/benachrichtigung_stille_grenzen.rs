@@ -348,6 +348,83 @@ async fn dienst_zu_lang_ohne_abloesung_und_kraefteuebersicht_springt_zur_einheit
     );
 }
 
+impl Welt {
+    /// Löst die Einheit auf, nachdem der Hinweis entstanden ist (LLH-2482).
+    async fn aufloesen(&self, einheit: i64) {
+        sqlx::query(
+            "UPDATE einsatz_einheit SET aufgeloest_at = '2026-12-03 19:00:00' WHERE id = ?",
+        )
+        .bind(einheit)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    /// Der Pfad des offenen Eingangs der Art, gelesen wie die Glocke.
+    async fn pfad(&self, art: &str) -> Value {
+        self.eintrag(art).await["pfad"].clone()
+    }
+}
+
+/// Eine aufgelöste Einheit fehlt in der Kräfteübersicht (LLH-2482): „Dienst zu lang“ springt
+/// dann zur Einheit selbst, die ihr Modul mit Verlauf weiter zeigt, statt in den Seitenblick.
+#[tokio::test]
+async fn dienst_zu_lang_einer_aufgeloesten_einheit_springt_zur_einheit() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    dienst_zu_lang_pfad(&w, zug).await;
+    w.aufloesen(zug).await;
+    assert_eq!(
+        w.pfad("dienst_zu_lang").await,
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
+    );
+}
+
+/// Eine aufgelöste Untereinheit steht nicht mehr an der Karte ihres Verbands (LLH-2482): auch mit
+/// laufender Schicht des Verbands springt „Dienst zu lang“ zur Einheit selbst.
+#[tokio::test]
+async fn dienst_zu_lang_einer_aufgeloesten_untereinheit_springt_zur_einheit() {
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    let trupp = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Trupp").await;
+    sqlx::query("UPDATE einsatz_einheit SET ueber_einheit_id = ? WHERE id = ?")
+        .bind(zug)
+        .bind(trupp)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    w.laufende_schicht(zug).await;
+    dienst_zu_lang_pfad(&w, trupp).await;
+    w.aufloesen(trupp).await;
+    assert_eq!(
+        w.pfad("dienst_zu_lang").await,
+        format!("/einsaetze/{}/einheiten/{trupp}", w.einsatz)
+    );
+}
+
+/// Dasselbe für „Rückmeldung überfällig“ (LLH-2482): eine inzwischen aufgelöste Einheit öffnet
+/// nicht den Seitenblick, sondern die Einheit.
+#[tokio::test]
+async fn rueckmeldung_ueberfaellig_einer_aufgeloesten_einheit_springt_zur_einheit() {
+    use lifeline_hub::meldung::rueckmeldung::ueberfaellige_melden;
+    let w = welt().await;
+    let zug = einheit_bilden(&w.app, &w.admin, w.einsatz, "1. Zug").await;
+    w.zeitachse(zug, "eintreffen", "2026-12-03 08:00:00").await;
+    assert_eq!(
+        ueberfaellige_melden(&w.pool, &w.live, t("2026-12-03 09:00:00")).await,
+        1
+    );
+    assert_eq!(
+        w.pfad("rueckmeldung_ueberfaellig").await,
+        format!("/einsaetze/{}/kraefteuebersicht?einheit={zug}", w.einsatz)
+    );
+    w.aufloesen(zug).await;
+    assert_eq!(
+        w.pfad("rueckmeldung_ueberfaellig").await,
+        format!("/einsaetze/{}/einheiten/{zug}", w.einsatz)
+    );
+}
+
 // ── 3a: Nachforderung überfällig ────────────────────────────────────────────────────────────────
 
 /// Spec „Nachforderung überfällig“: zugesagt mit erwarteter Eintreffzeit; nach ihr ein Eingang an

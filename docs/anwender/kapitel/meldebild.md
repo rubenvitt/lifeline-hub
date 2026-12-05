@@ -331,7 +331,8 @@ Organisation; sie gilt für jeden Einsatz ohne eigene Frist. Wird die letzte Rü
 Einheit überfällig, bekommen alle, die Meldungen bearbeiten, einmal den Eingang „Rückmeldung
 überfällig“ mit der Einheit; erst eine neue Rückmeldung, die wieder überfällig wird, meldet erneut.
 Der Eingang öffnet den Seitenblick der Einheit, wo „Rückmeldung erfassen“ bereitsteht; ist die
-Kräfteübersicht im Einsatz ausgeblendet, öffnet er die Einheit im Modul Einheiten. Ebenso meldet
+Kräfteübersicht im Einsatz ausgeblendet oder die Einheit inzwischen aufgelöst, öffnet er die
+Einheit im Modul Einheiten. Ebenso meldet
 sich eine Einheit ohne jede Rückmeldung einmal, sobald die Frist ab ihrem Eintreffen abläuft; ein
 neues Eintreffen, etwa nach Ablösung oder Entlassung, meldet wieder. Aufgelöste Einheiten melden
 nichts.
