@@ -146,7 +146,8 @@ Ladezustände, Verwaltungsbänder (Datenträger, Storno, Live-Verbindung), Druck
   überfällige Aufträge/Erinnerungen/Nachforderungen springen auf die gefilterte Liste bzw. bei
   einem Treffer auf den Datensatz.
 - **F2 (LLH-2429) Alarmzone: Sprungziele je Eingang prüfen.** Jeder Eingang „Öffnen“ landet dort, wo die
-  Handlung geschieht (Server `benachrichtigung/text.rs`, `pfad`).
+  Handlung geschieht (Server `benachrichtigung/text.rs`, `pfad`). Umgesetzt, Tabelle Art → Ziel in
+  `2026-12-04-xjpeoeza-alarmzone-sprungziele-design.md`; Regeln in ADR-0157.
 - **F3 (LLH-2430) Überblick, Abschnittskarte:** Gründe („keine Rückm.“, „Ausfall“) führen in die Kräfteübersicht,
   eingegrenzt auf den Abschnitt und die Sicht „Aufmerksamkeit“.
 - **F4 (LLH-2431) Etiketten an Stammdaten** ohne Weg: Abschnitt „ohne Leiter“, Material „Desinfektion

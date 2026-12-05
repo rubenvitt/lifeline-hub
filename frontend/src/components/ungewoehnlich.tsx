@@ -278,3 +278,4 @@ export function UngewoehnlichRueckfrage({
 }
 
 export { ZUKUNFT_TOLERANZ_S, zukunftGrund } from '../anzeige/zukunftGrund';
+export { vorBeginnGrund } from '../anzeige/vorBeginnGrund';

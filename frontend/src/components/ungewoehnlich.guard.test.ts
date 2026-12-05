@@ -47,7 +47,8 @@ const ERLAUBT: Record<string, { anzahl: number; sorte: Sorte; grund: string }> =
     sorte: 'Uhrentoleranz',
     grund:
       'Maßnahme „Durchgeführt“ ist offline vormerkbar, der Server kappt über ' +
-      '`support::durchfuehrungszeitpunkt` (60 s).',
+      '`support::durchfuehrungszeitpunkt` (60 s). Nach unten gibt es keine Sperre: eine Zeit vor ' +
+      'dem Einsatzbeginn fragt das Paneel einmal nach (LLH-2423).',
   },
   'betreuung/BetreuungDialoge.tsx': {
     anzahl: 1,

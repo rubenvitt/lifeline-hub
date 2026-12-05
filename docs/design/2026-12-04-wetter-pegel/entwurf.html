@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wetter &amp; Pegel lesbar machen</title>
+<style>
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-500.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-700.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-500.woff2') format('woff2');font-weight:500}
+
+/* Rollen 1:1 aus frontend/src/theme/rollen.css (Stand alpha 04.12.2026) */
+.tag{--grund:#e6e7e9;--flaeche:#fff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--kopf:#e6e7e9;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--text2:#272d34;--gedaempft:#323941;--bedienText:#114577;--alarm:#b02318;--alarmText:#88140d;--alarmFlaeche:#f9e3e3;--achtungText:#604200;--achtungFlaeche:#f7efd5;--achtung:#7a5200}
+.nacht{--grund:#08090b;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--kopf:#151719;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--text2:#c6ccd2;--gedaempft:#9fa7b0;--bedienText:#8ec2f0;--alarm:#ff6b6b;--alarmText:#ff6b6b;--alarmFlaeche:#1c0a0d;--achtungText:#e8cc3a;--achtungFlaeche:#1c1705;--achtung:#e8cc3a}
+
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;background:#2a2d31;color:#e8ebee;-webkit-font-smoothing:antialiased}
+.mono{font-family:'LFH JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+header.doc{padding:32px 32px 8px;max-width:1200px}
+header.doc h1{font:600 22px/1.25 'LFH Archivo';margin:0 0 6px}
+header.doc p{font:400 14px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 6px;max-width:900px}
+section.stelle{padding:28px max(16px,2vw);border-top:1px solid #3a3f45}
+section.stelle > h2{font:600 17px/1.3 'LFH Archivo';margin:0 0 4px}
+section.stelle > p{font:400 13px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 16px;max-width:980px}
+.paar{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.paar figure{margin:0;min-width:0;max-width:100%}
+.paar figcaption{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:#a0a8b1;margin:0 0 8px}
+.rollen{overflow-x:auto;max-width:100%}
+.vorher img{display:block;border:1px solid #3a3f45;max-width:100%;height:auto}
+.notiz{font:400 12px/1.45 'LFH Archivo';color:#c6ccd2;max-width:380px}
+.notiz b{color:#fff}
+.notiz ul{margin:6px 0 0;padding-left:18px}
+.notiz li{margin:0 0 6px}
+
+/* ── Inhaltsfläche der App ── */
+.inhalt{background:var(--grund);color:var(--text);padding:16px 24px;display:grid;gap:12px;border:1px solid #3a3f45;font:400 14px/1.35 'LFH Archivo'}
+.inhalt.fuekw{width:1094px}
+.inhalt.handy{width:390px;padding:12px;gap:8px}
+.skopf{display:flex;align-items:baseline;gap:14px}
+.skopf h1{font:600 19px 'LFH Archivo';margin:0}
+.skopf .meta{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.pan{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);min-width:0}
+.pk{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 12px;border-bottom:1px solid var(--linie);background:var(--flaeche2)}
+.pk b{font:600 12px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
+.pk span{font:400 12px 'LFH Archivo';color:var(--gedaempft);text-align:right}
+.aug{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+.ged{color:var(--gedaempft)}
+.klein{font-size:12px}
+.lnk{color:var(--bedienText);font-weight:600;font-size:13px}
+
+/* Status-Marke wie der Baustein `Status`: Fläche, Formzeichen, Wort */
+.st{display:inline-flex;align-items:center;gap:6px;padding:1px 7px 1px 5px;font:500 12px/18px 'LFH Archivo';white-space:nowrap}
+.st i{display:inline-block;font-style:normal;font-size:9px;line-height:1}
+.st.achtung{background:var(--achtungFlaeche);color:var(--achtungText)}
+.st.alarm{background:var(--alarmFlaeche);color:var(--alarmText)}
+
+/* Warnungen */
+.warn{padding:10px 12px;border-bottom:1px solid var(--linie);display:grid;gap:5px}
+.warn:last-child{border-bottom:0}
+.warn .z1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.warn .z1 b{font:600 16px 'LFH Archivo'}
+.warn .zt{font:400 13px 'LFH Archivo';font-variant-numeric:tabular-nums;color:var(--text2)}
+.gruppe{padding:10px 12px 0}
+
+/* Vorhersage als Tabelle */
+table.vh{width:100%;border-collapse:collapse;table-layout:fixed}
+table.vh th{font:600 11px/1.2 'LFH Archivo';letter-spacing:.1em;text-transform:uppercase;color:var(--gedaempft);padding:8px 12px;border-bottom:1px solid var(--linieStark);text-align:right;vertical-align:bottom}
+table.vh th small{display:block;font:400 11px 'LFH Archivo';letter-spacing:0;text-transform:none}
+table.vh th.l,table.vh td.l{text-align:left}
+table.vh td{padding:0 12px;height:34px;border-bottom:1px solid var(--linie);text-align:right;font:400 13px 'LFH JetBrains Mono';font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+table.vh td.zeit{color:var(--text);font-weight:500}
+table.vh td.wind{font:400 13px 'LFH Archivo';font-variant-numeric:tabular-nums;color:var(--text2)}
+table.vh tr.tagk td{height:26px;background:var(--flaeche2);text-align:left;font:600 11px 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+table.vh tr.tagk td span{font:500 12px 'LFH JetBrains Mono';letter-spacing:0;text-transform:none;margin-left:8px;color:var(--text2)}
+table.vh tr.sum td{border-bottom:0;border-top:1px solid var(--linieStark);color:var(--text2)}
+table.vh tr.sum td.l{font:600 11px 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+table.vh td.fett{font-weight:500}
+table.vh td.marken{text-align:left;font-family:'LFH Archivo'}
+table.vh td.marken .st+.st{margin-left:6px}
+.bz{display:flex;align-items:center;gap:10px;justify-content:flex-start}
+.bz .wert{flex:0 0 auto;min-width:4ch;text-align:right}
+.bz .spur{flex:1 1 auto;height:6px;background:var(--flaeche3);max-width:150px}
+.bz .spur i{display:block;height:100%;background:var(--text2)}
+/* Handy: Balken als Strich unter dem Wert, Marken als eigene Zeile */
+.handy table.vh th,.handy table.vh td{padding-inline:5px}
+.handy table.vh td{font-size:12px;height:32px}
+.handy table.vh td.wind{font-size:12px}
+.handy table.vh td.b{position:relative}
+.handy table.vh td.b::after{content:'';position:absolute;left:5px;right:5px;bottom:3px;height:3px;background:linear-gradient(to left,var(--text2) var(--w),var(--flaeche3) var(--w))}
+.handy table.vh tr.mz td{height:auto;padding-block:0 6px;text-align:left}
+.handy table.vh tr.hat td{border-bottom:0}
+
+/* Pegel */
+.pegel{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;padding:12px;border-bottom:1px solid var(--linie);align-items:center}
+.pegel:last-child{border-bottom:0}
+.handy .pegel{grid-template-columns:1fr;gap:6px}
+.pegel .wert{font:500 28px 'LFH JetBrains Mono';font-variant-numeric:tabular-nums}
+.pegel .wert small{font:400 14px 'LFH Archivo';color:var(--gedaempft);margin-left:4px}
+.pegel .zl{font-size:12px;color:var(--text2);margin-top:2px}
+svg.kurve{display:block;width:100%;height:auto}
+svg.kurve text{font:400 11px 'LFH JetBrains Mono';fill:var(--gedaempft)}
+svg.kurve text.w{font:400 11px 'LFH Archivo'}
+svg.kurve .raster{stroke:var(--linie);stroke-width:1}
+svg.kurve .grund{stroke:var(--linieStark);stroke-width:1}
+svg.kurve .linie{stroke:var(--text);stroke-width:2;fill:none}
+svg.kurve .prog{stroke:var(--gedaempft);stroke-width:1;stroke-dasharray:4 3}
+svg.kurve .tagw{stroke:var(--linieStark);stroke-width:1;stroke-dasharray:1 3}
+svg.kurve circle{fill:var(--text);stroke:var(--flaeche);stroke-width:2}
+
+/* Aktuelle Bedingungen, flach */
+.band{display:grid;grid-template-columns:repeat(4,1fr)}
+.handy .band{grid-template-columns:repeat(2,1fr)}
+.kz{padding:10px 12px;border-right:1px solid var(--linie);border-bottom:1px solid var(--linie)}
+.kz:last-child{border-right:0}
+.kz .w{font:500 24px 'LFH JetBrains Mono';font-variant-numeric:tabular-nums;margin-top:6px}
+.kz .w small{font:400 12px 'LFH JetBrains Mono';color:var(--gedaempft);margin-left:4px}
+.kz .n{font-size:12px;color:var(--gedaempft)}
+.raster6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 12px;padding:10px 12px}
+.handy .raster6{grid-template-columns:repeat(3,1fr)}
+.raster6 div b{display:block;font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.raster6 div span{font:400 13px 'LFH JetBrains Mono'}
+.raster6 div span.wort{font-family:'LFH Archivo'}
+.quelle{font-size:12px;color:var(--gedaempft);padding:2px 0}
+.leerz{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 12px;background:var(--flaeche2)}
+.falz{border-top:1px dashed #a0a8b1;position:relative;height:0;margin:0 -12px}
+.falz::after{content:'erste Schirmhöhe';position:absolute;right:4px;top:-16px;font:600 10px 'LFH Archivo';letter-spacing:.1em;text-transform:uppercase;color:#a0a8b1}
+
+/* Schema der Reihenfolge */
+.schema{display:grid;gap:4px;width:230px}
+.schema div{padding:8px 10px;background:#1f2123;box-shadow:inset 0 0 0 1px #3a3f45;font:500 13px 'LFH Archivo';color:#e8ebee;display:flex;justify-content:space-between}
+.schema div.neu{box-shadow:inset 3px 0 0 #4d94d6,inset 0 0 0 1px #3a3f45}
+.schema div.kl{font-weight:400;color:#a0a8b1;padding-block:5px}
+.schema div span{font:400 11px 'LFH Archivo';color:#a0a8b1}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>LLH-2421 · Wetter &amp; Pegel lesbar machen</h1>
+  <p>Entwurf zu den Stellen W1–W5 aus dem Bedien-Durchgang LLH-2280. Gezeigt ist die Inhaltsfläche der Seite am Fükw (1440 × 900, Nacht und Tag) und am Handy (390 px), mit den Zahlen der Übungslage „Starkregen Musterstadt“ am 04.12.2026 um 1958.</p>
+  <p>Kein neuer Farbton, kein neues Kürzel. Schwellen kommen nur aus den veröffentlichten Warnkriterien des Deutschen Wetterdienstes; Meldestufen zeigt der Entwurf nicht, weil die Pegelquelle keine liefert.</p>
+</header>
+
+<section class="stelle" id="seite">
+  <h2>Die Seite neu · Reihenfolge A (W5, W1, W2, W4)</h2>
+  <p>Amtliche Warnungen, dann das Kommende (Vorhersage als Tabelle), dann die Pegel mit großer Kurve, zuletzt die aktuellen Messwerte als flaches Band. Die Quellenangabe steht einmal am Seitenende.</p>
+  <div class="paar">
+    <figure class="vorher"><figcaption>Vorher · Fükw, Nacht</figcaption><img src="vorher/wetter-pegel.dunkel.png" width="720" alt="Seite Wetter und Pegel vorher: Warnungen, Pegel mit kleiner Kurve, darunter aktuelle Bedingungen links und der Anfang der Vorhersage rechts unten"></figure>
+  </div>
+  <div class="paar" style="margin-top:20px">
+    <figure><figcaption>Entwurf · Fükw, Nacht</figcaption><div class="rollen"><div id="seite-nacht"></div></div></figure>
+  </div>
+  <div class="paar" style="margin-top:20px">
+    <figure><figcaption>Entwurf · Fükw, Tag</figcaption><div class="rollen"><div id="seite-tag"></div></div></figure>
+  </div>
+</section>
+
+<section class="stelle" id="vorhersage">
+  <h2>W1 · Vorhersage als Tabelle, Auffälliges hervorgehoben</h2>
+  <p>Jeder Wert steht unter seinem Spaltenkopf, die Einheit im Kopf. Der Tag steht als Zwischenzeile, darunter nur Stunden; „040000“ entfällt. Balken zeigen die Menge auf fester Skala, ohne etwas zu bewerten. Variante A setzt zusätzlich eine Marke, wo ein Stundenwert ein Warnkriterium des DWD erreicht; Variante B lässt es bei den Balken.</p>
+  <div class="paar">
+    <figure><figcaption>A · Balken und DWD-Marke (empfohlen)</figcaption><div class="rollen"><div id="vh-a"></div></div></figure>
+    <figure><figcaption>B · nur Balken, keine Bewertung</figcaption><div class="rollen"><div id="vh-b"></div></div></figure>
+  </div>
+  <div class="paar" style="margin-top:16px">
+    <div class="notiz"><b>Zeile = drei Stunden.</b> Heute zeigt die Liste den Wert jeder dritten Stunde; eine Böe um 2000 fehlt, wenn nur 1900 und 2200 dastehen. Im Entwurf fasst eine Zeile ihre drei Stunden zusammen:
+      <ul><li>Regen: Summe</li><li>Wahrscheinlichkeit und Böen: höchster Wert</li><li>Temperatur und Wind: Wert zu Beginn</li><li>Fußzeile: Regensumme und stärkste Böe über 24 h</li></ul></div>
+    <div class="notiz"><b>Marken in A</b> nach <span class="mono">dwd.de › Warnkriterien</span>, geprüft je Stunde:
+      <ul><li>Böen: über 50 km/h Windböen · ab 65 Sturmböen · ab 90 schwere Sturmböen · ab 105 orkanartige Böen · ab 120 Orkanböen</li><li>Regen in 1 h: ab 15 l/m² Starkregen · über 25 heftiger Starkregen · über 40 extrem heftiger Starkregen</li><li>Temperatur unter 0 °C: Frost</li></ul>
+      Ton wie bei den Warnungen: Stufe 1–2 gelb, Stufe 3–4 rot, immer mit Wort. Kein Alarm, kein Zähler.</div>
+  </div>
+</section>
+
+<section class="stelle" id="pegel">
+  <h2>W2 · Pegelkurve groß, mit Achsen</h2>
+  <p>Die Kurve füllt die Zeile neben dem Wert: Höhenlinien mit Meterangabe, Zeitachse in Sechs-Stunden-Schritten mit Tageswechsel, die erfasste Prognose als gestrichelte Linie. Meldestufen fehlen bewusst: PEGELONLINE liefert am Messwert keine, und die Meldestufen der Länder sind nur über die Kartenebene „Hochwasser“ da, ohne Zuordnung zur Station.</p>
+  <div class="paar">
+    <figure><figcaption>Entwurf · Nacht</figcaption><div class="rollen"><div id="pegel-nacht"></div></div></figure>
+  </div>
+</section>
+
+<section class="stelle" id="warnungen">
+  <h2>W3 · Warnungszeiten und Versalien</h2>
+  <p>Reicht ein Zeitraum über heute hinaus, tragen beide Enden den Tag; liegt er ganz heute, keines. Die Überschrift des DWD („Amtliche WARNUNG vor DAUERREGEN“) wiederholt Stufe und Ereignis und entfällt in der Zeile; sie steht als erster Satz im aufgeklappten Wortlaut.</p>
+  <div class="paar">
+    <figure><figcaption>Entwurf · Tag</figcaption><div class="rollen"><div id="warn-tag"></div></div></figure>
+    <div class="notiz"><b>Schreibweise bleibt die der App</b> (LLH-2278): taktisch „seit 041657 · bis 050457“, bei „Datum und Uhrzeit“ „seit 04.12. 16:57 · bis 05.12. 04:57“. Heute stünde „seit 1657 · bis 050457“.</div>
+  </div>
+</section>
+
+<section class="stelle" id="reihenfolge">
+  <h2>W5 · Reihenfolge: zwei Wege</h2>
+  <p>A stellt das Kommende immer direkt unter die Warnungen. B lässt den Pegel vorn, sobald die Führung einen festgelegt hat (Regel aus LLH-1117), und tauscht nur Vorhersage und aktuelle Messwerte. Ohne festgelegten Pegel sind beide gleich: Der Pegel bleibt eine Zeile am Ende.</p>
+  <div class="paar">
+    <figure><figcaption>Heute, mit Pegel</figcaption><div class="schema"><div>Warnungen</div><div>Pegel</div><div>Aktuelle Bedingungen <span>links</span></div><div>Vorhersage <span>rechts</span></div></div></figure>
+    <figure><figcaption>A · Kommendes zuerst (empfohlen)</figcaption><div class="schema"><div>Warnungen</div><div class="neu">Vorhersage</div><div>Pegel</div><div class="neu">Aktuelle Bedingungen <span>flach</span></div><div class="kl">Quellen</div></div></figure>
+    <figure><figcaption>B · Pegel bleibt vorn</figcaption><div class="schema"><div>Warnungen</div><div>Pegel</div><div class="neu">Vorhersage</div><div class="neu">Aktuelle Bedingungen <span>flach</span></div><div class="kl">Quellen</div></div></figure>
+  </div>
+</section>
+
+<section class="stelle" id="handy">
+  <h2>Handy · 390 px</h2>
+  <p>Dieselbe Reihenfolge, dieselbe Tabelle: sechs schmale Spalten, die Balken als Strich unter dem Wert, die Marken in einer eigenen Zeile. Die Vorhersage beginnt in der ersten Schirmhöhe statt nach zwei.</p>
+  <div class="paar">
+    <figure><figcaption>Entwurf · Nacht</figcaption><div id="handy-nacht"></div></figure>
+    <figure><figcaption>Entwurf · Tag</figcaption><div id="handy-tag"></div></figure>
+  </div>
+</section>
+
+<script>
+// Übungslage, 04.12.2026 1958. Zeilen: [Zeit, °C, Regen mm (Summe 3 h), %, Wind, Böen km/h, Marken]
+const TAGE = [
+  { kopf: 'Heute', tag: '04dez26', zeilen: [
+    ['19–22', '13,6', 1.2, 60, 'SW 18', 34, []],
+    ['22–01', '11,3', 31.5, 95, 'SW 24', 52, [['alarm', 'Heftiger Starkregen'], ['achtung', 'Windböen']]],
+  ]},
+  { kopf: 'Morgen', tag: '05dez26', zeilen: [
+    ['01–04', '10,2', 14.2, 90, 'SW 31', 71, [['achtung', 'Sturmböen']]],
+    ['04–07', '9,4', 6.0, 85, 'W 27', 58, [['achtung', 'Windböen']]],
+    ['07–10', '8,9', 3.1, 70, 'W 20', 41, []],
+    ['10–13', '9,8', 0.4, 30, 'W 16', 33, []],
+    ['13–16', '10,5', 0.0, 10, 'NW 12', 24, []],
+    ['16–19', '9,1', 0.0, 10, 'NW 10', 19, []],
+  ]},
+];
+const REGEN_VOLL = 40, BOEEN_VOLL = 120;
+const de = (n) => n.toFixed(1).replace('.', ',');
+const marke = ([ton, wort]) => `<span class="st ${ton}"><i>${ton === 'alarm' ? '▲' : '■'}</i>${wort}</span>`;
+const balken = (text, anteil, fett) => `<div class="bz"><span class="wert"${fett ? ' style="font-weight:500"' : ''}>${text}</span><span class="spur"><i style="width:${Math.min(100, Math.round(anteil * 100))}%"></i></span></div>`;
+
+function vorhersage({ marken, handy }) {
+  const spalten = handy ? 6 : marken ? 7 : 6;
+  const kopf = handy
+    ? `<tr><th class="l" style="width:52px">Zeit</th><th>°C</th><th>Regen<small>mm</small></th><th>%</th><th class="l">Wind</th><th>Böen<small>km/h</small></th></tr>`
+    : `<tr><th class="l" style="width:84px">Zeit</th><th style="width:96px">Temperatur<small>°C</small></th><th class="l" style="width:${marken ? 200 : 250}px">Regen<small>mm in 3 h</small></th><th style="width:76px">Wahrsch.<small>%</small></th><th class="l" style="width:110px">Wind<small>aus · km/h</small></th><th class="l" style="width:${marken ? 200 : 250}px">Böen<small>km/h, stärkste</small></th>${marken ? '<th class="l">Warnkriterium DWD</th>' : ''}</tr>`;
+  let rumpf = '';
+  for (const t of TAGE) {
+    rumpf += `<tr class="tagk"><td colspan="${spalten}">${t.kopf}<span>${t.tag}</span></td></tr>`;
+    for (const [zeit, temp, regen, proz, wind, boeen, m] of t.zeilen) {
+      const rFett = marken && m.some(([, w]) => /regen/i.test(w));
+      const bFett = marken && m.some(([, w]) => /böen/i.test(w));
+      if (handy) {
+        const hat = marken && m.length > 0;
+        rumpf += `<tr${hat ? ' class="hat"' : ''}><td class="l zeit">${zeit}</td><td>${temp}</td><td class="b${rFett ? ' fett' : ''}" style="--w:${Math.min(100, Math.round(regen / REGEN_VOLL * 100))}%">${de(regen)}</td><td>${proz}</td><td class="l wind">${wind}</td><td class="b${bFett ? ' fett' : ''}" style="--w:${Math.min(100, Math.round(boeen / BOEEN_VOLL * 100))}%">${boeen}</td></tr>`;
+        if (hat) rumpf += `<tr class="mz"><td colspan="6" class="marken">${m.map(marke).join('')}</td></tr>`;
+      } else {
+        rumpf += `<tr><td class="l zeit">${zeit}</td><td>${temp}</td><td>${balken(de(regen), regen / REGEN_VOLL, rFett)}</td><td>${proz}</td><td class="l wind">${wind}</td><td>${balken(boeen, boeen / BOEEN_VOLL, bFett)}</td>${marken ? `<td class="marken">${m.map(marke).join('')}</td>` : ''}</tr>`;
+      }
+    }
+  }
+  const summe = handy
+    ? `<tr class="sum"><td class="l">24 h</td><td></td><td>56,4</td><td></td><td></td><td>71</td></tr>`
+    : `<tr class="sum"><td class="l">24 h</td><td></td><td>${balken('56,4', 0, false).replace('<span class="spur"><i style="width:0%"></i></span>', '<span class="spur" style="background:none;font:400 12px \'LFH Archivo\';color:var(--gedaempft);height:auto;text-align:left">Summe</span>')}</td><td></td><td></td><td>${balken('71', 0, false).replace('<span class="spur"><i style="width:0%"></i></span>', '<span class="spur" style="background:none;font:400 12px \'LFH Archivo\';color:var(--gedaempft);height:auto;text-align:left">stärkste, 01–04</span>')}</td>${marken ? '<td></td>' : ''}</tr>`;
+  return `<div class="pan"><div class="pk"><b>Vorhersage 24 h</b><span>${handy ? 'Stand 1945' : 'Station Musterstadt, 3,8 km · Stand 1945'}</span></div><table class="vh"><thead>${kopf}</thead><tbody>${rumpf}${summe}</tbody></table></div>`;
+}
+
+function warnungen() {
+  return `<div class="pan"><div class="pk"><b>Amtliche Warnungen</b><span>Musterstadt · Stand 1953</span></div>
+    <div class="gruppe aug">Gilt jetzt (1)</div>
+    <div class="warn"><div class="z1">${marke(['achtung', 'Markantes Wetter'])}<b>Dauerregen</b></div><div class="zt">seit 041657 · bis 050457</div><div><span class="lnk">Beschreibung und Handlungsempfehlung</span></div></div>
+    <div class="gruppe aug">Angekündigt (1)</div>
+    <div class="warn"><div class="z1">${marke(['alarm', 'Unwetterwarnung'])}<b>Heftiger Starkregen</b></div><div class="zt">ab 042257 · bis 050157</div><div><span class="lnk">Beschreibung und Handlungsempfehlung</span></div></div>
+  </div>`;
+}
+
+// Kurve: Werte in m über 24 h, gleichmäßig verteilt
+function kurve(werte, min, max, schritte, prognose, schmal) {
+  const B = schmal ? 342 : 760, H = schmal ? 132 : 150, L = schmal ? 36 : 46, R = schmal ? 8 : 96, O = schmal ? 22 : 12, U = 26;
+  const x = (i) => L + (B - L - R) * i / (werte.length - 1);
+  const y = (v) => O + (H - O - U) * (1 - (v - min) / (max - min));
+  const m = (v) => v.toFixed(2).replace('.', ',');
+  let s = `<svg class="kurve" viewBox="0 0 ${B} ${H}" role="img" aria-label="Verlauf 24 h">`;
+  for (const v of schritte) s += `<line class="${v === schritte[0] ? 'grund' : 'raster'}" x1="${L}" x2="${B - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${m(v)}</text>`;
+  const zeiten = [['2000', 0], ['0200', 0.25], ['0800', 0.5], ['1400', 0.75], ['1957', 1]];
+  for (const [t, a] of zeiten) s += `<text x="${L + (B - L - R) * a}" y="${H - 6}" text-anchor="${a === 0 ? 'start' : a === 1 ? 'end' : 'middle'}">${t}</text>`;
+  const xm = L + (B - L - R) * (4 / 24);
+  s += `<line class="tagw" x1="${xm}" x2="${xm}" y1="${O}" y2="${H - U}"/><text x="${xm + 4}" y="${H - U - 5}">04dez26</text>`;
+  if (prognose) s += `<line class="prog" x1="${L}" x2="${B - R}" y1="${y(prognose)}" y2="${y(prognose)}"/>` + (schmal ? `<text class="w" x="${B - R}" y="${y(prognose) - 5}" text-anchor="end">Prognose ${m(prognose)} m</text>` : `<text class="w" x="${B - R + 8}" y="${y(prognose) + 4}">Prognose ${m(prognose)} m</text>`);
+  s += `<path class="linie" d="${werte.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}"/>`;
+  const l = werte.length - 1;
+  s += `<circle cx="${x(l)}" cy="${y(werte[l])}" r="4"/>` + (schmal ? '' : `<text x="${B - R + 8}" y="${y(werte[l]) + (prognose ? 16 : 4)}" style="fill:var(--text)">${m(werte[l])} m</text>`);
+  return s + '</svg>';
+}
+function pegel(schmal) {
+  const a = [2.05, 2.07, 2.1, 2.16, 2.24, 2.33, 2.43, 2.54, 2.64, 2.74, 2.83, 2.9, 2.96, 3.01, 3.05, 3.08, 3.1, 3.12];
+  const b = [1.5, 1.51, 1.53, 1.55, 1.58, 1.6, 1.63, 1.66, 1.69, 1.72, 1.75, 1.78, 1.8, 1.83, 1.85, 1.87, 1.88, 1.88];
+  return `<div class="pan"><div class="pk"><b>Pegel</b><span>2 maßgeblich · 24 h</span></div>
+    <div class="pegel"><div><div class="aug">Musterstadt · Mühlbach</div><div class="wert">3,12<small>m</small></div><div class="zl">steigend +5 cm/h · Stand 1947</div><div class="zl">Prognose 3,35 m bis 050057</div></div>${kurve(a, 2, 3.5, [2, 2.5, 3, 3.5], 3.35, schmal)}</div>
+    <div class="pegel"><div><div class="aug">Oberdorf · Mühlbach</div><div class="wert">1,88<small>m</small></div><div class="zl">gleichbleibend · Stand 1947</div></div>${kurve(b, 1.4, 2, [1.4, 1.6, 1.8, 2], null, schmal)}</div>
+  </div>`;
+}
+function aktuell(handy) {
+  const kz = (t, w, e, n) => `<div class="kz"><div class="aug">${t}</div><div class="w">${w}<small>${e}</small></div><div class="n">${n}</div></div>`;
+  const f = (l, w, wort) => `<div><b>${l}</b><span${wort ? ' class="wort"' : ''}>${w}</span></div>`;
+  return `<div class="pan"><div class="pk"><b>Aktuelle Bedingungen</b><span>${handy ? 'Messung 1937' : 'Station Musterstadt, 3,8 km · Messung 1937'}</span></div>
+    <div class="band">${kz('Temperatur', '13,6', '°C', '&nbsp;')}${kz('Wind', '18', 'km/h', 'aus SW')}${kz('Böen', '34', 'km/h', 'stärkste der letzten Stunde')}${kz('Niederschlag', '1,2', 'mm', 'letzte Stunde')}</div>
+    <div class="raster6">${f('Wetterlage', 'Regen', true)}${f('Sicht', '6,4 km')}${f('Bewölkung', '100 %')}${f('Luftfeuchte', '94 %')}${f('Taupunkt', '12,6 °C')}${f('Luftdruck', '998 hPa')}</div>
+  </div>`;
+}
+const QUELLE = 'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky · Wasserstände: PEGELONLINE (WSV)';
+function seite(thema) {
+  return `<div class="inhalt fuekw ${thema}"><div class="skopf"><h1>Wetter &amp; Pegel</h1><span class="meta">2 Warnungen · 2 Pegel · Stand 1958</span></div>${warnungen()}${vorhersage({ marken: true })}${pegel()}${aktuell()}<div class="quelle">${QUELLE}</div></div>`;
+}
+function handy(thema) {
+  return `<div class="inhalt handy ${thema}"><div class="skopf"><h1>Wetter &amp; Pegel</h1></div>${warnungen()}${vorhersage({ marken: true, handy: true })}${pegel(true)}${aktuell(true)}<div class="quelle">${QUELLE}</div></div>`;
+}
+const setze = (id, html) => { document.getElementById(id).innerHTML = html; };
+setze('seite-nacht', seite('nacht'));
+setze('seite-tag', seite('tag'));
+setze('vh-a', `<div class="inhalt nacht" style="width:1046px">${vorhersage({ marken: true })}</div>`);
+setze('vh-b', `<div class="inhalt nacht" style="width:900px">${vorhersage({ marken: false })}</div>`);
+setze('pegel-nacht', `<div class="inhalt fuekw nacht">${pegel()}</div>`);
+setze('warn-tag', `<div class="inhalt tag" style="width:640px">${warnungen()}</div>`);
+setze('handy-nacht', handy('nacht'));
+setze('handy-tag', handy('tag'));
+</script>
+</body>
+</html>

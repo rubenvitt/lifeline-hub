@@ -194,6 +194,14 @@ interface ErfassungsFormularProps<T> {
    */
   onErfassen: (werte: T, aktion?: string) => Promise<unknown>;
   /**
+   * Rückfrage vor dem Absenden (LLH-2423, `components/ungewoehnlich.tsx`): läuft nach bestandener
+   * Feldprüfung auf jedem Sendeweg (Primär-Knopf, Enter, Serie, Nebenaktion). `false` hält das
+   * Absenden zurück: kein `onErfassen`, nichts wird geleert oder geschlossen. Der Aufrufer zeigt
+   * den Grund am Feld und benennt den Knopf um (`useUngewoehnlich`, `trotzdemText`); der nächste
+   * Druck fragt erneut. Eine gehaltene Enter-Taste zählt nicht als nächster Druck (`aufTaste`).
+   */
+  vorAbsenden?: (werte: T) => boolean;
+  /**
    * Weitere Abschlüsse neben dem Primär-Knopf (LLH-1580: „Zur UHS“ und „RTW nötig“ neben
    * „Entlassen“). Jeder prüft das Formular wie der Primär-Knopf und reicht seinen `schluessel` als
    * zweites Argument an `onErfassen`; der Primär-Knopf und das Tastenkürzel reichen keinen.
@@ -318,6 +326,7 @@ export interface Speicherung {
 export function ErfassungsFormular<T extends object>({
   form,
   onErfassen,
+  vorAbsenden,
   onErfasst,
   onFertig,
   onAbbrechen,
@@ -464,6 +473,12 @@ export function ErfassungsFormular<T extends object>({
       // Der Riegel liegt HIER und nicht am Knopf: eine gehaltene Taste erreicht den Knopf nie, und
       // `loading` blockiert nur Klicks.
       if (sendetRef.current) return;
+      if (vorAbsenden && !vorAbsenden(werte)) {
+        // Zurückgehalten: die Marken dieses Laufs gelten nicht für den nächsten Druck.
+        serienlaufRef.current = false;
+        nebenaktionRef.current = undefined;
+        return;
+      }
       const serienlauf = serienlaufRef.current;
       serienlaufRef.current = false;
       const aktion = nebenaktionRef.current;
@@ -547,6 +562,7 @@ export function ErfassungsFormular<T extends object>({
       ungewErstesFeldVon,
       ungewVorAbsenden,
       ungewZuruecksetzen,
+      vorAbsenden,
     ],
   );
 
@@ -563,6 +579,19 @@ export function ErfassungsFormular<T extends object>({
   }, [form]);
 
   function aufTaste(e: KeyboardEvent<HTMLDivElement>) {
+    // Eine gehaltene Enter-Taste bestätigt keine Rückfrage (LLH-2423): die Tastenwiederholung
+    // sendete sonst als „zweiter Druck“, bevor jemand den Hinweis lesen konnte. Im Textfeld
+    // bleibt die Wiederholung der Zeilenumbruch. Dasselbe gilt für die Rückfrage je Feld
+    // (`ungewoehnlich`, LLH-2425).
+    if (
+      (vorAbsenden || ungewoehnlich) &&
+      e.key === 'Enter' &&
+      e.repeat &&
+      !(e.target instanceof HTMLTextAreaElement)
+    ) {
+      e.preventDefault();
+      return;
+    }
     // Ohne Serienmodus gibt es den Knopf nicht, also darf das Kürzel keine Serien-Marke setzen
     // (s. `onFinishFailed` unten).
     // Ein Feld, das den Tastendruck selbst verbraucht hat (die Zeiteingabe bei unlesbarem Text),

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import type { WetterAktuell, WetterAnzeige } from '../api/types';
 import { AktuellPaneel } from './WetterPaneele';
 import { cssForm } from '../test/cssForm';
+import { setzeViewportBreite } from '../test/viewport';
 
 const BERLIN = { zeitzone: 'Europe/Berlin' };
 /** 2026-10-01 06:10:00 UTC = 08:10 Berlin. */
@@ -59,12 +60,13 @@ const feld = (label: string) =>
     .querySelector('dd')!;
 
 describe('AktuellPaneel (LFH-864)', () => {
-  it('zeigt die Messung mit Station, Messzeit und Quellenvermerk', () => {
+  it('zeigt die Messung mit Station und Messzeit; die Quelle nennt die Seite, nicht das Paneel', () => {
     zeige(ok(messung()));
     expect(screen.getByText('Aktuelle Bedingungen')).toBeInTheDocument();
     expect(paneel()).toHaveTextContent('Station Ottenstein, 9,0 km · Messung 0800');
-    expect(paneel()).toHaveTextContent('Datenbasis: Deutscher Wetterdienst');
-    expect(paneel()).toHaveTextContent('SYNOP');
+    // Ein Fuß mit Quellenjargon entfällt (LLH-2421, W4): die Quellenzeile steht am Seitenende.
+    expect(paneel()).not.toHaveTextContent('Datenbasis');
+    expect(paneel()).not.toHaveTextContent('SYNOP');
 
     expect(kennzahl('Temperatur')).toHaveTextContent('14,8°C');
     expect(kennzahl('Wind')).toHaveTextContent('11km/h');
@@ -82,13 +84,19 @@ describe('AktuellPaneel (LFH-864)', () => {
     expect(feld('Luftdruck')).toHaveTextContent('1021 hPa');
   });
 
-  it('vier Kennzahlen stehen 2 × 2 — drei plus eins ließe eine leere Zelle', () => {
+  it('vier Kennzahlen in einer Reihe, am Handy zwei mal zwei — nie drei plus eins', () => {
+    const band = () => paneel().querySelector('[data-lfh="kennzahlenband"]') as HTMLElement;
+    const { unmount } = zeige(ok(messung()));
+    expect(band().style.gridTemplateColumns).toBe(
+      cssForm('grid-template-columns', 'repeat(4, minmax(0, 1fr))'),
+    );
+    expect(band().querySelectorAll('[data-lfh="kennzahl"]')).toHaveLength(4);
+    unmount();
+    setzeViewportBreite(390);
     zeige(ok(messung()));
-    const band = paneel().querySelector('[data-lfh="kennzahlenband"]') as HTMLElement;
-    expect(band.style.gridTemplateColumns).toBe(
+    expect(band().style.gridTemplateColumns).toBe(
       cssForm('grid-template-columns', 'repeat(2, minmax(0, 1fr))'),
     );
-    expect(band.querySelectorAll('[data-lfh="kennzahl"]')).toHaveLength(4);
   });
 
   it('die Wetterlage zeigt Wort und Icon; kein Icon ist ein eigenes Vorleseziel', () => {

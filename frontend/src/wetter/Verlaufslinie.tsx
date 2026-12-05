@@ -1,20 +1,26 @@
 /**
- * 24-h-Verlauf eines Pegels als schlanke Linie aus dem Diagramm-Baukasten
- * (`components/instrument/diagramm/`, ADR-0139, LLH-2359).
+ * 24-h-Verlauf eines Pegels als Kurve mit Achsen aus dem Diagramm-Baukasten
+ * (`components/instrument/diagramm/`, ADR-0139, LLH-2359; Achsen seit LLH-2421, W2). Regeln:
+ * `frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“.
  *
  * Festlegungen, jede im Test gepinnt:
  *  - **Festes 24-h-Fenster, das am jüngsten Punkt endet.** Eine kürzere Reihe steht rechts,
  *    statt gedehnt — sonst sähe ein Anstieg über drei Stunden aus wie einer über einen Tag.
  *  - **Mindestspanne {@link MIN_SPANNE_CM}:** 1 cm Schwankung darf nicht wie Hochwasser aussehen.
- *  - **Die Farbe trägt keine Bedeutung**; die Richtung sagt das Wort daneben. Beschriftet sind
- *    Tiefst- und Höchstwert (auf ihrer Höhe), die Zeitspanne und die Prognose als
- *    gestrichelte Hilfslinie.
- *  - **Zugänglich als ein Bild mit Aussage**; die sichtbaren Beschriftungen sind `aria-hidden`,
- *    sonst läse ein Vorleser die Zahlen zweimal. Die Ablesung (Zeiger, Pfeiltasten) ergänzt nur;
- *    unten rechts steht immer die Zeit der jüngsten Messung.
+ *  - **Höhenlinien in runden Schritten** ({@link hoehenlinien}), zwei bis vier, jede mit ihrer
+ *    Meterangabe links neben dem Bild. Meldestufen zeichnet die Kurve nicht: die Quelle liefert
+ *    am Messwert keine.
+ *  - **Zeitachse in Sechs-Stunden-Schritten nach der Uhr** (00, 06, 12, 18), am Tageswechsel eine
+ *    senkrechte Linie mit dem Tag.
+ *  - **Die Farbe trägt keine Bedeutung**; die Richtung sagt das Wort daneben. Die Prognose ist
+ *    eine gestrichelte Hilfslinie mit Wort und Zahl.
+ *  - **Die Höhe wächst mit der Breite** ({@link bildHoehe}), damit die Kurve am Fükw groß und am
+ *    Handy nicht höher als nötig ist.
+ *  - **Zugänglich als ein Bild mit Aussage**; die Achsenbeschriftungen sind `aria-hidden`, sonst
+ *    läse ein Vorleser die Zahlen zweimal. Die Ablesung (Zeiger, Pfeiltasten) ergänzt nur.
  */
 import { DEFAULT_KONVENTIONEN, type AnzeigeKonventionen } from '../anzeige/format';
-import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { datum, zeitKurz } from '../anzeige/zeitDarstellung';
 import { monoStil, schriftStil, useRollen } from '../components/instrument';
 import {
   Ablesungslinie,
@@ -23,11 +29,14 @@ import {
   Grundlinie,
   Punktmarke,
   Verlaufspfad,
+  Zeitachse,
   fensterBisJuengstem,
   linienPfad,
   naechsterPunkt,
+  stundenTicks,
   wertskala,
   zeitX,
+  type Zeitfenster,
 } from '../components/instrument/diagramm';
 import { wasserstandMeter, type TrendRichtung } from '../pegel/pegelKennzahl';
 
@@ -54,6 +63,11 @@ interface VerlaufsGeometrie {
   maxCm: number;
   /** y-Koordinate eines beliebigen Werts in derselben Skala (für die Hilfslinie). */
   yFuer: (cm: number) => number;
+  /** Das Zeitfenster der x-Achse (24 h bis zum jüngsten Punkt). */
+  fenster: Zeitfenster;
+  /** Unter- und Oberkante der Skala in cm (mit Luft und Mindestspanne). */
+  unten: number;
+  oben: number;
 }
 
 /**
@@ -95,27 +109,39 @@ export function verlaufsPfad(
     minCm: Math.min(...werte),
     maxCm: Math.max(...werte),
     yFuer: skala.y,
+    fenster,
+    unten: skala.unten,
+    oben: skala.oben,
   };
 }
 
+/** Runde Schritte der Höhenlinien in cm. */
+const SCHRITTE_CM = [5, 10, 20, 50, 100, 200, 500];
+const LINIEN_HOECHSTENS = 4;
+
 /**
- * Höhe der Beschriftungen von Höchst- und Tiefstwert in viewBox-Einheiten: auf der Höhe ihres
- * Werts, nicht an den Feldrändern. Liegen beide dichter als `abstand`, rücken sie symmetrisch
- * auseinander. Rein.
+ * Runde Höhenlinien in cm innerhalb `[unten, oben]`, zwei bis vier: der kleinste Schritt aus
+ * {@link SCHRITTE_CM}, der dafür reicht. Gibt keiner zwei bis vier Linien her (zwischen zwei
+ * Schritten oder über dem größten), wird der gröbste Schritt mit mehr als vier Linien gleichmäßig
+ * ausgedünnt. Aufsteigend; ohne Bereich leer. Rein.
  */
-export function beschriftungsHoehen(
-  g: Pick<VerlaufsGeometrie, 'minCm' | 'maxCm' | 'yFuer'>,
-  rand: number,
-  abstand: number,
-): { max: number; min: number } {
-  let max = rand + g.yFuer(g.maxCm);
-  let min = rand + g.yFuer(g.minCm);
-  if (min - max < abstand) {
-    const mitte = (min + max) / 2;
-    max = mitte - abstand / 2;
-    min = mitte + abstand / 2;
+export function hoehenlinien(unten: number, oben: number): number[] {
+  if (!Number.isFinite(unten) || !Number.isFinite(oben) || !(oben > unten)) return [];
+  const linienMit = (schritt: number) => {
+    const linien: number[] = [];
+    // `+ 0`: aus −0 wird 0.
+    for (let k = Math.ceil(unten / schritt); k * schritt <= oben; k += 1)
+      linien.push(k * schritt + 0);
+    return linien;
+  };
+  let dichter: number[] = [];
+  for (const schritt of SCHRITTE_CM) {
+    const linien = linienMit(schritt);
+    if (linien.length >= 2 && linien.length <= LINIEN_HOECHSTENS) return linien;
+    if (linien.length > LINIEN_HOECHSTENS) dichter = linien;
   }
-  return { max, min };
+  const jede = Math.ceil(dichter.length / LINIEN_HOECHSTENS);
+  return dichter.filter((_, i) => i % jede === 0);
 }
 
 /** Die Aussage des Bilds in Worten (zugänglicher Name). Rein. */
@@ -128,12 +154,23 @@ export function verlaufsAussage(
   return richtung ? `${spanne}, zuletzt ${richtung}` : spanne;
 }
 
-const BREITE = 240;
-const HOEHE = 48;
-/** Innenrand oben/unten: Platz für die Endmarke (r 4) samt Ring (2). */
+/** Breite vor der ersten Messung (und in jsdom). */
+const ERSATZ_BREITE = 480;
+/** Rand oben: Platz für die Endmarke (r 4) samt Ring (2). */
 const RAND = 6;
-/** Mindestabstand der zwei Wertbeschriftungen in viewBox-Einheiten (etwa eine Zeile Mono 11). */
-const BESCHRIFTUNG_ABSTAND = 14;
+/** Streifen unter dem Feld für die Zeitachse (eine Zeile Mono 11 mit Luft). */
+const ACHSE = 18;
+/** Abstand der Achsenschrift von der Grundlinie. */
+const ACHSE_LUFT = 5;
+/** Bildhöhe in px: wächst mit der Breite, zwischen Boden und Deckel. */
+const MIN_HOEHE = 96;
+const MAX_HOEHE = 148;
+const HOEHE_JE_BREITE = 0.24;
+
+/** Höhe des Bilds zur gemessenen Breite. Rein. */
+export function bildHoehe(breite: number): number {
+  return Math.round(Math.max(MIN_HOEHE, Math.min(MAX_HOEHE, breite * HOEHE_JE_BREITE)));
+}
 
 interface VerlaufslinieProps {
   punkte: readonly VerlaufsPunkt[];
@@ -150,39 +187,68 @@ export default function Verlaufslinie({
   konv = DEFAULT_KONVENTIONEN,
 }: VerlaufslinieProps) {
   const { token, rollen } = useRollen();
-  // Wertbeschriftung und Aussage hängen nicht an der Breite; die Linie rechnet je gemessener Breite.
-  const g = verlaufsPfad(punkte, BREITE, HOEHE, prognoseCm);
+  /** Geometrie im Feld unter dem Rand und über der Zeitachse. */
+  const geometrie = (breite: number, hoehe: number) =>
+    verlaufsPfad(punkte, breite, hoehe - RAND - ACHSE, prognoseCm);
+  // Aussage, Skala und Fenster hängen nicht an der Breite; die Linie rechnet je gemessener Breite.
+  const g = geometrie(ERSATZ_BREITE, bildHoehe(ERSATZ_BREITE));
   if (!g) return null;
 
-  const zeit = (t: number) => zeitKurz(new Date(t).toISOString(), konv);
-  const meta = { ...monoStil('monoFein'), color: rollen.gedaempft };
-  const lage = beschriftungsHoehen(g, RAND, BESCHRIFTUNG_ABSTAND);
-  const prozent = (y: number) => `${(y / (HOEHE + 2 * RAND)) * 100}%`;
-  const geometrie = (breite: number) => verlaufsPfad(punkte, breite, HOEHE, prognoseCm)!;
+  const iso = (t: number) => new Date(t).toISOString();
+  const zeit = (t: number) => zeitKurz(iso(t), konv);
+  const linien = hoehenlinien(g.unten, g.oben);
+  const ticks = stundenTicks(g.fenster, konv, 6);
+  /** Lage einer Höhe als Anteil des Felds von oben: gilt bei jeder Bildhöhe. */
+  const anteil = (cm: number) => (g.oben - cm) / (g.oben - g.unten);
 
   return (
     <div
+      data-lfh="verlauf"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
         columnGap: token.marginXS,
-        rowGap: 2,
-        maxWidth: BREITE + 64,
       }}
     >
+      {/* Meterangaben neben dem Bild statt darin: im Bild lägen sie auf der Kurve. */}
+      <div
+        aria-hidden="true"
+        style={{
+          ...monoStil('monoFein'),
+          color: rollen.gedaempft,
+          position: 'relative',
+          minWidth: '7ch',
+        }}
+      >
+        {[...linien].reverse().map((cm) => (
+          <span
+            key={cm}
+            data-lfh="verlauf-hoehe"
+            style={{
+              position: 'absolute',
+              insetInlineEnd: 0,
+              top: `calc(${RAND}px + ${anteil(cm)} * (100% - ${RAND + ACHSE}px))`,
+              transform: 'translateY(-50%)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {wasserstandMeter(cm)} m
+          </span>
+        ))}
+      </div>
       <Diagramm
         aussage={verlaufsAussage(g.minCm, g.maxCm, richtung)}
-        hoehe={HOEHE + 2 * RAND}
-        ersatzBreite={BREITE}
+        hoehe={bildHoehe}
+        ersatzBreite={ERSATZ_BREITE}
         anzahl={g.punkte.length}
         stelleAn={(x, _y, f) =>
           naechsterPunkt(
-            geometrie(f.breite).punkte.map((p) => p.x),
+            geometrie(f.breite, f.hoehe)!.punkte.map((p) => p.x),
             x,
           )
         }
         anker={(i, f) => {
-          const p = geometrie(f.breite).punkte[i];
+          const p = geometrie(f.breite, f.hoehe)!.punkte[i];
           return { x: p.x, y: p.y + RAND };
         }}
         ablesung={(i) => {
@@ -190,13 +256,50 @@ export default function Verlaufslinie({
           return { kopf: zeit(p.t), wert: `${wasserstandMeter(p.cm)} m` };
         }}
       >
-        {({ breite, aktiv }) => {
-          const gb = geometrie(breite);
+        {({ breite, hoehe, aktiv }) => {
+          const gb = geometrie(breite, hoehe)!;
+          const innen = hoehe - RAND - ACHSE;
           const prognoseY = prognoseCm != null ? gb.yFuer(prognoseCm) : null;
           const marke = aktiv != null ? gb.punkte[aktiv] : gb.letzter;
+          const achse = ticks.map((tick) => ({
+            x: zeitX(gb.fenster, tick.t, breite),
+            text: tick.stunde,
+            t: tick.t,
+          }));
           return (
             <g transform={`translate(0 ${RAND})`}>
-              <Grundlinie y={HOEHE} breite={breite} rolle="rasterLinie" />
+              {linien.map((cm) => (
+                <g key={cm} data-lfh="verlauf-hoehenlinie">
+                  <Grundlinie y={gb.yFuer(cm)} breite={breite} rolle="rasterLinie" />
+                </g>
+              ))}
+              <Grundlinie y={innen} breite={breite} />
+              {achse
+                .filter((e) => e.text === '00')
+                .map((e) => {
+                  const rechts = e.x > breite - 64;
+                  return (
+                    <g key={e.t} data-lfh="verlauf-tageswechsel">
+                      <line
+                        x1={e.x}
+                        x2={e.x}
+                        y1={0}
+                        y2={innen}
+                        stroke={rollen.rasterLinie}
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={rechts ? e.x - 3 : e.x + 3}
+                        y={innen - 4}
+                        textAnchor={rechts ? 'end' : 'start'}
+                        fill={rollen.schwach}
+                        style={monoStil('monoFein')}
+                      >
+                        {datum(iso(e.t), konv)}
+                      </text>
+                    </g>
+                  );
+                })}
               {prognoseY != null && prognoseCm != null && (
                 <g data-lfh="verlauf-prognose">
                   <Bezugslinie y={prognoseY} breite={breite} strich="4 3" />
@@ -212,41 +315,13 @@ export default function Verlaufslinie({
                 </g>
               )}
               <Verlaufspfad kennung="verlauf-linie" d={gb.d} />
-              {aktiv != null && <Ablesungslinie x={marke.x} hoehe={HOEHE} />}
+              {aktiv != null && <Ablesungslinie x={marke.x} hoehe={innen} />}
               <Punktmarke x={marke.x} y={marke.y} />
+              <Zeitachse eintraege={achse} y={innen + ACHSE_LUFT} breite={breite} />
             </g>
           );
         }}
       </Diagramm>
-      <div aria-hidden style={{ ...meta, position: 'relative', minWidth: '8ch' }}>
-        {(
-          [
-            ['max', g.maxCm, lage.max],
-            ['min', g.minCm, lage.min],
-          ] as const
-        ).map(([name, cm, y]) => (
-          <span
-            key={name}
-            data-lfh={`verlauf-${name}`}
-            style={{
-              position: 'absolute',
-              insetInlineStart: 0,
-              top: prozent(y),
-              transform: 'translateY(-50%)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {wasserstandMeter(cm)} m
-          </span>
-        ))}
-      </div>
-      <div
-        aria-hidden
-        style={{ ...meta, display: 'flex', justifyContent: 'space-between', gap: token.marginXS }}
-      >
-        <span>−24 h</span>
-        <span data-lfh="verlauf-ende">{zeit(g.punkte[g.punkte.length - 1].t)}</span>
-      </div>
     </div>
   );
 }
