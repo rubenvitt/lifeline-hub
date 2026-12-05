@@ -327,7 +327,7 @@ describe('AdapterAnsicht', () => {
     rendere();
     expect(await screen.findByRole('button', { name: 'Fortsetzen' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Verbindung prüfen' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Ziel im eigenen Netz erlauben' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Ziel im lokalen Netz erlauben' })).toBeDisabled();
     expect(screen.getByText(/ihre Plätze sind unbekannt/)).toBeInTheDocument();
     expect(screen.getByText('ruft nicht ab')).toBeInTheDocument();
   });
@@ -382,12 +382,12 @@ describe('AdapterAnsicht', () => {
     ).toBeInTheDocument();
   });
 
-  it('erlaubt ein Ziel im eigenen Netz erst nach Rückfrage', async () => {
+  it('erlaubt ein Ziel im lokalen Netz erst nach Rückfrage', async () => {
     const aufrufe = stelleBereit(adapterFixture('a1'));
     const user = userEvent.setup();
     rendere();
-    await user.click(await screen.findByRole('switch', { name: 'Ziel im eigenen Netz erlauben' }));
-    const frage = await screen.findByRole('dialog', { name: 'Ziel im eigenen Netz erlauben?' });
+    await user.click(await screen.findByRole('switch', { name: 'Ziel im lokalen Netz erlauben' }));
+    const frage = await screen.findByRole('dialog', { name: 'Ziel im lokalen Netz erlauben?' });
     expect(aufrufe).toEqual([]);
     await user.click(within(frage).getByRole('button', { name: 'Erlauben' }));
     await waitFor(() =>
@@ -400,7 +400,7 @@ describe('AdapterAnsicht', () => {
       ]),
     );
     expect(
-      await screen.findByRole('switch', { name: 'Ziel im eigenen Netz erlauben' }),
+      await screen.findByRole('switch', { name: 'Ziel im lokalen Netz erlauben' }),
     ).toBeChecked();
   });
 
@@ -432,7 +432,7 @@ describe('AdapterAnsicht', () => {
     expect(screen.queryByRole('button', { name: 'Ersetzen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByText('https://alarm.example/api')).not.toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Ziel im eigenen Netz erlauben' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Ziel im lokalen Netz erlauben' })).toBeDisabled();
   });
 
   it('sperrt alle Schreibwege am gekoppelten ELW', async () => {

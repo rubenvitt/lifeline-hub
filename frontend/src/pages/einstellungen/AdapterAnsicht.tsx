@@ -583,7 +583,7 @@ export default function AdapterAnsicht() {
               checked={adapter.lan_erlaubt}
               disabled={!darfSchreiben || art == null}
               loading={lan.isPending}
-              aria-label="Ziel im eigenen Netz erlauben"
+              aria-label="Ziel im lokalen Netz erlauben"
               onChange={(an) => {
                 lan.reset();
                 if (an) setLanFrage(true);
@@ -591,7 +591,7 @@ export default function AdapterAnsicht() {
               }}
             />
             <Stapel abstand="xxs">
-              <label htmlFor="adapter-lan">Ziel im eigenen Netz erlauben</label>
+              <label htmlFor="adapter-lan">Ziel im lokalen Netz erlauben</label>
               <span style={{ color: rollen.gedaempft }}>{ADAPTER_LAN_WARNUNG}</span>
             </Stapel>
           </Stapel>
@@ -633,7 +633,7 @@ export default function AdapterAnsicht() {
 
       <Modal
         open={lanFrage}
-        title="Ziel im eigenen Netz erlauben?"
+        title="Ziel im lokalen Netz erlauben?"
         okText="Erlauben"
         cancelText="Abbrechen"
         okButtonProps={{ loading: lan.isPending }}
