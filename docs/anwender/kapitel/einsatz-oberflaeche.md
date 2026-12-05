@@ -780,6 +780,12 @@ bleiben ohne Hinweis. Wer wirklich gestern meint, tippt den Tag mit: „031830�
 sich eine Zeit in der Zukunft trotzdem; im Einsatztagebuch fragt „Erfassen“ vorher einmal nach
 ([Einsatztagebuch](einsatztagebuch.md)).
 
+Umgekehrt bleibt in einem Feld für **Fristen** eine Uhrzeit, die eben erst vorbei ist, auf morgen:
+„1750“ um 17:59 ist morgen 17:50, denn eine Frist in der Vergangenheit wäre sofort fällig. Liegt die
+Uhrzeit höchstens 60 Minuten zurück, nennt das Feld den Sprung in Gelb, beim Tippen
+„= 131750nov26 · morgen · in 23 h 51 min“, danach „morgen · in 23 h 51 min“. Wer heute gemeint
+hat, sieht so, dass die Frist schon vorbei ist, und wählt eine spätere Zeit.
+
 Einige Felder lassen keine Zukunft zu, weil sie den Stand von jetzt verfälschte: der Zeitpunkt
 eines Statuswechsels in der Kräfte-Zeitachse, einer Übergabe, einer durchgeführten Maßnahme, in
 der Betreuung und „vermisst seit“ einer Person. Sie übernehmen oder speichern eine Zeit, die mehr
