@@ -49,7 +49,11 @@ vi.mock('../api/einheiten', () => ({ listeEinheiten: vi.fn() }));
 vi.mock('../api/einsatzPersonal', () => ({ listeEinsatzPersonal: vi.fn() }));
 vi.mock('../api/einsatzFahrzeuge', () => ({ listeEinsatzFahrzeuge: vi.fn() }));
 vi.mock('../api/einsatzabschnitte', () => ({ listeAbschnitte: vi.fn() }));
-vi.mock('../api/sprechgruppen', () => ({ listeEinsatzSprechgruppen: vi.fn() }));
+// Die Schreibwege bleiben echt: die Tests der Kanalbelegung belegen sie an msw.
+vi.mock('../api/sprechgruppen', async (orig) => ({
+  ...(await orig<typeof import('../api/sprechgruppen')>()),
+  listeEinsatzSprechgruppen: vi.fn(),
+}));
 vi.mock('../api/lageberichte', () => ({
   legeLageberichtAn: vi.fn(() => Promise.resolve({ id: 77 })),
 }));
@@ -57,7 +61,10 @@ vi.mock('../api/befehle', () => ({
   legeBefehlAn: vi.fn(() => Promise.resolve({ id: 88 })),
 }));
 vi.mock('../api/kommunikationsplan', () => ({ ladeKommunikationsplan: vi.fn() }));
-vi.mock('../api/fernmeldeskizze', () => ({ ladeFernmeldeskizze: vi.fn() }));
+vi.mock('../api/fernmeldeskizze', async (orig) => ({
+  ...(await orig<typeof import('../api/fernmeldeskizze')>()),
+  ladeFernmeldeskizze: vi.fn(),
+}));
 
 /**
  * Die Zeichenfläche (LFH-893, `fernmeldewesen/FernmeldeskizzeBild.tsx`) hat eigene Tests. Hier zählt, was
@@ -996,7 +1003,15 @@ describe('FunkplanPage — Darstellung Sprechgruppen (LFH-848)', () => {
       'true',
     );
     const kopf = [...plan().querySelectorAll('th.ant-table-cell')].map((z) => z.textContent);
-    expect(kopf).toEqual(['Sprechgruppe', 'Bedingung', 'Hinweis', 'Herkunft', 'Teilnehmer']);
+    // „Aktionen“ steht auch ohne Schreibrecht da, gesperrt statt ausgeblendet (LLH-2413).
+    expect(kopf).toEqual([
+      'Sprechgruppe',
+      'Bedingung',
+      'Hinweis',
+      'Herkunft',
+      'Teilnehmer',
+      'Aktionen',
+    ]);
     // Die Funkplan-Tabelle ist weg, Fahrzeuge sind keine Teilnehmer.
     expect(screen.queryByRole('region', { name: 'Funkplan' })).toBeNull();
     expect(within(plan()).queryByText('Florian 1/42-1')).toBeNull();
@@ -1792,5 +1807,165 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
     await userEvent.click(await within(lokal).findByRole('button', { name: 'DMO 999' }));
     expect(bild.props?.gewaehlt).toBe('sg-9');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', () => {
+  const TMO311 = sg(1, 'TMO', 'TMO 311');
+  const DMO999 = sg(9, 'DMO', 'DMO 999', true);
+  const zeile = (c: HTMLElement, id: number) =>
+    c.querySelector(`[aria-label="Sprechgruppen"] tr[data-row-key="sg-${id}"]`) as HTMLElement;
+  const kanal = (c: HTMLElement) => c.querySelector('[data-lfh="kanalbelegung"]') as HTMLElement;
+  const menue = () =>
+    document.querySelector('.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]') as HTMLElement;
+
+  function rendereKanal() {
+    return renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/fernmeldewesen" element={<FunkplanPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/fernmeldewesen?ansicht=sprechgruppen' },
+    );
+  }
+
+  beforeEach(() => {
+    // Abschnitt Nord und der 1. Zug arbeiten auf TMO 311; DMO 999 ist einsatzlokal ohne Zuordnung.
+    vi.mocked(listeAbschnitte).mockResolvedValue([
+      { ...ABSCHNITTE[0], sprechgruppen: [TMO311] },
+      ABSCHNITTE[1],
+    ]);
+    vi.mocked(listeEinheiten).mockResolvedValue([{ ...EINHEITEN[0], sprechgruppen: [TMO311] }]);
+    vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue([TMO311, DMO999]);
+  });
+
+  it('einsatzlokale Zeile: „Teilnehmer hinzufügen …“ öffnet den Dialog, ⋮ bietet Bearbeiten und Entfernen', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    const z = zeile(container, 9);
+    await userEvent.click(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+    expect(
+      within(menue())
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['Bearbeiten …', 'Entfernen']);
+    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Bearbeiten …' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Sprechgruppe bearbeiten' }),
+    ).toBeInTheDocument();
+  });
+
+  it('„Entfernen“ im ⋮ öffnet die Rückfrage', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    await userEvent.click(
+      within(zeile(container, 9)).getByRole('button', { name: 'Aktionen zu DMO 999' }),
+    );
+    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Entfernen' }));
+    expect(await screen.findByRole('dialog', { name: 'DMO 999 entfernen?' })).toBeInTheDocument();
+  });
+
+  it('Katalogzeile: Teilnehmer hinzufügen ja, aber kein Bearbeiten und kein Entfernen', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() =>
+      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
+    );
+    const z = zeile(container, 1);
+    expect(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeEnabled();
+    expect(within(z).queryByRole('button', { name: 'Aktionen zu TMO 311' })).toBeNull();
+  });
+
+  it('einen Teilnehmer lösen: DELETE, dann „Gelöst“ und „Rückgängig“, das PUT desselben Pfads', async () => {
+    const aufrufe: string[] = [];
+    server.use(
+      http.delete('/api/incidents/1/units/10/talk-groups/1', () => {
+        aufrufe.push('DELETE');
+        vi.mocked(listeEinheiten).mockResolvedValue([{ ...EINHEITEN[0], sprechgruppen: [] }]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.put('/api/incidents/1/units/10/talk-groups/1', () => {
+        aufrufe.push('PUT');
+        vi.mocked(listeEinheiten).mockResolvedValue([{ ...EINHEITEN[0], sprechgruppen: [TMO311] }]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { container } = rendereKanal();
+    await waitFor(() =>
+      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
+    );
+    const z = () => zeile(container, 1);
+    await userEvent.click(
+      within(z()).getByRole('button', { name: 'Aktionen zu 1. Zug (TMO 311)' }),
+    );
+    await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Aus TMO 311 lösen' }));
+    await waitFor(() => expect(aufrufe).toEqual(['DELETE']));
+    // Der Datensatz fällt aus der Quelle, die Zeile hält ihre Stelle.
+    const rueck = await within(z()).findByRole('button', { name: /^Rückgängig: 1\. Zug/ });
+    expect(within(z()).getByText('Gelöst')).toBeInTheDocument();
+    await userEvent.click(rueck);
+    await waitFor(() => expect(aufrufe).toEqual(['DELETE', 'PUT']));
+    await waitFor(() => expect(within(z()).queryByText('Gelöst')).toBeNull());
+    expect(within(z()).getByRole('link', { name: '1. Zug' })).toBeVisible();
+  });
+
+  it('ohne Verbindung stehen die Knöpfe gesperrt da, mit dem Grund einmal', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    try {
+      act(() => setzeOnline(false));
+      const z = zeile(container, 9);
+      await waitFor(() =>
+        expect(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeDisabled(),
+      );
+      expect(within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar')).toHaveLength(
+        1,
+      );
+      await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+      expect(within(menue()).getByRole('menuitem', { name: /^Entfernen/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    } finally {
+      act(() => setzeOnline(true));
+    }
+  });
+
+  it('ohne Schreibrecht: gesperrt mit dem Grund, nichts ausgeblendet', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    const { container } = rendereKanal();
+    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    expect(
+      within(zeile(container, 9)).getByRole('button', { name: /Teilnehmer hinzufügen/ }),
+    ).toBeDisabled();
+    expect(within(kanal(container)).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
+  });
+
+  it('der Druck trägt keine Aktionen', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    fireEvent(window, new Event('beforeprint'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: /Aktionen zu/ })).toBeNull();
+    fireEvent(window, new Event('afterprint'));
+  });
+
+  it('unvollständige Teilnehmerliste: „Entfernen“ gesperrt mit Grund, kein Aufruf', async () => {
+    vi.mocked(listeEinheiten).mockRejectedValue(new ApiError(403, 'verboten'));
+    const { container } = rendereKanal();
+    await waitFor(() => expect(zeile(container, 9)).not.toBeNull());
+    await userEvent.click(
+      await within(zeile(container, 9)).findByRole('button', { name: 'Aktionen zu DMO 999' }),
+    );
+    const eintrag = await within(menue()).findByRole('menuitem', {
+      name: /Teilnehmer nicht vollständig bekannt: /,
+    });
+    expect(eintrag).toHaveTextContent(/^Entfernen/);
+    expect(eintrag).toHaveAttribute('aria-disabled', 'true');
   });
 });
