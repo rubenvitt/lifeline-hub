@@ -34,13 +34,26 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   `helfer-einrichtung.json` („texte“); `AnzeigeTexteTests` prüft beide Kerne dagegen (neue Konstante
   auch in dessen Liste eintragen).
 - **Ortung** (ADR-0101): nur „When in Use“ plus `UIBackgroundModes location`, nie
-  `NSLocationAlways…`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund; sichtbar
+  `NSLocationAlways…`; nur solange eine Kopplung besteht (Ausnahme: der Fundort der Sichtung), Start nur aus dem Vordergrund; sichtbar
   durch Standortanzeige und Live-Aktivität. Kein Verlauf, nur die letzte Position, nur im
   Speicher.
+- **Sichtung am Handy** (LLH-2445, Entwurf LLH-2443, ADR-0156): Sichten geht ohne Einrichtung,
+  Server und Einsatz, auch von „Willkommen“ aus; die Seiten liegen in einer Vollbild-Hülle über
+  jeder Phase (`SichtungHuelle`). Was gilt (Nummer der Tasche aufbereiten, vorläufige Nummer
+  `S7-001`, „Betroffen, nicht gesichtet“ nur zuerst, Zähler, Liste, Grenzen wie am Server,
+  72-h-Frist, Inhalt des PDF), entscheidet `Sichtungslage` im Kern mit den Fällen
+  `src-tauri/faelle/helfer-sichtung.json`; ihre Felder heißen wie der Body von `POST …/triage`.
+  Keine Namen von Patienten. Ablage nur in `Sichtungsablage`: `sichtung.bin` im Verzeichnis der
+  `Profilablage` (ohne Sicherung), AES-GCM mit eigenem Schlüssel im Schlüsselbund
+  (`…WhenUnlockedThisDeviceOnly`), Dateischutz `.complete`; „Sichtung beenden“ und die Frist nehmen
+  Datei und Schlüssel. Das PDF liegt nur, solange das Teilen-Blatt offen ist, in `tmp/Sichtung/`.
+  **Fundort:** die einzige Ortung ohne Kopplung ist eine Messung je neu erfasstem Patienten
+  (`Fundortdienst`): „When in Use“, aus dem Vordergrund, höchstens 6 s, gespeichert nur am
+  Patienten, ohne Verlauf; ohne Freigabe kein Fundort.
 - **Nur auf diesem Gerät** (HUEL-07): Sitzung (`Sitzungsablage`) und Push-Schlüssel
   (`Schluesselbund`) liegen im Schlüsselbund mit `…ThisDeviceOnly`, beim Start zieht
   `HelferModell` ältere Push-Schlüssel nach (Regel: `ios/AGENTS.md`, „Daten nur auf diesem
-  Gerät“). Dateien legt die App nicht ab; eine neue Ablage kommt in ein Verzeichnis, das wie
+  Gerät“). Dateien legt die App nur im Verzeichnis der `Profilablage` ab (Profil, Sichtung), das wie
   `Datenverzeichnis` der Hülle aus der Gerätesicherung genommen ist.
 - **Design-Tokens** nur aus dem Generator `scripts/design/tokens-nativ.mjs`, nie von Hand in
   `Tokens.swift`.

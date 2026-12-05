@@ -39,6 +39,15 @@ struct Hauptansicht: View {
                 }
         }
         .tint(Farbe.bedien)
+        // Sichtung am Handy (LLH-2445): über jeder Phase, auch vor der Einrichtung (E1).
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { modell.sichtung.ansicht != nil },
+                set: { if !$0 { modell.sichtung.schliessen() } })
+        ) {
+            // Den Umschalter-Schutz trägt die Wurzel; sein Fenster liegt auch über dieser Hülle.
+            SichtungHuelle(sichtung: modell.sichtung, kamera: modell.umgebung == .echt)
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         // Haptik bei der Bestätigung durch die Leitung und beim Ende.
         .sensoryFeedback(.success, trigger: modell.bestaetigungen)
