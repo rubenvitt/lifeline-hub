@@ -461,9 +461,14 @@ export function schaedenPfad(
 }
 
 /** Dokumentenablage: Listenseite, `?neu=1` fokussiert die Ablage-Erfassung. */
-export function dokumentePfad(einsatzId: number, opts: { neu?: boolean } = {}): string {
+export function dokumentePfad(
+  einsatzId: number,
+  opts: { neu?: boolean; dokument?: number } = {},
+): string {
+  // `dokument` hebt ein Dokument hervor (LLH-2459, Sprung aus der Sektion „Speicher“).
   return mitQuery(einsatzModulPfad(einsatzId, 'dokumente'), {
     neu: opts.neu ? 1 : undefined,
+    dokument: opts.dokument,
   });
 }
 
