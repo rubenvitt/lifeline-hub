@@ -24,15 +24,18 @@ export interface EntfernenLage {
  * Die Lage für eine Sprechgruppe, aus dem aktuellen Netz; `null`, wenn das Netz sie nicht (mehr)
  * kennt. `angabe` ist die Vollständigkeit der Teilnehmer (`sprechgruppenplan.ts`): ist sie nicht
  * belegt, wäre „Entfernen“ blind, und der Server nennte erst im 409, wer noch zugeordnet ist.
+ * Die Rechte der Teilnehmer zählen nur mit Schreibweg (`mitSchreibweg`): ohne ihn ist der Grund
+ * der fehlende Weg selbst, den der Aufrufer nennt, nicht ein Recht an der Stelle.
  */
 export function entfernenLage(
   netz: Fernmeldenetz,
   sprechgruppeId: number,
   angabe: TeilnehmerAngabe,
+  mitSchreibweg = true,
 ): EntfernenLage | null {
   const lage = zuordnenLage(netz, sprechgruppeId);
   if (lage === null) return null;
-  const ohneRecht = lage.teilnehmer.find((s) => !s.schreibbar);
+  const ohneRecht = mitSchreibweg ? lage.teilnehmer.find((s) => !s.schreibbar) : undefined;
   const gesperrt =
     angabe.art !== 'vollstaendig'
       ? `Teilnehmer nicht vollständig bekannt: ${fehlendText(angabe.fehlend)}`

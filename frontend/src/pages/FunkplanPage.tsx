@@ -328,9 +328,13 @@ function TeilnehmerZelle({ zeile }: { zeile: SprechgruppenZeile }) {
         const isGeloest = p != null && bedienung != null && bedienung.isGeloest(p);
         const grund = p != null && bedienung != null ? bedienung.grund(p) : null;
         const stelle = bedienung?.bedienung.netz.stellen.find((st) => st.key === t.key);
-        // Kein Schreibweg: die Kanalbelegung nennt den Grund einmal; am Datensatz ohne Recht
-        // steht er im Eintrag.
-        const rechtText = stelle && !stelle.schreibbar ? rechtGrund(stelle.recht) : null;
+        // Kein Schreibweg: die Kanalbelegung nennt den Grund einmal, im Eintrag steht kein Recht
+        // (ohne Weg sind alle Stellen „nicht schreibbar“); mit Weg steht am Datensatz ohne Recht
+        // sein Grund im Eintrag.
+        const rechtText =
+          bedienung?.bedienung.aktionen != null && stelle && !stelle.schreibbar
+            ? rechtGrund(stelle.recht)
+            : null;
         const isGesperrt =
           bedienung != null && (bedienung.bedienung.aktionen === null || !!rechtText);
         // Am Platzhalter stehen Rufname und Marke unsichtbar und träge weiter: fielen sie weg,
@@ -759,10 +763,13 @@ function SkizzenBereich({
   befehle,
   onHalten,
   sprechgruppenplan,
+  schreibGrund,
 }: {
   abschnitte: AbrufZustand;
   netz: Fernmeldenetz;
   aktionen: SkizzenAktionen | null;
+  /** Warum `aktionen` fehlt (ohne Verbindung, Schreibrecht entzogen); steht in den Dialogen. */
+  schreibGrund: string | null;
   einsatzbezeichnung: string;
   uebung: boolean;
   gewaehlt: string | null;
@@ -798,6 +805,7 @@ function SkizzenBereich({
       befehle={befehle}
       onHalten={onHalten}
       sprechgruppenplan={sprechgruppenplan}
+      schreibGrund={schreibGrund}
     />
   );
 }
@@ -1444,6 +1452,7 @@ export default function FunkplanPage() {
               befehle={befehle}
               onHalten={onSkizzeHaelt}
               sprechgruppenplan={sprechgruppenplan}
+              schreibGrund={zuordnenGrund}
             />
           ) : ansicht === 'sprechgruppen' ? (
             <SprechgruppenSicht

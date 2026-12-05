@@ -153,6 +153,12 @@ export interface FernmeldeskizzeBildProps {
    * (LLH-2413). Fehlt sie, ist „Entfernen“ gesperrt.
    */
   sprechgruppenplan?: readonly SprechgruppenZeile[];
+  /**
+   * Warum `aktionen` fehlt (ohne Verbindung, Schreibrecht entzogen); steht in den Dialogen
+   * „Teilnehmer hinzufügen“ und „Entfernen“, solange der Weg fehlt. Fehlt auch er, der Wortlaut
+   * für fehlendes Schreibrecht.
+   */
+  schreibGrund?: string | null;
 }
 
 /** Größe eines neuen Bereichs in Skizzeneinheiten. */
@@ -218,6 +224,7 @@ function Skizze({
   befehle: befehleVonAussen,
   onHalten: onHaltenVonAussen,
   sprechgruppenplan,
+  schreibGrund,
 }: FernmeldeskizzeBildProps) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -942,7 +949,7 @@ function Skizze({
           netz={angezeigt}
           sprechgruppeId={dialog.id}
           aktionen={aktionen}
-          gesperrtGrund={KEIN_SCHREIBRECHT_IM_EINSATZ}
+          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
           onSchliessen={() => setDialog(null)}
         />
       ) : null}
@@ -953,11 +960,10 @@ function Skizze({
           sprechgruppeId={dialog.id}
           angabe={entfernenAngabe(dialog.id)}
           aktionen={aktionen}
-          gesperrtGrund={KEIN_SCHREIBRECHT_IM_EINSATZ}
-          onSchliessen={() => {
-            setDialog(null);
-            waehle(null);
-          }}
+          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
+          // Abgewählt wird erst, wenn entfernt ist: „Abbrechen“ lässt die Wahl stehen.
+          onSchliessen={() => setDialog(null)}
+          onEntfernt={() => waehle(null)}
         />
       ) : null}
       {dialog?.art === 'neu-anordnen' ? (

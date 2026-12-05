@@ -26,15 +26,19 @@ function zeige(o: { aendere?: SkizzenAktionen['aendereSprechgruppe']; ohneWeg?: 
     o.aendere ?? (async (id) => ({ ...SG, id })),
   );
   const onSchliessen = vi.fn();
-  renderMitProviders(
+  const aktionen = o.ohneWeg
+    ? null
+    : ({ aendereSprechgruppe: aendere } as unknown as SkizzenAktionen);
+  const baue = (sprechgruppe: Sprechgruppe) => (
     <SprechgruppeBearbeitenDialog
-      sprechgruppe={SG}
-      aktionen={o.ohneWeg ? null : ({ aendereSprechgruppe: aendere } as unknown as SkizzenAktionen)}
+      sprechgruppe={sprechgruppe}
+      aktionen={aktionen}
       gesperrtGrund={o.ohneWeg ?? null}
       onSchliessen={onSchliessen}
-    />,
+    />
   );
-  return { aendere, onSchliessen };
+  const { rerender } = renderMitProviders(baue(SG));
+  return { aendere, onSchliessen, neueProp: (sg: Sprechgruppe) => rerender(baue(sg)) };
 }
 
 const speichern = () => userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -58,6 +62,18 @@ describe('SprechgruppeBearbeitenDialog', () => {
     await waitFor(() => expect(onSchliessen).toHaveBeenCalledTimes(1));
     expect(aendere).toHaveBeenCalledTimes(1);
     expect(aendere).toHaveBeenCalledWith(5, { bezeichnung: '312' });
+  });
+
+  it('vergleicht gegen den Stand beim Öffnen: eine fremde Umbenennung wird nicht zurückgedreht', async () => {
+    const { aendere, neueProp } = zeige();
+    await screen.findByLabelText('Bezeichnung');
+    // Ein anderer Arbeitsplatz benennt um, das Live-Ereignis ändert die Prop.
+    neueProp({ ...SG, bezeichnung: '506' });
+    await userEvent.clear(screen.getByLabelText('Netz'));
+    await userEvent.type(screen.getByLabelText('Netz'), 'Relais');
+    await speichern();
+    await waitFor(() => expect(aendere).toHaveBeenCalledWith(5, { netz: 'Relais' }));
+    expect(screen.getByLabelText('Bezeichnung')).toHaveValue('505');
   });
 
   it('sendet ein geleertes Netz als null', async () => {

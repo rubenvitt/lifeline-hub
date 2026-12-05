@@ -28,6 +28,7 @@ export default function SprechgruppeEntfernenDialog({
   aktionen,
   gesperrtGrund = null,
   onSchliessen,
+  onEntfernt,
 }: {
   einsatzId: number;
   netz: Fernmeldenetz;
@@ -39,6 +40,8 @@ export default function SprechgruppeEntfernenDialog({
   /** Warum der Schreibweg fehlt; steht im Dialog, solange `aktionen` fehlt. */
   gesperrtGrund?: string | null;
   onSchliessen: () => void;
+  /** Läuft nur, wenn die Sprechgruppe entfernt ist (nicht bei „Abbrechen“), vor `onSchliessen`. */
+  onEntfernt?: () => void;
 }) {
   const [form] = Form.useForm();
   const [fehler, setFehler] = useState<unknown>(null);
@@ -48,8 +51,8 @@ export default function SprechgruppeEntfernenDialog({
     [fehler, laeuft],
   );
   const lage = useMemo(
-    () => entfernenLage(netz, sprechgruppeId, angabe),
-    [netz, sprechgruppeId, angabe],
+    () => entfernenLage(netz, sprechgruppeId, angabe, aktionen !== null),
+    [netz, sprechgruppeId, angabe, aktionen],
   );
 
   // Die Sprechgruppe gibt es nicht mehr (von einem anderen Arbeitsplatz entfernt): schließen.
@@ -96,7 +99,10 @@ export default function SprechgruppeEntfernenDialog({
           setLaeuft(false);
         }
       }}
-      onFertig={onSchliessen}
+      onFertig={() => {
+        onEntfernt?.();
+        onSchliessen();
+      }}
       onAbbrechen={onSchliessen}
     >
       {aktionen === null && gesperrtGrund !== null && (

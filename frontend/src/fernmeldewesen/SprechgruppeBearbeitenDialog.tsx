@@ -65,7 +65,7 @@ function geaenderteFelder(alt: Sprechgruppe, w: BearbeitenWerte): SprechgruppeFe
 }
 
 export default function SprechgruppeBearbeitenDialog({
-  sprechgruppe,
+  sprechgruppe: aktuell,
   aktionen,
   gesperrtGrund = null,
   onSchliessen,
@@ -78,6 +78,10 @@ export default function SprechgruppeBearbeitenDialog({
   onSchliessen: () => void;
 }) {
   const { token } = theme.useToken();
+  // Der Stand beim Öffnen: Formular und Abgleich rechnen aus derselben Vorlage. Ändert ein anderer
+  // Arbeitsplatz die Sprechgruppe, während der Dialog offen ist (Live), geht nur, was hier
+  // angefasst wurde, in den Body; fremde Änderungen werden nicht zurückgedreht.
+  const [sprechgruppe] = useState(aktuell);
   const [form] = Form.useForm<BearbeitenWerte>();
   const [fehler, setFehler] = useState<unknown>(null);
   const [laeuft, setLaeuft] = useState(false);

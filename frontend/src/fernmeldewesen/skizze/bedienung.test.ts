@@ -188,7 +188,7 @@ describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
     expect(ziele.map((z) => z.key)).toEqual(['sg-2', 'fs', 'eh-10', 'ks-5', 'ko-3']);
     // Ein getippter Name, den es nicht ganz gibt, bietet zusätzlich „… anlegen“ an (letztes Ziel).
     expect(verbindenZiele(n, 'eh-10', '314').map((z) => z.key)).toEqual(['sg-2', 'anlegen']);
-    expect(verbindenZiele(n, 'eh-10', 'ils').map((z) => z.key)).toEqual(['ks-5', 'anlegen']);
+    expect(verbindenZiele(n, 'eh-10', 'ils').map((z) => z.key)).toEqual(['ks-5']);
     expect(verbindenZiele(n, 'ab-1', 'florian').map((z) => z.key)).toEqual(['eh-10', 'anlegen']);
   });
 
@@ -225,6 +225,14 @@ describe('„Verbinden mit …“ (Spec „Verbinden ohne Ziehen“)', () => {
     expect(verbindenZiele(n, 'ab-1', '  314_f* ').some((z) => z.art === 'anlegen')).toBe(false);
     expect(verbindenZiele(n, 'ab-1', '').some((z) => z.art === 'anlegen')).toBe(false);
     expect(verbindenZiele(n, 'ab-1', '   ').some((z) => z.art === 'anlegen')).toBe(false);
+  });
+
+  it('eine Stelle, die genau so heißt (Groß/Klein und Rand egal), bietet kein Anlegen an', () => {
+    const n = netz(ALLE_RECHTE);
+    const ziele = verbindenZiele(n, 'eh-10', ' ils ');
+    expect(ziele.map((z) => z.key)).toEqual(['ks-5']);
+    // Nur ein Teiltreffer auf eine Stelle lässt das Anlegen stehen.
+    expect(verbindenZiele(n, 'eh-10', 'il').map((z) => z.key)).toEqual(['ks-5', 'anlegen']);
   });
 
   it('ohne Recht am Datensatz der Stelle gibt es kein Anlegen', () => {

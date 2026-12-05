@@ -1936,6 +1936,29 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
     }
   });
 
+  it('ohne Verbindung nennt das ⋮ am Teilnehmer kein Recht, nur „lösen“ gesperrt', async () => {
+    const { container } = rendereKanal();
+    await waitFor(() =>
+      expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
+    );
+    try {
+      act(() => setzeOnline(false));
+      await waitFor(() =>
+        expect(
+          within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar'),
+        ).toHaveLength(1),
+      );
+      await userEvent.click(
+        within(zeile(container, 1)).getByRole('button', { name: 'Aktionen zu 1. Zug (TMO 311)' }),
+      );
+      const eintrag = within(menue()).getByRole('menuitem', { name: 'Aus TMO 311 lösen' });
+      expect(eintrag).toHaveAttribute('aria-disabled', 'true');
+      expect(within(menue()).queryByText(/kein Schreibrecht/)).toBeNull();
+    } finally {
+      act(() => setzeOnline(true));
+    }
+  });
+
   it('ohne Schreibrecht: gesperrt mit dem Grund, nichts ausgeblendet', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
     const { container } = rendereKanal();

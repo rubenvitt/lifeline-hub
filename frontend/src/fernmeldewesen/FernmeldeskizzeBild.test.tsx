@@ -1209,7 +1209,7 @@ describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)
   /** Einsatzlokal, vom Abschnitt „EA 1“ getragen. */
   const LOKAL = sg(5, 'DMO', '505', true);
 
-  function netzLokal(): Fernmeldenetz {
+  function netzLokal(rechte: NetzRechte = ALLE): Fernmeldenetz {
     return baueFernmeldenetz({
       ...quellen({
         sprechgruppen: daten([BN_BOS, LOKAL]),
@@ -1219,7 +1219,7 @@ describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)
         ]),
         einheiten: daten([]),
       }),
-      rechte: ALLE,
+      rechte,
     });
   }
 
@@ -1303,6 +1303,70 @@ describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)
     await user.click(within(frage).getByRole('button', { name: 'Lösen und entfernen' }));
     await waitFor(() => expect(aktionen!.entferneSprechgruppe).toHaveBeenCalledWith(5));
     expect(aktionen!.loese).toHaveBeenCalledWith('ab-1', 5);
+  });
+
+  it('„Abbrechen“ der Entfernen-Rückfrage lässt die Schiene gewählt', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    await user.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'DMO 505 entfernen?' })).toBeNull(),
+    );
+    expect(aktionen!.entferneSprechgruppe).not.toHaveBeenCalled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeInTheDocument();
+  });
+
+  it('nach dem Entfernen ist die Schiene abgewählt', async () => {
+    const user = userEvent.setup();
+    lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    await user.click(within(frage).getByRole('button', { name: 'Lösen und entfernen' }));
+    await waitFor(() =>
+      expect(within(paneel()).queryByRole('button', { name: 'Entfernen' })).toBeNull(),
+    );
+  });
+
+  it('ohne Recht Fernmeldewesen, aber mit Schreibweg: hinzufügen und entfernen bleiben bedienbar', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal({ ...ALLE, fernmeldewesen: false }), aktionenAttrappe(), {
+      sprechgruppenplan: PLAN,
+    });
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ })).toBeEnabled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeEnabled();
+    expect(within(paneel()).queryByText(/Fernmeldewesen: kein Schreibrecht/)).toBeNull();
+    await user.click(within(paneel()).getByRole('button', { name: 'Bezeichnung bearbeiten' }));
+    expect(within(paneel()).getByRole('textbox', { name: 'Bezeichnung' })).toBeInTheDocument();
+  });
+
+  it('fällt der Schreibweg bei offenem Dialog weg, nennt er den Grund der Seite', async () => {
+    const user = userEvent.setup();
+    const n = netzLokal();
+    const aktionen = aktionenAttrappe();
+    const props = {
+      netz: n,
+      einsatzbezeichnung: 'Großbrand Musterhausen',
+      sprechgruppenplan: PLAN,
+    };
+    const { rerender } = renderMitProviders(<FernmeldeskizzeBild {...props} aktionen={aktionen} />);
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    rerender(
+      <FernmeldeskizzeBild
+        {...props}
+        aktionen={null}
+        schreibGrund="Ohne Verbindung nicht änderbar"
+      />,
+    );
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(within(frage).getByText('Ohne Verbindung nicht änderbar')).toBeInTheDocument();
+    expect(within(frage).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
   });
 
   it('ohne bekannte Teilnehmerliste ist „Entfernen“ gesperrt, mit dem Grund', async () => {

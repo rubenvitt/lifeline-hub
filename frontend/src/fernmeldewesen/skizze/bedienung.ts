@@ -160,7 +160,8 @@ export function rechtGrund(recht: Rechtsquelle): string {
  */
 export const KEIN_SCHREIBRECHT_IM_EINSATZ = 'Kein Schreibrecht im Einsatz';
 
-function flaechenGrund(k: Bedienkontext): string | null {
+/** Warum die Fläche gar nichts schreibt (kein Schreibweg, schmaler Bildschirm); `null` = sie schreibt. */
+export function flaechenGrund(k: Bedienkontext): string | null {
   if (!k.aktionen) return KEIN_SCHREIBRECHT_IM_EINSATZ;
   if (k.mobil) return 'Am schmalen Bildschirm nur lesen';
   return null;
@@ -249,15 +250,16 @@ export function verbindenZiele(
             zusatz: s.rufname,
           }))
       : [];
-  // Findet die Suche keine Sprechgruppe dieses Namens im Einsatz (gleich bis auf Groß/Klein und
-  // Rand, über beide Betriebsarten), steht als letztes Ziel „… als Sprechgruppe anlegen“.
+  // Findet die Suche weder eine Sprechgruppe noch eine Stelle dieses Namens (gleich bis auf
+  // Groß/Klein und Rand, Sprechgruppen über beide Betriebsarten; Stellen nur, soweit sie als Ziel
+  // bereitstehen), steht als letztes Ziel „… als Sprechgruppe anlegen“.
   const neu = von.schreibbar
-    ? anlegenEintrag(
-        suche,
-        'Sprechgruppe',
-        null,
-        netz.sprechgruppen.map((s) => s.bezeichnung),
-      )
+    ? anlegenEintrag(suche, 'Sprechgruppe', null, [
+        ...netz.sprechgruppen.map((s) => s.bezeichnung),
+        ...(netz.rechte.fernmeldewesen === true
+          ? netz.stellen.filter((s) => s.key !== quelle).map((s) => s.bezeichnung)
+          : []),
+      ])
     : null;
   const anlegen: VerbindenZiel[] = neu
     ? [

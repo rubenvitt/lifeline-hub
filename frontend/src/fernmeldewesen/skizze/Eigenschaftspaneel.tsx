@@ -57,7 +57,7 @@ import {
   komponentenartWort,
   verbindungsartWort,
 } from '../skizzenZeichen';
-import { griffGrund, lageGrund, type Bedienkontext } from './bedienung';
+import { flaechenGrund, griffGrund, lageGrund, type Bedienkontext } from './bedienung';
 import { SCHRIFTFELD, stichleitungen, teileStichSchluessel } from './ebenen';
 import { VS_NFD } from './schriftfeld';
 import { anzeigeName, rufnamenZeile } from './SkizzenElemente';
@@ -494,9 +494,11 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
         </>
       );
     } else if (schiene) {
-      // Zuordnen braucht den Schreibweg, nicht das Recht auf Skizzeneigenes; mobil nur lesen wie
-      // jede Fläche. Katalog-Einträge ändert und entfernt nur die Stammdatenpflege.
-      const darf = skizzeGrund == null;
+      // Zuordnen, Ändern und Entfernen brauchen den Schreibweg (der Server verlangt nur
+      // Schreibzugriff im Einsatz), nicht das Recht auf Skizzeneigenes; mobil nur lesen wie jede
+      // Fläche. Katalog-Einträge ändert und entfernt nur die Stammdatenpflege.
+      const schreibGrund = flaechenGrund(kontext);
+      const darf = schreibGrund == null;
       const lokal = schiene.herkunft === 'einsatzlokal';
       const vorher = {
         bezeichnung: schiene.bezeichnung,
@@ -517,7 +519,7 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
           )
           .catch(() => {});
       const entfernenGrund = !darf
-        ? skizzeGrund
+        ? schreibGrund
         : (entfernenLage(
             netz,
             schiene.id,
@@ -539,7 +541,7 @@ const Eigenschaftspaneel = forwardRef<HTMLHeadingElement, EigenschaftspaneelProp
       inhalt = (
         <>
           {kopf(schiene.zeichen, 'Sammelschiene')}
-          {grundHinweis(skizzeGrund)}
+          {grundHinweis(schreibGrund)}
           {meldungHinweis}
           <Datenraster spalten={1} beschriftung={`Angaben zu ${schiene.zeichen}`}>
             <Datenfeld label="Betriebsart">

@@ -24,14 +24,14 @@ const ALLE_RECHTE = {
 };
 const VOLLSTAENDIG: TeilnehmerAngabe = { art: 'vollstaendig', teilnehmer: [] };
 
-function netz(): Fernmeldenetz {
+function netz(rechte = ALLE_RECHTE): Fernmeldenetz {
   return baueFernmeldenetz(
     quellen({
       sprechgruppen: daten([DMO505, LEER]),
       fuehrungsstelle: fs(),
       abschnitte: daten([abschnitt(1, { name: 'Abschnitt Nord', sprechgruppen: [DMO505] })]),
       einheiten: daten([einheit(10, { name: '2. Zug', sprechgruppen: [DMO505] })]),
-      rechte: ALLE_RECHTE,
+      rechte,
     }),
   );
 }
@@ -42,6 +42,8 @@ function zeige(
     angabe?: TeilnehmerAngabe;
     entferne?: SkizzenAktionen['entferneSprechgruppe'];
     loese?: SkizzenAktionen['loese'];
+    netz?: Fernmeldenetz;
+    ohneWeg?: string;
   } = {},
 ) {
   const loese = vi.fn<SkizzenAktionen['loese']>(o.loese ?? (() => Promise.resolve()));
@@ -52,10 +54,13 @@ function zeige(
   renderMitProviders(
     <SprechgruppeEntfernenDialog
       einsatzId={7}
-      netz={netz()}
+      netz={o.netz ?? netz()}
       sprechgruppeId={sprechgruppeId}
       angabe={o.angabe ?? VOLLSTAENDIG}
-      aktionen={{ loese, entferneSprechgruppe: entferne } as unknown as SkizzenAktionen}
+      aktionen={
+        o.ohneWeg ? null : ({ loese, entferneSprechgruppe: entferne } as unknown as SkizzenAktionen)
+      }
+      gesperrtGrund={o.ohneWeg ?? null}
       onSchliessen={onSchliessen}
     />,
   );
@@ -105,6 +110,30 @@ describe('SprechgruppeEntfernenDialog', () => {
     await userEvent.click(knopf);
     expect(loese).not.toHaveBeenCalled();
     expect(entferne).not.toHaveBeenCalled();
+  });
+
+  it('ohne Recht an einer Stelle: gesperrt mit „Einheiten: kein Schreibrecht“, kein Aufruf', async () => {
+    const { loese, entferne } = zeige(5, {
+      netz: netz({ ...ALLE_RECHTE, einheiten: false }),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(within(dialog).getByText('2. Zug: Einheiten: kein Schreibrecht')).toBeInTheDocument();
+    const knopf = within(dialog).getByRole('button', { name: 'Lösen und entfernen' });
+    expect(knopf).toBeDisabled();
+    await userEvent.click(knopf);
+    expect(loese).not.toHaveBeenCalled();
+    expect(entferne).not.toHaveBeenCalled();
+  });
+
+  it('ohne Schreibweg steht nur dessen Grund da, kein Recht an einer Stelle', async () => {
+    zeige(5, {
+      netz: netz({ ...ALLE_RECHTE, einheiten: false }),
+      ohneWeg: 'Ohne Verbindung nicht änderbar',
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(within(dialog).getByText('Ohne Verbindung nicht änderbar')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/kein Schreibrecht/)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Lösen und entfernen' })).toBeDisabled();
   });
 
   it('bei 409 im letzten Schritt bleibt der Dialog offen und zeigt den Servertext', async () => {

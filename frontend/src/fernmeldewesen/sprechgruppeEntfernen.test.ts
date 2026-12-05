@@ -64,6 +64,24 @@ describe('entfernenLage', () => {
     expect(lage.gesperrt).toContain('kein Schreibrecht');
   });
 
+  it('nennt für „2. Zug“ den Grund „Einheiten: kein Schreibrecht“', () => {
+    const lage = entfernenLage(netz({ ...ALLE_RECHTE, einheiten: false }), 5, VOLLSTAENDIG)!;
+    expect(lage.gesperrt).toBe('2. Zug: Einheiten: kein Schreibrecht');
+  });
+
+  it('ohne Schreibweg zählt das Recht an der Stelle nicht: der Grund ist der fehlende Weg', () => {
+    const n = netz({ ...ALLE_RECHTE, einheiten: false });
+    expect(entfernenLage(n, 5, VOLLSTAENDIG, false)!.gesperrt).toBeNull();
+    // Die Vollständigkeit der Teilnehmer zählt weiter.
+    const lage = entfernenLage(
+      n,
+      5,
+      { art: 'unvollstaendig', teilnehmer: [], fehlend: [] },
+      false,
+    )!;
+    expect(lage.gesperrt).toMatch(/^Teilnehmer nicht vollständig bekannt/);
+  });
+
   it('gibt null, wenn das Netz die Sprechgruppe nicht kennt', () => {
     expect(entfernenLage(netz(), 99, VOLLSTAENDIG)).toBeNull();
   });

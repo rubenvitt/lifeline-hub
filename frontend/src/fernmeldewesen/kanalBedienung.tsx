@@ -94,11 +94,14 @@ export interface KanalPosten {
 /**
  * Setzt die gehaltenen (selbst gelösten) Teilnehmer an ihre Stelle zurück; eine Zeile, die mit dem
  * letzten Teilnehmer aus dem Plan fiel (Katalog ohne Zuordnung), steht mit ihnen am Ende.
- * Taucht ein Teilnehmer wieder in der Quelle auf, gewinnt die echte Zeile.
+ * Taucht ein Teilnehmer wieder in der Quelle auf, gewinnt die echte Zeile. Ist `imNetz` gegeben,
+ * setzt nur eine Sprechgruppe, die noch im Netz steht, ihre Zeile wieder ein: eine entfernte
+ * (hier oder an einem anderen Arbeitsplatz) hinterlässt keine Geisterzeile.
  */
 export function verschmelzeGehaltene(
   daten: readonly SprechgruppenZeile[],
   gehalten: readonly KanalPosten[],
+  imNetz?: ReadonlySet<number>,
 ): readonly SprechgruppenZeile[] {
   if (gehalten.length === 0) return daten;
   const je = new Map<number, KanalPosten[]>();
@@ -116,7 +119,7 @@ export function verschmelzeGehaltene(
   });
   const da = new Set(daten.map((z) => z.id));
   for (const [id, h] of je) {
-    if (da.has(id)) continue;
+    if (da.has(id) || (imNetz && !imNetz.has(id))) continue;
     ergebnis.push({
       ...h[0].zeile,
       teilnehmer: { art: 'vollstaendig', teilnehmer: inReihenfolge(h).map((p) => p.t) },
@@ -183,7 +186,16 @@ export function useKanalTeilnehmer(
     [halten.rows],
   );
   const gehaltenIds = useMemo(() => new Set(gehalten.map((p) => p.id)), [gehalten]);
-  const verschmolzen = useMemo(() => verschmelzeGehaltene(daten, gehalten), [daten, gehalten]);
+  const netzSprechgruppen = bedienung?.netz.sprechgruppen;
+  const verschmolzen = useMemo(
+    () =>
+      verschmelzeGehaltene(
+        daten,
+        gehalten,
+        netzSprechgruppen && new Set(netzSprechgruppen.map((sg) => sg.id)),
+      ),
+    [daten, gehalten, netzSprechgruppen],
+  );
 
   const fehler = useZeilenFehler<number>();
   const [laufend, setLaufend] = useState<ReadonlySet<number>>(() => new Set());
