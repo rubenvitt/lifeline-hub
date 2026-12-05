@@ -4903,7 +4903,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /**
-             * @description Die Einladung hält der Server für den Review-Zugang (ADR-0157): ohne Ablauf, und die
+             * @description Die Einladung hält der Server für den Review-Zugang (ADR-0158): ohne Ablauf, und die
              *     Leitung kann sie weder ersetzen noch widerrufen. Sonst `false`.
              */
             review_access: boolean;

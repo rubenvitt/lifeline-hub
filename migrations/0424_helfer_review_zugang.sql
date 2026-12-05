@@ -1,4 +1,4 @@
--- Review-Zugang der Helfer-App (Zunder LLH-2405, ADR-0157).
+-- Review-Zugang der Helfer-App (Zunder LLH-2405, ADR-0158).
 --
 -- `helfer_einladung.review_zugang`: 1 an der Einladung, die der Server mit dem Startschalter
 -- `--review-zugang-code` selbst hält (ohne Ablauf, Anmeldungen darüber bestätigt er ohne

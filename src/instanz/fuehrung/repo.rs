@@ -568,7 +568,7 @@ pub async fn ensure_akten(conn: &mut SqliteConnection) -> Result<(), AppError> {
     }
     let ich = ich(conn).await?;
     let jetzt = crate::zeit::jetzt();
-    // Ohne Demo- und Review-Einsätze: sie verlassen die Instanz nie (ADR-0157).
+    // Ohne Demo- und Review-Einsätze: sie verlassen die Instanz nie (ADR-0158).
     const OHNE_AKTE: &str = concat!(
         "(e.geloescht_at IS NULL OR e.geloescht_at = '') AND e.spiegel = 0 AND ",
         crate::einsatz::verlaesst_instanz_sql!(),

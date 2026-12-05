@@ -50,7 +50,7 @@ pub struct HelferEinladungAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     pub expires_at: String,
-    /// Die Einladung hält der Server für den Review-Zugang (ADR-0157): ohne Ablauf, und die
+    /// Die Einladung hält der Server für den Review-Zugang (ADR-0158): ohne Ablauf, und die
     /// Leitung kann sie weder ersetzen noch widerrufen. Sonst `false`.
     pub review_access: bool,
 }

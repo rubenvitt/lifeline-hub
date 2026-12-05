@@ -32,7 +32,7 @@ use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-/// SQL-Bedingung „der Einsatz `e` darf die Instanz verlassen“ (ADR-0157): kein Demo-Einsatz
+/// SQL-Bedingung „der Einsatz `e` darf die Instanz verlassen“ (ADR-0158): kein Demo-Einsatz
 /// (LFH-690) und kein Review-Einsatz. Jede Abfrage, die Einsätze spiegelt, mit einer
 /// Führungsakte versieht, Hinweise über einen Hub schickt oder archiviert, nimmt diesen Baustein;
 /// eine eigene Bedingung auf `demo_import` verbietet die Prüfung der ADR. Erwartet den Alias `e`.

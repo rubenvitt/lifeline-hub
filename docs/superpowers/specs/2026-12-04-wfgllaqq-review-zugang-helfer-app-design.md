@@ -250,7 +250,7 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
 
 ### ADR und Regeln
 
-- **ADR-0157 (neu, nächste freie Nummer beim Anlegen prüfen):** „Ein Review-Zugang bestätigt
+- **ADR-0158 (neu, nächste freie Nummer beim Anlegen prüfen):** „Ein Review-Zugang bestätigt
   Helfer nur mit Startschalter und nur an der Review-Einladung“. Regeln im Kern:
   - MUST: Eine Helfer-Kopplung bestätigt außer der Einsatzleitung nur `helfer::review_zugang`, und
     nur, wenn der Schalter gesetzt ist und die Kopplung aus der Review-Einladung stammt.
@@ -263,10 +263,10 @@ nicht; sichtbar wird der Zugang am Namen des Einsatzes, an diesem Hinweis, im ET
     `src/helfer/review_zugang.rs` vor; `bestaetigung::bestaetigen` wird nur aus
     `src/routes/helfer.rs` und `src/helfer/review_zugang.rs` gerufen (die Vermittlung bestätigt
     über `geraet_repo::helfer_vermittelt_bestaetigen` und bleibt unberührt).
-- **ADR-0154** bekommt einen Nachtrag mit Verweis auf ADR-0157 (der Zugang ist kein frischer
+- **ADR-0154** bekommt einen Nachtrag mit Verweis auf ADR-0158 (der Zugang ist kein frischer
   72-Stunden-Zugang mehr); seine Regeln bleiben.
 - **`src/AGENTS.md`**, Abschnitt Helfergerät oder ein eigener kurzer Abschnitt: die Regel mit
-  Verweis auf ADR-0157, ohne den Wortlaut zu wiederholen.
+  Verweis auf ADR-0158, ohne den Wortlaut zu wiederholen.
 
 ### Doku
 

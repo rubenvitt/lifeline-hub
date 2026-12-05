@@ -1,5 +1,5 @@
 ---
-id: ADR-0157
+id: ADR-0158
 titel: Ein Review-Zugang bestätigt Helfer nur mit Startschalter und nur an der Review-Einladung
 status: akzeptiert
 datum: 2026-12-04
@@ -15,7 +15,7 @@ gilt_fuer:
   - src/main.rs
   - src/instanz/spiegel/**
   - src/instanz/fuehrung/repo.rs
-  - migrations/0423_helfer_review_zugang.sql
+  - migrations/0424_helfer_review_zugang.sql
   - scripts/ios/appstore-vorbereiten.mjs
   - ios/Helfer/Store/**
 herleitung:
@@ -23,7 +23,7 @@ herleitung:
   - Zunder LLH-2405 (Entwurf 04.12.2026, freigegeben)
 ---
 
-# ADR-0157: Ein Review-Zugang bestätigt Helfer nur mit Startschalter und nur an der Review-Einladung
+# ADR-0158: Ein Review-Zugang bestätigt Helfer nur mit Startschalter und nur an der Review-Einladung
 
 ## Regeln
 

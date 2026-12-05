@@ -49,7 +49,7 @@ pub fn wecken() {
 
 /// Ob an einer Kopplung etwas läuft: ein aktiver geführter oder gespiegelter Einsatz einer
 /// zugeordneten Org (D12). Der Review-Einsatz zählt nicht: er ist dauerhaft aktiv und verlässt
-/// die Instanz nie (ADR-0157).
+/// die Instanz nie (ADR-0158).
 pub async fn ist_aktiv(pool: &SqlitePool, kopplung_id: i64) -> Result<bool, AppError> {
     Ok(sqlx::query_scalar(concat!(
         "SELECT EXISTS (SELECT 1 FROM einsatz e JOIN instanz_kopplung_org o ON o.org_id = e.org_id \

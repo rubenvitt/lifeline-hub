@@ -243,7 +243,7 @@ einen Stand nur, wenn sich die Version der App ändert.
 3. Nach bestandener Prüfung gibt Apple die Version selbst frei.
 
 **Review-Zugang einrichten (einmalig, LLH-2405,
-[ADR-0157](../architektur/entscheidungen/ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).**
+[ADR-0158](../architektur/entscheidungen/ADR-0158-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).**
 Der Zugang ist ein Startschalter eines **Testservers**, nie eines Servers im Echtbetrieb: Mit ihm
 hält der Server einen Einsatz „App-Review (Testzugang)“ mit der Einheit „Review-Team“ und einer
 Einladung ohne Ablauf, bestätigt Geräte dieser Einladung nach wenigen Sekunden selbst und schickt

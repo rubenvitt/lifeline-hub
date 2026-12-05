@@ -12199,7 +12199,7 @@
           },
           "review_access": {
             "type": "boolean",
-            "description": "Die Einladung hält der Server für den Review-Zugang (ADR-0157): ohne Ablauf, und die\nLeitung kann sie weder ersetzen noch widerrufen. Sonst `false`."
+            "description": "Die Einladung hält der Server für den Review-Zugang (ADR-0158): ohne Ablauf, und die\nLeitung kann sie weder ersetzen noch widerrufen. Sonst `false`."
           },
           "url": {
             "type": [

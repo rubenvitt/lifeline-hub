@@ -117,7 +117,7 @@ pub async fn uebersicht(
 /// POST /api/incidents/{id}/helpers/invitations — neue Einladung; ersetzt eine gültige alte.
 /// Auch ohne „Ortung im Einsatz“ der Organisation: Ortung ist ein Häkchen der Anmeldung
 /// (LLH-2391). 400 bei einer Gültigkeit über 72 h; 409 an einem Spiegel und an einem Review-Einsatz
-/// (`helfer::review_zugang::VERWALTET`, ADR-0157).
+/// (`helfer::review_zugang::VERWALTET`, ADR-0158).
 pub async fn einladung_anlegen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
@@ -185,7 +185,7 @@ pub async fn selbstanmeldung_schalten(
 
 /// POST /api/incidents/{id}/helpers/invitations/{einladung_id}/revoke — Einladung widerrufen.
 /// Angemeldete Helfer betrifft das nicht. Idempotent; fremde Einladung 404; 409 an einem
-/// Review-Einsatz (ADR-0157).
+/// Review-Einsatz (ADR-0158).
 pub async fn einladung_widerrufen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff,
@@ -525,7 +525,7 @@ pub async fn einloesen(
     }
     tracing::info!(kopplung_id = neu.kopplung_id, peer_ip = ?peer_ip, "Helfer angemeldet");
     state.live.publiziere_helfer(einsatz_id, neu.kopplung_id);
-    // Review-Zugang (ADR-0157): nur mit Startschalter und nur an der Review-Einladung bestätigt
+    // Review-Zugang (ADR-0158): nur mit Startschalter und nur an der Review-Einladung bestätigt
     // der Server gleich selbst; die Antwort hier bleibt `unbestaetigt`.
     crate::helfer::review_zugang::nach_einloesen(&state, neu.kopplung_id);
     crate::auth::audit::schreibe(

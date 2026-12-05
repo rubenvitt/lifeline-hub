@@ -198,7 +198,7 @@ test('zusammenfassung: Schritte von Hand, bei der ersten Version Bilder, Datensc
   assert.match(zusammenfassung({ ergebnis: 'bei-apple', zustand: 'IN_REVIEW', version: '1.0.0' }), /liegt schon bei Apple \(IN_REVIEW\)/);
 });
 
-// ---------- Review-Zugang aus dem Geheimnis (LLH-2405, ADR-0157) ----------
+// ---------- Review-Zugang aus dem Geheimnis (LLH-2405, ADR-0158) ----------
 
 const ZUGANG = 'https://test.example · Code ABCD-EFGH';
 

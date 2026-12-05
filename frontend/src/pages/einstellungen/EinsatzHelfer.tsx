@@ -305,7 +305,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   }
 
   const { invitation, led_by: fuehrendeStelle, relay_supported: vermittelbar } = helferQ.data;
-  // Review-Zugang (ADR-0157): die Einladung hält der Server; die Routen dafür sind 409.
+  // Review-Zugang (ADR-0158): die Einladung hält der Server; die Routen dafür sind 409.
   const reviewZugang = invitation?.review_access === true;
 
   // Am Spiegel ohne Vermittlung kommt kein Helfer über die Heimat herein: nur der Hinweis.

@@ -1,4 +1,4 @@
-//! Review-Zugang der Helfer-App (LLH-2405, ADR-0157, Spec
+//! Review-Zugang der Helfer-App (LLH-2405, ADR-0158, Spec
 //! `docs/superpowers/specs/2026-12-04-wfgllaqq-review-zugang-helfer-app-design.md`).
 //!
 //! Für die Prüfung der Helfer-App durch die App-Stores hält ein Testserver mit dem Startschalter
@@ -10,7 +10,7 @@
 //! - [`sichern`]: richtet Review-Einsatz und Review-Einladung ein und hält sie; [`start`] ruft es
 //!   beim Start und danach alle [`TAKT`].
 //!
-//! Die Marke `helfer_einladung.review_zugang` setzt nur dieses Modul (ADR-0157).
+//! Die Marke `helfer_einladung.review_zugang` setzt nur dieses Modul (ADR-0158).
 
 use crate::app::AppState;
 use crate::error::AppError;
@@ -420,7 +420,7 @@ pub struct ReviewKopplung {
     pub ersteller: i64,
 }
 
-/// Die EINE Bedingung der Vorbestätigung (ADR-0157): der Schalter ist gesetzt, und die Kopplung
+/// Die EINE Bedingung der Vorbestätigung (ADR-0158): der Schalter ist gesetzt, und die Kopplung
 /// stammt aus einer nicht widerrufenen Einladung mit Marke und dem Code des Schalters am Einsatz
 /// der Kopplung. Die Marke allein reicht nie. Ein Helfergerät und eine vermittelte Kopplung
 /// haben keine Einladung.

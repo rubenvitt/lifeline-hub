@@ -39,7 +39,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Bestätigung 2 s nach dem Einlösen, Beispielauftrag 30 s danach.
 - Bezeichner: Fachbegriffe deutsch, Technik englisch; neues Wire-Feld `review_access`
   (`AGENTS.md`, „Bezeichner-Sprache“). Zeiten UTC `%Y-%m-%d %H:%M:%S` (ADR-0012).
-- Migration nur anhängen: `migrations/0423_helfer_review_zugang.sql` (`migrations/AGENTS.md`).
+- Migration nur anhängen: `migrations/0424_helfer_review_zugang.sql` (`migrations/AGENTS.md`).
 - Jede Aufgabe test-first (`superpowers:test-driven-development`), Commit je Aufgabe, deutsch, mit
   der Zeile `Zunder: https://zunder.rubeen.dev/#/aufgabe/wfgllaqqehhq98bm86sni1ov`.
 - Vor dem PR: `./scripts/check-all.sh --geaendert --ohne-e2e`, ohne `| tail`.
@@ -66,7 +66,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 
 | Datei | Verantwortung |
 | --- | --- |
-| `migrations/0423_helfer_review_zugang.sql` (neu) | Spalte `review_zugang` |
+| `migrations/0424_helfer_review_zugang.sql` (neu) | Spalte `review_zugang` |
 | `src/helfer/review_zugang.rs` (neu) | Schalter, `sichern`, Vorbestätigung, Beispielauftrag, SQL-Baustein „Review-Einsatz“ |
 | `src/helfer/mod.rs` | `pub mod review_zugang;` |
 | `src/config.rs`, `src/main.rs`, `src/app.rs` | Schalter lesen, prüfen, in den `AppState`, Start und Takt |
@@ -78,14 +78,14 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 | `tests/helfer_review_zugang.rs` (neu), `tests/buendel_kraefte/main.rs` | Integrationstests |
 | `frontend/src/pages/einstellungen/EinsatzHelfer.tsx` (+ Test), generierte Typen | Hinweis statt Knöpfen |
 | `scripts/ios/appstore-vorbereiten.mjs` (+ Test), `.github/workflows/ios-helfer.yml`, `ios/Helfer/Store/de-DE/review-notizen.txt` | Zugang aus dem Geheimnis |
-| `docs/architektur/entscheidungen/ADR-0157-…md` (neu), ADR-0154, `src/AGENTS.md`, `docs/betrieb/*` | Regeln und Betrieb |
+| `docs/architektur/entscheidungen/ADR-0158-…md` (neu), ADR-0154, `src/AGENTS.md`, `docs/betrieb/*` | Regeln und Betrieb |
 
 ---
 
 ### Task 1: Marke, Schalter und Weg in den `AppState`
 
 **Files:**
-- Create: `migrations/0423_helfer_review_zugang.sql`, `src/helfer/review_zugang.rs`
+- Create: `migrations/0424_helfer_review_zugang.sql`, `src/helfer/review_zugang.rs`
 - Modify: `src/helfer/mod.rs`, `src/config.rs`, `src/app.rs` (Feld `review_zugang` in `AppState`,
   Test-State bei Zeile ~3685), `src/karte/auto_aktualisierung.rs:724`, `src/routes/karte.rs`
   (Test-State), `src/main.rs` (State bauen, Warnzeile), `tests/common/mod.rs` (`test_state`)
@@ -125,7 +125,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 - [x] **Step 2:** `cargo test --lib helfer::review_zugang` → rot (Modul fehlt).
 - [x] **Step 3: Umsetzen.** Migration:
   `ALTER TABLE helfer_einladung ADD COLUMN review_zugang INTEGER NOT NULL DEFAULT 0 CHECK (review_zugang IN (0, 1));`
-  mit Kopfkommentar (LLH-2405, ADR-0157). `Schalter::aus_code` über `geraet::code::normalisiere`
+  mit Kopfkommentar (LLH-2405, ADR-0158). `Schalter::aus_code` über `geraet::code::normalisiere`
   und `code::hash`. `Config`-Feld mit `#[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE")]`. In
   `main.rs` beim Bau des State: `Schalter::aus_code(…)`, Fehler → `anyhow::bail!`; mit Schalter
   `tracing::warn!("Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung bestätigt. Nur auf einem Testserver setzen.")`.
@@ -133,7 +133,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 - [x] **Step 4:** `cargo test --lib helfer::review_zugang` → grün; `cargo test --test env_config_guard`
   (bzw. das Bündel, in dem der Wächter liegt) → grün; `scripts/check-migrationen.sh` → grün.
 - [x] **Step 5:** `env-registry.md`: Zeile für `LIFELINE_REVIEW_ZUGANG_CODE` („**Bestätigt Helfer
-  ohne Einsatzleitung.** …“, Verweis auf `docs/betrieb/helfer-app.md` und ADR-0157).
+  ohne Einsatzleitung.** …“, Verweis auf `docs/betrieb/helfer-app.md` und ADR-0158).
 - [x] **Step 6: Commit** `feat(helfer): Startschalter und Marke des Review-Zugangs (LLH-2405)`
 
 ### Task 2: Einrichten und Halten (`sichern`), Start und Takt
@@ -449,13 +449,13 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
 ### Task 8: ADR, Regeln und Betriebsdoku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md`
+- Create: `docs/architektur/entscheidungen/ADR-0158-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md`
   (Form nach `VORLAGE.md` und `docs/architektur/AGENTS.md`; Nummer vorher gegen `origin/alpha` prüfen)
-- Modify: ADR-0154 (Nachtrag), `src/AGENTS.md` (kurzer Abschnitt „Review-Zugang (ADR-0157)“ und
+- Modify: ADR-0154 (Nachtrag), `src/AGENTS.md` (kurzer Abschnitt „Review-Zugang (ADR-0158)“ und
   Eintrag in der Tabelle der Wurzel-`AGENTS.md`, Zeile `src/AGENTS.md`), `docs/betrieb/helfer-app.md`,
   `docs/betrieb/environments.md`, arc42-Kapitel nach der Mitänderungsregel
 
-- [x] **Step 1: ADR-0157** mit den fünf Regeln des Design-Docs und Prüfungen:
+- [x] **Step 1: ADR-0158** mit den fünf Regeln des Design-Docs und Prüfungen:
   `verbiete` `review_zugang = 1` unter `src/` außer `src/helfer/review_zugang.rs`;
   `verbiete` `bestaetigung::bestaetigen(` unter `src/` außer `src/routes/helfer.rs` und
   `src/helfer/review_zugang.rs`; `verbiete` `FROM demo_import d WHERE d.einsatz_id = e.id` unter
@@ -470,7 +470,7 @@ nicht verlassen. Das Store-Skript trägt den Zugang aus einem Geheimnis in leere
   Zugang. `environments.md`: Geheimnis in `signatur`.
 - [x] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (ADR-Prüfungen,
   Doku-Wächter, Prettier, rustfmt).
-- [x] **Step 5: Commit** `docs(adr): ADR-0157 Review-Zugang, Betrieb und Regeln (LLH-2405)`
+- [x] **Step 5: Commit** `docs(adr): ADR-0158 Review-Zugang, Betrieb und Regeln (LLH-2405)`
 
 ### Task 9: Abschluss
 

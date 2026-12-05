@@ -759,7 +759,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
-    // LLH-2405, ADR-0157: ein Code in falscher Form bricht den Start ab (die Meldung nennt ihn
+    // LLH-2405, ADR-0158: ein Code in falscher Form bricht den Start ab (die Meldung nennt ihn
     // nicht). Der Schalter verschiebt eine Vertrauensgrenze und steht deshalb im Log.
     let review_zugang = lifeline_hub::helfer::review_zugang::Schalter::aus_code(
         config
@@ -808,7 +808,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());
-    // LLH-2405, ADR-0157: Review-Zugang einrichten (mit Schalter) oder eine übrig gebliebene
+    // LLH-2405, ADR-0158: Review-Zugang einrichten (mit Schalter) oder eine übrig gebliebene
     // Review-Einladung widerrufen (ohne), danach mit Schalter der Takt.
     lifeline_hub::helfer::review_zugang::start(&state).await;
     let spiegel_pool = state.pool.clone();

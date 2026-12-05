@@ -1126,7 +1126,7 @@ sequenceDiagram
 
 Mit dem Startschalter `--review-zugang-code` hält ein Testserver einen stehenden Zugang für die
 App-Review (LLH-2405,
-[ADR-0157](entscheidungen/ADR-0157-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).
+[ADR-0158](entscheidungen/ADR-0158-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).
 Ohne Schalter gibt es den Ablauf nicht; der Start widerruft dann eine frühere Review-Einladung.
 
 ```mermaid

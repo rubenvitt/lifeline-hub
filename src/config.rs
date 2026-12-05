@@ -317,7 +317,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_BETREIBER", value_delimiter = ',')]
     pub betreiber: Vec<String>,
 
-    /// Review-Zugang der Helfer-App (LLH-2405, ADR-0157): der Code einer Helfer-Einladung, die
+    /// Review-Zugang der Helfer-App (LLH-2405, ADR-0158): der Code einer Helfer-Einladung, die
     /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
     /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
     /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
@@ -2823,7 +2823,7 @@ mod tests {
     }
 
     /// `--help` druckt den Wert einer gesetzten Variablen hinter `[env: …]`; der Code des
-    /// Review-Zugangs ist ein Geheimnis (ADR-0157).
+    /// Review-Zugangs ist ein Geheimnis (ADR-0158).
     #[test]
     fn hilfe_nennt_den_wert_des_review_zugangs_nicht() {
         use clap::CommandFactory;

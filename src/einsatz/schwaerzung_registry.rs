@@ -3418,7 +3418,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("einloesungen", G_ZAEHLER),
             retain(
                 "review_zugang",
-                "Marke der Review-Einladung (ADR-0157): hält den Review-Einsatz aus Spiegel und \
+                "Marke der Review-Einladung (ADR-0158): hält den Review-Einsatz aus Spiegel und \
                  Führungsakte, auch nach der Schwärzung (kein Personenbezug)",
             ),
         ],

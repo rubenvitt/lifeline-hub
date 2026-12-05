@@ -2,7 +2,7 @@
 /**
  * Bereitet die App-Store-Version der Helfer-App vor (LLH-2384, ADR-0154). Eingereicht wird von
  * Hand. Den Zugang für die App-Review trägt das Skript aus `HELFER_REVIEW_ZUGANG` in leere
- * Review-Notizen ein (LLH-2405, ADR-0157: stehender Review-Zugang eines Testservers); ohne die
+ * Review-Notizen ein (LLH-2405, ADR-0158: stehender Review-Zugang eines Testservers); ohne die
  * Variable bleibt der Platzhalter stehen, und Ruben ersetzt ihn von Hand.
  *
  *   TAG=v1.0.0 BUILD_NUMMER=1042 ASC_KEY_PATH=… node scripts/ios/appstore-vorbereiten.mjs

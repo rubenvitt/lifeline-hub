@@ -1,4 +1,4 @@
-//! Review-Zugang der Helfer-App (LLH-2405, ADR-0157, Spec
+//! Review-Zugang der Helfer-App (LLH-2405, ADR-0158, Spec
 //! `docs/superpowers/specs/2026-12-04-wfgllaqq-review-zugang-helfer-app-design.md`): der
 //! Startschalter hält einen Einsatz mit einer Einladung ohne Ablauf und bestätigt Anmeldungen
 //! darüber ohne Einsatzleitung. Die Gegenproben belegen, dass weder der Schalter allein noch die
