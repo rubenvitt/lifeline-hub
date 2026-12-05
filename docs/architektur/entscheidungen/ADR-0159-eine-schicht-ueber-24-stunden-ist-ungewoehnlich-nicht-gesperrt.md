@@ -1,5 +1,5 @@
 ---
-id: ADR-0157
+id: ADR-0159
 titel: Eine Schicht über 24 Stunden ist ungewöhnlich, nicht gesperrt; der Server nimmt sie an, die Oberfläche fragt einmal nach
 status: akzeptiert
 datum: 2026-12-04
@@ -15,7 +15,7 @@ herleitung:
   - Zunder LLH-2424 (Entwurf, freigegeben 04.12.2026), Nachzug aus LLH-2276
 ---
 
-# ADR-0157: Eine Schicht über 24 Stunden ist ungewöhnlich, nicht gesperrt; der Server nimmt sie an, die Oberfläche fragt einmal nach
+# ADR-0159: Eine Schicht über 24 Stunden ist ungewöhnlich, nicht gesperrt; der Server nimmt sie an, die Oberfläche fragt einmal nach
 
 ## Regeln
 

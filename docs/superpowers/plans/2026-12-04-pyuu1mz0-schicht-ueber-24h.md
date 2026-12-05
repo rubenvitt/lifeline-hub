@@ -23,7 +23,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
   (`abloesung::RHYTHMUS_MAX_MINUTEN`, Spiegel `ABLOESUNG_RHYTHMUS_MAX_MINUTEN`), Raster 5 min.
 - Mindestlänge 10 min, Raster 5 min und „Ende nach Beginn“ bleiben Sperren mit ihren Statuscodes.
 - Grund in Achtung, nie Rot; Wortlaut „dauert <Dauer>“ mit `dauer(minuten)` ohne Tage („dauert 30 h“).
-- Kein neues Wire-Feld, kein neues Enum. Eine Migration kam in der Umsetzung dazu (0423, Nachtrag
+- Kein neues Wire-Feld, kein neues Enum. Eine Migration kam in der Umsetzung dazu (0424, Nachtrag
   in Task 1): das CHECK der Schichtlänge eines Planungs-Postens.
 - Bezeichner: Fachbegriffe deutsch, Technik englisch (Wurzel-`AGENTS.md`); Prosa deutsch.
 - Statuscodes nach `src/AGENTS.md`, „Statuscode-Konvention“; Typ-Codegen nach jeder Änderung an
@@ -52,7 +52,7 @@ bildet den Zeitraum eines Blocks für Raster, Liste und Druck.
   `frontend/src/api/eingabegrenzen.ts`, `tests/eingabegrenzen_spiegel.rs`
 - Neu (Nachtrag aus der Umsetzung): `migrations/0424_planung_posten_schichtlaenge_7_tage.sql`
   hebt das CHECK der Schichtlänge eines Postens von 1440 auf 10 080 min; der Entwurf kannte die
-  Regel in der Datenbank nicht. Test: `db::tests::migration_0423_planung_posten_schichtlaenge_bis_7_tage`.
+  Regel in der Datenbank nicht. Test: `db::tests::migration_0424_planung_posten_schichtlaenge_bis_7_tage`.
 - Tests: `src/abloesung/schichtplan/zerlegung.rs` (Modul `tests`), `tests/schichtplan.rs`,
   `tests/planung.rs`; angepasst, weil sie die alte Grenze festhielten:
   `routes::abloesung_schichtplan::tests::zeitraum_grenzen_sind_400` und die Feldprüfungen in
