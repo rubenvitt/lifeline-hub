@@ -51,6 +51,8 @@ const weiseBearbeiterZu = vi.fn();
 const markiereLagerelevant = vi.fn();
 const bestaetigeMeldung = vi.fn();
 const erteileAuftragAusMeldung = vi.fn();
+const verknuepfeAuftrag = vi.fn();
+const loeseAuftrag = vi.fn();
 /** Spion auf den Abruf der erledigten Meldungen mit überfälliger Bestätigung (LLH-2428). */
 const erledigteUeberfaellig = vi.fn();
 // Die Seite liest offen, abgeschlossen, Kennzahlen und Einzelabruf getrennt (LFH-940). Die
@@ -104,6 +106,8 @@ vi.mock('../api/meldungen', async () => {
     markiereLagerelevant: (...a: unknown[]) => markiereLagerelevant(...a),
     bestaetigeMeldung: (...a: unknown[]) => bestaetigeMeldung(...a),
     erteileAuftragAusMeldung: (...a: unknown[]) => erteileAuftragAusMeldung(...a),
+    verknuepfeAuftrag: (...a: unknown[]) => verknuepfeAuftrag(...a),
+    loeseAuftrag: (...a: unknown[]) => loeseAuftrag(...a),
     // Vorschläge des Maschinen-Eingangs (LLH-2112): eigene Aussagen in `MeldungVorschlaege.test`.
     listeMeldungVorschlaege: async () => ({ items: [], more: 0, by_access: [] }),
   };
@@ -2160,5 +2164,55 @@ describe('MeldungenPage — ?nur= grenzt auf die Betroffenen eines Hinweises ein
     await act(() => client.invalidateQueries({ queryKey: einsatzKeys.meldungen(1) }));
     expect(await screen.findByText('Keine offenen Sofortmeldungen')).toBeInTheDocument();
     expect(band()).toHaveTextContent('Sofortmeldungen');
+  });
+});
+
+/**
+ * LLH-2411: „Vom Auftrag lösen“ fragt nicht nach, der Rückweg steht im Hinweis: „Rückgängig“
+ * verknüpft denselben Auftrag wieder. Eine Ablehnung der Rücknahme steht im Seitenhinweis.
+ */
+describe('MeldungenPage — Meldung vom Auftrag lösen (LLH-2411)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    setzeOnline(true);
+    await queueLeerenFuerTests();
+    listeMeldungen.mockResolvedValue([meldung({ auftrag_id: 31, is_auftrag_verknuepft: true })]);
+    loeseAuftrag.mockResolvedValue(meldung({ auftrag_id: null }));
+  });
+  afterEach(() => {
+    verknuepfeAuftrag.mockReset();
+    loeseAuftrag.mockReset();
+  });
+  const loese = async () => {
+    renderPage();
+    await screen.findByText('Deich instabil');
+    await userEvent.click(
+      within(await oeffneAktionsmenue()).getByRole('menuitem', { name: 'Vom Auftrag lösen' }),
+    );
+    await waitFor(() => expect(loeseAuftrag).toHaveBeenCalledWith(1, 1));
+  };
+
+  it('löst ohne Rückfrage, „Rückgängig“ verknüpft denselben Auftrag wieder', async () => {
+    verknuepfeAuftrag.mockResolvedValue(meldung({ auftrag_id: 31, is_auftrag_verknuepft: true }));
+    await loese();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() => expect(verknuepfeAuftrag).toHaveBeenCalledWith(1, 1, 31));
+  });
+
+  it('eine abgelehnte Rücknahme steht mit Grund im Seitenhinweis', async () => {
+    verknuepfeAuftrag.mockRejectedValue(
+      new ApiError(409, 'Auftrag ist schon mit Meldung #2 verknüpft'),
+    );
+    await loese();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    const hinweis = await waitFor(() => {
+      const h = document.querySelector<HTMLElement>('[data-lfh="seiten-beschreibung"]');
+      expect(h).not.toBeNull();
+      return h as HTMLElement;
+    });
+    expect(await within(hinweis).findByRole('alert')).toHaveTextContent(
+      'Auftrag ist schon mit Meldung #2 verknüpft',
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { apiGet, apiSend, type ApiSendOptionen, mitParametern } from './client';
 import type {
+  AuftragVerknuepfung,
   LageGesehen,
   LageGesehenBody,
   LageMeldung,
@@ -218,6 +219,28 @@ export function erteileAuftragAusMeldung(
   daten: NeuerAuftrag,
 ): Promise<Meldung> {
   return apiSend<Meldung>(`/api/incidents/${einsatzId}/reports/${meldungId}/task`, 'POST', daten);
+}
+
+/**
+ * Eine Meldung mit einem bestehenden Auftrag verknüpfen (LLH-2411). 409, wenn die Meldung schon
+ * einen geltenden Auftrag hat oder der Auftrag schon eine Meldung; 422 bei einem aufgehobenen.
+ * Ändert den Meldungsstatus nicht.
+ */
+export function verknuepfeAuftrag(
+  einsatzId: number,
+  meldungId: number,
+  taskId: number,
+): Promise<Meldung> {
+  const body: AuftragVerknuepfung = { task_id: taskId };
+  return apiSend<Meldung>(`/api/incidents/${einsatzId}/reports/${meldungId}/task`, 'PUT', body);
+}
+
+/**
+ * Eine nachträgliche Verknüpfung lösen (LLH-2411); der Auftrag bleibt. Ein aus der Meldung
+ * erteilter Auftrag bleibt mit ihr verbunden (422).
+ */
+export function loeseAuftrag(einsatzId: number, meldungId: number): Promise<Meldung> {
+  return apiSend<Meldung>(`/api/incidents/${einsatzId}/reports/${meldungId}/task`, 'DELETE');
 }
 
 /** Lagemeldungen listen: lagerelevante Meldungen in der Sicht der Lage (LFH-95, LLH-1031). */
