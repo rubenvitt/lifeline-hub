@@ -45,8 +45,18 @@ describe('platzWahlOptionen', () => {
     platz({ id: 11, bezeichnung: 'Bett 2' }),
     platz({ id: 10, bezeichnung: 'Bett 1' }),
     platz({ id: 12, bezeichnung: 'Bett 3', verfuegbarkeit: 'aufbereitung' }),
-    platz({ id: 13, bezeichnung: 'Trage 1', verfuegbarkeit: 'reserviert', reserviert_fuer_person_id: 7 }),
-    platz({ id: 14, bezeichnung: 'Trage 2', verfuegbarkeit: 'reserviert', reserviert_fuer_person_id: 8 }),
+    platz({
+      id: 13,
+      bezeichnung: 'Trage 1',
+      verfuegbarkeit: 'reserviert',
+      reserviert_fuer_person_id: 7,
+    }),
+    platz({
+      id: 14,
+      bezeichnung: 'Trage 2',
+      verfuegbarkeit: 'reserviert',
+      reserviert_fuer_person_id: 8,
+    }),
     platz({ id: 15, bezeichnung: 'Bett 4', storniert_at: '2026-12-05 10:00:00' }),
     platz({ id: 16, bezeichnung: 'Bett 5', verfuegbarkeit: 'defekt' }),
   ];
@@ -76,7 +86,11 @@ describe('platzWahlOptionen', () => {
       personId: 7,
       aktuell: { uhsId: 1, platzId: 10 },
     });
-    expect(optionen[1]).toMatchObject({ value: 10, label: 'Bett 1 · derzeit hier', disabled: true });
+    expect(optionen[1]).toMatchObject({
+      value: 10,
+      label: 'Bett 1 · derzeit hier',
+      disabled: true,
+    });
   });
 
   it('sperrt den Platz einer anderen UHS nicht nach dem aktuellen Platz der Person', () => {
@@ -95,7 +109,12 @@ describe('vorgewaehlterPlatz', () => {
     expect(
       vorgewaehlterPlatz(
         [
-          platz({ id: 13, bezeichnung: 'Trage 1', verfuegbarkeit: 'reserviert', reserviert_fuer_person_id: 7 }),
+          platz({
+            id: 13,
+            bezeichnung: 'Trage 1',
+            verfuegbarkeit: 'reserviert',
+            reserviert_fuer_person_id: 7,
+          }),
         ],
         7,
       ),

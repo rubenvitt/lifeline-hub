@@ -70,7 +70,10 @@ interface Gesendet {
   reihenfolge: string[];
 }
 
-function standardServer(liste = [uhs(5, 'BHP 50')], plaetze = [platz(20, 'Bett 1'), platz(21, 'Bett 2')]) {
+function standardServer(
+  liste = [uhs(5, 'BHP 50')],
+  plaetze = [platz(20, 'Bett 1'), platz(21, 'Bett 2')],
+) {
   const gesendet: Gesendet = { belegung: null, status: null, reihenfolge: [] };
   server.use(
     http.get('/api/incidents/1/uhs', () => HttpResponse.json(liste)),
@@ -165,7 +168,9 @@ describe('UhsZuweisenDialog — Platzwahl (LLH-2414)', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
       expect(
-        within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ }).closest('.ant-select'),
+        within(dialog)
+          .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+          .closest('.ant-select'),
       ).toHaveTextContent('BHP 50'),
     );
     await userEvent.click(await within(dialog).findByRole('combobox', { name: /Platz/ }));
@@ -236,9 +241,13 @@ describe('UhsZuweisenDialog — UHS anlegen (LLH-2414)', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
       expect(
-        within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ }).closest('.ant-select'),
+        within(dialog)
+          .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+          .closest('.ant-select'),
       ).toHaveTextContent('BHP 50 · geplant'),
     );
-    expect(within(dialog).getByRole('button', { name: 'Aktivieren und aufnehmen' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Aktivieren und aufnehmen' }),
+    ).toBeInTheDocument();
   });
 });

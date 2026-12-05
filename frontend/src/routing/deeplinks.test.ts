@@ -15,6 +15,9 @@ import {
   einsatzModulPfad,
   uhsDetailPfad,
   unfallhilfsstellenListePfad,
+  parseUhsAufnahmeRueckweg,
+  uhsAufnahmeZurueckPfad,
+  parseUhsAufnahmeAuftrag,
   bereitstellungsraumDetailPfad,
   bereitstellungsraeumePfad,
   bereitstellungsraeumeListePfad,
@@ -235,6 +238,50 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(unfallhilfsstellenListePfad(E, { neu: true })).toBe(
       '/einsaetze/5/unfallhilfsstellen/liste?neu=1',
     );
+  });
+  /**
+   * „UHS anlegen“ aus der Aufnahme (LLH-2414): die Erfassung kennt Bezeichnung und Rückweg, nach
+   * dem Anlegen geht es mit der neuen UHS zur Person oder in die Liste zurück.
+   */
+  it('unfallhilfsstellenListePfad mit Bezeichnung und Rückweg', () => {
+    const pfad = unfallhilfsstellenListePfad(E, {
+      neu: true,
+      bezeichnung: 'BHP 2 & Nord',
+      aufnahme: { personId: 10, von: 'liste' },
+    });
+    expect(pfad).toBe(
+      '/einsaetze/5/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202%20%26%20Nord&aufnahme=10&aufnahme_von=liste',
+    );
+    const params = new URL(pfad, 'http://x').searchParams;
+    expect(params.get('bezeichnung')).toBe('BHP 2 & Nord');
+    expect(parseUhsAufnahmeRueckweg(params)).toEqual({ personId: 10, von: 'liste' });
+  });
+  it('parseUhsAufnahmeRueckweg verwirft Unbrauchbares ganz', () => {
+    const p = (q: string) => parseUhsAufnahmeRueckweg(new URLSearchParams(q));
+    expect(p('aufnahme=10&aufnahme_von=person')).toEqual({ personId: 10, von: 'person' });
+    expect(p('aufnahme=10')).toBeNull();
+    expect(p('aufnahme=x&aufnahme_von=person')).toBeNull();
+    expect(p('aufnahme=10&aufnahme_von=fremd')).toBeNull();
+  });
+  it('uhsAufnahmeZurueckPfad führt zur Person oder in die Liste, mit der neuen UHS', () => {
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'person' }, 7)).toBe(
+      '/einsaetze/5/personen/10?aufnahme_uhs=7',
+    );
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'liste' }, 7)).toBe(
+      '/einsaetze/5/personen?aufnahme_uhs=7&aufnahme_person=10',
+    );
+    // Abgebrochen: zurück ohne Auftrag.
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'person' })).toBe(
+      '/einsaetze/5/personen/10',
+    );
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'liste' })).toBe('/einsaetze/5/personen');
+  });
+  it('parseUhsAufnahmeAuftrag liest die neue UHS und, in der Liste, die Person', () => {
+    const p = (q: string) => parseUhsAufnahmeAuftrag(new URLSearchParams(q));
+    expect(p('aufnahme_uhs=7')).toEqual({ uhsId: 7, personId: null });
+    expect(p('aufnahme_uhs=7&aufnahme_person=10')).toEqual({ uhsId: 7, personId: 10 });
+    expect(p('aufnahme_uhs=0')).toBeNull();
+    expect(p('')).toBeNull();
   });
   it('bereitstellungsraeumePfad', () => {
     expect(bereitstellungsraeumePfad(E)).toBe('/einsaetze/5/bereitstellungsraeume');

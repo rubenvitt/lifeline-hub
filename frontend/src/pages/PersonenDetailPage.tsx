@@ -12,7 +12,7 @@ import {
   SeitenStandVeraltet,
 } from '../components/SeitenZustand';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -47,7 +47,14 @@ import Personendaten from '../personen/Personendaten';
 import { UhsZuweisenDialog } from '../personen/ZuweisungsDialoge';
 import KatalogTabelle from '../components/KatalogTabelle';
 import type { Person, PersonDetail, PersonStatus, PersonZugriff, UhsBelegung } from '../api/types';
-import { lagekartePfad, parseRouteId, personDruckPfad } from '../routing/deeplinks';
+import {
+  lagekartePfad,
+  parseRouteId,
+  parseUhsAufnahmeAuftrag,
+  personDruckPfad,
+  unfallhilfsstellenListePfad,
+} from '../routing/deeplinks';
+import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useEinsatzPfade } from '../routing/EinsatzPfade';
 import { useGeraetDarf } from '../geraet/geraetSicht';
 import { istAngetroffen } from '../personen/personenBilanz';
@@ -204,6 +211,37 @@ export default function PersonenDetailPage() {
   /** LFH-757: die Anhangliste lädt erst mit ihrem Abschnitt (Ladehoheit wie die Bezüge). */
   const [anhaengeOffen, setAnhaengeOffen] = useState(false);
   const [uhsModalOffen, setUhsModalOffen] = useState(false);
+  /** Rückweg aus der UHS-Erfassung (LLH-2414): diese UHS ist im Dialog gewählt. */
+  const [uhsVorwahl, setUhsVorwahl] = useState<number | null>(null);
+  const oeffneUhsDialog = (vorwahl: number | null = null) => {
+    setUhsVorwahl(vorwahl);
+    setUhsModalOffen(true);
+  };
+  /**
+   * `?aufnahme_uhs=<id>`: zurück aus „UHS anlegen“ (LLH-2414, `routing/deeplinks.ts`,
+   * `uhsAufnahmeZurueckPfad`). Der Dialog geht mit der neuen UHS wieder auf, sobald Person und
+   * Rechte feststehen; ohne Recht verfällt der Auftrag. Einmal je Verlaufseintrag.
+   */
+  const [searchParams] = useSearchParams();
+  const aufnahmeAuftrag = useLinkAuftrag();
+  const einsatzFuerAuftrag = einsatzQuery.data;
+  const personFuerAuftrag = detailQuery.data;
+  useEffect(() => {
+    const auftrag = parseUhsAufnahmeAuftrag(searchParams);
+    if (!auftrag || aufnahmeAuftrag.verbraucht()) return;
+    if (!einsatzFuerAuftrag || !personFuerAuftrag) return;
+    const bedienbar =
+      darf('person-zuordnungen') &&
+      darfImEinsatzSchreiben(einsatzFuerAuftrag) &&
+      !personFuerAuftrag.storniert_at;
+    if (bedienbar) {
+      setUhsVorwahl(auftrag.uhsId);
+      setUhsModalOffen(true);
+    }
+    aufnahmeAuftrag.raeume('aufnahme_uhs');
+  }, [searchParams, aufnahmeAuftrag, einsatzFuerAuftrag, personFuerAuftrag, darf]);
+  // Recht zum Anlegen einer UHS: Schreibrecht im Einsatz und das Modul frei (LLH-2414).
+  const uhsGesperrt = useSprungSperre(einsatzId)('unfallhilfsstellen');
   // Solange im Patientenkopf „Verletzung markieren“ offen ist, klebt der Seitenkopf nicht
   // (`Patientenkopf`, `onMarkierenOffen`): sonst fehlt der klebenden Wahl der Art die Höhe.
   const [markierenOffen, setMarkierenOffen] = useState(false);
@@ -788,7 +826,7 @@ export default function PersonenDetailPage() {
     <>
       {p.aktuelle_uhs_id != null ? (
         <Knopfreihe>
-          <Button type="text" onClick={() => setUhsModalOffen(true)}>
+          <Button type="text" onClick={() => oeffneUhsDialog()}>
             Verlegen
           </Button>
           {/* Nicht rot: Austragen ist umkehrbar (LLH-1924); Rot bleibt dem Storno (LLH-2420). */}
@@ -807,7 +845,7 @@ export default function PersonenDetailPage() {
         </Knopfreihe>
       ) : (
         !p.aktueller_verbleib && (
-          <Button type="text" onClick={() => setUhsModalOffen(true)}>
+          <Button type="text" onClick={() => oeffneUhsDialog()}>
             In UHS aufnehmen
           </Button>
         )
@@ -1032,6 +1070,19 @@ export default function PersonenDetailPage() {
           raeume(austrittMutation);
           invalidateUhs();
         }}
+        vorwahlUhsId={uhsVorwahl}
+        onUhsAnlegen={
+          darfSchreiben && !uhsGesperrt
+            ? (name) =>
+                navigate(
+                  unfallhilfsstellenListePfad(einsatzId, {
+                    neu: true,
+                    bezeichnung: name,
+                    aufnahme: { personId, von: 'person' },
+                  }),
+                )
+            : undefined
+        }
         onSchliessen={() => setUhsModalOffen(false)}
       />
     </EinsatzSeite>
