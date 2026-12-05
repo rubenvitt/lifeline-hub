@@ -22,7 +22,12 @@ import {
   listEntlasseneFahrzeuge,
   updateDisposition,
 } from '../api/einsatzFahrzeuge';
-import { listEinsatzMaterial, listEntlassenesMaterial } from '../api/einsatzMaterial';
+import {
+  listEinsatzMaterial,
+  listEntlassenesMaterial,
+  nimmMaterialStatuswechselZurueck,
+  setzeMaterialStatus,
+} from '../api/einsatzMaterial';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeOffeneAuftraege } from '../api/auftraege';
 import { ApiError } from '../api/client';
@@ -44,6 +49,7 @@ import type {
   Nachforderung,
   Rueckmeldungen,
 } from '../api/types';
+import { fahrzeugePfad } from '../routing/deeplinks';
 
 dayjs.extend(utc);
 
@@ -62,6 +68,8 @@ vi.mock('../api/einsatzFahrzeuge', () => ({
 vi.mock('../api/einsatzMaterial', () => ({
   listEinsatzMaterial: vi.fn(),
   listEntlassenesMaterial: vi.fn(),
+  setzeMaterialStatus: vi.fn(),
+  nimmMaterialStatuswechselZurueck: vi.fn(),
 }));
 vi.mock('../api/einsatzabschnitte', () => ({ listeAbschnitte: vi.fn() }));
 vi.mock('../api/auftraege', () => ({ listeOffeneAuftraege: vi.fn() }));
@@ -575,6 +583,89 @@ describe('KraefteuebersichtPage — Kennzahlen (LLH-2241 D2)', () => {
     const f = await kennzahl('Fahrzeuge');
     await waitFor(() => expect(f).toHaveTextContent('1 nicht einsatzbereit'));
     expect(f.querySelector('[data-lfh="kennzahl-punkt"]')).not.toBeNull();
+  });
+
+  describe('Ausweg der Teilzahlen (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+    const ausfall = () =>
+      vi
+        .mocked(listeEinsatzFahrzeuge)
+        .mockResolvedValue([
+          { ...FAHRZEUG_F1, status_id: 106, status_kategorie: 'nicht_verfuegbar' },
+        ]);
+
+    it('„ohne Auftrag“ stellt die Sicht „Ohne Auftrag“', async () => {
+      mitEinheit();
+      setupMitSprung('');
+      const link = await screen.findByRole('link', {
+        name: /1 ohne Auftrag: ohne Auftrag zeigen$/,
+      });
+      expect(link).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag');
+      fireEvent.click(link);
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: 'Ohne Auftrag' })).toBeChecked(),
+      );
+    });
+
+    it('„nicht einsatzbereit“ führt auf die Fahrzeugliste mit dem Statusfilter', async () => {
+      mitEinheit();
+      ausfall();
+      setupMitSprung('');
+      const link = await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ });
+      expect(link).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, { nur: { status: 'nicht_verfuegbar' } }),
+      );
+    });
+
+    it('unter einem Abschnittsfilter nehmen beide Sprünge ihn mit: dieselbe Menge wie die Zahl', async () => {
+      mitEinheit();
+      ausfall();
+      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
+      expect(await screen.findByRole('link', { name: /ohne Auftrag zeigen$/ })).toHaveAttribute(
+        'href',
+        `/einsaetze/1/kraefteuebersicht?filter_abschnitt=${ABSCHNITT_A1.id}&sicht=ohne-auftrag`,
+      );
+      expect(
+        await screen.findByRole('link', { name: /nicht einsatzbereite zeigen$/ }),
+      ).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, { nur: { status: 'nicht_verfuegbar', abschnitt: 'Abschnitt Nord' } }),
+      );
+    });
+
+    it('der Abschnittsfilter zählt Unterabschnitte mit (LLH-2430), also nennt der Sprung auch sie', async () => {
+      // Die Fahrzeugliste filtert nach dem Namen des wirksamen Abschnitts; nur mit dem Namen des
+      // Oberabschnitts fehlte dort das Fahrzeug, das die Kennzahl hier mitzählt.
+      mitEinheit();
+      ausfall();
+      const unter = {
+        ...ABSCHNITT_A1,
+        id: 77,
+        name: 'UHS Nord',
+        ueber_abschnitt_id: ABSCHNITT_A1.id,
+      };
+      vi.mocked(listeAbschnitte).mockResolvedValue([ABSCHNITT_A1, unter]);
+      vi.mocked(listeEinheiten).mockResolvedValue([
+        {
+          ...EINHEIT_E10,
+          status: STATUS_S4,
+          abschnitt_id: unter.id,
+          abschnitt_name: unter.name,
+          fahrzeug_mitglieder: [{ ef_id: 30, funkrufname: 'FW 1/44-1', fahrzeugtyp: 'HLF 20' }],
+        },
+      ]);
+      setupMitSprung(`?filter_abschnitt=${ABSCHNITT_A1.id}`);
+      expect(
+        await screen.findByRole('link', {
+          name: /1 nicht einsatzbereit: nicht einsatzbereite zeigen$/,
+        }),
+      ).toHaveAttribute(
+        'href',
+        fahrzeugePfad(1, {
+          nur: { status: 'nicht_verfuegbar', abschnitt: ['Abschnitt Nord', 'UHS Nord'] },
+        }),
+      );
+    });
   });
 
   it('meldet einen gescheiterten Abruf als „Stand unbekannt", nicht als Null, mit Neuladen', async () => {
@@ -1200,6 +1291,183 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
       await waitFor(() => expect(blickMittel('ef-30')).not.toBeNull());
       expect(ausloeser(sb)).toBeNull();
     });
+  });
+});
+
+describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
+  const RUCKSACK = {
+    id: 40,
+    einsatz_id: 1,
+    einheit_id: 20,
+    fahrzeug_id: null,
+    bezeichnung: 'Sanitätsrucksack',
+    art: 'geraet',
+    menge: 1,
+    ausgegeben: 0,
+    status: 'desinfektion_noetig',
+  } as unknown as EinsatzMaterial;
+  const HINWEIS = 'Material: Sanitätsrucksack, Desinfektion nötig';
+  const desinfektion = (sb: HTMLElement) =>
+    within(sb).findByRole('button', { name: 'Desinfektion erfassen für Sanitätsrucksack' });
+
+  beforeEach(() => {
+    mitEinheit();
+    vi.mocked(listEinsatzMaterial).mockResolvedValue([RUCKSACK]);
+    vi.mocked(setzeMaterialStatus).mockReset();
+  });
+
+  it('der Hinweis trägt „Desinfektion erfassen“: ein Klick setzt den Posten einsatzbereit', async () => {
+    vi.mocked(setzeMaterialStatus).mockResolvedValue({ ...RUCKSACK, status: 'einsatzbereit' });
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    expect(await within(sb).findByText(HINWEIS)).toBeInTheDocument();
+    fireEvent.click(await desinfektion(sb));
+    await waitFor(() => expect(setzeMaterialStatus).toHaveBeenCalledWith(1, 40, 'einsatzbereit'));
+  });
+
+  it('der Status der Materialzeile ist ihr Auslöser, wie bei den Fahrzeugen', async () => {
+    vi.mocked(setzeMaterialStatus).mockResolvedValue({ ...RUCKSACK, status: 'defekt' });
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await within(sb).findByRole('button', {
+      name: 'Status von Sanitätsrucksack ändern',
+    });
+    expect(blickMittel('em-40')).toContainElement(knopf);
+    fireEvent.click(knopf);
+    const menue = await waitFor(() => {
+      const m = document.querySelector(
+        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+      ) as HTMLElement | null;
+      expect(m).not.toBeNull();
+      return m!;
+    });
+    fireEvent.click(within(menue).getByText('defekt'));
+    await waitFor(() => expect(setzeMaterialStatus).toHaveBeenCalledWith(1, 40, 'defekt'));
+  });
+
+  // Der Grund steht an beiden Orten des Postens: der Knopf sitzt oben bei den Hinweisen, die
+  // Zeile mit der Statuswahl bei einer langen Einheit außerhalb des Blicks.
+  it('eine Ablehnung nennt den Grund am Hinweis und unter der Materialzeile, kein Toast, und holt den Stand neu', async () => {
+    vi.mocked(setzeMaterialStatus).mockRejectedValue(
+      new ApiError(409, 'Posten wurde inzwischen herausgenommen'),
+    );
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await desinfektion(sb);
+    const abrufeVorher = vi.mocked(listEinsatzMaterial).mock.calls.length;
+    fireEvent.click(knopf);
+    const gruende = await waitFor(() => {
+      const g = within(sb).getAllByText('Posten wurde inzwischen herausgenommen');
+      expect(g).toHaveLength(2);
+      return g;
+    });
+    for (const grund of gruende) expect(grund).toHaveAttribute('data-fehler');
+    const hinweis = within(sb).getByText(HINWEIS).closest('[data-lfh="seitenblick-hinweis"]');
+    expect(hinweis).toContainElement(gruende[0]);
+    expect(blickMittel('em-40')?.parentElement).toContainElement(gruende[1]);
+    expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+    await waitFor(() =>
+      expect(vi.mocked(listEinsatzMaterial).mock.calls.length).toBeGreaterThan(abrufeVorher),
+    );
+  });
+
+  it('nach dem Erfassen steht die Quittung mit „Rückgängig“ (kraefte/AGENTS.md, Quittung und Rücknahme)', async () => {
+    const beleg = { status: 'einsatzbereit', vorher_status: 'desinfektion_noetig' };
+    vi.mocked(setzeMaterialStatus).mockResolvedValue({
+      ...RUCKSACK,
+      status: 'einsatzbereit',
+      status_ruecknahme: beleg,
+    } as Awaited<ReturnType<typeof setzeMaterialStatus>>);
+    vi.mocked(nimmMaterialStatuswechselZurueck).mockResolvedValue(
+      RUCKSACK as Awaited<ReturnType<typeof nimmMaterialStatuswechselZurueck>>,
+    );
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    fireEvent.click(await desinfektion(sb));
+    expect(
+      await screen.findByText(/Sanitätsrucksack: Desinfektion nötig → einsatzbereit/),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() =>
+      expect(nimmMaterialStatuswechselZurueck).toHaveBeenCalledWith(1, 40, beleg),
+    );
+  });
+
+  // Ein zweiter Klick, den der Riegel still verschluckte, sähe aus wie erledigt.
+  it('solange ein Wechsel läuft, ist der Knopf eines zweiten Postens gesperrt', async () => {
+    const DECKE = { ...RUCKSACK, id: 41, bezeichnung: 'Trage' } as EinsatzMaterial;
+    vi.mocked(listEinsatzMaterial).mockResolvedValue([RUCKSACK, DECKE]);
+    let loese: (m: EinsatzMaterial) => void = () => undefined;
+    vi.mocked(setzeMaterialStatus).mockReturnValue(
+      new Promise<EinsatzMaterial>((r) => {
+        loese = r;
+      }) as ReturnType<typeof setzeMaterialStatus>,
+    );
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const zweiter = await within(sb).findByRole('button', {
+      name: 'Desinfektion erfassen für Trage',
+    });
+    expect(zweiter).toBeEnabled();
+    fireEvent.click(await desinfektion(sb));
+    await waitFor(() => expect(zweiter).toBeDisabled());
+    fireEvent.click(zweiter);
+    expect(setzeMaterialStatus).toHaveBeenCalledTimes(1);
+    loese({ ...RUCKSACK, status: 'einsatzbereit' });
+    await waitFor(() => expect(zweiter).toBeEnabled());
+  });
+
+  it('ohne Schreibrecht: der Knopf steht gesperrt mit Kurzgrund, der Status nur zum Lesen (M16)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+    } as EinsatzAnzeige);
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    expect(await desinfektion(sb)).toBeDisabled();
+    expect(within(sb).getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(blickMittel('em-40')).toHaveTextContent('Desinfektion nötig');
+    expect(within(sb).queryByRole('button', { name: /Status von Sanitätsrucksack/ })).toBeNull();
+  });
+
+  it('ein defekter Posten trägt keinen Knopf „Desinfektion erfassen“, aber die Statuswahl', async () => {
+    vi.mocked(listEinsatzMaterial).mockResolvedValue([
+      { ...RUCKSACK, status: 'defekt' } as EinsatzMaterial,
+    ]);
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    expect(await within(sb).findByText('Material: Sanitätsrucksack, defekt')).toBeInTheDocument();
+    expect(within(sb).queryByRole('button', { name: /Desinfektion erfassen/ })).toBeNull();
+    expect(
+      within(sb).getByRole('button', { name: 'Status von Sanitätsrucksack ändern' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick (LLH-2431)', () => {
+  const link = (sb: HTMLElement) =>
+    within(sb).queryByRole('link', { name: 'Besatzung erfassen für FW 1/44-1' });
+
+  it('führt auf die Fahrzeugliste mit aufgeklappter Besatzung dieses Fahrzeugs', async () => {
+    mitEinheit();
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    await waitFor(() => expect(blickMittel('ef-30')).toHaveTextContent('Besatzung nicht erfasst'));
+    expect(link(sb)).toHaveAttribute('href', fahrzeugePfad(1, { fahrzeug: 30, besatzung: true }));
+  });
+
+  // Ein neutraler Stand an jedem Fahrzeug: ohne Recht kein gesperrter Knopf je Zeile.
+  it('ohne Schreibrecht bleibt es beim Text', async () => {
+    mitEinheit();
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+    } as EinsatzAnzeige);
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    await waitFor(() => expect(blickMittel('ef-30')).toHaveTextContent('Besatzung nicht erfasst'));
+    expect(link(sb)).toBeNull();
+    expect(within(sb).queryByRole('button', { name: /Besatzung erfassen/ })).toBeNull();
   });
 });
 

@@ -1667,7 +1667,7 @@ async function infotelefonSaeen(page: Page, einsatzId: string) {
   );
 }
 
-test('Informationstelefon: Erfassung, Statusauslöser und „Vermisste ›“ folgen der Staffel', async ({
+test('Informationstelefon: Erfassung, Statusauslöser und der Verweis „Vermisste“ folgen der Staffel', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -1703,7 +1703,7 @@ test('Informationstelefon: Erfassung, Statusauslöser und „Vermisste ›“ fo
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-test('Informationstelefon (Beobachter): „Vermisste ›“ folgt der Staffel, die Erfassung fehlt', async ({
+test('Informationstelefon (Beobachter): der Verweis „Vermisste“ folgt der Staffel, die Erfassung fehlt', async ({
   page,
 }) => {
   test.setTimeout(120_000);

@@ -1,3 +1,92 @@
+## [1.0.0-alpha.214](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.213...v1.0.0-alpha.214) (2026-12-05)
+
+### Wichtige Änderungen
+
+- **Datenbank:** Drei neue Migrationen kommen hinzu. Sie speichern die Zeitstellen automatischer Einsatztagebuch-Einträge, die Schreibweise je Versand im Ausgang sowie Herkunft und Konto bei Sichtungen aus der Helfer-App. Ältere Versandeinträge ohne gespeicherte Schreibweise folgen weiter dem Einsatz.
+- **Schnittstellen:** Die Excel-Mappen (Schichtplan, Planung) und die Schäden-CSV nehmen den Parameter `time_notation` (`taktisch` oder `datum_uhrzeit`) an. Fehlt er, gilt die Schreibweise des Einsatzes; ein unbekannter Wert wird mit 400 abgelehnt. Der Versand im Ausgang nimmt `time_notation` im Body entgegen.
+- **Einsatzleiter „seit“ in der Zukunft:** Der Server lehnt das nicht mehr mit 422 ab, sondern nimmt es an. Die Oberfläche fragt vorher einmal nach.
+- **Helfer-App:** Der Ablauf ist neu geschnitten (Einrichten, Zuhause, „Ich bin dabei“). „Abmelden“ heißt jetzt „Ich bin raus“, die Startseite entfällt. Die Vermittlung Hub → ELW setzt eine entsprechende Fähigkeit am Hub voraus. Das Einladen von Helfern geht jetzt ohne „Ortung im Einsatz“.
+- **Bedienoberfläche:** Die Kategorienleiste ist 90 statt 64 px breit und zeigt die Namen ausgeschrieben. Das ändert die Spaltenbreiten einiger Tabellen.
+
+### Einsatztagebuch und Zeiten
+
+- Eine Uhrzeit bis 60 Minuten voraus bleibt in Zeitfeldern heute und fällt nicht mehr still auf gestern, Vormonat oder Vorjahr zurück. Weiter voraus gilt wie bisher die Rückfalllogik.
+- Liegt ein Ereignis in der Zukunft, steht der Abstand („in 10 min“) in Achtungsfarbe neben der Eingabe. Felder mit harter Zukunftsgrenze nehmen keine getippte Zeit mehr an, die mehr als 5 Minuten voraus liegt, auch nicht „+30“.
+- Im Einsatztagebuch fragt „Trotzdem erfassen“ jetzt auch bei einer bloßen Uhrzeit knapp voraus nach. „Vermisst seit“ nennt die Zukunft nur einmal.
+- Ungewöhnliches wird mit Rückfrage zugelassen statt verboten:
+  - Zukunftszeiten im Einsatztagebuch
+  - Einsatzleiter „seit“ in der Zukunft
+  - die Verpflegungsausgabe bei vergangenem Zeitfenster („Trotzdem zählen“)
+- Zeitfelder, Kalender-Uhrzeit, „Zeitraum“ und LB-Bezüge folgen der gewählten Zeitdarstellung. Unter „Datum und Uhrzeit“ stehen nicht mehr zwei Schreibweisen auf einem Schirm.
+- Automatische Einträge im Einsatztagebuch und Benachrichtigungen zeigen ihre Zeiten am Schirm in der Schreibweise des Geräts. Die Vorwarnung zum Ablauf einer Helfer-Anmeldung nennt das Ende nicht mehr als UTC-Rohwert.
+- Die Uhr in der Kopfzeile geht nach der Serveruhr. Weicht das Gerät um mehr als eine Minute ab, zeigt eine Marke „GERÄT +5 MIN“. Datenstand, Druckköpfe, Dateinamen, Lageberichte und weitere Anzeigen rechnen ebenfalls nach der Serveruhr.
+
+### Druck, Export und Ausgang
+
+- Die Schreibweise der Zeiten ist wählbar: „Taktisch“ oder „Datum und Uhrzeit“. Vorgabe ist die des Einsatzes, die Einstellung des Geräts gilt dort nie.
+- Das gilt für Druckansichten (Wahl am Pfeil von „Drucken / als PDF“), Lageplan-Anlage, Fernmeldeskizze, Excel, Schäden-CSV, Einsatzakte und den Dialog „Senden“.
+- Nach einer Matrix-Sperre wartet der Ausgang bis zum Ende der Sperre, auch bei knapp berechneter Wartezeit.
+
+### Kräfte und Mittel
+
+- Der Abschnittsfilter der Kräfteübersicht schließt Unterabschnitte ein, also dieselben Einheiten, die die Abschnittskarte im Überblick zählt. Ein Unterabschnitt bleibt einzeln wählbar.
+- Die Kennzahlen „ohne Auftrag“ und „nicht einsatzbereit“ führen auf die entsprechend eingegrenzte Liste.
+- „Ohne Leiter“ hat einen Ausweg: „Leiter eintragen“ in der Gliederung und „Abschnittsleiter eintragen“ im Organigramm öffnen das Leiterfeld direkt.
+- Material: Der Status eines Postens ist im Seitenblick wählbar. Am Hinweis „Desinfektion nötig“ steht „Desinfektion erfassen“, mit Quittung und „Rückgängig“.
+- Fahrzeuge ohne erfasste Besatzung tragen „Besatzung erfassen ›“. Auch „Besatzung nicht erfasst“ in der Fahrzeugliste führt zur Eingabe.
+- Verknüpfungen sind an beiden Enden sichtbar und änderbar:
+  - Einheit, Fahrzeug, Abschnitt, Material-Ort, Besatzung, Auftragsempfänger, UHS und Nachforderungsziel sind Links.
+  - Findet eine Auswahl einen getippten Namen nicht, legt sie das Ziel direkt an.
+- Wörter wie „Einheit“, „Fahrzeug“, „Material“ und „Personal“ sind ausgeschrieben. Die Kürzeltabelle kennt neu „EL“ und „S1–S7“.
+- Behoben: Beim Laden der Fahrzeugliste erschien eine Fehlermeldung durch einen geschlossenen Besatzungs-Dialog.
+
+### Betreuung und Verpflegung
+
+- Das Zeitfenster der Verpflegung ist verdichtet:
+  - Die Karte zeigt Ist je Stelle und Sonderkost, genau ein „Ausgabe öffnen“ und die Buchungen in einer Klappe.
+  - „Bedarf“ ersetzt „Soll“, „Ohne Ausgabe“ / „Mit Ausgabe“ ersetzen „(noch nicht) verpflegt“.
+- Die Ausgabeansicht hat eine Zählwelt: Empfänger werden nur über die Auswahl oben gewählt, die Sammelzeile zeigt „nichts gezählt“, „n EP gezählt · noch nicht gebucht“ oder „n EP gebucht“. Am Handy stehen drei Kennzahlen je Zeile.
+
+### Führung und Lagebild
+
+- Die roten Gründe einer Abschnittszeile im Überblick (Ausfall, Rückmeldung überfällig, keine Rückmeldung) führen in die eingegrenzte Kräfteübersicht. Ohne Zugriff darauf bleiben sie Text.
+- Kennzahlen führen auf das Gezählte statt aufs Modul:
+  - „Vermisste“ öffnet die Betroffenen mit dem Status „Vermisst“.
+  - „Verbleib offen“ öffnet die Lückenliste.
+  - „Schäden offen“ öffnet die Sicht „Offen“.
+  - „Einheiten verfügbar“ öffnet die Kräfteübersicht in der Sicht „Frei“.
+  - „Offene Rückrufe“ im Informationstelefon führt auf deren Sicht.
+  - Bei 0 bleibt alles wie bisher.
+
+### Kommunikation
+
+- Die Zähler von Chat und Ablösung führen auf das Gezählte. Der Chat öffnet den obersten Kanal mit Ungelesenem, die Ablösung bei fälligen Schichten die Ansicht „Laufend“.
+- Das iOS-Push-Band führt per „Kommunikationsplan“ zu den Erreichbarkeiten. Ohne Zugriff auf das Fernmeldewesen ist der Sprung mit Grund gesperrt.
+
+### Betroffene
+
+- Der Seitenkopf klebt nicht mehr, solange „Verletzung markieren“ offen ist. So bleibt die Wahl der Art im Bild.
+- Sichtungen aus der Helfer-App erscheinen im Verlauf der Person.
+
+### Helfer-App
+
+- **Einrichten und Zuhause:** Es gibt neue Seiten für Willkommen, Heimat (Org-QR, Adresse oder Einsatz-QR), Profil und Zuhause. Das Zuhause zeigt die Freischaltung und die laufenden Einsätze. Ein Einsatz-QR funktioniert auch vor dem Einrichten.
+- **„Ich bin dabei“:** Das Blatt führt zu Profil, Ziel und der Ortungswunsch-Einwilligung („Mich orten lassen“). Ohne diesen Wunsch erfolgt keine Ortung. „Ich bin raus“ führt direkt nach Zuhause.
+- **Sichtungen und Vermittlung:**
+  - Der Hub nimmt Sichtungen aus der Helfer-App an.
+  - Eine Bestätigung am Hub gilt sofort, Person und Ziel werden nachgetragen.
+  - Der Hub räumt widerrufene Kopplungen aus dem Ausgang und begrenzt Meldungen je Kennung.
+  - Der ELW quittiert nur fachliche Ablehnungen.
+- **Android:** Ein Keystore-Fehler beim Speichern lässt die App nicht mehr abstürzen. Schließen und Zurück sind gesperrt, solange eine Anmeldung läuft.
+- **iOS:** Die Abfrage startet nach jeder neuen Kopplung neu. Eine Heimat ohne Schlüssel gilt nicht mehr als freigeschaltet.
+- Beide Plattformen zeigen dieselben Texte und Hinweise.
+
+### Betrieb und Installation
+
+- Die Helfer-APK hängt wieder am Release. Das Release der Vorversion alpha.212 bleibt ohne Helfer-APK.
+- Die Website-Seite „Helfer-App“ zeigt den App Store, sobald der Link gesetzt ist. Vorher bleibt sie wie bisher.
+- Die Datenschutz-Folgenabschätzung, Betriebsdokumentation, Store-Texte und Anwenderdokumentation sind für die neue Helfer-App und die Schreibweisen aktualisiert. Die Löschung unbenutzter Helfergeräte nach 12 Monaten ist als noch nicht umgesetzt vermerkt.
+
 ## [1.0.0-alpha.213](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.212...v1.0.0-alpha.213) (2026-12-04)
 
 ### Wichtige Änderungen

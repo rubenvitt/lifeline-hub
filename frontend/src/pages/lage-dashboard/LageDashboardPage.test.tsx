@@ -396,7 +396,11 @@ describe('LageDashboardPage — Kennzahlenband', () => {
     expect(verbleib.querySelector('[data-lfh="kennzahl-wert"]')?.textContent).toBe('1');
     expect(verbleib).toHaveTextContent('wohin nicht erfasst');
     expect(verbleib.getAttribute('data-ton')).toBe('achtung');
-    expect(verbleib).toHaveAttribute('href', '/einsaetze/1/personen');
+    // Die Kachel führt auf die Gezählten, nicht auf die ganze Liste (LLH-2433).
+    expect(verbleib).toHaveAttribute(
+      'href',
+      '/einsaetze/1/personen?ansicht=zeilen&luecken=1&f.verbleib=offen',
+    );
   });
 
   it('stellt schon während des Einsatz-Abrufs sechs Plätze — ohne Beschriftung, Ziel und Stand', async () => {
@@ -1027,6 +1031,26 @@ describe('LageDashboardPage — Kennzahlenband', () => {
       ).toBeInTheDocument();
       expect(abrufe.personen).toBeUndefined();
     });
+  });
+
+  it('„Einheiten verfügbar“ führt in die Kräfteübersicht, gesperrt in die Einheiten (LLH-2433)', async () => {
+    mockEndpunkte({ lagekennzahlen: ['sanitaetsdienst'] });
+    const { unmount } = render();
+    await waitFor(() =>
+      expect(kennzahl('Einheiten verfügbar')).toHaveAttribute(
+        'href',
+        '/einsaetze/1/kraefteuebersicht',
+      ),
+    );
+    unmount();
+    mockEndpunkte({
+      lagekennzahlen: ['sanitaetsdienst'],
+      freigaben: { kraefteuebersicht: { zugriff: false } },
+    });
+    render();
+    await waitFor(() =>
+      expect(kennzahl('Einheiten verfügbar')).toHaveAttribute('href', '/einsaetze/1/einheiten'),
+    );
   });
 
   it('Deep-Link: Klick auf „Betroffene" führt ins Personen-Modul', async () => {

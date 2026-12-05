@@ -280,7 +280,8 @@ sie, bekommen alle den Hinweis. Für EL gilt zuerst der Einsatzleiter der Führu
 mit einem Konto verknüpft ist. Wer das Modul „Meldungen“ nicht sehen darf, bekommt keinen Hinweis.
 
 Wird eine Meldung, die keine Lagemeldung ist, zum ersten Mal in die Lage übernommen, bekommen S2
-und die Einsatzleitung den Hinweis **„In die Lage übernommen“** mit Sprung zu den Lagemeldungen.
+und die Einsatzleitung den Hinweis **„In die Lage übernommen“** mit Sprung zur Zeile der Meldung
+in den Lagemeldungen.
 
 Alle Hinweise auf Meldungen stehen gebündelt im **Eingangsband** unten, etwa „3 neue Meldungen“,
 mit Absender und Anfang des Wortlauts der jüngsten zwei; andere Eingänge stehen mit darin. Es

@@ -7,7 +7,8 @@
  * Abruf kann die alte Messung einer ausgefallenen Station tragen) — und prüft die
  * Obergrenze NOCH EINMAL: kommt keine neue Antwort (offline, Ruhezustand), hält die Abfrage
  * alte Daten und die Backend-Prüfung greift nie. Aus demselben Grund fallen abgelaufene
- * Warnungen und vergangene Stunden hier noch einmal heraus.
+ * Warnungen hier noch einmal heraus, vergangene Stunden der Vorhersage in
+ * `vorhersageBloecke.ts` (`frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“).
  *
  * Strukturelle Eingabetypen, damit die Datei nur an den gelesenen Feldern hängt.
  */
@@ -113,30 +114,6 @@ export function teileWarnungen<W extends { beginn?: string | null; ende?: string
     (Number.isFinite(t) && t > jetzt ? angekuendigt : giltJetzt).push(w);
   }
   return { giltJetzt, angekuendigt };
-}
-
-const DREI_STUNDEN_MS = 3 * 60 * 60_000;
-const TAG_MS = 24 * 60 * 60_000;
-
-const STUNDE_MS = 60 * 60_000;
-
-/**
- * Jede dritte Stunde ab der laufenden, innerhalb von 24 h — gezählt nach ZEIT, nicht nach
- * Index, sonst verrutscht der Takt bei einer fehlenden Stunde. Vergangene Stunden fallen
- * heraus (wie `quelle::kommende_stunden`). Rein.
- */
-export function dreiStundenTakt<S extends { zeitpunkt: string }>(
-  alle: readonly S[],
-  jetzt: number,
-): S[] {
-  const laufende = Math.floor(jetzt / STUNDE_MS) * STUNDE_MS;
-  const stunden = alle.filter((s) => Date.parse(s.zeitpunkt) >= laufende);
-  const erste = stunden.length ? Date.parse(stunden[0].zeitpunkt) : Number.NaN;
-  if (!Number.isFinite(erste)) return [];
-  return stunden.filter((s) => {
-    const abstand = Date.parse(s.zeitpunkt) - erste;
-    return abstand >= 0 && abstand < TAG_MS && abstand % DREI_STUNDEN_MS === 0;
-  });
 }
 
 const RICHTUNGEN = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] as const;

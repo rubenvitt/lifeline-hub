@@ -73,6 +73,62 @@ describe('KraefteKennzahlen', () => {
     expect(onNeuladen).toHaveBeenCalled();
   });
 
+  describe('Ausweg der Kennzahl (LLH-2431, „Ein Hinweis trägt seinen Ausweg“)', () => {
+    const OHNE_AUFTRAG = '/einsaetze/1/kraefteuebersicht?sicht=ohne-auftrag';
+    const AUSFALL = '/einsaetze/1/fahrzeuge?f.status=nicht_verfuegbar';
+
+    it('„ohne Auftrag“ führt auf die eingegrenzte Liste und nennt Zahl und Ziel', () => {
+      renderMitProviders(
+        <KraefteKennzahlen {...basis} einheitenZiel={OHNE_AUFTRAG} fahrzeugeZiel={AUSFALL} />,
+      );
+      const link = screen.getByRole('link', {
+        name: 'Einheiten 5, 2 frei · 1 ohne Auftrag: ohne Auftrag zeigen',
+      });
+      expect(link).toHaveAttribute('href', OHNE_AUFTRAG);
+    });
+
+    it('„nicht einsatzbereit“ führt auf die gefilterten Fahrzeuge', () => {
+      renderMitProviders(
+        <KraefteKennzahlen {...basis} einheitenZiel={OHNE_AUFTRAG} fahrzeugeZiel={AUSFALL} />,
+      );
+      const link = screen.getByRole('link', {
+        name: 'Fahrzeuge 8, 5 gebunden · 2 frei · 1 nicht einsatzbereit: nicht einsatzbereite zeigen',
+      });
+      expect(link).toHaveAttribute('href', AUSFALL);
+    });
+
+    it('ohne Betroffene kein Sprung: die Zelle bleibt Text', () => {
+      renderMitProviders(
+        <KraefteKennzahlen
+          {...basis}
+          einheiten={{ zustand: 'daten', wert: { anzahl: 5, frei: 5, ohneAuftrag: 0 } }}
+          fahrzeuge={{ zustand: 'daten', wert: { anzahl: 8, gebunden: 5, frei: 3, ausfall: 0 } }}
+          einheitenZiel={OHNE_AUFTRAG}
+          fahrzeugeZiel={AUSFALL}
+        />,
+      );
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('eine unlesbare Teilzahl oder ein gesperrtes Modul trägt keinen Sprung', () => {
+      renderMitProviders(
+        <KraefteKennzahlen
+          {...basis}
+          einheiten={{ zustand: 'daten', wert: { anzahl: 5, frei: 2, ohneAuftrag: null } }}
+          fahrzeuge={{ zustand: 'gesperrt', grund: 'Modul Fahrzeuge gesperrt' }}
+          einheitenZiel={OHNE_AUFTRAG}
+          fahrzeugeZiel={AUSFALL}
+        />,
+      );
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('ohne Ziel (Sprung gesperrt) bleibt die Zelle Text', () => {
+      renderMitProviders(<KraefteKennzahlen {...basis} />);
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+  });
+
   it('Zulauf nur mit Zulauf', () => {
     const { rerender } = renderMitProviders(<KraefteKennzahlen {...basis} />);
     expect(screen.queryByText('Zulauf')).toBeNull();

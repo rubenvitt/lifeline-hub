@@ -323,7 +323,7 @@ Lagebericht (Kapitel [Lageberichte](lageberichte.md), „Versand per E-Mail und 
 Wechselt eine Nachforderung auf „Zugesagt“, „Unterwegs“, „Eingetroffen“ oder „Abgelehnt“, erhalten
 die Person, die sie angelegt hat, und die Personen, die S4 in ihrer Mitgliedschaft tragen, einen
 Hinweis mit der neuen Stufe, etwa „Nachforderung eingetroffen“ mit „2× an Leitstelle“. Art, Details, Ziel, Adressat-Bezeichnung und Ablehnungsgrund
-stehen nie im Hinweis; er führt in das Modul „Nachforderungen“. Auch ein „Rückgängig“ zurück auf
+stehen nie im Hinweis; „Öffnen“ führt zur Karte der Nachforderung. Auch ein „Rückgängig“ zurück auf
 „Zugesagt“ oder „Unterwegs“ meldet die neue Stufe, eines zurück auf „Angefordert“ meldet nichts.
 Das Absetzen meldet „Nachforderung angefordert“ an die Personen, die S4 in ihrer Mitgliedschaft
 tragen, mit Anzahl und Adressat wie oben. Ein Zurückziehen oder Bearbeiten meldet nichts.
@@ -400,8 +400,8 @@ trägt ihre Karte „überfällig“, und über den Spalten steht die Zahl, etwa
 erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“.
 
 Sobald die erwartete Zeit verstrichen ist, bekommen die Person, die die Nachforderung angelegt hat,
-und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zu den
-Nachforderungen, ohne Inhalt der Nachforderung, wie bei den Benachrichtigungen zum Stand. Je
+und die Personen, die S4 tragen, einmal den Hinweis „Nachforderung überfällig“ mit Sprung zur
+Karte der Nachforderung, ohne Inhalt der Nachforderung, wie bei den Benachrichtigungen zum Stand. Je
 erwarteter Zeit kommt er einmal: Wer nachfragt und eine neue Zeit einträgt (siehe „Eine
 Nachforderung bearbeiten“), bekommt ihn wieder, wenn auch diese verstreicht. Eine eingetroffene
 oder abgelehnte Nachforderung meldet nichts mehr. Nachfragen und die neue Zeit bleiben Sache der

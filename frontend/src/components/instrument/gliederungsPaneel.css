@@ -9,7 +9,12 @@
    `padding`, das sind 12 / 20 / 24 px je Dichtestufe, und dem Inhalt bleiben dann noch
    137 bis 177 px): Kopf und Zahl oben, der Inhalt darunter über beide Spalten. Vorher brach
    die Flex-Zeile die Zahl unter den Inhalt, ans Zeilenende, weit weg vom Namen.
-   Die DOM-Reihenfolge bleibt, der Linkname bildet sich aus ihr. */
+   Die DOM-Reihenfolge bleibt in beiden Formen dieselbe.
+
+   FLÄCHE DES LINKS (LLH-2430): der Link steht am Titel, `::after` deckt die Zeile (Bezug: die
+   Zeile mit `position: relative`, inline im Baustein). Ein Klick irgendwo in die Zeile trifft
+   ihn; der Fokusring liegt an der Zeile, nicht am Wort. Jeder weitere Link oder Knopf der Zeile
+   (die Gründe einer Abschnittszeile) liegt eine Ebene darüber und bleibt sein eigenes Ziel. */
 
 .lfh-gliederung {
   container-type: inline-size;
@@ -18,6 +23,23 @@
 .lfh-gliederung__zeile {
   grid-template-columns: 3px 158px minmax(0, 1fr) 132px;
   grid-template-areas: 'kante kopf inhalt zahl';
+}
+
+.lfh-gliederung__ziel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.lfh-gliederung__ziel:focus-visible {
+  outline: none;
+}
+.lfh-gliederung__ziel:focus-visible::after {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: -2px;
+}
+.lfh-gliederung__zeile :is(a, button):not(.lfh-gliederung__ziel) {
+  position: relative;
+  z-index: 1;
 }
 
 .lfh-gliederung__kante {

@@ -38,6 +38,13 @@ interface KraefteKennzahlenProps {
   /** `null` ohne Zulauf, ohne Freigabe oder bei gesetztem Filter: die Kachel entfällt. */
   zulauf: ZulaufZelle | null;
   zulaufZiel?: string;
+  /**
+   * Ausweg der Teilzahlen (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): die
+   * Liste, eingegrenzt auf die Einheiten ohne Auftrag bzw. die nicht einsatzbereiten Fahrzeuge.
+   * Eine Zelle trägt genau ein Ziel (`Kennzahl.ziel`) und nur, solange es Betroffene gibt.
+   */
+  einheitenZiel?: string;
+  fahrzeugeZiel?: string;
   onNeuladen: () => void;
 }
 
@@ -59,6 +66,11 @@ function fahrzeugNotiz(w: FahrzeugZahl): string {
     w.frei > 0 && `${w.frei} frei`,
     w.ausfall > 0 && `${w.ausfall} nicht einsatzbereit`,
   ]);
+}
+
+/** Zugänglicher Name einer Zelle mit Sprung: Titel, Zahl und Notiz wie gezeigt, dann das Ziel. */
+function zielName(titel: string, wert: string | number, text: string | undefined, ziel: string) {
+  return `${titel} ${wert}${text ? `, ${text}` : ''}: ${ziel}`;
 }
 
 /** Zahl, Notiz und Zustand einer Kennzahl aus ihrem Wert. */
@@ -83,6 +95,8 @@ export default function KraefteKennzahlen({
   fahrzeuge,
   zulauf,
   zulaufZiel,
+  einheitenZiel,
+  fahrzeugeZiel,
   onNeuladen,
 }: KraefteKennzahlenProps) {
   const { token } = useRollen();
@@ -94,11 +108,19 @@ export default function KraefteKennzahlen({
   );
   const f = teile(fahrzeuge, (w) => w.anzahl, fahrzeugNotiz);
   const fahrzeugAusfall = fahrzeuge.zustand === 'daten' && fahrzeuge.wert.ausfall > 0;
+  const ohneAuftrag = einheiten.zustand === 'daten' && (einheiten.wert.ohneAuftrag ?? 0) > 0;
   const fehler = [einheiten, kraefte, fahrzeuge].some((w) => w.zustand === 'fehler');
   return (
     <div data-lfh="kraefte-kennzahlen">
       <Kennzahlenband beschriftung="Kräfte in Zahlen" notizZeilen={1} notizZeilenSchmal={2}>
-        <Kennzahl titel="Einheiten" wert={e.wert} notiz={e.notiz} zustand={e.zustand} />
+        <Kennzahl
+          titel="Einheiten"
+          wert={e.wert}
+          notiz={e.notiz}
+          zustand={e.zustand}
+          ziel={ohneAuftrag ? einheitenZiel : undefined}
+          zielBeschriftung={zielName('Einheiten', e.wert, e.notiz, 'ohne Auftrag zeigen')}
+        />
         <Kennzahl
           titel="Kräfte"
           wert={k.wert}
@@ -117,6 +139,8 @@ export default function KraefteKennzahlen({
           notiz={f.notiz}
           zustand={f.zustand}
           punkt={fahrzeugAusfall ? 'alarm' : undefined}
+          ziel={fahrzeugAusfall ? fahrzeugeZiel : undefined}
+          zielBeschriftung={zielName('Fahrzeuge', f.wert, f.notiz, 'nicht einsatzbereite zeigen')}
         />
         {zulauf && (
           <Kennzahl

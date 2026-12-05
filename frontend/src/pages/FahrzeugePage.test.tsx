@@ -299,6 +299,78 @@ describe('FahrzeugePage', () => {
     );
   });
 
+  describe('„Besatzung nicht erfasst“ führt zur Besatzung (LLH-2431)', () => {
+    const erfassen = () =>
+      screen.findByRole('button', {
+        name: 'Besatzung nicht erfasst: Besatzung von Florian 1 erfassen',
+      });
+    const details = () => screen.getByRole('button', { name: 'Details zu Florian 1' });
+
+    it('das Etikett in der Liste klappt „Details“ auf und setzt den Fokus in die Auswahl', async () => {
+      render(einsatz(), [person()]);
+      await screen.findByText('Florian 1');
+      expect(details()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(await erfassen());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      // Der Auftrag gilt einmal: wer „Details“ danach selbst auf- und zuklappt, behält den Fokus.
+      await userEvent.click(details());
+      await userEvent.click(details());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      expect(details()).toHaveFocus();
+    });
+
+    it('?fahrzeug=<id>&besatzung=1 klappt die Besatzung auf und räumt beide Parameter', async () => {
+      const { container } = render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1',
+      });
+      await screen.findByText('Florian 1');
+      await waitFor(() => expect(details()).toHaveAttribute('aria-expanded', 'true'));
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben');
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/fahrzeuge'));
+    });
+
+    // Kaltstart (Link in neuem Tab): die Zeile steht vor dem Personal. Der Auftrag wartet auf die
+    // Auswahl, statt an „Besatzung wird geladen“ zu verfallen.
+    it('kommt das Personal nach der Zeile, bekommt die Auswahl den Fokus trotzdem', async () => {
+      render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1',
+      });
+      server.use(
+        http.get('/api/incidents/7/personnel', async () => {
+          await delay(300);
+          return HttpResponse.json([person()]);
+        }),
+      );
+      await waitFor(() => expect(details()).toHaveAttribute('aria-expanded', 'true'));
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+    });
+
+    it('mit erfasster Besatzung ist das Etikett kein Knopf', async () => {
+      render(einsatz(), [person({ fahrzeug_id: 10 })]);
+      await screen.findByText('Florian 1');
+      await screen.findByText('unterbesetzt');
+      expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
+    });
+
+    it('ohne Schreibrecht bleibt das Etikett Text', async () => {
+      render(einsatz({ meine_rolle: 'beobachter' }), []);
+      await screen.findByText('Florian 1');
+      expect(await screen.findByText('Besatzung nicht erfasst')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
+    });
+  });
+
   // Spec `seiten-zustaende`, „Liste ohne Detailpaneel“ (LLH-1827).
   it('?fahrzeug=<id> eines Fahrzeugs, das nicht im Einsatz steht, zeigt den Hinweis und räumt den Parameter', async () => {
     server.use(
@@ -2891,6 +2963,50 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
     await screen.findByText('Florian 1');
     expect(screen.queryByText('Florian 2')).toBeNull();
     expect(screen.getByRole('button', { name: 'Filter Typ: LF 20 entfernen' })).toBeInTheDocument();
+  });
+
+  /**
+   * Der Sprung der Kennzahl „nicht einsatzbereit“ (LLH-2431) nimmt Abschnitt und Träger der
+   * Kräfteübersicht mit. Unter 1600 px weichen beide Spalten der Breite; wirkte ihr Filter dann
+   * nicht (`Datensicht`, „Was man nicht sieht, wirkt nicht“), zeigte die Liste mehr Fahrzeuge als
+   * die Zahl. Deshalb stehen beide als Feld ohne Spalte in der Werkzeugzeile.
+   */
+  // In der Kartenform (unter `md`) kennt die Datensicht kein Feld ohne Spalte: dort verfällt der
+  // Filter einer nicht gezeigten Spalte weiter (LLH-2472).
+  it('am Fükw (1440 px) wirkt der Filter aus der Adresse auf Träger, sichtbar als Feld und Marke', async () => {
+    setzeViewportBreite(1440);
+    render(einsatz(), [], [erstes, zweites], [], [], {
+      route: '/einsaetze/7/fahrzeuge?f.traeger=ASB',
+    });
+    await screen.findByText('Florian 2');
+    expect(screen.queryByRole('columnheader', { name: /^Träger/ })).toBeNull();
+    expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Träger' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Filter Träger: ASB entfernen' }),
+    ).toBeInTheDocument();
+  });
+
+  it('am Fükw (1440 px) wirkt der Filter aus der Adresse auf den Abschnitt', async () => {
+    setzeViewportBreite(1440);
+    const einheiten = [
+      { id: 1, name: 'Zug 1', abschnitt_id: 1, abschnitt_name: 'Nord', ueber_einheit_id: null },
+      { id: 2, name: 'Zug 2', abschnitt_id: 2, abschnitt_name: 'Süd', ueber_einheit_id: null },
+    ];
+    render(
+      einsatz(),
+      [],
+      [
+        { ...erstes, einheit_id: 1 },
+        { ...zweites, einheit_id: 2 },
+      ],
+      [],
+      einheiten,
+      { route: '/einsaetze/7/fahrzeuge?f.abschnitt=S%C3%BCd' },
+    );
+    await screen.findByText('Florian 2');
+    expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Abschnitt' })).toBeInTheDocument();
   });
 });
 

@@ -50,14 +50,14 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
     `suiten.yml` (am Commit `Suiten / …`); ein Pflicht-Check-Job darf dort nicht stehen, weil er
     sonst den Präfix trägt. Deshalb steht `schnell` in `ci.yml` und `pr.yml` **wortgleich**: wer
     ihn ändert, ändert beide (`ci-stufen.test.sh` vergleicht).
-  - **Namen und Laufnamen** (LLH-2427, ADR-0155): Workflow-Name mit Präfix nach Anlass
+  - **Namen und Laufnamen** (LLH-2427, ADR-0155, abgelöst durch ADR-0160): Workflow-Name mit Präfix nach Anlass
     (`PR · …`, `Kanal · …`, `Release · …`, `Wache · …`, `Werkzeug · …`); jeder Workflow mit
     eigenem Auslöser trägt `run-name` (Workflow zuerst, dann PR-Nummer und Titel, Branch oder Tag,
     nie die Commit-Nachricht). `stau-waechter.yml` hört per `workflow_run` auf den NAMEN von
     `ci.yml`: wer ihn ändert, zieht ihn dort nach (`ci-stufen.test.sh` prüft).
   - **Pflicht-Checks:** genau die Liste in `scripts/ruleset-pruefen.sh`, sonst nichts; dort mit
     Art (`pflichtnummer`: genau die Prüf-App als Quelle, Repo-Variable `PRUEF_APP_ID` Pflicht, s.
-    „Pflichtnummern nur von der Prüf-App“; `check`: ohne Quelle oder GitHub Actions). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
+    „Pflichtnummern nur von der Prüf-App“; `check`: genau GitHub Actions als Quelle, LLH-2402; kein Schutz vor PR-Code, `docs/betrieb/pruef-app.md`, „Grenzen“). `ruleset.yml` prüft das Ruleset von `alpha` nach jedem Push (Aufruf aus `nach-dem-merge.yml`), alle sechs Stunden und
     auf Anstoß dagegen und wird bei Abweichung rot (LLH-1895). Wer eine Pflicht ändert, ändert
     Liste und Ruleset zusammen.
   - **Im PR** laufen `schnell` und daneben `binaer` (Pflicht-Check `Server-Binary`, Schritt 19; eigener
@@ -371,16 +371,31 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `alpha` vorgezogen ist
   (`openspec/changes/archive/2026-09-30-lfh-520-cargo-artefakte-isolieren/design.md`).
 - **Playwright fährt drei Projekte** (LFH-729): `chromium` alles, `firefox` und `webkit` nur die
-  Druck-Specs (`frontend/playwright.config.ts`). Die vier Shards `e2e k/4` fahren alle
+  Druck-Specs (`frontend/playwright.config.ts`). Die 20 Anteile `e2e k/20` fahren alle
   drei und installieren alle drei Browser. `PW_PROJEKTE=chromium` wählt lokal eine Teilmenge. Schritt 7 bricht vorab
   ab, wenn ein Browser fehlt, und überspringt nie still
   (`openspec/changes/archive/2026-10-01-lfh-729-druck-firefox-webkit-pdf-nachweis/design.md`, D1/D2).
-- **Die e2e-Anteile teilen nach gemessener Laufzeit, nicht nach Testzahl** (LFH-1117):
-  `PW_SHARD=k/n` geht an `frontend/playwright.config.ts`, die mit `scripts/e2e-anteile.mjs` und
-  `frontend/e2e/laufzeiten.json` die Dateien des Anteils wählt; nie zusätzlich `--shard` (die
-  Config bricht ab). Eine neue Spec zählt bis zur nächsten Messung mit dem Median. Auffrischen:
-  das Artefakt `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs
-  „e2e-Bericht“ (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
+- **Die e2e-Anteile teilen je Test nach gemessener Laufzeit, nicht nach Testzahl** (LFH-1117,
+  je Test seit LLH-2484): mit `PW_SHARD=k/n` lässt Schritt 7 alle Tests nennen (`--list`),
+  `scripts/e2e-anteile.mjs liste` wählt mit `frontend/e2e/laufzeiten.json` die des Anteils, die
+  Suite läuft mit `--test-list`; nie zusätzlich `--shard` (die Config bricht ab). Die Tests einer
+  Datei laufen im Anteil weiter nacheinander, aber ein Test darf sich nicht darauf verlassen, dass
+  ein früherer derselben Datei vorher lief (Saat je Worker per `??=`, wie `gate1-ueberlauf`). Ein
+  Testtitel ohne `›` und `>`: Playwrights Testliste trennt daran, und ein solcher Test zöge seinen
+  ganzen Describe-Block (oder die Datei) in eine Einheit. Ein neuer Test zählt bis zur nächsten
+  Messung mit dem Median. Die Zahl der Anteile steht in `E2E_ANTEILE` (`e2e.yml`), in der Matrix,
+  im Namen und in `PW_SHARD` (`ci-stufen.test.sh` hält sie gleich). Auffrischen: das Artefakt
+  `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs „e2e-Bericht“
+  (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
+- **Die Rust-Suite läuft in der CI auf acht Runnern** (LLH-2484, ADR-0160): je drei Anteile
+  Unit-Tests der Bibliotheken (`RUST_TEIL=bibliothek`) und Integrationstests (`integration`) mit
+  `RUST_ANTEIL=k/n` über `--nur rust-tests`, dazu `RUST_TEIL=rest` über `--nur rust-rest`
+  (Binaries, Beispiele, Doku-Tests, Hülle, Schritt 19) und `seeds` über `--nur dev-seeds`
+  (Schritt 15). Zusammen sind das die Schritte des Bündels `rust`; Schritt 19 bleibt in `rest`,
+  weil nur `rest` den Cache schreibt und der die Abhängigkeiten der Binary-Jobs enthalten muss. Ein Anteil fährt jeden n-ten Test der nach
+  Namen sortierten Liste aller seiner Testprogramme, über `cargo test … -- --exact <Namen>`.
+  Lokal und ohne `RUST_TEIL` bleibt Schritt 4 ein Aufruf. Ein neuer Test braucht dafür nichts;
+  ein Test, der nur zusammen mit einem anderen im selben Prozess grün ist, fällt hier auf.
 - **Keine Namen, die sich nur in der Groß-/Kleinschreibung unterscheiden** (LFH-1053, Schritt 14,
   `scripts/check-schreibweisen.sh`): je Verzeichnis weder ganze Namen noch Modulnamen (ohne
   TS/JS-Endung, Verzeichnisse zählen mit). Die CI läuft nur unter Linux; den Konflikt sah erst

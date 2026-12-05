@@ -47,8 +47,11 @@ pub const ADHOC_TEXT_MAX: usize = 200;
 pub const BEMERKUNG_MAX: usize = 2_000;
 
 /// Default-Status-Katalog je neuer Organisation (label, kategorie, fms_anker, sortier), den
-/// `bootstrap_admin` anlegt. **Muss mit dem Seed in `migrations/0008_fahrzeug_status.sql`
-/// übereinstimmen.**
+/// `bootstrap_admin` anlegt. **Muss dem Katalog gleichen, den der Bestand nach allen Migrationen
+/// trägt:** dem Seed in `migrations/0008_fahrzeug_status.sql` samt späteren Umbenennungen
+/// (`0423_fahrzeug_status_null_ausgeschrieben.sql`, LLH-2436). Wer hier ein Wort ändert, zieht den
+/// Bestand mit einer neuen Migration nach; Wächter
+/// `db::tests::migration_schreibt_fms_status_null_aus_und_laesst_umbenannte_stehen`.
 pub const STATUS_STARTLISTE: [(&str, &str, i64, i64); 10] = [
     ("1 – Frei auf Funk", KATEGORIE_VERFUEGBAR, 1, 10),
     ("2 – Frei auf Wache", KATEGORIE_VERFUEGBAR, 2, 20),
@@ -59,7 +62,7 @@ pub const STATUS_STARTLISTE: [(&str, &str, i64, i64); 10] = [
     ("7 – Gebunden (Transport)", KATEGORIE_GEBUNDEN, 7, 70),
     ("8 – Bedingt einsatzbereit", KATEGORIE_GEBUNDEN, 8, 80),
     ("9 – Fremdanmeldung", KATEGORIE_GEBUNDEN, 9, 90),
-    ("0 – Prio. Sprechwunsch", KATEGORIE_GEBUNDEN, 0, 100),
+    ("0 – Priorisierter Sprechwunsch", KATEGORIE_GEBUNDEN, 0, 100),
 ];
 
 /// Interner Fahrzeug-Datensatz (alle Spalten von `fahrzeug`).

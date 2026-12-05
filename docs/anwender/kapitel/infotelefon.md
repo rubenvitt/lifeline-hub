@@ -28,7 +28,8 @@ Mitglieder des Einsatzes, erfassen dürfen Einsatzleitung und Führungspersonal.
 
 ### Einen Rückruf erledigen
 
-1. Im Informationstelefon mit „offene Rückrufe“ nur die offenen zeigen.
+1. Im Informationstelefon mit „offene Rückrufe“ nur die offenen zeigen. Dorthin führt auch die
+   Kennzahl „offene Rückrufe“, sobald sie einen zählt.
 2. Beim Anruf die Statusanzeige „Rückruf offen“ auf „erledigt“ setzen.
 
 ## Hintergrund

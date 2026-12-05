@@ -43,6 +43,7 @@ import {
   type Verteilungszeile,
 } from '../../components/instrument';
 import KachelGrenze from '../../components/KachelGrenze';
+import { KennungsLink } from '../../components/kennungsLink';
 import { anteil } from '../../components/instrument/Aufgliederung';
 import { einsatzKeys } from '../../api/queryKeys';
 import {
@@ -90,6 +91,7 @@ import {
   einsatzdatenPfad,
   einsatzabschnittePfad,
   erinnerungenPfad,
+  kraefteuebersichtPfad,
   meldungenPfad,
   etbPfad,
   lageberichtePfad,
@@ -1032,7 +1034,15 @@ export default function UeberblickPage() {
                             ) : undefined
                           }
                           zeilen={zeilen.map((z) =>
-                            abschnittGliederung(z, einsatzId, kurz, token, rollen, jetzt),
+                            abschnittGliederung(
+                              z,
+                              einsatzId,
+                              kurz,
+                              token,
+                              rollen,
+                              jetzt,
+                              freigaben,
+                            ),
                           )}
                         />
                       </KachelGrenze>
@@ -1125,6 +1135,9 @@ export default function UeberblickPage() {
 /** Grund im Zustand `gesperrt`: das Modul einer Quelle ist für die Person nicht freigegeben. */
 const GESPERRT = 'Modul nicht freigegeben.';
 
+/** Wohin die Gründe einer Abschnittszeile führen (LLH-2430), als Beschreibung ihres Links. */
+const GRUND_SPRUNG = 'Betroffene Einheiten in der Kräfteübersicht';
+
 /** Abrufzustand → Paneelzustand; `leer` gilt nur im Zustand `daten`. */
 function mitLeer(z: Zustand, leer: boolean): DashboardZustand {
   return z === 'daten' && leer ? 'leer' : z;
@@ -1134,7 +1147,8 @@ function mitLeer(z: Zustand, leer: boolean): DashboardZustand {
  * Eine Abschnittszeile für das `GliederungsPaneel`: Lagekante · Name/Kürzel/Leiter/Einheiten/
  * Lagezustand · fester Auftrag (sonst jüngster offener Auftrag) mit Auftragszählung und letzter
  * Rückmeldung · Stärke und Einheiten je Statuskategorie als Verteilung (Zahl + Balken mit Wort).
- * Die ganze Zeile ist der Link auf den Abschnitt.
+ * Die ganze Zeile ist der Link auf den Abschnitt; die Gründe darin sind ein eigenes Ziel
+ * (`grundZiel`, LLH-2430).
  */
 function abschnittGliederung(
   zeile: AbschnittZeile,
@@ -1145,11 +1159,27 @@ function abschnittGliederung(
   rollen: ReturnType<typeof useRollen>['rollen'],
   /** Seitenuhr: das Urteil über die Rückmeldung schlägt ohne neue Daten um (LLH-1739). */
   jetzt: Dayjs,
+  /** Für das Ziel der Gründe: ohne Zugriff auf die Kräfteübersicht bleiben sie Text. */
+  freigaben: ModulFreigaben | undefined,
 ): Gliederungszeile {
   const [juengster, ...weitere] = zeile.auftraege;
   // Was brennt (LLH-1739): Ausfall und Rückmeldung wie im Meldebild, als Etikett in Alarmrolle
   // direkt neben dem Lagezustand. Der gepflegte Zustand bleibt stehen (Beurteilung, LFH-608).
   const gruende = abschnittGruende(zeile, jetzt);
+  // Ein Hinweis trägt seinen Ausweg (`frontend/AGENTS.md`, „Rückwege und Fehler“; LLH-2430): die
+  // Gründe führen in die Kräfteübersicht, eingegrenzt auf den Abschnitt (samt Unterabschnitten,
+  // wie hier gezählt) und die Sicht „Aufmerksamkeit“, deren Zeilen die Handlung tragen. „Ohne
+  // Abschnitt“ ist kein Filterwert: dort die Sicht ohne Abschnitt, wie die Alarmzeile bei
+  // mehreren Einheiten (`lage/alarmZiel.ts`).
+  const grundZiel = istSprungGesperrt('kraefteuebersicht', freigaben)
+    ? undefined
+    : kraefteuebersichtPfad(einsatzId, {
+        abschnitt: zeile.abschnittId ?? undefined,
+        sicht: 'aufmerksamkeit',
+      });
+  const grundEtiketten = gruende.map((g) => (
+    <Status groesse="klein" key={g.art} ton="alarm" wort={grundWort(g)} />
+  ));
   const { auftragsbilanz } = zeile;
   const verteilung = zeile.einheitenStatus;
   const rueck = zeile.letzteRueckmeldung;
@@ -1191,11 +1221,9 @@ function abschnittGliederung(
         : einheitenPfad(einsatzId),
     // Lagekante: Farbe nur als Rand, das Wort steht im `Status` daneben.
     kante: lage ? { farbe: rollenFarbe(lage.rolle, token), rolle: lage.rolle } : null,
+    titel: zeile.name,
     kopf: (
       <>
-        <span style={{ ...schriftStil('text'), fontWeight: 500, overflowWrap: 'anywhere' }}>
-          {zeile.name}
-        </span>
         {leitung && (
           <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{leitung}</span>
         )}
@@ -1223,9 +1251,23 @@ function abschnittGliederung(
                   }}
                 />
               )}
-              {gruende.map((g) => (
-                <Status groesse="klein" key={g.art} ton="alarm" wort={grundWort(g)} />
-              ))}
+              {gruende.length > 0 &&
+                (grundZiel != null ? (
+                  // EIN Ziel für alle Gründe der Zeile: sie führen auf dieselbe Liste, und
+                  // zusammen tragen sie die Trefffläche (`KennungsLink`, LFH-365). Wohin es
+                  // geht, sagt `title` (Beschreibung, nicht Name): ein verborgener Text stünde
+                  // sonst auch im Namen des Zeilenlinks, der aus dem Kopf gebildet wird.
+                  <KennungsLink to={grundZiel} data-lfh="abschnitt-gruende" title={GRUND_SPRUNG}>
+                    <Stapel als="span" richtung="zeile" umbruch ausrichten="mitte" abstand="sm">
+                      {grundEtiketten}
+                      <span aria-hidden="true" className="lfh-sprung-zeichen">
+                        ›
+                      </span>
+                    </Stapel>
+                  </KennungsLink>
+                ) : (
+                  grundEtiketten
+                ))}
             </Stapel>
           </span>
         )}

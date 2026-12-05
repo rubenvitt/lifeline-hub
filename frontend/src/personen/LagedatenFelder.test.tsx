@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { merkeServerzeit, serveruhrVergessenFuerTests } from '../offline/serveruhr';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { mitProzessZone } from '../test/prozessZone';
-import { tippeZeit } from '../test/zeitEingabe';
+import { setzeZeit, tippeZeit } from '../test/zeitEingabe';
 import { VermisstSeitFeld } from './LagedatenFelder';
 
 /**
@@ -67,5 +67,33 @@ describe('VermisstSeitFeld — nachgehendes Gerät (LFH-895)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'ok' }));
     await waitFor(() => expect(onFinish).toHaveBeenCalled());
+  });
+
+  it('eine Uhrzeit knapp voraus ist heute und trifft die Sperre, ohne zweiten Hinweis am Feld (LLH-2426)', async () => {
+    // Serveruhr 12:00 Berlin. „1210“ fiel früher still auf gestern und ging durch.
+    const server = Date.parse('2026-09-24T10:00:00Z');
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(server);
+    serveruhrVergessenFuerTests();
+    merkeServerzeit(new Response(null, { headers: { Date: new Date(server).toUTCString() } }));
+    const onFinish = vi.fn();
+    render(
+      <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
+        <Form onFinish={onFinish} initialValues={{ vermisst_seit: '2026-09-24 08:00:00' }}>
+          <VermisstSeitFeld />
+          <button type="submit">ok</button>
+        </Form>
+      </AnzeigeKonventionenProvider>,
+    );
+    setzeZeit(screen.getByRole('textbox', { name: 'vermisst seit' }), '1210');
+    expect(screen.getByRole('textbox', { name: 'vermisst seit' })).toHaveValue('241210sep26');
+    expect(await screen.findByText('Liegt in der Zukunft')).toBeInTheDocument();
+    // Die Sperre nennt die Zukunft; das Feld nennt sie am geltenden Wert nicht noch einmal.
+    expect(screen.queryByText('in 10 min')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ok' }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Liegt in der Zukunft').length).toBeGreaterThan(0),
+    );
+    expect(onFinish).not.toHaveBeenCalled();
   });
 });
