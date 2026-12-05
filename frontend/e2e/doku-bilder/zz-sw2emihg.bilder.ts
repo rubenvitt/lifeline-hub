@@ -31,6 +31,11 @@ test.describe('zz-sw2emihg', () => {
         await api.get(`/api/incidents/${demo.id}/staging-areas`)
       ).json()) as { id: number; bezeichnung: string }[];
       const br = raeume.find((r) => r.bezeichnung === DEMO_BR)!;
+      if (raeume.some((r) => r.bezeichnung === 'BR Ost')) return;
+      await fuelle(api, 'post', `/api/incidents/${demo.id}/staging-areas`, {
+        bezeichnung: 'BR Ost',
+        standort: 'Sportplatz Ost',
+      });
       const basis = `/api/incidents/${demo.id}/resource-requests`;
       const rtw = await fuelle<{ id: number }>(api, 'post', basis, {
         art: 'RTW',
@@ -80,6 +85,7 @@ test.describe('zz-sw2emihg', () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
+    await page.setViewportSize({ width: 1800, height: 700 });
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/liste`);
     await expect(page.getByRole('columnheader', { name: /Erwartet/ })).toBeVisible();
     await page.mouse.move(0, 0);
@@ -107,6 +113,11 @@ test.describe('zz-sw2emihg', () => {
     await wohin.fill('BR Feuerwache Süd');
     const eintrag = page.getByText('„BR Feuerwache Süd“ als Bereitstellungsraum anlegen');
     await expect(eintrag).toBeVisible();
+    // Einblendung der Auswahl abwarten (rc-motion), sonst steht sie noch auf scale(0).
+    await page.waitForFunction(
+      () => !document.querySelector('[class*="-appear"], [class*="-enter"]'),
+    );
+    await page.waitForTimeout(300);
     await bild(page, 'wohin-anlegen');
   });
 });
