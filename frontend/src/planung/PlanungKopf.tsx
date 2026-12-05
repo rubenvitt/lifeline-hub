@@ -8,7 +8,7 @@ import { globalKeys } from '../api/queryKeys';
 import type { Einsatzart, Planung, PlanungAendernBody, PlanungKopf as Kopf } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { ZeitraumEingabe, type Zeitraum } from '../anzeige/ZeitpunktEingabe';
-import { tagUndUhrzeit } from '../anzeige/zeitDarstellung';
+import { zeitraumVonBis } from '../anzeige/zeitDarstellung';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { dauerFeldText, dauerMinuten } from '../abloesung/dauer';
 import BearbeitbaresPaneel, {
@@ -23,6 +23,7 @@ import {
   MIN_RUHE_VORGABE,
   minRuheRegel,
   zeitraumRegel,
+  zeitraumUngewoehnlich,
 } from './planungRegeln';
 import { applyPlanung } from './planungCache';
 import { pflicht } from '../components/pflichtRegel';
@@ -130,9 +131,11 @@ export default function PlanungKopf({
     {
       name: 'zeitraum',
       label: 'Zeitraum',
-      anzeige: `${tagUndUhrzeit(kopf.von, konventionen)}–${tagUndUhrzeit(kopf.bis, konventionen)}`,
+      anzeige: zeitraumVonBis(kopf.von, kopf.bis, konventionen),
       eingabe: <ZeitraumEingabe art="frist" />,
       regeln: [zeitraumRegel],
+      // Fragt nur bei geändertem Zeitraum (LLH-2425): eine lange Planung bleibt bearbeitbar.
+      ungewoehnlich: (_, werte) => zeitraumUngewoehnlich(werte.zeitraum),
       breit: true,
       mono: true,
     },

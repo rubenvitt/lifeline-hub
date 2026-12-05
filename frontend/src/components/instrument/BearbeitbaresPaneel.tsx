@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -19,6 +20,11 @@ import {
 import { AenderungsstandProvider, EnterOhneAenderung } from '../aenderungsstand';
 import { SpeicherFehler } from '../SpeicherHinweis';
 import SpeicherKnopf from '../SpeicherKnopf';
+import {
+  UngewoehnlichFelderProvider,
+  useUngewoehnlichFelder,
+  type UngewoehnlichPruefungen,
+} from '../ungewoehnlich';
 import { useSpeicherLeiste } from '../speicherLeiste';
 import { useEditSitzung, type CasBasis, type MitGeaendertAt } from '../useEditSitzung';
 import Datenraster, { Datenfeld } from './Datenraster';
@@ -72,6 +78,17 @@ export interface BearbeitbaresFeld<W> {
   regeln?: FormRule[];
   /** Hilfe unter der Eingabe (Vorschlag mit Herkunft). */
   hilfe?: ReactNode;
+  /**
+   * Ungewöhnliches mit Rückfrage (LLH-2425, `frontend/AGENTS.md`, „Drei Sorten Grenze“): liefert
+   * den Grund oder `null`. Gefragt wird nur, wenn der Wert vom Stand beim Öffnen abweicht: was
+   * schon gespeichert ist, hat schon jemand bestätigt. Der erste Druck auf „Speichern“ sendet
+   * nicht, der Knopf heißt danach „Trotzdem speichern“. Wert und Werte können fehlen (Prüfung vor
+   * dem ersten Wert, `UngewoehnlichPruefungen`).
+   */
+  ungewoehnlich?: (
+    wert: W[Extract<keyof W, string>] | undefined,
+    werte: Partial<W>,
+  ) => string | null;
   breit?: boolean;
   /** Obergrenze der Eingabe (`FELDBREITE`, LLH-2000); ohne Stufe füllt sie die Zelle. */
   breite?: Feldbreite;
@@ -192,6 +209,19 @@ function Innen<W extends object, P = Partial<W>>({
   const rasterRef = useRef<HTMLDivElement>(null);
   const grundId = useId();
 
+  // Ungewöhnliches (LLH-2425). Beobachtet wird nur mit Prüfungen und offener Sitzung.
+  const pruefungen = useMemo(() => {
+    const p: Record<string, (wert: never, werte: Partial<W>) => string | null> = {};
+    for (const f of felder) if (f.ungewoehnlich) p[f.name] = f.ungewoehnlich;
+    return Object.keys(p).length === 0 ? undefined : (p as UngewoehnlichPruefungen<W>);
+  }, [felder]);
+  const beobachtet = Form.useWatch(
+    (w: W) => (pruefungen !== undefined && sitzung != null ? w : undefined),
+    form,
+  ) as Partial<W> | undefined;
+  const ungew = useUngewoehnlichFelder<W>(beobachtet, pruefungen, sitzung?.werte);
+  const ungewZuruecksetzen = ungew.zuruecksetzen;
+
   const setOffen = useCallback(
     (wert: boolean) => {
       if (offenGesteuert === undefined) setOffenIntern(wert);
@@ -219,8 +249,11 @@ function Innen<W extends object, P = Partial<W>>({
     if (!offen && sitzung != null) {
       beende();
       melde('zu');
+      // Auch wenn der Aufrufer am Paneel vorbei schließt (`offen` von außen): die Bestätigung
+      // einer Rückfrage gilt nur dieser Sitzung.
+      ungewZuruecksetzen();
     }
-  }, [offen, sitzung, beende, melde]);
+  }, [offen, sitzung, beende, melde, ungewZuruecksetzen]);
 
   // Ausgehängt mitten in der Bearbeitung (Karte entfällt): der Merker gibt selbst frei
   // (`useOffeneBearbeitungBelegung` meldet beim Aushängen ab).
@@ -228,10 +261,11 @@ function Innen<W extends object, P = Partial<W>>({
   const schliesse = useCallback(() => {
     setKonflikt(null);
     setFehler(null);
+    ungewZuruecksetzen();
     setOffen(false);
     const ziel = modus === 'ansicht' ? ausloeserRef : knopfRef;
     requestAnimationFrame(() => ziel?.current?.focus());
-  }, [setOffen, modus, ausloeserRef]);
+  }, [setOffen, modus, ausloeserRef, ungewZuruecksetzen]);
 
   const sende = async (patch: P, basis: CasBasis | undefined) => {
     setLaeuft(true);
@@ -265,6 +299,15 @@ function Innen<W extends object, P = Partial<W>>({
       schliesse();
       return;
     }
+    // Ungewöhnliches fragt einmal nach: der erste Druck sendet nicht, der Fokus geht aufs Feld.
+    // „Meine Änderung übernehmen“ nach dem Sperrkonflikt fragt nicht erneut (dieselben Werte).
+    if (!ungew.vorAbsenden(nachher)) {
+      // Aus den Werten dieses Drucks, nicht aus dem letzten Render (der hinkt nach, wenn ein Feld
+      // seinen Wert erst in diesem Zug gemeldet hat).
+      const feld = ungew.erstesFeldVon(nachher);
+      if (feld !== null) form.scrollToField(feld, { block: 'center', focus: true });
+      return;
+    }
     void sende(patch, sitzung.basis);
   };
 
@@ -284,7 +327,13 @@ function Innen<W extends object, P = Partial<W>>({
 
   const knoepfe = (
     <>
-      <SpeicherKnopf loading={laeuft} />
+      <SpeicherKnopf
+        loading={laeuft}
+        text={ungew.bereit ? 'Trotzdem speichern' : undefined}
+        beschriebenVon={
+          ungew.bereit && ungew.erstesFeld !== null ? ungew.hinweisId(ungew.erstesFeld) : undefined
+        }
+      />
       <Button
         htmlType="button"
         disabled={laeuft}
@@ -364,7 +413,11 @@ function Innen<W extends object, P = Partial<W>>({
       >
         {/* Ausgangsstand ist der Stand beim Öffnen (LLH-1829): Punkt und „N Änderungen“. */}
         <AenderungsstandProvider ausgangswerte={sitzung?.werte}>
-          <EnterOhneAenderung onSchliessen={schliesseOhneAenderung}>{inhalt}</EnterOhneAenderung>
+          <EnterOhneAenderung onSchliessen={schliesseOhneAenderung}>
+            <UngewoehnlichFelderProvider gruende={ungew.gruende} hinweisId={ungew.hinweisId}>
+              {inhalt}
+            </UngewoehnlichFelderProvider>
+          </EnterOhneAenderung>
         </AenderungsstandProvider>
       </Form>
     </div>

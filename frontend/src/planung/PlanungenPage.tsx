@@ -7,7 +7,7 @@ import { listPlanungen } from '../api/planungen';
 import { globalKeys } from '../api/queryKeys';
 import type { PlanungListeneintrag } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { datum, tagUndUhrzeit } from '../anzeige/zeitDarstellung';
+import { datum, zeitraumVonBis } from '../anzeige/zeitDarstellung';
 import { alsZeitpunkt } from '../anzeige/zeitEingabe';
 import AdminPage from '../components/AdminPage';
 import { monoStil } from '../components/instrument';
@@ -110,11 +110,11 @@ export default function PlanungenPage() {
       title: 'Zeitraum',
       key: 'zeitraum',
       sorter: nachZahl((p: PlanungListeneintrag) => alsZeitpunkt(p.von)?.valueOf() ?? null),
-      suchText: (p) =>
-        `${tagUndUhrzeit(p.von, konventionen)} ${tagUndUhrzeit(p.bis, konventionen)}`,
+      // Suche wie Anzeige; der Strich trennt die Enden, wer nur eines sucht, findet es als Teil.
+      suchText: (p) => zeitraumVonBis(p.von, p.bis, konventionen),
       render: (_, p) => (
         <span style={{ ...monoStil('monoKlein'), whiteSpace: 'nowrap' }}>
-          {tagUndUhrzeit(p.von, konventionen)}–{tagUndUhrzeit(p.bis, konventionen)}
+          {zeitraumVonBis(p.von, p.bis, konventionen)}
         </span>
       ),
     },

@@ -13,7 +13,7 @@ import { Select } from '../components/Select';
 import { mitVorgabe } from '../components/vorgabeText';
 import { EINSATZART_LABELS, EINSATZART_OPTIONEN } from '../einsatz/einsatzart';
 import { planungPfad } from '../routing/deeplinks';
-import { zeitraumRegel } from './planungRegeln';
+import { zeitraumRegel, zeitraumUngewoehnlich } from './planungRegeln';
 import { applyPlanung } from './planungCache';
 import { Feld } from '../components/instrument';
 import { pflicht } from '../components/pflichtRegel';
@@ -69,6 +69,8 @@ export default function PlanungAnlegenDialog({
       titel="Planung anlegen"
       form={form}
       erfassenText="Anlegen"
+      // Über 14 Tagen fragt der Dialog einmal nach (LLH-2425); gesperrt ist erst über 366.
+      ungewoehnlich={{ felder: { zeitraum: zeitraumUngewoehnlich }, verb: 'anlegen' }}
       laeuft={mutation.isPending}
       speicherung={mutation}
       speicherFehlerTitel="Planung nicht angelegt"

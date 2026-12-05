@@ -74,6 +74,22 @@ describe('PlanungenPage (LLH-1586)', () => {
     expect(within(zeile('Frühjahrsmarkt')).getAllByText('—').length).toBeGreaterThanOrEqual(4);
   });
 
+  it('Zeitraum: im selben Monat Tag und Uhrzeit, über die Monatsgrenze mit Monat und Jahr (LLH-2425)', async () => {
+    setup([
+      ...LISTE,
+      eintrag({
+        id: 7,
+        bezeichnung: 'Gartenschau',
+        von: '2027-06-01 06:00:00',
+        bis: '2027-07-01 06:00:00',
+      }),
+    ]);
+    await screen.findByText('Gartenschau');
+    // Ohne Monat stünde die Gartenschau als „010800–010800“ da.
+    expect(within(zeile('Gartenschau')).getByText(/^01\d{4}jun27–01\d{4}jul27$/)).toBeVisible();
+    expect(within(zeile('Stadtfest')).getByText(/^12\d{4}–12\d{4}$/)).toBeVisible();
+  });
+
   it('nennt 14 Tage vor dem Löschen den Tag, sonst nicht', async () => {
     setup();
     await screen.findByText('Stadtfest');
@@ -120,7 +136,54 @@ describe('PlanungenPage (LLH-1586)', () => {
     expect(await screen.findByText('Planung geöffnet')).toBeInTheDocument();
   });
 
-  it('ein Zeitraum über 14 Tage wird abgewiesen, bevor er hinausgeht', async () => {
+  it('ein Zeitraum über 14 Tage fragt einmal nach und legt beim zweiten Druck an (LLH-2425)', async () => {
+    let body: unknown;
+    const post = vi.fn();
+    server.use(
+      http.post('/api/plans', async ({ request }) => {
+        post();
+        body = await request.json();
+        return HttpResponse.json(
+          {
+            kopf: { id: 7 },
+            posten: [],
+            bloecke: [],
+            helfer: [],
+            kennzahlen: { soll: 0, ist: 0, offen: 0, konflikte: 0 },
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    setup([]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Planung anlegen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Planung anlegen' });
+    await userEvent.type(within(dialog).getByLabelText('Bezeichnung'), 'Zeltlager');
+    await userEvent.type(within(dialog).getByPlaceholderText('Beginn'), '01.06.27 08:00');
+    await userEvent.type(within(dialog).getByPlaceholderText('Ende'), '20.06.27 08:00');
+    // Die Zeiteingabe meldet ihren Wert beim Verlassen des Felds; dann steht der Grund da.
+    await userEvent.tab();
+    const hinweis = await waitFor(() => {
+      const h = dialog.querySelector('[data-ungewoehnlich]');
+      expect(h).toHaveTextContent('umfasst 19 Tage, üblich sind höchstens 14');
+      return h as HTMLElement;
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
+    expect(post).not.toHaveBeenCalled();
+    expect(trotzdem.getAttribute('aria-describedby')).toContain(hinweis.id);
+    await userEvent.click(trotzdem);
+    await waitFor(() =>
+      expect(body).toEqual({
+        bezeichnung: 'Zeltlager',
+        von: '2027-06-01 06:00:00',
+        bis: '2027-06-20 06:00:00',
+      }),
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('ein Zeitraum über 366 Tage wird abgewiesen, bevor er hinausgeht (LLH-2425)', async () => {
     const post = vi.fn();
     server.use(
       http.post('/api/plans', () => {
@@ -133,9 +196,11 @@ describe('PlanungenPage (LLH-1586)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Planung anlegen' });
     await userEvent.type(within(dialog).getByLabelText('Bezeichnung'), 'Zu lang');
     await userEvent.type(within(dialog).getByPlaceholderText('Beginn'), '01.06.27 08:00');
-    await userEvent.type(within(dialog).getByPlaceholderText('Ende'), '20.06.27 08:00');
+    await userEvent.type(within(dialog).getByPlaceholderText('Ende'), '05.06.28 08:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
-    expect(await within(dialog).findByText('Höchstens 14 Tage')).toBeInTheDocument();
+    expect((await within(dialog).findAllByText('Höchstens 366 Tage')).length).toBeGreaterThan(0);
+    expect(dialog.querySelector('[data-ungewoehnlich]')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Trotzdem anlegen' })).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 });

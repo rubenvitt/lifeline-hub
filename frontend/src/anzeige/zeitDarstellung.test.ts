@@ -16,6 +16,7 @@ import {
   wirksameZeitdarstellung,
   zeitKurz,
   zeitpunkt,
+  zeitraumVonBis,
 } from './zeitDarstellung';
 import type { AnzeigeKonventionen } from './format';
 
@@ -144,6 +145,38 @@ describe('Zeitdarstellung — drei Rollen (LLH-1053, Spec `zeitdarstellung`)', (
     expect(tagUndUhrzeit(WERT, datumUhrzeit)).toBe('10.10. 14:30');
     expect(tagUndUhrzeit('Unsinn', taktisch)).toBe('');
     expect(zeitpunkt('Unsinn', taktisch)).toBe('');
+  });
+
+  describe('Zeitraum mit Beginn und Ende (LLH-2425)', () => {
+    it('im selben Monat reichen Tag und Uhrzeit', () => {
+      // 01.06.2027 08:00 bis 14.06.2027 08:00 Berlin.
+      const [von, bis] = ['2027-06-01 06:00:00', '2027-06-14 06:00:00'];
+      expect(zeitraumVonBis(von, bis, taktisch)).toBe('010800–140800');
+      expect(zeitraumVonBis(von, bis, datumUhrzeit)).toBe('01.06. 08:00–14.06. 08:00');
+    });
+
+    it('über eine Monatsgrenze nennen beide Enden Monat und Jahr', () => {
+      // 01.06.2027 08:00 bis 01.07.2027 08:00 Berlin: ohne Monat stünde „010800–010800“.
+      const [von, bis] = ['2027-06-01 06:00:00', '2027-07-01 06:00:00'];
+      expect(zeitraumVonBis(von, bis, taktisch)).toBe('010800jun27–010800jul27');
+      expect(zeitraumVonBis(von, bis, datumUhrzeit)).toBe('01.06.27 08:00–01.07.27 08:00');
+    });
+
+    it('derselbe Monat in einem anderen Jahr zählt als Monatsgrenze', () => {
+      const [von, bis] = ['2027-03-01 07:00:00', '2028-03-01 07:00:00'];
+      expect(zeitraumVonBis(von, bis, taktisch)).toBe('010800mrz27–010800mrz28');
+    });
+
+    it('der Monat gilt in der Anzeigezone, nicht in UTC', () => {
+      // 30.06.2027 23:30 UTC ist in Berlin schon der 01.07. 01:30: selber Monat wie das Ende.
+      expect(zeitraumVonBis('2027-06-30 23:30:00', '2027-07-02 06:00:00', taktisch)).toBe(
+        '010130–020800',
+      );
+    });
+
+    it('ein unlesbares Ende bleibt leer, der Rest steht', () => {
+      expect(zeitraumVonBis('2027-06-01 06:00:00', 'Unsinn', taktisch)).toBe('010800–');
+    });
   });
 
   it('Kalendertag ohne Zone: der gespeicherte Tag bleibt der Tag', () => {

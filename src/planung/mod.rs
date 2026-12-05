@@ -52,8 +52,13 @@ pub const POSTEN_MAX: i64 = 100;
 /// Planungen je Organisation (422 darüber).
 pub const PLANUNGEN_MAX: i64 = 200;
 
-/// Höchstens so viele Tage zwischen Beginn und Ende einer Planung.
-pub const ZEITRAUM_MAX_TAGE: i64 = 14;
+/// Höchstens so viele Tage zwischen Beginn und Ende einer Planung. Eine Sperre mit Grund
+/// (`frontend/AGENTS.md`, Bedien-Leitlinie „Drei Sorten Grenze“): die Tageswahl nennt jeden Tag
+/// und das Raster zeichnet den ganzen Zeitraum, beides wächst mit der Dauer. Die Menge der Daten
+/// begrenzen die Zähler oben (Blöcke, Posten, Helfer, Planungen), nicht diese Zahl. Bis LLH-2425
+/// lag sie bei 14; das war eine Plausibilitätsgrenze und ist seither eine Rückfrage der
+/// Oberfläche (`PLANUNG_ZEITRAUM_UEBLICH_TAGE`), der Server nimmt längere Zeiträume an.
+pub const ZEITRAUM_MAX_TAGE: i64 = 366;
 
 /// Eine Planung wird so viele Tage nach dem Ende ihres Zeitraums gelöscht, übernommen oder nicht
 /// (Spec `vorplanung`, „Aufbewahrung der Planung“).

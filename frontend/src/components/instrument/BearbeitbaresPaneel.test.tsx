@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button, Input, InputNumber } from 'antd';
 import { useRef, useState } from 'react';
@@ -537,5 +537,163 @@ describe('bearbeitetePatch', () => {
       ]),
     ).toEqual({ b: 'y' });
     expect(bearbeitetePatch({ a: 1 }, { a: 1 }, ['a'])).toEqual({});
+  });
+});
+
+describe('BearbeitbaresPaneel · Ungewöhnliches (LLH-2425)', () => {
+  const felderMitPruefung = (w: Funk): BearbeitbaresFeld<Funk>[] =>
+    funkFelder(w).map((f) =>
+      f.name === 'kanal'
+        ? {
+            ...f,
+            ungewoehnlich: (wert) =>
+              typeof wert === 'number' && wert > 100 ? `Kanal ${wert} ist ungewöhnlich hoch` : null,
+          }
+        : f,
+    );
+  const hinweis = () => document.querySelector('[data-ungewoehnlich]');
+
+  it('der erste Druck fragt am Feld nach, der zweite sendet', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    expect(hinweis()).toBeNull();
+    await user.clear(kanal);
+    await user.type(kanal, '500');
+    await waitFor(() => expect(hinweis()).toHaveTextContent('Kanal 500 ist ungewöhnlich hoch'));
+    expect(kanal.closest('[data-lfh="datenfeld"]')).toContainElement(hinweis() as HTMLElement);
+
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    const trotzdem = await screen.findByRole('button', { name: 'Trotzdem speichern' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await waitFor(() => expect(kanal).toHaveFocus());
+    expect(trotzdem.getAttribute('aria-describedby')).toContain((hinweis() as HTMLElement).id);
+
+    await user.click(trotzdem);
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+    expect(onSpeichern).toHaveBeenCalledWith({ kanal: 500 }, '2026-10-22T10:00:00');
+  });
+
+  it('ein schon gespeicherter ungewöhnlicher Wert fragt nicht, wenn nur ein anderes Feld sich ändert', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    const werte: Funk = { rufname: 'Florian 1', kanal: 500 };
+    rendern(
+      <FunkPaneel werte={werte} felder={felderMitPruefung(werte)} onSpeichern={onSpeichern} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    await user.type(await screen.findByRole('textbox', { name: /^Rufname/ }), 'x');
+    expect(hinweis()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+    expect(onSpeichern).toHaveBeenCalledWith({ rufname: 'Florian 1x' }, '2026-10-22T10:00:00');
+  });
+
+  it('ein gespeicherter ungewöhnlicher Wert, auf einen anderen ungewöhnlichen geändert, fragt', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    const werte: Funk = { rufname: 'Florian 1', kanal: 500 };
+    rendern(
+      <FunkPaneel werte={werte} felder={felderMitPruefung(werte)} onSpeichern={onSpeichern} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    await user.clear(kanal);
+    await user.type(kanal, '600');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('button', { name: 'Trotzdem speichern' })).toBeInTheDocument();
+    expect(onSpeichern).not.toHaveBeenCalled();
+  });
+
+  it('Wert und Druck im selben Zug: der Fokus geht trotzdem aufs Feld', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    // Erst ein anderes Feld ändern: ohne Änderung ist „Speichern“ gesperrt.
+    await user.type(screen.getByRole('textbox', { name: /^Rufname/ }), 'x');
+    const speichern = screen.getByRole('button', { name: 'Speichern' });
+    await waitFor(() => expect(speichern).toBeEnabled());
+    // Wie eine Eingabe, die ihren Wert erst im Zug des Drucks meldet: der Render dazwischen fehlt.
+    act(() => {
+      speichern.focus();
+      fireEvent.change(kanal, { target: { value: '500' } });
+      fireEvent.click(speichern);
+    });
+    await screen.findByRole('button', { name: 'Trotzdem speichern' });
+    expect(onSpeichern).not.toHaveBeenCalled();
+    await waitFor(() => expect(kanal).toHaveFocus());
+  });
+
+  it('„Meine Änderung übernehmen“ nach dem Sperrkonflikt fragt nicht erneut', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi
+      .fn<(patch: Partial<Funk>, basis: string | undefined) => Promise<unknown>>()
+      .mockRejectedValueOnce(new ApiError(409, 'geändert'))
+      .mockResolvedValueOnce(undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+    const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+    await user.clear(kanal);
+    await user.type(kanal, '500');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await user.click(await screen.findByRole('button', { name: 'Trotzdem speichern' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Zwischenzeitlich geändert' });
+    await user.click(within(dialog).getByRole('button', { name: 'Meine Änderung übernehmen' }));
+    await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(2));
+    expect(onSpeichern).toHaveBeenLastCalledWith({ kanal: 500 }, undefined);
+  });
+
+  it('von außen geschlossen: die Bestätigung geht mit, derselbe Wert fragt beim nächsten Öffnen wieder', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    function Gesteuert() {
+      const [offen, setOffen] = useState(false);
+      return (
+        <>
+          <Button onClick={() => setOffen(true)}>Ändern</Button>
+          {/* Schließt am Paneel vorbei, wie eine Seite, die die Bearbeitung selbst beendet. */}
+          <Button onClick={() => setOffen(false)}>Von außen schließen</Button>
+          <FunkPaneel
+            modus="ansicht"
+            offen={offen}
+            onOffenAenderung={setOffen}
+            felder={felderMitPruefung(FUNK)}
+            onSpeichern={onSpeichern}
+          />
+        </>
+      );
+    }
+    rendern(<Gesteuert />);
+    for (let lauf = 0; lauf < 2; lauf += 1) {
+      await user.click(screen.getByRole('button', { name: 'Ändern' }));
+      const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+      await user.clear(kanal);
+      await user.type(kanal, '500');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      await screen.findByRole('button', { name: 'Trotzdem speichern' });
+      expect(onSpeichern).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Von außen schließen' }));
+      await waitFor(() => expect(screen.queryByRole('spinbutton')).toBeNull());
+    }
+  });
+
+  it('Abbrechen verwirft die Bestätigung: derselbe Wert fragt beim nächsten Öffnen wieder', async () => {
+    const user = userEvent.setup();
+    const onSpeichern = vi.fn(async () => undefined);
+    rendern(<FunkPaneel felder={felderMitPruefung(FUNK)} onSpeichern={onSpeichern} />);
+    for (let lauf = 0; lauf < 2; lauf += 1) {
+      await user.click(screen.getByRole('button', { name: 'Funk bearbeiten' }));
+      const kanal = await screen.findByRole('spinbutton', { name: /^Kanal/ });
+      await user.clear(kanal);
+      await user.type(kanal, '500');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      await screen.findByRole('button', { name: 'Trotzdem speichern' });
+      expect(onSpeichern).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    }
   });
 });

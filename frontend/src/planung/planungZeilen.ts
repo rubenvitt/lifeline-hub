@@ -1,3 +1,4 @@
+import { PLANUNG_ZEITRAUM_MAX_TAGE } from '../api/eingabegrenzen';
 import { dauer } from '../anzeige/dauer';
 import dayjs from 'dayjs';
 import type {
@@ -179,8 +180,12 @@ export interface PlanungTag {
   bis: number;
 }
 
-/** Höchstens so viele Tage (der Server lässt 14 zu; eine Grenze gegen Endlosschleifen). */
-const TAGE_MAX = 31;
+/**
+ * Höchstens so viele Tage: die Sperre des Servers (`PLANUNG_ZEITRAUM_MAX_TAGE`) und einer mehr,
+ * weil ein Zeitraum, der nicht um Mitternacht beginnt, einen Kalendertag mehr berührt. Eine Grenze
+ * gegen Endlosschleifen, keine fachliche.
+ */
+const TAGE_MAX = PLANUNG_ZEITRAUM_MAX_TAGE + 1;
 
 /** Die Kalendertage von `von` bis `bis` (das Ende ausschließlich) in der Zone. */
 export function planungTage(
