@@ -3117,6 +3117,22 @@
             "format": "int64",
             "description": "Laufende Nummer je Einsatz (LFH-133). Nullable, weil per ADD COLUMN eingeführt;\nalle ab LFH-133 angelegten Aufträge tragen einen Wert."
           },
+          "meldung_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Meldung, aus der der Auftrag erteilt oder mit der er nachträglich verknüpft wurde\n(LLH-2411), abgeleitet aus `meldung.auftrag_id`. Fehlt ohne Meldung (Norm LFH-265)."
+          },
+          "meldung_lfd_nr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Laufende Nummer dieser Meldung, für „Meldung #n“."
+          },
           "mittel": {
             "type": [
               "string",
@@ -3423,6 +3439,20 @@
             "description": "Offen oder in Bearbeitung."
           }
         }
+      },
+      "AuftragVerknuepfung": {
+        "type": "object",
+        "description": "Body von `PUT …/reports/{mid}/task` (LLH-2411): der bestehende Auftrag, mit dem die Meldung\nverknüpft wird. Neuer Typ, also englisches Wire-Feld (ADR-0097).",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
       },
       "AuftragsZaehler": {
         "type": "object",
@@ -16797,6 +16827,7 @@
           "ereigniszeit",
           "eingang_at",
           "is_auftrag_aufgehoben",
+          "is_auftrag_verknuepft",
           "erfasst_von_id",
           "erstellt_at",
           "ist_offen",
@@ -16956,6 +16987,10 @@
           "is_auftrag_aufgehoben": {
             "type": "boolean",
             "description": "Abgeleitet: der verknüpfte Auftrag ist aufgehoben (LLH-1177). Dann lässt sich aus der\nMeldung erneut ein Auftrag erteilen; `auftrag_id` zeigt bis dahin auf den alten."
+          },
+          "is_auftrag_verknuepft": {
+            "type": "boolean",
+            "description": "Der Auftrag wurde nachträglich verknüpft, nicht aus der Meldung erteilt (LLH-2411). Nur\ndann lässt sich die Verknüpfung an der Meldung wieder lösen."
           },
           "ist_bestaetigt": {
             "type": "boolean",
