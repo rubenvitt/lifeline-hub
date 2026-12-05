@@ -39,6 +39,7 @@ export const ZIEL_PARAMETER = [
   'nachforderung',
   'person',
   'uhs',
+  'kopplung',
   // Feldmarke (LLH-2432): das Ziel ist ein Feld im Datensatz, `routing/useFeldmarke.ts`.
   'feld',
 ] as const;

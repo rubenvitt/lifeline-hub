@@ -98,6 +98,7 @@ const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = 
     grund: 'Spaltenbreiten der Benutzertabelle neben ihrer Fließspalte',
   },
   'pages/DokumentePage.tsx': { anzahl: 5, grund: 'Spaltenbreiten der Dokumententabelle' },
+  'wetter/VorhersageTabelle.tsx': { anzahl: 4, grund: 'Spaltenbreiten der Vorhersagetabelle' },
   'pages/EinheitenPage.tsx': { anzahl: 5, grund: 'Spaltenbreiten der Einheitentabelle' },
   'pages/EinsaetzePage.tsx': { anzahl: 1, grund: 'Statuspunkt der Einsatzkachel' },
   'pages/FahrzeugePage.tsx': { anzahl: 9, grund: 'Spaltenbreiten der Fahrzeugtabelle' },

@@ -954,6 +954,8 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('meldungenPfad, lagemeldungenPfad und auftraegePfad mit ?neu=1 (Schnellaktionen)', () => {
     expect(meldungenPfad(E, { neu: true })).toBe('/einsaetze/5/meldungen?neu=1');
     expect(lagemeldungenPfad(E, { neu: true })).toBe('/einsaetze/5/lagemeldungen?neu=1');
+    // Zeilenmarke: Sprung aus „In die Lage übernommen“ (LLH-2429).
+    expect(lagemeldungenPfad(E, { meldung: 7 })).toBe('/einsaetze/5/lagemeldungen?meldung=7');
     expect(auftraegePfad(E, { neu: true })).toBe('/einsaetze/5/auftraege?neu=1');
     expect(meldungenPfad(E, { neu: false })).toBe('/einsaetze/5/meldungen');
   });
@@ -1296,6 +1298,12 @@ describe('Druckpfade der Modul-Listen (LFH-727)', () => {
 });
 
 describe('einsatzEinstellungenPfad (LFH-345 · C10, H15/M15)', () => {
+  it('`kopplung` ist der Auftrag „Verlängern“ an der Geräteliste (LLH-2429)', () => {
+    expect(einsatzEinstellungenPfad(E, 'geraete', { kopplung: 6 })).toBe(
+      '/einsaetze/5/einstellungen/geraete?kopplung=6',
+    );
+  });
+
   it('zeigt ohne Sektion auf den Einstieg — der bare Modulpfad leitet dorthin um', () => {
     expect(einsatzEinstellungenPfad(E)).toBe('/einsaetze/5/einstellungen/allgemein');
   });

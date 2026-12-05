@@ -67,7 +67,8 @@ const SELECT_MASSNAHME: &str = "\
 pub struct NeueMassnahme<'a> {
     pub art: MassnahmeArt,
     /// Durchführung, bereits über `support::durchfuehrungszeitpunkt` geprüft (darf vor der
-    /// Registrierung liegen; der Kommentar in `0220` nennt noch `erfassungszeitpunkt`).
+    /// Registrierung und vor dem Einsatzbeginn liegen, LLH-2423; der Kommentar in `0220` nennt
+    /// noch `erfassungszeitpunkt`).
     pub zeitpunkt_at: &'a str,
     pub client_id: Option<&'a str>,
     /// Bereits über [`crate::geraet::bestaetigung::aufloesen`] geprüft.

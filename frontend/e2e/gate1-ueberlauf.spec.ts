@@ -580,7 +580,25 @@ async function wetterStub(page: Page, einsatzId: string) {
             },
           ],
         },
-        vorhersage: { zustand: 'ausfall' },
+        // LLH-2421: die Tabelle mit drei langen Marken je Block, der breiteste Fall der Seite.
+        vorhersage: {
+          zustand: 'ok',
+          abgerufen_at: new Date().toISOString(),
+          daten: {
+            station: 'Rotenburg (Wümme)',
+            stunden: Array.from({ length: 28 }, (_, i) => ({
+              zeitpunkt: new Date(
+                Math.floor(Date.now() / 3_600_000) * 3_600_000 + i * 3_600_000,
+              ).toISOString(),
+              temperatur_c: -12.4,
+              niederschlag_mm: 42.6,
+              niederschlag_wahrscheinlichkeit: 100,
+              wind_kmh: 96,
+              boeen_kmh: 118,
+              windrichtung_grad: 292,
+            })),
+          },
+        },
       },
     }),
   );
@@ -942,9 +960,12 @@ function gate1RoutenBetroffene(einsatzId: string): Gate1Route[] {
       anker: (p: Page) => p.getByText('Donnerhall-vom-Wiesengrund'),
     },
     {
-      // Datenanker ist die gestubte Warnung, nicht der Seitenkopf.
+      // Datenanker ist die gestubte Vorhersage, nicht der Seitenkopf.
       pfad: `/einsaetze/${einsatzId}/wetter-pegel`,
-      anker: (p: Page) => p.getByText('Orkanartige Böen'),
+      // Die letzte Marke der Tabelle (bei 390 px in der Folgezeile): steht sie, ist die Tabelle
+      // gemalt.
+      anker: (p: Page) =>
+        p.locator('[data-lfh="wetter-vorhersage"]').getByText('Orkanartige Böen').last(),
     },
     {
       // Datenanker ist die Karte der gesäten Schicht, nicht der Seitenkopf.

@@ -678,7 +678,7 @@ async fn uebernahme_in_die_lage_erreicht_s2_und_einsatzleitung() {
     assert_eq!(gelesen[0]["detail"], format!("Meldung #{}", m["lfd_nr"]));
     assert_eq!(
         gelesen[0]["pfad"],
-        format!("/einsaetze/{}/lagemeldungen", w.einsatz)
+        format!("/einsaetze/{}/lagemeldungen?meldung={id}", w.einsatz)
     );
 
     // Zweite Übergabe mit neuem Text: kein weiterer Hinweis.

@@ -1,19 +1,27 @@
 /**
- * Paneele „Aktuelle Bedingungen" (LFH-864), „Warnungen (DWD)" und „Vorhersage 24 h" der
- * Modulseite „Wetter & Pegel".
+ * Paneele „Amtliche Warnungen“, „Vorhersage 24 h“ und „Aktuelle Bedingungen“ (LFH-864) der
+ * Modulseite „Wetter & Pegel“, dazu die Quellenzeile der Seite. Regeln: `frontend/AGENTS.md`,
+ * „Wetter & Pegel (LLH-2421)“.
  *
  * Jeder Teil trägt seinen Stand: `kein_ort` nennt nur „ohne Einsatzort“, erklärt wird einmal auf
  * der Seite ({@link WetterOhneOrtHinweis}, LLH-1752); `ausfall` (oder ein Stand über
- * der Obergrenze) zeigt „Stand unbekannt" und KEINE Liste; ein veralteter Stand bleibt sichtbar
+ * der Obergrenze) zeigt „Stand unbekannt“ und KEINEN Inhalt; ein veralteter Stand bleibt sichtbar
  * mit Wort und Abrufzeit, bei den aktuellen Bedingungen mit der Messzeit. Die Einordnung steht
  * in `wetterStand.ts`.
- * Warnungen und Vorhersage sind Listen zum Lesen; Beschreibung und Handlungsempfehlung einer
- * Warnung stehen inline hinter einem Umschalter, nicht in einem Drawer.
  *
- * „Aktuelle Bedingungen" zeigt die jüngste MESSUNG naher DWD-Stationen, keinen Modellwert;
- * ihr Stand ist die Messzeit (`wetterStand.ts`). „Zahl führt": vier Kennzahlen ohne Ton — das
+ * Eine Warnung zeigt in der Zeile Stufe, Ereignis und Zeitraum. Der amtliche Wortlaut
+ * (Überschrift des DWD, Beschreibung, Handlungsempfehlung) steht inline hinter einem Umschalter,
+ * nicht in einem Drawer; die Überschrift bleibt geschrieben, wie der DWD sie schreibt.
+ *
+ * Die Vorhersage ist eine Tabelle aus Blöcken zu drei Stunden (`VorhersageTabelle.tsx`).
+ *
+ * „Aktuelle Bedingungen“ zeigt die jüngste MESSUNG naher DWD-Stationen, keinen Modellwert;
+ * ihr Stand ist die Messzeit (`wetterStand.ts`). „Zahl führt“: vier Kennzahlen ohne Ton — das
  * Paneel bewertet nichts (keine Einsatzgrenzen, kein Alarm, LFH-864 design.md). Ergänzt die
  * Quelle einen Wert aus einer anderen Station, steht diese als Text beim Wert, vorlesbar.
+ *
+ * Kein Paneel trägt einen Fuß mit Quellenangabe: die Quellen nennt EINE Zeile am Seitenende
+ * ({@link Quellenzeile}), ohne die Namen der Datenprodukte.
  */
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
@@ -31,17 +39,17 @@ import {
   Status,
   Textstufe,
   tonVonRolle,
-  monoStil,
   schriftStil,
   useRollen,
   type PaneelDatenzustand,
 } from '../components/instrument';
-import { zeitKurz } from '../anzeige/zeitDarstellung';
+import { useViewport } from '../components/useViewport';
 import { dwdWarnstufe } from '../theme/statusFarben';
+import VorhersageTabelle from './VorhersageTabelle';
+import { vorhersageBloecke, vorhersageSumme } from './vorhersageBloecke';
 import {
   STAND_UNBEKANNT,
   VERALTET,
-  dreiStundenTakt,
   himmelsrichtung,
   messStand,
   teileWarnungen,
@@ -52,7 +60,6 @@ import { wetterSymbolIcon } from './wetterSymbol';
 import {
   druckText,
   ergaenztVon,
-  niederschlagText,
   prozentText,
   sichtText,
   stationText,
@@ -60,11 +67,11 @@ import {
   titelSchreibung,
   warnZeitraum,
   wetterSymbolWort,
-  windText,
   zahlText,
 } from './wetterText';
 
-const QUELLENVERMERK = 'Datenbasis: Deutscher Wetterdienst · über Bright Sky';
+const QUELLE_WETTER = 'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky';
+const QUELLE_PEGEL = 'Wasserstände: PEGELONLINE';
 /** Zustand im Paneel; erklärt wird einmal auf der Seite ({@link WetterOhneOrtHinweis}, LLH-1752). */
 const KEIN_ORT_TEXT = 'ohne Einsatzort';
 const KEIN_ORT_SEITE =
@@ -166,7 +173,11 @@ function WarnungEintrag({
   const [offen, setOffen] = useState(false);
   const textId = useId();
   const d = dwdWarnstufe[w.stufe];
-  const hatText = !!(w.beschreibung?.trim() || w.handlungsempfehlung?.trim());
+  // Die Überschrift des DWD („Amtliche WARNUNG vor STURMBÖEN“) wiederholt Stufe und Ereignis der
+  // Zeile in Versalien: sie steht im Wortlaut, nicht in der Zeile. Auch allein bekommt sie den
+  // Umschalter, damit nichts Amtliches verschwindet.
+  const ueberschrift = w.ueberschrift?.trim();
+  const hatText = !!(ueberschrift || w.beschreibung?.trim() || w.handlungsempfehlung?.trim());
   return (
     <li
       data-lfh="wetter-warnung"
@@ -193,9 +204,6 @@ function WarnungEintrag({
       >
         {warnZeitraum(w.beginn, w.ende, jetzt, konv)}
       </span>
-      <Textstufe stufe="textKlein" ton="text2">
-        {w.ueberschrift}
-      </Textstufe>
       {hatText && (
         <span>
           <Button
@@ -213,6 +221,11 @@ function WarnungEintrag({
       )}
       {hatText && offen && (
         <Stapel id={textId} abstand="xs">
+          {ueberschrift && (
+            <Textstufe als="p" stufe="textKlein" ton="text2">
+              {ueberschrift}
+            </Textstufe>
+          )}
           {w.beschreibung?.trim() && (
             <Textstufe als="p" stufe="textKlein">
               {w.beschreibung}
@@ -328,15 +341,7 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
   const anzahl = giltJetzt.length + angekuendigt.length;
   const mitInhalt = stand && (stand.art === 'aktuell' || stand.art === 'veraltet');
   return (
-    <Paneel
-      titel="Warnungen (DWD)"
-      meta={stand ? standMeta(stand, ort) : undefined}
-      fuss={
-        <Textstufe stufe="textKlein" ton="gedaempft">
-          {QUELLENVERMERK}
-        </Textstufe>
-      }
-    >
+    <Paneel titel="Amtliche Warnungen" meta={stand ? standMeta(stand, ort) : undefined}>
       <PaneelZustand
         zustand={zustand}
         titel="Warnungen"
@@ -368,22 +373,18 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
 }
 
 export function VorhersagePaneel({ zustand, wetter, jetzt, konv, onNeuladen }: TeilProps) {
-  const { token, rollen } = useRollen();
+  const { token } = useRollen();
+  const { istSchmal } = useViewport();
   const teil = wetter?.vorhersage;
   const stand = teil ? teilStand(teil, 'vorhersage', jetzt, konv) : null;
   const daten = teil?.zustand === 'ok' ? teil.daten : null;
-  const stunden = daten ? dreiStundenTakt(daten.stunden, jetzt) : [];
+  const bloecke = daten ? vorhersageBloecke(daten.stunden, jetzt) : [];
   const mitInhalt = stand && (stand.art === 'aktuell' || stand.art === 'veraltet');
   const station = daten ? stationText(daten.station, daten.entfernung_m) : null;
   return (
     <Paneel
       titel="Vorhersage 24 h"
-      meta={stand ? standMeta(stand) : undefined}
-      fuss={
-        <Textstufe stufe="textKlein" ton="gedaempft">
-          {[station, 'MOSMIX', QUELLENVERMERK].filter(Boolean).join(' · ')}
-        </Textstufe>
-      }
+      meta={stand ? standMeta(stand, mitInhalt ? station : null) : undefined}
     >
       <PaneelZustand
         zustand={zustand}
@@ -396,57 +397,20 @@ export function VorhersagePaneel({ zustand, wetter, jetzt, konv, onNeuladen }: T
         {/* Den Weg zu den Einsatzdaten trägt das Warnpaneel, nicht zwei gleichnamige Knöpfe. */}
         {stand && <StandHinweis stand={stand} />}
         {mitInhalt &&
-          (stunden.length === 0 ? (
+          (bloecke.length === 0 ? (
             <div style={{ paddingBlock: token.paddingSM, paddingInline: token.padding }}>
               <Textstufe stufe="textKlein">
                 Keine Vorhersagewerte für die nächsten 24 Stunden.
               </Textstufe>
             </div>
           ) : (
-            <>
-              <Augenbraue
-                als="div"
-                style={{ paddingInline: token.padding, paddingBlockStart: token.paddingSM }}
-              >
-                Zeit · Temperatur · Niederschlag, Wahrscheinlichkeit · Wind, Böen
-              </Augenbraue>
-              <ul
-                aria-label="Vorhersage je drei Stunden"
-                style={{ listStyle: 'none', margin: 0, padding: 0 }}
-              >
-                {stunden.map((s) => (
-                  <li
-                    key={s.zeitpunkt}
-                    data-lfh="wetter-stunde"
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      columnGap: token.marginSM,
-                      rowGap: 2,
-                      paddingBlock: token.paddingXS,
-                      paddingInline: token.padding,
-                      borderBlockEnd: `1px solid ${rollen.flaeche3}`,
-                      ...monoStil('monoKlein'),
-                      color: rollen.text2,
-                    }}
-                  >
-                    <time dateTime={s.zeitpunkt} style={{ color: rollen.text, minWidth: 40 }}>
-                      {zeitKurz(s.zeitpunkt, konv)}
-                    </time>
-                    <span style={{ minWidth: 64 }}>{temperaturText(s.temperatur_c)}</span>
-                    <span style={{ minWidth: 96 }}>
-                      {niederschlagText(s.niederschlag_mm, s.niederschlag_wahrscheinlichkeit)}
-                    </span>
-                    {/* „aus S 11 km/h · Böen 19 km/h“ trägt Wörter: Textschrift (ADR-0094). */}
-                    <span
-                      style={{ ...schriftStil('textKlein'), fontVariantNumeric: 'tabular-nums' }}
-                    >
-                      {windText(s.wind_kmh, s.boeen_kmh, s.windrichtung_grad)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <VorhersageTabelle
+              bloecke={bloecke}
+              summe={vorhersageSumme(bloecke)}
+              jetzt={jetzt}
+              konv={konv}
+              schmal={istSchmal}
+            />
           ))}
       </PaneelZustand>
     </Paneel>
@@ -468,6 +432,7 @@ function einheit(v: number | null | undefined, e: string): string | undefined {
 
 function Messwerte({ a }: { a: WetterAktuell }) {
   const { token } = useRollen();
+  const { istSchmal } = useViewport();
   const von = (g: Parameters<typeof ergaenztVon>[1]) => ergaenztVon(a.ergaenzt, g);
   const richtung = himmelsrichtung(a.windrichtung_grad);
   const SymbolIcon = wetterSymbolIcon(a.symbol);
@@ -484,8 +449,9 @@ function Messwerte({ a }: { a: WetterAktuell }) {
   );
   return (
     <div style={{ display: 'grid', gap: token.marginSM, padding: token.padding }}>
-      {/* Fest 2 × 2: im Raster nach Breite stünden vier Werte 3 + 1 mit leerer Zelle. */}
-      <Kennzahlenband beschriftung="Messwerte" spalten={2}>
+      {/* Vier in einer Reihe, unter md zwei mal zwei. Fest statt nach Breite: dort stünden vier
+          Werte bei mittlerer Breite 3 + 1 mit leerer Zelle. */}
+      <Kennzahlenband beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
         <Kennzahl
           titel="Temperatur"
           wert={zahlText(a.temperatur_c, 1)}
@@ -552,11 +518,6 @@ export function AktuellPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Teil
       <Paneel
         titel="Aktuelle Bedingungen"
         meta={stand ? standMeta(stand, mitInhalt ? station : null) : undefined}
-        fuss={
-          <Textstufe stufe="textKlein" ton="gedaempft">
-            {['Messung', 'SYNOP', QUELLENVERMERK].join(' · ')}
-          </Textstufe>
-        }
       >
         <PaneelZustand
           zustand={zustand}
@@ -577,6 +538,22 @@ export function AktuellPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Teil
           {mitInhalt && <Messwerte a={daten} />}
         </PaneelZustand>
       </Paneel>
+    </div>
+  );
+}
+
+/**
+ * Die Quellen der Seite in EINER Zeile am Seitenende (LLH-2421, W4), immer sichtbar, auch bei
+ * Ausfall und ohne Einsatzort. Sie nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“ sagen
+ * einer Einsatzkraft nichts). PEGELONLINE steht nur dabei, wenn die Seite ein Pegel-Paneel zeigt.
+ */
+export function Quellenzeile({ mitPegel }: { mitPegel: boolean }) {
+  const { token } = useRollen();
+  return (
+    <div data-lfh="wetter-quellen" style={{ paddingInline: token.padding }}>
+      <Textstufe stufe="textKlein" ton="gedaempft">
+        {[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}
+      </Textstufe>
     </div>
   );
 }

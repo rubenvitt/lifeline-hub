@@ -469,6 +469,53 @@ test('Transport festlegen, Maßnahme erfassen, Verletzung markieren und aufheben
   );
 });
 
+/**
+ * Maßnahme vor der Alarmzeit mit der Maus (LLH-2423): das Zeitfeld übernimmt erst beim Verlassen,
+ * also mit dem Mausdruck auf „Erfassen“. Käme der Hinweis erst dann in einer neuen Zeile, rutschte
+ * der Knopf unter dem Zeiger weg, und der Klick ginge verloren. jsdom rechnet kein Layout.
+ *
+ * Die Taste bleibt gedrückt, bis der Hinweis steht: so lange hält sie auch eine Hand. Ein `click()`
+ * lässt sofort los, schneller als der Hinweis kommt, und fände den Fehler nicht.
+ *
+ * Mutationsprobe: in `PatientenkopfPaneele.tsx` die Zeile des Hinweises nur mit Grund gerendert →
+ * der Knopf heißt nach dem Loslassen weiter „Erfassen“ (rot, gemessen).
+ */
+test('Maßnahme vor der Alarmzeit: der Klick aus dem Zeitfeld heraus zählt als erster Druck', async ({
+  page,
+}) => {
+  await anmelden(page, { startseite: false });
+  const e = await einsatzPerApi(page, `E2E Maßnahme vor Beginn ${Date.now()}`);
+  const person = await senden(page, `/api/incidents/${e}/persons`, {
+    name: 'Vorbeginn',
+    geschlecht: 'weiblich',
+    sichtung: 'sk2',
+  });
+  await page.setViewportSize(TABLET_QUER);
+  await page.goto(`/einsaetze/${e}/personen/${person.id}`);
+  const kopf = patientenkopf(page);
+  await kopf.getByRole('button', { name: 'Maßnahme erfassen' }).click();
+  const massnahme = page.getByRole('region', { name: 'Maßnahme erfassen' });
+  await massnahme.getByRole('radio', { name: 'Zugang' }).click();
+  // Der Einsatz beginnt mit dem Anlegen: 25 Minuten zurück liegt vor der Alarmzeit.
+  await massnahme.getByLabel('Durchgeführt (optional)').click();
+  await page.keyboard.type('-25');
+
+  // Ohne das Feld vorher zu verlassen: der Mausdruck übernimmt die Zeit und zeigt den Hinweis.
+  const flaeche = await massnahme
+    .getByRole('button', { name: 'Erfassen', exact: true })
+    .boundingBox();
+  await page.mouse.move(flaeche!.x + flaeche!.width / 2, flaeche!.y + flaeche!.height / 2);
+  await page.mouse.down();
+  await expect(massnahme.locator('[data-ungewoehnlich]')).toContainText('vor der Alarmzeit');
+  await page.mouse.up();
+  const trotzdem = massnahme.getByRole('button', { name: 'Trotzdem erfassen' });
+  await expect(trotzdem).toBeVisible();
+
+  await trotzdem.click();
+  await expect(massnahme).toHaveCount(0);
+  await expect(kopf.locator('[data-lfh="massnahmen"]')).toContainText('Zugang');
+});
+
 test('Nachsichten im Patientenkopf ohne Dialog', async ({ page }) => {
   await anmelden(page, { startseite: false });
   const e = await einsatzPerApi(page, `E2E Nachsichten ${Date.now()}`);
