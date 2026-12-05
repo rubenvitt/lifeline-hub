@@ -565,7 +565,9 @@ Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen drei Rechte
 dazukommt wie wenn eines wegfällt. Die
 Einsatzleitung hat Lage, Einsatzkopf oder Meldungseingang in einem bestimmten Umfang freigegeben
 und entscheidet über einen anderen neu.
-Auch ein verlängertes „Gültig bis“ braucht eine neue Freigabe.
+Auch ein verlängertes „Gültig bis“ braucht eine neue Freigabe. Das Ende durch Ablauf steht binnen
+30 Sekunden mit dem Zeitpunkt des Ablaufs im Einsatztagebuch des Einsatzes, ohne dass jemand die
+Anbindung ändert.
 Abläufe und Inhalt des Lagebilds: [Externe Lagemonitore](externe-lagemonitore.md).
 
 Trägt die Anbindung zusätzlich „Rechner nutzen“, rechnet sie mit derselben Freigabe auch mit den

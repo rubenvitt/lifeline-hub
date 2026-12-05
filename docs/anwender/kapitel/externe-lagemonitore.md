@@ -2,7 +2,7 @@
 titel: Externe Lagemonitore
 gruppen: [fuehrung, administration]
 reihenfolge: 780
-quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, src/public_api/lage.rs, src/public_api/freigabe.rs, src/routes/lagemonitor.rs, src/routes/leitung_freigabe.rs, src/einsatz/repo.rs, src/public_api/scope.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzAnbindungen.tsx, frontend/src/pages/einstellungen/Anbindungen.tsx, src/routes/einsatz_anbindungen.rs, src/routes/anbindungen.rs, src/public_api/lage.rs, src/public_api/freigabe.rs, src/routes/lagemonitor.rs, src/routes/leitung_freigabe.rs, src/einsatz/repo.rs, src/public_api/scope.rs, src/erinnerung/scheduler.rs]
 ---
 
 ## Überblick
@@ -154,6 +154,9 @@ die Instanz ihn führt oder die Person auch dort zur Führung gehört.
 
 Widerruft der System-Admin die Anbindung oder ändert er diese Rechte, steht das im
 Einsatztagebuch des gelesenen Einsatzes, wenn die Instanz ihn führt, und immer im
-[Zugangsprotokoll](zugangsprotokoll.md). Das Ende durch ein verstrichenes „Gültig bis“ trägt das
-Einsatztagebuch nach, sobald der System-Admin die Anbindung das nächste Mal ändert, wenn die
-Instanz den Einsatz führt und er noch läuft. An einem Spiegel entsteht dafür kein Eintrag.
+[Zugangsprotokoll](zugangsprotokoll.md). Verstreicht das „Gültig bis“ der Anbindung, endet die
+Freigabe binnen 30 Sekunden von selbst, und das Einsatztagebuch des laufenden Einsatzes nennt
+das Ende mit dem Zeitpunkt des Ablaufs, ohne dass jemand die Anbindung ändert. An einem Spiegel
+geht der Eintrag als Antrag an die führende Instanz, im Namen der Person, die freigegeben hat,
+wenn sie dort zur Führung gehört und der Abgleich noch läuft; sonst endet die Freigabe ohne
+Eintrag.
