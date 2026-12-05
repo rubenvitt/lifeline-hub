@@ -503,9 +503,7 @@ export function zielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>):
  * „Dienst zu lang“ zeigt die Sicht „Aufmerksamkeit“ noch nicht; sie führt trotzdem dorthin,
  * wie die Alarmzeile, damit die Ergänzung der Sicht (LLH-2501) beide Wege zugleich schließt.
  */
-export function sammelZielVon(
-  e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>,
-): AlarmZiel {
+export function sammelZielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>): AlarmZiel {
   if (
     (e.art === 'rueckmeldung_ueberfaellig' || e.art === 'dienst_zu_lang') &&
     e.bezug_typ === 'einheit'
