@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 import { renderMitProviders } from '../test/utils';
 import { mitProzessZone } from '../test/prozessZone';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
@@ -126,6 +127,61 @@ describe('AnrufErfassung — Uhrzeit in der Anzeigezone (LFH-692)', () => {
         expect.objectContaining({ eingang_at: '2026-09-30 11:00:00' }),
       ),
     );
+  });
+});
+
+describe('AnrufErfassung — Uhrzeit in der Zukunft (LLH-2468)', () => {
+  it('fragt einmal nach, klappt auf, setzt den Fokus und erfasst beim zweiten Druck', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const erfassen = vi.fn().mockResolvedValue({});
+      renderMitProviders(<AnrufErfassung onErfassen={erfassen} laeuft={false} fehler={null} />);
+      await waehleAnliegen('Auskunft zur Lage');
+      const kopf = screen.getByRole('button', { name: /Anrufer und Uhrzeit/ });
+      await userEvent.click(kopf);
+      const uhrzeit = screen.getByRole('textbox', { name: 'Uhrzeit' });
+      // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+      await userEvent.type(
+        uhrzeit,
+        `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`,
+      );
+      await userEvent.click(kopf);
+      await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'false'));
+      await userEvent.click(screen.getByRole('button', { name: /^Erfassen/ }));
+      const trotzdem = await screen.findByRole('button', { name: /^Trotzdem erfassen/ });
+      expect(erfassen).not.toHaveBeenCalled();
+      expect(kopf).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(uhrzeit).toHaveFocus());
+      expect(screen.getByText('liegt 30 min in der Zukunft')).toBeInTheDocument();
+      expect(screen.queryByText('in 30 min')).not.toBeInTheDocument();
+      await userEvent.click(trotzdem);
+      await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
+      // Nach dem Erfassen ist das Formular leer, der Knopf heißt wieder „Erfassen“.
+      expect(await screen.findByRole('button', { name: /^Erfassen/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Enter im Notizfeld zählt als erster Druck und sendet nicht', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const erfassen = vi.fn().mockResolvedValue({});
+      renderMitProviders(<AnrufErfassung onErfassen={erfassen} laeuft={false} fehler={null} />);
+      await waehleAnliegen('Auskunft zur Lage');
+      await userEvent.click(screen.getByRole('button', { name: /Anrufer und Uhrzeit/ }));
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Uhrzeit' }),
+        `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`,
+      );
+      await userEvent.type(screen.getByLabelText('Notiz'), 'Sperrung{Enter}');
+      expect(await screen.findByRole('button', { name: /^Trotzdem erfassen/ })).toBeInTheDocument();
+      expect(erfassen).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
