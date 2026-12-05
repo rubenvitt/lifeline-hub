@@ -1550,7 +1550,8 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     expect(screen.queryByRole('button', { name: 'Austragen' })).toBeNull();
   });
 
-  it('bietet im UHS-Picker nur aktive UHS an (geplante ausgeschlossen)', async () => {
+  // LLH-2414 (Entscheidung 05.12.2026): geplante UHS stehen mit Marke darin, Aufnehmen aktiviert sie.
+  it('bietet im UHS-Picker aktive UHS an und geplante mit Marke', async () => {
     render(einsatzAktiv, detail, [
       http.get('/api/incidents/1/uhs', () =>
         HttpResponse.json([
@@ -1572,7 +1573,7 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
     await userEvent.click(await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ }));
     expect(await screen.findByText('BHP 50')).toBeInTheDocument();
-    expect(screen.queryByText('BHP geplant')).not.toBeInTheDocument();
+    expect(screen.getByText('BHP geplant · geplant')).toBeInTheDocument();
   });
 });
 

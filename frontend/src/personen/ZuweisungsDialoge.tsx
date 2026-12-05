@@ -1,5 +1,6 @@
 import { Form, Input } from 'antd';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../api/queryKeys';
 import { aktualisiereTier, listeTiere, tierRegistrierAnzeige } from '../api/einsatzTier';
 import {
@@ -7,13 +8,23 @@ import {
   listeSchadenAuswahl,
   schadenRegistrierAnzeige,
 } from '../api/einsatzSchaden';
-import { aenderePersonBelegung } from '../api/einsatzUhs';
-import type { Uhs } from '../api/types';
+import { aenderePersonBelegung, ladeUhs, listeUhs, setzeUhsStatus } from '../api/einsatzUhs';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import { SPEZIES_META } from '../pages/tiere/tierHelfer';
 import { Feld } from '../components/instrument';
 import { pflicht } from '../components/pflichtRegel';
+import { anlegenEintrag } from '../components/anlegenInAuswahl';
+import { belegtePlaetze } from '../pages/uhs/uhsLage';
+import { useUhsPersonen } from '../pages/uhs/useUhsPersonen';
+import {
+  OHNE_PLATZ,
+  istUnveraendert,
+  platzWahlOptionen,
+  uhsWahlOptionen,
+  vorgewaehlterPlatz,
+  type AktuellerAufenthalt,
+} from './uhsAufnahmeKern';
 
 /**
  * Zuweisungsdialoge der Personen-Detailseite (Aufenthalt in einer UHS, Bezug zu Tier oder Schaden), auf
@@ -36,60 +47,191 @@ interface ZuweisungsDialogProps {
 
 interface UhsWerte {
   uhs_id: number;
+  platz_id: number;
   notiz?: string;
 }
 
+/** Wert des Eintrags „… als UHS anlegen“: keine UHS trägt eine negative Kennung. */
+const UHS_ANLEGEN = -1;
+
 /**
- * UHS-Zuweisung von der Personen-Seite (Gegenrichtung zum Grundriss). `art` spiegelt die
- * Belegungslogik des Grundrisses: bereits belegt → `wechsel`, sonst `eintritt`. Austragen ist kein
- * Dialog, sondern ein Knopf der Seite.
+ * UHS-Zuweisung von der Personen-Seite und aus der Betroffenenliste (Gegenrichtung zum Grundriss).
+ * `art` spiegelt die Belegungslogik des Grundrisses: bereits belegt → `wechsel`, sonst `eintritt`.
+ * Austragen ist kein Dialog, sondern eine Handlung der Seite (`useUhsAustragen`).
+ *
+ * LLH-2414 (Paket G aus LLH-2275, `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden
+ * Enden“; Entscheidungen 05.12.2026):
+ * - **Platzwahl:** unter der UHS das Feld „Platz“, vorbelegt mit dem Wartebereich oder einem für
+ *   die Person reservierten Platz; nicht belegbare Plätze stehen gesperrt mit Grund
+ *   (`uhsAufnahmeKern.ts`). Den Platz prüft der Server noch einmal (belegt 409, gesperrt 422).
+ * - **Geplante UHS** sind wählbar (eine frisch angelegte steht auf „geplant“); der Knopf heißt
+ *   dann „Aktivieren und …“ und setzt die UHS vor der Belegung aktiv.
+ * - **UHS anlegen:** mit `onUhsAnlegen` (nur mit Recht zum Anlegen) steht hinten „„‹Name›“ als UHS
+ *   anlegen“, ohne UHS „UHS anlegen“. Die Seite springt in die UHS-Erfassung und kommt danach mit
+ *   `vorwahlUhsId` zurück (schweres Ziel, Regel Punkt 4).
+ *
+ * Die Listen lädt der Dialog selbst und erst offen: UHS, Plätze der gewählten UHS (Detail) und die
+ * Personen des Einsatzes für die belegten Plätze, wie der Grundriss sie zählt.
  */
 export function UhsZuweisenDialog({
   einsatzId,
   personId,
   offen,
-  belegt,
-  uhsListe,
+  aktuell,
+  vorwahlUhsId,
+  onUhsAnlegen,
   onZugewiesen,
   onSchliessen,
 }: ZuweisungsDialogProps & {
-  /** Steht die Person schon in einer UHS? */
-  belegt: boolean;
-  /** Die UHS des Einsatzes; die Seite lädt sie ohnehin für die Klartext-Anzeige. */
-  uhsListe: Uhs[];
+  /** Wo die Person gerade liegt; `null` ohne UHS („In UHS aufnehmen“). */
+  aktuell: AktuellerAufenthalt | null;
+  /** Rückweg aus der UHS-Erfassung: diese UHS ist beim Öffnen gewählt. */
+  vorwahlUhsId?: number | null;
+  /** „UHS anlegen“ mit dem getippten Namen (leer ohne); fehlt ohne Recht zum Anlegen. */
+  onUhsAnlegen?: (name: string) => void;
 }) {
   const [form] = Form.useForm<UhsWerte>();
+  const qc = useQueryClient();
+  const belegt = aktuell != null;
+  const [suche, setSuche] = useState('');
+  const uhsQuery = useQuery({
+    queryKey: einsatzKeys.uhs(einsatzId),
+    queryFn: () => listeUhs(einsatzId),
+    enabled: offen,
+  });
+  const uhsOptionen = uhsWahlOptionen(uhsQuery.data ?? []);
+  const uhsId = Form.useWatch('uhs_id', form);
+  const gewaehlt = uhsOptionen.find((o) => o.value === uhsId);
+  const detailQuery = useQuery({
+    queryKey: einsatzKeys.uhsDetail(einsatzId, uhsId ?? 0),
+    queryFn: () => ladeUhs(einsatzId, uhsId!),
+    enabled: offen && uhsId != null && uhsId > 0,
+  });
+  const { personen } = useUhsPersonen(einsatzId, offen);
+  const plaetze = uhsId != null && detailQuery.data?.id === uhsId ? detailQuery.data.plaetze : null;
+  const platzOptionen = platzWahlOptionen({
+    plaetze: plaetze ?? [],
+    belegt: uhsId != null ? belegtePlaetze({ id: uhsId }, personen) : new Set<number>(),
+    personId,
+    aktuell,
+  });
+
+  // Vorwahl des Platzes je gewählter UHS, einmal, sobald ihre Plätze da sind: ein reservierter
+  // Platz, sonst der Wartebereich. Ein Live-Stand danach ändert die Wahl nicht mehr.
+  const vorgewaehltFuer = useRef<number | null>(null);
+  useEffect(() => {
+    if (!offen) {
+      vorgewaehltFuer.current = null;
+      return;
+    }
+    if (uhsId == null || vorgewaehltFuer.current === uhsId) return;
+    if (!plaetze) {
+      form.setFieldValue('platz_id', OHNE_PLATZ);
+      return;
+    }
+    vorgewaehltFuer.current = uhsId;
+    form.setFieldValue('platz_id', vorgewaehlterPlatz(plaetze, personId));
+  }, [offen, uhsId, plaetze, personId, form]);
+
   const belegungMutation = useMutation({
-    mutationFn: (v: UhsWerte) =>
-      aenderePersonBelegung(einsatzId, personId, {
+    mutationFn: async (v: UhsWerte & { aktivieren: boolean }) => {
+      // Zwei Anfragen: scheitert die Belegung, bleibt die UHS aktiv (gewollt, sie nimmt ja auf);
+      // der Grund steht im Dialog, ein zweiter Versuch aktiviert nicht noch einmal.
+      if (v.aktivieren) await setzeUhsStatus(einsatzId, v.uhs_id, 'aktiv');
+      return aenderePersonBelegung(einsatzId, personId, {
         art: belegt ? 'wechsel' : 'eintritt',
         uhs_id: v.uhs_id,
+        platz_id: v.platz_id === OHNE_PLATZ ? null : v.platz_id,
         notiz: v.notiz ?? null,
-      }),
+      });
+    },
+    onSettled: (_d, _e, v) => {
+      if (v.aktivieren) void qc.invalidateQueries({ queryKey: einsatzKeys.uhs(einsatzId) });
+    },
     onSuccess: onZugewiesen,
   });
+
+  const anlegen = onUhsAnlegen
+    ? (anlegenEintrag(
+        suche,
+        'UHS',
+        UHS_ANLEGEN,
+        (uhsQuery.data ?? []).map((u) => u.bezeichnung),
+      ) ??
+      (uhsOptionen.length === 0 && !suche.trim()
+        ? { value: UHS_ANLEGEN, label: 'UHS anlegen', suchtext: 'UHS anlegen' }
+        : null))
+    : null;
+  const verb = belegt ? 'Verlegen' : 'Aufnehmen';
+  const erfassenText = gewaehlt?.geplant ? `Aktivieren und ${verb.toLowerCase()}` : verb;
 
   return (
     <ErfassungsModal<UhsWerte>
       offen={offen}
       titel={belegt ? 'Verlegen' : 'In UHS aufnehmen'}
       form={form}
-      erfassenText={belegt ? 'Verlegen' : 'Aufnehmen'}
+      erfassenText={erfassenText}
       laeuft={belegungMutation.isPending}
       speicherung={belegungMutation}
       speicherFehlerTitel="Nicht zugewiesen"
-      onErfassen={(v) => belegungMutation.mutateAsync(v)}
+      initialValues={{
+        uhs_id: vorwahlUhsId ?? aktuell?.uhsId,
+        platz_id: OHNE_PLATZ,
+      }}
+      onErfassen={(v) =>
+        belegungMutation.mutateAsync({
+          ...v,
+          aktivieren: uhsOptionen.find((o) => o.value === v.uhs_id)?.geplant === true,
+        })
+      }
       onFertig={onSchliessen}
-      onAbbrechen={onSchliessen}
+      onAbbrechen={() => {
+        setSuche('');
+        onSchliessen();
+      }}
     >
-      <Feld label="Unfallhilfsstelle" name="uhs_id" rules={[pflicht('Unfallhilfsstelle')]}>
-        <Select
-          placeholder="aktive UHS wählen"
-          options={uhsListe
-            .filter((u) => u.status === 'aktiv')
-            .map((u) => ({ value: u.id, label: u.bezeichnung }))}
+      <Feld
+        label="Unfallhilfsstelle"
+        name="uhs_id"
+        rules={[pflicht('Unfallhilfsstelle')]}
+        // Der Eintrag „anlegen“ ist keine Wahl: das Feld behält seinen Wert, die Seite springt.
+        normalize={(neu: number | undefined, alt: number | undefined) =>
+          neu === UHS_ANLEGEN ? alt : neu
+        }
+      >
+        <Select<number>
+          placeholder="UHS wählen"
+          loading={uhsQuery.isLoading}
+          showSearch={{ optionFilterProp: 'label', onSearch: setSuche }}
+          notFoundContent={uhsQuery.isLoading ? '…' : 'keine aktive oder geplante UHS'}
+          onSelect={(v) => {
+            if (v === UHS_ANLEGEN) onUhsAnlegen?.(suche.trim());
+          }}
+          options={[
+            ...uhsOptionen.map((o) => ({ value: o.value, label: o.label })),
+            ...(anlegen ? [{ value: anlegen.value, label: anlegen.label }] : []),
+          ]}
         />
       </Feld>
+      {uhsId != null && (
+        <Feld
+          label="Platz"
+          name="platz_id"
+          dependencies={['uhs_id']}
+          rules={[
+            {
+              validator: (_r, platz: number) =>
+                istUnveraendert(aktuell, uhsId, platz)
+                  ? Promise.reject(
+                      new Error('Die Person ist schon dort: anderen Platz oder andere UHS wählen.'),
+                    )
+                  : Promise.resolve(),
+            },
+          ]}
+        >
+          <Select<number> loading={detailQuery.isLoading} options={platzOptionen} />
+        </Feld>
+      )}
       <Feld label="Notiz (optional)" name="notiz">
         <Input />
       </Feld>

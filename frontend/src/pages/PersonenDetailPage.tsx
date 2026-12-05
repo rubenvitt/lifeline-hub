@@ -30,7 +30,7 @@ import {
   setzePersonStatus,
   stornierePerson,
 } from '../api/einsatzPerson';
-import { listeUhs, aenderePersonBelegung, nimmUhsAustrittZurueck } from '../api/einsatzUhs';
+import { aenderePersonBelegung, nimmUhsAustrittZurueck } from '../api/einsatzUhs';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { einsatzKeys } from '../api/queryKeys';
 import { STATUS_META, personSichtung, personStatusDarstellung } from '../personen/personMeta';
@@ -208,12 +208,6 @@ export default function PersonenDetailPage() {
   // (`Patientenkopf`, `onMarkierenOffen`): sonst fehlt der klebenden Wahl der Art die Höhe.
   const [markierenOffen, setMarkierenOffen] = useState(false);
 
-  /** UHS-Liste nur für den Dialog „In UHS aufnehmen“/„Verlegen“ — die Namen liefert das Detail. */
-  const uhsListeQuery = useQuery({
-    queryKey: einsatzKeys.uhs(einsatzId),
-    queryFn: () => listeUhs(einsatzId),
-    enabled: idGueltig && uhsModalOffen,
-  });
   const auditQuery = useQuery({
     queryKey: einsatzKeys.personAudit(einsatzId, personId),
     queryFn: () => ladePersonAudit(einsatzId, personId),
@@ -1028,8 +1022,11 @@ export default function PersonenDetailPage() {
         einsatzId={einsatzId}
         personId={personId}
         offen={uhsModalOffen}
-        belegt={p.aktuelle_uhs_id != null}
-        uhsListe={uhsListeQuery.data ?? []}
+        aktuell={
+          p.aktuelle_uhs_id != null
+            ? { uhsId: p.aktuelle_uhs_id, platzId: p.aktueller_platz_id ?? null }
+            : null
+        }
         onZugewiesen={() => {
           // Die neue Verortung ersetzt die alte: ein gescheitertes Austragen gilt nicht mehr.
           raeume(austrittMutation);
