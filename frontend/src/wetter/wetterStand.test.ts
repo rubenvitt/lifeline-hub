@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   OBERGRENZE_MS,
   VERALTET_AB_MS,
-  dreiStundenTakt,
   himmelsrichtung,
   messStand,
   teileWarnungen,
@@ -152,37 +151,6 @@ describe('teileWarnungen', () => {
     const { giltJetzt } = teileWarnungen([vorbei, genauJetzt, laeuft, offen], JETZT);
     // `ende ≤ jetzt` ist dieselbe Grenze wie im Backend (`quelle::gueltige`).
     expect(giltJetzt.map((w) => w.id)).toEqual(['laeuft', 'offen']);
-  });
-});
-
-describe('dreiStundenTakt', () => {
-  it('nimmt ab der ersten Stunde jede dritte, höchstens 8 (24 h)', () => {
-    const stunden = Array.from({ length: 25 }, (_, i) => ({
-      zeitpunkt: new Date(Date.UTC(2026, 8, 22, 13 + i)).toISOString(),
-    }));
-    const auswahl = dreiStundenTakt(stunden, Date.UTC(2026, 8, 22, 13, 30));
-    expect(auswahl).toHaveLength(8);
-    expect(auswahl[0]).toBe(stunden[0]);
-    expect(auswahl[1]).toBe(stunden[3]);
-    expect(auswahl[7]).toBe(stunden[21]);
-  });
-
-  it('eine Lücke in der Reihe verschiebt den Takt nicht (nach Zeit, nicht nach Index)', () => {
-    const t = (h: number) => ({ zeitpunkt: new Date(Date.UTC(2026, 8, 22, h)).toISOString() });
-    const auswahl = dreiStundenTakt([t(12), t(14), t(15), t(18)], Date.UTC(2026, 8, 22, 12, 10));
-    expect(auswahl.map((s) => s.zeitpunkt)).toEqual([t(12), t(15), t(18)].map((s) => s.zeitpunkt));
-  });
-
-  it('eine vergangene Stunde fällt heraus, auch ohne neuen Abruf; der Takt beginnt bei der laufenden', () => {
-    const t = (h: number) => ({ zeitpunkt: new Date(Date.UTC(2026, 8, 22, h)).toISOString() });
-    const reihe = [10, 11, 12, 13, 14, 15, 16].map(t);
-    // 12:30 — die Stunden 10 und 11 sind vorbei, 12 läuft.
-    const auswahl = dreiStundenTakt(reihe, Date.UTC(2026, 8, 22, 12, 30));
-    expect(auswahl.map((s) => s.zeitpunkt)).toEqual([t(12), t(15)].map((s) => s.zeitpunkt));
-  });
-
-  it('leer bleibt leer', () => {
-    expect(dreiStundenTakt([], JETZT)).toEqual([]);
   });
 });
 

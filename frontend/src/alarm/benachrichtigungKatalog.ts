@@ -9,18 +9,24 @@ import {
   abloesungPfad,
   kraefteuebersichtPfad,
   auftraegePfad,
+  befehlDetailPfad,
+  einheitDetailPfad,
   einsaetzePfad,
+  einsatzdatenPfad,
   einsatzEinstellungenPfad,
   einsatzModulPfad,
   einsatzPfad,
   einheitenPfad,
   erinnerungenPfad,
   fahrzeugePfad,
+  lageberichtDetailPfad,
   lageberichtePfad,
   lagebesprechungPfad,
   lagekartePfad,
+  lagemeldungenPfad,
   meldungenPfad,
   nachforderungenPfad,
+  personDetailPfad,
   personenPfad,
   wetterPegelPfad,
 } from '../routing/deeplinks';
@@ -382,37 +388,79 @@ const BEZUG_ZIEL: Record<BenachrichtigungBezugTyp, AlarmZiel> = {
 };
 
 /**
- * Sprung einer Benachrichtigung, deren Text nicht zu holen war (`alarm/useBenachrichtigungen.ts`):
- * das Modul ihres Bezugs, eine Org-Art in ihren Einsatz. Eine Benachrichtigung der Ablösung
- * springt wie der Server-Pfad zu ihrer Schicht (`?schicht=`, LLH-1131 Teil II): ihr Bezug ist
- * die Schicht, der gebündelte Hinweis eines Wechselzeitpunkts springt in den Schichtplan
- * (`?ansicht=plan&wechsel=`, LLH-1555). Eine zur Meldung springt zu ihr (`?meldung=`, LLH-1052), eine zur Erinnerung
- * zu deren Karte (`?erinnerung=`, LLH-1467), auch hier wie der Server-Pfad.
+ * Sprung einer Benachrichtigung, deren Text nicht zu holen war (`alarm/useBenachrichtigungen.ts`).
+ * Er folgt dem Server-Pfad (`benachrichtigung::text::pfad`, LLH-2429, ADR-0157), soweit Art,
+ * Bezug und Kennung des Ereignisses reichen: je Bezug derselbe Builder, eine Org-Art in ihren
+ * Einsatz.
+ *
+ * Drei Abweichungen bleiben, weil dem Ereignis die Kennung fehlt: die Empfängerzeile eines
+ * Auftrags (Auftrag unbekannt, die Liste), die Chat-Nachricht (Kanal unbekannt, der Chat) und
+ * „Dienst zu lang“ (Schicht unbekannt, der Seitenblick der Einheit). Ausgeblendete Module prüft
+ * nur der Server; hier fängt die Modul-Sperre des Rahmens.
  */
 export function ersatzPfad(
   e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>,
 ): string {
   if (istAdapterArt(e.art) || e.bezug_typ === 'adapter') return anbindungenPfad();
   if (e.einsatz_id == null) return einsaetzePfad();
+  const einsatz = e.einsatz_id;
+  const id = e.bezug_id;
   // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie der Server-Pfad.
   if (e.art === 'aufbewahrung_ohne_frist') {
-    return einsatzEinstellungenPfad(e.einsatz_id, 'aufbewahrung');
+    return einsatzEinstellungenPfad(einsatz, 'aufbewahrung');
   }
-  if (istOrgArt(e.art)) return einsatzPfad(e.einsatz_id);
-  const ziel = zielVon(e);
-  if (e.bezug_typ === 'schichtplan_wechsel') {
-    return abloesungPfad(e.einsatz_id, { ansicht: 'plan', wechsel: e.bezug_id });
+  if (istOrgArt(e.art)) return einsatzPfad(einsatz);
+  // Anfrage und ungültige Übernahme klärt das Paneel „Führung“ der Einsatzdaten.
+  if (e.art === 'fuehrung_angefragt' || e.art === 'fuehrung_ungueltig') {
+    return einsatzdatenPfad(einsatz, { paneel: 'fuehrung' });
   }
-  if (ziel === 'abloesung') return abloesungPfad(e.einsatz_id, { schicht: e.bezug_id });
-  if (e.bezug_typ === 'meldung') return meldungenPfad(e.einsatz_id, { meldung: e.bezug_id });
-  if (e.bezug_typ === 'erinnerung') {
-    return erinnerungenPfad(e.einsatz_id, { erinnerung: e.bezug_id });
+  // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Seitenblick erfasst die Rückmeldung und
+  // zeigt die Dienstdauer.
+  if (
+    (e.art === 'rueckmeldung_ueberfaellig' || e.art === 'dienst_zu_lang') &&
+    e.bezug_typ === 'einheit'
+  ) {
+    return kraefteuebersichtPfad(einsatz, { einheit: id });
   }
-  // Ein Hinweis trägt seinen Ausweg (LLH-2274): der Seitenblick erfasst die Rückmeldung.
-  if (e.art === 'rueckmeldung_ueberfaellig' && e.bezug_typ === 'einheit') {
-    return kraefteuebersichtPfad(e.einsatz_id, { einheit: e.bezug_id });
+  switch (e.bezug_typ) {
+    case 'meldung':
+      return meldungenPfad(einsatz, { meldung: id });
+    case 'lage_uebernahme':
+      return lagemeldungenPfad(einsatz, { meldung: id });
+    case 'auftrag':
+      return auftraegePfad(einsatz, { auftrag: id });
+    case 'befehl':
+      return befehlDetailPfad(einsatz, id);
+    case 'lagebericht':
+      return lageberichtDetailPfad(einsatz, id);
+    case 'erinnerung':
+      return erinnerungenPfad(einsatz, { erinnerung: id });
+    case 'schichtplan_wechsel':
+      return abloesungPfad(einsatz, { ansicht: 'plan', wechsel: id });
+    case 'nachforderung':
+    case 'nachforderung_angefordert':
+    case 'nachforderung_zugesagt':
+    case 'nachforderung_unterwegs':
+    case 'nachforderung_eingetroffen':
+    case 'nachforderung_abgelehnt':
+      return nachforderungenPfad(einsatz, { nachforderung: id });
+    case 'gefahrengebiet':
+      return lagekartePfad(einsatz, { gefahrengebiet: id });
+    case 'person':
+      return personDetailPfad(einsatz, id);
+    case 'einheit':
+      return einheitDetailPfad(einsatz, id);
+    case 'fahrzeug':
+      return fahrzeugePfad(einsatz, { fahrzeug: id });
+    case 'geraet_kopplung':
+      return einsatzEinstellungenPfad(einsatz, 'geraete', { kopplung: id });
+    default: {
+      // Der Bezug jeder Benachrichtigung der Ablösung ist die Schicht (LLH-1131 Teil II).
+      const ziel = zielVon(e);
+      if (ziel === 'abloesung') return abloesungPfad(einsatz, { schicht: id });
+      return zielPfad(ziel, einsatz);
+    }
   }
-  return zielPfad(ziel, e.einsatz_id);
 }
 
 /** Sammel-Ziel einer Benachrichtigung: das Modul ihres Bezugs, Org-Arten die Einsatzliste. */

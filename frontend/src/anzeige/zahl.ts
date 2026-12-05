@@ -38,3 +38,16 @@ function formatterFor(stellen: number, gruppierung: boolean): Intl.NumberFormat 
 export function zahlText(wert: number, { stellen = 0, gruppierung = true }: ZahlOptionen = {}) {
   return formatterFor(stellen, gruppierung).format(wert).replace(/^-/, MINUS);
 }
+
+/**
+ * Der Wert, wie die Anzeige ihn mit `stellen` Nachkommastellen zeigt: halbe Werte runden vom
+ * Nullpunkt weg (−0,05 → −0,1 wie 0,05 → 0,1), und was auf null rundet, ist null ohne Vorzeichen
+ * („0,0“, nie „−0,0“). Wer einen Wert zeigt UND gegen eine Schwelle prüft, nimmt für beides
+ * diese Rundung, sonst widersprechen sich Zahl und Urteil (LLH-2421, Warnkriterien der
+ * Vorhersage in `theme/statusFarben.ts`).
+ */
+export function gerundet(wert: number, stellen: number): number {
+  const faktor = 10 ** stellen;
+  const betrag = Math.round(Math.abs(wert) * faktor) / faktor;
+  return wert < 0 && betrag !== 0 ? -betrag : betrag;
+}

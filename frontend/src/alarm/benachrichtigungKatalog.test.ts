@@ -9,6 +9,7 @@ import {
   zielPfad,
   zielVon,
 } from './benachrichtigungKatalog';
+import type { BenachrichtigungBezugTyp } from '../api/types';
 
 describe('Katalog der Benachrichtigungsarten', () => {
   it('Alarm-Arten sind genau die des Katalogs (design.md D4, LLH-1142 E1, LLH-1425, LLH-1491)', () => {
@@ -155,10 +156,11 @@ describe('Katalog der Benachrichtigungsarten', () => {
         einsatz_id: 4,
       }),
     ).toBe('/einsaetze/4/erinnerungen?erinnerung=5');
-    // Die Übernahme in die Lage springt in die Lage-Sicht (LLH-1062), wie der Server-Pfad.
+    // Die Übernahme in die Lage springt zur Zeile der Meldung (LLH-1062, LLH-2429), wie der
+    // Server-Pfad.
     expect(
       ersatzPfad({ art: 'meldung', bezug_typ: 'lage_uebernahme', bezug_id: 7, einsatz_id: 4 }),
-    ).toBe('/einsaetze/4/lagemeldungen');
+    ).toBe('/einsaetze/4/lagemeldungen?meldung=7');
     // Die überfällige Rückmeldung öffnet den Seitenblick der Einheit (LLH-2274), wie der Server.
     expect(
       ersatzPfad({
@@ -168,13 +170,83 @@ describe('Katalog der Benachrichtigungsarten', () => {
         einsatz_id: 7,
       }),
     ).toBe('/einsaetze/7/kraefteuebersicht?einheit=3');
-    // Sonst das Modul des Bezugs, Org-Arten der Einsatz.
+    // Ein Auftrag öffnet sich selbst (LLH-2429), Org-Arten der Einsatz.
     expect(
       ersatzPfad({ art: 'auftrag_erteilt', bezug_typ: 'auftrag', bezug_id: 3, einsatz_id: 4 }),
-    ).toBe('/einsaetze/4/auftraege');
+    ).toBe('/einsaetze/4/auftraege?auftrag=3');
     expect(
       ersatzPfad({ art: 'einsatz_neu', bezug_typ: 'einsatz', bezug_id: 4, einsatz_id: 4 }),
     ).toBe('/einsaetze/4');
+  });
+
+  describe('Ersatz ohne gelesenen Text folgt dem Server-Pfad (LLH-2429)', () => {
+    const B = '/einsaetze/4';
+    // Erschöpfend: ein neuer Bezugstyp ohne Zeile bricht den Typ.
+    const ERWARTET: Record<BenachrichtigungBezugTyp, string> = {
+      einsatz: B,
+      meldung: `${B}/meldungen?meldung=9`,
+      lage_uebernahme: `${B}/lagemeldungen?meldung=9`,
+      auftrag: `${B}/auftraege?auftrag=9`,
+      // Die Kennung ist die Empfängerzeile, der Auftrag unbekannt.
+      auftrag_empfaenger: `${B}/auftraege`,
+      befehl: `${B}/auftraege/befehle/9`,
+      lagebericht: `${B}/lageberichte/9`,
+      erinnerung: `${B}/erinnerungen?erinnerung=9`,
+      abloesung: `${B}/abloesung?schicht=9`,
+      abloeser_alarmiert: `${B}/abloesung?schicht=9`,
+      abloeser_eingetroffen: `${B}/abloesung?schicht=9`,
+      abloeser_br_eingetroffen: `${B}/abloesung?schicht=9`,
+      abloeser_abgerufen: `${B}/abloesung?schicht=9`,
+      abloeser_entfallen: `${B}/abloesung?schicht=9`,
+      abloeser_alarmierung_gestrichen: `${B}/abloesung?schicht=9`,
+      abloeser_eintreffen_gestrichen: `${B}/abloesung?schicht=9`,
+      abloeser_wiederhergestellt: `${B}/abloesung?schicht=9`,
+      schichtplan_wechsel: `${B}/abloesung?ansicht=plan&wechsel=9`,
+      lagebesprechung: `${B}/lagebesprechung`,
+      nachforderung: `${B}/nachforderungen?nachforderung=9`,
+      nachforderung_angefordert: `${B}/nachforderungen?nachforderung=9`,
+      nachforderung_zugesagt: `${B}/nachforderungen?nachforderung=9`,
+      nachforderung_unterwegs: `${B}/nachforderungen?nachforderung=9`,
+      nachforderung_eingetroffen: `${B}/nachforderungen?nachforderung=9`,
+      nachforderung_abgelehnt: `${B}/nachforderungen?nachforderung=9`,
+      gefahrengebiet: `${B}/lagekarte?gefahrengebiet=9`,
+      person: `${B}/personen/9`,
+      einheit: `${B}/einheiten/9`,
+      fahrzeug: `${B}/fahrzeuge?fahrzeug=9`,
+      // Der Kanal der Nachricht ist unbekannt.
+      chat_nachricht: `${B}/chat`,
+      geraet_kopplung: `${B}/einstellungen/geraete?kopplung=9`,
+      adapter: '/admin/einstellungen/anbindungen',
+    };
+
+    it.each(Object.entries(ERWARTET) as [BenachrichtigungBezugTyp, string][])(
+      'Bezug %s',
+      (bezug_typ, pfad) => {
+        expect(ersatzPfad({ art: 'meldung', bezug_typ, bezug_id: 9, einsatz_id: 4 })).toBe(pfad);
+      },
+    );
+
+    it('Führung angefragt und ungültige Übernahme öffnen das Paneel „Führung“', () => {
+      for (const art of ['fuehrung_angefragt', 'fuehrung_ungueltig'] as const) {
+        expect(ersatzPfad({ art, bezug_typ: 'einsatz', bezug_id: 4, einsatz_id: 4 })).toBe(
+          '/einsaetze/4/einsatzdaten?paneel=fuehrung',
+        );
+      }
+    });
+
+    it('Dienst zu lang öffnet den Seitenblick: die Schicht kennt nur der Server', () => {
+      expect(
+        ersatzPfad({ art: 'dienst_zu_lang', bezug_typ: 'einheit', bezug_id: 3, einsatz_id: 4 }),
+      ).toBe('/einsaetze/4/kraefteuebersicht?einheit=3');
+    });
+
+    it('Führung übernommen und Speicher bleiben im Einsatz', () => {
+      for (const art of ['fuehrung_uebernommen', 'speicher_kontingent'] as const) {
+        expect(ersatzPfad({ art, bezug_typ: 'einsatz', bezug_id: 4, einsatz_id: 4 })).toBe(
+          '/einsaetze/4',
+        );
+      }
+    });
   });
 
   it('jeder Sprung führt in den Einsatz, außerhalb in die Einsatzliste', () => {

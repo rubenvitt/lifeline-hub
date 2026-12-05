@@ -624,7 +624,7 @@ describe('fahrzeugStatus', () => {
         { id: 105, label: '5 – Sprechwunsch', kategorie: 'gebunden', fms_anker: 5, sortier: 50 },
         {
           id: 100,
-          label: '0 – Prio. Sprechwunsch',
+          label: '0 – Priorisierter Sprechwunsch',
           kategorie: 'gebunden',
           fms_anker: 0,
           sortier: 1,
