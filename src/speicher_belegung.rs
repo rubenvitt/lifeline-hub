@@ -5,7 +5,8 @@
 //!
 //! Entwurf: `docs/superpowers/specs/2026-12-05-zxsgyyag-speicherbelegung-einsatz-design.md`.
 //! Eine neue Tabelle mit Datei-Bytes eines Einsatzes bekommt hier eine Ablage (`src/AGENTS.md`,
-//! „Upload-Grenzen“); der Test `summe_der_ablagen_ist_die_belegung` hält beide gleich.
+//! „Upload-Grenzen“). Der Test `summe_der_ablagen_ist_die_belegung` hält beide gleich, aber nur
+//! für die Tabellen, die seine Vorlage befüllt: eine neue Tabelle gehört auch dorthin.
 
 use crate::wire_enum::wire_enum;
 use serde::Serialize;
@@ -130,7 +131,11 @@ static ZEILEN_SQL: LazyLock<String> = LazyLock::new(|| {
     let lebend: Vec<String> = MODUL_ABLAGEN
         .iter()
         .map(|(tabelle, ablage, weich)| {
-            let bedingung = if *weich { " AND x.geloescht_at IS NULL" } else { "" };
+            let bedingung = if *weich {
+                " AND x.geloescht_at IS NULL"
+            } else {
+                ""
+            };
             format!(
                 "WHEN EXISTS (SELECT 1 FROM {tabelle} x WHERE x.anhang_id = a.id{bedingung}) \
                  THEN '{ablage}'"
@@ -140,8 +145,7 @@ static ZEILEN_SQL: LazyLock<String> = LazyLock::new(|| {
     let chat_lebend = "EXISTS (SELECT 1 FROM chat_nachricht_anhang c \
          JOIN chat_nachricht n ON n.id = c.nachricht_id \
          WHERE c.anhang_id = a.id AND n.geloescht_at IS NULL)";
-    let chat_irgendwie =
-        "EXISTS (SELECT 1 FROM chat_nachricht_anhang c WHERE c.anhang_id = a.id)";
+    let chat_irgendwie = "EXISTS (SELECT 1 FROM chat_nachricht_anhang c WHERE c.anhang_id = a.id)";
     let ablage = format!(
         "CASE WHEN {vorgesehen} THEN 'removed' {lebend} \
               WHEN {chat_lebend} THEN 'chat' \

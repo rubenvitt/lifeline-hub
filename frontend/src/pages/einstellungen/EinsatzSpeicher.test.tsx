@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
-import { renderMitProviders } from '../../test/utils';
+import { neuerQueryClient, renderMitProviders } from '../../test/utils';
+import { erzeugeQueryClient } from '../../api/queryClient';
 import { freigabenFixture } from '../../test/fixtures';
 import EinsatzSpeicher from './EinsatzSpeicher';
 import type { IncidentStorage } from '../../api/speicherBelegung';
@@ -37,19 +38,19 @@ const BELEGUNG: IncidentStorage = {
   ],
 };
 
-function rendern() {
+function rendern(client = neuerQueryClient()) {
   return renderMitProviders(
     <Routes>
       <Route path="/einsaetze/:id/einstellungen/speicher" element={<EinsatzSpeicher />} />
     </Routes>,
-    { route: '/einsaetze/5/einstellungen/speicher', datenRouter: true },
+    { route: '/einsaetze/5/einstellungen/speicher', datenRouter: true, client },
   );
 }
 
 describe('EinsatzSpeicher', () => {
   beforeEach(() => {
     freigaben.wert = freigabenFixture();
-    vi.mocked(ladeSpeicherBelegung).mockResolvedValue(BELEGUNG);
+    vi.mocked(ladeSpeicherBelegung).mockReset().mockResolvedValue(BELEGUNG);
   });
 
   it('zeigt Belegung und Grenze und je Ablage, was Entfernen bewirkt, mit Weg dorthin', async () => {
@@ -85,6 +86,28 @@ describe('EinsatzSpeicher', () => {
     expect(screen.queryByRole('columnheader', { name: 'Entfernen' })).toBeNull();
     expect(screen.queryByText('gibt Platz frei')).toBeNull();
     expect(screen.getByText('Belegt 3,0 GB')).toBeInTheDocument();
+  });
+
+  it('zeigt den Spiegel-Hinweis ohne Warnung über veraltete Alert-Props', async () => {
+    vi.mocked(ladeSpeicherBelegung).mockResolvedValue({
+      ...BELEGUNG,
+      mirror_of: 'Kreisverband Nord',
+    });
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rendern();
+    await screen.findByText('Diesen Einsatz führt Kreisverband Nord.', { exact: false });
+    expect(fehler.mock.calls.flat().join(' ')).not.toMatch(/deprecated/i);
+    fehler.mockRestore();
+  });
+
+  it('lädt beim erneuten Öffnen frisch, statt den Stand des letzten Besuchs zu zeigen', async () => {
+    const client = erzeugeQueryClient({ queries: { retry: false, staleTime: 10_000 } });
+    const erster = rendern(client);
+    await screen.findByText('Belegt 3,0 GB · Hinweis ab 2,0 GB');
+    erster.unmount();
+    rendern(client);
+    await screen.findByText('Belegt 3,0 GB · Hinweis ab 2,0 GB');
+    await vi.waitFor(() => expect(ladeSpeicherBelegung).toHaveBeenCalledTimes(2));
   });
 
   it('zeigt „Noch keine Dateien“, wenn nichts belegt ist', async () => {

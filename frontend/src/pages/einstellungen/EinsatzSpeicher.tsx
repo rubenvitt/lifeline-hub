@@ -35,6 +35,8 @@ export default function EinsatzSpeicher() {
   const query = useQuery({
     queryKey: einsatzKeys.speicherBelegung(einsatzId),
     queryFn: () => ladeSpeicherBelegung(einsatzId),
+    // Wer nach dem Aufräumen zurückkommt, sieht den neuen Stand, nicht den des letzten Besuchs.
+    refetchOnMount: 'always',
   });
 
   if (query.isLoading) return <SeitenSkeleton />;
@@ -149,7 +151,7 @@ export default function EinsatzSpeicher() {
         <Alert
           type="info"
           showIcon
-          message={`Diesen Einsatz führt ${belegung.mirror_of}. Die Speicherwarnung gilt für den Server dort; aufräumen lässt sich nur dort. Die Zahlen unten sind die Kopie auf diesem Server.`}
+          title={`Diesen Einsatz führt ${belegung.mirror_of}. Die Speicherwarnung gilt für den Server dort; aufräumen lässt sich nur dort. Die Zahlen unten sind die Kopie auf diesem Server.`}
         />
       ) : null}
       <Paneel

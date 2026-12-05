@@ -8,7 +8,7 @@ use axum::http::{header, Request, StatusCode};
 use tower::ServiceExt;
 
 use crate::common;
-use common::{einsatz_anlegen, login_cookie, setup_mit_pool, MINI_JPEG};
+use common::{einsatz_anlegen, login_cookie, multipart_post, png_bytes, setup_mit_pool, MINI_JPEG};
 use lifeline_hub::speicher_belegung::{load_areas, load_largest, StorageArea};
 
 const GRENZE: &str = "LLHSPEICHERBELEGUNG";
@@ -102,7 +102,48 @@ async fn fremdebene(pool: &sqlx::SqlitePool, einsatz: i64, geojson: &[u8]) {
     .unwrap();
 }
 
-fn bytes_von(areas: &[lifeline_hub::speicher_belegung::StorageAreaUsage], area: StorageArea) -> i64 {
+/// Eine UHS über die Route; liefert ihre ID.
+async fn uhs_anlegen(app: &axum::Router, cookie: &str, einsatz: i64) -> i64 {
+    let (s, v) = common::anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/uhs"),
+        cookie,
+        Some(r#"{"typ":"behandlungsplatz","bezeichnung":"UHS Nord"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "UHS anlegen: {v}");
+    v["id"].as_i64().unwrap()
+}
+
+/// Eine Chat-Nachricht im ersten Kanal mit dem Anhang `aid`; liefert die ID der Nachricht.
+async fn chat_mit_anhang(app: &axum::Router, cookie: &str, einsatz: i64, aid: i64) -> i64 {
+    let (s, kanaele) = common::anfrage(
+        app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/chat/channels"),
+        cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let kanal = kanaele[0]["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/chat/channels/{kanal}/messages"),
+        cookie,
+        Some(&format!(r#"{{"inhalt":"Foto","anhang_ids":[{aid}]}}"#)),
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+    v["id"].as_i64().unwrap()
+}
+
+fn bytes_von(
+    areas: &[lifeline_hub::speicher_belegung::StorageAreaUsage],
+    area: StorageArea,
+) -> i64 {
     areas
         .iter()
         .find(|a| a.area == area)
@@ -121,9 +162,18 @@ async fn summe_der_ablagen_ist_die_belegung() {
 
     hochladen(&app, &admin, einsatz, MINI_JPEG).await;
     kartenbild(&pool, einsatz, "lageplan.png", 500).await;
-    fremdebene(&pool, einsatz, br#"{"type":"FeatureCollection","features":[]}"#).await;
+    fremdebene(
+        &pool,
+        einsatz,
+        br#"{"type":"FeatureCollection","features":[]}"#,
+    )
+    .await;
     common::schaden_anhang(&pool, einsatz).await;
     common::person_anhang(&pool, einsatz).await;
+    let uhs = uhs_anlegen(&app, &admin, einsatz).await;
+    let (s, v) =
+        common::plan_hochladen(&app, einsatz, uhs, &admin, "halle.png", &png_bytes(40, 30)).await;
+    assert!(s.is_success(), "{s} {v}");
     hochladen(&app, &admin, anderer, MINI_JPEG).await;
     kartenbild(&pool, anderer, "fremd.png", 900).await;
 
@@ -137,10 +187,17 @@ async fn summe_der_ablagen_ist_die_belegung() {
     );
     assert_eq!(bytes_von(&areas, StorageArea::MapBackgrounds), 500);
     assert_eq!(bytes_von(&areas, StorageArea::Damages), 3);
-    assert_eq!(bytes_von(&areas, StorageArea::Persons), MINI_JPEG.len() as i64);
-    assert_eq!(bytes_von(&areas, StorageArea::Unassigned), MINI_JPEG.len() as i64);
+    assert_eq!(
+        bytes_von(&areas, StorageArea::Persons),
+        MINI_JPEG.len() as i64
+    );
+    assert_eq!(
+        bytes_von(&areas, StorageArea::Unassigned),
+        MINI_JPEG.len() as i64
+    );
     assert!(bytes_von(&areas, StorageArea::ForeignLayers) > 0);
     assert!(bytes_von(&areas, StorageArea::LayerSnapshots) > 0);
+    assert!(bytes_von(&areas, StorageArea::UhsPlans) > 0);
     // Absteigend nach Größe.
     assert!(areas.windows(2).all(|w| w[0].bytes >= w[1].bytes));
 }
@@ -215,7 +272,10 @@ async fn groesste_dateien_absteigend_mit_namen_und_besitzer() {
     );
     assert_eq!(dateien[0].name, "gross.png");
     assert_eq!(dateien[1].name, "Ebene");
-    assert_eq!(dateien[1].created_at.as_deref(), Some("2026-11-30 12:00:00"));
+    assert_eq!(
+        dateien[1].created_at.as_deref(),
+        Some("2026-11-30 12:00:00")
+    );
     assert_eq!(dateien[2].name, "verletzung.jpg");
     let person: i64 = sqlx::query_scalar("SELECT person_id FROM einsatz_person_anhang")
         .fetch_one(&pool)
@@ -228,7 +288,11 @@ async fn groesste_dateien_absteigend_mit_namen_und_besitzer() {
 
 // ── Route `GET /api/incidents/{id}/storage` (Task 2) ──────────────────────────────────────────
 
-async fn belegung(app: &axum::Router, cookie: &str, einsatz: i64) -> (StatusCode, serde_json::Value) {
+async fn belegung(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+) -> (StatusCode, serde_json::Value) {
     common::anfrage(
         app,
         "GET",
@@ -302,25 +366,7 @@ async fn chat_datei_ohne_namen() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let einsatz = einsatz_anlegen(&app, &admin).await;
     let aid = hochladen(&app, &admin, einsatz, MINI_JPEG).await;
-    let (s, kanaele) = common::anfrage(
-        &app,
-        "GET",
-        &format!("/api/incidents/{einsatz}/chat/channels"),
-        &admin,
-        None,
-    )
-    .await;
-    assert_eq!(s, StatusCode::OK);
-    let kanal = kanaele[0]["id"].as_i64().unwrap();
-    let (s, v) = common::anfrage(
-        &app,
-        "POST",
-        &format!("/api/incidents/{einsatz}/chat/channels/{kanal}/messages"),
-        &admin,
-        Some(&format!(r#"{{"inhalt":"Foto","anhang_ids":[{aid}]}}"#)),
-    )
-    .await;
-    assert!(s.is_success(), "{s} {v}");
+    chat_mit_anhang(&app, &admin, einsatz, aid).await;
 
     let (s, v) = belegung(&app, &admin, einsatz).await;
     assert_eq!(s, StatusCode::OK, "{v}");
@@ -362,4 +408,140 @@ async fn am_spiegel_ohne_grenze_mit_fuehrender_instanz() {
     assert!(v["notice_threshold_bytes"].is_null(), "{v}");
     assert!(v["mirror_of"].is_string(), "{v}");
     assert_eq!(v["used_bytes"], 300);
+}
+
+// ── Nachträge aus dem Abschluss-Review ────────────────────────────────────────────────────────
+
+/// Die Frage „trägt eine Chat-Nachricht diesen Anhang?“ läuft je Datei; ohne Index auf
+/// `anhang_id` durchsucht sie die ganze Tabelle aller Einsätze (Migration 0427).
+#[tokio::test]
+async fn chat_anhang_wird_ueber_index_gefunden() {
+    let (_app, pool) = setup_mit_pool().await;
+    let plan: Vec<String> =
+        sqlx::query("EXPLAIN QUERY PLAN SELECT 1 FROM chat_nachricht_anhang WHERE anhang_id = 1")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+            .iter()
+            .map(|z| sqlx::Row::get::<String, _>(z, "detail"))
+            .collect();
+    assert!(
+        plan.iter()
+            .any(|z| z.contains("idx_chat_nachricht_anhang_anhang")),
+        "{plan:?}"
+    );
+}
+
+/// Eine gelöschte Chat-Nachricht (Grabstein) gibt ihre Datei nicht frei: sie zählt als
+/// `removed`, nicht als `chat` und nicht als unzugeordnet.
+#[tokio::test]
+async fn datei_einer_geloeschten_chat_nachricht_zaehlt_als_removed() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let aid = hochladen(&app, &admin, einsatz, MINI_JPEG).await;
+    let nachricht = chat_mit_anhang(&app, &admin, einsatz, aid).await;
+    sqlx::query("UPDATE chat_nachricht SET geloescht_at = datetime('now') WHERE id = ?")
+        .bind(nachricht)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let areas = load_areas(&pool, einsatz).await.unwrap();
+    assert_eq!(bytes_von(&areas, StorageArea::Chat), 0);
+    assert_eq!(bytes_von(&areas, StorageArea::Unassigned), 0);
+    assert_eq!(
+        bytes_von(&areas, StorageArea::Removed),
+        MINI_JPEG.len() as i64
+    );
+}
+
+/// Über die echte Löschroute entfernt: das Dokument verlässt „Dokumente“, die Datei bleibt
+/// gespeichert und zählt als `removed`; die Summe bleibt die Belegung.
+#[tokio::test]
+async fn entferntes_dokument_bleibt_belegt() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = multipart_post(
+        &app,
+        &format!("/api/incidents/{einsatz}/documents"),
+        &admin,
+        Some(("lage.jpg", MINI_JPEG)),
+        &[("titel", "Lagefoto"), ("kategorie", "lagekarte_plan")],
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let dokument = v["id"].as_i64().unwrap();
+    assert_eq!(
+        bytes_von(
+            &load_areas(&pool, einsatz).await.unwrap(),
+            StorageArea::Documents
+        ),
+        MINI_JPEG.len() as i64
+    );
+
+    let (s, v) = common::anfrage(
+        &app,
+        "DELETE",
+        &format!("/api/incidents/{einsatz}/documents/{dokument}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert!(s.is_success(), "{s} {v}");
+
+    let areas = load_areas(&pool, einsatz).await.unwrap();
+    assert_eq!(bytes_von(&areas, StorageArea::Documents), 0);
+    assert_eq!(
+        bytes_von(&areas, StorageArea::Removed),
+        MINI_JPEG.len() as i64
+    );
+    assert_eq!(
+        areas.iter().map(|a| a.bytes).sum::<i64>(),
+        lifeline_hub::speicher::einsatz_belegt(&pool, einsatz)
+            .await
+            .unwrap()
+    );
+}
+
+/// Ein Plan zählt als `uhs_plans` und führt zu seiner UHS.
+#[tokio::test]
+async fn uhs_plan_hat_eigene_ablage() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let uhs = uhs_anlegen(&app, &admin, einsatz).await;
+    let bild = png_bytes(40, 30);
+    let (s, v) = common::plan_hochladen(&app, einsatz, uhs, &admin, "halle.png", &bild).await;
+    assert!(s.is_success(), "{s} {v}");
+
+    let (s, v) = belegung(&app, &admin, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["areas"][0]["area"], "uhs_plans");
+    let datei = &v["largest_files"][0];
+    assert_eq!(datei["area"], "uhs_plans");
+    assert_eq!(datei["name"], "Plan: UHS Nord");
+    assert_eq!(datei["owner_id"].as_i64(), Some(uhs));
+}
+
+/// Ein stornierter Besitzer ist kein Sprungziel mehr: Name und Größe bleiben, `owner_id` fällt weg.
+#[tokio::test]
+async fn stornierter_besitzer_ohne_sprung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    common::schaden_anhang(&pool, einsatz).await;
+    sqlx::query("UPDATE einsatz_schaden SET storniert_at = datetime('now') WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (s, v) = belegung(&app, &admin, einsatz).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let datei = &v["largest_files"][0];
+    assert_eq!(datei["area"], "damages");
+    assert_eq!(datei["name"], "dach.jpg");
+    assert!(datei["owner_id"].is_null(), "{datei}");
 }
