@@ -51,13 +51,15 @@ env:
   TZ: Europe/Berlin
 
 jobs:
-  # ── Rust-Suite, auf sieben Runner geteilt (LLH-2484, ADR-0160) ─────────────────────────
+  # ── Rust-Suite, auf acht Runner geteilt (LLH-2484, ADR-0160) ───────────────────────────
   # Bis LLH-2484 EIN Job von bis zu 112 Minuten. Jetzt fahren je drei Anteile die Unit-Tests der
   # Bibliotheken und die Integrationstests (jeder n-te Test nach Namen, `check-all.sh`,
-  # `rust_tests_anteil`), der Teil `rest` die übrigen Rust-Schritte (Binaries, Doku-Tests, Hülle,
-  # Dev-Seed, Server-Binary wie im Release). Jeder Anteil baut nur, was er braucht; der Bau der
-  # Bibliothek kostet so mehrmals Runnerzeit, aber nicht Wartezeit. `rest` pflegt den geteilten
-  # Cargo-Cache (er baut die meisten Feature-Sätze); alle anderen lesen ihn nur.
+  # `rust_tests_anteil`), der Teil `rest` die übrigen Rust-Tests (Binaries, Doku-Tests, Hülle) und
+  # das Server-Binary wie im Release, `seeds` den Dev-Seed (Schritt 15). Jeder Anteil baut nur, was
+  # er braucht; der Bau der Bibliothek kostet so mehrmals Runnerzeit, aber nicht Wartezeit. Nach
+  # `rest` nebeneinander, weil vier Bauten hintereinander auf einem langsamen Runner (gemessen
+  # Faktor 2) 29 statt 18 Minuten brauchten. `rest` pflegt den geteilten Cargo-Cache (er baut die
+  # meisten Feature-Sätze, auch die ohne Dev-Abhängigkeiten); alle anderen lesen ihn nur.
   rust:
     name: Rust-Suite ${{ matrix.teil }}${{ matrix.anteil && format(' {0}', matrix.anteil) || '' }}
     # Auf einem Kanal-Branch läuft jeder Anteil zu Ende, ein neuer Push wartet (s. Kopf); im PR je
@@ -82,6 +84,7 @@ jobs:
           - { teil: integration, anteil: 2/3 }
           - { teil: integration, anteil: 3/3 }
           - { teil: rest, anteil: "" }
+          - { teil: seeds, anteil: "" }
     permissions:
       contents: read
       statuses: write
@@ -217,8 +220,13 @@ jobs:
                 break
               fi
             done ) &
-          # Die Anteile fahren nur Schritt 4, `rest` das ganze Bündel (RUST_TEIL, check-all.sh).
-          if [ "$RUST_TEIL" = rest ]; then buendel=rust; else buendel=rust-tests; fi
+          # Die Anteile fahren nur Schritt 4, `rest` den Rest von Schritt 4 und Schritt 19, `seeds`
+          # Schritt 15 (RUST_TEIL, Bündel in check-all.sh). Zusammen ist das das Bündel `rust`.
+          case "$RUST_TEIL" in
+            rest) buendel=rust-rest ;;
+            seeds) buendel=dev-seeds ;;
+            *) buendel=rust-tests ;;
+          esac
           ./scripts/check-all.sh --nur "$buendel" 2>&1 | tee "$ausgabe"
       - name: Wächter-Status abschließen
         if: ${{ always() }}

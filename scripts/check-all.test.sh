@@ -182,6 +182,19 @@ enthaelt "14 voller Lauf fährt den Swift-Schritt" '^Schritte: .*\b18\b'
 rc=0; "$CHECK_ALL" --nur schnell --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
 fehlt "14 schnell fährt den Swift-Schritt nicht" '^Schritte: .*\b18\b'
 
+# 14b — Die Teile der Rust-Suite in der CI (LLH-2484): rest, seeds und die Anteile fahren
+# zusammen genau das Bündel `rust`.
+rc=0; "$CHECK_ALL" --nur rust --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+enthaelt "14b Bündel rust" '^Schritte: 4 15 19$'
+rc=0; "$CHECK_ALL" --nur rust-rest --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+pruefe "14b Bündel rust-rest ist bekannt" 0 "$rc"
+enthaelt "14b rust-rest: Schritt 4 und 19" '^Schritte: 4 19$'
+rc=0; "$CHECK_ALL" --nur dev-seeds --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+pruefe "14b Bündel dev-seeds ist bekannt" 0 "$rc"
+enthaelt "14b dev-seeds: nur Schritt 15" '^Schritte: 15$'
+rc=0; "$CHECK_ALL" --nur rust-tests --auswahl > "$ARBEIT/aus" 2>&1 || rc=$?
+enthaelt "14b rust-tests: nur Schritt 4" '^Schritte: 4$'
+
 # 15 — Schritt 18 ohne Toolchain: lokal eine Lücke (nie grün), in der CI mit IOS_SWIFT_PFLICHT=1
 # rot; mit Toolchain fährt er `swift test` im Paket und übernimmt dessen Ergebnis. Gefahren wird
 # der echte Schritt gegen eine Attrappe von `swift`; PATH zeigt nur auf deren Verzeichnis, damit

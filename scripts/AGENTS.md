@@ -371,7 +371,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `alpha` vorgezogen ist
   (`openspec/changes/archive/2026-09-30-lfh-520-cargo-artefakte-isolieren/design.md`).
 - **Playwright fährt drei Projekte** (LFH-729): `chromium` alles, `firefox` und `webkit` nur die
-  Druck-Specs (`frontend/playwright.config.ts`). Die 16 Anteile `e2e k/16` fahren alle
+  Druck-Specs (`frontend/playwright.config.ts`). Die 20 Anteile `e2e k/20` fahren alle
   drei und installieren alle drei Browser. `PW_PROJEKTE=chromium` wählt lokal eine Teilmenge. Schritt 7 bricht vorab
   ab, wenn ein Browser fehlt, und überspringt nie still
   (`openspec/changes/archive/2026-10-01-lfh-729-druck-firefox-webkit-pdf-nachweis/design.md`, D1/D2).
@@ -387,10 +387,12 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   im Namen und in `PW_SHARD` (`ci-stufen.test.sh` hält sie gleich). Auffrischen: das Artefakt
   `e2e-laufzeiten` eines vollen Laufs einchecken; die Zusammenfassung des Jobs „e2e-Bericht“
   (`e2e.yml`) zeigt, wie weit der langsamste Anteil über dem Mittel liegt.
-- **Die Rust-Suite läuft in der CI auf sieben Runnern** (LLH-2484, ADR-0160): je drei Anteile
+- **Die Rust-Suite läuft in der CI auf acht Runnern** (LLH-2484, ADR-0160): je drei Anteile
   Unit-Tests der Bibliotheken (`RUST_TEIL=bibliothek`) und Integrationstests (`integration`) mit
-  `RUST_ANTEIL=k/n` über `--nur rust-tests`, dazu `RUST_TEIL=rest` über `--nur rust` (Binaries,
-  Beispiele, Doku-Tests, Hülle, Schritt 15 und 19). Ein Anteil fährt jeden n-ten Test der nach
+  `RUST_ANTEIL=k/n` über `--nur rust-tests`, dazu `RUST_TEIL=rest` über `--nur rust-rest`
+  (Binaries, Beispiele, Doku-Tests, Hülle, Schritt 19) und `seeds` über `--nur dev-seeds`
+  (Schritt 15). Zusammen sind das die Schritte des Bündels `rust`; Schritt 19 bleibt in `rest`,
+  weil nur `rest` den Cache schreibt und der die Abhängigkeiten der Binary-Jobs enthalten muss. Ein Anteil fährt jeden n-ten Test der nach
   Namen sortierten Liste aller seiner Testprogramme, über `cargo test … -- --exact <Namen>`.
   Lokal und ohne `RUST_TEIL` bleibt Schritt 4 ein Aufruf. Ein neuer Test braucht dafür nichts;
   ein Test, der nur zusammen mit einem anderen im selben Prozess grün ist, fällt hier auf.

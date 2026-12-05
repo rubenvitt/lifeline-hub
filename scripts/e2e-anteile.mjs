@@ -241,7 +241,7 @@ function aktualisieren(argv) {
     options: {
       aus: { type: 'string', multiple: true },
       nach: { type: 'string' },
-      anteile: { type: 'string', default: '16' },
+      anteile: { type: 'string', default: '20' },
     },
   });
   if (!values.aus?.length || !values.nach) {
