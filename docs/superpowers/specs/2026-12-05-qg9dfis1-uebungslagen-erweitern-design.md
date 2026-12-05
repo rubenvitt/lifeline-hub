@@ -161,9 +161,8 @@ Fristeinstellungen der Organisation gerechnet (wie bisher, D10).
 - **Entfernen deaktiviert, löscht nicht.** Die Anwendung hat keinen Löschweg für Konten, und
   Zugangsprotokoll, Audit und Sitzungen verweisen auf sie. „Entfernen“ der Lage deaktiviert die
   beiden Konten (Sitzungen enden) und lässt die Marke stehen. Ein späterer Import mit Häkchen nimmt
-  ein deaktiviertes Demo-Konto desselben Namens wieder (aktivieren, neues Einmalpasswort); ein
-  aktives oder ein **nicht** markiertes Konto desselben Namens bricht den Import mit 409 ab und
-  nennt den Namen.
+  ein Demo-Konto desselben Namens wieder (aktivieren, neues Einmalpasswort); ein **nicht**
+  markiertes Konto desselben Namens bricht den Import mit 409 ab und nennt den Namen.
 - **Wiederaufnahme statt 409 bei eigenen Konten:** Hat ein Admin ein Übungskonto nach dem
   Entfernen von Hand wieder aktiviert, nimmt der nächste Import mit Häkchen es trotzdem wieder
   (neues Einmalpasswort, Sitzungen enden). 409 gibt es nur bei einem **nicht** markierten Konto
