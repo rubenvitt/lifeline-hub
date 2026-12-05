@@ -568,13 +568,16 @@ pub async fn ensure_akten(conn: &mut SqliteConnection) -> Result<(), AppError> {
     }
     let ich = ich(conn).await?;
     let jetzt = crate::zeit::jetzt();
-    const OHNE_AKTE: &str = "(e.geloescht_at IS NULL OR e.geloescht_at = '') AND e.spiegel = 0 \
-           AND NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) \
-           AND NOT EXISTS (SELECT 1 FROM einsatz_fuehrung f WHERE f.einsatz_id = e.id) \
+    // Ohne Demo- und Review-Einsätze: sie verlassen die Instanz nie (ADR-0158).
+    const OHNE_AKTE: &str = concat!(
+        "(e.geloescht_at IS NULL OR e.geloescht_at = '') AND e.spiegel = 0 AND ",
+        crate::einsatz::verlaesst_instanz_sql!(),
+        " AND NOT EXISTS (SELECT 1 FROM einsatz_fuehrung f WHERE f.einsatz_id = e.id) \
            AND EXISTS (SELECT 1 FROM instanz_kopplung_org o \
                        JOIN instanz_kopplung k ON k.id = o.kopplung_id \
                        WHERE o.org_id = e.org_id AND o.widerrufen_at IS NULL \
-                         AND k.zustand IN ('angebahnt', 'aktiv'))";
+                         AND k.zustand IN ('angebahnt', 'aktiv'))"
+    );
     // Kennung wie beim ersten Liefern (`spiegel::liefern::ensure_kennung`): mit Zufallsteil.
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE einsatz SET kennung = ? || '/' || id || '-' || lower(hex(randomblob(4))) \

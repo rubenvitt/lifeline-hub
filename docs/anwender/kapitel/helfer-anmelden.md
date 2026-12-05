@@ -377,6 +377,11 @@ erreicht das ELW mit dem nächsten Abgleich.
 - Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden, und endet mit dem
   Abschluss des Einsatzes. Wird er wieder geöffnet, bleibt sie beendet; der alte QR-Code nimmt
   nichts mehr an, die Einsatzleitung legt eine neue Einladung an.
+- Ausnahme ist der **Review-Zugang** eines Testservers, ein Schalter des Betriebs für die
+  App-Prüfung der Stores: Dort hält der Server am Einsatz „App-Review (Testzugang)“ eine Einladung
+  ohne Ablauf und bestätigt Anmeldungen darüber selbst. Das Paneel „Helfer“ zeigt dann den Hinweis
+  „Review-Zugang“ statt der Gültigkeit; neu einladen und widerrufen kann dort nur der Betrieb. Auf
+  einem Server im Einsatzbetrieb gibt es das nicht.
 - Der **Org-QR** und ein **Helfergerät** gelten ohne Frist, bis ein System-Admin sie ersetzt,
   widerruft, sperrt oder entfernt.
 - Eine Anmeldung, die niemand bestätigt, verfällt nach **2 Stunden**.

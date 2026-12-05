@@ -50,6 +50,9 @@ pub struct HelferEinladungAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     pub expires_at: String,
+    /// Die Einladung hält der Server für den Review-Zugang (ADR-0158): ohne Ablauf, und die
+    /// Leitung kann sie weder ersetzen noch widerrufen. Sonst `false`.
+    pub review_access: bool,
 }
 
 /// Prüft die gewünschte Gültigkeit in Minuten (400 außerhalb von 1 bis [`HOECHSTENS_MINUTEN`]:
@@ -106,6 +109,8 @@ pub async fn anlegen(
         code: Some(code),
         url: None,
         expires_at,
+        // Die Marke setzt nur `helfer::review_zugang`, nie dieser Weg.
+        review_access: false,
     })
 }
 
@@ -155,20 +160,23 @@ pub async fn gueltige(
     pool: &SqlitePool,
     einsatz_id: i64,
 ) -> Result<Option<HelferEinladungAnzeige>, AppError> {
-    let zeile: Option<(i64, String)> = sqlx::query_as(
-        "SELECT id, laeuft_ab_at FROM helfer_einladung \
+    let zeile: Option<(i64, String, bool)> = sqlx::query_as(
+        "SELECT id, laeuft_ab_at, review_zugang <> 0 FROM helfer_einladung \
          WHERE einsatz_id = ? AND widerrufen_at IS NULL AND laeuft_ab_at > datetime('now') \
          ORDER BY id DESC LIMIT 1",
     )
     .bind(einsatz_id)
     .fetch_optional(pool)
     .await?;
-    Ok(zeile.map(|(id, expires_at)| HelferEinladungAnzeige {
-        id,
-        code: None,
-        url: None,
-        expires_at,
-    }))
+    Ok(
+        zeile.map(|(id, expires_at, review_access)| HelferEinladungAnzeige {
+            id,
+            code: None,
+            url: None,
+            expires_at,
+            review_access,
+        }),
+    )
 }
 
 /// Ob eine sonst gültige Einladung zum Code [`EINLOESUNGEN_MAX`] erreicht hat.

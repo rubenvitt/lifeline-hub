@@ -305,6 +305,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   }
 
   const { invitation, led_by: fuehrendeStelle, relay_supported: vermittelbar } = helferQ.data;
+  // Review-Zugang (ADR-0158): die Einladung hält der Server; die Routen dafür sind 409.
+  const reviewZugang = invitation?.review_access === true;
 
   // Am Spiegel ohne Vermittlung kommt kein Helfer über die Heimat herein: nur der Hinweis.
   if (spiegel && !vermittelbar) {
@@ -504,7 +506,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
         aktion={
           spiegel
             ? fuehrendeStelle && <Marke>{`entscheidet ${fuehrendeStelle}`}</Marke>
-            : darf && (
+            : darf &&
+              !reviewZugang && (
                 <Button
                   type="primary"
                   icon={<IconPersonPlus />}
@@ -547,27 +550,49 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
                   Selbstanmeldung aus der App
                 </Textstufe>
               </Stapel>
-              <div data-lfh="helfer-einladung">
-                {invitation ? (
-                  <Stapel richtung="zeile" abstand="md" ausrichten="mitte" umbruch>
-                    <Textstufe>
-                      {'Einladung gültig bis '}
-                      <span style={monoStil('mono')}>{zeitKurz(invitation.expires_at, konv)}</span>
-                    </Textstufe>
-                    {darf && (
-                      <Button
-                        loading={einladungWiderrufen.isPending}
-                        onClick={() => einladungWiderrufen.mutate(invitation.id)}
-                      >
-                        Einladung widerrufen
-                      </Button>
-                    )}
-                  </Stapel>
-                ) : (
-                  <Textstufe ton="gedaempft">Keine gültige Einladung</Textstufe>
-                )}
-              </div>
+              {!reviewZugang && (
+                <div data-lfh="helfer-einladung">
+                  {invitation ? (
+                    <Stapel richtung="zeile" abstand="md" ausrichten="mitte" umbruch>
+                      <Textstufe>
+                        {'Einladung gültig bis '}
+                        <span style={monoStil('mono')}>
+                          {zeitKurz(invitation.expires_at, konv)}
+                        </span>
+                      </Textstufe>
+                      {darf && (
+                        <Button
+                          loading={einladungWiderrufen.isPending}
+                          onClick={() => einladungWiderrufen.mutate(invitation.id)}
+                        >
+                          Einladung widerrufen
+                        </Button>
+                      )}
+                    </Stapel>
+                  ) : (
+                    <Textstufe ton="gedaempft">Keine gültige Einladung</Textstufe>
+                  )}
+                </div>
+              )}
             </Stapel>
+          )}
+          {reviewZugang && (
+            <div data-lfh="helfer-review-zugang" data-testid="helfer-review-zugang">
+              <Alert
+                type="info"
+                showIcon
+                title="Review-Zugang"
+                description={
+                  <>
+                    {
+                      'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter '
+                    }
+                    <span style={monoStil('mono')}>LIFELINE_REVIEW_ZUGANG_CODE</span>
+                    {' entfernen und neu starten.'}
+                  </>
+                }
+              />
+            </div>
           )}
           <SpeicherFehler fehler={selbstanmeldung.error} titel="Nicht umgeschaltet" />
           <SpeicherFehler fehler={einladungWiderrufen.error} titel="Nicht widerrufen" />

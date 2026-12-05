@@ -2947,6 +2947,7 @@ mod finalisierung_tests {
             drohne: Default::default(),
             speicher: Default::default(),
             geocoder: Default::default(),
+            review_zugang: Default::default(),
             betreiber: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();

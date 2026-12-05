@@ -317,6 +317,15 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_BETREIBER", value_delimiter = ',')]
     pub betreiber: Vec<String>,
 
+    /// Review-Zugang der Helfer-App (LLH-2405, ADR-0158): der Code einer Helfer-Einladung, die
+    /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
+    /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
+    /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
+    /// erreichen. Ohne den Schalter widerruft der Start eine solche Einladung. Der Wert muss die
+    /// Form eines Einladungscodes haben (8 Zeichen), sonst bricht der Start ab.
+    #[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE", hide_env_values = true)]
+    pub review_zugang_code: Option<GeheimesPasswort>,
+
     /// Optionales Subkommando. Ohne Subkommando wird der Server gestartet.
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -2811,5 +2820,18 @@ mod tests {
     fn scanner_ohne_fail_open_bleibt_still() {
         let cfg = parse_hermetisch(["lifeline-hub", "--clamav-addr", "127.0.0.1:3310"]);
         assert!(cfg.clamav_startup_messages().is_empty());
+    }
+
+    /// `--help` druckt den Wert einer gesetzten Variablen hinter `[env: …]`; der Code des
+    /// Review-Zugangs ist ein Geheimnis (ADR-0158).
+    #[test]
+    fn hilfe_nennt_den_wert_des_review_zugangs_nicht() {
+        use clap::CommandFactory;
+        let cmd = Config::command();
+        let arg = cmd
+            .get_arguments()
+            .find(|a| a.get_id() == "review_zugang_code")
+            .expect("Argument review_zugang_code");
+        assert!(arg.is_hide_env_values_set());
     }
 }

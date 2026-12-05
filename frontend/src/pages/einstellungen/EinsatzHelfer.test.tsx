@@ -104,7 +104,13 @@ function stelleBereit(a: Aufbau = {}) {
       const body = await request.json();
       aufrufe.push({ pfad: 'einladen', body });
       return HttpResponse.json(
-        { id: 9, code: 'ABCD2345', url: null, expires_at: '2026-11-25 12:00:00' },
+        {
+          id: 9,
+          code: 'ABCD2345',
+          url: null,
+          expires_at: '2026-11-25 12:00:00',
+          review_access: false,
+        },
         { status: 201 },
       );
     }),
@@ -357,7 +363,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
 
   it('fragt vor einer neuen Einladung, solange eine gültige besteht', async () => {
     stelleBereit({
-      invitation: { id: 3, expires_at: '2026-11-25 20:00:00' },
+      invitation: { id: 3, expires_at: '2026-11-25 20:00:00', review_access: false },
     });
     rendern();
     await userEvent.click(await screen.findByRole('button', { name: /Helfer einladen/ }));
@@ -371,6 +377,36 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(screen.queryByRole('button', { name: 'Einladen' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Neue Einladung' }));
     expect(await screen.findByRole('button', { name: 'Einladen' })).toBeInTheDocument();
+  });
+
+  it('zeigt am Review-Einsatz den Hinweis statt Gültigkeit und Knöpfen', async () => {
+    stelleBereit({
+      invitation: { id: 9, expires_at: '9999-12-31 23:59:59', review_access: true },
+    });
+    rendern();
+    const hinweis = await screen.findByTestId('helfer-review-zugang');
+    expect(hinweis).toHaveTextContent('Review-Zugang');
+    expect(hinweis).toHaveTextContent(
+      'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, ' +
+        'wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter ' +
+        'LIFELINE_REVIEW_ZUGANG_CODE entfernen und neu starten.',
+    );
+    expect(screen.queryByText(/Einladung gültig bis/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/9999/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einladung widerrufen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Helfer einladen/ })).not.toBeInTheDocument();
+    // Die Selbstanmeldung aus der App bleibt bedienbar.
+    expect(screen.getByRole('switch', { name: 'Selbstanmeldung aus der App' })).toBeEnabled();
+  });
+
+  it('zeigt an einer gewöhnlichen Einladung keinen Review-Hinweis', async () => {
+    stelleBereit({
+      invitation: { id: 3, expires_at: '2026-11-25 20:00:00', review_access: false },
+    });
+    rendern();
+    expect(await screen.findByText(/Einladung gültig bis/)).toBeInTheDocument();
+    expect(screen.queryByTestId('helfer-review-zugang')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Helfer einladen/ })).toBeInTheDocument();
   });
 
   it('schließt den Dialog mit dem Code nicht per Escape', async () => {
@@ -397,7 +433,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     let abrufe = 0;
     stelleBereit({
       helpers: [helfer(2, 'unbestaetigt')],
-      invitation: { id: 3, expires_at: '2026-11-25 20:00:00' },
+      invitation: { id: 3, expires_at: '2026-11-25 20:00:00', review_access: false },
     });
     server.use(
       http.get('/api/incidents/1/helpers', () => {
@@ -405,7 +441,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
         if (abrufe > 1) return HttpResponse.json({ error: 'Kaputt' }, { status: 500 });
         return HttpResponse.json({
           helpers: [helfer(2, 'unbestaetigt')],
-          invitation: { id: 3, expires_at: '2026-11-25 20:00:00' },
+          invitation: { id: 3, expires_at: '2026-11-25 20:00:00', review_access: false },
           tracking_enabled: true,
           person_tracking_allowed: false,
         });

@@ -6,9 +6,9 @@ Data: The profile (name, qualifications, optional phone) stays on the device unt
 
 Location: The app requests "When In Use" only, never "Always", and only after "Mich orten lassen" is chosen. Background location (UIBackgroundModes location) runs only while the device is signed in and confirmed by incident command; it starts only from the foreground and is visible through the location indicator and a Live Activity. "Pausieren" pauses sending, "Ich bin raus" ends it. Positions go only to the organisation's server; no history is stored on the device.
 
-Access for review (operation invitation, valid up to 72 hours):
+Access for review (standing test access):
 Zugang: <Serveradresse und Code der Einladung, gültig bis …>
 1. Open the app, tap "Los geht's", then "Adresse eingeben" and enter the server address. Create the profile ("Wer bist du?": a name is enough) and tap "Speichern".
 2. Open the menu, tap "Code eingeben", enter server address and code.
 3. Choose a unit, optionally "Mich orten lassen" (then allow location "While Using the App"), tap "Anmelden".
-4. The device then waits for confirmation by incident command ("Wartet auf Bestätigung"). We check the test server several times a day during the review window and confirm waiting devices; afterwards tasks can be received and, with "Mich orten lassen", the position is sent.
+4. The device shows "Wartet auf Bestätigung" for a moment. The test server confirms devices that sign in with this access by itself within about 15 seconds ("Angemeldet"); no one has to act on our side. About half a minute later a sample task arrives. With "Mich orten lassen" the position is sent afterwards.

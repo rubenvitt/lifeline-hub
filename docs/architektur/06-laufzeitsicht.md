@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 04.12.2026 (Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 04.12.2026 (Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -29,6 +29,7 @@ werden hier nicht wiederholt.
 | 6.6h | Fremdebene aus URL beim Lesen nachholen | `src/karte_fremdebene`, `src/adapter` (`ziel.rs`), `frontend/src/pages/lagekarte` |
 | 6.6i | Versand an eine Externe Stelle | `src/ausgang`, `src/adapter`, `src/routes` (`ausgang.rs`) |
 | 6.6j | Helfer-App: Selbstanmeldung an der Heimat und Vermittlung Hub → ELW | `src/helfer` (`geraet.rs`, `vermittlung`), `src/routes` (`helfer_geraet.rs`), `src/instanz` (`spiegel`) |
+| 6.6k | Helfer-App: Review-Zugang, der Server bestätigt selbst | `src/helfer` (`review_zugang.rs`, `bestaetigung.rs`), `src/routes` (`helfer.rs`), `src/auftrag` |
 | 6.7 | Kartenkacheln über Proxy, Cache und Offline-Karte | `src/karte`, `karten-service` |
 | 6.8 | Benachrichtigung und Web Push | `src/benachrichtigung`, `src/web_push`, `frontend/src/alarm` |
 | 6.8a | Hinweis über den Hub | `src/instanz` (`spiegel`), `src/benachrichtigung` |
@@ -1120,6 +1121,54 @@ sequenceDiagram
 - Wechselt die Führung, enden die vermittelten Kopplungen mit `lead_changed`
   (`hub::beende_vermittelte_tx`); was keine Instanzkopplung mehr trägt, beendet der Takt an
   beiden Seiten (`hub::beende_verwaiste`).
+
+## 6.6k Helfer-App: Review-Zugang, der Server bestätigt selbst
+
+Mit dem Startschalter `--review-zugang-code` hält ein Testserver einen stehenden Zugang für die
+App-Review (LLH-2405,
+[ADR-0158](entscheidungen/ADR-0158-ein-review-zugang-bestaetigt-helfer-nur-mit-startschalter-und-nur-an-der-review-einladung.md)).
+Ohne Schalter gibt es den Ablauf nicht; der Start widerruft dann eine frühere Review-Einladung.
+
+```mermaid
+sequenceDiagram
+  participant Op as Betrieb (Shell, Container)
+  participant BE as lifeline-hub (src/main.rs)
+  participant RZ as src/helfer/review_zugang.rs
+  participant DB as SQLite (lifeline.db)
+  participant HA as Helfer-App
+  participant RT as src/routes/helfer.rs
+  Op->>BE: Start mit LIFELINE_REVIEW_ZUGANG_CODE
+  BE->>RZ: start (einmal, dann alle 60 s)
+  RZ->>DB: sichern: Einsatz, Einheit, Einladung mit Marke review_zugang
+  HA->>RT: Code einlösen
+  RT->>DB: Kopplung, unbestätigt
+  RT-->>HA: „Wartet auf Bestätigung“
+  RT->>RZ: nach_einloesen
+  RZ->>DB: nach 2 s bestaetigung::bestaetigen (Kraft im Review-Team)
+  RZ->>DB: nach weiteren 30 s Beispielauftrag an die Person
+  RZ-->>HA: Live-Ereignis, Push (auftrag::nach_erteilung)
+```
+
+- `sichern` (`src/helfer/review_zugang.rs`) ist eine Transaktion und läuft beim Start und im Takt
+  (`TAKT` = 60 s): Es legt den Einsatz „App-Review (Testzugang)“ mit der Einheit „Review-Team“ an,
+  wenn keiner läuft, hält die Einladung ohne Ablauf (`OHNE_ABLAUF`) und widerruft jede andere
+  Review-Einladung; der Code einer widerrufenen wird frei. Ersteller ist der älteste aktive
+  System-Admin; ohne ihn richtet der Lauf nichts ein. Trägt eine gewöhnliche Einladung den Code,
+  bleibt sie unberührt und der Lauf meldet es.
+- Bestätigt wird nur eine Kopplung, deren Einladung die Marke trägt, nicht widerrufen ist, zum
+  selben Einsatz gehört und den Code-Hash des Schalters hat (`is_review_kopplung`). Hat die
+  Einsatzleitung schon entschieden, tut der Server nichts. Fristen: `BESTAETIGEN_NACH` = 2 s,
+  `AUFTRAG_NACH` = 30 s; Kopplungen, die ein Neustart dazwischen traf, holt der Takt nach
+  (`nachzuegler`).
+- Die Einladung eines Review-Einsatzes verwaltet nur der Server: Anlegen (Ersetzen) und Widerrufen
+  über die Routen enden mit 409 (`src/routes/helfer.rs`).
+- Der Review-Einsatz verlässt die Instanz nie: Spiegel (`src/instanz/spiegel/liefern.rs`),
+  Führungsakte (`src/instanz/fuehrung/repo.rs`), Hinweisziele
+  (`src/instanz/spiegel/hinweis.rs`), Verwahrung (`src/instanz/spiegel/lebensende.rs`), Archiv
+  (`src/einsatz/archiv.rs`) und das Band der gesperrten Hubs für iOS-Push
+  (`src/einsatz/repo.rs`) nehmen ihn wie Demo-Einsätze über `einsatz::verlaesst_instanz_sql!`
+  aus (`src/einsatz/mod.rs`), auch nach dem Widerruf seiner Einladung. Für den Abgleichstakt
+  einer Kopplung zählt er nicht als aktiver Einsatz (`src/instanz/spiegel/takt.rs`).
 
 ## 6.7 Kartenkacheln über Proxy, Cache und Offline-Karte
 

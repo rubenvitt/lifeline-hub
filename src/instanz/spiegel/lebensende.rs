@@ -253,8 +253,8 @@ pub async fn geloescht_uebernehmen(
 
 /// Meldende Seite: eigene Einsätze der Orgs dieser Kopplung, die zur Verwahrung fällig sind (D4):
 /// abgeschlossen, Nachbereitung bis `jetzt` abgelaufen, weder vorgemerkt noch geschwärzt noch
-/// schon beim Abräumen, kein Löschersuchen offen, kein Demo-Einsatz. Setzt die Kennung, falls der
-/// Einsatz noch nie geliefert wurde.
+/// schon beim Abräumen, kein Löschersuchen offen, kein Demo- oder Review-Einsatz. Setzt die
+/// Kennung, falls der Einsatz noch nie geliefert wurde.
 pub async fn faellige_verwahrungen(
     conn: &mut SqliteConnection,
     eigene_kennung: &str,
@@ -267,19 +267,19 @@ pub async fn faellige_verwahrungen(
         if rest == 0 {
             break;
         }
-        let faellig: Vec<super::liefern::Gefuehrt> = sqlx::query_as(
+        let faellig: Vec<super::liefern::Gefuehrt> = sqlx::query_as(concat!(
             "SELECT e.id, e.kennung, e.freigabestufe, e.status, e.org_id FROM einsatz e \
              WHERE e.org_id = ?1 AND e.spiegel = 0 AND e.status = ?2 \
                AND e.geloescht_at IS NULL AND e.geschwaerzt_at IS NULL \
                AND e.nachbereitung_bis GLOB \
                    '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]' \
-               AND ?3 >= e.nachbereitung_bis \
-               AND NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) \
-               AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
+               AND ?3 >= e.nachbereitung_bis AND ",
+            crate::einsatz::verlaesst_instanz_sql!(),
+            " AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
                AND NOT EXISTS (SELECT 1 FROM schwaerzung_antrag a WHERE a.einsatz_id = e.id \
                                AND a.zurueckgenommen_at IS NULL AND a.vollzogen_at IS NULL) \
              ORDER BY e.id LIMIT ?4",
-        )
+        ))
         .bind(o.org_id)
         .bind(crate::einsatz::STATUS_ABGESCHLOSSEN)
         .bind(jetzt)

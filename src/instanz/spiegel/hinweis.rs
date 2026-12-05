@@ -181,24 +181,24 @@ impl Kanal {
 }
 
 /// Wohin die Hinweise dieses Einsatzes reisen (D4): nur ein Einsatz, den diese Instanz führt und
-/// liefert (ohne Demo-Einsatz und ohne einen zum Abräumen vorgemerkten, wie
+/// liefert (ohne Demo- oder Review-Einsatz und ohne einen zum Abräumen vorgemerkten, wie
 /// [`super::liefern`]), und nur zu einer aktiven Kopplung, die sich meldet und Hinweise annimmt,
 /// mit nicht widerrufener Zuordnung seiner Org. Was nicht geliefert wird, käme am Hub nie an.
 /// Dieselbe Grundmenge liest `ios_push_hub_gesperrt_spalte!` in `einsatz::repo` (LLH-2074, dort
 /// eingeschränkt auf Kopplungen mit Konten vom Hub): wer hier etwas ändert, zieht es dort nach.
 pub async fn ziele(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<Vec<Ziel>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT o.id AS kopplung_org_id, k.gegenueber_web_push AS web_push, \
                 k.gegenueber_ios_push AS ios_push \
          FROM einsatz e \
          JOIN instanz_kopplung_org o ON o.org_id = e.org_id AND o.widerrufen_at IS NULL \
          JOIN instanz_kopplung k ON k.id = o.kopplung_id \
          WHERE e.id = ? AND e.spiegel = 0 AND k.richtung = 'meldet_sich' \
-           AND k.zustand = 'aktiv' AND k.gegenueber_hinweise = 1 \
-           AND NOT EXISTS (SELECT 1 FROM demo_import d WHERE d.einsatz_id = e.id) \
-           AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
+           AND k.zustand = 'aktiv' AND k.gegenueber_hinweise = 1 AND ",
+        crate::einsatz::verlaesst_instanz_sql!(),
+        " AND NOT EXISTS (SELECT 1 FROM einsatz_abraeumen m WHERE m.einsatz_id = e.id) \
          ORDER BY o.id",
-    )
+    ))
     .bind(einsatz_id)
     .fetch_all(&mut *conn)
     .await

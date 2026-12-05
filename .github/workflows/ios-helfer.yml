@@ -352,8 +352,9 @@ jobs:
         if: ${{ always() }}
         run: '[ -z "${ASC_KEY_PATH:-}" ] || rm -rf "$(dirname "$ASC_KEY_PATH")"'
   # App Store (LLH-2384, ADR-0154): bereitet die Version `HELFER_VERSION` mit diesem Build und den
-  # Texten aus ios/Helfer/Store/ vor; einreichen tut Ruben von Hand (Review-Zugang, höchstens
-  # 72 Stunden). Welche Stände, entscheidet das Skript (stabil immer, Beta nur mit `store`, Alpha
+  # Texten aus ios/Helfer/Store/ vor; einreichen tut Ruben von Hand. Den stehenden Review-Zugang
+  # trägt das Skript aus dem Geheimnis HELFER_REVIEW_ZUGANG in leere Notizen ein (ADR-0158).
+  # Welche Stände, entscheidet das Skript (stabil immer, Beta nur mit `store`, Alpha
   # nie; sonst sofort grün), die Bedingung des Jobs bleibt die Signatur-Regel aus ci-stufen.test.sh.
   # Liegt die Version schon bei Apple oder ist sie freigegeben, bleibt der Lauf grün und nennt den
   # nächsten Schritt in der Zusammenfassung. Rot heißt: der Build liegt in TestFlight, aber nicht
@@ -389,6 +390,9 @@ jobs:
           BUILD_NUMMER: ${{ needs.tag.outputs.build }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          # Stehender Review-Zugang (LLH-2405, ADR-0158): eine Zeile mit Serveradresse und Code.
+          # Fehlt das Geheimnis, bleibt der Platzhalter in den Notizen stehen.
+          HELFER_REVIEW_ZUGANG: ${{ secrets.HELFER_REVIEW_ZUGANG }}
         run: mise exec -- node scripts/ios/appstore-vorbereiten.mjs
       - name: Schlüssel löschen
         if: ${{ always() }}
