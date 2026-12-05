@@ -371,7 +371,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   `alpha` vorgezogen ist
   (`openspec/changes/archive/2026-09-30-lfh-520-cargo-artefakte-isolieren/design.md`).
 - **Playwright fährt drei Projekte** (LFH-729): `chromium` alles, `firefox` und `webkit` nur die
-  Druck-Specs (`frontend/playwright.config.ts`). Die 16 Anteile `e2e k/16` fahren alle
+  Druck-Specs (`frontend/playwright.config.ts`). Die 20 Anteile `e2e k/20` fahren alle
   drei und installieren alle drei Browser. `PW_PROJEKTE=chromium` wählt lokal eine Teilmenge. Schritt 7 bricht vorab
   ab, wenn ein Browser fehlt, und überspringt nie still
   (`openspec/changes/archive/2026-10-01-lfh-729-druck-firefox-webkit-pdf-nachweis/design.md`, D1/D2).

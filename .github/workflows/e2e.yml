@@ -1,10 +1,10 @@
-# e2e — die e2e-Suite (Binary, 16 Anteile, Bericht) als wiederverwendbarer Workflow.
+# e2e — die e2e-Suite (Binary, 20 Anteile, Bericht) als wiederverwendbarer Workflow.
 #
 # WIRD AUFGERUFEN, LÄUFT NICHT SELBST LOS (LLH-1889/LLH-1896, ADR „Ein Workflow je Ereignis“):
 # `suiten.yml` ruft ihn auf, und den rufen `ci.yml` bei jedem Push auf `alpha`, `beta`, `main` und
 # `pr.yml` an einem PR mit dem Label `voll` (`workflow_call`, `github.event_name` ist das Ereignis
 # des obersten Aufrufers). Die Checks heißen dann `Suiten / e2e / e2e-Binary`,
-# `Suiten (voll) / e2e / e2e 1/16` usw. Pflicht im Ruleset sind sie nicht (Liste in
+# `Suiten (voll) / e2e / e2e 1/20` usw. Pflicht im Ruleset sind sie nicht (Liste in
 # `scripts/ruleset-pruefen.sh`, scripts/AGENTS.md, „Leichte PR-Prüfung“). Die frühere zweite Stufe an fertigen PRs (LLH-1662, ADR-0026) ist
 # ersetzt; mit ihr fielen die Auslöser am PR, die Gruppenlogik und der Matrix-Trick weg, der
 # Pflicht-Checks fehlen ließ.
@@ -37,7 +37,7 @@ env:
   # zurücknehmen. Messwerte vorher/nachher an der Aufgabe LLH-1664.
   PW_WORKERS: 3
   # Zahl der e2e-Anteile (LLH-2484); dieselbe Zahl steht in der Matrix und in `PW_SHARD`.
-  E2E_ANTEILE: "16"
+  E2E_ANTEILE: "20"
   TZ: Europe/Berlin
 
 jobs:
@@ -81,26 +81,29 @@ jobs:
           path: target/debug/lifeline-hub
           retention-days: 1
 
-  # ── e2e-Suite, auf 16 Runner geteilt, je Test ──────────────────────────────────────────
+  # ── e2e-Suite, auf 20 Runner geteilt, je Test ──────────────────────────────────────────
   e2e:
-    name: e2e ${{ matrix.shard }}/16
+    name: e2e ${{ matrix.shard }}/20
     needs: binaer
     # Ein rotes Binary lässt die Anteile aus.
     if: ${{ !cancelled() && needs.binaer.result == 'success' }}
     runs-on: ubuntu-latest
-    # 16 Anteile, je TEST nach Laufzeit verteilt (LLH-2484, ADR-0160): mit 4 Anteilen je Datei
-    # brauchte ein Anteil bis 57 min, `gate3-trefflaeche` allein über 50 min in einem Worker. Nach
-    # den Messwerten vom 04.12.2026 (33 000 Testsekunden) sind es rechnerisch 12 min je Anteil.
+    # 20 Anteile, je TEST nach Laufzeit verteilt (LLH-2484, ADR-0160): mit 4 Anteilen je Datei
+    # brauchte ein Anteil bis 57 min, `gate3-trefflaeche` allein über 50 min in einem Worker. Mit
+    # 16 gleich geplanten Anteilen lagen sie am 05.12.2026 zwischen 8 und 14,7 min: die Runner sind
+    # verschieden schnell (alle Tests eines Anteils um den Faktor 0,70–1,28), das gleicht keine
+    # Tabelle aus. 20 Anteile planen rund 8 min je Anteil, auch ein langsamer Runner bleibt bei
+    # gut 10 min; mit Binary (warm 7 min) unter 20 min.
     # Die Frist lässt Luft für langsame Runner und die Firefox/WebKit-Systempakete bei leerem
     # apt-Cache (34 min bei einem langsamen Ubuntu-Mirror, PR #338).
     timeout-minutes: 45
     strategy:
-      # Ohne fail-fast: ein roter Shard darf den anderen drei nicht die Diagnose nehmen.
+      # Ohne fail-fast: ein roter Anteil darf den übrigen nicht die Diagnose nehmen.
       fail-fast: false
       # Die Zahl der Anteile steht auch in `E2E_ANTEILE` (Kopf), im Namen und in `PW_SHARD`;
       # `scripts/ci-stufen.test.sh` hält die Stellen gleich.
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -205,9 +208,9 @@ jobs:
         run: chmod +x bin/lifeline-hub
       - name: Runner-Größe
         run: echo "Kerne $(nproc), Speicher $(free -h | awk '/^Mem:/ {print $2}')" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: e2e-Suite (Anteil ${{ matrix.shard }}/16)
+      - name: e2e-Suite (Anteil ${{ matrix.shard }}/20)
         env:
-          PW_SHARD: ${{ matrix.shard }}/16
+          PW_SHARD: ${{ matrix.shard }}/20
           # Erspart die Rust-Toolchain: ohne die Variable fragte die Playwright-Config
           # `cargo metadata` nach dem Target-Verzeichnis.
           PW_BINAER: ${{ github.workspace }}/bin/lifeline-hub
