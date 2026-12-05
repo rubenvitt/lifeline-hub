@@ -152,8 +152,7 @@ pub async fn test_pool() -> SqlitePool {
     let pool = leerer_test_pool().await;
     {
         let mut conn = pool.acquire().await.expect("Test-Verbindung");
-        let abbild =
-            sqlx::sqlite::SqliteOwnedBuf::try_from(vorlage).expect("Abbild kopieren");
+        let abbild = sqlx::sqlite::SqliteOwnedBuf::try_from(vorlage).expect("Abbild kopieren");
         conn.deserialize(None, abbild, false)
             .await
             .expect("Vorlage einspielen");
