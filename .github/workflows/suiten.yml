@@ -20,9 +20,9 @@
 # NUR GITHUB (ADR-0078): Alle Jobs laufen auf `ubuntu-latest`. Der eigene Server für Rust und e2e
 # (LLH-1666, LLH-2014, ADR-0075/0076) ist zurückgebaut.
 #
-# Geteilt, weil die drei schweren Suiten (Rust, Vitest, Playwright) nicht voneinander abhängen;
-# der kritische Pfad ist die Rust-Suite allein. Sie bleibt EIN Job, weil Compile nur einen
-# kleinen Teil ihrer Laufzeit ausmacht und jeder Shard ihn erneut zahlte. Vitest teilt nach
+# Geteilt, weil die drei schweren Suiten (Rust, Vitest, Playwright) nicht voneinander abhängen.
+# Seit LLH-2484 (ADR-0160) ist auch die Rust-Suite geteilt: der Push-Lauf liefert sein Ergebnis in
+# höchstens 20 Minuten, und ein Job von über 100 Minuten hielt ihn allein auf. Vitest teilt nach
 # Dateizahl.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in ci.yml.
@@ -51,22 +51,43 @@ env:
   TZ: Europe/Berlin
 
 jobs:
-  # ── Rust-Suite ──────────────────────────────────────────────────────────────────────
-  # Bewusst NICHT partitioniert (Compile würde je Shard erneut bezahlt). Er pflegt den geteilten
-  # Cargo-Cache (save-if: true, die Vorgabe).
+  # ── Rust-Suite, auf sieben Runner geteilt (LLH-2484, ADR-0160) ─────────────────────────
+  # Bis LLH-2484 EIN Job von bis zu 112 Minuten. Jetzt fahren je drei Anteile die Unit-Tests der
+  # Bibliotheken und die Integrationstests (jeder n-te Test nach Namen, `check-all.sh`,
+  # `rust_tests_anteil`), der Teil `rest` die übrigen Rust-Schritte (Binaries, Doku-Tests, Hülle,
+  # Dev-Seed, Server-Binary wie im Release). Jeder Anteil baut nur, was er braucht; der Bau der
+  # Bibliothek kostet so mehrmals Runnerzeit, aber nicht Wartezeit. `rest` pflegt den geteilten
+  # Cargo-Cache (er baut die meisten Feature-Sätze); alle anderen lesen ihn nur.
   rust:
-    name: Rust-Suite
-    # Auf einem Kanal-Branch läuft dieser Job zu Ende, ein neuer Push wartet (s. Kopf); im PR je Lauf.
+    name: Rust-Suite ${{ matrix.teil }}${{ matrix.anteil && format(' {0}', matrix.anteil) || '' }}
+    # Auf einem Kanal-Branch läuft jeder Anteil zu Ende, ein neuer Push wartet (s. Kopf); im PR je
+    # Lauf. Je Anteil eine Gruppe, sonst liefen die Anteile nacheinander.
     concurrency:
-      group: ci-rust-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      group: ci-rust-${{ matrix.teil }}${{ matrix.anteil }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # 120 statt 90: Ohne Cache-Treffer (nach einer Lockfile-Änderung, und bis ein Lauf ihn neu
-    # schreibt) dauerte Schritt 4 am 26.11. 82 Minuten, mit Auslagerung beim Bauen.
-    timeout-minutes: 120
+    # Gemessen am 04.12.2026 (ein Job): Bau gut 10 min, Unit-Tests 46 min, Integrationstests
+    # 39 min. Ohne Cache-Treffer (nach einer Lockfile-Änderung) baut jeder Anteil die
+    # Abhängigkeiten selbst; die Frist lässt dafür Luft.
+    timeout-minutes: 60
+    strategy:
+      # Ohne fail-fast: ein roter Anteil darf den anderen nicht die Diagnose nehmen.
+      fail-fast: false
+      matrix:
+        include:
+          - { teil: bibliothek, anteil: 1/3 }
+          - { teil: bibliothek, anteil: 2/3 }
+          - { teil: bibliothek, anteil: 3/3 }
+          - { teil: integration, anteil: 1/3 }
+          - { teil: integration, anteil: 2/3 }
+          - { teil: integration, anteil: 3/3 }
+          - { teil: rest, anteil: "" }
     permissions:
       contents: read
       statuses: write
+    env:
+      # Je Anteil ein eigener Status, sonst überschriebe ein grüner Anteil einen roten.
+      WAECHTER_KONTEXT: Rust-Suite Wächter ${{ matrix.teil }}${{ matrix.anteil && format(' {0}', matrix.anteil) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,7 +98,12 @@ jobs:
       # danach“ und jede Minute im Stand-Log.
       # Die GTK-/WebKit-Pakete braucht die Desktop-Hülle (src-tauri, LFH-721): Schritt 4 testet
       # sie mit (`cargo test -p lifeline-desktop`). Umgebung wie nasm, kein Schritt neben check-all.sh.
+      # Die GTK-/WebKit-Pakete nur im Teil `rest`, der die Hülle testet; die Anteile brauchen nasm.
+      - name: System-Werkzeuge für die nativen Crates (Anteile)
+        if: ${{ matrix.teil != 'rest' }}
+        run: ./scripts/apt-pakete.sh nasm
       - name: System-Werkzeuge für die nativen Crates
+        if: ${{ matrix.teil == 'rest' }}
         # Die WebKit-Pakete sind groß: bei tröpfelndem Spiegel reichen 300 s je Versuch nicht
         # (LLH-1420). Was ein abgebrochener Versuch schon geladen hat, bleibt im apt-Cache liegen.
         env:
@@ -91,6 +117,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: rust-openssl-vendored
+          save-if: ${{ matrix.teil == 'rest' }}
           cache-on-failure: true
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
@@ -132,7 +159,7 @@ jobs:
               jetzt="$(cat "$1" 2> /dev/null || true)"
               if [ -z "$jetzt" ] || [ "$jetzt" = "$zuletzt" ]; then continue; fi
               gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state=pending \
-                -f context="Rust-Suite Wächter" -f description="${jetzt:0:139}" > /dev/null 2>&1 || true
+                -f context="$WAECHTER_KONTEXT" -f description="${jetzt:0:139}" > /dev/null 2>&1 || true
               zuletzt="$jetzt"
             done' melder "$stand" > /dev/null 2>&1 &
           echo $! > "$RUNNER_TEMP/waechter-melder.pid"
@@ -148,6 +175,12 @@ jobs:
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
         # Gesetzt wird er vom Melder (Schritt davor); hier steht bewusst kein Token (LLH-2210).
+        # RUST_TEIL und RUST_ANTEIL stehen am Schritt, nicht am Job: rust-cache nimmt jede
+        # `RUST…`-Variable der Umgebung in den Schlüssel auf, dann fände kein Anteil den Cache,
+        # den `rest` ablegt (LLH-2484).
+        env:
+          RUST_TEIL: ${{ matrix.teil }}
+          RUST_ANTEIL: ${{ matrix.anteil }}
         run: |
           # Ohne `pipefail` zählte nur der Exit von `tee` (unten): Seit LLH-2153 (27.11.) war der
           # Job grün, auch wenn check-all.sh „ROT“ meldete (LLH-2164). `run:` ohne `shell:` läuft
@@ -184,7 +217,9 @@ jobs:
                 break
               fi
             done ) &
-          ./scripts/check-all.sh --nur rust 2>&1 | tee "$ausgabe"
+          # Die Anteile fahren nur Schritt 4, `rest` das ganze Bündel (RUST_TEIL, check-all.sh).
+          if [ "$RUST_TEIL" = rest ]; then buendel=rust; else buendel=rust-tests; fi
+          ./scripts/check-all.sh --nur "$buendel" 2>&1 | tee "$ausgabe"
       - name: Wächter-Status abschließen
         if: ${{ always() }}
         env:
@@ -201,7 +236,7 @@ jobs:
           zustand=success
           [ "${{ job.status }}" = success ] || zustand=failure
           gh api "repos/$GITHUB_REPOSITORY/statuses/$STAND_SHA" -f state="$zustand" \
-            -f context="Rust-Suite Wächter" -f description="Lauf beendet: ${{ job.status }}" > /dev/null || true
+            -f context="$WAECHTER_KONTEXT" -f description="Lauf beendet: ${{ job.status }}" > /dev/null || true
       - name: Plattenplatz danach
         if: ${{ always() }}
         run: df -h /

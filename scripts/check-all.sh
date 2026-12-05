@@ -33,6 +33,10 @@ set -euo pipefail
 #                    Cargo.lock nachgezogen (Sekunden bis ~1:30)
 #   --nur rust       cargo test (Workspace, Hülle getrennt),
 #                    Dev-Seed mit Feature dev-seeds          (~19 min)
+#   --nur rust-tests nur Schritt 4 (cargo test), für die Anteile der CI: mit RUST_TEIL=bibliothek
+#                    oder integration und RUST_ANTEIL=k/n fährt er jeden n-ten Test (LLH-2484);
+#                    RUST_TEIL=rest mit `--nur rust` den Rest (Binaries, Beispiele, Doku-Tests,
+#                    Hülle) samt Schritt 15 und 19. Ein Ausschnitt aus `rust`, zählt nicht mit.
 #   --nur frontend   Vitest                                  (~16 min, shardbar)
 #   --nur e2e        Playwright                              (~18 min, shardbar)
 #   --nur binaer     nur das Server-Binary wie im Release, ohne Dev-Abhängigkeiten (LLH-2033),
@@ -163,12 +167,84 @@ schritt_4() {
   # hat (u. a. zwei rustls-Provider, woran `tls::tests::rcgen_pem_ist_per_rustls_ladbar` als
   # Stolperdraht absichtlich bricht). Jedes Produkt läuft mit seinem eigenen Feature-Satz.
   bauziel_pruefen "$ROOT"
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    rust_tests_in_teilen
-  else
-    ohne_dev_env cargo test --workspace --exclude lifeline-desktop
-  fi
+  case "${RUST_TEIL:-}" in
+    bibliothek | integration)
+      rust_tests_anteil
+      return
+      ;;
+    rest) rust_tests_rest ;;
+    "")
+      if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        rust_tests_in_teilen
+      else
+        ohne_dev_env cargo test --workspace --exclude lifeline-desktop
+      fi
+      ;;
+    *)
+      echo "FEHLER: RUST_TEIL='$RUST_TEIL' (erlaubt: bibliothek, integration, rest)." >&2
+      return 1
+      ;;
+  esac
   ohne_dev_env cargo test -p lifeline-desktop
+}
+
+# Die Integrationstests des Workspace (ohne Hülle), als Namen der Testziele aus `cargo metadata`.
+integrationstest_namen() {
+  cargo metadata --format-version 1 --no-deps \
+    | jq -r '.packages[] | select(.name != "lifeline-desktop") | .targets[]
+      | select(.kind | index("test")) | .name' | sort -u
+}
+
+# CI-Anteile der Rust-Suite (LLH-2484, ADR-0160): Bis dahin lief Schritt 4 als EIN Job von gut
+# 95 Minuten. Jetzt fährt jeder Anteil einen Teil (RUST_TEIL) zu einem Bruchteil (RUST_ANTEIL=k/n):
+# `bibliothek` die Unit-Tests der Bibliotheken, `integration` die Integrationstests. Gebaut wird
+# nur, was der Teil braucht. Verteilt wird nach Testnamen: alle Namen der Testprogramme sortiert,
+# jeder n-te ab dem k-ten. Benachbarte Tests eines Moduls (oft gleich teuer, etwa die
+# Migrationstests) landen so in verschiedenen Anteilen. Gefahren wird über `cargo test … --
+# --exact <Namen>`, damit Arbeitsverzeichnis und Umgebung dieselben sind wie im ganzen Lauf; ein
+# Testprogramm ohne Treffer startet nur kurz.
+rust_tests_anteil() {
+  local -a ws=(--workspace --exclude lifeline-desktop) ziele=() programme=() namen=() auswahl=()
+  local k n i ziel
+  if ! [[ "${RUST_ANTEIL:-}" =~ ^([0-9]+)/([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -lt 1 ] \
+    || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+    echo "FEHLER: RUST_ANTEIL='${RUST_ANTEIL:-}' (erwartet k/n mit 1 ≤ k ≤ n)." >&2
+    return 1
+  fi
+  k="${BASH_REMATCH[1]}"
+  n="${BASH_REMATCH[2]}"
+  if [ "$RUST_TEIL" = bibliothek ]; then
+    ziele=(--lib)
+  else
+    while read -r ziel; do ziele+=(--test "$ziel"); done < <(integrationstest_namen)
+    [ "${#ziele[@]}" -gt 0 ] || { echo "FEHLER: keine Integrationstests gefunden (cargo metadata)." >&2; return 1; }
+  fi
+  # Erst in eine Datei: in einer Pipe ginge ein Baufehler unter, und der Anteil liefe mit den
+  # Programmen, die bis dahin fertig waren.
+  local bau
+  bau="$(mktemp)"
+  ohne_dev_env cargo test "${ws[@]}" "${ziele[@]}" --no-run \
+    --message-format=json-render-diagnostics > "$bau" || { rm -f "$bau"; return 1; }
+  mapfile -t programme < <(jq -r \
+    'select(.reason == "compiler-artifact" and .profile.test and .executable != null) | .executable' "$bau")
+  rm -f "$bau"
+  [ "${#programme[@]}" -gt 0 ] || { echo "FEHLER: keine Testprogramme gebaut." >&2; return 1; }
+  mapfile -t namen < <(for p in "${programme[@]}"; do
+    "$p" --list --format terse | sed -n 's/: test$//p'
+  done | LC_ALL=C sort -u)
+  for ((i = k - 1; i < ${#namen[@]}; i += n)); do auswahl+=("${namen[i]}"); done
+  echo "==> Rust-Anteil $RUST_TEIL $k/$n: ${#auswahl[@]} von ${#namen[@]} Tests aus ${#programme[@]} Testprogrammen"
+  [ "${#auswahl[@]}" -gt 0 ] || return 0
+  ohne_dev_env cargo test "${ws[@]}" "${ziele[@]}" -- --exact "${auswahl[@]}"
+}
+
+# Was die Anteile nicht fahren: Unit-Tests der Binaries und Beispiele, die Doku-Tests (die Hülle
+# fährt Schritt 4 danach selbst).
+rust_tests_rest() {
+  local -a ws=(--workspace --exclude lifeline-desktop)
+  ohne_dev_env cargo test "${ws[@]}" --bins --examples
+  testprogramme_loeschen
+  ohne_dev_env cargo test "${ws[@]}" --doc
 }
 
 # Nur in GitHub Actions: Bis LLH-2150 war jede Datei in `tests/` ein eigenes Testprogramm mit
@@ -193,9 +269,7 @@ rust_tests_in_teilen() {
   ohne_dev_env cargo test "${ws[@]}" --lib --bins --examples
   testprogramme_loeschen
   ohne_dev_env cargo test "${ws[@]}" --doc
-  mapfile -t namen < <(cargo metadata --format-version 1 --no-deps \
-    | jq -r '.packages[] | select(.name != "lifeline-desktop") | .targets[]
-      | select(.kind | index("test")) | .name' | sort -u)
+  mapfile -t namen < <(integrationstest_namen)
   anzahl="${#namen[@]}"
   [ "$anzahl" -gt 0 ] || { echo "FEHLER: keine Integrationstests gefunden (cargo metadata)." >&2; return 1; }
   groesse=$(((anzahl + teile - 1) / teile))
@@ -354,13 +428,26 @@ schritt_7() {
     IFS=',' read -ra projekte <<< "$PW_PROJEKTE"
     for projekt in "${projekte[@]}"; do projekt_args+=("--project=$projekt"); done
   fi
+  # Ein Anteil (`PW_SHARD=k/n`, CI) fährt die Tests, die `scripts/e2e-anteile.mjs` ihm nach
+  # gemessener Laufzeit zuteilt, je TEST statt je Datei (LFH-1117, LLH-2484): erst alle Tests
+  # nennen lassen, dann die Testliste des Anteils schreiben, dann `--test-list`. Nicht `--shard`:
+  # das schnitte nach Testzahl und ließe jede Datei ganz.
+  local liste_args=() liste_dir
+  if [ -n "${PW_SHARD:-}" ]; then
+    liste_dir="$(mktemp -d)"
+    PW_BINAER="$binaer" PW_SHARD="$PW_SHARD" PLAYWRIGHT_JSON_OUTPUT_FILE="$liste_dir/tests.json" \
+      $PNPM -C "$FE" exec playwright test --list --reporter=json \
+      ${projekt_args[@]+"${projekt_args[@]}"} > /dev/null
+    $PNPM -C "$FE" exec node "$ROOT/scripts/e2e-anteile.mjs" liste --aus "$liste_dir/tests.json" \
+      --laufzeiten "$FE/e2e/laufzeiten.json" --anteil "$PW_SHARD" --nach "$liste_dir/anteil.txt"
+    liste_args=(--test-list "$liste_dir/anteil.txt")
+  fi
   # Den ermittelten Pfad weitergeben: die Suite nimmt genau das Binary, das hier geprüft wurde,
   # statt Cargo ein zweites Mal (unter `mise exec`, womöglich mit anderer Umgebung) zu fragen.
-  # `PW_SHARD` geht als Umgebung an die Config, nicht als `--shard`: sie verteilt nach
-  # gemessener Laufzeit statt nach Testzahl (LFH-1117, `scripts/e2e-anteile.mjs`).
+  # `PW_SHARD` benennt in der Config den Bericht des Anteils.
   # `${a[@]+…}`: ein leeres Array unter `set -u` bricht in Bash 3.2 (macOS) sonst ab.
   PW_BINAER="$binaer" PW_SHARD="$PW_SHARD" $PNPM -C "$FE" exec playwright test \
-    ${projekt_args[@]+"${projekt_args[@]}"}
+    ${projekt_args[@]+"${projekt_args[@]}"} ${liste_args[@]+"${liste_args[@]}"}
 }
 
 schritt_8() {
@@ -743,8 +830,10 @@ BUENDEL_e2e="7"
 BUENDEL_baut="17"
 BUENDEL_ios="18"
 BUENDEL_android="20"
-# `binaer` ist ein Ausschnitt aus `rust` für den Pflicht-Check im PR und zählt unten nicht mit.
+# `binaer` ist ein Ausschnitt aus `rust` für den Pflicht-Check im PR und zählt unten nicht mit,
+# ebenso `rust-tests` für die Anteile der Rust-Suite in der CI (LLH-2484).
 BUENDEL_binaer="19"
+BUENDEL_rusttests="4"
 BUENDEL_alle="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 22"
 
 # SELBSTPRÜFUNG: die sechs Bündel ergeben zusammen genau die einundzwanzig Schritte von `alle`, jeden
@@ -806,11 +895,12 @@ case "$NUR" in
   e2e)      lauf="$BUENDEL_e2e" ;;
   baut)     lauf="$BUENDEL_baut" ;;
   binaer)   lauf="$BUENDEL_binaer" ;;
+  rust-tests) lauf="$BUENDEL_rusttests" ;;
   ios)      lauf="$BUENDEL_ios" ;;
   android)  lauf="$BUENDEL_android" ;;
   *)
     echo "FEHLER: unbekanntes Bündel '$NUR'." >&2
-    echo "        Erlaubt: alle (Vorgabe), schnell, rust, frontend, e2e, ios, android, baut, binaer" >&2
+    echo "        Erlaubt: alle (Vorgabe), schnell, rust, rust-tests, frontend, e2e, ios, android, baut, binaer" >&2
     exit 2
     ;;
 esac

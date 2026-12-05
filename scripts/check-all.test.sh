@@ -265,10 +265,20 @@ if [ "$1" = metadata ]; then
   printf '%s' '{"packages":[{"name":"lifeline-hub","targets":[{"kind":["lib"],"name":"lifeline_hub"},{"kind":["test"],"name":"a"},{"kind":["test"],"name":"b"},{"kind":["test"],"name":"c"}]},{"name":"push-relais","targets":[{"kind":["test"],"name":"d"}]},{"name":"lifeline-desktop","targets":[{"kind":["test"],"name":"hülle"}]}]}'
   exit 0
 fi
-echo "cargo-lief $*"
+# Nach stderr: stdout von `--no-run --message-format=…` ist JSON (wie bei Cargo).
+echo "cargo-lief $*" >&2
+# Ein Anteil (LLH-2484) liest die gebauten Testprogramme aus den JSON-Meldungen von `--no-run`.
+case "$*" in *--no-run*--message-format=*)
+  printf '{"reason":"compiler-artifact","profile":{"test":true},"executable":"%s"}\n' "$(dirname "$0")/testprog" ;;
+esac
 CARGO
 chmod +x "$ARBEIT/s4/bin/cargo"
-schritt_4_def="$(sed -n '/^schritt_4() {/,/^}/p;/^rust_tests_in_teilen() {/,/^}/p;/^testprogramme_loeschen() {/,/^}/p' "$CHECK_ALL")"
+cat > "$ARBEIT/s4/bin/testprog" <<'PROG'
+#!/bin/sh
+[ "$1" = --list ] && printf 't5: test\nt1: test\nt3: test\nt2: test\nt4: test\nb1: bench\n'
+PROG
+chmod +x "$ARBEIT/s4/bin/testprog"
+schritt_4_def="$(sed -n '/^schritt_4() {/,/^}/p;/^integrationstest_namen() {/,/^}/p;/^rust_tests_[a-z_]*() {/,/^}/p;/^testprogramme_loeschen() {/,/^}/p' "$CHECK_ALL")"
 [ -n "$schritt_4_def" ] || { echo "FAIL 18b schritt_4 fehlt in check-all.sh" >&2; fehler=1; }
 touch "$ARBEIT/s4/target/debug/build/hub/ab12/out/a-ab12" && chmod +x "$ARBEIT/s4/target/debug/build/hub/ab12/out/a-ab12"
 rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEST_TEILE=2; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
@@ -289,6 +299,30 @@ rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=; PATH='$ARBEIT/s4/bin':\"\$PATH
 pruefe "18b lokal grün" 0 "$rc"
 enthaelt "18b lokal ein Aufruf" '^cargo-lief test --workspace --exclude lifeline-desktop$'
 fehlt "18b lokal keine Teile" 'cargo-lief .*--test '
+
+# 18b' — Anteile der Rust-Suite in der CI (LLH-2484): jeder n-te Test der sortierten Namen aller
+# Testprogramme, ab dem k-ten, über `-- --exact`; die Hülle fährt nur der Teil `rest`.
+rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=bibliothek; RUST_ANTEIL=2/3; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
+pruefe "18b' Anteil Bibliothek grün" 0 "$rc"
+enthaelt "18b' Bibliothek baut nur ihre Unit-Tests" '^cargo-lief test --workspace --exclude lifeline-desktop --lib --no-run --message-format=json-render-diagnostics$'
+enthaelt "18b' Bibliothek 2/3: jeder dritte ab dem zweiten, ohne Benchmarks" '^cargo-lief test --workspace --exclude lifeline-desktop --lib -- --exact t2 t5$'
+enthaelt "18b' nennt den Anteil" '^==> Rust-Anteil bibliothek 2/3: 2 von 5 Tests aus 1 Testprogrammen$'
+fehlt "18b' Anteil ohne Hülle" '^cargo-lief test -p lifeline-desktop$'
+rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=integration; RUST_ANTEIL=1/2; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
+pruefe "18b' Anteil Integration grün" 0 "$rc"
+enthaelt "18b' Integration 1/2 über alle Testziele außer der Hülle" '^cargo-lief test --workspace --exclude lifeline-desktop --test a --test b --test c --test d -- --exact t1 t3 t5$'
+rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=rest; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
+pruefe "18b' Teil rest grün" 0 "$rc"
+enthaelt "18b' rest: Binaries und Beispiele" '^cargo-lief test --workspace --exclude lifeline-desktop --bins --examples$'
+enthaelt "18b' rest: Doku-Tests" '^cargo-lief test --workspace --exclude lifeline-desktop --doc$'
+enthaelt "18b' rest: Hülle" '^cargo-lief test -p lifeline-desktop$'
+fehlt "18b' rest: keine Unit-Tests der Bibliothek" 'cargo-lief .*--lib'
+for falsch in 0/3 4/3 3 ""; do
+  rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=bibliothek; RUST_ANTEIL='$falsch'; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
+  pruefe "18b' RUST_ANTEIL='$falsch' ist rot" 1 "$rc"
+done
+rc=0; fahren "ROOT='$ARBEIT/s4'; GITHUB_ACTIONS=1; RUST_TEIL=alles; PATH='$ARBEIT/s4/bin':\"\$PATH\"; $attrappen; $schritt_4_def" 0 4 || rc=$?
+pruefe "18b' unbekannter RUST_TEIL ist rot" 1 "$rc"
 
 # 18c — Schritt 15 baut Bibliothek samt Binary und `dev_present` getrennt von den Unit-Tests
 # (LLH-2164): in einem Aufruf liefen beide großen Übersetzungen parallel, in der CI blieben unter
