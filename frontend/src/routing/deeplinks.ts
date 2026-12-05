@@ -1305,6 +1305,10 @@ export interface NachforderungVorbelegung {
  *
  * Personenbezug (LLH-1573, design.md D3): `bezugPerson` setzt `neu=1` und `?person=<id>` — ein
  * Rettungsmittel für diesen Patienten anfordern; geräumt wie der Stellenbezug.
+ *
+ * Zielraum (LLH-2412): `zielBr` setzt `neu=1` und `?ziel_br=<id>` — „Nachforderung für diesen
+ * BR“; die Seite belegt „Wohin“ mit dem Namen des Raums vor und räumt den Parameter wie den
+ * Stellenbezug. Die Kennung statt des Namens: sie übersteht ein Umbenennen.
  */
 export function nachforderungenPfad(
   einsatzId: number,
@@ -1314,20 +1318,23 @@ export function nachforderungenPfad(
     nachforderung?: number;
     bezugStelle?: number;
     bezugPerson?: number;
+    zielBr?: number;
     stelle?: number;
     nur?: NachforderungenNur;
   } = {},
 ): string {
   const v = opts.vorbelegung;
+  const auftrag = opts.bezugStelle != null || opts.bezugPerson != null || opts.zielBr != null;
   return mitQuery(einsatzModulPfad(einsatzId, 'nachforderungen'), {
     nachforderung: opts.nachforderung,
-    neu: opts.neu || v || opts.bezugStelle != null || opts.bezugPerson != null ? 1 : undefined,
+    neu: opts.neu || v || auftrag ? 1 : undefined,
     art: v?.art,
     bezeichnung: v?.bezeichnung,
     anzahl: v?.anzahl,
     begruendung: v?.begruendung,
     betreuungsstelle: opts.bezugStelle,
     person: opts.bezugPerson,
+    ziel_br: opts.zielBr,
     stelle: opts.stelle,
     nur: opts.nur,
   });
@@ -1360,6 +1367,17 @@ export const NACHFORDERUNG_PERSON_PARAM = 'person';
  */
 export function parseNachforderungPerson(params: URLSearchParams): number | null {
   return parseRouteId(params.get(NACHFORDERUNG_PERSON_PARAM) ?? undefined);
+}
+
+/** Der Query-Schlüssel des Zielraums einer neuen Nachforderung (LLH-2412) — die Seite räumt ihn. */
+export const NACHFORDERUNG_ZIEL_BR_PARAM = 'ziel_br';
+
+/**
+ * Liest den Zielraum einer neuen Nachforderung aus `?ziel_br=<id>` (LLH-2412). Nur eine positive
+ * Ganzzahl gilt; kennt die Seite den Raum nicht (aufgelöst, ohne Freigabe), bleibt „Wohin“ leer.
+ */
+export function parseNachforderungZielBr(params: URLSearchParams): number | null {
+  return parseRouteId(params.get(NACHFORDERUNG_ZIEL_BR_PARAM) ?? undefined);
 }
 
 /** Liest den Filter „für Stelle“ aus `?stelle=<id>` (LLH-1082); Unlesbares heißt kein Filter. */

@@ -393,6 +393,86 @@ describe('NachforderungFormular — Schnellwahl, Vorschläge, Ziel und Bedarfsze
     expect(onAnlegen.mock.calls[1][0].ziel_br_id).toBeUndefined();
   });
 
+  it('ein Zielraum aus „Nachforderung für diesen BR“ belegt Wohin vor, auch über eine Serie (LLH-2412)', async () => {
+    const onAnlegen = vi.fn().mockResolvedValue({});
+    renderMitProviders(
+      <NachforderungFormular
+        card={false}
+        senden={false}
+        onAnlegen={onAnlegen}
+        // Zwei aktive Räume: ohne Zielraum bliebe Wohin leer; ein geplanter Raum zählt auch.
+        raeume={[
+          ...RAEUME,
+          { id: 6, bezeichnung: 'BR Süd', status: 'aktiv' },
+          { id: 8, bezeichnung: 'BR Schule', status: 'geplant' },
+        ]}
+        zielBrId={8}
+      />,
+    );
+    expect(wohin()).toHaveValue('BR Schule');
+    await userEvent.type(was(), 'RTW');
+    await absetzen();
+    await waitFor(() => expect(onAnlegen).toHaveBeenCalledTimes(1));
+    expect(onAnlegen.mock.calls[0][0]).toMatchObject({ art: 'RTW', ziel_br_id: 8 });
+    await waitFor(() => expect(was()).toHaveValue(''));
+    expect(wohin()).toHaveValue('BR Schule');
+  });
+
+  it('ohne Recht zum Anlegen bietet Wohin keinen Raum an; ein bekannter Name auch nicht (LLH-2412)', async () => {
+    const { rerender } = renderMitProviders(
+      <NachforderungFormular card={false} senden={false} onAnlegen={vi.fn()} raeume={RAEUME} />,
+    );
+    await userEvent.clear(wohin());
+    await userEvent.type(wohin(), 'BR Ost');
+    expect(screen.queryByText(/als Bereitstellungsraum anlegen/)).toBeNull();
+
+    rerender(
+      <NachforderungFormular
+        card={false}
+        senden={false}
+        onAnlegen={vi.fn()}
+        raeume={RAEUME}
+        abschnitte={ABSCHNITTE}
+        onRaumAnlegen={vi.fn()}
+      />,
+    );
+    await userEvent.clear(wohin());
+    await userEvent.type(wohin(), 'ea deich');
+    expect(screen.queryByText(/als Bereitstellungsraum anlegen/)).toBeNull();
+  });
+
+  it('lehnt der Server das Anlegen ab, steht der Grund unter Wohin und der Name bleibt (LLH-2412)', async () => {
+    const onRaumAnlegen = vi.fn().mockRejectedValue(new Error('Keine Berechtigung'));
+    renderMitProviders(
+      <NachforderungFormular
+        card={false}
+        senden={false}
+        onAnlegen={vi.fn()}
+        raeume={RAEUME}
+        onRaumAnlegen={onRaumAnlegen}
+      />,
+    );
+    await userEvent.clear(wohin());
+    await userEvent.type(wohin(), 'BR Ost');
+    await userEvent.click(await screen.findByText('„BR Ost“ als Bereitstellungsraum anlegen'));
+    await waitFor(() => expect(onRaumAnlegen).toHaveBeenCalledWith('BR Ost'));
+    expect(await screen.findByText('Bereitstellungsraum nicht angelegt')).toBeInTheDocument();
+    expect(wohin()).toHaveValue('BR Ost');
+  });
+
+  it('ein unbekannter oder aufgelöster Zielraum lässt Wohin bei der üblichen Vorgabe (LLH-2412)', () => {
+    renderMitProviders(
+      <NachforderungFormular
+        card={false}
+        senden={false}
+        onAnlegen={vi.fn()}
+        raeume={RAEUME}
+        zielBrId={5}
+      />,
+    );
+    expect(wohin()).toHaveValue('BR Nord');
+  });
+
   it('ohne aktiven Raum bleibt Wohin leer und geht ohne Ziel', async () => {
     const onAnlegen = vi.fn().mockResolvedValue({});
     renderMitProviders(

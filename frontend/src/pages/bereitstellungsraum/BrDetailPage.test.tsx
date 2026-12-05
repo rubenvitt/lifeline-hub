@@ -1864,6 +1864,92 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
   });
 });
 
+describe('BrDetailPage — erwartete Nachforderungen (LLH-2412)', () => {
+  const GERAET_ME = {
+    id: 9,
+    anzeigename: 'BR Alpha · Tablet',
+    benutzername: 'geraet-4',
+    system_rolle: 'keiner',
+    org_rolle: 'keine',
+    aktiv: true,
+    erstellt_at: '2026-10-04',
+    totp_aktiviert: false,
+    passwort_gesetzt: false,
+    geraet: {
+      kopplung_id: 4,
+      einsatz_id: 1,
+      ansicht: 'bereitstellungsraum',
+      br_id: 1,
+      stelle: 'BR Alpha',
+      bezeichnung: 'Tablet',
+      laeuft_ab_at: '2026-10-05 12:00:00',
+    },
+  };
+  const RTW = {
+    id: 7,
+    einsatz_id: 1,
+    art: 'RTW',
+    anzahl: 2,
+    adressat_kategorie: 'leitstelle',
+    prioritaet: 'normal',
+    status: 'angefordert',
+    angefordert_at: '2026-10-15 10:00:00',
+    erstellt_at: '2026-10-15 10:00:00',
+    erstellt_von_id: 1,
+    ist_offen: true,
+    material_ids: [],
+    einheit_ids: [],
+    einheit_ids_am_raum: [],
+    zusage_rufnamen: [],
+    ziel_br_id: 1,
+  };
+
+  function seite(br: BrDetail = brDetail()) {
+    const abrufe: string[] = [];
+    server.use(
+      http.get('/api/incidents/1', () => HttpResponse.json(einsatz())),
+      http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
+      http.get('/api/incidents/1/units', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/resource-requests', () => {
+        abrufe.push('nachforderungen');
+        return HttpResponse.json([RTW, { ...RTW, id: 8, art: 'NEF', ziel_br_id: 2 }]);
+      }),
+    );
+    renderBrDetail();
+    return abrufe;
+  }
+
+  it('nennt die Nachforderungen mit diesem Raum als Ziel mit Sprung und „Nachforderung für diesen BR“', async () => {
+    seite();
+    const sektion = await screen.findByRole('region', { name: 'Erwartet aus Nachforderungen' });
+    expect(await within(sektion).findByRole('link', { name: '2× RTW' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/nachforderungen?nachforderung=7',
+    );
+    expect(within(sektion).queryByText(/NEF/)).toBeNull();
+    expect(
+      within(sektion).getByRole('link', { name: /Nachforderung für diesen BR/ }),
+    ).toHaveAttribute('href', '/einsaetze/1/nachforderungen?neu=1&ziel_br=1');
+  });
+
+  it('ein aufgelöster Raum ist kein Ziel mehr: Liste ja, „Nachforderung für diesen BR“ nein', async () => {
+    seite(brDetail({ status: 'aufgeloest' }));
+    const sektion = await screen.findByRole('region', { name: 'Erwartet aus Nachforderungen' });
+    await within(sektion).findByRole('link', { name: '2× RTW' });
+    expect(within(sektion).queryByRole('link', { name: /Nachforderung für diesen BR/ })).toBeNull();
+  });
+
+  it('am BR-Gerät keine Sektion und kein Abruf der Nachforderungen', async () => {
+    server.use(http.get('/api/auth/me', () => HttpResponse.json(GERAET_ME)));
+    const abrufe = seite();
+    expect(await screen.findByText('Bereitgestellte Einheiten')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('region', { name: 'Erwartet aus Nachforderungen' })).toBeNull();
+    expect(abrufe).toEqual([]);
+  });
+});
+
 /** 14:30 Berliner Sommerzeit (12:30 UTC) am 15.10.2026. */
 const JETZT = new Date('2026-10-15T14:30:00+02:00');
 

@@ -88,6 +88,8 @@ import {
   parseNachforderungPerson,
   parseNachforderungStelle,
   parseNachforderungVorbelegung,
+  parseNachforderungZielBr,
+  NACHFORDERUNG_ZIEL_BR_PARAM,
   auftraegePfad,
   parseAuftraegeReiter,
   parseUhsBereich,
@@ -1430,6 +1432,19 @@ describe('deeplinks — Nachforderung mit Vorbelegung (LFH-634)', () => {
     expect(parseNachforderungVorbelegung(p)).toBeNull();
     for (const wert of ['0', '-1', 'abc', '']) {
       expect(parseNachforderungPerson(new URLSearchParams({ person: wert }))).toBeNull();
+    }
+  });
+
+  it('Zielraum setzt neu=1 und ziel_br, ohne Vorbelegung (LLH-2412)', () => {
+    const pfad = nachforderungenPfad(E, { zielBr: 9 });
+    expect(pfad).toBe('/einsaetze/5/nachforderungen?neu=1&ziel_br=9');
+    const p = params(pfad);
+    expect(parseNachforderungZielBr(p)).toBe(9);
+    expect(parseNachforderungBezug(p)).toBeNull();
+    expect(parseNachforderungVorbelegung(p)).toBeNull();
+    expect(NACHFORDERUNG_ZIEL_BR_PARAM).toBe('ziel_br');
+    for (const wert of ['0', '-1', 'abc', '']) {
+      expect(parseNachforderungZielBr(new URLSearchParams({ ziel_br: wert }))).toBeNull();
     }
   });
 
