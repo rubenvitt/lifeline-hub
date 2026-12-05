@@ -40,21 +40,24 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { VERBINDUNGSMITTEL_LABEL, verbindungsVerweis } from '../components/verbindungen';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
-import { useOhneVerbindung } from '../offline/verbindung';
+import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
 import {
   einheitDetailPfad,
   einsatzabschnittePfad,
   einsatzdatenPfad,
   fahrzeugePfad,
-  funkplanPfad,
   kommunikationsplanPfad,
   befehlDetailPfad,
   lageberichtDetailPfad,
   parseFunkplanAnsicht,
+  type EinheitFeld,
   type FunkplanAnsicht,
 } from '../routing/deeplinks';
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
+import SprechgruppeZuordnenDialog from '../fernmeldewesen/SprechgruppeZuordnenDialog';
+import { KEIN_SCHREIBRECHT_IM_EINSATZ } from '../fernmeldewesen/skizze/bedienung';
+import { bedingungszeichenText } from '../fernmeldewesen/skizzenZeichen';
 import {
   DRUCKFORMAT_VORGABE,
   skizzenDruckKlasse,
@@ -135,6 +138,12 @@ import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
  *   Skizze wählt ein Klick auf einen Betroffenen das Element. Bearbeitet wird nur mit
  *   Schreibrecht und Verbindung (`useSkizzenAktionen`, sonst schreibgeschützt). Der Druck der
  *   Skizze hängt die Funkplan-Tabelle als Anlage ab neuer Seite an (`data-lfh="druck-anlage"`).
+ * - **Lücken tragen ihren Ausweg** (LLH-2432,
+ *   `docs/superpowers/specs/2026-12-04-w3usu761-funkplan-luecken-feldsprung-design.md`): ein
+ *   Treffer an Abschnitt oder Einheit führt mit Feldmarke (`?feld=`) auf das Feld, an dem die
+ *   Angabe fehlt. Die beiden Sprechgruppen-Lücken handeln am Treffer: der Dialog
+ *   `fernmeldewesen/SprechgruppeZuordnenDialog.tsx` ordnet über denselben Einzelweg zu wie die
+ *   Skizze. Die Tabellen bleiben schreibgeschützt.
  */
 
 type SpalteKey = 'stelle' | 'rufname' | 'leitung' | 'tmo' | 'dmo' | 'telefon';
@@ -436,26 +445,49 @@ interface LueckenTreffer {
   name: string;
   ziel: string | null;
   element?: string;
+  /**
+   * ID der Sprechgruppe, deren Lücke der Dialog „zuordnen“ schließt (LLH-2432); `zeichen` nennt
+   * sie im Namen des Knopfes („DMO 505 zuordnen“).
+   */
+  zuordnen?: number;
+  zeichen?: string;
 }
 
 /**
  * Wahl statt Verweis (LFH-893, Spec „Lücken am Bild“): in der Skizze wählt der Betroffene sein
  * Element, statt die Seite zu verlassen. Ein Knopf mit der Trefffläche der Lücken-Verweise.
  */
-function WahlKnopf({ name, onWahl }: { name: string; onWahl: () => void }) {
-  const { token } = useRollen();
+function WahlKnopf({
+  name,
+  onWahl,
+  handlung,
+  gesperrt = false,
+}: {
+  name: string;
+  onWahl: () => void;
+  /**
+   * Zugänglicher Name, wenn der Knopf nicht wählt, sondern handelt („DMO 505 zuordnen“,
+   * LLH-2432); er enthält den sichtbaren Namen (WCAG 2.5.3).
+   */
+  handlung?: string;
+  /** Gesperrt steht er ohne Unterstreichung da; den Grund nennt die Zeile der Lücke. */
+  gesperrt?: boolean;
+}) {
+  const { token, rollen } = useRollen();
   return (
     <button
       type="button"
       onClick={onWahl}
+      aria-label={handlung}
+      disabled={gesperrt}
       style={{
         ...linkZeilenzielStil(token),
         background: 'none',
         border: 'none',
         font: 'inherit',
-        color: 'inherit',
-        cursor: 'pointer',
-        textDecoration: 'underline',
+        color: gesperrt ? rollen.gedaempft : 'inherit',
+        cursor: gesperrt ? 'not-allowed' : 'pointer',
+        textDecoration: gesperrt ? 'none' : 'underline',
       }}
     >
       {name}
@@ -469,6 +501,9 @@ function LueckenZeile<T>({
   treffer,
   letzte = false,
   onWahl,
+  onZuordnen,
+  zuordnenGrund = null,
+  druckt = false,
 }: {
   titel: string;
   luecke: Luecke<T>;
@@ -476,10 +511,23 @@ function LueckenZeile<T>({
   letzte?: boolean;
   /** Nur in der Skizze: ein Betroffener mit `element` wählt sein Element. */
   onWahl?: (element: string) => void;
+  /**
+   * Öffnet den Dialog „zuordnen“ für einen Treffer mit `zuordnen` (LLH-2432). Fehlt der Weg
+   * (kein Schreibrecht, ohne Verbindung), stehen diese Treffer gesperrt da und die Zeile nennt
+   * `zuordnenGrund` einmal, sichtbar und nicht je Treffer (M16).
+   */
+  onZuordnen?: (sprechgruppeId: number) => void;
+  zuordnenGrund?: string | null;
+  /** Im Druck bleibt ein Zuordnen-Treffer Text. */
+  druckt?: boolean;
 }) {
   const { token, rollen } = useRollen();
   const gezeigt = luecke.treffer.slice(0, TREFFER_DECKEL).map(treffer);
   const rest = luecke.treffer.length - gezeigt.length;
+  // Rangfolge je Treffer: in der Skizze wählt er sein Element, sonst handelt er (Dialog), sonst
+  // führt er weg oder bleibt Text.
+  const hasAction = (t: LueckenTreffer) => !druckt && !(onWahl && t.element) && t.zuordnen != null;
+  const showGrund = !onZuordnen && zuordnenGrund != null && gezeigt.some(hasAction);
   return (
     <PaneelZeile style={letzte ? { borderBlockEnd: 'none' } : undefined}>
       <div data-lfh="funkplan-luecke">
@@ -493,12 +541,21 @@ function LueckenZeile<T>({
               <span style={{ color: rollen.gedaempft }}>{ZUSTAND_GRUND[luecke.zustand]}</span>
             </>
           )}
+          {showGrund && <span style={{ color: rollen.gedaempft }}>{zuordnenGrund}</span>}
         </Stapel>
         {gezeigt.length > 0 && (
           <Flex wrap align="center">
             {gezeigt.map((t) =>
               onWahl && t.element ? (
                 <WahlKnopf key={t.key} name={t.name} onWahl={() => onWahl(t.element!)} />
+              ) : hasAction(t) ? (
+                <WahlKnopf
+                  key={t.key}
+                  name={t.name}
+                  handlung={`${t.zeichen ?? t.name} zuordnen`}
+                  gesperrt={!onZuordnen}
+                  onWahl={() => onZuordnen?.(t.zuordnen!)}
+                />
               ) : t.ziel ? (
                 <Link key={t.key} to={t.ziel} style={linkZeilenzielStil(token)}>
                   {t.name}
@@ -696,6 +753,9 @@ export default function FunkplanPage() {
   const aktionen = useSkizzenAktionen(einsatzId, darfSkizzeSchreiben);
   // Das in der Skizze gewählte Element; das Lücken-Paneel setzt es von außen (Spec „Lücken am Bild“).
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+  // Die Sprechgruppe, für die der Dialog „zuordnen“ offen ist (LLH-2432).
+  const [zuordnenId, setZuordnenId] = useState<number | null>(null);
+  const schliesseZuordnen = useCallback(() => setZuordnenId(null), []);
   // Papierformat und Rückgängig-Stapel der Skizze leben in der Seite: beide überdauern einen
   // Wechsel der Darstellung, der Stapel gilt je Einsatz.
   const [druckFormat, setDruckFormat] = useState<Druckformat>(DRUCKFORMAT_VORGABE);
@@ -867,13 +927,20 @@ export default function FunkplanPage() {
   const abschnittZiel = (aid: number) => einsatzabschnittePfad(einsatzId, { abschnitt: aid });
   // Beide Enden stehen da, sonst läse sich der Treffer wie „ohne Sprechgruppe“. Der Verweis führt
   // zur unteren Stelle: dort wird die Sprechgruppe zugeordnet.
+  // Ziele der Lücken (LLH-2432, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): der
+  // Treffer springt per Feldmarke auf das Feld, an dem die Angabe fehlt. Die Titel der Tabelle
+  // führen weiter auf den Datensatz ({@link abschnittZiel}).
+  const lueckeAbschnittZiel = (aid: number) =>
+    einsatzabschnittePfad(einsatzId, { abschnitt: aid, feld: 'sprechgruppen' });
+  const lueckeEinheitZiel = (eid: number, feld: EinheitFeld) =>
+    einheitDetailPfad(einsatzId, eid, { feld });
   const verbindungTreffer = (v: Verbindung): LueckenTreffer => ({
     key: `${v.unten.art}-${v.unten.id}`,
     name: `${v.unten.name} → ${v.oben.name}`,
     ziel:
       v.unten.art === 'abschnitt'
-        ? abschnittZiel(v.unten.id)
-        : einheitDetailPfad(einsatzId, v.unten.id),
+        ? lueckeAbschnittZiel(v.unten.id)
+        : lueckeEinheitZiel(v.unten.id, 'sprechgruppen'),
     element: `${v.unten.art === 'abschnitt' ? 'ab' : 'eh'}-${v.unten.id}`,
   });
   const funkplanKarte: Kartenplan<FunkplanZeile, SpalteKey> = {
@@ -898,6 +965,14 @@ export default function FunkplanPage() {
 
   // In der Skizze wählt ein Betroffener sein Element (Spec „Lücken am Bild“), sonst führt er weg.
   const onLueckenWahl = ansicht === 'skizze' ? setGewaehlt : undefined;
+  // Die Sprechgruppen-Lücken handeln am Treffer (LLH-2432). Ohne Schreibweg stehen die Treffer
+  // gesperrt da, und die Zeile nennt, warum: ohne Verbindung mit dem Wortlaut aus `offline/`.
+  const onZuordnen = aktionen ? setZuordnenId : undefined;
+  const zuordnenGrund = aktionen
+    ? null
+    : ohneVerbindung
+      ? OHNE_VERBINDUNG_NICHT_AENDERBAR
+      : KEIN_SCHREIBRECHT_IM_EINSATZ;
 
   // Lücke „Leitstelle“ (LFH-848, LFH-893): dieselbe Regel wie im Kommunikationsplan. Ohne Stellen
   // fehlt alles, sonst nur die Skizze; geladen und verbunden steht keine Zeile.
@@ -979,7 +1054,7 @@ export default function FunkplanPage() {
               treffer={(a) => ({
                 key: a.id,
                 name: a.name,
-                ziel: abschnittZiel(a.id),
+                ziel: lueckeAbschnittZiel(a.id),
                 element: `ab-${a.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -990,7 +1065,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'sprechgruppen'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1001,7 +1076,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'funkrufname'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1012,7 +1087,7 @@ export default function FunkplanPage() {
               treffer={(e) => ({
                 key: e.id,
                 name: e.name,
-                ziel: einheitDetailPfad(einsatzId, e.id),
+                ziel: lueckeEinheitZiel(e.id, 'telefon'),
                 element: `eh-${e.id}`,
               })}
               onWahl={onLueckenWahl}
@@ -1026,16 +1101,21 @@ export default function FunkplanPage() {
             <LueckenZeile
               titel="Einsatzlokale Sprechgruppen ohne Zuordnung"
               luecke={luecken.lokaleSprechgruppenOhneZuordnung}
-              // Eine Sprechgruppe hat keine eigene Seite; ihre Ansicht ist die Zeile der
-              // Kanalbelegung (LLH-2275, „Eine Verknüpfung steht an beiden Enden“). Zugeordnet
-              // wird am Abschnitt, an der Einheit bzw. an der Führungsstelle (`SprechgruppenPicker`).
+              // Eine Sprechgruppe hat keine eigene Seite. Ihre Lücke schließt, wer sie Stellen
+              // zuordnet: die Handlung steht am Treffer (LLH-2432, „Ein Hinweis trägt seinen
+              // Ausweg“), der Dialog nimmt mehrere Stellen in einem Zug.
               treffer={(s) => ({
                 key: s.id,
                 name: s.bezeichnung,
-                ziel: funkplanPfad(einsatzId, { ansicht: 'sprechgruppen' }),
+                ziel: null,
                 element: `sg-${s.id}`,
+                zuordnen: s.id,
+                zeichen: bedingungszeichenText(s.betriebsart, s.bezeichnung),
               })}
               onWahl={onLueckenWahl}
+              onZuordnen={onZuordnen}
+              zuordnenGrund={zuordnenGrund}
+              druckt={druckt}
             />
             {/* LFH-893: dieselbe Kanalbelegung wie die Schienen der Skizze; eine einsatzlokale ohne
               Teilnehmer zählt nur oben bei „ohne Zuordnung“. */}
@@ -1047,8 +1127,13 @@ export default function FunkplanPage() {
                 name: s.bezeichnung,
                 ziel: null,
                 element: `sg-${s.id}`,
+                zuordnen: s.id,
+                zeichen: bedingungszeichenText(s.betriebsart, s.bezeichnung),
               })}
               onWahl={onLueckenWahl}
+              onZuordnen={onZuordnen}
+              zuordnenGrund={zuordnenGrund}
+              druckt={druckt}
               letzte={gegenstelle == null && !leitstelleZeigen}
             />
             {leitstelleZeigen && (
@@ -1098,7 +1183,10 @@ export default function FunkplanPage() {
                     <span style={{ color: rollen.gedaempft }}>{gegenstelle}</span>
                     {/* In derselben Zeile, mit der Trefffläche der übrigen Lücken-Verweise. */}
                     {quellen.fuehrungsstelle.zustand === 'daten' && (
-                      <Link to={einsatzdatenPfad(einsatzId)} style={linkZeilenzielStil(token)}>
+                      <Link
+                        to={einsatzdatenPfad(einsatzId, { paneel: 'fuehrungsstelle' })}
+                        style={linkZeilenzielStil(token)}
+                      >
                         auf Einsatzdaten erfassen
                       </Link>
                     )}
@@ -1246,6 +1334,18 @@ export default function FunkplanPage() {
               karte={funkplanKarte}
             />
           </div>
+        )}
+        {/* Montiert nur, solange er offen ist: Auswahl und Ablehnung beginnen je Öffnen leer. Fällt
+            der Schreibweg weg, bleibt er stehen und nennt den Grund; öffnen lässt er sich dann nicht. */}
+        {zuordnenId != null && (
+          <SprechgruppeZuordnenDialog
+            einsatzId={einsatzId}
+            netz={netz}
+            sprechgruppeId={zuordnenId}
+            aktionen={aktionen}
+            gesperrtGrund={zuordnenGrund}
+            onSchliessen={schliesseZuordnen}
+          />
         )}
       </EinsatzSeite>
     </div>

@@ -24,6 +24,7 @@ import {
  *   skizze.png              frontend/src/pages/FunkplanPage.tsx, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx
  *   kommunikationsplan.png  frontend/src/pages/KommunikationsplanPage.tsx
  *   verbindung.png          frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx
+ *   zuordnen.png            frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx
  *
  * Füllung (D3): der Demo-Einsatz kennt keine Sprechgruppen und keinen Kommunikationsplan. Drei
  * einsatzlokale Sprechgruppen, die eigene Führungsstelle, Funkangaben an zwei Abschnitten und
@@ -212,5 +213,23 @@ test.describe(KAPITEL, () => {
     // Der Zeiger stünde sonst über dem Feld unter der Auswahlliste (hervorgehobener Rahmen).
     await page.mouse.move(0, 0);
     await fotografiere(dialog, KAPITEL, 'verbindung');
+  });
+
+  test('Dialog „DMO 505 zuordnen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/fernmeldewesen`);
+    // „DMO 505“ trägt nur die Führungsstelle: die Lücke „nur ein Teilnehmer“ bietet den Dialog an.
+    await page
+      .getByRole('region', { name: 'Lücken' })
+      .getByRole('button', { name: 'DMO 505 zuordnen' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'DMO 505 zuordnen' });
+    await waehleIn(dialog.getByRole('combobox', { name: 'Stellen' }), 'Logistik');
+    // Die Liste der Mehrfachauswahl bleibt offen und läge über dem Fuß des Dialogs.
+    await dialog.getByText('Teilnehmer', { exact: true }).click();
+    await page.mouse.move(0, 0);
+    await fotografiere(dialog, KAPITEL, 'zuordnen');
   });
 });

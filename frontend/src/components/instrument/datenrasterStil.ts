@@ -31,11 +31,16 @@ export function datenrasterStil(
   };
 }
 
-/** Eine Zelle: Grund `flaeche`, Polster aus der Staffel. `breit` zieht über alle Spalten. */
+/**
+ * Eine Zelle: Grund `flaeche`, Polster aus der Staffel. `breit` zieht über alle Spalten.
+ * `hervorgehoben` lässt den Grund weg: ihn setzt dann die Klasse `feld-hervorgehoben`
+ * (`index.css`), gegen einen Inline-Stil käme sie nicht an.
+ */
 export function datenfeldStil(
   rollen: Pick<Farbrollen, 'flaeche'>,
   token: { paddingSM: number; padding: number; marginXXS: number },
   breit: boolean,
+  hervorgehoben = false,
 ): CSSProperties {
   return {
     display: 'flex',
@@ -44,7 +49,7 @@ export function datenfeldStil(
     minWidth: 0,
     paddingBlock: token.paddingSM,
     paddingInline: token.padding,
-    background: rollen.flaeche,
+    ...(hervorgehoben ? {} : { background: rollen.flaeche }),
     ...(breit ? { gridColumn: '1 / -1' } : {}),
   };
 }

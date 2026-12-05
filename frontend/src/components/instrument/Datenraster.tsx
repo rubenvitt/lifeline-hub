@@ -44,6 +44,9 @@ export default function Datenraster({
   );
 }
 
+/** Klasse der Deeplink-Hervorhebung an einem Feld (`index.css`, neben `.zeile-hervorgehoben`). */
+export const FELD_HERVORGEHOBEN = 'feld-hervorgehoben';
+
 interface DatenfeldProps {
   /** Begriff — erscheint als Feldetikett (LLH-2045). */
   label: ReactNode;
@@ -52,12 +55,36 @@ interface DatenfeldProps {
   mono?: boolean;
   /** Über alle Spalten (Freitext, Bearbeitungsfeld). */
   breit?: boolean;
+  /**
+   * Name, unter dem eine Feldmarke `?feld=<name>` dieses Feld findet (`routing/useFeldmarke.ts`,
+   * LLH-2432). Das Feld ist dann per Sprung fokussierbar, nicht per Tab.
+   */
+  feldmarke?: string;
+  /** Deeplink-Hervorhebung des Felds, solange die Feldmarke gilt. */
+  hervorgehoben?: boolean;
 }
 
-export function Datenfeld({ label, children, mono = false, breit = false }: DatenfeldProps) {
+export function Datenfeld({
+  label,
+  children,
+  mono = false,
+  breit = false,
+  feldmarke,
+  hervorgehoben = false,
+}: DatenfeldProps) {
   const { token, rollen } = useRollen();
   return (
-    <div data-lfh="datenfeld" style={datenfeldStil(rollen, token, breit)}>
+    <div
+      data-lfh="datenfeld"
+      data-feldmarke={feldmarke}
+      tabIndex={feldmarke ? -1 : undefined}
+      className={hervorgehoben ? FELD_HERVORGEHOBEN : undefined}
+      style={{
+        ...datenfeldStil(rollen, token, breit, hervorgehoben),
+        // Die Hervorhebung zeigt den Ort; ein Fokusring am ganzen Feld käme doppelt.
+        ...(feldmarke ? { outline: 'none' } : {}),
+      }}
+    >
       <Feldetikett als="dt">{label}</Feldetikett>
       <dd
         style={{

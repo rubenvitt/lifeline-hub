@@ -73,11 +73,13 @@ import {
   einheitDetailPfad,
   einheitenPfad,
   lagekartePfad,
+  parseAbschnittFeld,
   ABSCHNITTE_ANSICHT_ERLAUBT,
   ABSCHNITTE_NUR_ERLAUBT,
   type AbschnitteAnsicht,
 } from '../routing/deeplinks';
 import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
+import { useFeldmarke } from '../routing/useFeldmarke';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { SprungKnopf } from '../components/Sprung';
@@ -212,6 +214,8 @@ export default function EinsatzabschnittePage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
+  /** Der Abschnitt, den der zuletzt angewandte Link `?abschnitt=` nannte; `null`, wenn es ihn nicht gibt. */
+  const [linkAbschnitt, setLinkAbschnitt] = useState<number | null>(null);
   /**
    * Auftrag des Hinweises „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
    * Ausweg“): im Detail DIESES Abschnitts öffnet sich das Feld „Abschnittsleiter“. Gesetzt vom Knopf
@@ -296,7 +300,10 @@ export default function EinsatzabschnittePage() {
     'abschnitt',
     deeplinkStand([abschnitteQuery]),
     (zid, params) => {
-      if (!(abschnitteQuery.data ?? []).some((a) => a.id === zid)) return false;
+      const vorhanden = (abschnitteQuery.data ?? []).some((a) => a.id === zid);
+      // Für die Feldmarke desselben Links: sie gilt nur dem Abschnitt, den der Link nennt.
+      setLinkAbschnitt(vorhanden ? zid : null);
+      if (!vorhanden) return false;
       setGewaehlt(zid);
       // Der Auftrag am Ziel (LLH-2431); ohne Schreibrecht öffnet er nichts und verfällt.
       setLeiterAuftrag(params.get('leiter') === '1' ? { id: zid } : null);
@@ -408,6 +415,24 @@ export default function EinsatzabschnittePage() {
     frischerBaum,
     aktuellId0,
   ]);
+
+  // Feldmarke `?feld=` (LLH-2432, `routing/useFeldmarke.ts`): der zweite Auftrag desselben Links.
+  // Sie wartet, bis `?abschnitt=` angewandt und geräumt ist und der Einsatz geladen ist (bis dahin
+  // zeichnet die Seite nur das Gerippe), und wirkt nur, wenn dessen Abschnitt gewählt im Detail der
+  // Gliederung steht. Sonst (Abschnitt gibt es nicht, nur die Vorwahl steht, Link ohne Abschnitt)
+  // verschwindet sie still.
+  const feldmarke = useFeldmarke(
+    parseAbschnittFeld,
+    searchParams.has('abschnitt') || einsatzQuery.isLoading
+      ? 'warten'
+      : linkAbschnitt != null &&
+          linkAbschnitt === gewaehlt &&
+          aktuell?.id === gewaehlt &&
+          ansicht === 'gliederung'
+        ? 'bereit'
+        : 'verwerfen',
+    aktuell?.id ?? null,
+  );
 
   // Zeilenweg (LFH-1208, design.md D2): EIN Feld je PATCH, nie der Stand vom Öffnen — so
   // überschreibt keine Zeile, was ein anderer Arbeitsplatz inzwischen geändert hat. Der Fehler
@@ -1158,6 +1183,7 @@ export default function EinsatzabschnittePage() {
                     darfSchreiben={darfSchreiben}
                     onPatch={patchHandler(aktuell.id)}
                     onSprechgruppen={sprechgruppenHandler(aktuell.id)}
+                    feldmarke={feldmarke}
                     // Erst mit geladenem Einsatz: vorher ist das Recht unbekannt, und der
                     // Auftrag verfiele an einem Feld, das gleich schreibbar wird.
                     leiterOeffnen={

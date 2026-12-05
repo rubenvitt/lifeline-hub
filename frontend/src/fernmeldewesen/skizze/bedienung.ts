@@ -153,8 +153,14 @@ export function rechtGrund(recht: Rechtsquelle): string {
   return `${RECHT_WORT[recht]}: kein Schreibrecht`;
 }
 
+/**
+ * Der eine Wortlaut, wenn die Schreibwege der Skizze ganz fehlen (`aktionen === null`); auch das
+ * Lücken-Paneel des Funkplans nennt ihn an seinen gesperrten Zuordnen-Treffern (LLH-2432).
+ */
+export const KEIN_SCHREIBRECHT_IM_EINSATZ = 'Kein Schreibrecht im Einsatz';
+
 function flaechenGrund(k: Bedienkontext): string | null {
-  if (!k.aktionen) return 'Kein Schreibrecht im Einsatz';
+  if (!k.aktionen) return KEIN_SCHREIBRECHT_IM_EINSATZ;
   if (k.mobil) return 'Am schmalen Bildschirm nur lesen';
   return null;
 }

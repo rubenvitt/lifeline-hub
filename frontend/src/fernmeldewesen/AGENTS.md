@@ -27,7 +27,12 @@ Startseite des Moduls Fernmeldewesen (`funkplanPfad`); die Seite prüft
 die Freigabe des Fernmeldewesens selbst (ihre Listen hängen an anderen Modulen). Abgeleitet im Client aus
 Abschnitten, Einheiten, Fahrzeugen, Personal, Sprechgruppen (`fernmeldewesen/funkplan.ts`), kein Endpunkt;
 jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit Grund. Lücken nur über
-`fernmeldewesen/luecken.ts`, ihre Zahl im Kopf des Paneels nur über `countLuecken`. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
+`fernmeldewesen/luecken.ts`, ihre Zahl im Kopf des Paneels nur über `countLuecken`. Jede Zeile des Paneels
+„Lücken“ trägt ihren Ausweg (LLH-2432): ein Treffer an Abschnitt oder Einheit führt mit Feldmarke
+auf das Feld (ADR-0162), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
+(`fernmeldewesen/SprechgruppeZuordnenDialog.tsx`), in der Skizze wählt ein Treffer sein Element.
+Zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`; ohne Schreibweg stehen die
+Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Tabellen bleiben schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
 Lagebericht nie. Sechste Quelle ist die eigene Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`,
 gepflegt im Paneel auf Einsatzdaten, live über `einsatz`): erfasst (`fuehrungsstelleErfasst`, die
 eine Regel) steht sie als Zeile `fs` vor den Wurzeln und an der Skizzenwurzel und ist Gegenstelle

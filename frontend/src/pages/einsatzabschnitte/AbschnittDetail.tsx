@@ -26,6 +26,7 @@ import SprechgruppenAngabe, {
   type SprechgruppenHandler,
 } from '../../components/SprechgruppenAngabe';
 import { VerbindungenAngabe } from '../../components/VerbindungenFeld';
+import type { AbschnittFeld } from '../../routing/deeplinks';
 import { abschnittLagezustand, rollenFarbe } from '../../theme/statusFarben';
 import type { AbschnittStaerken } from './abschnittStaerke';
 import { findKurzbezeichnungConflict, kurzbezeichnungVergeben } from './kurzbezeichnung';
@@ -56,6 +57,8 @@ interface AbschnittDetailProps {
   onPatch: AbschnittPatchHandler;
   /** Sprechgruppen über die Einzelwege des Abschnitts (LLH-1456, D1). */
   onSprechgruppen: SprechgruppenHandler;
+  /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432, `routing/useFeldmarke.ts`). */
+  feldmarke?: AbschnittFeld | null;
   /**
    * Auftrag des Hinweises „ohne Leiter“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
    * Ausweg“): ein neues Objekt je Auftrag öffnet das Feld „Abschnittsleiter“;
@@ -108,6 +111,7 @@ export default function AbschnittDetail({
   darfSchreiben,
   onPatch,
   onSprechgruppen,
+  feldmarke = null,
   leiterOeffnen = null,
   onLeiterAuftragErledigt,
   personalGesperrt = false,
@@ -255,7 +259,11 @@ export default function AbschnittDetail({
           ABSCHNITT_RUFNAME_MAX,
         )}
       </Datenfeld>
-      <Datenfeld label="Sprechgruppen">
+      <Datenfeld
+        label="Sprechgruppen"
+        feldmarke="sprechgruppen"
+        hervorgehoben={feldmarke === 'sprechgruppen'}
+      >
         <SprechgruppenAngabe
           sprechgruppen={a.sprechgruppen}
           einsatzId={einsatzId}

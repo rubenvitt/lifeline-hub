@@ -792,7 +792,8 @@ Erfassungsmodule teilen den Block `components/erfassungsAnhaenge/ErfassungsAnhae
   Datensicht und Zeitachse): `bedienFlaeche` plus Ober- und Unterlinie in `bedien` (`box-shadow`,
   `index.css`); ein `Zeitachseneintrag` setzt die Fläche inline mit, ebenso die
   Kommunikationskarte (`kommunikation/KommKarte.tsx`, LFH-896: Linien inline, nie ein Ring; eine
-  Alarmkarte behält ihre Fläche, `kartenGrund`). Nie `flaeche3` (das ist der
+  Alarmkarte behält ihre Fläche, `kartenGrund`). Ein Feld, auf das eine Feldmarke führt
+  (LLH-2432, „Deeplink-Muster“), trägt dieselben Rollen als `.feld-hervorgehoben`. Nie `flaeche3` (das ist der
   Hover; die Tagmodus-Regel unten meint Hover und aktive Segmente) und nie eine Statusfläche;
   Nachweis `e2e/deeplink-hervorhebung-kontrast.spec.ts`. **Farbliterale
   in CSS nur in `theme/rollen.css`** (Spec `css-farbquelle`, `theme/cssFarbquelle.guard.test.ts`,
@@ -2106,6 +2107,15 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
   Personenansicht (`einsatzkraftPfad`), ihre Brotkrume führt auf die Zeilenmarke zurück.
   `?befehl=` wählt einen Befehl im Reiter „Einsatzbefehle“ (`auftraegePfad`), die Item-Route des
   Befehls bleibt Vollseite für Entwurf, Druck und Deeplink.
+- **Feldmarke** (LLH-2432, ADR-0162): `?feld=<name>` ist ein Auftrag an einer Detailansicht
+  (Item-Route oder Auswahl wie `?abschnitt=`) und führt einen Hinweis auf eine fehlende Angabe an
+  ihr Feld. Die Namen sind je Seite ein erschöpfender Typ in `routing/deeplinks.ts` (`EinheitFeld`,
+  `AbschnittFeld`). Die Ankunft läuft nur über `routing/useFeldmarke.ts`: das Feld rollt ins Bild
+  und bleibt dort, bis die Person selbst eingreift (höchstens `ROLL_FRIST_MS`), ist hervorgehoben,
+  der Fokus liegt auf seinem Auslöser (ohne Auslöser, etwa ohne Schreibrecht, auf dem Feld selbst),
+  geöffnet wird nichts; danach ist der Parameter geräumt. Ziel ist ein `Datenfeld` mit `feldmarke`
+  oder ein Block in `components/FeldmarkeZiel.tsx`. Ein neuer Hinweis dieser Art erweitert den Typ
+  der Seite, statt einen eigenen Parameter einzuführen.
 - **Ansicht und Filter gehören in die Adresse** (LLH-1826, Entwurf
   `docs/superpowers/specs/2026-11-19-yht1wcsw-ansicht-filter-rueckweg-design.md`): jede Wahl über
   einer Einsatzliste (Ansicht, Segment, Filter, Suche) ist ein Query-Parameter, gelesen und

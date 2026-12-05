@@ -46,7 +46,7 @@ import { einheitStatusAnzeige } from '../../kraefte/meldebildRaster';
 import { einheitStaerkeUrteil, kategorieDarstellung } from '../../theme/statusFarben';
 import { collectNachfahren } from './einheitAnsichtKern';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
-import { einsatzabschnittePfad } from '../../routing/deeplinks';
+import { einsatzabschnittePfad, type EinheitFeld } from '../../routing/deeplinks';
 import type { PraesenzSchluessel } from '../../live/praesenz';
 
 /**
@@ -91,6 +91,8 @@ interface EinheitKopfProps {
    * Nachforderungen — dann steht die Herkunft ohne Sprung.
    */
   nachforderungPfad?: string | null;
+  /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432, `routing/useFeldmarke.ts`). */
+  feldmarke?: EinheitFeld | null;
 }
 
 /** Leer ist ein Text, der nach dem Trimmen nichts übrig lässt — wie `leerZuNull` beim Senden. */
@@ -135,6 +137,7 @@ export default function EinheitKopf({
   onPatch,
   onSetHandStatus,
   nachforderungPfad,
+  feldmarke = null,
 }: EinheitKopfProps) {
   // Präsenz an einer Angabe der Einheit (LLH-1946).
   const praesenz = (feld: string): PraesenzSchluessel => ({
@@ -290,7 +293,11 @@ export default function EinheitKopf({
             </Datenfeld>
             {/* Der Rufname der Einheit, nicht eines ihrer Fahrzeuge. Leer zeigt das Meldebild
                 höchstens den Rufnamen des einzigen Fahrzeugs. */}
-            <Datenfeld label="Funkrufname">
+            <Datenfeld
+              label="Funkrufname"
+              feldmarke="funkrufname"
+              hervorgehoben={feldmarke === 'funkrufname'}
+            >
               {textRow(
                 'Funkrufname',
                 'funkrufname',

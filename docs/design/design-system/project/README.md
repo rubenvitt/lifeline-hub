@@ -467,7 +467,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Datensicht und Zeitachse): `bedienFlaeche` plus Ober- und Unterlinie in `bedien` (`box-shadow`,
   `index.css`); ein `Zeitachseneintrag` setzt die Fläche inline mit, ebenso die
   Kommunikationskarte (`kommunikation/KommKarte.tsx`, Linien inline, nie ein Ring; eine
-  Alarmkarte behält ihre Fläche, `kartenGrund`). Nie `flaeche3` (das ist der
+  Alarmkarte behält ihre Fläche, `kartenGrund`). Ein Feld, auf das eine Feldmarke führt
+  („Deeplink-Muster“), trägt dieselben Rollen als `.feld-hervorgehoben`. Nie `flaeche3` (das ist der
   Hover; die Tagmodus-Regel unten meint Hover und aktive Segmente) und nie eine Statusfläche;
   Nachweis `e2e/deeplink-hervorhebung-kontrast.spec.ts`. **Farbliterale
   in CSS nur in `theme/rollen.css`** (Schuldmenge `OFFEN` schrumpft nur).
