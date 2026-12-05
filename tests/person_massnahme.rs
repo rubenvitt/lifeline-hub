@@ -353,11 +353,12 @@ async fn replay_derselben_client_id_legt_eine_massnahme_an() {
     assert_eq!(s, StatusCode::CONFLICT, "abgeschlossen: kein Aufheben");
 }
 
-/// Entscheidung zu Review D2 (Spec `personen-massnahmen`, „Maßnahme erfassen“): die Uhrzeit der
-/// Durchführung darf vor der Registrierung liegen (Tourniquet am Fundort, dann registriert).
-/// Untergrenze ist der Beginn des Einsatzes; davor ist 400 und nichts wird gespeichert.
+/// Die Uhrzeit der Durchführung darf vor der Registrierung liegen (Tourniquet am Fundort, dann
+/// registriert) und auch vor dem Einsatzbeginn (LLH-2423): der Einsatz wird oft später angelegt,
+/// als er begann. Das ist ungewöhnlich, keine Sperre (`src/AGENTS.md`, „Plausibilität ist keine
+/// Validierung“); die Rückfrage stellt das Paneel. Gesperrt bleibt nur die Zukunft.
 #[tokio::test]
-async fn durchfuehrung_vor_der_registrierung_bleibt_vor_dem_einsatzbeginn_400() {
+async fn durchfuehrung_vor_dem_einsatzbeginn_wird_angenommen() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_anlegen(&app, &admin).await;
@@ -384,27 +385,43 @@ async fn durchfuehrung_vor_der_registrierung_bleibt_vor_dem_einsatzbeginn_400() 
         "vor der Registrierung, nicht auf sie gekappt"
     );
 
+    let vor_dem_beginn = zeit(-7200);
     let (s, v) = post(
         &app,
         &admin,
         &pfad(e, p),
-        json!({"art": "zugang", "zeitpunkt_at": zeit(-7200)}),
+        json!({"art": "zugang", "zeitpunkt_at": vor_dem_beginn}),
     )
     .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
-    assert!(
-        v["error"]
-            .as_str()
-            .unwrap()
-            .contains("Beginn des Einsatzes"),
-        "{v}"
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(
+        v["zeitpunkt_at"],
+        vor_dem_beginn.as_str(),
+        "vor dem Einsatzbeginn, nicht gekappt"
     );
     assert_eq!(
         detail(&app, &admin, e, p).await["massnahmen"]
             .as_array()
             .unwrap()
             .len(),
-        1
+        2
+    );
+
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"art": "sauerstoff", "zeitpunkt_at": zeit(120)}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "Zukunft bleibt gesperrt: {v}");
+    assert_eq!(
+        detail(&app, &admin, e, p).await["massnahmen"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2,
+        "nichts gespeichert"
     );
 
     // Die anderen Einträge bleiben bei der Kappung auf die Registrierung.

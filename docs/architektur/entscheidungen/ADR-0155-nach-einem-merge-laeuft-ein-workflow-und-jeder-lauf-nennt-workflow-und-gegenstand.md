@@ -1,7 +1,8 @@
 ---
 id: ADR-0155
 titel: Nach einem Merge läuft außer CI und CodeQL ein Workflow, und jeder Lauf nennt Workflow und Gegenstand
-status: akzeptiert
+status: ersetzt
+ersetzt_durch: ADR-0160
 datum: 2026-12-03
 gilt_fuer:
   - .github/workflows/*.yml

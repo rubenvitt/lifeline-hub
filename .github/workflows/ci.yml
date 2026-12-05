@@ -23,8 +23,8 @@
 #
 # NUR GITHUB (ADR-0078): Alle Jobs laufen auf `ubuntu-latest`; der eigene Server ist zurückgebaut.
 #
-# Coverage steht in coverage.yml und wird hier als Job `coverage` aufgerufen (LLH-2427), ohne dass
-# der Release darauf wartet; im PR läuft sie nicht.
+# Coverage läuft nicht hier, sondern nachts in coverage.yml (LLH-2484, ADR-0160): im Push-Lauf hielt
+# sie das Ergebnis jedes Merges offen und färbte ihn bei Zeitüberschreitung „abgebrochen“.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar): ein kompromittierter,
 # verschobener Upstream-Tag liefe sonst mit den Rechten dieses Workflows. Dependabot hält die
@@ -154,18 +154,6 @@ jobs:
       contents: read
       checks: read
       statuses: write
-
-  # ── Coverage (`coverage.yml`) ────────────────────────────────────────────────────────────
-  # Bis LLH-2427 ein eigener Push-Workflow, also eine eigene Zeile je Merge. Kein `needs` darauf:
-  # der Release wartet nie auf eine Messung, und eine rote Messung färbt den Lauf nicht
-  # (`continue-on-error` am Job dort). Die Concurrency je Branch steht am Job in `coverage.yml`.
-  coverage:
-    name: Coverage
-    uses: ./.github/workflows/coverage.yml
-    permissions:
-      contents: read
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # Der Release hängt hier und nicht in einem `workflow_run`-Workflow: semantic-release liest
   # den Branch aus GITHUB_REF, und ein workflow_run-Lauf trägt dort immer den Default-Branch

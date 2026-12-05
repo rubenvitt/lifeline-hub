@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { einsatzKeys } from '../../api/queryKeys';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
@@ -779,6 +779,79 @@ describe('EinsatzGeraete (LFH-892)', () => {
   });
 });
 
+/**
+ * „Kopplung läuft ab“ springt mit `?kopplung=<id>` an die Geräteliste (LLH-2429, Regel „Ein Hinweis
+ * trägt seinen Ausweg“): die Zeile ist hervorgehoben, „Verlängern“ öffnet sich, solange die
+ * Kopplung läuft und die Person koppeln darf.
+ */
+describe('Sprung auf eine Kopplung (LLH-2429)', () => {
+  const KOPPLUNGEN = [kopplung(5, 'aktiv'), kopplung(6, 'abgelaufen')];
+
+  function Ort() {
+    return <output data-testid="ort">{useLocation().search}</output>;
+  }
+
+  function rendernMitOrt(route: string) {
+    return renderMitProviders(
+      <>
+        <Ort />
+        <Routes>
+          <Route path="/einsaetze/:id/einstellungen/geraete" element={<EinsatzGeraete />} />
+        </Routes>
+      </>,
+      { route },
+    );
+  }
+
+  const zeile = (name: string) => screen.getByText(name).closest('[data-lfh="datensicht-karte"]');
+
+  it('öffnet „Verlängern“ für das Gerät, hebt die Zeile hervor und räumt den Parameter', async () => {
+    stelleBereit({ kopplungen: KOPPLUNGEN });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=5');
+    const dialog = await screen.findByRole('dialog', { name: 'Verlängern — UHS Nord · Tablet 5' });
+    expect(zeile('UHS Nord · Tablet 5')).toHaveClass('zeile-hervorgehoben');
+    expect(zeile('UHS Nord · Tablet 6')).not.toHaveClass('zeile-hervorgehoben');
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+    // Geschlossen bleibt geschlossen, der Parameter ist weg. jsdom beendet die Ausblendung nie
+    // (kein `transitionend`), die Klasse zeigt den geschlossenen Dialog.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(dialog).toHaveClass('ant-zoom-leave'));
+  });
+
+  it('eine beendete Kopplung wird nur hervorgehoben: Verlängern lehnte der Server ab', async () => {
+    stelleBereit({ kopplungen: KOPPLUNGEN });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=6');
+    await screen.findByText('UHS Nord · Tablet 6');
+    await waitFor(() => expect(zeile('UHS Nord · Tablet 6')).toHaveClass('zeile-hervorgehoben'));
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('am Spiegel wird nur hervorgehoben: dort koppelt und verlängert niemand', async () => {
+    stelleBereit({ kopplungen: KOPPLUNGEN, spiegel: SPIEGEL });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=5');
+    await screen.findByText('UHS Nord · Tablet 5');
+    await waitFor(() => expect(zeile('UHS Nord · Tablet 5')).toHaveClass('zeile-hervorgehoben'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('eine unbekannte Kopplung nennt die Hinweisleiste', async () => {
+    stelleBereit({ kopplungen: KOPPLUNGEN });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=99');
+    expect(await screen.findByText('Kopplung #99 gibt es nicht (mehr)')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelector('.zeile-hervorgehoben')).toBeNull();
+  });
+
+  it('ohne Einsatzleitung verfällt der Auftrag still', async () => {
+    stelleBereit({ rolle: 'fuehrungspersonal', kopplungen: KOPPLUNGEN });
+    rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=5');
+    expect(await screen.findByText('Nur die Einsatzleitung koppelt Geräte')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
+    expect(screen.queryByText(/gibt es nicht/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Gerät koppeln aus dem Einheiten-Detail (LLH-1579)', () => {
   const MIT_EINHEIT = [
     ...ANSICHTEN,
@@ -832,7 +905,7 @@ describe('Gerät koppeln aus dem Einheiten-Detail (LLH-1579)', () => {
 
 describe('EinsatzGeraete · Kontextmenü (LLH-1599)', () => {
   const eintragVon = (name: string) =>
-    [...document.querySelectorAll<HTMLElement>('[data-lfh="geraet-eintrag"]')].find((e) =>
+    [...document.querySelectorAll<HTMLElement>('[data-lfh="datensicht-karte"]')].find((e) =>
       e.textContent?.includes(name),
     )!;
 

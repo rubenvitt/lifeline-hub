@@ -169,13 +169,17 @@ pub fn warnungen_url(basis: &str, ort: &GerundeterOrt) -> String {
     format!("{basis}/alerts?lat={}&lon={}&tz=Etc/UTC", ort.lat, ort.lon)
 }
 
-/// `/weather` für den Punkt: Stundenwerte von der laufenden vollen Stunde an 24 h lang
-/// (25 Einträge). Einheiten in der Vorgabe `dwd`: °C, mm, km/h, %.
+/// `/weather` für den Punkt: Stundenwerte von der laufenden vollen Stunde an 27 h lang
+/// (28 Einträge). Einheiten in der Vorgabe `dwd`: °C, mm, km/h, %.
+///
+/// Drei Stunden mehr als die gezeigten 24 h (LLH-2421): der Stand lebt `TTL_VORHERSAGE_S` und
+/// zählt ab der Stunde des ABRUFS. Nach einem Stundenwechsel fehlte der Anzeige sonst bis zum
+/// nächsten Abruf der letzte Eintrag, und ihr letzter Drei-Stunden-Block bliebe unvollständig.
 pub fn vorhersage_url(basis: &str, ort: &GerundeterOrt, jetzt: DateTime<Utc>) -> String {
     let beginn =
         DateTime::<Utc>::from_timestamp(jetzt.timestamp() - jetzt.timestamp().rem_euclid(3600), 0)
             .unwrap_or(jetzt);
-    let ende = beginn + chrono::Duration::hours(24);
+    let ende = beginn + chrono::Duration::hours(27);
     let fmt = |t: DateTime<Utc>| t.to_rfc3339_opts(SecondsFormat::Secs, true);
     format!(
         "{basis}/weather?lat={}&lon={}&date={}&last_date={}&tz=Etc/UTC",
@@ -617,7 +621,7 @@ mod tests {
         assert_eq!(
             vorhersage_url("https://b", &o, jetzt),
             "https://b/weather?lat=53.08&lon=8.80&date=2026-09-23T12:00:00Z\
-             &last_date=2026-09-24T12:00:00Z&tz=Etc/UTC"
+             &last_date=2026-09-24T15:00:00Z&tz=Etc/UTC"
         );
     }
 

@@ -1014,3 +1014,51 @@ describe('LagemeldungenPage — Filter in der Adresse (LLH-1826)', () => {
     await vi.waitFor(() => expect(adresse()).toMatch(/^\?ort=mit&von=/));
   });
 });
+
+/**
+ * LLH-2429: der Eingang „In die Lage übernommen“ springt mit `?meldung=<id>` zur Zeile der
+ * Meldung. Die Zeile wird hervorgehoben, ein Filter, der sie verbirgt, fällt, und der Auftrag
+ * verlässt die Adresse.
+ */
+describe('Sprung auf eine Lagemeldung (LLH-2429)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ladeEinsatz.mockResolvedValue(einsatz('beobachter'));
+    ladeModulFreigaben.mockResolvedValue({});
+    listeLageMeldungen.mockResolvedValue([
+      lage({ id: 1, meldung_id: 3, text: 'Brücke gesperrt' }),
+      lage({ id: 2, meldung_id: 4, text: 'Deich hält', lat: 50.1, lon: 8.6 }),
+    ]);
+  });
+  const adresse = () => screen.getByTestId('adresse').textContent;
+  const zeileVon = (text: string) => screen.getByText(text).closest('li');
+
+  it('hebt die Zeile der Meldung hervor und räumt den Auftrag', async () => {
+    renderPage('/einsaetze/1/lagemeldungen?meldung=3');
+    await screen.findByText('Brücke gesperrt');
+    await vi.waitFor(() => expect(zeileVon('Brücke gesperrt')).toHaveClass('zeile-hervorgehoben'));
+    expect(zeileVon('Deich hält')).not.toHaveClass('zeile-hervorgehoben');
+    await vi.waitFor(() => expect(adresse()).toBe(''));
+  });
+
+  it('ein Filter, der die Zeile verbirgt, fällt mit dem Sprung', async () => {
+    renderPage('/einsaetze/1/lagemeldungen?meldung=3&ort=mit');
+    await vi.waitFor(() => expect(zeileVon('Brücke gesperrt')).toHaveClass('zeile-hervorgehoben'));
+    await vi.waitFor(() => expect(adresse()).toBe(''));
+    expect(screen.getByText('Deich hält')).toBeInTheDocument();
+  });
+
+  it('ein Filter, der die Zeile zeigt, bleibt stehen', async () => {
+    renderPage('/einsaetze/1/lagemeldungen?meldung=4&ort=mit');
+    await vi.waitFor(() => expect(zeileVon('Deich hält')).toHaveClass('zeile-hervorgehoben'));
+    await vi.waitFor(() => expect(adresse()).toBe('?ort=mit'));
+    expect(screen.queryByText('Brücke gesperrt')).toBeNull();
+  });
+
+  it('eine Meldung, die es nicht gibt, steht als Hinweis über der Liste', async () => {
+    renderPage('/einsaetze/1/lagemeldungen?meldung=99');
+    expect(await screen.findByText('Lagemeldung #99 gibt es nicht (mehr)')).toBeInTheDocument();
+    expect(zeileVon('Brücke gesperrt')).not.toHaveClass('zeile-hervorgehoben');
+    await vi.waitFor(() => expect(adresse()).toBe(''));
+  });
+});
