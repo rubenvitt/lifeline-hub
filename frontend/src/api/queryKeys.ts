@@ -143,6 +143,9 @@ export const EINSATZ_KEYS = {
   programmpunkte: 'einsatz-programmpunkte',
   // Nicht live über SSE getrieben (siehe NICHT_LIVE_KEYS + Guard-Test):
   einstellungen: 'einsatz-einstellungen',
+  // Speicherbelegung (LLH-2459): eigener Prefix, weil `einstellungen` im Lagebild offline liegt
+  // und die Liste der größten Dateien Dateinamen trägt (Patientenfotos, LFH-767). Nicht live.
+  speicherBelegung: 'einsatz-speicher-belegung',
   mitglieder: 'einsatz-mitglieder',
   // Personen, die die Einsatzleitung aufnehmen kann (LFH-1141): eigener Prefix, damit die
   // Klassifizierung je Prefix eindeutig bleibt; Schreiben im Zugriff invalidiert beide.
@@ -647,6 +650,7 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  */
 export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.einstellungen,
+  EINSATZ_KEYS.speicherBelegung,
   EINSATZ_KEYS.mitgliedAuswahl,
   EINSATZ_KEYS.sprechgruppen,
   EINSATZ_KEYS.modulOverrides,
@@ -738,6 +742,8 @@ export const einsatzKeys = {
    *  dieselbe Invalidierung, kein Live-Ereignis, kein Personenbezug. */
   aufbewahrungKategorien: (einsatzId: number) =>
     [EINSATZ_KEYS.einstellungen, einsatzId, 'aufbewahrung-kategorien'] as const,
+  /** Speicherbelegung der Sektion „Speicher“ (LLH-2459): nicht live, nicht im Lagebild offline. */
+  speicherBelegung: (einsatzId: number) => [EINSATZ_KEYS.speicherBelegung, einsatzId] as const,
   /** Richtwerte des Unterkunftsrechners im Einsatz (LLH-1520, design.md D2/D9) — Unter-Key der
    *  Einstellungen: dieselbe Seite, kein Live-Ereignis, kein Personenbezug, mit dem Prefix im
    *  Lagebild offline, damit der Rechner ohne Netz mit den wirksamen Werten rechnet. */

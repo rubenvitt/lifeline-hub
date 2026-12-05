@@ -821,6 +821,13 @@ describe('einsatzKeys.schadenAnhaenge (LFH-21)', () => {
   });
 });
 
+describe('einsatzKeys.speicherBelegung (LLH-2459)', () => {
+  it('liegt nicht im Lagebild offline: die Liste trägt Dateinamen', () => {
+    expect(einsatzKeys.speicherBelegung(1)).toEqual(['einsatz-speicher-belegung', 1]);
+    expect(istLagebildOfflineKey(einsatzKeys.speicherBelegung(1))).toBe(false);
+  });
+});
+
 describe('einsatzKeys.personAnhaenge (LFH-757)', () => {
   it('das person-Ereignis invalidiert die Anhangliste, nicht das Detail', async () => {
     const qc = new QueryClient();
