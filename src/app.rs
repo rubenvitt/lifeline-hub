@@ -2441,6 +2441,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/admin/adapter/{id}/attempts",
             get(routes::adapter::list_versuche),
         )
+        .route(
+            "/api/admin/adapter/{id}/planned-events",
+            get(routes::adapter::list_veranstaltungen),
+        )
         // LLH-1654: Einwurf-Zugänge (Absender ohne Signatur, ADR-0023) verwalten. Die Einwürfe
         // selbst nimmt `public_api::einwurf` an.
         .route(
