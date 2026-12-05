@@ -1121,16 +1121,82 @@ describe('ZeitpunktEingabe — Zukunft im Ereignisfeld (LLH-2426)', () => {
   });
 });
 
+describe('ZeitpunktEingabe — Frist knapp vorbei (LLH-2469)', () => {
+  mitProzessZone('UTC');
+  // 12.11.2026, 17:59 in Berlin.
+  uhrSteht('2026-11-12T16:59:00Z');
+
+  it('nennt den Sprung auf morgen in Achtung, beim Tippen und danach', async () => {
+    const user = userEvent.setup();
+    render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Fällig" art="frist" />));
+    await user.type(zeitFeld('Fällig'), '1750');
+    expect(screen.getByText('= 131750nov26 · morgen · in 23 h 51 min')).toHaveAttribute(
+      'data-ungewoehnlich',
+    );
+    await user.keyboard('{Enter}');
+    expect(zeitFeld('Fällig')).toHaveValue('131750nov26');
+    expect(screen.getByText('morgen · in 23 h 51 min')).toHaveAttribute('data-ungewoehnlich');
+    expect(zeitFeld('Fällig')).toHaveAccessibleDescription('morgen · in 23 h 51 min');
+  });
+
+  it('mehr als 60 min vorbei bleibt leise „morgen“', async () => {
+    const user = userEvent.setup();
+    render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Fällig" art="frist" />));
+    await user.type(zeitFeld('Fällig'), '1650');
+    expect(screen.getByText('= 131650nov26 · morgen')).not.toHaveAttribute('data-ungewoehnlich');
+  });
+
+  it('meldet die Sorte über `onHinweis`', async () => {
+    const onHinweis = vi.fn();
+    const user = userEvent.setup();
+    render(
+      mitZone(BERLIN, <ZeitpunktEingabe aria-label="Fällig" art="frist" onHinweis={onHinweis} />),
+    );
+    await user.type(zeitFeld('Fällig'), '1750');
+    expect(onHinweis).toHaveBeenLastCalledWith({
+      art: 'deutung',
+      text: '= 131750nov26 · morgen · in 23 h 51 min',
+      ungewoehnlich: true,
+    });
+    await user.keyboard('{Enter}');
+    expect(onHinweis).toHaveBeenLastCalledWith({
+      art: 'tag',
+      text: 'morgen · in 23 h 51 min',
+      ungewoehnlich: true,
+    });
+  });
+
+  it('ein anderer Wert von außen nimmt die Achtung weg', async () => {
+    const user = userEvent.setup();
+    function Gesteuert({ wert }: { wert?: Dayjs | null }) {
+      return (
+        <ZeitpunktEingabe
+          aria-label="Fällig"
+          art="frist"
+          {...(wert === undefined ? {} : { value: wert })}
+        />
+      );
+    }
+    const { rerender } = render(mitZone(BERLIN, <Gesteuert />));
+    await tippeZeit(user, zeitFeld('Fällig'), '1750');
+    expect(screen.getByText('morgen · in 23 h 51 min')).toBeInTheDocument();
+    rerender(mitZone(BERLIN, <Gesteuert wert={alsZeitpunkt('2026-11-13 09:00:00')} />));
+    expect(zeitFeld('Fällig')).toHaveValue('131000nov26');
+    expect(screen.getByText('morgen')).not.toHaveAttribute('data-ungewoehnlich');
+  });
+});
+
 describe('ZeitpunktEingabe — nichts still korrigieren (LLH-1768)', () => {
   mitProzessZone('UTC');
   // 12.11.2026, 17:59 in Berlin.
   uhrSteht('2026-11-12T16:59:00Z');
 
-  it('„1700“ im Fristfeld nennt nach Enter weiter „morgen“', async () => {
+  it('„1650“ im Fristfeld nennt nach Enter weiter „morgen“', async () => {
+    // Mehr als 60 min vorbei: leise „morgen“; knapp vorbei steht in Achtung (LLH-2469).
     const user = userEvent.setup();
     render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Fällig" art="frist" />));
-    await tippeZeit(user, zeitFeld('Fällig'), '1700');
-    expect(zeitFeld('Fällig')).toHaveValue('131700nov26');
+    await tippeZeit(user, zeitFeld('Fällig'), '1650');
+    expect(zeitFeld('Fällig')).toHaveValue('131650nov26');
     expect(screen.getByText('morgen')).toBeInTheDocument();
   });
 
