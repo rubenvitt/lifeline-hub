@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Einheit, Einsatzabschnitt } from '../../api/types';
-import { abschnittStaerken, einheitenImAbschnitt, nachfahrenInkl } from './abschnittStaerke';
+import {
+  abschnittStaerken,
+  einheitenImAbschnitt,
+  einheitenZumHinzufuegen,
+  nachfahrenInkl,
+} from './abschnittStaerke';
 
 function abschnitt(id: number, ueber: number | null): Einsatzabschnitt {
   return {
@@ -148,5 +153,45 @@ describe('einheitenImAbschnitt', () => {
     ];
     expect(einheitenImAbschnitt(e, 5).map((x) => x.id)).toEqual([1, 2]);
     expect(einheitenImAbschnitt(e, 6).map((x) => x.id)).toEqual([3]);
+  });
+});
+
+describe('einheitenZumHinzufuegen (LLH-2410)', () => {
+  const benannt = (id: number, name: string, abschnittId: number | null, ueber?: number) =>
+    ({ ...einheit(id, abschnittId, 0, 0, 0), name, ueber_einheit_id: ueber ?? null }) as Einheit;
+
+  it('freie zuerst, dann je anderem Abschnitt in dessen Folge; ohne die schon im Abschnitt', () => {
+    const abschnitte = [abschnitt(1, null), abschnitt(2, null), abschnitt(3, null)];
+    const e = [
+      benannt(10, 'Zug B', 1),
+      benannt(11, 'Gruppe frei', null),
+      benannt(12, 'Zug A', 3),
+      benannt(13, 'Alpha frei', null),
+      benannt(14, 'Staffel', 2),
+      // Erbt A1 über Zug B: steht schon im Abschnitt.
+      benannt(15, 'Trupp', null, 10),
+    ];
+    expect(
+      einheitenZumHinzufuegen(e, abschnitte, 1).map((g) => [
+        g.abschnittId,
+        g.einheiten.map((x) => x.name),
+      ]),
+    ).toEqual([
+      [null, ['Alpha frei', 'Gruppe frei']],
+      [2, ['Staffel']],
+      [3, ['Zug A']],
+    ]);
+  });
+
+  it('eine geerbte Einheit steht beim Abschnitt, den sie erbt; aufgelöste fehlen', () => {
+    const abschnitte = [abschnitt(1, null), abschnitt(2, null)];
+    const e = [
+      benannt(10, 'Zug', 2),
+      benannt(11, 'Gruppe', null, 10),
+      { ...benannt(12, 'Alt', null), aufgeloest_at: '2026-12-01 10:00:00' } as Einheit,
+    ];
+    expect(einheitenZumHinzufuegen(e, abschnitte, 1)).toEqual([
+      { abschnittId: 2, titel: 'A2', einheiten: [e[1], e[0]] },
+    ]);
   });
 });
