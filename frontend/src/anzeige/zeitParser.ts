@@ -5,7 +5,9 @@
  *
  * Ein Ereignis, das höchstens {@link FENSTER_MIN} min voraus liegt, bleibt, wie es getippt wurde
  * (LLH-2426): „1830“ um 18:20 ist heute, nicht gestern. Ein Feld mit harter Grenze
- * (`keineZukunftstage`) übernimmt eine solche Zeit nicht.
+ * (`keineZukunftstage`) übernimmt eine solche Zeit nicht. Spiegelbildlich legt ein Fristfeld eine Zeit,
+ * die höchstens so viele Minuten vorbei ist, weiter nach vorn, meldet sie aber als `knappVorbei`
+ * (LLH-2469): das Feld nennt den Abstand dann in Achtung.
  *
  * Gelesen wird als Wanduhr der Anzeigezone; der Zeitpunkt entsteht über
  * {@link uhrzeitenAmTag} (Lücke: nach vorn; ein Ereignis, das dann noch bevorstünde, um die Lücke
@@ -47,7 +49,16 @@ export interface DeutungsOptionen {
 }
 
 export type Deutung =
-  | { ok: true; zeitpunkt: Dayjs | null; hinweis?: 'gestern' | 'morgen' }
+  | {
+      ok: true;
+      zeitpunkt: Dayjs | null;
+      hinweis?: 'gestern' | 'morgen';
+      /**
+       * Eine Frist, die wie getippt höchstens {@link FENSTER_MIN} min vorbei war und deshalb nach
+       * vorn gelegt wurde (LLH-2469); fehlt sonst.
+       */
+      knappVorbei?: true;
+    }
   | { ok: false; grund: string };
 
 /** Gründe stehen am Feld: wenige Wörter, kein Satz (`frontend/AGENTS.md`, LFH-1078). */
@@ -166,6 +177,25 @@ function knappVoraus(kandidat: Dayjs, o: DeutungsOptionen): boolean {
 }
 
 /**
+ * Eine Frist, die falsch herum, aber höchstens {@link FENSTER_MIN} min vorbei liegt (LLH-2469,
+ * `frontend/AGENTS.md`, „Knapp voraus bleibt heute“). Sie wird wie bisher nach vorn gelegt, denn
+ * eine vergangene Frist lehnen Server und Fachlogik ab oder lösen sie sofort aus; der Sprung soll
+ * nur nicht still geschehen.
+ */
+function knappVorbei(kandidat: Dayjs, o: DeutungsOptionen): boolean {
+  return (
+    richtung(o) === 1 &&
+    falschHerum(kandidat, o) &&
+    !kandidat.isBefore(o.jetzt.subtract(FENSTER_MIN, 'minute'))
+  );
+}
+
+/** `{ knappVorbei: true }`, wenn der getippte Kandidat knapp vorbei lag, sonst nichts. */
+function knappVorbeiMerker(kandidat: Dayjs, o: DeutungsOptionen): { knappVorbei?: true } {
+  return knappVorbei(kandidat, o) ? { knappVorbei: true } : {};
+}
+
+/**
  * Der Zeitpunkt, an dem die Anzeigezone am Tag `d` die Uhrzeit `u` zeigt. In der doppelten Stunde
  * der Rückstellung gibt es zwei (Spec `zeiteingabe`, „Richtung nach Feldart“, LLH-1471): nach einem
  * Bezug gilt das erste danach, sonst das dem Jetzt nächste, das nicht falsch herum liegt
@@ -191,7 +221,7 @@ function zeitpunktAm(d: Datum, u: Uhr, o: DeutungsOptionen, nach?: Dayjs | null)
   return richtung(o) === -1 ? passend[passend.length - 1] : passend[0];
 }
 
-type Ergebnis = { zeitpunkt: Dayjs } | { grund: string };
+type Ergebnis = { zeitpunkt: Dayjs; knappVorbei?: true } | { grund: string };
 
 /**
  * Nur die Uhrzeit: heute bzw. am Tag des Bezugs, nach Feldart verschoben; ein Ereignis knapp
@@ -209,7 +239,10 @@ function ausUhrzeit(u: Uhr, o: DeutungsOptionen): Ergebnis {
   const heute = heuteInZone(o.zone, o.jetzt);
   const kandidat = zeitpunktAm(datumAus(heute), u, o);
   if (!falschHerum(kandidat, o) || knappVoraus(kandidat, o)) return { zeitpunkt: kandidat };
-  return { zeitpunkt: zeitpunktAm(datumAus(tagVersetzt(heute, richtung(o))), u, o) };
+  return {
+    zeitpunkt: zeitpunktAm(datumAus(tagVersetzt(heute, richtung(o))), u, o),
+    ...knappVorbeiMerker(kandidat, o),
+  };
 }
 
 /**
@@ -243,9 +276,10 @@ function ausTeilDatum(
   }
   // Ohne Monat ein Monat weiter, ohne Jahr ein Jahr; der Tag des 31. kann mehrere Monate fehlen.
   const schritt = teil.monat === undefined ? 1 : 12;
+  const merker = gibtEsTag(kandidat) ? knappVorbeiMerker(zeitpunktAm(kandidat, u, o), o) : {};
   for (let n = 1; n <= 12; n += 1) {
     const weiter = monatVersetzt(kandidat, r * schritt * n);
-    if (gibtEsTag(weiter)) return { zeitpunkt: zeitpunktAm(weiter, u, o) };
+    if (gibtEsTag(weiter)) return { zeitpunkt: zeitpunktAm(weiter, u, o), ...merker };
   }
   return { grund: GRUND.tag };
 }
@@ -344,5 +378,10 @@ export function deuteZeit(text: string, o: DeutungsOptionen): Deutung {
     return { ok: false, grund: GRUND.zukunft };
   const hinweis =
     tag === tagVersetzt(heute, -1) ? 'gestern' : tag === naechsterTag(heute) ? 'morgen' : undefined;
-  return { ok: true, zeitpunkt: e.zeitpunkt, ...(hinweis ? { hinweis } : {}) };
+  return {
+    ok: true,
+    zeitpunkt: e.zeitpunkt,
+    ...(hinweis ? { hinweis } : {}),
+    ...(e.knappVorbei ? { knappVorbei: true } : {}),
+  };
 }
