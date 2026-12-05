@@ -702,6 +702,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                 einsatzId={einsatzId}
                 darfSichten={darfImEinsatzSchreiben(einsatz)}
                 eingaengeUngelesen={ungelesen}
+                modulFreigaben={modulFreigaben}
               />
             </EinsatzAnzeigeProvider>
           </div>
