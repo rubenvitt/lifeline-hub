@@ -142,10 +142,7 @@ describe('AnrufErfassung — Uhrzeit in der Zukunft (LLH-2468)', () => {
       await userEvent.click(kopf);
       const uhrzeit = screen.getByRole('textbox', { name: 'Uhrzeit' });
       // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
-      await userEvent.type(
-        uhrzeit,
-        `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`,
-      );
+      await userEvent.type(uhrzeit, `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`);
       await userEvent.click(kopf);
       await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'false'));
       await userEvent.click(screen.getByRole('button', { name: /^Erfassen/ }));
