@@ -1407,8 +1407,14 @@ anwendbar), „nicht geprüft" ist keins.
   nennt), nennt das Feld sie dort nicht noch einmal. Ein
   Feld mit `keineZukunftstage` übernimmt keine getippte Zeit, die mehr als 5 min voraus liegt
   (Grund „liegt in der Zukunft“, Sorte Sperre, auch für „+30“). Fristfelder und Felder ohne Art
-  deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage: die stellt das Formular mit
-  `useUngewoehnlich` („Drei Sorten Grenze“).
+  deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage. **Jedes Formular mit einem
+  Ereignisfeld ohne harte Grenze fragt nach** (LLH-2468,
+  `docs/superpowers/specs/2026-12-05-yz1oqnnu-ereigniszeit-zukunft-rueckfrage-design.md`, „Drei
+  Sorten Grenze“): in der Hülle `ungewoehnlich` mit `ereignisZukunft` und `ohneZukunftHinweis` am
+  Feld, an `InlineAngabe` ebenso (Grund mit dem Etikett), von Hand mit `useUngewoehnlich`
+  (Anruf am Informationstelefon), der Lagebericht beim Freigeben (`FreigabeDialog ungewoehnlich`,
+  Zeitstand). Ein neues Ereignisfeld bringt das mit; ausgenommen sind nur Felder mit harter
+  Grenze (`keineZukunftstage` oder eigene Sperre wie „vermisst seit“ und die Lagedaten).
 - **Unlesbares bleibt stehen und sperrt** (LLH-1768,
   `docs/superpowers/specs/2026-11-20-obmcvm14-stille-korrekturen-sichtbar-design.md`; löst in der
   Spec `zeiteingabe`, „Unlesbare Eingabe wird nicht übernommen“, das „wieder den geltenden Wert
@@ -1640,7 +1646,10 @@ und `pages/personen/`.
     (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)
     und an einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht);
     den Grund zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit
-    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Gibt es
+    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Ein
+    zurückgehaltener Druck meldet das Feld an `onPruefungGescheitert`, damit ein Klappteil
+    aufgeht, bevor der Fokus kommt; ein Feld mit Prüfung hält seine Hinweiszeile auch ohne Grund
+    frei (`UngewoehnlichZeile`), sonst rutschte der Knopf unter dem Zeiger weg (LLH-2468). Gibt es
     einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
