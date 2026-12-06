@@ -50,7 +50,7 @@ Liste bleibt draußen.
 ### Task 1: Server — `client_id` und Replay beim Anlegen
 
 **Files:**
-- Create: `migrations/0429_infotelefon_anruf_client_id.sql`
+- Create: `migrations/0430_infotelefon_anruf_client_id.sql`
 - Modify: `src/infotelefon/repo.rs` (`AnrufEingabe`, `anlegen_tx`, neu `nach_client_id`)
 - Modify: `src/routes/infotelefon.rs` (`AnrufAnlegen`, `anlegen`)
 - Test: `src/infotelefon/repo/tests.rs`, `tests/stab_infotelefon.rs`
