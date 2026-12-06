@@ -570,7 +570,11 @@ function LageberichtDetail() {
             koerperPolster
           >
             {/* Am Schirm; auf Papier trägt ihn der Druckkopf (LLH-1172). */}
-            <VerteilerAnzeige verteiler={bericht.verteiler} className="lagebericht-no-print" />
+            <VerteilerAnzeige
+              einsatzId={einsatzId}
+              verteiler={bericht.verteiler}
+              className="lagebericht-no-print"
+            />
             <div className="lagebericht-druck">
               {/* Unter dem Paneel (h2): Abschnittstitel h3, `#` im Text h4. */}
               <LageberichtText bericht={bericht} unterEbene={2} />

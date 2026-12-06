@@ -201,7 +201,9 @@ Der Verteiler ist freiwillig und fasst höchstens 50 Einträge; Personen und Fah
 nicht hinein. Jeder Eintrag behält den Namen, den er beim Speichern hatte, und eine Funktion
 nennt nie die Person, die sie besetzt. Bei der Freigabe steht der Verteiler im ETB-Eintrag als
 Empfänger („An“) und vollständig als Abschnitt „Verteiler“ am Ende des Textes; ohne Verteiler
-bleibt „System“ der Empfänger. Auf dem Papier steht er im Kopf des Blatts.
+bleibt „System“ der Empfänger. Auf dem Papier steht er im Kopf des Blatts. Am Bildschirm führt
+ein Einsatzabschnitt oder eine Einheit im Verteiler auf ihre Ansicht, wenn ihr Modul freigegeben
+ist.
 
 ### Benachrichtigung bei der Freigabe
 
