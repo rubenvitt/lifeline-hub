@@ -34,6 +34,8 @@ import { ApiError } from '../api/client';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
+import { listeAbloesungen } from '../api/abloesungen';
+import type { Abloesung } from '../api/types';
 import { listeNachforderungen } from '../api/nachforderungen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -80,6 +82,7 @@ vi.mock('../api/kraefteZeitachse', () => ({
   ladeZeitachseGrenzwerte: vi.fn(),
 }));
 vi.mock('../api/nachforderungen', () => ({ listeNachforderungen: vi.fn() }));
+vi.mock('../api/abloesungen', () => ({ listeAbloesungen: vi.fn() }));
 vi.mock('../api/lageberichte', () => ({
   legeLageberichtAn: vi.fn(() => Promise.resolve({ id: 99 })),
   aktualisiereLagebericht: vi.fn(() => Promise.resolve({})),
@@ -2492,5 +2495,48 @@ describe('KraefteuebersichtPage — Dienstzeiten in der Sicht „Aufmerksamkeit�
       'true',
     );
     expect(zahl('Aufmerksamkeit')).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — „Ablösung planen“ am Dienst-Hinweis (LLH-2501)', () => {
+  const zuLang = () => [
+    {
+      einheit_id: 20,
+      perioden: [
+        {
+          beginn_at: dayjs.utc().subtract(13, 'hour').format('YYYY-MM-DD HH:mm:ss'),
+          anker: 'alarmierung' as const,
+        },
+      ],
+    },
+  ];
+
+  it('springt auf die laufende Schicht der Einheit', async () => {
+    mitEinheit();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
+    vi.mocked(listeAbloesungen).mockResolvedValue([
+      { id: 5, einheit_id: 20, erbende_einheiten: [] } as unknown as Abloesung,
+    ]);
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    fireEvent.click(knopf);
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/abloesung?schicht=5');
+    expect(listeAbloesungen).toHaveBeenCalledWith(1, 'laufend');
+  });
+
+  it('ohne Freigabe der Ablösung gesperrt mit Kurzgrund, ohne Abruf', async () => {
+    mitEinheit();
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ abloesung: { sichtbar: false, zugriff: false } }),
+    );
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
+    expect(knopf).toBeDisabled();
+    expect(within(sb).getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(listeAbloesungen).not.toHaveBeenCalled();
   });
 });

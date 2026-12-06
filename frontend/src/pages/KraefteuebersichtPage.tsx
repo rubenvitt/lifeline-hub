@@ -38,6 +38,7 @@ import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFa
 import { listEinsatzMaterial, listEntlassenesMaterial } from '../api/einsatzMaterial';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeOffeneAuftraege } from '../api/auftraege';
+import { listeAbloesungen } from '../api/abloesungen';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { listeNachforderungen } from '../api/nachforderungen';
 import { zulaufBand } from '../kraefte/zulauf';
@@ -143,6 +144,7 @@ import {
   type MeldebildSicht,
   type SichtQuellen,
 } from '../kraefte/meldebild/einheitenliste';
+import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
 import { alleHinweise, hinweiseDerEinheit, type Hinweis } from '../kraefte/meldebild/hinweise';
 import {
   aktiveFilterChips,
@@ -565,6 +567,22 @@ export default function KraefteuebersichtPage() {
   const aufmerksamkeit = useMemo(
     () => alleHinweise(rasterBasis, rueckmeldungJeZeile, einstufungen),
     [rasterBasis, rueckmeldungJeZeile, einstufungen],
+  );
+  // Ausweg „Ablösung planen“ der Dienst-Hinweise (LLH-2501): die laufenden Schichten aus demselben
+  // Cache wie Seite Ablösung und Überblick, nur solange der Seitenblick einen solchen Hinweis zeigt.
+  const blickHatDienst = (blickKey ? (hinweiseVoll.get(blickKey) ?? []) : []).some(
+    (h) => h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz',
+  );
+  const abloesungFrei = freigabeVon('abloesung', freigaben);
+  const abloesungenQuery = useQuery({
+    queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
+    queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
+    enabled: abloesungFrei === true && blickHatDienst,
+  });
+  const abloesungZustand = zustandNachFreigabe(
+    abloesungenQuery,
+    abloesungFrei,
+    freigabenGescheitert,
   );
 
   const ohneAuftrag = useMemo(
@@ -1101,6 +1119,17 @@ export default function KraefteuebersichtPage() {
         ? { onOeffnen: () => onRueckmeldung(blickZeile) }
         : { gesperrt: einsatzRechteGrund(einsatzQuery.data, NUR_LEITUNG_FUEHRUNG_MITARBEIT) };
 
+  const abloesungImBlick: AbloesungPlanen | null =
+    !blickHatDienst || blickZeile?.einheitId == null
+      ? null
+      : abloesungZustand === 'gesperrt'
+        ? { gesperrt: KEINE_BERECHTIGUNG }
+        : abloesungZustand === 'fehler'
+          ? { gesperrt: 'Ablösungen nicht abrufbar' }
+          : abloesungZustand === 'laden' || !abloesungenQuery.data
+            ? { wartet: true }
+            : { ziel: abloesungZiel(einsatzId, blickZeile.einheitId, abloesungenQuery.data) };
+
   const leerText =
     // Ohne Freigabe Einheiten ist der Bestand unbekannt, nicht leer (LLH-1462).
     frei.einheiten === false ? (
@@ -1480,6 +1509,7 @@ export default function KraefteuebersichtPage() {
         materialStatus={materialStatus}
         materialFehler={materialFehler.grund}
         desinfektionErfassen={desinfektionErfassen}
+        abloesungPlanen={abloesungImBlick}
         // „Besatzung nicht erfasst“ führt zur Besatzung in der Fahrzeugliste (LLH-2431); nur wer
         // dort schreiben darf, bekommt den Sprung.
         besatzungZiel={(z) =>
