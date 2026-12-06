@@ -314,7 +314,7 @@ export default function AdapterPaneel() {
         )}
         <Feld name="lan_erlaubt" valuePropName="checked">
           <Checkbox>
-            Ziel im eigenen Netz erlauben
+            Ziel im lokalen Netz erlauben
             <div style={{ color: rollen.achtungText }}>{ADAPTER_LAN_WARNUNG}</div>
           </Checkbox>
         </Feld>

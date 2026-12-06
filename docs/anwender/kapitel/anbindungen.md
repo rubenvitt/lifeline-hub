@@ -85,7 +85,7 @@ Für den System-Admin:
    `https://`.
 3. Unter „Ereignisarten“ ankreuzen, was zugestellt werden soll. Arten, die die Rechte der
    Anbindung nicht öffnen, stehen ausgegraut mit dem fehlenden Recht.
-4. Nur für ein Fremdsystem im eigenen Netz, etwa im ELW: „Ziel im lokalen Netz erlauben“
+4. Nur für ein Fremdsystem im lokalen Netz, etwa im ELW: „Ziel im lokalen Netz erlauben“
    ankreuzen.
 5. „Einrichten“ wählen.
 
@@ -99,7 +99,7 @@ Ausnahme ändert „Bearbeiten“ im Paneel „Webhook“.
 Für den System-Admin, wenn das Ziel ein selbst ausgestelltes Zertifikat zeigt, etwa im ELW:
 
 1. Im Dialog „Webhook einrichten“ oder nach „Bearbeiten“ im Paneel „Webhook“ die Ziel-URL
-   eintragen und, für ein Ziel im eigenen Netz, „Ziel im lokalen Netz erlauben“ ankreuzen.
+   eintragen und, für ein Ziel im lokalen Netz, „Ziel im lokalen Netz erlauben“ ankreuzen.
 2. Neben „Zertifikat“ „Vom Ziel holen“ wählen.
 3. Den Fingerabdruck im Dialog „Zertifikat des Ziels“ mit dem am Zielgerät vergleichen und nur
    bei Gleichheit „Übernehmen“ wählen.
@@ -206,7 +206,7 @@ Für den System-Admin:
 3. Die Felder der Art ausfüllen, etwa die Adresse, und das „Intervall“ in Sekunden prüfen. Die Art
    schlägt ein Intervall vor und nennt das kleinste erlaubte. Eine Art für den Versand (E-Mail,
    Matrix, Fax) hat kein Feld „Intervall“: sie prüft ihre Verbindung in einem festen Takt.
-4. Nur für einen Server im lokalen Netz: „Ziel im eigenen Netz erlauben“ ankreuzen.
+4. Nur für einen Server im lokalen Netz: „Ziel im lokalen Netz erlauben“ ankreuzen.
 5. „Anlegen“ wählen. Danach steht die Ansicht des neuen Adapters.
 
 Ein neuer Adapter ruft sofort ab. Fehlt ihm ein Geheimnis, das seine Art verlangt, hält er mit
@@ -220,7 +220,7 @@ Livebild ohne Suchlage:
 1. Einen Adapter der Art „Drohnenbild (HLS-Adresse)“ anlegen.
 2. Unter „Adresse der Playlist“ die HLS-Adresse eintragen, etwa
    `http://10.0.0.5:8888/drohne/index.m3u8`. `http://` geht nur zu einer privaten IP-Adresse und
-   nur mit „Ziel im eigenen Netz erlauben“; sonst `https://`.
+   nur mit „Ziel im lokalen Netz erlauben“; sonst `https://`.
 3. Verlangt der Medienserver eine Anmeldung, „Benutzer“ eintragen und danach das Geheimnis
    „Passwort“ setzen.
 4. Im Einsatz die Quelle zuschalten wie eine aus Suchlage.
@@ -344,14 +344,14 @@ nie an einen anderen Server als den, für den es gesetzt wurde.
 „Fortsetzen“ steht auch bei einem Adapter, der mit „braucht Eingriff“ angehalten ist, etwa nach
 einer Korrektur am Fremdsystem.
 
-### Ziel im eigenen Netz erlauben
+### Ziel im lokalen Netz erlauben
 
-1. In der Ansicht des Adapters im Paneel „Netz“ den Schalter „Ziel im eigenen Netz erlauben“
+1. In der Ansicht des Adapters im Paneel „Netz“ den Schalter „Ziel im lokalen Netz erlauben“
    einschalten.
 2. Die Rückfrage mit „Erlauben“ bestätigen.
 
-Ausschalten geht ohne Rückfrage. Steht dann noch eine Adresse mit einer IP-Adresse im eigenen Netz
-in den Einstellungen, lehnt der Server das ab. Zeigt nur ein Name ins eigene Netz, scheitert der
+Ausschalten geht ohne Rückfrage. Steht dann noch eine Adresse mit einer IP-Adresse im lokalen Netz
+in den Einstellungen, lehnt der Server das ab. Zeigt nur ein Name ins lokale Netz, scheitert der
 nächste Abruf mit „Ziel liegt in einem gesperrten Netz“, und der Adapter steht auf „braucht
 Eingriff“.
 
@@ -840,7 +840,7 @@ den alten zusätzlich mit (`LIFELINE_GEHEIMNIS_SCHLUESSEL_ALT`). Der Server schl
 Geheimnisse auf den neuen um; die Adapter laufen weiter, und niemand muss etwas neu setzen.
 
 Die Ziele eines Adapters prüft der Server wie die Ziele eines Webhooks: nur über https, keine
-Weiterleitung, kein Ziel in einem internen Netz. „Ziel im eigenen Netz erlauben“ öffnet private
+Weiterleitung, kein Ziel in einem internen Netz. „Ziel im lokalen Netz erlauben“ öffnet private
 Netze; der Rechner selbst und Adressen wie `169.254.169.254` bleiben gesperrt.
 
 ### Abgerufene Veranstaltungen
@@ -902,6 +902,6 @@ dem Zweck und nie mit dem Schlüssel. „Zuletzt genutzt“ nennt den letzten an
 Der Server schreibt den Schlüssel in kein Protokoll.
 
 Bei einem Adapter stehen Anlegen, Ändern, Löschen, Setzen und Entfernen eines Geheimnisses,
-Anhalten, Fortsetzen und das Erlauben und Zurücknehmen eines Ziels im eigenen Netz im
+Anhalten, Fortsetzen und das Erlauben und Zurücknehmen eines Ziels im lokalen Netz im
 Zugangsprotokoll, mit Art, Platz und Server des Ziels, nie mit einem Wert. „Verbindung prüfen“
 steht nicht darin.
