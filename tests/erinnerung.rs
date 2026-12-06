@@ -678,3 +678,148 @@ async fn abschliessen_nur_aus_offen() {
     assert_eq!(nachher["erledigt_at"], erledigt["erledigt_at"]);
     assert!(nachher["quittiert_at"].is_null());
 }
+
+// --- Abschluss ohne Netz vorgemerkt (LLH-2495, ADR-0165) ---
+
+/// Zeitpunkt vor `minuten` Minuten im Datenbankformat (UTC).
+fn vor_minuten(minuten: i64) -> String {
+    (chrono::Utc::now() - chrono::Duration::minutes(minuten))
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string()
+}
+
+async fn offene_erinnerung(app: &axum::Router, cookie: &str, e: i64) -> i64 {
+    let (status, json) = anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{e}/reminders"),
+        cookie,
+        Some(r#"{"titel":"Lagemeldung S2","faellig_at":"2026-06-11 10:00"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{json}");
+    json["id"].as_i64().unwrap()
+}
+
+/// `aktion` ist `complete` oder `acknowledge`; `zeitpunkt_at` = vorgemerkt.
+async fn abschluss(
+    app: &axum::Router,
+    cookie: &str,
+    e: i64,
+    eid: i64,
+    aktion: &str,
+    zeitpunkt_at: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let body = zeitpunkt_at.map(|t| format!(r#"{{"zeitpunkt_at":"{t}"}}"#));
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{e}/reminders/{eid}/{aktion}"),
+        cookie,
+        body.as_deref(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn vorgemerkt_schliesst_mit_erfassungszeit() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let erfasst = vor_minuten(30);
+
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", Some(&erfasst)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "erledigt");
+    assert_eq!(v["erledigt_at"], erfasst.as_str());
+    assert_eq!(v["vollzogen_at"], erfasst.as_str());
+
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    let (s, v) = abschluss(&app, &admin, e, eid, "acknowledge", Some(&erfasst)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "quittiert");
+    assert_eq!(v["quittiert_at"], erfasst.as_str());
+}
+
+/// Zwei Geräte erledigen dieselbe Erinnerung, eines davon ohne Netz: das Nachreichen ist ein
+/// Erfolg und verschiebt den Zeitpunkt des ersten Abschlusses nicht.
+#[tokio::test]
+async fn vorgemerkt_ziel_erreicht_ist_erfolg() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    let (s, erst) = abschluss(&app, &admin, e, eid, "complete", None).await;
+    assert_eq!(s, StatusCode::OK, "{erst}");
+
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", Some(&vor_minuten(5))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "erledigt");
+    assert_eq!(v["erledigt_at"], erst["erledigt_at"], "unverändert");
+}
+
+/// Erledigt (Vollzug) ist nicht Erübrigt (Kenntnis): steht die Erinnerung im anderen Abschluss,
+/// lehnt der Server mit Grund ab (Entscheidung Ruben 06.12.2026).
+#[tokio::test]
+async fn vorgemerkt_anderer_abschluss_lehnt_ab() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    abschluss(&app, &admin, e, eid, "acknowledge", None).await;
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", Some(&vor_minuten(5))).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Die Erinnerung wurde inzwischen erübrigt");
+
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    abschluss(&app, &admin, e, eid, "complete", None).await;
+    let (s, v) = abschluss(&app, &admin, e, eid, "acknowledge", Some(&vor_minuten(5))).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Die Erinnerung wurde inzwischen erledigt");
+}
+
+/// Erledigt, von jemandem wieder geöffnet, dann reicht ein Gerät einen älteren Abschluss nach:
+/// der neuere Stand („wieder offen“) bleibt. Ein Abschluss nach der Wiederöffnung gilt.
+#[tokio::test]
+async fn wiedergeoeffnet_nach_erfassung_lehnt_ab() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    abschluss(&app, &admin, e, eid, "complete", None).await;
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/reminders/{eid}/reopen"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", Some(&vor_minuten(10))).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        v["error"],
+        "Die Erinnerung wurde nach der Erfassung wieder geöffnet"
+    );
+
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", Some(&vor_minuten(0))).await;
+    assert_eq!(s, StatusCode::OK, "nach der Wiederöffnung erfasst: {v}");
+    assert_eq!(v["status"], "erledigt");
+}
+
+/// Ohne Erfassungszeit bleibt der Online-Weg, wie er war: aus einem Abschluss → 422.
+#[tokio::test]
+async fn ohne_zeitpunkt_bleibt_422() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let eid = offene_erinnerung(&app, &admin, e).await;
+    abschluss(&app, &admin, e, eid, "complete", None).await;
+    let (s, v) = abschluss(&app, &admin, e, eid, "complete", None).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"], "Die Erinnerung ist nicht mehr offen");
+}

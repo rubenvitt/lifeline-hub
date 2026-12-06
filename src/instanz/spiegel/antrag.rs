@@ -352,6 +352,10 @@ pub const NICHT_BEANTRAGBAR: &[(&str, &str)] = &[
         "benachrichtigung_quittiert",
         "Benachrichtigungen werden nicht gespiegelt; die Quittung bleibt an dieser Instanz",
     ),
+    (
+        "erinnerung_abschluss",
+        "Zustandswechsel an einer bestehenden Erinnerung, kein neuer Datensatz; am Spiegel bleibt Erledigen gesperrt",
+    ),
 ];
 
 /// Wer einen Antrag beim Führer stellt (D11). Nur [`ausfuehren`] legt sie an; `CurrentUser`
