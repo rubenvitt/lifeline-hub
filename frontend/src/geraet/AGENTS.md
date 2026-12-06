@@ -110,8 +110,13 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   Vorauswahl; die Hülle hält die Liste beobachtet (`useKeepBestaetigerLoaded`), sonst wäre sie
   ohne Netz leer, sobald der Cache sie nach dem letzten Paneel geräumt hat (nur im Speicher des
   Tabs). ETB-Text und Verlauf nennen „bestätigt: Name“, Erfasser bleibt das Gerät.
-- **Nichts auf der Platte** (design.md D8 der LFH-892): kein Lagebild
-  (`offline/lagebildSitzung.ts` überspringt Geräte), keine gemerkte UHS; die
+- **Ein enger Stand auf der Platte** (ADR-0165, LLH-2493; löst D8 der LFH-892 ab): ein Gerät
+  hält nur die Positivliste seiner Ansicht (`GERAET_OFFLINE[ansicht]` in `api/queryKeys.ts`, im
+  Einsatz der Kopplung, ein Stellendetail nur für die eigene Stelle, gekürzt wie bei einer
+  Person), nie das Detail einer Person; der Lagemonitor hält nichts. Ohne Netz startet es aus
+  seinem Kopf in die Ansicht, höchstens bis min(24 h, `laeuft_ab_at`). Was die Liste nicht hält,
+  ersetzt die Ansicht durch die Bindung, wo das Schreiben sonst hinge (Kontakte und Melden ohne
+  Einheitenliste: `stelle_id` der Kopplung). Keine gemerkte UHS; die
   Schreib-Warteschlange bleibt an (`useOfflineSync` in der Hülle). Ohne Netz merkt das UHS-Gerät
   Aufnahme, Nachsichtung, Verbleib, Notiz, Transport, Maßnahme und Verletzung einer schon
   geladenen Person vor (Spec `feldgeraet-bedienung`). Die Warteschlange hält dafür deren

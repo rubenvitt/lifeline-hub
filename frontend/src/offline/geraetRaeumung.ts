@@ -51,7 +51,8 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     ort: 'IndexedDB lifeline-lagebild',
     datei: 'offline/lagebildSpeicher.ts',
     entscheidung: 'lagebild',
-    grund: 'Vorgehaltenes Lagebild; Löschen, Frist und Rechteentzug regelt LFH-723.',
+    grund:
+      'Vorgehaltenes Lagebild einer Person bzw. enger Stand der Ansicht eines gekoppelten Geräts (ADR-0165); Löschen, Frist und Rechteentzug regelt LFH-723.',
   },
   {
     ort: 'IndexedDB lifeline-offline: ausstehend, abgelehnt, schreibaktionen, schreibaktionenAbgelehnt',
