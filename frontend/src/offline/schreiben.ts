@@ -508,7 +508,7 @@ export async function saveBenachrichtigungQuittiertOfflineCapable(
 }
 
 /**
- * Erledigen oder erübrigen einer offenen Erinnerung, ohne Netz vorgemerkt (LLH-2495, ADR-0165).
+ * Erledigen oder erübrigen einer offenen Erinnerung, ohne Netz vorgemerkt (LLH-2495, ADR-0166).
  * Ohne `client_id`: der Wechsel aus `offen` ist über Status und Erfassungszeit idempotent. Online
  * geht er ohne Zeitpunkt (der Server nimmt seine Uhr); die vorgemerkte Kopie trägt die Zeit des
  * Klicks nach der Serveruhr, gemessen vor dem Sendeversuch. Ein nicht transienter Fehler wird

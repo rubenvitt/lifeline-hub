@@ -276,7 +276,7 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             void qc.invalidateQueries({ queryKey: einsatzKeys.schadenMarker(einsatzId) });
             void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
           } else if (aktion.art === 'erinnerung_abschluss') {
-            // LLH-2495, ADR-0165: mit Erfassungszeit; „schon im Ziel“ ist beim Server Erfolg. Ein
+            // LLH-2495, ADR-0166: mit Erfassungszeit; „schon im Ziel“ ist beim Server Erfolg. Ein
             // anderer Abschluss oder eine spätere Wiederöffnung ist 422 mit Grund und geht unten in
             // den Wiederherstellungsbereich.
             const einsatzId = element.wert.einsatz_id;

@@ -2963,7 +2963,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("status", G_ENUM),
             retain("erledigt_at", G_ZEIT),
             retain("zuletzt_ausgeloest_at", G_ZEIT),
-            // Letzte Wiederöffnung (ADR-0165): prüft einen vorgemerkten Abschluss beim Nachreichen.
+            // Letzte Wiederöffnung (ADR-0166): prüft einen vorgemerkten Abschluss beim Nachreichen.
             retain("wieder_geoeffnet_at", G_ZEIT),
             retain("erstellt_von_id", G_FK),
             retain("erstellt_at", G_ZEIT),

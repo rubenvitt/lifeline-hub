@@ -223,7 +223,7 @@ async fn fordere_bearbeitbar(
     Ok(())
 }
 
-/// Optionaler Body von Erledigen und Quittieren (LLH-2495, ADR-0165): `zeitpunkt_at` bringt ein
+/// Optionaler Body von Erledigen und Quittieren (LLH-2495, ADR-0166): `zeitpunkt_at` bringt ein
 /// ohne Netz vorgemerkter Abschluss mit, die Erfassungszeit des Klicks. Ohne Body oder ohne Wert
 /// gilt die Serverzeit wie bisher.
 #[derive(Debug, Default, Deserialize)]
@@ -257,7 +257,7 @@ pub async fn quittieren(
 /// Gemeinsamer Rumpf von Erledigen und Quittieren: Status und Achse in EINER Transaktion, nur aus
 /// `offen` (LLH-1874, `repo::abschliessen_tx`); eine schon abgeschlossene Erinnerung → 422.
 ///
-/// Mit `zeitpunkt_at` (vorgemerkt, ADR-0165) gilt die Erfassungszeit als Zeitpunkt des Wechsels;
+/// Mit `zeitpunkt_at` (vorgemerkt, ADR-0166) gilt die Erfassungszeit als Zeitpunkt des Wechsels;
 /// steht die Erinnerung schon im Ziel, ist das Erfolg ohne Änderung und ohne Ereignis.
 async fn abschliessen(
     State(state): State<AppState>,

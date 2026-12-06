@@ -714,7 +714,7 @@ describe('Schaden ohne Netz anlegen (LLH-2495)', () => {
   });
 });
 
-describe('Erinnerung ohne Netz erledigen oder erübrigen (LLH-2495, ADR-0165)', () => {
+describe('Erinnerung ohne Netz erledigen oder erübrigen (LLH-2495, ADR-0166)', () => {
   const erinnerung = { id: 42, titel: 'Lagemeldung S2' };
 
   beforeEach(() => {

@@ -318,7 +318,7 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Vorgemerktes als „Nicht gesendet“ über der Liste, nicht in Liste, Kennzahlen und Karte.
   „Geschädigt“ bietet nur Personen und Kräfte aus der Serverliste an, keine vorgemerkten.
   Anhänge, Bearbeiten, Übergeben und Löschen bleiben online.
-- **Erledigt und Erübrigt einer Erinnerung werden vorgemerkt** (LLH-2495, ADR-0165,
+- **Erledigt und Erübrigt einer Erinnerung werden vorgemerkt** (LLH-2495, ADR-0166,
   `saveErinnerungAbschlussOfflineCapable`): Aktion `erinnerung_abschluss` mit Ziel und
   Erfassungszeit, ohne `client_id`. Der Server schließt mit dieser Zeit ab; steht die Erinnerung
   schon im Ziel, ist das Erfolg, ein anderer Abschluss oder eine Wiederöffnung danach ist 422 mit

@@ -1,5 +1,5 @@
 ---
-id: ADR-0165
+id: ADR-0166
 titel: Ein Zustandswechsel aus „offen“ darf ohne Netz vorgemerkt werden, wenn er seine Erfassungszeit mitbringt
 status: akzeptiert
 datum: 2026-12-06
@@ -14,7 +14,7 @@ herleitung:
   - Zunder LLH-2495 (Antworten 06.12.2026)
 ---
 
-# ADR-0165: Ein Zustandswechsel aus „offen“ darf ohne Netz vorgemerkt werden, wenn er seine Erfassungszeit mitbringt
+# ADR-0166: Ein Zustandswechsel aus „offen“ darf ohne Netz vorgemerkt werden, wenn er seine Erfassungszeit mitbringt
 
 ## Regeln
 

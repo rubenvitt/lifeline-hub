@@ -81,7 +81,7 @@ interface ErinnerungKarteProps {
   /** „Erübrigt (zur Kenntnis)": schließt über den Drahtweg `…/quittieren` (Status `quittiert`). */
   onQuittieren?: (id: number) => void;
   /**
-   * Auf diesem Gerät vorgemerkter Abschluss (LLH-2495, ADR-0165): die Karte bleibt offen, trägt
+   * Auf diesem Gerät vorgemerkter Abschluss (LLH-2495, ADR-0166): die Karte bleibt offen, trägt
    * „Erledigt vorgemerkt“ bzw. „Erübrigt vorgemerkt“, und beide Knöpfe sind gesperrt, bis der
    * Abgleich ihn gesendet oder abgelehnt hat.
    */

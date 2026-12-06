@@ -291,7 +291,7 @@ describe('ErinnerungenPage', () => {
 });
 
 /**
- * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0165): vorgemerkt bleibt die Karte unter „Offen“,
+ * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0166): vorgemerkt bleibt die Karte unter „Offen“,
  * trägt den vorgemerkten Abschluss, und ihre Knöpfe sind gesperrt. Kein Rückgängig: es gibt noch
  * nichts, was der Server zurücknehmen könnte.
  */

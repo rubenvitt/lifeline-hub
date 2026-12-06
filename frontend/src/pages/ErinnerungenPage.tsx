@@ -359,7 +359,7 @@ export default function ErinnerungenPage() {
     },
   });
   /*
-   * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0165): vorgemerkt mit der Zeit des Klicks. Die
+   * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0166): vorgemerkt mit der Zeit des Klicks. Die
    * Karte bleibt unter „Offen“ und trägt den vorgemerkten Abschluss; ein Rückgängig gibt es dann
    * nicht, der Server kennt den Wechsel noch nicht. `networkMode: 'always'`, sonst hielte TanStack
    * die Mutation ohne Netz an, statt vorzumerken.

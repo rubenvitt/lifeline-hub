@@ -679,7 +679,7 @@ async fn abschliessen_nur_aus_offen() {
     assert!(nachher["quittiert_at"].is_null());
 }
 
-// --- Abschluss ohne Netz vorgemerkt (LLH-2495, ADR-0165) ---
+// --- Abschluss ohne Netz vorgemerkt (LLH-2495, ADR-0166) ---
 
 /// Zeitpunkt vor `minuten` Minuten im Datenbankformat (UTC).
 fn vor_minuten(minuten: i64) -> String {

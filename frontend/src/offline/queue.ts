@@ -54,7 +54,7 @@ export type OfflineSchreibaktion =
   /** Ein Schaden (LLH-2495) mit `client_id` und Erfassungszeit; `bezeichnung` („Gebäude ·
    *  Hauptstr. 3“) steht nur in der Anzeige der Queue. */
   | { art: 'schaden'; bezeichnung: string; daten: SchadenEingabe }
-  /** Erledigt oder erübrigt an einer offenen Erinnerung (LLH-2495, ADR-0165): ohne `client_id`,
+  /** Erledigt oder erübrigt an einer offenen Erinnerung (LLH-2495, ADR-0166): ohne `client_id`,
    *  der Server schließt mit der Erfassungszeit ab, nimmt „schon im Ziel“ als Erfolg und lehnt
    *  einen anderen Abschluss oder eine spätere Wiederöffnung ab. `bezeichnung` = Titel. */
   | {

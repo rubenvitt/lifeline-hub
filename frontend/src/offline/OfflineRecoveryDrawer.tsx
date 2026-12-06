@@ -103,7 +103,7 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
       // LLH-2495: Typ und Ort; der Grund (Einsatz abgeschlossen, Geschädigte unbekannt) darunter.
       return `Abgelehnter Schaden: ${aktion.bezeichnung}`;
     case 'erinnerung_abschluss':
-      // LLH-2495, ADR-0165: der Grund (inzwischen abgeschlossen, wieder geöffnet) steht darunter.
+      // LLH-2495, ADR-0166: der Grund (inzwischen abgeschlossen, wieder geöffnet) steht darunter.
       return `Abgelehnt: ${aktionWortErinnerung(aktion)}`;
     case 'sichtung':
     case 'verbleib':

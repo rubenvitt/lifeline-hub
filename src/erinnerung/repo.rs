@@ -312,7 +312,7 @@ pub async fn abschliessen_tx(
     if neuer_status != STATUS_ERLEDIGT && neuer_status != STATUS_QUITTIERT {
         return Err(AppError::Validation("Ungültiger Zielstatus".into()));
     }
-    // Ein vorgemerkter Abschluss (LLH-2495, ADR-0165) schreibt seine Erfassungszeit; ohne sie gilt
+    // Ein vorgemerkter Abschluss (LLH-2495, ADR-0166) schreibt seine Erfassungszeit; ohne sie gilt
     // die Serverzeit wie bisher.
     let zeitpunkt = erfasst_at.unwrap_or(jetzt);
     let getroffen = sqlx::query(
@@ -365,14 +365,14 @@ pub async fn abschliessen_tx(
 }
 
 /// Ergebnis von [`abschliessen_tx`]: `SchonImZiel` nur für einen vorgemerkten Abschluss, der beim
-/// Nachreichen schon erledigt ist (ADR-0165) — dann ändert sich nichts und es gibt kein Ereignis.
+/// Nachreichen schon erledigt ist (ADR-0166) — dann ändert sich nichts und es gibt kein Ereignis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AbschlussErgebnis {
     Geschlossen,
     SchonImZiel,
 }
 
-/// Warum ein vorgemerkter Abschluss nichts geschlossen hat (ADR-0165): schon im Ziel ist Erfolg,
+/// Warum ein vorgemerkter Abschluss nichts geschlossen hat (ADR-0166): schon im Ziel ist Erfolg,
 /// ein anderer Abschluss und eine Wiederöffnung nach der Erfassung sind 422 mit Grund.
 async fn vorgemerkt_nicht_geschlossen(
     conn: &mut SqliteConnection,
@@ -1147,7 +1147,7 @@ mod tests {
         assert_eq!(a.titel, "B");
     }
 
-    /// Die Rücknahme einer Auto-Frist zählt als Wiederöffnung (LLH-2495, ADR-0165): ein
+    /// Die Rücknahme einer Auto-Frist zählt als Wiederöffnung (LLH-2495, ADR-0166): ein
     /// vorgemerkter Abschluss, der vorher erfasst wurde, darf die Frist nicht still schließen.
     #[tokio::test]
     async fn auto_frist_ruecknahme_setzt_wieder_geoeffnet_at() {

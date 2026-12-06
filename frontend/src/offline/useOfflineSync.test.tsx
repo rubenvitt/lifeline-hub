@@ -846,7 +846,7 @@ describe('Schaden in der Offline-Queue (LLH-2495)', () => {
   });
 });
 
-describe('Erinnerung erledigt/erübrigt in der Offline-Queue (LLH-2495, ADR-0165)', () => {
+describe('Erinnerung erledigt/erübrigt in der Offline-Queue (LLH-2495, ADR-0166)', () => {
   const abschluss = (ziel: 'erledigt' | 'quittiert') => ({
     art: 'erinnerung_abschluss' as const,
     erinnerung_id: 42,

@@ -18,7 +18,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 ## Global Constraints
 
 - Neue Migrationen bekommen die nächste freie Nummer über `origin/alpha` (Stand jetzt: `0429`, `0430`); bei Konflikt `scripts/check-migrationen.sh --umnummerieren`.
-- Neue ADR: nächste freie Nummer (Stand jetzt `ADR-0165`), Regeln nach `docs/architektur/AGENTS.md` (unter 80 Zeilen, `## Prüfung` als `sh`-Block).
+- Neue ADR: nächste freie Nummer (Stand jetzt `ADR-0166`), Regeln nach `docs/architektur/AGENTS.md` (unter 80 Zeilen, `## Prüfung` als `sh`-Block).
 - Bezeichner: Fachbegriffe deutsch, Technik englisch (`AGENTS.md`, Bezeichner-Sprache). Neue Funktionen also `erfasseSchadenOfflineFaehig` (Muster der Erfassungen) und `saveErinnerungAbschlussOfflineCapable` (Muster `save…OfflineCapable`). Wire-Felder folgen dem bestehenden Typ (`client_id`, `zeitpunkt_at`).
 - Statuscodes nach `src/AGENTS.md`, Statuscode-Konvention: Zustandsverletzung 422, Konflikt um eine `client_id` 409.
 - Erfassungszeit: `support::meldezeitpunkt` (Zukunftstoleranz, Kappung auf jetzt); im Client `serverJetzt()` über `vormerkbar`/`alsBackendZeit`.
@@ -87,7 +87,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 
 **Files:**
 - Create: `migrations/0431_erinnerung_wieder_geoeffnet.sql`
-- Create: `docs/architektur/entscheidungen/ADR-0165-ein-zustandswechsel-aus-offen-darf-vorgemerkt-werden.md`
+- Create: `docs/architektur/entscheidungen/ADR-0166-ein-zustandswechsel-aus-offen-darf-vorgemerkt-werden.md`
 - Modify: `src/erinnerung/repo.rs` (`abschliessen_tx`, `wieder_oeffnen_tx`, `oeffne_letzte_auto_tx`)
 - Modify: `src/routes/erinnerung.rs` (`erledigen`, `quittieren`, `abschliessen`)
 - Modify: `src/instanz/spiegel/antrag.rs` (`NICHT_BEANTRAGBAR`)
@@ -97,7 +97,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 - Produces: `POST …/reminders/{eid}/complete` und `…/acknowledge` nehmen optional den Body `{ "zeitpunkt_at": string | null }`. Ein fehlender Body bleibt erlaubt: `Option<JsonBody<AbschlussBody>>` oder ein leerer Body als `Default`, je nachdem, was `extract::JsonBody` trägt.
 - Produces: `abschliessen_tx(conn, org_id, einsatz_id, id, neuer_status, von_id, jetzt: &str, erfasst_at: Option<&str>) -> Result<AbschlussErgebnis, AppError>` mit `enum AbschlussErgebnis { Geschlossen, SchonImZiel }`.
 
-- [ ] **Step 1: Migration.** `ALTER TABLE erinnerung ADD COLUMN wieder_geoeffnet_at TEXT;` mit Kommentar: Zeitpunkt der letzten Wiederöffnung (Rücknahme oder Auto-Frist). Er dient dazu, einen vorgemerkten Abschluss abzulehnen, der älter ist (LLH-2495, ADR-0165).
+- [ ] **Step 1: Migration.** `ALTER TABLE erinnerung ADD COLUMN wieder_geoeffnet_at TEXT;` mit Kommentar: Zeitpunkt der letzten Wiederöffnung (Rücknahme oder Auto-Frist). Er dient dazu, einen vorgemerkten Abschluss abzulehnen, der älter ist (LLH-2495, ADR-0166).
 - [ ] **Step 2: Failing tests in `tests/erinnerung.rs`:**
   - `vorgemerkt_schliesst_mit_erfassungszeit`: offen, POST complete mit `zeitpunkt_at` 09:00 (jetzt später) → 200, `erledigt_at == "… 09:00:00"`, `vollzogen_at` ebenso. Dasselbe für acknowledge → `quittiert_at` 09:00.
   - `vorgemerkt_ziel_erreicht_ist_erfolg`: complete online, dann complete mit `zeitpunkt_at` → 200, `erledigt_at` unverändert.
@@ -117,7 +117,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
   - `wieder_oeffnen_tx` und `oeffne_letzte_auto_tx` setzen `wieder_geoeffnet_at = jetzt`.
   - **Route:** `zeitpunkt` über `support::meldezeitpunkt` nur, wenn `zeitpunkt_at` gesetzt ist. Bei `SchonImZiel` kein SSE, sonst wie heute.
 - [ ] **Step 6: `NICHT_BEANTRAGBAR` ergänzen:** `("erinnerung_abschluss", "Zustandswechsel an einer bestehenden Erinnerung, kein neuer Datensatz; am Spiegel bleibt Erledigen gesperrt")`.
-- [ ] **Step 7: ADR-0165 schreiben** (Vorlage `docs/architektur/entscheidungen/VORLAGE.md`). Kopf: `status: akzeptiert`, `gilt_fuer`: `frontend/src/offline/**`, `src/routes/erinnerung.rs`, `src/erinnerung/repo.rs`; `herleitung`: Design-Doc LLH-2315 und dieser Plan. Regeln:
+- [ ] **Step 7: ADR-0166 schreiben** (Vorlage `docs/architektur/entscheidungen/VORLAGE.md`). Kopf: `status: akzeptiert`, `gilt_fuer`: `frontend/src/offline/**`, `src/routes/erinnerung.rs`, `src/erinnerung/repo.rs`; `herleitung`: Design-Doc LLH-2315 und dieser Plan. Regeln:
   - MUST: Ein Zustandswechsel aus `offen` darf vorgemerkt werden, wenn die Route eine Erfassungszeit annimmt und sie als Zeitpunkt des Wechsels schreibt.
   - MUST: Steht das Objekt schon im Ziel, antwortet der Server mit Erfolg und ändert nichts.
   - MUST: Ein anderer Abschluss und eine Wiederöffnung nach der Erfassungszeit werden mit 422 und Grund abgelehnt; dafür führt das Objekt den Zeitpunkt seiner letzten Wiederöffnung.
@@ -132,7 +132,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
   - `cargo test --test erinnerung` → PASS
   - `cargo test --lib erinnerung` → PASS
   - `bash scripts/check-architektur.sh` → grün, nachdem Task 3 committet ist
-- [ ] **Step 9: Commit** `feat(erinnerung): Abschluss mit Erfassungszeit, Ziel erreicht = Erfolg, Wiederöffnung lehnt ab (LLH-2495, ADR-0165)`.
+- [ ] **Step 9: Commit** `feat(erinnerung): Abschluss mit Erfassungszeit, Ziel erreicht = Erfolg, Wiederöffnung lehnt ab (LLH-2495, ADR-0166)`.
 
 ### Task 3: Warteschlange, Senden und Abgleich (Frontend-Kern)
 
@@ -232,7 +232,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 ### Task 6: Regeln und Doku nachziehen
 
 **Files:**
-- Modify: `frontend/src/offline/AGENTS.md`, Abschnitt „Schreiben ohne Netz“: Je ein Absatz für Schaden (Muster Eintreffen, `bezeichnung`, Geschädigt nur aus der Serverliste, Anhänge online, nicht auf der Karte) und Erinnerungsabschluss (ADR-0165, ohne `client_id`, Überlagerung an der Karte, kein Rückgängig). Den Abschnitt „Anträge am Spiegel“ um den Schaden ergänzen.
+- Modify: `frontend/src/offline/AGENTS.md`, Abschnitt „Schreiben ohne Netz“: Je ein Absatz für Schaden (Muster Eintreffen, `bezeichnung`, Geschädigt nur aus der Serverliste, Anhänge online, nicht auf der Karte) und Erinnerungsabschluss (ADR-0166, ohne `client_id`, Überlagerung an der Karte, kein Rückgängig). Den Abschnitt „Anträge am Spiegel“ um den Schaden ergänzen.
 - Modify: `docs/anwender/kapitel/ohne-netz.md`, Tabellenzeilen 158 und 166:
   - Schäden: „ja | Anlegen ja“
   - Erinnerungen: „nein (bis Paket A) | Erledigt und Erübrigt ja“, im Wortlaut der Anwenderdoku. Hat Paket A (LLH-2491) die Zeile schon geändert, nur die Spalte „vormerkbar“.
