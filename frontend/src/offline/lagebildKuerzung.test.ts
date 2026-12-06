@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Person, PersonAuswahl } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import {
+  helferTelefonNichtGeladen,
   lagebildKuerzen,
   nichtGeladen,
   PERSON_AUF_DER_PLATTE,
@@ -299,5 +300,48 @@ describe('nichtGeladen', () => {
     expect(nichtGeladen(p, 'notiz')).toBe(true);
     expect(nichtGeladen(p, 'antreff_lat')).toBe(true);
     expect(nichtGeladen(VOLL, 'notiz')).toBe(false);
+  });
+});
+
+describe('lagebildKuerzen — Schichtplan (LLH-2491)', () => {
+  const HELFER = {
+    id: 3,
+    name: 'Erika Muster',
+    organisation: 'DRK OV Nord',
+    kennung: 'H-17',
+    herkunft: 'Vorplanung',
+    qualifikationen: [2],
+    telefon: '0170 1234567',
+  };
+  const PLAN = { bloecke: [{ id: 1 }], helfer: [HELFER], naechste_pruefung_at: null };
+
+  it('lässt die Rufnummer der Helfer aus und markiert sie; Name und Organisation bleiben', () => {
+    const plan = lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), PLAN)).state.data as {
+      helfer: Record<string, unknown>[];
+      bloecke: unknown[];
+    };
+    const [h] = plan.helfer;
+    expect('telefon' in h).toBe(false);
+    expect(JSON.stringify(plan)).not.toContain('0170');
+    expect(h).toMatchObject({ id: 3, name: 'Erika Muster', organisation: 'DRK OV Nord' });
+    expect(plan.bloecke).toEqual([{ id: 1 }]);
+    expect(helferTelefonNichtGeladen(h)).toBe(true);
+    expect(helferTelefonNichtGeladen(HELFER)).toBe(false);
+  });
+
+  it('lässt einen Plan ohne Freigabe (helfer null) und die übrigen Ablösungs-Keys unberührt', () => {
+    const ohne = { bloecke: [], helfer: null };
+    expect(lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), ohne)).state.data).toBe(ohne);
+    const liste = [{ id: 1, telefon: 'x' }];
+    expect(
+      lagebildKuerzen(eintrag(['einsatz-abloesungen', 7, 'liste', 'laufend'], liste)).state.data,
+    ).toBe(liste);
+  });
+
+  it('ist idempotent und lässt den Eingang stehen', () => {
+    const einmal = lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), PLAN));
+    const zweimal = lagebildKuerzen(einmal);
+    expect(zweimal.state.data).toEqual(einmal.state.data);
+    expect(PLAN.helfer[0].telefon).toBe('0170 1234567');
   });
 });

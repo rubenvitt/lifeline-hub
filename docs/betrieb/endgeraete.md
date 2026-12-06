@@ -14,7 +14,8 @@ Desktop-App, der iOS-App oder der Android-App, in den beiden Mobil-Apps je Serve
 
 - das **Lagebild**: ETB, Meldebild, Aufträge, Lagekarte, Betreuung, UHS, Kommunikationsplan,
   Fernmeldeskizze (mit dem Namen des Zeichnenden), Sprechgruppen, Gefahrenmatrix, Pegel, Wetter,
-  Ablösung samt Schichtplan (mit den Namen der Besatzung), Verpflegung, Lagebesprechung, die
+  Ablösung samt Schichtplan (mit den Namen der Besatzung, ohne die Rufnummern der Helfer),
+  Verpflegung, Lagebesprechung, die
   offenen Erinnerungen (LLH-2491) und die **Betroffenen mit Personen- und Gesundheitsdaten**
   (Name, Geburtsdatum, Sichtung, Verbleib; ohne Adresse, Melderkontakt, Notiz, Zustand und
   Fundort, LFH-1095);

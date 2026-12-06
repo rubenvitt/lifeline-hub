@@ -17,6 +17,7 @@ import type {
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
 import { Datenfeld, Datenraster, Feld, monoStil, useRollen } from '../../components/instrument';
 import { MODUL_PERSONAL_GESPERRT } from '../../components/nurAnsicht';
+import { helferTelefonNichtGeladen } from '../../offline/lagebildKuerzung';
 import KatalogTabelle, { type KatalogSpalte } from '../../components/KatalogTabelle';
 import { nachText, werteAus } from '../../components/katalogVergleich';
 import { Select } from '../../components/Select';
@@ -271,7 +272,15 @@ export default function HelferListe({
       abBreite: 'md',
       suchText: (h) => h.telefon,
       sorter: nachText((h: SchichtplanHelfer) => h.telefon),
-      render: (_, h) => h.telefon ?? '—',
+      // Ohne Netz liegt die Rufnummer nicht auf dem Gerät (LLH-2491): weder leer noch offen.
+      render: (_, h) =>
+        helferTelefonNichtGeladen(h) ? (
+          <Typography.Text type="secondary" data-lfh="nicht-geladen">
+            nicht geladen
+          </Typography.Text>
+        ) : (
+          (h.telefon ?? '—')
+        ),
     },
     {
       title: 'Qualifikationen',

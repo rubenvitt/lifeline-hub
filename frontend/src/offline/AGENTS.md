@@ -21,7 +21,8 @@ Einsatzliste, Kartenkonfiguration, Organisation, Fahrzeugstatus) und die Präfer
 ohne den Standard-Rufnamen hielte die Von/An-Pflicht jede Erfassung nach einem Kaltstart auf
 (LFH-894). Dazu der Verlauf ihrer Benachrichtigungen (LLH-1422; die Detailzeile trägt nur
 Retain-Spalten, keine Freitexte). Seit LLH-2491 (Paket A von LLH-2315) auch Gefahrenmatrix, Pegel,
-Wetter, Ablösung samt Schichtplan (nicht seine Druckansicht), Verpflegung, Sprechgruppen und
+Wetter, Ablösung samt Schichtplan (nicht seine Druckansicht; die Rufnummern der Helfer kürzt
+`lagebildKuerzen` weg), Verpflegung, Sprechgruppen und
 Lagebesprechung; Namen darin (Besatzung der Ablösung, Zeichnender der Skizze) ungekürzt
 (Entscheidung Ruben 06.12.2026). Von den Meldungen zählen nur die Rückmeldungen, vom
 Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des

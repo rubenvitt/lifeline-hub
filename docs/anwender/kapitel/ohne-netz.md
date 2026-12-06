@@ -150,7 +150,7 @@ dem, was bewusst nicht geht.
 | Betreuung | ja | Belegung, Registrierung, Abmeldung | — |
 | Verpflegung | ja | Ausgaben | — |
 | Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums nicht | Eintreffen, auf einer mit Netz geöffneten Seite des Raums | — |
-| Ablösung, Schichtplan | ja; die Druckansicht nicht | nein | Ein Vollzug verschiebt Kräfte |
+| Ablösung, Schichtplan | ja; die Druckansicht und die Telefonnummern der Helfer nicht | nein | Ein Vollzug verschiebt Kräfte |
 | Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst; Tiere und eigene Führungsstelle nicht | nein | — |
 | Schäden | ja | nein | — |
 | Tiere | nein | nein | — |
