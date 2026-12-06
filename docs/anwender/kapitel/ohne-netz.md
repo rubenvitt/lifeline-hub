@@ -81,11 +81,9 @@ Eine Seite, die nicht vorgehalten wird, aber mit Netz geladen war und offen blei
 letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er,
 und die Seite sagt das, statt eine leere Liste oder eine „0“ zu zeigen:
 
-- Die Seite „Meldungen“ nennt „Meldungen konnten nicht geladen werden“ mit „Erneut abrufen“, die
-  Zahlen darüber stehen auf „Stand unbekannt“. Die eigenen vorgemerkten Meldungen stehen darüber
-  unter „Nicht gesendet“, Erfassen geht.
-- Der Kommunikationsplan nennt die Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den
-  Einstellungen „Mitglieder konnten nicht geladen werden“.
+- Die Ansicht „Abgeschlossen“ der Seite „Meldungen“ nennt „Meldungen konnten nicht geladen
+  werden“ mit „Erneut abrufen“. Die eigenen vorgemerkten Meldungen stehen darüber unter „Nicht
+  gesendet“, Erfassen geht.
 - Bei der Lagebesprechung stehen „Stand der Lagebesprechung konnte nicht geladen werden“ und
   „Verlauf der Lagebesprechungen konnte nicht geladen werden“; die Zahlen der Vorbereitung kommen
   aus dem Vorgehaltenen.
@@ -111,8 +109,8 @@ ist.
 - Standmeldungen der Evakuierung
 - Belegungsmeldungen, Registrierungen und Abmeldungen der Betreuung
 - Ausgaben der Verpflegung
-- Eintreffen am Bereitstellungsraum, auf einer mit Netz geöffneten Seite des Raums; die Kraft
-  steht dort bis zum Senden unter „Vorgemerkt“
+- Eintreffen am Bereitstellungsraum, auf der Seite des Raums, auch nach einem Neuladen, wenn sie
+  vorher mit Netz offen war; die Kraft steht dort bis zum Senden unter „Vorgemerkt“
 - Einträge im Einsatztagebuch
 - „Alle gelesen“ unter „Eingänge“; dort steht dann „Offline vorgemerkt“, die Zahl der ungelesenen
   Eingänge verschwindet sofort
@@ -146,28 +144,30 @@ dem, was bewusst nicht geht.
 | Modul | Lesbar ohne Netz | Vormerkbar | Grund |
 | --- | --- | --- | --- |
 | Einsatzliste, Einsatzkopf, Einstellungen | ja | — | — |
+| Eigene Führungsstelle | ja, ohne Adresse und Verbindungen; diese stehen als „nicht geladen“ | nein | Adresse und Telefon sind personenbezogen |
 | Einsatztagebuch | ja, in den festen Ansichten; Ergebnisse einer Suche (Volltext, Zeitraum, Einheit) nicht | Einträge ja, Anhänge nein | Anhänge brauchen Netz |
 | Kräfteübersicht (Einheiten, Personal, Fahrzeuge, Material, Abschnitte, Fahrzeugstatus) | ja, mit der letzten Rückmeldung je Einheit und Abschnitt | Rückmeldungen ja | — |
 | Aufträge und Befehle | ja | nein | — |
-| Betroffene, Unfallhilfsstellen | ja, ohne PAT-Nummer, Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
+| Betroffene, Unfallhilfsstellen | ja, mit PAT-Nummer; ohne Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Betreuung | ja | Belegung, Registrierung, Abmeldung | — |
 | Verpflegung | nein | Ausgaben, auf einer mit Netz geöffneten Seite | — |
-| Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums nicht | Eintreffen, auf einer mit Netz geöffneten Seite des Raums | — |
+| Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums, wenn sie vorher mit Netz offen war, ohne Verlauf, erwartete Kräfte und Stamm-Treffer | Eintreffen, auf der Seite des Raums | — |
 | Ablösung, Schichtplan | nein | nein | — |
-| Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst; Tiere und eigene Führungsstelle nicht | nein | — |
+| Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden, Tiere, eigene Führungsstelle; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst | nein | — |
 | Schäden | ja | nein | — |
-| Tiere | nein | nein | — |
+| Tiere | nur als Marker der Lagekarte (Tierart, Status, Rufname, Lage); die Liste und die Seite eines Tiers nicht | nein | Halterkontakt und Kennzeichnung liegen nicht auf dem Gerät |
 | Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
 | Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
 | Lageberichte | nein | nein | Freitext, auch mit Namen; den Lagevortrag ohne Netz trägt das Einsatztagebuch |
 | Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
 | Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
-| Meldungen | nur die letzte Rückmeldung je Einheit und Abschnitt; der Meldungseingang nicht | Meldungen erfassen | — |
+| Meldungen | ja: offene Meldungen je Richtung, die Zahlen, erledigte Meldungen mit überfälliger Bestätigung und die letzte Rückmeldung je Einheit und Abschnitt; die abgeschlossenen und eine einzeln verlinkte Meldung nicht | Meldungen erfassen | — |
 | Erinnerungen | nein | nein | — |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
 | Informationstelefon | nein | nein; Anrufe lassen sich mit Netz nachtragen | — |
-| Kommunikationsplan | ja; die Besetzung nicht | nein | — |
-| Fernmeldeskizze, Mitglieder samt Führungsfunktionen | nein | nein | — |
+| Kommunikationsplan | ja, mit Besetzung; die Verbindungen der eigenen Führungsstelle nicht | nein | — |
+| Fernmeldeskizze | nein | nein | — |
+| Mitglieder samt Führungsfunktionen | ja, ohne Benutzername | nein | — |
 | Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
 | Gekoppelte Geräte | nein; nach einem Start ohne Netz steht „Keine Verbindung“ | auf einer offenen Seite wie oben | — |
 | Lagemonitor | nein | — | unbeaufsichtigt, meist ohne Bildschirmsperre |
