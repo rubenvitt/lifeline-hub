@@ -292,6 +292,8 @@ export function FahrzeugeSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
                 setSelected(v);
               }}
               onOpenChange={(offen) => offen && anlegen.raeume()}
+              // Der Eintrag „… anlegen“ ist länger als die Auswahl; die Liste nimmt seine Breite.
+              popupMatchSelectWidth={false}
               showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
               loading={fahrzeugeQuery.isLoading || anlegen.laeuft}
               options={[
@@ -479,6 +481,8 @@ export function StammbesetzungSection({ vorlage, vorlagen, isAdmin }: SectionPro
                 setSelected(v);
               }}
               onOpenChange={(offen) => offen && anlegen.raeume()}
+              // Der Eintrag „… anlegen“ ist länger als die Auswahl; die Liste nimmt seine Breite.
+              popupMatchSelectWidth={false}
               showSearch={{ optionFilterProp: 'label', onSearch: anlegen.beiSuche }}
               loading={personalQuery.isLoading || anlegen.laeuft}
               options={[
@@ -749,6 +753,8 @@ export function MaterialSection({ vorlage, vorlagen, isAdmin }: SectionProps) {
                 alsGeraet.raeume();
                 alsVerbrauchsgut.raeume();
               }}
+              // Der Eintrag „… anlegen“ ist länger als die Auswahl; die Liste nimmt seine Breite.
+              popupMatchSelectWidth={false}
               showSearch={{
                 optionFilterProp: 'label',
                 onSearch: (text) => {

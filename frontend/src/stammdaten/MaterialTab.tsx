@@ -150,10 +150,13 @@ export default function MaterialTab() {
     {
       // Rückrichtung der Einheiten-Vorlagen (LLH-2416, `frontend/AGENTS.md`, „Eine Verknüpfung
       // steht an beiden Enden“, Punkt 5): je Position der Vorlage ein Link, Menge und Ort. Nur
-      // lesend, geändert wird an der Vorlage. Fällt unter `lg` weg wie der Träger.
+      // lesend, geändert wird an der Vorlage. Fällt unter `lg` weg wie der Träger. Die feste
+      // Breite lässt die Zelle umbrechen; inhaltsgetrieben (`max-content`) schöbe eine lange
+      // Zeile die Tabelle unter die feste Status-Spalte.
       title: 'Vorlagen',
       key: 'vorlagen',
       abBreite: 'lg',
+      width: 280,
       sorter: nachZahl((m: Material) => inVorlagen.get(m.id)?.length ?? 0),
       render: (_, m) => <VorlagenZelle verweise={inVorlagen.get(m.id) ?? []} />,
     },
