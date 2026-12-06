@@ -76,8 +76,8 @@ ADR-0161). Angezeigt über `DauerMitEinstufung` in der Kräfteübersicht „Im E
 „Einsatzdauer“, Rolle `achtung` mit Wort, und in der Kräfteübersicht als Hinweis der Einheit
 (`kraefte/meldebild/hinweise.ts`: Sicht „Aufmerksamkeit“, Paneel, Lage-Spalte, Seitenblick) mit
 dem Ausweg „Ablösung planen“ zur Schicht der Einheit (`kraefte/meldebild/abloesungAusweg.ts`);
-ohne lesbare Perioden oder Grenzwerte ist die Sicht gesperrt mit Grund. Die Einstufung tönt keine
-Zeile (`toenungsGruende` bleibt bei Ausfall und Rückmeldung). „Ruhe“, Einheit-Detail, Personenkopf,
+ohne lesbare Perioden oder Grenzwerte ist die Sicht gesperrt mit Grund. In `toenungsGruende`
+(Ausfallzahl der Alarmzeile, Meldeblatt, Überblick) geht sie nicht ein. „Ruhe“, Einheit-Detail, Personenkopf,
 Überblick und Druck des Berichts bleiben neutral. Kein Modulzähler (Alarmbudget).
 
 **Quittung und Rücknahme eines Statuswechsels** (LLH-1781 Fahrzeug, LLH-1986 Personal, Material,
