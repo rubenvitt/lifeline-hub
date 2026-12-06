@@ -45,6 +45,7 @@ import { rueckmeldungJeEinheit, seitEintreffenJeEinheit } from '../meldungen/rue
 import {
   abrufZustand,
   angehaltenOhneStand,
+  schlechtesterZustand,
   zustandNachFreigabe,
   type AbrufZustand,
 } from '../api/abrufZustand';
@@ -55,7 +56,12 @@ import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
 import { useMaterialStatusWechsel } from '../kraefte/useMaterialStatusWechsel';
 import { materialDarstellung } from '../kraefte/materialPosten';
 import type { MaterialStatus } from '../api/types';
-import { kraftDauern, stufeEin, type Einstufung, type LaufendeDauer } from '../kraefte/zeitachse';
+import {
+  buildEinstufungen,
+  kraftDauern,
+  type Einstufung,
+  type LaufendeDauer,
+} from '../kraefte/zeitachse';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { staerkeText } from '../anzeige/staerke';
 import {
@@ -216,11 +222,12 @@ function gemerkteDarstellung(): Darstellung {
 function hinweiseJeEinheit(
   raster: readonly RasterZeile[],
   rueckmeldung: ReadonlyMap<string, RueckmeldungAnzeige>,
+  einstufungen: ReadonlyMap<number, Einstufung> | null,
 ): Map<string, readonly Hinweis[]> {
   const m = new Map<string, readonly Hinweis[]>();
   for (const z of einheitZeilen(raster)) {
     if (z.einheitId == null) continue;
-    const h = hinweiseDerEinheit(z, rueckmeldung.get(z.key));
+    const h = hinweiseDerEinheit(z, rueckmeldung.get(z.key), einstufungen?.get(z.einheitId));
     if (h.length > 0) m.set(z.key, h);
   }
   return m;
@@ -464,6 +471,11 @@ export default function KraefteuebersichtPage() {
     freigabenGescheitert,
   );
   const auftraegeLesbar = auftraegeZustand === 'daten';
+  // Dienstzeiten der Sicht „Aufmerksamkeit“ (LLH-2501): Perioden und Grenzwerte der Einheiten.
+  const dienstZustand = schlechtesterZustand(
+    zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert),
+    zustandNachFreigabe(grenzwerteQuery, frei.einheiten, freigabenGescheitert),
+  );
 
   const rohVoll = useMemo<Rohdaten>(
     () => ({
@@ -529,17 +541,30 @@ export default function KraefteuebersichtPage() {
    * dem Träger-Filter), über das ungefilterte Raster für den Seitenblick, der die ganze Einheit
    * zeigt.
    */
+  /**
+   * Einstufung je Einheit (LLH-2501): dieselbe Funktion wie die Alarmzeile (`useWasBrennt`), für
+   * „Im Einsatz“ und die Hinweise; `null`, solange eine Quelle fehlt.
+   */
+  const jetztMs = jetzt.valueOf();
+  const einstufungen = useMemo(() => {
+    const perioden = periodenQuery.data;
+    const grenzwerte = grenzwerteQuery.data;
+    const einheiten = einheitenQuery.data;
+    return perioden && grenzwerte && einheiten
+      ? buildEinstufungen(einheiten, perioden, grenzwerte, jetztMs)
+      : null;
+  }, [periodenQuery.data, grenzwerteQuery.data, einheitenQuery.data, jetztMs]);
   const hinweiseJeKey = useMemo(
-    () => hinweiseJeEinheit(rasterBasis, rueckmeldungJeZeile),
-    [rasterBasis, rueckmeldungJeZeile],
+    () => hinweiseJeEinheit(rasterBasis, rueckmeldungJeZeile, einstufungen),
+    [rasterBasis, rueckmeldungJeZeile, einstufungen],
   );
   const hinweiseVoll = useMemo(
-    () => hinweiseJeEinheit(rasterVoll, rueckmeldungJeZeile),
-    [rasterVoll, rueckmeldungJeZeile],
+    () => hinweiseJeEinheit(rasterVoll, rueckmeldungJeZeile, einstufungen),
+    [rasterVoll, rueckmeldungJeZeile, einstufungen],
   );
   const aufmerksamkeit = useMemo(
-    () => alleHinweise(rasterBasis, rueckmeldungJeZeile),
-    [rasterBasis, rueckmeldungJeZeile],
+    () => alleHinweise(rasterBasis, rueckmeldungJeZeile, einstufungen),
+    [rasterBasis, rueckmeldungJeZeile, einstufungen],
   );
 
   const ohneAuftrag = useMemo(
@@ -556,15 +581,17 @@ export default function KraefteuebersichtPage() {
         : null,
     [auftraegeLesbar, rohVoll.einheiten, auftraegeQuery.data],
   );
-  // Ohne lesbare Meldungen fehlen Rückmeldungs-Hinweise: die Sicht „Aufmerksamkeit“ ist dann
-  // gesperrt statt unvollständig (D4), wie „Ohne Auftrag“ ohne Aufträge.
+  // Ohne lesbare Meldungen fehlen Rückmeldungs-Hinweise, ohne lesbare Dienstzeiten die der
+  // Einstufung (LLH-2501): die Sicht „Aufmerksamkeit“ ist dann gesperrt statt unvollständig (D4),
+  // wie „Ohne Auftrag“ ohne Aufträge.
   const meldungenLesbar = rueckmeldungZustand === 'daten';
+  const aufmerksamkeitLesbar = meldungenLesbar && dienstZustand === 'daten';
   const sichtQuellen = useMemo<SichtQuellen>(() => {
-    if (!meldungenLesbar) return { hinweise: null, ohneAuftrag };
+    if (!aufmerksamkeitLesbar) return { hinweise: null, ohneAuftrag };
     const hinweise = new Map<number, readonly Hinweis[]>();
     for (const [key, h] of hinweiseJeKey) hinweise.set(Number(key.slice(3)), h);
     return { hinweise, ohneAuftrag };
-  }, [hinweiseJeKey, ohneAuftrag, meldungenLesbar]);
+  }, [hinweiseJeKey, ohneAuftrag, aufmerksamkeitLesbar]);
   const zahlen = useMemo(() => sichtZahlen(rasterBasis, sichtQuellen), [rasterBasis, sichtQuellen]);
   const treffer = useMemo(
     () => sichtTreffer(rasterBasis, filter.sicht, sichtQuellen),
@@ -639,17 +666,15 @@ export default function KraefteuebersichtPage() {
   );
 
   const periodenZustand = zustandNachFreigabe(periodenQuery, frei.einheiten, freigabenGescheitert);
-  const jetztMs = jetzt.valueOf();
   const grenzwerte = grenzwerteQuery.data;
   const imEinsatzJeEinheit = useMemo(() => {
     const m = new Map<number, { dauer: LaufendeDauer; einstufung: Einstufung | null }>();
     for (const e of periodenQuery.data ?? []) {
       const d = kraftDauern(e.perioden, jetztMs).laufend;
-      if (d)
-        m.set(e.einheit_id, { dauer: d, einstufung: stufeEin(e.perioden, grenzwerte, jetztMs) });
+      if (d) m.set(e.einheit_id, { dauer: d, einstufung: einstufungen?.get(e.einheit_id) ?? null });
     }
     return m;
-  }, [periodenQuery.data, grenzwerte, jetztMs]);
+  }, [periodenQuery.data, einstufungen, jetztMs]);
   const darfSchreibenFrueh = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
   const statusOptionen = useMemo(
     () => handStatusOptionen(statusKatalogQuery.data ?? []),
@@ -1052,7 +1077,8 @@ export default function KraefteuebersichtPage() {
   // Segment, das grau aufblitzt, wechselte unter dem Finger sein Bedienziel. Bis dahin hat die
   // Sicht weder Zahl noch Filter (`sichtQuellen`).
   const aufmerksamkeitGrund =
-    rueckmeldungZustand === 'laden' ? null : schalterGrund(rueckmeldungZustand, 'Meldungen');
+    (rueckmeldungZustand === 'laden' ? null : schalterGrund(rueckmeldungZustand, 'Meldungen')) ??
+    (dienstZustand === 'laden' ? null : schalterGrund(dienstZustand, 'Dienstzeiten'));
   const sichtOptionen = SICHTEN.map((s) => {
     const zahl = zahlen[s];
     return {

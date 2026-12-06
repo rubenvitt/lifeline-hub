@@ -2416,3 +2416,81 @@ describe('KraefteuebersichtPage — Filter in der Adresse (LLH-1826)', () => {
     expect(screen.queryByText(/^Abschnitt:/)).toBeNull();
   });
 });
+
+describe('KraefteuebersichtPage — Dienstzeiten in der Sicht „Aufmerksamkeit“ (LLH-2501)', () => {
+  /** Einheit 20 mit frischer Rückmeldung: ohne Dienst-Befund steht sie in keiner Sicht. */
+  function mitEinheitGemeldet() {
+    mitEinheit();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue({
+      ...KEINE_RUECKMELDUNGEN,
+      einheiten: [rueckmeldungVon(20, 30)],
+    });
+  }
+  const seitStunden = (stunden: number, minuten: number) => [
+    {
+      einheit_id: 20,
+      perioden: [
+        {
+          beginn_at: dayjs
+            .utc()
+            .subtract(stunden, 'hour')
+            .subtract(minuten, 'minute')
+            .format('YYYY-MM-DD HH:mm:ss'),
+          anker: 'alarmierung' as const,
+        },
+      ],
+    },
+  ];
+  const zahl = (name: string) =>
+    screen.getByRole('radio', { name }).querySelector('[data-lfh="segment-zahl"]')?.textContent ??
+    null;
+
+  it('eine Einheit, deren einziger Befund „Dienst zu lang“ ist, steht in der Sicht', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(12, 20));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('1'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Aufmerksamkeit' }));
+    await warteAufZeile('eh-20');
+    const hinweis = await waitFor(() => {
+      const h = document.querySelector('[data-lfh="einheit-hinweis"]');
+      expect(h).not.toBeNull();
+      return h as HTMLElement;
+    });
+    expect(hinweis).toHaveTextContent(/^Dienst zu lang, 12 h 2\d min$/);
+    expect(hinweis).toHaveAttribute('data-ton', 'achtung');
+  });
+
+  it('ohne Befund zählt die Sicht die Einheit nicht', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(1, 0));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('0'));
+  });
+
+  it('scheitern die Dienstzeiten, ist „Aufmerksamkeit“ gesperrt und nennt den Grund', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockRejectedValue(new Error('kaputt'));
+    setup();
+    await warteAufZeile('eh-20');
+    const seg = screen.getByRole('radio', { name: 'Aufmerksamkeit' });
+    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
+    expect(seg).toHaveAccessibleDescription('Dienstzeiten nicht abrufbar');
+    expect(zahl('Aufmerksamkeit')).toBeNull();
+  });
+
+  it('solange die Grenzwerte laden, blitzt das Segment nicht grau auf', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(ladeZeitachseGrenzwerte).mockReturnValue(new Promise(() => {}));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(ladeZeitachseGrenzwerte).toHaveBeenCalled());
+    expect(screen.getByRole('radio', { name: 'Aufmerksamkeit' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(zahl('Aufmerksamkeit')).toBeNull();
+  });
+});
