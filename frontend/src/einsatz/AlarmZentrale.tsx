@@ -30,6 +30,7 @@ import { useEingangshinweis } from '../alarm/useEingangshinweis';
 import { eingaengeName, oeffneEingaenge, useKopfBuendelt } from '../alarm/eingaenge';
 import EingaengeZahl from '../alarm/EingaengeZahl';
 import HandyLeiste from '../alarm/HandyLeiste';
+import type { ModulFreigaben } from '../api/types';
 import { wetterPegelPfad } from '../routing/deeplinks';
 import { useViewport } from '../components/useViewport';
 import { farbenDunkel, rahmenFarben, schriftskala } from '../theme/tokens';
@@ -158,9 +159,15 @@ export default function AlarmZentrale({
   einsatzId,
   darfSichten = false,
   eingaengeUngelesen,
+  modulFreigaben,
 }: {
   einsatzId: number;
   darfSichten?: boolean;
+  /**
+   * Modulfreigaben des Einsatzes (Rahmen, derselbe Query-Key): sperren eine engere Sicht des
+   * Sammel-Sprungs im Eingangsband (LLH-2462). Ohne Angabe gilt jedes Modul als offen.
+   */
+  modulFreigaben?: ModulFreigaben;
   /**
    * Ungelesene Eingänge (LLH-1143). Gesetzt, trägt die gebündelte Bauform auch die Eingänge:
    * Zahl am Ziel und ein Eintrag, der den Verlauf öffnet (der Rahmen hat dann keinen eigenen
@@ -180,7 +187,7 @@ export default function AlarmZentrale({
     band,
     bandAnzahl,
     bandAusblenden,
-  } = useEingangshinweis(einsatzId, quittiereNachNutzer, darfSichten);
+  } = useEingangshinweis(einsatzId, quittiereNachNutzer, darfSichten, modulFreigaben);
   useBenachrichtigungen(einsatzId, toasts, eingang);
   // Jede Unwetter-Auslösung bekommt einen eigenen Schlüssel.
   const zaehlerRef = useRef(0);

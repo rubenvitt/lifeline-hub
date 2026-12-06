@@ -7,9 +7,11 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   BenachrichtigungAnzeige,
+  BenachrichtigungArt,
   BenachrichtigungBezugTyp,
   BenachrichtigungEreignis,
   MeldungStatus,
+  ModulFreigaben,
 } from '../api/types';
 import AlarmZone from './AlarmZone';
 import AlarmZentrale from '../einsatz/AlarmZentrale';
@@ -116,7 +118,13 @@ function serverMit(liste: BenachrichtigungAnzeige[], meldungen: Record<number, M
   return { quittiert, gesichtet };
 }
 
-function Rahmen({ darfSichten }: { darfSichten: boolean }) {
+function Rahmen({
+  darfSichten,
+  modulFreigaben,
+}: {
+  darfSichten: boolean;
+  modulFreigaben?: ModulFreigaben;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const einsatzId = Number(useParams().id);
@@ -127,7 +135,11 @@ function Rahmen({ darfSichten }: { darfSichten: boolean }) {
       </button>
       <input aria-label="Wortlaut" />
       <AlarmZone />
-      <AlarmZentrale einsatzId={einsatzId} darfSichten={darfSichten} />
+      <AlarmZentrale
+        einsatzId={einsatzId}
+        darfSichten={darfSichten}
+        modulFreigaben={modulFreigaben}
+      />
       <output data-testid="route">
         {location.pathname}
         {location.search}
@@ -136,12 +148,19 @@ function Rahmen({ darfSichten }: { darfSichten: boolean }) {
   );
 }
 
-function renderZentrale({ start = '/einsaetze/1/lagekarte', darfSichten = true } = {}) {
+function renderZentrale({
+  start = '/einsaetze/1/lagekarte',
+  darfSichten = true,
+  modulFreigaben,
+}: { start?: string; darfSichten?: boolean; modulFreigaben?: ModulFreigaben } = {}) {
   return render(
     <AntApp>
       <MemoryRouter initialEntries={[start]}>
         <Routes>
-          <Route path="/einsaetze/:id/*" element={<Rahmen darfSichten={darfSichten} />} />
+          <Route
+            path="/einsaetze/:id/*"
+            element={<Rahmen darfSichten={darfSichten} modulFreigaben={modulFreigaben} />}
+          />
         </Routes>
       </MemoryRouter>
     </AntApp>,
@@ -182,6 +201,27 @@ function auftragEingang(
     titel: 'Neuer Auftrag',
     detail: `Auftrag #${auftrag}`,
     pfad: `/einsaetze/1/auftraege?auftrag=${auftrag}`,
+  };
+}
+
+/** Ein Eingang beliebiger Art, wie der Server ihn liest; Titel und Pfad zählen hier nicht. */
+function hinweisEingang(
+  id: number,
+  art: BenachrichtigungArt,
+  bezug_typ: BenachrichtigungBezugTyp,
+  bezug_id: number,
+): BenachrichtigungAnzeige {
+  return {
+    id,
+    einsatz_id: 1,
+    art,
+    stufe: 'hinweis',
+    bezug_typ,
+    bezug_id,
+    erstellt_at: '2026-10-21 12:05:00',
+    titel: `Eingang ${id}`,
+    detail: null,
+    pfad: `/einsaetze/1/einsatzdaten?eingang=${id}`,
   };
 }
 
@@ -569,6 +609,111 @@ describe('Eingangshinweis (LLH-1062)', () => {
       expect(document.querySelector('[data-lfh="handy-leiste"]')).not.toBeInTheDocument(),
     );
     expect(istAusgeblendet(2201)).toBe(true);
+  });
+});
+
+/**
+ * Sammel-Sprung (LLH-2462): Stehen mehrere Eingänge an, führt der eine Knopf auf die Sicht, die
+ * genau ihre Betroffenen zeigt — dieselben Ziele wie die Alarmzeile (`lage/alarmZiel.ts`,
+ * ADR-0161). Teilen sie keine engere Sicht, bleibt es beim Modul ihres Bezugs.
+ */
+describe('Sammel-Sprung nach Art (LLH-2462)', () => {
+  async function springe(
+    liste: BenachrichtigungAnzeige[],
+    knopf: string,
+    opts: { modulFreigaben?: ModulFreigaben } = {},
+  ) {
+    const s = serverMit(liste, {});
+    renderZentrale(opts);
+    for (const b of liste) live(b);
+    const n = await waitFor(() => hinweis(`${liste.length} neue Eingänge`));
+    await userEvent.click(within(n).getByRole('button', { name: knopf }));
+    // Quittiert sind alle; die Reihenfolge der Anfragen zählt nicht.
+    await waitFor(() =>
+      expect([...s.quittiert].sort((a, b) => a - b)).toEqual(liste.map((b) => b.id)),
+    );
+    return screen.getByTestId('route').textContent;
+  }
+
+  it('mehrere „Rückmeldung überfällig“: „Zum Meldebild“ in die Sicht „Aufmerksamkeit“', async () => {
+    const liste = [
+      hinweisEingang(2501, 'rueckmeldung_ueberfaellig', 'einheit', 7),
+      hinweisEingang(2502, 'rueckmeldung_ueberfaellig', 'einheit', 8),
+    ];
+    expect(await springe(liste, 'Zum Meldebild')).toBe(
+      '/einsaetze/1/kraefteuebersicht?sicht=aufmerksamkeit',
+    );
+  });
+
+  it('„Rückmeldung überfällig“ und „Dienst zu lang“ teilen die Sicht „Aufmerksamkeit“', async () => {
+    const liste = [
+      hinweisEingang(2511, 'rueckmeldung_ueberfaellig', 'einheit', 7),
+      hinweisEingang(2512, 'dienst_zu_lang', 'einheit', 8),
+    ];
+    expect(await springe(liste, 'Zum Meldebild')).toBe(
+      '/einsaetze/1/kraefteuebersicht?sicht=aufmerksamkeit',
+    );
+  });
+
+  it('Meldebild ausgeblendet: „Zu Einheiten“ wie bisher', async () => {
+    const liste = [
+      hinweisEingang(2521, 'dienst_zu_lang', 'einheit', 7),
+      hinweisEingang(2522, 'dienst_zu_lang', 'einheit', 8),
+    ];
+    const modulFreigaben: ModulFreigaben = {
+      kraefteuebersicht: { sichtbar: false, zugriff: false },
+    };
+    expect(await springe(liste, 'Zu Einheiten', { modulFreigaben })).toBe('/einsaetze/1/einheiten');
+  });
+
+  it('Rückmeldung und „Wieder verfügbar“ teilen keine Sicht: „Zu Einheiten“', async () => {
+    const liste = [
+      hinweisEingang(2531, 'rueckmeldung_ueberfaellig', 'einheit', 7),
+      hinweisEingang(2532, 'wieder_verfuegbar', 'einheit', 8),
+    ];
+    expect(await springe(liste, 'Zu Einheiten')).toBe('/einsaetze/1/einheiten');
+  });
+
+  it('mehrere überfällige Nachforderungen: die Liste nur der überfälligen', async () => {
+    const liste = [
+      hinweisEingang(2541, 'nachforderung_ueberfaellig', 'nachforderung', 3),
+      hinweisEingang(2542, 'nachforderung_ueberfaellig', 'nachforderung', 4),
+    ];
+    expect(await springe(liste, 'Zu Nachforderungen')).toBe(
+      '/einsaetze/1/nachforderungen?nur=ueberfaellig',
+    );
+  });
+
+  it('überfällig und ein Statuswechsel gemischt: die ganze Liste', async () => {
+    const liste = [
+      hinweisEingang(2551, 'nachforderung_ueberfaellig', 'nachforderung', 3),
+      hinweisEingang(2552, 'nachforderung_status', 'nachforderung_zugesagt', 4),
+    ];
+    expect(await springe(liste, 'Zu Nachforderungen')).toBe('/einsaetze/1/nachforderungen');
+  });
+
+  it('mehrere fällige Erinnerungen: die Liste nur der fälligen', async () => {
+    const liste = [
+      hinweisEingang(2561, 'erinnerung_faellig', 'erinnerung', 5),
+      hinweisEingang(2562, 'erinnerung_faellig', 'erinnerung', 6),
+    ];
+    expect(await springe(liste, 'Zu Erinnerungen')).toBe('/einsaetze/1/erinnerungen?nur=faellig');
+  });
+
+  it('mehrere Wechsel laut Schichtplan: die Ansicht „Plan“ mit ihrer Wechsel-Leiste', async () => {
+    const liste = [
+      hinweisEingang(2571, 'plan_wechsel_faellig', 'schichtplan_wechsel', 600),
+      hinweisEingang(2572, 'plan_wechsel_faellig', 'schichtplan_wechsel', 720),
+    ];
+    expect(await springe(liste, 'Zu Ablösungen')).toBe('/einsaetze/1/abloesung?ansicht=plan');
+  });
+
+  it('Ablösung steht an je Schicht: die Ablösungsseite wie bisher', async () => {
+    const liste = [
+      hinweisEingang(2581, 'abloesung_vorwarnung', 'abloesung', 11),
+      hinweisEingang(2582, 'abloesung_vorwarnung', 'abloesung', 12),
+    ];
+    expect(await springe(liste, 'Zu Ablösungen')).toBe('/einsaetze/1/abloesung');
   });
 });
 
