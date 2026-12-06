@@ -8,6 +8,8 @@ import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import MaterialPage from './MaterialPage';
+import type { ReactNode } from 'react';
+import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import { einsatzKeys } from '../api/queryKeys';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
@@ -61,6 +63,7 @@ function render(
   orte: { einheiten?: unknown[]; fahrzeuge?: unknown[]; br?: unknown[] } = {},
   route = '/einsaetze/1/material',
   client?: QueryClient,
+  daneben?: ReactNode,
 ) {
   server.use(
     meHandler(admin),
@@ -89,6 +92,7 @@ function render(
             <>
               <MaterialPage />
               <Link to="/einsaetze/2/material">Zu Einsatz 2</Link>
+              {daneben}
             </>
           }
         />
@@ -261,6 +265,41 @@ describe('MaterialPage', () => {
     expect(await screen.findByText('Aus dem Einsatz genommen (1)')).toBeInTheDocument();
     await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/1/material'));
     expect(screen.queryByText(/gibt es nicht \(mehr\)/)).toBeNull();
+  });
+
+  // LLH-2502: ein gemerkter Filter, der das Ziel ausschließt („defekt“, die Wolldecke ist einsatzbereit).
+  it('ein Sprung von außen gewinnt gegen den gemerkten Filter, der Filter bleibt gemerkt (LLH-2502)', async () => {
+    // Gebunden wie nach dem Anmelden: ein Stand ohne Besitzer ginge bei der Bindung (LLH-1428).
+    listenGedaechtnisBinden(admin.id);
+    sessionStorage.setItem('lfh:liste:material:1', 'f.status=defekt');
+    const { container } = render(einsatzAktiv, [em], [], {}, '/einsaetze/1/material?material=10');
+    await waitFor(() =>
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
+    );
+    await waitFor(() => expect(ort.aktuell).not.toContain('material='));
+    expect(sessionStorage.getItem('lfh:liste:material:1')).toBe('f.status=defekt');
+  });
+
+  it('verbirgt der Filter der offenen Liste den Posten, nennt ein Hinweis ihn und setzt den Filter zurück (LLH-2502)', async () => {
+    const { container } = render(
+      einsatzAktiv,
+      [em],
+      [],
+      {},
+      '/einsaetze/1/material?f.status=defekt',
+      undefined,
+      <Link to="/einsaetze/1/material?material=10">Sprung</Link>,
+    );
+    await screen.findByText(/Filter zurücksetzen/);
+    expect(container.querySelector('[data-row-key="10"]')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Sprung' }));
+    const hinweis = await screen.findByText('Wolldecke ist vom Filter verborgen');
+    expect(hinweis.closest('[role="status"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Wolldecke zeigen' }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
+    );
+    expect(screen.queryByText('Wolldecke ist vom Filter verborgen')).toBeNull();
   });
 
   it('auch im Kartenzweig trägt der angesprungene Posten die Markierung (LLH-1260)', async () => {
