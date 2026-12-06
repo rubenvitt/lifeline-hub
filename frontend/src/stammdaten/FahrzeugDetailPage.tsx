@@ -34,6 +34,7 @@ import { teilwortSuche } from '../components/teilwortSuche';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { pflicht } from '../components/pflichtRegel';
+import { FahrzeugVorlagenPaneel } from './VorlagenPaneel';
 
 interface FormWerte {
   funkrufname: string;
@@ -313,6 +314,8 @@ export default function FahrzeugDetailPage() {
             </div>
           </AenderungsstandProvider>
         </Form>
+        {/* Rückrichtung der Einheiten-Vorlagen (LLH-2416): nur lesend, geändert wird an der Vorlage. */}
+        <FahrzeugVorlagenPaneel fahrzeugId={id} />
       </AdminPage>
     </div>
   );

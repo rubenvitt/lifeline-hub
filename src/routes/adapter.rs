@@ -33,6 +33,8 @@ use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::public_api::webhook::ziel::host_von;
 use crate::routes::anbindungen::gesperrt_grund;
+use crate::veranstaltung_extern::repo::VeranstaltungExtern;
+use crate::veranstaltung_extern::vertrag::{VeranstaltungsArt, VeranstaltungsStatus};
 use crate::wire_enum::wire_enum;
 
 /// Höchstlänge des Namens eines Adapters (gespiegelt in `frontend/src/api/eingabegrenzen.ts`).
@@ -162,6 +164,42 @@ impl AdapterVersuchAnzeige {
             fehler_art,
             dauer_ms: v.dauer_ms,
             anzahl: v.anzahl,
+        }
+    }
+}
+
+/// Eine abgerufene Veranstaltung im letzten Stand, wie die Übernahme sie abgelegt hat (LLH-2335).
+/// Org, Adapter und Fingerabdruck bleiben intern.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct VeranstaltungAnzeige {
+    /// Kennung der Veranstaltung in der liefernden Anwendung.
+    pub id: String,
+    pub name: String,
+    pub kind: VeranstaltungsArt,
+    pub status: VeranstaltungsStatus,
+    pub location: String,
+    /// Eine Stelle, kein Mensch (Vertrag „Veranstaltungen-Abruf v1“).
+    pub organizer: String,
+    pub remark: String,
+    pub starts_at: String,
+    pub ends_at: String,
+    /// Wann Lifeline diesen Stand zuletzt geschrieben hat.
+    pub changed_at: String,
+}
+
+impl From<VeranstaltungExtern> for VeranstaltungAnzeige {
+    fn from(v: VeranstaltungExtern) -> Self {
+        VeranstaltungAnzeige {
+            id: v.extern_id,
+            name: v.name,
+            kind: v.art,
+            status: v.status,
+            location: v.ort,
+            organizer: v.veranstalter,
+            remark: v.bemerkung,
+            starts_at: v.beginn_at,
+            ends_at: v.ende_at,
+            changed_at: v.geaendert_at,
         }
     }
 }
@@ -1035,6 +1073,29 @@ pub async fn list_versuche(
             .await?
             .into_iter()
             .map(AdapterVersuchAnzeige::aus)
+            .collect(),
+    ))
+}
+
+/// GET /api/admin/adapter/{id}/planned-events — die abgerufenen Veranstaltungen eines Adapters im
+/// letzten Stand, nach Beginn (LLH-2335). Lesen wie der Verlauf; ein Adapter anderer Art hat keine.
+pub async fn list_veranstaltungen(
+    State(state): State<AppState>,
+    CurrentUser(benutzer): CurrentUser,
+    PfadParam(id): PfadParam<String>,
+) -> Result<Json<Vec<VeranstaltungAnzeige>>, AppError> {
+    if !benutzer.darf_admin_bereich() {
+        return Err(AppError::Forbidden);
+    }
+    let mut conn = state.pool.acquire().await?;
+    let a = repo::load_in_org(&mut conn, benutzer.org_id, &id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(Json(
+        crate::veranstaltung_extern::repo::load_for_adapter(&mut conn, &a.id)
+            .await?
+            .into_iter()
+            .map(VeranstaltungAnzeige::from)
             .collect(),
     ))
 }

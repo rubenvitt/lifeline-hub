@@ -1,7 +1,7 @@
 import { ganzerText } from '../test/kuerzel';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
-import { delay, http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -827,11 +827,12 @@ describe('EinheitenPage · Einheit bilden aus Vorlage (LLH-1049)', () => {
 
   function Ort() {
     const ort = useLocation();
-    return <div data-testid="ort">{ort.pathname}</div>;
+    return <div data-testid="ort">{ort.pathname + ort.search}</div>;
   }
-  function seite() {
+  function seite(...abweichungen: HttpHandler[]) {
     const angelegt: unknown[] = [];
     server.use(
+      ...abweichungen,
       http.get('/api/unit-templates', () => HttpResponse.json(vorlagen)),
       ...handlers(),
       http.post('/api/incidents/1/units', async ({ request }) => {
@@ -874,8 +875,8 @@ describe('EinheitenPage · Einheit bilden aus Vorlage (LLH-1049)', () => {
     await waehle('Vorlage', 'Sanitätszug Musterstadt › Rettungsstaffel');
     expect(within(dialog).queryByLabelText('Name')).toBeNull();
     expect(within(dialog).queryByRole('combobox', { name: 'Typ' })).toBeNull();
-    // Feldbudget (LFH-19): ein Feld mit Vorlage; die Gegenprobe ohne Vorlage steht unten.
-    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(1);
+    // Feldbudget (LFH-19): Vorlage und Abschnitt (LLH-2410); die Gegenprobe ohne Vorlage unten.
+    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(2);
     // Enter-Struktur: ein Select schluckt Enter, also kein Fuß von antd und der Knopf im Formular.
     const weiter = within(dialog).getByRole('button', { name: 'Weiter' });
     expect(dialog.querySelector('.ant-modal-footer')).toBeNull();
@@ -887,15 +888,65 @@ describe('EinheitenPage · Einheit bilden aus Vorlage (LLH-1049)', () => {
     expect(angelegt).toHaveLength(0);
   });
 
-  it('ohne Vorlage bleibt der Dialog bei Name und Typ und bildet wie bisher', async () => {
+  it('ohne Vorlage fragt der Dialog Name, Typ und Abschnitt und bildet wie bisher', async () => {
     const angelegt = seite();
     const dialog = await dialogMitVorlage();
-    // Feldbudget drei: Vorlage, Name, Typ (Gegenprobe zum einen Feld mit Vorlage).
-    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(3);
+    // Vorlage, Name, Typ, Abschnitt (Gegenprobe zu den zwei Feldern mit Vorlage).
+    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(4);
     await userEvent.type(within(dialog).getByLabelText('Name'), '2. Zug');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Bilden' }));
     await waitFor(() => expect(angelegt).toHaveLength(1));
-    expect(angelegt[0]).toEqual({ name: '2. Zug', typ_id: null });
+    expect(angelegt[0]).toEqual({ name: '2. Zug', typ_id: null, abschnitt_id: null });
+  });
+
+  it('der gewählte Abschnitt geht mit (LLH-2410)', async () => {
+    const angelegt = seite(
+      http.get('/api/incidents/1/sectors', () =>
+        HttpResponse.json([{ id: 3, einsatz_id: 1, name: 'EA Nord', sortier: 0 }]),
+      ),
+    );
+    const dialog = await dialogMitVorlage();
+    await userEvent.type(within(dialog).getByLabelText('Name'), '2. Zug');
+    await waehle('Abschnitt', 'EA Nord');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bilden' }));
+    await waitFor(() => expect(angelegt).toHaveLength(1));
+    expect(angelegt[0]).toEqual({ name: '2. Zug', typ_id: null, abschnitt_id: 3 });
+  });
+
+  it('mit Vorlage reicht „Weiter“ den Abschnitt an die Seite weiter (LLH-2410)', async () => {
+    seite(
+      http.get('/api/incidents/1/sectors', () =>
+        HttpResponse.json([{ id: 6, einsatz_id: 1, name: 'EA Nord', sortier: 0 }]),
+      ),
+    );
+    const dialog = await dialogMitVorlage();
+    await waehle('Vorlage', 'Betreuungszug');
+    await waehle('Abschnitt', 'EA Nord');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByTestId('ort')).toHaveTextContent(
+      '/einsaetze/1/einheiten/aus-vorlage/3?abschnitt=6',
+    );
+  });
+
+  it('ein fehlender Abschnitt lässt sich im Dialog anlegen (LLH-2410)', async () => {
+    let body: unknown;
+    const angelegt = seite(
+      http.post('/api/incidents/1/sectors', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(
+          { id: 8, einsatz_id: 1, name: 'EA West', sortier: 0 },
+          { status: 201 },
+        );
+      }),
+    );
+    const dialog = await dialogMitVorlage();
+    await userEvent.type(within(dialog).getByLabelText('Name'), '2. Zug');
+    await userEvent.type(within(dialog).getByRole('combobox', { name: 'Abschnitt' }), 'EA West');
+    await waehle('Abschnitt', '„EA West“ als Abschnitt anlegen');
+    await waitFor(() => expect(body).toEqual({ name: 'EA West' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bilden' }));
+    await waitFor(() => expect(angelegt).toHaveLength(1));
+    expect(angelegt[0]).toEqual({ name: '2. Zug', typ_id: null, abschnitt_id: 8 });
   });
 
   it('ohne aktive Vorlage fehlt das Feld', async () => {
@@ -910,7 +961,8 @@ describe('EinheitenPage · Einheit bilden aus Vorlage (LLH-1049)', () => {
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByLabelText('Name');
     expect(within(dialog).queryByRole('combobox', { name: 'Vorlage' })).toBeNull();
-    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(2);
+    // Name, Typ und Abschnitt (LLH-2410).
+    expect(dialog.querySelectorAll('.ant-form-item')).toHaveLength(3);
   });
 });
 

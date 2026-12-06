@@ -216,14 +216,17 @@ docker exec push-relais /usr/local/bin/push-relais entsperren <server_id>
 Die `server_id` steht im Log jeder `senden`-Zeile. Ist sie nicht registriert, endet der Befehl mit
 Fehler. Die Sperre wirkt sofort, ein Neustart ist nicht nötig.
 
-Der gesperrte Lifeline-Server merkt sich die Sperre (Spalte `gesperrt_at` in `ios_push_relais`),
-warnt im Log und nimmt 24 Stunden keinen Kontakt auf. Die Seite „Benachrichtigungen“ zeigt dort
+Der gesperrte Lifeline-Server merkt sich den Beginn der Sperre (Spalte `gesperrt_at` in `ios_push_relais`),
+warnt beim Beginn der Sperre im Log und nimmt 15 Minuten keinen Kontakt auf. Die Seite „Benachrichtigungen“ zeigt dort
 statt des Schalters „Der Push-Dienst nimmt diesen Server nicht an. Bitte den Betreiber
 informieren.“, die Seite „Instanzkopplung“ der Verwaltung „iOS-Push: Das Relais nimmt diesen
 Server nicht an (gesperrt seit …). Bitte den Betreiber des Relais informieren.“ **Entsperren wirkt
-dort mit bis zu einem Tag Verzug:** nach 24 Stunden versucht der nächste Versand es einmal mit
-demselben Zugang; nimmt das Relais ihn an, fällt die Sperre, antwortet es wieder 403, gilt sie ab
-dann weitere 24 Stunden. Löscht der Betreiber des Lifeline-Servers die Zeile, meldet sich der Server
+dort nach etwa 15 Minuten:** Nach Ablauf der Frist fragt der Server von selbst mit einem leeren
+`senden` nach (auch ohne anstehende Meldung), und ein Versand versucht es einmal mit demselben
+Zugang; nimmt das Relais ihn an, fällt die Sperre, antwortet es wieder 403, wartet der Server
+weitere 15 Minuten („gesperrt seit …“ nennt weiter den Beginn). Ein gesperrter Server erscheint deshalb etwa alle 15 Minuten mit einem
+abgewiesenen `senden` im Log des Relais
+([ADR-0163](../architektur/entscheidungen/ADR-0163-ein-am-relais-gesperrter-server-fragt-alle-15-minuten-mit-leerem-senden-nach.md)). Löscht der Betreiber des Lifeline-Servers die Zeile, meldet sich der Server
 beim nächsten Versand mit neuer `server_id` an. **Eine Sperre gilt nur für diese eine
 `server_id`**: ein Betreiber, der sich neu registriert, bekommt eine neue, begrenzt nur durch die
 Registrierungen je IP (IPv6: je /56) und Stunde und die Gesamtgrenze von 60 Registrierungen je

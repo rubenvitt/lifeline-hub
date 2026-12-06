@@ -17,10 +17,10 @@ import { legeLageberichtAn } from '../../api/lageberichte';
 import { einsatzKeys } from '../../api/queryKeys';
 import Druckkopf from '../../components/druck/Druckkopf';
 import { MenueAusloeser } from '../../components/MenueAusloeser';
-import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { einsatzRechteGrund, MODUL_EINHEITEN_GESPERRT } from '../../components/nurAnsicht';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { SprungKnopf } from '../../components/Sprung';
-import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
+import { istKeyFreigegeben, istSprungGesperrt } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import type { Einheit, EinsatzAnzeige, Einsatzabschnitt } from '../../api/types';
 import { STAERKE_AUSGESCHRIEBEN, staerkeText } from '../../anzeige/staerke';
@@ -61,6 +61,7 @@ import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
 import { fachobjektZeichen } from '../../zeichen/fachobjektZeichen';
 import {
   abschnitteOhneLeitung,
+  einheitenOhneFuehrer,
   buildFuehrungsorganisation,
   countOhneLeitung,
   ohneLeitungTeile,
@@ -306,32 +307,41 @@ function OhneLeitungZeile({
   );
 }
 
-const LEITER_EINTRAGEN = 'Abschnittsleiter eintragen';
-
 /**
- * Ausweg der Sammelzeile „n Abschnitte ohne Leitung“ (LLH-2431, `frontend/AGENTS.md`, „Ein Hinweis
- * trägt seinen Ausweg“): ein Klick führt in das offene Feld „Abschnittsleiter“ der Gliederung
- * (`?abschnitt=<id>&leiter=1`). Bei einem Abschnitt direkt, bei mehreren über ein Menü mit ihren
- * Namen. Steht in der Werkzeugzeile, weil die Sammelzeile gedruckt wird und ihre Höhe hält
- * (LLH-1742): ein Bedienziel passte dort weder in die Zeile noch aufs Papier. Ohne Schreibrecht
- * gesperrt mit Kurzgrund (M16).
+ * Ausweg eines Teils der Sammelzeile (`frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“):
+ * ein Klick führt an die Stelle, an der die fehlende Leitung eingetragen wird. Bei einem Eintrag
+ * direkt, bei mehreren über ein Menü mit ihren Namen. Steht in der Werkzeugzeile, weil die
+ * Sammelzeile gedruckt wird und ihre Höhe hält (LLH-1742): ein Bedienziel passte dort weder in die
+ * Zeile noch aufs Papier. Darf die Person nicht, gesperrt mit Kurzgrund (M16).
+ *
+ * - „Abschnittsleiter eintragen“ (LLH-2431): in das offene Feld der Gliederung
+ *   (`?abschnitt=<id>&leiter=1`).
+ * - „Einheitsführer eintragen“ (LLH-2467): auf das Feld „Einheitsführer“ der Einheit, mit der
+ *   Feldmarke `?feld=fuehrer` (ADR-0162: hervorgehoben, öffnet nichts).
  */
-function LeiterEintragen({
-  einsatzId,
-  abschnitte,
+function LeitungEintragen({
+  label,
+  sache,
+  luecke,
+  eintraege,
+  ziel,
   gesperrt,
 }: {
-  einsatzId: number;
-  abschnitte: readonly { id: number; name: string }[];
-  /** Kurzgrund, warum die Person keinen Leiter eintragen darf; `null`, wenn sie darf. */
+  /** Das Verb des Knopfs, etwa „Abschnittsleiter eintragen“. */
+  label: string;
+  /** Die Sache im Einzelfall und in der Mehrzahl, für die zugänglichen Namen. */
+  sache: { eins: string; mehrere: string };
+  /** Die Lücke wie in der Sammelzeile, etwa „ohne Leitung“. */
+  luecke: string;
+  eintraege: readonly { id: number; name: string }[];
+  ziel: (id: number) => string;
+  /** Kurzgrund, warum die Person nicht eintragen darf; `null`, wenn sie darf. */
   gesperrt: string | null;
 }) {
   const { token, rollen } = useRollen();
   const navigate = useNavigate();
   const grundId = useId();
-  if (abschnitte.length === 0) return null;
-  const ziel = (abschnittId: number) =>
-    einsatzabschnittePfad(einsatzId, { abschnitt: abschnittId, leiter: true });
+  if (eintraege.length === 0) return null;
   if (gesperrt != null) {
     return (
       <span
@@ -343,7 +353,7 @@ function LeiterEintragen({
         }}
       >
         <Button disabled aria-describedby={grundId}>
-          {LEITER_EINTRAGEN}
+          {label}
         </Button>
         <span id={grundId} style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
           {gesperrt}
@@ -351,21 +361,21 @@ function LeiterEintragen({
       </span>
     );
   }
-  if (abschnitte.length === 1) {
+  if (eintraege.length === 1) {
     return (
       <SprungKnopf
-        to={ziel(abschnitte[0].id)}
-        zugaenglicherName={`${LEITER_EINTRAGEN} für Abschnitt ${abschnitte[0].name}`}
+        to={ziel(eintraege[0].id)}
+        zugaenglicherName={`${label} für ${sache.eins} ${eintraege[0].name}`}
       >
-        {LEITER_EINTRAGEN}
+        {label}
       </SprungKnopf>
     );
   }
   return (
     <MenueAusloeser
-      label={LEITER_EINTRAGEN}
-      zugaenglicherName={`${LEITER_EINTRAGEN}: ${abschnitte.length} Abschnitte ohne Leitung`}
-      eintraege={abschnitte.map((a) => ({ key: String(a.id), label: a.name }))}
+      label={label}
+      zugaenglicherName={`${label}: ${eintraege.length} ${sache.mehrere} ${luecke}`}
+      eintraege={eintraege.map((e) => ({ key: String(e.id), label: e.name }))}
       onWahl={(key) => void navigate(ziel(Number(key)))}
     />
   );
@@ -555,7 +565,12 @@ export default function Organigramm({
         : zahl.einheiten == null
           ? 'Alle Abschnitte mit Leitung'
           : 'Leitung überall besetzt';
-    return { teile, ruhe, abschnitte: abschnitteOhneLeitung(org) };
+    return {
+      teile,
+      ruhe,
+      abschnitte: abschnitteOhneLeitung(org),
+      einheiten: einheitenOhneFuehrer(org),
+    };
   }, [org]);
 
   // Die Führungsstelle liest jeder mit dem Einsatz, ohne Modul (LFH-849); sie trägt den
@@ -584,6 +599,8 @@ export default function Organigramm({
     queryKey: einsatzKeys.modulFreigaben(einsatz.id),
     queryFn: () => ladeModulFreigaben(einsatz.id),
   });
+  // Grund, warum die Person keine Leitung eintragen darf (M16); `null`, wenn sie darf.
+  const schreibGrund = darfImEinsatzSchreiben(einsatz) ? null : einsatzRechteGrund(einsatz);
   const darfUebernehmen =
     darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('lageberichte', freigabenQuery.data);
   // Solange eine Quelle lädt, stünde „lädt“ im unveränderlichen Bericht.
@@ -665,10 +682,24 @@ export default function Organigramm({
             In Lagebericht übernehmen
           </Button>
         )}
-        <LeiterEintragen
-          einsatzId={einsatz.id}
-          abschnitte={ohneLeitung.abschnitte}
-          gesperrt={darfImEinsatzSchreiben(einsatz) ? null : einsatzRechteGrund(einsatz)}
+        <LeitungEintragen
+          label="Abschnittsleiter eintragen"
+          sache={{ eins: 'Abschnitt', mehrere: 'Abschnitte' }}
+          luecke="ohne Leitung"
+          eintraege={ohneLeitung.abschnitte}
+          ziel={(id) => einsatzabschnittePfad(einsatz.id, { abschnitt: id, leiter: true })}
+          gesperrt={schreibGrund}
+        />
+        <LeitungEintragen
+          label="Einheitsführer eintragen"
+          sache={{ eins: 'Einheit', mehrere: 'Einheiten' }}
+          luecke="ohne Führer"
+          eintraege={ohneLeitung.einheiten}
+          ziel={(id) => einheitDetailPfad(einsatz.id, id, { feld: 'fuehrer' })}
+          gesperrt={
+            schreibGrund ??
+            (istSprungGesperrt('einheiten', freigabenQuery.data) ? MODUL_EINHEITEN_GESPERRT : null)
+          }
         />
         {/* Gedruckt wird aus dem Seitenkopf (LLH-1836, `EinsatzabschnittePage`). */}
       </Space>

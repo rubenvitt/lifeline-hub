@@ -288,6 +288,53 @@ describe('listenGedaechtnisBinden (LLH-1428)', () => {
   });
 });
 
+describe('useListenGedaechtnis · Sprungziel gewinnt (LLH-2473)', () => {
+  function mitZiel(start: string) {
+    const ort = { aktuell: '' };
+    function Ortsfuehler() {
+      const l = useLocation();
+      ort.aktuell = `${l.pathname}${l.search}`;
+      return null;
+    }
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={[start]}>
+        <Ortsfuehler />
+        {children}
+      </MemoryRouter>
+    );
+    const hook = renderHook(
+      () =>
+        useListenGedaechtnis('schaeden', SPALTEN, {
+          vorgabe: VORGABE,
+          einsatzId: 7,
+          zielParameter: 'schaden',
+        }),
+      { wrapper },
+    );
+    return { hook, ort };
+  }
+
+  it('mit Sprungziel in der Adresse gilt die Vorgabe, der gemerkte Stand bleibt in der Sitzung', () => {
+    sessionStorage.setItem('lfh:liste:schaeden:7', 'f.ausmass=gross&q=Ufer');
+    const { hook, ort } = mitZiel('/s?schaden=4');
+    expect(hook.result.current.start).toEqual({ sortierung: VORGABE, filter: {}, suche: '' });
+    expect(ort.aktuell).toBe('/s?schaden=4');
+    expect(sessionStorage.getItem('lfh:liste:schaeden:7')).toBe('f.ausmass=gross&q=Ufer');
+  });
+
+  it('ein Listenstand in der Adresse gilt auch neben dem Sprungziel', () => {
+    sessionStorage.setItem('lfh:liste:schaeden:7', 'f.ausmass=gross');
+    const { hook } = mitZiel('/s?schaden=4&f.typ=sturm');
+    expect(hook.result.current.start.filter).toEqual({ typ: ['sturm'] });
+  });
+
+  it('ohne Sprungziel holt der Rückweg den gemerkten Stand wie bisher', () => {
+    sessionStorage.setItem('lfh:liste:schaeden:7', 'f.ausmass=gross');
+    const { hook } = mitZiel('/s');
+    expect(hook.result.current.start.filter).toEqual({ ausmass: ['gross'] });
+  });
+});
+
 describe('useListenGedaechtnis · neuer Aufbau der Sicht (LLH-1086)', () => {
   it('nach einer Meldung beginnt ein neuer Träger beim gemeldeten Stand', () => {
     const { hook } = aufbauen('/s');

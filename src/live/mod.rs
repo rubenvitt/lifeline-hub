@@ -79,6 +79,10 @@ wire_enum! {
         /// [`LiveHub::publiziere_helfer_position`]). Nur an die Einsatzleitung
         /// ([`LiveEvent::nur_leitung`]); Nutzlast nur Kennungen.
         Helfer => "helfer",
+        /// Eine einsatzlokale Sprechgruppe wurde angelegt, geändert oder entfernt (LLH-2413): nur bei
+        /// Wirkung, nicht beim idempotenten Treffer und nicht bei abgelehntem Schreiben. Nutzlast
+        /// nur die Einsatzkennung.
+        Sprechgruppe => "sprechgruppe",
         /// Ein Auftrag an die eigene Helfer-Kopplung (Stufe 2, ADR-0111): nur im Strom der
         /// genannten Kopplung, am Ring vorbei über einen eigenen Broadcast
         /// ([`LiveHub::melde_helfer_auftrag`], `routes::live`); Nutzlast nur `task_id`. Die Seite
@@ -93,12 +97,14 @@ impl LiveEvent {
     /// Live-Filters (F01/LFH-227). Ein Abonnent erhält das Event, wenn er MINDESTENS
     /// EINES dieser Module sehen darf. Eine leere Menge heißt „gehört keinem Modul — erreicht
     /// jeden, der die Tür des Stroms passiert" (`EinsatzLesezugriff` ohne Modul, `routes/live.rs`).
-    /// Sie steht nur vier Events zu: dem Kontroll-Event `lagged`, dem Einsatzkopf `einsatz` und
+    /// Sie steht nur wenigen Events zu: dem Kontroll-Event `lagged`, dem Einsatzkopf `einsatz` und
     /// der Mitgliederliste `mitglieder`, deren GETs hinter genau derselben Tür liegen (LFH-555,
     /// i6k6mzed), der Benachrichtigung, die statt eines Moduls eine Empfängerliste trägt
-    /// (LLH-1207), der Präsenz mit ihrem Gate je Eintrag (LLH-1946) und `helfer`, das nur die
-    /// Einsatzleitung erreicht ([`Self::nur_leitung`], Helfer-App). Gepinnt von
-    /// `ungegatet_sind_nur_lagged_einsatz_mitglieder_und_benachrichtigung`.
+    /// (LLH-1207), der Präsenz mit ihrem Gate je Eintrag (LLH-1946), `helfer`, das nur die
+    /// Einsatzleitung erreicht ([`Self::nur_leitung`], Helfer-App), und `sprechgruppe`, dessen
+    /// Liste (`GET …/talk-groups`) hinter `EinsatzLesezugriff` ohne Modul liegt und dessen
+    /// Nutzlast nur die Einsatzkennung trägt (LLH-2413). Gepinnt von
+    /// `ungegatet_sind_nur_lagged_einsatz_mitglieder_benachrichtigung_und_sprechgruppe`.
     ///
     /// **Füll-Regel (sicherheitstragend):** hier steht das Modul, zu dessen Datenobjekt
     /// das Event gehört — NICHT das Modul der Route, die es ausgelöst hat. Ein
@@ -254,6 +260,10 @@ impl LiveEvent {
             // `EinsatzLeitungszugriff`, keinem Modul; das Ereignis erreicht nur Verbindungen der
             // Einsatzleitung ([`LiveEvent::nur_leitung`], `LiveNachricht::fuer_verbindung`).
             LiveEvent::Helfer => &[],
+            // Sprechgruppe (LLH-2413): gehört keinem Modul. Die Liste `GET …/talk-groups` liegt
+            // hinter `EinsatzLesezugriff` ohne Modul (`src/einsatz/modul.rs`); der Name steht in
+            // Abschnitten, Einheiten, Führungsstelle und Kommunikationsplan.
+            LiveEvent::Sprechgruppe => &[],
             // Helfer-Auftrag (ADR-0111): Gate ist die Kopplung selbst; läuft nie durch den Ring.
             LiveEvent::HelferAuftrag => &[],
             // Kontroll-Event ohne Fachbezug: muss JEDEN Abonnenten erreichen, sonst
@@ -1495,13 +1505,14 @@ mod tests {
     }
 
     /// Ungegatet sind genau das Kontroll-Event `lagged`, der Einsatzkopf `einsatz` (LFH-555), die
-    /// Mitgliederliste `mitglieder` (i6k6mzed) und die Benachrichtigung (LLH-1207). Die ersten drei
+    /// Mitgliederliste `mitglieder` (i6k6mzed), die Benachrichtigung (LLH-1207) und die
+    /// Sprechgruppe (LLH-2413, Nutzlast nur Kennungen). Die ersten drei
     /// gehören keinem Modul und erreichen jeden, der die Tür des Stroms passiert; die Benachrichtigung ist enger als jedes Modul,
     /// weil sie nur an ihre Empfänger geht ([`LiveEvent::braucht_empfaenger`], unten gepinnt).
     /// Rutschte ein Fach-Event versehentlich auf `&[]`, liefe es an JEDEM Modul-Gate vorbei —
     /// die Lücke, die F01 schließt.
     #[test]
-    fn ungegatet_sind_nur_lagged_einsatz_mitglieder_und_benachrichtigung() {
+    fn ungegatet_sind_nur_lagged_einsatz_mitglieder_benachrichtigung_und_sprechgruppe() {
         let mut ungegatet: Vec<&str> = LiveEvent::ALLE
             .iter()
             .filter(|ev| ev.modul_keys().is_empty())
@@ -1517,7 +1528,8 @@ mod tests {
                 "helfer_auftrag",
                 "lagged",
                 "mitglieder",
-                "praesenz"
+                "praesenz",
+                "sprechgruppe"
             ]
         );
         let nur_leitung: Vec<&str> = LiveEvent::ALLE
@@ -1689,6 +1701,8 @@ mod tests {
             (LiveEvent::Helfer, &[]),
             // Nur im Strom der eigenen Helfer-Kopplung (ADR-0111, Begründung an der Variante).
             (LiveEvent::HelferAuftrag, &[]),
+            // Liste der Sprechgruppen gehört keinem Modul (LLH-2413, Begründung an der Variante).
+            (LiveEvent::Sprechgruppe, &[]),
             (LiveEvent::Lagged, &[]),
         ];
         for (ev, keys) in erwartet {

@@ -1807,6 +1807,67 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
     );
   });
 
+  it('?neu=1&ziel_br= öffnet die Erfassung mit dem Raum in Wohin und räumt den Parameter (LLH-2412)', async () => {
+    legeNachforderungAn.mockResolvedValue(RTW);
+    server.use(
+      http.get('/api/incidents/1/staging-areas', () =>
+        HttpResponse.json([
+          { id: 3, einsatz_id: 1, bezeichnung: 'BR Nord', status: 'aktiv' },
+          { id: 6, einsatz_id: 1, bezeichnung: 'BR Süd', status: 'aktiv' },
+        ]),
+      ),
+    );
+    renderPage('/einsaetze/1/nachforderungen?neu=1&ziel_br=6');
+    expect(await screen.findByLabelText('Was')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/nachforderungen$/),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Wohin' })).toHaveValue('BR Süd'),
+    );
+
+    // Schließen räumt den Zielraum: die nächste Erfassung ist ohne ihn (zwei aktive Räume: leer).
+    await userEvent.click(screen.getAllByRole('button', { name: 'Formular schließen' })[0]);
+    await waitFor(() => expect(screen.queryByLabelText('Was')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: /Nachforderung anlegen/ }));
+    await screen.findByLabelText('Was');
+    expect(screen.getByRole('combobox', { name: 'Wohin' })).toHaveValue('');
+  });
+
+  it('Wohin legt einen unbekannten Namen als Bereitstellungsraum an und sendet ihn als Ziel (LLH-2412)', async () => {
+    legeNachforderungAn.mockResolvedValue(RTW);
+    let raeume = [{ id: 3, einsatz_id: 1, bezeichnung: 'BR Nord', status: 'aktiv' }];
+    const angelegt: unknown[] = [];
+    server.use(
+      http.get('/api/incidents/1/staging-areas', () => HttpResponse.json(raeume)),
+      http.post('/api/incidents/1/staging-areas', async ({ request }) => {
+        angelegt.push(await request.json());
+        const neu = { id: 9, einsatz_id: 1, bezeichnung: 'BR Ost', status: 'geplant' };
+        raeume = [...raeume, neu];
+        return HttpResponse.json(neu, { status: 201 });
+      }),
+    );
+    renderPage('/einsaetze/1/nachforderungen?neu=1');
+    await screen.findByLabelText('Was');
+    const wohin = screen.getByRole('combobox', { name: 'Wohin' });
+    await waitFor(() => expect(wohin).toHaveValue('BR Nord'));
+    await userEvent.clear(wohin);
+    await userEvent.type(wohin, 'BR Ost');
+    await userEvent.click(await screen.findByText('„BR Ost“ als Bereitstellungsraum anlegen'));
+    await waitFor(() => expect(angelegt).toEqual([{ bezeichnung: 'BR Ost' }]));
+    expect(wohin).toHaveValue('BR Ost');
+
+    await fuelleErfassung('RTW', 'Zwei RTW');
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() =>
+      expect(legeNachforderungAn).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ art: 'RTW', ziel_br_id: 9 }),
+      ),
+    );
+    expect(legeNachforderungAn.mock.calls[0][1].ziel_text).toBeUndefined();
+  });
+
   it('Schließen räumt den Bezug: die nächste Erfassung ist ohne Stelle', async () => {
     legeNachforderungAn.mockResolvedValue(RTW);
     renderPage('/einsaetze/1/nachforderungen?neu=1&betreuungsstelle=8');

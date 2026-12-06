@@ -37,8 +37,9 @@ import {
   useRollen,
 } from '../components/instrument';
 import { abonniereLiveStatus, leseLiveStatus } from '../live/liveStatusStore';
-import { useHelligkeit, useThemeMode, type ThemeModus } from '../theme/ThemeModeProvider';
-import { HELLIGKEIT_OPTIONEN } from '../theme/darstellungOptionen';
+import { useHelligkeit, useThemeMode } from '../theme/ThemeModeProvider';
+import { DARSTELLUNG_OPTIONEN, HELLIGKEIT_OPTIONEN } from '../theme/darstellungOptionen';
+import { useGeraetAbmelden } from './useGeraetAbmelden';
 import { schrift } from '../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild/grossMass';
 import { useBildschirmWach } from '../components/grossbild/useBildschirmWach';
@@ -506,10 +507,19 @@ function MeldungenKachel({
   );
 }
 
+/**
+ * Gerätemenü des Großbilds: Vollbild, Neu laden, Darstellung und Helligkeit mit denselben Stufen
+ * wie an jedem anderen Gerät (`theme/darstellungOptionen.ts`, LLH-2333) und „Gerät abmelden …“.
+ * Die Rückfrage steht im selben Dialog, in Großbild-Schrift und mit denselben Knöpfen, nicht in
+ * einem antd-Modal: am Monitor ist jeder Text mindestens 28 px groß. Nach 30 s ohne Eingabe
+ * schließt das Menü, auch mitten in der Rückfrage; abgemeldet wird nur mit „Abmelden“.
+ */
 function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
   const { rollen } = useRollen();
   const { modus, setModus } = useThemeMode();
   const { helligkeit, setHelligkeit } = useHelligkeit();
+  const { abmelden, meldetAb } = useGeraetAbmelden();
+  const [frageAbmelden, setFrageAbmelden] = useState(false);
   const zuRef = useRef<number | undefined>(undefined);
   const nachspannen = useCallback(() => {
     window.clearTimeout(zuRef.current);
@@ -530,11 +540,11 @@ function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
     color: rollen.text,
     cursor: 'pointer',
   });
-  const modi: { wert: ThemeModus; titel: string }[] = [
-    { wert: 'light', titel: 'Tag' },
-    { wert: 'dark', titel: 'Nacht' },
-    { wert: 'system', titel: 'Automatik' },
-  ];
+  const gefahrKnopf: CSSProperties = {
+    ...knopf(false),
+    border: `2px solid ${rollen.alarm}`,
+    color: rollen.alarmText,
+  };
   return (
     <div
       role="dialog"
@@ -562,49 +572,97 @@ function Geraetemenue({ onSchliessen }: { onSchliessen: () => void }) {
           color: rollen.text,
         }}
       >
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            style={knopf(false)}
-            onClick={() =>
-              void document.documentElement.requestFullscreen?.().catch(() => undefined)
-            }
+        {frageAbmelden ? (
+          <div
+            role="alertdialog"
+            aria-labelledby="monitor-abmelden-titel"
+            aria-describedby="monitor-abmelden-text"
+            style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 880 }}
           >
-            Vollbild
-          </button>
-          <button type="button" style={knopf(false)} onClick={() => window.location.reload()}>
-            Neu laden
-          </button>
-        </div>
-        <div role="group" aria-label="Darstellung" style={{ display: 'flex', gap: 16 }}>
-          {modi.map((m) => (
-            <button
-              key={m.wert}
-              type="button"
-              aria-pressed={modus === m.wert}
-              style={knopf(modus === m.wert)}
-              onClick={() => setModus(m.wert)}
+            <h2
+              id="monitor-abmelden-titel"
+              style={{ margin: 0, fontSize: grossMass(GROSS_BEZUG.titel), fontWeight: 600 }}
             >
-              {m.titel}
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label="Helligkeit" style={{ display: 'flex', gap: 16 }}>
-          {HELLIGKEIT_OPTIONEN.map((h) => (
-            <button
-              key={h.wert}
-              type="button"
-              aria-pressed={helligkeit === h.wert}
-              style={knopf(helligkeit === h.wert)}
-              onClick={() => setHelligkeit(h.wert)}
+              Gerät abmelden?
+            </h2>
+            <p
+              id="monitor-abmelden-text"
+              style={{ margin: 0, fontSize: grossMass(GROSS_BEZUG.text) }}
             >
-              {h.titel}
-            </button>
-          ))}
-        </div>
-        <button type="button" style={knopf(false)} onClick={onSchliessen}>
-          Schließen
-        </button>
+              Der Monitor verlässt den Einsatz. Erneut koppeln nur mit neuem Code.
+            </p>
+            <div style={{ display: 'flex', gap: 16, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                autoFocus
+                style={knopf(false)}
+                onClick={() => setFrageAbmelden(false)}
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                style={gefahrKnopf}
+                disabled={meldetAb}
+                aria-busy={meldetAb}
+                onClick={() => void abmelden().finally(() => setFrageAbmelden(false))}
+              >
+                Abmelden
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                style={knopf(false)}
+                onClick={() =>
+                  void document.documentElement.requestFullscreen?.().catch(() => undefined)
+                }
+              >
+                Vollbild
+              </button>
+              <button type="button" style={knopf(false)} onClick={() => window.location.reload()}>
+                Neu laden
+              </button>
+            </div>
+            <div role="group" aria-label="Darstellung" style={{ display: 'flex', gap: 16 }}>
+              {DARSTELLUNG_OPTIONEN.map((m) => (
+                <button
+                  key={m.wert}
+                  type="button"
+                  aria-pressed={modus === m.wert}
+                  style={knopf(modus === m.wert)}
+                  onClick={() => setModus(m.wert)}
+                >
+                  {m.titel}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Helligkeit" style={{ display: 'flex', gap: 16 }}>
+              {HELLIGKEIT_OPTIONEN.map((h) => (
+                <button
+                  key={h.wert}
+                  type="button"
+                  aria-pressed={helligkeit === h.wert}
+                  style={knopf(helligkeit === h.wert)}
+                  onClick={() => setHelligkeit(h.wert)}
+                >
+                  {h.titel}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 16, justifyContent: 'space-between' }}>
+              <button type="button" style={gefahrKnopf} onClick={() => setFrageAbmelden(true)}>
+                Gerät abmelden …
+              </button>
+              <button type="button" style={knopf(false)} onClick={onSchliessen}>
+                Schließen
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

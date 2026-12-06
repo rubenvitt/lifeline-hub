@@ -53,6 +53,7 @@ import {
 } from './verpflegungText';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { pflicht } from '../components/pflichtRegel';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 dayjs.extend(utc);
 
@@ -624,6 +625,8 @@ export function AusgabeDialog({
       onPruefungGescheitert={(felder) => {
         if (felder.includes('bemerkung') || felder.includes('ort')) setWeitereOffen(true);
       }}
+      // Ein Zeitpunkt in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468).
+      ungewoehnlich={{ felder: { zeitpunkt: ereignisZukunft }, verb: 'nachtragen' }}
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
     >
@@ -673,7 +676,13 @@ export function AusgabeDialog({
         )
       )}
       <Feld<AusgabeWerte> name="zeitpunkt" label="Zeitpunkt">
-        <ZeitpunktEingabe art="ereignis" placeholder="jetzt" style={{ width: '100%' }} />
+        {/* Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468). */}
+        <ZeitpunktEingabe
+          art="ereignis"
+          ohneZukunftHinweis
+          placeholder="jetzt"
+          style={{ width: '100%' }}
+        />
       </Feld>
       {eingeklappt(
         ['Weitere Angaben', ...abweichungen].join(' · '),

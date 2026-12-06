@@ -260,9 +260,25 @@ export function countOhneLeitung(org: Fuehrungsorganisation): OhneLeitung {
  * `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“).
  */
 export function abschnitteOhneLeitung(org: Fuehrungsorganisation): { id: number; name: string }[] {
+  return ohneLeitung(org, 'abschnitt');
+}
+
+/**
+ * Die Einheiten ohne Führer in der Folge des Baums, Untereinheiten und Sammelknoten mit: dieselbe
+ * Menge wie {@link countOhneLeitung}`.einheiten`. Fehlen die Einheiten, leer. Für den Ausweg der
+ * Sammelzeile (LLH-2467).
+ */
+export function einheitenOhneFuehrer(org: Fuehrungsorganisation): { id: number; name: string }[] {
+  return ohneLeitung(org, 'einheit');
+}
+
+function ohneLeitung(
+  org: Fuehrungsorganisation,
+  art: 'abschnitt' | 'einheit',
+): { id: number; name: string }[] {
   const liste: { id: number; name: string }[] = [];
   const visit = (k: OrgKnoten) => {
-    if (k.art === 'abschnitt' && k.leitung == null) liste.push({ id: k.id, name: k.name });
+    if (k.art === art && k.leitung == null) liste.push({ id: k.id, name: k.name });
     k.kinder.forEach(visit);
   };
   org.wurzeln.forEach(visit);

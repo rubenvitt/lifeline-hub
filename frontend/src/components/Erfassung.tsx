@@ -260,8 +260,9 @@ interface ErfassungsFormularProps<T> {
   /** Steuerung für äußere Dialoghüllen (Drawer-Kreuz, Maske und Escape). */
   steuerungRef?: Ref<ErfassungsFormularSteuerung>;
   /**
-   * Die Prüfung ist gescheitert. Für Masken mit eingeklapptem Teil: ein Fehler dort bliebe
-   * sonst unsichtbar (LFH-974).
+   * Die Prüfung ist gescheitert, oder ein Druck wurde wegen Ungewöhnlichem zurückgehalten
+   * (`ungewoehnlich`, mit dem ersten ungewöhnlichen Feld, LLH-2468). Für Masken mit eingeklapptem
+   * Teil: ein Fehler oder Grund dort bliebe sonst unsichtbar (LFH-974).
    */
   onPruefungGescheitert?: (fehlerFelder: string[]) => void;
   /**
@@ -491,6 +492,9 @@ export function ErfassungsFormular<T extends object>({
         // Feld seinen Wert erst in diesem Zug gemeldet hat).
         const feld = ungewErstesFeldVon(werte);
         if (feld !== null) {
+          // Ein Klappteil öffnet wie bei einem Prüffehler, sonst stünde der Grund unsichtbar
+          // (LLH-2468).
+          onPruefungGescheitert?.([feld]);
           rollZielRef.current = [feld];
           setRollTick((n) => n + 1);
         }
@@ -558,6 +562,7 @@ export function ErfassungsFormular<T extends object>({
       onErfassen,
       onErfasst,
       onFertig,
+      onPruefungGescheitert,
       uebernahme,
       ungewErstesFeldVon,
       ungewVorAbsenden,
@@ -754,7 +759,11 @@ export function ErfassungsFormular<T extends object>({
           setPruefFehler(form.getFieldsError().flatMap((f) => f.errors));
         }}
       >
-        <UngewoehnlichFelderProvider gruende={ungew.gruende} hinweisId={ungew.hinweisId}>
+        <UngewoehnlichFelderProvider
+          gruende={ungew.gruende}
+          hinweisId={ungew.hinweisId}
+          felder={ungew.felder}
+        >
           {children}
         </UngewoehnlichFelderProvider>
         {speicherung && (

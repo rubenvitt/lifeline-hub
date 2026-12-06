@@ -414,7 +414,11 @@ function Innen<W extends object, P = Partial<W>>({
         {/* Ausgangsstand ist der Stand beim Öffnen (LLH-1829): Punkt und „N Änderungen“. */}
         <AenderungsstandProvider ausgangswerte={sitzung?.werte}>
           <EnterOhneAenderung onSchliessen={schliesseOhneAenderung}>
-            <UngewoehnlichFelderProvider gruende={ungew.gruende} hinweisId={ungew.hinweisId}>
+            <UngewoehnlichFelderProvider
+              gruende={ungew.gruende}
+              hinweisId={ungew.hinweisId}
+              felder={ungew.felder}
+            >
               {inhalt}
             </UngewoehnlichFelderProvider>
           </EnterOhneAenderung>

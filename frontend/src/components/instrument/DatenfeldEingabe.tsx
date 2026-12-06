@@ -8,7 +8,7 @@ import GeaendertPunkt from './GeaendertPunkt';
 import { useRollen } from './rollenwerte';
 import { datenfeldStil } from './datenrasterStil';
 import { SperrStelle, useSperrStelle } from './eingabeSperre';
-import { UngewoehnlichHinweis, useUngewoehnlichFeld } from '../ungewoehnlich';
+import { UngewoehnlichZeile, useUngewoehnlichFeld } from '../ungewoehnlich';
 
 /**
  * DatenfeldEingabe — ein `Datenfeld` im Bearbeiten-Modus einer Detailseite (LLH-1101): dieselbe
@@ -87,7 +87,7 @@ export default function DatenfeldEingabe({
               ungew ? (
                 <>
                   {hilfe}
-                  <UngewoehnlichHinweis id={ungew.id}>{ungew.grund}</UngewoehnlichHinweis>
+                  <UngewoehnlichZeile id={ungew.id} grund={ungew.grund} />
                 </>
               ) : (
                 hilfe

@@ -67,7 +67,7 @@ interface WebhookWerte {
 
 /** Warnung an der LAN-Ausnahme; steht im Modal und im Paneel gleich. */
 export const LAN_WARNUNG =
-  'Nur für ein Fremdsystem im eigenen Netz, etwa im ELW. Rechner, Link-Local- und ' +
+  'Nur für ein Fremdsystem im lokalen Netz, etwa im ELW. Rechner, Link-Local- und ' +
   'Metadatenadressen bleiben gesperrt. Das Ziel braucht ein Zertifikat, dem dieser Server vertraut, ' +
   'oder einen hinterlegten Fingerabdruck.';
 

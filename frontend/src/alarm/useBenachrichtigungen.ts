@@ -29,6 +29,7 @@ import {
   ersatzPfad,
   istOrgArt,
   toastSchluessel,
+  sammelZielVon,
   zielVon,
 } from './benachrichtigungKatalog';
 import {
@@ -222,6 +223,7 @@ function eingangVon(
     bezug: a.bezug_typ,
     bezugId: a.bezug_id,
     ziel: zielVon(a),
+    sammelZiel: sammelZielVon(a),
     titel: titelMit(a.titel, inhalt),
     zeile: meldung ? (inhalt?.absender ?? detail ?? a.titel) : titelMit(a.titel, inhalt),
     anfang: inhalt?.anfang ?? (meldung ? undefined : (detail ?? undefined)),

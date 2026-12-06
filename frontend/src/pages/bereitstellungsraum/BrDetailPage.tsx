@@ -49,6 +49,7 @@ import {
   SeitenStandVeraltet,
 } from '../../components/SeitenZustand';
 import SektionHeader from '../../components/SektionHeader';
+import BrNachforderungen from './BrNachforderungen';
 import {
   Kennzahl,
   Kennzahlenband,
@@ -253,9 +254,14 @@ export default function BrDetailPage() {
   };
   // Sektion „Material“ (LLH-1225, design.md D13): Posten aus der Materialliste (`br_id`), nur mit
   // Freigabe Material. Das BR-Gerät liest sie mit, vom Server auf den eigenen Raum geschnitten,
-  // und bedient nichts (LLH-1252, Entscheidung 22.10.2026).
+  // und bedient nichts (LLH-1252, Entscheidung 22.10.2026). Ohne Freigabe steht die Sektion
+  // gesperrt mit Grund statt der unbekannten Posten (LLH-2415, M16); solange die Freigaben laden,
+  // steht sie nicht.
   const canLoadMaterial = !authLaedt && (geraet == null || darf('br-material'));
-  const materialFrei = canLoadMaterial && istKeyFreigegeben('material', freigabenQuery.data);
+  const materialFreigabe = canLoadMaterial
+    ? freigabeVon('material', freigabenQuery.data)
+    : undefined;
+  const materialFrei = materialFreigabe === true;
   const materialQuery = useQuery({
     queryKey: einsatzKeys.material(einsatzId),
     queryFn: () => listEinsatzMaterial(einsatzId),
@@ -1105,9 +1111,25 @@ export default function BrDetailPage() {
               </div>
             )}
           </div>
+          {/* Was zum Raum unterwegs ist (LLH-2412, „Eine Verknüpfung steht an beiden Enden“): unter
+              der Halte-Fläche wie das Material, damit eine neue Nachforderung keine Belegungszeile
+              unter dem Zeiger verschiebt. Nicht am Gerät: es liest Nachforderungen nicht und sieht
+              die zugesagten in „Eintreffen buchen“. */}
+          {geraet == null && !authLaedt && (
+            <div style={{ marginTop: token.marginLG }}>
+              <BrNachforderungen
+                einsatzId={einsatzId}
+                brId={br.id}
+                freigaben={freigabenQuery.data}
+                darfAnfordern={
+                  darfImEinsatzSchreiben(einsatz) && br.status !== 'aufgeloest' && !br.storniert_at
+                }
+              />
+            </div>
+          )}
           {/* Unter der Halte-Fläche: eingeschobenes Material verschiebt keine Belegungszeile unter
               dem Zeiger (D13). Bedienbar auch im Zustand „geplant“, anders als das Belegen. */}
-          {materialFrei && (
+          {materialFreigabe != null && (
             <div data-testid="br-material" style={{ marginTop: token.marginLG }}>
               {/* Leer sagt der Baustein „Kein Material“; „0 Posten“ daneben wäre doppelt (LLH-1255). */}
               <SektionHeader
@@ -1117,7 +1139,7 @@ export default function BrDetailPage() {
               <MaterialAmOrt
                 einsatzId={einsatzId}
                 ort={{ art: 'bereitstellungsraum', id: br.id }}
-                posten={materialAmBr}
+                posten={materialFrei ? materialAmBr : null}
                 angebot={materialQuery}
                 // Am Gerät nur lesen: Zuordnen und Lösen bleiben der Führungsstelle (LLH-1252).
                 darfSchreiben={geraet == null && darfImEinsatzSchreiben(einsatz)}

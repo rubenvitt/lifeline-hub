@@ -293,9 +293,45 @@ describe('LagebesprechungModal · Vorbelegung und Tri-State', () => {
     const dialog = await zeige();
     await setzeZeitpunkt(dialog, 30);
     await userEvent.click(within(dialog).getByRole('button', { name: '+1 h' }));
-    await absenden(dialog);
+    const u = userEvent.setup();
+    await u.type(feld(dialog, 'Entschluss'), 'Lage unverändert');
+    // Ein Zeitpunkt in der Zukunft fragt einmal nach (LLH-2468).
+    await u.click(within(dialog).getByRole('button', { name: 'Abschließen' }));
+    await u.click(await within(dialog).findByRole('button', { name: 'Trotzdem abschließen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
     // Ab jetzt gerechnet käme wireAb(60) an — nur 30 min nach der Besprechung.
     expect(gesendet[0]).toMatchObject({ abgehalten_at: wireAb(30), naechste_at: wireAb(90) });
+  });
+});
+
+describe('LagebesprechungModal · Zeitpunkt in der Zukunft (LLH-2468)', () => {
+  it('fragt einmal nach, klappt „Weitere Angaben“ auf und schließt beim zweiten Druck ab', async () => {
+    const dialog = await zeige();
+    const u = userEvent.setup();
+    const kopf = within(dialog).getByRole('button', { name: /Weitere Angaben/ });
+    await u.click(kopf);
+    // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+    const eingabe = feld(dialog, 'Zeitpunkt der Besprechung');
+    await u.clear(eingabe);
+    await u.type(eingabe, `${dayjs(JETZT).add(30, 'minute').format(ZEITFORMAT)}{Tab}`);
+    await u.click(kopf);
+    await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'false'));
+    await u.type(feld(dialog, 'Entschluss'), 'Lage unverändert');
+    await u.click(within(dialog).getByRole('button', { name: 'Abschließen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem abschließen' });
+    expect(gesendet).toHaveLength(0);
+    expect(kopf).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByText('liegt 30 min in der Zukunft')).toBeInTheDocument();
+    expect(within(dialog).queryByText('in 30 min')).not.toBeInTheDocument();
+    await u.click(trotzdem);
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({ abgehalten_at: wireAb(30) });
+  });
+
+  it('der vorbelegte Zeitpunkt „jetzt“ schließt beim ersten Druck ab (Gegenaussage)', async () => {
+    const dialog = await zeige();
+    await absenden(dialog);
+    expect(within(dialog).queryByText(/in der Zukunft/)).toBeNull();
   });
 });
 

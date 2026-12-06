@@ -1,6 +1,7 @@
 import { Button, Flex, Modal, theme } from 'antd';
 import { Stapel } from '../components/instrument';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
+import { UngewoehnlichHinweis } from '../components/ungewoehnlich';
 
 /**
  * Die Rückfrage vor der endgültigen Freigabe eines Entwurfs, geteilt von Befehl und Lagebericht.
@@ -29,6 +30,12 @@ interface Props {
    * Escape sind gesperrt (LLH-1885, `frontend/AGENTS.md`, LFH-1077).
    */
   laeuft: boolean;
+  /**
+   * Ungewöhnlich, aber erlaubt (LLH-2468, `components/ungewoehnlich.tsx`): der Grund mit dem Wert,
+   * etwa „Zeitstand liegt 25 min in der Zukunft“. Er steht in Achtung unter der Warnung, und der
+   * Knopf heißt „Trotzdem freigeben“: der Dialog ist schon die Rückfrage.
+   */
+  ungewoehnlich?: string | null;
   onAbbrechen: () => void;
   onFreigeben: () => void;
 }
@@ -60,6 +67,7 @@ export default function FreigabeDialog({
   speicherFehler,
   freigabeFehler,
   laeuft,
+  ungewoehnlich,
   onAbbrechen,
   onFreigeben,
 }: Props) {
@@ -82,13 +90,14 @@ export default function FreigabeDialog({
             Abbrechen
           </Button>
           <Button type="primary" loading={laeuft} onClick={onFreigeben}>
-            Freigeben
+            {ungewoehnlich ? 'Trotzdem freigeben' : 'Freigeben'}
           </Button>
         </Flex>
       }
     >
       <Stapel abstand="sm">
         <span>{warnung}</span>
+        <UngewoehnlichHinweis>{ungewoehnlich}</UngewoehnlichHinweis>
         {grund !== null && <SpeicherFehler fehler={grund.fehler} titel={grund.titel} />}
       </Stapel>
     </Modal>

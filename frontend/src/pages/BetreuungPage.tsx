@@ -1,4 +1,4 @@
-import { App, Breadcrumb, Button } from 'antd';
+import { App, Breadcrumb, Button, theme } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -13,6 +13,7 @@ import { ladeEinsatz } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { einsatzKeys } from '../api/queryKeys';
 import {
+  BETREUUNG_NUR_ERLAUBT,
   betreuungPfad,
   betreuungsstellePfad,
   evakuierungPfad,
@@ -29,11 +30,11 @@ import {
   StelleAnlegenDialog,
   StornierenDialog,
 } from '../betreuung/BetreuungDialoge';
-import { personenZahl, volleStellenSegment } from '../betreuung/betreuungText';
+import { istVoll, personenZahl, volleStellenSegment } from '../betreuung/betreuungText';
 import StellenBlock, { type StelleAktion } from '../betreuung/StellenBlock';
 import UnterbringungKennzahlen from '../betreuung/UnterbringungKennzahlen';
 import { unterbringungKennzahl, unterbringungKurzform } from '../betreuung/unterbringungKennzahl';
-import { KlappBand } from '../components/instrument';
+import { Filterhinweis, KlappBand } from '../components/instrument';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenFehler, SeitenLeer, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -44,6 +45,7 @@ import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { modulName } from '../einsatz/modulRegistry';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { useAdressWahl } from '../routing/useAdressWert';
 
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
 const betreuungRechteText = einsatzRechteGrund;
@@ -119,6 +121,7 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
   const navigate = useNavigate();
   const { benutzer } = useAuth();
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const qc = useQueryClient();
 
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -147,6 +150,14 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
   );
 
   const stellen = useMemo(() => betreuungQuery.data?.stellen ?? [], [betreuungQuery.data]);
+  // `?nur=voll` grenzt die Tabelle auf die vollen und überbelegten Stellen ein (LLH-2464,
+  // ADR-0161): das Ziel der Kennzahlen „Voll/überbelegt“ und „Frei“ 0. Dieselbe Regel wie der
+  // Zähler (`istVoll`); Band und Seitenkopf zählen weiter alle Stellen.
+  const [nur, setNur] = useAdressWahl('nur', BETREUUNG_NUR_ERLAUBT);
+  const gezeigteStellen = useMemo(
+    () => (nur === 'voll' ? stellen.filter(istVoll) : stellen),
+    [nur, stellen],
+  );
   // Ein Live-Refetch kommt bei offenem Dialog an; die Dialoge rechnen gegen diesen Stand.
   const aktuelleStelle = (s: Betreuungsstelle) => stellen.find((x) => x.id === s.id) ?? s;
 
@@ -171,6 +182,8 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
     mutationFn: (body: BetreuungsstelleEingabe) => legeStelleAn(einsatzId, body),
     onSuccess: (s) => {
       invalidiere();
+      // Ohne Meldung ist die neue Stelle nie voll: unter `?nur=voll` stünde sie nicht da.
+      setNur(undefined);
       message.success(`Betreuungsstelle ${s.bezeichnung} angelegt`);
     },
   });
@@ -344,11 +357,22 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
               stellen={stellen}
               namentlich={betreuungQuery.data?.namentlich}
               ladend={ladend}
+              zielVoll={betreuungPfad(einsatzId, { nur: 'voll' })}
             />
           </KlappBand>
+          {nur != null && (
+            <div style={{ marginBottom: token.marginSM }}>
+              <Filterhinweis
+                merkmale={['voll oder überbelegt']}
+                onZuruecksetzen={() => setNur(undefined)}
+                dinge="Stellen"
+              />
+            </div>
+          )}
           <StellenBlock
             einsatzId={einsatzId}
-            stellen={stellen}
+            stellen={gezeigteStellen}
+            leerText={nur != null ? 'Keine vollen oder überbelegten Betreuungsstellen' : undefined}
             namentlich={betreuungQuery.data?.namentlich}
             ladend={ladend}
             darfSchreiben={darfSchreiben}
