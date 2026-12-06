@@ -1,4 +1,4 @@
-import { Form, Select } from 'antd';
+import { Form } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { listeAuftraege } from '../api/auftraege';
@@ -6,6 +6,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { Auftrag, Meldung } from '../api/types';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Feld } from '../components/instrument';
+import { Select } from '../components/Select';
 import { pflicht } from '../components/pflichtRegel';
 
 /** Offen heißt hier: noch nicht vollzogen, abgenommen oder aufgehoben. */
@@ -106,8 +107,6 @@ function VerknuepfenDialog({
     >
       <Feld name="task_id" label="Auftrag" rules={[pflicht('Auftrag')]} abstand="ohne">
         <Select
-          showSearch
-          optionFilterProp="label"
           options={optionen}
           loading={query.isLoading}
           placeholder="Auftrag wählen"
