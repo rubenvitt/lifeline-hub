@@ -8,6 +8,7 @@ pub mod betreiber;
 pub mod bootstrap;
 pub mod geraet_bezeichnung;
 pub mod huelle;
+pub(crate) mod konto;
 pub mod notfall;
 pub mod oidc;
 pub mod password;
@@ -203,6 +204,7 @@ impl Benutzer {
             totp_aktiviert,
             passwort_gesetzt: self.passwort_hash != PASSWORT_HASH_SSO_ONLY,
             passkey_anzahl,
+            ist_demo: false,
         }
     }
 }
@@ -236,6 +238,9 @@ pub struct BenutzerAnzeige {
     /// Zahl der Passkeys des Kontos (LLH-2174): die Verwaltung zeigt sie je Konto, das Profil
     /// kennt damit gleich den Zustand seiner Passkey-Liste.
     pub passkey_anzahl: i64,
+    /// `true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die
+    /// Demo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`.
+    pub ist_demo: bool,
 }
 
 #[cfg(test)]

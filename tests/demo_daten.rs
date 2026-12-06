@@ -585,10 +585,10 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(importiert["bericht"]["vorgang"], "importiert");
     let je_art = importiert["bericht"]["je_art"].as_array().unwrap();
-    assert_eq!(je_art.len(), 6, "{importiert}");
+    assert_eq!(je_art.len(), 7, "{importiert}");
     for zeile in je_art {
-        // Eine Planung bringt nur die Lage „Stadtfest“ mit.
-        let erwartet_leer = zeile["art"] == "planung";
+        // Eine Planung bringt nur die Lage „Stadtfest“ mit, Übungskonten nur das Häkchen.
+        let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
         assert_eq!(
             zeile["angelegt"].as_i64().unwrap() == 0,
             erwartet_leer,
@@ -612,7 +612,8 @@ async fn status_vorher_nachher_und_409_paare() {
     );
     assert_eq!(entfernt["bericht"]["vorgang"], "entfernt");
     for zeile in entfernt["bericht"]["je_art"].as_array().unwrap() {
-        let erwartet_leer = zeile["art"] == "planung";
+        // Starkregen plant nichts vor; Übungskonten gibt es nur mit Häkchen.
+        let erwartet_leer = zeile["art"] == "planung" || zeile["art"] == "konto";
         assert_eq!(
             zeile["entfernt"].as_i64().unwrap() == 0,
             erwartet_leer,
@@ -735,7 +736,9 @@ async fn beide_lagen_nebeneinander_ueber_http() {
     assert_eq!(s, StatusCode::CREATED, "{regen}");
     let (s, fest) = common::anfrage(&app, "POST", "/api/demo-data/stadtfest", &admin, None).await;
     assert_eq!(s, StatusCode::CREATED, "{fest}");
-    assert_eq!(fest, status_lesen_roh(&app, &admin).await);
+    // Die Importantwort ist der Status plus die (hier leeren) Zugänge der Übungskonten.
+    assert_eq!(fest["uebungskonten"], serde_json::json!([]), "{fest}");
+    assert_eq!(fest["lagen"], status_lesen_roh(&app, &admin).await["lagen"]);
     assert_eq!(aktive_koepfe(&pool, org).await, 2);
 
     let e_regen = einsatz_id(lage(&fest, "starkregen"));
@@ -1409,8 +1412,8 @@ async fn import_entfernen_stellt_den_stand_wieder_her() {
     let (status, importiert) = demo(&app, &admin, "POST", "/api/demo-data/starkregen").await;
     assert_eq!(status, StatusCode::CREATED, "{importiert}");
     for zeile in importiert["bericht"]["je_art"].as_array().unwrap() {
-        if zeile["art"] == "planung" {
-            continue; // Die Lage „Starkregen“ plant nichts vor.
+        if zeile["art"] == "planung" || zeile["art"] == "konto" {
+            continue; // Die Lage „Starkregen“ plant nichts vor; Übungskonten nur mit Häkchen.
         }
         assert_eq!(
             zeile["mitbenutzt"], 1,
@@ -1500,4 +1503,351 @@ async fn dauer_import_und_neu_import() {
     eprintln!(
         "Demo-Dauer Datei/WAL (Median aus {MESSLAEUFE}): Import {import:.1} ms, Neu-Import {neu:.1} ms"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Übungskonten per Häkchen (LLH-2316, ADR-0164)
+// ---------------------------------------------------------------------------------------------
+
+/// Schreibanfrage mit JSON-Body; liefert Status, `cache-control` und Body.
+async fn mit_body(
+    app: &axum::Router,
+    cookie: &str,
+    methode: &str,
+    pfad: &str,
+    body: &str,
+) -> (StatusCode, Option<String>, Value) {
+    let req = Request::builder()
+        .method(methode)
+        .uri(pfad)
+        .header(header::COOKIE, cookie.to_string())
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let cache = resp
+        .headers()
+        .get(header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    (
+        status,
+        cache,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+const MIT_KONTEN: &str = r#"{"uebungskonten":true}"#;
+
+async fn passwort_anmeldung_aus(pool: &sqlx::SqlitePool) {
+    sqlx::query(
+        "INSERT INTO auth_provider (id, aktiviert) VALUES ('passwort', 0) \
+         ON CONFLICT(id) DO UPDATE SET aktiviert = 0",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn mitglieder_anzahl(app: &axum::Router, cookie: &str, einsatz: i64) -> usize {
+    let (status, v) = common::anfrage(
+        app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/members"),
+        cookie,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    v.as_array().unwrap_or_else(|| panic!("keine Liste: {v}")).len()
+}
+
+async fn uebungskonten_aktiv(pool: &sqlx::SqlitePool) -> Vec<(String, i64)> {
+    sqlx::query_as(
+        "SELECT benutzername, aktiv FROM benutzer WHERE benutzername LIKE 'uebung-%' ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// Die Einmalpasswörter stehen nur in der Antwort (no-store): nicht im Status, nicht im
+/// gespeicherten Bericht, nicht in der Admin-Spur. Beide Konten sind Mitglied, und die erste
+/// Anmeldung verlangt ein neues Passwort.
+#[tokio::test]
+async fn import_mit_uebungskonten_nennt_passwoerter_nur_in_der_antwort() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    let org = org_von(&pool, "admin").await;
+
+    let (status, cache, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(cache.as_deref(), Some("no-store"));
+    let zugaenge = v["uebungskonten"].as_array().expect("uebungskonten");
+    assert_eq!(zugaenge.len(), 2, "{v}");
+    let namen: Vec<&str> = zugaenge
+        .iter()
+        .map(|z| z["benutzername"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        namen,
+        vec![
+            format!("uebung-fuehrung-starkregen-{org}"),
+            format!("uebung-mitarbeit-starkregen-{org}")
+        ]
+    );
+    assert_eq!(zugaenge[0]["rolle"], "fuehrung");
+    assert_eq!(zugaenge[0]["anzeigename"], "Übung Führung (Starkregen)");
+    let passwoerter: Vec<String> = zugaenge
+        .iter()
+        .map(|z| z["einmalpasswort"].as_str().unwrap().to_string())
+        .collect();
+    assert!(passwoerter.iter().all(|p| p.len() >= 12), "{passwoerter:?}");
+    assert_ne!(passwoerter[0], passwoerter[1]);
+    // Der Rest der Antwort ist der Status wie bisher.
+    assert_eq!(lage(&v, "starkregen")["importiert"], true);
+
+    let status_json = status_lesen_roh(&app, &admin).await.to_string();
+    let berichte: Vec<String> = sqlx::query_scalar("SELECT bericht FROM demo_import")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let spur: Vec<String> =
+        sqlx::query_scalar("SELECT COALESCE(detail, '') || ziel FROM admin_audit")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    for p in &passwoerter {
+        assert!(!status_json.contains(p.as_str()), "Passwort im Status");
+        assert!(berichte.iter().all(|b| !b.contains(p.as_str())), "im Bericht");
+        assert!(spur.iter().all(|s| !s.contains(p.as_str())), "in der Spur");
+    }
+    let konto = lage(&v, "starkregen")["bericht"]["je_art"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|z| z["art"] == "konto")
+        .cloned()
+        .expect("Zeile konto");
+    assert_eq!(konto["angelegt"], 2, "{konto}");
+
+    let einsatz = einsatz_id(lage(&v, "starkregen"));
+    assert_eq!(mitglieder_anzahl(&app, &admin, einsatz).await, 3);
+
+    let (status, anmeldung) = common::anfrage(
+        &app,
+        "POST",
+        "/api/auth/login",
+        "",
+        Some(
+            &serde_json::json!({"benutzername": namen[0], "passwort": passwoerter[0]})
+                .to_string(),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{anmeldung}");
+    assert_eq!(
+        anmeldung,
+        serde_json::json!({"passwort_wechsel_erforderlich": true})
+    );
+}
+
+/// Ohne Body bleibt alles wie bisher: keine Konten, nur der Admin ist Mitglied.
+#[tokio::test]
+async fn import_ohne_body_bleibt_wie_bisher() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+
+    let (status, v) =
+        common::anfrage(&app, "POST", "/api/demo-data/starkregen", &admin, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    assert_eq!(v["uebungskonten"], serde_json::json!([]), "{v}");
+    let einsatz = einsatz_id(lage(&v, "starkregen"));
+    assert_eq!(mitglieder_anzahl(&app, &admin, einsatz).await, 1);
+    assert!(uebungskonten_aktiv(&pool).await.is_empty());
+}
+
+/// Ohne Anmeldung mit Passwort gibt es keine Übungskonten: 403, und die Lage bleibt
+/// unimportiert.
+#[tokio::test]
+async fn uebungskonten_ohne_passwort_anmeldung_abgelehnt() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    passwort_anmeldung_aus(&pool).await;
+
+    let (status, _, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(aktive_koepfe(&pool, org_von(&pool, "admin").await).await, 0);
+    assert!(uebungskonten_aktiv(&pool).await.is_empty());
+}
+
+/// Scheitert der Import nach dem Hashen (hier beim Markieren eines Kontos), bleibt nichts
+/// zurück: kein Konto, keine Spur, kein Kopf.
+#[tokio::test]
+async fn import_scheitert_nach_dem_hashen_ohne_spuren() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    sqlx::query(
+        "CREATE TRIGGER test_konto_nicht_markieren BEFORE INSERT ON demo_herkunft \
+         WHEN NEW.tabelle = 'konto' \
+         BEGIN SELECT RAISE(ABORT, 'Testfehler: Konto markieren'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let vorher = db_bild(&pool).await;
+
+    let (status, _, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{v}");
+    assert_eq!(db_bild(&pool).await, vorher, "keine Spuren");
+    assert_eq!(aktive_koepfe(&pool, org_von(&pool, "admin").await).await, 0);
+}
+
+/// Entfernen braucht keine Anmeldung mit Passwort: die Konten werden deaktiviert, auch wenn
+/// der Provider inzwischen aus ist.
+#[tokio::test]
+async fn entfernen_geht_auch_ohne_passwort_anmeldung() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    let (status, _, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    passwort_anmeldung_aus(&pool).await;
+
+    let (status, v) = demo(&app, &admin, "DELETE", "/api/demo-data/starkregen").await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert!(uebungskonten_aktiv(&pool)
+        .await
+        .iter()
+        .all(|(_, aktiv)| *aktiv == 0));
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM admin_audit WHERE aktion = 'benutzer_deaktiviert'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        2
+    );
+}
+
+/// Import mit Konten und Entfernen: der Stand ist der alte bis auf die zwei deaktivierten
+/// Konten, ihre Marken und die Admin-Spur (D12).
+#[tokio::test]
+async fn import_mit_konten_entfernen_laesst_nur_deaktivierte_konten() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    nachbar_mit_stammdaten(&app, &admin).await;
+    let vorher = db_bild(&pool).await;
+
+    let (status, _, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let (status, v) = demo(&app, &admin, "DELETE", "/api/demo-data/starkregen").await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    let konto = v["bericht"]["je_art"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|z| z["art"] == "konto")
+        .cloned()
+        .expect("Zeile konto");
+    assert_eq!(konto["entfernt"], 2, "{konto}");
+
+    let nachher = db_bild(&pool).await;
+    let abweichend: Vec<&str> = vorher
+        .iter()
+        .zip(&nachher)
+        .filter(|((_, v), (_, n))| v != n)
+        .map(|((t, _), _)| t.as_str())
+        .collect();
+    assert_eq!(abweichend, vec!["admin_audit", "benutzer", "demo_herkunft"]);
+    for (tabelle, zeilen) in &nachher {
+        let alt = &vorher.iter().find(|(t, _)| t == tabelle).unwrap().1;
+        let neu: Vec<&String> = zeilen.iter().filter(|z| !alt.contains(z)).collect();
+        let weg: Vec<&String> = alt.iter().filter(|z| !zeilen.contains(z)).collect();
+        match tabelle.as_str() {
+            "benutzer" | "demo_herkunft" => {
+                assert_eq!(neu.len(), 2, "{tabelle}: {neu:?}");
+                assert!(weg.is_empty(), "{tabelle}: {weg:?}");
+            }
+            "admin_audit" => assert!(weg.is_empty()),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        uebungskonten_aktiv(&pool).await.iter().map(|(_, a)| *a).collect::<Vec<_>>(),
+        vec![0, 0]
+    );
+}
+
+/// Die Benutzerliste markiert Übungskonten als Demo; echte Konten nicht (LLH-2316).
+#[tokio::test]
+async fn liste_zeigt_uebungskonten_als_demo() {
+    let (app, _pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    let (status, _, v) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+
+    let (status, liste) = common::anfrage(&app, "GET", "/api/users", &admin, None).await;
+    assert_eq!(status, StatusCode::OK, "{liste}");
+    let marken: Vec<(String, bool)> = liste
+        .as_array()
+        .unwrap_or_else(|| panic!("keine Liste: {liste}"))
+        .iter()
+        .map(|b| {
+            (
+                b["benutzername"].as_str().unwrap().to_string(),
+                b["ist_demo"]
+                    .as_bool()
+                    .unwrap_or_else(|| panic!("ist_demo fehlt: {b}")),
+            )
+        })
+        .collect();
+    for (name, demo) in &marken {
+        assert_eq!(*demo, name.starts_with("uebung-"), "{name}");
+    }
+    assert_eq!(marken.iter().filter(|(_, d)| *d).count(), 2, "{marken:?}");
 }

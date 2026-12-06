@@ -85,14 +85,16 @@ fn erwarte_bericht(ergebnis: &StammdatenErgebnis, erwartet: [(i64, i64); 5]) {
         DemoStammdatenArt::EinheitVorlage,
         DemoStammdatenArt::Schichtmodell,
         DemoStammdatenArt::Planung,
+        DemoStammdatenArt::Konto,
     ];
     assert_eq!(
         ergebnis.je_art.iter().map(|z| z.art).collect::<Vec<_>>(),
         arten.to_vec(),
         "alle Arten, in Enum-Reihenfolge"
     );
-    // Die Planung legt erst der Szenario-Import an, nicht der Stammdaten-Schritt.
-    let erwartet = erwartet.into_iter().chain([(0, 0)]);
+    // Die Planung legt erst der Szenario-Import an, nicht der Stammdaten-Schritt; die
+    // Übungskonten der Import nach dem Einsatz (LLH-2316).
+    let erwartet = erwartet.into_iter().chain([(0, 0), (0, 0)]);
     for (art, (angelegt, mitbenutzt)) in arten.into_iter().zip(erwartet) {
         assert_eq!(
             zeile(ergebnis, art),
@@ -1010,6 +1012,7 @@ async fn rundlauf_angelegtes_verschwindet_mitbenutztes_bleibt() {
             ),
             (DemoStammdatenArt::Schichtmodell, 1, 0),
             (DemoStammdatenArt::Planung, 0, 0),
+            (DemoStammdatenArt::Konto, 0, 0),
         ]
     );
     assert_eq!(

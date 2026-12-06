@@ -32,6 +32,7 @@ use sqlx::SqliteConnection;
 
 use super::katalog::{self, KatalogIds};
 use super::stammdaten::{stammdaten_importieren_tx, StammdatenErgebnis};
+use super::uebungskonten::{UebungskontoErgebnis, UebungskontoVorlage};
 use super::szenario::{DokumentVorlage, Katalogeintrag, Punkt, Schritt, Vorgang};
 use super::{DemoBericht, DemoLage, DemoVorgang};
 use crate::error::AppError;
@@ -48,6 +49,8 @@ pub struct ImportErgebnis {
     pub einsatz_id: i64,
     /// Bericht des Vorgangs `importiert`, wortgleich mit `demo_import.bericht`.
     pub bericht: DemoBericht,
+    /// Die Übungskonten des Imports; leer ohne Häkchen.
+    pub konten: Vec<UebungskontoErgebnis>,
 }
 
 fn schrittzeit(jetzt: NaiveDateTime, vor_min: i64) -> String {
@@ -73,6 +76,20 @@ pub async fn importieren_tx(
     admin_id: i64,
     lage: DemoLage,
     jetzt: NaiveDateTime,
+) -> Result<ImportErgebnis, AppError> {
+    importieren_mit_konten_tx(conn, org_id, admin_id, lage, jetzt, &[]).await
+}
+
+/// Wie [`importieren_tx`], dazu die Übungskonten aus `konten` (LLH-2316, ADR-0164): je Vorlage
+/// ein demo-markiertes Konto als Mitglied des Demo-Einsatzes, neu oder wieder genommen
+/// ([`super::uebungskonten`]). Leer = ohne Häkchen, wie [`importieren_tx`].
+pub async fn importieren_mit_konten_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    admin_id: i64,
+    lage: DemoLage,
+    jetzt: NaiveDateTime,
+    konten: &[UebungskontoVorlage],
 ) -> Result<ImportErgebnis, AppError> {
     let sz = lage.szenario();
     let admin_org: Option<i64> = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE id = ?")
@@ -241,6 +258,19 @@ pub async fn importieren_tx(
     )
     .await?;
 
+    // 6c. Übungskonten (LLH-2316): nur mit Häkchen, nach dem Drehbuch, damit ihre Aufnahme nicht
+    //     zwischen den Schritten im ETB steht.
+    let konten = super::uebungskonten::anlegen_tx(conn, org_id, import_id, einsatz_id, lage, konten)
+        .await?;
+    if let Some(z) = stamm
+        .je_art
+        .iter_mut()
+        .find(|z| z.art == super::DemoStammdatenArt::Konto)
+    {
+        z.angelegt = konten.iter().filter(|k| !k.wieder_genutzt).count() as i64;
+        z.mitbenutzt = konten.iter().filter(|k| k.wieder_genutzt).count() as i64;
+    }
+
     // 7. Bericht in den Kopf.
     let bericht = DemoBericht {
         vorgang: DemoVorgang::Importiert,
@@ -266,6 +296,7 @@ pub async fn importieren_tx(
         import_id,
         einsatz_id,
         bericht,
+        konten,
     })
 }
 

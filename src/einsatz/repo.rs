@@ -2328,12 +2328,7 @@ pub async fn setze_mitgliedschaft(
     // Zwei Anweisungen statt eines UPSERT, damit feststeht, ob die Person neu ist: das
     // INSERT ändert nur ohne bestehende Zeile etwas, sonst greift das UPDATE. Unter zwei
     // gleichzeitigen Aufnahmen derselben Person gewinnt genau ein INSERT.
-    let guard = format!(
-        "EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
-                 WHERE b.id = ?2 AND b.org_id = e.org_id AND {} AND {})",
-        crate::geraet::repo::OHNE_GERAETEKONTEN,
-        crate::instanz::spiegel::OHNE_STELLVERTRETER
-    );
+    let guard = mitglied_guard();
     // Lesen und Schreiben in einer Schreibtransaktion (LLH-2064, Entwurf D2; ADR-0002 über
     // `write_retry!`): Weicht beim Rollenwechsel die Funktion, liest der UPDATE-Zweig sie, wandelt
     // sie per `Funktionsangabe::as_freitext` und schreibt im selben Zug. `BEGIN IMMEDIATE` hält
@@ -2351,21 +2346,7 @@ pub async fn setze_mitgliedschaft(
                 "Die letzte Einsatzleitung kann nicht herabgestuft werden".into(),
             ));
         }
-        let eingefuegt = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO einsatz_mitgliedschaft \
-                (einsatz_id, benutzer_id, einsatz_rolle, fuehrungsstelle, fuehrungsfunktion) \
-             SELECT ?1, ?2, ?3, ?4, ?5 WHERE {guard} \
-             ON CONFLICT(einsatz_id, benutzer_id) DO NOTHING"
-        )))
-        .bind(einsatz_id)
-        .bind(benutzer_id)
-        .bind(rolle.as_str())
-        .bind(fuehrungsstelle.and_then(|a| a.text.as_deref()))
-        .bind(fuehrungsstelle.and_then(|a| a.funktion).map(|f| f.as_str()))
-        .execute(&mut *conn)
-        .await?
-        .rows_affected();
-        if eingefuegt > 0 {
+        if mitglied_aufnehmen_tx(&mut *conn, einsatz_id, benutzer_id, rolle, fuehrungsstelle).await? {
             return Ok(true);
         }
 
@@ -2402,6 +2383,46 @@ pub async fn setze_mitgliedschaft(
         }
         Ok(false)
     })
+}
+
+/// Org-Guard jeder Aufnahme (F05/LFH-232), Bindungen `?1` = Einsatz, `?2` = Benutzer: nur ein
+/// Konto derselben Org, kein Gerätekonto (LFH-892), kein Stellvertreter.
+fn mitglied_guard() -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
+                 WHERE b.id = ?2 AND b.org_id = e.org_id AND {} AND {})",
+        crate::geraet::repo::OHNE_GERAETEKONTEN,
+        crate::instanz::spiegel::OHNE_STELLVERTRETER
+    )
+}
+
+/// Nimmt `benutzer_id` mit Rolle und optionaler Führungsfunktion in den Einsatz auf, auf einer
+/// offenen Verbindung (geteilt mit dem Demo-Import, LLH-2316). Liefert `true`, wenn die Zeile
+/// neu ist; eine bestehende Mitgliedschaft bleibt unberührt (`false`). Wächter wie letzte
+/// Einsatzleitung und aktiver Einsatz bleiben beim Aufrufer.
+pub async fn mitglied_aufnehmen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    rolle: EinsatzRolle,
+    fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
+) -> Result<bool, AppError> {
+    let guard = mitglied_guard();
+    let eingefuegt = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO einsatz_mitgliedschaft \
+            (einsatz_id, benutzer_id, einsatz_rolle, fuehrungsstelle, fuehrungsfunktion) \
+         SELECT ?1, ?2, ?3, ?4, ?5 WHERE {guard} \
+         ON CONFLICT(einsatz_id, benutzer_id) DO NOTHING"
+    )))
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .bind(rolle.as_str())
+    .bind(fuehrungsstelle.and_then(|a| a.text.as_deref()))
+    .bind(fuehrungsstelle.and_then(|a| a.funktion).map(|f| f.as_str()))
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    Ok(eingefuegt > 0)
 }
 
 /// Die bestehende Funktion einer Mitgliedschaft als Bezeichnung (LLH-2064, Entwurf D1/D2), oder

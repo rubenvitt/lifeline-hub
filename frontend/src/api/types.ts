@@ -234,6 +234,14 @@ export type DemoLageStatus = S['DemoLageStatus'];
 export type DemoBerichtZeile = S['DemoBerichtZeile'];
 export type DemoStammdatenArt = S['DemoStammdatenArt'];
 export type DemoVorgang = S['DemoVorgang'];
+/** Antwort von Import und Neu-Import: der Status plus die Zugänge der Übungskonten (LLH-2316). */
+export type DemoImportAntwort = S['DemoImportAntwort'];
+/** Body von Import und Neu-Import (kein Backend-Schema, wie andere Eingabe-Bodies). */
+export interface DemoImportOptionen {
+  uebungskonten: boolean;
+}
+export type UebungskontoZugang = S['UebungskontoZugang'];
+export type UebungskontoRolle = S['UebungskontoRolle'];
 
 // ============================== Admin — Org-weite Einstellungen ==============================
 export type OrgEinstellungen = S['OrgEinstellungenAnzeige'];
