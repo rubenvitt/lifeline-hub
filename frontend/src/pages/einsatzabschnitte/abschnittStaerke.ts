@@ -88,3 +88,40 @@ export function abschnittStaerken(
     inklUnter: staerkeIn(einheiten, nachfahrenInkl(abschnitte, abschnittId)),
   };
 }
+
+/** Eine Gruppe der Auswahl „Einheit hinzufügen“: frei (`abschnittId: null`) oder ein Abschnitt. */
+export interface HinzufuegenGruppe {
+  abschnittId: number | null;
+  titel: string;
+  einheiten: Einheit[];
+}
+
+/**
+ * Was die Auswahl „Einheit hinzufügen“ am Abschnitt anbietet (LLH-2410): jede aktive Einheit, die
+ * nicht schon (eigen oder geerbt) in ihm steht. Freie zuerst, dann je anderem Abschnitt in dessen
+ * Folge, darin nach Namen; eine geerbte steht bei dem Abschnitt, den sie erbt. Wer eine aus einem
+ * anderen Abschnitt wählt, hängt sie um.
+ */
+export function einheitenZumHinzufuegen(
+  einheiten: readonly Einheit[],
+  abschnitte: readonly Einsatzabschnitt[],
+  abschnittId: number,
+): HinzufuegenGruppe[] {
+  const wirksam = wirksamerAbschnitt(einheiten);
+  const je = new Map<number | null, Einheit[]>();
+  for (const e of aktive(einheiten)) {
+    const a = wirksam.get(e.id) ?? null;
+    if (a === abschnittId) continue;
+    je.set(a, [...(je.get(a) ?? []), e]);
+  }
+  const nachName = (liste: Einheit[]) =>
+    [...liste].sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  const gruppen: HinzufuegenGruppe[] = [];
+  const frei = je.get(null);
+  if (frei) gruppen.push({ abschnittId: null, titel: 'Ohne Abschnitt', einheiten: nachName(frei) });
+  for (const a of abschnitte) {
+    const drin = je.get(a.id);
+    if (drin) gruppen.push({ abschnittId: a.id, titel: a.name, einheiten: nachName(drin) });
+  }
+  return gruppen;
+}
