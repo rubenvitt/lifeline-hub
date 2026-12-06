@@ -142,3 +142,42 @@ describe('startEntscheidung an die Instanz gebunden (LLH-2205)', () => {
     });
   });
 });
+
+describe('startEntscheidung für ein gekoppeltes Gerät (LLH-2493, ADR-0165)', () => {
+  const ENDE = '2026-12-07T10:00:00Z';
+  const ENDE_MS = Date.parse(ENDE);
+  const G = {
+    id: 9,
+    benutzername: 'geraet-3',
+    geraet: {
+      kopplung_id: 3,
+      einsatz_id: 5,
+      ansicht: 'uhs-tablet',
+      bezeichnung: 'Tablet 1',
+      laeuft_ab_at: ENDE,
+      stelle_id: 2,
+      uhs_id: 2,
+    },
+  } as unknown as BenutzerAnzeige;
+  const geraetSatz = () => satz({ benutzer: G });
+
+  it('stellt ohne Netz wieder her, solange die Kopplung läuft', () => {
+    expect(
+      startEntscheidung({ art: 'netzfehler' }, geraetSatz(), JETZT, BUSTER, ENDE_MS - 1),
+    ).toEqual({ benutzer: G, wiederherstellen: true, loeschen: false });
+  });
+
+  it('löscht ohne Netz, sobald die Kopplung abgelaufen ist', () => {
+    expect(startEntscheidung({ art: 'netzfehler' }, geraetSatz(), JETZT, BUSTER, ENDE_MS)).toEqual({
+      benutzer: null,
+      wiederherstellen: false,
+      loeschen: true,
+    });
+  });
+
+  it('verwirft auch mit Server den Stand einer abgelaufenen Kopplung', () => {
+    expect(
+      startEntscheidung({ art: 'ok', benutzer: G }, geraetSatz(), JETZT, BUSTER, ENDE_MS + 1),
+    ).toEqual({ benutzer: G, wiederherstellen: false, loeschen: true });
+  });
+});

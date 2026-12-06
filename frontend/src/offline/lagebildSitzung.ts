@@ -1,9 +1,14 @@
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
+import { haeltGeraetStand } from '../api/queryKeys';
 import { gleicheIdentitaet, type SitzungsBenutzer } from '../auth/identitaet';
 import { warGeraet } from '../geraet/geraetMarke';
 import { fetchErfolgeVerfolgen } from './lagebildBestaetigung';
-import { lagebildDehydrierOptionen, lagebildStandZulaessig } from './lagebildFilter';
+import {
+  lagebildDehydrierOptionen,
+  lagebildGeraetBinden,
+  lagebildStandZulaessig,
+} from './lagebildFilter';
 import { lagebildKuerzen } from './lagebildKuerzung';
 import { fremdebenenImBudget } from './fremdebenenBudget';
 import { erzeugeLagebildPersister, type LagebildPersister } from './lagebildPersister';
@@ -15,6 +20,7 @@ import {
   type LagebildBenutzer,
 } from './lagebildSpeicher';
 import { startEntscheidung, type MeErgebnis } from './lagebildStart';
+import { serverJetztMs } from './serveruhr';
 import { schwaerzungsWaechterVorbelegen } from './schwaerzungsWaechter';
 
 /**
@@ -204,8 +210,21 @@ async function beenden(qc: QueryClient): Promise<void> {
   await sitzung.persister.abbrechen();
 }
 
+/**
+ * Bindet den Client an die Kopplung des Benutzers, bevor ein Stand gelesen, wiederhergestellt
+ * oder gespeichert wird (LLH-2493, ADR-0165): ein Gerät hält nur die Positivliste seiner Ansicht,
+ * eine Person ihr Lagebild. Liefert, ob für diesen Benutzer überhaupt ein Stand gehalten wird —
+ * nicht an einem Gerät ohne Liste (Lagemonitor, Helfer).
+ */
+function binden(qc: QueryClient, benutzer: LagebildBenutzer | null | undefined): boolean {
+  const geraet = benutzer?.geraet;
+  lagebildGeraetBinden(qc, geraet ?? null);
+  return !geraet || haeltGeraetStand(geraet.ansicht);
+}
+
 async function loeschen(qc: QueryClient): Promise<void> {
   await beenden(qc);
+  lagebildGeraetBinden(qc, null);
   qc.clear();
   await lagebildLoeschenPlatte();
 }
@@ -229,16 +248,20 @@ export function lagebildStarten(
     const jetzt = optionen.jetzt ?? Date.now();
     const buster = __APP_VERSION__;
     const satz = await lagebildLesen();
-    // Ein gekoppeltes Gerät hält kein Lagebild vor (LFH-892, design.md D8): ein verlorenes,
-    // ausgeschaltetes Tablet ließe sich nicht mehr leeren. Auch ohne Server gibt es dort keine
-    // Offline-Identität; ein Stand auf der Platte stammt von einer Person, die den Browser
-    // vorher nutzte, und geht.
-    if (me.art === 'ok' ? me.benutzer.geraet != null : warGeraet()) {
+    // Ein gekoppeltes Gerät hält einen engen Stand seiner Ansicht (LLH-2493, ADR-0165, löst
+    // LFH-892 D8 ab), bis höchstens zum Ende seiner Kopplung. Ohne Server gilt der Kopf auf der
+    // Platte als Gerät nur, wenn er selbst eine Kopplung trägt: ein Stand einer Person an einem
+    // Browser, der zuletzt gekoppelt war, geht. Eine Ansicht ohne Liste (Lagemonitor) hält nichts.
+    const offlineGeraet = me.art !== 'ok' && warGeraet();
+    const traeger = me.art === 'ok' ? me.benutzer : satz?.benutzer;
+    const fremderStand = offlineGeraet && satz?.benutzer.geraet == null;
+    if (fremderStand || !binden(qc, traeger)) {
       await beenden(qc);
+      lagebildGeraetBinden(qc, null);
       if (satz) await lagebildLoeschenPlatte();
       return me.art === 'ok' ? me.benutzer : null;
     }
-    const entscheidung = startEntscheidung(me, satz, jetzt, buster);
+    const entscheidung = startEntscheidung(me, satz, jetzt, buster, serverJetztMs());
     // Beim Start nur die PLATTE: im Speicher steht noch nichts vom verworfenen Stand — er
     // wurde nicht wiederhergestellt, und `RequireAuth` hält die Seiten bis zum Ende des
     // Starts zurück. Ein `clear()` hier träfe allein Abfragen, die schon laufen (Palette,
@@ -248,7 +271,10 @@ export function lagebildStarten(
       await lagebildLoeschenPlatte();
     }
     const benutzer = entscheidung.benutzer;
-    if (!benutzer) return null;
+    if (!benutzer) {
+      lagebildGeraetBinden(qc, null);
+      return null;
+    }
 
     // Läuft schon eine Sitzung derselben Person (zweiter Effekt-Lauf im StrictMode), bleibt
     // sie stehen: nochmals wiederherzustellen, bräuchte nichts.
@@ -298,8 +324,8 @@ export function lagebildAnmelden(
   optionen: SitzungsOptionen = {},
 ): Promise<void> {
   return reihe(qc, async () => {
-    // Gerät (LFH-892, design.md D8): nichts vorhalten, Stand einer Person räumen.
-    if (benutzer.geraet) {
+    // Gerät ohne Liste (Lagemonitor, LLH-2493): nichts vorhalten, Stand einer Person räumen.
+    if (benutzer.geraet && !haeltGeraetStand(benutzer.geraet.ansicht)) {
       await loeschen(qc);
       return;
     }
@@ -322,7 +348,6 @@ export function lagebildKennungNachtragen(
   return reihe(qc, async () => {
     const laufend = SITZUNGEN.get(qc);
     if (
-      benutzer.geraet ||
       !benutzer.speicher_kennung ||
       laufend === undefined ||
       laufend.benutzerId !== benutzer.id ||
@@ -353,6 +378,7 @@ async function neuAufsetzen(
       )) ||
     (satz !== undefined && !gleicheIdentitaet(satz.benutzer, benutzer));
   if (fremd) await loeschen(qc);
+  binden(qc, benutzer);
   const bestand = fremd ? undefined : satz;
   let vorrat: VorratEintrag[] = [];
   try {
