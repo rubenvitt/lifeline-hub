@@ -15,6 +15,9 @@ import {
   einsatzModulPfad,
   uhsDetailPfad,
   unfallhilfsstellenListePfad,
+  parseUhsAufnahmeRueckweg,
+  uhsAufnahmeZurueckPfad,
+  parseUhsAufnahmeAuftrag,
   bereitstellungsraumDetailPfad,
   bereitstellungsraeumePfad,
   bereitstellungsraeumeListePfad,
@@ -47,6 +50,7 @@ import {
   parseSchichtplanDruckAuswahl,
   schichtplanDruckPfad,
   betreuungPfad,
+  BETREUUNG_NUR_ERLAUBT,
   betreuungsstellePfad,
   unterkunftPlanenPfad,
   evakuierungPfad,
@@ -88,6 +92,8 @@ import {
   parseNachforderungPerson,
   parseNachforderungStelle,
   parseNachforderungVorbelegung,
+  parseNachforderungZielBr,
+  NACHFORDERUNG_ZIEL_BR_PARAM,
   auftraegePfad,
   parseAuftraegeReiter,
   parseUhsBereich,
@@ -235,6 +241,50 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(unfallhilfsstellenListePfad(E, { neu: true })).toBe(
       '/einsaetze/5/unfallhilfsstellen/liste?neu=1',
     );
+  });
+  /**
+   * „UHS anlegen“ aus der Aufnahme (LLH-2414): die Erfassung kennt Bezeichnung und Rückweg, nach
+   * dem Anlegen geht es mit der neuen UHS zur Person oder in die Liste zurück.
+   */
+  it('unfallhilfsstellenListePfad mit Bezeichnung und Rückweg', () => {
+    const pfad = unfallhilfsstellenListePfad(E, {
+      neu: true,
+      bezeichnung: 'BHP 2 & Nord',
+      aufnahme: { personId: 10, von: 'liste' },
+    });
+    expect(pfad).toBe(
+      '/einsaetze/5/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202%20%26%20Nord&aufnahme=10&aufnahme_von=liste',
+    );
+    const params = new URL(pfad, 'http://x').searchParams;
+    expect(params.get('bezeichnung')).toBe('BHP 2 & Nord');
+    expect(parseUhsAufnahmeRueckweg(params)).toEqual({ personId: 10, von: 'liste' });
+  });
+  it('parseUhsAufnahmeRueckweg verwirft Unbrauchbares ganz', () => {
+    const p = (q: string) => parseUhsAufnahmeRueckweg(new URLSearchParams(q));
+    expect(p('aufnahme=10&aufnahme_von=person')).toEqual({ personId: 10, von: 'person' });
+    expect(p('aufnahme=10')).toBeNull();
+    expect(p('aufnahme=x&aufnahme_von=person')).toBeNull();
+    expect(p('aufnahme=10&aufnahme_von=fremd')).toBeNull();
+  });
+  it('uhsAufnahmeZurueckPfad führt zur Person oder in die Liste, mit der neuen UHS', () => {
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'person' }, 7)).toBe(
+      '/einsaetze/5/personen/10?aufnahme_uhs=7',
+    );
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'liste' }, 7)).toBe(
+      '/einsaetze/5/personen?aufnahme_uhs=7&aufnahme_person=10',
+    );
+    // Abgebrochen: zurück ohne Auftrag.
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'person' })).toBe(
+      '/einsaetze/5/personen/10',
+    );
+    expect(uhsAufnahmeZurueckPfad(E, { personId: 10, von: 'liste' })).toBe('/einsaetze/5/personen');
+  });
+  it('parseUhsAufnahmeAuftrag liest die neue UHS und, in der Liste, die Person', () => {
+    const p = (q: string) => parseUhsAufnahmeAuftrag(new URLSearchParams(q));
+    expect(p('aufnahme_uhs=7')).toEqual({ uhsId: 7, personId: null });
+    expect(p('aufnahme_uhs=7&aufnahme_person=10')).toEqual({ uhsId: 7, personId: 10 });
+    expect(p('aufnahme_uhs=0')).toBeNull();
+    expect(p('')).toBeNull();
   });
   it('bereitstellungsraeumePfad', () => {
     expect(bereitstellungsraeumePfad(E)).toBe('/einsaetze/5/bereitstellungsraeume');
@@ -758,6 +808,13 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(betreuungPfad(E, {})).toBe('/einsaetze/5/betreuung');
   });
 
+  it('betreuungPfad grenzt mit `?nur=voll` auf die vollen Stellen ein (LLH-2464, ADR-0161)', () => {
+    const voll = betreuungPfad(E, { nur: 'voll' });
+    expect(voll.split('?')[0]).toBe('/einsaetze/5/betreuung');
+    expect(new URLSearchParams(voll.split('?')[1]).get('nur')).toBe('voll');
+    expect(Object.keys(BETREUUNG_NUR_ERLAUBT)).toEqual(['voll']);
+  });
+
   it('unterkunftPlanenPfad: Unterroute der Stelle (LLH-1520)', () => {
     expect(unterkunftPlanenPfad(7, 3)).toBe(`${betreuungsstellePfad(7, 3)}/unterkunft`);
   });
@@ -911,6 +968,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(parseEinheitFeld(new URLSearchParams('feld=telefon'))).toBe('telefon');
     expect(parseEinheitFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
     expect(parseEinheitFeld(new URLSearchParams('feld=funkrufname'))).toBe('funkrufname');
+    expect(parseEinheitFeld(new URLSearchParams('feld=fuehrer'))).toBe('fuehrer');
     expect(parseAbschnittFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
     expect(parseEinheitFeld(new URLSearchParams('feld=leiter'))).toBeUndefined();
     expect(parseEinheitFeld(new URLSearchParams('feld=toString'))).toBeUndefined();
@@ -1442,6 +1500,19 @@ describe('deeplinks — Nachforderung mit Vorbelegung (LFH-634)', () => {
     }
   });
 
+  it('Zielraum setzt neu=1 und ziel_br, ohne Vorbelegung (LLH-2412)', () => {
+    const pfad = nachforderungenPfad(E, { zielBr: 9 });
+    expect(pfad).toBe('/einsaetze/5/nachforderungen?neu=1&ziel_br=9');
+    const p = params(pfad);
+    expect(parseNachforderungZielBr(p)).toBe(9);
+    expect(parseNachforderungBezug(p)).toBeNull();
+    expect(parseNachforderungVorbelegung(p)).toBeNull();
+    expect(NACHFORDERUNG_ZIEL_BR_PARAM).toBe('ziel_br');
+    for (const wert of ['0', '-1', 'abc', '']) {
+      expect(parseNachforderungZielBr(new URLSearchParams({ ziel_br: wert }))).toBeNull();
+    }
+  });
+
   it('?nachforderung= steuert eine Nachforderung an und übersteht den Round-Trip (LLH-1226 D10)', () => {
     const pfad = nachforderungenPfad(E, { nachforderung: 4 });
     expect(pfad).toBe('/einsaetze/5/nachforderungen?nachforderung=4');
@@ -1616,6 +1687,19 @@ describe('?nur= grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2
     expect(meldungenPfad(5, { nur: 'dringend' })).toBe('/einsaetze/5/meldungen?nur=dringend');
     expect(meldungenPfad(5, { nur: 'bestaetigung' })).toBe(
       '/einsaetze/5/meldungen?nur=bestaetigung',
+    );
+  });
+
+  it('meldungenPfad: Kennzahl „Unbearbeitet“ und Richtung der Zählung (LLH-2463)', () => {
+    expect(meldungenPfad(5, { nur: 'unbearbeitet' })).toBe(
+      '/einsaetze/5/meldungen?nur=unbearbeitet',
+    );
+    expect(meldungenPfad(5, { nur: 'bestaetigung', richtung: 'intern' })).toBe(
+      '/einsaetze/5/meldungen?nur=bestaetigung&richtung=intern',
+    );
+    // `alle` ist die Vorgabe der Seite und steht nicht in der Adresse.
+    expect(meldungenPfad(5, { nur: 'unbearbeitet', richtung: 'alle' })).toBe(
+      '/einsaetze/5/meldungen?nur=unbearbeitet',
     );
   });
 

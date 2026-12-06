@@ -397,8 +397,13 @@ export default function EinheitKopf({
               </Datenfeld>
             )}
             {/* Eine Person der Einheit; der Server schreibt den Wechsel ins Tagebuch. Die leere
-                Zeile „Einheitsführer eintragen“ zeigt die Lücke (D9). */}
-            <Datenfeld label="Einheitsführer">
+                Zeile „Einheitsführer eintragen“ zeigt die Lücke (D9); der Ausweg „Einheitsführer
+                eintragen“ im Organigramm springt mit der Feldmarke hierher (LLH-2467). */}
+            <Datenfeld
+              label="Einheitsführer"
+              feldmarke="fuehrer"
+              hervorgehoben={feldmarke === 'fuehrer'}
+            >
               <InlineAngabe<number | null>
                 etikett="Einheitsführer"
                 vermerk={e.vermerke?.fuehrer_id}

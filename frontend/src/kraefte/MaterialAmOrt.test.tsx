@@ -428,6 +428,32 @@ describe('MaterialAmOrt (LLH-1225 D8)', () => {
     expect(screen.queryByRole('button', { name: /^Status von/ })).toBeNull();
   });
 
+  it('Posten unbekannt (Fahrzeug, BR ohne Freigabe Material, LLH-2415): der Grund statt des Leertexts, einmal', () => {
+    zeige({
+      posten: null,
+      materialFrei: false,
+      angebot: undefined,
+      titel: 'Beladung',
+      leerText: 'Keine Beladung',
+    });
+    expect(screen.getByText('Beladung')).toBeInTheDocument();
+    expect(screen.queryByText('Keine Beladung')).toBeNull();
+    expect(screen.queryByTestId('material-am-ort-kopf')).toBeNull();
+    expect(screen.getAllByText('Modul Material gesperrt')).toHaveLength(1);
+    const feld = screen.getByRole('combobox', { name: 'Material zuordnen' });
+    expect(feld).toBeDisabled();
+    expect(feld).toHaveAccessibleDescription('Modul Material gesperrt');
+    expect(screen.getByRole('button', { name: 'Material erfassen' })).toBeDisabled();
+  });
+
+  it('Posten unbekannt und nur lesend: der Grund steht allein, ohne Bedienelemente (LLH-2415)', () => {
+    zeige({ posten: null, materialFrei: false, darfSchreiben: false, angebot: undefined });
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
+    expect(screen.queryByText('Kein Material')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('nur lesend (Gerät, kein Schreibrecht): keine Bedienelemente', () => {
     zeige({ darfSchreiben: false, angebot: undefined });
     expect(screen.queryByRole('combobox')).toBeNull();

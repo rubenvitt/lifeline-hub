@@ -13,6 +13,7 @@ import type { BefehlAnzeige, BefehlKopf } from '../api/types';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import BefehlLesefassung from '../auftraege/BefehlLesefassung';
 import EmpfaengerQuittung from '../auftraege/EmpfaengerQuittung';
+import { useEmpfaengerPfad } from '../auftraege/empfaengerPfad';
 import { befehlSchemaLabel } from '../auftraege/befehlTexte';
 import { vorlage } from '../befehle/vorlagen';
 import { Augenbraue, Textstufe, schriftStil, useRollen } from '../components/instrument';
@@ -134,6 +135,9 @@ function BefehlKarte({
   error: ZeilenGrund | null;
 }) {
   const { token, rollen } = useRollen();
+  // Am Gerät bleibt der Name Text: die Ansicht des Empfängers liegt in einem fremden Modul
+  // (LLH-2437, `geraet/AGENTS.md`, „Vorhandene Flächen statt eigener Seiten“).
+  const pfadVon = useEmpfaengerPfad(einsatzId);
   const [isTextOffen, setIsTextOffen] = useState(false);
   // Den Text liefert nur das Detail (LFH-931); geladen wird er erst beim Aufklappen.
   const detailQuery = useQuery({
@@ -180,6 +184,7 @@ function BefehlKarte({
           zeilen={verteiler.map((e) => ({
             id: e.id,
             name: e.snap_anzeige,
+            pfad: pfadVon(e),
             ariaName: e.snap_anzeige,
             quittiertAt: e.quittiert_at,
           }))}

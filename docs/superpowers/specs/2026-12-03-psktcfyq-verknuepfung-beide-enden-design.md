@@ -171,8 +171,8 @@ Filter `?empf=` an der Auftragsliste existiert, niemand verlinkt ihn (`auftraege
 
 | Ende | S | R | Ä | A | Beleg |
 |---|---|---|---|---|---|
-| Person, Patientenkopf „Aufenthalt“ | ✓ | **–** UHS-Name ist Text | ✓ aufnehmen, verlegen, austragen; **ohne Platzwahl** | – | `personen/Patientenkopf.tsx:315-340`, `personen/ZuweisungsDialoge.tsx` |
-| Betroffenenliste, Spalte „Verbleib“ | ✓ | **–** | ◐ nur beim Anlegen (`@UHS`) | – | `personen/personenSpalten.tsx:483` |
+| Person, Patientenkopf „Aufenthalt“ | ✓ | **–** UHS-Name ist Text | ✓ aufnehmen, verlegen, austragen, mit Platzwahl (LLH-2414) | ✓ Sprung in die UHS-Erfassung und zurück (LLH-2414) | `personen/Patientenkopf.tsx:315-340`, `personen/ZuweisungsDialoge.tsx` |
+| Betroffenenliste, Spalte „Verbleib“ | ✓ | **–** | ✓ Stift an der Zelle, Zeilenmenü aufnehmen, verlegen, austragen (LLH-2414) | ✓ wie im Patientenkopf (LLH-2414) | `personen/personenSpalten.tsx` |
 | UHS, Grundriss | ✓ | ✓ | ✓ | ✓ über die Aufnahme (`?uhs=`, Rückkehr) | `pages/uhs/Grundriss.tsx`, `pages/personen/AufnahmePage.tsx` |
 | UHS, Bewegungen | ✓ | ✓ | – | – | `pages/uhs/BewegungenTab.tsx:95` |
 

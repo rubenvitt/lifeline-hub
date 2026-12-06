@@ -65,9 +65,12 @@ import {
 } from './adapterAnzeige';
 import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
+import AdapterVeranstaltungen from './AdapterVeranstaltungen';
 
 /** Art „Stammdaten-Abruf“ (LLH-1194): legt Schnappschüsse zum Prüfen an. */
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
+/** Art „Veranstaltungen (Schnittstelle v1)“ (LLH-2097): zeigt ihre Ablage (LLH-2335). */
+const VERANSTALTUNGEN_ABRUF = 'veranstaltungen_abruf';
 
 /** Art „Matrix“ (LLH-2094): Konto des Ausgangs; trägt den Hinweis zur Verifizierung. */
 const MATRIX = 'matrix';
@@ -583,7 +586,7 @@ export default function AdapterAnsicht() {
               checked={adapter.lan_erlaubt}
               disabled={!darfSchreiben || art == null}
               loading={lan.isPending}
-              aria-label="Ziel im eigenen Netz erlauben"
+              aria-label="Ziel im lokalen Netz erlauben"
               onChange={(an) => {
                 lan.reset();
                 if (an) setLanFrage(true);
@@ -591,12 +594,13 @@ export default function AdapterAnsicht() {
               }}
             />
             <Stapel abstand="xxs">
-              <label htmlFor="adapter-lan">Ziel im eigenen Netz erlauben</label>
+              <label htmlFor="adapter-lan">Ziel im lokalen Netz erlauben</label>
               <span style={{ color: rollen.gedaempft }}>{ADAPTER_LAN_WARNUNG}</span>
             </Stapel>
           </Stapel>
         </Paneel>
 
+        {adapter.art === VERANSTALTUNGEN_ABRUF && <AdapterVeranstaltungen adapterId={adapter.id} />}
         <Verlauf versuche={versucheQ} zeit={zeit} versand={versand} />
       </Stapel>
 
@@ -633,7 +637,7 @@ export default function AdapterAnsicht() {
 
       <Modal
         open={lanFrage}
-        title="Ziel im eigenen Netz erlauben?"
+        title="Ziel im lokalen Netz erlauben?"
         okText="Erlauben"
         cancelText="Abbrechen"
         okButtonProps={{ loading: lan.isPending }}

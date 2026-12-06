@@ -10056,6 +10056,37 @@ export interface components {
          */
         UnterschriftSchluesselZustand: "wartet_auf_gegenzeichnung" | "wartet_auf_bestaetigung" | "gueltig" | "widerrufen" | "abgelehnt";
         /**
+         * @description Eine abgerufene Veranstaltung im letzten Stand, wie die Übernahme sie abgelegt hat (LLH-2335).
+         *     Org, Adapter und Fingerabdruck bleiben intern.
+         */
+        VeranstaltungAnzeige: {
+            /** @description Wann Lifeline diesen Stand zuletzt geschrieben hat. */
+            changed_at: string;
+            ends_at: string;
+            /** @description Kennung der Veranstaltung in der liefernden Anwendung. */
+            id: string;
+            kind: components["schemas"]["VeranstaltungsArt"];
+            location: string;
+            name: string;
+            /** @description Eine Stelle, kein Mensch (Vertrag „Veranstaltungen-Abruf v1“). */
+            organizer: string;
+            remark: string;
+            starts_at: string;
+            status: components["schemas"]["VeranstaltungsStatus"];
+        };
+        /**
+         * @description Art einer Veranstaltung. Einen unbekannten Wert nimmt Lifeline als `sonstiges`
+         *     (vorwärtsverträglich).
+         * @enum {string}
+         */
+        VeranstaltungsArt: "sanitaetsdienst" | "betreuung" | "uebung" | "sonstiges";
+        /**
+         * @description Status einer Veranstaltung. `entfernt` liefert keine Quelle; Lifeline setzt ihn, wenn eine
+         *     Veranstaltung aus der Lieferung fällt, ohne abgesagt zu sein (`repo::uebernehmen`).
+         * @enum {string}
+         */
+        VeranstaltungsStatus: "angefragt" | "zugesagt" | "abgesagt" | "entfernt";
+        /**
          * @description Art einer Punkt-zu-Punkt-Verbindung (J.2). Wire == `as_str()`. Keine Rufnummer: die
          *     Erreichbarkeit steht im Kommunikationsplan.
          * @enum {string}

@@ -205,11 +205,66 @@ export function schadenDetailPfad(einsatzId: number, schadenId: number): string 
  */
 export function unfallhilfsstellenListePfad(
   einsatzId: number,
-  opts: { neu?: boolean } = {},
+  opts: {
+    neu?: boolean;
+    /** Vorbelegte Bezeichnung des Anlegedialogs (der in der Auswahl getippte Name). */
+    bezeichnung?: string;
+    /** „UHS anlegen“ aus der Aufnahme einer Person: nach dem Anlegen zurück (LLH-2414). */
+    aufnahme?: UhsAufnahmeRueckweg;
+  } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'unfallhilfsstellen')}/liste`, {
     neu: opts.neu ? 1 : undefined,
+    bezeichnung: opts.bezeichnung?.trim() || undefined,
+    aufnahme: opts.aufnahme?.personId,
+    aufnahme_von: opts.aufnahme?.von,
   });
+}
+
+/**
+ * Rückweg von „UHS anlegen“ aus dem Dialog „In UHS aufnehmen“/„Verlegen“ (LLH-2414, Paket G aus
+ * LLH-2275; `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“, Punkt 4: ein schweres
+ * Ziel entsteht in seiner Erfassung, danach geht es zurück). `von` ist die Seite, auf der der
+ * Dialog aufging: die Person oder die Betroffenenliste.
+ */
+export interface UhsAufnahmeRueckweg {
+  personId: number;
+  von: 'person' | 'liste';
+}
+
+/** Liest den Rückweg aus der UHS-Liste; Unbrauchbares verwirft ihn ganz. */
+export function parseUhsAufnahmeRueckweg(params: URLSearchParams): UhsAufnahmeRueckweg | null {
+  const personId = parseRouteId(params.get('aufnahme') ?? undefined);
+  const von = params.get('aufnahme_von');
+  if (personId == null || (von !== 'person' && von !== 'liste')) return null;
+  return { personId, von };
+}
+
+/**
+ * Wohin es nach der UHS-Erfassung geht: mit `uhsId` (angelegt) öffnet die Seite den Dialog wieder
+ * mit dieser UHS, ohne (abgebrochen) nur zurück.
+ */
+export function uhsAufnahmeZurueckPfad(
+  einsatzId: number,
+  rueckweg: UhsAufnahmeRueckweg,
+  uhsId?: number,
+): string {
+  if (rueckweg.von === 'person') {
+    return mitQuery(personDetailPfad(einsatzId, rueckweg.personId), { aufnahme_uhs: uhsId });
+  }
+  return mitQuery(einsatzModulPfad(einsatzId, 'personen'), {
+    aufnahme_uhs: uhsId,
+    aufnahme_person: uhsId != null ? rueckweg.personId : undefined,
+  });
+}
+
+/** Der Auftrag des Rückwegs auf der Personen-Seite (`personId` `null`) oder in der Liste. */
+export function parseUhsAufnahmeAuftrag(
+  params: URLSearchParams,
+): { uhsId: number; personId: number | null } | null {
+  const uhsId = parseRouteId(params.get('aufnahme_uhs') ?? undefined);
+  if (uhsId == null) return null;
+  return { uhsId, personId: parseRouteId(params.get('aufnahme_person') ?? undefined) };
 }
 
 export function bereitstellungsraeumePfad(einsatzId: number): string {
@@ -616,9 +671,22 @@ export function pegelZielPfad(einsatzId: number, modulFrei: boolean): string {
  * Modul Evakuierung ({@link evakuierungPfad}); ein alter Link `…/betreuung?bezirk=<id>` leitet die
  * Betreuungsseite dorthin um.
  */
-export function betreuungPfad(einsatzId: number, opts: { stelle?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'betreuung'), { stelle: opts.stelle });
+export function betreuungPfad(
+  einsatzId: number,
+  opts: { stelle?: number; nur?: BetreuungNur } = {},
+): string {
+  return mitQuery(einsatzModulPfad(einsatzId, 'betreuung'), {
+    stelle: opts.stelle,
+    nur: opts.nur,
+  });
 }
+
+/**
+ * `?nur=voll`: die Übersicht zeigt nur Stellen, die voll oder überbelegt sind (LLH-2464,
+ * ADR-0161) — das Ziel der Kennzahlen „Voll/überbelegt“ und „Frei“ 0.
+ */
+export type BetreuungNur = 'voll';
+export const BETREUUNG_NUR_ERLAUBT: Record<BetreuungNur, true> = { voll: true };
 
 /** Detailseite einer Betreuungsstelle (LLH-1044), unter dem Modul Betreuung. */
 export function betreuungsstellePfad(einsatzId: number, stelleId: number): string {
@@ -1068,13 +1136,15 @@ export function einheitDetailPfad(
  * `frontend/AGENTS.md`, „Deeplink-Muster“). Ein Auftrag: die Seite rollt zum Feld, hebt es hervor
  * und räumt den Parameter (`routing/useFeldmarke.ts`).
  */
-export type EinheitFeld = 'sprechgruppen' | 'funkrufname' | 'telefon';
+/** `fuehrer`: Ausweg von „n Einheiten ohne Führer“ im Organigramm (LLH-2467). */
+export type EinheitFeld = 'sprechgruppen' | 'funkrufname' | 'telefon' | 'fuehrer';
 
 /** Exhaustiver Record aus demselben Grund wie {@link ETB_TYP_ERLAUBT}. */
 const EINHEIT_FELD_ERLAUBT: Record<EinheitFeld, true> = {
   sprechgruppen: true,
   funkrufname: true,
   telefon: true,
+  fuehrer: true,
 };
 
 /** Umkehr der Feldmarke an {@link einheitDetailPfad}: ein unbekannter Wert wird GANZ verworfen. */
@@ -1247,28 +1317,35 @@ export const RICHTUNG_ERLAUBT: Record<RichtungFilter, true> = {
   extern: true,
 };
 
-/** `neu` öffnet das Meldungsformular (Schnellaktion „Meldung erfassen“, Leser `MeldungenPage`). */
+/**
+ * `neu` öffnet das Meldungsformular (Schnellaktion „Meldung erfassen“, Leser `MeldungenPage`).
+ * `richtung` trägt den Richtungsfilter einer Kennzahl mit, die unter ihm gezählt hat (LLH-2463);
+ * die Vorgabe `alle` steht nicht in der Adresse.
+ */
 export function meldungenPfad(
   einsatzId: number,
-  opts: { meldung?: number; neu?: boolean; nur?: MeldungenNur } = {},
+  opts: { meldung?: number; neu?: boolean; nur?: MeldungenNur; richtung?: RichtungFilter } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'meldungen'), {
     meldung: opts.meldung,
     neu: opts.neu ? 1 : undefined,
     nur: opts.nur,
+    richtung: opts.richtung === 'alle' ? undefined : opts.richtung,
   });
 }
 
 /**
  * `?nur=` der Meldungen (LLH-2428): `sofort` und `dringend` = offen und unbestätigt
  * (`isSofortOffen`, `isDringendOffen`), `bestaetigung` = Bestätigung überfällig
- * (`istAlarmiert`), über offene und erledigte Meldungen.
+ * (`istAlarmiert`), über offene und erledigte Meldungen. `unbearbeitet` = offen und noch von
+ * niemandem angefasst, die Kennzahl „Unbearbeitet“ (LLH-2463).
  */
-export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung';
+export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung' | 'unbearbeitet';
 export const MELDUNGEN_NUR_ERLAUBT: Record<MeldungenNur, true> = {
   sofort: true,
   dringend: true,
   bestaetigung: true,
+  unbearbeitet: true,
 };
 
 /**
@@ -1305,6 +1382,10 @@ export interface NachforderungVorbelegung {
  *
  * Personenbezug (LLH-1573, design.md D3): `bezugPerson` setzt `neu=1` und `?person=<id>` — ein
  * Rettungsmittel für diesen Patienten anfordern; geräumt wie der Stellenbezug.
+ *
+ * Zielraum (LLH-2412): `zielBr` setzt `neu=1` und `?ziel_br=<id>` — „Nachforderung für diesen
+ * BR“; die Seite belegt „Wohin“ mit dem Namen des Raums vor und räumt den Parameter wie den
+ * Stellenbezug. Die Kennung statt des Namens: sie übersteht ein Umbenennen.
  */
 export function nachforderungenPfad(
   einsatzId: number,
@@ -1314,20 +1395,23 @@ export function nachforderungenPfad(
     nachforderung?: number;
     bezugStelle?: number;
     bezugPerson?: number;
+    zielBr?: number;
     stelle?: number;
     nur?: NachforderungenNur;
   } = {},
 ): string {
   const v = opts.vorbelegung;
+  const auftrag = opts.bezugStelle != null || opts.bezugPerson != null || opts.zielBr != null;
   return mitQuery(einsatzModulPfad(einsatzId, 'nachforderungen'), {
     nachforderung: opts.nachforderung,
-    neu: opts.neu || v || opts.bezugStelle != null || opts.bezugPerson != null ? 1 : undefined,
+    neu: opts.neu || v || auftrag ? 1 : undefined,
     art: v?.art,
     bezeichnung: v?.bezeichnung,
     anzahl: v?.anzahl,
     begruendung: v?.begruendung,
     betreuungsstelle: opts.bezugStelle,
     person: opts.bezugPerson,
+    ziel_br: opts.zielBr,
     stelle: opts.stelle,
     nur: opts.nur,
   });
@@ -1360,6 +1444,17 @@ export const NACHFORDERUNG_PERSON_PARAM = 'person';
  */
 export function parseNachforderungPerson(params: URLSearchParams): number | null {
   return parseRouteId(params.get(NACHFORDERUNG_PERSON_PARAM) ?? undefined);
+}
+
+/** Der Query-Schlüssel des Zielraums einer neuen Nachforderung (LLH-2412) — die Seite räumt ihn. */
+export const NACHFORDERUNG_ZIEL_BR_PARAM = 'ziel_br';
+
+/**
+ * Liest den Zielraum einer neuen Nachforderung aus `?ziel_br=<id>` (LLH-2412). Nur eine positive
+ * Ganzzahl gilt; kennt die Seite den Raum nicht (aufgelöst, ohne Freigabe), bleibt „Wohin“ leer.
+ */
+export function parseNachforderungZielBr(params: URLSearchParams): number | null {
+  return parseRouteId(params.get(NACHFORDERUNG_ZIEL_BR_PARAM) ?? undefined);
 }
 
 /** Liest den Filter „für Stelle“ aus `?stelle=<id>` (LLH-1082); Unlesbares heißt kein Filter. */

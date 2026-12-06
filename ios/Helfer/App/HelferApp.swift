@@ -11,6 +11,18 @@ struct HelferApp: App {
     @State private var modell = HelferModell.start(argumente: ProcessInfo.processInfo.arguments)
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Nur für die Bilder der UI-Tests (`-HelferAussehen dunkel|hell`): `XCUIDevice.appearance`
+    /// greift im Simulator der CI nicht verlässlich. Ohne das Argument folgt die App dem System.
+    static var testAussehen: ColorScheme? {
+        let argumente = ProcessInfo.processInfo.arguments
+        guard let i = argumente.firstIndex(of: "-HelferAussehen"), i + 1 < argumente.count else { return nil }
+        switch argumente[i + 1] {
+        case "dunkel": return .dark
+        case "hell": return .light
+        default: return nil
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             Hauptansicht(modell: modell)
@@ -20,6 +32,7 @@ struct HelferApp: App {
                 .onChange(of: scenePhase, initial: true) { _, neu in
                     modell.szene(aktiv: neu == .active)
                 }
+                .preferredColorScheme(Self.testAussehen)
         }
     }
 }
@@ -39,6 +52,16 @@ struct Hauptansicht: View {
                 }
         }
         .tint(Farbe.bedien)
+        // Sichtung am Handy (LLH-2445): über jeder Phase, auch vor der Einrichtung (E1).
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { modell.sichtung.ansicht != nil },
+                set: { if !$0 { modell.sichtung.schliessen() } })
+        ) {
+            // Den Umschalter-Schutz trägt die Wurzel; sein Fenster liegt auch über dieser Hülle.
+            SichtungHuelle(sichtung: modell.sichtung, kamera: modell.umgebung == .echt)
+                .preferredColorScheme(HelferApp.testAussehen)
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         // Haptik bei der Bestätigung durch die Leitung und beim Ende.
         .sensoryFeedback(.success, trigger: modell.bestaetigungen)

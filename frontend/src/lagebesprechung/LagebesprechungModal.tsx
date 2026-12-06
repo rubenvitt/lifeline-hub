@@ -14,6 +14,7 @@ import type {
 } from '../api/types';
 import { serverJetzt } from '../offline/serveruhr';
 import { ErfassungsModal } from '../components/Erfassung';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { schnellwahlAuswahl, schnellwahlZeit } from '../anzeige/zeitSchnellwahl';
 import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
@@ -66,6 +67,8 @@ export default function LagebesprechungModal({
     abschlussVorbelegung(stand.naechste_lagebesprechung_at, serverJetzt()),
   );
   const [form] = Form.useForm<AbschlussFormWerte>();
+  // Kontrolliert, damit ein zurückgehaltener Druck den Zeitpunkt aufklappt (LLH-2468).
+  const [weitereOffen, setWeitereOffen] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (body: LagebesprechungAbschlussBody) =>
@@ -94,6 +97,11 @@ export default function LagebesprechungModal({
           abschlussBody(werte, vorbelegung, serverJetzt(), stand.naechste_lagebesprechung_at),
         );
       }}
+      onPruefungGescheitert={(felder) => {
+        if (felder.includes('abgehalten')) setWeitereOffen(true);
+      }}
+      // Ein Zeitpunkt in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468).
+      ungewoehnlich={{ felder: { abgehalten: ereignisZukunft }, verb: 'abschließen' }}
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
     >
@@ -155,6 +163,8 @@ export default function LagebesprechungModal({
       </Feld>
       <Collapse
         ghost
+        activeKey={weitereOffen ? ['weitere'] : []}
+        onChange={(keys) => setWeitereOffen(keys.includes('weitere'))}
         items={[
           {
             key: 'weitere',
@@ -163,7 +173,13 @@ export default function LagebesprechungModal({
             children: (
               <Feld label="Zeitpunkt der Besprechung" name="abgehalten" abstand="ohne">
                 {/* Leer gilt der Zeitpunkt des Abschließens (`abschlussBody`). */}
-                <ZeitpunktEingabe art="ereignis" placeholder="jetzt" style={{ width: '100%' }} />
+                {/* Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468). */}
+                <ZeitpunktEingabe
+                  art="ereignis"
+                  ohneZukunftHinweis
+                  placeholder="jetzt"
+                  style={{ width: '100%' }}
+                />
               </Feld>
             ),
           },

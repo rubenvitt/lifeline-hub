@@ -13,9 +13,16 @@ final class TestzustandTests: XCTestCase {
         XCTAssertEqual(Testzustand.argument, "-HelferTestzustand")
     }
 
+    /// Die Android-App kennt die Sichtungszustände erst mit LLH-2446; bis dahin stehen sie am Ende.
+    static let nurIos = [
+        "sichtung-zuhause", "sichten-nummer", "sichten-kategorie", "sichten-gespeichert",
+        "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden",
+    ]
+
     func testDieWerteSindDieDerAndroidApp() {
+        XCTAssertEqual(Array(Testzustand.allCases.map(\.rawValue).suffix(Self.nurIos.count)), Self.nurIos)
         XCTAssertEqual(
-            Testzustand.allCases.map(\.rawValue),
+            Array(Testzustand.allCases.map(\.rawValue).dropLast(Self.nurIos.count)),
             [
                 "willkommen", "heimat", "profil", "zuhause-wartet", "zuhause", "zuhause-leer", "dabei",
                 "dabei-geteilt", "anmelden", "wartet", "angemeldet", "raus", "pausiert", "ruht", "beendet",

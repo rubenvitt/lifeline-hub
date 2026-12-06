@@ -111,3 +111,24 @@ describe('FreigabeDialog (LFH-535)', () => {
     expect(onAbbrechen).not.toHaveBeenCalled();
   });
 });
+
+describe('FreigabeDialog — Ungewöhnliches (LLH-2468)', () => {
+  it('nennt den Grund in Achtung und heißt „Trotzdem freigeben“', async () => {
+    const { onFreigeben } = renderDialog({
+      ungewoehnlich: 'Zeitstand liegt 25 min in der Zukunft',
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Befehl freigeben?' });
+    expect(dialog.querySelector('[data-ungewoehnlich]')).toHaveTextContent(
+      'Zeitstand liegt 25 min in der Zukunft',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem freigeben' }));
+    expect(onFreigeben).toHaveBeenCalledTimes(1);
+  });
+
+  it('ohne Grund bleibt alles wie bisher (Gegenaussage)', async () => {
+    renderDialog({ ungewoehnlich: null });
+    const dialog = await screen.findByRole('dialog', { name: 'Befehl freigeben?' });
+    expect(dialog.querySelector('[data-ungewoehnlich]')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Freigeben' })).toBeInTheDocument();
+  });
+});

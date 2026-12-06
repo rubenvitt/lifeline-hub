@@ -16,7 +16,6 @@ import {
   ETB_PARTEI_MAX,
   NACHFORDERUNG_ART_MAX,
   NACHFORDERUNG_BEZEICHNUNG_MAX,
-  NACHFORDERUNG_ZIEL_TEXT_MAX,
 } from '../api/eingabegrenzen';
 import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -42,9 +41,10 @@ import { neueClientId } from '../offline/clientId';
 import { KennungsLink } from '../components/kennungsLink';
 import { registrierAnzeige } from '../api/einsatzPerson';
 import { artOptionen, schnellwahlArten } from './artVorschlaege';
+import WohinFeld from './WohinFeld';
 import {
   zielAusText,
-  zielOptionen,
+  zielRaumName,
   zielVorgabe,
   type ZielAbschnitt,
   type ZielRaum,
@@ -165,6 +165,8 @@ export default function NachforderungFormular({
   orgArten = KEINE_ARTEN,
   raeume = KEINE_RAEUME,
   abschnitte = KEINE_ABSCHNITTE,
+  zielBrId,
+  onRaumAnlegen,
 }: {
   senden: boolean;
   /**
@@ -213,6 +215,17 @@ export default function NachforderungFormular({
   raeume?: readonly ZielRaum[];
   /** Einsatzabschnitte für „Wohin“; leer ohne Freigabe des Moduls. */
   abschnitte?: readonly ZielAbschnitt[];
+  /**
+   * Zielraum aus „Nachforderung für diesen BR“ (LLH-2412, `?ziel_br=`): sein Name ist die Vorgabe
+   * für „Wohin“, auch nach jedem Absetzen einer Serie. Ein Raum, den `raeume` nicht offen führt
+   * (aufgelöst, ohne Freigabe), ändert nichts.
+   */
+  zielBrId?: number | null;
+  /**
+   * Legt einen Bereitstellungsraum mit dem in „Wohin“ getippten Namen an (LLH-2412); kehrt erst
+   * zurück, wenn `raeume` ihn führt. Ohne (kein Recht) bietet „Wohin“ das Anlegen nicht an.
+   */
+  onRaumAnlegen?: ((name: string) => Promise<unknown>) | null;
 }) {
   const { token } = theme.useToken();
   const [form] = Form.useForm<FormWerte>();
@@ -229,8 +242,7 @@ export default function NachforderungFormular({
     () => artOptionen(fruehereArten, typen ?? [], orgArten),
     [fruehereArten, typen, orgArten],
   );
-  const wohinOptionen = useMemo(() => zielOptionen(raeume, abschnitte), [raeume, abschnitte]);
-  const wohinVorgabe = personBezug?.uhs ?? zielVorgabe(raeume);
+  const wohinVorgabe = personBezug?.uhs ?? zielRaumName(raeume, zielBrId) ?? zielVorgabe(raeume);
   // Katalog „Externe Stellen“ (LFH-1194, design.md D8): Vorschläge für die Adressat-Bezeichnung,
   // die zuständige Leitstelle als Vorgabe bei der Kategorie „Leitstelle“.
   const stellen = useExterneStellen().data;
@@ -455,13 +467,11 @@ export default function NachforderungFormular({
         </Col>
         <Col xs={24} sm={10}>
           <Feld name="wohin" label="Wohin">
-            <AutoComplete
-              aria-label="Wohin"
-              options={wohinOptionen}
-              showSearch={teilwortSuche}
-              allowClear
+            <WohinFeld
+              raeume={raeume}
+              abschnitte={abschnitte}
+              onRaumAnlegen={onRaumAnlegen}
               placeholder="z. B. BR Nord"
-              maxLength={NACHFORDERUNG_ZIEL_TEXT_MAX}
             />
           </Feld>
         </Col>

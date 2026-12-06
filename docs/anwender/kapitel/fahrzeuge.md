@@ -334,8 +334,9 @@ Personen zu und gilt ganz oder gar nicht.
 Die Beladung ist das Material, dessen Ort das Fahrzeug ist (Kapitel [Material](material.md)). Sie
 steht in der Kräfteübersicht unter dem Fahrzeug nach der Besatzung, und ein ausgefallener Posten darin tönt
 die Einheit des Fahrzeugs. Ein Posten von einem anderen Ort wird ohne Rückfrage umgehängt; das
-Einsatztagebuch nennt den alten und den neuen Ort. Ohne Freigabe des Moduls Material fehlt der
-Block „Beladung“.
+Einsatztagebuch nennt den alten und den neuen Ort. Ohne Freigabe des Moduls Material steht der
+Block „Beladung“ mit „Modul Material gesperrt“ statt der Posten, und „Material zuordnen …“ und
+„Material erfassen“ sind gesperrt.
 
 ### Abschnitt
 
@@ -349,6 +350,12 @@ Suche, Filter und Sortierung stehen in der Adresse der Seite. Zurück aus einem 
 weitergegebener Link zeigen dieselbe Liste. Wer die Liste später über das Modulpanel wieder öffnet,
 findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten ausgeblendet sind,
 merkt sich das Gerät.
+
+Ein Sprung auf ein bestimmtes Fahrzeug, etwa „Besatzung erfassen ›“ aus dem Seitenblick, öffnet
+die Liste ohne die Einschränkung vom letzten Mal, damit das Fahrzeug sicher dasteht; beim nächsten
+Öffnen über das Modulpanel gilt sie wieder. Verbirgt die Einschränkung der gerade offenen Liste das
+Ziel, steht darüber „‹Funkrufname› ist vom Filter verborgen“; „‹Funkrufname› zeigen“ setzt Suche
+und Filter zurück und führt an die Zeile.
 
 ### Angaben aus dem Stamm
 

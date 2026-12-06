@@ -937,7 +937,8 @@ describe('PersonenDetailPage — Wechsel zu einer anderen Person (LFH-1077)', ()
 
 describe('PersonenDetailPage — Austragen und neue Verortung (LFH-1077)', () => {
   it('ein gelungenes Verlegen räumt den Grund eines gescheiterten Austragens', async () => {
-    render({ ...detail, aktuelle_uhs_id: 5 } as PersonDetail, [
+    // In UHS 6: die Wahl „BHP 50“ (5) ist eine Bewegung, keine Wahl desselben Orts (LLH-2414).
+    render({ ...detail, aktuelle_uhs_id: 6 } as PersonDetail, [
       http.post('/api/incidents/1/persons/10/uhs-occupancy', async ({ request }) => {
         const body = (await request.json()) as { art: string };
         return body.art === 'austritt'

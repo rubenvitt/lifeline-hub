@@ -1,5 +1,5 @@
 import { IconChevronRechts, IconChevronRunter } from '../icons';
-import { App, Button, ConfigProvider, Popconfirm, Typography, theme } from 'antd';
+import { Alert, App, Button, ConfigProvider, Popconfirm, Typography, theme } from 'antd';
 import type { CSSProperties, HTMLAttributes, Key, ReactNode, TableHTMLAttributes } from 'react';
 import type { TableColumnType } from 'antd';
 import {
@@ -121,8 +121,8 @@ import { serverJetztMs } from '../offline/serveruhr';
  *    nur aus der Serverzählung) und je Wert ein Chip; „Filter zurücksetzen“ leert Suche und Filter,
  *    nicht die Sortierung. Was man nicht sieht, wirkt nicht: der Filter einer ausgeblendeten Spalte
  *    bleibt im Zustand, schneidet nichts und steht deshalb auch nicht als Chip da. Ausnahme
- *    `filter.feldOhneSpalte` (LLH-1276): weicht die Spalte nur der Breite, steht ihr Filter als
- *    Feld in der Werkzeugzeile, man sieht ihn also, und er wirkt. Mit `gedaechtnis`
+ *    `filter.feldOhneSpalte` (LLH-1276, Kartenzweig LLH-2472): weicht die Spalte nur der Breite,
+ *    steht ihr Filter als Feld in der Werkzeugzeile, man sieht ihn also, und er wirkt. Mit `gedaechtnis`
  *    beginnen Sortierung, Filter, Suche und Spaltenwahl beim gemerkten Stand und gehen entprellt
  *    zurück (`components/listenGedaechtnis.ts`); Hinweis und Chips erscheinen nur bei
  *    Einschränkung, als Antwort auf die eigene Wahl.
@@ -272,10 +272,10 @@ export type DatensichtSpalte<T, K extends string = string> = AntdErbe<T> & {
      */
     ohneKartenfeld?: boolean;
     /**
-     * Feld ohne Spalte (LLH-1276): weicht die Spalte in der TABELLE der Breite (`abBreite`), steht
-     * der Filter als Auswahlfeld in der Werkzeugzeile, wirkt und steht als Chip da. Ohne die
-     * Kennzeichnung ginge er mit der Spalte verloren (Materialliste: Kategorie am Fükw). Von Hand
-     * ausgeblendet gilt die Regel ohne Ausnahme; im Kartenzweig wirkungslos.
+     * Feld ohne Spalte (LLH-1276): weicht die Spalte der Breite (`abBreite`), steht der Filter als
+     * Auswahlfeld in der Werkzeugzeile, wirkt und steht als Chip da, in der Tabelle wie in der
+     * Karte (LLH-2472). Ohne die Kennzeichnung ginge er mit der Spalte verloren (Materialliste:
+     * Kategorie am Fükw und am Handy). Von Hand ausgeblendet gilt die Regel ohne Ausnahme.
      */
     feldOhneSpalte?: boolean;
   };
@@ -631,6 +631,15 @@ interface DatensichtProps<T extends object, K extends string> {
   onFilterZahl?: (zahl: number) => void;
   /** Einziger Aufklappweg, beschriftet, in beiden Zweigen (LFH-697); schließt `baum` aus. */
   aufklappen?: Aufklappbereich<T>;
+  /**
+   * Ziel eines Deeplinks auf eine Zeile (LLH-2473, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“). Steht die Zeile in `daten`, verbergen Suche oder Filter sie aber, nennt eine Leiste
+   * über der Liste das („<name> ist vom Filter verborgen“); ihr Knopf „<name> zeigen“ setzt Suche
+   * und Filter zurück und rollt zur Zeile. Der Hinweis gilt dem Sprung, nicht der Zeile: jeder
+   * Sprung ist ein NEUES Objekt, und ist das Ziel einmal sichtbar oder der Hinweis geschlossen,
+   * meldet die Sicht für diesen Sprung nichts mehr. Im Servermodus und im Baum ohne Wirkung.
+   */
+  sprungziel?: { schluessel: Key; name: string } | null;
   /**
    * Grund der letzten abgelehnten Aktion an dieser Zeile (LFH-1077, `frontend/AGENTS.md`,
    * „Rückwege und Fehler“), aus `components/useZeilenFehler.ts`. Er steht als `ZeilenFehler` in
@@ -1198,6 +1207,7 @@ export default function Datensicht<T extends object, const K extends string>(
     wahlenVerborgen = false,
     onFilterZahl,
     aufklappen,
+    sprungziel,
     zeilenFehler,
     halten = false,
     onGehaltenAenderung,
@@ -1390,13 +1400,15 @@ export default function Datensicht<T extends object, const K extends string>(
    * unsichtbar wirkender Filter ist schlechter. Zähler und Filter folgen derselben Wahrheit.
    */
   /**
-   * Filter ohne Spalte (LLH-1276): Spalten, die in der Tabelle NUR der Breite weichen und deren
-   * Filter `feldOhneSpalte` trägt. Ihr Filter steht als Feld in der Werkzeugzeile, ist also zu
-   * sehen und wirkt. Von Hand ausgeblendet (`verborgen`) gehört keine dazu.
+   * Filter ohne Spalte (LLH-1276): Spalten, die NUR der Breite weichen und deren Filter
+   * `feldOhneSpalte` trägt. Ihr Filter steht als Feld in der Werkzeugzeile, ist also zu sehen und
+   * wirkt. Von Hand ausgeblendet (`verborgen`) gehört keine dazu. In BEIDEN Zweigen (LLH-2472): die
+   * Karte zeigt eine weichende Spalte ebenso wenig, und ein Filter aus der Adresse verfiele am
+   * Handy sonst still.
    */
   const feldSpalten = useMemo(
     () =>
-      alsTabelle && baum == null
+      baum == null
         ? spalten.filter(
             (s) =>
               s.filter?.feldOhneSpalte === true &&
@@ -1404,7 +1416,7 @@ export default function Datensicht<T extends object, const K extends string>(
               !verborgen.has(s.key),
           )
         : [],
-    [alsTabelle, baum, spalten, gezeigteSpaltenSchluessel, verborgen],
+    [baum, spalten, gezeigteSpaltenSchluessel, verborgen],
   );
   const wirksameFilterWerte = useMemo(() => {
     const sichtbar = new Set([...gezeigteSpalten, ...feldSpalten].map((s) => s.key as string));
@@ -1496,6 +1508,56 @@ export default function Datensicht<T extends object, const K extends string>(
   const schluessel = useCallback(
     (zeile: T) => schluesselVon(zeilenSchluessel, zeile),
     [zeilenSchluessel],
+  );
+
+  // ── Sprungziel (LLH-2473) ─────────────────────────────────────────────────────────
+  // Offen bleibt der Sprung, bis sein Ziel sichtbar ist oder der Hinweis geschlossen wird; ein neuer
+  // Sprung (neues Objekt) öffnet ihn wieder, im Rendern übernommen statt in einem Effekt.
+  const [offenesZiel, setOffenesZiel] = useState(sprungziel ?? null);
+  const [letzterSprung, setLetzterSprung] = useState(sprungziel);
+  if (sprungziel !== letzterSprung) {
+    setLetzterSprung(sprungziel);
+    setOffenesZiel(sprungziel ?? null);
+  }
+  const zielSichtbar =
+    offenesZiel != null && zeilen.some((z) => schluessel(z) === offenesZiel.schluessel);
+  const zielVerborgen =
+    offenesZiel != null &&
+    !imServermodus &&
+    baum == null &&
+    !zielSichtbar &&
+    daten.some((z) => schluessel(z) === offenesZiel.schluessel);
+  /** Nach „<name> zeigen“: zur Zeile rollen, sobald sie steht. */
+  const zielZeigen = useRef<Key | null>(null);
+  useEffect(() => {
+    if (!zielSichtbar || offenesZiel == null) return;
+    if (zielZeigen.current === offenesZiel.schluessel) scrolleZurZeile(offenesZiel.schluessel);
+    zielZeigen.current = null;
+    setOffenesZiel(null);
+  }, [zielSichtbar, offenesZiel]);
+  const sprungzielHinweis = zielVerborgen && offenesZiel != null && (
+    <Alert
+      type="info"
+      showIcon
+      // Ansagen statt unterbrechen, wie `DeeplinkHinweis`: gescheitert ist nichts.
+      role="status"
+      data-lfh="datensicht-sprungziel"
+      closable={{ 'aria-label': 'Hinweis schließen' }}
+      onClose={() => setOffenesZiel(null)}
+      title={`${offenesZiel.name} ist vom Filter verborgen`}
+      action={
+        // Nicht „Filter zurücksetzen“: so heißt schon der Knopf im `Filterhinweis` darunter.
+        <Button
+          onClick={() => {
+            zielZeigen.current = offenesZiel.schluessel;
+            filterZuruecksetzen();
+          }}
+        >
+          {`${offenesZiel.name} zeigen`}
+        </Button>
+      }
+      style={{ marginBlockEnd: token.marginXS }}
+    />
   );
 
   // ── Aufklappbereich ───────────────────────────────────────────────────────────────
@@ -1952,8 +2014,9 @@ export default function Datensicht<T extends object, const K extends string>(
         />
       )}
       {/* Im Tabellenzweig sitzt der Filter im Spaltenkopf (LLH-1086); die Karte hat keinen Kopf
-            und behält das Auswahlfeld je Filterspalte. In der Tabelle bekommt nur eine Spalte,
-            die mit `feldOhneSpalte` der Breite weicht, das Feld (LLH-1276). */}
+            und behält das Auswahlfeld je Filterspalte, dazu das Feld jeder weichenden Spalte mit
+            `feldOhneSpalte` (LLH-2472). In der Tabelle bekommt nur eine solche Spalte das Feld
+            (LLH-1276). */}
       {feldFilter.map((spalte) => (
         <Select
           key={spalte.key}
@@ -3005,6 +3068,7 @@ export default function Datensicht<T extends object, const K extends string>(
   return (
     <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
       {werkzeugzeile}
+      {sprungzielHinweis}
       {einschraenkungAktiv && baum == null && (
         // Hinweis und Chips stehen nur bei Einschränkung; sie erscheinen als Antwort auf die
         // eigene Wahl, nicht als Zufluss, und belegen sonst keinen Platz.

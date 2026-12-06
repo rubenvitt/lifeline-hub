@@ -172,7 +172,7 @@ describe('AdapterPaneel', () => {
       'https://192.168.1.5/api',
     );
     await user.click(
-      within(dialog).getByRole('checkbox', { name: /Ziel im eigenen Netz erlauben/ }),
+      within(dialog).getByRole('checkbox', { name: /Ziel im lokalen Netz erlauben/ }),
     );
     await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
     await waitFor(() =>

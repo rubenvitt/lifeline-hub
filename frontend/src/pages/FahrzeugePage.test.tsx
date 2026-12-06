@@ -12,6 +12,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { setzeViewportBreite } from '../test/viewport';
 import { einsatzKeys } from '../api/queryKeys';
 import FahrzeugePage from './FahrzeugePage';
+import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import type { EinsatzAnzeige } from '../api/types';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
@@ -354,6 +355,42 @@ describe('FahrzeugePage', () => {
         name: 'Kraft zur Besatzung von Florian 1',
       });
       await waitFor(() => expect(auswahl).toHaveFocus());
+    });
+
+    // LLH-2473: ein gemerkter Filter, der das Ziel ausschließt („verfügbar“, Florian 1 ist gebunden).
+    it('ein Sprung von außen gewinnt gegen den gemerkten Filter, der Filter bleibt gemerkt', async () => {
+      // Gebunden wie nach dem Anmelden: ein Stand ohne Besitzer ginge bei der Bindung (LLH-1428).
+      listenGedaechtnisBinden(nutzer.id);
+      sessionStorage.setItem('lfh:liste:fahrzeuge:7', 'f.status=verfuegbar');
+      render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1',
+      });
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/fahrzeuge'));
+      expect(sessionStorage.getItem('lfh:liste:fahrzeuge:7')).toBe('f.status=verfuegbar');
+    });
+
+    it('verbirgt der Filter der offenen Liste das Ziel, nennt ein Hinweis es und setzt den Filter zurück', async () => {
+      const { container } = render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?f.status=verfuegbar',
+        daneben: <Link to="/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1">Sprung</Link>,
+      });
+      await waitFor(() => expect(container.querySelector('[data-row-key="10"]')).toBeNull());
+      await userEvent.click(screen.getByRole('link', { name: 'Sprung' }));
+      const hinweis = await screen.findByText('Florian 1 ist vom Filter verborgen');
+      expect(hinweis.closest('[role="status"]')).not.toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Florian 1 zeigen' }));
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben');
+      expect(screen.queryByText('Florian 1 ist vom Filter verborgen')).toBeNull();
     });
 
     it('mit erfasster Besatzung ist das Etikett kein Knopf', async () => {
@@ -2889,7 +2926,7 @@ describe('FahrzeugePage · Beladung im Aufklapper (LLH-1225 Teil II, design.md D
     );
   });
 
-  it('ohne Freigabe Material: kein Block „Beladung“, und die Materialliste wird nicht abgefragt', async () => {
+  it('ohne Freigabe Material: „Beladung“ steht gesperrt mit Grund, die Materialliste wird nicht abgefragt (LLH-2415)', async () => {
     server.use(
       http.get('/api/incidents/:einsatzId/module-access', () =>
         HttpResponse.json(freigabenFixture({ material: { zugriff: false } })),
@@ -2898,11 +2935,14 @@ describe('FahrzeugePage · Beladung im Aufklapper (LLH-1225 Teil II, design.md D
     const { client } = render(einsatz(), [], ef, [], [], { material: MATERIAL });
     await aufklappen();
     await screen.findByText('Kraft zur Besatzung …');
-    // Erst wenn die Freigaben geladen sind, sagt das Fehlen des Blocks etwas über das Gate.
-    await waitFor(() =>
-      expect(client.getQueryState(einsatzKeys.modulFreigaben(7))?.status).toBe('success'),
-    );
-    expect(block()).toBeNull();
+    // M16: der Block fehlt nicht, er nennt die Sperre statt der (unbekannten) Posten.
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(within(block()).getByText('Beladung')).toBeInTheDocument();
+    expect(within(block()).queryByText('Keine Beladung')).toBeNull();
+    expect(within(block()).queryByText('Stromerzeuger')).toBeNull();
+    const feld = within(block()).getByRole('combobox', { name: 'Material zuordnen' });
+    expect(feld).toBeDisabled();
+    expect(feld).toHaveAccessibleDescription('Modul Material gesperrt');
     // Nie abgefragt: weder Daten noch ein Abruf unter dem Schlüssel der Materialliste.
     expect(client.getQueryState(einsatzKeys.material(7))?.dataUpdatedAt ?? 0).toBe(0);
     expect(client.getQueryState(einsatzKeys.material(7))?.fetchStatus ?? 'idle').toBe('idle');
@@ -2971,8 +3011,6 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
    * nicht (`Datensicht`, „Was man nicht sieht, wirkt nicht“), zeigte die Liste mehr Fahrzeuge als
    * die Zahl. Deshalb stehen beide als Feld ohne Spalte in der Werkzeugzeile.
    */
-  // In der Kartenform (unter `md`) kennt die Datensicht kein Feld ohne Spalte: dort verfällt der
-  // Filter einer nicht gezeigten Spalte weiter (LLH-2472).
   it('am Fükw (1440 px) wirkt der Filter aus der Adresse auf Träger, sichtbar als Feld und Marke', async () => {
     setzeViewportBreite(1440);
     render(einsatz(), [], [erstes, zweites], [], [], {
@@ -3006,6 +3044,45 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
     );
     await screen.findByText('Florian 2');
     expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Abschnitt' })).toBeInTheDocument();
+  });
+
+  /*
+   * Am Handy (Kartenform) zeigt keine Karte Abschnitt oder Träger. Der Sprung landet trotzdem auf
+   * der gezählten Menge (LLH-2472): der Filter wirkt, Marke und Zahl stehen über den Karten, das
+   * Feld hinter „Filter“.
+   */
+  it('am Handy (390 px) wirken Abschnitt und Träger aus der Adresse, das Feld steht hinter „Filter“', async () => {
+    setzeViewportBreite(390);
+    const einheiten = [
+      { id: 1, name: 'Zug 1', abschnitt_id: 1, abschnitt_name: 'Nord', ueber_einheit_id: null },
+      { id: 2, name: 'Zug 2', abschnitt_id: 2, abschnitt_name: 'Süd', ueber_einheit_id: null },
+    ];
+    render(
+      einsatz(),
+      [],
+      [
+        { ...erstes, einheit_id: 2 },
+        { ...zweites, einheit_id: 2 },
+        { ...zweites, id: 12, fahrzeug_id: 3, funkrufname: 'Florian 3', einheit_id: 1 },
+      ],
+      [],
+      einheiten,
+      { route: '/einsaetze/7/fahrzeuge?f.abschnitt=S%C3%BCd&f.traeger=ASB' },
+    );
+    await screen.findByText('Florian 2');
+    expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.queryByText('Florian 3')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Filter Träger: ASB entfernen' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Filter Abschnitt: Süd entfernen' }),
+    ).toBeInTheDocument();
+
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Filter (2)' }));
+    expect(screen.getByRole('combobox', { name: 'Träger' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Abschnitt' })).toBeInTheDocument();
   });
 });

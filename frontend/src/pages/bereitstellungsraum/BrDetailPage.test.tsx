@@ -1829,12 +1829,16 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(within(sektion()).queryByRole('combobox')).toBeNull();
   });
 
-  it('ohne Freigabe Material: keine Sektion und kein Abruf der Materialliste', async () => {
+  it('ohne Freigabe Material: die Sektion steht gesperrt mit Grund, kein Abruf der Materialliste (LLH-2415)', async () => {
     const { abrufe } = seite(brDetail(), { freigaben: { material: { zugriff: false } } });
-    expect(await screen.findByText('Bereitgestellte Einheiten')).toBeInTheDocument();
-    // Die Freigaben sind da (das Belegen hängt nicht an ihnen), die Sektion bleibt weg.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId('br-material')).toBeNull();
+    // M16: die Sektion fehlt nicht, sie nennt die Sperre statt der (unbekannten) Posten.
+    const feld = within(await screen.findByTestId('br-material')).getByRole('combobox', {
+      name: 'Material zuordnen',
+    });
+    expect(feld).toBeDisabled();
+    expect(feld).toHaveAccessibleDescription('Modul Material gesperrt');
+    expect(sektion()).not.toHaveTextContent('Kein Material');
+    expect(within(sektion()).queryByText('Lichtmast')).toBeNull();
     expect(abrufe).toEqual([]);
   });
 
@@ -1854,12 +1858,100 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     expect(abrufe).toContain('material');
   });
 
-  it('am BR-Gerät ohne Freigabe Material: keine Sektion und kein Abruf', async () => {
+  it('am BR-Gerät ohne Freigabe Material: nur der Grund, ohne Bedienung und ohne Abruf (LLH-2415)', async () => {
     server.use(http.get('/api/auth/me', () => HttpResponse.json(GERAET_BR_ME)));
     const { abrufe } = seite(brDetail(), { freigaben: { material: { zugriff: false } } });
+    expect(
+      await within(await screen.findByTestId('br-material')).findByText('Modul Material gesperrt'),
+    ).toBeInTheDocument();
+    expect(within(sektion()).queryByRole('combobox')).toBeNull();
+    expect(within(sektion()).queryByRole('button')).toBeNull();
+    expect(abrufe).toEqual([]);
+  });
+});
+
+describe('BrDetailPage — erwartete Nachforderungen (LLH-2412)', () => {
+  const GERAET_ME = {
+    id: 9,
+    anzeigename: 'BR Alpha · Tablet',
+    benutzername: 'geraet-4',
+    system_rolle: 'keiner',
+    org_rolle: 'keine',
+    aktiv: true,
+    erstellt_at: '2026-10-04',
+    totp_aktiviert: false,
+    passwort_gesetzt: false,
+    geraet: {
+      kopplung_id: 4,
+      einsatz_id: 1,
+      ansicht: 'bereitstellungsraum',
+      br_id: 1,
+      stelle: 'BR Alpha',
+      bezeichnung: 'Tablet',
+      laeuft_ab_at: '2026-10-05 12:00:00',
+    },
+  };
+  const RTW = {
+    id: 7,
+    einsatz_id: 1,
+    art: 'RTW',
+    anzahl: 2,
+    adressat_kategorie: 'leitstelle',
+    prioritaet: 'normal',
+    status: 'angefordert',
+    angefordert_at: '2026-10-15 10:00:00',
+    erstellt_at: '2026-10-15 10:00:00',
+    erstellt_von_id: 1,
+    ist_offen: true,
+    material_ids: [],
+    einheit_ids: [],
+    einheit_ids_am_raum: [],
+    zusage_rufnamen: [],
+    ziel_br_id: 1,
+  };
+
+  function seite(br: BrDetail = brDetail()) {
+    const abrufe: string[] = [];
+    server.use(
+      http.get('/api/incidents/1', () => HttpResponse.json(einsatz())),
+      http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
+      http.get('/api/incidents/1/units', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),
+      http.get('/api/incidents/1/resource-requests', () => {
+        abrufe.push('nachforderungen');
+        return HttpResponse.json([RTW, { ...RTW, id: 8, art: 'NEF', ziel_br_id: 2 }]);
+      }),
+    );
+    renderBrDetail();
+    return abrufe;
+  }
+
+  it('nennt die Nachforderungen mit diesem Raum als Ziel mit Sprung und „Nachforderung für diesen BR“', async () => {
+    seite();
+    const sektion = await screen.findByRole('region', { name: 'Erwartet aus Nachforderungen' });
+    expect(await within(sektion).findByRole('link', { name: '2× RTW' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/nachforderungen?nachforderung=7',
+    );
+    expect(within(sektion).queryByText(/NEF/)).toBeNull();
+    expect(
+      within(sektion).getByRole('link', { name: /Nachforderung für diesen BR/ }),
+    ).toHaveAttribute('href', '/einsaetze/1/nachforderungen?neu=1&ziel_br=1');
+  });
+
+  it('ein aufgelöster Raum ist kein Ziel mehr: Liste ja, „Nachforderung für diesen BR“ nein', async () => {
+    seite(brDetail({ status: 'aufgeloest' }));
+    const sektion = await screen.findByRole('region', { name: 'Erwartet aus Nachforderungen' });
+    await within(sektion).findByRole('link', { name: '2× RTW' });
+    expect(within(sektion).queryByRole('link', { name: /Nachforderung für diesen BR/ })).toBeNull();
+  });
+
+  it('am BR-Gerät keine Sektion und kein Abruf der Nachforderungen', async () => {
+    server.use(http.get('/api/auth/me', () => HttpResponse.json(GERAET_ME)));
+    const abrufe = seite();
     expect(await screen.findByText('Bereitgestellte Einheiten')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId('br-material')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Erwartet aus Nachforderungen' })).toBeNull();
     expect(abrufe).toEqual([]);
   });
 });

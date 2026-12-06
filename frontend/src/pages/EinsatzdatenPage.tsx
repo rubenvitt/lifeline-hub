@@ -126,6 +126,7 @@ import AblaufPaneel from '../programmpunkt/AblaufPaneel';
 import EinsatzAbschlussPaneel from './einsatzdaten/EinsatzAbschlussPaneel';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 // Idempotent (mehrfaches extend ist unschädlich) — robust bei isoliertem Import.
 dayjs.extend(utc);
@@ -263,6 +264,11 @@ function ZeitpunktAngabe({
       gleich={gleicherZeitpunkt}
       pflicht={pflicht}
       darfSchreiben={darfSchreiben}
+      // Ein Ereignis in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468): einmal nachfragen.
+      ungewoehnlich={(d) => {
+        const grund = ereignisZukunft(d);
+        return grund && `„${etikett}“ ${grund}`;
+      }}
       onSpeichern={(d, { beimOeffnen }) =>
         speichern(
           etikett,
@@ -273,6 +279,8 @@ function ZeitpunktAngabe({
       eingabe={({ feld, popup, value, onChange }) => (
         <ZeitpunktEingabe
           art="ereignis"
+          // Den Abstand nennt die Angabe selbst (`ungewoehnlich`), nicht auch das Feld.
+          ohneZukunftHinweis
           {...feld}
           {...popup}
           style={{ width: '100%' }}

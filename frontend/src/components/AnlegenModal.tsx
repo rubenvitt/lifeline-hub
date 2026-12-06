@@ -10,6 +10,11 @@ export interface AnlegenModalSlot<T> {
   onClose: () => void;
   /** Wird nach erfolgreichem Anlegen mit dem neuen Datensatz aufgerufen. */
   onAngelegt?: (angelegt: T) => void;
+  /**
+   * Nur nach einem Abbruch (Knopf, Kreuz, Escape), nach `onClose`. `onClose` kommt auch nach dem
+   * Anlegen; wer beide Fälle trennt (Rückweg aus der UHS-Erfassung, LLH-2414), hört hierauf.
+   */
+  onAbgebrochen?: () => void;
 }
 
 interface Props<T, E> extends AnlegenModalSlot<T> {
@@ -35,6 +40,7 @@ export default function AnlegenModal<T, E extends object>({
   open,
   onClose,
   onAngelegt,
+  onAbgebrochen,
   titel,
   erfolgText,
   legeAn,
@@ -79,7 +85,8 @@ export default function AnlegenModal<T, E extends object>({
     abbruchGeneration.current += 1;
     angelegt.current = null;
     onClose();
-  }, [onClose]);
+    onAbgebrochen?.();
+  }, [onClose, onAbgebrochen]);
 
   return (
     <ErfassungsModal<E>
