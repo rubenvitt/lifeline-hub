@@ -387,17 +387,17 @@ export function VerbindenDialog({
     }
   };
   const optionId = (i: number) => `${listeId}-${i}`;
+  const verbindenTitel =
+    ziel?.art === 'anlegen'
+      ? `Betriebsart der neuen Sprechgruppe „${ziel.name}“`
+      : ziel
+        ? `Verbindung ${name} – ${ziel.label}`
+        : `Verbinden mit … (${name})`;
 
   return (
     <Modal
       open
-      title={
-        ziel?.art === 'anlegen'
-          ? `Betriebsart der neuen Sprechgruppe „${ziel.name}“`
-          : ziel
-            ? `Verbindung ${name} – ${ziel.label}`
-            : `Verbinden mit … (${name})`
-      }
+      title={verbindenTitel}
       footer={null}
       onCancel={onSchliessen}
       destroyOnHidden

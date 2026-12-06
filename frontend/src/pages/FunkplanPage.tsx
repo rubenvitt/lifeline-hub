@@ -531,7 +531,7 @@ function SprechgruppenSicht({
   /** `null` im Druck und im Lagebericht: dann ist die Kanalbelegung nur Anzeige. */
   bedienung: KanalBedienung | null;
 }) {
-  const { rollen } = useRollen();
+  const { token, rollen } = useRollen();
   const gedaechtnis = useListenGedaechtnis<SprechgruppenSpalteKey>('sprechgruppen', spalten, {
     einsatzId,
   });
@@ -555,7 +555,9 @@ function SprechgruppenSicht({
     // (`datensicht.guard`).
     <div data-lfh="kanalbelegung" {...kanal.rootProps}>
       {bedienung?.aktionen === null && bedienung.gesperrtGrund && (
-        <div style={{ color: rollen.gedaempft, marginBottom: 8 }}>{bedienung.gesperrtGrund}</div>
+        <div style={{ color: rollen.gedaempft, marginBottom: token.marginXS }}>
+          {bedienung.gesperrtGrund}
+        </div>
       )}
       <KanalTeilnehmerKontext.Provider value={kanal.kontext}>
         <Datensicht

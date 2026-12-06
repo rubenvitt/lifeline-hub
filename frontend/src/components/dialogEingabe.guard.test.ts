@@ -37,7 +37,7 @@ const AUSNAHMEN: Record<string, string> = {
     'Suche: ein Suchbegriff ist keine Eingabe, die verloren geht; tippt man ihn neu, ist nichts weg.',
   'command-palette/CommandPalette.tsx#?':
     'Sprungpalette: Suchfeld zum Springen, schließt gewollt mit jedem Weg hinaus.',
-  'fernmeldewesen/skizze/SkizzenDialoge.tsx#ziel ? `Verbindung ${name':
+  'fernmeldewesen/skizze/SkizzenDialoge.tsx#verbindenTitel':
     'Verbinden: Suche und Wahl einer Gegenstelle, nichts Getipptes außer dem Suchbegriff.',
 };
 
