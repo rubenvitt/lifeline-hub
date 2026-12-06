@@ -542,15 +542,15 @@ kommt bei diesen iPhones nichts an, auch kein Alarm. Der Hub meldet die Sperre d
 Einsatzleitwagen. Dort zeigt jeder Einsatz, dessen Hinweise über diesen Hub reisen, der
 Einsatzleitung und den Admins der Organisation das gelbe Band „iOS-Push über den Hub „…“ wird
 nicht zugestellt“. An der Kopplung steht „iOS-Push an Hub-Konten kommt nicht an: das Push-Relais
-sperrt den Hub (seit …)“. Die Zeit nennt, wann das Relais den Hub zuletzt abgewiesen hat. Web
+sperrt den Hub (seit …)“. Die Zeit nennt, seit wann das Relais den Hub sperrt. Web
 Push und die offene App bleiben. Der Einsatzleitwagen springt nicht selbst ein; wichtige
 Meldungen sichert die Einsatzleitung auf anderem Weg ab, etwa über Funk oder Telefon. Dafür führt
 „Kommunikationsplan“ am Band in den Kommunikationsplan des Einsatzes; ohne Zugriff auf das
 Fernmeldewesen steht dort „Kommunikationsplan (Keine Berechtigung)“. Den Betreiber des Hubs
-informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub merkt das
-erst, wenn er wieder etwas sendet, frühestens einen Tag nach der letzten Abweisung. Danach
-verschwinden Band und Hinweis mit der nächsten Meldung des Einsatzleitwagens, auch in schon
-offenen Seiten.
+informieren: Die Sperre hebt der Betreiber des Relais auf. Der Hub fragt alle
+15 Minuten beim Relais nach und merkt das Entsperren so nach spätestens etwa einer Viertelstunde,
+auch ohne dass etwas zu senden ist. Danach verschwinden Band und Hinweis mit der nächsten Meldung
+des Einsatzleitwagens, auch in schon offenen Seiten.
 
 ### Helfer-App über den Hub
 

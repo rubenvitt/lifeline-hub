@@ -36,6 +36,7 @@ import { ZURUECK_DECKKRAFT } from './skizze/SkizzenElemente';
 import { VERSCHOBEN_MELDUNG } from './skizze/useSkizzenHandlungen';
 import { tippeZeit } from '../test/zeitEingabe';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
+import type { SprechgruppenZeile } from './sprechgruppenplan';
 
 /**
  * Die Zeichenfläche als Ganzes (LFH-893, Spec-Szenarien aus `stab-fernmeldeskizze` und
@@ -119,6 +120,9 @@ function aktionenAttrappe() {
     neuAnordnen: vi.fn(async () => {}),
     ordneZu: vi.fn(async () => {}),
     loese: vi.fn(async () => {}),
+    legeSprechgruppeAn: vi.fn(),
+    aendereSprechgruppe: vi.fn(),
+    entferneSprechgruppe: vi.fn(async () => {}),
     legeVerbindungAn: vi.fn(async (von, nach, felder) => ({
       id: 99,
       von,
@@ -757,6 +761,49 @@ describe('Fernmeldeskizze — Bearbeiten ohne Zeiger (5.3, 6.3, 6.4)', () => {
     await waitFor(() => expect(aktionen!.ordneZu).toHaveBeenCalledTimes(2));
   });
 
+  it('„Verbinden mit …“ legt an: erst die Betriebsart, dann anlegen und zuordnen; Strg+Z löst nur die Zuordnung', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(sg(9, 'DMO', '606', true));
+    bild(netz(), aktionen);
+    await tabBis(user, 'eh-10');
+    await user.keyboard('v');
+    await user.type(await screen.findByRole('combobox'), '606{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    // Der Betriebsart-Schritt: noch nichts angelegt, TMO hat den Fokus.
+    expect(within(dialog).getByRole('menuitem', { name: 'TMO' })).toHaveFocus();
+    expect(aktionen.legeSprechgruppeAn).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}');
+    expect(within(dialog).getByRole('menuitem', { name: 'DMO' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'DMO'));
+    await waitFor(() => expect(aktionen.ordneZu).toHaveBeenCalledWith('eh-10', 9, undefined));
+    expect(aktionen.legeSprechgruppeAn.mock.invocationCallOrder[0]).toBeLessThan(
+      aktionen.ordneZu.mock.invocationCallOrder[0],
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(element('eh-10')));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(aktionen.loese).toHaveBeenCalledWith('eh-10', 9));
+    expect(aktionen.entferneSprechgruppe).not.toHaveBeenCalled();
+  });
+
+  it('„Verbinden mit …“ legt an: ein Scheitern des Anlegens steht im Dialog und ordnet nichts zu', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockRejectedValue(new ApiError(409, 'Gibt es schon', {}));
+    bild(netz(), aktionen);
+    await tabBis(user, 'eh-10');
+    await user.keyboard('v');
+    await user.type(await screen.findByRole('combobox'), '606{Enter}');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('menuitem', { name: 'TMO' }),
+    );
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'TMO'));
+    expect(aktionen.ordneZu).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('Datensatz inzwischen gelöscht: Rückgängig meldet, dass er nicht mehr besteht', async () => {
     const user = userEvent.setup();
     const { aktionen, neu } = bild();
@@ -1119,6 +1166,28 @@ describe('Fernmeldeskizze — Rechte und Geräte (6.5)', () => {
     expect(aktionen.legeKomponenteAn).not.toHaveBeenCalled();
   });
 
+  it('Sprechgruppe anlegen: Palette, Dialog verlangt Bezeichnung und Betriebsart, danach steht die Schiene', async () => {
+    const user = userEvent.setup();
+    const aktionen = aktionenAttrappe();
+    aktionen.legeSprechgruppeAn.mockResolvedValue(sg(9, 'DMO', '606', true));
+    bild(netz(), aktionen);
+    await user.click(screen.getByRole('button', { name: 'Palette' }));
+    await user.click(screen.getByRole('button', { name: 'Sprechgruppe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sprechgruppe anlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    expect(await within(dialog).findByText('Bezeichnung fehlt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Betriebsart fehlt')).toBeInTheDocument();
+    expect(aktionen.legeSprechgruppeAn).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Bezeichnung' }), ' 606 ');
+    await user.click(within(dialog).getByRole('radio', { name: /DMO/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(aktionen.legeSprechgruppeAn).toHaveBeenCalledWith('606', 'DMO'));
+    // Die Schiene kommt auf die Fläche (Lage geschrieben).
+    await waitFor(() =>
+      expect(aktionen.verschiebe).toHaveBeenCalledWith('sg-9', expect.any(Object), null),
+    );
+  });
+
   it('Bereich anlegen: Vorgabe „Rückwärtiger Bereich“, im sichtbaren Ausschnitt', async () => {
     const user = userEvent.setup();
     const aktionen = aktionenAttrappe();
@@ -1193,5 +1262,188 @@ describe('Fernmeldeskizze — Rechte und Geräte (6.5)', () => {
     await user.type(await screen.findByRole('combobox'), 'Marsch{Enter}');
     const menue = await screen.findByRole('menu', { name: 'Art der Verbindung' });
     expect(menue).toHaveAttribute('data-radial', 'true');
+  });
+});
+
+describe('Fernmeldeskizze — Sammelschiene als Ende der Sprechgruppe (LLH-2413)', () => {
+  /** Einsatzlokal, vom Abschnitt „EA 1“ getragen. */
+  const LOKAL = sg(5, 'DMO', '505', true);
+
+  function netzLokal(rechte: NetzRechte = ALLE): Fernmeldenetz {
+    return baueFernmeldenetz({
+      ...quellen({
+        sprechgruppen: daten([BN_BOS, LOKAL]),
+        abschnitte: daten([
+          abschnitt(1, { name: 'EA 1', sprechgruppen: [BN_BOS, LOKAL] }),
+          abschnitt(2, { name: 'EA 2', sprechgruppen: [BN_BOS] }),
+        ]),
+        einheiten: daten([]),
+      }),
+      rechte,
+    });
+  }
+
+  /** Die Kanalbelegung dazu: nur auf die Vollständigkeit der Teilnehmer kommt es an. */
+  const PLAN: readonly SprechgruppenZeile[] = [
+    {
+      key: 'sg-5',
+      id: 5,
+      bezeichnung: '505',
+      betriebsart: 'DMO',
+      bedingung: 'DMO',
+      hinweis: null,
+      herkunft: 'einsatzlokal',
+      teilnehmer: { art: 'vollstaendig', teilnehmer: [] },
+    },
+  ];
+
+  function lokalBild(extra: object = { sprechgruppenplan: PLAN }) {
+    const aktionen = aktionenAttrappe();
+    vi.mocked(aktionen.aendereSprechgruppe).mockImplementation(async (id, felder) => ({
+      ...LOKAL,
+      id,
+      ...felder,
+    }));
+    return bild(netzLokal(), aktionen, extra);
+  }
+
+  it('„Teilnehmer hinzufügen …“ öffnet den Zuordnen-Dialog, auch an der Katalog-Schiene', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal());
+    await user.click(element('sg-1')!);
+    await user.click(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'TMO BN_BOS zuordnen' });
+    expect(within(dialog).getByRole('button', { name: 'Zuordnen' })).toBeInTheDocument();
+  });
+
+  it('Katalog-Schiene: die Angaben stehen lesend da, ohne „Entfernen“', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal());
+    await user.click(element('sg-1')!);
+    expect(within(paneel()).queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
+    expect(within(paneel()).queryByRole('button', { name: 'Entfernen' })).toBeNull();
+  });
+
+  it('einsatzlokal: die Bezeichnung ändern ruft den PATCH-Weg, Strg+Z mit dem alten Wert', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Bezeichnung bearbeiten' }));
+    const feld = within(paneel()).getByRole('textbox', { name: 'Bezeichnung' });
+    await user.clear(feld);
+    await user.type(feld, '506{Enter}');
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenCalledWith(5, { bezeichnung: '506' }),
+    );
+    act(() => element('sg-5')!.focus());
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenLastCalledWith(5, { bezeichnung: '505' }),
+    );
+  });
+
+  it('einsatzlokal: die Betriebsart wechseln sendet nur sie', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('radio', { name: /TMO/ }));
+    await waitFor(() =>
+      expect(aktionen!.aendereSprechgruppe).toHaveBeenCalledWith(5, { betriebsart: 'TMO' }),
+    );
+  });
+
+  it('einsatzlokal: „Entfernen“ fragt zurück und entfernt erst mit „Lösen und entfernen“', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(frage).toHaveTextContent('DMO 505 ist 1 Stelle zugeordnet: EA 1.');
+    expect(aktionen!.entferneSprechgruppe).not.toHaveBeenCalled();
+    await user.click(within(frage).getByRole('button', { name: 'Lösen und entfernen' }));
+    await waitFor(() => expect(aktionen!.entferneSprechgruppe).toHaveBeenCalledWith(5));
+    expect(aktionen!.loese).toHaveBeenCalledWith('ab-1', 5);
+  });
+
+  it('„Abbrechen“ der Entfernen-Rückfrage lässt die Schiene gewählt', async () => {
+    const user = userEvent.setup();
+    const { aktionen } = lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    await user.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'DMO 505 entfernen?' })).toBeNull(),
+    );
+    expect(aktionen!.entferneSprechgruppe).not.toHaveBeenCalled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeInTheDocument();
+  });
+
+  it('nach dem Entfernen ist die Schiene abgewählt', async () => {
+    const user = userEvent.setup();
+    lokalBild();
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    await user.click(within(frage).getByRole('button', { name: 'Lösen und entfernen' }));
+    await waitFor(() =>
+      expect(within(paneel()).queryByRole('button', { name: 'Entfernen' })).toBeNull(),
+    );
+  });
+
+  it('ohne Recht Fernmeldewesen, aber mit Schreibweg: hinzufügen und entfernen bleiben bedienbar', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal({ ...ALLE, fernmeldewesen: false }), aktionenAttrappe(), {
+      sprechgruppenplan: PLAN,
+    });
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ })).toBeEnabled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeEnabled();
+    expect(within(paneel()).queryByText(/Fernmeldewesen: kein Schreibrecht/)).toBeNull();
+    await user.click(within(paneel()).getByRole('button', { name: 'Bezeichnung bearbeiten' }));
+    expect(within(paneel()).getByRole('textbox', { name: 'Bezeichnung' })).toBeInTheDocument();
+  });
+
+  it('fällt der Schreibweg bei offenem Dialog weg, nennt er den Grund der Seite', async () => {
+    const user = userEvent.setup();
+    const n = netzLokal();
+    const aktionen = aktionenAttrappe();
+    const props = {
+      netz: n,
+      einsatzbezeichnung: 'Großbrand Musterhausen',
+      sprechgruppenplan: PLAN,
+    };
+    const { rerender } = renderMitProviders(<FernmeldeskizzeBild {...props} aktionen={aktionen} />);
+    await user.click(element('sg-5')!);
+    await user.click(within(paneel()).getByRole('button', { name: 'Entfernen' }));
+    await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    rerender(
+      <FernmeldeskizzeBild
+        {...props}
+        aktionen={null}
+        schreibGrund="Ohne Verbindung nicht änderbar"
+      />,
+    );
+    const frage = await screen.findByRole('dialog', { name: 'DMO 505 entfernen?' });
+    expect(within(frage).getByText('Ohne Verbindung nicht änderbar')).toBeInTheDocument();
+    expect(within(frage).queryByText('Kein Schreibrecht im Einsatz')).toBeNull();
+  });
+
+  it('ohne bekannte Teilnehmerliste ist „Entfernen“ gesperrt, mit dem Grund', async () => {
+    const user = userEvent.setup();
+    lokalBild({});
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(within(paneel()).getByText(/Teilnehmer nicht vollständig bekannt/)).toBeInTheDocument();
+  });
+
+  it('ohne Schreibweg: Knöpfe gesperrt mit dem Grund, die Angaben lesend', async () => {
+    const user = userEvent.setup();
+    bild(netzLokal(), null, { sprechgruppenplan: PLAN });
+    await user.click(element('sg-5')!);
+    expect(within(paneel()).getByRole('button', { name: /^Teilnehmer hinzufügen/ })).toBeDisabled();
+    expect(within(paneel()).getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(within(paneel()).getByText('Kein Schreibrecht im Einsatz')).toBeInTheDocument();
+    expect(within(paneel()).queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
   });
 });

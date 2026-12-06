@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Einsatzabschnitt } from '../../api/types';
 import {
   canDropAbschnitt,
+  einheitLoesText,
   einheitVerschiebeText,
   canDropEinheit,
   elternKeys,
@@ -101,6 +102,8 @@ describe('verschiebeText (LFH-1212)', () => {
     expect(verschiebeText('Nord-Ost', 'Süd')).toBe('„Nord-Ost“ unter „Süd“ verschoben');
     expect(verschiebeText('Nord-Ost', null)).toBe('„Nord-Ost“ auf die oberste Ebene verschoben');
     expect(einheitVerschiebeText('1. Zug', 'Süd')).toBe('„1. Zug“ zu „Süd“ zugeordnet');
+    // Lösen aus dem Abschnitt-Detail (LLH-2410).
+    expect(einheitLoesText('1. Zug', 'Nord')).toBe('„1. Zug“ aus „Nord“ gelöst');
   });
 });
 

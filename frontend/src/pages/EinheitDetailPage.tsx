@@ -686,6 +686,7 @@ function EinheitAnsicht({
             typen={typenQuery}
             abschnitte={abschnitteQuery}
             canEdit={rechte.canEditEinheit}
+            canAnlegenAbschnitt={rechte.canAnlegenAbschnitt}
             orgDefault={orgDefault}
             onPatch={onPatch}
             feldmarke={feldmarke}

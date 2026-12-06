@@ -16,6 +16,8 @@ import { keinStehenderFehler, stehenderFehler } from '../test/stehenderFehler';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { ort, Ortsfuehler } from '../test/ortsfuehler';
 import { setzeViewportBreite } from '../test/viewport';
+import { einheitVorlageFixture } from '../test/einheitVorlagen';
+import { einheitVorlageDetailPath, fahrzeugDetailPfad } from './stammdatenDetail';
 
 const admin = adminFixture();
 const nichtAdmin = adminFixture({ system_rolle: 'keiner' });
@@ -40,11 +42,14 @@ function render(
   benutzer: typeof admin,
   posten: unknown[] = [material],
   route = '/admin/stammdaten/material',
+  vorlagen: unknown[] = [],
 ) {
   server.use(
     meHandler(benutzer),
     http.get('/api/material', () => HttpResponse.json(posten)),
     http.get('/api/material-categories', () => HttpResponse.json(['Betreuung'])),
+    // Ohne eigene Angabe steht nichts in einer Vorlage (LLH-2416).
+    http.get('/api/unit-templates', () => HttpResponse.json(vorlagen)),
   );
   return renderMitProviders(
     <>
@@ -301,6 +306,50 @@ describe('MaterialTab', () => {
  * das nächste Absenden räumt den Hinweis (react-query setzt `error` beim Übergang nach `pending`
  * zurück) — deshalb hängt der zweite Versuch, statt zu gelingen.
  */
+describe('MaterialTab — Einheiten-Vorlagen (LLH-2416)', () => {
+  it('nennt in der Spalte „Vorlagen“ jede Position mit Link, Menge und Ort', async () => {
+    setzeViewportBreite(1600);
+    render(admin, [material], undefined, [
+      einheitVorlageFixture({
+        id: 10,
+        name: 'Betreuungsgruppe',
+        fahrzeuge: [
+          {
+            auch_in: [],
+            dienststatus: 'in_dienst',
+            fahrzeug_id: 31,
+            funkrufname: 'GW-Bt 1',
+            ist_demo: false,
+          },
+        ],
+        material: [
+          {
+            id: 100,
+            art: 'verbrauchsgut',
+            bezeichnung: 'Wolldecke',
+            dienststatus: 'in_dienst',
+            ist_demo: false,
+            material_id: 1,
+            menge: 20,
+            fahrzeug_id: 31,
+          },
+        ],
+      }),
+    ]);
+
+    expect(await screen.findByRole('columnheader', { name: /Vorlagen/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Betreuungsgruppe' })).toHaveAttribute(
+      'href',
+      einheitVorlageDetailPath(10),
+    );
+    expect(screen.getByRole('link', { name: 'GW-Bt 1' })).toHaveAttribute(
+      'href',
+      fahrzeugDetailPfad(31),
+    );
+    expect(screen.getByText('· Menge 20')).toBeInTheDocument();
+  });
+});
+
 describe('MaterialTab — Fehlschlag des Statuswechsels (LFH-473)', () => {
   it('hinterlässt einen stehenden Hinweis, den das nächste Absenden räumt', async () => {
     let versuch = 0;

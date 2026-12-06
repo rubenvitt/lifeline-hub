@@ -274,6 +274,8 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             relais,
             config.betreiber_kontakt()?,
         )?;
+        // Sperrt das Relais diesen Server, fragt er alle 15 Minuten nach (LLH-2338, ADR-0163).
+        ios_push.start_sperre_check();
         tracing::warn!(
             "iOS-Push AKTIV: verschlüsselte Benachrichtigungen gehen über das Relais an Apple"
         );

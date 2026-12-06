@@ -43,6 +43,9 @@ const ERLAUBT: readonly string[] = [
   'Disponieren',
   'Registrieren',
   'Zuordnen',
+  // Sprechgruppe entfernen (LLH-2413): der Knopf nennt die Folge, mit und ohne Lösen der Zuordnungen.
+  'Entfernen',
+  'Lösen und entfernen',
   'Als weiteren Posten zuordnen',
   'Zuweisen',
   'Melden',

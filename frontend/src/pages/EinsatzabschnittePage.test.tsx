@@ -9,6 +9,7 @@ import { server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehleMenueEintrag } from '../test/menue';
+import { waehle } from '../test/auswahlListe';
 import EinsatzabschnittePage from './EinsatzabschnittePage';
 import { einsatzKeys } from '../api/queryKeys';
 import { formatiereDatenstand } from '../components/Datenstand';
@@ -1180,12 +1181,119 @@ describe('EinsatzabschnittePage', () => {
     expect(await screen.findByText('Abschnitt: Süd')).toBeInTheDocument();
   });
 
-  it('die Zuordnung der Einheiten ist ein Sprung, kein Satz (LFH-1078)', async () => {
-    server.use(...handlers('einsatzleitung', 'aktiv', [funkAbschnitt]));
-    renderPage();
-    const sprung = await screen.findByRole('link', { name: /Zu den Einheiten/ });
-    expect(sprung).toHaveAttribute('href', '/einsaetze/1/einheiten');
-    expect(screen.queryByText(/Abschnitts-Zuordnung einer Einheit/)).not.toBeInTheDocument();
+  describe('Einheiten im Abschnitt hinzufügen und lösen (LLH-2410)', () => {
+    const sued = { ...funkAbschnitt, id: 6, name: 'Süd', sortier: 1, sprechgruppen: [] };
+    const einheitBasis = {
+      einsatz_id: 1,
+      ueber_einheit_id: null,
+      typ_label: null,
+      ist: { fuehrer: 0, unterfuehrer: 0, mannschaft: 2 },
+      ist_kumuliert: { fuehrer: 0, unterfuehrer: 0, mannschaft: 2 },
+      sprechgruppen: [],
+      verbindungen: [],
+      fahrzeug_mitglieder: [],
+      personal_mitglieder: [],
+      material_mitglieder: [],
+    };
+
+    /** Zustandsbehaftet: der Neuabruf nach dem Speichern liefert den geschriebenen Stand. */
+    function mitEinheiten(
+      einheiten: { id: number; name: string; abschnitt_id: number | null }[],
+      ablehnen = false,
+    ) {
+      const stand = einheiten.map((e) => ({ ...einheitBasis, ...e }));
+      const patches: { id: number; body: unknown }[] = [];
+      server.use(
+        http.get('/api/incidents/1/units', () => HttpResponse.json(stand)),
+        ...handlers('einsatzleitung', 'aktiv', [funkAbschnitt, sued]),
+        http.patch('/api/incidents/1/units/:eid', async ({ request, params }) => {
+          const body = (await request.json()) as { abschnitt_id: number | null };
+          patches.push({ id: Number(params.eid), body });
+          if (ablehnen) {
+            return HttpResponse.json({ error: 'Einheit ist aufgelöst' }, { status: 422 });
+          }
+          const e = stand.find((x) => x.id === Number(params.eid))!;
+          e.abschnitt_id = body.abschnitt_id;
+          return HttpResponse.json(e);
+        }),
+      );
+      return patches;
+    }
+
+    it('„Einheit hinzufügen“ hängt eine Einheit aus einem anderen Abschnitt um', async () => {
+      const patches = mitEinheiten([{ id: 20, name: 'Staffel', abschnitt_id: 6 }]);
+      renderPage();
+      expect(await screen.findByText('Abschnitt: Nord')).toBeInTheDocument();
+      await waehle('Einheit hinzufügen', 'Staffel');
+      await waitFor(() =>
+        expect(patches).toEqual([
+          { id: 20, body: { abschnitt_id: 5, erwartet: { abschnitt_id: 6 } } },
+        ]),
+      );
+      expect(await screen.findByText('„Staffel“ zu „Nord“ zugeordnet')).toBeInTheDocument();
+      const detail = screen.getByRole('region', { name: 'Abschnitt: Nord' });
+      expect(within(detail).getByRole('link', { name: 'Staffel' })).toBeInTheDocument();
+    });
+
+    it('„Aus Abschnitt lösen“ hält die Zeile; „Rückgängig“ darin ordnet wieder zu', async () => {
+      const patches = mitEinheiten([{ id: 10, name: '1. Zug', abschnitt_id: 5 }]);
+      renderPage();
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Nord' });
+      await waehleMenueEintrag(
+        await within(detail).findByRole('button', { name: 'Aktionen zu 1. Zug' }),
+        'Aus Abschnitt lösen',
+      );
+      await waitFor(() =>
+        expect(patches).toEqual([
+          { id: 10, body: { abschnitt_id: null, erwartet: { abschnitt_id: 5 } } },
+        ]),
+      );
+      expect(await screen.findByText('„1. Zug“ aus „Nord“ gelöst')).toBeInTheDocument();
+      expect(await within(detail).findByRole('button', { name: '1. Zug gelöst' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await userEvent.click(
+        within(detail).getByRole('button', { name: 'Rückgängig: 1. Zug zurück in Nord' }),
+      );
+      await waitFor(() =>
+        expect(patches[1]).toEqual({
+          id: 10,
+          body: { abschnitt_id: 5, erwartet: { abschnitt_id: null } },
+        }),
+      );
+      expect(
+        await within(detail).findByRole('button', { name: 'Aktionen zu 1. Zug' }),
+      ).toBeInTheDocument();
+    });
+
+    it('eine Ablehnung steht unter der Liste, kein Toast', async () => {
+      mitEinheiten([{ id: 10, name: '1. Zug', abschnitt_id: 5 }], true);
+      renderPage();
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Nord' });
+      await waehleMenueEintrag(
+        await within(detail).findByRole('button', { name: 'Aktionen zu 1. Zug' }),
+        'Aus Abschnitt lösen',
+      );
+      expect(await within(detail).findByText('Nicht gelöst')).toBeInTheDocument();
+      expect(within(detail).getByText('Einheit ist aufgelöst')).toBeInTheDocument();
+    });
+
+    it('ohne Freigabe Einheiten weder Auswahl noch ⋮', async () => {
+      mitEinheiten([{ id: 10, name: '1. Zug', abschnitt_id: 5 }]);
+      server.use(
+        http.get('/api/incidents/1/module-access', () =>
+          HttpResponse.json(freigabenFixture({ einheiten: { zugriff: false } })),
+        ),
+      );
+      renderPage();
+      const detail = await screen.findByRole('region', { name: 'Abschnitt: Nord' });
+      await within(detail).findByText('1. Zug');
+      await waitFor(() =>
+        expect(within(detail).queryByRole('combobox', { name: 'Einheit hinzufügen' })).toBeNull(),
+      );
+      expect(within(detail).queryByRole('button', { name: 'Aktionen zu 1. Zug' })).toBeNull();
+    });
   });
 
   describe('Sprung auf die Lagekarte (LLH-1349)', () => {

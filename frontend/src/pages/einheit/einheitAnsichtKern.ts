@@ -101,6 +101,11 @@ export interface EinheitRechte {
   hasBesatzung: boolean;
   /** Freigabe Material: die Materialliste des Einsatzes wird abgefragt (Angebot der Auswahl). */
   hasMaterialListe: boolean;
+  /**
+   * Schreiben + Einheiten + Einsatzabschnitte: im Feld „Abschnitt“ einen fehlenden Abschnitt
+   * anlegen (LLH-2410); der Server verlangt für das Anlegen die Freigabe Einsatzabschnitte.
+   */
+  canAnlegenAbschnitt: boolean;
 }
 
 /**
@@ -129,6 +134,7 @@ export function buildEinheitRechte(
     hasFahrzeugLink: fahrzeuge,
     hasBesatzung: personal && fahrzeuge,
     hasMaterialListe: isOffen('material'),
+    canAnlegenAbschnitt: einheiten && isOffen('einsatzabschnitte'),
   };
 }
 

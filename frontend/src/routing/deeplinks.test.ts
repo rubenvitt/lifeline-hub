@@ -906,6 +906,9 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('einheitAusVorlagePfad liegt unter den Einheiten, nicht auf einer Detail-ID (LLH-1049)', () => {
     expect(einheitAusVorlagePfad(E, 3)).toBe('/einsaetze/5/einheiten/aus-vorlage/3');
     expect(einheitAusVorlagePfad(E, 3)).not.toBe(einheitDetailPfad(E, 3));
+    // Der Abschnitt aus „Einheit bilden“ geht mit (LLH-2410).
+    expect(einheitAusVorlagePfad(E, 3, 7)).toBe('/einsaetze/5/einheiten/aus-vorlage/3?abschnitt=7');
+    expect(einheitAusVorlagePfad(E, 3, null)).toBe('/einsaetze/5/einheiten/aus-vorlage/3');
   });
   it('einheitenPfad mit ?einheit=', () => {
     expect(einheitenPfad(E, { einheit: 4 })).toBe('/einsaetze/5/einheiten?einheit=4');

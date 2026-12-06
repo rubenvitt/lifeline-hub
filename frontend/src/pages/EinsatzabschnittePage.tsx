@@ -26,8 +26,6 @@ import {
   type AbschnittPatch,
 } from '../api/einsatzabschnitte';
 import type { Einheit, Einsatzabschnitt } from '../api/types';
-import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
-import { Liste, ListenEintrag } from '../components/Liste';
 import {
   SeitenFehler,
   SeitenLeer,
@@ -40,20 +38,11 @@ import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import EinsatzSeite from '../components/EinsatzSeite';
-import {
-  Augenbraue,
-  Paneel,
-  Segmentleiste,
-  Stapel,
-  Textstufe,
-  Knopfreihe,
-  monoStil,
-  useRollen,
-  schriftStil,
-} from '../components/instrument';
+import { Paneel, Segmentleiste, Textstufe, Knopfreihe, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
 import { abschnittStaerken, einheitenImAbschnitt } from './einsatzabschnitte/abschnittStaerke';
 import AbschnittKnoten from './einsatzabschnitte/AbschnittKnoten';
+import AbschnittEinheiten from './einsatzabschnitte/AbschnittEinheiten';
 import {
   schreibeSprechgruppen,
   type SprechgruppenAenderung,
@@ -70,8 +59,6 @@ import {
 } from '../components/verbindungen';
 import { abrufZustand, angehaltenOhneStand } from '../api/abrufZustand';
 import {
-  einheitDetailPfad,
-  einheitenPfad,
   lagekartePfad,
   parseAbschnittFeld,
   ABSCHNITTE_ANSICHT_ERLAUBT,
@@ -95,6 +82,7 @@ import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { useGehaltenerBaum } from '../components/organigramm/useGehaltenerBaum';
 import { wartendText } from '../components/organigramm/baumSchleuse';
 import {
+  einheitLoesText,
   einheitVerschiebeText,
   elternKeys,
   buildGliederungKnoten,
@@ -115,8 +103,6 @@ import {
 } from './einsatzabschnitte/GliederungDrag';
 import VerschiebenDialog from './einsatzabschnitte/VerschiebenDialog';
 import { useNewGesture } from './einsatzabschnitte/useNewGesture';
-import { Marke } from '../components/instrument/Marke';
-import { KennungsLink } from '../components/kennungsLink';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 
 /**
@@ -200,7 +186,13 @@ interface Verschiebung {
   name: string;
   von: number | null;
   nach: number | null;
-  quelle: 'drag' | 'menue' | 'rueckgaengig';
+  /** `detail`: Hinzufügen und Lösen in „Zugeordnete Einheiten“ (LLH-2410). */
+  quelle: 'drag' | 'menue' | 'rueckgaengig' | 'detail';
+  /**
+   * Nach dem Erfolg, VOR dem Abgleich des Zwischenspeichers: die gelöste Zeile hält ihre Stelle
+   * (`useHoldGeloest`), bevor die Liste sie verliert.
+   */
+  beiErfolg?: () => void;
 }
 
 /** Was am Zeiger hängt, solange gezogen wird. */
@@ -246,12 +238,17 @@ export default function EinsatzabschnittePage() {
   const [dragFehler, setDragFehler] = useState<unknown>(null);
   const [dialogFehler, setDialogFehler] = useState<unknown>(null);
   const [rueckFehler, setRueckFehler] = useState<unknown>(null);
+  /** Grund aus „Zugeordnete Einheiten“ (Hinzufügen, Lösen), unter der Liste (LLH-2410). */
+  const [einheitenFehler, setEinheitenFehler] = useState<{
+    fehler: unknown;
+    titel: string;
+  } | null>(null);
   /** Zugeklappte Abschnitte; alles andere steht offen, auch ein Abschnitt, der eben Kinder bekam. */
   const [zugeklappt, setZugeklappt] = useState<ReadonlySet<number>>(() => new Set());
   const weitereRef = useRef<HTMLSpanElement>(null);
   const { abBreite } = useViewport();
   const breit = abBreite('md');
-  const { token, rollen } = useRollen();
+  const { token } = useRollen();
   // Je Einsatz, damit ein Einsatzwechsel in derselben Instanz nicht die Ansicht des vorigen
   // mitnimmt (Muster `FahrzeugePage`).
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück, ein anderer Einsatz
@@ -537,15 +534,25 @@ export default function EinsatzabschnittePage() {
 
   const einsatzRef = useRef(einsatzId);
   einsatzRef.current = einsatzId;
-  const setzeFehler = (quelle: Verschiebung['quelle'], fehler: unknown) =>
-    (quelle === 'drag' ? setDragFehler : quelle === 'menue' ? setDialogFehler : setRueckFehler)(
+  const setzeFehler = (v: Verschiebung, fehler: unknown) => {
+    if (v.quelle === 'detail') {
+      setEinheitenFehler(
+        fehler == null
+          ? null
+          : { fehler, titel: v.nach === null ? 'Nicht gelöst' : 'Nicht zugeordnet' },
+      );
+      return;
+    }
+    (v.quelle === 'drag' ? setDragFehler : v.quelle === 'menue' ? setDialogFehler : setRueckFehler)(
       fehler,
     );
+  };
   // Ein Einsatzwechsel in derselben Instanz räumt die Gründe: ihr Ort ist ein anderer Einsatz.
   useEffect(() => {
     setDragFehler(null);
     setDialogFehler(null);
     setRueckFehler(null);
+    setEinheitenFehler(null);
     setVerschiebenFuer(null);
     setAufloesenFuer(null);
   }, [einsatzId]);
@@ -616,7 +623,7 @@ export default function EinsatzabschnittePage() {
     },
     // Jede Quelle räumt nur ihren eigenen Grund: ein Rückgängig aus dem Toast nimmt dem offenen
     // Dialog seinen nicht.
-    onMutate: (v) => setzeFehler(v.quelle, null),
+    onMutate: (v) => setzeFehler(v, null),
     onSuccess: (ergebnis, v) => {
       // Nach einem Einsatzwechsel gehört die Antwort nicht mehr zu dieser Ansicht.
       if (v.einsatzId !== einsatzRef.current) return;
@@ -629,6 +636,8 @@ export default function EinsatzabschnittePage() {
         if (v.quelle === 'menue') setVerschiebenFuer(null);
         return;
       }
+      // Die gelöste Zeile hält, bevor die Liste sie verliert (LLH-2410).
+      v.beiErfolg?.();
       if (v.art === 'abschnitt') {
         const neu = (
           qc.getQueryData<Einsatzabschnitt[]>(einsatzKeys.abschnitte(v.einsatzId)) ?? []
@@ -654,17 +663,27 @@ export default function EinsatzabschnittePage() {
       // Nur der eigene Weg schließt den Dialog; ein Zug oder Rückgängig daneben lässt ihn offen.
       if (v.quelle === 'menue') setVerschiebenFuer(null);
       if (v.quelle === 'rueckgaengig') return;
-      const ziel = v.nach === null ? null : (abschnitte.find((a) => a.id === v.nach)?.name ?? '');
+      const nameVon = (aid: number | null) => abschnitte.find((a) => a.id === aid)?.name ?? '';
+      const ziel = v.nach === null ? null : nameVon(v.nach);
       zeigeRueckgaengig(
         message,
         v.art === 'abschnitt'
           ? verschiebeText(v.name, ziel)
-          : einheitVerschiebeText(v.name, ziel ?? ''),
-        () => verschieben.mutate({ ...v, von: v.nach, nach: v.von, quelle: 'rueckgaengig' }),
+          : ziel === null
+            ? einheitLoesText(v.name, nameVon(v.von))
+            : einheitVerschiebeText(v.name, ziel),
+        () =>
+          verschieben.mutate({
+            ...v,
+            von: v.nach,
+            nach: v.von,
+            quelle: 'rueckgaengig',
+            beiErfolg: undefined,
+          }),
       );
     },
     onError: (fehler, v) => {
-      if (v.einsatzId === einsatzRef.current) setzeFehler(v.quelle, fehler);
+      if (v.einsatzId === einsatzRef.current) setzeFehler(v, fehler);
     },
   });
 
@@ -782,11 +801,7 @@ export default function EinsatzabschnittePage() {
   const verschiebenAbschnitt =
     verschiebenFuer != null ? (abschnitte.find((a) => a.id === verschiebenFuer) ?? null) : null;
   const personal = personalQuery.data ?? [];
-  // Dieselbe Menge wie die Stärke daneben (LLH-1744): wer im Abschnitt steht, auch mit
-  // geerbtem Abschnitt; jede mit ihrer eigenen Stärke, so ergibt die Liste die „Stärke“.
   const alleEinheiten = einheitenQuery.data ?? [];
-  const zugeordneteEinheiten = aktuell ? einheitenImAbschnitt(alleEinheiten, aktuell.id) : [];
-  const einheitName = new Map(alleEinheiten.map((e) => [e.id, e.name]));
 
   // Zwei Werte, getrennt beschriftet: „eigene" (Bedeutung der Bestandszeile) und „inkl.
   // Unterabschnitte".
@@ -828,60 +843,53 @@ export default function EinsatzabschnittePage() {
   const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
   const wiederholeAbschnitte = () => void abschnitteQuery.refetch();
 
-  const einheitenListe = (
-    <>
-      <Augenbraue
-        als="h3"
-        style={{ display: 'block', marginTop: token.marginLG, marginBottom: token.marginXS }}
-      >
-        Zugeordnete Einheiten
-      </Augenbraue>
-      <Liste
-        size="small"
-        emptyText="Keine Einheiten zugeordnet"
-        dataSource={zugeordneteEinheiten}
-        renderItem={(e) => (
-          <ListenEintrag>
-            <Stapel richtung="zeile" abstand="xs" ausrichten="mitte">
-              {darfSchreiben && (
-                <DragHandle
-                  daten={{
-                    art: 'einheit',
-                    id: e.id,
-                    name: e.name,
-                    // Der wirksame Abschnitt, in dem die Liste sie zeigt (LLH-1744): eine Einheit
-                    // mit geerbtem Abschnitt lässt sich nicht auf ihn selbst ziehen.
-                    abschnittId: aktuell?.id ?? e.abschnitt_id ?? null,
-                  }}
-                />
-              )}
-              {/* Die Einheit ist das andere Ende der Zuordnung (LLH-2275): ihr Name führt auf ihre
-                  Ansicht. Gezogen wird nur am Griff davor, der Link bleibt ein gewöhnlicher Klick. */}
-              <KennungsLink to={einheitDetailPfad(einsatzId, e.id)}>{e.name}</KennungsLink>
-              {e.typ_label && <Marke>{e.typ_label}</Marke>}
-              <span style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
-                eigene{' '}
-                <span style={monoStil('monoKlein')}>
-                  <StaerkeAnzeige wert={e.ist} />
-                </span>
-              </span>
-              {e.abschnitt_id == null && e.ueber_einheit_id != null && (
-                <Textstufe ton="gedaempft">
-                  über {einheitName.get(e.ueber_einheit_id) ?? 'Obereinheit'}
-                </Textstufe>
-              )}
-            </Stapel>
-          </ListenEintrag>
-        )}
-      />
-      {/* Die Zuordnung setzt die Einheit (Feld „Abschnitt“ ihrer Detailseite): ein Sprung
-          dorthin statt eines Satzes (LFH-1078). */}
-      <div style={{ marginTop: token.marginXS }}>
-        <SprungKnopf to={einheitenPfad(einsatzId)} gesperrt={istGesperrt('einheiten')}>
-          Zu den Einheiten
-        </SprungKnopf>
-      </div>
-    </>
+  // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410).
+  const darfZuordnen = darfSchreiben && !istGesperrt('einheiten');
+  const einheitenListe = aktuell && (
+    <AbschnittEinheiten
+      einsatzId={einsatzId}
+      abschnitt={aktuell}
+      einheiten={alleEinheiten}
+      abschnitte={abschnitte}
+      darfZuordnen={darfZuordnen}
+      laeuft={verschieben.isPending}
+      fehler={einheitenFehler}
+      onZuordnen={(e) =>
+        verschieben.mutate({
+          einsatzId,
+          art: 'einheit',
+          id: e.id,
+          name: e.name,
+          von: e.abschnitt_id ?? null,
+          nach: aktuell.id,
+          quelle: 'detail',
+        })
+      }
+      onLoesen={(e, beiErfolg) =>
+        verschieben.mutate({
+          einsatzId,
+          art: 'einheit',
+          id: e.id,
+          name: e.name,
+          von: aktuell.id,
+          nach: null,
+          quelle: 'detail',
+          beiErfolg,
+        })
+      }
+      onRueckgaengig={(e, beiErfolg) =>
+        verschieben.mutate({
+          einsatzId,
+          art: 'einheit',
+          id: e.id,
+          name: e.name,
+          von: null,
+          nach: aktuell.id,
+          quelle: 'rueckgaengig',
+          beiErfolg,
+        })
+      }
+    />
   );
 
   return (

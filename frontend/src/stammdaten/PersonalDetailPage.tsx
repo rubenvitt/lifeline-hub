@@ -34,6 +34,7 @@ import { useStammdatenHerkunft, VOM_HUB_TEXT } from '../instanz/herkunft';
 import { teilwortSuche } from '../components/teilwortSuche';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
+import { PersonVorlagenPaneel } from './VorlagenPaneel';
 
 interface FormWerte {
   name: string;
@@ -276,6 +277,8 @@ export default function PersonalDetailPage() {
             </div>
           </AenderungsstandProvider>
         </Form>
+        {/* Rückrichtung der Einheiten-Vorlagen (LLH-2416): nur lesend, geändert wird an der Vorlage. */}
+        <PersonVorlagenPaneel personalId={id} />
       </AdminPage>
     </div>
   );

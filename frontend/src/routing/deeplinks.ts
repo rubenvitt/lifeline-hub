@@ -1157,10 +1157,16 @@ export function parseEinheitFeld(params: URLSearchParams): EinheitFeld | undefin
 
 /**
  * Seite „Einheit aus Vorlage bilden“ (LLH-1049): statisches Segment unter den Einheiten, damit sie
- * nicht mit der Detail-ID kollidiert. Erreicht über den Dialog „Einheit bilden“.
+ * nicht mit der Detail-ID kollidiert. Erreicht über den Dialog „Einheit bilden“; dessen Abschnitt
+ * geht als `?abschnitt=<id>` mit und belegt das Feld der Seite vor (LLH-2410).
  */
-export function einheitAusVorlagePfad(einsatzId: number, vorlageId: number): string {
-  return `${einsatzModulPfad(einsatzId, 'einheiten')}/aus-vorlage/${vorlageId}`;
+export function einheitAusVorlagePfad(
+  einsatzId: number,
+  vorlageId: number,
+  abschnittId?: number | null,
+): string {
+  const pfad = `${einsatzModulPfad(einsatzId, 'einheiten')}/aus-vorlage/${vorlageId}`;
+  return abschnittId != null ? `${pfad}?abschnitt=${abschnittId}` : pfad;
 }
 
 /**

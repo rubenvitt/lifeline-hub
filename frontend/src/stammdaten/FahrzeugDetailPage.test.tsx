@@ -8,8 +8,9 @@ import { globalKeys } from '../api/queryKeys';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import FahrzeugDetailPage from './FahrzeugDetailPage';
 import FahrzeugeTab from './FahrzeugeTab';
-import { fahrzeugDetailPfad } from './stammdatenDetail';
+import { einheitVorlageDetailPath, fahrzeugDetailPfad } from './stammdatenDetail';
 import { adminFixture } from '../test/fixtures';
+import { einheitVorlageFixture } from '../test/einheitVorlagen';
 
 /**
  * Die Fahrzeug-Detailroute (LFH-346).
@@ -56,6 +57,8 @@ function handler(
 ) {
   server.use(
     meHandler(benutzer),
+    // Ohne eigene Angabe steht nichts in einer Vorlage (LLH-2416).
+    http.get('/api/unit-templates', () => HttpResponse.json([])),
     http.get('/api/vehicles', () => HttpResponse.json(fahrzeuge)),
     http.get('/api/vehicle-suggestions', () =>
       HttpResponse.json({
@@ -330,6 +333,37 @@ describe('FahrzeugDetailPage — Verlassen-Schutz (LFH-979)', () => {
 });
 
 /** LFH-733 (Spec `demo-daten`): der Seitenkopf kennzeichnet ein Demo-Fahrzeug. */
+describe('FahrzeugDetailPage — Einheiten-Vorlagen (LLH-2416)', () => {
+  it('nennt die Vorlagen, die das Fahrzeug führen, mit Link auf die Vorlage', async () => {
+    handler();
+    server.use(
+      http.get('/api/unit-templates', () =>
+        HttpResponse.json([
+          einheitVorlageFixture({
+            id: 10,
+            name: 'Löschgruppe Mitte',
+            fahrzeuge: [
+              {
+                auch_in: [],
+                dienststatus: 'in_dienst',
+                fahrzeug_id: 7,
+                funkrufname: 'Florian 1',
+                ist_demo: false,
+              },
+            ],
+          }),
+        ]),
+      ),
+    );
+    renderRoute('/admin/stammdaten/fahrzeuge/7');
+
+    expect(await screen.findByRole('link', { name: 'Löschgruppe Mitte' })).toHaveAttribute(
+      'href',
+      einheitVorlageDetailPath(10),
+    );
+  });
+});
+
 describe('FahrzeugDetailPage — Demo-Marke', () => {
   it.each([
     [true, 'zeigt'],
