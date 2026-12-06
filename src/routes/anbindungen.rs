@@ -396,7 +396,7 @@ pub async fn aendern(
     };
     let (org_id, von) = (admin.org_id, admin.id);
     let admin_name = admin.anzeigename.clone();
-    let (vorher, nachher, etb, anzeige) = crate::write_retry!(&state.pool, |conn| {
+    let (vorher, nachher, etb, ablauf, anzeige) = crate::write_retry!(&state.pool, |conn| {
         // Am gekoppelten ELW nur auf genau `meldungen:write` (LLH-2112, wie beim Anlegen): sonst
         // fiele ein Zugang still unter die Sperre und käme mit seiner Freigabe ohne neue
         // Entscheidung zurück, sobald die Scopes wieder passen.
@@ -407,6 +407,11 @@ pub async fn aendern(
                 }
             }
         }
+        // Ist der Zugang abgelaufen, endete seine Freigabe mit dem Ablauf (LLH-2337). Meist hat
+        // der Takt des Erinnerungs-Planers sie schon beendet; sonst fällt sie hier, mit demselben
+        // Eintrag, bevor ein verlängertes „gültig bis“ sie wieder wirken ließe. Ein fremder
+        // Zugang endet unten mit 404, und die Transaktion fällt mit.
+        let ablauf = super::einsatz_anbindungen::ablauf_beenden_tx(&mut *conn, &id, &jetzt).await?;
         let (vorher, nachher) = zugang::aendern(&mut *conn, org_id, &id, &aenderung, &jetzt)
             .await?
             .ok_or(AppError::NotFound)?;
@@ -415,9 +420,6 @@ pub async fn aendern(
         // freigegeben; liest der Zugang mehr oder weniger, entscheidet sie neu. Sonst läse ein
         // Einsatzbuch, dem ein Admin „Lage lesen“ dazugibt, sofort die Lage, und ein Recht, das
         // entzogen und wiedergegeben wird, käme ohne neue Entscheidung zurück.
-        // Dasselbe gilt für einen abgelaufenen Zugang: seine Freigabe endete mit dem Ablauf, die
-        // Zeile steht aber noch. Sie fällt hier, bevor ein verlängertes „gültig bis“ sie wieder
-        // wirken ließe.
         let mit_bezug = |z: &Zugang| -> Vec<Scope> {
             z.scopes
                 .iter()
@@ -447,19 +449,15 @@ pub async fn aendern(
                 )
             };
             freigabe_entziehen_tx(&mut *conn, &nachher.id, von, &text).await?
-        } else if vorher.is_abgelaufen(&jetzt) {
-            let text = format!(
-                "Die Freigabe dieses Einsatzes für die Anbindung „{}“ ist mit deren Ablauf \
-                 beendet.",
-                nachher.name
-            );
-            freigabe_entziehen_tx(&mut *conn, &nachher.id, von, &text).await?
         } else {
             None
         };
         let anzeige = AnbindungAnzeige::load(&mut *conn, &nachher, &jetzt, true).await?;
-        Ok((vorher, nachher, etb, anzeige))
+        Ok((vorher, nachher, etb, ablauf, anzeige))
     })?;
+    if let Some(ende) = &ablauf {
+        super::einsatz_anbindungen::ablauf_verteilen(&state.live, ende);
+    }
     if let Some((einsatz_id, etb_id)) = etb {
         state.live.publiziere(einsatz_id, etb_id);
         // Seine offenen Vorschläge sind damit verfallen (LLH-2180).

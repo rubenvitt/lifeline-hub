@@ -502,13 +502,7 @@ async fn ablauf_beendet_die_freigabe_auch_wenn_der_zugang_verlaengert_wird() {
     );
 
     // Abgelaufen: 401 für das Fremdsystem, die Verwaltung nennt keinen Einsatz mehr.
-    sqlx::query(
-        "UPDATE maschinenzugang SET gueltig_bis = datetime('now', '-1 minute') WHERE id = ?",
-    )
-    .bind(&zid)
-    .execute(&pool)
-    .await
-    .unwrap();
+    let ablauf = ablaufen_lassen(&pool, &zid).await;
     assert!(lage(&app, &monitor).await.is_none(), "401 nach dem Ablauf");
     let a = anbindung(&app, &admin, &zid).await;
     assert_eq!(a["einsatz_freigebbar"], json!(false));
@@ -542,6 +536,17 @@ async fn ablauf_beendet_die_freigabe_auch_wenn_der_zugang_verlaengert_wird() {
         1,
         "{etb:?}"
     );
+    // Auch über die Änderung steht das Ende zum Zeitpunkt des Ablaufs, nicht der Änderung
+    // (LLH-2337).
+    let zeit: String = sqlx::query_scalar(
+        "SELECT ereigniszeit FROM etb_eintrag \
+         WHERE einsatz_id = ? AND inhalt LIKE '%mit deren Ablauf beendet%'",
+    )
+    .bind(einsatz)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(zeit, ablauf, "Ereigniszeit ist der Ablauf");
 
     // Die Einsatzleitung gibt neu frei.
     freigeben(&app, &admin, einsatz, &zid).await;
@@ -549,6 +554,116 @@ async fn ablauf_beendet_die_freigabe_auch_wenn_der_zugang_verlaengert_wird() {
         lage(&app, &monitor).await.unwrap()["einsatz"]["id"],
         json!(einsatz)
     );
+}
+
+/// Ein Takt des Erinnerungs-Planers (LLH-2337): er beendet abgelaufene Freigaben.
+async fn takt(pool: &sqlx::SqlitePool) {
+    lifeline_hub::erinnerung::scheduler::tick_einmal(
+        pool,
+        &lifeline_hub::live::LiveHub::new(),
+        chrono::Utc::now(),
+    )
+    .await;
+}
+
+/// Setzt „gültig bis“ eines Zugangs eine Minute in die Vergangenheit und liefert den Wert.
+async fn ablaufen_lassen(pool: &sqlx::SqlitePool, zugang: &str) -> String {
+    sqlx::query_scalar(
+        "UPDATE maschinenzugang SET gueltig_bis = datetime('now', '-1 minute') WHERE id = ? \
+         RETURNING gueltig_bis",
+    )
+    .bind(zugang)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+const ABLAUF_TEXT: &str = "für die Anbindung „FüKW Monitor“ ist mit deren Ablauf beendet";
+
+/// LLH-2337: Verstreicht „gültig bis“, steht das Ende der Freigabe im ETB, ohne dass jemand die
+/// Anbindung ändert, mit dem Zeitpunkt des Ablaufs und genau einmal.
+#[tokio::test]
+async fn ablauf_steht_ohne_aenderung_mit_seinem_zeitpunkt_im_etb() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen_mit(&app, &admin, "Stadtfest").await;
+    let monitor = angebunden_als(
+        &app,
+        &admin,
+        "FüKW Monitor",
+        json!(["lage:read"]),
+        &schluessel(1),
+        IP,
+    )
+    .await;
+    let zid = monitor.zugang_id.clone();
+    freigeben(&app, &admin, einsatz, &zid).await;
+
+    // Vor dem Ablauf ändert der Takt nichts.
+    sqlx::query("UPDATE maschinenzugang SET gueltig_bis = datetime('now', '+1 hour') WHERE id = ?")
+        .bind(&zid)
+        .execute(&pool)
+        .await
+        .unwrap();
+    takt(&pool).await;
+    assert_eq!(freigaben(&pool).await, 1);
+
+    let ablauf = ablaufen_lassen(&pool, &zid).await;
+    takt(&pool).await;
+    assert_eq!(freigaben(&pool).await, 0, "die Freigabe ist beendet");
+    let eintraege: Vec<(String, String)> = sqlx::query_as(
+        "SELECT inhalt, ereigniszeit FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE ?",
+    )
+    .bind(einsatz)
+    .bind(format!("%{ABLAUF_TEXT}%"))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(eintraege.len(), 1, "{eintraege:?}");
+    assert_eq!(eintraege[0].1, ablauf, "Ereigniszeit ist der Ablauf");
+
+    // Ein zweiter Takt und die spätere Änderung des Admins schreiben keinen zweiten Eintrag.
+    takt(&pool).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "PATCH",
+        &format!("{ANBINDUNGEN}/{zid}"),
+        &admin,
+        Some(&json!({"gueltig_bis": "2099-01-01 00:00:00"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let etb = system_etb_inhalte(&app, &admin, einsatz).await;
+    assert_eq!(zaehle(&etb, ABLAUF_TEXT), 1, "{etb:?}");
+
+    // An einem Einsatz, der nicht mehr läuft, fällt die Zeile ohne Eintrag.
+    let zweiter = einsatz_anlegen_mit(&app, &admin, "Marathon").await;
+    let wache = angebunden_als(
+        &app,
+        &admin,
+        "Wache",
+        json!(["lage:read"]),
+        &schluessel(2),
+        IP,
+    )
+    .await;
+    freigeben(&app, &admin, zweiter, &wache.zugang_id).await;
+    sqlx::query("UPDATE einsatz SET status = 'abgeschlossen' WHERE id = ?")
+        .bind(zweiter)
+        .execute(&pool)
+        .await
+        .unwrap();
+    ablaufen_lassen(&pool, &wache.zugang_id).await;
+    takt(&pool).await;
+    assert_eq!(freigaben(&pool).await, 0);
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE '%Ablauf beendet%'",
+    )
+    .bind(zweiter)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0, "kein Eintrag an einem abgeschlossenen Einsatz");
 }
 
 /// Die Org des Admins meldet sich bei einem Hub (aktive Kopplung, meldende Seite).
@@ -967,4 +1082,117 @@ async fn am_spiegel_gilt_die_freigabe_hier_und_das_etb_geht_als_antrag_an_den_fu
     assert!(lage(&hub.app, &monitor).await.unwrap()["einsatz"].is_null());
     let antraege_nachher: i64 = eine(&hub.pool, "SELECT COUNT(*) FROM spiegel_antrag").await;
     assert_eq!(antraege_nachher, antraege, "kein Antrag nach dem Abgleich");
+}
+
+/// LLH-2337: Läuft eine Anbindung ab, die einen Spiegel liest, geht das Ende als Antrag an den
+/// Führer, im Namen der Person, die freigegeben hat, mit dem Zeitpunkt des Ablaufs und genau
+/// einmal. Gehört sie dort nicht zur Führung, endet die Freigabe ohne Antrag.
+#[tokio::test]
+async fn ablauf_am_spiegel_geht_als_antrag_an_den_fuehrer() {
+    use instanz_hilfen::{eine, exec, gekoppelt, lokale_id, melden};
+
+    let (hub, elw) = gekoppelt().await;
+    melden(&elw).await;
+    let (s, v) = anfrage_json(
+        &hub.app,
+        "POST",
+        "/api/users",
+        &hub.admin,
+        Some(&json!({"anzeigename": "Erika", "benutzername": "erika",
+                     "passwort": "erikapw12345"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    exec(
+        &hub.pool,
+        "UPDATE benutzer SET passwort_wechsel_pflicht = 0",
+    )
+    .await;
+    let erika = login_cookie(&hub.app, "erika", "erikapw12345").await;
+    melden(&elw).await;
+    let erika_elw = lokale_id(&elw, "benutzer", "benutzername", "erika").await;
+    let e = einsatz_anlegen_mit(&elw.app, &elw.admin, "Deichbruch").await;
+    rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "einsatzleitung").await;
+    let abgleichen = || async {
+        lifeline_hub::instanz::spiegel::takt::durchlauf(&elw.pool, Some(&elw.app), true)
+            .await
+            .unwrap();
+    };
+    abgleichen().await;
+    let s: i64 = eine(&hub.pool, "SELECT einsatz_id FROM einsatz_spiegel").await;
+
+    let monitor = angebunden_als(
+        &hub.app,
+        &hub.admin,
+        "FüKW Monitor",
+        json!(["lage:read"]),
+        &schluessel(1),
+        IP,
+    )
+    .await;
+    let (status, v) = freigeben(&hub.app, &erika, s, &monitor.zugang_id).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    // Eine zweite Anbindung gibt der Admin frei; er leitet den Spiegel nicht.
+    let wache = angebunden_als(
+        &hub.app,
+        &hub.admin,
+        "Wache",
+        json!(["lage:read"]),
+        &schluessel(2),
+        IP,
+    )
+    .await;
+    let (status, v) = freigeben(&hub.app, &erika, s, &wache.zugang_id).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    exec(
+        &hub.pool,
+        &format!(
+            "UPDATE maschinenzugang_freigabe SET freigegeben_von = \
+             (SELECT id FROM benutzer WHERE benutzername = 'admin') \
+             WHERE zugang_id = '{}'",
+            wache.zugang_id
+        ),
+    )
+    .await;
+
+    let ablauf = ablaufen_lassen(&hub.pool, &monitor.zugang_id).await;
+    ablaufen_lassen(&hub.pool, &wache.zugang_id).await;
+    takt(&hub.pool).await;
+    takt(&hub.pool).await;
+    assert_eq!(
+        freigaben(&hub.pool).await,
+        0,
+        "beide Freigaben sind beendet"
+    );
+    let antraege: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT json_extract(daten, '$.inhalt'), json_extract(daten, '$.von'), \
+                json_extract(daten, '$.ereigniszeit') \
+         FROM spiegel_antrag WHERE einsatz_id = ? AND json_extract(daten, '$.inhalt') LIKE ?",
+    )
+    .bind(s)
+    .bind("%mit deren Ablauf beendet%")
+    .fetch_all(&hub.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        antraege.len(),
+        1,
+        "nur Erika leitet den Spiegel: {antraege:?}"
+    );
+    assert!(antraege[0].0.contains(ABLAUF_TEXT), "{antraege:?}");
+    assert_eq!(antraege[0].1, "Erika");
+    assert_eq!(antraege[0].2, ablauf, "Ereigniszeit ist der Ablauf");
+
+    for _ in 0..3 {
+        abgleichen().await;
+    }
+    let am_elw: Vec<String> = sqlx::query_scalar(
+        "SELECT ereigniszeit FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE ?",
+    )
+    .bind(e)
+    .bind(format!("%{ABLAUF_TEXT}%"))
+    .fetch_all(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(am_elw, vec![ablauf], "der Führer übernimmt den Eintrag");
 }
