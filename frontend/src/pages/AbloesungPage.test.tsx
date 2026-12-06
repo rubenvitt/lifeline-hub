@@ -2013,6 +2013,31 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
     expect(adresse.suche).toBe('');
   });
 
+  it('der erste Block eines anderen springt nicht unter dem Cursor auf den Plan (LLH-2316)', async () => {
+    // Review: der Plan kommt bei jedem Live-Ereignis neu; die Vorgabe steht ab dem ersten Stand.
+    uebung();
+    fetchSchichtplan.mockResolvedValue({ ...PLAN, bloecke: [] });
+    const { client } = renderPage();
+    await waitFor(() => expect(segment(/^Laufend/)).toBeChecked());
+    fetchSchichtplan.mockResolvedValue(PLAN);
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(fetchSchichtplan.mock.calls.length).toBeGreaterThan(1));
+    expect(segment(/^Laufend/)).toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Schichtplan' })).toBeNull();
+    expect(adresse.suche).toBe('');
+  });
+
+  it('wer den letzten Block löscht, bleibt auf dem Schichtplan (LLH-2316)', async () => {
+    uebung();
+    const { client } = renderPage();
+    await screen.findByRole('region', { name: 'Schichtplan' });
+    fetchSchichtplan.mockResolvedValue({ ...PLAN, bloecke: [] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(fetchSchichtplan.mock.calls.length).toBeGreaterThan(1));
+    expect(segment('Schichtplan')).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Schichtplan' })).toBeInTheDocument();
+  });
+
   it('?ansicht=laufend gewinnt gegen einen vorhandenen Plan (LLH-2316)', async () => {
     uebung();
     renderPage('/einsaetze/1/abloesung?ansicht=laufend');

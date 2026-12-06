@@ -199,10 +199,9 @@ export default function AbloesungPage() {
   // Ohne Parameter die Vorgabe der Seite: im Sanitätsdienst (Einsatz-Vorlage „Sanitätsdienst“,
   // LLH-1554) und in jedem Einsatz, dessen Schichtplan einen Block hat (LLH-2316), der
   // Schichtplan, sonst die laufenden Schichten. Der Plan kommt unter dem Key der
-  // Schichtplan-Ansicht, die ihn also aus dem Cache liest. Die Seite zeigt erst mit dem Einsatz
-  // und dem ersten Versuch am Plan etwas, die Vorgabe steht also, bevor eine Ansicht gerendert
-  // wird; scheitert oder pausiert der Plan, entscheidet die Einsatzart allein (ohne auf
-  // Wiederholungen zu warten).
+  // Schichtplan-Ansicht, die ihn also aus dem Cache liest. Die Seite zeigt erst etwas, wenn die
+  // Vorgabe entschieden ist: mit dem Einsatz, außerhalb des Sanitätsdienstes auch mit dem ersten
+  // Versuch am Plan; scheitert oder pausiert er, entscheidet die Einsatzart allein.
   const planQuery = useQuery({
     queryKey: einsatzKeys.schichtplan(einsatzId),
     queryFn: () => fetchSchichtplan(einsatzId),
@@ -215,10 +214,21 @@ export default function AbloesungPage() {
     planQuery.fetchStatus === 'fetching' &&
     planQuery.failureCount === 0 &&
     planQuery.errorUpdatedAt === 0;
+  const sanitaetsdienst = einsatzQuery.data?.einsatzart === 'sanitaetsdienst';
+  const vorgabeEntschieden = einsatzQuery.data != null && (sanitaetsdienst || !planOffen);
+  const berechneteVorgabe: Ansicht =
+    sanitaetsdienst || (planQuery.data?.bloecke.length ?? 0) > 0 ? 'plan' : 'laufend';
+  // Einmal entschieden, steht die Vorgabe je Einsatz fest: der Plan kommt bei jedem Live-Ereignis
+  // der Ablösung neu, und der erste Block eines anderen oder das Löschen des letzten darf die
+  // Ansicht nicht unter dem Cursor wechseln (`frontend/AGENTS.md`, Live-Updates).
+  const [festeVorgabe, setFesteVorgabe] = useState<{ einsatzId: number; ansicht: Ansicht } | null>(
+    null,
+  );
+  if (vorgabeEntschieden && festeVorgabe?.einsatzId !== einsatzId) {
+    setFesteVorgabe({ einsatzId, ansicht: berechneteVorgabe });
+  }
   const vorgabeAnsicht: Ansicht =
-    einsatzQuery.data?.einsatzart === 'sanitaetsdienst' || (planQuery.data?.bloecke.length ?? 0) > 0
-      ? 'plan'
-      : 'laufend';
+    festeVorgabe?.einsatzId === einsatzId ? festeVorgabe.ansicht : berechneteVorgabe;
   const ansicht: Ansicht = parseAbloesungAnsicht(searchParams) ?? vorgabeAnsicht;
   // Über `useAdressAenderung` (LLH-1826): baut auf anderen Schreibern im selben Zug auf
   // (`vergangen`, die Räumung von `?schicht=`), statt vom Stand des Renders zu schreiben.
@@ -758,7 +768,10 @@ export default function AbloesungPage() {
     personalFrei: freigabeVon('personal', freigabenQuery.data),
   });
 
-  if (einsatzQuery.isLoading || (planOffen && parseAbloesungAnsicht(searchParams) == null)) {
+  if (
+    einsatzQuery.isLoading ||
+    (!vorgabeEntschieden && parseAbloesungAnsicht(searchParams) == null)
+  ) {
     return (
       <div style={{ textAlign: 'center', paddingTop: flaeche.zustandOben }}>
         <Spin size="large" />
