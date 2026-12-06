@@ -85,7 +85,7 @@ Lagekarte ihre Tierebene liest.
   `TierKarte`), `pub async fn marker(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<TierMarker>, AppError>`,
   Wire `GET /api/incidents/{id}/animals/marker` → `TierMarker[]`, TS-Typ `S['TierMarker']`.
 
-- [ ] **Step 1: Failing tests in `tests/einsatz_tier.rs`** (Muster der Schadenmarker-Tests in
+- [x] **Step 1: Failing tests in `tests/einsatz_tier.rs`** (Muster der Schadenmarker-Tests in
   `tests/einsatz_schaden.rs` übernehmen):
   - `marker_liefert_nur_kartenfelder_offener_und_vermisster_tiere`: ein aktives Tier mit Halter,
     Kennzeichnung, Notiz, Fundort-Text und Koordinate, ein vermisstes ohne Koordinate, ein
@@ -93,13 +93,13 @@ Lagekarte ihre Tierebene liest.
     Objekts genau `{id, registrier_nr, status, spezies, rufname, antreff_lat, antreff_lon}`;
     keine Schlüssel `antreff_ort`, `halter_kontakt`, `kennzeichnung`, `notiz`.
   - `marker_ohne_modulrecht_tiere_ist_403` und `marker_fremder_einsatz_ist_404` (wie die Liste).
-- [ ] **Step 2:** `cargo test --test einsatz_tier marker` → FAIL (404 auf die Route).
-- [ ] **Step 3:** Typ, Repo-Funktion (WHERE wie `karte_liste`: nicht storniert, Status `aktiv`
+- [x] **Step 2:** `cargo test --test einsatz_tier marker` → FAIL (404 auf die Route).
+- [x] **Step 3:** Typ, Repo-Funktion (WHERE wie `karte_liste`: nicht storniert, Status `aktiv`
   oder `vermisst`, `ORDER BY registrier_nr DESC`), Handler mit `EinsatzLesezugriff<Tiere>`, Route,
   Schema in `api_doc.rs`. Doc-Kommentar am Typ: LLH-2492, Lagebild ohne Netz, warum kein Ortstext.
-- [ ] **Step 4:** `cargo test --test einsatz_tier` → PASS; `scripts/check-api-routen.sh` → grün;
+- [x] **Step 4:** `cargo test --test einsatz_tier` → PASS; `scripts/check-api-routen.sh` → grün;
   `scripts/check-typ-codegen.sh` ausführen, generierte Dateien prüfen.
-- [ ] **Step 5: Commit** `feat(tiere): schmale Marker-Route für die Lagekarte (LLH-2492)`
+- [x] **Step 5: Commit** `feat(tiere): schmale Marker-Route für die Lagekarte (LLH-2492)`
 
 ### Task 2: Frontend — Tierebene liest die Marker, Marker auf die Platte
 
@@ -122,7 +122,7 @@ Lagekarte ihre Tierebene liest.
 - Produces: `listeTierMarker(einsatzId: number): Promise<TierMarker[]>`,
   `einsatzKeys.tierMarker(einsatzId: number)`.
 
-- [ ] **Step 1: Failing tests:** Guard — `'einsatz-tier-marker'` in `ERWARTET_EINSATZ` (Kommentar
+- [x] **Step 1: Failing tests:** Guard — `'einsatz-tier-marker'` in `ERWARTET_EINSATZ` (Kommentar
   LLH-2492: Art, Status, Koordinate; Liste `einsatz-tiere` bleibt draußen) und
   `expect(istLagebildOfflineKey(einsatzKeys.tierMarker(7))).toBe(true)`,
   `expect(istLagebildOfflineKey(einsatzKeys.tiere(7))).toBe(false)`; Lagekarten-Test: die Ebene
@@ -130,13 +130,13 @@ Lagekarte ihre Tierebene liest.
   `leistenDaten.test.ts`: Paneel eines Tiers hat die Zeilen Status, Tierart, Rufname und keine
   Zeile „Fundort“; Live-Test (falls `queryKeys.guard.test.ts` den Fan-out prüft): `tier`
   invalidiert `tierMarker`.
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/api/lagebildOffline.guard.test.ts src/pages/lagekarte`
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/api/lagebildOffline.guard.test.ts src/pages/lagekarte`
   → FAIL.
-- [ ] **Step 3:** Umsetzen wie unter Files. Die Ebene im Historien-Modus liest weiter
+- [x] **Step 3:** Umsetzen wie unter Files. Die Ebene im Historien-Modus liest weiter
   `snap.tiere` (`TierKarte`, trägt `antreff_ort` zusätzlich — passt zum schmaleren Typ).
-- [ ] **Step 4:** dieselben Tests → PASS; `mise exec -- pnpm -C frontend exec tsc -b --noEmit`
+- [x] **Step 4:** dieselben Tests → PASS; `mise exec -- pnpm -C frontend exec tsc -b --noEmit`
   (bzw. das Typcheck-Skript des Frontends) grün.
-- [ ] **Step 5: Commit** `feat(lagekarte): Tierebene aus der Marker-Route, ohne Netz lesbar (LLH-2492)`
+- [x] **Step 5: Commit** `feat(lagekarte): Tierebene aus der Marker-Route, ohne Netz lesbar (LLH-2492)`
 
 ### Task 3: Kürzung für Einzelobjekte, Führungsstelle und Mitglieder; PAT-Nummer behalten
 
@@ -173,7 +173,7 @@ Lagekarte ihre Tierebene liest.
   - `lagebildKuerzen` wendet eine Projektion bei Array-Daten je Element an, bei einem Prefix aus
     der Einzel-Menge (`fuehrungsstelle`) auf das Objekt selbst; `null`/`undefined` unverändert.
 
-- [ ] **Step 1: Failing tests in `lagebildKuerzung.test.ts`:**
+- [x] **Step 1: Failing tests in `lagebildKuerzung.test.ts`:**
   - `kürzt die Führungsstelle auf die Positivliste`: Eingang mit allen Feldern gefüllt
     (Adresse „Hauptstr. 1“, eine Verbindung, Vermerke) unter `einsatzKeys.fuehrungsstelle(7)` →
     `standort_adresse` und `vermerke` fehlen, `verbindungen` ist `[]`, `bezeichnung`, `rufname`,
@@ -184,11 +184,11 @@ Lagekarte ihre Tierebene liest.
   - `behält die PAT-Nummer in Person und Personenauswahl` (Liste der Ausgelassenen ohne
     `pat_nummer`; die Liste in Zeile ~68 anpassen).
   - Wiederholt angewandt gleich (für Führungsstelle und Mitglieder).
-- [ ] **Step 2:** `vitest run src/offline/lagebildKuerzung.test.ts` → FAIL.
-- [ ] **Step 3:** Kürzung umsetzen.
-- [ ] **Step 4:** Guard: `'einsatz-fuehrungsstelle'` und `'einsatz-mitglieder'` in `ERWARTET_EINSATZ`
+- [x] **Step 2:** `vitest run src/offline/lagebildKuerzung.test.ts` → FAIL.
+- [x] **Step 3:** Kürzung umsetzen.
+- [x] **Step 4:** Guard: `'einsatz-fuehrungsstelle'` und `'einsatz-mitglieder'` in `ERWARTET_EINSATZ`
   (Kommentar je Zeile mit LLH-2315/LLH-2492 und Grund), Registry ergänzen; Guard → PASS.
-- [ ] **Step 5: Failing Anzeigetests** (je ein Fall mit gekürzter Führungsstelle aus der Kürzung,
+- [x] **Step 5: Failing Anzeigetests** (je ein Fall mit gekürzter Führungsstelle aus der Kürzung,
   nicht von Hand gebaut):
   - Funkplan-Zeile der Führungsstelle: Telefon zeigt „nicht geladen“, nicht leer und nicht als
     Lücke gezählt.
@@ -200,11 +200,11 @@ Lagekarte ihre Tierebene liest.
     ohne „(undefined)“; Unterscheidung über `#<benutzer_id>`.
   - Sprungpalette: nach `hydrate` eines gekürzten Stands findet die Suche „PAT 123“ die Person
     (bestehenden D9-Test umdrehen).
-- [ ] **Step 6:** Tests → FAIL, dann Anzeigen anpassen (`nichtGeladen(fs, …)` → Text „nicht
+- [x] **Step 6:** Tests → FAIL, dann Anzeigen anpassen (`nichtGeladen(fs, …)` → Text „nicht
   geladen“ wie bei den Personen), Tests → PASS.
-- [ ] **Step 7:** `vitest run src/offline src/api src/fernmeldewesen src/pages/lagekarte src/chat src/command-palette src/einsatz`
+- [x] **Step 7:** `vitest run src/offline src/api src/fernmeldewesen src/pages/lagekarte src/chat src/command-palette src/einsatz`
   und Typcheck → grün.
-- [ ] **Step 8: Commit** `feat(offline): Führungsstelle und Mitglieder gekürzt vorhalten, PAT-Nummer auf die Platte (LLH-2492)`
+- [x] **Step 8: Commit** `feat(offline): Führungsstelle und Mitglieder gekürzt vorhalten, PAT-Nummer auf die Platte (LLH-2492)`
 
 ### Task 4: Meldungseingang in festen Ansichten
 
@@ -219,7 +219,7 @@ Lagekarte ihre Tierebene liest.
 - Consumes: `einsatzKeys.meldungenPhase`, `meldungKennzahlen`, `meldungenBestaetigungUeberfaellig`,
   `meldungEinzeln`, `meldungen` (bestehend).
 
-- [ ] **Step 1: Failing tests:** im Guard den Fall „nimmt von den Meldungen nur die
+- [x] **Step 1: Failing tests:** im Guard den Fall „nimmt von den Meldungen nur die
   Rückmeldungen“ ersetzen durch „nimmt von den Meldungen die festen Ansichten (LLH-2492)“:
   `meldungenPhase(7,'offen','alle')`, `meldungenPhase(7,'offen','eingang')` (ein Wert aus
   `RICHTUNG_ERLAUBT`), `meldungKennzahlen(7,'alle')`, `meldungenBestaetigungUeberfaellig(7,'alle')`,
@@ -228,12 +228,12 @@ Lagekarte ihre Tierebene liest.
   Im queryClient-Test: `defaultQueryOptions({ queryKey: einsatzKeys.meldungEinzeln(7,3) }).gcTime === ETB_FREI_GC_MS`,
   ebenso `meldungenPhase(7,'abgeschlossen','alle')` und `meldungen(7)`; `meldungenPhase(7,'offen','alle')`
   behält die lange Liegezeit; ein eigenes `gcTime` des Aufrufers gewinnt.
-- [ ] **Step 2:** `vitest run src/api` → FAIL.
-- [ ] **Step 3:** Registry ergänzen; in `lagebildLiegezeitSetzen` die Bedingung auf
+- [x] **Step 2:** `vitest run src/api` → FAIL.
+- [x] **Step 3:** Registry ergänzen; in `lagebildLiegezeitSetzen` die Bedingung auf
   „Prefix `etb` oder `meldungen` und `!istLagebildOfflineKey(key)`“ erweitern; Doc-Kommentar der
   Konstante nennt beide.
-- [ ] **Step 4:** Tests → PASS.
-- [ ] **Step 5: Commit** `feat(meldungen): Meldungseingang ohne Netz in festen Ansichten (LLH-2492)`
+- [x] **Step 4:** Tests → PASS.
+- [x] **Step 5: Commit** `feat(meldungen): Meldungseingang ohne Netz in festen Ansichten (LLH-2492)`
 
 ### Task 5: Seite eines Bereitstellungsraums vorhalten
 
@@ -243,14 +243,14 @@ Lagekarte ihre Tierebene liest.
 - Modify, falls der Test es verlangt: `frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx`
 - Test: Guard, `frontend/src/pages/bereitstellungsraum/BrDetailPage.test.tsx` (bestehend oder neu)
 
-- [ ] **Step 1: Failing tests:** Guard — Fall „nimmt von den Bereitstellungsräumen nur die Liste“
+- [x] **Step 1: Failing tests:** Guard — Fall „nimmt von den Bereitstellungsräumen nur die Liste“
   wird „Liste und Seite eines Raums (LLH-1318, gelockert LLH-2492)“: `brDetail(7,3)` → `true`,
   `brVerlauf`, `brErwartet`, `brStammTreffer` → `false`; `'einsatz-br-detail'` in `ERWARTET_EINSATZ`.
   Seitentest: `BrDetailPage` mit vorbelegtem `brDetail` und ohne Netz (`setzeOnline(false)`,
   Abrufe scheitern mit `NetzFehler`) zeigt Bezeichnung und Belegung des Raums und den Knopf
   „Eintreffen“; der Verlauf zeigt seinen Ohne-Netz-Zustand, nicht „Kein Verlauf“.
-- [ ] **Step 2:** → FAIL; **Step 3:** Registry ergänzen, Verlauf ggf. anpassen; **Step 4:** → PASS.
-- [ ] **Step 5: Commit** `feat(bereitstellungsraum): Seite eines Raums ohne Netz lesbar (LLH-2492)`
+- [x] **Step 2:** → FAIL; **Step 3:** Registry ergänzen, Verlauf ggf. anpassen; **Step 4:** → PASS.
+- [x] **Step 5: Commit** `feat(bereitstellungsraum): Seite eines Raums ohne Netz lesbar (LLH-2492)`
 
 ### Task 6: Regeln und Doku nachziehen
 
@@ -268,17 +268,17 @@ Lagekarte ihre Tierebene liest.
   eines Bereitstellungsraums)
 - Regeln der Anwenderdoku (`docs/anwender/AGENTS.md`) befolgen: Kapitelform, Wächter.
 
-- [ ] **Step 1:** Texte ändern; nur Ist-Stand, keine Paketbuchstaben.
-- [ ] **Step 2:** Wächter der Anwenderdoku und Prettier: `./scripts/check-all.sh --nur schnell`
+- [x] **Step 1:** Texte ändern; nur Ist-Stand, keine Paketbuchstaben.
+- [x] **Step 2:** Wächter der Anwenderdoku und Prettier: `./scripts/check-all.sh --nur schnell`
   (bzw. die Schritte, die `scripts/AGENTS.md` für Doku nennt) → grün.
-- [ ] **Step 3: Commit** `docs(ohne-netz): Paket B im Kapitel und in den Regeln (LLH-2492)`
+- [x] **Step 3: Commit** `docs(ohne-netz): Paket B im Kapitel und in den Regeln (LLH-2492)`
 
 ### Task 7: Gesamtprüfung und Bilder
 
-- [ ] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis für den PR
+- [x] **Step 1:** `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis für den PR
   unter „Geprüft“ festhalten).
-- [ ] **Step 2:** Skill `verify` / Bildlauf: Lagekarte mit Tiermarker und Führungsstelle,
+- [x] **Step 2:** Skill `verify` / Bildlauf: Lagekarte mit Tiermarker und Führungsstelle,
   Meldungseingang, Seite eines Bereitstellungsraums, jeweils nach Neuladen ohne Netz; Funkplan
   mit „nicht geladen“ beim Telefon der Führungsstelle.
-- [ ] **Step 3:** Review nach Ermessen (Anlass: Backend und Frontend mit neuer Schnittstelle;
+- [x] **Step 3:** Review nach Ermessen (Anlass: Backend und Frontend mit neuer Schnittstelle;
   Datenarten auf dem Gerät) — ein Agent mit `references/review-pruefliste.md`.
