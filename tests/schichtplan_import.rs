@@ -32,14 +32,23 @@ fn pfad(einsatz: i64) -> String {
 async fn stadtfest(app: &axum::Router, admin: &str) -> i64 {
     let (s, v) = anfrage(app, "POST", "/api/demo-data/stadtfest", admin, None).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    v["lagen"]
+    let e = v["lagen"]
         .as_array()
         .unwrap()
         .iter()
         .find(|l| l["lage"] == "stadtfest")
         .unwrap()["import"]["einsatz_id"]
         .as_i64()
-        .unwrap()
+        .unwrap();
+    // Die Lage bringt einen laufenden Schichtplan mit (LLH-2316); diese Tests lesen in einen
+    // leeren Plan ein.
+    let (_, plan) = anfrage(app, "GET", &pfad(e), admin, None).await;
+    for b in plan["bloecke"].as_array().unwrap() {
+        let uri = format!("{}/blocks/{}?version={}", pfad(e), b["id"], b["version"]);
+        let (s, v) = anfrage(app, "DELETE", &uri, admin, None).await;
+        assert!(s.is_success(), "{s} {v}");
+    }
+    e
 }
 
 async fn einlesen(
