@@ -26,6 +26,11 @@ function hinweis(text: string, optionen: Partial<DeutungsOptionen> = {}) {
   return d.ok ? d.hinweis : undefined;
 }
 
+function knapp(text: string, optionen: Partial<DeutungsOptionen> = {}) {
+  const d = deute(text, optionen);
+  return d.ok ? d.knappVorbei : undefined;
+}
+
 describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
   // Browser auf UTC, Anzeigezone Berlin: sonst fiele eine Verwechslung der Zonen nicht auf.
   mitProzessZone('UTC');
@@ -214,6 +219,42 @@ describe('deuteZeit (Spec zeiteingabe, Eingabe als Text)', () => {
 
     it('Frist: ein vergangener Tag im Monat fällt in den Folgemonat', () => {
       expect(utcVon('101430', { art: 'frist' })).toBe('2026-11-10 13:30:00');
+      expect(knapp('101430', { art: 'frist' })).toBeUndefined();
+    });
+
+    it('Frist bis 60 min vorbei fällt auf morgen und ist knapp vorbei (LLH-2469)', () => {
+      const o = { art: 'frist' as const };
+      expect(utcVon('1450', o)).toBe('2026-10-18 12:50:00');
+      expect(hinweis('1450', o)).toBe('morgen');
+      expect(knapp('1450', o)).toBe(true);
+      expect(knapp('1400', o)).toBe(true);
+      expect(utcVon('1359', o)).toBe('2026-10-18 11:59:00');
+      expect(knapp('1359', o)).toBeUndefined();
+      // Bis 5 min zurück: Uhren gehen nie gleich, die Frist bleibt heute.
+      expect(utcVon('1456', o)).toBe('2026-10-17 12:56:00');
+      expect(knapp('1456', o)).toBeUndefined();
+      expect(knapp('1600', o)).toBeUndefined();
+    });
+
+    it('Frist Tag ohne Monat oder Jahr knapp vorbei springt weiter und ist knapp vorbei', () => {
+      const o = { art: 'frist' as const };
+      expect(utcVon('171450', o)).toBe('2026-11-17 13:50:00');
+      expect(knapp('171450', o)).toBe(true);
+      expect(utcVon('171450okt', o)).toBe('2027-10-17 12:50:00');
+      expect(knapp('171450okt', o)).toBe(true);
+      expect(knapp('171359', o)).toBeUndefined();
+      // Am 31. springt „311450“ über den November in den Dezember.
+      const am31 = { art: 'frist' as const, jetzt: dayjs.utc('2026-10-31 14:00:00') };
+      expect(utcVon('311450', am31)).toBe('2026-12-31 13:50:00');
+      expect(knapp('311450', am31)).toBe(true);
+    });
+
+    it('Ereignis, Feld ohne Art, Bezug und volles Datum tragen nie knappVorbei', () => {
+      expect(knapp('1450', { art: 'ereignis' })).toBeUndefined();
+      expect(knapp('1450')).toBeUndefined();
+      expect(knapp('1450', { art: 'frist', bezug: JETZT })).toBeUndefined();
+      expect(knapp('171450okt26', { art: 'frist' })).toBeUndefined();
+      expect(knapp('-10', { art: 'frist' })).toBeUndefined();
     });
 
     it('DTG ohne Jahr im Ereignisfeld fällt ins Vorjahr, wenn sie sonst in der Zukunft läge', () => {

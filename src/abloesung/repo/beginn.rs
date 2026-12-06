@@ -209,236 +209,249 @@ pub async fn aendern(
 ) -> Result<(AbloesungAnzeige, Option<i64>), AppError> {
     let startwert = etb_startwert(pool, einsatz_id).await?;
     let etb_id = write_retry!(pool, |conn| {
-        let roh = roh_tx(conn, einsatz_id, id).await?;
-        if roh.status != AbloesungStatus::Laufend {
-            return Err(AppError::UnprocessableEntity(nicht_laufend(
-                roh.status,
-                "lässt sich nicht ändern",
-            )));
-        }
-        let (name, _) = einheit_tx(conn, einsatz_id, roh.einheit_id).await?;
-        let vorgabe = load_einsatz_vorgabe_tx(conn, einsatz_id).await?;
-        let mut teile: Vec<String> = Vec::new();
+        aendern_tx(conn, einsatz_id, id, benutzer_id, startwert, eingabe, jetzt).await
+    })?;
+    Ok((laden(pool, einsatz_id, id, jetzt).await?, etb_id))
+}
 
-        // Laut Plan gibt der Block die Fälligkeit (LLH-1555, design.md D3): wer abweichen will,
-        // ändert den Block.
-        if roh.faellig_laut_plan
-            && matches!(eingabe.rhythmus_minuten, Some(Some(r))
-                if r != roh.rhythmus_minuten || roh.rhythmus_quelle != RhythmusQuelle::Einheit)
-        {
-            return Err(AppError::UnprocessableEntity(
-                "Die Schicht folgt dem Schichtplan".into(),
-            ));
-        }
+/// [`aendern`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316). Liefert den
+/// ETB-Eintrag, `None` ohne Änderung.
+pub(crate) async fn aendern_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    benutzer_id: i64,
+    startwert: i64,
+    eingabe: &AenderungEingabe,
+    jetzt: &str,
+) -> Result<Option<i64>, AppError> {
+    let roh = roh_tx(conn, einsatz_id, id).await?;
+    if roh.status != AbloesungStatus::Laufend {
+        return Err(AppError::UnprocessableEntity(nicht_laufend(
+            roh.status,
+            "lässt sich nicht ändern",
+        )));
+    }
+    let (name, _) = einheit_tx(conn, einsatz_id, roh.einheit_id).await?;
+    let vorgabe = load_einsatz_vorgabe_tx(conn, einsatz_id).await?;
+    let mut teile: Vec<String> = Vec::new();
 
-        // Rhythmus. Zurück zur Vorgabe heißt: die des Abschnitts, sonst die des Einsatzes.
-        let (rhythmus, quelle) = match eingabe.rhythmus_minuten {
-            None => (roh.rhythmus_minuten, roh.rhythmus_quelle),
-            Some(Some(r)) => (r, RhythmusQuelle::Einheit),
-            Some(None) => {
-                let abschnitt = match roh.abschnitt_id {
-                    Some(a) => abschnitt_tx(conn, a).await?.and_then(|(_, v)| v),
-                    None => None,
-                };
-                match (abschnitt, &vorgabe.werte) {
-                    (Some(v), _) => (v, RhythmusQuelle::Abschnitt),
-                    (None, Some(_)) => (roh.rhythmus_minuten, RhythmusQuelle::Einsatz),
-                    (None, None) => {
-                        return Err(AppError::UnprocessableEntity(
-                            "Weder der Abschnitt der Schicht noch der Einsatz hat eine \
-                             Vorgabe für die Schichtlänge"
-                                .into(),
-                        ))
-                    }
+    // Laut Plan gibt der Block die Fälligkeit (LLH-1555, design.md D3): wer abweichen will,
+    // ändert den Block.
+    if roh.faellig_laut_plan
+        && matches!(eingabe.rhythmus_minuten, Some(Some(r))
+            if r != roh.rhythmus_minuten || roh.rhythmus_quelle != RhythmusQuelle::Einheit)
+    {
+        return Err(AppError::UnprocessableEntity(
+            "Die Schicht folgt dem Schichtplan".into(),
+        ));
+    }
+
+    // Rhythmus. Zurück zur Vorgabe heißt: die des Abschnitts, sonst die des Einsatzes.
+    let (rhythmus, quelle) = match eingabe.rhythmus_minuten {
+        None => (roh.rhythmus_minuten, roh.rhythmus_quelle),
+        Some(Some(r)) => (r, RhythmusQuelle::Einheit),
+        Some(None) => {
+            let abschnitt = match roh.abschnitt_id {
+                Some(a) => abschnitt_tx(conn, a).await?.and_then(|(_, v)| v),
+                None => None,
+            };
+            match (abschnitt, &vorgabe.werte) {
+                (Some(v), _) => (v, RhythmusQuelle::Abschnitt),
+                (None, Some(_)) => (roh.rhythmus_minuten, RhythmusQuelle::Einsatz),
+                (None, None) => {
+                    return Err(AppError::UnprocessableEntity(
+                        "Weder der Abschnitt der Schicht noch der Einsatz hat eine \
+                         Vorgabe für die Schichtlänge"
+                            .into(),
+                    ))
                 }
             }
+        }
+    };
+
+    // Beginn
+    let beginn_at = eingabe.beginn_at.clone().unwrap_or(roh.beginn_at.clone());
+    // Ohne neuen Beginn und ohne Rhythmusangabe bleibt die gespeicherte Fälligkeit: nach einer
+    // entfernten Wechselzeiten-Vorgabe ergäbe Beginn + aufgerundeter Rhythmus sonst eine um
+    // Sekunden verschobene Fälligkeit samt neu gesetzter Fristen (Review PR #833).
+    let (faellig_at, rhythmus, laut_plan) =
+        if eingabe.rhythmus_minuten.is_none() && beginn_at == roh.beginn_at {
+            (
+                roh.faellig_at.clone(),
+                roh.rhythmus_minuten,
+                roh.faellig_laut_plan,
+            )
+        } else {
+            let (regulaer, rhythmus) = compute_faellig(&beginn_at, rhythmus, quelle, &vorgabe)?;
+            let (faellig_at, laut_plan) = mit_plan_tx(
+                conn,
+                einsatz_id,
+                roh.einheit_id,
+                &beginn_at,
+                roh.plan_block_id,
+                regulaer,
+            )
+            .await?;
+            (faellig_at, rhythmus, laut_plan)
         };
+    // Bei der Einsatzvorgabe folgt der Rhythmus der Regel; ändert ihn nur der Beginn
+    // (Wechselzeiten), ist das keine Rhythmusänderung.
+    let rhythmus_geaendert = quelle != roh.rhythmus_quelle
+        || (quelle != RhythmusQuelle::Einsatz && rhythmus != roh.rhythmus_minuten);
+    if rhythmus_geaendert {
+        let wie = match quelle {
+            RhythmusQuelle::Abschnitt => " (Vorgabe des Abschnitts)",
+            RhythmusQuelle::Einsatz => " (Vorgabe des Einsatzes)",
+            RhythmusQuelle::Einheit => "",
+        };
+        let neu = rhythmus_label(rhythmus, quelle, &vorgabe);
+        teile.push(format!(
+            "Schichtlänge {} → {}{wie}",
+            rhythmus_text(roh.rhythmus_minuten),
+            neu.strip_prefix("Schichtlänge ").unwrap_or(&neu)
+        ));
+    }
+    if beginn_at != roh.beginn_at {
+        teile.push("Einsatzbeginn geändert".into());
+    }
 
-        // Beginn
-        let beginn_at = eingabe.beginn_at.clone().unwrap_or(roh.beginn_at.clone());
-        // Ohne neuen Beginn und ohne Rhythmusangabe bleibt die gespeicherte Fälligkeit: nach einer
-        // entfernten Wechselzeiten-Vorgabe ergäbe Beginn + aufgerundeter Rhythmus sonst eine um
-        // Sekunden verschobene Fälligkeit samt neu gesetzter Fristen (Review PR #833).
-        let (faellig_at, rhythmus, laut_plan) =
-            if eingabe.rhythmus_minuten.is_none() && beginn_at == roh.beginn_at {
-                (
-                    roh.faellig_at.clone(),
-                    roh.rhythmus_minuten,
-                    roh.faellig_laut_plan,
-                )
+    // Ablöser (LLH-1132: eine Liste, `einsatz_abloesung_abloeser`)
+    let neue_abloeser = match &eingabe.abloeser {
+        Some(neu) if *neu != load_abloeser_ids_tx(conn, id).await? => {
+            let geprueft = check_abloeser_tx(conn, einsatz_id, roh.einheit_id, neu).await?;
+            teile.push(match geprueft.as_slice() {
+                [] => "Planung der ablösenden Einheit aufgehoben".into(),
+                [a] => format!("ablösende Einheit «{}» geplant", a.name),
+                viele => format!("ablösende Einheiten {} geplant", namen_text(viele)),
+            });
+            Some(neu)
+        }
+        _ => None,
+    };
+
+    // Geplanter Besatzungswechsel (LLH-1319): eine Liste von Personen mit Ziel; ein Ziel gleich
+    // der Einheit der Schicht steht als „kein Ziel“.
+    let neuer_plan = match &eingabe.besatzung_plan {
+        Some(neu) => {
+            let neu: Vec<BesatzungZiel> = neu
+                .iter()
+                .map(|z| BesatzungZiel {
+                    einheit_id: z.einheit_id.filter(|e| *e != roh.einheit_id),
+                    ..*z
+                })
+                .collect();
+            let bisher = load_besatzung_plan_tx(conn, id).await?;
+            if neu == bisher {
+                None
             } else {
-                let (regulaer, rhythmus) = compute_faellig(&beginn_at, rhythmus, quelle, &vorgabe)?;
-                let (faellig_at, laut_plan) = mit_plan_tx(
-                    conn,
-                    einsatz_id,
-                    roh.einheit_id,
-                    &beginn_at,
-                    roh.plan_block_id,
-                    regulaer,
-                )
-                .await?;
-                (faellig_at, rhythmus, laut_plan)
-            };
-        // Bei der Einsatzvorgabe folgt der Rhythmus der Regel; ändert ihn nur der Beginn
-        // (Wechselzeiten), ist das keine Rhythmusänderung.
-        let rhythmus_geaendert = quelle != roh.rhythmus_quelle
-            || (quelle != RhythmusQuelle::Einsatz && rhythmus != roh.rhythmus_minuten);
-        if rhythmus_geaendert {
-            let wie = match quelle {
-                RhythmusQuelle::Abschnitt => " (Vorgabe des Abschnitts)",
-                RhythmusQuelle::Einsatz => " (Vorgabe des Einsatzes)",
-                RhythmusQuelle::Einheit => "",
-            };
-            let neu = rhythmus_label(rhythmus, quelle, &vorgabe);
-            teile.push(format!(
-                "Schichtlänge {} → {}{wie}",
-                rhythmus_text(roh.rhythmus_minuten),
-                neu.strip_prefix("Schichtlänge ").unwrap_or(&neu)
-            ));
-        }
-        if beginn_at != roh.beginn_at {
-            teile.push("Einsatzbeginn geändert".into());
-        }
-
-        // Ablöser (LLH-1132: eine Liste, `einsatz_abloesung_abloeser`)
-        let neue_abloeser = match &eingabe.abloeser {
-            Some(neu) if *neu != load_abloeser_ids_tx(conn, id).await? => {
-                let geprueft = check_abloeser_tx(conn, einsatz_id, roh.einheit_id, neu).await?;
-                teile.push(match geprueft.as_slice() {
-                    [] => "Planung der ablösenden Einheit aufgehoben".into(),
-                    [a] => format!("ablösende Einheit «{}» geplant", a.name),
-                    viele => format!("ablösende Einheiten {} geplant", namen_text(viele)),
+                let geprueft = if neu.is_empty() {
+                    Vec::new()
+                } else {
+                    let g = load_gliederung(&mut *conn, einsatz_id).await?;
+                    let einheiten: Vec<i64> = std::iter::once(roh.einheit_id)
+                        .chain(erben_von(&g, roh.einheit_id))
+                        .collect();
+                    check_neue_besatzung_tx(conn, einsatz_id, &einheiten, &neu).await?
+                };
+                let gleiche_personen = {
+                    let mut a: Vec<i64> = neu.iter().map(|z| z.personal_id).collect();
+                    let mut b: Vec<i64> = bisher.iter().map(|z| z.personal_id).collect();
+                    a.sort_unstable();
+                    b.sort_unstable();
+                    a == b
+                };
+                teile.push(if geprueft.is_empty() {
+                    "Planung des Besatzungswechsels aufgehoben".into()
+                } else if gleiche_personen {
+                    "Besatzungswechsel umgeplant".into()
+                } else {
+                    format!(
+                        "Besatzungswechsel geplant, neu {}",
+                        personen_text(geprueft.iter().map(|p| p.name.as_str()))
+                    )
                 });
                 Some(neu)
             }
-            _ => None,
-        };
+        }
+        None => None,
+    };
+    // Eine Planung je Schicht: Ablöser oder Besatzungswechsel (design.md D1).
+    let hat_abloeser = match neue_abloeser {
+        Some(neu) => !neu.is_empty(),
+        None => !load_abloeser_ids_tx(conn, id).await?.is_empty(),
+    };
+    let hat_plan = match &neuer_plan {
+        Some(neu) => !neu.is_empty(),
+        None => !load_besatzung_plan_tx(conn, id).await?.is_empty(),
+    };
+    if hat_abloeser && hat_plan {
+        return Err(AppError::UnprocessableEntity(
+            "Geplant ist entweder eine Ablösung durch Einheiten oder ein Besatzungswechsel".into(),
+        ));
+    }
 
-        // Geplanter Besatzungswechsel (LLH-1319): eine Liste von Personen mit Ziel; ein Ziel gleich
-        // der Einheit der Schicht steht als „kein Ziel“.
-        let neuer_plan = match &eingabe.besatzung_plan {
-            Some(neu) => {
-                let neu: Vec<BesatzungZiel> = neu
-                    .iter()
-                    .map(|z| BesatzungZiel {
-                        einheit_id: z.einheit_id.filter(|e| *e != roh.einheit_id),
-                        ..*z
-                    })
-                    .collect();
-                let bisher = load_besatzung_plan_tx(conn, id).await?;
-                if neu == bisher {
-                    None
-                } else {
-                    let geprueft = if neu.is_empty() {
-                        Vec::new()
-                    } else {
-                        let g = load_gliederung(&mut *conn, einsatz_id).await?;
-                        let einheiten: Vec<i64> = std::iter::once(roh.einheit_id)
-                            .chain(erben_von(&g, roh.einheit_id))
-                            .collect();
-                        check_neue_besatzung_tx(conn, einsatz_id, &einheiten, &neu).await?
-                    };
-                    let gleiche_personen = {
-                        let mut a: Vec<i64> = neu.iter().map(|z| z.personal_id).collect();
-                        let mut b: Vec<i64> = bisher.iter().map(|z| z.personal_id).collect();
-                        a.sort_unstable();
-                        b.sort_unstable();
-                        a == b
-                    };
-                    teile.push(if geprueft.is_empty() {
-                        "Planung des Besatzungswechsels aufgehoben".into()
-                    } else if gleiche_personen {
-                        "Besatzungswechsel umgeplant".into()
-                    } else {
-                        format!(
-                            "Besatzungswechsel geplant, neu {}",
-                            personen_text(geprueft.iter().map(|p| p.name.as_str()))
-                        )
-                    });
-                    Some(neu)
-                }
-            }
-            None => None,
-        };
-        // Eine Planung je Schicht: Ablöser oder Besatzungswechsel (design.md D1).
-        let hat_abloeser = match neue_abloeser {
-            Some(neu) => !neu.is_empty(),
-            None => !load_abloeser_ids_tx(conn, id).await?.is_empty(),
-        };
-        let hat_plan = match &neuer_plan {
-            Some(neu) => !neu.is_empty(),
-            None => !load_besatzung_plan_tx(conn, id).await?.is_empty(),
-        };
-        if hat_abloeser && hat_plan {
-            return Err(AppError::UnprocessableEntity(
-                "Geplant ist entweder eine Ablösung durch Einheiten oder ein Besatzungswechsel"
-                    .into(),
-            ));
-        }
-
-        if teile.is_empty() {
-            return Ok(None);
-        }
-        // Ein geänderter Beginn ist nicht mehr das Eintreffen: die Schicht gilt danach als von Hand
-        // begonnen; eine Folgeschicht bleibt Folgeschicht (LLH-1312, design.md D2).
-        sqlx::query(
-            "UPDATE einsatz_abloesung SET beginn_at = ?, rhythmus_minuten = ?, \
-                rhythmus_quelle = ?, faellig_at = ?, faellig_laut_plan = ?, \
-                beginn_quelle = CASE WHEN ? AND beginn_quelle = 'eintreffen' THEN 'hand' \
-                    ELSE beginn_quelle END \
-             WHERE id = ?",
-        )
-        .bind(&beginn_at)
-        .bind(rhythmus)
-        .bind(quelle.as_str())
-        .bind(&faellig_at)
-        .bind(laut_plan)
-        .bind(beginn_at != roh.beginn_at)
-        .bind(id)
-        .execute(&mut *conn)
-        .await?;
-        let abloeser_geaendert = neue_abloeser.is_some() || neuer_plan.is_some();
-        if let Some(neu) = neue_abloeser {
-            set_abloeser_tx(conn, id, neu).await?;
-        }
-        if let Some(neu) = &neuer_plan {
-            set_besatzung_plan_tx(conn, id, neu).await?;
-        }
-        if faellig_at != roh.faellig_at {
-            set_fristen_tx(
-                conn,
-                einsatz_id,
-                benutzer_id,
-                id,
-                &name,
-                &faellig_at,
-                &vorgabe,
-                jetzt,
-            )
-            .await?;
-        } else if abloeser_geaendert || laut_plan != roh.faellig_laut_plan {
-            // Geplant schließt den Planungshinweis, aufgehoben setzt ihn wieder (LLH-1131).
-            set_planung_frist_tx(
-                conn,
-                einsatz_id,
-                benutzer_id,
-                id,
-                &name,
-                &faellig_at,
-                vorgabe.planungsvorlauf(),
-                jetzt,
-            )
-            .await?;
-        }
-        let etb_id = crate::etb::system_audit_tx(
+    if teile.is_empty() {
+        return Ok(None);
+    }
+    // Ein geänderter Beginn ist nicht mehr das Eintreffen: die Schicht gilt danach als von Hand
+    // begonnen; eine Folgeschicht bleibt Folgeschicht (LLH-1312, design.md D2).
+    sqlx::query(
+        "UPDATE einsatz_abloesung SET beginn_at = ?, rhythmus_minuten = ?, \
+            rhythmus_quelle = ?, faellig_at = ?, faellig_laut_plan = ?, \
+            beginn_quelle = CASE WHEN ? AND beginn_quelle = 'eintreffen' THEN 'hand' \
+                ELSE beginn_quelle END \
+         WHERE id = ?",
+    )
+    .bind(&beginn_at)
+    .bind(rhythmus)
+    .bind(quelle.as_str())
+    .bind(&faellig_at)
+    .bind(laut_plan)
+    .bind(beginn_at != roh.beginn_at)
+    .bind(id)
+    .execute(&mut *conn)
+    .await?;
+    let abloeser_geaendert = neue_abloeser.is_some() || neuer_plan.is_some();
+    if let Some(neu) = neue_abloeser {
+        set_abloeser_tx(conn, id, neu).await?;
+    }
+    if let Some(neu) = &neuer_plan {
+        set_besatzung_plan_tx(conn, id, neu).await?;
+    }
+    if faellig_at != roh.faellig_at {
+        set_fristen_tx(
             conn,
             einsatz_id,
             benutzer_id,
-            startwert,
-            &format!("Ablösung «{name}»: {}", teile.join(", ")),
+            id,
+            &name,
+            &faellig_at,
+            &vorgabe,
+            jetzt,
         )
         .await?;
-        Ok(Some(etb_id))
-    })?;
-    Ok((laden(pool, einsatz_id, id, jetzt).await?, etb_id))
+    } else if abloeser_geaendert || laut_plan != roh.faellig_laut_plan {
+        // Geplant schließt den Planungshinweis, aufgehoben setzt ihn wieder (LLH-1131).
+        set_planung_frist_tx(
+            conn,
+            einsatz_id,
+            benutzer_id,
+            id,
+            &name,
+            &faellig_at,
+            vorgabe.planungsvorlauf(),
+            jetzt,
+        )
+        .await?;
+    }
+    let etb_id = crate::etb::system_audit_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        startwert,
+        &format!("Ablösung «{name}»: {}", teile.join(", ")),
+    )
+    .await?;
+    Ok(Some(etb_id))
 }

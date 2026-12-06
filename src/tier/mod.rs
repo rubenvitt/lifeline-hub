@@ -118,6 +118,18 @@ pub fn registrier_anzeige(nr: i64) -> String {
     format!("T-{nr:03}")
 }
 
+/// Pseudonymer ETB-Text beim Erfassen: nur Reg.-Nr. und Spezies, bei vermisst mit Status. Geteilt
+/// von Route und Demo-Import (LLH-2316).
+pub fn etb_text_erfasst(registrier_nr: i64, spezies: Spezies, vermisst: bool) -> String {
+    let nr = registrier_anzeige(registrier_nr);
+    let spezies = spezies.etb_label();
+    if vermisst {
+        format!("Tier {nr} ({spezies}) als vermisst gemeldet")
+    } else {
+        format!("Tier {nr} ({spezies}) erfasst")
+    }
+}
+
 /// Serialisierbarer Tier-Datensatz (1:1 zur Tabelle `einsatz_tier`). Die beiden
 /// `halter_*`-Felder kommen aus einem LEFT JOIN auf `einsatz_person` und sind
 /// read-only (NULL bei Freitext-Halter oder unbekannt) — die UI zeigt damit
@@ -266,5 +278,17 @@ mod tests {
         assert_eq!(registrier_anzeige(7), "T-007");
         assert_eq!(registrier_anzeige(42), "T-042");
         assert_eq!(registrier_anzeige(1234), "T-1234");
+    }
+
+    #[test]
+    fn etb_text_erfasst_nennt_nur_nummer_und_spezies() {
+        assert_eq!(
+            etb_text_erfasst(7, Spezies::Hund, true),
+            "Tier T-007 (Hund) als vermisst gemeldet"
+        );
+        assert_eq!(
+            etb_text_erfasst(12, Spezies::Katze, false),
+            "Tier T-012 (Katze) erfasst"
+        );
     }
 }

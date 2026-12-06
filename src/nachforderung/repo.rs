@@ -662,6 +662,20 @@ pub async fn update_status(
     erwartet: &str,
     jetzt: &str,
 ) -> Result<Option<i64>, AppError> {
+    crate::write_retry!(pool, |conn| {
+        update_status_tx(conn, id, erfasser_id, neuer_status, erwartet, jetzt).await
+    })
+}
+
+/// [`update_status`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316).
+pub(crate) async fn update_status_tx(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+    erfasser_id: i64,
+    neuer_status: &str,
+    erwartet: &str,
+    jetzt: &str,
+) -> Result<Option<i64>, AppError> {
     let ungueltig = || AppError::Validation("Ungültiger Zielstatus".into());
     let (neu_stufe, neu_spalte) = stufe(neuer_status).ok_or_else(ungueltig)?;
     let (alt_stufe, alt_spalte) = stufe(erwartet).ok_or_else(ungueltig)?;
@@ -696,17 +710,15 @@ pub async fn update_status(
     let sql = format!(
         "UPDATE nachforderung SET status = ?, {stempel} WHERE id = ? AND status = ?{ohne_posten}"
     );
-    crate::write_retry!(pool, |conn| {
-        let query = sqlx::query(sqlx::AssertSqlSafe(&*sql)).bind(neuer_status);
-        let query = if vorwaerts { query.bind(jetzt) } else { query };
-        let r = query.bind(id).bind(erwartet).execute(&mut *conn).await?;
-        if r.rows_affected() == 0 {
-            return Ok(None);
-        }
-        stufe_protokollieren_tx(conn, id, erfasser_id, neuer_status, !vorwaerts, None)
-            .await
-            .map(Some)
-    })
+    let query = sqlx::query(sqlx::AssertSqlSafe(&*sql)).bind(neuer_status);
+    let query = if vorwaerts { query.bind(jetzt) } else { query };
+    let r = query.bind(id).bind(erwartet).execute(&mut *conn).await?;
+    if r.rows_affected() == 0 {
+        return Ok(None);
+    }
+    stufe_protokollieren_tx(conn, id, erfasser_id, neuer_status, !vorwaerts, None)
+        .await
+        .map(Some)
 }
 
 /// Bedingung eines UPDATE auf `nachforderung`: keine verknüpfte Einheit (LLH-1387 design.md D5).
@@ -816,109 +828,121 @@ pub async fn sage_zu(
     daten: &ZusageDaten<'_>,
     jetzt: &str,
 ) -> Result<ZusageErgebnis, AppError> {
-    let rufnamen = rufnamen_json(daten.rufnamen)?;
     crate::write_retry!(pool, |conn| {
-        let (status, anzahl, art, angefordert_at, person_id): (
-            String,
-            Option<i64>,
-            String,
-            String,
-            Option<i64>,
-        ) = sqlx::query_as(
-            "SELECT status, anzahl, art, angefordert_at, person_id FROM nachforderung \
-             WHERE id = ? AND einsatz_id = ?",
-        )
-        .bind(id)
-        .bind(einsatz_id)
-        .fetch_optional(&mut *conn)
-        .await?
-        .ok_or(AppError::NotFound)?;
-        if status != super::STATUS_ANGEFORDERT {
+        sage_zu_tx(conn, einsatz_id, id, erfasser_id, daten, jetzt).await
+    })
+}
+
+/// [`sage_zu`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316).
+pub(crate) async fn sage_zu_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    erfasser_id: i64,
+    daten: &ZusageDaten<'_>,
+    jetzt: &str,
+) -> Result<ZusageErgebnis, AppError> {
+    let rufnamen = rufnamen_json(daten.rufnamen)?;
+    let (status, anzahl, art, angefordert_at, person_id): (
+        String,
+        Option<i64>,
+        String,
+        String,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT status, anzahl, art, angefordert_at, person_id FROM nachforderung \
+         WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if status != super::STATUS_ANGEFORDERT {
+        return Err(AppError::UnprocessableEntity(format!(
+            "Übergang {status} → zugesagt nicht erlaubt"
+        )));
+    }
+    pruefe_einsatznummer(daten.leitstelle_einsatznummer, person_id)?;
+    let zugesagt = daten.anzahl.or(anzahl);
+    let rest = match (zugesagt, anzahl) {
+        (Some(z), Some(a)) if z > a => {
             return Err(AppError::UnprocessableEntity(format!(
-                "Übergang {status} → zugesagt nicht erlaubt"
+                "Zugesagt ist mehr als angefordert ({z} von {a})"
             )));
         }
-        pruefe_einsatznummer(daten.leitstelle_einsatznummer, person_id)?;
-        let zugesagt = daten.anzahl.or(anzahl);
-        let rest = match (zugesagt, anzahl) {
-            (Some(z), Some(a)) if z > a => {
-                return Err(AppError::UnprocessableEntity(format!(
-                    "Zugesagt ist mehr als angefordert ({z} von {a})"
-                )));
-            }
-            (Some(z), Some(a)) if z < a => Some(a - z),
-            _ => None,
-        };
-        pruefe_rufnamen_zahl(daten.rufnamen, zugesagt)?;
-        pruefe_eintreffen(daten.eintreffen_erwartet_at, &angefordert_at)?;
+        (Some(z), Some(a)) if z < a => Some(a - z),
+        _ => None,
+    };
+    pruefe_rufnamen_zahl(daten.rufnamen, zugesagt)?;
+    pruefe_eintreffen(daten.eintreffen_erwartet_at, &angefordert_at)?;
 
-        let r = sqlx::query(
-            "UPDATE nachforderung SET status = ?, zugesagt_at = COALESCE(zugesagt_at, ?), \
-             anzahl = ?, anzahl_angefordert = ?, zusage_rufnamen = ?, eintreffen_erwartet_at = ?, \
-             leitstelle_einsatznummer = ? \
-             WHERE id = ? AND status = ?",
-        )
-        .bind(super::STATUS_ZUGESAGT)
-        .bind(jetzt)
-        .bind(zugesagt)
-        .bind(rest.and(anzahl))
-        .bind(rufnamen.as_deref())
-        .bind(daten.eintreffen_erwartet_at)
-        .bind(daten.leitstelle_einsatznummer)
-        .bind(id)
-        .bind(super::STATUS_ANGEFORDERT)
-        .execute(&mut *conn)
-        .await?;
-        if r.rows_affected() == 0 {
-            // Unter BEGIN IMMEDIATE nicht erreichbar; bleibt als Sperre gegen einen Umbau.
-            return Err(AppError::UnprocessableEntity(
-                "Status wurde zwischenzeitlich geändert".into(),
-            ));
-        }
-        // Der Rest ist Teil derselben Anforderung (D1): gleiche Angaben, gleiche Wartezeit,
-        // gleicher ETB-Eintrag der Anforderung.
-        let rest_id = match rest {
-            Some(r) => Some(
-                sqlx::query_scalar::<_, i64>(
-                    "INSERT INTO nachforderung \
-                       (einsatz_id, art, bezeichnung, anzahl, adressat_kategorie, \
-                        adressat_bezeichnung, begruendung, prioritaet, angefordert_at, \
-                        etb_nachforderung_id, erstellt_von_id, betreuungsstelle_id, ziel_br_id, \
-                        ziel_abschnitt_id, ziel_text, benoetigt_bis, teilung_aus_id) \
-                     SELECT einsatz_id, art, bezeichnung, ?, adressat_kategorie, \
-                        adressat_bezeichnung, begruendung, prioritaet, angefordert_at, \
-                        etb_nachforderung_id, erstellt_von_id, betreuungsstelle_id, ziel_br_id, \
-                        ziel_abschnitt_id, ziel_text, benoetigt_bis, id \
-                     FROM nachforderung WHERE id = ? RETURNING id",
-                )
-                .bind(r)
-                .bind(id)
-                .fetch_one(&mut *conn)
-                .await?,
-            ),
-            None => None,
-        };
-        let eta = match daten.eintreffen_erwartet_at {
-            Some(e) => Some(
-                zeitstil_laden(&mut *conn, einsatz_id)
-                    .await?
-                    .mit_stellen()
-                    .zeitpunkt_text(e),
-            ),
-            None => None,
-        };
-        let inhalt = zusage_text(
-            &kurzname(anzahl, &art),
-            match (zugesagt, rest) {
-                (Some(z), Some(r)) => Some((z, r, art.as_str())),
-                _ => None,
-            },
-            daten.rufnamen,
-            eta.as_deref(),
-        );
-        let etb_id = protokollieren_tx(conn, id, erfasser_id, &inhalt).await?;
-        Ok(ZusageErgebnis { etb_id, rest_id })
-    })
+    let r = sqlx::query(
+        "UPDATE nachforderung SET status = ?, zugesagt_at = COALESCE(zugesagt_at, ?), \
+         anzahl = ?, anzahl_angefordert = ?, zusage_rufnamen = ?, eintreffen_erwartet_at = ?, \
+         leitstelle_einsatznummer = ? \
+         WHERE id = ? AND status = ?",
+    )
+    .bind(super::STATUS_ZUGESAGT)
+    .bind(jetzt)
+    .bind(zugesagt)
+    .bind(rest.and(anzahl))
+    .bind(rufnamen.as_deref())
+    .bind(daten.eintreffen_erwartet_at)
+    .bind(daten.leitstelle_einsatznummer)
+    .bind(id)
+    .bind(super::STATUS_ANGEFORDERT)
+    .execute(&mut *conn)
+    .await?;
+    if r.rows_affected() == 0 {
+        // Unter BEGIN IMMEDIATE nicht erreichbar; bleibt als Sperre gegen einen Umbau.
+        return Err(AppError::UnprocessableEntity(
+            "Status wurde zwischenzeitlich geändert".into(),
+        ));
+    }
+    // Der Rest ist Teil derselben Anforderung (D1): gleiche Angaben, gleiche Wartezeit,
+    // gleicher ETB-Eintrag der Anforderung.
+    let rest_id = match rest {
+        Some(r) => Some(
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO nachforderung \
+                   (einsatz_id, art, bezeichnung, anzahl, adressat_kategorie, \
+                    adressat_bezeichnung, begruendung, prioritaet, angefordert_at, \
+                    etb_nachforderung_id, erstellt_von_id, betreuungsstelle_id, ziel_br_id, \
+                    ziel_abschnitt_id, ziel_text, benoetigt_bis, teilung_aus_id) \
+                 SELECT einsatz_id, art, bezeichnung, ?, adressat_kategorie, \
+                    adressat_bezeichnung, begruendung, prioritaet, angefordert_at, \
+                    etb_nachforderung_id, erstellt_von_id, betreuungsstelle_id, ziel_br_id, \
+                    ziel_abschnitt_id, ziel_text, benoetigt_bis, id \
+                 FROM nachforderung WHERE id = ? RETURNING id",
+            )
+            .bind(r)
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?,
+        ),
+        None => None,
+    };
+    let eta = match daten.eintreffen_erwartet_at {
+        Some(e) => Some(
+            zeitstil_laden(&mut *conn, einsatz_id)
+                .await?
+                .mit_stellen()
+                .zeitpunkt_text(e),
+        ),
+        None => None,
+    };
+    let inhalt = zusage_text(
+        &kurzname(anzahl, &art),
+        match (zugesagt, rest) {
+            (Some(z), Some(r)) => Some((z, r, art.as_str())),
+            _ => None,
+        },
+        daten.rufnamen,
+        eta.as_deref(),
+    );
+    let etb_id = protokollieren_tx(conn, id, erfasser_id, &inhalt).await?;
+    Ok(ZusageErgebnis { etb_id, rest_id })
 }
 
 /// Mehr Rufnamen als zugesagte Einheiten sind ein Widerspruch (D2): Teil (b) legt je Rufname eine

@@ -36,58 +36,8 @@ pub async fn vollziehen(
     jetzt: &str,
 ) -> Result<(AbloesungVollzugAnzeige, i64, VollzugWirkung), AppError> {
     let startwert = etb_startwert(pool, einsatz_id).await?;
-    let vollzogen_at = eingabe.vollzogen_at.as_str();
-    let vorgang = Vorgang {
-        einsatz_id,
-        id,
-        benutzer_id,
-        jetzt,
-    };
     let (folge_ids, etb_id, wirkung) = write_retry!(pool, |conn| {
-        let roh = roh_tx(conn, einsatz_id, id).await?;
-        if roh.status != AbloesungStatus::Laufend {
-            return Err(AppError::UnprocessableEntity(nicht_laufend(
-                roh.status,
-                "lässt sich nicht vollziehen",
-            )));
-        }
-        if vollzogen_at < roh.beginn_at.as_str() {
-            return Err(AppError::UnprocessableEntity(
-                "Der Vollzug liegt vor dem Beginn der Schicht".into(),
-            ));
-        }
-        // Die Planung für die Rücknahme sichern, bevor der Vollzug die Liste ersetzt (LLH-1319).
-        save_planung_tx(conn, id).await?;
-        let (folge_ids, inhalt, wirkung) = match eingabe.art {
-            AbloesungArt::Einheit => vollziehen_einheit_tx(conn, &vorgang, &roh, eingabe).await?,
-            AbloesungArt::Besatzung => {
-                vollziehen_besatzung_tx(conn, &vorgang, &roh, eingabe).await?
-            }
-        };
-        let etb_id = crate::etb::repo::anlegen_tx(
-            conn,
-            einsatz_id,
-            benutzer_id,
-            startwert,
-            EintragDaten {
-                typ: TYP_MELDUNG,
-                inhalt: &inhalt,
-                von: None,
-                an: None,
-                meldeweg: None,
-                veranlassung: None,
-                ereigniszeit: Some(vollzogen_at),
-                erfasst_lokal_at: None,
-                berichtigt_eintrag_id: None,
-            },
-        )
-        .await?;
-        sqlx::query("UPDATE einsatz_abloesung SET etb_vollzug_id = ? WHERE id = ?")
-            .bind(etb_id)
-            .bind(id)
-            .execute(&mut *conn)
-            .await?;
-        Ok((folge_ids, etb_id, wirkung))
+        vollziehen_tx(conn, einsatz_id, id, benutzer_id, startwert, eingabe, jetzt).await
     })?;
     let abgeloest = laden(pool, einsatz_id, id, jetzt).await?;
     let mut folgeschichten = Vec::with_capacity(folge_ids.len());
@@ -103,6 +53,68 @@ pub async fn vollziehen(
         etb_id,
         wirkung,
     ))
+}
+
+/// [`vollziehen`] in der Transaktion des Aufrufers (Demo-Import, LLH-2316). Liefert die
+/// Folgeschichten, den ETB-Eintrag und die Wirkung außerhalb der Ablösung.
+pub(crate) async fn vollziehen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    id: i64,
+    benutzer_id: i64,
+    startwert: i64,
+    eingabe: &VollzugEingabe,
+    jetzt: &str,
+) -> Result<(Vec<i64>, i64, VollzugWirkung), AppError> {
+    let vollzogen_at = eingabe.vollzogen_at.as_str();
+    let vorgang = Vorgang {
+        einsatz_id,
+        id,
+        benutzer_id,
+        jetzt,
+    };
+    let roh = roh_tx(conn, einsatz_id, id).await?;
+    if roh.status != AbloesungStatus::Laufend {
+        return Err(AppError::UnprocessableEntity(nicht_laufend(
+            roh.status,
+            "lässt sich nicht vollziehen",
+        )));
+    }
+    if vollzogen_at < roh.beginn_at.as_str() {
+        return Err(AppError::UnprocessableEntity(
+            "Der Vollzug liegt vor dem Beginn der Schicht".into(),
+        ));
+    }
+    // Die Planung für die Rücknahme sichern, bevor der Vollzug die Liste ersetzt (LLH-1319).
+    save_planung_tx(conn, id).await?;
+    let (folge_ids, inhalt, wirkung) = match eingabe.art {
+        AbloesungArt::Einheit => vollziehen_einheit_tx(conn, &vorgang, &roh, eingabe).await?,
+        AbloesungArt::Besatzung => vollziehen_besatzung_tx(conn, &vorgang, &roh, eingabe).await?,
+    };
+    let etb_id = crate::etb::repo::anlegen_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        startwert,
+        EintragDaten {
+            typ: TYP_MELDUNG,
+            inhalt: &inhalt,
+            von: None,
+            an: None,
+            meldeweg: None,
+            veranlassung: None,
+            ereigniszeit: Some(vollzogen_at),
+            erfasst_lokal_at: None,
+            berichtigt_eintrag_id: None,
+        },
+    )
+    .await?;
+    sqlx::query("UPDATE einsatz_abloesung SET etb_vollzug_id = ? WHERE id = ?")
+        .bind(etb_id)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok((folge_ids, etb_id, wirkung))
 }
 
 /// Die Untereinheiten, die die laufende Schicht der Einheit `traeger` gerade erben, nach ID —

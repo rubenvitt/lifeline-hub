@@ -290,6 +290,9 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // Nachbereitungsfrist (LLH-1494): wie die Aufbewahrungsfrist.
     ("/api/incidents/{id}/follow-up", None),
     ("/api/incidents/{id}/settings", None),
+    // Speicherbelegung (LLH-2459): modul-los wie die übrigen Einstellungen; Namen der Dateien
+    // prüft der Handler je Ablage gegen deren Modul.
+    ("/api/incidents/{id}/storage", None),
     // Richtwerte des Unterkunftsrechners (LLH-1520): Einstellung des Einsatzes, modul-los wie die
     // übrigen Einstellungen; der Rechner der Betreuung und die Einstellungsseite lesen sie.
     ("/api/incidents/{id}/accommodation-guidelines", None),

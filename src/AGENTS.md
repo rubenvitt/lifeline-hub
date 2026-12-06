@@ -148,7 +148,11 @@ ADR-0119, Herleitung `docs/superpowers/specs/2026-11-30-nuaecp0s-uploads-begrenz
   gemeinsamer Platz (503), Mindestdurchsatz (408) und nach 2xx den Speicherhinweis. Kein Handler
   prüft davon etwas selbst. Gemeint sind Routen mit Body-Grenze über 4 MiB
   (`tests/zulassung_guard.rs`); Organisationslogo und kleine Importe bleiben bewusst ohne.
-- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`.**
+- **Eine neue Tabelle mit Datei-Bytes eines Einsatzes zählt in `speicher::einsatz_belegt`** und
+  bekommt in `speicher_belegung` eine Ablage (LLH-2459), sonst geht die Summe der Sektion
+  „Speicher“ nicht auf. Der Test `summe_der_ablagen_ist_die_belegung`
+  (`tests/speicher_belegung.rs`) prüft das nur für die Tabellen in seiner Vorlage: wer eine
+  Tabelle anlegt, ergänzt dort eine Datei.
 - **Grenzen reisen in `AppState::speicher` und `RouterOptionen::upload_durchsatz`**, nie in einem
   prozessweiten Setzer; Tests setzen sie über `common::setup_mit_state` bzw.
   `setup_mit_optionen`.
@@ -1641,6 +1645,10 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
   Lage = `Szenario` in eigener Datei (`src/demo/szenario_*.rs`) mit eigenen Stammdaten-Kennungen
   (`demo_herkunft` ist je Datensatz eindeutig) und ein Wert in `DemoLage`; GET liefert immer alle
   Lagen.
+- **Was eine Lage tragen darf:** ADR-0164 (Konten nur mit Wahl, kein Alarm in den ersten 30
+  Minuten, kein Pegel). Fristen und Fälligkeiten setzt das Drehbuch fest relativ zum Import, nie aus
+  Wechselzeiten oder Fristeinstellungen der Organisation; ein neuer Vorgang hält
+  `import_tests::keine_alarmstufe_in_den_ersten_30_minuten` grün.
 - **Import ist eine Transaktion nur über `…_tx(conn)`-Funktionen** (eine Pool-Funktion unter
   offener `BEGIN IMMEDIATE` endet in 503); kein rohes SQL.
 - **Löschen erreicht strukturell nur Demo-Daten** (Einsatz-ID aus `demo_import`, `org_id` in jedem

@@ -794,6 +794,41 @@ pub async fn etb_beantragen_tx(
     von: &str,
     an: &str,
 ) -> Result<i64, AppError> {
+    let eintrag = EtbAntrag {
+        typ,
+        inhalt,
+        von,
+        an,
+        ereigniszeit: None,
+    };
+    etb_beantragen_zu_tx(conn, einsatz_id, benutzer_id, &eintrag).await
+}
+
+/// Ein ETB-Eintrag, den der Spiegel beim Führer beantragt ([`etb_beantragen_zu_tx`]).
+pub struct EtbAntrag<'a> {
+    pub typ: crate::etb::EtbTyp,
+    pub inhalt: &'a str,
+    pub von: &'a str,
+    pub an: &'a str,
+    /// Zeitpunkt des Ereignisses (`zeit::FORMAT`); ohne Angabe jetzt.
+    pub ereigniszeit: Option<&'a str>,
+}
+
+/// Wie [`etb_beantragen_tx`], mit der Ereigniszeit des Antrags statt jetzt: das Ende einer
+/// Freigabe durch Ablauf steht zum Zeitpunkt des Ablaufs im ETB (LLH-2337).
+pub async fn etb_beantragen_zu_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    eintrag: &EtbAntrag<'_>,
+) -> Result<i64, AppError> {
+    let EtbAntrag {
+        typ,
+        inhalt,
+        von,
+        an,
+        ereigniszeit,
+    } = *eintrag;
     if kopplung_des_spiegels(conn, einsatz_id).await?.is_none() {
         return Err(AppError::Conflict(
             "Der Abgleich dieses Spiegels ist beendet; ein Antrag geht nicht mehr.".into(),
@@ -810,7 +845,7 @@ pub async fn etb_beantragen_tx(
         "inhalt": inhalt,
         "von": von,
         "an": an,
-        "ereigniszeit": jetzt,
+        "ereigniszeit": ereigniszeit.unwrap_or(&jetzt),
         "client_id": client_id,
     });
     // Ohne Verweise sind die Daten beim Führer und hier dieselben (LLH-1641, E5).
