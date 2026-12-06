@@ -1787,8 +1787,7 @@ export const LAGEBILD_OFFLINE = {
   einsatzUnterKeys: [
     [EINSATZ_KEYS.meldungen, 'rueckmeldungen'],
     // Kommunikationsplan (LFH-848, design.md D9): die Telefonliste wird gebraucht, wenn der Server
-    // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
-    // Fernmeldewesens).
+    // weg ist. Der Prefix des Fernmeldewesens (LLH-1180) steht nur mit einzelnen Unter-Keys hier.
     [EINSATZ_KEYS.fernmeldewesen, 'kommunikationsplan'],
     // Fernmeldeskizze (LLH-2315): lesbar ohne Netz; bearbeitet wird sie nur mit Server (versioniert,
     // 409). Die Besetzung kommt aus den Mitgliedern und bleibt bis LLH-2492 „nicht geladen“.

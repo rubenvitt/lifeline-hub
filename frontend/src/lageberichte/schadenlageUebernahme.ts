@@ -119,7 +119,8 @@ function warnungsZeile(
 
 /**
  * Wetter am Einsatzort nach den Regeln der Modulseite „Wetter & Pegel“ (`WetterPaneele`):
- * `teileWarnungen` trennt geltende und angekündigte, abgelaufene fallen heraus; `teilStand` und
+ * `teileWarnungen` trennt geltende und angekündigte; die abgelaufenen (LLH-2491) bleiben hier
+ * ungenutzt. `teilStand` und
  * `messStand` entscheiden über Ausfall und Alter. Zeiten als DTG, weil der Vortrag ins ETB geht.
  * Beschreibung und Handlungsempfehlung des DWD bleiben draußen.
  */

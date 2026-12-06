@@ -148,6 +148,9 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungenPhase(7, 'offen'))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungKennzahlen(7))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungenPhase(7, 'abgeschlossen'))).toBe(false);
+    // Ein tieferer Key zählt nach Stelle 2 (Muster Rückmeldungen, Review Focus 1 des Plans).
+    expect(istLagebildOfflineKey(['einsatz-erinnerungen', 7, 'offen', 'x'])).toBe(true);
+    expect(istLagebildOfflineKey(['einsatz-erinnerungen', 7, 'abgeschlossen', 'x'])).toBe(false);
     expect(istLagebildOfflineKey(einsatzKeys.erinnerungen(7))).toBe(false);
   });
 

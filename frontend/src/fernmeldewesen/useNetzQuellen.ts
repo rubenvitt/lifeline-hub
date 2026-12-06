@@ -71,8 +71,8 @@ function useSkizzenQuelle(
   frei: boolean,
   ohneVerbindung: boolean,
 ): SkizzenQuelle {
-  // Ohne Netz pausiert der Abruf und stünde für immer „lädt“: die Skizze ist nicht offline
-  // (`LAGEBILD_OFFLINE`), also „nicht geladen“ — wie auf dem Kommunikationsplan.
+  // Ohne Netz pausiert der Abruf und stünde für immer „lädt“: ohne vorgehaltenen Stand der Skizze
+  // (`LAGEBILD_OFFLINE`, seit LLH-2315) also „nicht geladen“ — wie auf dem Kommunikationsplan.
   const zustand: AbrufZustand = !frei
     ? 'gesperrt'
     : q.data != null
@@ -142,8 +142,8 @@ export function useNetzQuellen(
     queryKey: einsatzKeys.fuehrungsstelle(einsatzId),
     queryFn: () => ladeFuehrungsstelle(einsatzId),
   });
-  // LFH-893: die Stellen des Kommunikationsplans (offline lesbar) und die Daten der Skizze (nicht
-  // offline), beide am Fernmeldewesen (LLH-1180), live über `fernmeldewesen`.
+  // LFH-893: die Stellen des Kommunikationsplans und die Daten der Skizze (beide offline lesbar,
+  // die Skizze seit LLH-2315), am Fernmeldewesen (LLH-1180), live über `fernmeldewesen`.
   const stellenQuery = useQuery({
     queryKey: einsatzKeys.fernmeldewesenKommunikationsplan(einsatzId),
     queryFn: () => ladeKommunikationsplan(einsatzId),
