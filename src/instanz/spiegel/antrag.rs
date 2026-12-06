@@ -95,6 +95,7 @@ pub const ERFASSUNGSZEIT: &[(&str, Option<&str>)] = &[
     ("abmeldung", Some("zeitpunkt_at")),
     ("eintreffen", Some("zeitpunkt_at")),
     ("ausgabe", Some("zeitpunkt_at")),
+    ("schaden", Some("zeitpunkt_at")),
 ];
 
 fn erfassungszeit_feld(art: &str) -> Option<&'static str> {
@@ -271,6 +272,19 @@ pub const BEANTRAGBAR: &[Beantragbar] = &[
         ],
         "verpflegung_ausgabe",
         "ausgabe_id",
+    ),
+    // Schaden (LLH-2495): die eigene Organisation als Geschädigte leitet der Server aus dem
+    // Einsatz ab, `geschaedigt_organisation_id` braucht deshalb keine Übersetzung.
+    b(
+        "schaden",
+        "/api/incidents/{id}/damages",
+        &[],
+        &[
+            e("geschaedigt_person_id", "einsatz_person"),
+            e("geschaedigt_personal_id", "einsatz_personal"),
+        ],
+        "einsatz_schaden",
+        "id",
     ),
 ];
 
