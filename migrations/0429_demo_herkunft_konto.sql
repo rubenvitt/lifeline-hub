@@ -4,7 +4,7 @@
 --
 -- Blatt-Umbau wie 0296: `demo_herkunft` ist Blatt, das DROP löst keine Kaskade aus, also ohne
 -- `-- no-transaction` (`migrations/AGENTS.md`, „Tabellenumbau“).
--- Abgesichert von db::tests::migration_0428_baut_demo_herkunft_mit_konto_neu.
+-- Abgesichert von db::tests::migration_0429_baut_demo_herkunft_mit_konto_neu.
 
 CREATE TABLE demo_herkunft_neu (
     import_id    INTEGER NOT NULL REFERENCES demo_import(id) ON DELETE CASCADE,

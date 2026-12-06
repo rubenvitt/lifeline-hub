@@ -16210,7 +16210,7 @@ async fn connect_aendert_die_rechte_einer_vorhandenen_datenbank_nicht() {
 /// `demo_herkunft` wird für die Übungskonten neu gebaut (LLH-2316, ADR-0164): Zeilen, Spalten,
 /// Schlüssel und die Kaskade an `demo_import` bleiben, nur der CHECK kennt `konto` dazu.
 #[tokio::test]
-async fn migration_0428_baut_demo_herkunft_mit_konto_neu() {
+async fn migration_0429_baut_demo_herkunft_mit_konto_neu() {
     let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 427).await;
     sqlx::raw_sql(
         "INSERT INTO organisation (id, name) VALUES (1, 'Orga'); \
