@@ -13,7 +13,8 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  * BEVOR das Netz weggeht, und `/api/health` scheitert danach nachweislich.
  *
  * Mutationsprobe: in `offline/lagebildSitzung.ts` den Gerätezweig wieder auf „nichts halten“
- * gestellt (`binden` liefert `false`) → das Tablet landet ohne Netz auf „Kopplung beendet“ (rot).
+ * gestellt (`binden` liefert für ein Gerät `false`) → schon die Vorbedingung bleibt rot: kein
+ * Stand auf der Platte (gemessen 06.12.2026).
  */
 
 const distPfad = fileURLToPath(new URL('../dist', import.meta.url));
