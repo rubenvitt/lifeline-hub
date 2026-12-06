@@ -629,6 +629,8 @@ function FahrzeugeInhalt() {
     vorgabe: { spalte: 'funkrufname', richtung: 'auf' },
     einsatzId,
     ausDaten: GEDAECHTNIS_AUS_DATEN,
+    // Ein Sprung auf ein Fahrzeug gewinnt gegen den gemerkten Filter (LLH-2473).
+    zielParameter: 'fahrzeug',
   });
 
   const einsatzQuery = useQuery({
@@ -707,6 +709,11 @@ function FahrzeugeInhalt() {
    * `?fahrzeug=<id>&besatzung=1`; jeder Auftrag ist ein neues Objekt.
    */
   const [besatzungAuftrag, setBesatzungAuftrag] = useState<{ schluessel: number } | null>(null);
+  /**
+   * Das Ziel des letzten Deeplinks für die Liste (LLH-2473): verbirgt der Filter der offenen Liste
+   * die Zeile, sagt die `Datensicht` das und bietet den Ausweg an. Jeder Sprung ist ein neues Objekt.
+   */
+  const [sprungziel, setSprungziel] = useState<{ schluessel: number; name: string } | null>(null);
   // Cross-Modul-Deeplink ?fahrzeug=<id> hebt die Zeile hervor (Scroll best-effort). Im Tableau gibt
   // es keine Zeile, `scrolleZurZeile` liefe still ins Leere; der Deeplink schaltet deshalb auf die
   // Liste. Ein Fahrzeug, das nicht im Einsatz steht, meldet die Hinweisleiste (LLH-1827); geprüft
@@ -716,11 +723,13 @@ function FahrzeugeInhalt() {
     'fahrzeug',
     deeplinkStand([efQuery], [entlasseneQuery]),
     (fid, params) => {
-      if (!(efQuery.data ?? []).some((f) => f.id === fid)) {
+      const ziel = (efQuery.data ?? []).find((f) => f.id === fid);
+      if (!ziel) {
         return (entlasseneQuery.data ?? []).some((f) => f.id === fid) ? undefined : false;
       }
       setzeAnsichtSofort('liste');
       setHighlightId(fid);
+      setSprungziel({ schluessel: fid, name: ziel.funkrufname });
       // Der Auftrag am Ziel (LLH-2431): „Besatzung erfassen“ aus dem Seitenblick der Kräfteübersicht.
       if (params.get('besatzung') === '1') setBesatzungAuftrag({ schluessel: fid });
     },
@@ -1563,6 +1572,7 @@ function FahrzeugeInhalt() {
               werkzeuge={<OffeneBearbeitungGrundZeile />}
               mehrzahl="Fahrzeugen"
               gedaechtnis={gedaechtnis}
+              sprungziel={sprungziel}
               spaltenAusVoreinstellung={['bemerkung']}
               zeilenFehler={(f) => zeilen.grund(f.id)}
               gruppen={{

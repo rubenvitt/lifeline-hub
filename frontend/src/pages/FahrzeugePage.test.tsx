@@ -12,6 +12,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { setzeViewportBreite } from '../test/viewport';
 import { einsatzKeys } from '../api/queryKeys';
 import FahrzeugePage from './FahrzeugePage';
+import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import type { EinsatzAnzeige } from '../api/types';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
@@ -354,6 +355,42 @@ describe('FahrzeugePage', () => {
         name: 'Kraft zur Besatzung von Florian 1',
       });
       await waitFor(() => expect(auswahl).toHaveFocus());
+    });
+
+    // LLH-2473: ein gemerkter Filter, der das Ziel ausschließt („verfügbar“, Florian 1 ist gebunden).
+    it('ein Sprung von außen gewinnt gegen den gemerkten Filter, der Filter bleibt gemerkt', async () => {
+      // Gebunden wie nach dem Anmelden: ein Stand ohne Besitzer ginge bei der Bindung (LLH-1428).
+      listenGedaechtnisBinden(nutzer.id);
+      sessionStorage.setItem('lfh:liste:fahrzeuge:7', 'f.status=verfuegbar');
+      render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1',
+      });
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/fahrzeuge'));
+      expect(sessionStorage.getItem('lfh:liste:fahrzeuge:7')).toBe('f.status=verfuegbar');
+    });
+
+    it('verbirgt der Filter der offenen Liste das Ziel, nennt ein Hinweis es und setzt den Filter zurück', async () => {
+      const { container } = render(einsatz(), [person()], ef, [], [], {
+        route: '/einsaetze/7/fahrzeuge?f.status=verfuegbar',
+        daneben: <Link to="/einsaetze/7/fahrzeuge?fahrzeug=10&besatzung=1">Sprung</Link>,
+      });
+      await waitFor(() => expect(container.querySelector('[data-row-key="10"]')).toBeNull());
+      await userEvent.click(screen.getByRole('link', { name: 'Sprung' }));
+      const hinweis = await screen.findByText('Florian 1 ist vom Filter verborgen');
+      expect(hinweis.closest('[role="status"]')).not.toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Florian 1 zeigen' }));
+      const auswahl = await screen.findByRole('combobox', {
+        name: 'Kraft zur Besatzung von Florian 1',
+      });
+      await waitFor(() => expect(auswahl).toHaveFocus());
+      expect(details()).toHaveAttribute('aria-expanded', 'true');
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben');
+      expect(screen.queryByText('Florian 1 ist vom Filter verborgen')).toBeNull();
     });
 
     it('mit erfasster Besatzung ist das Etikett kein Knopf', async () => {

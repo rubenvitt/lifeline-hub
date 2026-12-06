@@ -1,5 +1,5 @@
 import { IconChevronRechts, IconChevronRunter } from '../icons';
-import { App, Button, ConfigProvider, Popconfirm, Typography, theme } from 'antd';
+import { Alert, App, Button, ConfigProvider, Popconfirm, Typography, theme } from 'antd';
 import type { CSSProperties, HTMLAttributes, Key, ReactNode, TableHTMLAttributes } from 'react';
 import type { TableColumnType } from 'antd';
 import {
@@ -632,6 +632,15 @@ interface DatensichtProps<T extends object, K extends string> {
   /** Einziger Aufklappweg, beschriftet, in beiden Zweigen (LFH-697); schließt `baum` aus. */
   aufklappen?: Aufklappbereich<T>;
   /**
+   * Ziel eines Deeplinks auf eine Zeile (LLH-2473, `frontend/AGENTS.md`, „Ein Hinweis trägt seinen
+   * Ausweg“). Steht die Zeile in `daten`, verbergen Suche oder Filter sie aber, nennt eine Leiste
+   * über der Liste das („<name> ist vom Filter verborgen“); ihr Knopf „<name> zeigen“ setzt Suche
+   * und Filter zurück und rollt zur Zeile. Der Hinweis gilt dem Sprung, nicht der Zeile: jeder
+   * Sprung ist ein NEUES Objekt, und ist das Ziel einmal sichtbar oder der Hinweis geschlossen,
+   * meldet die Sicht für diesen Sprung nichts mehr. Im Servermodus und im Baum ohne Wirkung.
+   */
+  sprungziel?: { schluessel: Key; name: string } | null;
+  /**
    * Grund der letzten abgelehnten Aktion an dieser Zeile (LFH-1077, `frontend/AGENTS.md`,
    * „Rückwege und Fehler“), aus `components/useZeilenFehler.ts`. Er steht als `ZeilenFehler` in
    * der Kennungszelle bzw. unten in der Karte. Den Grund liefert dasselbe Objekt, solange er gilt:
@@ -1198,6 +1207,7 @@ export default function Datensicht<T extends object, const K extends string>(
     wahlenVerborgen = false,
     onFilterZahl,
     aufklappen,
+    sprungziel,
     zeilenFehler,
     halten = false,
     onGehaltenAenderung,
@@ -1498,6 +1508,56 @@ export default function Datensicht<T extends object, const K extends string>(
   const schluessel = useCallback(
     (zeile: T) => schluesselVon(zeilenSchluessel, zeile),
     [zeilenSchluessel],
+  );
+
+  // ── Sprungziel (LLH-2473) ─────────────────────────────────────────────────────────
+  // Offen bleibt der Sprung, bis sein Ziel sichtbar ist oder der Hinweis geschlossen wird; ein neuer
+  // Sprung (neues Objekt) öffnet ihn wieder, im Rendern übernommen statt in einem Effekt.
+  const [offenesZiel, setOffenesZiel] = useState(sprungziel ?? null);
+  const [letzterSprung, setLetzterSprung] = useState(sprungziel);
+  if (sprungziel !== letzterSprung) {
+    setLetzterSprung(sprungziel);
+    setOffenesZiel(sprungziel ?? null);
+  }
+  const zielSichtbar =
+    offenesZiel != null && zeilen.some((z) => schluessel(z) === offenesZiel.schluessel);
+  const zielVerborgen =
+    offenesZiel != null &&
+    !imServermodus &&
+    baum == null &&
+    !zielSichtbar &&
+    daten.some((z) => schluessel(z) === offenesZiel.schluessel);
+  /** Nach „<name> zeigen“: zur Zeile rollen, sobald sie steht. */
+  const zielZeigen = useRef<Key | null>(null);
+  useEffect(() => {
+    if (!zielSichtbar || offenesZiel == null) return;
+    if (zielZeigen.current === offenesZiel.schluessel) scrolleZurZeile(offenesZiel.schluessel);
+    zielZeigen.current = null;
+    setOffenesZiel(null);
+  }, [zielSichtbar, offenesZiel]);
+  const sprungzielHinweis = zielVerborgen && offenesZiel != null && (
+    <Alert
+      type="info"
+      showIcon
+      // Ansagen statt unterbrechen, wie `DeeplinkHinweis`: gescheitert ist nichts.
+      role="status"
+      data-lfh="datensicht-sprungziel"
+      closable={{ 'aria-label': 'Hinweis schließen' }}
+      onClose={() => setOffenesZiel(null)}
+      title={`${offenesZiel.name} ist vom Filter verborgen`}
+      action={
+        // Nicht „Filter zurücksetzen“: so heißt schon der Knopf im `Filterhinweis` darunter.
+        <Button
+          onClick={() => {
+            zielZeigen.current = offenesZiel.schluessel;
+            filterZuruecksetzen();
+          }}
+        >
+          {`${offenesZiel.name} zeigen`}
+        </Button>
+      }
+      style={{ marginBlockEnd: token.marginXS }}
+    />
   );
 
   // ── Aufklappbereich ───────────────────────────────────────────────────────────────
@@ -3008,6 +3068,7 @@ export default function Datensicht<T extends object, const K extends string>(
   return (
     <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
       {werkzeugzeile}
+      {sprungzielHinweis}
       {einschraenkungAktiv && baum == null && (
         // Hinweis und Chips stehen nur bei Einschränkung; sie erscheinen als Antwort auf die
         // eigene Wahl, nicht als Zufluss, und belegen sonst keinen Platz.
