@@ -688,7 +688,6 @@ export function auswahlRaster(
         },
         { label: 'Tierart', wert: SPEZIES_META[t.spezies], mono: false },
         { label: 'Rufname', wert: text(t.rufname), mono: false },
-        { label: 'Fundort', wert: text(t.antreff_ort), mono: false },
       ];
     }
     // Bereitstellungsraum (LLH-1107): Zahlen nur aus `belegung` des Servers, Stärke nur über

@@ -32,6 +32,9 @@ export const EINSATZ_KEYS = {
   fahrzeuge: 'einsatz-fahrzeuge',
   material: 'einsatz-material',
   tiere: 'einsatz-tiere',
+  // Tiermarker der Lagekarte (LLH-2492): schlanke Projektion ohne Halter und Freitexte, eigener
+  // Prefix neben der Tierliste, live über `tier`.
+  tierMarker: 'einsatz-tier-marker',
   zonen: 'einsatz-zonen',
   freieZeichen: 'einsatz-freie-zeichen',
   gefahrengebiete: 'gefahrengebiete',
@@ -291,7 +294,7 @@ export const EINSATZ_STREAM_EVENTS = {
   material: [EINSATZ_KEYS.material, EINSATZ_KEYS.uhsDetail],
   // Ablegen und Entfernen einer Tier-Datei verteilen `tier` (LFH-758).
   // Das Detail ist live (LLH-1832, Storno-Sperre); sein Abruf schreibt kein Protokoll.
-  tier: [EINSATZ_KEYS.tiere, EINSATZ_KEYS.tierAnhaenge, EINSATZ_KEYS.tier],
+  tier: [EINSATZ_KEYS.tiere, EINSATZ_KEYS.tierMarker, EINSATZ_KEYS.tierAnhaenge, EINSATZ_KEYS.tier],
   // Der Lagemonitor zeigt die Gefahrenzonen aus seinem Lagebild (LLH-1153).
   lage_zone: [EINSATZ_KEYS.zonen, EINSATZ_KEYS.gefahrengebiete, EINSATZ_KEYS.lagemonitor],
   freies_zeichen: [EINSATZ_KEYS.freieZeichen],
@@ -886,6 +889,7 @@ export const einsatzKeys = {
   schadenAnhaenge: (einsatzId: number, schadenId: number) =>
     [EINSATZ_KEYS.schadenAnhaenge, einsatzId, schadenId] as const,
   tiere: (einsatzId: number) => [EINSATZ_KEYS.tiere, einsatzId] as const,
+  tierMarker: (einsatzId: number) => [EINSATZ_KEYS.tierMarker, einsatzId] as const,
   tiereHalter: (einsatzId: number, personId: number) =>
     [EINSATZ_KEYS.tiere, einsatzId, 'halter', personId] as const,
   tier: (einsatzId: number, tierId: number) => [EINSATZ_KEYS.tier, einsatzId, tierId] as const,
@@ -1699,9 +1703,9 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Schichtmodelle (LLH-1122: der Einsatz trägt seine Kopie), das Informationstelefon
  * (Rückrufnummern, LFH-554 design.md D8, offen mit LFH-767), die Daten der Fernmeldeskizze (LFH-893: bearbeitet
  * nur mit Server; der Funkplan nennt sie ohne Netz „nicht geladen“), die Bild-Anlagen an
- * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste und mit ihr die
- * Kartenebene „Tiere" (LLH-1123: sie trägt Halterkontakt und Kennzeichnung; ohne Netz zeigt die
- * Karte keine Tiere), von den Bereitstellungsräumen alles außer der Liste (LLH-1318: Detail,
+ * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste (LLH-1123: sie
+ * trägt Halterkontakt und Kennzeichnung; die Kartenebene „Tiere" liest seit LLH-2492 stattdessen
+ * die schmalen Tiermarker ohne Halter und Freitexte, die im Lagebild liegen), von den Bereitstellungsräumen alles außer der Liste (LLH-1318: Detail,
  * Verlauf, Dialogdaten) und die Vorgabe je Funktion (LLH-1421: nur
  * die Einstellungsseite liest sie, geschrieben wird mit Netz) und die offenen Punkte vor dem
  * Abschluss (LLH-1814: ohne Netz schließt niemand ab).
@@ -1743,6 +1747,8 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.gefahrengebiete,
     EINSATZ_KEYS.schaeden,
     EINSATZ_KEYS.schadenMarker,
+    // Tiermarker der Karte (LLH-2492): Art, Status, Koordinate; ohne Halter und Freitexte.
+    EINSATZ_KEYS.tierMarker,
     EINSATZ_KEYS.lagemeldungen,
     EINSATZ_KEYS.fuehrungskraefte,
     EINSATZ_KEYS.betreuung,

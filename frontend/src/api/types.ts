@@ -717,6 +717,8 @@ export type SchadenAbschlussGrund = S['SchadenAbschlussGrund'];
 export type Schaden = S['SchadenAnzeige'];
 /** LFH-931: Schadenmarker für Lagekarte und Lage-Dashboard, ohne Freitexte. */
 export type SchadenMarker = S['SchadenMarker'];
+/** LLH-2492: Tiermarker der Lagekarte, ohne Halter, Kennzeichnung und Fundort-Text. */
+export type TierMarker = S['TierMarker'];
 export type Schadensgrad = S['Schadensgrad'];
 export type SchadenKennzahlen = S['SchadenKennzahlen'];
 export type SchadenAuswahl = S['SchadenAuswahl'];

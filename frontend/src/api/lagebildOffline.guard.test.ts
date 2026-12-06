@@ -43,6 +43,9 @@ const ERWARTET_EINSATZ = new Set([
   'gefahrengebiete',
   'einsatz-schaeden',
   'einsatz-schaden-marker',
+  // Tiermarker der Lagekarte (LLH-2492): Art, Status, Koordinate; die Liste `einsatz-tiere` bleibt
+  // draußen (Halterkontakt, Kennzeichnung).
+  'einsatz-tier-marker',
   'einsatz-lagemeldungen',
   'einsatz-fuehrungskraefte',
   'einsatz-betreuung',
@@ -159,6 +162,11 @@ describe('istLagebildOfflineKey', () => {
   it('nimmt die Vorschläge des Maschinen-Eingangs nicht offline (LLH-2112)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.meldungVorschlaege(7))).toBe(false);
     expect(ERWARTET_EINSATZ.has('einsatz-meldung-vorschlaege')).toBe(false);
+  });
+
+  it('nimmt die Tiermarker offline, die Tierliste nicht (LLH-2492)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.tierMarker(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.tiere(7))).toBe(false);
   });
 
   it('nimmt die Lagebesprechung nicht offline (LLH-1111)', () => {

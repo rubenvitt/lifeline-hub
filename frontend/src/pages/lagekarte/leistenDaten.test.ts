@@ -968,27 +968,25 @@ const TIER: TierKartenEintrag = {
   status: 'vermisst',
   spezies: 'hund',
   rufname: 'Bello',
-  antreff_ort: 'Garten am Deich',
   antreff_lat: 51.9,
   antreff_lon: 8.8,
 };
 
 describe('auswahlRaster — Tier (LLH-1123)', () => {
   const roh: AuswahlRoh = { ...ROH, tiere: [TIER] };
-  it('Status mit Rolle, Tierart, Rufname und Fundort — der Rufname nur hier, nicht auf der Karte', () => {
+  it('Status mit Rolle, Tierart und Rufname, keine Zeile „Fundort“ (LLH-2492) — der Rufname nur hier, nicht auf der Karte', () => {
     const raster = auswahlRaster(marker('tier', 7), roh, zeit);
     expect(raster.map((f) => [etikett(f), f.wert])).toEqual([
       ['Status', 'vermisst'],
       ['Tierart', 'Hund'],
       ['Rufname', 'Bello'],
-      ['Fundort', 'Garten am Deich'],
     ]);
     expect(raster[0].rolle).toBe('achtung');
   });
-  it('ein offenes Tier ohne Rufname und Fundort: „—", keine Rolle', () => {
-    const offen = { ...TIER, status: 'aktiv', rufname: null, antreff_ort: null } as const;
+  it('ein offenes Tier ohne Rufname: „—", keine Rolle', () => {
+    const offen = { ...TIER, status: 'aktiv', rufname: null } as const;
     const raster = auswahlRaster(marker('tier', 7), { ...roh, tiere: [offen] }, zeit);
-    expect(raster.map((f) => f.wert)).toEqual(['aktiv', 'Hund', '—', '—']);
+    expect(raster.map((f) => f.wert)).toEqual(['aktiv', 'Hund', '—']);
     expect(raster[0].rolle).toBeUndefined();
   });
   it('fehlt das Tier in der Liste, bleibt das Raster leer', () => {
