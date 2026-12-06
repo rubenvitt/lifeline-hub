@@ -360,3 +360,28 @@ pub(super) async fn delete_fristen_tx(
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG_VORWARNUNG, id).await?;
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id).await
 }
+
+/// Demo-Import (ADR-0164): Vorwarnung und Planungshinweis, die beim Import schon vorbei sind,
+/// gelten als erledigt. Die Schichten des Drehbuchs beginnen in der Vergangenheit; hat die Org eine
+/// eigene Vorgabe mit langem Vorlauf, legten ihre Fristen sonst offen und überfällig an, und der
+/// erste Takt meldete sie auf Vorrat. Die Fälligkeit selbst bleibt offen.
+pub(crate) async fn vorlaeufe_vor_import_schliessen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE erinnerung SET status = ?, erledigt_at = ? \
+         WHERE einsatz_id = ? AND quelle = 'auto_frist' AND status = 'offen' \
+         AND bezug_typ IN (?, ?) AND faellig_at <= ?",
+    )
+    .bind(crate::erinnerung::STATUS_ERLEDIGT)
+    .bind(jetzt)
+    .bind(einsatz_id)
+    .bind(OBJEKT_ABLOESUNG_VORWARNUNG)
+    .bind(OBJEKT_ABLOESUNG_PLANUNG)
+    .bind(jetzt)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}

@@ -1008,6 +1008,7 @@ pub const STADTFEST: Szenario = Szenario {
     einheiten_vorlagen: &[],
     schichtmodell: None,
     planung: Some(&PLANUNG),
+    einsatzort: None,
     drehbuch: DREHBUCH,
 };
 

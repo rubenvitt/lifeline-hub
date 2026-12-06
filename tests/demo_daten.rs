@@ -333,6 +333,19 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     assert_eq!(status, StatusCode::OK, "{einsatz}");
     assert_eq!(einsatz["einsatzart"], "uebung");
     assert_eq!(einsatz["lagekennzahlen"], serde_json::json!(["evakuiert"]));
+    // Einsatzort für Lagekarte und Kopf (LLH-2496): fiktive Adresse, Punkt in der Unterstadt.
+    assert!(
+        einsatz["einsatzort"]
+            .as_str()
+            .is_some_and(|o| o.contains("Musterstadt")),
+        "{einsatz}"
+    );
+    assert!(einsatz["einsatzort_lat"]
+        .as_f64()
+        .is_some_and(|l| (50.94..50.97).contains(&l)));
+    assert!(einsatz["einsatzort_lon"]
+        .as_f64()
+        .is_some_and(|l| (10.23..10.27).contains(&l)));
     let (status, alle) = common::anfrage(&app, "GET", "/api/incidents", &admin, None).await;
     assert_eq!(status, StatusCode::OK);
     let in_liste: Vec<&Value> = alle
@@ -355,7 +368,7 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
     // Je Modul die Zahl aus dem Drehbuch.
     for (pfad, n) in [
         ("/sectors", 4),
-        ("/units", 5),
+        ("/units", 6),
         ("/vehicles", 8),
         ("/personnel", 12),
         ("/persons", 12),
@@ -367,8 +380,14 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         ("/tasks", 5),
         ("/orders", 1),
         ("/situation-reports", 1),
-        // Ohne Parameter nur offene (LFH-940); das Drehbuch zählt alle.
-        ("/reminders?nur_offen=false", 3),
+        // Ohne Parameter nur offene (LFH-940); das Drehbuch zählt alle: 3 aus dem Drehbuch, 9
+        // Fristen der drei Schichten (Planung, Vorwarnung, fällig).
+        ("/reminders?nur_offen=false", 12),
+        // LLH-2316: Module, die bis dahin leer blieben.
+        ("/resource-requests", 3),
+        ("/animals", 2),
+        ("/damages", 2),
+        ("/reliefs", 3),
     ] {
         assert_eq!(liste(&app, &admin, e, pfad).await.len(), n, "{pfad}");
     }
@@ -433,6 +452,19 @@ async fn import_ist_je_modul_ueber_die_lese_endpunkte_sichtbar() {
         liste(&app, &admin, e, "/situation-reports").await[0]["status"],
         "freigegeben"
     );
+
+    // Verpflegung (LLH-2316): eine Stelle, zwei Zeitfenster.
+    let (status, verpflegung) = common::anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e}/catering"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{verpflegung}");
+    assert_eq!(verpflegung["stellen"].as_array().unwrap().len(), 1);
+    assert_eq!(verpflegung["zeitfenster"].as_array().unwrap().len(), 2);
 }
 
 // ---------------------------------------------------------------------------------------------

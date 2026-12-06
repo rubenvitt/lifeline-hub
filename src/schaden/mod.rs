@@ -155,6 +155,36 @@ pub fn registrier_anzeige(nr: i64) -> String {
     format!("S-{nr:03}")
 }
 
+/// ETB-Text beim Anlegen, nur in Worten (LFH-1144): Gefahr und Schadensgrad nur, wenn gesetzt
+/// (LLH-1115). Ohne Ort: er ist Scrub der Schadenszeile und bliebe sonst über die Schwärzung
+/// hinaus im ETB stehen (LFH-752, Spec `aufbewahrung`). Geteilt von Route und Demo-Import.
+pub fn etb_text_angelegt(
+    registrier_nr: i64,
+    typ: SchadenTyp,
+    ausmass: Ausmass,
+    gefahrenart: Option<Gefahrentyp>,
+    schadensgrad: Option<Schadensgrad>,
+) -> String {
+    let mut text = format!(
+        "Schaden {} angelegt: {} ({})",
+        registrier_anzeige(registrier_nr),
+        typ.etb_label(),
+        ausmass.etb_label(),
+    );
+    if let Some(g) = gefahrenart {
+        text.push_str(&format!(", Gefahr: {}", g.label()));
+    }
+    if let Some(g) = schadensgrad {
+        text.push_str(&format!(", Schadensgrad: {}", g.etb_label()));
+    }
+    text
+}
+
+/// ETB-Text der Übergabe, ohne Empfänger (Scrub wie der Ort).
+pub fn etb_text_uebergeben(registrier_nr: i64) -> String {
+    format!("Schaden {} übergeben", registrier_anzeige(registrier_nr))
+}
+
 // ---------- Anzeige-DTO ----------
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
@@ -324,5 +354,32 @@ mod tests {
     fn registrier_anzeige_dreistellig() {
         assert_eq!(registrier_anzeige(7), "S-007");
         assert_eq!(registrier_anzeige(123), "S-123");
+    }
+
+    #[test]
+    fn etb_text_angelegt_nennt_gefahr_und_grad_nur_wenn_gesetzt() {
+        assert_eq!(
+            etb_text_angelegt(3, SchadenTyp::Infrastruktur, Ausmass::Gross, None, None),
+            "Schaden S-003 angelegt: Infrastruktur (groß)"
+        );
+        assert_eq!(
+            etb_text_angelegt(
+                4,
+                SchadenTyp::Umweltschaden,
+                Ausmass::Mittel,
+                Some(Gefahrentyp::ChemischeStoffe),
+                Some(Schadensgrad::Teilzerstoert),
+            ),
+            format!(
+                "Schaden S-004 angelegt: Umweltschaden (mittel), Gefahr: {}, Schadensgrad: {}",
+                Gefahrentyp::ChemischeStoffe.label(),
+                Schadensgrad::Teilzerstoert.etb_label()
+            )
+        );
+    }
+
+    #[test]
+    fn etb_text_uebergeben_nennt_nur_die_nummer() {
+        assert_eq!(etb_text_uebergeben(9), "Schaden S-009 übergeben");
     }
 }

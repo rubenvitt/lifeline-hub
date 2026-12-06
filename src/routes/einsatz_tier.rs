@@ -172,20 +172,8 @@ pub async fn anlegen(
         .await?;
         let tier = tier_repo::laden_tx(conn, einsatz_id, id).await?;
         // Pseudonyme ETB-Spur: nur Reg.-Nr. + Spezies (+ Status bei vermisst).
-        let spezies_label = tier.spezies.etb_label();
-        let text = if status == "vermisst" {
-            format!(
-                "Tier {} ({}) als vermisst gemeldet",
-                registrier_anzeige(tier.registrier_nr),
-                spezies_label
-            )
-        } else {
-            format!(
-                "Tier {} ({}) erfasst",
-                registrier_anzeige(tier.registrier_nr),
-                spezies_label
-            )
-        };
+        let text =
+            crate::tier::etb_text_erfasst(tier.registrier_nr, tier.spezies, status == "vermisst");
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
                 .await?;

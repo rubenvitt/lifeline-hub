@@ -25,6 +25,7 @@ pub(crate) use unangemeldet_sql;
 
 pub mod aus_nachforderung;
 pub mod aus_vorlage;
+pub mod handstatus;
 pub mod mitglied_repo;
 pub mod repo;
 pub mod typ_repo;

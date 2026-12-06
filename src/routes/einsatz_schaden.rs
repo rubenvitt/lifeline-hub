@@ -524,7 +524,13 @@ pub async fn anlegen(
         let schaden = schaden_repo::laden_tx(conn, einsatz_id, id).await?;
         // Ohne Ort: er ist Scrub der Schadenszeile und bliebe sonst über die Schwärzung hinaus
         // im ETB stehen (LFH-752, Spec `aufbewahrung`).
-        let text = anlege_text(&schaden, typ, ausmass, gefahrenart, schadensgrad);
+        let text = crate::schaden::etb_text_angelegt(
+            schaden.registrier_nr,
+            typ,
+            ausmass,
+            gefahrenart,
+            schadensgrad,
+        );
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
                 .await?;
@@ -544,31 +550,6 @@ fn optionaler_wert<T>(
         None => Ok(None),
         Some(w) => parse_enum(&parse, w, meldung).map(Some),
     }
-}
-
-/// ETB-Text beim Anlegen, nur in Worten (LFH-1144): Gefahr und Schadensgrad nur, wenn gesetzt
-/// (LLH-1115). Ohne Ort: er ist Scrub der Schadenszeile und bliebe sonst über die Schwärzung
-/// hinaus im ETB stehen (LFH-752, Spec `aufbewahrung`).
-fn anlege_text(
-    schaden: &SchadenAnzeige,
-    typ: SchadenTyp,
-    ausmass: Ausmass,
-    gefahrenart: Option<Gefahrentyp>,
-    schadensgrad: Option<Schadensgrad>,
-) -> String {
-    let mut text = format!(
-        "Schaden {} angelegt: {} ({})",
-        registrier_anzeige(schaden.registrier_nr),
-        typ.etb_label(),
-        ausmass.etb_label(),
-    );
-    if let Some(g) = gefahrenart {
-        text.push_str(&format!(", Gefahr: {}", g.label()));
-    }
-    if let Some(g) = schadensgrad {
-        text.push_str(&format!(", Schadensgrad: {}", g.etb_label()));
-    }
-    text
 }
 
 // ---------- GET /schaeden/{sid} (Detail) ----------
@@ -841,10 +822,7 @@ pub async fn uebergeben(
     }
 
     // Ohne Adressat: Scrub der Schadenszeile (LFH-752); er steht im Schaden selbst.
-    let text = format!(
-        "Schaden {} übergeben",
-        registrier_anzeige(vorher.registrier_nr)
-    );
+    let text = crate::schaden::etb_text_uebergeben(vorher.registrier_nr);
     // F06/LFH-244 Tier-A: Status-UPDATE + System-ETB-Eintrag atomar in EINER Tx. Der ETB-Text
     // ist aus `vorher` VOR der Tx berechenbar (kein In-Tx-Reload nötig). SSE +
     // Response-Reload erst nach dem Commit.
