@@ -77,7 +77,9 @@ sie.
 
    ![Rückfrage „Lagebericht freigeben?“ mit dem Hinweis, dass die Freigabe endgültig ist](../bilder/lageberichte/freigeben.png)
 
-3. „Freigeben“ wählen. Der Bericht ist nun freigegeben und steht im Einsatztagebuch.
+3. „Freigeben“ wählen. Der Bericht ist nun freigegeben und steht im Einsatztagebuch. Liegt der
+   „Zeitstand“ mehr als eine Minute in der Zukunft, nennt die Rückfrage das mit dem Abstand, und
+   der Knopf heißt „Trotzdem freigeben“; einen Entwurf zu speichern fragt dagegen nicht nach.
 
 ### Einen Lagebericht fortschreiben
 
