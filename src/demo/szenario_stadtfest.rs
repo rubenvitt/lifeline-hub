@@ -1024,10 +1024,10 @@ pub const STADTFEST: Szenario = Szenario {
     drehbuch: DREHBUCH,
 };
 
-/// Schichtplan des Stadtfests (LLH-2316): die Streifen tauschen eine Stunde nach dem Anker ihre
-/// Bereiche, jede Besatzung dient so 9 Stunden (unter der Vorgabe von 12, also ohne Befund). Der
-/// Wechsel liegt mindestens 45 Minuten nach dem Import, also hinter der 30-Minuten-Grenze
-/// (ADR-0164). Nur der Plan: das Stadtfest hat kein Schichtmodell und keine laufenden Schichten.
+/// Schichtplan des Stadtfests (LLH-2316): jede Besatzung bleibt auf ihrer Streife, der Plan teilt
+/// ihren Dienst eine Stunde nach dem Anker in zwei Blöcke. Ein Tausch der Besatzungen wiche vom
+/// echten Einsatz der Einheiten ab, und diesen Befund könnten Übende nicht auflösen. 9 Stunden
+/// Dienst liegen unter der Vorgabe von 12, also ohne Befund (ADR-0164: nichts in 30 Minuten).
 const EINSATZPLAN: [EinsatzplanBlockVorlage; 4] = [
     EinsatzplanBlockVorlage {
         einheit: "streife1",
@@ -1039,7 +1039,7 @@ const EINSATZPLAN: [EinsatzplanBlockVorlage; 4] = [
         einheit: "streife1",
         von_min: 60,
         bis_min: 300,
-        personal: &["streife2_fuehrer", "streife2_san"],
+        personal: &["streife1_fuehrer", "streife1_san"],
     },
     EinsatzplanBlockVorlage {
         einheit: "streife2",
@@ -1051,7 +1051,7 @@ const EINSATZPLAN: [EinsatzplanBlockVorlage; 4] = [
         einheit: "streife2",
         von_min: 60,
         bis_min: 300,
-        personal: &["streife1_fuehrer", "streife1_san"],
+        personal: &["streife2_fuehrer", "streife2_san"],
     },
 ];
 

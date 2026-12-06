@@ -591,7 +591,10 @@ async fn stadtfest_hat_einen_laufenden_schichtplan() {
     }
 }
 
-/// Der Plan des Stadtfests zeigt beim Öffnen keinen Befund (Dienstdauer, Ruhezeit, doppelt).
+/// Der Plan des Stadtfests zeigt keinen Befund (Dienstdauer, Ruhezeit, doppelt, Abweichung),
+/// weder beim Öffnen noch über den Wechsel hinaus (Review: ein Tausch der Besatzungen, den
+/// niemand vollzieht, meldete ab Import + 55 min „Abweichung“ an jeder Person, und ohne
+/// laufende Schicht ließe sich das in der Übung nicht auflösen).
 #[tokio::test]
 async fn stadtfest_plan_ohne_befund() {
     let pool = crate::db::test_pool().await;
@@ -600,14 +603,29 @@ async fn stadtfest_plan_ohne_befund() {
         .await
         .expect("Import")
         .einsatz_id;
-    let plan = crate::abloesung::schichtplan::repo::load(&pool, e, 1, true, JETZT)
-        .await
-        .expect("Plan");
-    assert_eq!(plan.bloecke.len(), 4);
-    for b in &plan.bloecke {
-        assert!(b.befunde.is_empty(), "{} {}: {:?}", b.von, b.bis, b.befunde);
-        for p in b.personen.iter().flatten() {
-            assert!(p.befunde.is_empty(), "{} {}: {:?}", b.von, b.bis, p.befunde);
+    for nach_min in [0, 75, 180] {
+        let zeit = crate::zeit::formatiere(jetzt() + chrono::Duration::minutes(nach_min));
+        let plan = crate::abloesung::schichtplan::repo::load(&pool, e, 1, true, &zeit)
+            .await
+            .expect("Plan");
+        assert_eq!(plan.bloecke.len(), 4);
+        for b in &plan.bloecke {
+            assert!(
+                b.befunde.is_empty(),
+                "+{nach_min}: {} {}: {:?}",
+                b.von,
+                b.bis,
+                b.befunde
+            );
+            for p in b.personen.iter().flatten() {
+                assert!(
+                    p.befunde.is_empty(),
+                    "+{nach_min}: {} {}: {:?}",
+                    b.von,
+                    b.bis,
+                    p.befunde
+                );
+            }
         }
     }
 }
