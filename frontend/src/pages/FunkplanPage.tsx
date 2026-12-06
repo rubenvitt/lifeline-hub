@@ -2,6 +2,7 @@ import { Breadcrumb, Button, Flex, Space, Typography } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -36,7 +37,7 @@ import {
   useRollen,
 } from '../components/instrument';
 import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
-import { SpeicherFehler } from '../components/SpeicherHinweis';
+import { SpeicherFehler, ZeilenFehler } from '../components/SpeicherHinweis';
 import { VERBINDUNGSMITTEL_LABEL, verbindungsVerweis } from '../components/verbindungen';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
@@ -55,8 +56,18 @@ import {
 } from '../routing/deeplinks';
 import { baueFernmeldenetz, type Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import FernmeldeskizzeBild from '../fernmeldewesen/FernmeldeskizzeBild';
+import SprechgruppeBearbeitenDialog from '../fernmeldewesen/SprechgruppeBearbeitenDialog';
+import SprechgruppeEntfernenDialog from '../fernmeldewesen/SprechgruppeEntfernenDialog';
 import SprechgruppeZuordnenDialog from '../fernmeldewesen/SprechgruppeZuordnenDialog';
-import { KEIN_SCHREIBRECHT_IM_EINSATZ } from '../fernmeldewesen/skizze/bedienung';
+import {
+  KanalTeilnehmerKontext,
+  kanalAktion,
+  kanalWeitere,
+  kanalZeichen,
+  useKanalTeilnehmer,
+  type KanalBedienung,
+} from '../fernmeldewesen/kanalBedienung';
+import { KEIN_SCHREIBRECHT_IM_EINSATZ, rechtGrund } from '../fernmeldewesen/skizze/bedienung';
 import { bedingungszeichenText } from '../fernmeldewesen/skizzenZeichen';
 import {
   DRUCKFORMAT_VORGABE,
@@ -90,6 +101,11 @@ import {
   type TeilnehmerAngabe,
 } from '../fernmeldewesen/sprechgruppenplan';
 import { linkZeilenzielStil } from '../components/linkZeilenziel';
+import { aktionsSpalte } from '../components/aktionsSpalte';
+import { MenueAusloeser } from '../components/MenueAusloeser';
+import { leseTextSchrift } from '../components/textBreite';
+import { useDichte } from '../theme/ThemeModeProvider';
+import type { Dichte } from '../theme/tokens';
 import { skizzenRechte, useSkizzenAktionen } from '../fernmeldewesen/useSkizzenAktionen';
 import { useNetzQuellen, useQuelle } from '../fernmeldewesen/useNetzQuellen';
 import { modulFreigabeAnzeige, useModulFreigabe } from '../einsatz/useModulFreigabe';
@@ -279,31 +295,123 @@ function funkplanSpalten(druckt: boolean) {
   ]);
 }
 
-type SprechgruppenSpalteKey = 'sprechgruppe' | 'bedingung' | 'hinweis' | 'herkunft' | 'teilnehmer';
+type SprechgruppenSpalteKey =
+  'sprechgruppe' | 'bedingung' | 'hinweis' | 'herkunft' | 'teilnehmer' | 'aktionen';
 
-/** Teilnehmer einer Sprechgruppe: je Stelle der Verweis auf ihren Datensatz und ihr Rufname. */
-function TeilnehmerZelle({ angabe }: { angabe: TeilnehmerAngabe }) {
+/** Die Marke „Gelöst“: gedämpft, ohne Fläche und Rand, kein Bedienziel mehr. */
+const geloestStil = (farbe: string) =>
+  ({
+    color: farbe,
+    background: 'transparent',
+    borderColor: 'transparent',
+    boxShadow: 'none',
+    cursor: 'default',
+  }) as const;
+
+/**
+ * Teilnehmer einer Sprechgruppe: je Stelle der Verweis auf ihren Datensatz und ihr Rufname. Mit
+ * Bedienung (LLH-2413) trägt jeder ein ⋮ mit „Aus ‹Zeichen› lösen“; die selbst gelöste Stelle hält
+ * ihren Platz als „Gelöst · Rückgängig“ (`fernmeldewesen/kanalBedienung.tsx`).
+ */
+function TeilnehmerZelle({ zeile }: { zeile: SprechgruppenZeile }) {
+  const angabe = zeile.teilnehmer;
   const { token, rollen } = useRollen();
+  const bedienung = useContext(KanalTeilnehmerKontext);
   // Ohne alle Strukturquellen ist „keine“ nicht belegt: der Grund steht da (design.md D8).
   if (angabe.art === 'unbekannt') return <Leer grund={fehlendText(angabe.fehlend)} />;
   if (angabe.teilnehmer.length === 0) return <span style={{ color: rollen.gedaempft }}>keine</span>;
+  const zeichen = kanalZeichen(zeile);
   return (
     <Flex vertical>
-      {angabe.teilnehmer.map((t) => (
-        <Flex key={t.key} wrap align="center" style={{ overflowWrap: 'anywhere' }}>
-          {t.ziel ? (
-            <Link to={t.ziel} style={linkZeilenzielStil(token)}>
-              {t.name}
-            </Link>
-          ) : (
-            // Eine Komponente lebt nur in der Skizze: kein Pflegeort außerhalb.
-            <span style={linkZeilenzielStil(token)}>{t.name}</span>
-          )}
-          {t.rufname && <Ruf>{t.rufname}</Ruf>}
-          {/* Eine geplante Teilnahme ist keine Tatsache (LFH-893 D7): das Wort steht da. */}
-          {t.status === 'geplant' && <span style={{ color: rollen.gedaempft }}>geplant</span>}
-        </Flex>
-      ))}
+      {angabe.teilnehmer.map((t) => {
+        const p = bedienung?.posten(zeile, t);
+        const isGeloest = p != null && bedienung != null && bedienung.isGeloest(p);
+        const grund = p != null && bedienung != null ? bedienung.grund(p) : null;
+        const stelle = bedienung?.bedienung.netz.stellen.find((st) => st.key === t.key);
+        // Kein Schreibweg: die Kanalbelegung nennt den Grund einmal, im Eintrag steht kein Recht
+        // (ohne Weg sind alle Stellen „nicht schreibbar“); mit Weg steht am Datensatz ohne Recht
+        // sein Grund im Eintrag.
+        const rechtText =
+          bedienung?.bedienung.aktionen != null && stelle && !stelle.schreibbar
+            ? rechtGrund(stelle.recht)
+            : null;
+        const isGesperrt =
+          bedienung != null && (bedienung.bedienung.aktionen === null || !!rechtText);
+        // Am Platzhalter stehen Rufname und Marke unsichtbar und träge weiter: fielen sie weg,
+        // passte eine umgebrochene Zeile wieder in eine, und alles darunter rückte hoch.
+        const nurPlatz = isGeloest ? ({ visibility: 'hidden' } as const) : undefined;
+        return (
+          <Flex key={t.key} wrap align="center" style={{ overflowWrap: 'anywhere' }}>
+            <span style={isGeloest ? { color: rollen.gedaempft } : undefined}>
+              {t.ziel && !isGeloest ? (
+                <Link to={t.ziel} style={linkZeilenzielStil(token)}>
+                  {t.name}
+                </Link>
+              ) : (
+                // Eine Komponente lebt nur in der Skizze: kein Pflegeort außerhalb.
+                <span style={linkZeilenzielStil(token)}>{t.name}</span>
+              )}
+            </span>
+            {/* Rufname und Marke teilen ein Gitterfeld mit „Rückgängig“: der Rückweg steht in der
+                gehaltenen Zeile, aber nie an der Stelle des Auslösers, den ein zweiter Tipp träfe. */}
+            <span style={{ display: 'inline-grid' }}>
+              <span style={{ gridArea: '1 / 1', ...nurPlatz }}>
+                {t.rufname && <Ruf>{t.rufname}</Ruf>}
+                {/* Eine geplante Teilnahme ist keine Tatsache (LFH-893 D7): das Wort steht da. */}
+                {t.status === 'geplant' && <span style={{ color: rollen.gedaempft }}>geplant</span>}
+              </span>
+              {isGeloest && p && bedienung && (
+                <span style={{ gridArea: '1 / 1' }}>
+                  <Button
+                    aria-label={`Rückgängig: ${t.name} zurück zu ${zeichen}`}
+                    loading={bedienung.isRueckgaengigLaufend(p)}
+                    onClick={() => bedienung.rueckgaengig(p)}
+                  >
+                    Rückgängig
+                  </Button>
+                </span>
+              )}
+            </span>
+            {p && bedienung && (
+              <span
+                style={{ display: 'inline-grid', justifyItems: 'end', marginInlineStart: 'auto' }}
+              >
+                <span style={{ gridArea: '1 / 1', ...nurPlatz }}>
+                  <MenueAusloeser
+                    eintraege={[
+                      {
+                        key: 'loesen',
+                        label: `Aus ${zeichen} lösen${rechtText ? ` (${rechtText})` : ''}`,
+                        ...(isGesperrt ? { gesperrt: true as const } : {}),
+                      },
+                    ]}
+                    zugaenglicherName={`Aktionen zu ${t.name} (${zeichen})`}
+                    gesperrt={isGeloest}
+                    laeuft={bedienung.isLaufend(p)}
+                    onWahl={() => bedienung.loese(p)}
+                  />
+                </span>
+                {isGeloest && (
+                  <span style={{ gridArea: '1 / 1' }}>
+                    <Button
+                      aria-label={`${t.name} gelöst`}
+                      aria-disabled
+                      style={geloestStil(rollen.gedaempft)}
+                    >
+                      Gelöst
+                    </Button>
+                  </span>
+                )}
+              </span>
+            )}
+            {grund && (
+              <div style={{ flexBasis: '100%' }}>
+                <ZeilenFehler fehler={grund.fehler} fallback={grund.fallback} />
+              </div>
+            )}
+          </Flex>
+        );
+      })}
       {angabe.art === 'unvollstaendig' && (
         <span style={{ color: rollen.gedaempft }}>
           {`unvollständig · ${fehlendText(angabe.fehlend)}`}
@@ -315,9 +423,11 @@ function TeilnehmerZelle({ angabe }: { angabe: TeilnehmerAngabe }) {
 
 /**
  * Spalten der Darstellung „Sprechgruppen“ (design.md D8). Gegen dieselbe Fläche gewählt wie die
- * Tabelle (LFH-548 D4: 1050 px Contentbreite am Fükw mit offenem Panel): Σ Zahlbreiten 630 +
- * `mindestBreite` 300 = 930 px, Rest als Reserve. EINE fließende Spalte (Teilnehmer, LFH-523);
- * Kennung und Hinweis brechen um, statt die Summe zu sprengen. Im Druck neutralisiert
+ * Tabelle (LFH-548 D4: 1050 px Contentbreite am Fükw mit offenem Panel, ~992 px Tabellenfläche):
+ * Σ Zahlbreiten 590 + ⋮-Spalte 90 (kompakt, die Dichte am Fükw) + `mindestBreite` 300 = 980 px. Die
+ * Aktionsspalte trägt nur das ⋮, „Teilnehmer hinzufügen …“ steht als sein erster Eintrag
+ * (LLH-2413); ein Knopf daneben (284 px) sprengte die Fläche. EINE fließende Spalte (Teilnehmer,
+ * LFH-523); Kennung und Hinweis brechen um, statt die Summe zu sprengen. Im Druck neutralisiert
  * `druck/druck.css` die Breiten (A4 ohne Überhang, `e2e/funkplan-druck.spec.ts`).
  */
 const BETRIEBSART_WERTE = (['TMO', 'DMO'] as const).map((b) => ({ text: b, value: b }));
@@ -331,12 +441,22 @@ const HERKUNFT_WERTE = (Object.keys(HERKUNFT_LABEL) as Herkunft[]).map((h) => ({
  * sortiert, die Betriebsart (in „Bedingung“) und die Herkunft filtern. Ohne Sortierung gilt die
  * Folge des Plans (TMO vor DMO, `sprechgruppenOrdnung.ts`).
  */
-function sprechgruppenSpalten() {
+function sprechgruppenSpalten(
+  /** `null` im Druck und ohne Bedienung: keine Aktionsspalte, keine ⋮ (LLH-2413). */
+  bedienung: KanalBedienung | null,
+  anzeige: { dichte: Dichte; schrift: string },
+) {
+  const aktionen = bedienung
+    ? aktionsSpalte<SprechgruppenZeile>({
+        weitere: kanalWeitere(bedienung, { mitZuordnen: true }),
+        ...anzeige,
+      })
+    : null;
   return spaltenFuer<SprechgruppenZeile>()([
     {
       title: 'Sprechgruppe',
       key: 'sprechgruppe' as SprechgruppenSpalteKey,
-      width: 200,
+      width: 160,
       immerSichtbar: true,
       sortWert: (z) => z.bezeichnung,
       render: (_t, z) => (
@@ -384,8 +504,9 @@ function sprechgruppenSpalten() {
       mindestBreite: 300,
       // Nach ihrer Zahl; ohne Strukturquelle ist sie unbekannt und steht hinten.
       sortWert: (z) => (z.teilnehmer.art === 'unbekannt' ? null : z.teilnehmer.teilnehmer.length),
-      render: (_t, z) => <TeilnehmerZelle angabe={z.teilnehmer} />,
+      render: (_t, z) => <TeilnehmerZelle zeile={z} />,
     },
+    ...(aktionen ? [aktionen] : []),
   ]);
 }
 
@@ -401,38 +522,60 @@ function SprechgruppenSicht({
   daten,
   ladend,
   leerText,
+  bedienung,
 }: {
   einsatzId: number;
   spalten: ReturnType<typeof sprechgruppenSpalten>;
   daten: readonly SprechgruppenZeile[];
   ladend: boolean;
   leerText: ReactNode;
+  /** `null` im Druck und im Lagebericht: dann ist die Kanalbelegung nur Anzeige. */
+  bedienung: KanalBedienung | null;
 }) {
+  const { token, rollen } = useRollen();
   const gedaechtnis = useListenGedaechtnis<SprechgruppenSpalteKey>('sprechgruppen', spalten, {
     einsatzId,
   });
-  return (
-    // Flach und schreibgeschützt, Vergleichsfläche wie die Tabelle („wer funkt auf 311?“).
-    // Zwei Sichten in einer Datei: der `key` trennt ihren Zustand (`datensicht.guard`).
-    <Datensicht
-      key="sprechgruppen"
-      bezeichnung="Sprechgruppen"
-      form="tabelle"
-      spalten={spalten}
-      daten={daten}
-      zeilenSchluessel="key"
-      ladend={ladend}
-      leerText={leerText}
-      mehrzahl="Sprechgruppen"
-      gedaechtnis={gedaechtnis}
+  const kanal = useKanalTeilnehmer(einsatzId, daten, bedienung);
+  // Dieselben Aktionen wie in der Spalte: Kontextmenü und Karte lesen sie hier.
+  const karte = useMemo<Kartenplan<SprechgruppenZeile, SprechgruppenSpalteKey>>(
+    () => ({
       // Die Sprechgruppe hat keine eigene Seite: zugeordnet wird an Führungsstelle,
       // Abschnitt und Einheit, dorthin führen die Teilnehmer.
-      karte={{
-        art: 'plan',
-        titel: { spalte: 'sprechgruppe' },
-        sekundaer: ['bedingung', 'herkunft', 'teilnehmer'],
-      }}
-    />
+      art: 'plan',
+      titel: { spalte: 'sprechgruppe' },
+      sekundaer: ['bedingung', 'herkunft', 'teilnehmer'],
+      ...(bedienung ? { aktion: kanalAktion(bedienung), weitere: kanalWeitere(bedienung) } : {}),
+    }),
+    [bedienung],
+  );
+  return (
+    // Vergleichsfläche wie die Tabelle („wer funkt auf 311?“), seit LLH-2413 auch das Ende
+    // „Sprechgruppe“ der Verknüpfung: Teilnehmer hinzufügen und lösen, einsatzlokale bearbeiten
+    // und entfernen. Zwei Sichten in einer Datei: der `key` trennt ihren Zustand
+    // (`datensicht.guard`).
+    <div data-lfh="kanalbelegung" {...kanal.rootProps}>
+      {bedienung?.aktionen === null && bedienung.gesperrtGrund && (
+        <div style={{ color: rollen.gedaempft, marginBottom: token.marginXS }}>
+          {bedienung.gesperrtGrund}
+        </div>
+      )}
+      <KanalTeilnehmerKontext.Provider value={kanal.kontext}>
+        <Datensicht
+          key="sprechgruppen"
+          bezeichnung="Sprechgruppen"
+          form="tabelle"
+          spalten={spalten}
+          daten={kanal.daten}
+          zeilenSchluessel="key"
+          ladend={ladend}
+          leerText={leerText}
+          mehrzahl="Sprechgruppen"
+          gedaechtnis={gedaechtnis}
+          karte={karte}
+        />
+      </KanalTeilnehmerKontext.Provider>
+    </div>
   );
 }
 
@@ -622,10 +765,14 @@ function SkizzenBereich({
   druckt,
   befehle,
   onHalten,
+  sprechgruppenplan,
+  schreibGrund,
 }: {
   abschnitte: AbrufZustand;
   netz: Fernmeldenetz;
   aktionen: SkizzenAktionen | null;
+  /** Warum `aktionen` fehlt (ohne Verbindung, Schreibrecht entzogen); steht in den Dialogen. */
+  schreibGrund: string | null;
   einsatzbezeichnung: string;
   uebung: boolean;
   gewaehlt: string | null;
@@ -635,6 +782,8 @@ function SkizzenBereich({
   druckt: boolean;
   befehle: Befehlsstapel;
   onHalten: (halten: boolean) => void;
+  /** Die Kanalbelegung: die Skizze liest daraus die Vollständigkeit der Teilnehmer (LLH-2413). */
+  sprechgruppenplan: readonly SprechgruppenZeile[];
 }) {
   const { rollen } = useRollen();
   if (abschnitte === 'laden') return <SeitenSkeleton />;
@@ -658,6 +807,8 @@ function SkizzenBereich({
       druckt={druckt}
       befehle={befehle}
       onHalten={onHalten}
+      sprechgruppenplan={sprechgruppenplan}
+      schreibGrund={schreibGrund}
     />
   );
 }
@@ -756,6 +907,11 @@ export default function FunkplanPage() {
   // Die Sprechgruppe, für die der Dialog „zuordnen“ offen ist (LLH-2432).
   const [zuordnenId, setZuordnenId] = useState<number | null>(null);
   const schliesseZuordnen = useCallback(() => setZuordnenId(null), []);
+  // Die einsatzlokale Sprechgruppe, die bearbeitet bzw. entfernt wird (LLH-2413).
+  const [bearbeitenId, setBearbeitenId] = useState<number | null>(null);
+  const schliesseBearbeiten = useCallback(() => setBearbeitenId(null), []);
+  const [entfernenId, setEntfernenId] = useState<number | null>(null);
+  const schliesseEntfernen = useCallback(() => setEntfernenId(null), []);
   // Papierformat und Rückgängig-Stapel der Skizze leben in der Seite: beide überdauern einen
   // Wechsel der Darstellung, der Stapel gilt je Einsatz.
   const [druckFormat, setDruckFormat] = useState<Druckformat>(DRUCKFORMAT_VORGABE);
@@ -824,7 +980,6 @@ export default function FunkplanPage() {
   });
 
   const spalten = useMemo(() => funkplanSpalten(druckt), [druckt]);
-  const sgSpalten = useMemo(() => sprechgruppenSpalten(), []);
 
   // ── Darstellung (LFH-625 D1, D6; LLH-1432) ──────────────────────────────────────────────────
   // Die Darstellung ist ZUSTAND der Adresse (`?ansicht=`, wie `?reiter=` der Aufträge): Zurück aus
@@ -858,11 +1013,41 @@ export default function FunkplanPage() {
     );
   }, [ansichtRaeumen, setSearchParams]);
 
+  // Warum der Schreibweg fehlt (LLH-2432): ohne Verbindung mit dem Wortlaut aus `offline/`.
+  const zuordnenGrund = aktionen
+    ? null
+    : ohneVerbindung
+      ? OHNE_VERBINDUNG_NICHT_AENDERBAR
+      : KEIN_SCHREIBRECHT_IM_EINSATZ;
+  // Die Bedienung der Kanalbelegung (LLH-2413); im Druck keine Aktionen, die Spalte entfällt.
+  const kanalBedienung = useMemo<KanalBedienung | null>(
+    () =>
+      druckt
+        ? null
+        : {
+            aktionen,
+            gesperrtGrund: zuordnenGrund,
+            netz,
+            onZuordnen: setZuordnenId,
+            onBearbeiten: setBearbeitenId,
+            onEntfernen: setEntfernenId,
+          },
+    [druckt, aktionen, zuordnenGrund, netz],
+  );
+  const { dichte } = useDichte();
+  const schrift = useMemo(leseTextSchrift, []);
+  const sgSpalten = useMemo(
+    () => sprechgruppenSpalten(kanalBedienung, { dichte, schrift }),
+    [kanalBedienung, dichte, schrift],
+  );
+
   // Kanalbelegung (LFH-848 D8): nur gebaut, solange sie gezeigt wird. Teilnehmer sind auch
   // externe Stellen und Komponenten (LFH-893).
   const sprechgruppenplan = useMemo(
     () =>
-      ansicht === 'sprechgruppen'
+      // Auch die Skizze liest daraus, ob die Teilnehmer einer Sprechgruppe vollständig bekannt
+      // sind, bevor sie „Entfernen“ anbietet (LLH-2413): dieselbe Rechnung, keine eigene.
+      ansicht === 'sprechgruppen' || ansicht === 'skizze'
         ? baueSprechgruppenplan(quellen, einsatzId, { stellen, skizze: skizzenDaten })
         : [],
     [ansicht, quellen, einsatzId, stellen, skizzenDaten],
@@ -968,11 +1153,12 @@ export default function FunkplanPage() {
   // Die Sprechgruppen-Lücken handeln am Treffer (LLH-2432). Ohne Schreibweg stehen die Treffer
   // gesperrt da, und die Zeile nennt, warum: ohne Verbindung mit dem Wortlaut aus `offline/`.
   const onZuordnen = aktionen ? setZuordnenId : undefined;
-  const zuordnenGrund = aktionen
-    ? null
-    : ohneVerbindung
-      ? OHNE_VERBINDUNG_NICHT_AENDERBAR
-      : KEIN_SCHREIBRECHT_IM_EINSATZ;
+  const bearbeitenSprechgruppe =
+    bearbeitenId == null
+      ? null
+      : (netz.sprechgruppen.find((g) => g.id === bearbeitenId && g.einsatz_lokal) ?? null);
+  const entfernenAngabe: TeilnehmerAngabe = sprechgruppenplan.find((z) => z.id === entfernenId)
+    ?.teilnehmer ?? { art: 'unbekannt', fehlend: [] };
 
   // Lücke „Leitstelle“ (LFH-848, LFH-893): dieselbe Regel wie im Kommunikationsplan. Ohne Stellen
   // fehlt alles, sonst nur die Skizze; geladen und verbunden steht keine Zeile.
@@ -1268,6 +1454,8 @@ export default function FunkplanPage() {
               druckt={druckt}
               befehle={befehle}
               onHalten={onSkizzeHaelt}
+              sprechgruppenplan={sprechgruppenplan}
+              schreibGrund={zuordnenGrund}
             />
           ) : ansicht === 'sprechgruppen' ? (
             <SprechgruppenSicht
@@ -1281,6 +1469,7 @@ export default function FunkplanPage() {
                 quellen.fuehrungsstelle.zustand === 'laden'
               }
               leerText={sprechgruppenplanLeerText(quellen)}
+              bedienung={kanalBedienung}
             />
           ) : (
             /*
@@ -1345,6 +1534,27 @@ export default function FunkplanPage() {
             aktionen={aktionen}
             gesperrtGrund={zuordnenGrund}
             onSchliessen={schliesseZuordnen}
+          />
+        )}
+        {/* Dieselbe Regel für Bearbeiten und Entfernen (LLH-2413): montiert nur, solange offen.
+            Eine Sprechgruppe, die es nicht mehr gibt, zeigt keinen Dialog. */}
+        {bearbeitenId != null && bearbeitenSprechgruppe && (
+          <SprechgruppeBearbeitenDialog
+            sprechgruppe={bearbeitenSprechgruppe}
+            aktionen={aktionen}
+            gesperrtGrund={zuordnenGrund}
+            onSchliessen={schliesseBearbeiten}
+          />
+        )}
+        {entfernenId != null && (
+          <SprechgruppeEntfernenDialog
+            einsatzId={einsatzId}
+            netz={netz}
+            sprechgruppeId={entfernenId}
+            angabe={entfernenAngabe}
+            aktionen={aktionen}
+            gesperrtGrund={zuordnenGrund}
+            onSchliessen={schliesseEntfernen}
           />
         )}
       </EinsatzSeite>

@@ -2991,6 +2991,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             post(routes::sprechgruppe::anlegen_einsatz_lokal),
         )
         .route(
+            "/api/incidents/{id}/talk-groups/{sg}",
+            patch(routes::sprechgruppe::aendern_einsatz_lokal)
+                .delete(routes::sprechgruppe::entfernen_einsatz_lokal),
+        )
+        .route(
             "/api/incidents/{id}/units",
             get(routes::einsatz_einheit::liste),
         )

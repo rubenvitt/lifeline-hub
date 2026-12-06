@@ -1,7 +1,10 @@
+import type { SprechgruppeFelder } from '../api/sprechgruppen';
 import type {
+  Betriebsart,
   KommunikationsStelle,
   Komponentenart,
   Schriftfeld,
+  Sprechgruppe,
   SkizzenBereich,
   SkizzenBezug,
   SkizzenKomponente,
@@ -62,6 +65,13 @@ export interface SkizzenAktionen {
   ordneZu(stelle: string, sprechgruppeId: number, status?: Verbindungsstatus): Promise<void>;
   /** Eine Zuordnung lösen (idempotent). */
   loese(stelle: string, sprechgruppeId: number): Promise<void>;
+
+  /** Legt eine einsatzlokale Sprechgruppe an (409 bei vorhandenem Namen). */
+  legeSprechgruppeAn(bezeichnung: string, betriebsart: Betriebsart): Promise<Sprechgruppe>;
+  /** Ändert nur die gesendeten Felder (409 bei vorhandenem Namen, 404 bei Katalog/fremd). */
+  aendereSprechgruppe(id: number, felder: SprechgruppeFelder): Promise<Sprechgruppe>;
+  /** Entfernt die Sprechgruppe; 404 gilt als erledigt, 409 (noch zugeordnet) wirft weiter. */
+  entferneSprechgruppe(id: number): Promise<void>;
 
   legeVerbindungAn(
     von: SkizzenBezug,
