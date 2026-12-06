@@ -15,6 +15,7 @@ import {
 import {
   lagebildAnmelden,
   lagebildBeenden,
+  lagebildKennungNachtragen,
   lagebildLoeschen,
   lagebildStarten,
   lagebildUnterbrechen,
@@ -611,30 +612,88 @@ describe('Lagebild-Sitzung', () => {
     expect((await lagebildLesen())?.bestaetigtAt).toBeGreaterThan(1000);
   });
 
-  describe('gekoppeltes Gerät (LFH-892, design.md D8): kein Lagebild auf der Platte', () => {
-    const GERAET = {
-      id: 9,
-      benutzername: 'geraet-3',
-      anzeigename: 'UHS Nord · Tablet 1',
-      geraet: { kopplung_id: 3, einsatz_id: 7, ansicht: 'uhs-tablet', bezeichnung: 'Tablet 1' },
-    } as unknown as MeAntwort;
+  describe('gekoppeltes Gerät (LLH-2493, ADR-0165): enger Stand seiner Ansicht', () => {
+    const geraet = (ansicht: string, laeuftAbAt = '2099-01-01T00:00:00Z') =>
+      ({
+        id: 9,
+        benutzername: 'geraet-3',
+        anzeigename: 'UHS Nord · Tablet 1',
+        geraet: {
+          kopplung_id: 3,
+          einsatz_id: 5,
+          ansicht,
+          bezeichnung: 'Tablet 1',
+          laeuft_ab_at: laeuftAbAt,
+          stelle_id: 2,
+          uhs_id: 2,
+        },
+      }) as unknown as MeAntwort;
+    const UHS = geraet('uhs-tablet');
+
+    /** Legt einen Datensatz des Geräts mit den gegebenen Ständen an. */
+    async function geraetVorrat(benutzer: MeAntwort, fuellen: (qc: QueryClient) => void) {
+      const quelle = new QueryClient();
+      fuellen(quelle);
+      await lagebildAnlegen({
+        benutzer,
+        bestaetigtAt: Date.now(),
+        buster: __APP_VERSION__,
+        client: { timestamp: Date.now(), buster: __APP_VERSION__, clientState: dehydrate(quelle) },
+      });
+    }
 
     afterEach(() => merkeGeraet(false));
 
-    it('schreibt mit Serverbestätigung nichts und räumt einen fremden Stand', async () => {
-      await vorratAnlegen((q) => q.setQueryData(einsatzKeys.personen(3), [{ id: 1 }]));
+    it('schreibt mit Serverbestätigung den Kopf mit Kopplung und nur die Liste der Ansicht', async () => {
       const qc = neuerClient();
-      expect(
-        await lagebildStarten(qc, { art: 'ok', benutzer: GERAET }, { drosselMs: DROSSEL }),
-      ).toBe(GERAET);
-      expect(await lagebildLesen()).toBeUndefined();
-      qc.setQueryData(einsatzKeys.personen(3), [{ id: 2 }]);
-      await warte(DROSSEL * 3);
-      expect(await lagebildLesen()).toBeUndefined();
-      expect(qc.getQueryData(einsatzKeys.personen(3))).toEqual([{ id: 2 }]);
+      expect(await lagebildStarten(qc, { art: 'ok', benutzer: UHS }, { drosselMs: DROSSEL })).toBe(
+        UHS,
+      );
+      qc.setQueryData(einsatzKeys.personen(5), [{ id: 1 }]);
+      qc.setQueryData(einsatzKeys.etbListe(5, {}), [{ id: 2 }]);
+      qc.setQueryData(einsatzKeys.person(5, 1), { id: 1 });
+      const satz = await warteAufGeschrieben((n) => n > 0);
+      expect(satz.benutzer.geraet?.ansicht).toBe('uhs-tablet');
+      expect(satz.client.clientState.queries.map((q) => q.queryKey)).toEqual([
+        einsatzKeys.personen(5),
+      ]);
     });
 
-    it('stellt ohne Netz nichts wieder her und meldet niemanden an', async () => {
+    it('meldet das Gerät ohne Netz aus dem eigenen Stand an und hydriert ihn', async () => {
+      await geraetVorrat(UHS, (q) => q.setQueryData(einsatzKeys.personen(5), [{ id: 1 }]));
+      merkeGeraet(true);
+      const qc = neuerClient();
+      const benutzer = await lagebildStarten(qc, { art: 'netzfehler' }, { drosselMs: DROSSEL });
+      expect(benutzer?.geraet?.ansicht).toBe('uhs-tablet');
+      // Gekürzt wie bei einer Person (LFH-1095): ohne Freitexte.
+      expect(qc.getQueryData(einsatzKeys.personen(5))).toEqual([
+        expect.objectContaining({ id: 1 }),
+      ]);
+    });
+
+    it('räumt ohne Netz den Stand einer abgelaufenen Kopplung', async () => {
+      const abgelaufen = geraet('uhs-tablet', '2020-01-01T00:00:00Z');
+      await geraetVorrat(abgelaufen, (q) => q.setQueryData(einsatzKeys.personen(5), [{ id: 1 }]));
+      merkeGeraet(true);
+      const qc = neuerClient();
+      expect(await lagebildStarten(qc, { art: 'netzfehler' }, { drosselMs: DROSSEL })).toBeNull();
+      expect(qc.getQueryData(einsatzKeys.personen(5))).toBeUndefined();
+      expect(await lagebildLesen()).toBeUndefined();
+    });
+
+    it('hält am Lagemonitor nichts und räumt einen vorhandenen Stand', async () => {
+      await vorratAnlegen((q) => q.setQueryData(einsatzKeys.personen(3), [{ id: 1 }]));
+      const monitor = geraet('lagemonitor');
+      const qc = neuerClient();
+      expect(
+        await lagebildStarten(qc, { art: 'ok', benutzer: monitor }, { drosselMs: DROSSEL }),
+      ).toBe(monitor);
+      qc.setQueryData(einsatzKeys.einsatz(5), { id: 5 });
+      await warte(DROSSEL * 3);
+      expect(await lagebildLesen()).toBeUndefined();
+    });
+
+    it('hält ohne Netz und ohne eigenen Stand niemanden angemeldet', async () => {
       await vorratAnlegen((q) => q.setQueryData(einsatzKeys.personen(3), [{ id: 1 }]));
       merkeGeraet(true);
       const qc = neuerClient();
@@ -643,12 +702,45 @@ describe('Lagebild-Sitzung', () => {
       expect(await lagebildLesen()).toBeUndefined();
     });
 
-    it('legt beim Koppeln keinen Datensatz an', async () => {
+    it('legt beim Koppeln den Datensatz an und speichert die Liste der Ansicht', async () => {
       const qc = neuerClient();
-      await lagebildAnmelden(qc, GERAET, { drosselMs: DROSSEL });
-      qc.setQueryData(einsatzKeys.personen(3), [{ id: 2 }]);
-      await warte(DROSSEL * 3);
-      expect(await lagebildLesen()).toBeUndefined();
+      await lagebildAnmelden(qc, UHS, { drosselMs: DROSSEL });
+      qc.setQueryData(einsatzKeys.personen(5), [{ id: 2 }]);
+      qc.setQueryData(einsatzKeys.einheiten(5), []);
+      const satz = await warteAufGeschrieben((n) => n > 0);
+      expect(satz.benutzer.id).toBe(9);
+      expect(satz.client.clientState.queries.map((q) => q.queryKey)).toEqual([
+        einsatzKeys.personen(5),
+      ]);
+    });
+
+    it('trägt die Speicherkennung auch am Gerät nach (LLH-2205)', async () => {
+      const qc = neuerClient();
+      await lagebildStarten(qc, { art: 'ok', benutzer: UHS }, { drosselMs: DROSSEL });
+      expect((await lagebildLesen())?.benutzer.speicher_kennung).toBeUndefined();
+      const kennung = 'k'.repeat(32);
+      await lagebildKennungNachtragen(
+        qc,
+        { ...UHS, speicher_kennung: kennung },
+        { drosselMs: DROSSEL },
+      );
+      expect((await lagebildLesen())?.benutzer.speicher_kennung).toBe(kennung);
+    });
+
+    it('räumt den Stand des Geräts, wenn danach eine Person angemeldet ist', async () => {
+      await geraetVorrat(UHS, (q) => q.setQueryData(einsatzKeys.personen(5), [{ id: 1 }]));
+      const qc = neuerClient();
+      await lagebildStarten(qc, { art: 'ok', benutzer: A }, { drosselMs: DROSSEL });
+      expect(qc.getQueryData(einsatzKeys.personen(5))).toBeUndefined();
+      const satz = await lagebildLesen();
+      expect(satz?.benutzer.id).toBe(A.id);
+      expect(satz?.client.clientState.queries).toEqual([]);
+      // Die Person schreibt wieder ihre eigene Liste, nicht die der Geräteansicht.
+      qc.setQueryData(einsatzKeys.einheiten(5), []);
+      const geschrieben = await warteAufGeschrieben((n) => n > 0);
+      expect(geschrieben.client.clientState.queries.map((q) => q.queryKey)).toEqual([
+        einsatzKeys.einheiten(5),
+      ]);
     });
   });
 });

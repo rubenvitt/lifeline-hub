@@ -2,7 +2,7 @@
 titel: Gerät bedienen
 gruppen: [geraete]
 reihenfolge: 710
-quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/hilfe/HilfePage.tsx, src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
+quellen: [frontend/src/geraet/KoppelnPage.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/live/useEinsatzLiveStream.ts, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/geraet/GeraeteMenue.tsx, frontend/src/theme/dichte.ts, frontend/src/theme/darstellungOptionen.ts, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/offline/fruehereKopplung.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/hilfe/HilfePage.tsx, src/geraet/mod.rs, frontend/src/components/instrument/Uebung.tsx]
 ---
 
 ## Überblick
@@ -105,7 +105,7 @@ Anfrage; eine Adresse außerhalb der Ansicht führt auf deren Startseite. Was da
 trägt Stelle und Gerätebezeichnung als Absender.
 
 Ein Widerruf wirkt sofort: Der Server schließt die Verbindung, und das Gerät wechselt ohne
-Neuladen auf „Kopplung beendet“.
+Neuladen auf „Kopplung beendet“ und löscht seinen Stand für die Arbeit ohne Netz.
 
 ### Kein Ton, keine Benachrichtigungen
 
@@ -116,9 +116,10 @@ eigenen Arbeitsplätzen. Der Lagemonitor zeigt neue Sofortmeldungen nur als herv
 
 ### Abmelden ist kein Widerruf
 
-„Gerät abmelden …“ beendet nur die Anmeldung dieses Geräts. Die Kopplung selbst bleibt in der
-Liste der Einsatzleitung stehen, bis sie abläuft oder widerrufen wird. Hinein kommt das Gerät
-nur mit einem neuen Code; den stellt die Einsatzleitung über „Neuen Code ausstellen“ aus.
+„Gerät abmelden …“ beendet nur die Anmeldung dieses Geräts und löscht seinen Stand für die Arbeit
+ohne Netz. Die Kopplung selbst bleibt in der Liste der Einsatzleitung stehen, bis sie abläuft oder
+widerrufen wird. Hinein kommt das Gerät nur mit einem neuen Code; den stellt die Einsatzleitung
+über „Neuen Code ausstellen“ aus.
 
 ### Einstellungen am Gerät
 
@@ -127,10 +128,13 @@ und nach dem Abmelden erhalten.
 
 ### Ohne Netz
 
-Bricht das Netz ab, zeigt die Kopfzeile den Stand der Daten, und „Kopplung beendet“ heißt dann
-„Keine Verbindung“; das Gerät prüft selbst, sobald das Netz zurück ist. Erfassungen merkt das
-Gerät vor und sendet sie nach, wie in [Arbeiten ohne Netz](ohne-netz.md) beschrieben. Ein
-Lagebild für die Arbeit ohne Netz legt ein gekoppeltes Gerät nicht ab.
+Bricht das Netz ab, zeigt die Kopfzeile den Stand der Daten („Stand … · offline“). Das Gerät hält
+einen engen Stand seiner Ansicht und startet damit auch nach einem Neuladen oder Neustart ohne
+Netz wieder in seine Ansicht; was je Ansicht dazugehört, steht in
+[Arbeiten ohne Netz](ohne-netz.md). Der Stand gilt höchstens 24 Stunden nach der letzten
+Verbindung und höchstens bis zum Ende der Kopplung. Danach, und am Lagemonitor immer, zeigt das
+Gerät nach einem Start ohne Netz „Keine Verbindung“ und prüft selbst, sobald das Netz zurück ist.
+Erfassungen merkt das Gerät vor und sendet sie nach.
 
 ### Vorgemerktes nach dem Ende der Kopplung
 

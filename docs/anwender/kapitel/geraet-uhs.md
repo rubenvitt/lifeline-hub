@@ -2,7 +2,7 @@
 titel: UHS-Tablet und UHS-Laptop
 gruppen: [geraete]
 reihenfolge: 720
-quellen: [frontend/src/geraet/GeraetPatientenPage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/offline/personEintrag.ts, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/geraet/GeraetStellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, src/geraet/mod.rs, src/geraet/bestaetigung.rs]
+quellen: [frontend/src/geraet/GeraetPatientenPage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/pages/uhs/UhsLagezeile.tsx, frontend/src/pages/uhs/dringlichkeit.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/geraet/BestaetigtVonFeld.tsx, frontend/src/personen/SichtungsWahl.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx, frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/personEintragSpeichern.ts, frontend/src/offline/personEintrag.ts, frontend/src/personen/ZeilenSichtung.tsx, frontend/src/geraet/GeraetStellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/pages/uhs/UhsDetailPage.tsx, frontend/src/pages/uhs/Grundriss.tsx, frontend/src/pages/uhs/UhsKraefte.tsx, src/geraet/mod.rs, src/geraet/bestaetigung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts, frontend/src/pages/PersonenDetailPage.tsx, frontend/src/pages/einstellungen/geraeteKern.ts]
 ---
 
 ## Überblick
@@ -168,6 +168,22 @@ vorgemerkt“ mit ihrer Zeit. Nach der Rückkehr des Netzes steht jeder Eintrag 
 seiner Erfassungszeit im Verlauf. Das Aufheben einer Maßnahme oder Verletzung und das Eintragen
 von PAT-Nummer und Kontamination brauchen Netz; ohne Netz stehen sie gesperrt mit Grund.
 
-Ein gekoppeltes Gerät legt kein Lagebild ab: nach einem Neuladen ohne Netz zeigt es keine
-Patientendaten. Die vorgemerkten Einträge selbst, auch Notiztexte, liegen bis zum Senden oder
-Verwerfen auf dem Gerät.
+Für die Arbeit ohne Netz hält das Gerät einen engen Stand seiner Ansicht: die Patientenliste der
+eigenen UHS, gekürzt wie bei einer Person (ohne PAT-Nummer, Zustand, Notiz, Fundort und die
+übrigen Freitexte), die eigene UHS mit dem Grundriss (in den Bewegungen steht die Notiz dann als
+„nicht geladen“), die Personen für „Bestätigt von“ und die Transportmittel. Nach einem Neuladen oder Neustart ohne Netz öffnet es wieder mit dem letzten
+Stand, die Kopfzeile zeigt „Stand … · offline“. Patientenliste, Aufnahme, Sichtung in der Zeile
+und „Versorgt und entlassen“ gehen dann weiter. Das Detail einer Person hält das Gerät nicht: nach
+einem Neustart ohne Netz steht dort „Person konnte nicht geladen werden“, die Person öffnet erst
+wieder mit Netz. Der Stand gilt höchstens 24 Stunden nach der letzten Verbindung und höchstens bis
+zum Ende der Kopplung (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+
+Die vorgemerkten Einträge selbst, auch Notiztexte, liegen bis zum Senden oder Verwerfen auf dem
+Gerät.
+
+### Bildschirmsperre
+
+Weil das Gerät die Patientenliste seiner UHS ohne Netz bis zu 24 Stunden hält, ist am UHS-Tablet
+und am UHS-Laptop eine Bildschirmsperre am Gerät Pflicht. Die Maske „Gerät koppeln“ erinnert
+daran (siehe [Geräte koppeln](geraete-koppeln.md)). Geht ein Gerät verloren, widerruft die
+Einsatzleitung die Kopplung sofort (siehe [Gerät verloren](geraet-verloren.md)).

@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/wasBrennt.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/wasBrennt.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
 ---
 
 ## Überblick
@@ -141,6 +141,10 @@ Der Monitor holt das Lagebild alle 30 Sekunden neu; eine neue Sofortmeldung meld
 sofort, ohne Inhalt, und er holt das Lagebild dann gleich. Ist der Stand älter als zwei Minuten, steht
 in der Statusleiste hervorgehoben „Veraltet · Stand …“. Dann zuerst die Verbindung prüfen; „Neu
 laden“ im Gerätemenü baut die Seite neu auf.
+
+Anders als die übrigen gekoppelten Geräte hält der Monitor nichts für die Arbeit ohne Netz: Er
+steht unbeaufsichtigt und meist ohne Bildschirmsperre. Startet er ohne Netz, zeigt er „Keine
+Verbindung“ und prüft selbst, sobald das Netz zurück ist (siehe [Arbeiten ohne Netz](ohne-netz.md)).
 
 Kann eine einzelne Kachel nicht angezeigt werden, steht an ihrer Stelle „Diese Kachel konnte
 nicht angezeigt werden.“ Die übrigen Kacheln zeigen weiter die Lage. Der Fehler geht als Bericht an
