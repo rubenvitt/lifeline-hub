@@ -47,6 +47,7 @@ import {
   parseSchichtplanDruckAuswahl,
   schichtplanDruckPfad,
   betreuungPfad,
+  BETREUUNG_NUR_ERLAUBT,
   betreuungsstellePfad,
   unterkunftPlanenPfad,
   evakuierungPfad,
@@ -756,6 +757,13 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('betreuungPfad ohne Selektion trifft die Registry-Route (LFH-639)', () => {
     expect(betreuungPfad(E)).toBe('/einsaetze/5/betreuung');
     expect(betreuungPfad(E, {})).toBe('/einsaetze/5/betreuung');
+  });
+
+  it('betreuungPfad grenzt mit `?nur=voll` auf die vollen Stellen ein (LLH-2464, ADR-0161)', () => {
+    const voll = betreuungPfad(E, { nur: 'voll' });
+    expect(voll.split('?')[0]).toBe('/einsaetze/5/betreuung');
+    expect(new URLSearchParams(voll.split('?')[1]).get('nur')).toBe('voll');
+    expect(Object.keys(BETREUUNG_NUR_ERLAUBT)).toEqual(['voll']);
   });
 
   it('unterkunftPlanenPfad: Unterroute der Stelle (LLH-1520)', () => {

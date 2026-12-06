@@ -3,6 +3,7 @@ import {
   evakuiertText,
   freiePlaetze,
   inBetreuung,
+  istVoll,
   kennzahlTeile,
   kennzahlText,
   mengeText,
@@ -104,6 +105,15 @@ describe('betreuungText (LFH-639)', () => {
         { kapazitaet_personen: 0, belegung: b(3) }, // Kapazität 0: `auslastung` stuft nicht ein
       ]),
     ).toBe(2);
+  });
+
+  it('istVoll ist die Regel des Zählers: voll und überbelegt ja, fast voll und ohne Einstufung nein (LLH-2464)', () => {
+    const b = (belegt: number) => ({ id: 1, belegt, zeitpunkt_at: 'x' });
+    expect(istVoll({ kapazitaet_personen: 150, belegung: b(150) })).toBe(true);
+    expect(istVoll({ kapazitaet_personen: 150, belegung: b(170) })).toBe(true);
+    expect(istVoll({ kapazitaet_personen: 150, belegung: b(140) })).toBe(false);
+    expect(istVoll({ kapazitaet_personen: 150, belegung: undefined })).toBe(false);
+    expect(istVoll({ kapazitaet_personen: undefined, belegung: b(400) })).toBe(false);
   });
 
   it('Kennzahltext: ≈ bei geschätztem Anteil, Bezirke ohne Meldung ausgewiesen, keine Kennzahl benannt', () => {

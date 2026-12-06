@@ -616,9 +616,22 @@ export function pegelZielPfad(einsatzId: number, modulFrei: boolean): string {
  * Modul Evakuierung ({@link evakuierungPfad}); ein alter Link `…/betreuung?bezirk=<id>` leitet die
  * Betreuungsseite dorthin um.
  */
-export function betreuungPfad(einsatzId: number, opts: { stelle?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'betreuung'), { stelle: opts.stelle });
+export function betreuungPfad(
+  einsatzId: number,
+  opts: { stelle?: number; nur?: BetreuungNur } = {},
+): string {
+  return mitQuery(einsatzModulPfad(einsatzId, 'betreuung'), {
+    stelle: opts.stelle,
+    nur: opts.nur,
+  });
 }
+
+/**
+ * `?nur=voll`: die Übersicht zeigt nur Stellen, die voll oder überbelegt sind (LLH-2464,
+ * ADR-0161) — das Ziel der Kennzahlen „Voll/überbelegt“ und „Frei“ 0.
+ */
+export type BetreuungNur = 'voll';
+export const BETREUUNG_NUR_ERLAUBT: Record<BetreuungNur, true> = { voll: true };
 
 /** Detailseite einer Betreuungsstelle (LLH-1044), unter dem Modul Betreuung. */
 export function betreuungsstellePfad(einsatzId: number, stelleId: number): string {
