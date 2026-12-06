@@ -14,6 +14,8 @@ import { ladeEinsatz } from '../../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { listeBr } from '../../api/einsatzBereitstellungsraum';
 import { listeEinheiten } from '../../api/einheiten';
+import { listeNachforderungen } from '../../api/nachforderungen';
+import { erwartetJeRaum } from '../../bereitstellungsraum/erwarteteNachforderungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { BrListenEintrag, BrStatus } from '../../api/types';
 import EinsatzSeite from '../../components/EinsatzSeite';
@@ -45,6 +47,7 @@ const GEDAECHTNIS_SPALTEN: readonly GedaechtnisSpalte[] = [
   { key: 'fahrzeuge', sorter: true },
   { key: 'einheiten', sorter: true },
   { key: 'wartezeit', sorter: true },
+  { key: 'erwartet', sorter: true },
 ];
 /** Die Abschnitte stehen erst mit den Räumen fest (Filterwerte aus `abschnitt_name`). */
 const GEDAECHTNIS_AUS_DATEN: readonly string[] = ['abschnitt'];
@@ -85,12 +88,25 @@ export default function BereitstellungsraeumePage() {
   });
   // Für die Stärke im Raum (LLH-1095 D13). Ohne Freigabe Einheiten keine Anfrage, „Stärke“ nennt
   // die Sperre (LLH-1462); bei einem Fehler bleibt `data` leer, und „Stärke“ zeigt „—“.
-  const einheitenFrei = freigabeVon('einheiten', useModulFreigaben(einsatzId));
+  const freigaben = useModulFreigaben(einsatzId);
+  const einheitenFrei = freigabeVon('einheiten', freigaben);
   const einheitenQuery = useQuery({
     queryKey: einsatzKeys.einheiten(einsatzId),
     queryFn: () => listeEinheiten(einsatzId),
     enabled: einheitenFrei === true,
   });
+  // „Erwartet“ (LLH-2412): offene Nachforderungen je Raum aus der Liste des Einsatzes (derselbe
+  // Cache wie deren Seite), ein Abruf für alle Räume. Ohne Freigabe kein Abruf und keine Spalte.
+  const nachforderungenFrei = freigabeVon('nachforderungen', freigaben) === true;
+  const nachforderungenQuery = useQuery({
+    queryKey: einsatzKeys.nachforderungen(einsatzId),
+    queryFn: () => listeNachforderungen(einsatzId, {}),
+    enabled: nachforderungenFrei,
+  });
+  const erwartet = useMemo(
+    () => (nachforderungenQuery.data ? erwartetJeRaum(nachforderungenQuery.data) : null),
+    [nachforderungenQuery.data],
+  );
   const jetzt = useUhr(60_000);
   const { rollen } = useRollen();
 
@@ -241,6 +257,21 @@ export default function BereitstellungsraeumePage() {
         );
       },
     },
+    ...(nachforderungenFrei
+      ? [
+          {
+            key: 'erwartet',
+            title: 'Erwartet',
+            immerSichtbar: true,
+            zahl: true,
+            align: 'right',
+            // Zahl der offenen Nachforderungen mit dem Raum als Ziel, nicht ihre Anzahl
+            // (Entscheidung 05.12.2026): stimmt auch ohne Anzahl. Die Namen stehen am Raum.
+            sorter: (a, b) => (erwartet?.get(a.id) ?? 0) - (erwartet?.get(b.id) ?? 0),
+            render: (_: unknown, br) => (erwartet ? (erwartet.get(br.id) ?? 0) : '—'),
+          } satisfies KatalogSpalte<BrListenEintrag>,
+        ]
+      : []),
   ];
 
   // Zwei Ebenen: der Seitenzustand hängt nur an `einsatzQuery` (Breadcrumb, Schreibrecht) und

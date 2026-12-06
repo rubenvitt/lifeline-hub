@@ -312,6 +312,8 @@ interface NachforderungKarteProps {
   /** Räume und Abschnitte für „Wohin“ beim Bearbeiten; nur an der Karte mit offenem Formular. */
   raeume?: readonly ZielRaum[];
   abschnitte?: readonly ZielAbschnitt[];
+  /** „Wohin“ beim Bearbeiten: Raum anlegen (LLH-2412); ohne Recht fehlt es. */
+  onRaumAnlegen?: ((name: string) => Promise<unknown>) | null;
   /** Grund der zuletzt abgelehnten Fortschaltung, aus `components/useZeilenFehler.ts`. */
   fehlerGrund?: ZeilenGrund | null;
   /**
@@ -452,6 +454,7 @@ function NachforderungKarte({
   formularSpeicherung,
   raeume,
   abschnitte,
+  onRaumAnlegen,
   fehlerGrund,
   materialJeId,
   materialGesperrt = false,
@@ -829,6 +832,7 @@ function NachforderungKarte({
             zielNamen={zielNamen}
             raeume={raeume}
             abschnitte={abschnitte}
+            onRaumAnlegen={onRaumAnlegen}
             werVorschlaege={werVorschlaege}
             onSpeichern={(a) => onBearbeiten(n.id, a)}
             onSchliessen={() => onFormular(n.id, null)}

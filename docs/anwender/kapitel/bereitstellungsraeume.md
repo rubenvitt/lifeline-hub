@@ -2,7 +2,7 @@
 titel: Bereitstellungsräume
 gruppen: [fuehrung]
 reihenfolge: 260
-quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/bereitstellungsraum/BereitstellungsraeumeDefault.tsx, frontend/src/pages/bereitstellungsraum/BereitstellungsraeumePage.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/pages/bereitstellungsraum/BrAnlegenModal.tsx, frontend/src/components/AnlegenModal.tsx, frontend/src/pages/bereitstellungsraum/BrSwitcher.tsx, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/brAuswahl.ts, frontend/src/pages/bereitstellungsraum/brBelegungKern.ts, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/pages/bereitstellungsraum/belegungZufluss.ts, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz_bereitstellungsraum.rs, src/bereitstellungsraum/mod.rs, src/bereitstellungsraum/repo.rs, src/bereitstellungsraum/belegung_repo.rs, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/pages/bereitstellungsraum/freieKraefte.ts, frontend/src/pages/bereitstellungsraum/AufKarteVerorten.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/offline/schreiben.ts, frontend/src/pages/bereitstellungsraum/AbrufDialog.tsx, frontend/src/pages/bereitstellungsraum/abrufKern.ts, frontend/src/pages/bereitstellungsraum/VerlegenDialog.tsx, frontend/src/pages/bereitstellungsraum/verlegenKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/pages/bereitstellungsraum/BrRaumdaten.tsx, frontend/src/pages/bereitstellungsraum/brPatch.ts]
+quellen: [frontend/src/components/useHoldGeloest.ts, frontend/src/pages/bereitstellungsraum/BereitstellungsraeumeDefault.tsx, frontend/src/pages/bereitstellungsraum/BereitstellungsraeumePage.tsx, frontend/src/components/KatalogTabelle.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/pages/bereitstellungsraum/BrNachforderungen.tsx, frontend/src/bereitstellungsraum/erwarteteNachforderungen.ts, frontend/src/pages/bereitstellungsraum/BrAnlegenModal.tsx, frontend/src/components/AnlegenModal.tsx, frontend/src/pages/bereitstellungsraum/BrSwitcher.tsx, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/brAuswahl.ts, frontend/src/pages/bereitstellungsraum/brBelegungKern.ts, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/pages/bereitstellungsraum/belegungZufluss.ts, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz_bereitstellungsraum.rs, src/bereitstellungsraum/mod.rs, src/bereitstellungsraum/repo.rs, src/bereitstellungsraum/belegung_repo.rs, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/pages/bereitstellungsraum/freieKraefte.ts, frontend/src/pages/bereitstellungsraum/AufKarteVerorten.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/pages/lagekarte/brEbene.ts, frontend/src/offline/schreiben.ts, frontend/src/pages/bereitstellungsraum/AbrufDialog.tsx, frontend/src/pages/bereitstellungsraum/abrufKern.ts, frontend/src/pages/bereitstellungsraum/VerlegenDialog.tsx, frontend/src/pages/bereitstellungsraum/verlegenKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/pages/bereitstellungsraum/BrRaumdaten.tsx, frontend/src/pages/bereitstellungsraum/brPatch.ts]
 ---
 
 ## Überblick
@@ -27,6 +27,8 @@ Auftrag ab und lösen Räume wieder auf. Die Bedienung am gekoppelten Tablet ein
 3. Für die Übersicht aller Räume in der Brotkrumenleiste „Bereitstellungsräume“ wählen. Die Liste
    zeigt je Raum Bezeichnung, Status, Abschnitt und Standort, dazu die Belegung: „Stärke“,
    „Fahrzeuge“, „Einheiten“ und „Längste Wartezeit“, mit denselben Werten wie der Raum selbst.
+   „Erwartet“ zählt die offenen Nachforderungen mit dem Raum als Ziel; ohne Zugang zum Modul
+   „Nachforderungen“ fehlt die Spalte.
 
    ![Liste mit „BR Ost“ im Status „geplant“ ohne Belegung und „Parkplatz Stadion Nord“ im Status „aktiv“ mit Stärke 0/1/5//6, 3 Fahrzeugen, 2 Einheiten und einer längsten Wartezeit von 48 min](../bilder/bereitstellungsraeume/liste.png)
 
@@ -214,6 +216,23 @@ Raums gibt es das Verlegen nicht.
    (Minuten)“ festlegt, oder länger, steht ihr „seit …“ in Gelb mit „wartet lange“, etwa „seit
    1342 · 2 h 05 min · wartet lange“. Gilt das für die am längsten wartende Kraft, ist auch
    „Längste Wartezeit“ gelb und nennt darunter „seit 1342 · wartet lange“.
+
+### Sehen, was zum Raum unterwegs ist
+
+1. Den Raum öffnen. Unter der Belegung steht „Erwartet aus Nachforderungen“: jede offene
+   Nachforderung, die den Raum als Ziel hat, ob angefordert, zugesagt oder unterwegs, die
+   dringendste oben. Jede Zeile nennt den Bedarf, etwa „3× RTW“, die Stufe und, sobald eine Zusage
+   ein Eintreffen nennt, „erwartet …“, sonst den Zeitpunkt der Anforderung.
+2. Ein Klick auf den Bedarf öffnet die Nachforderung.
+3. Fehlt etwas, „Nachforderung für diesen BR“ im Kopf der Sektion wählen: die Erfassung der
+   Nachforderungen öffnet sich mit diesem Raum unter „Wohin“ (Kapitel
+   [Nachforderungen](nachforderung.md)).
+
+Für einen aufgelösten oder stornierten Raum und ohne Schreibrecht fehlt der Knopf; die Liste
+bleibt. Ohne Zugang zum Modul „Nachforderungen“ steht statt der Sektion „Erwartet aus
+Nachforderungen · Keine Berechtigung“. Das gekoppelte Tablet des Raums zeigt die Sektion nicht; es
+sieht die zugesagten Kräfte unter „Aus Nachforderungen“ in „Eintreffen buchen“. Gibt es den Raum
+noch nicht, lässt er sich beim Absetzen einer Nachforderung unter „Wohin“ anlegen.
 
 ### Den Verlauf eines Raums lesen
 

@@ -49,6 +49,7 @@ import {
   SeitenStandVeraltet,
 } from '../../components/SeitenZustand';
 import SektionHeader from '../../components/SektionHeader';
+import BrNachforderungen from './BrNachforderungen';
 import {
   Kennzahl,
   Kennzahlenband,
@@ -1110,6 +1111,22 @@ export default function BrDetailPage() {
               </div>
             )}
           </div>
+          {/* Was zum Raum unterwegs ist (LLH-2412, „Eine Verknüpfung steht an beiden Enden“): unter
+              der Halte-Fläche wie das Material, damit eine neue Nachforderung keine Belegungszeile
+              unter dem Zeiger verschiebt. Nicht am Gerät: es liest Nachforderungen nicht und sieht
+              die zugesagten in „Eintreffen buchen“. */}
+          {geraet == null && !authLaedt && (
+            <div style={{ marginTop: token.marginLG }}>
+              <BrNachforderungen
+                einsatzId={einsatzId}
+                brId={br.id}
+                freigaben={freigabenQuery.data}
+                darfAnfordern={
+                  darfImEinsatzSchreiben(einsatz) && br.status !== 'aufgeloest' && !br.storniert_at
+                }
+              />
+            </div>
+          )}
           {/* Unter der Halte-Fläche: eingeschobenes Material verschiebt keine Belegungszeile unter
               dem Zeiger (D13). Bedienbar auch im Zustand „geplant“, anders als das Belegen. */}
           {materialFreigabe != null && (
