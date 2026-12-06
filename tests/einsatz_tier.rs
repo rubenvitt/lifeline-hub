@@ -1217,17 +1217,40 @@ async fn marker_ohne_modulrecht_tiere_ist_403() {
     assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
+/// Org-Grenze: ein Benutzer einer anderen Organisation sieht die Marker eines bestehenden
+/// Einsatzes (mit Tieren) nicht: der Org-Floor des Extractors antwortet 403 `kein_mitglied`
+/// (`fordere_org_zugehoerigkeit`), nie mit den Markern.
 #[tokio::test]
-async fn marker_fremder_einsatz_ist_404() {
-    let app = setup().await;
+async fn marker_fremde_organisation_ist_403_kein_mitglied() {
+    let (app, pool) = common::setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    let (s, _) = anfrage_json(
+    let e = einsatz_anlegen(&app, &admin).await;
+    tier_anlegen(
         &app,
-        "GET",
-        "/api/incidents/999999/animals/marker",
         &admin,
-        None,
+        e,
+        &json!({"spezies":"hund","antreff_lat":51.93,"antreff_lon":8.87}),
     )
     .await;
-    assert_eq!(s, StatusCode::NOT_FOUND);
+    let marker = format!("/api/incidents/{e}/animals/marker");
+    let (s, v) = anfrage_json(&app, "GET", &marker, &admin, None).await;
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "Vorbedingung: eigene Org sieht ihn: {v:?}"
+    );
+    assert_eq!(v.as_array().unwrap().len(), 1);
+
+    common::fremde_org_anlegen(
+        &pool,
+        "Fremd-Org",
+        "fremdnutzer",
+        "fremdpw12",
+        "fuehrungskraft",
+    )
+    .await;
+    let fremd = login_cookie(&app, "fremdnutzer", "fremdpw12").await;
+    let (s, v) = anfrage_json(&app, "GET", &marker, &fremd, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v:?}");
+    assert_eq!(v["grund"], "kein_mitglied");
 }
