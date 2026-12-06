@@ -361,7 +361,7 @@ pub(super) async fn delete_fristen_tx(
     erinnerung_repo::loesche_auto_tx(conn, OBJEKT_ABLOESUNG_PLANUNG, id).await
 }
 
-/// Demo-Import (ADR-0163): Vorwarnung und Planungshinweis, die beim Import schon vorbei sind,
+/// Demo-Import (ADR-0164): Vorwarnung und Planungshinweis, die beim Import schon vorbei sind,
 /// gelten als erledigt. Die Schichten des Drehbuchs beginnen in der Vergangenheit; hat die Org eine
 /// eigene Vorgabe mit langem Vorlauf, legten ihre Fristen sonst offen und überfällig an, und der
 /// erste Takt meldete sie auf Vorrat. Die Fälligkeit selbst bleibt offen.

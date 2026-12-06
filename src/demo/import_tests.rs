@@ -1811,7 +1811,7 @@ async fn rundlauf_import_entfernen_import() {
 /// Die Eskalations-Zählung daneben (`meldung.eskaliert = 1`) ist mit dem heutigen Drehbuch
 /// vakuos: es legt keine Auto-Frist-Erinnerung an einer Meldung oder einem Auftrag an. Sie steht
 /// als Riegel gegen eine künftige Drehbuch-Erweiterung. Ablösungsschichten trägt die Lage seit
-/// LLH-2316 (ADR-0163); ihre Fristen liegen alle nach dem ersten Takt.
+/// LLH-2316 (ADR-0164); ihre Fristen liegen alle nach dem ersten Takt.
 ///
 /// `jetzt` ist nahe an der echten Uhr (wie `tests/demo_daten.rs::demo_importieren`), nicht das
 /// feste Test-`JETZT` dieser Datei: Der Test bildet damit genau das Risiko nach, gegen das D10
@@ -1848,7 +1848,7 @@ async fn scheduler_takt_nach_import_loest_nichts_aus() {
             .unwrap();
     assert_eq!(eskalierte, 0, "keine Eskalation");
 
-    // Ablösungsfristen gibt es seit LLH-2316 (ADR-0163): keine davon ist beim ersten Takt fällig,
+    // Ablösungsfristen gibt es seit LLH-2316 (ADR-0164): keine davon ist beim ersten Takt fällig,
     // das belegt `ausgeloest == 0` oben; die 30-Minuten-Regel prüft
     // `keine_alarmstufe_in_den_ersten_30_minuten`.
 
@@ -2165,7 +2165,7 @@ async fn starkregen_hat_einsatzort_bei_der_lagekarte() {
     assert!((10.23..10.27).contains(&lon), "Länge {lon}");
 }
 
-/// ADR-0163: In den ersten 30 Minuten nach dem Import entsteht nichts der Stufe Alarm. Hinweise
+/// ADR-0164: In den ersten 30 Minuten nach dem Import entsteht nichts der Stufe Alarm. Hinweise
 /// (Vorwarnung, überfällige Rückmeldung, Erinnerung) dürfen nach dem ersten Takt kommen; die
 /// Gegenprobe verlangt, dass wenigstens einer entsteht, sonst träfe der Test den Scheduler nicht.
 /// `jetzt` nahe an der echten Uhr wie [`scheduler_takt_nach_import_loest_nichts_aus`].
@@ -2202,7 +2202,7 @@ async fn keine_alarmstufe_in_den_ersten_30_minuten() {
 
 /// Eine Org mit eigener Vorgabe und langer Vorwarnung (Review LLH-2496): ihre Fristen gelten am
 /// Demo-Einsatz, und eine, die schon vor dem Import fällig wäre, darf beim ersten Takt trotzdem
-/// nichts auslösen (ADR-0163). Rettungsstaffel fällig in 90 min, Vorwarnung 120 → läge 30 min
+/// nichts auslösen (ADR-0164). Rettungsstaffel fällig in 90 min, Vorwarnung 120 → läge 30 min
 /// zurück; Erkundungstrupp fällig in 420 min, Planungsvorlauf 480 → läge 60 min zurück.
 #[tokio::test]
 async fn org_vorgabe_mit_langer_vorwarnung_loest_beim_ersten_takt_nichts_aus() {

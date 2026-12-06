@@ -52,10 +52,10 @@ x_tx(conn, …)`), ohne Verhaltensänderung für die Route.
 
 ---
 
-### Task 1: ADR-0163 und Regeln in `src/AGENTS.md`
+### Task 1: ADR-0164 und Regeln in `src/AGENTS.md`
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0163-uebungslagen-duerfen-konten-und-laufende-fristen-tragen.md`
+- Create: `docs/architektur/entscheidungen/ADR-0164-uebungslagen-duerfen-konten-und-laufende-fristen-tragen.md`
 - Modify: `src/AGENTS.md`, Abschnitt „Backend — Demo-Daten zur Laufzeit (LFH-690)“
 
 **Interfaces:**
@@ -89,8 +89,8 @@ x_tx(conn, …)`), ohne Verhaltensänderung für die Route.
   Prüfung dann nicht aus; der verlangte Test entsteht erst in Task 6). `scripts/check-architektur.sh`
   → grün. Task 6 stellt auf `akzeptiert`.
   ```bash
-  git add docs/architektur/entscheidungen/ADR-0163-* src/AGENTS.md
-  git commit -m "docs(demo): ADR-0163 Übungslagen dürfen Konten und laufende Fristen tragen"
+  git add docs/architektur/entscheidungen/ADR-0164-* src/AGENTS.md
+  git commit -m "docs(demo): ADR-0164 Übungslagen dürfen Konten und laufende Fristen tragen"
   ```
 
 ### Task 2: Pool-Wege in `…_tx` teilen
@@ -237,7 +237,7 @@ vorhandenen, solange Spec-Bild „Zeitachse zeigt Ablöser und Abgelöste“ hä
 **Files:** `src/demo/import_tests.rs`, `tests/demo_daten.rs`, ADR aus Task 1.
 
 - [ ] **Step 1:** `scheduler_takt_nach_import_loest_nichts_aus` anpassen: der Riegel
-  „keine Ablösungsfrist im Szenario“ entfällt (Doc-Kommentar auf ADR-0163 umschreiben), die Gegenprobe
+  „keine Ablösungsfrist im Szenario“ entfällt (Doc-Kommentar auf ADR-0164 umschreiben), die Gegenprobe
   „zweiter Takt“ zählt dann ≥ 1 statt genau 1 (der Bau prüft die tatsächliche Zahl und schreibt
   sie fest).
 - [ ] **Step 2: neuer Test** `keine_alarmstufe_in_den_ersten_30_minuten`: Import mit Uhrzeit nahe

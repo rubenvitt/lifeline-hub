@@ -233,7 +233,7 @@ pub async fn importieren_tx(
     crate::meldung::rueckmeldung::vormerken_tx(conn, einsatz_id, org_id, jetzt.and_utc()).await?;
 
     // 6b. Ablösungsfristen, deren Vorlauf beim Import schon vorbei ist (Org-Vorgabe mit langer
-    //     Vorwarnung), gelten als erledigt: der erste Takt meldet nichts auf Vorrat (ADR-0163).
+    //     Vorwarnung), gelten als erledigt: der erste Takt meldet nichts auf Vorrat (ADR-0164).
     crate::abloesung::repo::vorlaeufe_vor_import_schliessen_tx(
         conn,
         einsatz_id,

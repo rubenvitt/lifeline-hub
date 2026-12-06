@@ -1,5 +1,5 @@
 ---
-id: ADR-0163
+id: ADR-0164
 titel: Übungslagen dürfen Konten und laufende Fristen tragen, aber nach dem Import keinen Alarm
 status: akzeptiert
 datum: 2026-12-05
@@ -11,7 +11,7 @@ herleitung:
   - Zunder LLH-2316 (Entwurf, freigegeben 05.12.2026)
 ---
 
-# ADR-0163: Übungslagen dürfen Konten und laufende Fristen tragen, aber nach dem Import keinen Alarm
+# ADR-0164: Übungslagen dürfen Konten und laufende Fristen tragen, aber nach dem Import keinen Alarm
 
 ## Regeln
 

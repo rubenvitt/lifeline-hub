@@ -979,7 +979,7 @@ pub enum Vorgang {
     /// Route: „Einheit «…»: Status «…» → «…»“.
     Handstatus { einheit: &'static str, fms: i64 },
     /// Ablösungsschicht beginnen, Beginn = Schrittzeit, mit eigenem Rhythmus: die Fälligkeit
-    /// liegt damit fest relativ zum Import (ADR-0163), nicht an den Wechselzeiten.
+    /// liegt damit fest relativ zum Import (ADR-0164), nicht an den Wechselzeiten.
     Schicht {
         einheit: &'static str,
         rhythmus_min: i64,

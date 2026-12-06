@@ -1641,7 +1641,7 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
   Lage = `Szenario` in eigener Datei (`src/demo/szenario_*.rs`) mit eigenen Stammdaten-Kennungen
   (`demo_herkunft` ist je Datensatz eindeutig) und ein Wert in `DemoLage`; GET liefert immer alle
   Lagen.
-- **Was eine Lage tragen darf:** ADR-0163 (Konten nur mit Wahl, kein Alarm in den ersten 30
+- **Was eine Lage tragen darf:** ADR-0164 (Konten nur mit Wahl, kein Alarm in den ersten 30
   Minuten, kein Pegel). Fristen und Fälligkeiten setzt das Drehbuch fest relativ zum Import, nie aus
   Wechselzeiten oder Fristeinstellungen der Organisation; ein neuer Vorgang hält
   `import_tests::keine_alarmstufe_in_den_ersten_30_minuten` grün.

@@ -277,7 +277,7 @@ impl Ablauf<'_> {
                 einheit,
                 rhythmus_min,
             } => {
-                // Wie `abloesung::repo::beginnen` mit eigenem Rhythmus (ADR-0163).
+                // Wie `abloesung::repo::beginnen` mit eigenem Rhythmus (ADR-0164).
                 let (einheit_id, _) = frueher(&self.einheiten, "Einheit", einheit)?;
                 let (id, _) = crate::abloesung::repo::start_schicht_tx(
                     conn,
@@ -330,7 +330,7 @@ impl Ablauf<'_> {
             } => {
                 // Wie `abloesung::repo::vollziehen` (ganze Einheit, Abschnitt an den Ablöser); die
                 // Folgeschicht bekommt einen eigenen Rhythmus, damit ihre Fälligkeit nicht aus den
-                // Wechselzeiten des Schichtmodells kommt (ADR-0163).
+                // Wechselzeiten des Schichtmodells kommt (ADR-0164).
                 let id = frueher(&self.schichten, "Schicht", einheit)?;
                 let (abloeser_id, _) = frueher(&self.einheiten, "Einheit", abloeser)?;
                 let (folge_ids, _, _) = crate::abloesung::repo::vollziehen_tx(
