@@ -104,7 +104,9 @@ pub async fn load(
             format!(
                 " AND NOT EXISTS (SELECT 1 FROM spiegel_konto s WHERE s.benutzer_id = {t}.id) \
                  AND NOT EXISTS (SELECT 1 FROM archiv_konto a WHERE a.benutzer_id = {t}.id) \
-                 AND NOT EXISTS (SELECT 1 FROM geraet_kopplung g WHERE g.benutzer_id = {t}.id)"
+                 AND NOT EXISTS (SELECT 1 FROM geraet_kopplung g WHERE g.benutzer_id = {t}.id) \
+                 AND NOT EXISTS (SELECT 1 FROM demo_herkunft dh \
+                                 WHERE dh.tabelle = 'konto' AND dh.datensatz_id = {t}.id)"
             )
         } else {
             String::new()

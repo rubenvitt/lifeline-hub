@@ -18,6 +18,7 @@ const anna: BenutzerAnzeige = {
   totp_aktiviert: false,
   passwort_gesetzt: true,
   passkey_anzahl: 0,
+  ist_demo: false,
 };
 const bruno: BenutzerAnzeige = {
   ...anna,

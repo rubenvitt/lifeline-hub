@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur das PDF der Sichtung (LLH-2446, `dienste/Sichtungspdf.kt`) geht über den FileProvider hinaus. -->
+<paths>
+    <cache-path name="sichtung" path="sichtung/" />
+</paths>

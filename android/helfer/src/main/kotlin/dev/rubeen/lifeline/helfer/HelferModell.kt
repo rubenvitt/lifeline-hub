@@ -277,6 +277,14 @@ class HelferModell(
     /** Die Ruhe endete im Hintergrund; die Ortung startet beim nächsten Öffnen. */
     private var startNachRuhe = false
 
+    /**
+     * Sichtung am Handy (LLH-2446): unabhängig von Phase, Heimat und Kopplung. „Gesichtet von“ ist
+     * das Profil am eigenen Handy, am geteilten Gerät keiner.
+     */
+    val sichtung = SichtungsModell(dienste?.sichtung, viewModelScope).also { s ->
+        s.verfasser = { profil?.takeIf { nutzung == Nutzung.EIGEN }?.name }
+    }
+
     init {
         if (dienste != null) verbindeDienste(dienste)
     }
@@ -368,6 +376,8 @@ class HelferModell(
         uhr?.cancel()
         uhr = null
         imVordergrund = aktiv
+        // Nach der Frist löscht die App die Sichtung ohne Zutun (E6).
+        if (aktiv) sichtung.pruefeFrist()
         if (!aktiv || dienste == null) return
         uhr = viewModelScope.launch {
             while (isActive) {
@@ -1416,6 +1426,11 @@ class HelferModell(
             Testzustand.ZUHAUSE -> return
             Testzustand.ZUHAUSE_LEER -> {
                 einsaetze = emptyList()
+                return
+            }
+            in SichtungsModell.TESTZUSTAENDE -> {
+                einsaetze = Beispiel.einsaetze.take(1)
+                sichtung.zeige(testzustand)
                 return
             }
             Testzustand.DABEI, Testzustand.DABEI_GETEILT -> {

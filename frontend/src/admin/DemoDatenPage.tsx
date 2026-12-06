@@ -1,12 +1,13 @@
-import { App, Button, Modal, Space, Typography } from 'antd';
+import { App, Button, Checkbox, Modal, Space, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router';
 import AdminPage from '../components/AdminPage';
 import { useViewport } from '../components/useViewport';
 import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { Datenfeld, Datenraster, Paneel, useRollen } from '../components/instrument';
+import { providerListe } from '../api/auth';
 import { entferneDemoDaten, importiereDemoDaten, importiereDemoDatenNeu } from '../api/demoDaten';
 import { globalKeys } from '../api/queryKeys';
 import type {
@@ -16,12 +17,14 @@ import type {
   DemoLageStatus,
   DemoStammdatenArt,
   DemoVorgang,
+  UebungskontoZugang,
 } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { istAdmin } from '../einsatz/schreibrecht';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { verweisStil } from '../etb/zeitachseModell';
 import { einsatzPfad } from '../routing/deeplinks';
+import UebungskontenDialog from './UebungskontenDialog';
 import { invalidiereNachDemoVorgang, useDemoDatenStatus } from './useDemoDaten';
 
 /**
@@ -48,6 +51,12 @@ import { invalidiereNachDemoVorgang, useDemoDatenStatus } from './useDemoDaten';
  * ── Doppeltes Senden ──────────────────────────────────────────────────────────────────
  * Der Riegel `sendetRef` sitzt in der Absende-Funktion: antds `loading` sperrt erst einen Takt
  * nach dem Klick, zwei Klicks im selben Takt erreichen den Knopf beide.
+ *
+ * ── Übungskonten (LLH-2316, ADR-0164) ─────────────────────────────────────────────────
+ * Je Paneel ein Häkchen „Übungskonten anlegen“ für Importieren und Neu importieren, nur wenn die
+ * Anmeldung mit Passwort aktiv ist (sonst ein Satz statt des Häkchens; der Server lehnte mit 403
+ * ab). Die Zugänge der Antwort gehen in lokalen State für den Dialog und mit dessen Schließen
+ * verloren; in den Query-Cache kommt nur der Status.
  */
 
 type Vorgang = 'import' | 'neu' | 'entfernen';
@@ -58,13 +67,28 @@ interface Auftrag {
   /** Einsatz des aktiven Imports der Lage VOR dem Vorgang. Die DELETE-Antwort nennt ihn nicht
    *  mehr. */
   altEinsatzId: number | null;
+  /** Mit Übungskonten; nur für Importieren und Neu importieren. */
+  uebungskonten: boolean;
 }
 
-const AUSFUEHREN: Record<Vorgang, (lage: DemoLage) => Promise<DemoDatenStatus>> = {
-  import: importiereDemoDaten,
-  neu: importiereDemoDatenNeu,
-  entfernen: entferneDemoDaten,
-};
+interface Ergebnis {
+  status: DemoDatenStatus;
+  /** Zugänge der Übungskonten; leer ohne Häkchen und beim Entfernen. */
+  zugaenge: UebungskontoZugang[];
+}
+
+async function ausfuehren({ vorgang: v, lage, uebungskonten }: Auftrag): Promise<Ergebnis> {
+  if (v === 'entfernen') return { status: await entferneDemoDaten(lage), zugaenge: [] };
+  const senden = v === 'import' ? importiereDemoDaten : importiereDemoDatenNeu;
+  // Auseinandernehmen statt weiterreichen: die Passwörter dürfen nicht mit dem Status in den
+  // Cache wandern.
+  const { uebungskonten: zugaenge, ...status } = await senden(lage, { uebungskonten });
+  return { status, zugaenge };
+}
+
+const KEINE_KONTEN: Record<DemoLage, boolean> = { starkregen: false, stadtfest: false };
+
+const OHNE_PASSWORT = 'Übungskonten brauchen die Anmeldung mit Passwort.';
 
 /** Anzeigename je Lage. Die Wire-Werte stehen im Pfad, nicht in der Oberfläche. */
 const LAGE_LABEL: Record<DemoLage, string> = {
@@ -121,6 +145,7 @@ const ART_LABEL: Record<DemoStammdatenArt, string> = {
   einheit_vorlage: 'Einheiten-Vorlagen',
   schichtmodell: 'Schichtmodelle',
   planung: 'Planungen',
+  konto: 'Übungskonten',
 };
 
 const VORGANG_LABEL: Record<DemoVorgang, string> = {
@@ -133,9 +158,23 @@ const VORGANG_LABEL: Record<DemoVorgang, string> = {
  * `entfernt`/`behalten`; die übrigen stehen auf 0 und würden nur rauschen.
  */
 function berichtZeile(z: DemoBerichtZeile, vorgang: DemoVorgang): string {
+  // Übungskonten werden nie gelöscht, nur deaktiviert, und ein früheres Konto wird wieder
+  // genommen (LLH-2316).
+  if (z.art === 'konto') {
+    return vorgang === 'importiert'
+      ? `${z.angelegt} angelegt · ${z.mitbenutzt} wieder genutzt`
+      : `${z.entfernt} deaktiviert`;
+  }
   return vorgang === 'importiert'
     ? `${z.angelegt} angelegt · ${z.mitbenutzt} mitbenutzt`
     : `${z.entfernt} entfernt · ${z.behalten} behalten`;
+}
+
+/** Hat der Vorgang Konten berührt? Dann ist auch die Benutzerliste veraltet. */
+function kontenBeruehrt(l: DemoLageStatus | undefined): boolean {
+  return (l?.bericht?.je_art ?? []).some(
+    (z) => z.art === 'konto' && z.angelegt + z.mitbenutzt + z.entfernt > 0,
+  );
 }
 
 export default function DemoDatenPage() {
@@ -156,15 +195,30 @@ export default function DemoDatenPage() {
   });
   const [rueckfrageOffen, setRueckfrageOffen] = useState(false);
   const sendetRef = useRef(false);
+  const [mitKonten, setMitKonten] = useState(KEINE_KONTEN);
+  // Zugänge aus der letzten Antwort; `null`: kein Dialog. Nie im Cache (LLH-2316).
+  const [zugaenge, setZugaenge] = useState<{ lage: DemoLage; liste: UebungskontoZugang[] } | null>(
+    null,
+  );
+  // Die öffentliche Liste der aktiven Anmeldewege. Scheitert sie, gilt die Passwort-Anmeldung als
+  // aus: lieber ein Satz als ein Häkchen, das der Server mit 403 beantwortet.
+  const provider = useQuery({
+    queryKey: [...globalKeys.authProvider(), 'aktiv'],
+    queryFn: providerListe,
+  });
+  const passwortAktiv = (provider.data ?? []).some((p) => p.typ === 'passwort' && p.aktiviert);
 
   const vorgang = useMutation({
-    mutationFn: ({ vorgang: v, lage }: Auftrag) => AUSFUEHREN[v](lage),
-    onSuccess: (neu, { lage, altEinsatzId }) => {
+    mutationFn: ausfuehren,
+    onSuccess: ({ status: neu, zugaenge: liste }, { lage, altEinsatzId }) => {
       // Die Antwort IST der neue Stand (dieselbe Transaktion); die Invalidierung danach holt
       // ihn trotzdem neu, damit Menü und Einsatzliste an derselben Quelle hängen.
       qc.setQueryData(globalKeys.demoDaten(), neu);
       const jetzt = neu.lagen.find((l) => l.lage === lage);
-      void invalidiereNachDemoVorgang(qc, [altEinsatzId, jetzt?.import?.einsatz_id]);
+      void invalidiereNachDemoVorgang(qc, [altEinsatzId, jetzt?.import?.einsatz_id], {
+        konten: kontenBeruehrt(jetzt),
+      });
+      if (liste.length > 0) setZugaenge({ lage, liste });
     },
     // Nach JEDEM Fehler neu laden: ein 409 heißt, der Stand ist anderswo geändert worden; nach einem
     // Netzfehler oder Timeout (15 s in `apiSend`) kann der Vorgang trotzdem committet sein. Darum
@@ -184,6 +238,7 @@ export default function DemoDatenPage() {
         vorgang: v,
         lage,
         altEinsatzId: vorher?.import?.einsatz_id ?? null,
+        uebungskonten: v !== 'entfernen' && passwortAktiv && mitKonten[lage],
       });
       message.success(ERFOLG[v](LAGE_LABEL[lage]));
     } catch {
@@ -295,6 +350,21 @@ export default function DemoDatenPage() {
               </Button>
             )}
           </Space>
+          {provider.isSuccess || provider.isError ? (
+            <div style={{ marginBlockStart: token.margin }}>
+              {passwortAktiv ? (
+                <Checkbox
+                  checked={mitKonten[l.lage]}
+                  disabled={vorgang.isPending}
+                  onChange={(e) => setMitKonten((m) => ({ ...m, [l.lage]: e.target.checked }))}
+                >
+                  Übungskonten anlegen
+                </Checkbox>
+              ) : (
+                <Typography.Text type="secondary">{OHNE_PASSWORT}</Typography.Text>
+              )}
+            </div>
+          ) : null}
         </Paneel>
 
         {bericht && (
@@ -356,6 +426,14 @@ export default function DemoDatenPage() {
       >
         {RUECKFRAGE[rueckfrage.vorgang].text}
       </Modal>
+
+      {zugaenge && (
+        <UebungskontenDialog
+          lage={LAGE_LABEL[zugaenge.lage]}
+          zugaenge={zugaenge.liste}
+          onSchliessen={() => setZugaenge(null)}
+        />
+      )}
     </AdminPage>
   );
 }

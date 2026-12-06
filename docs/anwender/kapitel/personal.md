@@ -345,6 +345,12 @@ weitergegebener Link zeigen dieselbe Liste. Wer die Liste später über das Modu
 findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten ausgeblendet sind,
 merkt sich das Gerät.
 
+Ein Sprung auf eine bestimmte Person, etwa aus der Lagekarte, einem Schaden oder der
+Kräfteübersicht, öffnet die Liste ohne die Einschränkung vom letzten Mal, damit die Person sicher
+dasteht; beim nächsten Öffnen über das Modulpanel gilt sie wieder. Verbirgt die Einschränkung der
+gerade offenen Liste das Ziel, steht darüber „‹Name› ist vom Filter verborgen“; „‹Name› zeigen“
+setzt Suche und Filter zurück und führt an die Zeile.
+
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Personal sieht. Disponieren, ändern, entlassen und stornieren dürfen

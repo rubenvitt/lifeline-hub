@@ -2108,6 +2108,14 @@ Einsatz-Pfade (`docs/superpowers/specs/2026-06-23-deeplinks-vereinheitlichen-des
     („<Sache> #<id> gibt es nicht (mehr)“, `info`, `role="status"`, nie Toast) und ruft
     `schliesse()` in ihrer Wahl; eine `ListeDetail` bekommt solange `vorauswahl={false}`, nichts
     ist gewählt. Wächter `components/DeeplinkHinweis.guard.test.ts`.
+- **Zeilenmarke und Listen-Gedächtnis** (LLH-2473, LLH-2502): Eine Liste mit `useListenGedaechtnis`
+  und einer Zeilenmarke über `useQueryParamSelektion` setzt den Parameter der Marke als
+  `zielParameter` (der Sprung gewinnt gegen den gemerkten Stand der Sitzung, der für den nächsten
+  Einstieg ohne Ziel gemerkt bleibt) und reicht das Ziel jedes Sprungs als neues Objekt
+  `sprungziel` an die `Datensicht` (verbirgt der Filter der offenen Liste die Zeile, sagt sie
+  „‹Name› ist vom Filter verborgen“ mit dem Ausweg „‹Name› zeigen“). Sonst verschwindet das Ziel
+  still hinter einem vergessenen Filter. Heute: Fahrzeuge, Personal, Material. Wächter
+  `components/DeeplinkHinweis.guard.test.ts`.
 - **Jede Detailansicht, die bearbeitet werden kann, hat eine Item-Route** (LLH-1139, „Bearbeiten
   in der Ansicht“): eine offene Bearbeitung braucht eine Adresse, auf die Verlassen-Schutz,
   Brotkrume und Lesezeichen zeigen. Ein Query-Param bleibt Auswahl oder Zeilenmarke in einer Liste
