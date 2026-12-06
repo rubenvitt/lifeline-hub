@@ -9,6 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from 'antd';
+import type { Dayjs } from 'dayjs';
+import { zukunftGrund } from '../anzeige/zukunftGrund';
+import { serverJetzt } from '../offline/serveruhr';
 // Direkt aus den Blattmodulen, nicht über `./instrument`: `instrument/Feld` zeigt den Hinweis und
 // importiert diese Datei; über den Sammelexport entstünde ein Kreis.
 import Knopfreihe from './instrument/Knopfreihe';
@@ -104,9 +107,12 @@ export interface UngewoehnlichFelder<W> {
   zuruecksetzen: () => void;
   /** Die `id` des Hinweises eines Felds, für `aria-describedby` am Knopf. */
   hinweisId: (feld: string) => string;
+  /** Die Felder mit Prüfung: sie halten ihre Hinweiszeile frei (LLH-2468). */
+  felder: readonly string[];
 }
 
 const KEINE_GRUENDE: Readonly<Record<string, string>> = Object.freeze({});
+const KEINE_FELDER: readonly string[] = Object.freeze([]);
 
 function isInhaltGleich(a: unknown, b: unknown): boolean {
   return Object.is(a, b) || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -161,6 +167,14 @@ export function useUngewoehnlichFelder<W extends object>(
   // Stabil, weil `verwerfen` der Hülle und der Kontext daran hängen.
   const zuruecksetzen = useCallback(() => setAngefragt(null), []);
   const hinweisId = useCallback((feld: string) => `${basis}-ungew-${feld}`, [basis]);
+  const feldListe = pruefungen
+    ? Object.keys(pruefungen).filter((f) => pruefungen[f as keyof W & string])
+    : [];
+  const felderSchluessel = feldListe.join('\u0000');
+  const felder = useMemo<readonly string[]>(
+    () => (felderSchluessel === '' ? KEINE_FELDER : felderSchluessel.split('\u0000')),
+    [felderSchluessel],
+  );
   return {
     gruende,
     erstesFeld: Object.keys(gruende)[0] ?? null,
@@ -175,39 +189,67 @@ export function useUngewoehnlichFelder<W extends object>(
       Object.keys(checkFelder(w, pruefungen, ausgangswerte).gruende)[0] ?? null,
     zuruecksetzen,
     hinweisId,
+    felder,
   };
 }
 
 const FelderKontext = createContext<Pick<
   UngewoehnlichFelder<never>,
-  'gruende' | 'hinweisId'
+  'gruende' | 'hinweisId' | 'felder'
 > | null>(null);
 
 /** Reicht die Gründe an die Felder der Hülle; `Feld` und `DatenfeldEingabe` zeigen den Hinweis. */
 export function UngewoehnlichFelderProvider({
   gruende,
   hinweisId,
+  felder = KEINE_FELDER,
   children,
 }: {
   gruende: Readonly<Record<string, string>>;
   hinweisId: (feld: string) => string;
+  /** Die Felder mit Prüfung (`UngewoehnlichFelder.felder`). */
+  felder?: readonly string[];
   children: ReactNode;
 }): ReactElement {
-  const wert = useMemo(() => ({ gruende, hinweisId }), [gruende, hinweisId]);
+  const wert = useMemo(() => ({ gruende, hinweisId, felder }), [gruende, hinweisId, felder]);
   return <FelderKontext.Provider value={wert}>{children}</FelderKontext.Provider>;
 }
 
 /**
- * Grund und Hinweis-`id` eines Felds der umgebenden Hülle, `null` = üblich oder keine Hülle. Nur
- * Felder der obersten Ebene (`name` als Text oder einteiliger Pfad) tragen eine Prüfung.
+ * Grund und Hinweis-`id` eines Felds der umgebenden Hülle; `null` = das Feld hat keine Prüfung
+ * (oder keine Hülle), `grund: null` = es hat eine, der Wert ist üblich. Nur Felder der obersten
+ * Ebene (`name` als Text oder einteiliger Pfad) tragen eine Prüfung.
  */
-export function useUngewoehnlichFeld(name: unknown): { grund: string; id: string } | null {
+export function useUngewoehnlichFeld(name: unknown): { grund: string | null; id: string } | null {
   const kontext = useContext(FelderKontext);
   if (!kontext) return null;
   const feld = Array.isArray(name) ? (name.length === 1 ? name[0] : undefined) : name;
   if (typeof feld !== 'string') return null;
   const grund = kontext.gruende[feld];
-  return grund === undefined ? null : { grund, id: kontext.hinweisId(feld) };
+  if (grund === undefined && !kontext.felder.includes(feld)) return null;
+  return { grund: grund ?? null, id: kontext.hinweisId(feld) };
+}
+
+/**
+ * Die Hinweiszeile eines Felds mit Prüfung (LLH-2468): sie steht immer, auch ohne Grund. Ein
+ * Zeitfeld übernimmt beim Verlassen, also im Mausdruck auf den Hauptknopf; käme die Zeile erst mit
+ * dem Grund, rutschte der Knopf unter dem Zeiger weg und der Klick ginge verloren (LLH-2423).
+ */
+export function UngewoehnlichZeile({ id, grund }: { id: string; grund: string | null }) {
+  return (
+    <div data-lfh="hinweis-zeile">
+      <UngewoehnlichHinweis id={id}>{grund}</UngewoehnlichHinweis>
+    </div>
+  );
+}
+
+/**
+ * Die Prüfung eines Ereignis-Zeitfelds für `ungewoehnlich.felder` (LLH-2468): eine Zeit mehr als
+ * {@link ZUKUNFT_TOLERANZ_S} nach der Serveruhr ist ungewöhnlich, nicht verboten. Verträgt einen
+ * fehlenden Wert.
+ */
+export function ereignisZukunft(wert: Dayjs | null | undefined): string | null {
+  return zukunftGrund(wert ?? null, serverJetzt());
 }
 
 /** Knopftext: nach dem ersten Druck „Trotzdem <verb>“, sonst der übliche Text. */

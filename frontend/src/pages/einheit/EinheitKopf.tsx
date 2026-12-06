@@ -45,6 +45,7 @@ import { einheitStaerkeUrteilVon } from '../../kraefte/kraeftebaumKern';
 import { einheitStatusAnzeige } from '../../kraefte/meldebildRaster';
 import { einheitStaerkeUrteil, kategorieDarstellung } from '../../theme/statusFarben';
 import { collectNachfahren } from './einheitAnsichtKern';
+import AbschnittWahl from '../einsatzabschnitte/AbschnittWahl';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { einsatzabschnittePfad, type EinheitFeld } from '../../routing/deeplinks';
 import type { PraesenzSchluessel } from '../../live/praesenz';
@@ -93,6 +94,8 @@ interface EinheitKopfProps {
   nachforderungPfad?: string | null;
   /** Das Feld, auf das eine Feldmarke `?feld=` gesprungen ist (LLH-2432, `routing/useFeldmarke.ts`). */
   feldmarke?: EinheitFeld | null;
+  /** Im Feld „Abschnitt“ einen fehlenden anlegen (`EinheitRechte.canAnlegenAbschnitt`). */
+  canAnlegenAbschnitt?: boolean;
 }
 
 /** Leer ist ein Text, der nach dem Trimmen nichts übrig lässt — wie `leerZuNull` beim Senden. */
@@ -138,6 +141,7 @@ export default function EinheitKopf({
   onSetHandStatus,
   nachforderungPfad,
   feldmarke = null,
+  canAnlegenAbschnitt = false,
 }: EinheitKopfProps) {
   // Präsenz an einer Angabe der Einheit (LLH-1946).
   const praesenz = (feld: string): PraesenzSchluessel => ({
@@ -326,18 +330,16 @@ export default function EinheitKopf({
                 onSpeichern={(w, { beimOeffnen }) =>
                   onPatch('Abschnitt', { abschnitt_id: w }, { abschnitt_id: beimOeffnen })
                 }
+                // Fehlt der Abschnitt, legt die Auswahl ihn mit dem getippten Namen an (LLH-2410).
                 eingabe={({ feld, popup, value, onChange }) => (
-                  <Select<number>
+                  <AbschnittWahl
                     {...feld}
                     {...popup}
-                    allowClear
-                    placeholder="Abschnitt zuordnen"
-                    notFoundContent={nichtGefundenInhalt(abschnitte, {
-                      allgemein: 'Abschnitte konnten nicht geladen werden',
-                    })}
-                    options={(abschnitte.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-                    value={value ?? undefined}
-                    onChange={(w) => onChange(w ?? null)}
+                    einsatzId={e.einsatz_id}
+                    abschnitte={abschnitte}
+                    darfAnlegen={canEdit && canAnlegenAbschnitt}
+                    value={value}
+                    onChange={onChange}
                   />
                 )}
               />
@@ -397,8 +399,13 @@ export default function EinheitKopf({
               </Datenfeld>
             )}
             {/* Eine Person der Einheit; der Server schreibt den Wechsel ins Tagebuch. Die leere
-                Zeile „Einheitsführer eintragen“ zeigt die Lücke (D9). */}
-            <Datenfeld label="Einheitsführer">
+                Zeile „Einheitsführer eintragen“ zeigt die Lücke (D9); der Ausweg „Einheitsführer
+                eintragen“ im Organigramm springt mit der Feldmarke hierher (LLH-2467). */}
+            <Datenfeld
+              label="Einheitsführer"
+              feldmarke="fuehrer"
+              hervorgehoben={feldmarke === 'fuehrer'}
+            >
               <InlineAngabe<number | null>
                 etikett="Einheitsführer"
                 vermerk={e.vermerke?.fuehrer_id}

@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenPage.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/einheitenGliederung.ts, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs]
+quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenPage.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/einheitenGliederung.ts, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx]
 ---
 
 ## Überblick
@@ -43,10 +43,12 @@ zuordnen dürfen Einsatzleitung und Führungspersonal.
 Für Einsatzleitung und Führungspersonal:
 
 1. In „Einheiten“ „Einheit bilden“ wählen.
-2. Die „Vorlage“ leer lassen, einen „Name“ eingeben und bei Bedarf einen „Typ“ wählen. Das Feld
-   „Vorlage“ steht nur, wenn die Organisation aktive Einheiten-Vorlagen hat.
+2. Die „Vorlage“ leer lassen, einen „Name“ eingeben und bei Bedarf einen „Typ“ und einen
+   „Abschnitt“ wählen. Das Feld „Vorlage“ steht nur, wenn die Organisation aktive
+   Einheiten-Vorlagen hat. Fehlt der Abschnitt, seinen Namen tippen und „„…“ als Abschnitt
+   anlegen“ wählen.
 
-   ![Dialog „Einheit bilden“ mit leerem Feld „Vorlage“, Name „2. Zug“ und Typ „Zug“](../bilder/einheiten/einheit-bilden.png)
+   ![Dialog „Einheit bilden“ mit leerem Feld „Vorlage“, Name „2. Zug“, Typ „Zug“ und Abschnitt „Sanitätsdienst“](../bilder/einheiten/einheit-bilden.png)
 
 3. „Bilden“ wählen. Die App öffnet die Seite der neuen Einheit.
 
@@ -55,10 +57,12 @@ Für Einsatzleitung und Führungspersonal:
 Für Einsatzleitung und Führungspersonal:
 
 1. In „Einheiten“ „Einheit bilden“ wählen.
-2. Unter „Vorlage“ die Vorlage wählen und „Weiter“ wählen. Untereinheiten einer Vorlage stehen mit
-   ihrem Pfad, etwa „Sanitätszug Musterstadt › Rettungsstaffel“.
-3. Auf der Seite „Einheit aus Vorlage bilden“ den „Name“ der obersten Einheit prüfen und bei Bedarf
-   einen „Abschnitt“ wählen.
+2. Unter „Vorlage“ die Vorlage wählen, bei Bedarf einen „Abschnitt“, und „Weiter“ wählen.
+   Untereinheiten einer Vorlage stehen mit ihrem Pfad, etwa „Sanitätszug Musterstadt ›
+   Rettungsstaffel“.
+3. Auf der Seite „Einheit aus Vorlage bilden“ den „Name“ der obersten Einheit prüfen. Der im
+   Dialog gewählte „Abschnitt“ steht schon da; er lässt sich hier ändern oder, wie im Dialog,
+   neu anlegen.
 4. Im Baum der Vorlage anhaken, was mitkommt. Fahrzeuge, die neu oder im Einsatz frei sind, sind
    angehakt, Personen nicht, Material ist angehakt; jede Zeile nennt rechts ihren Zustand im
    Einsatz.
@@ -84,6 +88,9 @@ Für Einsatzleitung und Führungspersonal:
    wird mit Strg+Enter oder „Speichern“. Name und Funkrufname dürfen höchstens 200 Zeichen lang
    sein, die Bemerkung höchstens 2 000; eine längere Bemerkung nennt das Feld „zu lang“ und
    speichert sie nicht.
+   Fehlt unter „Abschnitt“ der passende Abschnitt, seinen Namen tippen und „„…“ als Abschnitt
+   anlegen“ wählen: er entsteht auf oberster Ebene und ist gleich gewählt. Das geht nur mit der
+   Freigabe des Moduls Einsatzabschnitte.
 4. Unter „Soll-Stärke (F/UF/M//Σ)“ Führer, Unterführer und Mannschaft zusammen eintragen. Unter „Ist
    (F/UF/M//Σ)“ steht die Ist-Stärke, mit unterstellten Einheiten auch die kumulierte, und
    daneben „unterbesetzt“ oder „Soll erfüllt“.

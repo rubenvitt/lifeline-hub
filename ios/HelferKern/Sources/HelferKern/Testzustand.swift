@@ -41,6 +41,16 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case auftragErledigt = "auftrag-erledigt"
     case auftragAufgehoben = "auftrag-aufgehoben"
     case schrittFehler = "schritt-fehler"
+    // Sichtung am Handy (LLH-2445), mit Beispiel-Sichtungslage: Zuhause mit der Karte „Sichtung“,
+    // Sichten (PAT-Nummer, Kategorie, gespeichert), Übersicht, Patient mit Verlauf und die Rückfrage
+    // „Sichtung beenden?“. Die Android-App bekommt sie mit LLH-2446; bis dahin stehen sie nur hier.
+    case sichtungZuhause = "sichtung-zuhause"
+    case sichtenNummer = "sichten-nummer"
+    case sichtenKategorie = "sichten-kategorie"
+    case sichtenGespeichert = "sichten-gespeichert"
+    case sichtungUebersicht = "sichtung-uebersicht"
+    case sichtungPatient = "sichtung-patient"
+    case sichtungBeenden = "sichtung-beenden"
 
     public static let argument = "-HelferTestzustand"
 

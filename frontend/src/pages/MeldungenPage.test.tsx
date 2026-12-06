@@ -2217,3 +2217,119 @@ describe('MeldungenPage — Meldung vom Auftrag lösen (LLH-2411)', () => {
     );
   });
 });
+
+/**
+ * Die Kennzahlen „Unbearbeitet“ und „Bestätigung überfällig“ führen auf das Gezählte (LLH-2463,
+ * `frontend/AGENTS.md`, „Ein Hinweis trägt seinen Ausweg“): `?nur=` mit der Regel der Zählung am
+ * Server, die Richtung der Zählung geht mit. Bei 0 bleibt die Zahl ein reiner Wert.
+ */
+describe('MeldungenPage — Kennzahlen führen auf die gezählten Meldungen (LLH-2463)', () => {
+  const neu = (over: Partial<Meldung> = {}) =>
+    meldung({ id: 1, lfd_nr: 1, meldungsart: 'lagemeldung', inhalt: 'Neu eins', ...over });
+  const gesichtet = () =>
+    meldung({
+      id: 2,
+      lfd_nr: 2,
+      meldungsart: 'lagemeldung',
+      status: 'gesichtet',
+      inhalt: 'Schon gesichtet',
+    });
+  const ueberfaellig = () =>
+    meldung({
+      id: 3,
+      lfd_nr: 3,
+      meldungsart: 'lagemeldung',
+      status: 'gesichtet',
+      bestaetigung_pflicht: true,
+      ist_ueberfaellig: true,
+      inhalt: 'Bestätigung fehlt',
+    });
+  const erledigt = () =>
+    meldung({
+      id: 4,
+      lfd_nr: 4,
+      meldungsart: 'lagemeldung',
+      status: 'erledigt',
+      ist_offen: false,
+      erledigt_at: '2026-06-12 09:30:00',
+      inhalt: 'Erledigt ruhig',
+    });
+  const band = () => document.querySelector('[data-lfh="filterhinweis"]');
+  const adresse = () => screen.getByTestId('loc-search').textContent;
+  const kennzahlen = () => screen.findByRole('group', { name: 'Meldungen in Zahlen' });
+  const link = async (titel: string) =>
+    within(await kennzahlen()).findByRole('link', { name: new RegExp(titel) });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    setzeOnline(true);
+    await queueLeerenFuerTests();
+  });
+
+  it('„Unbearbeitet“ öffnet die Liste auf die unbearbeiteten Meldungen', async () => {
+    listeMeldungen.mockResolvedValue([
+      neu(),
+      neu({ id: 5, lfd_nr: 5, inhalt: 'Neu zwei' }),
+      gesichtet(),
+      erledigt(),
+    ]);
+    renderPage('/einsaetze/1/meldungen?sicht=abgeschlossen');
+    const ziel = await link('Unbearbeitet');
+    expect(ziel).toHaveAttribute('href', '/einsaetze/1/meldungen?nur=unbearbeitet');
+    await userEvent.click(ziel);
+    expect(await screen.findByText('Neu zwei')).toBeInTheDocument();
+    expect(screen.getByText('Neu eins')).toBeInTheDocument();
+    expect(screen.queryByText('Schon gesichtet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Erledigt ruhig')).not.toBeInTheDocument();
+    expect(band()).toHaveTextContent('unbearbeitet');
+    expect(adresse()).toBe('?nur=unbearbeitet');
+  });
+
+  it('„Bestätigung überfällig“ öffnet die Liste auf die überfälligen Bestätigungen', async () => {
+    listeMeldungen.mockResolvedValue([neu(), ueberfaellig()]);
+    renderPage();
+    const ziel = await link('Bestätigung überfällig');
+    expect(ziel).toHaveAttribute('href', '/einsaetze/1/meldungen?nur=bestaetigung');
+    await userEvent.click(ziel);
+    await waitFor(() => expect(screen.queryByText('Neu eins')).not.toBeInTheDocument());
+    expect(screen.getAllByText('Bestätigung fehlt').length).toBeGreaterThan(0);
+    expect(band()).toHaveTextContent('Bestätigung überfällig');
+  });
+
+  it('die Richtung der Zählung geht mit', async () => {
+    listeMeldungen.mockResolvedValue([neu(), ueberfaellig()]);
+    renderPage('/einsaetze/1/meldungen?richtung=intern');
+    expect(await link('Unbearbeitet')).toHaveAttribute(
+      'href',
+      '/einsaetze/1/meldungen?nur=unbearbeitet&richtung=intern',
+    );
+    expect(await link('Bestätigung überfällig')).toHaveAttribute(
+      'href',
+      '/einsaetze/1/meldungen?nur=bestaetigung&richtung=intern',
+    );
+  });
+
+  it('bei 0 ist die Kennzahl kein Link; „In Arbeit“ und „Erledigt“ nie', async () => {
+    listeMeldungen.mockResolvedValue([gesichtet(), erledigt()]);
+    renderPage();
+    const gruppe = await kennzahlen();
+    await screen.findByText('Schon gesichtet');
+    await waitFor(() =>
+      expect(
+        within(gruppe)
+          .getByText('In Arbeit')
+          .closest('[data-lfh="kennzahl"]')!
+          .querySelector('[data-lfh="kennzahl-wert"]')!.textContent,
+      ).toBe('1'),
+    );
+    expect(within(gruppe).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('nur=unbearbeitet ohne Treffer nennt die leere Menge, das Band bleibt', async () => {
+    listeMeldungen.mockResolvedValue([gesichtet()]);
+    renderPage('/einsaetze/1/meldungen?nur=unbearbeitet');
+    expect(await screen.findByText('Keine unbearbeiteten Meldungen')).toBeInTheDocument();
+    expect(screen.queryByText('Schon gesichtet')).not.toBeInTheDocument();
+    expect(band()).not.toBeNull();
+  });
+});

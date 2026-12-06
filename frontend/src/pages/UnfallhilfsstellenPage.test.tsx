@@ -1,6 +1,6 @@
 import { setzeOnline, sortTarget } from '../test/utils';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -207,6 +207,53 @@ describe('UnfallhilfsstellenPage', () => {
     await act(() => qc.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
     await waitFor(() => expect(knopf()).toBeEnabled());
     expect(document.querySelector('.ant-modal:not(.ant-zoom-leave)')).toBeNull();
+  });
+
+  /**
+   * „UHS anlegen“ aus der Aufnahme einer Person (LLH-2414): der Dialog trägt den getippten Namen,
+   * nach dem Anlegen geht es mit der neuen UHS zurück, nach dem Abbrechen ohne.
+   */
+  describe('Rückweg in die Aufnahme (LLH-2414)', () => {
+    const route =
+      '/einsaetze/1/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202&aufnahme=10&aufnahme_von=person';
+
+    it('belegt die Bezeichnung vor und führt nach dem Anlegen mit der neuen UHS zur Person', async () => {
+      let gesendet: Record<string, unknown> | null = null;
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatzAntwort())),
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+        http.post('/api/incidents/1/uhs', async ({ request }) => {
+          gesendet = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            { ...bhp50, id: 7, bezeichnung: 'BHP 2', status: 'geplant' },
+            { status: 201 },
+          );
+        }),
+      );
+      renderPage(route);
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('textbox', { name: 'Bezeichnung' })).toHaveValue('BHP 2');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+      await waitFor(() =>
+        expect(screen.getByTestId('liste-ort')).toHaveTextContent(
+          /^\/einsaetze\/1\/personen\/10\?aufnahme_uhs=7$/,
+        ),
+      );
+      expect(gesendet).toMatchObject({ bezeichnung: 'BHP 2' });
+    });
+
+    it('führt nach dem Abbrechen ohne Auftrag zurück', async () => {
+      server.use(
+        http.get('/api/incidents/1', () => HttpResponse.json(einsatzAntwort())),
+        http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
+      );
+      renderPage(route);
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() =>
+        expect(screen.getByTestId('liste-ort')).toHaveTextContent(/^\/einsaetze\/1\/personen\/10$/),
+      );
+    });
   });
 
   it('ein neuer Link ?neu=1 öffnet den Dialog wieder (LLH-1558)', async () => {

@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import PersonenDetailPage from './PersonenDetailPage';
@@ -82,6 +82,7 @@ function render(
   person: PersonDetail,
   extra: Parameters<typeof server.use> = [],
   cacheBehalten = false,
+  route = '/einsaetze/1/personen/10',
 ) {
   server.use(
     meHandler(nutzer),
@@ -108,9 +109,16 @@ function render(
       <Route path="/einsaetze/:id/personen" element={<div>LISTE</div>} />
       <Route path="/einsaetze/:id/personen/:personId" element={<PersonenDetailPage />} />
       <Route path="/einsaetze/:id/tiere/:tierId" element={<div>TIERE-DETAIL</div>} />
+      <Route path="/einsaetze/:id/unfallhilfsstellen/liste" element={<UhsListeOrt />} />
     </Routes>,
-    { route: '/einsaetze/1/personen/10', client, datenRouter: true },
+    { route, client, datenRouter: true },
   );
+}
+
+/** Ziel des Sprungs „UHS anlegen“: zeigt die Adresse samt Auftrag (LLH-2414). */
+function UhsListeOrt() {
+  const ort = useLocation();
+  return <div data-testid="uhs-liste">{ort.pathname + ort.search}</div>;
 }
 
 function renderBei(route: string) {
@@ -1550,7 +1558,8 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     expect(screen.queryByRole('button', { name: 'Austragen' })).toBeNull();
   });
 
-  it('bietet im UHS-Picker nur aktive UHS an (geplante ausgeschlossen)', async () => {
+  // LLH-2414 (Entscheidung 05.12.2026): geplante UHS stehen mit Marke darin, Aufnehmen aktiviert sie.
+  it('bietet im UHS-Picker aktive UHS an und geplante mit Marke', async () => {
     render(einsatzAktiv, detail, [
       http.get('/api/incidents/1/uhs', () =>
         HttpResponse.json([
@@ -1572,7 +1581,82 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
     await userEvent.click(await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ }));
     expect(await screen.findByText('BHP 50')).toBeInTheDocument();
-    expect(screen.queryByText('BHP geplant')).not.toBeInTheDocument();
+    expect(screen.getByText('BHP geplant · geplant')).toBeInTheDocument();
+  });
+
+  /** „UHS anlegen“ aus der Auswahl und der Rückweg (LLH-2414, Paket G aus LLH-2275). */
+  it('springt aus der Auswahl in die UHS-Erfassung, mit Namen und Rückweg', async () => {
+    render(einsatzAktiv, detail, [
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
+    const feld = await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await userEvent.click(feld);
+    await userEvent.type(feld, 'BHP 2');
+    await userEvent.click(await screen.findByTitle('„BHP 2“ als UHS anlegen'));
+    expect(await screen.findByTestId('uhs-liste')).toHaveTextContent(
+      '/einsaetze/1/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202&aufnahme=10&aufnahme_von=person',
+    );
+  });
+
+  it('öffnet nach dem Rückweg den Dialog mit der neuen UHS', async () => {
+    render(
+      einsatzAktiv,
+      detail,
+      [http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe))],
+      false,
+      '/einsaetze/1/personen/10?aufnahme_uhs=5',
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('In UHS aufnehmen')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+          .closest('.ant-select'),
+      ).toHaveTextContent('BHP 50'),
+    );
+  });
+
+  it('bei gesperrtem Modul Unfallhilfsstellen: kein „UHS anlegen“, kein Dialog vom Rückweg', async () => {
+    const gesperrt = http.get('/api/incidents/1/module-access', () =>
+      HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+    );
+    render(einsatzAktiv, detail, [
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+      gesperrt,
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    await userEvent.click(within(kopf()).getByRole('button', { name: 'In UHS aufnehmen' }));
+    const feld = await screen.findByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await userEvent.click(feld);
+    await userEvent.type(feld, 'BHP 2');
+    await waitFor(() => expect(screen.queryByTitle('„BHP 2“ als UHS anlegen')).toBeNull());
+  });
+
+  it('bei gesperrtem Modul öffnet der Rückweg keinen Dialog', async () => {
+    render(
+      einsatzAktiv,
+      detail,
+      [
+        http.get('/api/incidents/1/module-access', () =>
+          HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+        ),
+      ],
+      false,
+      '/einsaetze/1/personen/10?aufnahme_uhs=5',
+    );
+    await screen.findByRole('heading', { name: /R-001/ });
+    // Die Freigaben laden nach der Person: erst danach ist die Sperre bekannt.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ohne Schreibrecht öffnet der Rückweg keinen Dialog', async () => {
+    render(einsatzBeobachter, detail, [], false, '/einsaetze/1/personen/10?aufnahme_uhs=5');
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

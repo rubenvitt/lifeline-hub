@@ -49,6 +49,7 @@ import {
   type SchemaFeld,
 } from './auftragsschemaKern';
 import { pflicht } from '../components/pflichtRegel';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 const { TextArea } = Input;
 
@@ -406,6 +407,8 @@ export default function AuftragFormular({
           <Feld name="erteiltAm" label="Erteilt am (optional)">
             <ZeitpunktEingabe
               art="ereignis"
+              // Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468).
+              ohneZukunftHinweis={!berichtigen}
               style={{ width: '100%' }}
               placeholder="jetzt"
               disabled={!!berichtigen}
@@ -484,6 +487,11 @@ export default function AuftragFormular({
       serie={serie && !berichtigen}
       uebernahme={berichtigen ? undefined : UEBERNAHME}
       onPruefungGescheitert={openKlappteileWithErrors}
+      // Eine Erteilzeit in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468); beim
+      // Berichtigen steht sie gesperrt.
+      ungewoehnlich={
+        berichtigen ? undefined : { felder: { erteiltAm: ereignisZukunft }, verb: 'erteilen' }
+      }
     >
       {zitat}
       {/* Reihenfolge der FwDV 100 (LLH-1091): Einheit vor Auftrag. Der Empfänger ist das erste Feld

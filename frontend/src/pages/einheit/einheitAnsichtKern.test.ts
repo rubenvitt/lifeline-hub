@@ -51,10 +51,10 @@ describe('collectNachfahren', () => {
   });
 });
 
-/** Freigaben wie `GET …/module-access`: nur `zugriff` zählt, hier für die vier Module. */
+/** Freigaben wie `GET …/module-access`: nur `zugriff` zählt, hier für die fünf Module. */
 function freigaben(gesperrt: string[] = []): ModulFreigaben {
   return Object.fromEntries(
-    ['einheiten', 'personal', 'fahrzeuge', 'material'].map((key) => [
+    ['einheiten', 'personal', 'fahrzeuge', 'material', 'einsatzabschnitte'].map((key) => [
       key,
       { zugriff: !gesperrt.includes(key) },
     ]),
@@ -73,6 +73,7 @@ const ALLES: EinheitRechte = {
   hasFahrzeugLink: true,
   hasBesatzung: true,
   hasMaterialListe: true,
+  canAnlegenAbschnitt: true,
 };
 
 /** Die Tabelle aus design.md D6, Zeile für Zeile. */
@@ -120,6 +121,13 @@ describe('buildEinheitRechte (design.md D6)', () => {
     expect(buildEinheitRechte(true, freigaben(['material']))).toEqual({
       ...ALLES,
       hasMaterialListe: false,
+    });
+  });
+
+  it('Einsatzabschnitte gesperrt: der Abschnitt lässt sich wählen, aber nicht anlegen (LLH-2410)', () => {
+    expect(buildEinheitRechte(true, freigaben(['einsatzabschnitte']))).toEqual({
+      ...ALLES,
+      canAnlegenAbschnitt: false,
     });
   });
 

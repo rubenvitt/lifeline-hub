@@ -74,6 +74,8 @@ mod schichtplan_import;
 mod schichtplan_kopplung;
 #[path = "../schichtplan_wechsel.rs"]
 mod schichtplan_wechsel;
+#[path = "../sprechgruppe_einsatz_lokal.rs"]
+mod sprechgruppe_einsatz_lokal;
 #[path = "../sprechgruppe_einzelzuordnung.rs"]
 mod sprechgruppe_einzelzuordnung;
 #[path = "../sprechgruppe_katalog.rs"]

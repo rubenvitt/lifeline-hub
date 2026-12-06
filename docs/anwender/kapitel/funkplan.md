@@ -2,7 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/routing/useFeldmarke.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts]
 ---
 
 ## Überblick
@@ -70,7 +70,35 @@ Für Einsatzleitung und Führungspersonal:
 3. Ist die Liste eingeschränkt, steht darüber „Gefiltert“ mit der Zahl der Treffer und je Wert ein
    Knopf, etwa „Bedingung: DMO“, der genau diesen Filter entfernt; „Filter zurücksetzen“ leert die
    Filter. Filter und Sortierung stehen in der Adresse der Seite.
-4. Einen Teilnehmer wählen. Er führt zu seinem Datensatz, dort wird die Sprechgruppe zugeordnet.
+4. Einen Teilnehmer wählen. Er führt zu seinem Datensatz. Zuordnen, lösen, bearbeiten und
+   entfernen lassen sich auch gleich in dieser Liste (nächste Abläufe).
+
+### Teilnehmer in der Kanalbelegung hinzufügen und lösen
+
+Für Einsatzleitung und Führungspersonal:
+
+1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen und „Teilnehmer
+   hinzufügen …“ wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
+   zuordnen“; dort „Zuordnen“.
+2. Zum Lösen beim Teilnehmer das Menü ⋮ öffnen und „Aus DMO 505 lösen“ wählen. Die Stelle bleibt
+   mit „Gelöst“ an ihrem Platz stehen; „Rückgängig“ daneben ordnet sie wieder zu.
+
+Eine Stelle, an deren Datensatz das Schreibrecht fehlt, steht gesperrt da, der Grund steht im
+Eintrag.
+
+### Eine Sprechgruppe bearbeiten oder entfernen
+
+Für Einsatzleitung und Führungspersonal, nur bei einsatzlokalen Sprechgruppen:
+
+1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen.
+2. „Bearbeiten …“ öffnet einen Dialog mit Bezeichnung, Betriebsart, Netz, Sicherheit und Hinweis;
+   „Speichern“ übernimmt die Änderung.
+3. „Entfernen“ fragt „DMO 505 entfernen?“. Sind noch Stellen zugeordnet, nennt die Frage sie:
+   „DMO 505 ist 2 Stellen zugeordnet: … Die Zuordnungen werden gelöst.“ „Lösen und entfernen“
+   löst die Zuordnungen und entfernt die Sprechgruppe, sonst heißt der Knopf „Entfernen“.
+
+Ordnet ein anderer Arbeitsplatz währenddessen eine Stelle zu, bleibt die Rückfrage offen und zeigt
+den neuen Stand; die Sprechgruppe wird dann nicht entfernt.
 
 ### Die Fernmeldeskizze bearbeiten
 
@@ -82,7 +110,8 @@ Für Einsatzleitung und Führungspersonal:
 2. Ein Element wählen. Rechts unter „Eigenschaften“ stehen seine Angaben; über das Menü des
    Elements stehen „Verbinden mit …“, „zum Datensatz ›“, „Lösen“ und „Entfernen“ bereit.
 3. Über „Palette“ eine „Externe Stelle“, eine „Komponente“ oder einen „Bereich“ anlegen oder eine
-   Sprechgruppe auf die Fläche ziehen.
+   Sprechgruppe auf die Fläche ziehen; „Anlegen › Sprechgruppe“ legt eine neue einsatzlokale
+   Sprechgruppe mit Bezeichnung und Betriebsart an.
 4. Mit „Ebenen“ nur Sprechfunk, leitergebundene Wege, Daten oder nur Lücken zeigen; „Einpassen“
    holt die ganze Skizze ins Bild.
 5. Mit „Rückgängig“ (Strg+Z) und „Wiederholen“ (Strg+Y) Schritte zurücknehmen; „Neu anordnen“
@@ -100,10 +129,29 @@ Für Einsatzleitung und Führungspersonal:
 4. Die Sprechgruppe anklicken oder mit den Pfeiltasten wählen und Enter drücken. Der Dialog
    schließt, unter „Eigenschaften“ steht die Sprechgruppe bei „Kanäle“.
 
+Ist die Sprechgruppe noch nicht angelegt, bietet dieselbe Suche nach dem getippten Text
+„„‹Text›“ als Sprechgruppe anlegen“ an. Danach fragt ein Menü nach „TMO“ oder „DMO“; die neue
+Sprechgruppe wird angelegt und der Stelle zugeordnet. „Rückgängig“ nimmt dann nur die Zuordnung
+zurück.
+
 Mit dem Zeiger geht es auch so: die Stelle oder ihren Anschlusspunkt auf die Schiene der
 Sprechgruppe ziehen. Gelöst wird eine Zuordnung unter „Eigenschaften“ bei „Kanäle“ mit „Lösen“, im
 Menü der Linie zwischen Stelle und Schiene mit „Lösen“ (Taste Entf) oder indem man diese Linie von
 der Schiene wegzieht.
+
+### In der Skizze eine Sprechgruppe bearbeiten
+
+Für Einsatzleitung und Führungspersonal:
+
+1. In der Fernmeldeskizze die Schiene der Sprechgruppe wählen. Rechts unter „Eigenschaften“ stehen
+   „Betriebsart“, „Bezeichnung“, „Netz“, „Sicherheit“ und „Hinweis“.
+2. Bei einer einsatzlokalen Sprechgruppe lassen sich die Angaben dort ändern; „Rückgängig“
+   (Strg+Z) nimmt die Änderung zurück.
+3. „Teilnehmer hinzufügen …“ öffnet den Dialog zum Zuordnen weiterer Stellen.
+4. „Entfernen“ fragt wie im Reiter „Sprechgruppen“ zurück und löst die Zuordnungen mit.
+
+Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie lässt sich dort nicht
+ändern oder entfernen.
 
 ### Eine Stelle in den Kommunikationsplan aufnehmen
 
@@ -187,6 +235,16 @@ Einsatzleiter, etwa „Florian Kreis 10-1 · Einsatzleiter Anna Schulz“; ist k
 Kommunikationsplan nur Stellen ohne eigenen Datensatz. Jede Führungsfunktion kommt je Einsatz
 einmal vor.
 
+### Sprechgruppen ändern und entfernen
+
+Bearbeiten und Entfernen gibt es nur für einsatzlokale Sprechgruppen dieses Einsatzes; die
+Sprechgruppen des Katalogs pflegt die Administration in den Stammdaten. Wer einen Namen vergibt, den
+es im Einsatz oder im Katalog schon gibt, bekommt eine Meldung statt einer stillen
+Zusammenlegung. „Entfernen“ ist gesperrt, solange nicht alle Teilnehmer bekannt sind (etwa weil
+eine Quelle fehlt: „Teilnehmer nicht vollständig bekannt“) oder an einer zugeordneten Stelle das
+Schreibrecht fehlt. Ohne Netz sind alle diese Wege gesperrt. Ändert oder entfernt ein anderer
+Arbeitsplatz eine Sprechgruppe, ziehen Liste und Skizze nach.
+
 ### Sortieren und Filtern
 
 Nur die Liste „Sprechgruppen“ lässt sich sortieren und filtern. Der Funkplan steht in der Ordnung
@@ -242,7 +300,8 @@ Grund. Fällt die Verbindung weg, während der Dialog offen ist, bleibt er mit d
   steht nur der Rufname, Telefon und weitere Verbindungen pflegt man am Datensatz.
 - Weder Funkplan noch Skizze noch Kommunikationsplan schreiben ins Einsatztagebuch. Ausnahme:
   Ordnet die Skizze oder der Dialog „zuordnen“ einer Einheit eine Sprechgruppe zu oder löst die
-  Skizze sie, steht das im Einsatztagebuch, wie bei derselben Änderung auf der Seite der Einheit.
+  Skizze oder die Kanalbelegung sie, steht das im Einsatztagebuch, wie bei derselben Änderung auf
+  der Seite der Einheit. Das Anlegen, Ändern und Entfernen der Sprechgruppe selbst steht dort nicht.
   Der Kommunikationsplan geht nicht in den Lagebericht; er wird gedruckt.
 
 ### Skizze als Anlage

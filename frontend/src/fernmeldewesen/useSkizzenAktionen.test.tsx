@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { ApiError } from '../api/client';
+import { ApiError, apiSend } from '../api/client';
 import {
   entferneKomponente,
   entferneSkizzenLage,
@@ -53,6 +53,11 @@ vi.mock('../api/fernmeldeskizze', () => ({
   ordneSprechgruppeZu: vi.fn(),
   loeseSprechgruppe: vi.fn(),
 }));
+// Nur der Schreibweg ist gemockt: `api/sprechgruppen.ts` läuft echt, der Test sieht Pfad und Body.
+vi.mock('../api/client', async (orig) => ({
+  ...(await orig<typeof import('../api/client')>()),
+  apiSend: vi.fn(),
+}));
 vi.mock('../api/einsatzabschnitte', () => ({ patcheAbschnitt: vi.fn(), listeAbschnitte: vi.fn() }));
 vi.mock('../api/einheiten', () => ({ patcheEinheit: vi.fn(), listeEinheiten: vi.fn() }));
 vi.mock('../api/einsaetze', () => ({
@@ -65,6 +70,7 @@ vi.mock('../api/kommunikationsplan', () => ({
 }));
 
 /** Literale statt Factory (Charakterisierung, `frontend/AGENTS.md` Query-Key-Registry). */
+const SPRECHGRUPPEN_KEY = ['einsatz-sprechgruppen', 7];
 const SKIZZE_KEY = ['einsatz-fernmeldewesen', 7, 'skizze'];
 const PLAN_KEY = ['einsatz-fernmeldewesen', 7, 'kommunikationsplan'];
 const ABSCHNITTE_KEY = ['einsatz-abschnitte', 7];
@@ -174,6 +180,55 @@ describe('useSkizzenAktionen — Zuordnen und Lösen (D5)', () => {
   it('lehnt einen unbekannten Schlüssel ab, ohne zu senden', async () => {
     await expect(setup().current!.ordneZu('sg-4', 31)).rejects.toThrow();
     expect(ordneSprechgruppeZu).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSkizzenAktionen — einsatzlokale Sprechgruppe (LLH-2413)', () => {
+  const SG = { id: 3, bezeichnung: '312', betriebsart: 'DMO' };
+
+  beforeEach(() => {
+    qc.setQueryData(SPRECHGRUPPEN_KEY, []);
+  });
+
+  it('legeSprechgruppeAn invalidiert die Sprechgruppenliste', async () => {
+    vi.mocked(apiSend).mockResolvedValue(SG);
+    const sg = await setup().current!.legeSprechgruppeAn('312', 'DMO');
+    expect(apiSend).toHaveBeenCalledWith('/api/incidents/7/talk-groups', 'POST', {
+      bezeichnung: '312',
+      betriebsart: 'DMO',
+    });
+    expect(sg).toEqual(SG);
+    expect(invalidiert(SPRECHGRUPPEN_KEY)).toBe(true);
+  });
+
+  it('aendereSprechgruppe schickt nur gesendete Felder', async () => {
+    vi.mocked(apiSend).mockResolvedValue(SG);
+    await setup().current!.aendereSprechgruppe(3, { bezeichnung: '312' });
+    expect(apiSend).toHaveBeenCalledWith('/api/incidents/7/talk-groups/3', 'PATCH', {
+      bezeichnung: '312',
+    });
+    expect(vi.mocked(apiSend).mock.calls[0]![2]).toEqual({ bezeichnung: '312' });
+    expect(JSON.stringify(vi.mocked(apiSend).mock.calls[0]![2])).toBe('{"bezeichnung":"312"}');
+    expect(invalidiert(SPRECHGRUPPEN_KEY)).toBe(true);
+  });
+
+  it('entferneSprechgruppe invalidiert Liste und Skizze', async () => {
+    vi.mocked(apiSend).mockResolvedValue(undefined);
+    await setup().current!.entferneSprechgruppe(3);
+    expect(apiSend).toHaveBeenCalledWith('/api/incidents/7/talk-groups/3', 'DELETE');
+    expect(invalidiert(SPRECHGRUPPEN_KEY)).toBe(true);
+    expect(invalidiert(SKIZZE_KEY)).toBe(true);
+  });
+
+  it('entferneSprechgruppe schluckt 404', async () => {
+    vi.mocked(apiSend).mockRejectedValue(new ApiError(404, 'weg'));
+    await expect(setup().current!.entferneSprechgruppe(3)).resolves.toBeUndefined();
+    expect(invalidiert(SPRECHGRUPPEN_KEY)).toBe(true);
+  });
+
+  it('entferneSprechgruppe wirft 409 weiter', async () => {
+    vi.mocked(apiSend).mockRejectedValue(new ApiError(409, 'noch zugeordnet'));
+    await expect(setup().current!.entferneSprechgruppe(3)).rejects.toMatchObject({ status: 409 });
   });
 });
 

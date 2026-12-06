@@ -7,9 +7,10 @@
  */
 import { Button, Form, Input, Modal, Typography } from 'antd';
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Betriebsart } from '../../api/types';
 import type { Komponentenart, Verbindungsart } from '../../api/fernmeldeskizzeVertrag';
 import { ErfassungsModal } from '../../components/Erfassung';
-import { Feld, Stapel, Textstufe, useRollen } from '../../components/instrument/index';
+import { Feld, SegmentFeld, Stapel, Textstufe, useRollen } from '../../components/instrument/index';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import type { Fernmeldenetz } from '../fernmeldeskizze';
@@ -26,7 +27,7 @@ import { pflicht } from '../../components/pflichtRegel';
 
 // ── Anlegen ──────────────────────────────────────────────────────────────────────────────────
 
-export type AnlegenArt = 'extern' | 'komponente' | 'bereich';
+export type AnlegenArt = 'extern' | 'komponente' | 'bereich' | 'sprechgruppe';
 
 /** Vorgabe der Bezeichnung eines neuen Bereichs (Spec „Bereich anlegen“). */
 export const BEREICH_VORGABE = 'Rückwärtiger Bereich';
@@ -35,25 +36,34 @@ interface AnlegenWerte {
   stellenart?: ExterneStellenart;
   komponentenart?: Komponentenart;
   bezeichnung?: string;
+  betriebsart?: Betriebsart;
 }
 
 const TITEL: Record<AnlegenArt, string> = {
   extern: 'Externe Stelle anlegen',
   komponente: 'Komponente anlegen',
   bereich: 'Bereich anlegen',
+  sprechgruppe: 'Sprechgruppe anlegen',
 };
+
+const BETRIEBSART_OPTIONEN = [
+  { wert: 'TMO', label: 'TMO' },
+  { wert: 'DMO', label: 'DMO' },
+] as const satisfies readonly { wert: Betriebsart; label: string }[];
 
 export function AnlegenDialog({
   art,
   onExtern,
   onKomponente,
   onBereich,
+  onSprechgruppe,
   onSchliessen,
 }: {
   art: AnlegenArt;
   onExtern: (stellenart: ExterneStellenart, bezeichnung: string) => Promise<unknown>;
   onKomponente: (art: Komponentenart, bezeichnung: string | null) => Promise<unknown>;
   onBereich: (bezeichnung: string) => Promise<unknown>;
+  onSprechgruppe: (bezeichnung: string, betriebsart: Betriebsart) => Promise<unknown>;
   onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<AnlegenWerte>();
@@ -64,7 +74,9 @@ export function AnlegenDialog({
       ? { stellenart: 'leitstelle' }
       : art === 'komponente'
         ? { komponentenart: 'repeater' }
-        : { bezeichnung: BEREICH_VORGABE };
+        : art === 'sprechgruppe'
+          ? {}
+          : { bezeichnung: BEREICH_VORGABE };
   return (
     <ErfassungsModal<AnlegenWerte>
       offen
@@ -80,6 +92,7 @@ export function AnlegenDialog({
           const bezeichnung = w.bezeichnung?.trim() ?? '';
           if (art === 'extern') await onExtern(w.stellenart!, bezeichnung);
           else if (art === 'komponente') await onKomponente(w.komponentenart!, bezeichnung || null);
+          else if (art === 'sprechgruppe') await onSprechgruppe(bezeichnung, w.betriebsart!);
           else await onBereich(bezeichnung || BEREICH_VORGABE);
         } catch (e) {
           setFehler(e);
@@ -109,12 +122,19 @@ export function AnlegenDialog({
         label="Bezeichnung"
         name="bezeichnung"
         rules={[
-          ...(art === 'extern' ? [pflicht('Bezeichnung', { whitespace: true })] : []),
+          ...(art === 'extern' || art === 'sprechgruppe'
+            ? [pflicht('Bezeichnung', { whitespace: true })]
+            : []),
           { max: 100, message: 'Höchstens 100 Zeichen' },
         ]}
       >
         <Input />
       </Feld>
+      {art === 'sprechgruppe' ? (
+        <Feld label="Betriebsart" name="betriebsart" rules={[pflicht('Betriebsart')]}>
+          <SegmentFeld<Betriebsart> beschriftung="Betriebsart" optionen={BETRIEBSART_OPTIONEN} />
+        </Feld>
+      ) : null}
       <SpeicherFehler fehler={fehler} />
     </ErfassungsModal>
   );
@@ -140,6 +160,48 @@ export function radialPlatz(i: number, n: number, halbmesser: number): { x: numb
     x: Math.round(halbmesser * Math.cos(winkel)),
     y: Math.round(halbmesser * Math.sin(winkel)),
   };
+}
+
+/**
+ * Der zweite Schritt von „‹Name› als Sprechgruppe anlegen“: die Betriebsart als Menü nach dem
+ * Muster von {@link ArtAuswahl}. Pfeile bewegen den Fokus, Enter wählt, Escape geht zurück.
+ */
+export function BetriebsartAuswahl({
+  onWahl,
+  onAbbrechen,
+}: {
+  onWahl: (betriebsart: Betriebsart) => void;
+  onAbbrechen: () => void;
+}) {
+  const taste = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onAbbrechen();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const knoepfe = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const i = knoepfe.findIndex((k) => k === document.activeElement);
+      const n = knoepfe.length;
+      knoepfe[(i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n]?.focus();
+    }
+  };
+  return (
+    <div role="menu" aria-label="Betriebsart" data-lfh="skizze-betriebsartwahl" onKeyDown={taste}>
+      <Stapel abstand="xxs">
+        {BETRIEBSART_OPTIONEN.map((o, i) => (
+          <Button
+            key={o.wert}
+            role="menuitem"
+            autoFocus={i === 0}
+            style={{ justifyContent: 'flex-start' }}
+            onClick={() => onWahl(o.wert)}
+          >
+            {o.label}
+          </Button>
+        ))}
+      </Stapel>
+    </div>
+  );
 }
 
 /**
@@ -276,6 +338,7 @@ export function VerbindenDialog({
   quelle,
   radial,
   onZuordnen,
+  onAnlegenUndZuordnen,
   onVerbinden,
   onSchliessen,
 }: {
@@ -283,6 +346,8 @@ export function VerbindenDialog({
   quelle: string;
   radial: boolean;
   onZuordnen: (sprechgruppeId: number) => Promise<unknown>;
+  /** Legt die einsatzlokale Sprechgruppe an und ordnet sie der Stelle zu. */
+  onAnlegenUndZuordnen: (bezeichnung: string, betriebsart: Betriebsart) => Promise<unknown>;
   onVerbinden: (nach: string, art: Verbindungsart) => Promise<unknown>;
   onSchliessen: () => void;
 }) {
@@ -322,18 +387,29 @@ export function VerbindenDialog({
     }
   };
   const optionId = (i: number) => `${listeId}-${i}`;
+  const verbindenTitel =
+    ziel?.art === 'anlegen'
+      ? `Betriebsart der neuen Sprechgruppe „${ziel.name}“`
+      : ziel
+        ? `Verbindung ${name} – ${ziel.label}`
+        : `Verbinden mit … (${name})`;
 
   return (
     <Modal
       open
-      title={ziel ? `Verbindung ${name} – ${ziel.label}` : `Verbinden mit … (${name})`}
+      title={verbindenTitel}
       footer={null}
       onCancel={onSchliessen}
       destroyOnHidden
-      width={ziel && radial ? 'auto' : undefined}
+      width={ziel && ziel.art !== 'anlegen' && radial ? 'auto' : undefined}
     >
       <div data-lfh="skizze-verbinden-dialog">
-        {ziel ? (
+        {ziel?.art === 'anlegen' ? (
+          <BetriebsartAuswahl
+            onAbbrechen={() => setZiel(null)}
+            onWahl={(betriebsart) => ausfuehren(onAnlegenUndZuordnen(ziel.name ?? '', betriebsart))}
+          />
+        ) : ziel ? (
           <ArtAuswahl
             radial={radial}
             onAbbrechen={() => setZiel(null)}
@@ -392,7 +468,11 @@ export function VerbindenDialog({
                   }}
                 >
                   <span style={{ color: rollen.gedaempft, minWidth: '5em' }}>
-                    {z.art === 'schiene' ? 'Zuordnen' : 'Verbindung'}
+                    {z.art === 'schiene'
+                      ? 'Zuordnen'
+                      : z.art === 'anlegen'
+                        ? 'Anlegen'
+                        : 'Verbindung'}
                   </span>
                   <span
                     style={z.art === 'schiene' ? { fontFamily: token.fontFamilyCode } : undefined}

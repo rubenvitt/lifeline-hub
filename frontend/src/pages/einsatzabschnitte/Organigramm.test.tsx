@@ -5,7 +5,7 @@ import { renderMitProviders } from '../../test/utils';
 import { ladeFuehrungsstelle, ladeMitglieder, ladeModulFreigaben } from '../../api/einsaetze';
 import { freigabenFixture } from '../../test/fixtures';
 import { waehleMenueEintrag } from '../../test/menue';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
+import { MODUL_EINHEITEN_GESPERRT, NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { legeLageberichtAn } from '../../api/lageberichte';
 import { ApiError } from '../../api/client';
 import type {
@@ -791,6 +791,108 @@ describe('Organigramm — Ausweg der fehlenden Leitung (LLH-2431, „Ein Hinweis
       <Organigramm einsatz={EINSATZ} abschnitte={ABSCHNITTE} einheiten={daten(EINHEITEN)} />,
     );
     const sprung = screen.getByRole('link', { name: /Abschnittsleiter eintragen/ });
+    expect(sprung.closest('.organigramm-no-print')).not.toBeNull();
+    expect(container.querySelector('[data-lfh="org-ohne-leitung"]')!.contains(sprung)).toBe(false);
+  });
+});
+
+describe('Organigramm — Ausweg „Einheiten ohne Führer“ (LLH-2467)', () => {
+  beforeEach(() => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ stab: { sichtbar: false } }),
+    );
+    vi.mocked(ladeMitglieder).mockReset().mockResolvedValue([]);
+    navigiere.mockReset();
+  });
+
+  const werkzeuge = (c: HTMLElement) =>
+    within(c.querySelector('[data-lfh="org-werkzeuge"]') as HTMLElement);
+  const OHNE_FUEHRER = einheit(11, { name: 'Trupp West', abschnitt_id: 1 });
+
+  it('eine Einheit ohne Führer: ein Sprung auf ihr Feld „Einheitsführer“ (Feldmarke)', () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten([...EINHEITEN, OHNE_FUEHRER])}
+      />,
+    );
+    expect(
+      werkzeuge(container).getByRole('link', {
+        name: 'Einheitsführer eintragen für Einheit Trupp West',
+      }),
+    ).toHaveAttribute('href', '/einsaetze/1/einheiten/11?feld=fuehrer');
+  });
+
+  it('mehrere: ein Menü mit den Namen der Einheiten, jede führt auf ihr Feld', async () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten([...EINHEITEN, OHNE_FUEHRER, einheit(12, { name: 'Lose' })])}
+      />,
+    );
+    expect(werkzeuge(container).queryByRole('link', { name: /Einheitsführer/ })).toBeNull();
+    await waehleMenueEintrag(
+      werkzeuge(container).getByRole('button', {
+        name: 'Einheitsführer eintragen: 2 Einheiten ohne Führer',
+      }),
+      'Lose',
+    );
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten/12?feld=fuehrer');
+  });
+
+  it('alle Einheiten geführt: kein Ausweg', () => {
+    const { container } = renderMitProviders(
+      <Organigramm einsatz={EINSATZ} abschnitte={ABSCHNITTE} einheiten={daten(EINHEITEN)} />,
+    );
+    expect(werkzeuge(container).queryByText(/Einheitsführer eintragen/)).toBeNull();
+  });
+
+  it('ohne Schreibrecht gesperrt, der Kurzgrund steht daneben (M16)', () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={{ ...EINSATZ, meine_rolle: 'beobachter' } as EinsatzAnzeige}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten([...EINHEITEN, OHNE_FUEHRER])}
+      />,
+    );
+    const knopf = werkzeuge(container).getByRole('button', { name: /Einheitsführer eintragen/ });
+    expect(knopf).toBeDisabled();
+    expect(knopf).toHaveAccessibleDescription(NUR_LEITUNG_FUEHRUNG);
+    expect(werkzeuge(container).queryByRole('link', { name: /Einheitsführer/ })).toBeNull();
+  });
+
+  it('ohne Freigabe des Moduls Einheiten gesperrt: „Modul Einheiten gesperrt“', async () => {
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ stab: { sichtbar: false }, einheiten: { zugriff: false } }),
+    );
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten([...EINHEITEN, OHNE_FUEHRER])}
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        werkzeuge(container).getByRole('button', { name: /Einheitsführer eintragen/ }),
+      ).toBeDisabled(),
+    );
+    expect(
+      werkzeuge(container).getByRole('button', { name: /Einheitsführer eintragen/ }),
+    ).toHaveAccessibleDescription(MODUL_EINHEITEN_GESPERRT);
+  });
+
+  it('steht in der Werkzeugzeile und wird nicht gedruckt', () => {
+    const { container } = renderMitProviders(
+      <Organigramm
+        einsatz={EINSATZ}
+        abschnitte={ABSCHNITTE}
+        einheiten={daten([...EINHEITEN, OHNE_FUEHRER])}
+      />,
+    );
+    const sprung = screen.getByRole('link', { name: /Einheitsführer eintragen/ });
     expect(sprung.closest('.organigramm-no-print')).not.toBeNull();
     expect(container.querySelector('[data-lfh="org-ohne-leitung"]')!.contains(sprung)).toBe(false);
   });

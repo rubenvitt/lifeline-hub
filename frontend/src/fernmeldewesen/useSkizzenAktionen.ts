@@ -26,6 +26,11 @@ import {
   entferneKommunikationsStelle,
   legeKommunikationsStelleEinzelnAn,
 } from '../api/kommunikationsplan';
+import {
+  aendereEinsatzSprechgruppe,
+  entferneEinsatzSprechgruppe,
+  legeEinsatzSprechgruppeAn,
+} from '../api/sprechgruppen';
 import { einsatzKeys } from '../api/queryKeys';
 import type {
   Einsatzabschnitt,
@@ -136,6 +141,8 @@ export function useSkizzenAktionen(
         throw e;
       }
     };
+    const holeSprechgruppen = () =>
+      qc.invalidateQueries({ queryKey: einsatzKeys.sprechgruppen(einsatzId) });
     /** Die Liste, in der die Zuordnung eines Datensatzes steht. */
     const holeDatensatz = (ziel: ZuordnungsZiel) => {
       switch (ziel.art) {
@@ -288,6 +295,26 @@ export function useSkizzenAktionen(
         const ziel = zielAus(stelle);
         await loeseSprechgruppe(einsatzId, ziel, sprechgruppeId);
         await holeDatensatz(ziel);
+      },
+
+      async legeSprechgruppeAn(bezeichnung, betriebsart) {
+        const sg = await legeEinsatzSprechgruppeAn(einsatzId, { bezeichnung, betriebsart });
+        await holeSprechgruppen();
+        return sg;
+      },
+      async aendereSprechgruppe(id, felder) {
+        const sg = await aendereEinsatzSprechgruppe(einsatzId, id, felder);
+        await holeSprechgruppen();
+        return sg;
+      },
+      async entferneSprechgruppe(id) {
+        try {
+          await entferneEinsatzSprechgruppe(einsatzId, id);
+        } catch (e) {
+          // Schon weg: das Ziel ist erreicht.
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+        }
+        await Promise.all([holeSprechgruppen(), holeSkizze()]);
       },
 
       async legeVerbindungAn(von, nach, felder) {

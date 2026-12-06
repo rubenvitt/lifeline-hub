@@ -667,6 +667,35 @@ async fn load_ausgeblendete_module(
     Ok(Some(ausgeblendet))
 }
 
+/// Was die Stufe 0 der Sprünge zur Einheit liest (LLH-2482): ob die Einheit aufgelöst ist. Kein
+/// Scrub-Wert. Guard `sprung_zur_aufgeloesten_einheit_liest_nur_retain_spalten`.
+pub const EINHEIT_AUFGELOEST_SPALTEN: &[(&str, &str)] = &[
+    ("einsatz_einheit", "id"),
+    ("einsatz_einheit", "einsatz_id"),
+    ("einsatz_einheit", "aufgeloest_at"),
+];
+
+/// Die Abfrage der Stufe 0; liest nur [`EINHEIT_AUFGELOEST_SPALTEN`]. Ohne Zeile `None`.
+pub const EINHEIT_AUFGELOEST_SQL: &str =
+    "SELECT aufgeloest_at IS NOT NULL FROM einsatz_einheit WHERE id = ? AND einsatz_id = ?";
+
+/// Stufe 0 der Sprünge, die das Modul einer Einheit verlassen (LLH-2482): eine aufgelöste Einheit
+/// führen weder die Kräfteübersicht noch die Karte ihres Verbands, ihr eigenes Modul zeigt sie mit
+/// Verlauf. Gemeldet wird nur an nicht aufgelösten Einheiten; die Stufe trifft Eingänge, deren
+/// Einheit danach aufgelöst wurde.
+async fn is_einheit_aufgeloest(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    bezug: Bezug,
+) -> Result<bool, AppError> {
+    let aufgeloest: Option<bool> = sqlx::query_scalar(EINHEIT_AUFGELOEST_SQL)
+        .bind(bezug.id)
+        .bind(einsatz_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(aufgeloest.unwrap_or(false))
+}
+
 /// Der Seitenblick der Einheit in der Kräfteübersicht (`kraefteuebersichtPfad`); ist die
 /// Kräfteübersicht ausgeblendet, als letzte Stufe die Einheit selbst.
 fn seitenblick_pfad(ausgeblendet: &HashSet<&'static str>, einsatz_id: i64, bezug: Bezug) -> String {
@@ -681,12 +710,16 @@ fn seitenblick_pfad(ausgeblendet: &HashSet<&'static str>, einsatz_id: i64, bezug
 
 /// Ein Hinweis trägt seinen Ausweg (LLH-2274): „Rückmeldung überfällig“ öffnet den Seitenblick
 /// der Einheit in der Kräfteübersicht, wo „Rückmeldung erfassen“ bereitsteht. Ist die
-/// Kräfteübersicht im Einsatz ausgeblendet, bleibt der Sprung zur Einheit.
+/// Kräfteübersicht im Einsatz ausgeblendet oder die Einheit aufgelöst, bleibt der Sprung zur
+/// Einheit.
 async fn rueckmeldung_pfad(
     pool: &SqlitePool,
     einsatz_id: i64,
     bezug: Bezug,
 ) -> Result<String, AppError> {
+    if is_einheit_aufgeloest(pool, einsatz_id, bezug).await? {
+        return Ok(pfad(einsatz_id, bezug));
+    }
     let Some(ausgeblendet) = load_ausgeblendete_module(pool, einsatz_id).await? else {
         return Ok(pfad(einsatz_id, bezug));
     };
@@ -713,12 +746,16 @@ pub const LAUFENDE_SCHICHT_SQL: &str =
 /// Ein Hinweis trägt seinen Ausweg (LLH-2274, LLH-2429, ADR-0157): „Dienst zu lang“ springt zur
 /// laufenden Schicht der Einheit oder des Verbands, der sie trägt (`abloesungPfad`); dort stehen
 /// „Ablösung planen“ und „Schicht ändern“. Ohne Schicht oder bei ausgeblendeter Ablösung öffnet
-/// der Sprung den Seitenblick der Einheit, als letzte Stufe die Einheit selbst.
+/// der Sprung den Seitenblick der Einheit, als letzte Stufe die Einheit selbst. Eine aufgelöste
+/// Einheit springt vor allen Stufen zu sich selbst (Stufe 0, LLH-2482).
 async fn dienst_zu_lang_pfad(
     pool: &SqlitePool,
     einsatz_id: i64,
     bezug: Bezug,
 ) -> Result<String, AppError> {
+    if is_einheit_aufgeloest(pool, einsatz_id, bezug).await? {
+        return Ok(pfad(einsatz_id, bezug));
+    }
     let Some(ausgeblendet) = load_ausgeblendete_module(pool, einsatz_id).await? else {
         return Ok(pfad(einsatz_id, bezug));
     };

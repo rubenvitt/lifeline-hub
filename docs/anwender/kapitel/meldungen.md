@@ -26,7 +26,9 @@ Lagemeldung, und korrigiert eigene; alles andere an der Meldung bleibt ihr versc
 ### Meldungen sichten und abarbeiten
 
 1. Im Einsatz das Modul „Meldungen“ öffnen. Oben stehen die Kennzahlen
-   „Unbearbeitet“, „In Arbeit“, „Bestätigung überfällig“ und „Erledigt“.
+   „Unbearbeitet“, „In Arbeit“, „Bestätigung überfällig“ und „Erledigt“. Zählen „Unbearbeitet“
+   oder „Bestätigung überfällig“ etwas, öffnet ein Klick darauf die Liste mit genau diesen
+   Meldungen (siehe unten, „Gefiltert“); bei 0 sind sie nur eine Zahl.
 
    ![Meldungen mit Kennzahlen, den Ansichten „Offen“ und „Abgeschlossen“ und offenen Meldungskarten mit „Sichten“ und „Bearbeiter zuweisen“](../bilder/meldungen/meldungen-liste.png)
 
@@ -271,9 +273,10 @@ der Bestätigung schließt die Erinnerung
 (Kapitel [Erinnerungen](erinnerungen.md)).
 
 Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Was brennt“
-öffnen die Meldungen auf die Betroffenen eingegrenzt. Über der Liste steht „Gefiltert“ mit
-„Sofortmeldungen“, „Bestätigung überfällig“ oder „dringend“; eine einzige Meldung ist
-hervorgehoben. Unter „Bestätigung überfällig“ stehen auch erledigte Meldungen, deren
+öffnen die Meldungen auf die Betroffenen eingegrenzt, ebenso die Kennzahlen „Unbearbeitet“ und
+„Bestätigung überfällig“ über der Liste; ist dort eine Richtung gewählt, bleibt sie stehen. Über
+der Liste steht „Gefiltert“ mit „Sofortmeldungen“, „Bestätigung überfällig“, „dringend“ oder
+„unbearbeitet“; eine einzige Meldung ist hervorgehoben. Unter „Bestätigung überfällig“ stehen auch erledigte Meldungen, deren
 Bestätigung noch fehlt, in der Gruppe „Erledigt, Bestätigung überfällig“. „Filter zurücksetzen“
 und der Wechsel auf „Abgeschlossen“ zeigen wieder alle.
 

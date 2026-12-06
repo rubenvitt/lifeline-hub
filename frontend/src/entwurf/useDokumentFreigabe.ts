@@ -118,6 +118,8 @@ export function useDokumentFreigabe<W extends object>({
     /** Lauf der Freigabe selbst, für `loading` am Knopf „Freigeben“. */
     isFreigabePending: freigebenMutation.isPending,
     /** Props für den `FreigabeDialog`, ohne `titel` und `warnung`. */
+    /** Die validierten Werte des Freigabe-Versuchs, solange der Dialog offen ist. */
+    werte: freigabeWerte,
     dialog: {
       offen: freigabeWerte !== null,
       speicherFehler: schutz.speicherFehler,

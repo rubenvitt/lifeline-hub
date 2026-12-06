@@ -2,7 +2,7 @@
 titel: Einsatzabschnitte und Führungsorganisation
 gruppen: [fuehrung]
 reihenfolge: 130
-quellen: [frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/pages/einsatzabschnitte/nurKritische.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx]
+quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsatzabschnitte/abschnittStaerke.ts, frontend/src/pages/einsatzabschnitte/AbschnittDetail.tsx, frontend/src/pages/einsatzabschnitte/AbschnittEinheiten.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/einsatzabschnitte/AbschnittAnlegenModal.tsx, frontend/src/pages/einsatzabschnitte/GliederungDrag.tsx, frontend/src/pages/einsatzabschnitte/VerschiebenDialog.tsx, frontend/src/pages/einsatzabschnitte/useNewGesture.ts, frontend/src/pages/einsatzabschnitte/gliederungDragKern.ts, frontend/src/pages/einsatzabschnitte/nurKritische.ts, frontend/src/components/organigramm/useGehaltenerBaum.ts, src/routes/einsatz_einheit.rs, frontend/src/pages/einsatzabschnitte/Organigramm.tsx, frontend/src/pages/einsatzabschnitte/fuehrungsorganisation.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/fuehrung/, src/routes/einsatzabschnitt.rs, src/einsatzabschnitt/mod.rs, src/fuehrung/, frontend/src/einsatz/einsatzleiter.ts, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx]
 ---
 
 ## Überblick
@@ -29,8 +29,7 @@ Führungspersonal.
 
    ![Gliederung mit dem gewählten Abschnitt Sanitätsdienst, seinen Angaben und der Stufenleiste des Lagezustands](../bilder/einsatzabschnitte/gliederung.png)
 
-3. „Zu den Einheiten ›“ führt zur Seite der Einheiten.
-4. „Auf Karte zeigen ›“ oben rechts bei den Angaben öffnet die [Lagekarte](lagekarte.md) mit dem
+3. „Auf Karte zeigen ›“ oben rechts bei den Angaben öffnet die [Lagekarte](lagekarte.md) mit dem
    Fokus auf diesen Abschnitt: Kräfte anderer Abschnitte erscheinen dort blass.
 
 ### Einen Abschnitt anlegen
@@ -119,17 +118,35 @@ Für Einsatzleitung und Führungspersonal, ohne Ziehen, etwa per Tastatur oder m
 
    ![Dialog „„Sanitätsdienst“ verschieben unter …“ mit den Zielen Oberste Ebene, Betreuung und Logistik](../bilder/einsatzabschnitte/verschieben-unter.png)
 
-### Eine Einheit einem anderen Abschnitt zuordnen
+### Einheiten im Abschnitt hinzufügen und lösen
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Den Abschnitt wählen, unter dem die Einheit steht.
-2. Unter „Zugeordnete Einheiten“ die Einheit am Griff vor ihrem Namen fassen und auf einen
-   anderen Abschnitt der Gliederung ziehen.
-3. Der Hinweis „„…“ zu „…“ zugeordnet“ bietet einige Sekunden lang „Rückgängig“ an.
+1. In der Gliederung den Abschnitt wählen.
+2. Unter „Zugeordnete Einheiten“ in „Einheit hinzufügen …“ eine Einheit wählen. Einheiten ohne
+   Abschnitt stehen zuerst unter „Ohne Abschnitt“, danach die anderer Abschnitte unter deren
+   Namen; eine von dort gewählte wechselt den Abschnitt. Der Hinweis „„…“ zu „…“ zugeordnet“
+   bietet einige Sekunden lang „Rückgängig“ an.
 
-Ohne Ziehen ordnet das Feld „Abschnitt“ an der Einheit selbst zu („Zu den Einheiten ›“); dort
-lässt sich die Zuordnung auch aufheben.
+   ![„Zugeordnete Einheiten“ des Abschnitts mit geöffneter Auswahl „Einheit hinzufügen …“, darin die Gruppen „Ohne Abschnitt“ und die anderer Abschnitte](../bilder/einsatzabschnitte/einheit-hinzufuegen.png)
+
+3. Gibt es die Einheit noch nicht, ihren Namen tippen und „„…“ als Einheit anlegen“ wählen. Sie
+   entsteht gleich in diesem Abschnitt; Typ, Stärke und Besatzung kommen auf ihrer Seite dazu.
+4. Zum Lösen im Menü „⋮“ der Einheit „Aus Abschnitt lösen“ wählen. Die Zeile bleibt stehen und
+   zeigt „Gelöst“; „Rückgängig“ auf der Zeile ordnet die Einheit wieder zu. Danach steht sie
+   „nicht zugeordnet“.
+
+Das Menü „⋮“ trägt nur eine Einheit mit eigenem Abschnitt. Eine Einheit mit „über …“ erbt den
+Abschnitt ihrer Über-Einheit und geht mit ihr.
+
+Für Einsatzleitung und Führungspersonal, mit der Maus:
+
+1. Unter „Zugeordnete Einheiten“ die Einheit am Griff vor ihrem Namen fassen und auf einen
+   anderen Abschnitt der Gliederung ziehen.
+2. Der Hinweis „„…“ zu „…“ zugeordnet“ bietet einige Sekunden lang „Rückgängig“ an.
+
+Hinzufügen, Lösen und Ziehen verlangen zusätzlich die Freigabe des Moduls Einheiten; ohne sie
+fehlen Auswahl und Menü.
 
 ### Einen Abschnitt auflösen
 
@@ -247,8 +264,12 @@ Abschnitt der Abschnittsleiter oder einer Einheit der Führer, steht am Knoten l
 besetzt“. Gezählt stehen die Lücken einmal über dem Organigramm, etwa „2 Abschnitte ohne Leitung“
 und „7 Einheiten ohne Führer“; sind alle besetzt, steht dort leise „Leitung überall besetzt“
 (fehlen die Einheiten, „Alle Abschnitte mit Leitung“). Solange einem Abschnitt die Leitung fehlt,
-steht bei den Knöpfen über dem Organigramm „Abschnittsleiter eintragen“; im Ausdruck fehlt der
-Knopf. Die Zahl folgt jeder Änderung sofort, auch
+steht bei den Knöpfen über dem Organigramm „Abschnittsleiter eintragen“, solange einer Einheit der
+Führer fehlt, „Einheitsführer eintragen“. Dieser führt zur Einheit: Ihr Feld „Einheitsführer“
+steht im Bild und ist hervorgehoben, ein Klick darauf trägt die Person ein (siehe
+[Einheiten](einheiten.md)). Fehlt mehreren Einheiten der Führer, öffnet der Knopf ein Menü mit
+ihren Namen. Ohne Recht ist er gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“ oder
+„Modul Einheiten gesperrt“. Im Ausdruck fehlen beide Knöpfe. Die Zahl folgt jeder Änderung sofort, auch
 während das Organigramm neue Knoten hinter einem Hinweis wie „1 neu“ zurückhält, bis „anzeigen“
 gewählt wird. Der Ausdruck trägt Lagezustand und Sammelzeile wie der Bildschirm; „In Lagebericht
 übernehmen“ schreibt den Lagezustand und, wenn eine Leitung fehlt, die Sammelzeile.

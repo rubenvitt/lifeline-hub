@@ -4,7 +4,7 @@ import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import type { RefSelectProps } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { InfotelefonAnliegen } from '../api/types';
 import type { AnrufEingabe } from '../api/infotelefon';
 import { Feld, Schnellerfassungszeile, useRollen } from '../components/instrument';
@@ -16,6 +16,12 @@ import { useViewport } from '../components/useViewport';
 import { alsBackendZeit } from '../anzeige/zeitEingabe';
 import { ANLIEGEN_LABEL, ANLIEGEN_REIHENFOLGE } from './labels';
 import { pflicht } from '../components/pflichtRegel';
+import {
+  UngewoehnlichZeile,
+  ereignisZukunft,
+  trotzdemText,
+  useUngewoehnlich,
+} from '../components/ungewoehnlich';
 
 /**
  * Schnellerfassung des Informationstelefons (LFH-554, Spec `stab-infotelefon`): am Fuß der Seite,
@@ -35,6 +41,10 @@ import { pflicht } from '../components/pflichtRegel';
  *   Formular und ohne Fehler stehen nur Anliegen und „Erfassen“ da — dasselbe Muster wie die
  *   ETB-Leiste (`etb/AGENTS.md`, Erfassung), sonst verdeckte die Leiste beim Öffnen alle Anrufe.
  *   Eingeklappt wird nur ein leeres Formular, also geht nichts verloren.
+ * - Uhrzeit in der Zukunft (LLH-2468, `frontend/AGENTS.md`, „Knapp voraus bleibt heute“): der erste
+ *   Druck sendet nicht, klappt „Anrufer und Uhrzeit“ auf, legt den Fokus in die Uhrzeit und nennt
+ *   den Grund; der Knopf heißt dann „Trotzdem erfassen“. Von Hand gebaut, denn die Leiste ist ein
+ *   eigenes `Form` ohne `ErfassungsFormular`. Eine gehaltene Enter-Taste bestätigt nicht.
  * - `focusRequest` (LLH-1127): jeder neue Wert legt den Fokus ins Anliegen — die Seite zählt ihn
  *   hoch, wenn die Schnellaktion „Anruf erfassen“ (`?neu=1`) ankommt. Der Wert beim Einhängen
  *   zählt nicht: ein Neu-Einhängen (Freigabe kurz entzogen) holt den Fokus nicht ungefragt.
@@ -61,6 +71,12 @@ export function formularLeer(w: Werte | undefined): boolean {
   );
 }
 
+/** Zwei Zeitpunkte gleich? Für die Bestätigung genau eines Werts (`useUngewoehnlich`). */
+function gleicherZeitpunkt(a: Dayjs | null | undefined, b: Dayjs | null | undefined): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  return a.valueOf() === b.valueOf();
+}
+
 export default function AnrufErfassung({
   onErfassen,
   laeuft,
@@ -85,6 +101,15 @@ export default function AnrufErfassung({
   const rueckrufNoetig = Form.useWatch('rueckruf_noetig', form) === true;
   const leer = Form.useWatch(formularLeer, form) !== false;
   const eingeklappt = einklappbar && leer && fehler == null;
+  const eingang = Form.useWatch('eingang', form);
+  const ungew = useUngewoehnlich<Dayjs | null | undefined>(
+    eingang,
+    ereignisZukunft,
+    gleicherZeitpunkt,
+  );
+  const hinweisId = useId();
+  const [weitereOffen, setWeitereOffen] = useState(false);
+  const [rueckfrageTick, setRueckfrageTick] = useState(0);
 
   /**
    * Nach dem Speichern steht der Fokus wieder im Anliegen. Als Effekt auf den Zähler, nicht per
@@ -96,6 +121,11 @@ export default function AnrufErfassung({
   useEffect(() => {
     if (gespeichert > 0) anliegenRef.current?.focus();
   }, [gespeichert]);
+  // Die Rückfrage legt den Fokus erst NACH dem Commit in die Uhrzeit: der Klappteil, den sie im
+  // selben Zug öffnet, steht erst dann im Fluss (wie `Erfassung.tsx`, LLH-1759).
+  useEffect(() => {
+    if (rueckfrageTick > 0) form.scrollToField('eingang', { block: 'center', focus: true });
+  }, [rueckfrageTick, form]);
   const handledFocusRequest = useRef(focusRequest);
   useEffect(() => {
     if (focusRequest === handledFocusRequest.current) return;
@@ -105,6 +135,11 @@ export default function AnrufErfassung({
 
   const absenden = async (w: Werte) => {
     if (sendetRef.current || !w.anliegen) return;
+    if (!ungew.vorAbsenden(w.eingang)) {
+      setWeitereOffen(true);
+      setRueckfrageTick((n) => n + 1);
+      return;
+    }
     sendetRef.current = true;
     try {
       await onErfassen({
@@ -116,6 +151,7 @@ export default function AnrufErfassung({
         ...(w.eingang ? { eingang_at: alsBackendZeit(w.eingang) } : {}),
       });
       form.resetFields();
+      ungew.zuruecksetzen();
       setGespeichert((n) => n + 1);
     } catch {
       // Der Grund steht als `fehler` über der Zeile; die Felder bleiben stehen.
@@ -139,7 +175,15 @@ export default function AnrufErfassung({
   );
 
   return (
-    <Form<Werte> form={form} layout="vertical" onFinish={(w) => void absenden(w)}>
+    <Form<Werte>
+      form={form}
+      layout="vertical"
+      onFinish={(w) => void absenden(w)}
+      onKeyDown={(e) => {
+        // Eine gehaltene Enter-Taste bestätigt die Rückfrage nicht (LLH-2423).
+        if (ungew.grund !== null && e.key === 'Enter' && e.repeat) e.preventDefault();
+      }}
+    >
       <Flex vertical gap={token.marginXS}>
         {fehler != null && <SpeicherFehler fehler={fehler} titel="Anruf nicht erfasst" />}
         <Schnellerfassungszeile
@@ -185,8 +229,14 @@ export default function AnrufErfassung({
                 </Feld>
               </>
             )}
-            <Button type="primary" htmlType="submit" loading={laeuft} aria-keyshortcuts="Enter">
-              Erfassen
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={laeuft}
+              aria-keyshortcuts="Enter"
+              aria-describedby={ungew.grund !== null && !eingeklappt ? hinweisId : undefined}
+            >
+              {trotzdemText(ungew, 'Erfassen', 'erfassen')}
               {!istBeruehrung && abBreite('lg') && (
                 <Tastenkuerzel aria-hidden style={{ marginInlineStart: token.marginXS }}>
                   ↵
@@ -199,6 +249,8 @@ export default function AnrufErfassung({
         {!eingeklappt && (
           <Collapse
             ghost
+            activeKey={weitereOffen ? ['weitere'] : []}
+            onChange={(keys) => setWeitereOffen(keys.includes('weitere'))}
             items={[
               {
                 key: 'weitere',
@@ -210,9 +262,16 @@ export default function AnrufErfassung({
                       <Input maxLength={INFOTELEFON_KURZ_MAX} />
                     </Feld>
                     {!rueckrufNoetig && rueckrufFeld('schmal')}
-                    <Feld label="Uhrzeit" name="eingang" abstand="ohne" zeile="schmal">
+                    <Feld
+                      label="Uhrzeit"
+                      name="eingang"
+                      abstand="ohne"
+                      zeile="schmal"
+                      extra={<UngewoehnlichZeile id={hinweisId} grund={ungew.grund} />}
+                    >
                       <ZeitpunktEingabe
                         art="ereignis"
+                        ohneZukunftHinweis
                         placeholder="jetzt"
                         style={{ width: '100%' }}
                       />

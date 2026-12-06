@@ -235,6 +235,61 @@ object Anzeige {
     const val ORTUNG_NICHT_GESTARTET =
         "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 
+    // Sichtung am Handy (LLH-2445; Seiten folgen mit LLH-2446).
+    /** Überschrift der Karte und der Übersicht „Sichtung“ (LLH-2445). */
+    const val SICHTUNG = "Sichtung"
+    const val NUR_AUF_DIESEM_HANDY = "nur auf diesem Handy"
+    const val PATIENT_SICHTEN = "Patient sichten"
+    const val PAT_NUMMER = "PAT-Nummer"
+    const val PAT_NUMMER_HINWEIS = "Nummer der Patiententasche scannen oder eintippen"
+    const val OHNE_TASCHE = "Ohne Tasche"
+    const val STANDORT_MIT = "Standort wird mit gespeichert"
+    const val SK1 = "SK I"
+    const val SK2 = "SK II"
+    const val SK3 = "SK III"
+    const val SK4 = "SK IV"
+    const val TOT = "tot"
+    const val UNVERLETZT = "unverletzt"
+    const val SK1_TEXT = "akut"
+    const val SK2_TEXT = "schwer"
+    const val SK3_TEXT = "leicht"
+    const val SK4_TEXT = "abwartend"
+    const val TOT_TEXT = "verstorben"
+    const val UNVERLETZT_TEXT = "ohne Verletzung"
+    const val NICHT_GESICHTET = "Betroffen, nicht gesichtet"
+    const val GESPEICHERT = "Gespeichert"
+    /** Anfang; die App hängt die Nummer an. */
+    const val NOTIZ_ZU = "Notiz zu "
+    const val NOTIZ = "Notiz"
+    const val FERTIG = "Fertig"
+    const val NACHGESICHTET = "nachgesichtet"
+    const val NACHSICHTEN = "Nachsichten"
+    const val ERSTSICHTUNG = "Erstsichtung"
+    const val VERLAUF = "Verlauf"
+    const val FUNDORT = "Fundort"
+    const val OHNE_FUNDORT = "ohne Standort"
+    /** Anfang; die App hängt den Namen an. */
+    const val GESICHTET_VON = "gesichtet von "
+    const val EIN_PATIENT = "1 Patient"
+    /** Nach der Zahl: „8 Patienten“. */
+    const val PATIENTEN = "Patienten"
+    const val KEINE_PATIENTEN = "Noch niemand gesichtet."
+    const val ALS_PDF_TEILEN = "Als PDF teilen"
+    const val SICHTUNG_BEENDEN = "Sichtung beenden"
+    const val BEENDEN_FRAGE = "Sichtung beenden?"
+    const val BEENDEN_TEXT =
+        "Alle Patienten und Sichtungen werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen."
+    const val LOESCHEN = "Löschen"
+    const val FRIST_HINWEIS = "Die App löscht die Sichtung 72 Stunden nach der letzten Änderung."
+    const val PDF_HINWEIS = "Erstellt mit Lifeline Helfer. Nur Nummern, keine Namen."
+    /** Anfang; die App hängt Datum und Uhrzeit an. */
+    const val STAND_PDF = "Stand "
+    const val NUMMER_UNGUELTIG = "Diese Nummer passt nicht. Bitte erneut scannen oder eintippen."
+    const val NUMMER_VERGEBEN = "Diese Nummer ist schon gesichtet."
+    const val LAGE_VOLL = "Mehr als 500 Patienten passen nicht in eine Sichtung."
+    const val ZU_VIELE_SICHTUNGEN = "Dieser Patient hat schon 50 Sichtungen."
+    const val SICHTUNG_NICHT_GESPEICHERT = "Die Sichtung ließ sich auf diesem Handy nicht speichern."
+
     /** Menü am Zuhause, in dieser Reihenfolge. */
     val MENUE_ZUHAUSE: List<String> = listOf(MENUE_PROFIL, MENUE_HEIMAT, MENUE_NUTZUNG, MENUE_CODE)
 

@@ -99,6 +99,31 @@ export const SCOPE_TEXT: Record<Scope, string> = {
 export const SCOPES = Object.keys(SCOPE_TEXT) as Scope[];
 
 /**
+ * Ob ein Recht an einer Anbindung heute einen Weg öffnet (LLH-2335). Exhaustiv: ein neuer Scope
+ * bricht den Typecheck, bis hier steht, ob er wirkt. Alarme und Positionen kommen bisher nur über
+ * einen Einwurf-Zugang herein; an einer Anbindung prüfen diese Rechte nur die Anmeldung. Die
+ * Auswahl sperrt sie deshalb, ein Zugang, der sie schon trägt, behält sie.
+ */
+export const SCOPE_WIRKT: Record<Scope, boolean> = {
+  'lage:read': true,
+  'einsaetze:read': true,
+  'events:read': true,
+  'alarmmeldungen:write': false,
+  'positionen:write': false,
+  'rechner:use': true,
+  'meldungen:write': true,
+};
+
+export const SCOPES_OHNE_WEG = SCOPES.filter((s) => !SCOPE_WIRKT[s]);
+
+/** Wirkt ein Wire-Wert? `null` für einen unbekannten (neuerer Server): dazu sagt die App nichts. */
+export function scopeWirkt(scope: string): boolean | null {
+  return Object.prototype.hasOwnProperty.call(SCOPE_WIRKT, scope)
+    ? SCOPE_WIRKT[scope as Scope]
+    : null;
+}
+
+/**
  * Das eine Recht, mit dem eine Anbindung auch an einer Instanz gilt, die sich für die Org bei einem
  * Hub meldet (LLH-2112, Server `scope::is_nur_meldungen`). Ob ein Zugang das erfüllt, sagt der
  * Server (`am_hub_erlaubt`); die Auswahl braucht den Wert, um nur dieses Recht anzubieten.

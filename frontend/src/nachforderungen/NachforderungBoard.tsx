@@ -107,6 +107,8 @@ export interface BoardKartenProps {
   /** Für „Wohin“ beim Bearbeiten; nur die Karte mit offenem Formular bekommt sie. */
   raeume?: readonly ZielRaum[];
   abschnitte?: readonly ZielAbschnitt[];
+  /** „Wohin“ beim Bearbeiten: Raum anlegen (LLH-2412); ohne Recht fehlt es. */
+  onRaumAnlegen?: ((name: string) => Promise<unknown>) | null;
   kartenFehler?: (id: number) => ZeilenGrund | null;
   materialJeId?: ReadonlyMap<number, UebernahmePosten> | null;
   materialGesperrt?: boolean;
@@ -268,6 +270,7 @@ export default function NachforderungBoard({
             formularSpeicherung={formular ? karten.formularSpeicherung : undefined}
             raeume={formular === 'bearbeiten' ? karten.raeume : undefined}
             abschnitte={formular === 'bearbeiten' ? karten.abschnitte : undefined}
+            onRaumAnlegen={formular === 'bearbeiten' ? karten.onRaumAnlegen : undefined}
             fehlerGrund={karten.kartenFehler?.(n.id) ?? null}
             materialJeId={karten.materialJeId}
             materialGesperrt={karten.materialGesperrt}

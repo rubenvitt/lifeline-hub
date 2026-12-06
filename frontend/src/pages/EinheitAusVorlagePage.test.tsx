@@ -18,6 +18,7 @@ import type {
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import EinheitAusVorlagePage from './EinheitAusVorlagePage';
+import { waehle } from '../test/auswahlListe';
 
 /**
  * Seite „Einheit aus Vorlage bilden“ (LLH-1049, Spec `einheit-vorlagen`, „Seite zum Bilden aus
@@ -194,6 +195,48 @@ describe('EinheitAusVorlagePage · Kopf', () => {
     expect(screen.getByLabelText('Abschnitt')).toBeInTheDocument();
     expect(screen.getByText('ohne Abschnitt')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Einheit aus Vorlage bilden' })).toBeInTheDocument();
+  });
+
+  it('übernimmt den Abschnitt aus „Einheit bilden“ (`?abschnitt=`, LLH-2410) und sendet ihn', async () => {
+    let body: AusVorlageEingabe | null = null;
+    zeigeAn(
+      '/einsaetze/1/einheiten/aus-vorlage/5?abschnitt=3',
+      http.post('/api/incidents/1/units/from-template', async ({ request }) => {
+        body = (await request.json()) as AusVorlageEingabe;
+        return HttpResponse.json(
+          { einheit_id: 50, einheit_ids: [50], fahrzeuge: [], personal: [] },
+          { status: 201 },
+        );
+      }),
+    );
+    await warteAufBaum();
+    await waitFor(() => expect(screen.getByTitle('Nord')).toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
+    await waitFor(() => expect(body).toMatchObject({ abschnitt_id: 3 }));
+  });
+
+  it('ein unbekannter Abschnitt in der Adresse belegt nichts vor', async () => {
+    zeigeAn('/einsaetze/1/einheiten/aus-vorlage/5?abschnitt=77');
+    await warteAufBaum();
+    expect(screen.getByText('ohne Abschnitt')).toBeInTheDocument();
+    expect(screen.queryByTitle('77')).toBeNull();
+  });
+
+  it('ein fehlender Abschnitt lässt sich im Feld anlegen (LLH-2410)', async () => {
+    let angelegt: unknown;
+    zeige(
+      http.post('/api/incidents/1/sectors', async ({ request }) => {
+        angelegt = await request.json();
+        return HttpResponse.json(
+          { id: 8, einsatz_id: 1, name: 'Süd', sortier: 1 },
+          { status: 201 },
+        );
+      }),
+    );
+    await warteAufBaum();
+    await userEvent.type(screen.getByRole('combobox', { name: 'Abschnitt' }), 'Süd');
+    await waehle('Abschnitt', '„Süd“ als Abschnitt anlegen');
+    await waitFor(() => expect(angelegt).toEqual({ name: 'Süd' }));
   });
 
   it('warnt bei gleichem aktiven Namen, sperrt aber nicht (D15)', async () => {

@@ -50,6 +50,7 @@ import EinheitUebernahme from './einheit/EinheitUebernahme';
 import { KennungsLink } from '../components/kennungsLink';
 import {
   einheitDetailPfad,
+  meldungenPfad,
   MELDUNGEN_NUR_ERLAUBT,
   RICHTUNG_ERLAUBT,
   OFFEN_ABGESCHLOSSEN_ERLAUBT,
@@ -58,7 +59,12 @@ import {
   type RichtungFilter,
 } from '../routing/deeplinks';
 import Filterhinweis from '../components/instrument/Filterhinweis';
-import { istAlarmiert, isDringendOffen, isSofortOffen } from '../meldungen/meldungKennzahlen';
+import {
+  istAlarmiert,
+  isDringendOffen,
+  isSofortOffen,
+  isUnbearbeitet,
+} from '../meldungen/meldungKennzahlen';
 import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { erfasseMeldungOfflineFaehig, erfassePersonOfflineFaehig } from '../offline/schreiben';
 import { ladeVersorgendeEinheiten, registrierAnzeige } from '../api/einsatzPerson';
@@ -139,16 +145,19 @@ const NUR_REGEL: Record<MeldungenNur, (m: Meldung) => boolean> = {
   sofort: isSofortOffen,
   dringend: isDringendOffen,
   bestaetigung: istAlarmiert,
+  unbearbeitet: isUnbearbeitet,
 };
 const NUR_MERKMAL: Record<MeldungenNur, string> = {
   sofort: 'Sofortmeldungen',
   dringend: 'dringend',
   bestaetigung: 'Bestätigung überfällig',
+  unbearbeitet: 'unbearbeitet',
 };
 const NUR_LEER: Record<MeldungenNur, string> = {
   sofort: 'Keine offenen Sofortmeldungen',
   dringend: 'Keine offenen dringenden Meldungen',
   bestaetigung: 'Keine Bestätigung überfällig',
+  unbearbeitet: 'Keine unbearbeiteten Meldungen',
 };
 const RICHTUNG_MERKMAL: Record<Exclude<RichtungFilter, 'alle'>, string> = {
   intern: 'Intern',
@@ -353,8 +362,8 @@ export default function MeldungenPage() {
     [eingrenzung, erledigteUeberfaelligQuery.data],
   );
   const offeneGruppen = useMemo(() => {
-    const neue = offeneGezeigt.filter((m) => MELDUNG_STATUS[m.status]?.unbearbeitet);
-    const angefasste = offeneGezeigt.filter((m) => !MELDUNG_STATUS[m.status]?.unbearbeitet);
+    const neue = offeneGezeigt.filter(isUnbearbeitet);
+    const angefasste = offeneGezeigt.filter((m) => !isUnbearbeitet(m));
     return [
       { titel: `Neu (${neue.length})`, meldungen: neue },
       { titel: `In Arbeit (${angefasste.length})`, meldungen: angefasste },
@@ -1025,6 +1034,17 @@ export default function MeldungenPage() {
       : kennzahlenQuery.isError
         ? 'fehler'
         : 'daten';
+  // Eine Kennzahl, die etwas zählt, führt auf das Gezählte (LLH-2463, `frontend/AGENTS.md`, „Ein
+  // Hinweis trägt seinen Ausweg“): `?nur=` mit der Regel der Zählung und der Richtung, unter der
+  // gezählt wurde. Bei 0 bleibt sie ein Wert, eine leere gefilterte Liste wäre eine Sackgasse.
+  const kennzahlZiel = (wert: number | undefined, eingrenzen: MeldungenNur) =>
+    kennzahlZustand === 'daten' && (wert ?? 0) > 0
+      ? meldungenPfad(einsatzId, { nur: eingrenzen, richtung: richtungsKey })
+      : undefined;
+  const kennzahlZiele = {
+    unbearbeitet: kennzahlZiel(kennzahlen?.unbearbeitet, 'unbearbeitet'),
+    alarmiert: kennzahlZiel(kennzahlen?.alarmiert, 'bestaetigung'),
+  };
 
   return (
     <EinsatzSeite
@@ -1077,7 +1097,11 @@ export default function MeldungenPage() {
           (LFH-940, D3); „Bestätigung überfällig" quer zur Phase. */}
       {istSchmal ? (
         <div style={{ marginBottom: token.margin }}>
-          <MeldungKennzahlZeile kennzahlen={kennzahlen} laedt={kennzahlZustand !== 'daten'} />
+          <MeldungKennzahlZeile
+            kennzahlen={kennzahlen}
+            laedt={kennzahlZustand !== 'daten'}
+            ziele={kennzahlZiele}
+          />
         </div>
       ) : (
         <Kennzahlenband beschriftung="Meldungen in Zahlen" style={{ marginBottom: token.margin }}>
@@ -1088,6 +1112,7 @@ export default function MeldungenPage() {
             ton={(kennzahlen?.unbearbeitet ?? 0) > 0 ? 'achtung' : 'neutral'}
             notiz="noch nicht gesichtet"
             zustand={kennzahlZustand}
+            ziel={kennzahlZiele.unbearbeitet}
           />
           <Kennzahl
             titel="In Arbeit"
@@ -1103,6 +1128,7 @@ export default function MeldungenPage() {
             ton={(kennzahlen?.alarmiert ?? 0) > 0 ? 'alarm' : 'neutral'}
             notiz="Bestätigungsfrist verstrichen"
             zustand={kennzahlZustand}
+            ziel={kennzahlZiele.alarmiert}
           />
           <Kennzahl
             titel="Erledigt"
