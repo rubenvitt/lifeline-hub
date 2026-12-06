@@ -18,6 +18,9 @@ Textfeld zuerst (D1–D8):
   Deutung und danach am geltenden Wert (`frontend/AGENTS.md`, „Knapp voraus bleibt
   heute“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
   übernimmt sie nicht und nennt den Grund.
+- Ein Fristfeld, das eine knapp vergangene Zeit nach vorn legt („1750“ um 17:59 ist morgen),
+  nennt das in Achtung mit Abstand („morgen · in 23 h 51 min“), beim Tippen und am übernommenen
+  Wert, bis er sich ändert.
 - `value`/`onChange` tauschen ABSOLUTE Zeitpunkte; `onChange` feuert nur bei einem anderen
   Zeitpunkt, ein unberührtes Feld behält den gelesenen (Spec: „Unverändertes Speichern
   verschiebt nichts“).
