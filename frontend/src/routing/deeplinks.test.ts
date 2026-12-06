@@ -1610,6 +1610,19 @@ describe('?nur= grenzt eine Liste auf die Betroffenen eines Hinweises ein (LLH-2
     );
   });
 
+  it('meldungenPfad: Kennzahl „Unbearbeitet“ und Richtung der Zählung (LLH-2463)', () => {
+    expect(meldungenPfad(5, { nur: 'unbearbeitet' })).toBe(
+      '/einsaetze/5/meldungen?nur=unbearbeitet',
+    );
+    expect(meldungenPfad(5, { nur: 'bestaetigung', richtung: 'intern' })).toBe(
+      '/einsaetze/5/meldungen?nur=bestaetigung&richtung=intern',
+    );
+    // `alle` ist die Vorgabe der Seite und steht nicht in der Adresse.
+    expect(meldungenPfad(5, { nur: 'unbearbeitet', richtung: 'alle' })).toBe(
+      '/einsaetze/5/meldungen?nur=unbearbeitet',
+    );
+  });
+
   it('auftraegePfad', () => {
     expect(auftraegePfad(5, { nur: 'ueberfaellig' })).toBe(
       '/einsaetze/5/auftraege?nur=ueberfaellig',

@@ -1247,28 +1247,35 @@ export const RICHTUNG_ERLAUBT: Record<RichtungFilter, true> = {
   extern: true,
 };
 
-/** `neu` öffnet das Meldungsformular (Schnellaktion „Meldung erfassen“, Leser `MeldungenPage`). */
+/**
+ * `neu` öffnet das Meldungsformular (Schnellaktion „Meldung erfassen“, Leser `MeldungenPage`).
+ * `richtung` trägt den Richtungsfilter einer Kennzahl mit, die unter ihm gezählt hat (LLH-2463);
+ * die Vorgabe `alle` steht nicht in der Adresse.
+ */
 export function meldungenPfad(
   einsatzId: number,
-  opts: { meldung?: number; neu?: boolean; nur?: MeldungenNur } = {},
+  opts: { meldung?: number; neu?: boolean; nur?: MeldungenNur; richtung?: RichtungFilter } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'meldungen'), {
     meldung: opts.meldung,
     neu: opts.neu ? 1 : undefined,
     nur: opts.nur,
+    richtung: opts.richtung === 'alle' ? undefined : opts.richtung,
   });
 }
 
 /**
  * `?nur=` der Meldungen (LLH-2428): `sofort` und `dringend` = offen und unbestätigt
  * (`isSofortOffen`, `isDringendOffen`), `bestaetigung` = Bestätigung überfällig
- * (`istAlarmiert`), über offene und erledigte Meldungen.
+ * (`istAlarmiert`), über offene und erledigte Meldungen. `unbearbeitet` = offen und noch von
+ * niemandem angefasst, die Kennzahl „Unbearbeitet“ (LLH-2463).
  */
-export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung';
+export type MeldungenNur = 'sofort' | 'dringend' | 'bestaetigung' | 'unbearbeitet';
 export const MELDUNGEN_NUR_ERLAUBT: Record<MeldungenNur, true> = {
   sofort: true,
   dringend: true,
   bestaetigung: true,
+  unbearbeitet: true,
 };
 
 /**
