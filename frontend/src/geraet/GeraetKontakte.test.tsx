@@ -15,7 +15,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { einsatzKeys } from '../api/queryKeys';
 import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { meldeServerErreichbar, verbindungZuruecksetzenFuerTests } from '../offline/verbindung';
-import { queueLeerenFuerTests } from '../offline/queue';
+import { queueLeerenFuerTests, schreibaktionenLaden } from '../offline/queue';
 import { schreibeErfassungsSitzungswert } from '../components/erfassungsSitzung';
 import { kontaktMarke, weichtAb } from './GeraetKontaktePage';
 
@@ -430,6 +430,42 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     expect(screen.getByText('Kontakte konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Noch keine Kontakte')).toBeNull();
     expect(gesendet).toEqual([]);
+  });
+});
+
+describe('Kontakte ohne Einheitenliste über die Bindung (LLH-2493)', () => {
+  /** Stand eines Geräts nach einem Neustart ohne Netz: Einsatz da, Einheitenliste nicht (sie
+   *  steht nicht in `GERAET_OFFLINE.einheit`). */
+  function ohneListe(einheiten: Einheit[] | undefined) {
+    const client = neuerQueryClient();
+    client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
+    client.setQueryData(
+      einsatzKeys.einsatz(7),
+      einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' }),
+    );
+    if (einheiten) client.setQueryData(einsatzKeys.einheiten(7), einheiten);
+    return client;
+  }
+
+  it('merkt einen Kontakt mit der Einheit der Bindung vor', async () => {
+    const { gesendet } = stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/kontakte', ohneListe(undefined));
+    const { user, dialog } = await oeffneKontakt();
+    await user.click(within(dialog).getByRole('button', { name: 'Entlassen' }));
+    expect(await screen.findByText('vorgemerkt')).toBeInTheDocument();
+    const zeilen = await schreibaktionenLaden(60, 7);
+    expect(zeilen).toHaveLength(1);
+    expect(JSON.stringify(zeilen[0].aktion)).toContain('"versorgende_einheit_id":5');
+    expect(gesendet).toEqual([]);
+  });
+
+  it('sperrt das Erfassen, wenn die geladene Liste die Einheit nicht mehr kennt', async () => {
+    stelleBereit();
+    setzeOnline(false);
+    renderApp('/geraet/7/kontakte', ohneListe([]));
+    const knopf = await screen.findByRole('button', { name: 'Kontakt' });
+    expect(knopf).toBeDisabled();
   });
 });
 

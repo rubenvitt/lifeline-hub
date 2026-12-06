@@ -90,6 +90,9 @@ const AUSGESPART: Readonly<Record<string, string>> = {};
 /** Was eine feste Zahlbreite behalten darf, wie oft — und warum. Keine davon ist ein Eingabefeld. */
 const ZUGELASSEN: Readonly<Record<string, { anzahl: number; grund: string }>> = {
   'stammdaten/StichworteTab.tsx': { anzahl: 1, grund: 'Spaltenbreite einer Tabellenspalte' },
+  // Die feste Breite lässt die Zelle umbrechen; inhaltsgetrieben schöbe eine lange Zeile die
+  // Tabelle unter die feste Status-Spalte (111eb8d0, LLH-2508).
+  'stammdaten/MaterialTab.tsx': { anzahl: 1, grund: 'Spaltenbreite der Spalte „Vorlagen“' },
   'karten/OfflineKartenVerwaltung.tsx': { anzahl: 1, grund: 'Fortschrittsbalken des Downloads' },
   // Neben der Fließspalte trägt jede übrige Spalte eine Zahl (LFH-523), sonst bleibt die fixierte
   // Namensspalte ungedeckelt (LFH-819).

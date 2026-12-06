@@ -10,6 +10,7 @@ import { belegungsArt, belegungsDarstellung } from '../../theme/statusFarben';
 import Datenstand, { gemeinsamerDatenstand } from '../../components/Datenstand';
 import { KennungsLink } from '../../components/kennungsLink';
 import { Status } from '../../components/instrument/Status';
+import { belegungNotizNichtGeladen } from '../../offline/lagebildKuerzung';
 
 interface Props {
   uhs: UhsDetail;
@@ -123,7 +124,9 @@ export default function BewegungenTab({ uhs, dataUpdatedAt }: Props) {
           immerSichtbar: true,
           title: 'Notiz',
           dataIndex: 'notiz',
-          render: (v: string | null) => v ?? '—',
+          // Ohne Netz vom Stand des Geräts: die Notiz liegt nicht auf der Platte (LLH-2493).
+          render: (v: string | null, b: UhsBelegung) =>
+            belegungNotizNichtGeladen(b) ? 'nicht geladen' : (v ?? '—'),
         },
       ]),
     [personenById, plaetzeById, uhs.einsatz_id, pfade],

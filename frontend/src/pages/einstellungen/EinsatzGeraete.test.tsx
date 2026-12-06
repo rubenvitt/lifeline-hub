@@ -231,6 +231,18 @@ describe('EinsatzGeraete (LFH-892)', () => {
     expect(dialog.textContent).toMatch(/Gültig bis .+, einmal einlösbar, nur jetzt sichtbar\./);
   });
 
+  it('verlangt beim Koppeln einer UHS-Ansicht die Bildschirmsperre (LLH-2493)', async () => {
+    stelleBereit({ kopplungen: [] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Gerät koppeln' }));
+    const hinweis =
+      'Bildschirmsperre am Gerät einschalten: es hält Patientendaten ohne Netz bis zu 24 h.';
+    await waehle('Ansicht', 'UHS-Tablet');
+    expect(await screen.findByText(hinweis)).toBeInTheDocument();
+    await waehle('Ansicht', 'Lagemonitor');
+    await waitFor(() => expect(screen.queryByText(hinweis)).not.toBeInTheDocument());
+  });
+
   it('fragt bei einem Lagemonitor nach keiner UHS', async () => {
     const { aufrufe } = stelleBereit({ kopplungen: [] });
     rendern();

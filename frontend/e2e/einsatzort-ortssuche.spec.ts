@@ -53,8 +53,11 @@ async function geocoder(page: Page) {
   return anfragen;
 }
 
-/** Zieht die Nadel mit der Maus 60 px nach rechts (schrittweise, ein `dragTo` zöge nicht). */
+/** Zieht die Nadel mit der Maus 60 px nach rechts (schrittweise, ein `dragTo` zöge nicht). Erst
+ *  ins Bild scrollen wie ein Mensch: im Anlegen-Dialog liegt die Karte bei 720 px Höhe sonst
+ *  unter der Fußleiste, und der Griff ginge ins Leere (LLH-2508). */
 async function nadelZiehen(page: Page, nadel: Locator) {
+  await nadel.scrollIntoViewIfNeeded();
   const kasten = (await nadel.boundingBox())!;
   const x = kasten.x + kasten.width / 2;
   const y = kasten.y + kasten.height / 2;

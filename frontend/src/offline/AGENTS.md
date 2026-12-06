@@ -29,6 +29,17 @@ Rückrufnummern). Gespeichert wird in einer eigenen IndexedDB `lifeline-lagebild
 Prefix landet also nicht still auf der Platte, er muss aufgenommen oder ausdrücklich
 draußen gelassen werden.
 
+**Gekoppelte Geräte halten statt des Lagebilds die Liste ihrer Ansicht** (ADR-0165, LLH-2493):
+`GERAET_OFFLINE[ansicht]` neben `LAGEBILD_OFFLINE`, Guard `api/geraetOffline.guard.test.ts` mit
+der Liste als Literal. `lagebildSitzung.ts` bindet den QueryClient vor jedem Lesen, Hydrieren und
+Speichern an die Kopplung (`lagebildGeraetBinden`); `lagebildStandZulaessig` fragt dann
+`istGeraetOfflineKey` statt `istLagebildOfflineKey`. Der Kopf trägt die Kopplung
+(`benutzer.geraet`) und ist auch am Gerät die Offline-Identität; `startEntscheidung` lässt ihn nur
+bis min(24 h, `laeuft_ab_at` an der Serveruhr) gelten. Ohne Server gilt ein Kopf nur als Gerät,
+wenn er selbst die Kopplung trägt. Eine Ansicht mit leerer Liste (Lagemonitor) hält weder Stand
+noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Start
+(`auth/AuthContext.tsx`, `uebernimm`).
+
 - **Die Personenauswahl liegt neben der Vollliste auf der Platte** (`personenAuswahl`, LFH-940,
   Entscheidung Ruben 06.10.2026): nur Nummer, Name und Status, keine neue Datenart. Sie hält
   Sprungpalette und Auswahlfelder ohne Netz am Leben. `lagebildKuerzen` kürzt auch sie, auf die

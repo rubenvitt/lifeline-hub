@@ -54,6 +54,7 @@ import { deeplinkStand, useQueryParamSelektion } from '../../routing/useQueryPar
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
 import {
   ANSICHT_LABEL,
+  ANSICHT_SPERRHINWEIS,
   ANSICHT_ZWECK,
   STATUS_WORT,
   codeGruppiert,
@@ -480,7 +481,16 @@ export default function EinsatzGeraete() {
           label="Ansicht"
           name="ansicht"
           rules={[pflicht('Ansicht')]}
-          extra={gewaehlteAnsicht ? ANSICHT_ZWECK[gewaehlteAnsicht] : undefined}
+          extra={
+            gewaehlteAnsicht ? (
+              <>
+                <div>{ANSICHT_ZWECK[gewaehlteAnsicht]}</div>
+                {ANSICHT_SPERRHINWEIS[gewaehlteAnsicht] && (
+                  <div>{ANSICHT_SPERRHINWEIS[gewaehlteAnsicht]}</div>
+                )}
+              </>
+            ) : undefined
+          }
         >
           <Select<Funktionsansicht>
             placeholder="Ansicht wählen"

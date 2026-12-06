@@ -35,8 +35,8 @@ function bestaetigerAbfrage(einsatzId: number, aktiv: boolean) {
  * Hält die Liste in der Gerätehülle beobachtet, solange die Kopplung läuft (Spec
  * `geraete-kopplung`, „Bestätigte Maßnahme ohne Netz“): das Feld steht erst in einem offenen
  * Paneel, und ohne Beobachter räumte der Cache die Liste nach `gcTime` ab. Ohne Netz bliebe die
- * Auswahl dann leer. Nur im Speicher des Tabs, nie auf der Platte (`geraet/AGENTS.md`, „Nichts auf
- * der Platte“).
+ * Auswahl dann leer. Auf der Platte liegt sie nur an den UHS-Ansichten, als Teil ihres engen
+ * Stands (`geraet/AGENTS.md`, „Ein enger Stand auf der Platte“, ADR-0165).
  */
 export function useKeepBestaetigerLoaded(geraet: GeraetAnzeige): void {
   useQuery(bestaetigerAbfrage(geraet.einsatz_id, kannBestaetigen(geraet)));

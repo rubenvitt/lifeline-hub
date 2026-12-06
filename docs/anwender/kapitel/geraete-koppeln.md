@@ -2,7 +2,7 @@
 titel: Geräte koppeln
 gruppen: [fuehrung, geraete]
 reihenfolge: 700
-quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, src/geraet/mod.rs, src/geraet/stelle.rs, src/geraet/repo.rs, src/geraet/ablauf.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/pages/einstellungen/geraeteKern.ts, frontend/src/geraet/stellenName.ts, src/geraet/mod.rs, src/geraet/stelle.rs, src/geraet/repo.rs, src/geraet/ablauf.rs, src/routes/geraet.rs, src/routes/einsatz.rs, src/routes/einsatzabschnitt.rs, frontend/src/geraet/GeraeteKopf.tsx, src/benachrichtigung/text.rs, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -105,10 +105,10 @@ Für die Einsatzleitung:
 1. In der Liste beim Gerät das Aktionsmenü öffnen und „Widerrufen …“ wählen.
 2. Die Rückfrage „… widerrufen?“ mit „Widerrufen“ bestätigen.
 
-Das Gerät verliert sofort jeden Zugriff und zeigt ohne Neuladen „Kopplung beendet“. Seine
-Einträge bleiben. Eine widerrufene Kopplung hat kein Aktionsmenü mehr; für dasselbe Gerät gibt es
-eine neue Kopplung. Bei einem verlorenen Gerät steht das Vorgehen in
-[Gerät verloren](geraet-verloren.md).
+Das Gerät verliert sofort jeden Zugriff, zeigt ohne Neuladen „Kopplung beendet“ und löscht seinen
+Stand für die Arbeit ohne Netz. Seine Einträge bleiben. Eine widerrufene Kopplung hat kein
+Aktionsmenü mehr; für dasselbe Gerät gibt es eine neue Kopplung. Bei einem verlorenen Gerät steht
+das Vorgehen in [Gerät verloren](geraet-verloren.md).
 
 ## Hintergrund
 
@@ -132,6 +132,10 @@ Knopf „Gerät koppeln“ und ohne Aktionsmenü. Die Rollen erklärt
 | Einsatzabschnitt    | Einsatzabschnitt    | Kräfte, Aufträge, Meldungen eines Abschnitts           |
 | Verpflegung         | Verpflegungsstelle, wahlweise | Portionen je Zeitfenster ausgeben, Fehlmenge melden |
 | Einheit             | Einheit             | Aufträge, Status, Meldungen einer Einheit              |
+
+Bei „UHS-Tablet“ und „UHS-Laptop“ steht unter dem Zweck zusätzlich „Bildschirmsperre am Gerät
+einschalten: es hält Patientendaten ohne Netz bis zu 24 h.“ An diesen Geräten ist die Sperre
+Pflicht (siehe [UHS-Tablet und UHS-Laptop](geraet-uhs.md)).
 
 Zur Wahl stehen nur Stellen, die noch arbeiten: keine stornierte oder aufgelöste
 Unfallhilfsstelle, kein aufgelöster Bereitstellungsraum, keine aufgelöste Einheit. Eine
@@ -158,6 +162,9 @@ Ein Gerät zählt dabei weder als Führungskraft der Organisation noch als Führ
   Widerrufen erledigt ihn für alle; nach dem Verlängern kommt er 60 Minuten vor dem neuen Ende
   wieder. Kopplungen der Helfer-App melden sich so nicht; für sie gilt die Warnung 30 Minuten vor
   dem Ablauf (Kapitel [Helfer anmelden](helfer-anmelden.md)).
+- Seinen **Stand für die Arbeit ohne Netz** hält ein Gerät höchstens 24 Stunden nach seiner
+  letzten Verbindung und höchstens bis zum Ende der Kopplung (siehe
+  [Arbeiten ohne Netz](ohne-netz.md)).
 - Eine **abgelaufene** Kopplung lässt sich nicht mehr verlängern und bekommt keinen neuen Code;
   wie eine widerrufene hat sie kein Aktionsmenü mehr. Für das Gerät dann eine neue Kopplung
   anlegen.
