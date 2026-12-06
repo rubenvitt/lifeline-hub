@@ -63,6 +63,18 @@ describe('Katalog der Benachrichtigungsarten', () => {
     ).toBe('/einsaetze/4/einstellungen/aufbewahrung');
   });
 
+  // Ein Hinweis trägt seinen Ausweg (LLH-2459): die Sektion „Speicher“ zeigt die Belegung.
+  it('springt bei „Viel Speicher belegt“ in die Sektion Speicher', () => {
+    expect(
+      ersatzPfad({
+        art: 'speicher_kontingent',
+        bezug_typ: 'einsatz',
+        bezug_id: 4,
+        einsatz_id: 4,
+      }),
+    ).toBe('/einsaetze/4/einstellungen/speicher');
+  });
+
   describe('Störung einer Anbindung (LLH-2026)', () => {
     const ARTEN = ['adapter_eingriff', 'adapter_gestoert', 'adapter_wieder_ok'] as const;
 
@@ -240,12 +252,15 @@ describe('Katalog der Benachrichtigungsarten', () => {
       ).toBe('/einsaetze/4/kraefteuebersicht?einheit=3');
     });
 
-    it('Führung übernommen und Speicher bleiben im Einsatz', () => {
-      for (const art of ['fuehrung_uebernommen', 'speicher_kontingent'] as const) {
-        expect(ersatzPfad({ art, bezug_typ: 'einsatz', bezug_id: 4, einsatz_id: 4 })).toBe(
-          '/einsaetze/4',
-        );
-      }
+    it('Führung übernommen bleibt im Einsatz', () => {
+      expect(
+        ersatzPfad({
+          art: 'fuehrung_uebernommen',
+          bezug_typ: 'einsatz',
+          bezug_id: 4,
+          einsatz_id: 4,
+        }),
+      ).toBe('/einsaetze/4');
     });
   });
 

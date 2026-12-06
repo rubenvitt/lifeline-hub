@@ -11,7 +11,14 @@ import type { Dokument } from '../api/types';
 import { darfImEinsatzSchreiben, darfOriginalLaden } from '../einsatz/schreibrecht';
 import { isBildMime, originalPfad } from '../api/anhangFassung';
 import { useAuth } from '../auth/AuthContext';
-import Datensicht, { spaltenFuer, type Kartenplan } from '../components/Datensicht';
+import Datensicht, {
+  HERVORGEHOBEN,
+  scrolleZurZeile,
+  spaltenFuer,
+  type Kartenplan,
+} from '../components/Datensicht';
+import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
+import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -277,6 +284,25 @@ export default function DokumentePage() {
     queryFn: () => listeDokumente(einsatzId),
   });
 
+  /*
+   * `?dokument=<id>` ist Zeilenmarke (LLH-2459, Sprung aus der Sektion „Speicher“): das Dokument
+   * wird hervorgehoben und ins Bild gerollt. Gibt es es nicht (mehr), steht über der Liste die
+   * Hinweisleiste (LLH-1827), geprüft gegen den frischen Stand.
+   */
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+  const deeplinkHinweis = useQueryParamSelektion(
+    'dokument',
+    deeplinkStand([dokumenteQuery]),
+    (did) => {
+      if (!(dokumenteQuery.data ?? []).some((d) => d.id === did)) return false;
+      setHighlightId(did);
+    },
+  );
+  useEffect(() => {
+    if (highlightId == null) return;
+    scrolleZurZeile(highlightId);
+  }, [highlightId]);
+
   const entfernenMutation = useMutation({
     mutationFn: (dokumentId: number) => entferneDokument(einsatzId, dokumentId),
     // Optionsebene statt Aufruf-Rückruf: bei zwei laufenden Löschungen räumt jede ihre eigene ID.
@@ -390,6 +416,7 @@ export default function DokumentePage() {
         />
       ) : (
         <>
+          <DeeplinkHinweis lage={deeplinkHinweis} sache="Dokument" />
           {standVeraltet && (
             <SeitenStandVeraltet onWiederholen={() => void dokumenteQuery.refetch()} />
           )}
@@ -404,6 +431,7 @@ export default function DokumentePage() {
             suche={{ platzhalter: 'Titel, Dateiname, Verfasser' }}
             standardSortierung={{ spalte: 'abgelegt', richtung: 'ab' }}
             karte={karte}
+            zeilenKlasse={(d) => (d.id === highlightId ? HERVORGEHOBEN : undefined)}
           />
         </>
       )}

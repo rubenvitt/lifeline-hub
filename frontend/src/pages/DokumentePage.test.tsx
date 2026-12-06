@@ -236,6 +236,19 @@ describe('DokumentePage', () => {
     expect(await dialogAblegen()).toBeInTheDocument();
   });
 
+  it('hebt per ?dokument=<id> das Dokument hervor und räumt den Parameter (LLH-2459)', async () => {
+    const zweites = dokument({ id: 8, titel: 'Lageplan Süd' });
+    const { container } = rendere(einsatzAktiv, [dokument(), zweites], {
+      route: '/einsaetze/1/dokumente?dokument=8',
+    });
+    await screen.findByText('Lageplan Süd');
+    await waitFor(() =>
+      expect(container.querySelector('[data-row-key="8"]')).toHaveClass('zeile-hervorgehoben'),
+    );
+    expect(container.querySelector('[data-row-key="5"]')).not.toHaveClass('zeile-hervorgehoben');
+    await waitFor(() => expect(screen.getByTestId('suche')).not.toHaveTextContent('dokument='));
+  });
+
   it('?neu=1 öffnet den Dialog', async () => {
     rendere(einsatzAktiv, [], { route: '/einsaetze/1/dokumente?neu=1' });
     expect(await dialogAblegen()).toBeInTheDocument();

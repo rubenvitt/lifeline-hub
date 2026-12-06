@@ -715,6 +715,9 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('dokumentePfad ohne Optionen', () => {
     expect(dokumentePfad(E)).toBe('/einsaetze/5/dokumente');
   });
+  it('dokumentePfad mit ?dokument=<id> (LLH-2459)', () => {
+    expect(dokumentePfad(E, { dokument: 9 })).toBe('/einsaetze/5/dokumente?dokument=9');
+  });
   it('dokumentePfad mit ?neu=1', () => {
     expect(dokumentePfad(E, { neu: true })).toBe('/einsaetze/5/dokumente?neu=1');
   });
@@ -1439,6 +1442,7 @@ describe('einsatzEinstellungenPfad (LFH-345 · C10, H15/M15)', () => {
       'benachrichtigungen',
       'geraete',
       'zugriff',
+      'speicher',
       'anzeige',
     ]);
     expect(einsatzEinstellungenPfad(E, EINSTELLUNGEN_SEKTIONEN[0].key)).toBe(

@@ -2480,3 +2480,26 @@ fn zeitrolle_wire() {
         Wanduhr => "wanduhr",
     });
 }
+
+/// Ablage der Speicherbelegung (LLH-2459): dieselben Werte wie
+/// `frontend/src/pages/einstellungen/speicherAblagen.ts`.
+#[test]
+fn speicher_ablage_wire() {
+    enum_wire!(lifeline_hub::speicher_belegung::StorageArea {
+        Documents => "documents",
+        Chat => "chat",
+        Etb => "etb",
+        Persons => "persons",
+        Damages => "damages",
+        Animals => "animals",
+        UhsFiles => "uhs_files",
+        UhsPlans => "uhs_plans",
+        ReportAttachments => "report_attachments",
+        OrderAttachments => "order_attachments",
+        MapBackgrounds => "map_backgrounds",
+        ForeignLayers => "foreign_layers",
+        LayerSnapshots => "layer_snapshots",
+        Removed => "removed",
+        Unassigned => "unassigned",
+    } in lifeline_hub::speicher_belegung::StorageArea::ALLE);
+}

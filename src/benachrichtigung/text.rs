@@ -906,6 +906,10 @@ async fn bilden_markiert(
     } else if art == BenachrichtigungArt::AufbewahrungOhneFrist {
         // Die Frist trägt der Einsatz selbst ein (LLH-2277), wie `einsatzEinstellungenPfad`.
         format!("/einsaetze/{einsatz_id}/einstellungen/aufbewahrung")
+    } else if art == BenachrichtigungArt::SpeicherKontingent {
+        // Die Sektion „Speicher“ zeigt die Belegung und wohin man zum Aufräumen geht (LLH-2459),
+        // wie `einsatzEinstellungenPfad`.
+        format!("/einsaetze/{einsatz_id}/einstellungen/speicher")
     } else if art == BenachrichtigungArt::RueckmeldungUeberfaellig
         && bezug.typ == BenachrichtigungBezugTyp::Einheit
     {
