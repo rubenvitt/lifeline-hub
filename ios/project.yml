@@ -257,9 +257,9 @@ targets:
         # Schlüsselbund-Gruppe des Push-Schlüssels (Gemeinsam/Schluesselbund.swift): die App Group.
         LifelineSchluesselbundGruppe: group.dev.rubeen.lifeline.helfer
         LSRequiresIPhoneOS: true
-        NSCameraUsageDescription: Zum Scannen des QR-Codes der Einsatzleitung.
+        NSCameraUsageDescription: Zum Scannen des QR-Codes der Einsatzleitung und der Nummer auf Patiententaschen beim Sichten.
         NSLocalNetworkUsageDescription: Lifeline Helfer verbindet sich mit dem Einsatzserver im lokalen Netz, etwa mit elw.local.
-        NSLocationWhenInUseUsageDescription: Lifeline Helfer sendet deine Position an die Einsatzleitung, solange du am Einsatz angemeldet bist.
+        NSLocationWhenInUseUsageDescription: Lifeline Helfer sendet deine Position an die Einsatzleitung, solange du am Einsatz angemeldet bist. Beim Sichten speichert die App einmal den Fundort am Patienten, nur auf diesem Handy.
         # Ortung im Hintergrund nur für eine bestehende Helfer-Kopplung (ADR-0101).
         UIBackgroundModes:
           - location
