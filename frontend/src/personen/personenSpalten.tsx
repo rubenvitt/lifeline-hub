@@ -656,7 +656,6 @@ function VerbleibZelle({
         </span>
         <Button
           type="text"
-          size="small"
           aria-label={`UHS zu ${registrierAnzeige(p.registrier_nr)} bearbeiten`}
           icon={<IconStift />}
           // Der Klick gehört der Zelle, sonst öffnete die Zeile die Detailseite.
