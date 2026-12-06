@@ -127,7 +127,10 @@ async fn mit_konten_entstehen_zwei_markierte_konten_mit_rollen() {
             (mitarbeit.benutzer_id, "mitarbeit".to_string(), None),
         ]
     );
-    for (konto, hash) in [(fuehrung, "hash-fuehrung-a"), (mitarbeit, "hash-mitarbeit-a")] {
+    for (konto, hash) in [
+        (fuehrung, "hash-fuehrung-a"),
+        (mitarbeit, "hash-mitarbeit-a"),
+    ] {
         let zeile: (i64, i64, String, String, String, i64) = sqlx::query_as(
             "SELECT aktiv, passwort_wechsel_pflicht, system_rolle, org_rolle, passwort_hash, org_id \
              FROM benutzer WHERE id = ?",
@@ -197,7 +200,10 @@ async fn fremdes_konto_gleichen_namens_bricht_mit_konflikt() {
         }
         anders => panic!("erwartet Conflict, bekam {anders:?}"),
     }
-    assert_eq!(anzahl(&pool, "SELECT COUNT(*) FROM demo_import WHERE id > ?", 0).await, 0);
+    assert_eq!(
+        anzahl(&pool, "SELECT COUNT(*) FROM demo_import WHERE id > ?", 0).await,
+        0
+    );
     assert_eq!(
         anzahl(&pool, "SELECT COUNT(*) FROM benutzer WHERE id > ?", 0).await,
         benutzer_vorher
@@ -257,20 +263,21 @@ async fn sitzungen(pool: &SqlitePool, benutzer_id: i64) -> i64 {
 }
 
 /// Meldet das Konto an und liefert die Kennung der Sitzung (nicht das Token).
+/// Eine Sitzung direkt in die Tabelle, wie in `db/tests.rs`: der echte Anmeldeweg gehört samt
+/// `login_ok` ins Auth-Audit (`tests/anmelde_audit_guard.rs`), hier zählt nur, dass sie endet.
 async fn anmelden(pool: &SqlitePool, benutzer_id: i64) -> String {
-    crate::auth::session::anlegen(
-        pool,
-        benutzer_id,
-        None,
-        crate::auth::provider::Anmeldeweg::Passwort,
+    let kennung = format!("uebung-sitzung-{benutzer_id}");
+    sqlx::query(
+        "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung) \
+         VALUES (?, ?, '2099-01-01 00:00:00', ?)",
     )
+    .bind(format!("hash-{kennung}"))
+    .bind(benutzer_id)
+    .bind(&kennung)
+    .execute(pool)
     .await
     .unwrap();
-    sqlx::query_scalar("SELECT kennung FROM session WHERE benutzer_id = ?")
-        .bind(benutzer_id)
-        .fetch_one(pool)
-        .await
-        .unwrap()
+    kennung
 }
 
 #[tokio::test]
@@ -287,7 +294,12 @@ async fn entfernen_deaktiviert_und_behaelt_die_marke() {
     let gemeldet: Vec<&String> = weg.deaktiviert.iter().flat_map(|k| &k.sitzungen).collect();
     assert_eq!(gemeldet, vec![&sitzung]);
     for konto in &neu.konten {
-        assert_eq!(aktiv(&pool, konto.benutzer_id).await, 0, "{}", konto.benutzername);
+        assert_eq!(
+            aktiv(&pool, konto.benutzer_id).await,
+            0,
+            "{}",
+            konto.benutzername
+        );
         assert_eq!(sitzungen(&pool, konto.benutzer_id).await, 0);
         assert_eq!(
             anzahl(
@@ -344,6 +356,67 @@ async fn neuer_import_nimmt_deaktivierte_konten_wieder() {
     );
 }
 
+/// Ein wieder genommenes Übungskonto beginnt von vorn (Final-Review LLH-2497): Rollen und
+/// Anzeigename wie neu, keine Passkeys, kein TOTP, keine Recovery-Codes. Sonst käme der vorige
+/// Übende per Passkey ohne das neue Einmalpasswort hinein, oder der nächste scheiterte am
+/// Zweitfaktor auf fremdem Telefon.
+#[tokio::test]
+async fn neuer_import_setzt_ein_wieder_genommenes_konto_auf_anfang() {
+    let pool = crate::db::test_pool().await;
+    let org = org_mit_admin(&pool, 1).await;
+    let erst = importieren(&pool, &org, &vorlagen("a")).await.unwrap();
+    let id = erst.konten[1].benutzer_id;
+    for sql in [
+        "UPDATE benutzer SET system_rolle = 'admin', org_rolle = 'fuehrungskraft', \
+         anzeigename = 'Bastelname', totp_secret = 'geheim', totp_aktiviert = 1, \
+         totp_letzter_schritt = 7, totp_fehlversuche = 3, totp_gesperrt_bis = 99 WHERE id = ?",
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+         VALUES (?, x'01', x'02')",
+        "INSERT INTO totp_recovery_code (benutzer_id, code_hash) VALUES (?, 'h')",
+    ] {
+        sqlx::query(sql).bind(id).execute(&pool).await.unwrap();
+    }
+    entfernen(&pool, &org).await;
+
+    let wieder = importieren(&pool, &org, &vorlagen("b")).await.unwrap();
+
+    let konto = &wieder.konten[1];
+    assert_eq!(konto.benutzer_id, id);
+    assert_eq!(konto.passkeys_entfernt, 1);
+    assert_eq!(wieder.konten[0].passkeys_entfernt, 0);
+    let (system, org_rolle, name, secret, totp, schritt, fehl, gesperrt): (
+        String,
+        String,
+        String,
+        Option<String>,
+        i64,
+        Option<i64>,
+        i64,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT system_rolle, org_rolle, anzeigename, totp_secret, totp_aktiviert, \
+         totp_letzter_schritt, totp_fehlversuche, totp_gesperrt_bis FROM benutzer WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (system.as_str(), org_rolle.as_str(), name.as_str()),
+        ("keiner", "keine", "Übung Mitarbeit (Starkregen)")
+    );
+    assert_eq!(
+        (secret, totp, schritt, fehl, gesperrt),
+        (None, 0, None, 0, None)
+    );
+    for sql in [
+        "SELECT COUNT(*) FROM webauthn_credential WHERE benutzer_id = ?",
+        "SELECT COUNT(*) FROM totp_recovery_code WHERE benutzer_id = ?",
+    ] {
+        assert_eq!(anzahl(&pool, sql, id).await, 0, "{sql}");
+    }
+}
+
 #[tokio::test]
 async fn neuer_import_nimmt_auch_von_hand_reaktivierte_konten() {
     let pool = crate::db::test_pool().await;
@@ -390,7 +463,10 @@ async fn neu_importieren_in_einer_transaktion_laesst_konten_aktiv() {
     .unwrap();
 
     assert_eq!(weg.deaktiviert.len(), 2);
-    assert!(weg.deaktiviert.iter().any(|k| k.sitzungen == vec![sitzung.clone()]));
+    assert!(weg
+        .deaktiviert
+        .iter()
+        .any(|k| k.sitzungen == vec![sitzung.clone()]));
     for konto in &wieder.konten {
         assert!(konto.wieder_genutzt);
         assert_eq!(aktiv(&pool, konto.benutzer_id).await, 1);

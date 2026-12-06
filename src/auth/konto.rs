@@ -69,9 +69,12 @@ pub(crate) async fn deaktivieren_tx(
         .execute(&mut *conn)
         .await?;
     let sitzungen = session::konto_deaktiviert(&mut *conn, benutzer_id).await?;
-    let widerrufene_schluessel =
-        crate::auth::unterschrift::repo::alle_des_benutzers_widerrufen(&mut *conn, benutzer_id, jetzt)
-            .await?;
+    let widerrufene_schluessel = crate::auth::unterschrift::repo::alle_des_benutzers_widerrufen(
+        &mut *conn,
+        benutzer_id,
+        jetzt,
+    )
+    .await?;
     Ok(KontoDeaktiviert {
         sitzungen,
         widerrufene_schluessel,
@@ -101,12 +104,12 @@ pub(crate) async fn nach_namen_tx(
     conn: &mut SqliteConnection,
     benutzername: &str,
 ) -> Result<Option<(i64, i64)>, AppError> {
-    Ok(sqlx::query_as(
-        "SELECT id, org_id FROM benutzer WHERE benutzername = ? COLLATE NOCASE",
+    Ok(
+        sqlx::query_as("SELECT id, org_id FROM benutzer WHERE benutzername = ? COLLATE NOCASE")
+            .bind(benutzername)
+            .fetch_optional(&mut *conn)
+            .await?,
     )
-    .bind(benutzername)
-    .fetch_optional(&mut *conn)
-    .await?)
 }
 
 #[cfg(test)]
@@ -167,11 +170,12 @@ mod tests {
         session::anlegen(&pool, id, None, Anmeldeweg::Passwort)
             .await
             .unwrap();
-        let sitzung: String = sqlx::query_scalar("SELECT kennung FROM session WHERE benutzer_id = ?")
-            .bind(id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let sitzung: String =
+            sqlx::query_scalar("SELECT kennung FROM session WHERE benutzer_id = ?")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         let mut conn = pool.acquire().await.unwrap();
         let weg = deaktivieren_tx(&mut conn, id, "2026-12-06 08:00:00")
             .await

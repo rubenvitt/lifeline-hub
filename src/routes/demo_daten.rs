@@ -25,7 +25,7 @@ use sqlx::SqliteConnection;
 use utoipa::ToSchema;
 
 use crate::app::AppState;
-use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel};
+use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::AdminUser;
 use crate::auth::Benutzer;
 use crate::demo::entfernen::DeaktiviertesKonto;
@@ -87,7 +87,8 @@ async fn uebungskonten_vorbereiten(
     let mut konten = Vec::with_capacity(2);
     for rolle in [UebungskontoRolle::Fuehrung, UebungskontoRolle::Mitarbeit] {
         let einmalpasswort = crate::auth::passwort_wechsel::erzeuge_einmalpasswort();
-        let passwort_hash = crate::auth::provider::password::hash_gedrosselt(&einmalpasswort).await?;
+        let passwort_hash =
+            crate::auth::provider::password::hash_gedrosselt(&einmalpasswort).await?;
         konten.push((
             UebungskontoVorlage {
                 rolle,
@@ -118,18 +119,32 @@ async fn uebungskonten_nachlauf(
             benutzername: &konto.benutzername,
         };
         let aktionen: &[AdminAktion] = if konto.wieder_genutzt {
-            &[AdminAktion::BenutzerReaktiviert, AdminAktion::EinmalpasswortVergeben]
+            &[
+                AdminAktion::BenutzerReaktiviert,
+                AdminAktion::EinmalpasswortVergeben,
+            ]
         } else {
-            &[AdminAktion::BenutzerAngelegt, AdminAktion::EinmalpasswortVergeben]
+            &[
+                AdminAktion::BenutzerAngelegt,
+                AdminAktion::EinmalpasswortVergeben,
+            ]
         };
         for &aktion in aktionen {
+            // Entfernte Passkeys des vorigen Übenden stehen wie beim Einmalpasswort der
+            // Benutzerverwaltung an der Vergabe.
+            let angaben = (aktion == AdminAktion::EinmalpasswortVergeben
+                && konto.passkeys_entfernt > 0)
+                .then(|| ZugangsAngaben {
+                    passkeys_entfernt: Some(konto.passkeys_entfernt),
+                    ..ZugangsAngaben::default()
+                });
             admin_audit::schreibe(
                 &state.pool,
                 AdminEintrag {
                     aktion,
                     akteur: admin,
                     ziel,
-                    angaben: None,
+                    angaben,
                     peer_ip,
                 },
             )

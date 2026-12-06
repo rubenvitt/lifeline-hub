@@ -47,6 +47,8 @@ pub struct UebungskontoErgebnis {
     pub wieder_genutzt: bool,
     /// Beim Wiedernehmen beendete Sitzungen (`live.melde_sitzung_ende` nach dem Commit).
     pub beendete_sitzungen: Vec<String>,
+    /// Beim Wiedernehmen entfernte Passkeys des vorigen Übenden (für die Spur).
+    pub passkeys_entfernt: i64,
 }
 
 /// Benutzername eines Übungskontos: instanzweit eindeutig über Lage und Organisation.
@@ -67,8 +69,37 @@ pub fn anzeigename(rolle: UebungskontoRolle, lage: DemoLage) -> String {
     format!("Übung {rolle} ({lage})")
 }
 
+/// Setzt ein wieder genommenes Übungskonto auf Anfang: Rollen und Anzeigename wie neu, TOTP aus
+/// samt Sperrzählern und Recovery-Codes, Passkeys weg. Sonst käme der vorige Übende per Passkey
+/// ohne das neue Einmalpasswort hinein, oder der nächste scheiterte an fremdem Zweitfaktor.
+/// Liefert die Zahl der entfernten Passkeys.
+async fn auf_anfang_tx(
+    conn: &mut SqliteConnection,
+    benutzer_id: i64,
+    anzeigename: &str,
+) -> Result<i64, AppError> {
+    sqlx::query(
+        "UPDATE benutzer SET system_rolle = ?, org_rolle = ?, anzeigename = ?, \
+         totp_secret = NULL, totp_aktiviert = 0, totp_letzter_schritt = NULL, \
+         totp_fehlversuche = 0, totp_gesperrt_bis = NULL WHERE id = ?",
+    )
+    .bind(SystemRolle::Keiner.as_str())
+    .bind(OrgRolle::Keine.as_str())
+    .bind(anzeigename)
+    .bind(benutzer_id)
+    .execute(&mut *conn)
+    .await?;
+    crate::auth::totp::storage::loesche_recovery_codes(&mut *conn, benutzer_id).await?;
+    let passkeys = sqlx::query("DELETE FROM webauthn_credential WHERE benutzer_id = ?")
+        .bind(benutzer_id)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+    Ok(passkeys as i64)
+}
+
 /// Legt die Übungskonten des Imports an oder nimmt demo-markierte Konten desselben Namens wieder
-/// (aktiv, neuer Hash, Änderungszwang, Sitzungen enden), markiert sie am Kopf `import_id` und
+/// (aktiv, neuer Hash, Änderungszwang, Sitzungen enden, auf Anfang gesetzt), markiert sie am Kopf `import_id` und
 /// nimmt sie in den Demo-Einsatz auf. Ein nicht markiertes Konto desselben Namens (in jeder
 /// Schreibung) oder eines anderer Org bricht mit `Conflict` ab und nennt den Namen.
 pub(super) async fn anlegen_tx(
@@ -83,7 +114,7 @@ pub(super) async fn anlegen_tx(
     for vorlage in vorlagen {
         let name = benutzername(vorlage.rolle, lage, org_id);
         let anzeige = anzeigename(vorlage.rolle, lage);
-        let (benutzer_id, wieder_genutzt, beendete_sitzungen) =
+        let (benutzer_id, wieder_genutzt, beendete_sitzungen, passkeys_entfernt) =
             match konto::nach_namen_tx(conn, &name).await? {
                 None => {
                     let id = konto::anlegen_tx(
@@ -98,11 +129,12 @@ pub(super) async fn anlegen_tx(
                         },
                     )
                     .await?;
-                    (id, false, Vec::new())
+                    (id, false, Vec::new(), 0)
                 }
                 Some((id, konto_org)) if konto_org == org_id && ist_markiert(conn, id).await? => {
                     let beendet = konto::reaktivieren_tx(conn, id, &vorlage.passwort_hash).await?;
-                    (id, true, beendet)
+                    let passkeys = auf_anfang_tx(conn, id, &anzeige).await?;
+                    (id, true, beendet, passkeys)
                 }
                 Some(_) => {
                     return Err(AppError::Conflict(format!(
@@ -141,6 +173,7 @@ pub(super) async fn anlegen_tx(
             rolle: vorlage.rolle,
             wieder_genutzt,
             beendete_sitzungen,
+            passkeys_entfernt,
         });
     }
     Ok(ergebnisse)

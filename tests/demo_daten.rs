@@ -1561,7 +1561,9 @@ async fn mitglieder_anzahl(app: &axum::Router, cookie: &str, einsatz: i64) -> us
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{v}");
-    v.as_array().unwrap_or_else(|| panic!("keine Liste: {v}")).len()
+    v.as_array()
+        .unwrap_or_else(|| panic!("keine Liste: {v}"))
+        .len()
 }
 
 async fn uebungskonten_aktiv(pool: &sqlx::SqlitePool) -> Vec<(String, i64)> {
@@ -1628,7 +1630,10 @@ async fn import_mit_uebungskonten_nennt_passwoerter_nur_in_der_antwort() {
             .unwrap();
     for p in &passwoerter {
         assert!(!status_json.contains(p.as_str()), "Passwort im Status");
-        assert!(berichte.iter().all(|b| !b.contains(p.as_str())), "im Bericht");
+        assert!(
+            berichte.iter().all(|b| !b.contains(p.as_str())),
+            "im Bericht"
+        );
         assert!(spur.iter().all(|s| !s.contains(p.as_str())), "in der Spur");
     }
     let konto = lage(&v, "starkregen")["bericht"]["je_art"]
@@ -1649,8 +1654,7 @@ async fn import_mit_uebungskonten_nennt_passwoerter_nur_in_der_antwort() {
         "/api/auth/login",
         "",
         Some(
-            &serde_json::json!({"benutzername": namen[0], "passwort": passwoerter[0]})
-                .to_string(),
+            &serde_json::json!({"benutzername": namen[0], "passwort": passwoerter[0]}).to_string(),
         ),
     )
     .await;
@@ -1811,7 +1815,11 @@ async fn import_mit_konten_entfernen_laesst_nur_deaktivierte_konten() {
         }
     }
     assert_eq!(
-        uebungskonten_aktiv(&pool).await.iter().map(|(_, a)| *a).collect::<Vec<_>>(),
+        uebungskonten_aktiv(&pool)
+            .await
+            .iter()
+            .map(|(_, a)| *a)
+            .collect::<Vec<_>>(),
         vec![0, 0]
     );
 }
@@ -1850,4 +1858,111 @@ async fn liste_zeigt_uebungskonten_als_demo() {
         assert_eq!(*demo, name.starts_with("uebung-"), "{name}");
     }
     assert_eq!(marken.iter().filter(|(_, d)| *d).count(), 2, "{marken:?}");
+}
+
+/// Neu importieren mit Häkchen über HTTP (Final-Review LLH-2497, Review Focus 1): no-store,
+/// neue Passwörter, die Sitzung des vorigen Übenden endet, sein Passwort und sein Passkey taugen
+/// nicht mehr, das neue Passwort verlangt den Wechsel.
+#[tokio::test]
+async fn neu_import_mit_uebungskonten_gibt_die_konten_frisch_heraus() {
+    let (app, pool) = common::setup_mit_optionen(AN).await;
+    let admin = common::login_cookie(&app, "admin", "startpw12").await;
+    let (status, _, erst) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{erst}");
+    let name = erst["uebungskonten"][1]["benutzername"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let altes_passwort = erst["uebungskonten"][1]["einmalpasswort"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Der vorige Übende hat sein Passwort gewechselt, ist angemeldet und hat einen Passkey.
+    sqlx::query("UPDATE benutzer SET passwort_wechsel_pflicht = 0 WHERE benutzername = ?")
+        .bind(&name)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let uebender = common::login_cookie(&app, &name, &altes_passwort).await;
+    sqlx::query(
+        "INSERT INTO webauthn_credential (benutzer_id, credential_id, public_key) \
+         SELECT id, x'0102', x'0304' FROM benutzer WHERE benutzername = ?",
+    )
+    .bind(&name)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (status, cache, neu) = mit_body(
+        &app,
+        &admin,
+        "POST",
+        "/api/demo-data/starkregen/reimport",
+        MIT_KONTEN,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{neu}");
+    assert_eq!(cache.as_deref(), Some("no-store"));
+    assert_eq!(neu["uebungskonten"][1]["benutzername"], name.as_str());
+    let neues_passwort = neu["uebungskonten"][1]["einmalpasswort"].as_str().unwrap();
+    assert_ne!(neues_passwort, altes_passwort);
+
+    let (status, _) = common::anfrage(&app, "GET", "/api/auth/me", &uebender, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "alte Sitzung beendet");
+    let anmelden = |passwort: String| {
+        let app = app.clone();
+        let name = name.clone();
+        async move {
+            common::anfrage(
+                &app,
+                "POST",
+                "/api/auth/login",
+                "",
+                Some(&serde_json::json!({"benutzername": name, "passwort": passwort}).to_string()),
+            )
+            .await
+        }
+    };
+    let (status, _) = anmelden(altes_passwort.clone()).await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "altes Passwort taugt nicht mehr"
+    );
+    let (status, v) = anmelden(neues_passwort.to_string()).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        serde_json::json!({"passwort_wechsel_erforderlich": true})
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM webauthn_credential w JOIN benutzer b ON b.id = w.benutzer_id \
+             WHERE b.benutzername = ?"
+        )
+        .bind(&name)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0,
+        "der Passkey des vorigen Übenden ist weg"
+    );
+    for aktion in ["benutzer_deaktiviert", "benutzer_reaktiviert"] {
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM admin_audit WHERE aktion = ?")
+                .bind(aktion)
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            2,
+            "{aktion}"
+        );
+    }
 }

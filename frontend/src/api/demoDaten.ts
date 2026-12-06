@@ -1,4 +1,4 @@
-import type { DemoDatenStatus, DemoImportAntwort, DemoImportOptionen, DemoLage } from './types';
+import type { DemoDatenStatus, DemoImportAntwort, DemoImportEingabe, DemoLage } from './types';
 import { apiGet, apiSend } from './client';
 
 /**
@@ -29,7 +29,7 @@ export function ladeDemoDatenStatus(): Promise<DemoDatenStatus> {
  *  ist. Die andere Lage bleibt unberührt (LLH-1576). */
 export function importiereDemoDaten(
   lage: DemoLage,
-  optionen: DemoImportOptionen,
+  optionen: DemoImportEingabe,
 ): Promise<DemoImportAntwort> {
   return apiSend<DemoImportAntwort>(`${PFAD}/${lage}`, 'POST', optionen);
 }
@@ -38,7 +38,7 @@ export function importiereDemoDaten(
  *  Transaktion; ohne aktiven Import ist es ein erstmaliger Import. */
 export function importiereDemoDatenNeu(
   lage: DemoLage,
-  optionen: DemoImportOptionen,
+  optionen: DemoImportEingabe,
 ): Promise<DemoImportAntwort> {
   return apiSend<DemoImportAntwort>(`${PFAD}/${lage}/reimport`, 'POST', optionen);
 }

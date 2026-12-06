@@ -32,8 +32,8 @@ use sqlx::SqliteConnection;
 
 use super::katalog::{self, KatalogIds};
 use super::stammdaten::{stammdaten_importieren_tx, StammdatenErgebnis};
-use super::uebungskonten::{UebungskontoErgebnis, UebungskontoVorlage};
 use super::szenario::{DokumentVorlage, Katalogeintrag, Punkt, Schritt, Vorgang};
+use super::uebungskonten::{UebungskontoErgebnis, UebungskontoVorlage};
 use super::{DemoBericht, DemoLage, DemoVorgang};
 use crate::error::AppError;
 use crate::katalog::StatusKategorie;
@@ -260,8 +260,8 @@ pub async fn importieren_mit_konten_tx(
 
     // 6c. Übungskonten (LLH-2316): nur mit Häkchen, nach dem Drehbuch, damit ihre Aufnahme nicht
     //     zwischen den Schritten im ETB steht.
-    let konten = super::uebungskonten::anlegen_tx(conn, org_id, import_id, einsatz_id, lage, konten)
-        .await?;
+    let konten =
+        super::uebungskonten::anlegen_tx(conn, org_id, import_id, einsatz_id, lage, konten).await?;
     if let Some(z) = stamm
         .je_art
         .iter_mut()

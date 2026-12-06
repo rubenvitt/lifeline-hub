@@ -2346,7 +2346,9 @@ pub async fn setze_mitgliedschaft(
                 "Die letzte Einsatzleitung kann nicht herabgestuft werden".into(),
             ));
         }
-        if mitglied_aufnehmen_tx(&mut *conn, einsatz_id, benutzer_id, rolle, fuehrungsstelle).await? {
+        if mitglied_aufnehmen_tx(&mut *conn, einsatz_id, benutzer_id, rolle, fuehrungsstelle)
+            .await?
+        {
             return Ok(true);
         }
 

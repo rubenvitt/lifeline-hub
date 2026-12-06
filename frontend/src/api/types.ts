@@ -237,7 +237,7 @@ export type DemoVorgang = S['DemoVorgang'];
 /** Antwort von Import und Neu-Import: der Status plus die Zugänge der Übungskonten (LLH-2316). */
 export type DemoImportAntwort = S['DemoImportAntwort'];
 /** Body von Import und Neu-Import (kein Backend-Schema, wie andere Eingabe-Bodies). */
-export interface DemoImportOptionen {
+export interface DemoImportEingabe {
   uebungskonten: boolean;
 }
 export type UebungskontoZugang = S['UebungskontoZugang'];
