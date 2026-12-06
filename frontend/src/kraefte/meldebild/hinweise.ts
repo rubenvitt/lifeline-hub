@@ -1,24 +1,28 @@
-import { relativ } from '../../anzeige/dauer';
+import { dauer, relativ } from '../../anzeige/dauer';
 import { einheitZeilen, type RasterZeile, type RueckmeldungAnzeige } from '../meldebildRaster';
+import type { Einstufung } from '../zeitachse';
 import { funkrufKurz } from './einheitenliste';
 
 /**
  * Was an einer Einheit hakt, mit dem auslösenden Mittel (LLH-2241, design.md D3): „KTW 85-2 nicht
- * einsatzbereit“ statt „1 Ausfall“. Liest nur Rasterzeilen; dieselben Gründe wie
- * `toenungsGruende`, aber je Mittel ein Eintrag.
+ * einsatzbereit“ statt „1 Ausfall“. Liest Rasterzeilen, dieselben Gründe wie `toenungsGruende`,
+ * aber je Mittel ein Eintrag; dazu die Einstufung der Dienstzeit (LLH-2501, `buildEinstufungen`),
+ * die nicht tönt.
  */
 export type HinweisArt =
   | 'ausfall_fahrzeug'
   | 'ausfall_person'
   | 'rueckmeldung_ueberfaellig'
   | 'rueckmeldung_keine'
+  | 'dienst_zu_lang'
+  | 'ruhe_zu_kurz'
   | 'material';
 
 export interface Hinweis {
   art: HinweisArt;
   rolle: 'alarm' | 'achtung';
   text: string;
-  /** Schlüssel der Mittelzeile, die der Seitenblick hervorhebt; `null` bei der Rückmeldung. */
+  /** Schlüssel der Mittelzeile, die der Seitenblick hervorhebt; `null` bei Rückmeldung und Dienst. */
   mittelKey: string | null;
 }
 
@@ -40,9 +44,27 @@ function eigeneMittel(z: RasterZeile): RasterZeile[] {
   return aus(z.children ?? []);
 }
 
+/** Der Befund der Dienstzeit; Dauern wie im Tooltip der Einstufung (`einstufungText`). */
+function dienstHinweis(e: Einstufung): Hinweis {
+  return e.wort === 'zu_lang'
+    ? {
+        art: 'dienst_zu_lang',
+        rolle: 'achtung',
+        text: `Dienst zu lang, ${dauer(e.streckeMinuten)}`,
+        mittelKey: null,
+      }
+    : {
+        art: 'ruhe_zu_kurz',
+        rolle: 'achtung',
+        text: e.ruheMinuten == null ? 'Ruhe zu kurz' : `Ruhe zu kurz, ${dauer(e.ruheMinuten)}`,
+        mittelKey: null,
+      };
+}
+
 export function hinweiseDerEinheit(
   z: RasterZeile,
   r: RueckmeldungAnzeige | null | undefined,
+  einstufung?: Einstufung | null,
 ): Hinweis[] {
   const ausfall: Hinweis[] = [];
   const material: Hinweis[] = [];
@@ -92,18 +114,20 @@ export function hinweiseDerEinheit(
       mittelKey: null,
     });
   }
-  return [...ausfall, ...rueckmeldung, ...material];
+  const dienst = einstufung ? [dienstHinweis(einstufung)] : [];
+  return [...ausfall, ...rueckmeldung, ...dienst, ...material];
 }
 
 /** Alle Hinweise in Baumfolge, rekursiv samt Untereinheiten; „Ohne Einheit“ trägt keine. */
 export function alleHinweise(
   zeilen: readonly RasterZeile[],
   rJe: ReadonlyMap<string, RueckmeldungAnzeige>,
+  einstufungen?: ReadonlyMap<number, Einstufung> | null,
 ): HinweisEintrag[] {
   return einheitZeilen(zeilen).flatMap((z) =>
     z.einheitId == null
       ? []
-      : hinweiseDerEinheit(z, rJe.get(z.key)).map((h) => ({
+      : hinweiseDerEinheit(z, rJe.get(z.key), einstufungen?.get(z.einheitId)).map((h) => ({
           ...h,
           einheitId: z.einheitId!,
           einheitKey: z.key,

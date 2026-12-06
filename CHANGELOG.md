@@ -1,3 +1,109 @@
+## [1.0.0-alpha.216](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.215...v1.0.0-alpha.216) (2026-12-06)
+
+### Wichtige Änderungen
+
+- **Gekoppelte Geräte halten jetzt einen engen Stand ohne Netz.** Bisher hielt ein gekoppeltes Gerät nichts auf der Platte. Jetzt startet es nach einem Neustart ohne Netz aus seinem Stand und meldet sich selbst wieder an.
+  - Die Frist beträgt höchstens 24 Stunden oder bis zum Ende der Kopplung, je nachdem, was früher eintritt. Verglichen wird mit der Serveruhr.
+  - UHS-Tablet und UHS-Laptop halten die Patientenliste ihrer UHS. Die **Bildschirmsperre am Gerät ist dafür Pflicht**, die Kopplungsmaske weist darauf hin.
+  - Beim Widerruf der Kopplung wird der Stand am Gerät gelöscht.
+  - Lagemonitor und Helfer halten weiterhin nichts.
+- **Neue Datenbankmigrationen:** Index für Chat-Anhänge, Verknüpfung von Meldung und Auftrag sowie die Marke für Übungskonten.
+- **Schnittstellen erweitert:** Aufträge nennen ihre Meldung, Meldungen tragen den Verknüpfungsstatus. Neu sind außerdem Abrufe für Speicherbelegung und abgerufene Veranstaltungen sowie Bearbeiten und Entfernen von Sprechgruppen. Der Demo-Import nimmt den neuen Parameter „Übungskonten“ an.
+- **Sperre des Push-Relais für iOS gilt nur noch 15 Minuten statt einen Tag.** Ein gesperrter Hub fragt alle 15 Minuten beim Relais nach. Der ELW springt nicht ein.
+- **Anbindungen:** Die Rechte „Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen an einer Anbindung keinen Weg. Sie sind bei der Auswahl gesperrt und mit „(ohne Wirkung)“ markiert. Alarme und Positionen kommen über Einwurf-Zugänge.
+
+### Einsatztagebuch und Zeiteingaben
+
+- Liegt eine Ereigniszeit mehr als 60 Sekunden in der Zukunft, fragt die Anwendung einmal nach („Trotzdem speichern“). Das gilt für:
+  - Einsatztagebuch und Meldungen
+  - Aufträge
+  - Infotelefon
+  - Verpflegung
+  - Ablösung
+  - Lagebesprechung
+  - Lagebericht (Rückfrage bei der Freigabe)
+  - Alarmzeit
+  - Fernmeldeskizze (gezeichnet am, DTG)
+- Fristfelder erkennen eine knapp vergangene Zeit (bis 60 Minuten). Sie wird auf morgen gelegt und in Achtung angezeigt, etwa „morgen · in 23 h 51 min“.
+- Läuft „Gültig bis“ eines Maschinenzugangs ab, wird die Freigabe sofort beendet und der Ablauf steht mit dem Zeitpunkt im Einsatztagebuch. Am Spiegel geht das Ende als Antrag an den Führer.
+
+### Kräfte und Mittel
+
+- Die Sicht „Braucht Aufmerksamkeit“ in der Kräfteübersicht zeigt jetzt auch „Dienst zu lang“ und „Ruhe zu kurz“, gleich eingestuft wie die Alarmzeile.
+  - Der Hinweis führt über „Ablösung planen“ zur Schicht der Einheit.
+- Ein Sprung auf eine Kraft, einen Posten oder ein Fahrzeug setzt sich gegen den gemerkten Filter durch. Verbirgt ein Filter der offenen Liste das Ziel, nennt eine Leiste das und bietet das Zurücksetzen an.
+- Einheiten-Vorlagen sind an beiden Enden sichtbar:
+  - Fahrzeug- und Personalseite zeigen ihre Vorlagen.
+  - Die Materialliste hat die Spalte „Vorlagen“, die bei langen Einträgen umbricht.
+  - In der Vorlage lassen sich Fahrzeug, Person und Material direkt anlegen.
+- Der Block „Material“ an Fahrzeug und Bereitstellungsraum erscheint ohne Freigabe gesperrt mit Grund statt zu fehlen.
+- Bereitstellungsräume und Nachforderungen zeigen einander:
+  - Der Bereitstellungsraum listet erwartete Nachforderungen.
+  - Die Liste hat die Spalte „Erwartet“.
+  - Ein unbekannter Name unter „Wohin“ lässt sich als Bereitstellungsraum anlegen.
+- Einsatzabschnitte: Einheiten lassen sich im Abschnitt hinzufügen und lösen, ein Abschnitt lässt sich direkt anlegen. „Einheit bilden“ fragt jetzt den Abschnitt.
+- Das Organigramm bietet bei „n Einheiten ohne Führer“ den Ausweg „Einheitsführer eintragen“.
+- Eine aufgelöste Einheit springt aus „Rückmeldung überfällig“ und „Dienst zu lang“ zur Einheit selbst statt in die Kräfteübersicht.
+- Der Sammel-Sprung des Eingangsbands führt je nach Art auf die passende eingegrenzte Sicht. Beispiele sind überfällige Nachforderungen, fällige Erinnerungen und der Ablösungsplan.
+- Der Kennzahl-Sprung am Handy behält Abschnitt und Träger.
+
+### Meldungen, Aufträge und Befehle
+
+- Eine Meldung lässt sich nachträglich mit einem bestehenden Auftrag verknüpfen und wieder lösen. Der Auftrag nennt seine Meldung.
+- Einheit und Abschnitt zeigen ihre Aufträge.
+- Die Empfänger eines Befehls (Abschnitt, Einheit) führen auf ihre Ansicht, auch im Verteiler von Befehl und Lagebericht.
+  - Am gekoppelten Gerät gibt es diese Links nicht mehr, sie führten dort ins Leere.
+- Die Kennzahlen „Unbearbeitet“ und „Bestätigung überfällig“ öffnen die Sicht auf genau die gezählten Meldungen.
+
+### Betroffene und Betreuung
+
+- Die UHS lässt sich direkt aus der Betroffenenliste setzen:
+  - Stift an der Verbleib-Zelle
+  - Zeilenmenü mit „In UHS aufnehmen“, „Verlegen“ und „Austragen“ (mit „Rückgängig“)
+  - Platzwahl im Dialog
+  - geplante UHS wählbar (werden beim Aufnehmen aktiviert)
+  - „UHS anlegen“ mit Rückkehr zur Person
+- Ohne Freigabe des Moduls Unfallhilfsstellen sind die UHS-Einträge gesperrt und nennen den Grund.
+- In der Betreuungsübersicht führen „Voll/überbelegt“ und „Frei“ 0 auf die vollen Stellen.
+- Helfer-App für iOS und Android: Erstehelfer sichten Patienten am Handy ohne Hub, Einsatz oder Einrichtung.
+  - PAT-Nummer scannen oder eintippen, Kategorie antippen.
+  - Es gibt Übersicht, Patientenverlauf, Nachsichtung, Notiz und Fundort.
+  - „Sichtung beenden“ und „Als PDF teilen“ stehen zur Verfügung.
+  - Die Daten liegen verschlüsselt auf dem Gerät und sind 72 Stunden gültig.
+
+### Kommunikation
+
+- Sprechgruppen lassen sich von beiden Seiten pflegen, in der Kanalbelegung und in der Fernmeldeskizze:
+  - Teilnehmer hinzufügen und lösen (mit „Rückgängig“)
+  - einsatzlokale Sprechgruppen bearbeiten und entfernen, das Entfernen erst, wenn sie keine Teilnehmer mehr haben
+  - neue Sprechgruppen aus der Palette oder aus „Verbinden mit …“ anlegen
+  - ohne Schreibrecht gesperrt mit Grund
+- Der Lagemonitor bietet „Gerät abmelden …“ mit Rückfrage. Die Darstellung heißt dort wie überall „Hell / Dunkel / System“.
+
+### Verwaltung und Anbindungen
+
+- Neue Sektion „Speicher“ in den Einsatz-Einstellungen: Sie zeigt Belegung, Hinweisgrenze, Ablagen und größte Dateien mit „Öffnen“. Der Hinweis „Viel Speicher belegt“ führt jetzt dorthin. Einzelne Dokumente lassen sich per Link in der Ablage hervorheben.
+- Anbindungen:
+  - Die Freigabe privater Netze heißt überall „Ziel im lokalen Netz erlauben“.
+  - Die Adapteransicht zeigt abgerufene Veranstaltungen mit Zeitraum, Art, Status, Ort und Veranstalter.
+- Der Demo-Import kann Übungskonten (Führung, Mitarbeit) anlegen.
+  - Die Einmalpasswörter erscheinen nur einmal in einem Dialog.
+  - Beim Entfernen werden die Konten deaktiviert.
+  - Ein wieder genommenes Konto wird vollständig zurückgesetzt.
+- Die Übungslage Starkregen ist umfangreicher. Sie enthält jetzt:
+  - Nachforderungen
+  - eine Feldküche mit Verpflegung
+  - Tierfälle
+  - verortete Schäden
+  - laufende Ablösungen
+  - einen Einsatzort
+  - Dabei werden keine überfälligen Vorwarnungen aus der Vergangenheit ausgelöst.
+
+### Betrieb
+
+- Das Kapitel „Ohne Netz“ enthält eine Tabelle, was je Modul offline geht und warum Übriges nicht.
+- Betriebs- und Anwenderdokumentation nennen die Frist beim Geräteverlust und die Pflicht zur Bildschirmsperre.
+
 ## [1.0.0-alpha.215](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.214...v1.0.0-alpha.215) (2026-12-05)
 
 ### Wichtige Änderungen

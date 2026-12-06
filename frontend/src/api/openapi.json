@@ -4569,7 +4569,8 @@
           "erstellt_at",
           "totp_aktiviert",
           "passwort_gesetzt",
-          "passkey_anzahl"
+          "passkey_anzahl",
+          "ist_demo"
         ],
         "properties": {
           "aktiv": {
@@ -4587,6 +4588,10 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "ist_demo": {
+            "type": "boolean",
+            "description": "`true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die\nDemo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`."
           },
           "org_id": {
             "type": "integer",
@@ -6309,6 +6314,28 @@
           }
         }
       },
+      "DemoImportAntwort": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DemoDatenStatus"
+          },
+          {
+            "type": "object",
+            "required": [
+              "uebungskonten"
+            ],
+            "properties": {
+              "uebungskonten": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UebungskontoZugang"
+                }
+              }
+            }
+          }
+        ],
+        "description": "Antwort von Import und Neu-Import: der Status wie bei `GET`, dazu die Zugänge der\nÜbungskonten (leer ohne Häkchen)."
+      },
       "DemoImportKopf": {
         "type": "object",
         "description": "Kopf eines aktiven Imports.",
@@ -6392,7 +6419,8 @@
           "material",
           "einheit_vorlage",
           "schichtmodell",
-          "planung"
+          "planung",
+          "konto"
         ]
       },
       "DemoVorgang": {
@@ -24631,6 +24659,39 @@
               "null"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "UebungskontoRolle": {
+        "type": "string",
+        "description": "Welches der beiden Übungskonten. Wire == `as_str()`.",
+        "enum": [
+          "fuehrung",
+          "mitarbeit"
+        ]
+      },
+      "UebungskontoZugang": {
+        "type": "object",
+        "description": "Zugang eines Übungskontos; nur in dieser einen Antwort sichtbar.",
+        "required": [
+          "benutzername",
+          "anzeigename",
+          "rolle",
+          "einmalpasswort"
+        ],
+        "properties": {
+          "anzeigename": {
+            "type": "string"
+          },
+          "benutzername": {
+            "type": "string"
+          },
+          "einmalpasswort": {
+            "type": "string",
+            "description": "Einmalpasswort; die erste Anmeldung verlangt ein neues."
+          },
+          "rolle": {
+            "$ref": "#/components/schemas/UebungskontoRolle"
           }
         }
       },

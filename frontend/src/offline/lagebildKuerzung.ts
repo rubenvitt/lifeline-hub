@@ -270,6 +270,30 @@ function mitgliedKuerzen(m: unknown): unknown {
   };
 }
 
+/**
+ * Das UHS-Detail am gekoppelten Gerät (LLH-2493, Review): jede Belegung ohne ihre Notiz, einen
+ * Freitext zur Person (Zuweisungsdialog, Austrittsgrund). Was eine Person auf der Platte nicht
+ * trägt, trägt auch ihre Belegung nicht. Markiert wie eine Person, damit die Anzeige
+ * „nicht geladen“ statt eines Strichs zeigt ({@link belegungNotizNichtGeladen}).
+ */
+function uhsDetailKuerzen(d: unknown): unknown {
+  if (d === null || typeof d !== 'object') return d;
+  const quelle = d as { belegungen?: unknown };
+  if (!Array.isArray(quelle.belegungen)) return d;
+  return {
+    ...quelle,
+    belegungen: quelle.belegungen.map((b: unknown) =>
+      b !== null && typeof b === 'object' ? { ...b, notiz: null, [MARKE]: ['notiz'] } : b,
+    ),
+  };
+}
+
+/** Ist die Notiz dieser Belegung ohne Netz nicht geladen? Dann ist sie weder leer noch „—“. */
+export function belegungNotizNichtGeladen(b: object): boolean {
+  const marke = (b as { [MARKE]?: unknown })[MARKE];
+  return Array.isArray(marke) && marke.includes('notiz');
+}
+
 /** Projektion je Prefix einer Liste: sie gilt je Element. */
 const KUERZUNG: Partial<Record<string, (p: unknown) => unknown>> = {
   [EINSATZ_KEYS.personen]: personKuerzen,
@@ -280,6 +304,7 @@ const KUERZUNG: Partial<Record<string, (p: unknown) => unknown>> = {
 /** Projektion je Prefix eines einzelnen Objekts: sie gilt dem Objekt selbst. */
 const KUERZUNG_EINZELN: Partial<Record<string, (d: unknown) => unknown>> = {
   [EINSATZ_KEYS.fuehrungsstelle]: fuehrungsstelleKuerzen,
+  [EINSATZ_KEYS.uhsDetail]: uhsDetailKuerzen,
 };
 
 /** Kürzt einen Eintrag des Lagebilds, falls sein Prefix eine Projektion hat; sonst derselbe

@@ -13,9 +13,9 @@ import { GeraeteKarte } from './GeraeteKarte';
  * „Kopplung beendet“ statt der Anmeldung (LFH-892, Spec `feldgeraet-bedienung`): Ziel jedes 401
  * eines Geräts. Keine Anmeldemaske für Personen; der einzige Weg weiter ist ein neuer Code.
  *
- * Ohne Netz lässt sich nicht unterscheiden, ob die Kopplung endete oder nur die Verbindung fehlt
- * (ein Gerät hält kein Lagebild vor, design.md D8). Die Seite sagt das und prüft von selbst,
- * sobald das Netz zurück ist.
+ * Ohne Netz lässt sich nicht unterscheiden, ob die Kopplung endete oder nur die Verbindung fehlt.
+ * Hierher kommt ein Gerät ohne Netz nur ohne gültigen eigenen Stand (Lagemonitor, Frist
+ * abgelaufen; ADR-0165). Die Seite sagt das und prüft von selbst, sobald das Netz zurück ist.
  *
  * Was das Gerät noch nicht übertragen hat, nennt sie als Anzahl, ohne Inhalt und ohne Verwerfen
  * (LLH-1331, design.md D4): ohne Sitzung hat niemand einen Code der Einsatzleitung. Übertragen

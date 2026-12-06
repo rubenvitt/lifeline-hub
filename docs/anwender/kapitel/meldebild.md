@@ -40,8 +40,9 @@ setzen Status, tragen nach und streichen.
 3. Unter „Braucht Aufmerksamkeit“ lesen, was an welcher Einheit hakt, je betroffenem Mittel ein
    Eintrag, Einheit für Einheit in der Folge der Liste. Je Einheit stehen zuerst Ausfälle („KTW
    85-2 nicht einsatzbereit“, „Name ausgefallen“), dann die
-   Rückmeldung („Rückmeldung überfällig, 40 min“, „Keine Rückmeldung“), zuletzt Material
-   („Material: Sanitätsrucksack, Desinfektion nötig“). Ein Klick auf einen Eintrag öffnet den
+   Rückmeldung („Rückmeldung überfällig, 40 min“, „Keine Rückmeldung“), dann die Dienstzeit in
+   Gelb („Dienst zu lang, 13 h 20 min“, „Ruhe zu kurz, 5 h“, siehe „Einsatzdauer und Ruhezeit“),
+   zuletzt Material („Material: Sanitätsrucksack, Desinfektion nötig“). Ein Klick auf einen Eintrag öffnet den
    Seitenblick der Einheit und hebt dort das betroffene Mittel hervor. Bei mehr als sechs Einträgen
    zeigt „alle n zeigen“ die Liste auf „Aufmerksamkeit“ eingegrenzt. Hakt nichts, fehlt das Paneel.
    Solange der Mauszeiger auf der Einheitenliste steht, behält das Paneel seine Höhe, damit die
@@ -61,13 +62,14 @@ setzen Status, tragen nach und streichen.
 5. Zum Eingrenzen in der Werkzeugzeile eine Sicht wählen, jede mit ihrer Zahl:
    - **Alle**: jede Einheit.
    - **Aufmerksamkeit**: Einheiten mit mindestens einem Eintrag unter „Braucht Aufmerksamkeit“.
-     Eine Einheit kommt von selbst dazu, sobald ihre Rückmeldefrist verstreicht.
+     Eine Einheit kommt von selbst dazu, sobald ihre Rückmeldefrist verstreicht oder ihr Dienst
+     zu lang wird.
    - **Ohne Auftrag**: Einheiten, an die kein offener oder laufender Auftrag gerichtet ist.
    - **Frei**: Einheiten, die selbst oder mit einem ihrer Fahrzeuge verfügbar sind.
 
    Kann die App die Aufträge gerade nicht lesen (keine Freigabe, Laden, Fehler), ist „Ohne
    Auftrag“ grau und nennt den Grund; ebenso „Aufmerksamkeit“ ohne lesbare Meldungen, weil dann
-   die Rückmeldungen fehlen.
+   die Rückmeldungen fehlen, und ohne lesbare Dienstzeiten („Dienstzeiten nicht abrufbar“).
 6. Daneben in „Suche...“ einen Namen eingeben oder unter „Abschnitt“ oder „Trägerorganisation“
    wählen. Die Suche findet Einheiten und Funkrufnamen, auch Fahrzeuge, Personen und Material;
    die Liste zeigt nur Einheiten mit Treffer (dazu ihre Obereinheit), und der Seitenblick hebt den
@@ -430,6 +432,15 @@ Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einh
 Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Öffnen“ führt
 zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit in dieser Übersicht. „Ruhe zu kurz“
 bringt keinen Eingang, nur den Eintrag in „Was brennt“.
+
+In der Kräfteübersicht steht die Einstufung einer Einheit außerdem als gelber Hinweis unter
+„Braucht Aufmerksamkeit“, in der Spalte „Lage“ und im Seitenblick, etwa „Dienst zu lang, 13 h
+20 min“; die Sicht „Aufmerksamkeit“ zeigt genau die Einheiten, die „Was brennt“ unter „zu lang“
+und „Ruhe zu kurz“ nennt. Wie jeder gelbe Hinweis gibt sie der Zeile links einen gelben Rand;
+Zahlen und Meldeblatt bleiben davon unberührt. Im Seitenblick
+trägt der Hinweis „Ablösung planen“: es führt zur laufenden Schicht der Einheit, auch zu der, die
+eine Untereinheit von ihrer Einheit erbt; läuft keine, zu „Ohne Schicht“ in der Ablösung. Ohne
+Freigabe der Ablösung ist der Knopf gesperrt und nennt den Grund.
 
 ### Rechte
 

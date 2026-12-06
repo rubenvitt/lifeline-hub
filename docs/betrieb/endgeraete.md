@@ -66,7 +66,11 @@ verschlüsselt, sobald eine Bildschirmsperre gesetzt ist; private Laptops sind e
 Jedes Gerät sperrt sich nach kurzer Untätigkeit selbst und lässt sich nur mit Code, Passwort
 oder Biometrie entsperren. Richtwert: **höchstens 5 Minuten**, Handy und Tablet kürzer.
 Ausnahme ist ein Bildschirm, der offen stehen soll (Lagemonitor): Er läuft als gekoppeltes
-Gerät, nie unter einem persönlichen Konto.
+Gerät, nie unter einem persönlichen Konto, und hält nichts auf der Platte.
+
+**Pflicht am UHS-Tablet und UHS-Laptop:** Sie halten die Patientenliste ihrer UHS ohne Netz bis zu
+24 Stunden (ADR-0165). Ohne Bildschirmsperre wird keines gekoppelt; die Kopplungsmaske nennt das
+bei der Wahl der Ansicht.
 
 ### 3. Gemeinschaftsgeräte im ELW
 
@@ -81,8 +85,10 @@ Nicht zulässig: ein gemeinsames OS-Konto, in dem eine Person angemeldet bleibt 
 weiterarbeiten. Was dann geschrieben wird, steht unter ihrem Namen im Einsatztagebuch.
 
 Für Stellen, an denen ständig gewechselt wird (UHS, Betreuungsstelle), ist ein
-**gekoppeltes Gerät** der richtige Weg: Es hält kein Lagebild auf der Platte, und je Eintrag
-lässt sich angeben, wer ihn bestätigt.
+**gekoppeltes Gerät** der richtige Weg: Es hält nur den engen Stand seiner Ansicht auf der
+Platte (UHS: die Patientenliste der eigenen UHS ohne Freitexte und ohne Personendetail), höchstens
+24 Stunden und nie über das Ende der Kopplung hinaus, und je Eintrag lässt sich angeben, wer ihn
+bestätigt.
 
 ## Gerät verloren oder gestohlen
 
@@ -98,8 +104,10 @@ lässt sich angeben, wer ihn bestätigt.
      soll (etwa weil auch ihre Zugangsdaten verloren sind).
    - **Gekoppeltes Gerät:** in den Einstellungen des Einsatzes unter „Geräte“ **Widerrufen …**.
 3. Bekommt das verlorene Gerät wieder Netz, erhält es beim nächsten Kontakt eine Absage vom
-   Server und **löscht sein Lagebild selbst**. Ohne Netz bleibt es auf der Platte; dann schützt
-   nur die Geräteverschlüsselung (Vorgabe 1).
+   Server und **löscht sein Lagebild selbst**. Ohne Netz bleibt es auf der Platte; dann schützen
+   nur Geräteverschlüsselung und Bildschirmsperre (Vorgaben 1 und 2). Ein gekoppeltes Gerät
+   startet ohne Netz höchstens bis zum Ende seiner Kopplung, längstens 24 Stunden nach dem
+   letzten Kontakt, in seine Ansicht.
 4. **Datenschutz:** Auf dem Gerät lagen Gesundheitsdaten (Art. 9 DSGVO). Die Organisation prüft,
    ob eine Meldung nach Art. 33 DSGVO nötig ist. War das Gerät verschlüsselt und gesperrt, ist
    das Risiko in der Regel gering; das hält die Organisation mit dieser Begründung fest.

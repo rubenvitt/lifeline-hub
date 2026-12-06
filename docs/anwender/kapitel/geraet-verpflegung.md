@@ -2,7 +2,7 @@
 titel: Verpflegung am Gerät
 gruppen: [geraete]
 reihenfolge: 760
-quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/geraet/stellenName.ts, src/verpflegung/stellensicht.rs, src/geraet/stelle.rs, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/geraetSicht.ts, src/geraet/mod.rs, src/routes/verpflegung.rs, src/verpflegung/repo.rs]
+quellen: [frontend/src/pages/VerpflegungPage.tsx, frontend/src/geraet/stellenName.ts, src/verpflegung/stellensicht.rs, src/geraet/stelle.rs, frontend/src/verpflegung/ZeitfensterKarte.tsx, frontend/src/verpflegung/AusgabeAnsicht.tsx, frontend/src/verpflegung/ausgabeSammlung.ts, frontend/src/verpflegung/useAusgabeSammlung.ts, frontend/src/verpflegung/useAusgabeNachtragen.ts, frontend/src/verpflegung/VerpflegungDialoge.tsx, frontend/src/verpflegung/StellenListe.tsx, frontend/src/verpflegung/stellenKern.ts, frontend/src/verpflegung/empfaengerKern.ts, frontend/src/verpflegung/EmpfaengerStand.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/verpflegung/deckung.ts, frontend/src/verpflegung/verpflegungText.ts, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/geraetSicht.ts, src/geraet/mod.rs, src/routes/verpflegung.rs, src/verpflegung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -181,8 +181,10 @@ Ausgaben merkt das Gerät ohne Netz vor und sendet sie nach (siehe
 ausstehend“, und zählen noch nicht in „ausgegeben“ und „fehlt“; eine vorgemerkte Ausgabe an eine
 Einheit nimmt diese noch nicht aus „Ohne Ausgabe“, ihre Zeile zeigt „ausstehend … EP“. Wird das Tablet gesperrt, die Ansicht verlassen oder ein anderes
 Zeitfenster geöffnet, geht die offene Sammlung ohne Meldung in die Warteschlange; verloren geht
-nichts. Startet das Tablet ohne Netz neu, stehen keine Zeitfenster bereit, und es gibt nichts zu
-zählen; die Ausgabeansicht zeigt dann „Zeitfenster nicht geladen“. Löst die Einsatzleitung eine
+nichts. Startet das Tablet ohne Netz neu, öffnet es mit dem letzten Stand der Zeitfenster und
+Ausgaben, und das Zählen geht weiter. Dieser Stand gilt höchstens 24 Stunden nach der letzten
+Verbindung und höchstens bis zum Ende der Kopplung; danach startet das Tablet ohne Netz nicht mehr
+in seine Ansicht. Löst die Einsatzleitung eine
 Stelle auf, während das Tablet ohne Netz an ihr zählt, nimmt der Server die vor der Auflösung
 gezählten Ausgaben an; eine später gezählte lehnt er ab, sie steht dann unter „abgelehnt –
 prüfen“.

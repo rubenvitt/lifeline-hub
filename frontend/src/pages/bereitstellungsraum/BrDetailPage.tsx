@@ -285,7 +285,7 @@ export default function BrDetailPage() {
   });
 
   // Diesen BR als „zuletzt ausgewählt" merken — der Default-Einstieg landet wieder hier. Ein
-  // Gerät merkt nichts auf der Platte (`frontend/src/geraet/AGENTS.md`, „Nichts auf der Platte“).
+  // Gerät merkt keine Stelle (`frontend/src/geraet/AGENTS.md`, „Ein enger Stand auf der Platte“).
   const merken = geraet == null;
   useEffect(() => {
     if (merken && detailQuery.isSuccess) merkeLetztenBr(einsatzId, brId);

@@ -396,6 +396,12 @@ weitergegebener Link zeigen dieselbe Liste. Wer die Liste später über das Modu
 findet die Einschränkung vom letzten Mal, bis zur Abmeldung. Welche Spalten ausgeblendet sind,
 merkt sich das Gerät.
 
+Ein Sprung auf einen bestimmten Posten, etwa aus einer Nachforderung, öffnet die Liste ohne die
+Einschränkung vom letzten Mal, damit der Posten sicher dasteht; beim nächsten Öffnen über das
+Modulpanel gilt sie wieder. Verbirgt die Einschränkung der gerade offenen Liste das Ziel, steht
+darüber „‹Bezeichnung› ist vom Filter verborgen“; „‹Bezeichnung› zeigen“ setzt Suche und Filter
+zurück und führt an die Zeile.
+
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Material sieht. Disponieren, ändern, aufteilen, aus dem Einsatz nehmen und

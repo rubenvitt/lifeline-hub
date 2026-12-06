@@ -24,6 +24,7 @@ pub mod planung;
 pub mod stammdaten;
 pub mod szenario;
 pub mod szenario_stadtfest;
+pub mod uebungskonten;
 
 #[cfg(test)]
 mod entfernen_tests;
@@ -37,6 +38,8 @@ mod stadtfest_tests;
 mod stammdaten_tests;
 #[cfg(test)]
 pub(crate) mod test_hilfen;
+#[cfg(test)]
+mod uebungskonten_tests;
 
 wire_enum! {
     /// Eine Demo-Lage (LLH-1576, design.md D1). Wire == `as_str()` == `demo_import.szenario`
@@ -138,6 +141,9 @@ wire_enum! {
         Schichtmodell => "schichtmodell",
         /// Vorplanung ohne Einsatz (LLH-1585).
         Planung => "planung",
+        /// Übungskonto (LLH-2316, ADR-0164). Im Bericht: `angelegt`, `mitbenutzt` = wieder
+        /// genutzt, `entfernt` = deaktiviert; gelöscht wird ein Konto nie.
+        Konto => "konto",
     }
 }
 

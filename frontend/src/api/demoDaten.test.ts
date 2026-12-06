@@ -40,8 +40,8 @@ describe('api/demoDaten (LFH-690)', () => {
       http.delete('/api/demo-data/:lage', merke),
     );
     await ladeDemoDatenStatus();
-    await importiereDemoDaten('stadtfest');
-    await importiereDemoDatenNeu('stadtfest');
+    await importiereDemoDaten('stadtfest', { uebungskonten: false });
+    await importiereDemoDatenNeu('stadtfest', { uebungskonten: false });
     await entferneDemoDaten('starkregen');
     expect(gesehen).toEqual([
       'GET /api/demo-data',
@@ -51,13 +51,32 @@ describe('api/demoDaten (LFH-690)', () => {
     ]);
   });
 
+  it('Import und Neu-Import senden die Wahl der Übungskonten (LLH-2316)', async () => {
+    const bodies: unknown[] = [];
+    const merke = async ({ request }: { request: Request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ...NIE, uebungskonten: [] });
+    };
+    server.use(
+      http.post('/api/demo-data/:lage', merke),
+      http.post('/api/demo-data/:lage/reimport', merke),
+    );
+    const antwort = await importiereDemoDaten('starkregen', { uebungskonten: true });
+    await importiereDemoDatenNeu('stadtfest', { uebungskonten: false });
+    expect(bodies).toEqual([{ uebungskonten: true }, { uebungskonten: false }]);
+    expect(antwort.uebungskonten).toEqual([]);
+    expect(antwort.lagen).toEqual(NIE.lagen);
+  });
+
   it('reicht einen 409 als ApiError mit Servertext durch', async () => {
     server.use(
       http.post('/api/demo-data/starkregen', () =>
         HttpResponse.json({ error: 'Demo-Daten sind bereits importiert' }, { status: 409 }),
       ),
     );
-    const fehler = await importiereDemoDaten('starkregen').catch((e: unknown) => e);
+    const fehler = await importiereDemoDaten('starkregen', { uebungskonten: false }).catch(
+      (e: unknown) => e,
+    );
     expect(fehler).toBeInstanceOf(ApiError);
     expect((fehler as ApiError).status).toBe(409);
     expect((fehler as ApiError).message).toBe('Demo-Daten sind bereits importiert');

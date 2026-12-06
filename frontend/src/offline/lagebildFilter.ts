@@ -1,5 +1,10 @@
 import { type DehydrateOptions, type Query, type QueryClient } from '@tanstack/react-query';
-import { EINSATZ_KEYS, istLagebildOfflineKey } from '../api/queryKeys';
+import {
+  EINSATZ_KEYS,
+  istGeraetOfflineKey,
+  istLagebildOfflineKey,
+  type GeraetOfflineBindung,
+} from '../api/queryKeys';
 import { HOECHSTLIEGEZEIT_MS } from './lagebildStart';
 
 /**
@@ -86,7 +91,25 @@ function vorRaeummarke(qc: QueryClient, key: readonly unknown[], dataUpdatedAt: 
 }
 
 /**
- * Darf dieser Einzelstand auf die Platte bzw. zurück in den Speicher? Nur die Allowlist, nichts
+ * Bindung eines QueryClients an ein gekoppeltes Gerät (LLH-2493, ADR-0165), nur im Speicher.
+ * Gesetzt allein von `offline/lagebildSitzung.ts`, bevor ein Stand gelesen, wiederhergestellt oder
+ * gespeichert wird; ohne Bindung gilt das Lagebild einer Person.
+ */
+const GERAETE_BINDUNGEN = new WeakMap<QueryClient, GeraetOfflineBindung>();
+
+export function lagebildGeraetBinden(qc: QueryClient, bindung: GeraetOfflineBindung | null): void {
+  if (bindung) GERAETE_BINDUNGEN.set(qc, bindung);
+  else GERAETE_BINDUNGEN.delete(qc);
+}
+
+/** Positivliste des Clients: die Ansicht des gebundenen Geräts, sonst {@link istLagebildOfflineKey}. */
+function istOfflineKey(qc: QueryClient, key: readonly unknown[]): boolean {
+  const bindung = GERAETE_BINDUNGEN.get(qc);
+  return bindung ? istGeraetOfflineKey(bindung, key) : istLagebildOfflineKey(key);
+}
+
+/**
+ * Darf dieser Einzelstand auf die Platte bzw. zurück in den Speicher? Nur die Allowlist (bei einem Gerät die seiner Ansicht), nichts
  * Gesperrtes, nichts vor der Räummarke seines Einsatzes (LFH-996), und nur ein Stand, dessen
  * letzter Abruf höchstens {@link HOECHSTLIEGEZEIT_MS} zurückliegt: `bestaetigtAt` gilt je Benutzer — ein Einsatz, den niemand mehr öffnet, trüge
  * seinen alten Stand sonst unbegrenzt weiter, solange die Person anderswo arbeitet, auch nach
@@ -99,7 +122,7 @@ export function lagebildStandZulaessig(
   jetzt = Date.now(),
 ): boolean {
   return (
-    istLagebildOfflineKey(key) &&
+    istOfflineKey(qc, key) &&
     !istLagebildGesperrt(qc, key) &&
     !vorRaeummarke(qc, key, dataUpdatedAt) &&
     dataUpdatedAt >= jetzt - HOECHSTLIEGEZEIT_MS

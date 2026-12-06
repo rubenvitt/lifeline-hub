@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import type { PersistedClient } from '@tanstack/query-persist-client-core';
-import type { BenutzerAnzeige } from '../api/types';
+import type { BenutzerAnzeige, GeraetAnzeige } from '../api/types';
 import { gleicheIdentitaet } from '../auth/identitaet';
 
 /**
@@ -25,8 +25,12 @@ const CLIENT = 'client';
 const ALT = 'aktuell';
 
 /** Die Offline-Identität: Benutzer und Speicherkennung seiner Instanz (LLH-2205, ADR-0128). Die
- *  Kennung fehlt in Köpfen, die vor LLH-2205 geschrieben wurden. */
-export type LagebildBenutzer = BenutzerAnzeige & { speicher_kennung?: string };
+ *  Kennung fehlt in Köpfen, die vor LLH-2205 geschrieben wurden. Ein gekoppeltes Gerät trägt
+ *  seine Kopplung mit (`geraet`, LLH-2493, ADR-0165): Ansicht, Stelle und `laeuft_ab_at`. */
+export type LagebildBenutzer = BenutzerAnzeige & {
+  speicher_kennung?: string;
+  geraet?: GeraetAnzeige | null;
+};
 
 export interface LagebildDatensatz {
   /** Zuletzt vom Server bestätigter Benutzer — die Offline-Identität (D2). */

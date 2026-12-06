@@ -99,12 +99,22 @@ async fn pool_mit_bestand() -> SqlitePool {
         .await
         .unwrap();
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    crate::demo::import::importieren_tx(
+    // Mit Übungskonten (LLH-2316): die bleiben am Hub, in Bestand und Lieferung gleich.
+    let konten = [
+        crate::demo::uebungskonten::UebungskontoRolle::Fuehrung,
+        crate::demo::uebungskonten::UebungskontoRolle::Mitarbeit,
+    ]
+    .map(|rolle| crate::demo::uebungskonten::UebungskontoVorlage {
+        rolle,
+        passwort_hash: "hash-uebung".into(),
+    });
+    crate::demo::import::importieren_mit_konten_tx(
         &mut tx,
         1,
         1,
         crate::demo::DemoLage::Starkregen,
         chrono::Utc::now().naive_utc(),
+        &konten,
     )
     .await
     .unwrap();
@@ -302,4 +312,36 @@ async fn herkunft_der_zuordnung() {
     let mut h = load_herkunft(&mut conn, 7).await.unwrap();
     h.sort();
     assert_eq!(h, vec![p("fahrzeug", "3"), p("konto", "4")]);
+}
+
+/// Übungskonten (LLH-2316, ADR-0164) bleiben am Hub: nicht im Bestand, und die Lieferung meldet
+/// sie als nicht vorhanden — wie ein Gerätekonto.
+#[tokio::test]
+async fn uebungskonten_fehlen_in_bestand_und_lieferung() {
+    let pool = pool_mit_bestand().await;
+    let mut conn = pool.acquire().await.unwrap();
+    let uebung: Vec<i64> =
+        sqlx::query_scalar("SELECT datensatz_id FROM demo_herkunft WHERE tabelle = 'konto'")
+            .fetch_all(&mut *conn)
+            .await
+            .unwrap();
+    assert_eq!(uebung.len(), 2, "Fixture legt zwei Übungskonten an");
+    let bestand = load(&mut conn, 1, &alle_arten()).await.unwrap();
+    let im_bestand: HashSet<(String, String)> = pairs(&bestand).into_iter().collect();
+    let ohne = Empfaenger {
+        kopplung_org_id: 0,
+        age: None,
+        datentraeger_bestaetigt: false,
+    };
+    for id in uebung {
+        let schluessel = id.to_string();
+        assert!(
+            !im_bestand.contains(&("konto".to_string(), schluessel.clone())),
+            "Übungskonto {id} im Bestand"
+        );
+        let l = build_lieferung(&mut conn, 1, StammdatenArt::Konto, &schluessel, 0, &ohne)
+            .await
+            .unwrap();
+        assert!(l.geloescht, "Übungskonto {id} geliefert");
+    }
 }

@@ -2,15 +2,16 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
 ---
 
 ## Überblick
 
-Fällt das Netz aus, bleibt die Lage lesbar und das Erfassen möglich. Das gilt nur auf einem
-Gerät, auf dem die App **vorher mit Netz geöffnet** war und auf dem eine Person angemeldet ist.
-Die App selbst liegt dann auf dem Gerät, die Daten des Einsatzes hält sie für die Arbeit ohne Netz
-vor. Was ohne Netz angezeigt wird, ist der Stand der letzten Verbindung, nicht die aktuelle Lage.
+Fällt das Netz aus, bleibt die Lage lesbar und das Erfassen möglich. Das gilt nur auf einem Gerät,
+auf dem die App **vorher mit Netz geöffnet** war und auf dem eine Person angemeldet oder das
+gekoppelt ist. Die App selbst liegt dann auf dem Gerät, die Daten des Einsatzes hält sie für die
+Arbeit ohne Netz vor; ein gekoppeltes Gerät nur, was seine Ansicht braucht. Was ohne Netz angezeigt
+wird, ist der Stand der letzten Verbindung, nicht die aktuelle Lage.
 
 ## Abläufe
 
@@ -169,9 +170,39 @@ dem, was bewusst nicht geht.
 | Fernmeldeskizze | nein | nein | — |
 | Mitglieder samt Führungsfunktionen | ja, ohne Benutzername | nein | — |
 | Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
-| Gekoppelte Geräte | nein; nach einem Start ohne Netz steht „Keine Verbindung“ | auf einer offenen Seite wie oben | — |
+| Gekoppelte Geräte | ja, ein enger Stand je Ansicht (unten, „Gekoppelte Geräte“) | wie oben | Ein Gerät hält nur, was seine Ansicht braucht, höchstens bis zum Ende der Kopplung |
 | Lagemonitor | nein | — | unbeaufsichtigt, meist ohne Bildschirmsperre |
 | Helfer-App: Aufträge | nein | nein | Ein später gesendeter Schritt setzte den Status mit falscher Zeit und überschriebe einen per Funk gemeldeten; ohne Netz gilt der Funk |
+
+### Gekoppelte Geräte
+
+Ein gekoppeltes Gerät hält einen engeren Stand als eine Person: nur, was seine Ansicht braucht,
+und nur im Einsatz der Kopplung. Jede Ansicht außer dem Lagemonitor hält den Einsatz und welche
+Module darin freigegeben sind, dazu:
+
+| Ansicht | Was das Gerät dazu ohne Netz hält |
+| --- | --- |
+| UHS-Tablet, UHS-Laptop | die Patientenliste der eigenen UHS, gekürzt wie bei einer Person (oben); die eigene UHS mit dem Grundriss; die Personen für „Bestätigt von“ und die Transportmittel; die Notiz einer Belegung nicht, das Detail einer Person nicht |
+| Verpflegung | die Verpflegung mit Zeitfenstern und Ausgaben |
+| Betreuungsstelle | die Betreuung; die Betroffenen der Stelle und die Registrierliste nicht |
+| Bereitstellungsraum | die Seite des eigenen Raums |
+| Einsatzabschnitt, Einheit | nichts weiter; die Listen kommen erst mit Netz |
+| Lagemonitor | nichts; ohne Netz startet er nicht |
+
+Nach einem Neuladen oder Neustart ohne Netz startet das Gerät wieder in seine Ansicht, mit dem
+letzten Stand; die Kopfzeile zeigt „Stand HH:MM · offline“. Am UHS-Tablet und UHS-Laptop gehen
+dann Patientenliste, Aufnahme, Sichtung in der Zeile und „Versorgt und entlassen“ weiter; eine
+Person öffnet erst wieder mit Netz. Am Einsatzabschnitt und an der Einheit steht die Ansicht, und
+Melden geht.
+
+**Grenze: 24 Stunden oder das Ende der Kopplung.** Der Stand eines Geräts gilt höchstens 24 Stunden
+nach der letzten Verbindung zum Server und höchstens bis zum Ende der Kopplung, je nachdem, was
+früher kommt; nach einem Update der App gilt er wie oben nicht mehr. Danach startet das Gerät ohne
+Netz nicht mehr in seine Ansicht, sondern zeigt „Keine Verbindung“, bis das Netz zurück ist.
+
+Das Gerät löscht seinen Stand beim Widerruf der Kopplung, wenn der Server seine Anmeldung
+ablehnt, mit „Kopplung beendet“ und mit „Gerät abmelden …“. Von einem Widerruf erfährt ein Gerät
+ohne Netz erst, wenn das Netz zurück ist (siehe [Gerät verloren](geraet-verloren.md)).
 
 ### Abgelehnte Einträge
 
@@ -210,5 +241,8 @@ Geräts, nicht durch die App. Was bei Verlust zu tun ist, steht in
 [Gerät verloren](geraet-verloren.md); was das Abmelden löscht, in
 [Anmelden und Abmelden](anmelden-abmelden.md).
 
-Gekoppelte Geräte legen kein Lagebild ab. Erfassen ohne Netz geht dort wie oben; die vorgemerkten
-Einträge, auch Notiztexte zu Personen, liegen bis zum Senden oder Verwerfen auf dem Gerät.
+Gekoppelte Geräte halten nur den engen Stand ihrer Ansicht (oben, „Gekoppelte Geräte“). Am
+UHS-Tablet und UHS-Laptop gehört die Patientenliste der eigenen UHS dazu; dort ist eine
+Bildschirmsperre am Gerät deshalb Pflicht. Erfassen ohne Netz geht an jedem gekoppelten Gerät wie
+oben; die vorgemerkten Einträge, auch Notiztexte zu Personen, liegen bis zum Senden oder Verwerfen
+auf dem Gerät.

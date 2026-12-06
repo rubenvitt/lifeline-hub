@@ -136,6 +136,34 @@ pub async fn entfernen_tx(
     org_id: i64,
     lage: DemoLage,
 ) -> Result<DemoBericht, AppError> {
+    Ok(entfernen_mit_konten_tx(conn, org_id, lage).await?.bericht)
+}
+
+/// Ein deaktiviertes Übungskonto; die Route meldet Sitzungsende und Spur nach dem Commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeaktiviertesKonto {
+    pub benutzer_id: i64,
+    pub benutzername: String,
+    pub sitzungen: Vec<String>,
+    pub widerrufene_schluessel: Vec<String>,
+}
+
+/// Ergebnis von [`entfernen_mit_konten_tx`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntfernenErgebnis {
+    pub bericht: DemoBericht,
+    /// Übungskonten, die dabei deaktiviert wurden (LLH-2316); leer ohne Übungskonten.
+    pub deaktiviert: Vec<DeaktiviertesKonto>,
+}
+
+/// Wie [`entfernen_tx`], mit den deaktivierten Übungskonten (LLH-2316, ADR-0164): ein Konto
+/// wird nie gelöscht, es wird deaktiviert (Sitzungen enden) und behält seine Marke, damit ein
+/// späterer Import mit Häkchen es wieder nimmt.
+pub async fn entfernen_mit_konten_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    lage: DemoLage,
+) -> Result<EntfernenErgebnis, AppError> {
     let (kopf_id, einsatz_id): (i64, i64) = sqlx::query_as(
         "SELECT id, einsatz_id FROM demo_import \
          WHERE org_id = ? AND szenario = ? AND entfernt_at IS NULL",
@@ -178,6 +206,8 @@ pub async fn entfernen_tx(
     }
 
     let mut zaehler: Vec<(DemoStammdatenArt, i64, i64)> = Vec::new();
+    let deaktiviert = konten_deaktivieren(conn, kopf_id, org_id).await?;
+    zaehler.push((DemoStammdatenArt::Konto, deaktiviert.len() as i64, 0));
     for weg in &LOESCHWEGE {
         let ids: Vec<i64> = sqlx::query_scalar(
             "SELECT datensatz_id FROM demo_herkunft \
@@ -266,7 +296,45 @@ pub async fn entfernen_tx(
             "Demo-Kopf {kopf_id} ließ sich nicht schließen ({geschlossen} Zeilen)"
         )));
     }
-    Ok(bericht)
+    Ok(EntfernenErgebnis {
+        bericht,
+        deaktiviert,
+    })
+}
+
+/// Deaktiviert die aktiven Übungskonten des Kopfes; die Marken bleiben stehen. Im Bericht
+/// zählt die Zeile `konto` sie als `entfernt` (= deaktiviert).
+async fn konten_deaktivieren(
+    conn: &mut SqliteConnection,
+    kopf_id: i64,
+    org_id: i64,
+) -> Result<Vec<DeaktiviertesKonto>, AppError> {
+    // Org im WHERE: eine Marke, die auf ein Konto einer anderen Org zeigt, fasst der Kopf nie an.
+    let konten: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT b.id, b.benutzername FROM demo_herkunft h \
+         JOIN benutzer b ON b.id = h.datensatz_id \
+         WHERE h.import_id = ? AND h.tabelle = 'konto' AND b.org_id = ? AND b.aktiv = 1 \
+         ORDER BY b.id",
+    )
+    .bind(kopf_id)
+    .bind(org_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let jetzt = crate::zeit::jetzt();
+    let mut deaktiviert = Vec::with_capacity(konten.len());
+    for (benutzer_id, benutzername) in konten {
+        let crate::auth::konto::KontoDeaktiviert {
+            sitzungen,
+            widerrufene_schluessel,
+        } = crate::auth::konto::deaktivieren_tx(conn, benutzer_id, &jetzt).await?;
+        deaktiviert.push(DeaktiviertesKonto {
+            benutzer_id,
+            benutzername,
+            sitzungen,
+            widerrufene_schluessel,
+        });
+    }
+    Ok(deaktiviert)
 }
 
 /// Versucht eine markierte Zeile in einem eigenen Savepoint zu löschen.

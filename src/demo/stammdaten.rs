@@ -363,6 +363,8 @@ pub async fn stammdaten_importieren_tx(
             zeile(DemoStammdatenArt::Schichtmodell, s_angelegt, s_mitbenutzt),
             // Die Planung legt der Import nach den Stammdaten an (`demo::planung`).
             zeile(DemoStammdatenArt::Planung, 0, 0),
+            // Die Übungskonten legt der Import nach dem Einsatz an (`demo::uebungskonten`).
+            zeile(DemoStammdatenArt::Konto, 0, 0),
         ],
     })
 }

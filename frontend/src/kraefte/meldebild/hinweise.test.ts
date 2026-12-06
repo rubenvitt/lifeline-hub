@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RasterZeile } from '../meldebildRaster';
 import { testZeile } from './testZeile';
 import type { RueckmeldungAnzeige } from '../meldebildRaster';
+import type { Einstufung } from '../zeitachse';
 import { alleHinweise, hinweiseDerEinheit } from './hinweise';
 
 const zeile = testZeile;
@@ -162,5 +163,63 @@ describe('alleHinweise', () => {
       children: [ktw],
     });
     expect(alleHinweise([ohne], new Map())).toEqual([]);
+  });
+});
+
+describe('Dienstzeiten (LLH-2501)', () => {
+  const stufe = (
+    wort: Einstufung['wort'],
+    streckeMinuten: number,
+    ruheMinuten: number | null,
+  ): Einstufung => ({ wort, streckeBeginnAt: '2026-12-06 01:00:00', streckeMinuten, ruheMinuten });
+
+  it('Dienst zu lang: Achtung, Dauer der Strecke, ohne Mittel', () => {
+    expect(hinweiseDerEinheit(einheit(1, []), null, stufe('zu_lang', 800, null))).toEqual([
+      {
+        art: 'dienst_zu_lang',
+        rolle: 'achtung',
+        text: 'Dienst zu lang, 13 h 20 min',
+        mittelKey: null,
+      },
+    ]);
+  });
+
+  it('Ruhe zu kurz: mit der Ruhe davor, ohne Wert nur das Wort', () => {
+    expect(hinweiseDerEinheit(einheit(1, []), null, stufe('ruhe_zu_kurz', 60, 300))[0]).toEqual({
+      art: 'ruhe_zu_kurz',
+      rolle: 'achtung',
+      text: 'Ruhe zu kurz, 5 h',
+      mittelKey: null,
+    });
+    expect(hinweiseDerEinheit(einheit(1, []), null, stufe('ruhe_zu_kurz', 60, null))[0].text).toBe(
+      'Ruhe zu kurz',
+    );
+  });
+
+  it('Reihenfolge: Ausfall, Rückmeldung, Dienst, Material', () => {
+    const h = hinweiseDerEinheit(
+      einheit(1, [ktw, rucksack]),
+      ueberfaellig,
+      stufe('zu_lang', 800, null),
+    );
+    expect(h.map((x) => x.art)).toEqual([
+      'ausfall_fahrzeug',
+      'rueckmeldung_ueberfaellig',
+      'dienst_zu_lang',
+      'material',
+    ]);
+  });
+
+  it('ohne Einstufung kein Dienst-Hinweis', () => {
+    expect(hinweiseDerEinheit(einheit(1, []), null, null)).toEqual([]);
+  });
+
+  it('alleHinweise liest die Einstufung je Einheit', () => {
+    const e = alleHinweise(
+      [einheit(1, [], 'Gruppe A'), einheit(2, [])],
+      new Map(),
+      new Map([[1, stufe('zu_lang', 800, null)]]),
+    );
+    expect(e.map((x) => [x.einheitId, x.art])).toEqual([[1, 'dienst_zu_lang']]);
   });
 });
