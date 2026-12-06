@@ -753,6 +753,7 @@ use utoipa::OpenApi;
         crate::tier::Spezies,
         crate::tier::TierAnzeige,
         crate::tier::TierGeschlecht,
+        crate::tier::TierMarker,
         crate::tier::TierStatus,
         crate::uhs::BelegungAnzeige,
         crate::uhs::BelegungRuecknahme,
