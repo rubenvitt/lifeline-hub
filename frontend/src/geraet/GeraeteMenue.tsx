@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button, Dropdown, Modal, theme, type MenuProps } from 'antd';
 import { useNavigate } from 'react-router';
 import { IconAbmelden, IconDokumente, IconMenue, type Icon } from '../icons';
-import { useAuth } from '../auth/AuthContext';
 import {
   useDichte,
   useHelligkeit,
@@ -16,7 +15,8 @@ import {
   HELLIGKEIT_OPTIONEN,
 } from '../theme/darstellungOptionen';
 import { HELLIGKEIT_BODEN_WARNUNG, alsHelligkeit } from '../theme/helligkeit';
-import { HILFE_PFAD, KOPPELN_PFAD } from '../routing/deeplinks';
+import { HILFE_PFAD } from '../routing/deeplinks';
+import { useGeraetAbmelden } from './useGeraetAbmelden';
 
 const DARSTELLUNG_PRAEFIX = 'darstellung:';
 const DICHTE_PRAEFIX = 'stufe:';
@@ -38,28 +38,16 @@ function umschaltEintrag(praefix: string, wert: string, titel: string, Icon: Ico
  *
  * „Gerät abmelden“ beendet die Sitzung; zurück kommt das Gerät nur mit einem neuen Code der
  * Einsatzleitung. Für die Bedienung am Gerät ist das unumkehrbar und fragt deshalb zurück
- * (LFH-363).
+ * (LFH-363). Der Weg selbst steht in `useGeraetAbmelden`, den auch der Lagemonitor nimmt.
  */
 export function GeraeteMenue() {
-  const { logout } = useAuth();
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const { modus, setModus } = useThemeMode();
   const { dichte, setDichte } = useDichte();
   const { helligkeit, setHelligkeit, wirksam, warnungAktiv } = useHelligkeit();
   const [abmeldenOffen, setAbmeldenOffen] = useState(false);
-  const [meldetAb, setMeldetAb] = useState(false);
-
-  async function abmelden() {
-    setMeldetAb(true);
-    try {
-      // `false`: die Sitzung gehört inzwischen jemand anderem (412, LFH-387); dann bleibt es.
-      if (await logout()) navigate(KOPPELN_PFAD, { replace: true });
-    } finally {
-      setMeldetAb(false);
-      setAbmeldenOffen(false);
-    }
-  }
+  const { abmelden, meldetAb } = useGeraetAbmelden();
 
   const items: MenuProps['items'] = [
     {
@@ -142,7 +130,7 @@ export function GeraeteMenue() {
         okText="Abmelden"
         cancelText="Abbrechen"
         okButtonProps={{ danger: true, loading: meldetAb }}
-        onOk={() => void abmelden()}
+        onOk={() => void abmelden().finally(() => setAbmeldenOffen(false))}
         onCancel={() => setAbmeldenOffen(false)}
         destroyOnHidden
       >
