@@ -91,7 +91,11 @@ function Ort() {
   return <div data-testid="ort">{ort.pathname + ort.search}</div>;
 }
 
-function render(personen: () => Person[], einsatz: Partial<EinsatzAnzeige> = {}) {
+function render(
+  personen: () => Person[],
+  einsatz: Partial<EinsatzAnzeige> = {},
+  route = '/einsaetze/1/personen',
+) {
   server.use(
     meHandler(benutzerFixture()),
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzFixture(einsatz))),
@@ -104,9 +108,10 @@ function render(personen: () => Person[], einsatz: Partial<EinsatzAnzeige> = {})
         <Route path="/einsaetze/:id/personen" element={<PersonenPage />} />
         <Route path="/einsaetze/:id/personen/:personId" element={<div>Detailseite</div>} />
         <Route path="/einsaetze/:id/lagekarte" element={<div>Lagekarte</div>} />
+        <Route path="/einsaetze/:id/unfallhilfsstellen/liste" element={<div>UHS-Liste</div>} />
       </Routes>
     </>,
-    { route: '/einsaetze/1/personen' },
+    { route },
   );
 }
 
@@ -450,7 +455,12 @@ describe('Zeilenmenü (LLH-1130, 2.3)', () => {
     // Gegenprobe zu „Ohne Schreibrecht“: mit Schreibrecht steht die Spalte.
     expect(screen.getByRole('columnheader', { name: 'Aktionen' })).toBeInTheDocument();
     const menue = await offenesMenue();
-    expect(eintraege(menue)).toEqual(['Sichten', 'Verbleib erfassen', 'Auf Lagekarte verorten']);
+    expect(eintraege(menue)).toEqual([
+      'Sichten',
+      'Verbleib erfassen',
+      'In UHS aufnehmen',
+      'Auf Lagekarte verorten',
+    ]);
     // Das Öffnen des Menüs ist kein Zeilenklick.
     expect(screen.queryByText('Detailseite')).toBeNull();
 
@@ -571,6 +581,7 @@ describe('Zeilenmenü (LLH-1130, 2.3)', () => {
     expect(eintraege(await offenesMenue())).toEqual([
       'Sichten',
       'Verbleib erfassen',
+      'In UHS aufnehmen',
       'Auf Lagekarte verorten',
     ]);
   });
@@ -722,12 +733,208 @@ describe('Kontextmenü der Personenzeile (LLH-1599)', () => {
     await screen.findByRole('button', { name: 'Aktionen zu R-007' });
     const zellen = within(zeile('R-007')).getAllByRole('cell');
     const menue = await oeffneKontextmenue(zellen[zellen.length - 2]);
-    expect(eintraegeVon(menue).slice(-3)).toEqual([
+    expect(eintraegeVon(menue).slice(-4)).toEqual([
       'Sichten',
       'Verbleib erfassen',
+      'In UHS aufnehmen',
       'Auf Lagekarte verorten',
     ]);
     await user.click(within(menue).getByRole('menuitem', { name: 'Verbleib erfassen' }));
     expect(screen.queryByText('Detailseite')).toBeNull();
   });
 });
+
+/**
+ * Der Aufenthalt in einer UHS aus der Liste (LLH-2414, Paket G aus LLH-2275; Entscheidung
+ * 05.12.2026): Stift neben dem UHS-Link öffnet „Verlegen“, das Zeilenmenü trägt „In UHS aufnehmen“
+ * bzw. „Verlegen“ und „Austragen“; „UHS anlegen“ springt in die Erfassung und kommt zurück.
+ */
+describe('UHS aus der Zeile (LLH-2414)', () => {
+  const bhp50 = {
+    id: 5,
+    einsatz_id: 1,
+    bezeichnung: 'BHP 50',
+    typ: 'behandlungsplatz',
+    status: 'aktiv',
+    abschnitt_id: null,
+    standort: null,
+    notiz: null,
+    storniert_at: null,
+  };
+  const inUhs: Person = { ...r007, aktuelle_uhs_id: 5, aktueller_platz_id: null };
+  const belegungAntwort = (art: string) =>
+    HttpResponse.json(
+      {
+        id: 33,
+        einsatz_id: 1,
+        person_id: 70,
+        uhs_id: 5,
+        platz_id: null,
+        art,
+        notiz: null,
+        zeitpunkt_at: '2026-12-05 10:00:00',
+        erfasst_von: 1,
+      },
+      { status: 201 },
+    );
+  function mitUhs(gesendet: unknown[] = [], antwort?: () => Response) {
+    server.use(
+      http.get('/api/incidents/:einsatzId/uhs', () => HttpResponse.json([bhp50])),
+      http.get('/api/incidents/1/uhs/5', () =>
+        HttpResponse.json({
+          ...bhp50,
+          plaetze: [
+            {
+              id: 20,
+              uhs_id: 5,
+              bezeichnung: 'Bett 1',
+              typ: 'bett',
+              verfuegbarkeit: 'frei',
+              reserviert_fuer_person_id: null,
+              storniert_at: null,
+            },
+          ],
+          belegungen: [],
+          kraefte: [],
+          material: [],
+          plan: null,
+        }),
+      ),
+      http.post('/api/incidents/1/persons/70/uhs-occupancy', async ({ request }) => {
+        const body = (await request.json()) as { art: string };
+        gesendet.push(body);
+        return antwort ? antwort() : belegungAntwort(body.art);
+      }),
+    );
+  }
+
+  it('nimmt aus dem Zeilenmenü in eine UHS auf, mit Platz', async () => {
+    const gesendet: unknown[] = [];
+    mitUhs(gesendet);
+    const user = userEvent.setup();
+    render(() => [r007]);
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    await user.click(within(menue).getByRole('menuitem', { name: 'In UHS aufnehmen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'In UHS aufnehmen' });
+    await user.click(within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ }));
+    await user.click(await screen.findByTitle('BHP 50'));
+    await user.click(await within(dialog).findByRole('combobox', { name: /Platz/ }));
+    await user.click(await screen.findByTitle('Bett 1'));
+    await user.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    await waitFor(() =>
+      expect(gesendet).toEqual([
+        expect.objectContaining({ art: 'eintritt', uhs_id: 5, platz_id: 20 }),
+      ]),
+    );
+  });
+
+  it('der Stift neben der UHS öffnet „Verlegen“ mit der UHS vorgewählt', async () => {
+    mitUhs();
+    const user = userEvent.setup();
+    render(() => [inUhs]);
+    await user.click(await screen.findByRole('button', { name: 'UHS zu R-007 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verlegen' });
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+          .closest('.ant-select'),
+      ).toHaveTextContent('BHP 50'),
+    );
+    // Der Stift ist kein Zeilenklick.
+    expect(screen.queryByText('Detailseite')).toBeNull();
+  });
+
+  it('der Dialog schließt auch, wenn die Person dieselbe Kennung wie der Einsatz trägt', async () => {
+    // Regression: der Dialog trug `key={person.id}` neben Geschwistern mit `key={einsatzId}`;
+    // Person 1 in Einsatz 1 ergab doppelte Schlüssel, „Abbrechen“ schloss ihn nicht mehr.
+    mitUhs();
+    const user = userEvent.setup();
+    render(() => [{ ...inUhs, id: 1 }]);
+    await user.click(await screen.findByRole('button', { name: 'UHS zu R-007 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verlegen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Verlegen' })).toBeNull());
+  });
+
+  it('gesperrtes Modul Unfallhilfsstellen: Einträge gesperrt mit Grund, kein Stift', async () => {
+    mitUhs();
+    server.use(
+      http.get('/api/incidents/1/module-access', () =>
+        HttpResponse.json(freigabenFixture({ unfallhilfsstellen: { zugriff: false } })),
+      ),
+    );
+    const user = userEvent.setup();
+    render(() => [inUhs]);
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    await waitFor(() =>
+      expect(
+        within(menue).getByRole('menuitem', { name: 'Austragen (Keine Berechtigung)' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Verlegen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: 'UHS zu R-007 bearbeiten' })).toBeNull();
+  });
+
+  it('„Austragen“ aus dem Zeilenmenü; eine Ablehnung steht an der Zeile', async () => {
+    const gesendet: unknown[] = [];
+    mitUhs(gesendet, () => abgelehnt('Bereits entlassen', 409));
+    const user = userEvent.setup();
+    render(() => [inUhs]);
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    expect(eintraegeMenue(menue)).toEqual([
+      'Sichten',
+      'Verbleib erfassen',
+      'Verlegen',
+      'Austragen',
+      'Auf Lagekarte verorten',
+    ]);
+    await user.click(within(menue).getByRole('menuitem', { name: 'Austragen' }));
+    await waitFor(() => expect(gesendet).toEqual([{ art: 'austritt' }]));
+    expect(await within(zeile('R-007')).findByText(/Bereits entlassen/)).toBeInTheDocument();
+  });
+
+  it('„UHS anlegen“ springt mit Namen und Rückweg in die Erfassung', async () => {
+    mitUhs();
+    const user = userEvent.setup();
+    render(() => [r007]);
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    await user.click(within(menue).getByRole('menuitem', { name: 'In UHS aufnehmen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'In UHS aufnehmen' });
+    const feld = within(dialog).getByRole('combobox', { name: /Unfallhilfsstelle/ });
+    await user.click(feld);
+    await user.type(feld, 'BHP 2');
+    await user.click(await screen.findByTitle('„BHP 2“ als UHS anlegen'));
+    expect(await screen.findByText('UHS-Liste')).toBeInTheDocument();
+    expect(screen.getByTestId('ort')).toHaveTextContent(
+      '/einsaetze/1/unfallhilfsstellen/liste?neu=1&bezeichnung=BHP%202&aufnahme=70&aufnahme_von=liste',
+    );
+  });
+
+  it('der Rückweg öffnet den Dialog der Person mit der neuen UHS', async () => {
+    mitUhs();
+    render(() => [r007], {}, '/einsaetze/1/personen?aufnahme_uhs=5&aufnahme_person=70');
+    const dialog = await screen.findByRole('dialog', { name: 'In UHS aufnehmen' });
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getByRole('combobox', { name: /Unfallhilfsstelle/ })
+          .closest('.ant-select'),
+      ).toHaveTextContent('BHP 50'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/personen$/),
+    );
+  });
+});
+
+const eintraegeMenue = (menue: HTMLElement) =>
+  within(menue)
+    .getAllByRole('menuitem')
+    .map((e) => e.textContent);

@@ -2,7 +2,7 @@
 titel: Nachforderungen
 gruppen: [fuehrung]
 reihenfolge: 270
-quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
+quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/WohinFeld.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
 ---
 
 ## Überblick
@@ -36,7 +36,11 @@ Für Einsatzleitung und Führungspersonal:
 3. Unter „Anzahl“ angeben, wie viel (vorbelegt 1). Nach einem Klick in der Schnellwahl steht der
    Cursor dort, die Ziffer ersetzt die 1.
 4. Unter „Wohin“ den Meldeort angeben: einen Bereitstellungsraum, einen Einsatzabschnitt oder einen
-   freien Ort. Gibt es genau einen aktiven Bereitstellungsraum, steht er schon da.
+   freien Ort. Gibt es genau einen aktiven Bereitstellungsraum, steht er schon da. Gibt es den
+   getippten Namen noch nicht, steht am Ende der Auswahl „„BR Ost“ als Bereitstellungsraum
+   anlegen“: das legt einen geplanten Raum mit diesem Namen an, und die Nachforderung geht an
+   ihn. Standort und alles Weitere ergänzt die Seite des Raums. Wer den Eintrag nicht wählt,
+   setzt den Namen als freien Ort ab.
 
    ![Formular „Neue Nachforderung“ mit der Schnellwahl, Was „Tauchpumpe“, Anzahl 3, Wohin „Keller Hauptstraße 12“ und eingeklappt „Weitere Angaben“](../bilder/nachforderung/nachforderung-absetzen.png)
 
@@ -59,7 +63,8 @@ auf.
 „Speichern und nächste“ (Strg+Enter, am Mac ⌘+Enter) setzt ab und leert das Formular. Mit dem
 Häkchen „Werte behalten“ bleiben Wohin, Adressat, Adressat-Bezeichnung und Priorität stehen.
 
-Die Karte zeigt das Ziel als „→ BR Nord“ und die Bedarfszeit als „Benötigt bis: …“. Ohne Zugang zum
+Die Karte zeigt das Ziel als „→ BR Nord“ und die Bedarfszeit als „Benötigt bis: …“; ein Klick auf
+das Ziel öffnet den Raum bzw. Abschnitt. Ohne Zugang zum
 Modul „Bereitstellungsräume“ bzw. „Einsatzabschnitte“ steht nur „→ Bereitstellungsraum“ bzw.
 „→ Einsatzabschnitt“; ohne dieses Recht lässt sich ein Raum oder Abschnitt auch nicht als Ziel
 wählen, ein freier Ort schon. Ein aufgelöster Bereitstellungsraum ist kein Ziel mehr.
@@ -380,6 +385,14 @@ Nachforderung gehört dann zu dieser Stelle: ihre Karte nennt die Stelle, ein Kl
 
 Wird die Stelle storniert, bleibt die Nachforderung mit ihrem Stand bestehen und verweist auf
 keine Stelle mehr; die Begründung bleibt, wie sie ist.
+
+### Nachforderungen für einen Bereitstellungsraum
+
+„Nachforderung für diesen BR“ auf der Seite eines Bereitstellungsraums öffnet dieses Formular mit
+dem Raum unter „Wohin“ ([Bereitstellungsräume](bereitstellungsraeume.md)); bei „Werte behalten“
+steht er nach jedem Absetzen wieder da. Der Raum zeigt umgekehrt unter „Erwartet aus
+Nachforderungen“ jede offene Nachforderung, die ihn als Ziel hat, und die Liste der Räume zählt
+sie in der Spalte „Erwartet“.
 
 ### Rettungsmittel für einen Patienten
 

@@ -6633,7 +6633,7 @@ export interface components {
          *     die Emitter routen über `as_str()`, das Frontend filtert exakt auf diese Wire-Tags.
          * @enum {string}
          */
-        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "helfer_auftrag" | "lagged";
+        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "sprechgruppe" | "helfer_auftrag" | "lagged";
         /**
          * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
          *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
@@ -10088,6 +10088,37 @@ export interface components {
          * @enum {string}
          */
         UnterschriftSchluesselZustand: "wartet_auf_gegenzeichnung" | "wartet_auf_bestaetigung" | "gueltig" | "widerrufen" | "abgelehnt";
+        /**
+         * @description Eine abgerufene Veranstaltung im letzten Stand, wie die Übernahme sie abgelegt hat (LLH-2335).
+         *     Org, Adapter und Fingerabdruck bleiben intern.
+         */
+        VeranstaltungAnzeige: {
+            /** @description Wann Lifeline diesen Stand zuletzt geschrieben hat. */
+            changed_at: string;
+            ends_at: string;
+            /** @description Kennung der Veranstaltung in der liefernden Anwendung. */
+            id: string;
+            kind: components["schemas"]["VeranstaltungsArt"];
+            location: string;
+            name: string;
+            /** @description Eine Stelle, kein Mensch (Vertrag „Veranstaltungen-Abruf v1“). */
+            organizer: string;
+            remark: string;
+            starts_at: string;
+            status: components["schemas"]["VeranstaltungsStatus"];
+        };
+        /**
+         * @description Art einer Veranstaltung. Einen unbekannten Wert nimmt Lifeline als `sonstiges`
+         *     (vorwärtsverträglich).
+         * @enum {string}
+         */
+        VeranstaltungsArt: "sanitaetsdienst" | "betreuung" | "uebung" | "sonstiges";
+        /**
+         * @description Status einer Veranstaltung. `entfernt` liefert keine Quelle; Lifeline setzt ihn, wenn eine
+         *     Veranstaltung aus der Lieferung fällt, ohne abgesagt zu sein (`repo::uebernehmen`).
+         * @enum {string}
+         */
+        VeranstaltungsStatus: "angefragt" | "zugesagt" | "abgesagt" | "entfernt";
         /**
          * @description Art einer Punkt-zu-Punkt-Verbindung (J.2). Wire == `as_str()`. Keine Rufnummer: die
          *     Erreichbarkeit steht im Kommunikationsplan.

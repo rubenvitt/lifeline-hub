@@ -413,22 +413,88 @@ describe('Lagemonitor — Aktualität und Gerätemenü', () => {
     expect(screen.queryByRole('dialog', { name: 'Gerätemenü' })).toBeNull();
   });
 
-  it('„Nacht“ im Gerätemenü gilt auch nach einem Neuladen', async () => {
+  async function oeffneMenue() {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: JETZT });
     bereit();
-    renderApp('/geraet/7/monitor');
+    const router = renderApp('/geraet/7/monitor');
     await screen.findByRole('region', { name: 'Betroffene' });
     const leiste = document.querySelector<HTMLElement>('[data-lfh="monitor-statusleiste"]')!;
     fireEvent.pointerDown(leiste);
     act(() => vi.advanceTimersByTime(LANG_DRUECKEN_MS));
-    const menue = screen.getByRole('dialog', { name: 'Gerätemenü' });
-    fireEvent.click(within(menue).getByRole('button', { name: 'Tag' }));
-    fireEvent.click(within(menue).getByRole('button', { name: 'Nacht' }));
+    return { router, menue: screen.getByRole('dialog', { name: 'Gerätemenü' }) };
+  }
+
+  // LLH-2333: dieselben Wörter wie an allen anderen Geräten (`theme/darstellungOptionen.ts`).
+  it('Darstellung heißt „Hell / Dunkel / System“; „Dunkel“ gilt auch nach einem Neuladen', async () => {
+    const { menue } = await oeffneMenue();
+    const gruppe = within(menue).getByRole('group', { name: 'Darstellung' });
+    expect(
+      within(gruppe)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Hell', 'Dunkel', 'System']);
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Hell' }));
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Dunkel' }));
     expect(localStorage.getItem('lifeline-hub.theme')).toBe('dark');
-    expect(within(menue).getByRole('button', { name: 'Nacht' })).toHaveAttribute(
+    expect(within(gruppe).getByRole('button', { name: 'Dunkel' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+  });
+
+  // LLH-2333: abmelden am Gerät selbst, mit Rückfrage im Großbild (wie `GeraeteMenue`, LFH-363).
+  it('„Gerät abmelden …“ fragt im Großbild zurück; „Abbrechen“ lässt die Sitzung stehen', async () => {
+    const abgemeldet = vi.fn();
+    server.use(
+      http.post('/api/auth/logout', () => {
+        abgemeldet();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { menue } = await oeffneMenue();
+    fireEvent.click(within(menue).getByRole('button', { name: 'Gerät abmelden …' }));
+
+    const frage = within(menue).getByRole('alertdialog', { name: 'Gerät abmelden?' });
+    const text = within(frage).getByText(/Erneut koppeln nur mit neuem Code\./);
+    expect(monitorPx(text.style.fontSize)).toBeGreaterThanOrEqual(28);
+    for (const knopf of within(frage).getAllByRole('button'))
+      expect(monitorPx(knopf.style.fontSize)).toBeGreaterThanOrEqual(28);
+
+    fireEvent.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    expect(within(menue).queryByRole('alertdialog')).toBeNull();
+    expect(within(menue).getByRole('button', { name: 'Gerät abmelden …' })).toBeInTheDocument();
+    expect(abgemeldet).not.toHaveBeenCalled();
+  });
+
+  it('„Abmelden“ beendet die Sitzung und führt auf „Gerät koppeln“', async () => {
+    const abgemeldet = vi.fn();
+    server.use(
+      http.post('/api/auth/logout', () => {
+        abgemeldet();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router, menue } = await oeffneMenue();
+    fireEvent.click(within(menue).getByRole('button', { name: 'Gerät abmelden …' }));
+    const frage = within(menue).getByRole('alertdialog', { name: 'Gerät abmelden?' });
+    fireEvent.click(within(frage).getByRole('button', { name: 'Abmelden' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/koppeln'));
+    expect(abgemeldet).toHaveBeenCalledTimes(1);
+  });
+
+  it('gehört die Sitzung schon jemand anderem (412), bleibt der Monitor stehen', async () => {
+    server.use(
+      http.post('/api/auth/logout', () =>
+        HttpResponse.json({ fehler: 'Sitzung gewechselt' }, { status: 412 }),
+      ),
+    );
+    const { router, menue } = await oeffneMenue();
+    fireEvent.click(within(menue).getByRole('button', { name: 'Gerät abmelden …' }));
+    fireEvent.click(
+      within(within(menue).getByRole('alertdialog')).getByRole('button', { name: 'Abmelden' }),
+    );
+    await waitFor(() => expect(within(menue).queryByRole('alertdialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/geraet/7/monitor');
   });
 });
 

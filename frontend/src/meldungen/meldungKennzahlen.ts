@@ -35,6 +35,15 @@ export function isDringendOffen(m: Meldung): boolean {
   return m.prioritaet === 'dringend' && !istSofort(m) && m.ist_offen && !m.ist_bestaetigt;
 }
 
+/**
+ * Offen und noch von niemandem angefasst (Eingangszustand): die Kennzahl „Unbearbeitet“ am Server
+ * (`kennzahlen` in `src/meldung/repo.rs`: offen und Status `neu`), die Gruppe „Neu“ der Liste und
+ * die Eingrenzung `?nur=unbearbeitet` (LLH-2463).
+ */
+export function isUnbearbeitet(m: Meldung): boolean {
+  return m.ist_offen && MELDUNG_STATUS[m.status]?.unbearbeitet === true;
+}
+
 interface MeldungKennzahlen {
   /** Offen und noch von niemandem angefasst (Eingangszustand, `unbearbeitet`). */
   unbearbeitet: number;

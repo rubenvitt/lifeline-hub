@@ -960,6 +960,19 @@ describe('EinsatzdatenPage · Live-Refetch des Kopfs (LFH-555)', () => {
 describe('EinsatzdatenPage — Alarmzeit in der Anzeigezone (LFH-692)', () => {
   mitProzessZone('UTC');
 
+  /** Die PATCH-Körper des Einsatzes, ohne `erwartet`. */
+  function alarmzeitMitschnitt(): Record<string, unknown>[] {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.patch('/api/incidents/7', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(ohneErwartet(body));
+        return HttpResponse.json({ ...basisEinsatz, ...body });
+      }),
+    );
+    return bodies;
+  }
+
   it('Zeilenbearbeitung zeigt 12:00 wie die Leseansicht; 13:00 sendet 11:00 UTC', async () => {
     setup({ zeitzone: 'Europe/Berlin', einsatz: { begonnen_at: '2026-07-14 10:00:00' } });
     const bodies: Record<string, unknown>[] = [];
@@ -981,6 +994,47 @@ describe('EinsatzdatenPage — Alarmzeit in der Anzeigezone (LFH-692)', () => {
     fireEvent.keyDown(feld, { key: 'Enter' });
     await user.click(screen.getByRole('button', { name: 'Alarmzeit speichern' }));
     await waitFor(() => expect(bodies).toEqual([{ begonnen_at: '2026-07-14 11:00:00' }]));
+  });
+
+  it('Alarmzeit in der Zukunft fragt einmal nach und speichert dann (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      setup({ zeitzone: 'Europe/Berlin' });
+      const bodies = alarmzeitMitschnitt();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Alarmzeit bearbeiten' }));
+      const feld = screen.getByRole('textbox', { name: 'Alarmzeit' });
+      await user.clear(feld);
+      await user.type(feld, '2026-06-12 14:00{Tab}');
+      expect(await screen.findByText('„Alarmzeit“ liegt 1 d 02 h in der Zukunft')).toBeVisible();
+      // Den Abstand nennt die Zeile; das Feld nennt ihn nicht ein zweites Mal.
+      expect(screen.queryByText('in 1 d 02 h')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Alarmzeit speichern' }));
+      const trotzdem = await screen.findByRole('button', { name: 'Alarmzeit trotzdem speichern' });
+      expect(bodies).toEqual([]);
+      await user.click(trotzdem);
+      await waitFor(() => expect(bodies).toEqual([{ begonnen_at: '2026-06-12 12:00:00' }]));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('eine schon künftige Alarmzeit unverändert gespeichert: keine Rückfrage, kein PATCH (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      setup({ zeitzone: 'Europe/Berlin', einsatz: { begonnen_at: '2026-06-12 12:00:00' } });
+      const bodies = alarmzeitMitschnitt();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Alarmzeit bearbeiten' }));
+      await user.click(screen.getByRole('button', { name: 'Alarmzeit speichern' }));
+      expect(await screen.findByRole('button', { name: 'Alarmzeit bearbeiten' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Alarmzeit trotzdem speichern' })).toBeNull();
+      expect(bodies).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -311,6 +311,7 @@ export default function StellenBlock({
   darfSchreiben,
   darfMelden = darfSchreiben,
   dataUpdatedAt,
+  leerText = 'Keine Betreuungsstellen',
   onBelegungMelden,
   onAktion,
 }: {
@@ -323,6 +324,8 @@ export default function StellenBlock({
   /** „Belegung melden“ (LLH-1492: am Spiegel ein Antrag); Vorgabe `darfSchreiben`. */
   darfMelden?: boolean;
   dataUpdatedAt?: number;
+  /** Text der leeren Tabelle; unter einer Eingrenzung nennt er sie (LLH-2464). */
+  leerText?: string;
   onBelegungMelden: (s: Betreuungsstelle) => void;
   onAktion: (aktion: StelleAktion, s: Betreuungsstelle) => void;
 }) {
@@ -423,7 +426,7 @@ export default function StellenBlock({
         daten={stellen}
         zeilenSchluessel={(s) => `stelle-${s.id}`}
         ladend={ladend}
-        leerText="Keine Betreuungsstellen"
+        leerText={leerText}
         karte={karte}
         aufklappen={aufklappen}
         onZeileKlick={(s) => navigate(betreuungsstellePfad(einsatzId, s.id))}

@@ -84,6 +84,7 @@ function renderKopf(
     onPatch = vi.fn<EinheitPatchHandler>().mockResolvedValue(undefined),
     onSetHandStatus = vi.fn<HandStatusHandler>().mockResolvedValue(undefined),
     nachforderungPfad = null,
+    canAnlegenAbschnitt = false,
   }: {
     einheiten?: Einheit[];
     canEdit?: boolean;
@@ -91,6 +92,7 @@ function renderKopf(
     onPatch?: ReturnType<typeof vi.fn<EinheitPatchHandler>>;
     onSetHandStatus?: ReturnType<typeof vi.fn<HandStatusHandler>>;
     nachforderungPfad?: string | null;
+    canAnlegenAbschnitt?: boolean;
   } = {},
 ) {
   server.use(
@@ -118,6 +120,7 @@ function renderKopf(
       onPatch={onPatch}
       onSetHandStatus={onSetHandStatus}
       nachforderungPfad={nachforderungPfad}
+      canAnlegenAbschnitt={canAnlegenAbschnitt}
     />,
   );
   return { ansicht, onPatch, onSetHandStatus };
@@ -255,6 +258,40 @@ describe('EinheitKopf · Angaben an der Zeile (D1, D2)', () => {
     await waitFor(() =>
       expect(onPatch).toHaveBeenCalledWith('Abschnitt', { abschnitt_id: 4 }, expect.anything()),
     );
+  });
+
+  it('Abschnitt: ein fehlender lässt sich in der Auswahl anlegen und wird gespeichert (LLH-2410)', async () => {
+    let body: unknown;
+    server.use(
+      http.post('/api/incidents/1/sectors', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 9, name: 'EA West' }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    const { onPatch } = renderKopf(einheit(), { canAnlegenAbschnitt: true });
+    await user.click(screen.getByRole('button', { name: 'Abschnitt eintragen' }));
+    await user.type(screen.getByRole('combobox', { name: 'Abschnitt' }), 'EA West');
+    await waehleOption(user, '„EA West“ als Abschnitt anlegen');
+    await waitFor(() => expect(body).toEqual({ name: 'EA West' }));
+    // Angelegt ist nur der Abschnitt; zugeordnet wird erst mit „Speichern“.
+    expect(onPatch).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Abschnitt speichern' }));
+    await waitFor(() =>
+      expect(onPatch).toHaveBeenCalledWith('Abschnitt', { abschnitt_id: 9 }, expect.anything()),
+    );
+  });
+
+  it('Abschnitt: ohne Recht zum Anlegen kein Eintrag „… anlegen“', async () => {
+    const user = userEvent.setup();
+    renderKopf();
+    await user.click(screen.getByRole('button', { name: 'Abschnitt eintragen' }));
+    await user.type(screen.getByRole('combobox', { name: 'Abschnitt' }), 'EA West');
+    expect(
+      [...document.querySelectorAll('.ant-select-item-option')].some((o) =>
+        (o.getAttribute('title') ?? '').includes('anlegen'),
+      ),
+    ).toBe(false);
   });
 
   it('Abschnitt: der Name führt auf den Abschnitt, daneben der Stift (LLH-2275)', () => {

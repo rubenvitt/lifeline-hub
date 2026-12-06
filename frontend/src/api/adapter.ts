@@ -4,6 +4,9 @@ import type {
   AdapterListe,
   AdapterPruefErgebnis,
   AdapterVersuchAnzeige,
+  VeranstaltungAnzeige,
+  VeranstaltungsArt,
+  VeranstaltungsStatus,
 } from './types';
 import { apiGet, apiSend } from './client';
 
@@ -96,6 +99,27 @@ export function resubmitAdapter(id: string): Promise<void> {
 export function loadAdapterVersuche(id: string): Promise<AdapterVersuchAnzeige[]> {
   return apiGet<AdapterVersuchAnzeige[]>(`${pfad(id)}/attempts`);
 }
+
+/** Abgerufene Veranstaltungen eines Adapters im letzten Stand, nach Beginn (LLH-2335). */
+export function loadAdapterVeranstaltungen(id: string): Promise<VeranstaltungAnzeige[]> {
+  return apiGet<VeranstaltungAnzeige[]>(`${pfad(id)}/planned-events`);
+}
+
+/** Klartext der Art einer Veranstaltung. Exhaustiv: ein neuer Wert bricht hier den Typecheck. */
+export const VERANSTALTUNG_ART_TEXT: Record<VeranstaltungsArt, string> = {
+  sanitaetsdienst: 'Sanitätsdienst',
+  betreuung: 'Betreuung',
+  uebung: 'Übung',
+  sonstiges: 'Sonstiges',
+};
+
+/** Klartext des Status; „entfernt“ setzt Lifeline, wenn die Quelle sie nicht mehr nennt. */
+export const VERANSTALTUNG_STATUS_TEXT: Record<VeranstaltungsStatus, string> = {
+  angefragt: 'angefragt',
+  zugesagt: 'zugesagt',
+  abgesagt: 'abgesagt',
+  entfernt: 'entfernt',
+};
 
 /** Klartext der Fehlercodes. Exhaustiv: ein neuer Code im Backend bricht hier den Typecheck. */
 export const ADAPTER_FEHLER_TEXT: Record<AdapterFehler, string> = {

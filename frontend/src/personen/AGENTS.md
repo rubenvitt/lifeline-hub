@@ -165,6 +165,20 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Schäden (`BezugHinzufuegenDialog`, XOR-Leerung im selben PATCH), „Bezug lösen“ mit Grund an der
   Zeile; lädt erst aufgeklappt. Der Aufenthalt in einer UHS ist kein Bezug, er steht im Kopf
   („In UHS aufnehmen“, „Verlegen“, „Austragen“; nicht am Gerät).
+- **In UHS aufnehmen und verlegen** (LLH-2414, `frontend/AGENTS.md`, „Eine Verknüpfung steht an
+  beiden Enden“): EIN Dialog für Patientenkopf und Betroffenenliste (`UhsZuweisenDialog`, Kern
+  `personen/uhsAufnahmeKern.ts`). Er bietet aktive UHS und danach geplante mit „· geplant“;
+  Aufnehmen in eine geplante aktiviert sie zuerst („Aktivieren und aufnehmen“). Die Platzwahl
+  beginnt mit dem Wartebereich und zeigt nicht belegbare Plätze gesperrt mit Grund („belegt“,
+  „derzeit hier“, Verfügbarkeit); ein für die Person reservierter Platz ist wählbar und
+  vorgewählt. Eine Wahl ohne Bewegung lehnt das Feld ab. „UHS anlegen“ in der Auswahl springt in
+  die UHS-Erfassung (`?neu=1&bezeichnung=…&aufnahme=<id>&aufnahme_von=person|liste`) und kehrt mit
+  `?aufnahme_uhs=` zurück, der Dialog öffnet mit der neuen UHS vorgewählt; Abbrechen kehrt ohne
+  Auftrag zurück. „Austragen“ geht in Patientenkopf und Liste über `useUhsAustragen` (mit
+  „Rückgängig“); der Grundriss der UHS hat seinen eigenen Weg. Ist das Modul Unfallhilfsstellen
+  gesperrt, stehen die Einträge im Zeilenmenü gesperrt mit Grund, Stift und Rückweg entfallen.
+  Ein Ladefehler steht am Feld, nie als „keine UHS“ mit „UHS anlegen“; scheitert die Belegung
+  nach dem Aktivieren, sagt ein Hinweis, dass die UHS jetzt aktiv ist.
 - **Sortieren und Filtern der Betroffenenliste** (LLH-1096, Spec `tabellen-sortieren-filtern`):
   Sichtung, Status, Verbleib (nach `verbleibKlasse`) und Abschnitt (der der aktuellen UHS, nur mit
   freien Einsatzabschnitten) filtern im Spaltenkopf, im Kartenzweig ohne Auswahlfeld
@@ -174,8 +188,9 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
 - **Zeilenaktionen der Betroffenenliste** (LLH-1130, Spec `betroffene-lagedaten`): die
   Sichtungszelle ist der Auslöser (`personen/ZeilenSichtung.tsx`, Popover mit `SichtungsWahl` und
   „Übernehmen“, Grund an der Zeile), die leere Verbleib-Zelle bietet „Verbleib erfassen“, das
-  Zeilenmenü „Sichten“, im Eigentransport „Übergabe quittieren“, „Verbleib erfassen“, „Auf
-  Lagekarte verorten“ (mit `zurueck`). Alles über
+  Zeilenmenü „Sichten“, im Eigentransport „Übergabe quittieren“, „Verbleib erfassen“, ohne UHS
+  und Verbleib „In UHS aufnehmen“, in einer UHS „Verlegen“ und „Austragen“ (LLH-2414; dazu der
+  Stift „UHS zu … bearbeiten“ an der Verbleib-Zelle), „Auf Lagekarte verorten“ (mit `zurueck`). Alles über
   `bedienung` von `personenSpalten`; das Gerät gibt nur `darfSichten`, kein Menü. Unter „Nur
   Lücken zeigen“ bleibt eine aus der Zeile geschlossene Lücke stehen, bis sich die Sicht ändert.
   Ein Wort „Fundort“ für `antreff_ort` (Wächter `personen/fundortWort.guard.test.ts`).

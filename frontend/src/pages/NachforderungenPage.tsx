@@ -7,7 +7,7 @@ import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeBetreuung } from '../api/betreuung';
 import { listeEinheiten, uebernehmeAusNachforderung } from '../api/einheiten';
 import { listeEinheitTypen } from '../api/einheitTypen';
-import { listeBr } from '../api/einsatzBereitstellungsraum';
+import { legeBrAn, listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
@@ -95,11 +95,13 @@ import type { ZielNamen } from '../nachforderungen/zielVorschlaege';
 import {
   NACHFORDERUNG_BEZUG_PARAM,
   NACHFORDERUNG_PERSON_PARAM,
+  NACHFORDERUNG_ZIEL_BR_PARAM,
   NACHFORDERUNGEN_NUR_ERLAUBT,
   NACHFORDERUNG_VORBELEGUNG_PARAMS,
   betreuungsstellePfad,
   parseNachforderungBezug,
   parseNachforderungPerson,
+  parseNachforderungZielBr,
   personDetailPfad,
   parseNachforderungStelle,
   parseNachforderungVorbelegung,
@@ -145,6 +147,9 @@ export default function NachforderungenPage() {
   // Personenbezug aus `?neu=1&person=<id>` (LLH-1573, design.md D3): wie der Stellenbezug, aber
   // nur für eine Anforderung; nach dem Absetzen schließt die Erfassung.
   const [personBezugId, setPersonBezugId] = useState<number | null>(null);
+  // Zielraum aus `?neu=1&ziel_br=<id>` (LLH-2412, „Nachforderung für diesen BR“): Vorgabe für
+  // „Wohin“, solange die Erfassung offen ist, auch über eine Serie; Schließen räumt ihn.
+  const [zielBrId, setZielBrId] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
   // Filter „für Stelle“ (`?stelle=<id>`): Zustand in der Adresse.
@@ -170,6 +175,7 @@ export default function NachforderungenPage() {
     setVorbelegung(null);
     setBezugId(null);
     setPersonBezugId(null);
+    setZielBrId(null);
   };
   // Grund einer abgelehnten Rücknahme aus dem Rückgängig-Toast: die Karte ist dann oft gewandert,
   // der Grund steht im Hinweis der Seite (LFH-1077).
@@ -689,7 +695,9 @@ export default function NachforderungenPage() {
     const neu = searchParams.get('neu') === '1';
     const hatVorbelegung = NACHFORDERUNG_VORBELEGUNG_PARAMS.some((k) => searchParams.has(k));
     const hatBezug =
-      searchParams.has(NACHFORDERUNG_BEZUG_PARAM) || searchParams.has(NACHFORDERUNG_PERSON_PARAM);
+      searchParams.has(NACHFORDERUNG_BEZUG_PARAM) ||
+      searchParams.has(NACHFORDERUNG_PERSON_PARAM) ||
+      searchParams.has(NACHFORDERUNG_ZIEL_BR_PARAM);
     if (!neu && !hatVorbelegung && !hatBezug) return;
     if (neuAuftrag.verbraucht()) return;
     if (einsatzQuery.isLoading) return;
@@ -697,6 +705,7 @@ export default function NachforderungenPage() {
       setVorbelegung(parseNachforderungVorbelegung(searchParams));
       setBezugId(parseNachforderungBezug(searchParams));
       setPersonBezugId(parseNachforderungPerson(searchParams));
+      setZielBrId(parseNachforderungZielBr(searchParams));
       setFormOffen(true);
     }
     neuAuftrag.raeume(
@@ -704,6 +713,7 @@ export default function NachforderungenPage() {
       ...NACHFORDERUNG_VORBELEGUNG_PARAMS,
       NACHFORDERUNG_BEZUG_PARAM,
       NACHFORDERUNG_PERSON_PARAM,
+      NACHFORDERUNG_ZIEL_BR_PARAM,
     );
   }, [searchParams, neuAuftrag, einsatzQuery.isLoading, darfSchreibenRoh]);
 
@@ -765,6 +775,19 @@ export default function NachforderungenPage() {
     (nfId: number, aenderung: PatchNachforderung) =>
       stand.current.bearbeitenMutation.mutateAsync({ nfId, aenderung }),
     [],
+  );
+  /*
+   * „„‹Name›“ als Bereitstellungsraum anlegen“ in „Wohin“ (LLH-2412): nur mit dem Namen. Kehrt erst
+   * zurück, wenn die Liste der Räume neu geladen ist, damit das Absenden den Namen als Raum auflöst
+   * und nicht als Freitext. Das Recht prüft die Seite unten (`onRaumAnlegen`).
+   */
+  const raumAnlegen = useCallback(
+    async (name: string) => {
+      const neu = await legeBrAn(einsatzId, { bezeichnung: name });
+      await qc.invalidateQueries({ queryKey: einsatzKeys.br(einsatzId) });
+      return neu;
+    },
+    [einsatzId, qc],
   );
   const onStatus = useCallback((nfId: number, status: NachforderungStatus) => {
     const vorher = stand.current.alle?.find((n) => n.id === nfId)?.status;
@@ -939,6 +962,8 @@ export default function NachforderungenPage() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
+  const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
   /*
    * Das Formular gilt nur, solange seine Karte es tragen kann: offen und bei der Zusage noch
    * angefordert. Wandert sie durch einen anderen Arbeitsplatz weiter, ist es weg — sonst hielte
@@ -963,6 +988,7 @@ export default function NachforderungenPage() {
     formularSpeicherung: wirksamesFormular?.art === 'zusage' ? zusageMutation : bearbeitenMutation,
     raeume,
     abschnitte,
+    onRaumAnlegen,
     kartenFehler: kartenFehler.grund,
     materialJeId,
     materialGesperrt,
@@ -1098,6 +1124,8 @@ export default function NachforderungenPage() {
             orgArten={orgArten}
             raeume={raeume}
             abschnitte={abschnitte}
+            zielBrId={zielBrId}
+            onRaumAnlegen={onRaumAnlegen}
             senden={anlegenMutation.isPending}
             // mutateAsync: die Erfassungshülle darf die Felder nur leeren, wenn die Nachforderung
             // angekommen ist.

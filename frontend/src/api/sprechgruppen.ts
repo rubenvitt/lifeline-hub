@@ -1,4 +1,9 @@
-import type { Sprechgruppe, SprechgruppeAuchLokal, SprechgruppeEingabe } from './types';
+import type {
+  Betriebsart,
+  Sprechgruppe,
+  SprechgruppeAuchLokal,
+  SprechgruppeEingabe,
+} from './types';
 import { apiGet, apiSend } from './client';
 
 export function listeSprechgruppen(nurAktive?: boolean): Promise<Sprechgruppe[]> {
@@ -32,7 +37,30 @@ export function listeEinsatzSprechgruppen(einsatzId: number): Promise<Sprechgrup
 
 export function legeEinsatzSprechgruppeAn(
   einsatzId: number,
-  eingabe: { bezeichnung: string; betriebsart: import('./types').Betriebsart; hinweis?: string },
+  eingabe: { bezeichnung: string; betriebsart: Betriebsart; hinweis?: string },
 ): Promise<Sprechgruppe> {
   return apiSend<Sprechgruppe>(`/api/incidents/${einsatzId}/talk-groups`, 'POST', eingabe);
+}
+
+/** Felder einer einsatzlokalen Sprechgruppe; gesendet wird nur, was gesetzt ist (`null` leert). */
+export type SprechgruppeFelder = Partial<{
+  bezeichnung: string;
+  betriebsart: Betriebsart;
+  hinweis: string | null;
+  netz: string | null;
+  sicherheit: string | null;
+}>;
+
+/** 409 bei vorhandenem Namen, 404 bei Katalog- oder fremder Sprechgruppe. */
+export function aendereEinsatzSprechgruppe(
+  einsatzId: number,
+  id: number,
+  felder: SprechgruppeFelder,
+): Promise<Sprechgruppe> {
+  return apiSend<Sprechgruppe>(`/api/incidents/${einsatzId}/talk-groups/${id}`, 'PATCH', felder);
+}
+
+/** 409, solange Stellen die Sprechgruppe tragen; 404, wenn sie schon weg ist. */
+export function entferneEinsatzSprechgruppe(einsatzId: number, id: number): Promise<void> {
+  return apiSend<void>(`/api/incidents/${einsatzId}/talk-groups/${id}`, 'DELETE');
 }

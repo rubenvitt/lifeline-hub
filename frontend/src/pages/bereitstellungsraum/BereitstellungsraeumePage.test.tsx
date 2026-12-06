@@ -598,6 +598,56 @@ describe('BereitstellungsraeumePage — Liste zeigt die Belegung (LLH-1095 D13)'
     });
   });
 
+  it('„Erwartet“ zählt die offenen Nachforderungen je Raum, nicht ihre Anzahl (LLH-2412)', async () => {
+    const nf = (id: number, ziel: number | null, ist_offen = true) => ({
+      id,
+      einsatz_id: 1,
+      art: 'RTW',
+      anzahl: 3,
+      adressat_kategorie: 'leitstelle',
+      prioritaet: 'normal',
+      status: ist_offen ? 'angefordert' : 'eingetroffen',
+      angefordert_at: '2026-10-15 10:00:00',
+      erstellt_at: '2026-10-15 10:00:00',
+      erstellt_von_id: 1,
+      ist_offen,
+      material_ids: [],
+      einheit_ids: [],
+      einheit_ids_am_raum: [],
+      zusage_rufnamen: [],
+      ziel_br_id: ziel,
+    });
+    stelleBereit([SPORTPLATZ, br({ id: 2, bezeichnung: 'BR Schule' })], () =>
+      HttpResponse.json([ZUG, TRUPP]),
+    );
+    server.use(
+      http.get('/api/incidents/1/resource-requests', () =>
+        HttpResponse.json([nf(1, 1), nf(2, 1), nf(3, 1, false), nf(4, null), nf(5, 3)]),
+      ),
+    );
+    renderPage();
+    await waitFor(async () => expect((await zeileVon('BR Sportplatz')).Erwartet).toBe('2'));
+    expect((await zeileVon('BR Schule')).Erwartet).toBe('0');
+  });
+
+  it('ohne Freigabe Nachforderungen: keine Spalte „Erwartet“ und kein Abruf (LLH-2412)', async () => {
+    const abrufe: string[] = [];
+    stelleBereit([SPORTPLATZ], () => HttpResponse.json([ZUG, TRUPP]));
+    server.use(
+      http.get('/api/incidents/:einsatzId/module-access', () =>
+        HttpResponse.json(freigabenFixture({ nachforderungen: { zugriff: false } })),
+      ),
+      http.get('/api/incidents/1/resource-requests', () => {
+        abrufe.push('nachforderungen');
+        return HttpResponse.json([]);
+      }),
+    );
+    renderPage();
+    await waitFor(async () => expect((await zeileVon('BR Sportplatz')).Stärke).toBe('0/1/5//6'));
+    expect(screen.queryByRole('columnheader', { name: /Erwartet/ })).toBeNull();
+    expect(abrufe).toEqual([]);
+  });
+
   it('zählt nur, wer im Raum steht: eine Gruppe in einem anderen Raum zählt dort (LLH-1289)', async () => {
     // Gruppe A steht mit dem 2. Zug im BR Sportplatz, Gruppe B im BR Schule.
     stelleBereit(

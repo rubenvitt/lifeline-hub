@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
 import type { Abloesung, AbloesungPlanVorlage } from '../api/types';
@@ -104,6 +105,114 @@ describe('Ablösung — Zeiten in der Anzeigezone (LFH-692)', () => {
         expect.objectContaining({ einheit_id: 5, beginn_at: '2026-09-24 04:30:00' }),
       ),
     );
+  });
+});
+
+/** LLH-2468: eine Zeit in der Zukunft fragt einmal nach, nie in Rot, und sendet beim zweiten Druck. */
+describe('Ablösung — Zeit in der Zukunft (LLH-2468)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-09-24T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** 30 min voraus, getippt mit Tab: Enter im Feld wäre schon der erste Druck. */
+  const tippeVoraus = (feld: HTMLElement) =>
+    userEvent.type(feld, `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`);
+
+  it('Schicht beginnen: „Im Einsatz seit“ in der Zukunft → „Trotzdem beginnen“', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    renderMitProviders(
+      <SchichtBeginnenDialog
+        offen
+        einheiten={[{ value: 5, label: 'Florian 1' }]}
+        vorgabeJeEinheit={new Map([[5, 360]])}
+        laeuft={false}
+        fehler={null}
+        onErfassen={onErfassen}
+        onSchliessen={vi.fn()}
+      />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Einheit' }));
+    const option = await waitFor(() => {
+      const k = document.querySelector<HTMLElement>(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="Florian 1"]',
+      );
+      expect(k).not.toBeNull();
+      return k!;
+    });
+    await userEvent.click(option);
+    await tippeVoraus(within(dialog).getByRole('textbox', { name: 'Im Einsatz seit' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schicht beginnen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem beginnen' });
+    expect(onErfassen).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('liegt 30 min in der Zukunft')).toBeInTheDocument();
+    expect(within(dialog).queryByText('in 30 min')).not.toBeInTheDocument();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+  });
+
+  it('Vollzug: Zeitpunkt in der Zukunft → „Trotzdem vollziehen“', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    renderMitProviders(
+      <VollzugDialog
+        schicht={{ id: 3, einheit_name: 'Florian 1', abloeser: [] } as unknown as Abloesung}
+        einheiten={[]}
+        laeuft={false}
+        fehler={null}
+        onErfassen={onErfassen}
+        onSchliessen={vi.fn()}
+      />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    await tippeVoraus(within(dialog).getByRole('textbox', { name: 'Zeitpunkt' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vollziehen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem vollziehen' });
+    expect(onErfassen).not.toHaveBeenCalled();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+  });
+
+  it('Vollzug, Posten endet: Zeitpunkt in der Zukunft → „Trotzdem abziehen“', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    renderMitProviders(
+      <VollzugDialog
+        schicht={
+          {
+            id: 3,
+            einheit_id: 11,
+            einheit_name: 'Florian 1',
+            status: 'laufend',
+            faellig_laut_plan: true,
+            abloeser: [],
+          } as unknown as Abloesung
+        }
+        einheiten={[{ value: 12, label: 'Florian 2' }]}
+        bisherigeBesatzung={['Anna']}
+        personen={[]}
+        planVorlage={{
+          wechsel_at: '2026-09-24 14:00:00',
+          kommen: [],
+          bleiben: [],
+          gehen: [{ personal_id: 31, name: 'Anna' }],
+          fehlen: [],
+        }}
+        planVorlageLaedt={false}
+        laeuft={false}
+        fehler={null}
+        onErfassen={onErfassen}
+        onSchliessen={vi.fn()}
+      />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    await tippeVoraus(within(dialog).getByRole('textbox', { name: 'Zeitpunkt' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abziehen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem abziehen' });
+    expect(onErfassen).not.toHaveBeenCalled();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
   });
 });
 

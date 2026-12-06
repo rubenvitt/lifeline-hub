@@ -302,6 +302,12 @@ export const server = setupServer(
    */
   http.get('/api/incidents/:einsatzId/staging-areas/:brId/expected', () => HttpResponse.json([])),
   /**
+   * Nachforderungen des Einsatzes — keine als Default. Die BR-Detailseite fragt sie für „Erwartet
+   * aus Nachforderungen“ ab (LLH-2412), die BR-Liste für die Spalte „Erwartet“; Tests mit
+   * Nachforderungen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:einsatzId/resource-requests', () => HttpResponse.json([])),
+  /**
    * Stamm-Treffer eines Raums (LLH-1300) — keine als Default. Der Dialog „Eintreffen buchen“ fragt
    * sie ab drei Zeichen ab; Tests mit Vorlagen überschreiben per `server.use()`.
    */

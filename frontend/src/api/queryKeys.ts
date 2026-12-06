@@ -433,6 +433,17 @@ export const EINSATZ_STREAM_EVENTS = {
   // Fernmeldewesen (LLH-1180): Kommunikationsplan und Skizze. Kein Modulzähler (das Modul zählt
   // nichts); die Besetzung im Nebentext kommt über `mitglieder`.
   fernmeldewesen: [EINSATZ_KEYS.fernmeldewesen],
+  // Eine einsatzlokale Sprechgruppe (LLH-2413): ihr Name steht in der Sprechgruppenliste und in
+  // allen Listen, die sie anzeigen (Abschnitte, Einheiten, Führungsstelle, Kommunikationsplan).
+  // Einheiten und Abschnitte sind gezählte Listen, deshalb hängt der Modulzähler mit dran.
+  sprechgruppe: [
+    EINSATZ_KEYS.sprechgruppen,
+    EINSATZ_KEYS.fernmeldewesen,
+    EINSATZ_KEYS.einheiten,
+    EINSATZ_KEYS.abschnitte,
+    EINSATZ_KEYS.fuehrungsstelle,
+    EINSATZ_KEYS.modulZaehler,
+  ],
   // Der ETB-Nachweis kommt über das eigene `etb`-Ereignis.
   dokument: [EINSATZ_KEYS.dokumente, EINSATZ_KEYS.modulZaehler],
   // Schichten und Rhythmus-Vorgaben hängen unter EINEM Prefix (Sub-Keys 'liste'/'vorgaben'). Trägt
@@ -579,7 +590,7 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  * `queryKeys.guard.test.ts` verlangt, dass jeder Key aus {@link EINSATZ_KEYS} entweder in
  * {@link EINSATZ_STREAM_EVENTS} auftaucht ODER hier steht.
  *
- * - `einstellungen`/`sprechgruppen`: selten geändert, kein Live-Event. Der Einsatzkopf
+ * - `einstellungen`: selten geändert, kein Live-Event. Der Einsatzkopf
  *   `einsatz` ist seit LFH-555 live, die Mitglieder sind es seit i6k6mzed (`mitglieder`).
  * - `mitgliedAuswahl` (LFH-1141): die eigene Aufnahme oder Entfernung invalidiert sie, eine neu
  *   angelegte Person erscheint beim nächsten Abruf.
@@ -652,7 +663,6 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.einstellungen,
   EINSATZ_KEYS.speicherBelegung,
   EINSATZ_KEYS.mitgliedAuswahl,
-  EINSATZ_KEYS.sprechgruppen,
   EINSATZ_KEYS.modulOverrides,
   EINSATZ_KEYS.modulVorgaben,
   EINSATZ_KEYS.abschlussPruefung,
@@ -1197,6 +1207,8 @@ export const GLOBAL_KEYS = {
   adapter: 'adapter',
   // Verlauf der Abrufversuche eines Adapters (LLH-2018).
   adapterVersuche: 'adapter-versuche',
+  // Abgerufene Veranstaltungen eines Adapters (LLH-2335).
+  adapterVeranstaltungen: 'adapter-veranstaltungen',
   // Lagebild für Externe (LLH-1496): Abruf der Seite `/extern` mit dem Schlüssel aus dem Link.
   lagebildExtern: 'lagebild-extern',
   // Instanzkopplung (LLH-1490): Identität, Kopplungen und Unterschriftsschlüssel der Org.
@@ -1344,6 +1356,8 @@ export const globalKeys = {
   /** Adapter der Org samt Arten und Zustand des Geheimnisspeichers (LLH-2018). */
   adapter: () => [GLOBAL_KEYS.adapter] as const,
   adapterVersuche: (adapterId: string) => [GLOBAL_KEYS.adapterVersuche, adapterId] as const,
+  adapterVeranstaltungen: (adapterId: string) =>
+    [GLOBAL_KEYS.adapterVeranstaltungen, adapterId] as const,
   /** Abruf der Seite `/extern` (LLH-1496). Ohne den Schlüssel: der bleibt aus dem Cache. */
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
   /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
@@ -1590,6 +1604,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  * - `adapter`, `adapterVersuche` (LLH-2018): Verwaltung der Adapter und Verlauf ihrer Abrufe; die
  *   eigene Änderung setzt die Antwort, den Zustand aus dem Lauf im Hintergrund zeigt der nächste
  *   Abruf (30 s), kein Ereignis je Abruf. Geheimnisse stehen in keinem der beiden.
+ * - `adapterVeranstaltungen` (LLH-2335): abgerufene Veranstaltungen eines Adapters; der Lauf im
+ *   Hintergrund schreibt sie, der nächste Abruf (30 s) zeigt sie, kein Ereignis je Abruf.
  * - `lagebildExtern` (LLH-1496): Seite ohne Sitzung und ohne Live-Verbindung; sie fragt alle 30 s.
  * - `instanzkopplung` (LLH-1490): Verwaltung der Kopplungen; „zuletzt gesehen“ frischt ein Abruf
  *   alle 30 s auf, kein Org-Ereignis (die Meldungen einer anderen Instanz sind keine Fachdaten).
@@ -1631,6 +1647,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
   GLOBAL_KEYS.helferGeraeteOrgQr,
   GLOBAL_KEYS.adapter,
   GLOBAL_KEYS.adapterVersuche,
+  GLOBAL_KEYS.adapterVeranstaltungen,
   GLOBAL_KEYS.lagebildExtern,
   GLOBAL_KEYS.instanzkopplung,
   GLOBAL_KEYS.orgArchivSchluessel,

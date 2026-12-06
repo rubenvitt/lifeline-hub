@@ -1,27 +1,17 @@
-import { AutoComplete, Form, Input } from 'antd';
+import { Form, Input } from 'antd';
 import type { Rule } from 'antd/es/form';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Nachforderung, NachforderungPrioritaet, PatchNachforderung } from '../api/types';
-import {
-  EINSATZNUMMER_MAX,
-  NACHFORDERUNG_BEZEICHNUNG_MAX,
-  NACHFORDERUNG_ZIEL_TEXT_MAX,
-} from '../api/eingabegrenzen';
+import { EINSATZNUMMER_MAX, NACHFORDERUNG_BEZEICHNUNG_MAX } from '../api/eingabegrenzen';
 import { ZeitpunktEingabe } from '../anzeige/ZeitpunktEingabe';
 import { alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { ErfassungsFormular, type Speicherung } from '../components/Erfassung';
 import { MengenFeld } from '../components/MengenFeld';
 import { Select } from '../components/Select';
-import { teilwortSuche } from '../components/teilwortSuche';
 import { nachforderungName } from './nachforderungName';
 import { WerFeld, werRegeln } from './ZusageFormular';
-import {
-  zielOptionen,
-  zielZeile,
-  type ZielAbschnitt,
-  type ZielNamen,
-  type ZielRaum,
-} from './zielVorschlaege';
+import WohinFeld from './WohinFeld';
+import { zielZeile, type ZielAbschnitt, type ZielNamen, type ZielRaum } from './zielVorschlaege';
 import {
   aenderungBody,
   aenderungStart,
@@ -52,6 +42,7 @@ export default function BearbeitenFormular({
   zielNamen,
   raeume = KEINE_RAEUME,
   abschnitte = KEINE_ABSCHNITTE,
+  onRaumAnlegen,
   werVorschlaege,
   onSpeichern,
   onSchliessen,
@@ -61,6 +52,8 @@ export default function BearbeitenFormular({
   zielNamen?: ZielNamen | null;
   raeume?: readonly ZielRaum[];
   abschnitte?: readonly ZielAbschnitt[];
+  /** Raum aus „Wohin“ anlegen (LLH-2412, `WohinFeld`); ohne Recht fehlt es. */
+  onRaumAnlegen?: ((name: string) => Promise<unknown>) | null;
   /** Vorschläge für „Wer“ aus den Einheiten des Einsatzes (LLH-1383 D10). */
   werVorschlaege?: readonly string[];
   /** **Muss bei Ablehnung ablehnen** (`mutateAsync`). */
@@ -80,7 +73,6 @@ export default function BearbeitenFormular({
       alsZeitpunkt(n.eintreffen_erwartet_at) ?? null,
     ),
   );
-  const wohinOptionen = useMemo(() => zielOptionen(raeume, abschnitte), [raeume, abschnitte]);
   // Nicht unter die verknüpften Einheiten (LLH-1387 D5): der Server lehnte mit 422 ab (LLH-1395).
   const verknuepft = n.einheit_ids.length;
   const mengenRegeln: Rule[] = [
@@ -127,13 +119,7 @@ export default function BearbeitenFormular({
           />
         </Feld>
         <Feld name="wohin" label="Wohin">
-          <AutoComplete
-            aria-label="Wohin"
-            options={wohinOptionen}
-            showSearch={teilwortSuche}
-            allowClear
-            maxLength={NACHFORDERUNG_ZIEL_TEXT_MAX}
-          />
+          <WohinFeld raeume={raeume} abschnitte={abschnitte} onRaumAnlegen={onRaumAnlegen} />
         </Feld>
         <Feld name="prioritaet" label="Priorität">
           <Select<NachforderungPrioritaet> aria-label="Priorität" options={PRIORITAET_OPTIONEN} />

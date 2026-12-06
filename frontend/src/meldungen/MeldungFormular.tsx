@@ -34,6 +34,7 @@ import type {
 } from '../api/types';
 import { ZahlFeld } from '../components/ZahlFeld';
 import { pflicht } from '../components/pflichtRegel';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 const { TextArea } = Input;
 
@@ -422,6 +423,8 @@ export default function MeldungFormular({
     onPruefungGescheitert: (felder: string[]) => {
       if (felder.some((f) => EINGEKLAPPT.has(f))) setWeitereOffen(true);
     },
+    // Eine Ereigniszeit in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468).
+    ungewoehnlich: { felder: { ereigniszeit: ereignisZukunft }, verb: 'erfassen' },
   };
 
   const felder = (
@@ -557,6 +560,8 @@ export default function MeldungFormular({
                     <Feld name="ereigniszeit" label="Zeitpunkt des Ereignisses">
                       <ZeitpunktEingabe
                         art="ereignis"
+                        // Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468).
+                        ohneZukunftHinweis
                         style={{ width: '100%' }}
                         placeholder="jetzt"
                       />

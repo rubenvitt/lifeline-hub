@@ -483,6 +483,71 @@ describe('MeldungFormular — Ereigniszeit in der Anzeigezone (LFH-692)', () => 
   });
 });
 
+describe('MeldungFormular — Ereigniszeit in der Zukunft (LLH-2468)', () => {
+  mitProzessZone('UTC');
+
+  function zeigeInBerlin(onAnlegen = anlegenMock()) {
+    render(
+      <AntApp>
+        <AnzeigeKonventionenProvider konventionen={{ zeitzone: 'Europe/Berlin' }}>
+          <MeldungFormular senden={false} onAnlegen={onAnlegen} />
+        </AnzeigeKonventionenProvider>
+      </AntApp>,
+    );
+    return onAnlegen;
+  }
+
+  /** Morgen 14:00 Berliner Zeit eintragen und „Weitere Angaben“ wieder zuklappen. */
+  async function trageMorgenEin() {
+    await fuellePflichtfelder('RTW 2', 'MANV');
+    const kopf = screen.getByRole('button', { name: /Weitere Angaben/ });
+    await userEvent.click(kopf);
+    // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+    await userEvent.type(zeitFeld('Zeitpunkt des Ereignisses'), '2026-06-12 14:00{Tab}');
+    await userEvent.click(kopf);
+    await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'false'));
+    return kopf;
+  }
+
+  it('fragt einmal nach, klappt auf und erfasst beim zweiten Druck', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const onAnlegen = zeigeInBerlin();
+      const kopf = await trageMorgenEin();
+      await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+      const trotzdem = await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+      expect(onAnlegen).not.toHaveBeenCalled();
+      // Offen heißt: der Kopf steht auf „aufgeklappt“ (die Animation endet in jsdom nicht sicher).
+      expect(kopf).toHaveAttribute('aria-expanded', 'true');
+      expect(await screen.findByText('liegt 1 d 02 h in der Zukunft')).toBeInTheDocument();
+      // Den Abstand nennt die Hülle unter dem Feld, nicht auch das Feld daneben.
+      expect(screen.queryByText('in 1 d 02 h')).not.toBeInTheDocument();
+      await userEvent.click(trotzdem);
+      await waitFor(() => expect(onAnlegen).toHaveBeenCalledTimes(1));
+      expect(onAnlegen).toHaveBeenCalledWith(
+        expect.objectContaining({ ereigniszeit: '2026-06-12 12:00:00' }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('„Speichern und nächste“ hält ebenso zurück', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const onAnlegen = zeigeInBerlin();
+      await trageMorgenEin();
+      await userEvent.click(screen.getByRole('button', { name: 'Speichern und nächste' }));
+      expect(await screen.findByRole('button', { name: 'Trotzdem erfassen' })).toBeInTheDocument();
+      expect(onAnlegen).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 /** LFH-895: „leer = jetzt“ gilt nach der Serveruhr, eine eingetragene Ereigniszeit bleibt. */
 describe('MeldungFormular — Ereigniszeit eines vorgehenden Geräts (LFH-895)', () => {
   mitProzessZone('UTC');

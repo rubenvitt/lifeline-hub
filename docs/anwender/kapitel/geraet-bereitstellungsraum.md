@@ -124,7 +124,7 @@ Im Zustand „geplant“ nimmt der Raum noch keine Kräfte an: die Knöpfe zum Z
 1. „Raum“ öffnen. Unter der Belegung steht „Material“ mit der Zahl der Posten und, falls vorhanden,
    dem Ausfall.
 2. Je Posten stehen Bezeichnung, Menge (etwa „6 von 10 übrig“) und Status. Liegt nichts im Raum,
-   steht dort „Kein Material“.
+   steht dort „Kein Material“; ist das Modul Material gesperrt, „Modul Material gesperrt“.
 
    ![Sektion „Material 2 Posten · 1 Ausfall“ am Tablet: Feldbetten mit „15 von 20 übrig“ und ein defekter Flutlichtstrahler, ohne Knöpfe zum Ausgeben oder Lösen](../bilder/geraet-bereitstellungsraum/material.png)
 

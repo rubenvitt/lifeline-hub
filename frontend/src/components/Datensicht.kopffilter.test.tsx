@@ -477,10 +477,26 @@ describe('Datensicht · Feld ohne Spalte (LLH-1276)', () => {
     expect(zeilen()).toEqual(['1', '2', '3']);
   });
 
-  it('im Kartenzweig ändert die Kennzeichnung nichts', () => {
+  /*
+   * Kartenzweig (LLH-2472): auch die Karte zeigt die weichende Spalte nicht. Ohne Feld verfiele
+   * ein Filter aus der Adresse dort still, und ein Sprung aus einer Kennzahl landete am Handy auf
+   * mehr Zeilen als gezählt.
+   */
+  it('im Kartenzweig steht der Filter der weichenden Spalte als Feld und wirkt aus der Adresse', () => {
     setzeViewportBreite(390);
-    rendere({ spalten: weichend(true) });
-    expect(screen.queryByRole('combobox', { name: 'Typ' })).toBeNull();
+    rendere({ spalten: weichend(true), gedaechtnis: mitTypSturm() });
+    expect(screen.getByRole('combobox', { name: 'Typ' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Ausmaß' })).toBeInTheDocument();
+    expect(karten()).toHaveLength(1);
+    expect(karten()[0]).toContain('Wald');
+    expect(screen.getByRole('button', { name: 'Filter Typ: Sturm entfernen' })).toBeInTheDocument();
+    expect(hinweis()).toHaveTextContent('1 von 3 Schäden sichtbar');
+  });
+
+  it('im Kartenzweig ohne Kennzeichnung: kein Feld, keine Wirkung', () => {
+    setzeViewportBreite(390);
+    rendere({ spalten: weichend(false), gedaechtnis: mitTypSturm() });
+    expect(screen.queryByRole('combobox', { name: 'Typ' })).toBeNull();
+    expect(karten()).toHaveLength(3);
   });
 });

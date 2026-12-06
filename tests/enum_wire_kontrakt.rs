@@ -1885,6 +1885,7 @@ fn live_event_wire() {
         Praesenz => "praesenz",
         Helfer => "helfer",
         HelferAuftrag => "helfer_auftrag",
+        Sprechgruppe => "sprechgruppe",
         Lagged => "lagged",
     } in lifeline_hub::live::LiveEvent::ALLE);
 }

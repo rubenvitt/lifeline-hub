@@ -256,4 +256,97 @@ public enum Anzeige {
         case .weiter, .wiederholen: nil
         }
     }
+
+    // Sichtung am Handy (LLH-2445, Entwurf LLH-2443); Wortlaut aus dem Canvas der Bildschirme.
+    /// Überschrift der Karte und der Übersicht „Sichtung“ (LLH-2445).
+    public static let sichtung = "Sichtung"
+    public static let nurAufDiesemHandy = "nur auf diesem Handy"
+    public static let patientSichten = "Patient sichten"
+    public static let patNummer = "PAT-Nummer"
+    public static let patNummerHinweis = "Nummer der Patiententasche scannen oder eintippen"
+    public static let ohneTasche = "Ohne Tasche"
+    public static let standortMit = "Standort wird mit gespeichert"
+    public static let sk1 = "SK I"
+    public static let sk2 = "SK II"
+    public static let sk3 = "SK III"
+    public static let sk4 = "SK IV"
+    public static let tot = "tot"
+    public static let unverletzt = "unverletzt"
+    public static let sk1Text = "akut"
+    public static let sk2Text = "schwer"
+    public static let sk3Text = "leicht"
+    public static let sk4Text = "abwartend"
+    public static let totText = "verstorben"
+    public static let unverletztText = "ohne Verletzung"
+    public static let nichtGesichtet = "Betroffen, nicht gesichtet"
+    public static let gespeichert = "Gespeichert"
+    /// Anfang; die App hängt die Nummer an.
+    public static let notizZu = "Notiz zu "
+    public static let notiz = "Notiz"
+    public static let fertig = "Fertig"
+    public static let nachgesichtet = "nachgesichtet"
+    public static let nachsichten = "Nachsichten"
+    public static let erstsichtung = "Erstsichtung"
+    public static let verlauf = "Verlauf"
+    public static let fundort = "Fundort"
+    public static let ohneFundort = "ohne Standort"
+    /// Anfang; die App hängt den Namen an.
+    public static let gesichtetVon = "gesichtet von "
+    public static let einPatient = "1 Patient"
+    /// Nach der Zahl: „8 Patienten“.
+    public static let patienten = "Patienten"
+    public static let keinePatienten = "Noch niemand gesichtet."
+    public static let alsPdfTeilen = "Als PDF teilen"
+    public static let sichtungBeenden = "Sichtung beenden"
+    public static let beendenFrage = "Sichtung beenden?"
+    public static let beendenText = "Alle Patienten und Sichtungen werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen."
+    public static let loeschen = "Löschen"
+    public static let fristHinweis = "Die App löscht die Sichtung 72 Stunden nach der letzten Änderung."
+    public static let pdfHinweis = "Erstellt mit Lifeline Helfer. Nur Nummern, keine Namen."
+    /// Anfang; die App hängt Datum und Uhrzeit an.
+    public static let standPdf = "Stand "
+    public static let nummerUngueltig = "Diese Nummer passt nicht. Bitte erneut scannen oder eintippen."
+    public static let nummerVergeben = "Diese Nummer ist schon gesichtet."
+    public static let lageVoll = "Mehr als 500 Patienten passen nicht in eine Sichtung."
+    public static let zuVieleSichtungen = "Dieser Patient hat schon 50 Sichtungen."
+    public static let sichtungNichtGespeichert = "Die Sichtung ließ sich auf diesem Handy nicht speichern."
+
+    /// Kurzname der Kategorie („SK I“ … „unverletzt“); `nil` = „Betroffen, nicht gesichtet“.
+    public static func kategorie(_ k: Sichtungskategorie?) -> String {
+        switch k {
+        case .sk1: sk1
+        case .sk2: sk2
+        case .sk3: sk3
+        case .sk4: sk4
+        case .tot: tot
+        case .unverletzt: unverletzt
+        case nil: nichtGesichtet
+        }
+    }
+
+    /// Zweite Zeile einer Fläche der Kategoriewahl („akut“ …).
+    public static func kategorieText(_ k: Sichtungskategorie) -> String {
+        switch k {
+        case .sk1: sk1Text
+        case .sk2: sk2Text
+        case .sk3: sk3Text
+        case .sk4: sk4Text
+        case .tot: totText
+        case .unverletzt: unverletztText
+        }
+    }
+
+    /// „1 Patient“, „8 Patienten“.
+    public static func patientenAnzahl(_ n: Int) -> String { n == 1 ? einPatient : "\(n) \(patienten)" }
+
+    /// Satz zu einer abgewiesenen Änderung der Sichtungslage.
+    public static func meldungSichtung(_ f: Sichtungsfehler) -> String {
+        switch f {
+        case .nummerUngueltig, .unbekannt: nummerUngueltig
+        case .nummerVergeben: nummerVergeben
+        case .nichtGesichtetNurZuerst: nummerUngueltig
+        case .zuVieleSichtungen: zuVieleSichtungen
+        case .lageVoll: lageVoll
+        }
+    }
 }

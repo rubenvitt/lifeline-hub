@@ -6,6 +6,7 @@ import type { BefehlAnzeige, BefehlKopf } from '../api/types';
 import { renderMitProviders } from '../test/utils';
 import { ApiError } from '../api/client';
 import { vorlage } from '../befehle/vorlagen';
+import { einheitDetailPfad, einsatzabschnittePfad } from '../routing/deeplinks';
 import BefehlDetail from './BefehlDetail';
 
 const ladeBefehl = vi.fn();
@@ -52,6 +53,12 @@ const VERTEILER: BefehlKopf['verteiler'] = [
   },
   { id: 2, empfaenger_typ: 'funktion', funktion: 's3', snap_anzeige: 'S3 Einsatz' },
 ];
+const EINHEIT: NonNullable<BefehlKopf['verteiler']>[number] = {
+  id: 4,
+  empfaenger_typ: 'einheit',
+  einheit_id: 9,
+  snap_anzeige: 'Logistiktrupp',
+};
 const anzeige = (k: BefehlKopf): BefehlAnzeige => ({
   ...k,
   aktualisiert_at: k.zeitstand,
@@ -91,9 +98,25 @@ describe('BefehlDetail (Spec `auftraege-befehle`, „Einsatzbefehl im Detail“)
 
   it('ein Entwurf nennt den Verteiler ohne Quittungsstand (LLH-1172)', async () => {
     rendern(kopf({ verteiler: VERTEILER }));
-    expect(await screen.findByText('EA Süd, S3 Einsatz')).toBeInTheDocument();
+    const block = await waitFor(
+      () => document.querySelector('[data-lfh="befehl-verteiler"]') as HTMLElement,
+    );
+    await waitFor(() => expect(block).toHaveTextContent('EA Süd, S3 Einsatz'));
     expect(screen.getByText('Verteiler')).toBeInTheDocument();
     expect(screen.queryByText(/quittiert/)).toBeNull();
+  });
+
+  it('auch im Entwurf führt ein Empfängername auf seine Ansicht, eine Funktion bleibt Text (LLH-2437)', async () => {
+    rendern(kopf({ verteiler: [...VERTEILER, EINHEIT] }));
+    expect(await screen.findByRole('link', { name: 'EA Süd' })).toHaveAttribute(
+      'href',
+      einsatzabschnittePfad(5, { abschnitt: 3 }),
+    );
+    expect(screen.getByRole('link', { name: 'Logistiktrupp' })).toHaveAttribute(
+      'href',
+      einheitDetailPfad(5, 9),
+    );
+    expect(screen.queryByRole('link', { name: 'S3 Einsatz' })).toBeNull();
   });
 
   describe('Quittung je Empfänger (LLH-1173, Spec `befehl-quittung`)', () => {
@@ -132,6 +155,23 @@ describe('BefehlDetail (Spec `auftraege-befehle`, „Einsatzbefehl im Detail“)
       expect(await screen.findByText('2 Empfänger · 2/2 quittiert')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
       await waitFor(() => expect(nimmBefehlQuittungZurueck).toHaveBeenCalledWith(5, 7, 2));
+    });
+
+    it('jeder Empfängername führt auf seine Ansicht, eine Funktion bleibt Text (LLH-2437)', async () => {
+      rendern(frei({ verteiler: [...VERTEILER, EINHEIT] }));
+      // Der quittierte Chip ist selbst der Link.
+      expect(await screen.findByRole('link', { name: /EA Süd/ })).toHaveAttribute(
+        'href',
+        einsatzabschnittePfad(5, { abschnitt: 3 }),
+      );
+      expect(screen.getByRole('link', { name: 'Logistiktrupp' })).toHaveAttribute(
+        'href',
+        einheitDetailPfad(5, 9),
+      );
+      expect(screen.queryByRole('link', { name: 'S3 Einsatz' })).toBeNull();
+      // Link und Quittieren-Knopf stehen nebeneinander, der Knopf enthält keinen Link (LLH-1426).
+      const knopf = screen.getByRole('button', { name: 'Empfang für Logistiktrupp quittieren' });
+      expect(within(knopf).queryByRole('link')).toBeNull();
     });
 
     it('eine überholte Fassung zeigt ihre offenen Empfänger ohne Knopf', async () => {

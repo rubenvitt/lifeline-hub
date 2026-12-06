@@ -1,7 +1,7 @@
 //! Speicher von iOS-Push (`migrations/0368_ios_push.sql`).
 
 use super::krypto::{b64_lesen, nachweis};
-use super::SPERRE_GILT_STUNDEN;
+use super::SPERRE_GILT_MINUTEN;
 use crate::benachrichtigung::BenachrichtigungArt;
 use crate::error::AppError;
 use crate::web_push::repo::{stumm_bereinigt, Wahl};
@@ -283,7 +283,8 @@ pub struct RelaisZugang {
     pub geheimnis: String,
     /// Das Relais hat diesen Server gesperrt (`gesperrt_at` gesetzt).
     pub gesperrt: bool,
-    /// Die Sperre ist älter als [`SPERRE_GILT_STUNDEN`]: der nächste Versand versucht es einmal.
+    /// Die Sperre begann vor mehr als [`SPERRE_GILT_MINUTEN`]; gilt für die Frist nur, solange
+    /// der Server seit dem Start keine Abweisung gesehen hat (`IosPush::frist_laeuft`).
     /// Beim Speichern ohne Bedeutung.
     pub sperre_abgelaufen: bool,
 }
@@ -305,7 +306,7 @@ pub async fn relais_zugang(pool: &SqlitePool) -> Result<Option<RelaisZugang>, Ap
                 COALESCE(gesperrt_at <= datetime('now', ?), 0) \
          FROM ios_push_relais WHERE id = 1",
     )
-    .bind(format!("-{SPERRE_GILT_STUNDEN} hours"))
+    .bind(format!("-{SPERRE_GILT_MINUTEN} minutes"))
     .fetch_optional(pool)
     .await?;
     Ok(zeile.map(
@@ -353,11 +354,11 @@ pub async fn relais_zugang_loeschen(pool: &SqlitePool) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Das Relais hat den Zugang gesperrt (`403`): `gesperrt_at` ist jetzt, auch wenn schon eine
-/// ältere Sperre stand. Damit gilt sie wieder [`SPERRE_GILT_STUNDEN`].
+/// Das Relais hat den Zugang gesperrt (`403`): `gesperrt_at` wird jetzt, steht schon eine Sperre,
+/// bleibt ihr Beginn (ADR-0163); die Frist zählt `IosPush` ab der letzten Abweisung.
 pub async fn relais_gesperrt_setzen(pool: &SqlitePool) -> Result<(), AppError> {
     sqlx::query(
-        "UPDATE ios_push_relais SET gesperrt_at = datetime('now') \
+        "UPDATE ios_push_relais SET gesperrt_at = COALESCE(gesperrt_at, datetime('now')) \
          WHERE id = 1",
     )
     .execute(pool)

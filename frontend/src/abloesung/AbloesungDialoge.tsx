@@ -46,6 +46,7 @@ import {
 } from './lautPlan';
 import { ausdruecklichGeplant } from './taktgeber';
 import { pflicht } from '../components/pflichtRegel';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 /**
  * Die Erfassungsmasken der Ablösung, alle auf `ErfassungsModal`; höchstens drei Felder je Dialog
@@ -164,6 +165,8 @@ export function SchichtBeginnenDialog({
       initialValues={vorbelegt != null ? { einheit_id: vorbelegt } : undefined}
       erfassenText="Schicht beginnen"
       laeuft={laeuft}
+      // Ein Beginn in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468).
+      ungewoehnlich={{ felder: { beginn: ereignisZukunft }, verb: 'beginnen' }}
       onErfassen={(w) =>
         onErfassen({
           einheit_id: w.einheit_id,
@@ -182,8 +185,10 @@ export function SchichtBeginnenDialog({
         />
       </Feld>
       <Feld<BeginnWerte> name="beginn" label="Im Einsatz seit">
+        {/* Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468). */}
         <ZeitpunktEingabe
           art="ereignis"
+          ohneZukunftHinweis
           placeholder={beginnPlatzhalter}
           style={{ width: '100%' }}
         />
@@ -581,6 +586,11 @@ export function VollzugDialog({
       form={form}
       erfassenText={abziehen ? 'Abziehen' : 'Vollziehen'}
       laeuft={laeuft}
+      // Ein Zeitpunkt in der Zukunft ist ungewöhnlich, nicht verboten (LLH-2468).
+      ungewoehnlich={{
+        felder: { zeitpunkt: ereignisZukunft },
+        verb: abziehen ? 'abziehen' : 'vollziehen',
+      }}
       gesperrt={sperre}
       initialValues={{
         art: mitPlan && !geplant ? 'plan' : artVorgabe(schicht, gesperrt),
@@ -670,7 +680,13 @@ export function VollzugDialog({
         </>
       )}
       <Feld<VollzugWerte> name="zeitpunkt" label="Zeitpunkt">
-        <ZeitpunktEingabe art="ereignis" placeholder="jetzt" style={{ width: '100%' }} />
+        {/* Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468). */}
+        <ZeitpunktEingabe
+          art="ereignis"
+          ohneZukunftHinweis
+          placeholder="jetzt"
+          style={{ width: '100%' }}
+        />
       </Feld>
       {art === 'einheit' && (
         <>

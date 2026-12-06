@@ -327,6 +327,27 @@ async fn sprung_zur_laufenden_schicht_liest_nur_retain_spalten() {
         .expect("Abfrage der laufenden Schicht");
 }
 
+/// Dasselbe für die Stufe 0 der Sprünge zur Einheit (LLH-2482): nur, ob sie aufgelöst ist.
+#[tokio::test]
+async fn sprung_zur_aufgeloesten_einheit_liest_nur_retain_spalten() {
+    for &(tabelle, spalte) in text::EINHEIT_AUFGELOEST_SPALTEN {
+        assert!(
+            matches!(
+                klassifikation_von(tabelle, spalte),
+                Some(Klassifikation::Retain(_))
+            ),
+            "{tabelle}.{spalte} ist kein Retain-Wert"
+        );
+    }
+    let pool = crate::db::test_pool().await;
+    sqlx::query(text::EINHEIT_AUFGELOEST_SQL)
+        .bind(0_i64)
+        .bind(0_i64)
+        .fetch_optional(&pool)
+        .await
+        .expect("Abfrage der aufgelösten Einheit");
+}
+
 #[test]
 fn jede_tabellenspalte_der_benachrichtigung_ist_retain() {
     for spalte in [

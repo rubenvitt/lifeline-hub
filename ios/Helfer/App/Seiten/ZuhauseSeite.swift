@@ -31,6 +31,8 @@ struct ZuhauseSeite: View {
                     Profilkarte(profil: profil)
                 }
             }
+            // Sichtung am Handy (LLH-2445): Karte mit Zählern oder der Knopf „Patient sichten“.
+            Sichtungskarte(sichtung: modell.sichtung)
             if let meldung = modell.meldung, !codeEingeben {
                 Hinweis(text: meldung)
             }

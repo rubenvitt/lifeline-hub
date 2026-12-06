@@ -252,20 +252,26 @@ export function istOrgArt(art: BenachrichtigungArt): boolean {
 }
 
 /**
- * Ziel eines Sprungs im Sammeltoast. Die ersten sind die der bestehenden Alarme; ihre
- * Reihenfolge bestimmt den Hauptknopf.
+ * Ziel eines Sammel-Sprungs im Eingangsband: das Modul des Bezugs ({@link zielVon}) oder eine
+ * engere Sicht darin ({@link sammelZielVon}, LLH-2462): `aufmerksamkeit` (Meldebild, Sicht
+ * „Aufmerksamkeit“), `erinnerungen-faellig`, `nachforderungen-ueberfaellig` (`?nur=`, ADR-0161)
+ * und `schichtplan` (Ablösung, Ansicht „Plan“).
  */
 export type AlarmZiel =
   | 'meldungen'
   | 'lagemeldungen'
   | 'auftraege'
   | 'erinnerungen'
+  | 'erinnerungen-faellig'
   | 'abloesung'
+  | 'schichtplan'
+  | 'aufmerksamkeit'
   | 'wetter-pegel'
   | 'befehle'
   | 'lageberichte'
   | 'lagebesprechung'
   | 'nachforderungen'
+  | 'nachforderungen-ueberfaellig'
   | 'lagekarte'
   | 'personen'
   | 'einheiten'
@@ -276,18 +282,26 @@ export type AlarmZiel =
   | 'einsaetze'
   | 'anbindungen';
 
-/** Knopftext je Ziel, in der Reihenfolge des Sammeltoasts. */
+/**
+ * Knopftext je Ziel. Eine engere Sicht trägt den Text ihres Moduls (Entscheidung 05.12.2026):
+ * dass sie eingegrenzt ist, sagt das Filterband der Zielseite. Nur das Meldebild nennt sich
+ * selbst, weil es ein anderes Modul ist als das des Bezugs (Einheiten).
+ */
 export const ZIEL_SPRUENGE: readonly { ziel: AlarmZiel; text: string }[] = [
   { ziel: 'meldungen', text: 'Zu Meldungen' },
   { ziel: 'lagemeldungen', text: 'Zu Lagemeldungen' },
   { ziel: 'auftraege', text: 'Zu Aufträgen' },
   { ziel: 'erinnerungen', text: 'Zu Erinnerungen' },
+  { ziel: 'erinnerungen-faellig', text: 'Zu Erinnerungen' },
   { ziel: 'abloesung', text: 'Zu Ablösungen' },
+  { ziel: 'schichtplan', text: 'Zu Ablösungen' },
+  { ziel: 'aufmerksamkeit', text: 'Zum Meldebild' },
   { ziel: 'wetter-pegel', text: 'Zu Wetter & Pegel' },
   { ziel: 'befehle', text: 'Zu Befehlen' },
   { ziel: 'lageberichte', text: 'Zu Lageberichten' },
   { ziel: 'lagebesprechung', text: 'Zur Lagebesprechung' },
   { ziel: 'nachforderungen', text: 'Zu Nachforderungen' },
+  { ziel: 'nachforderungen-ueberfaellig', text: 'Zu Nachforderungen' },
   { ziel: 'lagekarte', text: 'Zur Lagekarte' },
   { ziel: 'personen', text: 'Zu Personen' },
   { ziel: 'einheiten', text: 'Zu Einheiten' },
@@ -315,8 +329,14 @@ export function zielPfad(ziel: AlarmZiel, einsatzId: number | null): string {
       return auftraegePfad(einsatzId);
     case 'erinnerungen':
       return erinnerungenPfad(einsatzId);
+    case 'erinnerungen-faellig':
+      return erinnerungenPfad(einsatzId, { nur: 'faellig' });
     case 'abloesung':
       return abloesungPfad(einsatzId);
+    case 'schichtplan':
+      return abloesungPfad(einsatzId, { ansicht: 'plan' });
+    case 'aufmerksamkeit':
+      return kraefteuebersichtPfad(einsatzId, { sicht: 'aufmerksamkeit' });
     case 'wetter-pegel':
       return wetterPegelPfad(einsatzId);
     case 'befehle':
@@ -327,6 +347,8 @@ export function zielPfad(ziel: AlarmZiel, einsatzId: number | null): string {
       return lagebesprechungPfad(einsatzId);
     case 'nachforderungen':
       return nachforderungenPfad(einsatzId);
+    case 'nachforderungen-ueberfaellig':
+      return nachforderungenPfad(einsatzId, { nur: 'ueberfaellig' });
     case 'lagekarte':
       return lagekartePfad(einsatzId);
     case 'personen':
@@ -471,6 +493,40 @@ export function zielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>):
   if (istOrgArt(e.art)) return 'einsaetze';
   return BEZUG_ZIEL[e.bezug_typ] ?? 'einsatz';
 }
+
+/**
+ * Sammel-Ziel einer Benachrichtigung (LLH-2462): die engste Sicht, die genau die Betroffenen
+ * ihrer Art zeigt und deren Einträge die Handlung tragen; ohne solche Sicht {@link zielVon}.
+ * Die Sichten sind dieselben wie die der Alarmzeile (`lage/alarmZiel.ts`, ADR-0161), damit
+ * beide Wege an dieselbe Stelle führen. Das Eingangsband nimmt die engere Sicht nur, wenn alle
+ * anstehenden Eingänge sie teilen, und weicht auf `zielVon` aus, wenn ihr Modul gesperrt ist
+ * ({@link SAMMEL_ZIEL_MODUL}).
+ *
+ * „Dienst zu lang“ zeigt die Sicht „Aufmerksamkeit“ noch nicht; sie führt trotzdem dorthin,
+ * wie die Alarmzeile, damit die Ergänzung der Sicht (LLH-2501) beide Wege zugleich schließt.
+ */
+export function sammelZielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>): AlarmZiel {
+  if (
+    (e.art === 'rueckmeldung_ueberfaellig' || e.art === 'dienst_zu_lang') &&
+    e.bezug_typ === 'einheit'
+  ) {
+    return 'aufmerksamkeit';
+  }
+  if (e.art === 'nachforderung_ueberfaellig') return 'nachforderungen-ueberfaellig';
+  if (e.art === 'erinnerung_faellig') return 'erinnerungen-faellig';
+  // Jeder Wechsel laut Plan steht in der Wechsel-Leiste der Ansicht „Plan“ (LLH-1555 Welle 3).
+  if (e.bezug_typ === 'schichtplan_wechsel') return 'schichtplan';
+  return zielVon(e);
+}
+
+/**
+ * Modul einer engeren Sicht, die das Modul des Bezugs verlässt: Ist es gesperrt
+ * (`istSprungGesperrt`), springt das Band auf das Modul des Bezugs. Die übrigen Sichten liegen
+ * im Modul ihres Bezugs, das der Empfänger lesen darf (`aufloesung::empfaenger`).
+ */
+export const SAMMEL_ZIEL_MODUL: Partial<Record<AlarmZiel, string>> = {
+  aufmerksamkeit: 'kraefteuebersicht',
+};
 
 /**
  * Schlüssel einer Benachrichtigung in der Alarmzone: ihre Kennung. Dieselbe Benachrichtigung

@@ -293,7 +293,8 @@ pub struct Zusatz<'a> {
 /// Legt eine einsatz-lokale Sprechgruppe an, idempotent: trifft die Zeile den Unique-Index
 /// `(einsatz_id, betriebsart, bezeichnung)`, kommt der vorhandene Eintrag zurück. Trägt eine
 /// Katalog-Sprechgruppe den Namen (aktiv oder im Einsatz genutzt), `Conflict` (LLH-1645): sonst
-/// fiele das Paar am Spiegel auf eine Zeile.
+/// fiele das Paar am Spiegel auf eine Zeile. Das `bool` sagt, ob die Zeile wirklich neu eingefügt
+/// wurde (LLH-2413): nur dann meldet die Route das Live-Ereignis.
 pub async fn anlegen_einsatz_lokal(
     pool: &SqlitePool,
     org_id: i64,
@@ -301,7 +302,7 @@ pub async fn anlegen_einsatz_lokal(
     bezeichnung: &str,
     betriebsart: &str,
     zusatz: Zusatz<'_>,
-) -> Result<Sprechgruppe, AppError> {
+) -> Result<(Sprechgruppe, bool), AppError> {
     // Prüfung und Einfügen in EINER Schreibtransaktion (`src/tx.rs`).
     crate::write_retry!(pool, |conn| {
         if katalog_gleichen_namens(conn, org_id, einsatz_id, bezeichnung, betriebsart)
@@ -312,7 +313,7 @@ pub async fn anlegen_einsatz_lokal(
                 "Sprechgruppe „{bezeichnung}“ ({betriebsart}) steht schon im Katalog"
             )));
         }
-        sqlx::query(
+        let eingefuegt = sqlx::query(
             "INSERT INTO sprechgruppe \
              (org_id, einsatz_id, bezeichnung, betriebsart, hinweis, netz, sicherheit) \
          VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
@@ -325,7 +326,9 @@ pub async fn anlegen_einsatz_lokal(
         .bind(zusatz.netz)
         .bind(zusatz.sicherheit)
         .execute(&mut *conn)
-        .await?;
+        .await?
+        .rows_affected()
+            > 0;
 
         let sg = sqlx::query_as::<_, Sprechgruppe>(sqlx::AssertSqlSafe(format!(
             "SELECT {SPALTEN} FROM sprechgruppe \
@@ -338,7 +341,157 @@ pub async fn anlegen_einsatz_lokal(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(AppError::NotFound)?;
-        Ok(sg)
+        Ok((sg, eingefuegt))
+    })
+}
+
+/// Teil-Patch einer einsatz-lokalen Sprechgruppe (LLH-2413), Tri-State wie [`KatalogPatch`],
+/// aber ohne `sortier`.
+#[derive(Debug, Default)]
+pub struct LokalPatch<'a> {
+    pub bezeichnung: Option<&'a str>,
+    pub betriebsart: Option<&'a str>,
+    pub hinweis: Option<Option<&'a str>>,
+    pub netz: Option<Option<&'a str>>,
+    pub sicherheit: Option<Option<&'a str>>,
+}
+
+/// Übersetzt einen Unique-Verstoß auf dem Einsatz-Index in `Conflict` (anders als
+/// [`sprechgruppe_conflict`], dessen Text vom Katalog spricht).
+fn lokal_conflict<T>(e: sqlx::Error, bezeichnung: &str, betriebsart: &str) -> Result<T, AppError> {
+    if let sqlx::Error::Database(db) = &e {
+        if db.is_unique_violation() {
+            return Err(AppError::Conflict(format!(
+                "Sprechgruppe „{bezeichnung}“ ({betriebsart}) gibt es in diesem Einsatz schon"
+            )));
+        }
+    }
+    Err(e.into())
+}
+
+/// Lädt die einsatz-lokale Sprechgruppe `id` dieses Einsatzes; Katalogzeile, fremder Einsatz oder
+/// fremde Org sind `NotFound`.
+async fn lade_einsatz_lokal(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<Sprechgruppe, AppError> {
+    sqlx::query_as::<_, Sprechgruppe>(sqlx::AssertSqlSafe(format!(
+        "SELECT {SPALTEN} FROM sprechgruppe WHERE id = ? AND org_id = ? AND einsatz_id = ?"
+    )))
+    .bind(id)
+    .bind(org_id)
+    .bind(einsatz_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
+/// Ändert eine einsatz-lokale Sprechgruppe (LLH-2413). Die `id` bleibt, damit Zuordnungen und Lage
+/// halten. Ein neuer Name, der im Einsatz oder im Katalog schon vorkommt, ist `Conflict`; das
+/// `bool` sagt, ob sich eine Spalte wirklich geändert hat (nur dann meldet die Route live).
+pub async fn aendere_einsatz_lokal(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+    patch: LokalPatch<'_>,
+) -> Result<(Sprechgruppe, bool), AppError> {
+    crate::write_retry!(pool, |conn| {
+        let vorher = lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let bezeichnung = patch.bezeichnung.unwrap_or(&vorher.bezeichnung);
+        let betriebsart = patch.betriebsart.unwrap_or(vorher.betriebsart.as_str());
+        let name_aendert =
+            bezeichnung != vorher.bezeichnung || betriebsart != vorher.betriebsart.as_str();
+        if name_aendert
+            && katalog_gleichen_namens(conn, org_id, einsatz_id, bezeichnung, betriebsart)
+                .await?
+                .is_some()
+        {
+            return Err(AppError::Conflict(format!(
+                "Sprechgruppe „{bezeichnung}“ ({betriebsart}) steht schon im Katalog"
+            )));
+        }
+        let ergebnis = sqlx::query(
+            "UPDATE sprechgruppe SET \
+            bezeichnung = CASE WHEN ?1 IS NULL THEN bezeichnung ELSE ?2 END, \
+            betriebsart = CASE WHEN ?3 IS NULL THEN betriebsart ELSE ?4 END, \
+            hinweis = CASE WHEN ?5 IS NULL THEN hinweis ELSE ?6 END, \
+            netz = CASE WHEN ?7 IS NULL THEN netz ELSE ?8 END, \
+            sicherheit = CASE WHEN ?9 IS NULL THEN sicherheit ELSE ?10 END \
+         WHERE id = ?11 AND org_id = ?12 AND einsatz_id = ?13",
+        )
+        .bind(patch.bezeichnung.map(|_| 1_i64))
+        .bind(patch.bezeichnung)
+        .bind(patch.betriebsart.map(|_| 1_i64))
+        .bind(patch.betriebsart)
+        .bind(patch.hinweis.map(|_| 1_i64))
+        .bind(patch.hinweis.and_then(|v| v))
+        .bind(patch.netz.map(|_| 1_i64))
+        .bind(patch.netz.and_then(|v| v))
+        .bind(patch.sicherheit.map(|_| 1_i64))
+        .bind(patch.sicherheit.and_then(|v| v))
+        .bind(id)
+        .bind(org_id)
+        .bind(einsatz_id)
+        .execute(&mut *conn)
+        .await;
+        if let Err(e) = ergebnis {
+            return lokal_conflict(e, bezeichnung, betriebsart);
+        }
+        let nachher = lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let geaendert = (&nachher.bezeichnung, nachher.betriebsart, &nachher.hinweis)
+            != (&vorher.bezeichnung, vorher.betriebsart, &vorher.hinweis)
+            || nachher.netz != vorher.netz
+            || nachher.sicherheit != vorher.sicherheit;
+        Ok((nachher, geaendert))
+    })
+}
+
+/// Entfernt eine einsatz-lokale Sprechgruppe (LLH-2413), nur ohne Teilnehmer: Abschnitt, Einheit,
+/// Führungsstelle, externe Stelle und Komponente müssen sie vorher gelöst haben, sonst `Conflict`
+/// (ohne Zahl, ohne Namen). Die Lage in der Fernmeldeskizze räumt der Pfad selbst ab. Katalogzeile,
+/// fremder Einsatz oder schon entfernt sind `NotFound`.
+pub async fn entferne_einsatz_lokal(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<(), AppError> {
+    crate::write_retry!(pool, |conn| {
+        lade_einsatz_lokal(conn, org_id, einsatz_id, id).await?;
+        let hat_teilnehmer: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM einsatz_fuehrungsstelle_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatzabschnitt_sprechgruppe WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatz_einheit_sprechgruppe WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM einsatz_kommunikation_stelle_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1) \
+                 OR EXISTS(SELECT 1 FROM fernmeldeskizze_komponente_sprechgruppe \
+                            WHERE sprechgruppe_id = ?1)",
+        )
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?;
+        if hat_teilnehmer {
+            return Err(AppError::Conflict(
+                "Die Sprechgruppe ist noch Stellen zugeordnet. Erst die Zuordnungen lösen.".into(),
+            ));
+        }
+        crate::fernmeldewesen::fernmeldeskizze::vergiss(
+            conn,
+            einsatz_id,
+            crate::fernmeldewesen::fernmeldeskizze::Element::Sprechgruppe(id),
+        )
+        .await?;
+        sqlx::query("DELETE FROM sprechgruppe WHERE id = ? AND org_id = ? AND einsatz_id = ?")
+            .bind(id)
+            .bind(org_id)
+            .bind(einsatz_id)
+            .execute(&mut *conn)
+            .await?;
+        Ok(())
     })
 }
 
@@ -840,7 +993,8 @@ mod tests {
         .unwrap();
         let lokal = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[kat.id, lokal.id])
             .await
             .unwrap();
@@ -901,7 +1055,7 @@ mod tests {
             AppError::UnprocessableEntity(_)
         ));
         assert!(matches!(
-            setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[lokal_woanders.id])
+            setze_abschnitt_sprechgruppen(&pool, 1, e, a, &[lokal_woanders.0.id])
                 .await
                 .unwrap_err(),
             AppError::UnprocessableEntity(_)
@@ -1487,10 +1641,12 @@ mod tests {
         .unwrap();
         let a = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         let b = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         assert_eq!(a.id, b.id, "kein Duplikat, gleicher Eintrag");
         assert_eq!(a.einsatz_id, Some(e));
     }
@@ -1544,7 +1700,8 @@ mod tests {
         .unwrap();
         let lokal = anlegen_einsatz_lokal(&pool, 1, e, "Sonder 1", "DMO", Zusatz::default())
             .await
-            .unwrap();
+            .unwrap()
+            .0;
         let ids: Vec<i64> = liste_fuer_einsatz(&pool, 1, e)
             .await
             .unwrap()

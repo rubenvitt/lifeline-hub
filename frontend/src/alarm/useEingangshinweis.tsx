@@ -2,11 +2,17 @@ import { Button } from 'antd';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { setzeMeldungStatus } from '../api/meldungen';
-import type { BenachrichtigungArt, BenachrichtigungBezugTyp } from '../api/types';
+import type { BenachrichtigungArt, BenachrichtigungBezugTyp, ModulFreigaben } from '../api/types';
+import { istSprungGesperrt } from '../einsatz/modulRegistry';
 import { einsatzModulPfad, meldungenPfad } from '../routing/deeplinks';
 import { spieleAlarmTon } from './alarmTon';
 import { blendeAus } from './benachrichtigungGedaechtnis';
-import { type AlarmZiel, ZIEL_SPRUENGE, zielPfad } from './benachrichtigungKatalog';
+import {
+  type AlarmZiel,
+  SAMMEL_ZIEL_MODUL,
+  ZIEL_SPRUENGE,
+  zielPfad,
+} from './benachrichtigungKatalog';
 import { type DesktopMeldung, schliesseDesktopMeldung, zeigeDesktopAlarm } from './desktopAlarm';
 import { oeffneEingaenge } from './eingaenge';
 import { istStumm } from './eingaengeStumm';
@@ -27,6 +33,10 @@ import Eingangsband from './Eingangsband';
  * - Der Sprung quittiert für den Nutzer, „Sichten“ setzt die Meldung auf Gesichtet; dann räumt
  *   der Server den Hinweis bei allen Empfängern (Quittier-Ereignis). ✕ blendet nur aus (LLH-1736,
  *   `benachrichtigungGedaechtnis.ts`): in diesem Tab kommen die Einträge nicht wieder.
+ * - Mehrere Eingänge desselben Moduls springen gemeinsam (LLH-2462): teilen alle eine engere Sicht
+ *   (`sammelZielVon`, etwa „Rückmeldung überfällig“ ins Meldebild mit der Sicht „Aufmerksamkeit“),
+ *   dorthin, sonst auf die Modulseite. Ist das Modul der engeren Sicht gesperrt
+ *   (`SAMMEL_ZIEL_MODUL`, `modulFreigaben`), bleibt es bei der Modulseite.
  * - Sammelt er Eingänge verschiedener Module, öffnet „Ansehen“ den Verlauf am Knopf „Eingänge“
  *   (`EingaengeKnopf.tsx`) und quittiert nichts: gelesen ist erst, was jemand öffnet.
  * - „Alle gelesen“ auf einem anderen Gerät (`entferneBis`) räumt alles bis zur gemeldeten Kennung.
@@ -54,6 +64,11 @@ export type EingangEintrag = {
   bezugId: number;
   /** Modul des Bezugs: stehen nur Eingänge eines Moduls im Band, springt es dorthin. */
   ziel: AlarmZiel;
+  /**
+   * Engere Sicht nach Art (`sammelZielVon`, LLH-2462), sonst wie `ziel`: teilen alle Eingänge
+   * im Band sie, springt es dorthin statt auf die Modulseite.
+   */
+  sammelZiel: AlarmZiel;
   /** Titel für einen einzelnen Eintrag, etwa „Neue Meldung · UHS Nord“. */
   titel: string;
   /**
@@ -138,6 +153,12 @@ export function eingangTitel(
     : `${eintraege.length} neue Eingänge`;
 }
 
+/** Das eine Element, wenn alle gleich sind; sonst `null`. */
+function einheitlich<T>(werte: readonly T[]): T | null {
+  const menge = new Set(werte);
+  return menge.size === 1 ? [...menge][0] : null;
+}
+
 /** Was das Band gerade zeigt; `null`: kein Band. */
 type BandAnsicht = {
   anzahl: number;
@@ -164,12 +185,14 @@ type Zustand = {
 /**
  * Der Eingangshinweis einer Einsatz-Zentrale. `quittiere` quittiert eine Benachrichtigung für
  * den Nutzer (`quittiereNachNutzer`), `darfSichten` ist das Schreibrecht im Einsatz. `band` setzt
- * die Zentrale in ihr Markup (ein Portal, `null` ohne Eingänge).
+ * die Zentrale in ihr Markup (ein Portal, `null` ohne Eingänge). `modulFreigaben` sperrt eine
+ * engere Sicht des Sammel-Sprungs in einem anderen Modul; unbekannt heißt offen.
  */
 export function useEingangshinweis(
   einsatzId: number,
   quittiere: (id: number) => void,
   darfSichten: boolean,
+  modulFreigaben?: ModulFreigaben,
 ): {
   hinweis: Eingangshinweis;
   band: ReactNode;
@@ -261,8 +284,13 @@ export function useEingangshinweis(
         b.benachrichtigungId - a.benachrichtigungId,
     );
     const einzeln = zeilen.length === 1 ? zeilen[0] : null;
-    const ziele = new Set(zeilen.map((e) => e.ziel));
-    const einZiel = ziele.size === 1 ? [...ziele][0] : null;
+    // Die engere Sicht, wenn alle sie teilen und ihr Modul offen ist; sonst das Modul des Bezugs.
+    const enger = einheitlich(zeilen.map((e) => e.sammelZiel));
+    const engerModul = enger == null ? undefined : SAMMEL_ZIEL_MODUL[enger];
+    const einZiel =
+      enger != null && (engerModul == null || !istSprungGesperrt(engerModul, modulFreigaben))
+        ? enger
+        : einheitlich(zeilen.map((e) => e.ziel));
     // `pfad` null: Eingänge aus mehreren Modulen, „Ansehen“ öffnet den Verlauf.
     const sprung: { pfad: string | null; text: string } = einzeln
       ? { pfad: einzeln.pfad, text: 'Öffnen' }
@@ -395,7 +423,15 @@ export function useEingangshinweis(
         },
       });
     }
-  }, [allesErledigt, aufEigenerSeite, desktopSchliessen, einsatzId, schliessen, zustand]);
+  }, [
+    allesErledigt,
+    aufEigenerSeite,
+    desktopSchliessen,
+    einsatzId,
+    modulFreigaben,
+    schliessen,
+    zustand,
+  ]);
 
   // Läuft eine Eingabe, wartet der Hinweis bis der Fokus ein Feld verlässt und in keines geht.
   useEffect(() => {

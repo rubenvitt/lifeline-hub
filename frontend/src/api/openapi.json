@@ -16450,6 +16450,7 @@
           "benachrichtigung",
           "praesenz",
           "helfer",
+          "sprechgruppe",
           "helfer_auftrag",
           "lagged"
         ]
@@ -25162,6 +25163,77 @@
           "gueltig",
           "widerrufen",
           "abgelehnt"
+        ]
+      },
+      "VeranstaltungAnzeige": {
+        "type": "object",
+        "description": "Eine abgerufene Veranstaltung im letzten Stand, wie die Übernahme sie abgelegt hat (LLH-2335).\nOrg, Adapter und Fingerabdruck bleiben intern.",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "status",
+          "location",
+          "organizer",
+          "remark",
+          "starts_at",
+          "ends_at",
+          "changed_at"
+        ],
+        "properties": {
+          "changed_at": {
+            "type": "string",
+            "description": "Wann Lifeline diesen Stand zuletzt geschrieben hat."
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "Kennung der Veranstaltung in der liefernden Anwendung."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VeranstaltungsArt"
+          },
+          "location": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organizer": {
+            "type": "string",
+            "description": "Eine Stelle, kein Mensch (Vertrag „Veranstaltungen-Abruf v1“)."
+          },
+          "remark": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/VeranstaltungsStatus"
+          }
+        }
+      },
+      "VeranstaltungsArt": {
+        "type": "string",
+        "description": "Art einer Veranstaltung. Einen unbekannten Wert nimmt Lifeline als `sonstiges`\n(vorwärtsverträglich).",
+        "enum": [
+          "sanitaetsdienst",
+          "betreuung",
+          "uebung",
+          "sonstiges"
+        ]
+      },
+      "VeranstaltungsStatus": {
+        "type": "string",
+        "description": "Status einer Veranstaltung. `entfernt` liefert keine Quelle; Lifeline setzt ihn, wenn eine\nVeranstaltung aus der Lieferung fällt, ohne abgesagt zu sein (`repo::uebernehmen`).",
+        "enum": [
+          "angefragt",
+          "zugesagt",
+          "abgesagt",
+          "entfernt"
         ]
       },
       "Verbindungsart": {
