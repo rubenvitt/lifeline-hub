@@ -388,8 +388,8 @@ pub struct PersonAuswahl {
     pub status: PersonStatus,
     pub name: Option<String>,
     pub vorname: Option<String>,
-    /// PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber.
-    /// Ohne Netz kürzt `lagebildKuerzen` sie weg (D9).
+    /// PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber,
+    /// seit LLH-2492 auch nach einem Start ohne Netz (`lagebildKuerzen` behält sie).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pat_nummer: Option<String>,
 }

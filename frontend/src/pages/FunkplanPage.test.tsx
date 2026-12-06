@@ -39,6 +39,8 @@ import type {
 import type { Fernmeldenetz } from '../fernmeldewesen/fernmeldeskizze';
 import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
 import type { SprechgruppenZeile } from '../fernmeldewesen/sprechgruppenplan';
+import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -1303,6 +1305,35 @@ describe('FunkplanPage — eigene Führungsstelle (LFH-849)', () => {
     );
     expect(within(fs).getByText('TMO 311')).toBeInTheDocument();
     expect(within(luecken()).queryByText(/Eigene Gegenstelle/)).toBeNull();
+  });
+
+  // LLH-2492: nach einem Start ohne Netz kommt die Führungsstelle gekürzt von der Platte; ihr
+  // Telefon ist nicht leer, sondern nicht geladen. Die Spalte steht im Druck immer (LLH-1134).
+  it('zeigt das Telefon der gekürzten Führungsstelle als „nicht geladen“ (LLH-2492)', async () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(1),
+      state: { data: { ...FS, standort_adresse: 'Hauptstr. 1' } },
+    }).state.data as typeof FS;
+    vi.mocked(ladeFuehrungsstelle).mockResolvedValue(gekuerzt);
+    const { container } = setup();
+    await screen.findByText('Florian Stadt 10/1');
+    fireEvent(window, new Event('beforeprint'));
+    const fs = await waitFor(() => {
+      const z = container.querySelector(
+        '[data-lfh="druckwurzel"] tr[data-row-key="fs"]',
+      ) as HTMLElement | null;
+      expect(z).not.toBeNull();
+      return z!;
+    });
+    const kopf = [
+      ...(fs.closest('table') as HTMLElement).querySelectorAll('th.ant-table-cell'),
+    ].map((z) => z.textContent);
+    const telefon = fs.querySelectorAll('td')[kopf.indexOf('Telefon')] as HTMLElement;
+    expect(telefon).toHaveTextContent(/^nicht geladen$/);
+    // Keine Lücke „ohne Telefon“ für die Führungsstelle, und die Gegenstelle gilt als erfasst.
+    expect(within(lueckenZeile('Einheiten ohne Telefon')).getByText('0')).toBeInTheDocument();
+    expect(within(luecken()).queryByText(/Eigene Gegenstelle/)).toBeNull();
+    fireEvent(window, new Event('afterprint'));
   });
 
   it('zeigt den Einsatzleiter in der Spalte Leiter/Führer der Führungsstelle (LFH-1199)', async () => {

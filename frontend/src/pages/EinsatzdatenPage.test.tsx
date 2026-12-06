@@ -8,6 +8,7 @@ import utc from 'dayjs/plugin/utc';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 import type {
   ExterneStelle,
   BenutzerAnzeige,
@@ -2457,6 +2458,37 @@ describe('EinsatzdatenPage · ohne Netz nicht geladen ist nicht leer (LLH-2376)'
     const fuehrung = await screen.findByRole('region', { name: 'Führung' });
     expect(await within(fuehrung).findByText('Daten nicht abrufbar')).toBeInTheDocument();
     expect(fuehrung.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  // LLH-2492: die Führungsstelle liegt gekürzt auf der Platte; Adresse und Verbindungen sind nicht
+  // geladen, nicht leer — also kein „eintragen“, und die Koordinate des Standorts bleibt.
+  it('Kaltstart ohne Netz: Adresse und Verbindungen der gekürzten Führungsstelle „nicht geladen“', async () => {
+    setzeOnline(false);
+    const client = neuerQueryClient();
+    client.setQueryData(einsatzKeys.einsatz(7), basisEinsatz);
+    client.setQueryData(einsatzKeys.modulFreigaben(7), freigabenFixture());
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(7),
+      state: {
+        data: {
+          art: 'ortsfest',
+          rufname: 'Florian Kreis 10/1',
+          standort_adresse: 'Hauptstr. 1',
+          sprechgruppen: [],
+          verbindungen: [{ id: 1, mittel: 'mobil', wert: '0171 4711', hinweis: null }],
+          fahrzeug_ids: [],
+        } satisfies Fuehrungsstelle,
+      },
+    }).state.data as Fuehrungsstelle;
+    client.setQueryData(einsatzKeys.fuehrungsstelle(7), gekuerzt);
+    setup({ client });
+    const fs = within(await screen.findByRole('region', { name: 'Eigene Führungsstelle' }));
+    expect(await fs.findByText('Florian Kreis 10/1')).toBeInTheDocument();
+    expect(fs.getAllByText('nicht geladen')).toHaveLength(2);
+    expect(fs.queryByRole('button', { name: 'Standort eintragen' })).toBeNull();
+    expect(
+      fs.queryByRole('button', { name: 'Telefon und weitere Verbindungen eintragen' }),
+    ).toBeNull();
   });
 });
 

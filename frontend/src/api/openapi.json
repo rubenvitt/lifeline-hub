@@ -19542,7 +19542,7 @@
               "string",
               "null"
             ],
-            "description": "PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber.\nOhne Netz kürzt `lagebildKuerzen` sie weg (D9)."
+            "description": "PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber,\nseit LLH-2492 auch nach einem Start ohne Netz (`lagebildKuerzen` behält sie)."
           },
           "registrier_nr": {
             "type": "integer",

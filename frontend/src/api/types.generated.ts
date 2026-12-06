@@ -7964,8 +7964,8 @@ export interface components {
             id: number;
             name?: string | null;
             /**
-             * @description PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber.
-             *     Ohne Netz kürzt `lagebildKuerzen` sie weg (D9).
+             * @description PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber,
+             *     seit LLH-2492 auch nach einem Start ohne Netz (`lagebildKuerzen` behält sie).
              */
             pat_nummer?: string | null;
             /** Format: int64 */

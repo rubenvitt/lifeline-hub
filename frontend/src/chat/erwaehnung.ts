@@ -6,6 +6,7 @@ import type {
   MitgliedAnzeige,
 } from '../api/types';
 import { traegerJeFunktion } from '../fuehrung/besetzungAusMitgliedern';
+import { nichtGeladen } from '../offline/lagebildKuerzung';
 
 /**
  * `@`-Erwähnungen in der Chat-Eingabe (LLH-1220, Change `kcjecn9e-benachrichtigungskonzept`,
@@ -40,7 +41,9 @@ export function besetzteFunktionen(
 /**
  * Vorschläge für die Eingabe: erst die besetzten Funktionen mit Kürzel (EL, S1–S7) in
  * Katalogfolge, dann die Mitglieder ohne die eigene Person. Ein doppelter Anzeigename bekommt den
- * Benutzernamen dazu, damit jeder Wert genau eine Person meint.
+ * Benutzernamen dazu, damit jeder Wert genau eine Person meint. Ohne Netz liegt der Benutzername
+ * nicht auf der Platte (LLH-2492, `offline/lagebildKuerzung.ts`); dann unterscheidet die Kennung
+ * (`#<benutzer_id>`).
  */
 export function erwaehnungsVorschlaege(
   katalog: readonly FuehrungsfunktionEintrag[],
@@ -67,7 +70,7 @@ export function erwaehnungsVorschlaege(
     const schluessel = name.toLocaleLowerCase('de');
     const wert =
       (namen.get(schluessel) ?? 0) > 1 || vergeben.has(schluessel)
-        ? `${name} (${m.benutzername})`
+        ? `${name} (${nichtGeladen(m, 'benutzername') ? `#${m.benutzer_id}` : m.benutzername})`
         : name;
     return {
       wert,

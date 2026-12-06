@@ -6,11 +6,14 @@ import type {
   Einsatzabschnitt,
   EinsatzFahrzeug,
   FahrzeugStatus,
+  Fuehrungsstelle,
   FuehrungskraftKarte,
   Schaden,
   Uhs,
 } from '../../api/types';
 import { farbenDunkel } from '../../theme/tokens';
+import { einsatzKeys } from '../../api/queryKeys';
+import { lagebildKuerzen } from '../../offline/lagebildKuerzung';
 import type { KarteMarker } from './marker';
 import type { TierKartenEintrag } from './tierMarker';
 import type { LayerSichtbar } from './Sidebar';
@@ -415,6 +418,37 @@ const STELLE = {
   kapazitaet_personen: 150,
   belegung: { id: 1, belegt: 140, zeitpunkt_at: '2026-09-24 10:00:00' },
 } as unknown as Betreuungsstelle;
+
+describe('auswahlRaster — Führungsstelle (LFH-1181, LLH-2492)', () => {
+  const fs: Fuehrungsstelle = {
+    art: 'ortsfest',
+    rufname: 'Florian 10/1',
+    standort_adresse: 'Hauptstr. 1',
+    standort_lat: 50,
+    standort_lon: 8,
+    sprechgruppen: [],
+    verbindungen: [],
+    fahrzeug_ids: [],
+  };
+  it('nennt die Adresse mit Netz', () => {
+    const raster = auswahlRaster(marker('fuehrungsstelle'), { ...ROH, fuehrungsstelle: fs }, zeit);
+    expect(raster.find((f) => f.label === 'Adresse')?.wert).toBe('Hauptstr. 1');
+  });
+
+  it('nennt die Adresse ohne Netz „nicht geladen“, nicht „—“', () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(1),
+      state: { data: fs },
+    }).state.data as Fuehrungsstelle;
+    const raster = auswahlRaster(
+      marker('fuehrungsstelle'),
+      { ...ROH, fuehrungsstelle: gekuerzt },
+      zeit,
+    );
+    expect(raster.find((f) => f.label === 'Adresse')?.wert).toBe('nicht geladen');
+    expect(raster.find((f) => f.label === 'Rufname')?.wert).toBe('Florian 10/1');
+  });
+});
 
 describe('auswahlRaster — Betreuungsstelle (LFH-673)', () => {
   const roh: AuswahlRoh = { ...ROH, betreuungsstellen: [STELLE] };

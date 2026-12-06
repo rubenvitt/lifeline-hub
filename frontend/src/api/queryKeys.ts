@@ -1686,7 +1686,10 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
  * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen nur die Rückmeldungen, nicht die
- * Liste.
+ * Liste. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
+ * Ruben 05.12.2026, LLH-2315): die Führungsstelle ohne Adresse, Verbindungen und Vermerke, die
+ * Mitglieder ohne Benutzernamen; die Betroffenen samt Auswahl mit PAT-Nummer
+ * (`offline/lagebildKuerzung.ts`).
  *
  * Bewusst draußen: Druck (ein Schnappschuss), Personen-Audit samt Listenzugriffen der
  * Personenliste (LFH-916, nur für die Einsatzleitung), die Auswahl „Bestätigt von“ am Gerät
@@ -1696,8 +1699,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * keine Datei, und Dateinamen an einer UHS können Patienten nennen), HEIC-Vorschau
  * (Object-URLs, nur im Speicher, LFH-759),
  * Snapshot-Dokumente, Pegel, Wetter, Fremdquellen, Org-Einstellungs- und Admin-Keys samt der
- * Modul-Vorgaben am Einsatz (LLH-1183, nur der Editor liest sie, wie die Overrides), die eigene
- * Führungsstelle (LFH-849: Telefon und Verbindungen sind personenbezogen), der
+ * Modul-Vorgaben am Einsatz (LLH-1183, nur der Editor liest sie, wie die Overrides), der
  * Funktionskatalog (LFH-549: Aufträge tragen Snapshot und Auflösung selbst), die externen
  * Stellen (LFH-1194: ohne Netz bleibt die meldende Stelle Freitext; Rufnummern), die
  * Schichtmodelle (LLH-1122: der Einsatz trägt seine Kopie), das Informationstelefon
@@ -1751,6 +1753,12 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.tierMarker,
     EINSATZ_KEYS.lagemeldungen,
     EINSATZ_KEYS.fuehrungskraefte,
+    // Eigene Führungsstelle (LLH-2492): Gegenstelle in Funkplan und Kommunikationsplan, Marker der
+    // Lagekarte. Gekürzt ohne Adresse, Verbindungen und Vermerke (LFH-849: personenbezogen).
+    EINSATZ_KEYS.fuehrungsstelle,
+    // Mitglieder (LLH-2492): Besetzung in Kommunikationsplan, Organigramm und Skizze; gekürzt ohne
+    // Benutzernamen (Anmeldekennung).
+    EINSATZ_KEYS.mitglieder,
     EINSATZ_KEYS.betreuung,
     EINSATZ_KEYS.evakuierung,
     // Bereitstellungsräume (LLH-1318, Entscheidung Ruben 01.11.2026): die Liste mit Belegung,

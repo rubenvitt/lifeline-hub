@@ -10,6 +10,8 @@ import {
   trennerVon,
 } from '../test/kontextmenue';
 import KommunikationsplanPage from './KommunikationsplanPage';
+import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 import {
   ladeEinsatz,
   ladeFuehrungsstelle,
@@ -617,6 +619,32 @@ describe('KommunikationsplanPage — Führungsstelle ohne Netz', () => {
     setzeOnline(false);
     await waitFor(() => expect(zeile(container, 'fs')).not.toBeNull());
     expect(within(zeile(container, 'fs')).getByText('nicht geladen')).toBeInTheDocument();
+  });
+
+  // LLH-2492: nach einem Start ohne Netz kommt die Führungsstelle gekürzt von der Platte; ihre
+  // Verbindungen sind nicht geladen, nicht „—“.
+  it('nennt die Verbindungen der gekürzten Führungsstelle „nicht geladen“', async () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(1),
+      state: {
+        data: {
+          art: 'mobil' as const,
+          rufname: 'Florian Bremen 11/1',
+          sprechgruppen: [],
+          verbindungen: [{ id: 51, mittel: 'festnetz' as const, wert: '0421 999', hinweis: null }],
+          fahrzeug_ids: [],
+        },
+      },
+    }).state.data as Awaited<ReturnType<typeof ladeFuehrungsstelle>>;
+    vi.mocked(ladeFuehrungsstelle).mockResolvedValue(gekuerzt);
+    const { container } = setup();
+    const fs = await waitFor(() => {
+      const z = zeile(container, 'fs');
+      expect(z).not.toBeNull();
+      return z;
+    });
+    expect(within(fs).getByText('nicht geladen')).toBeInTheDocument();
+    expect(within(fs).queryByText('—')).toBeNull();
   });
 });
 

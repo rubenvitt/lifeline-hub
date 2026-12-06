@@ -6,6 +6,8 @@ import {
   erwaehnungsVorschlaege,
   type ErwaehnungVorschlag,
 } from './erwaehnung';
+import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 
 function eintrag(
   funktion: FuehrungsfunktionEintrag['funktion'],
@@ -90,6 +92,19 @@ describe('erwaehnungsVorschlaege', () => {
       undefined,
     ).map((v) => v.wert);
     expect(werte).toEqual(['Kai (kai)', 'Kai (kai2)']);
+  });
+
+  // LLH-2492: ohne Netz liegen die Mitglieder ohne Benutzernamen auf der Platte; unterschieden wird
+  // dann über die Kennung, nie über „(undefined)“.
+  it('gleiche Namen ohne geladenen Benutzernamen unterscheidet die Kennung', () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.mitglieder(7),
+      state: { data: [mitglied(2, 'Kai'), mitglied(3, 'Kai', { benutzername: 'kai2' })] },
+    }).state.data as MitgliedAnzeige[];
+    const vorschlaege = erwaehnungsVorschlaege(KATALOG, new Set(), gekuerzt, undefined);
+    expect(vorschlaege.map((v) => v.wert)).toEqual(['Kai (#2)', 'Kai (#3)']);
+    expect(JSON.stringify(vorschlaege)).not.toContain('undefined');
+    expect(vorschlaege.map((v) => v.erwaehnung)).toEqual([{ benutzer_id: 2 }, { benutzer_id: 3 }]);
   });
 });
 

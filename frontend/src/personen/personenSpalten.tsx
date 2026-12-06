@@ -37,6 +37,7 @@ import { kontamination } from '../theme/statusFarben';
 import { GESCHLECHT_KURZ } from './personBefehl';
 import { koordinatenText } from './koordinate';
 import { nichtGeladen } from '../offline/lagebildKuerzung';
+import { NichtGeladenZelle } from '../offline/NichtGeladen';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
 import type { PersonEintragArt } from '../offline/personEintrag';
 import {
@@ -142,15 +143,6 @@ function PersonZelle({ p }: { p: Person }) {
 }
 
 /** Ohne Netz liegt das Feld nicht vor (LFH-1095): weder leer noch offen. */
-function NichtGeladenZelle() {
-  const { rollen } = useRollen();
-  return (
-    <span data-lfh="nicht-geladen" style={{ ...schriftStil('textKlein'), color: rollen.gedaempft }}>
-      nicht geladen
-    </span>
-  );
-}
-
 /** Offene Zelle in `achtung`, sonst neutraler Gedankenstrich. */
 function Leerzelle({ offen }: { offen: boolean }) {
   const { rollen } = useRollen();

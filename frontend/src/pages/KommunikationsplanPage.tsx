@@ -53,6 +53,7 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useOhneVerbindung } from '../offline/verbindung';
+import { NichtGeladenZelle } from '../offline/NichtGeladen';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
   BezeichnungModal,
@@ -182,8 +183,16 @@ function StelleZelle({ zeile: p }: { zeile: PlanZeile }) {
   );
 }
 
-function VerbindungenZelle({ verbindungen }: { verbindungen: VerbindungsAnzeige[] }) {
+function VerbindungenZelle({
+  verbindungen,
+  nichtGeladen,
+}: {
+  verbindungen: VerbindungsAnzeige[];
+  /** Ohne Netz nicht geladen ist nicht leer (LLH-2492, gekürzte Führungsstelle). */
+  nichtGeladen?: boolean;
+}) {
   const { token } = useRollen();
+  if (nichtGeladen) return <NichtGeladenZelle />;
   if (verbindungen.length === 0) return <Gedaempft>—</Gedaempft>;
   return (
     <Stapel abstand="xxs">
@@ -339,7 +348,10 @@ function planSpalten(gesperrt: boolean, { aktion, weitere }: ReturnType<typeof p
             <Gedaempft>{gruppenLeer(p.gruppe)}</Gedaempft>
           ) : null
         ) : (
-          <VerbindungenZelle verbindungen={p.zeile!.verbindungen} />
+          <VerbindungenZelle
+            verbindungen={p.zeile!.verbindungen}
+            nichtGeladen={p.zeile!.verbindungenNichtGeladen}
+          />
         ),
     },
     ...(aktion && weitere

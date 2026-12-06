@@ -48,6 +48,13 @@ const ERWARTET_EINSATZ = new Set([
   'einsatz-tier-marker',
   'einsatz-lagemeldungen',
   'einsatz-fuehrungskraefte',
+  // Eigene Führungsstelle (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315): Funkplan,
+  // Kommunikationsplan und Lagekarte brauchen sie ohne Netz; gekürzt ohne Adresse, Verbindungen
+  // und Vermerke (`offline/lagebildKuerzung.ts`).
+  'einsatz-fuehrungsstelle',
+  // Mitglieder (LLH-2492, LLH-2315): die Besetzung in Kommunikationsplan, Organigramm und Skizze
+  // lebt davon; gekürzt ohne Benutzernamen.
+  'einsatz-mitglieder',
   'einsatz-betreuung',
   // Liste der Bereitstellungsräume mit Belegung (LLH-1318, Entscheidung Ruben 01.11.2026):
   // ungekürzt wie die Betreuungsstellen; Detail, Verlauf und Dialogdaten bleiben draußen.

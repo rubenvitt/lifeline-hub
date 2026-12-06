@@ -21,6 +21,10 @@ export const FUEHRUNGSSTELLE_STELLE = 'Führungsstelle';
  * (LFH-1199). Bezeichnung und Standort zählen mit, die Art nicht: sie hat immer einen Wert
  * (LFH-1181, design.md D1). Tabelle, Lücken-Hinweis, Bericht, Skizze, Organigramm und Lagekarte
  * fragen nur hier.
+ *
+ * Ohne Netz kommt die Stelle gekürzt von der Platte (LLH-2492, `offline/lagebildKuerzung.ts`):
+ * ohne Adresse und mit `verbindungen: []`. Sie zählt dann nur über die behaltenen Angaben; eine
+ * Stelle, die allein Adresse oder Telefon trägt, gilt ohne Netz als nicht erfasst (bewusste Grenze).
  */
 export function fuehrungsstelleErfasst(fs: Fuehrungsstelle | null): boolean {
   if (!fs) return false;

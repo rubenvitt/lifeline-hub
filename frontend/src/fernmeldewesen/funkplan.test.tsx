@@ -27,6 +27,8 @@ import { baueFernmeldenetz } from './fernmeldeskizze';
 import { fuehrungsstelleErfasst } from '../einsatz/fuehrungsstelle';
 import type { SkizzenQuelle } from './luecken';
 import type { Quelle } from '../api/abrufZustand';
+import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 
 /** Namen, die remark-gfm ohne Schutz als Link läse (LFH-868). */
 const AUTOLINKS = {
@@ -965,5 +967,39 @@ describe('rendereFunkplanMarkdown · Kommunikationsskizze', () => {
     expect(rendereFunkplanMarkdown([], 'X', funkplanLuecken(q), q)).not.toContain(
       'Kommunikationsskizze',
     );
+  });
+});
+
+describe('baueFunkplan · Führungsstelle ohne Netz (LLH-2492)', () => {
+  const voll: Fuehrungsstelle = {
+    art: 'mobil',
+    rufname: 'Florian Stadt 10/1',
+    standort_adresse: 'Hauptstr. 1',
+    sprechgruppen: [sg(1, 'TMO', '311')],
+    verbindungen: [{ id: 9, mittel: 'mobil', wert: '0171 GEHEIM', hinweis: null }],
+    fahrzeug_ids: [],
+  };
+  const gekuerzt = lagebildKuerzen({
+    queryKey: einsatzKeys.fuehrungsstelle(1),
+    state: { data: voll },
+  }).state.data as Fuehrungsstelle;
+  const q = quellen({
+    abschnitte: daten([abschnitt(1, { sprechgruppen: [sg(1, 'TMO', '311')] })]),
+    einheiten: daten([einheit(10, { abschnitt_id: 1, funkrufname: 'Florian 1/10' })]),
+    fuehrungsstelle: { zustand: 'daten', daten: gekuerzt },
+  });
+
+  it('nennt das Telefon der Zeile fs „nicht geladen“, nicht leer', () => {
+    const [zeile] = baueFunkplan(q);
+    expect(zeile).toMatchObject({ key: 'fs', telefon: [], telefonNichtGeladen: true });
+    const [mitNetz] = baueFunkplan(quellen({ fuehrungsstelle: { zustand: 'daten', daten: voll } }));
+    expect(mitNetz.telefonNichtGeladen).toBeUndefined();
+  });
+
+  it('zählt das fehlende Telefon der Führungsstelle nicht als Lücke', () => {
+    const l = funkplanLuecken(q);
+    expect(l.einheitenOhneTelefon).toEqual({ zustand: 'daten', treffer: [expect.anything()] });
+    expect(JSON.stringify(l)).not.toContain('Führungsstelle');
+    expect(gegenstelleHinweis(q)).toBeNull();
   });
 });
