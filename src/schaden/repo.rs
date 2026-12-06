@@ -379,13 +379,15 @@ pub async fn mit_client_id(
     einsatz_id: i64,
     client_id: &str,
 ) -> Result<Option<SchadenAnzeige>, AppError> {
-    Ok(sqlx::query_as::<_, SchadenAnzeige>(sqlx::AssertSqlSafe(format!(
-        "{SELECT_ALLE} WHERE s.einsatz_id = ? AND s.client_id = ?"
-    )))
-    .bind(einsatz_id)
-    .bind(client_id)
-    .fetch_optional(pool)
-    .await?)
+    Ok(
+        sqlx::query_as::<_, SchadenAnzeige>(sqlx::AssertSqlSafe(format!(
+            "{SELECT_ALLE} WHERE s.einsatz_id = ? AND s.client_id = ?"
+        )))
+        .bind(einsatz_id)
+        .bind(client_id)
+        .fetch_optional(pool)
+        .await?,
+    )
 }
 
 /// Wie [`laden`], aber auf einer offenen Connection/Transaktion (für den In-Tx-Reload
