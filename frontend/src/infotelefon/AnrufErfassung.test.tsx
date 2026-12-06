@@ -299,19 +299,26 @@ describe('AnrufErfassung · focusRequest (LLH-1127)', () => {
 });
 
 describe('AnrufErfassung — ohne Netz vorgemerkt (LLH-2494)', () => {
-  it('zählt einen vorgemerkten Anruf als „nicht gesendet“, nicht als „erfasst“', async () => {
+  it('ein vorgemerkter Anruf zählt nicht als „erfasst“; „nicht gesendet“ ist der Stand der Warteschlange', async () => {
     const erfassen = vi.fn().mockResolvedValueOnce('vorgemerkt').mockResolvedValueOnce('erfasst');
-    renderMitProviders(<AnrufErfassung onErfassen={erfassen} laeuft={false} fehler={null} />);
+    const props = { onErfassen: erfassen, laeuft: false, fehler: null };
+    const { rerender } = renderMitProviders(<AnrufErfassung {...props} />);
     await waehleAnliegen('Hinweis zur Lage');
     await userEvent.type(screen.getByLabelText('Notiz'), 'Baum auf Straße{Enter}');
-    expect(await screen.findByText('1 nicht gesendet')).toBeInTheDocument();
-    expect(screen.queryByText(/erfasst/)).toBeNull();
     // Die Felder sind leer: der Anruf ist auf dem Gerät gesichert.
-    expect(screen.getByLabelText('Notiz')).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText('Notiz')).toHaveValue(''));
+    expect(screen.queryByText(/erfasst/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Anliegen' })).toHaveFocus());
 
+    // Die Seite meldet die Warteschlange; nach dem Nachsenden ist sie leer.
+    rerender(<AnrufErfassung {...props} nichtGesendet={1} />);
+    expect(screen.getByText('1 nicht gesendet')).toBeInTheDocument();
     await waehleAnliegen('Auskunft zur Lage');
     await userEvent.type(screen.getByLabelText('Notiz'), 'Sperrung{Enter}');
     expect(await screen.findByText('1 erfasst · 1 nicht gesendet')).toBeInTheDocument();
+    rerender(<AnrufErfassung {...props} nichtGesendet={0} />);
+    expect(screen.getByText('1 erfasst')).toBeInTheDocument();
+    expect(screen.queryByText(/nicht gesendet/)).toBeNull();
   });
 });
 

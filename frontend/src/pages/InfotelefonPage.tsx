@@ -144,6 +144,9 @@ export default function InfotelefonPage() {
   // Auf diesem Gerät vorgemerkte Anrufe (LLH-2494) und Anträge am Spiegel: über dem Protokoll,
   // nicht in ihm und nicht in den Kennzahlen.
   const anrufeAmGeraet = useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'anruf');
+  // Ohne Antrag wartet der Anruf auf das Netz; mit Antrag liegt er am Spiegel beim ELW.
+  const nichtGesendet = anrufeAmGeraet.filter((v) => v.antrag == null);
+  const beantragt = anrufeAmGeraet.filter((v) => v.antrag != null);
   const freigabe = useModulFreigabe(einsatzId, MODUL);
   const frei = freigabe.zustand === 'frei';
   // Der Filter ist Zustand der Adresse (LLH-1826): er überlebt Weg und Zurück.
@@ -548,6 +551,7 @@ export default function InfotelefonPage() {
               fehler={erfassenMutation.error}
               einklappbar={istSchmal && !fokusInLeiste}
               focusRequest={focusRequest}
+              nichtGesendet={nichtGesendet.length}
             />
           </div>
         ) : undefined
@@ -579,23 +583,19 @@ export default function InfotelefonPage() {
         <DeeplinkHinweis lage={deeplinkHinweis} sache="Anruf" />
         <BeantragtListe
           titel="Nicht gesendet"
-          eintraege={anrufeAmGeraet
-            .filter((v) => v.antrag == null)
-            .map((v) => ({
-              schluessel: `vorgemerkt-${v.id}`,
-              text: anrufText(v.aktion.daten),
-              zeit: v.erstellt_at,
-            }))}
+          eintraege={nichtGesendet.map((v) => ({
+            schluessel: `vorgemerkt-${v.id}`,
+            text: anrufText(v.aktion.daten),
+            zeit: v.erstellt_at,
+          }))}
         />
         <BeantragtListe
           titel="Beantragte Anrufe"
-          eintraege={anrufeAmGeraet
-            .filter((v) => v.antrag != null)
-            .map((v) => ({
-              schluessel: `antrag-${v.antrag!.id}`,
-              text: anrufText(v.aktion.daten),
-              zeit: v.erstellt_at,
-            }))}
+          eintraege={beantragt.map((v) => ({
+            schluessel: `antrag-${v.antrag!.id}`,
+            text: anrufText(v.aktion.daten),
+            zeit: v.erstellt_at,
+          }))}
         />
         {/* Ohne Netz angehalten zeigt den Ladefehler statt einer leeren Liste (LLH-2376). */}
         {anrufeQuery.isError || angehaltenOhneStand(anrufeQuery) ? (

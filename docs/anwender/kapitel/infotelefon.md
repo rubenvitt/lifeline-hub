@@ -91,7 +91,8 @@ Ohne Verbindung lässt sich ein Anruf weiter erfassen (siehe [Arbeiten ohne Netz
 den Anruf als „nicht gesendet“. Er steht unter „Nicht gesendet“ über dem Protokoll, mit Anliegen
 und Notiz, aber noch nicht im Protokoll und nicht in den Zahlen. Als Uhrzeit gilt der Moment des
 Erfassens oder die unter „Anrufer und Uhrzeit“ eingetragene, nicht der Moment des Sendens. Kommt
-das Netz zurück, geht der Anruf von selbst hinaus und erscheint im Protokoll. Lehnt der Server
+das Netz zurück, geht der Anruf von selbst hinaus, erscheint im Protokoll und zählt nicht mehr
+als „nicht gesendet“. Lehnt der Server
 ihn ab, etwa weil der Einsatz inzwischen abgeschlossen ist, steht er mit Grund unter „abgelehnt –
 prüfen“; die Karte heißt „Abgelehnter Anruf: …“ mit dem Anliegen.
 

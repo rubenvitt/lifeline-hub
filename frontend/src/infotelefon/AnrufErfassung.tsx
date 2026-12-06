@@ -77,11 +77,19 @@ function gleicherZeitpunkt(a: Dayjs | null | undefined, b: Dayjs | null | undefi
   return a.valueOf() === b.valueOf();
 }
 
-/** Zähler der Serie an der Leiste: „n erfasst · m nicht gesendet · k beantragt“, leer ohne alle. */
-function serienHinweis(erfasst: number, vorgemerkt: number, beantragt: number): string | undefined {
+/**
+ * Zähler an der Leiste: „n erfasst · m nicht gesendet · k beantragt“, leer ohne alle. „erfasst“
+ * und „beantragt“ zählen die Serie; „nicht gesendet“ ist der Stand der Warteschlange und fällt,
+ * sobald der Abgleich nachsendet (LLH-2494).
+ */
+function serienHinweis(
+  erfasst: number,
+  nichtGesendet: number,
+  beantragt: number,
+): string | undefined {
   const teile = [
     erfasst > 0 ? `${erfasst} erfasst` : null,
-    vorgemerkt > 0 ? `${vorgemerkt} nicht gesendet` : null,
+    nichtGesendet > 0 ? `${nichtGesendet} nicht gesendet` : null,
     beantragt > 0 ? `${beantragt} beantragt` : null,
   ].filter(Boolean);
   return teile.length > 0 ? teile.join(' · ') : undefined;
@@ -93,9 +101,11 @@ export default function AnrufErfassung({
   fehler,
   einklappbar = false,
   focusRequest = 0,
+  nichtGesendet = 0,
 }: {
-  /** `'vorgemerkt'`: ohne Netz auf dem Gerät gesichert (LLH-2494), zählt als „nicht gesendet“;
-   *  `'beantragt'`: am Spiegel ein Antrag, zählt als „beantragt“. Sonst „erfasst“. */
+  /** `'vorgemerkt'`: ohne Netz auf dem Gerät gesichert (LLH-2494), zählt nicht als „erfasst“
+   *  (die Warteschlange meldet `nichtGesendet`); `'beantragt'`: am Spiegel ein Antrag, zählt als
+   *  „beantragt“. Sonst „erfasst“. */
   onErfassen: (eingabe: AnrufEingabe) => Promise<unknown>;
   laeuft: boolean;
   fehler: unknown;
@@ -103,6 +113,8 @@ export default function AnrufErfassung({
   einklappbar?: boolean;
   /** Zähler: jeder neue Wert fokussiert das Anliegen (Schnellaktion, Kopfkommentar). */
   focusRequest?: number;
+  /** Anrufe dieses Einsatzes, die auf dem Gerät auf das Netz warten (LLH-2494). */
+  nichtGesendet?: number;
 }) {
   const [form] = Form.useForm<Werte>();
   const { token } = useRollen();
@@ -110,6 +122,7 @@ export default function AnrufErfassung({
   const anliegenRef = useRef<RefSelectProps>(null);
   const sendetRef = useRef(false);
   const [gespeichert, setGespeichert] = useState(0);
+  // Nur für den Fokus: auch ein vorgemerkter Anruf leert die Felder (Effekt unten).
   const [vorgemerkt, setVorgemerkt] = useState(0);
   const [beantragt, setBeantragt] = useState(0);
   const rueckrufNoetig = Form.useWatch('rueckruf_noetig', form) === true;
@@ -207,7 +220,7 @@ export default function AnrufErfassung({
           // Vier Bedienelemente in einer Zelle: jedes Feld mit eigenem Rahmen, sonst stand die
           // Notiz rahmenlos neben dem umrandeten Anliegen (LFH-978).
           felderUmrandet
-          hinweis={eingeklappt ? undefined : serienHinweis(gespeichert, vorgemerkt, beantragt)}
+          hinweis={eingeklappt ? undefined : serienHinweis(gespeichert, nichtGesendet, beantragt)}
         >
           <Flex wrap gap={token.marginXS} style={{ width: '100%', padding: token.paddingXS }}>
             <Feld
