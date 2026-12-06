@@ -565,6 +565,30 @@ describe('AusgabeDialog', () => {
     await waitFor(() => expect(onSchliessen).toHaveBeenCalled());
   });
 
+  it('ein Zeitpunkt in der Zukunft fragt einmal nach und trägt beim zweiten Druck nach (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const { onErfassen } = zeige(null);
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText('Menge (EP)'), '120');
+      // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+      await userEvent.type(
+        within(dialog).getByPlaceholderText('jetzt'),
+        `${dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm')}{Tab}`,
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Nachtragen' }));
+      const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem nachtragen' });
+      expect(onErfassen).not.toHaveBeenCalled();
+      expect(within(dialog).getByText('liegt 30 min in der Zukunft')).toBeInTheDocument();
+      expect(within(dialog).queryByText('in 30 min')).not.toBeInTheDocument();
+      await userEvent.click(trotzdem);
+      await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('mit bedienbarem Modul Nachforderungen steht die Auswahl eingeklappt da', async () => {
     zeige(NF);
     const dialog = await screen.findByRole('dialog');

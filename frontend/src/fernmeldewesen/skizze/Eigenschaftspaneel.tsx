@@ -17,6 +17,7 @@ import { forwardRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { ZeitpunktEingabe, type ZeitArt } from '../../anzeige/ZeitpunktEingabe';
+import { ereignisZukunft } from '../../components/ungewoehnlich';
 import { alsBackendZeit, alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import type {
   Komponentenart,
@@ -190,9 +191,20 @@ function ZeitAngabe({
   art?: ZeitArt;
   onSpeichern: (w: string | null) => Promise<unknown>;
 }) {
+  // Eine Ereigniszeit in der Zukunft fragt einmal nach (LLH-2468, `frontend/AGENTS.md`, „Knapp
+  // voraus bleibt heute“); eine Planungszeit („Gültig ab“) darf in der Zukunft liegen.
+  const ereignis = art === 'ereignis';
   return (
     <InlineAngabe<Dayjs | null>
       etikett={etikett}
+      ungewoehnlich={
+        ereignis
+          ? (d) => {
+              const grund = ereignisZukunft(d);
+              return grund && `„${etikett}“ ${grund}`;
+            }
+          : undefined
+      }
       wert={alsZeitpunkt(wert) ?? null}
       anzeige={wert ? <ZeitAnzeige wert={wert} rolle="zeitpunkt" /> : null}
       leer={(d) => d == null}
@@ -204,6 +216,7 @@ function ZeitAngabe({
           {...feld}
           {...popup}
           art={art}
+          ohneZukunftHinweis={ereignis}
           style={{ width: '100%' }}
           value={value}
           onChange={(d) => onChange(d ?? null)}

@@ -29,6 +29,7 @@ function Harness(props: {
   pflicht?: boolean;
   serie?: boolean;
   onFertig?: () => void;
+  onPruefungGescheitert?: (felder: string[]) => void;
 }) {
   const [form] = Form.useForm<Werte>();
   return (
@@ -38,6 +39,7 @@ function Harness(props: {
       onFertig={props.onFertig ?? (() => {})}
       nebenaktionen={props.nebenaktionen}
       serie={props.serie}
+      onPruefungGescheitert={props.onPruefungGescheitert}
       ungewoehnlich={{ felder: PRUEFUNGEN, verb: 'erfassen' }}
     >
       <Feld<Werte> label="Menge" name="menge">
@@ -65,6 +67,29 @@ function zeige(props: Parameters<typeof Harness>[0]) {
 const hinweis = () => document.querySelector('[data-ungewoehnlich]');
 
 describe('ErfassungsFormular — Ungewöhnliches fragt einmal nach (LLH-2425)', () => {
+  it('ein zurückgehaltener Druck meldet das Feld an onPruefungGescheitert (LLH-2468)', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const onPruefungGescheitert = vi.fn();
+    zeige({ onErfassen, onPruefungGescheitert });
+    await userEvent.type(screen.getByLabelText('Menge'), '500');
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await screen.findByRole('button', { name: 'Trotzdem erfassen' });
+    expect(onPruefungGescheitert).toHaveBeenCalledWith(['menge']);
+    expect(onErfassen).not.toHaveBeenCalled();
+  });
+
+  it('ein Feld mit Prüfung hält die Hinweiszeile frei, eins ohne nicht (LLH-2468)', () => {
+    zeige({ onErfassen: vi.fn().mockResolvedValue(undefined) });
+    const zeile = (label: string) =>
+      screen
+        .getByLabelText(label)
+        .closest('.ant-form-item')
+        ?.querySelector('[data-lfh="hinweis-zeile"]');
+    expect(zeile('Menge')).not.toBeNull();
+    expect(zeile('Ort')).toBeNull();
+    expect(hinweis()).toBeNull();
+  });
+
   it('der Hinweis steht am Feld, sobald der Wert ungewöhnlich ist', async () => {
     zeige({ onErfassen: vi.fn().mockResolvedValue(undefined) });
     expect(hinweis()).toBeNull();

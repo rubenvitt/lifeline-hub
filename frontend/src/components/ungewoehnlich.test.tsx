@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import dayjs from 'dayjs';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  ereignisZukunft,
   trotzdemText,
   useUngewoehnlich,
   useUngewoehnlichFelder,
@@ -148,5 +150,21 @@ describe('useUngewoehnlichFelder (LLH-2425)', () => {
     });
     act(() => result.current.zuruecksetzen());
     expect(result.current.bereit).toBe(false);
+  });
+});
+
+describe('ereignisZukunft (LLH-2468)', () => {
+  it('nennt eine Zeit mehr als 60 s nach der Serveruhr, sonst nichts', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      expect(ereignisZukunft(dayjs('2026-06-11T10:25:00Z'))).toBe('liegt 25 min in der Zukunft');
+      expect(ereignisZukunft(dayjs('2026-06-11T10:00:30Z'))).toBeNull();
+      expect(ereignisZukunft(dayjs('2026-06-11T09:00:00Z'))).toBeNull();
+      expect(ereignisZukunft(null)).toBeNull();
+      expect(ereignisZukunft(undefined)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

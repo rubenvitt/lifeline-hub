@@ -312,6 +312,66 @@ describe('Fernmeldeskizze — Darstellung (2.5, 4.2)', () => {
     }
   });
 
+  it('„gez. DTG“ in der Zukunft fragt einmal nach und speichert beim zweiten Druck (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(dayjs('2026-10-04 12:00').toDate());
+    try {
+      const user = userEvent.setup();
+      const aktionen = aktionenAttrappe();
+      aktionen.setzeSchriftfeld.mockResolvedValue({ ...netz().schriftfeld! });
+      bild(netz(), aktionen);
+      await user.click(element('schriftfeld')!);
+      await user.click(within(paneel()).getByRole('button', { name: 'gez. DTG eintragen' }));
+      const feld = within(paneel()).getByRole('textbox', { name: 'gez. DTG' });
+      const spaeter = dayjs().add(30, 'minute');
+      await user.type(feld, `${spaeter.format('YYYY-MM-DD HH:mm')}{Tab}`);
+      expect(
+        await within(paneel()).findByText('„gez. DTG“ liegt 30 min in der Zukunft'),
+      ).toBeInTheDocument();
+      expect(within(paneel()).queryByText('in 30 min')).not.toBeInTheDocument();
+      await user.click(within(paneel()).getByRole('button', { name: 'gez. DTG speichern' }));
+      const trotzdem = await within(paneel()).findByRole('button', {
+        name: 'gez. DTG trotzdem speichern',
+      });
+      expect(aktionen.setzeSchriftfeld).not.toHaveBeenCalled();
+      await user.click(trotzdem);
+      await waitFor(() =>
+        expect(aktionen.setzeSchriftfeld).toHaveBeenCalledWith({
+          gez_at: spaeter.second(0).utc().format('YYYY-MM-DD HH:mm:ss'),
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('„Gültig ab“ in der Zukunft ist eine Planungszeit: keine Rückfrage (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(dayjs('2026-10-04 12:00').toDate());
+    try {
+      const user = userEvent.setup();
+      const aktionen = aktionenAttrappe();
+      aktionen.setzeSchriftfeld.mockResolvedValue({ ...netz().schriftfeld! });
+      bild(netz(), aktionen);
+      await user.click(element('schriftfeld')!);
+      await user.click(within(paneel()).getByRole('button', { name: 'Gültig ab eintragen' }));
+      const spaeter = dayjs().add(1, 'day');
+      await user.type(
+        within(paneel()).getByRole('textbox', { name: 'Gültig ab' }),
+        `${spaeter.format('YYYY-MM-DD HH:mm')}{Tab}`,
+      );
+      await user.click(within(paneel()).getByRole('button', { name: 'Gültig ab speichern' }));
+      await waitFor(() =>
+        expect(aktionen.setzeSchriftfeld).toHaveBeenCalledWith({
+          gueltig_ab: spaeter.second(0).utc().format('YYYY-MM-DD HH:mm:ss'),
+        }),
+      );
+      expect(within(paneel()).queryByText(/liegt .* in der Zukunft/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('Rufname im Paneel: im Datensatz der Stelle gespeichert', async () => {
     const user = userEvent.setup();
     const { aktionen } = bild();

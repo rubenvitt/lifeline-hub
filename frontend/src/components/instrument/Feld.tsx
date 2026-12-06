@@ -4,7 +4,7 @@ import type { NamePath } from 'antd/es/form/interface';
 import { FELDBREITE, type Feldbreite } from '../../theme/tokens';
 import GeaendertPunkt from './GeaendertPunkt';
 import { SperrStelle, useSperrStelle } from './eingabeSperre';
-import { UngewoehnlichHinweis, useUngewoehnlichFeld } from '../ungewoehnlich';
+import { UngewoehnlichZeile, useUngewoehnlichFeld } from '../ungewoehnlich';
 
 /**
  * Feld — ein Formularfeld mit benannter Obergrenze (Spec `feldbreiten`, LLH-1810). Hülle um antds
@@ -87,7 +87,7 @@ export default function Feld<Values = unknown>({
         ungew ? (
           <>
             {extra}
-            <UngewoehnlichHinweis id={ungew.id}>{ungew.grund}</UngewoehnlichHinweis>
+            <UngewoehnlichZeile id={ungew.id} grund={ungew.grund} />
           </>
         ) : (
           extra

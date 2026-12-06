@@ -345,6 +345,31 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
     );
   }
 
+  it('Zeitstand in der Zukunft: der Dialog nennt ihn und heißt „Trotzdem freigeben“ (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(
+        bericht({ status: 'entwurf', zeitstand: '2026-06-12 12:00:00' }) as never,
+      );
+      vi.mocked(lageberichteApi.gibLageberichtFrei).mockResolvedValue(bericht() as never);
+      const dialog = await oeffneFreigabe();
+      expect(dialog.querySelector('[data-ungewoehnlich]')).toHaveTextContent(
+        'Zeitstand liegt 1 d 02 h in der Zukunft',
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem freigeben' }));
+      await waitFor(() => expect(lageberichteApi.gibLageberichtFrei).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Zeitstand in der Vergangenheit: kein Grund, der Knopf heißt „Freigeben“ (LLH-2468)', async () => {
+    const dialog = await oeffneFreigabe();
+    expect(dialog.querySelector('[data-ungewoehnlich]')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Freigeben' })).toBeInTheDocument();
+  });
+
   it('zeigt den Grund IM Dialog statt im Toast und lässt ihn offen', async () => {
     vi.mocked(lageberichteApi.gibLageberichtFrei).mockRejectedValue(
       new ApiError(422, 'Abschnitt „Auftrag" ist leer'),
