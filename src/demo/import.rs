@@ -37,6 +37,8 @@ use super::{DemoBericht, DemoLage, DemoVorgang};
 use crate::error::AppError;
 use crate::katalog::StatusKategorie;
 
+mod module;
+
 /// Ergebnis eines gelungenen Imports; die Route (Block 5) baut daraus den Status.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportErgebnis {
@@ -111,7 +113,11 @@ pub async fn importieren_tx(
             stichwort: Some(sz.einsatz_stichwort),
             einsatzart: Some(crate::einsatz::EINSATZART_UEBUNG),
             begonnen_at: Some(&begonnen_at),
-            ort: Default::default(),
+            // `Punkt` ist `(Länge, Breite)`, der Einsatzort `(Breite, Länge)`.
+            ort: crate::einsatz::repo::NeuerEinsatzort {
+                adresse: sz.einsatzort.map(|o| o.adresse),
+                koordinate: sz.einsatzort.map(|o| (o.punkt.1, o.punkt.0)),
+            },
             // Bewusst ohne Einsatz-Vorlage (LLH-1816, Design-Doc D6): die Startvorlagen blenden
             // Module aus, in denen die Demo Daten anlegt (etwa „Unwetter“ Personen und
             // Unfallhilfsstellen); die Demo zeigt deshalb alle Module.
@@ -209,6 +215,11 @@ pub async fn importieren_tx(
         stellen: BTreeMap::new(),
         auftraege: BTreeMap::new(),
         erinnerungen: BTreeMap::new(),
+        nachforderungen: BTreeMap::new(),
+        verpflegungsstellen: BTreeMap::new(),
+        zeitfenster: BTreeMap::new(),
+        schaeden: BTreeMap::new(),
+        schichten: BTreeMap::new(),
     };
     let mut letzte_etb_id = 0;
     for schritt in sz.drehbuch {
@@ -333,6 +344,16 @@ struct Ablauf<'a> {
     auftraege: BTreeMap<&'static str, i64>,
     /// Erinnerungs-ID je Schlüssel.
     erinnerungen: BTreeMap<&'static str, i64>,
+    /// Nachforderungs-ID je Schlüssel (LLH-2316).
+    nachforderungen: BTreeMap<&'static str, i64>,
+    /// Verpflegungsstellen-ID je Schlüssel.
+    verpflegungsstellen: BTreeMap<&'static str, i64>,
+    /// Zeitfenster-ID je Schlüssel.
+    zeitfenster: BTreeMap<&'static str, i64>,
+    /// Schaden-ID und Registriernummer je Schlüssel.
+    schaeden: BTreeMap<&'static str, (i64, i64)>,
+    /// ID der laufenden Ablösungsschicht je Einheit-Schlüssel.
+    schichten: BTreeMap<&'static str, i64>,
 }
 
 /// GeoJSON-Polygon aus einem offenen Außenring `(Länge, Breite)`; der Ring wird geschlossen.
@@ -1595,6 +1616,24 @@ impl Ablauf<'_> {
                 )
                 .await?;
                 Ok(())
+            }
+            // LLH-2316: eigene Funktionen in `import/module.rs`, damit diese Funktion nicht
+            // weiter wächst (der Zustandsautomat einer `async fn` mit vielen Armen sprengt sonst
+            // den Speicher des Compilers).
+            Vorgang::Nachforderung(_)
+            | Vorgang::NachforderungZusage { .. }
+            | Vorgang::NachforderungStufe { .. }
+            | Vorgang::Verpflegungsstelle(_)
+            | Vorgang::Zeitfenster(_)
+            | Vorgang::Ausgabe { .. }
+            | Vorgang::Tier(_)
+            | Vorgang::Schaden(_)
+            | Vorgang::SchadenUebergabe { .. }
+            | Vorgang::Handstatus { .. }
+            | Vorgang::Schicht { .. }
+            | Vorgang::SchichtAbloeser { .. }
+            | Vorgang::SchichtVollzug { .. } => {
+                Box::pin(self.modul_vorgang(conn, schritt.vorgang, zeit)).await
             }
         }
     }

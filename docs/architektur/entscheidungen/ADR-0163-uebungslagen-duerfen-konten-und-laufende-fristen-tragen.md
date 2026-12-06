@@ -1,7 +1,7 @@
 ---
 id: ADR-0163
 titel: Übungslagen dürfen Konten und laufende Fristen tragen, aber nach dem Import keinen Alarm
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-05
 gilt_fuer:
   - src/demo/**

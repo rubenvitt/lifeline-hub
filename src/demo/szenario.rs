@@ -381,6 +381,13 @@ pub struct SchichtmodellVorlage {
     pub werte: fn() -> Result<crate::schichtmodell::Werte, AppError>,
 }
 
+/// Einsatzort eines Szenarios, `punkt` als `(Länge, Breite)` wie alle Szenario-Punkte.
+#[derive(Debug, Clone, Copy)]
+pub struct EinsatzortVorlage {
+    pub adresse: &'static str,
+    pub punkt: Punkt,
+}
+
 /// Ein Demo-Szenario als Wert (LLH-1576, design.md D3): alles, was Import, Stammdaten-Anlage und
 /// Katalogbedarf über eine Lage wissen müssen.
 #[derive(Debug, Clone, Copy)]
@@ -404,6 +411,8 @@ pub struct Szenario {
     pub schichtmodell: Option<SchichtmodellVorlage>,
     /// Demo-Planung ohne Einsatz (LLH-1585); `None`: die Lage bringt keine mit.
     pub planung: Option<&'static super::planung::PlanungVorlage>,
+    /// Einsatzort (LLH-2316): „Wetter & Pegel“ zeigt das Wetter dort; `None` = ohne Ort.
+    pub einsatzort: Option<EinsatzortVorlage>,
     pub drehbuch: &'static [Schritt],
 }
 
@@ -418,13 +427,16 @@ impl Szenario {
                 Vorgang::FahrzeugDisponieren { .. } => Some(
                     Katalogeintrag::FahrzeugstatusKategorie(StatusKategorie::Gebunden),
                 ),
-                Vorgang::FmsStatus { fms, .. } => Some(Katalogeintrag::FahrzeugstatusFms(fms)),
+                Vorgang::FmsStatus { fms, .. } | Vorgang::Handstatus { fms, .. } => {
+                    Some(Katalogeintrag::FahrzeugstatusFms(fms))
+                }
                 Vorgang::PersonalDisponieren { .. } => Some(
                     Katalogeintrag::PersonalstatusKategorie(StatusKategorie::Gebunden),
                 ),
                 // Die übrigen Vorgänge brauchen keinen Katalogeintrag: Gefahrentyp, Schutzobjekt,
-                // Warnstufe, UHS- und Platztyp, Sichtung, Anlass, Verbleib, Meldungs- und
-                // Betreuungswerte sind feste Enums im Code, keine Organisationskataloge.
+                // Warnstufe, UHS- und Platztyp, Sichtung, Anlass, Verbleib, Meldungs-,
+                // Betreuungs-, Nachforderungs-, Verpflegungs-, Tier- und Schadenswerte sind feste
+                // Enums im Code, keine Organisationskataloge.
                 Vorgang::Abschnitt(_)
                 | Vorgang::FahrzeugZuEinheit { .. }
                 | Vorgang::PersonalZuEinheit { .. }
@@ -451,7 +463,19 @@ impl Szenario {
                 | Vorgang::Erinnerung(_)
                 | Vorgang::ErinnerungErledigt { .. }
                 | Vorgang::LagebesprechungTermin { .. }
-                | Vorgang::Etb { .. } => None,
+                | Vorgang::Etb { .. }
+                | Vorgang::Nachforderung(_)
+                | Vorgang::NachforderungZusage { .. }
+                | Vorgang::NachforderungStufe { .. }
+                | Vorgang::Verpflegungsstelle(_)
+                | Vorgang::Zeitfenster(_)
+                | Vorgang::Ausgabe { .. }
+                | Vorgang::Tier(_)
+                | Vorgang::Schaden(_)
+                | Vorgang::SchadenUebergabe { .. }
+                | Vorgang::Schicht { .. }
+                | Vorgang::SchichtAbloeser { .. }
+                | Vorgang::SchichtVollzug { .. } => None,
             };
             if let Some(eintrag) = eintrag {
                 if !bedarf.contains(&eintrag) {
@@ -733,6 +757,74 @@ pub struct ErinnerungVorlage {
     pub faellig_vor_min: i64,
 }
 
+/// Nachforderung, angelegt wie über `POST …/resource-requests` (LLH-2316). Weitere Stufen über
+/// [`Vorgang::NachforderungZusage`] und [`Vorgang::NachforderungStufe`].
+#[derive(Debug, Clone, Copy)]
+pub struct NachforderungVorlage {
+    pub schluessel: &'static str,
+    pub art: &'static str,
+    pub anzahl: Option<i64>,
+    /// Wire-Wert aus `nachforderung::AdressatKategorie`.
+    pub adressat_kategorie: &'static str,
+    pub adressat_bezeichnung: Option<&'static str>,
+    pub begruendung: Option<&'static str>,
+    /// Wire-Wert aus `nachforderung::Prioritaet`.
+    pub prioritaet: &'static str,
+}
+
+/// Verpflegungsstelle, angelegt und in Betrieb genommen (Status `aktiv`, LLH-2316).
+#[derive(Debug, Clone, Copy)]
+pub struct VerpflegungsstelleVorlage {
+    pub schluessel: &'static str,
+    pub bezeichnung: &'static str,
+    pub standort: &'static str,
+    pub punkt: Punkt,
+    pub abschnitt: &'static str,
+}
+
+/// Verpflegungs-Zeitfenster an Stellen (LLH-2316). Beginn und Ende in Minuten vor dem Import,
+/// negativ = danach.
+#[derive(Debug, Clone, Copy)]
+pub struct ZeitfensterVorlage {
+    pub schluessel: &'static str,
+    pub bezeichnung: &'static str,
+    pub von_vor_min: i64,
+    pub bis_vor_min: i64,
+    pub bedarf_kraefte: i64,
+    pub bedarf_betreute: i64,
+    pub stellen: &'static [&'static str],
+}
+
+/// Tier, erfasst wie über `POST …/animals` (LLH-2316).
+#[derive(Debug, Clone, Copy)]
+pub struct TierVorlage {
+    /// Wire-Wert aus `tier::TierStatus`: `aktiv` (aufgenommen) oder `vermisst`.
+    pub status: &'static str,
+    /// Wire-Wert aus `tier::Spezies`.
+    pub spezies: &'static str,
+    pub rufname: &'static str,
+    pub beschreibung: &'static str,
+    /// Schlüssel einer Person des Drehbuchs als Halter.
+    pub halter: Option<&'static str>,
+    pub halter_kontakt: Option<&'static str>,
+    pub antreff_ort: &'static str,
+}
+
+/// Schaden, angelegt wie über `POST …/damages` (LLH-2316).
+#[derive(Debug, Clone, Copy)]
+pub struct SchadenVorlage {
+    pub schluessel: &'static str,
+    /// Wire-Wert aus `schaden::SchadenTyp`.
+    pub typ: &'static str,
+    /// Wire-Wert aus `schaden::Ausmass`.
+    pub ausmass: &'static str,
+    /// Wire-Wert aus `gefahr::Gefahrentyp`.
+    pub gefahrenart: Option<&'static str>,
+    pub ort: &'static str,
+    pub punkt: Option<Punkt>,
+    pub beschreibung: &'static str,
+}
+
 /// Ein Vorgang des Drehbuchs. Jede Variante entspricht einer Handlung, die im Betrieb ein
 /// Handler ausführt; der Import schreibt dieselben Zeilen und denselben System-ETB-Eintrag.
 /// Schlüssel verweisen auf Stammdaten ([`FAHRZEUGE`], [`PERSONAL`]) oder auf Objekte eines
@@ -849,6 +941,60 @@ pub enum Vorgang {
         art: EtbArt,
         inhalt: &'static str,
         rufname: &'static str,
+    },
+    /// Nachforderung anlegen (Status `angefordert`). ETB wie die Route.
+    Nachforderung(NachforderungVorlage),
+    /// Zusage mit erwartetem Eintreffen in `eintreffen_in_min` Minuten nach dem Import.
+    NachforderungZusage {
+        nachforderung: &'static str,
+        rufnamen: &'static [&'static str],
+        eintreffen_in_min: i64,
+    },
+    /// Nächste Stufe (`unterwegs`, `eingetroffen`), Stempel = Schrittzeit.
+    NachforderungStufe {
+        nachforderung: &'static str,
+        von: &'static str,
+        nach: &'static str,
+    },
+    /// Verpflegungsstelle anlegen und in Betrieb nehmen.
+    Verpflegungsstelle(VerpflegungsstelleVorlage),
+    /// Verpflegungs-Zeitfenster anlegen.
+    Zeitfenster(ZeitfensterVorlage),
+    /// Ausgabe an einem Zeitfenster, Zeitpunkt = Schrittzeit.
+    Ausgabe {
+        zeitfenster: &'static str,
+        stelle: &'static str,
+        menge: i64,
+    },
+    /// Tier erfassen. ETB: „Tier T-001 (Katze) erfasst“.
+    Tier(TierVorlage),
+    /// Schaden anlegen. ETB: „Schaden S-001 angelegt: …“.
+    Schaden(SchadenVorlage),
+    /// Schaden übergeben (Freitext-Empfänger). ETB: „Schaden S-002 übergeben“.
+    SchadenUebergabe {
+        schaden: &'static str,
+        an: &'static str,
+    },
+    /// Status von Hand an einer Einheit ohne Fahrzeug (Katalog: FMS-Status der Org). ETB wie die
+    /// Route: „Einheit «…»: Status «…» → «…»“.
+    Handstatus { einheit: &'static str, fms: i64 },
+    /// Ablösungsschicht beginnen, Beginn = Schrittzeit, mit eigenem Rhythmus: die Fälligkeit
+    /// liegt damit fest relativ zum Import (ADR-0163), nicht an den Wechselzeiten.
+    Schicht {
+        einheit: &'static str,
+        rhythmus_min: i64,
+    },
+    /// Ablöser der laufenden Schicht einplanen.
+    SchichtAbloeser {
+        einheit: &'static str,
+        abloeser: &'static [&'static str],
+    },
+    /// Laufende Schicht vollziehen (ganze Einheit, Abschnitt an die Ablöser); die Folgeschicht
+    /// bekommt den Rhythmus `folge_rhythmus_min`.
+    SchichtVollzug {
+        einheit: &'static str,
+        abloeser: &'static str,
+        folge_rhythmus_min: i64,
     },
 }
 
@@ -1317,6 +1463,13 @@ pub const DREHBUCH: &[Schritt] = &[
     zu_einheit(280, "rtw2", "rettung"),
     zu_einheit(280, "mtw", "betreuung"),
     zu_einheit(280, "lkw", "logistik"),
+    s(
+        279,
+        Vorgang::Schicht {
+            einheit: "logistik",
+            rhythmus_min: 220,
+        },
+    ),
     dispo_personal(278, "zugfuehrer"),
     dispo_personal(278, "gruppenfuehrer_san"),
     dispo_personal(278, "notarzt"),
@@ -1409,20 +1562,52 @@ pub const DREHBUCH: &[Schritt] = &[
     personal_zu(242, "gruppenfuehrer_san", "uhs"),
     personal_zu(242, "san1", "uhs"),
     personal_zu(242, "gruppenfuehrer_bt", "betreuung"),
-    personal_zu(242, "san3", "betreuung"),
     personal_zu(242, "truppfuehrer", "logistik"),
-    personal_zu(242, "san2", "logistik"),
     personal_zu(242, "funker", "zug"),
     besatzung(242, "elw", &["zugfuehrer", "funker"]),
     // Die Sanitäterin der UHS-Gruppe arbeitet in der Turnhalle und sitzt auf keinem Fahrzeug
     // („Ohne Fahrzeug“ im Meldebild); die KTW bleiben ohne Besatzung.
     besatzung(242, "gwsan", &["gruppenfuehrer_san"]),
-    besatzung(242, "mtw", &["gruppenfuehrer_bt", "san3"]),
-    besatzung(242, "lkw", &["truppfuehrer", "san2"]),
+    besatzung(242, "mtw", &["gruppenfuehrer_bt"]),
+    besatzung(242, "lkw", &["truppfuehrer"]),
     personal_an_uhs(241, "gruppenfuehrer_san", "turnhalle"),
     personal_an_uhs(241, "san1", "turnhalle"),
     personal_an_uhs(241, "notarzt", "turnhalle"),
     fms(240, "gwsan", 4),
+    s(
+        239,
+        Vorgang::Verpflegungsstelle(VerpflegungsstelleVorlage {
+            schluessel: "feldkueche",
+            bezeichnung: "Feldküche Gesamtschule",
+            standort: "Gesamtschule Musterstadt, Schulhof",
+            punkt: (10.236, 50.959),
+            abschnitt: "ea3",
+        }),
+    ),
+    s(
+        239,
+        Vorgang::Zeitfenster(ZeitfensterVorlage {
+            schluessel: "fruehstueck",
+            bezeichnung: "Frühstück",
+            von_vor_min: 270,
+            bis_vor_min: 210,
+            bedarf_kraefte: 24,
+            bedarf_betreute: 40,
+            stellen: &["feldkueche"],
+        }),
+    ),
+    s(
+        239,
+        Vorgang::Zeitfenster(ZeitfensterVorlage {
+            schluessel: "mittag",
+            bezeichnung: "Mittagessen",
+            von_vor_min: 30,
+            bis_vor_min: -90,
+            bedarf_kraefte: 26,
+            bedarf_betreute: 55,
+            stellen: &["feldkueche"],
+        }),
+    ),
     vollzug(
         238,
         "a_wache",
@@ -1466,6 +1651,18 @@ pub const DREHBUCH: &[Schritt] = &[
             plan_personen: 120,
             plan_erhebung: Erhebung::Geschaetzt,
             sammelstelle: "Wendeplatz Mühlbachweg",
+        }),
+    ),
+    s(
+        227,
+        Vorgang::Schaden(SchadenVorlage {
+            schluessel: "strasse",
+            typ: "infrastruktur",
+            ausmass: "gross",
+            gefahrenart: None,
+            ort: "Mühlbachweg zwischen Brücke und Wehr",
+            punkt: Some((10.247, 50.953)),
+            beschreibung: "Fahrbahn auf 20 m unterspült, Gehweg abgesackt",
         }),
     ),
     s(
@@ -1530,17 +1727,36 @@ pub const DREHBUCH: &[Schritt] = &[
         "Lagekarte und Kräfteübersicht für die Lagebesprechung aktualisieren.",
         120,
     ),
-    person(
+    s(
         205,
-        "Otto",
-        "Normalverbraucher",
-        "maennlich",
-        45,
-        "Brückenstraße 2",
-        None,
-        Some("Leichte Schürfwunden"),
-        Some(Sichtungskategorie::Sk3),
-        None,
+        Vorgang::Person(PersonVorlage {
+            vorname: "Otto",
+            name: "Normalverbraucher",
+            geschlecht: "maennlich",
+            alter_geschaetzt: 45,
+            antreff_ort: "Brückenstraße 2",
+            antreff: None,
+            zustand: Some("Leichte Schürfwunden"),
+            sichtung: Some(Sichtungskategorie::Sk3),
+            uhs: None,
+            // Halter der Katze (LLH-2316).
+            schluessel: Some("otto"),
+            anlass: None,
+            einheit: None,
+            platz: None,
+        }),
+    ),
+    s(
+        204,
+        Vorgang::Tier(TierVorlage {
+            status: "aktiv",
+            spezies: "katze",
+            rufname: "Minka",
+            beschreibung: "Getigert, mit Halsband ohne Marke",
+            halter: Some("otto"),
+            halter_kontakt: None,
+            antreff_ort: "Brückenstraße 2",
+        }),
     ),
     vollzug(
         200,
@@ -1564,6 +1780,30 @@ pub const DREHBUCH: &[Schritt] = &[
         "Pegel Mühlbach weiter steigend. Die Unterstadt ist in Teilen nur noch mit \
          geländegängigen Fahrzeugen erreichbar.",
     ),
+    s(
+        179,
+        Vorgang::Nachforderung(NachforderungVorlage {
+            schluessel: "tauchpumpe",
+            art: "Tauchpumpe",
+            anzahl: Some(3),
+            adressat_kategorie: crate::nachforderung::ADRESSAT_ANDERE_BOS,
+            adressat_bezeichnung: Some("THW OV Musterstadt"),
+            begruendung: Some("Keller in der Unterstadt lenzen"),
+            prioritaet: crate::nachforderung::PRIO_DRINGEND,
+        }),
+    ),
+    s(
+        179,
+        Vorgang::Schaden(SchadenVorlage {
+            schluessel: "keller",
+            typ: "umweltschaden",
+            ausmass: "mittel",
+            gefahrenart: Some("chemische_stoffe"),
+            ort: "Mühlbachweg 31, Keller",
+            punkt: Some((10.248, 50.955)),
+            beschreibung: "Keller unter Wasser, Heizöltank aufgeschwommen, Ölfilm auf dem Wasser",
+        }),
+    ),
     lage(
         178,
         "Hangrutsch am Kirchberg gemeldet: die Böschung oberhalb der Kirchstraße ist in \
@@ -1579,6 +1819,14 @@ pub const DREHBUCH: &[Schritt] = &[
             warnstufe: Warnstufe::Mittel,
             beschreibung: "Böschung in Bewegung, Gebäude der Kirchstraße gefährdet",
         }),
+    ),
+    s(
+        175,
+        Vorgang::NachforderungZusage {
+            nachforderung: "tauchpumpe",
+            rufnamen: &[],
+            eintreffen_in_min: -120,
+        },
     ),
     entscheidung(
         174,
@@ -1596,6 +1844,18 @@ pub const DREHBUCH: &[Schritt] = &[
         Some("Unterkühlt"),
         Some(Sichtungskategorie::Sk3),
         Some("turnhalle"),
+    ),
+    s(
+        171,
+        Vorgang::Tier(TierVorlage {
+            status: "vermisst",
+            spezies: "hund",
+            rufname: "Bello",
+            beschreibung: "Labrador, schwarz, rotes Halsband",
+            halter: None,
+            halter_kontakt: Some("Halterin Frieda Probe, in der UHS Turnhalle"),
+            antreff_ort: "Mühlbachweg 27",
+        }),
     ),
     s(
         170,
@@ -1624,7 +1884,29 @@ pub const DREHBUCH: &[Schritt] = &[
         "Einsatzdauer der Rettungsstaffel prüfen und Ablösung einplanen.",
         45,
     ),
+    s(
+        151,
+        Vorgang::NachforderungStufe {
+            nachforderung: "tauchpumpe",
+            von: crate::nachforderung::STATUS_ZUGESAGT,
+            nach: crate::nachforderung::STATUS_UNTERWEGS,
+        },
+    ),
     fms(150, "rtw2", 3),
+    s(
+        150,
+        Vorgang::Schicht {
+            einheit: "rettung",
+            rhythmus_min: 240,
+        },
+    ),
+    s(
+        149,
+        Vorgang::SchichtAbloeser {
+            einheit: "rettung",
+            abloeser: &["uhs"],
+        },
+    ),
     s(
         148,
         Vorgang::Belegung {
@@ -1650,6 +1932,26 @@ pub const DREHBUCH: &[Schritt] = &[
         118,
         "KTW Musterstadt 85-2 wegen Wasserschaden an der Elektrik außer Betrieb. Transporte \
          übernimmt RTW Musterstadt 83-2.",
+    ),
+    s(
+        117,
+        Vorgang::Nachforderung(NachforderungVorlage {
+            schluessel: "betreuung",
+            art: "Betreuungsgruppe",
+            anzahl: Some(1),
+            adressat_kategorie: crate::nachforderung::ADRESSAT_UEBERGEORDNET,
+            adressat_bezeichnung: Some("Kreisverband Musterstadt"),
+            begruendung: Some("Notunterkunft Gesamtschule, weitere Evakuierte erwartet"),
+            prioritaet: crate::nachforderung::PRIO_NORMAL,
+        }),
+    ),
+    s(
+        113,
+        Vorgang::NachforderungStufe {
+            nachforderung: "tauchpumpe",
+            von: crate::nachforderung::STATUS_UNTERWEGS,
+            nach: crate::nachforderung::STATUS_EINGETROFFEN,
+        },
     ),
     s(
         112,
@@ -1679,6 +1981,14 @@ pub const DREHBUCH: &[Schritt] = &[
         Some("turnhalle"),
     ),
     s(
+        108,
+        Vorgang::NachforderungZusage {
+            nachforderung: "betreuung",
+            rufnamen: &["Rotkreuz Kreisverband 2/20-1"],
+            eintreffen_in_min: 45,
+        },
+    ),
+    s(
         105,
         Vorgang::MaterialStatus {
             material: "sanrucksack",
@@ -1690,6 +2000,13 @@ pub const DREHBUCH: &[Schritt] = &[
         "Logistiktrupp",
         "logistik",
         "Beleuchtungssatz an der Gesamtschule aufgebaut, Rückkehr zum Bereitstellungsraum.",
+    ),
+    s(
+        99,
+        Vorgang::SchadenUebergabe {
+            schaden: "strasse",
+            an: "Bauhof Musterstadt",
+        },
     ),
     person(
         95,
@@ -1723,6 +2040,24 @@ pub const DREHBUCH: &[Schritt] = &[
         Some(Sichtungskategorie::Sk3),
         None,
     ),
+    // Leon Muster und Tim Exempel stehen seit Minute 243 ohne Einheit bereit (LLH-2316).
+    einheit(
+        72,
+        "erkundung",
+        "Erkundungstrupp Mühlbach",
+        "Trupp",
+        "ea3",
+        50,
+    ),
+    personal_zu(71, "san2", "erkundung"),
+    personal_zu(71, "san3", "erkundung"),
+    s(
+        70,
+        Vorgang::Handstatus {
+            einheit: "erkundung",
+            fms: 3,
+        },
+    ),
     s(
         70,
         Vorgang::Stand {
@@ -1736,12 +2071,39 @@ pub const DREHBUCH: &[Schritt] = &[
         "Leitstelle Musterstadt",
         "Wetterdienst: Unwetterwarnung für Musterstadt bis in die Abendstunden verlängert.",
     ),
+    s(
+        62,
+        Vorgang::Handstatus {
+            einheit: "erkundung",
+            fms: 4,
+        },
+    ),
+    s(
+        60,
+        Vorgang::SchichtVollzug {
+            einheit: "logistik",
+            abloeser: "erkundung",
+            folge_rhythmus_min: 480,
+        },
+    ),
     lage(
         60,
         "Lage in EA 1.1 kritisch: Aufnahmekapazität der UHS Turnhalle nahezu erschöpft, \
          weitere Betroffene angekündigt.",
     ),
     s(60, Vorgang::Lagebericht(LAGEBERICHT)),
+    s(
+        59,
+        Vorgang::Nachforderung(NachforderungVorlage {
+            schluessel: "rtw",
+            art: "RTW",
+            anzahl: Some(2),
+            adressat_kategorie: crate::nachforderung::ADRESSAT_LEITSTELLE,
+            adressat_bezeichnung: Some("Leitstelle Musterstadt"),
+            begruendung: Some("Transportkapazität für die UHS Turnhalle, KTW 85-2 ausgefallen"),
+            prioritaet: crate::nachforderung::PRIO_DRINGEND,
+        }),
+    ),
     auftrag(
         55,
         "a_erkundung",
@@ -1794,6 +2156,14 @@ pub const DREHBUCH: &[Schritt] = &[
         "betreuung",
         "Gesamtschule: 71 Personen in Betreuung, Verpflegung für den Abend angefordert.",
     ),
+    s(
+        22,
+        Vorgang::Ausgabe {
+            zeitfenster: "mittag",
+            stelle: "feldkueche",
+            menge: 30,
+        },
+    ),
     erinnerung(
         20,
         "naechste_lagebesprechung",
@@ -1833,6 +2203,10 @@ pub const STARKREGEN: Szenario = Szenario {
         werte: schichtmodell,
     }),
     planung: None,
+    einsatzort: Some(EinsatzortVorlage {
+        adresse: "Mühlbachweg, 99999 Musterstadt",
+        punkt: (10.246, 50.954),
+    }),
     drehbuch: DREHBUCH,
 };
 
@@ -2024,6 +2398,11 @@ mod tests {
         let mut erinnerungen = BTreeSet::new();
         let mut erledigt = BTreeSet::new();
         let mut an_uhs = BTreeSet::new();
+        let mut nachforderungen = BTreeSet::new();
+        let mut verpflegungsstellen = BTreeSet::new();
+        let mut zeitfenster = BTreeSet::new();
+        let mut schaeden = BTreeSet::new();
+        let mut schichten = BTreeSet::new();
         let mut einsatzleiter = 0;
         // Einheit je Fahrzeug und je Kraft, für die Besatzung (D4 von LLH-1025: unter dem
         // Fahrzeug stehen nur Kräfte der eigenen Einheit).
@@ -2197,6 +2576,99 @@ mod tests {
                     assert!(personal.insert(p), "{p} doppelt disponiert");
                 }
                 Vorgang::Etb { inhalt, .. } => assert!(!inhalt.trim().is_empty()),
+                Vorgang::Nachforderung(v) => {
+                    assert!(crate::nachforderung::prioritaet_gueltig(v.prioritaet));
+                    assert!(crate::nachforderung::adressat_kategorie_gueltig(
+                        v.adressat_kategorie
+                    ));
+                    assert!(
+                        nachforderungen.insert(v.schluessel),
+                        "{} doppelt",
+                        v.schluessel
+                    );
+                }
+                Vorgang::NachforderungZusage { nachforderung, .. }
+                | Vorgang::NachforderungStufe { nachforderung, .. } => {
+                    assert!(nachforderungen.contains(nachforderung), "{nachforderung}");
+                }
+                Vorgang::Verpflegungsstelle(v) => {
+                    assert!(abschnitte.contains(v.abschnitt), "{}", v.abschnitt);
+                    assert!(verpflegungsstellen.insert(v.schluessel), "{}", v.schluessel);
+                }
+                Vorgang::Zeitfenster(v) => {
+                    assert!(
+                        v.von_vor_min > v.bis_vor_min,
+                        "{}: Ende vor Beginn",
+                        v.bezeichnung
+                    );
+                    for st in v.stellen {
+                        assert!(verpflegungsstellen.contains(st), "{st}");
+                    }
+                    assert!(zeitfenster.insert(v.schluessel), "{}", v.schluessel);
+                }
+                Vorgang::Ausgabe {
+                    zeitfenster: z,
+                    stelle,
+                    ..
+                } => {
+                    assert!(zeitfenster.contains(z), "{z}");
+                    assert!(verpflegungsstellen.contains(stelle), "{stelle}");
+                }
+                Vorgang::Tier(v) => {
+                    assert!(
+                        crate::tier::Spezies::parse(v.spezies).is_some(),
+                        "{}",
+                        v.spezies
+                    );
+                    assert!(
+                        crate::tier::TierStatus::parse(v.status).is_some(),
+                        "{}",
+                        v.status
+                    );
+                    if let Some(h) = v.halter {
+                        assert!(personen.contains(h), "Halter {h}");
+                    }
+                }
+                Vorgang::Schaden(v) => {
+                    assert!(
+                        crate::schaden::SchadenTyp::parse(v.typ).is_some(),
+                        "{}",
+                        v.typ
+                    );
+                    assert!(
+                        crate::schaden::Ausmass::parse(v.ausmass).is_some(),
+                        "{}",
+                        v.ausmass
+                    );
+                    if let Some(g) = v.gefahrenart {
+                        assert!(crate::gefahr::Gefahrentyp::parse(g).is_some(), "{g}");
+                    }
+                    assert!(schaeden.insert(v.schluessel), "{}", v.schluessel);
+                }
+                Vorgang::SchadenUebergabe { schaden, .. } => {
+                    assert!(schaeden.contains(schaden), "{schaden}");
+                }
+                Vorgang::Handstatus { einheit, fms } => {
+                    assert!(einheiten.contains(einheit), "{einheit} nicht gebildet");
+                    assert!((0..=9).contains(&fms), "FMS {fms}");
+                }
+                Vorgang::Schicht { einheit, .. } => {
+                    assert!(einheiten.contains(einheit), "{einheit} nicht gebildet");
+                    assert!(schichten.insert(einheit), "{einheit}: zweite Schicht");
+                }
+                Vorgang::SchichtAbloeser { einheit, abloeser } => {
+                    assert!(schichten.contains(einheit), "{einheit} ohne Schicht");
+                    for a in abloeser {
+                        assert!(einheiten.contains(a), "{a} nicht gebildet");
+                    }
+                }
+                Vorgang::SchichtVollzug {
+                    einheit, abloeser, ..
+                } => {
+                    assert!(schichten.remove(einheit), "{einheit} ohne Schicht");
+                    assert!(einheiten.contains(abloeser), "{abloeser} nicht gebildet");
+                    schichten.insert(abloeser);
+                }
             }
         }
         // Ein zweiter Schritt schriebe eine Übergabe statt der Übernahme (LLH-1169).

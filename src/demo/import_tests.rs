@@ -200,6 +200,13 @@ fn erwartete_etb() -> Vec<(String, String, String)> {
     // letzte Belegung).
     let mut bezirke: BTreeMap<&str, (&str, i64, Option<i64>)> = BTreeMap::new();
     let mut stellen: BTreeMap<&str, (&str, i64, Option<i64>)> = BTreeMap::new();
+    // Module (LLH-2496): Nachforderung → Kurztext, Schaden → Registriernummer, Einheit →
+    // Handstatus, Einheit → Schichtlänge.
+    let mut nachforderungen: BTreeMap<&str, String> = BTreeMap::new();
+    let mut schaeden: BTreeMap<&str, i64> = BTreeMap::new();
+    let mut tier_nr = 0;
+    let mut handstatus: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut schichten: BTreeMap<&str, i64> = BTreeMap::new();
     let mut erwartet = Vec::new();
     for schritt in DREHBUCH {
         let zeit = zeit_vor(schritt.vor_min);
@@ -459,6 +466,171 @@ fn erwartete_etb() -> Vec<(String, String, String)> {
                 );
             }
             Vorgang::Etb { art, inhalt, .. } => eintrag(art.typ(), inhalt.to_string()),
+            // Die Zeiträume und Eintreffzeiten stehen ausgeschrieben: der Test rechnet mit dem
+            // festen `jetzt()` (25.09.2026 12:00 UTC), der Text in der Suite-Zone (+2 h).
+            Vorgang::Nachforderung(v) => {
+                let kurz = format!("{}× {}", v.anzahl.unwrap_or(1), v.art);
+                eintrag("meldung", format!("Nachforderung: {kurz}"));
+                nachforderungen.insert(v.schluessel, kurz);
+            }
+            Vorgang::NachforderungZusage {
+                nachforderung,
+                rufnamen,
+                eintreffen_in_min,
+            } => {
+                let eta = match eintreffen_in_min {
+                    -120 => "251200sep26",
+                    45 => "251445sep26",
+                    andere => panic!("Eintreffen in {andere} min nicht ausgeschrieben"),
+                };
+                let rufnamen: Vec<String> = rufnamen.iter().map(|r| r.to_string()).collect();
+                eintrag(
+                    "system",
+                    crate::nachforderung::repo::zusage_text(
+                        &nachforderungen[nachforderung],
+                        None,
+                        &rufnamen,
+                        Some(eta),
+                    ),
+                );
+            }
+            Vorgang::NachforderungStufe {
+                nachforderung,
+                nach,
+                ..
+            } => eintrag(
+                "system",
+                format!("Nachforderung {}: {nach}", nachforderungen[nachforderung]),
+            ),
+            Vorgang::Verpflegungsstelle(v) => eintrag(
+                "system",
+                format!(
+                    "Verpflegungsstelle ‚{}‘ (Feldküche) in Betrieb genommen.",
+                    v.bezeichnung
+                ),
+            ),
+            Vorgang::Zeitfenster(v) => {
+                let zeitraum = match v.schluessel {
+                    "fruehstueck" => "250930sep26–1030",
+                    "mittag" => "251330sep26–1530",
+                    andere => panic!("Zeitfenster {andere} nicht ausgeschrieben"),
+                };
+                let stellen: Vec<&str> = v
+                    .stellen
+                    .iter()
+                    .map(|k| match *k {
+                        "feldkueche" => "‚Feldküche Gesamtschule‘",
+                        andere => panic!("Stelle {andere} nicht ausgeschrieben"),
+                    })
+                    .collect();
+                eintrag(
+                    "system",
+                    format!(
+                        "Verpflegung ‚{}‘ {zeitraum} angelegt: Bedarf {} EP ({} Kräfte, {} \
+                         Betreute); an {}.",
+                        v.bezeichnung,
+                        v.bedarf_kraefte + v.bedarf_betreute,
+                        v.bedarf_kraefte,
+                        v.bedarf_betreute,
+                        stellen.join(", ")
+                    ),
+                );
+            }
+            // Eine Ausgabe schreibt keinen Eintrag (Verpflegung, design.md D5).
+            Vorgang::Ausgabe { .. } => {}
+            Vorgang::Tier(v) => {
+                tier_nr += 1;
+                eintrag(
+                    "system",
+                    crate::tier::etb_text_erfasst(
+                        tier_nr,
+                        crate::tier::Spezies::parse(v.spezies).unwrap(),
+                        v.status == "vermisst",
+                    ),
+                );
+            }
+            Vorgang::Schaden(v) => {
+                let nr = schaeden.len() as i64 + 1;
+                schaeden.insert(v.schluessel, nr);
+                eintrag(
+                    "system",
+                    crate::schaden::etb_text_angelegt(
+                        nr,
+                        crate::schaden::SchadenTyp::parse(v.typ).unwrap(),
+                        crate::schaden::Ausmass::parse(v.ausmass).unwrap(),
+                        v.gefahrenart
+                            .map(|g| crate::gefahr::Gefahrentyp::parse(g).unwrap()),
+                        None,
+                    ),
+                );
+            }
+            Vorgang::SchadenUebergabe { schaden, .. } => eintrag(
+                "system",
+                crate::schaden::etb_text_uebergeben(schaeden[schaden]),
+            ),
+            Vorgang::Handstatus { einheit, fms } => {
+                let neu = fms_label(fms);
+                eintrag(
+                    "system",
+                    format!(
+                        "Einheit «{}»: Status «{}» → «{neu}»",
+                        einheiten[einheit],
+                        handstatus.get(einheit).copied().unwrap_or("—")
+                    ),
+                );
+                handstatus.insert(einheit, neu);
+            }
+            Vorgang::Schicht {
+                einheit,
+                rhythmus_min,
+            } => {
+                schichten.insert(einheit, rhythmus_min);
+                eintrag(
+                    "system",
+                    format!(
+                        "Ablösung: Schicht von «{}» begonnen, Schichtlänge {}",
+                        einheiten[einheit],
+                        crate::abloesung::rhythmus_text(rhythmus_min)
+                    ),
+                );
+            }
+            Vorgang::SchichtAbloeser { einheit, abloeser } => eintrag(
+                "system",
+                format!(
+                    "Ablösung «{}»: ablösende Einheit «{}» geplant",
+                    einheiten[einheit],
+                    abloeser
+                        .iter()
+                        .map(|a| einheiten[a])
+                        .collect::<Vec<_>>()
+                        .join("», «")
+                ),
+            ),
+            Vorgang::SchichtVollzug {
+                einheit,
+                abloeser,
+                folge_rhythmus_min,
+            } => {
+                eintrag(
+                    "meldung",
+                    format!(
+                        "Ablösung vollzogen: «{}» durch «{}». Abschnitt «Logistik» an «{}» \
+                         übergeben.",
+                        einheiten[einheit], einheiten[abloeser], einheiten[abloeser]
+                    ),
+                );
+                // Die Folgeschicht erbt die Schichtlänge der abgelösten und wird dann gesetzt.
+                eintrag(
+                    "system",
+                    format!(
+                        "Ablösung «{}»: Schichtlänge {} → {}",
+                        einheiten[abloeser],
+                        crate::abloesung::rhythmus_text(schichten[einheit]),
+                        crate::abloesung::rhythmus_text(folge_rhythmus_min)
+                    ),
+                );
+                schichten.insert(abloeser, folge_rhythmus_min);
+            }
         }
     }
     erwartet
@@ -617,9 +789,10 @@ async fn abschnitte_und_einheiten_nach_dem_drehbuch() {
         ]
     );
 
-    let einheiten: Vec<(String, String, String, i64)> = sqlx::query_as(
+    // Der Logistiktrupp ist vor 60 min abgelöst und hat seinen Abschnitt übergeben (LLH-2496).
+    let einheiten: Vec<(String, String, Option<String>, i64)> = sqlx::query_as(
         "SELECT e.name, t.label, a.kurzbezeichnung, t.org_id FROM einsatz_einheit e \
-         JOIN einheit_typ t ON t.id = e.typ_id JOIN einsatzabschnitt a ON a.id = e.abschnitt_id \
+         JOIN einheit_typ t ON t.id = e.typ_id LEFT JOIN einsatzabschnitt a ON a.id = e.abschnitt_id \
          WHERE e.einsatz_id = ? ORDER BY e.id",
     )
     .bind(erg.einsatz_id)
@@ -629,11 +802,27 @@ async fn abschnitte_und_einheiten_nach_dem_drehbuch() {
     assert_eq!(
         einheiten,
         vec![
-            (s("Sanitätszug Musterstadt"), s("Zug"), s("EA 1"), o.org),
-            (s("Rettungsstaffel"), s("Staffel"), s("EA 1"), o.org),
-            (s("Betreuungsgruppe"), s("Gruppe"), s("EA 2"), o.org),
-            (s("Logistiktrupp"), s("Trupp"), s("EA 3"), o.org),
-            (s("Sanitätsgruppe UHS"), s("Gruppe"), s("EA 1.1"), o.org),
+            (
+                s("Sanitätszug Musterstadt"),
+                s("Zug"),
+                Some(s("EA 1")),
+                o.org
+            ),
+            (s("Rettungsstaffel"), s("Staffel"), Some(s("EA 1")), o.org),
+            (s("Betreuungsgruppe"), s("Gruppe"), Some(s("EA 2")), o.org),
+            (s("Logistiktrupp"), s("Trupp"), None, o.org),
+            (
+                s("Sanitätsgruppe UHS"),
+                s("Gruppe"),
+                Some(s("EA 1.1")),
+                o.org
+            ),
+            (
+                s("Erkundungstrupp Mühlbach"),
+                s("Trupp"),
+                Some(s("EA 3")),
+                o.org
+            ),
         ]
     );
 }
@@ -770,7 +959,12 @@ async fn kraeftebaum_mit_unterstellung_besatzung_und_material() {
         .filter(|(_, f, _, _)| f.is_none())
         .map(|(n, _, _, _)| n.as_str())
         .collect();
-    assert_eq!(ohne, vec!["Clara Muster"], "„Ohne Fahrzeug“");
+    // Leon und Tim sind der Erkundungstrupp, der ohne Fahrzeug fährt (LLH-2496).
+    assert_eq!(
+        ohne,
+        vec!["Clara Muster", "Leon Muster", "Tim Exempel"],
+        "„Ohne Fahrzeug“"
+    );
     let auf = |funkruf: &str| {
         besatzung
             .iter()
@@ -819,7 +1013,7 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
 
     let ist = etb(&pool, erg.einsatz_id).await;
     let erwartet = erwartete_etb();
-    assert_eq!(ist.len(), 144, "Zahl der ETB-Einträge des Drehbuchs");
+    assert_eq!(ist.len(), 167, "Zahl der ETB-Einträge des Drehbuchs");
     assert_eq!(
         ist.iter()
             .map(|(_, typ, inhalt, zeit, _)| (typ.clone(), inhalt.clone(), zeit.clone()))
@@ -834,13 +1028,14 @@ async fn etb_folgt_dem_drehbuch_mit_system_eintraegen_je_vorgang() {
 
     let je_typ = |typ: &str| ist.iter().filter(|e| e.1 == typ).count();
     // Alle fünf Pflicht-Typen der Spec: Lage 5 + Lagebericht + 2 Lagemeldungen; Entscheidung 5
-    // + Bezirk angeordnet; Meldung 6 Meldungen + 3 Vollzüge + 2 Stand- + 2 Belegungsmeldungen;
-    // Anordnung 5 Aufträge + Befehl; System aus den Vorgängen.
+    // + Bezirk angeordnet; Meldung 6 Meldungen + 3 Vollzüge + 2 Stand- + 2 Belegungsmeldungen
+    // + 3 Nachforderungen + Ablösung vollzogen; Anordnung 5 Aufträge + Befehl; System aus den
+    // Vorgängen.
     assert_eq!(je_typ("lage"), 8);
     assert_eq!(je_typ("entscheidung"), 6);
-    assert_eq!(je_typ("meldung"), 13);
+    assert_eq!(je_typ("meldung"), 17);
     assert_eq!(je_typ("anordnung"), 6);
-    assert_eq!(je_typ("system"), 111);
+    assert_eq!(je_typ("system"), 130);
 
     // Einzelne Wortlaute als Literal, unabhängig von den Textfunktionen.
     let inhalte: Vec<&str> = ist.iter().map(|e| e.2.as_str()).collect();
@@ -1326,9 +1521,12 @@ async fn module_nach_dem_drehbuch() {
             .unwrap();
     assert_eq!(bericht, vec![("freigegeben".to_string(), zeit_vor(60))]);
 
-    // Erinnerungen: zwei vergangene erledigt, eine in +20 min offen.
-    let erinnerungen: Vec<(String, String)> = sqlx::query_as(
-        "SELECT status, faellig_at FROM erinnerung WHERE einsatz_id = ? ORDER BY faellig_at",
+    // Erinnerungen: zwei vergangene erledigt, eine in +20 min offen; dazu die Fristen der zwei
+    // Schichten (LLH-2496). Die des vollzogenen Logistiktrupps sind erledigt, die der
+    // Rettungsstaffel (Ablöser geplant) und des Erkundungstrupps liegen in der Zukunft.
+    let erinnerungen: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT status, faellig_at, bezug_typ FROM erinnerung WHERE einsatz_id = ? \
+         ORDER BY faellig_at",
     )
     .bind(e)
     .fetch_all(&pool)
@@ -1337,9 +1535,18 @@ async fn module_nach_dem_drehbuch() {
     assert_eq!(
         erinnerungen,
         vec![
-            (s("erledigt"), zeit_vor(120)),
-            (s("erledigt"), zeit_vor(45)),
-            (s("offen"), zeit_vor(-20)),
+            (s("erledigt"), zeit_vor(179), Some(s("abloesung_planung"))),
+            (s("erledigt"), zeit_vor(120), None),
+            (s("erledigt"), zeit_vor(89), Some(s("abloesung_vorwarnung"))),
+            (s("erledigt"), zeit_vor(59), Some(s("abloesung"))),
+            (s("erledigt"), zeit_vor(45), None),
+            (s("erledigt"), zeit_vor(30), Some(s("abloesung_planung"))),
+            (s("offen"), zeit_vor(-20), None),
+            (s("offen"), zeit_vor(-60), Some(s("abloesung_vorwarnung"))),
+            (s("offen"), zeit_vor(-90), Some(s("abloesung"))),
+            (s("offen"), zeit_vor(-300), Some(s("abloesung_planung"))),
+            (s("offen"), zeit_vor(-390), Some(s("abloesung_vorwarnung"))),
+            (s("offen"), zeit_vor(-420), Some(s("abloesung"))),
         ]
     );
 
@@ -1601,14 +1808,10 @@ async fn rundlauf_import_entfernen_import() {
 /// Scheduler wirklich treffen kann, statt nur an ihm vorbeizulaufen (siehe
 /// `block-4.3-report.md` für die drei Erinnerungen).
 ///
-/// Die Eskalations- und Ablösungs-Zählungen daneben (`meldung.eskaliert = 1`,
-/// `erinnerung.bezug_typ ∈ {abloesung, abloesung_vorwarnung, abloesung_planung}`) sind mit dem
-/// HEUTIGEN Drehbuch vakuos: D10 legt bewusst keine Auto-Frist-Erinnerung (weder an einer Meldung noch an einem
-/// Auftrag) und keine Ablösungsschicht an, also können sie am aktuellen Szenario gar nicht rot
-/// werden. Sie stehen als Riegel gegen eine künftige Drehbuch-Erweiterung — kommt eine
-/// Auto-Frist oder eine Ablösungsschicht dazu, muss D10 dafür neu geprüft werden, und der Riegel
-/// macht ein Versäumnis dabei sichtbar statt es stillschweigend durchzulassen —, nicht als
-/// eigenständiger Beleg für D10 heute.
+/// Die Eskalations-Zählung daneben (`meldung.eskaliert = 1`) ist mit dem heutigen Drehbuch
+/// vakuos: es legt keine Auto-Frist-Erinnerung an einer Meldung oder einem Auftrag an. Sie steht
+/// als Riegel gegen eine künftige Drehbuch-Erweiterung. Ablösungsschichten trägt die Lage seit
+/// LLH-2316 (ADR-0163); ihre Fristen liegen alle nach dem ersten Takt.
 ///
 /// `jetzt` ist nahe an der echten Uhr (wie `tests/demo_daten.rs::demo_importieren`), nicht das
 /// feste Test-`JETZT` dieser Datei: Der Test bildet damit genau das Risiko nach, gegen das D10
@@ -1645,21 +1848,9 @@ async fn scheduler_takt_nach_import_loest_nichts_aus() {
             .unwrap();
     assert_eq!(eskalierte, 0, "keine Eskalation");
 
-    // Derselbe Riegel für Ablösungsalarme: D10 legt bewusst keine Ablösungsschicht an, also ist
-    // auch diese Zählung mit dem heutigen Drehbuch vakuos (kann nicht rot werden) — Riegel
-    // gegen eine künftige Erweiterung, nicht eigenständiger Beleg für D10 heute.
-    let abloesungsfristen: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM erinnerung WHERE einsatz_id = ? AND bezug_typ IN (?, ?, ?)",
-    )
-    .bind(erg.einsatz_id)
-    .bind(crate::kommunikation::OBJEKT_ABLOESUNG)
-    .bind(crate::kommunikation::OBJEKT_ABLOESUNG_VORWARNUNG)
-    // Planungshinweis (LLH-1131), die dritte Frist einer Schicht.
-    .bind(crate::kommunikation::OBJEKT_ABLOESUNG_PLANUNG)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(abloesungsfristen, 0, "keine Ablösungsfrist im Szenario");
+    // Ablösungsfristen gibt es seit LLH-2316 (ADR-0163): keine davon ist beim ersten Takt fällig,
+    // das belegt `ausgeloest == 0` oben; die 30-Minuten-Regel prüft
+    // `keine_alarmstufe_in_den_ersten_30_minuten`.
 
     // Rückmeldung überfällig (LLH-1425): das Drehbuch hat beim Import schon überfällige
     // Rückmeldungen; der Import merkt sie als gemeldet vor, sonst meldete dieser Takt sie alle.
@@ -1764,4 +1955,247 @@ async fn demo_einsatz_bekommt_ein_schichtmodell() {
         bezeichnung, "Sanitätsdienst",
         "die Org-Vorgabe bleibt die des Demo-Einsatzes"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// LLH-2316: Module, die bis dahin leer blieben
+// ---------------------------------------------------------------------------------------------
+
+async fn zahl(pool: &SqlitePool, sql: &str, einsatz_id: i64) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(einsatz_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Nachforderungen in drei Stufen, eine Feldküche mit laufendem Zeitfenster, Tiere und Schäden
+/// (Entwurf LLH-2316, „Starkregen“). Die eingetroffene Nachforderung ist nicht übernommen: sie ist
+/// die Ausgangslage der Übung „Material übernehmen“.
+#[tokio::test]
+async fn starkregen_traegt_nachforderung_verpflegung_tiere_schaeden() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let e = importieren(&pool, &o, jetzt())
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let n = |sql: &'static str| zahl(&pool, sql, e);
+
+    assert_eq!(
+        n("SELECT COUNT(*) FROM nachforderung WHERE einsatz_id = ?").await,
+        3
+    );
+    assert_eq!(
+        n("SELECT COUNT(*) FROM nachforderung WHERE einsatz_id = ? AND status = 'angefordert'")
+            .await,
+        1
+    );
+    let eta: String = sqlx::query_scalar(
+        "SELECT eintreffen_erwartet_at FROM nachforderung \
+         WHERE einsatz_id = ? AND status = 'zugesagt'",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(eta, zeit_vor(-45), "Eintreffen in 45 Minuten");
+    assert_eq!(
+        n(
+            "SELECT COUNT(*) FROM nachforderung n WHERE n.einsatz_id = ? \
+           AND n.status = 'eingetroffen' AND NOT EXISTS \
+           (SELECT 1 FROM einsatz_material m WHERE m.nachforderung_id = n.id)"
+        )
+        .await,
+        1,
+        "eingetroffen, nicht übernommen"
+    );
+
+    assert_eq!(
+        n("SELECT COUNT(*) FROM verpflegungsstelle WHERE einsatz_id = ? AND status = 'aktiv'")
+            .await,
+        1
+    );
+    assert_eq!(
+        n("SELECT COUNT(*) FROM verpflegung_zeitfenster WHERE einsatz_id = ?").await,
+        2
+    );
+    let laufend: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM verpflegung_zeitfenster \
+         WHERE einsatz_id = ? AND von_at <= ? AND bis_at > ?",
+    )
+    .bind(e)
+    .bind(JETZT)
+    .bind(JETZT)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(laufend, 1, "ein laufendes Zeitfenster");
+    assert_eq!(
+        n("SELECT COUNT(*) FROM verpflegung_zeitfenster_stelle zs \
+           JOIN verpflegung_zeitfenster z ON z.id = zs.zeitfenster_id WHERE z.einsatz_id = ?")
+        .await,
+        2,
+        "beide Fenster an der Stelle"
+    );
+    assert_eq!(
+        n("SELECT COUNT(*) FROM verpflegung_ausgabe WHERE einsatz_id = ?").await,
+        1
+    );
+
+    assert_eq!(
+        n("SELECT COUNT(*) FROM einsatz_tier WHERE einsatz_id = ? \
+           AND status = 'aktiv' AND halter_person_id IS NOT NULL")
+        .await,
+        1
+    );
+    assert_eq!(
+        n("SELECT COUNT(*) FROM einsatz_tier WHERE einsatz_id = ? AND status = 'vermisst'").await,
+        1
+    );
+    assert_eq!(
+        n(
+            "SELECT COUNT(*) FROM einsatz_schaden WHERE einsatz_id = ? AND status = 'offen' \
+           AND lat IS NOT NULL AND gefahrenart IS NOT NULL"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        n("SELECT COUNT(*) FROM einsatz_schaden WHERE einsatz_id = ? \
+           AND status = 'uebergeben' AND uebergeben_an IS NOT NULL")
+        .await,
+        1
+    );
+}
+
+/// Ablösung (Entwurf LLH-2316): eine vollzogene, zwei laufende Schichten mit Fälligkeit fest
+/// relativ zum Import. Der Import um 17:50 Ortszeit liegt kurz vor der Wechselzeit 18:00 des
+/// Schichtmodells: eine daraus berechnete Fälligkeit käme in zehn Minuten.
+#[tokio::test]
+async fn starkregen_hat_laufende_und_vollzogene_abloesung() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    // 16:50 UTC = 17:50 in Berlin (Winterzeit).
+    let um = crate::zeit::parse("2026-12-05 16:50:00").unwrap();
+    let in_min = |m: i64| crate::zeit::formatiere(um + chrono::Duration::minutes(m));
+    let e = importieren(&pool, &o, um).await.expect("Import").einsatz_id;
+
+    let n = |sql: &'static str| zahl(&pool, sql, e);
+    assert_eq!(
+        n("SELECT COUNT(*) FROM einsatz_abloesung WHERE einsatz_id = ? AND status = 'abgeloest'")
+            .await,
+        1
+    );
+    let laufend: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT ee.name, a.faellig_at, \
+           (SELECT COUNT(*) FROM einsatz_abloesung_abloeser x WHERE x.abloesung_id = a.id) \
+         FROM einsatz_abloesung a JOIN einsatz_einheit ee ON ee.id = a.einheit_id \
+         WHERE a.einsatz_id = ? AND a.status = 'laufend' ORDER BY a.faellig_at",
+    )
+    .bind(e)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        laufend,
+        vec![
+            ("Rettungsstaffel".to_string(), in_min(90), 1),
+            ("Erkundungstrupp Mühlbach".to_string(), in_min(420), 0),
+        ]
+    );
+    // Der Planungshinweis (Vorlauf 120 min) der bald fälligen Schicht ist nicht schon beim Import
+    // fällig: ihr Ablöser ist eingeplant.
+    let planung_faellig: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM erinnerung WHERE einsatz_id = ? AND bezug_typ = ? \
+         AND status = 'offen' AND faellig_at <= ?",
+    )
+    .bind(e)
+    .bind(crate::kommunikation::OBJEKT_ABLOESUNG_PLANUNG)
+    .bind(in_min(0))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(planung_faellig, 0);
+}
+
+/// Einheit ohne Fahrzeug mit Status von Hand (Ausgangslage der Geräte-Übung „Auftrag an die
+/// Einheit“, LLH-2316).
+#[tokio::test]
+async fn erkundungstrupp_ohne_fahrzeug_traegt_handstatus() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let e = importieren(&pool, &o, jetzt())
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let (fahrzeuge, fms, kraefte): (i64, Option<i64>, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM einsatz_fahrzeug f WHERE f.einheit_id = ee.id), \
+           (SELECT s.fms_anker FROM fahrzeug_status s WHERE s.id = ee.status_id), \
+           (SELECT COUNT(*) FROM einsatz_personal p WHERE p.einheit_id = ee.id) \
+         FROM einsatz_einheit ee WHERE ee.einsatz_id = ? AND ee.name = 'Erkundungstrupp Mühlbach'",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((fahrzeuge, fms, kraefte), (0, Some(4), 2));
+}
+
+/// Einsatzort in der Unterstadt (LLH-2316): „Wetter & Pegel“ zeigt das Wetter am Ort. Die
+/// Koordinate liegt bei den Gefahrengebieten der Lagekarte, nicht vertauscht.
+#[tokio::test]
+async fn starkregen_hat_einsatzort_bei_der_lagekarte() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let e = importieren(&pool, &o, jetzt())
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let (ort, lat, lon): (Option<String>, Option<f64>, Option<f64>) = sqlx::query_as(
+        "SELECT einsatzort, einsatzort_lat, einsatzort_lon FROM einsatz WHERE id = ?",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(ort.is_some_and(|o| o.contains("Musterstadt")));
+    let (lat, lon) = (lat.unwrap(), lon.unwrap());
+    assert!((50.94..50.97).contains(&lat), "Breite {lat}");
+    assert!((10.23..10.27).contains(&lon), "Länge {lon}");
+}
+
+/// ADR-0163: In den ersten 30 Minuten nach dem Import entsteht nichts der Stufe Alarm. Hinweise
+/// (Vorwarnung, überfällige Rückmeldung, Erinnerung) dürfen nach dem ersten Takt kommen; die
+/// Gegenprobe verlangt, dass wenigstens einer entsteht, sonst träfe der Test den Scheduler nicht.
+/// `jetzt` nahe an der echten Uhr wie [`scheduler_takt_nach_import_loest_nichts_aus`].
+#[tokio::test]
+async fn keine_alarmstufe_in_den_ersten_30_minuten() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let jetzt_uhr = chrono::Utc::now().naive_utc();
+    let e = importieren(&pool, &o, jetzt_uhr)
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let live = crate::live::LiveHub::new();
+    for minute in 0..30 {
+        let takt = jetzt_uhr + chrono::Duration::minutes(minute);
+        crate::erinnerung::scheduler::tick_einmal(&pool, &live, takt.and_utc()).await;
+    }
+    let arten: Vec<String> =
+        sqlx::query_scalar("SELECT art FROM benachrichtigung WHERE einsatz_id = ?")
+            .bind(e)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert!(!arten.is_empty(), "Gegenprobe: kein einziger Hinweis");
+    for art in &arten {
+        let a = crate::benachrichtigung::BenachrichtigungArt::parse(art).expect("bekannte Art");
+        assert_ne!(
+            a.stufe(),
+            crate::benachrichtigung::BenachrichtigungStufe::Alarm,
+            "{art} in den ersten 30 Minuten: {arten:?}"
+        );
+    }
 }
