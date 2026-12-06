@@ -60,9 +60,12 @@ draußen gelassen werden.
   `MITGLIED_AUF_DER_PLATTE` (weg ist nur der Benutzername, die Anmeldekennung). Davon leben
   Karte, Funkplan, Kommunikationsplan, Skizze und Organigramm ohne Netz. `lagebildKuerzen` kürzt
   Listen je Element (`KUERZUNG`) und ein einzelnes Objekt wie die Führungsstelle als Ganzes
-  (`KUERZUNG_EINZELN`); `null` bleibt `null`. Der gekürzte Datensatz trägt `nicht_geladen` wie
-  eine Person; die Pflichtliste `verbindungen` steht darin leer, was gilt, sagt allein
-  `nichtGeladen`, nie die leere Liste. Ein ausgelassenes Feld zeigt `NichtGeladenZelle`
+  (`KUERZUNG_EINZELN`); `null` bleibt `null`. Die gekürzte Führungsstelle trägt `nicht_geladen`
+  nur mit den ausgelassenen Feldern, die Inhalt hatten (Adresse nach `trim` nicht leer,
+  Verbindungen, Vermerke), sonst keine Marke; wiederholt gekürzt bleibt eine Marke stehen. Die
+  Pflichtliste `verbindungen` steht leer darin: mit Marke heißt das „nicht geladen“, ohne Marke
+  „keine“. Eine Stelle, die nur Adresse oder Telefon trug, bleibt so ohne Netz erfasst
+  (`fuehrungsstelleErfasst` zählt die Marke für Adresse und Verbindungen). Ein ausgelassenes Feld zeigt `NichtGeladenZelle`
   (`offline/NichtGeladen.tsx`, ein Baustein für Personen, Führungsstelle und Fernmeldewesen) bzw.
   `NICHT_GELADEN`, nie „—“, leer, offen oder bearbeitbar; welche Zellen das im Fernmeldewesen
   sind, regelt `fernmeldewesen/AGENTS.md`. Wer den Benutzernamen anzeigt, kommt ohne ihn aus

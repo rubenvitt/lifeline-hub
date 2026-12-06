@@ -996,6 +996,23 @@ describe('baueFunkplan · Führungsstelle ohne Netz (LLH-2492)', () => {
     expect(mitNetz.telefonNichtGeladen).toBeUndefined();
   });
 
+  it('stellt eine Führungsstelle nur mit Telefon als Zeile, Telefon „nicht geladen“', () => {
+    const nurTelefon = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(1),
+      state: {
+        data: {
+          art: 'mobil',
+          sprechgruppen: [],
+          verbindungen: voll.verbindungen,
+          fahrzeug_ids: [],
+        } satisfies Fuehrungsstelle,
+      },
+    }).state.data as Fuehrungsstelle;
+    const qn = quellen({ fuehrungsstelle: { zustand: 'daten', daten: nurTelefon } });
+    expect(baueFunkplan(qn)[0]).toMatchObject({ key: 'fs', telefonNichtGeladen: true });
+    expect(gegenstelleHinweis(qn)).toBeNull();
+  });
+
   it('zählt das fehlende Telefon der Führungsstelle nicht als Lücke', () => {
     const l = funkplanLuecken(q);
     expect(l.einheitenOhneTelefon).toEqual({ zustand: 'daten', treffer: [expect.anything()] });

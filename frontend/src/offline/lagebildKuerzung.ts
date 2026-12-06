@@ -119,7 +119,8 @@ export const PERSONENAUSWAHL_AUF_DER_PLATTE = {
  * was die Stelle als Ort und im Funk beschreibt; ausgelassen sind Adresse und Verbindungen
  * (LFH-849: Telefon und Adresse sind personenbezogen, sie werden geschwärzt) und die
  * Änderungsvermerke (Namen). Der gekürzte Datensatz trägt `verbindungen: []`, weil das Feld
- * Pflicht ist; was ohne Netz gilt, sagt allein die Marke (`nichtGeladen`), nie die leere Liste.
+ * Pflicht ist; die Marke (`nichtGeladen`) nennt die ausgelassenen Felder, die Inhalt hatten
+ * (`fuehrungsstelleKuerzen`). Nur ohne Marke heißt die leere Liste „keine“.
  */
 export const FUEHRUNGSSTELLE_AUF_DER_PLATTE = {
   art: 'behalten',
@@ -234,13 +235,30 @@ function auswahlKuerzen(p: unknown): unknown {
   return nurBehaltene(p as Record<string, unknown>, AUSWAHL_BEHALTEN);
 }
 
-/** Die Führungsstelle mit der Marke; `verbindungen: []`, weil das Feld Pflicht ist. */
+/** Trägt dieses ausgelassene Feld der Führungsstelle Inhalt? Nur dann kommt es in die Marke. */
+function hatInhalt(wert: unknown): boolean {
+  if (typeof wert === 'string') return wert.trim() !== '';
+  if (Array.isArray(wert)) return wert.length > 0;
+  if (wert !== null && typeof wert === 'object') return Object.keys(wert).length > 0;
+  return false;
+}
+
+/**
+ * Die Führungsstelle; `verbindungen: []`, weil das Feld Pflicht ist. Die Marke nennt nur die
+ * ausgelassenen Felder, die Inhalt hatten (LLH-2492): ein leeres `verbindungen` heißt dann
+ * wahrheitsgemäß „keine“, und `fuehrungsstelleErfasst` erkennt eine Stelle, die nur Adresse oder
+ * Telefon trug. Ohne solches Feld keine Marke. Wiederholt angewandt gleich: eine vorhandene Marke
+ * bleibt, auch wenn das Feld dann leer ist.
+ */
 function fuehrungsstelleKuerzen(fs: unknown): unknown {
   if (fs === null || typeof fs !== 'object') return fs;
+  const quelle = fs as Record<string, unknown>;
+  const alteMarke = Array.isArray(quelle[MARKE]) ? (quelle[MARKE] as unknown[]) : [];
+  const marke = FS_AUSGELASSEN.filter((f) => hatInhalt(quelle[f]) || alteMarke.includes(f));
   return {
-    ...nurBehaltene(fs as Record<string, unknown>, FS_BEHALTEN),
+    ...nurBehaltene(quelle, FS_BEHALTEN),
     verbindungen: [],
-    [MARKE]: [...FS_AUSGELASSEN],
+    ...(marke.length > 0 ? { [MARKE]: marke } : {}),
   };
 }
 

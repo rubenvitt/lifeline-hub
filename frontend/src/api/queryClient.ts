@@ -193,9 +193,10 @@ export function erzeugeQueryClient(
  * wiederhergestellte, gerade nicht beobachtete Query ab, und die nächste Speicherung nähme sie
  * auch von der Platte — wer die Lagekarte offen hat, verlöre den ETB-Stand.
  *
- * Die Rückmeldungen sind ein Sub-Key: `setQueryDefaults` matcht per Prefix, die Einsatz-ID
- * steht an Stelle 1, also trägt der ganze Meldungs-Prefix die lange Liegezeit — im Speicher,
- * nicht auf der Platte (das entscheidet der Dehydrier-Filter).
+ * Unter-Keys (Rückmeldungen, Kommunikationsplan) setzen ihren ganzen Prefix: `setQueryDefaults`
+ * matcht per Prefix. Unter dem ETB- und dem Meldungs-Prefix gilt die lange Liegezeit aber nur
+ * für die festen Ansichten, die übrigen Keys kürzt `defaultQueryOptions` (unten); was auf die
+ * Platte geht, entscheidet ohnehin der Dehydrier-Filter.
  *
  * Nur mit den Produktionsdefaults: ein Testclient (`test/utils.tsx`, `gcTime: 0`) bleibt
  * unberührt, sonst hielte er Einträge zwischen Tests fest.

@@ -379,6 +379,47 @@ describe('lagebildKuerzen — eigene Führungsstelle (LLH-2492)', () => {
     }
   });
 
+  // Nur ausgelassene Felder MIT Inhalt kommen in die Marke: ein leeres `verbindungen: []` heißt
+  // dann wahrheitsgemäß „keine“, und `fuehrungsstelleErfasst` erkennt eine Stelle, die nur
+  // Adresse oder Telefon trug.
+  it('markiert nur ausgelassene Felder, die Inhalt hatten', () => {
+    const kuerze = (fs: Fuehrungsstelle) =>
+      lagebildKuerzen(eintrag(einsatzKeys.fuehrungsstelle(7), fs)).state.data as unknown as Record<
+        string,
+        unknown
+      >;
+    const leer: Fuehrungsstelle = {
+      art: 'mobil',
+      sprechgruppen: [],
+      verbindungen: [],
+      fahrzeug_ids: [],
+    };
+    expect(kuerze(leer)).not.toHaveProperty('nicht_geladen');
+    expect(kuerze({ ...leer, standort_adresse: '  ', vermerke: {} })).not.toHaveProperty(
+      'nicht_geladen',
+    );
+    expect(kuerze({ ...leer, verbindungen: FS_VOLL.verbindungen }).nicht_geladen).toEqual([
+      'verbindungen',
+    ]);
+    expect(kuerze({ ...leer, standort_adresse: 'Hauptstr. 1' }).nicht_geladen).toEqual([
+      'standort_adresse',
+    ]);
+    expect(kuerze({ ...leer, vermerke: FS_VOLL.vermerke }).nicht_geladen).toEqual(['vermerke']);
+  });
+
+  it('behält die Marke beim zweiten Kürzen, obwohl die Verbindungen dann leer sind', () => {
+    const nurTelefon: Fuehrungsstelle = {
+      art: 'mobil',
+      sprechgruppen: [],
+      verbindungen: FS_VOLL.verbindungen,
+      fahrzeug_ids: [],
+    };
+    const einmal = lagebildKuerzen(eintrag(einsatzKeys.fuehrungsstelle(7), nurTelefon));
+    const zweimal = lagebildKuerzen(einmal);
+    expect(zweimal).toEqual(einmal);
+    expect(nichtGeladen(zweimal.state.data as Fuehrungsstelle, 'verbindungen')).toBe(true);
+  });
+
   it('lässt eine Führungsstelle null unverändert', () => {
     const leer = eintrag(einsatzKeys.fuehrungsstelle(7), null);
     expect(lagebildKuerzen(leer)).toBe(leer);

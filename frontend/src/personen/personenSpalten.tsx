@@ -142,7 +142,6 @@ function PersonZelle({ p }: { p: Person }) {
   );
 }
 
-/** Ohne Netz liegt das Feld nicht vor (LFH-1095): weder leer noch offen. */
 /** Offene Zelle in `achtung`, sonst neutraler Gedankenstrich. */
 function Leerzelle({ offen }: { offen: boolean }) {
   const { rollen } = useRollen();

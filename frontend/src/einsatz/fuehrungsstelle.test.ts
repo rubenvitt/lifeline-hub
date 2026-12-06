@@ -55,14 +55,31 @@ describe('fuehrungsstelleErfasst ohne Netz (LLH-2492)', () => {
     expect(fuehrungsstelleErfasst(fs)).toBe(true);
   });
 
-  // Dokumentierte Grenze: Adresse und Verbindungen bleiben vom Gerät fern. Eine Stelle, die nur
-  // sie trägt, gilt ohne Netz als nicht erfasst.
-  it('gekürzt ohne jeden behaltenen Wert ist sie nicht erfasst', () => {
+  // Eine Stelle, die nur Telefon oder Adresse trug, bleibt erfasst: die Marke nennt nur
+  // ausgelassene Felder mit Inhalt (LLH-2492, Nachbesserung).
+  it('gekürzt nur mit Telefon ist sie erfasst', () => {
     const fs = vonDerPlatte({
       ...leer,
-      standort_adresse: 'Hauptstr. 1',
       verbindungen: [{ id: 1, mittel: 'mobil', wert: '0171 1', hinweis: null }],
     });
+    expect(fs.verbindungen).toEqual([]);
+    expect(fuehrungsstelleErfasst(fs)).toBe(true);
+  });
+
+  it('gekürzt nur mit Adresse ist sie erfasst', () => {
+    expect(fuehrungsstelleErfasst(vonDerPlatte({ ...leer, standort_adresse: 'Hauptstr. 1' }))).toBe(
+      true,
+    );
+  });
+
+  it('gekürzt ohne jede Angabe ist sie nicht erfasst und trägt keine Marke', () => {
+    const fs = vonDerPlatte(leer);
+    expect(fs).not.toHaveProperty('nicht_geladen');
+    expect(fuehrungsstelleErfasst(fs)).toBe(false);
+  });
+
+  it('Vermerke allein machen sie nicht erfasst', () => {
+    const fs = vonDerPlatte({ ...leer, vermerke: { rufname: { at: '2026-12-05T08:00:00Z' } } });
     expect(fuehrungsstelleErfasst(fs)).toBe(false);
   });
 });
