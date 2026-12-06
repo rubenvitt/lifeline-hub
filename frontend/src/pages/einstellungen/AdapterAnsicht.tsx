@@ -65,9 +65,12 @@ import {
 } from './adapterAnzeige';
 import { ADAPTER_LAN_WARNUNG, INTERVALL_MAX_S } from './AdapterPaneel';
 import SchnappschussHinweis from '../../stammdaten/SchnappschussHinweis';
+import AdapterVeranstaltungen from './AdapterVeranstaltungen';
 
 /** Art „Stammdaten-Abruf“ (LLH-1194): legt Schnappschüsse zum Prüfen an. */
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
+/** Art „Veranstaltungen (Schnittstelle v1)“ (LLH-2097): zeigt ihre Ablage (LLH-2335). */
+const VERANSTALTUNGEN_ABRUF = 'veranstaltungen_abruf';
 
 /** Art „Matrix“ (LLH-2094): Konto des Ausgangs; trägt den Hinweis zur Verifizierung. */
 const MATRIX = 'matrix';
@@ -597,6 +600,7 @@ export default function AdapterAnsicht() {
           </Stapel>
         </Paneel>
 
+        {adapter.art === VERANSTALTUNGEN_ABRUF && <AdapterVeranstaltungen adapterId={adapter.id} />}
         <Verlauf versuche={versucheQ} zeit={zeit} versand={versand} />
       </Stapel>
 

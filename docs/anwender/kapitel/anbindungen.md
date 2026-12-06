@@ -2,7 +2,7 @@
 titel: Anbindungen
 gruppen: [administration]
 reihenfolge: 795
-quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs]
+quellen: [src/benachrichtigung/adapter.rs, frontend/src/pages/einstellungen/Anbindungen.tsx, frontend/src/pages/einstellungen/AnbindungAnsicht.tsx, frontend/src/api/anbindungen.ts, src/routes/anbindungen.rs, src/public_api/machine.rs, src/public_api/routen.rs, src/public_api/rechner.rs, src/public_api/zugang.rs, src/public_api/kommando.rs, src/public_api/freigabe.rs, src/public_api/meldung_vorschlag.rs, src/public_api/scope.rs, frontend/src/pages/einstellungen/EinwurfZugaenge.tsx, frontend/src/api/einwurfZugaenge.ts, src/routes/einwurf_zugaenge.rs, src/public_api/einwurf/mod.rs, src/public_api/einwurf/routen.rs, src/public_api/einwurf/ablage.rs, src/public_api/drossel.rs, src/extract.rs, src/public_api/einsaetze.rs, src/public_api/events.rs, frontend/src/pages/einstellungen/AnbindungWebhook.tsx, src/routes/anbindungen_webhook.rs, src/public_api/webhook/mod.rs, src/public_api/webhook/lauf.rs, src/public_api/webhook/ziel.rs, src/public_api/webhook/zustand.rs, src/public_api/webhook/repo.rs, src/instanz/zertifikat.rs, frontend/src/pages/einstellungen/AdapterPaneel.tsx, frontend/src/pages/einstellungen/AdapterAnsicht.tsx, frontend/src/pages/einstellungen/AdapterVeranstaltungen.tsx, frontend/src/pages/einstellungen/AnbindungDialoge.tsx, frontend/src/pages/einstellungen/adapterAnzeige.ts, frontend/src/components/Geheimfeld.tsx, frontend/src/api/adapter.ts, src/routes/adapter.rs, src/adapter/lauf.rs, src/adapter/zustand.rs, src/adapter/geheimnis.rs, src/adapter/repo.rs, src/adapter/art.rs, src/veranstaltung_extern/art.rs, src/veranstaltung_extern/vertrag.rs, src/veranstaltung_extern/repo.rs, src/adapter/arten/stammdaten_abruf.rs, src/drohne/hls.rs, src/stammdaten_eingang/schnappschuss.rs, src/routes/stammdaten_schnappschuss.rs, frontend/src/stammdaten/SchnappschussHinweis.tsx, frontend/src/stammdaten/StammdatenEinlesen.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/routes/ortung.rs, src/adapter/smtp_art.rs, src/adapter/smtp.rs, src/adapter/matrix_art.rs, src/adapter/matrix.rs, src/drohne/art.rs, src/adapter/sipgate_fax_art.rs, src/adapter/sipgate.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/routes/einsatz_einheit.rs]
 ---
 
 ## Überblick
@@ -497,9 +497,12 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
   Ist das Modul „Meldungen“ im freigegebenen Einsatz ausgeblendet, nimmt der Server keinen
   Vorschlag an, denn niemand sähe ihn; das Fremdsystem behält ihn und versucht es später wieder.
 
-Mit den übrigen Rechten prüft ein Fremdsystem bisher nur seine Anmeldung. Einliefern lässt sich
-heute über einen Einwurf-Zugang (siehe unten). Welche Daten die übrigen Rechte später öffnen,
-nennt dieses Kapitel, sobald es sie gibt. Neben jedem Recht steht der technische Name, etwa
+„Alarmmeldungen einliefern“ und „Positionen einliefern“ öffnen an einer Anbindung noch nichts:
+Alarme und Positionen liefert ein Fremdsystem heute über einen Einwurf-Zugang (siehe unten).
+„Anbindung anlegen“ zeigt die beiden Rechte deshalb gesperrt und nennt darunter den
+Einwurf-Zugang. Eine Anbindung, die eines davon schon trägt, behält es und kann es beim
+Bearbeiten abwählen, aber nicht neu wählen; ihre Rechte nennen es „(ohne Wirkung)“. Welche Daten
+die beiden Rechte später öffnen, nennt dieses Kapitel, sobald es sie gibt. Neben jedem Recht steht der technische Name, etwa
 `alarmmeldungen:write`; so lässt es sich mit der Doku des Fremdsystems vergleichen. Ein
 Fremdsystem legt nie selbst einen Einsatz an.
 
@@ -857,8 +860,14 @@ mit „Antwort nicht lesbar“, behält den letzten Stand und steht auf „gest�
 liefernde Anwendung eine neuere Fassung des Vertrags („Unbekannte Schnittstellenversion“) oder
 lehnt sie den Schlüssel ab („Zugang abgelehnt“), steht der Adapter auf „braucht Eingriff“.
 
-Eine Veranstaltung wird 14 Tage nach ihrem Ende gelöscht, und mit ihrem Adapter. Eine Ansicht
-der abgerufenen Veranstaltungen gibt es in der App nicht.
+Eine Veranstaltung wird 14 Tage nach ihrem Ende gelöscht, und mit ihrem Adapter.
+
+Die Ansicht eines solchen Adapters zeigt im Paneel „Abgerufene Veranstaltungen“ den letzten Stand
+jeder Veranstaltung, nach Beginn geordnet: Zeitraum, Name, Art, Status, Ort und Veranstalter,
+darunter die Bemerkung. Eine abgesagte oder entfernte Veranstaltung bleibt stehen, gedämpft und
+mit ihrem Status; „entfernt“ heißt, dass die liefernde Anwendung sie nicht mehr nennt, ohne sie
+abzusagen. Das Paneel sehen der System-Admin und die Führungskraft. Es dient zum Prüfen, ob der
+Abruf ankommt: Ein Einsatz entsteht aus einer Veranstaltung noch nicht.
 
 ### Am ELW
 
