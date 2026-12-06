@@ -74,9 +74,11 @@ class Sichtungssystem(context: Context) : Sichtungsdienste {
  */
 class Sichtungsablage(private val datei: File, private val quelle: Schluesselquelle = Keystorequelle(ALIAS)) {
     /**
-     * Liest die Sichtungslage. Ohne Datei [Ablagestand.Leer]; fehlt der Schlüssel endgültig oder
-     * passt die Datei nicht zu ihm, ist sie verloren und gilt auch als leer. Gibt der Keystore den
-     * Schlüssel nicht her, [Ablagestand.Gesperrt].
+     * Liest die Sichtungslage. Ohne Datei [Ablagestand.Leer]; passt die Datei nicht zum Schlüssel
+     * oder ist er endgültig ungültig, ist sie verloren: Datei und Schlüssel gehen, dann leer. Gibt
+     * der Keystore den Schlüssel nicht her oder meldet ihn als fehlend, obwohl die Datei da ist,
+     * [Ablagestand.Gesperrt]: der Keystore meldet auch vorübergehende Fehler als „fehlt“, und ein
+     * neuer Schlüssel machte die Datei für immer unlesbar. Aus der Sperre führt „Sichtung beenden“.
      */
     fun lesen(): Ablagestand {
         if (!datei.exists()) return Ablagestand.Leer
@@ -86,24 +88,23 @@ class Sichtungsablage(private val datei: File, private val quelle: Schluesselque
             return Ablagestand.Gesperrt
         }
         val schluessel = when (val s = quelle.lesen()) {
-            Schluessel.Fehlt -> return Ablagestand.Leer
-            Schluessel.Gesperrt -> return Ablagestand.Gesperrt
+            Schluessel.Fehlt, Schluessel.Gesperrt -> return Ablagestand.Gesperrt
             is Schluessel.Da -> s.schluessel
         }
-        if (roh.size <= IV_LAENGE) return Ablagestand.Leer
+        if (roh.size <= IV_LAENGE) return verloren()
         return try {
             val cipher = Cipher.getInstance(VERFAHREN)
             cipher.init(Cipher.DECRYPT_MODE, schluessel, GCMParameterSpec(128, roh, 0, IV_LAENGE))
             val klar = cipher.doFinal(roh, IV_LAENGE, roh.size - IV_LAENGE)
             Ablagestand.Lage(Sichtungslage.dekodiert(String(klar, Charsets.UTF_8)))
         } catch (_: AEADBadTagException) {
-            Ablagestand.Leer
+            verloren()
         } catch (_: KeyPermanentlyInvalidatedException) {
-            Ablagestand.Leer
+            verloren()
         } catch (_: SerializationException) {
-            Ablagestand.Leer
+            verloren()
         } catch (_: IllegalArgumentException) {
-            Ablagestand.Leer
+            verloren()
         } catch (_: GeneralSecurityException) {
             Ablagestand.Gesperrt
         } catch (_: ProviderException) {
@@ -111,11 +112,14 @@ class Sichtungsablage(private val datei: File, private val quelle: Schluesselque
         }
     }
 
-    /** Verschlüsselt und schreibt atomar; `false`, wenn Keystore oder Platte nicht mitspielen. */
+    /**
+     * Verschlüsselt und schreibt atomar; `false`, wenn Keystore oder Platte nicht mitspielen. Einen
+     * neuen Schlüssel gibt es nur ohne Datei.
+     */
     fun speichern(lage: Sichtungslage): Boolean {
         val schluessel = when (val s = quelle.lesen()) {
             is Schluessel.Da -> s.schluessel
-            Schluessel.Fehlt -> quelle.neu() ?: return false
+            Schluessel.Fehlt -> if (datei.exists()) return false else quelle.neu() ?: return false
             Schluessel.Gesperrt -> return false
         }
         return try {
@@ -143,6 +147,12 @@ class Sichtungsablage(private val datei: File, private val quelle: Schluesselque
         datei.delete()
         File(datei.parentFile, "${datei.name}.neu").delete()
         quelle.loeschen()
+    }
+
+    /** Die Datei passt nicht zum Schlüssel: sie ist nicht mehr zu lesen, also geht beides. */
+    private fun verloren(): Ablagestand {
+        loeschen()
+        return Ablagestand.Leer
     }
 
     private companion object {

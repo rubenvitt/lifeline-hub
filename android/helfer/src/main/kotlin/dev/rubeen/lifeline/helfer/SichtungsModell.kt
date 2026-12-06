@@ -242,20 +242,13 @@ class SichtungsModell(
         val dienste = dienste ?: return
         val lage = lage ?: return
         if (ablageGesperrt) {
-            // Erst lesen: ist die alte Ablage jetzt lesbar, gilt sie, und diese Änderung wartet.
-            when (val stand = dienste.lesen()) {
-                Ablagestand.Gesperrt -> {
-                    meldung = Anzeige.SICHTUNG_NICHT_GESPEICHERT
-                    return
-                }
-                is Ablagestand.Lage -> {
-                    ablageGesperrt = false
-                    this.lage = stand.lage
-                    meldung = Anzeige.SICHTUNG_NICHT_GESPEICHERT
-                    return
-                }
-                Ablagestand.Leer -> ablageGesperrt = false
+            // Wie iOS: eine gesperrte Ablage wird nie überschrieben und die Lage im Speicher nie
+            // ersetzt. Nur eine inzwischen leere Ablage (beendet) gibt das Speichern wieder frei.
+            if (dienste.lesen() != Ablagestand.Leer) {
+                meldung = Anzeige.SICHTUNG_NICHT_GESPEICHERT
+                return
             }
+            ablageGesperrt = false
         }
         if (!dienste.speichern(lage)) meldung = Anzeige.SICHTUNG_NICHT_GESPEICHERT
     }

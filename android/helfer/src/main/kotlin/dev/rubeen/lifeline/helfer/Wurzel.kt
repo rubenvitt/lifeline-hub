@@ -185,7 +185,12 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
     }
 
     // Sichtung am Handy (LLH-2446): Vollbild-Ebene über jeder Phase, auch vor der Einrichtung (E1).
-    SichtungEbene(modell.sichtung, kamera = modell.isEcht, onSichten = sichten)
+    SichtungEbene(
+        modell.sichtung,
+        kamera = modell.isEcht,
+        onSichten = sichten,
+        seiteDarunter = listOf(modell.phase, modell.offenerAuftrag, scannt),
+    )
 
     // Ein neuer Scan während einer Anmeldung: erst fragen, ob die alte enden soll.
     if (modell.ausstehenderScan != null) {

@@ -8,6 +8,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
@@ -66,7 +67,18 @@ class Fundortmessung(context: Context) {
                             if (ort != null || offen == 0) fertig(ort)
                         }
                     } else {
-                        val z = LocationListener { fertig(it) }
+                        // Alle Methoden: vor API 30 sind onProviderEnabled/-Disabled abstrakt (wie
+                        // im OrtungsDienst), eine SAM-Lambda stürzte beim Umschalten ab.
+                        val z = object : LocationListener {
+                            override fun onLocationChanged(ort: Location) = fertig(ort)
+
+                            override fun onProviderEnabled(provider: String) = Unit
+
+                            override fun onProviderDisabled(provider: String) = Unit
+
+                            @Deprecated("Vor API 29 abstrakt, danach ohne Aufruf.")
+                            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+                        }
                         zuhoerer += z
                         offen += 1
                         manager.requestSingleUpdate(name, z, Looper.getMainLooper())

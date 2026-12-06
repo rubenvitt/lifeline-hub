@@ -45,7 +45,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -231,9 +230,11 @@ fun Sichtungskarte(sichtung: SichtungsModell, onSichten: () -> Unit) {
  * (Testzustand) ohne Kamera und ohne Rückfrage nach ihr.
  */
 @Composable
-fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> Unit) {
+fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> Unit, seiteDarunter: Any? = null) {
     val ansicht = sichtung.ansicht ?: return
-    BackHandler { sichtung.zurueck() }
+    // Der zuletzt angemeldete BackHandler gewinnt: wechselt die Seite darunter (Deeplink, Auftrag),
+    // meldet sich die Ebene neu an und bleibt oben.
+    key(seiteDarunter) { BackHandler { sichtung.zurueck() } }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -405,9 +406,13 @@ private fun Patientenzeile(p: Sichtungspatient, onClick: () -> Unit) {
  */
 @Composable
 private fun SichtenSeite(sichtung: SichtungsModell, kamera: Boolean) {
-    var eingabe by rememberSaveable { mutableStateOf("") }
-    var notiz by rememberSaveable { mutableStateOf("") }
+    // Nummer und Notiz nur im Speicher, nie im Instanzzustand (Bundle): beim Neuaufbau sichert
+    // onDispose die Notiz in die Ablage, und sie kommt von dort zurück.
     val schritt = sichtung.schritt
+    var eingabe by remember { mutableStateOf("") }
+    var notiz by remember {
+        mutableStateOf((schritt as? Schritt.Gespeichert)?.let { sichtung.lage?.patient(it.clientId)?.notiz }.orEmpty())
+    }
     val aktuelleNotiz by rememberUpdatedState(notiz)
     val sichereNotiz: () -> Unit = {
         (sichtung.schritt as? Schritt.Gespeichert)?.let { sichtung.notiz(it.clientId, aktuelleNotiz) }
@@ -460,7 +465,8 @@ private fun SichtenSeite(sichtung: SichtungsModell, kamera: Boolean) {
             is Schritt.Kategorie -> Kategoriewahl(sichtung, schritt.nummer)
             is Schritt.Gespeichert -> {
                 Gespeichert(sichtung, schritt.clientId, notiz, onNotiz = { notiz = it }, onSichern = sichereNotiz)
-                Nummerwahl(sichtung, kamera, eingabe, onEingabe = { eingabe = it })
+                // Eine schon gesichtete Nummer öffnet den Patienten: die Notiz vorher sichern.
+                Nummerwahl(sichtung, kamera, eingabe, onEingabe = { eingabe = it }, vorher = sichereNotiz)
             }
         }
     }
@@ -468,13 +474,23 @@ private fun SichtenSeite(sichtung: SichtungsModell, kamera: Boolean) {
 
 /** Scanner, Eingabe der PAT-Nummer und „Ohne Tasche“. */
 @Composable
-private fun Nummerwahl(sichtung: SichtungsModell, kamera: Boolean, eingabe: String, onEingabe: (String) -> Unit) {
-    val weiter = { if (eingabe.isNotBlank()) sichtung.nummer(eingabe) }
+private fun Nummerwahl(
+    sichtung: SichtungsModell,
+    kamera: Boolean,
+    eingabe: String,
+    onEingabe: (String) -> Unit,
+    vorher: () -> Unit = {},
+) {
+    val nummer: (String) -> Unit = {
+        vorher()
+        sichtung.nummer(it)
+    }
+    val weiter = { if (eingabe.isNotBlank()) nummer(eingabe) }
     // Der Leser meldet je Lauf einen Code; nach jeder Nummer beginnt er neu.
     key(sichtung.scanRunde) {
         Kamerasucher(
             hinweis = Anzeige.PAT_NUMMER_HINWEIS,
-            onGefunden = { sichtung.nummer(it) },
+            onGefunden = nummer,
             kamera = kamera,
             modifier = Modifier.height(240.dp).testTag("scanner"),
             formate = TASCHENFORMATE,
@@ -613,7 +629,7 @@ private fun Kategorieflaechen(onWahl: (Sichtungskategorie) -> Unit) {
 /** Patient: Nummer, Kategorie, „Nachsichten“, Verlauf, Notiz, Fundort, gesichtet von. */
 @Composable
 private fun PatientSeite(sichtung: SichtungsModell, p: Sichtungspatient) {
-    var notiz by rememberSaveable(p.clientId) { mutableStateOf(p.notiz.orEmpty()) }
+    var notiz by remember(p.clientId) { mutableStateOf(p.notiz.orEmpty()) }
     val aktuelleNotiz by rememberUpdatedState(notiz)
     val speichere = { sichtung.notiz(p.clientId, aktuelleNotiz) }
     DisposableEffect(p.clientId) { onDispose { speichere() } }

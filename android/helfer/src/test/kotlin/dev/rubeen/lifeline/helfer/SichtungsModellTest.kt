@@ -199,6 +199,29 @@ class SichtungsModellTest {
     }
 
     @Test
+    fun `wird die gesperrte Ablage spaeter lesbar, ersetzt sie die Lage im Speicher nicht`() {
+        val alt = Sichtungslage.neu("S3", start).erfasse("7", Sichtungskategorie.SK1, start).lage
+        val probe = Probe(Ablagestand.Gesperrt)
+        val m = modell(probe)
+        m.sichtenStarten()
+        m.nummer("11")
+        m.erfasse(Sichtungskategorie.SK2)
+        val neu = checkNotNull(m.lage)
+        probe.stand = Ablagestand.Lage(alt)
+        m.nummer("12")
+        m.erfasse(Sichtungskategorie.SK3)
+        // Wie iOS: nichts überschrieben, nichts ersetzt, die Meldung bleibt.
+        assertTrue(probe.gespeichert.isEmpty())
+        assertEquals(2, m.lage?.patienten?.size)
+        assertEquals(neu.kuerzel, m.lage?.kuerzel)
+        assertEquals(Anzeige.SICHTUNG_NICHT_GESPEICHERT, m.meldung)
+        // Ist sie leer (beendet), speichert es wieder.
+        probe.stand = Ablagestand.Leer
+        m.notiz(checkNotNull(m.lage?.patientZuNummer("12")).clientId, "x")
+        assertEquals(1, probe.gespeichert.size)
+    }
+
+    @Test
     fun `scheitert das Speichern, meldet es sich`() {
         val probe = Probe().apply { speichernGeht = false }
         val m = modell(probe)

@@ -83,16 +83,30 @@ class SichtungsablageTest {
     }
 
     @Test
-    fun `fehlt der Schluessel endgueltig, ist die Datei verloren und gilt als leer`() {
+    fun `meldet der Keystore den Schluessel als fehlend, obwohl die Datei da ist, entsteht kein neuer`() {
+        // Der Keystore meldet auch vorübergehende Fehler als „fehlt“ (containsAlias = false).
         val quelle = Probequelle()
         val ablage = Sichtungsablage(datei, quelle)
         assertTrue(ablage.speichern(lage))
+        val vorher = datei.readBytes()
+        val alt = quelle.schluessel
         quelle.schluessel = null
-        assertEquals(Ablagestand.Leer, ablage.lesen())
+        assertEquals(Ablagestand.Gesperrt, ablage.lesen())
+        assertFalse(ablage.speichern(Sichtungslage.neu("S9", start)))
+        assertArrayEquals(vorher, datei.readBytes())
+        assertEquals(1, quelle.neuAngelegt)
+        // Kommt er wieder, ist die Lage da.
+        quelle.schluessel = alt
+        assertEquals(Ablagestand.Lage(lage), ablage.lesen())
+        // Aus der Sperre führt „Sichtung beenden“.
+        quelle.schluessel = null
+        ablage.loeschen()
+        assertTrue(ablage.speichern(lage))
+        assertEquals(Ablagestand.Lage(lage), ablage.lesen())
     }
 
     @Test
-    fun `eine Datei, die nicht zum Schluessel passt, gilt als leer`() {
+    fun `eine Datei, die nicht zum Schluessel passt, ist verloren und geht mit dem Schluessel`() {
         val quelle = Probequelle()
         val ablage = Sichtungsablage(datei, quelle)
         assertTrue(ablage.speichern(lage))
@@ -100,6 +114,9 @@ class SichtungsablageTest {
         roh[roh.size - 1] = (roh[roh.size - 1].toInt() xor 1).toByte()
         datei.writeBytes(roh)
         assertEquals(Ablagestand.Leer, ablage.lesen())
+        assertFalse(datei.exists())
+        assertEquals(Schluessel.Fehlt, quelle.lesen())
+        assertTrue(ablage.speichern(lage))
     }
 
     @Test

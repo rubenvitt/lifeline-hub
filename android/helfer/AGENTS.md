@@ -40,9 +40,11 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Fällen `src-tauri/faelle/helfer-sichtung.json`; `SichtungsModell` führt nur aus. Keine Namen von
   Patienten. Ablage nur in `dienste/Sichtungsablage.kt`: `sichtung.bin` in `noBackupFilesDir`
   (`allowBackup="false"`), AES/GCM mit eigenem Schlüssel im Android Keystore
-  (`helfer-sichtung`); eine Ablage, die da ist, deren Schlüssel der Keystore aber nicht hergibt,
-  wird nie überschrieben und ihr Schlüssel nie ersetzt. „Sichtung beenden“ und die 72-h-Frist
-  nehmen Datei und Schlüssel. Das PDF (`dienste/Sichtungspdf.kt`, `PdfDocument`) liegt nur in
+  (`helfer-sichtung`); eine Ablage, die da ist, deren Schlüssel der Keystore aber nicht hergibt
+  oder als fehlend meldet (das tut er auch bei vorübergehenden Fehlern), wird nie überschrieben,
+  ihr Schlüssel nie ersetzt und die Lage im Speicher nie durch sie ersetzt (wie iOS); aus der
+  Sperre führt nur „Sichtung beenden“. „Sichtung beenden“ und die 72-h-Frist nehmen Datei und
+  Schlüssel. Das PDF (`dienste/Sichtungspdf.kt`, `PdfDocument`) liegt nur in
   `cacheDir/sichtung/` und geht über den `FileProvider` `…sichtung` an die gewählte App; weil die
   Ziel-App es oft erst nach der Rückkehr des Teilen-Menüs liest, nimmt die App es beim nächsten
   Teilen, beim Beenden und beim Start. Der Scanner liest dort auch die Barcodes der Taschen

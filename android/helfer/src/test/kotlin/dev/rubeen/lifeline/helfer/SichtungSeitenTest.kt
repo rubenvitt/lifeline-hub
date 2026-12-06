@@ -1,12 +1,16 @@
 package dev.rubeen.lifeline.helfer
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import dev.rubeen.lifeline.helfer.dienste.Ablagestand
 import dev.rubeen.lifeline.helfer.dienste.Sichtungsdienste
 import dev.rubeen.lifeline.helfer.seiten.SichtungEbene
@@ -109,6 +113,27 @@ class SichtungSeitenTest {
         assertEquals(SichtungsModell.Ansicht.UEBERSICHT, sichtung.ansicht)
         compose.onNodeWithTag("sichtung-uebersicht").assertExists()
         compose.onNodeWithTag("patient-12345678").assertExists()
+    }
+
+    @Test
+    fun `eine schon gesichtete Nummer oeffnet den Patienten mit der eben getippten Notiz`() {
+        val sichtung = zeige()
+        compose.onNodeWithTag("patient-sichten").performClick()
+        compose.onNodeWithTag("pat-nummer").performTextInput("11")
+        compose.onNodeWithTag("nummer-weiter").performClick()
+        compose.onNodeWithTag("kategorie-sk2").performScrollTo().performClick()
+        compose.onNodeWithTag("notiz").performTextInput("Bein")
+        // Dieselbe Tasche noch einmal, die Notiz behält den Fokus (wie beim Scan der Kamera).
+        compose.onNodeWithTag("pat-nummer").performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("11")) }
+        compose.onNodeWithTag("notiz").assertIsFocused()
+        compose.onNodeWithTag("nummer-weiter").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("Bein", gespeichert().patientZuNummer("11")?.notiz)
+        compose.onNodeWithTag("sichtung-patient").assertExists()
+        compose.onNodeWithTag("zurueck").performClick()
+        compose.waitForIdle()
+        assertEquals("Bein", gespeichert().patientZuNummer("11")?.notiz)
+        assertNull(sichtung.offenerPatient)
     }
 
     @Test
