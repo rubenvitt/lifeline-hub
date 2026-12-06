@@ -364,6 +364,8 @@ use utoipa::OpenApi;
         crate::einsatz::zaehler::LagemeldungsZaehler,
         crate::einsatz::zaehler::NachforderungsZaehler,
         crate::routes::meldung::LageGesehenAnzeige,
+        // Body von `PUT …/reports/{mid}/task` (LLH-2411).
+        crate::routes::meldung::AuftragVerknuepfung,
         crate::routes::etb::EtbAnzahlAnzeige,
         crate::etb::EtbTyp,
         crate::etb::MeldeWeg,

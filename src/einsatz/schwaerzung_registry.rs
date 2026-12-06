@@ -2542,6 +2542,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("eingang_at", G_ZEIT),
             retain("etb_meldung_id", G_FK),
             retain("auftrag_id", G_FK),
+            // Nachträglich verknüpft statt erteilt (LLH-2411).
+            retain("auftrag_verknuepft_at", G_ZEIT),
             retain("erfasst_von_id", G_FK),
             retain("erstellt_at", G_ZEIT),
             retain("live_published_at", G_ZEIT),

@@ -1029,6 +1029,15 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
   it('auftraegePfad mit ?auftrag=', () => {
     expect(auftraegePfad(E, { auftrag: 13 })).toBe('/einsaetze/5/auftraege?auftrag=13');
   });
+  it('auftraegePfad mit ?empf= filtert die Liste auf einen Empfänger (LLH-2411)', () => {
+    const pfad = auftraegePfad(E, { empf: 'einheit:7' });
+    expect(pfad).toBe('/einsaetze/5/auftraege?empf=einheit%3A7');
+    expect(new URL(pfad, 'http://x').searchParams.get('empf')).toBe('einheit:7');
+    // Die Befehle kennen keinen Empfängerfilter.
+    expect(auftraegePfad(E, { empf: 'abschnitt:2', reiter: 'befehle' })).toBe(
+      '/einsaetze/5/auftraege?reiter=befehle',
+    );
+  });
   it('auftraegePfad ohne Optionen', () => {
     expect(auftraegePfad(E)).toBe('/einsaetze/5/auftraege');
   });

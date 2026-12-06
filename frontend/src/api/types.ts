@@ -1853,6 +1853,8 @@ export type MeldungStatus = S['MeldungStatus'];
 export type Meldungsart = S['Meldungsart'];
 export type MeldungMeldeweg = S['MeldeWeg'];
 export type Meldung = S['MeldungAnzeige'];
+/** Body von `PUT …/reports/{mid}/task`: Meldung mit bestehendem Auftrag verknüpfen (LLH-2411). */
+export type AuftragVerknuepfung = S['AuftragVerknuepfung'];
 /** Vorschlag eines maschinellen Zugangs im Meldungseingang, unverifiziert (LLH-2112). */
 export type ReportSuggestion = S['ReportSuggestion'];
 /** Offene Vorschläge eines Einsatzes, gedeckelt, mit Rest und Zahl je Zugang (LLH-2180). */

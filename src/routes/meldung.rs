@@ -735,6 +735,53 @@ pub async fn auftrag_erteilen(
     Ok((StatusCode::CREATED, Json(m)))
 }
 
+/// Body von `PUT …/reports/{mid}/task` (LLH-2411): der bestehende Auftrag, mit dem die Meldung
+/// verknüpft wird. Neuer Typ, also englisches Wire-Feld (ADR-0097).
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuftragVerknuepfung {
+    pub task_id: i64,
+}
+
+/// PUT /api/incidents/{id}/reports/{mid}/task — Meldung nachträglich mit einem bestehenden
+/// Auftrag verknüpfen (LLH-2411). Rechte wie [`auftrag_erteilen`]. Überschreibt nie eine geltende
+/// Verknüpfung (409), ein aufgehobener Auftrag wird nicht verknüpft (422). Kein ETB-Eintrag: ein
+/// Verweis ist kein Fachvorgang.
+pub async fn auftrag_verknuepfen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Meldungen>,
+    PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
+    JsonBody(req): JsonBody<AuftragVerknuepfung>,
+) -> Result<Json<MeldungAnzeige>, AppError> {
+    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    gehoert_pruefen(&state, &ctx, meldung_id).await?;
+    repo::verknuepfe_auftrag_tx(&state.pool, einsatz_id, meldung_id, req.task_id).await?;
+    verknuepfung_verteilen(&state, einsatz_id);
+    Ok(Json(repo::laden(&state.pool, meldung_id, &jetzt()).await?))
+}
+
+/// DELETE /api/incidents/{id}/reports/{mid}/task — nachträgliche Verknüpfung lösen
+/// (LLH-2411); der Auftrag bleibt. Ein aus der Meldung erteilter Auftrag bleibt verbunden (422).
+pub async fn auftrag_loesen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Meldungen>,
+    PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<MeldungAnzeige>, AppError> {
+    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    gehoert_pruefen(&state, &ctx, meldung_id).await?;
+    repo::loese_auftrag_tx(&state.pool, meldung_id).await?;
+    verknuepfung_verteilen(&state, einsatz_id);
+    Ok(Json(repo::laden(&state.pool, meldung_id, &jetzt()).await?))
+}
+
+/// Die Auftragsseite zeigt die Herkunft (`meldung_id`), die Meldung ihren Auftrag: beide laden neu.
+fn verknuepfung_verteilen(state: &AppState, einsatz_id: i64) {
+    state
+        .live
+        .publiziere_einsatz(einsatz_id, LiveEvent::Auftrag);
+    crate::meldung::sse(state, einsatz_id);
+}
+
 /// GET /api/incidents/{id}/reports/check-ins — letzte Rückmeldung je Einheit und je
 /// direkt gebundenem Abschnitt samt Fälligkeit (LFH-610). Lesezugriff Meldungen: die
 /// Antwort trägt den Wortlaut der Meldung, sie ist also genauso vertraulich wie die Liste.

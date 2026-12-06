@@ -9,6 +9,7 @@ import { useRollen } from '../../components/instrument';
 export const EINHEIT_ABSCHNITTE = [
   { schluessel: 'besatzung', label: 'Fahrzeuge und Besatzung' },
   { schluessel: 'kopfdaten', label: 'Kopfdaten' },
+  { schluessel: 'auftraege', label: 'Aufträge' },
   { schluessel: 'zeitachse', label: 'Zeitachse' },
   { schluessel: 'material', label: 'Material' },
   { schluessel: 'funk', label: 'Funk' },

@@ -1184,6 +1184,17 @@ export interface components {
              *     alle ab LFH-133 angelegten Aufträge tragen einen Wert.
              */
             lfd_nr?: number | null;
+            /**
+             * Format: int64
+             * @description Meldung, aus der der Auftrag erteilt oder mit der er nachträglich verknüpft wurde
+             *     (LLH-2411), abgeleitet aus `meldung.auftrag_id`. Fehlt ohne Meldung (Norm LFH-265).
+             */
+            meldung_id?: number | null;
+            /**
+             * Format: int64
+             * @description Laufende Nummer dieser Meldung, für „Meldung #n“.
+             */
+            meldung_lfd_nr?: number | null;
             mittel?: string | null;
             ort?: string | null;
             /**
@@ -1283,6 +1294,14 @@ export interface components {
              * @description Offen oder in Bearbeitung.
              */
             offen: number;
+        };
+        /**
+         * @description Body von `PUT …/reports/{mid}/task` (LLH-2411): der bestehende Auftrag, mit dem die Meldung
+         *     verknüpft wird. Neuer Typ, also englisches Wire-Feld (ADR-0097).
+         */
+        AuftragVerknuepfung: {
+            /** Format: int64 */
+            task_id: number;
         };
         /** @description Aufträge: offen (offen/in Arbeit), davon in Arbeit, davon überfällig. */
         AuftragsZaehler: {
@@ -6860,6 +6879,11 @@ export interface components {
              *     Meldung erneut ein Auftrag erteilen; `auftrag_id` zeigt bis dahin auf den alten.
              */
             is_auftrag_aufgehoben: boolean;
+            /**
+             * @description Der Auftrag wurde nachträglich verknüpft, nicht aus der Meldung erteilt (LLH-2411). Nur
+             *     dann lässt sich die Verknüpfung an der Meldung wieder lösen.
+             */
+            is_auftrag_verknuepft: boolean;
             /** @description Abgeleitet: quittiert_at IS NOT NULL. */
             ist_bestaetigt: boolean;
             /** @description Abgeleitet: status != 'erledigt' (Posteingang = offene Meldungen). */

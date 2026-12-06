@@ -52,7 +52,7 @@ function AuftragListenKarte({
       zeit={<AuftragZeit auftrag={a} />}
       nr={kennung}
     >
-      <AuftragKopf auftrag={a} mitEtbSprung={false} />
+      <AuftragKopf auftrag={a} mitHerkunft={false} />
       {/* Der volle Text steht im zugänglichen Namen; sichtbar höchstens drei Zeilen, den Rest zeigt
           das Detail. */}
       <AuswahlZiel {...auswahl} name={`Auftrag${kennung ? ` ${kennung}` : ''}: ${a.auftrag_text}`}>

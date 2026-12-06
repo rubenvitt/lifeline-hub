@@ -25,6 +25,8 @@ import {
   bestaetigeMeldung,
   erteileAuftragAusMeldung,
   korrigiereMeldung,
+  loeseAuftrag,
+  verknuepfeAuftrag,
   ladeMeldung,
   ladeMeldungKennzahlen,
   listeAbgeschlosseneMeldungen,
@@ -77,6 +79,7 @@ import { useStandardRufname } from '../etb/useStandardRufname';
 import { useFunktionsVorschlaege } from '../fuehrung/useFunktionsVorschlaege';
 import { meldungsFunktionsOptionen } from '../fuehrung/funktionsOptionenKern';
 import AuftragErteilenModal from '../meldungen/AuftragErteilenModal';
+import AuftragVerknuepfenModal from '../meldungen/AuftragVerknuepfenModal';
 import LagerelevantModal, { type LagerelevantDaten } from '../meldungen/LagerelevantModal';
 import { vonOptionenAus } from '../meldungen/MeldungKorrektur';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -239,6 +242,10 @@ export default function MeldungenPage() {
   const [lageAuswahl, setLageAuswahl] = useState<DialogAuswahl | null>(null);
   const auftragMeldung = auftragAuswahl?.einsatzId === einsatzId ? auftragAuswahl.meldung : null;
   const lageMeldung = lageAuswahl?.einsatzId === einsatzId ? lageAuswahl.meldung : null;
+  // „Mit Auftrag verknüpfen …“ (LLH-2411): ebenso an den Einsatz gebunden.
+  const [verknuepfAuswahl, setVerknuepfAuswahl] = useState<DialogAuswahl | null>(null);
+  const verknuepfMeldung =
+    verknuepfAuswahl?.einsatzId === einsatzId ? verknuepfAuswahl.meldung : null;
   // „Patient anlegen“ (LLH-1567, design.md D5): dieselbe Maske wie in den Betroffenen, vorbelegt.
   const [patientAuswahl, setPatientAuswahl] = useState<DialogAuswahl | null>(null);
   const patientMeldung = patientAuswahl?.einsatzId === einsatzId ? patientAuswahl.meldung : null;
@@ -636,6 +643,50 @@ export default function MeldungenPage() {
     },
   });
   /**
+   * Meldung und Auftrag verknüpfen und lösen (LLH-2411): beide Enden zeigen den Bezug, also laden
+   * Meldungen und Aufträge nach. Den Meldungsstatus ändert keines von beiden (anders als „Auftrag
+   * erteilen“): wer zuordnet, hat die Meldung nicht deshalb bearbeitet.
+   */
+  const invalidateAuftragsbezug = useCallback(
+    (eid: number) => {
+      invalidiere(eid);
+      qc.invalidateQueries({ queryKey: einsatzKeys.auftraege(eid) });
+    },
+    [invalidiere, qc],
+  );
+  // Der Dialog schließt erst hier; eine Ablehnung (409, 422) steht in ihm.
+  const verknuepfMutation = useMutation({
+    mutationFn: (v: { einsatzId: number; meldungId: number; taskId: number }) =>
+      verknuepfeAuftrag(v.einsatzId, v.meldungId, v.taskId),
+    onSuccess: (_daten, v) => {
+      invalidateAuftragsbezug(v.einsatzId);
+      setVerknuepfAuswahl(ohneDialogZu(v));
+      message.success('Mit Auftrag verknüpft');
+    },
+  });
+  // Der Rückweg des Lösens: Grund im Seitenhinweis wie bei der Status-Rücknahme, kein eigener Toast.
+  const wiederVerknuepfenMutation = useMutation({
+    mutationFn: (v: { einsatzId: number; meldungId: number; taskId: number }) =>
+      verknuepfeAuftrag(v.einsatzId, v.meldungId, v.taskId),
+    onMutate: () => setSeitenFehler(null),
+    onSuccess: (_daten, v) => invalidateAuftragsbezug(v.einsatzId),
+    onError: (e, v) => {
+      if (v.einsatzId === einsatzJetzt.current)
+        setSeitenFehler({ einsatzId: v.einsatzId, fehler: e });
+    },
+  });
+  // Ohne Rückfrage: der Rückweg (dieselbe Verknüpfung wieder) steht im Hinweis.
+  const loesenMutation = useMutation({
+    mutationFn: (v: { einsatzId: number; meldungId: number; taskId: number }) =>
+      loeseAuftrag(v.einsatzId, v.meldungId),
+    onMutate: (v) => beginneKarte(v.meldungId),
+    onSuccess: (_daten, v) => {
+      invalidateAuftragsbezug(v.einsatzId);
+      zeigeRueckgaengig(message, 'Vom Auftrag gelöst', () => wiederVerknuepfenMutation.mutate(v));
+    },
+    onError: (e, v) => meldeAnKarte(v.einsatzId, v.meldungId, e, 'Lösen fehlgeschlagen'),
+  });
+  /**
    * Korrektur an der Karte und „Aus der Lage nehmen“ (LLH-1066): Grund an der Karte wie Status und
    * Bestätigen. Die Lage liest dieselben Spalten, ihre Liste lädt mit.
    */
@@ -724,6 +775,17 @@ export default function MeldungenPage() {
   const onAuftragErteilen = useCallback(
     (meldung: Meldung) => setAuftragAuswahl({ einsatzId, meldung }),
     [einsatzId],
+  );
+  const onAuftragVerknuepfen = useCallback(
+    (meldung: Meldung) => setVerknuepfAuswahl({ einsatzId, meldung }),
+    [einsatzId],
+  );
+  const { mutate: loesen } = loesenMutation;
+  const onAuftragLoesen = useCallback(
+    (m: Meldung) => {
+      if (m.auftrag_id != null) loesen({ einsatzId, meldungId: m.id, taskId: m.auftrag_id });
+    },
+    [loesen, einsatzId],
   );
   const onPatientAnlegen = useCallback(
     (meldung: Meldung) => setPatientAuswahl({ einsatzId, meldung }),
@@ -854,6 +916,7 @@ export default function MeldungenPage() {
 
   const lageSpeicherung = imEinsatz(lageMutation);
   const auftragSpeicherung = imEinsatz(auftragMutation);
+  const verknuepfSpeicherung = imEinsatz(verknuepfMutation);
   const patientSpeicherung = imEinsatz(patientMutation);
 
   // Mitarbeit (LLH-1817) erfasst Meldungen ohne Lagemeldung und korrigiert nur eigene, die nicht in
@@ -872,6 +935,8 @@ export default function MeldungenPage() {
     onLagerelevant,
     onBestaetigen,
     onAuftragErteilen,
+    onAuftragVerknuepfen,
+    onAuftragLoesen,
     onKorrigieren,
     vonOptionen,
     funktionsOptionen,
@@ -1323,6 +1388,19 @@ export default function MeldungenPage() {
             : Promise.reject(new Error('Keine Quellmeldung'))
         }
         speicherung={auftragSpeicherung}
+      />
+      <AuftragVerknuepfenModal
+        offen={verknuepfMeldung !== null}
+        einsatzId={einsatzId}
+        meldung={verknuepfMeldung}
+        senden={verknuepfSpeicherung.isPending}
+        onAbbrechen={() => setVerknuepfAuswahl(null)}
+        onVerknuepfen={(taskId) =>
+          verknuepfMeldung
+            ? verknuepfMutation.mutateAsync({ einsatzId, meldungId: verknuepfMeldung.id, taskId })
+            : Promise.reject(new Error('Keine Meldung'))
+        }
+        speicherung={verknuepfSpeicherung}
       />
       <PersonErfassungModal
         einsatzId={einsatzId}

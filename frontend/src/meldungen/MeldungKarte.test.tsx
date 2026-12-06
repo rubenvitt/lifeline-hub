@@ -39,6 +39,7 @@ const meldung = (over: Partial<Meldung> = {}): Meldung => ({
   etb_meldung_id: 7,
   auftrag_id: null,
   is_auftrag_aufgehoben: false,
+  is_auftrag_verknuepft: false,
   erfasst_von_id: 1,
   erstellt_at: '2026-06-12 09:05:00',
   ist_offen: true,
@@ -161,6 +162,82 @@ describe('MeldungKarte — aufgehobener Auftrag (LLH-1177)', () => {
     renderKarte(<MeldungKarte meldung={meldung({ auftrag_id: 99 })} einsatzId={7} {...cb} />);
     expect(screen.queryByRole('button', { name: /Auftrag erteilen/ })).toBeNull();
     expect(screen.queryByText('Auftrag aufgehoben')).toBeNull();
+  });
+});
+
+// LLH-2411: Eine Meldung lässt sich mit einem bestehenden Auftrag verknüpfen und wieder lösen;
+// ein aus ihr erteilter Auftrag bleibt mit ihr verbunden.
+describe('MeldungKarte — mit Auftrag verknüpfen und lösen (LLH-2411)', () => {
+  const mitVerknuepfen = () => ({
+    ...alleCallbacks(),
+    onAuftragVerknuepfen: vi.fn(),
+    onAuftragLoesen: vi.fn(),
+  });
+  const eintraege = async () =>
+    within(await oeffneAktionsmenue())
+      .getAllByRole('menuitem')
+      .map((i) => i.textContent);
+
+  it('bietet „Mit Auftrag verknüpfen …“ neben „Auftrag erteilen“ an und löst es aus', async () => {
+    const cb = mitVerknuepfen();
+    const m = schlimmstenfalls();
+    renderKarte(<MeldungKarte meldung={m} einsatzId={7} {...cb} />);
+    await userEvent.click(
+      within(await oeffneAktionsmenue()).getByRole('menuitem', {
+        name: 'Mit Auftrag verknüpfen …',
+      }),
+    );
+    expect(cb.onAuftragVerknuepfen).toHaveBeenCalledWith(m);
+  });
+
+  it('ohne Freigabe der Aufträge steht das Verknüpfen gesperrt mit Grund', async () => {
+    renderKarte(
+      <MeldungKarte
+        meldung={schlimmstenfalls()}
+        einsatzId={7}
+        {...mitVerknuepfen()}
+        auftragGesperrt
+      />,
+    );
+    expect(await eintraege()).toContain('Mit Auftrag verknüpfen … (Keine Berechtigung)');
+  });
+
+  it('ein verknüpfter Auftrag lässt sich lösen, nicht erneut verknüpfen', async () => {
+    const cb = mitVerknuepfen();
+    const m = meldung({ status: 'neu', auftrag_id: 99, is_auftrag_verknuepft: true });
+    renderKarte(<MeldungKarte meldung={m} einsatzId={7} {...cb} />);
+    const menue = await oeffneAktionsmenue();
+    expect(within(menue).queryByRole('menuitem', { name: /Mit Auftrag verknüpfen/ })).toBeNull();
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Vom Auftrag lösen' }));
+    expect(cb.onAuftragLoesen).toHaveBeenCalledWith(m);
+  });
+
+  it('ein verknüpfter, inzwischen aufgehobener Auftrag lässt sich lösen (Spec §5)', async () => {
+    const cb = mitVerknuepfen();
+    const m = meldung({
+      status: 'neu',
+      auftrag_id: 99,
+      is_auftrag_verknuepft: true,
+      is_auftrag_aufgehoben: true,
+    });
+    renderKarte(<MeldungKarte meldung={m} einsatzId={7} {...cb} />);
+    await userEvent.click(
+      within(await oeffneAktionsmenue()).getByRole('menuitem', { name: 'Vom Auftrag lösen' }),
+    );
+    expect(cb.onAuftragLoesen).toHaveBeenCalledWith(m);
+  });
+
+  it('ein aus der Meldung erteilter Auftrag bietet weder Lösen noch Verknüpfen an', async () => {
+    renderKarte(
+      <MeldungKarte
+        meldung={meldung({ status: 'neu', auftrag_id: 99, is_auftrag_verknuepft: false })}
+        einsatzId={7}
+        {...mitVerknuepfen()}
+      />,
+    );
+    const liste = await eintraege();
+    expect(liste).not.toContain('Vom Auftrag lösen');
+    expect(liste.some((e) => e?.startsWith('Mit Auftrag verknüpfen'))).toBe(false);
   });
 });
 
