@@ -13,7 +13,6 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-personen',
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
-    'einsatz-betreuung',
     'einsatz-personen-transportmittel',
   ],
   'uhs-laptop': [
@@ -22,7 +21,6 @@ const ERWARTET: Record<Funktionsansicht, string[]> = {
     'einsatz-personen',
     'einsatz-uhs-detail',
     'einsatz-personen-bestaetiger',
-    'einsatz-betreuung',
     'einsatz-personen-transportmittel',
   ],
   verpflegung: ['einsatz', 'einsatz-modul-freigaben', 'einsatz-verpflegung'],
@@ -81,6 +79,13 @@ describe('istGeraetOfflineKey', () => {
     const abschnitt = { ansicht: 'einsatzabschnitt', einsatz_id: 5, stelle_id: 2 } as const;
     expect(istGeraetOfflineKey(abschnitt, ['einsatz', 5])).toBe(true);
     expect(istGeraetOfflineKey(abschnitt, ['einsatz-abschnitte', 5])).toBe(false);
+  });
+
+  it('hält bei einer Ansicht, die das Bundle nicht kennt, nichts und wirft nicht', () => {
+    // Neuerer Server, älteres Bundle aus dem Service Worker (Review LLH-2493).
+    const neu = 'neue-ansicht' as Funktionsansicht;
+    expect(haeltGeraetStand(neu)).toBe(false);
+    expect(istGeraetOfflineKey({ ansicht: neu, einsatz_id: 5 }, ['einsatz', 5])).toBe(false);
   });
 
   it('hält am Lagemonitor nichts', () => {

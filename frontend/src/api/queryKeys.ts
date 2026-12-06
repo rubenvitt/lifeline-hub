@@ -1847,8 +1847,7 @@ const GERAET_UHS = [
   EINSATZ_KEYS.uhsDetail,
   // „Bestätigt von“ (LFH-1046): Namen von Einsatzkräften, nicht von Patienten.
   EINSATZ_KEYS.personenBestaetiger,
-  // Verbleib-Maske: Notunterkünfte (nur Zahlen) und Vorschläge zum Rettungsmittel.
-  EINSATZ_KEYS.betreuung,
+  // Verbleib-Maske: Vorschläge zum Transportmittel.
   EINSATZ_KEYS.personenTransportmittel,
 ] as const;
 
@@ -1874,9 +1873,15 @@ const GERAET_STELLEN_DETAIL: ReadonlySet<unknown> = new Set<unknown>([
   EINSATZ_KEYS.brDetail,
 ]);
 
+/** Positivliste der Ansicht; leer für eine Ansicht, die dieses Bundle nicht kennt (neuerer
+ *  Server, älteres Bundle aus dem Service Worker): dann hält das Gerät nichts. */
+function geraetListe(ansicht: Funktionsansicht): readonly EinsatzKey[] {
+  return (GERAET_OFFLINE as Partial<Record<string, readonly EinsatzKey[]>>)[ansicht] ?? [];
+}
+
 /** Hält diese Ansicht überhaupt einen Stand (und damit einen Kopf) auf der Platte? */
 export function haeltGeraetStand(ansicht: Funktionsansicht): boolean {
-  return GERAET_OFFLINE[ansicht].length > 0;
+  return geraetListe(ansicht).length > 0;
 }
 
 /** Gehört der Key zur Positivliste der Ansicht dieses Geräts, im eigenen Einsatz und bei einem
@@ -1886,7 +1891,7 @@ export function istGeraetOfflineKey(
   key: readonly unknown[],
 ): boolean {
   if (key[1] !== bindung.einsatz_id) return false;
-  const liste: readonly unknown[] = GERAET_OFFLINE[bindung.ansicht];
+  const liste: readonly unknown[] = geraetListe(bindung.ansicht);
   if (!liste.includes(key[0])) return false;
   if (GERAET_STELLEN_DETAIL.has(key[0])) {
     return bindung.stelle_id != null && key[2] === bindung.stelle_id;

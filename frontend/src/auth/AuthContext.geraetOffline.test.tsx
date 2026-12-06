@@ -56,13 +56,16 @@ const TABLET = {
 
 /** `TABLET`, 401 oder Netzfehler. */
 let sitzung: 'tablet' | 'abgelaufen' | 'netz';
+/** Ende der Kopplung, wie der Server es gerade nennt. */
+let ende: string;
 
 beforeEach(() => {
+  ende = TABLET.geraet!.laeuft_ab_at;
   server.use(
     http.get('/api/auth/me', () => {
       if (sitzung === 'netz') return HttpResponse.error();
       if (sitzung === 'abgelaufen') return HttpResponse.json({ error: 'x' }, { status: 401 });
-      return HttpResponse.json(TABLET);
+      return HttpResponse.json({ ...TABLET, geraet: { ...TABLET.geraet!, laeuft_ab_at: ende } });
     }),
   );
 });
@@ -127,6 +130,9 @@ describe('Gerät startet ohne Netz (LLH-2493)', () => {
     await geraetStandAnlegen();
     sitzung = 'netz';
     await starte();
+    // Vorbedingung: das Gerät ist aus seinem Stand angemeldet, der Kopf liegt auf der Platte.
+    expect(screen.getByTestId('name')).toHaveTextContent('UHS Nord · Tablet 1');
+    expect(await lagebildLesen()).toBeDefined();
     sitzung = 'abgelaufen';
     act(() => void window.dispatchEvent(new Event(BENUTZER_PRUEFEN)));
     await waitFor(() => expect(screen.getByTestId('name')).toHaveTextContent('anonym'));
@@ -138,5 +144,19 @@ describe('Gerät startet ohne Netz (LLH-2493)', () => {
     await starte();
     expect(screen.getByTestId('ansicht')).toHaveTextContent('uhs-tablet');
     expect(kopplung.bestaetigt).toHaveBeenCalledWith(9, TABLET.geraet, undefined);
+  });
+
+  it('schreibt ein verlängertes Ende der Kopplung in den Kopf (Review LLH-2493)', async () => {
+    sitzung = 'tablet';
+    ende = '2099-01-01T00:00:00Z';
+    await starte();
+    await waitFor(async () =>
+      expect((await lagebildLesen())?.benutzer.geraet?.laeuft_ab_at).toBe(ende),
+    );
+    ende = '2099-06-01T00:00:00Z';
+    act(() => void window.dispatchEvent(new Event(BENUTZER_PRUEFEN)));
+    await waitFor(async () =>
+      expect((await lagebildLesen())?.benutzer.geraet?.laeuft_ab_at).toBe('2099-06-01T00:00:00Z'),
+    );
   });
 });

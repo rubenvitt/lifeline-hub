@@ -182,7 +182,7 @@ Module darin freigegeben sind, dazu:
 
 | Ansicht | Was das Gerät dazu ohne Netz hält |
 | --- | --- |
-| UHS-Tablet, UHS-Laptop | die Patientenliste der eigenen UHS, gekürzt wie bei einer Person (oben); die eigene UHS mit dem Grundriss; die Personen für „Bestätigt von“; Betreuung und Transportmittel. Das Detail einer Person nicht |
+| UHS-Tablet, UHS-Laptop | die Patientenliste der eigenen UHS, gekürzt wie bei einer Person (oben); die eigene UHS mit dem Grundriss; die Personen für „Bestätigt von“ und die Transportmittel; die Notiz einer Belegung nicht, das Detail einer Person nicht |
 | Verpflegung | die Verpflegung mit Zeitfenstern und Ausgaben |
 | Betreuungsstelle | die Betreuung; die Betroffenen der Stelle und die Registrierliste nicht |
 | Bereitstellungsraum | die Seite des eigenen Raums |

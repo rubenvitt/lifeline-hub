@@ -191,8 +191,10 @@ der Server beim Senden. Lehnt er ab, meldet die Betriebszeile „abgelehnt – p
 mit dem Grund unter „Offline-Aktionen wiederherstellen“.
 
 Das Tablet hält die Seite seines Raums für die Arbeit ohne Netz vor: Startet es ohne Netz neu,
-öffnet es sie mit dem letzten Stand, und Buchen ohne Netz geht dort wie oben. Die Einheiten und
-Fahrzeuge des ganzen Einsatzes hält es nicht. Der Stand gilt höchstens 24 Stunden nach der letzten
+öffnet es sie mit dem letzten Stand des Raums. Die Einheiten und Fahrzeuge des ganzen Einsatzes
+hält es nicht: nach einem solchen Neustart fehlen die freien Kräfte zur Auswahl und die Namen der
+Kräfte im Raum, bis das Netz zurück ist. Buchungen, die vor dem Neustart vorgemerkt wurden,
+bleiben vorgemerkt. Der Stand gilt höchstens 24 Stunden nach der letzten
 Verbindung und höchstens bis zum Ende der Kopplung (siehe [Arbeiten ohne Netz](ohne-netz.md)).
 Vorgemerkte Buchungen bleiben auf dem Tablet, bis sie gesendet sind.
 

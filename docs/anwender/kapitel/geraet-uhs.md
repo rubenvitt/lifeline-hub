@@ -170,8 +170,8 @@ von PAT-Nummer und Kontamination brauchen Netz; ohne Netz stehen sie gesperrt mi
 
 Für die Arbeit ohne Netz hält das Gerät einen engen Stand seiner Ansicht: die Patientenliste der
 eigenen UHS, gekürzt wie bei einer Person (ohne PAT-Nummer, Zustand, Notiz, Fundort und die
-übrigen Freitexte), die eigene UHS mit dem Grundriss, die Personen für „Bestätigt von“, Betreuung
-und Transportmittel. Nach einem Neuladen oder Neustart ohne Netz öffnet es wieder mit dem letzten
+übrigen Freitexte), die eigene UHS mit dem Grundriss (in den Bewegungen steht die Notiz dann als
+„nicht geladen“), die Personen für „Bestätigt von“ und die Transportmittel. Nach einem Neuladen oder Neustart ohne Netz öffnet es wieder mit dem letzten
 Stand, die Kopfzeile zeigt „Stand … · offline“. Patientenliste, Aufnahme, Sichtung in der Zeile
 und „Versorgt und entlassen“ gehen dann weiter. Das Detail einer Person hält das Gerät nicht: nach
 einem Neustart ohne Netz steht dort „Person konnte nicht geladen werden“, die Person öffnet erst

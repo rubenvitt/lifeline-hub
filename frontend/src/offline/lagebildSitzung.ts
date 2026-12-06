@@ -359,6 +359,24 @@ export function lagebildKennungNachtragen(
   });
 }
 
+/**
+ * Der Server nennt für dasselbe Gerät eine andere Kopplung als der Kopf (LLH-2493, Review): die
+ * Einsatzleitung hat sie verlängert oder verkürzt. Der Kopf trägt das Ende, an dem ein Start ohne
+ * Netz den Stand misst (`startEntscheidung`); bliebe es alt, räumte ein Gerät nach „Verlängern“
+ * seinen Stand zu früh, nach einem Verkürzen zu spät. Setzt den Datensatz derselben Identität mit
+ * der frischen Kopplung neu auf, wie eine Anmeldung; sonst nichts.
+ */
+export function lagebildKopplungAuffrischen(
+  qc: QueryClient,
+  benutzer: SitzungsBenutzer,
+  optionen: SitzungsOptionen = {},
+): Promise<void> {
+  return reihe(qc, async () => {
+    if (!benutzer.geraet || !laeuftFuer(qc, benutzer)) return;
+    await neuAufsetzen(qc, benutzer, optionen);
+  });
+}
+
 /** Legt den Datensatz für `benutzer` (neu) an und speichert für ihn; nur innerhalb von `reihe`.
  *  Fremd ist auch dieselbe ID an einer anderen Instanz (LLH-2205): dann geht zuerst alles. */
 async function neuAufsetzen(

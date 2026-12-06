@@ -37,6 +37,7 @@ import {
   lagebildAnmelden,
   lagebildBeenden,
   lagebildKennungNachtragen,
+  lagebildKopplungAuffrischen,
   lagebildLoeschen,
   lagebildStarten,
   lagebildUnterbrechen,
@@ -467,6 +468,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           );
           altbestandUebernehmen(aufServer);
         } else {
+          // Dieselbe Kopplung mit anderem Ende („Verlängern“, LLH-2493): Tab und Lagebild-Kopf
+          // übernehmen es, sonst mäße ein Start ohne Netz am alten Ende.
+          if (lokal.geraet && lokal.geraet.laeuft_ab_at !== aufServer.geraet?.laeuft_ab_at) {
+            uebernimm(aufServer);
+            lagebildKopplungAuffrischen(queryClient, aufServer).catch((e: unknown) =>
+              console.error('Lagebild: Kopplung ließ sich nicht auffrischen', e),
+            );
+          }
           altbestandUebernehmen(aufServer, true);
         }
       })().finally(() => {
