@@ -73,12 +73,19 @@ function zeige(
 describe('BrNachforderungen — erwartete Nachforderungen am Raum (LLH-2412)', () => {
   mitProzessZone('Europe/Berlin');
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     api.listeNachforderungen.mockReset();
     api.listeNachforderungen.mockResolvedValue([RTW, SEG, DA, ANDERER_RAUM, OHNE_ZIEL]);
   });
 
   it('nennt die offenen Nachforderungen für diesen Raum mit Stufe und Sprung in die Nachforderung', async () => {
+    // Am selben Tag wie das erwartete Eintreffen: die Uhrzeit steht kurz, ohne Tag davor.
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T09:00:00Z'));
     zeige();
     const sektion = await screen.findByRole('region', { name: TITEL });
     const seg = await within(sektion).findByRole('link', { name: 'SEG' });
