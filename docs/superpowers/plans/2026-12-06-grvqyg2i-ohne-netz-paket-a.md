@@ -31,10 +31,18 @@ Service Worker).
 - Kapiteltabelle in `ohne-netz.md` ohne Paketbuchstaben, im Wortlaut der Anwenderdoku.
 - Kein IndexedDB-Versionssprung, keine neue Datenbank.
 
+## Abstimmung (Ruben, 06.12.2026, Rückfragen an LLH-2491)
+
+- Abgelaufene Warnungen werden als „abgelaufen“ gekennzeichnet, nicht ausgeblendet (Task 2); der
+  Verlauf je Einsatz auf dem Server, damit auch online abgelaufene Warnungen stehen bleiben, ist LLH-2509.
+- Schriftfeld der Fernmeldeskizze (`gez_name`) und Besatzungsnamen der Ablösung bleiben ungekürzt:
+  Einsatzkräfte, deren Namen über `personal` schon auf der Platte liegen.
+- Bedienung wie heute: eine Schreibaktion ohne Netz scheitert sofort mit Grund (LLH-1950), keine neue Sperre.
+
 ## Review Focus
 
 1. Ein Unter-Key mit weiterem Element (`['einsatz-erinnerungen', 7, 'offen', 'x']`) — er darf nur hinein, wenn Stelle 2 passt; das ist heute so gewollt (Muster Rückmeldungen), der Guard hält es fest.
-2. Ein Stand von vor 2 h im Cache, ohne Netz: Pegel zeigt „veraltet“ mit Messzeit, eine seither abgelaufene Warnung fehlt, keine sieht frisch aus.
+2. Ein Stand von vor 2 h im Cache, ohne Netz: Pegel zeigt „veraltet“ mit Messzeit, eine seither abgelaufene Warnung steht unter „Abgelaufen“ und zählt nicht mehr; keine sieht frisch aus.
 3. Eine Seite, deren Nebenabfrage nicht vorgehalten ist (Schichtmodelle der Org, Verpflegungsvorlagen, Mitglieder in der Skizze), darf ohne Netz nicht als Ganzes auf Fehler fallen.
 4. Rechteentzug (403 auf `einsatz-abloesungen`) räumt den neuen Prefix wie jeden anderen (Sperrmarke) — Bestandsmechanik, der Guard deckt die Registry.
 5. Schreibaktionen auf den jetzt lesbaren Seiten scheitern ohne Netz sichtbar mit Grund (LLH-1950), nie still.
@@ -141,35 +149,85 @@ git add frontend/src/api/queryKeys.ts frontend/src/api/lagebildOffline.guard.tes
 git commit  # feat(offline): Paket A – Module ohne Personenbezug vorhalten (LLH-2491)
 ```
 
-### Task 2: Pegel und Wetter aus einem hydrierten Stand
+### Task 2: Abgelaufene Warnungen als „Abgelaufen“, Pegel und Wetter aus einem hydrierten Stand
+
+Entscheidung Ruben 06.12.2026 (Rückfrage an LLH-2491): eine abgelaufene Warnung wird gekennzeichnet,
+nicht ausgeblendet. Paket A leistet das für alles, was die App schon hat (Speicher oder Platte);
+den Verlauf je Einsatz auf dem Server trägt LLH-2509.
 
 **Files:**
-- Test: `frontend/src/pages/WetterPegelPage.test.tsx` (neuer `describe`)
-- Modify nur bei Rot: `frontend/src/wetter/wetterStand.ts`, `frontend/src/pegel/pegelKennzahl.ts`
+- Modify: `frontend/src/wetter/wetterStand.ts` (`teileWarnungen`)
+- Modify: `frontend/src/wetter/WetterPaneele.tsx` (`WarnungenPaneel`, `WarnGruppe`, `WarnungEintrag`)
+- Test: `frontend/src/wetter/wetterStand.test.ts`, `frontend/src/pages/WetterPegelPage.test.tsx`
+- Modify: `frontend/AGENTS.md`, Abschnitt „Wetter & Pegel (LLH-2421)“ (neuer Punkt, s. Step 5)
 
 **Interfaces:**
-- Consumes: Task 1 (die Keys liegen auf der Platte); die Seite liest `jetzt` aus `useUhr()`.
+- Produces: `teileWarnungen<W>(warnungen, jetzt): { giltJetzt: W[]; angekuendigt: W[]; abgelaufen: W[] }` — `abgelaufen` = `ende ≤ jetzt`, sortiert nach `ende` absteigend (zuletzt abgelaufene zuerst). Die übrigen Aufrufer (`kopfWarnung.ts`, `unwetter.ts`, `aktiveWarnung.ts`, `schadenlageUebernahme.ts`, Kopf-Meta der Seite) lesen nur `giltJetzt`/`angekuendigt` und bleiben unverändert.
 
-- [ ] **Step 1: Test „ein vorgehaltener Stand von vor 2 h sieht nicht frisch aus (LLH-2315)“**
+- [ ] **Step 1: Failing tests**
 
-Mit den Fixtures der Datei: Pegel mit `messung.zeitpunkt` = jetzt − 2 h, Wetter mit
-`warnungen.abgerufen_at` = jetzt − 2 h und zwei Warnungen, eine mit `ende` = jetzt − 30 min, eine
-mit `ende` = jetzt + 2 h; die Abrufe scheitern (offline über `setzeOnline(false)`), der Cache ist
-vorbelegt. Erwartet: im Pegel-Paneel „veraltet“ und die Messzeit; im Warnungs-Paneel „veraltet“,
-genau ein `[data-lfh="wetter-warnung"]` (die geltende), kein Text der abgelaufenen.
+`wetterStand.test.ts`:
 
-- [ ] **Step 2: Laufen lassen**
+```ts
+it('legt abgelaufene Warnungen in eine eigene Liste, die jüngste zuerst (LLH-2491)', () => {
+  const jetzt = Date.parse('2026-12-06T12:00:00Z');
+  const w = (ende: string | null, beginn = '2026-12-06T08:00:00Z') => ({ beginn, ende });
+  const { giltJetzt, angekuendigt, abgelaufen } = teileWarnungen(
+    [w('2026-12-06T10:00:00Z'), w('2026-12-06T11:30:00Z'), w('2026-12-06T12:00:00Z'),
+     w('2026-12-06T14:00:00Z'), w(null, '2026-12-06T13:00:00Z')],
+    jetzt,
+  );
+  expect(abgelaufen.map((x) => x.ende)).toEqual([
+    '2026-12-06T12:00:00Z', '2026-12-06T11:30:00Z', '2026-12-06T10:00:00Z',
+  ]);
+  expect(giltJetzt).toHaveLength(1);
+  expect(angekuendigt).toHaveLength(1);
+});
+```
 
-Run: `mise exec -- pnpm exec vitest run src/pages/WetterPegelPage.test.tsx`
-Expected: PASS (Bestand leistet es). Mutationsprobe: in `teileWarnungen` die Zeile
-`if (Number.isFinite(ende) && ende <= jetzt) continue;` entfernen → der Test wird rot; zurücknehmen.
-Wird er schon ohne Probe rot, ist das Fehlende Teil dieser Aufgabe (Entwurf, „Regeln“).
+`WetterPegelPage.test.tsx`, neuer `describe('ohne Netz aus dem vorgehaltenen Stand (LLH-2491)')`:
+Cache vorbelegt wie nach einem `hydrate`, Abrufe scheitern (`setzeOnline(false)`), Uhr fest.
+Pegel `messung.zeitpunkt` = jetzt − 2 h; Wetter `warnungen.abgerufen_at` = jetzt − 2 h mit einer
+Warnung `ende` = jetzt − 30 min und einer `ende` = jetzt + 2 h.
+- `it('Pegel und Warnungen zeigen „veraltet“ mit ihrer Zeit')`: Pegel-Paneel enthält „veraltet“
+  und die Messzeit; Warnungs-Paneel enthält „veraltet“.
+- `it('eine seither abgelaufene Warnung steht unter „Abgelaufen“, nicht unter „Gilt jetzt“')`:
+  `getByRole('region', { name: 'Gilt jetzt' })` enthält genau eine `[data-lfh="wetter-warnung"]`;
+  `getByRole('region', { name: 'Abgelaufen' })` enthält genau eine, mit `data-abgelaufen="true"` und
+  dem Text „abgelaufen um <Uhrzeit des Endes>“; das Kopf-Meta der Seite sagt „1 Warnung“.
+- `it('nur abgelaufene: „Keine gültigen Warnungen“ und darunter „Abgelaufen“')`.
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 2: Rot prüfen**
+
+Run (in `frontend/`): `mise exec -- pnpm exec vitest run src/wetter/wetterStand.test.ts src/pages/WetterPegelPage.test.tsx`
+Expected: FAIL (`abgelaufen` undefined, keine Region „Abgelaufen“).
+
+- [ ] **Step 3: Umsetzen**
+
+`teileWarnungen` sammelt statt `continue` in `abgelaufen`. `WarnungenPaneel` rendert nach
+„Angekündigt“ `<WarnGruppe titel="Abgelaufen" … abgelaufen />`, auch wenn `anzahl === 0` (dann unter
+„Keine gültigen Warnungen“). `WarnungEintrag` mit `abgelaufen`: `data-abgelaufen="true"`, Status
+mit Ton `neutral` und Wort „abgelaufen“ statt der Stufenfarbe (die Stufe bleibt als Text in der
+Zeile: „Unwetterwarnung · Sturmböen“), Zeitraum „abgelaufen um HH:MM“ (`standZeit(ende, jetzt,
+konv)`), Wortlaut-Umschalter wie gehabt. `WarnGruppe` trägt `aria-label={titel}` schon. Zählung
+(`anzahl`, Kopf-Meta) unverändert nur geltende und angekündigte.
+
+- [ ] **Step 4: Grün prüfen**
+
+Run: `mise exec -- pnpm exec vitest run src/wetter/ src/pages/WetterPegelPage.test.tsx src/einsatz/ src/lageberichte/`
+Expected: PASS (die Aufrufer ohne `abgelaufen` bleiben grün).
+
+- [ ] **Step 5: Regel nachtragen und committen**
+
+Neuer Punkt in `frontend/AGENTS.md`, „Wetter & Pegel (LLH-2421)“: „**Abgelaufene Warnungen stehen
+unter „Abgelaufen“** (LLH-2491): was die App schon hat und dessen Ende verstrichen ist, fällt nicht
+heraus, sondern steht als dritte Gruppe, ohne Stufenfarbe, mit „abgelaufen um …“; gezählt, im
+Seitenkopf, im Alarm und im Lagebericht nur geltende und angekündigte. Der Server liefert keine
+abgelaufenen (`wetter::quelle::gueltige`); ein Verlauf je Einsatz ist LLH-2509.“
 
 ```bash
-git add frontend/src/pages/WetterPegelPage.test.tsx
-git commit  # test(wetter): vorgehaltener Stand zeigt veraltet und keine abgelaufene Warnung (LLH-2491)
+git add frontend/src/wetter/ frontend/src/pages/WetterPegelPage.test.tsx frontend/AGENTS.md
+git commit  # feat(wetter): abgelaufene Warnungen unter „Abgelaufen“ statt ausgeblendet (LLH-2491)
 ```
 
 ### Task 3: e2e — Verpflegung und Ablösung nach Neuladen ohne Netz
@@ -209,7 +267,7 @@ git commit  # test(e2e): Verpflegung und Ablösung ohne Netz nach Neuladen (LLH-
 - Modify: `frontend/src/fernmeldewesen/AGENTS.md:157` („einziger Unter-Key“ → Kommunikationsplan und Skizze; Besetzung bleibt „nicht geladen“)
 - Modify: `docs/betrieb/endgeraete.md:15` (Liste des Lagebilds um Gefahrenmatrix, Pegel, Wetter, Ablösung, Verpflegung, Fernmeldeskizze, Sprechgruppen, Lagebesprechung, offene Erinnerungen)
 - Modify: `docs/anwender/kapitel/ohne-netz.md` (Absatz Lagebesprechung Z. 89–91 streichen; Tabellenzeilen Verpflegung, Ablösung, Gefahrenmatrix/Pegel/Wetter, Lagebesprechung, Erinnerungen, Fernmeldeskizze)
-- Modify: Abschnitt „ohne Netz“ in `docs/anwender/kapitel/{abloesung,erinnerungen,funkplan,gefahren,lagebesprechung,verpflegung,wetter-pegel}.md`
+- Modify: Abschnitt „ohne Netz“ in `docs/anwender/kapitel/{abloesung,erinnerungen,funkplan,gefahren,lagebesprechung,verpflegung,wetter-pegel}.md`; in `wetter-pegel.md` zusätzlich die Gruppe „Abgelaufen“ (Schritte 21 und 54, Abschnitt zum Zeitraum)
 
 - [ ] **Step 1: Texte ändern**
 
@@ -220,7 +278,7 @@ Tabellenzeilen (Wortlaut):
 | Verpflegung | ja | Ausgaben | — |
 | Ablösung, Schichtplan | ja; die Druckansicht nicht | nein | Ein Vollzug verschiebt Kräfte |
 | Gefahrenmatrix | ja | nein | Eine Bewertung ändert Bestehendes |
-| Pegel, Wetter | ja, mit Mess- bzw. Abrufzeit; nach 60 min (Pegel) bzw. 30 min (Warnungen) „veraltet“, abgelaufene Warnungen fallen heraus | nein | — |
+| Pegel, Wetter | ja, mit Mess- bzw. Abrufzeit; nach 60 min (Pegel) bzw. 30 min (Warnungen) „veraltet“; eine inzwischen abgelaufene Warnung steht unter „Abgelaufen“ | nein | — |
 | Lagebesprechung | ja, Stand und Verlauf | nein | (Grund bleibt) |
 | Erinnerungen | die offenen und die Zahlen; abgeschlossene nicht | nein | — |
 | Fernmeldeskizze, Sprechgruppen | ja; die Besetzung nicht | nein | Bearbeitet wird gemeinsam und mit Versionsprüfung |
