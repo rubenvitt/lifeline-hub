@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
 ---
 
 ## Überblick
@@ -74,27 +74,11 @@ heißt es weiter „Offline vorgemerkt“.
 Eine offene Seite behält ohne Netz, was sie zuletzt geladen hat. Über einen Neustart oder ein
 Neuladen der App ohne Netz kommt nur, was die App **vorhält**, und nur, soweit das Gerät es in den
 letzten 24 Stunden mit Netz geladen hat; eine Seite, die auf dem Gerät nie offen war, kann ohne Netz
-leer sein. Vorgehalten werden:
+leer sein. Was ohne Netz geht, steht je Modul in der Tabelle unten
+(„Was ohne Netz geht, je Modul“).
 
-- Einsatzliste, Einsatzkopf und Einstellungen des Einsatzes
-- Einsatztagebuch in seinen festen Ansichten; die Ergebnisse einer Suche (Volltext, Zeitraum,
-  Einheit) nicht
-- Kräfteübersicht mit Einheiten, Personal, Fahrzeugen, Material, Abschnitten und Fahrzeugstatus
-- Aufträge und Befehle
-- Betroffene, Unfallhilfsstellen, Betreuung
-- Bereitstellungsräume als Liste mit Standort und Belegung; die Seite eines einzelnen Raums nicht
-- Lagekarte mit Zonen, Zeichen, Gefahrengebieten und Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je
-  Einsatz, die kleinsten zuerst
-- Lagemeldungen und Evakuierung
-- die letzte Rückmeldung je Einheit und Abschnitt (Spalte „Rückmeldung“ der Kräfteübersicht,
-  Überblick, überfällige Rückmeldungen in „Was brennt“)
-- der Kommunikationsplan des Fernmeldewesens
-- „Eingänge“, der Verlauf der eigenen Benachrichtigungen
-
-Nicht vorgehalten werden unter anderem der Meldungseingang, die Erinnerungen, der Chat, das
-Informationstelefon, die Daten der Fernmeldeskizze, die Mitglieder des Einsatzes samt ihrer
-Führungsfunktionen und die Lagebesprechungen. Eine Seite davon, die mit Netz geladen war und offen
-bleibt, zeigt ihren letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er,
+Eine Seite, die nicht vorgehalten wird, aber mit Netz geladen war und offen bleibt, zeigt ihren
+letzten Stand weiter; nach einem Neuladen oder einem Start ohne Netz fehlt er,
 und die Seite sagt das, statt eine leere Liste oder eine „0“ zu zeigen:
 
 - Die Seite „Meldungen“ nennt „Meldungen konnten nicht geladen werden“ mit „Erneut abrufen“, die
@@ -152,6 +136,42 @@ nachgereichter Eintrag zu seiner Erfassungszeit im Verlauf, mit „nachgetragen�
 ein neuerer Stand, etwa eine spätere Sichtung, bleibt dieser der aktuelle
 ([Betroffene und Sichtung](betroffene.md)). Jeder Eintrag kommt genau einmal an, auch wenn das
 Senden wiederholt wird.
+
+### Was ohne Netz geht, je Modul
+
+„Lesbar“ heißt: Der Stand übersteht ein Neuladen oder einen Neustart der App ohne Netz.
+„Vormerkbar“ heißt: Die Erfassung geht ohne Netz und wird später gesendet. Der Grund steht bei
+dem, was bewusst nicht geht.
+
+| Modul | Lesbar ohne Netz | Vormerkbar | Grund |
+| --- | --- | --- | --- |
+| Einsatzliste, Einsatzkopf, Einstellungen | ja | — | — |
+| Einsatztagebuch | ja, in den festen Ansichten; Ergebnisse einer Suche (Volltext, Zeitraum, Einheit) nicht | Einträge ja, Anhänge nein | Anhänge brauchen Netz |
+| Kräfteübersicht (Einheiten, Personal, Fahrzeuge, Material, Abschnitte, Fahrzeugstatus) | ja, mit der letzten Rückmeldung je Einheit und Abschnitt | Rückmeldungen ja | — |
+| Aufträge und Befehle | ja | nein | — |
+| Betroffene, Unfallhilfsstellen | ja, ohne PAT-Nummer, Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
+| Betreuung | ja | Belegung, Registrierung, Abmeldung | — |
+| Verpflegung | nein | Ausgaben, auf einer mit Netz geöffneten Seite | — |
+| Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums nicht | Eintreffen, auf einer mit Netz geöffneten Seite des Raums | — |
+| Ablösung, Schichtplan | nein | nein | — |
+| Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst; Tiere und eigene Führungsstelle nicht | nein | — |
+| Schäden | ja | nein | — |
+| Tiere | nein | nein | — |
+| Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
+| Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
+| Lageberichte | nein | nein | Freitext, auch mit Namen; den Lagevortrag ohne Netz trägt das Einsatztagebuch |
+| Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
+| Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
+| Meldungen | nur die letzte Rückmeldung je Einheit und Abschnitt; der Meldungseingang nicht | Meldungen erfassen | — |
+| Erinnerungen | nein | nein | — |
+| Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
+| Informationstelefon | nein | nein; Anrufe lassen sich mit Netz nachtragen | — |
+| Kommunikationsplan | ja; die Besetzung nicht | nein | — |
+| Fernmeldeskizze, Mitglieder samt Führungsfunktionen | nein | nein | — |
+| Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
+| Gekoppelte Geräte | nein; nach einem Start ohne Netz steht „Keine Verbindung“ | auf einer offenen Seite wie oben | — |
+| Lagemonitor | nein | — | unbeaufsichtigt, meist ohne Bildschirmsperre |
+| Helfer-App: Aufträge | nein | nein | Ein später gesendeter Schritt setzte den Status mit falscher Zeit und überschriebe einen per Funk gemeldeten; ohne Netz gilt der Funk |
 
 ### Abgelehnte Einträge
 
