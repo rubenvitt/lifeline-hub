@@ -32,7 +32,7 @@ jede Liste mit eigener Weiche (`api/abrufZustand.ts`), fehlend = „—“ mit G
 auf das Feld (ADR-0162), die beiden Sprechgruppen-Lücken öffnen am Treffer den Dialog „zuordnen“
 (`fernmeldewesen/SprechgruppeZuordnenDialog.tsx`), in der Skizze wählt ein Treffer sein Element.
 Zugeordnet wird aus dem Paneel nur über `SkizzenAktionen.ordneZu`; ohne Schreibweg stehen die
-Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Tabellen bleiben schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
+Treffer gesperrt da und die Zeile nennt den Grund einmal. Die Funkplan-Tabelle bleibt schreibgeschützt. Spalte Telefon (Festnetz/Mobil aus `verbindungen`, LLH-1134): Schirm ab `xl`, Druck immer (`useDruckModus`),
 Lagebericht nie. Sechste Quelle ist die eigene Führungsstelle (LFH-849, `einsatz/fuehrungsstelle.ts`,
 gepflegt im Paneel auf Einsatzdaten, live über `einsatz`): erfasst (`fuehrungsstelleErfasst`, die
 eine Regel) steht sie als Zeile `fs` vor den Wurzeln und an der Skizzenwurzel und ist Gegenstelle
@@ -69,8 +69,16 @@ Löschpfad ruft `vergiss`); Recht am Skizzeneigenen ist `fernmeldewesen` (`Recht
 (umgesetzt in `fernmeldewesen/useSkizzenAktionen.ts`), Rückgängig über `fernmeldewesen/skizzenBefehle.ts`; Lage mit
 `version` (409 statt stillem Überschreiben). Rechte je Element nach dem Datensatz, mobil und ohne
 Schreibrecht nur lesen. Keine Verbindungen, keine Rufnummern, keine Personennamen, kein Fahrzeug
-als Element, kein ETB je Änderung; Druck A3/A4 quer mit Funkplan-Anlage (`fernmeldewesen/skizze/druckformat.ts`), Übernahme nur über
+als Element, kein ETB je Änderung (auch nicht für das Anlegen, Ändern und Entfernen der
+Sprechgruppe selbst; die gelösten Zuordnungen schreiben ihre Einträge wie bisher); Druck A3/A4 quer mit Funkplan-Anlage (`fernmeldewesen/skizze/druckformat.ts`), Übernahme nur über
 den Funkplan (Abschnitt „Kommunikationsskizze“).
+**Sprechgruppen anlegen** (LLH-2413): die Palette („Anlegen › Sprechgruppe“, Bezeichnung und
+Betriebsart) und „Verbinden mit …“ („„‹Text›“ als Sprechgruppe anlegen“, dann der Schritt
+Betriebsart) legen eine einsatzlokale Sprechgruppe an; das Schienen-Paneel ändert sie inline (mit
+Rückgängig) und entfernt sie wie die Kanalbelegung. Rückgängig nimmt das Anlegen nur zurück, wenn
+der Name vorher nicht im Netz stand; nach „Verbinden mit …“ nur die Zuordnung. Der Server meldet
+das wirksame Anlegen, Ändern und Entfernen als Live-Ereignis `sprechgruppe` (ohne Modul, Nutzlast
+nur Kennungen), das die Sprechgruppen-Listen auffrischt.
 **Ruhige Fläche** (LFH-1037): Zeiger (ohne Touch) oder Fokus in der Fläche halten, was ein anderer
 Arbeitsplatz bewegt: auto-gelegte Plätze, gespeicherte Lagen und Bereiche
 (`fernmeldewesen/skizze/ruhigeFlaeche.ts`, geschrieben wird mit der gehaltenen Version, also 409 statt
@@ -115,7 +123,17 @@ Netzes kommt dorthin, nie in eine Seite), Druckform außerhalb des Sichtbereichs
 `fernmeldewesen/skizze/skizzeAlsBild.ts` (Stile inline aufgelöst, Schriften als Daten-URL eingebettet).
 
 **Sprechgruppen** (LFH-848 D8): dritte Darstellung des Funkplans (Reiter „Sprechgruppen“,
-`?ansicht=sprechgruppen`), flach, schreibgeschützt. Menge und Teilnehmer nur über
+`?ansicht=sprechgruppen`), flach. Sie ist die **Kanalbelegung** und das Ende „Sprechgruppe“ der
+Verknüpfung (LLH-2413, `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“): „Teilnehmer
+hinzufügen …“ öffnet den Zuordnen-Dialog (in der Tabelle der erste Eintrag des ⋮ der Zeile, denn ein Knopf
+sprengte am Fükw die Breite; die Karte zeigt ihn als sichtbaren Knopf), das ⋮ am Teilnehmer löst („Aus ‹Zeichen› lösen“, die
+Stelle hält ihren Platz als „Gelöst · Rückgängig“), eine einsatzlokale Sprechgruppe lässt sich
+bearbeiten und entfernen (Katalogzeilen nur Teilnehmer, die Stammdaten sind Admin-Fläche).
+„Entfernen“ fragt zurück, löst die Zuordnungen über die Einzelwege (`fernmeldewesen/sprechgruppeEntfernen.ts`)
+und ist gesperrt, solange die Teilnehmer nicht vollständig bekannt sind oder ein Recht fehlt; der
+Server antwortet 409 ohne Zahl und Namen, wenn inzwischen jemand zugeordnet hat, der Dialog bleibt
+offen. Geschrieben wird nur über `SkizzenAktionen` (`fernmeldewesen/skizzenAktionen.ts`), ohne
+Schreibweg stehen die Aktionen gesperrt da; im Druck entfällt die Aktionsspalte. Menge und Teilnehmer nur über
 `fernmeldewesen/sprechgruppenplan.ts` aus denselben `FunkplanQuellen` (dazu externe Stellen mit Status und
 Komponenten der Skizze, LFH-893): zugeordnete plus einsatzlokale
 Sprechgruppen, nach `id` entdoppelt, TMO vor DMO; im Spaltenkopf sortier- und filterbar (Betriebsart

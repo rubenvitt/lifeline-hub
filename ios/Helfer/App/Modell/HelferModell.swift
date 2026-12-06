@@ -54,6 +54,9 @@ final class HelferModell {
 
     let umgebung: Umgebung
 
+    /// Sichtung am Handy (LLH-2445): unabhängig von Phase, Heimat und Kopplung.
+    let sichtung: SichtungsModell
+
     private(set) var anmeldung = HelferKern.Anmeldung()
     var phase: Phase { anmeldung.phase }
 
@@ -171,6 +174,7 @@ final class HelferModell {
         heimat teststand: Heimatablage.Stand? = nil
     ) {
         self.umgebung = umgebung
+        sichtung = SichtungsModell(echt: umgebung == .echt)
         switch umgebung {
         case .echt:
             // Der Push-Schlüssel aus Versionen vor HUEL-07 bleibt nur noch auf diesem Gerät
@@ -197,6 +201,10 @@ final class HelferModell {
             profilablage = testablage
             if let teststand { uebernimmHeimat(teststand, gekoppelt: false) }
             profil = nutzung == .eigen ? testablage?.lesen() : nil
+        }
+        sichtung.verfasser = { [weak self] in
+            guard let self, nutzung == .eigen else { return nil }
+            return profil?.name
         }
     }
 
@@ -272,6 +280,7 @@ final class HelferModell {
         zuhauseTakt = nil
         imVordergrund = aktiv
         guard aktiv else { return }
+        sichtung.pruefeFrist()
         // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
         // (`pushEmpfangen`) und mit dieser Abfrage, auch wenn Mitteilungen aus sind.
         starteAbfrage()
@@ -1422,6 +1431,14 @@ final class HelferModell {
             zielliste = Beispiel.zielliste
             gewaehltesZiel = Beispiel.zielliste.targets.first
             michOrten = true
+        case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
+            .sichtungUebersicht, .sichtungPatient, .sichtungBeenden:
+            anmeldung = HelferKern.Anmeldung(phase: .zuhause)
+            freischaltung = .freigeschaltet
+            katalog = Beispiel.katalog
+            einsaetze = Array(Beispiel.einsaetze().prefix(1))
+            einsaetzeStand = Date()
+            sichtung.zeige(testzustand)
         case .wartet, .angemeldet, .raus, .pausiert, .ruht, .beendet, .auftraege,
             .mitteilungenAus, .auftragOffen, .auftragAngenommen, .auftragAblehnen,
             .auftragErledigen, .auftragAbgelehnt, .auftragErledigt, .auftragAufgehoben,

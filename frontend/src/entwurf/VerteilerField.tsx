@@ -1,11 +1,13 @@
 import { theme, type FormRule } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef } from 'react';
+import { Fragment, useCallback, useMemo, useRef } from 'react';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
 import { einsatzKeys } from '../api/queryKeys';
 import type { NeuerEmpfaenger, VerteilerEintrag } from '../api/types';
 import { Datenfeld, Datenraster, Feld } from '../components/instrument';
+import { KennungsLink } from '../components/kennungsLink';
+import { useEmpfaengerPfad } from '../auftraege/empfaengerPfad';
 import { EmpfaengerWahl } from '../fuehrung/EmpfaengerWahl';
 import { ExterneEmpfaenger, externeEmpfaengerRule } from '../fuehrung/ExterneEmpfaenger';
 import { useFunktionsVorschlaege } from '../fuehrung/useFunktionsVorschlaege';
@@ -18,7 +20,6 @@ import {
   keepOpenRows,
   toVerteilerFormValues,
   toVerteilerRequest,
-  verteilerNames,
   type VerteilerFormValues,
   type VerteilerSources,
 } from './verteilerKern';
@@ -173,22 +174,52 @@ export function VerteilerField({
 
 /** Der gespeicherte Verteiler am Bildschirm; ohne Verteiler nichts. */
 export function VerteilerAnzeige({
+  einsatzId,
   verteiler,
   className,
 }: {
+  einsatzId: number;
   verteiler: readonly VerteilerEintrag[] | undefined;
   className?: string;
 }) {
   const { token } = theme.useToken();
-  const namen = verteilerNames(verteiler);
-  if (namen.length === 0) return null;
+  if (!verteiler?.length) return null;
   return (
     <div className={className} style={{ marginBottom: token.marginLG }}>
       <Datenraster spalten={1}>
         <Datenfeld label="Verteiler" breit>
-          {namen.join(', ')}
+          <VerteilerNamen einsatzId={einsatzId} verteiler={verteiler} />
         </Datenfeld>
       </Datenraster>
     </div>
+  );
+}
+
+/**
+ * Die Namen des Verteilers in Reihenfolge, durch Komma getrennt (LLH-2437, `frontend/AGENTS.md`,
+ * „Eine Verknüpfung steht an beiden Enden“): Abschnitt und Einheit führen auf ihre Ansicht, wo das
+ * Modul frei ist und kein Gerät liest; Funktion, extern und ein gelöschtes Ziel bleiben Text. Nur
+ * für den Bildschirm: der Druckkopf nimmt `verteilerDruckzeile`.
+ */
+export function VerteilerNamen({
+  einsatzId,
+  verteiler,
+}: {
+  einsatzId: number;
+  verteiler: readonly VerteilerEintrag[];
+}) {
+  const pfadVon = useEmpfaengerPfad(einsatzId);
+  return (
+    <>
+      {verteiler.map((e, i) => {
+        const pfad = pfadVon(e);
+        return (
+          <Fragment key={e.id}>
+            {i > 0 && ', '}
+            {pfad ? <KennungsLink to={pfad}>{e.snap_anzeige}</KennungsLink> : e.snap_anzeige}
+          </Fragment>
+        );
+      })}
+    </>
   );
 }

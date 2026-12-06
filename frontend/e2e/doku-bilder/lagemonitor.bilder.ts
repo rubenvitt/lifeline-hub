@@ -24,6 +24,7 @@ import {
  * (`pnpm doku:bilder --grep lagemonitor`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   lagemonitor.png    frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/LagemonitorKarte.tsx
  *   geraetemenue.png   frontend/src/geraet/LagemonitorPage.tsx (Gerätemenü nach langem Drücken)
+ *   abmelden.png       frontend/src/geraet/LagemonitorPage.tsx (Rückfrage „Gerät abmelden?“)
  *   livebild.png       frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/LagemonitorLivebild.tsx
  *   livebild-schalter.png  frontend/src/pages/lagekarte/DrohnenQuelle.tsx (Gruppe „Drohne“ der Lagekarte)
  *
@@ -309,6 +310,13 @@ test.describe(KAPITEL, () => {
       await expect(menue.getByRole('group', { name: 'Helligkeit' })).toBeVisible();
       await geraet.mouse.move(0, 0);
       await fotografiere(geraet, KAPITEL, 'geraetemenue');
+      // Die Rückfrage nur zeigen, nicht bestätigen: der Monitor bleibt für die übrigen Bilder.
+      await menue.getByRole('button', { name: 'Gerät abmelden …' }).click();
+      const frage = menue.getByRole('alertdialog', { name: 'Gerät abmelden?' });
+      await expect(frage).toBeVisible();
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet, KAPITEL, 'abmelden');
+      await frage.getByRole('button', { name: 'Abbrechen' }).click();
       await menue.getByRole('button', { name: 'Schließen' }).click();
       await expect(menue).toHaveCount(0);
     } finally {

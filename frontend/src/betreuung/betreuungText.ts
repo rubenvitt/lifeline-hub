@@ -102,16 +102,20 @@ export function inBetreuung(stellen: readonly Pick<Betreuungsstelle, 'belegung'>
 }
 
 /**
- * Zahl der Stellen, die „voll" oder „überbelegt" sind (Rolle `alarm`); „fast voll" zählt nicht.
- * Abgeleitet aus {@link auslastung}, damit Kopfzahl und Wort in der Spalte „belegt" nicht
- * auseinanderlaufen. Eine geschlossene Stelle ist nie voll (schließen nur bei Belegung 0).
+ * Ist die Stelle „voll" oder „überbelegt" (Rolle `alarm`)? „fast voll" nicht. Abgeleitet aus
+ * {@link auslastung}, damit Kopfzahl und Wort in der Spalte „belegt" nicht auseinanderlaufen. Eine
+ * geschlossene Stelle ist nie voll (schließen nur bei Belegung 0). Die eine Regel für den Zähler
+ * {@link volleStellen} und die Eingrenzung `?nur=voll` der Übersicht (LLH-2464, ADR-0161).
  */
+export function istVoll(s: Pick<Betreuungsstelle, 'kapazitaet_personen' | 'belegung'>): boolean {
+  return auslastung(s.belegung?.belegt, s.kapazitaet_personen)?.rolle === 'alarm';
+}
+
+/** Zahl der Stellen, die {@link istVoll} sind. */
 export function volleStellen(
   stellen: readonly Pick<Betreuungsstelle, 'kapazitaet_personen' | 'belegung'>[],
 ): number {
-  return stellen.filter(
-    (s) => auslastung(s.belegung?.belegt, s.kapazitaet_personen)?.rolle === 'alarm',
-  ).length;
+  return stellen.filter(istVoll).length;
 }
 
 /** „ · 2 voll" zum Anhängen an eine Kopfzeile; bei 0 leer — kein „0 voll". */

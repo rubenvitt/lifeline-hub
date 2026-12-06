@@ -118,6 +118,11 @@ export function einheitVerschiebeText(name: string, ziel: string): string {
   return `„${name}“ zu „${ziel}“ zugeordnet`;
 }
 
+/** Wortlaut des Rückgängig-Toasts nach dem Lösen einer Einheit aus ihrem Abschnitt (LLH-2410). */
+export function einheitLoesText(name: string, von: string): string {
+  return `„${name}“ aus „${von}“ gelöst`;
+}
+
 /**
  * Entfallene Knoten aus dem gezeigten Stand der Schleuse nehmen (wie die `Datensicht`: die
  * Gliederung stützt kein Spalten-Grid, ein Platzhalter wäre eine eigene Darstellung). Ihre

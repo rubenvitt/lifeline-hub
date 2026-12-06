@@ -67,6 +67,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { Verbindungsart } from '../api/fernmeldeskizzeVertrag';
+import type { Betriebsart } from '../api/types';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import { useRollen } from '../components/instrument/index';
 import Tastenkuerzel from '../components/Tastenkuerzel';
@@ -77,6 +78,10 @@ import type { Fernmeldenetz } from './fernmeldeskizze';
 import { layoutFernmeldenetz, type Platz } from './fernmeldeskizzeLayout';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import type { SkizzenAktionen } from './skizzenAktionen';
+import SprechgruppeEntfernenDialog from './SprechgruppeEntfernenDialog';
+import SprechgruppeZuordnenDialog from './SprechgruppeZuordnenDialog';
+import type { SprechgruppenZeile, TeilnehmerAngabe } from './sprechgruppenplan';
+import { KEIN_SCHREIBRECHT_IM_EINSATZ } from './skizze/bedienung';
 import { Befehlsstapel } from './skizzenBefehle';
 import { VERBINDUNGSARTEN, bedingungszeichenText, verbindungsartWort } from './skizzenZeichen';
 import {
@@ -142,6 +147,18 @@ export interface FernmeldeskizzeBildProps {
   druckt?: boolean;
   befehle?: Befehlsstapel;
   onHalten?: (halten: boolean) => void;
+  /**
+   * Die Kanalbelegung des Funkplans (`baueSprechgruppenplan`, dieselben Quellen): aus ihr kommt, ob
+   * die Teilnehmer einer Sprechgruppe vollständig bekannt sind, bevor „Entfernen“ sie löst
+   * (LLH-2413). Fehlt sie, ist „Entfernen“ gesperrt.
+   */
+  sprechgruppenplan?: readonly SprechgruppenZeile[];
+  /**
+   * Warum `aktionen` fehlt (ohne Verbindung, Schreibrecht entzogen); steht in den Dialogen
+   * „Teilnehmer hinzufügen“ und „Entfernen“, solange der Weg fehlt. Fehlt auch er, der Wortlaut
+   * für fehlendes Schreibrecht.
+   */
+  schreibGrund?: string | null;
 }
 
 /** Größe eines neuen Bereichs in Skizzeneinheiten. */
@@ -152,6 +169,8 @@ type Dialog =
   | { art: 'verbinden'; quelle: string }
   | { art: 'artwahl'; von: string; nach: string }
   | { art: 'komponente-entfernen'; key: string }
+  | { art: 'sprechgruppe-zuordnen'; id: number }
+  | { art: 'sprechgruppe-entfernen'; id: number }
   | { art: 'neu-anordnen' };
 
 interface Kontextmenue {
@@ -204,6 +223,8 @@ function Skizze({
   druckt: druckVonAussen,
   befehle: befehleVonAussen,
   onHalten: onHaltenVonAussen,
+  sprechgruppenplan,
+  schreibGrund,
 }: FernmeldeskizzeBildProps) {
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
@@ -424,6 +445,10 @@ function Skizze({
     }
   };
 
+  /** Wie viel über die Teilnehmer feststeht: die Rechnung der Kanalbelegung, nie eine eigene. */
+  const entfernenAngabe = (id: number): TeilnehmerAngabe =>
+    sprechgruppenplan?.find((z) => z.id === id)?.teilnehmer ?? { art: 'unbekannt', fehlend: [] };
+
   const verbinde = (von: string, nach: string, art: Verbindungsart) =>
     h.verbinden(von, nach, neueVerbindung(art));
 
@@ -542,6 +567,36 @@ function Skizze({
         weg: { x: 0, y: 0 },
       }),
     );
+  };
+
+  /**
+   * Legt die einsatzlokale Sprechgruppe an und setzt ihre Schiene in die Mitte des Ausschnitts
+   * (wie der Palettenknopf „Setzen“). Gibt es Betriebsart und Bezeichnung schon, entsteht kein
+   * Rückgängig-Eintrag (`useSkizzenHandlungen.legeSprechgruppeAn`).
+   */
+  const sprechgruppeAnlegen = async (bezeichnung: string, betriebsart: Betriebsart) => {
+    const name = bezeichnung.trim();
+    const vorhanden = angezeigt.sprechgruppen.some(
+      (s) => s.betriebsart === betriebsart && s.bezeichnung.trim() === name,
+    );
+    const id = await h.legeSprechgruppeAn(name, betriebsart, vorhanden);
+    aufFlaeche(id);
+  };
+
+  /**
+   * „Verbinden mit …“ › „‹Name› als Sprechgruppe anlegen“ (LLH-2413, R2): legt an, ohne eigenen
+   * Rückgängig-Eintrag, und ordnet mit der vorhandenen Handlung zu; deren Rückgängig löst nur die
+   * Zuordnung, die Sprechgruppe bleibt. Scheitert das Zuordnen, steht die Sprechgruppe schon im
+   * Netz und ist dann ein Ziel der Liste.
+   */
+  const sprechgruppeAnlegenUndZuordnen = async (
+    quelle: string,
+    bezeichnung: string,
+    betriebsart: Betriebsart,
+  ) => {
+    if (!aktionen) throw new Error('Die Skizze ist schreibgeschützt.');
+    const neu = await aktionen.legeSprechgruppeAn(bezeichnung.trim(), betriebsart);
+    await h.zuordnen(quelle, neu.id);
   };
 
   const bereichAnlegen = (bezeichnung: string) => {
@@ -770,6 +825,9 @@ function Skizze({
                 onVerbinden={oeffneVerbinden}
                 onEntfernenFrage={entfernenFrage}
                 onWahl={waehle}
+                onZuordnen={(id) => setDialog({ art: 'sprechgruppe-zuordnen', id })}
+                onEntfernenSprechgruppe={(id) => setDialog({ art: 'sprechgruppe-entfernen', id })}
+                sprechgruppenplan={sprechgruppenplan}
               />
             </div>
           ) : null}
@@ -832,6 +890,7 @@ function Skizze({
           onExtern={(art, bezeichnung) => h.legeExterneStelleAn(art, bezeichnung)}
           onKomponente={(art, bezeichnung) => h.legeKomponenteAn(art, bezeichnung)}
           onBereich={bereichAnlegen}
+          onSprechgruppe={sprechgruppeAnlegen}
           onSchliessen={() => setDialog(null)}
         />
       ) : null}
@@ -841,6 +900,9 @@ function Skizze({
           quelle={dialog.quelle}
           radial={istBeruehrung}
           onZuordnen={(sg) => h.zuordnen(dialog.quelle, sg)}
+          onAnlegenUndZuordnen={(bezeichnung, betriebsart) =>
+            sprechgruppeAnlegenUndZuordnen(dialog.quelle, bezeichnung, betriebsart)
+          }
           onVerbinden={(nach, art) => verbinde(dialog.quelle, nach, art)}
           onSchliessen={() => {
             const quelle = dialog.quelle;
@@ -879,6 +941,31 @@ function Skizze({
             );
           })()
         : null}
+      {/* Montiert nur, solange offen; beide lesen das aktuelle Netz und schließen selbst, wenn die
+          Sprechgruppe verschwindet. Ohne Schreibweg stehen sie gesperrt mit Grund da. */}
+      {dialog?.art === 'sprechgruppe-zuordnen' ? (
+        <SprechgruppeZuordnenDialog
+          einsatzId={netz.einsatzId}
+          netz={angezeigt}
+          sprechgruppeId={dialog.id}
+          aktionen={aktionen}
+          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
+          onSchliessen={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.art === 'sprechgruppe-entfernen' ? (
+        <SprechgruppeEntfernenDialog
+          einsatzId={netz.einsatzId}
+          netz={angezeigt}
+          sprechgruppeId={dialog.id}
+          angabe={entfernenAngabe(dialog.id)}
+          aktionen={aktionen}
+          gesperrtGrund={schreibGrund ?? KEIN_SCHREIBRECHT_IM_EINSATZ}
+          // Abgewählt wird erst, wenn entfernt ist: „Abbrechen“ lässt die Wahl stehen.
+          onSchliessen={() => setDialog(null)}
+          onEntfernt={() => waehle(null)}
+        />
+      ) : null}
       {dialog?.art === 'neu-anordnen' ? (
         <Rueckfrage
           titel="Neu anordnen?"

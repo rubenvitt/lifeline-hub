@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Seite 1 „Willkommen“ (Spec Helfer-App eigenes Handy, „Die Helfer-App“; `Phase.einrichten`): „Los
 /// geht's“ nimmt „Mein Handy“ an, darunter klein „Das ist ein geteiltes Gerät“. Beides führt zur
-/// Heimat.
+/// Heimat. Darunter „Patient sichten“: die Sichtung braucht keine Einrichtung (LLH-2445, E1).
 struct WillkommenSeite: View {
     @Bindable var modell: HelferModell
 
@@ -31,6 +31,8 @@ struct WillkommenSeite: View {
                     .buttonStyle(Textknopfstil())
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("geteiltes-geraet")
+                // Sichten ohne Einrichtung vom ersten Start an (E1, LLH-2445).
+                Sichtungskarte(sichtung: modell.sichtung)
             }
         }
     }

@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/wasBrennt.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/wasBrennt.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts]
 ---
 
 ## Überblick
@@ -118,11 +118,20 @@ nicht mehr. Ist die Lagekarte im Einsatz ausgeblendet, zeigt der Monitor auch ke
 
 1. Drei Sekunden lang auf die Statusleiste drücken. Das Gerätemenü öffnet sich.
 
-   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Tag“, „Nacht“, „Automatik“, den Helligkeitsstufen und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
+   ![Gerätemenü des Lagemonitors mit „Vollbild“, „Neu laden“, „Hell“, „Dunkel“, „System“, den Helligkeitsstufen, „Gerät abmelden …“ und „Schließen“](../bilder/lagemonitor/geraetemenue.png)
 
-2. „Vollbild“ oder „Neu laden“ wählen, die Darstellung („Tag“, „Nacht“, „Automatik“) oder eine
+2. „Vollbild“ oder „Neu laden“ wählen, die Darstellung („Hell“, „Dunkel“, „System“) oder eine
    Helligkeit von 100 % bis 20 % einstellen.
 3. „Schließen“ wählen. Ohne Bedienung schließt das Menü nach 30 Sekunden von selbst.
+
+### Monitor abmelden
+
+1. Im Gerätemenü „Gerät abmelden …“ wählen. Das Menü fragt zurück: „Gerät abmelden?“
+
+   ![Rückfrage „Gerät abmelden?“ im Gerätemenü des Lagemonitors mit dem Hinweis „Der Monitor verlässt den Einsatz. Erneut koppeln nur mit neuem Code.“ und den Knöpfen „Abbrechen“ und „Abmelden“](../bilder/lagemonitor/abmelden.png)
+
+2. „Abmelden“ wählen. Der Monitor verlässt den Einsatz und zeigt „Gerät koppeln“.
+   „Abbrechen“ führt zurück ins Gerätemenü, ohne etwas zu ändern.
 
 ## Hintergrund
 
@@ -181,3 +190,7 @@ Wie jedes gekoppelte Gerät verliert der Monitor seinen Zugriff mit dem Widerruf
 Kopplung oder dem Abschluss des Einsatzes und zeigt dann „Kopplung beendet“. Für einen
 Dauerbetrieb über 24 Stunden verlängert die Einsatzleitung die Kopplung rechtzeitig (siehe
 [Geräte koppeln](geraete-koppeln.md)).
+
+„Gerät abmelden …“ beendet nur die Anmeldung des Monitors; die Kopplung bleibt in der Liste der
+Einsatzleitung stehen, bis sie abläuft oder widerrufen wird. Zurück kommt der Monitor nur mit
+einem neuen Code (siehe [Gerät bedienen](geraet-bedienen.md)).

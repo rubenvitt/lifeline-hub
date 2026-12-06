@@ -76,6 +76,7 @@ import { Marke } from '../components/instrument/Marke';
 import MitgliederKlappteil, { type AnlageMitglied } from './MitgliederKlappteil';
 import { useAdressSuche } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
+import { ereignisZukunft } from '../components/ungewoehnlich';
 
 /** Werte des Anlegedialogs (`begonnen_at` als Zeitpunkt aus der `ZeitpunktEingabe`). */
 interface AnlegeWerte {
@@ -732,6 +733,9 @@ function EinsaetzeInhalt() {
           // Ein Fehler im eingeklappten Teil bliebe sonst unsichtbar (LFH-974).
           if (felder.some((f) => f.startsWith('mitglieder'))) setMitgliederOffen(true);
         }}
+        // Eine Alarmzeit in der Zukunft ist ungewöhnlich, nicht verboten: vorab geplant wird im
+        // Planungsmodul (LLH-2468).
+        ungewoehnlich={{ felder: { begonnen_at: ereignisZukunft }, verb: 'anlegen' }}
         onFertig={dialogSchliessen}
         onAbbrechen={() => {
           // Der nächste Dialog öffnet ohne den Grund des vorigen Versuchs.
@@ -780,7 +784,8 @@ function EinsaetzeInhalt() {
           />
         </Feld>
         <Feld label="Alarmzeit" name="begonnen_at" rules={[pflicht('Alarmzeit')]}>
-          <ZeitpunktEingabe art="ereignis" style={{ width: '100%' }} />
+          {/* Den Abstand nennt die Hülle unter dem Feld (`ungewoehnlich`, LLH-2468). */}
+          <ZeitpunktEingabe art="ereignis" ohneZukunftHinweis style={{ width: '100%' }} />
         </Feld>
         <Feld label="Einsatzort" name="einsatzort">
           <Ortsfeld

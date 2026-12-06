@@ -7,8 +7,9 @@ import { meHandler, server } from '../test/server';
 import { renderMitProviders, setzeOnline } from '../test/utils';
 import PersonalDetailPage from './PersonalDetailPage';
 import PersonalTab from './PersonalTab';
-import { personalDetailPfad } from './stammdatenDetail';
+import { einheitVorlageDetailPath, personalDetailPfad } from './stammdatenDetail';
 import { adminFixture } from '../test/fixtures';
+import { einheitVorlageFixture } from '../test/einheitVorlagen';
 
 /**
  * Die Personal-Detailroute (LFH-346). Gegenstück zu `FahrzeugDetailPage.test.tsx`; dieselben
@@ -49,6 +50,8 @@ function handler(
 ) {
   server.use(
     meHandler(benutzer),
+    // Ohne eigene Angabe steht nichts in einer Vorlage (LLH-2416).
+    http.get('/api/unit-templates', () => HttpResponse.json([])),
     http.get('/api/personnel', () => HttpResponse.json(personal)),
     http.get('/api/personnel-suggestions', () =>
       HttpResponse.json({ traegerorganisation: ['DRK Musterstadt'] }),
@@ -219,6 +222,37 @@ describe('PersonalDetailPage (LFH-346 · A7)', () => {
 });
 
 /** LFH-733 (Spec `demo-daten`): der Seitenkopf kennzeichnet eine Demo-Person. */
+describe('PersonalDetailPage — Einheiten-Vorlagen (LLH-2416)', () => {
+  it('nennt die Vorlagen der Stammbesetzung mit Link auf die Vorlage', async () => {
+    handler();
+    server.use(
+      http.get('/api/unit-templates', () =>
+        HttpResponse.json([
+          einheitVorlageFixture({
+            id: 12,
+            name: 'Sanitätsgruppe',
+            personal: [
+              {
+                auch_in: [],
+                dienststatus: 'in_dienst',
+                ist_demo: false,
+                name: 'Thomas Müller',
+                personal_id: 5,
+              },
+            ],
+          }),
+        ]),
+      ),
+    );
+    renderRoute('/admin/stammdaten/personal/5');
+
+    expect(await screen.findByRole('link', { name: 'Sanitätsgruppe' })).toHaveAttribute(
+      'href',
+      einheitVorlageDetailPath(12),
+    );
+  });
+});
+
 describe('PersonalDetailPage — Demo-Marke', () => {
   it.each([
     [true, 'zeigt'],

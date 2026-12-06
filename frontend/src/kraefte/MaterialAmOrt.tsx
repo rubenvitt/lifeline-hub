@@ -72,6 +72,10 @@ import { useMaterialStatusQuittung } from './useStatusQuittung';
  * - Rechte (D9): bedienen nur mit Schreibrecht UND Freigabe Material. Ohne Freigabe zeigt der
  *   Baustein die Posten und die Auswahl gesperrt mit „Modul Material gesperrt“; ohne Schreibrecht
  *   (auch am Gerät) nur die Posten.
+ * - Posten unbekannt (`posten={null}`, LLH-2415): Fahrzeug und BR haben kein eigenes Material im
+ *   DTO, ohne Freigabe fehlt ihnen die Quelle. Der Baustein steht trotzdem da (M16, „Fehlende
+ *   Berechtigung wird benannt“): statt Leertext und Kopfzahl der Grund, einmal — mit Schreibrecht
+ *   neben der gesperrten Auswahl, sonst allein. Ein „Keine Beladung“ behauptete einen Leerstand.
  */
 
 /** Ein Posten am Ort, wie ihn jede Quelle liefern kann (das Einheit-DTO trägt keine Kategorie). */
@@ -83,7 +87,8 @@ export type MaterialAmOrtPosten = Pick<
 export interface MaterialAmOrtProps {
   einsatzId: number;
   ort: MaterialOrtRef;
-  posten: readonly MaterialAmOrtPosten[];
+  /** `null`: die Posten sind unbekannt (keine Quelle ohne Freigabe Material, LLH-2415). */
+  posten: readonly MaterialAmOrtPosten[] | null;
   /** Die Materialliste als Angebot der Auswahl; nur mit Freigabe Material abgefragt. */
   angebot?: { data: readonly ZuordnenPosten[] | undefined; isError: boolean };
   /** Schreibrecht im Einsatz, an einem Gerät `false`. */
@@ -134,7 +139,7 @@ const geloestStyle = (farbe: string) =>
 export default function MaterialAmOrt({
   einsatzId,
   ort,
-  posten,
+  posten: postenQuelle,
   angebot,
   darfSchreiben,
   materialFrei,
@@ -150,6 +155,8 @@ export default function MaterialAmOrt({
   const { setOrt, teileAufNach } = useMaterialOrt(einsatzId);
   const grundId = useId();
   const isBedienbar = darfSchreiben && materialFrei;
+  const isPostenUnbekannt = postenQuelle == null;
+  const posten = useMemo(() => postenQuelle ?? [], [postenQuelle]);
 
   /** Der Posten mit dem Ort-Feld dieses Orts: daraus baut `setOrt` das Lösen. */
   const amOrt = (id: number): OrtPosten => ({
@@ -352,9 +359,12 @@ export default function MaterialAmOrt({
           />
         </div>
       )}
-      {halten.rows.length === 0 && (
+      {/* Unbekannt nennt die Auswahl darunter den Grund; ohne sie steht er hier, allein. */}
+      {halten.rows.length === 0 && !(isPostenUnbekannt && darfSchreiben) && (
         <div>
-          <Typography.Text type="secondary">{leerText}</Typography.Text>
+          <Typography.Text type="secondary">
+            {isPostenUnbekannt ? (sperre ?? MODUL_MATERIAL_GESPERRT) : leerText}
+          </Typography.Text>
         </div>
       )}
       {halten.rows.map(({ p, isGeloest }) => {

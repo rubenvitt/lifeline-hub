@@ -2,6 +2,7 @@ import type { SkizzenBezug } from '../../api/fernmeldeskizzeVertrag';
 import type { Fernmeldenetz, NetzBaumKnoten, Rechtsquelle } from '../fernmeldeskizze';
 import { bedingungszeichenText } from '../skizzenZeichen';
 import { SCHRIFTFELD, stichleitungen } from './ebenen';
+import { anlegenEintrag } from '../../components/anlegenInAuswahl';
 import { istKontextTaste } from '../../components/useKontextMenue';
 
 /**
@@ -159,7 +160,8 @@ export function rechtGrund(recht: Rechtsquelle): string {
  */
 export const KEIN_SCHREIBRECHT_IM_EINSATZ = 'Kein Schreibrecht im Einsatz';
 
-function flaechenGrund(k: Bedienkontext): string | null {
+/** Warum die Fläche gar nichts schreibt (kein Schreibweg, schmaler Bildschirm); `null` = sie schreibt. */
+export function flaechenGrund(k: Bedienkontext): string | null {
   if (!k.aktionen) return KEIN_SCHREIBRECHT_IM_EINSATZ;
   if (k.mobil) return 'Am schmalen Bildschirm nur lesen';
   return null;
@@ -189,9 +191,11 @@ export function lageGrund(netz: Fernmeldenetz, k: Bedienkontext): string | null 
 export interface VerbindenZiel {
   /** `sg-<id>` oder Stellenschlüssel. */
   key: string;
-  art: 'schiene' | 'stelle';
+  art: 'schiene' | 'stelle' | 'anlegen';
   /** Sprechgruppen-ID bei Schienen. */
   sprechgruppeId: number | null;
+  /** Bei `anlegen` der Name der neuen Sprechgruppe (getrimmt), sonst `null`. */
+  name: string | null;
   label: string;
   /** Zweite Zeile: Rufname, Herkunft. */
   zusatz: string | null;
@@ -201,7 +205,8 @@ export interface VerbindenZiel {
  * Die Ziele von „Verbinden mit …“ für eine Stelle: zuerst Sprechgruppen (zuordnen; ohne die
  * schon zugeordneten, auch Katalog-Einträge ohne Schiene), dann Stellen (Punkt-zu-Punkt; ohne
  * die Stelle selbst). Schienen nur mit Recht am Datensatz der Stelle, Stellen nur mit Recht auf
- * den Stab (D8). Gesucht wird ohne Groß-/Kleinschreibung in Zeichen, Bezeichnung und Rufname.
+ * den Stab (D8). Als letztes Ziel „‹Name› als Sprechgruppe anlegen“, wenn die Suche einen Namen
+ * trägt, den es nicht gibt (LLH-2413; nur mit Recht am Datensatz der Stelle). Gesucht wird ohne Groß-/Kleinschreibung in Zeichen, Bezeichnung und Rufname.
  */
 export function verbindenZiele(
   netz: Fernmeldenetz,
@@ -226,6 +231,7 @@ export function verbindenZiele(
           key: `sg-${s.id}`,
           art: 'schiene' as const,
           sprechgruppeId: s.id,
+          name: null,
           label: bedingungszeichenText(s.betriebsart, s.bezeichnung),
           zusatz: s.einsatz_lokal ? 'einsatzlokal' : null,
         }))
@@ -239,11 +245,35 @@ export function verbindenZiele(
             key: s.key,
             art: 'stelle' as const,
             sprechgruppeId: null,
+            name: null,
             label: s.bezeichnung,
             zusatz: s.rufname,
           }))
       : [];
-  return [...schienen, ...stellen];
+  // Findet die Suche weder eine Sprechgruppe noch eine Stelle dieses Namens (gleich bis auf
+  // Groß/Klein und Rand, Sprechgruppen über beide Betriebsarten; Stellen nur, soweit sie als Ziel
+  // bereitstehen), steht als letztes Ziel „… als Sprechgruppe anlegen“.
+  const neu = von.schreibbar
+    ? anlegenEintrag(suche, 'Sprechgruppe', null, [
+        ...netz.sprechgruppen.map((s) => s.bezeichnung),
+        ...(netz.rechte.fernmeldewesen === true
+          ? netz.stellen.filter((s) => s.key !== quelle).map((s) => s.bezeichnung)
+          : []),
+      ])
+    : null;
+  const anlegen: VerbindenZiel[] = neu
+    ? [
+        {
+          key: 'anlegen',
+          art: 'anlegen',
+          sprechgruppeId: null,
+          name: suche.trim(),
+          label: neu.label,
+          zusatz: null,
+        },
+      ]
+    : [];
+  return [...schienen, ...stellen, ...anlegen];
 }
 
 const BEZUG_ART = {

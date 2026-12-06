@@ -9,7 +9,7 @@ import { adminFixture } from '../test/fixtures';
 import { EINHEIT_TYPEN, RETTUNGSSTAFFEL, SANITAETSZUG, VORLAGEN } from '../test/einheitVorlagen';
 import { STAMMDATEN_RECHTE_TEXT } from './rechteText';
 import EinheitVorlageDetailPage from './EinheitVorlageDetailPage';
-import { einheitVorlageDetailPath } from './stammdatenDetail';
+import { einheitVorlageDetailPath, fahrzeugDetailPfad } from './stammdatenDetail';
 import { waehle } from '../test/auswahlListe';
 
 /** LLH-1042: Detailseite einer Einheiten-Vorlage (Spec `einheit-vorlagen`). */
@@ -570,6 +570,142 @@ describe('EinheitVorlageDetailPage', () => {
     expect(screen.queryByLabelText('Person wählen')).toBeNull();
     expect(within(panel('Material')).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Material wählen')).toBeNull();
+  });
+});
+
+/**
+ * LLH-2416 (`frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“, Punkte 2 und 4): in
+ * der Vorlage Fahrzeug, Person und Material an Ort und Stelle anlegen; das Neue ist danach gewählt,
+ * „… hinzufügen“ nimmt es auf. Das Fahrzeug der Stammbesetzung und der Ort einer Material-Position
+ * stehen als Link in der Zeile.
+ */
+describe('EinheitVorlageDetailPage — anlegen und verweisen (LLH-2416)', () => {
+  it('legt ein unbekanntes Fahrzeug mit dem Funkrufnamen an und nimmt es auf', async () => {
+    const calls = handler();
+    const angelegt: unknown[] = [];
+    server.use(
+      http.post('/api/vehicles', async ({ request }) => {
+        angelegt.push(await request.json());
+        return HttpResponse.json(fahrzeug(99, 'RTW 9'), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderDetail(SANITAETSZUG.id);
+    const fahrzeuge = await screen.findByRole('region', { name: 'Fahrzeuge' });
+    await user.type(within(fahrzeuge).getByRole('combobox', { name: 'Fahrzeug wählen' }), 'RTW 9');
+    await waehle('Fahrzeug wählen', '„RTW 9“ als Fahrzeug anlegen');
+    await waitFor(() => expect(angelegt).toEqual([{ funkrufname: 'RTW 9' }]));
+
+    await user.click(within(fahrzeuge).getByRole('button', { name: /Fahrzeug hinzufügen$/ }));
+    await waitFor(() => expect(calls.fahrzeuge).toEqual([{ fahrzeug_ids: [31, 99] }]));
+  });
+
+  it('bietet zu einem vorhandenen Funkrufnamen kein Anlegen an', async () => {
+    handler();
+    const user = userEvent.setup();
+    renderDetail(SANITAETSZUG.id);
+    const fahrzeuge = await screen.findByRole('region', { name: 'Fahrzeuge' });
+    await user.type(
+      within(fahrzeuge).getByRole('combobox', { name: 'Fahrzeug wählen' }),
+      'Rotkreuz Musterstadt 83-3',
+    );
+    expect(screen.queryByTitle('„Rotkreuz Musterstadt 83-3“ als Fahrzeug anlegen')).toBeNull();
+  });
+
+  it('legt eine unbekannte Person mit dem Namen an und nimmt sie in die Stammbesetzung', async () => {
+    const calls = handler();
+    const angelegt: unknown[] = [];
+    server.use(
+      http.post('/api/personnel', async ({ request }) => {
+        angelegt.push(await request.json());
+        return HttpResponse.json(person(98, 'Neu Nina', 'mannschaft'), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderDetail(SANITAETSZUG.id);
+    const besetzung = await screen.findByRole('region', { name: 'Stammbesetzung' });
+    await user.type(within(besetzung).getByRole('combobox', { name: 'Person wählen' }), 'Neu Nina');
+    await waehle('Person wählen', '„Neu Nina“ als Person anlegen');
+    await waitFor(() => expect(angelegt).toEqual([{ name: 'Neu Nina' }]));
+
+    await user.click(within(besetzung).getByRole('button', { name: /Person hinzufügen$/ }));
+    await waitFor(() =>
+      expect(calls.personal).toEqual([
+        {
+          personal: [
+            { personal_id: 41, fahrzeug_id: 31, staerke_position: 'fuehrer' },
+            { personal_id: 98 },
+          ],
+        },
+      ]),
+    );
+  });
+
+  it('bietet Material als Gerät oder als Verbrauchsgut an und legt es mit der Art an', async () => {
+    const calls = handler();
+    const angelegt: unknown[] = [];
+    server.use(
+      http.post('/api/material', async ({ request }) => {
+        angelegt.push(await request.json());
+        return HttpResponse.json(material(97, 'Spineboard', 'geraet'), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderDetail(RETTUNGSSTAFFEL.id);
+    const paneel = await screen.findByRole('region', { name: 'Material' });
+    await user.type(
+      within(paneel).getByRole('combobox', { name: 'Material wählen' }),
+      'Spineboard',
+    );
+    await waitFor(() =>
+      expect(screen.getByTitle('„Spineboard“ als Verbrauchsgut anlegen')).toBeInTheDocument(),
+    );
+    await waehle('Material wählen', '„Spineboard“ als Gerät anlegen');
+    await waitFor(() =>
+      expect(angelegt).toEqual([
+        {
+          bezeichnung: 'Spineboard',
+          art: 'geraet',
+          kategorie: null,
+          bestandsnummer: null,
+          traegerorganisation: null,
+          standort: null,
+          bemerkung: null,
+        },
+      ]),
+    );
+
+    await user.click(within(paneel).getByRole('button', { name: /Material hinzufügen$/ }));
+    await waitFor(() =>
+      expect(calls.material).toEqual([
+        {
+          material: [
+            { material_id: 61, menge: 50, fahrzeug_id: null },
+            { material_id: 62, menge: 1, fahrzeug_id: 32 },
+            { material_id: 97, menge: 1 },
+          ],
+        },
+      ]),
+    );
+  });
+
+  it('nennt das Fahrzeug der Stammbesetzung als Link in der Zeile', async () => {
+    handler();
+    renderDetail(SANITAETSZUG.id);
+    const besetzung = await screen.findByRole('region', { name: 'Stammbesetzung' });
+    expect(
+      within(besetzung).getByRole('link', { name: 'Rotkreuz Musterstadt 11-1' }),
+    ).toHaveAttribute('href', fahrzeugDetailPfad(31));
+  });
+
+  it('nennt den Ort einer Material-Position als Link in der Zeile', async () => {
+    handler();
+    renderDetail(RETTUNGSSTAFFEL.id);
+    const paneel = await screen.findByRole('region', { name: 'Material' });
+    expect(within(paneel).getByRole('link', { name: 'Rotkreuz Musterstadt 83-1' })).toHaveAttribute(
+      'href',
+      fahrzeugDetailPfad(32),
+    );
   });
 });
 

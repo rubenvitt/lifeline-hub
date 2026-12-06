@@ -508,7 +508,11 @@ function BefehlDetail() {
             koerperPolster
           >
             {/* Am Schirm; auf Papier trägt ihn der Druckkopf (LLH-1172). */}
-            <VerteilerAnzeige verteiler={befehl.verteiler} className="befehl-no-print" />
+            <VerteilerAnzeige
+              einsatzId={einsatzId}
+              verteiler={befehl.verteiler}
+              className="befehl-no-print"
+            />
             {/* h3 unter dem Paneel (h2); die Druckklasse bleibt an der Vollseite. */}
             <BefehlLesefassung
               className="befehl-druck"

@@ -59,6 +59,18 @@ export function zielVorgabe(raeume: readonly ZielRaum[]): string {
 }
 
 /**
+ * Name eines nicht aufgelösten Raums zur Kennung (LLH-2412, „Nachforderung für diesen BR“), sonst
+ * `null`: ein aufgelöster Raum steht nicht in der Auswahl und wäre beim Absenden Freitext.
+ */
+export function zielRaumName(
+  raeume: readonly ZielRaum[],
+  brId: number | null | undefined,
+): string | null {
+  if (brId == null) return null;
+  return raeume.find((r) => r.id === brId && offen(r))?.bezeichnung ?? null;
+}
+
+/**
  * Text → Ziel: ein nicht aufgelöster Raum gleichen Namens, sonst ein Abschnitt gleichen Namens,
  * sonst Freitext. Leer heißt ohne Ziel.
  */
