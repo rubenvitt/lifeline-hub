@@ -18,6 +18,7 @@ import { listeEinheiten } from '../api/einheiten';
 import { listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeEinheitenPerioden } from '../api/kraefteZeitachse';
 import { einsatzKeys } from '../api/queryKeys';
+import { fetchSchichtplan } from '../api/schichtplan';
 import type { Abloesung, AbloesungStatus } from '../api/types';
 import AbloesungKarte from '../abloesung/AbloesungKarte';
 import {
@@ -195,11 +196,29 @@ export default function AbloesungPage() {
   });
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  // Ohne Parameter die Vorgabe der Seite: im Sanitätsdienst (Einsatz-Vorlage „Sanitätsdienst“)
-  // der Schichtplan, sonst die laufenden Schichten (LLH-1554). Die Seite zeigt erst mit dem
-  // Einsatz etwas, die Vorgabe steht also, bevor eine Ansicht gerendert wird.
+  // Ohne Parameter die Vorgabe der Seite: im Sanitätsdienst (Einsatz-Vorlage „Sanitätsdienst“,
+  // LLH-1554) und in jedem Einsatz, dessen Schichtplan einen Block hat (LLH-2316), der
+  // Schichtplan, sonst die laufenden Schichten. Der Plan kommt unter dem Key der
+  // Schichtplan-Ansicht, die ihn also aus dem Cache liest. Die Seite zeigt erst mit dem Einsatz
+  // und dem ersten Versuch am Plan etwas, die Vorgabe steht also, bevor eine Ansicht gerendert
+  // wird; scheitert oder pausiert der Plan, entscheidet die Einsatzart allein (ohne auf
+  // Wiederholungen zu warten).
+  const planQuery = useQuery({
+    queryKey: einsatzKeys.schichtplan(einsatzId),
+    queryFn: () => fetchSchichtplan(einsatzId),
+  });
+  // Gewartet wird nur auf den ersten Versuch: ohne Netz pausiert die Abfrage („paused“), und nach
+  // einem Fehler fragt die Schichtplan-Ansicht beim Einhängen neu (der Fehlerzähler beginnt dann
+  // wieder bei 0); `errorUpdatedAt` bleibt, sonst hängte die Seite die Ansicht im Kreis aus und ein.
+  const planOffen =
+    planQuery.isPending &&
+    planQuery.fetchStatus === 'fetching' &&
+    planQuery.failureCount === 0 &&
+    planQuery.errorUpdatedAt === 0;
   const vorgabeAnsicht: Ansicht =
-    einsatzQuery.data?.einsatzart === 'sanitaetsdienst' ? 'plan' : 'laufend';
+    einsatzQuery.data?.einsatzart === 'sanitaetsdienst' || (planQuery.data?.bloecke.length ?? 0) > 0
+      ? 'plan'
+      : 'laufend';
   const ansicht: Ansicht = parseAbloesungAnsicht(searchParams) ?? vorgabeAnsicht;
   // Über `useAdressAenderung` (LLH-1826): baut auf anderen Schreibern im selben Zug auf
   // (`vergangen`, die Räumung von `?schicht=`), statt vom Stand des Renders zu schreiben.
@@ -739,7 +758,7 @@ export default function AbloesungPage() {
     personalFrei: freigabeVon('personal', freigabenQuery.data),
   });
 
-  if (einsatzQuery.isLoading) {
+  if (einsatzQuery.isLoading || (planOffen && parseAbloesungAnsicht(searchParams) == null)) {
     return (
       <div style={{ textAlign: 'center', paddingTop: flaeche.zustandOben }}>
         <Spin size="large" />
