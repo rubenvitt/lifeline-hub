@@ -9,7 +9,10 @@ import { Segmentleiste, Textstufe, monoStil } from '../components/instrument';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben, isEinsatzGesperrt } from '../einsatz/schreibrecht';
+import { darfBeantragen, isEinsatzGesperrt } from '../einsatz/schreibrecht';
+import { useAuth } from '../auth/AuthContext';
+import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
+import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import {
   ladeSchadenKennzahlen,
@@ -248,6 +251,12 @@ const schadenKarte = (einsatzId: number): Kartenplan<Schaden, SchadenSpaltenKey>
   sekundaer: ['ort', 'ausmass', 'seit'],
 });
 
+/** Ein beantragter Schaden in der Liste über den Schäden: Typ und Ort aus den erfassten Daten. */
+function schadenAntragText(daten: { typ?: SchadenTyp; ort?: string }): string {
+  const typ = daten.typ ? TYP_LABEL[daten.typ] : 'Schaden';
+  return daten.ort ? `${typ} · ${daten.ort}` : typ;
+}
+
 export default function SchaedenPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
@@ -326,7 +335,13 @@ export default function SchaedenPage() {
     queryFn: () => ladeSchadenKennzahlen(einsatzId, filterOhneStatus),
   });
 
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  // Erfassen ist beantragbar (LLH-2495): am Spiegel ein Antrag, ohne Netz vorgemerkt. Bearbeiten
+  // und Löschen stehen auf der Detailseite und bleiben bei `darfImEinsatzSchreiben`.
+  const darfSchreibenRoh = darfBeantragen(einsatzQuery.data);
+  // Auf diesem Gerät vorgemerkte oder am Spiegel beantragte Schäden: über der Liste, nicht in ihr
+  // und nicht in den Kennzahlen (Muster `LagemeldungenPage`, LLH-1758).
+  const { benutzer } = useAuth();
+  const schaedenAmGeraet = useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'schaden');
   // CSV des ganzen Einsatzes (LLH-1115): alle Schäden, Gefahr und Schadensgrad in Worten. Lesen,
   // ohne Schreib-Riegel.
   const csvExport = useCsvExport(einsatzId, 'schaeden', ladeSchaedenExport);
@@ -361,7 +376,7 @@ export default function SchaedenPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfBeantragen(einsatz);
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -452,6 +467,27 @@ export default function SchaedenPage() {
         onWechsel={wechsleSicht}
         optionen={SCHAEDEN_SICHTEN.map((s) => ({ wert: s.key, label: s.label }))}
         style={{ marginBottom: token.margin }}
+      />
+
+      <BeantragtListe
+        titel="Nicht gesendet"
+        eintraege={schaedenAmGeraet
+          .filter((v) => v.antrag == null)
+          .map((v) => ({
+            schluessel: `vorgemerkt-${v.id}`,
+            text: v.aktion.bezeichnung,
+            zeit: v.erstellt_at,
+          }))}
+      />
+      <BeantragtListe
+        titel="Beantragte Schäden"
+        eintraege={schaedenAmGeraet
+          .filter((v) => v.antrag != null)
+          .map((v) => ({
+            schluessel: `antrag-${v.antrag!.id}`,
+            text: schadenAntragText(v.aktion.daten),
+            zeit: v.erstellt_at,
+          }))}
       />
 
       {listeGescheitert ? (
