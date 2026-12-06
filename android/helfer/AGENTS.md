@@ -30,9 +30,26 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   und Texte wie iOS: jeder feste Text steht als Konstante in `Anzeige`, der Wortlaut in
   `helfer-einrichtung.json` („texte“); `AnzeigeTexteTest` prüft beide Kerne dagegen.
 - **Ortung** (ADR-0101): nur ein Vordergrund-Dienst vom Typ `location`, nie
-  `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht, Start nur aus dem Vordergrund;
-  sichtbar durch die Benachrichtigung des Dienstes. Kein Verlauf, nur die letzte Position, nur im
-  Speicher.
+  `ACCESS_BACKGROUND_LOCATION`; nur solange eine Kopplung besteht (Ausnahme: der Fundort der
+  Sichtung), Start nur aus dem Vordergrund; sichtbar durch die Benachrichtigung des Dienstes. Kein
+  Verlauf, nur die letzte Position, nur im Speicher.
+- **Sichtung am Handy** (LLH-2446, Entwurf LLH-2443, ADR-0156; wie iOS, `ios/Helfer/AGENTS.md`):
+  Sichten geht ohne Einrichtung, Server und Einsatz, auch von „Willkommen“ aus; die Seiten liegen
+  als Vollbild-Ebene über jeder Phase (`SichtungEbene` in `Wurzel`), die Zurück-Taste geht Schritt
+  für Schritt (`SichtungsModell.zurueck`). Was gilt, entscheidet `Sichtungslage` im Kern mit den
+  Fällen `src-tauri/faelle/helfer-sichtung.json`; `SichtungsModell` führt nur aus. Keine Namen von
+  Patienten. Ablage nur in `dienste/Sichtungsablage.kt`: `sichtung.bin` in `noBackupFilesDir`
+  (`allowBackup="false"`), AES/GCM mit eigenem Schlüssel im Android Keystore
+  (`helfer-sichtung`); eine Ablage, die da ist, deren Schlüssel der Keystore aber nicht hergibt,
+  wird nie überschrieben und ihr Schlüssel nie ersetzt. „Sichtung beenden“ und die 72-h-Frist
+  nehmen Datei und Schlüssel. Das PDF (`dienste/Sichtungspdf.kt`, `PdfDocument`) liegt nur in
+  `cacheDir/sichtung/` und geht über den `FileProvider` `…sichtung` an die gewählte App; weil die
+  Ziel-App es oft erst nach der Rückkehr des Teilen-Menüs liest, nimmt die App es beim nächsten
+  Teilen, beim Beenden und beim Start. Der Scanner liest dort auch die Barcodes der Taschen
+  (`TASCHENFORMATE`). **Fundort:** die einzige Ortung ohne Kopplung und ohne Dienst ist eine
+  Messung je neu erfasstem Patienten (`dienste/Fundortmessung.kt`): Recht fein oder grob, gefragt
+  vor dem ersten „Patient sichten“, nur aus der geöffneten App, höchstens 6 s, gespeichert nur am
+  Patienten, ohne Verlauf; ohne Freigabe kein Fundort.
 - **Ruhe statt Ende** (403 `no_role`/`tracking_off`): Phase `Ruht` im Kern, der Dienst stoppt
   (Benachrichtigung weg), Kopplung und Sitzung bleiben; die App prüft jede Minute
   (`Ruhegrund.PRUEFABSTAND_S`: Zustand, bei `pruefeMitFortsetzen` dazu `{paused: false}`) und ortet
