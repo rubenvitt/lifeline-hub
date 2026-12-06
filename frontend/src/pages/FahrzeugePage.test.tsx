@@ -2889,7 +2889,7 @@ describe('FahrzeugePage · Beladung im Aufklapper (LLH-1225 Teil II, design.md D
     );
   });
 
-  it('ohne Freigabe Material: kein Block „Beladung“, und die Materialliste wird nicht abgefragt', async () => {
+  it('ohne Freigabe Material: „Beladung“ steht gesperrt mit Grund, die Materialliste wird nicht abgefragt (LLH-2415)', async () => {
     server.use(
       http.get('/api/incidents/:einsatzId/module-access', () =>
         HttpResponse.json(freigabenFixture({ material: { zugriff: false } })),
@@ -2898,11 +2898,14 @@ describe('FahrzeugePage · Beladung im Aufklapper (LLH-1225 Teil II, design.md D
     const { client } = render(einsatz(), [], ef, [], [], { material: MATERIAL });
     await aufklappen();
     await screen.findByText('Kraft zur Besatzung …');
-    // Erst wenn die Freigaben geladen sind, sagt das Fehlen des Blocks etwas über das Gate.
-    await waitFor(() =>
-      expect(client.getQueryState(einsatzKeys.modulFreigaben(7))?.status).toBe('success'),
-    );
-    expect(block()).toBeNull();
+    // M16: der Block fehlt nicht, er nennt die Sperre statt der (unbekannten) Posten.
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(within(block()).getByText('Beladung')).toBeInTheDocument();
+    expect(within(block()).queryByText('Keine Beladung')).toBeNull();
+    expect(within(block()).queryByText('Stromerzeuger')).toBeNull();
+    const feld = within(block()).getByRole('combobox', { name: 'Material zuordnen' });
+    expect(feld).toBeDisabled();
+    expect(feld).toHaveAccessibleDescription('Modul Material gesperrt');
     // Nie abgefragt: weder Daten noch ein Abruf unter dem Schlüssel der Materialliste.
     expect(client.getQueryState(einsatzKeys.material(7))?.dataUpdatedAt ?? 0).toBe(0);
     expect(client.getQueryState(einsatzKeys.material(7))?.fetchStatus ?? 'idle').toBe('idle');
