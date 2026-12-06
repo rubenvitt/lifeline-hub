@@ -17,7 +17,6 @@ use crate::einsatz::verbindungen::{self, VerbindungBody};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
-use crate::katalog::StatusKategorie;
 use crate::live::LiveEvent;
 use crate::personal::quali_soll::{self, QualiSollEingabe};
 use crate::routes::support::{
@@ -1663,62 +1662,22 @@ pub(crate) async fn handstatus_setzen(
 ) -> Result<Option<HandStatusRuecknahmeBeleg>, AppError> {
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();
-    let (beruehrt, wieder_verfuegbar, etb_id, beleg) = crate::write_retry!(&state.pool, |conn| {
-        let mut beruehrt = crate::zeitachse::repo::Beruehrt::default();
-        let mut wieder_verfuegbar = false;
-        let mut etb_id = None;
-        let mut beleg = None;
-        if let Some(w) = einheit_repo::setze_hand_status_tx(
+    let crate::einheit::handstatus::HandstatusGeschrieben {
+        beruehrt,
+        wieder_verfuegbar,
+        etb_id,
+        beleg,
+    } = crate::write_retry!(&state.pool, |conn| {
+        crate::einheit::handstatus::setzen_tx(
             conn,
             einsatz_id,
             eid,
             status_id,
-            Some(benutzer_id),
+            benutzer_id,
+            startwert,
             &jetzt,
         )
-        .await?
-        {
-            // Beleg für „Rückgängig“ (LLH-1986), nur bei einem echten Wechsel.
-            beleg = w.zuruecknehmbar.then(|| HandStatusRuecknahmeBeleg {
-                vorher_status_id: w.vorher_id,
-                status_id,
-                gesetzt_at: jetzt.clone(),
-            });
-            wieder_verfuegbar =
-                StatusKategorie::wird_wieder_verfuegbar(w.vorher_kategorie, w.nachher_kategorie);
-            // LFH-552: ein markierter Handstatus wirkt wie ein Wechsel an der Einheit.
-            if let Some(sid) = status_id {
-                if let Some((_, ereignis, b)) = crate::zeitachse::repo::aus_einheit_handstatus_tx(
-                    conn,
-                    einsatz_id,
-                    benutzer_id,
-                    eid,
-                    sid,
-                    &jetzt,
-                )
-                .await?
-                {
-                    einheit_repo::merke_status_ereignis_tx(conn, einsatz_id, eid, ereignis).await?;
-                    beruehrt = b;
-                }
-            }
-            etb_id = Some(
-                crate::etb::system_audit_tx(
-                    conn,
-                    einsatz_id,
-                    benutzer_id,
-                    startwert,
-                    &format!(
-                        "Einheit «{}»: Status «{}» → «{}»",
-                        w.name,
-                        w.vorher.as_deref().unwrap_or("—"),
-                        w.nachher.as_deref().unwrap_or("—")
-                    ),
-                )
-                .await?,
-            );
-        }
-        Ok((beruehrt, wieder_verfuegbar, etb_id, beleg))
+        .await
     })?;
     super::etb_verteilen(state, einsatz_id, etb_id);
     sse_einheit(state, einsatz_id, eid);
