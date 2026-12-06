@@ -1844,7 +1844,12 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
     const { container } = rendereKanal();
     await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
     const z = zeile(container, 9);
-    await userEvent.click(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ }));
+    // Die Spalte trägt nur das ⋮, „Teilnehmer hinzufügen …“ ist sein erster Eintrag.
+    expect(within(z).queryByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeNull();
+    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+    await userEvent.click(
+      within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'DMO 999 zuordnen' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1854,7 +1859,7 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
       within(menue())
         .getAllByRole('menuitem')
         .map((m) => m.textContent),
-    ).toEqual(['Bearbeiten …', 'Entfernen']);
+    ).toEqual(['Teilnehmer hinzufügen …', 'Bearbeiten …', 'Entfernen']);
     await userEvent.click(within(menue()).getByRole('menuitem', { name: 'Bearbeiten …' }));
     expect(
       await screen.findByRole('dialog', { name: 'Sprechgruppe bearbeiten' }),
@@ -1877,8 +1882,10 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
       expect(within(zeile(container, 1)).getByRole('link', { name: '1. Zug' })).toBeVisible(),
     );
     const z = zeile(container, 1);
-    expect(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeEnabled();
-    expect(within(z).queryByRole('button', { name: 'Aktionen zu TMO 311' })).toBeNull();
+    await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu TMO 311' }));
+    const eintraege = within(menue()).getAllByRole('menuitem');
+    expect(eintraege.map((m) => m.textContent)).toEqual(['Teilnehmer hinzufügen …']);
+    expect(eintraege[0]).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('einen Teilnehmer lösen: DELETE, dann „Gelöst“ und „Rückgängig“, das PUT desselben Pfads', async () => {
@@ -1921,12 +1928,14 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
       act(() => setzeOnline(false));
       const z = zeile(container, 9);
       await waitFor(() =>
-        expect(within(z).getByRole('button', { name: /Teilnehmer hinzufügen/ })).toBeDisabled(),
-      );
-      expect(within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar')).toHaveLength(
-        1,
+        expect(
+          within(kanal(container)).getAllByText('Ohne Verbindung nicht änderbar'),
+        ).toHaveLength(1),
       );
       await userEvent.click(within(z).getByRole('button', { name: 'Aktionen zu DMO 999' }));
+      expect(
+        within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
+      ).toHaveAttribute('aria-disabled', 'true');
       expect(within(menue()).getByRole('menuitem', { name: /^Entfernen/ })).toHaveAttribute(
         'aria-disabled',
         'true',
@@ -1963,9 +1972,12 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
     vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
     const { container } = rendereKanal();
     await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
+    await userEvent.click(
+      within(zeile(container, 9)).getByRole('button', { name: 'Aktionen zu DMO 999' }),
+    );
     expect(
-      within(zeile(container, 9)).getByRole('button', { name: /Teilnehmer hinzufügen/ }),
-    ).toBeDisabled();
+      within(menue()).getByRole('menuitem', { name: 'Teilnehmer hinzufügen …' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     expect(within(kanal(container)).getAllByText('Kein Schreibrecht im Einsatz')).toHaveLength(1);
   });
 

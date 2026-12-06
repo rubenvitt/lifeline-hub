@@ -2,8 +2,8 @@
  * Bedienung der Kanalbelegung (Funkplan › Sprechgruppen, LLH-2413): die Kanalbelegung ist das Ende
  * „Sprechgruppe“ der Verknüpfung zu Führungsstelle, Abschnitt, Einheit, externer Stelle und
  * Komponente (`fernmeldewesen/AGENTS.md`, „Sprechgruppen“). Hier steht, was die Zeile und ihre
- * Teilnehmer anbieten: „Teilnehmer hinzufügen …“, das ⋮ der einsatzlokalen Zeile („Bearbeiten …“,
- * „Entfernen“) und je Teilnehmer „Aus ‹Zeichen› lösen“ mit Rückgängig.
+ * Teilnehmer anbieten: das ⋮ der Zeile („Teilnehmer hinzufügen …“, bei der einsatzlokalen dazu
+ * „Bearbeiten …“, „Entfernen“) und je Teilnehmer „Aus ‹Zeichen› lösen“ mit Rückgängig.
  *
  * Geschrieben wird nur über `SkizzenAktionen` (`ordneZu`, `loese`), dieselben Einzelwege wie am
  * anderen Ende. Eine selbst gelöste Zeile hält ihre Stelle als „Gelöst · Rückgängig“
@@ -38,7 +38,7 @@ export interface KanalBedienung {
 export const kanalZeichen = (z: Pick<SprechgruppenZeile, 'betriebsart' | 'bezeichnung'>) =>
   bedingungszeichenText(z.betriebsart, z.bezeichnung);
 
-/** „Teilnehmer hinzufügen …“: die Primäraktion jeder Zeile, auch der Katalogzeile. */
+/** „Teilnehmer hinzufügen …“ als sichtbarer Knopf: nur der Kartenplan, die Tabelle führt es im ⋮. */
 export function kanalAktion(b: KanalBedienung): PrimaerAktion<SprechgruppenZeile> {
   return {
     etikett: 'Teilnehmer hinzufügen …',
@@ -48,24 +48,34 @@ export function kanalAktion(b: KanalBedienung): PrimaerAktion<SprechgruppenZeile
   };
 }
 
-type ZeilenSchluessel = 'bearbeiten' | 'entfernen';
+type ZeilenSchluessel = 'zuordnen' | 'bearbeiten' | 'entfernen';
 
 /**
- * Das ⋮ der Zeile: nur die einsatzlokale Sprechgruppe lässt sich bearbeiten und entfernen, eine
- * Katalogzeile bekommt keins (Stammdaten sind Admin-Fläche). Ohne Schreibweg stehen die Einträge
- * gesperrt da; „Entfernen“ nennt zusätzlich, was es sperrt (Teilnehmer nicht vollständig bekannt,
- * kein Schreibrecht an einem Teilnehmer).
+ * Das ⋮ der Zeile. Die Tabelle trägt nur das ⋮ (`mitZuordnen`): „Teilnehmer hinzufügen …“ steht
+ * als erster Eintrag darin, auch bei der Katalogzeile, denn der Knopf daneben sprengte am Fükw die
+ * Breite (e2e `funkplan.spec.ts`). Die Karte zeigt „Teilnehmer hinzufügen …“ als sichtbaren
+ * Knopf (`kanalAktion`) und lässt es im ⋮ weg, damit es nicht doppelt steht. Bearbeiten und
+ * Entfernen gibt es nur bei der einsatzlokalen Sprechgruppe (Stammdaten sind Admin-Fläche). Ohne
+ * Schreibweg stehen die Einträge gesperrt da; „Entfernen“ nennt zusätzlich, was es sperrt
+ * (Teilnehmer nicht vollständig bekannt, kein Schreibrecht an einem Teilnehmer).
  */
-export function kanalWeitere(b: KanalBedienung): WeitereAktionen<SprechgruppenZeile> {
+export function kanalWeitere(
+  b: KanalBedienung,
+  { mitZuordnen = false }: { mitZuordnen?: boolean } = {},
+): WeitereAktionen<SprechgruppenZeile> {
   return {
     eintraege: (z) => {
-      if (z.herkunft !== 'einsatzlokal') return [];
       const ohneWeg = b.aktionen === null;
+      const sperre = ohneWeg ? { gesperrt: true as const } : {};
+      const zuordnen: MenueEintrag<ZeilenSchluessel>[] = mitZuordnen
+        ? [{ key: 'zuordnen', label: 'Teilnehmer hinzufügen …', ...sperre }]
+        : [];
+      if (z.herkunft !== 'einsatzlokal') return zuordnen;
       const grund = ohneWeg ? null : (entfernenLage(b.netz, z.id, z.teilnehmer)?.gesperrt ?? null);
       const bearbeiten: MenueEintrag<ZeilenSchluessel> = {
         key: 'bearbeiten',
         label: 'Bearbeiten …',
-        ...(ohneWeg ? { gesperrt: true as const } : {}),
+        ...sperre,
       };
       const entfernen: MenueEintrag<ZeilenSchluessel> = {
         key: 'entfernen',
@@ -73,11 +83,12 @@ export function kanalWeitere(b: KanalBedienung): WeitereAktionen<SprechgruppenZe
         gefahr: true,
         ...(ohneWeg || grund ? { gesperrt: true as const } : {}),
       };
-      return [bearbeiten, entfernen];
+      return [...zuordnen, bearbeiten, entfernen];
     },
     zugaenglicherName: (z) => `Aktionen zu ${kanalZeichen(z)}`,
     onWahl: (key, z) => {
-      if (key === 'bearbeiten') b.onBearbeiten(z.id);
+      if (key === 'zuordnen') b.onZuordnen(z.id);
+      else if (key === 'bearbeiten') b.onBearbeiten(z.id);
       else if (key === 'entfernen') b.onEntfernen(z.id);
     },
   };

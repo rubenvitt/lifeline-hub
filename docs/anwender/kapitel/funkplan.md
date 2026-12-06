@@ -77,8 +77,9 @@ Für Einsatzleitung und Führungspersonal:
 
 Für Einsatzleitung und Führungspersonal:
 
-1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe „Teilnehmer hinzufügen …“ wählen. Es
-   öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505 zuordnen“; dort „Zuordnen“.
+1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen und „Teilnehmer
+   hinzufügen …“ wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
+   zuordnen“; dort „Zuordnen“.
 2. Zum Lösen beim Teilnehmer das Menü ⋮ öffnen und „Aus DMO 505 lösen“ wählen. Die Stelle bleibt
    mit „Gelöst“ an ihrem Platz stehen; „Rückgängig“ daneben ordnet sie wieder zu.
 

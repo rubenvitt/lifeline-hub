@@ -423,9 +423,11 @@ function TeilnehmerZelle({ zeile }: { zeile: SprechgruppenZeile }) {
 
 /**
  * Spalten der Darstellung „Sprechgruppen“ (design.md D8). Gegen dieselbe Fläche gewählt wie die
- * Tabelle (LFH-548 D4: 1050 px Contentbreite am Fükw mit offenem Panel): Σ Zahlbreiten 630 +
- * `mindestBreite` 300 = 930 px, Rest als Reserve. EINE fließende Spalte (Teilnehmer, LFH-523);
- * Kennung und Hinweis brechen um, statt die Summe zu sprengen. Im Druck neutralisiert
+ * Tabelle (LFH-548 D4: 1050 px Contentbreite am Fükw mit offenem Panel, ~992 px Tabellenfläche):
+ * Σ Zahlbreiten 590 + ⋮-Spalte 90 (kompakt, die Dichte am Fükw) + `mindestBreite` 300 = 980 px. Die
+ * Aktionsspalte trägt nur das ⋮, „Teilnehmer hinzufügen …“ steht als sein erster Eintrag
+ * (LLH-2413); ein Knopf daneben (284 px) sprengte die Fläche. EINE fließende Spalte (Teilnehmer,
+ * LFH-523); Kennung und Hinweis brechen um, statt die Summe zu sprengen. Im Druck neutralisiert
  * `druck/druck.css` die Breiten (A4 ohne Überhang, `e2e/funkplan-druck.spec.ts`).
  */
 const BETRIEBSART_WERTE = (['TMO', 'DMO'] as const).map((b) => ({ text: b, value: b }));
@@ -446,8 +448,7 @@ function sprechgruppenSpalten(
 ) {
   const aktionen = bedienung
     ? aktionsSpalte<SprechgruppenZeile>({
-        aktion: kanalAktion(bedienung),
-        weitere: kanalWeitere(bedienung),
+        weitere: kanalWeitere(bedienung, { mitZuordnen: true }),
         ...anzeige,
       })
     : null;
@@ -455,7 +456,7 @@ function sprechgruppenSpalten(
     {
       title: 'Sprechgruppe',
       key: 'sprechgruppe' as SprechgruppenSpalteKey,
-      width: 200,
+      width: 160,
       immerSichtbar: true,
       sortWert: (z) => z.bezeichnung,
       render: (_t, z) => (

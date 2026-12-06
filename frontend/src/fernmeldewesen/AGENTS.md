@@ -125,7 +125,8 @@ Netzes kommt dorthin, nie in eine Seite), Druckform außerhalb des Sichtbereichs
 **Sprechgruppen** (LFH-848 D8): dritte Darstellung des Funkplans (Reiter „Sprechgruppen“,
 `?ansicht=sprechgruppen`), flach. Sie ist die **Kanalbelegung** und das Ende „Sprechgruppe“ der
 Verknüpfung (LLH-2413, `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“): „Teilnehmer
-hinzufügen …“ öffnet den Zuordnen-Dialog, das ⋮ am Teilnehmer löst („Aus ‹Zeichen› lösen“, die
+hinzufügen …“ öffnet den Zuordnen-Dialog (in der Tabelle der erste Eintrag des ⋮ der Zeile, denn ein Knopf
+sprengte am Fükw die Breite; die Karte zeigt ihn als sichtbaren Knopf), das ⋮ am Teilnehmer löst („Aus ‹Zeichen› lösen“, die
 Stelle hält ihren Platz als „Gelöst · Rückgängig“), eine einsatzlokale Sprechgruppe lässt sich
 bearbeiten und entfernen (Katalogzeilen nur Teilnehmer, die Stammdaten sind Admin-Fläche).
 „Entfernen“ fragt zurück, löst die Zuordnungen über die Einzelwege (`fernmeldewesen/sprechgruppeEntfernen.ts`)
