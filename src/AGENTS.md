@@ -1662,6 +1662,13 @@ Specs `bereitstellungsraum-belegung` und `bereitstellungsraum-lagekarte`;
   Dispositions-Antworten liest `demo_herkunft` live per `EXISTS` (Stamm-`SPALTEN`,
   `SELECT_AUFGELOEST`), nie ein gespeichertes Flag. Darstellung: `frontend/AGENTS.md`, „Farbe
   und Zeichen“. Herleitung: `openspec/changes/archive/2026-10-01-lfh-733-demo-marke-stammdaten/design.md`.
+- **Übungskonten** (LLH-2316, ADR-0164): nur mit `{"uebungskonten": true}` und nur bei aktiver
+  Anmeldung mit Passwort (sonst 403). Einmalpasswort und Hash entstehen in der Route VOR
+  `write_retry!`; `src/demo` sieht nur Hashes. Das Passwort steht nur in der Antwort
+  (`no-store`), nie im Bericht, in der Spur oder im Log. Entfernen **deaktiviert** ein
+  Übungskonto (Sitzungen enden, Schlüssel widerrufen) und lässt die Marke `konto` stehen; der
+  nächste Import mit Häkchen nimmt es wieder. Ein fremdes Konto gleichen Namens ist 409. Stammdaten-
+  Verteilung: Bestand UND Lieferung behandeln ein markiertes Konto wie ein Gerätekonto.
 
 ## Backend — Aufbewahrung (LFH-23)
 

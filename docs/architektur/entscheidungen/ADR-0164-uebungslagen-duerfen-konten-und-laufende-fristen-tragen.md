@@ -36,6 +36,9 @@ herleitung:
 verlange 'fn scheduler_takt_nach_import_loest_nichts_aus' 'src/demo/import_tests.rs'
 verlange 'fn keine_alarmstufe_in_den_ersten_30_minuten' 'src/demo/import_tests.rs'
 verbiete 'crate::pegel' 'src/demo/**'
+verlange 'fn uebungskonto_bleibt_am_hub' 'tests/instanz_stammdaten.rs'
+verlange 'fn import_mit_uebungskonten_nennt_passwoerter_nur_in_der_antwort' 'tests/demo_daten.rs'
+verbiete 'einmalpasswort' 'src/demo/**'
 ```
 
 ## Kontext

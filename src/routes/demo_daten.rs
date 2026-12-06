@@ -12,22 +12,192 @@
 //! der Nutzlast `resync` über [`crate::live::LiveHub::publiziere_event`] auf den Kanal des alten
 //! Demo-Einsatzes. Nie aus der Transaktion heraus: ein Rollback oder Wiederholversuch
 //! hinterließe sonst ein falsches Signal.
+//!
+//! **Übungskonten (LLH-2316, ADR-0164):** mit `{"uebungskonten": true}` legt der Import je Lage
+//! ein Führungs- und ein Mitarbeitskonto an oder nimmt sie wieder. Einmalpasswort und Hash
+//! entstehen hier, VOR `write_retry!` (ein Wiederholversuch hasht nicht neu); das Demo-Modul sieht
+//! nur Hashes. Die Passwörter stehen nur in der Antwort (`no-store`), nie im Bericht oder in der
+//! Spur.
 
 use chrono::Timelike;
+use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
+use utoipa::ToSchema;
 
 use crate::app::AppState;
+use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel, ZugangsAngaben};
 use crate::auth::session::AdminUser;
+use crate::auth::Benutzer;
+use crate::demo::entfernen::DeaktiviertesKonto;
+use crate::demo::uebungskonten::{UebungskontoErgebnis, UebungskontoRolle, UebungskontoVorlage};
 use crate::demo::{
     entfernen, import, DemoBericht, DemoDatenStatus, DemoImportKopf, DemoLage, DemoLageStatus,
 };
 use crate::error::AppError;
-use crate::extract::PfadParam;
+use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::live::org::{einsatzleser_lesen, einsatzliste_melden, Einsatzleser};
 use crate::live::LiveEvent;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 use axum::Json;
+
+/// Optionen eines Imports; der Body ist optional, ohne ihn gilt `uebungskonten: false`. Wie
+/// andere Eingabe-Bodies kein Schema: das Frontend führt den Typ selbst (`api/types.ts`).
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct DemoImportOptionen {
+    /// Je ein Übungskonto „Führung“ und „Mitarbeit“ anlegen oder wieder nehmen; braucht die
+    /// Anmeldung mit Passwort (sonst 403).
+    pub uebungskonten: bool,
+}
+
+/// Zugang eines Übungskontos; nur in dieser einen Antwort sichtbar.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UebungskontoZugang {
+    pub benutzername: String,
+    pub anzeigename: String,
+    pub rolle: UebungskontoRolle,
+    /// Einmalpasswort; die erste Anmeldung verlangt ein neues.
+    pub einmalpasswort: String,
+}
+
+/// Antwort von Import und Neu-Import: der Status wie bei `GET`, dazu die Zugänge der
+/// Übungskonten (leer ohne Häkchen).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DemoImportAntwort {
+    #[serde(flatten)]
+    pub status: DemoDatenStatus,
+    pub uebungskonten: Vec<UebungskontoZugang>,
+}
+
+/// `Cache-Control: no-store`: die Antwort kann Einmalpasswörter tragen.
+type OhneCache = [(header::HeaderName, &'static str); 1];
+const OHNE_CACHE: OhneCache = [(header::CACHE_CONTROL, "no-store")];
+
+/// Einmalpasswörter und ihre Hashes, VOR der Transaktion erzeugt. Ohne Häkchen leer und ohne
+/// Prüfung des Providers.
+async fn uebungskonten_vorbereiten(
+    state: &AppState,
+    optionen: &DemoImportOptionen,
+) -> Result<Vec<(UebungskontoVorlage, String)>, AppError> {
+    if !optionen.uebungskonten {
+        return Ok(Vec::new());
+    }
+    crate::routes::auth::passwort_provider_aktiv(&state.pool).await?;
+    let mut konten = Vec::with_capacity(2);
+    for rolle in [UebungskontoRolle::Fuehrung, UebungskontoRolle::Mitarbeit] {
+        let einmalpasswort = crate::auth::passwort_wechsel::erzeuge_einmalpasswort();
+        let passwort_hash =
+            crate::auth::provider::password::hash_gedrosselt(&einmalpasswort).await?;
+        konten.push((
+            UebungskontoVorlage {
+                rolle,
+                passwort_hash,
+            },
+            einmalpasswort,
+        ));
+    }
+    Ok(konten)
+}
+
+/// Nach dem Commit: Sitzungsende der wieder genommenen Konten melden, Spur je Konto schreiben
+/// und die Zugänge für die Antwort zusammenstellen.
+async fn uebungskonten_nachlauf(
+    state: &AppState,
+    admin: &Benutzer,
+    peer_ip: Option<std::net::IpAddr>,
+    vorbereitet: Vec<(UebungskontoVorlage, String)>,
+    ergebnisse: Vec<UebungskontoErgebnis>,
+) -> Vec<UebungskontoZugang> {
+    let mut zugaenge = Vec::with_capacity(ergebnisse.len());
+    for konto in ergebnisse {
+        state
+            .live
+            .melde_sitzung_ende(konto.beendete_sitzungen.clone());
+        let ziel = Ziel::Benutzer {
+            id: konto.benutzer_id,
+            benutzername: &konto.benutzername,
+        };
+        let aktionen: &[AdminAktion] = if konto.wieder_genutzt {
+            &[
+                AdminAktion::BenutzerReaktiviert,
+                AdminAktion::EinmalpasswortVergeben,
+            ]
+        } else {
+            &[
+                AdminAktion::BenutzerAngelegt,
+                AdminAktion::EinmalpasswortVergeben,
+            ]
+        };
+        for &aktion in aktionen {
+            // Entfernte Passkeys des vorigen Übenden stehen wie beim Einmalpasswort der
+            // Benutzerverwaltung an der Vergabe.
+            let angaben = (aktion == AdminAktion::EinmalpasswortVergeben
+                && konto.passkeys_entfernt > 0)
+                .then(|| ZugangsAngaben {
+                    passkeys_entfernt: Some(konto.passkeys_entfernt),
+                    ..ZugangsAngaben::default()
+                });
+            admin_audit::schreibe(
+                &state.pool,
+                AdminEintrag {
+                    aktion,
+                    akteur: admin,
+                    ziel,
+                    angaben,
+                    peer_ip,
+                },
+            )
+            .await;
+        }
+        let einmalpasswort = vorbereitet
+            .iter()
+            .find(|(v, _)| v.rolle == konto.rolle)
+            .map(|(_, p)| p.clone())
+            .unwrap_or_default();
+        zugaenge.push(UebungskontoZugang {
+            benutzername: konto.benutzername,
+            anzeigename: konto.anzeigename,
+            rolle: konto.rolle,
+            einmalpasswort,
+        });
+    }
+    zugaenge
+}
+
+/// Nach dem Commit: Sitzungsende, Spur und widerrufene Schlüssel der deaktivierten Konten.
+async fn deaktivierte_konten_melden(
+    state: &AppState,
+    admin: &Benutzer,
+    peer_ip: Option<std::net::IpAddr>,
+    deaktiviert: Vec<DeaktiviertesKonto>,
+) {
+    for konto in deaktiviert {
+        state.live.melde_sitzung_ende(konto.sitzungen);
+        admin_audit::schreibe(
+            &state.pool,
+            AdminEintrag {
+                aktion: AdminAktion::BenutzerDeaktiviert,
+                akteur: admin,
+                ziel: Ziel::Benutzer {
+                    id: konto.benutzer_id,
+                    benutzername: &konto.benutzername,
+                },
+                angaben: None,
+                peer_ip,
+            },
+        )
+        .await;
+        crate::routes::benutzer::write_schluessel_widerruf_spur(
+            &state.pool,
+            admin,
+            &konto.benutzername,
+            &konto.widerrufene_schluessel,
+            peer_ip,
+        )
+        .await;
+    }
+}
 
 /// Liest den Stand der Demo-Daten einer Org auf einer Verbindung: je Lage in der Reihenfolge von
 /// [`DemoLage::ALLE`] ein Eintrag aus [`lage_status_tx`].
@@ -168,24 +338,39 @@ pub async fn status(
 }
 
 /// POST /api/demo-data/{lage} — eine Demo-Lage importieren. 201; 404 bei unbekannter Lage, 409
-/// bei aktivem Import dieser Lage, 422 bei fehlendem Katalogeintrag.
+/// bei aktivem Import dieser Lage, 422 bei fehlendem Katalogeintrag; mit Übungskonten 403 ohne
+/// Anmeldung mit Passwort und 409, wenn ein fremdes Konto den Namen trägt.
 pub async fn importieren(
     State(state): State<AppState>,
     AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
     PfadParam(segment): PfadParam<String>,
-) -> Result<(StatusCode, Json<DemoDatenStatus>), AppError> {
+    body: Option<JsonBody<DemoImportOptionen>>,
+) -> Result<(StatusCode, OhneCache, Json<DemoImportAntwort>), AppError> {
     let lage = lage_aus_pfad(&segment)?;
+    let optionen = body.map(|JsonBody(o)| o).unwrap_or_default();
+    let vorbereitet = uebungskonten_vorbereiten(&state, &optionen).await?;
+    let vorlagen: Vec<UebungskontoVorlage> = vorbereitet.iter().map(|(v, _)| v.clone()).collect();
     let (org_id, admin_id, jetzt) = (benutzer.org_id, benutzer.id, jetzt());
-    let (neu, status) = crate::write_retry!(&state.pool, |conn| {
+    let (neu, konten, status) = crate::write_retry!(&state.pool, |conn| {
         let neu = crate::etb::nachlauf::ohne_verteilung(
             crate::etb::nachlauf::GRUND_DEMO,
-            import::importieren_tx(conn, org_id, admin_id, lage, jetzt),
+            import::importieren_mit_konten_tx(conn, org_id, admin_id, lage, jetzt, &vorlagen),
         )
         .await?;
-        Ok((neu.einsatz_id, status_tx(conn, org_id).await?))
+        Ok((neu.einsatz_id, neu.konten, status_tx(conn, org_id).await?))
     })?;
     org_ereignisse_senden(&state, org_id, None, Some(neu)).await;
-    Ok((StatusCode::CREATED, Json(status)))
+    let uebungskonten =
+        uebungskonten_nachlauf(&state, &benutzer, peer_ip, vorbereitet, konten).await;
+    Ok((
+        StatusCode::CREATED,
+        OHNE_CACHE,
+        Json(DemoImportAntwort {
+            status,
+            uebungskonten,
+        }),
+    ))
 }
 
 /// POST /api/demo-data/{lage}/reimport — eine Lage entfernen und neu importieren in EINER
@@ -194,11 +379,16 @@ pub async fn importieren(
 pub async fn neu_importieren(
     State(state): State<AppState>,
     AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
     PfadParam(segment): PfadParam<String>,
-) -> Result<Json<DemoDatenStatus>, AppError> {
+    body: Option<JsonBody<DemoImportOptionen>>,
+) -> Result<(OhneCache, Json<DemoImportAntwort>), AppError> {
     let lage = lage_aus_pfad(&segment)?;
+    let optionen = body.map(|JsonBody(o)| o).unwrap_or_default();
+    let vorbereitet = uebungskonten_vorbereiten(&state, &optionen).await?;
+    let vorlagen: Vec<UebungskontoVorlage> = vorbereitet.iter().map(|(v, _)| v.clone()).collect();
     let (org_id, admin_id, jetzt) = (benutzer.org_id, benutzer.id, jetzt());
-    let (alt, neu, status) = crate::write_retry!(&state.pool, |conn| {
+    let (alt, deaktiviert, neu, konten, status) = crate::write_retry!(&state.pool, |conn| {
         let aktiv: Option<i64> = sqlx::query_scalar(
             "SELECT id FROM demo_import WHERE org_id = ? AND szenario = ? AND entfernt_at IS NULL",
         )
@@ -206,40 +396,60 @@ pub async fn neu_importieren(
         .bind(lage.as_str())
         .fetch_optional(&mut *conn)
         .await?;
-        let alt = if aktiv.is_some() {
+        let (alt, deaktiviert) = if aktiv.is_some() {
             let alt = alter_demo_einsatz_tx(conn, org_id, lage).await?;
-            entfernen::entfernen_tx(conn, org_id, lage).await?;
-            alt
+            let entfernt = entfernen::entfernen_mit_konten_tx(conn, org_id, lage).await?;
+            (alt, entfernt.deaktiviert)
         } else {
-            None
+            (None, Vec::new())
         };
         let neu = crate::etb::nachlauf::ohne_verteilung(
             crate::etb::nachlauf::GRUND_DEMO,
-            import::importieren_tx(conn, org_id, admin_id, lage, jetzt),
+            import::importieren_mit_konten_tx(conn, org_id, admin_id, lage, jetzt, &vorlagen),
         )
         .await?;
-        Ok((alt, neu.einsatz_id, status_tx(conn, org_id).await?))
+        Ok((
+            alt,
+            deaktiviert,
+            neu.einsatz_id,
+            neu.konten,
+            status_tx(conn, org_id).await?,
+        ))
     })?;
     resync_senden(&state, alt.as_ref().map(|a| a.0));
     org_ereignisse_senden(&state, org_id, alt.map(|a| a.1), Some(neu)).await;
-    Ok(Json(status))
+    // Ein Konto, das das Entfernen deaktiviert und der Import wieder genommen hat, steht mit
+    // beidem in der Spur; seine Sitzungen enden in jedem Fall.
+    deaktivierte_konten_melden(&state, &benutzer, peer_ip, deaktiviert).await;
+    let uebungskonten =
+        uebungskonten_nachlauf(&state, &benutzer, peer_ip, vorbereitet, konten).await;
+    Ok((
+        OHNE_CACHE,
+        Json(DemoImportAntwort {
+            status,
+            uebungskonten,
+        }),
+    ))
 }
 
 /// DELETE /api/demo-data/{lage} — eine Demo-Lage entfernen. 200; 404 bei unbekannter Lage,
 /// 409, wenn die Lage nicht importiert ist.
+/// Übungskonten werden deaktiviert, nicht gelöscht; das geht auch ohne Anmeldung mit Passwort.
 pub async fn entfernen(
     State(state): State<AppState>,
     AdminUser(benutzer): AdminUser,
+    PeerIp(peer_ip): PeerIp,
     PfadParam(segment): PfadParam<String>,
 ) -> Result<Json<DemoDatenStatus>, AppError> {
     let lage = lage_aus_pfad(&segment)?;
     let org_id = benutzer.org_id;
-    let (alt, status) = crate::write_retry!(&state.pool, |conn| {
+    let (alt, deaktiviert, status) = crate::write_retry!(&state.pool, |conn| {
         let alt = alter_demo_einsatz_tx(conn, org_id, lage).await?;
-        entfernen::entfernen_tx(conn, org_id, lage).await?;
-        Ok((alt, status_tx(conn, org_id).await?))
+        let entfernt = entfernen::entfernen_mit_konten_tx(conn, org_id, lage).await?;
+        Ok((alt, entfernt.deaktiviert, status_tx(conn, org_id).await?))
     })?;
     resync_senden(&state, alt.as_ref().map(|a| a.0));
     org_ereignisse_senden(&state, org_id, alt.map(|a| a.1), None).await;
+    deaktivierte_konten_melden(&state, &benutzer, peer_ip, deaktiviert).await;
     Ok(Json(status))
 }

@@ -54,6 +54,7 @@ import {
   SYSTEM_ROLLE,
 } from '../einsatz/rollenVokabular';
 import { pflicht } from '../components/pflichtRegel';
+import DemoMarke from '../components/DemoMarke';
 
 interface BearbeitenWerte {
   anzeigename: string;
@@ -406,6 +407,7 @@ export default function BenutzerPage() {
         <Stapel richtung="zeile" umbruch abstand="xxs" ausrichten="mitte">
           <span style={{ overflowWrap: 'anywhere' }}>{t}</span>
           <HerkunftAbzeichen herkunft={herkunft.herkunft('konto', b.id)} quelle={herkunft.quelle} />
+          {b.ist_demo && <DemoMarke title="Übungskonto aus dem Demo-Import" />}
           {herkunft.ohnePasskey(b.id) && (
             <Typography.Text type="warning" data-lfh="benutzer-passkey-fuer-elw">
               {PASSKEY_FUER_ELW_TEXT}

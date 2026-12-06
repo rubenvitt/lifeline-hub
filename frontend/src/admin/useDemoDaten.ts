@@ -63,11 +63,13 @@ export function useDemoDatenStatus(): DemoDatenStand {
  * Nur `invalidateQueries`, kein `removeQueries`: ein offener Tab des alten Demo-Einsatzes lädt
  * neu und landet auf 404, statt still auf leerem Cache zu stehen.
  * Status-Kataloge, Qualifikationen und Einheitstypen fehlen bewusst: der Import benutzt sie nur
- * mit (auch für die Einheiten-Vorlagen) und legt dort nichts an.
+ * mit (auch für die Einheiten-Vorlagen) und legt dort nichts an. Die Benutzerliste nur, wenn
+ * Übungskonten angelegt, wieder genommen oder deaktiviert wurden (`konten`, LLH-2316).
  */
 export function invalidiereNachDemoVorgang(
   qc: QueryClient,
   einsatzIds: ReadonlyArray<number | null | undefined>,
+  { konten = false }: { konten?: boolean } = {},
 ): Promise<unknown> {
   const keys = [
     globalKeys.einsaetze(),
@@ -80,6 +82,7 @@ export function invalidiereNachDemoVorgang(
     globalKeys.materialKategorien(),
     // LLH-1042: der Import legt Einheiten-Vorlagen an, das Entfernen nimmt sie.
     globalKeys.einheitVorlagen(),
+    ...(konten ? [globalKeys.benutzer()] : []),
   ];
   const ids = [...new Set(einsatzIds.filter((id): id is number => id != null))];
   return Promise.all([
