@@ -2,7 +2,7 @@
 titel: Einsatzabschnitt am Gerät
 gruppen: [geraete]
 reihenfolge: 750
-quellen: [frontend/src/geraet/GeraetAbschnittPage.tsx, frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraetAbschnittKarte.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/geraet/GeraetBefehle.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/routes/befehl.rs]
+quellen: [frontend/src/geraet/GeraetAbschnittPage.tsx, frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraetAbschnittKarte.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/geraet/GeraetBefehle.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/routes/befehl.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -101,6 +101,14 @@ Meldungen oder Lagekarte fehlen „Aufträge“, „Melden“ oder „Karte“.
 
 Als Absender einer Meldung setzt der Server den gekoppelten Abschnitt; der Text nennt Abschnitt
 und Gerät. Einen anderen Abschnitt als Absender nimmt der Server nicht an.
+
+### Ohne Netz
+
+Für die Arbeit ohne Netz hält das Tablet nur den Einsatz und welche Module darin freigegeben sind.
+Startet es ohne Netz neu, steht es wieder in seiner Ansicht; Einheiten, Aufträge und Befehle kommen
+erst mit Netz. „Melden“ geht, die Meldung merkt das Tablet vor und sendet sie nach (siehe
+[Arbeiten ohne Netz](ohne-netz.md)). Der Stand gilt höchstens 24 Stunden nach der letzten
+Verbindung und höchstens bis zum Ende der Kopplung.
 
 ### Wenn der Abschnitt aufgelöst wird
 

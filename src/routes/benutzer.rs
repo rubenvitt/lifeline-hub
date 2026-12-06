@@ -117,7 +117,9 @@ fn pruefe_org_rolle(wert: &str) -> Result<(), AppError> {
 /// Sentinel zuerst gebunden.
 const ANZEIGE_SPALTEN: &str = "SELECT id, org_id, anzeigename, benutzername, system_rolle, \
      org_rolle, aktiv, erstellt_at, totp_aktiviert, passwort_hash <> ? AS passwort_gesetzt, \
-     (SELECT COUNT(*) FROM webauthn_credential w WHERE w.benutzer_id = b.id) AS passkey_anzahl \
+     (SELECT COUNT(*) FROM webauthn_credential w WHERE w.benutzer_id = b.id) AS passkey_anzahl, \
+     EXISTS (SELECT 1 FROM demo_herkunft dh \
+             WHERE dh.tabelle = 'konto' AND dh.datensatz_id = b.id) AS ist_demo \
      FROM benutzer b";
 
 /// Lädt die öffentliche Darstellung eines Benutzers nach einer Änderung durch den Admin.
@@ -185,30 +187,27 @@ pub async fn anlegen(
     // anschließend fremde Stammdaten liest.
     let org_id = admin.org_id;
 
-    let ergebnis = sqlx::query(
-        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash, system_rolle, org_rolle, \
-                               passwort_wechsel_pflicht) \
-         VALUES (?, ?, ?, ?, ?, ?, 1)",
-    )
-    .bind(org_id)
-    .bind(&anzeigename)
-    .bind(benutzername)
-    .bind(&hash)
-    .bind(rolle)
-    .bind(org_rolle)
-    .execute(&state.pool)
-    .await;
-
-    // Auch der Index ohne Groß-/Kleinschreibung (Migration 0151) meldet sich hier: `Admin` neben
-    // `admin` ist vergeben.
-    if let Err(sqlx::Error::Database(db_err)) = &ergebnis {
-        if db_err.is_unique_violation() {
-            return Err(AppError::Conflict(
-                "Benutzername ist bereits vergeben".into(),
-            ));
-        }
-    }
-    let id = ergebnis?.last_insert_rowid();
+    // Auch der Index ohne Groß-/Kleinschreibung (Migration 0151) meldet sich dort: `Admin` neben
+    // `admin` ist vergeben (`Conflict`). Geteilt mit den Übungskonten (LLH-2316).
+    let system_rolle = SystemRolle::parse(rolle)
+        .ok_or_else(|| AppError::Internal(format!("Systemrolle {rolle} ungeprüft")))?;
+    let org_rolle_wert = OrgRolle::parse(org_rolle)
+        .ok_or_else(|| AppError::Internal(format!("Org-Rolle {org_rolle} ungeprüft")))?;
+    let id = {
+        let mut conn = state.pool.acquire().await?;
+        crate::auth::konto::anlegen_tx(
+            &mut conn,
+            &crate::auth::konto::NeuesKonto {
+                org_id,
+                anzeigename: &anzeigename,
+                benutzername,
+                passwort_hash: &hash,
+                system_rolle,
+                org_rolle: org_rolle_wert,
+            },
+        )
+        .await?
+    };
 
     admin_audit::schreibe(
         &state.pool,
@@ -358,19 +357,12 @@ pub async fn deaktivieren(
     // schreibt (LLH-2198).
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let ohne_leitung = verweigere_leitung_lockout(&mut tx, id, bestaetigt).await?;
-    sqlx::query("UPDATE benutzer SET aktiv = 0 WHERE id = ?")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-    // Sitzungen und iOS-Anmeldungen gehen mit dem Konto (LLH-2040).
-    let beendet = session::konto_deaktiviert(&mut tx, id).await?;
-    // Unterschriftsschlüssel gehen mit dem Konto (LLH-1490, Spec `org-admin-unterschrift`).
-    let schluessel = crate::auth::unterschrift::repo::alle_des_benutzers_widerrufen(
-        &mut tx,
-        id,
-        &crate::zeit::jetzt(),
-    )
-    .await?;
+    // Sitzungen und iOS-Anmeldungen (LLH-2040) und Unterschriftsschlüssel (LLH-1490, Spec
+    // `org-admin-unterschrift`) gehen mit dem Konto; geteilt mit dem Demo-Entfernen (LLH-2316).
+    let crate::auth::konto::KontoDeaktiviert {
+        sitzungen: beendet,
+        widerrufene_schluessel: schluessel,
+    } = crate::auth::konto::deaktivieren_tx(&mut tx, id, &crate::zeit::jetzt()).await?;
     tx.commit().await?;
     state.live.melde_sitzung_ende(beendet);
     write_schluessel_widerruf_spur(&state.pool, &admin, &ziel.anzeigename, &schluessel, peer_ip)
@@ -401,7 +393,7 @@ pub async fn deaktivieren(
 }
 
 /// Je widerrufenem Unterschriftsschlüssel ein Eintrag der Admin-Spur (LLH-1490).
-async fn write_schluessel_widerruf_spur(
+pub(crate) async fn write_schluessel_widerruf_spur(
     pool: &sqlx::SqlitePool,
     admin: &crate::auth::Benutzer,
     inhaber: &str,

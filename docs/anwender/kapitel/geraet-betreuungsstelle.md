@@ -2,7 +2,7 @@
 titel: Betreuungsstelle am Gerät
 gruppen: [geraete]
 reihenfolge: 730
-quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx, src/betreuung/registrierung.rs]
+quellen: [frontend/src/betreuung/registrierung/, frontend/src/geraet/GeraetBetroffenePage.tsx, frontend/src/geraet/GeraetBetreuungsstellePage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/pages/personen/AufnahmePage.tsx, frontend/src/betreuung/BetreuungDialoge.tsx, frontend/src/betreuung/StellenBlock.tsx, src/geraet/mod.rs, frontend/src/geraet/GeraetRegistrierlisteDruckPage.tsx, src/betreuung/registrierung.rs, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -117,3 +117,8 @@ geschlossen: Zurücknehmen gesperrt“.
 Aufnahmen, Registrierungen, Abmeldungen, Belegungsmeldungen und Meldungen merkt das Gerät ohne
 Netz vor und sendet sie nach
 (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+
+Startet das Tablet ohne Netz neu, öffnet es mit dem letzten Stand der Betreuung; „Belegung melden“
+geht dann weiter. Die Betroffenen der Stelle und die Registrierliste hält das Tablet nicht, sie
+kommen erst mit Netz wieder. Der Stand gilt höchstens 24 Stunden nach der letzten Verbindung und
+höchstens bis zum Ende der Kopplung.

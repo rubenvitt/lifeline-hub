@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
 import type {
+  EinheitPerioden,
   Einsatzperiode,
   SchichtplanGrenzwerte,
   ZeitachseArt,
@@ -156,6 +157,28 @@ export function stufeEin(
   else if (ruheLueckeMs != null && ruheLueckeMs > 0 && ruheLueckeMs < ruheMs) wort = 'ruhe_zu_kurz';
   if (!wort) return null;
   return { wort, streckeBeginnAt: beginn.p.beginn_at, streckeMinuten, ruheMinuten };
+}
+
+/**
+ * Einstufung je Einheit (LLH-2501): die eine Stelle, aus der die Alarmzeile (`useWasBrennt`) und
+ * die Kräfteübersicht („Im Einsatz“, Hinweise der Sicht „Aufmerksamkeit“) lesen, damit Zahl und
+ * Liste nicht auseinanderlaufen (ADR-0161). Aufgelöste Einheiten fehlen wie im Raster; nur
+ * Einheiten mit Einstufung stehen in der Map.
+ */
+export function buildEinstufungen(
+  einheiten: readonly { id: number; aufgeloest_at?: string | null }[],
+  perioden: readonly EinheitPerioden[],
+  grenzwerte: SchichtplanGrenzwerte,
+  jetztMs: number,
+): Map<number, Einstufung> {
+  const je = new Map(perioden.map((p) => [p.einheit_id, p.perioden]));
+  const m = new Map<number, Einstufung>();
+  for (const e of einheiten) {
+    if (e.aufgeloest_at) continue;
+    const s = stufeEin(je.get(e.id), grenzwerte, jetztMs);
+    if (s) m.set(e.id, s);
+  }
+  return m;
 }
 
 /** Das Wort der Einstufung, zweiter Kanal neben der Farbe. */

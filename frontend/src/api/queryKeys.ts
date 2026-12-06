@@ -1,5 +1,5 @@
 import type { UeberlagerungQuelle } from './fachebenen';
-import type { AbloesungStatus, EtbTyp, QuelleArt } from './types';
+import type { AbloesungStatus, EtbTyp, Funktionsansicht, GeraetAnzeige, QuelleArt } from './types';
 import type { SchaedenFilter, SchadenSortierung } from './einsatzSchaden';
 
 /**
@@ -1850,4 +1850,76 @@ export function istLagebildOfflineKey(key: readonly unknown[]): boolean {
   return LAGEBILD_OFFLINE.einsatzUnterKeys.some(
     ([prefix, unter]) => key[0] === prefix && key[2] === unter,
   );
+}
+
+/** Die Teile der Kopplung, an denen der Stand eines Geräts hängt (`GeraetAnzeige` aus `/me`). */
+export type GeraetOfflineBindung = Pick<GeraetAnzeige, 'ansicht' | 'einsatz_id' | 'stelle_id'>;
+
+/**
+ * Was ein gekoppeltes Gerät ohne Netz vorhält, je Ansicht (LLH-2493, ADR-0165; ersetzt D8 der
+ * LFH-892). Ein Gerät schreibt NUR diese Keys, und nur im eigenen Einsatz; die Liste der Person
+ * ({@link LAGEBILD_OFFLINE}) gilt für ein Gerät nie. Gekürzt wird wie bei einer Person
+ * (`offline/lagebildKuerzung.ts`). Grenze (Abstimmung 06.12.2026): Personen nur in den
+ * UHS-Ansichten (der Server liefert dort nur die eigene UHS), das Detail einer Person nie;
+ * Einheiten und Abschnitte tragen Führer- und Mitgliedernamen und bleiben draußen. Gehalten von
+ * `api/geraetOffline.guard.test.ts`.
+ */
+const GERAET_UHS = [
+  EINSATZ_KEYS.einsatz,
+  EINSATZ_KEYS.modulFreigaben,
+  EINSATZ_KEYS.personen,
+  // Nur die eigene UHS ({@link GERAET_STELLEN_DETAIL}).
+  EINSATZ_KEYS.uhsDetail,
+  // „Bestätigt von“ (LFH-1046): Namen von Einsatzkräften, nicht von Patienten.
+  EINSATZ_KEYS.personenBestaetiger,
+  // Verbleib-Maske: Vorschläge zum Transportmittel.
+  EINSATZ_KEYS.personenTransportmittel,
+] as const;
+
+export const GERAET_OFFLINE = {
+  'uhs-tablet': GERAET_UHS,
+  'uhs-laptop': GERAET_UHS,
+  verpflegung: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.verpflegung],
+  // Belegung melden: die Stelle nur mit Zahlen. Betroffene und Registrierliste bleiben draußen.
+  betreuungsstelle: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.betreuung],
+  // Der eigene Raum: Einheiten und Fahrzeuge nur mit Namen und Funkrufnamen.
+  bereitstellungsraum: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben, EINSATZ_KEYS.brDetail],
+  // Nur die Kopplung selbst: Melden geht über die Bindung, die Listen tragen Namen.
+  einsatzabschnitt: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben],
+  einheit: [EINSATZ_KEYS.einsatz, EINSATZ_KEYS.modulFreigaben],
+  // Unbeaufsichtigt und ohne Bildschirmsperre: kein Stand, auch kein Kopf.
+  lagemonitor: [],
+  helfer: [],
+} as const satisfies Record<Funktionsansicht, readonly EinsatzKey[]>;
+
+/** Detail-Keys einer Stelle (`[prefix, einsatzId, stelleId]`): nur die eigene. */
+const GERAET_STELLEN_DETAIL: ReadonlySet<unknown> = new Set<unknown>([
+  EINSATZ_KEYS.uhsDetail,
+  EINSATZ_KEYS.brDetail,
+]);
+
+/** Positivliste der Ansicht; leer für eine Ansicht, die dieses Bundle nicht kennt (neuerer
+ *  Server, älteres Bundle aus dem Service Worker): dann hält das Gerät nichts. */
+function geraetListe(ansicht: Funktionsansicht): readonly EinsatzKey[] {
+  return (GERAET_OFFLINE as Partial<Record<string, readonly EinsatzKey[]>>)[ansicht] ?? [];
+}
+
+/** Hält diese Ansicht überhaupt einen Stand (und damit einen Kopf) auf der Platte? */
+export function haeltGeraetStand(ansicht: Funktionsansicht): boolean {
+  return geraetListe(ansicht).length > 0;
+}
+
+/** Gehört der Key zur Positivliste der Ansicht dieses Geräts, im eigenen Einsatz und bei einem
+ *  Stellen-Detail an der eigenen Stelle? Globale Keys nie. */
+export function istGeraetOfflineKey(
+  bindung: GeraetOfflineBindung,
+  key: readonly unknown[],
+): boolean {
+  if (key[1] !== bindung.einsatz_id) return false;
+  const liste: readonly unknown[] = geraetListe(bindung.ansicht);
+  if (!liste.includes(key[0])) return false;
+  if (GERAET_STELLEN_DETAIL.has(key[0])) {
+    return bindung.stelle_id != null && key[2] === bindung.stelle_id;
+  }
+  return true;
 }

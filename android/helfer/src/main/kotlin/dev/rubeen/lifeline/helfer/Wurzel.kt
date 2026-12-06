@@ -1,6 +1,7 @@
 package dev.rubeen.lifeline.helfer
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -11,6 +12,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,7 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
 import dev.rubeen.lifeline.helfer.seiten.AnmeldenSeite
 import dev.rubeen.lifeline.helfer.seiten.AuftragSeite
@@ -29,6 +35,7 @@ import dev.rubeen.lifeline.helfer.seiten.BeendetSeite
 import dev.rubeen.lifeline.helfer.seiten.HeimatSeite
 import dev.rubeen.lifeline.helfer.seiten.ProfilSeite
 import dev.rubeen.lifeline.helfer.seiten.ScannerSeite
+import dev.rubeen.lifeline.helfer.seiten.SichtungEbene
 import dev.rubeen.lifeline.helfer.seiten.WartetSeite
 import dev.rubeen.lifeline.helfer.seiten.WillkommenSeite
 import dev.rubeen.lifeline.helfer.seiten.ZuhauseSeite
@@ -55,10 +62,12 @@ private fun seitenart(phase: Phase): Int = when (phase) {
  * Wählt die Seite nach der Phase der `Anmeldung` im Kern; Wechsel sind sanft animiert. Fragt vor dem
  * Anmelden und vor dem Start der Ortung nach Benachrichtigungen und, nur mit „Mich orten lassen“,
  * nach dem Standort (fein oder grob, nur im Vordergrund); nie nach dem Standort im Hintergrund
- * (ADR-0101).
+ * (ADR-0101). Vor dem ersten „Patient sichten“ fragt sie einmal nach dem Standort für den Fundort;
+ * die Sichtung liegt als Vollbild-Ebene über jeder Phase (LLH-2446).
  */
 @Composable
 fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
+    val kontext = LocalContext.current
     var scannt by rememberSaveable { mutableStateOf(false) }
     // Was nach der Antwort auf die Rechte-Abfrage geschieht (Anmelden oder Ortung starten).
     var danach by rememberSaveable { mutableStateOf<String?>(null) }
@@ -93,6 +102,22 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         }
     }
 
+    // Sichtung (LLH-2446): vor dem ersten „Patient sichten“ einmal nach dem Standort fragen, für den
+    // Fundort; ohne Freigabe wird ohne Fundort gesichtet.
+    var standortGefragt by rememberSaveable { mutableStateOf(false) }
+    val standortFuerSichtung = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        modell.sichtung.sichtenStarten()
+    }
+    val sichten: () -> Unit = {
+        val frei = STANDORT.any { kontext.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        if (!modell.isEcht || frei || standortGefragt) {
+            modell.sichtung.sichtenStarten()
+        } else {
+            standortGefragt = true
+            standortFuerSichtung.launch(STANDORT)
+        }
+    }
+
     val ansicht = LocalView.current
     val bestaetigungen by rememberUpdatedState(modell.bestaetigungen)
     LaunchedEffect(bestaetigungen) {
@@ -103,56 +128,69 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         }
     }
 
-    if (scannt) {
-        ScannerSeite(
-            onGefunden = { text ->
-                scannt = false
-                modell.gescannt(text)
-            },
-            onAbbrechen = { scannt = false },
-        )
-    } else {
-        AnimatedContent(
-            targetState = modell.phase,
-            contentKey = ::seitenart,
-            transitionSpec = {
-                if (targetState is Phase.Anmelden) {
-                    (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
-                } else {
-                    fadeIn() togetherWith fadeOut()
-                }
-            },
-            label = "seite",
-        ) { phase ->
-            when (phase) {
-                Phase.Einrichten -> WillkommenSeite(modell)
-                is Phase.HeimatWaehlen -> HeimatSeite(modell)
-                is Phase.ProfilBearbeiten -> ProfilSeite(modell)
-                Phase.Zuhause, is Phase.Dabei -> ZuhauseSeite(
-                    modell,
-                    onScannen = { scannt = true },
-                    onBeitreten = { mitRechten(NACH_BEITRETEN) },
-                )
-                is Phase.Anmelden -> AnmeldenSeite(modell, onAnmelden = { mitRechten(NACH_ANMELDEN) })
-                Phase.Unbestaetigt -> WartetSeite(modell, onOrtungStarten = { mitRechten(NACH_STARTEN) }, onEinstellungen = onEinstellungen)
-                Phase.Aktiv, Phase.Pausiert, is Phase.Ruht -> {
-                    // Detail eines Auftrags (aus der Liste oder einer Mitteilung, ADR-0111).
-                    val auftrag = modell.offenerAuftrag?.let { id -> modell.auftraege.firstOrNull { it.id == id } }
-                    if (auftrag != null) {
-                        AuftragSeite(modell, auftrag)
+    val sichtungOffen = modell.sichtung.ansicht != null
+    // Unter der Sichtung liest TalkBack die Seite nicht mit.
+    Box(Modifier.fillMaxSize().then(if (sichtungOffen) Modifier.clearAndSetSemantics {} else Modifier)) {
+        if (scannt) {
+            ScannerSeite(
+                onGefunden = { text ->
+                    scannt = false
+                    modell.gescannt(text)
+                },
+                onAbbrechen = { scannt = false },
+            )
+        } else {
+            AnimatedContent(
+                targetState = modell.phase,
+                contentKey = ::seitenart,
+                transitionSpec = {
+                    if (targetState is Phase.Anmelden) {
+                        (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
                     } else {
-                        AngemeldetSeite(
-                            modell,
-                            onFortsetzen = { mitRechten(NACH_FORTSETZEN) },
-                            onOrtungStarten = { mitRechten(NACH_STARTEN) },
-                            onEinstellungen = onEinstellungen,
-                        )
+                        fadeIn() togetherWith fadeOut()
                     }
+                },
+                label = "seite",
+            ) { phase ->
+                when (phase) {
+                    Phase.Einrichten -> WillkommenSeite(modell, onSichten = sichten)
+                    is Phase.HeimatWaehlen -> HeimatSeite(modell)
+                    is Phase.ProfilBearbeiten -> ProfilSeite(modell)
+                    Phase.Zuhause, is Phase.Dabei -> ZuhauseSeite(
+                        modell,
+                        onScannen = { scannt = true },
+                        onBeitreten = { mitRechten(NACH_BEITRETEN) },
+                        onSichten = sichten,
+                    )
+                    is Phase.Anmelden -> AnmeldenSeite(modell, onAnmelden = { mitRechten(NACH_ANMELDEN) })
+                    Phase.Unbestaetigt -> WartetSeite(modell, onOrtungStarten = { mitRechten(NACH_STARTEN) }, onEinstellungen = onEinstellungen)
+                    Phase.Aktiv, Phase.Pausiert, is Phase.Ruht -> {
+                        // Detail eines Auftrags (aus der Liste oder einer Mitteilung, ADR-0111).
+                        val auftrag = modell.offenerAuftrag?.let { id -> modell.auftraege.firstOrNull { it.id == id } }
+                        if (auftrag != null) {
+                            AuftragSeite(modell, auftrag)
+                        } else {
+                            AngemeldetSeite(
+                                modell,
+                                onFortsetzen = { mitRechten(NACH_FORTSETZEN) },
+                                onOrtungStarten = { mitRechten(NACH_STARTEN) },
+                                onEinstellungen = onEinstellungen,
+                            )
+                        }
+                    }
+                    is Phase.Beendet -> BeendetSeite(modell, phase.grund)
                 }
-                is Phase.Beendet -> BeendetSeite(modell, phase.grund)
             }
         }
     }
+
+    // Sichtung am Handy (LLH-2446): Vollbild-Ebene über jeder Phase, auch vor der Einrichtung (E1).
+    SichtungEbene(
+        modell.sichtung,
+        kamera = modell.isEcht,
+        onSichten = sichten,
+        seiteDarunter = listOf(modell.phase, modell.offenerAuftrag, scannt),
+    )
 
     // Ein neuer Scan während einer Anmeldung: erst fragen, ob die alte enden soll.
     if (modell.ausstehenderScan != null) {
@@ -171,6 +209,8 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
         )
     }
 }
+
+private val STANDORT = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 private const val NACH_ANMELDEN = "anmelden"
 private const val NACH_BEITRETEN = "beitreten"

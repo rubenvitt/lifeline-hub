@@ -87,6 +87,38 @@ describe('BenutzerPage', () => {
     expect(screen.queryByText(/Benutzerkonten verwalten/)).toBeNull();
   });
 
+  it('markiert Übungskonten aus dem Demo-Import (LLH-2316)', async () => {
+    server.use(
+      meHandler(benutzer()),
+      http.get('/api/users', () =>
+        HttpResponse.json([
+          benutzer(),
+          benutzer({
+            id: 9,
+            anzeigename: 'Übung Führung (Starkregen)',
+            benutzername: 'uebung-fuehrung-starkregen-1',
+            system_rolle: 'keiner',
+            ist_demo: true,
+          }),
+        ]),
+      ),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/admin/benutzer" element={<BenutzerPage />} />
+      </Routes>,
+      { route: '/admin/benutzer' },
+    );
+    const zeile = (await screen.findByText('@uebung-fuehrung-starkregen-1')).closest('tr');
+    expect(zeile).not.toBeNull();
+    expect(within(zeile as HTMLElement).getByText('Demo')).toHaveAttribute(
+      'title',
+      'Übungskonto aus dem Demo-Import',
+    );
+    const adminZeile = screen.getByText('@admin').closest('tr') as HTMLElement;
+    expect(within(adminZeile).queryByText('Demo')).toBeNull();
+  });
+
   it('legt einen neuen Benutzer an', async () => {
     let angelegt = false;
     server.use(

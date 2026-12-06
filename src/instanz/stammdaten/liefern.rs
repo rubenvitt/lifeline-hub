@@ -205,10 +205,13 @@ pub(super) async fn build_lieferung(
 ) -> Result<StammdatenLieferung, AppError> {
     let b = art::beschreibung(art);
     // Gerätekonten (Lagemonitor, Funktionsansicht) hängen an einer Kopplung dieser Instanz und
-    // gehören nicht an eine andere: sie gelten dort als nicht vorhanden.
+    // gehören nicht an eine andere: sie gelten dort als nicht vorhanden. Ebenso Übungskonten aus
+    // dem Demo-Import (LLH-2316, ADR-0164): die Übungslage bleibt am Hub.
     let geraetekonto = art == StammdatenArt::Konto
         && sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (SELECT 1 FROM geraet_kopplung WHERE benutzer_id = ?)",
+            "SELECT EXISTS (SELECT 1 FROM geraet_kopplung WHERE benutzer_id = ?1) \
+             OR EXISTS (SELECT 1 FROM demo_herkunft \
+                        WHERE tabelle = 'konto' AND datensatz_id = ?1)",
         )
         .bind(schluessel.parse::<i64>().unwrap_or(-1))
         .fetch_one(&mut *conn)

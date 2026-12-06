@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Person, PersonAuswahl } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import {
+  belegungNotizNichtGeladen,
   helferTelefonNichtGeladen,
   lagebildKuerzen,
   nichtGeladen,
@@ -343,5 +344,32 @@ describe('lagebildKuerzen — Schichtplan (LLH-2491)', () => {
     const zweimal = lagebildKuerzen(einmal);
     expect(zweimal.state.data).toEqual(einmal.state.data);
     expect(PLAN.helfer[0].telefon).toBe('0170 1234567');
+  });
+});
+
+describe('lagebildKuerzen — UHS-Detail am Gerät (LLH-2493, Review)', () => {
+  const detail = {
+    id: 3,
+    bezeichnung: 'UHS Nord',
+    belegungen: [
+      { id: 1, person_id: 10, art: 'eintritt', notiz: 'aggressiv, alkoholisiert', uhs_id: 3 },
+      { id: 2, person_id: 11, art: 'austritt', notiz: null, uhs_id: 3 },
+    ],
+    plaetze: [{ id: 5 }],
+  };
+  const eintrag = { queryKey: einsatzKeys.uhsDetail(7, 3), state: { data: detail } };
+
+  it('nimmt die Notiz jeder Belegung von der Platte und markiert sie', () => {
+    const gekuerzt = lagebildKuerzen(eintrag).state.data as typeof detail;
+    expect(JSON.stringify(gekuerzt)).not.toContain('aggressiv');
+    expect(gekuerzt.belegungen.map((b) => b.person_id)).toEqual([10, 11]);
+    expect(gekuerzt.belegungen.every((b) => belegungNotizNichtGeladen(b))).toBe(true);
+    expect(gekuerzt.plaetze).toEqual([{ id: 5 }]);
+  });
+
+  it('lässt den Live-Stand unberührt', () => {
+    lagebildKuerzen(eintrag);
+    expect(detail.belegungen[0].notiz).toBe('aggressiv, alkoholisiert');
+    expect(belegungNotizNichtGeladen(detail.belegungen[0])).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 titel: Bereitstellungsraum am Gerät
 gruppen: [geraete]
 reihenfolge: 740
-quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx]
+quellen: [frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/geraet/abrufHinweis.ts, frontend/src/pages/bereitstellungsraum/KraefteOhneBrSidebar.tsx, frontend/src/pages/bereitstellungsraum/BrVerlauf.tsx, frontend/src/bereitstellungsraum/brZahlen.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/geraetSicht.ts, frontend/src/kraefte/MaterialAmOrt.tsx, src/routes/einsatz_material.rs, src/geraet/mod.rs, frontend/src/pages/bereitstellungsraum/EintreffenDialog.tsx, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, src/bereitstellungsraum/eintreffen.rs, src/bereitstellungsraum/stamm_treffer.rs, frontend/src/pages/bereitstellungsraum/eintreffenKern.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, frontend/src/pages/bereitstellungsraum/abrufKern.ts, src/bereitstellungsraum/abruf.rs, src/nachforderung/erwartet.rs, frontend/src/live/LiveStatusBanner.tsx, frontend/src/offline/OfflineRecoveryDrawer.tsx, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -190,8 +190,13 @@ prüft das Tablet mit den Kräften, die es zuletzt mit Netz geladen hat; was es 
 der Server beim Senden. Lehnt er ab, meldet die Betriebszeile „abgelehnt – prüfen“, und die Buchung steht
 mit dem Grund unter „Offline-Aktionen wiederherstellen“.
 
-Das Tablet hält den Raum nicht für die Arbeit ohne Netz vor: Buchen ohne Netz geht auf der Seite,
-die mit Netz geöffnet war. Vorgemerkte Buchungen bleiben auf dem Tablet, bis sie gesendet sind.
+Das Tablet hält die Seite seines Raums für die Arbeit ohne Netz vor: Startet es ohne Netz neu,
+öffnet es sie mit dem letzten Stand des Raums. Die Einheiten und Fahrzeuge des ganzen Einsatzes
+hält es nicht: nach einem solchen Neustart fehlen die freien Kräfte zur Auswahl und die Namen der
+Kräfte im Raum, bis das Netz zurück ist. Buchungen, die vor dem Neustart vorgemerkt wurden,
+bleiben vorgemerkt. Der Stand gilt höchstens 24 Stunden nach der letzten
+Verbindung und höchstens bis zum Ende der Kopplung (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+Vorgemerkte Buchungen bleiben auf dem Tablet, bis sie gesendet sind.
 
 ### Verlauf und Wartezeiten
 

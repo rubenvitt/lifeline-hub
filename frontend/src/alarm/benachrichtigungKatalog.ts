@@ -502,8 +502,8 @@ export function zielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>):
  * anstehenden Eingänge sie teilen, und weicht auf `zielVon` aus, wenn ihr Modul gesperrt ist
  * ({@link SAMMEL_ZIEL_MODUL}).
  *
- * „Dienst zu lang“ zeigt die Sicht „Aufmerksamkeit“ noch nicht; sie führt trotzdem dorthin,
- * wie die Alarmzeile, damit die Ergänzung der Sicht (LLH-2501) beide Wege zugleich schließt.
+ * „Dienst zu lang“ steht in der Sicht „Aufmerksamkeit“ als Hinweis der Einheit (LLH-2501), aus
+ * derselben Einstufung wie die Alarmzeile (`buildEinstufungen`).
  */
 export function sammelZielVon(e: Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ'>): AlarmZiel {
   if (

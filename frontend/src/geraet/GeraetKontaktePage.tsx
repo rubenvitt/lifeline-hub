@@ -142,7 +142,20 @@ export default function GeraetKontaktePage() {
   });
   const vorgemerkt = useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'person');
 
-  const einheit = einheitenQuery.data?.find((e) => e.id === einheitId);
+  // Ohne geladene Liste (Neustart ohne Netz, LLH-2493: die Liste steht nicht im Stand des
+  // Geräts) gilt die Einheit der Bindung; den Rest setzt der Server. Fehlt sie in der geladenen
+  // Liste, ist sie aufgelöst (Muster `GeraetMeldenPage`).
+  const einheitenListe = einheitenQuery.data;
+  const bindungName = geraet?.stelle ?? geraet?.bezeichnung ?? '';
+  const einheit = useMemo(
+    () =>
+      einheitenListe
+        ? einheitenListe.find((e) => e.id === einheitId)
+        : einheitId != null
+          ? { id: einheitId, name: bindungName, abschnitt_name: null }
+          : undefined,
+    [einheitenListe, einheitId, bindungName],
+  );
   const uhsZiele: readonly UhsZielAuswahl[] = useMemo(() => uhsQuery.data ?? [], [uhsQuery.data]);
   const stelle: LeichterFallStelle | null = useMemo(
     () =>

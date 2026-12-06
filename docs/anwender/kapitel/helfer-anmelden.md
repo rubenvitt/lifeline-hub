@@ -296,9 +296,8 @@ Für Helfende:
 
 ### Patienten sichten, ohne Hub
 
-Für Ersteintreffende, bisher nur in der App für das iPhone (Android folgt). Sichten geht ohne
-Einrichtung, ohne Server und ohne Einsatz, auch gleich auf „Willkommen“; alles bleibt nur auf
-diesem Handy.
+Für Ersteintreffende. Sichten geht ohne Einrichtung, ohne Server und ohne Einsatz, auch gleich
+auf „Willkommen“; alles bleibt nur auf diesem Handy.
 
 1. „Patient sichten“ wählen. Die Kamera liest die PAT-Nummer der Patiententasche, oder sie wird
    eingetippt; ohne Tasche gibt „Ohne Tasche“ eine vorläufige Nummer wie `S7-001`.

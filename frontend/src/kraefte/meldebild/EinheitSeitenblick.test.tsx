@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import dayjs from 'dayjs';
 import { fireEvent, screen, within } from '@testing-library/react';
+import { useLocation } from 'react-router';
 import { renderMitProviders } from '../../test/utils';
 import { besatzungText } from '../kraeftebaumKern';
 import EinheitSeitenblick from './EinheitSeitenblick';
@@ -497,5 +498,60 @@ describe('EinheitSeitenblick', () => {
       await screen.findByRole('dialog');
       expect(screen.queryByRole('button', { name: 'Rückmeldung erfassen' })).toBeNull();
     });
+  });
+});
+
+describe('EinheitSeitenblick — Ausweg der Dienstzeit (LLH-2501)', () => {
+  const dienst = {
+    art: 'dienst_zu_lang' as const,
+    rolle: 'achtung' as const,
+    text: 'Dienst zu lang, 13 h 20 min',
+    mittelKey: null,
+  };
+  function Ort() {
+    const l = useLocation();
+    return <div data-testid="ort">{l.pathname + l.search}</div>;
+  }
+
+  it('„Ablösung planen“ steht am Hinweis und springt zur Schicht', () => {
+    renderMitProviders(
+      <>
+        <EinheitSeitenblick
+          {...basis}
+          zeile={einheit}
+          hinweise={[dienst]}
+          abloesungPlanen={{ ziel: '/einsaetze/1/abloesung?schicht=5' }}
+        />
+        <Ort />
+      </>,
+    );
+    const hinweis = screen.getByText('Dienst zu lang, 13 h 20 min').closest('li') as HTMLElement;
+    fireEvent.click(within(hinweis).getByRole('button', { name: 'Ablösung planen' }));
+    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/1/abloesung?schicht=5');
+  });
+
+  it('ohne Freigabe gesperrt mit Kurzgrund', () => {
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={einheit}
+        hinweise={[{ ...dienst, art: 'ruhe_zu_kurz', text: 'Ruhe zu kurz, 5 h' }]}
+        abloesungPlanen={{ gesperrt: 'Ablösung nicht freigegeben' }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Ablösung planen' })).toBeDisabled();
+    expect(screen.getByText('Ablösung nicht freigegeben')).toBeInTheDocument();
+  });
+
+  it('ohne Dienst-Hinweis kein Knopf', () => {
+    renderMitProviders(
+      <EinheitSeitenblick
+        {...basis}
+        zeile={einheit}
+        hinweise={[]}
+        abloesungPlanen={{ ziel: '/einsaetze/1/abloesung?schicht=5' }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Ablösung planen' })).toBeNull();
   });
 });
