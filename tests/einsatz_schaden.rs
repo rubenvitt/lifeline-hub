@@ -2161,16 +2161,48 @@ async fn replay_nach_einsatzende() {
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let e = einsatz_anlegen(&app, &admin).await;
     let uri = format!("/api/incidents/{e}/damages");
-    let (s, v1) = anfrage_json(&app, "POST", &uri, &admin, Some(&mit(json!({ "client_id": "c-1" })))).await;
+    let (s, v1) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-1" }))),
+    )
+    .await;
     assert_eq!(s, StatusCode::CREATED, "{v1}");
-    let (s, v) = anfrage(&app, "POST", &format!("/api/incidents/{e}/close"), &admin, None).await;
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &admin,
+        None,
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "abschliessen: {v}");
 
-    let (s, v2) = anfrage_json(&app, "POST", &uri, &admin, Some(&mit(json!({ "client_id": "c-1" })))).await;
+    let (s, v2) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-1" }))),
+    )
+    .await;
     assert_eq!(s, StatusCode::CREATED, "Replay nach Einsatzende: {v2}");
     assert_eq!(v1["id"], v2["id"]);
 
-    let (s, v3) = anfrage_json(&app, "POST", &uri, &admin, Some(&mit(json!({ "client_id": "c-2" })))).await;
-    assert_ne!(s, StatusCode::CREATED, "neuer Schaden im abgeschlossenen Einsatz: {v3}");
+    let (s, v3) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-2" }))),
+    )
+    .await;
+    assert_ne!(
+        s,
+        StatusCode::CREATED,
+        "neuer Schaden im abgeschlossenen Einsatz: {v3}"
+    );
     assert_eq!(schaeden_im_einsatz(&pool, e).await, 1);
 }
