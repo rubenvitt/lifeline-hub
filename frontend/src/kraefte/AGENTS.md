@@ -69,10 +69,16 @@ nur `zeitachse.ts:stufeEin` gegen die wirksamen `SchichtplanGrenzwerte` (Vorgabe
 eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan-Befund `dienst`
 (`src/abloesung/schichtplan/pruefung.rs`, `dienststrecken`; wer eine ändert, ändert beide). Gelesen
 werden die Werte über `…/{einheiten,personal}/zeitachse/grenzwerte` (Key
-`kraefteZeitachseGrenzwerte`), nie über den Schichtplan-GET (Modul Ablösung). Angezeigt nur über
-`DauerMitEinstufung` in der Kräfteübersicht „Im Einsatz“ und Personal „Einsatzdauer“, Rolle `achtung` mit
-Wort; „Ruhe“, Einheit-Detail, Personenkopf, Überblick und Druck des Berichts bleiben neutral. Kein
-Hinweis in der AlarmZentrale, kein Modulzähler, keine Benachrichtigung (Alarmbudget).
+`kraefteZeitachseGrenzwerte`), nie über den Schichtplan-GET (Modul Ablösung). Die Einstufung je
+Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useWasBrennt.ts`, LLH-2277) und
+Kräfteübersicht lesen beide daraus, damit Zahl und Sicht nicht auseinanderlaufen (LLH-2501,
+ADR-0161). Angezeigt über `DauerMitEinstufung` in der Kräfteübersicht „Im Einsatz“ und Personal
+„Einsatzdauer“, Rolle `achtung` mit Wort, und in der Kräfteübersicht als Hinweis der Einheit
+(`kraefte/meldebild/hinweise.ts`: Sicht „Aufmerksamkeit“, Paneel, Lage-Spalte, Seitenblick) mit
+dem Ausweg „Ablösung planen“ zur Schicht der Einheit (`kraefte/meldebild/abloesungAusweg.ts`);
+ohne lesbare Perioden oder Grenzwerte ist die Sicht gesperrt mit Grund. Die Einstufung tönt keine
+Zeile (`toenungsGruende` bleibt bei Ausfall und Rückmeldung). „Ruhe“, Einheit-Detail, Personenkopf,
+Überblick und Druck des Berichts bleiben neutral. Kein Modulzähler (Alarmbudget).
 
 **Quittung und Rücknahme eines Statuswechsels** (LLH-1781 Fahrzeug, LLH-1986 Personal, Material,
 Einheit; Design `docs/superpowers/specs/2026-11-22-hau6f7rm-status-ruecknahme-handstatus-design.md`,
