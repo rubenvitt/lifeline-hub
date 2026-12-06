@@ -2,7 +2,7 @@
 titel: Einheit am Gerät
 gruppen: [geraete]
 reihenfolge: 755
-quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/einsatz/modulRegistry.ts]
+quellen: [frontend/src/geraet/GeraetAuftraegePage.tsx, frontend/src/geraet/GeraetStatusPage.tsx, frontend/src/geraet/GeraetMeldenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx, frontend/src/geraet/StandortFeld.tsx, frontend/src/geraet/GeraetKontaktePage.tsx, frontend/src/personen/LeichterFallModal.tsx, frontend/src/geraet/auftragsVibration.ts, frontend/src/geraet/GeraeteLayout.tsx, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auftraege/AuftragKarte.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/EmpfaengerQuittung.tsx, src/geraet/mod.rs, src/geraet/abschnitt.rs, src/geraet/stelle.rs, src/routes/einsatz_person.rs, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -126,6 +126,12 @@ Meldung und einen Kontakt mit „Entlassen“ oder „Zur UHS“ merkt das Handy
 sobald die Verbindung wieder steht. Ein RTW geht ohne Verbindung nicht: Der Knopf heißt dann
 „RTW über Funk“ und ist gesperrt, denn eine RTW-Anforderung darf nicht unbemerkt warten. Dasselbe
 gilt, wenn das Modul Meldungen für das Handy gesperrt ist.
+
+Für die Arbeit ohne Netz hält das Handy nur den Einsatz und welche Module darin freigegeben sind.
+Startet es ohne Verbindung neu, steht es wieder in seiner Ansicht, aber „Aufträge“ und „Status“
+haben keinen Stand; sie kommen erst mit Netz. Melden geht, und einen Kontakt erfasst das Handy auch
+ohne geladene Einheitenliste und merkt ihn vor. Der Stand gilt höchstens 24 Stunden nach der letzten
+Verbindung und höchstens bis zum Ende der Kopplung (siehe [Arbeiten ohne Netz](ohne-netz.md)).
 
 ### Kurze Vibration
 
