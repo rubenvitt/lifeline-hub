@@ -53,6 +53,7 @@ fn anruf(anliegen: InfotelefonAnliegen, rueckruf: Option<&str>, noetig: bool) ->
         rueckruf: rueckruf.map(str::to_string),
         rueckruf_noetig: noetig,
         eingang_at: "2026-09-30 12:00:00".into(),
+        client_id: None,
     }
 }
 
@@ -384,4 +385,27 @@ async fn zaehlung_gleicht_der_liste_je_filter() {
             .count();
         assert_eq!(z.offen, offen as i64, "{filter:?}");
     }
+}
+
+/// LLH-2494: Zwei gleichzeitige Übertragungen derselben `client_id` legen genau einen Anruf an.
+/// Die zweite scheitert am eindeutigen Index; `nach_client_id` liefert danach den ersten.
+#[tokio::test]
+async fn gleichzeitiger_replay_legt_einen_anruf_an() {
+    let w = welt().await;
+    let mit_cid = || AnrufEingabe {
+        client_id: Some("c-1".into()),
+        ..anruf(InfotelefonAnliegen::Hinweis, None, false)
+    };
+    let erster = anlegen(&w, w.e, mit_cid()).await.unwrap();
+    assert!(
+        anlegen(&w, w.e, mit_cid()).await.is_err(),
+        "Unique-Index greift"
+    );
+    let gefunden = nach_client_id(&w.pool, w.e, "c-1").await.unwrap().unwrap();
+    assert_eq!(gefunden.id, erster);
+    assert_eq!(ids(&w, w.e, &AnrufFilter::default()).await, vec![erster]);
+    // Je Einsatz: dieselbe client_id im anderen Einsatz ist ein eigener Anruf.
+    let anderer = anlegen(&w, w.e2, mit_cid()).await.unwrap();
+    assert_ne!(anderer, erster);
+    assert!(nach_client_id(&w.pool, w.e, "c-2").await.unwrap().is_none());
 }

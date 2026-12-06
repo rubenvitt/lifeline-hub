@@ -807,6 +807,55 @@ async fn ein_etb_eintrag_am_hub_wird_antrag_und_beim_elw_uebernommen() {
     );
 }
 
+/// LLH-2494: ein Anruf am Informationstelefon des Spiegels wird Antrag und beim Führer mit der
+/// Uhrzeit des Eingangs angelegt, genau einmal und im Namen des Kontos.
+#[tokio::test]
+async fn ein_anruf_am_hub_wird_antrag_und_beim_elw_mit_seiner_uhrzeit_angelegt() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let body = json!({ "anliegen": "hinweis", "notiz": "Baum auf Straße",
+                       "eingang_at": "2026-11-10T08:00:00Z", "client_id": "anruf-1" });
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/staff/info-line"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v["antrag"]["zustand"], "ausstehend");
+    let anrufe_am_hub: i64 = eine(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM infotelefon_anruf WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(anrufe_am_hub, 0, "nicht in die Daten des Spiegels");
+    let offen = antraege(&hub, s, &erika).await;
+    assert_eq!(offen.len(), 1);
+    assert_eq!(offen[0]["art"], "anruf");
+
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    let (anzahl, zeit, verfasser): (i64, String, String) = sqlx::query_as(
+        "SELECT COUNT(*), MAX(a.eingang_at), MAX(b.benutzername) FROM infotelefon_anruf a \
+         JOIN benutzer b ON b.id = a.angelegt_von_id \
+         WHERE a.einsatz_id = ? AND a.notiz = 'Baum auf Straße'",
+    )
+    .bind(e)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(anzahl, 1, "genau einmal");
+    assert_eq!(zeit, "2026-11-10 08:00:00");
+    assert_eq!(verfasser, "erika", "im Namen des Kontos");
+}
+
 #[tokio::test]
 async fn antraege_an_den_hub_und_ihre_ablehnungen() {
     let (hub, elw) = gekoppelt_gemeldet().await;

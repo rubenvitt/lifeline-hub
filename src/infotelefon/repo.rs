@@ -20,6 +20,9 @@ pub struct AnrufEingabe {
     pub rueckruf: Option<String>,
     pub rueckruf_noetig: bool,
     pub eingang_at: String,
+    /// Kennung des Geräts für ein vorgemerktes Erfassen (LLH-2494): der Unique-Index je Einsatz
+    /// macht das Nachsenden idempotent.
+    pub client_id: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -163,6 +166,25 @@ pub async fn laden(
     .try_into()
 }
 
+/// Der Anruf, den ein Gerät mit dieser `client_id` in diesem Einsatz schon erfasst hat
+/// (LLH-2494, Replay eines vorgemerkten Anrufs).
+pub async fn nach_client_id(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    einsatz_id: i64,
+    client_id: &str,
+) -> Result<Option<InfotelefonAnrufAnzeige>, AppError> {
+    sqlx::query_as::<_, Zeile>(concat!(
+        anruf_select!(),
+        "WHERE a.einsatz_id = ? AND a.client_id = ?"
+    ))
+    .bind(einsatz_id)
+    .bind(client_id)
+    .fetch_optional(executor)
+    .await?
+    .map(TryInto::try_into)
+    .transpose()
+}
+
 fn text_opt(s: Option<&str>) -> Option<String> {
     s.map(str::trim)
         .filter(|t| !t.is_empty())
@@ -203,8 +225,8 @@ pub async fn anlegen_tx(
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO infotelefon_anruf \
             (einsatz_id, anliegen, notiz, anrufer_name, rueckruf, status, eingang_at, \
-             angelegt_von_id) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+             angelegt_von_id, client_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(einsatz_id)
     .bind(e.anliegen.as_str())
@@ -214,6 +236,7 @@ pub async fn anlegen_tx(
     .bind(status.as_str())
     .bind(&e.eingang_at)
     .bind(benutzer_id)
+    .bind(&e.client_id)
     .fetch_one(&mut *conn)
     .await?;
     Ok(id)
