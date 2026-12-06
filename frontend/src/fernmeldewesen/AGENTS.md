@@ -154,7 +154,7 @@ Datenhaltung). Die Besetzung ist nur Nebentext (Namen der Mitglieder mit der Fun
 alphabetisch, sonst „nicht vergeben“), **Kontaktangaben des Personals kommen nie vor**.
 Kern `fernmeldewesen/kommunikationsplan.ts`, Lücke „Leitstelle“ nur über `fernmeldewesen/luecken.ts`. `tel:` nur
 Festnetz/Mobil, `mailto:` nur mit `@`. **Kein Lagebericht**, Druck ja (im Druck flach, ohne
-Aktionsspalte). **Offline lesbar** als einziger Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`; ohne Netz Bedienung gesperrt, nicht versteckt, Besetzung „—“ mit Grund „nicht geladen“ (die Mitglieder liegen nicht auf der Platte). Schreibantworten tragen den ganzen
+Aktionsspalte). **Offline lesbar** als Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`, neben der Skizze (LLH-2491); ohne Netz Bedienung gesperrt, nicht versteckt, Besetzung „—“ mit Grund „nicht geladen“ (die Mitglieder liegen nicht auf der Platte). Schreibantworten tragen den ganzen
 Plan (`setQueryData`). **Die eigene Führungsstelle** (LFH-849, D7; LFH-1148) ist abgeleitet wie
 Abschnitte und Einheiten: erfasst (`fuehrungsstelleErfasst`, die eine Regel) erste Zeile `fs` in
 „Einsatzleitung und Stab“ (Rufname, alle ihre `verbindungen`, führt zu

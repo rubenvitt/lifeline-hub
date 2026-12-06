@@ -918,5 +918,6 @@ neu, 1 Einheit neu.“, eine neue Einheit dazu mit „Einheit … gebildet“.
 Lesen darf, wer das Modul Ablösung sieht. Schichten beginnen, ändern, vollziehen und zurücknehmen
 und Vorgaben setzen dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht ist „Schicht beginnen“ gesperrt, und
-die Karten zeigen keine Aktionen. Die Ablösung gehört nicht zu dem, was die App für die Arbeit ohne
-Netz vorhält (Kapitel [Ohne Netz](ohne-netz.md)).
+die Karten zeigen keine Aktionen. Schichten und Schichtplan hält die App für die Arbeit ohne Netz
+vor, die Druckansicht des Schichtplans nicht. Ohne Netz lässt sich nichts beginnen, vollziehen oder
+zurücknehmen: ein Vollzug verschiebt Kräfte (Kapitel [Ohne Netz](ohne-netz.md)).

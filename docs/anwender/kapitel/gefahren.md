@@ -171,5 +171,5 @@ Einsatzleitung oder Führungspersonal in einem laufenden Einsatz (Kapitel
 „Umbenennen“ und „Beurteilung bestätigen“ fehlen, und die Zellen lassen sich nicht wählen; die
 Liste „Erläuterungen“ bleibt lesbar.
 
-Die Gefahrengebiete hält die App für die Arbeit ohne Netz vor, die Matrix nicht (Kapitel
-[Arbeiten ohne Netz](ohne-netz.md)).
+Gefahrengebiete und Matrix hält die App für die Arbeit ohne Netz vor; bewerten lässt sich ohne
+Netz nicht, weil eine Bewertung Bestehendes ändert (Kapitel [Arbeiten ohne Netz](ohne-netz.md)).

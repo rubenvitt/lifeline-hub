@@ -136,9 +136,9 @@ ETB-Eintrag (siehe [Einsatztagebuch](einsatztagebuch.md)).
 
 ### Ohne Netz
 
-Erinnerungen werden ohne Netz weder vorgehalten noch vorgemerkt. Eine offene Seite zeigt weiter
-ihren letzten Stand; nach einem Neuladen ohne Netz steht dort „Erinnerungen konnten nicht geladen
-werden“. „Erfassen“, „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ brauchen Netz. Ohne
+Die offenen Erinnerungen und ihre Zahlen hält die App für die Arbeit ohne Netz vor, die
+abgeschlossenen nicht: nach einem Neuladen ohne Netz steht unter „Abgeschlossen“ „Erinnerungen
+konnten nicht geladen werden“. Vorgemerkt wird nichts. „Erfassen“, „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ brauchen Netz. Ohne
 Verbindung nennt das Formular „Keine Verbindung — die Aktion wurde NICHT abgeschickt“, und die
 Eingaben bleiben stehen. Fällig wird eine Erinnerung auf dem Server, auch wenn ein
 Gerät kein Netz hat; ihr Hinweis steht danach unter „Eingänge“ (siehe

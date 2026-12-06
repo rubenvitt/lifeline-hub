@@ -320,13 +320,12 @@ Der Kommunikationsplan bleibt ohne Netz lesbar, seine Bedienung ist dann gesperr
 Führungsstelle wird nicht vorgehalten; nach einem Neuladen ohne Netz steht sie dort als „nicht
 geladen“.
 
-Die Fernmeldeskizze lässt sich ohne Netz nicht bearbeiten. Ihre eigenen Daten (Lage der
-Elemente, Komponenten, Verbindungen, Bereiche und Schriftfeld) hält die App nicht vor. Eine
-Skizze, die mit Netz geladen war und offen bleibt, zeigt weiter ihren letzten Stand. Nach einem
-Neuladen ohne Netz zeigt sie nur, was aus den vorgehaltenen Abschnitten, Einheiten und
-Sprechgruppen folgt, in der Grundanordnung, und darüber steht „Daten der Skizze: nicht geladen“,
-neben weiteren fehlenden Quellen wie „Mitglieder: nicht geladen“. Die Funkplan-Tabelle bleibt
-lesbar; wo den Lücken die Daten der Skizze fehlen, steht „—“ mit Grund statt einer Zahl (siehe
+Die Fernmeldeskizze lässt sich ohne Netz nicht bearbeiten: sie wird gemeinsam und mit
+Versionsprüfung bearbeitet. Ihre eigenen Daten (Lage der Elemente, Komponenten, Verbindungen,
+Bereiche und Schriftfeld, auch der Name im Schriftfeld) hält die App vor, ebenso die
+Sprechgruppen; nach einem Neuladen ohne Netz steht die Skizze, wie sie zuletzt mit Netz geladen
+war. Die Besetzung kommt aus den Mitgliedern, die nicht vorgehalten werden: darüber steht dann
+„Mitglieder: nicht geladen“. Die Funkplan-Tabelle bleibt lesbar (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).
 
 ## Grundlagen und Quellen

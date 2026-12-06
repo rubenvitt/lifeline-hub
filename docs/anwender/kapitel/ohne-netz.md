@@ -86,9 +86,6 @@ und die Seite sagt das, statt eine leere Liste oder eine „0“ zu zeigen:
   unter „Nicht gesendet“, Erfassen geht.
 - Der Kommunikationsplan nennt die Besetzung „nicht geladen“, die Liste unter „Zugriff“ in den
   Einstellungen „Mitglieder konnten nicht geladen werden“.
-- Bei der Lagebesprechung stehen „Stand der Lagebesprechung konnte nicht geladen werden“ und
-  „Verlauf der Lagebesprechungen konnte nicht geladen werden“; die Zahlen der Vorbereitung kommen
-  aus dem Vorgehaltenen.
 
 So hält es jede Seite: Was ohne Netz nie geladen wurde, steht als „… konnte nicht geladen werden“,
 „nicht geladen“ oder „Stand unbekannt“ da, nie als „Noch keine …“. War ein Einsatz auf dem Gerät nie
@@ -151,23 +148,25 @@ dem, was bewusst nicht geht.
 | Aufträge und Befehle | ja | nein | — |
 | Betroffene, Unfallhilfsstellen | ja, ohne PAT-Nummer, Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Betreuung | ja | Belegung, Registrierung, Abmeldung | — |
-| Verpflegung | nein | Ausgaben, auf einer mit Netz geöffneten Seite | — |
+| Verpflegung | ja | Ausgaben | — |
 | Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums nicht | Eintreffen, auf einer mit Netz geöffneten Seite des Raums | — |
-| Ablösung, Schichtplan | nein | nein | — |
+| Ablösung, Schichtplan | ja; die Druckansicht nicht | nein | Ein Vollzug verschiebt Kräfte |
 | Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst; Tiere und eigene Führungsstelle nicht | nein | — |
 | Schäden | ja | nein | — |
 | Tiere | nein | nein | — |
-| Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
+| Gefahrenmatrix | ja | nein | Eine Bewertung ändert Bestehendes |
+| Pegel, Wetter | ja, mit Mess- bzw. Abrufzeit; nach 60 min (Pegel) bzw. 30 min (Warnungen) „veraltet“; eine inzwischen abgelaufene Warnung steht unter „Abgelaufen“ | nein | — |
 | Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
 | Lageberichte | nein | nein | Freitext, auch mit Namen; den Lagevortrag ohne Netz trägt das Einsatztagebuch |
-| Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
+| Lagebesprechung | ja, Stand und Verlauf | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
 | Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
 | Meldungen | nur die letzte Rückmeldung je Einheit und Abschnitt; der Meldungseingang nicht | Meldungen erfassen | — |
-| Erinnerungen | nein | nein | — |
+| Erinnerungen | die offenen und die Zahlen; abgeschlossene nicht | nein | — |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
 | Informationstelefon | nein | nein; Anrufe lassen sich mit Netz nachtragen | — |
 | Kommunikationsplan | ja; die Besetzung nicht | nein | — |
-| Fernmeldeskizze, Mitglieder samt Führungsfunktionen | nein | nein | — |
+| Fernmeldeskizze, Sprechgruppen | ja; die Besetzung nicht | nein | Bearbeitet wird gemeinsam und mit Versionsprüfung |
+| Mitglieder samt Führungsfunktionen | nein | nein | — |
 | Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
 | Gekoppelte Geräte | nein; nach einem Start ohne Netz steht „Keine Verbindung“ | auf einer offenen Seite wie oben | — |
 | Lagemonitor | nein | — | unbeaufsichtigt, meist ohne Bildschirmsperre |

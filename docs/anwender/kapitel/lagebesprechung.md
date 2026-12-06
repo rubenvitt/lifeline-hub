@@ -154,7 +154,9 @@ Lagebesprechung nicht sehen darf, bekommt nichts.
 
 ### Ohne Netz
 
-Termin, Verlauf und Vorbereitung werden ohne Netz nicht vorgehalten (siehe
+Termin, Stand und Verlauf hält die App für die Arbeit ohne Netz vor, die Zahlen der Vorbereitung
+kommen aus dem übrigen Vorgehaltenen. „Lagebesprechung abschließen“ und den nächsten Termin
+festlegen brauchen Netz: ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).
 
 ## Grundlagen und Quellen

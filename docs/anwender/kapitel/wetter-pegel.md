@@ -19,7 +19,7 @@ Eine neue Unwetterwarnung meldet die App von selbst als Alarm.
 
 1. Im Bereich „Lage“ „Wetter & Pegel“ öffnen.
 2. Oben „Amtliche Warnungen“ lesen: unter „Gilt jetzt“ die laufenden, unter „Angekündigt“ die
-   kommenden.
+   kommenden, darunter unter „Abgelaufen“ die, deren Ende inzwischen verstrichen ist.
 3. Darunter „Vorhersage 24 h“ lesen. Jede Zeile fasst drei Stunden zusammen („19–22“):
    Temperatur, Regen, Regenwahrscheinlichkeit, Wind mit Richtung und die stärkste Böe; die
    Einheit steht im Spaltenkopf. Erreicht ein Wert ein Warnkriterium des Deutschen
@@ -52,7 +52,8 @@ Eine neue Unwetterwarnung meldet die App von selbst als Alarm.
 ### Eine Warnung im Wortlaut lesen
 
 1. Im Paneel „Amtliche Warnungen“ die Warnung suchen. Unter „Gilt jetzt“ stehen die laufenden,
-   unter „Angekündigt“ die kommenden, je mit Stufe, Ereignis und Zeitraum.
+   unter „Angekündigt“ die kommenden, je mit Stufe, Ereignis und Zeitraum, unter „Abgelaufen“
+   die verstrichenen.
 2. „Beschreibung und Handlungsempfehlung“ wählen. Es erscheinen die Überschrift des Deutschen
    Wetterdienstes, die Beschreibung und die Handlungsempfehlung.
 
@@ -141,6 +142,10 @@ steht er über den aktuellen Bedingungen.
   „Amtliche Warnungen“.
 - Eine Warnung nennt ihren Zeitraum. Reicht er über den heutigen Tag hinaus, tragen Beginn und
   Ende den Tag.
+- Ist das Ende einer Warnung verstrichen, seit die App sie zuletzt geholt hat, fällt sie nicht
+  weg: sie steht unter „Abgelaufen“, die zuletzt abgelaufene zuerst, mit „abgelaufen um …“ und
+  ohne Farbe der Stufe. Gezählt, im Seitenkopf und im Alarm stehen nur geltende und angekündigte.
+  Was schon abgelaufen war, als die App zuletzt Netz hatte, liefert der Server nicht mehr.
 - „Aktuelle Bedingungen“ ist eine Messung naher Stationen, keine Modellrechnung; ihr Stand ist die
   Messzeit. Die Werte stehen ohne Bewertung da.
 - Am Seitenende nennt eine Zeile die Quellen: „Datenbasis: Deutscher Wetterdienst, bezogen über
@@ -166,8 +171,9 @@ Seitenkopf des Lagebilds (Kapitel [Lagebild](lagebild.md)).
 
 Lesen kann jede Person im Einsatz. Pegel festlegen, umordnen und Prognosen erfassen braucht das
 Schreibrecht: Einsatzleitung oder Führungspersonal in einem laufenden Einsatz (Kapitel
-[Rechte im Einsatz](rechte-im-einsatz.md)). Wetter und Pegel kommen aus externen Quellen und
-brauchen Netz; die App hält sie für die Arbeit ohne Netz nicht vor (Kapitel
+[Rechte im Einsatz](rechte-im-einsatz.md)). Wetter und Pegel kommen aus externen Quellen. Die App
+hält den zuletzt geholten Stand für die Arbeit ohne Netz vor, mit seiner Mess- bzw. Abrufzeit:
+nach 60 Minuten heißt der Pegel, nach 30 Minuten heißen die Warnungen „veraltet“ (Kapitel
 [Arbeiten ohne Netz](ohne-netz.md)).
 
 ## Grundlagen und Quellen
