@@ -34,6 +34,8 @@ import { ApiError } from '../api/client';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { holeRueckmeldungen } from '../api/meldungen';
 import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
+import { listeAbloesungen } from '../api/abloesungen';
+import type { Abloesung } from '../api/types';
 import { listeNachforderungen } from '../api/nachforderungen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -80,6 +82,7 @@ vi.mock('../api/kraefteZeitachse', () => ({
   ladeZeitachseGrenzwerte: vi.fn(),
 }));
 vi.mock('../api/nachforderungen', () => ({ listeNachforderungen: vi.fn() }));
+vi.mock('../api/abloesungen', () => ({ listeAbloesungen: vi.fn() }));
 vi.mock('../api/lageberichte', () => ({
   legeLageberichtAn: vi.fn(() => Promise.resolve({ id: 99 })),
   aktualisiereLagebericht: vi.fn(() => Promise.resolve({})),
@@ -2414,5 +2417,126 @@ describe('KraefteuebersichtPage — Filter in der Adresse (LLH-1826)', () => {
     setupMit('/einsaetze/1/kraefteuebersicht?filter_abschnitt=abc');
     await warteAufZeile('eh-20');
     expect(screen.queryByText(/^Abschnitt:/)).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — Dienstzeiten in der Sicht „Aufmerksamkeit“ (LLH-2501)', () => {
+  /** Einheit 20 mit frischer Rückmeldung: ohne Dienst-Befund steht sie in keiner Sicht. */
+  function mitEinheitGemeldet() {
+    mitEinheit();
+    vi.mocked(holeRueckmeldungen).mockResolvedValue({
+      ...KEINE_RUECKMELDUNGEN,
+      einheiten: [rueckmeldungVon(20, 30)],
+    });
+  }
+  const seitStunden = (stunden: number, minuten: number) => [
+    {
+      einheit_id: 20,
+      perioden: [
+        {
+          beginn_at: dayjs
+            .utc()
+            .subtract(stunden, 'hour')
+            .subtract(minuten, 'minute')
+            .format('YYYY-MM-DD HH:mm:ss'),
+          anker: 'alarmierung' as const,
+        },
+      ],
+    },
+  ];
+  const zahl = (name: string) =>
+    screen.getByRole('radio', { name }).querySelector('[data-lfh="segment-zahl"]')?.textContent ??
+    null;
+
+  it('eine Einheit, deren einziger Befund „Dienst zu lang“ ist, steht in der Sicht', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(12, 20));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('1'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Aufmerksamkeit' }));
+    await warteAufZeile('eh-20');
+    const hinweis = await waitFor(() => {
+      const h = document.querySelector('[data-lfh="einheit-hinweis"]');
+      expect(h).not.toBeNull();
+      return h as HTMLElement;
+    });
+    expect(hinweis).toHaveTextContent(/^Dienst zu lang, 12 h 2\d min$/);
+    expect(hinweis).toHaveAttribute('data-ton', 'achtung');
+  });
+
+  it('ohne Befund zählt die Sicht die Einheit nicht', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(seitStunden(1, 0));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(zahl('Aufmerksamkeit')).toBe('0'));
+  });
+
+  it('scheitern die Dienstzeiten, ist „Aufmerksamkeit“ gesperrt und nennt den Grund', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(listeEinheitenPerioden).mockRejectedValue(new Error('kaputt'));
+    setup();
+    await warteAufZeile('eh-20');
+    const seg = screen.getByRole('radio', { name: 'Aufmerksamkeit' });
+    await waitFor(() => expect(seg).toHaveAttribute('aria-disabled', 'true'));
+    expect(seg).toHaveAccessibleDescription('Dienstzeiten nicht abrufbar');
+    expect(zahl('Aufmerksamkeit')).toBeNull();
+  });
+
+  it('solange die Grenzwerte laden, blitzt das Segment nicht grau auf', async () => {
+    mitEinheitGemeldet();
+    vi.mocked(ladeZeitachseGrenzwerte).mockReturnValue(new Promise(() => {}));
+    setup();
+    await warteAufZeile('eh-20');
+    await waitFor(() => expect(ladeZeitachseGrenzwerte).toHaveBeenCalled());
+    expect(screen.getByRole('radio', { name: 'Aufmerksamkeit' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(zahl('Aufmerksamkeit')).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — „Ablösung planen“ am Dienst-Hinweis (LLH-2501)', () => {
+  const zuLang = () => [
+    {
+      einheit_id: 20,
+      perioden: [
+        {
+          beginn_at: dayjs.utc().subtract(13, 'hour').format('YYYY-MM-DD HH:mm:ss'),
+          anker: 'alarmierung' as const,
+        },
+      ],
+    },
+  ];
+
+  it('springt auf die laufende Schicht der Einheit', async () => {
+    mitEinheit();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
+    vi.mocked(listeAbloesungen).mockResolvedValue([
+      { id: 5, einheit_id: 20, erbende_einheiten: [] } as unknown as Abloesung,
+    ]);
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    fireEvent.click(knopf);
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/abloesung?schicht=5');
+    expect(listeAbloesungen).toHaveBeenCalledWith(1, 'laufend');
+  });
+
+  it('ohne Freigabe der Ablösung gesperrt mit Kurzgrund, ohne Abruf', async () => {
+    mitEinheit();
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ abloesung: { sichtbar: false, zugriff: false } }),
+    );
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue(zuLang());
+    setup();
+    const sb = await oeffneZeile('eh-20');
+    const knopf = await within(sb).findByRole('button', { name: 'Ablösung planen' });
+    expect(knopf).toBeDisabled();
+    expect(within(sb).getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(listeAbloesungen).not.toHaveBeenCalled();
   });
 });

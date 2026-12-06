@@ -382,4 +382,17 @@ describe('BewegungenTab · Datensicht (LFH-330)', () => {
     expect(await screen.findByText('Keine Bewegungen erfasst')).toBeInTheDocument();
     expect(suchfeld()).toBeInTheDocument();
   });
+
+  // LLH-2493 (Review): ohne Netz trägt der Stand des Geräts keine Notiz der Belegung.
+  it('zeigt eine von der Platte genommene Notiz als „nicht geladen“, nicht als Strich', async () => {
+    server.use(http.get('/api/incidents/1/persons', () => HttpResponse.json([])));
+    const gekuerzt = {
+      ...uhs,
+      belegungen: [{ ...uhs.belegungen[0], nicht_geladen: ['notiz'] }],
+    } as unknown as UhsDetail;
+    renderMitProviders(<BewegungenTab uhs={gekuerzt} />, {
+      route: '/einsaetze/1/unfallhilfsstellen/3',
+    });
+    expect(await screen.findByText('nicht geladen')).toBeInTheDocument();
+  });
 });

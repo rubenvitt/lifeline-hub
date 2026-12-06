@@ -73,7 +73,30 @@ enum class Testzustand(val wert: String) {
     AUFTRAG_AUFGEHOBEN("auftrag-aufgehoben"),
 
     /** Detail nach einem gescheiterten Schritt („Bitte über Funk bestätigen“). */
-    SCHRITT_FEHLER("schritt-fehler");
+    SCHRITT_FEHLER("schritt-fehler"),
+
+    // Sichtung am Handy (LLH-2446, wie iOS aus LLH-2445), mit Beispiel-Sichtungslage.
+
+    /** Zuhause mit der Karte „Sichtung“ (Zähler, Beginn, „nur auf diesem Handy“). */
+    SICHTUNG_ZUHAUSE("sichtung-zuhause"),
+
+    /** „Patient sichten“: Scanner, PAT-Nummer, „Ohne Tasche“. */
+    SICHTEN_NUMMER("sichten-nummer"),
+
+    /** „Patient sichten“: die sechs Flächen für einen neuen Patienten. */
+    SICHTEN_KATEGORIE("sichten-kategorie"),
+
+    /** „Patient sichten“: Quittung „Gespeichert“ mit Notiz, der Scanner wieder offen. */
+    SICHTEN_GESPEICHERT("sichten-gespeichert"),
+
+    /** Übersicht mit Zählern und Liste. */
+    SICHTUNG_UEBERSICHT("sichtung-uebersicht"),
+
+    /** Patient mit Verlauf, Notiz, Fundort und „gesichtet von“. */
+    SICHTUNG_PATIENT("sichtung-patient"),
+
+    /** Übersicht mit der Rückfrage „Sichtung beenden?“. */
+    SICHTUNG_BEENDEN("sichtung-beenden");
 
     companion object {
         const val EXTRA = "lifeline.helfer.testzustand"

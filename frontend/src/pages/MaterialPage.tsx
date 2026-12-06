@@ -257,6 +257,9 @@ function MaterialInhalt() {
     vorgabe: { spalte: 'bezeichnung', richtung: 'auf' },
     einsatzId,
     ausDaten: GEDAECHTNIS_AUS_DATEN,
+    // Ein Sprung auf einen Posten gewinnt gegen den gemerkten Filter (LLH-2502, `frontend/AGENTS.md`,
+    // „Deeplink-Muster“).
+    zielParameter: 'material',
   });
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -317,14 +320,22 @@ function MaterialInhalt() {
    * Stand, nie gegen einen alten Cache.
    */
   const [highlightId, setHighlightId] = useState<number | null>(null);
+  /**
+   * Das Ziel des letzten Deeplinks für die Liste (LLH-2502, Muster der Fahrzeugliste): verbirgt der
+   * Filter der offenen Liste den Posten, sagt die `Datensicht` das und bietet den Ausweg an. Jeder
+   * Sprung ist ein neues Objekt.
+   */
+  const [sprungziel, setSprungziel] = useState<{ schluessel: number; name: string } | null>(null);
   const deeplinkHinweis = useQueryParamSelektion(
     'material',
     deeplinkStand([emQuery], [entlasseneQuery]),
     (mid) => {
-      if (!(emQuery.data ?? []).some((m) => m.id === mid)) {
+      const ziel = (emQuery.data ?? []).find((m) => m.id === mid);
+      if (!ziel) {
         return (entlasseneQuery.data ?? []).some((m) => m.id === mid) ? undefined : false;
       }
       setHighlightId(mid);
+      setSprungziel({ schluessel: mid, name: ziel.bezeichnung });
     },
   );
   useEffect(() => {
@@ -1174,6 +1185,7 @@ function MaterialInhalt() {
             gedaechtnis={gedaechtnis}
             zeilenFehler={(em) => zeilen.grund(em.id)}
             zeilenKlasse={(em) => (em.id === highlightId ? HERVORGEHOBEN : undefined)}
+            sprungziel={sprungziel}
             gruppen={{
               ...(gruppierung === 'ort'
                 ? buildOrtGruppierung(ems, ortKontext.namen, einheitFolge ?? [])

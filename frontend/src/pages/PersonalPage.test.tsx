@@ -2,13 +2,15 @@ import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import type { ReactNode } from 'react';
 import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import type { QueryClient } from '@tanstack/react-query';
 import { setzeViewportBreite } from '../test/viewport';
 import { einsatzKeys } from '../api/queryKeys';
 import PersonalPage from './PersonalPage';
+import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import type { EinsatzAnzeige } from '../api/types';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
@@ -74,6 +76,7 @@ function render(
   einheitenDaten: unknown[] = einheiten,
   route = '/einsaetze/7/personal',
   client?: QueryClient,
+  daneben?: ReactNode,
 ) {
   server.use(
     meHandler(admin),
@@ -103,6 +106,7 @@ function render(
       <Routes>
         <Route path="/einsaetze/:id/personal" element={<PersonalPage />} />
       </Routes>
+      {daneben}
     </>,
     { route, client },
   );
@@ -465,6 +469,47 @@ describe('PersonalPage', () => {
     expect(await screen.findByText('Entlassen (1)')).toBeInTheDocument();
     await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal'));
     expect(screen.queryByText(/gibt es nicht \(mehr\)/)).toBeNull();
+  });
+
+  // LLH-2502: ein gemerkter Filter, der das Ziel ausschließt („verfügbar“, Thomas Müller ist gebunden).
+  it('ein Sprung von außen gewinnt gegen den gemerkten Filter, der Filter bleibt gemerkt (LLH-2502)', async () => {
+    // Gebunden wie nach dem Anmelden: ein Stand ohne Besitzer ginge bei der Bindung (LLH-1428).
+    listenGedaechtnisBinden(admin.id);
+    sessionStorage.setItem('lfh:liste:personal:7', 'f.status=verfuegbar');
+    const { container } = render(
+      einsatz(),
+      disponiert,
+      [],
+      einheiten,
+      '/einsaetze/7/personal?personal=10',
+    );
+    await waitFor(() =>
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
+    );
+    await waitFor(() => expect(ort.aktuell).toBe('/einsaetze/7/personal'));
+    expect(sessionStorage.getItem('lfh:liste:personal:7')).toBe('f.status=verfuegbar');
+  });
+
+  it('verbirgt der Filter der offenen Liste die Kraft, nennt ein Hinweis sie und setzt den Filter zurück (LLH-2502)', async () => {
+    const { container } = render(
+      einsatz(),
+      disponiert,
+      [],
+      einheiten,
+      '/einsaetze/7/personal?f.status=verfuegbar',
+      undefined,
+      <Link to="/einsaetze/7/personal?personal=10">Sprung</Link>,
+    );
+    await screen.findByText(/Filter zurücksetzen/);
+    expect(container.querySelector('[data-row-key="10"]')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Sprung' }));
+    const hinweis = await screen.findByText('Thomas Müller ist vom Filter verborgen');
+    expect(hinweis.closest('[role="status"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Thomas Müller zeigen' }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
+    );
+    expect(screen.queryByText('Thomas Müller ist vom Filter verborgen')).toBeNull();
   });
 
   it('?personal=<id> bei gescheiterter Liste der Entlassenen bleibt still statt eines Hinweises', async () => {

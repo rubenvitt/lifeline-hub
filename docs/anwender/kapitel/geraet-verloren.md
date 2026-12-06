@@ -2,7 +2,7 @@
 titel: Gerät verloren
 gruppen: [alle, administration]
 reihenfolge: 30
-quellen: [src/auth/session.rs, src/routes/benutzer.rs, src/routes/geraet.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/pages/ProfilPage.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auth/SitzungsListe.tsx, src/routes/sitzung.rs]
+quellen: [src/auth/session.rs, src/routes/benutzer.rs, src/routes/geraet.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/lagebildStart.ts, frontend/src/offline/lagebildSitzung.ts, frontend/src/api/queryKeys.ts, frontend/src/pages/ProfilPage.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/auth/SitzungsListe.tsx, src/routes/sitzung.rs]
 ---
 
 ## Überblick
@@ -95,7 +95,8 @@ schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät 
   noch ungültige Codes. Der Server hält das Zurücksetzen in der Admin-Spur fest
   („Zugangsprotokoll“ der Verwaltung).
 - **Gekoppeltes Gerät widerrufen**: Das Gerät verliert sofort jeden Zugriff, seine Einträge
-  bleiben. Das Einsatztagebuch hält den Widerruf fest.
+  bleiben. Sobald es den Server erreicht, zeigt es „Kopplung beendet“ und löscht seinen Stand für
+  die Arbeit ohne Netz. Das Einsatztagebuch hält den Widerruf fest.
 
 **Push-Meldungen der iOS-App** hängen nicht an der Anmeldung allein: sie kommen auch nach deren
 Ablauf weiter. „Anmeldung beenden“ beendet nur die Meldungen dieser einen Anmeldung; steht die des
@@ -113,13 +114,19 @@ Erfassungshilfen.
 Zwei Grenzen bleiben:
 
 - **Ohne Netz merkt das Gerät nichts.** Bis 24 Stunden nach seiner letzten Verbindung bleibt der
-  vorgehaltene Stand dort lesbar (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+  vorgehaltene Stand dort lesbar (siehe [Arbeiten ohne Netz](ohne-netz.md)). Ein gekoppeltes
+  Gerät hält einen engeren Stand, höchstens bis zum Ende seiner Kopplung; am UHS-Tablet und
+  UHS-Laptop gehört die Patientenliste der eigenen UHS dazu. Ein ausgeschaltetes Gerät erfährt
+  vom Widerruf erst, wenn es wieder Netz hat; bis dahin oder bis die Frist abläuft bleibt sein
+  Stand lesbar, und es schützt nur die Bildschirmsperre. Die Kopplung trotzdem sofort widerrufen.
 - **Vorgemerkte Einträge bleiben** auf dem Gerät, bis sie gesendet oder verworfen sind.
 
 ### Vorbeugen
 
 - Jedes Gerät mit Lifeline Hub hat eine **Bildschirmsperre**, die sich nach kurzer Zeit von selbst
   einschaltet, und eine eingeschaltete **Geräteverschlüsselung**. Bei Telefonen und Tablets mit
-  Code ist sie ab Werk an, bei Windows-Rechnern ohne BitLocker oft nicht.
+  Code ist sie ab Werk an, bei Windows-Rechnern ohne BitLocker oft nicht. Am UHS-Tablet und
+  UHS-Laptop ist die Bildschirmsperre Pflicht: sie halten Patientendaten ohne Netz bis zu
+  24 Stunden.
 - An gemeinsam genutzten Geräten nach jeder Schicht abmelden (siehe
   [Anmelden und Abmelden](anmelden-abmelden.md)).

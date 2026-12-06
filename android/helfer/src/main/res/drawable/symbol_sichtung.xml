@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sichtung: Tasche mit Griff und Strich der Kategorie. Eigene Zeichnung im Raster 24 × 24 (LLH-2446); Farbe setzt die Seite. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M8,6V3h8v3h6v15H2V6zM10,6h4V5h-4zM6,12v3h12v-3z" />
+</vector>

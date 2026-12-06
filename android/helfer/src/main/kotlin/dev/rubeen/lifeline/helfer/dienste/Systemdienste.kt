@@ -91,6 +91,10 @@ interface Dienste {
 
     /** Systemeinstellung „Unbekannte Apps installieren“ für die Helfer-App. */
     fun oeffneInstallationserlaubnis() = Unit
+
+    /** Ablage, Fundort und PDF der Sichtung am Handy (LLH-2446); `null` im Test. */
+    val sichtung: Sichtungsdienste?
+        get() = null
 }
 
 /** Die Dienste des Systems; hält nur den Context der Anwendung. */
@@ -101,6 +105,7 @@ class Systemdienste(context: Context) : Dienste {
     private val profilablage = Profilablage(app)
     private val einstellungen = app.getSharedPreferences("helfer", Context.MODE_PRIVATE)
     private val kennung = OrtungsDienst.kennung(app)
+    override val sichtung: Sichtungsdienste = Sichtungssystem(app)
 
     override fun verbindung(server: ServerAdresse, cookie: String?, schluessel: String?): Verbindung =
         Serververbindung(server, cookie, kennung, schluessel)

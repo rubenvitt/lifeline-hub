@@ -66,11 +66,12 @@ import java.time.format.DateTimeFormatter
 /**
  * Seite 4 „Zuhause“ (Seitenentwurf LLH-2394): Kopf mit Heimat und Menü, je nach Freischaltung das
  * Band „Wartet auf Freischaltung …“ mit dem Profil oder die Liste „Laufende Einsätze“ (Ziehen
- * aktualisiert), unten „Einsatz-QR scannen“ und die Version. Das Blatt „Ich bin dabei“ liegt darüber.
+ * aktualisiert), die Sichtung am Handy (LLH-2446), unten „Einsatz-QR scannen“ und die Version. Das
+ * Blatt „Ich bin dabei“ liegt darüber.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () -> Unit) {
+fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () -> Unit, onSichten: () -> Unit = {}) {
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -121,6 +122,8 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
                         }
                     }
                 }
+                // Sichtung am Handy (LLH-2446): Karte mit Zählern oder der Knopf „Patient sichten“.
+                Sichtungskarte(modell.sichtung, onSichten)
                 modell.meldung?.let { Hinweis(it) }
                 Spacer(Modifier.weight(1f))
                 UpdateHinweis(modell, gekoppelt = false)

@@ -40,6 +40,15 @@ export const ANSICHT_ZWECK: Record<Funktionsansicht, string> = {
   helfer: 'Position der eigenen Einheit oder des Fahrzeugs',
 };
 
+/** Hinweis unter dem Zweck einer Ansicht, deren Gerät Patientendaten ohne Netz hält (LLH-2493,
+ *  ADR-0165, `docs/betrieb/endgeraete.md`). */
+const SPERRHINWEIS_UHS =
+  'Bildschirmsperre am Gerät einschalten: es hält Patientendaten ohne Netz bis zu 24 h.';
+export const ANSICHT_SPERRHINWEIS: Partial<Record<Funktionsansicht, string>> = {
+  'uhs-tablet': SPERRHINWEIS_UHS,
+  'uhs-laptop': SPERRHINWEIS_UHS,
+};
+
 /** Feld der Kopplungsmaske je Stellenart: Beschriftung, Platzhalter, leere Auswahl. */
 export const STELLENART_FELD: Record<
   Bindungsart,

@@ -982,7 +982,7 @@ describe('Bereitstellungsraum — eigener Raum und Melden (LFH-1042)', () => {
     expect(screen.queryByRole('button', { name: 'Auflösen' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Einsätze' })).toBeNull();
     expect(brListe).not.toHaveBeenCalled();
-    // Nichts auf der Platte: kein gemerkter Raum.
+    // Kein gemerkter Raum (`geraet/AGENTS.md`, „Ein enger Stand auf der Platte“).
     expect(Object.keys(localStorage).filter((k) => k.includes('br'))).toEqual([]);
   });
 

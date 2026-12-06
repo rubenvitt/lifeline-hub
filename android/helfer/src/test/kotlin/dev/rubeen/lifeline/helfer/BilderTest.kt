@@ -56,8 +56,13 @@ class BilderTest(private val zustand: Testzustand, private val modus: Modus) {
     }
 
     companion object {
-        /** Zustände mit offener Rückfrage (Dialog, LLH-2154; „Ich bin raus?“, LLH-2394). */
-        private val MIT_RUECKFRAGE = setOf(Testzustand.AUFTRAG_ABLEHNEN, Testzustand.AUFTRAG_ERLEDIGEN, Testzustand.RAUS)
+        /** Zustände mit offener Rückfrage (Dialog, LLH-2154; „Ich bin raus?“, LLH-2394; „Sichtung beenden?“, LLH-2446). */
+        private val MIT_RUECKFRAGE = setOf(
+            Testzustand.AUFTRAG_ABLEHNEN,
+            Testzustand.AUFTRAG_ERLEDIGEN,
+            Testzustand.RAUS,
+            Testzustand.SICHTUNG_BEENDEN,
+        )
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")

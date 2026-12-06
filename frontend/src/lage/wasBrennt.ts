@@ -9,6 +9,7 @@
  * (`lage/alarmAusMonitor.ts`); Folge und Wortlaut sind deshalb überall gleich.
  */
 import { dauer } from '../anzeige/dauer';
+import type { Einstufung } from '../kraefte/zeitachse';
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -65,6 +66,24 @@ export type QuellStand<T> =
 export interface Benannt {
   id: number | null;
   name: string;
+}
+
+/**
+ * Die Quelle „Dienstzeiten“ der Alarmzeile aus der Einstufung je Einheit (`buildEinstufungen`,
+ * LLH-2501): in Folge der Einheitenliste wie der Server für den Lagemonitor.
+ */
+export function buildDienstQuelle(
+  einheiten: readonly { id: number; name: string; sortier: number }[],
+  einstufungen: ReadonlyMap<number, Einstufung>,
+): { zuLang: Benannt[]; ruheZuKurz: Benannt[] } {
+  const zuLang: Benannt[] = [];
+  const ruheZuKurz: Benannt[] = [];
+  for (const e of [...einheiten].sort((a, b) => a.sortier - b.sortier || a.id - b.id)) {
+    const wort = einstufungen.get(e.id)?.wort;
+    if (wort === 'zu_lang') zuLang.push({ id: e.id, name: e.name });
+    if (wort === 'ruhe_zu_kurz') ruheZuKurz.push({ id: e.id, name: e.name });
+  }
+  return { zuLang, ruheZuKurz };
 }
 
 export interface WasBrenntQuellen {

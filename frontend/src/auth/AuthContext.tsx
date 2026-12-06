@@ -37,6 +37,7 @@ import {
   lagebildAnmelden,
   lagebildBeenden,
   lagebildKennungNachtragen,
+  lagebildKopplungAuffrischen,
   lagebildLoeschen,
   lagebildStarten,
   lagebildUnterbrechen,
@@ -232,14 +233,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    *  Grund hier gebunden: die behaltenen Erfassungswerte (LFH-785), die eine Maske von B sonst
    *  mit denen von A vorbelegte, und die Listenstände der Sitzung (LLH-1428), mit denen eine
    *  Liste von B sonst Suche und Filter von A zeigte. */
-  const uebernimm = useCallback((b: SitzungsBenutzer | null) => {
+  const uebernimm = useCallback((b: SitzungsBenutzer | null, bestaetigt = true) => {
     generation.current++;
     // Nur ein bestätigter Benutzer setzt die Gerätemarke (LFH-892); ein Abmelden lässt sie
     // stehen, damit ein beendetes Gerät „Kopplung beendet" zeigt statt der Anmeldung.
     if (b) merkeGeraet(b.geraet != null);
     // Vorgemerktes früherer Kopplungen derselben Stelle übernehmen (LLH-1331,
-    // `offline/fruehereKopplung.ts`). Nicht abgewartet, wirft nie.
-    if (b?.geraet) void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung);
+    // `offline/fruehereKopplung.ts`). Nicht abgewartet, wirft nie. Nur serverbestätigt: ein
+    // Gerät, das ohne Netz aus seinem Stand startet (LLH-2493, ADR-0165), weiß nicht, ob seine
+    // Kopplung noch gilt.
+    if (b?.geraet && bestaetigt) void confirmGeraetKonto(b.id, b.geraet, b.speicher_kennung);
     benutzerRef.current = b;
     setzeErwartetenBenutzer(b?.id ?? null);
     // Speicherkennung der Instanz (LLH-2205): Vormerken bindet jede Zeile daran, und die
@@ -465,6 +468,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           );
           altbestandUebernehmen(aufServer);
         } else {
+          // Dieselbe Kopplung mit anderem Ende („Verlängern“, LLH-2493): Tab und Lagebild-Kopf
+          // übernehmen es, sonst mäße ein Start ohne Netz am alten Ende.
+          if (lokal.geraet && lokal.geraet.laeuft_ab_at !== aufServer.geraet?.laeuft_ab_at) {
+            uebernimm(aufServer);
+            lagebildKopplungAuffrischen(queryClient, aufServer).catch((e: unknown) =>
+              console.error('Lagebild: Kopplung ließ sich nicht auffrischen', e),
+            );
+          }
           altbestandUebernehmen(aufServer, true);
         }
       })().finally(() => {
@@ -510,7 +521,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let eigeneGeneration = generation.current;
     const aktuell = () => aktiv && generation.current === eigeneGeneration;
     const setze = (b: SitzungsBenutzer | null) => {
-      uebernimm(b);
+      uebernimm(b, bestaetigt);
       eigeneGeneration = generation.current;
     };
     // Wie in `pruefe` (LLH-1535): nur der Merker beim Absenden fällt mit der Antwort.

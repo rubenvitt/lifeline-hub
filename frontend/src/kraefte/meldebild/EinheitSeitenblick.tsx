@@ -33,6 +33,7 @@ import { besatzungText } from '../kraeftebaumKern';
 import type { RasterZeile, RueckmeldungAnzeige } from '../meldebildRaster';
 import { ankerText, type Einstufung, type LaufendeDauer } from '../zeitachse';
 import { rueckmeldungText } from './einheitenSpalten';
+import type { AbloesungPlanen } from './abloesungAusweg';
 import type { Hinweis } from './hinweise';
 import { lagewort } from './lagewort';
 import {
@@ -120,6 +121,12 @@ interface EinheitSeitenblickProps {
    * steht an jedem Fahrzeug; ein gesperrter Knopf mit Kurzgrund je Zeile wäre dort nur Lärm.
    */
   besatzungZiel?: (z: RasterZeile) => string | null;
+  /**
+   * Ausweg der Hinweise „Dienst zu lang“ und „Ruhe zu kurz“ (LLH-2501): „Ablösung planen“ springt
+   * auf die Schicht der Einheit (`abloesungAusweg.ts`), oder gesperrt mit Kurzgrund. Fehlt er,
+   * gibt es keinen Knopf.
+   */
+  abloesungPlanen?: AbloesungPlanen | null;
   onEinheit: (einheitId: number) => void;
   onSchliessen: () => void;
 }
@@ -212,6 +219,10 @@ function DesinfektionKnopf({
       wartet={'onErfassen' in erfassen ? erfassen.wartet : undefined}
     />
   );
+}
+
+function istDienstHinweis(h: Hinweis): boolean {
+  return h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz';
 }
 
 function istRueckmeldungHinweis(h: Hinweis): boolean {
@@ -355,6 +366,7 @@ export default function EinheitSeitenblick({
   materialFehler,
   desinfektionErfassen,
   besatzungZiel,
+  abloesungPlanen = null,
   onEinheit,
   onSchliessen,
 }: EinheitSeitenblickProps) {
@@ -559,6 +571,20 @@ export default function EinheitSeitenblick({
                       const ausweg =
                         rueckmeldungErfassen && istRueckmeldungHinweis(h) ? (
                           <RueckmeldungKnopf erfassen={rueckmeldungErfassen} />
+                        ) : abloesungPlanen && istDienstHinweis(h) ? (
+                          <AuswegKnopf
+                            lfh="abloesung-planen"
+                            text="Ablösung planen"
+                            onClick={
+                              'ziel' in abloesungPlanen
+                                ? () => void navigate(abloesungPlanen.ziel)
+                                : undefined
+                            }
+                            gesperrt={
+                              'gesperrt' in abloesungPlanen ? abloesungPlanen.gesperrt : null
+                            }
+                            wartet={'wartet' in abloesungPlanen}
+                          />
                         ) : desinfektion ? (
                           <DesinfektionKnopf
                             erfassen={desinfektion}
