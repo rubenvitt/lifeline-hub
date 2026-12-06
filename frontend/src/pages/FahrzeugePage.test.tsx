@@ -2971,8 +2971,6 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
    * nicht (`Datensicht`, „Was man nicht sieht, wirkt nicht“), zeigte die Liste mehr Fahrzeuge als
    * die Zahl. Deshalb stehen beide als Feld ohne Spalte in der Werkzeugzeile.
    */
-  // In der Kartenform (unter `md`) kennt die Datensicht kein Feld ohne Spalte: dort verfällt der
-  // Filter einer nicht gezeigten Spalte weiter (LLH-2472).
   it('am Fükw (1440 px) wirkt der Filter aus der Adresse auf Träger, sichtbar als Feld und Marke', async () => {
     setzeViewportBreite(1440);
     render(einsatz(), [], [erstes, zweites], [], [], {
@@ -3006,6 +3004,45 @@ describe('FahrzeugePage · Sortieren und Filtern (LLH-1096)', () => {
     );
     await screen.findByText('Florian 2');
     expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Abschnitt' })).toBeInTheDocument();
+  });
+
+  /*
+   * Am Handy (Kartenform) zeigt keine Karte Abschnitt oder Träger. Der Sprung landet trotzdem auf
+   * der gezählten Menge (LLH-2472): der Filter wirkt, Marke und Zahl stehen über den Karten, das
+   * Feld hinter „Filter“.
+   */
+  it('am Handy (390 px) wirken Abschnitt und Träger aus der Adresse, das Feld steht hinter „Filter“', async () => {
+    setzeViewportBreite(390);
+    const einheiten = [
+      { id: 1, name: 'Zug 1', abschnitt_id: 1, abschnitt_name: 'Nord', ueber_einheit_id: null },
+      { id: 2, name: 'Zug 2', abschnitt_id: 2, abschnitt_name: 'Süd', ueber_einheit_id: null },
+    ];
+    render(
+      einsatz(),
+      [],
+      [
+        { ...erstes, einheit_id: 2 },
+        { ...zweites, einheit_id: 2 },
+        { ...zweites, id: 12, fahrzeug_id: 3, funkrufname: 'Florian 3', einheit_id: 1 },
+      ],
+      [],
+      einheiten,
+      { route: '/einsaetze/7/fahrzeuge?f.abschnitt=S%C3%BCd&f.traeger=ASB' },
+    );
+    await screen.findByText('Florian 2');
+    expect(screen.queryByText('Florian 1')).toBeNull();
+    expect(screen.queryByText('Florian 3')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Filter Träger: ASB entfernen' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Filter Abschnitt: Süd entfernen' }),
+    ).toBeInTheDocument();
+
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Filter (2)' }));
+    expect(screen.getByRole('combobox', { name: 'Träger' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Abschnitt' })).toBeInTheDocument();
   });
 });

@@ -121,8 +121,8 @@ import { serverJetztMs } from '../offline/serveruhr';
  *    nur aus der Serverzählung) und je Wert ein Chip; „Filter zurücksetzen“ leert Suche und Filter,
  *    nicht die Sortierung. Was man nicht sieht, wirkt nicht: der Filter einer ausgeblendeten Spalte
  *    bleibt im Zustand, schneidet nichts und steht deshalb auch nicht als Chip da. Ausnahme
- *    `filter.feldOhneSpalte` (LLH-1276): weicht die Spalte nur der Breite, steht ihr Filter als
- *    Feld in der Werkzeugzeile, man sieht ihn also, und er wirkt. Mit `gedaechtnis`
+ *    `filter.feldOhneSpalte` (LLH-1276, Kartenzweig LLH-2472): weicht die Spalte nur der Breite,
+ *    steht ihr Filter als Feld in der Werkzeugzeile, man sieht ihn also, und er wirkt. Mit `gedaechtnis`
  *    beginnen Sortierung, Filter, Suche und Spaltenwahl beim gemerkten Stand und gehen entprellt
  *    zurück (`components/listenGedaechtnis.ts`); Hinweis und Chips erscheinen nur bei
  *    Einschränkung, als Antwort auf die eigene Wahl.
@@ -272,10 +272,10 @@ export type DatensichtSpalte<T, K extends string = string> = AntdErbe<T> & {
      */
     ohneKartenfeld?: boolean;
     /**
-     * Feld ohne Spalte (LLH-1276): weicht die Spalte in der TABELLE der Breite (`abBreite`), steht
-     * der Filter als Auswahlfeld in der Werkzeugzeile, wirkt und steht als Chip da. Ohne die
-     * Kennzeichnung ginge er mit der Spalte verloren (Materialliste: Kategorie am Fükw). Von Hand
-     * ausgeblendet gilt die Regel ohne Ausnahme; im Kartenzweig wirkungslos.
+     * Feld ohne Spalte (LLH-1276): weicht die Spalte der Breite (`abBreite`), steht der Filter als
+     * Auswahlfeld in der Werkzeugzeile, wirkt und steht als Chip da, in der Tabelle wie in der
+     * Karte (LLH-2472). Ohne die Kennzeichnung ginge er mit der Spalte verloren (Materialliste:
+     * Kategorie am Fükw und am Handy). Von Hand ausgeblendet gilt die Regel ohne Ausnahme.
      */
     feldOhneSpalte?: boolean;
   };
@@ -1390,13 +1390,15 @@ export default function Datensicht<T extends object, const K extends string>(
    * unsichtbar wirkender Filter ist schlechter. Zähler und Filter folgen derselben Wahrheit.
    */
   /**
-   * Filter ohne Spalte (LLH-1276): Spalten, die in der Tabelle NUR der Breite weichen und deren
-   * Filter `feldOhneSpalte` trägt. Ihr Filter steht als Feld in der Werkzeugzeile, ist also zu
-   * sehen und wirkt. Von Hand ausgeblendet (`verborgen`) gehört keine dazu.
+   * Filter ohne Spalte (LLH-1276): Spalten, die NUR der Breite weichen und deren Filter
+   * `feldOhneSpalte` trägt. Ihr Filter steht als Feld in der Werkzeugzeile, ist also zu sehen und
+   * wirkt. Von Hand ausgeblendet (`verborgen`) gehört keine dazu. In BEIDEN Zweigen (LLH-2472): die
+   * Karte zeigt eine weichende Spalte ebenso wenig, und ein Filter aus der Adresse verfiele am
+   * Handy sonst still.
    */
   const feldSpalten = useMemo(
     () =>
-      alsTabelle && baum == null
+      baum == null
         ? spalten.filter(
             (s) =>
               s.filter?.feldOhneSpalte === true &&
@@ -1404,7 +1406,7 @@ export default function Datensicht<T extends object, const K extends string>(
               !verborgen.has(s.key),
           )
         : [],
-    [alsTabelle, baum, spalten, gezeigteSpaltenSchluessel, verborgen],
+    [baum, spalten, gezeigteSpaltenSchluessel, verborgen],
   );
   const wirksameFilterWerte = useMemo(() => {
     const sichtbar = new Set([...gezeigteSpalten, ...feldSpalten].map((s) => s.key as string));
@@ -1952,8 +1954,9 @@ export default function Datensicht<T extends object, const K extends string>(
         />
       )}
       {/* Im Tabellenzweig sitzt der Filter im Spaltenkopf (LLH-1086); die Karte hat keinen Kopf
-            und behält das Auswahlfeld je Filterspalte. In der Tabelle bekommt nur eine Spalte,
-            die mit `feldOhneSpalte` der Breite weicht, das Feld (LLH-1276). */}
+            und behält das Auswahlfeld je Filterspalte, dazu das Feld jeder weichenden Spalte mit
+            `feldOhneSpalte` (LLH-2472). In der Tabelle bekommt nur eine solche Spalte das Feld
+            (LLH-1276). */}
       {feldFilter.map((spalte) => (
         <Select
           key={spalte.key}
