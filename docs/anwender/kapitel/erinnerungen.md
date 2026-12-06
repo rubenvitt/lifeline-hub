@@ -141,5 +141,6 @@ abgeschlossenen nicht: nach einem Neuladen ohne Netz steht unter „Abgeschlosse
 konnten nicht geladen werden“. Vorgemerkt wird nichts. „Erfassen“, „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ brauchen Netz. Ohne
 Verbindung nennt das Formular „Keine Verbindung — die Aktion wurde NICHT abgeschickt“, und die
 Eingaben bleiben stehen. Fällig wird eine Erinnerung auf dem Server, auch wenn ein
-Gerät kein Netz hat; ihr Hinweis steht danach unter „Eingänge“ (siehe
+Gerät kein Netz hat; auf der Seite steht sie zur Zeit auch ohne Netz unter „Fällig“. Ihr Hinweis
+steht danach unter „Eingänge“ (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).

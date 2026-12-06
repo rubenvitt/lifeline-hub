@@ -32,7 +32,8 @@ import {
 import type { AbschlussCursor } from '../api/meldungen';
 import type { Erinnerung, NeueErinnerung } from '../api/types';
 import { GRUPPE_ORDNUNG, faelligGruppe, type FaelligGruppe } from '../kommunikation';
-import { ERINNERUNG_GRUPPE_LABEL } from '../erinnerung/erinnerungZustand';
+import { ERINNERUNG_GRUPPE_LABEL, istFaellig } from '../erinnerung/erinnerungZustand';
+import { useMinutenTakt } from '../components/useMinutenTakt';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import ErinnerungListe from '../erinnerung/ErinnerungListe';
 import ErinnerungFormular from '../erinnerung/ErinnerungFormular';
@@ -287,6 +288,8 @@ export default function ErinnerungenPage() {
 
   // „Heute fällig“ nach dem Kalendertag der Anzeigezone (LFH-692).
   const { konventionen } = useAnzeigeKonventionen();
+  // Seitenuhr für „fällig“ (LLH-2491): ohne Netz kommt kein neues Flag vom Server.
+  const jetzt = useMinutenTakt();
   const invalidiere = (eid: number) =>
     qc.invalidateQueries({ queryKey: einsatzKeys.erinnerungen(eid) });
   /**
@@ -444,7 +447,10 @@ export default function ErinnerungenPage() {
     (gruppe) => ({
       gruppe,
       erinnerungen: offeneGezeigt
-        .filter((e) => faelligGruppe(e.faellig_at, e.ist_faellig, konventionen.zeitzone) === gruppe)
+        .filter(
+          (e) =>
+            faelligGruppe(e.faellig_at, istFaellig(e, jetzt), konventionen.zeitzone) === gruppe,
+        )
         .sort((a, b) => (a.faellig_at ?? '￿').localeCompare(b.faellig_at ?? '￿')),
     }),
   ).filter(({ erinnerungen }) => erinnerungen.length > 0);

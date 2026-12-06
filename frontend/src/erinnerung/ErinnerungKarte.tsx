@@ -14,7 +14,8 @@ import { ERINNERUNG_HANDLUNG, ERINNERUNG_STATUS, StatusBadge } from '../kommunik
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import KommKarte from '../kommunikation/KommKarte';
 import { Status, Textstufe, schriftStil, useRollen } from '../components/instrument';
-import { ERINNERUNG_FAELLIG } from './erinnerungZustand';
+import { useMinutenTakt } from '../components/useMinutenTakt';
+import { ERINNERUNG_FAELLIG, istFaellig } from './erinnerungZustand';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { mitBesetzung } from '../fuehrung/funktionsOptionenKern';
 import { KennungsLink } from '../components/kennungsLink';
@@ -113,7 +114,9 @@ export default function ErinnerungKarte({
   const status = ERINNERUNG_STATUS[e.status] ?? ERINNERUNG_STATUS.offen;
   const istAbg = ansicht === 'abgeschlossen';
   // `ist_faellig` bleibt auf abgeschlossenen Erinnerungen true → Hervorhebung nur in der Offen-Ansicht.
-  const faellig = e.ist_faellig && !istAbg;
+  // Mit der Seitenuhr (LLH-2491): ohne Netz kommt kein neues Flag vom Server.
+  const jetzt = useMinutenTakt();
+  const faellig = istFaellig(e, jetzt) && !istAbg;
 
   // Beide Schritte schalten mit EINEM Klick; der Rückweg steht im Rückgängig-Toast der Seite
   // (`POST …/reminders/{eid}/reopen`).
