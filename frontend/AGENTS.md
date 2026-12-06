@@ -1198,7 +1198,8 @@ anwendbar), „nicht geprüft" ist keins.
      und Sicherungen („Beenden: Verb, Ort und Sicherung je Art“). Leseflächen (Seitenblick,
      Vorschau der Sprungpalette, Organigramm, Funkplan-Tabelle, Druck) zeigen und verlinken nur. Was ein
      Fachvorgang festschreibt (Empfänger nach der ersten Quittung, Herkunft eines Auftrags aus einer
-     Meldung), bleibt dort lesend.
+     Meldung), bleibt dort lesend; eine nachträglich verknüpfte Meldung lässt sich an der Meldung
+     lösen (LLH-2411).
   4. **Fehlt das Ziel, lässt es sich in der Auswahl anlegen.** Findet die Auswahl den getippten
      Namen nicht, steht hinten „„‹Name›“ als ‹Sache› anlegen“ (`components/anlegenInAuswahl.tsx`,
      `useAnlegenInAuswahl`, Grund einer Ablehnung über `AnlegenFehler`); angelegt wird nur mit dem

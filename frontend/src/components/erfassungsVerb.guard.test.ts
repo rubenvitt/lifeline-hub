@@ -109,6 +109,8 @@ const ERLAUBT: readonly string[] = [
   'Transport festlegen',
   'Verlängern',
   'Verlegen',
+  // LLH-2411: macht einen bestehenden Auftrag zum Bezug einer Meldung, erteilt keinen neuen.
+  'Verknüpfen',
   'Vollziehen',
   'Vollzogen',
   'Wiederherstellen',

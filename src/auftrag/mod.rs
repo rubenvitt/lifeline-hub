@@ -217,6 +217,13 @@ pub struct AuftragAnzeige {
     /// Quell-ETB-Eintrag, AUS DEM dieser Auftrag erteilt wurde (LFH-112). Klar getrennt
     /// von `etb_anordnung_id` (= der vom Auftrag SELBST erzeugte Anordnungs-Eintrag).
     pub quell_etb_eintrag_id: Option<i64>,
+    /// Meldung, aus der der Auftrag erteilt oder mit der er nachträglich verknüpft wurde
+    /// (LLH-2411), abgeleitet aus `meldung.auftrag_id`. Fehlt ohne Meldung (Norm LFH-265).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meldung_id: Option<i64>,
+    /// Laufende Nummer dieser Meldung, für „Meldung #n“.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meldung_lfd_nr: Option<i64>,
     pub erstellt_von_id: i64,
     pub erstellt_at: String,
     // Vollzugs-Achse aus kommunikation_status (Default 'offen').

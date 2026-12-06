@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben, istEinsatzLeitung } from '../einsatz/schreibrecht';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
+import AuftraegeDesEmpfaengers from '../auftraege/AuftraegeDesEmpfaengers';
 import KraftZeitachse from '../kraefte/KraftZeitachse';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
@@ -695,6 +696,16 @@ function EinheitAnsicht({
                 ? nachforderungenPfad(einsatzId, { nachforderung: aktuell.nachforderung_id })
                 : null
             }
+          />
+        </Sprungziel>
+
+        <Sprungziel id={gliederung.anker('auftraege')}>
+          {/* Aufträge an die Einheit (LLH-2411): das andere Ende von „Empfänger“ am Auftrag. */}
+          <AuftraegeDesEmpfaengers
+            einsatzId={einsatzId}
+            empf={`einheit:${einheitId}`}
+            name="Einheit"
+            freigaben={freigaben}
           />
         </Sprungziel>
 

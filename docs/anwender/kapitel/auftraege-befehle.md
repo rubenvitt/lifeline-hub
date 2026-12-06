@@ -76,8 +76,10 @@ Auf breitem Bildschirm ist der oberste Auftrag schon gewählt. Der gewählte Auf
 ganzen Text, alle Empfänger, die Felder des Befehlsschemas unter „Schema“ in derselben Reihenfolge
 wie im Formular (leere Felder fehlen), bei verortetem Ziel darunter einen Kartenausschnitt mit
 „Auf Lagekarte zeigen“, und unter „Verlauf“ die Zeitpunkte von Erteilung,
-Quittungen, Bearbeitung, Vollzug, Abnahme und Aufhebung. Die Suche findet auch ältere
-abgeschlossene Aufträge, die noch nicht geladen sind.
+Quittungen, Bearbeitung, Vollzug, Abnahme und Aufhebung. Stammt der Auftrag aus einer Meldung
+oder ist er mit einer verknüpft, führt darunter „Meldung #…“ zu ihr (Kapitel
+[Meldungen](meldungen.md)). Die Suche findet auch ältere abgeschlossene Aufträge, die noch nicht
+geladen sind.
 
 Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die Liste behält höchstens
 500 Einträge; wer weiter zurückblättert, dem fallen die neuesten oben heraus. Dann führt

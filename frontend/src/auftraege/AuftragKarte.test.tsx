@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import { MemoryRouter } from 'react-router';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import type { Auftrag } from '../api/types';
 import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
+import { freigabenFixture } from '../test/fixtures';
+import { server } from '../test/server';
 import { neuerQueryClient } from '../test/utils';
 import AuftragKarte from './AuftragKarte';
 
@@ -166,5 +169,37 @@ describe('AuftragKarte — Kontextmenü (LLH-1598)', () => {
   it('ohne Schreibrecht bleibt das Browsermenü', () => {
     zeige(auftrag(), { darfSchreiben: false, onInArbeit: vi.fn() });
     expect(rechtsklick(screen.getByText('Stromerzeuger 8 kVA bereitstellen'))).toBe(true);
+  });
+});
+
+/** LLH-2411: eine Verknüpfung steht an beiden Enden, der Auftrag nennt seine Meldung. */
+describe('AuftragKarte — Herkunft aus einer Meldung (LLH-2411)', () => {
+  it('nennt die Meldung als Sprung auf die Meldungsseite', async () => {
+    renderKarte(auftrag({ meldung_id: 5, meldung_lfd_nr: 2 } as Partial<Auftrag>));
+    expect(await screen.findByRole('link', { name: /Meldung #2/ })).toHaveAttribute(
+      'href',
+      '/einsaetze/5/meldungen?meldung=5',
+    );
+  });
+
+  it('ohne Freigabe der Meldungen steht die Herkunft als Text', async () => {
+    let abgefragt = false;
+    server.use(
+      http.get('/api/incidents/5/module-access', () => {
+        abgefragt = true;
+        return HttpResponse.json(
+          freigabenFixture({ meldungen: { zugriff: false, sichtbar: false } }),
+        );
+      }),
+    );
+    renderKarte(auftrag({ meldung_id: 5, meldung_lfd_nr: 2 } as Partial<Auftrag>));
+    await vi.waitFor(() => expect(abgefragt).toBe(true));
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: /Meldung #2/ })).toBeNull());
+    expect(screen.getByText('aus Meldung #2')).toBeInTheDocument();
+  });
+
+  it('ohne Meldung nennt der Kopf keine', () => {
+    renderKarte(auftrag());
+    expect(screen.queryByText(/Meldung #/)).toBeNull();
   });
 });

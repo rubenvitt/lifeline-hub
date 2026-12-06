@@ -32,6 +32,10 @@ interface MeldungListeProps {
   onBestaetigen?: (meldungId: number) => void;
   /** Öffnet das Auftrags-Formular zur Meldung → Auftrag-Erteilung. */
   onAuftragErteilen?: (m: Meldung) => void;
+  /** „Mit Auftrag verknüpfen …“ (LLH-2411). */
+  onAuftragVerknuepfen?: (m: Meldung) => void;
+  /** „Vom Auftrag lösen“ an einer nachträglichen Verknüpfung (LLH-2411). */
+  onAuftragLoesen?: (m: Meldung) => void;
   /** Korrektur an der Karte (LLH-1066); lehnt bei Ablehnung ab (`mutateAsync`). */
   onKorrigieren?: (meldungId: number, aenderung: MeldungKorrekturPatch) => Promise<unknown>;
   /** Von-Auswahl der Korrektur. */
@@ -70,6 +74,8 @@ export default function MeldungListe({
   onLagerelevant,
   onBestaetigen,
   onAuftragErteilen,
+  onAuftragVerknuepfen,
+  onAuftragLoesen,
   onKorrigieren,
   vonOptionen,
   funktionsOptionen,
@@ -100,6 +106,8 @@ export default function MeldungListe({
           onLagerelevant={onLagerelevant}
           onBestaetigen={onBestaetigen}
           onAuftragErteilen={onAuftragErteilen}
+          onAuftragVerknuepfen={onAuftragVerknuepfen}
+          onAuftragLoesen={onAuftragLoesen}
           onKorrigieren={onKorrigieren}
           vonOptionen={vonOptionen}
           funktionsOptionen={funktionsOptionen}

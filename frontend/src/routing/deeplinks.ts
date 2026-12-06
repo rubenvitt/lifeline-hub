@@ -1533,6 +1533,11 @@ export function auftraegePfad(
     reiter?: AuftraegeReiter;
     neu?: boolean;
     nur?: AuftraegeNur;
+    /**
+     * Empfängerfilter der Auftragsliste, `einheit:<id>` oder `abschnitt:<id>` (Leser
+     * `AuftraegeListe`, `useAdressText('empf', …)`, LLH-2411). Nur im Reiter Aufträge.
+     */
+    empf?: string;
   } = {},
 ): string {
   // `?befehl=` wählt einen Befehl in der Liste (oxgob5gk D6) und meint immer den Reiter Befehle.
@@ -1549,6 +1554,7 @@ export function auftraegePfad(
     neu: opts.neu ? 1 : undefined,
     // Die Eingrenzung gilt der Auftragsliste; im Reiter Befehle gibt es sie nicht.
     nur: opts.reiter === 'befehle' || befehl !== undefined ? undefined : opts.nur,
+    empf: opts.reiter === 'befehle' || befehl !== undefined ? undefined : opts.empf,
   });
 }
 

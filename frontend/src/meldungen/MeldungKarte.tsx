@@ -75,6 +75,16 @@ interface MeldungKarteProps {
   /** Öffnet das Auftrags-Formular zur Meldung → Auftrag-Erteilung. */
   onAuftragErteilen?: (m: Meldung) => void;
   /**
+   * „Mit Auftrag verknüpfen …“ (LLH-2411): öffnet die Auswahl eines bestehenden Auftrags. Steht
+   * unter denselben Bedingungen wie „Auftrag erteilen“.
+   */
+  onAuftragVerknuepfen?: (m: Meldung) => void;
+  /**
+   * „Vom Auftrag lösen“ (LLH-2411): nur an einer nachträglichen Verknüpfung; ein aus der Meldung
+   * erteilter Auftrag bleibt mit ihr verbunden. Ohne Rückfrage, der Rückweg steht im Hinweis.
+   */
+  onAuftragLoesen?: (m: Meldung) => void;
+  /**
    * Korrektur an der Karte (LLH-1066): „Bearbeiten“ öffnet Art, Priorität, Richtung, Von und
    * Empfänger an Ort und Stelle. **Muss bei Ablehnung ablehnen** (`mutateAsync`), dann bleibt die
    * Bearbeitung offen und der Grund steht an der Karte (`fehlerGrund`).
@@ -166,6 +176,8 @@ function MeldungKarte({
   onLagerelevant,
   onBestaetigen,
   onAuftragErteilen,
+  onAuftragVerknuepfen,
+  onAuftragLoesen,
   onKorrigieren,
   vonOptionen,
   funktionsOptionen,
@@ -273,6 +285,42 @@ function MeldungKarte({
                     gesperrt: true as const,
                   }
                 : { key: 'ae', label: 'Auftrag erteilen', onClick: () => onAuftragErteilen(m) },
+            ]
+          : []),
+        // Einen schon erteilten Auftrag zuordnen statt einen zweiten zu erteilen (LLH-2411); der
+        // Server lehnt einen belegten Auftrag mit Grund ab.
+        ...((m.auftrag_id == null || m.is_auftrag_aufgehoben) && onAuftragVerknuepfen
+          ? [
+              auftragGesperrt
+                ? {
+                    key: 'av',
+                    label: `Mit Auftrag verknüpfen … (${KEINE_BERECHTIGUNG})`,
+                    onClick: () => {},
+                    gesperrt: true as const,
+                  }
+                : {
+                    key: 'av',
+                    label: 'Mit Auftrag verknüpfen …',
+                    onClick: () => onAuftragVerknuepfen(m),
+                  },
+            ]
+          : []),
+        // Nur eine nachträgliche Verknüpfung lässt sich lösen, auch wenn ihr Auftrag inzwischen
+        // aufgehoben ist (Design §5): die Herkunft eines erteilten Auftrags bleibt.
+        ...(m.auftrag_id != null && m.is_auftrag_verknuepft && onAuftragLoesen
+          ? [
+              auftragGesperrt
+                ? {
+                    key: 'al-auftrag',
+                    label: `Vom Auftrag lösen (${KEINE_BERECHTIGUNG})`,
+                    onClick: () => {},
+                    gesperrt: true as const,
+                  }
+                : {
+                    key: 'al-auftrag',
+                    label: 'Vom Auftrag lösen',
+                    onClick: () => onAuftragLoesen(m),
+                  },
             ]
           : []),
         // Ein Hilfeersuchen kann mehrere Patienten haben: der Eintrag bleibt nach der ersten Anlage.

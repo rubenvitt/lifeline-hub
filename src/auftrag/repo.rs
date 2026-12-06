@@ -129,6 +129,8 @@ const ANZEIGE_SELECT: &str = concat!(
             a.verbindung, a.sicherheit, a.weg, a.prioritaet, a.richtung, a.frist_at, a.erteilt_at, a.in_arbeit_at, \
             a.vollzugsmeldung, a.abgenommen_at, a.abgenommen_von_id, a.etb_anordnung_id, \
             a.quell_etb_eintrag_id, \
+            (SELECT m.id FROM meldung m WHERE m.auftrag_id = a.id ORDER BY m.id LIMIT 1) AS meldung_id, \
+            (SELECT m.lfd_nr FROM meldung m WHERE m.auftrag_id = a.id ORDER BY m.id LIMIT 1) AS meldung_lfd_nr, \
             a.erstellt_von_id, a.erstellt_at, \
             COALESCE(ks.vollzug_status, 'offen') AS vollzug_status, \
             ks.vollzogen_at AS vollzogen_at, ks.vollzogen_von_id AS vollzogen_von_id, \

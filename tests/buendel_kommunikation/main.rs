@@ -76,6 +76,8 @@ mod lagebesprechung_ics;
 mod lagemeldung_gesehen;
 #[path = "../meldung.rs"]
 mod meldung;
+#[path = "../meldung_auftrag_verknuepfen.rs"]
+mod meldung_auftrag_verknuepfen;
 #[path = "../meldung_berichtigung.rs"]
 mod meldung_berichtigung;
 #[path = "../meldung_blaettern.rs"]

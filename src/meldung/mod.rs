@@ -157,6 +157,9 @@ pub struct MeldungAnzeige {
     /// Abgeleitet: der verknüpfte Auftrag ist aufgehoben (LLH-1177). Dann lässt sich aus der
     /// Meldung erneut ein Auftrag erteilen; `auftrag_id` zeigt bis dahin auf den alten.
     pub is_auftrag_aufgehoben: bool,
+    /// Der Auftrag wurde nachträglich verknüpft, nicht aus der Meldung erteilt (LLH-2411). Nur
+    /// dann lässt sich die Verknüpfung an der Meldung wieder lösen.
+    pub is_auftrag_verknuepft: bool,
     pub erfasst_von_id: i64,
     pub erstellt_at: String,
     /// Abgeleitet: status != 'erledigt' (Posteingang = offene Meldungen).
