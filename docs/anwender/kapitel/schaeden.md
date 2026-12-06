@@ -163,5 +163,14 @@ laufenden Einsatzes ([Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ### Ohne Netz
 
-Die Liste der Schäden und ihre Zeichen auf der Lagekarte bleiben ohne Netz lesbar. Erfassen und
-ändern gehen nur mit Netz ([Arbeiten ohne Netz](ohne-netz.md)).
+Die Liste der Schäden und ihre Zeichen auf der Lagekarte bleiben ohne Netz lesbar. „Schaden
+erfassen“ geht auch ohne Netz: der Schaden wird vorgemerkt und gesendet, sobald wieder Netz da ist,
+mit dem Zeitpunkt der Erfassung. Bis dahin steht er über der Liste unter „Nicht gesendet“, noch
+ohne S-Nummer, nicht in den Zahlen und nicht auf der Lagekarte. Als Geschädigte stehen nur
+Personen und Einsatzkräfte zur Wahl, die der Server schon kennt. Lehnt der Server einen
+vorgemerkten Schaden ab, etwa weil der Einsatz inzwischen abgeschlossen ist, steht er mit Grund
+unter „Nicht gesendet“ im Kopf der App. Ändern, Übergeben, Anhänge und Löschen gehen nur mit Netz
+([Arbeiten ohne Netz](ohne-netz.md)).
+
+An einem gespiegelten Einsatz geht „Schaden erfassen“ als Antrag an die führende Stelle; er steht
+bis zur Übernahme unter „Beantragte Schäden“.

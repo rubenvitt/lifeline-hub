@@ -155,7 +155,7 @@ dem, was bewusst nicht geht.
 | Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums nicht | Eintreffen, auf einer mit Netz geöffneten Seite des Raums | — |
 | Ablösung, Schichtplan | nein | nein | — |
 | Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst; Tiere und eigene Führungsstelle nicht | nein | — |
-| Schäden | ja | nein | — |
+| Schäden | ja | Schäden erfassen | Anhänge, Ändern und Übergeben brauchen Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Tiere | nein | nein | — |
 | Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
 | Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
@@ -163,7 +163,7 @@ dem, was bewusst nicht geht.
 | Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
 | Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
 | Meldungen | nur die letzte Rückmeldung je Einheit und Abschnitt; der Meldungseingang nicht | Meldungen erfassen | — |
-| Erinnerungen | nein | nein | — |
+| Erinnerungen | nein | „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ an einer offenen Seite | Erfassen braucht Netz; wurde die Erinnerung inzwischen anders abgeschlossen oder wieder geöffnet, wird das Vorgemerkte mit Grund abgelehnt |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
 | Informationstelefon | nein | nein; Anrufe lassen sich mit Netz nachtragen | — |
 | Kommunikationsplan | ja; die Besetzung nicht | nein | — |

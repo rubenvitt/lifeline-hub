@@ -16,7 +16,8 @@ Desktop-App, der iOS-App oder der Android-App, in den beiden Mobil-Apps je Serve
   die **Betroffenen mit Personen- und Gesundheitsdaten** (Name, Geburtsdatum, Sichtung,
   Verbleib; ohne Adresse, Melderkontakt, Notiz, Zustand und Fundort, LFH-1095);
 - die **Offline-Warteschlange**: noch nicht gesendete Eingaben mit allen Feldern, auch
-  abgelehnte (diese höchstens 30 Tage, LFH-1093);
+  abgelehnte (diese höchstens 30 Tage, LFH-1093); bei einem vorgemerkten Schaden gehören dazu
+  Ort, Beschreibung und der Kontakt einer geschädigten Person (LLH-2495);
 - ungesendete **ETB-Entwürfe**;
 - das **Sitzungs-Cookie**, gültig bis zu 7 Tage.
 
