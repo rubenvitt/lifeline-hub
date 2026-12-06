@@ -11,10 +11,17 @@
  * Jede Quelldatei (ohne Tests) mit einem Aufruf `useQueryParamSelektion(` trägt auch
  * `<DeeplinkHinweis` und übernimmt die Rückgabe des Hooks (`= useQueryParamSelektion(`).
  *
+ * Sprungziel (LLH-2502, „Deeplink-Muster“, „Zeilenmarke und Listen-Gedächtnis“): jede Quelldatei,
+ * die zusätzlich `useListenGedaechtnis(` aufruft, setzt `zielParameter:` und reicht `sprungziel=`
+ * an die `Datensicht`. Sonst verschwindet das Ziel still hinter einem gemerkten Filter.
+ *
  * ── Was er NICHT sieht ──────────────────────────────────────────────────────────
  *   • ob die `anwenden`-Closure an der richtigen Stelle `false` liefert (das belegt der Test der
  *     Seite „unbekannte Kennung zeigt den Hinweis“);
- *   • einen Aufrufer, der die Lage an eine andere Datei weiterreicht.
+ *   • einen Aufrufer, der die Lage an eine andere Datei weiterreicht;
+ *   • ob `zielParameter` zum Parameter der Zeilenmarke passt (das belegen die Seitentests mit
+ *     vorbelegtem Listen-Gedächtnis);
+ *   • ob ein Treffer in Code steht oder in einem Kommentar (er liest Text).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -54,6 +61,29 @@ describe('DeeplinkHinweis-Wächter (LLH-1827)', () => {
         ([, text]) =>
           !/=\s*useQueryParamSelektion\(/.test(text) || !text.includes('<DeeplinkHinweis'),
       )
+      .map(([pfad]) => pfad);
+    expect(ohne).toEqual([]);
+  });
+});
+
+describe('Sprungziel-Wächter (LLH-2502)', () => {
+  const quellen = lieseQuellen(SRC);
+  const listen = Object.entries(quellen).filter(
+    ([pfad, text]) =>
+      pfad !== HOOK &&
+      pfad !== 'components/listenGedaechtnis.ts' &&
+      // Auch mit Typargument: `useListenGedaechtnis<FahrzeugSpalteKey>(`.
+      /\buseListenGedaechtnis\s*(<[^>]*>)?\(/.test(text) &&
+      /\buseQueryParamSelektion\(/.test(text),
+  );
+
+  it('findet die Listen (Gegenprobe gegen einen leeren Scan)', () => {
+    expect(listen.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('jede Liste mit Gedächtnis und Zeilenmarke setzt zielParameter und sprungziel', () => {
+    const ohne = listen
+      .filter(([, text]) => !/\bzielParameter:/.test(text) || !/\bsprungziel=\{/.test(text))
       .map(([pfad]) => pfad);
     expect(ohne).toEqual([]);
   });
