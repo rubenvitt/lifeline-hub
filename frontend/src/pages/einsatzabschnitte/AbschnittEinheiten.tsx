@@ -182,7 +182,6 @@ export default function AbschnittEinheiten({
                   {isGeloest && darfZuordnen && (
                     <span style={{ gridArea: '1 / 1' }}>
                       <Button
-                        size="small"
                         aria-label={`Rückgängig: ${e.name} zurück in ${abschnitt.name}`}
                         loading={laeuft}
                         onClick={() => {
@@ -216,7 +215,6 @@ export default function AbschnittEinheiten({
                     {isGeloest && (
                       <span style={{ gridArea: '1 / 1' }}>
                         <Button
-                          size="small"
                           aria-label={`${e.name} gelöst`}
                           aria-disabled
                           style={geloestStil(rollen.gedaempft)}
