@@ -1771,6 +1771,9 @@ export const LAGEBILD_OFFLINE = {
     // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
     // Fernmeldewesens).
     [EINSATZ_KEYS.fernmeldewesen, 'kommunikationsplan'],
+    // Zählung des Informationstelefons (LLH-2494): nur Zahlen. Liste und einzelne Anrufe tragen
+    // Namen und Rückrufnummern von Bürgern und bleiben draußen.
+    [EINSATZ_KEYS.infotelefon, 'zaehler'],
   ],
   global: [
     GLOBAL_KEYS.einsaetze,

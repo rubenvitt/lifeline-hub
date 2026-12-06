@@ -297,3 +297,20 @@ describe('AnrufErfassung · focusRequest (LLH-1127)', () => {
     await waitFor(() => expect(anliegen).toHaveFocus());
   });
 });
+
+describe('AnrufErfassung — ohne Netz vorgemerkt (LLH-2494)', () => {
+  it('zählt einen vorgemerkten Anruf als „nicht gesendet“, nicht als „erfasst“', async () => {
+    const erfassen = vi.fn().mockResolvedValueOnce('vorgemerkt').mockResolvedValueOnce('erfasst');
+    renderMitProviders(<AnrufErfassung onErfassen={erfassen} laeuft={false} fehler={null} />);
+    await waehleAnliegen('Hinweis zur Lage');
+    await userEvent.type(screen.getByLabelText('Notiz'), 'Baum auf Straße{Enter}');
+    expect(await screen.findByText('1 nicht gesendet')).toBeInTheDocument();
+    expect(screen.queryByText(/erfasst/)).toBeNull();
+    // Die Felder sind leer: der Anruf ist auf dem Gerät gesichert.
+    expect(screen.getByLabelText('Notiz')).toHaveValue('');
+
+    await waehleAnliegen('Auskunft zur Lage');
+    await userEvent.type(screen.getByLabelText('Notiz'), 'Sperrung{Enter}');
+    expect(await screen.findByText('1 erfasst · 1 nicht gesendet')).toBeInTheDocument();
+  });
+});
