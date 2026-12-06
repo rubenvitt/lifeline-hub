@@ -152,7 +152,7 @@ describe('istLagebildOfflineKey', () => {
   });
 
   it('nimmt Ablösung und Schichtplan, nicht die Druckansicht (LLH-2315)', () => {
-    expect(istLagebildOfflineKey(einsatzKeys.abloesungListe(7, 'offen'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.abloesungListe(7, 'laufend'))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.schichtplan(7))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.schichtplanWechsel(7, 3))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.schichtplanDruck(7))).toBe(false);
@@ -287,7 +287,7 @@ describe('Guard: die Module ohne Personenbezug überstehen ein hydrate ohne Serv
     ['Pegelverlauf', einsatzKeys.pegelVerlauf(7)],
     ['Pegelvorhersage', einsatzKeys.pegelVorhersage(7, 2)],
     ['Wetter', einsatzKeys.wetter(7)],
-    ['Ablösungen', einsatzKeys.abloesungListe(7, 'offen')],
+    ['Ablösungen', einsatzKeys.abloesungListe(7, 'laufend')],
     ['Schichtplan', einsatzKeys.schichtplan(7)],
     ['Verpflegung', einsatzKeys.verpflegung(7)],
     ['Fernmeldeskizze', einsatzKeys.fernmeldewesenSkizze(7)],

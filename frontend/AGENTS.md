@@ -1877,6 +1877,12 @@ Seitenkopf, kein Einsatzort) gelten weiter. Herleitung:
 - **Eine Warnung zeigt Stufe, Ereignis und Zeitraum.** Reicht der Zeitraum über heute hinaus,
   tragen beide Enden den Tag, sonst keines (`warnZeitraum` in `wetter/wetterText.ts`). Die
   Überschrift des DWD in Versalien steht im aufgeklappten Wortlaut, unverändert.
+- **Abgelaufene Warnungen stehen unter „Abgelaufen“** (LLH-2491, `teileWarnungen` in
+  `wetter/wetterStand.ts`): was die App schon hat und dessen Ende verstrichen ist, fällt nicht
+  heraus, sondern steht als dritte Gruppe unter „Gilt jetzt“ und „Angekündigt“, die zuletzt
+  abgelaufene zuerst, ohne Stufenfarbe, mit „abgelaufen um …“. Gezählt, im Seitenkopf, im Alarm und
+  im Lagebericht nur geltende und angekündigte. Der Server liefert keine abgelaufenen
+  (`wetter::quelle::gueltige`); ein Verlauf je Einsatz ist LLH-2509.
 - **Die Quellen nennt eine Zeile am Seitenende** (`Quellenzeile` in `wetter/WetterPaneele.tsx`),
   immer sichtbar: Pflicht nach den Nutzungsbedingungen, aber einmal je Seite, nicht je Paneel. Sie
   nennt Anbieter, keine Datenprodukte („SYNOP“, „MOSMIX“). Station und Entfernung stehen im Kopf

@@ -509,7 +509,9 @@ describe('WetterPegelPage (LFH-633)', () => {
       });
       renderPage();
       expect(await screen.findByText('Orkanartige Böen')).toBeInTheDocument();
-      expect(screen.queryByText('Frost')).toBeNull();
+      // Sie steht unter „Abgelaufen“ (LLH-2491), nicht mehr unter „Gilt jetzt“.
+      const vorbei = screen.getByRole('region', { name: 'Abgelaufen' });
+      expect(within(vorbei).getByText('Frost')).toBeInTheDocument();
       expect(screen.getByText(/1 Warnung(?!en)/)).toBeInTheDocument();
     });
 
@@ -531,6 +533,92 @@ describe('WetterPegelPage (LFH-633)', () => {
         await screen.findByText(/· veraltet — die Aktualisierung gelingt gerade nicht/),
       ).toBeInTheDocument();
       expect(screen.getByText('Sturmböen')).toBeInTheDocument();
+    });
+  });
+
+  describe('ohne Netz aus dem vorgehaltenen Stand (LLH-2491)', () => {
+    afterEach(() => setzeOnline(true));
+
+    /** Wie nach einem `hydrate`: alles liegt im Cache, nichts lädt nach. Stand von vor 2 h. */
+    function vorgehalten(warnungen: NonNullable<WetterAnzeige['warnungen']['daten']>) {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const w = wetterOk();
+      const alt = {
+        ...w,
+        warnungen: { zustand: 'ok' as const, abgerufen_at: vor(120 * MIN), daten: warnungen },
+      };
+      for (const key of [
+        einsatzKeys.einsatz(1),
+        einsatzKeys.pegel(1),
+        einsatzKeys.pegelVerlauf(1),
+        einsatzKeys.wetter(1),
+      ]) {
+        client.setQueryDefaults(key, { staleTime: Infinity });
+      }
+      client.setQueryData(einsatzKeys.einsatz(1), einsatz(['pegel']));
+      client.setQueryData(einsatzKeys.pegel(1), [
+        pegel({
+          id: 1,
+          messung: { wasserstand_cm: 684, zeitpunkt: vor(120 * MIN), trend_cm_pro_h: 9 },
+        }),
+      ]);
+      client.setQueryData(einsatzKeys.pegelVerlauf(1), [verlauf(1)]);
+      client.setQueryData(einsatzKeys.wetter(1), alt);
+      setzeOnline(false);
+      return client;
+    }
+    const sturm = (ende: string) => ({
+      stufe: 'maessig' as const,
+      ereignis: 'STURMBÖEN',
+      ueberschrift: 'Amtliche WARNUNG vor STURMBÖEN',
+      beginn: vor(240 * MIN),
+      ende,
+    });
+    const frost = (ende: string) => ({
+      stufe: 'gering' as const,
+      ereignis: 'FROST',
+      ueberschrift: 'Amtliche WARNUNG vor FROST',
+      beginn: vor(240 * MIN),
+      ende,
+    });
+
+    it('Pegel und Warnungen zeigen „veraltet“ mit ihrer Zeit', async () => {
+      antworten();
+      renderPage(vorgehalten([sturm(in_(120 * MIN))]));
+      const zeile = (await screen.findAllByText(/veraltet/)).length;
+      expect(zeile).toBeGreaterThanOrEqual(2);
+      const pegelZeile = document.querySelector('[data-lfh="pegel-zeile"]') as HTMLElement;
+      expect(within(pegelZeile).getByText(/veraltet/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/· veraltet — die Aktualisierung gelingt gerade nicht/),
+      ).toBeInTheDocument();
+    });
+
+    it('eine seither abgelaufene Warnung steht unter „Abgelaufen“, nicht unter „Gilt jetzt“', async () => {
+      antworten();
+      const ende = vor(30 * MIN);
+      renderPage(vorgehalten([sturm(in_(120 * MIN)), frost(ende)]));
+      const gilt = await screen.findByRole('region', { name: 'Gilt jetzt' });
+      expect(gilt.querySelectorAll('[data-lfh="wetter-warnung"]')).toHaveLength(1);
+      expect(within(gilt).queryByText('Frost')).toBeNull();
+      const vorbei = screen.getByRole('region', { name: 'Abgelaufen' });
+      const zeilen = vorbei.querySelectorAll('[data-lfh="wetter-warnung"]');
+      expect(zeilen).toHaveLength(1);
+      expect(zeilen[0].getAttribute('data-abgelaufen')).toBe('true');
+      expect(within(vorbei).getByText('Frost')).toBeInTheDocument();
+      expect(within(vorbei).getByText(/^abgelaufen um \d/)).toBeInTheDocument();
+      // Gezählt wird nur, was gilt oder angekündigt ist.
+      expect(screen.getByText(/1 Warnung(?!en)/)).toBeInTheDocument();
+    });
+
+    it('nur abgelaufene: „Keine gültigen Warnungen“ und darunter „Abgelaufen“', async () => {
+      antworten();
+      renderPage(vorgehalten([frost(vor(30 * MIN))]));
+      expect(
+        await screen.findByText('Keine gültigen Warnungen für Stadt Bremen.'),
+      ).toBeInTheDocument();
+      const vorbei = screen.getByRole('region', { name: 'Abgelaufen' });
+      expect(within(vorbei).getByText('Frost')).toBeInTheDocument();
     });
   });
 

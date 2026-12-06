@@ -62,10 +62,12 @@ export function unwetterLage<W extends Warnung>(
   if (!teil) return null;
   const art = teilStand(teil, 'warnungen', jetzt).art;
   if (art !== 'aktuell' && art !== 'veraltet') return null;
-  return teileWarnungen(
+  // Abgelaufene stehen nur im Paneel (LLH-2491), nie im Alarm.
+  const { giltJetzt, angekuendigt } = teileWarnungen(
     (teil.daten ?? []).filter((w) => istUnwetter(w.stufe)),
     jetzt,
   );
+  return { giltJetzt, angekuendigt };
 }
 
 /**
