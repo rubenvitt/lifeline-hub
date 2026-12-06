@@ -489,6 +489,13 @@ async fn replay_nach_einsatzabschluss_liefert_den_anruf() {
     )
     .await;
     assert_eq!(s, StatusCode::CONFLICT);
+    // Ein ungültiges Feld ist 400 vor dem Zustand des Einsatzes (Statuscode-Konvention).
+    let zu_lang = format!(
+        r#"{{"anliegen":"hinweis","client_id":"c-3","notiz":"{}"}}"#,
+        "x".repeat(2_001)
+    );
+    let (s, _) = anfrage(&app, "POST", &pfad(e), &admin, Some(&zu_lang)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
 /// LLH-2494: Der Schlüssel gilt je Einsatz.

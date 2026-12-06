@@ -19,7 +19,9 @@ Liste und einzelne Anrufe tragen Namen und Rückrufnummern von Bürgern und komm
 Platte (LFH-554 D8). Erfassen geht über `erfasseAnrufOfflineFaehig` (Art `anruf`,
 `mitErfassungszeitOfflineFaehig` mit dem Zeitfeld `eingang_at`): ohne Netz steht der Anruf mit
 Anliegen und Notiz unter „Nicht gesendet“ über dem Protokoll, nicht in Liste und Kennzahlen, und
-die Leiste zählt „n erfasst · m nicht gesendet“. Name und Rückrufnummer liegen bis zum Senden in
+die Leiste zählt „n erfasst · m nicht gesendet“ (am Spiegel dazu „k beantragt“). Der Abgleich
+meldet die Kennung eines nachgesendeten Anrufs (`meldeOfflineSchreibaktionGesendet`), bevor er
+die Liste neu lädt: die Seite nimmt sie in `hierErfasst`, die Schleuse hält ihn nicht zurück. Name und Rückrufnummer liegen bis zum Senden in
 der Warteschlange und erscheinen nur im Beleg einer Ablehnung. Der Server nimmt die `client_id`
 je Einsatz (`idx_infotelefon_anruf_client_id`) und spielt sie vor dem Aktiv-Gate zurück
 (`EinsatzSchreibfreigabe`, Muster Eintreffen); am Spiegel ist der Anruf beantragbar

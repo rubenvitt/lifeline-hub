@@ -314,3 +314,14 @@ describe('AnrufErfassung — ohne Netz vorgemerkt (LLH-2494)', () => {
     expect(await screen.findByText('1 erfasst · 1 nicht gesendet')).toBeInTheDocument();
   });
 });
+
+describe('AnrufErfassung — am Spiegel beantragt (LLH-2494)', () => {
+  it('zählt einen beantragten Anruf als „beantragt“, nicht als „erfasst“', async () => {
+    const erfassen = vi.fn().mockResolvedValue('beantragt');
+    renderMitProviders(<AnrufErfassung onErfassen={erfassen} laeuft={false} fehler={null} />);
+    await waehleAnliegen('Hinweis zur Lage');
+    await userEvent.type(screen.getByLabelText('Notiz'), 'Baum{Enter}');
+    expect(await screen.findByText('1 beantragt')).toBeInTheDocument();
+    expect(screen.queryByText(/erfasst/)).toBeNull();
+  });
+});

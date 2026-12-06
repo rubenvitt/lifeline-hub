@@ -15,6 +15,7 @@ import {
 } from '../api/infotelefon';
 import { ApiError } from '../api/client';
 import { queueLeerenFuerTests } from '../offline/queue';
+import { meldeOfflineSchreibaktionGesendet } from '../offline/ereignisse';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige, InfotelefonAnruf, InfotelefonZaehler } from '../api/types';
 import InfotelefonPage from './InfotelefonPage';
@@ -390,6 +391,21 @@ describe('InfotelefonPage (LFH-554)', () => {
     await client.invalidateQueries({ queryKey: einsatzKeys.infotelefon(1) });
     expect(await screen.findByText('1 neuer Anruf')).toBeInTheDocument();
     expect(screen.queryByText('vom Zweitgerät')).toBeNull();
+  });
+
+  it('ein nachgesendeter eigener Anruf steht sofort, nicht hinter dem Banner (LLH-2494)', async () => {
+    server.use(meHandler(benutzerFixture({ id: 1 })));
+    const { client } = setup();
+    const liste = await screen.findByRole('list', { name: 'Anrufprotokoll' });
+    (await within(liste).findAllByRole('button', { name: /^Status von Anruf / }))[0].focus();
+    // Der Abgleich hat den vorgemerkten Anruf gesendet; seine Kennung kam erst jetzt zurück.
+    act(() =>
+      meldeOfflineSchreibaktionGesendet({ art: 'anruf', benutzerId: 1, einsatzId: 1, anrufId: 3 }),
+    );
+    serve([anruf({ id: 3, angelegt_von_id: 1, notiz: 'ohne Netz erfasst' }), ...ANRUFE]);
+    await client.invalidateQueries({ queryKey: einsatzKeys.infotelefon(1) });
+    expect(await screen.findByText('ohne Netz erfasst')).toBeInTheDocument();
+    expect(screen.queryByText('1 neuer Anruf')).toBeNull();
   });
 
   it('hält einen Nachtrag aus „Ältere laden“ nicht als neuen Anruf zurück', async () => {

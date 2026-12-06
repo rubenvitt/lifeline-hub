@@ -77,11 +77,12 @@ function gleicherZeitpunkt(a: Dayjs | null | undefined, b: Dayjs | null | undefi
   return a.valueOf() === b.valueOf();
 }
 
-/** Zähler der Serie an der Leiste: „n erfasst · m nicht gesendet“, leer ohne beides. */
-function serienHinweis(erfasst: number, vorgemerkt: number): string | undefined {
+/** Zähler der Serie an der Leiste: „n erfasst · m nicht gesendet · k beantragt“, leer ohne alle. */
+function serienHinweis(erfasst: number, vorgemerkt: number, beantragt: number): string | undefined {
   const teile = [
     erfasst > 0 ? `${erfasst} erfasst` : null,
     vorgemerkt > 0 ? `${vorgemerkt} nicht gesendet` : null,
+    beantragt > 0 ? `${beantragt} beantragt` : null,
   ].filter(Boolean);
   return teile.length > 0 ? teile.join(' · ') : undefined;
 }
@@ -93,7 +94,8 @@ export default function AnrufErfassung({
   einklappbar = false,
   focusRequest = 0,
 }: {
-  /** `'vorgemerkt'`: ohne Netz auf dem Gerät gesichert (LLH-2494); zählt als „nicht gesendet“. */
+  /** `'vorgemerkt'`: ohne Netz auf dem Gerät gesichert (LLH-2494), zählt als „nicht gesendet“;
+   *  `'beantragt'`: am Spiegel ein Antrag, zählt als „beantragt“. Sonst „erfasst“. */
   onErfassen: (eingabe: AnrufEingabe) => Promise<unknown>;
   laeuft: boolean;
   fehler: unknown;
@@ -109,6 +111,7 @@ export default function AnrufErfassung({
   const sendetRef = useRef(false);
   const [gespeichert, setGespeichert] = useState(0);
   const [vorgemerkt, setVorgemerkt] = useState(0);
+  const [beantragt, setBeantragt] = useState(0);
   const rueckrufNoetig = Form.useWatch('rueckruf_noetig', form) === true;
   const leer = Form.useWatch(formularLeer, form) !== false;
   const eingeklappt = einklappbar && leer && fehler == null;
@@ -130,8 +133,8 @@ export default function AnrufErfassung({
    * Einhängen, der Ref zeigt dort schon auf das neue Feld.
    */
   useEffect(() => {
-    if (gespeichert + vorgemerkt > 0) anliegenRef.current?.focus();
-  }, [gespeichert, vorgemerkt]);
+    if (gespeichert + vorgemerkt + beantragt > 0) anliegenRef.current?.focus();
+  }, [gespeichert, vorgemerkt, beantragt]);
   // Die Rückfrage legt den Fokus erst NACH dem Commit in die Uhrzeit: der Klappteil, den sie im
   // selben Zug öffnet, steht erst dann im Fluss (wie `Erfassung.tsx`, LLH-1759).
   useEffect(() => {
@@ -164,6 +167,7 @@ export default function AnrufErfassung({
       form.resetFields();
       ungew.zuruecksetzen();
       if (ergebnis === 'vorgemerkt') setVorgemerkt((n) => n + 1);
+      else if (ergebnis === 'beantragt') setBeantragt((n) => n + 1);
       else setGespeichert((n) => n + 1);
     } catch {
       // Der Grund steht als `fehler` über der Zeile; die Felder bleiben stehen.
@@ -203,7 +207,7 @@ export default function AnrufErfassung({
           // Vier Bedienelemente in einer Zelle: jedes Feld mit eigenem Rahmen, sonst stand die
           // Notiz rahmenlos neben dem umrandeten Anliegen (LFH-978).
           felderUmrandet
-          hinweis={eingeklappt ? undefined : serienHinweis(gespeichert, vorgemerkt)}
+          hinweis={eingeklappt ? undefined : serienHinweis(gespeichert, vorgemerkt, beantragt)}
         >
           <Flex wrap gap={token.marginXS} style={{ width: '100%', padding: token.paddingXS }}>
             <Feld

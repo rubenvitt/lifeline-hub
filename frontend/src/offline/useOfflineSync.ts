@@ -301,6 +301,14 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             // Am Spiegel ist der Anruf beantragt, nicht im Protokoll; sonst steht er in Liste und
             // Kennzahlen, BEVOR „Nicht gesendet“ verschwindet. Der Abruf wirft nicht.
             if (!isAntragAngenommen(ergebnis)) {
+              // Erst die Kennung melden, dann neu laden: sonst hielte die eingefrorene Liste den
+              // eigenen Anruf als fremden hinter dem Banner zurück.
+              meldeOfflineSchreibaktionGesendet({
+                art: 'anruf',
+                benutzerId: aktuellerBenutzerId,
+                einsatzId,
+                anrufId: ergebnis.id,
+              });
               await qc.invalidateQueries({ queryKey: einsatzKeys.infotelefon(einsatzId) });
             }
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);

@@ -1,5 +1,13 @@
 import { App, Breadcrumb, Button, Flex, Typography } from 'antd';
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+} from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -67,6 +75,10 @@ import { useAdressWert } from '../routing/useAdressWert';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { useAuth } from '../auth/AuthContext';
 import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
+import {
+  OFFLINE_SCHREIBAKTION_GESENDET_EVENT,
+  type OfflineSchreibaktionGesendet,
+} from '../offline/ereignisse';
 import { erfasseAnrufOfflineFaehig } from '../offline/schreiben';
 import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
@@ -152,6 +164,18 @@ export default function InfotelefonPage() {
   // Die Anrufe, die DIESES Gerät erfasst hat (LLH-1977): nur sie stehen bei eingefrorener Schleuse
   // sofort. Ein Anruf desselben Kontos von einem anderen Gerät wartet hinter dem Banner.
   const [hierErfasst, setHierErfasst] = useState<ReadonlySet<number>>(() => new Set());
+  // Ein vorgemerkter Anruf dieses Geräts, den der Abgleich gesendet hat (LLH-2494), ist ebenso
+  // eigen: der Abgleich meldet die Kennung, bevor er die Liste neu lädt.
+  const nachSync = useEffectEvent((d: OfflineSchreibaktionGesendet) => {
+    if (d.art === 'anruf' && d.benutzerId === benutzer?.id && d.einsatzId === einsatzId) {
+      setHierErfasst((vorher) => new Set(vorher).add(d.anrufId));
+    }
+  });
+  useEffect(() => {
+    const hoere = (e: Event) => nachSync((e as CustomEvent<OfflineSchreibaktionGesendet>).detail);
+    window.addEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+    return () => window.removeEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+  }, []);
   const [linkedId, setLinkedId] = useState<number | null>(null);
   const listeRef = useRef<HTMLDivElement>(null);
   // Ein Deeplink rollt selbst zu seinem Anruf; dann nicht beim Öffnen ans Ende.

@@ -1343,6 +1343,14 @@ describe('Anruf am Informationstelefon in der Offline-Queue (LLH-2494)', () => {
     const merke = () =>
       beimEntfernen.push(client.getQueryState(einsatzKeys.infotelefonZaehler(7))?.isInvalidated);
     window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    // Die Seite merkt sich die Kennung als eigene, BEVOR die Liste neu lädt (Zufluss-Schleuse).
+    const gesendet: unknown[] = [];
+    const hoere = (e: Event) =>
+      gesendet.push({
+        ...(e as CustomEvent).detail,
+        listeSchonNeu: client.getQueryState(einsatzKeys.infotelefonListe(7, 'alle'))?.isInvalidated,
+      });
+    window.addEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
     try {
       renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
       await waitFor(async () =>
@@ -1353,7 +1361,11 @@ describe('Anruf am Informationstelefon in der Offline-Queue (LLH-2494)', () => {
       );
     } finally {
       window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+      window.removeEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
     }
+    expect(gesendet).toEqual([
+      { art: 'anruf', benutzerId: BENUTZER_A, einsatzId: 7, anrufId: 9, listeSchonNeu: false },
+    ]);
     expect(erfasseAnruf).toHaveBeenCalledExactlyOnceWith(7, anruf.daten, {
       offlineQueueBenutzerId: BENUTZER_A,
     });
