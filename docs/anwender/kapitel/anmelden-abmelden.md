@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs]
+quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -189,6 +189,9 @@ Fenster gehen verloren.
 - Eine Kopplung gilt **24 Stunden**. Die Einsatzleitung kann sie verlängern, höchstens bis
   72 Stunden ab dem Zeitpunkt der Verlängerung.
 - Ein gekoppeltes Gerät zeigt nur seine Ansicht in diesem einen Einsatz.
+- Für die Arbeit ohne Netz hält es einen engen Stand seiner Ansicht, höchstens 24 Stunden nach
+  der letzten Verbindung und höchstens bis zum Ende der Kopplung (siehe
+  [Arbeiten ohne Netz](ohne-netz.md)). „Kopplung beendet“ und „Gerät abmelden …“ löschen ihn.
 
 Die Kopplung endet mit dem Widerruf durch die Einsatzleitung, mit ihrem Ablauf und mit dem
 Abschluss des Einsatzes; das Gerät zeigt dann „Kopplung beendet“. „Gerät abmelden …“ im
