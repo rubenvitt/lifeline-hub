@@ -21,6 +21,7 @@ import {
   personenSpalten as spaltenFabrik,
   seitWert,
   verbleibText,
+  zeilenMenueEintraege,
   type PersonenSpaltenKey,
 } from './personenSpalten';
 
@@ -250,6 +251,71 @@ describe('Verbleib-Zelle — UHS als Rückverweis (LLH-2275)', () => {
     renderMitProviders(<>{zelle(personenSpalten, inUhs)}</>);
     expect(screen.getByText('UHS Weserstadion')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+/**
+ * Die UHS in der Zeile ändern (LLH-2414, Paket G aus LLH-2275; Entscheidung 05.12.2026): Stift
+ * neben dem UHS-Link öffnet „Verlegen“, das Zeilenmenü trägt „In UHS aufnehmen“ bzw. „Verlegen“
+ * und „Austragen“. Ohne `onUhs` (Gerät, ohne Schreibrecht) bleibt es Anzeige.
+ */
+describe('UHS aus der Zeile ändern (LLH-2414)', () => {
+  const betroffen: Person = { ...basis, status: 'betroffen' };
+  const inUhs: Person = { ...betroffen, aktuelle_uhs_id: 7 };
+  const zelle = (spalten: typeof personenSpalten, p: Person) =>
+    spalten.find((s) => s.key === 'verbleib')!.render!(undefined, p, 0) as ReactNode;
+  const menue = { breite: 40, lagekarte: 'frei' as const, onWahl: vi.fn() };
+
+  it('der Stift neben dem UHS-Link öffnet „Verlegen“', async () => {
+    const onUhs = vi.fn();
+    const spalten = spaltenFabrik((id) => uhsNamen[id], {
+      einsatzId: 1,
+      darfSchreiben: true,
+      onUhs,
+    });
+    renderMitProviders(<>{zelle(spalten, inUhs)}</>);
+    expect(screen.getByRole('link', { name: 'Weserstadion' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'UHS zu R-001 bearbeiten' }));
+    expect(onUhs).toHaveBeenCalledWith('verlegen', inUhs);
+  });
+
+  it('ohne `onUhs` oder an einer stornierten Person steht kein Stift', () => {
+    const ohne = spaltenFabrik((id) => uhsNamen[id], { einsatzId: 1, darfSchreiben: true });
+    const { unmount } = renderMitProviders(<>{zelle(ohne, inUhs)}</>);
+    expect(screen.queryByRole('button', { name: /bearbeiten/ })).toBeNull();
+    unmount();
+    const mit = spaltenFabrik((id) => uhsNamen[id], {
+      einsatzId: 1,
+      darfSchreiben: true,
+      onUhs: vi.fn(),
+    });
+    renderMitProviders(<>{zelle(mit, { ...inUhs, storniert_at: '2026-12-05 10:00:00' })}</>);
+    expect(screen.queryByRole('button', { name: /bearbeiten/ })).toBeNull();
+  });
+
+  it('das Zeilenmenü trägt „Verlegen“ und „Austragen“ in der UHS, sonst „In UHS aufnehmen“', () => {
+    const bedienung = { einsatzId: 1, darfSchreiben: true, menue, onUhs: vi.fn() };
+    expect(zeilenMenueEintraege(inUhs, bedienung).map((e) => e.label)).toEqual([
+      'Sichten',
+      'Verlegen',
+      'Austragen',
+      'Auf Lagekarte verorten',
+    ]);
+    expect(zeilenMenueEintraege(betroffen, bedienung).map((e) => e.label)).toEqual([
+      'Sichten',
+      'In UHS aufnehmen',
+      'Auf Lagekarte verorten',
+    ]);
+    // Mit gesetztem Verbleib kein Aufnehmen (wie im Patientenkopf).
+    expect(
+      zeilenMenueEintraege({ ...betroffen, aktueller_verbleib: 'RTW' }, bedienung).map(
+        (e) => e.label,
+      ),
+    ).not.toContain('In UHS aufnehmen');
+    // Ohne `onUhs` keine UHS-Einträge.
+    expect(
+      zeilenMenueEintraege(inUhs, { ...bedienung, onUhs: undefined }).map((e) => e.key),
+    ).not.toContain('verlegen');
   });
 });
 

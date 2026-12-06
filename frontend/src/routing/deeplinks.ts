@@ -205,11 +205,66 @@ export function schadenDetailPfad(einsatzId: number, schadenId: number): string 
  */
 export function unfallhilfsstellenListePfad(
   einsatzId: number,
-  opts: { neu?: boolean } = {},
+  opts: {
+    neu?: boolean;
+    /** Vorbelegte Bezeichnung des Anlegedialogs (der in der Auswahl getippte Name). */
+    bezeichnung?: string;
+    /** „UHS anlegen“ aus der Aufnahme einer Person: nach dem Anlegen zurück (LLH-2414). */
+    aufnahme?: UhsAufnahmeRueckweg;
+  } = {},
 ): string {
   return mitQuery(`${einsatzModulPfad(einsatzId, 'unfallhilfsstellen')}/liste`, {
     neu: opts.neu ? 1 : undefined,
+    bezeichnung: opts.bezeichnung?.trim() || undefined,
+    aufnahme: opts.aufnahme?.personId,
+    aufnahme_von: opts.aufnahme?.von,
   });
+}
+
+/**
+ * Rückweg von „UHS anlegen“ aus dem Dialog „In UHS aufnehmen“/„Verlegen“ (LLH-2414, Paket G aus
+ * LLH-2275; `frontend/AGENTS.md`, „Eine Verknüpfung steht an beiden Enden“, Punkt 4: ein schweres
+ * Ziel entsteht in seiner Erfassung, danach geht es zurück). `von` ist die Seite, auf der der
+ * Dialog aufging: die Person oder die Betroffenenliste.
+ */
+export interface UhsAufnahmeRueckweg {
+  personId: number;
+  von: 'person' | 'liste';
+}
+
+/** Liest den Rückweg aus der UHS-Liste; Unbrauchbares verwirft ihn ganz. */
+export function parseUhsAufnahmeRueckweg(params: URLSearchParams): UhsAufnahmeRueckweg | null {
+  const personId = parseRouteId(params.get('aufnahme') ?? undefined);
+  const von = params.get('aufnahme_von');
+  if (personId == null || (von !== 'person' && von !== 'liste')) return null;
+  return { personId, von };
+}
+
+/**
+ * Wohin es nach der UHS-Erfassung geht: mit `uhsId` (angelegt) öffnet die Seite den Dialog wieder
+ * mit dieser UHS, ohne (abgebrochen) nur zurück.
+ */
+export function uhsAufnahmeZurueckPfad(
+  einsatzId: number,
+  rueckweg: UhsAufnahmeRueckweg,
+  uhsId?: number,
+): string {
+  if (rueckweg.von === 'person') {
+    return mitQuery(personDetailPfad(einsatzId, rueckweg.personId), { aufnahme_uhs: uhsId });
+  }
+  return mitQuery(einsatzModulPfad(einsatzId, 'personen'), {
+    aufnahme_uhs: uhsId,
+    aufnahme_person: uhsId != null ? rueckweg.personId : undefined,
+  });
+}
+
+/** Der Auftrag des Rückwegs auf der Personen-Seite (`personId` `null`) oder in der Liste. */
+export function parseUhsAufnahmeAuftrag(
+  params: URLSearchParams,
+): { uhsId: number; personId: number | null } | null {
+  const uhsId = parseRouteId(params.get('aufnahme_uhs') ?? undefined);
+  if (uhsId == null) return null;
+  return { uhsId, personId: parseRouteId(params.get('aufnahme_person') ?? undefined) };
 }
 
 export function bereitstellungsraeumePfad(einsatzId: number): string {

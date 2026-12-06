@@ -40,7 +40,13 @@ function WeitereAngabenTitel() {
  * Notiz unter „Weitere Angaben“. Sie darf dorthin, weil sie optional ist und keine Ablehnung
  * auslösen kann; der Kopf nennt sie, sobald etwas drinsteht.
  */
-export default function UhsAnlegenModal(props: AnlegenModalSlot<Uhs>) {
+export default function UhsAnlegenModal({
+  bezeichnung,
+  ...props
+}: AnlegenModalSlot<Uhs> & {
+  /** Vorbelegte Bezeichnung: der Name, der in der Auswahl der Aufnahme getippt war (LLH-2414). */
+  bezeichnung?: string;
+}) {
   const { token } = theme.useToken();
   const [weitereOffen, setWeitereOffen] = useState(false);
   return (
@@ -55,7 +61,7 @@ export default function UhsAnlegenModal(props: AnlegenModalSlot<Uhs>) {
       erfolgText="UHS angelegt"
       legeAn={(einsatzId, w) => legeUhsAn(einsatzId, uhsEingabe(w))}
       listenKey={einsatzKeys.uhs}
-      initialValues={{ typ: 'behandlungsplatz' }}
+      initialValues={{ typ: 'behandlungsplatz', ...(bezeichnung ? { bezeichnung } : {}) }}
     >
       <Feld label="Bezeichnung" name="bezeichnung" rules={[pflicht('Bezeichnung')]}>
         <Input placeholder="z. B. BHP 50" />
