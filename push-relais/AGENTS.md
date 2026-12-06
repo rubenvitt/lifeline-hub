@@ -12,7 +12,10 @@ und reicht Pushes der Lifeline-Server an APNs weiter; Ruben betreibt ihn selbst 
   dieser Werte enthält.
 - **Wire deutsch und additiv:** Felder und Werte von `/v1/server`, `/v1/senden`, `/v1/status` sind
   deutsch und danach fest; neue Felder kommen nur hinzu (`Option`/Standardwert), nichts wird
-  umbenannt oder entfernt, weil ältere Lifeline-Server noch sprechen.
+  umbenannt oder entfernt, weil ältere Lifeline-Server noch sprechen. Ein `senden` mit leerer
+  `nachrichten`-Liste bleibt gültig: es antwortet nach Zugang und Sperre (200/401/403) und zählt
+  in keiner Grenze; ein gesperrter Lifeline-Server fragt damit nach, ob er entsperrt ist
+  (LLH-2338).
 - **Sperren von Hand per Unterbefehl** (`push-relais sperren|entsperren <server_id>`),
   **selbsttätig nur nach ADR-0130** (Selbstsperre bei überwiegend ungültigen Token): keine
   Verwaltungsroute, kein Schalter in der Umgebung. Wer die Datenbank ändert, ändert sie nicht von
