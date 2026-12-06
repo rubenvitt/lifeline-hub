@@ -80,6 +80,12 @@ interface ErinnerungKarteProps {
   onErledigen?: (id: number) => void;
   /** „Erübrigt (zur Kenntnis)": schließt über den Drahtweg `…/quittieren` (Status `quittiert`). */
   onQuittieren?: (id: number) => void;
+  /**
+   * Auf diesem Gerät vorgemerkter Abschluss (LLH-2495, ADR-0165): die Karte bleibt offen, trägt
+   * „Erledigt vorgemerkt“ bzw. „Erübrigt vorgemerkt“, und beide Knöpfe sind gesperrt, bis der
+   * Abgleich ihn gesendet oder abgelehnt hat.
+   */
+  vorgemerkt?: 'erledigt' | 'quittiert';
   /** Grund der zuletzt abgelehnten Aktion an dieser Karte (`components/useZeilenFehler.ts`). */
   fehlerGrund?: ZeilenGrund | null;
   /**
@@ -104,6 +110,7 @@ export default function ErinnerungKarte({
   onErledigen,
   onQuittieren,
   fehlerGrund,
+  vorgemerkt,
   hervorgehoben = false,
 }: ErinnerungKarteProps) {
   const { token, rollen } = useRollen();
@@ -120,10 +127,15 @@ export default function ErinnerungKarte({
   const aktionen: ReactNode[] =
     darfSchreiben && !istAbg
       ? [
-          <Button key="q" onClick={() => onQuittieren?.(e.id)}>
+          <Button key="q" disabled={vorgemerkt != null} onClick={() => onQuittieren?.(e.id)}>
             {ERINNERUNG_HANDLUNG.quittiert}
           </Button>,
-          <Button key="e" type="primary" onClick={() => onErledigen?.(e.id)}>
+          <Button
+            key="e"
+            type="primary"
+            disabled={vorgemerkt != null}
+            onClick={() => onErledigen?.(e.id)}
+          >
             {ERINNERUNG_HANDLUNG.erledigt}
           </Button>,
         ]
@@ -148,6 +160,13 @@ export default function ErinnerungKarte({
           {istAbg && <StatusBadge phase={status.phase} label={status.label} />}
           {faellig && (
             <Status groesse="klein" ton={ERINNERUNG_FAELLIG.ton} wort={ERINNERUNG_FAELLIG.wort} />
+          )}
+          {vorgemerkt && !istAbg && (
+            <Status
+              groesse="klein"
+              ton="achtung"
+              wort={vorgemerkt === 'erledigt' ? 'Erledigt vorgemerkt' : 'Erübrigt vorgemerkt'}
+            />
           )}
           {e.intervall_minuten && (
             <Status groesse="klein" ton="neutral" wort={`alle ${e.intervall_minuten} Min`} />

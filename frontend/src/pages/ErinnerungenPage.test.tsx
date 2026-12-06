@@ -22,6 +22,7 @@ import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeOffeneMeldungen } from '../api/meldungen';
 import { listeOffeneAuftraege } from '../api/auftraege';
 import { setzeOnline } from '../test/utils';
+import { queueLeerenFuerTests, schreibaktionenLaden } from '../offline/queue';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ benutzer: { id: 1 } }) }));
@@ -261,7 +262,10 @@ describe('ErinnerungenPage', () => {
     await waitFor(() => expect(screen.getByText('Lagemeldung')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Erledigt (durchgeführt)' }));
-    await waitFor(() => expect(erledigeErinnerung).toHaveBeenCalledWith(1, 7));
+    // Online ohne Erfassungszeit, mit dem Benutzer der Warteschlange (LLH-2495).
+    await waitFor(() =>
+      expect(erledigeErinnerung).toHaveBeenCalledWith(1, 7, null, { offlineQueueBenutzerId: 1 }),
+    );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(oeffneErinnerung).toHaveBeenCalledWith(1, 7));
@@ -275,12 +279,57 @@ describe('ErinnerungenPage', () => {
     await waitFor(() => expect(screen.getByText('Lagemeldung')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Erübrigt (zur Kenntnis)' }));
-    await waitFor(() => expect(quittiereErinnerung).toHaveBeenCalledWith(1, 7));
+    await waitFor(() =>
+      expect(quittiereErinnerung).toHaveBeenCalledWith(1, 7, null, { offlineQueueBenutzerId: 1 }),
+    );
     // Der Toast sagt, was geschah, im Wortlaut der Erinnerung (LFH-959).
     expect(await screen.findByText('Erinnerung erübrigt')).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(oeffneErinnerung).toHaveBeenCalledWith(1, 7));
+  });
+});
+
+/**
+ * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0165): vorgemerkt bleibt die Karte unter „Offen“,
+ * trägt den vorgemerkten Abschluss, und ihre Knöpfe sind gesperrt. Kein Rückgängig: es gibt noch
+ * nichts, was der Server zurücknehmen könnte.
+ */
+describe('ErinnerungenPage · Erledigt/Erübrigt ohne Netz (LLH-2495)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await queueLeerenFuerTests();
+    // Die Vormerkung sperrt die Karte: sie darf nicht in die nächsten Tests wandern.
+    onTestFinished(async () => {
+      setzeOnline(true);
+      await queueLeerenFuerTests();
+    });
+  });
+
+  it.each([
+    ['Erledigt (durchgeführt)', 'erledigt', 'Erledigt vorgemerkt', 'Erinnerung erledigt'],
+    ['Erübrigt (zur Kenntnis)', 'quittiert', 'Erübrigt vorgemerkt', 'Erinnerung erübrigt'],
+  ] as const)('%s ohne Netz merkt vor', async (knopf, ziel, marke, was) => {
+    renderPage();
+    const titel = await screen.findByText('Lagemeldung');
+    setzeOnline(false);
+    fireEvent.click(screen.getByRole('button', { name: knopf }));
+
+    expect(await screen.findByText(`Offline vorgemerkt: ${was}`)).toBeInTheDocument();
+    const karte = titel.closest('[data-erinnerung-id="7"]') as HTMLElement;
+    expect(await within(karte).findByText(marke)).toBeInTheDocument();
+    expect(within(karte).getByRole('button', { name: 'Erledigt (durchgeführt)' })).toBeDisabled();
+    expect(within(karte).getByRole('button', { name: 'Erübrigt (zur Kenntnis)' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Rückgängig' })).not.toBeInTheDocument();
+    expect(erledigeErinnerung).not.toHaveBeenCalled();
+    expect(quittiereErinnerung).not.toHaveBeenCalled();
+    const [zeile] = await schreibaktionenLaden(1, 1);
+    expect(zeile.aktion).toMatchObject({
+      art: 'erinnerung_abschluss',
+      erinnerung_id: 7,
+      bezeichnung: 'Lagemeldung',
+      daten: { ziel },
+    });
   });
 });
 
