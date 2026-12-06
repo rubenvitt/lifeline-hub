@@ -1,4 +1,4 @@
-import { apiGet, apiSend, mitParametern } from './client';
+import { apiGet, apiSend, mitParametern, type ApiSendOptionen } from './client';
 import type { AbschlussCursor } from './meldungen';
 import type { Erinnerung, ErinnerungKennzahlen, NeueErinnerung } from './types';
 
@@ -40,12 +40,37 @@ export function legeErinnerungAn(einsatzId: number, daten: NeueErinnerung): Prom
   return apiSend<Erinnerung>(`/api/incidents/${einsatzId}/reminders`, 'POST', daten);
 }
 
-export function erledigeErinnerung(einsatzId: number, id: number): Promise<Erinnerung> {
-  return apiSend<Erinnerung>(`/api/incidents/${einsatzId}/reminders/${id}/complete`, 'POST');
+/**
+ * Erledigen bzw. erübrigen (quittieren). `zeitpunktAt` trägt nur ein vorgemerkter Abschluss
+ * (LLH-2495, ADR-0165): dann schließt der Server mit dieser Zeit ab und nimmt „schon im Ziel“ als
+ * Erfolg. Online bleibt er leer, und eine abgeschlossene Erinnerung ist 422.
+ */
+export function erledigeErinnerung(
+  einsatzId: number,
+  id: number,
+  zeitpunktAt?: string | null,
+  optionen?: ApiSendOptionen,
+): Promise<Erinnerung> {
+  return apiSend<Erinnerung>(
+    `/api/incidents/${einsatzId}/reminders/${id}/complete`,
+    'POST',
+    zeitpunktAt ? { zeitpunkt_at: zeitpunktAt } : undefined,
+    optionen,
+  );
 }
 
-export function quittiereErinnerung(einsatzId: number, id: number): Promise<Erinnerung> {
-  return apiSend<Erinnerung>(`/api/incidents/${einsatzId}/reminders/${id}/acknowledge`, 'POST');
+export function quittiereErinnerung(
+  einsatzId: number,
+  id: number,
+  zeitpunktAt?: string | null,
+  optionen?: ApiSendOptionen,
+): Promise<Erinnerung> {
+  return apiSend<Erinnerung>(
+    `/api/incidents/${einsatzId}/reminders/${id}/acknowledge`,
+    'POST',
+    zeitpunktAt ? { zeitpunkt_at: zeitpunktAt } : undefined,
+    optionen,
+  );
 }
 
 /**

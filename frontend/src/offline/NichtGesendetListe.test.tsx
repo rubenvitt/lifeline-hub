@@ -102,5 +102,16 @@ describe('NichtGesendetListe (LLH-1758)', () => {
     expect(aktionWort({ art: 'eingaenge_gelesen', daten: { bis_id: 3 } })).toBe(
       'Eingänge „Alle gelesen“',
     );
+    expect(
+      aktionWort({ art: 'schaden', bezeichnung: 'Sachschaden · Hauptstr. 3', daten: {} as never }),
+    ).toBe('Schaden: Sachschaden · Hauptstr. 3');
+    const abschluss = (ziel: 'erledigt' | 'quittiert') => ({
+      art: 'erinnerung_abschluss' as const,
+      erinnerung_id: 4,
+      bezeichnung: 'Lagemeldung S2',
+      daten: { ziel, zeitpunkt_at: '2026-12-06 09:00:00' },
+    });
+    expect(aktionWort(abschluss('erledigt'))).toBe('Erinnerung erledigt: Lagemeldung S2');
+    expect(aktionWort(abschluss('quittiert'))).toBe('Erinnerung erübrigt: Lagemeldung S2');
   });
 });

@@ -8,6 +8,8 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { legeSchadenAn, type SchadenEingabe } from '../api/einsatzSchaden';
+import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { legePersonAn, type PersonAnlegenEingabe } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
 import type {
@@ -17,12 +19,14 @@ import type {
   BelegungsmeldungEingabe,
   BezirkMeldung,
   EintreffenEingabe,
+  Erinnerung,
   EintreffenErgebnis,
   Haushalt,
   Meldung,
   NeueMeldung,
   Person,
   RegistrierungEingabe,
+  Schaden,
   StandmeldungEingabe,
   StelleMeldung,
   VerpflegungAusgabeErgebnis,
@@ -319,6 +323,27 @@ export function erfasseEintreffenOfflineFaehig(
   );
 }
 
+/**
+ * Schaden senden oder mit `client_id` und Erfassungszeit vormerken (LLH-2495). Der Server liefert
+ * für dieselbe `client_id` den schon angelegten Schaden, auch nach einer abgerissenen Antwort und
+ * nach dem Abschluss des Einsatzes. `bezeichnung` steht nur in der Anzeige der Queue.
+ */
+export function erfasseSchadenOfflineFaehig(
+  benutzerId: number,
+  einsatzId: number,
+  bezeichnung: string,
+  eingabe: SchadenEingabe,
+): Promise<OfflineSchreibErgebnis<Schaden>> {
+  return mitErfassungszeitOfflineFaehig(
+    benutzerId,
+    einsatzId,
+    eingabe,
+    (daten) =>
+      legeSchadenAn(einsatzId, daten, queueSendOptionen(benutzerId, aktuelleSpeicherKennung())),
+    (daten) => ({ art: 'schaden', bezeichnung, daten }),
+  );
+}
+
 /** Queue-Aktion einer Verpflegungsausgabe; die Bezeichnung steht nur in der Anzeige der Queue. */
 function ausgabeAktion(zeitfenster: SchreibZiel) {
   return (daten: AusgabeEingabe): Parameters<typeof schreibaktionEinreihen>[2] => ({
@@ -479,5 +504,52 @@ export async function saveBenachrichtigungQuittiertOfflineCapable(
     if (!istOfflineTransient(e)) throw e;
     if (e instanceof ApiError && e.status === 401) meldeSitzungAbgelaufen();
     return vormerken();
+  }
+}
+
+/**
+ * Erledigen oder erübrigen einer offenen Erinnerung, ohne Netz vorgemerkt (LLH-2495, ADR-0165).
+ * Ohne `client_id`: der Wechsel aus `offen` ist über Status und Erfassungszeit idempotent. Online
+ * geht er ohne Zeitpunkt (der Server nimmt seine Uhr); die vorgemerkte Kopie trägt die Zeit des
+ * Klicks nach der Serveruhr, gemessen vor dem Sendeversuch. Ein nicht transienter Fehler wird
+ * geworfen und nichts vorgemerkt.
+ */
+export async function saveErinnerungAbschlussOfflineCapable(
+  benutzerId: number,
+  einsatzId: number,
+  erinnerung: { id: number; titel: string },
+  ziel: 'erledigt' | 'quittiert',
+): Promise<
+  { zustand: 'gesendet'; daten: Erinnerung } | { zustand: 'vorgemerkt'; grund: VormerkGrund }
+> {
+  const erfasst = alsBackendZeit(serverJetzt());
+  const vormerkenAbschluss = async (grund: VormerkGrund) => {
+    await schreibaktionEinreihen(
+      benutzerId,
+      einsatzId,
+      {
+        art: 'erinnerung_abschluss',
+        erinnerung_id: erinnerung.id,
+        bezeichnung: erinnerung.titel,
+        daten: { ziel, zeitpunkt_at: erfasst },
+      },
+      aktuelleSpeicherKennung(),
+    );
+    return { zustand: 'vorgemerkt' as const, grund };
+  };
+  if (!navigator.onLine) return vormerkenAbschluss('offline');
+  const senden = ziel === 'erledigt' ? erledigeErinnerung : quittiereErinnerung;
+  try {
+    const daten = await senden(
+      einsatzId,
+      erinnerung.id,
+      null,
+      queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
+    );
+    return { zustand: 'gesendet', daten };
+  } catch (e) {
+    if (!istOfflineTransient(e)) throw e;
+    if (e instanceof ApiError && e.status === 401) meldeSitzungAbgelaufen();
+    return vormerkenAbschluss(vormerkGrund(e));
   }
 }

@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { NeuerEintrag } from '../api/etb';
 import { neueClientId } from './clientId';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
+import type { SchadenEingabe } from '../api/einsatzSchaden';
 import type { PersonEintragAktion } from './personEintrag';
 import type {
   AbmeldungEingabe,
@@ -50,6 +51,18 @@ export type OfflineSchreibaktion =
   /** Ein einzelner Eingang gelesen (LLH-1477): Sprung aus dem Verlauf, Toast oder Eingangsband.
    *  Ohne `client_id` wie „Alle gelesen“: der Server quittiert nur eine offene Zeile. */
   | { art: 'benachrichtigung_quittiert'; daten: { benachrichtigung_id: number } }
+  /** Ein Schaden (LLH-2495) mit `client_id` und Erfassungszeit; `bezeichnung` („Gebäude ·
+   *  Hauptstr. 3“) steht nur in der Anzeige der Queue. */
+  | { art: 'schaden'; bezeichnung: string; daten: SchadenEingabe }
+  /** Erledigt oder erübrigt an einer offenen Erinnerung (LLH-2495, ADR-0165): ohne `client_id`,
+   *  der Server schließt mit der Erfassungszeit ab, nimmt „schon im Ziel“ als Erfolg und lehnt
+   *  einen anderen Abschluss oder eine spätere Wiederöffnung ab. `bezeichnung` = Titel. */
+  | {
+      art: 'erinnerung_abschluss';
+      erinnerung_id: number;
+      bezeichnung: string;
+      daten: { ziel: 'erledigt' | 'quittiert'; zeitpunkt_at: string };
+    }
   | PersonEintragAktion;
 
 export interface AusstehendeSchreibaktion {

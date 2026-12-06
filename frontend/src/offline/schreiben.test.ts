@@ -15,6 +15,8 @@ import {
 import { legeMeldungAn } from '../api/meldungen';
 import { erfasseAusgabe } from '../api/verpflegung';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { legeSchadenAn } from '../api/einsatzSchaden';
+import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { sendAbmeldung, sendRegistrierung } from '../api/betreuungRegistrierung';
 import {
   markiereBenachrichtigungenGelesen,
@@ -27,12 +29,14 @@ import {
   erfasseEintreffenOfflineFaehig,
   erfasseMeldungOfflineFaehig,
   erfassePersonOfflineFaehig,
+  erfasseSchadenOfflineFaehig,
   erfasseStandOfflineFaehig,
   erfasseVerpflegungsausgabeOfflineFaehig,
   merkeVerpflegungsausgabeVor,
   saveAbmeldungOfflineCapable,
   saveBenachrichtigungQuittiertOfflineCapable,
   saveEingaengeGelesenOfflineCapable,
+  saveErinnerungAbschlussOfflineCapable,
   savePersonEintragOfflineCapable,
   saveRegistrierungOfflineCapable,
 } from './schreiben';
@@ -56,6 +60,11 @@ vi.mock('../api/betreuung', () => ({ meldeBelegung: vi.fn() }));
 vi.mock('../api/evakuierung', () => ({ meldeStand: vi.fn() }));
 vi.mock('../api/verpflegung', () => ({ erfasseAusgabe: vi.fn() }));
 vi.mock('../api/einsatzBereitstellungsraum', () => ({ bucheEintreffen: vi.fn() }));
+vi.mock('../api/einsatzSchaden', () => ({ legeSchadenAn: vi.fn() }));
+vi.mock('../api/erinnerungen', () => ({
+  erledigeErinnerung: vi.fn(),
+  quittiereErinnerung: vi.fn(),
+}));
 vi.mock('../api/betreuungRegistrierung', () => ({
   sendRegistrierung: vi.fn(),
   sendAbmeldung: vi.fn(),
@@ -643,6 +652,126 @@ describe('offlinefähiges Eintreffen am Bereitstellungsraum (LLH-1075 Teil III)'
     vi.mocked(bucheEintreffen).mockRejectedValueOnce(new ApiError(422, 'BR nicht aktiv'));
     await expect(
       erfasseEintreffenOfflineFaehig(11, 7, sportplatz, 'FL', unangemeldet),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
+  });
+});
+
+describe('Schaden ohne Netz anlegen (LLH-2495)', () => {
+  const eingabe = { typ: 'sachschaden' as const, ausmass: 'mittel' as const, ort: 'Hauptstr. 3' };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T09:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('Schaden ohne Netz wird mit client_id und Erfassungszeit vorgemerkt', async () => {
+    online(false);
+    const ergebnis = await erfasseSchadenOfflineFaehig(11, 7, 'Sachschaden · Hauptstr. 3', eingabe);
+    expect(ergebnis).toEqual({
+      zustand: 'vorgemerkt',
+      client_id: expect.any(String),
+      grund: 'offline',
+    });
+    expect(legeSchadenAn).not.toHaveBeenCalled();
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    expect(zeile.aktion).toEqual({
+      art: 'schaden',
+      bezeichnung: 'Sachschaden · Hauptstr. 3',
+      daten: { ...eingabe, client_id: expect.any(String), zeitpunkt_at: '2026-12-06 09:00:00' },
+    });
+  });
+
+  it('sendet online mit client_id und Queue-Besitzer, ohne Zeitpunkt', async () => {
+    const antwort = { id: 5 } as Awaited<ReturnType<typeof legeSchadenAn>>;
+    vi.mocked(legeSchadenAn).mockResolvedValue(antwort);
+    const ergebnis = await erfasseSchadenOfflineFaehig(11, 7, 'Sachschaden', eingabe);
+    expect(ergebnis).toEqual({ zustand: 'gesendet', daten: antwort });
+    const [einsatz, gesendet, optionen] = vi.mocked(legeSchadenAn).mock.calls[0];
+    expect([einsatz, optionen]).toEqual([7, { offlineQueueBenutzerId: 11 }]);
+    expect(gesendet).toEqual({ ...eingabe, client_id: expect.any(String) });
+    expect(gesendet).not.toHaveProperty('zeitpunkt_at');
+  });
+
+  it('Abbruch nach dem Senden merkt dieselbe client_id vor', async () => {
+    vi.mocked(legeSchadenAn).mockRejectedValueOnce(new NetzFehler());
+    const ergebnis = await erfasseSchadenOfflineFaehig(11, 7, 'Sachschaden', eingabe);
+    const gesendet = vi.mocked(legeSchadenAn).mock.calls[0][1];
+    expect(ergebnis).toMatchObject({ zustand: 'vorgemerkt', client_id: gesendet.client_id });
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    expect(zeile.aktion.daten).toEqual({ ...gesendet, zeitpunkt_at: '2026-12-06 09:00:00' });
+  });
+
+  it('eine fachliche Ablehnung wirft und merkt nichts vor', async () => {
+    vi.mocked(legeSchadenAn).mockRejectedValueOnce(new ApiError(422, 'Ort fehlt'));
+    await expect(erfasseSchadenOfflineFaehig(11, 7, 'Sachschaden', eingabe)).rejects.toMatchObject({
+      status: 422,
+    });
+    expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
+  });
+});
+
+describe('Erinnerung ohne Netz erledigen oder erübrigen (LLH-2495, ADR-0165)', () => {
+  const erinnerung = { id: 42, titel: 'Lagemeldung S2' };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T09:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('Erinnerung erledigt ohne Netz', async () => {
+    online(false);
+    expect(await saveErinnerungAbschlussOfflineCapable(11, 7, erinnerung, 'erledigt')).toEqual({
+      zustand: 'vorgemerkt',
+      grund: 'offline',
+    });
+    expect(erledigeErinnerung).not.toHaveBeenCalled();
+    expect((await schreibaktionenLaden(11, 7)).map((z) => z.aktion)).toEqual([
+      {
+        art: 'erinnerung_abschluss',
+        erinnerung_id: 42,
+        bezeichnung: 'Lagemeldung S2',
+        daten: { ziel: 'erledigt', zeitpunkt_at: '2026-12-06 09:00:00' },
+      },
+    ]);
+  });
+
+  it('sendet online ohne Zeitpunkt mit dem erwarteten Benutzer', async () => {
+    const antwort = { id: 42 } as Awaited<ReturnType<typeof quittiereErinnerung>>;
+    vi.mocked(quittiereErinnerung).mockResolvedValue(antwort);
+    expect(await saveErinnerungAbschlussOfflineCapable(11, 7, erinnerung, 'quittiert')).toEqual({
+      zustand: 'gesendet',
+      daten: antwort,
+    });
+    expect(quittiereErinnerung).toHaveBeenCalledExactlyOnceWith(7, 42, null, {
+      offlineQueueBenutzerId: 11,
+    });
+    expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
+  });
+
+  it('nimmt die Erfassungszeit vom Klick, nicht vom Ende des Sendeversuchs', async () => {
+    vi.mocked(erledigeErinnerung).mockImplementationOnce(async () => {
+      vi.setSystemTime(new Date('2026-12-06T09:05:00Z'));
+      throw new NetzFehler();
+    });
+    expect(await saveErinnerungAbschlussOfflineCapable(11, 7, erinnerung, 'erledigt')).toEqual({
+      zustand: 'vorgemerkt',
+      grund: 'offline',
+    });
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    expect(zeile.aktion.daten).toEqual({ ziel: 'erledigt', zeitpunkt_at: '2026-12-06 09:00:00' });
+  });
+
+  it('eine fachliche Ablehnung wirft und merkt nichts vor', async () => {
+    vi.mocked(erledigeErinnerung).mockRejectedValueOnce(new ApiError(422, 'nicht mehr offen'));
+    await expect(
+      saveErinnerungAbschlussOfflineCapable(11, 7, erinnerung, 'erledigt'),
     ).rejects.toMatchObject({ status: 422 });
     expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
   });

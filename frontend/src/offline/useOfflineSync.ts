@@ -10,6 +10,8 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { legeSchadenAn } from '../api/einsatzSchaden';
+import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { erfasseEtb } from '../api/etb';
 import { legePersonAn } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
@@ -260,6 +262,32 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             await qc.invalidateQueries({ queryKey: detail });
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
             for (const queryKey of weitere) void qc.invalidateQueries({ queryKey });
+          } else if (aktion.art === 'schaden') {
+            // LLH-2495: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Schaden
+            // schon (abgerissene Antwort, auch nach Einsatzende), liefert er ihn erneut. Eine
+            // Ablehnung (Einsatz abgeschlossen 409, Geschädigte unbekannt 404, Rechte 403) geht
+            // unten in den Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            await legeSchadenAn(einsatzId, aktion.daten, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Der Schaden steht in der Liste, BEVOR „Nicht gesendet“ verschwindet (wie Eintreffen).
+            await qc.invalidateQueries({ queryKey: einsatzKeys.schaeden(einsatzId) });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.schadenMarker(einsatzId) });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
+          } else if (aktion.art === 'erinnerung_abschluss') {
+            // LLH-2495, ADR-0165: mit Erfassungszeit; „schon im Ziel“ ist beim Server Erfolg. Ein
+            // anderer Abschluss oder eine spätere Wiederöffnung ist 422 mit Grund und geht unten in
+            // den Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            const senden =
+              aktion.daten.ziel === 'erledigt' ? erledigeErinnerung : quittiereErinnerung;
+            await senden(einsatzId, aktion.erinnerung_id, aktion.daten.zeitpunkt_at, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Die Karte steht abgeschlossen da, BEVOR „vorgemerkt“ an ihr verschwindet.
+            await qc.invalidateQueries({ queryKey: einsatzKeys.erinnerungen(einsatzId) });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
           } else if (aktion.art === 'eingaenge_gelesen') {
             // LLH-1422: „Alle gelesen“ ist idempotent (nur offene Zeilen bis `bis_id`). Eine
             // Ablehnung (Einsatz nicht mehr lesbar, 403/404) geht unten in den
