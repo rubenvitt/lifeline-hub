@@ -2199,3 +2199,61 @@ async fn keine_alarmstufe_in_den_ersten_30_minuten() {
         );
     }
 }
+
+/// Eine Org mit eigener Vorgabe und langer Vorwarnung (Review LLH-2496): ihre Fristen gelten am
+/// Demo-Einsatz, und eine, die schon vor dem Import fällig wäre, darf beim ersten Takt trotzdem
+/// nichts auslösen (ADR-0163). Rettungsstaffel fällig in 90 min, Vorwarnung 120 → läge 30 min
+/// zurück; Erkundungstrupp fällig in 420 min, Planungsvorlauf 480 → läge 60 min zurück.
+#[tokio::test]
+async fn org_vorgabe_mit_langer_vorwarnung_loest_beim_ersten_takt_nichts_aus() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    sqlx::query(
+        "INSERT INTO schichtmodell (org_id, bezeichnung, typ, rhythmus_minuten, ist_vorgabe, \
+         vorwarnung_minuten, planungsvorlauf_minuten) \
+         VALUES (?, 'Lange Vorwarnung', 'rhythmus', 720, 1, 120, 480)",
+    )
+    .bind(o.org)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let jetzt_uhr = chrono::Utc::now().naive_utc();
+    let e = importieren(&pool, &o, jetzt_uhr)
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let jetzt_text = crate::zeit::formatiere(jetzt_uhr);
+    let ueberfaellig: Vec<(String, String)> = sqlx::query_as(
+        "SELECT bezug_typ, faellig_at FROM erinnerung WHERE einsatz_id = ? \
+         AND quelle = 'auto_frist' AND status = 'offen' AND faellig_at <= ?",
+    )
+    .bind(e)
+    .bind(&jetzt_text)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        ueberfaellig,
+        vec![],
+        "offene Frist schon beim Import fällig"
+    );
+
+    let live = crate::live::LiveHub::new();
+    let ausgeloest =
+        crate::erinnerung::scheduler::tick_einmal(&pool, &live, jetzt_uhr.and_utc()).await;
+    assert_eq!(ausgeloest, 0, "erster Takt nach dem Import");
+    // Die künftigen Fristen bleiben offen: die Vorwarnung der Rettungsstaffel ist nicht verloren,
+    // sie kommt nur nicht mehr — sie ist schon vorbei —, die Fälligkeit selbst bleibt.
+    let offen: Vec<String> = sqlx::query_scalar(
+        "SELECT bezug_typ FROM erinnerung WHERE einsatz_id = ? AND quelle = 'auto_frist' \
+         AND status = 'offen' ORDER BY faellig_at",
+    )
+    .bind(e)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(
+        offen.iter().filter(|b| *b == "abloesung").count() == 2,
+        "{offen:?}"
+    );
+}

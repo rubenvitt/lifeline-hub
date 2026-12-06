@@ -232,6 +232,15 @@ pub async fn importieren_tx(
     //     (LLH-1425, D10): der erste Takt danach meldet nicht jede Einheit auf Vorrat.
     crate::meldung::rueckmeldung::vormerken_tx(conn, einsatz_id, org_id, jetzt.and_utc()).await?;
 
+    // 6b. Ablösungsfristen, deren Vorlauf beim Import schon vorbei ist (Org-Vorgabe mit langer
+    //     Vorwarnung), gelten als erledigt: der erste Takt meldet nichts auf Vorrat (ADR-0163).
+    crate::abloesung::repo::vorlaeufe_vor_import_schliessen_tx(
+        conn,
+        einsatz_id,
+        &crate::zeit::formatiere(jetzt),
+    )
+    .await?;
+
     // 7. Bericht in den Kopf.
     let bericht = DemoBericht {
         vorgang: DemoVorgang::Importiert,
