@@ -4,6 +4,7 @@ import type { Einsatzperiode, SchichtplanGrenzwerte, ZeitachseEreignis } from '.
 import {
   abschliessendeEntlassungId,
   ankerText,
+  buildEinstufungen,
   einstufungText,
   EINSTUFUNG_WORT,
   HERKUNFT_WORT,
@@ -311,5 +312,34 @@ describe('einstufungText', () => {
         zeit,
       ),
     ).toBe('Ruhe davor 2 h, Mindestruhe 7 h 30 min · Im Dienst seit 08:00: 9 h, Höchstwert 12 h');
+  });
+});
+
+describe('buildEinstufungen (LLH-2501): Einstufung je Einheit, eine Stelle für Alarmzeile und Meldebild', () => {
+  const VORGABE: SchichtplanGrenzwerte = {
+    max_dienst_minuten: 720,
+    min_ruhe_minuten: 480,
+    max_dienst_eigen: false,
+    min_ruhe_eigen: false,
+  };
+  const offen = (beginn: string): Einsatzperiode => ({
+    beginn_at: w(beginn),
+    anker: 'alarmierung',
+  });
+
+  it('aufgelöste Einheit fehlt, Untereinheit mit eigener offener Periode zählt, ohne Befund fehlt', () => {
+    const m = buildEinstufungen(
+      [{ id: 1 }, { id: 2, aufgeloest_at: w('17:00') }, { id: 3 }, { id: 4 }],
+      [
+        { einheit_id: 1, perioden: [offen('06:10')] },
+        { einheit_id: 2, perioden: [offen('06:10')] },
+        { einheit_id: 3, perioden: [offen('17:00')] },
+        { einheit_id: 4, perioden: [offen('05:00')] },
+      ],
+      VORGABE,
+      um('18:30'),
+    );
+    expect([...m.keys()]).toEqual([1, 4]);
+    expect(m.get(1)?.wort).toBe('zu_lang');
   });
 });

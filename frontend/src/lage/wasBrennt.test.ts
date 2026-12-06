@@ -1,7 +1,8 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
-import { wasBrennt, type WasBrenntQuellen } from './wasBrennt';
+import type { Einstufung } from '../kraefte/zeitachse';
+import { buildDienstQuelle, wasBrennt, type WasBrenntQuellen } from './wasBrennt';
 
 dayjs.extend(utc);
 
@@ -236,5 +237,34 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   it('Quelle, die es nicht gibt (Monitor an älterem Server), zählt nicht als unvollständig', () => {
     const q: WasBrenntQuellen = { ...ruhig(), ausfall: null };
     expect(wasBrennt(q, JETZT).stand).toBe('vollstaendig');
+  });
+});
+
+describe('buildDienstQuelle (LLH-2501)', () => {
+  const stufe = (wort: Einstufung['wort']): Einstufung => ({
+    wort,
+    streckeBeginnAt: '2026-11-16 01:00:00',
+    streckeMinuten: 800,
+    ruheMinuten: null,
+  });
+  it('ordnet nach sortier und trennt zu lang von Ruhe zu kurz', () => {
+    const einheiten = [
+      { id: 1, name: 'B', sortier: 2 },
+      { id: 2, name: 'A', sortier: 1 },
+      { id: 3, name: 'C', sortier: 3 },
+      { id: 4, name: 'D', sortier: 0 },
+    ];
+    const m = new Map([
+      [1, stufe('zu_lang')],
+      [2, stufe('zu_lang')],
+      [3, stufe('ruhe_zu_kurz')],
+    ]);
+    expect(buildDienstQuelle(einheiten, m)).toEqual({
+      zuLang: [
+        { id: 2, name: 'A' },
+        { id: 1, name: 'B' },
+      ],
+      ruheZuKurz: [{ id: 3, name: 'C' }],
+    });
   });
 });

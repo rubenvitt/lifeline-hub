@@ -38,10 +38,10 @@ import {
 } from '../pages/lage-dashboard/fuehrungsZahlen';
 import { einheitenMitAusfall } from './ausfallJeEinheit';
 import { listeEinheitenPerioden, ladeZeitachseGrenzwerte } from '../api/kraefteZeitachse';
-import { stufeEin } from '../kraefte/zeitachse';
+import { buildEinstufungen } from '../kraefte/zeitachse';
 import {
+  buildDienstQuelle,
   wasBrennt,
-  type Benannt,
   type QuellStand,
   type WasBrennt,
   type WasBrenntQuellen,
@@ -236,19 +236,11 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
       periodenQ.data && grenzwerteQ.data && einheitenQ.data
         ? { perioden: periodenQ.data, grenzwerte: grenzwerteQ.data, einheiten: einheitenQ.data }
         : undefined,
-      ({ perioden, grenzwerte, einheiten }) => {
-        const je = new Map(perioden.map((p) => [p.einheit_id, p.perioden]));
-        const zuLang: Benannt[] = [];
-        const ruheZuKurz: Benannt[] = [];
-        // Folge der Einheitenliste wie der Server für den Lagemonitor.
-        for (const e of [...einheiten].sort((a, b) => a.sortier - b.sortier || a.id - b.id)) {
-          if (e.aufgeloest_at) continue;
-          const s = stufeEin(je.get(e.id), grenzwerte, jetzt.valueOf());
-          if (s?.wort === 'zu_lang') zuLang.push({ id: e.id, name: e.name });
-          if (s?.wort === 'ruhe_zu_kurz') ruheZuKurz.push({ id: e.id, name: e.name });
-        }
-        return { zuLang, ruheZuKurz };
-      },
+      ({ perioden, grenzwerte, einheiten }) =>
+        buildDienstQuelle(
+          einheiten,
+          buildEinstufungen(einheiten, perioden, grenzwerte, jetzt.valueOf()),
+        ),
     ),
   };
   return { ...wasBrennt(quellen, jetzt), freigaben };
