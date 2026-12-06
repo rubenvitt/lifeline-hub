@@ -6,6 +6,7 @@ import { meldeBelegung } from '../api/betreuung';
 import { meldeStand } from '../api/evakuierung';
 import { ApiError, AusgangUnbekannt, NetzFehler } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { erfasseAnruf } from '../api/infotelefon';
 import {
   markiereBenachrichtigungenGelesen,
   quittiereBenachrichtigung,
@@ -65,6 +66,7 @@ vi.mock('../api/betreuung', () => ({ meldeBelegung: vi.fn() }));
 vi.mock('../api/evakuierung', () => ({ meldeStand: vi.fn() }));
 vi.mock('../api/verpflegung', () => ({ erfasseAusgabe: vi.fn() }));
 vi.mock('../api/einsatzBereitstellungsraum', () => ({ bucheEintreffen: vi.fn() }));
+vi.mock('../api/infotelefon', () => ({ erfasseAnruf: vi.fn() }));
 vi.mock('../api/benachrichtigungen', () => ({
   markiereBenachrichtigungenGelesen: vi.fn(),
   quittiereBenachrichtigung: vi.fn(),
@@ -1317,5 +1319,72 @@ describe('Abgleich an die Instanz gebunden (LLH-2205)', () => {
       nicht_zugeordnet: 0,
     });
     unmount();
+  });
+});
+
+describe('Anruf am Informationstelefon in der Offline-Queue (LLH-2494)', () => {
+  const anruf = {
+    art: 'anruf' as const,
+    daten: {
+      anliegen: 'hinweis' as const,
+      notiz: 'Baum auf Straße',
+      client_id: 'anruf-1',
+      eingang_at: '2026-12-06 12:12:00',
+    },
+  };
+
+  it('sendet mit dem Queue-Besitzer und lädt das Protokoll nach, bevor die Zeile verschwindet', async () => {
+    const { client, Wrapper } = wrapperFuer();
+    const keys = [einsatzKeys.infotelefonListe(7, 'alle'), einsatzKeys.infotelefonZaehler(7)];
+    for (const key of keys) client.setQueryData(key, []);
+    vi.mocked(erfasseAnruf).mockResolvedValue({ id: 9 } as never);
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    const beimEntfernen: (boolean | undefined)[] = [];
+    const merke = () =>
+      beimEntfernen.push(client.getQueryState(einsatzKeys.infotelefonZaehler(7))?.isInvalidated);
+    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    try {
+      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+      await waitFor(async () =>
+        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+          ausstehend: 0,
+          abgelehnt: 0,
+        }),
+      );
+    } finally {
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+    }
+    expect(erfasseAnruf).toHaveBeenCalledExactlyOnceWith(7, anruf.daten, {
+      offlineQueueBenutzerId: BENUTZER_A,
+    });
+    expect(beimEntfernen[0]).toBe(true);
+    for (const key of keys)
+      expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+  });
+
+  it('am Spiegel ist die Zeile mit dem Antrag erledigt', async () => {
+    vi.mocked(erfasseAnruf).mockResolvedValue({
+      antrag: { id: 3, zustand: 'ausstehend' },
+    } as never);
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 0 }),
+    );
+  });
+
+  it.each([
+    [409, 'Einsatz ist abgeschlossen'],
+    [403, 'Keine Berechtigung'],
+  ])('legt eine Ablehnung %i beim Nachsenden unter „abgelehnt“ ab', async (status, grund) => {
+    vi.mocked(erfasseAnruf).mockRejectedValue(new ApiError(status, grund));
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 1 }),
+    );
+    expect(await schreibaktionenAbgelehntLaden(BENUTZER_A, 7)).toEqual([
+      expect.objectContaining({ aktion: anruf, grund }),
+    ]);
   });
 });

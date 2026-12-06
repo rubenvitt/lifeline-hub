@@ -102,5 +102,9 @@ describe('NichtGesendetListe (LLH-1758)', () => {
     expect(aktionWort({ art: 'eingaenge_gelesen', daten: { bis_id: 3 } })).toBe(
       'Eingänge „Alle gelesen“',
     );
+    // LLH-2494: das Anliegen, nicht Name oder Rückrufnummer.
+    expect(
+      aktionWort({ art: 'anruf', daten: { anliegen: 'vermisstensuche', anrufer_name: 'K. M.' } }),
+    ).toBe('Anruf: Vermisstensuche');
   });
 });
