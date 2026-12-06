@@ -1685,8 +1685,9 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Aufträge und Lagekarte sowie die Rahmendaten, ohne die sie nicht rendern (Einsatzkopf,
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
- * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen nur die Rückmeldungen, nicht die
- * Liste. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
+ * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen die Rückmeldungen und die festen Ansichten
+ * des Eingangs (offen, Kennzahlen, überfällige Bestätigungen; LLH-2492), nicht die Liste, die Seiten
+ * der abgeschlossenen und den Einzelabruf. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
  * Ruben 05.12.2026, LLH-2315): die Führungsstelle ohne Adresse, Verbindungen und Vermerke, die
  * Mitglieder ohne Benutzernamen; die Betroffenen samt Auswahl mit PAT-Nummer
  * (`offline/lagebildKuerzung.ts`).
@@ -1781,6 +1782,13 @@ export const LAGEBILD_OFFLINE = {
   /** Einzelne Sub-Keys eines sonst ungelisteten Prefix: `[prefix, einsatzId, sub]`. */
   einsatzUnterKeys: [
     [EINSATZ_KEYS.meldungen, 'rueckmeldungen'],
+    // Meldungseingang in festen Ansichten (LLH-2315/LLH-2492): die Arbeitsliste der Sichter
+    // (offen je Richtung, Kennzahlen, überfällige Bestätigungen); der Text liegt über den
+    // ETB-Eintrag ohnehin auf der Platte. Seiten der abgeschlossenen, Einzelabruf und Vollliste
+    // bleiben draußen.
+    [EINSATZ_KEYS.meldungen, 'offen'],
+    [EINSATZ_KEYS.meldungen, 'kennzahlen'],
+    [EINSATZ_KEYS.meldungen, 'bestaetigung-ueberfaellig'],
     // Kommunikationsplan (LFH-848, design.md D9): die Telefonliste wird gebraucht, wenn der Server
     // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
     // Fernmeldewesens).

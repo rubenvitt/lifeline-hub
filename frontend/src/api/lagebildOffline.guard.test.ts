@@ -126,9 +126,21 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(['etb', 7, 'neu'])).toBe(false);
   });
 
-  it('nimmt von den Meldungen nur die Rückmeldungen', () => {
-    expect(istLagebildOfflineKey(['einsatz-meldungen', 7, 'rueckmeldungen'])).toBe(true);
-    expect(istLagebildOfflineKey(['einsatz-meldungen', 7])).toBe(false);
+  it('nimmt von den Meldungen die festen Ansichten (LLH-2492)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'alle'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'intern'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'extern'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungKennzahlen(7, 'alle'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenBestaetigungUeberfaellig(7, 'alle'))).toBe(
+      true,
+    );
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenRueckmeldungen(7))).toBe(true);
+    // Seiten der abgeschlossenen, Einzelabruf und Vollliste bleiben draußen.
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'abgeschlossen', 'alle'))).toBe(
+      false,
+    );
+    expect(istLagebildOfflineKey(einsatzKeys.meldungEinzeln(7, 3))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungen(7))).toBe(false);
     expect(istLagebildOfflineKey(['einsatz-meldungen', 7, 'andere'])).toBe(false);
   });
 
