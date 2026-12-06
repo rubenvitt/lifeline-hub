@@ -1406,9 +1406,14 @@ anwendbar), „nicht geprüft" ist keins.
   mit `ohneZukunftHinweis` Einsatzleiter „seit“ und „vermisst seit“, dessen eigene Sperre den Grund
   nennt), nennt das Feld sie dort nicht noch einmal. Ein
   Feld mit `keineZukunftstage` übernimmt keine getippte Zeit, die mehr als 5 min voraus liegt
-  (Grund „liegt in der Zukunft“, Sorte Sperre, auch für „+30“). Fristfelder und Felder ohne Art
-  deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage. **Jedes Formular mit einem
-  Ereignisfeld ohne harte Grenze fragt nach** (LLH-2468,
+  (Grund „liegt in der Zukunft“, Sorte Sperre, auch für „+30“). Ein **Fristfeld** legt eine
+  Uhrzeit ohne Tag (bzw. Tag ohne Monat oder Jahr), die höchstens 60 min vorbei ist, weiter nach
+  vorn, denn eine vergangene Frist lehnen Server und Fachlogik ab oder lösen sie sofort aus; das
+  Feld nennt den Sprung aber in Achtung mit Abstand (`Deutung.knappVorbei`, LLH-2469,
+  `docs/superpowers/specs/2026-12-05-pi966uyw-fristfeld-morgen-achtung-design.md`): beim Tippen
+  „= 131750nov26 · morgen · in 23 h 51 min“, danach am übernommenen Wert, bis er sich ändert.
+  Felder ohne Art deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage. **Jedes Formular mit
+  einem Ereignisfeld ohne harte Grenze fragt nach** (LLH-2468,
   `docs/superpowers/specs/2026-12-05-yz1oqnnu-ereigniszeit-zukunft-rueckfrage-design.md`, „Drei
   Sorten Grenze“): in der Hülle `ungewoehnlich` mit `ereignisZukunft` und `ohneZukunftHinweis` am
   Feld, an `InlineAngabe` ebenso (Grund mit dem Etikett), von Hand mit `useUngewoehnlich`

@@ -19,6 +19,9 @@
  *   Deutung und danach am geltenden Wert (LLH-2426, `frontend/AGENTS.md`, „Knapp voraus bleibt
  *   heute“): ungewöhnlich, nicht verboten. Ein Feld mit harter Grenze (`keineZukunftstage`)
  *   übernimmt sie nicht und nennt den Grund.
+ * - Ein Fristfeld, das eine knapp vergangene Zeit nach vorn legt („1750“ um 17:59 ist morgen),
+ *   nennt das in Achtung mit Abstand („morgen · in 23 h 51 min“), beim Tippen und am übernommenen
+ *   Wert, bis er sich ändert (LLH-2469).
  * - `value`/`onChange` tauschen ABSOLUTE Zeitpunkte; `onChange` feuert nur bei einem anderen
  *   Zeitpunkt, ein unberührtes Feld behält den gelesenen (Spec: „Unverändertes Speichern
  *   verschiebt nichts“).
@@ -69,12 +72,17 @@ export type { ZeitArt } from './zeitParser';
  * Was das Feld neben der Eingabe sagt: der Grund einer unlesbaren Eingabe, die Deutung beim Tippen
  * („= 171430okt26 · gestern“) oder „gestern“/„morgen“ am geltenden Wert. In einem Ereignisfeld
  * steht statt des Tags der Abstand einer Zeit in der Zukunft („in 10 min“), dann mit
- * `ungewoehnlich` (LLH-2426): der Aufrufer zeigt ihn in Achtung.
+ * `ungewoehnlich` (LLH-2426): der Aufrufer zeigt ihn in Achtung. Ebenso nennt ein Fristfeld eine
+ * knapp vergangene Zeit, die es nach vorn gelegt hat, mit Abstand („morgen · in 23 h 51 min“,
+ * LLH-2469).
  */
 export interface ZeitHinweis {
   art: 'grund' | 'deutung' | 'tag';
   text: string;
-  /** Die Zeit liegt in einem Ereignisfeld in der Zukunft; fehlt sonst. */
+  /**
+   * Die Zeit liegt in einem Ereignisfeld in der Zukunft, oder ein Fristfeld hat eine knapp
+   * vergangene Zeit nach vorn gelegt (LLH-2469); fehlt sonst.
+   */
   ungewoehnlich?: true;
 }
 
@@ -304,6 +312,11 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
   const [text, setText] = useState<string | null>(null);
   /** Grund einer verworfenen Eingabe, bis erneut getippt wird. */
   const [discarded, setDiscardedState] = useState<string | null>(null);
+  /**
+   * Der übernommene Zeitpunkt (ms), wenn ihn ein Fristfeld aus einer knapp vergangenen Eingabe nach
+   * vorn gelegt hat (LLH-2469): solange er gilt, steht der Abstand in Achtung.
+   */
+  const [knappVorbeiWert, setKnappVorbeiWert] = useState<number | null>(null);
   // Gemeldet wird im Ereignis selbst, nicht in einem Effekt: das Verwerfen geschieht beim Verlassen
   // (`mousedown` auf einen Knopf), und dessen `click` muss den Grund schon kennen (LLH-1866).
   const discardReported = useRef<string | null>(null);
@@ -331,6 +344,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
   useEffect(() => {
     if (prevWert.current === wertKey) return;
     prevWert.current = wertKey;
+    if (knappVorbeiWert !== null && wertKey !== knappVorbeiWert) setKnappVorbeiWert(null);
     if (discardReported.current != null) {
       // Der stehende, unlesbare Text weicht dem neuen Wert (LLH-1768).
       setText(null);
@@ -393,6 +407,9 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
     }
     if (!deutung.ok || leerVerboten) return false;
     melde(deutung.zeitpunkt);
+    setKnappVorbeiWert(
+      deutung.knappVorbei && deutung.zeitpunkt ? deutung.zeitpunkt.valueOf() : null,
+    );
     setText(null);
     setDiscarded(null);
     return deutung.zeitpunkt;
@@ -405,6 +422,7 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
 
   function ausWahl(neu: Dayjs) {
     melde(neu);
+    setKnappVorbeiWert(null);
     setText(null);
     setDiscarded(null);
     onOk?.(neu);
@@ -419,21 +437,38 @@ export function ZeitpunktEingabe(props: ZeitpunktEingabeProps) {
     istEreignis && !nurTag ? zukunftKurz(zeit, serverJetzt()) : null;
   const vorausGetippt = deutung?.ok ? voraus(deutung.zeitpunkt) : null;
   const vorausAmWert = deutung === null && !ohneZukunftHinweis ? voraus(wert) : null;
+  // Eine Frist knapp vorbei liegt jetzt morgen (LLH-2469): Tag und Abstand, damit der Sprung auffällt.
+  const knappGetippt =
+    deutung?.ok && deutung.knappVorbei
+      ? [deutung.hinweis, zukunftKurz(deutung.zeitpunkt, serverJetzt())].filter(Boolean).join(' · ')
+      : null;
+  const knappAmWert =
+    deutung === null && wertKey !== null && wertKey === knappVorbeiWert
+      ? [tagHinweis, zukunftKurz(wert, serverJetzt())].filter(Boolean).join(' · ')
+      : null;
   const hinweis: ZeitHinweis | null = grund
     ? { art: 'grund', text: grund }
     : deutung?.ok && deutung.zeitpunkt
       ? {
           art: 'deutung',
           text: `= ${feldText(deutung.zeitpunkt, z, nurTag ? 'tag' : 'zeitpunkt')}${
-            vorausGetippt ? ` · ${vorausGetippt}` : deutung.hinweis ? ` · ${deutung.hinweis}` : ''
+            vorausGetippt
+              ? ` · ${vorausGetippt}`
+              : knappGetippt
+                ? ` · ${knappGetippt}`
+                : deutung.hinweis
+                  ? ` · ${deutung.hinweis}`
+                  : ''
           }`,
-          ...(vorausGetippt ? { ungewoehnlich: true as const } : {}),
+          ...(vorausGetippt || knappGetippt ? { ungewoehnlich: true as const } : {}),
         }
       : vorausAmWert
         ? { art: 'tag', text: vorausAmWert, ungewoehnlich: true }
-        : tagHinweis
-          ? { art: 'tag', text: tagHinweis }
-          : null;
+        : knappAmWert
+          ? { art: 'tag', text: knappAmWert, ungewoehnlich: true }
+          : tagHinweis
+            ? { art: 'tag', text: tagHinweis }
+            : null;
   // Gemeldet wird nur ein anderer Hinweis; beim Aushängen steht keiner mehr.
   const onHinweisRef = useRef(onHinweis);
   useLayoutEffect(() => {
