@@ -500,3 +500,168 @@ async fn stamm_bild(pool: &SqlitePool) -> Vec<(String, String, Option<i64>)> {
     .await
     .unwrap()
 }
+
+/// Import der Stadtfest-Lage zu einer beliebigen Uhrzeit (Raster der Blöcke, LLH-2316).
+async fn importieren_um(pool: &SqlitePool, admin: i64, uhr: &str) -> (i64, NaiveDateTime) {
+    let jetzt = crate::zeit::parse(uhr).unwrap();
+    let e = crate::write_retry!(pool, |conn| {
+        importieren_tx(conn, 1, admin, DemoLage::Stadtfest, jetzt).await
+    })
+    .expect("Import")
+    .einsatz_id;
+    (e, jetzt)
+}
+
+/// LLH-2316: Das Stadtfest wählt die Lagebild-Reihe „Sanitätsdienst“, wie es die Anlage eines
+/// Sanitätsdienstes täte, und bleibt trotzdem eine Übung.
+#[tokio::test]
+async fn stadtfest_waehlt_die_reihe_sanitaetsdienst() {
+    let pool = crate::db::test_pool().await;
+    let admin = org(&pool).await;
+    let e = importieren(&pool, admin, DemoLage::Stadtfest)
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let wahl: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT kennzahl, gewaehlt_von_id FROM einsatz_lagekennzahl_wahl WHERE einsatz_id = ?",
+    )
+    .bind(e)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(wahl, vec![("sanitaetsdienst".to_string(), admin)]);
+    let art: String = skalar(&pool, "SELECT einsatzart FROM einsatz WHERE id = ?", e).await;
+    assert_eq!(art, "uebung");
+}
+
+/// LLH-2316: Ein laufender Schichtplan an beiden Streifen — je ein Block läuft beim Import, der
+/// nächste beginnt erst nach der 30-Minuten-Grenze (ADR-0164), auch bei einem Import kurz vor
+/// der Viertelstunde. Alle Zeiten im Raster, nur der Plan: keine Schicht im Modul Ablösung.
+#[tokio::test]
+async fn stadtfest_hat_einen_laufenden_schichtplan() {
+    for uhr in [
+        "2026-07-04 21:00:00",
+        "2026-07-04 10:44:59",
+        "2026-07-04 10:59:59",
+    ] {
+        let pool = crate::db::test_pool().await;
+        let admin = org(&pool).await;
+        let (e, jetzt) = importieren_um(&pool, admin, uhr).await;
+        let jetzt = jetzt.and_utc();
+        let bloecke: Vec<(String, String, String, i64)> = sqlx::query_as(
+            "SELECT ee.name, s.von, s.bis, \
+               (SELECT COUNT(*) FROM einsatz_planschicht_person p WHERE p.planschicht_id = s.id) \
+             FROM einsatz_planschicht s JOIN einsatz_einheit ee ON ee.id = s.einheit_id \
+             WHERE s.einsatz_id = ? ORDER BY ee.name, s.von",
+        )
+        .bind(e)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(bloecke.len(), 4, "{uhr}: {bloecke:?}");
+        let zeit = |s: &str| crate::zeit::parse_utc(s).expect("Zeit");
+        for (name, von, bis, personen) in &bloecke {
+            assert!(
+                crate::abloesung::schichtplan::zerlegung::im_raster(zeit(von))
+                    && crate::abloesung::schichtplan::zerlegung::im_raster(zeit(bis)),
+                "{uhr}: {name} {von}–{bis} außerhalb des Rasters"
+            );
+            assert_eq!(*personen, 2, "{uhr}: {name} {von}");
+        }
+        for streife in ["Streife 1", "Streife 2"] {
+            let eigene: Vec<_> = bloecke.iter().filter(|b| b.0 == streife).collect();
+            assert_eq!(eigene.len(), 2, "{uhr}: {streife}");
+            assert!(
+                zeit(&eigene[0].1) <= jetzt && jetzt < zeit(&eigene[0].2),
+                "{uhr}: {streife} läuft beim Import nicht"
+            );
+            assert!(
+                zeit(&eigene[1].1) >= jetzt + chrono::Duration::minutes(30),
+                "{uhr}: {streife} wechselt in den ersten 30 Minuten ({})",
+                eigene[1].1
+            );
+        }
+        let schichten: i64 = skalar(
+            &pool,
+            "SELECT COUNT(*) FROM einsatz_abloesung WHERE einsatz_id = ?",
+            e,
+        )
+        .await;
+        assert_eq!(schichten, 0, "{uhr}: nur der Plan");
+    }
+}
+
+/// Der Plan des Stadtfests zeigt beim Öffnen keinen Befund (Dienstdauer, Ruhezeit, doppelt).
+#[tokio::test]
+async fn stadtfest_plan_ohne_befund() {
+    let pool = crate::db::test_pool().await;
+    let admin = org(&pool).await;
+    let e = importieren(&pool, admin, DemoLage::Stadtfest)
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let plan = crate::abloesung::schichtplan::repo::load(&pool, e, 1, true, JETZT)
+        .await
+        .expect("Plan");
+    assert_eq!(plan.bloecke.len(), 4);
+    for b in &plan.bloecke {
+        assert!(b.befunde.is_empty(), "{} {}: {:?}", b.von, b.bis, b.befunde);
+        for p in b.personen.iter().flatten() {
+            assert!(p.befunde.is_empty(), "{} {}: {:?}", b.von, b.bis, p.befunde);
+        }
+    }
+}
+
+/// „Streife 1“ fährt ohne Fahrzeug und trägt einen Status von Hand (Ausgangslage der
+/// Geräte-Übung „Auftrag an die Einheit“, LLH-2316).
+#[tokio::test]
+async fn streife1_traegt_handstatus() {
+    let pool = crate::db::test_pool().await;
+    let admin = org(&pool).await;
+    let e = importieren(&pool, admin, DemoLage::Stadtfest)
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let (fahrzeuge, fms): (i64, Option<i64>) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM einsatz_fahrzeug f WHERE f.einheit_id = ee.id), \
+           (SELECT s.fms_anker FROM fahrzeug_status s WHERE s.id = ee.status_id) \
+         FROM einsatz_einheit ee WHERE ee.einsatz_id = ? AND ee.name = 'Streife 1'",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((fahrzeuge, fms), (0, Some(1)));
+}
+
+/// ADR-0164 am Stadtfest: Takte bis Import + 29 min erzeugen nichts der Stufe Alarm.
+#[tokio::test]
+async fn stadtfest_keine_alarmstufe_in_den_ersten_30_minuten() {
+    let pool = crate::db::test_pool().await;
+    let admin = org(&pool).await;
+    let jetzt_uhr = chrono::Utc::now().naive_utc();
+    let e = crate::write_retry!(&pool, |conn| {
+        importieren_tx(conn, 1, admin, DemoLage::Stadtfest, jetzt_uhr).await
+    })
+    .expect("Import")
+    .einsatz_id;
+    let live = crate::live::LiveHub::new();
+    for minute in 0..30 {
+        let takt = jetzt_uhr + chrono::Duration::minutes(minute);
+        crate::erinnerung::scheduler::tick_einmal(&pool, &live, takt.and_utc()).await;
+    }
+    let arten: Vec<String> =
+        sqlx::query_scalar("SELECT art FROM benachrichtigung WHERE einsatz_id = ?")
+            .bind(e)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    for art in &arten {
+        let a = crate::benachrichtigung::BenachrichtigungArt::parse(art).expect("bekannte Art");
+        assert_ne!(
+            a.stufe(),
+            crate::benachrichtigung::BenachrichtigungStufe::Alarm,
+            "{art} in den ersten 30 Minuten: {arten:?}"
+        );
+    }
+}

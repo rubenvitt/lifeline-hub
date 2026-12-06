@@ -21,10 +21,11 @@ use super::planung::{
 use super::szenario::{
     abschnitt, besatzung, dispo_fahrzeug, dispo_personal, einheit, entscheidung, fms, lage,
     lagemeldung, material, personal_an_uhs, personal_zu, rueckmeldung, s, zu_einheit,
-    AbschnittVorlage, FahrzeugVorlage, MaterialVorlage, PersonVorlage, PersonalVorlage,
-    PlatzVorlage, Punkt, Schritt, Szenario, UhsVorlage, VerbleibVorlage, Vorgang,
+    AbschnittVorlage, EinsatzplanBlockVorlage, FahrzeugVorlage, MaterialVorlage, PersonVorlage,
+    PersonalVorlage, PlatzVorlage, Punkt, Schritt, Szenario, UhsVorlage, VerbleibVorlage, Vorgang,
 };
 use super::DemoLage;
+use crate::einsatz::lagekennzahl::Lagekennzahl;
 use crate::einsatzabschnitt::AbschnittLagezustand;
 use crate::person::anlass_repo::PersonAnlass;
 use crate::person::{
@@ -446,6 +447,15 @@ pub const DREHBUCH: &[Schritt] = &[
     personal_an_uhs(281, "uhs_san2", "festplatz"),
     fms(280, "elw", 4),
     fms(280, "ktw", 4),
+    // „Streife 1“ fährt ohne Fahrzeug, ihr Status kommt von Hand (Ausgangslage der Geräte-Übung
+    // „Auftrag an die Einheit“, LLH-2316): frei über Funk, auf Streife.
+    s(
+        270,
+        Vorgang::Handstatus {
+            einheit: "streife1",
+            fms: 1,
+        },
+    ),
     rueckmeldung(
         262,
         "Streife 1",
@@ -1009,8 +1019,41 @@ pub const STADTFEST: Szenario = Szenario {
     schichtmodell: None,
     planung: Some(&PLANUNG),
     einsatzort: None,
+    lagekennzahlen: &[Lagekennzahl::Sanitaetsdienst],
+    einsatzplan: &EINSATZPLAN,
     drehbuch: DREHBUCH,
 };
+
+/// Schichtplan des Stadtfests (LLH-2316): die Streifen tauschen eine Stunde nach dem Anker ihre
+/// Bereiche, jede Besatzung dient so 9 Stunden (unter der Vorgabe von 12, also ohne Befund). Der
+/// Wechsel liegt mindestens 45 Minuten nach dem Import, also hinter der 30-Minuten-Grenze
+/// (ADR-0164). Nur der Plan: das Stadtfest hat kein Schichtmodell und keine laufenden Schichten.
+const EINSATZPLAN: [EinsatzplanBlockVorlage; 4] = [
+    EinsatzplanBlockVorlage {
+        einheit: "streife1",
+        von_min: -240,
+        bis_min: 60,
+        personal: &["streife1_fuehrer", "streife1_san"],
+    },
+    EinsatzplanBlockVorlage {
+        einheit: "streife1",
+        von_min: 60,
+        bis_min: 300,
+        personal: &["streife2_fuehrer", "streife2_san"],
+    },
+    EinsatzplanBlockVorlage {
+        einheit: "streife2",
+        von_min: -240,
+        bis_min: 60,
+        personal: &["streife2_fuehrer", "streife2_san"],
+    },
+    EinsatzplanBlockVorlage {
+        einheit: "streife2",
+        von_min: 60,
+        bis_min: 300,
+        personal: &["streife1_fuehrer", "streife1_san"],
+    },
+];
 
 #[cfg(test)]
 mod tests {
