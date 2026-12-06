@@ -1,4 +1,4 @@
-import type { DemoDatenStatus, DemoLage } from './types';
+import type { DemoDatenStatus, DemoImportAntwort, DemoImportOptionen, DemoLage } from './types';
 import { apiGet, apiSend } from './client';
 
 /**
@@ -12,6 +12,10 @@ import { apiGet, apiSend } from './client';
  * Statuscodes: GET 200 · POST 201 · POST `/reimport` 200 · DELETE 200; 409 bei „schon importiert“
  * (POST) bzw. „nichts importiert“ (DELETE), 422 bei fehlendem Katalogeintrag. Fehler kommen als
  * {@link ApiError} mit dem Servertext.
+ *
+ * Import und Neu-Import nehmen die Wahl der Übungskonten (LLH-2316) und antworten mit
+ * {@link DemoImportAntwort}: dem Status und den Zugängen samt Einmalpasswort (`no-store`). Mit
+ * Übungskonten 403 ohne Anmeldung mit Passwort. Die Zugänge gehören NICHT in den Query-Cache.
  */
 
 const PFAD = '/api/demo-data';
@@ -23,14 +27,20 @@ export function ladeDemoDatenStatus(): Promise<DemoDatenStatus> {
 
 /** `POST /api/demo-data/{lage}` — erstmaliger Import der Lage; 409, wenn sie schon importiert
  *  ist. Die andere Lage bleibt unberührt (LLH-1576). */
-export function importiereDemoDaten(lage: DemoLage): Promise<DemoDatenStatus> {
-  return apiSend<DemoDatenStatus>(`${PFAD}/${lage}`, 'POST');
+export function importiereDemoDaten(
+  lage: DemoLage,
+  optionen: DemoImportOptionen,
+): Promise<DemoImportAntwort> {
+  return apiSend<DemoImportAntwort>(`${PFAD}/${lage}`, 'POST', optionen);
 }
 
 /** `POST /api/demo-data/{lage}/reimport` — ersetzt den aktiven Import der Lage in EINER
  *  Transaktion; ohne aktiven Import ist es ein erstmaliger Import. */
-export function importiereDemoDatenNeu(lage: DemoLage): Promise<DemoDatenStatus> {
-  return apiSend<DemoDatenStatus>(`${PFAD}/${lage}/reimport`, 'POST');
+export function importiereDemoDatenNeu(
+  lage: DemoLage,
+  optionen: DemoImportOptionen,
+): Promise<DemoImportAntwort> {
+  return apiSend<DemoImportAntwort>(`${PFAD}/${lage}/reimport`, 'POST', optionen);
 }
 
 /** `DELETE /api/demo-data/{lage}` — entfernt den Demo-Einsatz der Lage und ihre unbenutzten
