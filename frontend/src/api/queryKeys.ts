@@ -1685,7 +1685,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Aufträge und Lagekarte sowie die Rahmendaten, ohne die sie nicht rendern (Einsatzkopf,
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
- * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen die Rückmeldungen und die festen Ansichten
+ * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste samt Seite der Bereitstellungsräume (LLH-1318, LLH-2492). Von den Meldungen die Rückmeldungen und die festen Ansichten
  * des Eingangs (offen, Kennzahlen, überfällige Bestätigungen; LLH-2492), nicht die Liste, die Seiten
  * der abgeschlossenen und den Einzelabruf. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
  * Ruben 05.12.2026, LLH-2315): die Führungsstelle ohne Adresse, Verbindungen und Vermerke, die
@@ -1708,8 +1708,8 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * nur mit Server; der Funkplan nennt sie ohne Netz „nicht geladen“), die Bild-Anlagen an
  * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste (LLH-1123: sie
  * trägt Halterkontakt und Kennzeichnung; die Kartenebene „Tiere" liest seit LLH-2492 stattdessen
- * die schmalen Tiermarker ohne Halter und Freitexte, die im Lagebild liegen), von den Bereitstellungsräumen alles außer der Liste (LLH-1318: Detail,
- * Verlauf, Dialogdaten) und die Vorgabe je Funktion (LLH-1421: nur
+ * die schmalen Tiermarker ohne Halter und Freitexte, die im Lagebild liegen), von den Bereitstellungsräumen Verlauf und Dialogdaten (LLH-1318; die Seite
+ * eines Raums liegt seit LLH-2492 darin) und die Vorgabe je Funktion (LLH-1421: nur
  * die Einstellungsseite liest sie, geschrieben wird mit Netz) und die offenen Punkte vor dem
  * Abschluss (LLH-1814: ohne Netz schließt niemand ab).
  * `lagebildOffline.guard.test.ts` vergleicht die Liste mit JEDEM verwalteten Prefix.
@@ -1764,9 +1764,12 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.evakuierung,
     // Bereitstellungsräume (LLH-1318, Entscheidung Ruben 01.11.2026): die Liste mit Belegung,
     // ungekürzt wie die Betreuungsstellen — Standort und Notiz beschreiben den Raum, keine Person.
-    // Sie trägt die Modulseite, die Kartenebene und den Materialort. Detail, Verlauf und die
+    // Sie trägt die Modulseite, die Kartenebene und den Materialort. Die Seite eines Raums liegt
+    // seit LLH-2492 ebenso ungekürzt darin (lockert LLH-1318, Entscheidung Ruben 05.12.2026,
+    // LLH-2315): ohne sie öffnet sich nach dem Neuladen ohne Netz kein Raum. Verlauf und die
     // Daten der Dialoge (erwartete Kräfte, Stamm-Treffer) bleiben draußen.
     EINSATZ_KEYS.br,
+    EINSATZ_KEYS.brDetail,
     EINSATZ_KEYS.kartenAnsicht,
     EINSATZ_KEYS.kartenbilder,
     // Fremdebenen (LLH-2099): Liste und je Ebene das normierte GeoJSON, damit die Karte ohne Netz

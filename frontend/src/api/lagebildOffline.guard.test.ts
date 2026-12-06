@@ -57,8 +57,11 @@ const ERWARTET_EINSATZ = new Set([
   'einsatz-mitglieder',
   'einsatz-betreuung',
   // Liste der Bereitstellungsräume mit Belegung (LLH-1318, Entscheidung Ruben 01.11.2026):
-  // ungekürzt wie die Betreuungsstellen; Detail, Verlauf und Dialogdaten bleiben draußen.
+  // ungekürzt wie die Betreuungsstellen; Verlauf und Dialogdaten bleiben draußen.
   'einsatz-br',
+  // Seite eines Raums (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315, lockert LLH-1318):
+  // ungekürzt wie die Liste; ohne sie öffnet sich nach dem Neuladen ohne Netz kein Raum.
+  'einsatz-br-detail',
   // Eigenes Modul seit LLH-1034: Räumungsstand gehört zum Lagebild ohne Netz.
   'einsatz-evakuierung',
   'einsatz-karten-ansicht',
@@ -160,9 +163,9 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(einsatzKeys.benachrichtigungVerlauf(7))).toBe(true);
   });
 
-  it('nimmt von den Bereitstellungsräumen nur die Liste (LLH-1318)', () => {
+  it('nimmt von den Bereitstellungsräumen Liste und Seite eines Raums (LLH-1318, gelockert LLH-2492)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.br(7))).toBe(true);
-    expect(istLagebildOfflineKey(einsatzKeys.brDetail(7, 3))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.brDetail(7, 3))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.brVerlauf(7, 3))).toBe(false);
     expect(istLagebildOfflineKey(einsatzKeys.brErwartet(7, 3))).toBe(false);
     expect(istLagebildOfflineKey(einsatzKeys.brStammTreffer(7, 3, 'hlf'))).toBe(false);
