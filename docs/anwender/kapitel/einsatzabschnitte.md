@@ -245,8 +245,12 @@ Abschnitt der Abschnittsleiter oder einer Einheit der Führer, steht am Knoten l
 besetzt“. Gezählt stehen die Lücken einmal über dem Organigramm, etwa „2 Abschnitte ohne Leitung“
 und „7 Einheiten ohne Führer“; sind alle besetzt, steht dort leise „Leitung überall besetzt“
 (fehlen die Einheiten, „Alle Abschnitte mit Leitung“). Solange einem Abschnitt die Leitung fehlt,
-steht bei den Knöpfen über dem Organigramm „Abschnittsleiter eintragen“; im Ausdruck fehlt der
-Knopf. Die Zahl folgt jeder Änderung sofort, auch
+steht bei den Knöpfen über dem Organigramm „Abschnittsleiter eintragen“, solange einer Einheit der
+Führer fehlt, „Einheitsführer eintragen“. Dieser führt zur Einheit: Ihr Feld „Einheitsführer“
+steht im Bild und ist hervorgehoben, ein Klick darauf trägt die Person ein (siehe
+[Einheiten](einheiten.md)). Fehlt mehreren Einheiten der Führer, öffnet der Knopf ein Menü mit
+ihren Namen. Ohne Recht ist er gesperrt und nennt den Grund, etwa „Einsatz abgeschlossen“ oder
+„Modul Einheiten gesperrt“. Im Ausdruck fehlen beide Knöpfe. Die Zahl folgt jeder Änderung sofort, auch
 während das Organigramm neue Knoten hinter einem Hinweis wie „1 neu“ zurückhält, bis „anzeigen“
 gewählt wird. Der Ausdruck trägt Lagezustand und Sammelzeile wie der Bildschirm; „In Lagebericht
 übernehmen“ schreibt den Lagezustand und, wenn eine Leitung fehlt, die Sammelzeile.

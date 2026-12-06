@@ -921,6 +921,7 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(parseEinheitFeld(new URLSearchParams('feld=telefon'))).toBe('telefon');
     expect(parseEinheitFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
     expect(parseEinheitFeld(new URLSearchParams('feld=funkrufname'))).toBe('funkrufname');
+    expect(parseEinheitFeld(new URLSearchParams('feld=fuehrer'))).toBe('fuehrer');
     expect(parseAbschnittFeld(new URLSearchParams('feld=sprechgruppen'))).toBe('sprechgruppen');
     expect(parseEinheitFeld(new URLSearchParams('feld=leiter'))).toBeUndefined();
     expect(parseEinheitFeld(new URLSearchParams('feld=toString'))).toBeUndefined();
