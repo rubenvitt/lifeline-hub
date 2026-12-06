@@ -24,7 +24,7 @@ pub const BEMERKUNG_MAX: usize = 2000;
 wire_enum! {
     /// Art einer Veranstaltung. Einen unbekannten Wert nimmt Lifeline als `sonstiges`
     /// (vorwärtsverträglich).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
     pub enum VeranstaltungsArt {
         Sanitaetsdienst => "sanitaetsdienst",
         Betreuung => "betreuung",
@@ -37,7 +37,7 @@ wire_enum! {
 wire_enum! {
     /// Status einer Veranstaltung. `entfernt` liefert keine Quelle; Lifeline setzt ihn, wenn eine
     /// Veranstaltung aus der Lieferung fällt, ohne abgesagt zu sein (`repo::uebernehmen`).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
     pub enum VeranstaltungsStatus {
         Angefragt => "angefragt",
         Zugesagt => "zugesagt",

@@ -290,6 +290,91 @@ describe('BetreuungPage (LFH-639)', () => {
     expect(bandZelle('Voll/überbelegt')).toHaveAttribute('data-ton', 'alarm');
   });
 
+  describe('Sprung auf die vollen Stellen (LLH-2464, ADR-0161)', () => {
+    const HALLE = stelle({
+      id: 12,
+      bezeichnung: 'Halle Süd',
+      kapazitaet_personen: 80,
+      belegung: { id: 32, belegt: 80, zeitpunkt_at: '2026-09-23 10:00:00' },
+    });
+    const GEMEINDEHAUS = stelle({
+      id: 13,
+      bezeichnung: 'Gemeindehaus',
+      kapazitaet_personen: 40,
+      belegung: { id: 33, belegt: 52, zeitpunkt_at: '2026-09-23 10:00:00' },
+    });
+    const filterband = () => document.querySelector('[data-lfh="filterhinweis"]');
+
+    it('„Voll/überbelegt“ über 0 und „Frei“ 0 führen auf genau die gezählten Stellen, abwählbar', async () => {
+      // Die Schule hat keine Kapazität: „Frei“ steht auf 0, weil Halle und Gemeindehaus voll sind.
+      api.ladeBetreuung.mockResolvedValue({ stellen: [HALLE, GEMEINDEHAUS, SCHULE] });
+      renderPage();
+      await screen.findByText('Schule Nord');
+      const voll = screen.getByRole('link', {
+        name: 'Voll/überbelegt 2: volle und überbelegte Stellen zeigen',
+      });
+      expect(voll).toHaveAttribute('href', '/einsaetze/1/betreuung?nur=voll');
+      expect(
+        screen.getByRole('link', { name: /^Frei 0.*: volle und überbelegte Stellen zeigen$/ }),
+      ).toHaveAttribute('href', '/einsaetze/1/betreuung?nur=voll');
+      expect(filterband()).toBeNull();
+
+      await userEvent.click(voll);
+      await waitFor(() => expect(screen.queryByText('Schule Nord')).toBeNull());
+      expect(zeileVon('Halle Süd')).toBeInTheDocument();
+      expect(zeileVon('Gemeindehaus')).toBeInTheDocument();
+      expect(filterband()).toHaveTextContent('voll oder überbelegt');
+      // Das Band zählt weiter alle Stellen; der Filter schneidet nur die Tabelle.
+      expect(bandZelle('Stellen in Betrieb')).toHaveTextContent('3von 3');
+      expect(bandZelle('Voll/überbelegt')).toHaveTextContent('2');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      expect(await screen.findByText('Schule Nord')).toBeInTheDocument();
+      expect(filterband()).toBeNull();
+    });
+
+    it('bei 0 ist die Kennzahl kein Link, „Frei“ über 0 ebenso nicht', async () => {
+      renderPage();
+      await screen.findByText('Turnhalle Ost');
+      const band = screen.getByRole('group', { name: 'Unterbringung in Zahlen' });
+      expect(within(band).queryAllByRole('link')).toHaveLength(0);
+    });
+
+    it('Ankunft mit `?nur=voll`: „fast voll“ gehört nicht dazu; „Frei“ über 0 bleibt ohne Link', async () => {
+      api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, STADION, HALLE] });
+      renderPage('/einsaetze/1/betreuung?nur=voll');
+      expect(await screen.findByText('Halle Süd')).toBeInTheDocument();
+      expect(screen.queryByText('Weserstadion')).toBeNull();
+      expect(screen.queryByText('Turnhalle Ost')).toBeNull();
+      expect(filterband()).toHaveTextContent('voll oder überbelegt');
+      expect(bandZelle('Frei').tagName).not.toBe('A');
+    });
+
+    it('Ankunft mit `?nur=voll` ohne volle Stelle: leere Tabelle mit Grund, der Filter bleibt abwählbar', async () => {
+      renderPage('/einsaetze/1/betreuung?nur=voll');
+      expect(
+        await screen.findByText('Keine vollen oder überbelegten Betreuungsstellen'),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      expect(await screen.findByText('Turnhalle Ost')).toBeInTheDocument();
+    });
+
+    it('eine neu angelegte Stelle hebt die Eingrenzung auf: ohne Meldung ist sie nie voll', async () => {
+      const neu = stelle({ id: 14, bezeichnung: 'Halle West' });
+      api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, HALLE] });
+      api.legeStelleAn.mockResolvedValue(neu);
+      renderPage('/einsaetze/1/betreuung?nur=voll');
+      await screen.findByText('Halle Süd');
+      await userEvent.click(screen.getByRole('button', { name: 'Betreuungsstelle anlegen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Betreuungsstelle anlegen' });
+      await userEvent.type(within(dialog).getByLabelText('Bezeichnung'), 'Halle West');
+      api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, HALLE, neu] });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+      expect(await screen.findByText('Halle West')).toBeInTheDocument();
+      expect(filterband()).toBeNull();
+    });
+  });
+
   describe('„davon namentlich" (LFH-674, design.md D7)', () => {
     const MIT_NAMENTLICH: BetreuungUebersicht = {
       ...MIT_DATEN,

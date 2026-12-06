@@ -19,11 +19,13 @@ import { DetailSprung } from '../components/ListeDetail';
 import { SeitenSkeleton } from '../components/SeitenZustand';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import FreigabeDialog from '../entwurf/FreigabeDialog';
+import { VerteilerNamen } from '../entwurf/VerteilerField';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import BefehlLesefassung from './BefehlLesefassung';
 import EmpfaengerQuittung from './EmpfaengerQuittung';
+import { useEmpfaengerPfad } from './empfaengerPfad';
 import { befehlSchemaLabel } from './befehlTexte';
 
 /**
@@ -53,6 +55,7 @@ export default function BefehlDetail({
   const { message } = App.useApp();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const pfadVon = useEmpfaengerPfad(einsatzId);
   const detailQuery = useQuery({
     queryKey: einsatzKeys.befehl(einsatzId, kopf.id),
     queryFn: () => ladeBefehl(einsatzId, kopf.id),
@@ -211,18 +214,22 @@ export default function BefehlDetail({
 
       {verteiler.length > 0 && (
         // An wen der Befehl geht (LLH-1172) und wer den Empfang bestätigt hat (LLH-1173): derselbe
-        // Block wie die Empfänger eines Auftrags. Ein Entwurf nennt nur die Namen.
+        // Block wie die Empfänger eines Auftrags. Ein Entwurf nennt nur die Namen. Jeder Name mit
+        // eigener Ansicht führt auf sie, auch im Entwurf (LLH-2437).
         <div style={{ marginTop: token.marginLG }} data-lfh="befehl-verteiler">
           <Augenbraue style={{ display: 'block', marginBottom: token.marginXS }}>
             Verteiler
           </Augenbraue>
           {isEntwurf ? (
-            <Typography.Text>{verteiler.map((e) => e.snap_anzeige).join(', ')}</Typography.Text>
+            <Typography.Text>
+              <VerteilerNamen einsatzId={einsatzId} verteiler={verteiler} />
+            </Typography.Text>
           ) : (
             <EmpfaengerQuittung
               zeilen={verteiler.map((e) => ({
                 id: e.id,
                 name: e.snap_anzeige,
+                pfad: pfadVon(e),
                 ariaName: e.snap_anzeige,
                 quittiertAt: e.quittiert_at,
               }))}

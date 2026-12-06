@@ -425,6 +425,38 @@ describe('AuftragFormular — Eingabegrenzen (LFH-937)', () => {
 });
 
 /** LFH-1031: „erteilt am“ ist nach der Serveruhr vorbelegt, eine Eingabe bleibt. */
+describe('AuftragFormular — Erteilt am in der Zukunft (LLH-2468)', () => {
+  mitProzessZone('UTC');
+
+  it('fragt einmal nach und erteilt beim zweiten Druck', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      const onAnlegen = vi.fn().mockResolvedValue(undefined);
+      rendern({ onAnlegen });
+      await userEvent.type(screen.getByLabelText('Empfänger'), 'S3{Enter}');
+      await userEvent.type(screen.getByLabelText('Auftrag / Was'), 'Erkunden');
+      await openWeitere();
+      const feld = screen.getByRole('textbox', { name: 'Erteilt am (optional)' });
+      await userEvent.clear(feld);
+      // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+      await userEvent.type(feld, '2026-06-12 12:00{Tab}');
+      await userEvent.click(screen.getByRole('button', { name: 'Auftrag erteilen' }));
+      const trotzdem = await screen.findByRole('button', { name: 'Trotzdem erteilen' });
+      expect(onAnlegen).not.toHaveBeenCalled();
+      expect(await screen.findByText('liegt 1 d 02 h in der Zukunft')).toBeInTheDocument();
+      expect(screen.queryByText('in 1 d 02 h')).not.toBeInTheDocument();
+      await userEvent.click(trotzdem);
+      await waitFor(() => expect(onAnlegen).toHaveBeenCalledTimes(1));
+      expect(onAnlegen).toHaveBeenCalledWith(
+        expect.objectContaining({ erteilt_at: '2026-06-12 12:00:00' }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('AuftragFormular — Gerät mit 5 min Vorlauf (LFH-1031)', () => {
   mitProzessZone('UTC');
   const SERVER = Date.parse('2026-10-04T10:00:00Z');
@@ -657,6 +689,24 @@ describe('AuftragFormular — Berichtigen (LLH-1098)', () => {
       expect(onSpeichern).toHaveBeenCalledWith({ auftrag_text: 'Sandsäcke zum Deich Nord' }),
     );
     await waitFor(() => expect(onFertig).toHaveBeenCalled());
+  });
+
+  it('fragt beim Berichtigen nie nach der Erteilzeit (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Die gespeicherte Erteilzeit liegt nach dieser Uhr in der Zukunft; berichtigt wird sie nicht.
+    vi.setSystemTime(new Date('2026-10-12T10:00:00Z'));
+    try {
+      const onSpeichern = vi.fn().mockResolvedValue(undefined);
+      const onFertig = vi.fn();
+      rendern({ berichtigen: { auftrag, onSpeichern }, onFertig });
+      const text = screen.getByLabelText('Auftrag / Was');
+      await userEvent.type(text, ' Nord');
+      await userEvent.click(screen.getByRole('button', { name: 'Berichtigung speichern' }));
+      await waitFor(() => expect(onSpeichern).toHaveBeenCalledTimes(1));
+      expect(document.querySelector('[data-ungewoehnlich]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sendet ohne Änderung nichts und schließt', async () => {

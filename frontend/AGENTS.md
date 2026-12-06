@@ -1196,7 +1196,7 @@ anwendbar), „nicht geprüft" ist keins.
   3. **Änderbar an den Ansichten beider Enden** (Detail-, Personen- und Einheit-Ansicht, Listenzelle
      mit Inline-Angabe): setzen, ändern und lösen über dieselben Endpunkte, mit denselben Wörtern
      und Sicherungen („Beenden: Verb, Ort und Sicherung je Art“). Leseflächen (Seitenblick,
-     Vorschau der Sprungpalette, Organigramm, Funkplan, Druck) zeigen und verlinken nur. Was ein
+     Vorschau der Sprungpalette, Organigramm, Funkplan-Tabelle, Druck) zeigen und verlinken nur. Was ein
      Fachvorgang festschreibt (Empfänger nach der ersten Quittung, Herkunft eines Auftrags aus einer
      Meldung), bleibt dort lesend.
   4. **Fehlt das Ziel, lässt es sich in der Auswahl anlegen.** Findet die Auswahl den getippten
@@ -1412,8 +1412,14 @@ anwendbar), „nicht geprüft" ist keins.
   Feld nennt den Sprung aber in Achtung mit Abstand (`Deutung.knappVorbei`, LLH-2469,
   `docs/superpowers/specs/2026-12-05-pi966uyw-fristfeld-morgen-achtung-design.md`): beim Tippen
   „= 131750nov26 · morgen · in 23 h 51 min“, danach am übernommenen Wert, bis er sich ändert.
-  Felder ohne Art deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage: die stellt das Formular mit
-  `useUngewoehnlich` („Drei Sorten Grenze“).
+  Felder ohne Art deuten wie bisher. Der Hinweis am Feld ist keine Rückfrage. **Jedes Formular mit
+  einem Ereignisfeld ohne harte Grenze fragt nach** (LLH-2468,
+  `docs/superpowers/specs/2026-12-05-yz1oqnnu-ereigniszeit-zukunft-rueckfrage-design.md`, „Drei
+  Sorten Grenze“): in der Hülle `ungewoehnlich` mit `ereignisZukunft` und `ohneZukunftHinweis` am
+  Feld, an `InlineAngabe` ebenso (Grund mit dem Etikett), von Hand mit `useUngewoehnlich`
+  (Anruf am Informationstelefon), der Lagebericht beim Freigeben (`FreigabeDialog ungewoehnlich`,
+  Zeitstand). Ein neues Ereignisfeld bringt das mit; ausgenommen sind nur Felder mit harter
+  Grenze (`keineZukunftstage` oder eigene Sperre wie „vermisst seit“ und die Lagedaten).
 - **Unlesbares bleibt stehen und sperrt** (LLH-1768,
   `docs/superpowers/specs/2026-11-20-obmcvm14-stille-korrekturen-sichtbar-design.md`; löst in der
   Spec `zeiteingabe`, „Unlesbare Eingabe wird nicht übernommen“, das „wieder den geltenden Wert
@@ -1645,7 +1651,10 @@ und `pages/personen/`.
     (Prüfung je Feld und das Verb; jeder Abschluss fragt, nur der Hauptknopf wechselt den Text)
     und an einem `BearbeitbaresFeld` (fragt nur, wenn der Wert vom Stand beim Öffnen abweicht);
     den Grund zeigen `Feld` und `DatenfeldEingabe`. Eine Prüfung gilt nur einem Feld der Hülle mit
-    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Gibt es
+    diesem `name` (ohne solches Feld fragt sie nie) und verträgt einen fehlenden Wert. Ein
+    zurückgehaltener Druck meldet das Feld an `onPruefungGescheitert`, damit ein Klappteil
+    aufgeht, bevor der Fokus kommt; ein Feld mit Prüfung hält seine Hinweiszeile auch ohne Grund
+    frei (`UngewoehnlichZeile`), sonst rutschte der Knopf unter dem Zeiger weg (LLH-2468). Gibt es
     einen passenderen Weg, steht er als zweite Handlung daneben. Eine Handlung ohne Formular fragt
     mit `UngewoehnlichRueckfrage` am Ort (Band in Achtung, benannter Knopf), kein Modal. Weiß
     nur der Server, ob etwas ungewöhnlich ist, gilt sein „bestätigter zweiter Versuch“
@@ -2180,9 +2189,10 @@ Quelle der Wahrheit: `frontend/src/api/queryKeys.ts`.
   `EINSATZ_STREAM_EVENTS` oder `NICHT_LIVE_KEYS`. `globalKeys` (`GLOBAL_KEYS`) für alles darüber.
 - **Der Einsatzkopf ist live** (LFH-555, `openspec/changes/archive/2026-09-30-lfh-555-einsatzkopf-live/design.md`):
   Ereignis `einsatz` mit leerer Gate-Menge (Tür des Stroms = Tür des Kopf-GET; leer steht nur
-  `einsatz`, `mitglieder`, `lagged`, der empfängergebundenen `benachrichtigung` und dem
-  leitungsgebundenen `helfer` zu, Guard
-  `ungegatet_sind_nur_lagged_einsatz_mitglieder_und_benachrichtigung`), invalidiert Kopf und
+  `einsatz`, `mitglieder`, `lagged`, der empfängergebundenen `benachrichtigung`, dem
+  leitungsgebundenen `helfer` und `sprechgruppe` (einsatzlokale Sprechgruppe angelegt, geändert
+  oder entfernt, nur bei Wirkung; Nutzlast nur die Einsatzkennung, LLH-2413) zu, Guard
+  `ungegatet_sind_nur_lagged_einsatz_mitglieder_benachrichtigung_und_sprechgruppe`), invalidiert Kopf und
   Stand der Lagebesprechung. **`mitglieder`** (i6k6mzed, D2) feuert bei `PUT`/`DELETE
 …/members/…` neben `einsatz` und invalidiert Mitglieder, Aufträge, Erinnerungen und
   Modulzähler: die Mitgliedschaft ist die eine Quelle der Auflösung S1–S6 → Person. Es feuern PATCH, Abschluss, Frist und Termin oder Abschluss der

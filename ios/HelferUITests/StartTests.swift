@@ -366,12 +366,121 @@ final class StartTests: XCTestCase {
         bild("helfer-zuhause-ax3")
     }
 
+    // MARK: Sichtung am Handy (LLH-2445)
+
+    /// Willkommen zeigt „Patient sichten“ ohne Einrichtung (E1); der Knopf öffnet das Sichten.
+    @MainActor
+    func testSichtenOhneEinrichtung() {
+        let app = launch("willkommen")
+        let sichten = app.buttons["patient-sichten"]
+        XCTAssertTrue(sichten.waitForExistence(timeout: 15))
+        sichten.tap()
+        XCTAssertTrue(app.textFields["pat-nummer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ohne-tasche"].exists)
+    }
+
+    @MainActor
+    func testSichtungZuhause() {
+        hellUndDunkel("sichtung-zuhause", bild: "helfer-sichtung-zuhause") { app in
+            XCTAssertTrue(self.element(app, "sichtung-karte").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "zaehler-sk1").exists)
+            XCTAssertTrue(app.buttons["patient-sichten"].exists)
+        }
+    }
+
+    @MainActor
+    func testSichtenNummer() {
+        hellUndDunkel("sichten-nummer", bild: "helfer-sichten-nummer") { app in
+            XCTAssertTrue(app.textFields["pat-nummer"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["ohne-tasche"].exists)
+            XCTAssertTrue(app.buttons["ohne-tasche"].label.contains("S7-003"), "nächste vorläufige Nummer")
+        }
+    }
+
+    /// Ein Tipp auf die Fläche speichert, danach ist das Sichten für den nächsten Patienten offen.
+    @MainActor
+    func testSichtenKategorie() {
+        let app = hellUndDunkel("sichten-kategorie", bild: "helfer-sichten-kategorie") { app in
+            XCTAssertTrue(app.buttons["kategorie-sk1"].waitForExistence(timeout: 15))
+            for k in ["sk2", "sk3", "sk4", "tot", "unverletzt"] {
+                XCTAssertTrue(app.buttons["kategorie-\(k)"].exists, k)
+            }
+            XCTAssertTrue(app.buttons["nicht-gesichtet"].exists)
+        }
+        app.buttons["kategorie-sk1"].tap()
+        XCTAssertTrue(self.element(app, "gespeichert").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["pat-nummer"].exists)
+    }
+
+    @MainActor
+    func testSichtenGespeichert() {
+        hellUndDunkel("sichten-gespeichert", bild: "helfer-sichten-gespeichert") { app in
+            XCTAssertTrue(self.element(app, "gespeichert").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "notiz").exists)
+            XCTAssertTrue(app.textFields["pat-nummer"].exists)
+        }
+    }
+
+    @MainActor
+    func testSichtungUebersicht() {
+        let app = hellUndDunkel("sichtung-uebersicht", bild: "helfer-sichtung-uebersicht") { app in
+            XCTAssertTrue(self.element(app, "sichtung-stand").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "patient-12345678").exists)
+            XCTAssertTrue(self.element(app, "patient-S7-001").exists)
+        }
+        self.element(app, "patient-12345678").tap()
+        XCTAssertTrue(self.element(app, "patient-nummer").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSichtungPatient() {
+        let app = hellUndDunkel("sichtung-patient", bild: "helfer-sichtung-patient") { app in
+            XCTAssertTrue(self.element(app, "patient-nummer").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "verlauf").exists)
+            XCTAssertTrue(app.buttons["nachsichten"].exists)
+        }
+        app.buttons["nachsichten"].tap()
+        XCTAssertTrue(app.buttons["kategorie-sk2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["nicht-gesichtet"].exists, "nur beim ersten Erfassen (E17)")
+        bild("helfer-sichtung-nachsichten")
+    }
+
+    @MainActor
+    func testSichtungBeenden() {
+        let app = hellUndDunkel("sichtung-beenden", bild: "helfer-sichtung-beenden") { app in
+            XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 15))
+        }
+        // Knöpfe eines Alerts tragen keinen Bezeichner in XCUITest; der Wortlaut ist Anzeige.loeschen.
+        app.alerts.firstMatch.buttons["Löschen"].tap()
+        XCTAssertTrue(app.buttons["patient-sichten"].waitForExistence(timeout: 5))
+        XCTAssertFalse(self.element(app, "sichtung-karte").exists, "alles gelöscht")
+    }
+
+    /// Startet den Testzustand hell und dunkel, prüft je und nimmt je ein Bild; gibt die zweite
+    /// (helle) App zurück, damit der Test weiter bedient.
+    @MainActor
+    @discardableResult
+    private func hellUndDunkel(
+        _ testzustand: String, bild name: String, pruefe: (XCUIApplication) -> Void
+    ) -> XCUIApplication {
+        let dunkel = launch(testzustand, aussehen: "dunkel")
+        pruefe(dunkel)
+        bild("\(name)-dunkel")
+        dunkel.terminate()
+        let hell = launch(testzustand, aussehen: "hell")
+        pruefe(hell)
+        bild(name)
+        return hell
+    }
+
     // MARK: Hilfen
 
     @MainActor
-    private func launch(_ testzustand: String) -> XCUIApplication {
+    private func launch(_ testzustand: String, aussehen: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-HelferTestzustand", testzustand]
+        // `XCUIDevice.appearance` greift im Simulator der CI nicht; die App setzt es selbst.
+        if let aussehen { app.launchArguments += ["-HelferAussehen", aussehen] }
         app.launch()
         return app
     }

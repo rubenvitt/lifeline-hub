@@ -271,6 +271,7 @@ test('Admin bei 390 px: Nachsichtung in der Karte, Zeilenmenü in der Karte', as
   await expect(menue.getByRole('menuitem')).toHaveText([
     'Sichten',
     'Verbleib erfassen',
+    'In UHS aufnehmen',
     'Auf Lagekarte verorten',
   ]);
   await menue.getByRole('menuitem', { name: 'Auf Lagekarte verorten' }).tap();

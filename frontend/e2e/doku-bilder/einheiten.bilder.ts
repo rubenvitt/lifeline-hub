@@ -18,8 +18,9 @@ import {
  * (`pnpm doku:bilder --grep einheiten`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   gliederung.png      frontend/src/pages/EinheitenPage.tsx (Tabelle „Gliederung“,
  *                       frontend/src/kraefte/KraeftebaumZelle.tsx, components/Datensicht.tsx)
- *   einheit-bilden.png  frontend/src/pages/EinheitenPage.tsx (Dialog „Einheit bilden“ mit dem
- *                       Feld „Vorlage“)
+ *   einheit-bilden.png  frontend/src/pages/EinheitenPage.tsx (Dialog „Einheit bilden“ mit den
+ *                       Feldern „Vorlage“ und „Abschnitt“,
+ *                       frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx)
  *   vorlage-bilden.png  frontend/src/pages/EinheitAusVorlagePage.tsx (Seite „Einheit aus Vorlage
  *                       bilden“: Kopf, Baum der Vorlage, Aktion mit Zusammenfassung;
  *                       frontend/src/components/Erfassung.tsx)
@@ -130,7 +131,8 @@ test.describe(KAPITEL, () => {
     const dialog = page.getByRole('dialog', { name: 'Einheit bilden' });
     await dialog.getByLabel('Name').fill('2. Zug');
     await waehleIn(dialog.getByRole('combobox', { name: 'Typ' }), 'Zug');
-    await dialog.getByRole('combobox', { name: 'Typ' }).blur();
+    await waehleIn(dialog.getByRole('combobox', { name: 'Abschnitt' }), 'Sanitätsdienst');
+    await dialog.getByRole('combobox', { name: 'Abschnitt' }).blur();
     await page.mouse.move(0, 0);
     await fotografiere(dialog, KAPITEL, 'einheit-bilden');
   });

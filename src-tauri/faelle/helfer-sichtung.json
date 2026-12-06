@@ -1,12 +1,300 @@
 {
-  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet.",
+  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet. Die Sichtungslage am Handy (LLH-2445): „vorlaeufige_nummer“ bildet die Nummer ohne Tasche aus dem Kürzel der Sichtungslage und der laufenden Zahl (mindestens dreistellig). „frist“ sagt, ob eine Sichtungslage ohne Verbindung zum Hub so viele Stunden nach ihrer letzten Änderung gelöscht wird (72 h). „ablauf“ spielt Schritte ab einer leeren Sichtungslage mit Kürzel S7 durch: gescannt (Eingabe der Kamera oder Tastatur; ergebnis neu, vorhanden oder ungueltig), erfasst (neuer Patient mit Nummer der Tasche oder ohne Tasche, kategorie null = betroffen, nicht gesichtet), nachgesichtet (Nummer wie angezeigt; kategorie null ist nicht erlaubt), notiz; ergebnis ok oder ein Fehlercode. Am Ende stehen die Zähler je Kategorie der letzten Sichtung (nicht_gesichtet für null) und die Nummern der Liste, die zuletzt geänderte zuerst.",
   "pat_nummer": [
-    { "eingabe": "12345678", "ergebnis": "12345678" },
-    { "eingabe": " 1234 5678 ", "ergebnis": "12345678" },
-    { "eingabe": "pat-12-34", "ergebnis": "PAT1234" },
-    { "eingabe": "https://x.example/p/AB-12?x=1", "ergebnis": "AB12" },
-    { "eingabe": "https://x.example/p/AB12/", "ergebnis": "AB12" },
-    { "eingabe": "https://x.example/p/ab12#anker", "ergebnis": "AB12" },
-    { "eingabe": "1234\t5678", "ergebnis": "12345678" }
+    {
+      "eingabe": "12345678",
+      "ergebnis": "12345678"
+    },
+    {
+      "eingabe": " 1234 5678 ",
+      "ergebnis": "12345678"
+    },
+    {
+      "eingabe": "pat-12-34",
+      "ergebnis": "PAT1234"
+    },
+    {
+      "eingabe": "https://x.example/p/AB-12?x=1",
+      "ergebnis": "AB12"
+    },
+    {
+      "eingabe": "https://x.example/p/AB12/",
+      "ergebnis": "AB12"
+    },
+    {
+      "eingabe": "https://x.example/p/ab12#anker",
+      "ergebnis": "AB12"
+    },
+    {
+      "eingabe": "1234\t5678",
+      "ergebnis": "12345678"
+    }
+  ],
+  "vorlaeufige_nummer": [
+    {
+      "kuerzel": "S7",
+      "laufend": 1,
+      "ergebnis": "S7-001"
+    },
+    {
+      "kuerzel": "S7",
+      "laufend": 42,
+      "ergebnis": "S7-042"
+    },
+    {
+      "kuerzel": "S3",
+      "laufend": 999,
+      "ergebnis": "S3-999"
+    },
+    {
+      "kuerzel": "S3",
+      "laufend": 1000,
+      "ergebnis": "S3-1000"
+    }
+  ],
+  "frist": [
+    {
+      "stunden_seit_aenderung": 0,
+      "geloescht": false
+    },
+    {
+      "stunden_seit_aenderung": 71.99,
+      "geloescht": false
+    },
+    {
+      "stunden_seit_aenderung": 72,
+      "geloescht": true
+    },
+    {
+      "stunden_seit_aenderung": 200,
+      "geloescht": true
+    }
+  ],
+  "ablauf": [
+    {
+      "beschreibung": "Zwei Patienten mit Tasche, einer ohne; die Tasche wird aufbereitet",
+      "schritte": [
+        {
+          "art": "gescannt",
+          "eingabe": "1234-5678",
+          "ergebnis": "neu"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "1234-5678",
+          "kategorie": "sk1",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "gescannt",
+          "eingabe": "https://x.example/p/AB-12",
+          "ergebnis": "neu"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "https://x.example/p/AB-12",
+          "kategorie": "sk3",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "erfasst",
+          "nummer": null,
+          "kategorie": "tot",
+          "ergebnis": "ok"
+        }
+      ],
+      "zaehler": {
+        "sk1": 1,
+        "sk2": 0,
+        "sk3": 1,
+        "sk4": 0,
+        "tot": 1,
+        "unverletzt": 0,
+        "nicht_gesichtet": 0
+      },
+      "liste": [
+        "S7-001",
+        "AB12",
+        "12345678"
+      ]
+    },
+    {
+      "beschreibung": "Ein zweiter Scan derselben Tasche öffnet den Patienten; die Nachsichtung zählt",
+      "schritte": [
+        {
+          "art": "erfasst",
+          "nummer": "12345678",
+          "kategorie": "sk2",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "87654321",
+          "kategorie": "sk3",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "gescannt",
+          "eingabe": " 1234 5678 ",
+          "ergebnis": "vorhanden"
+        },
+        {
+          "art": "nachgesichtet",
+          "nummer": "12345678",
+          "kategorie": "sk1",
+          "ergebnis": "ok"
+        }
+      ],
+      "zaehler": {
+        "sk1": 1,
+        "sk2": 0,
+        "sk3": 1,
+        "sk4": 0,
+        "tot": 0,
+        "unverletzt": 0,
+        "nicht_gesichtet": 0
+      },
+      "liste": [
+        "12345678",
+        "87654321"
+      ]
+    },
+    {
+      "beschreibung": "Betroffen, nicht gesichtet nur beim ersten Erfassen",
+      "schritte": [
+        {
+          "art": "erfasst",
+          "nummer": "11",
+          "kategorie": null,
+          "ergebnis": "ok"
+        },
+        {
+          "art": "nachgesichtet",
+          "nummer": "11",
+          "kategorie": null,
+          "ergebnis": "nicht_gesichtet_nur_zuerst"
+        },
+        {
+          "art": "nachgesichtet",
+          "nummer": "11",
+          "kategorie": "unverletzt",
+          "ergebnis": "ok"
+        }
+      ],
+      "zaehler": {
+        "sk1": 0,
+        "sk2": 0,
+        "sk3": 0,
+        "sk4": 0,
+        "tot": 0,
+        "unverletzt": 1,
+        "nicht_gesichtet": 0
+      },
+      "liste": [
+        "11"
+      ]
+    },
+    {
+      "beschreibung": "Ungültige Eingaben und doppelte Tasche",
+      "schritte": [
+        {
+          "art": "gescannt",
+          "eingabe": "  - ",
+          "ergebnis": "ungueltig"
+        },
+        {
+          "art": "gescannt",
+          "eingabe": "123456789012345678901234567890123",
+          "ergebnis": "ungueltig"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "  ",
+          "kategorie": "sk1",
+          "ergebnis": "nummer_ungueltig"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "22",
+          "kategorie": null,
+          "ergebnis": "ok"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "2-2",
+          "kategorie": "sk4",
+          "ergebnis": "nummer_vergeben"
+        },
+        {
+          "art": "nachgesichtet",
+          "nummer": "99",
+          "kategorie": "sk4",
+          "ergebnis": "unbekannt"
+        }
+      ],
+      "zaehler": {
+        "sk1": 0,
+        "sk2": 0,
+        "sk3": 0,
+        "sk4": 0,
+        "tot": 0,
+        "unverletzt": 0,
+        "nicht_gesichtet": 1
+      },
+      "liste": [
+        "22"
+      ]
+    },
+    {
+      "beschreibung": "Die Notiz wird getrimmt und auf 200 Zeichen gekürzt; leer entfernt sie; eine Notiz ändert die Reihenfolge der Liste",
+      "schritte": [
+        {
+          "art": "erfasst",
+          "nummer": "1",
+          "kategorie": "sk2",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "erfasst",
+          "nummer": "2",
+          "kategorie": "sk2",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "notiz",
+          "nummer": "1",
+          "text": "  eingeklemmt  ",
+          "erwartet": "eingeklemmt",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "notiz",
+          "nummer": "1",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "erwartet": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ergebnis": "ok"
+        },
+        {
+          "art": "notiz",
+          "nummer": "1",
+          "text": "   ",
+          "erwartet": null,
+          "ergebnis": "ok"
+        }
+      ],
+      "zaehler": {
+        "sk1": 0,
+        "sk2": 2,
+        "sk3": 0,
+        "sk4": 0,
+        "tot": 0,
+        "unverletzt": 0,
+        "nicht_gesichtet": 0
+      },
+      "liste": [
+        "1",
+        "2"
+      ]
+    }
   ]
 }

@@ -131,6 +131,13 @@ export default function SkizzenPalette({
         >
           Bereich
         </Button>
+        <Button
+          icon={<IconPlus />}
+          onClick={() => onAnlegen('sprechgruppe')}
+          data-lfh="skizze-anlegen-sprechgruppe"
+        >
+          Sprechgruppe
+        </Button>
       </Flex>
       {gruppen.length === 0 ? (
         <>

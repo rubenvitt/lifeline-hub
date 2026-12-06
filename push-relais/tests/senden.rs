@@ -320,6 +320,58 @@ async fn ohne_bearer_401_gesperrt_403() {
     let _ = Pruefung::Gesperrt;
 }
 
+/// Ein `senden` ohne Nachrichten ist die Statusabfrage der Lifeline-Server (LLH-2338): es
+/// antwortet nach Zugang und Sperre und zählt in keiner Grenze, auch bei ausgeschöpftem
+/// Minutenlimit.
+#[tokio::test]
+async fn leeres_senden_ist_statusabfrage() {
+    let d = doppel(200, "").await;
+    let (app, pool, bearer) = aufbau(&d.basis, 1).await;
+    let leer = json!({ "nachrichten": [] });
+    let eine = json!({ "nachrichten": [nachricht("alarm", "production")] });
+    let a = app
+        .clone()
+        .oneshot(senden_anfrage(Some(&bearer), eine))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK, "schöpft das Minutenlimit 1 aus");
+
+    let a = app
+        .clone()
+        .oneshot(senden_anfrage(Some(&bearer), leer.clone()))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(json_antwort(a).await, json!({ "ergebnisse": [] }));
+
+    let id = bearer
+        .strip_prefix("Bearer ")
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap();
+    speicher::sperren(&pool, id).await.unwrap();
+    let a = app
+        .clone()
+        .oneshot(senden_anfrage(Some(&bearer), leer.clone()))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::FORBIDDEN);
+    assert_eq!(json_antwort(a).await, json!({ "fehler": "gesperrt" }));
+
+    speicher::entsperren(&pool, id).await.unwrap();
+    let a = app
+        .oneshot(senden_anfrage(Some(&bearer), leer))
+        .await
+        .unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(
+        d.erfasst.lock().unwrap().len(),
+        1,
+        "nur die eine Nachricht an Apple"
+    );
+}
+
 #[tokio::test]
 async fn mehr_als_100_nachrichten_400() {
     let d = doppel(200, "").await;

@@ -34,11 +34,15 @@ untergebrachten Betroffenen.
    0, ist kein gemeldeter Platz mehr frei. Ein Tipp auf „Unterbringung in Zahlen“ klappt das Band
    ein; dann steht nur eine Zeile da, etwa „12 in Betreuung · 18 frei · 1 voll“, und die Tabelle
    rückt nach oben. Das Gerät merkt sich die Wahl; gedruckt wird das Band immer.
-3. Die Tabelle nennt je Stelle die Belegung, die freien Plätze, den Status („vorbereitet“, „in
+3. Ist eine Stelle voll oder überbelegt, auf „Voll/überbelegt“ tippen; steht „Frei“ auf 0, führt
+   auch „Frei“ dorthin. Die Tabelle zeigt dann nur die vollen und überbelegten Stellen, darüber
+   steht „Gefiltert · voll oder überbelegt“. „Filter zurücksetzen“ zeigt wieder alle Stellen. Bei
+   0 vollen Stellen und bei freiem Platz führen die beiden Zahlen nirgendwohin.
+4. Die Tabelle nennt je Stelle die Belegung, die freien Plätze, den Status („vorbereitet“, „in
    Betrieb“, „geschlossen“), die Kapazität, die Art und die Zeit der letzten Meldung. Die Filter
    „Status“ und „Art“ engen die Tabelle ein.
-4. „Verlauf“ an einer Stelle klappt alle Meldungen dazu auf.
-5. Die Bezeichnung einer Stelle oder ein Klick in ihre Zeile öffnet ihre Seite.
+5. „Verlauf“ an einer Stelle klappt alle Meldungen dazu auf.
+6. Die Bezeichnung einer Stelle oder ein Klick in ihre Zeile öffnet ihre Seite.
 
 Gibt es noch keine Stelle, steht dort „Keine Betreuungsstellen“ mit dem Knopf „Betreuungsstelle
 anlegen“.

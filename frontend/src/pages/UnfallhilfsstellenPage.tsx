@@ -1,7 +1,14 @@
 import { Breadcrumb, Button } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { einsaetzePfad, einsatzPfad, uhsDetailPfad } from '../routing/deeplinks';
+import {
+  einsaetzePfad,
+  einsatzPfad,
+  parseUhsAufnahmeRueckweg,
+  uhsAufnahmeZurueckPfad,
+  uhsDetailPfad,
+  type UhsAufnahmeRueckweg,
+} from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { useEffect, useState } from 'react';
 import { angehaltenOhneStand } from '../api/abrufZustand';
@@ -60,6 +67,15 @@ export default function UnfallhilfsstellenPage() {
   });
 
   const [anlegen, setAnlegen] = useState(false);
+  /**
+   * Kam der Auftrag aus der Aufnahme einer Person (LLH-2414, „UHS anlegen“ in der Auswahl), trägt er
+   * die getippte Bezeichnung und den Rückweg: nach dem Anlegen geht es mit der neuen UHS dorthin
+   * zurück, nach dem Abbrechen ohne. Festgehalten beim Lesen, weil der Auftrag danach geräumt wird.
+   */
+  const [ausAufnahme, setAusAufnahme] = useState<{
+    bezeichnung?: string;
+    rueckweg: UhsAufnahmeRueckweg;
+  } | null>(null);
   const navigate = useNavigate();
 
   const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data);
@@ -73,8 +89,14 @@ export default function UnfallhilfsstellenPage() {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
     if (einsatzQuery.isLoading) return;
-    if (!schreibgeschuetzt) setAnlegen(true);
-    neuAuftrag.raeume('neu');
+    const rueckweg = parseUhsAufnahmeRueckweg(searchParams);
+    if (!schreibgeschuetzt) {
+      setAnlegen(true);
+      setAusAufnahme(
+        rueckweg ? { bezeichnung: searchParams.get('bezeichnung') ?? undefined, rueckweg } : null,
+      );
+    }
+    neuAuftrag.raeume('neu', 'bezeichnung', 'aufnahme', 'aufnahme_von');
   }, [searchParams, neuAuftrag, einsatzQuery.isLoading, schreibgeschuetzt]);
 
   // Sortieren und Filtern (LLH-1096, Spec `tabellen-sortieren-filtern`): jede Spalte sortiert,
@@ -213,8 +235,19 @@ export default function UnfallhilfsstellenPage() {
       <UhsAnlegenModal
         einsatzId={einsatzId}
         open={anlegen}
+        bezeichnung={ausAufnahme?.bezeichnung}
         onClose={() => setAnlegen(false)}
-        onAngelegt={(uhs) => navigate(uhsDetailPfad(einsatzId, uhs.id))}
+        onAngelegt={(uhs) =>
+          navigate(
+            ausAufnahme
+              ? uhsAufnahmeZurueckPfad(einsatzId, ausAufnahme.rueckweg, uhs.id)
+              : uhsDetailPfad(einsatzId, uhs.id),
+          )
+        }
+        onAbgebrochen={() => {
+          if (ausAufnahme) navigate(uhsAufnahmeZurueckPfad(einsatzId, ausAufnahme.rueckweg));
+          setAusAufnahme(null);
+        }}
       />
     </EinsatzSeite>
   );

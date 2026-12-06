@@ -777,8 +777,16 @@ neben der Deutung („= 041830dez26 · in 10 min“), danach „in 10 min“. Da
 Uhrzeit („041830“ am 4. um 18:20) und für jede andere Zeit in der Zukunft, etwa „+30“ oder ein Tag
 aus dem Kalender. Bis zu fünf Minuten voraus gelten als Unterschied zwischen zwei Uhren und
 bleiben ohne Hinweis. Wer wirklich gestern meint, tippt den Tag mit: „031830“. Speichern lässt
-sich eine Zeit in der Zukunft trotzdem; im Einsatztagebuch fragt „Erfassen“ vorher einmal nach
-([Einsatztagebuch](einsatztagebuch.md)).
+sich eine Zeit in der Zukunft trotzdem, aber jedes Formular mit einem Feld für Ereignisse fragt
+vorher einmal nach, wenn die Zeit mehr als eine Minute voraus liegt: das erste „Erfassen“ oder
+„Speichern“ sendet nicht, unter dem Feld steht der Grund („liegt 40 min in der Zukunft“), ein
+eingeklappter Bereich wie „Weitere Angaben“ klappt auf, und der Cursor steht im Feld. Der Knopf
+heißt dann „Trotzdem“ mit seinem Wort, etwa „Trotzdem erfassen“ oder „Trotzdem erteilen“; erst er
+sendet. Wer die Zeit ändert,
+wird für den neuen Wert wieder gefragt. Das gilt etwa für das Einsatztagebuch
+([Einsatztagebuch](einsatztagebuch.md)), Meldungen, Aufträge, die Alarmzeit, Lagebesprechungen,
+Verpflegung, Ablösungen, Anrufe am Informationstelefon und „gez. DTG“ in der Fernmeldeskizze; ein
+Lagebericht fragt erst beim Freigeben ([Lageberichte](lageberichte.md)).
 
 Umgekehrt bleibt in einem Feld für **Fristen** eine Uhrzeit, die eben erst vorbei ist, auf morgen:
 „1750“ um 17:59 ist morgen 17:50, denn eine Frist in der Vergangenheit wäre sofort fällig. Liegt die

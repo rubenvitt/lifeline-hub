@@ -424,6 +424,7 @@ async fn fremde_org_sieht_und_trifft_nichts() {
     for (methode, pfad, body) in [
         ("GET", format!("{LISTE}/{id}"), None),
         ("GET", format!("{LISTE}/{id}/attempts"), None),
+        ("GET", format!("{LISTE}/{id}/planned-events"), None),
         (
             "PATCH",
             format!("{LISTE}/{id}"),
@@ -708,4 +709,81 @@ async fn geaenderter_host_entfernt_passwort() {
         &aktionen[aktionen.len() - 2..],
         ["adapter_geaendert", "adapter_geheimnis_entfernt"]
     );
+}
+
+/// Schreibt eine abgerufene Veranstaltung so, wie die Übernahme des Laufs sie ablegt (LLH-2335).
+async fn veranstaltung(
+    pool: &sqlx::SqlitePool,
+    adapter_id: &str,
+    extern_id: &str,
+    beginn: &str,
+    status: &str,
+) {
+    sqlx::query(
+        "INSERT INTO veranstaltung_extern (org_id, adapter_id, extern_id, name, art, status, ort, \
+         veranstalter, bemerkung, beginn_at, ende_at, fingerabdruck, erhalten_at, geaendert_at) \
+         VALUES (1, ?, ?, ?, 'sanitaetsdienst', ?, 'Marktplatz', 'Stadtmarketing', '', ?, ?, \
+         'fp', '2026-12-01 08:00:00', '2026-12-02 08:00:00')",
+    )
+    .bind(adapter_id)
+    .bind(extern_id)
+    .bind(format!("Fest {extern_id}"))
+    .bind(status)
+    .bind(beginn)
+    .bind(beginn)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn abgerufene_veranstaltungen_lesen_admin_und_fuehrungskraft_nach_beginn() {
+    let (app, pool, _art, admin) = setup().await;
+    let id = adapter(&app, &admin).await;
+    veranstaltung(&pool, &id, "v2", "2026-12-20 07:00:00", "abgesagt").await;
+    veranstaltung(&pool, &id, "v1", "2026-12-10 07:00:00", "zugesagt").await;
+    benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
+    let fk = login_cookie(&app, "erika", "erikapw1").await;
+    let pfad = format!("{LISTE}/{id}/planned-events");
+
+    for wer in [&admin, &fk] {
+        let (s, liste) = anfrage_json(&app, "GET", &pfad, wer, None).await;
+        assert_eq!(s, StatusCode::OK, "{liste}");
+        let ids: Vec<&str> = liste
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["v1", "v2"]);
+        let v = &liste[1];
+        assert_eq!(v["name"], "Fest v2");
+        assert_eq!(v["kind"], "sanitaetsdienst");
+        assert_eq!(v["status"], "abgesagt");
+        assert_eq!(v["location"], "Marktplatz");
+        assert_eq!(v["organizer"], "Stadtmarketing");
+        assert_eq!(v["remark"], "");
+        assert_eq!(v["starts_at"], "2026-12-20 07:00:00");
+        assert_eq!(v["ends_at"], "2026-12-20 07:00:00");
+        assert_eq!(v["changed_at"], "2026-12-02 08:00:00");
+        for intern in ["org_id", "adapter_id", "fingerabdruck", "extern_id"] {
+            assert!(v.get(intern).is_none(), "{intern} geht nicht hinaus");
+        }
+    }
+}
+
+#[tokio::test]
+async fn ohne_veranstaltungen_ist_die_liste_leer() {
+    let (app, _pool, _art, admin) = setup().await;
+    let id = adapter(&app, &admin).await;
+    let (s, liste) = anfrage_json(
+        &app,
+        "GET",
+        &format!("{LISTE}/{id}/planned-events"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(liste, json!([]));
 }

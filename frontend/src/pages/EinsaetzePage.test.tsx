@@ -1144,6 +1144,44 @@ describe('EinsaetzePage — Zone der Organisation (LFH-692)', () => {
     expect(rumpf!.begonnen_at).toBe('2026-07-14 10:00:00');
   });
 
+  it('Alarmzeit in der Zukunft fragt einmal nach und legt beim zweiten Druck an (LLH-2468)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    let rumpf: Record<string, unknown> | null = null;
+    server.use(
+      meHandler(admin),
+      http.get('/api/org-settings', () =>
+        HttpResponse.json({ org_id: 1, zeitzone: 'Europe/Berlin' }),
+      ),
+      http.get('/api/incidents', () => HttpResponse.json([einsatz()])),
+      http.post('/api/incidents', async ({ request }) => {
+        rumpf = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(einsatz({ bezeichnung: 'Sturm Süd' }), { status: 201 });
+      }),
+    );
+    renderMitProviders(
+      <Routes>
+        <Route path="/" element={<EinsaetzePage />} />
+        <Route path="/einsaetze/:id" element={<div>Workspace-7</div>} />
+      </Routes>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Neuer Einsatz' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Bezeichnung'), 'Sturm Süd');
+    const alarmzeit = within(dialog).getByLabelText('Alarmzeit');
+    await userEvent.clear(alarmzeit);
+    // Tab statt Enter: Enter im Feld wäre schon der erste Druck.
+    await userEvent.type(alarmzeit, '2026-06-12 14:00{Tab}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    const trotzdem = await within(dialog).findByRole('button', { name: 'Trotzdem anlegen' });
+    expect(within(dialog).getByText('liegt 1 d 02 h in der Zukunft')).toBeInTheDocument();
+    expect(within(dialog).queryByText('in 1 d 02 h')).not.toBeInTheDocument();
+    expect(rumpf).toBeNull();
+    await userEvent.click(trotzdem);
+    await waitFor(() => expect(rumpf).not.toBeNull());
+    expect(rumpf!.begonnen_at).toBe('2026-06-12 12:00:00');
+  });
+
   it('LLH-1077: „1130“ + Enter in der Alarmzeit legt den Einsatz mit 11:30 Berliner Zeit an', async () => {
     vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-07-14T10:00:00Z'));

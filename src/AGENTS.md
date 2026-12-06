@@ -1503,9 +1503,12 @@ Entscheidung [ADR-0090](../docs/architektur/entscheidungen/ADR-0090-ios-push-lae
   Gesamtfrist des Relais (20 s, `push-relais/src/senden.rs`). Beide ziehen zusammen mit.
 - **Zugang zum Relais** in der Einzeilentabelle `ios_push_relais`, angelegt beim ersten Versand
   unter einer Sperre (kein doppelter Zugang bei parallelen Versänden). `401` vom Relais: einmal
-  neu anmelden; `403`: `gesperrt_at` auf jetzt setzen, warnen, nie neu anmelden und
-  `SPERRE_GILT_STUNDEN` (24 h) nichts senden; danach versucht der nächste Versand es einmal mit
-  demselben Zugang (angenommen: Sperre weg, wieder `403`: erneuert). Solange sie steht, meldet
+  neu anmelden; `403`: `gesperrt_at` setzen (eine stehende Sperre behält ihren Beginn), beim
+  Beginn warnen, nie neu anmelden und `SPERRE_GILT_MINUTEN` (15 min) nach der letzten Abweisung
+  nichts senden; danach versucht der nächste Versand es einmal mit demselben Zugang (angenommen:
+  Sperre weg, wieder `403`: die Frist beginnt neu). Ohne Versand
+  fragt `IosPush::check_sperre` (minütlich aus `start_sperre_check`, ADR-0163) nach Ablauf der
+  Frist mit leerem `senden` nach. Solange sie steht, meldet
   `GET /api/ios-push` `relais_gesperrt` (die Oberfläche zeigt statt des Schalters den Hinweis) und
   `GET /api/admin/instance` `ios_push_relais_gesperrt_seit` (Warnung auf „Instanzkopplung“).
 - **Eine fremde Kennung übernimmt nur dasselbe Gerät:** gehört sie mit anderem Token einem
