@@ -235,7 +235,7 @@ object Anzeige {
     const val ORTUNG_NICHT_GESTARTET =
         "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut."
 
-    // Sichtung am Handy (LLH-2445; Seiten folgen mit LLH-2446).
+    // Sichtung am Handy (LLH-2445, Seiten LLH-2446).
     /** Überschrift der Karte und der Übersicht „Sichtung“ (LLH-2445). */
     const val SICHTUNG = "Sichtung"
     const val NUR_AUF_DIESEM_HANDY = "nur auf diesem Handy"
@@ -289,6 +289,38 @@ object Anzeige {
     const val LAGE_VOLL = "Mehr als 500 Patienten passen nicht in eine Sichtung."
     const val ZU_VIELE_SICHTUNGEN = "Dieser Patient hat schon 50 Sichtungen."
     const val SICHTUNG_NICHT_GESPEICHERT = "Die Sichtung ließ sich auf diesem Handy nicht speichern."
+
+    /** Kurzname der Kategorie („SK I“ … „unverletzt“); `null` = „Betroffen, nicht gesichtet“. */
+    fun kategorie(k: Sichtungskategorie?): String = when (k) {
+        Sichtungskategorie.SK1 -> SK1
+        Sichtungskategorie.SK2 -> SK2
+        Sichtungskategorie.SK3 -> SK3
+        Sichtungskategorie.SK4 -> SK4
+        Sichtungskategorie.TOT -> TOT
+        Sichtungskategorie.UNVERLETZT -> UNVERLETZT
+        null -> NICHT_GESICHTET
+    }
+
+    /** Zweite Zeile einer Fläche der Kategoriewahl („akut“ …). */
+    fun kategorieText(k: Sichtungskategorie): String = when (k) {
+        Sichtungskategorie.SK1 -> SK1_TEXT
+        Sichtungskategorie.SK2 -> SK2_TEXT
+        Sichtungskategorie.SK3 -> SK3_TEXT
+        Sichtungskategorie.SK4 -> SK4_TEXT
+        Sichtungskategorie.TOT -> TOT_TEXT
+        Sichtungskategorie.UNVERLETZT -> UNVERLETZT_TEXT
+    }
+
+    /** „1 Patient“, „8 Patienten“. */
+    fun patientenAnzahl(n: Int): String = if (n == 1) EIN_PATIENT else "$n $PATIENTEN"
+
+    /** Satz zu einer abgewiesenen Änderung der Sichtungslage. */
+    fun meldungSichtung(f: Sichtungsfehler): String = when (f) {
+        Sichtungsfehler.NUMMER_UNGUELTIG, Sichtungsfehler.UNBEKANNT, Sichtungsfehler.NICHT_GESICHTET_NUR_ZUERST -> NUMMER_UNGUELTIG
+        Sichtungsfehler.NUMMER_VERGEBEN -> NUMMER_VERGEBEN
+        Sichtungsfehler.ZU_VIELE_SICHTUNGEN -> ZU_VIELE_SICHTUNGEN
+        Sichtungsfehler.LAGE_VOLL -> LAGE_VOLL
+    }
 
     /** Menü am Zuhause, in dieser Reihenfolge. */
     val MENUE_ZUHAUSE: List<String> = listOf(MENUE_PROFIL, MENUE_HEIMAT, MENUE_NUTZUNG, MENUE_CODE)

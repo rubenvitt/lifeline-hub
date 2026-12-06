@@ -43,7 +43,7 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case schrittFehler = "schritt-fehler"
     // Sichtung am Handy (LLH-2445), mit Beispiel-Sichtungslage: Zuhause mit der Karte „Sichtung“,
     // Sichten (PAT-Nummer, Kategorie, gespeichert), Übersicht, Patient mit Verlauf und die Rückfrage
-    // „Sichtung beenden?“. Die Android-App bekommt sie mit LLH-2446; bis dahin stehen sie nur hier.
+    // „Sichtung beenden?“. Die Android-App kennt dieselben seit LLH-2446.
     case sichtungZuhause = "sichtung-zuhause"
     case sichtenNummer = "sichten-nummer"
     case sichtenKategorie = "sichten-kategorie"
