@@ -16211,7 +16211,7 @@ async fn connect_aendert_die_rechte_einer_vorhandenen_datenbank_nicht() {
 /// Schlüssel und die Kaskade an `demo_import` bleiben, nur der CHECK kennt `konto` dazu.
 #[tokio::test]
 async fn migration_0429_baut_demo_herkunft_mit_konto_neu() {
-    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 427).await;
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 428).await;
     sqlx::raw_sql(
         "INSERT INTO organisation (id, name) VALUES (1, 'Orga'); \
              INSERT INTO demo_import (id, org_id, einsatz_id, bericht) VALUES (5, 1, 9, '{}'); \
@@ -16227,7 +16227,7 @@ async fn migration_0429_baut_demo_herkunft_mit_konto_neu() {
     let schema_vorher = schema_von(&pool, "demo_herkunft").await;
     let ddl_vorher = ddl_ohne_namen(&pool, "demo_herkunft").await;
 
-    migriere_bis(&pool, 428).await;
+    migriere_bis(&pool, 429).await;
 
     let nachher: Vec<(i64, String, i64)> = sqlx::query_as(alle).fetch_all(&pool).await.unwrap();
     assert_eq!(nachher, vorher, "jede Marke übersteht den Neubau");
