@@ -48,16 +48,12 @@ async fn schreibende_routen_am_spiegel_enden_mit_409_die_lesemarke_nicht() {
     let schaden = v["id"].as_i64().unwrap();
     als_spiegel(&i.pool, e).await;
 
+    // Einen Schaden anzulegen ist am Spiegel ein Antrag (LLH-2495), Bearbeiten bleibt gesperrt.
     for (methode, pfad, body) in [
         (
             "PATCH",
             format!("/api/incidents/{e}"),
             json!({ "bezeichnung": "Neu" }),
-        ),
-        (
-            "POST",
-            format!("/api/incidents/{e}/damages"),
-            json!({ "typ": "sachschaden", "ausmass": "gering", "ort": "Hauptstr. 2" }),
         ),
         (
             "PATCH",
@@ -725,6 +721,60 @@ async fn antraege(i: &Instanz, einsatz: i64, cookie: &str) -> Vec<serde_json::Va
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     v.as_array().cloned().unwrap_or_default()
+}
+
+#[tokio::test]
+async fn ein_schaden_am_hub_wird_antrag_und_beim_elw_mit_erfassungszeit_angelegt() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let body = json!({ "typ": "sachschaden", "ausmass": "gering", "ort": "Hauptstr. 9",
+                       "zeitpunkt_at": "2026-11-10T08:00:00Z", "client_id": "s-1" });
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/damages"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v["antrag"]["zustand"], "ausstehend");
+    let (_, v2) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/damages"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(v2["antrag"]["id"], v["antrag"]["id"], "dieselbe client_id");
+    let am_spiegel: i64 = eine(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM einsatz_schaden WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(am_spiegel, 0, "nicht in die Daten des Spiegels");
+
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    let (anzahl, erfasst): (i64, String) = sqlx::query_as(
+        "SELECT COUNT(*), MAX(erfasst_at) FROM einsatz_schaden \
+         WHERE einsatz_id = ? AND ort = 'Hauptstr. 9'",
+    )
+    .bind(e)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(anzahl, 1, "genau einmal beim Führer");
+    assert_eq!(
+        erfasst, "2026-11-10 08:00:00",
+        "mit der Erfassungszeit des Antrags"
+    );
 }
 
 #[tokio::test]
