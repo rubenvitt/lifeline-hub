@@ -949,6 +949,46 @@ async fn geraetekonto_bleibt_am_hub() {
     );
 }
 
+/// Ein Übungskonto aus dem Demo-Import (LLH-2316, ADR-0164) bleibt wie ein Gerätekonto am Hub:
+/// weder Bestand noch Lieferung tragen es zum ELW.
+#[tokio::test]
+async fn uebungskonto_bleibt_am_hub() {
+    let (hub, elw) = gekoppelt().await;
+    let uebung = konto(&hub, "uebung-fuehrung-starkregen-1").await;
+    exec(
+        &hub.pool,
+        "INSERT INTO demo_import (id, org_id, einsatz_id, szenario, bericht) \
+         VALUES (77, 1, 0, 'starkregen', '{}')",
+    )
+    .await;
+    exec(
+        &hub.pool,
+        &format!(
+            "INSERT INTO demo_herkunft (import_id, tabelle, datensatz_id) \
+             VALUES (77, 'konto', {uebung})"
+        ),
+    )
+    .await;
+    konto(&hub, "maxmuster").await;
+    melden(&elw).await;
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM benutzer WHERE benutzername = 'maxmuster'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT COUNT(*) FROM benutzer WHERE benutzername LIKE 'uebung-%'"
+        )
+        .await,
+        0
+    );
+}
+
 #[tokio::test]
 async fn erneut_abgleichen_waehrend_einer_meldung_wird_nicht_ueberschrieben() {
     let (hub, elw) = gekoppelt().await;

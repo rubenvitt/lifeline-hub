@@ -1,0 +1,398 @@
+package dev.rubeen.lifeline.helferkern
+
+import java.text.BreakIterator
+import java.time.Instant
+import java.util.UUID
+import kotlin.random.Random
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+
+// Sichtung am Handy (Zunder LLH-2446, Gegenstück zu `ios/HelferKern/…/Sichtung.swift` aus LLH-2445;
+// Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156, `src/helfer/sichtung.rs`). Ersteintreffende sichten
+// ohne Server und ohne Einsatz; alles liegt nur auf diesem Handy, bis „An Hub senden“ (LLH-2447) es
+// weitergibt. Gemeinsame Fälle: `src-tauri/faelle/helfer-sichtung.json`.
+
+/** Kategorie einer Sichtung; [wert] ist die Drahtform des Servers (`category`). */
+@Serializable
+enum class Sichtungskategorie(val wert: String) {
+    @SerialName("sk1") SK1("sk1"),
+    @SerialName("sk2") SK2("sk2"),
+    @SerialName("sk3") SK3("sk3"),
+    @SerialName("sk4") SK4("sk4"),
+    @SerialName("tot") TOT("tot"),
+    @SerialName("unverletzt") UNVERLETZT("unverletzt"),
+    ;
+
+    companion object {
+        fun from(wert: String): Sichtungskategorie? = entries.firstOrNull { it.wert == wert }
+    }
+}
+
+/** Art der Nummer: aus der Patiententasche oder vorläufig vom Handy vergeben (`number_kind`). */
+@Serializable
+enum class NummerArt {
+    @SerialName("pat") PAT,
+    @SerialName("provisional") PROVISIONAL,
+}
+
+/** Zeitpunkt als ISO-8601 in UTC, wie die Ablage ihn schreibt. */
+object InstantAlsText : KSerializer<Instant> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
+}
+
+/** Fundort, einmal beim ersten Erfassen gemessen; die Genauigkeit bleibt am Handy. */
+@Serializable
+data class Fundort(
+    val lat: Double,
+    val lon: Double,
+    @SerialName("accuracy_m") val genauigkeitM: Double? = null,
+)
+
+/** Eine Sichtung eines Patienten (`triages[]`); [kategorie] `null` = betroffen, nicht gesichtet. */
+@Serializable
+data class Sichtungseintrag(
+    @SerialName("client_id") val clientId: String,
+    @SerialName("category") val kategorie: Sichtungskategorie?,
+    @SerialName("at") @Serializable(with = InstantAlsText::class) val zeitpunkt: Instant,
+)
+
+/** Ein Patient der Sichtungslage (`patients[]`). Keine Namen (E5). */
+@Serializable
+data class Sichtungspatient(
+    @SerialName("client_id") val clientId: String,
+    /** PAT-Nummer aufbereitet oder die vorläufige Nummer. */
+    @SerialName("number") val nummer: String,
+    @SerialName("number_kind") val art: NummerArt,
+    @SerialName("note") val notiz: String? = null,
+    @SerialName("location") val fundort: Fundort? = null,
+    /** Name aus dem Profil beim ersten Erfassen; am geteilten Gerät leer. */
+    @SerialName("triaged_by") val gesichtetVon: String? = null,
+    /** Aufsteigend nach Zeit, mindestens eine. */
+    @SerialName("triages") val sichtungen: List<Sichtungseintrag>,
+    /** Letzte Änderung (Sichtung oder Notiz); ordnet die Liste. */
+    @SerialName("changed_at") @Serializable(with = InstantAlsText::class) val geaendert: Instant,
+) {
+    /** Kategorie der letzten Sichtung. */
+    val kategorie: Sichtungskategorie? get() = sichtungen.lastOrNull()?.kategorie
+    val erfasst: Instant get() = sichtungen.firstOrNull()?.zeitpunkt ?: geaendert
+    val isNachgesichtet: Boolean get() = sichtungen.size > 1
+
+    /** Verlauf mit der neuesten Sichtung oben. */
+    val verlauf: List<Sichtungseintrag> get() = sichtungen.asReversed()
+}
+
+/** Zähler je Kategorie der letzten Sichtung. */
+data class Sichtungszaehler(val je: Map<Sichtungskategorie, Int> = emptyMap(), val nichtGesichtet: Int = 0) {
+    operator fun get(k: Sichtungskategorie): Int = je[k] ?: 0
+}
+
+/** Wohin ein gescannter oder eingetippter Text führt. */
+sealed interface Sichtungsziel {
+    val code: String
+
+    /** Neuer Patient mit dieser (aufbereiteten) Nummer der Tasche. */
+    data class Neu(val nummer: String) : Sichtungsziel {
+        override val code get() = "neu"
+    }
+
+    /** Der Patient ist schon erfasst: zur Nachsichtung öffnen. */
+    data class Vorhanden(val clientId: String) : Sichtungsziel {
+        override val code get() = "vorhanden"
+    }
+
+    data object Ungueltig : Sichtungsziel {
+        override val code get() = "ungueltig"
+    }
+}
+
+enum class Sichtungsfehler(val code: String) {
+    NUMMER_UNGUELTIG("nummer_ungueltig"),
+    NUMMER_VERGEBEN("nummer_vergeben"),
+    UNBEKANNT("unbekannt"),
+    NICHT_GESICHTET_NUR_ZUERST("nicht_gesichtet_nur_zuerst"),
+    ZU_VIELE_SICHTUNGEN("zu_viele_sichtungen"),
+    LAGE_VOLL("lage_voll"),
+}
+
+/** Ergebnis einer Änderung an der Sichtungslage. */
+sealed interface Sichtungsergebnis {
+    val code: String
+
+    data class Ok(val clientId: String) : Sichtungsergebnis {
+        override val code get() = "ok"
+    }
+
+    data class Abgewiesen(val fehler: Sichtungsfehler) : Sichtungsergebnis {
+        override val code get() = fehler.code
+    }
+}
+
+/** Die Lage nach einer Änderung; abgewiesen bleibt sie die alte. */
+data class Sichtungsaenderung(val lage: Sichtungslage, val ergebnis: Sichtungsergebnis)
+
+/** Zeile im PDF „Als PDF teilen“ (E7). */
+data class Berichtszeile(
+    val nummer: String,
+    val kategorie: String,
+    val erfasst: Instant,
+    val geaendert: Instant,
+    val isNachgesichtet: Boolean,
+    val notiz: String?,
+    val gesichtetVon: String?,
+)
+
+/** Inhalt des PDF: Zähler und Liste, die zuletzt geänderten Patienten zuerst. */
+data class Sichtungsbericht(
+    val titel: String,
+    val begonnen: Instant,
+    val stand: Instant,
+    val zaehler: Sichtungszaehler,
+    val patientenAnzahl: Int,
+    val zeilen: List<Berichtszeile>,
+)
+
+/** Frische `client_id`; Tests legen sie fest. */
+fun interface NeueId {
+    fun neu(): String
+
+    companion object {
+        val UUID_KLEIN = NeueId { UUID.randomUUID().toString() }
+    }
+}
+
+/**
+ * Die Sichtungen dieses Handys: ein Kürzel für vorläufige Nummern, die Patienten und ihre
+ * Sichtungen. Unveränderlich; jede Änderung gibt die neue Lage mit ihrem Ergebnis zurück
+ * ([Sichtungsaenderung]) und braucht `jetzt`.
+ */
+@Serializable
+data class Sichtungslage(
+    /** „S1“ … „S9“, zufällig je Sichtungslage (E4). */
+    @SerialName("prefix") val kuerzel: String,
+    @SerialName("started_at") @Serializable(with = InstantAlsText::class) val begonnen: Instant,
+    @SerialName("changed_at") @Serializable(with = InstantAlsText::class) val geaendert: Instant,
+    /** In Reihenfolge des Erfassens. */
+    @SerialName("patients") val patienten: List<Sichtungspatient> = emptyList(),
+    /** Zuletzt vergebene laufende Zahl ohne Tasche. */
+    @SerialName("provisional_count") val laufend: Int = 0,
+) {
+    // Nummern
+
+    val naechsteVorlaeufigeNummer: String get() = vorlaeufigeNummer(kuerzel, laufend + 1)
+
+    // Lesen
+
+    fun patient(clientId: String): Sichtungspatient? = patienten.firstOrNull { it.clientId == clientId }
+
+    /** Patient zu einer Nummer, wie sie angezeigt wird oder eingegeben wurde. */
+    fun patientZuNummer(nummer: String): Sichtungspatient? {
+        val roh = nummer.trim()
+        patienten.firstOrNull { it.art == NummerArt.PROVISIONAL && it.nummer == roh }?.let { return it }
+        val auf = aufbereitet(roh)
+        return patienten.firstOrNull { it.art == NummerArt.PAT && it.nummer == auf }
+    }
+
+    /** Wohin ein gescannter oder eingetippter Text führt: eine bekannte Nummer öffnet den Patienten. */
+    fun ziel(eingabe: String): Sichtungsziel {
+        patientZuNummer(eingabe)?.let { return Sichtungsziel.Vorhanden(it.clientId) }
+        val nummer = aufbereitet(eingabe)
+        if (nummer.isEmpty() || nummer.codePointCount(0, nummer.length) > NUMMER_MAX) return Sichtungsziel.Ungueltig
+        return Sichtungsziel.Neu(nummer)
+    }
+
+    val zaehler: Sichtungszaehler
+        get() {
+            val je = mutableMapOf<Sichtungskategorie, Int>()
+            var nicht = 0
+            for (p in patienten) {
+                val k = p.kategorie
+                if (k == null) nicht++ else je[k] = (je[k] ?: 0) + 1
+            }
+            return Sichtungszaehler(je, nicht)
+        }
+
+    /** Die zuletzt geänderten Patienten zuerst; bei gleicher Zeit der zuletzt erfasste. */
+    val liste: List<Sichtungspatient>
+        get() = patienten.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<Sichtungspatient>> { it.value.geaendert }.thenByDescending { it.index })
+            .map { it.value }
+
+    fun isAbgelaufen(jetzt: Instant): Boolean = !jetzt.isBefore(geaendert.plusSeconds(FRIST_S))
+
+    // Ändern
+
+    /**
+     * Erfasst einen neuen Patienten. [nummer] `null` = ohne Tasche, die nächste vorläufige Nummer.
+     * [kategorie] `null` = betroffen, nicht gesichtet (nur hier, E17).
+     */
+    fun erfasse(
+        nummer: String?,
+        kategorie: Sichtungskategorie?,
+        jetzt: Instant,
+        fundort: Fundort? = null,
+        von: String? = null,
+        neueId: NeueId = NeueId.UUID_KLEIN,
+    ): Sichtungsaenderung {
+        if (patienten.size >= PATIENTEN_MAX) return abgewiesen(Sichtungsfehler.LAGE_VOLL)
+        var laufendNeu = laufend
+        val (wert, art) = if (nummer != null) {
+            when (val z = ziel(nummer)) {
+                Sichtungsziel.Ungueltig -> return abgewiesen(Sichtungsfehler.NUMMER_UNGUELTIG)
+                is Sichtungsziel.Vorhanden -> return abgewiesen(Sichtungsfehler.NUMMER_VERGEBEN)
+                is Sichtungsziel.Neu -> z.nummer to NummerArt.PAT
+            }
+        } else {
+            laufendNeu += 1
+            vorlaeufigeNummer(kuerzel, laufendNeu) to NummerArt.PROVISIONAL
+        }
+        val p = Sichtungspatient(
+            clientId = neueId.neu(),
+            nummer = wert,
+            art = art,
+            fundort = fundort,
+            gesichtetVon = von?.trim()?.takeIf { it.isNotEmpty() },
+            sichtungen = listOf(Sichtungseintrag(neueId.neu(), kategorie, jetzt)),
+            geaendert = jetzt,
+        )
+        return Sichtungsaenderung(
+            copy(patienten = patienten + p, laufend = laufendNeu, geaendert = jetzt),
+            Sichtungsergebnis.Ok(p.clientId),
+        )
+    }
+
+    /** Neue Sichtung eines erfassten Patienten; „nicht gesichtet“ geht hier nicht. */
+    fun nachsichten(
+        clientId: String,
+        kategorie: Sichtungskategorie?,
+        jetzt: Instant,
+        neueId: NeueId = NeueId.UUID_KLEIN,
+    ): Sichtungsaenderung {
+        val i = patienten.indexOfFirst { it.clientId == clientId }
+        if (i < 0) return abgewiesen(Sichtungsfehler.UNBEKANNT)
+        if (kategorie == null) return abgewiesen(Sichtungsfehler.NICHT_GESICHTET_NUR_ZUERST)
+        val p = patienten[i]
+        if (p.sichtungen.size >= SICHTUNGEN_MAX) return abgewiesen(Sichtungsfehler.ZU_VIELE_SICHTUNGEN)
+        val neu = p.copy(sichtungen = p.sichtungen + Sichtungseintrag(neueId.neu(), kategorie, jetzt), geaendert = jetzt)
+        return Sichtungsaenderung(ersetze(i, neu).copy(geaendert = jetzt), Sichtungsergebnis.Ok(clientId))
+    }
+
+    /**
+     * Setzt die Notiz: getrimmt, höchstens [NOTIZ_MAX] Unicode-Zeichen wie der Server (`chars()`),
+     * nur ganze sichtbare Zeichen; leer entfernt sie.
+     */
+    fun setzeNotiz(clientId: String, text: String, jetzt: Instant): Sichtungsaenderung {
+        val i = patienten.indexOfFirst { it.clientId == clientId }
+        if (i < 0) return abgewiesen(Sichtungsfehler.UNBEKANNT)
+        val neu = gekuerzt(text.trim()).ifEmpty { null }
+        val p = patienten[i]
+        if (neu == p.notiz) return Sichtungsaenderung(this, Sichtungsergebnis.Ok(clientId))
+        return Sichtungsaenderung(
+            ersetze(i, p.copy(notiz = neu, geaendert = jetzt)).copy(geaendert = jetzt),
+            Sichtungsergebnis.Ok(clientId),
+        )
+    }
+
+    /**
+     * Trägt den Fundort nach, wenn die Messung erst nach dem Erfassen kommt; einmal, ein vorhandener
+     * Fundort bleibt. Keine Änderung im Sinn der Frist.
+     */
+    fun setzeFundort(clientId: String, fundort: Fundort): Sichtungslage {
+        val i = patienten.indexOfFirst { it.clientId == clientId }
+        if (i < 0 || patienten[i].fundort != null) return this
+        return ersetze(i, patienten[i].copy(fundort = fundort))
+    }
+
+    // Bericht und Ablage
+
+    fun bericht(jetzt: Instant): Sichtungsbericht = Sichtungsbericht(
+        titel = "${Anzeige.SICHTUNG} $kuerzel",
+        begonnen = begonnen,
+        stand = jetzt,
+        zaehler = zaehler,
+        patientenAnzahl = patienten.size,
+        zeilen = liste.map {
+            Berichtszeile(
+                nummer = it.nummer,
+                kategorie = Anzeige.kategorie(it.kategorie),
+                erfasst = it.erfasst,
+                geaendert = it.geaendert,
+                isNachgesichtet = it.isNachgesichtet,
+                notiz = it.notiz,
+                gesichtetVon = it.gesichtetVon,
+            )
+        },
+    )
+
+    /** JSON der Ablage (vor der Verschlüsselung in der App), Zeiten als ISO-8601 in UTC. */
+    fun kodiert(): String = json.encodeToString(serializer(), this)
+
+    private fun abgewiesen(fehler: Sichtungsfehler) = Sichtungsaenderung(this, Sichtungsergebnis.Abgewiesen(fehler))
+
+    private fun ersetze(i: Int, p: Sichtungspatient): Sichtungslage =
+        copy(patienten = patienten.toMutableList().also { it[i] = p })
+
+    companion object {
+        /** Grenzen wie am Server (`src/helfer/sichtung.rs`, `PAT_NUMMER_MAX` in `src/person`). */
+        const val PATIENTEN_MAX = 500
+        const val SICHTUNGEN_MAX = 50
+        const val NOTIZ_MAX = 200
+        const val NUMMER_MAX = 32
+
+        /** Ohne Verbindung zum Hub löscht die App die Sichtungslage so lange nach der letzten Änderung (E6). */
+        const val FRIST_S: Long = 72 * 3600
+
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun neu(kuerzel: String, jetzt: Instant): Sichtungslage = Sichtungslage(kuerzel, jetzt, jetzt)
+
+        fun zufallsKuerzel(zufall: Random = Random.Default): String = "S${zufall.nextInt(1, 10)}"
+
+        /**
+         * Aufbereitete PAT-Nummer, gleich wie `normalisiere_pat_nummer` am Server: aus einer Adresse
+         * nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in
+         * Großbuchstaben.
+         */
+        fun aufbereitet(roh: String): String {
+            val text = roh.trim()
+            var teil = text
+            if (text.contains("://")) {
+                val ohne = text.split('?', '#').firstOrNull { it.isNotEmpty() } ?: ""
+                teil = ohne.split('/').lastOrNull { it.isNotEmpty() } ?: ""
+            }
+            return teil.filter { !it.isWhitespace() && it != '-' }.uppercase()
+        }
+
+        fun vorlaeufigeNummer(kuerzel: String, laufend: Int): String = "$kuerzel-${laufend.toString().padStart(3, '0')}"
+
+        fun dekodiert(text: String): Sichtungslage = json.decodeFromString(serializer(), text)
+
+        /** Höchstens [NOTIZ_MAX] Codepunkte, nur ganze Grapheme. */
+        private fun gekuerzt(text: String): String {
+            val grenzen = BreakIterator.getCharacterInstance().apply { setText(text) }
+            var anfang = grenzen.first()
+            var ende = grenzen.next()
+            var punkte = 0
+            val aus = StringBuilder()
+            while (ende != BreakIterator.DONE) {
+                val zeichen = text.substring(anfang, ende)
+                punkte += zeichen.codePointCount(0, zeichen.length)
+                if (punkte > NOTIZ_MAX) break
+                aus.append(zeichen)
+                anfang = ende
+                ende = grenzen.next()
+            }
+            return aus.toString()
+        }
+    }
+}

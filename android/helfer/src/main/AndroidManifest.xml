@@ -9,9 +9,12 @@
 
     <!-- Nur zum Server der Kopplung (https, network_security_config.xml). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- QR-Code der Einladung. -->
+    <!-- QR-Code der Einladung, Barcode der Patiententasche (Sichtung). -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Standort fein oder grob (die Person darf „ungefähr“ wählen), nur im Vordergrund-Dienst. -->
+    <!--
+      Standort fein oder grob (die Person darf „ungefähr“ wählen): im Vordergrund-Dienst und, ohne
+      Dienst, als eine Messung für den Fundort einer Sichtung (LLH-2446).
+    -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!--
@@ -79,6 +82,20 @@
             android:name=".dienste.OrtungsDienst"
             android:exported="false"
             android:foregroundServiceType="location|remoteMessaging" />
+
+        <!--
+          „Als PDF teilen“ der Sichtung (LLH-2446): nur der Ordner `cache/sichtung/`, nur mit
+          Leserecht für die im Teilen-Menü gewählte App (`Sichtungspdf`).
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.sichtung"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/sichtung_pfade" />
+        </provider>
 
         <!--
           Nach einem Update der App (LLH-2373). Rechte zum Installieren und der Empfänger

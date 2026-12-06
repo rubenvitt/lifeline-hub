@@ -20,10 +20,11 @@ import dev.rubeen.lifeline.helferkern.Nutzung
 /**
  * Seite 1 „Willkommen“ (Spec Helfer-App eigenes Handy, „Die Helfer-App“; Seitenentwurf LLH-2394):
  * der erste Start fragt nicht, sondern nimmt „Mein Handy“ an („Los geht's“); klein darunter „Das ist
- * ein geteiltes Gerät“. Beides führt zur Heimat.
+ * ein geteiltes Gerät“. Beides führt zur Heimat. Darunter „Patient sichten“ (Sichtung am Handy,
+ * LLH-2446), ohne Einrichtung.
  */
 @Composable
-fun WillkommenSeite(modell: HelferModell) {
+fun WillkommenSeite(modell: HelferModell, onSichten: () -> Unit = {}) {
     VolleSeite {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Markenzeichen()
@@ -52,6 +53,8 @@ fun WillkommenSeite(modell: HelferModell) {
                 modifier = Modifier.testTag("geteilt"),
                 unterstrichen = true,
             )
+            // Sichten ohne Einrichtung vom ersten Start an (E1, LLH-2446).
+            Sichtungskarte(modell.sichtung, onSichten)
         }
     }
 }

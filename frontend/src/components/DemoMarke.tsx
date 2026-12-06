@@ -10,6 +10,11 @@ import { Marke } from './instrument/Marke';
  * Zeichen“). Kataloge, Detailköpfe, Auswahllisten und Einsatz-Tabellen zeigen die Marke nur
  * über diese Komponente.
  */
-export default function DemoMarke() {
-  return <Marke title="Stammdaten aus dem Demo-Import">Demo</Marke>;
+export default function DemoMarke({
+  title = 'Stammdaten aus dem Demo-Import',
+}: {
+  /** Was markiert ist; ein Übungskonto ist keine Stammdatenzeile (LLH-2316). */
+  title?: string;
+} = {}) {
+  return <Marke title={title}>Demo</Marke>;
 }

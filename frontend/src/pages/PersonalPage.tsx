@@ -127,11 +127,20 @@ export default function PersonalPage() {
     vorgabe: { spalte: 'name', richtung: 'auf' },
     einsatzId,
     ausDaten: GEDAECHTNIS_AUS_DATEN,
+    // Ein Sprung auf eine Kraft gewinnt gegen den gemerkten Filter (LLH-2502, `frontend/AGENTS.md`,
+    // „Deeplink-Muster“).
+    zielParameter: 'personal',
   });
   const qc = useQueryClient();
   const [adhocOffen, setAdhocOffen] = useState(false);
   const [disponierenOffen, setDisponierenOffen] = useState(false);
   const [highlightId, setHighlightId] = useState<number | null>(null);
+  /**
+   * Das Ziel des letzten Deeplinks für die Liste (LLH-2502, Muster der Fahrzeugliste): verbirgt der
+   * Filter der offenen Liste die Zeile, sagt die `Datensicht` das und bietet den Ausweg an. Jeder
+   * Sprung ist ein neues Objekt.
+   */
+  const [sprungziel, setSprungziel] = useState<{ schluessel: number; name: string } | null>(null);
   const schreiben = useEinteilungSchreiben(einsatzId);
 
   // Einheit und Fahrzeug hängen am Recht ihres Moduls (D3): ohne Freigabe weder Spalte noch Abruf.
@@ -202,10 +211,12 @@ export default function PersonalPage() {
     'personal',
     deeplinkStand([epQuery], [entlasseneQuery]),
     (pid) => {
-      if (!(epQuery.data ?? []).some((p) => p.id === pid)) {
+      const ziel = (epQuery.data ?? []).find((p) => p.id === pid);
+      if (!ziel) {
         return (entlasseneQuery.data ?? []).some((p) => p.id === pid) ? undefined : false;
       }
       setHighlightId(pid);
+      setSprungziel({ schluessel: pid, name: ziel.name });
     },
   );
   useEffect(() => {
@@ -759,6 +770,7 @@ export default function PersonalPage() {
                   : undefined
               }
               zeilenKlasse={(r) => (r.id === highlightId ? 'zeile-hervorgehoben' : undefined)}
+              sprungziel={sprungziel}
               karte={{
                 art: 'plan',
                 titel: { spalte: 'name', ziel: (ep) => einsatzkraftPfad(einsatzId, ep.id) },

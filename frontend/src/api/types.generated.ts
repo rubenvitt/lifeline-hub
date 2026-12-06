@@ -1791,6 +1791,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             /**
+             * @description `true` für ein Übungskonto aus dem Demo-Import (LLH-2316); die Verwaltung zeigt die
+             *     Demo-Marke. Gefüllt nur aus der Benutzerliste der Verwaltung, sonst `false`.
+             */
+            ist_demo: boolean;
+            /**
              * Format: int64
              * @description Organisation des Benutzers (LFH-753): der Client spiegelt damit Rechte, die an der
              *     Einsatz-Org hängen (Frist nur für den Admin der Einsatz-Org).
@@ -2560,6 +2565,13 @@ export interface components {
         DemoDatenStatus: {
             lagen: components["schemas"]["DemoLageStatus"][];
         };
+        /**
+         * @description Antwort von Import und Neu-Import: der Status wie bei `GET`, dazu die Zugänge der
+         *     Übungskonten (leer ohne Häkchen).
+         */
+        DemoImportAntwort: components["schemas"]["DemoDatenStatus"] & {
+            uebungskonten: components["schemas"]["UebungskontoZugang"][];
+        };
         /** @description Kopf eines aktiven Imports. */
         DemoImportKopf: {
             einsatz_bezeichnung: string;
@@ -2588,7 +2600,7 @@ export interface components {
          * @description Stammdatenart im Bericht. Wire == `as_str()`.
          * @enum {string}
          */
-        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung";
+        DemoStammdatenArt: "fahrzeug" | "personal" | "material" | "einheit_vorlage" | "schichtmodell" | "planung" | "konto";
         /**
          * @description Vorgang, den ein Bericht beschreibt. Wire == `as_str()`.
          * @enum {string}
@@ -9882,6 +9894,19 @@ export interface components {
             abschnitt_id?: number | null;
             /** Format: int64 */
             ueber_einheit_id?: number | null;
+        };
+        /**
+         * @description Welches der beiden Übungskonten. Wire == `as_str()`.
+         * @enum {string}
+         */
+        UebungskontoRolle: "fuehrung" | "mitarbeit";
+        /** @description Zugang eines Übungskontos; nur in dieser einen Antwort sichtbar. */
+        UebungskontoZugang: {
+            anzeigename: string;
+            benutzername: string;
+            /** @description Einmalpasswort; die erste Anmeldung verlangt ein neues. */
+            einmalpasswort: string;
+            rolle: components["schemas"]["UebungskontoRolle"];
         };
         /**
          * @description Ein Anhang einer UHS. `id` ist die **Linker-id** (`uhs_anhang.id`), nicht `anhang.id`: die

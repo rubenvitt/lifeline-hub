@@ -143,9 +143,17 @@ function demoServer(start: DemoDatenStatus | 'aus'): Zaehler {
       if (jetzt === 'aus') return aus();
       const lage = params.lage as DemoLage;
       jetzt = mitLage(jetzt, lage, NACH[art][lage]);
-      return HttpResponse.json(jetzt, { status: code });
+      // Import und Neu-Import tragen die Zugänge der Übungskonten mit, ohne Häkchen leer.
+      const antwort = art === 'delete' ? jetzt : { ...jetzt, uebungskonten: [] };
+      return HttpResponse.json(antwort, { status: code });
     };
   server.use(
+    // Anmeldung mit Passwort an: das Häkchen steht da (LLH-2316).
+    http.get('/api/auth/providers', () =>
+      HttpResponse.json([
+        { id: 'passwort', typ: 'passwort', anzeigename: 'Passwort', aktiviert: true },
+      ]),
+    ),
     http.get('/api/demo-data', () => {
       z.get += 1;
       return jetzt === 'aus' ? aus() : HttpResponse.json(jetzt);
@@ -721,7 +729,7 @@ describe('DemoDatenPage — Riegel gegen doppeltes Senden', () => {
         await new Promise<void>((r) => {
           freigeben = r;
         });
-        return HttpResponse.json(IMPORTIERT, { status: 201 });
+        return HttpResponse.json({ ...IMPORTIERT, uebungskonten: [] }, { status: 201 });
       }),
     );
     setup(admin);
@@ -844,5 +852,145 @@ describe('DemoDatenPage — Invalidierung nach dem Vorgang (D13)', () => {
     expect(invalidiert(client, einsatzKeys.person(41, 3))).toBe(true);
     expect(invalidiert(client, globalKeys.fahrzeugeListe('alle'))).toBe(true);
     expect(invalidiert(client, einsatzKeys.etb(99))).toBe(false);
+  });
+});
+
+describe('DemoDatenPage — Übungskonten (LLH-2316)', () => {
+  const PASSWORT_FUEHRUNG = 'ABCD-EFGH-JKLM';
+  const PASSWORT_MITARBEIT = 'NPQR-STUV-WXYZ';
+
+  function provider(passwort: boolean) {
+    server.use(
+      http.get('/api/auth/providers', () =>
+        HttpResponse.json(
+          passwort
+            ? [{ id: 'passwort', typ: 'passwort', anzeigename: 'Passwort', aktiviert: true }]
+            : [{ id: 'oidc', typ: 'oidc', anzeigename: 'Pocket ID', aktiviert: true }],
+        ),
+      ),
+    );
+  }
+
+  const MIT_KONTEN: LageStand = {
+    ...REGEN,
+    bericht: {
+      vorgang: 'importiert',
+      zeitpunkt: '2026-09-24 08:00:00',
+      je_art: [
+        { art: 'fahrzeug', angelegt: 12, mitbenutzt: 1, entfernt: 0, behalten: 0 },
+        { art: 'konto', angelegt: 1, mitbenutzt: 1, entfernt: 0, behalten: 0 },
+      ],
+    },
+  };
+
+  /** Import mit Häkchen: merkt sich den Body und antwortet mit den beiden Zugängen. */
+  function importMitKonten() {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get('/api/demo-data', () => HttpResponse.json(NICHT_IMPORTIERT)),
+      http.post('/api/demo-data/:lage', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          {
+            ...gesamt(MIT_KONTEN),
+            uebungskonten: [
+              {
+                benutzername: 'uebung-fuehrung-starkregen-1',
+                anzeigename: 'Übung Führung (Starkregen)',
+                rolle: 'fuehrung',
+                einmalpasswort: PASSWORT_FUEHRUNG,
+              },
+              {
+                benutzername: 'uebung-mitarbeit-starkregen-1',
+                anzeigename: 'Übung Mitarbeit (Starkregen)',
+                rolle: 'mitarbeit',
+                einmalpasswort: PASSWORT_MITARBEIT,
+              },
+            ],
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    return bodies;
+  }
+
+  it('mit Häkchen gehen die Zugänge in den Dialog, nicht in den Cache', async () => {
+    provider(true);
+    const bodies = importMitKonten();
+    const client = erzeugeQueryClient({
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false },
+    });
+    client.setQueryData(globalKeys.benutzer(), []);
+    setup(admin, adminDemoDatenPfad(), client);
+
+    const regen = await screen.findByRole('region', { name: 'Starkregen' });
+    await userEvent.click(
+      await within(regen).findByRole('checkbox', { name: 'Übungskonten anlegen' }),
+    );
+    await userEvent.click(within(regen).getByRole('button', { name: 'Importieren' }));
+
+    const dialog = await offenerDialog('Übungskonten Starkregen');
+    expect(within(dialog).getByText(PASSWORT_FUEHRUNG)).toBeInTheDocument();
+    expect(within(dialog).getByText(PASSWORT_MITARBEIT)).toBeInTheDocument();
+    expect(within(dialog).getByText('uebung-fuehrung-starkregen-1')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Nur jetzt sichtbar; beim ersten Anmelden wird ein neues Passwort verlangt.',
+      ),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual([{ uebungskonten: true }]);
+
+    const imCache = JSON.stringify(client.getQueryData(globalKeys.demoDaten()));
+    expect(imCache).not.toContain(PASSWORT_FUEHRUNG);
+    expect(imCache).not.toContain(PASSWORT_MITARBEIT);
+    // Neue Konten: die Benutzerliste ist veraltet.
+    expect(client.getQueryState(globalKeys.benutzer())?.isInvalidated).toBe(true);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByText(PASSWORT_FUEHRUNG)).toBeNull());
+  });
+
+  it('ohne Häkchen geht der Import mit uebungskonten: false', async () => {
+    provider(true);
+    const bodies = importMitKonten();
+    setup(admin);
+    await userEvent.click(await knopfIn('Importieren'));
+    await waitFor(() => expect(bodies).toEqual([{ uebungskonten: false }]));
+  });
+
+  it('ohne Anmeldung mit Passwort kein Häkchen, aber der Hinweis', async () => {
+    demoServer(NICHT_IMPORTIERT);
+    provider(false);
+    setup(admin);
+    const regen = await screen.findByRole('region', { name: 'Starkregen' });
+    expect(
+      await within(regen).findByText('Übungskonten brauchen die Anmeldung mit Passwort.'),
+    ).toBeInTheDocument();
+    expect(within(regen).queryByRole('checkbox')).toBeNull();
+  });
+
+  it('Berichtszeile Übungskonten: angelegt und wieder genutzt, beim Entfernen deaktiviert', async () => {
+    provider(true);
+    server.use(
+      http.get('/api/demo-data', () =>
+        HttpResponse.json(
+          gesamt(MIT_KONTEN, {
+            importiert: false,
+            bericht: {
+              vorgang: 'entfernt',
+              zeitpunkt: '2026-09-24 13:00:00',
+              je_art: [{ art: 'konto', angelegt: 0, mitbenutzt: 0, entfernt: 2, behalten: 0 }],
+            },
+          }),
+        ),
+      ),
+    );
+    setup(admin);
+    const regen = await screen.findByRole('region', { name: 'Letzter Vorgang Starkregen' });
+    expect(within(regen).getByText('1 angelegt · 1 wieder genutzt')).toBeInTheDocument();
+    const fest = screen.getByRole('region', { name: 'Letzter Vorgang Stadtfest' });
+    expect(within(fest).getByText('2 deaktiviert')).toBeInTheDocument();
   });
 });
