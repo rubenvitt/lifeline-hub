@@ -87,7 +87,7 @@ hält das fest. (Ruben, 05.12.2026: „Ja, wie LLH-1177“.)
 
 ### 1. Backend: Herkunft am Auftrag
 
-- Migration `0427_meldung_auftrag_verknuepfung.sql` (Nummer beim Bauen gegen `origin/alpha`
+- Migration `0428_meldung_auftrag_verknuepfung.sql` (Nummer beim Bauen gegen `origin/alpha`
   prüfen, `scripts/check-migrationen.sh`):
   ```sql
   ALTER TABLE meldung ADD COLUMN auftrag_verknuepft_at TEXT;
