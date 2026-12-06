@@ -1037,16 +1037,16 @@ export const einsatzKeys = {
     [EINSATZ_KEYS.deliveries, einsatzId, kind] as const,
   /**
    * Kommunikationsplan (LFH-848), unter dem Prefix des Fernmeldewesens (LLH-1180): das
-   * `fernmeldewesen`-Ereignis trifft ihn mit. Als einziger Key des Moduls ohne Netz lesbar
-   * (`LAGEBILD_OFFLINE.einsatzUnterKeys`, LFH-848 design.md D9).
+   * `fernmeldewesen`-Ereignis trifft ihn mit. Ohne Netz lesbar
+   * (`LAGEBILD_OFFLINE.einsatzUnterKeys`, LFH-848 design.md D9), wie seit LLH-2315 die Skizze.
    */
   fernmeldewesenKommunikationsplan: (einsatzId: number) =>
     [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'kommunikationsplan'] as const,
   /**
    * Daten der taktischen Fernmeldeskizze (LFH-893), unter dem Prefix des Fernmeldewesens: das
-   * `fernmeldewesen`-Ereignis trifft sie mit, jede Schreibaktion des Servers sendet es. Nicht ohne
-   * Netz lesbar (fehlt in `LAGEBILD_OFFLINE.einsatzUnterKeys`): bearbeitet wird die Skizze nur mit
-   * Server, und der Funkplan nennt sie ohne Netz als „nicht geladen“.
+   * `fernmeldewesen`-Ereignis trifft sie mit, jede Schreibaktion des Servers sendet es. Ohne Netz
+   * lesbar (`LAGEBILD_OFFLINE.einsatzUnterKeys`, LLH-2315); bearbeitet wird die Skizze nur mit
+   * Server.
    */
   fernmeldewesenSkizze: (einsatzId: number) =>
     [EINSATZ_KEYS.fernmeldewesen, einsatzId, 'skizze'] as const,
@@ -1682,7 +1682,9 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
  * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen nur die Rückmeldungen, nicht die
- * Liste.
+ * Liste. Dazu die Module ohne Personenbezug (LLH-2315): Gefahrenmatrix, Pegel, Wetter, Ablösung samt
+ * Schichtplan, Verpflegung, Sprechgruppen, Fernmeldeskizze, Lagebesprechung und von den
+ * Erinnerungen die offenen und die Kennzahlen.
  *
  * Bewusst draußen: Druck (ein Schnappschuss), Personen-Audit samt Listenzugriffen der
  * Personenliste (LFH-916, nur für die Einsatzleitung), die Auswahl „Bestätigt von“ am Gerät
@@ -1691,14 +1693,13 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Anhanglisten der Erfassungsmodule samt UHS-Zugriffsprotokoll (LFH-21/LFH-758: ohne Netz lädt
  * keine Datei, und Dateinamen an einer UHS können Patienten nennen), HEIC-Vorschau
  * (Object-URLs, nur im Speicher, LFH-759),
- * Snapshot-Dokumente, Pegel, Wetter, Fremdquellen, Org-Einstellungs- und Admin-Keys samt der
+ * Snapshot-Dokumente, Fremdquellen, Org-Einstellungs- und Admin-Keys samt der
  * Modul-Vorgaben am Einsatz (LLH-1183, nur der Editor liest sie, wie die Overrides), die eigene
  * Führungsstelle (LFH-849: Telefon und Verbindungen sind personenbezogen), der
  * Funktionskatalog (LFH-549: Aufträge tragen Snapshot und Auflösung selbst), die externen
  * Stellen (LFH-1194: ohne Netz bleibt die meldende Stelle Freitext; Rufnummern), die
  * Schichtmodelle (LLH-1122: der Einsatz trägt seine Kopie), das Informationstelefon
- * (Rückrufnummern, LFH-554 design.md D8, offen mit LFH-767), die Daten der Fernmeldeskizze (LFH-893: bearbeitet
- * nur mit Server; der Funkplan nennt sie ohne Netz „nicht geladen“), die Bild-Anlagen an
+ * (Rückrufnummern, LFH-554 design.md D8, offen mit LFH-767), die Bild-Anlagen an
  * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste und mit ihr die
  * Kartenebene „Tiere" (LLH-1123: sie trägt Halterkontakt und Kennzeichnung; ohne Netz zeigt die
  * Karte keine Tiere), von den Bereitstellungsräumen alles außer der Liste (LLH-1318: Detail,
@@ -1763,6 +1764,24 @@ export const LAGEBILD_OFFLINE = {
     // vorgemerkt (`offline/schreiben.ts`). Die Detailzeile liest der Server nur aus Retain-Spalten
     // (Nummern, Labels; `src/benachrichtigung/text.rs`), Freitexte stehen nicht darin.
     EINSATZ_KEYS.benachrichtigungVerlauf,
+    // Ohne Personenbezug (LLH-2315, Paket A / LLH-2491): Sachtext, externe Daten, Einheiten und
+    // Zeiten. Lesbar ohne Netz, vorgemerkt wird hier nichts (eine Änderung überschriebe Bestehendes).
+    // Gefahrenmatrix: Bewertung je Gebiet; das Bewerten bleibt online (ADR-0008).
+    EINSATZ_KEYS.gefahrenmatrix,
+    // Pegel (samt Vorhersage und Verlauf) und Wetter: externe Quellen. Ohne Netz zeigen sie Mess-
+    // bzw. Abrufzeit, „veraltet“ und abgelaufene Warnungen als solche (`wetter/wetterStand.ts`).
+    EINSATZ_KEYS.pegel,
+    EINSATZ_KEYS.wetter,
+    // Ablösung und Schichtplan: Einheiten und Zeiten, die Besatzung als Namen wie im Personal. Ein
+    // Vollzug verschiebt Kräfte und bleibt online; die Druckansicht hat einen eigenen Prefix.
+    EINSATZ_KEYS.abloesungen,
+    // Verpflegung: die Ausgabe ist vormerkbar (LFH-688), also muss es auch etwas zum Zählen geben.
+    EINSATZ_KEYS.verpflegung,
+    // Sprechgruppen des Einsatzes: Funkplan und Fernmeldeskizze lesen sie ohne Netz mit.
+    EINSATZ_KEYS.sprechgruppen,
+    // Lagebesprechung, Stand und Verlauf (löst LLH-1111 ab): ein vorgemerkter Abschluss ergäbe zwei
+    // Abschlüsse von zwei Geräten, deshalb nur lesen.
+    EINSATZ_KEYS.lagebesprechung,
   ],
   /** Einzelne Sub-Keys eines sonst ungelisteten Prefix: `[prefix, einsatzId, sub]`. */
   einsatzUnterKeys: [
@@ -1771,6 +1790,13 @@ export const LAGEBILD_OFFLINE = {
     // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
     // Fernmeldewesens).
     [EINSATZ_KEYS.fernmeldewesen, 'kommunikationsplan'],
+    // Fernmeldeskizze (LLH-2315): lesbar ohne Netz; bearbeitet wird sie nur mit Server (versioniert,
+    // 409). Die Besetzung kommt aus den Mitgliedern und bleibt bis LLH-2492 „nicht geladen“.
+    [EINSATZ_KEYS.fernmeldewesen, 'skizze'],
+    // Erinnerungen (LLH-2315): nur die offenen und die Kennzahlen, Fristen laufen ohne Netz weiter.
+    // Die abgeschlossenen (Seitenkette) und die Vollliste bleiben draußen.
+    [EINSATZ_KEYS.erinnerungen, 'offen'],
+    [EINSATZ_KEYS.erinnerungen, 'kennzahlen'],
   ],
   global: [
     GLOBAL_KEYS.einsaetze,

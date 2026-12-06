@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QueryClient, dehydrate, onlineManager } from '@tanstack/react-query';
+import { QueryClient, dehydrate, hydrate, onlineManager } from '@tanstack/react-query';
 import {
   EINSATZ_KEYS,
   GLOBAL_KEYS,
@@ -60,6 +60,20 @@ const ERWARTET_EINSATZ = new Set([
   // Verlauf der eigenen Benachrichtigungen (LLH-1422): lesbar ohne Netz, „Alle gelesen“ wird
   // vorgemerkt. Die Detailzeile trägt nur Retain-Spalten (Nummern, Labels), keine Freitexte.
   'einsatz-benachrichtigung-verlauf',
+  // Ohne Personenbezug (LLH-2315, Paket A / LLH-2491): Sachtext, externe Daten, Einheiten und Zeiten.
+  // Gefahrenmatrix: Bewertung je Gebiet, nur Sachtext.
+  'gefahrenmatrix',
+  // Pegel samt Vorhersage und Verlauf, Wetter: extern, mit Mess- bzw. Abrufzeit und „veraltet“.
+  'einsatz-pegel',
+  'einsatz-wetter',
+  // Ablösung und Schichtplan: Einheiten und Zeiten; die Druckansicht hat einen eigenen Prefix.
+  'einsatz-abloesungen',
+  // Verpflegung: die Ausgabe ist vormerkbar, also muss es etwas zum Zählen geben.
+  'einsatz-verpflegung',
+  // Sprechgruppen des Einsatzes: Funkplan und Fernmeldeskizze ohne Netz.
+  'einsatz-sprechgruppen',
+  // Lagebesprechung, Stand und Verlauf (löst LLH-1111 ab): lesbar, vorgemerkt wird nichts.
+  'einsatz-lagebesprechung',
 ]);
 const ERWARTET_GLOBAL = new Set([
   'einsaetze',
@@ -122,11 +136,38 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(['einsatz-meldungen', 7, 'andere'])).toBe(false);
   });
 
-  it('nimmt vom Fernmeldewesen nur den Kommunikationsplan (LFH-848, LLH-1180)', () => {
+  it('nimmt vom Fernmeldewesen Kommunikationsplan und Skizze (LFH-848, LLH-2315)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.fernmeldewesenKommunikationsplan(7))).toBe(true);
-    // Die Fernmeldeskizze (LFH-893) bleibt draußen: bearbeitet wird sie nur mit Server.
-    expect(istLagebildOfflineKey(einsatzKeys.fernmeldewesenSkizze(7))).toBe(false);
+    // Die Fernmeldeskizze (LFH-893) ist seit LLH-2315 lesbar; bearbeitet wird sie nur mit Server.
+    expect(istLagebildOfflineKey(einsatzKeys.fernmeldewesenSkizze(7))).toBe(true);
     expect(istLagebildOfflineKey(['einsatz-fernmeldewesen', 7])).toBe(false);
+    expect(istLagebildOfflineKey(['einsatz-fernmeldewesen', 7, 'neu'])).toBe(false);
+  });
+
+  it('nimmt von den Erinnerungen nur die offenen und die Kennzahlen (LLH-2315)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.erinnerungenPhase(7, 'offen'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.erinnerungKennzahlen(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.erinnerungenPhase(7, 'abgeschlossen'))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.erinnerungen(7))).toBe(false);
+  });
+
+  it('nimmt Ablösung und Schichtplan, nicht die Druckansicht (LLH-2315)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.abloesungListe(7, 'offen'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.schichtplan(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.schichtplanWechsel(7, 3))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.schichtplanDruck(7))).toBe(false);
+  });
+
+  it('nimmt Pegel samt Vorhersage und Verlauf, Wetter und Gefahrenmatrix (LLH-2315)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.pegelVorhersage(7, 2))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.pegelVerlauf(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.wetter(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.gefahrenmatrix(7, 4))).toBe(true);
+  });
+
+  // Gehört zu LLH-2494 (Anruf vormerken): bis dahin bleibt das ganze Modul draußen.
+  it('nimmt das Informationstelefon weiter nicht offline (LLH-2494)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonZaehler(7))).toBe(false);
   });
 
   it('nimmt unter dem alten Stab-Prefix nichts offline (LLH-1180, i6k6mzed)', () => {
@@ -161,9 +202,9 @@ describe('istLagebildOfflineKey', () => {
     expect(ERWARTET_EINSATZ.has('einsatz-meldung-vorschlaege')).toBe(false);
   });
 
-  it('nimmt die Lagebesprechung nicht offline (LLH-1111)', () => {
-    expect(istLagebildOfflineKey(einsatzKeys.lagebesprechung(7))).toBe(false);
-    expect(istLagebildOfflineKey(einsatzKeys.lagebesprechungen(7))).toBe(false);
+  it('nimmt die Lagebesprechung samt Verlauf offline (LLH-2315, löst LLH-1111 ab)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.lagebesprechung(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.lagebesprechungen(7))).toBe(true);
   });
 
   it('verlangt an Stelle 1 eine Einsatz-ID', () => {
@@ -188,6 +229,11 @@ describe('Guard: nur die Allowlist erreicht die Platte', () => {
     const qc = new QueryClient();
     for (const prefix of Object.values(EINSATZ_KEYS)) qc.setQueryData([prefix, 7], { x: 1 });
     qc.setQueryData(['einsatz-meldungen', 7, 'rueckmeldungen'], { x: 1 });
+    qc.setQueryData(['einsatz-erinnerungen', 7, 'offen'], { x: 1 });
+    qc.setQueryData(['einsatz-erinnerungen', 7, 'abgeschlossen'], { x: 1 });
+    qc.setQueryData(['einsatz-erinnerungen', 7, 'kennzahlen'], { x: 1 });
+    qc.setQueryData(['einsatz-fernmeldewesen', 7, 'skizze'], { x: 1 });
+    qc.setQueryData(['einsatz-fernmeldewesen', 7, 'kommunikationsplan'], { x: 1 });
     for (const prefix of Object.values(GLOBAL_KEYS)) qc.setQueryData([prefix], { x: 1 });
 
     const geschrieben = geschriebeneKeys(qc);
@@ -201,6 +247,20 @@ describe('Guard: nur die Allowlist erreicht die Platte', () => {
     expect(geschrieben.filter((k) => k[0] === 'einsatz-meldungen')).toEqual([
       ['einsatz-meldungen', 7, 'rueckmeldungen'],
     ]);
+    // Von den Erinnerungen nur offen und Kennzahlen (LLH-2315), nie die abgeschlossenen.
+    expect(
+      geschrieben
+        .filter((k) => k[0] === 'einsatz-erinnerungen')
+        .map((k) => k[2])
+        .sort(),
+    ).toEqual(['kennzahlen', 'offen']);
+    // Vom Fernmeldewesen Kommunikationsplan und Skizze, nicht der bloße Prefix.
+    expect(
+      geschrieben
+        .filter((k) => k[0] === 'einsatz-fernmeldewesen')
+        .map((k) => k[2])
+        .sort(),
+    ).toEqual(['kommunikationsplan', 'skizze']);
   });
 
   it('schreibt keine Fehler- und keine Ladezustände', async () => {
@@ -216,6 +276,33 @@ describe('Guard: nur die Allowlist erreicht die Platte', () => {
       queryFn: () => new Promise(() => {}),
     });
     expect(geschriebeneKeys(qc)).toEqual([]);
+  });
+});
+
+describe('Guard: die Module ohne Personenbezug überstehen ein hydrate ohne Server (LLH-2315)', () => {
+  // Der Weg des Feldes in klein: was der Persister schreibt, kommt in einem frischen Client an.
+  it.each([
+    ['Gefahrenmatrix', einsatzKeys.gefahrenmatrix(7, 4)],
+    ['Pegel', einsatzKeys.pegel(7)],
+    ['Pegelverlauf', einsatzKeys.pegelVerlauf(7)],
+    ['Pegelvorhersage', einsatzKeys.pegelVorhersage(7, 2)],
+    ['Wetter', einsatzKeys.wetter(7)],
+    ['Ablösungen', einsatzKeys.abloesungListe(7, 'offen')],
+    ['Schichtplan', einsatzKeys.schichtplan(7)],
+    ['Verpflegung', einsatzKeys.verpflegung(7)],
+    ['Fernmeldeskizze', einsatzKeys.fernmeldewesenSkizze(7)],
+    ['Sprechgruppen', einsatzKeys.sprechgruppen(7)],
+    ['Lagebesprechung', einsatzKeys.lagebesprechung(7)],
+    ['Lagebesprechungen', einsatzKeys.lagebesprechungen(7)],
+    ['offene Erinnerungen', einsatzKeys.erinnerungenPhase(7, 'offen')],
+    ['Kennzahlen der Erinnerungen', einsatzKeys.erinnerungKennzahlen(7)],
+  ] as const)('%s', (_name, key) => {
+    const qc = new QueryClient();
+    const daten = { stand: 'vorgehalten' };
+    qc.setQueryData(key, daten);
+    const neu = new QueryClient();
+    hydrate(neu, dehydrate(qc, lagebildDehydrierOptionen(qc)));
+    expect(neu.getQueryData(key)).toEqual(daten);
   });
 });
 
