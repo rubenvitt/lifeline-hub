@@ -138,5 +138,5 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qsnklrvvba2jtq6ojfims873
 
 ### Task 5: Gesamtprüfung
 
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis in den PR unter „Geprüft“).
-- [ ] Bilder der Änderung (Wegwerf-Spec, nicht committet): Dialog „Anbindung anlegen“ mit gesperrten Rechten und Hinweis; Paneel „Abgerufene Veranstaltungen“ mit Daten.
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e` → grün (Ergebnis in den PR unter „Geprüft“).
+- [x] Bilder der Änderung (Wegwerf-Spec, nicht committet): Dialog „Anbindung anlegen“ mit gesperrten Rechten und Hinweis; Paneel „Abgerufene Veranstaltungen“ mit Daten.
