@@ -10,8 +10,24 @@ eigenes Live-Ereignis `infotelefon`, kein Modulzähler. Die API liegt unter
 `/einsaetze/:id/stab/infotelefon` leitet dauerhaft um und behält `?anruf=` und `?neu=1`
 (`ALTPFAD_MODUL`). Das Anliegen `presse` („Presseanfrage“) bleibt ein Anliegen eines Bürgers
 (`infotelefon/labels.ts`). Personenbezug (Anrufername, Rückruf, Notiz) wird geschwärzt,
-`rueckruf` per `PlatzhalterWennGesetzt`. **Nicht offline**: die Keys fehlen in
-`LAGEBILD_OFFLINE` (LFH-767).
+`rueckruf` per `PlatzhalterWennGesetzt`.
+
+**Ohne Netz** (LLH-2494, Entwurf LLH-2315 Paket D,
+`docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`): vorgehalten wird nur
+die Zählung (`[EINSATZ_KEYS.infotelefon, 'zaehler']` in `LAGEBILD_OFFLINE.einsatzUnterKeys`).
+Liste und einzelne Anrufe tragen Namen und Rückrufnummern von Bürgern und kommen nie auf die
+Platte (LFH-554 D8). Erfassen geht über `erfasseAnrufOfflineFaehig` (Art `anruf`,
+`mitErfassungszeitOfflineFaehig` mit dem Zeitfeld `eingang_at`): ohne Netz steht der Anruf mit
+Anliegen und Notiz unter „Nicht gesendet“ über dem Protokoll, nicht in Liste und Kennzahlen, und
+die Leiste zählt „n erfasst · m nicht gesendet“ (am Spiegel dazu „k beantragt“); „nicht gesendet“
+ist der Stand der Warteschlange (`nichtGesendet`), keine Strichliste der Serie. Der Abgleich
+meldet die Kennung eines nachgesendeten Anrufs (`meldeOfflineSchreibaktionGesendet`), bevor er
+die Liste neu lädt: die Seite nimmt sie in `hierErfasst`, die Schleuse hält ihn nicht zurück. Name und Rückrufnummer liegen bis zum Senden in
+der Warteschlange und erscheinen nur im Beleg einer Ablehnung. Der Server nimmt die `client_id`
+je Einsatz (`idx_infotelefon_anruf_client_id`) und spielt sie vor dem Aktiv-Gate zurück
+(`EinsatzSchreibfreigabe`, Muster Eintreffen); am Spiegel ist der Anruf beantragbar
+(`BEANTRAGBAR`, Erfassungszeit `eingang_at`). Den Status eines Rückrufs setzen bleibt online
+(ändert Bestehendes, ADR-0008).
 
 **Fenster und Zählung** (LLH-732,
 `openspec/changes/archive/2026-10-13-w6hgfndx-infotelefon-zaehler/design.md`; Fenster in beide

@@ -20,6 +20,9 @@ pub struct AnrufEingabe {
     pub rueckruf: Option<String>,
     pub rueckruf_noetig: bool,
     pub eingang_at: String,
+    /// Kennung des Geräts für ein vorgemerktes Erfassen (LLH-2494): der Unique-Index je Einsatz
+    /// macht das Nachsenden idempotent.
+    pub client_id: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -163,20 +166,42 @@ pub async fn laden(
     .try_into()
 }
 
+/// Der Anruf, den ein Gerät mit dieser `client_id` in diesem Einsatz schon erfasst hat
+/// (LLH-2494, Replay eines vorgemerkten Anrufs).
+pub async fn nach_client_id(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
+    einsatz_id: i64,
+    client_id: &str,
+) -> Result<Option<InfotelefonAnrufAnzeige>, AppError> {
+    sqlx::query_as::<_, Zeile>(concat!(
+        anruf_select!(),
+        "WHERE a.einsatz_id = ? AND a.client_id = ?"
+    ))
+    .bind(einsatz_id)
+    .bind(client_id)
+    .fetch_optional(executor)
+    .await?
+    .map(TryInto::try_into)
+    .transpose()
+}
+
 fn text_opt(s: Option<&str>) -> Option<String> {
     s.map(str::trim)
         .filter(|t| !t.is_empty())
         .map(str::to_string)
 }
 
-/// Erfasst einen Anruf. Mit Rückrufbedarf beginnt er `offen` und braucht eine Nummer (sonst
-/// 422), ohne beginnt er `erledigt`. Liefert die Kennung.
-pub async fn anlegen_tx(
-    conn: &mut SqliteConnection,
-    einsatz_id: i64,
-    benutzer_id: i64,
-    e: &AnrufEingabe,
-) -> Result<i64, AppError> {
+/// Die Felder eines Anrufs, getrimmt und geprüft.
+pub struct GepruefterAnruf {
+    notiz: Option<String>,
+    anrufer_name: Option<String>,
+    rueckruf: Option<String>,
+    status: InfotelefonStatus,
+}
+
+/// Prüft die Eingabe ohne Datenbank: Grenzen (400), dann der Zusammenhang (422). Die Route ruft
+/// sie vor dem Replay und vor dem Zustand des Einsatzes (LLH-2494, Muster Eintreffen).
+pub fn pruefe_eingabe(e: &AnrufEingabe) -> Result<GepruefterAnruf, AppError> {
     // Grenzen vor dem Zusammenhang (400 vor 422; LFH-937, design.md D6).
     let notiz = text_opt(e.notiz.as_deref());
     let anrufer_name = text_opt(e.anrufer_name.as_deref());
@@ -200,11 +225,33 @@ pub async fn anlegen_tx(
     } else {
         InfotelefonStatus::Erledigt
     };
+    Ok(GepruefterAnruf {
+        notiz,
+        anrufer_name,
+        rueckruf,
+        status,
+    })
+}
+
+/// Erfasst einen Anruf. Mit Rückrufbedarf beginnt er `offen` und braucht eine Nummer (sonst
+/// 422), ohne beginnt er `erledigt`. Liefert die Kennung.
+pub async fn anlegen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    e: &AnrufEingabe,
+) -> Result<i64, AppError> {
+    let GepruefterAnruf {
+        notiz,
+        anrufer_name,
+        rueckruf,
+        status,
+    } = pruefe_eingabe(e)?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO infotelefon_anruf \
             (einsatz_id, anliegen, notiz, anrufer_name, rueckruf, status, eingang_at, \
-             angelegt_von_id) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+             angelegt_von_id, client_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(einsatz_id)
     .bind(e.anliegen.as_str())
@@ -214,6 +261,7 @@ pub async fn anlegen_tx(
     .bind(status.as_str())
     .bind(&e.eingang_at)
     .bind(benutzer_id)
+    .bind(&e.client_id)
     .fetch_one(&mut *conn)
     .await?;
     Ok(id)

@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { NeuerEintrag } from '../api/etb';
+import type { AnrufEingabe } from '../api/infotelefon';
 import { neueClientId } from './clientId';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
 import type { PersonEintragAktion } from './personEintrag';
@@ -50,6 +51,9 @@ export type OfflineSchreibaktion =
   /** Ein einzelner Eingang gelesen (LLH-1477): Sprung aus dem Verlauf, Toast oder Eingangsband.
    *  Ohne `client_id` wie „Alle gelesen“: der Server quittiert nur eine offene Zeile. */
   | { art: 'benachrichtigung_quittiert'; daten: { benachrichtigung_id: number } }
+  /** Ein Anruf am Informationstelefon (LLH-2494): Name und Rückrufnummer der Bürger liegen bis
+   *  zum Senden hier, wie die Personendaten bei `person`; abgelehnt höchstens 30 Tage. */
+  | { art: 'anruf'; daten: AnrufEingabe }
   | PersonEintragAktion;
 
 export interface AusstehendeSchreibaktion {

@@ -135,6 +135,14 @@ export type OfflineSchreibaktionGesendet =
       einsatzId: number;
       zeitfensterId: number;
       ausgabeId: number;
+    }
+  | {
+      /** Ein vorgemerkter Anruf ist im Protokoll: das Informationstelefon zeigt ihn als eigenen
+       *  sofort, auch hinter eingefrorener Schleuse (LLH-2494). */
+      art: 'anruf';
+      benutzerId: number;
+      einsatzId: number;
+      anrufId: number;
     };
 
 export function meldeOfflineSchreibaktionGesendet(detail: OfflineSchreibaktionGesendet): void {

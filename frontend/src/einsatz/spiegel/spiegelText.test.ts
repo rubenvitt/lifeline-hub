@@ -4,6 +4,7 @@ import {
   antragDatenText,
   antragEinsatzText,
   antragKopierText,
+  antragArtWort,
   antragErfassungsort,
   antragZaehler,
   spiegelStand,
@@ -112,6 +113,11 @@ describe('Hinweisband am Spiegel (LLH-1492, Spec `einsatz-spiegel`)', () => {
     expect(text('abmeldung', { person_ids: [1, 2] })).toBe('2 Personen');
     expect(text('eintreffen', { unangemeldet: { fahrzeuge: [] } })).toBe('unangemeldete Kraft');
     expect(text('eintreffen', { kraft: { objekt_typ: 'einheit', objekt_id: 9 } })).toBe('Kraft');
+    // LLH-2494: Anliegen und Notiz wie bei einer Meldung; Name und Rückrufnummer nicht.
+    expect(
+      text('anruf', { anliegen: 'hinweis', notiz: 'Baum auf Straße', anrufer_name: 'K. M.' }),
+    ).toBe('Hinweis zur Lage: Baum auf Straße');
+    expect(text('anruf', { anliegen: 'xx' })).toBe('');
     // Unlesbare Daten ergeben nichts statt eines Fehlers.
     expect(text('sichtung', { kategorie: 'xx' })).toBe('');
   });
@@ -162,5 +168,9 @@ describe('Hinweisband am Spiegel (LLH-1492, Spec `einsatz-spiegel`)', () => {
       '/einsaetze/7/personen/12',
     );
     expect(antragErfassungsort(7, { art: 'notiz', ziel: {} as never })).toBeNull();
+    expect(antragErfassungsort(7, { art: 'anruf', ziel: {} as never })).toBe(
+      '/einsaetze/7/infotelefon?neu=1',
+    );
+    expect(antragArtWort('anruf')).toBe('Anruf');
   });
 });

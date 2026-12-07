@@ -49,6 +49,7 @@ import { discardFruehereKopplung, useFruehereKopplungCount } from './fruehereKop
 import NichtGesendetListe from './NichtGesendetListe';
 import { useOfflineQueueZaehler } from './useOfflineQueueZaehler';
 import { PERSON_EINTRAG_ABGELEHNT } from './personEintrag';
+import { ANLIEGEN_LABEL } from '../infotelefon/labels';
 import { useAbgelehnteAntraegeAusCache } from '../einsatz/spiegel/abgelehnteAntraege';
 import {
   antragArtWort,
@@ -108,6 +109,10 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
     case 'verletzung':
       // LLH-1138: Art und Registriernummer; der Grund (storniert, nicht anwesend) steht darunter.
       return `${PERSON_EINTRAG_ABGELEHNT[aktion.art]}: ${aktion.bezeichnung}`;
+    case 'anruf':
+      // LLH-2494: das Anliegen; der Grund (Einsatz abgeschlossen, Rechte) steht darunter, der
+      // Anrufer im Inhalt.
+      return `Abgelehnter Anruf: ${ANLIEGEN_LABEL[aktion.daten.anliegen] ?? aktion.daten.anliegen}`;
     default: {
       const nie: never = aktion;
       return `Abgelehnte Offline-Aktion ${JSON.stringify(nie)}`;
