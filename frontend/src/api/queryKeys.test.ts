@@ -377,6 +377,10 @@ describe('einsatzKeys (Factory-Output)', () => {
     expect(einsatzKeys.personenListenzugriffe(1)).toEqual(['einsatz-personen-listenzugriffe', 1]);
     expect(einsatzKeys.personenBestaetiger(1)).toEqual(['einsatz-personen-bestaetiger', 1]);
     expect(einsatzKeys.mitgliedAuswahl(1)).toEqual(['einsatz-mitglieder-auswahl', 1]);
+    expect(einsatzKeys.einsatzleitungKandidaten(1)).toEqual([
+      'einsatz-einsatzleitung-kandidaten',
+      1,
+    ]);
     expect(einsatzKeys.uhsDetail(1, 2)).toEqual(['einsatz-uhs-detail', 1, 2]);
     expect(einsatzKeys.schaden(1, 2)).toEqual(['einsatz-schaden', 1, 2]);
     expect(einsatzKeys.schadenAnhaenge(1, 2)).toEqual(['einsatz-schaden-anhaenge', 1, 2]);

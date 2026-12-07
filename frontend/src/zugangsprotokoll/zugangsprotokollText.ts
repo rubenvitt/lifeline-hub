@@ -232,21 +232,25 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
 }
 
 /**
- * Bestätigtes Deaktivieren der letzten aktiven Einsatzleitung (LLH-2247): die Einsätze im Stand
- * dieses Moments, „Letzte Einsatzleitung in: #12 Hochwasser“. `undefined` ohne Einsatz.
+ * Einsätze einer Zugangsänderung: beim bestätigten Deaktivieren der letzten aktiven
+ * Einsatzleitung (LLH-2247) im Stand dieses Moments, „Letzte Einsatzleitung in: #12 Hochwasser“;
+ * beim Notweg (LLH-2283, `einsatzleitung_bestimmt`) der Einsatz, „Einsatz: #12 Hochwasser“.
+ * `undefined` ohne Einsatz.
  */
-export function einsatzleitungText(a: ZugangsAngaben): string | undefined {
+export function einsatzleitungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
   if (!a.einsaetze?.length) return undefined;
-  return `Letzte Einsatzleitung in: ${a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ')}`;
+  const liste = a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ');
+  if (aktion === 'einsatzleitung_bestimmt') return `Einsatz: ${liste}`;
+  return `Letzte Einsatzleitung in: ${liste}`;
 }
 
 /**
- * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Gegenstelle und die
- * Einsätze ohne Leitung zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides
- * (LLH-2161), etwa „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Einsätze und die
+ * Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
+ * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
  */
-export function aenderungText(a: ZugangsAngaben): string | undefined {
-  const teile = [fristText(a), instanzText(a), einsatzleitungText(a)].filter(
+export function aenderungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
+  const teile = [fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
     (t): t is string => t != null,
   );
   return teile.length > 0 ? teile.join(' · ') : undefined;

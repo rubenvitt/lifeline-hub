@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { Button } from 'antd';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ladeMitglieder } from '../../api/einsaetze';
@@ -9,7 +10,7 @@ import { RechteHinweis } from '../../components/SpeicherHinweis';
 import { NUR_LEITUNG } from '../../components/nurAnsicht';
 import { useRollen } from '../../components/instrument';
 import { darfEinsatzLeiten, darfEinsatzleitungBestimmen } from '../../einsatz/schreibrecht';
-import EinsatzleitungBestimmen from './EinsatzleitungBestimmen';
+import EinsatzleitungBestimmen, { WeitereEinsatzleitungDialog } from './EinsatzleitungBestimmen';
 import MitgliederAbschnitt from '../MitgliederAbschnitt';
 import { useEinstellungenAuftrag, useEinstellungenDaten } from '../EinsatzEinstellungenPage';
 
@@ -40,10 +41,13 @@ export default function EinsatzZugriff() {
     queryKey: einsatzKeys.mitglieder(einsatzId),
     queryFn: () => ladeMitglieder(einsatzId),
   });
-  // LLH-2198: ohne aktive Einsatzleitung bestimmt der Admin der Einsatz-Org eine (Rückweg).
-  const ohneAktiveLeitung =
-    mitgliederQuery.isSuccess &&
-    !mitgliederQuery.data.some((m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv);
+  const [notwegOffen, setNotwegOffen] = useState(false);
+  // LLH-2198/LLH-2283: Admin oder Führungskraft der Einsatz-Org bestimmt im Notweg eine
+  // (weitere) Einsatzleitung; ohne aktive als Warnkasten, sonst über einen Knopf.
+  const aktiveLeitung = (mitgliederQuery.data ?? [])
+    .filter((m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv)
+    .map((m) => m.anzeigename);
+  const ohneAktiveLeitung = mitgliederQuery.isSuccess && aktiveLeitung.length === 0;
 
   // Erst räumen, wenn die Auswahl mit dem Auftrag eingehängt ist: vorher stünde die Sektion noch
   // im Laden, und der Auftrag wäre weg, bevor er wirkt.
@@ -56,8 +60,10 @@ export default function EinsatzZugriff() {
     return <SeitenFehler text="Zugriff nicht ladbar" onWiederholen={daten.neuLaden} />;
   }
   const darfVerwalten = darfEinsatzLeiten(daten.einsatz);
-  const zeigeBestimmen =
-    ohneAktiveLeitung && darfEinsatzleitungBestimmen(daten.einsatz, benutzer ?? null);
+  const darfNotweg = darfEinsatzleitungBestimmen(daten.einsatz, benutzer ?? null);
+  const zeigeBestimmen = ohneAktiveLeitung && darfNotweg;
+  const zeigeNotweg =
+    darfNotweg && !darfVerwalten && mitgliederQuery.isSuccess && aktiveLeitung.length > 0;
 
   return (
     <>
@@ -70,6 +76,18 @@ export default function EinsatzZugriff() {
         <div style={{ marginBottom: token.margin }}>
           <RechteHinweis sichtbar text={daten.rechteGrund(NUR_LEITUNG)} />
         </div>
+      )}
+      {zeigeNotweg && (
+        <div style={{ marginBottom: token.margin }}>
+          <Button onClick={() => setNotwegOffen(true)}>Weitere Einsatzleitung bestimmen …</Button>
+        </div>
+      )}
+      {zeigeNotweg && notwegOffen && (
+        <WeitereEinsatzleitungDialog
+          einsatzId={einsatzId}
+          bisherige={aktiveLeitung}
+          onSchliessen={() => setNotwegOffen(false)}
+        />
       )}
       <MitgliederAbschnitt
         key={einsatzId}
