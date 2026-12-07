@@ -171,6 +171,13 @@ function fensterJeOrdnung(ordnung: EtbOrdnung) {
     ordnung === 'zeit'
       ? fensterOptionen(ETB_CURSOR_ZEIT, SEITENGROESSE)
       : fensterOptionen(ETB_CURSOR, SEITENGROESSE);
+  /*
+   * Der Doppelschritt über `unknown` ist sicher, weil keine Seite je beide Cursorarten sieht: der
+   * Schlüssel trägt die Ordnung (`etbListenFilter`, `ordnung: 'zeit'` nur nach Zeit), also hat jede
+   * Ordnung ihren eigenen Cache-Eintrag. Ein Seitenparameter, den der eine Adapter schrieb, kommt
+   * nur zum selben Adapter und zur `queryFn` derselben Ordnung zurück. Fiele die Ordnung aus dem
+   * Schlüssel, läse der Zeit-Adapter Nummern und umgekehrt — dann trüge der Cast nicht mehr.
+   */
   return optionen as unknown as ReturnType<typeof fensterOptionen<EtbEintragAnzeige, EtbCursor>>;
 }
 
@@ -322,6 +329,8 @@ export default function EtbPage() {
   const etbListenSchluessel = einsatzKeys.etbListe(einsatzId, listenFilter);
   const etbQuery = useInfiniteQuery({
     queryKey: etbListenSchluessel,
+    // Die Casts tragen aus demselben Grund wie in `fensterJeOrdnung`: der Schlüssel trennt die
+    // Caches der Ordnungen, ein Seitenparameter kommt nur zu seiner eigenen Ordnung zurück.
     queryFn: ({ pageParam }) =>
       ordnung === 'zeit'
         ? listeEtb(einsatzId, {
