@@ -32,6 +32,9 @@ export const EINSATZ_KEYS = {
   fahrzeuge: 'einsatz-fahrzeuge',
   material: 'einsatz-material',
   tiere: 'einsatz-tiere',
+  // Tiermarker der Lagekarte (LLH-2492): schlanke Projektion ohne Halter und Freitexte, eigener
+  // Prefix neben der Tierliste, live über `tier`.
+  tierMarker: 'einsatz-tier-marker',
   zonen: 'einsatz-zonen',
   freieZeichen: 'einsatz-freie-zeichen',
   gefahrengebiete: 'gefahrengebiete',
@@ -291,7 +294,7 @@ export const EINSATZ_STREAM_EVENTS = {
   material: [EINSATZ_KEYS.material, EINSATZ_KEYS.uhsDetail],
   // Ablegen und Entfernen einer Tier-Datei verteilen `tier` (LFH-758).
   // Das Detail ist live (LLH-1832, Storno-Sperre); sein Abruf schreibt kein Protokoll.
-  tier: [EINSATZ_KEYS.tiere, EINSATZ_KEYS.tierAnhaenge, EINSATZ_KEYS.tier],
+  tier: [EINSATZ_KEYS.tiere, EINSATZ_KEYS.tierMarker, EINSATZ_KEYS.tierAnhaenge, EINSATZ_KEYS.tier],
   // Der Lagemonitor zeigt die Gefahrenzonen aus seinem Lagebild (LLH-1153).
   lage_zone: [EINSATZ_KEYS.zonen, EINSATZ_KEYS.gefahrengebiete, EINSATZ_KEYS.lagemonitor],
   freies_zeichen: [EINSATZ_KEYS.freieZeichen],
@@ -886,6 +889,7 @@ export const einsatzKeys = {
   schadenAnhaenge: (einsatzId: number, schadenId: number) =>
     [EINSATZ_KEYS.schadenAnhaenge, einsatzId, schadenId] as const,
   tiere: (einsatzId: number) => [EINSATZ_KEYS.tiere, einsatzId] as const,
+  tierMarker: (einsatzId: number) => [EINSATZ_KEYS.tierMarker, einsatzId] as const,
   tiereHalter: (einsatzId: number, personId: number) =>
     [EINSATZ_KEYS.tiere, einsatzId, 'halter', personId] as const,
   tier: (einsatzId: number, tierId: number) => [EINSATZ_KEYS.tier, einsatzId, tierId] as const,
@@ -1681,8 +1685,12 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Aufträge und Lagekarte sowie die Rahmendaten, ohne die sie nicht rendern (Einsatzkopf,
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
  * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
- * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste der Bereitstellungsräume (LLH-1318). Von den Meldungen nur die Rückmeldungen, nicht die
- * Liste.
+ * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste samt Seite der Bereitstellungsräume (LLH-1318, LLH-2492). Von den Meldungen die Rückmeldungen und die festen Ansichten
+ * des Eingangs (offen, Kennzahlen, überfällige Bestätigungen; LLH-2492), nicht die Liste, die Seiten
+ * der abgeschlossenen und den Einzelabruf. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
+ * Ruben 05.12.2026, LLH-2315): die Führungsstelle ohne Adresse, Verbindungen und Vermerke, die
+ * Mitglieder ohne Benutzernamen; die Betroffenen samt Auswahl mit PAT-Nummer
+ * (`offline/lagebildKuerzung.ts`).
  *
  * Bewusst draußen: Druck (ein Schnappschuss), Personen-Audit samt Listenzugriffen der
  * Personenliste (LFH-916, nur für die Einsatzleitung), die Auswahl „Bestätigt von“ am Gerät
@@ -1692,17 +1700,16 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * keine Datei, und Dateinamen an einer UHS können Patienten nennen), HEIC-Vorschau
  * (Object-URLs, nur im Speicher, LFH-759),
  * Snapshot-Dokumente, Pegel, Wetter, Fremdquellen, Org-Einstellungs- und Admin-Keys samt der
- * Modul-Vorgaben am Einsatz (LLH-1183, nur der Editor liest sie, wie die Overrides), die eigene
- * Führungsstelle (LFH-849: Telefon und Verbindungen sind personenbezogen), der
+ * Modul-Vorgaben am Einsatz (LLH-1183, nur der Editor liest sie, wie die Overrides), der
  * Funktionskatalog (LFH-549: Aufträge tragen Snapshot und Auflösung selbst), die externen
  * Stellen (LFH-1194: ohne Netz bleibt die meldende Stelle Freitext; Rufnummern), die
  * Schichtmodelle (LLH-1122: der Einsatz trägt seine Kopie), das Informationstelefon
  * außer seiner Zählung (Rückrufnummern, LFH-554 design.md D8; Zählung seit LLH-2494), die Daten der Fernmeldeskizze (LFH-893: bearbeitet
  * nur mit Server; der Funkplan nennt sie ohne Netz „nicht geladen“), die Bild-Anlagen an
- * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste und mit ihr die
- * Kartenebene „Tiere" (LLH-1123: sie trägt Halterkontakt und Kennzeichnung; ohne Netz zeigt die
- * Karte keine Tiere), von den Bereitstellungsräumen alles außer der Liste (LLH-1318: Detail,
- * Verlauf, Dialogdaten) und die Vorgabe je Funktion (LLH-1421: nur
+ * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste (LLH-1123: sie
+ * trägt Halterkontakt und Kennzeichnung; die Kartenebene „Tiere" liest seit LLH-2492 stattdessen
+ * die schmalen Tiermarker ohne Halter und Freitexte, die im Lagebild liegen), von den Bereitstellungsräumen Verlauf und Dialogdaten (LLH-1318; die Seite
+ * eines Raums liegt seit LLH-2492 darin) und die Vorgabe je Funktion (LLH-1421: nur
  * die Einstellungsseite liest sie, geschrieben wird mit Netz) und die offenen Punkte vor dem
  * Abschluss (LLH-1814: ohne Netz schließt niemand ab).
  * `lagebildOffline.guard.test.ts` vergleicht die Liste mit JEDEM verwalteten Prefix.
@@ -1743,15 +1750,26 @@ export const LAGEBILD_OFFLINE = {
     EINSATZ_KEYS.gefahrengebiete,
     EINSATZ_KEYS.schaeden,
     EINSATZ_KEYS.schadenMarker,
+    // Tiermarker der Karte (LLH-2492): Art, Status, Koordinate; ohne Halter und Freitexte.
+    EINSATZ_KEYS.tierMarker,
     EINSATZ_KEYS.lagemeldungen,
     EINSATZ_KEYS.fuehrungskraefte,
+    // Eigene Führungsstelle (LLH-2492): Gegenstelle in Funkplan und Kommunikationsplan, Marker der
+    // Lagekarte. Gekürzt ohne Adresse, Verbindungen und Vermerke (LFH-849: personenbezogen).
+    EINSATZ_KEYS.fuehrungsstelle,
+    // Mitglieder (LLH-2492): Besetzung in Kommunikationsplan, Organigramm und Skizze; gekürzt ohne
+    // Benutzernamen (Anmeldekennung).
+    EINSATZ_KEYS.mitglieder,
     EINSATZ_KEYS.betreuung,
     EINSATZ_KEYS.evakuierung,
     // Bereitstellungsräume (LLH-1318, Entscheidung Ruben 01.11.2026): die Liste mit Belegung,
     // ungekürzt wie die Betreuungsstellen — Standort und Notiz beschreiben den Raum, keine Person.
-    // Sie trägt die Modulseite, die Kartenebene und den Materialort. Detail, Verlauf und die
+    // Sie trägt die Modulseite, die Kartenebene und den Materialort. Die Seite eines Raums liegt
+    // seit LLH-2492 ebenso ungekürzt darin (lockert LLH-1318, Entscheidung Ruben 05.12.2026,
+    // LLH-2315): ohne sie öffnet sich nach dem Neuladen ohne Netz kein Raum. Verlauf und die
     // Daten der Dialoge (erwartete Kräfte, Stamm-Treffer) bleiben draußen.
     EINSATZ_KEYS.br,
+    EINSATZ_KEYS.brDetail,
     EINSATZ_KEYS.kartenAnsicht,
     EINSATZ_KEYS.kartenbilder,
     // Fremdebenen (LLH-2099): Liste und je Ebene das normierte GeoJSON, damit die Karte ohne Netz
@@ -1767,6 +1785,13 @@ export const LAGEBILD_OFFLINE = {
   /** Einzelne Sub-Keys eines sonst ungelisteten Prefix: `[prefix, einsatzId, sub]`. */
   einsatzUnterKeys: [
     [EINSATZ_KEYS.meldungen, 'rueckmeldungen'],
+    // Meldungseingang in festen Ansichten (LLH-2315/LLH-2492): die Arbeitsliste der Sichter
+    // (offen je Richtung, Kennzahlen, überfällige Bestätigungen); der Text liegt über den
+    // ETB-Eintrag ohnehin auf der Platte. Seiten der abgeschlossenen, Einzelabruf und Vollliste
+    // bleiben draußen.
+    [EINSATZ_KEYS.meldungen, 'offen'],
+    [EINSATZ_KEYS.meldungen, 'kennzahlen'],
+    [EINSATZ_KEYS.meldungen, 'bestaetigung-ueberfaellig'],
     // Kommunikationsplan (LFH-848, design.md D9): die Telefonliste wird gebraucht, wenn der Server
     // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
     // Fernmeldewesens).

@@ -3348,3 +3348,53 @@ describe('BrDetailPage — Auf Karte verorten (LLH-1107)', () => {
     expect(screen.queryByRole('button', { name: /Auf Karte/ })).not.toBeInTheDocument();
   });
 });
+
+describe('BrDetailPage — ohne Netz nach dem Neuladen (LLH-2492, gelockert LLH-1318)', () => {
+  afterEach(() => {
+    cleanup();
+    setzeOnline(true);
+  });
+
+  /** Vom Vorrat auf der Platte hydriert: nur Raum und Rahmen liegen im Cache, kein Abruf läuft. */
+  function renderOhneNetz(): void {
+    setzeOnline(false);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    qc.setQueryData(einsatzKeys.einsatz(1), einsatz());
+    qc.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+    qc.setQueryData(
+      einsatzKeys.brDetail(1, 1),
+      brDetail({ bezeichnung: 'BR Vorhalt', einheiten: [{ id: 10, name: '1. Zug' }] }),
+    );
+    render(
+      <QueryClientProvider client={qc}>
+        <AntApp>
+          <AuthProvider>
+            <RouterProvider
+              router={createMemoryRouter(
+                [{ path: '/einsaetze/:id/bereitstellungsraeume/:brId', element: <BrDetailPage /> }],
+                { initialEntries: ['/einsaetze/1/bereitstellungsraeume/1'] },
+              )}
+            />
+          </AuthProvider>
+        </AntApp>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('zeigt Bezeichnung, Belegung und „Eintreffen buchen“ aus dem Vorrat', async () => {
+    renderOhneNetz();
+    expect(await screen.findByText('1. Zug')).toBeInTheDocument();
+    expect(screen.getAllByText('BR Vorhalt').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Eintreffen buchen' })).toBeInTheDocument();
+  });
+
+  it('der Verlauf nennt den fehlenden Abruf, nicht „Noch keine Belegung“', async () => {
+    renderOhneNetz();
+    await screen.findByText('1. Zug');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Verlauf des Bereitstellungsraums BR Vorhalt' }),
+    );
+    expect(await screen.findByText(/Verlauf konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Belegung')).not.toBeInTheDocument();
+  });
+});

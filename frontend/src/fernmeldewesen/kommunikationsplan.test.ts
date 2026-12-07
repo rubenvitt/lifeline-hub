@@ -23,6 +23,8 @@ import {
 } from './kommunikationsplan';
 import type { Quelle } from '../api/abrufZustand';
 import { mitglied } from '../test/fernmeldenetz';
+import { einsatzKeys } from '../api/queryKeys';
+import { lagebildKuerzen } from '../offline/lagebildKuerzung';
 
 function abschnitt(id: number, p: Partial<Einsatzabschnitt> = {}): Einsatzabschnitt {
   return {
@@ -684,5 +686,34 @@ describe('Katalog „Externe Stellen“ im Kommunikationsplan (LLH-1165)', () =>
     expect(verbindungAusRufnummer(' 0421 112 ')).toEqual({ mittel: 'festnetz', wert: '0421 112' });
     expect(verbindungAusRufnummer('  ')).toBeUndefined();
     expect(verbindungAusRufnummer(null)).toBeUndefined();
+  });
+});
+
+describe('Führungsstelle ohne Netz (LLH-2492)', () => {
+  it('nennt die Verbindungen der gekürzten Führungsstelle „nicht geladen“, nicht leer', () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(7),
+      state: {
+        data: {
+          art: 'mobil',
+          rufname: 'Florian Bremen 11/1',
+          sprechgruppen: [],
+          verbindungen: [{ id: 3, mittel: 'mobil', wert: '0170 1234567' }],
+          fahrzeug_ids: [],
+        } satisfies Fuehrungsstelle,
+      },
+    }).state.data as Fuehrungsstelle;
+    const [stab] = baueKommunikationsplan(
+      quellen({ fuehrungsstelle: { zustand: 'daten', daten: gekuerzt } }),
+    );
+    expect(stab.zeilen[0]).toMatchObject({
+      schluessel: 'fs',
+      verbindungen: [],
+      verbindungenNichtGeladen: true,
+    });
+    const [mitNetz] = baueKommunikationsplan(
+      quellen({ fuehrungsstelle: fs({ rufname: 'Florian Bremen 11/1' }) }),
+    );
+    expect(mitNetz.zeilen[0].verbindungenNichtGeladen).toBeUndefined();
   });
 });

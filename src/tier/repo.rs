@@ -1,4 +1,4 @@
-use super::{TierAnzeige, TierKarte};
+use super::{TierAnzeige, TierKarte, TierMarker};
 use crate::error::AppError;
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -99,6 +99,20 @@ pub async fn liste(
 pub async fn karte_liste(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<TierKarte>, AppError> {
     Ok(sqlx::query_as::<_, TierKarte>(
         "SELECT id, registrier_nr, status, spezies, rufname, antreff_ort, antreff_lat, antreff_lon \
+         FROM einsatz_tier \
+         WHERE einsatz_id = ? AND storniert_at IS NULL AND status IN ('aktiv', 'vermisst') \
+         ORDER BY registrier_nr DESC",
+    )
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Die Tiere der Lagekarte als schmale Marker (LLH-2492): dieselbe Auswahl und Sortierung wie
+/// [`karte_liste`], aber ohne Fundort-Text.
+pub async fn marker(pool: &SqlitePool, einsatz_id: i64) -> Result<Vec<TierMarker>, AppError> {
+    Ok(sqlx::query_as::<_, TierMarker>(
+        "SELECT id, registrier_nr, status, spezies, rufname, antreff_lat, antreff_lon \
          FROM einsatz_tier \
          WHERE einsatz_id = ? AND storniert_at IS NULL AND status IN ('aktiv', 'vermisst') \
          ORDER BY registrier_nr DESC",

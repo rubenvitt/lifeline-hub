@@ -660,6 +660,7 @@ export function useKartenInteraktion({
       }
       if (ziel?.typ === 'tier') {
         qc.invalidateQueries({ queryKey: einsatzKeys.tiere(einsatzId) });
+        qc.invalidateQueries({ queryKey: einsatzKeys.tierMarker(einsatzId) });
         qc.invalidateQueries({ queryKey: einsatzKeys.tier(einsatzId, ziel.id) });
       }
       if (ziel?.typ === 'sammelstelle') {
@@ -888,7 +889,11 @@ export function useKartenInteraktion({
         // Karte verorten" der Tier-Detailseite, deshalb ohne Rückfrage.
         return {
           aufruf: aktualisiereTier(einsatzId, marker.id, { antreff_lat: null, antreff_lon: null }),
-          faecher: [einsatzKeys.tiere(einsatzId), einsatzKeys.tier(einsatzId, marker.id)],
+          faecher: [
+            einsatzKeys.tiere(einsatzId),
+            einsatzKeys.tierMarker(einsatzId),
+            einsatzKeys.tier(einsatzId, marker.id),
+          ],
         };
       case 'sammelstelle':
         // Ebenso: der Bezirk und der Freitext der Sammelstelle bleiben, nur ihr Kartenpunkt geht

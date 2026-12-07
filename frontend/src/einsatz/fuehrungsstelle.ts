@@ -1,5 +1,6 @@
 import type { AbrufZustand } from '../api/abrufZustand';
 import type { Fuehrungsstelle } from '../api/types';
+import { nichtGeladen } from '../offline/lagebildKuerzung';
 
 /**
  * Die eigene Führungsstelle (LFH-849) als Quelle des Funkplans und der Fernmeldeskizze. Anders als
@@ -21,6 +22,10 @@ export const FUEHRUNGSSTELLE_STELLE = 'Führungsstelle';
  * (LFH-1199). Bezeichnung und Standort zählen mit, die Art nicht: sie hat immer einen Wert
  * (LFH-1181, design.md D1). Tabelle, Lücken-Hinweis, Bericht, Skizze, Organigramm und Lagekarte
  * fragen nur hier.
+ *
+ * Ohne Netz kommt die Stelle gekürzt von der Platte (LLH-2492, `offline/lagebildKuerzung.ts`):
+ * ohne Adresse und mit `verbindungen: []`. Hatten Adresse oder Verbindungen Inhalt, nennt die
+ * Marke sie (`nichtGeladen`), und die Stelle bleibt erfasst; die Vermerke zählen nicht.
  */
 export function fuehrungsstelleErfasst(fs: Fuehrungsstelle | null): boolean {
   if (!fs) return false;
@@ -32,6 +37,8 @@ export function fuehrungsstelleErfasst(fs: Fuehrungsstelle | null): boolean {
     fs.verbindungen.length > 0 ||
     fs.sprechgruppen.length > 0 ||
     fs.fahrzeug_ids.length > 0 ||
-    fs.einsatzleiter != null
+    fs.einsatzleiter != null ||
+    nichtGeladen(fs, 'standort_adresse') ||
+    nichtGeladen(fs, 'verbindungen')
   );
 }

@@ -142,6 +142,20 @@ describe('erzeugeQueryClient — Liegezeit der Lagebild-Allowlist (LFH-723, desi
     expect(query?.gcTime).toBe(ETB_FREI_GC_MS);
   });
 
+  it('hält Meldungs-Keys außerhalb der festen Ansichten nur kurz (LLH-2492)', () => {
+    const client = erzeugeQueryClient();
+    const gc = (queryKey: readonly unknown[], gcTime?: number) =>
+      client.defaultQueryOptions(gcTime === undefined ? { queryKey } : { queryKey, gcTime }).gcTime;
+    expect(gc(einsatzKeys.meldungEinzeln(7, 3))).toBe(ETB_FREI_GC_MS);
+    expect(gc(einsatzKeys.meldungenPhase(7, 'abgeschlossen', 'alle'))).toBe(ETB_FREI_GC_MS);
+    expect(gc(einsatzKeys.meldungen(7))).toBe(ETB_FREI_GC_MS);
+    expect(gc(einsatzKeys.meldungenPhase(7, 'offen', 'alle'))).toBe(HOECHSTLIEGEZEIT_MS);
+    expect(gc(einsatzKeys.meldungKennzahlen(7, 'alle'))).toBe(HOECHSTLIEGEZEIT_MS);
+    expect(gc(einsatzKeys.meldungenRueckmeldungen(7))).toBe(HOECHSTLIEGEZEIT_MS);
+    // Eine ausdrückliche Angabe des Aufrufers gewinnt.
+    expect(gc(einsatzKeys.meldungEinzeln(7, 3), 30_000)).toBe(30_000);
+  });
+
   it('lässt ungelistete Keys beim Vorgabewert', () => {
     const client = erzeugeQueryClient();
     expect(client.getQueryDefaults(einsatzKeys.chatNachrichten(7)).gcTime).toBeUndefined();

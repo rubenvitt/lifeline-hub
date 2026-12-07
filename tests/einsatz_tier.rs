@@ -1095,3 +1095,162 @@ async fn tier_etb_eintraege_gehen_live_hinaus() {
     assert!(s.is_success(), "{s}");
     etb.pruefe(&app, &admin, e, "stornieren").await;
 }
+
+// ---------- Tests: schmale Marker-Route (LLH-2492) ----------
+
+#[tokio::test]
+async fn marker_liefert_nur_kartenfelder_offener_und_vermisster_tiere() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let aktiv = tier_anlegen(
+        &app,
+        &admin,
+        e,
+        &json!({
+            "spezies":"hund","rufname":"Rex","kennzeichnung":"CHIP_999",
+            "halter_kontakt":"Frau Geheim, 0170 1234","notiz":"beißt",
+            "antreff_ort":"Hauptstraße 5","antreff_lat":51.93,"antreff_lon":8.87
+        }),
+    )
+    .await;
+    let vermisst = tier_anlegen(
+        &app,
+        &admin,
+        e,
+        &json!({"spezies":"katze","status":"vermisst"}),
+    )
+    .await;
+    let fertig = tier_anlegen(&app, &admin, e, &json!({"spezies":"hund"})).await;
+    let (s, _) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/animals/{fertig}/status"),
+        &admin,
+        Some(&json!({"status":"abgeschlossen","abschluss_grund":"uebergabe_tierarzt","abschluss_ziel":"Tierarzt"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let storniert = tier_anlegen(&app, &admin, e, &json!({"spezies":"hund"})).await;
+    let (s, _) = anfrage_json(
+        &app,
+        "DELETE",
+        &format!("/api/incidents/{e}/animals/{storniert}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e}/animals/marker"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    let liste = v.as_array().unwrap();
+    let ids: Vec<i64> = liste.iter().map(|t| t["id"].as_i64().unwrap()).collect();
+    assert_eq!(
+        ids,
+        vec![vermisst, aktiv],
+        "absteigend nach Registriernummer"
+    );
+    let mut schluessel: Vec<&str> = liste
+        .iter()
+        .find(|t| t["id"] == aktiv)
+        .unwrap()
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    schluessel.sort_unstable();
+    assert_eq!(
+        schluessel,
+        [
+            "antreff_lat",
+            "antreff_lon",
+            "id",
+            "registrier_nr",
+            "rufname",
+            "spezies",
+            "status"
+        ]
+    );
+    let roh = v.to_string();
+    for geheim in [
+        "antreff_ort",
+        "halter_kontakt",
+        "kennzeichnung",
+        "notiz",
+        "Hauptstraße",
+        "CHIP_999",
+    ] {
+        assert!(!roh.contains(geheim), "Marker verrät {geheim}: {roh}");
+    }
+}
+
+#[tokio::test]
+async fn marker_ohne_modulrecht_tiere_ist_403() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let gid = benutzer_anlegen(&app, &admin, "gustav", "fuehrungskraft").await;
+    rolle_setzen(&app, &admin, e, gid, "fuehrungspersonal").await;
+    let gustav = login_cookie(&app, "gustav", "gustavpw1").await;
+    let marker = format!("/api/incidents/{e}/animals/marker");
+    let (s, _) = anfrage_json(&app, "GET", &marker, &gustav, None).await;
+    assert_eq!(s, StatusCode::OK, "Vorbedingung: sichtbar liest er");
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{e}/module-overrides/tiere"),
+        &admin,
+        Some(&json!({"sichtbar":false,"benoetigte_rolle":null})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "Override: {v}");
+    let (s, _) = anfrage_json(&app, "GET", &marker, &gustav, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+/// Org-Grenze: ein Benutzer einer anderen Organisation sieht die Marker eines bestehenden
+/// Einsatzes (mit Tieren) nicht: der Org-Floor des Extractors antwortet 403 `kein_mitglied`
+/// (`fordere_org_zugehoerigkeit`), nie mit den Markern.
+#[tokio::test]
+async fn marker_fremde_organisation_ist_403_kein_mitglied() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    tier_anlegen(
+        &app,
+        &admin,
+        e,
+        &json!({"spezies":"hund","antreff_lat":51.93,"antreff_lon":8.87}),
+    )
+    .await;
+    let marker = format!("/api/incidents/{e}/animals/marker");
+    let (s, v) = anfrage_json(&app, "GET", &marker, &admin, None).await;
+    assert_eq!(
+        s,
+        StatusCode::OK,
+        "Vorbedingung: eigene Org sieht ihn: {v:?}"
+    );
+    assert_eq!(v.as_array().unwrap().len(), 1);
+
+    common::fremde_org_anlegen(
+        &pool,
+        "Fremd-Org",
+        "fremdnutzer",
+        "fremdpw12",
+        "fuehrungskraft",
+    )
+    .await;
+    let fremd = login_cookie(&app, "fremdnutzer", "fremdpw12").await;
+    let (s, v) = anfrage_json(&app, "GET", &marker, &fremd, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v:?}");
+    assert_eq!(v["grund"], "kein_mitglied");
+}

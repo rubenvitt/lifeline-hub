@@ -2,7 +2,7 @@
 titel: Tiere
 gruppen: [alle, fuehrung]
 reihenfolge: 340
-quellen: [frontend/src/pages/TierePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/TiereDetailPage.tsx, frontend/src/pages/tiere/tierHelfer.ts, frontend/src/personen/HalterPicker.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/tiere/TierVerortung.tsx, frontend/src/pages/lagekarte/tierMarker.ts, src/routes/einsatz_tier.rs, src/tier/mod.rs, frontend/src/components/StornoBanner.tsx]
+quellen: [frontend/src/pages/TierePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/pages/TiereDetailPage.tsx, frontend/src/pages/tiere/tierHelfer.ts, frontend/src/personen/HalterPicker.tsx, frontend/src/personen/ZuweisungsDialoge.tsx, frontend/src/components/VerlassenRueckfrage.tsx, frontend/src/pages/tiere/TierVerortung.tsx, frontend/src/pages/lagekarte/tierMarker.ts, src/routes/einsatz_tier.rs, src/tier/mod.rs, frontend/src/components/StornoBanner.tsx, frontend/src/api/queryKeys.ts]
 ---
 
 ## Überblick
@@ -158,6 +158,7 @@ Modul sehen.
 
 ### Ohne Netz
 
-Die Tiere hält die App nicht für die Arbeit ohne Netz vor; erfassen, ändern und verorten gehen
-nur mit Netz ([Arbeiten ohne Netz](ohne-netz.md)). Auch die Ebene „Tiere“ der Lagekarte bleibt
-nach einem Neuladen ohne Netz leer, weil die Liste Halter und Kennzeichnung trägt.
+Die Liste der Tiere und die Seite eines Tiers hält die App nicht für die Arbeit ohne Netz vor,
+weil sie Halter und Kennzeichnung tragen; erfassen, ändern und verorten gehen nur mit Netz
+([Arbeiten ohne Netz](ohne-netz.md)). Die Ebene „Tiere“ der Lagekarte bleibt dagegen auch nach
+einem Neuladen ohne Netz lesbar: Sie zeigt nur Nummer, Spezies, Status, Rufname und Lage.

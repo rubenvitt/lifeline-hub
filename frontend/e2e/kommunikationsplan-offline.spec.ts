@@ -10,9 +10,9 @@ import { anmeldenPerApi } from './anmelde-kern';
 // DIE VORBEDINGUNGEN SIND TEIL DER AUSSAGE:
 //  - Der Plan liegt in der IndexedDB, BEVOR das Netz weggeht (gelesen, nicht erwartet).
 //  - `/api/health` scheitert offline; sonst zeigte die Seite schlicht frisch geladene Daten.
-// Danach: die Nummer steht, die Besetzung sagt „—“ mit dem Grund „nicht geladen“ (die Mitglieder,
-// aus denen sie kommt, bleiben von der Platte fern; i6k6mzed D7), und „Stelle hinzufügen“ ist
-// gesperrt, nicht versteckt.
+// Danach: die Nummer steht, die Besetzung steht wie mit Netz (die Mitglieder liegen seit LLH-2492
+// ohne Benutzernamen auf der Platte; vorher „—“ mit „nicht geladen“, i6k6mzed D7), und „Stelle
+// hinzufügen“ ist gesperrt, nicht versteckt.
 //
 // Mutationsprobe (Prüfliste): ohne den Unter-Key in `LAGEBILD_OFFLINE.einsatzUnterKeys` wird
 // die Vorbedingung rot.
@@ -118,15 +118,19 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
     await page.goto(pfad);
     const tabelle = page.getByRole('region', { name: 'Kommunikationsplan' });
     await expect(tabelle.getByRole('link', { name: NUMMER })).toBeVisible();
+    // Die Besetzung von S2 mit Netz; ohne Netz muss dieselbe stehen.
+    const besetzung = 'nicht vergeben';
+    await expect(tabelle.getByRole('row', { name: /S2/ })).toContainText(besetzung);
 
-    // (1) Vorbedingung: der Plan liegt auf der Platte (Präfix des Fernmeldewesens, LLH-1180), der
-    // übrige Stab nicht.
+    // (1) Vorbedingung: der Plan liegt auf der Platte (Präfix des Fernmeldewesens, LLH-1180), die
+    // Mitglieder auch (LLH-2492), der übrige Stab nicht.
     const planKey = `einsatz-fernmeldewesen/${einsatzId}/kommunikationsplan`;
+    const mitgliederKey = `einsatz-mitglieder/${einsatzId}`;
     await expect.poll(() => vorgehalteneKeys(page), { timeout: 20_000 }).toContain(planKey);
+    await expect.poll(() => vorgehalteneKeys(page), { timeout: 20_000 }).toContain(mitgliederKey);
     const keys = await vorgehalteneKeys(page);
     expect(keys.filter((k) => k.startsWith('einsatz-fernmeldewesen/'))).toEqual([planKey]);
     expect(keys.filter((k) => k.startsWith('einsatz-stab/'))).toEqual([]);
-    expect(keys.filter((k) => k.startsWith('einsatz-mitglieder/'))).toEqual([]);
 
     // (2) Netz weg — und nachweislich weg.
     await page.context().setOffline(true);
@@ -139,11 +143,12 @@ test.describe('Kommunikationsplan ohne Netz (LFH-848)', () => {
       ),
     ).toBe('scheitert');
 
-    // (3) Neu laden: Plan da, Besetzung „—“ mit Grund „nicht geladen“, Bedienung gesperrt.
+    // (3) Neu laden: Plan da, Besetzung wie mit Netz (kein „nicht geladen“), Bedienung gesperrt.
     await page.goto(pfad);
     await expect(page).not.toHaveURL(/\/login/);
     await expect(tabelle.getByRole('link', { name: NUMMER })).toBeVisible();
-    await expect(tabelle.getByTitle('nicht geladen')).toHaveText(/—/);
+    await expect(tabelle.getByRole('row', { name: /S2/ })).toContainText(besetzung);
+    await expect(tabelle.getByTitle('nicht geladen')).toHaveCount(0);
     await expect(page.getByText(/^Stand \d{4} · offline$/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stelle hinzufügen' })).toBeDisabled();
     await expect(

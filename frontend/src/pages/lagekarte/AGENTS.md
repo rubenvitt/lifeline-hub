@@ -71,11 +71,12 @@ diese Zusage.
   `wendeKartenDatenAn` (sie gehen mit `marker`).
 - **Tiere auf der Karte** (LLH-1123, Spec `tier-lagekarte`): Muster der Bereitstellungsräume
   (`alleVerortet`, Objektliste, `?platzieren=tier:<id>`, Sperre an der Datenquelle
-  `pages/lagekarte/tierEbene.ts`, Fach `einsatzKeys.tiere`). Nur `aktiv` und `vermisst` stehen auf der
+  `pages/lagekarte/tierEbene.ts`, Fach `einsatzKeys.tierMarker`). Nur `aktiv` und `vermisst` stehen auf der
   Karte, abgeschlossene und stornierte nie. DV 102 kennt kein Tier ohne Zustand: der Marker bleibt
   ein Kreis mit Kurzzeichen „T“ (`tierMarker.ts`), kein Eigenbau-Zeichen; vermisst heißt Rolle
-  `achtung` plus das Wort „vermisst“. Die Liste trägt Halterkontakt und Kennzeichnung, deshalb
-  bewusst nicht in `LAGEBILD_OFFLINE`.
+  `achtung` plus das Wort „vermisst“. Die Ebene liest die schmalen Marker ohne Fundort als Text
+  (LLH-2492, ohne Netz lesbar: `offline/AGENTS.md`, „Die Lagekarte liest Schäden und Tiere als
+  Marker“); „Ausgewählt“ nennt beim Tier deshalb keinen Fundort.
 - **Sammelstellen auf der Karte** (LLH-1393, Spec `betreuung-lagekarte`): Muster der Tiere
   (`alleVerortet`, Objektliste, `?platzieren=sammelstelle:<bezirk-id>`), Quelle sind die Bezirke
   (`einsatzKeys.evakuierung`), die Sperre ist `evakuierungZugriff`. Markertyp `sammelstelle`, `id` =

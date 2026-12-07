@@ -662,10 +662,10 @@ und die Personendaten brauchen Netz und stehen bis dahin mit Grund gesperrt („
 nicht änderbar“), die versorgende Einheit ebenso („ohne Netz nicht änderbar“); eine Änderung der Personendaten wird nicht vorgemerkt. Ein schon getippter
 Zustand bleibt im Feld stehen und lässt sich mit Netz speichern.
 
-Lesbar bleiben in der Liste Sichtung, Verbleib, Unfallhilfsstelle, Kontamination sowie Priorität
-und Art des Transports. Adresse, Melder, Notiz, Zustand und Fundort liegen nicht auf dem Gerät
-und erscheinen als „nicht geladen“. PAT-Nummer und Fachrichtung liegen ebenfalls nicht dort;
-startet die App ohne Netz neu, findet die Suche eine Person deshalb nicht über die PAT-Nummer. Mehr in [Arbeiten ohne Netz](ohne-netz.md).
+Lesbar bleiben in der Liste Sichtung, Verbleib, Unfallhilfsstelle, Kontamination, PAT-Nummer
+sowie Priorität und Art des Transports; auch nach einem Neustart ohne Netz findet die Suche eine
+Person über die PAT-Nummer. Adresse, Melder, Notiz, Zustand und Fundort liegen nicht auf dem Gerät
+und erscheinen als „nicht geladen“; die Fachrichtung liegt ebenfalls nicht dort. Mehr in [Arbeiten ohne Netz](ohne-netz.md).
 
 ## Grundlagen und Quellen
 

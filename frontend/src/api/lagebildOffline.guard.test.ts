@@ -43,12 +43,25 @@ const ERWARTET_EINSATZ = new Set([
   'gefahrengebiete',
   'einsatz-schaeden',
   'einsatz-schaden-marker',
+  // Tiermarker der Lagekarte (LLH-2492): Art, Status, Koordinate; die Liste `einsatz-tiere` bleibt
+  // draußen (Halterkontakt, Kennzeichnung).
+  'einsatz-tier-marker',
   'einsatz-lagemeldungen',
   'einsatz-fuehrungskraefte',
+  // Eigene Führungsstelle (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315): Funkplan,
+  // Kommunikationsplan und Lagekarte brauchen sie ohne Netz; gekürzt ohne Adresse, Verbindungen
+  // und Vermerke (`offline/lagebildKuerzung.ts`).
+  'einsatz-fuehrungsstelle',
+  // Mitglieder (LLH-2492, LLH-2315): die Besetzung in Kommunikationsplan, Organigramm und Skizze
+  // lebt davon; gekürzt ohne Benutzernamen.
+  'einsatz-mitglieder',
   'einsatz-betreuung',
   // Liste der Bereitstellungsräume mit Belegung (LLH-1318, Entscheidung Ruben 01.11.2026):
-  // ungekürzt wie die Betreuungsstellen; Detail, Verlauf und Dialogdaten bleiben draußen.
+  // ungekürzt wie die Betreuungsstellen; Verlauf und Dialogdaten bleiben draußen.
   'einsatz-br',
+  // Seite eines Raums (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315, lockert LLH-1318):
+  // ungekürzt wie die Liste; ohne sie öffnet sich nach dem Neuladen ohne Netz kein Raum.
+  'einsatz-br-detail',
   // Eigenes Modul seit LLH-1034: Räumungsstand gehört zum Lagebild ohne Netz.
   'einsatz-evakuierung',
   'einsatz-karten-ansicht',
@@ -116,9 +129,21 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(['etb', 7, 'neu'])).toBe(false);
   });
 
-  it('nimmt von den Meldungen nur die Rückmeldungen', () => {
-    expect(istLagebildOfflineKey(['einsatz-meldungen', 7, 'rueckmeldungen'])).toBe(true);
-    expect(istLagebildOfflineKey(['einsatz-meldungen', 7])).toBe(false);
+  it('nimmt von den Meldungen die festen Ansichten (LLH-2492)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'alle'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'intern'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'offen', 'extern'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungKennzahlen(7, 'alle'))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenBestaetigungUeberfaellig(7, 'alle'))).toBe(
+      true,
+    );
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenRueckmeldungen(7))).toBe(true);
+    // Seiten der abgeschlossenen, Einzelabruf und Vollliste bleiben draußen.
+    expect(istLagebildOfflineKey(einsatzKeys.meldungenPhase(7, 'abgeschlossen', 'alle'))).toBe(
+      false,
+    );
+    expect(istLagebildOfflineKey(einsatzKeys.meldungEinzeln(7, 3))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.meldungen(7))).toBe(false);
     expect(istLagebildOfflineKey(['einsatz-meldungen', 7, 'andere'])).toBe(false);
   });
 
@@ -138,9 +163,9 @@ describe('istLagebildOfflineKey', () => {
     expect(istLagebildOfflineKey(einsatzKeys.benachrichtigungVerlauf(7))).toBe(true);
   });
 
-  it('nimmt von den Bereitstellungsräumen nur die Liste (LLH-1318)', () => {
+  it('nimmt von den Bereitstellungsräumen Liste und Seite eines Raums (LLH-1318, gelockert LLH-2492)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.br(7))).toBe(true);
-    expect(istLagebildOfflineKey(einsatzKeys.brDetail(7, 3))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.brDetail(7, 3))).toBe(true);
     expect(istLagebildOfflineKey(einsatzKeys.brVerlauf(7, 3))).toBe(false);
     expect(istLagebildOfflineKey(einsatzKeys.brErwartet(7, 3))).toBe(false);
     expect(istLagebildOfflineKey(einsatzKeys.brStammTreffer(7, 3, 'hlf'))).toBe(false);
@@ -159,6 +184,11 @@ describe('istLagebildOfflineKey', () => {
   it('nimmt die Vorschläge des Maschinen-Eingangs nicht offline (LLH-2112)', () => {
     expect(istLagebildOfflineKey(einsatzKeys.meldungVorschlaege(7))).toBe(false);
     expect(ERWARTET_EINSATZ.has('einsatz-meldung-vorschlaege')).toBe(false);
+  });
+
+  it('nimmt die Tiermarker offline, die Tierliste nicht (LLH-2492)', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.tierMarker(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.tiere(7))).toBe(false);
   });
 
   it('nimmt die Lagebesprechung nicht offline (LLH-1111)', () => {

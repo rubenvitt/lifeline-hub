@@ -191,6 +191,23 @@ pub struct TierKarte {
     pub antreff_lon: Option<f64>,
 }
 
+/// Ein Tier als Marker der Lagekarte (LLH-2492, Lagebild ohne Netz): wie [`TierKarte`], aber ohne
+/// `antreff_ort`. Die Route reicht den Marker auch an Geräte, die ihn offline vorhalten; der
+/// Fundort als Freitext könnte Namen oder Anschrift des Halters tragen und bleibt deshalb im
+/// Tier-Detail. Halter, Kennzeichnung und Notiz fehlen ebenso.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
+pub struct TierMarker {
+    pub id: i64,
+    pub registrier_nr: i64,
+    pub status: TierStatus,
+    pub spezies: Spezies,
+    pub rufname: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub antreff_lat: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub antreff_lon: Option<f64>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
