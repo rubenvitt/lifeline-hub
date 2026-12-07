@@ -14,7 +14,7 @@ Betroffenen, die Kräfte und die Belegung der Unfallhilfsstellen, unten eine Sta
 **keine Namen von Personen** und keinen Meldungstext, spielt keinen Ton und wird nicht bedient: Antippen und
 Ziehen auf den Kacheln bleiben ohne Wirkung.
 
-Den Monitor koppelt die Einsatzleitung mit der Ansicht „Lagemonitor“ (siehe
+Den Monitor koppelt die Einsatzverwaltung mit der Ansicht „Lagemonitor“ (siehe
 [Geräte koppeln](geraete-koppeln.md)). Gekoppelt wird wie bei jedem Gerät (siehe
 [Gerät bedienen](geraet-bedienen.md)).
 Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Kopplung (siehe
@@ -85,7 +85,7 @@ kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abs
 
 ### Livebild der Drohne einschalten
 
-Für die Einsatzleitung: Ist am Einsatz eine Drohnenquelle zugeschaltet, kann der Monitor ihr
+Für die Einsatzverwaltung: Ist am Einsatz eine Drohnenquelle zugeschaltet, kann der Monitor ihr
 Livebild zeigen. Vorgabe ist aus: Personen im Bild wären auf dem Großbild für alle im Raum
 sichtbar.
 
@@ -165,7 +165,7 @@ null, endet sie vorzeitig.
 ### Was der Monitor zeigt und was nicht
 
 Der Monitor zeigt nur Zahlen, die Karte, die Bezeichnungen der nächsten Programmpunkte, in der
-Zeile „Was brennt“ die Namen von Einheiten und Abschnitten und, nur wenn die Einsatzleitung es
+Zeile „Was brennt“ die Namen von Einheiten und Abschnitten und, nur wenn die Einsatzverwaltung es
 eingeschaltet hat, das Livebild der Drohne, keine Personendaten und keine Namen von
 Personen, keine Texte von Meldungen, Aufträgen oder Erinnerungen. Ist ein Modul im Einsatz
 ausgeblendet, fehlt seine Angabe in „Was brennt“ wie im Überblick, ohne dass der Monitor „Stand
@@ -192,9 +192,9 @@ unabhängig von der Kartenansicht, in der sie gezeichnet wurden.
 
 Wie jedes gekoppelte Gerät verliert der Monitor seinen Zugriff mit dem Widerruf, dem Ablauf der
 Kopplung oder dem Abschluss des Einsatzes und zeigt dann „Kopplung beendet“. Für einen
-Dauerbetrieb über 24 Stunden verlängert die Einsatzleitung die Kopplung rechtzeitig (siehe
+Dauerbetrieb über 24 Stunden verlängert die Einsatzverwaltung die Kopplung rechtzeitig (siehe
 [Geräte koppeln](geraete-koppeln.md)).
 
 „Gerät abmelden …“ beendet nur die Anmeldung des Monitors; die Kopplung bleibt in der Liste der
-Einsatzleitung stehen, bis sie abläuft oder widerrufen wird. Zurück kommt der Monitor nur mit
+Einsatzverwaltung stehen, bis sie abläuft oder widerrufen wird. Zurück kommt der Monitor nur mit
 einem neuen Code (siehe [Gerät bedienen](geraet-bedienen.md)).

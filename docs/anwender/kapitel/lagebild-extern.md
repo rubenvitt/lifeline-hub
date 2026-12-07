@@ -8,7 +8,7 @@ quellen: [frontend/src/pages/einstellungen/EinsatzLagebildExtern.tsx, frontend/s
 ## Überblick
 
 Das **Lagebild für Externe** zeigt Stellen ohne Konto, etwa dem Krisenstab des Kreises, der
-Leitstelle oder der Pressestelle, das Lagebild eines Einsatzes im Browser. Die Einsatzleitung gibt
+Leitstelle oder der Pressestelle, das Lagebild eines Einsatzes im Browser. Die Einsatzverwaltung gibt
 dafür je Empfänger einen **Link** aus. Der Link öffnet eine Seite nur zum Lesen, die sich alle
 30 Sekunden selbst aktualisiert.
 
@@ -19,13 +19,13 @@ heißt hier die Zusammenfassung des jüngsten freigegebenen Lagevortrags, nicht 
 eigenen Monitor, der als Anbindung liest, siehe [Externe Lagemonitore](externe-lagemonitore.md).
 
 Der Link führt auf die Instanz, an der er ausgegeben ist. Für Stellen außerhalb des ELW gibt die
-Einsatzleitung ihn deshalb am Hub aus (siehe „ELW und Hub“ unten).
+Einsatzverwaltung ihn deshalb am Hub aus (siehe „ELW und Hub“ unten).
 
 ## Abläufe
 
 ### Link ausgeben
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Im Einsatz „Einstellungen“ und dort „Geräte“ öffnen.
 2. Im Paneel „Lagebild für Externe“ „Link ausgeben“ wählen.
@@ -53,7 +53,7 @@ Einsatz ist abgeschlossen.
 
 ### Link widerrufen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Unter „Einstellungen“, „Geräte“ im Paneel „Lagebild für Externe“ an der Zeile des Empfängers
    „Widerrufen …“ wählen.
@@ -63,7 +63,7 @@ Für die Einsatzleitung:
 
 ### Wer was darf
 
-Links ausgeben und widerrufen darf nur die Einsatzleitung dieses Einsatzes, solange er aktiv ist,
+Links ausgeben und widerrufen darf nur die Einsatzverwaltung dieses Einsatzes, solange er aktiv ist,
 auch an einem Spiegel. Eine andere Führungskraft sieht die Liste nicht. Der Empfänger braucht
 kein Konto und sieht nur dieses eine Lagebild; der Link öffnet nichts anderes in der App.
 
@@ -99,14 +99,14 @@ Abschluss den Link, ohne Eintrag und ohne Namen: die Zeile zeigt dann „widerru
 
 ### ELW und Hub
 
-![Skizze: Ein Link vom ELW trägt die Adresse des ELW und öffnet nur für Empfänger, die das ELW erreichen, etwa im Netz vor Ort. Der Einsatz wird zum Hub gespiegelt, ein Link nicht. Für Stellen von außen wie den Krisenstab des Kreises gibt die Einsatzleitung den Link am Hub aus; dort zeigt er den Stand des letzten Abgleichs.](../bilder/lagebild-extern/skizze-elw-hub.png)
+![Skizze: Ein Link vom ELW trägt die Adresse des ELW und öffnet nur für Empfänger, die das ELW erreichen, etwa im Netz vor Ort. Der Einsatz wird zum Hub gespiegelt, ein Link nicht. Für Stellen von außen wie den Krisenstab des Kreises gibt die Einsatzverwaltung den Link am Hub aus; dort zeigt er den Stand des letzten Abgleichs.](../bilder/lagebild-extern/skizze-elw-hub.png)
 
 Ein Link gilt nur an der Instanz, die ihn ausgegeben hat; er wird nicht gespiegelt. Er trägt die
-Adresse, unter der die Einsatzleitung diese Instanz beim Ausgeben erreicht. Einen am ELW
+Adresse, unter der die Einsatzverwaltung diese Instanz beim Ausgeben erreicht. Einen am ELW
 ausgegebenen Link öffnet deshalb nur, wer das ELW erreicht, etwa im Netz vor Ort. Für Stellen von
-außen, etwa den Krisenstab des Kreises, gibt die Einsatzleitung den Link am Hub aus. Führt das ELW
+außen, etwa den Krisenstab des Kreises, gibt die Einsatzverwaltung den Link am Hub aus. Führt das ELW
 den Einsatz, liegt er am Hub als Spiegel (siehe [Instanzkopplung](instanzkopplung.md)); die
-Einsatzleitung gibt den Link dort genauso aus.
+Einsatzverwaltung gibt den Link dort genauso aus.
 
 Ist der Einsatz ein Spiegel, zeigt die Seite den Stand des letzten Abgleichs. Was die führende
 Stelle nicht überträgt, steht dort als „nicht übertragen“, etwa „Karte: nicht übertragen“.

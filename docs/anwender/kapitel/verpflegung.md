@@ -16,7 +16,7 @@ was dort ausgegeben wurde. Eine Ausgabe kann an eine **Einheit** gehen, die ihr 
 als **Zuführung** an einen Einsatzabschnitt oder an eine **Betreuungsstelle**, wenn dort Betroffene
 versorgt werden; je Zeitfenster zeigt die Seite dann, welche Einheit noch ohne Ausgabe ist.
 
-Dieses Kapitel beschreibt die Sicht der Einsatzleitung. Einsatzleitung und Führungspersonal legen
+Dieses Kapitel beschreibt die Sicht der Einsatzleitung. Einsatzverwaltung und Führungspersonal legen
 Zeitfenster an, zählen an der Ausgabe die Portionen, tragen Ausgaben nach und fordern nach, wenn
 etwas fehlt. Die Bedienung am gekoppelten
 Gerät einer Verpflegungsstelle beschreibt
@@ -44,7 +44,7 @@ Gerät einer Verpflegungsstelle beschreibt
 
 ### Verpflegungsstellen anlegen und in Betrieb nehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Leiste über den Karten „Stellen“ wählen und „Stelle anlegen“ wählen.
 2. „Bezeichnung“ eingeben, etwa „Feldküche BR Sportplatz“, und unter „Art“ „Feldküche“,
@@ -68,7 +68,7 @@ Punkt auf einer großen Karte.
 
 ### Ein Zeitfenster Stellen zuordnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Beim Anlegen im Dialog „Zeitfenster anlegen“ „Art und Stellen“ aufklappen. Bei einem
    bestehenden Zeitfenster auf der Karte „Bedarf bearbeiten“ wählen; „Art“ und „Stellen“ stehen
@@ -106,7 +106,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Ein Zeitfenster anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. „Zeitfenster anlegen“ wählen.
 2. „Bezeichnung“ eingeben, etwa „Mittag“, und unter „Zeitraum“ Beginn und Ende wählen.
@@ -124,7 +124,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Einen Tag aus der Vorlage anlegen
 
-Für Einsatzleitung und Führungspersonal, wenn die Organisation einen Verpflegungsplan führt
+Für Einsatzverwaltung und Führungspersonal, wenn die Organisation einen Verpflegungsplan führt
 (Kapitel [Stammdaten](stammdaten.md)):
 
 1. Im Seitenkopf „Tag aus Vorlage anlegen“ wählen; auf schmalen Bildschirmen liegt es unter
@@ -146,7 +146,7 @@ Für Einsatzleitung und Führungspersonal, wenn die Organisation einen Verpflegu
 
 ### Portionen an der Ausgabe zählen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte des Zeitfensters „Ausgabe öffnen“ wählen. Oben
    stehen „Bedarf“, „ausgegeben“ und „fehlt“, darunter die Leiste mit ausgegeben, Sammlung,
@@ -187,7 +187,7 @@ ausgegeben, ist „Ausgabe nachtragen“ der passendere Weg: dort steht der Zeit
 
 ### Eine Ausgabe nachtragen
 
-Für Einsatzleitung und Führungspersonal, etwa für eine Ausgabe, die schon vorbei ist oder an
+Für Einsatzverwaltung und Führungspersonal, etwa für eine Ausgabe, die schon vorbei ist oder an
 einem anderen Ort stattfand:
 
 1. Auf der Karte „Ausgabe nachtragen“ wählen; ab drei Aktionen liegt es im Menü „Aktionen zu
@@ -211,7 +211,7 @@ einem anderen Ort stattfand:
 
 ### Eine Ausgabe zurücknehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte die Klappe „Ausgaben“ aufklappen oder in der Ausgabeansicht unter „Letzte
    Buchungen“ bei der Ausgabe „Zurücknehmen“ wählen.
@@ -220,7 +220,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Bedarf ändern, nachfordern oder ein Zeitfenster löschen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte „Bedarf bearbeiten“ wählen. Ab drei Aktionen liegt es im Menü „Aktionen zu
    Zeitfenster …“ (drei Punkte). Die Karte zeigt jetzt statt der Zahlen die Felder: Bezeichnung,
@@ -236,7 +236,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Stelle auflösen oder stornieren
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Unter „Stellen“ bei der Stelle „Auflösen“ wählen; bei einer geplanten Stelle liegt es im Menü
    „Aktionen zu Stelle …“.
@@ -410,7 +410,7 @@ Rücknahme stehen nicht darin.
 
 Lesen darf, wer das Modul Verpflegung sieht. Zeitfenster anlegen, ändern und löschen, Portionen
 zählen, Ausgaben nachtragen und zurücknehmen, Stellen anlegen, in Betrieb nehmen, auflösen und
-stornieren dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft
+stornieren dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft
 (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht sind „Zeitfenster
 anlegen“, „Tag aus Vorlage anlegen“ und „Stelle anlegen“ gesperrt, die Karten zeigen keine
 Aktionen und kein „Ausgabe öffnen“, die Stellen keine Aktionen, und in der Ausgabeansicht sind die

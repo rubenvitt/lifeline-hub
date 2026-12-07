@@ -166,7 +166,7 @@ Ein Gefahrengebiet entsteht durch Zeichnen auf der Lagekarte, mit „Gefahrengeb
 
 Lesen kann jede Person im Einsatz. Bewerten, erläutern, die Beurteilung bestätigen und
 umbenennen brauchen das Schreibrecht:
-Einsatzleitung oder Führungspersonal in einem laufenden Einsatz (Kapitel
+Einsatzverwaltung oder Führungspersonal in einem laufenden Einsatz (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht steht über der Matrix der Grund,
 „Umbenennen“ und „Beurteilung bestätigen“ fehlen, und die Zellen lassen sich nicht wählen; die
 Liste „Erläuterungen“ bleibt lesbar.

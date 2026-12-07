@@ -15,9 +15,9 @@ ist kein Tagebuch.
 Mit „@“ erwähnt eine Nachricht Mitglieder oder besetzte Funktionen; wer erwähnt ist, bekommt
 einen Hinweis.
 
-Lesen kann jedes Mitglied des Einsatzes. Schreiben können Einsatzleitung, Führungspersonal und
+Lesen kann jedes Mitglied des Einsatzes. Schreiben können Einsatzverwaltung, Führungspersonal und
 Mitarbeit, solange der Einsatz läuft; Kanäle anlegen, Bezüge setzen und Nachrichten übernehmen
-nur Einsatzleitung und Führungspersonal.
+nur Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -43,7 +43,7 @@ nur Einsatzleitung und Führungspersonal.
 
 ### Einen Kanal anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Über der Kanalliste „Kanal anlegen“ wählen. Auf schmalen Bildschirmen steht dafür „+ Kanal“
    neben der Kanalleiste.
@@ -53,7 +53,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Nachricht ins ETB übernehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Rechts an der Nachricht das Aktionsmenü öffnen und „Zu ETB“ wählen.
 2. Im Dialog „Zu ETB heraufstufen“ den „ETB-Typ“ wählen: „Meldung“ (vorgewählt), „Anordnung“,
@@ -70,7 +70,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Nachricht als Auftrag übernehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Aktionsmenü der Nachricht „Zu Auftrag“ wählen.
 2. Im Dialog „Zu Auftrag heraufstufen“ steht die Nachricht als Zitat über dem Auftragsformular;
@@ -82,7 +82,7 @@ Die Nachricht trägt danach „heraufgestuft zu Auftrag“.
 ### Einen Bezug setzen
 
 Ein Bezug verknüpft eine Nachricht mit einem Objekt des Einsatzes, etwa einer UHS oder einer
-Person. Für Einsatzleitung und Führungspersonal:
+Person. Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Aktionsmenü der Nachricht „Bezug“ wählen.
 2. Im Dialog „Bezug setzen“ den „Typ“ wählen: Schaden, UHS, Person, Lagebericht, Meldung oder
@@ -105,9 +105,9 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 ### Wer was darf
 
 - **Lesen** kann jedes Mitglied des Einsatzes, auch als Beobachter. Statt des Eingabefelds steht
-  dann „Nur Ansicht“ mit dem Grund „nur Einsatzleitung, Führungspersonal und Mitarbeit“.
-- **Schreiben** können Einsatzleitung, Führungspersonal und Mitarbeit. **Kanäle anlegen, Bezüge
-  setzen und Übernehmen** (auch Heraufstufen) bleiben Einsatzleitung und Führungspersonal
+  dann „Nur Ansicht“ mit dem Grund „nur Einsatzverwaltung, Führungspersonal und Mitarbeit“.
+- **Schreiben** können Einsatzverwaltung, Führungspersonal und Mitarbeit. **Kanäle anlegen, Bezüge
+  setzen und Übernehmen** (auch Heraufstufen) bleiben Einsatzverwaltung und Führungspersonal
   vorbehalten; der Mitarbeit sind sie gesperrt. Nach dem Abschluss des Einsatzes ist der Chat nur
   noch lesbar („Einsatz abgeschlossen“).
 - **Bearbeiten und Löschen** kann nur, wer die Nachricht geschrieben hat, auch in der Mitarbeit.
@@ -137,7 +137,7 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 
 ### Kanäle und Ungelesenes
 
-- Jeder Einsatz hat den Kanal **„Allgemein“**; weitere Kanäle legen Einsatzleitung und
+- Jeder Einsatz hat den Kanal **„Allgemein“**; weitere Kanäle legen Einsatzverwaltung und
   Führungspersonal an.
 - Kanäle mit ungelesenen Nachrichten stehen oben und tragen ihre Zahl; danach ordnet die jüngste
   Nachricht. Wer einen Kanal öffnet, hat ihn gelesen. Gelesen wird je Person, nicht je Gerät. Wer

@@ -336,7 +336,7 @@ Werte des Einsatzes rechnet die Seite mit den Vorgaben und zeigt „Basiswerte�
 Ein Fremdsystem mit dem Recht „Rechner nutzen“ ([Anbindungen](anbindungen.md)) rechnet nach
 denselben Regeln, aber auf dem Server: mit den Werten der Organisation und, wenn es welche
 mitschickt, eigenen Werten für diese eine Rechnung. Die Werte eines Einsatzes gelten dort nur für
-den Einsatz, den die Einsatzleitung für das Fremdsystem freigegeben hat, und nur, wenn es nach
+den Einsatz, den die Einsatzverwaltung für das Fremdsystem freigegeben hat, und nur, wenn es nach
 ihnen fragt. Was es rechnet, steht in keinem Einsatz.
 
 ### Verpflegung
@@ -347,7 +347,7 @@ Einsatzkräfte gehören deshalb nicht als Betreuungsstelle hierher.
 
 ### Rechte
 
-Anlegen und melden dürfen Einsatzleitung und Führungspersonal eines laufenden Einsatzes
+Anlegen und melden dürfen Einsatzverwaltung und Führungspersonal eines laufenden Einsatzes
 ([Rechte im Einsatz](rechte-im-einsatz.md)); ohne dieses Recht steht ein Hinweis über der Seite,
 und die Knöpfe sind gesperrt. „Betreuung“ und „Evakuierung“ sind getrennte Module mit eigenen
 Einstellungen ([Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Die Bedienung am gekoppelten Gerät einer Betreuungsstelle beschreibt

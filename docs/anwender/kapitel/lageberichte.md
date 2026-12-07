@@ -96,7 +96,7 @@ sie.
 
 ### Einen Lagebericht per E-Mail, Fax, Matrix oder Threema senden
 
-Für Einsatzleitung und Führungspersonal, mit freigegebenem Bericht:
+Für Einsatzverwaltung und Führungspersonal, mit freigegebenem Bericht:
 
 1. Einen freigegebenen Bericht öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen. Die Adressen stehen je Stelle unter
@@ -310,6 +310,6 @@ Blatt.
 
 Lesen kann jede Person im Einsatz, auch ein Beobachter; ohne Schreibrecht ist „Neuer
 Lagevortrag“ gesperrt, und der Grund steht darüber. Anlegen, schreiben, freigeben und
-fortschreiben brauchen das Schreibrecht: Einsatzleitung oder Führungspersonal in einem laufenden
+fortschreiben brauchen das Schreibrecht: Einsatzverwaltung oder Führungspersonal in einem laufenden
 Einsatz (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Die Lageberichte hält die App für
 die Arbeit ohne Netz nicht vor (Kapitel [Arbeiten ohne Netz](ohne-netz.md)).

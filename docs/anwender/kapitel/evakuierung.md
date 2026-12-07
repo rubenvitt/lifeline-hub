@@ -203,7 +203,7 @@ Rücknahme als Berichtigung.
 
 ### Rechte
 
-Anlegen und melden dürfen Einsatzleitung und Führungspersonal eines laufenden Einsatzes
+Anlegen und melden dürfen Einsatzverwaltung und Führungspersonal eines laufenden Einsatzes
 ([Rechte im Einsatz](rechte-im-einsatz.md)); ohne dieses Recht steht ein Hinweis über der Seite,
 und die Knöpfe sind gesperrt. Die Seite eines Bezirks bleibt lesbar, ohne „Stand melden“ und
 „Bearbeiten“. Wer die Lagekarte nicht sehen darf, sieht unter „Gebiet“ nur die Zahl der Flächen

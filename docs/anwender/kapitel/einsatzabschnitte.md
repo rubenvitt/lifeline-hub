@@ -11,7 +11,7 @@ quellen: [frontend/src/pages/EinsatzabschnittePage.tsx, frontend/src/pages/einsa
 Leitung, Lage, Auftrag, Funkangaben und die Einheiten, die ihm zugeordnet sind; Abschnitte lassen
 sich unterteilen. Die Seite hat zwei Ansichten: die „Gliederung“ zum Pflegen und das
 „Organigramm“, das die Führungsorganisation des Einsatzes zeigt, druckt und in einen Lagebericht
-übernimmt. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen Einsatzleitung und
+übernimmt. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen Einsatzverwaltung und
 Führungspersonal.
 
 ## Abläufe
@@ -19,7 +19,7 @@ Führungspersonal.
 ### Einen Abschnitt nachsehen
 
 1. „Einsatzabschnitte“ öffnen. Die „Gliederung“ zeigt den Baum der Abschnitte mit Lage, Stärke,
-   Zahl der direkt zugeordneten Einheiten und dem Hinweis „ohne Leiter“. Einsatzleitung und
+   Zahl der direkt zugeordneten Einheiten und dem Hinweis „ohne Leiter“. Einsatzverwaltung und
    Führungspersonal finden daneben „Leiter eintragen“ (Ablauf „Einen fehlenden Abschnittsleiter
    eintragen“).
 2. Einen Abschnitt wählen. Rechts stehen seine Angaben, der „Lagezustand“, die „Zugeordneten
@@ -34,7 +34,7 @@ Führungspersonal.
 
 ### Einen Abschnitt anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Seitenkopf „Abschnitt anlegen“ wählen.
 2. „Name“ eintragen, bei Bedarf „Kurzbezeichnung“ und den „Über-Abschnitt“ für einen
@@ -47,7 +47,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Die Lage eines Abschnitts setzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung den Abschnitt wählen.
 2. Unter „Lagezustand“ die Stufe wählen: „nicht beurteilt“, „planmäßig“, „angespannt“ oder
@@ -55,7 +55,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Angabe ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung den Abschnitt wählen.
 2. Auf den Wert der Angabe tippen, etwa auf den Abschnittsleiter; eine leere Angabe heißt
@@ -68,7 +68,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Einen fehlenden Abschnittsleiter eintragen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung beim Abschnitt mit „ohne Leiter“ auf „Leiter eintragen“ klicken. Der
    Abschnitt ist gewählt, und das Feld „Abschnittsleiter“ steht offen.
@@ -99,7 +99,7 @@ Arbeitsplatz währenddessen an den Sprechgruppen ändert, bleibt erhalten.
 
 ### Einen Abschnitt umhängen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung den Abschnitt am Griff vor seinem Namen fassen.
 2. Auf den künftigen Über-Abschnitt ziehen und loslassen. Gestrichelt umrandet sind die Ziele,
@@ -109,7 +109,7 @@ Für Einsatzleitung und Führungspersonal:
 3. Der Hinweis „„…“ unter „…“ verschoben“ (bzw. „„…“ auf die oberste Ebene verschoben“) bietet
    einige Sekunden lang „Rückgängig“ an.
 
-Für Einsatzleitung und Führungspersonal, ohne Ziehen, etwa per Tastatur oder mit Handschuh:
+Für Einsatzverwaltung und Führungspersonal, ohne Ziehen, etwa per Tastatur oder mit Handschuh:
 
 1. Den Abschnitt wählen, im Menü „Weitere Aktionen“ „Verschieben unter …“ wählen.
 2. Im Dialog das Ziel wählen; „Oberste Ebene“ steht zuerst, der jetzige Ort trägt den Zusatz
@@ -120,7 +120,7 @@ Für Einsatzleitung und Führungspersonal, ohne Ziehen, etwa per Tastatur oder m
 
 ### Einheiten im Abschnitt hinzufügen und lösen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung den Abschnitt wählen.
 2. Unter „Zugeordnete Einheiten“ in „Einheit hinzufügen …“ eine Einheit wählen. Einheiten ohne
@@ -139,7 +139,7 @@ Für Einsatzleitung und Führungspersonal:
 Das Menü „⋮“ trägt nur eine Einheit mit eigenem Abschnitt. Eine Einheit mit „über …“ erbt den
 Abschnitt ihrer Über-Einheit und geht mit ihr.
 
-Für Einsatzleitung und Führungspersonal, mit der Maus:
+Für Einsatzverwaltung und Führungspersonal, mit der Maus:
 
 1. Unter „Zugeordnete Einheiten“ die Einheit am Griff vor ihrem Namen fassen und auf einen
    anderen Abschnitt der Gliederung ziehen.
@@ -150,7 +150,7 @@ fehlen Auswahl und Menü.
 
 ### Einen Abschnitt auflösen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Gliederung den Abschnitt wählen.
 2. Unter den Angaben das Menü „Weitere Aktionen“ öffnen, „Auflösen“ wählen und die Rückfrage
@@ -172,7 +172,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Wer was darf
 
-Abschnitte anlegen, ändern und auflösen dürfen Einsatzleitung und Führungspersonal, solange der
+Abschnitte anlegen, ändern und auflösen dürfen Einsatzverwaltung und Führungspersonal, solange der
 Einsatz läuft. „In Lagebericht übernehmen“ erscheint nur für sie und nur, wenn das Modul
 Lageberichte freigegeben ist. Den Stab zeigt das Organigramm allen, die den Einsatz lesen; ein
 Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
@@ -252,7 +252,7 @@ Führungsstelle und den Führungsfunktionen der Mitglieder. Im Kasten der Einsat
 Rufname der eigenen Führungsstelle, sobald sie in den Einsatzdaten erfasst sind, und darunter der
 Einsatzleiter mit „seit“, wie er in „Einsatzdaten“ festgelegt ist (siehe
 [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Ist keiner festgelegt, steht dort „Leitung
-nicht erfasst“; die Rolle Einsatzleitung im „Zugriff“ macht niemanden zum Einsatzleiter. An der
+nicht erfasst“; die Rolle Einsatzverwaltung im „Zugriff“ macht niemanden zum Einsatzleiter. An der
 Wurzel steht keine Stärke; die Gesamtstärke zeigt die Kräfteübersicht. Abschnitte und Einheiten
 zählen wie in der Gliederung: Eine Untereinheit, die selbst in einem anderen Abschnitt steht, hängt
 dort mit „aus“ und dem Namen ihrer Einheit, und diese zählt sie nicht mehr mit.

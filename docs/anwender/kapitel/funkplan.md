@@ -14,7 +14,7 @@ erreichbar ist, als Tabelle, als taktische **Fernmeldeskizze** oder als Liste de
 und nennt die Lücken. Der **Kommunikationsplan** sammelt die Verbindungen zu Stellen außerhalb der
 Gliederung, etwa zur Leitstelle oder zu Behörden. Das Modul braucht keinen Stab: Auch ein ELW 1
 ohne Stab funkt und plant damit. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen
-Einsatzleitung und Führungspersonal.
+Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -37,7 +37,7 @@ Einsatzleitung und Führungspersonal.
 
 ### Eine Sprechgruppe aus den Lücken zuordnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Reiter „Funkplan“ oder „Sprechgruppen“ im Paneel „Lücken“ unter „Einsatzlokale
    Sprechgruppen ohne Zuordnung“ oder „Sprechgruppen mit nur einem Teilnehmer“ die Sprechgruppe
@@ -75,7 +75,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Teilnehmer in der Kanalbelegung hinzufügen und lösen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen und „Teilnehmer
    hinzufügen …“ wählen. Es öffnet sich derselbe Dialog wie bei den Lücken, etwa „DMO 505
@@ -88,7 +88,7 @@ Eintrag.
 
 ### Eine Sprechgruppe bearbeiten oder entfernen
 
-Für Einsatzleitung und Führungspersonal, nur bei einsatzlokalen Sprechgruppen:
+Für Einsatzverwaltung und Führungspersonal, nur bei einsatzlokalen Sprechgruppen:
 
 1. Im Reiter „Sprechgruppen“ in der Zeile der Sprechgruppe das Menü ⋮ öffnen.
 2. „Bearbeiten …“ öffnet einen Dialog mit Bezeichnung, Betriebsart, Netz, Sicherheit und Hinweis;
@@ -120,7 +120,7 @@ den neuen Stand; die Sprechgruppe wird dann nicht entfernt.
 
 ### In der Skizze einer Stelle eine Sprechgruppe zuordnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Fernmeldeskizze die Stelle wählen, etwa einen Abschnitt oder eine Einheit.
 2. Rechts unter „Eigenschaften“ oder im Menü des Elements „Verbinden mit …“ wählen (Taste V).
@@ -141,7 +141,7 @@ der Schiene wegzieht.
 
 ### In der Skizze eine Sprechgruppe bearbeiten
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Fernmeldeskizze die Schiene der Sprechgruppe wählen. Rechts unter „Eigenschaften“ stehen
    „Betriebsart“, „Bezeichnung“, „Netz“, „Sicherheit“ und „Hinweis“.
@@ -198,7 +198,7 @@ Mitglieder dieselbe Funktion, nennt der Kommunikationsplan alle Namen alphabetis
 das Sachgebiet einmal. Lassen sich die Mitglieder nicht laden, steht als Besetzung „—“ mit dem
 Grund, und die Skizze nennt „Mitglieder: nicht geladen“. Bei Einführung des Moduls galt die
 Rollen-Vorgabe des früheren Moduls „Stab“ auch für das Fernmeldewesen, eine Ausblendung des
-Stabs nicht. Kommunikationsplan und Fernmeldeskizze pflegen Einsatzleitung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
+Stabs nicht. Kommunikationsplan und Fernmeldeskizze pflegen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
 übernehmen“ das Modul Aufträge. Auf schmalen Bildschirmen und ohne Netz lässt sich die Skizze nicht
 bearbeiten; was sie ohne Netz zeigt, steht unter „Ohne Netz“. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).

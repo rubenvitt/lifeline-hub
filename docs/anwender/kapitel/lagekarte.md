@@ -176,7 +176,7 @@ frühere Stände wieder.
 
 ### Ebenen für alle in der Kartenansicht speichern
 
-Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
+Für Einsatzverwaltung und Führungspersonal in einem laufenden Einsatz.
 
 1. Ebenen, Fachebenen oder die Kartengrundlage so schalten, wie die Karte für alle aussehen soll.
    Solange das nicht gespeichert ist, gilt es nur an diesem Gerät.
@@ -190,7 +190,7 @@ Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
 
 ### Eine Kartenansicht anlegen, umbenennen oder löschen
 
-Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
+Für Einsatzverwaltung und Führungspersonal in einem laufenden Einsatz.
 
 1. Im Paneel „Kartenansicht“ neben der Auswahl „Ansichts-Aktionen“ (⋮) wählen.
 2. Für eine neue Ansicht „Neue Ansicht …“ wählen, einen Namen eintragen, etwa „Verkehrslage“, und
@@ -205,7 +205,7 @@ Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
 
 ### Den Stand der Lage sichern
 
-Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz, etwa vor einer
+Für Einsatzverwaltung und Führungspersonal in einem laufenden Einsatz, etwa vor einer
 Lagebesprechung.
 
 1. Unten links an der Karte „Stand sichern“ wählen. Gibt es schon gesicherte Stände, steht der
@@ -257,7 +257,7 @@ Lesen genügt: jede Person im Einsatz kann exportieren.
 
 ### Eine Fremdebene hinzufügen
 
-Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz. Eine Fremdebene zeigt Daten
+Für Einsatzverwaltung und Führungspersonal in einem laufenden Einsatz. Eine Fremdebene zeigt Daten
 Dritter auf der Karte, etwa Suchgebiete eines Nachbarkreises als GeoJSON, KML oder KMZ.
 
 1. Im Kopf der Seite unter „Weitere Aktionen zur Lagekarte“ (auf schmalen Bildschirmen „Weitere“)
@@ -277,7 +277,7 @@ Dritter auf der Karte, etwa Suchgebiete eines Nachbarkreises als GeoJSON, KML od
    Ebene gibt.
 2. Die Zeile einer Fremdebene wählen, um sie ein- oder auszublenden. Das gilt nur an diesem
    Arbeitsplatz.
-3. Für Einsatzleitung und Führungspersonal: am Menü der Zeile „Umbenennen …“, „Farbe …“ oder
+3. Für Einsatzverwaltung und Führungspersonal: am Menü der Zeile „Umbenennen …“, „Farbe …“ oder
    „Entfernen …“ wählen. Die Farbe ist einer von sechs Tönen (Indigo, Petrol, Pflaume, Oliv,
    Violett, Ocker).
 4. „Entfernen …“ steht rot unter einem Trenner und fragt nach. Nach „Entfernen“ verschwindet die
@@ -308,7 +308,7 @@ die Meldung, wie viele Teile schon angelegt sind.
 
 ### Drohnenbild aus Suchlage zuschalten oder abschalten
 
-Für die Einsatzleitung in einem laufenden Einsatz. Voraussetzung ist eine Anbindung „Suchlage
+Für die Einsatzverwaltung in einem laufenden Einsatz. Voraussetzung ist eine Anbindung „Suchlage
 (Drohne)“ der Organisation (Kapitel [Anbindungen](anbindungen.md)).
 
 1. In der Leiste unter „Ebenen“ die Gruppe „Fachebenen“ und darin „Drohne“ aufklappen. Unter der
@@ -735,10 +735,10 @@ dem die Quelle zugeschaltet ist.
 
 Lesen, Ebenen schalten, Messen und Exportieren gehen mit jeder Rolle. Verorten, Zeichnen, Zeichen
 setzen und Fremdebenen hinzufügen, ändern und entfernen brauchen das Schreibrecht im Einsatz:
-Einsatzleitung oder Führungspersonal in einem laufenden Einsatz (Kapitel
+Einsatzverwaltung oder Führungspersonal in einem laufenden Einsatz (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht fehlt der Knopf „Zeichnen“, und
 „Fremdebene hinzufügen …“ steht nicht im Menü. Das Drohnenbild aus Suchlage schaltet nur die
-Einsatzleitung in einem laufenden Einsatz zu und ab; Drohnenlage, Livebild und Fotos sieht jede
+Einsatzverwaltung in einem laufenden Einsatz zu und ab; Drohnenlage, Livebild und Fotos sieht jede
 Person, die die Lagekarte des Einsatzes lesen darf.
 
 ### Bereitstellungsräume

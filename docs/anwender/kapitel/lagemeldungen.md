@@ -19,7 +19,7 @@ Lagekarte.
 
 ### Eine Lagemeldung erfassen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Bereich „Lage“ „Lagemeldungen“ öffnen und im Seitenkopf „Lagemeldung erfassen“ wählen.
    Steht noch keine Lagemeldung da, steht der Knopf auch in der leeren Ansicht. Der Dialog
@@ -78,7 +78,7 @@ Dieselbe Lagemeldung lässt sich auch im Modul „Meldungen“ erfassen, mit der
 
 ### Lagemeldungen als gesehen markieren
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Bereich „Lage“ „Lagemeldungen“ öffnen. Noch nicht zur Kenntnis genommene Lagemeldungen
    tragen die Marke „Neu“.
@@ -89,7 +89,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Lage-Text und Ort einer Lagemeldung ändern
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Meldungen im Einsatz freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Meldungen im Einsatz freigegeben ist:
 
 1. In der Zeile der Lagemeldung „Bearbeiten“ wählen. Auf der Lagekarte heißt der Knopf in der
    Ansicht „Auswahl“ „Lage-Angaben bearbeiten“.
@@ -165,7 +165,7 @@ Passt nichts zum Filter, steht „Keine Lagemeldung passt zum Filter“ mit „F
 ### Rechte und ohne Netz
 
 Erfassen und übernehmen dürfen alle, die im Modul „Meldungen“ schreiben dürfen:
-Einsatzleitung und Führungspersonal eines laufenden Einsatzes (Kapitel
+Einsatzverwaltung und Führungspersonal eines laufenden Einsatzes (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Fehlt das Recht, steht im Seitenkopf „Nur Ansicht“
 mit dem Grund, etwa „Modul Meldungen gesperrt“. Ohne Netz merkt die App eine erfasste Lagemeldung
 vor und sendet sie, sobald die Verbindung zurück ist.

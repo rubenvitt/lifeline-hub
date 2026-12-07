@@ -17,7 +17,7 @@ Bereitstellungsraum, immer an höchstens einem Ort.
 Die Führung liest hier, was einsatzbereit, im Einsatz oder ausgefallen ist und wo es liegt.
 Das Menü „Weitere Aktionen“ steht am rechten Rand der Tabelle fest, auch wenn sie quer rollt; den
 Ort wählt die Auswahl an der Zelle, ohne dass die Tabelle springt. Disponieren und ändern dürfen
-Einsatzleitung und Führungspersonal.
+Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -51,7 +51,7 @@ Einsatzleitung und Führungspersonal.
 
 ### Material aus dem Stamm disponieren
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. „Material disponieren“ wählen.
 2. Unter „Material“ einen Posten wählen und bei einem Verbrauchsgut die „Menge“ eingeben. Bei
@@ -68,7 +68,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Ad-hoc-Material erfassen
 
-Für Einsatzleitung und Führungspersonal, wenn ein Posten nicht im Materialstamm steht:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Posten nicht im Materialstamm steht:
 
 1. „Ad-hoc-Material“ wählen.
 2. „Bezeichnung“ und „Menge“ eingeben. Unter „Art“ steht bei Menge 1 „Gerät“, ab Menge 2
@@ -88,7 +88,7 @@ Bereitstellungsraum“ unten).
 
 ### Den Ort ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Spalte „Ort“ den Ort des Postens wählen, bei einem Posten ohne Ort „ohne Ort“.
 2. Den neuen Ort wählen. Die Auswahl bietet „ohne Ort“ zuerst, dann je eine Gruppe
@@ -103,7 +103,7 @@ Auswahl. Lehnt die App ab, steht der Grund an der Angabe.
 
 ### Material ausgeben
 
-Für Einsatzleitung und Führungspersonal, wenn von einem Verbrauchsgut etwas ausgeht, etwa Decken
+Für Einsatzverwaltung und Führungspersonal, wenn von einem Verbrauchsgut etwas ausgeht, etwa Decken
 an Betroffene:
 
 1. In der Spalte „Menge“ „Ausgeben“ wählen.
@@ -128,7 +128,7 @@ ausgegeben“.
 
 ### Menge und Art ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Bei einem Verbrauchsgut in der Zeile „Weitere Aktionen“ öffnen und „Menge ändern …“ wählen.
 2. Unter „Menge“ die neue Gesamtmenge eintragen, mindestens 1 und nie weniger als die
@@ -145,7 +145,7 @@ macht ihn wieder zu dem einen Stück, mit Menge 1.
 
 ### Status und Bemerkung ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Spalte „Status“ einen Status wählen. Ein Gerät kennt einsatzbereit, im Einsatz, defekt,
    verbraucht und Desinfektion nötig, ein Verbrauchsgut einsatzbereit, im Einsatz und defekt.
@@ -161,7 +161,7 @@ Seitenblick der Kräfteübersicht; dort steht am Hinweis „Desinfektion nötig�
 
 ### Angaben eines Ad-hoc-Postens korrigieren
 
-Für Einsatzleitung und Führungspersonal, etwa bei einem Tippfehler in der Bezeichnung:
+Für Einsatzverwaltung und Führungspersonal, etwa bei einem Tippfehler in der Bezeichnung:
 
 1. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Angaben ändern …“ wählen.
 2. „Bezeichnung“, „Kategorie“, „Trägerorganisation“ oder unter „Weitere Angaben“ die
@@ -176,7 +176,7 @@ ist gesperrt: seine Angaben stehen im Materialstamm.
 
 ### Einen Posten aufteilen
 
-Für Einsatzleitung und Führungspersonal, wenn ein Teil der Menge woanders gebraucht wird:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Teil der Menge woanders gebraucht wird:
 
 1. Bei einem Verbrauchsgut in der Zeile „Weitere Aktionen“ öffnen und „Aufteilen …“ wählen.
 2. Unter „Menge abteilen“ die Menge für die neue Zeile eingeben, von 1 bis eins unter der
@@ -199,7 +199,7 @@ Verbrauchsgut „Aufteilen · aufgebraucht“. Ein Gerät hat den Eintrag nicht.
 
 ### Material aus dem Einsatz nehmen
 
-Für Einsatzleitung und Führungspersonal, wenn ein Posten den Einsatz verlässt:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Posten den Einsatz verlässt:
 
 1. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Aus dem Einsatz nehmen“ wählen, auf
    dem Handy ebenso im Menü der Karte. Eine Rückfrage gibt es nicht.
@@ -216,7 +216,7 @@ Für Einsatzleitung und Führungspersonal, wenn ein Posten den Einsatz verlässt
 
 ### Eine Fehldisposition stornieren
 
-Für Einsatzleitung und Führungspersonal, wenn ein Posten versehentlich disponiert wurde:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Posten versehentlich disponiert wurde:
 
 1. In der Zeile des Postens „Weitere Aktionen“ öffnen und „Stornieren“ wählen. Liegt der Posten
    an einem Ort, steht dort „Stornieren · zugeordnet“ gesperrt; dann zuerst den Ort lösen oder
@@ -405,7 +405,7 @@ zurück und führt an die Zeile.
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Material sieht. Disponieren, ändern, aufteilen, aus dem Einsatz nehmen und
-stornieren dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel
+stornieren dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Der Ort gehört dem Material: Wer Material ändern
 darf, setzt jede Ortsart, auch eine Einheit ohne Recht auf das Modul Einheiten. Wer ein Modul
 nicht sieht, liest an seiner Stelle „zugeordnet“, und die Auswahl bietet diese Ortsart nicht an.

@@ -214,7 +214,7 @@ das Gerät nicht. „Zuletzt“ schreibt er nur alle fünf Minuten fort, darunte
   ab. Sobald das Gerät den Server erreicht, meldet es sich ab und räumt das vorgehaltene Lagebild.
   Konto, Passwort und zweiter Faktor bleiben unverändert.
 - Die eigene, laufende Anmeldung steht ohne „Beenden“ da: Sie endet über „Abmelden“.
-- Gekoppelte Geräte erscheinen nicht in der Liste; sie widerruft die Einsatzleitung (siehe
+- Gekoppelte Geräte erscheinen nicht in der Liste; sie widerruft die Einsatzverwaltung (siehe
   [Gerät verloren](geraet-verloren.md)).
 
 Dieselbe Liste für jede Person ihrer Organisation öffnet ein System-Admin in der Verwaltung unter

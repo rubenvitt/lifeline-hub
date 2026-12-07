@@ -14,14 +14,14 @@ sich in einem festen Abstand wiederholen.
 Neben den von Hand angelegten Erinnerungen entstehen automatische: aus Wiedervorlagen im
 Einsatztagebuch, aus Sofortmeldungen, aus Fristen an Aufträgen und aus Ablösungen.
 
-Lesen dürfen alle mit Zugang zum Einsatz. Anlegen und Abschließen dürfen Einsatzleitung und
+Lesen dürfen alle mit Zugang zum Einsatz. Anlegen und Abschließen dürfen Einsatzverwaltung und
 Führungspersonal, solange der Einsatz läuft (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
 
 ### Eine Erinnerung anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Einsatz „Erinnerungen“ öffnen und „Erinnerung anlegen“ wählen.
 2. Im Formular „Neue Erinnerung“ den „Titel / Anlass“ eintragen, bei Bedarf eine „Beschreibung
@@ -120,7 +120,7 @@ Die automatischen Erinnerungen, die an ihrem Anlass zählen, fehlen dort wie in 
 ### Wer den Hinweis bekommt
 
 „Erinnerung fällig“ geht an die Personen, die im Einsatz die unter „Empfänger/Funktion (optional)“
-gewählte Funktion besetzen und schreiben dürfen (Einsatzleitung, Führungspersonal); für EL zuerst
+gewählte Funktion besetzen und schreiben dürfen (Einsatzverwaltung, Führungspersonal); für EL zuerst
 an den Einsatzleiter der Führungsstelle (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 Besetzt niemand die Funktion, wenn die Erinnerung fällig wird, bekommt den Hinweis, wer die
 Erinnerung angelegt hat; darf diese Person im Einsatz nicht mehr schreiben, bekommt ihn die

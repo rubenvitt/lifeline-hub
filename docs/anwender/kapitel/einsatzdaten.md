@@ -14,11 +14,11 @@ Adresse, Koordinate und Kartenausschnitt, „Ablauf“ mit den Programmpunkten d
 „Erstmeldung“ und „Eigene Führungsstelle“ mit dem Einsatzleiter, am breiten Schirm in zwei
 Spalten. Darunter folgen „Führung“, wenn die Organisation gekoppelt und die Führung je Einsatz
 eingeschaltet ist, und zuletzt „Einsatzabschluss“: am laufenden Einsatz nur für die
-Einsatzleitung, am abgeschlossenen für alle, die ihn lesen. Im Seitenkopf öffnen „Einsatzbericht –
+Einsatzverwaltung, am abgeschlossenen für alle, die ihn lesen. Im Seitenkopf öffnen „Einsatzbericht –
 Druckansicht“ und „Einsatzakte – Druckansicht“ die beiden Druckstücke des Einsatzes; die
-Einsatzleitung findet dort auch „Zugriff verwalten“. Lesen können alle Mitglieder des Einsatzes.
-Ändern dürfen Einsatzleitung und Führungspersonal sowie die Administration der Organisation, der
-der Einsatz gehört. Wer in den Einsatz darf, regelt die Einsatzleitung in den Einstellungen unter
+Einsatzverwaltung findet dort auch „Zugriff verwalten“. Lesen können alle Mitglieder des Einsatzes.
+Ändern dürfen Einsatzverwaltung und Führungspersonal sowie die Administration der Organisation, der
+der Einsatz gehört. Wer in den Einsatz darf, regelt die Einsatzverwaltung in den Einstellungen unter
 „Zugriff“ (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
@@ -129,7 +129,7 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 
 ### Zum Zugriff wechseln
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Im Seitenkopf „Zugriff verwalten“ wählen (am Handy unter „Weitere“).
 2. Es öffnen sich die Einstellungen des Einsatzes im Reiter „Zugriff“; die Abläufe dort stehen in
@@ -139,11 +139,11 @@ Für die Einsatzleitung:
 
 ### Wer was darf
 
-- **Angaben und eigene Führungsstelle** ändern Einsatzleitung und Führungspersonal sowie die
+- **Angaben und eigene Führungsstelle** ändern Einsatzverwaltung und Führungspersonal sowie die
   Administration der Organisation des Einsatzes, solange der Einsatz läuft. Wer das nicht darf,
-  sieht den Hinweis „nur Einsatzleitung, Führungspersonal oder System-Admin der Organisation“.
+  sieht den Hinweis „nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation“.
 - **Zugriff** (Mitglieder, Rollen, Führungsstelle je Mitglied) verwaltet nur die
-  Einsatzleitung, in den Einstellungen des Einsatzes. Nur sie sieht den Sprung „Zugriff
+  Einsatzverwaltung, in den Einstellungen des Einsatzes. Nur sie sieht den Sprung „Zugriff
   verwalten“.
 - Was die Rollen im Einzelnen bedeuten, steht in [Rechte im Einsatz](rechte-im-einsatz.md).
 - **Führung:** Gehört der Einsatz einer gekoppelten Organisation und ist die Führung je Einsatz
@@ -185,7 +185,7 @@ Für die Einsatzleitung:
   „Führungsfahrzeuge“ bietet nur disponierte Fahrzeuge an und nur, wenn das Modul Fahrzeuge
   freigegeben ist.
 - Der **Einsatzleiter** ist die Person, die den Einsatz nach FwDV 100 führt. Die Rolle
-  Einsatzleitung im „Zugriff“ ist nur ein Recht und macht niemanden zum Einsatzleiter. Die
+  Einsatzverwaltung im „Zugriff“ ist nur ein Recht und macht niemanden zum Einsatzleiter. Die
   Kopfleiste, die Wurzel des Organigramms, die Zeile der Führungsstelle im Funkplan, die
   Lagebericht-Übernahmen und der Einsatzbericht zeigen alle denselben Einsatzleiter. Ist keiner
   festgelegt, steht dort „nicht erfasst“.
