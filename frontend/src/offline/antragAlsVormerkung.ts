@@ -31,6 +31,7 @@ const VERWEISFELDER: Readonly<Record<string, readonly string[]>> = {
   registrierung: ['haushalt_id'],
   abmeldung: ['haushalt_id', 'person_ids'],
   eintreffen: ['nachforderung_id', 'kraft', 'vorlage'],
+  schaden: ['geschaedigt_person_id', 'geschaedigt_personal_id', 'geschaedigt_organisation_id'],
   ausgabe: [
     'nachforderung_id',
     'verpflegungsstelle_id',
@@ -83,6 +84,10 @@ function aktionAus(a: SpiegelAntragAnzeige): OfflineSchreibaktion | null {
         name: 'Kraft',
         daten,
       };
+    case 'schaden':
+      // LLH-2495: die Seite kennt Typ und Ort aus `daten`; die Geschädigten nennt der Antrag nur
+      // über fremde Kennungen.
+      return { art: 'schaden', bezeichnung: '', daten };
     case 'sichtung':
     case 'anlass':
     case 'verbleib':

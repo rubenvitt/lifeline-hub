@@ -243,6 +243,8 @@ impl Ablauf<'_> {
                         geschaedigt_kontakt: None,
                         geschaedigt_personal_id: None,
                         geschaedigt_organisation_id: None,
+                        client_id: None,
+                        erfasst_at: None,
                     },
                 )
                 .await?;

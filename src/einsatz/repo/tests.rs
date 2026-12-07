@@ -359,6 +359,8 @@ async fn schwaerzung_loescht_schaden_anhaenge_und_haelt_den_etb_nachweis() {
             geschaedigt_kontakt: None,
             geschaedigt_personal_id: None,
             geschaedigt_organisation_id: None,
+            client_id: None,
+            erfasst_at: None,
         },
     )
     .await

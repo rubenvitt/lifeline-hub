@@ -307,25 +307,35 @@ pub async fn abschliessen_tx(
     neuer_status: &str,
     von_id: i64,
     jetzt: &str,
-) -> Result<(), AppError> {
+    erfasst_at: Option<&str>,
+) -> Result<AbschlussErgebnis, AppError> {
     if neuer_status != STATUS_ERLEDIGT && neuer_status != STATUS_QUITTIERT {
         return Err(AppError::Validation("Ungültiger Zielstatus".into()));
     }
+    // Ein vorgemerkter Abschluss (LLH-2495, ADR-0166) schreibt seine Erfassungszeit; ohne sie gilt
+    // die Serverzeit wie bisher.
+    let zeitpunkt = erfasst_at.unwrap_or(jetzt);
     let getroffen = sqlx::query(
-        "UPDATE erinnerung SET status = ?, erledigt_at = ? WHERE id = ? AND status = ?",
+        "UPDATE erinnerung SET status = ?, erledigt_at = ? WHERE id = ? AND status = ? \
+           AND (wieder_geoeffnet_at IS NULL OR ? IS NULL OR wieder_geoeffnet_at <= ?)",
     )
     .bind(neuer_status)
-    .bind(jetzt)
+    .bind(zeitpunkt)
     .bind(id)
     .bind(STATUS_OFFEN)
+    .bind(erfasst_at)
+    .bind(erfasst_at)
     .execute(&mut *conn)
     .await?
     .rows_affected();
     if getroffen == 0 {
-        // Zustandsverletzung, kein Feldfehler → 422 (`src/AGENTS.md`, Statuscode-Konvention).
-        return Err(AppError::UnprocessableEntity(
-            "Die Erinnerung ist nicht mehr offen".into(),
-        ));
+        let Some(erfasst) = erfasst_at else {
+            // Zustandsverletzung, kein Feldfehler → 422 (`src/AGENTS.md`, Statuscode-Konvention).
+            return Err(AppError::UnprocessableEntity(
+                "Die Erinnerung ist nicht mehr offen".into(),
+            ));
+        };
+        return vorgemerkt_nicht_geschlossen(conn, id, neuer_status, erfasst).await;
     }
     if neuer_status == STATUS_ERLEDIGT {
         krepo::setze_vollzug_tx(
@@ -336,9 +346,9 @@ pub async fn abschliessen_tx(
             id,
             VOLLZUG_VOLLZOGEN,
             von_id,
-            jetzt,
+            zeitpunkt,
         )
-        .await
+        .await?;
     } else {
         krepo::quittiere_tx(
             conn,
@@ -347,10 +357,58 @@ pub async fn abschliessen_tx(
             OBJEKT_ERINNERUNG,
             id,
             von_id,
-            jetzt,
+            zeitpunkt,
         )
-        .await
+        .await?;
     }
+    Ok(AbschlussErgebnis::Geschlossen)
+}
+
+/// Ergebnis von [`abschliessen_tx`]: `SchonImZiel` nur für einen vorgemerkten Abschluss, der beim
+/// Nachreichen schon erledigt ist (ADR-0166) — dann ändert sich nichts und es gibt kein Ereignis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AbschlussErgebnis {
+    Geschlossen,
+    SchonImZiel,
+}
+
+/// Warum ein vorgemerkter Abschluss nichts geschlossen hat (ADR-0166): schon im Ziel ist Erfolg,
+/// ein anderer Abschluss und eine Wiederöffnung nach der Erfassung sind 422 mit Grund.
+async fn vorgemerkt_nicht_geschlossen(
+    conn: &mut SqliteConnection,
+    id: i64,
+    neuer_status: &str,
+    erfasst_at: &str,
+) -> Result<AbschlussErgebnis, AppError> {
+    let stand: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT status, wieder_geoeffnet_at FROM erinnerung WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *conn)
+            .await?;
+    let Some((status, wieder)) = stand else {
+        return Err(AppError::NotFound);
+    };
+    if status == neuer_status {
+        return Ok(AbschlussErgebnis::SchonImZiel);
+    }
+    if status == STATUS_ERLEDIGT {
+        return Err(AppError::UnprocessableEntity(
+            "Die Erinnerung wurde inzwischen erledigt".into(),
+        ));
+    }
+    if status == STATUS_QUITTIERT {
+        return Err(AppError::UnprocessableEntity(
+            "Die Erinnerung wurde inzwischen erübrigt".into(),
+        ));
+    }
+    if wieder.is_some_and(|w| w.as_str() > erfasst_at) {
+        return Err(AppError::UnprocessableEntity(
+            "Die Erinnerung wurde nach der Erfassung wieder geöffnet".into(),
+        ));
+    }
+    Err(AppError::UnprocessableEntity(
+        "Die Erinnerung ist nicht mehr offen".into(),
+    ))
 }
 
 /// Setzt eine erledigte/quittierte Erinnerung auf `offen` zurück (LFH-343 · C8) und räumt alle
@@ -373,9 +431,11 @@ pub async fn wieder_oeffnen_tx(
     jetzt: &str,
 ) -> Result<(), AppError> {
     let getroffen = sqlx::query(
-        "UPDATE erinnerung SET status = ?, erledigt_at = NULL WHERE id = ? AND status IN (?, ?)",
+        "UPDATE erinnerung SET status = ?, erledigt_at = NULL, wieder_geoeffnet_at = ? \
+         WHERE id = ? AND status IN (?, ?)",
     )
     .bind(STATUS_OFFEN)
+    .bind(jetzt)
     .bind(id)
     .bind(STATUS_ERLEDIGT)
     .bind(STATUS_QUITTIERT)
@@ -614,9 +674,10 @@ pub async fn oeffne_letzte_auto_tx(
     conn: &mut SqliteConnection,
     bezug_typ: &str,
     bezug_id: i64,
+    jetzt: &str,
 ) -> Result<bool, AppError> {
     let geoeffnet: Option<(i64, i64)> = sqlx::query_as(
-        "UPDATE erinnerung SET status = ?, erledigt_at = NULL \
+        "UPDATE erinnerung SET status = ?, erledigt_at = NULL, wieder_geoeffnet_at = ? \
          WHERE id = ( \
              SELECT id FROM erinnerung \
              WHERE quelle = 'auto_frist' AND status = ? AND bezug_typ = ? AND bezug_id = ? \
@@ -627,6 +688,7 @@ pub async fn oeffne_letzte_auto_tx(
          RETURNING id, einsatz_id",
     )
     .bind(STATUS_OFFEN)
+    .bind(jetzt)
     .bind(STATUS_ERLEDIGT)
     .bind(bezug_typ)
     .bind(bezug_id)
@@ -1085,6 +1147,36 @@ mod tests {
         assert_eq!(a.titel, "B");
     }
 
+    /// Die Rücknahme einer Auto-Frist zählt als Wiederöffnung (LLH-2495, ADR-0166): ein
+    /// vorgemerkter Abschluss, der vorher erfasst wurde, darf die Frist nicht still schließen.
+    #[tokio::test]
+    async fn auto_frist_ruecknahme_setzt_wieder_geoeffnet_at() {
+        let pool = crate::db::test_pool().await;
+        let (b, e) = setup(&pool).await;
+        let mut conn = pool.acquire().await.unwrap();
+        let id = setze_auto_frist_tx(&mut conn, e, b, "abloesung", 7, "A", "2026-06-11 10:00:00")
+            .await
+            .unwrap();
+        drop(conn);
+        schliesse_offene_auto(&pool, "abloesung", 7, "2026-06-11 10:10:00")
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        assert!(
+            oeffne_letzte_auto_tx(&mut conn, "abloesung", 7, "2026-06-11 10:20:00")
+                .await
+                .unwrap()
+        );
+        drop(conn);
+        let wieder: Option<String> =
+            sqlx::query_scalar("SELECT wieder_geoeffnet_at FROM erinnerung WHERE id = ?")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(wieder.as_deref(), Some("2026-06-11 10:20:00"));
+    }
+
     /// Wiederöffnen stellt die Frist her, ohne eine erfolgte Auslösung zu wiederholen; mit bereits
     /// offener Frist desselben Bezugs passiert nichts.
     #[tokio::test]
@@ -1104,11 +1196,13 @@ mod tests {
             .unwrap();
 
         let mut conn = pool.acquire().await.unwrap();
-        assert!(oeffne_letzte_auto_tx(&mut conn, "abloesung", 7)
-            .await
-            .unwrap());
         assert!(
-            !oeffne_letzte_auto_tx(&mut conn, "abloesung", 7)
+            oeffne_letzte_auto_tx(&mut conn, "abloesung", 7, "2026-06-11 10:20:00")
+                .await
+                .unwrap()
+        );
+        assert!(
+            !oeffne_letzte_auto_tx(&mut conn, "abloesung", 7, "2026-06-11 10:20:00")
                 .await
                 .unwrap(),
             "bereits offen → kein zweites Öffnen"

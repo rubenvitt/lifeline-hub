@@ -249,7 +249,7 @@ function hasSchreibrolleImAktivenEinsatz(einsatz?: EinsatzSchreibkontext): boole
 /**
  * Eine beantragbare Erfassung starten (LLH-1492, design.md D13, Spec `spiegel-antraege`): ETB-Eintrag,
  * Meldung, Person, Einträge an einer Person, Stand- und Belegungsmeldung, Registrierung und
- * Abmeldung, Eintreffen, Verpflegungsausgabe — genau die Erfassungen, die ohne Netz vormerkbar
+ * Abmeldung, Eintreffen, Verpflegungsausgabe, Schaden (LLH-2495) — genau die Erfassungen, die ohne Netz vormerkbar
  * sind. Ohne Spiegel gilt {@link darfImEinsatzSchreiben}. Am Spiegel dieselbe Schranke ohne den
  * Spiegel-Ausschluss (der Server prüft die gespiegelte Mitgliedschaft wie die Route); nach dem
  * Widerruf (`spiegel.beendet`) nimmt der Server keinen Antrag mehr an. Nur an den Erfassungsorten,

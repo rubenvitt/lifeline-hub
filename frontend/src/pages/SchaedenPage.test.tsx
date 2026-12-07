@@ -14,6 +14,11 @@ import { schaedenAttrappe } from '../test/schaedenAttrappe';
 import * as dateiSpeichern from '../components/dateiSpeichern';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { AdresseSteht } from '../test/adresseSteht';
+import {
+  queueLeerenFuerTests,
+  schreibaktionEinreihen,
+  schreibaktionenLaden,
+} from '../offline/queue';
 
 beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -267,7 +272,8 @@ describe('SchaedenPage', () => {
         'Nur Ansicht Spiegel von ELW 1',
       ),
     );
-    expect(screen.queryByRole('button', { name: 'Schaden erfassen' })).not.toBeInTheDocument();
+    // Erfassen ist am Spiegel ein Antrag an die führende Instanz (LLH-2495, `darfBeantragen`).
+    expect(screen.getByRole('button', { name: 'Schaden erfassen' })).toBeInTheDocument();
   });
 
   /**
@@ -598,7 +604,9 @@ describe('SchaedenPage', () => {
     server.use(
       http.post('/api/incidents/1/damages', () => {
         versuche += 1;
-        return HttpResponse.json({ error: 'Schaden abgelehnt' }, { status: 500 });
+        // 422: eine fachliche Ablehnung. Eine 500 des eigenen Servers merkt die Erfassung seit
+        // LLH-2495 vor (`offline/AGENTS.md`, „Vorgemerkt heißt nicht offline“).
+        return HttpResponse.json({ error: 'Schaden abgelehnt' }, { status: 422 });
       }),
     );
     render(einsatzAktiv, []);
@@ -1153,5 +1161,109 @@ describe('SchaedenPage — Reiter in der Adresse (LLH-1826)', () => {
   it('?sicht=alle zeigt den Reiter „Alle“', async () => {
     renderMitOrt('/einsaetze/1/schaeden?sicht=alle');
     expect(await screen.findByRole('radio', { name: /^Alle/ })).toBeChecked();
+  });
+});
+
+/**
+ * Schaden ohne Netz (LLH-2495): die Erfassung merkt vor, die Seite zeigt Vorgemerktes über der
+ * Liste, nicht in ihr und nicht in den Kennzahlen.
+ */
+describe('SchaedenPage — Erfassen ohne Netz (LLH-2495)', () => {
+  beforeEach(async () => {
+    await queueLeerenFuerTests();
+  });
+  afterEach(() => setzeOnline(true));
+
+  it('ohne Netz vorgemerkt: kein Server-Aufruf, die Queue hat eine Zeile, die Seite zeigt sie', async () => {
+    const gesendet = vi.fn();
+    server.use(
+      http.post('/api/incidents/1/damages', () => {
+        gesendet();
+        return HttpResponse.json(basisSchaden(), { status: 201 });
+      }),
+    );
+    render(einsatzAktiv, []);
+    await userEvent.click(await screen.findByRole('button', { name: 'Schaden erfassen' }));
+    const dialog = await modalDialog();
+    setzeOnline(false);
+    await fuelleSchaden(dialog, 'Umweltschaden', 'groß', 'Hauptstr. 17');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern und nächste' }));
+
+    expect(await within(dialog).findByText('nicht gesendet: 1')).toBeInTheDocument();
+    expect(screen.queryByText('Erfasst: 1')).not.toBeInTheDocument();
+    expect(await screen.findByText('Offline vorgemerkt: Schaden')).toBeInTheDocument();
+    expect(gesendet).not.toHaveBeenCalled();
+    const [zeile] = await schreibaktionenLaden(nutzer.id, 1);
+    expect(zeile.aktion).toMatchObject({
+      art: 'schaden',
+      bezeichnung: 'Umweltschaden · Hauptstr. 17',
+      daten: { typ: 'umweltschaden', ausmass: 'gross', ort: 'Hauptstr. 17' },
+    });
+    const block = await screen.findByRole('region', { name: 'Nicht gesendet' });
+    expect(within(block).getByText(/Umweltschaden · Hauptstr. 17/)).toBeInTheDocument();
+  });
+
+  it('zeigt vorgemerkten Schaden unter Nicht gesendet, nicht in Liste und Kennzahlen', async () => {
+    await schreibaktionEinreihen(nutzer.id, 1, {
+      art: 'schaden',
+      bezeichnung: 'Sachschaden · Bahnhofstr. 3',
+      daten: {
+        typ: 'sachschaden',
+        ausmass: 'gering',
+        ort: 'Bahnhofstr. 3',
+        client_id: 's-1',
+        zeitpunkt_at: '2026-12-06 09:00:00',
+      },
+    });
+    render(einsatzAktiv, [basisSchaden()]);
+    const block = await screen.findByRole('region', { name: 'Nicht gesendet' });
+    expect(within(block).getByText(/Sachschaden · Bahnhofstr. 3/)).toBeInTheDocument();
+    // Die Kennzahl im Kopf bleibt beim Serverwert, die Liste trägt nur den Serverschaden.
+    expect(await screen.findByText('1 Schäden · 1 offen')).toBeInTheDocument();
+    expect(await screen.findByText('Hauptstr. 17')).toBeInTheDocument();
+    expect(screen.getAllByText(/Bahnhofstr. 3/)).toHaveLength(1);
+  });
+
+  it('am Spiegel geht das Erfassen als Antrag: „Beantragt: Schaden“', async () => {
+    server.use(
+      http.post('/api/incidents/1/damages', () =>
+        HttpResponse.json(
+          { antrag: { id: 3, art: 'schaden', zustand: 'ausstehend' } },
+          { status: 202 },
+        ),
+      ),
+    );
+    render(
+      {
+        ...einsatzAktiv,
+        spiegel: {
+          gegenstelle: 'ELW 1',
+          beendet: false,
+          antraege_ausstehend: 0,
+          antraege_abgelehnt: 0,
+          bruchstelle: 0,
+        },
+      },
+      [],
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Schaden erfassen' }));
+    const dialog = await modalDialog();
+    await fuelleSchaden(dialog, 'Umweltschaden', 'groß', 'Hauptstr. 17');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Erfassen' }));
+    expect(await screen.findByText('Beantragt: Schaden')).toBeInTheDocument();
+  });
+
+  it('Geschädigt bietet keine vorgemerkte Person an', async () => {
+    await schreibaktionEinreihen(nutzer.id, 1, {
+      art: 'person',
+      daten: { name: 'Vorgemerkt', vorname: 'Vera', client_id: 'p-1' } as never,
+    });
+    render(einsatzAktiv, [], [einePerson]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Schaden erfassen' }));
+    const dialog = await modalDialog();
+    await oeffneWeitereAngaben(dialog);
+    await userEvent.click(within(dialog).getAllByRole('combobox')[GESCHAEDIGT]);
+    expect(await screen.findByText(/Meier/)).toBeInTheDocument();
+    expect(screen.queryByText(/Vorgemerkt/)).not.toBeInTheDocument();
   });
 });

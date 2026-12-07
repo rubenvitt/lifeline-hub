@@ -15,6 +15,15 @@ import {
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { ANLIEGEN_LABEL } from '../infotelefon/labels';
 
+/** „Erinnerung erledigt: <Titel>“ bzw. „… erübrigt: …“ (LLH-2495); „quittiert“ heißt in der
+ *  Oberfläche „Erübrigt“. */
+export function aktionWortErinnerung(
+  aktion: Extract<OfflineSchreibaktion, { art: 'erinnerung_abschluss' }>,
+): string {
+  const wort = aktion.daten.ziel === 'erledigt' ? 'erledigt' : 'erübrigt';
+  return `Erinnerung ${wort}: ${aktion.bezeichnung}`;
+}
+
 /** Was eine nicht gesendete Schreibaktion ist, ohne „Abgelehnt“; exhaustiv über die Art. */
 export function aktionWort(aktion: OfflineSchreibaktion): string {
   switch (aktion.art) {
@@ -38,6 +47,10 @@ export function aktionWort(aktion: OfflineSchreibaktion): string {
       return 'Eingänge „Alle gelesen“';
     case 'benachrichtigung_quittiert':
       return 'Eingang gelesen';
+    case 'schaden':
+      return `Schaden: ${aktion.bezeichnung}`;
+    case 'erinnerung_abschluss':
+      return aktionWortErinnerung(aktion);
     case 'sichtung':
       return `Sichtung: ${aktion.bezeichnung}`;
     case 'verbleib':

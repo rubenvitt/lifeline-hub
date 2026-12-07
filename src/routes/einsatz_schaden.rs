@@ -1,6 +1,6 @@
 use crate::app::AppState;
 use crate::einsatz::einstellungen::etb_startwert;
-use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
+use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibfreigabe, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Schaeden;
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -8,6 +8,7 @@ use crate::extract::PfadParam;
 use crate::gefahr::Gefahrentyp;
 use crate::live::LiveEvent;
 use crate::person::repo as person_repo; // Org-Isolation der Geschädigt-FK (404 bei fremder Person)
+use crate::routes::support;
 use crate::routes::support::{
     deserialize_optional_field, hoechstens, optional_max, parse_enum, parse_enum_opt, pflicht,
     pflicht_max, pflicht_max_tri, pruefe_koordinate, trimme,
@@ -19,7 +20,7 @@ use crate::schaden::{
 };
 use crate::zeitdarstellung::Zeitstil;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -401,14 +402,25 @@ pub struct AnlegenBody {
     pub geschaedigt_kontakt: Option<String>,
     pub geschaedigt_personal_id: Option<i64>,
     pub geschaedigt_organisation_id: Option<i64>,
+    /// Idempotenzschlüssel der Offline-Warteschlange (LLH-2495): dieselbe `client_id` liefert den
+    /// schon angelegten Schaden.
+    pub client_id: Option<String>,
+    /// Erfassungszeitpunkt eines vorgemerkten Schadens (Serveruhr des Clients); fehlt = jetzt.
+    pub zeitpunkt_at: Option<String>,
 }
 
+/// POST /api/incidents/{id}/damages — Schaden anlegen, auch vorgemerkt nachgereicht (LLH-2495,
+/// Muster Eintreffen LLH-1075). `EinsatzSchreibfreigabe`, weil ein Replay auch nach dem Abschluss
+/// des Einsatzes antworten muss; `fordere_aktiv` folgt erst nach dem Replay.
 pub async fn anlegen(
     State(state): State<AppState>,
-    ctx: EinsatzSchreibzugriff<Schaeden>,
+    ctx: EinsatzSchreibfreigabe<Schaeden>,
+    headers: HeaderMap,
     JsonBody(body): JsonBody<AnlegenBody>,
 ) -> Result<(StatusCode, Json<SchadenAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let client_id = support::parse_client_id(body.client_id.as_deref())?;
+    let zeitpunkt = support::meldezeitpunkt(body.zeitpunkt_at.as_deref(), chrono::Utc::now())?;
     if let Some(s) = &body.status {
         if s != "offen" {
             return Err(AppError::UnprocessableEntity(
@@ -461,6 +473,14 @@ pub async fn anlegen(
         crate::schaden::BESCHREIBUNG_MAX,
     )?;
     pruefe_koordinate(body.lat, body.lon, "lat", "lon")?;
+    support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
+    // Replay vor dem Aktiv-Gate und vor jeder Zustandsprüfung (Muster Eintreffen, LLH-1075 D8).
+    if let Some(cid) = client_id.as_deref() {
+        if let Some(schaden) = schaden_repo::mit_client_id(&state.pool, einsatz_id, cid).await? {
+            return Ok((StatusCode::CREATED, Json(schaden)));
+        }
+    }
+    ctx.fordere_aktiv()?;
 
     // Eigene Organisation: id wird IMMER serverseitig aus ctx.einsatz.org_id abgeleitet,
     // der vom Client gesendete Wert wird ignoriert (nie vertrauen).
@@ -500,7 +520,7 @@ pub async fn anlegen(
     // (BEGIN IMMEDIATE + Retry). Der In-Tx-Reload liefert die frische Anzeige für ETB-Text
     // (Reg.-Nr.) UND Response. SSE erst nach dem Commit.
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
-    let (schaden, etb_id) = crate::write_retry!(&state.pool, |conn| {
+    let angelegt = crate::write_retry!(&state.pool, |conn| {
         let (id, _reg) = schaden_repo::anlegen_tx(
             conn,
             einsatz_id,
@@ -518,6 +538,8 @@ pub async fn anlegen(
                 geschaedigt_kontakt: kontakt.as_deref(),
                 geschaedigt_personal_id: body.geschaedigt_personal_id,
                 geschaedigt_organisation_id: geschaedigt_org_id,
+                client_id: client_id.as_deref(),
+                erfasst_at: Some(&zeitpunkt),
             },
         )
         .await?;
@@ -531,11 +553,31 @@ pub async fn anlegen(
             gefahrenart,
             schadensgrad,
         );
-        let etb_id =
-            crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
-                .await?;
+        // Ereigniszeit = Erfassung: ein nachgereichter Schaden steht im ETB, wann er erfasst wurde.
+        let etb_id = crate::etb::system_audit_zu_tx(
+            conn,
+            einsatz_id,
+            ctx.benutzer.id,
+            startwert,
+            &text,
+            &zeitpunkt,
+        )
+        .await?;
         Ok((schaden, etb_id))
-    })?;
+    });
+    let (schaden, etb_id) = match angelegt {
+        Ok(a) => a,
+        Err(fehler) => {
+            // Rennen zweier Tabs: der Unique-Index rollt die Anlage zurück; danach den Gewinner
+            // lesen (Muster `eintreffen`).
+            if let Some(cid) = client_id.as_deref() {
+                if let Some(s) = schaden_repo::mit_client_id(&state.pool, einsatz_id, cid).await? {
+                    return Ok((StatusCode::CREATED, Json(s)));
+                }
+            }
+            return Err(fehler);
+        }
+    };
     sse_lebenszyklus(&state, einsatz_id, schaden.id, etb_id);
     Ok((StatusCode::CREATED, Json(schaden)))
 }
