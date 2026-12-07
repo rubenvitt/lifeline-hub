@@ -1659,7 +1659,7 @@
       },
       "AlarmQuelle": {
         "type": "string",
-        "description": "Eine Quelle der Alarmzeile, benannt wie in `WasBrenntQuellen` (`lage/wasBrennt.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
+        "description": "Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
         "enum": [
           "meldungen",
           "auftraege",

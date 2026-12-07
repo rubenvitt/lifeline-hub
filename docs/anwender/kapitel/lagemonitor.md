@@ -2,7 +2,7 @@
 titel: Lagemonitor
 gruppen: [geraete]
 reihenfolge: 770
-quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/wasBrennt.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
+quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraetAbmelden.ts, frontend/src/components/KachelGrenze.tsx, frontend/src/live/liveVerbindung.ts, frontend/src/lage/alarmAusMonitor.ts, frontend/src/lage/alarmZeile.ts, src/live/mod.rs, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/geraet/LagemonitorKarte.tsx, frontend/src/geraet/lagemonitorFlaechen.ts, frontend/src/geraet/GeraeteLayout.tsx, src/routes/lagemonitor.rs, src/einsatz/ausfall.rs, src/meldung/repo.rs, src/geraet/mod.rs, src/programmpunkt/repo.rs, frontend/src/geraet/LagemonitorLivebild.tsx, frontend/src/pages/lagekarte/DrohnenQuelle.tsx, src/routes/drohne.rs, frontend/src/einsatz/modulRegistry.ts, frontend/src/api/queryKeys.ts, frontend/src/geraet/KopplungBeendetPage.tsx]
 ---
 
 ## Überblick

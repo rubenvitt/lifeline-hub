@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderMitProviders } from '../../test/utils';
-import type { AlarmEintrag, WasBrennt } from '../../lage/wasBrennt';
+import type { AlarmEintrag, AlarmZeilenInhalt } from '../../lage/alarmZeile';
 import AlarmZeile, { ALARMZEILE_SCHRIFT, alarmEintragHoehe } from './AlarmZeile';
 import { grossMass } from '../grossbild/grossMass';
 
@@ -25,7 +25,7 @@ const ACHT: AlarmEintrag[] = [
   e('erinnerung', 'achtung', '1 Erinnerung fällig'),
 ];
 
-const daten = (eintraege: AlarmEintrag[], stand: WasBrennt['stand'] = 'vollstaendig') => ({
+const daten = (eintraege: AlarmEintrag[], stand: AlarmZeilenInhalt['stand'] = 'vollstaendig') => ({
   eintraege,
   stand,
   fehlend: stand === 'unvollstaendig' ? ['Rückmeldungen'] : [],

@@ -651,7 +651,7 @@ export interface components {
             zustand: components["schemas"]["BesetzungsZustand"];
         };
         /**
-         * @description Eine Quelle der Alarmzeile, benannt wie in `WasBrenntQuellen` (`lage/wasBrennt.ts`). Für
+         * @description Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
          * @enum {string}
          */

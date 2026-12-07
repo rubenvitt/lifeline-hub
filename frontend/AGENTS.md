@@ -359,7 +359,7 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Kopf: `EinsatzSeite` mit Datenstand und `WarnstufenHinweis` (nur bei Ton achtung/alarm; die
   Warnstufe ist keine Kennzahl). Darunter, vor Band und Paneelen, auf Überblick, Lagebild und Lagemonitor
   die **Alarmzeile „Handlungsbedarf“** (`AlarmZeile`, LLH-1743, Spec `lage-alarmzeile`): Einträge,
-  Folge und Wortlaut nur aus `lage/wasBrennt.ts`, auf den Übersichten über `lage/useWasBrennt.ts`,
+  Folge und Wortlaut nur aus `lage/alarmZeile.ts`, auf den Übersichten über `lage/useAlarmZeile.ts`,
   am Monitor über `lage/alarmAusMonitor.ts`; feste Höhe, „Kein akuter Handlungsbedarf“ nur bei vollständigen
   Quellen, Sprungziele aus `lage/alarmZiel.ts`: steht hinter einem Eintrag eine Teilmenge einer
   Liste, grenzt der Sprung über `?nur=` auf sie ein (LLH-2428, ADR-0161; Regel unter „Ansicht und

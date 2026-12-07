@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { schrift } from '../../theme/tokens';
 import { GROSS_BEZUG, grossMass } from '../grossbild/grossMass';
-import type { AlarmEintrag, WasBrennt } from '../../lage/wasBrennt';
+import type { AlarmEintrag, AlarmZeilenInhalt } from '../../lage/alarmZeile';
 import { useRollen } from './rollenwerte';
 import { statusFlaeche } from './statusFlaeche';
 
@@ -11,7 +11,7 @@ import { statusFlaeche } from './statusFlaeche';
  * AlarmZeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`, design.md D3; Regel
  * „Dashboard-Baukasten“, `frontend/AGENTS.md`): das erste Element unter dem Seitenkopf von
  * Überblick, Lagebild und Lagemonitor. Der Baustein ordnet nur an; Einträge, Folge und Wortlaut
- * kommen aus `lage/wasBrennt.ts`.
+ * kommen aus `lage/alarmZeile.ts`.
  *
  * - **Feste Höhe** in jeder Lage (Spec „Feste Höhe ohne Sprung“): eine Zeile, was nicht passt,
  *   steht als „+n“; der Knopf zeigt alle Einträge als Liste. Kein Ton, kein Blinken, kein
@@ -89,7 +89,8 @@ function alarmMass(groesse: AlarmGroesse, steuerHoehe: number): AlarmMass {
 }
 
 interface AlarmZeileProps {
-  daten: Pick<WasBrennt, 'eintraege' | 'stand' | 'fehlend'> & Partial<Pick<WasBrennt, 'gesperrt'>>;
+  daten: Pick<AlarmZeilenInhalt, 'eintraege' | 'stand' | 'fehlend'> &
+    Partial<Pick<AlarmZeilenInhalt, 'gesperrt'>>;
   /** Sprungziel je Eintrag; `undefined` = ohne Link. Am Monitor weggelassen. */
   ziel?: (e: AlarmEintrag) => string | undefined;
   groesse?: AlarmGroesse;

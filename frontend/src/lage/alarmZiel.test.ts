@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModulFreigaben } from '../api/types';
 import { alarmZiel } from './alarmZiel';
-import { ALARM_FOLGE, type AlarmArt } from './wasBrennt';
+import { ALARM_FOLGE, type AlarmArt } from './alarmZeile';
 
 const FREI = undefined;
 

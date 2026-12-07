@@ -3,7 +3,7 @@
 AlarmZeile „Handlungsbedarf“ (design.md D3; Regel
 „Dashboard-Baukasten“, `frontend/AGENTS.md`): das erste Element unter dem Seitenkopf von
 Überblick, Lagebild und Lagemonitor. Der Baustein ordnet nur an; Einträge, Folge und Wortlaut
-kommen aus `lage/wasBrennt.ts`.
+kommen aus `lage/alarmZeile.ts`.
 
 - **Feste Höhe** in jeder Lage (Spec „Feste Höhe ohne Sprung“): eine Zeile, was nicht passt,
   steht als „+n“; der Knopf zeigt alle Einträge als Liste. Kein Ton, kein Blinken, kein

@@ -6,7 +6,7 @@ zeigt (Lagebild, Führung · Überblick, Kopf der Kräfteübersicht), baut sich 
 Kopf: `EinsatzSeite` mit Datenstand und `WarnstufenHinweis` (nur bei Ton achtung/alarm; die
 Warnstufe ist keine Kennzahl). Darunter, vor Band und Paneelen, auf Überblick, Lagebild und Lagemonitor
 die **Alarmzeile „Handlungsbedarf“** (`AlarmZeile`): Einträge,
-Folge und Wortlaut nur aus `lage/wasBrennt.ts`, auf den Übersichten über `lage/useWasBrennt.ts`,
+Folge und Wortlaut nur aus `lage/alarmZeile.ts`, auf den Übersichten über `lage/useAlarmZeile.ts`,
 am Monitor über `lage/alarmAusMonitor.ts`; feste Höhe, „Kein akuter Handlungsbedarf“ nur bei vollständigen
 Quellen, Sprungziele aus `lage/alarmZiel.ts`: steht hinter einem Eintrag eine Teilmenge einer
 Liste, grenzt der Sprung über `?nur=` auf sie ein (Regel unter „Ansicht und

@@ -86,7 +86,7 @@ export function buildDienstQuelle(
   return { zuLang, ruheZuKurz };
 }
 
-export interface WasBrenntQuellen {
+export interface AlarmQuellen {
   meldungen: QuellStand<{
     sofort_offen: number;
     sofort_aelteste_at?: string | null;
@@ -110,7 +110,7 @@ export interface WasBrenntQuellen {
 }
 
 /** Bezeichnung einer Quelle für „Stand unvollständig“ und „ohne …“. */
-const QUELL_WORT: Record<keyof WasBrenntQuellen, string> = {
+const QUELL_WORT: Record<keyof AlarmQuellen, string> = {
   meldungen: 'Meldungen',
   auftraege: 'Aufträge',
   erinnerungen: 'Erinnerungen',
@@ -140,7 +140,7 @@ export interface AlarmEintrag {
  */
 export type AlarmStand = 'vollstaendig' | 'laedt' | 'unvollstaendig';
 
-export interface WasBrennt {
+export interface AlarmZeilenInhalt {
   eintraege: AlarmEintrag[];
   stand: AlarmStand;
   /** Gescheiterte Quellen, für „Stand unvollständig“. */
@@ -169,7 +169,7 @@ function minutenSeit(wire: string | null | undefined, jetzt: Dayjs): number | nu
   return Math.max(0, Math.floor((jetzt.valueOf() - t.valueOf()) / 60_000));
 }
 
-export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
+export function buildAlarmZeile(q: AlarmQuellen, jetzt: Dayjs): AlarmZeilenInhalt {
   const je = new Map<AlarmArt, { text: string; voll: string; bezug: number[] }>();
   const setze = (art: AlarmArt, text: string, voll = text, benannt: readonly Benannt[] = []) =>
     je.set(art, {
@@ -265,7 +265,7 @@ export function wasBrennt(q: WasBrenntQuellen, jetzt: Dayjs): WasBrennt {
   let laedt = false;
   const fehlend: string[] = [];
   const gesperrt: string[] = [];
-  for (const schluessel of Object.keys(QUELL_WORT) as (keyof WasBrenntQuellen)[]) {
+  for (const schluessel of Object.keys(QUELL_WORT) as (keyof AlarmQuellen)[]) {
     const s = q[schluessel];
     if (s == null) continue;
     if (s.zustand === 'laden') laedt = true;

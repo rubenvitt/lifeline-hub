@@ -35,7 +35,7 @@ verlange '"ausfall": \{' tests/fixtures/verdichtung/regeln.json
 verlange 'einheiten_mit_ausfall' tests/verdichtung_fixture.rs
 verlange 'einheitenMitAusfall' frontend/src/lage/verdichtungFixture.test.ts
 verlange 'load_einheiten_mit_ausfall' src/routes/lagemonitor.rs
-verlange 'einheitenMitAusfall\(' frontend/src/lage/useWasBrennt.ts
+verlange 'einheitenMitAusfall\(' frontend/src/lage/useAlarmZeile.ts
 ```
 
 ## Kontext

@@ -47,7 +47,7 @@ import LagemonitorKarte from './LagemonitorKarte';
 import LagemonitorLivebild from './LagemonitorLivebild';
 import { AlarmZeile } from '../components/instrument';
 import { alarmAusMonitor } from '../lage/alarmAusMonitor';
-import { wasBrennt } from '../lage/wasBrennt';
+import { buildAlarmZeile } from '../lage/alarmZeile';
 import { belegungText, istUeberbelegt } from './lagemonitorFlaechen';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -952,7 +952,7 @@ export default function LagemonitorPage() {
             (entschieden 16.11.2026). Den Ausfall zählt der Server nach (LLH-1929). */}
           <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={lageQuery.dataUpdatedAt}>
             <AlarmZeile
-              daten={wasBrennt(alarmAusMonitor(lage, lageNichtGeladen), dayjs(jetzt))}
+              daten={buildAlarmZeile(alarmAusMonitor(lage, lageNichtGeladen), dayjs(jetzt))}
               groesse="gross"
             />
           </KachelGrenze>
