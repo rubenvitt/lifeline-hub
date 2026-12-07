@@ -3,6 +3,7 @@
 Zunder: https://zunder.rubeen.dev/#/aufgabe/hnjmf5crdtgguq6tmigzzjqd
 Eltern: LLH-2255 (Einarbeitung 12/2026: Zugang, Rollen und Rechte).
 Abgestimmt am 07.12.2026 (Phase-1-Checkpoint in Zunder: alle vier Empfehlungen gewählt).
+Freigegeben am 07.12.2026 in Zunder, alle eigenen Festlegungen bestätigt; Grund im ETB: Variante (a).
 
 ## Absicht
 
@@ -102,7 +103,7 @@ Einsatzleitung, sofort, mit Pflicht-Begründung und nachvollziehbar protokollier
   Rust-Feld = Wire-Feld; Wurzel-`AGENTS.md` „Bezeichner-Sprache“). Typ z. B.
   `EinsatzleitungBestimmen { reason: Option<String> }` mit `#[serde(default)]`, geprüft mit
   `support::pflicht_max(…, "Grund", GRUND_MAX)` wie beim Wiederöffnen.
-- `GRUND_MAX = 500` Zeichen. *Eigene Festlegung:* der Grund geht ins ETB (siehe Frage in D4) und
+- `GRUND_MAX = 500` Zeichen. *Eigene Festlegung:* der Grund geht ins ETB (D4) und
   in die Admin-Spur; 500 reichen für „nicht erreichbar seit 14:20, Funk und Handy ohne
   Antwort“ und halten die Spur lesbar.
 - Fehlt der Grund oder ist er leer/zu lang: **400** (Statuscode-Konvention). Der bisherige Aufruf
@@ -141,15 +142,15 @@ Ein Systemeintrag (`etb::system_audit_tx`, Urheber ist die handelnde Person), Te
 „durch Administration bestimmt“ passt nicht mehr, seit auch die Führungskraft ihn geht. Alte
 Einträge bleiben, wie sie sind.
 
-**Grund im Einsatztagebuch (Frage zur Freigabe, Befund der Gegenlesung):** Das ETB lesen alle
+**Grund im Einsatztagebuch (entschieden bei der Freigabe: Variante a):** Das ETB lesen alle
 Mitglieder, auch Mitarbeit und Beobachter, und kein Eintrag lässt sich löschen. Ein Grund wie
 „krank“ ist eine Gesundheitsangabe über eine benannte Person.
 
-- **(a) Empfehlung:** Der Grund steht im ETB. Das Grund-Feld sagt darunter: „Steht im
+- **(a) Gewählt:** Der Grund steht im ETB. Das Grund-Feld sagt darunter: „Steht im
   Einsatztagebuch und ist für alle Mitglieder sichtbar. Keine Angaben zur Gesundheit, etwa
   ‚nicht erreichbar seit 14:20‘.“ Das ETB ist der Ort, an dem der Einsatz nachvollzogen wird,
   und eine Führungskraft liest die Admin-Spur nicht.
-- (b) Das ETB nennt nur „Einsatzleitung im Notweg bestimmt: <Name>. Bisherige Einsatzleitung:
+- (b) Verworfen: Das ETB nennt nur „Einsatzleitung im Notweg bestimmt: <Name>. Bisherige Einsatzleitung:
   <Namen>. Grund im Zugangsprotokoll.“; der Grund steht nur in der Admin-Spur (nur
   System-Admins lesen sie).
 
@@ -245,7 +246,7 @@ Pfade relativ zu `frontend/src/`.
     Mitgliederliste wie heute; 409 → Liste neu holen (wie heute).
 - `api/einsaetze.ts`: `bestimmeEinsatzleitung(einsatzId, benutzerId, grund)`, neue Ladefunktion
   der Auswahl, Query-Key nach `frontend/AGENTS.md` (Query-Keys).
-- Texte: Grund-Feld mit Zeichenzähler bis 500 und dem Hinweis aus D4 (bei Variante a); Fehlertitel „Einsatzleitung nicht bestimmt“ wie
+- Texte: Grund-Feld mit Zeichenzähler bis 500 und dem Hinweis aus D4; Fehlertitel „Einsatzleitung nicht bestimmt“ wie
   heute. Gestaltung nach `frontend/AGENTS.md` (Dialog-, Feld- und Bedienleitlinie).
 - Ohne Netz: der Notweg ist eine Online-Aktion, keine Schreib-Warteschlange (*eigene
   Festlegung*: ein Eingriff in die Führung soll nicht später still nachlaufen). Builder prüft
