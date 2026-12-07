@@ -2,7 +2,7 @@
 titel: Rechte im Einsatz
 gruppen: [fuehrung, administration]
 reihenfolge: 40
-quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
+quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, src/einsatz/repo.rs, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
 ---
 
 ## Überblick
@@ -44,17 +44,35 @@ Trägt die Person eine Führungsfunktion und bekommt die Rolle „Mitarbeit“ o
 die App vorher „Führungsfunktion beenden?“; „Rolle ändern“ bestätigt. Die Funktion endet, ihre
 Angabe bleibt als Bezeichnung stehen, etwa „S4“ oder „Fachberater: THW“.
 
-### Eine neue Einsatzleitung bestimmen
+### Im Notfall eine weitere Einsatzleitung bestimmen
 
-Für System-Admins der Organisation des Einsatzes, wenn ein laufender Einsatz keine aktive
-Einsatzleitung mehr hat (etwa weil ihr Konto deaktiviert wurde):
+Für System-Admins und Führungskräfte der Organisation des Einsatzes, wenn die Einsatzleitung eines
+laufenden Einsatzes nicht erreichbar ist:
+
+1. Im Reiter „Zugriff“ der Einstellungen „Weitere Einsatzleitung bestimmen …“ wählen. Der Dialog
+   nennt die bisherige Einsatzleitung.
+
+   ![Dialog „Weitere Einsatzleitung bestimmen“ mit der bisherigen Einsatzleitung, den Feldern „Person“ und „Grund“ und dem Knopf „Einsatzleitung bestimmen“](../bilder/rechte-im-einsatz/notweg-dialog.png)
+
+2. Unter „Person“ eine aktive Person der Organisation wählen, auch sich selbst.
+3. Unter „Grund“ eintragen, warum der Notweg nötig ist, etwa „nicht erreichbar seit 14:20“. Der
+   Grund steht im Einsatztagebuch und ist für alle Mitglieder sichtbar; Angaben zur Gesundheit
+   gehören nicht hinein.
+4. „Einsatzleitung bestimmen“ wählen. Die Person ist danach zusätzlich Einsatzleitung; die
+   bisherige bleibt es und bekommt einen Hinweis.
+
+### Eine Einsatzleitung bestimmen, wenn keine aktive mehr da ist
+
+Für System-Admins und Führungskräfte der Organisation des Einsatzes, wenn ein laufender Einsatz
+keine aktive Einsatzleitung mehr hat (etwa weil ihr Konto deaktiviert wurde):
 
 1. Im Reiter „Zugriff“ der Einstellungen steht „Dieser Einsatz hat keine aktive Einsatzleitung“.
    Unter „Person wählen“ eine aktive Person der Organisation wählen.
 
-   ![Reiter „Zugriff“ ohne aktive Einsatzleitung: der Hinweis mit Auswahl und Knopf „Einsatzleitung bestimmen“, darunter Kim Leitung als Einsatzleitung mit „inaktiv“](../bilder/rechte-im-einsatz/einsatzleitung-bestimmen.png)
+   ![Reiter „Zugriff“ ohne aktive Einsatzleitung: der Hinweis mit Auswahl, Feld „Grund“ und Knopf „Einsatzleitung bestimmen“, darunter Kim Leitung als Einsatzleitung mit „inaktiv“](../bilder/rechte-im-einsatz/einsatzleitung-bestimmen.png)
 
-2. „Einsatzleitung bestimmen“ wählen. Die Person ist danach Einsatzleitung, der Hinweis
+2. Den Grund eintragen, etwa „Konto deaktiviert“.
+3. „Einsatzleitung bestimmen“ wählen. Die Person ist danach Einsatzleitung, der Hinweis
    verschwindet.
 
 ### Die Führungsstelle eines Mitglieds festlegen
@@ -120,10 +138,16 @@ Die letzte aktive Einsatzleitung eines Einsatzes lässt sich weder entfernen noc
 („Gesperrt: letzte Einsatzleitung“). Ein deaktiviertes Konto zählt dabei nicht; es steht in der
 Liste mit „inaktiv“ neben dem Namen.
 
-Fehlt einem laufenden Einsatz die aktive Einsatzleitung, bestimmt ein System-Admin der
-Organisation eine neue, aber nur dann und nur eine aktive Person der Organisation. Das
-Einsatztagebuch hält es fest („Einsatzleitung durch Administration bestimmt: …“), ebenso das
-Protokoll der Administration.
+Ist die Einsatzleitung nicht erreichbar oder fehlt einem laufenden Einsatz die aktive
+Einsatzleitung, bestimmt ein System-Admin oder eine Führungskraft der Organisation im Notweg eine
+weitere: nur eine aktive Person der Organisation, nur mit Grund und nur zusätzlich. Entfernen oder
+herabstufen kann der Notweg niemanden. Das Einsatztagebuch hält Person, bisherige Einsatzleitung
+und Grund fest („Einsatzleitung im Notweg bestimmt: Paul Probe. Bisherige Einsatzleitung: Kim
+Leitung. Grund: …“), das Zugangsprotokoll der Administration Person, Einsatz und Grund. Die
+bisherige aktive Einsatzleitung bekommt den Hinweis „Weitere Einsatzleitung im Notweg bestimmt“,
+ohne Grund und ohne Namen. Am Spiegel einer anderen Installation gibt es den Notweg nicht; dort
+trägt die Übernahme der Führung (siehe [Instanzkopplung](instanzkopplung.md)). Ohne Netz ist der
+Notweg gesperrt.
 
 Aufnehmen kann die Einsatzleitung jede aktive Person der Organisation des Einsatzes, auch ohne
 Rolle in der Administration. Die Auswahl „Benutzer …“ zeigt nur diese Personen, mit ihrem
@@ -166,13 +190,15 @@ entfernt ihn als Mitglied.
 ### Ohne Rolle im Einsatz
 
 - Eine **Führungskraft der Organisation** liest jeden Einsatz der eigenen Organisation, schreibt
-  darin aber nichts.
+  darin aber nichts. Im Notfall bestimmt sie eine weitere Einsatzleitung, auch sich selbst (siehe
+  oben).
 - Ein **System-Admin** liest wie die Führungskraft jeden Einsatz der eigenen Organisation, den
   einer anderen Organisation nicht. Ändern darf er ohne Rolle nur an Einsätzen der eigenen
   Organisation, und dort nur die Verwaltungsangaben:
   Kopfdaten, Einstellungen, Führungsstelle, Aufbewahrungsfrist und Module. Einen abgeschlossenen
   Einsatz der eigenen Organisation öffnet er binnen 24 Stunden auch ohne Rolle wieder. In den Modulen selbst
-  (Einsatztagebuch, Kräfte, Lagekarte …) schreibt er erst mit einer Rolle.
+  (Einsatztagebuch, Kräfte, Lagekarte …) schreibt er erst mit einer Rolle. Wie die Führungskraft
+  geht er den Notweg zur Einsatzleitung.
 - An einem Einsatz einer anderen Organisation schreibt ein System-Admin nur mit einer Rolle in
   diesem Einsatz.
 

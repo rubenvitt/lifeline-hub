@@ -422,7 +422,7 @@ Einsatztagebuch und Abschnitte auf der Lagekarte sind violett.
 
 ### Hinweise auf der Einsatzliste
 
-Zwei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
+Drei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
 
 - **„Aufgenommen in …“** mit dem Namen des Einsatzes (unter „Benachrichtigungen“ die Art
   „Aufnahme in einen Einsatz“) geht an die Person, die die
@@ -432,8 +432,12 @@ Zwei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet
 - **„Neuer Einsatz“** mit dem Namen des Einsatzes geht beim Anlegen an die Führungskräfte und
   System-Admins der Organisation, die ihn lesen dürfen. Wer ihn nicht lesen darf, etwa ein
   Konto ohne Rolle in der Organisation, erfährt von ihm nichts.
+- **„Weitere Einsatzleitung im Notweg bestimmt“** geht an die bisherige aktive Einsatzleitung,
+  wenn ein System-Admin oder eine Führungskraft im Notweg eine weitere bestimmt (siehe
+  [Rechte im Einsatz](rechte-im-einsatz.md)). Grund und Namen stehen im Einsatztagebuch, nicht im
+  Hinweis.
 
-Beide Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
+Alle drei Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
 bekommt keinen Hinweis dazu. Auch das Einspielen der Demo-Daten meldet nichts.
 
 ### Was ein Einsatz zeigt
