@@ -197,15 +197,6 @@ pub fn fordere_org_zugehoerigkeit(
     }
 }
 
-/// Stellt sicher, dass der Benutzer die Einsatzleitung ist.
-/// `Forbidden`, wenn keine Mitgliedschaft oder andere Rolle.
-pub fn fordere_einsatzleitung(rolle: Option<EinsatzRolle>) -> Result<(), AppError> {
-    match rolle {
-        Some(r) if r.ist_einsatzleitung() => Ok(()),
-        _ => Err(AppError::Forbidden),
-    }
-}
-
 /// Stellt sicher, dass die Rechtemenge das Einsatzrecht `recht` trägt (LLH-2282, Entwurf §5);
 /// sonst `Forbidden`. Ohne Mitgliedschaft ist die Menge leer.
 pub fn fordere_recht(rechte: &Rechte, recht: EinsatzRecht) -> Result<(), AppError> {
@@ -775,7 +766,7 @@ mod tests {
     }
 
     #[test]
-    fn darf_lesen_abgeschlossen_nach_frist_einsatzleitung_ist_true() {
+    fn darf_lesen_abgeschlossen_nach_frist_mit_der_einsatzleitung_ist_true() {
         let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         assert!(darf_lesen(
             &b,
@@ -1233,19 +1224,6 @@ mod tests {
             nach(None, &rechte(&["incident:archive_read"])),
             Some(LeseSperre::KeinMitglied)
         );
-    }
-
-    #[test]
-    fn fordere_einsatzleitung_nur_fuer_leitung() {
-        assert!(fordere_einsatzleitung(Some(EinsatzRolle::Einsatzleitung)).is_ok());
-        assert!(matches!(
-            fordere_einsatzleitung(Some(EinsatzRolle::Fuehrungspersonal)).unwrap_err(),
-            AppError::Forbidden
-        ));
-        assert!(matches!(
-            fordere_einsatzleitung(None).unwrap_err(),
-            AppError::Forbidden
-        ));
     }
 
     #[test]

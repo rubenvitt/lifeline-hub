@@ -7,7 +7,7 @@ use crate::einsatz::kontext::{
     EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzSchreibfreigabe, EinsatzSchreibzugriff,
 };
 use crate::einsatz::modul::Personen;
-use crate::einsatz::recht::Datenschutz;
+use crate::einsatz::recht::{Datenschutz, EinsatzRecht};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -2136,15 +2136,15 @@ pub async fn bestaetiger(
 }
 
 /// GET /api/incidents/{id}/persons/{pid}/audit — Lese-Audit der Person, samt den Listenzugriffen
-/// aus ihrem Erfassungsfenster (LFH-916, design.md D3). Nur Einsatzleitung. Selbst NICHT
-/// auditiert (kein detail-Eintrag).
+/// aus ihrem Erfassungsfenster (LFH-916, design.md D3). Nur mit `incident:privacy` (LLH-2282;
+/// mitgeliefert nur die Einsatzleitung). Selbst NICHT auditiert (kein detail-Eintrag).
 pub async fn audit(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Personen>,
     PfadParam((_eid, person_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<ZugriffAnzeige>>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     // Existenz der Person sicherstellen (404 statt leerer Liste bei Tippfehler).
     repo::laden(&state.pool, einsatz_id, person_id).await?;
     Ok(Json(
@@ -2154,12 +2154,12 @@ pub async fn audit(
 
 /// GET /api/incidents/{id}/persons/list-accesses — Zugriffe auf die ganze Personenliste
 /// (Export, Druck), neueste zuerst (LFH-916, Spec `personen-zugriffsprotokoll`). Gate wie
-/// `audit`: nur Einsatzleitung, selbst NICHT auditiert.
+/// `audit`: nur mit `incident:privacy`, selbst NICHT auditiert.
 pub async fn listenzugriffe(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Personen>,
 ) -> Result<Json<Vec<ZugriffAnzeige>>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     Ok(Json(
         audit_repo::liste_listenweit(&state.pool, ctx.einsatz.id).await?,
     ))
@@ -2212,7 +2212,7 @@ fn is_pass_profile(params: &ExportParams) -> Result<bool, AppError> {
 /// Personen. **Schreibt einen `export`-Audit-Eintrag** (person_id = NULL).
 ///
 /// Mit `?profile=pass` (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): die PASS-Liste als
-/// CSV für Excel, nur für die Einsatzleitung (ein Gerät ist es nie), erst der
+/// CSV für Excel, nur mit `incident:privacy` (ein Gerät hat es nie), erst der
 /// `pass_export`-Eintrag, dann die Daten.
 pub async fn export(
     State(state): State<AppState>,
@@ -2222,7 +2222,7 @@ pub async fn export(
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
     if is_pass_profile(&params)? {
-        ctx.fordere_einsatzleitung()?;
+        ctx.fordere_recht(EinsatzRecht::Privacy)?;
         audit_repo::create(
             &state.pool,
             einsatz_id,
@@ -2268,7 +2268,7 @@ pub async fn druck(
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
     if is_pass_profile(&params)? {
-        ctx.fordere_einsatzleitung()?;
+        ctx.fordere_recht(EinsatzRecht::Privacy)?;
         audit_repo::create(&state.pool, einsatz_id, None, ctx.benutzer.id, "pass_druck").await?;
         return Ok(
             Json(crate::person::pass::pass_liste(&state.pool, einsatz_id).await?).into_response(),

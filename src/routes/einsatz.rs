@@ -9,7 +9,7 @@ use crate::einsatz::kontext::{
     EinsatzAdminzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
-use crate::einsatz::recht::{EinsatzAbschliessen, ZugriffVerwalten};
+use crate::einsatz::recht::{EinsatzAbschliessen, EinsatzRecht, ZugriffVerwalten};
 use crate::einsatz::{
     einstellungen, modul, modul_override, repo, EinsatzAnzeige, EinsatzRolle, Einsatzart,
     MitgliedAnzeige, MitgliedAuswahl, EINSATZ_ROLLE_LEITUNG,
@@ -467,9 +467,9 @@ pub struct FristSetzen {
 }
 
 /// PUT /api/incidents/{id}/retention-period — Aufbewahrungsfrist setzen, ändern
-/// oder aufheben (LFH-130). Nur Einsatzleitung oder System-Admin der Einsatz-Org. Eine Verkürzung
-/// (inkl. erstmaligem Setzen auf einen bislang unbegrenzten Einsatz) erfordert
-/// `bestaetigt=true`. Schreibt einen ETB-System-Eintrag als Audit. Die Frist greift
+/// oder aufheben (LFH-130). Nur mit `incident:retention` (LLH-2282) oder als System-Admin der
+/// Einsatz-Org. Eine Verkürzung (inkl. erstmaligem Setzen auf einen bislang unbegrenzten Einsatz)
+/// erfordert `bestaetigt=true`. Schreibt einen ETB-System-Eintrag als Audit. Die Frist greift
 /// erst ab Einsatzabschluss (reaktive Lese-Sperre), nie auf aktive Einsätze.
 pub async fn aufbewahrungsfrist_setzen(
     State(state): State<AppState>,
@@ -477,14 +477,12 @@ pub async fn aufbewahrungsfrist_setzen(
     JsonBody(req): JsonBody<FristSetzen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
-    // derselbe Org-Schnitt wie am Archiv (`aufbewahrung::fordere_archivzugriff`, LFH-753).
-    // Der Extractor-Floor hält den Admin einer fremden Org schon auf (ADR-0136); der Schnitt
-    // steht hier trotzdem, weil das Recht ein anderes ist als das Lesen.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Administrativ: `incident:retention` (LLH-2282; mitgeliefert nur die Einsatzleitung) oder
+    // System-Admin der Einsatz-Org — derselbe Org-Schnitt wie am Archiv
+    // (`aufbewahrung::fordere_archivzugriff`, LFH-753). Der Extractor-Floor hält den Admin einer
+    // fremden Org schon auf (ADR-0136); der Schnitt steht hier trotzdem, weil das Recht ein
+    // anderes ist als das Lesen.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
 
     // LFH-23 (design.md D6): an einem geschwärzten Einsatz oder nach Ende der Karenz gibt es
     // nichts mehr zu fristen (409, endgültiger Lebenszyklus-Zustand), an einem vorgemerkten
@@ -586,7 +584,7 @@ where
 }
 
 /// PUT /api/incidents/{id}/follow-up — Nachbereitungsfrist setzen, ändern oder aufheben
-/// (LLH-1494, design.md D1). Rechte wie der Frist-PUT: Einsatzleitung oder System-Admin der
+/// (LLH-1494, design.md D1). Rechte wie der Frist-PUT: `incident:retention` oder System-Admin der
 /// Einsatz-Org. Nur an einem abgeschlossenen Einsatz (laufend 422), der weder vorgemerkt noch
 /// geschwärzt noch übergeben ist (409); am Spiegel 409 aus dem Schutz. Fehlt das Feld, 400.
 /// ETB-Eintrag mit altem und neuem Wert.
@@ -596,10 +594,7 @@ pub async fn nachbereitung_setzen(
     JsonBody(req): JsonBody<NachbereitungSetzen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
     let Some(bis) = req.nachbereitung_bis else {
         return Err(AppError::Validation(
             "nachbereitung_bis fehlt (null hebt die Frist auf)".into(),
@@ -634,7 +629,7 @@ pub async fn nachbereitung_setzen(
 /// GET /api/incidents/{id}/retention-categories — Aufbewahrung je Datenkategorie (LFH-749,
 /// Spec `aufbewahrung-kategorien`, „Zustand je Kategorie“): alle drei Kategorien mit Frist,
 /// Zustand und Rechtsgrundlage, bei einem aktiven Einsatz mit der Dauer der Org-Vorgabe. Kein
-/// Personenbezug; lesen darf, wer den Einsatz lesen darf, dazu Einsatzleitung und System-Admin
+/// Personenbezug; lesen darf, wer den Einsatz lesen darf, dazu `incident:retention` und System-Admin
 /// auch an einem gesperrten Einsatz (wie der Frist-PUT, damit das Paneel dort nicht leer bleibt).
 pub async fn kategorien_lesen(
     State(state): State<AppState>,
@@ -642,8 +637,10 @@ pub async fn kategorien_lesen(
 ) -> Result<Json<Vec<KategorieAufbewahrungAnzeige>>, AppError> {
     // Org-Schnitt wie beim Frist-PUT (LFH-753): der Admin einer fremden Org braucht das reguläre
     // Lese-Gate.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org && ctx.fordere_einsatzleitung().is_err() {
+    if ctx
+        .fordere_recht_oder_admin(EinsatzRecht::Retention)
+        .is_err()
+    {
         ctx.fordere_lesezugriff()?;
     }
     let id = ctx.einsatz.id;
@@ -691,11 +688,9 @@ pub async fn kategorie_frist_setzen(
 ) -> Result<Json<Vec<KategorieAufbewahrungAnzeige>>, AppError> {
     use crate::einsatz::aufbewahrung_kategorie as kat;
     let id = ctx.einsatz.id;
-    // Org-Schnitt wie beim Frist-PUT (LFH-753): Admin nur der Einsatz-Org, sonst Einsatzleitung.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Org-Schnitt wie beim Frist-PUT (LFH-753): Admin nur der Einsatz-Org, sonst
+    // `incident:retention`.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
     let Some(kategorie) = crate::einsatz::retention::Datenkategorie::parse(&kategorie) else {
         return Err(AppError::Validation(format!(
             "Unbekannte Datenkategorie: {kategorie}"
@@ -1131,7 +1126,7 @@ pub struct ModulOverrideUpdate {
 }
 
 /// PUT /api/incidents/{id}/module-overrides/{modul_key} — Sichtbarkeit + benötigte
-/// Rolle eines Moduls überschreiben (LFH-132); `sichtbar: null` = erbt (LLH-1179). Gate: Einsatzleitung ODER System-Admin der
+/// Rolle eines Moduls überschreiben (LFH-132); `sichtbar: null` = erbt (LLH-1179). Gate: `incident:modules` (LLH-2282) ODER System-Admin der
 /// Einsatz-Org (fremde Org → 403, LFH-995), plus aktiver Einsatz (Freeze → 409). Unbekannter Modul-Key → 400. Nicht-ausblendbare
 /// Module (einsatzdaten, einsatz-einstellungen) lassen sich nicht verstecken
 /// (Selbst-Aussperr-Schutz) → 400. Ungültige `benoetigte_rolle` → 400.
@@ -1142,13 +1137,11 @@ pub async fn modul_override_setzen(
     JsonBody(req): JsonBody<ModulOverrideUpdate>,
 ) -> Result<Json<modul_override::EinsatzModulOverride>, AppError> {
     let id = ctx.einsatz.id;
-    // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
-    // derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der Extractor-Floor hält den Admin einer
-    // fremden Org schon auf (ADR-0136); der Schnitt steht hier für das Schreibrecht.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Administrativ: `incident:modules` (LLH-2282; mitgeliefert nur die Einsatzleitung) oder
+    // System-Admin der Einsatz-Org — derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der
+    // Extractor-Floor hält den Admin einer fremden Org schon auf (ADR-0136); der Schnitt steht
+    // hier für das Schreibrecht.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Modules)?;
     ctx.fordere_aktiv()?; // Freeze bei Abschluss
 
     if !modul::ist_gueltiger_modul_key(&modul_key) {
@@ -1257,10 +1250,10 @@ pub async fn mitglied_setzen(
     } else {
         None
     };
-    // Eine Führungsfunktion trägt nur die Führung (LLH-2064, Entwurf D2; `src/AGENTS.md`,
-    // Benachrichtigungen). Freitext bleibt jeder Rolle; ein Rollenwechsel ohne Angabe macht die
-    // bestehende Funktion im Repo zur Bezeichnung.
-    if !neue_rolle.gehoert_zur_fuehrung()
+    // Eine Führungsfunktion trägt nur die Führung (LLH-2064, Entwurf D2; seit LLH-2282 das Recht
+    // `incident:leadership`; `src/AGENTS.md`, Benachrichtigungen). Freitext bleibt jeder Rolle;
+    // ein Rollenwechsel ohne Angabe macht die bestehende Funktion im Repo zur Bezeichnung.
+    if !crate::einsatz::recht::mitgeliefert(neue_rolle).hat_einsatzrecht(EinsatzRecht::Leadership)
         && fuehrungsstelle
             .as_ref()
             .is_some_and(|a| a.funktion.is_some())

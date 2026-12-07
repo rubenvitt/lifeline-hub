@@ -8444,7 +8444,7 @@
       },
       "EinsatzRolle": {
         "type": "string",
-        "description": "Rolle einer Person innerhalb eines konkreten Einsatzes.\nWird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).",
+        "description": "Rolle einer Person innerhalb eines konkreten Einsatzes, seit LLH-2282 die Grundstufe der\nMitgliedschaft. Was sie darf, entscheidet allein die Rechtemenge (`recht::mitgeliefert`,\neigene Rollen `einsatzrolle`); Prädikate auf dem Rollennamen gibt es nicht mehr.\nWird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).",
         "enum": [
           "einsatzleitung",
           "fuehrungspersonal",

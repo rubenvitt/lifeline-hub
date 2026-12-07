@@ -1,11 +1,12 @@
 //! Äquivalenz der mitgelieferten Rollen zu den alten Rollenprädikaten (LLH-2282).
 //!
 //! Beweis für „kein Verhaltenswechsel für bestehende Einsätze“: Jede mitgelieferte Rolle
-//! entscheidet über die Rechtemenge so wie `EinsatzRolle` über ihre Prädikate. Sobald die
-//! Prädikate entfallen, bleibt die eingefrorene Tabelle `ERWARTET` allein als Beleg.
+//! entscheidet über die Rechtemenge so, wie `EinsatzRolle` es über ihre Prädikate
+//! (`ist_einsatzleitung`, `gehoert_zur_fuehrung`, `darf_schreiben`, `darf_erfassen`,
+//! `ist_mitarbeit`) tat. Die Prädikate sind entfallen; die eingefrorene Tabelle `ERWARTET` mit
+//! ihren alten Antworten ist der Beleg.
 
-use lifeline_hub::einsatz::modul::{ist_ausblendbar, MODUL_KEYS};
-use lifeline_hub::einsatz::recht::{mitgeliefert, EinsatzRecht, Recht};
+use lifeline_hub::einsatz::recht::{mitgeliefert, Recht};
 use lifeline_hub::einsatz::EinsatzRolle;
 
 const ROLLEN: [EinsatzRolle; 4] = [
@@ -14,42 +15,6 @@ const ROLLEN: [EinsatzRolle; 4] = [
     EinsatzRolle::Mitarbeit,
     EinsatzRolle::Beobachter,
 ];
-
-const MIT_ERFASSEN: [&str; 3] = ["meldungen", "chat", "etb"];
-
-#[test]
-fn jede_mitgelieferte_rolle_entscheidet_wie_ihre_alten_praedikate() {
-    for rolle in ROLLEN {
-        let rechte = mitgeliefert(rolle);
-        for modul in MODUL_KEYS.iter().filter(|m| ist_ausblendbar(m)) {
-            assert_eq!(
-                rechte.darf_schreiben(modul),
-                rolle.darf_schreiben(),
-                "schreiben {rolle:?} {modul}"
-            );
-            assert_eq!(
-                rechte.darf_erfassen(modul),
-                rolle.darf_schreiben() || (rolle.darf_erfassen() && MIT_ERFASSEN.contains(modul)),
-                "erfassen {rolle:?} {modul}"
-            );
-        }
-        assert_eq!(
-            rechte.hat_einsatzrecht(EinsatzRecht::Members),
-            rolle.ist_einsatzleitung(),
-            "members {rolle:?}"
-        );
-        assert_eq!(
-            rechte.hat_einsatzrecht(EinsatzRecht::Leadership),
-            rolle.gehoert_zur_fuehrung(),
-            "leadership {rolle:?}"
-        );
-        assert_eq!(
-            rechte.hat_einsatzrecht(EinsatzRecht::Edit),
-            rolle.darf_schreiben(),
-            "edit {rolle:?}"
-        );
-    }
-}
 
 #[test]
 fn eingefrorene_tabelle_der_alten_antworten() {

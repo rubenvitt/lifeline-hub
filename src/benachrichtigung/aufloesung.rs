@@ -3,12 +3,13 @@
 //!
 //! 1. `Funktion` → alle Mitglieder, deren `einsatz_mitgliedschaft.fuehrungsfunktion` sie trägt
 //!    (i6k6mzed, design.md D2). Für EL gilt zuerst der Einsatzleiter der Führungsstelle
-//!    (`einsatz_personal` → `personal.benutzer_id`); nur ohne ihn die Mitgliedschaft. Wer im
-//!    Einsatz kein Schreibrecht hat (Mitarbeit, Beobachter, keine Mitgliedschaft), den erreicht
-//!    eine Funktion nicht (LLH-2008).
+//!    (`einsatz_personal` → `personal.benutzer_id`); nur ohne ihn die Mitgliedschaft. Wer nicht
+//!    zur Führung gehört (`incident:leadership`, LLH-2282 Entwurf §9; vorher das Schreibrecht,
+//!    LLH-2008), den erreicht eine Funktion nicht, ebenso keine Mitgliedschaft.
 //! 2. `Person` → `personal.benutzer_id` des Einsatzpersonals; ohne Verknüpfung niemand.
 //! 3. `ModulLeser` → Mitglieder mit Leserecht am Modul; `ModulSchreiber` → nur die mit
-//!    Schreibrecht im Einsatz (Einsatzleitung, Führungspersonal), ebenso mit Zugriff aufs Modul.
+//!    `module:<m>:write`, ebenso mit Zugriff aufs Modul; `Einsatzleitung` → die mit
+//!    `incident:members` (LLH-2282, Entwurf §9).
 //! 4. Danach entfallen: der Auslöser, Gerätekonten, inaktive Konten, wer den Einsatz nicht lesen
 //!    darf und wer das Modul des Bezugs nicht lesen darf. Wer bei Stufe Hinweis die Art
 //!    abgeschaltet hat (D6), bekommt sie still: nur im Verlauf (LLH-1143, design.md D2).
@@ -23,7 +24,9 @@ use super::vorgabe::{self, VorgabeFunktion};
 use super::{Adressat, Anlass, BenachrichtigungArt, BenachrichtigungStufe, Ort};
 use crate::auth::Benutzer;
 use crate::einsatz::berechtigung::{darf_lesen, lade_modul_regeln, modul_freigabe};
+use crate::einsatz::modul::{Erinnerungen, ModulMarker};
 use crate::einsatz::modul_override::EinsatzModulOverride;
+use crate::einsatz::recht::{EinsatzRecht, Rechte};
 use crate::einsatz::{repo as einsatz_repo, Einsatz, EinsatzRolle};
 use crate::error::AppError;
 use crate::fuehrung::Fuehrungsfunktion;
@@ -51,8 +54,9 @@ pub struct Leserecht {
     overrides: HashMap<String, EinsatzModulOverride>,
     org_defaults: HashMap<String, OrgModulVorgabe>,
     rollen: HashMap<i64, EinsatzRolle>,
-    /// Wirksame Rechte der Mitglieder (LLH-2282): Lese-Policy und Modulstufe fragen sie.
-    rechte: HashMap<i64, crate::einsatz::recht::Rechte>,
+    /// Wirksame Rechte der Mitglieder (LLH-2282): Lese-Policy, Modulstufe und die Adressaten
+    /// Funktion, Modul-Schreiber und Einsatzleitung fragen sie.
+    rechte: HashMap<i64, Rechte>,
 }
 
 impl Leserecht {
@@ -60,7 +64,7 @@ impl Leserecht {
     pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Self, AppError> {
         let einsatz = einsatz_repo::laden(pool, einsatz_id).await?;
         let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz.id, einsatz.org_id).await?;
-        let mitglieder: Vec<(i64, EinsatzRolle, crate::einsatz::recht::Rechte)> =
+        let mitglieder: Vec<(i64, EinsatzRolle, Rechte)> =
             sqlx::query_as::<_, (i64, String, Option<String>)>(
                 "SELECT benutzer_id, einsatz_rolle, rechte FROM einsatz_mitgliedschaft \
                  WHERE einsatz_id = ?",
@@ -97,7 +101,7 @@ impl Leserecht {
     /// Ob `benutzer` den Einsatz lesen darf und, falls `modul` gesetzt ist, auch dieses Modul.
     pub fn darf(&self, benutzer: &Benutzer, modul: Option<&str>) -> bool {
         let rolle = self.rollen.get(&benutzer.id).copied();
-        let leer = crate::einsatz::recht::Rechte::default();
+        let leer = Rechte::default();
         let rechte = self.rechte.get(&benutzer.id).unwrap_or(&leer);
         let e = &self.einsatz;
         if !darf_lesen(
@@ -114,7 +118,7 @@ impl Leserecht {
             return false;
         }
         // Benachrichtigungen erreichen nur Personen, nie ein Gerät: Führung = das Recht.
-        let fuehrung = rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership);
+        let fuehrung = rechte.hat_einsatzrecht(EinsatzRecht::Leadership);
         modul.is_none_or(|m| {
             modul_freigabe(
                 &self.overrides,
@@ -126,6 +130,20 @@ impl Leserecht {
             )
             .zugriff
         })
+    }
+
+    /// Die Mitglieder, deren Rechte `pruefe` erfüllen.
+    fn mitglieder_mit(&self, pruefe: impl Fn(&Rechte) -> bool) -> Vec<i64> {
+        self.rechte
+            .iter()
+            .filter(|(_, r)| pruefe(r))
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// Ob `benutzer_id` Mitglied ist und seine Rechte `pruefe` erfüllen.
+    fn hat(&self, benutzer_id: i64, pruefe: impl Fn(&Rechte) -> bool) -> bool {
+        self.rechte.get(&benutzer_id).is_some_and(pruefe)
     }
 }
 
@@ -150,22 +168,9 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
             Adressat::Person(ep) => (person_nutzer(pool, einsatz_id, ep).await?, None),
             Adressat::Nutzer(id) => (vec![id], None),
             Adressat::ModulLeser(m) => (recht.rollen.keys().copied().collect(), Some(m)),
-            Adressat::ModulSchreiber(m) => (
-                recht
-                    .rollen
-                    .iter()
-                    .filter(|(_, r)| r.darf_schreiben())
-                    .map(|(id, _)| *id)
-                    .collect(),
-                Some(m),
-            ),
+            Adressat::ModulSchreiber(m) => (recht.mitglieder_mit(|r| r.darf_schreiben(m)), Some(m)),
             Adressat::Einsatzleitung => (
-                recht
-                    .rollen
-                    .iter()
-                    .filter(|(_, r)| r.ist_einsatzleitung())
-                    .map(|(id, _)| *id)
-                    .collect(),
+                recht.mitglieder_mit(|r| r.hat_einsatzrecht(EinsatzRecht::Members)),
                 None,
             ),
             // Am Einsatz die System-Admins seiner Org, auch ohne Mitgliedschaft (LLH-2277): wie
@@ -231,17 +236,17 @@ pub async fn empfaenger(pool: &SqlitePool, anlass: &Anlass) -> Result<Aufgeloest
 }
 
 /// Die Nutzer einer Funktion (Spec „Meine Funktion“): alle Mitglieder mit dieser Funktion; für
-/// EL zuerst der Einsatzleiter der Führungsstelle, ersatzweise die Mitgliedschaft. Wer im Einsatz
-/// kein Schreibrecht hat, kann nicht handeln und fällt heraus (LLH-2008, `src/AGENTS.md`,
-/// „Erfassungs-Gate“): eine Rolle ohne Schreibrecht (Mitarbeit, Beobachter) oder gar keine
-/// Mitgliedschaft, auch beim Admin (LFH-1118). Ein solcher Einsatzleiter gilt als nicht da.
+/// EL zuerst der Einsatzleiter der Führungsstelle, ersatzweise die Mitgliedschaft. Wer nicht zur
+/// Führung gehört (`incident:leadership`, LLH-2282 Entwurf §9; bis dahin das Schreibrecht,
+/// LLH-2008), fällt heraus: mitgeliefert Mitarbeit und Beobachter, dazu jedes Nicht-Mitglied,
+/// auch der Admin (LFH-1118). Ein solcher Einsatzleiter gilt als nicht da.
 async fn funktion_nutzer(
     pool: &SqlitePool,
     recht: &Leserecht,
     funktion: Fuehrungsfunktion,
 ) -> Result<Vec<i64>, AppError> {
     let einsatz_id = recht.einsatz.id;
-    let handelt = |id: &i64| recht.rollen.get(id).is_some_and(|r| r.darf_schreiben());
+    let handelt = |id: &i64| recht.hat(*id, |r| r.hat_einsatzrecht(EinsatzRecht::Leadership));
     if funktion == Fuehrungsfunktion::El {
         let mut einsatzleiter = einsatzleiter_nutzer(pool, einsatz_id).await?;
         einsatzleiter.retain(handelt);
@@ -261,10 +266,11 @@ async fn funktion_nutzer(
     Ok(mitglieder)
 }
 
-/// Ob die Funktion `funktion` im Einsatz jemanden erreicht und ob `benutzer_id` im Einsatz
-/// handeln darf (Schreibrecht), nach denselben Regeln wie [`empfaenger`]. Für den Ersatz einer
-/// Erinnerung an eine unbesetzte Funktion (LLH-2277, `erinnerung::benachrichtigung`); einen
-/// allgemeinen Ersatz gibt es in der Auflösung nicht.
+/// Ob die Funktion `funktion` im Einsatz jemanden erreicht und ob `benutzer_id` die Erinnerung
+/// noch bearbeiten darf (`module:erinnerungen:write`, LLH-2282; vorher das Schreibrecht im
+/// Einsatz), nach denselben Regeln wie [`empfaenger`]. Für den Ersatz einer Erinnerung an eine
+/// unbesetzte Funktion (LLH-2277, `erinnerung::benachrichtigung`); einen allgemeinen Ersatz gibt
+/// es in der Auflösung nicht.
 pub async fn funktion_besetzt_und_handelt(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -273,10 +279,9 @@ pub async fn funktion_besetzt_und_handelt(
 ) -> Result<(bool, bool), AppError> {
     let recht = Leserecht::laden(pool, einsatz_id).await?;
     let besetzt = !funktion_nutzer(pool, &recht, funktion).await?.is_empty();
-    let handelt = recht
-        .rollen
-        .get(&benutzer_id)
-        .is_some_and(|r| r.darf_schreiben());
+    let handelt = recht.hat(benutzer_id, |r| {
+        Erinnerungen::KEY.is_some_and(|m| r.darf_schreiben(m))
+    });
     Ok((besetzt, handelt))
 }
 

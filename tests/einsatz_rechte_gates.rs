@@ -7,9 +7,14 @@ use sqlx::SqlitePool;
 
 use crate::common;
 use common::{anfrage, anfrage_json, benutzer_anlegen, einsatz_anlegen, login_cookie};
+use lifeline_hub::benachrichtigung::{
+    aufloesung, Adressat, Anlass, BenachrichtigungArt as Art, BenachrichtigungBezugTyp as Typ,
+    Bezug,
+};
 use lifeline_hub::einsatz::recht::Rechte;
 use lifeline_hub::einsatz::repo::{setze_mitgliedschaft, RollenZuweisung};
 use lifeline_hub::einsatzrolle::{repo as rollen_repo, EinsatzrolleEingabe};
+use lifeline_hub::fuehrung::{Fuehrungsfunktion, Funktionsangabe};
 
 /// Legt eine eigene Rolle mit `rechte` an, nimmt ein neues Konto `name` mit ihr in den Einsatz
 /// auf und meldet es an; liefert (Benutzer-id, Cookie).
@@ -20,6 +25,19 @@ async fn mit_eigener_rolle(
     einsatz: i64,
     name: &str,
     rechte: &[&str],
+) -> (i64, String) {
+    mit_eigener_rolle_und_funktion(app, pool, admin, einsatz, name, rechte, None).await
+}
+
+/// Wie [`mit_eigener_rolle`], dazu optional eine Führungsfunktion der Mitgliedschaft.
+async fn mit_eigener_rolle_und_funktion(
+    app: &axum::Router,
+    pool: &SqlitePool,
+    admin: &str,
+    einsatz: i64,
+    name: &str,
+    rechte: &[&str],
+    funktion: Option<Fuehrungsfunktion>,
 ) -> (i64, String) {
     let id = benutzer_anlegen(app, admin, name, "keine").await;
     let (org_id, admin_id): (i64, i64) = sqlx::query_as(
@@ -45,9 +63,19 @@ async fn mit_eigener_rolle(
         .await
         .unwrap()
         .unwrap();
-    setze_mitgliedschaft(pool, einsatz, id, RollenZuweisung::Eigene(rolle), None)
-        .await
-        .unwrap();
+    let stelle = funktion.map(|f| Funktionsangabe {
+        funktion: Some(f),
+        text: None,
+    });
+    setze_mitgliedschaft(
+        pool,
+        einsatz,
+        id,
+        RollenZuweisung::Eigene(rolle),
+        stelle.as_ref(),
+    )
+    .await
+    .unwrap();
     let cookie = login_cookie(app, name, &format!("{name}pw1")).await;
     (id, cookie)
 }
@@ -250,4 +278,156 @@ async fn leitungszugriff_fragt_das_einzelrecht() {
     )
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN, "Mitglied setzen: {v:?}");
+}
+
+#[tokio::test]
+async fn eigene_rolle_ohne_privacy_sieht_kein_personen_audit() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, schreiber) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "personenschreiber",
+        &["module:personen:write", "incident:edit"],
+    )
+    .await;
+    let (_, datenschutz) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "datenschutz",
+        &["incident:privacy"],
+    )
+    .await;
+
+    let uri = format!("/api/incidents/{einsatz}/persons/list-accesses");
+    let (s, v) = anfrage(&app, "GET", &uri, &schreiber, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "ohne privacy: {v:?}");
+    let (s, v) = anfrage(&app, "GET", &uri, &datenschutz, None).await;
+    assert_eq!(s, StatusCode::OK, "mit privacy: {v:?}");
+}
+
+/// Wen ein Anlass erreicht, laut oder still (Spec §9: „erreicht“ heißt, eine Zeile entsteht).
+async fn erreicht(pool: &SqlitePool, anlass: &Anlass) -> Vec<i64> {
+    let a = aufloesung::empfaenger(pool, anlass).await.unwrap();
+    let mut ids = a.benutzer_ids;
+    ids.extend(a.still_ids);
+    ids
+}
+
+#[tokio::test]
+async fn funktionshinweis_erreicht_traeger_mit_leadership_ohne_schreibrecht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s2, _) = mit_eigener_rolle_und_funktion(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "lagefuehrer",
+        &["incident:leadership"],
+        Some(Fuehrungsfunktion::S2),
+    )
+    .await;
+
+    let anlass = Anlass::neu(einsatz, Art::AuftragErteilt, Bezug::neu(Typ::Auftrag, 1))
+        .an(Adressat::Funktion(Fuehrungsfunktion::S2));
+    assert_eq!(erreicht(&pool, &anlass).await, vec![s2]);
+}
+
+#[tokio::test]
+async fn modulschreiber_hinweis_folgt_dem_modulrecht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (auftraege, _) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "auftragsschreiber",
+        &["module:auftraege:write"],
+    )
+    .await;
+    let (etb, _) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "etbschreiber",
+        &["module:etb:write"],
+    )
+    .await;
+
+    let anlass = Anlass::neu(einsatz, Art::AuftragErteilt, Bezug::neu(Typ::Auftrag, 1))
+        .an(Adressat::ModulSchreiber("auftraege"));
+    let an = erreicht(&pool, &anlass).await;
+    assert!(an.contains(&auftraege), "mit Schreibrecht: {an:?}");
+    assert!(!an.contains(&etb), "ohne Schreibrecht im Modul: {an:?}");
+}
+
+#[tokio::test]
+async fn einsatzleitungshinweis_folgt_zugriff_verwalten() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (verwalter, _) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "zugriffsverwalter",
+        &["incident:members"],
+    )
+    .await;
+    let (schreiber, _) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "vielschreiber",
+        &["module:etb:write", "incident:edit", "incident:leadership"],
+    )
+    .await;
+
+    let anlass = Anlass::neu(einsatz, Art::AuftragErteilt, Bezug::neu(Typ::Auftrag, 1))
+        .an(Adressat::Einsatzleitung);
+    let an = erreicht(&pool, &anlass).await;
+    assert!(an.contains(&verwalter), "mit incident:members: {an:?}");
+    assert!(!an.contains(&schreiber), "ohne incident:members: {an:?}");
+}
+
+#[tokio::test]
+async fn personal_stammdaten_liest_nur_wer_personal_schreibt() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, personal) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "personalleiter",
+        &["module:personal:write"],
+    )
+    .await;
+    let (_, etb) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "tagebuch",
+        &["module:etb:write", "incident:edit", "incident:leadership"],
+    )
+    .await;
+
+    let (s, v) = anfrage(&app, "GET", "/api/personnel", &personal, None).await;
+    assert_eq!(s, StatusCode::OK, "mit Personal schreiben: {v:?}");
+    let (s, v) = anfrage(&app, "GET", "/api/personnel", &etb, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "ohne Personal schreiben: {v:?}");
 }

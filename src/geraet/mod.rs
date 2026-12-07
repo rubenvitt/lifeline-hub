@@ -907,7 +907,9 @@ mod tests {
             Funktionsansicht::Lagemonitor.rolle(),
             EinsatzRolle::Beobachter
         );
-        assert!(Funktionsansicht::UhsTablet.rolle().darf_schreiben());
+        assert!(Funktionsansicht::UhsTablet
+            .rechte()
+            .darf_irgendwo_schreiben());
         assert!(Funktionsansicht::UhsLaptop.ist_stellengebunden());
         assert!(!Funktionsansicht::Lagemonitor.ist_stellengebunden());
     }
@@ -981,7 +983,7 @@ mod tests {
     fn bereitstellungsraum_verwaltet_den_raum_nicht() {
         let b = Funktionsansicht::Bereitstellungsraum;
         assert!(b.ist_verfuegbar());
-        assert!(b.rolle().darf_schreiben());
+        assert!(b.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/staging-areas/{bid}"),
             ("GET", "/api/incidents/{id}/staging-areas/{bid}/history"),
@@ -1076,7 +1078,7 @@ mod tests {
     fn verpflegung_bucht_aber_plant_nicht() {
         let v = Funktionsansicht::Verpflegung;
         assert!(v.ist_verfuegbar());
-        assert!(v.rolle().darf_schreiben());
+        assert!(v.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/catering"),
             (
@@ -1195,7 +1197,7 @@ mod tests {
         assert!(e.ist_verfuegbar());
         assert!(e.ist_stellengebunden());
         assert_eq!(e.stellenart(), Some(Bindungsart::Einheit));
-        assert!(e.rolle().darf_schreiben());
+        assert!(e.rechte().darf_irgendwo_schreiben());
         assert_eq!(
             e.lese_module(),
             ["einheiten", "auftraege", "meldungen", "personen"]
@@ -1262,7 +1264,7 @@ mod tests {
     fn betreuungsstelle_meldet_nur_ihre_belegung() {
         let b = Funktionsansicht::Betreuungsstelle;
         assert!(b.ist_verfuegbar());
-        assert!(b.rolle().darf_schreiben());
+        assert!(b.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/care"),
             (

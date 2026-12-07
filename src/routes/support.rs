@@ -271,8 +271,9 @@ pub const BEREINIGT_CACHE_CONTROL: &str = "private, no-cache";
 pub const UNBEREINIGBAR_MELDUNG: &str = "Die Datei lässt sich nicht von Metadaten bereinigen. \
      Das Original kann die Einsatzleitung abrufen.";
 
-/// Gate und Vermerk vor jedem Original-Abruf (LFH-747, design.md D7): nur die Einsatzleitung
-/// oder ein System-Admin der Einsatz-Org, sonst 403. Danach ein System-Eintrag im ETB, der die
+/// Gate und Vermerk vor jedem Original-Abruf (LFH-747, design.md D7): nur mit `incident:sharing`
+/// (LLH-2282, Entwurf §1; mitgeliefert nur die Einsatzleitung) oder als System-Admin der
+/// Einsatz-Org, sonst 403. Danach ein System-Eintrag im ETB, der die
 /// Ablage und die Anhang-id nennt, nie den Dateinamen. Scheitert der Vermerk, scheitert der
 /// Abruf: ohne Vermerk kein Original. Die übrigen Gates der Route (Lesezugriff, Modul,
 /// Bindung) macht der Handler VORHER.
@@ -282,11 +283,7 @@ pub async fn original_freigeben(
     anhang_id: i64,
     ablage: &str,
 ) -> Result<(), AppError> {
-    let einsatzleitung = ctx.rolle.is_some_and(|r| r.ist_einsatzleitung());
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !einsatzleitung && !admin_der_org {
-        return Err(AppError::Forbidden);
-    }
+    ctx.fordere_recht_oder_admin(crate::einsatz::recht::EinsatzRecht::Sharing)?;
     let inhalt = format!(
         "Originaldatei mit Metadaten (Standort, Gerät) abgerufen: {ablage}, Anhang #{anhang_id}"
     );

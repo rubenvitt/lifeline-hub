@@ -101,7 +101,9 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// Rolle einer Person innerhalb eines konkreten Einsatzes.
+    /// Rolle einer Person innerhalb eines konkreten Einsatzes, seit LLH-2282 die Grundstufe der
+    /// Mitgliedschaft. Was sie darf, entscheidet allein die Rechtemenge (`recht::mitgeliefert`,
+    /// eigene Rollen `einsatzrolle`); Prädikate auf dem Rollennamen gibt es nicht mehr.
     /// Wird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
     pub enum EinsatzRolle {
@@ -111,47 +113,6 @@ wire_enum! {
         Beobachter => "beobachter",
     }
     try_from = |s| format!("Ungültige EinsatzRolle: {s}");
-}
-
-impl EinsatzRolle {
-    /// Ob diese Rolle die Einsatzleitung ist (einzige Rolle mit Einsatz-Administration).
-    pub fn ist_einsatzleitung(&self) -> bool {
-        matches!(self, EinsatzRolle::Einsatzleitung)
-    }
-
-    /// Ob diese Rolle zur Führung im Einsatz gehört (Modulstufe `einsatzfuehrung`, LFH-1150):
-    /// Einsatzleitung und Führungspersonal, nicht Mitarbeit und nicht Beobachter.
-    pub fn gehoert_zur_fuehrung(&self) -> bool {
-        matches!(
-            self,
-            EinsatzRolle::Einsatzleitung | EinsatzRolle::Fuehrungspersonal
-        )
-    }
-
-    /// Ob diese Rolle ETB-Einträge erfassen/berichtigen darf
-    /// (Einsatzleitung und Führungspersonal; Mitarbeit und Beobachter sind nur lesend).
-    pub fn darf_schreiben(&self) -> bool {
-        matches!(
-            self,
-            EinsatzRolle::Einsatzleitung | EinsatzRolle::Fuehrungspersonal
-        )
-    }
-
-    /// Ob diese Rolle Meldungen erfassen darf (LLH-1817): Einsatzleitung, Führungspersonal und
-    /// Mitarbeit. Als Positivliste (LLH-2198): eine neue Rolle erfasst erst, wenn sie hier steht.
-    pub fn darf_erfassen(&self) -> bool {
-        matches!(
-            self,
-            EinsatzRolle::Einsatzleitung
-                | EinsatzRolle::Fuehrungspersonal
-                | EinsatzRolle::Mitarbeit
-        )
-    }
-
-    /// Ob diese Rolle die Mitarbeit ist (erfasst, schreibt aber keinen ETB und führt nicht).
-    pub fn ist_mitarbeit(&self) -> bool {
-        matches!(self, EinsatzRolle::Mitarbeit)
-    }
 }
 
 /// Interner Einsatz-Datensatz (alle Spalten der Tabelle `einsatz`).
@@ -534,56 +495,6 @@ mod tests {
     #[test]
     fn rolle_parse_unbekannt_ist_none() {
         assert!(EinsatzRolle::parse("chef").is_none());
-    }
-
-    #[test]
-    fn ist_einsatzleitung_nur_fuer_leitung() {
-        assert!(EinsatzRolle::Einsatzleitung.ist_einsatzleitung());
-        assert!(!EinsatzRolle::Fuehrungspersonal.ist_einsatzleitung());
-        assert!(!EinsatzRolle::Beobachter.ist_einsatzleitung());
-    }
-
-    #[test]
-    fn darf_schreiben_nur_leitung_und_fuehrung() {
-        assert!(EinsatzRolle::Einsatzleitung.darf_schreiben());
-        assert!(EinsatzRolle::Fuehrungspersonal.darf_schreiben());
-        assert!(!EinsatzRolle::Beobachter.darf_schreiben());
-    }
-
-    #[test]
-    fn mitarbeit_erfasst_aber_schreibt_nicht_und_fuehrt_nicht() {
-        let m = EinsatzRolle::Mitarbeit;
-        assert_eq!(m.as_str(), "mitarbeit");
-        assert!(m.darf_erfassen());
-        assert!(!m.darf_schreiben());
-        assert!(!m.gehoert_zur_fuehrung());
-        assert!(m.ist_mitarbeit());
-        assert!(EinsatzRolle::Einsatzleitung.darf_erfassen());
-        assert!(EinsatzRolle::Fuehrungspersonal.darf_erfassen());
-        assert!(!EinsatzRolle::Beobachter.darf_erfassen());
-    }
-
-    /// LLH-2198: Das Erfassungsrecht ist eine Positivliste. Kommt eine Rolle hinzu, bricht die
-    /// Längenprüfung, und wer sie einträgt, entscheidet über ihr Erfassungsrecht bewusst.
-    #[test]
-    fn darf_erfassen_ist_eine_positivliste() {
-        let erfassen = [
-            EinsatzRolle::Einsatzleitung,
-            EinsatzRolle::Fuehrungspersonal,
-            EinsatzRolle::Mitarbeit,
-        ];
-        assert_eq!(
-            EinsatzRolle::ALLE.len(),
-            4,
-            "neue Rolle: Erfassungsrecht entscheiden"
-        );
-        for rolle in EinsatzRolle::ALLE {
-            assert_eq!(
-                rolle.darf_erfassen(),
-                erfassen.contains(&rolle),
-                "{rolle:?}"
-            );
-        }
     }
 
     #[test]

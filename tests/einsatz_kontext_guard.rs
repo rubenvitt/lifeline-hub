@@ -55,19 +55,19 @@ const SANKTIONIERTE_GATES: &[&str] = &[
 /// Gate — z. B. DSGVO-Carve-outs (`aufbewahrungsfrist_setzen`), die auch auf einem
 /// abgelaufenen Einsatz laufen müssen. Jeder Eintrag braucht eine Begründung.
 const ORG_FLOOR_AUSNAHME: &[(&str, &str)] = &[
-    // Admin ODER Einsatzleitung, auch an einem Einsatz mit abgelaufener Frist, den das
+    // Admin ODER `incident:retention`, auch an einem Einsatz mit abgelaufener Frist, den das
     // Lese-Gate hart sperrt. Die Prüfung steht im Rumpf.
     ("einsatz", "aufbewahrungsfrist_setzen"),
     // Wie die Frist: die Nachbereitung eines abgeschlossenen Einsatzes (LLH-1494).
     ("einsatz", "nachbereitung_setzen"),
-    // LFH-749: dasselbe je Datenkategorie — Admin ODER Einsatzleitung, auch an einem Einsatz
+    // LFH-749: dasselbe je Datenkategorie — Admin ODER `incident:retention`, auch an einem Einsatz
     // mit abgelaufener Frist; die Zustandsprüfungen stehen im Repo.
     ("einsatz", "kategorie_frist_setzen"),
     // LFH-749: Lesen der Kategorie-Fristen — wer den Einsatz lesen darf, dazu Admin ODER
-    // Einsatzleitung auch an einem gesperrten Einsatz (wie der Frist-PUT); kein Personenbezug.
+    // `incident:retention` auch an einem gesperrten Einsatz (wie der Frist-PUT); kein Personenbezug.
     // Die Prüfung steht im Rumpf.
     ("einsatz", "kategorien_lesen"),
-    // Admin ODER Einsatzleitung plus aktiver Einsatz; kein Gate-Typ bildet das ab, die
+    // Admin ODER `incident:modules` plus aktiver Einsatz; kein Gate-Typ bildet das ab, die
     // Prüfung steht im Rumpf.
     ("einsatz", "modul_override_setzen"),
 ];
@@ -95,22 +95,22 @@ const LESE_GATE_SCHREIBT: &[(&str, &str, &str)] = &[
     (
         "einsatz_anbindungen",
         "freigeben",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "einsatz_anbindungen",
         "freigabe_beenden",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "lagebild_extern",
         "anlegen",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "lagebild_extern",
         "widerrufen",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "instanz",

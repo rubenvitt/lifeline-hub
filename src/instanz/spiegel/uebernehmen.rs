@@ -1104,11 +1104,16 @@ fn wert_str<'a>(werte: &'a [(String, Value)], name: &str) -> Option<&'a str> {
         .and_then(|(_, w)| w.as_str())
 }
 
+/// Zur Führung gehört, wessen Rechte `incident:leadership` tragen (LLH-2282): die mitgelieferten
+/// der Rolle oder, wenn die Zeile sie mitbringt, die der Spalte `rechte`, so wie die Gates hier
+/// sie lesen. Unlesbare Rechte gelten als keine (fail-closed).
 fn hat_funktion_ausserhalb_der_fuehrung(werte: &[(String, Value)]) -> bool {
     let Some(rolle) = wert_str(werte, "einsatz_rolle").and_then(EinsatzRolle::parse) else {
         return false;
     };
-    !rolle.gehoert_zur_fuehrung() && wert_str(werte, "fuehrungsfunktion").is_some()
+    let fuehrung = crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, wert_str(werte, "rechte"))
+        .hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership);
+    !fuehrung && wert_str(werte, "fuehrungsfunktion").is_some()
 }
 
 /// Der reine Teil von [`strip_funktion`]: Code weg, Angabe als Freitext. Ohne Rollenspalte oder

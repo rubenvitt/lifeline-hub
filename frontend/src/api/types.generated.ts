@@ -3392,7 +3392,9 @@ export interface components {
             uhs_id?: number | null;
         };
         /**
-         * @description Rolle einer Person innerhalb eines konkreten Einsatzes.
+         * @description Rolle einer Person innerhalb eines konkreten Einsatzes, seit LLH-2282 die Grundstufe der
+         *     Mitgliedschaft. Was sie darf, entscheidet allein die Rechtemenge (`recht::mitgeliefert`,
+         *     eigene Rollen `einsatzrolle`); Prädikate auf dem Rollennamen gibt es nicht mehr.
          *     Wird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).
          * @enum {string}
          */

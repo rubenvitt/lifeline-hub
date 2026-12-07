@@ -107,13 +107,19 @@ pub async fn stream(
     let benutzer_id = ctx.benutzer.id;
     // Wer die Verbindung hält, entscheidet über den Filter (`LiveNachricht::fuer_verbindung`):
     // der Lagemonitor bekommt Sofortmeldungen als Signal ohne Inhalt (LLH-1743, D7), die Helfer-App
-    // aus dem Ring nur `lagged` (LLH-2193, GER-05), die Ereignisse nur für die Einsatzleitung
-    // (`LiveEvent::nur_leitung`) gehen nie an ein Gerät, dessen Rolle keine Person in Führung ist.
+    // aus dem Ring nur `lagged` (LLH-2193, GER-05), die Ereignisse nur für die Leitung
+    // (`LiveEvent::nur_leitung`, die Helfer-App) gehen nie an ein Gerät und nur an Personen mit
+    // `incident:helpers` (LLH-2282, Entwurf §1).
     let art = match ctx.geraet.as_ref().map(|g| g.ansicht) {
         Some(Funktionsansicht::Lagemonitor) => ConnectionKind::Lagemonitor,
         Some(Funktionsansicht::Helfer) => ConnectionKind::Helfer,
         Some(_) => ConnectionKind::Geraet,
-        None if ctx.fordere_einsatzleitung().is_ok() => ConnectionKind::Leitung,
+        None if ctx
+            .fordere_recht(crate::einsatz::recht::EinsatzRecht::Helpers)
+            .is_ok() =>
+        {
+            ConnectionKind::Leitung
+        }
         None => ConnectionKind::Person,
     };
     // Präsenz an Einzelangaben (LLH-1946, Entwurf D2): eigener Teilstrom am Ring vorbei, nie an

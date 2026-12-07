@@ -9,7 +9,7 @@ use crate::auth::session::{self, SichererTransport, SESSION_COOKIE};
 use crate::einsatz::berechtigung::gesperrt_fuer_geraet;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
-use crate::einsatz::recht::GeraeteKoppeln;
+use crate::einsatz::recht::{GeraeteKoppeln, RechtMarker};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self, KopplungAnzeige, NeueKopplung};
@@ -71,13 +71,14 @@ pub struct KopplungMitCode {
     pub code: KopplungsCode,
 }
 
-/// GET /api/incidents/{id}/devices — alle Kopplungen und die Modulsperren je Ansicht. Nur die
-/// Einsatzleitung; auch nach Abschluss lesbar, solange der Einsatz lesbar ist.
+/// GET /api/incidents/{id}/devices — alle Kopplungen und die Modulsperren je Ansicht. Nur mit
+/// `incident:devices` (LLH-2282; mitgeliefert nur die Einsatzleitung); auch nach Abschluss
+/// lesbar, solange der Einsatz lesbar ist.
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<GeraeteUebersicht>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(GeraeteKoppeln::RECHT)?;
     let kopplungen = repo::liste(&state.pool, ctx.einsatz.id).await?;
     let mut sperren = Vec::new();
     for ansicht in Funktionsansicht::ALLE

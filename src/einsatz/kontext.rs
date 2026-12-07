@@ -153,12 +153,6 @@ impl EinsatzKontext {
         )
     }
 
-    /// Nur-Einsatzleitung-Gate nach der Grundstufe. Bleibt für die direkten Prüfstellen, bis sie
-    /// ihr Einzelrecht fragen (Entwurf §12); kein Gate-Typ ruft es mehr.
-    pub fn fordere_einsatzleitung(&self) -> Result<(), AppError> {
-        berechtigung::fordere_einsatzleitung(self.rolle)
-    }
-
     /// Schreib-Freeze: der Einsatz muss noch aktiv (beschreibbar) sein.
     pub fn fordere_aktiv(&self) -> Result<(), AppError> {
         berechtigung::fordere_aktiv(&self.einsatz)

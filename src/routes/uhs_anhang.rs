@@ -20,6 +20,7 @@ use crate::app::AppState;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Unfallhilfsstellen;
+use crate::einsatz::recht::EinsatzRecht;
 use crate::error::AppError;
 use crate::extract::{pruefe_herkunft, PfadParam};
 use crate::geraet::stelle;
@@ -135,14 +136,14 @@ pub async fn datei(
 }
 
 /// GET /api/incidents/{id}/uhs/{uid}/attachments/accesses — Lese-Audit der Dateien dieser UHS,
-/// auch entfernter, neueste zuerst. Nur Einsatzleitung (sonst 403); fremde UHS → 404. Selbst
-/// NICHT protokolliert.
+/// auch entfernter, neueste zuerst. Nur mit `incident:privacy` (LLH-2282; sonst 403); fremde UHS
+/// → 404. Selbst NICHT protokolliert.
 pub async fn zugriffe(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Unfallhilfsstellen>,
     PfadParam((_einsatz_id, uhs_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<AnhangZugriffAnzeige>>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     uhs_repo::laden(&state.pool, ctx.einsatz.id, uhs_id).await?;
     Ok(Json(
         audit_repo::liste_je_besitzer(&state.pool, &UHS_ABLAGE, ctx.einsatz.id, uhs_id).await?,
