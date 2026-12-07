@@ -3,6 +3,10 @@
 //! Zwei Stufen, Regel in `src/AGENTS.md`, „Benutzername und KDF“:
 //!
 //! - [`pruefe_sofort`] ohne Netz: Länge und die eingebettete Liste häufiger Passwörter.
+//! - [`Leckpruefung::pruefe`] beim Leckdienst (`api.pwnedpasswords.com`), nur mit
+//!   `--passwort-leckpruefung`. Nach dem k-Anonymitäts-Verfahren gehen nur die ersten fünf
+//!   Zeichen des SHA-1-Hashes hinaus, mit `Add-Padding: true`, damit die Größe der Antwort nichts
+//!   verrät. Jeder Fehler des Dienstes nimmt das Passwort an (ADR-0167).
 //!
 //! Die Liste `haeufige_passwoerter.txt` stammt aus SecLists
 //! (`Passwords/Common-Credentials/xato-net-10-million-passwords-10000.txt`, abgerufen am
@@ -15,9 +19,20 @@
 //!   | LC_ALL=C sort -u > src/auth/haeufige_passwoerter.txt
 //! ```
 
+use crate::ausgehend::Zweck;
 use crate::error::AppError;
+use crate::http_begrenzt::{lies_begrenzt, LeseFehler, DECKEL_LECKPRUEFUNG};
+use crate::log_drossel::Sammelzeile;
+use sha1::{Digest, Sha1};
 use std::collections::HashSet;
 use std::sync::LazyLock;
+use std::time::Duration;
+
+/// Adresse des Leckdienstes; fest, ohne Schalter für einen Spiegel (Design-Doc, Ansatz 3).
+const LECKDIENST: &str = "https://api.pwnedpasswords.com";
+
+/// Zeitlimit für den ganzen Abruf: die Person wartet auf die Antwort.
+const ZEITLIMIT: Duration = Duration::from_secs(3);
 
 /// Meldung bei einem Treffer, gleich für Liste und Leckdienst: sie verrät nicht, ob die
 /// Online-Prüfung eingeschaltet ist.
@@ -37,6 +52,139 @@ pub(crate) fn pruefe_sofort(passwort: &str) -> Result<(), AppError> {
         return Err(AppError::UnprocessableEntity(MELDUNG_LECK.into()));
     }
     Ok(())
+}
+
+/// Online-Stufe der Prüfung (`--passwort-leckpruefung`). `Default` ist aus: kein Client, keine
+/// Verbindung, [`Leckpruefung::pruefe`] nimmt alles an.
+#[derive(Clone, Default)]
+pub struct Leckpruefung {
+    ziel: Option<Ziel>,
+}
+
+#[derive(Clone)]
+struct Ziel {
+    client: reqwest::Client,
+    basis: String,
+}
+
+impl std::fmt::Debug for Leckpruefung {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Leckpruefung")
+            .field("an", &self.is_an())
+            .finish()
+    }
+}
+
+/// Warum die Online-Stufe ein Passwort ohne Antwort annimmt; steht so im Log, ohne Bezug zum
+/// Passwort.
+#[derive(Debug)]
+enum Ausfall {
+    Netz(reqwest::Error),
+    Status(reqwest::StatusCode),
+    Antwort(LeseFehler),
+}
+
+impl Leckpruefung {
+    /// Eingeschaltet gegen den Leckdienst.
+    pub fn an() -> Self {
+        Self::mit_basis(LECKDIENST)
+    }
+
+    /// Eingeschaltet gegen eine andere Basisadresse. Nur für Tests mit einem Stub des Dienstes;
+    /// der Betrieb kennt keinen Schalter dafür.
+    #[doc(hidden)]
+    pub fn mit_basis(basis: &str) -> Self {
+        let client = crate::ausgehend::client_builder(Zweck::Leckpruefung)
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(ZEITLIMIT)
+            .build();
+        match client {
+            Ok(client) => Self {
+                ziel: Some(Ziel {
+                    client,
+                    basis: basis.trim_end_matches('/').to_string(),
+                }),
+            },
+            Err(e) => {
+                tracing::warn!(fehler = %e, "Leckprüfung aus: HTTP-Client nicht baubar");
+                Self::default()
+            }
+        }
+    }
+
+    /// Ob die Online-Stufe fragt.
+    pub fn is_an(&self) -> bool {
+        self.ziel.is_some()
+    }
+
+    /// 422 mit [`MELDUNG_LECK`], wenn der Dienst das Passwort kennt; sonst und bei jedem Fehler
+    /// des Dienstes `Ok`.
+    pub(crate) async fn pruefe(&self, passwort: &str) -> Result<(), AppError> {
+        let Some(ziel) = &self.ziel else {
+            return Ok(());
+        };
+        let (praefix, suffix) = zerlege(passwort);
+        match ziel.frage(&praefix).await {
+            Ok(antwort) if ist_treffer(&antwort, &suffix) => {
+                Err(AppError::UnprocessableEntity(MELDUNG_LECK.into()))
+            }
+            Ok(_) => Ok(()),
+            Err(ausfall) => {
+                static AUSFALL: Sammelzeile = Sammelzeile::neu();
+                if let Some(f) = AUSFALL.zaehlen() {
+                    tracing::warn!(
+                        ausfall = ?ausfall,
+                        anzahl = f.anzahl,
+                        seit_s = f.seit_s,
+                        "Leckprüfung nicht erreichbar, Passwort angenommen; Sammelzeile, \
+                         höchstens eine je Minute"
+                    );
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+impl Ziel {
+    /// Die Bereichsantwort des Dienstes für ein Präfix aus fünf Hex-Zeichen.
+    async fn frage(&self, praefix: &str) -> Result<String, Ausfall> {
+        let resp = self
+            .client
+            .get(format!("{}/range/{praefix}", self.basis))
+            .header("Add-Padding", "true")
+            .send()
+            .await
+            .map_err(|e| Ausfall::Netz(e.without_url()))?;
+        if resp.status() != reqwest::StatusCode::OK {
+            return Err(Ausfall::Status(resp.status()));
+        }
+        let rumpf = lies_begrenzt(resp, DECKEL_LECKPRUEFUNG)
+            .await
+            .map_err(Ausfall::Antwort)?;
+        Ok(String::from_utf8_lossy(&rumpf).into_owned())
+    }
+}
+
+/// SHA-1 des Passworts als Hex in Großbuchstaben, geteilt in die fünf Zeichen, die hinausgehen,
+/// und die 35, die bleiben.
+fn zerlege(passwort: &str) -> (String, String) {
+    let hash: String = Sha1::digest(passwort.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect();
+    let (praefix, suffix) = hash.split_at(5);
+    (praefix.to_string(), suffix.to_string())
+}
+
+/// Ob die Antwort (`SUFFIX:ANZAHL` je Zeile) den Suffix mit einer Anzahl über 0 nennt.
+/// Füllzeilen tragen 0; eine unlesbare Anzahl zählt nicht.
+fn ist_treffer(antwort: &str, suffix: &str) -> bool {
+    antwort.lines().any(|zeile| {
+        zeile.trim().split_once(':').is_some_and(|(s, anzahl)| {
+            s.eq_ignore_ascii_case(suffix) && anzahl.trim().parse::<u64>().is_ok_and(|n| n > 0)
+        })
+    })
 }
 
 #[cfg(test)]
@@ -64,6 +212,37 @@ mod tests {
             pruefe_sofort("1234567"),
             Err(AppError::Validation(_))
         ));
+    }
+
+    #[test]
+    fn zerlegung_nach_bekanntem_vektor() {
+        // SHA-1("password") = 5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8
+        assert_eq!(
+            zerlege("password"),
+            (
+                "5BAA6".to_string(),
+                "1E4C9B93F3F0682250B6CF8331B7EE68FD8".to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn antwort_auswerten() {
+        let s = "1E4C9B93F3F0682250B6CF8331B7EE68FD8";
+        assert!(ist_treffer(
+            &format!("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n{s}:3730471\r\n"),
+            s
+        ));
+        assert!(ist_treffer(&format!("{}:2\n", s.to_lowercase()), s));
+        assert!(!ist_treffer(&format!("{s}:0\r\n"), s), "Füllzeile");
+        assert!(!ist_treffer("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n", s));
+        assert!(!ist_treffer(&format!("{s}:kaputt\r\n"), s));
+    }
+
+    #[tokio::test]
+    async fn aus_nimmt_alles_an() {
+        assert!(!Leckpruefung::default().is_an());
+        assert!(Leckpruefung::default().pruefe("password").await.is_ok());
     }
 
     #[test]
