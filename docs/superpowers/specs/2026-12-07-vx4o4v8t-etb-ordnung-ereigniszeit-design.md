@@ -227,7 +227,9 @@ Eigenschaft.
 - **Spaltenkopf, wo es ihn gibt:** `EtbSpaltenkopf` steht nur in der Zeilenform `spalten` (kompakte
   Dichte ab `lg`, `etb/etbSpalten.ts:etbZeilenform`). Dort trägt die ordnende Spalte („Nr.“ oder
   „Zeit“) einen kleinen Pfeil nach oben (aufsteigend, das Älteste oben) mit zugänglichem Namen
-  („geordnet nach …“). Der Spaltenkopf schaltet nicht um: Es gibt einen Umschalter, nicht zwei. In
+  („geordnet nach …“). (Nachtrag aus der Umsetzung: der Spaltenkopf ist als Ganzes `aria-hidden`,
+  also auch der Pfeil; für Vorleser tragen der Umschalter als `radiogroup` und das Merkmal
+  „nach Zeit“ die Ordnung.) Der Spaltenkopf schaltet nicht um: Es gibt einen Umschalter, nicht zwei. In
   den anderen Formen gibt es keinen Pfeil. Dort tragen Umschalter und Kopfzeile die Erkennbarkeit.
 - **Unter `md`:** Die Wahl steht im Menü „Weitere“ als Auswahl mit zwei Einträgen.
 - **Auf jeder Breite:** In der Zeit-Ordnung steht im Kopf neben der Zahl ein eigenes Merkmal „nach
