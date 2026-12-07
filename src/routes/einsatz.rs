@@ -6,7 +6,7 @@ use crate::benachrichtigung::{
 use crate::einsatz::aufbewahrung_kategorie::KategorieAufbewahrungAnzeige;
 use crate::einsatz::berechtigung::ist_fristverkuerzung;
 use crate::einsatz::kontext::{
-    EinsatzAdminzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
+    EinsatzNotwegzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
 use crate::einsatz::{
@@ -1340,7 +1340,7 @@ pub async fn mitglied_entfernen(
 /// mehr hat (sonst 409). Schreibt einen ETB-Systemeintrag; Folgen wie `mitglied_setzen`.
 pub async fn einsatzleitung_bestimmen(
     State(state): State<AppState>,
-    ctx: EinsatzAdminzugriff,
+    ctx: EinsatzNotwegzugriff,
     crate::extract::PeerIp(peer_ip): crate::extract::PeerIp,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {

@@ -450,9 +450,9 @@ impl Deref for EinsatzFuehrungszugriff {
 /// (403) → System-Admin der Einsatz-Org (sonst 403) → `fordere_aktiv`. Bewusst ohne
 /// Einsatzleitung: der Weg ist genau für den Einsatz da, der keine aktive mehr hat. Ob das so
 /// ist, prüft das Repo in seiner Schreibtransaktion (`repo::bestimme_einsatzleitung`).
-pub struct EinsatzAdminzugriff(pub EinsatzKontext);
+pub struct EinsatzNotwegzugriff(pub EinsatzKontext);
 
-impl FromRequestParts<AppState> for EinsatzAdminzugriff {
+impl FromRequestParts<AppState> for EinsatzNotwegzugriff {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
@@ -462,7 +462,7 @@ impl FromRequestParts<AppState> for EinsatzAdminzugriff {
     }
 }
 
-impl EinsatzAdminzugriff {
+impl EinsatzNotwegzugriff {
     /// Die Entscheidung des Gates auf einem schon extrahierten Kontext; eigene Funktion, damit
     /// ein Test sie mit einem Gerät prüfen kann (über HTTP hält schon die Routenschranke der
     /// Gerätesitzung jedes Gerät auf).
@@ -477,7 +477,7 @@ impl EinsatzAdminzugriff {
     }
 }
 
-impl Deref for EinsatzAdminzugriff {
+impl Deref for EinsatzNotwegzugriff {
     type Target = EinsatzKontext;
     fn deref(&self) -> &EinsatzKontext {
         &self.0

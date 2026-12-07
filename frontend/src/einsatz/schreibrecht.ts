@@ -95,7 +95,7 @@ export function darfEinsatzLeiten(einsatz?: EinsatzSchreibkontext): boolean {
 }
 
 /** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
-    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob der Einsatz wirklich
+    nicht gespiegelten Einsatz — wie der Server (`EinsatzNotwegzugriff`). Ob der Einsatz wirklich
     keine aktive Einsatzleitung hat, prüft der Aufrufer an der Mitgliederliste; der Server prüft es
     in seiner Transaktion noch einmal. */
 export function darfEinsatzleitungBestimmen(

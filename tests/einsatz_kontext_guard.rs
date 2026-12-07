@@ -46,7 +46,7 @@ const SANKTIONIERTE_GATES: &[&str] = &[
     "EinsatzErfassungszugriff",
     "EinsatzErfassungsfreigabe",
     // LLH-2198: Einsatzleitung bestimmen, System-Admin der Einsatz-Org, aktiver Einsatz.
-    "EinsatzAdminzugriff",
+    "EinsatzNotwegzugriff",
 ];
 
 /// Handler, die BEWUSST nur den Org-Floor (`EinsatzKontext`) ziehen, ohne Read-/Write-
