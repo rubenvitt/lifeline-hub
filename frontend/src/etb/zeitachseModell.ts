@@ -455,10 +455,19 @@ export function teileZufluss(
  * Friert den gezeigten Stand ein — nur gesendete Einträge. Eine Folge ohne gesendeten
  * Eintrag friert nicht ein: sonst landete die erste Lieferung ganz hinter dem Banner
  * (dieselbe Falle, die `Datensicht` dokumentiert).
+ *
+ * `buchHoechststand` (Zeit-Ordnung, LLH-2289): die höchste Nummer des ganzen Buchs beim Einfrieren
+ * (`hoechste_lfd_nr` der Lesemarke). Nach Ereigniszeit trägt gerade eine ältere Seite die
+ * Nachträge, mit Nummern über allem im Kopffenster; mit dem Höchststand des Fensters hielte der
+ * Zufluss sie nach „Ältere laden“ als „neu“ zurück. Die Wassermarke ist dann das Größere von
+ * beidem, „neu“ heißt „seit dem Einfrieren erfasst“. Nach Nummer bleibt es das Fenster.
  */
-export function einfrieren(zeilen: readonly EtbZeile[]): Einfrierstand | null {
+export function einfrieren(
+  zeilen: readonly EtbZeile[],
+  buchHoechststand?: number | null,
+): Einfrierstand | null {
   const schluessel = new Set<string>();
-  let wassermarke = -Infinity;
+  let wassermarke = buchHoechststand ?? -Infinity;
   for (const z of zeilen) {
     if (z.art !== 'eintrag') continue;
     schluessel.add(z.schluessel);
@@ -479,18 +488,21 @@ export function zuflussText(anzahl: number): string {
  * mitläuft, sondern weiter oben. `zeilen` in Lesefolge (älteste zuerst); `gezeigt` die Schlüssel
  * der zuletzt gezeigten gesendeten Zeilen.
  *
- * Neu ist wie im Zufluss nur, was an der Nummer neu ist: über dem Höchststand der gezeigten Zeilen,
- * nicht gezeigt und nicht hier geschrieben (`hierGeschrieben`). Eine nachgeladene ältere Seite liegt
- * darunter. Gemeldet wird ein solcher Eintrag nur, wenn nach ihm noch eine gezeigte Zeile folgt;
- * unten Angekommenes zeigt das Mitlaufen. Ergebnis in Lesefolge.
+ * Neu ist wie im Zufluss nur, was an der Nummer neu ist: über dem Höchststand, nicht gezeigt und
+ * nicht hier geschrieben (`hierGeschrieben`). Der Höchststand ist der der gezeigten Zeilen oder,
+ * wenn bekannt, der des Buchs, als sie aufgenommen wurden (`buchHoechststand`, wie in
+ * `einfrieren`): eine nachgeladene ältere Seite liegt darunter, auch wenn ihre Nachträge höhere
+ * Nummern tragen als das Kopffenster. Gemeldet wird ein solcher Eintrag nur, wenn nach ihm noch eine
+ * gezeigte Zeile folgt; unten Angekommenes zeigt das Mitlaufen. Ergebnis in Lesefolge.
  */
 export function nachtraegeOberhalb(
   zeilen: readonly EtbZeile[],
   gezeigt: ReadonlySet<string>,
   eigeneClientIds: ReadonlySet<string>,
   eigeneBenutzerId?: number | null,
+  buchHoechststand?: number | null,
 ): EtbEintragAnzeige[] {
-  let hoechststand = -Infinity;
+  let hoechststand = buchHoechststand ?? -Infinity;
   let letzteGezeigte = -1;
   zeilen.forEach((z, i) => {
     if (z.art !== 'eintrag' || !gezeigt.has(z.schluessel)) return;

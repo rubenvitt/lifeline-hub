@@ -1549,6 +1549,7 @@ export default function EtbPage() {
               lesemarke={lesemarkeLinie}
               ordnung={ordnung}
               ungelesen={ungelesen}
+              lesestand={lesemarkeDaten}
               ladend={etbQuery.isLoading}
               fehler={etbNichtGeladen}
               leerText={leerInhalt}

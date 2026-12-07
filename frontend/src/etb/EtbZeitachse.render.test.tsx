@@ -239,15 +239,81 @@ describe('EtbZeitachse – Zeit-Ordnung (LLH-2289)', () => {
   it('der Hinweis geht, sobald die Nachträge gesichtet sind', () => {
     const a = fremd(1, 9);
     const b = fremd(2, 11);
-    const bau2 = (z: EtbZeile[], ungelesen: (e: EtbEintragAnzeige) => boolean) => (
-      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" ungelesen={ungelesen} />
+    // Der Höchststand des Buchs ist die höchste Nummer der Zeilen, wie am Server.
+    const bau2 = (z: EtbZeile[], gesichtet: number) => (
+      <EtbZeitachse
+        einsatzId={1}
+        zeilen={z}
+        ordnung="zeit"
+        lesestand={{
+          gesichtet_lfd_nr: gesichtet,
+          hoechste_lfd_nr: Math.max(...z.map((x) => (x.art === 'eintrag' ? x.eintrag.lfd_nr : 0))),
+        }}
+      />
     );
     const mitNeu = zeilen([b, fremd(11, 10), a]);
-    const { rerender } = renderMitProviders(bau2(zeilen([b, a]), neuAb(2)));
-    rerender(bau2(mitNeu, neuAb(2)));
+    const { rerender } = renderMitProviders(bau2(zeilen([b, a]), 2));
+    rerender(bau2(mitNeu, 2));
     expect(screen.getByText('1 Nachtrag weiter oben')).toBeInTheDocument();
     // „alle als gesichtet markieren“ hebt die Marke über Nr. 11.
-    rerender(bau2(mitNeu, neuAb(11)));
+    rerender(bau2(mitNeu, 11));
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  /*
+   * M3 (entschieden 07.12.2026): der Hinweis folgt dem Zufluss. Fremd heißt „nicht auf diesem Gerät
+   * geschrieben“, gesichtet nur „bis zur Marke“, nicht „vom eigenen Konto“. Ein Nachtrag desselben
+   * Kontos von einem zweiten Gerät meldet sich deshalb mit und ohne Lesemarke gleich; die Marke
+   * „Neu“ trägt er nicht (Server-Zählung).
+   */
+  it('meldet einen Nachtrag des eigenen Kontos von einem anderen Gerät, auch mit gesetzter Marke', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const zweitgeraet = { ...eintrag(11, 10), erfasser_id: 1, client_id: 'anderes-geraet' };
+    const ungelesen = (e: EtbEintragAnzeige) => e.lfd_nr > 2 && e.erfasser_id !== 1;
+    const bau2 = (z: EtbZeile[], hoechste: number) => (
+      <EtbZeitachse
+        einsatzId={1}
+        zeilen={z}
+        ordnung="zeit"
+        eigeneBenutzerId={1}
+        eigeneClientIds={new Set(['hier'])}
+        ungelesen={ungelesen}
+        lesestand={{ gesichtet_lfd_nr: 2, hoechste_lfd_nr: hoechste }}
+      />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a]), 2));
+    rerender(bau2(zeilen([b, zweitgeraet, a]), 11));
+    expect(screen.getByText('1 Nachtrag weiter oben')).toBeInTheDocument();
+    const zeile = container.querySelector('[data-zeile="eintrag-11"]') as HTMLElement;
+    expect(within(zeile).queryByText('Neu')).toBeNull();
+  });
+
+  /*
+   * I2: nach Ereigniszeit trägt eine ältere Seite die Nachträge, mit Nummern über dem Kopffenster.
+   * Die Wassermarke ist der Höchststand des Buchs: nach „Ältere laden“ steht der Nachtrag sofort an
+   * seiner Stelle, und zurück am Ende meldet er sich nicht als Nachtrag weiter oben.
+   */
+  it('zeigt eine ältere Seite mit hoher Nummer sofort und meldet sie nicht als Nachtrag', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    // Nr. 12 stand schon im Buch (Höchststand 12), liegt nach Zeit aber unter dem Kopffenster.
+    const nachtrag = fremd(12, 7);
+    const bau2 = (z: EtbZeile[], amEnde: boolean) => (
+      <EtbZeitachse
+        einsatzId={1}
+        zeilen={z}
+        ordnung="zeit"
+        amEnde={amEnde}
+        lesestand={{ hoechste_lfd_nr: 12 }}
+      />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a]), true));
+    rerender(bau2(zeilen([b, a]), false));
+    rerender(bau2(zeilen([b, a, nachtrag]), false));
+    expect(container.querySelector('[data-zeile="eintrag-12"]')).not.toBeNull();
+    expect(screen.queryByText(/neuer Eintrag/)).toBeNull();
+    rerender(bau2(zeilen([b, a, nachtrag]), true));
     expect(screen.queryByText(/weiter oben/)).toBeNull();
   });
 
