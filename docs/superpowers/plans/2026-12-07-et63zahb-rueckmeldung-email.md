@@ -43,11 +43,11 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/et63zahb4zuakqepotv57ko3
   - `export function rueckmeldungsMailto(angaben: string): string` — `mailto:rueckmeldung@lifeline-hub.de?subject=…&body=…`, beide per `encodeURIComponent`; der Body ist `angaben` + `\n\n`.
   - Entfällt: `RUECKMELDUNG_FORMULAR`, `rueckmeldungsAdresse`. Bleiben: `routenMuster`, `merkeRouten`, `gemerktesRoutenMuster`.
 
-- [ ] **Step 1: Tests umschreiben** — `describe('rueckmeldungsAngaben (LLH-2285)')`: Version `1.0.0-beta.1`, Pfad `/einsatz/7f3a/etb`, `huelle: true` → genau `'Version: 1.0.0-beta.1\nOberfläche: Desktop-App\nBereich der App: /einsatz/:id/etb'`, enthält nicht `7f3a`; ohne Routen genau zwei Zeilen; `geraet: true, huelle: false` → `Oberfläche: Gekoppeltes Gerät · Browser`. `describe('rueckmeldungsMailto (LLH-2285)')`: beginnt mit `mailto:rueckmeldung@lifeline-hub.de?`, `subject=R%C3%BCckmeldung`, Body enthält `%0A`, kein `+`; `decodeURIComponent` des Bodys beginnt mit den Angaben. Die Hüllen-Tests lesen die Oberfläche aus `rueckmeldungsAngaben` (Zeile `Oberfläche: …`).
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/rueckmeldung/adresse.test.ts` → FAIL (Exporte fehlen).
-- [ ] **Step 3:** In `adresse.ts` umsetzen, Kopfkommentar auf E-Mail (LLH-2285) umschreiben; Hinweis auf Formular-Feld-`id`s entfällt.
-- [ ] **Step 4:** Test erneut → PASS.
-- [ ] **Step 5:** Commit `feat(rueckmeldung): Angaben und Mail-Link statt Formular-Adresse (LLH-2285)` (zusammen mit Task 2, weil `HilfePage.tsx` sonst nicht baut).
+- [x] **Step 1: Tests umschreiben** — `describe('rueckmeldungsAngaben (LLH-2285)')`: Version `1.0.0-beta.1`, Pfad `/einsatz/7f3a/etb`, `huelle: true` → genau `'Version: 1.0.0-beta.1\nOberfläche: Desktop-App\nBereich der App: /einsatz/:id/etb'`, enthält nicht `7f3a`; ohne Routen genau zwei Zeilen; `geraet: true, huelle: false` → `Oberfläche: Gekoppeltes Gerät · Browser`. `describe('rueckmeldungsMailto (LLH-2285)')`: beginnt mit `mailto:rueckmeldung@lifeline-hub.de?`, `subject=R%C3%BCckmeldung`, Body enthält `%0A`, kein `+`; `decodeURIComponent` des Bodys beginnt mit den Angaben. Die Hüllen-Tests lesen die Oberfläche aus `rueckmeldungsAngaben` (Zeile `Oberfläche: …`).
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/rueckmeldung/adresse.test.ts` → FAIL (Exporte fehlen).
+- [x] **Step 3:** In `adresse.ts` umsetzen, Kopfkommentar auf E-Mail (LLH-2285) umschreiben; Hinweis auf Formular-Feld-`id`s entfällt.
+- [x] **Step 4:** Test erneut → PASS.
+- [x] **Step 5:** Commit `feat(rueckmeldung): Angaben und Mail-Link statt Formular-Adresse (LLH-2285)` (zusammen mit Task 2, weil `HilfePage.tsx` sonst nicht baut).
 
 ### Task 2: Abschnitt in der Hilfe
 
@@ -59,11 +59,11 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/et63zahb4zuakqepotv57ko3
 **Interfaces:**
 - Consumes: `RUECKMELDUNG_EMAIL`, `rueckmeldungsAngaben`, `rueckmeldungsMailto` aus Task 1; `KopierbarerText` (`components/KopierbarerText.tsx`, Props `text`, `bezeichnung`).
 
-- [ ] **Step 1: Tests umschreiben** — Knopf ist jetzt ein Link `E-Mail schreiben` mit `href` `mailto:…`; `window.open`-Spy entfällt, `seiteVonAdresse` liest `Bereich der App:` aus dem dekodierten Body. Fälle: Übersicht trägt Link, Adresse `rueckmeldung@lifeline-hub.de` als Text und Lizenzen; Herkunft `/einsatz/42/etb` → `Bereich der App: /einsatz/:id/etb`, `href` enthält nicht `42`; Wechsel der Lesergruppe; `von` aus der Adresse; fremder `von` → `/hilfe`; ohne Suchtreffer erreichbar; **gekoppeltes Gerät: Link da, Angaben enthalten `Oberfläche: Gekoppeltes Gerät`** (ersetzt „fehlt“); **widerrufene Kopplung: Link da** (ersetzt „fehlt“); Angaben-Text steht sichtbar im Abschnitt (Review Focus 1).
-- [ ] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/hilfe/HilfePage.test.tsx` → FAIL.
-- [ ] **Step 3:** Abschnitt: Frage „Fehler gefunden oder eine Idee?“, `KopierbarerText` mit Adresse (Bezeichnung „Adresse“), antd `Button` mit `href={rueckmeldungsMailto(angaben)}` und Text „E-Mail schreiben“, `KopierbarerText` mit Angaben (Bezeichnung „Angaben“, Darstellung mit erhaltenen Zeilenumbrüchen). Erklärsatz zum Formular entfällt. Sichtbar bei `!laedt`; `geraet: geraet != null` an `rueckmeldungsAngaben`. Kommentare auf LLH-2285.
-- [ ] **Step 4:** Test erneut → PASS; `mise exec -- pnpm -C frontend exec tsc -b --noEmit` ohne Fehler (bzw. `pnpm typecheck`).
-- [ ] **Step 5:** Commit mit Task 1.
+- [x] **Step 1: Tests umschreiben** — Knopf ist jetzt ein Link `E-Mail schreiben` mit `href` `mailto:…`; `window.open`-Spy entfällt, `seiteVonAdresse` liest `Bereich der App:` aus dem dekodierten Body. Fälle: Übersicht trägt Link, Adresse `rueckmeldung@lifeline-hub.de` als Text und Lizenzen; Herkunft `/einsatz/42/etb` → `Bereich der App: /einsatz/:id/etb`, `href` enthält nicht `42`; Wechsel der Lesergruppe; `von` aus der Adresse; fremder `von` → `/hilfe`; ohne Suchtreffer erreichbar; **gekoppeltes Gerät: Link da, Angaben enthalten `Oberfläche: Gekoppeltes Gerät`** (ersetzt „fehlt“); **widerrufene Kopplung: Link da** (ersetzt „fehlt“); Angaben-Text steht sichtbar im Abschnitt (Review Focus 1).
+- [x] **Step 2:** `mise exec -- pnpm -C frontend exec vitest run src/hilfe/HilfePage.test.tsx` → FAIL.
+- [x] **Step 3:** Abschnitt: Frage „Fehler gefunden oder eine Idee?“, `KopierbarerText` mit Adresse (Bezeichnung „Adresse“), antd `Button` mit `href={rueckmeldungsMailto(angaben)}` und Text „E-Mail schreiben“, `KopierbarerText` mit Angaben (Bezeichnung „Angaben“, Darstellung mit erhaltenen Zeilenumbrüchen). Erklärsatz zum Formular entfällt. Sichtbar bei `!laedt`; `geraet: geraet != null` an `rueckmeldungsAngaben`. Kommentare auf LLH-2285.
+- [x] **Step 4:** Test erneut → PASS; `mise exec -- pnpm -C frontend exec tsc -b --noEmit` ohne Fehler (bzw. `pnpm typecheck`).
+- [x] **Step 5:** Commit mit Task 1.
 
 ### Task 3: Kapitel, Bild und Anleitungen
 
@@ -73,13 +73,13 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/et63zahb4zuakqepotv57ko3
 - Regenerate: `docs/anwender/bilder/rueckmeldung/hilfe-rueckmeldung*.png`
 - Modify: `scripts/AGENTS.md` („Rückmeldungen“), `scripts/rueckmeldung/einwurf.mjs` (Kopf „DER WEG“)
 
-- [ ] **Step 1:** Kapitel: Überblick, Abläufe „Rückmeldung per E-Mail“ (Hilfe öffnen → „E-Mail schreiben“ oder Adresse und Angaben kopieren), „Sicherheitslücke melden“ nur per E-Mail mit Betreff „Sicherheit:“; Hintergrund: nicht öffentlich, trotzdem keine Namen/Einsatzinhalte; Mitgegebenes (Version, Oberfläche inkl. gekoppeltes Gerät, Bereich als Muster); Übernahme in die Aufgabenliste von Hand; ohne Netz notieren; gekoppelte Geräte haben den Weg; `quellen:` ohne `.github/ISSUE_TEMPLATE/` und `scripts/rueckmeldung/`.
-- [ ] **Step 2:** Bilder neu: `cargo build`, dann in `frontend/` `mise exec -- pnpm doku:bilder --grep rueckmeldung`.
-- [ ] **Step 3:** `scripts/AGENTS.md` und `einwurf.mjs`: App und Kapitel nennen E-Mail (LLH-2285); Formular bleibt für GitHub-Nutzer, unverlinkt; Satz über `adresse.ts` entfällt.
-- [ ] **Step 4:** Doku-Wächter: `./scripts/check-all.sh --geaendert --ohne-e2e` (enthält Doku- und Prettier-Prüfung).
-- [ ] **Step 5:** Commit `docs(rueckmeldung): Kapitel und Anleitungen auf E-Mail (LLH-2285)`.
+- [x] **Step 1:** Kapitel: Überblick, Abläufe „Rückmeldung per E-Mail“ (Hilfe öffnen → „E-Mail schreiben“ oder Adresse und Angaben kopieren), „Sicherheitslücke melden“ nur per E-Mail mit Betreff „Sicherheit:“; Hintergrund: nicht öffentlich, trotzdem keine Namen/Einsatzinhalte; Mitgegebenes (Version, Oberfläche inkl. gekoppeltes Gerät, Bereich als Muster); Übernahme in die Aufgabenliste von Hand; ohne Netz notieren; gekoppelte Geräte haben den Weg; `quellen:` ohne `.github/ISSUE_TEMPLATE/` und `scripts/rueckmeldung/`.
+- [x] **Step 2:** Bilder neu: `cargo build`, dann in `frontend/` `mise exec -- pnpm doku:bilder --grep rueckmeldung`.
+- [x] **Step 3:** `scripts/AGENTS.md` und `einwurf.mjs`: App und Kapitel nennen E-Mail (LLH-2285); Formular bleibt für GitHub-Nutzer, unverlinkt; Satz über `adresse.ts` entfällt.
+- [x] **Step 4:** Doku-Wächter: `./scripts/check-all.sh --geaendert --ohne-e2e` (enthält Doku- und Prettier-Prüfung).
+- [x] **Step 5:** Commit `docs(rueckmeldung): Kapitel und Anleitungen auf E-Mail (LLH-2285)`.
 
 ### Task 4: Nachzüge am Board
 
-- [ ] Aufgabe „Mail-Routing für lifeline-hub.de einrichten“ (vor dem Merge) und „Rückmelde-Mails automatisch in den Eingang“ anlegen (`zunder-task-anlegen`).
-- [ ] Kommentar an LLH-1544 (Kriterium 6) und LLH-2317 (Punkt 10).
+- [x] Aufgabe „Mail-Routing für lifeline-hub.de einrichten“ (vor dem Merge) und „Rückmelde-Mails automatisch in den Eingang“ anlegen (`zunder-task-anlegen`).
+- [x] Kommentar an LLH-1544 (Kriterium 6) und LLH-2317 (Punkt 10).
