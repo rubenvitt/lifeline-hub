@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 02.12.2026 (Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -226,7 +226,7 @@ Anmeldungen schreiben in `auth_audit` (`src/auth/audit.rs`), zugangsändernde Ad
 `admin_audit` (`src/auth/admin_audit.rs`); gelesen werden beide nur über
 `routes::zugangsprotokoll` (Spec [`zugangsprotokoll`](../../openspec/specs/zugangsprotokoll/spec.md)).
 Zugriffe auf Personendaten protokolliert `src/person/audit_repo.rs`; die Einsicht für die
-Einsatzleitung regelt Spec
+Einsatzverwaltung regelt Spec
 [`personen-zugriffsprotokoll`](../../openspec/specs/personen-zugriffsprotokoll/spec.md). Regeln
 zur Admin-Spur: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Spur“.
 
@@ -320,8 +320,9 @@ nach der Bestätigung eines Menschen (Ablauf 6.6c).
 
 Über eine Direktkopplung wechselt die Führung gleichrangig (LLH-1678, `instanz::wechselregel`): Jede
 Seite verhält sich gegenüber der anderen wie die Instanz, die sich meldet, gleich wer den Code
-eingelöst hat. Eine Notübernahme braucht dort immer einen Beweis, und eine Anfrage entscheidet die
-Einsatzleitung der führenden Seite. Dafür kennen beide Seiten die Unterschriftsschlüssel der
+eingelöst hat. Eine Notübernahme braucht dort immer einen Beweis, und eine Anfrage entscheiden an
+der führenden Seite die Einsatzverwaltung und der System-Admin der Einsatz-Org
+(`EinsatzFuehrungszugriff` in `src/einsatz/kontext.rs`). Dafür kennen beide Seiten die Unterschriftsschlüssel der
 anderen; ein ELW liefert seine dem Hub, wo sie auf die Bestätigung eines Admins warten. Der Hub
 zieht einen Wechsel zwischen zwei ELW nach, wenn der bisherige Führer ihn bezeugt oder eine
 Unterschrift ihn belegt, die am Hub gilt (Spec `instanz-fuehrung`).

@@ -101,7 +101,7 @@ verworfen | abgelaufen | von der Quelle beendet.
   den Hinweis „möglicherweise derselbe Alarm“.
 - Antworten: `201` neu, `200` aktualisiert, `401` Zugang ungültig, `422` Inhalt unbrauchbar,
   `413` zu groß.
-- Annahme: Der Mensch braucht das Recht „Einsätze anlegen“ und wird Einsatzleitung. Der Vorschlag
+- Annahme: Der Mensch braucht das Recht „Einsätze anlegen“ und wird Einsatzverwaltung. Der Vorschlag
   gehört der Org seines Zugangs. `anlegen_tx` leitet die Org weiter aus dem Ersteller ab; annehmen
   darf deshalb nur ein Mitglied dieser Org, sonst `404`.
 - `anlegen_tx` nimmt dann auch `leitstellen_nr`, `meldende_stelle` und `sachverhalt` an.
@@ -156,7 +156,7 @@ Divera (abrufen, Webhook nur als Auslöser), HiOrg-EFS (Veranstaltungen), späte
   - Fremdebene aus URL (Suchlage).
   - ICS als Einzel-Export in UTC, kein Abo.
 - **Personenauskunft (LLH-1198):** kein Spezialformat. CSV mit den Feldern der Karte und
-  einstellbaren Spalten, eine Druckliste, nur für die Einsatzleitung, Zustand standardmäßig aus.
+  einstellbaren Spalten, eine Druckliste, nur für die Einsatzverwaltung, Zustand standardmäßig aus.
 - **Ortung (LLH-1199):**
   - OsmAnd-kompatibel über einen Einwurf-Zugang; nur im Einsatz, letzte Position, kein Verlauf.
   - Das BetrVG gilt nicht für Ehrenamtliche (§ 5 Abs. 2 Nr. 3), die DSGVO immer; eine DSFA-Vorlage

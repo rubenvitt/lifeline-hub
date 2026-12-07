@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 04.12.2026 (Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzleitung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -160,7 +160,7 @@ sequenceDiagram
 - Über den Kanal geht nur die Kennung; der Client lädt mit seinen eigenen Rechten nach. Welches
   Ereignis welchem Modul gehört, legt `LiveEvent::modul_keys` fest (`src/live/mod.rs`).
   Ergänzung zu ADR-0003 (Helfer-App, ADR-0101): `LiveEvent::Helfer` trägt kein Modul, sondern
-  ist über `LiveEvent::nur_leitung` an die Einsatzleitung gebunden. Ohne dieses Kennzeichen der
+  ist über `LiveEvent::nur_leitung` an die Einsatzverwaltung gebunden. Ohne dieses Kennzeichen der
   Verbindung erreicht es niemanden (fail-closed, `LiveNachricht::fuer_verbindung`,
   `src/live/mod.rs`); die Variante steht im Enum-Wire-Kontrakt wie jede andere.
 - Puffer `KANAL_KAPAZITAET` und `REPLAY_KAPAZITAET` je 256, `REPLAY_KARENZ` 10 min
@@ -287,7 +287,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  participant EL as frontend Einsatzleitung
+  participant EL as frontend Einsatzverwaltung
   participant BE as lifeline-hub (src/routes/geraet.rs)
   participant DB as SQLite
   participant G as frontend Gerät (frontend/src/geraet)
@@ -494,7 +494,7 @@ sequenceDiagram
   participant AH as frontend Admin am Hub
   participant H as Hub (src/routes/fuehrung.rs)
   participant E as ELW (src/instanz/fuehrung/austausch.rs)
-  participant EL as frontend Einsatzleitung am ELW
+  participant EL as frontend Einsatzverwaltung am ELW
   Note over E: ELW führt (Epoche n, ELW), keine Verbindung
   AH->>H: …/notuebernahme/start {grund}
   H-->>AH: Erklärung, Challenge = SHA-256 der Erklärung
@@ -564,8 +564,8 @@ sequenceDiagram
 - Über eine Direktkopplung zweier ELW (LLH-1678, `instanz::wechselregel` `gleichrangig`) laufen
   dieselben Schritte in beide Richtungen: Jede Seite prüft eine Übernahme gegen sich wie der ELW
   oben (`austausch::entscheide_vor_ort`), die übernehmende nimmt Widerspruch oder Verwerfen ihrer
-  eigenen Übernahme mit Alarm an, und eine Anfrage erfüllt nur die Einsatzleitung der führenden
-  Seite. Der Hub zieht den Wechsel nach, sobald der alte Führer sich meldet oder die Unterschrift
+  eigenen Übernahme mit Alarm an, und eine Anfrage erfüllen an der führenden Seite nur die
+  Einsatzverwaltung und der System-Admin der Einsatz-Org (`EinsatzFuehrungszugriff`). Der Hub zieht den Wechsel nach, sobald der alte Führer sich meldet oder die Unterschrift
   der Notübernahme an ihm gilt (`tests/instanz_vor_ort.rs`).
 
 ## 6.6d Fremdsystem anbinden
@@ -1157,7 +1157,7 @@ sequenceDiagram
   bleibt sie unberührt und der Lauf meldet es.
 - Bestätigt wird nur eine Kopplung, deren Einladung die Marke trägt, nicht widerrufen ist, zum
   selben Einsatz gehört und den Code-Hash des Schalters hat (`is_review_kopplung`). Hat die
-  Einsatzleitung schon entschieden, tut der Server nichts. Fristen: `BESTAETIGEN_NACH` = 2 s,
+  Einsatzverwaltung schon entschieden, tut der Server nichts. Fristen: `BESTAETIGEN_NACH` = 2 s,
   `AUFTRAG_NACH` = 30 s; Kopplungen, die ein Neustart dazwischen traf, holt der Takt nach
   (`nachzuegler`).
 - Die Einladung eines Review-Einsatzes verwaltet nur der Server: Anlegen (Ersetzen) und Widerrufen
@@ -1280,7 +1280,7 @@ sequenceDiagram
   (`MeldenAntwort.hinweise`, `web_push`, `ios_push`); die meldende Seite merkt es an der Kopplung.
 - Sperrt das Push-Relais den Hub, nennt er es mit (`MeldenAntwort.ios_push_gesperrt_seit`,
   LLH-2074). Der ELW merkt es an der Kopplung und zeigt es an jedem Einsatz, dessen Hinweise über
-  diesen Hub reisen (`EinsatzAnzeige.ios_push_hub_gesperrt`, Band für Einsatzleitung und Admins),
+  diesen Hub reisen (`EinsatzAnzeige.ios_push_hub_gesperrt`, Band für Einsatzverwaltung und System-Admins der Einsatz-Org),
   pusht Hub-Konten aber nicht selbst: ihre Geräte sind am Hub angemeldet. Beginn und Ende der
   Sperre melden den Einsatzkopf (`hinweis::sperre_melden`); Entscheidung:
   [ADR-0095](entscheidungen/ADR-0095-ein-am-relais-gesperrter-hub-wird-am-elw-angezeigt-nicht-ersetzt.md).

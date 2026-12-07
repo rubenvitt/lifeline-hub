@@ -44,7 +44,7 @@ Ohne das Binary: die Referenz-Clients unten tun dasselbe.
 | `meldungen:write`      | Meldungen einreichen (`POST /api/v1/report-suggestions`) |
 
 Scopes mit Einsatzbezug (`lage:read`, `einsaetze:read`, `meldungen:write`) wirken nur auf den
-Einsatz, den die Einsatzleitung für den Zugang freigegeben hat; siehe „Lage lesen“, „Einsätze
+Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat; siehe „Lage lesen“, „Einsätze
 lesen“ und „Meldungen einreichen“. Jede Änderung an diesen drei Scopes beendet die Freigabe,
 gleich ob einer dazukommt oder wegfällt. Dieselbe
 Freigabe öffnet `rechner:use` die Richtwerte dieses Einsatzes (siehe „Rechner Unterkunft und
@@ -157,9 +157,10 @@ Zahlen zu Betroffenen und Kräften, Belegung der Unfallhilfsstellen, offene Sofo
 Zahl, die Lagemeldung und die Lagekarte. Namen, Personenkennungen und freie Notizen kommen nicht
 vor. Gedacht ist die Route für Anzeigen wie den Lagemonitor im Führungskraftwagen.
 
-**Freigabe.** Welchen Einsatz ein Zugang liest, entscheidet die Einsatzleitung: im Einsatz unter
+**Freigabe.** Welchen Einsatz ein Zugang liest, entscheidet allein die Einsatzverwaltung des
+Einsatzes (Führungspersonal nicht, ein System-Admin nur mit dieser Stufe): im Einsatz unter
 „Einstellungen“, „Geräte“ im Paneel „Anbindungen“. Ein Zugang liest höchstens einen Einsatz.
-Schaltet die Einsatzleitung ihn an einem zweiten Einsatz ein, liest er ab dann diesen. Die
+Schaltet die Einsatzverwaltung ihn an einem zweiten Einsatz ein, liest er ab dann diesen. Die
 Freigabe endet mit dem Abschluss des Einsatzes, dem Widerruf oder Ablauf des Zugangs und jeder
 Änderung an den Scopes mit Einsatzbezug (siehe „Scopes“).
 
@@ -244,7 +245,7 @@ oder `Some(<karte_etag>)`.
 ## Einsätze lesen
 
 Mit dem Scope `einsaetze:read` liest ein Fremdsystem den Kopf des Einsatzes, den die
-Einsatzleitung für seinen Zugang freigegeben hat (Freigabe wie bei „Lage lesen“). Gedacht ist das
+Einsatzverwaltung für seinen Zugang freigegeben hat (Freigabe wie bei „Lage lesen“). Gedacht ist das
 für ein Einsatzbuch, das Stichwort, Ort und Nummern führt.
 
 `GET /api/v1/incidents` liefert die Liste und einen Cursor für die Ereignisse:
@@ -281,7 +282,9 @@ für ein Einsatzbuch, das Stichwort, Ort und Nummern führt.
 Mit dem Scope `meldungen:write` reicht ein Fremdsystem, etwa ein Funk-Gateway im Mesh-Netz, einen
 kurzen Text als unbestätigten Vorschlag in den Meldungseingang des freigegebenen Einsatzes ein.
 Eine Meldung, einen Eintrag im Einsatztagebuch oder einen Alarm gibt es erst, wenn ein Mensch den
-Vorschlag übernimmt. Offen bleibt ein Vorschlag höchstens 12 Stunden.
+Vorschlag übernimmt. Übernehmen und Verwerfen dürfen Einsatzverwaltung und Führungspersonal mit
+Zugriff auf das Modul „Meldungen“; die Mitarbeit sieht die Vorschläge nur.
+Offen bleibt ein Vorschlag höchstens 12 Stunden.
 
 `POST /api/v1/report-suggestions`:
 
@@ -340,7 +343,7 @@ GET /api/v1/events?after=4711&wait=25
 | `einsatz.closed`  | Der Einsatz ist für den Zugang nicht mehr lesbar.              | `einsaetze:read` |
 | `lage.changed`    | Die Lage des Einsatzes kann sich geändert haben.               | `lage:read`      |
 
-`einsatz.closed` kommt beim Abschluss des Einsatzes, wenn die Einsatzleitung die Freigabe
+`einsatz.closed` kommt beim Abschluss des Einsatzes, wenn die Einsatzverwaltung die Freigabe
 zurücknimmt oder den Zugang auf einen anderen Einsatz umstellt und wenn der Einsatz gelöscht wird.
 Danach antworten die Leserouten für diesen Einsatz mit `404` bzw. ohne ihn. Wird dem Zugang ein
 Recht genommen, sieht er die Ereignisse dieses Rechts nicht mehr, auch kein `einsatz.closed`; die
@@ -383,7 +386,7 @@ den Stand neu aufbauen (Schritt 1 der Schleife).
   (Schritt 1), etwa stündlich.
 - **Freigabe und Rechte:** Jede Änderung an „Lage lesen“ oder „Einsätze lesen“ beendet die
   Freigabe; das Fremdsystem sieht `einsatz.closed` (sofern es `einsaetze:read` noch hat) und nach
-  der neuen Freigabe der Einsatzleitung `einsatz.created`.
+  der neuen Freigabe durch die Einsatzverwaltung `einsatz.created`.
 - **Unbekannte Arten** überspringen; neue kommen nur hinzu.
 - **Abfragewerte:** `after` ist eine ganze Zahl ab 0, `wait` eine von 0 bis 25. Anderes ergibt
   `400 invalid_field`. Die Abfrage gehört zum signierten Pfad (`htu`).
@@ -586,7 +589,7 @@ Schlüssel, Bezeichnung, Einheit und Grenzen jedes Richtwerts und die Zelttypen 
 `GET /api/v1/calculators/accommodation/reference-values`, mit `?einsatz_id=<id>` samt den Werten des Einsatzes.
 
 **Werte eines Einsatzes** (LLH-1856). Die Rechnung nimmt sie mit `"einsatz_id": <id>` im Body, die
-Auskunft mit `?einsatz_id=<id>`. Das geht nur für den Einsatz, den die Einsatzleitung für den
+Auskunft mit `?einsatz_id=<id>`. Das geht nur für den Einsatz, den die Einsatzverwaltung für den
 Zugang freigegeben hat (wie bei „Lage lesen“), und nur, solange er läuft. Freigeben lässt sich ein
 Zugang mit einem Scope mit Einsatzbezug (siehe „Scopes“); für einen Rechner-Zugang empfiehlt sich
 `einsaetze:read`, denn `GET /api/v1/incidents` nennt die `id` des freigegebenen Einsatzes. Jeder
@@ -607,7 +610,7 @@ die Felder, wenn
 | ------ | --------------- | ----------------------------------------------------------------------------------------------- |
 | 400    | `invalid_field` | Ein Feld für sich: unbekanntes Feld, unbekannter Richtwert, Zahl außerhalb der Grenzen.         |
 | 422    | `unprocessable` | Die Felder passen nicht zusammen, etwa ein Block eines anderen Wegs oder `gesamt` bei Trennung. |
-| 404    | `not_found`     | `einsatz_id` nennt keinen Einsatz, den die Einsatzleitung für den Zugang freigegeben hat.       |
+| 404    | `not_found`     | `einsatz_id` nennt keinen Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat.    |
 
 Geprüft wird in dieser Reihenfolge: erst die Anfrage (400, 422), dann der Einsatz (404).
 
