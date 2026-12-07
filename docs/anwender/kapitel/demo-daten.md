@@ -52,7 +52,8 @@ wurde, und nur für System-Admins.
 ### Die Übungslage zurücksetzen
 
 1. Unter „Demo-Daten“ im Paneel der Lage „Neu importieren“ wählen. Mit „Übungskonten anlegen“
-   bekommen die Übungskonten der Lage neue Einmalpasswörter.
+   bekommen die Übungskonten der Lage neue Einmalpasswörter. Ohne das Häkchen werden sie
+   deaktiviert, und wer mit ihnen angemeldet ist, ist abgemeldet.
 2. Die Rückfrage, etwa „Demo-Lage Starkregen neu importieren?“, mit „Ersetzen“ bestätigen.
 
 Der Demo-Einsatz dieser Lage steht danach wieder auf dem Anfangsstand; alles, was in ihm
