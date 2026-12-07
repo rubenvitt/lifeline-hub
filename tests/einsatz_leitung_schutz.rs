@@ -372,7 +372,7 @@ async fn einsatzleitung_ohne_orgrolle_bekommt_403() {
     let e = einsatz_anlegen(&app, &admin).await;
     let hans = benutzer_anlegen(&app, &admin, "hannes", "keine").await;
     rolle_setzen(&app, &admin, e, hans, "einsatzleitung").await;
-    let otto = benutzer_anlegen(&app, &admin, "otto", "keine").await;
+    let otto = benutzer_anlegen(&app, &admin, "ottokar", "keine").await;
     let hans_cookie = login_cookie(&app, "hannes", "hannespw1").await;
     assert_eq!(
         bestimmen(&app, &hans_cookie, e, otto, Some("Test")).await.0,
@@ -387,8 +387,8 @@ async fn mitglied_ohne_orgrolle_bekommt_403() {
     let e = einsatz_anlegen(&app, &admin).await;
     for (name, rolle) in [
         ("fritzi", "fuehrungspersonal"),
-        ("mia", "mitarbeit"),
-        ("bert", "beobachter"),
+        ("miriam", "mitarbeit"),
+        ("berthold", "beobachter"),
     ] {
         let id = benutzer_anlegen(&app, &admin, name, "keine").await;
         rolle_setzen(&app, &admin, e, id, rolle).await;
@@ -601,7 +601,7 @@ async fn kandidaten_ohne_aktive_leitung_mit_akteur() {
     let (app, pool) = common::setup_mit_pool().await;
     let (admin, _erika, erika_id, e) = einsatz_mit_leitung_erika(&app).await;
     let frida_id = benutzer_anlegen(&app, &admin, "frida", "fuehrungskraft").await;
-    let bert_id = benutzer_anlegen(&app, &admin, "bert", "keine").await;
+    let bert_id = benutzer_anlegen(&app, &admin, "berthold", "keine").await;
     let erika = login_cookie(&app, "erika", "erikapw1").await;
     rolle_setzen(&app, &erika, e, bert_id, "beobachter").await;
     let (_, fremd_id) =
