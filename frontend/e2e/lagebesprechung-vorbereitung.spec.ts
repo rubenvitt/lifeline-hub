@@ -73,7 +73,9 @@ async function dashboardWerte(page: Page, einsatzId: string) {
   };
 }
 
-test('dieselben Zahlen wie das Dashboard, Übernahme in EINEM Aufruf', async ({ page }) => {
+test('dieselben Zahlen wie das Dashboard, „Lagevortrag anlegen“ in EINEM Aufruf', async ({
+  page,
+}) => {
   await anmeldenAlsAdmin(page);
   const einsatzId = await seede(page);
   const dashboard = await dashboardWerte(page, einsatzId);
@@ -93,19 +95,20 @@ test('dieselben Zahlen wie das Dashboard, Übernahme in EINEM Aufruf', async ({ 
       anfragen.push(`${r.method()} ${pfad}`);
     }
   });
-  await page.getByRole('button', { name: 'In Lagebericht übernehmen' }).click();
+  await page.getByRole('button', { name: 'Lagevortrag anlegen' }).click();
   await expect(page).toHaveURL(new RegExp(`/einsaetze/${einsatzId}/lageberichte/\\d+$`));
   expect(anfragen).toEqual([`POST /api/incidents/${einsatzId}/situation-reports`]);
-  await expect(page.getByText('Quelle: Aufträge/Befehle').first()).toBeVisible();
+  // Ein Lagevortrag zur Information, kein Freier Bericht „Vorbereitung …“ (LLH-2293).
+  await expect(page.getByRole('heading', { name: 'Eigene Lage', level: 3 })).toBeVisible();
 });
 
-test('Beobachter: Lagestand ja, Übernahme nein', async ({ page }) => {
+test('Beobachter: Lagestand ja, Lagevortrag anlegen nein', async ({ page }) => {
   await anmeldenAlsAdmin(page);
   const einsatzId = await seede(page);
   await wechsleZuRolle(page, 'beobachter', einsatzId);
   await page.goto(`/einsaetze/${einsatzId}/lagebesprechung`);
   await expect(zeile(page, 'auftraege').locator('[data-teil="wert"]')).toHaveText('2');
-  await expect(page.getByRole('button', { name: 'In Lagebericht übernehmen' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lagevortrag anlegen' })).toHaveCount(0);
 });
 
 test.describe('Wert neben der Bezeichnung (LLH-1747)', () => {

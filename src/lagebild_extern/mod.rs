@@ -54,7 +54,7 @@ wire_enum! {
     /// Was ein Link zeigt (design.md D4). `oeffentlich` ist eine Teilmenge von `lagebild`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
     pub enum LagebildStufe {
-        /// Behörde, Nachbarorganisation: Zahlen, Karte, Lagemeldung.
+        /// Behörde, Nachbarorganisation: Zahlen, Karte, Lagebericht (Feld `lagemeldung`).
         Lagebild => "lagebild",
         /// Presse: Gesamtzahlen, Einsatzort und Absperrungen.
         Oeffentlich => "oeffentlich",

@@ -13,7 +13,6 @@ import { stufenText } from '../nachforderungen/nachforderungStufen';
 import { SK_WORT } from '../personen/personMeta';
 import { sichtung as SK_META, warnstufeKennzahl } from '../theme/statusFarben';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
-import { md } from '../lib/markdown';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 
 /**
@@ -27,8 +26,8 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
  * Führungsstand), nicht einer Sachgebiets- oder Lehrmeinungsfolge (LFH-46 §2.3). Keine Zeile
  * gehört einem Sprecher. Jede nennt ihre Quelle (Modulname aus der Registry).
  *
- * **Nichts wird eingefroren.** Ein fester Stand entsteht nur durch die Übernahme in einen
- * Lagebericht (`vorbereitungMarkdown`).
+ * **Nichts wird eingefroren.** Die Vorbereitung ist kein Bericht; „Lagevortrag anlegen“ legt einen
+ * Lagevortrag mit eigenem Startinhalt an (LLH-2293, `lageberichte/lagevortragAnlegen.ts`).
  */
 
 type AuftragsZaehler = NonNullable<ModulZaehler['auftraege']>;
@@ -227,27 +226,4 @@ export function vorbereitungsZeilen(
       notiz: null,
     })),
   ];
-}
-
-/** Zustand der Übernahme: sie wartet, bis keine Quelle mehr lädt. */
-export function quellenLaden(zeilen: readonly VorbereitungsZeile[]): boolean {
-  return zeilen.some((z) => z.zustand === 'laden');
-}
-
-/**
- * Der Lagestand als Freitext für einen Lagebericht. Stand in der Kopfzeile, Quelle je Zeile,
- * fehlende Quellen mit Grund. Namen und Titel maskiert (`md`). Rein.
- */
-export function vorbereitungMarkdown(zeilen: readonly VorbereitungsZeile[], stand: string): string {
-  return [
-    '# Vorbereitung Lagebesprechung',
-    '',
-    `**Stand:** ${stand}`,
-    '',
-    ...zeilen.map((z) => {
-      const notiz = z.notiz ? ` (${md(z.notiz)})` : '';
-      return `- **${z.titel}:** ${md(z.wert)}${notiz} — Quelle: ${z.quelle}`;
-    }),
-    '',
-  ].join('\n');
 }

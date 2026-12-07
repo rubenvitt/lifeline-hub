@@ -42,7 +42,7 @@ export const STUFE_LABEL: Record<LagebildStufe, string> = {
 
 /** Inhalt je Stufe (design.md D4), als Zusatz am Feld. */
 const STUFE_INHALT: Record<LagebildStufe, string> = {
-  lagebild: 'Zahlen, Unfallhilfsstellen, Karte, Lagemeldung',
+  lagebild: 'Zahlen, Unfallhilfsstellen, Karte, Lagebericht',
   oeffentlich: 'Gesamtzahlen, Einsatzort, Absperrungen',
 };
 

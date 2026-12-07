@@ -30,8 +30,10 @@ Stab.
 Seite Lagebesprechung, rechnet keine Zahl selbst
 (Lagebild wie das Dashboard, Aufträge/Meldungen/Nachforderungen vom Modulzähler), Quelle je Zeile, Rechteweiche je
 Quelle („—“ mit Grund, nie 0). Reihenfolge wie das Dashboard, **kein Vortragsschema** (LFH-46
-§2.3), nichts wird eingefroren; ein fester Stand nur über „In Lagebericht übernehmen“ (EIN Aufruf,
-Freitext). Der Wert steht direkt neben der Bezeichnung (Spaltenraster mit gedeckelter
+§2.3), nichts wird eingefroren, und die Vorbereitung ist kein Lagebericht (LLH-2293,
+`docs/superpowers/specs/2026-12-07-j1sp1mu0-lagevortrag-begriffe-design.md`): „Lagevortrag anlegen“
+legt über `lageberichte/lagevortragAnlegen.ts` einen Lagevortrag zur Information mit Startinhalt an
+(EIN Aufruf), nie einen Freien Bericht aus den Zeilen. Der Wert steht direkt neben der Bezeichnung (Spaltenraster mit gedeckelter
 Bezeichnung, LLH-1747), nie am anderen Rand der Paneelbreite.
 
 **Großbild** (LLH-1747, Spec `grossbild-ansicht`,

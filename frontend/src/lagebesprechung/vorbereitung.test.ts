@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createElement } from 'react';
-import { render } from '@testing-library/react';
-import Markdown from '../components/Markdown';
 import type { EinsatzAnzeige, LagebesprechungStand, Person } from '../api/types';
 import { baueLagebild, type Rohdaten } from '../pages/lage-dashboard/lagebild';
-import {
-  quellenLaden,
-  vorbereitungMarkdown,
-  sichtungText,
-  vorbereitungsZeilen,
-  type VorbereitungsQuellen,
-} from './vorbereitung';
+import { sichtungText, vorbereitungsZeilen, type VorbereitungsQuellen } from './vorbereitung';
 
 const BERLIN = { zeitzone: 'Europe/Berlin' };
 const JETZT = Date.UTC(2026, 5, 11, 12, 0, 0);
@@ -204,11 +195,9 @@ describe('vorbereitungsZeilen (LFH-550)', () => {
     expect(zeile(zeilen, 'meldungen')).toMatchObject({ wert: '—', notiz: 'nicht freigegeben' });
   });
 
-  it('ohne Lagebild lädt jede Zeile — und die Übernahme wartet', () => {
+  it('ohne Lagebild lädt jede Zeile', () => {
     const zeilen = vorbereitungsZeilen(quellen({ lagebild: null }), BERLIN);
     expect(zeilen.every((z) => z.zustand === 'laden' && z.wert === '—')).toBe(true);
-    expect(quellenLaden(zeilen)).toBe(true);
-    expect(quellenLaden(vorbereitungsZeilen(quellen(), BERLIN))).toBe(false);
   });
 
   it('letzte Besprechung und nächster Termin aus dem Modul Lagebesprechung', () => {
@@ -231,77 +220,6 @@ describe('vorbereitungsZeilen (LFH-550)', () => {
   });
 });
 
-describe('vorbereitungMarkdown', () => {
-  it('Stand, Quelle je Zeile, fehlende Quelle mit Grund, Herkunftszeile; Titel maskiert', () => {
-    const text = vorbereitungMarkdown(
-      [
-        {
-          schluessel: 'a',
-          titel: 'Betroffene',
-          wert: '3',
-          notiz: '2 Patienten',
-          quelle: 'Betroffene',
-          zustand: 'daten',
-        },
-        {
-          schluessel: 'b',
-          titel: 'Meldungen offen',
-          wert: '—',
-          notiz: 'nicht freigegeben',
-          quelle: 'Meldungen',
-          zustand: 'gesperrt',
-        },
-        {
-          schluessel: 'c',
-          titel: 'Letzter Lagebericht',
-          wert: '11:30',
-          notiz: 'Entwurf · Lage *Nord* [2]',
-          quelle: 'Lageberichte',
-          zustand: 'daten',
-        },
-      ],
-      '111400jun26',
-    );
-    expect(text).toBe(
-      [
-        '# Vorbereitung Lagebesprechung',
-        '',
-        '**Stand:** 111400jun26',
-        '',
-        '- **Betroffene:** 3 (2 Patienten) — Quelle: Betroffene',
-        '- **Meldungen offen:** — (nicht freigegeben) — Quelle: Meldungen',
-        '- **Letzter Lagebericht:** 11:30 (Entwurf · Lage \\*Nord\\* \\[2\\]) — Quelle: Lageberichte',
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('Werte und Notizen mit www., http(s):// und @ bleiben im Bericht Text (LFH-868)', () => {
-    const text = vorbereitungMarkdown(
-      [
-        {
-          schluessel: 'c',
-          titel: 'Letzter Lagebericht',
-          wert: 'www.thw-nord.de',
-          notiz: 'Lage <https://x.de> · ops@thw-nord.de · http://a.de',
-          quelle: 'Lageberichte',
-          zustand: 'daten',
-        },
-      ],
-      'X',
-    );
-    const { container } = render(createElement(Markdown, { unterEbene: 2, children: text }));
-    expect(container.querySelector('a')).toBeNull();
-    expect((container.textContent ?? '').replace(/\u2060/g, '')).toContain(
-      'www.thw-nord.de (Lage <https://x.de> · ops@thw-nord.de · http://a.de)',
-    );
-  });
-});
-
-/**
- * LFH-978 (U69): die Wertspalte bricht bei 390 und 820 px um. Mit normalen Leerzeichen riss sie
- * mitten in „SK III 6" und „ohne Sichtung 1". Umbrechen darf sie nur hinter dem Trenner.
- */
 describe('sichtungText (LFH-978)', () => {
   const sk = { sk1: 1, sk2: 3, sk3: 6, sk4: 1, tot: 2, unverletzt: 4, ohne: 1 };
 
