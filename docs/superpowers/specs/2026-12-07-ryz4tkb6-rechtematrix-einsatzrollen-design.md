@@ -226,7 +226,7 @@ wird:
 
 | Gate | Heute | Neu |
 |---|---|---|
-| `EinsatzLesezugriff<M>` | Mitglied, Modulstufe | Mitglied, `module:M:read`, Modulstufe |
+| `EinsatzLesezugriff<M>` | Mitglied oder Fremdleser (System-Admin, Führungskraft der Einsatz-Org; ADR-0136), Lese-Policy, Modulstufe | Fremdleser wie heute (alle Leserechte); Mitglied: `module:M:read` aus Rolle **vereinigt** mit dem Org-Leserecht; dann Lese-Policy und Modulstufe wie heute |
 | `EinsatzErfassungszugriff<M>` / `…freigabe<M>` | `darf_erfassen` | `module:M:record` |
 | `EinsatzSchreibzugriff<M>` / `…freigabe<M>` | `darf_schreiben` | `module:M:write` |
 | `EinsatzLeitungszugriff<M>` | `ist_einsatzleitung` | das Einzelrecht des Handlers (Typparameter oder je Handler-Gruppe ein eigener Gate-Typ; Builder-Wahl, neuer Typ kommt in `SANKTIONIERTE_GATES`) |
@@ -237,6 +237,10 @@ wird:
 Bei `OhneModul` (Kopfdaten, Anhänge) gilt für Lesen „Mitglied“, für Erfassen/Schreiben „`record`
 bzw. `write` in mindestens einem Modul“, für Anhänge zusätzlich die heutige Eigen-Regel.
 
+*Eigene Entscheidung (Builder-Check):* Ist ein Mitglied zugleich Fremdleser, gilt für das Lesen die
+Vereinigung aus Org-Leserecht und Rolle; eine enge eigene Rolle schränkt das Org-Leserecht nicht ein.
+Schreiben kommt nie aus der Org-Achse, außer an den heutigen Admin-Schreibwegen.
+
 **Modulstufe `einsatzfuehrung`** wird zu „hat `incident:leadership`“. Sie bleibt als zusätzliche
 Schranke je Einsatz (UND), die Stufen `admin` und `fuehrungskraft` bleiben unverändert.
 
@@ -245,9 +249,14 @@ Schranke je Einsatz (UND), die Stufen `admin` und `fuehrungskraft` bleiben unver
 Ersetzt „letzte Einsatzleitung“ (LLH-2198): Ein laufender Einsatz hat immer **mindestens eine aktive
 Person mit `incident:members`**. Geprüft unter Schreib-Lock an allen Stellen, die sie brechen können:
 Rolle einer Person ändern, Mitglied entfernen, Konto deaktivieren (`AppError::LetzteEinsatzleitung`
-bleibt als Wire-Fehler, Text neu), **Rolle der Organisation ändern** (würde sie einem Einsatz die
-letzte verwaltende Person nehmen → 409 mit Einsatzliste). Der Rückweg „Admin bestimmt, wenn keine
+bleibt als Wire-Fehler, Text neu), **eine eigene Einsatzrolle bearbeiten** (würde sie einem Einsatz
+die letzte verwaltende Person nehmen → 409 mit Einsatzliste). Der Rückweg „Admin bestimmt, wenn keine
 aktive mehr da ist“ vergibt die volle mitgelieferte Rolle. LLH-2283 erweitert ihn.
+
+*Eigene Entscheidung (Builder-Check):* Die Invariante ist so streng wie heute, nicht strenger. Das
+Deaktivieren eines Kontos lässt sich weiter mit Bestätigung durchsetzen (`confirmed`,
+`routes/benutzer.rs:311-335`); danach greift der Rückweg über `EinsatzAdminzugriff`. Ohne
+Bestätigungsweg bleiben Rolle ändern, Mitglied entfernen und eine Einsatzrolle bearbeiten.
 
 ### 7. Instanzkopplung
 
@@ -257,8 +266,13 @@ aktive mehr da ist“ vergibt die volle mitgelieferte Rolle. LLH-2283 erweitert 
   Spiegel prüft mit denselben Gates gegen diese Menge.
 - Ohne die Fähigkeit liefert der Führer die Zeile ohne die neuen Spalten mit der **Grundstufe** als
   `einsatz_rolle` (fail-closed: die Grundstufe hat nie mehr Rechte als die eigene Rolle; für
-  `mitarbeit` gilt die bestehende Herabstufung zu `beobachter`). `strip_funktion` am älteren Spiegel
-  greift wie heute.
+  `mitarbeit` gilt die bestehende Herabstufung zu `beobachter`). Am älteren Spiegel greift
+  `strip_funktion` wie heute; am neuen Spiegel entscheidet sie nach `incident:leadership` statt nach
+  `einsatz_rolle` (`uebernehmen.rs:1111`), wie alle übrigen Rollenprüfungen der Übernahme.
+- Das Nachführen einer geänderten Einsatzrolle (Abschnitt 3) fasst nur Mitgliedschaften von
+  Einsätzen an, die diese Instanz führt; Spiegel-Zeilen bekommen den neuen Abzug über die
+  Replikation (sonst bricht der Spiegelschutz-Trigger die Transaktion ab). `rolle_id` ist am
+  Spiegel kein Fremdschlüssel.
 - Anträge am Spiegel prüft der Führer weiter unter den eigenen Rechten des Antragstellers; der
   Spiegel blendet nur nach seinem Abzug ein.
 - Die Rolle einer Organisation reist nicht; der Spiegel kann sie nicht zuweisen (er ist ohnehin
@@ -266,9 +280,12 @@ aktive mehr da ist“ vergibt die volle mitgelieferte Rolle. LLH-2283 erweitert 
 
 ### 8. Gekoppelte Geräte und Helfergerät
 
-`Funktionsansicht::rolle()` wird zu `Funktionsansicht::rechte()`: die Rechte der heute geliehenen
-mitgelieferten Rolle, geschnitten mit `lese_module` (Lesen) und der Routenliste wie heute; ohne
-`incident:leadership` (heute `modul_rolle() → None`). Verhalten unverändert; nicht konfigurierbar.
+`Funktionsansicht::rolle()` wird zu `Funktionsansicht::rechte()`: genau die Rechte der heute
+geliehenen mitgelieferten Rolle, ohne `incident:leadership` (heute `modul_rolle() → None`).
+Routenliste, `darf_modul` mit `lese_module` und der Live-Kanal schneiden wie heute; die Gates
+schneiden **nicht** zusätzlich mit `lese_module` (*eigene Entscheidung, Builder-Check*: sonst ändert
+sich das Verhalten etwa bei `GET …/persons/transport-means` am UHS-Tablet). Verhalten unverändert;
+nicht konfigurierbar.
 Helfergerät und öffentliche API v1 bleiben bei Scopes; ihre Freigaben hängen künftig an
 `incident:helpers` bzw. `incident:sharing`.
 
@@ -308,7 +325,10 @@ Helfergerät und öffentliche API v1 bleiben bei Scopes; ihre Freigaben hängen 
 - **Reiter „Zugriff“**: die Rollenauswahl listet mitgelieferte und eigene Rollen mit ihrer
   „darf“-Zeile; die Rollen-Filter und Sortierung der Mitgliederliste arbeiten mit Rollennamen.
 - **`schreibrecht.ts`** fragt Rechte (`hatRecht(einsatz, recht)` plus die bestehenden Funktionen,
-  jetzt auf Rechte gestützt); Wächter erweitert: kein Vergleich auf `meine_rolle` oder
+  jetzt auf Rechte gestützt). *Eigene Entscheidung (Builder-Check):* `darfImEinsatzSchreiben`,
+  `darfImEinsatzErfassen` und `darfBeantragen` bekommen den Modulschlüssel, damit eine Rolle, die
+  nur ein Modul schreibt, nicht überall Schreibknöpfe sieht; ob jede der ~97 Aufrufstellen ihn
+  nennt oder die Seite ihn aus ihrer Route in der Modul-Registry ableitet, entscheidet der Builder; Wächter erweitert: kein Vergleich auf `meine_rolle` oder
   `einsatz_rolle` außerhalb (auch `MitgliederAbschnitt.tsx`). Gründe an „Nur Ansicht“ nennen das
   fehlende Recht statt der Rolle.
 - **Wire:** `EinsatzAnzeige.meine_rechte: string[]` und `meine_rolle_name`, `MitgliedAnzeige.rolle_id`,
