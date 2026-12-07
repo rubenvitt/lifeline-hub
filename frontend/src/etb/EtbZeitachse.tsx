@@ -309,8 +309,9 @@ function hinweisZeile(teile: ReactNode[], luft: number): ReactNode {
  *
  * ── WARUM KEINE `Datensicht` ─────────────────────────────────────────────────────────
  *
- * Ein Tagebuch wird GELESEN, in Zeitfolge, auf jedem Schirm. Es gibt keine Sortierung, keinen
- * Spaltenfilter, keine Spaltenauswahl — die Ordnung ist die Zeit und serverseitig festgelegt.
+ * Ein Tagebuch wird GELESEN, in Zeitfolge, auf jedem Schirm. Es gibt keine Spaltensortierung,
+ * keinen Spaltenfilter, keine Spaltenauswahl. Die Ordnung — nach Nummer oder nach Ereigniszeit —
+ * wählt das Gerät (`ordnungStore.ts`), der Server ordnet (LLH-2289).
  * Stundengruppen, Zeilenschleuse, Sammelbanner und Lade-/Leerweiche stehen als reine
  * Funktionen in `zeitachseModell.ts` und sind dort ohne Render geprüft.
  *

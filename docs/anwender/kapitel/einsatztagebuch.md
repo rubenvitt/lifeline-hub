@@ -2,7 +2,7 @@
 titel: Einsatztagebuch
 gruppen: [alle, fuehrung]
 reihenfolge: 110
-quellen: [frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, src/nachforderung/repo.rs, src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, src/etb/repo.rs, src/einsatz/effektiv.rs, src/meldung/korrektur.rs, src/auftrag/zeile.rs, src/lagebericht/mod.rs, src/vorlagendokument/verteiler.rs, src/ausgang/lauf.rs, src/lagebesprechung/repo.rs, src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, src/betreuung/repo.rs, src/abloesung/repo/vorgabe.rs, src/dokument/repo.rs, src/routes/support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs]
+quellen: [frontend/src/etb/ordnungStore.ts, frontend/src/etb/EtbOrdnungWahl.tsx, frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, src/nachforderung/repo.rs, src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, src/etb/repo.rs, src/einsatz/effektiv.rs, src/meldung/korrektur.rs, src/auftrag/zeile.rs, src/lagebericht/mod.rs, src/vorlagendokument/verteiler.rs, src/ausgang/lauf.rs, src/lagebesprechung/repo.rs, src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, src/betreuung/repo.rs, src/abloesung/repo/vorgabe.rs, src/dokument/repo.rs, src/routes/support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs]
 ---
 
 ## Überblick
@@ -10,7 +10,8 @@ quellen: [frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkei
 Das Einsatztagebuch (ETB) ist die fortlaufende Niederschrift des Einsatzes. Jeder Eintrag trägt
 eine laufende Nummer, die Ereigniszeit, einen Typ („Meldung“, „Anordnung“, „Lage“ oder
 „Entscheidung“), „Von“ und „An“ sowie den Inhalt. Die Zeitachse liest sich wie ein Funkprotokoll:
-der älteste Eintrag steht oben, der neueste unten direkt über der Erfassungsleiste.
+der älteste Eintrag steht oben, der neueste unten direkt über der Erfassungsleiste. Wer lieber nach
+Ereigniszeit liest, ordnet die Zeitachse um (siehe „Das Tagebuch lesen“).
 
 Ein erfasster Eintrag lässt sich weder ändern noch löschen. Ein Fehler wird mit einer
 **Berichtigung** korrigiert: einem neuen Eintrag, der auf den alten verweist. Viele Einträge
@@ -34,29 +35,46 @@ Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsat
    rollen liest zurück; „Ältere laden“ über der Zeitachse holt frühere Einträge. Wer weiter als
    eine Bildschirmhöhe zurückgerollt ist, kommt rechts über der Erfassungsleiste mit „Nach oben“
    in einem Zug zum Anfang mit Filterleiste und „Ältere laden“.
-3. In der Bediendichte „Kompakt“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
+3. Die Zeitachse ordnet nach „Nr.“ (laufende Nummer, die Vorgabe) oder nach „Zeit“
+   (Ereigniszeit). Die Wahl steht ab mittlerer Breite im Seitenkopf vor dem Sendestatus als
+   „Ordnung der Zeitachse“ mit „Nr.“ und „Zeit“, auf schmalen Bildschirmen im Menü „Weitere“ als
+   „Nach Nr. ordnen“ und „Nach Zeit ordnen“. Beim Wechsel lädt die Zeitachse neu und steht wieder am
+   Ende. Nach Zeit steht im Kopf zusätzlich „nach Zeit“, und im Spaltenkopf der kompakten Dichte
+   trägt die ordnende Spalte den Pfeil ▲, nach Zeit also „Zeit“, nach Nummer „Nr.“. Ein Nachtrag und eine Berichtigung stehen nach Zeit an
+   ihrer eigenen Ereigniszeit, nicht an der Stelle ihrer Erfassung; die Verweise „berichtigt durch
+   Nr. …“ und „berichtigt Nr. …“ verbinden sie mit dem Original. Bei gleicher Zeit entscheidet die
+   Nummer. Noch nicht gesendete Einträge stehen in beiden Ordnungen ganz unten. Die Wahl merkt sich
+   das Gerät für alle Einsätze; Druck und Archiv-Akte ordnen immer nach Nummer.
+4. In der Bediendichte „Kompakt“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
    mit den Spalten „Zeit“, „Nr.“, „Typ“, „Von → An“, „Inhalt“ und „Vermerk“; der Spaltenkopf
    bleibt beim Rollen stehen. Hinter „Von → An“ steht der Meldeweg, etwa „ELW 1 → EL · Funk“; ist
    der Text länger als die Spalte, endet er mit „…“, und der volle Text erscheint beim Zeigen auf
    die Spalte. Sind Von und An dieselbe Stelle, steht dort „Vermerk EL“ statt „EL → EL“.
-4. Verweise und Marken stehen in der Spalte „Vermerk“, etwa „Meldung #5 ›“, „Nachtrag · erfasst
+5. Verweise und Marken stehen in der Spalte „Vermerk“, etwa „Meldung #5 ›“, „Nachtrag · erfasst
    1926“, „berichtigt durch Nr. 231“, „berichtigt Nr. 230“ oder ein Anhang. Passen nicht alle
    hinein, endet die Spalte mit „+2“: „+2“ zeigt alle unter dem Text, „zuklappen“ nimmt sie
    zurück. Alle Vermerke nennt auch das Zeigen auf die Spalte und das Menü „Aktionen zu Eintrag
    …“, aus dem ein Verweis sich öffnen und ein Anhang sich herunterladen lässt.
-5. Ein langer Eintrag, etwa ein Lagebericht, steht auf drei Zeilen; „mehr“ zeigt ihn ganz,
+6. Ein langer Eintrag, etwa ein Lagebericht, steht auf drei Zeilen; „mehr“ zeigt ihn ganz,
    „weniger“ klappt ihn wieder zu. Ein Link auf den Eintrag und eine Volltextsuche, die in seinem
    Text trifft, zeigen ihn ganz.
-6. Sind seit dem letzten Besuch Einträge hinzugekommen, trennt eine Linie wie „Neu seit 1304 · 14
+7. Sind seit dem letzten Besuch Einträge hinzugekommen, trennt eine Linie wie „Neu seit 1304 · 14
    Einträge“ die gesichteten von den neuen. Liegt der zuletzt gesichtete Eintrag nicht im
    geladenen Teil oder ist ein Filter gesetzt, steht derselbe Hinweis über der Zeitachse, mit „Zur
    Marke springen“. „alle als gesichtet markieren“ setzt die Lesemarke auf den neuesten Eintrag.
-   Ausgeblendete Systemeinträge zählen dabei nicht als neu.
-7. Kommen neue Einträge an, während die Seite am Ende steht, erscheinen sie unten und die Seite
+   Ausgeblendete Systemeinträge zählen dabei nicht als neu. Nach Zeit gibt es diese Linie nicht:
+   dort trägt jede ungelesene Zeile eines anderen Verfassers die Marke „Neu“, wo sie auch steht, und
+   zwar nur, solange eine Lesemarke gesetzt ist. Eine Zeile mit „Neu“ fasst die Zeitachse nie mit
+   anderen Systemeinträgen zusammen. „Zur Marke springen“ führt zur ersten ungelesenen Zeile.
+8. Kommen neue Einträge an, während die Seite am Ende steht, erscheinen sie unten und die Seite
    läuft mit. Wer hochgerollt hat oder ein Menü in der Zeitachse offen hat, sieht stattdessen
    unten „3 neue Einträge“; „anzeigen“ fügt sie ein und rollt ans Ende. Was auf diesem Gerät
    gesendet wird, erscheint immer sofort; Einträge desselben Kontos von einem anderen Gerät zählen
-   wie fremde zu den neuen.
+   wie fremde zu den neuen. Nach Zeit gilt das nur für Einträge am Ende. Kommt ein fremder
+   Nachtrag mit früher Ereigniszeit hinzu und liegt weiter oben, als die Zeitachse zeigt, steht
+   unten statt „3 neue Einträge“ der Hinweis „1 Nachtrag weiter oben“ bzw. „2 Nachträge weiter
+   oben“ mit „zeigen“; „zeigen“ rollt zur obersten neuen Zeile. Ein eigener Eintrag mit früher
+   Ereigniszeit wird an seiner Stelle hervorgehoben, statt ans Ende zu rollen.
 
 Wer einen Eintrag geschrieben hat, erscheint beim Zeigen auf die Zeile und im Menü „Aktionen zu
 Eintrag …“ als „Verfasser: …“; die Zeile selbst bleibt einzeilig. Ein berichtigter Eintrag steht
@@ -403,7 +421,7 @@ vorgemerkten Zeilen. Lehnt der Server einen vorgemerkten Eintrag ab, steht er
 mit „Erneut senden“ und „Verwerfen“ in der Zeitachse. Ein vorgemerkter Eintrag vom Typ „Meldung“
 oder „Lage“ legt seine Meldung erst beim Senden an; wird er abgelehnt, etwa weil das Modul
 Meldungen inzwischen gesperrt ist, bietet seine Zeile zusätzlich „Nur protokollieren“, und er geht
-ohne Meldung hinaus. Anhänge gehen nur mit Verbindung. Mehr dazu im
+ohne Meldung hinaus. Anhänge gehen nur mit Verbindung. Beide Ordnungen stehen auch ohne Netz zur Verfügung. Mehr dazu im
 Kapitel [Arbeiten ohne Netz](ohne-netz.md).
 
 ### Rückmeldung in der iOS-App
