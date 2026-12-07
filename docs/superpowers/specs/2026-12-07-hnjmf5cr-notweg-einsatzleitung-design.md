@@ -79,7 +79,14 @@ Einsatzleitung, sofort, mit Pflicht-Begründung und nachvollziehbar protokollier
   Nutzer heute: `routes::einsatz::einsatzleitung_bestimmen`.
 - Reihenfolge: Org-Floor (wie bisher über `EinsatzKontext`) → kein Gerät (403) →
   `benutzer.darf_notweg_einsatzleitung()` **und** `benutzer.org_id == einsatz.org_id` (sonst 403)
-  → `fordere_aktiv` (409 am abgeschlossenen Einsatz und am Spiegel).
+  → **Spiegel** (409) → `fordere_aktiv` (409 am abgeschlossenen Einsatz).
+- **Spiegel ausdrücklich im Gate** (Befund der Gegenlesung): `fordere_aktiv` prüft nur den
+  Status (`src/einsatz/berechtigung.rs:239`); am Spiegel schützen sonst erst die Trigger der
+  gespiegelten Tabelle `einsatz_mitgliedschaft` beim Schreiben. Das reicht für das POST nicht als
+  verständliche Antwort und gar nicht für das GET aus D8. Das Gate prüft darum wie
+  `routes::einsatz::wiedereroeffnen` `einsatz.fuehrung.fuehrung_fremd || einsatz.spiegel.spiegel_ist`
+  und antwortet **409** „Dieser Einsatz ist ein Spiegel; eine Einsatzleitung bestimmt nur die
+  führende Instanz.“ *Eigene Festlegung.*
 - Neue Methode `Benutzer::darf_notweg_einsatzleitung()` in `src/auth/mod.rs`:
   `ist_admin() || org_rolle == OrgRolle::Fuehrungskraft`. *Eigene Festlegung:* eine eigene
   Methode statt `darf_einsatz_anlegen()` wiederzuverwenden, obwohl der Ausdruck heute gleich ist;
@@ -134,6 +141,18 @@ Ein Systemeintrag (`etb::system_audit_tx`, Urheber ist die handelnde Person), Te
 „durch Administration bestimmt“ passt nicht mehr, seit auch die Führungskraft ihn geht. Alte
 Einträge bleiben, wie sie sind.
 
+**Grund im Einsatztagebuch (Frage zur Freigabe, Befund der Gegenlesung):** Das ETB lesen alle
+Mitglieder, auch Mitarbeit und Beobachter, und kein Eintrag lässt sich löschen. Ein Grund wie
+„krank“ ist eine Gesundheitsangabe über eine benannte Person.
+
+- **(a) Empfehlung:** Der Grund steht im ETB. Das Grund-Feld sagt darunter: „Steht im
+  Einsatztagebuch und ist für alle Mitglieder sichtbar. Keine Angaben zur Gesundheit, etwa
+  ‚nicht erreichbar seit 14:20‘.“ Das ETB ist der Ort, an dem der Einsatz nachvollzogen wird,
+  und eine Führungskraft liest die Admin-Spur nicht.
+- (b) Das ETB nennt nur „Einsatzleitung im Notweg bestimmt: <Name>. Bisherige Einsatzleitung:
+  <Namen>. Grund im Zugangsprotokoll.“; der Grund steht nur in der Admin-Spur (nur
+  System-Admins lesen sie).
+
 ### D5 Admin-Spur (Zugangsprotokoll)
 
 - Aktion bleibt `einsatzleitung_bestimmt` (keine Migration der CHECK-Liste), Ziel bleibt das
@@ -156,18 +175,26 @@ Einträge bleiben, wie sie sind.
   vorbehalten ist (Katalog LLH-1142 E1).
 - Empfänger: jede **bisherige aktive** Einsatzleitung aus D3, ohne die handelnde Person und ohne
   das Ziel. Auslöser: die handelnde Person. Bezug: der Einsatz.
-- Text (Server, `benachrichtigung/text.rs`): „<Akteur> hat <Name> im Notweg zur Einsatzleitung
-  bestimmt. Grund: <Grund>“.
+- **Ohne Namen der neuen Leitung und ohne Grund** (Befund der Gegenlesung, *eigene
+  Festlegung*): Eine Benachrichtigung speichert nur Art, Bezug und Auslöser; den Text baut
+  `benachrichtigung/text.rs` beim Lesen aus dem Bezug. Bezug ist der Einsatz, Auslöser die
+  handelnde Person. Titel „Weitere Einsatzleitung im Notweg bestimmt“, Text „<Auslöser> hat im
+  Notweg eine weitere Einsatzleitung bestimmt. Einzelheiten im Einsatztagebuch.“ Kein Freitext in
+  der Tabelle, im Push (LLH-2040) oder im Anlass zum Hub (ADR-0027). Verworfen: neuer Bezugstyp
+  auf den ETB-Eintrag (ETB-Sichtbarkeit und Sprungpfad für eine Org-Art), Freitext-Spalte
+  (bricht „nur Kennungen“). Der Sprung führt in den Einsatz.
 - Folgearbeiten nach Muster LLH-2277/0419: Migration mit Neubau der Tabelle (CHECK-Liste,
   `migrations/AGENTS.md`), `ALLE`, `stufe()`, Org-Art-Liste, Enum-Wire-Kontrakt, Typ-Codegen,
-  Frontend-Katalog `alarm/benachrichtigungKatalog.ts` samt Einstellungen
-  (`OrgBenachrichtigungen.tsx`). Weitere Tabellen mit Art-CHECK prüft der Builder.
+  Frontend-Katalog `alarm/benachrichtigungKatalog.ts`, Schalter in
+  `pages/BenachrichtigungenPage.tsx` (und `pages/einstellungen/EinsatzBenachrichtigungen.tsx`,
+  falls Org-Arten dort stehen), Kopfkommentar der Org-Arten in `alarm/OrgBenachrichtigungen.tsx`.
+  Weitere Tabellen mit Art-CHECK prüft der Builder.
 - Die neu bestimmte Person bekommt wie heute `einsatz_aufnahme`, wenn sie neu Mitglied wird.
 
 ### D7 Spiegel einer gekoppelten Instanz
 
-- Am Spiegel gibt es keinen Notweg: `fordere_aktiv` antwortet 409, die Oberfläche bietet ihn
-  nicht an (`istSpiegel`). Die Leitung führt die führende Instanz; dort gehen ihr Admin oder ihre
+- Am Spiegel gibt es keinen Notweg: das Gate antwortet 409 (D1), für POST und GET, die
+  Oberfläche bietet ihn nicht an (`istSpiegel`). Die Leitung führt die führende Instanz; dort gehen ihr Admin oder ihre
   Führungskraft den Notweg.
 - Ist die führende Instanz selbst nicht erreichbar, gilt die bestehende **Notübernahme der
   Führung** (LLH-1491, Kapitel `instanzkopplung`). Danach führt die eigene Instanz; hat der
@@ -194,8 +221,9 @@ Einträge bleiben, wie sie sind.
 Pfade relativ zu `frontend/src/`.
 
 - `einsatz/schreibrecht.ts`: `darfEinsatzleitungBestimmen` gilt für Admin **oder** Führungskraft
-  der Einsatz-Org, aktiv, kein Spiegel (Spiegel des Servers, ADR-0005 SHOULD). Braucht
-  `org_rolle` am Benutzer-Kontext (`BenutzerAnzeige` hat ihn; Builder prüft den Pick-Typ).
+  der Einsatz-Org, aktiv, kein Spiegel (Spiegel des Servers, ADR-0005 SHOULD).
+  `BenutzerOrgKontext` (`einsatz/schreibrecht.ts`, heute `Pick<…, 'system_rolle' | 'org_id'>`)
+  bekommt `org_rolle` dazu; die Aufrufer reichen `BenutzerAnzeige` durch, das ihn trägt.
 - `pages/einstellungen/EinsatzZugriff.tsx`:
   - **Ohne aktive Leitung** (wie heute): der Warnkasten „Dieser Einsatz hat keine aktive
     Einsatzleitung“ mit Personenauswahl, **neu mit Pflichtfeld „Grund“**.
@@ -217,7 +245,7 @@ Pfade relativ zu `frontend/src/`.
     Mitgliederliste wie heute; 409 → Liste neu holen (wie heute).
 - `api/einsaetze.ts`: `bestimmeEinsatzleitung(einsatzId, benutzerId, grund)`, neue Ladefunktion
   der Auswahl, Query-Key nach `frontend/AGENTS.md` (Query-Keys).
-- Texte: Grund-Feld mit Zeichenzähler bis 500; Fehlertitel „Einsatzleitung nicht bestimmt“ wie
+- Texte: Grund-Feld mit Zeichenzähler bis 500 und dem Hinweis aus D4 (bei Variante a); Fehlertitel „Einsatzleitung nicht bestimmt“ wie
   heute. Gestaltung nach `frontend/AGENTS.md` (Dialog-, Feld- und Bedienleitlinie).
 - Ohne Netz: der Notweg ist eine Online-Aktion, keine Schreib-Warteschlange (*eigene
   Festlegung*: ein Eingriff in die Führung soll nicht später still nachlaufen). Builder prüft
@@ -258,13 +286,13 @@ Backend (`tests/`, Muster des LLH-2198-Tests zu `appoint-lead`):
 - Admin der Einsatz-Org, aktive Leitung vorhanden, mit Grund → 200; Ziel ist Einsatzleitung,
   bisherige bleibt Einsatzleitung; ETB-Text nach D4 mit bisheriger Leitung und Grund;
   Admin-Spur mit `grund` und `einsaetze`; Benachrichtigung `einsatzleitung_notweg` an die
-  bisherige Leitung, nicht an Akteur und Ziel.
+  bisherige Leitung, nicht an Akteur und Ziel; ihr Text ohne Grund.
 - Führungskraft der Einsatz-Org → 200 wie oben; Führungskraft bestimmt sich selbst → 200.
 - Ohne aktive Leitung, mit Grund → 200, ETB-Text „Bisher keine aktive Einsatzleitung“, keine
   Benachrichtigung `einsatzleitung_notweg`.
 - Ohne Body / leerer Grund / Grund > 500 → 400, nichts geschrieben.
 - Ziel ist schon aktive Einsatzleitung → 409, kein ETB-Eintrag.
-- Abgeschlossener Einsatz → 409; Spiegel → 409; Admin/Führungskraft fremder Org → 403 (bzw. 404
+- Abgeschlossener Einsatz → 409; Spiegel → 409 mit dem Spiegel-Text, auch für `lead-candidates`; Admin/Führungskraft fremder Org → 403 (bzw. 404
   nach Org-Floor wie heute); Einsatzleitung ohne Org-Rolle → 403; Führungspersonal, Mitarbeit,
   Beobachter ohne Org-Rolle → 403; Gerät → 403 (`EinsatzNotwegzugriff::check` wie heute).
 - `lead-candidates`: enthält Akteur und Nicht-Leitungsmitglieder, nicht aktive Leitungen, keine
