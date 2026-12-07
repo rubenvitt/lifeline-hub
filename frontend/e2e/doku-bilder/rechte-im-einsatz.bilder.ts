@@ -44,7 +44,7 @@ test.describe(KAPITEL, () => {
     const rolle = zugriff.getByRole('combobox', { name: 'Rolle von Lea Probe' });
     await expect(rolle).toBeVisible();
     await zeigtWahl(rolle, 'Führungspersonal');
-    await expect(zugriff.getByText('Gesperrt: letzte Einsatzleitung')).toBeVisible();
+    await expect(zugriff.getByText('Gesperrt: letzte Einsatzverwaltung')).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(0, 0);
     await fotografiere(zugriff, KAPITEL, 'zugriff');
@@ -83,7 +83,7 @@ test.describe(KAPITEL, () => {
     await fotografiere(dialog, KAPITEL, 'mitglied-stelle');
   });
 
-  test('Einsatz ohne aktive Einsatzleitung: „Einsatzleitung bestimmen“', async ({ page }) => {
+  test('Einsatz ohne aktive Einsatzverwaltung: „Einsatzverwaltung bestimmen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const basis = `/api/incidents/${demo.id}/members`;
@@ -109,12 +109,12 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
     const hinweis = page.getByRole('alert').filter({
-      hasText: 'Dieser Einsatz hat keine aktive Einsatzleitung',
+      hasText: 'Dieser Einsatz hat keine aktive Einsatzverwaltung',
     });
     await expect(hinweis).toBeVisible();
     await expect(page.getByText('inaktiv', { exact: true })).toBeVisible();
     await page.mouse.move(0, 0);
-    await fotografiere(hinweis.locator('xpath=../..'), KAPITEL, 'einsatzleitung-bestimmen');
+    await fotografiere(hinweis.locator('xpath=../..'), KAPITEL, 'einsatzverwaltung-bestimmen');
 
     // Zurück zum Stand der Demo-Daten: die erste bisherige Leitung bestimmen, die übrigen
     // wieder als Einsatzleitung führen, Kim entfernen.

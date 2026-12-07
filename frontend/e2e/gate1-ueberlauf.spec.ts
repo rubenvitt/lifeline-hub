@@ -640,7 +640,7 @@ function rechteHinweis(p: Page, text: RegExp) {
   ).toBeVisible();
 }
 
-const NUR_SCHREIBENDE = /nur Einsatzleitung und Führungspersonal$/;
+const NUR_SCHREIBENDE = /nur Einsatzverwaltung und Führungspersonal$/;
 
 /*
  * DIE ROUTEN VON GATE 1 in sechs Durchgängen (LLH-1363). Alle in einem Test passten mit Trace bei
