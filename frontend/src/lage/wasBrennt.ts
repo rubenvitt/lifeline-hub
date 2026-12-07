@@ -1,5 +1,5 @@
 /**
- * Die Alarmzeile „Was brennt“ (LLH-1743, Spec `lage-alarmzeile`, Change
+ * Die Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`, Change
  * `t9jjrajy-alarmzeile-was-brennt`, design.md D1/D4): EIN Kern für Überblick, Lagebild und
  * Lagemonitor. Er zählt nichts selbst. Die Eingaben kommen verdichtet aus ihren Heimaten (Regel
  * „Eine Heimat je Zahl“, `frontend/AGENTS.md`): Meldungen, Aufträge, Erinnerungen und
@@ -136,7 +136,7 @@ export interface AlarmEintrag {
 /**
  * `vollstaendig`: alle erlaubten Quellen geladen. `laedt`: mindestens eine lädt noch, keine ist
  * gescheitert. `unvollstaendig`: mindestens eine ist gescheitert. Nur `vollstaendig` ohne Eintrag
- * darf „Nichts brennt“ sagen.
+ * darf „Kein akuter Handlungsbedarf“ sagen.
  */
 export type AlarmStand = 'vollstaendig' | 'laedt' | 'unvollstaendig';
 

@@ -945,12 +945,12 @@ export default function LagemonitorPage() {
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
-          {/* Alarmzeile „Was brennt“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
+          {/* Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
             Personenbezug“): dieselben Arten, Folge und Wörter wie in Überblick und Lagebild, aus
             dem Block `alarm` der Serverantwort; 28 px, ohne Bedienung. Sie steht über der Karte,
             nicht über die volle Breite: rechts behalten Betroffene, Kräfte und UHS ihre Höhe
             (entschieden 16.11.2026). Den Ausfall zählt der Server nach (LLH-1929). */}
-          <KachelGrenze titel="Was brennt" form="gross" neuversuch={lageQuery.dataUpdatedAt}>
+          <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={lageQuery.dataUpdatedAt}>
             <AlarmZeile
               daten={wasBrennt(alarmAusMonitor(lage, lageNichtGeladen), dayjs(jetzt))}
               groesse="gross"

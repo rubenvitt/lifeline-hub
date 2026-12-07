@@ -266,7 +266,7 @@ impl LagemonitorKachel {
     const ALL: [Self; 4] = [Self::Betroffene, Self::Meldungen, Self::Kraefte, Self::Uhs];
 }
 
-/// Die Werte der Alarmzeile „Was brennt“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
+/// Die Werte der Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
 /// Personenbezug“, design.md D5): Zahlen aus denselben Zählfunktionen wie der Modulzähler und die
 /// überfälligen Rückmeldungen nach der Regel von `meldung::rueckmeldung`. Namen nur von Einheiten
 /// und Abschnitten; kein Meldungs-, Auftrags- oder Erinnerungstext. Den Ausfall zählt

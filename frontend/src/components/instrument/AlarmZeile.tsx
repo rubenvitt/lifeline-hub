@@ -8,7 +8,7 @@ import { useRollen } from './rollenwerte';
 import { statusFlaeche } from './statusFlaeche';
 
 /**
- * AlarmZeile „Was brennt“ (LLH-1743, Spec `lage-alarmzeile`, design.md D3; Regel
+ * AlarmZeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`, design.md D3; Regel
  * „Dashboard-Baukasten“, `frontend/AGENTS.md`): das erste Element unter dem Seitenkopf von
  * Überblick, Lagebild und Lagemonitor. Der Baustein ordnet nur an; Einträge, Folge und Wortlaut
  * kommen aus `lage/wasBrennt.ts`.
@@ -16,7 +16,7 @@ import { statusFlaeche } from './statusFlaeche';
  * - **Feste Höhe** in jeder Lage (Spec „Feste Höhe ohne Sprung“): eine Zeile, was nicht passt,
  *   steht als „+n“; der Knopf zeigt alle Einträge als Liste. Kein Ton, kein Blinken, kein
  *   Verschieben des Inhalts darunter (Alarmbudget, „Live-Updates springen nicht“).
- * - **Ruhe nur bei vollständigen Quellen:** „Nichts brennt“ nur bei `stand: 'vollstaendig'`;
+ * - **Ruhe nur bei vollständigen Quellen:** „Kein akuter Handlungsbedarf“ nur bei `stand: 'vollstaendig'`;
  *   beim Laden „—“, mit gescheiterter Quelle „Stand unvollständig“ samt Grund.
  * - **Rolle und Wort:** Alarm- und Achtungsfläche aus {@link statusFlaeche}; das Wort im Eintrag ist
  *   der zweite Kanal zur Farbe. `role="status"` (höflich), denn `alert` gehört der Alarmzone.
@@ -221,7 +221,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
       : stand === 'laedt' && eintraege.length === 0
         ? '—'
         : stand === 'vollstaendig' && eintraege.length === 0
-          ? 'Nichts brennt'
+          ? 'Kein akuter Handlungsbedarf'
           : null;
 
   const hinweisStil: CSSProperties = {
@@ -294,7 +294,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
       data-stand={stand}
       role="status"
       aria-live="polite"
-      aria-label="Was brennt"
+      aria-label="Handlungsbedarf"
       style={{
         position: 'relative',
         display: 'flex',

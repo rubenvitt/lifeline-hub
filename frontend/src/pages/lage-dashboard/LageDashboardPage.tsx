@@ -13,7 +13,7 @@
  *    neue Einträge per Sammelbanner, nie eingeschoben).
  * 3. Stand: Lagebericht und UHS aktiv. Aufträge und Meldungen stehen seit LLH-1743 nur noch im
  *    Überblick („Führen: was ist zu tun“, Seitenrollen in `frontend/AGENTS.md`); ihre Alarmbeiträge
- *    (überfällig, Sofortmeldungen ab Eingang) trägt die Alarmzeile „Was brennt“ ganz oben, auf
+ *    (überfällig, Sofortmeldungen ab Eingang) trägt die Alarmzeile „Handlungsbedarf“ ganz oben, auf
  *    beiden Übersichten dieselbe (`lage/useWasBrennt.ts`).
  *
  * Die Warnstufe hat keine eigene Kennzahl: sie steht als Hinweis im Seitenkopf und je Gefahrentyp
@@ -165,7 +165,7 @@ export default function LageDashboardPage() {
   // Uhr der Seite nach der Serveruhr (LLH-2324), wie die Kopfzeilenuhr.
   const jetzt = useUhr(TAKT_MS).valueOf();
   const versatz = useServeruhrVersatz();
-  // Alarmzeile „Was brennt“ (LLH-1743): derselbe Hook wie im Überblick, gegen die Uhr der Seite.
+  // Alarmzeile „Handlungsbedarf“ (LLH-1743): derselbe Hook wie im Überblick, gegen die Uhr der Seite.
   const wasBrenntDaten = useWasBrennt(einsatzId, dayjs(jetzt));
   const liveStatus = useSyncExternalStore(abonniereLiveStatus, leseLiveStatus, leseLiveStatus);
   // Großbild (LLH-1747, Spec `grossbild-ansicht`): ein Zweig dieser Seite, nur im React-State. Die
@@ -482,9 +482,9 @@ export default function LageDashboardPage() {
         }
       >
         <DashboardFlaeche kennung="lagebild">
-          {/* Alarmzeile „Was brennt“ (LLH-1743, Spec `lage-alarmzeile`): das erste Element unter
+          {/* Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`): das erste Element unter
             dem Seitenkopf, dieselbe wie im Überblick. */}
-          <KachelGrenze titel="Was brennt">
+          <KachelGrenze titel="Handlungsbedarf">
             <AlarmZeile
               daten={wasBrenntDaten}
               ziel={(e) => alarmZiel(e, einsatzId, wasBrenntDaten.freigaben)}

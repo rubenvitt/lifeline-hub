@@ -251,7 +251,7 @@ Auftrag erteilt hat, und die Empfänger, die noch nicht quittiert haben: je Funk
 die sie besetzen, und benannte Personen mit eigenem Zugang. Quittieren alle Empfänger, schließt
 die Erinnerung.
 
-Der Eintrag „Aufträge überfällig“ der Zeile „Was brennt“ öffnet die offenen Aufträge auf die
+Der Eintrag „Aufträge überfällig“ der Zeile „Handlungsbedarf“ öffnet die offenen Aufträge auf die
 überfälligen eingegrenzt: über der Liste steht „Gefiltert“ mit „überfällig“, ein einziger
 Auftrag steht gleich im Detail. „Filter zurücksetzen“ und der Wechsel auf „Abgeschlossen“ oder
 „Einsatzbefehle“ zeigen wieder alle.

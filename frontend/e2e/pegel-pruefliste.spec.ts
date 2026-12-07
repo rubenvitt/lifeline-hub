@@ -902,7 +902,7 @@ for (const [route, text] of [
       const band = page.getByRole('group', { name: 'Lage in Zahlen' });
       await expect(
         route === 'ueberblick'
-          ? page.getByRole('status', { name: 'Was brennt' })
+          ? page.getByRole('status', { name: 'Handlungsbedarf' })
           : band.locator('a[data-lfh="kennzahl"]').first(),
       ).toBeVisible();
       await wartenBisRuhig(page);
@@ -1029,7 +1029,7 @@ for (const fall of [
         [`**/api/incidents/${einsatzId}/gauges`, pegelListe(fall.veraltet ? 120 : 10)],
       ]);
       await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
-      await expect(page.getByRole('status', { name: 'Was brennt' })).toBeVisible();
+      await expect(page.getByRole('status', { name: 'Handlungsbedarf' })).toBeVisible();
       const kopf = page.locator('[data-lfh="ueberblick-lage-kopf"]');
       if (fall.gefahren) await expect(kopf.getByText('3 unbestätigt')).toBeVisible();
       await wartenBisRuhig(page);

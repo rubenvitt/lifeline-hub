@@ -1,6 +1,6 @@
-# AlarmZeile „Was brennt“ (Einträge, Ruhe, unvollständig, Großbild)
+# AlarmZeile „Handlungsbedarf“ (Einträge, Ruhe, unvollständig, Großbild)
 
-AlarmZeile „Was brennt“ (design.md D3; Regel
+AlarmZeile „Handlungsbedarf“ (design.md D3; Regel
 „Dashboard-Baukasten“, `frontend/AGENTS.md`): das erste Element unter dem Seitenkopf von
 Überblick, Lagebild und Lagemonitor. Der Baustein ordnet nur an; Einträge, Folge und Wortlaut
 kommen aus `lage/wasBrennt.ts`.
@@ -8,7 +8,7 @@ kommen aus `lage/wasBrennt.ts`.
 - **Feste Höhe** in jeder Lage (Spec „Feste Höhe ohne Sprung“): eine Zeile, was nicht passt,
   steht als „+n“; der Knopf zeigt alle Einträge als Liste. Kein Ton, kein Blinken, kein
   Verschieben des Inhalts darunter (Alarmbudget, „Live-Updates springen nicht“).
-- **Ruhe nur bei vollständigen Quellen:** „Nichts brennt“ nur bei `stand: 'vollstaendig'`;
+- **Ruhe nur bei vollständigen Quellen:** „Kein akuter Handlungsbedarf“ nur bei `stand: 'vollstaendig'`;
   beim Laden „—“, mit gescheiterter Quelle „Stand unvollständig“ samt Grund.
 - **Rolle und Wort:** Alarm- und Achtungsfläche aus `statusFlaeche`; das Wort im Eintrag ist
   der zweite Kanal zur Farbe. `role="status"` (höflich), denn `alert` gehört der Alarmzone.

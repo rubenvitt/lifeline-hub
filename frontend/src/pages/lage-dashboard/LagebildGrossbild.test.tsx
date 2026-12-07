@@ -87,7 +87,7 @@ function kennzahl(titel: string): HTMLElement {
 describe('LagebildGrossbild (LLH-1747, Spec `grossbild-ansicht`, „Inhalt des Großbilds im Lagebild“)', () => {
   it('zeigt die Alarmzeile der Seite als erstes Element, vor dem Band und ohne Sprung (LLH-1931)', () => {
     renderGrossbild();
-    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    const zeile = screen.getByRole('status', { name: 'Handlungsbedarf' });
     expect(zeile).toHaveAttribute('data-stand', 'vollstaendig');
     const eintraege = [...zeile.querySelectorAll('[data-lfh="alarm-eintrag"]')];
     expect(eintraege.map((e) => e.textContent)).toEqual(['1 vermisst', '1 Auftrag überfällig']);

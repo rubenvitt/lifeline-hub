@@ -81,7 +81,7 @@ interface LagebildGrossbildProps {
  * Die Seite reicht ihre schon berechneten Werte herein, das Großbild rechnet nichts selbst: das Band
  * und der Stand (Lagebericht, UHS) kommen als {@link KennzahlAnzeige} aus `kennzahlAnzeige.ts`, Gefahren,
  * Sichtung und Verlauf aus denselben Verdichtungen wie die Paneele. Aufteilung bei 16:9: ganz oben die
- * Alarmzeile „Was brennt“ der Seite in der Größe `grossbild`, ohne Sprünge (LLH-1931), das Band in
+ * Alarmzeile „Handlungsbedarf“ der Seite in der Größe `grossbild`, ohne Sprünge (LLH-1931), das Band in
  * drei Spalten und zwei Reihen, darunter Gefahren (oder der Verlauf in der Reihe
  * „Sanitätsdienst“), Sichtung und Stand. Der Meldungsstrom fehlt: ETB-Text ist aus 3 m
  * kein Lagewert.
@@ -105,7 +105,7 @@ export default function LagebildGrossbild({
       einsatz={einsatz}
       onVerlassen={onVerlassen}
     >
-      <KachelGrenze titel="Was brennt" form="gross" neuversuch={meta}>
+      <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={meta}>
         <div style={{ flexShrink: 0 }}>
           <AlarmZeile daten={alarm} groesse="grossbild" />
         </div>

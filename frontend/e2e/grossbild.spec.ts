@@ -8,7 +8,7 @@ import { anmeldenAlsAdmin } from './rollen-kern';
  * - LESBAR AUS DER ENTFERNUNG: bei 1920 × 1080 jede führende Zahl ≥ 72 px, jeder Text ≥ 28 px.
  * - MITWACHSEN OHNE BILDLAUF: bei 1920 × 1080 und 1280 × 720 rollt nichts, und kein Block schneidet
  *   seinen Inhalt unten ab.
- * - ALARMZEILE (LLH-1931): das Großbild des Lagebilds trägt „Was brennt“ der Seite oben, in Alarmrolle
+ * - ALARMZEILE (LLH-1931): das Großbild des Lagebilds trägt „Handlungsbedarf“ der Seite oben, in Alarmrolle
  *   und im Großbild-Maß; das Großbild der Lagebesprechung trägt keine.
  * - AUSSTIEG, zwei Wege getrennt: das Lagebild läuft im Element-Vollbild, und dessen Ende (wie Esc im
  *   Vollbild, das der Browser selbst nimmt) beendet das Großbild; in der Lagebesprechung beendet die
@@ -125,7 +125,7 @@ for (const fenster of [
       expect(await vermisste.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/inset/);
 
       // Alarmzeile der Seite ganz oben, ohne Sprung (LLH-1931).
-      const alarm = flaeche.getByRole('status', { name: 'Was brennt' });
+      const alarm = flaeche.getByRole('status', { name: 'Handlungsbedarf' });
       for (const [art, text] of [
         ['vermisst', '1 vermisst'],
         ['auftrag', '1 Auftrag überfällig'],

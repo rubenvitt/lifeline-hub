@@ -1,5 +1,5 @@
 /**
- * Die Alarmzeile „Was brennt“ für Überblick und Lagebild (LLH-1743, design.md D1): EIN Hook, damit
+ * Die Alarmzeile „Handlungsbedarf“ für Überblick und Lagebild (LLH-1743, design.md D1): EIN Hook, damit
  * beide Seiten zur selben Minute dieselbe Zeile zeigen. Er lädt seine Quellen über dieselben
  * Query-Keys wie die Seiten (kein Doppelabruf) und fragt eine gesperrte Liste gar nicht erst ab
  * (`zustandNachFreigabe`, Spec `modul-freigabe`). Das Urteil über Fristen fällt gegen die Uhr

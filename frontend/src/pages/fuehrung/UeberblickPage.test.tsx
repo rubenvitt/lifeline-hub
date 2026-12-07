@@ -366,7 +366,7 @@ function rendern() {
  * Der Körper erst nach dem Einsatz-Abruf (LFH-629); sein erstes Element ist die Alarmzeile. Ein
  * Band trägt der Überblick seit LLH-1748 nicht mehr.
  */
-const koerperDa = () => screen.findByRole('status', { name: 'Was brennt' });
+const koerperDa = () => screen.findByRole('status', { name: 'Handlungsbedarf' });
 const keinBand = () => screen.queryByRole('group', { name: 'Führungsstand' });
 /** `b` steht im Dokument nach `a`. */
 const folgt = (a: Node, b: Node) =>
@@ -456,13 +456,13 @@ describe('UeberblickPage', () => {
     pruefeKachelGrenzen(container.querySelector('[data-lfh="ueberblick"]')!, 5);
   });
 
-  it('Alarmzeile „Was brennt“ steht vor den Paneelreihen (LLH-1743)', async () => {
+  it('Alarmzeile „Handlungsbedarf“ steht vor den Paneelreihen (LLH-1743)', async () => {
     stelleBereit({
       ...volleDaten,
       personen: [...volleDaten.personen, { ...person(9, vor(30)), status: 'vermisst' }],
     });
     rendern();
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('1 vermisst'));
     // Der überfällige Auftrag aus dem Modulzähler steht ebenfalls darin.
     expect(zeile).toHaveTextContent('1 Auftrag überfällig');
@@ -1751,10 +1751,10 @@ describe('UeberblickPage', () => {
     expect(
       await within(paneel('Einsatzabschnitte')).findByRole('link', { name: /Abschnitt Nord/ }),
     ).toBeInTheDocument();
-    // Die Alarmzeile sagt nicht „Nichts brennt“, denn der Zähler fehlt.
-    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    // Die Alarmzeile sagt nicht „Kein akuter Handlungsbedarf“, denn der Zähler fehlt.
+    const zeile = screen.getByRole('status', { name: 'Handlungsbedarf' });
     expect(zeile).toHaveAttribute('data-stand', 'unvollstaendig');
-    expect(zeile).not.toHaveTextContent('Nichts brennt');
+    expect(zeile).not.toHaveTextContent('Kein akuter Handlungsbedarf');
     // Die Folgeaufträge hängen am ETB-Eintrag, nicht an der Auftragsliste: die Zahl bleibt stehen.
     const entscheidungen = await waitFor(() => paneel('Entscheidungen der letzten Stunde'));
     expect(await within(entscheidungen).findByText('2 Aufträge')).toBeInTheDocument();
@@ -1790,10 +1790,10 @@ describe('UeberblickPage', () => {
     rendern();
     await koerperDa();
     // Die Alarmzeile lädt mit den Personen und behauptet keine Ruhe (Spec `lage-alarmzeile`).
-    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    const zeile = screen.getByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('1 Auftrag überfällig'));
     expect(zeile).toHaveAttribute('data-stand', 'laedt');
-    expect(zeile).not.toHaveTextContent('Nichts brennt');
+    expect(zeile).not.toHaveTextContent('Kein akuter Handlungsbedarf');
     // Die Paneelreihen kommen erst mit den Quellen der Gliederung (LLH-1481) und der Marken.
     const p = await waitFor(() => abschnitt('Meldungen'));
     expect(within(p).getByText('wird abgerufen').closest('[aria-busy="true"]')).not.toBeNull();
@@ -2079,7 +2079,7 @@ describe('UeberblickPage', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-lfh="seiten-inhalt"]')).toBeEmptyDOMElement(),
     );
-    expect(screen.queryByRole('status', { name: 'Was brennt' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Handlungsbedarf' })).toBeNull();
     expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
     act(() => freigeben());
     // Mit dem Einsatz kommen Hinweis und Körper im selben Zug.
@@ -2180,7 +2180,7 @@ describe('UeberblickPage', () => {
     it('ein Eintrag der Alarmzeile merkt sein Modul (LLH-1743)', async () => {
       stelleBereit(volleDaten);
       rendern();
-      const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+      const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
       const eintrag = await within(zeile).findByRole('link', { name: '1 Auftrag überfällig' });
       expect(gemerkt()).toEqual([]);
       await userEvent.click(eintrag);
@@ -2368,7 +2368,7 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
 
     // Alarmzeile: gesperrte Quellen fehlen still, kein „Stand unvollständig“ (Spec
     // `lage-alarmzeile`, „Ruhe nur bei vollständigen Quellen“).
-    const alarm = screen.getByRole('status', { name: 'Was brennt' });
+    const alarm = screen.getByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(alarm).toHaveAttribute('data-stand', 'vollstaendig'));
     expect(alarm).not.toHaveTextContent('Stand unvollständig');
     expect(alarm).not.toHaveTextContent(/vermisst|Rückmeldung überfällig|keine Rückmeldung/);
@@ -2432,7 +2432,7 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
     );
     await nordDa();
     // Die Alarmzeile liest den Altstand nicht: kein „vermisst“ aus dem Cache.
-    const alarm = screen.getByRole('status', { name: 'Was brennt' });
+    const alarm = screen.getByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(alarm).toHaveAttribute('data-stand', 'vollstaendig'));
     expect(alarm).not.toHaveTextContent('vermisst');
   });
@@ -2446,8 +2446,8 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     for (const pfad of GEBUNDEN) expect(aufrufe[pfad], pfad).toBeUndefined();
-    expect(screen.getByRole('status', { name: 'Was brennt' })).not.toHaveTextContent(
-      'Nichts brennt',
+    expect(screen.getByRole('status', { name: 'Handlungsbedarf' })).not.toHaveTextContent(
+      'Kein akuter Handlungsbedarf',
     );
     expect(within(vorgaenge()).getByText('wird abgerufen')).toBeInTheDocument();
   });
@@ -2459,7 +2459,7 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
     expect(await within(p).findByRole('alert')).toHaveTextContent('Stand unbekannt');
     // Kein still leeres, ruhiges Bild.
     expect(within(p).queryByText('keine')).toBeNull();
-    expect(screen.getByRole('status', { name: 'Was brennt' })).toHaveAttribute(
+    expect(screen.getByRole('status', { name: 'Handlungsbedarf' })).toHaveAttribute(
       'data-stand',
       'unvollstaendig',
     );
@@ -2490,7 +2490,7 @@ describe('UeberblickPage Modulgrenze der Quellen (LFH-669)', () => {
       ),
     ]);
     rendern();
-    const alarm = await screen.findByRole('status', { name: 'Was brennt' });
+    const alarm = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() =>
       expect(alarm).toHaveTextContent('Stand unvollständig: Betroffene nicht geladen'),
     );
@@ -2640,7 +2640,7 @@ describe('UeberblickPage Sprungziele (LFH-888)', () => {
   it('gesperrte Aufträge: der Eintrag der Alarmzeile steht ohne Link (LLH-1743)', async () => {
     mitFreigaben({ auftraege: { zugriff: false } });
     rendern();
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('1 Auftrag überfällig'));
     expect(within(zeile).queryByRole('link', { name: /Auftrag/ })).toBeNull();
   });
@@ -2648,7 +2648,7 @@ describe('UeberblickPage Sprungziele (LFH-888)', () => {
   it('freie Aufträge: der Eintrag der Alarmzeile verlinkt', async () => {
     mitFreigaben({});
     rendern();
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     expect(
       await within(zeile).findByRole('link', { name: '1 Auftrag überfällig' }),
     ).toHaveAttribute('href', '/einsaetze/1/auftraege?nur=ueberfaellig');
@@ -2754,7 +2754,7 @@ describe('UeberblickPage Startliste „Einsatz starten“ (LLH-1815)', () => {
       ['lage', 'offen'],
     ]);
     // Reihenfolge: Alarmzeile → Startliste → Paneelreihen (seit LLH-1748 ohne Band).
-    const alarm = screen.getByRole('status', { name: 'Was brennt' });
+    const alarm = screen.getByRole('status', { name: 'Handlungsbedarf' });
     expect(folgt(alarm, p)).toBe(true);
     expect(folgt(p, document.querySelector('[data-lfh="ueberblick-paneele"]')!)).toBe(true);
     expect(keinBand()).toBeNull();
@@ -3086,7 +3086,7 @@ describe('UeberblickPage Startliste „Einsatz starten“ (LLH-1815)', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(screen.getByRole('status', { name: 'Was brennt' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Handlungsbedarf' })).toBeInTheDocument();
     expect(startliste()).toBeNull();
     expect(document.querySelector('[data-lfh="ueberblick-paneele"]')).toBeNull();
     loslassen();

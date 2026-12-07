@@ -8,7 +8,7 @@ quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraet
 ## Überblick
 
 Der **Lagemonitor** ist ein Großbildschirm im Stabsraum oder Führungsfahrzeug. Er zeigt das
-Lagebild des Einsatzes verdichtet in festen Kacheln: die Lagekarte mit der Zeile „Was brennt“
+Lagebild des Einsatzes verdichtet in festen Kacheln: die Lagekarte mit der Zeile „Handlungsbedarf“
 darüber, daneben die offenen Sofortmeldungen, die nächsten Programmpunkte der Veranstaltung, die
 Betroffenen, die Kräfte und die Belegung der Unfallhilfsstellen, unten eine Statusleiste. Er zeigt
 **keine Namen von Personen** und keinen Meldungstext, spielt keinen Ton und wird nicht bedient: Antippen und
@@ -28,14 +28,14 @@ Eine eigene Anzeige außerhalb der App liest das Lagebild als Anbindung, ohne Ko
 2. „Anzeige starten“ wählen. Der Monitor wechselt in den Vollbildmodus und hält den Bildschirm
    wach.
 
-   ![Lagemonitor mit der Zeile „Was brennt“ über der Lagekarte samt beschrifteten Gefahrengebieten, Abschnittsfläche und überbelegter Unfallhilfsstelle, darunter die Kachel Meldungen mit einer offenen Sofortmeldung, rechts die Kacheln Betroffene, Kräfte und Belegung der Unfallhilfsstellen mit „1 überbelegt“, unten die Statusleiste](../bilder/lagemonitor/lagemonitor.png)
+   ![Lagemonitor mit der Zeile „Handlungsbedarf“ über der Lagekarte samt beschrifteten Gefahrengebieten, Abschnittsfläche und überbelegter Unfallhilfsstelle, darunter die Kachel Meldungen mit einer offenen Sofortmeldung, rechts die Kacheln Betroffene, Kräfte und Belegung der Unfallhilfsstellen mit „1 überbelegt“, unten die Statusleiste](../bilder/lagemonitor/lagemonitor.png)
 
 Kann der Browser den Bildschirm nicht wach halten, steht über der Statusleiste: „Dieser Browser
 kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abschalten.“
 
 ### Lagebild lesen
 
-1. Die Zeile „Was brennt“ über der Lagekarte nennt dasselbe wie im Überblick und im Lagebild,
+1. Die Zeile „Handlungsbedarf“ über der Lagekarte nennt dasselbe wie im Überblick und im Lagebild,
    in derselben Folge (Kapitel [Überblick](ueberblick.md)): offene Sofortmeldungen,
    überfällige Bestätigungen, Vermisste, kritische Abschnitte mit Namen, Einheiten mit
    überfälliger Rückmeldung mit Namen, Einheiten mit Ausfall und überfällige Aufträge in Rot,
@@ -108,7 +108,7 @@ sichtbar.
 2. Oben rechts in der Kachel steht der Stand der Drohnenlage; ist er älter als zwei Minuten,
    ist er hervorgehoben.
 3. Das Bild läuft stumm und ohne Bedienelemente. Kommt kein Stream an, bleibt die Kachel stehen
-   und zeigt „Kein Livebild“, ohne Alarmfarbe und ohne Eintrag in „Was brennt“; der Monitor
+   und zeigt „Kein Livebild“, ohne Alarmfarbe und ohne Eintrag in „Handlungsbedarf“; der Monitor
    versucht es von selbst erneut.
 
 Ausschalten nimmt die Kachel mit dem nächsten Abruf weg, und der Monitor erreicht das Bild sofort
@@ -165,10 +165,10 @@ null, endet sie vorzeitig.
 ### Was der Monitor zeigt und was nicht
 
 Der Monitor zeigt nur Zahlen, die Karte, die Bezeichnungen der nächsten Programmpunkte, in der
-Zeile „Was brennt“ die Namen von Einheiten und Abschnitten und, nur wenn die Einsatzleitung es
+Zeile „Handlungsbedarf“ die Namen von Einheiten und Abschnitten und, nur wenn die Einsatzleitung es
 eingeschaltet hat, das Livebild der Drohne, keine Personendaten und keine Namen von
 Personen, keine Texte von Meldungen, Aufträgen oder Erinnerungen. Ist ein Modul im Einsatz
-ausgeblendet, fehlt seine Angabe in „Was brennt“ wie im Überblick, ohne dass der Monitor „Stand
+ausgeblendet, fehlt seine Angabe in „Handlungsbedarf“ wie im Überblick, ohne dass der Monitor „Stand
 unvollständig“ meldet, und mit ihr die Kachel des Moduls: „Betroffene“ bzw. „Hilfeleistungen“
 ohne das Modul „Betroffene“, „Meldungen“ ohne Meldungen, „Kräfte“ ohne Personal oder ohne Einheiten,
 „Belegung der Unfallhilfsstellen“ samt „an UHS“ und den UHS auf der Karte ohne

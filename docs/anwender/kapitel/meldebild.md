@@ -425,17 +425,17 @@ Höchstwert 12 h · Ruhe davor 2 h, Mindestruhe 8 h“. Die Spalte „Ruhe“ bl
 wer ruht, braucht nichts. Ohne Ereignis, nach der Entlassung und solange die Grenzwerte nicht
 geladen sind, steht kein Wort.
 
-Bei Einheiten steht die Einstufung zusätzlich in der Zeile „Was brennt“ als „zu lang: …“ und „Ruhe
+Bei Einheiten steht die Einstufung zusätzlich in der Zeile „Handlungsbedarf“ als „zu lang: …“ und „Ruhe
 zu kurz: …“ in Gelb (Kapitel [Überblick](ueberblick.md)); aufgelöste Einheiten nicht. Wird die
 laufende Dienststrecke einer Einheit länger als der Höchstdienst, bekommen alle, die das Modul
 Ablösung sehen, einmal je Strecke den Eingang „Dienst zu lang“ mit der Einheit; erst eine neue
 Strecke nach ausreichender Ruhe meldet wieder (Kapitel [Ablösung](abloesung.md)). „Öffnen“ führt
 zur laufenden Schicht; läuft keine, in den Seitenblick der Einheit in dieser Übersicht. „Ruhe zu kurz“
-bringt keinen Eingang, nur den Eintrag in „Was brennt“.
+bringt keinen Eingang, nur den Eintrag in „Handlungsbedarf“.
 
 In der Kräfteübersicht steht die Einstufung einer Einheit außerdem als gelber Hinweis unter
 „Braucht Aufmerksamkeit“, in der Spalte „Lage“ und im Seitenblick, etwa „Dienst zu lang, 13 h
-20 min“; die Sicht „Aufmerksamkeit“ zeigt genau die Einheiten, die „Was brennt“ unter „zu lang“
+20 min“; die Sicht „Aufmerksamkeit“ zeigt genau die Einheiten, die „Handlungsbedarf“ unter „zu lang“
 und „Ruhe zu kurz“ nennt. Wie jeder gelbe Hinweis gibt sie der Zeile links einen gelben Rand;
 Zahlen und Meldeblatt bleiben davon unberührt. Im Seitenblick
 trägt der Hinweis „Ablösung planen“: es führt zur laufenden Schicht der Einheit, auch zu der, die

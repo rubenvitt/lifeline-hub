@@ -2139,7 +2139,7 @@ export const PREVIEWS: readonly PreviewSpec[] = [
   },
   {
     name: 'AlarmZeile',
-    title: 'AlarmZeile „Was brennt“ (Einträge, Ruhe, unvollständig, Großbild)',
+    title: 'AlarmZeile „Handlungsbedarf“ (Einträge, Ruhe, unvollständig, Großbild)',
     group: 'Rückmeldung',
     height: 390,
     source: 'components/instrument/AlarmZeile.tsx',

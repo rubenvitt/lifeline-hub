@@ -1791,7 +1791,7 @@ describe('LageDashboardPage — Stand und Alarmzeile (LLH-1743)', () => {
     mockEndpunkte({ zaehler: { auftraege: { offen: 2, in_arbeit: 1, ueberfaellig: 1 } } });
     render();
     await kennzahlGeladen('Betroffene');
-    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    const zeile = screen.getByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('1 Auftrag überfällig'));
     expect(screen.queryByText('Aufträge offen')).toBeNull();
     expect(screen.queryByText('Meldungen offen')).toBeNull();
@@ -1814,7 +1814,7 @@ describe('LageDashboardPage — Stand und Alarmzeile (LLH-1743)', () => {
       },
     });
     render();
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('1 Sofortmeldung'));
     expect(zeile.querySelector('[data-art="sofort"]')).toHaveAttribute('data-ton', 'alarm');
   });

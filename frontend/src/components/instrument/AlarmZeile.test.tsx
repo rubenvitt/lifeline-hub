@@ -63,7 +63,7 @@ describe('AlarmZeile (Spec lage-alarmzeile)', () => {
         ziel={(x) => (x.art === 'vermisst' ? '/einsaetze/1/personen?filter=vermisst' : undefined)}
       />,
     );
-    expect(screen.getByRole('status', { name: 'Was brennt' })).toBe(zeile(container));
+    expect(screen.getByRole('status', { name: 'Handlungsbedarf' })).toBe(zeile(container));
     expect(sichtbare(container).map((x) => [x.textContent, x.dataset.ton])).toEqual([
       ['1 vermisst', 'alarm'],
       ['1 dringend', 'achtung'],
@@ -77,7 +77,7 @@ describe('AlarmZeile (Spec lage-alarmzeile)', () => {
   it('nennt gesperrte Module gedämpft hinter der Ruhe, nicht am Lagemonitor (LLH-2277)', () => {
     const gesperrt = { ...daten([]), gesperrt: ['Meldungen', 'Aufträge'] };
     const { container, rerender } = renderMitProviders(<AlarmZeile daten={gesperrt} />);
-    expect(zeile(container)).toHaveTextContent('Nichts brennt');
+    expect(zeile(container)).toHaveTextContent('Kein akuter Handlungsbedarf');
     expect(zeile(container).querySelector('[data-lfh="alarm-gesperrt"]')).toHaveTextContent(
       'ohne Meldungen, Aufträge',
     );
@@ -89,12 +89,12 @@ describe('AlarmZeile (Spec lage-alarmzeile)', () => {
 
   it('Ruhe nur bei vollständigem Stand', () => {
     const { container, rerender } = renderMitProviders(<AlarmZeile daten={daten([])} />);
-    expect(zeile(container)).toHaveTextContent('Nichts brennt');
+    expect(zeile(container)).toHaveTextContent('Kein akuter Handlungsbedarf');
     rerender(<AlarmZeile daten={daten([], 'unvollstaendig')} />);
-    expect(zeile(container)).not.toHaveTextContent('Nichts brennt');
+    expect(zeile(container)).not.toHaveTextContent('Kein akuter Handlungsbedarf');
     expect(zeile(container)).toHaveTextContent('Stand unvollständig: Rückmeldungen nicht geladen');
     rerender(<AlarmZeile daten={daten([], 'laedt')} />);
-    expect(zeile(container)).not.toHaveTextContent('Nichts brennt');
+    expect(zeile(container)).not.toHaveTextContent('Kein akuter Handlungsbedarf');
     expect(zeile(container)).toHaveTextContent('—');
   });
 
