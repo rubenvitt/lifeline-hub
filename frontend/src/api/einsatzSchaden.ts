@@ -16,6 +16,7 @@ import {
   apiSend,
   apiUploadMitFortschritt,
   mitParametern,
+  type ApiSendOptionen,
   type UploadFortschritt,
 } from './client';
 import { UPLOAD_TIMEOUT_MS } from './upload';
@@ -38,6 +39,10 @@ export interface SchadenEingabe {
   geschaedigt_personal_id?: number | null;
   geschaedigt_organisation_id?: number | null;
   geschaedigt_kontakt?: string | null;
+  /** Idempotenzschlüssel der Offline-Warteschlange (LLH-2495). */
+  client_id?: string | null;
+  /** Erfassungszeit eines vorgemerkten Schadens (Serveruhr); fehlt = jetzt. */
+  zeitpunkt_at?: string | null;
 }
 
 /** Patch-Felder (nur Stammfelder + Audit-Felder; NICHT Status). Geschädigt-/Übergabe-Felder
@@ -285,8 +290,12 @@ export function ladeSchaden(einsatzId: number, schadenId: number): Promise<Schad
   return apiGet<Schaden>(`/api/incidents/${einsatzId}/damages/${schadenId}`);
 }
 
-export function legeSchadenAn(einsatzId: number, daten: SchadenEingabe): Promise<Schaden> {
-  return apiSend<Schaden>(`/api/incidents/${einsatzId}/damages`, 'POST', daten);
+export function legeSchadenAn(
+  einsatzId: number,
+  daten: SchadenEingabe,
+  optionen?: ApiSendOptionen,
+): Promise<Schaden> {
+  return apiSend<Schaden>(`/api/incidents/${einsatzId}/damages`, 'POST', daten, optionen);
 }
 
 /**

@@ -3,6 +3,7 @@ import type { NeuerEintrag } from '../api/etb';
 import type { AnrufEingabe } from '../api/infotelefon';
 import { neueClientId } from './clientId';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
+import type { SchadenEingabe } from '../api/einsatzSchaden';
 import type { PersonEintragAktion } from './personEintrag';
 import type {
   AbmeldungEingabe,
@@ -51,6 +52,18 @@ export type OfflineSchreibaktion =
   /** Ein einzelner Eingang gelesen (LLH-1477): Sprung aus dem Verlauf, Toast oder Eingangsband.
    *  Ohne `client_id` wie „Alle gelesen“: der Server quittiert nur eine offene Zeile. */
   | { art: 'benachrichtigung_quittiert'; daten: { benachrichtigung_id: number } }
+  /** Ein Schaden (LLH-2495) mit `client_id` und Erfassungszeit; `bezeichnung` („Gebäude ·
+   *  Hauptstr. 3“) steht nur in der Anzeige der Queue. */
+  | { art: 'schaden'; bezeichnung: string; daten: SchadenEingabe }
+  /** Erledigt oder erübrigt an einer offenen Erinnerung (LLH-2495, ADR-0166): ohne `client_id`,
+   *  der Server schließt mit der Erfassungszeit ab, nimmt „schon im Ziel“ als Erfolg und lehnt
+   *  einen anderen Abschluss oder eine spätere Wiederöffnung ab. `bezeichnung` = Titel. */
+  | {
+      art: 'erinnerung_abschluss';
+      erinnerung_id: number;
+      bezeichnung: string;
+      daten: { ziel: 'erledigt' | 'quittiert'; zeitpunkt_at: string };
+    }
   /** Ein Anruf am Informationstelefon (LLH-2494): Name und Rückrufnummer der Bürger liegen bis
    *  zum Senden hier, wie die Personendaten bei `person`; abgelehnt höchstens 30 Tage. */
   | { art: 'anruf'; daten: AnrufEingabe }

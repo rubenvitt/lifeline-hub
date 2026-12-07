@@ -21,7 +21,8 @@ Desktop-App, der iOS-App oder der Android-App, in den beiden Mobil-Apps je Serve
   Fundort, LFH-1095);
 - die **Offline-Warteschlange**: noch nicht gesendete Eingaben mit allen Feldern, auch
   abgelehnte (diese höchstens 30 Tage, LFH-1093); darunter Anrufe am Informationstelefon mit
-  Name und Rückrufnummer der Anrufer (LLH-2494), das Protokoll selbst nicht;
+  Name und Rückrufnummer der Anrufer (LLH-2494), das Protokoll selbst nicht, und vorgemerkte
+  Schäden mit Ort, Beschreibung und dem Kontakt einer geschädigten Person (LLH-2495);
 - ungesendete **ETB-Entwürfe**;
 - das **Sitzungs-Cookie**, gültig bis zu 7 Tage.
 

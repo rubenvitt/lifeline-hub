@@ -21,14 +21,16 @@ import { ApiError } from '../api/client';
 import {
   ERINNERUNGEN_SEITE,
   erinnerungCursor,
-  erledigeErinnerung,
   ladeErinnerungKennzahlen,
   legeErinnerungAn,
   listeAbgeschlosseneErinnerungen,
   listeOffeneErinnerungen,
   oeffneErinnerung,
-  quittiereErinnerung,
 } from '../api/erinnerungen';
+import { useAuth } from '../auth/AuthContext';
+import { saveErinnerungAbschlussOfflineCapable } from '../offline/schreiben';
+import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
+import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import type { AbschlussCursor } from '../api/meldungen';
 import type { Erinnerung, NeueErinnerung } from '../api/types';
 import { GRUPPE_ORDNUNG, faelligGruppe, type FaelligGruppe } from '../kommunikation';
@@ -359,10 +361,43 @@ export default function ErinnerungenPage() {
       if (nochDa(v.einsatzId)) setSeitenFehler({ einsatzId: v.einsatzId, fehler: e });
     },
   });
+  /*
+   * Erledigt und Erübrigt ohne Netz (LLH-2495, ADR-0166): vorgemerkt mit der Zeit des Klicks. Die
+   * Karte bleibt unter „Offen“ und trägt den vorgemerkten Abschluss; ein Rückgängig gibt es dann
+   * nicht, der Server kennt den Wechsel noch nicht. `networkMode: 'always'`, sonst hielte TanStack
+   * die Mutation ohne Netz an, statt vorzumerken.
+   */
+  const { benutzer } = useAuth();
+  const vorgemerkteAbschluesse = useVorgemerkteSchreibaktionen(
+    benutzer?.id,
+    einsatzId,
+    'erinnerung_abschluss',
+  );
+  const vorgemerktJe = new Map(
+    vorgemerkteAbschluesse.map((v) => [v.aktion.erinnerung_id, v.aktion.daten.ziel] as const),
+  );
+  const schliesseAb = (v: { einsatzId: number; eid: number }, ziel: 'erledigt' | 'quittiert') => {
+    if (!benutzer) throw new Error('Nicht angemeldet');
+    const titel = titelJe.current.get(v.eid) ?? '';
+    return saveErinnerungAbschlussOfflineCapable(
+      benutzer.id,
+      v.einsatzId,
+      { id: v.eid, titel },
+      ziel,
+    );
+  };
   const erledigenMutation = useMutation({
-    mutationFn: (v: { einsatzId: number; eid: number }) => erledigeErinnerung(v.einsatzId, v.eid),
+    networkMode: 'always',
+    mutationFn: (v: { einsatzId: number; eid: number }) => schliesseAb(v, 'erledigt'),
     onMutate: (v) => kartenFehler.beginne(v.eid),
-    onSuccess: (_daten, v) => {
+    onSuccess: (ergebnis, v) => {
+      if (ergebnis.zustand === 'vorgemerkt') {
+        message.warning(
+          vorgemerktText(ergebnis.grund, 'Erinnerung erledigt'),
+          vorgemerktDauer(ergebnis.grund),
+        );
+        return;
+      }
       invalidiere(v.einsatzId);
       zeigeRueckgaengig(message, 'Erinnerung erledigt', () => oeffnenMutation.mutate(v));
     },
@@ -372,9 +407,17 @@ export default function ErinnerungenPage() {
     },
   });
   const quittierenMutation = useMutation({
-    mutationFn: (v: { einsatzId: number; eid: number }) => quittiereErinnerung(v.einsatzId, v.eid),
+    networkMode: 'always',
+    mutationFn: (v: { einsatzId: number; eid: number }) => schliesseAb(v, 'quittiert'),
     onMutate: (v) => kartenFehler.beginne(v.eid),
-    onSuccess: (_daten, v) => {
+    onSuccess: (ergebnis, v) => {
+      if (ergebnis.zustand === 'vorgemerkt') {
+        message.warning(
+          vorgemerktText(ergebnis.grund, 'Erinnerung erübrigt'),
+          vorgemerktDauer(ergebnis.grund),
+        );
+        return;
+      }
       invalidiere(v.einsatzId);
       zeigeRueckgaengig(message, 'Erinnerung erübrigt', () => oeffnenMutation.mutate(v));
     },
@@ -460,6 +503,7 @@ export default function ErinnerungenPage() {
     onErledigen: (eid: number) => erledigenMutation.mutate({ einsatzId, eid }),
     onQuittieren: (eid: number) => quittierenMutation.mutate({ einsatzId, eid }),
     zeilenFehler: kartenFehler.grund,
+    vorgemerkt: (eid: number) => vorgemerktJe.get(eid),
     // Die ausdrückliche Hervorhebung eines Deeplinks gewinnt vor dem einzigen Treffer.
     hervorgehobenId: hervorgehobenId ?? einzelTreffer,
   };

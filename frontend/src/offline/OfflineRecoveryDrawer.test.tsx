@@ -458,6 +458,59 @@ describe('OfflineRecoveryDrawer: abgelehntes Eintreffen am Bereitstellungsraum (
   });
 });
 
+describe('OfflineRecoveryDrawer: abgelehnter Schaden und Erinnerungsabschluss (LLH-2495)', () => {
+  it.each([
+    [
+      {
+        art: 'schaden' as const,
+        bezeichnung: 'Sachschaden · Hauptstr. 3',
+        daten: {
+          typ: 'sachschaden' as const,
+          ausmass: 'mittel' as const,
+          ort: 'Hauptstr. 3',
+          client_id: 'schaden-abgelehnt',
+          zeitpunkt_at: '2026-12-06 09:00:00',
+        },
+      },
+      'Abgelehnter Schaden: Sachschaden · Hauptstr. 3',
+      'Einsatz ist abgeschlossen und schreibgeschützt',
+    ],
+    [
+      {
+        art: 'erinnerung_abschluss' as const,
+        erinnerung_id: 42,
+        bezeichnung: 'Lagemeldung S2',
+        daten: { ziel: 'erledigt' as const, zeitpunkt_at: '2026-12-06 09:00:00' },
+      },
+      'Abgelehnt: Erinnerung erledigt: Lagemeldung S2',
+      'Die Erinnerung wurde nach der Erfassung wieder geöffnet',
+    ],
+    [
+      {
+        art: 'erinnerung_abschluss' as const,
+        erinnerung_id: 42,
+        bezeichnung: 'Lagemeldung S2',
+        daten: { ziel: 'quittiert' as const, zeitpunkt_at: '2026-12-06 09:00:00' },
+      },
+      'Abgelehnt: Erinnerung erübrigt: Lagemeldung S2',
+      'Die Erinnerung wurde inzwischen erledigt',
+    ],
+  ])('%#: nennt Art und Objekt und den Grund', async (aktion, titel, grund) => {
+    await schreibaktionEinreihen(11, 7, aktion);
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    await schreibaktionAblehnen(11, zeile, grund);
+
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+
+    const karte = (await screen.findByText(titel)).closest('.ant-card') as HTMLElement;
+    expect(within(karte).getByText(grund)).toBeInTheDocument();
+  });
+});
+
 describe('OfflineRecoveryDrawer: abgelehnte Einträge einer Person (LLH-1138, design.md D8)', () => {
   it.each([
     ['sichtung', { kategorie: 'sk1', notiz: null }, 'Abgelehnte Sichtung: R-012'],
