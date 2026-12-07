@@ -93,11 +93,17 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
 - **Ausschnitt statt Seite:** fotografiert wird das Element, um das es geht (Maske, Liste,
   Dialog); ganze Seiten nur für den Überblick eines Moduls. **PNG, höchstens 300 KB**
   (`fotografiere` und der Wächter prüfen das). Kein WebP, kein `sharp`.
-- **Daten:** die Demo-Daten tragen Einsatzkopf, Abschnitte, Kräfte (mit Untereinheiten, Besatzung
-  und zwei Materialposten, LLH-1230), UHS, Bereitstellungsraum, Betroffene, Evakuierung,
-  Betreuung, Meldungen, Aufträge, Befehl, Lagebericht, Erinnerungen, ETB und Gefahrengebiete. Was fehlt,
-  füllt die Bilder-Spec selbst über die API (`fuelle`, `demoEinsatz`); das Demo-Szenario wird
-  dafür nicht erweitert. Kartenkacheln aus `e2e/kartenFixture.ts`.
+- **Daten:** die Übungslage Starkregen trägt Einsatzkopf mit Einsatzort, Abschnitte, Kräfte (mit
+  Untereinheiten, Besatzung und zwei Materialposten, LLH-1230; dazu eine Einheit ohne Fahrzeug
+  mit Status von Hand), UHS, Bereitstellungsraum, Betroffene, Evakuierung, Betreuung, Meldungen,
+  Aufträge, Befehl, Lagebericht, Erinnerungen, ETB, Gefahrengebiete, Nachforderungen, Verpflegung
+  (Stelle, Zeitfenster, Ausgabe), Tiere, Schäden und Ablösung (laufende Schichten, eine
+  vollzogene Ablösung); das Stadtfest dazu die Reihe „Sanitätsdienst“, einen laufenden
+  Schichtplan und einen Handstatus (LLH-2316). Die Bilder-Spec nutzt die Daten der Lage, wo das
+  Bild sie zeigen soll, füllt nur Fehlendes über die API (`fuelle`, `demoEinsatz`, je Name
+  prüfen) und baut nie auf eine leere Liste oder eine feste Gesamtzahl. Erweitert wird die Lage
+  für Anwender, nicht für ein Bild. Der Bildlauf importiert ohne Übungskonten. Kartenkacheln aus
+  `e2e/kartenFixture.ts`.
 - **Skizzen** (LLH-2273, Entscheidung Ruben 02.12.2026): was keine Ansicht zeigt (wer sich bei
   wem meldet, wer führt), erklärt eine Skizze. Quelle ist ein SVG von Hand unter
   `skizzen/<kapitel>/<name>.svg`, gefärbt nur über die Rollen der App (`var(--lfh-…)`,
