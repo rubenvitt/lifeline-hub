@@ -320,9 +320,10 @@
   font-weight: 600;
 }
 
-.hilfe-rueckmeldung__text {
+/* Angaben zur Rückmeldung (LLH-2285): eine Zeile je Angabe, wie im Text der E-Mail. */
+.hilfe-rueckmeldung__angaben {
   color: var(--lfh-gedaempft);
-  max-width: 60ch;
+  white-space: pre-line;
 }
 
 .hilfe-rueckmeldung__fuss {
