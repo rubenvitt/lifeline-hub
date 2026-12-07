@@ -16,6 +16,7 @@ pub mod modul_override;
 pub mod nachbereitung;
 pub mod nummer;
 pub mod purge_scheduler;
+pub mod recht;
 pub mod repo;
 pub mod retention;
 pub mod schwaerzung_nachlauf;
