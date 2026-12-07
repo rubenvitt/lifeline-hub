@@ -2258,3 +2258,23 @@ async fn org_vorgabe_mit_langer_vorwarnung_loest_beim_ersten_takt_nichts_aus() {
         "{offen:?}"
     );
 }
+
+/// Gegenprobe zum Stadtfest (LLH-2316): Starkregen wählt keine Reihe und hat keinen Schichtplan.
+#[tokio::test]
+async fn starkregen_ohne_gewaehlte_reihe_und_ohne_schichtplan() {
+    let pool = crate::db::test_pool().await;
+    let o = org_mit_admin(&pool, 1).await;
+    let e = importieren(&pool, &o, jetzt())
+        .await
+        .expect("Import")
+        .einsatz_id;
+    let (wahl, bloecke): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM einsatz_lagekennzahl_wahl WHERE einsatz_id = ?1), \
+           (SELECT COUNT(*) FROM einsatz_planschicht WHERE einsatz_id = ?1)",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((wahl, bloecke), (0, 0));
+}

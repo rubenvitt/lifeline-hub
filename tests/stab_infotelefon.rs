@@ -440,3 +440,109 @@ async fn fremde_organisation_wird_auf_allen_routen_abgewiesen() {
         assert!(!j.to_string().contains("Meyer"), "keine Daten: {j:?}");
     }
 }
+
+/// LLH-2494: Ein Anruf, der ohne Netz vorgemerkt war, kommt mit seiner `client_id`; eine
+/// Wiederholung (abgerissene Antwort, zweiter Tab) liefert denselben Anruf, keinen zweiten.
+#[tokio::test]
+async fn replay_derselben_client_id_liefert_denselben_anruf() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let body = r#"{"anliegen":"hinweis","notiz":"Baum auf Straße","client_id":"c-1"}"#;
+    let (s, a) = anfrage(&app, "POST", &pfad(e), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{a:?}");
+    let (s, b) = anfrage(&app, "POST", &pfad(e), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{b:?}");
+    assert_eq!(a["id"], b["id"]);
+    let (_, l) = anfrage(&app, "GET", &pfad(e), &admin, None).await;
+    assert_eq!(l.as_array().unwrap().len(), 1);
+}
+
+/// LLH-2494: Das Replay antwortet auch nach dem Einsatzabschluss (Muster Eintreffen, LLH-1075 D8);
+/// ein neuer Anruf ist dann 409.
+#[tokio::test]
+async fn replay_nach_einsatzabschluss_liefert_den_anruf() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let body = r#"{"anliegen":"hinweis","client_id":"c-1"}"#;
+    let (s, a) = anfrage(&app, "POST", &pfad(e), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{a:?}");
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert!(s.is_success(), "Einsatz abschließen: {s}");
+    let (s, b) = anfrage(&app, "POST", &pfad(e), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{b:?}");
+    assert_eq!(a["id"], b["id"]);
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &pfad(e),
+        &admin,
+        Some(r#"{"anliegen":"hinweis","client_id":"c-2"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    // Ein ungültiges Feld ist 400 vor dem Zustand des Einsatzes (Statuscode-Konvention).
+    let zu_lang = format!(
+        r#"{{"anliegen":"hinweis","client_id":"c-3","notiz":"{}"}}"#,
+        "x".repeat(2_001)
+    );
+    let (s, _) = anfrage(&app, "POST", &pfad(e), &admin, Some(&zu_lang)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+/// LLH-2494: Der Schlüssel gilt je Einsatz.
+#[tokio::test]
+async fn client_id_gilt_je_einsatz() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let anderer = einsatz_anlegen(&app, &admin).await;
+    let body = r#"{"anliegen":"hinweis","client_id":"c-1"}"#;
+    let (s, a) = anfrage(&app, "POST", &pfad(e), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{a:?}");
+    let (s, b) = anfrage(&app, "POST", &pfad(anderer), &admin, Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{b:?}");
+    assert_ne!(a["id"], b["id"]);
+    assert_eq!(b["einsatz_id"], anderer);
+}
+
+/// LLH-2494: Eine zu lange `client_id` ist für sich unbrauchbar (400).
+#[tokio::test]
+async fn zu_lange_client_id_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let body = format!(
+        r#"{{"anliegen":"hinweis","client_id":"{}"}}"#,
+        "x".repeat(65)
+    );
+    let (s, _) = anfrage(&app, "POST", &pfad(e), &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+/// LLH-2494: Ein vorgemerkter Anruf kommt mit seiner Erfassungszeit; der Eingang ist diese Zeit,
+/// nicht die Zeit des Sendens.
+#[tokio::test]
+async fn vorgemerkter_anruf_behaelt_eingang_at() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (s, a) = anfrage(
+        &app,
+        "POST",
+        &pfad(e),
+        &admin,
+        Some(r#"{"anliegen":"hinweis","client_id":"c-1","eingang_at":"2026-01-02T03:04:05Z"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{a:?}");
+    assert_eq!(a["eingang_at"], "2026-01-02 03:04:05");
+}

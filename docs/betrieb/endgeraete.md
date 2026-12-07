@@ -20,7 +20,8 @@ Desktop-App, der iOS-App oder der Android-App, in den beiden Mobil-Apps je Serve
   Personen- und Gesundheitsdaten** (Name, Geburtsdatum, PAT-Nummer, Sichtung, Verbleib; ohne
   Adresse, Melderkontakt, Notiz, Zustand, Fachrichtung und Fundort, LFH-1095, LLH-2492);
 - die **Offline-Warteschlange**: noch nicht gesendete Eingaben mit allen Feldern, auch
-  abgelehnte (diese höchstens 30 Tage, LFH-1093);
+  abgelehnte (diese höchstens 30 Tage, LFH-1093); darunter Anrufe am Informationstelefon mit
+  Name und Rückrufnummer der Anrufer (LLH-2494), das Protokoll selbst nicht;
 - ungesendete **ETB-Entwürfe**;
 - das **Sitzungs-Cookie**, gültig bis zu 7 Tage.
 

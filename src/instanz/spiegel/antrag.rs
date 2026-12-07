@@ -95,6 +95,7 @@ pub const ERFASSUNGSZEIT: &[(&str, Option<&str>)] = &[
     ("abmeldung", Some("zeitpunkt_at")),
     ("eintreffen", Some("zeitpunkt_at")),
     ("ausgabe", Some("zeitpunkt_at")),
+    ("anruf", Some("eingang_at")),
 ];
 
 fn erfassungszeit_feld(art: &str) -> Option<&'static str> {
@@ -271,6 +272,15 @@ pub const BEANTRAGBAR: &[Beantragbar] = &[
         ],
         "verpflegung_ausgabe",
         "ausgabe_id",
+    ),
+    // LLH-2494: ein Anruf verweist auf keine Zeile; die Uhrzeit ist der Eingang.
+    b(
+        "anruf",
+        "/api/incidents/{id}/staff/info-line",
+        &[],
+        &[],
+        "infotelefon_anruf",
+        "id",
     ),
 ];
 

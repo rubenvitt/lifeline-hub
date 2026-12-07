@@ -91,6 +91,9 @@ function aktionAus(a: SpiegelAntragAnzeige): OfflineSchreibaktion | null {
     case 'massnahme':
     case 'verletzung':
       return { art: a.art, person_id: zielId(a.ziel, 'pid'), bezeichnung: '', daten };
+    case 'anruf':
+      // LLH-2494: ein Anruf verweist auf keine Zeile.
+      return { art: 'anruf', daten };
     default:
       // `etb` hat eine eigene Zeitachse (`etb/etbZeile.ts`), unbekannte Arten bleiben im Band.
       return null;

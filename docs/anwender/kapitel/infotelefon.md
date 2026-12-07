@@ -2,7 +2,7 @@
 titel: Informationstelefon
 gruppen: [fuehrung]
 reihenfolge: 540
-quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, frontend/src/api/client.ts]
+quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/infotelefon/, frontend/src/einsatz/modulRegistry.ts, frontend/src/einsatz/useModulFreigabe.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/api/queryKeys.ts, frontend/src/command-palette/, src/routes/infotelefon.rs, src/infotelefon/, src/einsatz/modul.rs, src/einsatz/schwaerzung_registry.rs, migrations/0302_infotelefon_modul.sql, frontend/src/api/client.ts, frontend/src/offline/schreiben.ts, frontend/src/offline/useOfflineSync.ts, src/instanz/spiegel/antrag.rs]
 ---
 
 ## Überblick
@@ -86,10 +86,18 @@ niemanden an.
 
 ### Ohne Netz
 
-Das Informationstelefon wird ohne Netz weder vorgehalten noch vorgemerkt (siehe
-[Arbeiten ohne Netz](ohne-netz.md)). Ohne Verbindung lässt sich kein Anruf erfassen: „Erfassen“
-meldet „Anruf nicht erfasst“ mit dem Grund „Keine Verbindung — die Aktion wurde NICHT
-abgeschickt“, und Anliegen, Notiz und Angaben zum Anrufer bleiben in der Leiste stehen. Auch einen
-Rückruf als erledigt setzen geht nur mit Netz. Eine offene Seite zeigt weiter ihren letzten Stand;
-nach einem Neuladen ohne Netz steht dort „Anrufe konnten nicht geladen werden“. Anrufe aus der
-Zeit ohne Netz lassen sich danach nachtragen, mit ihrer „Uhrzeit“ unter „Anrufer und Uhrzeit“.
+Ohne Verbindung lässt sich ein Anruf weiter erfassen (siehe [Arbeiten ohne Netz](ohne-netz.md)).
+„Erfassen“ leert die Leiste, meldet „Offline vorgemerkt: Anruf (…)“ mit dem Anliegen und zählt
+den Anruf als „nicht gesendet“. Er steht unter „Nicht gesendet“ über dem Protokoll, mit Anliegen
+und Notiz, aber noch nicht im Protokoll und nicht in den Zahlen. Als Uhrzeit gilt der Moment des
+Erfassens oder die unter „Anrufer und Uhrzeit“ eingetragene, nicht der Moment des Sendens. Kommt
+das Netz zurück, geht der Anruf von selbst hinaus, erscheint im Protokoll und zählt nicht mehr
+als „nicht gesendet“. Lehnt der Server
+ihn ab, etwa weil der Einsatz inzwischen abgeschlossen ist, steht er mit Grund unter „abgelehnt –
+prüfen“; die Karte heißt „Abgelehnter Anruf: …“ mit dem Anliegen.
+
+Name und Rückrufnummer des Anrufers liegen bis zum Senden in der Warteschlange des Geräts. Das
+Protokoll selbst bleibt ohne Netz nicht auf dem Gerät: nach einem Neuladen ohne Netz steht dort
+„Anrufe konnten nicht geladen werden“, die Zahlen „Anrufe“ und „offene Rückrufe“ zeigen den
+letzten Stand, und die Leiste zum Erfassen ist da. Einen Rückruf als erledigt setzen geht nur mit
+Netz.

@@ -1,5 +1,13 @@
 import { App, Breadcrumb, Button, Flex, Typography } from 'antd';
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+} from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -11,7 +19,6 @@ import {
   ANRUFE_PAGE_SIZE,
   anrufOrdnung,
   anrufSeite,
-  erfasseAnruf,
   loadAnruf,
   loadAnrufe,
   loadAnrufZaehler,
@@ -66,6 +73,15 @@ import { infotelefonStatus } from '../theme/statusFarben';
 import { zeitpunkt } from '../anzeige/zeitDarstellung';
 import { useAdressWert } from '../routing/useAdressWert';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import { useAuth } from '../auth/AuthContext';
+import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
+import {
+  OFFLINE_SCHREIBAKTION_GESENDET_EVENT,
+  type OfflineSchreibaktionGesendet,
+} from '../offline/ereignisse';
+import { erfasseAnrufOfflineFaehig } from '../offline/schreiben';
+import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
+import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 
 /**
  * Informationstelefon (LFH-554, Spec `stab-infotelefon`): das Protokoll der Anrufe aus der
@@ -111,6 +127,12 @@ function statusOptionen(a: InfotelefonAnruf): InfotelefonStatus[] {
   return a.rueckruf ? ['erledigt', 'offen'] : ['erledigt'];
 }
 
+/** Zeile eines Anrufs, der noch nicht im Protokoll steht: Anliegen und Notiz, wie im Protokoll. */
+function anrufText(e: AnrufEingabe): string {
+  const anliegen = ANLIEGEN_LABEL[e.anliegen] ?? e.anliegen;
+  return e.notiz ? `${anliegen} · ${e.notiz}` : anliegen;
+}
+
 export default function InfotelefonPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
@@ -118,6 +140,13 @@ export default function InfotelefonPage() {
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
+  const { benutzer } = useAuth();
+  // Auf diesem Gerät vorgemerkte Anrufe (LLH-2494) und Anträge am Spiegel: über dem Protokoll,
+  // nicht in ihm und nicht in den Kennzahlen.
+  const anrufeAmGeraet = useVorgemerkteSchreibaktionen(benutzer?.id, einsatzId, 'anruf');
+  // Ohne Antrag wartet der Anruf auf das Netz; mit Antrag liegt er am Spiegel beim ELW.
+  const nichtGesendet = anrufeAmGeraet.filter((v) => v.antrag == null);
+  const beantragt = anrufeAmGeraet.filter((v) => v.antrag != null);
   const freigabe = useModulFreigabe(einsatzId, MODUL);
   const frei = freigabe.zustand === 'frei';
   // Der Filter ist Zustand der Adresse (LLH-1826): er überlebt Weg und Zurück.
@@ -138,6 +167,18 @@ export default function InfotelefonPage() {
   // Die Anrufe, die DIESES Gerät erfasst hat (LLH-1977): nur sie stehen bei eingefrorener Schleuse
   // sofort. Ein Anruf desselben Kontos von einem anderen Gerät wartet hinter dem Banner.
   const [hierErfasst, setHierErfasst] = useState<ReadonlySet<number>>(() => new Set());
+  // Ein vorgemerkter Anruf dieses Geräts, den der Abgleich gesendet hat (LLH-2494), ist ebenso
+  // eigen: der Abgleich meldet die Kennung, bevor er die Liste neu lädt.
+  const nachSync = useEffectEvent((d: OfflineSchreibaktionGesendet) => {
+    if (d.art === 'anruf' && d.benutzerId === benutzer?.id && d.einsatzId === einsatzId) {
+      setHierErfasst((vorher) => new Set(vorher).add(d.anrufId));
+    }
+  });
+  useEffect(() => {
+    const hoere = (e: Event) => nachSync((e as CustomEvent<OfflineSchreibaktionGesendet>).detail);
+    window.addEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+    return () => window.removeEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+  }, []);
   const [linkedId, setLinkedId] = useState<number | null>(null);
   const listeRef = useRef<HTMLDivElement>(null);
   // Ein Deeplink rollt selbst zu seinem Anruf; dann nicht beim Öffnen ans Ende.
@@ -233,11 +274,27 @@ export default function InfotelefonPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: einsatzKeys.infotelefon(einsatzId) });
 
+  // Ohne Netz merkt die Funktion selbst vor (LLH-2494, wie die Lagemeldung); TanStacks Vorgabe
+  // hielte die Mutation an. Die Uhrzeit des Anrufs ist die der Erfassung, nicht die des Sendens.
   const erfassenMutation = useMutation({
-    mutationFn: (e: AnrufEingabe) => erfasseAnruf(einsatzId, e),
-    // Erst die Kennung merken, dann neu laden: sonst käme der eigene Anruf als fremder zurück.
-    onSuccess: (angelegt) => {
-      setHierErfasst((vorher) => new Set(vorher).add(angelegt.id));
+    networkMode: 'always',
+    mutationFn: (e: AnrufEingabe) => {
+      if (!benutzer) throw new Error('Nicht angemeldet');
+      return erfasseAnrufOfflineFaehig(benutzer.id, einsatzId, e);
+    },
+    onSuccess: (ergebnis, e) => {
+      const was = `Anruf (${ANLIEGEN_LABEL[e.anliegen]})`;
+      if (ergebnis.zustand === 'vorgemerkt') {
+        message.warning(vorgemerktText(ergebnis.grund, was), vorgemerktDauer(ergebnis.grund));
+        return;
+      }
+      // Am Spiegel (LLH-1492): ein Antrag an die führende Instanz, noch nicht im Protokoll.
+      if (ergebnis.zustand === 'beantragt') {
+        message.info(`Beantragt: ${was}`);
+        return;
+      }
+      // Erst die Kennung merken, dann neu laden: sonst käme der eigene Anruf als fremder zurück.
+      setHierErfasst((vorher) => new Set(vorher).add(ergebnis.daten.id));
       return invalidate();
     },
   });
@@ -484,15 +541,17 @@ export default function InfotelefonPage() {
               // Der eigene Anruf steht unten über der Leiste: nach dem Erfassen ans Ende.
               // Aus tiefem Fenster läge er außerhalb (LLH-1886): erst die neueste Seite holen.
               onErfassen={async (e) => {
-                const angelegt = await erfassenMutation.mutateAsync(e);
+                const ergebnis = await erfassenMutation.mutateAsync(e);
+                if (ergebnis.zustand !== 'gesendet') return ergebnis.zustand;
                 if (anrufeQuery.hasPreviousPage) await ladeKopf();
                 zumEnde();
-                return angelegt;
+                return 'erfasst';
               }}
               laeuft={erfassenMutation.isPending}
               fehler={erfassenMutation.error}
               einklappbar={istSchmal && !fokusInLeiste}
               focusRequest={focusRequest}
+              nichtGesendet={nichtGesendet.length}
             />
           </div>
         ) : undefined
@@ -522,6 +581,22 @@ export default function InfotelefonPage() {
         )}
         {statusMutation.error != null && <SpeicherFehler fehler={statusMutation.error} />}
         <DeeplinkHinweis lage={deeplinkHinweis} sache="Anruf" />
+        <BeantragtListe
+          titel="Nicht gesendet"
+          eintraege={nichtGesendet.map((v) => ({
+            schluessel: `vorgemerkt-${v.id}`,
+            text: anrufText(v.aktion.daten),
+            zeit: v.erstellt_at,
+          }))}
+        />
+        <BeantragtListe
+          titel="Beantragte Anrufe"
+          eintraege={beantragt.map((v) => ({
+            schluessel: `antrag-${v.antrag!.id}`,
+            text: anrufText(v.aktion.daten),
+            zeit: v.erstellt_at,
+          }))}
+        />
         {/* Ohne Netz angehalten zeigt den Ladefehler statt einer leeren Liste (LLH-2376). */}
         {anrufeQuery.isError || angehaltenOhneStand(anrufeQuery) ? (
           <SeitenFehler

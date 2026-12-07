@@ -77,13 +77,35 @@ function gleicherZeitpunkt(a: Dayjs | null | undefined, b: Dayjs | null | undefi
   return a.valueOf() === b.valueOf();
 }
 
+/**
+ * Zähler an der Leiste: „n erfasst · m nicht gesendet · k beantragt“, leer ohne alle. „erfasst“
+ * und „beantragt“ zählen die Serie; „nicht gesendet“ ist der Stand der Warteschlange und fällt,
+ * sobald der Abgleich nachsendet (LLH-2494).
+ */
+function serienHinweis(
+  erfasst: number,
+  nichtGesendet: number,
+  beantragt: number,
+): string | undefined {
+  const teile = [
+    erfasst > 0 ? `${erfasst} erfasst` : null,
+    nichtGesendet > 0 ? `${nichtGesendet} nicht gesendet` : null,
+    beantragt > 0 ? `${beantragt} beantragt` : null,
+  ].filter(Boolean);
+  return teile.length > 0 ? teile.join(' · ') : undefined;
+}
+
 export default function AnrufErfassung({
   onErfassen,
   laeuft,
   fehler,
   einklappbar = false,
   focusRequest = 0,
+  nichtGesendet = 0,
 }: {
+  /** `'vorgemerkt'`: ohne Netz auf dem Gerät gesichert (LLH-2494), zählt nicht als „erfasst“
+   *  (die Warteschlange meldet `nichtGesendet`); `'beantragt'`: am Spiegel ein Antrag, zählt als
+   *  „beantragt“. Sonst „erfasst“. */
   onErfassen: (eingabe: AnrufEingabe) => Promise<unknown>;
   laeuft: boolean;
   fehler: unknown;
@@ -91,6 +113,8 @@ export default function AnrufErfassung({
   einklappbar?: boolean;
   /** Zähler: jeder neue Wert fokussiert das Anliegen (Schnellaktion, Kopfkommentar). */
   focusRequest?: number;
+  /** Anrufe dieses Einsatzes, die auf dem Gerät auf das Netz warten (LLH-2494). */
+  nichtGesendet?: number;
 }) {
   const [form] = Form.useForm<Werte>();
   const { token } = useRollen();
@@ -98,6 +122,9 @@ export default function AnrufErfassung({
   const anliegenRef = useRef<RefSelectProps>(null);
   const sendetRef = useRef(false);
   const [gespeichert, setGespeichert] = useState(0);
+  // Nur für den Fokus: auch ein vorgemerkter Anruf leert die Felder (Effekt unten).
+  const [vorgemerkt, setVorgemerkt] = useState(0);
+  const [beantragt, setBeantragt] = useState(0);
   const rueckrufNoetig = Form.useWatch('rueckruf_noetig', form) === true;
   const leer = Form.useWatch(formularLeer, form) !== false;
   const eingeklappt = einklappbar && leer && fehler == null;
@@ -119,8 +146,8 @@ export default function AnrufErfassung({
    * Einhängen, der Ref zeigt dort schon auf das neue Feld.
    */
   useEffect(() => {
-    if (gespeichert > 0) anliegenRef.current?.focus();
-  }, [gespeichert]);
+    if (gespeichert + vorgemerkt + beantragt > 0) anliegenRef.current?.focus();
+  }, [gespeichert, vorgemerkt, beantragt]);
   // Die Rückfrage legt den Fokus erst NACH dem Commit in die Uhrzeit: der Klappteil, den sie im
   // selben Zug öffnet, steht erst dann im Fluss (wie `Erfassung.tsx`, LLH-1759).
   useEffect(() => {
@@ -142,7 +169,7 @@ export default function AnrufErfassung({
     }
     sendetRef.current = true;
     try {
-      await onErfassen({
+      const ergebnis = await onErfassen({
         anliegen: w.anliegen,
         notiz: w.notiz,
         anrufer_name: w.anrufer_name,
@@ -152,7 +179,9 @@ export default function AnrufErfassung({
       });
       form.resetFields();
       ungew.zuruecksetzen();
-      setGespeichert((n) => n + 1);
+      if (ergebnis === 'vorgemerkt') setVorgemerkt((n) => n + 1);
+      else if (ergebnis === 'beantragt') setBeantragt((n) => n + 1);
+      else setGespeichert((n) => n + 1);
     } catch {
       // Der Grund steht als `fehler` über der Zeile; die Felder bleiben stehen.
     } finally {
@@ -191,7 +220,7 @@ export default function AnrufErfassung({
           // Vier Bedienelemente in einer Zelle: jedes Feld mit eigenem Rahmen, sonst stand die
           // Notiz rahmenlos neben dem umrandeten Anliegen (LFH-978).
           felderUmrandet
-          hinweis={gespeichert > 0 && !eingeklappt ? `${gespeichert} erfasst` : undefined}
+          hinweis={eingeklappt ? undefined : serienHinweis(gespeichert, nichtGesendet, beantragt)}
         >
           <Flex wrap gap={token.marginXS} style={{ width: '100%', padding: token.paddingXS }}>
             <Feld

@@ -2,7 +2,7 @@
 titel: Arbeiten ohne Netz
 gruppen: [alle, fuehrung]
 reihenfolge: 20
-quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
+quellen: [frontend/src/api/queryKeys.ts, frontend/src/offline/, frontend/src/alarm/EingaengeKnopf.tsx, frontend/src/live/LiveStatusBanner.tsx, frontend/src/components/Kopfleiste.tsx, frontend/src/components/Datenstand.tsx, frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbSendestatus.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/pages/LagemeldungenPage.tsx, frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/Erfassung.tsx, frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx, frontend/src/personen/Personendaten.tsx, ios/LifelineKern/Sources/LifelineKern/Ablauf.swift, ios/App/Vorratsdienst.swift, frontend/src/api/queryClient.ts, frontend/src/pages/PersonenPage.tsx, frontend/src/pages/LagebesprechungPage.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/routes/RequireAuth.tsx, frontend/src/geraet/KopplungBeendetPage.tsx, frontend/src/geraet/GeraeteKopf.tsx, frontend/src/kraefte/meldebild/RueckmeldungDialog.tsx, ios/HelferKern/Sources/HelferKern/Auftraege.swift]
 ---
 
 ## Überblick
@@ -112,6 +112,8 @@ ist.
 - Ausgaben der Verpflegung
 - Eintreffen am Bereitstellungsraum, auf der Seite des Raums, auch nach einem Neuladen, wenn sie
   vorher mit Netz offen war; die Kraft steht dort bis zum Senden unter „Vorgemerkt“
+- Anrufe am Informationstelefon; sie stehen bis zum Senden unter „Nicht gesendet“ über dem
+  Protokoll
 - Einträge im Einsatztagebuch
 - „Alle gelesen“ unter „Eingänge“; dort steht dann „Offline vorgemerkt“, die Zahl der ungelesenen
   Eingänge verschwindet sofort
@@ -165,7 +167,7 @@ dem, was bewusst nicht geht.
 | Meldungen | ja: offene Meldungen je Richtung, die Zahlen, erledigte Meldungen mit überfälliger Bestätigung und die letzte Rückmeldung je Einheit und Abschnitt; die abgeschlossenen und eine einzeln verlinkte Meldung nicht | Meldungen erfassen | — |
 | Erinnerungen | nein | nein | — |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
-| Informationstelefon | nein | nein; Anrufe lassen sich mit Netz nachtragen | — |
+| Informationstelefon | nur die Zahlen | Anrufe erfassen | Name und Rückrufnummer der Anrufer liegen bis zum Senden nur in der Warteschlange; das Protokoll nie |
 | Kommunikationsplan | ja, mit Besetzung; die Verbindungen der eigenen Führungsstelle nicht | nein | — |
 | Fernmeldeskizze | nein | nein | — |
 | Mitglieder samt Führungsfunktionen | ja, ohne Benutzername | nein | — |

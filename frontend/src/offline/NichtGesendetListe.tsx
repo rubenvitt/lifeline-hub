@@ -13,6 +13,7 @@ import {
   type OfflineSchreibaktion,
 } from './queue';
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
+import { ANLIEGEN_LABEL } from '../infotelefon/labels';
 
 /** Was eine nicht gesendete Schreibaktion ist, ohne „Abgelehnt“; exhaustiv über die Art. */
 export function aktionWort(aktion: OfflineSchreibaktion): string {
@@ -51,6 +52,9 @@ export function aktionWort(aktion: OfflineSchreibaktion): string {
       return `Maßnahme: ${aktion.bezeichnung}`;
     case 'verletzung':
       return `Verletzung: ${aktion.bezeichnung}`;
+    case 'anruf':
+      // LLH-2494: das Anliegen; Name und Rückrufnummer des Anrufers gehören nicht in die Liste.
+      return `Anruf: ${ANLIEGEN_LABEL[aktion.daten.anliegen] ?? aktion.daten.anliegen}`;
     default: {
       const nie: never = aktion;
       return `Offline-Aktion ${JSON.stringify(nie)}`;

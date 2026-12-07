@@ -1,4 +1,4 @@
-import { apiGet, apiSend, mitParametern } from './client';
+import { apiGet, apiSend, mitParametern, type ApiSendOptionen } from './client';
 import type { AbschlussCursor } from './meldungen';
 import {
   seitenLimit,
@@ -103,12 +103,19 @@ export interface AnrufEingabe {
   rueckruf?: string;
   /** Mit Rückruf beginnt der Anruf `offen` und braucht `rueckruf` (sonst 422). */
   rueckruf_noetig?: boolean;
-  /** Fehlt = jetzt. */
-  eingang_at?: string;
+  /** Fehlt = jetzt. Vorgemerkt ohne Netz die Erfassungszeit nach der Serveruhr (LLH-2494). */
+  eingang_at?: string | null;
+  /** Idempotenzschlüssel der Warteschlange (LLH-2494): eine Wiederholung liefert denselben Anruf. */
+  client_id?: string | null;
 }
 
-export function erfasseAnruf(einsatzId: number, body: AnrufEingabe): Promise<InfotelefonAnruf> {
-  return apiSend<InfotelefonAnruf>(pfad(einsatzId), 'POST', body);
+/** Ohne Netz über `erfasseAnrufOfflineFaehig` (`offline/schreiben.ts`), nicht direkt. */
+export function erfasseAnruf(
+  einsatzId: number,
+  body: AnrufEingabe,
+  optionen?: ApiSendOptionen,
+): Promise<InfotelefonAnruf> {
+  return apiSend<InfotelefonAnruf>(pfad(einsatzId), 'POST', body, optionen);
 }
 
 /** Rückruf erledigen oder wieder öffnen. */
