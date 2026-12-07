@@ -25,9 +25,12 @@ Einsatz eine dieser Rollen, und der Server setzt genau deren Rechte durch.
 | Frage | Entscheidung |
 |---|---|
 | Wo werden Rollen angelegt? | **Organisation** (System-Admin); im Einsatz wird nur zugewiesen. |
-| Wie fein? | **Matrix Modul × Stufe** (Lesen ⊂ Erfassen ⊂ Schreiben) plus Gruppen für das Führen des Einsatzes. |
+| Wie fein? | **Matrix Modul × Stufe** (Erfassen ⊂ Schreiben; Lesen siehe unten) plus Gruppen für das Führen des Einsatzes. |
 | Kopplung | **Rechte reisen mit** der Mitgliedschaft; ein älteres Gegenüber bekommt die nächstniedrigere mitgelieferte Rolle (fail-closed). |
 | Schnitt | **Ein PR** mit Entwurf, Plan und Umsetzung. |
+| Lesen abwählbar? (nach Builder-Check) | **Vorerst nicht.** Die Matrix hat die Stufen Erfassen und Schreiben; jedes Mitglied liest alle Module wie heute. Abwählbares Lesen wird eine Folgeaufgabe. |
+| Ältere Instanz bei weniger Lesen als „Beobachter“ | **Dort kein Mitglied** (fail-closed). Greift erst mit der Folgeaufgabe; hier nur festgehalten. |
+| Führungswechsel an eine Instanz ohne Rollen-Rechte | **Sperren**, solange im Einsatz eigene Rollen vergeben sind. |
 
 Ohne Widerspruch mit vorgelegt und damit Teil des Wegs: Die Rollen der Organisation (Führungskraft,
 System-Admin) bleiben vordefiniert; die vier heutigen Rollen werden mitgeliefert, sind nicht
@@ -110,7 +113,7 @@ Oberfläche geliefert. Spiegel im Frontend nur für Beschriftungen.
 
 ```
 Module                                   (Gruppe; je Modul eine Zeile der Matrix)
-  <modul>  Lesen · Erfassen · Schreiben  module:<key>:read | :record | :write
+  <modul>  Erfassen · Schreiben          module:<key>:record | :write
            — Erfassen nur bei meldungen, chat, etb (dort gibt es heute einen Erfassungsweg)
            — 32 ausblendbare Module; einsatzdaten und einsatz-einstellungen haben keine
              Modulrechte (immer lesbar; Schreiben siehe „Einsatz verwalten“)
@@ -133,16 +136,17 @@ Führung
 
 **Bedeutung der Stufen:**
 
-- **Lesen**: Das Modul steht in der Navigation, seine Lese-Endpunkte antworten.
+- **Lesen** ist in diesem Schritt **kein Recht**: Jedes Mitglied liest alle Module wie heute;
+  Ausblenden und Modulstufe schränken weiter ein (Entscheidung 07.12.2026). Der Katalog hält den
+  Platz für `module:<key>:read` frei, damit die Folgeaufgabe „Lesen abwählbar“ ohne Umbau der
+  Schlüssel auskommt.
 - **Erfassen**: genau das, was die Mitarbeit dort heute darf (`src/AGENTS.md`, Erfassungs-Gate,
   ADR-0072): anlegen ohne Lagemeldung, eigene Einträge berichtigen, eigene Anhänge. Die heutigen
   `ist_mitarbeit`-Zweige werden zu „hat `record`, aber nicht `write` in diesem Modul“.
 - **Schreiben**: alles im Modul, wie heute Führungspersonal.
-- Der Baum erzwingt **Schreiben ⇒ Erfassen ⇒ Lesen** (Erfassen fällt bei Modulen ohne
-  Erfassungsweg weg); der Server prüft dieselbe Abhängigkeit beim Speichern und lehnt eine
+- Der Baum erzwingt **Schreiben ⇒ Erfassen** (bei Modulen ohne Erfassungsweg gibt es nur
+  Schreiben); der Server prüft dieselbe Abhängigkeit beim Speichern und lehnt eine
   Menge, die ihr widerspricht, mit 422 ab.
-- Jedes Mitglied liest den Einsatzkopf, die Mitgliederliste und `einsatzdaten`; das ist kein
-  abwählbares Recht.
 
 **Was hinter den Einzelrechten steht** (heutige Stellen):
 
@@ -173,8 +177,8 @@ der Katalog wächst). Schlüssel = heutige Wire-Werte, Namen aus `rollenVokabula
 |---|---|
 | `einsatzleitung` | alles |
 | `fuehrungspersonal` | alle Module `write`, `incident:edit`, `incident:leadership` |
-| `mitarbeit` | alle Module `read`; `record` bei meldungen, chat, etb |
-| `beobachter` | alle Module `read` |
+| `mitarbeit` | `record` bei meldungen, chat, etb |
+| `beobachter` | keine (liest nur) |
 
 Ein Äquivalenztest belegt für jede mitgelieferte Rolle, jeden Gate-Typ und jeden Modulschlüssel:
 neue Rechteprüfung == alte Rollenprüfung. Er ist der Beweis für Ziel 6 und bleibt danach als
@@ -226,7 +230,7 @@ wird:
 
 | Gate | Heute | Neu |
 |---|---|---|
-| `EinsatzLesezugriff<M>` | Mitglied oder Fremdleser (System-Admin, Führungskraft der Einsatz-Org; ADR-0136), Lese-Policy, Modulstufe | Fremdleser wie heute (alle Leserechte); Mitglied: `module:M:read` aus Rolle **vereinigt** mit dem Org-Leserecht; dann Lese-Policy und Modulstufe wie heute |
+| `EinsatzLesezugriff<M>` | Mitglied oder Fremdleser (System-Admin, Führungskraft der Einsatz-Org; ADR-0136), Lese-Policy, Modulstufe | unverändert, nur die Lese-Policy nach der Nachlauffrist fragt `incident:archive_read` statt der Rolle |
 | `EinsatzErfassungszugriff<M>` / `…freigabe<M>` | `darf_erfassen` | `module:M:record` |
 | `EinsatzSchreibzugriff<M>` / `…freigabe<M>` | `darf_schreiben` | `module:M:write` |
 | `EinsatzLeitungszugriff<M>` | `ist_einsatzleitung` | das Einzelrecht des Handlers (Typparameter oder je Handler-Gruppe ein eigener Gate-Typ; Builder-Wahl, neuer Typ kommt in `SANKTIONIERTE_GATES`) |
@@ -234,12 +238,11 @@ wird:
 | `EinsatzFuehrungszugriff` | EL oder Admin | `incident:command` oder Admin |
 | `EinsatzWiedereroeffnungszugriff` | EL oder Admin | `incident:close` oder Admin |
 
-Bei `OhneModul` (Kopfdaten, Anhänge) gilt für Lesen „Mitglied“, für Erfassen/Schreiben „`record`
+Bei `OhneModul` (Kopfdaten, Anhänge) gilt für Lesen das heutige Lese-Gate, für Erfassen/Schreiben „`record`
 bzw. `write` in mindestens einem Modul“, für Anhänge zusätzlich die heutige Eigen-Regel.
 
-*Eigene Entscheidung (Builder-Check):* Ist ein Mitglied zugleich Fremdleser, gilt für das Lesen die
-Vereinigung aus Org-Leserecht und Rolle; eine enge eigene Rolle schränkt das Org-Leserecht nicht ein.
-Schreiben kommt nie aus der Org-Achse, außer an den heutigen Admin-Schreibwegen.
+Die Org-Achse bleibt beim Lesen wie heute: Fremdleser lesen ohne Mitgliedschaft. Schreiben kommt nie
+aus der Org-Achse, außer an den heutigen Admin-Schreibwegen.
 
 **Modulstufe `einsatzfuehrung`** wird zu „hat `incident:leadership`“. Sie bleibt als zusätzliche
 Schranke je Einsatz (UND), die Stufen `admin` und `fuehrungskraft` bleiben unverändert.
@@ -273,6 +276,11 @@ Bestätigungsweg bleiben Rolle ändern, Mitglied entfernen und eine Einsatzrolle
   Einsätzen an, die diese Instanz führt; Spiegel-Zeilen bekommen den neuen Abzug über die
   Replikation (sonst bricht der Spiegelschutz-Trigger die Transaktion ab). `rolle_id` ist am
   Spiegel kein Fremdschlüssel.
+- **Führungswechsel gesperrt** (Entscheidung 07.12.2026): Übergabe, Anfrage und Übernahme der
+  Führung (`fuehrung.rs`, ADR-0044) an bzw. von einem Gegenüber ohne `rollen_rechte` lehnt der
+  Server mit Grund ab („Eigene Rollen vergeben; die andere Installation kennt sie nicht“), solange
+  im Einsatz eine Mitgliedschaft mit `rolle_id` besteht. Mitgelieferte Rollen allein sperren nicht.
+  Die Oberfläche der Führungsübergabe nennt den Grund.
 - Anträge am Spiegel prüft der Führer weiter unter den eigenen Rechten des Antragstellers; der
   Spiegel blendet nur nach seinem Abzug ein.
 - Die Rolle einer Organisation reist nicht; der Spiegel kann sie nicht zuweisen (er ist ohnehin
@@ -302,7 +310,7 @@ Helfergerät und öffentliche API v1 bleiben bei Scopes; ihre Freigaben hängen 
 - **Verwaltung → Stammdaten → „Einsatzrollen“** (neue Sektion neben „Führungsfunktionen“): Liste
   der Rollen (mitgeliefert mit Schloss, eigene), Knöpfe „Neue Rolle“, „Kopieren“, „Löschen“. Rechts
   der Editor: Name, Kurzbeschreibung, darunter die **Matrix** der Module (Zeilen = Module nach
-  Kategorie der Navigation, Spalten Lesen/Erfassen/Schreiben, Kopfzeile je Kategorie und Spalte als
+  Kategorie der Navigation, Spalten Erfassen/Schreiben, Kopfzeile je Kategorie und Spalte als
   Gruppen-Häkchen mit Teilzustand) und der **Baum** der übrigen Gruppen (Häkchen mit Teilzustand,
   aufklappbar). Unten eine Zeile „darf“, die der Server aus der Menge zusammenfasst.
 
@@ -310,11 +318,11 @@ Helfergerät und öffentliche API v1 bleiben bei Scopes; ihre Freigaben hängen 
   Einsatzrollen            │ S2 Lage                        [Kopieren] [Löschen]
   ─────────────────────────│ Name  [S2 Lage            ]
   🔒 Einsatzleitung*       │ Kurz  [Lage führen, Rest lesen]
-  🔒 Führungspersonal*     │ Module               Lesen  Erfassen  Schreiben
-  🔒 Mitarbeit*            │ ▾ Lage                 ☑       –        ◪
-  🔒 Beobachter*           │     Lagekarte          ☑       –        ☑
-  ● S2 Lage                │     Lageberichte       ☑       –        ☐
-  ○ Betreuungsstelle       │ ▸ Führung              ☑       ◪        ☐
+  🔒 Führungspersonal*     │ Module               Erfassen  Schreiben
+  🔒 Mitarbeit*            │ ▾ Lage                   –        ◪
+  🔒 Beobachter*           │     Lagekarte            –        ☑
+  ● S2 Lage                │     Lageberichte         –        ☐
+  ○ Betreuungsstelle       │ ▸ Führung                ◪        ☐
   [+ Neue Rolle]           │ Einsatz verwalten  ☐ ▸ · Führung ◪ ▾ ☑ Zur Führung gehören
                            │ darf: schreibt Lagekarte, Lagemeldungen; liest alles …
   (* Namen aus LLH-2281)
@@ -375,5 +383,8 @@ SQL (`auth/session.rs:814` `PersonalLeser`) prüfen über die Rechtespalte bzw. 
   anlegen; Test mit einem Spiegel älterer Fähigkeit.
 - **Breite**: ~510 Handler hängen an wenigen Extractoren; der Äquivalenztest muss jede Kombination
   abdecken, bevor eine direkte Stelle umgestellt wird.
+- **Folgeaufgabe:** „Lesen je Modul abwählbar“ (alle zusammenführenden Lesewege, Live-Kanal neu
+  prüfen bei Rollenänderung, ältere Instanz: dort kein Mitglied) wird beim Abschluss auf dem Board
+  angelegt.
 - **Parallele Arbeit** an LLH-2281 (Begriffe, gleiche Dateien `rollenVokabular.ts`, Anwenderdoku):
   vor dem PR `alpha` mergen.
