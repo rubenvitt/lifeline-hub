@@ -29,7 +29,7 @@ Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsat
 
 1. Im Einsatz das Modul „ETB“ öffnen.
 
-   ![ETB beim Öffnen: Seitenkopf mit der Zahl der Einträge und „alles übertragen“, Filterleiste mit der Zahl je Typ, Zeitachse in Spalten Zeit, Nr., Typ, Von → An, Inhalt und Vermerk, unten die Erfassungsleiste](../bilder/einsatztagebuch/zeitachse.png)
+   ![ETB beim Öffnen: Seitenkopf mit der Zahl der Einträge, dem Umschalter „Nr.“/„Zeit“ und „alles übertragen“, Filterleiste mit der Zahl je Typ, Zeitachse in Spalten Zeit, Nr. mit Pfeil, Typ, Von → An, Inhalt und Vermerk, unten die Erfassungsleiste](../bilder/einsatztagebuch/zeitachse.png)
 
 2. Die Seite öffnet am Ende: der neueste Eintrag steht über der Erfassungsleiste. Nach oben
    rollen liest zurück; „Ältere laden“ über der Zeitachse holt frühere Einträge. Wer weiter als
