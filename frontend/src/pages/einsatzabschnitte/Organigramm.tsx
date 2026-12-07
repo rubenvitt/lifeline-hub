@@ -52,8 +52,7 @@ import type { Quelle } from '../../api/abrufZustand';
 import {
   fuehrungsfunktionZeilen,
   mitgliederAbfrage,
-  sachgebietZeilen,
-  type SachgebietZeile,
+  type FunktionZeile,
 } from '../../fuehrung/besetzungAusMitgliedern';
 import type { RenderTheme } from '@einsatzzeichen/core';
 import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
@@ -87,8 +86,9 @@ import { datenstandAufServeruhr } from '../../offline/serveruhr';
  *   der an der eigenen Führungsstelle erfasst ist (`einsatz/einsatzleiter.ts`), sonst die benannte
  *   Lücke — nie die App-Rolle. Darüber stehen Bezeichnung und Rufname der Führungsstelle
  *   (`openspec/changes/archive/2026-10-11-lfh-1181-fuehrungsstelle-ort/design.md`, D6). Die
- *   Stabsstelle steht daneben, sobald ein Mitglied ein Sachgebiet S1–S6 führt (i6k6mzed, D7), ohne
- *   Modulfreigabe; ein Sachgebiet ohne Mitglied fehlt, ohne Mitglieder fehlt die Stabsstelle.
+ *   Kasten „Sachgebiete“ steht daneben, sobald ein Mitglied ein Sachgebiet S1–S7 führt (i6k6mzed,
+ *   D7; LLH-2287), ohne Modulfreigabe; ein Sachgebiet ohne Mitglied fehlt, ohne Mitglieder der
+ *   Kasten.
  * - **Keine Zahl an der Wurzel** (D4): die Einsatzstärke hat ihre Heimat im Meldebild (LFH-550).
  * - **Lagezustand am Knoten, Lücken einmal oben** (LLH-1742, Herleitung
  *   `openspec/changes/archive/2026-11-16-zo7em8le-organigramm-lagezustand/design.md`): der
@@ -104,7 +104,7 @@ interface BildProps {
   /** Aus der Führungsstelle (LFH-1199); der Aufrufer lädt sie. */
   einsatzleiter: EinsatzleiterDarstellung;
   /** Die geführten Sachgebiete aus den Mitgliedern; leer = keine Stabsstelle. */
-  stab: readonly SachgebietZeile[];
+  stab: readonly FunktionZeile[];
   fuehrungsstelle?: WurzelFuehrungsstelle | null;
   /** Führungsstelle oder Mitglieder laden noch: die Schleuse hält den Kopf nicht (LLH-1166). */
   kopfLaedt?: boolean;
@@ -125,7 +125,7 @@ function OrganigrammKopf({
   fuehrungsstelle,
 }: {
   einsatzleiter: EinsatzleiterDarstellung;
-  stab: readonly SachgebietZeile[];
+  stab: readonly FunktionZeile[];
   fuehrungsstelle: WurzelFuehrungsstelle | null;
 }) {
   const { token, rollen } = useRollen();
@@ -386,12 +386,12 @@ function Stabsstelle({
   zeilen,
   stil,
 }: {
-  zeilen: readonly SachgebietZeile[];
+  zeilen: readonly FunktionZeile[];
   stil: CSSProperties;
 }) {
   return (
-    <div role="group" aria-label="Stab" data-lfh="org-stab" style={stil}>
-      <div style={{ fontWeight: 600 }}>Stab</div>
+    <div role="group" aria-label="Sachgebiete" data-lfh="org-sachgebiete" style={stil}>
+      <div style={{ fontWeight: 600 }}>Sachgebiete</div>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {zeilen.map((z) => (
           <Stapel als="li" key={z.kuerzel} richtung="zeile" abstand="xs">
@@ -589,7 +589,11 @@ export default function Organigramm({
   // Die Mitglieder liest jedes Mitglied ohne Modul (i6k6mzed, D7); aus ihren Führungsfunktionen
   // entsteht die Stabsstelle. Solange nichts da ist oder der Abruf scheitert, steht keine da.
   const mitgliederQuery = useQuery(mitgliederAbfrage(einsatz.id));
-  const stab = useMemo(() => sachgebietZeilen(mitgliederQuery.data), [mitgliederQuery.data]);
+  // S1–S7 ohne EL: die Einsatzleitung steht schon in der Wurzel (LLH-2287).
+  const stab = useMemo(
+    () => fuehrungsfunktionZeilen(mitgliederQuery.data).filter((z) => z.funktion !== 'el'),
+    [mitgliederQuery.data],
+  );
   // Die Quellen des Kopfs: Führungsstelle und Mitglieder (LLH-1166).
   const kopfLaedt = fuehrungsstelleQuery.isPending || mitgliederQuery.isPending;
 

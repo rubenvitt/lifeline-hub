@@ -263,7 +263,12 @@ describe('KommunikationsplanPage — Anzeige', () => {
       await screen.findByRole('heading', { level: 1, name: 'Fernmeldewesen' }),
     ).toBeInTheDocument();
     await screen.findByText('Polizei PI Nord');
-    for (const titel of ['Einsatzleitung und Stab', 'Abschnitte', 'Einheiten', 'Externe Stellen']) {
+    for (const titel of [
+      'Führungsstelle und Führungsfunktionen',
+      'Abschnitte',
+      'Einheiten',
+      'Externe Stellen',
+    ]) {
       expect(within(tabelle()).getByText(titel)).toBeInTheDocument();
     }
     const s2 = zeile(container, 'st-1');

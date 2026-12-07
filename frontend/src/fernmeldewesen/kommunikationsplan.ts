@@ -38,7 +38,7 @@ import { nichtGeladen } from '../offline/lagebildKuerzung';
  * - **Abgeleitet** sind Abschnitte und Einheiten mit Verbindungen (LLH-1134): alle ihre
  *   Verbindungen, dort gepflegt, die Zeile führt hin. Keine zweite Datenhaltung.
  * - **Die eigene Führungsstelle** (LFH-849, D7; LFH-1148) ist ebenso abgeleitet: erste Zeile der
- *   Gruppe „Einsatzleitung und Stab“, sobald sie erfasst ist (`fuehrungsstelleErfasst`, dieselbe
+ *   Gruppe „Führungsstelle und Führungsfunktionen“, sobald sie erfasst ist (`fuehrungsstelleErfasst`, dieselbe
  *   Regel wie im Funkplan), gepflegt auf Einsatzdaten.
  * - **Die Verbindung gehört der Stelle.** Die Besetzung aus den Mitgliedern ist nur Nebentext;
  *   Kontaktangaben des Einsatzpersonals kommen hier nie vor.
@@ -48,7 +48,7 @@ import { nichtGeladen } from '../offline/lagebildKuerzung';
 export type KommunikationsGruppeArt = 'stab' | 'abschnitte' | 'einheiten' | 'extern';
 
 export const GRUPPEN_TITEL: Record<KommunikationsGruppeArt, string> = {
-  stab: 'Einsatzleitung und Stab',
+  stab: 'Führungsstelle und Führungsfunktionen',
   abschnitte: 'Abschnitte',
   einheiten: 'Einheiten',
   extern: 'Externe Stellen',

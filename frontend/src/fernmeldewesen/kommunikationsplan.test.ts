@@ -92,7 +92,7 @@ describe('baueKommunikationsplan', () => {
   it('liefert die vier Gruppen in fester Folge', () => {
     const plan = baueKommunikationsplan(quellen());
     expect(plan.map((g) => [g.art, g.titel])).toEqual([
-      ['stab', 'Einsatzleitung und Stab'],
+      ['stab', 'Führungsstelle und Führungsfunktionen'],
       ['abschnitte', 'Abschnitte'],
       ['einheiten', 'Einheiten'],
       ['extern', 'Externe Stellen'],
@@ -298,7 +298,9 @@ describe('baueKommunikationsplan', () => {
     ] as const) {
       const plan = baueKommunikationsplan(quellen({ fuehrungsstelle }));
       expect(plan.flatMap((g) => g.zeilen)).toEqual([]);
-      expect(JSON.stringify(plan)).not.toMatch(/Führungsstelle/);
+      // Der Gruppentitel nennt die Führungsstelle (LLH-2287); sonst darf sie nirgends stehen.
+      const ohneTitel = plan.map(({ titel: _titel, ...gruppe }) => gruppe);
+      expect(JSON.stringify(ohneTitel)).not.toMatch(/Führungsstelle/);
     }
   });
 
