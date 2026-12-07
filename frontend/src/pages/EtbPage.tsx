@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type QueryKey,
 } from '@tanstack/react-query';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
@@ -26,8 +27,10 @@ import {
   listeEtb,
   SEITENGROESSE,
   type EtbFilterWerte,
+  type EtbOrdnung,
   type NeuerEintrag,
 } from '../api/etb';
+import { ApiError } from '../api/client';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -84,13 +87,24 @@ import { useEntwurfsDateien } from '../etb/entwuerfe/useEntwurfsDateien';
 import { useEntwurfsVersand } from '../etb/entwuerfe/useEntwurfsVersand';
 import { useEtbErfassung } from '../offline/useEtbErfassung';
 import { abgelehntSchluessel, baueZeilen } from '../etb/etbZeile';
-import { ETB_CURSOR, etbSeitenAbfrage, sprungRichtung } from '../etb/seitenfenster';
+import {
+  ETB_CURSOR,
+  ETB_CURSOR_ZEIT,
+  etbListenFilter,
+  etbSeitenAbfrage,
+  etbSeitenAbfrageZeit,
+  sprungRichtung,
+  type EtbZeitCursor,
+} from '../etb/seitenfenster';
+import { useEtbOrdnung } from '../etb/ordnungStore';
+import { eigeneZeileZiel, sprungAnker } from '../etb/ordnungSprung';
 import {
   fensterOptionen,
   useKopfAnnehmen,
   type FensterParam,
 } from '../components/fensterBeideRichtungen';
-import { zumKopf as fensterZumKopf } from '../components/listenFenster';
+import { zuAnker, zumKopf as fensterZumKopf } from '../components/listenFenster';
+import { funkprotokollFolge } from '../components/useFunkprotokollLauf';
 import { scrolleZurZeile } from '../components/Datensicht';
 import type { AbgelehnterEintrag } from '../offline/queue';
 import { useTastaturEbene } from '../command-palette/CommandPaletteProvider';
@@ -141,6 +155,21 @@ function leistenFilterZahl(filter: EtbFilterWerte): number {
     (filter.einheit_id != null ? 1 : 0) +
     (!filter.ohne_system && filter.typ !== 'system' ? 1 : 0)
   );
+}
+
+/** Der Cursor der Liste: die laufende Nummer, nach Ereigniszeit der Eintrag (LLH-2289). */
+type EtbCursor = number | EtbZeitCursor;
+
+/**
+ * Die Fenster-Optionen der Liste je Ordnung. Beide Adapter bedienen dieselbe Liste; die Seite deutet
+ * den Seitenparameter in `queryFn` je Ordnung, der Cache-Schlüssel trennt sie (`etbListenFilter`).
+ */
+function fensterJeOrdnung(ordnung: EtbOrdnung) {
+  const optionen =
+    ordnung === 'zeit'
+      ? fensterOptionen(ETB_CURSOR_ZEIT, SEITENGROESSE)
+      : fensterOptionen(ETB_CURSOR, SEITENGROESSE);
+  return optionen as unknown as ReturnType<typeof fensterOptionen<EtbEintragAnzeige, EtbCursor>>;
 }
 
 export default function EtbPage() {
@@ -281,11 +310,27 @@ export default function EtbPage() {
    * Fenster liegen — nicht so viele, wie je geblättert wurde. Eine nicht volle `neuer`-Seite vorn
    * wird zum Kopf (`useKopfAnnehmen`), damit das nächste Neuladen die neuesten Einträge liest.
    */
-  const etbListenSchluessel = einsatzKeys.etbListe(einsatzId, filter);
+  /*
+   * Ordnung der Liste (LLH-2289, `etb/ordnungStore.ts`): nach Nummer wie bisher, oder nach
+   * Ereigniszeit. Nur dann trägt der Listenschlüssel `ordnung: 'zeit'` und die Abfrage Eintrags-
+   * Cursor (`etb/seitenfenster.ts`); nach Nummer bleiben Schlüssel und Parameter unverändert.
+   */
+  const ordnung = useEtbOrdnung();
+  const listenFilter = useMemo(() => etbListenFilter(filter, ordnung), [filter, ordnung]);
+  const etbListenSchluessel = einsatzKeys.etbListe(einsatzId, listenFilter);
   const etbQuery = useInfiniteQuery({
     queryKey: etbListenSchluessel,
-    queryFn: ({ pageParam }) => listeEtb(einsatzId, { ...filter, ...etbSeitenAbfrage(pageParam) }),
-    ...fensterOptionen(ETB_CURSOR, SEITENGROESSE),
+    queryFn: ({ pageParam }) =>
+      ordnung === 'zeit'
+        ? listeEtb(einsatzId, {
+            ...listenFilter,
+            ...etbSeitenAbfrageZeit(pageParam as FensterParam<EtbZeitCursor>),
+          })
+        : listeEtb(einsatzId, {
+            ...filter,
+            ...etbSeitenAbfrage(pageParam as FensterParam<number>),
+          }),
+    ...fensterJeOrdnung(ordnung),
   });
   useKopfAnnehmen(etbListenSchluessel, etbQuery.data, SEITENGROESSE);
 
@@ -447,6 +492,13 @@ export default function EtbPage() {
    */
   const [hervorhebung, setHervorhebung] = useState<{ id: number; marke: number } | null>(null);
   const highlightId = hervorhebung?.id ?? null;
+  // Mit der Ordnung wechselt die Lage jedes Eintrags: eine Hervorhebung der alten Ordnung zeigte
+  // auf die falsche Stelle (LLH-2289). Im Render zurückgesetzt, nicht im Effekt: kein Bild dazwischen.
+  const [hervorhebungOrdnung, setHervorhebungOrdnung] = useState(ordnung);
+  if (hervorhebungOrdnung !== ordnung) {
+    setHervorhebungOrdnung(ordnung);
+    setHervorhebung(null);
+  }
   const zeitachseKopf = useRef<HTMLDivElement>(null);
   const zeitachsenSpalte = useRef<HTMLDivElement>(null);
   const { istSchmal } = useViewport();
@@ -600,12 +652,57 @@ export default function EtbPage() {
   // dabei das andere Ende weg, das Ziel liegt in der zuletzt geholten Seite. Ist in der Richtung
   // nichts mehr zu holen, wird der Param ohne Highlight geräumt.
   const zielEintragId = parseRouteId(searchParams.get('eintrag') ?? undefined);
+  // Läuft schon ein Anker-Abruf für dieses Ziel? Der Effekt läuft bei jeder Änderung neu.
+  const ankerFuer = useRef<number | null>(null);
+  // Das Ziel kann ein ausgeblendeter Systemeintrag sein (LFH-958, seit kwc2yszv D6 die Vorgabe).
+  const ausgeblendetMoeglich = !!filter.ohne_system && filter.typ == null;
   useEffect(() => {
     if (zielEintragId == null) return;
     if (eintragAuftrag.verbraucht()) return;
     if (etbQuery.isLoading) return;
     if (etbQuery.isFetchingNextPage || etbQuery.isFetchingPreviousPage) return;
     const richtung = sprungRichtung(etbQuery.data?.pages ?? [], zielEintragId);
+    if (richtung === 'da') {
+      setHervorhebung((v) => ({ id: zielEintragId, marke: (v?.marke ?? 0) + 1 }));
+      eintragAuftrag.raeume('eintrag');
+      return;
+    }
+    /*
+     * Nach Ereigniszeit sagt die Kennung nichts über die Lage in der Liste (LLH-2289): ein Ziel
+     * außerhalb des Fensters öffnet das Fenster an ihm, statt dorthin zu blättern. Ein Anker-Abruf
+     * mit 422 heißt: der Eintrag liegt außerhalb des Filters, bei der Vorgabe vielleicht als
+     * ausgeblendeter Systemeintrag — dann wie unten einblenden, sonst den Param räumen.
+     */
+    const anker = sprungAnker(ordnung, richtung, zielEintragId);
+    if (anker != null) {
+      if (ankerFuer.current === zielEintragId) return;
+      ankerFuer.current = zielEintragId;
+      let fehler: unknown;
+      void zuAnker(
+        qc,
+        etbListenSchluessel,
+        () =>
+          listeEtb(einsatzId, { ...listenFilter, ...etbSeitenAbfrageZeit(anker) }).catch(
+            (e: unknown) => {
+              fehler = e;
+              throw e;
+            },
+          ),
+        anker,
+      ).then((ok) => {
+        ankerFuer.current = null;
+        if (ok) return; // der Effekt läuft mit den neuen Daten wieder und findet das Ziel
+        if (fehler instanceof ApiError && fehler.status === 422 && ausgeblendetMoeglich) {
+          navigate(etbFilterPfad(einsatzId, filterMitSystem, { eintrag: zielEintragId }), {
+            replace: true,
+          });
+          message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen');
+          return;
+        }
+        eintragAuftrag.raeume('eintrag');
+      });
+      return;
+    }
     // Scheiterte das letzte Blättern an einer Serverantwort, gibt der Sprung auf: sonst riefe der
     // Effekt nach jedem Fehler sofort wieder ab (ohne Wiederholung, `api/queryClient.ts`).
     const gescheitert = etbQuery.isFetchNextPageError || etbQuery.isFetchPreviousPageError;
@@ -617,7 +714,7 @@ export default function EtbPage() {
       etbQuery.fetchPreviousPage();
       return;
     }
-    if (richtung !== 'da' && !gescheitert && filter.ohne_system && filter.typ == null) {
+    if (!gescheitert && ausgeblendetMoeglich) {
       // Das Ziel kann ein ausgeblendeter Systemeintrag sein (LFH-958, design.md D5; seit kwc2yszv D6
       // die Vorgabe): einblenden und erneut suchen. Der zweite Durchlauf findet ihn oder räumt den
       // Param wie sonst. Unter einem Typfilter verbirgt der Ausschluss nichts, was der Filter zeigen
@@ -627,9 +724,6 @@ export default function EtbPage() {
       });
       message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen');
       return;
-    }
-    if (richtung === 'da') {
-      setHervorhebung((v) => ({ id: zielEintragId, marke: (v?.marke ?? 0) + 1 }));
     }
     eintragAuftrag.raeume('eintrag');
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -645,6 +739,7 @@ export default function EtbPage() {
     etbQuery.isLoading,
     filter.ohne_system,
     eintragAuftrag,
+    ordnung,
   ]);
 
   useEffect(() => {
@@ -762,8 +857,8 @@ export default function EtbPage() {
    * Kopf noch einmal geholt.
    */
   async function zumKopf() {
-    await fensterZumKopf(qc, einsatzKeys.etbListe(einsatzId, filter), () =>
-      listeEtb(einsatzId, filter),
+    await fensterZumKopf(qc, einsatzKeys.etbListe(einsatzId, listenFilter), () =>
+      listeEtb(einsatzId, listenFilter),
     );
   }
 
@@ -780,9 +875,57 @@ export default function EtbPage() {
    */
   async function erfassenUndZeigen(e: NeuerEintrag) {
     const angenommen = await erfassen(e);
+    if (ordnung === 'zeit' && angenommen) {
+      await zeigeEigenenNachZeit(angenommen);
+      return;
+    }
     if (etbQuery.hasPreviousPage) await zumKopf();
     zumEnde();
     if (angenommen && filterAktiv) await pruefeAusserhalb(angenommen);
+  }
+
+  /**
+   * Nach Ereigniszeit steht der eigene Eintrag dort, wo seine Ereigniszeit ihn hinstellt — ein
+   * Nachtrag mitten in der Achse, nicht unten (LLH-2289). Passt er zum Filter, entscheidet die
+   * Lage im geholten Fenster: letzte gesendete Zeile → ans Ende wie sonst, sonst Hervorhebung seiner
+   * Zeile (der Bildlauf folgt ihr, `scrolleZurZeile`); liegt er nicht im Fenster, öffnet der Anker
+   * des Sprungs das Fenster an ihm. Passt er nicht zum Filter, gilt der Weg der Nummer-Ordnung.
+   */
+  async function zeigeEigenenNachZeit(angenommen: EtbEintragAnzeige) {
+    const schluessel = einsatzKeys.etbListe(einsatzId, listenFilter);
+    const passt = !filterAktiv || (await pruefeAusserhalb(angenommen));
+    if (!passt) {
+      if (etbQuery.hasPreviousPage) await zumKopf();
+      zumEnde();
+      return;
+    }
+    // Der Kopf der Liste ist frisch (der Server hat den Eintrag), das tiefe Fenster wird ersetzt.
+    if (etbQuery.hasPreviousPage) await zumKopf();
+    else await qc.refetchQueries({ queryKey: schluessel, exact: true });
+    const gesendet = holeGeladene(schluessel);
+    const eigener = `eintrag-${angenommen.id}`;
+    if (!gesendet.some((z) => z.schluessel === eigener)) {
+      const anker: FensterParam<EtbZeitCursor> = {
+        aelter: { id: angenommen.id, einschliessend: true },
+      };
+      const ok = await zuAnker(
+        qc,
+        schluessel,
+        () => listeEtb(einsatzId, { ...listenFilter, ...etbSeitenAbfrageZeit(anker) }),
+        anker,
+      );
+      if (ok) setHervorhebung((v) => ({ id: angenommen.id, marke: (v?.marke ?? 0) + 1 }));
+      else zumEnde();
+      return;
+    }
+    if (eigeneZeileZiel(funkprotokollFolge(gesendet), eigener) === 'ende') zumEnde();
+    else setHervorhebung((v) => ({ id: angenommen.id, marke: (v?.marke ?? 0) + 1 }));
+  }
+
+  /** Die gesendeten Zeilen der Liste im Cache, in Serverordnung (neueste zuerst). */
+  function holeGeladene(schluessel: QueryKey): { schluessel: string }[] {
+    const daten = qc.getQueryData<InfiniteData<EtbEintragAnzeige[], unknown>>(schluessel);
+    return (daten?.pages.flat() ?? []).map((x) => ({ schluessel: `eintrag-${x.id}` }));
   }
 
   /*
@@ -791,16 +934,34 @@ export default function EtbPage() {
    * passt, entscheidet allein der Server: die Liste ordnet nach Nummer absteigend, ein passender
    * neuer Eintrag stünde also in der ersten Seite.
    */
-  async function pruefeAusserhalb(angenommen: EtbEintragAnzeige) {
+  async function pruefeAusserhalb(angenommen: EtbEintragAnzeige): Promise<boolean> {
+    if (ordnung === 'zeit') {
+      // Die Zeit-Ordnung hat keine „erste Seite“, in der ein neuer Eintrag stehen müsste: der
+      // Server fragt in Nummer-Ordnung, ob der jüngste Treffer bis zu dieser Nummer der eigene ist.
+      try {
+        const zeilen = await listeEtb(einsatzId, {
+          ...filter,
+          limit: 1,
+          before_lfd_nr: angenommen.lfd_nr + 1,
+        });
+        if (zeilen[0]?.id === angenommen.id) return true;
+        setAusserhalb({ id: angenommen.id, lfd_nr: angenommen.lfd_nr, fuer: filterText });
+        return false;
+      } catch {
+        // Ohne Antwort des Servers wird nichts behauptet.
+        return true;
+      }
+    }
     const schluessel = einsatzKeys.etbListe(einsatzId, filter);
     await qc.refetchQueries({ queryKey: schluessel, exact: true });
     // Scheitert das Nachladen, liegt nur der alte Stand vor: dort fehlte auch ein passender
     // Eintrag. Ohne Antwort des Servers wird nichts behauptet.
-    if (qc.getQueryState(schluessel)?.status === 'error') return;
+    if (qc.getQueryState(schluessel)?.status === 'error') return true;
     const daten =
       qc.getQueryData<InfiniteData<EtbEintragAnzeige[], FensterParam<number>>>(schluessel);
     const da = daten?.pages[0]?.some((x) => x.id === angenommen.id) ?? false;
     if (!da) setAusserhalb({ id: angenommen.id, lfd_nr: angenommen.lfd_nr, fuer: filterText });
+    return da;
   }
 
   // Seitenzustand: ohne den Einsatz gibt es weder Breadcrumb noch Schreibrecht — deshalb
@@ -1293,6 +1454,9 @@ export default function EtbPage() {
               </div>
             )}
             <EtbZeitachse
+              // Neue Ordnung, neue Lage der Einträge: offene Bündel (Schlüssel = ältester Eintrag)
+              // gälten nicht mehr (LLH-2289).
+              key={ordnung}
               zeilen={chronologie}
               einsatzId={einsatzId}
               highlightId={highlightId}
