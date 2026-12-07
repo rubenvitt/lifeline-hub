@@ -671,7 +671,10 @@ pub(crate) async fn pruefe_eigenes_passwort(
 /// falsches Alt-Passwort → 422 (Zustand, wie „Code ungültig" bei TOTP) — ausdrücklich nicht 401,
 /// denn die Sitzung ist gültig, und ein 401 ließe die Sitzungswache des Frontends abmelden.
 /// Abgeschalteter Passwort-Provider → 403, dieselbe Durchsetzung wie beim Login. Ein SSO-only-
-/// Konto hat kein Passwort, das es nennen könnte, und landet deshalb bei 422.
+/// Konto hat kein Passwort, das es nennen könnte, und landet deshalb bei 422. Ein neues Passwort
+/// aus bekannten Datenlecks → 422 (LLH-2284, `auth::passwort_pruefung`): die eingebettete Liste
+/// vor allem anderen, der Leckdienst (`--passwort-leckpruefung`) erst nach dem richtigen
+/// Alt-Passwort; beides ohne Eintrag in `auth_audit`, wie die übrigen Eingabefehler.
 ///
 /// **Sitzungen:** alle ANDEREN Sitzungen des Benutzers enden, in derselben Transaktion wie der
 /// neue Hash. Der Wechsel ist die Antwort auf ein verratenes oder geteiltes Passwort; eine damit
@@ -698,7 +701,7 @@ pub async fn passwort_aendern(
             "Altes Passwort darf nicht leer sein".to_string(),
         ));
     }
-    crate::routes::benutzer::pruefe_passwort_laenge(&req.neues_passwort)?;
+    crate::auth::passwort_pruefung::pruefe_sofort(&req.neues_passwort)?;
 
     match pruefe_eigenes_passwort(&state.pool, &benutzer, peer_ip, &req.altes_passwort).await {
         Ok(()) => {}
@@ -725,6 +728,12 @@ pub async fn passwort_aendern(
         }
         Err(PasswortPruefung::Fehler(e)) => return Err(e),
     }
+
+    // Leckdienst erst nach dem alten Passwort (ADR-0167): kein falscher Versuch fragt ihn ab.
+    state
+        .passwort_leckpruefung
+        .pruefe(&req.neues_passwort)
+        .await?;
 
     // Argon2 unter dem KDF-Gate und auf dem Blocking-Pool (LFH-921).
     let hash = crate::auth::provider::password::hash_gedrosselt(&req.neues_passwort).await?;
@@ -776,9 +785,11 @@ pub struct PasswortFestlegen {
 
 /// Prüft den entnommenen Zwischenschritt gegen das Konto und das neue Passwort; liefert Konto und
 /// neuen Hash. 401, wenn das Konto fehlt, deaktiviert ist, nicht mehr unter Zwang steht oder sein
-/// Passwort sich seit dem Login geändert hat; 422, wenn das neue dem bisherigen gleicht.
+/// Passwort sich seit dem Login geändert hat; 422, wenn das neue dem bisherigen gleicht oder der
+/// Leckdienst es kennt.
 async fn festlegen_pruefen(
     pool: &SqlitePool,
+    leck: &crate::auth::passwort_pruefung::Leckpruefung,
     offen: &crate::auth::passwort_wechsel::Offen,
     neues_passwort: &str,
 ) -> Result<(Benutzer, String), AppError> {
@@ -798,6 +809,8 @@ async fn festlegen_pruefen(
             "Das neue Passwort muss sich vom bisherigen unterscheiden.".to_string(),
         ));
     }
+    // Leckdienst erst nach der Prüfung des Zwischenschritts (ADR-0167).
+    leck.pruefe(neues_passwort).await?;
     let hash = crate::auth::provider::password::hash_gedrosselt(neues_passwort).await?;
     Ok((benutzer, hash))
 }
@@ -808,8 +821,10 @@ async fn festlegen_pruefen(
 ///
 /// - Passwort-Provider aus → 403; Länge außerhalb 8–128 → 400, vor der Entnahme des Schlüssels.
 /// - Ohne, mit unbekanntem oder abgelaufenem Cookie → 401.
-/// - Das neue Passwort gleicht dem bisherigen → 422. Der Schlüssel wird dann (wie bei einem 503)
-///   wieder eingelegt, damit die Person ohne neuen Login korrigieren kann.
+/// - Das neue Passwort gleicht dem bisherigen oder ist aus bekannten Datenlecks bekannt
+///   (eingebettete Liste, mit `--passwort-leckpruefung` auch der Leckdienst; LLH-2284) → 422. Der
+///   Schlüssel wird dann (wie bei einem 503) wieder eingelegt, damit die Person ohne neuen Login
+///   korrigieren kann.
 /// - Hat die Administration seit dem Login ein neues Einmalpasswort vergeben, findet das `UPDATE`
 ///   den gemerkten Hash nicht mehr → 401; nur das aktuelle Einmalpasswort führt zur Session.
 ///
@@ -824,7 +839,7 @@ pub async fn passwort_festlegen(
     JsonBody(req): JsonBody<PasswortFestlegen>,
 ) -> Result<(CookieJar, Json<crate::auth::BenutzerAnzeige>), AppError> {
     passwort_provider_aktiv(&state.pool).await?;
-    crate::routes::benutzer::pruefe_passwort_laenge(&req.neues_passwort)?;
+    crate::auth::passwort_pruefung::pruefe_sofort(&req.neues_passwort)?;
 
     let key = jar
         .get(PASSWORT_WECHSEL_COOKIE)
@@ -832,7 +847,14 @@ pub async fn passwort_festlegen(
         .ok_or(AppError::Unauthorized)?;
     let offen = crate::auth::passwort_wechsel::entnehme(&key).ok_or(AppError::Unauthorized)?;
 
-    let (benutzer, hash) = match festlegen_pruefen(&state.pool, &offen, &req.neues_passwort).await {
+    let (benutzer, hash) = match festlegen_pruefen(
+        &state.pool,
+        &state.passwort_leckpruefung,
+        &offen,
+        &req.neues_passwort,
+    )
+    .await
+    {
         Ok(geprueft) => geprueft,
         Err(AppError::Unauthorized) => return Err(AppError::Unauthorized),
         Err(fehler) => {
