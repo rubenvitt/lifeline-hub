@@ -137,7 +137,7 @@ describe('LagebildExternPage', () => {
     expect(screen.getByText('UHS Nord')).toBeInTheDocument();
     expect(screen.getByText('Pegel steigt, Deich hält.')).toBeInTheDocument();
     // Die Zusammenfassung des freigegebenen Lagevortrags heißt „Lagebericht“, nicht
-    // „Lagemeldung“: Lagemeldungen sind eingehende Meldungen (LLH-2293).
+    // „Lagemeldung“: Lagemeldungen sind Meldungen aus dem Modul Lagemeldungen (LLH-2293).
     expect(screen.getByText('Lagebericht')).toBeInTheDocument();
     expect(screen.queryByText(/Lagemeldung/)).toBeNull();
     expect(document.querySelector('[data-lfh="lagemonitor-karte"]')).not.toBeNull();

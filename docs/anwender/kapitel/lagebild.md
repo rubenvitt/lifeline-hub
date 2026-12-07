@@ -9,7 +9,8 @@ quellen: [frontend/src/pages/lage-dashboard/LageDashboardPage.tsx, frontend/src/
 
 Das Lagebild zeigt, was los ist, auf einem Schirm: ganz oben, was gerade brennt, darunter sechs
 Kennzahlen, die Gefahren je Gefahrentyp, die Sichtung der Betroffenen, den Strom der jüngsten
-Einträge aus dem Einsatztagebuch und am Fuß den Stand von Lagebericht und Unfallhilfsstellen. Was
+Einträge aus dem Einsatztagebuch und am Fuß den Stand von Lagebericht (Begriffe im Kapitel
+[Lageberichte](lageberichte.md)) und Unfallhilfsstellen. Was
 zu tun ist (Aufträge, Meldungen, offene Vorgänge), zeigt der [Überblick](ueberblick.md). Das
 Lagebild ist eine reine Leseansicht für alle, die den Einsatz sehen; jede Zahl kommt aus dem
 Modul, in dem sie erfasst wird.

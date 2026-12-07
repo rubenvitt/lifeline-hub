@@ -19,8 +19,9 @@ Lagevortrags „Lagemeldung“, obwohl eine Lagemeldung eine eingehende Meldung 
 
 ## Begriffe (gelten danach überall)
 
-- **Lagemeldung:** eingehende Meldung zur Lage, eine Meldung der Art „Lagemeldung“; Modul
-  Lagemeldungen.
+- **Lagemeldung:** eine Meldung der Art „Lagemeldung“, eingehend oder nach außen; Modul
+  Lagemeldungen. (Bei der Umsetzung berichtigt: „eingehend“ allein war zu eng, das Kapitel
+  `lagemeldungen` kennt beide Richtungen.)
 - **Lagebericht:** Dokument der eigenen Führung, das die Lage zu einem Zeitstand festhält; mit
   der Freigabe gilt er und steht im ETB. Modul Lageberichte.
 - **Lagevortrag:** ein Lagebericht nach der Vorlage für die Lagebesprechung (zur Information
