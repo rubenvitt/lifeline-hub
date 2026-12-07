@@ -227,7 +227,7 @@ Für die Einsatzleitung:
   fallen sie dort heraus; im Paneel „Ablauf“ bleiben sie gedämpft stehen.
 - Pflegen dürfen dieselben Personen wie die übrigen Angaben, solange der Einsatz läuft. Ein
   Einsatz hat höchstens 50 Programmpunkte, die Bezeichnung höchstens 100 Zeichen.
-- Die Bezeichnung steht auf dem Lagemonitor im Stabsraum: Namen von Personen gehören nicht
+- Die Bezeichnung steht auf dem Lagemonitor in der Führungsstelle: Namen von Personen gehören nicht
   hinein. Bei der Schwärzung des Einsatzes wird sie ersetzt, die Uhrzeit bleibt.
 
 ### Adresse und Koordinate des Einsatzorts

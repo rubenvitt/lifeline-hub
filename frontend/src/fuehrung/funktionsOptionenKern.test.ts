@@ -3,7 +3,7 @@ import type { FuehrungsfunktionEintrag, Sachgebiet } from '../api/types';
 import {
   mitBesetzung,
   anVorbelegung,
-  etbStabVorschlaege,
+  etbSachgebietVorschlaege,
   besetzungText,
   dekodiere,
   funktionsOptionen,
@@ -102,7 +102,7 @@ describe('Besetzung', () => {
 
 describe('ETB (Nachzug LFH-545)', () => {
   it('schlägt Sachgebiete mit Besetzung vor und übernimmt das Kürzel', () => {
-    expect(etbStabVorschlaege(MIT_MUELLER)).toEqual([
+    expect(etbSachgebietVorschlaege(MIT_MUELLER)).toEqual([
       { value: 'S2', label: 'S2 – Lage (Müller)' },
       { value: 'S3', label: 'S3 – Einsatz' },
     ]);

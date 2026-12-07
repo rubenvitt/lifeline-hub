@@ -141,9 +141,10 @@ Erreicht die Uhr den Termin, zeigt das Paneel „Termin“ „jetzt fällig“, 
 
 ### Hinweise vor dem Termin
 
-Steht ein Termin, bekommt der Stab zwei Hinweise mit Sprung zur Seite „Lagebesprechung“:
+Steht ein Termin, bekommt jede Person mit Führungsfunktion zwei Hinweise mit Sprung zur Seite
+„Lagebesprechung“:
 10 Minuten vorher „Lagebesprechung in 10 Minuten“ und zum Termin „Lagebesprechung jetzt fällig“.
-Zum Stab zählen die Personen, die EL oder ein Sachgebiet S1 bis S7 als Funktion ihrer
+Gemeint sind die Personen, die EL oder ein Sachgebiet S1 bis S7 als Funktion ihrer
 Mitgliedschaft tragen; für EL zuerst der Einsatzleiter der Führungsstelle. Wer die
 Lagebesprechung nicht sehen darf, bekommt nichts.
 
@@ -153,7 +154,7 @@ Lagebesprechung nicht sehen darf, bekommt nichts.
 - Ohne Termin, im abgeschlossenen Einsatz und zu einem Termin, der schon vorbei ist, kommt nichts.
   Wird ein Termin weniger als acht Minuten vorher gesetzt, entfällt der erste Hinweis.
 - Die Hinweise kommen von der Uhr, nicht aus einer Aktion: auch die Person, die den Termin gesetzt
-  hat, bekommt sie, sofern sie zum Stab gehört.
+  hat, bekommt sie, sofern sie eine dieser Funktionen trägt.
 
 ### Ohne Netz
 

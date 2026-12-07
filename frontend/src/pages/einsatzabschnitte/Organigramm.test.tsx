@@ -98,7 +98,7 @@ const EINHEITEN = [
 
 const daten = <T,>(d: T[]): Quelle<T> => ({ zustand: 'daten', daten: d });
 
-/** Ein Mitglied mit Führungsfunktion: die Quelle der Stabsstelle (i6k6mzed, D7). */
+/** Ein Mitglied mit Führungsfunktion: die Quelle des Kastens „Sachgebiete“ (i6k6mzed, D7). */
 function mitglied(id: number, name: string, funktion?: Fuehrungsfunktion): MitgliedAnzeige {
   return {
     benutzer_id: id,
@@ -125,7 +125,7 @@ function bild(
           einsatzId={1}
           org={org}
           einsatzleiter={einsatzleiter}
-          stab={[]}
+          sachgebiete={[]}
           zugeklappt={zugeklappt}
           onUmschalten={onUmschalten}
         />
@@ -148,7 +148,7 @@ describe('OrganigrammBild — Einsatzleitung', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(ABSCHNITTE, EINHEITEN)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         fuehrungsstelle={{ bezeichnung: 'ELW 2 Musterstadt', rufname: 'Florian Musterstadt 10/1' }}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
@@ -166,7 +166,7 @@ describe('OrganigrammBild — Einsatzleitung', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(ABSCHNITTE, EINHEITEN)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         fuehrungsstelle={{ bezeichnung: null, rufname: 'Florian 10/1' }}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
@@ -235,7 +235,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -266,7 +266,7 @@ describe('OrganigrammBild — Knoten', () => {
             einsatzId={1}
             org={org}
             einsatzleiter={{ art: 'nicht-erfasst' }}
-            stab={[]}
+            sachgebiete={[]}
             zugeklappt={new Set()}
             onUmschalten={vi.fn()}
           />
@@ -296,7 +296,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -314,7 +314,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -330,7 +330,7 @@ describe('OrganigrammBild — Lagezustand und Leitung (LLH-1742)', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(abschnitte, einheiten)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -394,7 +394,7 @@ describe('OrganigrammBild — Klappen', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set(['ab-1'])}
         onUmschalten={onUmschalten}
       />,
@@ -923,7 +923,7 @@ describe('Organigramm — veralteter Stand (LLH-1927)', () => {
   });
 });
 
-describe('Organigramm — Stabsstelle', () => {
+describe('Organigramm — Kasten „Sachgebiete“', () => {
   beforeEach(() => {
     vi.mocked(ladeMitglieder).mockReset().mockResolvedValue([]);
     vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
@@ -935,7 +935,7 @@ describe('Organigramm — Stabsstelle', () => {
     );
   }
 
-  // Spec `fuehrungsorganisation`, „Einsatzleitung und Stab“ (i6k6mzed, D7).
+  // Spec `fuehrungsorganisation`, Kasten neben der Einsatzleitung (i6k6mzed, D7; LLH-2287).
   it('zeigt die geführten Sachgebiete in S-Folge mit den Namen der Mitglieder, alphabetisch', async () => {
     vi.mocked(ladeMitglieder).mockResolvedValue([
       mitglied(1, 'Clara Lage', 's2'),
@@ -945,33 +945,48 @@ describe('Organigramm — Stabsstelle', () => {
       mitglied(5, 'Otto Ohne'),
     ]);
     container();
-    const stab = await screen.findByRole('group', { name: 'Stab' });
-    const zeilen = within(stab)
+    const kasten = await screen.findByRole('group', { name: 'Sachgebiete' });
+    const zeilen = within(kasten)
       .getAllByRole('listitem')
       .map((z) => z.textContent);
     expect(zeilen).toEqual(['S1Bert Personal', 'S2Albert Lage, Clara Lage']);
   });
 
-  it('zeigt ohne geführtes Sachgebiet keine Stabsstelle', async () => {
+  it('heißt „Sachgebiete“ und nennt S7, sobald ein Mitglied es trägt (LLH-2287)', async () => {
+    vi.mocked(ladeMitglieder).mockResolvedValue([
+      mitglied(1, 'Paula Psnv', 's7'),
+      mitglied(2, 'Bert Personal', 's1'),
+    ]);
+    container();
+    const kasten = await screen.findByRole('group', { name: 'Sachgebiete' });
+    expect(within(kasten).getByText('Sachgebiete')).toBeInTheDocument();
+    expect(within(kasten).queryByText('Stab')).toBeNull();
+    const zeilen = within(kasten)
+      .getAllByRole('listitem')
+      .map((z) => z.textContent);
+    expect(zeilen).toEqual(['S1Bert Personal', 'S7Paula Psnv']);
+  });
+
+  it('zeigt ohne geführtes Sachgebiet keinen Kasten', async () => {
     vi.mocked(ladeMitglieder).mockResolvedValue([mitglied(4, 'Lea Leitung', 'el')]);
     container();
     await waitFor(() => expect(ladeMitglieder).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByRole('group', { name: 'Stab' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Sachgebiete' })).toBeNull();
   });
 
-  // Eine Modulfreigabe ist nicht nötig: das Modul Stab spielt keine Rolle mehr.
-  it('zeigt die Stabsstelle auch bei ausgeblendetem Stab', async () => {
+  // Eine Modulfreigabe ist nicht nötig: das frühere Modul `stab` spielt keine Rolle mehr.
+  it('zeigt den Kasten auch bei ausgeblendetem Altmodul `stab`', async () => {
     vi.mocked(ladeModulFreigaben).mockResolvedValue(
       freigabenFixture({ stab: { sichtbar: false } }),
     );
     vi.mocked(ladeMitglieder).mockResolvedValue([mitglied(1, 'Clara Lage', 's2')]);
     container();
-    const stab = await screen.findByRole('group', { name: 'Stab' });
-    expect(within(stab).getByText('Clara Lage')).toBeInTheDocument();
+    const kasten = await screen.findByRole('group', { name: 'Sachgebiete' });
+    expect(within(kasten).getByText('Clara Lage')).toBeInTheDocument();
   });
 
-  it('zeigt die Stabsstelle, sobald sie geladen ist, auch unter ruhendem Zeiger (LLH-1166)', async () => {
+  it('zeigt den Kasten, sobald er geladen ist, auch unter ruhendem Zeiger (LLH-1166)', async () => {
     let antworte: (m: MitgliedAnzeige[]) => void = () => {};
     vi.mocked(ladeMitglieder).mockReturnValueOnce(new Promise((r) => (antworte = r)));
     container();
@@ -979,19 +994,19 @@ describe('Organigramm — Stabsstelle', () => {
       pointerType: 'mouse',
     });
     await waitFor(() => expect(ladeMitglieder).toHaveBeenCalled());
-    expect(screen.queryByRole('group', { name: 'Stab' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Sachgebiete' })).toBeNull();
     await act(async () => antworte([mitglied(1, 'Clara Lage', 's1')]));
-    const stab = await screen.findByRole('group', { name: 'Stab' });
-    expect(within(stab).getByText('Clara Lage')).toBeInTheDocument();
+    const kasten = await screen.findByRole('group', { name: 'Sachgebiete' });
+    expect(within(kasten).getByText('Clara Lage')).toBeInTheDocument();
     expect(screen.getByText('Live pausiert')).toBeInTheDocument();
   });
 
-  it('zeigt keine Stabsstelle, wenn der Abruf der Mitglieder scheitert', async () => {
+  it('zeigt keinen Kasten, wenn der Abruf der Mitglieder scheitert', async () => {
     vi.mocked(ladeMitglieder).mockRejectedValue(new Error('kaputt'));
     container();
     await waitFor(() => expect(ladeMitglieder).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByRole('group', { name: 'Stab' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Sachgebiete' })).toBeNull();
   });
 });
 
@@ -1092,7 +1107,7 @@ describe('Organigramm — In Lagebericht übernehmen', () => {
   it('übernimmt die Führungsfunktionen aus den Mitgliedern (i6k6mzed, D7)', async () => {
     vi.mocked(ladeMitglieder).mockResolvedValue([mitglied(1, 'Dora Einsatz', 's3')]);
     container();
-    await screen.findByRole('group', { name: 'Stab' });
+    await screen.findByRole('group', { name: 'Sachgebiete' });
     const knopf = screen.getByRole('button', { name: /In Lagebericht übernehmen/ });
     await waitFor(() => expect(knopf).toBeEnabled());
     await userEvent.click(knopf);

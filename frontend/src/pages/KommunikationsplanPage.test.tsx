@@ -263,7 +263,12 @@ describe('KommunikationsplanPage — Anzeige', () => {
       await screen.findByRole('heading', { level: 1, name: 'Fernmeldewesen' }),
     ).toBeInTheDocument();
     await screen.findByText('Polizei PI Nord');
-    for (const titel of ['Einsatzleitung und Stab', 'Abschnitte', 'Einheiten', 'Externe Stellen']) {
+    for (const titel of [
+      'Führungsstelle und Führungsfunktionen',
+      'Abschnitte',
+      'Einheiten',
+      'Externe Stellen',
+    ]) {
       expect(within(tabelle()).getByText(titel)).toBeInTheDocument();
     }
     const s2 = zeile(container, 'st-1');
@@ -326,7 +331,7 @@ describe('KommunikationsplanPage — Anzeige', () => {
     const schluessel = [...container.querySelectorAll('tr[data-row-key]')].map((z) =>
       z.getAttribute('data-row-key'),
     );
-    expect(schluessel.indexOf('fs')).toBe(schluessel.indexOf('gruppe-stab') + 1);
+    expect(schluessel.indexOf('fs')).toBe(schluessel.indexOf('gruppe-fuehrung') + 1);
   });
 
   // LLH-1168: der Einsatzleiter im Nebentext der Zeile, am Schirm und im Druck.

@@ -7,8 +7,8 @@ quellen: [frontend/src/geraet/LagemonitorPage.tsx, frontend/src/geraet/useGeraet
 
 ## Überblick
 
-Der **Lagemonitor** ist ein Großbildschirm im Stabsraum oder Führungsfahrzeug. Er zeigt das
-Lagebild des Einsatzes verdichtet in festen Kacheln: die Lagekarte mit der Zeile „Handlungsbedarf“
+Der **Lagemonitor** ist ein Großbildschirm in der Führungsstelle, etwa im Führungsraum oder
+Führungsfahrzeug. Er zeigt das Lagebild des Einsatzes verdichtet in festen Kacheln: die Lagekarte mit der Zeile „Handlungsbedarf“
 darüber, daneben die offenen Sofortmeldungen, die nächsten Programmpunkte der Veranstaltung, die
 Betroffenen, die Kräfte und die Belegung der Unfallhilfsstellen, unten eine Statusleiste. Er zeigt
 **keine Namen von Personen** und keinen Meldungstext, spielt keinen Ton und wird nicht bedient: Antippen und
