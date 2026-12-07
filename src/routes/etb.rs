@@ -482,14 +482,15 @@ pub async fn liste(
     Query(params): Query<EtbAbfrageParams>,
 ) -> Result<Json<Vec<EtbEintragAnzeige>>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    let merkmale = filter_merkmale(&params)?;
-    // Erst das Feld (400), dann die Kombination (422; `src/AGENTS.md`, Statuscode-Konvention).
+    // Erst das Feld (400), dann die Kombination (422; `src/AGENTS.md`, Statuscode-Konvention):
+    // `ordnung` vor `filter_merkmale`, das auch Kombinationen der Filter prüft.
     let ordnung = parse_enum_opt(
         repo::EtbOrdnung::parse,
         params.ordnung.as_deref(),
         "Ungültige Ordnung (erlaubt: nr, zeit)",
     )?
     .unwrap_or_default();
+    let merkmale = filter_merkmale(&params)?;
     let zeit_cursor = zeit_cursor(&params, ordnung)?;
     if params.before_lfd_nr.is_some() && params.after_lfd_nr.is_some() {
         // Jeder Cursor ist für sich gültig, erst die Kombination nicht.

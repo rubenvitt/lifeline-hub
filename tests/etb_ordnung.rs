@@ -311,6 +311,20 @@ async fn unbekannte_ordnung_ist_400() {
 }
 
 #[tokio::test]
+async fn unbekannte_ordnung_ist_400_auch_vor_einer_unpassenden_kombination() {
+    // Erst das Feld (400), dann die Kombination (422; `src/AGENTS.md`, Statuscode-Konvention).
+    let (app, admin, einsatz) = aufbau().await;
+    let (status, v) = liste(
+        &app,
+        &admin,
+        einsatz,
+        "?typ=system&ohne_system=true&ordnung=xyz",
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{v:?}");
+}
+
+#[tokio::test]
 async fn cursor_kombinationen_sind_422() {
     let (app, admin, einsatz) = aufbau().await;
     let id = erfassen(
@@ -352,6 +366,183 @@ async fn zeit_cursor_aus_fremdem_einsatz_ist_422() {
             &admin,
             einsatz,
             &format!("?ordnung=zeit&before_eintrag={cursor}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{cursor}: {v:?}");
+    }
+}
+
+/// Blättert nach unten (`before_eintrag`) bis zur leeren Seite und sammelt die Kennungen.
+async fn alle_nach_unten(app: &axum::Router, cookie: &str, einsatz: i64, query: &str) -> Vec<i64> {
+    let mut gesammelt: Vec<i64> = Vec::new();
+    let mut cursor: Option<i64> = None;
+    loop {
+        let q = match cursor {
+            Some(c) => format!("?{query}&limit=2&before_eintrag={c}"),
+            None => format!("?{query}&limit=2"),
+        };
+        let seite = liste_ok(app, cookie, einsatz, &q).await;
+        if seite.is_empty() {
+            break;
+        }
+        gesammelt.extend(ids(&seite));
+        cursor = seite.last().unwrap()["id"].as_i64();
+    }
+    gesammelt
+}
+
+#[tokio::test]
+async fn zeit_cursor_unter_ohne_system_ueberspringt_benachbarte_systemeintraege() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    gemischte_zeiten(&app, &admin, einsatz).await;
+    // Systemeinträge entstehen mit der Uhrzeit der Erfassung; hier rücken sie auf dieselben
+    // Sekunden wie die Meldungen, damit sie im Paar (zeit, nr) direkt neben ihnen liegen.
+    common::einheit_bilden(&app, &admin, einsatz, "Trupp 1").await;
+    common::einheit_bilden(&app, &admin, einsatz, "Trupp 2").await;
+    let system = common::system_etb_ids(&app, &admin, einsatz).await;
+    assert!(system.len() >= 2, "Systemeinträge vorhanden: {system:?}");
+    for (id, zeit) in system.iter().zip(
+        ["2030-01-01 10:00:00", "2030-01-01 09:00:00"]
+            .iter()
+            .cycle(),
+    ) {
+        sqlx::query("UPDATE etb_eintrag SET ereigniszeit = ? WHERE id = ?")
+            .bind(zeit)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let voll = ids(&liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        "?ohne_system=true&ordnung=zeit&limit=100",
+    )
+    .await);
+    assert!(
+        voll.iter().all(|id| !system.contains(id)),
+        "ohne Systemeinträge"
+    );
+    assert_eq!(
+        alle_nach_unten(&app, &admin, einsatz, "ohne_system=true&ordnung=zeit").await,
+        voll,
+        "nach unten: keine Lücke, kein Doppelter, kein Systemeintrag"
+    );
+
+    // Ein Systemeintrag als Cursor (ein Sprung auf ihn) ordnet sich ein, ohne selbst zu kommen.
+    let ungefiltert = ids(&liste_ok(&app, &admin, einsatz, "?ordnung=zeit&limit=100").await);
+    let s = system[0];
+    let stelle = ungefiltert.iter().position(|id| *id == s).unwrap();
+    let darunter: Vec<i64> = ungefiltert[stelle + 1..]
+        .iter()
+        .copied()
+        .filter(|id| !system.contains(id))
+        .collect();
+    let darueber: Vec<i64> = ungefiltert[..stelle]
+        .iter()
+        .copied()
+        .filter(|id| !system.contains(id))
+        .collect();
+    let seite = ids(&liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        &format!("?ohne_system=true&ordnung=zeit&limit=100&before_eintrag={s}"),
+    )
+    .await);
+    assert_eq!(seite, darunter, "before_eintrag auf einen Systemeintrag");
+    let seite = ids(&liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        &format!("?ohne_system=true&ordnung=zeit&limit=100&bis_eintrag={s}"),
+    )
+    .await);
+    assert_eq!(
+        seite, darunter,
+        "bis_eintrag: das Ziel fehlt, der Rest stimmt"
+    );
+    let seite = ids(&liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        &format!("?ohne_system=true&ordnung=zeit&limit=100&after_eintrag={s}"),
+    )
+    .await);
+    assert_eq!(seite, darueber, "after_eintrag auf einen Systemeintrag");
+}
+
+#[tokio::test]
+async fn volltext_mit_zeit_ordnung() {
+    let (app, admin, einsatz) = aufbau().await;
+    for (inhalt, zeit) in [
+        ("Pumpe eins", "2030-01-01T09:00:00Z"),
+        ("Sandsack", "2030-01-01T09:30:00Z"),
+        ("Pumpe zwei", "2030-01-01T10:00:00Z"),
+        // Nachtrag: zuletzt erfasst, am frühesten geschehen.
+        ("Pumpe nachgetragen", "2030-01-01T08:00:00Z"),
+        ("Pumpe drei", "2030-01-01T10:00:00Z"),
+    ] {
+        erfassen(&app, &admin, einsatz, "meldung", inhalt, zeit).await;
+    }
+    let voll = liste_ok(&app, &admin, einsatz, "?q=Pumpe&ordnung=zeit&limit=100").await;
+    assert_eq!(
+        inhalte(&voll),
+        [
+            "Pumpe drei",
+            "Pumpe zwei",
+            "Pumpe eins",
+            "Pumpe nachgetragen"
+        ]
+    );
+    assert_eq!(
+        alle_nach_unten(&app, &admin, einsatz, "q=Pumpe&ordnung=zeit").await,
+        ids(&voll),
+        "Volltext blättert lückenlos"
+    );
+}
+
+#[tokio::test]
+async fn zeit_cursor_aus_fremder_organisation_ist_422() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "eigen",
+        "2030-01-01T08:00:00Z",
+    )
+    .await;
+    common::fremde_org_anlegen(&pool, "Fremde Org", "fremd", "fremdpw12", "fuehrungskraft").await;
+    let fremd = login_cookie(&app, "fremd", "fremdpw12").await;
+    let fremder_einsatz = einsatz_anlegen(&app, &fremd).await;
+    let fremd_id = erfassen(
+        &app,
+        &fremd,
+        fremder_einsatz,
+        "meldung",
+        "fremd",
+        "2030-01-01T08:00:00Z",
+    )
+    .await;
+    for cursor in [
+        "before_eintrag",
+        "bis_eintrag",
+        "after_eintrag",
+        "ab_eintrag",
+    ] {
+        let (status, v) = liste(
+            &app,
+            &admin,
+            einsatz,
+            &format!("?ordnung=zeit&{cursor}={fremd_id}"),
         )
         .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{cursor}: {v:?}");
