@@ -61,6 +61,10 @@ sichtet und übernimmt oder verwirft.
 - **Kein Lesen über den Code.** Der Code öffnet nichts außer dem Hochladen in den Eingang; die
   Antwort trägt keine Einsatzdaten (wie ADR-0023).
 - **Kein QR-Code auf gekoppelten Geräten** (Lagemonitor). Eigene Aufgabe, falls gewollt.
+- **Keine eingestellte äußere Adresse.** Der QR-Code trägt die Adresse, unter der die Anzeige
+  geöffnet ist (`window.location.origin`, wie die übrigen QR-Codes). Ist das eine Adresse im
+  ELW-Netz, muss das Handy dort hinein (abgestimmt am 07.12.2026, Punkt 5); eine eigene
+  Einstellung für eine äußere Adresse ist ein Nachzug.
 - **Keine Benachrichtigung** („Neues im Dokumenten-Eingang“) über die Eingänge-Glocke. Sichtbar
   sind neue Eingänge live auf der Dokumente-Seite und in der offenen QR-Anzeige; eine Glocke ist
   ein Nachzug, wenn sich zeigt, dass Eingänge liegen bleiben.
@@ -119,7 +123,8 @@ Eingang lesbar (gespiegelt), alle Knöpfe sind gesperrt mit dem üblichen Grund.
 ### Daten
 
 - **`dokument_eingang`** (gespiegelt, Kategorie `Anhaenge`, in `speicher::einsatz_belegt` über
-  `anhang` schon gezählt): `id`, `einsatz_id`, `anhang_id` (UNIQUE, FK `anhang`), `herkunft`
+  `anhang` schon gezählt, eigene Zeile in `speicher_belegung`): `id`, `einsatz_id`, `anhang_id`
+  (UNIQUE, FK `anhang`, nullable: leer nach der Übernahme, s. u.), `herkunft`
   (`mitarbeit` | `extern`, `wire_enum!`), `abgelegt_von_id` (FK `benutzer`), bei `extern`
   `absender_name` und `absender_stelle` (Pflicht, je höchstens 80 Zeichen) und
   `eingang_anzeige_id` (ohne FK, weil die Anzeige nicht gespiegelt wird), optional `hinweis`
@@ -127,14 +132,21 @@ Eingang lesbar (gespiegelt), alle Knöpfe sind gesperrt mit dem üblichen Grund.
   `verworfen`), `erledigt_at`, `erledigt_von_id`, `dokument_id` (FK `einsatz_dokument`, bei
   `uebernommen`), `erledigt_etb_eintrag_id`. Verworfen ist der weiche Zustand; die Datei bleibt.
 - **`dokument_eingang_anzeige`** (nicht gespiegelt, `AUSGENOMMEN` mit Grund „instanzlokaler
-  Zugang wie `lagebild_freigabe`“): `id`, `einsatz_id`, `geoeffnet_von_id`, `geoeffnet_at`,
-  `gesperrt_at`, `gesperrt_von_id`.
-- **`dokument_eingang_code`** (nicht gespiegelt): `id`, `anzeige_id` (FK), `hash` (UNIQUE,
+  Zugang wie `lagebild_freigabe`“, dazu in der Schwärzungs-Registry): `id`, `einsatz_id`,
+  `geoeffnet_von_id`, `geoeffnet_at`, `etb_eintrag_id` (Öffnen), `beendet_at`, `beendet_von_id`,
+  `gesperrt` (bool: beendet mit Sperren der Codes).
+- **`dokument_eingang_code`** (nicht gespiegelt, ebenso registriert): `id`, `anzeige_id` (FK), `hash` (UNIQUE,
   SHA-256), `erzeugt_at`, `gueltig_bis` (= `erzeugt_at` + 15 Minuten), `uploads` (Zähler).
-- `anhang`: neuer Eintrag in `MODUL_LINKER` für `dokument_eingang`; nach der Übernahme verweisen
-  zwei Linker auf denselben Anhang (Eingang und Dokument).
+- `anhang`: neuer Eintrag in `MODUL_LINKER` für `dokument_eingang`. **Eine Datei hat immer genau
+  einen Modul-Linker** (`src/anhang/repo.rs`, `ModulLinker`; `speicher_belegung`, Sweep und
+  Schwärzung bauen darauf). Die Übernahme **zieht den Link um**, in einer Transaktion: der Eingang
+  gibt `anhang_id` ab (NULL) und trägt `dokument_id`, das neue `einsatz_dokument` bindet denselben
+  Anhang. Keine Kopie der Bytes. `dokument::repo` bekommt dafür eine Ablage auf einen bestehenden
+  Anhang neben `ablegen` (das heute immer aus Bytes neu anlegt). Ein verworfener Eingang behält
+  seinen Anhang bis zur Schwärzung.
 - Schwärzung: `dokument_eingang` in `schwaerzung_registry` als `ZeileLoeschen`, Kategorie
-  `Anhaenge`; `absender_name`, `absender_stelle`, `hinweis` sind personenbezogen klassifiziert.
+  `Anhaenge`; `absender_name`, `absender_stelle`, `hinweis` sind personenbezogen klassifiziert und
+  stehen deshalb nie im ETB-Text (`src/AGENTS.md`, Aufbewahrung; LFH-752).
   Anzeige und Codes werden mit dem Einsatz gelöscht; Codes, deren Ablauf vorbei ist, darf ein
   Sweep schon vorher löschen (die Nachweise stehen im ETB).
 - Einsatzakte (`einsatzakte::sammeln`): übernommene Eingänge erscheinen als Dokument (schon
@@ -150,9 +162,22 @@ offenen Anzeigen (wie `lagebild_extern::widerrufe_offene_tx`).
 
 Wechsel: Die offene Anzeige holt beim Öffnen den ersten Code und danach alle 10 Minuten einen
 neuen (Takt am Client, `gueltig_bis` am Server). Jeder Code gilt 15 Minuten ab Erzeugung, also
-5 Minuten über seinen Nachfolger hinaus. Schläft der Rechner oder wird die Anzeige geschlossen,
-läuft der letzte Code spätestens nach 15 Minuten aus. „Sperren“ beendet die Anzeige und alle
-ihre Codes sofort.
+5 Minuten über seinen Nachfolger hinaus.
+
+Lebenslauf einer Anzeige (Entscheidung des Entwurfs):
+
+- **Öffnen** legt immer eine neue Anzeige an (ETB-Eintrag). Neu laden, ein zweiter Tab oder ein
+  anderer Rechner öffnen eine eigene Anzeige; eine Anzeige wird nie wieder aufgenommen.
+- **Neue Codes** holt nur, wer die Anzeige geöffnet hat (sonst 403), und nur, solange sie nicht
+  beendet ist und ihr jüngster Code noch gilt. So steht hinter jedem Upload die Person, die den
+  Code gerade zeigt.
+- **Schließen** beendet die Anzeige: kein neuer Code mehr, der zuletzt gezeigte gilt bis zu seinem
+  Ablauf weiter (wer gerade tippt, kommt noch durch). ETB-Eintrag mit der Uhrzeit, bis zu der er
+  gilt.
+- **Sperren** beendet die Anzeige und macht alle ihre Codes sofort ungültig (ETB-Eintrag).
+- **Von selbst** endet eine Anzeige, wenn ihr jüngster Code abgelaufen ist (Rechner schläft, Tab
+  zu ohne Schließen); das wird beim Lesen berechnet, nicht geschrieben, und schreibt nichts ins
+  ETB.
 
 Code: Präfix `llh_de_` und 32 Zufallsbytes base64url; im QR steht
 `https://<host>/eingang#<code>` (Code im Fragment, nie im Pfad oder in der Abfrage, also in
@@ -161,18 +186,19 @@ keinem Zugriffsprotokoll).
 ### Schnittstellen
 
 Neue Routenwörter in `scripts/api-routen-woerter.tsv`: `document-inbox` (Dokumenten-Eingang),
-`displays` (Anzeigen). Statuscodes nach `src/AGENTS.md`, Statuscode-Konvention.
+`displays` (Anzeigen), `close`, `lock`, soweit noch nicht vorhanden. Statuscodes nach `src/AGENTS.md`, Statuscode-Konvention.
 
 | Route | Gate | Wirkung |
 | --- | --- | --- |
-| `GET /api/incidents/{id}/document-inbox` | Lesen; Führung alle, Mitarbeit nur eigene, Beobachter 403 | Liste (offen zuerst, dann erledigt der letzten 24 h) |
-| `POST /api/incidents/{id}/document-inbox` | Erfassungs-Gate (Mitarbeit, Führung), Upload-Stapel je Konto | multipart `datei`, optional `hinweis`; ETB „Dokument in den Eingang gelegt“ |
-| `GET /api/incidents/{id}/document-inbox/{eid}/file` | wie Liste | Datei über `anhang_antwort` (bereinigte Fassung) |
+| `GET /api/incidents/{id}/document-inbox` | `EinsatzErfassungsfreigabe` (Beobachter 403); Mitarbeit filtert der Handler auf eigene | Liste (offen zuerst, dann erledigt der letzten 24 h) |
+| `POST /api/incidents/{id}/document-inbox` | `EinsatzErfassungszugriff`, Upload-Stapel je Konto | multipart `datei`, optional `hinweis`; ETB „Dokument in den Eingang gelegt“ |
+| `GET /api/incidents/{id}/document-inbox/{eid}/file` | wie Liste; Mitarbeit nur eigene (sonst 404) | Datei über `anhang_antwort` (bereinigte Fassung); nach der Übernahme 404, die Datei liegt beim Dokument |
 | `POST /api/incidents/{id}/document-inbox/{eid}/accept` | Schreib-Gate | Body `titel`, `kategorie`, `bezug`; legt `einsatz_dokument` an; 409, wenn nicht mehr offen |
 | `POST /api/incidents/{id}/document-inbox/{eid}/discard` | Schreib-Gate | verwirft; 409, wenn nicht mehr offen |
 | `POST /api/incidents/{id}/document-inbox/displays` | Schreib-Gate, führende Instanz, TLS-Bereitschaft | öffnet eine Anzeige, liefert ersten Code und `gueltig_bis`; ETB „QR-Eingang für Externe geöffnet“ |
-| `POST /api/incidents/{id}/document-inbox/displays/{aid}/codes` | Schreib-Gate, Anzeige offen | nächster Code |
-| `POST /api/incidents/{id}/document-inbox/displays/{aid}/lock` | Schreib-Gate | sperrt Anzeige und Codes; ETB „QR-Eingang gesperrt“ |
+| `POST /api/incidents/{id}/document-inbox/displays/{aid}/codes` | Schreib-Gate, nur wer geöffnet hat, Anzeige offen | nächster Code |
+| `POST /api/incidents/{id}/document-inbox/displays/{aid}/close` | Schreib-Gate | beendet die Anzeige, letzter Code läuft aus; ETB |
+| `POST /api/incidents/{id}/document-inbox/displays/{aid}/lock` | Schreib-Gate | beendet die Anzeige und sperrt ihre Codes; ETB |
 | `GET /api/external/v1/document-inbox` | Code (Bearer) | 204, wenn er annimmt, sonst 401; keine Daten |
 | `POST /api/external/v1/document-inbox` | Code (Bearer), Upload-Stapel je Code | multipart `datei`, `absender_name`, `absender_stelle`, optional `hinweis`; 204 ohne Inhalt |
 
@@ -183,6 +209,12 @@ Fehlversuche mit unbekanntem Code je IP in `rate_limit::code` auf neuem `Weg::Do
 (ein bekannter, abgelaufener Code zählt nicht), höchstens 2 gleichzeitige Uploads je Code, sonst
 429 mit `Retry-After`. Der Code erscheint in keinem Log. Der POST läuft durch `origin_check`; die
 Seite ist dieselbe Herkunft.
+
+Gates und bestehende ADRs: Die beiden Erfassungs-Gates an `GET`/`POST …/document-inbox` und
+`…/{eid}/file` erweitern die Positivliste von ADR-0072, die Schicht je Code präzisiert ADR-0119
+für genau eine Route. Beide ADRs sind akzeptiert und bleiben unverändert; ADR-0167 nennt die
+Ausnahmen mit Route und Gate (Weg „präzisieren“, `docs/architektur/AGENTS.md`), und
+`ERFASSUNGS_HANDLER` in `tests/einsatz_kontext_guard.rs` bekommt die drei Handler.
 
 Upload-Stapel je Code: `transfer::upload_code` statt `transfer::upload_konto`, sonst wie
 ADR-0119 (Mindestplatz 503, gemeinsamer Platz, Mindestdurchsatz 408), danach dieselbe Prüfkette
@@ -197,14 +229,15 @@ Dateien unverschlüsselt senden.“).
 ### Einsatztagebuch
 
 Alle Einträge über `etb::system_audit_tx` in derselben Transaktion, nach dem Commit live verteilt.
-Weder Dateiname noch Titel noch Name eines Externen im Text (LFH-752); die Stelle schon, sie ist
-eine Organisation.
+Weder Dateiname noch Titel noch Name, Stelle oder Hinweis eines Absenders im Text (LFH-752; diese
+Werte werden geschwärzt, der ETB-Text nicht). Wer die Datei geschickt hat, steht am Eingang und
+nach der Übernahme am Dokument.
 
 - Mitarbeit legt ab: „Dokument in den Eingang gelegt“ (Akteur: die Person).
-- Externer lädt hoch: „Dokument von extern im Eingang: ‹Stelle›“ (Akteur: wer die Anzeige
-  geöffnet hat).
-- QR-Anzeige geöffnet / gesperrt: „QR-Eingang für Externe geöffnet“ / „… gesperrt“; Ablauf ohne
-  Sperren schreibt nichts.
+- Externer lädt hoch: „Dokument von extern in den Eingang gelegt (QR-Anzeige ETB ‹n›)“ (Akteur:
+  wer die Anzeige geöffnet hat; ‹n› ist der Eintrag des Öffnens).
+- QR-Anzeige: „QR-Eingang für Externe geöffnet“, „… geschlossen, letzter Code gilt bis ‹hh:mm›“,
+  „… gesperrt“. Das Auslaufen von selbst schreibt nichts.
 - Übernahme: der bestehende Eintrag „Dokument abgelegt (Kategorie)“ mit dem Zusatz „aus dem
   Eingang (ETB ‹n›)“.
 - Verwerfen: „Eingang verworfen (ETB ‹n›)“.
@@ -231,8 +264,8 @@ der Inhalt, nicht die Form.
   Rückfrage. Daneben in der Kopfzeile der Knopf „QR-Code für Externe“.
 - **QR-Anzeige** (groß, für einen Bildschirm, den Externe sehen): Code groß, Zeile „Dateien an
   ‹Einsatz› senden: Handy-Kamera auf den Code richten“, „neuer Code in 7:12“, Liste der seit dem
-  Öffnen eingegangenen Dateien (Stelle, Zeit; live), Knöpfe „Sperren und schließen“ und
-  „Schließen“. Der Einsatzname steht auf dem eigenen Bildschirm, nicht auf der externen Seite.
+  Öffnen eingegangenen Dateien (Stelle, Zeit; live), Knöpfe „Sperren“ und „Schließen“. Endet die
+  Anzeige von selbst (Rechner schlief), zeigt sie das und bietet „Neu öffnen“. Der Einsatzname steht auf dem eigenen Bildschirm, nicht auf der externen Seite.
 - **Seite für Externe** `/eingang` (ohne Anmeldung, eigener Rahmen wie `/extern`): prüft beim
   Öffnen den Code (`GET`), zeigt dann Name, Stelle (Pflicht), Hinweis, „Foto aufnehmen“ /
   „Datei wählen“ (mehrere; je Datei eine Anfrage mit Fortschritt), „Senden“. Danach „Danke,
@@ -248,6 +281,20 @@ der Inhalt, nicht die Form.
 - Architektur: Kapitel 5 (Baustein `dokument` erweitert, Frontend-Verzeichnis falls neu),
   Kapitel 6 (Ablauf Externer → Code → Eingang → Übernahme), Kapitel 8 (Zugänge ohne Konto),
   Kapitel 12 (Begriff „Dokumenten-Eingang“), ADR-0167. Betriebsdoku: neuer Schalter.
+
+## Entscheidungen beim Schreiben (zum Gegenlesen)
+
+Nach der Abstimmung vom 07.12.2026 beim Ausformulieren getroffen, nicht einzeln abgestimmt:
+
+1. Die Übernahme zieht den Link der Datei vom Eingang zum Dokument um, statt sie zu kopieren
+   oder zwei Linker zuzulassen (Regel „ein Modul-Linker je Datei“ im Bestand).
+2. Die Stelle des Absenders steht **nicht** im ETB (abweichend vom Vorschlag in Punkt 8): sie ist
+   Freitext eines Externen, wird geschwärzt und darf deshalb nicht in den ETB-Text.
+3. Eine Anzeige wird nie wieder aufgenommen; neue Codes holt nur, wer sie geöffnet hat.
+   „Schließen“ lässt den letzten Code auslaufen, „Sperren“ beendet ihn sofort.
+4. ADR-0167 präzisiert ADR-0072 (Mitarbeit an drei Eingangs-Routen) und ADR-0119 (Upload-Stapel
+   je Code an einer Route), statt beide zu ersetzen.
+5. Der QR trägt die Adresse, unter der die Anzeige offen ist; keine neue Einstellung.
 
 ## Dem Bauenden überlassen
 
