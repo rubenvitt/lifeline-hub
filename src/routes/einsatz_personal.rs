@@ -235,10 +235,12 @@ pub async fn sammel_disponieren(
     JsonBody(body): JsonBody<SammelBody>,
 ) -> Result<(StatusCode, Json<Vec<EinsatzPersonalAnzeige>>), AppError> {
     if body.einheit_id.is_some() {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     if body.fahrzeug_id.is_some() {
-        ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?;
     }
     let wahl: Vec<kraefte_disposition::PersonalWahl> =
         kraefte_disposition::check_ids(&body.personal_ids)?
@@ -769,12 +771,18 @@ pub async fn zuruecknehmen(
         einsatzdaten: ctx
             .fordere_recht_oder_admin(crate::einsatz::recht::EinsatzRecht::Edit)
             .is_ok(),
-        einheiten: ctx.darf_zielmodul::<Einheiten>(&state.pool).await?,
-        fahrzeuge: ctx.darf_zielmodul::<Fahrzeuge>(&state.pool).await?,
-        unfallhilfsstellen: ctx
-            .darf_zielmodul::<Unfallhilfsstellen>(&state.pool)
+        einheiten: ctx
+            .darf_zielmodul_schreiben::<Einheiten>(&state.pool)
             .await?,
-        einsatzabschnitte: ctx.darf_zielmodul::<Einsatzabschnitte>(&state.pool).await?,
+        fahrzeuge: ctx
+            .darf_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?,
+        unfallhilfsstellen: ctx
+            .darf_zielmodul_schreiben::<Unfallhilfsstellen>(&state.pool)
+            .await?,
+        einsatzabschnitte: ctx
+            .darf_zielmodul_schreiben::<Einsatzabschnitte>(&state.pool)
+            .await?,
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();

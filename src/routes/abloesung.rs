@@ -551,17 +551,22 @@ pub async fn vollziehen(
     // Besatzungswechsel und Abschnittsübergabe schreiben, was sonst das Modul Einheiten schreibt
     // (Personalzuordnung, Unterstellung).
     if art == AbloesungArt::Besatzung {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     // Die Übernahme aus dem Plan disponiert, was sonst das Modul Personal disponiert (LLH-1555).
     if !uebernahme.is_empty() {
-        ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?;
     }
     // Die Übergabe nur, wenn sie wirkt (LLH-1512): Ob die Einheit einen Abschnitt hat und ein
     // Ablöser übernimmt, entscheidet die Transaktion; sie weist eine wirksame Übergabe ohne
     // Freigabe vor dem Schreiben ab, eine ohne Wirkung übergeht sie wie sonst.
     let ohne_freigabe_einheiten = req.abschnitt_uebergeben
-        && match ctx.fordere_zielmodul::<Einheiten>(&state.pool).await {
+        && match ctx
+            .fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await
+        {
             Ok(()) => false,
             Err(AppError::Forbidden) => true,
             Err(e) => return Err(e),
@@ -570,7 +575,7 @@ pub async fn vollziehen(
     // (LLH-1308). Der Abruf eines Ablösers aus dem Raum ist Folge des Vollzugs und verlangt
     // nichts (design.md D5).
     if verbleib == AbloesungVerbleib::Bereitstellungsraum {
-        ctx.fordere_zielmodul::<Bereitstellungsraeume>(&state.pool)
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
             .await?;
     }
     let (anzeige, etb_id, wirkung) = repo::vollziehen(

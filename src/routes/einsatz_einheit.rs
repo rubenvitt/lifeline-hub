@@ -304,7 +304,7 @@ pub async fn aus_nachforderung(
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     if body.in_bereitstellungsraum {
-        ctx.fordere_zielmodul::<Bereitstellungsraeume>(&state.pool)
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
             .await?;
     }
     let jetzt = crate::zeit::jetzt();
@@ -531,13 +531,16 @@ pub async fn aus_vorlage_bilden(
         .map(|n| pflicht_max(n, "Name", crate::einheit::NAME_MAX))
         .transpose()?;
     if !fahrzeuge.is_empty() {
-        ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?;
     }
     if !personal.is_empty() {
-        ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?;
     }
     if !material.is_empty() {
-        ctx.fordere_zielmodul::<Material>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Material>(&state.pool)
+            .await?;
     }
     let einsatz_id = ctx.einsatz.id;
     let kontext = crate::kraefte_disposition::Kontext {
@@ -1168,7 +1171,8 @@ pub async fn abweisen(
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
-    ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+        .await?;
     let einsatz_id = ctx.einsatz.id;
     let org_id = ctx.einsatz.org_id;
     let jetzt = crate::zeit::jetzt();

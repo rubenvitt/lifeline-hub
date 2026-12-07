@@ -697,7 +697,8 @@ pub async fn auftrag_erteilen(
 ) -> Result<(StatusCode, Json<MeldungAnzeige>), AppError> {
     // Der Weg schreibt in die Aufträge, also gilt deren Modulfreigabe wie beim Heraufstufen aus
     // dem Chat (Spec `modul-freigabe`, LFH-1051). 403 vor 404.
-    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Auftraege>(&state.pool)
+        .await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
 
     // Gleiche Validierung wie POST /auftraege (geteilt) → kein zweiter, ungeprüfter Pfad.

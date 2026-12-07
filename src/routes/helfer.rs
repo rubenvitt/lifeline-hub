@@ -1360,7 +1360,8 @@ pub async fn bestaetigen(
     // sich bis zur Transaktion so, dass es mehr braucht, ist es 409 `target_changed`.
     let geprueft = match &kraft {
         bestaetigung::KraftWahl::Aufnahme(_) | bestaetigung::KraftWahl::Stammsatz(_) => {
-            ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+            ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+                .await?;
             let mut conn = state.pool.acquire().await?;
             let ziel = match body.target {
                 Some(t) => Some(t.spalte()),
@@ -1371,10 +1372,12 @@ pub async fn bestaetigen(
             let platz = bestaetigung::platz_der_kraft(&mut conn, einsatz_id, ziel).await?;
             drop(conn);
             if platz.einheit_id.is_some() {
-                ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+                ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+                    .await?;
             }
             if platz.fahrzeug_id.is_some() {
-                ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+                ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+                    .await?;
             }
             Some(platz)
         }

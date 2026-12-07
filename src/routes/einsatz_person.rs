@@ -597,7 +597,7 @@ pub async fn anlegen(
                 "Eine RTW-Anforderung braucht eine client_id".into(),
             ));
         }
-        ctx.fordere_zielmodul::<crate::einsatz::modul::Meldungen>(&state.pool)
+        ctx.fordere_zielmodul_erfassen::<crate::einsatz::modul::Meldungen>(&state.pool)
             .await?;
     }
     crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;

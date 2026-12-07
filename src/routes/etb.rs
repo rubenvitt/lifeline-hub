@@ -230,7 +230,8 @@ pub async fn erfassen(
         }
     };
     if meldungsart.is_some() {
-        ctx.fordere_zielmodul::<Meldungen>(&state.pool).await?;
+        ctx.fordere_zielmodul_erfassen::<Meldungen>(&state.pool)
+            .await?;
     }
     // Eine Zeit für Eintrag und Meldung: ohne Angabe „jetzt“ nach der Serveruhr, sonst trüge nur
     // der Eintrag den Spaltenvorgabewert (design.md D4).
@@ -387,7 +388,8 @@ pub async fn auftrag_erteilen(
 ) -> Result<(StatusCode, Json<crate::auftrag::AuftragDetail>), AppError> {
     // Der Weg schreibt in die Aufträge, also gilt deren Modulfreigabe wie beim Heraufstufen aus
     // dem Chat (Spec `modul-freigabe`, LFH-1051). 403 vor 404.
-    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Auftraege>(&state.pool)
+        .await?;
     let einsatz_id = ctx.einsatz.id;
     // Cross-Einsatz-Schutz: der Quell-Eintrag muss zu diesem Einsatz gehören.
     if !repo::gehoert_zu_einsatz(&state.pool, eintrag_id, einsatz_id).await? {

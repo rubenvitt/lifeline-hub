@@ -1570,8 +1570,8 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
   Backlink, **kein** Auto-ETB). Von/An werden Absender/Empfänger, eine Zeit `jetzt()` gilt für
   Eingang und Eintrag. Dieselbe `client_id` dedupliziert beide; eine Wiederholung mit anderer
   Kopplung ist 409 (`ist_derselbe_eintrag` vergleicht `mit_meldung`). Fehlt das Feld, wird nur
-  protokolliert (ältere Clients und Warteschlangen-Zeilen). Ohne Freigabe im Modul Meldungen 403
-  (`fordere_zielmodul::<Meldungen>`), nie stilles Herunterstufen. Live-Ereignisse und Hinweis
+  protokolliert (ältere Clients und Warteschlangen-Zeilen). Ohne Freigabe oder Erfassungsrecht im
+  Modul Meldungen 403 (`fordere_zielmodul_erfassen::<Meldungen>`), nie stilles Herunterstufen. Live-Ereignisse und Hinweis
   laufen über `meldung::live_publikation_sicherstellen`, auch im Replay-Pfad; die Meldung verhält
   sich danach wie eine erfasste. Nachweis `tests/etb_meldungseingang.rs`.
 - **Chat → Meldung (y3zh5ymv D8):** `routes/chat.rs::heraufstufen` legt bei

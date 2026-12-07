@@ -5,7 +5,7 @@ use crate::chat::{BezugTyp, ChatKanalAnzeige, ChatNachrichtAnzeige};
 use crate::einsatz::kontext::{
     EinsatzErfassungszugriff, EinsatzLesezugriff, EinsatzSchreibzugriff,
 };
-use crate::einsatz::modul::{Auftraege, Chat, Etb, Meldungen};
+use crate::einsatz::modul::{Auftraege, Chat, Etb, Meldungen, ModulMarker};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -374,7 +374,7 @@ pub async fn heraufstufen(
 ) -> Result<Json<ChatNachrichtAnzeige>, AppError> {
     // Das Heraufstufen schreibt ins ETB, also gilt dessen Modulfreigabe (Spec `modul-freigabe`,
     // LFH-904): Chat-Schreibrecht allein ist kein Weg am gesperrten Tagebuch vorbei. 403 vor 404.
-    ctx.fordere_zielmodul::<Etb>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Etb>(&state.pool).await?;
     let einsatz_id = ctx.einsatz.id;
     if !repo::gehoert_nachricht_zu_einsatz(&state.pool, nachricht_id, einsatz_id).await? {
         return Err(AppError::NotFound);
@@ -399,8 +399,14 @@ pub async fn heraufstufen(
             ))
         }
     };
+    // Wie der Weg aus dem ETB (LLH-2282): eine Meldung erfassen genügt, eine Lagemeldung entsteht
+    // nur mit Schreibrecht in den Meldungen.
     if meldungsart.is_some() {
-        ctx.fordere_zielmodul::<Meldungen>(&state.pool).await?;
+        ctx.fordere_zielmodul_erfassen::<Meldungen>(&state.pool)
+            .await?;
+        if meldungsart == Some(crate::meldung::ART_LAGEMELDUNG) && ctx.erfasst_nur(Meldungen::KEY) {
+            return Err(AppError::Forbidden);
+        }
     }
 
     // Wie Chat-Senden und ETB-Erfassen: doppelte IDs gelten als eine, die Grenze ist die des
@@ -512,7 +518,8 @@ pub async fn heraufstufen_auftrag(
 ) -> Result<(StatusCode, Json<ChatNachrichtAnzeige>), AppError> {
     // Wie POST /auftraege: die Freigabe von `auftraege`, nicht zusätzlich die des ETB — die
     // ETB-Anordnung ist dort wie hier Nebeneffekt (Spec `modul-freigabe`, LFH-904).
-    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Auftraege>(&state.pool)
+        .await?;
     let einsatz_id = ctx.einsatz.id;
     if !repo::gehoert_nachricht_zu_einsatz(&state.pool, nachricht_id, einsatz_id).await? {
         return Err(AppError::NotFound);

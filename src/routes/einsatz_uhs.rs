@@ -654,7 +654,8 @@ pub async fn belegung(
     let art = BelegungsArt::parse(&body.art)
         .ok_or_else(|| AppError::Validation("Unbekannte Belegungs-Art".into()))?;
     // Belegen ändert den Aufenthalt einer Person: Freigabe `personen` dazu (LLH-2198).
-    ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Personen>(&state.pool)
+        .await?;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
     let person = person_repo::laden(&state.pool, einsatz_id, person_id).await?;
     let notiz = trimme(body.notiz);
@@ -747,7 +748,8 @@ pub async fn belegung_zuruecknehmen(
 ) -> Result<(StatusCode, Json<BelegungRuecknahme>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     // Wie das Belegen: Freigabe `personen` dazu (LLH-2198).
-    ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Personen>(&state.pool)
+        .await?;
     stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), person_id).await?;
     let austritt = belegung_repo::laden(&state.pool, einsatz_id, belegung_id).await?;
     if austritt.person_id != Some(person_id) {

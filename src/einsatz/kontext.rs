@@ -204,9 +204,12 @@ impl EinsatzKontext {
         }
     }
 
-    /// Modulfreigabe des Moduls, in das ein Weg aus einem anderen Modul heraus schreibt
+    /// Modulfreigabe eines anderen Moduls, das ein Weg aus seinem Quellmodul heraus liest
     /// (Spec `modul-freigabe`; LFH-904 Chat, LFH-1051 ETB und Meldungen). Der Extractor prüft
     /// nur das Quellmodul; das Zielmodul kommt als Marker, damit kein Key als Literal driftet.
+    /// Nur für Lesewege (ein Bezug, eine Vorschau, Namen in einer Antwort): ein Weg, der im
+    /// Zielmodul schreibt oder erfasst, nimmt [`Self::fordere_zielmodul_schreiben`] bzw.
+    /// [`Self::fordere_zielmodul_erfassen`] (LLH-2282).
     pub async fn fordere_zielmodul<Z: ModulMarker>(
         &self,
         pool: &SqlitePool,
@@ -215,19 +218,52 @@ impl EinsatzKontext {
         self.fordere_modul_zugriff(pool, key).await
     }
 
-    /// Wie [`Self::fordere_zielmodul`], als Antwort statt Fehler: für die Rücknahme eines
-    /// Entlassens, die einen Teil ohne Recht auslässt statt abzulehnen (LLH-1722, LLH-1922).
-    pub async fn darf_zielmodul<Z: ModulMarker>(
+    /// Ein Querweg, der ins Zielmodul `Z` schreibt (LLH-2282): `module:<Z>:write` wie das
+    /// Schreib-Gate des Moduls selbst, dann seine Freigabe wie [`Self::fordere_zielmodul`]. Ohne
+    /// das Recht `Forbidden`. Sonst schriebe eine eigene Rolle mit Schreibrecht in einem Modul
+    /// über dessen Querwege in jedes andere.
+    pub async fn fordere_zielmodul_schreiben<Z: ModulMarker>(
+        &self,
+        pool: &SqlitePool,
+    ) -> Result<(), AppError> {
+        let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
+        self.fordere_modul_schreiben(Some(key))?;
+        self.fordere_modul_zugriff(pool, key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_schreiben`], als Antwort statt Fehler: für die Rücknahme
+    /// eines Entlassens, die einen Teil ohne Recht auslässt statt abzulehnen (LLH-1722,
+    /// LLH-1922).
+    pub async fn darf_zielmodul_schreiben<Z: ModulMarker>(
         &self,
         pool: &SqlitePool,
     ) -> Result<bool, AppError> {
-        match self.fordere_zielmodul::<Z>(pool).await {
-            Ok(()) => Ok(true),
-            Err(AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_)) => {
-                Ok(false)
-            }
-            Err(e) => Err(e),
+        als_antwort(self.fordere_zielmodul_schreiben::<Z>(pool).await)
+    }
+
+    /// Ein Querweg, der im Zielmodul `Z` nur erfasst (LLH-2282): `module:<Z>:record` (oder
+    /// `write`) wie das Erfassungs-Gate, dann die Freigabe. Nur, wo die mitgelieferte Mitarbeit
+    /// heute über den Querweg erfasst; die Eigen-Prüfungen bleiben beim Aufrufer
+    /// ([`Self::erfasst_nur`]).
+    pub async fn fordere_zielmodul_erfassen<Z: ModulMarker>(
+        &self,
+        pool: &SqlitePool,
+    ) -> Result<(), AppError> {
+        let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
+        self.fordere_modul_erfassen(Some(key))?;
+        self.fordere_modul_zugriff(pool, key).await
+    }
+}
+
+/// Ein Gate-Ergebnis als Antwort: 403 (auch mit Grund oder als Lesesperre) heißt `false`, jeder
+/// andere Fehler bleibt einer.
+fn als_antwort(pruefung: Result<(), AppError>) -> Result<bool, AppError> {
+    match pruefung {
+        Ok(()) => Ok(true),
+        Err(AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_)) => {
+            Ok(false)
         }
+        Err(e) => Err(e),
     }
 }
 

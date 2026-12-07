@@ -431,3 +431,49 @@ async fn personal_stammdaten_liest_nur_wer_personal_schreibt() {
     let (s, v) = anfrage(&app, "GET", "/api/personnel", &etb, None).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "ohne Personal schreiben: {v:?}");
 }
+
+const AUFTRAG_BODY: &str = r#"{"auftrag_text":"Sandsäcke","empfaenger":[{"empfaenger_typ":"funktion","funktion_text":"S4"}]}"#;
+
+/// LLH-2282: Ein Querweg (ETB → Auftrag) schreibt in ein anderes Modul; er verlangt dort das
+/// Schreibrecht, nicht nur die Modulfreigabe.
+#[tokio::test]
+async fn querweg_schreibt_nicht_in_fremdes_modul() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, nur_etb) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "nuretb",
+        &["module:etb:write"],
+    )
+    .await;
+    let (_, beide) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "etbauftrag",
+        &["module:etb:write", "module:auftraege:write"],
+    )
+    .await;
+
+    for (cookie, erwartet) in [
+        (&nur_etb, StatusCode::FORBIDDEN),
+        (&beide, StatusCode::CREATED),
+    ] {
+        let (s, eintrag) = etb(&app, einsatz, cookie, "meldung", json!({})).await;
+        assert_eq!(s, StatusCode::CREATED, "ETB schreiben: {eintrag:?}");
+        let (s, v) = anfrage(
+            &app,
+            "POST",
+            &format!("/api/incidents/{einsatz}/etb/{}/task", eintrag["id"]),
+            cookie,
+            Some(AUFTRAG_BODY),
+        )
+        .await;
+        assert_eq!(s, erwartet, "Auftrag aus dem ETB: {v:?}");
+    }
+}
