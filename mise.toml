@@ -40,7 +40,7 @@
 # die Plattformen kommen aus `lockfile_platforms`) und committet beide Dateien.
 # scripts/check-toolversionen.sh prüft den Gleichlauf.
 [tools]
-node = "26.13.1"
+node = "26.14.0"
 pnpm = "12.23.0"
 
 [settings]

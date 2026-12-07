@@ -14,7 +14,7 @@ import { listePersonen } from '../../api/einsatzPerson';
 import { ladeBetreuung } from '../../api/betreuung';
 import { ladeEvakuierung } from '../../api/evakuierung';
 import { listeBr } from '../../api/einsatzBereitstellungsraum';
-import { listeTiere } from '../../api/einsatzTier';
+import { listeTierMarker } from '../../api/einsatzTier';
 import { istKeyFreigegeben, modulRegistry } from '../../einsatz/modulRegistry';
 import { personenMarker } from '../../personen/personenKarte';
 import { ohneAbgeschlossene } from '../../personen/personenBilanz';
@@ -312,13 +312,13 @@ export function useLagekarteDaten({
   });
   // Nur bei freiem Modul: ein 403 ist „gesperrt", kein Ausfall.
   const hasBrError = liveAn && brZugriff === 'frei' && ausfall(brQuery);
-  // Ebene „Tiere" (LLH-1123): dieselbe Grenze. Das Fach ist die Liste der Modulseite
-  // (`einsatzKeys.tiere`), live invalidiert vom `tier`-Event, das nur Leser mit Modulrecht
-  // bekommen. Im Historien-Modus kommen die Tiere aus dem Dokument.
+  // Ebene „Tiere" (LLH-1123): dieselbe Grenze. Das Fach sind die schmalen Tiermarker
+  // (`einsatzKeys.tierMarker`, LLH-2492), live invalidiert vom `tier`-Event, das nur Leser mit
+  // Modulrecht bekommen; sie liegen im Lagebild ohne Netz, die Liste nicht. Im Historien-Modus kommen die Tiere aus dem Dokument.
   const tierVorab = checkTierZugriff({ freigaben, abgelehnt: false });
   const tierQuery = useQuery({
-    queryKey: einsatzKeys.tiere(einsatzId),
-    queryFn: () => listeTiere(einsatzId),
+    queryKey: einsatzKeys.tierMarker(einsatzId),
+    queryFn: () => listeTierMarker(einsatzId),
     enabled: liveAn && tierVorab === 'frei',
   });
   const tierZugriff = checkTierZugriff({

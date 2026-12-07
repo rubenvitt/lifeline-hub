@@ -429,9 +429,12 @@ weil es das Einsatztagebuch nicht zeigt.
 Meldungen lassen sich auch ohne Verbindung erfassen; sie gehen raus, sobald das Netz zurück ist.
 Bis dahin stehen sie unter „Nicht gesendet“ über der Liste.
 
-Den Meldungseingang selbst hält die App nicht auf dem Gerät vor. Bleibt die App offen, zeigt er
-weiter, was zuletzt mit Netz geladen war; nach einem Neuladen oder einem Start ohne Netz steht
-statt der Liste „Meldungen konnten nicht geladen werden“. Stufe, Bearbeiter, Bestätigung,
+Vom Meldungseingang hält die App die offenen Meldungen je Richtung, die Zahlen und die erledigten
+Meldungen mit überfälliger Bestätigung auf dem Gerät vor; sie bleiben auch nach einem Neuladen
+oder einem Start ohne Netz lesbar. Die abgeschlossenen Meldungen und eine einzeln verlinkte
+Meldung hält sie nicht vor: Bleibt die App offen, zeigt die Ansicht „Abgeschlossen“ weiter, was
+zuletzt mit Netz geladen war; nach einem Neuladen oder einem Start ohne Netz steht dort statt der
+Liste „Meldungen konnten nicht geladen werden“. Stufe, Bearbeiter, Bestätigung,
 Korrektur und Übernahme in die Lage brauchen Netz. Die Lagemeldungen dagegen hält die App vor
 (Kapitel [Lagemeldungen](lagemeldungen.md)), ebenso die letzte Rückmeldung je Einheit und
 Abschnitt (siehe [Arbeiten ohne Netz](ohne-netz.md)).

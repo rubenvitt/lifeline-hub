@@ -7,20 +7,13 @@ import { tierZeichen } from '../../zeichen/fachobjektZeichen';
 import type { KarteMarker, NichtVerortet } from './marker';
 
 /**
- * Was die Karte von einem Tier liest (LLH-1123): die Liste der Modulseite (`TierAnzeige`) und der
- * gesicherte Stand (`TierKarte` in `src/tier/mod.rs`) tragen beide diese Felder. Der Stand ist
- * schmal und führt weder Halter noch Notiz.
+ * Was die Karte von einem Tier liest (LLH-1123): die Tiermarker der Karte (`TierMarker`, LLH-2492) und der
+ * gesicherte Stand (`TierKarte` in `src/tier/mod.rs`) tragen beide diese Felder, ohne Fundort-Text,
+ * Halter und Notiz.
  */
 export type TierKartenEintrag = Pick<
   Tier,
-  | 'id'
-  | 'registrier_nr'
-  | 'status'
-  | 'spezies'
-  | 'rufname'
-  | 'antreff_ort'
-  | 'antreff_lat'
-  | 'antreff_lon'
+  'id' | 'registrier_nr' | 'status' | 'spezies' | 'rufname' | 'antreff_lat' | 'antreff_lon'
 > & { storniert_at?: string | null };
 
 /**

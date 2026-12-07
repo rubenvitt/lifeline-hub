@@ -10,10 +10,10 @@ use crate::extract::JsonBody;
 use crate::extract::PfadParam;
 use crate::kommunikation::{OBJEKT_AUFTRAG, OBJEKT_MELDUNG};
 use crate::live::LiveEvent;
-use crate::routes::support::pflicht;
+use crate::routes::support::{self, pflicht};
 use crate::zeit::jetzt;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 
 use serde::Deserialize;
@@ -223,13 +223,24 @@ async fn fordere_bearbeitbar(
     Ok(())
 }
 
+/// Optionaler Body von Erledigen und Quittieren (LLH-2495, ADR-0166): `zeitpunkt_at` bringt ein
+/// ohne Netz vorgemerkter Abschluss mit, die Erfassungszeit des Klicks. Ohne Body oder ohne Wert
+/// gilt die Serverzeit wie bisher.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbschlussBody {
+    pub zeitpunkt_at: Option<String>,
+}
+
 /// POST /api/incidents/{id}/reminders/{eid}/complete — Status → erledigt.
 pub async fn erledigen(
     state: State<AppState>,
     ctx: EinsatzSchreibzugriff<Erinnerungen>,
     pfad: PfadParam<(i64, i64)>,
+    headers: HeaderMap,
+    body: Option<JsonBody<AbschlussBody>>,
 ) -> Result<Json<ErinnerungAnzeige>, AppError> {
-    abschliessen(state, ctx, pfad, STATUS_ERLEDIGT).await
+    abschliessen(state, ctx, pfad, &headers, body, STATUS_ERLEDIGT).await
 }
 
 /// POST /api/incidents/{id}/reminders/{eid}/acknowledge — Status → quittiert.
@@ -237,24 +248,36 @@ pub async fn quittieren(
     state: State<AppState>,
     ctx: EinsatzSchreibzugriff<Erinnerungen>,
     pfad: PfadParam<(i64, i64)>,
+    headers: HeaderMap,
+    body: Option<JsonBody<AbschlussBody>>,
 ) -> Result<Json<ErinnerungAnzeige>, AppError> {
-    abschliessen(state, ctx, pfad, STATUS_QUITTIERT).await
+    abschliessen(state, ctx, pfad, &headers, body, STATUS_QUITTIERT).await
 }
 
 /// Gemeinsamer Rumpf von Erledigen und Quittieren: Status und Achse in EINER Transaktion, nur aus
 /// `offen` (LLH-1874, `repo::abschliessen_tx`); eine schon abgeschlossene Erinnerung → 422.
+///
+/// Mit `zeitpunkt_at` (vorgemerkt, ADR-0166) gilt die Erfassungszeit als Zeitpunkt des Wechsels;
+/// steht die Erinnerung schon im Ziel, ist das Erfolg ohne Änderung und ohne Ereignis.
 async fn abschliessen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Erinnerungen>,
     PfadParam((_eid, erinnerung_id)): PfadParam<(i64, i64)>,
+    headers: &HeaderMap,
+    body: Option<JsonBody<AbschlussBody>>,
     neuer_status: &str,
 ) -> Result<Json<ErinnerungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let org_id = ctx.einsatz.org_id;
     let von_id = ctx.benutzer.id;
+    support::fordere_offline_queue_benutzer(headers, von_id)?;
     fordere_bearbeitbar(&state, einsatz_id, erinnerung_id).await?;
     let now = jetzt();
-    crate::write_retry!(&state.pool, |conn| {
+    let erfasst_at = match body.and_then(|JsonBody(b)| b.zeitpunkt_at) {
+        Some(z) => Some(support::meldezeitpunkt(Some(&z), chrono::Utc::now())?),
+        None => None,
+    };
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
         repo::abschliessen_tx(
             conn,
             org_id,
@@ -263,13 +286,16 @@ async fn abschliessen(
             neuer_status,
             von_id,
             &now,
+            erfasst_at.as_deref(),
         )
         .await
     })?;
     let mut r = [repo::laden(&state.pool, erinnerung_id, &now).await?];
     anreichern_alle(&state.pool, einsatz_id, org_id, ctx.geraet.as_ref(), &mut r).await?;
     let [r] = r;
-    sse(&state, einsatz_id);
+    if ergebnis == repo::AbschlussErgebnis::Geschlossen {
+        sse(&state, einsatz_id);
+    }
     Ok(Json(r))
 }
 
@@ -359,6 +385,7 @@ mod tests {
             crate::erinnerung::STATUS_ERLEDIGT,
             b,
             "2026-06-11 11:00:00",
+            None,
         )
         .await
         .unwrap();

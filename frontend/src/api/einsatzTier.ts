@@ -1,4 +1,4 @@
-import type { Tier, TierAnhang, TierStatus, Spezies } from './types';
+import type { Tier, TierAnhang, TierMarker, TierStatus, Spezies } from './types';
 import {
   apiDatei,
   apiGet,
@@ -60,6 +60,15 @@ interface TiereFilter {
   status?: TierStatus;
   spezies?: Spezies;
   halterPersonId?: number;
+}
+
+/**
+ * Tiermarker für die Lagekarte (LLH-2492): Nummer, Status, Art, Rufname und Koordinate aller nicht
+ * stornierten Tiere. Ohne Halter, Kennzeichnung und Fundort-Text; deshalb darf das Fach auf die
+ * Platte, die Tierliste nicht.
+ */
+export function listeTierMarker(einsatzId: number): Promise<TierMarker[]> {
+  return apiGet<TierMarker[]>(`/api/incidents/${einsatzId}/animals/marker`);
 }
 
 export function listeTiere(einsatzId: number, filter: TiereFilter = {}): Promise<Tier[]> {

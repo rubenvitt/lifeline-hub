@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { Person, PersonAuswahl } from '../api/types';
+import type { Fuehrungsstelle, MitgliedAnzeige, Person, PersonAuswahl } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import {
   belegungNotizNichtGeladen,
+  FUEHRUNGSSTELLE_AUF_DER_PLATTE,
+  helferTelefonNichtGeladen,
   lagebildKuerzen,
+  MITGLIED_AUF_DER_PLATTE,
   nichtGeladen,
   PERSON_AUF_DER_PLATTE,
+  PERSONENAUSWAHL_AUF_DER_PLATTE,
   rettungsmittelGekuerzt,
 } from './lagebildKuerzung';
 
@@ -52,6 +56,9 @@ const ERWARTET_BEHALTEN = [
   'rtw_angefordert',
   'anlass',
   'rettungsmittel',
+  // LLH-2492 (Entscheidung Ruben 05.12.2026, LLH-2315): Pseudonym, die Palette findet die Person
+  // nach einem Neustart über die Patiententasche; ersetzt D9 aus `y18v58dt-pat-kern`.
+  'pat_nummer',
   // LLH-1612: Haushalt (Verweis) und Kostform (Katalogwert) halten die Registrierliste ohne Netz.
   'haushalt_id',
   'haushalt_nummer',
@@ -66,7 +73,6 @@ const ERWARTET_AUSGELASSEN = [
   'antreff_ort',
   'antreff_lat',
   'antreff_lon',
-  'pat_nummer',
   'transport_fachrichtung',
   'transport_at',
   'anlass_at',
@@ -189,7 +195,6 @@ describe('lagebildKuerzen', () => {
       'Diabetikerin',
       'unterkühlt',
       '53.07',
-      'A-4711',
       'psychiatrie',
       // LLH-1573: Rufnamen (Freitext) und Einsatznummer der Leitstelle bleiben vom Gerät fern.
       'RTW 1/83-1',
@@ -263,7 +268,7 @@ describe('lagebildKuerzen', () => {
   });
 });
 
-describe('lagebildKuerzen — Personenauswahl (LLH-1326, D9)', () => {
+describe('lagebildKuerzen — Personenauswahl (LLH-2492, ersetzt D9 aus y18v58dt)', () => {
   const AUSWAHL: PersonAuswahl[] = [
     {
       id: 1,
@@ -276,14 +281,24 @@ describe('lagebildKuerzen — Personenauswahl (LLH-1326, D9)', () => {
     { id: 2, registrier_nr: 13, status: 'erfasst', name: null, vorname: null },
   ];
 
-  it('lässt die PAT-Nummer aus und behält Nummer, Name und Status', () => {
+  it('behält die PAT-Nummer in Person und Personenauswahl', () => {
+    expect(PERSON_AUF_DER_PLATTE.pat_nummer).toBe('behalten');
+    expect(PERSONENAUSWAHL_AUF_DER_PLATTE.pat_nummer).toBe('behalten');
     const gekuerzt = lagebildKuerzen(eintrag(einsatzKeys.personenAuswahl(7), AUSWAHL)).state
       .data as Record<string, unknown>[];
     expect(gekuerzt).toEqual([
-      { id: 1, registrier_nr: 12, status: 'betroffen', name: 'Muster', vorname: 'Erika' },
+      {
+        id: 1,
+        registrier_nr: 12,
+        status: 'betroffen',
+        name: 'Muster',
+        vorname: 'Erika',
+        pat_nummer: '4711',
+      },
       { id: 2, registrier_nr: 13, status: 'erfasst', name: null, vorname: null },
     ]);
-    expect(JSON.stringify(gekuerzt)).not.toContain('4711');
+    const [p] = lagebildKuerzen(eintrag(einsatzKeys.personen(7), [VOLL])).state.data as Person[];
+    expect(p.pat_nummer).toBe('A-4711');
   });
 
   it('ist idempotent und lässt den Eingang stehen', () => {
@@ -294,12 +309,236 @@ describe('lagebildKuerzen — Personenauswahl (LLH-1326, D9)', () => {
   });
 });
 
+/** Eine Führungsstelle mit JEDEM Feld gesetzt — ein ausgelassenes Feld fiele sonst nicht auf. */
+const FS_VOLL: Fuehrungsstelle = {
+  art: 'ortsfest',
+  bezeichnung: 'TEL Rathaus',
+  rufname: 'Florian Musterstadt 10/1',
+  standort_adresse: 'Hauptstr. 1',
+  standort_lat: 53.07,
+  standort_lon: 8.8,
+  sprechgruppen: [
+    {
+      id: 4,
+      bezeichnung: '311',
+      betriebsart: 'TMO',
+      aktiv: true,
+      einsatz_lokal: false,
+      sortier: 1,
+    },
+  ],
+  fahrzeug_ids: [9],
+  einsatzleiter: {
+    art: 'extern',
+    name: 'Anna Schulz',
+    personal_noch_disponiert: false,
+    seit: '2026-12-05T08:00:00Z',
+  },
+  verbindungen: [{ id: 1, mittel: 'mobil', wert: '0171 4711', hinweis: 'Diensthandy' }],
+  vermerke: { rufname: { at: '2026-12-05T08:00:00Z', von: 'Bert Beispiel' } },
+};
+
+describe('lagebildKuerzen — eigene Führungsstelle (LLH-2492)', () => {
+  it('ordnet jedes Feld ein', () => {
+    const felder = Object.entries(FUEHRUNGSSTELLE_AUF_DER_PLATTE);
+    expect(
+      felder
+        .filter(([, w]) => w === 'auslassen')
+        .map(([f]) => f)
+        .sort(),
+    ).toEqual(['standort_adresse', 'verbindungen', 'vermerke']);
+    expect(Object.keys(FS_VOLL).sort()).toEqual(felder.map(([f]) => f).sort());
+  });
+
+  it('kürzt die Führungsstelle auf die Positivliste', () => {
+    const fs = lagebildKuerzen(eintrag(einsatzKeys.fuehrungsstelle(7), FS_VOLL)).state
+      .data as Fuehrungsstelle;
+    expect(fs).not.toHaveProperty('standort_adresse');
+    expect(fs).not.toHaveProperty('vermerke');
+    expect(fs.verbindungen).toEqual([]);
+    expect(fs).toMatchObject({
+      art: 'ortsfest',
+      bezeichnung: 'TEL Rathaus',
+      rufname: 'Florian Musterstadt 10/1',
+      standort_lat: 53.07,
+      standort_lon: 8.8,
+      sprechgruppen: FS_VOLL.sprechgruppen,
+      fahrzeug_ids: [9],
+      einsatzleiter: FS_VOLL.einsatzleiter,
+    });
+    expect((fs as unknown as Record<string, unknown>).nicht_geladen).toEqual([
+      'standort_adresse',
+      'verbindungen',
+      'vermerke',
+    ]);
+    expect(nichtGeladen(fs, 'verbindungen')).toBe(true);
+    expect(nichtGeladen(fs, 'standort_adresse')).toBe(true);
+    expect(nichtGeladen(fs, 'rufname')).toBe(false);
+    expect(nichtGeladen(FS_VOLL, 'verbindungen')).toBe(false);
+    const text = JSON.stringify(fs);
+    for (const wert of ['Hauptstr', '0171', 'Diensthandy', 'Bert Beispiel']) {
+      expect(text).not.toContain(wert);
+    }
+  });
+
+  // Nur ausgelassene Felder MIT Inhalt kommen in die Marke: ein leeres `verbindungen: []` heißt
+  // dann wahrheitsgemäß „keine“, und `fuehrungsstelleErfasst` erkennt eine Stelle, die nur
+  // Adresse oder Telefon trug.
+  it('markiert nur ausgelassene Felder, die Inhalt hatten', () => {
+    const kuerze = (fs: Fuehrungsstelle) =>
+      lagebildKuerzen(eintrag(einsatzKeys.fuehrungsstelle(7), fs)).state.data as unknown as Record<
+        string,
+        unknown
+      >;
+    const leer: Fuehrungsstelle = {
+      art: 'mobil',
+      sprechgruppen: [],
+      verbindungen: [],
+      fahrzeug_ids: [],
+    };
+    expect(kuerze(leer)).not.toHaveProperty('nicht_geladen');
+    expect(kuerze({ ...leer, standort_adresse: '  ', vermerke: {} })).not.toHaveProperty(
+      'nicht_geladen',
+    );
+    expect(kuerze({ ...leer, verbindungen: FS_VOLL.verbindungen }).nicht_geladen).toEqual([
+      'verbindungen',
+    ]);
+    expect(kuerze({ ...leer, standort_adresse: 'Hauptstr. 1' }).nicht_geladen).toEqual([
+      'standort_adresse',
+    ]);
+    expect(kuerze({ ...leer, vermerke: FS_VOLL.vermerke }).nicht_geladen).toEqual(['vermerke']);
+  });
+
+  it('behält die Marke beim zweiten Kürzen, obwohl die Verbindungen dann leer sind', () => {
+    const nurTelefon: Fuehrungsstelle = {
+      art: 'mobil',
+      sprechgruppen: [],
+      verbindungen: FS_VOLL.verbindungen,
+      fahrzeug_ids: [],
+    };
+    const einmal = lagebildKuerzen(eintrag(einsatzKeys.fuehrungsstelle(7), nurTelefon));
+    const zweimal = lagebildKuerzen(einmal);
+    expect(zweimal).toEqual(einmal);
+    expect(nichtGeladen(zweimal.state.data as Fuehrungsstelle, 'verbindungen')).toBe(true);
+  });
+
+  it('lässt eine Führungsstelle null unverändert', () => {
+    const leer = eintrag(einsatzKeys.fuehrungsstelle(7), null);
+    expect(lagebildKuerzen(leer)).toBe(leer);
+    const fehlt = eintrag(einsatzKeys.fuehrungsstelle(7), undefined);
+    expect(lagebildKuerzen(fehlt)).toBe(fehlt);
+  });
+
+  it('ist idempotent und lässt den Eingang stehen', () => {
+    const e = eintrag(einsatzKeys.fuehrungsstelle(7), FS_VOLL);
+    const einmal = lagebildKuerzen(e);
+    expect(lagebildKuerzen(einmal)).toEqual(einmal);
+    expect(e.state.data).toBe(FS_VOLL);
+    expect(FS_VOLL.standort_adresse).toBe('Hauptstr. 1');
+  });
+});
+
+const MITGLIED_VOLL: MitgliedAnzeige = {
+  aktiv: true,
+  anzeigename: 'Anna Schulz',
+  benutzer_id: 3,
+  benutzername: 'aschulz',
+  einsatz_rolle: 'fuehrungspersonal',
+  fuehrungsfunktion: 's2',
+  fuehrungsstelle: 'Lage',
+  fuehrungsstelle_anzeige: 'S2 Lage',
+  zugewiesen_at: '2026-12-05T08:00:00Z',
+};
+
+describe('lagebildKuerzen — Mitglieder (LLH-2492)', () => {
+  it('ordnet jedes Feld ein', () => {
+    const felder = Object.entries(MITGLIED_AUF_DER_PLATTE);
+    expect(felder.filter(([, w]) => w === 'auslassen').map(([f]) => f)).toEqual(['benutzername']);
+    expect(Object.keys(MITGLIED_VOLL).sort()).toEqual(felder.map(([f]) => f).sort());
+  });
+
+  it('kürzt Mitglieder um den Benutzernamen', () => {
+    const zwei = [MITGLIED_VOLL, { ...MITGLIED_VOLL, benutzer_id: 4, benutzername: 'bbeispiel' }];
+    const gekuerzt = lagebildKuerzen(eintrag(einsatzKeys.mitglieder(7), zwei)).state
+      .data as MitgliedAnzeige[];
+    expect(gekuerzt).toHaveLength(2);
+    for (const m of gekuerzt) {
+      expect(m).not.toHaveProperty('benutzername');
+      expect((m as unknown as Record<string, unknown>).nicht_geladen).toEqual(['benutzername']);
+      expect(nichtGeladen(m, 'benutzername')).toBe(true);
+      expect(nichtGeladen(m, 'anzeigename')).toBe(false);
+    }
+    expect(gekuerzt[0]).toEqual({
+      aktiv: true,
+      anzeigename: 'Anna Schulz',
+      benutzer_id: 3,
+      einsatz_rolle: 'fuehrungspersonal',
+      fuehrungsfunktion: 's2',
+      fuehrungsstelle: 'Lage',
+      fuehrungsstelle_anzeige: 'S2 Lage',
+      zugewiesen_at: '2026-12-05T08:00:00Z',
+      nicht_geladen: ['benutzername'],
+    });
+    expect(JSON.stringify(gekuerzt)).not.toContain('aschulz');
+  });
+
+  it('ist idempotent und lässt den Eingang stehen', () => {
+    const e = eintrag(einsatzKeys.mitglieder(7), [MITGLIED_VOLL]);
+    const einmal = lagebildKuerzen(e);
+    expect(lagebildKuerzen(einmal)).toEqual(einmal);
+    expect(MITGLIED_VOLL.benutzername).toBe('aschulz');
+  });
+});
+
 describe('nichtGeladen', () => {
   it('erkennt nur die ausgelassenen Felder eines gekürzten Datensatzes', () => {
     const [p] = lagebildKuerzen(eintrag(einsatzKeys.personen(7), [VOLL])).state.data as Person[];
     expect(nichtGeladen(p, 'notiz')).toBe(true);
     expect(nichtGeladen(p, 'antreff_lat')).toBe(true);
     expect(nichtGeladen(VOLL, 'notiz')).toBe(false);
+  });
+});
+
+describe('lagebildKuerzen — Schichtplan (LLH-2491)', () => {
+  const HELFER = {
+    id: 3,
+    name: 'Erika Muster',
+    organisation: 'DRK OV Nord',
+    kennung: 'H-17',
+    herkunft: 'Vorplanung',
+    qualifikationen: [2],
+    telefon: '0170 1234567',
+  };
+  const PLAN = { bloecke: [{ id: 1 }], helfer: [HELFER], naechste_pruefung_at: null };
+
+  it('lässt die Rufnummer der Helfer aus und markiert sie; Name und Organisation bleiben', () => {
+    const plan = lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), PLAN)).state.data as {
+      helfer: Record<string, unknown>[];
+      bloecke: unknown[];
+    };
+    const [h] = plan.helfer;
+    expect('telefon' in h).toBe(false);
+    expect(JSON.stringify(plan)).not.toContain('0170');
+    expect(h).toMatchObject({ id: 3, name: 'Erika Muster', organisation: 'DRK OV Nord' });
+    expect(plan.bloecke).toEqual([{ id: 1 }]);
+    expect(helferTelefonNichtGeladen(h)).toBe(true);
+    expect(helferTelefonNichtGeladen(HELFER)).toBe(false);
+  });
+
+  it('lässt einen Plan ohne Freigabe (helfer null) und die übrigen Ablösungs-Keys unberührt', () => {
+    const ohne = { bloecke: [], helfer: null };
+    expect(lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), ohne)).state.data).toBe(ohne);
+    const liste = [{ id: 1, telefon: 'x' }];
+    expect(
+      lagebildKuerzen(eintrag(['einsatz-abloesungen', 7, 'liste', 'laufend'], liste)).state.data,
+    ).toBe(liste);
+  });
+
+  it('ist idempotent und lässt den Eingang stehen', () => {
+    const einmal = lagebildKuerzen(eintrag(einsatzKeys.schichtplan(7), PLAN));
+    const zweimal = lagebildKuerzen(einmal);
+    expect(zweimal.state.data).toEqual(einmal.state.data);
+    expect(PLAN.helfer[0].telefon).toBe('0170 1234567');
   });
 });
 

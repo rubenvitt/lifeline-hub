@@ -1234,6 +1234,7 @@ describe('useKartenInteraktion — Betreuungsstelle (LFH-673)', () => {
     await waitFor(() => expect(erfolg).toHaveBeenCalledWith('Objekt verortet'));
     const keys = invalidiert.mock.calls.map((c) => c[0]?.queryKey);
     expect(keys).toContainEqual(einsatzKeys.tiere(1));
+    expect(keys).toContainEqual(einsatzKeys.tierMarker(1));
     expect(keys).toContainEqual(einsatzKeys.tier(1, 12));
   });
 
@@ -1259,6 +1260,7 @@ describe('useKartenInteraktion — Betreuungsstelle (LFH-673)', () => {
     await waitFor(() => {
       const keys = invalidiert.mock.calls.map((c) => c[0]?.queryKey);
       expect(keys).toContainEqual(einsatzKeys.tiere(1));
+      expect(keys).toContainEqual(einsatzKeys.tierMarker(1));
     });
   });
 });

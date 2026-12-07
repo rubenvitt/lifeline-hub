@@ -34,6 +34,7 @@ import {
   type WeitereKanalQuellen,
 } from './luecken';
 import { type Quelle } from '../api/abrufZustand';
+import { nichtGeladen } from '../offline/lagebildKuerzung';
 
 /**
  * Der Funkplan des Sachgebiets S6 (FwDV 100 Anlage 5, LFH-548) als reine Ableitung aus den
@@ -79,6 +80,11 @@ export interface FunkplanZeile {
    * nur Anzeige und Druck, nie Lagebericht (D5).
    */
   telefon: KommunikationsVerbindung[];
+  /**
+   * Die Verbindungen sind ohne Netz nicht geladen (LLH-2492, gekürzte Führungsstelle): die Zelle
+   * sagt „nicht geladen“, nicht „—“. Fehlt sonst.
+   */
+  telefonNichtGeladen?: true;
   children?: FunkplanZeile[];
 }
 
@@ -140,6 +146,7 @@ function fuehrungsstelleZeile(q: FuehrungsstelleQuelle): FunkplanZeile | null {
     leitung: einsatzleiterLeitung(einsatzleiterDarstellung(q)),
     ...funk(fs.sprechgruppen),
     telefon: telefonVerbindungen(fs.verbindungen),
+    ...(nichtGeladen(fs, 'verbindungen') ? { telefonNichtGeladen: true as const } : {}),
   };
 }
 

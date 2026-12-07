@@ -160,6 +160,20 @@ describe('Hinweisband am Spiegel (LLH-1492, Spec `einsatz-spiegel`)', () => {
     );
   });
 
+  it('nennt einen beantragten Schaden mit Typ und Ort und führt zur Schadenseite (LLH-2495)', () => {
+    expect(antragArtWort('schaden')).toBe('Schaden');
+    expect(
+      antragDatenText({
+        art: 'schaden',
+        daten: { typ: 'sachschaden', ausmass: 'mittel', ort: 'Mühlbachweg 18' } as never,
+      }),
+    ).toBe('Sachschaden · Mühlbachweg 18');
+    expect(antragDatenText({ art: 'schaden', daten: { typ: 'unbekannt' } as never })).toBe('');
+    expect(antragErfassungsort(7, { art: 'schaden', ziel: {} as never })).toBe(
+      '/einsaetze/7/schaeden?neu=1',
+    );
+  });
+
   it('führt „Neu erfassen“ an den Ort der Erfassung, mit lokalem Ziel', () => {
     expect(antragErfassungsort(7, { art: 'etb', ziel: {} as never })).toBe(
       '/einsaetze/7/etb?neu=1',

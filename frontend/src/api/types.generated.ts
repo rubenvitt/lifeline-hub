@@ -7976,8 +7976,8 @@ export interface components {
             id: number;
             name?: string | null;
             /**
-             * @description PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber.
-             *     Ohne Netz kürzt `lagebildKuerzen` sie weg (D9).
+             * @description PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber,
+             *     seit LLH-2492 auch nach einem Start ohne Netz (`lagebildKuerzen` behält sie).
              */
             pat_nummer?: string | null;
             /** Format: int64 */
@@ -9737,6 +9737,25 @@ export interface components {
          * @enum {string}
          */
         TierGeschlecht: "maennlich" | "weiblich" | "unbekannt";
+        /**
+         * @description Ein Tier als Marker der Lagekarte (LLH-2492, Lagebild ohne Netz): wie [`TierKarte`], aber ohne
+         *     `antreff_ort`. Die Route reicht den Marker auch an Geräte, die ihn offline vorhalten; der
+         *     Fundort als Freitext könnte Namen oder Anschrift des Halters tragen und bleibt deshalb im
+         *     Tier-Detail. Halter, Kennzeichnung und Notiz fehlen ebenso.
+         */
+        TierMarker: {
+            /** Format: double */
+            antreff_lat?: number | null;
+            /** Format: double */
+            antreff_lon?: number | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            registrier_nr: number;
+            rufname?: string | null;
+            spezies: components["schemas"]["Spezies"];
+            status: components["schemas"]["TierStatus"];
+        };
         /**
          * @description Status-Maschine eines Tiers (E‑4). Bewusst schlank — keine Sichtungskette wie
          *     bei Personen. String = CHECK-Constraint in `migrations/0031_einsatz_tier.sql`.

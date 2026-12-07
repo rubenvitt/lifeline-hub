@@ -157,5 +157,5 @@ Kennzahlenband: dessen Plätze folgen nur Festlegungen am Einsatz, nie einem Mes
 
 Ist ein Modul für die Person nicht freigegeben, steht seine Kennzahl als „—“ mit Grund, nie als 0;
 fällt eine Quelle aus, bleibt der Rest lesbar. Ohne Netz zeigt das Lagebild den zuletzt geladenen
-Stand der vorgehaltenen Daten; die Gefahrenmatrix und die Pegel gehören nicht dazu (Kapitel
-[Arbeiten ohne Netz](ohne-netz.md)).
+Stand der vorgehaltenen Daten, auch Gefahrenmatrix, Pegel und Wetter; Pegel und
+Warnungen nennen dabei ihre Mess- bzw. Abrufzeit (Kapitel [Arbeiten ohne Netz](ohne-netz.md)).

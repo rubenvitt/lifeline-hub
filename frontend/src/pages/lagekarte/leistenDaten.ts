@@ -38,6 +38,7 @@ import { BETREUUNG_SPERRGRUND, type BetreuungZugriff } from './betreuungEbene';
 import { BR_SPERRGRUND, type BrZugriff } from './brEbene';
 import { TIER_SPERRGRUND, type TierZugriff } from './tierEbene';
 import type { TierKartenEintrag } from './tierMarker';
+import { NICHT_GELADEN, nichtGeladen } from '../../offline/lagebildKuerzung';
 import { SPEZIES_META, TIER_STATUS } from '../tiere/tierHelfer';
 import { staerkeImRaum } from '../../bereitstellungsraum/brZahlen';
 import { ART_LABEL, evakuiertText, personenZahl } from '../../betreuung/betreuungText';
@@ -567,7 +568,12 @@ export function auswahlRaster(
       if (!fs) return [];
       return [
         { label: 'Art', wert: fs.art, mono: false },
-        { label: 'Adresse', wert: text(fs.standort_adresse), mono: false },
+        {
+          label: 'Adresse',
+          // Ohne Netz nicht geladen ist nicht leer (LLH-2492, gekürzte Führungsstelle).
+          wert: nichtGeladen(fs, 'standort_adresse') ? NICHT_GELADEN : text(fs.standort_adresse),
+          mono: false,
+        },
         { label: 'Rufname', wert: text(fs.rufname) },
       ];
     }
@@ -688,7 +694,6 @@ export function auswahlRaster(
         },
         { label: 'Tierart', wert: SPEZIES_META[t.spezies], mono: false },
         { label: 'Rufname', wert: text(t.rufname), mono: false },
-        { label: 'Fundort', wert: text(t.antreff_ort), mono: false },
       ];
     }
     // Bereitstellungsraum (LLH-1107): Zahlen nur aus `belegung` des Servers, Stärke nur über

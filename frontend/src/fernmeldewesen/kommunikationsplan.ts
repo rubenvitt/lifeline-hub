@@ -26,6 +26,7 @@ import {
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import type { Quelle } from '../api/abrufZustand';
 import { bedingungszeichenText } from './skizzenZeichen';
+import { nichtGeladen } from '../offline/lagebildKuerzung';
 
 /**
  * Kommunikationsplan des S6 (LFH-848): wer im Einsatz über welche Verbindung außerhalb des Funks
@@ -158,6 +159,11 @@ interface ZeileBasis {
    */
   kanaele: string[];
   verbindungen: VerbindungsAnzeige[];
+  /**
+   * Die Verbindungen sind ohne Netz nicht geladen (LLH-2492, gekürzte Führungsstelle): die Zelle
+   * sagt „nicht geladen“, nicht „—“. Fehlt sonst.
+   */
+  verbindungenNichtGeladen?: true;
 }
 
 export type KommunikationsZeile =
@@ -271,6 +277,9 @@ function fuehrungsstelleZeile(q: KommunikationsplanQuellen): KommunikationsZeile
     kanaele: [],
     ziel: einsatzdatenPfad(q.einsatzId),
     verbindungen: zustand === 'daten' ? anzeigen(schluessel, daten?.verbindungen ?? [], false) : [],
+    ...(daten && nichtGeladen(daten, 'verbindungen')
+      ? { verbindungenNichtGeladen: true as const }
+      : {}),
   };
 }
 

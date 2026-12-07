@@ -192,8 +192,38 @@ describe('ErinnerungKarte — fällig in Achtung wie im Überblick (LLH-1911)', 
   });
 
   it('eine noch nicht fällige trägt weder Chip noch Achtungsfarbe', () => {
-    renderKarte(<ErinnerungKarte erinnerung={erinnerung({ ist_faellig: false })} />);
+    renderKarte(
+      <ErinnerungKarte
+        erinnerung={erinnerung({ ist_faellig: false, faellig_at: '2099-01-01 10:00:00' })}
+      />,
+    );
     expect(document.querySelector('[data-lfh="status"][data-ton="achtung"]')).toBeNull();
     expect(screen.getByText(/fällig: /)).not.toHaveStyle({ color: farbenHell.achtungText });
+  });
+});
+
+describe('ErinnerungKarte — fällig mit der Seitenuhr (LLH-2491)', () => {
+  it('schlägt auf „fällig“ um, wenn die Zeit verstrichen ist, auch ohne neues Flag vom Server', () => {
+    // Ein Stand von der Platte ohne Netz: beim Abruf war sie noch nicht fällig.
+    renderKarte(
+      <ErinnerungKarte
+        erinnerung={erinnerung({ ist_faellig: false, faellig_at: '2026-06-11 10:00:00' })}
+      />,
+    );
+    const chip = document.querySelector(
+      `[data-lfh="status"][data-ton="${ERINNERUNG_FAELLIG.ton}"]`,
+    );
+    expect(chip).toHaveTextContent(ERINNERUNG_FAELLIG.wort);
+    expect(screen.getByText(/fällig: /)).toHaveStyle({ color: farbenHell.achtungText });
+  });
+
+  it('eine abgeschlossene bleibt ohne Chip, auch wenn ihre Zeit verstrichen ist', () => {
+    renderKarte(
+      <ErinnerungKarte
+        erinnerung={erinnerung({ ist_faellig: false, status: 'erledigt' })}
+        ansicht="abgeschlossen"
+      />,
+    );
+    expect(document.querySelector('[data-lfh="status"][data-ton="achtung"]')).toBeNull();
   });
 });

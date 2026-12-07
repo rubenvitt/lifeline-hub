@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Collapse, Form, Input } from 'antd';
+import { App, Collapse, Form, Input } from 'antd';
 import { Feld } from '../../components/instrument';
 import { SCHADEN_BESCHREIBUNG_MAX, SCHADEN_ORT_MAX } from '../../api/eingabegrenzen';
 import { istZuLang, zeichenGrenze, zeichenRegel } from '../../components/zeichenGrenze';
 import { Select } from '../../components/Select';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../../api/queryKeys';
-import { legeSchadenAn, type SchadenEingabe } from '../../api/einsatzSchaden';
+import type { SchadenEingabe } from '../../api/einsatzSchaden';
+import { useAuth } from '../../auth/AuthContext';
+import { erfasseSchadenOfflineFaehig } from '../../offline/schreiben';
+import { vorgemerktDauer, vorgemerktText } from '../../offline/vorgemerktText';
 import type { Ausmass, SchadenTyp } from '../../api/types';
 import { ErfassungsModal, type Speicherung } from '../../components/Erfassung';
 import FormularEingehaengt from '../../components/FormularEingehaengt';
@@ -95,10 +98,29 @@ export default function SchadenErfassenModal({ open, onClose, einsatzId, orgId, 
     form.setFieldValue('ort', gemerkterOrt(einsatzId));
   }, [einsatzId, form, formular.da, formular.jeDa, open]);
 
+  const { benutzer } = useAuth();
+  const { message } = App.useApp();
+  /*
+   * Ohne Netz vorgemerkt, am Spiegel beantragt (LLH-2495): `networkMode: 'always'`, sonst hielte
+   * TanStack die Mutation ohne Netz an, statt sie in die Warteschlange zu legen. Vorgemerkt zählt
+   * die Hülle als „nicht gesendet“, nicht als erfasst.
+   */
   const anlegenMutation = useMutation({
-    mutationFn: (v: { einsatzId: number; daten: SchadenEingabe }) =>
-      legeSchadenAn(v.einsatzId, v.daten),
-    onSuccess: (_schaden, v) => {
+    networkMode: 'always',
+    mutationFn: (v: { einsatzId: number; daten: SchadenEingabe }) => {
+      if (!benutzer) throw new Error('Nicht angemeldet');
+      const bezeichnung = `${TYP_LABEL[v.daten.typ]} · ${v.daten.ort}`;
+      return erfasseSchadenOfflineFaehig(benutzer.id, v.einsatzId, bezeichnung, v.daten);
+    },
+    onSuccess: (ergebnis, v) => {
+      if (ergebnis.zustand === 'vorgemerkt') {
+        message.warning(vorgemerktText(ergebnis.grund, 'Schaden'), vorgemerktDauer(ergebnis.grund));
+        return;
+      }
+      if (ergebnis.zustand === 'beantragt') {
+        message.info('Beantragt: Schaden');
+        return;
+      }
       qc.invalidateQueries({ queryKey: einsatzKeys.schaeden(v.einsatzId) });
       qc.invalidateQueries({ queryKey: einsatzKeys.etb(v.einsatzId) });
     },
@@ -124,7 +146,8 @@ export default function SchadenErfassenModal({ open, onClose, einsatzId, orgId, 
    */
   async function onErfassen(daten: SchadenFormular) {
     const ort = ortFelder(daten.ort);
-    await anlegenMutation.mutateAsync({
+    // Das Ergebnis geht an die Hülle: „vorgemerkt“ zählt sie als nicht gesendet (LLH-1758).
+    return anlegenMutation.mutateAsync({
       einsatzId,
       daten: {
         typ: daten.typ,

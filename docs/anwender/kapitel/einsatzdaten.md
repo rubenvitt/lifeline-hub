@@ -2,7 +2,7 @@
 titel: Einsatzdaten und Führungsstelle
 gruppen: [fuehrung]
 reihenfolge: 120
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/feld_cas.rs, src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, src/live/praesenz.rs, src/routes/praesenz.rs]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/components/druck/useDruckNebenwege.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/feld_cas.rs, src/einsatz/feld_vermerk.rs, frontend/src/instanz/FuehrungPaneel.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/anzeige/KoordinatenEingabe.tsx, frontend/src/fernmeldewesen/rufnameVorschlaege.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/routes/einsatz.rs, src/routes/einsatz_fuehrungsstelle.rs, src/einsatz/repo.rs, frontend/src/pages/EinsatzleiterAngabe.tsx, frontend/src/einsatz/einsatzleiter.ts, src/einsatz/fuehrungsstelle.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/anzeige/Ortsfeld.tsx, frontend/src/anzeige/Kartenausschnitt.tsx, frontend/src/anzeige/KarteWaehlen.tsx, src/routes/ort_suche.rs, src/geocoding/offline.rs, src/routes/ort_vorschau.rs, frontend/src/programmpunkt/AblaufPaneel.tsx, src/routes/programmpunkt.rs, frontend/src/live/praesenz.ts, src/live/praesenz.rs, src/routes/praesenz.rs, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -269,7 +269,9 @@ meldende Stelle darf höchstens 200 Zeichen lang sein.
 
 ### Ohne Netz
 
-Die Angaben des Einsatzkopfs bleiben ohne Netz lesbar, die eigene Führungsstelle nicht (siehe
-[Arbeiten ohne Netz](ohne-netz.md)). Die Adresssuche ist ohne Netz gesperrt („Adresssuche ohne
+Die Angaben des Einsatzkopfs und der eigenen Führungsstelle bleiben ohne Netz lesbar (siehe
+[Arbeiten ohne Netz](ohne-netz.md)). Nach einem Neuladen ohne Netz stehen bei der Führungsstelle
+die Adresse unter „Standort“ und „Telefon und weitere Verbindungen“ als „nicht geladen“ und lassen
+sich nicht bearbeiten; die Koordinate steht weiter da. Die Adresssuche ist ohne Netz gesperrt („Adresssuche ohne
 Netz nicht verfügbar“). Gemeint ist das Gerät ohne Verbindung zum Server; fehlt nur dem Server
 das Internet, sucht die Adresssuche weiter in den Offline-Karten.

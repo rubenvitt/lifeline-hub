@@ -9,6 +9,7 @@ import type {
 } from '../../api/types';
 import type { PersonEintragAktion } from '../../offline/personEintrag';
 import { ANLIEGEN_LABEL } from '../../infotelefon/labels';
+import { TYP_LABEL } from '../../pages/schaeden/schadenHelfer';
 import { vormerkungText } from '../../personen/personEintragSpeichern';
 import {
   betreuungsstellePfad,
@@ -19,6 +20,7 @@ import {
   meldungenPfad,
   personDetailPfad,
   personenPfad,
+  schaedenPfad,
   verpflegungAusgabePfad,
 } from '../../routing/deeplinks';
 
@@ -111,6 +113,7 @@ const ART_WORT: Readonly<Record<string, string>> = {
   abmeldung: 'Abmeldung',
   eintreffen: 'Eintreffen',
   ausgabe: 'Verpflegungsausgabe',
+  schaden: 'Schaden',
   anruf: 'Anruf',
 };
 
@@ -226,6 +229,14 @@ export function antragDatenText(
       const ids = (d as { person_ids?: unknown } | null)?.person_ids;
       return Array.isArray(ids) && ids.length > 0 ? personenAnzahl(ids.length) : '';
     }
+    case 'schaden': {
+      // LLH-2495: Typ und Ort wie an der Schadenseite; ein unbekannter Typ ergibt nichts.
+      const typ = zeichenkette(d, 'typ');
+      const wort = typ != null ? (TYP_LABEL as Record<string, string>)[typ] : undefined;
+      if (!wort) return '';
+      const ort = zeichenkette(d, 'ort');
+      return ort ? `${wort} · ${ort}` : wort;
+    }
     case 'eintreffen':
       return d != null && typeof d === 'object' && (d as { unangemeldet?: unknown }).unangemeldet
         ? 'unangemeldete Kraft'
@@ -293,6 +304,8 @@ export function antragErfassungsort(
       const bid = zielZahl(a.ziel, 'bid');
       return bid == null ? null : bereitstellungsraumDetailPfad(einsatzId, bid);
     }
+    case 'schaden':
+      return schaedenPfad(einsatzId, { neu: true });
     case 'ausgabe': {
       const zid = zielZahl(a.ziel, 'zid');
       return zid == null ? null : verpflegungAusgabePfad(einsatzId, zid);

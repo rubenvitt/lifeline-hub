@@ -766,8 +766,8 @@ gesperrt mit „Keine Berechtigung“ und findet keine Sammelstelle in der Suche
 
 Die Ebene „Tiere“ zeigt offene und vermisste Tiere mit Koordinate mit dem taktischen Zeichen für
 ein Tier, beschriftet mit Registriernummer und Spezies, etwa „T-003 (Hund)“; ein vermisstes Tier
-liegt auf einer Scheibe in Achtung-Farbe und trägt zusätzlich „vermisst“. Ein abgeschlossenes Tier fehlt. Ausgewählt zeigt die Karte Status, Spezies, Rufname
-und Fundort und springt mit „Im Fachmodul öffnen“ zur Seite des Tiers. Verortet wird ein Tier aus
+liegt auf einer Scheibe in Achtung-Farbe und trägt zusätzlich „vermisst“. Ein abgeschlossenes Tier fehlt. Ausgewählt zeigt die Karte Status, Spezies und
+Rufname und springt mit „Im Fachmodul öffnen“ zur Seite des Tiers. Verortet wird ein Tier aus
 seiner Seite heraus oder in der Leiste unter „Objekte“ (Kapitel [Tiere](tiere.md)). Wer das Modul Tiere
 nicht sehen darf, sieht die Ebene gesperrt mit „Keine Berechtigung“ und findet kein Tier in der
 Suche.
@@ -777,15 +777,15 @@ Suche.
 Trägt die eigene Führungsstelle in den Einsatzdaten eine Koordinate, steht sie auf der Karte mit
 dem Zeichen „Befehlsstelle“ und ihrer Bezeichnung, in der Ebene „Führungsstelle“. Auf der Karte
 lässt sie sich weder verschieben noch verorten; ihr Standort wird in den Einsatzdaten gepflegt
-(Kapitel [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Nach einem Neuladen ohne Netz und
-in einem gesicherten Lagestand fehlt sie.
+(Kapitel [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Nach einem Neuladen ohne Netz
+bleibt sie auf der Karte; ausgewählt steht ihre Adresse dann als „nicht geladen“. In einem
+gesicherten Lagestand fehlt sie.
 
 ### Ohne Netz
 
 Zonen, Zeichen, Gefahrengebiete, Schäden, Lagemeldungen, Kartenbilder und die übrigen Objekte der
 Karte hält die App für die Arbeit ohne Netz vor (Kapitel [Arbeiten ohne Netz](ohne-netz.md)).
-Das gilt auch für die Bereitstellungsräume. Ausgenommen sind die Tiere: nach einem Neuladen ohne
-Netz fehlen sie auf der Karte.
+Das gilt auch für die Bereitstellungsräume, die Tiere und die eigene Führungsstelle.
 
 Die Kartengrundlage ist davon getrennt: Eine Online-Karte holt der Server aus dem Internet,
 „Offline“ zeigt eine Karte, die auf dem Server selbst liegt, und kommt ohne Internet aus. Ist eine

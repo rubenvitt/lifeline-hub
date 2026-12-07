@@ -1,5 +1,5 @@
 import { EINSATZ_KEYS } from '../api/queryKeys';
-import type { Person, PersonAuswahl } from '../api/types';
+import type { Fuehrungsstelle, MitgliedAnzeige, Person, PersonAuswahl } from '../api/types';
 import { GAENGIGE_ARTEN } from '../nachforderungen/artVorschlaege';
 
 /**
@@ -55,9 +55,11 @@ export const PERSON_AUF_DER_PLATTE = {
   aktueller_verbleib_status: 'behalten',
   aktuelle_verbleib_betreuungsstelle_id: 'behalten',
   // LLH-1326 (Change y18v58dt-pat-kern, design.md D9): die Kontamination ist eine
-  // Statuskategorie wie die Sichtung und warnt die Kräfte auch ohne Netz; die PAT-Nummer
-  // verknüpft die Person mit der Papiertasche und bleibt vom Gerät fern.
-  pat_nummer: 'auslassen',
+  // Statuskategorie wie die Sichtung und warnt die Kräfte auch ohne Netz.
+  // LLH-2492 (Entscheidung Ruben 05.12.2026, LLH-2315; ersetzt D9 aus `y18v58dt-pat-kern`): die
+  // PAT-Nummer ist ein Pseudonym und bleibt auf dem Gerät, damit die Suche über die
+  // Patiententasche auch nach einem Neustart ohne Netz findet. Die Fachrichtung bleibt draußen.
+  pat_nummer: 'behalten',
   kontamination: 'behalten',
   // LLH-1325 (design.md D9): Priorität und Art ordnen den Abtransport auch ohne Netz; die
   // Fachrichtung ist diagnosenah, die Zeit des Stands braucht ohne Netz niemand.
@@ -98,8 +100,9 @@ export const PERSON_AUF_DER_PLATTE = {
 
 /**
  * Die Personenauswahl (LFH-940) hält Sprungpalette und Auswahlfelder ohne Netz am Leben: Nummer,
- * Name und Status bleiben. Die PAT-Nummer bleibt draußen wie in der Vollliste (LLH-1326, D9);
- * ohne Netz findet die Palette eine Person darum nicht über sie (Spec `sprungpalette`).
+ * Name und Status bleiben, seit LLH-2492 auch die PAT-Nummer wie in der Vollliste (Entscheidung
+ * Ruben 05.12.2026, LLH-2315; ersetzt D9 aus `y18v58dt-pat-kern`): die Palette findet eine Person
+ * nach einem Neustart ohne Netz über die Patiententasche (Spec `sprungpalette`).
  */
 export const PERSONENAUSWAHL_AUF_DER_PLATTE = {
   id: 'behalten',
@@ -107,21 +110,71 @@ export const PERSONENAUSWAHL_AUF_DER_PLATTE = {
   status: 'behalten',
   name: 'behalten',
   vorname: 'behalten',
-  pat_nummer: 'auslassen',
+  pat_nummer: 'behalten',
 } as const satisfies Record<keyof PersonAuswahl, 'behalten' | 'auslassen'>;
 
-type PersonFeld = keyof typeof PERSON_AUF_DER_PLATTE;
+/**
+ * Die eigene Führungsstelle (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315): Funkplan,
+ * Kommunikationsplan, Skizze, Organigramm und Lagekarte brauchen sie ohne Netz. Behalten wird,
+ * was die Stelle als Ort und im Funk beschreibt; ausgelassen sind Adresse und Verbindungen
+ * (LFH-849: Telefon und Adresse sind personenbezogen, sie werden geschwärzt) und die
+ * Änderungsvermerke (Namen). Der gekürzte Datensatz trägt `verbindungen: []`, weil das Feld
+ * Pflicht ist; die Marke (`nichtGeladen`) nennt die ausgelassenen Felder, die Inhalt hatten
+ * (`fuehrungsstelleKuerzen`). Nur ohne Marke heißt die leere Liste „keine“.
+ */
+export const FUEHRUNGSSTELLE_AUF_DER_PLATTE = {
+  art: 'behalten',
+  bezeichnung: 'behalten',
+  rufname: 'behalten',
+  standort_lat: 'behalten',
+  standort_lon: 'behalten',
+  sprechgruppen: 'behalten',
+  fahrzeug_ids: 'behalten',
+  einsatzleiter: 'behalten',
+  standort_adresse: 'auslassen',
+  verbindungen: 'auslassen',
+  vermerke: 'auslassen',
+} as const satisfies Record<keyof Fuehrungsstelle, 'behalten' | 'auslassen'>;
 
-const BEHALTEN = (Object.keys(PERSON_AUF_DER_PLATTE) as PersonFeld[]).filter(
-  (f) => PERSON_AUF_DER_PLATTE[f] === 'behalten',
-);
-const AUSGELASSEN = (Object.keys(PERSON_AUF_DER_PLATTE) as PersonFeld[])
-  .filter((f) => PERSON_AUF_DER_PLATTE[f] === 'auslassen')
-  .sort();
+/**
+ * Die Mitglieder des Einsatzes (LLH-2492): die Besetzung in Kommunikationsplan, Organigramm und
+ * Skizze lebt davon. Ausgelassen ist nur der Benutzername, die Anmeldekennung; der Anzeigename
+ * bleibt.
+ */
+export const MITGLIED_AUF_DER_PLATTE = {
+  aktiv: 'behalten',
+  anzeigename: 'behalten',
+  benutzer_id: 'behalten',
+  benutzername: 'auslassen',
+  einsatz_rolle: 'behalten',
+  fuehrungsfunktion: 'behalten',
+  fuehrungsstelle: 'behalten',
+  fuehrungsstelle_anzeige: 'behalten',
+  zugewiesen_at: 'behalten',
+} as const satisfies Record<keyof MitgliedAnzeige, 'behalten' | 'auslassen'>;
 
-const AUSWAHL_BEHALTEN = (
-  Object.keys(PERSONENAUSWAHL_AUF_DER_PLATTE) as (keyof typeof PERSONENAUSWAHL_AUF_DER_PLATTE)[]
-).filter((f) => PERSONENAUSWAHL_AUF_DER_PLATTE[f] === 'behalten');
+type Positivliste = Readonly<Record<string, 'behalten' | 'auslassen'>>;
+
+function felder(liste: Positivliste, wert: 'behalten' | 'auslassen'): string[] {
+  return Object.keys(liste)
+    .filter((f) => liste[f] === wert)
+    .sort();
+}
+
+const BEHALTEN = felder(PERSON_AUF_DER_PLATTE, 'behalten');
+const AUSGELASSEN = felder(PERSON_AUF_DER_PLATTE, 'auslassen');
+const AUSWAHL_BEHALTEN = felder(PERSONENAUSWAHL_AUF_DER_PLATTE, 'behalten');
+const FS_BEHALTEN = felder(FUEHRUNGSSTELLE_AUF_DER_PLATTE, 'behalten');
+const FS_AUSGELASSEN = felder(FUEHRUNGSSTELLE_AUF_DER_PLATTE, 'auslassen');
+const MITGLIED_BEHALTEN = felder(MITGLIED_AUF_DER_PLATTE, 'behalten');
+const MITGLIED_AUSGELASSEN = felder(MITGLIED_AUF_DER_PLATTE, 'auslassen');
+
+/** Nur die Felder der Positivliste, als neues Objekt. */
+function nurBehaltene(quelle: Record<string, unknown>, behalten: readonly string[]) {
+  const gekuerzt: Record<string, unknown> = {};
+  for (const feld of behalten) if (feld in quelle) gekuerzt[feld] = quelle[feld];
+  return gekuerzt;
+}
 
 /**
  * Marke am gekürzten Datensatz (D3): die Felder, die ohne Netz nicht geladen sind. Am Datensatz
@@ -167,9 +220,7 @@ export const RETTUNGSMITTEL_NEUTRAL = 'Rettungsmittel';
 
 function personKuerzen(p: unknown): unknown {
   if (p === null || typeof p !== 'object') return p;
-  const quelle = p as Record<string, unknown>;
-  const gekuerzt: Record<string, unknown> = {};
-  for (const feld of BEHALTEN) if (feld in quelle) gekuerzt[feld] = quelle[feld];
+  const gekuerzt = nurBehaltene(p as Record<string, unknown>, BEHALTEN);
   if ('rettungsmittel' in gekuerzt) {
     gekuerzt.rettungsmittel = rettungsmittelKuerzen(gekuerzt.rettungsmittel);
   }
@@ -181,10 +232,74 @@ function personKuerzen(p: unknown): unknown {
  *  Auswahl zeigt kein ausgelassenes Feld an. */
 function auswahlKuerzen(p: unknown): unknown {
   if (p === null || typeof p !== 'object') return p;
-  const quelle = p as Record<string, unknown>;
-  const gekuerzt: Record<string, unknown> = {};
-  for (const feld of AUSWAHL_BEHALTEN) if (feld in quelle) gekuerzt[feld] = quelle[feld];
-  return gekuerzt;
+  return nurBehaltene(p as Record<string, unknown>, AUSWAHL_BEHALTEN);
+}
+
+/** Trägt dieses ausgelassene Feld der Führungsstelle Inhalt? Nur dann kommt es in die Marke. */
+function hatInhalt(wert: unknown): boolean {
+  if (typeof wert === 'string') return wert.trim() !== '';
+  if (Array.isArray(wert)) return wert.length > 0;
+  if (wert !== null && typeof wert === 'object') return Object.keys(wert).length > 0;
+  return false;
+}
+
+/**
+ * Die Führungsstelle; `verbindungen: []`, weil das Feld Pflicht ist. Die Marke nennt nur die
+ * ausgelassenen Felder, die Inhalt hatten (LLH-2492): ein leeres `verbindungen` heißt dann
+ * wahrheitsgemäß „keine“, und `fuehrungsstelleErfasst` erkennt eine Stelle, die nur Adresse oder
+ * Telefon trug. Ohne solches Feld keine Marke. Wiederholt angewandt gleich: eine vorhandene Marke
+ * bleibt, auch wenn das Feld dann leer ist.
+ */
+function fuehrungsstelleKuerzen(fs: unknown): unknown {
+  if (fs === null || typeof fs !== 'object') return fs;
+  const quelle = fs as Record<string, unknown>;
+  const alteMarke = Array.isArray(quelle[MARKE]) ? (quelle[MARKE] as unknown[]) : [];
+  const marke = FS_AUSGELASSEN.filter((f) => hatInhalt(quelle[f]) || alteMarke.includes(f));
+  return {
+    ...nurBehaltene(quelle, FS_BEHALTEN),
+    verbindungen: [],
+    ...(marke.length > 0 ? { [MARKE]: marke } : {}),
+  };
+}
+
+function mitgliedKuerzen(m: unknown): unknown {
+  if (m === null || typeof m !== 'object') return m;
+  return {
+    ...nurBehaltene(m as Record<string, unknown>, MITGLIED_BEHALTEN),
+    [MARKE]: [...MITGLIED_AUSGELASSEN],
+  };
+}
+
+/**
+ * Schichtplan ohne Netz (LLH-2491): die Helferliste bleibt lesbar, ihre Rufnummern bleiben vom
+ * Gerät fern wie jede andere Rufnummer im Lagebild (Kontaktdaten, nicht Lage). Name,
+ * Organisation, Kennung und Qualifikationen bleiben: die Ablösung plant ohne Netz mit ihnen.
+ * Die Marke `nicht_geladen` am Helfer nennt die Rufnummer. Wiederholt angewandt gleich.
+ */
+function schichtplanKuerzen(plan: unknown): unknown {
+  if (plan === null || typeof plan !== 'object') return plan;
+  const helfer = (plan as { helfer?: unknown }).helfer;
+  if (!Array.isArray(helfer)) return plan;
+  return {
+    ...plan,
+    helfer: helfer.map((h: unknown) => {
+      if (h === null || typeof h !== 'object') return h;
+      const rest: Record<string, unknown> = { ...h };
+      delete rest.telefon;
+      return { ...rest, [MARKE]: ['telefon'] };
+    }),
+  };
+}
+
+/** Ist die Rufnummer dieses Helfers ohne Netz nicht geladen? Dann ist sie weder leer noch offen. */
+export function helferTelefonNichtGeladen(h: object): boolean {
+  const marke = (h as { [MARKE]?: unknown })[MARKE];
+  return Array.isArray(marke) && marke.includes('telefon');
+}
+
+/** Ist dieser Key der Schichtplan selbst (nicht ein Wechsel darunter)? */
+function istSchichtplan(key: readonly unknown[]): boolean {
+  return key.length === 3 && key[0] === EINSATZ_KEYS.abloesungen && key[2] === 'schichtplan';
 }
 
 /**
@@ -211,34 +326,48 @@ export function belegungNotizNichtGeladen(b: object): boolean {
   return Array.isArray(marke) && marke.includes('notiz');
 }
 
-/** Projektion je Prefix: die Vollliste der Personen und ihre Auswahl. */
+/** Projektion je Prefix einer Liste: sie gilt je Element. */
 const KUERZUNG: Partial<Record<string, (p: unknown) => unknown>> = {
   [EINSATZ_KEYS.personen]: personKuerzen,
   [EINSATZ_KEYS.personenAuswahl]: auswahlKuerzen,
+  [EINSATZ_KEYS.mitglieder]: mitgliedKuerzen,
 };
 
-/** Projektion je Prefix für einen Eintrag, der ein einzelnes Objekt ist. */
-const KUERZUNG_OBJEKT: Partial<Record<string, (d: unknown) => unknown>> = {
+/** Projektion je Prefix eines einzelnen Objekts: sie gilt dem Objekt selbst. */
+const KUERZUNG_EINZELN: Partial<Record<string, (d: unknown) => unknown>> = {
+  [EINSATZ_KEYS.fuehrungsstelle]: fuehrungsstelleKuerzen,
   [EINSATZ_KEYS.uhsDetail]: uhsDetailKuerzen,
 };
 
 /** Kürzt einen Eintrag des Lagebilds, falls sein Prefix eine Projektion hat; sonst derselbe
- *  Eintrag. Erzeugt neue Objekte, der Eingang bleibt unverändert. */
+ *  Eintrag. Listen je Element, Einzelobjekte als Ganzes; `null`/`undefined` bleiben, wie sie
+ *  sind. Erzeugt neue Objekte, der Eingang bleibt unverändert. */
 export function lagebildKuerzen<
   E extends { queryKey: readonly unknown[]; state: { data?: unknown } },
 >(eintrag: E): E {
   const daten = eintrag.state.data;
-  const objekt =
-    typeof eintrag.queryKey[0] === 'string' ? KUERZUNG_OBJEKT[eintrag.queryKey[0]] : undefined;
-  if (objekt) return { ...eintrag, state: { ...eintrag.state, data: objekt(daten) } };
-  const kuerzen =
-    typeof eintrag.queryKey[0] === 'string' ? KUERZUNG[eintrag.queryKey[0]] : undefined;
-  if (!kuerzen || !Array.isArray(daten)) return eintrag;
-  return { ...eintrag, state: { ...eintrag.state, data: daten.map(kuerzen) } };
+  if (istSchichtplan(eintrag.queryKey)) {
+    const plan = schichtplanKuerzen(daten);
+    return plan === daten ? eintrag : { ...eintrag, state: { ...eintrag.state, data: plan } };
+  }
+  const prefix = eintrag.queryKey[0];
+  if (typeof prefix !== 'string') return eintrag;
+  const jeElement = KUERZUNG[prefix];
+  if (jeElement && Array.isArray(daten)) {
+    return { ...eintrag, state: { ...eintrag.state, data: daten.map(jeElement) } };
+  }
+  const einzeln = KUERZUNG_EINZELN[prefix];
+  if (einzeln && daten != null && typeof daten === 'object' && !Array.isArray(daten)) {
+    return { ...eintrag, state: { ...eintrag.state, data: einzeln(daten) } };
+  }
+  return eintrag;
 }
 
-/** Ist dieses Feld der Person ohne Netz nicht geladen? Dann ist es weder leer noch offen. */
-export function nichtGeladen(p: object, feld: PersonFeld): boolean {
-  const marke = (p as { [MARKE]?: unknown })[MARKE];
+/** Was eine Anzeige an einem ausgelassenen Feld zeigt (`offline/NichtGeladen.tsx`). */
+export const NICHT_GELADEN = 'nicht geladen';
+
+/** Ist dieses Feld des Datensatzes ohne Netz nicht geladen? Dann ist es weder leer noch offen. */
+export function nichtGeladen<T extends object>(datensatz: T, feld: keyof T & string): boolean {
+  const marke = (datensatz as { [MARKE]?: unknown })[MARKE];
   return Array.isArray(marke) && marke.includes(feld);
 }

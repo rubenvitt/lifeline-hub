@@ -42,6 +42,11 @@ pub struct NeueDaten<'a> {
     pub geschaedigt_kontakt: Option<&'a str>,
     pub geschaedigt_personal_id: Option<i64>,
     pub geschaedigt_organisation_id: Option<i64>,
+    /// Idempotenzschlüssel der Offline-Warteschlange (LLH-2495); `None` = ohne Replay.
+    pub client_id: Option<&'a str>,
+    /// Erfassungszeitpunkt (DB-Format, UTC) eines vorgemerkten Schadens; `None` = jetzt.
+    /// `geaendert_at` bleibt die Zeit des Schreibens: sie ist die CAS-Basis (LLH-1414).
+    pub erfasst_at: Option<&'a str>,
 }
 
 #[derive(Debug, Default)]
@@ -367,6 +372,24 @@ pub async fn laden(
     .ok_or(AppError::NotFound)
 }
 
+/// Der Schaden mit dem Idempotenzschlüssel `client_id` im Einsatz (LLH-2495, Replay einer
+/// vorgemerkten Erfassung), auch storniert: das Replay meldet, was angelegt wurde.
+pub async fn mit_client_id(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    client_id: &str,
+) -> Result<Option<SchadenAnzeige>, AppError> {
+    Ok(
+        sqlx::query_as::<_, SchadenAnzeige>(sqlx::AssertSqlSafe(format!(
+            "{SELECT_ALLE} WHERE s.einsatz_id = ? AND s.client_id = ?"
+        )))
+        .bind(einsatz_id)
+        .bind(client_id)
+        .fetch_optional(pool)
+        .await?,
+    )
+}
+
 /// Wie [`laden`], aber auf einer offenen Connection/Transaktion (für den In-Tx-Reload
 /// beim atomaren Anlegen — liefert die frische Anzeige samt geparster Felder für ETB-Text
 /// und Response in EINER Tx).
@@ -418,9 +441,10 @@ pub async fn anlegen_tx(
             (einsatz_id, registrier_nr, status, typ, ausmass, ort, beschreibung, \
              geschaedigt_person_id, geschaedigt_kontakt, geschaedigt_personal_id, \
              geschaedigt_organisation_id, erfasst_von, geaendert_von, lat, lon, \
-             gefahrenart, schadensgrad) \
+             gefahrenart, schadensgrad, client_id, erfasst_at) \
          SELECT ?1, COALESCE(MAX(registrier_nr), 0) + 1, 'offen', ?2, ?3, ?4, \
-                COALESCE(?5, ''), ?6, ?7, ?9, ?10, ?8, ?8, ?11, ?12, ?13, ?14 \
+                COALESCE(?5, ''), ?6, ?7, ?9, ?10, ?8, ?8, ?11, ?12, ?13, ?14, ?15, \
+                COALESCE(?16, strftime('%Y-%m-%d %H:%M:%S','now')) \
          FROM einsatz_schaden WHERE einsatz_id = ?1 \
          RETURNING id, registrier_nr",
     )
@@ -438,6 +462,8 @@ pub async fn anlegen_tx(
     .bind(daten.lon)
     .bind(daten.gefahrenart)
     .bind(daten.schadensgrad)
+    .bind(daten.client_id)
+    .bind(daten.erfasst_at)
     .fetch_one(&mut *conn)
     .await?;
 
@@ -706,6 +732,8 @@ mod tests {
             geschaedigt_kontakt: None,
             geschaedigt_personal_id: None,
             geschaedigt_organisation_id: None,
+            client_id: None,
+            erfasst_at: None,
         }
     }
 

@@ -12,6 +12,8 @@ interface ErinnerungListeProps {
   onQuittieren: (id: number) => void;
   /** Grund der zuletzt abgelehnten Aktion je Erinnerung (`grund` aus `useZeilenFehler`). */
   zeilenFehler?: (id: number) => ZeilenGrund | null;
+  /** Auf diesem Gerät vorgemerkter Abschluss je Erinnerung (LLH-2495). */
+  vorgemerkt?: (id: number) => 'erledigt' | 'quittiert' | undefined;
   /** Per `?erinnerung=` angesprungene Erinnerung (LLH-1429): ihre Karte wird hervorgehoben. */
   hervorgehobenId?: number | null;
   /** Text der leeren Liste; eine eingegrenzte Liste nennt die leere Menge (LLH-2428). */
@@ -26,6 +28,7 @@ export default function ErinnerungListe({
   onErledigen,
   onQuittieren,
   zeilenFehler,
+  vorgemerkt,
   hervorgehobenId,
   leerTitel = 'Keine Erinnerungen',
 }: ErinnerungListeProps) {
@@ -41,6 +44,7 @@ export default function ErinnerungListe({
           onErledigen={onErledigen}
           onQuittieren={onQuittieren}
           fehlerGrund={zeilenFehler?.(e.id) ?? null}
+          vorgemerkt={vorgemerkt?.(e.id)}
           hervorgehoben={e.id === hervorgehobenId}
         />
       ))}

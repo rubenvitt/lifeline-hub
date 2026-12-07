@@ -14,10 +14,11 @@ ignore = [
     # Angreifer mit einem Entschlüsselungs-Orakel den PRIVATEN Schlüssel rekonstruieren
     # kann. Severity 5.9 (medium).
     #
-    # Kein Upgrade möglich: die Advisory sagt ausdrücklich „No fixed upgrade is available"
-    # — es gibt bis heute keine gefixte rsa-Version. Der Pfad ist
-    # rsa 0.9.10 ← openidconnect 4.0.1 ← lifeline-hub, also transitiv und nicht abwählbar,
-    # solange OIDC/SSO unterstützt wird.
+    # Kein Upgrade möglich: seit 08.11.2026 gibt es rsa 0.10.0 mit konstanter Laufzeit (die
+    # Advisory nennt sie seit 04.12.2026 als Fix, Dependabot-Alert #83). Der Pfad ist aber
+    # rsa 0.9.10 ← openidconnect 4.1.0 ← lifeline-hub, und openidconnect verlangt auch in der
+    # neuesten Version 4.1.0 `rsa ^0.9.2`; transitiv und nicht abwählbar, solange OIDC/SSO
+    # unterstützt wird. (rsa 0.10.0 über crypto-glue ← webauthn-rs ist schon gehoben.)
     #
     # Warum das Risiko hier nicht trägt: lifeline-hub ist OIDC-*Client* (Relying Party).
     # In dieser Rolle wird RSA ausschließlich zum PRÜFEN von Signaturen benutzt — mit dem
@@ -27,7 +28,7 @@ ignore = [
     # Orakel, das mit dem privaten Schlüssel entschlüsselt. Diese Operation existiert in
     # diesem Programm nicht.
     #
-    # Neu bewerten, wenn: (a) eine gefixte rsa-Version erscheint (dann Ignore streichen),
+    # Neu bewerten, wenn: (a) openidconnect auf rsa 0.10 geht (dann heben, Ignore streichen),
     # (b) das Projekt anfängt, verschlüsselte ID-Tokens (JWE) zu entgegenzunehmen oder
     # selbst als OIDC-*Provider* aufzutreten — dann kämen private-key-Operationen ins
     # Spiel und die Begründung oben fiele weg.

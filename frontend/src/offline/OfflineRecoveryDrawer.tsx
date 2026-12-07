@@ -46,7 +46,7 @@ import {
   type OfflineSchreibaktion,
 } from './queue';
 import { discardFruehereKopplung, useFruehereKopplungCount } from './fruehereKopplung';
-import NichtGesendetListe from './NichtGesendetListe';
+import NichtGesendetListe, { aktionWortErinnerung } from './NichtGesendetListe';
 import { useOfflineQueueZaehler } from './useOfflineQueueZaehler';
 import { PERSON_EINTRAG_ABGELEHNT } from './personEintrag';
 import { ANLIEGEN_LABEL } from '../infotelefon/labels';
@@ -100,6 +100,12 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
     case 'benachrichtigung_quittiert':
       // LLH-1477: ein einzelner Eingang; der Grund steht darunter.
       return 'Abgelehnt: Eingang gelesen';
+    case 'schaden':
+      // LLH-2495: Typ und Ort; der Grund (Einsatz abgeschlossen, Geschädigte unbekannt) darunter.
+      return `Abgelehnter Schaden: ${aktion.bezeichnung}`;
+    case 'erinnerung_abschluss':
+      // LLH-2495, ADR-0166: der Grund (inzwischen abgeschlossen, wieder geöffnet) steht darunter.
+      return `Abgelehnt: ${aktionWortErinnerung(aktion)}`;
     case 'sichtung':
     case 'verbleib':
     case 'notiz':

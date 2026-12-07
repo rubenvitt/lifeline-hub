@@ -19570,7 +19570,7 @@
               "string",
               "null"
             ],
-            "description": "PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber.\nOhne Netz kürzt `lagebildKuerzen` sie weg (D9)."
+            "description": "PAT-Nummer (LLH-1326, design.md D12): die Sprungpalette findet die Person auch darüber,\nseit LLH-2492 auch nach einem Start ohne Netz (`lagebildKuerzen` behält sie)."
           },
           "registrier_nr": {
             "type": "integer",
@@ -24273,6 +24273,52 @@
           "weiblich",
           "unbekannt"
         ]
+      },
+      "TierMarker": {
+        "type": "object",
+        "description": "Ein Tier als Marker der Lagekarte (LLH-2492, Lagebild ohne Netz): wie [`TierKarte`], aber ohne\n`antreff_ort`. Die Route reicht den Marker auch an Geräte, die ihn offline vorhalten; der\nFundort als Freitext könnte Namen oder Anschrift des Halters tragen und bleibt deshalb im\nTier-Detail. Halter, Kennzeichnung und Notiz fehlen ebenso.",
+        "required": [
+          "id",
+          "registrier_nr",
+          "status",
+          "spezies"
+        ],
+        "properties": {
+          "antreff_lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "antreff_lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registrier_nr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rufname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spezies": {
+            "$ref": "#/components/schemas/Spezies"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TierStatus"
+          }
+        }
       },
       "TierStatus": {
         "type": "string",

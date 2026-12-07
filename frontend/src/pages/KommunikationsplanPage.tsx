@@ -53,6 +53,7 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useOhneVerbindung } from '../offline/verbindung';
+import { NichtGeladenZelle } from '../offline/NichtGeladen';
 import { ZUSTAND_GRUND } from '../api/abrufZustand';
 import {
   BezeichnungModal,
@@ -182,8 +183,16 @@ function StelleZelle({ zeile: p }: { zeile: PlanZeile }) {
   );
 }
 
-function VerbindungenZelle({ verbindungen }: { verbindungen: VerbindungsAnzeige[] }) {
+function VerbindungenZelle({
+  verbindungen,
+  nichtGeladen,
+}: {
+  verbindungen: VerbindungsAnzeige[];
+  /** Ohne Netz nicht geladen ist nicht leer (LLH-2492, gekürzte Führungsstelle). */
+  nichtGeladen?: boolean;
+}) {
   const { token } = useRollen();
+  if (nichtGeladen) return <NichtGeladenZelle />;
   if (verbindungen.length === 0) return <Gedaempft>—</Gedaempft>;
   return (
     <Stapel abstand="xxs">
@@ -339,7 +348,10 @@ function planSpalten(gesperrt: boolean, { aktion, weitere }: ReturnType<typeof p
             <Gedaempft>{gruppenLeer(p.gruppe)}</Gedaempft>
           ) : null
         ) : (
-          <VerbindungenZelle verbindungen={p.zeile!.verbindungen} />
+          <VerbindungenZelle
+            verbindungen={p.zeile!.verbindungen}
+            nichtGeladen={p.zeile!.verbindungenNichtGeladen}
+          />
         ),
     },
     ...(aktion && weitere
@@ -419,14 +431,15 @@ export default function KommunikationsplanPage() {
   });
 
   // Die eigene Führungsstelle (LFH-849, LFH-1148): Teil der Kopfdaten, kein Modul; live über
-  // `einsatz`. Nicht auf der Platte: ohne Netz gilt sie als nicht geladen wie die Mitglieder.
+  // `einsatz`. Gekürzt auf der Platte (LLH-2492): ohne Netz fehlen Adresse und Verbindungen, die
+  // Zeile nennt sie „nicht geladen“. Ohne Stand auf der Platte gilt sie als nicht geladen.
   const fuehrungsstelleQuery = useQuery({
     queryKey: einsatzKeys.fuehrungsstelle(einsatzId),
     queryFn: () => ladeFuehrungsstelle(einsatzId),
   });
 
   // Die Verbindungen der Fernmeldeskizze (LFH-893), eigene Quelle mit Weiche. Nicht auf der
-  // Platte: ohne Netz pausiert die Abfrage, dann gilt sie als nicht geladen wie die Mitglieder.
+  // Platte: ohne Netz pausiert die Abfrage, dann gilt sie als nicht geladen.
   const skizzeQuery = useQuery({
     queryKey: einsatzKeys.fernmeldewesenSkizze(einsatzId),
     queryFn: () => ladeFernmeldeskizze(einsatzId),
@@ -443,8 +456,8 @@ export default function KommunikationsplanPage() {
   const stellen = useQuelle(stellenQuery);
   const abschnitte = useQuelle(abschnitteQuery, abschnitteFrei);
   const einheiten = useQuelle(einheitenQuery, einheitenFrei);
-  // Ohne Netz pausiert die Abfrage und bliebe für immer „lädt“; die Mitglieder sind dann schlicht
-  // nicht geladen (D9: außer dem Plan liegt nichts davon auf der Platte).
+  // Die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492). Fehlt ihr Stand, pausiert
+  // die Abfrage ohne Netz und bliebe für immer „lädt“; die Mitglieder sind dann nicht geladen.
   const mitgliederZustand: AbrufZustand = !modulFrei
     ? 'gesperrt'
     : mitgliederQuery.data != null
