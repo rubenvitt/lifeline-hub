@@ -41,6 +41,9 @@ Nach Nummer steht er am Ende, nach Zeit dort, wo das Ereignis geschah.
 
 - Keine Ordnung „neueste oben“, keine weiteren Sortierschlüssel (Typ, Von, An).
 - Lagemeldungen (`pages/LagemeldungenPage.tsx`) bleiben, wie sie sind.
+- Das Tagebuch in der Archiv-Akte (`aufbewahrung/ArchivAktePage.tsx`, `src/aufbewahrung/repo.rs:etb`)
+  bleibt nach Nummer und liest die Gerätewahl nicht (eigene Entscheidung nach dem Builder-Check: Die
+  Akte ist ein Beleg wie der Druck).
 - Der Druck (`pages/EtbDruckPage.tsx`, `ladeEtbVollstaendig`) bekommt keine Wahl.
 - Zähler (`/etb/counts`, `/etb/count`), Modulzähler und Sprungpalette ändern sich nicht: Die
   Ordnung ist kein Filtermerkmal.
@@ -99,7 +102,8 @@ Nach Nummer steht er am Ende, nach Zeit dort, wo das Ereignis geschah.
 bestehenden Typ (`von`, `bis`, `ohne_system`, `AGENTS.md`, „Bezeichner-Sprache“: ein neues Feld
 folgt dessen Sprache):
 
-- `ordnung`: `nr` (Vorgabe, auch wenn das Feld fehlt) oder `zeit`. Jeder andere Wert ergibt 422.
+- `ordnung`: `nr` (Vorgabe, auch wenn das Feld fehlt) oder `zeit`. Ein unbekannter Wert ergibt
+  400 (`src/AGENTS.md`, Statuscode-Konvention: unbekannter Enum-Wert).
 - `before_eintrag` / `after_eintrag`: Cursor der Zeit-Ordnung, die **Kennung** (`id`) des
   Randeintrags. Der Server löst sie im selben Einsatz zu `(ereigniszeit, lfd_nr)` auf. So braucht
   der Client keinen zusammengesetzten Wert und keinen Zeitstempel in der Adresse.
@@ -167,17 +171,38 @@ Eigenschaft.
   Stundengruppen von selbst auf, und ein Nachtrag öffnet keine zweite Gruppe derselben Stunde mehr.
 - **Gepufferte Zeilen** bleiben in beiden Ordnungen unten (V3).
 - **Lesemarke** (D4): In der Zeit-Ordnung entfällt die Trennlinie (`lesemarkeImFenster` liefert dann
-  `false`), und jede gesendete Zeile mit `lfd_nr > gesichtet_lfd_nr` trägt die Marke „neu“. Der
-  Builder nimmt dafür die bestehende Marke der Lagemeldungen („Neu“, LLH-1206) oder ihre
-  gemeinsame Grundlage, kein neues Bauteil. Das Banner („Zur Marke springen“, „alle als gesichtet
-  markieren“) bleibt. „Zur Marke springen“ führt in der Zeit-Ordnung zur ersten ungelesenen Zeile in
-  Lesefolge im Fenster, sonst wie heute zum Eintrag der Marke.
+  `false`). Die Marke „neu“ trägt **genau, was die Zahl der Lesemarke zählt**
+  (`src/etb/lesemarke.rs:laden`), damit Banner und Marken nicht auseinanderlaufen (eigene
+  Entscheidung nach dem Builder-Check):
+  - gesendete Zeile mit `lfd_nr > gesichtet_lfd_nr`,
+  - nicht vom eigenen Konto (`erfasser_id` ≠ eigene Benutzer-ID; „wer ihn schrieb, hat ihn gesehen“),
+  - ist die Lesemarke ohne Systemeinträge geladen (`etbLesemarke(id, true)`), kein Systemeintrag.
+  - **Ohne gesetzte Marke** (`gesichtet_lfd_nr` fehlt) trägt keine Zeile „neu“: Sonst stünde die
+    Marke an jeder fremden Zeile. Das Banner bleibt wie heute.
+  - **Unter einem Filter** gilt die Marke weiter. Sie hängt an der Zeile, nicht an ihrer Lage, und
+    braucht deshalb nicht wie die Trennlinie das ungefilterte Fenster.
+  - Ein mit „neu“ markierter Systemeintrag **bricht ein Bündel**, wie heute die Lesemarke
+    (`brichtNach`).
+
+  Die Marke selbst ist die bestehende der Lagemeldungen („Neu“, LLH-1206) oder ihre gemeinsame
+  Grundlage, kein neues Bauteil. Das Banner („Zur Marke springen“, „alle als gesichtet markieren“)
+  bleibt. „Zur Marke springen“ führt in der Zeit-Ordnung zur ersten ungelesenen Zeile in Lesefolge im
+  Fenster, sonst wie heute zum Eintrag der Marke.
 - **Zufluss** (`teileZufluss`, `einfrieren`): Die Wassermarke rechnet weiter nach `lfd_nr`. Ein neuer
   Eintrag ist an der höheren Nummer erkennbar, egal wo er in der Zeitfolge steht. Keine Änderung.
 - **„anzeigen“ und eigener Eintrag** (V6): Steht die jüngste freigegebene oder eigene Zeile nicht am
   unteren Ende der Zeitachse, rollt die Seite zu ihr und hebt sie hervor (`scrolleZurZeile`, wie
   `?eintrag=`), statt ans Ende. Liegt ein eigener Nachtrag älter als das geladene Fenster, gilt der
   Sprung unten.
+- **Fremder Nachtrag außerhalb des Blickfelds** (offene Frage O1 an den Menschen, Empfehlung):
+  Steht die Achse am Ende und ist nicht eingefroren, läuft sie mit der untersten Zeile mit
+  (`useFunkprotokollLauf`). In der Zeit-Ordnung landet ein fremder Nachtrag mit früher Zeit aber
+  still weiter oben. Nach Nummer stünde er unten im Blick. **Empfehlung:** An der Stelle des
+  Sammelbanners (unten über der Erfassung) steht dann ein Hinweis „1 Nachtrag weiter oben ·
+  zeigen“ bzw. „n Nachträge …“. „zeigen“ rollt zur obersten dieser Zeilen und hebt sie hervor; der
+  Hinweis geht weg, sobald sie gezeigt oder gesichtet sind. Erkannt wird der Fall wie der Zufluss an
+  der Nummer: eine neue fremde Zeile mit `lfd_nr` über dem bisher gezeigten Höchststand, die nicht
+  die unterste ist. Alternative: kein Hinweis, nur die Marke „neu“ an der Zeile.
 - **Eigener Eintrag außerhalb des Filters** (`pruefeAusserhalb`): Die Annahme „ein passender neuer
   Eintrag stünde in der ersten Seite“ gilt nur nach Nummer. In der Zeit-Ordnung fragt die Prüfung
   ohne Cache-Key mit `ordnung=nr` und `limit` klein ab, oder nimmt einen gleichwertigen Weg. Der
@@ -194,13 +219,18 @@ Eigenschaft.
 
 - **Ab `md`:** In der Filterleiste (`EtbFilterleiste`) steht am Ende eine `Segmentleiste` mit dem
   Namen „Ordnung der Zeitachse“ und den Werten „Nr.“ und „Zeit“, Beschreibung „nach laufender
-  Nummer“ bzw. „nach Ereigniszeit“. Im Spaltenkopf (`[data-lfh="etb-spaltenkopf"]`) trägt die
-  ordnende Spalte („Nr.“ oder „Zeit“) einen kleinen Pfeil nach oben (aufsteigend, das Älteste oben)
-  mit zugänglichem Namen („geordnet nach …“). Der Spaltenkopf selbst schaltet nicht um: Es gibt
-  einen Umschalter, nicht zwei.
+  Nummer“ bzw. „nach Ereigniszeit“.
+- **Spaltenkopf, wo es ihn gibt:** `EtbSpaltenkopf` steht nur in der Zeilenform `spalten` (kompakte
+  Dichte ab `lg`, `etb/etbSpalten.ts:etbZeilenform`). Dort trägt die ordnende Spalte („Nr.“ oder
+  „Zeit“) einen kleinen Pfeil nach oben (aufsteigend, das Älteste oben) mit zugänglichem Namen
+  („geordnet nach …“). Der Spaltenkopf schaltet nicht um: Es gibt einen Umschalter, nicht zwei. In
+  den anderen Formen gibt es keinen Pfeil. Dort tragen Umschalter und Kopfzeile die Erkennbarkeit.
 - **Unter `md`:** Die Wahl steht im Menü „Weitere“ als Auswahl mit zwei Einträgen.
-- **Auf jeder Breite:** In der Zeit-Ordnung hängt der Kopf (`kopfMeta`) „· nach Zeit“ an. Damit ist
-  die Ordnung auch ohne Spaltenkopf (Handschirm, schmal) zu sehen. In der Vorgabe steht nichts
+- **Auf jeder Breite:** In der Zeit-Ordnung steht im Kopf neben der Zahl ein eigenes Merkmal „nach
+  Zeit“. Es hängt **nicht** an `kopfMeta`, denn das liefert ohne Zählung `undefined` (lädt,
+  gescheitert, ohne Netz), und gerade dann darf die Ordnung nicht unsichtbar werden. Das Merkmal
+  steht also auch ohne Zählung (eigene Entscheidung nach dem Builder-Check). Damit ist die Ordnung
+  auch ohne Spaltenkopf (Handschirm, schmal, komfortable Dichte) zu sehen. In der Vorgabe steht nichts
   zusätzlich.
 - Umschalten lädt die Liste in der neuen Ordnung vom Kopf (das Ende über der Erfassung), wie beim
   Öffnen. Ein offenes Bündel, eine Hervorhebung oder ein Einfrierstand wird dabei nicht übernommen.
@@ -240,3 +270,17 @@ Eigenschaft.
 - Index-Migration ja oder nein, nach `EXPLAIN QUERY PLAN`.
 - Weg der Prüfung „eigener Eintrag außerhalb des Filters“ in der Zeit-Ordnung.
 - Ob das Kapitel ein neues Bild braucht.
+
+## Nach dem Builder-Check (07.12.2026)
+
+Eigene Entscheidungen, zum Prüfen beim Lesen:
+
+- Unbekannter Wert von `ordnung` ergibt 400, nicht 422 (Statuscode-Konvention).
+- Die Marke „neu“ folgt genau der Zählung der Lesemarke: nicht eigene Einträge, ohne Systemeinträge,
+  wenn die Lesemarke so geladen ist, keine Marke ohne gesetzte Lesemarke. Sie gilt auch unter einem
+  Filter und bricht ein Bündel.
+- Den Pfeil gibt es nur im Spaltenkopf der kompakten Dichte ab `lg`. „nach Zeit“ steht als eigenes
+  Merkmal im Kopf, auch ohne Zählung.
+- Die Archiv-Akte bleibt nach Nummer.
+
+Offen für den Menschen: O1 (Hinweis auf einen fremden Nachtrag außerhalb des Blickfelds).
