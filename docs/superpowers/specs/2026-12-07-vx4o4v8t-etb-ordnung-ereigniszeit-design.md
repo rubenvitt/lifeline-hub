@@ -87,7 +87,8 @@ Nach Nummer steht er am Ende, nach Zeit dort, wo das Ereignis geschah.
 - **V3 Gepufferte Zeilen** (noch nicht gesendet oder abgelehnt, ohne Nummer) stehen in beiden
   Ordnungen ganz unten, wie heute. Sie sind noch nicht im Buch.
 - **V4 Erkennbarkeit:** ein Umschalter „Nr. | Zeit“ in der Filterleiste und ein Pfeil an der
-  ordnenden Spalte im Spaltenkopf (ab `md`). Unter `md` steht die Wahl im Menü „Weitere“.
+  ordnenden Spalte im Spaltenkopf (nach dem Builder-Check: nur wo es ihn gibt, kompakte Dichte ab
+  `lg`). Unter `md` steht die Wahl im Menü „Weitere“.
 - **V5 Druck** ordnet immer nach Nummer.
 - **V6 Bildlauf:** Landet der eigene Eintrag oder ein mit „anzeigen“ freigegebener Zufluss mitten in
   der Liste statt am Ende, rollt die Seite zu dieser Zeile statt ans Ende.
