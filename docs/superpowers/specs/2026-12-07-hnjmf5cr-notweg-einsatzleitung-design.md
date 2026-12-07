@@ -102,8 +102,8 @@ Einsatzleitung, sofort, mit Pflicht-Begründung und nachvollziehbar protokollier
   Rust-Feld = Wire-Feld; Wurzel-`AGENTS.md` „Bezeichner-Sprache“). Typ z. B.
   `EinsatzleitungBestimmen { reason: Option<String> }` mit `#[serde(default)]`, geprüft mit
   `support::pflicht_max(…, "Grund", GRUND_MAX)` wie beim Wiederöffnen.
-- `GRUND_MAX = 500` Zeichen. *Eigene Festlegung:* der Grund geht ins ETB, in die Admin-Spur und
-  in die Benachrichtigung; 500 reichen für „nicht erreichbar seit 14:20, Funk und Handy ohne
+- `GRUND_MAX = 500` Zeichen. *Eigene Festlegung:* der Grund geht ins ETB (siehe Frage in D4) und
+  in die Admin-Spur; 500 reichen für „nicht erreichbar seit 14:20, Funk und Handy ohne
   Antwort“ und halten die Spur lesbar.
 - Fehlt der Grund oder ist er leer/zu lang: **400** (Statuscode-Konvention). Der bisherige Aufruf
   ohne Body ist damit ungültig; einziger Aufrufer ist die eigene Oberfläche, die im selben PR
