@@ -1679,6 +1679,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             get(routes::einsatz_tier::export),
         )
         .route(
+            "/api/incidents/{id}/animals/marker",
+            get(routes::einsatz_tier::marker),
+        )
+        .route(
             "/api/incidents/{id}/animals/{tid}",
             get(routes::einsatz_tier::detail),
         )

@@ -299,28 +299,25 @@ describe('baueDatensatzTreffer — PAT-Nummer (LLH-1326, design.md D12)', () => 
 
   /**
    * Spec `sprungpalette`, „Start ohne Netz“: nach einem Start ohne Netz kommt die Auswahl aus dem
-   * Lagebild, und `lagebildKuerzen` hat die PAT-Nummer dort ausgelassen (design.md D9). Gegenprobe:
-   * dieselbe Auswahl ungekürzt trifft, wie in einem Tab, der sie vor dem Netzausfall geladen hat.
+   * Lagebild. Seit LLH-2492 (Entscheidung Ruben 05.12.2026, LLH-2315; ersetzt D9 aus
+   * `y18v58dt-pat-kern`) behält `lagebildKuerzen` die PAT-Nummer dort: die Palette findet die
+   * Person über die Patiententasche auch nach einem Neustart ohne Netz.
    */
-  it('findet nach einem Start ohne Netz niemanden über die PAT-Nummer', () => {
+  it('findet nach einem Start ohne Netz die Person über die PAT-Nummer', () => {
     const auswahl = [person({ id: 12, registrier_nr: 12, name: 'Muster', pat_nummer: '4711' })];
-    expect(
-      ids(baueDatensatzTreffer(kontext({ suche: '4711', quellen: { personen: auswahl } }))),
-      'ungekürzt trifft sie — sonst prüft der Test nichts',
-    ).toEqual(['datensatz:personen:12']);
     const vonDerPlatte = lagebildKuerzen({
       queryKey: einsatzKeys.personenAuswahl(5),
       state: { data: auswahl },
     }).state.data as typeof auswahl;
-    expect(
-      baueDatensatzTreffer(kontext({ suche: '4711', quellen: { personen: vonDerPlatte } })),
-    ).toEqual([]);
-    // Registriernummer und Name bleiben auf der Platte und treffen weiter.
-    for (const suche of ['12', 'Muster']) {
+    for (const suche of ['4711', 'PAT 4711', '12', 'Muster']) {
       expect(
         ids(baueDatensatzTreffer(kontext({ suche, quellen: { personen: vonDerPlatte } }))),
+        suche,
       ).toEqual(['datensatz:personen:12']);
     }
+    expect(
+      labels(baueDatensatzTreffer(kontext({ suche: '4711', quellen: { personen: vonDerPlatte } }))),
+    ).toEqual(['Betroffene · R-012 · Muster · PAT 4711']);
   });
 });
 

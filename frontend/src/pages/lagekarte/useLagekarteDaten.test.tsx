@@ -1160,7 +1160,6 @@ describe('useLagekarteDaten Tiere (LLH-1123)', () => {
     status: 'vermisst',
     spezies: 'katze',
     rufname: 'Minka',
-    antreff_ort: 'Scheune',
     antreff_lat: 50.03,
     antreff_lon: 8.52,
   };
@@ -1171,7 +1170,7 @@ describe('useLagekarteDaten Tiere (LLH-1123)', () => {
 
   /** Alle Live-Quellen gesund; Freigaben und Tiere je Fall. Liefert den Abrufzähler. */
   function handler(freigaben: Record<string, Partial<ModulFreigabe>>, tiere: () => Response) {
-    const zaehler = { tiere: 0 };
+    const zaehler = { tiere: 0, liste: 0 };
     server.use(
       http.get('/api/incidents/5', () =>
         HttpResponse.json({ id: 5, bezeichnung: 'T', status: 'aktiv' }),
@@ -1205,9 +1204,14 @@ describe('useLagekarteDaten Tiere (LLH-1123)', () => {
       http.get('/api/incidents/5/module-access', () =>
         HttpResponse.json(freigabenFixture(freigaben)),
       ),
-      http.get('/api/incidents/5/animals', () => {
+      // Die Ebene liest die schmale Marker-Route (LLH-2492), nicht die Tierliste.
+      http.get('/api/incidents/5/animals/marker', () => {
         zaehler.tiere += 1;
         return tiere();
+      }),
+      http.get('/api/incidents/5/animals', () => {
+        zaehler.liste += 1;
+        return HttpResponse.json([]);
       }),
     );
     return zaehler;
@@ -1243,6 +1247,16 @@ describe('useLagekarteDaten Tiere (LLH-1123)', () => {
     );
     expect(result.current.rohdaten.tiere).toHaveLength(3);
     expect(result.current.fehlerhafteQuellen).toEqual([]);
+  });
+
+  it('liest die Marker-Route und nie die Tierliste (LLH-2492)', async () => {
+    const z = handler({}, () => HttpResponse.json([VERORTET]));
+    const { result } = render();
+    await waitFor(() =>
+      expect(result.current.alleVerortet.some((m) => m.schluessel === 'tier-21')).toBe(true),
+    );
+    expect(z.tiere).toBe(1);
+    expect(z.liste).toBe(0);
   });
 
   it('Server verweigert das Modul: „gesperrt", KEIN Request und KEIN Ausfallhinweis', async () => {
@@ -1293,8 +1307,8 @@ describe('useLagekarteDaten Tiere (LLH-1123)', () => {
       expect(result.current.alleVerortet.some((m) => m.schluessel === 'tier-21')).toBe(true),
     );
     // Die Leitung bricht weg; der nächste Abruf scheitert, react-query lässt `data` stehen.
-    server.use(http.get('/api/incidents/5/animals', () => HttpResponse.error()));
-    await client.invalidateQueries({ queryKey: ['einsatz-tiere', 5] });
+    server.use(http.get('/api/incidents/5/animals/marker', () => HttpResponse.error()));
+    await client.invalidateQueries({ queryKey: ['einsatz-tier-marker', 5] });
     await waitFor(() => expect(result.current.fehlerhafteQuellen).toEqual(['Tiere']));
     expect(result.current.alleVerortet.some((m) => m.schluessel === 'tier-21')).toBe(true);
     expect(result.current.nichtVerortetAlle).toContainEqual({

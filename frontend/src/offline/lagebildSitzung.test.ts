@@ -457,7 +457,7 @@ describe('Lagebild-Sitzung', () => {
     );
   });
 
-  it('stellt die Liste der Bereitstellungsräume ungekürzt wieder her, das Detail nicht (LLH-1318)', async () => {
+  it('stellt die Liste der Bereitstellungsräume und die Seite eines Raums ungekürzt wieder her, Verlauf und Dialogdaten nicht (LLH-1318, LLH-2492)', async () => {
     const raum = {
       id: 4,
       bezeichnung: 'BR Sportplatz',
@@ -470,14 +470,18 @@ describe('Lagebild-Sitzung', () => {
     erster.setQueryData(einsatzKeys.br(3), [raum]);
     erster.setQueryData(einsatzKeys.brDetail(3, 4), { ...raum, einheiten: [] });
     erster.setQueryData(einsatzKeys.brVerlauf(3, 4), [{ id: 1 }]);
+    erster.setQueryData(einsatzKeys.brErwartet(3, 4), [{ id: 2 }]);
+    erster.setQueryData(einsatzKeys.brStammTreffer(3, 4, 'hlf'), [{ id: 3 }]);
     await warteAufGeschrieben((n) => n > 0);
     await lagebildBeenden(erster);
 
     const zweiter = neuerClient();
     await lagebildStarten(zweiter, { art: 'netzfehler' }, { drosselMs: DROSSEL });
     expect(zweiter.getQueryData(einsatzKeys.br(3))).toEqual([raum]);
-    expect(zweiter.getQueryData(einsatzKeys.brDetail(3, 4))).toBeUndefined();
+    expect(zweiter.getQueryData(einsatzKeys.brDetail(3, 4))).toEqual({ ...raum, einheiten: [] });
     expect(zweiter.getQueryData(einsatzKeys.brVerlauf(3, 4))).toBeUndefined();
+    expect(zweiter.getQueryData(einsatzKeys.brErwartet(3, 4))).toBeUndefined();
+    expect(zweiter.getQueryData(einsatzKeys.brStammTreffer(3, 4, 'hlf'))).toBeUndefined();
   });
 
   it('löscht bei einer Server-Ablehnung und stellt nichts wieder her', async () => {

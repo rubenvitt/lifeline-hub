@@ -187,6 +187,8 @@ describe('EINSATZ_STREAM_EVENTS (LFH-122)', () => {
     // Das Detail ist live, damit es sich beim Storno sperrt (LLH-1832).
     expect(EINSATZ_STREAM_EVENTS.tier).toEqual([
       'einsatz-tiere',
+      // Die Marker der Karte hängen am Tier (LLH-2492).
+      'einsatz-tier-marker',
       'einsatz-tier-anhaenge',
       'einsatz-tier',
     ]);
@@ -334,6 +336,7 @@ describe('einsatzKeys (Factory-Output)', () => {
     expect(einsatzKeys.uhs(1)).toEqual(['einsatz-uhs', 1]);
     expect(einsatzKeys.schaeden(1)).toEqual(['einsatz-schaeden', 1]);
     expect(einsatzKeys.tiere(1)).toEqual(['einsatz-tiere', 1]);
+    expect(einsatzKeys.tierMarker(1)).toEqual(['einsatz-tier-marker', 1]);
     expect(einsatzKeys.zonen(1)).toEqual(['einsatz-zonen', 1]);
     expect(einsatzKeys.gefahrengebiete(1)).toEqual(['gefahrengebiete', 1]);
     expect(einsatzKeys.lageberichte(1)).toEqual(['einsatz-lageberichte', 1]);

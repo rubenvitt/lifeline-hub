@@ -42,6 +42,7 @@ import { VERBINDUNGSMITTEL_LABEL, verbindungsVerweis } from '../components/verbi
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../offline/verbindung';
+import { NichtGeladenZelle } from '../offline/NichtGeladen';
 import {
   einheitDetailPfad,
   einsatzabschnittePfad,
@@ -193,6 +194,8 @@ function Untereinander({ werte }: { werte: string[] }) {
 
 /** Festnetz und Mobil untereinander, je mit Mittel; wählbar über `tel:` (LLH-1134). */
 function TelefonZelle({ zeile: z }: { zeile: FunkplanZeile }) {
+  // Ohne Netz nicht geladen ist nicht leer (LLH-2492, gekürzte Führungsstelle).
+  if (z.telefonNichtGeladen) return <NichtGeladenZelle />;
   if (z.telefon.length === 0) return <Leer />;
   return (
     <Flex vertical>

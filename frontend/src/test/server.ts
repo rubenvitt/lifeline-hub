@@ -316,8 +316,10 @@ export const server = setupServer(
   ),
   /**
    * Tiere — leer als Default. Die Lagekarte fragt sie mit Freigabe `tiere` ab (Ebene „Tiere",
-   * LLH-1123); Tests mit Tieren überschreiben per `server.use()`.
+   * LLH-1123, seit LLH-2492 aus der Marker-Route); Tests mit Tieren überschreiben per
+   * `server.use()`.
    */
   http.get('/api/incidents/:einsatzId/animals', () => HttpResponse.json([])),
+  http.get('/api/incidents/:einsatzId/animals/marker', () => HttpResponse.json([])),
   http.get('/api/external-agencies', () => HttpResponse.json([])),
 );

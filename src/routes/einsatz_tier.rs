@@ -12,7 +12,7 @@ use crate::routes::support::{
 };
 use crate::tier::{
     darf_uebergehen, registrier_anzeige, repo as tier_repo, AbschlussGrund, Spezies, TierAnzeige,
-    TierGeschlecht, TierStatus,
+    TierGeschlecht, TierMarker, TierStatus,
 };
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -37,6 +37,15 @@ pub struct ListeParams {
     pub status: Option<String>,
     pub spezies: Option<String>,
     pub halter_person_id: Option<i64>,
+}
+
+/// GET /api/incidents/{id}/animals/marker — Tiere der Lagekarte ohne Halter, Kennzeichnung,
+/// Notiz und Fundort-Text (LLH-2492). Gleiches Gate wie die Liste.
+pub async fn marker(
+    State(state): State<AppState>,
+    ctx: EinsatzLesezugriff<Tiere>,
+) -> Result<Json<Vec<TierMarker>>, AppError> {
+    Ok(Json(tier_repo::marker(&state.pool, ctx.einsatz.id).await?))
 }
 
 /// GET /api/incidents/{id}/animals — Liste (Filter `?status=`, `?spezies=`, `?halter_person_id=`).

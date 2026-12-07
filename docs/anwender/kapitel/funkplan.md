@@ -2,7 +2,7 @@
 titel: Fernmeldewesen mit Funkplan, Fernmeldeskizze und Kommunikationsplan
 gruppen: [fuehrung]
 reihenfolge: 530
-quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts]
+quellen: [frontend/src/pages/FunkplanPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/fernmeldewesen/funkplan.ts, frontend/src/fernmeldewesen/luecken.ts, frontend/src/fernmeldewesen/sprechgruppenplan.ts, frontend/src/fernmeldewesen/FernmeldeskizzeBild.tsx, frontend/src/fernmeldewesen/skizze/, frontend/src/fernmeldewesen/fernmeldeskizze.ts, frontend/src/pages/KommunikationsplanPage.tsx, frontend/src/fernmeldewesen/KommunikationsplanDialoge.tsx, frontend/src/fernmeldewesen/kommunikationsplan.ts, frontend/src/einsatz/fuehrungsstelle.ts, frontend/src/einsatz/einsatzleiter.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/components/SprechgruppenPicker.tsx, frontend/src/api/queryKeys.ts, src/routes/fernmeldewesen.rs, src/fernmeldewesen/kommunikation.rs, src/fernmeldewesen/fernmeldeskizze.rs, frontend/src/einsatz/sprungmarken.ts, frontend/src/command-palette/, frontend/src/einsatz/modulRegistry.ts, frontend/src/fernmeldewesen/FernmeldewesenReiter.tsx, frontend/src/einsatz/AltpfadWeiterleitung.tsx, frontend/src/fernmeldewesen/useNetzQuellen.ts, migrations/0186_fernmeldewesen_modul.sql, frontend/src/stammdaten/externeStellenVorschlaege.ts, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/fernmeldewesen/skizze/schriftfeld.ts, frontend/src/fernmeldewesen/useSkizzenAktionen.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/fernmeldewesen/SprechgruppeZuordnenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeZuordnen.ts, frontend/src/fernmeldewesen/kanalBedienung.tsx, frontend/src/fernmeldewesen/SprechgruppeBearbeitenDialog.tsx, frontend/src/fernmeldewesen/SprechgruppeEntfernenDialog.tsx, frontend/src/fernmeldewesen/sprechgruppeEntfernen.ts, src/routes/sprechgruppe.rs, src/sprechgruppe/repo.rs, frontend/src/routing/useFeldmarke.ts, frontend/src/offline/lagebildKuerzung.ts]
 ---
 
 ## Überblick
@@ -316,16 +316,16 @@ gewählten Darstellung.
 
 ### Ohne Netz
 
-Der Kommunikationsplan bleibt ohne Netz lesbar, seine Bedienung ist dann gesperrt. Die eigene
-Führungsstelle wird nicht vorgehalten; nach einem Neuladen ohne Netz steht sie dort als „nicht
-geladen“.
+Der Kommunikationsplan bleibt ohne Netz lesbar, mit Besetzung; seine Bedienung ist dann gesperrt.
+Die eigene Führungsstelle hält die App ohne ihre Verbindungen vor: Nach einem Neuladen ohne Netz
+steht ihre Zeile mit Rufname da, ihre Verbindungen im Kommunikationsplan und ihr Telefon in der
+Funkplan-Tabelle als „nicht geladen“.
 
 Die Fernmeldeskizze lässt sich ohne Netz nicht bearbeiten: sie wird gemeinsam und mit
 Versionsprüfung bearbeitet. Ihre eigenen Daten (Lage der Elemente, Komponenten, Verbindungen,
 Bereiche und Schriftfeld, auch der Name im Schriftfeld) hält die App vor, ebenso die
-Sprechgruppen; nach einem Neuladen ohne Netz steht die Skizze, wie sie zuletzt mit Netz geladen
-war. Die Besetzung kommt aus den Mitgliedern, die nicht vorgehalten werden: darüber steht dann
-„Mitglieder: nicht geladen“. Die Funkplan-Tabelle bleibt lesbar (siehe
+Sprechgruppen und die Mitglieder; nach einem Neuladen ohne Netz steht die Skizze mit Besetzung,
+wie sie zuletzt mit Netz geladen war. Die Funkplan-Tabelle bleibt lesbar (siehe
 [Arbeiten ohne Netz](ohne-netz.md)).
 
 ## Grundlagen und Quellen

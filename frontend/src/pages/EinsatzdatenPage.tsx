@@ -96,6 +96,8 @@ import type {
 import Segmentleiste from '../components/instrument/Segmentleiste';
 import { mitVorgabe } from '../components/vorgabeText';
 import { fuehrungsstelleErfasst } from '../einsatz/fuehrungsstelle';
+import { nichtGeladen } from '../offline/lagebildKuerzung';
+import { NichtGeladenZelle } from '../offline/NichtGeladen';
 import {
   FUEHRUNGSSTELLE_ADRESSE_MAX,
   FUEHRUNGSSTELLE_BEZEICHNUNG_MAX,
@@ -1076,7 +1078,10 @@ function FuehrungsstellePaneel({
                   // Funk (Rufname, Sprechgruppen) und Telefon getrennt (LLH-1134).
                   etikett: 'Telefon und weitere Verbindungen',
                   vermerk: fs.vermerke?.verbindungen,
-                  wert: (
+                  // Ohne Netz nicht geladen ist nicht leer und nicht bearbeitbar (LLH-2492).
+                  wert: nichtGeladen(fs, 'verbindungen') ? (
+                    <NichtGeladenZelle />
+                  ) : (
                     <VerbindungenAngabe
                       vermerk={fs.vermerke?.verbindungen}
                       etikett="Telefon und weitere Verbindungen"
@@ -1210,6 +1215,25 @@ function StandortAngabe({
   const hatEinsatzort = !!einsatz.einsatzort?.trim() || ortKoord != null;
   const exclude = `fuehrungsstelle:${einsatz.id}`;
   const koordId = useId();
+  // Ohne Netz liegt die Adresse nicht auf der Platte (LLH-2492): „nicht geladen“, nicht leer und
+  // nicht bearbeitbar; die Koordinate ist geladen und steht darunter.
+  if (nichtGeladen(fs, 'standort_adresse')) {
+    return (
+      <span>
+        <span style={{ display: 'block' }}>
+          <NichtGeladenZelle />
+        </span>
+        {koord && (
+          <KoordinatenAnzeige
+            lat={koord.lat}
+            lon={koord.lon}
+            einsatzId={einsatz.id}
+            exclude={exclude}
+          />
+        )}
+      </span>
+    );
+  }
   return (
     <InlineAngabe<StandortEntwurf>
       vermerk={vermerk}

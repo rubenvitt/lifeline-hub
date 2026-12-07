@@ -6,11 +6,14 @@ import type {
   Einsatzabschnitt,
   EinsatzFahrzeug,
   FahrzeugStatus,
+  Fuehrungsstelle,
   FuehrungskraftKarte,
   Schaden,
   Uhs,
 } from '../../api/types';
 import { farbenDunkel } from '../../theme/tokens';
+import { einsatzKeys } from '../../api/queryKeys';
+import { lagebildKuerzen } from '../../offline/lagebildKuerzung';
 import type { KarteMarker } from './marker';
 import type { TierKartenEintrag } from './tierMarker';
 import type { LayerSichtbar } from './Sidebar';
@@ -415,6 +418,37 @@ const STELLE = {
   kapazitaet_personen: 150,
   belegung: { id: 1, belegt: 140, zeitpunkt_at: '2026-09-24 10:00:00' },
 } as unknown as Betreuungsstelle;
+
+describe('auswahlRaster — Führungsstelle (LFH-1181, LLH-2492)', () => {
+  const fs: Fuehrungsstelle = {
+    art: 'ortsfest',
+    rufname: 'Florian 10/1',
+    standort_adresse: 'Hauptstr. 1',
+    standort_lat: 50,
+    standort_lon: 8,
+    sprechgruppen: [],
+    verbindungen: [],
+    fahrzeug_ids: [],
+  };
+  it('nennt die Adresse mit Netz', () => {
+    const raster = auswahlRaster(marker('fuehrungsstelle'), { ...ROH, fuehrungsstelle: fs }, zeit);
+    expect(raster.find((f) => f.label === 'Adresse')?.wert).toBe('Hauptstr. 1');
+  });
+
+  it('nennt die Adresse ohne Netz „nicht geladen“, nicht „—“', () => {
+    const gekuerzt = lagebildKuerzen({
+      queryKey: einsatzKeys.fuehrungsstelle(1),
+      state: { data: fs },
+    }).state.data as Fuehrungsstelle;
+    const raster = auswahlRaster(
+      marker('fuehrungsstelle'),
+      { ...ROH, fuehrungsstelle: gekuerzt },
+      zeit,
+    );
+    expect(raster.find((f) => f.label === 'Adresse')?.wert).toBe('nicht geladen');
+    expect(raster.find((f) => f.label === 'Rufname')?.wert).toBe('Florian 10/1');
+  });
+});
 
 describe('auswahlRaster — Betreuungsstelle (LFH-673)', () => {
   const roh: AuswahlRoh = { ...ROH, betreuungsstellen: [STELLE] };
@@ -968,27 +1002,25 @@ const TIER: TierKartenEintrag = {
   status: 'vermisst',
   spezies: 'hund',
   rufname: 'Bello',
-  antreff_ort: 'Garten am Deich',
   antreff_lat: 51.9,
   antreff_lon: 8.8,
 };
 
 describe('auswahlRaster — Tier (LLH-1123)', () => {
   const roh: AuswahlRoh = { ...ROH, tiere: [TIER] };
-  it('Status mit Rolle, Tierart, Rufname und Fundort — der Rufname nur hier, nicht auf der Karte', () => {
+  it('Status mit Rolle, Tierart und Rufname, keine Zeile „Fundort“ (LLH-2492) — der Rufname nur hier, nicht auf der Karte', () => {
     const raster = auswahlRaster(marker('tier', 7), roh, zeit);
     expect(raster.map((f) => [etikett(f), f.wert])).toEqual([
       ['Status', 'vermisst'],
       ['Tierart', 'Hund'],
       ['Rufname', 'Bello'],
-      ['Fundort', 'Garten am Deich'],
     ]);
     expect(raster[0].rolle).toBe('achtung');
   });
-  it('ein offenes Tier ohne Rufname und Fundort: „—", keine Rolle', () => {
-    const offen = { ...TIER, status: 'aktiv', rufname: null, antreff_ort: null } as const;
+  it('ein offenes Tier ohne Rufname: „—", keine Rolle', () => {
+    const offen = { ...TIER, status: 'aktiv', rufname: null } as const;
     const raster = auswahlRaster(marker('tier', 7), { ...roh, tiere: [offen] }, zeit);
-    expect(raster.map((f) => f.wert)).toEqual(['aktiv', 'Hund', '—', '—']);
+    expect(raster.map((f) => f.wert)).toEqual(['aktiv', 'Hund', '—']);
     expect(raster[0].rolle).toBeUndefined();
   });
   it('fehlt das Tier in der Liste, bleibt das Raster leer', () => {

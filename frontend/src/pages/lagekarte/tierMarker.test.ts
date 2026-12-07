@@ -13,7 +13,6 @@ function tier(teil: Partial<TierKartenEintrag> = {}): TierKartenEintrag {
     status: 'aktiv',
     spezies: 'hund',
     rufname: 'Bello',
-    antreff_ort: 'Garten',
     ...teil,
   };
 }

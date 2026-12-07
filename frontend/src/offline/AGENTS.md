@@ -24,12 +24,13 @@ Retain-Spalten, keine Freitexte). Seit LLH-2491 (Paket A von LLH-2315) auch Gefa
 Wetter, Ablösung samt Schichtplan (nicht seine Druckansicht; die Rufnummern der Helfer kürzt
 `lagebildKuerzen` weg), Verpflegung, Sprechgruppen und
 Lagebesprechung; Namen darin (Besatzung der Ablösung, Zeichnender der Skizze) ungekürzt
-(Entscheidung Ruben 06.12.2026). Von den Meldungen zählen nur die Rückmeldungen, vom
-Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des
-Fernmeldewesens, nicht des Stabs) und die Skizze, von den Erinnerungen nur die offenen und die
-Kennzahlen (abgeschlossene nicht), vom Informationstelefon nur die Zählung (LLH-2494; Liste und
-Anrufe tragen Namen und Rückrufnummern). Gespeichert wird in einer eigenen IndexedDB
-`lifeline-lagebild` (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie über Workbox auf URL-Ebene.
+(Entscheidung Ruben 06.12.2026). Von den Meldungen zählen die Rückmeldungen und die festen
+Ansichten des Eingangs (unten), vom Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180
+unter dem Prefix des Fernmeldewesens, nicht des Stabs) und die Skizze, von den Erinnerungen nur
+die offenen und die Kennzahlen (abgeschlossene nicht), vom Informationstelefon nur die Zählung
+(LLH-2494; Liste und Anrufe tragen Namen und Rückrufnummern). Gespeichert wird in einer eigenen
+IndexedDB `lifeline-lagebild` (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie
+über Workbox auf URL-Ebene.
 `lagebildOffline.guard.test.ts` vergleicht die Liste mit **jedem** verwalteten Prefix. Ein neuer
 Prefix landet also nicht still auf der Platte, er muss aufgenommen oder ausdrücklich
 draußen gelassen werden.
@@ -46,18 +47,22 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
 (`auth/AuthContext.tsx`, `uebernimm`).
 
 - **Die Personenauswahl liegt neben der Vollliste auf der Platte** (`personenAuswahl`, LFH-940,
-  Entscheidung Ruben 06.10.2026): nur Nummer, Name und Status, keine neue Datenart. Sie hält
-  Sprungpalette und Auswahlfelder ohne Netz am Leben. `lagebildKuerzen` kürzt auch sie, auf die
-  Positivliste `PERSONENAUSWAHL_AUF_DER_PLATTE`; die PAT-Nummer bleibt draußen, nach einem Start
-  ohne Netz findet die Palette eine Person darüber nicht (Change `y18v58dt-pat-kern`, D9). Die Meldungsseite (offen, Seiten der
-  abgeschlossenen, Kennzahlen, Einzelabruf) bleibt draußen wie die Vollliste.
+  Entscheidung Ruben 06.10.2026): nur Nummer, Name, Status und PAT-Nummer, keine neue Datenart.
+  Sie hält Sprungpalette und Auswahlfelder ohne Netz am Leben. `lagebildKuerzen` kürzt auch sie,
+  auf die Positivliste `PERSONENAUSWAHL_AUF_DER_PLATTE`.
+- **Die PAT-Nummer liegt auf der Platte** (LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315;
+  ersetzt D9 aus Change `y18v58dt-pat-kern`): `behalten` in `PERSON_AUF_DER_PLATTE` und
+  `PERSONENAUSWAHL_AUF_DER_PLATTE`. Nach einem Start ohne Netz findet die Palette eine Person über
+  die Patiententasche. Die Nummer ist ein Pseudonym; Name und Geburtsdatum liegen ohnehin dort.
+  Ändern bleibt online (unten, „Schreiben ohne Netz“). Herleitung:
+  `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`.
 - **Die Betroffenen liegen ohne Freitexte auf der Platte** (LFH-1095, Entscheidung Ruben
   09.10.2026): `lagebildKuerzen` (`offline/lagebildKuerzung.ts`) kürzt jede Person beim Speichern
   (Live und Vorrat) und vor dem `hydrate` (Bestand von davor) auf die Positivliste
   `PERSON_AUF_DER_PLATTE`. Weg sind Adresse, Melderkontakt, Notiz, Zustand, Fundort samt
-  Koordinate, PAT-Nummer, Fachrichtung und Zeit des Transports, Zeit des Anlasses; Sichtung,
-  Verbleib, UHS/Platz, Kontamination, der Anlass (Katalogwert, LLH-1566) sowie Priorität und Art
-  des Transports bleiben. Verletzungen und Maßnahmen stehen
+  Koordinate, Fachrichtung und Zeit des Transports, Zeit des Anlasses; Sichtung, Verbleib,
+  UHS/Platz, Kontamination, PAT-Nummer (oben), der Anlass (Katalogwert, LLH-1566) sowie Priorität
+  und Art des Transports bleiben. Verletzungen und Maßnahmen stehen
   nur im Detail und kommen nie auf die Platte. Ein neues Feld der Personenantwort bricht
   den Typcheck, bis es dort eingeordnet ist. Der Live-Cache bleibt voll. Der gekürzte Datensatz
   trägt `nicht_geladen`; jede Anzeige dieser Felder fragt `nichtGeladen(p, feld)` und zeigt
@@ -65,6 +70,25 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Personenfeld aus der Liste anzeigt, prüft dasselbe. Herleitung:
   `/mnt/project-files/lfh-1095/design.md`, Bedrohungsmodell
   `/mnt/project-files/lfh-1003/bedrohungsmodell.md`, 5 a).
+- **Eigene Führungsstelle und Mitglieder liegen gekürzt auf der Platte** (LLH-2492, Entscheidung
+  Ruben 05.12.2026, LLH-2315): `EINSATZ_KEYS.fuehrungsstelle` auf die Positivliste
+  `FUEHRUNGSSTELLE_AUF_DER_PLATTE` (Bezeichnung, Rufname, Art, Koordinate, Sprechgruppen,
+  Fahrzeuge, Einsatzleiter; weg sind Adresse und Verbindungen, LFH-849: personenbezogen, die
+  Adresse wird geschwärzt, und die Änderungsvermerke), `EINSATZ_KEYS.mitglieder` auf
+  `MITGLIED_AUF_DER_PLATTE` (weg ist nur der Benutzername, die Anmeldekennung). Davon leben
+  Karte, Funkplan, Kommunikationsplan, Skizze und Organigramm ohne Netz. `lagebildKuerzen` kürzt
+  Listen je Element (`KUERZUNG`) und ein einzelnes Objekt wie die Führungsstelle als Ganzes
+  (`KUERZUNG_EINZELN`); `null` bleibt `null`. Die gekürzte Führungsstelle trägt `nicht_geladen`
+  nur mit den ausgelassenen Feldern, die Inhalt hatten (Adresse nach `trim` nicht leer,
+  Verbindungen, Vermerke), sonst keine Marke; wiederholt gekürzt bleibt eine Marke stehen. Die
+  Pflichtliste `verbindungen` steht leer darin: mit Marke heißt das „nicht geladen“, ohne Marke
+  „keine“. Eine Stelle, die nur Adresse oder Telefon trug, bleibt so ohne Netz erfasst
+  (`fuehrungsstelleErfasst` zählt die Marke für Adresse und Verbindungen). Ein ausgelassenes Feld zeigt `NichtGeladenZelle`
+  (`offline/NichtGeladen.tsx`, ein Baustein für Personen, Führungsstelle und Fernmeldewesen) bzw.
+  `NICHT_GELADEN`, nie „—“, leer, offen oder bearbeitbar; welche Zellen das im Fernmeldewesen
+  sind, regelt `fernmeldewesen/AGENTS.md`. Wer den Benutzernamen anzeigt, kommt ohne ihn aus
+  (`chat/erwaehnung.ts`). Herleitung:
+  `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`, „Paket B“.
 - **Fremdebenen nur im Budget** (LLH-2130, Entscheidung Ruben 25.11.2026): Liste und Daten stehen
   in `LAGEBILD_OFFLINE`, die Daten aber höchstens `FREMDEBENEN_OFFLINE_BUDGET` (16 MiB) je Einsatz
   (`offline/fremdebenenBudget.ts`): nach `data_size` der Liste aufsteigend, Gleichstand neuere
@@ -73,15 +97,23 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   allein: dort fehlt die Liste, sobald der Live-Stand sie überdeckt. Gezählt wird, was im Cache
   liegt; eine ausgeblendete Ebene lädt nie. Die Daten eines gesicherten Stands
   (`lageSnapshotFremdebeneDaten`) bleiben draußen wie das Dokument.
-- **Die Bereitstellungsräume nur als Liste, ungekürzt** (LLH-1318, Entscheidung Ruben
-  01.11.2026): `EINSATZ_KEYS.br` trägt Modulseite, Kartenebene und Materialort. Standort und
-  Notiz beschreiben den Raum, nicht eine Person, und bleiben wie bei den Betreuungsstellen auf
-  der Platte, ohne Kürzung. Detail, Verlauf, erwartete Kräfte und Stamm-Treffer bleiben draußen;
-  nach einem Neuladen ohne Netz öffnet sich ein Raum deshalb erst wieder mit Netz. Herleitung:
-  `/mnt/project-files/llh-1318/design.md`.
-- **Die Lagekarte liest Schäden als Marker** (`schadenMarker`, LFH-931, ohne Freitexte). Beide
-  Prefixe stehen in `LAGEBILD_OFFLINE`: die Marker für Karte und Dashboard, die Volltextliste für
-  die Schadenseite.
+- **Die Bereitstellungsräume als Liste und Seite, ungekürzt** (LLH-1318, Entscheidung Ruben
+  01.11.2026; die Seite LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315): `EINSATZ_KEYS.br`
+  trägt Modulseite, Kartenebene und Materialort, `EINSATZ_KEYS.brDetail` die Seite eines Raums,
+  der vorher mit Netz offen war; so lässt sich ein Eintreffen auch nach einem Neuladen ohne Netz
+  vormerken. Standort und Notiz beschreiben den Raum, nicht eine Person, und bleiben wie bei den
+  Betreuungsstellen auf der Platte, ohne Kürzung. Verlauf, erwartete Kräfte und Stamm-Treffer
+  bleiben draußen; ein ohne Netz angehaltener Abruf ohne Stand ist dort ein Fehler mit Grund,
+  kein Laden (`BrVerlauf.tsx`). Herleitung: `/mnt/project-files/llh-1318/design.md`,
+  `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`.
+- **Die Lagekarte liest Schäden und Tiere als Marker** (`schadenMarker`, LFH-931, ohne
+  Freitexte; `tierMarker`, LLH-2492, Entscheidung Ruben 05.12.2026, LLH-2315). Bei den Schäden
+  stehen beide Prefixe in `LAGEBILD_OFFLINE`: die Marker für Karte und Dashboard, die
+  Volltextliste für die Schadenseite. Bei den Tieren nur die Marker aus der eigenen Route
+  `/api/incidents/{id}/animals/marker` (Projektion `TierMarker`: Nummer, Status, Tierart,
+  Rufname, Koordinate; ohne Halter, Kennzeichnung, Notiz und Fundort als Text). Liste und Seite
+  eines Tiers tragen Halterkontakt und Kennzeichnung (LLH-1123) und bleiben draußen. Herleitung:
+  `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`.
 - **Das ETB nur in festen Ansichten** (LFH-939, D4, Entscheidung Ruben 06.10.2026): Ein
   ETB-Key geht nur auf die Platte, wenn sein Filter allein `typ`, `limit` und den Schalter
   `ohne_system` trägt (die Vorgabe-Ansicht blendet Systemeinträge aus, kwc2yszv D6)
@@ -90,6 +122,14 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   und liegen nur `ETB_FREI_GC_MS` (5 min) im Speicher: `api/queryClient.ts` ergänzt dafür
   `defaultQueryOptions`, weil `setQueryDefaults` nur per Prefix matcht. Ein eigenes `gcTime`
   des Aufrufers gewinnt. Ein neues Filterfeld kommt nur über die Positivliste offline.
+- **Der Meldungseingang nur in festen Ansichten** (LLH-2492, Entscheidung Ruben 05.12.2026,
+  LLH-2315): von `EINSATZ_KEYS.meldungen` gehen nur Unter-Keys der Positivliste
+  `LAGEBILD_OFFLINE.einsatzUnterKeys` auf die Platte: `rueckmeldungen`, `offen` (je Richtung),
+  `kennzahlen` und `bestaetigung-ueberfaellig`, die Arbeitsliste der Sichter. Der Text einer
+  Meldung liegt über ihren ETB-Eintrag ohnehin dort. Die Seiten der abgeschlossenen, der
+  Einzelabruf und die Vollliste bleiben draußen und liegen wie die freien ETB-Ansichten nur
+  `ETB_FREI_GC_MS` im Speicher (`api/queryClient.ts`, über `istLagebildOfflineKey`). Herleitung:
+  `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`.
 - **Gedrosselt wird vor dem Dehydrieren** (LFH-939, D1): `abonnieren` hört nur auf den
   Query-Cache und übergibt dem Persister einen Erzeuger (`vormerken`); erst dessen Durchlauf
   dehydriert. Der Persister ist Single-Flight: höchstens ein laufender Schreibvorgang und ein

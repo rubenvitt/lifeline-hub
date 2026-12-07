@@ -478,9 +478,10 @@ steht der Grund im Dialog und nichts wird gebucht. Beim Abruf verlangt der Ziel-
 zusätzlich das Modul Einheiten (die Liste der Abschnitte das Modul Einsatzabschnitte), der Auftrag
 das Modul Aufträge; fehlt eines, steht das Feld gesperrt mit „Modul … gesperrt“, und der Abruf
 geht ohne diese Angabe. Die Liste der Bereitstellungsräume mit Standort und Belegung hält die
-App für die Arbeit ohne Netz vor, die Seite eines einzelnen Raums nicht (Kapitel
-[Ohne Netz](ohne-netz.md)): Nach einem Neuladen ohne Netz zeigt die Liste den zuletzt geladenen
-Stand, ein Raum öffnet sich erst wieder mit Netz. Auf einer mit Netz geöffneten Seite eines Raums lässt sich ein
-Eintreffen trotzdem buchen: Die App merkt es vor und sendet es genau einmal, sobald wieder Netz da
+App für die Arbeit ohne Netz vor, ebenso die Seite eines Raums, der vorher mit Netz offen war
+(Kapitel [Ohne Netz](ohne-netz.md)): Nach einem Neuladen ohne Netz zeigen Liste und Seite den
+zuletzt geladenen Stand. Verlauf, erwartete Kräfte und Stamm-Treffer hält die App nicht vor; nach
+einem Neuladen ohne Netz fehlen sie bis zur nächsten Verbindung. Auf der Seite eines Raums lässt
+sich ein Eintreffen auch ohne Netz buchen: Die App merkt es vor und sendet es genau einmal, sobald wieder Netz da
 ist, mit dem Zeitpunkt der Erfassung. „Vorgemerkt“ steht nur auf dem Gerät, das gebucht hat; in
 den Zahlen des Raums zählt die Kraft erst nach dem Senden.
