@@ -458,6 +458,59 @@ describe('OfflineRecoveryDrawer: abgelehntes Eintreffen am Bereitstellungsraum (
   });
 });
 
+describe('OfflineRecoveryDrawer: abgelehnter Schaden und Erinnerungsabschluss (LLH-2495)', () => {
+  it.each([
+    [
+      {
+        art: 'schaden' as const,
+        bezeichnung: 'Sachschaden · Hauptstr. 3',
+        daten: {
+          typ: 'sachschaden' as const,
+          ausmass: 'mittel' as const,
+          ort: 'Hauptstr. 3',
+          client_id: 'schaden-abgelehnt',
+          zeitpunkt_at: '2026-12-06 09:00:00',
+        },
+      },
+      'Abgelehnter Schaden: Sachschaden · Hauptstr. 3',
+      'Einsatz ist abgeschlossen und schreibgeschützt',
+    ],
+    [
+      {
+        art: 'erinnerung_abschluss' as const,
+        erinnerung_id: 42,
+        bezeichnung: 'Lagemeldung S2',
+        daten: { ziel: 'erledigt' as const, zeitpunkt_at: '2026-12-06 09:00:00' },
+      },
+      'Abgelehnt: Erinnerung erledigt: Lagemeldung S2',
+      'Die Erinnerung wurde nach der Erfassung wieder geöffnet',
+    ],
+    [
+      {
+        art: 'erinnerung_abschluss' as const,
+        erinnerung_id: 42,
+        bezeichnung: 'Lagemeldung S2',
+        daten: { ziel: 'quittiert' as const, zeitpunkt_at: '2026-12-06 09:00:00' },
+      },
+      'Abgelehnt: Erinnerung erübrigt: Lagemeldung S2',
+      'Die Erinnerung wurde inzwischen erledigt',
+    ],
+  ])('%#: nennt Art und Objekt und den Grund', async (aktion, titel, grund) => {
+    await schreibaktionEinreihen(11, 7, aktion);
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    await schreibaktionAblehnen(11, zeile, grund);
+
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+
+    const karte = (await screen.findByText(titel)).closest('.ant-card') as HTMLElement;
+    expect(within(karte).getByText(grund)).toBeInTheDocument();
+  });
+});
+
 describe('OfflineRecoveryDrawer: abgelehnte Einträge einer Person (LLH-1138, design.md D8)', () => {
   it.each([
     ['sichtung', { kategorie: 'sk1', notiz: null }, 'Abgelehnte Sichtung: R-012'],
@@ -776,5 +829,40 @@ describe('OfflineRecoveryDrawer: Fehler am Ort (LFH-1077)', () => {
     expect(
       await screen.findByText('Keine wiederherzustellenden Offline-Aktionen'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('OfflineRecoveryDrawer: abgelehnter Anruf am Informationstelefon (LLH-2494)', () => {
+  it('nennt das Anliegen, zeigt den Grund und reiht mit derselben client_id erneut ein', async () => {
+    const aktion = {
+      art: 'anruf' as const,
+      daten: {
+        anliegen: 'vermisstensuche' as const,
+        anrufer_name: 'K. Meyer',
+        rueckruf: '0171 000000',
+        rueckruf_noetig: true,
+        client_id: 'anruf-abgelehnt',
+        eingang_at: '2026-12-06 12:12:00',
+      },
+    };
+    await schreibaktionEinreihen(11, 7, aktion);
+    const [anruf] = await schreibaktionenLaden(11, 7);
+    await schreibaktionAblehnen(11, anruf, 'Einsatz ist abgeschlossen');
+
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+
+    expect(await screen.findByText('Abgelehnter Anruf: Vermisstensuche')).toBeInTheDocument();
+    expect(screen.getByText('Einsatz ist abgeschlossen')).toBeInTheDocument();
+    // Der Beleg zeigt alles, was erfasst wurde, auch die Rückrufnummer.
+    expect(screen.getByText(/"rueckruf": "0171 000000"/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Erneut versuchen/ }));
+    await waitFor(async () =>
+      expect((await schreibaktionenLaden(11, 7)).map((z) => z.aktion)).toEqual([aktion]),
+    );
   });
 });

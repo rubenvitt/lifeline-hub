@@ -10,7 +10,10 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { legeSchadenAn } from '../api/einsatzSchaden';
+import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
 import { erfasseEtb } from '../api/etb';
+import { erfasseAnruf } from '../api/infotelefon';
 import { legePersonAn } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
 import { einsatzKeys } from '../api/queryKeys';
@@ -260,6 +263,32 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             await qc.invalidateQueries({ queryKey: detail });
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
             for (const queryKey of weitere) void qc.invalidateQueries({ queryKey });
+          } else if (aktion.art === 'schaden') {
+            // LLH-2495: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Schaden
+            // schon (abgerissene Antwort, auch nach Einsatzende), liefert er ihn erneut. Eine
+            // Ablehnung (Einsatz abgeschlossen 409, Geschädigte unbekannt 404, Rechte 403) geht
+            // unten in den Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            await legeSchadenAn(einsatzId, aktion.daten, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Der Schaden steht in der Liste, BEVOR „Nicht gesendet“ verschwindet (wie Eintreffen).
+            await qc.invalidateQueries({ queryKey: einsatzKeys.schaeden(einsatzId) });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.schadenMarker(einsatzId) });
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
+          } else if (aktion.art === 'erinnerung_abschluss') {
+            // LLH-2495, ADR-0166: mit Erfassungszeit; „schon im Ziel“ ist beim Server Erfolg. Ein
+            // anderer Abschluss oder eine spätere Wiederöffnung ist 422 mit Grund und geht unten in
+            // den Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            const senden =
+              aktion.daten.ziel === 'erledigt' ? erledigeErinnerung : quittiereErinnerung;
+            await senden(einsatzId, aktion.erinnerung_id, aktion.daten.zeitpunkt_at, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Die Karte steht abgeschlossen da, BEVOR „vorgemerkt“ an ihr verschwindet.
+            await qc.invalidateQueries({ queryKey: einsatzKeys.erinnerungen(einsatzId) });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+            void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
           } else if (aktion.art === 'eingaenge_gelesen') {
             // LLH-1422: „Alle gelesen“ ist idempotent (nur offene Zeilen bis `bis_id`). Eine
             // Ablehnung (Einsatz nicht mehr lesbar, 403/404) geht unten in den
@@ -288,6 +317,28 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             await qc.invalidateQueries({
               queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId),
             });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+          } else if (aktion.art === 'anruf') {
+            // LLH-2494: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Anruf
+            // schon (abgerissene Antwort, auch nach dem Einsatzabschluss), liefert er ihn erneut.
+            // Ablehnungen (Einsatz abgeschlossen 409, Rechte 403, Eingabe 422) gehen unten in den
+            // Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            const ergebnis = await erfasseAnruf(einsatzId, aktion.daten, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Am Spiegel ist der Anruf beantragt, nicht im Protokoll; sonst steht er in Liste und
+            // Kennzahlen, BEVOR „Nicht gesendet“ verschwindet. Der Abruf wirft nicht.
+            if (!isAntragAngenommen(ergebnis)) {
+              // Erst die Kennung melden, dann neu laden: sonst hielte die eingefrorene Liste den
+              // eigenen Anruf als fremden hinter dem Banner zurück.
+              meldeOfflineSchreibaktionGesendet({
+                art: 'anruf',
+                benutzerId: aktuellerBenutzerId,
+                einsatzId,
+                anrufId: ergebnis.id,
+              });
+              await qc.invalidateQueries({ queryKey: einsatzKeys.infotelefon(einsatzId) });
+            }
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
           } else if (isPersonEintrag(aktion)) {
             // LLH-1138, design.md D8: Sichtung, Verbleib, Notiz, Transport, Maßnahme, Verletzung.

@@ -21,7 +21,9 @@ Einsatzliste, Kartenkonfiguration, Organisation, Fahrzeugstatus) und die Präfer
 ohne den Standard-Rufnamen hielte die Von/An-Pflicht jede Erfassung nach einem Kaltstart auf
 (LFH-894). Dazu der Verlauf ihrer Benachrichtigungen (LLH-1422; die Detailzeile trägt nur
 Retain-Spalten, keine Freitexte). Von den Meldungen zählen nur die Rückmeldungen, vom Fernmeldewesen nur der
-Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des Fernmeldewesens, nicht des Stabs). Gespeichert wird in einer eigenen IndexedDB `lifeline-lagebild`
+Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des Fernmeldewesens, nicht des Stabs),
+vom Informationstelefon nur die Zählung (LLH-2494; Liste und Anrufe tragen Namen und
+Rückrufnummern). Gespeichert wird in einer eigenen IndexedDB `lifeline-lagebild`
 (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie über Workbox auf URL-Ebene.
 `lagebildOffline.guard.test.ts` vergleicht die Liste mit **jedem** verwalteten Prefix. Ein neuer
 Prefix landet also nicht still auf der Platte, er muss aufgenommen oder ausdrücklich
@@ -291,6 +293,11 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Ausgabe. Ablehnungen nennen im Wiederherstellungsbereich das Objekt (`bezeichnung`, beim
   Eintreffen dazu `name`, bei einer Ausgabe an einer Stelle deren Namen aus `stellen[]` der
   Verpflegung, LLH-1298), nie nur Kennungen.
+- **Ein Anruf am Informationstelefon wird vorgemerkt** (LLH-2494, `erfasseAnrufOfflineFaehig`,
+  Art `anruf`): `mitErfassungszeitOfflineFaehig` füllt das Zeitfeld der Route (`zeitFeld`, hier
+  `eingang_at`), sonst `zeitpunkt_at`. Die Aktion trägt Name und Rückrufnummer des Anrufers;
+  Liste, Wiederherstellungsbereich und Hinweisband nennen nur das Anliegen (Notiz im Band wie bei
+  einer Meldung), der Beleg einer Ablehnung alles. Einzelheiten: `infotelefon/AGENTS.md`.
 - **„Alle gelesen“ der Eingänge wird vorgemerkt, nicht gesperrt** (LLH-1422,
   `saveEingaengeGelesenOfflineCapable`, Spec `benachrichtigungen`, „Verlauf ohne Netz“): Aktion
   `eingaenge_gelesen` mit `bis_id`, ohne `client_id` und Erfassungszeit, weil der Server nur
@@ -311,6 +318,20 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Verlauf neu. Die Org-Zentrale (ohne Einsatz) quittiert nur online: scheitert es,
   zeigt das Nachreichen die Benachrichtigung wieder. Beide Routen prüfen den Kopf des erwarteten
   Benutzers.
+- **Ein Schaden wird vorgemerkt wie ein Eintreffen** (LLH-2495, `erfasseSchadenOfflineFaehig`):
+  Aktion `schaden` mit `client_id` und Erfassungszeit, `bezeichnung` („Sachschaden · Hauptstr. 3“)
+  nur für Quittung und Wiederherstellungsbereich. Der Server liefert für dieselbe `client_id` den
+  schon angelegten Schaden, auch nach dem Abschluss des Einsatzes. Die Schadenseite zeigt
+  Vorgemerktes als „Nicht gesendet“ über der Liste, nicht in Liste, Kennzahlen und Karte.
+  „Geschädigt“ bietet nur Personen und Kräfte aus der Serverliste an, keine vorgemerkten.
+  Anhänge, Bearbeiten, Übergeben und Löschen bleiben online.
+- **Erledigt und Erübrigt einer Erinnerung werden vorgemerkt** (LLH-2495, ADR-0166,
+  `saveErinnerungAbschlussOfflineCapable`): Aktion `erinnerung_abschluss` mit Ziel und
+  Erfassungszeit, ohne `client_id`. Der Server schließt mit dieser Zeit ab; steht die Erinnerung
+  schon im Ziel, ist das Erfolg, ein anderer Abschluss oder eine Wiederöffnung danach ist 422 mit
+  Grund und landet im Wiederherstellungsbereich. Die Karte bleibt unter „Offen“, trägt „Erledigt
+  vorgemerkt“ bzw. „Erübrigt vorgemerkt“, und ihre Knöpfe sind gesperrt; ein Rückgängig gibt es
+  erst, wenn der Server den Wechsel kennt. Online geht der Wechsel ohne Erfassungszeit wie bisher.
 - **Vorgemerkt heißt nicht offline** (LLH-1758): Ein Vormerken trägt seinen Grund
   (`OfflineSchreibErgebnis` 'vorgemerkt' mit `grund`, `vormerkGrund` in `offline/fehler.ts`).
   `serverfehler` gilt genau bei einer Antwort des eigenen Servers (`vomAnwendungsserver`) mit
@@ -398,6 +419,8 @@ Gilt für `einsatz/spiegel/`, `api/antragEreignis.ts`, `api/spiegelAntraege.ts`,
   Vorgemerktes an einem Body-Verweis erkennt (Abmeldung an Haushalt oder Person), reicht das für
   Anträge nicht: dort sperrt ein offener Antrag derselben Art am selben Ziel weitere Erfassungen
   mit Grund (`RegistrierungPaneel`, „Abmeldung beantragt“).
+  Ein beantragter Schaden (LLH-2495) steht auf der Schadenseite unter „Beantragte Schäden“;
+  seine Geschädigten-Verweise fallen weg.
 - **Der Query-Key `antraege` bleibt draußen** aus `LAGEBILD_OFFLINE`
   (`lagebildOffline.guard.test.ts`): er ist ein Stand des eigenen Servers, ohne Verbindung zu ihm
   trägt die Warteschlange, und ein alter Stand von der Platte zeigte „ausstehend“, was längst

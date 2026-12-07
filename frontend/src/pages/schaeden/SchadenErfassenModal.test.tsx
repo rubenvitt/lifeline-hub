@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Button } from 'antd';
 import { useState } from 'react';
-import { server } from '../../test/server';
+import { meHandler, server } from '../../test/server';
+import { benutzerFixture } from '../../test/fixtures';
 import { renderMitProviders } from '../../test/utils';
 import SchadenErfassenModal from './SchadenErfassenModal';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../../test/verwerfen';
@@ -27,6 +28,8 @@ vi.mock('../../anzeige/Kartenausschnitt', () => ({
 /** Einsatzkopf (Umgebung „Auf Karte wählen“) und Ort-Zeile des Schadensorts. */
 beforeEach(() => {
   server.use(
+    // Erfassen braucht einen Benutzer: die Warteschlange gehört ihm (LLH-2495).
+    meHandler(benutzerFixture()),
     http.get('/api/incidents/:eid', ({ params }) =>
       HttpResponse.json({ id: Number(params.eid), einsatzort_lat: 52.1, einsatzort_lon: 8.6 }),
     ),

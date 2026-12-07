@@ -6,6 +6,9 @@ import { meldeBelegung } from '../api/betreuung';
 import { meldeStand } from '../api/evakuierung';
 import { ApiError, AusgangUnbekannt, NetzFehler } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { legeSchadenAn } from '../api/einsatzSchaden';
+import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
+import { erfasseAnruf } from '../api/infotelefon';
 import {
   markiereBenachrichtigungenGelesen,
   quittiereBenachrichtigung,
@@ -65,6 +68,12 @@ vi.mock('../api/betreuung', () => ({ meldeBelegung: vi.fn() }));
 vi.mock('../api/evakuierung', () => ({ meldeStand: vi.fn() }));
 vi.mock('../api/verpflegung', () => ({ erfasseAusgabe: vi.fn() }));
 vi.mock('../api/einsatzBereitstellungsraum', () => ({ bucheEintreffen: vi.fn() }));
+vi.mock('../api/einsatzSchaden', () => ({ legeSchadenAn: vi.fn() }));
+vi.mock('../api/erinnerungen', () => ({
+  erledigeErinnerung: vi.fn(),
+  quittiereErinnerung: vi.fn(),
+}));
+vi.mock('../api/infotelefon', () => ({ erfasseAnruf: vi.fn() }));
 vi.mock('../api/benachrichtigungen', () => ({
   markiereBenachrichtigungenGelesen: vi.fn(),
   quittiereBenachrichtigung: vi.fn(),
@@ -783,6 +792,126 @@ describe('Eintreffen am Bereitstellungsraum in der Offline-Queue (LLH-1075 Teil 
   });
 });
 
+describe('Schaden in der Offline-Queue (LLH-2495)', () => {
+  const schaden = {
+    art: 'schaden' as const,
+    bezeichnung: 'Sachschaden · Hauptstr. 3',
+    daten: {
+      typ: 'sachschaden' as const,
+      ausmass: 'mittel' as const,
+      ort: 'Hauptstr. 3',
+      client_id: 'schaden-1',
+      zeitpunkt_at: '2026-12-06 09:00:00',
+    },
+  };
+
+  it('sendet vorgemerkten Schaden und lädt die Schäden neu, bevor die Zeile verschwindet', async () => {
+    const { client, Wrapper } = wrapperFuer();
+    const keys = [einsatzKeys.schaeden(7), einsatzKeys.schadenMarker(7), einsatzKeys.etb(7)];
+    for (const key of keys) client.setQueryData(key, []);
+    vi.mocked(legeSchadenAn).mockResolvedValue({ id: 5 } as Awaited<
+      ReturnType<typeof legeSchadenAn>
+    >);
+    await schreibaktionEinreihen(BENUTZER_A, 7, schaden);
+    const beimEntfernen: (boolean | undefined)[] = [];
+    const merke = () =>
+      beimEntfernen.push(client.getQueryState(einsatzKeys.schaeden(7))?.isInvalidated);
+    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    try {
+      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+      await waitFor(async () =>
+        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+          ausstehend: 0,
+          abgelehnt: 0,
+        }),
+      );
+    } finally {
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+    }
+    expect(legeSchadenAn).toHaveBeenCalledExactlyOnceWith(7, schaden.daten, {
+      offlineQueueBenutzerId: BENUTZER_A,
+    });
+    expect(beimEntfernen[0]).toBe(true);
+    for (const key of keys)
+      expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+  });
+
+  it('legt eine Ablehnung (Einsatz abgeschlossen) unter „abgelehnt“ ab', async () => {
+    vi.mocked(legeSchadenAn).mockRejectedValue(
+      new ApiError(409, 'Einsatz ist abgeschlossen und schreibgeschützt'),
+    );
+    await schreibaktionEinreihen(BENUTZER_A, 7, schaden);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 1 }),
+    );
+  });
+});
+
+describe('Erinnerung erledigt/erübrigt in der Offline-Queue (LLH-2495, ADR-0166)', () => {
+  const abschluss = (ziel: 'erledigt' | 'quittiert') => ({
+    art: 'erinnerung_abschluss' as const,
+    erinnerung_id: 42,
+    bezeichnung: 'Lagemeldung S2',
+    daten: { ziel, zeitpunkt_at: '2026-12-06 09:00:00' },
+  });
+
+  it('sendet vorgemerkten Abschluss mit zeitpunkt_at und lädt die Erinnerungen neu, bevor die Zeile verschwindet', async () => {
+    const { client, Wrapper } = wrapperFuer();
+    client.setQueryData(einsatzKeys.erinnerungen(7), []);
+    vi.mocked(erledigeErinnerung).mockResolvedValue({ id: 42 } as Awaited<
+      ReturnType<typeof erledigeErinnerung>
+    >);
+    vi.mocked(quittiereErinnerung).mockResolvedValue({ id: 43 } as Awaited<
+      ReturnType<typeof quittiereErinnerung>
+    >);
+    await schreibaktionEinreihen(BENUTZER_A, 7, abschluss('erledigt'));
+    await schreibaktionEinreihen(BENUTZER_A, 7, { ...abschluss('quittiert'), erinnerung_id: 43 });
+    const beimEntfernen: (boolean | undefined)[] = [];
+    const merke = () =>
+      beimEntfernen.push(client.getQueryState(einsatzKeys.erinnerungen(7))?.isInvalidated);
+    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    try {
+      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+      await waitFor(async () =>
+        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+          ausstehend: 0,
+          abgelehnt: 0,
+        }),
+      );
+    } finally {
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+    }
+    const optionen = { offlineQueueBenutzerId: BENUTZER_A };
+    expect(erledigeErinnerung).toHaveBeenCalledExactlyOnceWith(
+      7,
+      42,
+      '2026-12-06 09:00:00',
+      optionen,
+    );
+    expect(quittiereErinnerung).toHaveBeenCalledExactlyOnceWith(
+      7,
+      43,
+      '2026-12-06 09:00:00',
+      optionen,
+    );
+    expect(beimEntfernen[0]).toBe(true);
+  });
+
+  it('422 geht mit Grund in den Wiederherstellungsbereich', async () => {
+    const grund = 'Die Erinnerung wurde nach der Erfassung wieder geöffnet';
+    vi.mocked(erledigeErinnerung).mockRejectedValue(new ApiError(422, grund));
+    await schreibaktionEinreihen(BENUTZER_A, 7, abschluss('erledigt'));
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 1 }),
+    );
+    expect(await schreibaktionenAbgelehntLaden(BENUTZER_A, 7)).toEqual([
+      expect.objectContaining({ aktion: abschluss('erledigt'), grund }),
+    ]);
+  });
+});
+
 describe('Einträge einer Person in der Offline-Queue (LLH-1138, design.md D8)', () => {
   const faelle = [
     {
@@ -1317,5 +1446,84 @@ describe('Abgleich an die Instanz gebunden (LLH-2205)', () => {
       nicht_zugeordnet: 0,
     });
     unmount();
+  });
+});
+
+describe('Anruf am Informationstelefon in der Offline-Queue (LLH-2494)', () => {
+  const anruf = {
+    art: 'anruf' as const,
+    daten: {
+      anliegen: 'hinweis' as const,
+      notiz: 'Baum auf Straße',
+      client_id: 'anruf-1',
+      eingang_at: '2026-12-06 12:12:00',
+    },
+  };
+
+  it('sendet mit dem Queue-Besitzer und lädt das Protokoll nach, bevor die Zeile verschwindet', async () => {
+    const { client, Wrapper } = wrapperFuer();
+    const keys = [einsatzKeys.infotelefonListe(7, 'alle'), einsatzKeys.infotelefonZaehler(7)];
+    for (const key of keys) client.setQueryData(key, []);
+    vi.mocked(erfasseAnruf).mockResolvedValue({ id: 9 } as never);
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    const beimEntfernen: (boolean | undefined)[] = [];
+    const merke = () =>
+      beimEntfernen.push(client.getQueryState(einsatzKeys.infotelefonZaehler(7))?.isInvalidated);
+    window.addEventListener(OFFLINE_QUEUE_EVENT, merke);
+    // Die Seite merkt sich die Kennung als eigene, BEVOR die Liste neu lädt (Zufluss-Schleuse).
+    const gesendet: unknown[] = [];
+    const hoere = (e: Event) =>
+      gesendet.push({
+        ...(e as CustomEvent).detail,
+        listeSchonNeu: client.getQueryState(einsatzKeys.infotelefonListe(7, 'alle'))?.isInvalidated,
+      });
+    window.addEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+    try {
+      renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: Wrapper });
+      await waitFor(async () =>
+        expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({
+          ausstehend: 0,
+          abgelehnt: 0,
+        }),
+      );
+    } finally {
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, merke);
+      window.removeEventListener(OFFLINE_SCHREIBAKTION_GESENDET_EVENT, hoere);
+    }
+    expect(gesendet).toEqual([
+      { art: 'anruf', benutzerId: BENUTZER_A, einsatzId: 7, anrufId: 9, listeSchonNeu: false },
+    ]);
+    expect(erfasseAnruf).toHaveBeenCalledExactlyOnceWith(7, anruf.daten, {
+      offlineQueueBenutzerId: BENUTZER_A,
+    });
+    expect(beimEntfernen[0]).toBe(true);
+    for (const key of keys)
+      expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+  });
+
+  it('am Spiegel ist die Zeile mit dem Antrag erledigt', async () => {
+    vi.mocked(erfasseAnruf).mockResolvedValue({
+      antrag: { id: 3, zustand: 'ausstehend' },
+    } as never);
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 0 }),
+    );
+  });
+
+  it.each([
+    [409, 'Einsatz ist abgeschlossen'],
+    [403, 'Keine Berechtigung'],
+  ])('legt eine Ablehnung %i beim Nachsenden unter „abgelehnt“ ab', async (status, grund) => {
+    vi.mocked(erfasseAnruf).mockRejectedValue(new ApiError(status, grund));
+    await schreibaktionEinreihen(BENUTZER_A, 7, anruf);
+    renderHook(() => useOfflineSync(BENUTZER_A), { wrapper: wrapperFuer().Wrapper });
+    await waitFor(async () =>
+      expect(await queueZaehlerLaden(BENUTZER_A, 7)).toMatchObject({ ausstehend: 0, abgelehnt: 1 }),
+    );
+    expect(await schreibaktionenAbgelehntLaden(BENUTZER_A, 7)).toEqual([
+      expect.objectContaining({ aktion: anruf, grund }),
+    ]);
   });
 });

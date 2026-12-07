@@ -1697,7 +1697,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * Funktionskatalog (LFH-549: Aufträge tragen Snapshot und Auflösung selbst), die externen
  * Stellen (LFH-1194: ohne Netz bleibt die meldende Stelle Freitext; Rufnummern), die
  * Schichtmodelle (LLH-1122: der Einsatz trägt seine Kopie), das Informationstelefon
- * (Rückrufnummern, LFH-554 design.md D8, offen mit LFH-767), die Daten der Fernmeldeskizze (LFH-893: bearbeitet
+ * außer seiner Zählung (Rückrufnummern, LFH-554 design.md D8; Zählung seit LLH-2494), die Daten der Fernmeldeskizze (LFH-893: bearbeitet
  * nur mit Server; der Funkplan nennt sie ohne Netz „nicht geladen“), die Bild-Anlagen an
  * Lagebericht und Befehl (LFH-1028: ohne Netz lädt kein Bild), die Tierliste und mit ihr die
  * Kartenebene „Tiere" (LLH-1123: sie trägt Halterkontakt und Kennzeichnung; ohne Netz zeigt die
@@ -1771,6 +1771,9 @@ export const LAGEBILD_OFFLINE = {
     // weg ist. Die Skizze unter demselben Prefix bleibt draußen (LLH-1180: Prefix des
     // Fernmeldewesens).
     [EINSATZ_KEYS.fernmeldewesen, 'kommunikationsplan'],
+    // Zählung des Informationstelefons (LLH-2494): nur Zahlen. Liste und einzelne Anrufe tragen
+    // Namen und Rückrufnummern von Bürgern und bleiben draußen.
+    [EINSATZ_KEYS.infotelefon, 'zaehler'],
   ],
   global: [
     GLOBAL_KEYS.einsaetze,

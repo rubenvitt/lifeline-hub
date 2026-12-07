@@ -290,3 +290,12 @@ describe('Sperrmarke nach Rechteentzug (design.md D6)', () => {
     expect(geschriebeneKeys(qc)).toEqual([einsatzKeys.einheiten(7)]);
   });
 });
+
+describe('Informationstelefon ohne Netz (LLH-2494)', () => {
+  it('hält die Zählung vor, nicht Liste und einzelne Anrufe', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonZaehler(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonListe(7, 'alle'))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonAnruf(7, 1))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefon(7))).toBe(false);
+  });
+});

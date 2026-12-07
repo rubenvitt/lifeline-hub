@@ -95,6 +95,8 @@ pub const ERFASSUNGSZEIT: &[(&str, Option<&str>)] = &[
     ("abmeldung", Some("zeitpunkt_at")),
     ("eintreffen", Some("zeitpunkt_at")),
     ("ausgabe", Some("zeitpunkt_at")),
+    ("schaden", Some("zeitpunkt_at")),
+    ("anruf", Some("eingang_at")),
 ];
 
 fn erfassungszeit_feld(art: &str) -> Option<&'static str> {
@@ -272,6 +274,28 @@ pub const BEANTRAGBAR: &[Beantragbar] = &[
         "verpflegung_ausgabe",
         "ausgabe_id",
     ),
+    // Schaden (LLH-2495): die eigene Organisation als Geschädigte leitet der Server aus dem
+    // Einsatz ab, `geschaedigt_organisation_id` braucht deshalb keine Übersetzung.
+    b(
+        "schaden",
+        "/api/incidents/{id}/damages",
+        &[],
+        &[
+            e("geschaedigt_person_id", "einsatz_person"),
+            e("geschaedigt_personal_id", "einsatz_personal"),
+        ],
+        "einsatz_schaden",
+        "id",
+    ),
+    // LLH-2494: ein Anruf verweist auf keine Zeile; die Uhrzeit ist der Eingang.
+    b(
+        "anruf",
+        "/api/incidents/{id}/staff/info-line",
+        &[],
+        &[],
+        "infotelefon_anruf",
+        "id",
+    ),
 ];
 
 const PERSON: &[(&str, &str)] = &[("pid", "einsatz_person")];
@@ -337,6 +361,10 @@ pub const NICHT_BEANTRAGBAR: &[(&str, &str)] = &[
     (
         "benachrichtigung_quittiert",
         "Benachrichtigungen werden nicht gespiegelt; die Quittung bleibt an dieser Instanz",
+    ),
+    (
+        "erinnerung_abschluss",
+        "Zustandswechsel an einer bestehenden Erinnerung, kein neuer Datensatz; am Spiegel bleibt Erledigen gesperrt",
     ),
 ];
 

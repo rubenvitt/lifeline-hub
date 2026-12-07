@@ -46,9 +46,10 @@ import {
   type OfflineSchreibaktion,
 } from './queue';
 import { discardFruehereKopplung, useFruehereKopplungCount } from './fruehereKopplung';
-import NichtGesendetListe from './NichtGesendetListe';
+import NichtGesendetListe, { aktionWortErinnerung } from './NichtGesendetListe';
 import { useOfflineQueueZaehler } from './useOfflineQueueZaehler';
 import { PERSON_EINTRAG_ABGELEHNT } from './personEintrag';
+import { ANLIEGEN_LABEL } from '../infotelefon/labels';
 import { useAbgelehnteAntraegeAusCache } from '../einsatz/spiegel/abgelehnteAntraege';
 import {
   antragArtWort,
@@ -99,6 +100,12 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
     case 'benachrichtigung_quittiert':
       // LLH-1477: ein einzelner Eingang; der Grund steht darunter.
       return 'Abgelehnt: Eingang gelesen';
+    case 'schaden':
+      // LLH-2495: Typ und Ort; der Grund (Einsatz abgeschlossen, Geschädigte unbekannt) darunter.
+      return `Abgelehnter Schaden: ${aktion.bezeichnung}`;
+    case 'erinnerung_abschluss':
+      // LLH-2495, ADR-0166: der Grund (inzwischen abgeschlossen, wieder geöffnet) steht darunter.
+      return `Abgelehnt: ${aktionWortErinnerung(aktion)}`;
     case 'sichtung':
     case 'verbleib':
     case 'notiz':
@@ -108,6 +115,10 @@ function aktionsTitel(aktion: OfflineSchreibaktion): string {
     case 'verletzung':
       // LLH-1138: Art und Registriernummer; der Grund (storniert, nicht anwesend) steht darunter.
       return `${PERSON_EINTRAG_ABGELEHNT[aktion.art]}: ${aktion.bezeichnung}`;
+    case 'anruf':
+      // LLH-2494: das Anliegen; der Grund (Einsatz abgeschlossen, Rechte) steht darunter, der
+      // Anrufer im Inhalt.
+      return `Abgelehnter Anruf: ${ANLIEGEN_LABEL[aktion.daten.anliegen] ?? aktion.daten.anliegen}`;
     default: {
       const nie: never = aktion;
       return `Abgelehnte Offline-Aktion ${JSON.stringify(nie)}`;

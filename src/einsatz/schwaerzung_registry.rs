@@ -671,6 +671,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("storniert_von", G_FK),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
+            // Ohne Netz vorgemerkter Schaden (LLH-2495): Idempotenzschlüssel des Nachreichens.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     // ---------- Personal-Dispositionen (nur Ad-hoc-extern = personal_id IS NULL) ----------
@@ -2778,6 +2780,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erledigt_at", G_ZEIT),
             retain("angelegt_von_id", G_FK),
             retain("angelegt_at", G_ZEIT),
+            // LLH-2494: Kennung des Geräts für das Nachsenden eines vorgemerkten Anrufs.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     TabellenRegel {
@@ -2961,6 +2965,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("status", G_ENUM),
             retain("erledigt_at", G_ZEIT),
             retain("zuletzt_ausgeloest_at", G_ZEIT),
+            // Letzte Wiederöffnung (ADR-0166): prüft einen vorgemerkten Abschluss beim Nachreichen.
+            retain("wieder_geoeffnet_at", G_ZEIT),
             retain("erstellt_von_id", G_FK),
             retain("erstellt_at", G_ZEIT),
         ],

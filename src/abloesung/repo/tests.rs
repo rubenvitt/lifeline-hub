@@ -877,7 +877,7 @@ async fn ruecknahme_raeumt_vollzug_und_quittung_der_wieder_geoeffneten_frist() {
     .unwrap();
     let jetzt = "2026-09-22 15:40:00";
     let mut conn = w.pool.acquire().await.unwrap();
-    erepo::abschliessen_tx(&mut conn, 1, w.e, frist, STATUS_ERLEDIGT, w.b, jetzt)
+    erepo::abschliessen_tx(&mut conn, 1, w.e, frist, STATUS_ERLEDIGT, w.b, jetzt, None)
         .await
         .unwrap();
     krepo::quittiere_tx(&mut conn, 1, w.e, OBJEKT_ERINNERUNG, frist, w.b, jetzt)

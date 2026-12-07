@@ -48,16 +48,12 @@ async fn schreibende_routen_am_spiegel_enden_mit_409_die_lesemarke_nicht() {
     let schaden = v["id"].as_i64().unwrap();
     als_spiegel(&i.pool, e).await;
 
+    // Einen Schaden anzulegen ist am Spiegel ein Antrag (LLH-2495), Bearbeiten bleibt gesperrt.
     for (methode, pfad, body) in [
         (
             "PATCH",
             format!("/api/incidents/{e}"),
             json!({ "bezeichnung": "Neu" }),
-        ),
-        (
-            "POST",
-            format!("/api/incidents/{e}/damages"),
-            json!({ "typ": "sachschaden", "ausmass": "gering", "ort": "Hauptstr. 2" }),
         ),
         (
             "PATCH",
@@ -728,6 +724,60 @@ async fn antraege(i: &Instanz, einsatz: i64, cookie: &str) -> Vec<serde_json::Va
 }
 
 #[tokio::test]
+async fn ein_schaden_am_hub_wird_antrag_und_beim_elw_mit_erfassungszeit_angelegt() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let body = json!({ "typ": "sachschaden", "ausmass": "gering", "ort": "Hauptstr. 9",
+                       "zeitpunkt_at": "2026-11-10T08:00:00Z", "client_id": "s-1" });
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/damages"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v["antrag"]["zustand"], "ausstehend");
+    let (_, v2) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/damages"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(v2["antrag"]["id"], v["antrag"]["id"], "dieselbe client_id");
+    let am_spiegel: i64 = eine(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM einsatz_schaden WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(am_spiegel, 0, "nicht in die Daten des Spiegels");
+
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    let (anzahl, erfasst): (i64, String) = sqlx::query_as(
+        "SELECT COUNT(*), MAX(erfasst_at) FROM einsatz_schaden \
+         WHERE einsatz_id = ? AND ort = 'Hauptstr. 9'",
+    )
+    .bind(e)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(anzahl, 1, "genau einmal beim Führer");
+    assert_eq!(
+        erfasst, "2026-11-10 08:00:00",
+        "mit der Erfassungszeit des Antrags"
+    );
+}
+
+#[tokio::test]
 async fn ein_etb_eintrag_am_hub_wird_antrag_und_beim_elw_uebernommen() {
     let (hub, elw) = gekoppelt_gemeldet().await;
     let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
@@ -805,6 +855,55 @@ async fn ein_etb_eintrag_am_hub_wird_antrag_und_beim_elw_uebernommen() {
         antraege(&hub, s, &erika).await.is_empty(),
         "verschwindet mit der Zeile"
     );
+}
+
+/// LLH-2494: ein Anruf am Informationstelefon des Spiegels wird Antrag und beim Führer mit der
+/// Uhrzeit des Eingangs angelegt, genau einmal und im Namen des Kontos.
+#[tokio::test]
+async fn ein_anruf_am_hub_wird_antrag_und_beim_elw_mit_seiner_uhrzeit_angelegt() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika_elw, "fuehrungspersonal").await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let body = json!({ "anliegen": "hinweis", "notiz": "Baum auf Straße",
+                       "eingang_at": "2026-11-10T08:00:00Z", "client_id": "anruf-1" });
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/staff/info-line"),
+        &erika,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v["antrag"]["zustand"], "ausstehend");
+    let anrufe_am_hub: i64 = eine(
+        &hub.pool,
+        &format!("SELECT COUNT(*) FROM infotelefon_anruf WHERE einsatz_id = {s}"),
+    )
+    .await;
+    assert_eq!(anrufe_am_hub, 0, "nicht in die Daten des Spiegels");
+    let offen = antraege(&hub, s, &erika).await;
+    assert_eq!(offen.len(), 1);
+    assert_eq!(offen[0]["art"], "anruf");
+
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    let (anzahl, zeit, verfasser): (i64, String, String) = sqlx::query_as(
+        "SELECT COUNT(*), MAX(a.eingang_at), MAX(b.benutzername) FROM infotelefon_anruf a \
+         JOIN benutzer b ON b.id = a.angelegt_von_id \
+         WHERE a.einsatz_id = ? AND a.notiz = 'Baum auf Straße'",
+    )
+    .bind(e)
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(anzahl, 1, "genau einmal");
+    assert_eq!(zeit, "2026-11-10 08:00:00");
+    assert_eq!(verfasser, "erika", "im Namen des Kontos");
 }
 
 #[tokio::test]
