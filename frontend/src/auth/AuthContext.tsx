@@ -482,6 +482,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               console.error('Lagebild: Kopplung ließ sich nicht auffrischen', e),
             );
           }
+          // Dieselbe Person hat in einem anderen Tab erneuert (LLH-2322): neue Sitzung, neue
+          // Höchstdauer. Sonst warnte dieser Tab weiter und meldete die alte Sitzung ab.
+          else if (
+            lokal.sitzung !== aufServer.sitzung ||
+            lokal.sitzung_endet_spaetestens !== aufServer.sitzung_endet_spaetestens
+          ) {
+            uebernimm(aufServer);
+          }
           altbestandUebernehmen(aufServer, true);
         }
       })().finally(() => {

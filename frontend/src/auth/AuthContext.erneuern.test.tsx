@@ -14,7 +14,11 @@ import { server } from '../test/server';
 import { setzeErwartetenBenutzer } from '../api/client';
 import { lagebildLesen, lagebildLoeschenPlatte } from '../offline/lagebildSpeicher';
 import { AuthProvider, useAuth } from './AuthContext';
-import { SITZUNG_WIEDERHERGESTELLT, sitzungsMeldungZuruecksetzen } from './sitzungsEvent';
+import {
+  BENUTZER_PRUEFEN,
+  SITZUNG_WIEDERHERGESTELLT,
+  sitzungsMeldungZuruecksetzen,
+} from './sitzungsEvent';
 import { sitzungEntsperren } from './sitzungsSperre';
 import { erneuernSchliessen, oeffneErneuern } from './anmeldungEndet';
 import * as neuLaden from './seiteNeuLaden';
@@ -145,5 +149,26 @@ describe('Anmeldung erneuern im laufenden Tab (LLH-2322)', () => {
     vi.mocked(webPush.pushAbgleichen).mockClear();
     await act(() => auth.aktualisiere());
     expect(webPush.pushAbgleichen).toHaveBeenCalledWith(1, { nurBeiBedarf: true });
+  });
+
+  it('ein anderer Tab übernimmt die erneuerte Sitzung über die Prüfung', async () => {
+    sitzung = {
+      ...anna,
+      sitzung: 'alt',
+      sitzung_endet_spaetestens: '2026-12-07 10:00:00',
+    } as typeof anna;
+    await starte();
+    erneuernSchliessen();
+    sitzung = {
+      ...anna,
+      sitzung: 'neu',
+      sitzung_endet_spaetestens: '2027-01-06 10:00:00',
+    } as typeof anna;
+    act(() => void window.dispatchEvent(new Event(BENUTZER_PRUEFEN)));
+    await waitFor(() =>
+      expect(auth.benutzer?.sitzung_endet_spaetestens).toBe('2027-01-06 10:00:00'),
+    );
+    expect(auth.benutzer?.sitzung).toBe('neu');
+    expect(neuLaden.seiteNeuLaden).not.toHaveBeenCalled();
   });
 });
