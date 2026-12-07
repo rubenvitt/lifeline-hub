@@ -2230,6 +2230,29 @@ pub async fn mitglied_auswahl(
     )
 }
 
+/// Die Personen, die im Notweg Einsatzleitung werden können (LLH-2283, D8): dieselbe Grundmenge
+/// wie [`mitglied_auswahl`] in der Einsatz-Org, auch Mitglieder und die anfragende Person, ohne
+/// die schon aktive Einsatzleitung.
+pub async fn einsatzleitung_kandidaten(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+) -> Result<Vec<MitgliedAuswahl>, AppError> {
+    let sql = auswahl_sql(
+        "JOIN einsatz e ON e.id = ?1",
+        "b.org_id = e.org_id \
+         AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+                         WHERE m.einsatz_id = e.id AND m.benutzer_id = b.id \
+                           AND m.einsatz_rolle = ?2)",
+    );
+    Ok(
+        sqlx::query_as::<_, MitgliedAuswahl>(sqlx::AssertSqlSafe(sql))
+            .bind(einsatz_id)
+            .bind(EINSATZ_ROLLE_LEITUNG)
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
 /// Die Grundmenge jeder Personenauswahl (LFH-1141, LLH-1820): aktive Personenkonten ohne
 /// Geräte-, Stellvertreter- und Archivkonten, nach Anzeigename. `join` und `bedingung` grenzen
 /// sie auf eine Org und gegebenenfalls einen Einsatz ein; beide sind feste Texte des Aufrufers.
@@ -2488,18 +2511,29 @@ pub async fn entferne(
     })
 }
 
-/// Rückweg (LLH-2198, Entwurf D3): `benutzer_id` wird Einsatzleitung, aber nur, wenn der Einsatz
-/// keine aktive Einsatzleitung hat (sonst 409). Das Ziel muss ein aktives Konto der Einsatz-Org
-/// sein, kein Gerätekonto, kein Stellvertreter (404 bzw. 409 wie `mitglied_setzen`). Prüfen,
-/// Schreiben und der ETB-Eintrag `etb_text` in einer Schreibtransaktion. Liefert, ob die Person
-/// neu aufgenommen wurde, und die id des ETB-Eintrags.
+/// Ergebnis des Notwegs (LLH-2283): ob die Person neu aufgenommen wurde, die id des
+/// ETB-Eintrags und die bisherigen aktiven Einsatzleitungen `(id, anzeigename)`, nach
+/// Anzeigename sortiert (sie bekommen die Benachrichtigung).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotwegErgebnis {
+    pub aufgenommen: bool,
+    pub etb_id: i64,
+    pub bisherige: Vec<(i64, String)>,
+}
+
+/// Notweg (LLH-2198 D3, erweitert durch LLH-2283,
+/// `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`, D3/D4):
+/// `benutzer_id` wird zusätzlich Einsatzleitung; die bisherigen bleiben. Das Ziel muss ein aktives
+/// Konto der Einsatz-Org sein, kein Gerätekonto, kein Stellvertreter (404 bzw. 409 wie
+/// `mitglied_setzen`); ist es schon Einsatzleitung, 409 ohne Eintrag. Prüfen, Schreiben und der
+/// ETB-Eintrag mit `grund` in einer Schreibtransaktion; ein Spiegel ist schon am Gate abgewiesen.
 pub async fn bestimme_einsatzleitung(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
     von_benutzer_id: i64,
-    etb_text: &str,
-) -> Result<(bool, i64), AppError> {
+    grund: &str,
+) -> Result<NotwegErgebnis, AppError> {
     let einstellungen = super::einstellungen::laden_oder_default(pool, einsatz_id).await?;
     // Org-Guard wie in `setze_mitgliedschaft` (LLH-2247): dieselbe Bedingung liest das Ziel und
     // steht im INSERT, damit kein späterer Umbau der Vorabprüfung die Mandanten-Grenze öffnet.
@@ -2510,29 +2544,41 @@ pub async fn bestimme_einsatzleitung(
     );
     crate::write_retry!(pool, |conn| {
         fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
-        let ziel_aktiv: Option<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT b.aktiv FROM benutzer b JOIN einsatz e ON e.id = ?1 WHERE {ziel_der_org}"
+        let ziel: Option<(bool, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT b.aktiv, b.anzeigename FROM benutzer b JOIN einsatz e ON e.id = ?1 \
+             WHERE {ziel_der_org}"
         )))
         .bind(einsatz_id)
         .bind(benutzer_id)
         .fetch_optional(&mut *conn)
         .await?;
-        match ziel_aktiv {
+        let name = match ziel {
             None => return Err(AppError::NotFound),
-            Some(false) => return Err(AppError::Conflict("Benutzer ist deaktiviert".into())),
-            Some(true) => {}
-        }
-        if zaehle_aktive_einsatzleitung_tx(&mut *conn, einsatz_id).await? > 0 {
-            return Err(AppError::Conflict(
-                "Der Einsatz hat eine aktive Einsatzleitung".into(),
-            ));
-        }
-        let bestand: Option<i64> = sqlx::query_scalar(
-            "SELECT 1 FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+            Some((false, _)) => return Err(AppError::Conflict("Benutzer ist deaktiviert".into())),
+            Some((true, name)) => name,
+        };
+        let rolle: Option<String> = sqlx::query_scalar(
+            "SELECT einsatz_rolle FROM einsatz_mitgliedschaft \
+             WHERE einsatz_id = ? AND benutzer_id = ?",
         )
         .bind(einsatz_id)
         .bind(benutzer_id)
         .fetch_optional(&mut *conn)
+        .await?;
+        if rolle.as_deref() == Some(EINSATZ_ROLLE_LEITUNG) {
+            return Err(AppError::Conflict(
+                "Die Person ist bereits Einsatzleitung".into(),
+            ));
+        }
+        let bisherige: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT b.id, b.anzeigename FROM einsatz_mitgliedschaft m \
+             JOIN benutzer b ON b.id = m.benutzer_id \
+             WHERE m.einsatz_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1 \
+             ORDER BY b.anzeigename COLLATE NOCASE, b.id",
+        )
+        .bind(einsatz_id)
+        .bind(EINSATZ_ROLLE_LEITUNG)
+        .fetch_all(&mut *conn)
         .await?;
         let geschrieben = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
@@ -2549,17 +2595,32 @@ pub async fn bestimme_einsatzleitung(
         if geschrieben == 0 {
             return Err(AppError::NotFound);
         }
-        let neu = bestand.is_none();
+        let text = notweg_etb_text(&name, &bisherige, grund);
         let etb_id = crate::etb::system_audit_tx(
             &mut *conn,
             einsatz_id,
             von_benutzer_id,
             einstellungen.etb_startwert(),
-            etb_text,
+            &text,
         )
         .await?;
-        Ok((neu, etb_id))
+        Ok(NotwegErgebnis {
+            aufgenommen: rolle.is_none(),
+            etb_id,
+            bisherige,
+        })
     })
+}
+
+/// ETB-Text des Notwegs (D4): wer, wer bisher leitete, warum.
+fn notweg_etb_text(name: &str, bisherige: &[(i64, String)], grund: &str) -> String {
+    let bisher = if bisherige.is_empty() {
+        "Bisher keine aktive Einsatzleitung".to_string()
+    } else {
+        let namen: Vec<&str> = bisherige.iter().map(|(_, n)| n.as_str()).collect();
+        format!("Bisherige Einsatzleitung: {}", namen.join(", "))
+    };
+    format!("Einsatzleitung im Notweg bestimmt: {name}. {bisher}. Grund: {grund}")
 }
 
 /// Die laufenden Einsätze, deren einzige aktive Einsatzleitung `benutzer_id` ist (LLH-2198):

@@ -446,11 +446,17 @@ impl Deref for EinsatzFuehrungszugriff {
     }
 }
 
-/// Gate des Rückwegs „Einsatzleitung bestimmen“ (LLH-2198, Entwurf D3): Org-Floor → kein Gerät
-/// (403) → System-Admin der Einsatz-Org (sonst 403) → `fordere_aktiv`. Bewusst ohne
-/// Einsatzleitung: der Weg ist genau für den Einsatz da, der keine aktive mehr hat. Ob das so
-/// ist, prüft das Repo in seiner Schreibtransaktion (`repo::bestimme_einsatzleitung`).
+/// Gate des Notwegs „Weitere Einsatzleitung bestimmen“ (LLH-2198 D3, erweitert durch LLH-2283,
+/// `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`, D1): Org-Floor →
+/// kein Gerät (403) → System-Admin oder Führungskraft der Einsatz-Org (sonst 403) → kein Spiegel
+/// (409) → `fordere_aktiv`. Bewusst ohne Einsatzleitung: der Weg ist genau für den Einsatz da,
+/// dessen Leitung nicht erreichbar ist. Ob das Ziel schon Leitung ist, prüft das Repo in seiner
+/// Schreibtransaktion (`repo::bestimme_einsatzleitung`).
 pub struct EinsatzNotwegzugriff(pub EinsatzKontext);
+
+/// Meldung des 409 am Spiegel (D1).
+pub const SPIEGEL_NOTWEG: &str =
+    "Dieser Einsatz ist ein Spiegel; eine Einsatzleitung bestimmt nur die führende Instanz.";
 
 impl FromRequestParts<AppState> for EinsatzNotwegzugriff {
     type Rejection = AppError;
@@ -470,8 +476,15 @@ impl EinsatzNotwegzugriff {
         if ctx.geraet.is_some() {
             return Err(AppError::Forbidden);
         }
-        if !(ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id) {
+        if !(ctx.benutzer.darf_notweg_einsatzleitung()
+            && ctx.benutzer.org_id == ctx.einsatz.org_id)
+        {
             return Err(AppError::Forbidden);
+        }
+        // Am Spiegel bestimmt die führende Instanz die Leitung (D7); vor `fordere_aktiv`, damit
+        // die Meldung den Grund nennt.
+        if ctx.einsatz.fuehrung.fuehrung_fremd || ctx.einsatz.spiegel.spiegel_ist {
+            return Err(AppError::Conflict(SPIEGEL_NOTWEG.into()));
         }
         ctx.fordere_aktiv()
     }

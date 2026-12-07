@@ -132,6 +132,14 @@ impl Benutzer {
         self.ist_admin() || self.org_rolle == OrgRolle::Fuehrungskraft
     }
 
+    /// Ob dieser Benutzer im Notweg eine weitere Einsatzleitung bestimmen darf (LLH-2283,
+    /// `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`, D1):
+    /// System-Admin ODER org-weite Führungskraft. Bewusst eigenständig wie
+    /// [`Self::darf_einsatz_anlegen`]; die Org-Gleichheit prüft das Gate.
+    pub fn darf_notweg_einsatzleitung(&self) -> bool {
+        self.ist_admin() || self.org_rolle == OrgRolle::Fuehrungskraft
+    }
+
     /// Ob dieser Benutzer den Admin-Bereich sehen darf (Stammdaten + globale
     /// Einstellungen lesen): System-Admin ODER org-weite Führungskraft.
     ///

@@ -65,6 +65,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterGestoert => "Anbindung gestört",
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
         BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
+        BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzleitung im Notweg bestimmt",
     }
 }
 

@@ -137,17 +137,44 @@ async fn mitgliederliste_traegt_aktiv() {
     assert_eq!(von(erika)["aktiv"], false);
 }
 
-// ---------- Rückweg: Admin der Einsatz-Org bestimmt eine Einsatzleitung (LLH-2198, D3) ----------
+// ---------- Notweg: Admin oder Führungskraft der Einsatz-Org bestimmt eine weitere Einsatzleitung
+// (LLH-2198 D3, erweitert durch LLH-2283) ----------
 
-async fn bestimmen(app: &axum::Router, cookie: &str, e: i64, ziel: i64) -> (StatusCode, Value) {
+const NOTWEG: &str = "Einsatzleitung im Notweg bestimmt:";
+
+async fn bestimmen(
+    app: &axum::Router,
+    cookie: &str,
+    e: i64,
+    ziel: i64,
+    grund: Option<&str>,
+) -> (StatusCode, Value) {
+    let body = grund.map(|g| serde_json::json!({ "reason": g }).to_string());
     anfrage(
         app,
         "POST",
         &format!("/api/incidents/{e}/members/{ziel}/appoint-lead"),
         cookie,
-        None,
+        body.as_deref(),
     )
     .await
+}
+
+fn rolle_von(liste: &Value, id: i64) -> Option<String> {
+    liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["benutzer_id"] == id)
+        .map(|m| m["einsatz_rolle"].as_str().unwrap().to_string())
+}
+
+async fn notweg_eintraege(app: &axum::Router, cookie: &str, e: i64) -> Vec<String> {
+    common::system_etb_inhalte(app, cookie, e)
+        .await
+        .into_iter()
+        .filter(|t| t.starts_with(NOTWEG))
+        .collect()
 }
 
 /// Einsatz, den erika (Führungskraft) angelegt hat und dessen einzige Leitung sie war; erika ist
@@ -169,90 +196,280 @@ async fn einsatz_ohne_aktive_leitung(app: &axum::Router) -> (String, i64) {
     (admin, e)
 }
 
+/// Einsatz mit erika (Führungskraft) als einziger, aktiver Einsatzleitung; der Admin ist kein
+/// Mitglied. Liefert (admin, erika, erika_id, einsatz).
+async fn einsatz_mit_leitung_erika(app: &axum::Router) -> (String, String, i64, i64) {
+    let admin = login_cookie(app, "admin", "startpw12").await;
+    let erika_id = benutzer_anlegen(app, &admin, "erika", "fuehrungskraft").await;
+    let erika = login_cookie(app, "erika", "erikapw1").await;
+    let e = common::einsatz_anlegen_mit(app, &erika, "Sturm").await;
+    (admin, erika, erika_id, e)
+}
+
 #[tokio::test]
 async fn admin_bestimmt_leitung_wenn_keine_aktive_da_ist() {
     let app = setup().await;
     let (admin, e) = einsatz_ohne_aktive_leitung(&app).await;
-    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID).await;
+    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID, Some("Konto deaktiviert")).await;
     assert_eq!(s, StatusCode::OK, "{j}");
-    let admin_eintrag = j
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|m| m["benutzer_id"] == ADMIN_ID)
-        .expect("Admin ist Mitglied")
-        .clone();
-    assert_eq!(admin_eintrag["einsatz_rolle"], "einsatzleitung");
-    let etb = common::system_etb_inhalte(&app, &admin, e).await;
+    assert_eq!(rolle_von(&j, ADMIN_ID).as_deref(), Some("einsatzleitung"));
+    let etb = notweg_eintraege(&app, &admin, e).await;
+    assert_eq!(etb.len(), 1, "{etb:?}");
     assert!(
-        etb.iter()
-            .any(|t| t.starts_with("Einsatzleitung durch Administration bestimmt:")),
+        etb[0].ends_with(". Bisher keine aktive Einsatzleitung. Grund: Konto deaktiviert"),
         "{etb:?}"
     );
 }
 
-/// Eine Admin-Aktion, die den Zugang ändert, schreibt genau einen Eintrag der Admin-Spur
-/// (`src/AGENTS.md`, „Admin-Spur“); Ziel ist das bestimmte Konto.
+#[tokio::test]
+async fn admin_bestimmt_weitere_leitung_bei_aktiver_leitung() {
+    let app = setup().await;
+    let (admin, _erika, erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID, Some("nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(rolle_von(&j, ADMIN_ID).as_deref(), Some("einsatzleitung"));
+    assert_eq!(rolle_von(&j, erika_id).as_deref(), Some("einsatzleitung"));
+    let etb = notweg_eintraege(&app, &admin, e).await;
+    assert_eq!(etb.len(), 1, "{etb:?}");
+    assert!(
+        etb[0].ends_with(". Bisherige Einsatzleitung: erika. Grund: nicht erreichbar"),
+        "{etb:?}"
+    );
+}
+
+/// Eine Aktion, die den Zugang ändert, schreibt genau einen Eintrag der Admin-Spur
+/// (`src/AGENTS.md`, „Admin-Spur“); Ziel ist das bestimmte Konto, die Angaben tragen Grund und
+/// Einsatz.
 #[tokio::test]
 async fn bestimmen_schreibt_einen_eintrag_der_admin_spur() {
     let (app, pool) = common::setup_mit_pool().await;
     let (admin, e) = einsatz_ohne_aktive_leitung(&app).await;
-    let (s, _) = bestimmen(&app, &admin, e, ADMIN_ID).await;
+    let (s, _) = bestimmen(&app, &admin, e, ADMIN_ID, Some("Konto deaktiviert")).await;
     assert_eq!(s, StatusCode::OK);
-    let eintraege: Vec<(Option<i64>, Option<i64>)> = sqlx::query_as(
-        "SELECT akteur_id, ziel_benutzer_id FROM admin_audit WHERE aktion = 'einsatzleitung_bestimmt'",
+    let eintraege: Vec<(Option<i64>, Option<i64>, Option<String>)> = sqlx::query_as(
+        "SELECT akteur_id, ziel_benutzer_id, detail FROM admin_audit \
+         WHERE aktion = 'einsatzleitung_bestimmt'",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(eintraege, vec![(Some(ADMIN_ID), Some(ADMIN_ID))]);
+    assert_eq!(eintraege.len(), 1);
+    assert_eq!((eintraege[0].0, eintraege[0].1), (Some(ADMIN_ID), Some(ADMIN_ID)));
+    let detail: Value = serde_json::from_str(eintraege[0].2.as_deref().unwrap()).unwrap();
+    assert_eq!(detail["grund"], "Konto deaktiviert");
+    assert_eq!(detail["einsaetze"][0]["id"], e);
 }
 
 #[tokio::test]
-async fn bestimmen_bei_aktiver_leitung_ist_409() {
+async fn fuehrungskraft_bestimmt_sich_selbst() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    let erika_id = benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
-    let erika = login_cookie(&app, "erika", "erikapw1").await;
-    let e = common::einsatz_anlegen_mit(&app, &erika, "Sturm").await;
-    let _ = erika_id;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let frida_id = benutzer_anlegen(&app, &admin, "frida", "fuehrungskraft").await;
+    let frida = login_cookie(&app, "frida", "fridapw1").await;
+    let (s, j) = bestimmen(&app, &frida, e, frida_id, Some("Leitung nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(rolle_von(&j, frida_id).as_deref(), Some("einsatzleitung"));
+    assert_eq!(rolle_von(&j, ADMIN_ID).as_deref(), Some("einsatzleitung"));
+}
+
+#[tokio::test]
+async fn fuehrungskraft_als_beobachter_wird_leitung_und_behaelt_stelle() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let frida_id = benutzer_anlegen(&app, &admin, "frida", "fuehrungskraft").await;
+    let (s, j) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{e}/members/{frida_id}"),
+        &admin,
+        Some(r#"{"einsatz_rolle":"beobachter","fuehrungsstelle":"Melder"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let frida = login_cookie(&app, "frida", "fridapw1").await;
+    let (s, j) = bestimmen(&app, &frida, e, frida_id, Some("Leitung nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let eintrag = j
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["benutzer_id"] == frida_id)
+        .unwrap()
+        .clone();
+    assert_eq!(eintrag["einsatz_rolle"], "einsatzleitung");
+    assert_eq!(eintrag["fuehrungsstelle"], "Melder");
+}
+
+#[tokio::test]
+async fn ohne_grund_ist_400_und_nichts_geschrieben() {
+    let app = setup().await;
+    let (admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
     assert_eq!(
-        bestimmen(&app, &admin, e, ADMIN_ID).await.0,
+        bestimmen(&app, &admin, e, ADMIN_ID, None).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        bestimmen(&app, &admin, e, ADMIN_ID, Some("   ")).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let liste = mitglieder(&app, &admin, e).await;
+    assert!(liste.iter().all(|m| m["benutzer_id"] != ADMIN_ID));
+    assert!(notweg_eintraege(&app, &admin, e).await.is_empty());
+}
+
+#[tokio::test]
+async fn grund_mit_500_zeichen_geht_mit_501_nicht() {
+    let app = setup().await;
+    let (admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let hans = benutzer_anlegen(&app, &admin, "hannes", "keine").await;
+    let zu_lang = "ä".repeat(501);
+    assert_eq!(
+        bestimmen(&app, &admin, e, hans, Some(&zu_lang)).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let genau = "ä".repeat(500);
+    let (s, j) = bestimmen(&app, &admin, e, hans, Some(&genau)).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+}
+
+#[tokio::test]
+async fn ziel_schon_leitung_ist_409_ohne_etb() {
+    let app = setup().await;
+    let (admin, _erika, erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let vorher = common::system_etb_inhalte(&app, &admin, e).await.len();
+    assert_eq!(
+        bestimmen(&app, &admin, e, erika_id, Some("nicht erreichbar"))
+            .await
+            .0,
         StatusCode::CONFLICT
     );
+    assert_eq!(common::system_etb_inhalte(&app, &admin, e).await.len(), vorher);
+}
+
+/// Zwei Admins (oder ein Doppelklick) bestimmen gleichzeitig dieselbe Person: genau einmal 200,
+/// einmal 409, ein ETB-Eintrag.
+#[tokio::test]
+async fn zweimal_gleichzeitig_ergibt_200_und_409() {
+    let app = setup().await;
+    let (admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let hans = benutzer_anlegen(&app, &admin, "hannes", "keine").await;
+    let (a, b) = tokio::join!(
+        bestimmen(&app, &admin, e, hans, Some("nicht erreichbar")),
+        bestimmen(&app, &admin, e, hans, Some("nicht erreichbar")),
+    );
+    let mut codes = vec![a.0, b.0];
+    codes.sort();
+    assert_eq!(codes, vec![StatusCode::OK, StatusCode::CONFLICT]);
+    assert_eq!(notweg_eintraege(&app, &admin, e).await.len(), 1);
 }
 
 #[tokio::test]
-async fn einsatzleitung_ohne_adminrolle_bekommt_403() {
+async fn einsatzleitung_ohne_orgrolle_bekommt_403() {
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
-    let erika_id = benutzer_anlegen(&app, &admin, "erika", "fuehrungskraft").await;
-    let erika = login_cookie(&app, "erika", "erikapw1").await;
-    let e = common::einsatz_anlegen_mit(&app, &erika, "Sturm").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let hans = benutzer_anlegen(&app, &admin, "hannes", "keine").await;
+    rolle_setzen(&app, &admin, e, hans, "einsatzleitung").await;
+    let otto = benutzer_anlegen(&app, &admin, "otto", "keine").await;
+    let hans_cookie = login_cookie(&app, "hannes", "hannespw1").await;
     assert_eq!(
-        bestimmen(&app, &erika, e, erika_id).await.0,
+        bestimmen(&app, &hans_cookie, e, otto, Some("Test")).await.0,
         StatusCode::FORBIDDEN
     );
 }
 
 #[tokio::test]
+async fn mitglied_ohne_orgrolle_bekommt_403() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    for (name, rolle) in [
+        ("fritzi", "fuehrungspersonal"),
+        ("mia", "mitarbeit"),
+        ("bert", "beobachter"),
+    ] {
+        let id = benutzer_anlegen(&app, &admin, name, "keine").await;
+        rolle_setzen(&app, &admin, e, id, rolle).await;
+        let cookie = login_cookie(&app, name, &format!("{name}pw1")).await;
+        assert_eq!(
+            bestimmen(&app, &cookie, e, id, Some("Test")).await.0,
+            StatusCode::FORBIDDEN,
+            "{rolle}"
+        );
+    }
+}
+
+async fn fremde_org_mit_rolle(pool: &sqlx::SqlitePool, system_rolle: Option<&str>) -> i64 {
+    let (_, fremd_id) =
+        common::fremde_org_anlegen(pool, "Fremd", "fritz", "fritzpw12", "fuehrungskraft").await;
+    if let Some(r) = system_rolle {
+        sqlx::query("UPDATE benutzer SET system_rolle = ? WHERE id = ?")
+            .bind(r)
+            .bind(fremd_id)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    fremd_id
+}
+
+#[tokio::test]
 async fn admin_fremder_org_kommt_nicht_durch() {
     let (app, pool) = common::setup_mit_pool().await;
-    let (admin, e) = einsatz_ohne_aktive_leitung(&app).await;
-    let _ = admin;
-    let (_, fremd_id) =
-        common::fremde_org_anlegen(&pool, "Fremd", "fritz", "fritzpw12", "fuehrungskraft").await;
-    sqlx::query("UPDATE benutzer SET system_rolle = 'admin' WHERE id = ?")
-        .bind(fremd_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let (_admin, e) = einsatz_ohne_aktive_leitung(&app).await;
+    let fremd_id = fremde_org_mit_rolle(&pool, Some("admin")).await;
     let fritz = login_cookie(&app, "fritz", "fritzpw12").await;
-    let (s, _) = bestimmen(&app, &fritz, e, fremd_id).await;
+    let (s, _) = bestimmen(&app, &fritz, e, fremd_id, Some("Test")).await;
     assert!(
         s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
         "fremder Admin: {s}"
     );
+}
+
+#[tokio::test]
+async fn fuehrungskraft_fremder_org_kommt_nicht_durch() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (_admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let fremd_id = fremde_org_mit_rolle(&pool, None).await;
+    let fritz = login_cookie(&app, "fritz", "fritzpw12").await;
+    let (s, _) = bestimmen(&app, &fritz, e, fremd_id, Some("Test")).await;
+    assert!(
+        s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
+        "fremde Führungskraft: {s}"
+    );
+}
+
+/// Macht einen Einsatz zum Spiegel (Muster `tests/speicher_belegung.rs`).
+async fn zum_spiegel(pool: &sqlx::SqlitePool, e: i64) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO spiegel_uebernahme (id) VALUES (1); \
+         INSERT INTO einsatz_spiegel (einsatz_id, fremde_kennung) VALUES ({e}, 'fremd/{e}'); \
+         DELETE FROM spiegel_uebernahme"
+    )))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn notweg_am_spiegel_ist_409() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    zum_spiegel(&pool, e).await;
+    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID, Some("nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{j}");
+    assert!(j.to_string().contains("Spiegel"), "{j}");
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+    )
+    .bind(e)
+    .bind(ADMIN_ID)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 0);
 }
 
 #[tokio::test]
@@ -281,7 +498,7 @@ async fn bestimmen_am_abgeschlossenen_einsatz_ist_409() {
     .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(
-        bestimmen(&app, &admin, e, ADMIN_ID).await.0,
+        bestimmen(&app, &admin, e, ADMIN_ID, Some("Test")).await.0,
         StatusCode::CONFLICT
     );
 }
@@ -301,7 +518,125 @@ async fn bestimmen_eines_deaktivierten_kontos_ist_409() {
     .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(
-        bestimmen(&app, &admin, e, hans).await.0,
+        bestimmen(&app, &admin, e, hans, Some("Test")).await.0,
         StatusCode::CONFLICT
     );
+}
+
+// ---------- Hinweis an die bisherige Einsatzleitung (LLH-2283, D6) ----------
+
+async fn notweg_hinweise(pool: &sqlx::SqlitePool) -> Vec<(i64, String, String, i64, Option<i64>)> {
+    sqlx::query_as(
+        "SELECT benutzer_id, stufe, bezug_typ, bezug_id, ausloeser_id FROM benachrichtigung \
+         WHERE art = 'einsatzleitung_notweg' ORDER BY benutzer_id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn notweg_benachrichtigt_die_bisherige_leitung() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, _erika, erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID, Some("nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(
+        notweg_hinweise(&pool).await,
+        vec![(
+            erika_id,
+            "hinweis".to_string(),
+            "einsatz".to_string(),
+            e,
+            Some(ADMIN_ID)
+        )]
+    );
+}
+
+#[tokio::test]
+async fn notweg_ohne_aktive_leitung_benachrichtigt_niemanden() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, e) = einsatz_ohne_aktive_leitung(&app).await;
+    let (s, _) = bestimmen(&app, &admin, e, ADMIN_ID, Some("Konto deaktiviert")).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(notweg_hinweise(&pool).await.is_empty());
+}
+
+/// Ist der Akteur selbst Einsatzleitung, bekommt er keinen Hinweis über die eigene Handlung.
+#[tokio::test]
+async fn notweg_benachrichtigt_nicht_den_akteur() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let erika_id = benutzer_anlegen(&app, &admin, "erika", "keine").await;
+    let (s, j) = bestimmen(&app, &admin, e, erika_id, Some("zweite Leitung")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert!(notweg_hinweise(&pool).await.is_empty());
+}
+
+// ---------- Kandidaten für den Notweg (LLH-2283, D8) ----------
+
+async fn kandidaten(app: &axum::Router, cookie: &str, e: i64) -> (StatusCode, Value) {
+    anfrage(
+        app,
+        "GET",
+        &format!("/api/incidents/{e}/members/lead-candidates"),
+        cookie,
+        None,
+    )
+    .await
+}
+
+fn ids(liste: &Value) -> Vec<i64> {
+    liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["benutzer_id"].as_i64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn kandidaten_ohne_aktive_leitung_mit_akteur() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, _erika, erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let frida_id = benutzer_anlegen(&app, &admin, "frida", "fuehrungskraft").await;
+    let bert_id = benutzer_anlegen(&app, &admin, "bert", "keine").await;
+    let erika = login_cookie(&app, "erika", "erikapw1").await;
+    rolle_setzen(&app, &erika, e, bert_id, "beobachter").await;
+    let (_, fremd_id) =
+        common::fremde_org_anlegen(&pool, "Fremd", "fritz", "fritzpw12", "fuehrungskraft").await;
+    let frida = login_cookie(&app, "frida", "fridapw1").await;
+    let (s, j) = kandidaten(&app, &frida, e).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let ids = ids(&j);
+    assert!(ids.contains(&frida_id), "{j}");
+    assert!(ids.contains(&bert_id), "{j}");
+    assert!(ids.contains(&ADMIN_ID), "{j}");
+    assert!(!ids.contains(&erika_id), "{j}");
+    assert!(!ids.contains(&fremd_id), "{j}");
+    let erstes = &j.as_array().unwrap()[0];
+    assert!(erstes.get("anzeigename").is_some(), "{j}");
+}
+
+#[tokio::test]
+async fn kandidaten_nur_fuer_admin_und_fuehrungskraft() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let hans = benutzer_anlegen(&app, &admin, "hannes", "keine").await;
+    rolle_setzen(&app, &admin, e, hans, "einsatzleitung").await;
+    let hans_cookie = login_cookie(&app, "hannes", "hannespw1").await;
+    assert_eq!(
+        kandidaten(&app, &hans_cookie, e).await.0,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn kandidaten_am_spiegel_ist_409() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, _erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    zum_spiegel(&pool, e).await;
+    assert_eq!(kandidaten(&app, &admin, e).await.0, StatusCode::CONFLICT);
 }
