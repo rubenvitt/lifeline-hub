@@ -1984,6 +1984,74 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
     );
   });
 
+  // LLH-2316: nicht nur der Sanitätsdienst, jeder Einsatz mit Schichtplan öffnet auf dem Plan.
+  const uebung = () => {
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'ÜBUNG – Stadtfest',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      einsatzart: 'uebung',
+      begonnen_at: inMinuten(-120),
+    } as typeof einsatz.wert;
+  };
+
+  it('eine Übung mit Schichtplan öffnet auf dem Schichtplan, ohne Parameter (LLH-2316)', async () => {
+    uebung();
+    renderPage();
+    expect(await screen.findByRole('region', { name: 'Schichtplan' })).toBeInTheDocument();
+    expect(segment('Schichtplan')).toBeChecked();
+    expect(adresse.suche).toBe('');
+  });
+
+  it('eine Übung ohne Blöcke öffnet laufend (LLH-2316)', async () => {
+    uebung();
+    fetchSchichtplan.mockResolvedValue({ ...PLAN, bloecke: [] });
+    renderPage();
+    await waitFor(() => expect(segment(/^Laufend/)).toBeChecked());
+    expect(screen.queryByRole('region', { name: 'Schichtplan' })).toBeNull();
+    expect(adresse.suche).toBe('');
+  });
+
+  it('der erste Block eines anderen springt nicht unter dem Cursor auf den Plan (LLH-2316)', async () => {
+    // Review: der Plan kommt bei jedem Live-Ereignis neu; die Vorgabe steht ab dem ersten Stand.
+    uebung();
+    fetchSchichtplan.mockResolvedValue({ ...PLAN, bloecke: [] });
+    const { client } = renderPage();
+    await waitFor(() => expect(segment(/^Laufend/)).toBeChecked());
+    fetchSchichtplan.mockResolvedValue(PLAN);
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(fetchSchichtplan.mock.calls.length).toBeGreaterThan(1));
+    expect(segment(/^Laufend/)).toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Schichtplan' })).toBeNull();
+    expect(adresse.suche).toBe('');
+  });
+
+  it('wer den letzten Block löscht, bleibt auf dem Schichtplan (LLH-2316)', async () => {
+    uebung();
+    const { client } = renderPage();
+    await screen.findByRole('region', { name: 'Schichtplan' });
+    fetchSchichtplan.mockResolvedValue({ ...PLAN, bloecke: [] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(fetchSchichtplan.mock.calls.length).toBeGreaterThan(1));
+    expect(segment('Schichtplan')).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Schichtplan' })).toBeInTheDocument();
+  });
+
+  it('?ansicht=laufend gewinnt gegen einen vorhandenen Plan (LLH-2316)', async () => {
+    uebung();
+    renderPage('/einsaetze/1/abloesung?ansicht=laufend');
+    await waitFor(() => expect(segment(/^Laufend/)).toBeChecked());
+    expect(screen.queryByRole('region', { name: 'Schichtplan' })).toBeNull();
+  });
+
+  it('scheitert der Plan, entscheidet die Einsatzart (LLH-2316)', async () => {
+    uebung();
+    fetchSchichtplan.mockRejectedValue(new Error('Server nicht erreichbar'));
+    renderPage();
+    await waitFor(() => expect(segment(/^Laufend/)).toBeChecked());
+  });
+
   it('in einem anderen Einsatz steht der Plan unter ?ansicht=plan', async () => {
     einsatz.wert = {
       id: 1,

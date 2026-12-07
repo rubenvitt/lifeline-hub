@@ -533,7 +533,7 @@ export function dokumentePfad(
  * hervor. Gebaut wie der Pfad in `src/benachrichtigung/text.rs` (Bezüge der Ablösung).
  * `?ansicht=` ist ZUSTAND wie bei {@link funkplanPfad} (LLH-1312): er bleibt in der Adresse,
  * damit Browser-Zurück und Lesezeichen die Ansicht treffen. Ohne Parameter öffnet die Seite ihre
- * Vorgabe: „laufend“, im Sanitätsdienst den Schichtplan (LLH-1554, `pages/AbloesungPage.tsx`).
+ * Vorgabe: „laufend“, im Sanitätsdienst oder mit Schichtplan den Plan (`pages/AbloesungPage.tsx`).
  * Wer zu fälligen Schichten führt, nennt „laufend“ deshalb ausdrücklich.
  */
 export function abloesungPfad(
