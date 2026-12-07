@@ -22,6 +22,8 @@ import dev.rubeen.lifeline.helferkern.zustellung
 import dev.rubeen.lifeline.kern.ServerAdresse
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
@@ -302,6 +304,15 @@ class SichtungsModellTest {
 
     private fun warte(ms: Long = 0) = if (ms > 0) hauptfaden.idleFor(Duration.ofMillis(ms)) else hauptfaden.idle()
 
+    /** Für Anfragen auf einem echten Faden: den Hauptfaden laufen lassen, bis [bedingung] gilt (höchstens 5 s). */
+    private fun warteBis(bedingung: () -> Boolean) {
+        val bis = System.nanoTime() + 5_000_000_000L
+        while (!bedingung() && System.nanoTime() < bis) {
+            Thread.sleep(10)
+            warte()
+        }
+    }
+
     /** Modell im Vordergrund auf dem Hauptfaden, Anfragen sofort; zwei Patienten erfasst. */
     private fun sender(probe: Probe, zugang: () -> Sendezugang): SichtungsModell {
         val m = SichtungsModell(probe, CoroutineScope(Dispatchers.Main), jetzt = { uhr }, io = Dispatchers.Unconfined)
@@ -414,13 +425,13 @@ class SichtungsModellTest {
 
     @Test
     fun `eine laufende Sendung bricht weder der Hintergrund noch eine Aenderung ab`() {
-        // Wie in der App: `viewModelScope` läuft auf `Main.immediate`, ein Plan ohne Wartezeit
-        // beginnt also sofort. Die Antwort einer Sendung, die schon unterwegs ist, gilt trotzdem.
+        // Wie in der App: `viewModelScope` läuft auf `Main.immediate`, die Anfrage auf einem
+        // eigenen Faden. Kommt während der Anfrage eine Änderung und das Handy geht in den
+        // Hintergrund, gilt ihre Antwort trotzdem (die Patienten sind ja im Hub).
         val dienste = Probedienste()
         val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
         dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
-        val probe = Probe()
-        val m = SichtungsModell(probe, CoroutineScope(Dispatchers.Main.immediate), jetzt = { uhr }, io = Dispatchers.Unconfined)
+        val m = SichtungsModell(Probe(), CoroutineScope(Dispatchers.Main.immediate), jetzt = { uhr }, io = Dispatchers.IO)
         m.zugang = { Sendezugang(heimat = heimat) }
         m.vordergrund(true)
         m.sichtenStarten()
@@ -429,24 +440,25 @@ class SichtungsModellTest {
         warte()
         dienste.antworten["sichtungSenden"] = quittiert(m)
         m.anHubSenden()
-        warte()
-        var erste = true
+        warteBis { m.sendeziele != null }
+        val angekommen = CountDownLatch(1)
+        val los = CountDownLatch(1)
         dienste.beiAnfrage = { route ->
-            if (route == "sichtungSenden" && erste) {
-                erste = false
-                // Während die Anfrage läuft: die Person ändert etwas und sperrt das Handy.
-                m.notiz(checkNotNull(m.lage).patienten[0].clientId, "eingeklemmt")
-                m.vordergrund(false)
+            if (route == "sichtungSenden" && angekommen.count > 0) {
+                angekommen.countDown()
+                los.await(5, TimeUnit.SECONDS)
             }
         }
         m.senden(checkNotNull(m.sendeziele).single())
-        warte()
+        assertTrue(angekommen.await(5, TimeUnit.SECONDS))
+        uhr = uhr.plusSeconds(60)
+        m.notiz(checkNotNull(m.lage).patienten[0].clientId, "eingeklemmt")
+        m.vordergrund(false)
+        los.countDown()
+        warteBis { m.uebergabe != null }
         assertEquals(Uebergabeergebnis(1, 0, emptyList(), 0), m.uebergabe)
         assertEquals("die Notiz wartet auf den Vordergrund", 1, m.lage?.offene?.size)
-        m.vordergrund(true)
-        warte()
-        assertEquals(2, dienste.anfragen("sichtungSenden").size)
-        assertTrue(checkNotNull(m.lage).offene.isEmpty())
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
     }
 
     @Test
@@ -592,23 +604,25 @@ class SichtungsModellTest {
     }
 
     @Test
-    fun `eine abgewiesene Sendung meldet den Satz des Servers und bleibt offen`() {
+    fun `eine abgewiesene Sendung meldet allgemein, bleibt offen, und die Quittung nimmt die Meldung weg`() {
         val dienste = Probedienste()
         val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
         dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
-        dienste.antworten["sichtungSenden"] = Rueckmeldung(400, """{"error":"Zu viele Patienten."}""")
+        // Der Satz des Servers kann Kennungen der Patienten nennen: die App zeigt ihn nicht.
+        dienste.antworten["sichtungSenden"] = Rueckmeldung(400, """{"error":"Patient 3f2a: Nummer fehlt."}""")
         val m = sender(Probe()) { Sendezugang(heimat = heimat) }
         m.anHubSenden()
         warte()
         m.senden(checkNotNull(m.sendeziele).single())
         warte()
-        assertEquals("Zu viele Patienten.", m.meldung)
+        assertEquals(Anzeige.HUB_NIMMT_NICHT, m.meldung)
         assertEquals(2, m.lage?.offene?.size)
-        dienste.antworten["sichtungSenden"] = Rueckmeldung(400, "")
+        dienste.antworten["sichtungSenden"] = quittiert(m)
         uhr = uhr.plusSeconds(60)
         m.nachsichten(checkNotNull(m.lage).patienten[0].clientId, Sichtungskategorie.SK2)
         warte(SichtungsModell.LIVE_MS)
-        assertEquals(Anzeige.HUB_NIMMT_NICHT, m.meldung)
+        assertNull(m.meldung)
+        assertTrue(checkNotNull(m.lage).offene.isEmpty())
     }
 
     @Test
