@@ -51,7 +51,7 @@ test.describe(KAPITEL, () => {
     const empfaenger = dialog.getByLabel('Empfänger');
     await empfaenger.fill(EMPFAENGER);
     await empfaenger.blur();
-    await expect(dialog.getByText('Zahlen, Unfallhilfsstellen, Karte, Lagemeldung')).toBeVisible();
+    await expect(dialog.getByText('Zahlen, Unfallhilfsstellen, Karte, Lagebericht')).toBeVisible();
     await expect(dialog.getByText('24 Stunden')).toBeVisible();
     await fotografiere(dialog, KAPITEL, 'link-ausgeben');
   });
