@@ -51,6 +51,13 @@ public enum Testzustand: String, CaseIterable, Sendable {
     case sichtungUebersicht = "sichtung-uebersicht"
     case sichtungPatient = "sichtung-patient"
     case sichtungBeenden = "sichtung-beenden"
+    // An Hub senden (LLH-2447): die Liste „An Hub senden“ über der Übersicht, verbunden (mit
+    // Rückmeldung der Übergabe, R-Nummern und einem offenen Patienten), vorgemerkt (Kopplung noch
+    // nicht bestätigt) und nicht zustellbar (Einsatz beendet).
+    case sichtungSenden = "sichtung-senden"
+    case sichtungVerbunden = "sichtung-verbunden"
+    case sichtungVorgemerkt = "sichtung-vorgemerkt"
+    case sichtungNichtZustellbar = "sichtung-nicht-zustellbar"
 
     public static let argument = "-HelferTestzustand"
 

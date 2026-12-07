@@ -12,7 +12,7 @@ import {
 } from '../pages/lage-dashboard/fuehrungsZahlen';
 import { baueLagebild, kennzahlReihe } from '../pages/lage-dashboard/lagebild';
 import { kraefteZustand, useLagebild } from '../pages/lage-dashboard/useLagebild';
-import { quellenLaden, vorbereitungsZeilen, type VorbereitungsZeile } from './vorbereitung';
+import { vorbereitungsZeilen, type VorbereitungsZeile } from './vorbereitung';
 import { useUhr } from '../abloesung/useUhr';
 
 dayjs.extend(utc);
@@ -42,8 +42,6 @@ export interface Vorbereitung {
   standWire: string | null;
   /** Derselbe Stand als Epoche, für den Datenstand mit Alter („Stand 1731 · vor 2 min“); nicht endlich ohne Stand. */
   standMs: number;
-  /** Eine Quelle lädt noch. */
-  laedt: boolean;
 }
 
 /**
@@ -113,6 +111,5 @@ export function useVorbereitung({
     ].filter((s) => s > 0),
   );
   const standWire = Number.isFinite(stand) ? alsWire(stand) : null;
-  const laedt = quellenLaden(zeilen);
-  return { zeilen, standWire, standMs: stand, laedt };
+  return { zeilen, standWire, standMs: stand };
 }

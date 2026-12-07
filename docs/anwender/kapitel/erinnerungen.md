@@ -112,7 +112,7 @@ ihres Anlasses: „Bestätigung ausstehend“, „Auftrag überfällig“, „Ke
 geplant“, „Ablösung steht an“ oder „Ablösung fällig“. Wer ihn bekommt, steht im Kapitel des
 Anlasses.
 
-Der Eintrag „Erinnerungen fällig“ der Zeile „Was brennt“ öffnet die Erinnerungen auf genau diese
+Der Eintrag „Erinnerungen fällig“ der Zeile „Handlungsbedarf“ öffnet die Erinnerungen auf genau diese
 eingegrenzt: über der Liste steht „Gefiltert“ mit „fällig“, eine einzige Karte ist hervorgehoben.
 Die automatischen Erinnerungen, die an ihrem Anlass zählen, fehlen dort wie in der Zahl.
 „Filter zurücksetzen“ und der Wechsel auf „Abgeschlossen“ zeigen wieder alle.

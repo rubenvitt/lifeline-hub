@@ -13,9 +13,9 @@ dafür je Empfänger einen **Link** aus. Der Link öffnet eine Seite nur zum Les
 30 Sekunden selbst aktualisiert.
 
 Jeder Link hat eine **Stufe**: „Lagebild“ zeigt Zahlen, Unfallhilfsstellen, Karte und
-Lagemeldung, „Öffentlich“ nur die Gesamtzahlen, den Einsatzort und die Absperrungen. „Lagemeldung“
-heißt hier die Zusammenfassung des jüngsten freigegebenen Lagevortrags, nicht das Modul
-[Lagemeldungen](lagemeldungen.md). Für einen
+Lagebericht, „Öffentlich“ nur die Gesamtzahlen, den Einsatzort und die Absperrungen. „Lagebericht“
+ist hier die Zusammenfassung des jüngsten freigegebenen Lagevortrags; Lagemeldungen aus dem Modul
+gehen nicht hinaus (Begriffe im Kapitel [Lageberichte](lageberichte.md)). Für einen
 eigenen Monitor, der als Anbindung liest, siehe [Externe Lagemonitore](externe-lagemonitore.md).
 
 Der Link führt auf die Instanz, an der er ausgegeben ist. Für Stellen außerhalb des ELW gibt die
@@ -78,7 +78,7 @@ gewählt, auch „Kontakte“, „In Versorgung“ und „Transporte“. Die Kar
 Gefahrenzonen, die Flächen der Einsatzabschnitte und die verorteten Unfallhilfsstellen, keine
 taktischen Zeichen. Anders als ein [externer Lagemonitor](externe-lagemonitore.md) erhält das
 Lagebild keine Zahl offener Sofortmeldungen. Ist der Einsatz eine Übung,
-steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagemeldung“ steht die
+steht oben ein violettes Band „ÜBUNG“ und vor der Bezeichnung die Marke „ÜBUNG“, in jeder Stufe. Unter „Lagebericht“ steht die
 „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
 [Lageberichte](lageberichte.md)); ein Entwurf, ein Lagevortrag zur Entscheidung und ein freier
 Bericht gehen nicht hinaus, ebenso keine Lagemeldung aus dem Modul Lagemeldungen. Die Zusammenfassung geht so hinaus, wie sie freigegeben ist: Namen

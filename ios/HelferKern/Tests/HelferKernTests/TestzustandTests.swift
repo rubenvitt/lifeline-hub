@@ -23,6 +23,7 @@ final class TestzustandTests: XCTestCase {
                 "auftrag-erledigen", "auftrag-abgelehnt", "auftrag-erledigt", "auftrag-aufgehoben",
                 "schritt-fehler", "sichtung-zuhause", "sichten-nummer", "sichten-kategorie",
                 "sichten-gespeichert", "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden",
+                "sichtung-senden", "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
             ])
     }
 

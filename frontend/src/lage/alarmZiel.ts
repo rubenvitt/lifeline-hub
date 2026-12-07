@@ -17,7 +17,7 @@ import {
   nachforderungenPfad,
   personenPfad,
 } from '../routing/deeplinks';
-import type { AlarmArt, AlarmEintrag } from './wasBrennt';
+import type { AlarmArt, AlarmEintrag } from './alarmZeile';
 
 /** Das Modul, dessen Seite das Ziel ist (Schlüssel wie in der Navigation). */
 const ZIEL_MODUL: Record<AlarmArt, string> = {

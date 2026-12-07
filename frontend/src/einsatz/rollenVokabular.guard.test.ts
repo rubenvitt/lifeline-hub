@@ -63,7 +63,6 @@ const FUNKTIONSQUELLEN: Readonly<Record<string, string>> = {
   '/src/fuehrung/funktionsOptionenKern.ts': 'Ort einer Führungsfunktion („bei der Einsatzleitung“)',
   '/src/druck/einsatzbericht/verdichtung.ts': 'Abschnitt Einsatzleitung im Einsatzbericht',
   '/src/fernmeldewesen/fernmeldeskizze.ts': 'Kasten der Fernmeldeskizze',
-  '/src/fernmeldewesen/kommunikationsplan.ts': 'Teilnehmerkreis des Kommunikationsplans',
   '/src/pages/EinsatzdatenPage.tsx': 'Kopfangabe mit dem Einsatzleiter der Führungsstelle',
   '/src/pages/einsatzabschnitte/Organigramm.tsx': 'Wurzel des Organigramms',
   '/src/pages/einsatzabschnitte/fuehrungsorganisation.ts': 'Überschrift der Führungsorganisation',

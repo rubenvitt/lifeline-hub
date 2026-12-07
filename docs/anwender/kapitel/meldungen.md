@@ -62,7 +62,7 @@ Für Einsatzverwaltung, Führungspersonal und Mitarbeit. Der Mitarbeit fehlen �
    Feld Funkrufnamen und Stellen vor, in den Gruppen „Im Einsatz“, „Stammdaten“ und „Zuletzt
    verwendet“. Der oberste passende Vorschlag ist markiert, ein genau getippter steht zuoberst;
    Enter oder Tab übernehmen ihn, die Pfeiltasten wählen einen anderen, ein Klick ebenso. Ist die
-   Meldung an eine Funktion im Stab gerichtet, unter „Empfängerfunktion“ die Einsatzleitung oder
+   Meldung an eine Führungsfunktion gerichtet, unter „Empfängerfunktion“ die Einsatzleitung oder
    das Sachgebiet wählen; ein leeres „Empfänger / Adressat“ füllt sich dabei mit dem Kürzel, etwa
    „S2“. Bei Bedarf „Empfänger / Adressat“ frei eintragen oder ändern.
 
@@ -272,7 +272,7 @@ Alarm „Bestätigung ausstehend“, wie beim Eingang mit Absender und Anfang de
 der Bestätigung schließt die Erinnerung
 (Kapitel [Erinnerungen](erinnerungen.md)).
 
-Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Was brennt“
+Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Handlungsbedarf“
 öffnen die Meldungen auf die Betroffenen eingegrenzt, ebenso die Kennzahlen „Unbearbeitet“ und
 „Bestätigung überfällig“ über der Liste; ist dort eine Richtung gewählt, bleibt sie stehen. Über
 der Liste steht „Gefiltert“ mit „Sofortmeldungen“, „Bestätigung überfällig“, „dringend“ oder

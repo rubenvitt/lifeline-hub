@@ -38,17 +38,17 @@ import { nichtGeladen } from '../offline/lagebildKuerzung';
  * - **Abgeleitet** sind Abschnitte und Einheiten mit Verbindungen (LLH-1134): alle ihre
  *   Verbindungen, dort gepflegt, die Zeile führt hin. Keine zweite Datenhaltung.
  * - **Die eigene Führungsstelle** (LFH-849, D7; LFH-1148) ist ebenso abgeleitet: erste Zeile der
- *   Gruppe „Einsatzleitung und Stab“, sobald sie erfasst ist (`fuehrungsstelleErfasst`, dieselbe
+ *   Gruppe „Führungsstelle und Führungsfunktionen“, sobald sie erfasst ist (`fuehrungsstelleErfasst`, dieselbe
  *   Regel wie im Funkplan), gepflegt auf Einsatzdaten.
  * - **Die Verbindung gehört der Stelle.** Die Besetzung aus den Mitgliedern ist nur Nebentext;
  *   Kontaktangaben des Einsatzpersonals kommen hier nie vor.
  * - Eine fehlende Quelle ist kein leerer Bestand: die Gruppe trägt ihren Zustand.
  */
 
-export type KommunikationsGruppeArt = 'stab' | 'abschnitte' | 'einheiten' | 'extern';
+export type KommunikationsGruppeArt = 'fuehrung' | 'abschnitte' | 'einheiten' | 'extern';
 
 export const GRUPPEN_TITEL: Record<KommunikationsGruppeArt, string> = {
-  stab: 'Einsatzleitung und Stab',
+  fuehrung: 'Führungsstelle und Führungsfunktionen',
   abschnitte: 'Abschnitte',
   einheiten: 'Einheiten',
   extern: 'Externe Stellen',
@@ -310,7 +310,7 @@ export function baueKommunikationsplan(q: KommunikationsplanQuellen): Kommunikat
 
   const fs = fuehrungsstelleZeile(q);
   return [
-    gruppe('stab', q.stellen.zustand, [
+    gruppe('fuehrung', q.stellen.zustand, [
       ...(fs ? [fs] : []),
       ...stellen
         .filter((s) => s.stellenart === 'funktion')

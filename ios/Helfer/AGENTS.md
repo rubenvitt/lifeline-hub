@@ -53,6 +53,18 @@ Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-v
   **Fundort:** die einzige Ortung ohne Kopplung ist eine Messung je neu erfasstem Patienten
   (`Fundortdienst`): „When in Use“, aus dem Vordergrund, höchstens 6 s, gespeichert nur am
   Patienten, ohne Verlauf; ohne Freigabe kein Fundort.
+- **Sichtung an den Hub senden** (LLH-2447, Entwurf LLH-2443 E8, E9, E13–E16, ADR-0156): nur
+  über `SichtungsModell`; Ziele, Body (`Sichtungslage.sendeauftrag`, nur offene Patienten, roh
+  über `Serververbindung`, nie durch `Wire.encoder`) und die Folge jeder Antwort
+  (`entscheideSendung`) entscheidet der Kern mit den Fällen `sendung`, `antwort_sendung`,
+  `frist_verbunden` und `ziele` in `src-tauri/faelle/helfer-sichtung.json`. Zwei Wege: über die
+  Heimat mit dem Geräteschlüssel oder über die Kopplung mit ihrer Sitzung; steht derselbe Einsatz
+  bei beiden, gilt der Weg der Heimat. Nach dem Verbinden sendet die App jede Änderung von
+  selbst, gebündelt nach 2 s, nur im Vordergrund, eine Sendung zur Zeit, Fehler mit
+  `Wiederholung`. 403 `not_confirmed` heißt „vorgemerkt“ und beendet die Kopplung nicht (nicht
+  über `entscheide` der Kopplung leiten). Verbunden mit offenen Patienten löscht die Frist nichts.
+  „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub bleibt alles. Einen Rückkanal vom
+  Hub gibt es nicht (LLH-2451).
 - **Nur auf diesem Gerät** (HUEL-07): Sitzung (`Sitzungsablage`) und Push-Schlüssel
   (`Schluesselbund`) liegen im Schlüsselbund mit `…ThisDeviceOnly`, beim Start zieht
   `HelferModell` ältere Push-Schlüssel nach (Regel: `ios/AGENTS.md`, „Daten nur auf diesem

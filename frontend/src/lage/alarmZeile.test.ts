@@ -2,14 +2,14 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
 import type { Einstufung } from '../kraefte/zeitachse';
-import { buildDienstQuelle, wasBrennt, type WasBrenntQuellen } from './wasBrennt';
+import { buildDienstQuelle, buildAlarmZeile, type AlarmQuellen } from './alarmZeile';
 
 dayjs.extend(utc);
 
 const JETZT = dayjs.utc('2026-11-16 14:10:00');
 
 /** Ruhige Lage, alle Quellen geladen. */
-function ruhig(): WasBrenntQuellen {
+function ruhig(): AlarmQuellen {
   return {
     meldungen: {
       zustand: 'daten',
@@ -26,11 +26,11 @@ function ruhig(): WasBrenntQuellen {
   };
 }
 
-const texte = (q: WasBrenntQuellen) => wasBrennt(q, JETZT).eintraege.map((e) => e.text);
+const texte = (q: AlarmQuellen) => buildAlarmZeile(q, JETZT).eintraege.map((e) => e.text);
 
-describe('wasBrennt (Spec lage-alarmzeile)', () => {
+describe('buildAlarmZeile (Spec lage-alarmzeile)', () => {
   it('ruhige Lage: keine Einträge, vollständig', () => {
-    expect(wasBrennt(ruhig(), JETZT)).toEqual({
+    expect(buildAlarmZeile(ruhig(), JETZT)).toEqual({
       eintraege: [],
       stand: 'vollstaendig',
       fehlend: [],
@@ -40,12 +40,12 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
 
   it('vermisste Person steht in der Alarmrolle', () => {
     const q = { ...ruhig(), vermisst: { zustand: 'daten', wert: 1 } } as const;
-    const [e] = wasBrennt(q, JETZT).eintraege;
+    const [e] = buildAlarmZeile(q, JETZT).eintraege;
     expect(e).toMatchObject({ art: 'vermisst', rolle: 'alarm', text: '1 vermisst' });
   });
 
   it('frische Sofortmeldung ab Eingang, mit Alter der ältesten', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       meldungen: {
         zustand: 'daten',
@@ -57,7 +57,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
         },
       },
     };
-    expect(wasBrennt(q, JETZT).eintraege).toEqual([
+    expect(buildAlarmZeile(q, JETZT).eintraege).toEqual([
       {
         art: 'sofort',
         rolle: 'alarm',
@@ -69,7 +69,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('Rückmeldung überfällig: längste zuerst, mit Dauer', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       rueckmeldung: {
         zustand: 'daten',
@@ -79,23 +79,23 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
         ],
       },
     };
-    const [e] = wasBrennt(q, JETZT).eintraege;
+    const [e] = buildAlarmZeile(q, JETZT).eintraege;
     expect(e.text).toBe('Rückmeldung überfällig: Logistiktrupp, Sanitätszug · längste 47 min');
     expect(e.bezug).toEqual([1, 2]);
   });
 
   it('nennt lange Wartezeiten in Stunden und die erste Minute „< 1 min“ (LLH-1750)', () => {
-    const mit = (seitMin: number): WasBrenntQuellen => ({
+    const mit = (seitMin: number): AlarmQuellen => ({
       ...ruhig(),
       rueckmeldung: { zustand: 'daten', wert: [{ id: 1, name: 'Logistiktrupp', seitMin }] },
     });
-    expect(wasBrennt(mit(301), JETZT).eintraege[0].text).toMatch(/· längste 5 h 01 min$/);
-    expect(wasBrennt(mit(1565), JETZT).eintraege[0].text).toMatch(/· längste 26 h 05 min$/);
-    expect(wasBrennt(mit(0), JETZT).eintraege[0].text).toMatch(/· längste < 1 min$/);
+    expect(buildAlarmZeile(mit(301), JETZT).eintraege[0].text).toMatch(/· längste 5 h 01 min$/);
+    expect(buildAlarmZeile(mit(1565), JETZT).eintraege[0].text).toMatch(/· längste 26 h 05 min$/);
+    expect(buildAlarmZeile(mit(0), JETZT).eintraege[0].text).toMatch(/· längste < 1 min$/);
   });
 
   it('höchstens zwei Namen, der Rest als „+n“, der volle Wortlaut nennt alle', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       ausfall: {
         zustand: 'daten',
@@ -106,14 +106,14 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
         ],
       },
     };
-    const [e] = wasBrennt(q, JETZT).eintraege;
+    const [e] = buildAlarmZeile(q, JETZT).eintraege;
     expect(e.text).toBe('Ausfall: A, B +1');
     expect(e.voll).toBe('Ausfall: A, B, C');
     expect(e.bezug).toEqual([1, 2, 3]);
   });
 
   it('kritischer Abschnitt mit Namen, Achtung-Arten in der Achtungsrolle', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       kritisch: { zustand: 'daten', wert: [{ id: 4, name: 'UHS Turnhalle' }] },
       erinnerungen: { zustand: 'daten', wert: { faellig: 1 } },
@@ -123,7 +123,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
         wert: { sofort_offen: 0, dringend_offen: 1, bestaetigung_ueberfaellig: 0 },
       },
     };
-    expect(wasBrennt(q, JETZT).eintraege.map((e) => [e.text, e.rolle])).toEqual([
+    expect(buildAlarmZeile(q, JETZT).eintraege.map((e) => [e.text, e.rolle])).toEqual([
       ['kritisch: UHS Turnhalle', 'alarm'],
       ['1 dringend', 'achtung'],
       ['1 Erinnerung fällig', 'achtung'],
@@ -132,7 +132,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('Rot vor Gelb: überfälliger Auftrag vor fälliger Erinnerung', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       erinnerungen: { zustand: 'daten', wert: { faellig: 1 } },
       auftraege: { zustand: 'daten', wert: { ueberfaellig: 1 } },
@@ -141,7 +141,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('feste Folge in der Alarmrolle: Sofort, vermisst, Auftrag', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       auftraege: { zustand: 'daten', wert: { ueberfaellig: 2 } },
       vermisst: { zustand: 'daten', wert: 1 },
@@ -159,7 +159,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('alle zwölf Arten in der Folge der Spec', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       meldungen: {
         zustand: 'daten',
         wert: { sofort_offen: 1, dringend_offen: 1, bestaetigung_ueberfaellig: 1 },
@@ -176,7 +176,7 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
         wert: { zuLang: [{ id: 1, name: 'T' }], ruheZuKurz: [{ id: 2, name: 'U' }] },
       },
     };
-    expect(wasBrennt(q, JETZT).eintraege.map((e) => e.art)).toEqual([
+    expect(buildAlarmZeile(q, JETZT).eintraege.map((e) => e.art)).toEqual([
       'sofort',
       'bestaetigung',
       'vermisst',
@@ -193,21 +193,21 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('Dienstzeiten in der Rolle Achtung, mit Namen (LLH-2277)', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       dienst: {
         zustand: 'daten',
         wert: { zuLang: [{ id: 3, name: 'Florian 1' }], ruheZuKurz: [] },
       },
     };
-    const [e] = wasBrennt(q, JETZT).eintraege;
+    const [e] = buildAlarmZeile(q, JETZT).eintraege;
     expect(e).toMatchObject({ art: 'zu_lang', rolle: 'achtung', text: 'zu lang: Florian 1' });
     expect(e.bezug).toEqual([3]);
   });
 
   it('gescheiterte Quelle: unvollständig, nie Ruhe', () => {
-    const q: WasBrenntQuellen = { ...ruhig(), rueckmeldung: { zustand: 'fehler' } };
-    expect(wasBrennt(q, JETZT)).toEqual({
+    const q: AlarmQuellen = { ...ruhig(), rueckmeldung: { zustand: 'fehler' } };
+    expect(buildAlarmZeile(q, JETZT)).toEqual({
       eintraege: [],
       stand: 'unvollstaendig',
       fehlend: ['Rückmeldungen'],
@@ -216,17 +216,17 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('ladende Quelle: lädt', () => {
-    const q: WasBrenntQuellen = { ...ruhig(), meldungen: { zustand: 'laden' } };
-    expect(wasBrennt(q, JETZT).stand).toBe('laedt');
+    const q: AlarmQuellen = { ...ruhig(), meldungen: { zustand: 'laden' } };
+    expect(buildAlarmZeile(q, JETZT).stand).toBe('laedt');
   });
 
   it('nicht erlaubtes Modul: ohne Eintrag, Stand vollständig, als gesperrt genannt (LLH-2277)', () => {
-    const q: WasBrenntQuellen = {
+    const q: AlarmQuellen = {
       ...ruhig(),
       auftraege: { zustand: 'gesperrt' },
       meldungen: { zustand: 'gesperrt' },
     };
-    expect(wasBrennt(q, JETZT)).toEqual({
+    expect(buildAlarmZeile(q, JETZT)).toEqual({
       eintraege: [],
       stand: 'vollstaendig',
       fehlend: [],
@@ -235,8 +235,8 @@ describe('wasBrennt (Spec lage-alarmzeile)', () => {
   });
 
   it('Quelle, die es nicht gibt (Monitor an älterem Server), zählt nicht als unvollständig', () => {
-    const q: WasBrenntQuellen = { ...ruhig(), ausfall: null };
-    expect(wasBrennt(q, JETZT).stand).toBe('vollstaendig');
+    const q: AlarmQuellen = { ...ruhig(), ausfall: null };
+    expect(buildAlarmZeile(q, JETZT).stand).toBe('vollstaendig');
   });
 });
 

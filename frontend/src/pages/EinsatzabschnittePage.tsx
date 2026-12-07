@@ -352,7 +352,7 @@ export default function EinsatzabschnittePage() {
     () => removeEntfallenes(zufluss.stand.gezeigt, zufluss.stand.entfallen),
     [zufluss.stand],
   );
-  // Die Regel des Zählers (`isKritisch`, auch in `useWasBrennt`), aus dem frischen Bestand.
+  // Die Regel des Zählers (`isKritisch`, auch in `useAlarmZeile`), aus dem frischen Bestand.
   const kritischIds = useMemo(
     () => new Set(abschnitte.filter(isKritisch).map((a) => a.id)),
     [abschnitte],

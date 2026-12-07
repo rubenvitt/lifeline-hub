@@ -12,8 +12,8 @@ Die Werkzeuge des Sachgebiets S6 stehen im Modul **Fernmeldewesen** in der Kateg
 „Kommunikationsplan“. Der **Funkplan** zeigt, wer im Einsatz über welche Sprechgruppen und Wege
 erreichbar ist, als Tabelle, als taktische **Fernmeldeskizze** oder als Liste der Sprechgruppen,
 und nennt die Lücken. Der **Kommunikationsplan** sammelt die Verbindungen zu Stellen außerhalb der
-Gliederung, etwa zur Leitstelle oder zu Behörden. Das Modul braucht keinen Stab: Auch ein ELW 1
-ohne Stab funkt und plant damit. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen
+Gliederung, etwa zur Leitstelle oder zu Behörden. Das Modul braucht keine besetzten Sachgebiete:
+Auch ein ELW 1 ohne sie funkt und plant damit. Lesen können alle Mitglieder des Einsatzes, pflegen dürfen
 Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
@@ -158,7 +158,7 @@ Eine Sprechgruppe aus dem Katalog der Stammdaten zeigt die Skizze nur; sie läss
 1. Im Fernmeldewesen den Reiter „Kommunikationsplan“ wählen oder in der Modulliste unter
    „Fernmeldewesen“ gleich „Kommunikationsplan“.
 
-   ![Kommunikationsplan mit Einsatzleitung und Stab, abgeleiteten Abschnitten und externen Stellen](../bilder/funkplan/kommunikationsplan.png)
+   ![Kommunikationsplan mit Führungsstelle und Führungsfunktionen, abgeleiteten Abschnitten und externen Stellen](../bilder/funkplan/kommunikationsplan.png)
 
 2. „Stelle hinzufügen“ wählen.
 3. Unter „Art“ „Führungsfunktion“, „Leitstelle“, „Behörde“, „Verbindungsperson“ oder „Sonstige
@@ -196,9 +196,8 @@ Führungsfunktionen der Mitglieder (Reiter „Zugriff“ der Einstellungen, sieh
 [Rechte im Einsatz](rechte-im-einsatz.md)); dafür braucht es kein weiteres Modul. Tragen mehrere
 Mitglieder dieselbe Funktion, nennt der Kommunikationsplan alle Namen alphabetisch, die Skizze
 das Sachgebiet einmal. Lassen sich die Mitglieder nicht laden, steht als Besetzung „—“ mit dem
-Grund, und die Skizze nennt „Mitglieder: nicht geladen“. Bei Einführung des Moduls galt die
-Rollen-Vorgabe des früheren Moduls „Stab“ auch für das Fernmeldewesen, eine Ausblendung des
-Stabs nicht. Kommunikationsplan und Fernmeldeskizze pflegen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
+Grund, und die Skizze nennt „Mitglieder: nicht geladen“.
+Kommunikationsplan und Fernmeldeskizze pflegen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft. „In Lagebericht übernehmen“ braucht zusätzlich das Modul Lageberichte, „In Befehl
 übernehmen“ das Modul Aufträge. Auf schmalen Bildschirmen und ohne Netz lässt sich die Skizze nicht
 bearbeiten; was sie ohne Netz zeigt, steht unter „Ohne Netz“. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
@@ -229,7 +228,7 @@ Auch im Kommunikationsplan stehen Abschnitte, Einheiten und die eigene Führungs
 abgeleitet, mit allen ihren Verbindungen unter „Telefon und weitere Verbindungen“; ihre Angaben
 pflegt man an ihrem Datensatz, die der Führungsstelle in „Einsatzdaten“
 (siehe [Einsatzdaten und Führungsstelle](einsatzdaten.md)). Die Führungsstelle steht dort als
-erste Zeile unter „Einsatzleitung und Stab“, sobald sie erfasst ist, mit ihrem Rufnamen und dem
+erste Zeile unter „Führungsstelle und Führungsfunktionen“, sobald sie erfasst ist, mit ihrem Rufnamen und dem
 Einsatzleiter, etwa „Florian Kreis 10-1 · Einsatzleiter Anna Schulz“; ist keiner festgelegt, steht
 „Einsatzleiter nicht erfasst“. Gepflegt werden im
 Kommunikationsplan nur Stellen ohne eigenen Datensatz. Jede Führungsfunktion kommt je Einsatz
@@ -311,7 +310,7 @@ mitnehmen, wenn das Fernmeldewesen freigegeben ist. Gedruckt wird die Skizze mit
 
 ### Alte Adressen
 
-Lesezeichen auf die frühere Adresse unter „Stab“ führen weiter zum Fernmeldewesen, auch mit der
+Lesezeichen auf frühere Adressen führen weiter zum Fernmeldewesen, auch mit der
 gewählten Darstellung.
 
 ### Ohne Netz

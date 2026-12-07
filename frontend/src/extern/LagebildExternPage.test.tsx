@@ -121,7 +121,7 @@ describe('LagebildExternPage', () => {
     expect(document.querySelector('[data-lfh="uebung-marke"]')).toBeNull();
   });
 
-  it('ruft mit dem Schlüssel aus dem Fragment ab und zeigt Zahlen, Karte und Lagemeldung', async () => {
+  it('ruft mit dem Schlüssel aus dem Fragment ab und zeigt Zahlen, Karte und Lagebericht', async () => {
     const anfragen = bereit(antwort());
     oeffne('#llh_lb_GEHEIM');
     expect(await screen.findByText('Hochwasser Ilmenau')).toBeInTheDocument();
@@ -136,6 +136,10 @@ describe('LagebildExternPage', () => {
     expect(screen.getByRole('group', { name: 'Betroffene nach Sichtung' })).toBeInTheDocument();
     expect(screen.getByText('UHS Nord')).toBeInTheDocument();
     expect(screen.getByText('Pegel steigt, Deich hält.')).toBeInTheDocument();
+    // Die Zusammenfassung des freigegebenen Lagevortrags heißt „Lagebericht“, nicht
+    // „Lagemeldung“: Lagemeldungen sind Meldungen aus dem Modul Lagemeldungen (LLH-2293).
+    expect(screen.getByText('Lagebericht')).toBeInTheDocument();
+    expect(screen.queryByText(/Lagemeldung/)).toBeNull();
     expect(document.querySelector('[data-lfh="lagemonitor-karte"]')).not.toBeNull();
     // Zonen ohne Beschriftung, wie vor LLH-1746 (design.md D5): die Marken gehören dem Monitor.
     expect(karteProps[karteProps.length - 1]?.zonenBeschriften).toBe(false);
@@ -189,7 +193,8 @@ describe('LagebildExternPage', () => {
   it('nennt, was die führende Stelle nicht überträgt, und den Abgleich', async () => {
     bereit(
       antwort({
-        nicht_uebertragen: ['kraefte', 'karte'],
+        nicht_uebertragen: ['kraefte', 'karte', 'lagemeldung'],
+        einsatz: { ...antwort().einsatz, lagemeldung: null },
         karte: undefined,
         karte_etag: undefined,
         quelle: {
@@ -202,6 +207,7 @@ describe('LagebildExternPage', () => {
     oeffne('#llh_lb_X');
     expect(await screen.findByText('Kräfte: nicht übertragen')).toBeInTheDocument();
     expect(screen.getByText('Karte: nicht übertragen')).toBeInTheDocument();
+    expect(screen.getByText('Lagebericht: nicht übertragen')).toBeInTheDocument();
     const abgleich = document.querySelector('[data-lfh="extern-abgleich"]');
     expect(abgleich).toHaveAttribute('data-gestoert', 'ja');
     expect(abgleich).toHaveTextContent(/keine Verbindung seit/);

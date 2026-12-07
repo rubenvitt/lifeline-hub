@@ -192,18 +192,42 @@ final class Serververbindung {
         await anfrage("POST", "api/helper-devices/me/incidents/\(einsatz)/join", body: beitreten)
     }
 
+    // MARK: Sichtung an den Hub (LLH-2447, ADR-0156)
+
+    /// Einsätze, an die das Gerät Sichtungen senden kann (`[Heimatsendeziel]`); Geräteschlüssel.
+    func sendeziele() async -> Rueckmeldung {
+        await anfrage("GET", "api/helper-devices/me/triage/incidents")
+    }
+
+    /// Sichtungen an einen Einsatz der Heimat (Geräteschlüssel); 200 `Sendeantwort`, 401
+    /// Freischaltung entzogen, 404 Einsatz weg, 409 `relayed_incident`/`persons_module_hidden`.
+    /// Den Body baut der Kern (`Sendeauftrag.kodiert`), er geht roh, ohne `Wire.encoder`.
+    func sendeSichtung(einsatz: Int64, _ auftrag: Sendeauftrag) async -> Rueckmeldung {
+        guard let daten = try? auftrag.kodiert() else { return .netzfehler }
+        return await anfrage("POST", "api/helper-devices/me/incidents/\(einsatz)/triage", daten: daten)
+    }
+
+    /// Sichtungen an den Einsatz der Kopplung (Sitzung); 403 `not_confirmed` vor der Bestätigung.
+    func sendeSichtung(_ auftrag: Sendeauftrag) async -> Rueckmeldung {
+        guard let daten = try? auftrag.kodiert() else { return .netzfehler }
+        return await anfrage("POST", "api/devices/me/triage", daten: daten)
+    }
+
     // MARK: Anfrage
 
     /// Die Anfrage an `pfad` auf dem Server dieser Verbindung: Sitzung als `Cookie`, der
     /// Geräteschlüssel nur an `geraetePfad`. `nil`, wenn der Body nicht kodierbar ist.
     func baueAnfrage(
-        _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil
+        _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil, daten roh: Data? = nil
     ) -> URLRequest? {
         var request = URLRequest(url: server.appendingPathComponent(pfad))
         request.httpMethod = methode
         if let body {
             guard let daten = try? Wire.encoder.encode(body) else { return nil }
             request.httpBody = daten
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        } else if let roh {
+            request.httpBody = roh
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let cookie {
@@ -216,9 +240,9 @@ final class Serververbindung {
     }
 
     private func anfrage(
-        _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil
+        _ methode: String, _ pfad: String, body: (any Encodable & Sendable)? = nil, daten: Data? = nil
     ) async -> Rueckmeldung {
-        guard let request = baueAnfrage(methode, pfad, body: body), let url = request.url else {
+        guard let request = baueAnfrage(methode, pfad, body: body, daten: daten), let url = request.url else {
             return .netzfehler
         }
         do {

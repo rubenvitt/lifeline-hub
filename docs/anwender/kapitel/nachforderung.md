@@ -413,7 +413,7 @@ Ist das erwartete Eintreffen einer zugesagten oder unterwegs gemeldeten Nachford
 trägt ihre Karte „überfällig“, und über den Spalten steht die Zahl, etwa „1 überfällig“. Liegt das
 erwartete Eintreffen nach „Benötigt bis“, steht an der Zeile „· nach Bedarfszeit“.
 
-Der Eintrag „Nachforderungen überfällig“ der Zeile „Was brennt“ öffnet das Brett auf diese
+Der Eintrag „Nachforderungen überfällig“ der Zeile „Handlungsbedarf“ öffnet das Brett auf diese
 Karten eingegrenzt: über den Spalten steht „Gefiltert“ mit „überfällig“, eine einzige Karte ist
 hervorgehoben. „Filter zurücksetzen“ zeigt wieder alle.
 

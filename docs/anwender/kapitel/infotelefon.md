@@ -42,11 +42,8 @@ folgt allein der Freigabe des eigenen Moduls „Informationstelefon“: Wer es a
 Rolle beschränkt, tut das unter „Module“ in den Einstellungen des Einsatzes. Neue Anrufe anderer
 Plätze erreichen nur, wer das Informationstelefon öffnen darf.
 
-Früher gehörte das Informationstelefon zum Modul „Stab“. Beim Wechsel auf das eigene Modul hat es
-dessen Vorgaben übernommen: Wo der Stab ausgeblendet oder auf eine Rolle beschränkt war, ist es das
-Informationstelefon auch, in Einsätzen, in den Vorgaben der Organisation und in Einsatz-Vorlagen.
-Lesezeichen auf die frühere Adresse unter „Stab“ führen weiter zum Informationstelefon, auch mit
-einem Link auf einen einzelnen Anruf.
+Lesezeichen auf frühere Adressen führen weiter zum Informationstelefon, auch mit einem Link auf
+einen einzelnen Anruf.
 
 ### Einsatztagebuch
 

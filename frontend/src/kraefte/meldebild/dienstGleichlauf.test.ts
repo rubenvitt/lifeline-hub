@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Einsatzperiode, SchichtplanGrenzwerte } from '../../api/types';
-import { buildDienstQuelle } from '../../lage/wasBrennt';
+import { buildDienstQuelle } from '../../lage/alarmZeile';
 import { buildEinstufungen } from '../zeitachse';
 import { sichtTreffer, sichtZahlen } from './einheitenliste';
 import { alleHinweise, type Hinweis } from './hinweise';

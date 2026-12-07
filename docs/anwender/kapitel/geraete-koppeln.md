@@ -9,7 +9,7 @@ quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/page
 
 Tablets, Laptops und Monitore an einer Stelle arbeiten ohne persönliches Konto: Die
 Einsatzverwaltung **koppelt** sie mit dem Einsatz. Ein gekoppeltes Gerät zeigt nur eine
-**Ansicht**, etwa die Patientenliste einer Unfallhilfsstelle oder das Großbild für den Stab, und
+**Ansicht**, etwa die Patientenliste einer Unfallhilfsstelle oder das Großbild für die Führungsstelle, und
 nur in diesem einen Einsatz.
 
 Die Einsatzverwaltung verwaltet alle Kopplungen in den Einstellungen des Einsatzes unter „Geräte“:

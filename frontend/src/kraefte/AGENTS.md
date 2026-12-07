@@ -70,7 +70,7 @@ eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan
 (`src/abloesung/schichtplan/pruefung.rs`, `dienststrecken`; wer eine ändert, ändert beide). Gelesen
 werden die Werte über `…/{einheiten,personal}/zeitachse/grenzwerte` (Key
 `kraefteZeitachseGrenzwerte`), nie über den Schichtplan-GET (Modul Ablösung). Die Einstufung je
-Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useWasBrennt.ts`, LLH-2277) und
+Einheit rechnet nur `buildEinstufungen`; Alarmzeile (`lage/useAlarmZeile.ts`, LLH-2277) und
 Kräfteübersicht lesen beide daraus, damit Zahl und Sicht nicht auseinanderlaufen (LLH-2501,
 ADR-0161). Angezeigt über `DauerMitEinstufung` in der Kräfteübersicht „Im Einsatz“ und Personal
 „Einsatzdauer“, Rolle `achtung` mit Wort, und in der Kräfteübersicht als Hinweis der Einheit

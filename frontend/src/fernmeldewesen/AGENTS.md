@@ -157,7 +157,7 @@ Festnetz/Mobil, `mailto:` nur mit `@`. **Kein Lagebericht**, Druck ja (im Druck 
 Aktionsspalte). **Offline lesbar** als Unter-Key des Fernmeldewesens in `LAGEBILD_OFFLINE`, neben der Skizze (LLH-2491); ohne Netz Bedienung gesperrt, nicht versteckt; die Mitglieder liegen ohne Benutzernamen auf der Platte (LLH-2492), fehlen sie, steht die Besetzung „—“ mit Grund. Schreibantworten tragen den ganzen
 Plan (`setQueryData`). **Die eigene Führungsstelle** (LFH-849, D7; LFH-1148) ist abgeleitet wie
 Abschnitte und Einheiten: erfasst (`fuehrungsstelleErfasst`, die eine Regel) erste Zeile `fs` in
-„Einsatzleitung und Stab“ (Rufname, alle ihre `verbindungen`, führt zu
+„Führungsstelle und Führungsfunktionen“ (Rufname, alle ihre `verbindungen`, führt zu
 Einsatzdaten; Nebentext Rufname und „Einsatzleiter …“, LLH-1168), sonst keine Zeile; fehlt ihre
 Quelle, steht die Zeile mit Grund. Ohne Netz liegt sie gekürzt auf der Platte (LLH-2492): ihre
 Verbindungen und ihr Telefon im Funkplan heißen dann „nicht geladen“, nie „—“.

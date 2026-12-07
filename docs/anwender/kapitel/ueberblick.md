@@ -2,13 +2,13 @@
 titel: Überblick
 gruppen: [fuehrung]
 reihenfolge: 100
-quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/wasBrennt.ts, frontend/src/lage/useWasBrennt.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, src/einsatz/funktion.rs, src/einsatz/mod.rs]
+quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, src/einsatz/funktion.rs, src/einsatz/mod.rs]
 ---
 
 ## Überblick
 
 Der Überblick ist die Startseite eines Einsatzes im Bereich „Führung“. Er fasst auf einer Seite
-zusammen, was zu tun ist: was gerade brennt, bei einem neuen Einsatz die Startliste „Einsatz
+zusammen, was zu tun ist: der akute Handlungsbedarf, bei einem neuen Einsatz die Startliste „Einsatz
 starten“, die nächsten Fristen, die offenen Vorgänge, den Stand der Einsatzabschnitte und die
 Entscheidungen der letzten Stunde. Was los ist (Betroffene, Kräfte,
 Gefahren, Einsatzdauer), zeigt das [Lagebild](lagebild.md). Der Überblick rechnet nur aus Daten, die in den Modulen schon erfasst
@@ -22,18 +22,18 @@ sind; erfasst wird in den Modulen selbst.
 2. Im Seitenkopf neben dem Datenstand lesen: Ab „Warnstufe mittel“ steht dort die höchste
    Warnstufe der Gefahrengebiete, daneben, wie viele Gebiete „unbestätigt“ sind, und der
    Stand eines festgelegten Pegels.
-3. Ganz oben die Zeile „Was brennt“ lesen: Sie nennt in Rot offene Sofortmeldungen ab Eingang,
+3. Ganz oben die Zeile „Handlungsbedarf“ lesen: Sie nennt in Rot offene Sofortmeldungen ab Eingang,
    überfällige Bestätigungen, Vermisste, kritische Abschnitte, überfällige Rückmeldungen, Ausfälle
    und überfällige Aufträge, danach in Gelb dringende Meldungen, fällige Erinnerungen,
    überfällige Nachforderungen und Einheiten, die „zu lang“ im Dienst sind oder deren „Ruhe zu
    kurz“ war. Ein Eintrag führt in sein Modul und zeigt dort nur die Betroffenen: über der Liste
    steht „Gefiltert“ mit dem Merkmal, etwa „überfällig“, und „Filter zurücksetzen“. Ist es genau
    einer, ist er hervorgehoben. Passt nicht alles in die Zeile,
-   zeigt „+n“ die ganze Liste. Ist nichts davon da, steht dort „Nichts brennt“.
+   zeigt „+n“ die ganze Liste. Ist nichts davon da, steht dort „Kein akuter Handlungsbedarf“.
 4. Darunter „Nächste Marken“ lesen: die anstehenden Fristen aus Aufträgen, Erinnerungen,
    Lagebesprechung, Ablösungen, Pegel, Unwetter und Programm, das Überfällige zuerst.
 
-   ![Überblick mit der Zeile „Was brennt“, den nächsten Marken mit Lagebesprechung und zwei Ablösungen und den offenen Vorgängen mit Meldungen, Aufträgen, Nachforderungen und Erinnerungen](../bilder/ueberblick/ueberblick.png)
+   ![Überblick mit der Zeile „Handlungsbedarf“, den nächsten Marken mit Lagebesprechung und zwei Ablösungen und den offenen Vorgängen mit Meldungen, Aufträgen, Nachforderungen und Erinnerungen](../bilder/ueberblick/ueberblick.png)
 
 5. Daneben (am Handy darunter) „Offene Vorgänge“ lesen: Meldungen, Aufträge, Nachforderungen,
    Erinnerungen und Ablösungen, je mit ihrer Zahl und den drei dringendsten. Die Zahlen sind
@@ -41,7 +41,7 @@ sind; erfasst wird in den Modulen selbst.
 6. Darunter im Paneel „Einsatzabschnitte“ je Abschnitt den Lagezustand („planmäßig“, „angespannt“,
    „kritisch“), den festen Auftrag, bei Aufträgen an den Abschnitt die Zahl der erledigten, die
    letzte Rückmeldung und die Einheiten nach Status („bereit“, „gebunden“, „nicht verfügbar“ mit
-   Zahl und Balken) lesen. Was im Abschnitt brennt, steht als rotes Etikett direkt neben dem
+   Zahl und Balken) lesen. Akuter Handlungsbedarf im Abschnitt steht als rotes Etikett direkt neben dem
    Lagezustand, gezählt wie im Druck der Kräfteübersicht: „Rückmeldung überfällig seit 47 min“
    (bei mehreren Einheiten „3 Einheiten Rückmeldung überfällig, längste seit 47 min“), „keine
    Rückmeldung“, „1 Ausfall“ (Personen und Fahrzeuge in einem Status der Kategorie „nicht verfügbar“, etwa
@@ -60,7 +60,7 @@ sind; erfasst wird in den Modulen selbst.
 
 Für die Einsatzverwaltung und das Führungspersonal:
 
-1. Den Überblick des neuen Einsatzes öffnen: Unter „Was brennt“ steht das Paneel „Einsatz
+1. Den Überblick des neuen Einsatzes öffnen: Unter „Handlungsbedarf“ steht das Paneel „Einsatz
    starten“ mit fünf Punkten: „Einsatzort“, „Einsatzleiter“, „Einsatzabschnitte“, „Kräfte“ und
    „Erste Lagefeststellung“. Ein erledigter Punkt trägt einen Haken, beim Einsatzort und beim
    Einsatzleiter mit dem erfassten Wert; ein offener einen leeren Kreis.
@@ -96,7 +96,7 @@ Für die Einsatzverwaltung und das Führungspersonal:
 
 ### Was die Zahlen bedeuten
 
-- **Was brennt** zeigt Zustände, solange sie bestehen; anders als die Meldungen der Alarmzone
+- **Handlungsbedarf** zeigt Zustände, solange sie bestehen; anders als die Meldungen der Alarmzone
   verschwindet ein Eintrag erst, wenn der Grund weg ist. Dieselbe Zeile steht im Lagebild und
   auf dem Lagemonitor. Die Zahlen sind dieselben wie in den Modulen: Sofortmeldungen,
   Bestätigungen, Aufträge, Erinnerungen und Nachforderungen aus deren Zählung, Rückmeldung,
@@ -107,9 +107,9 @@ Für die Einsatzverwaltung und das Führungspersonal:
   brauchen das Modul Einheiten, als Quelle heißen sie „Dienstzeiten“. Eine Rückmeldung, die ohne
   neue Daten überfällig wird, steht spätestens nach einer halben Minute in der Zeile. Ein
   Abschnitt im Lagezustand „angespannt“ steht nicht darin. Ist eine Quelle nicht abrufbar,
-  steht „Stand unvollständig“ mit ihrem Namen, nie „Nichts brennt“. Ein Modul, das die Person
+  steht „Stand unvollständig“ mit ihrem Namen, nie „Kein akuter Handlungsbedarf“. Ein Modul, das die Person
   nicht sehen darf, zählt nicht als unvollständig; am Ende der Zeile steht dann gedämpft „ohne“
-  mit seinem Namen, etwa „ohne Meldungen“ neben „Nichts brennt“. Am Lagemonitor steht das nicht, dort
+  mit seinem Namen, etwa „ohne Meldungen“ neben „Kein akuter Handlungsbedarf“. Am Lagemonitor steht das nicht, dort
   sind Quellen bewusst ausgeblendet.
 - **Warnstufe** ist die höchste Stufe aller Gefahrengebiete; sie steht wie im Lagebild im
   Seitenkopf, nur ab „mittel“, und daneben, falls es welche gibt, wie viele Gebiete
