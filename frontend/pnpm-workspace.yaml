@@ -59,30 +59,18 @@ minimumReleaseAgeExclude:
 # Ab pnpm 10 werden Overrides hier gelesen, NICHT mehr aus package.json ("pnpm"-Feld
 # wird ignoriert — pnpm warnt darüber nur, es bricht nicht).
 overrides:
-  # GHSA-p6vx-979v-rg4c (critical): fromJSON() assimiliert Promise-Thenables und ruft dabei
-  # von Plugins erzeugte Funktionen auf (betrifft <= 1.6.0), sowie GHSA-jp82-f5mq-hwhp (high):
-  # Speichererschöpfung über eine ungeprüfte TypedArray-Länge beim JSON-Deserialisieren
-  # (betrifft <= 1.6.2). Fund 2026-10-06, alpha ohne eigenes Zutun rot (LFH-1070).
-  # Kette: @tanstack/react-query-devtools → @tanstack/query-devtools → @kobalte/core bzw.
-  # @solid-primitives/* → solid-js → seroval (und seroval-plugins → seroval). Nur die
-  # Devtools ziehen Solid herein; ReactQueryDevtools rendert im Produktionsbau nichts, und
-  # Solid braucht seroval nur für Server-Rendering, das hier nicht läuft.
-  # KEIN UPGRADE-PFAD ÜBER DIE KETTE: solid-js 1.9.15 ist die neueste Version und fordert
-  # `seroval ~1.5.4`; einen 1.5.x-Backport gibt es nicht. Der Override hebt deshalb bewusst
-  # über die Range von solid-js hinaus auf die 1.6-Linie (Minor, kein Major). seroval-plugins
-  # wird im Gleichschritt mitgehoben: beide Pakete erscheinen gemeinsam, und seroval-plugins
-  # 1.6.x fordert selbst `seroval ^1.6.3` als Peer. Verifiziert durch den
-  # Frontend-Produktionsbuild, Vitest und check-all.sh. Entfällt, sobald solid-js selbst
-  # `seroval >=1.6.3` fordert.
-  seroval@<1.6.3: ^1.6.3
-  seroval-plugins@<1.6.3: ^1.6.3
+  # ENTFALLEN 2026-12-07 (Dependabot-Bündel): seroval/seroval-plugins (GHSA-p6vx-979v-rg4c,
+  # GHSA-jp82-f5mq-hwhp, betrifft <= 1.6.2, Fund LFH-1070). solid-js 1.9.20 fordert selbst
+  # `seroval ~1.6.11` und `seroval-plugins ~1.6.8`; die Kette hebt die Version ohne Hilfe.
+  # Kehrt der Fund zurück, wird der Override mit BEIDEN Grenzen neu gesetzt.
 
   # GHSA-68fv-2mgg-jv7q (high): Event-Loop-DoS über Abschnitts-Offsets in indizierten
   # Source-Maps (betrifft >= 1.0.0 < 1.2.2). Kette: vitest → jsdom → css-tree →
   # source-map-js (reine Test-Zeit; postcss hielt bereits 1.2.2). Kein Laufzeit-Code im
   # Bündel. css-tree 3.2.1 ist die neueste Version und fordert `source-map-js ^1.0.1`; das
   # Lockfile löste dort 1.2.1, und kein Direktabhängiger hebt es. ^1.2.2 bleibt ein
-  # Same-Major-Patch.
+  # Same-Major-Patch. Nachgeprüft 2026-12-07: css-tree ist aus dem Baum, aber magicast 0.5.5
+  # (← @vitest/coverage-v8) fordert weiter `source-map-js ^1.2.1`, der Override bleibt.
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
 
   # GHSA-7p8r-x3mc-p8w7 (high): Host-Confusion über einen Backslash als Authority-Trenner.
