@@ -15,10 +15,14 @@ import {
 /**
  * Bilder des Kapitels „Verpflegung“ (`docs/anwender/kapitel/geraet-verpflegung.md`): ein Tablet an
  * der Essensausgabe, Kontext Tablet, eigener Browserkontext wie in `e2e/geraet-kopplung.spec.ts`.
- * Der Demo-Einsatz hat keine Zeitfenster; zwei legt die Spec als Einsatzleitung über die API an,
- * dazu zwei aktive Verpflegungsstellen (LLH-1040; „Ausgabe Gesamtschule“ dem Mittagessen
- * zugeordnet, „Ausgabe Turnhalle Nord“ nicht) und eine erste Ausgabe an der Gesamtschule (D3).
- * Den Einheiten des Demo-Einsatzes ohne Eintreffen trägt sie eines nach (LLH-1055).
+ * Verpflegung bringt der Demo-Einsatz mit (LLH-2316): die „Feldküche Gesamtschule“ in Betrieb,
+ * das vergangene „Frühstück“ und das laufende „Mittagessen“ an der Feldküche mit einer ersten
+ * Ausgabe; die Bilder zeigen diese. Nur was fehlt, legt die Spec als Einsatzleitung über die API
+ * an, je Name bzw. Feld geprüft: dem Mittagessen die Art „warm“ und vegetarische Kost im Bedarf
+ * (sonst gibt es keine Sonderkost-Taste), das anstehende „Abendessen“ und eine zweite aktive Stelle
+ * „Ausgabe Turnhalle Nord“ ohne Zuordnung (so ist die Feldküche als einzige zugeordnete vorgewählt,
+ * nicht als einzige Stelle). Den Einheiten des Demo-Einsatzes ohne Eintreffen trägt sie eines nach
+ * (LLH-1055). Das Ist an der Stelle liest sie aus der API statt einer festen Zahl.
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep geraet-verpflegung`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
@@ -33,69 +37,91 @@ import {
 const KAPITEL = 'geraet-verpflegung';
 const MITTAG = 'Mittagessen';
 const ABEND = 'Abendessen';
-const STELLE = 'Ausgabe Gesamtschule';
+/** Stelle und Zeitfenster des Demo-Einsatzes (`src/demo/szenario.rs`, LLH-2316). */
+const STELLE = 'Feldküche Gesamtschule';
 /** Untereinheit des Demo-Einsatzes (`src/demo/szenario.rs`, `EINHEITEN_VORLAGEN`). */
 const STAFFEL = 'Rettungsstaffel';
+const TURNHALLE = 'Ausgabe Turnhalle Nord';
 
-/** Zwei Zeitfenster (eines läuft, eines steht an) und eine Ausgabe, einmal je Lauf. */
-async function zeitfensterAnlegen(page: Page, einsatz: number) {
+interface Stand {
+  zeitfenster: {
+    id: number;
+    bezeichnung: string;
+    verpflegungsart?: string;
+    bedarf: { sonderkost: { vegetarisch: number } };
+    je_stelle: { stelle_id?: number; ausgegeben: { gesamt: number } }[];
+  }[];
+  stellen: { id: number; bezeichnung: string; status: string }[];
+  empfaenger: { einheiten: { id: number; eintreffen_at?: string | null }[] };
+}
+
+async function stand(page: Page, einsatz: number): Promise<Stand> {
+  const antwort = await page.request.get(`/api/incidents/${einsatz}/catering`);
+  expect(antwort.ok(), `Verpflegung: ${antwort.status()}`).toBe(true);
+  return (await antwort.json()) as Stand;
+}
+
+/**
+ * Ergänzt die Verpflegung des Demo-Einsatzes um das, was die Bilder zusätzlich brauchen, je Name
+ * bzw. Feld nur, wenn es fehlt (der Lauf teilt eine Datenbank, `beforeAll` läuft nach einem
+ * Fehlschlag erneut).
+ */
+async function verpflegungErgaenzen(page: Page, einsatz: number) {
   const basis = `/api/incidents/${einsatz}/catering`;
-  const stand = (await (await page.request.get(basis)).json()) as {
-    zeitfenster: { bezeichnung: string }[];
-    empfaenger: { einheiten: { id: number; eintreffen_at?: string | null }[] };
-  };
-  if (stand.zeitfenster.some((z) => z.bezeichnung === MITTAG)) return;
+  const s = await stand(page, einsatz);
   const stunde = 3_600_000;
   const jetzt = Date.now();
   // Eintreffen der Demo-Einheiten (LLH-1055), nur wo es fehlt.
-  for (const e of stand.empfaenger.einheiten.filter((x) => !x.eintreffen_at)) {
+  for (const e of s.empfaenger.einheiten.filter((x) => !x.eintreffen_at)) {
     await fuelle(page, 'post', `/api/incidents/${einsatz}/units/${e.id}/timeline`, {
       art: 'eintreffen',
       zeitpunkt_at: eintreffenVor(new Date(jetzt), 120).toISOString(),
     });
   }
-  const stelle = async (bezeichnung: string, standort: string) => {
+  const mittag = s.zeitfenster.find((z) => z.bezeichnung === MITTAG);
+  expect(mittag, `Zeitfenster „${MITTAG}“ der Demo-Daten`).toBeTruthy();
+  expect(
+    s.stellen.some((x) => x.bezeichnung === STELLE),
+    `Stelle „${STELLE}“ der Demo-Daten`,
+  ).toBe(true);
+  const aenderung: Record<string, unknown> = {};
+  if (!mittag!.verpflegungsart) aenderung.verpflegungsart = 'warm';
+  if (mittag!.bedarf.sonderkost.vegetarisch === 0) aenderung.sonderkost = { vegetarisch: 8 };
+  if (Object.keys(aenderung).length > 0) {
+    await fuelle(page, 'patch', `${basis}/time-slots/${mittag!.id}`, aenderung);
+  }
+  if (!s.stellen.some((x) => x.bezeichnung === TURNHALLE)) {
     const { id } = await fuelle<{ id: number }>(page, 'post', `${basis}/positions`, {
-      bezeichnung,
+      bezeichnung: TURNHALLE,
       art: 'ausgabestelle',
-      standort,
+      standort: 'Turnhalle Nord',
     });
     await fuelle(page, 'post', `${basis}/positions/${id}/status`, { status: 'aktiv' });
-    return id;
-  };
-  const gesamtschule = await stelle(STELLE, 'Gesamtschule, Mensa');
-  await stelle('Ausgabe Turnhalle Nord', 'Turnhalle Nord');
-  const mittag = await fuelle<{ id: number }>(page, 'post', `${basis}/time-slots`, {
-    bezeichnung: MITTAG,
-    von_at: new Date(jetzt - stunde).toISOString(),
-    bis_at: new Date(jetzt + 2 * stunde).toISOString(),
-    bedarf_kraefte: 60,
-    bedarf_betreute: 90,
-    sonderkost: { vegetarisch: 12 },
-  });
-  await fuelle(page, 'patch', `${basis}/time-slots/${mittag.id}`, {
-    stelle_ids: [gesamtschule],
-    verpflegungsart: 'warm',
-  });
-  await fuelle(page, 'post', `${basis}/time-slots/${mittag.id}/distributions`, {
-    menge: 80,
-    verpflegungsstelle_id: gesamtschule,
-    sonderkost: { vegetarisch: 6 },
-  });
-  await fuelle(page, 'post', `${basis}/time-slots`, {
-    bezeichnung: ABEND,
-    von_at: new Date(jetzt + 6 * stunde).toISOString(),
-    bis_at: new Date(jetzt + 8 * stunde).toISOString(),
-    bedarf_kraefte: 60,
-    bedarf_betreute: 90,
-  });
+  }
+  if (!s.zeitfenster.some((z) => z.bezeichnung === ABEND)) {
+    await fuelle(page, 'post', `${basis}/time-slots`, {
+      bezeichnung: ABEND,
+      von_at: new Date(jetzt + 6 * stunde).toISOString(),
+      bis_at: new Date(jetzt + 8 * stunde).toISOString(),
+      bedarf_kraefte: 26,
+      bedarf_betreute: 55,
+    });
+  }
+}
+
+/** Was am Mittagessen bisher an der Stelle ausgegeben ist, laut Server. */
+async function istAnStelle(page: Page, einsatz: number): Promise<number> {
+  const s = await stand(page, einsatz);
+  const stelle = s.stellen.find((x) => x.bezeichnung === STELLE)!;
+  const mittag = s.zeitfenster.find((z) => z.bezeichnung === MITTAG)!;
+  return mittag.je_stelle.find((j) => j.stelle_id === stelle.id)?.ausgegeben.gesamt ?? 0;
 }
 
 /** Koppelt ein Verpflegungstablet (ohne Stelle), eigener Browserkontext, Uhr angehalten. */
 async function verpflegungTablet(page: Page, browser: Browser) {
   await anmelden(page);
   const demo = await demoEinsatz(page);
-  await zeitfensterAnlegen(page, demo.id);
+  await verpflegungErgaenzen(page, demo.id);
   const k = await fuelle<{ code: { code: string } }>(
     page,
     'post',
@@ -112,7 +138,7 @@ async function verpflegungTablet(page: Page, browser: Browser) {
   await expect(nav.getByRole('link')).toHaveText(['Verpflegung', 'Melden']);
   const mittag = geraet.getByRole('article', { name: new RegExp(`^Zeitfenster ${MITTAG}`) });
   await expect(mittag).toBeVisible();
-  return { kontext, geraet, mittag };
+  return { kontext, geraet, mittag, einsatz: demo.id };
 }
 
 test.describe(KAPITEL, () => {
@@ -162,15 +188,16 @@ test.describe(KAPITEL, () => {
   });
 
   test('Portionen zählen', async ({ page, browser }) => {
-    const { kontext, geraet, mittag } = await verpflegungTablet(page, browser);
+    const { kontext, geraet, mittag, einsatz } = await verpflegungTablet(page, browser);
     try {
+      const ist = await istAnStelle(page, einsatz);
       await mittag.getByRole('link', { name: /^Ausgabe öffnen zu / }).click();
       await expect(geraet).toHaveURL(/\/geraet\/\d+\/verpflegung\/\d+\/ausgabe$/);
       await expect(geraet.getByRole('heading', { level: 1, name: MITTAG })).toBeVisible();
       // Die einzige zugeordnete Stelle ist vorgewählt, ihr Ist steht daneben.
       await expect(geraet.locator('[data-lfh="ausgabe-stelle"] .ant-select')).toContainText(STELLE);
       await expect(geraet.locator('[data-lfh="ausgabe-stelle-ist"]')).toHaveText(
-        'an der Stelle 80 EP',
+        `an der Stelle ${ist} EP`,
       );
       const plus1 = geraet.locator('[data-lfh="zaehltasten"]').getByRole('button', {
         name: '+1',

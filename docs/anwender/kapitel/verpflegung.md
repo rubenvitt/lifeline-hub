@@ -33,7 +33,7 @@ Gerät einer Verpflegungsstelle beschreibt
    „ausgegeben“ und „fehlt“. Unter „Bedarf“ steht die Aufteilung, etwa „Kräfte 120 · Betreute 80“,
    unter „ausgegeben“ das Ist je Stelle.
 
-   ![Drei Zeitfenster: „Getränke“ gedeckt, „Mittag“ warm in Unterdeckung mit 80 EP an der „Ausgabe Turnhalle Nord“ und 100 EP an der „Feldküche BR Sportplatz“ unter „ausgegeben“ und „davon 2 vegetarisch“ unter „fehlt“, „Abendessen“ offen, unter den Zahlen die Klappen „Ausgaben“ und „Einheiten“, darunter „Ausgabe öffnen“](../bilder/verpflegung/zeitfenster.png)
+   ![Drei Zeitfenster: „Getränke“ gedeckt, „Mittagessen“ warm in Unterdeckung mit 40 EP an der „Ausgabe Turnhalle Nord“ und 30 EP an der „Feldküche Gesamtschule“ unter „ausgegeben“ und „davon 4 vegetarisch“ unter „fehlt“, „Abendessen“ offen, unter den Zahlen die Klappen „Ausgaben“ und „Einheiten“, darunter „Ausgabe öffnen“](../bilder/verpflegung/zeitfenster.png)
 
 3. Unter allen drei Zahlen steht die Sonderkost, etwa „davon 14 vegetarisch“. Fehlt eine
    Kostform, steht sie unter „fehlt“, etwa „davon 2 vegetarisch“.
@@ -56,7 +56,7 @@ Für Einsatzleitung und Führungspersonal:
 5. Geht die Stelle in Betrieb, im Menü „Aktionen zu Stelle …“ (drei Punkte) „In Betrieb nehmen“
    wählen. Sie steht dann mit „aktiv“ da.
 
-   ![Ansicht „Stellen“ mit den aktiven Stellen „Ausgabe Turnhalle Nord“ und „Feldküche BR Sportplatz“, je mit dem laufenden Zeitfenster „Mittag“ und den dort ausgegebenen Portionen, und der geplanten „Zuführung Deich“ ohne laufendes Zeitfenster](../bilder/verpflegung/stellen.png)
+   ![Ansicht „Stellen“ mit den aktiven Stellen „Ausgabe Turnhalle Nord“ und „Feldküche Gesamtschule“, je mit dem laufenden Zeitfenster „Mittagessen“ und den dort ausgegebenen Portionen, und der geplanten „Zuführung Deich“ ohne laufendes Zeitfenster](../bilder/verpflegung/stellen.png)
 
 6. Je Stelle stehen Art, Standort und das laufende Zeitfenster mit den dort ausgegebenen Portionen.
    „Bearbeiten …“ ändert Bezeichnung, Art, Standort und Abschnitt.
@@ -82,7 +82,7 @@ Für Einsatzleitung und Führungspersonal:
 ### Sehen, wo ausgegeben wurde
 
 1. Auf der Karte eines Zeitfensters unter „ausgegeben“ das Ist je Stelle lesen, etwa
-   „Feldküche BR Sportplatz · 100 EP“. Ausgaben ohne Stelle stehen als „ohne Stelle“.
+   „Feldküche Gesamtschule · 30 EP“. Ausgaben ohne Stelle stehen als „ohne Stelle“.
 2. Steht hinter einer Stelle „aufgelöst“ oder „nicht zugeordnet“, wurde dort ausgegeben, obwohl
    sie inzwischen aufgelöst oder dem Zeitfenster nicht zugeordnet ist.
 3. In der Klappe „Ausgaben“ nennt jede Ausgabe ihre Stelle, ohne Stelle den Ort.
@@ -167,7 +167,7 @@ Für Einsatzleitung und Führungspersonal:
 5. Für Sonderkost die Taste der Kostform wählen, etwa „vegetarisch“. Sie zählt eine Portion
    dieser Kostform und zugleich eine Portion in die Sammlung.
 
-   ![Ausgabe „Mittag“ mit Bedarf, ausgegeben und fehlt, der gewählten Stelle „Feldküche BR Sportplatz“ mit „an der Stelle 100 EP“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, der Sonderkost-Taste, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand mit „… EP gezählt · noch nicht gebucht“](../bilder/verpflegung/ausgabe-zaehlen.png)
+   ![Ausgabe „Mittagessen“ mit Bedarf, ausgegeben und fehlt, der gewählten Stelle „Feldküche Gesamtschule“ mit „an der Stelle 30 EP“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, der Sonderkost-Taste, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand mit „… EP gezählt · noch nicht gebucht“](../bilder/verpflegung/ausgabe-zaehlen.png)
 
 6. Verzählt oder fehlt jemand aus der Einheit: „−1“ nimmt die zuletzt gezählte Portion aus der
    Sammlung. Ohne Sammlung ist „−1“ gesperrt, der Grund „keine Sammlung“ steht über den Tasten.
@@ -201,7 +201,7 @@ einem anderen Ort stattfand:
 4. Unter „Stelle“ die Stelle der Ausgabe wählen; die zugeordneten stehen oben.
 5. „Zeitpunkt“ leer lassen für jetzt oder den Zeitpunkt der Ausgabe wählen.
 
-   ![Dialog „Ausgabe nachtragen: Mittag“ mit „Bedarf 200 · ausgegeben 180 · fehlt 20 EP“, Menge 10, dem Empfänger „Rettungsstaffel“ und der Stelle „Ausgabe Turnhalle Nord“](../bilder/verpflegung/ausgabe-nachtragen.png)
+   ![Dialog „Ausgabe nachtragen: Mittagessen“ mit „Bedarf 81 · ausgegeben 70 · fehlt 11 EP“, Menge 10, dem Empfänger „Rettungsstaffel“ und der Stelle „Ausgabe Turnhalle Nord“](../bilder/verpflegung/ausgabe-nachtragen.png)
 
 6. Für einen Ort, Sonderkost, eine zugehörige Nachforderung oder eine Bemerkung „Weitere Angaben“
    aufklappen. Ohne Stelle steht dort „Ort“, im Einsatz mit Stellen „Zuführungsziel“. Mit Enter

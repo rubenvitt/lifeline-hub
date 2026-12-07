@@ -26,11 +26,11 @@ die ohne Zuordnung, und jede Ausgabe gehört zu ihr. Die Navigation unten führt
 1. „Verpflegung“ öffnen. Oben wechselt die Leiste zwischen „laufend & anstehend“, „vergangen“
    und „Stellen“.
 2. Jede Karte zeigt Bezeichnung, Zeitraum und die Art, etwa „warm“, dazu „Bedarf“, „ausgegeben“
-   und „fehlt“. Darunter stehen als Notiz die Aufteilung des Bedarfs (etwa „Kräfte 120 · Betreute
-   30“), je Stelle das dort Ausgegebene und die Sonderkost („davon … vegetarisch“). Die einzelnen
+   und „fehlt“. Darunter stehen als Notiz die Aufteilung des Bedarfs (etwa „Kräfte 26 · Betreute
+   55“), je Stelle das dort Ausgegebene und die Sonderkost („davon … vegetarisch“). Die einzelnen
    Ausgaben liegen in der Klappe „Ausgaben“, die Einheiten in der Klappe „Einheiten“.
 
-   ![Zwei Zeitfenster am Verpflegungstablet: „Mittagessen“ warm mit Unterdeckung, 80 von 150 EP ausgegeben, alle an der „Ausgabe Gesamtschule“, und „Abendessen“ offen, je mit den Klappen „Ausgaben“ und „Einheiten“](../bilder/geraet-verpflegung/zeitfenster.png)
+   ![Zwei Zeitfenster am Verpflegungstablet: „Mittagessen“ warm mit Unterdeckung, 30 von 81 EP ausgegeben, alle an der „Feldküche Gesamtschule“, und „Abendessen“ offen, je mit den Klappen „Ausgaben“ und „Einheiten“](../bilder/geraet-verpflegung/zeitfenster.png)
 
 3. Unter „Stellen“ die Verpflegungsstellen des Einsatzes lesen: Art, Standort, Status und das
    laufende Zeitfenster mit den an der Stelle ausgegebenen Portionen.
@@ -44,7 +44,7 @@ oder „Unterdeckung“ (Fehlmenge, Zeitfenster hat begonnen).
    unten die Zähltasten; die Navigation zeigt weiter „Verpflegung“.
 2. Unter den Zahlen die eigene Stelle wählen oder „ohne Stelle“. Ist dem Zeitfenster genau eine
    Stelle zugeordnet, ist sie schon gewählt. Daneben steht, wie viel an ihr ausgegeben ist, etwa
-   „an der Stelle 80 EP“. An einer Stelle gekoppelt gibt es keine Wahl: Dort steht fest
+   „an der Stelle 30 EP“. An einer Stelle gekoppelt gibt es keine Wahl: Dort steht fest
    „Stelle …“ mit der eigenen Stelle.
 3. Holt eine Einheit ab, unter „Empfänger“ die Einheit wählen; oben in der Liste stehen unter
    „ohne Ausgabe“ die Einheiten, die in diesem Zeitfenster noch nichts bekommen haben. Die Taste mit ihrer Stärke, etwa „+9“, zählt so
@@ -55,7 +55,7 @@ oder „Unterdeckung“ (Fehlmenge, Zeitfenster hat begonnen).
    Taste der Kostform tippen, etwa „vegetarisch“; sie zählt auch in die Sammlung. Neben „Buchen“
    steht, was gezählt und noch nicht gebucht ist, etwa „2 EP gezählt“.
 
-   ![Ausgabe „Mittagessen“ am Tablet mit der gewählten Stelle „Ausgabe Gesamtschule“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, „2 EP gezählt“ und „+ 3 ausstehend“, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand](../bilder/geraet-verpflegung/ausgabe-zaehlen.png)
+   ![Ausgabe „Mittagessen“ am Tablet mit der gewählten Stelle „Feldküche Gesamtschule“, dem gewählten Empfänger „Rettungsstaffel“ mit der Taste „+4“, „2 EP gezählt“ und „+ 3 ausstehend“, der zugeklappten Klappe „Einheiten“ und den Zähltasten am unteren Rand](../bilder/geraet-verpflegung/ausgabe-zaehlen.png)
 
 5. Verzählt: „−1“ nimmt die zuletzt gezählte Portion zurück.
 6. Nichts weiter tun: eine dünne Leiste unter „… EP gezählt“ läuft ab, dann bucht das Tablet die
@@ -101,7 +101,7 @@ oder nachgetragen.
 
 1. Beim Zeitfenster „Fehlmenge melden“ wählen. Der Knopf steht nur da, solange etwas fehlt.
 2. Die Seite „Melden“ öffnet sich mit vorbereitetem Text, etwa „Fehlmenge Verpflegung ‚Mittagessen‘
-   …: 70 EP (Bedarf 150, ausgegeben 80).“ samt fehlender Sonderkost.
+   …: 51 EP (Bedarf 81, ausgegeben 30).“ samt fehlender Sonderkost.
 
    ![Seite „Melden“ mit vorbefüllter Fehlmeldung zum Mittagessen und der Priorität normal](../bilder/geraet-verpflegung/fehlmenge.png)
 
