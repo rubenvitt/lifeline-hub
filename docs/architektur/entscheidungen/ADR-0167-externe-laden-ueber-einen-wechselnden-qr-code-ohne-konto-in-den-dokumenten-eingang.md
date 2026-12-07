@@ -22,16 +22,21 @@ herleitung:
   Er reist als `Authorization: Bearer`, in der Adresse der Seite nur im Fragment.
 - MUST: Ein Code gilt 15 Minuten ab Erzeugung und nur, solange seine Anzeige nicht gesperrt, sein
   Einsatz aktiv und die Instanz nicht Spiegel des Einsatzes ist; er nimmt höchstens 20 Dateien an.
-  Neue Codes entstehen nur für eine offene Anzeige.
+  Neue Codes holt nur, wer die Anzeige geöffnet hat, solange sie nicht beendet ist und ihr
+  jüngster Code gilt; eine beendete Anzeige wird nie wieder aufgenommen.
 - MUST: Abschluss, Wiederöffnen und Übergang zum Spiegel sperren alle offenen Anzeigen des Einsatzes.
-- MUST: Anzeige öffnen, Code erneuern und sperren dürfen nur Einsatzleitung und Führungspersonal.
+- MUST: Anzeige öffnen, Code erneuern, schließen und sperren dürfen nur Einsatzleitung und
+  Führungspersonal.
 - MUST NOT: Ein Upload mit Code liest etwas; die Antwort trägt außer Status und Fehler keine Daten.
 - MUST: Ein Upload mit Code landet nur in `dokument_eingang` seines Einsatzes, nie in
   `einsatz_dokument`; Name und Stelle des Absenders sind Pflicht.
-- MUST: Die Route mit Code trägt statt `transfer::upload_konto` die Schicht
-  `transfer::upload_code` (höchstens 2 gleichzeitige Uploads je Code, Mindestplatz wie dort);
-  sonst gelten ADR-0119 und die Prüfkette `anhang::pruefe_vor_persist` mit
-  `ERLAUBTE_MIME_DOKUMENT`.
+- MUST: Präzisiert ADR-0119: `POST /api/external/v1/document-inbox` trägt statt
+  `transfer::upload_konto` die Schicht `transfer::upload_code` (höchstens 2 gleichzeitige Uploads
+  je Code, Mindestplatz wie dort); sonst gelten ADR-0119 und die Prüfkette
+  `anhang::pruefe_vor_persist` mit `ERLAUBTE_MIME_DOKUMENT`.
+- MUST: Präzisiert ADR-0072: `EinsatzErfassungszugriff` steht zusätzlich an
+  `POST …/document-inbox`, `EinsatzErfassungsfreigabe` an `GET …/document-inbox` und
+  `GET …/document-inbox/{eid}/file`; Mitarbeit sieht dort nur eigene Eingänge.
 - MUST: Ein Upload mit Code wird nur über TLS angenommen (`extract::is_tls_nachgewiesen`), sonst
   403; Ausnahme nur per Schalter `--dokument-eingang-allow-http` des Betreibers.
 - MUST: Ein unbekannter Code zählt je IP in `rate_limit::code` auf `Weg::DokumentEingang`, nie in
@@ -39,8 +44,9 @@ herleitung:
 - MUST: Antworten mit Code tragen `Cache-Control: no-store`; kein Protokoll trägt Code oder Hash.
 - MUST: Konto hinter einem Upload mit Code (`anhang.hochgeladen_von`, Akteur im ETB) ist die
   Person, die die Anzeige geöffnet hat.
-- MUST: Öffnen und Sperren einer Anzeige und jeder Eingang stehen im Einsatztagebuch, ohne
-  Dateiname und ohne Name des Absenders.
+- MUST: Öffnen, Schließen und Sperren einer Anzeige und jeder Eingang stehen im Einsatztagebuch,
+  ohne Dateiname und ohne Name, Stelle oder Hinweis des Absenders.
+- MUST: Eine Datei hat genau einen Modul-Linker; die Übernahme zieht ihn vom Eingang zum Dokument.
 - MUST NOT: Anzeigen und Codes werden nicht gespiegelt.
 
 ## Prüfung
