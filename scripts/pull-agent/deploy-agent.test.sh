@@ -194,18 +194,23 @@ pruefe "Status success" "state=success" "$(letzter_status)"
 pruefe "per Digest" "$D_HUB" "$(env_von hub LIFELINE_ABBILD)"
 pruefe "drei Herkunftsprüfungen" 3 "$(grep -c '^gh attestation verify oci://' "$STUB/gh.log")"
 
-echo "3. altes Release ohne Abbilder: per Tag, sichtbar ohne Herkunftsprüfung"
+echo "3. altes Release ohne Abbilder: abgelehnt, nichts angefasst"
 neu ""; lauf
-pruefe "Status success" "state=success" "$(letzter_status)"
-pruefe "Status sagt es" ja "$(enthaelt "$STUB/gemeldet.log" "per Tag, ohne Herkunftsprüfung")"
-pruefe "LIFELINE_ABBILD entfernt" "" "$(env_von hub LIFELINE_ABBILD)"
-pruefe "läuft mit Tag" "ghcr.io/rubenvitt/lifeline-hub:$NEU" "$(cat "$STUB/laeuft/lifeline-hub")"
-pruefe "keine Herkunftsprüfung" 0 "$(grep -c '^gh attestation verify oci://' "$STUB/gh.log" || true)"
-pruefe "Relais per Tag" "$NEU" "$(env_von relais RELAIS_VERSION)"
+pruefe "Status failure" "state=failure" "$(letzter_status)"
+pruefe "Grund" ja "$(enthaelt "$STUB/gemeldet.log" "ohne abbilder.json")"
+pruefe "nichts gezogen" 0 "$(pulls)"
+pruefe "Hub-.env unverändert" "$ALT" "$(env_von hub LIFELINE_VERSION)"
+pruefe "Relais-.env unverändert" "$ALT" "$(env_von relais RELAIS_VERSION)"
 
-echo "3b. Release gibt es nicht (404): per Tag"
+echo "3b. Release gibt es nicht (404): abgelehnt"
 neu ""; rm "$STUB/release.json"; lauf
-pruefe "Status success" "state=success" "$(letzter_status)"
+pruefe "Status failure" "state=failure" "$(letzter_status)"
+pruefe "nichts gezogen" 0 "$(pulls)"
+
+echo "3c. nur ein Teil der Abbilder: abgelehnt"
+neu "{\"hub\":\"$D_HUB\",\"karten\":\"$D_KARTEN\"}"; lauf
+pruefe "Status failure" "state=failure" "$(letzter_status)"
+pruefe "nichts gezogen" 0 "$(pulls)"
 
 echo "4. Herkunft des Relais nicht bestätigt: nichts angefasst"
 neu "$ABBILDER"; echo "$D_RELAIS" > "$STUB/attestation-falsch"; lauf

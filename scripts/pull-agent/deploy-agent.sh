@@ -9,10 +9,10 @@
 # Welche Abbilder:
 #   - `payload.abbilder` im Deployment ({"hub": "ghcr.io/…@sha256:…", "karten": …, "relais": …});
 #   - fehlt es, `abbilder.json` am Release des Tags (jedes Release ab LLH-2214 b);
-#   - fehlt beides (älteres Release, typischer Rücksprung): per Tag `:<version>` wie früher. Status
-#     und Meldung sagen dann „ohne Herkunftsprüfung“.
-# Gibt es Abbilder, prüft der Agent jedes vor dem Ziehen mit `gh attestation verify` gegen
-# Workflow `artefakte.yml` und Tag des Release. Scheitert eine Prüfung, zieht er nichts.
+#   - fehlt beides (Release vor LLH-2214 b): abgelehnt. Ungeprüft rollt der Agent nichts aus.
+# Es müssen alle drei Abbilder sein. Der Agent prüft jedes vor dem Ziehen mit
+# `gh attestation verify` gegen Workflow `artefakte.yml` und Tag des Release. Scheitert eine
+# Prüfung, zieht er nichts.
 #
 # Ablauf je Deployment: in_progress melden → Herkunft prüfen → Push-Relais auf dieselbe Version
 # (falls vorhanden; laut docs/betrieb/push-relais.md **vor** dem Server) → Version und Abbilder in
@@ -120,13 +120,6 @@ env_setzen() {  # name wert [datei]
     fi
     chmod 600 "$tmp"; mv "$tmp" "$datei"
 }
-env_entfernen() {  # name [datei]
-    local datei="${2:-$ENV_DATEI}" tmp
-    grep -q "^$1=" "$datei" || return 0
-    tmp="$(mktemp "$datei.XXXXXX")"
-    grep -v "^$1=" "$datei" > "$tmp" || true
-    chmod 600 "$tmp"; mv "$tmp" "$datei"
-}
 
 status_melden() {  # id state beschreibung [environment_url]
     local args=(-f "state=$2" -f "description=${3:0:140}")
@@ -136,7 +129,7 @@ status_melden() {  # id state beschreibung [environment_url]
 }
 
 # ── Abbilder bestimmen und prüfen ────────────────────────────────────────────────────────────
-# Setzt ABBILDER (kompaktes JSON-Objekt oder leer) und QUELLE (payload | release | "").
+# Setzt ABBILDER (kompaktes JSON-Objekt) und QUELLE (payload | release).
 # Rückgabe 1 mit FEHLER, wenn sich das nicht sicher sagen lässt (dann wird nichts angefasst).
 ABBILDER="" QUELLE="" FEHLER=""
 abbilder_bestimmen() {  # roh_payload version
@@ -144,14 +137,13 @@ abbilder_bestimmen() {  # roh_payload version
     if [ -n "$roh" ]; then
         ABBILDER="$roh" QUELLE="payload"; return 0
     fi
-    # Release ansehen: 404 heißt „kein Release zu diesem Tag“ und damit Weg per Tag; jeder andere
-    # Fehler (Netz, Rate-Limit) darf nicht still zum ungeprüften Weg führen.
+    # Ohne Abbilder kein Ausrollen: auch ein älteres Release (vor LLH-2214 b) läuft nicht ungeprüft.
     if ! antwort="$(gh api "repos/$REPO/releases/tags/v$version" \
                       --jq '[.assets[].name] | index("abbilder.json") != null' 2>&1)"; then
-        if grep -q 'HTTP 404' <<< "$antwort"; then return 0; fi
+        if grep -q 'HTTP 404' <<< "$antwort"; then FEHLER="kein Release v$version, also keine Abbilder"; return 1; fi
         FEHLER="Release v$version nicht abrufbar"; return 1
     fi
-    [ "$antwort" = true ] || return 0
+    [ "$antwort" = true ] || { FEHLER="Release v$version ohne abbilder.json, ungeprüft wird nicht ausgerollt"; return 1; }
     if ! ABBILDER="$(gh release download "v$version" --repo "$REPO" --pattern abbilder.json --output - 2>/dev/null)"; then
         ABBILDER=""; FEHLER="abbilder.json von v$version nicht ladbar"; return 1
     fi
@@ -160,9 +152,9 @@ abbilder_bestimmen() {  # roh_payload version
 
 abbilder_gueltig() {  # json → 0 oder FEHLER
     local json="$1" schl wert
-    if ! jq -e 'type == "object" and has("hub") and all(keys[]; IN("hub", "karten", "relais"))
+    if ! jq -e 'type == "object" and (keys == ["hub", "karten", "relais"])
                 and all(.[]; type == "string")' <<< "$json" > /dev/null 2>&1; then
-        FEHLER="Abbilder unlesbar oder unbekannter Schlüssel"; return 1
+        FEHLER="Abbilder unlesbar oder nicht genau hub, karten und relais"; return 1
     fi
     while IFS=$'\t' read -r schl wert; do
         if ! [[ "$wert" =~ ^${ABBILD_NAME[$schl]//./\\.}$DIGEST_MUSTER ]]; then
@@ -258,25 +250,13 @@ relais_gesund() {
 }
 
 # ── Ausrollen ────────────────────────────────────────────────────────────────────────────────
-relais_ausrollen() {  # version — 0 auch dann, wenn es für sie kein Relais-Abbild gibt
+relais_ausrollen() {  # version — 0 auch dann, wenn kein Relais konfiguriert ist
     local version="$1" ref
     [ -n "$RELAIS_ENV" ] && [ -f "$RELAIS_ENV" ] || return 0
     ref="$(abbild relais)"
-    if [ -n "$ref" ]; then
-        [ "$(env_wert RELAIS_ABBILD "$RELAIS_ENV")" = "$ref" ] && return 0
-        env_setzen RELAIS_VERSION "$version" "$RELAIS_ENV"
-        env_setzen RELAIS_ABBILD "$ref" "$RELAIS_ENV"
-    else
-        if [ "$(env_wert RELAIS_VERSION "$RELAIS_ENV")" = "$version" ] && [ -z "$(env_wert RELAIS_ABBILD "$RELAIS_ENV")" ]; then
-            return 0
-        fi
-        if ! docker manifest inspect "${ABBILD_NAME[relais]}:$version" > /dev/null 2>&1; then
-            log "kein ${ABBILD_NAME[relais]}:$version, Relais bleibt auf $(relais_ref)"
-            return 0
-        fi
-        env_setzen RELAIS_VERSION "$version" "$RELAIS_ENV"
-        env_entfernen RELAIS_ABBILD "$RELAIS_ENV"
-    fi
+    [ "$(env_wert RELAIS_ABBILD "$RELAIS_ENV")" = "$ref" ] && return 0
+    env_setzen RELAIS_VERSION "$version" "$RELAIS_ENV"
+    env_setzen RELAIS_ABBILD "$ref" "$RELAIS_ENV"
     # Läuft im Bedingungsteil von `if ausrollen`: dort greift `set -e` nicht, also ausdrücklich.
     relais_compose pull || return 1
     relais_compose up -d --remove-orphans || return 1
@@ -296,10 +276,8 @@ ausrollen() {  # version
     # Relais zuerst (siehe Kopf). Scheitert es, kommt die App gar nicht erst dran.
     relais_ausrollen "$version" || return 1
     env_setzen LIFELINE_VERSION "$version"
-    ref="$(abbild hub)"
-    if [ -n "$ref" ]; then env_setzen LIFELINE_ABBILD "$ref"; else env_entfernen LIFELINE_ABBILD; fi
-    ref="$(abbild karten)"
-    if [ -n "$ref" ]; then env_setzen KARTEN_ABBILD "$ref"; else env_entfernen KARTEN_ABBILD; fi
+    env_setzen LIFELINE_ABBILD "$(abbild hub)"
+    env_setzen KARTEN_ABBILD "$(abbild karten)"
     compose pull || return 1
     compose up -d --remove-orphans || return 1
     if [ -n "$NACHHER" ]; then "$NACHHER" || log "Nachlauf $NACHHER meldet einen Fehler"; fi
@@ -341,8 +319,8 @@ durchgang() {
     ABBILDER="" QUELLE="" FEHLER=""
     rc=0
     abbilder_bestimmen "$roh" "$version" || rc=$?
-    if [ "$rc" = 0 ] && [ -n "$ABBILDER" ]; then abbilder_gueltig "$ABBILDER" || rc=$?; fi
-    if [ "$rc" = 0 ] && [ -n "$ABBILDER" ]; then herkunft_pruefen "$version" || rc=$?; fi
+    if [ "$rc" = 0 ]; then abbilder_gueltig "$ABBILDER" || rc=$?; fi
+    if [ "$rc" = 0 ]; then herkunft_pruefen "$version" || rc=$?; fi
     if [ "$rc" != 0 ]; then
         local zustand_neu=failure; [ "$rc" = 2 ] && zustand_neu=error
         status_melden "$id" "$zustand_neu" "$version abgelehnt: $FEHLER"
@@ -350,7 +328,7 @@ durchgang() {
         melden "⛔ lifeline-hub $version nicht ausgerollt: $FEHLER. $alt läuft weiter."
         return 0
     fi
-    if [ -n "$ABBILDER" ]; then weg="per Digest, Herkunft geprüft"; else weg="per Tag, ohne Herkunftsprüfung"; fi
+    weg="per Digest, Herkunft geprüft"
 
     cp -p "$ENV_DATEI" "$ENV_DATEI.vorher"
     [ -n "$RELAIS_ENV" ] && [ -f "$RELAIS_ENV" ] && cp -p "$RELAIS_ENV" "$RELAIS_ENV.vorher"
