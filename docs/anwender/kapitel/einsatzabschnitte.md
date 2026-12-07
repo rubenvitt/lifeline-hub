@@ -160,7 +160,7 @@ Für Einsatzleitung und Führungspersonal:
 
 1. In der Leiste „Ansicht“ „Organigramm“ wählen.
 
-   ![Organigramm mit Einsatzleitung, Sachgebieten und den Abschnitten samt Einheiten](../bilder/einsatzabschnitte/organigramm.png)
+   ![Organigramm mit Einsatzleitung und den Abschnitten samt Einheiten](../bilder/einsatzabschnitte/organigramm.png)
 
 2. Mit „Alle aufklappen“ und „Alle zuklappen“ die Tiefe wählen; ein Name führt zu seinem
    Datensatz.
