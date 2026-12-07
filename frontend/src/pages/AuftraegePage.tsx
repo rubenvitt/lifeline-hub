@@ -7,6 +7,7 @@ import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
 import AuftraegeListe from '../auftraege/AuftraegeListe';
 import BefehlListe from '../auftraege/BefehlListe';
+import { FACHZEILE } from '../auftraege/fachzeile';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { Segmentleiste } from '../components/instrument';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -110,18 +111,31 @@ export default function AuftraegePage() {
       {/* Fläche umschalten: Segmentleiste als Reiter (Spec `bedien-umschalten`). Die Reiternamen
           grenzen die zwei Objekte ab (LFH-972, LFH-1078): ein Einzelauftrag geht an einen
           Empfänger und wird quittiert und vollzogen, ein Einsatzbefehl ist ein Dokument mit
-          Fassungen und Freigabe. Kein Erklärsatz darunter. */}
+          Fassungen und Freigabe. Darunter steht die Fachzeile des gewählten Reiters (LLH-2291):
+          wenige Fachwörter, was das Objekt ist, kein Satz zur Bedienung. */}
       <Segmentleiste
         rolle="tablist"
         beschriftung="Aufträge und Befehle"
+        beschreibungId={`${reiterflaecheId}-fachzeile`}
         wert={reiter}
         onWechsel={reiterWechseln}
         optionen={[
           { wert: 'auftraege', label: 'Einzelaufträge', steuert: `${reiterflaecheId}-auftraege` },
           { wert: 'befehle', label: 'Einsatzbefehle', steuert: `${reiterflaecheId}-befehle` },
         ]}
-        style={{ marginBottom: token.margin }}
       />
+      <div
+        id={`${reiterflaecheId}-fachzeile`}
+        data-lfh="reiter-fachzeile"
+        style={{
+          color: token.colorTextDescription,
+          fontSize: token.fontSizeSM,
+          marginBlockStart: token.marginXXS,
+          marginBlockEnd: token.margin,
+        }}
+      >
+        {FACHZEILE[reiter]}
+      </div>
       {/* Eine besuchte Fläche bleibt montiert und ist nur verborgen, wie vorher bei antds Tabs:
           Ansicht, Filter, Suche und Auswahl einer Liste überstehen den Wechsel zur anderen. */}
       <div
