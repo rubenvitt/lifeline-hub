@@ -1684,7 +1684,7 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
     await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
     await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
     expect(p.getByRole('textbox', { name: 'Einsatzleiter seit' })).toHaveValue('230610mai26');
-    expect(p.getByText('Vorschlag: Alarmzeit · leer = jetzt')).toBeVisible();
+    expect(p.getByText('Vorschlag: Alarmzeit')).toBeVisible();
     await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
     await waitFor(() =>
       expect(bodies).toEqual([

@@ -123,7 +123,7 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
    übernehmen“ wählen.
 3. Unter „seit“ die Uhrzeit der Übernahme eintragen. Leer gilt die Zeit des Speicherns. Beim
    ersten Einsatzleiter steht dort schon die Alarmzeit des Einsatzes mit dem Hinweis „Vorschlag:
-   Alarmzeit · leer = jetzt“; sie lässt sich ändern oder leeren. Eine
+   Alarmzeit“; sie lässt sich ändern oder leeren. Eine
    Zeit in der Zukunft, etwa für eine geplante Übernahme, nennt die App mit dem Abstand („„seit“
    liegt 1 d 02 h in der Zukunft“); die Angabe gilt trotzdem schon ab dem Speichern.
 4. „Speichern“ wählen. Liegt „seit“ in der Zukunft, heißt der Knopf danach „Trotzdem speichern“

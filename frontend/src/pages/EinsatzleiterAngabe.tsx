@@ -262,7 +262,7 @@ export default function EinsatzleiterAngabe({
             value.seit !== null &&
             isSameZeit(value.seit, vorschlagSeit(alarmzeit)) && (
               <Textstufe als="div" stufe="textKlein" ton="gedaempft">
-                Vorschlag: Alarmzeit · leer = jetzt
+                Vorschlag: Alarmzeit
               </Textstufe>
             )}
           {value.wahl !== null && (
