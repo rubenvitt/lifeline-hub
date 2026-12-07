@@ -23,7 +23,7 @@ es nicht (kein SMTP-Crate in [`Cargo.toml`](../../Cargo.toml)).
 | Karten- und Ortsdienste | Hintergrundkarten online und als Offline-Datei, Ortsnamen zu Koordinaten und Adresssuche |
 | Push-Dienste der Browser-Hersteller | Benachrichtigungen bei geschlossener App, nur mit Schalter `--web-push` ([`docs/betrieb/web-push.md`](../betrieb/web-push.md)) |
 | Push-Relais des Projekts und Apple (APNs) | Benachrichtigungen an die iOS-App bei geschlossener App, nur mit Schalter `--ios-push`; der Inhalt ist für das Gerät verschlüsselt, Relais und Apple sehen Token, Stufe und Zeitpunkt, nicht den Inhalt ([ADR-0090](entscheidungen/ADR-0090-ios-push-laeuft-ueber-ein-relais-mit-ende-zu-ende-verschluesselter-nutzlast.md), [`docs/betrieb/push-relais.md`](../betrieb/push-relais.md)) |
-| Leckdienst für Passwörter (`api.pwnedpasswords.com`) | Prüfung selbst gewählter neuer Passwörter, nur mit Schalter `--passwort-leckpruefung`; der Dienst sieht nur die ersten fünf Zeichen des SHA-1-Hashes ([ADR-0167](entscheidungen/ADR-0167-neue-passwoerter-pruefen-eine-eingebettete-liste-und-optional-den-leckdienst.md)) |
+| Leckdienst für Passwörter (`api.pwnedpasswords.com`) | Prüfung selbst gewählter neuer Passwörter, nur mit Schalter `--passwort-leckpruefung`; vom Passwort sieht der Dienst nur die ersten fünf Zeichen des SHA-1-Hashes, dazu die Kennung des Abrufs ([ADR-0167](entscheidungen/ADR-0167-neue-passwoerter-pruefen-eine-eingebettete-liste-und-optional-den-leckdienst.md)) |
 
 ## 3.2 Technischer Kontext
 
