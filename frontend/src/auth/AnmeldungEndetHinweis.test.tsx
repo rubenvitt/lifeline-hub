@@ -67,7 +67,10 @@ describe('AnmeldungEndetHinweis (LLH-2322)', () => {
   });
 
   it('ein gekoppeltes Gerät und eine unterbrochene Sitzung zeigen nichts', () => {
-    benutzer = { ...person(wire(Date.now() + STUNDE)), geraet: { id: 9 } } as SitzungsBenutzer;
+    benutzer = {
+      ...person(wire(Date.now() + STUNDE)),
+      geraet: { id: 9 },
+    } as unknown as SitzungsBenutzer;
     const geraet = render(<AnmeldungEndetHinweis kompakt={false} />);
     expect(geraet.container).toBeEmptyDOMElement();
     geraet.unmount();
