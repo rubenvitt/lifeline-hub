@@ -77,11 +77,20 @@ impl std::fmt::Debug for Leckpruefung {
 
 /// Warum die Online-Stufe ein Passwort ohne Antwort annimmt; steht so im Log, ohne Bezug zum
 /// Passwort.
-#[derive(Debug)]
 enum Ausfall {
     Netz(reqwest::Error),
     Status(reqwest::StatusCode),
     Antwort(LeseFehler),
+}
+
+impl std::fmt::Display for Ausfall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Ausfall::Netz(e) => write!(f, "Netz: {e}"),
+            Ausfall::Status(s) => write!(f, "Status {s}"),
+            Ausfall::Antwort(e) => write!(f, "Antwort: {e}"),
+        }
+    }
 }
 
 impl Leckpruefung {
@@ -133,7 +142,7 @@ impl Leckpruefung {
                 static AUSFALL: Sammelzeile = Sammelzeile::neu();
                 if let Some(f) = AUSFALL.zaehlen() {
                     tracing::warn!(
-                        ausfall = ?ausfall,
+                        ausfall = %ausfall,
                         anzahl = f.anzahl,
                         seit_s = f.seit_s,
                         "Leckprüfung nicht erreichbar, Passwort angenommen; Sammelzeile, \
