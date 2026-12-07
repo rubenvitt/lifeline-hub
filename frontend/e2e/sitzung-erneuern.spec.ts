@@ -11,7 +11,7 @@ import { ADMIN, ADMIN_PW } from './rollen-kern';
  * Auslöser dafür gibt es nicht und soll es nicht geben. Die Seite bemerkt den neuen Stand bei
  * der nächsten Prüfung (Tab wieder sichtbar), fragt einmal und bietet „Erneuern“ an. Nach der
  * Anmeldung derselben Person steht der Text noch im Formular, der Kopfhinweis ist weg, und die
- * Person hat genau eine Sitzung. Ein zweiter Tab derselben Person arbeitet ohne Unterbrechung weiter.
+ * alte Sitzung ist ersetzt. Ein zweiter Tab derselben Person arbeitet ohne Unterbrechung weiter.
  */
 
 function datenbank(): string {
@@ -76,9 +76,14 @@ test('Erneuern vor der Höchstdauer behält die halb erfasste Meldung', async ({
   await expect(formular.getByLabel('Inhalt / Wortlaut')).toHaveValue(inhalt);
   await expect(formular.getByLabel('Absender')).toHaveValue('Florian Nord 1');
 
-  // Die alte Sitzung ist ersetzt, nicht verdoppelt.
-  const sitzungen = (await (await page.request.get('/api/auth/sessions')).json()) as unknown[];
-  expect(sitzungen).toHaveLength(1);
+  // Die alte Sitzung ist ersetzt, nicht verdoppelt. Das e2e-Konto hat Sitzungen anderer Tests,
+  // deshalb über die Kennung statt über die Anzahl.
+  const sitzungen = (await (await page.request.get('/api/auth/sessions')).json()) as {
+    kennung: string;
+    aktuell: boolean;
+  }[];
+  expect(sitzungen.map((s) => s.kennung)).not.toContain(me.sitzung);
+  expect(sitzungen.find((s) => s.aktuell)?.kennung).not.toBe(me.sitzung);
 
   // Der zweite Tab arbeitet mit der neuen Sitzung weiter; „Sitzung beendet“ löst sich ohne
   // Eingabe auf, falls er kurz erscheint.
