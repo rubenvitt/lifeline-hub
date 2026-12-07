@@ -40,12 +40,14 @@ let erfasser = 1;
 let einschub: { nr: number; nach: number } | null = null;
 /** Die Zählung antwortet nie (Kopfzahl lädt noch). */
 let zaehlungHaengt = false;
+/** Dieser Eintrag ist ein Systemeintrag: unter `ohne_system` liefert der Server ihn nicht. */
+let systemNr: number | null = null;
 
 function eintrag(n: number): EtbEintragAnzeige {
   return {
     id: n,
     lfd_nr: n,
-    typ: 'meldung',
+    typ: n === systemNr ? 'system' : 'meldung',
     inhalt: `Eintrag ${n}`,
     von: 'ELW 1',
     an: 'Leitstelle',
@@ -80,14 +82,21 @@ function tagebuch() {
       alle = alle.filter((n) => n !== e.nr);
       alle.splice(alle.indexOf(e.nach) + 1, 0, e.nr);
     }
-    const vor = p.get('before_eintrag') ?? p.get('before_lfd_nr');
+    // Der Zeit-Cursor ordnet sich an der Stelle des Cursor-Eintrags in der Ordnung ein, auch wenn
+    // der Filter ihn selbst nicht liefert (wie der Server: Vergleich auf dem Paar).
+    const stelle = (id: string) => alle.indexOf(Number(id));
+    const vorNr = p.get('before_lfd_nr');
+    const vor = p.get('before_eintrag');
     const bis = p.get('bis_eintrag');
-    const unter =
+    let unter =
       bis != null
-        ? alle.filter((n) => n <= Number(bis))
+        ? alle.slice(stelle(bis))
         : vor != null
-          ? alle.filter((n) => n < Number(vor))
-          : alle;
+          ? alle.slice(stelle(vor) + 1)
+          : vorNr != null
+            ? alle.filter((n) => n < Number(vorNr))
+            : alle;
+    if (p.get('ohne_system') === 'true') unter = unter.filter((n) => n !== systemNr);
     return HttpResponse.json(unter.slice(0, limit).map(eintrag));
   });
 }
@@ -161,6 +170,7 @@ beforeEach(async () => {
   erfasser = 1;
   einschub = null;
   zaehlungHaengt = false;
+  systemNr = null;
 });
 
 afterEach(() => {
@@ -199,6 +209,28 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
     expect(anker?.get('ordnung')).toBe('zeit');
     // Nie geblättert wie nach Nummer.
     expect(abrufe.some((a) => a.includes('before_lfd_nr='))).toBe(false);
+  }, 60000);
+
+  it('ein Sprung auf einen ausgeblendeten Systemeintrag blendet Systemeinträge ein, mit einem Anker-Abruf', async () => {
+    setzeEtbOrdnung('zeit');
+    // Ziel ist ein Systemeintrag, die Vorgabe blendet ihn aus (LFH-958): die Ankerseite unter
+    // `ohne_system` kommt mit 200, aber ohne ihn.
+    systemNr = 50;
+    const { container } = setup('/einsaetze/7/etb?eintrag=50');
+    await waitFor(
+      () =>
+        expect(container.querySelector('[data-zeile="eintrag-50"]')).toHaveClass(
+          'zeile-hervorgehoben',
+        ),
+      { timeout: 10000 },
+    );
+    expect(
+      await screen.findByText('Systemeinträge eingeblendet, um den Eintrag zu zeigen'),
+    ).toBeInTheDocument();
+    const anker = listenAbrufe().filter((p) => p.get('bis_eintrag') === '50');
+    // Einer unter der Vorgabe, einer mit eingeblendeten Systemeinträgen: kein zweiter Abruf
+    // derselben Ankerseite.
+    expect(anker.map((p) => p.get('ohne_system'))).toEqual(['true', null]);
   }, 60000);
 
   it('der eigene Eintrag steht nach dem Erfassen in der Zeit-Ordnung in der Liste', async () => {

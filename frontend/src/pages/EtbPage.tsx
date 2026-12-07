@@ -30,7 +30,6 @@ import {
   type EtbOrdnung,
   type NeuerEintrag,
 } from '../api/etb';
-import { ApiError } from '../api/client';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
@@ -654,8 +653,12 @@ export default function EtbPage() {
   // dabei das andere Ende weg, das Ziel liegt in der zuletzt geholten Seite. Ist in der Richtung
   // nichts mehr zu holen, wird der Param ohne Highlight geräumt.
   const zielEintragId = parseRouteId(searchParams.get('eintrag') ?? undefined);
-  // Läuft schon ein Anker-Abruf für dieses Ziel? Der Effekt läuft bei jeder Änderung neu.
-  const ankerFuer = useRef<number | null>(null);
+  /*
+   * Läuft oder lief schon ein Anker-Abruf für dieses Ziel in dieser Liste (Ziel und Filter)? Der
+   * Effekt läuft bei jeder Änderung neu, auch bevor eine Navigation mit eingeblendeten
+   * Systemeinträgen committet ist (sie läuft als Transition).
+   */
+  const ankerFuer = useRef<string | null>(null);
   // Das Ziel kann ein ausgeblendeter Systemeintrag sein (LFH-958, seit kwc2yszv D6 die Vorgabe).
   const ausgeblendetMoeglich = !!filter.ohne_system && filter.typ == null;
   useEffect(() => {
@@ -665,42 +668,51 @@ export default function EtbPage() {
     if (etbQuery.isFetchingNextPage || etbQuery.isFetchingPreviousPage) return;
     const richtung = sprungRichtung(etbQuery.data?.pages ?? [], zielEintragId);
     if (richtung === 'da') {
+      ankerFuer.current = null;
       setHervorhebung((v) => ({ id: zielEintragId, marke: (v?.marke ?? 0) + 1 }));
       eintragAuftrag.raeume('eintrag');
       return;
     }
     /*
      * Nach Ereigniszeit sagt die Kennung nichts über die Lage in der Liste (LLH-2289): ein Ziel
-     * außerhalb des Fensters öffnet das Fenster an ihm, statt dorthin zu blättern. Ein Anker-Abruf
-     * mit 422 heißt: der Eintrag liegt außerhalb des Filters, bei der Vorgabe vielleicht als
-     * ausgeblendeter Systemeintrag — dann wie unten einblenden, sonst den Param räumen.
+     * außerhalb des Fensters öffnet das Fenster an ihm, statt dorthin zu blättern. Die Ankerseite
+     * beginnt mit dem Ziel, wenn es zum Filter passt. Passt es nicht, kommt sie trotzdem (200,
+     * ohne das Ziel; 422 heißt nur „nicht in diesem Einsatz“): bei der Vorgabe ist es vielleicht
+     * ein ausgeblendeter Systemeintrag — dann wie unten einblenden, sonst den Param räumen. Ein
+     * zweiter Abruf liefe ins selbe Fenster ohne Ziel und ersetzte es bei jedem Datenwechsel.
      */
     const anker = sprungAnker(ordnung, richtung, zielEintragId);
     if (anker != null) {
-      if (ankerFuer.current === zielEintragId) return;
-      ankerFuer.current = zielEintragId;
-      let fehler: unknown;
+      const ankerSchluessel = `${zielEintragId}|${JSON.stringify(listenFilter)}`;
+      if (ankerFuer.current === ankerSchluessel) return;
+      ankerFuer.current = ankerSchluessel;
+      let zielGeladen = false;
       void zuAnker(
         qc,
         etbListenSchluessel,
         () =>
-          listeEtb(einsatzId, { ...listenFilter, ...etbSeitenAbfrageZeit(anker) }).catch(
-            (e: unknown) => {
-              fehler = e;
-              throw e;
-            },
-          ),
+          listeEtb(einsatzId, { ...listenFilter, ...etbSeitenAbfrageZeit(anker) }).then((seite) => {
+            zielGeladen = seite.some((e) => e.id === zielEintragId);
+            return seite;
+          }),
         anker,
       ).then((ok) => {
-        ankerFuer.current = null;
-        if (ok) return; // der Effekt läuft mit den neuen Daten wieder und findet das Ziel
-        if (fehler instanceof ApiError && fehler.status === 422 && ausgeblendetMoeglich) {
+        // Erst nach der Entscheidung frei: ein Lauf dazwischen holte die Ankerseite noch einmal.
+        // Mit dem Ziel im Fenster läuft der Effekt mit den neuen Daten wieder und hebt es hervor.
+        if (ok && zielGeladen) {
+          ankerFuer.current = null;
+          return;
+        }
+        if (ok && ausgeblendetMoeglich) {
+          // Die Marke bleibt: für diese Liste ist entschieden, die eingeblendete hat einen anderen
+          // Schlüssel und holt ihren eigenen Anker.
           navigate(etbFilterPfad(einsatzId, filterMitSystem, { eintrag: zielEintragId }), {
             replace: true,
           });
           message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen');
           return;
         }
+        ankerFuer.current = null;
         eintragAuftrag.raeume('eintrag');
       });
       return;
