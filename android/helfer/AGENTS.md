@@ -52,6 +52,19 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Messung je neu erfasstem Patienten (`dienste/Fundortmessung.kt`): Recht fein oder grob, gefragt
   vor dem ersten „Patient sichten“, nur aus der geöffneten App, höchstens 6 s, gespeichert nur am
   Patienten, ohne Verlauf; ohne Freigabe kein Fundort.
+- **Sichtung an den Hub senden** (LLH-2447, Entwurf LLH-2443, ADR-0156; wie iOS): nur über
+  `SichtungsModell`; Ziele (`Sendeziel.liste`), Body (`Sichtungslage.sendeauftrag`, nur offene
+  Patienten, Zeiten auf Sekunden, roh über `dienste/Serververbindung.kt`) und die Folge jeder
+  Antwort (`entscheideSendung`) entscheidet der Kern (`SichtungSenden.kt`) mit den Fällen
+  `sendung`, `antwort_sendung`, `frist_verbunden` und `ziele` in `helfer-sichtung.json`. Zwei
+  Wege: über die Heimat mit dem Geräteschlüssel oder über die Kopplung mit ihrer Sitzung; steht
+  derselbe Einsatz bei beiden, gilt der Weg der Heimat. Nach dem Verbinden sendet die App jede
+  Änderung von selbst, gebündelt nach 2 s (`SichtungsModell.LIVE_MS`), nur im Vordergrund, eine
+  Sendung zur Zeit, Fehler mit `Wiederholung`. 403 `not_confirmed` heißt „vorgemerkt“ und beendet
+  die Kopplung nicht (nicht über `entscheide` der Kopplung leiten; `HelferModell` meldet die
+  Bestätigung mit `kopplungBestaetigt`, das Ende mit `kopplungBeendet`). Verbunden mit offenen
+  Patienten löscht die Frist nichts. „Nicht mehr senden“ löst nur die Verbindung am Handy; im Hub
+  bleibt alles. Einen Rückkanal vom Hub gibt es nicht (LLH-2451).
 - **Ruhe statt Ende** (403 `no_role`/`tracking_off`): Phase `Ruht` im Kern, der Dienst stoppt
   (Benachrichtigung weg), Kopplung und Sitzung bleiben; die App prüft jede Minute
   (`Ruhegrund.PRUEFABSTAND_S`: Zustand, bei `pruefeMitFortsetzen` dazu `{paused: false}`) und ortet

@@ -112,7 +112,8 @@ struct Sichtungskarte: View {
                                 .foregroundStyle(Farbe.gedaempft)
                         }
                         Zaehlerraster(zaehler: lage.zaehler)
-                        NurAufDiesemHandy()
+                        // Mit einer Verbindung zum Hub liegt die Sichtung nicht mehr nur hier.
+                        if lage.verbindung == nil { NurAufDiesemHandy() }
                     }
                 }
                 .buttonStyle(.plain)
@@ -690,6 +691,8 @@ struct Hubbandansicht: View {
         case .keins, .allesUebermittelt: ("checkmark.circle.fill", Farbe.normalText, Farbe.normalFlaeche)
         case .offen: ("arrow.up.circle", Farbe.bedienText, Farbe.bedienFlaeche)
         case .vorgemerkt: ("clock", Farbe.achtungText, Farbe.achtungFlaeche)
+        // Von Hand gelöst ist kein Fehler: neutral.
+        case .geloest(.vonHand): ("paperplane.circle", Farbe.text2, Farbe.flaeche2)
         case .geloest: ("xmark.octagon", Farbe.alarmText, Farbe.alarmFlaeche)
         }
     }

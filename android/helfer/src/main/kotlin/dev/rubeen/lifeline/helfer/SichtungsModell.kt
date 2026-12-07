@@ -5,32 +5,74 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.rubeen.lifeline.helfer.dienste.Ablagestand
+import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Sichtungsdienste
+import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Fundort
+import dev.rubeen.lifeline.helferkern.Heimatsendeziel
+import dev.rubeen.lifeline.helferkern.Kopplungsziel
+import dev.rubeen.lifeline.helferkern.Loesegrund
 import dev.rubeen.lifeline.helferkern.NeueId
+import dev.rubeen.lifeline.helferkern.Quittungseingang
+import dev.rubeen.lifeline.helferkern.Sendeantwort
+import dev.rubeen.lifeline.helferkern.Sendeauftrag
+import dev.rubeen.lifeline.helferkern.Sendefolge
+import dev.rubeen.lifeline.helferkern.Sendeweg
+import dev.rubeen.lifeline.helferkern.Sendeziel
 import dev.rubeen.lifeline.helferkern.Sichtungsergebnis
 import dev.rubeen.lifeline.helferkern.Sichtungskategorie
 import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.Sichtungsziel
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
+import dev.rubeen.lifeline.helferkern.Verbindungsstand as Hubstand
+import dev.rubeen.lifeline.helferkern.Wiederholung
+import dev.rubeen.lifeline.helferkern.Wire
+import dev.rubeen.lifeline.helferkern.entscheideSendung
+import dev.rubeen.lifeline.helferkern.loese
+import dev.rubeen.lifeline.helferkern.nachSendung
+import dev.rubeen.lifeline.helferkern.offene
+import dev.rubeen.lifeline.helferkern.sendeauftrag
+import dev.rubeen.lifeline.helferkern.uebergabeergebnis
+import dev.rubeen.lifeline.helferkern.verbinde
 import java.time.Instant
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Was „An Hub senden“ (LLH-2447) erreicht, vom [HelferModell] geliefert: die Heimat mit dem
+ * Geräteschlüssel (nur freigeschaltet) und die Kopplung per Einsatz-QR (nur solange sie besteht).
+ */
+data class Sendezugang(val heimat: Verbindung? = null, val kopplung: Kopplungszugang? = null)
+
+/** Die Kopplung mit ihrer Sitzung und ihrem Einsatz; [isBestaetigt] nicht mehr `Unbestaetigt`. */
+data class Kopplungszugang(val verbindung: Verbindung, val ziel: Kopplungsziel, val isBestaetigt: Boolean)
 
 /**
  * Sichtung am Handy (LLH-2446, Entwurf LLH-2443 E1–E7, E17; Gegenstück zu `SichtungsModell.swift`
  * aus LLH-2445): führt nur aus, was der Kern ([Sichtungslage]) entscheidet, und hält die Seiten offen.
  * Ohne Server, ohne Einsatz und ohne Einrichtung; alles liegt verschlüsselt in der Ablage
  * ([Sichtungsdienste]), bis „Sichtung beenden“ oder die Frist es löscht. Ohne [dienste]
- * (Testzustand) ohne Ablage und ohne Ortung.
+ * (Testzustand) ohne Ablage, ohne Ortung und ohne Netz.
+ *
+ * „An Hub senden“ (LLH-2447): nach der Wahl eines Einsatzes sendet das Modell jede Änderung von
+ * selbst ([LIVE_MS] danach), nur im Vordergrund und eine Sendung zur Zeit; Body, offene Patienten
+ * und die Folge einer Antwort entscheidet der Kern (`SichtungSenden.kt`). [io] ist der Faden der
+ * Anfragen.
  */
 class SichtungsModell(
     private val dienste: Sichtungsdienste?,
     private val scope: CoroutineScope,
     var jetzt: () -> Instant = Instant::now,
     private val zufall: Random = Random.Default,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Schritt der Seite „Patient sichten“. */
     sealed interface Schritt {
@@ -74,6 +116,52 @@ class SichtungsModell(
     /** Name „gesichtet von“: das Profil am eigenen Handy, am geteilten Gerät keiner. */
     var verfasser: () -> String? = { null }
 
+    // An Hub senden (LLH-2447)
+
+    /** Heimat und Kopplung, wie sie gerade sind ([HelferModell]); ohne: keins von beiden. */
+    var zugang: () -> Sendezugang = { Sendezugang() }
+
+    /** Liste „An Hub senden“; `null`, solange sie nicht geladen ist. */
+    var sendeziele: List<Sendeziel>? by mutableStateOf(null)
+        private set
+
+    /** Ob beim Laden eine Heimat da war (sonst sagt die leere Liste „Kein Einsatz zum Senden“). */
+    var mitHeimat by mutableStateOf(false)
+        private set
+    var zieleLaden by mutableStateOf(false)
+        private set
+
+    /** Satz zu einer Liste, die sich nicht laden ließ; die alte bleibt. */
+    var zieleFehler: String? by mutableStateOf(null)
+        private set
+
+    /** Die Seite „An Hub senden“ ist offen (über der Übersicht). */
+    var zeigtSenden by mutableStateOf(false)
+        private set
+
+    /** Rückfrage „An … senden?“ für dieses Ziel. */
+    var sendenFrage: Sendeziel? by mutableStateOf(null)
+
+    /** Rückmeldung nach der ersten Antwort einer neuen Verbindung, bis zur nächsten Aktion. */
+    var uebergabe: Uebergabeergebnis? by mutableStateOf(null)
+        private set
+
+    /** Rückfrage „Nicht mehr an … senden?“. */
+    var nichtMehrSendenFragen by mutableStateOf(false)
+
+    private val wiederholung = Wiederholung()
+
+    /** Der geplante Lauf (Warten, dann Senden); eine laufende Sendung hängt nicht daran. */
+    private var sendeplan: Job? = null
+    private var sendetGerade = false
+    private var imVordergrund = false
+
+    /** Die nächste quittierte Antwort ist die erste der neuen Verbindung ([uebergabe]). */
+    private var uebergabeOffen = false
+
+    /** Die Meldung der letzten Sendung; eine quittierte nimmt sie wieder weg. */
+    private var sendemeldung: String? = null
+
     /**
      * Die Ablage liegt da, ließ sich aber nicht lesen (Keystore nicht bereit): bis sie gelesen ist,
      * schreibt nichts darüber.
@@ -108,13 +196,17 @@ class SichtungsModell(
 
     fun oeffnen() {
         meldung = null
+        uebergabe = null
         ansicht = Ansicht.UEBERSICHT
     }
 
     fun schliessen() {
         meldung = null
+        uebergabe = null
         offenerPatient = null
         nachsichtenFuer = null
+        zeigtSenden = false
+        sendenFrage = null
         ansicht = null
     }
 
@@ -127,6 +219,7 @@ class SichtungsModell(
     /** „Patient sichten“: Scanner und Eingabe für die PAT-Nummer. */
     fun sichtenStarten() {
         meldung = null
+        uebergabe = null
         schritt = Schritt.Nummer
         laden()
         if (lage == null) lage = Sichtungslage.neu(Sichtungslage.zufallsKuerzel(zufall), jetzt())
@@ -135,12 +228,13 @@ class SichtungsModell(
     }
 
     /**
-     * Zurück-Taste: Nachsichtung → Patient → Übersicht → zu; auf „Patient sichten“ von der
-     * Kategorie zur Nummer, sonst wie „Fertig“. `false`, wenn nichts offen ist.
+     * Zurück-Taste: Nachsichtung → Patient → Übersicht → zu; „An Hub senden“ → Übersicht; auf
+     * „Patient sichten“ von der Kategorie zur Nummer, sonst wie „Fertig“. `false`, wenn nichts offen ist.
      */
     fun zurueck(): Boolean {
         when {
             ansicht == null -> return false
+            ansicht == Ansicht.UEBERSICHT && zeigtSenden -> schliesseSenden()
             nachsichtenFuer != null -> nachsichtenFuer = null
             ansicht == Ansicht.SICHTEN && schritt is Schritt.Kategorie -> schritt = Schritt.Nummer
             ansicht == Ansicht.SICHTEN -> sichtenFertig()
@@ -188,6 +282,7 @@ class SichtungsModell(
                 lage = aenderung.lage
                 speichern()
                 schritt = Schritt.Gespeichert(ergebnis.clientId)
+                plane(LIVE_MS)
                 messeFundort(ergebnis.clientId)
             }
         }
@@ -201,6 +296,7 @@ class SichtungsModell(
             is Sichtungsergebnis.Ok -> {
                 lage = aenderung.lage
                 speichern()
+                plane(LIVE_MS)
             }
         }
         nachsichtenFuer = null
@@ -212,6 +308,7 @@ class SichtungsModell(
         if (neu == alt) return
         lage = neu
         speichern()
+        plane(LIVE_MS)
     }
 
     /** „Sichtung beenden“ nach der Rückfrage (E6): alles vom Handy. */
@@ -224,6 +321,214 @@ class SichtungsModell(
         beendenFragen = false
         meldung = null
         ansicht = null
+        zeigtSenden = false
+        sendenFrage = null
+        nichtMehrSendenFragen = false
+        uebergabe = null
+        uebergabeOffen = false
+        sendemeldung = null
+        sendeplan?.cancel()
+        sendeplan = null
+    }
+
+    // An Hub senden (LLH-2447)
+
+    /** „An Hub senden“: die Seite mit den Einsätzen; lädt die Liste der Heimat (die Kopplung ohne Netz). */
+    fun anHubSenden() {
+        meldung = null
+        uebergabe = null
+        sendenFrage = null
+        // Die Seite liegt über der Übersicht (auch von der Karte aus).
+        ansicht = Ansicht.UEBERSICHT
+        zeigtSenden = true
+        ladeZiele()
+    }
+
+    fun schliesseSenden() {
+        sendenFrage = null
+        zeigtSenden = false
+    }
+
+    /** Tipp auf einen Einsatz der Liste: die Rückfrage, nur für sendbare. */
+    fun waehle(ziel: Sendeziel) {
+        if (ziel.sendbar) sendenFrage = ziel
+    }
+
+    /**
+     * „Senden“ in der Rückfrage: verbinden (über die Kopplung ohne Bestätigung vorgemerkt, E14),
+     * speichern, die Seite schließen und sofort senden; die erste Quittung zeigt die Übergabe.
+     */
+    fun senden(ziel: Sendeziel) {
+        sendenFrage = null
+        val alt = lage ?: return
+        val bestaetigt = ziel.weg == Sendeweg.GERAET || zugang().kopplung?.isBestaetigt == true
+        lage = alt.verbinde(ziel, bestaetigt, jetzt())
+        speichern()
+        zeigtSenden = false
+        meldung = null
+        uebergabe = null
+        uebergabeOffen = true
+        sendemeldung = null
+        wiederholung.zuruecksetzen()
+        plane(0)
+    }
+
+    /** „Nicht mehr senden“ nach der Rückfrage: löst nur die Verbindung, im Hub bleibt alles. */
+    fun nichtMehrSenden() {
+        nichtMehrSendenFragen = false
+        uebergabe = null
+        loese(Loesegrund.VON_HAND)
+    }
+
+    /** Die Kopplung ist zu Ende ([HelferModell]): eine Verbindung über sie löst sich. */
+    fun kopplungBeendet() {
+        if (lage?.verbindung?.weg == Sendeweg.KOPPLUNG) loese(Loesegrund.KOPPLUNG_BEENDET)
+    }
+
+    /** Die Einsatzleitung hat die Anmeldung bestätigt: was über die Kopplung wartet, geht jetzt. */
+    fun kopplungBestaetigt() {
+        if (lage?.verbindung?.weg == Sendeweg.KOPPLUNG) plane(0)
+    }
+
+    /** Vordergrund ([HelferModell.szene]): zurück sofort senden; im Hintergrund nichts planen. */
+    fun vordergrund(aktiv: Boolean) {
+        imVordergrund = aktiv
+        if (aktiv) {
+            plane(0)
+        } else {
+            sendeplan?.cancel()
+            sendeplan = null
+        }
+    }
+
+    private fun loese(grund: Loesegrund) {
+        val alt = lage ?: return
+        val neu = alt.loese(grund)
+        sendeplan?.cancel()
+        sendeplan = null
+        if (neu == alt) return
+        lage = neu
+        speichern()
+    }
+
+    private fun ladeZiele() {
+        dienste ?: return
+        val z = zugang()
+        val kopplung = z.kopplung?.ziel
+        val heimat = z.heimat
+        mitHeimat = heimat != null
+        zieleFehler = null
+        if (heimat == null) {
+            sendeziele = Sendeziel.liste(kopplung, null, emptyList())
+            return
+        }
+        zieleLaden = true
+        scope.launch {
+            try {
+                val rueckmeldung = withContext(io) { heimat.sendeziele() }
+                val liste = if (rueckmeldung.isErfolg) Wire.sendeziele(rueckmeldung.text) else null
+                if (liste != null) {
+                    sendeziele = Sendeziel.liste(kopplung, heimat.server.text, liste)
+                } else {
+                    // Die alte Liste bleibt; ohne eine steht wenigstens die Kopplung da.
+                    zieleFehler = rueckmeldung.meldungHeimat
+                    if (sendeziele == null) sendeziele = Sendeziel.liste(kopplung, null, emptyList())
+                }
+            } finally {
+                zieleLaden = false
+            }
+        }
+    }
+
+    /**
+     * Plant das Senden in [nachMs] und ersetzt einen geplanten Lauf; nur im Vordergrund, nur mit
+     * einer Verbindung, die nicht gelöst ist, und nie ohne [dienste] (Testzustand).
+     */
+    private fun plane(nachMs: Long) {
+        sendeplan?.cancel()
+        sendeplan = null
+        if (dienste == null || !imVordergrund) return
+        val v = lage?.verbindung ?: return
+        if (v.stand == Hubstand.GELOEST) return
+        sendeplan = scope.launch {
+            if (nachMs > 0) delay(nachMs)
+            // Ab hier läuft die Sendung; ein neuer Plan bricht sie nicht ab.
+            sendeplan = null
+            sende()
+        }
+    }
+
+    /** Eine Sendung der offenen Patienten auf dem Weg der Verbindung; die Folge entscheidet der Kern. */
+    private suspend fun sende() {
+        if (sendetGerade) return
+        val auftrag = lage?.sendeauftrag(jetzt(), verfasser()) ?: return
+        val anfrage = anfrage(auftrag) ?: return
+        sendetGerade = true
+        val rueckmeldung = try {
+            withContext(io) { anfrage() }
+        } finally {
+            sendetGerade = false
+        }
+        var folge = entscheideSendung(auftrag.weg, rueckmeldung.status, rueckmeldung.grund)
+        val quittungen: List<Quittungseingang> = when (folge) {
+            Sendefolge.Quittiert -> Sendeantwort.dekodiert(rueckmeldung.text)?.patients ?: run {
+                // 2xx ohne lesbare Antwort: nichts quittiert, eine Meldung statt einer Schleife.
+                folge = Sendefolge.Meldung
+                emptyList()
+            }
+            else -> emptyList()
+        }
+        // Beendet, während die Sendung unterwegs war: nichts mehr anzuwenden.
+        val vorher = lage ?: return
+        val v = vorher.verbindung
+        val gilt = v != null && v.weg == auftrag.weg && v.einsatzId == auftrag.einsatzId &&
+            Sendeziel.gleicherServer(v.server, auftrag.server)
+        val neu = vorher.nachSendung(auftrag, folge, quittungen)
+        if (neu != vorher) {
+            lage = neu
+            speichern()
+        }
+        if (!gilt) return
+        when (folge) {
+            Sendefolge.Quittiert -> {
+                wiederholung.zuruecksetzen()
+                if (meldung != null && meldung == sendemeldung) meldung = null
+                sendemeldung = null
+                if (uebergabeOffen) {
+                    uebergabeOffen = false
+                    uebergabe = vorher.uebergabeergebnis(quittungen)
+                }
+                // Was sich während der Sendung geändert hat, gleich hinterher.
+                val geaendert = neu.offene.any { p -> auftrag.staende[p.clientId] != Sendeauftrag.Stand(p.geaendert, p.fundort != null) }
+                if (geaendert) plane(0)
+            }
+            Sendefolge.Wiederholen -> plane(wiederholung.naechsterAbstandS() * 1_000L)
+            // Wartet auf die Bestätigung ([kopplungBestaetigt]).
+            Sendefolge.Vorgemerkt -> Unit
+            is Sendefolge.Geloest -> {
+                sendeplan?.cancel()
+                sendeplan = null
+            }
+            Sendefolge.Meldung -> {
+                val satz = rueckmeldung.fehler.error?.takeIf { it.isNotBlank() } ?: Anzeige.HUB_NIMMT_NICHT
+                sendemeldung = satz
+                meldung = satz
+            }
+        }
+    }
+
+    /** Die Anfrage für [auftrag] auf ihrem Weg; `null`, wenn Heimat oder Kopplung dieser Verbindung fehlen. */
+    private fun anfrage(auftrag: Sendeauftrag): (() -> Rueckmeldung)? {
+        val body = auftrag.kodiert()
+        val z = zugang()
+        return when (auftrag.weg) {
+            Sendeweg.GERAET -> z.heimat
+                ?.takeIf { Sendeziel.gleicherServer(it.server.text, auftrag.server) }
+                ?.let { h -> { h.sichtungSenden(auftrag.einsatzId, body) } }
+            Sendeweg.KOPPLUNG -> z.kopplung
+                ?.takeIf { Sendeziel.gleicherServer(it.ziel.server, auftrag.server) && it.ziel.einsatzId == auftrag.einsatzId }
+                ?.let { k -> { k.verbindung.sichtungSendenKopplung(body) } }
+        }
     }
 
     /**
@@ -262,6 +567,7 @@ class SichtungsModell(
             if (neu == alt) return@launch
             lage = neu
             speichern()
+            plane(LIVE_MS)
         }
     }
 
@@ -287,7 +593,34 @@ class SichtungsModell(
         l = l.erfasse("12345702", Sichtungskategorie.SK2, um(16.0), von = von, neueId = id).lage
         val haupt = l.patientZuNummer("12345678")?.clientId.orEmpty()
         l = l.setzeNotiz(haupt, "eingeklemmt, Beckenschmerz", um(1.0)).lage
+        // An Hub senden (LLH-2447): verbunden, alles quittiert (R-001 … in Reihenfolge des Erfassens),
+        // dann der Hauptpatient nachgesichtet und damit wieder offen.
+        val ziel = Sendeziel(Sendeweg.GERAET, BEISPIEL_HUB, 7, "MANV Bahnhof", "Bahnhofstraße 1", null, true)
+        var quittungen: List<Quittungseingang> = emptyList()
+        when (testzustand) {
+            Testzustand.SICHTUNG_VERBUNDEN, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR -> {
+                l = l.verbinde(ziel, bestaetigt = true, jetzt = um(17.0))
+                val auftrag = l.sendeauftrag(um(17.0), von)
+                quittungen = l.patienten.mapIndexed { i, p ->
+                    val ergebnis = when (p.nummer) {
+                        "12345655" -> "ambiguous"
+                        "12345678", "12345688" -> "matched"
+                        else -> "new"
+                    }
+                    Quittungseingang(p.clientId, "R-%03d".format(i + 1), ergebnis)
+                }
+                if (auftrag != null) l = l.nachSendung(auftrag, Sendefolge.Quittiert, quittungen)
+            }
+            Testzustand.SICHTUNG_VORGEMERKT -> {
+                val kopplung = ziel.copy(weg = Sendeweg.KOPPLUNG, server = "https://elw.local:8443/", ort = null)
+                l = l.verbinde(kopplung, bestaetigt = false, jetzt = um(17.0))
+            }
+            else -> Unit
+        }
         l = l.nachsichten(haupt, Sichtungskategorie.SK1, um(19.0), id).lage
+        if (testzustand == Testzustand.SICHTUNG_NICHT_ZUSTELLBAR) {
+            l.sendeauftrag(um(19.0), von)?.let { l = l.nachSendung(it, Sendefolge.Geloest(Loesegrund.EINSATZ_WEG), emptyList()) }
+        }
         lage = l
         jetzt = { ende }
         when (testzustand) {
@@ -312,6 +645,24 @@ class SichtungsModell(
                 ansicht = Ansicht.UEBERSICHT
                 beendenFragen = true
             }
+            Testzustand.SICHTUNG_SENDEN -> {
+                ansicht = Ansicht.UEBERSICHT
+                zeigtSenden = true
+                mitHeimat = true
+                sendeziele = Sendeziel.liste(
+                    null,
+                    BEISPIEL_HUB,
+                    listOf(
+                        Heimatsendeziel(7, "MANV Bahnhof", "Bahnhofstraße 1", "2026-12-04 09:30:00", "Hub Musterstadt", true),
+                        Heimatsendeziel(9, "Brand Lager", null, "2026-12-04 09:10:00", "ELW Nord", false),
+                    ),
+                )
+            }
+            Testzustand.SICHTUNG_VERBUNDEN -> {
+                ansicht = Ansicht.UEBERSICHT
+                uebergabe = l.uebergabeergebnis(quittungen)
+            }
+            Testzustand.SICHTUNG_VORGEMERKT, Testzustand.SICHTUNG_NICHT_ZUSTELLBAR -> ansicht = Ansicht.UEBERSICHT
             else -> Unit
         }
     }
@@ -326,6 +677,16 @@ class SichtungsModell(
             Testzustand.SICHTUNG_UEBERSICHT,
             Testzustand.SICHTUNG_PATIENT,
             Testzustand.SICHTUNG_BEENDEN,
+            Testzustand.SICHTUNG_SENDEN,
+            Testzustand.SICHTUNG_VERBUNDEN,
+            Testzustand.SICHTUNG_VORGEMERKT,
+            Testzustand.SICHTUNG_NICHT_ZUSTELLBAR,
         )
+
+        /** Nach jeder Änderung wird so viel später gesendet (Änderungen kurz hintereinander gehen zusammen). */
+        const val LIVE_MS = 2_000L
+
+        /** Server der Heimat in den Testzuständen (wie `Beispiel.heimat`). */
+        private const val BEISPIEL_HUB = "https://hub.musterstadt.example/"
     }
 }

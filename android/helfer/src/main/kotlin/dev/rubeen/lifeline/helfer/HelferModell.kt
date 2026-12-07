@@ -33,6 +33,7 @@ import dev.rubeen.lifeline.helferkern.HeimatEinsatz
 import dev.rubeen.lifeline.helferkern.HelferZiel
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.helferkern.HelperTaskRecipient
+import dev.rubeen.lifeline.helferkern.Kopplungsziel
 import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Ortungslage
@@ -279,10 +280,35 @@ class HelferModell(
 
     /**
      * Sichtung am Handy (LLH-2446): unabhängig von Phase, Heimat und Kopplung. „Gesichtet von“ ist
-     * das Profil am eigenen Handy, am geteilten Gerät keiner.
+     * das Profil am eigenen Handy, am geteilten Gerät keiner. „An Hub senden“ (LLH-2447) erreicht die
+     * Heimat und die Kopplung über [sendezugang].
      */
-    val sichtung = SichtungsModell(dienste?.sichtung, viewModelScope).also { s ->
+    val sichtung = SichtungsModell(dienste?.sichtung, viewModelScope, io = io).also { s ->
         s.verfasser = { profil?.takeIf { nutzung == Nutzung.EIGEN }?.name }
+        s.zugang = { sendezugang() }
+    }
+
+    /**
+     * Was „An Hub senden“ gerade erreicht: die Heimat mit dem Geräteschlüssel nur freigeschaltet, die
+     * Kopplung nur, solange sie besteht und ihr Einsatz bekannt ist (bestätigt, sobald die Phase nicht
+     * mehr `Unbestaetigt` ist). Ohne [dienste] (Test, Testzustand) keins von beiden.
+     */
+    private fun sendezugang(): Sendezugang {
+        val dienste = dienste ?: return Sendezugang()
+        val h = heimat
+        val heimatVerbindung = if (h != null && h.schluessel != null && h.freischaltung == Freischaltung.FREIGESCHALTET) {
+            dienste.verbindung(h.server, null, h.schluessel)
+        } else {
+            null
+        }
+        val v = verbindung
+        val einsatz = zustand?.incident
+        val kopplung = if (v != null && einsatz != null && phase.gekoppelt) {
+            Kopplungszugang(v, Kopplungsziel(v.server.text, einsatz.id, einsatz.name), isBestaetigt = phase != Phase.Unbestaetigt)
+        } else {
+            null
+        }
+        return Sendezugang(heimatVerbindung, kopplung)
     }
 
     init {
@@ -376,8 +402,9 @@ class HelferModell(
         uhr?.cancel()
         uhr = null
         imVordergrund = aktiv
-        // Nach der Frist löscht die App die Sichtung ohne Zutun (E6).
+        // Nach der Frist löscht die App die Sichtung ohne Zutun (E6); gesendet wird nur im Vordergrund.
         if (aktiv) sichtung.pruefeFrist()
+        sichtung.vordergrund(aktiv)
         if (!aktiv || dienste == null) return
         uhr = viewModelScope.launch {
             while (isActive) {
@@ -1232,7 +1259,11 @@ class HelferModell(
      */
     private fun nachWechsel(vorher: Phase, ortetVorher: Boolean) {
         if (phase == vorher && ortet == ortetVorher) return
-        if (vorher == Phase.Unbestaetigt && phase == Phase.Aktiv) bestaetigungen += 1
+        if (vorher == Phase.Unbestaetigt && phase == Phase.Aktiv) {
+            bestaetigungen += 1
+            // Was die Sichtung über die Kopplung vorgemerkt hat, geht jetzt (LLH-2447, E14).
+            sichtung.kopplungBestaetigt()
+        }
         val ruhteVorher = vorher is Phase.Ruht
         if (phase is Phase.Ruht) {
             ortungLaeuft = false
@@ -1259,6 +1290,8 @@ class HelferModell(
         startNachRuhe = false
         dienste?.loeschen()
         verbindung = null
+        // Eine Sichtung, die über diese Kopplung ging, ist nicht mehr zustellbar (LLH-2447, E16).
+        sichtung.kopplungBeendet()
         Ortungsstand.vergessen()
         Auftragsstand.vergessen()
         auftraege = emptyList()
