@@ -49,7 +49,7 @@ setzen Status, tragen nach und streichen.
    Liste nicht wegrutscht: ein neuer Eintrag wartet und steht als „1 neu“ neben der Zahl, ein
    erledigter lässt seine Zeile leer. Sobald der Zeiger die Liste verlässt, steht alles da.
 
-   ![Kräfteübersicht mit Kennzahlen, „Braucht Aufmerksamkeit“, Werkzeugzeile und Einheitenliste: Sanitätszug mit Rettungsstaffel und Sanitätsgruppe eingerückt darunter](../bilder/meldebild/meldebild.png)
+   ![Kräfteübersicht mit Kennzahlen, „Braucht Aufmerksamkeit“, Werkzeugzeile und Einheitenliste: Sanitätszug mit Rettungsstaffel eingerückt darunter, dann Sanitätsgruppe UHS „aus Sanitätszug Musterstadt“](../bilder/meldebild/meldebild.png)
 
 4. In der Liste je Einheit lesen: „Einheit“ mit Zeichen und Abschnitt, Untereinheiten eingerückt
    unter ihrer Einheit; „Lage“ in Worten, etwa „Am Einsatzort“, bei verschiedenen Fahrzeugen mit

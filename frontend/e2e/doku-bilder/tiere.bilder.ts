@@ -11,8 +11,10 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   erfassen.png      frontend/src/pages/TierePage.tsx
  *   verbleib.png      frontend/src/pages/TiereDetailPage.tsx
  *
- * Daten: der Demo-Einsatz hat keine Tiere. Vier kommen per API dazu (D3): eines mit einer
- * betroffenen Person als Halter, eines vermisst, eines abgeschlossen.
+ * Daten: die Übungslage bringt eine aufgenommene Katze („Minka“, Halter eine betroffene Person)
+ * und einen vermissten Hund („Bello“) mit. Es fehlt nur ein abgeschlossenes Tier; das Kaninchen
+ * „Hoppel“ kommt per API dazu (D3), je Name geprüft. Der Verbleib zeigt „Minka“, damit „an Halter
+ * übergeben“ den bekannten Halter vorbelegt.
  */
 
 const KAPITEL = 'tiere';
@@ -20,64 +22,52 @@ const KAPITEL = 'tiere';
 interface Tier {
   id: number;
   rufname: string | null;
+  status: string;
 }
 
-/** Legt die Tiere einmal je Lauf an (die Datenbank gilt für alle Tests eines Laufs). */
-async function tiereAnlegen(page: Page, einsatzId: number): Promise<Tier[]> {
+async function tiereLesen(page: Page, basis: string): Promise<Tier[]> {
+  return (await (await page.request.get(basis)).json()) as Tier[];
+}
+
+/**
+ * Ergänzt, was der Übungslage für die Bilder fehlt, je Rufname und nur einmal je Lauf (die
+ * Datenbank gilt für alle Tests eines Laufs). Prüft, dass die Tiere der Lage da sind.
+ */
+async function tiereErgaenzen(page: Page, einsatzId: number): Promise<Tier[]> {
   const basis = `/api/incidents/${einsatzId}/animals`;
-  const vorhanden = (await (await page.request.get(basis)).json()) as Tier[];
-  if (vorhanden.length > 0) return vorhanden;
-  const personen = (await (
-    await page.request.get(`/api/incidents/${einsatzId}/persons`)
-  ).json()) as { id: number; name: string | null }[];
-  const halter = personen.find((p) => p.name === 'Mustermann')!;
-  await fuelle(page, 'post', basis, {
-    spezies: 'hund',
-    rufname: 'Bello',
-    rasse_beschreibung: 'Labrador-Mischling',
-    farbe_beschreibung: 'schwarz',
-    kennzeichnung: 'Chip',
-    halter_person_id: halter.id,
-    antreff_ort: 'Mühlbachweg 12',
-  });
-  await fuelle(page, 'post', basis, {
-    status: 'vermisst',
-    spezies: 'katze',
-    rufname: 'Minka',
-    rasse_beschreibung: 'Europäisch Kurzhaar',
-    farbe_beschreibung: 'grau getigert',
-    halter_kontakt: 'über Betreuungsstelle',
-    antreff_ort: 'Mühlbachweg 20',
-  });
-  await fuelle(page, 'post', basis, {
-    spezies: 'grosstier',
-    rasse_beschreibung: 'Haflinger, zwei Pferde',
-    antreff_ort: 'Weide am Mühlbach',
-  });
-  const kaninchen = await fuelle<Tier>(page, 'post', basis, {
+  const vorhanden = await tiereLesen(page, basis);
+  const minka = vorhanden.find((t) => t.rufname === 'Minka');
+  const bello = vorhanden.find((t) => t.rufname === 'Bello');
+  expect(minka?.status, 'Katze „Minka“ der Übungslage').toBe('aktiv');
+  expect(bello?.status, 'Hund „Bello“ der Übungslage').toBe('vermisst');
+  let hoppel = vorhanden.find((t) => t.rufname === 'Hoppel');
+  hoppel ??= await fuelle<Tier>(page, 'post', basis, {
     spezies: 'kleintier',
     rufname: 'Hoppel',
     rasse_beschreibung: 'Zwergkaninchen',
     antreff_ort: 'Mühlbachweg 7, Keller',
   });
-  await fuelle(page, 'post', `${basis}/${kaninchen.id}/status`, {
-    status: 'abgeschlossen',
-    abschluss_grund: 'uebergabe_tierheim',
-    abschluss_ziel: 'Tierheim Musterstadt',
-  });
-  return (await (await page.request.get(basis)).json()) as Tier[];
+  if (hoppel.status !== 'abgeschlossen') {
+    await fuelle(page, 'post', `${basis}/${hoppel.id}/status`, {
+      status: 'abgeschlossen',
+      abschluss_grund: 'uebergabe_tierheim',
+      abschluss_ziel: 'Tierheim Musterstadt',
+    });
+  }
+  return tiereLesen(page, basis);
 }
 
 test.describe(KAPITEL, () => {
   test('Liste der Tiere in der Sicht „Alle“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await tiereAnlegen(page, demo.id);
+    await tiereErgaenzen(page, demo.id);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/tiere`);
     await page.getByRole('radio', { name: 'Alle', exact: true }).click();
-    await expect(page.getByText('Hoppel').first()).toBeVisible();
-    await expect(page.getByText('Bello').first()).toBeVisible();
+    for (const rufname of ['Minka', 'Bello', 'Hoppel']) {
+      await expect(page.getByText(rufname).first()).toBeVisible();
+    }
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'liste');
   });
@@ -102,16 +92,15 @@ test.describe(KAPITEL, () => {
   test('Dialog „Verbleib von T-…“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    const tiere = await tiereAnlegen(page, demo.id);
-    const bello = tiere.find((t) => t.rufname === 'Bello')!;
+    const tiere = await tiereErgaenzen(page, demo.id);
+    const minka = tiere.find((t) => t.rufname === 'Minka')!;
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/tiere/${bello.id}`);
+    await page.goto(`/einsaetze/${demo.id}/tiere/${minka.id}`);
     await page.getByRole('button', { name: 'Verbleib erfassen' }).click();
     const dialog = page.getByRole('dialog', { name: /^Verbleib von T-/ });
     await waehleIn(dialog.getByRole('combobox', { name: 'Verbleib' }), 'an Halter übergeben');
-    await dialog
-      .getByLabel('Übergeben an / Ort')
-      .fill('Halterin R-001, Betreuungsstelle Gesamtschule');
+    // Der bekannte Halter steht schon darin (Kapitel, „Den Verbleib eines Tiers erfassen“).
+    await expect(dialog.getByLabel('Übergeben an / Ort')).toHaveValue(/^R-\d+$/);
     await dialog.getByLabel('Übergeben an / Ort').blur();
     await fotografiere(dialog, KAPITEL, 'verbleib');
   });

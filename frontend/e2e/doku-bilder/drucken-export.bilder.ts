@@ -52,9 +52,15 @@ test.describe(KAPITEL, () => {
     await page.evaluate(() => {
       window.print = () => window.dispatchEvent(new Event('beforeprint'));
     });
-    await page.getByRole('button', { name: 'Drucken / als PDF', exact: true }).click();
+    const drucken = page.getByRole('button', { name: 'Drucken / als PDF', exact: true });
+    await drucken.click();
     const blatt = page.locator('[data-lfh="druckwurzel"] .lageplan-blatt');
     await expect(blatt).toHaveCount(1);
+    // Erst den Knopf zur Ruhe kommen lassen: Klickwelle und Ladezeichen, die beim Umschalten aufs
+    // Druckmedium noch ausblenden, bleiben dort stehen, und `fotografiere` wartet vergeblich auf
+    // Ruhe (mit der erweiterten Übungslage dauert die Aufnahme der Karte länger, LLH-2316).
+    await expect(drucken).not.toHaveClass(/ant-btn-loading/);
+    await expect(page.locator('.ant-wave, [class*="ant-btn-loading-icon-motion"]')).toHaveCount(0);
     await page.emulateMedia({ media: 'print' });
     // So breit wie auf Papier: Legendenspalten und Bild stehen wie gedruckt.
     await page.setViewportSize({ width: LAGEPLAN_SATZBREITE_PX, height: 900 });

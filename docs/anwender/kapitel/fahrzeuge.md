@@ -133,7 +133,7 @@ Für Einsatzleitung und Führungspersonal:
    Status als großen Block mit der FMS-Ziffer, lesbar auch aus einem Meter Abstand. Eine
    unterstellte Einheit ohne eigenen Abschnitt steht im Abschnitt ihrer Über-Einheit.
 
-   ![FMS-Tableau mit den Abschnitten Betreuung, Logistik, Sanitätsdienst und UHS Turnhalle; je Fahrzeug eine Kachel mit großem Funkrufnamen, Typ und Einheit und einem großen Statusblock mit der FMS-Ziffer](../bilder/fahrzeuge/fms-tableau.png)
+   ![FMS-Tableau mit den Abschnitten Betreuung, Sanitätsdienst, UHS Turnhalle und „Ohne Abschnitt“; je Fahrzeug eine Kachel mit großem Funkrufnamen, Typ und Einheit und einem großen Statusblock mit der FMS-Ziffer](../bilder/fahrzeuge/fms-tableau.png)
 
 3. Den Statusblock einer Kachel anklicken und den neuen Status wählen. Das Menü nennt oben den
    Funkrufnamen. Schneller mit der Tastatur: mit der Tabulatortaste auf die Kachel gehen und die

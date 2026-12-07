@@ -23,8 +23,8 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
     // Fükw-Breite, aber nur so hoch wie Kopf und erste Kachelreihe: unter dem Raster ist die
-    // Seite leer.
-    await page.setViewportSize({ width: KONTEXTE.fuekw.width, height: 300 });
+    // Seite leer. Die Kachel trägt seit den erweiterten Übungslagen auch den Einsatzort.
+    await page.setViewportSize({ width: KONTEXTE.fuekw.width, height: 340 });
     await page.goto('/einsaetze');
     // Die Willkommenskarte (LLH-1824) steht beim ersten Besuch über dem Raster; das Bild zeigt die
     // Liste. „Verstanden“ schließt sie für das Konto.

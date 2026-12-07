@@ -51,11 +51,11 @@ Fahrzeug: Das Handy zeigt ihn dann nur an.
 2. Darunter steht je Status des Statuskatalogs eine Fläche. Die passende antippen. Die
    Einsatzleitung sieht den neuen Status sofort, das Einsatztagebuch hält den Wechsel fest.
 
-   ![„Status“ am Handy der Einheit: oben die Einheit mit dem aktuellen Status „S2 · Frei auf Wache“ und „seit“, darunter je Status eine Fläche von S1 bis S0, die Fläche des aktuellen Status hervorgehoben](../bilder/geraet-einheit/status.png)
+   ![„Status“ am Handy der Einheit: oben die Einheit mit dem aktuellen Status „S4 · Am Einsatzort“ und „seit“, darunter je Status eine Fläche von S1 bis S0, die Fläche des aktuellen Status hervorgehoben](../bilder/geraet-einheit/status.png)
 
-3. Unten erscheint kurz „Erkundungstrupp: S2 → S3 · Rückgängig“. Daneben getippt? „Rückgängig“
-   antippen: Die Einheit steht wieder auf dem Status davor. Das geht nur direkt danach (höchstens
-   zehn Minuten) und nur mit dem Handy, das gewechselt hat.
+3. Unten erscheint kurz „Erkundungstrupp Mühlbach: S4 → S1 · Rückgängig“. Daneben getippt?
+   „Rückgängig“ antippen: Die Einheit steht wieder auf dem Status davor. Das geht nur direkt
+   danach (höchstens zehn Minuten) und nur mit dem Handy, das gewechselt hat.
 
 ### Meldung mit Standort
 

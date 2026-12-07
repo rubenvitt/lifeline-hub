@@ -28,10 +28,12 @@ import {
  * Den Dialog „Führungsstelle für …“ eines Mitglieds zeigt seit LFH-1170 das Kapitel „Rechte im
  * Einsatz“ (`rechte-im-einsatz.bilder.ts`): der Zugriff liegt in den Einstellungen.
  *
- * Füllung (D3): der Demo-Einsatz trägt nur Bezeichnung, Stichwort, Art und Alarmzeit. Einsatzort,
- * Koordinate, Erstmeldung und die eigene Führungsstelle samt Bezeichnung, Standort (LFH-1181),
- * Einsatzleiter (LFH-1199) und zwei einsatzlokalen Sprechgruppen kommen über die API, jeweils nur,
- * wenn sie noch fehlen (ein Lauf aller Kapitel teilt eine Datenbank). Kartengrundlage und
+ * Füllung (D3): der Demo-Einsatz trägt Bezeichnung, Stichwort, Art, Alarmzeit und den Einsatzort
+ * samt Koordinate (LLH-2316, „Mühlbachweg“); das Bild zeigt diesen Ort. Die Erstmeldung
+ * (meldende Stelle, Sachverhalt, Betroffene) und die eigene Führungsstelle samt Bezeichnung,
+ * Standort (LFH-1181), Einsatzleiter (LFH-1199) und zwei einsatzlokalen Sprechgruppen kommen über
+ * die API, je Feld nur, wenn es noch fehlt (ein Lauf aller Kapitel teilt eine Datenbank). Die
+ * Treffer der Ortssuche liegen am Mühlbachweg der Lage. Kartengrundlage und
  * Ortssuche ohne Netz: Kacheln aus `e2e/kartenFixture.ts`, die Treffer der Ortssuche per
  * `page.route`. Einen Ortsnamen der Koordinate gibt es nicht: der Geocoder zeigt im Bildlauf auf
  * Loopback (`e2e/geocoder-kern.ts`, LLH-2063).
@@ -62,16 +64,16 @@ async function ortssuche(page: Page) {
         zustand: 'ok',
         treffer: [
           {
-            lat: 50.9525,
-            lon: 10.2465,
-            name: 'Mühlbachstraße 12, Nord, Musterstadt, Landkreis Muster, 12345, Deutschland',
-            kurz: 'Mühlbachstraße 12, 12345 Musterstadt',
+            lat: 50.9542,
+            lon: 10.2458,
+            name: 'Mühlbachweg 12, Unterstadt, Musterstadt, Landkreis Muster, 99999, Deutschland',
+            kurz: 'Mühlbachweg 12, 99999 Musterstadt',
           },
           {
-            lat: 50.9318,
-            lon: 10.2711,
-            name: 'Mühlbachstraße, Süd, Musterstadt, Landkreis Muster, 12347, Deutschland',
-            kurz: 'Mühlbachstraße, 12347 Musterstadt',
+            lat: 50.954,
+            lon: 10.246,
+            name: 'Mühlbachweg, Unterstadt, Musterstadt, Landkreis Muster, 99999, Deutschland',
+            kurz: 'Mühlbachweg, 99999 Musterstadt',
           },
         ],
       },
@@ -111,18 +113,28 @@ test.describe(KAPITEL, () => {
     const api = await apiAlsAdmin();
     const demo = await demoEinsatz(api);
     const id = demo.id;
-    const einsatz = await (await api.get(`/api/incidents/${id}`)).json();
+    // Je Feld nur, was fehlt: den Einsatzort bringt die Lage selbst mit (LLH-2316).
+    const einsatz = (await (await api.get(`/api/incidents/${id}`)).json()) as {
+      einsatzort?: string | null;
+      meldende_stelle?: string | null;
+      sachverhalt?: string | null;
+      anzahl_betroffene_initial?: number | null;
+    };
+    const fehlt: Record<string, unknown> = {};
     if (!einsatz.einsatzort) {
-      await fuelle(api, 'patch', `/api/incidents/${id}`, {
-        einsatzort: 'Musterstadt, Mühlbachstraße 12',
-        einsatzort_lat: 50.9525,
-        einsatzort_lon: 10.2465,
-        meldende_stelle: 'Integrierte Leitstelle Musterstadt',
-        sachverhalt:
-          'Starkregen seit dem Morgen, Mühlbach über die Ufer getreten. Keller und Straßen im ' +
-          'Ortsteil Nord überflutet, Evakuierung einzelner Straßenzüge.',
-        anzahl_betroffene_initial: 40,
-      });
+      fehlt.einsatzort = 'Mühlbachweg, 99999 Musterstadt';
+      fehlt.einsatzort_lat = 50.954;
+      fehlt.einsatzort_lon = 10.246;
+    }
+    if (!einsatz.meldende_stelle) fehlt.meldende_stelle = 'Integrierte Leitstelle Musterstadt';
+    if (!einsatz.sachverhalt) {
+      fehlt.sachverhalt =
+        'Starkregen seit dem Morgen, Mühlbach in der Unterstadt über die Ufer getreten. Keller ' +
+        'und Straßen überflutet, Evakuierung einzelner Straßenzüge.';
+    }
+    if (einsatz.anzahl_betroffene_initial == null) fehlt.anzahl_betroffene_initial = 40;
+    if (Object.keys(fehlt).length > 0) {
+      await fuelle(api, 'patch', `/api/incidents/${id}`, fehlt);
     }
     const sg1 = await sprechgruppe(api, id, 'TMO 311_F_EL', 'TMO');
     const sg2 = await sprechgruppe(api, id, 'DMO 505', 'DMO');
@@ -171,7 +183,7 @@ test.describe(KAPITEL, () => {
     await expect(paneel.getByRole('img', { name: 'Karte: Einsatzort' })).toBeVisible();
     await paneel.getByRole('button', { name: 'Adresse bearbeiten' }).click();
     const feld = paneel.getByRole('textbox', { name: 'Adresse' });
-    await feld.fill('Mühlbachstraße');
+    await feld.fill('Mühlbachweg');
     await feld.press('Enter');
     await expect(paneel.getByRole('list', { name: 'Treffer' })).toBeVisible();
     await fotografiere(paneel, KAPITEL, 'einsatzort');

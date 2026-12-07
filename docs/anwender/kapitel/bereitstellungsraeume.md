@@ -30,7 +30,7 @@ Auftrag ab und lösen Räume wieder auf. Die Bedienung am gekoppelten Tablet ein
    „Erwartet“ zählt die offenen Nachforderungen mit dem Raum als Ziel; ohne Zugang zum Modul
    „Nachforderungen“ fehlt die Spalte.
 
-   ![Liste mit „BR Ost“ im Status „geplant“ ohne Belegung und „Parkplatz Stadion Nord“ im Status „aktiv“ mit Stärke 0/1/5//6, 3 Fahrzeugen, 2 Einheiten und einer längsten Wartezeit von 48 min](../bilder/bereitstellungsraeume/liste.png)
+   ![Liste mit „BR Ost“ im Status „geplant“ ohne Belegung und „Parkplatz Stadion Nord“ im Status „aktiv“ mit Stärke 0/1/4//5, 3 Fahrzeugen, 2 Einheiten und einer längsten Wartezeit von 48 min](../bilder/bereitstellungsraeume/liste.png)
 
 4. Über „Spalten“ lassen sich „Abschnitt“ und „Standort“ aus- und wieder einblenden; auf dem
    Handy fehlen sie zunächst, der Knopf nennt dann die Zahl der ausgeblendeten Spalten.
@@ -105,7 +105,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist. Im Zustan
    Stammdaten“ die passenden Einheiten-Vorlagen der Organisation, die noch nicht im Einsatz sind,
    mit Typ und den Funkrufnamen der Fahrzeuge, die mitkommen.
 
-   ![Dialog „Eintreffen buchen“ mit leerer Suche und der Gruppe „Im Einsatz“: drei Einheiten mit Typ, den Funkrufnamen ihrer Fahrzeuge und ihrem Abschnitt, je mit dem Knopf „Eintreffen“, darunter „Nicht in der Liste“](../bilder/bereitstellungsraeume/eintreffen.png)
+   ![Dialog „Eintreffen buchen“ mit leerer Suche, dem Logistiktrupp unter „Erwartet“ und der Gruppe „Im Einsatz“: drei Einheiten mit Typ, Abschnitt und den Funkrufnamen ihrer Fahrzeuge (der Erkundungstrupp Mühlbach ohne Fahrzeug), je mit dem Knopf „Eintreffen“, darunter „Nicht in der Liste“](../bilder/bereitstellungsraeume/eintreffen.png)
 
 3. Beim Treffer „Eintreffen“ wählen. Die Bestätigung lautet „… gebucht“; die Kraft steht danach
    in der Belegung des Raums. Unter „Aus Nachforderungen“ bucht „Eintreffen“ die Einheit, die im
@@ -148,7 +148,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist:
    Die Stärke an der Zeile einer Einheit nennt die Einheit samt ihren Untereinheiten im selben
    Raum. Anders als „Eintreffen buchen“ trägt „zuweisen“ kein Eintreffen in die Zeitachse ein.
 
-   ![Bereitstellungsraum „Parkplatz Stadion Nord“ mit „Auf Karte verorten“ und „Bearbeiten“ im Kopf der Raumdaten: oben unter „Abgerufen“ die Betreuungsgruppe mit „abgerufen … → Betreuung · Auftrag Nr. …“, „Ausrücken buchen“ und „Abruf zurücknehmen“, darunter unter „Bereitgestellte Einheiten“ die Rettungsstaffel mit ihren Fahrzeugen, „seit … · 48 min“ und „Abrufen“; Stärke 0/1/5//6, „Fahrzeuge“ 3, „Einheiten“ 2, „Längste Wartezeit“ 48 min und die Seitenleiste „Kräfte ohne BR“ mit aufgeklapptem „Im Einsatz“](../bilder/bereitstellungsraeume/raum.png)
+   ![Bereitstellungsraum „Parkplatz Stadion Nord“ mit „Auf Karte verorten“ und „Bearbeiten“ im Kopf der Raumdaten: oben unter „Abgerufen“ die Betreuungsgruppe mit „abgerufen … → Betreuung · Auftrag Nr. …“, „Ausrücken buchen“ und „Abruf zurücknehmen“, darunter unter „Bereitgestellte Einheiten“ die Rettungsstaffel mit ihren Fahrzeugen, „seit … · 48 min“ und „Abrufen“; Stärke 0/1/4//5, „Fahrzeuge“ 3, „Einheiten“ 2, „Längste Wartezeit“ 48 min und die Seitenleiste „Kräfte ohne BR“ mit dem Logistiktrupp unter „Erwartet“ und aufgeklapptem „Im Einsatz“](../bilder/bereitstellungsraeume/raum.png)
 
 4. Ist eine Kraft irrtümlich gebucht oder ohne Abruf gegangen, bei ihr das Aktionsmenü öffnen und
    „Austragen“ wählen. Sie steht wieder unter „Kräfte ohne BR“. War es ein Fehltipp, holt

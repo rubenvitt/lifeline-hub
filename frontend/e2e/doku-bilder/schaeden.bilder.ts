@@ -11,8 +11,10 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   erfassen.png    frontend/src/pages/schaeden/SchadenErfassenModal.tsx, GefahrAuswahl.tsx
  *   uebergeben.png  frontend/src/pages/SchaedenDetailPage.tsx
  *
- * Daten: der Demo-Einsatz hat keine Schäden. Vier kommen per API dazu (D3), in allen drei Status;
- * zwei sind verortet (Koordinaten in der Unterstadt des Demo-Szenarios).
+ * Daten: die Übungslage bringt einen offenen, verorteten Schaden mit Gefahr („Mühlbachweg 31,
+ * Keller“, Heizöl) und einen übergebenen („Mühlbachweg zwischen Brücke und Wehr“) mit. Es fehlt
+ * nur ein abgeschlossener Schaden; die Gartenmauer „Uferstraße 6“ kommt per API dazu (D3), je Ort
+ * geprüft. Übergeben wird der Heizölschaden der Lage.
  */
 
 const KAPITEL = 'schaeden';
@@ -20,63 +22,57 @@ const KAPITEL = 'schaeden';
 interface Schaden {
   id: number;
   ort: string;
+  status: string;
 }
 
-/** Legt die Schäden einmal je Lauf an (die Datenbank gilt für alle Tests eines Laufs). */
-async function schaedenAnlegen(page: Page, einsatzId: number): Promise<Schaden[]> {
+const OEL = 'Mühlbachweg 31, Keller';
+const STRASSE = 'Mühlbachweg zwischen Brücke und Wehr';
+const MAUER = 'Uferstraße 6';
+
+async function schaedenLesen(page: Page, basis: string): Promise<Schaden[]> {
+  return (await (await page.request.get(basis)).json()) as Schaden[];
+}
+
+/**
+ * Ergänzt, was der Übungslage für die Bilder fehlt, je Ort und nur einmal je Lauf (die Datenbank
+ * gilt für alle Tests eines Laufs). Prüft, dass die Schäden der Lage da sind.
+ */
+async function schaedenErgaenzen(page: Page, einsatzId: number): Promise<Schaden[]> {
   const basis = `/api/incidents/${einsatzId}/damages`;
-  const vorhanden = (await (await page.request.get(basis)).json()) as Schaden[];
-  if (vorhanden.length > 0) return vorhanden;
-  await fuelle(page, 'post', basis, {
-    typ: 'umweltschaden',
-    ausmass: 'gross',
-    ort: 'Mühlbachweg 12',
-    beschreibung: 'Heizöltank im Keller aufgeschwommen, Ölfilm auf dem Wasser',
-    gefahrenart: 'chemische_stoffe',
-    lat: 50.953,
-    lon: 10.246,
-  });
-  const baum = await fuelle<Schaden>(page, 'post', basis, {
-    typ: 'verkehrshindernis',
-    ausmass: 'mittel',
-    ort: 'L 235 km 12,5',
-    beschreibung: 'Baum auf der Fahrbahn, halbseitig gesperrt',
-  });
-  await fuelle(page, 'post', `${basis}/${baum.id}/hand-over`, {
-    uebergeben_an: 'Straßenmeisterei',
-  });
-  const mauer = await fuelle<Schaden>(page, 'post', basis, {
+  const vorhanden = await schaedenLesen(page, basis);
+  expect(vorhanden.find((s) => s.ort === OEL)?.status, `Schaden „${OEL}“ der Übungslage`).toBe(
+    'offen',
+  );
+  expect(
+    vorhanden.find((s) => s.ort === STRASSE)?.status,
+    `Schaden „${STRASSE}“ der Übungslage`,
+  ).toBe('uebergeben');
+  let mauer = vorhanden.find((s) => s.ort === MAUER);
+  mauer ??= await fuelle<Schaden>(page, 'post', basis, {
     typ: 'sachschaden',
     ausmass: 'gering',
-    ort: 'Uferstraße 6',
+    ort: MAUER,
     beschreibung: 'Gartenmauer teilweise eingestürzt, keine Gefahr für Passanten',
   });
-  await fuelle(page, 'post', `${basis}/${mauer.id}/close`, {
-    abschluss_grund: 'kein_handlungsbedarf',
-  });
-  await fuelle(page, 'post', basis, {
-    typ: 'infrastruktur',
-    ausmass: 'gross',
-    ort: 'Brücke Mühlbachweg',
-    beschreibung: 'Widerlager unterspült, Brücke für Fahrzeuge gesperrt',
-    gefahrenart: 'einsturz',
-    schadensgrad: 'teilzerstoert',
-    lat: 50.951,
-    lon: 10.243,
-  });
-  return (await (await page.request.get(basis)).json()) as Schaden[];
+  if (mauer.status !== 'abgeschlossen') {
+    await fuelle(page, 'post', `${basis}/${mauer.id}/close`, {
+      abschluss_grund: 'kein_handlungsbedarf',
+    });
+  }
+  return schaedenLesen(page, basis);
 }
 
 test.describe(KAPITEL, () => {
   test('Liste der Schäden in der Sicht „Alle“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await schaedenAnlegen(page, demo.id);
+    await schaedenErgaenzen(page, demo.id);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/schaeden`);
     await page.getByRole('radio', { name: 'Alle', exact: true }).click();
-    await expect(page.getByText('Uferstraße 6').first()).toBeVisible();
-    await expect(page.getByText('Brücke Mühlbachweg').first()).toBeVisible();
+    for (const ort of [OEL, STRASSE, MAUER]) {
+      await expect(page.getByText(ort).first()).toBeVisible();
+    }
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'liste');
   });
@@ -106,8 +102,8 @@ test.describe(KAPITEL, () => {
   test('Dialog „Schaden übergeben“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    const schaeden = await schaedenAnlegen(page, demo.id);
-    const oel = schaeden.find((s) => s.ort === 'Mühlbachweg 12')!;
+    const schaeden = await schaedenErgaenzen(page, demo.id);
+    const oel = schaeden.find((s) => s.ort === OEL)!;
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/schaeden/${oel.id}`);
     await page.getByRole('button', { name: 'Schaden übergeben', exact: true }).click();

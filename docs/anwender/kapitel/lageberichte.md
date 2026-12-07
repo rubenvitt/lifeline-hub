@@ -84,9 +84,9 @@ sie.
 ### Einen Lagebericht fortschreiben
 
 1. Einen freigegebenen Bericht öffnen. Er zeigt den „Berichtstext“ zum Lesen, dazu
-   „Fortschreiben“, „Zum ETB-Eintrag ›“ und „Drucken / als PDF“.
+   „Fortschreiben“, „Senden“, „Zum ETB-Eintrag ›“ und „Drucken / als PDF“.
 
-   ![Freigegebener Lagebericht mit Berichtstext und den Knöpfen „Fortschreiben“, „Zum ETB-Eintrag“ und „Drucken / als PDF“](../bilder/lageberichte/freigegeben.png)
+   ![Freigegebener Lagebericht mit Berichtstext und den Knöpfen „Fortschreiben“, „Senden“, „Zum ETB-Eintrag“ und „Drucken / als PDF“](../bilder/lageberichte/freigegeben.png)
 
 2. „Fortschreiben“ wählen. Es öffnet sich eine neue Fassung als Entwurf mit dem Text und den
    Anlagen und dem Verteiler der freigegebenen; sie wird wie jeder Entwurf geschrieben und

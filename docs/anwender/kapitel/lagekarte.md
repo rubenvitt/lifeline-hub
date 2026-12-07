@@ -57,7 +57,7 @@ frühere Stände wieder.
    weit ins Bild, ohne zu zoomen. Eine Zeile der Liste fliegt die Karte zum Objekt und zoomt dabei
    nur heran, nie heraus.
 
-   ![Objektliste mit Suchfeld, „Nicht verortet 26“, dem Einsatzort und der aufgeklappten Gruppe „Einheiten 4/5“](../bilder/lagekarte/objektliste.png)
+   ![Objektliste mit Suchfeld, „Nicht verortet 30“, dem Einsatzort und der aufgeklappten Gruppe „Einheiten 4/6“](../bilder/lagekarte/objektliste.png)
 
 2. Mit „Ebenen“ oder „Objekte“ bleibt das Objekt gewählt, „Auswahl“ holt es zurück.
 3. „Zurück zu Objekte“ (oder „Zurück zu Ebenen“) wählen oder Esc drücken: Die Auswahl ist
@@ -223,7 +223,7 @@ Lagebesprechung.
    „Historischer Stand — schreibgeschützt“ mit Bezeichnung und Zeit; die Karte zeigt die Lage so,
    wie sie beim Sichern war.
 
-   ![Lagekarte in einem gesicherten Lagestand: oben „Historischer Stand — schreibgeschützt“ mit „Lagebesprechung 1“ und „Aktuell“, unten die Zeitachse mit Schieber, Auswahl „Stand“ und „Stand sichern“](../bilder/lagekarte/lagestand.png)
+   ![Lagekarte in einem gesicherten Lagestand: oben „Historischer Stand — schreibgeschützt“ mit „Lagebesprechung 1“ und „Aktuell“, unten die Zeitachse mit „Abspielen“, Schieber und Auswahl „Stand“](../bilder/lagekarte/lagestand.png)
 
 3. Um die Stände nacheinander zu zeigen, „Abspielen“ (▶) wählen. Die Karte zeigt jeden Stand
    zweieinhalb Sekunden lang, ab dem gewählten Stand, aus „Live“ und vom jüngsten aus ab dem
@@ -239,7 +239,7 @@ Lagebesprechung.
    „Neuer Lagevortrag“ wählen und „Anfügen“ wählen. Die App meldet „Lageplan an … angefügt“; ein
    neuer Lagevortrag öffnet sich.
 
-   ![Dialog „Lageplan als Anlage“ mit den Entwürfen „Lagebericht · Lage 1400“ (gewählt) und „Befehl · Verlegung Behandlungsplatz“, darunter „Neuer Lagevortrag“ und die Knöpfe „Abbrechen“ und „Anfügen“](../bilder/lagekarte/lageplan-anlage.png)
+   ![Dialog „Lageplan als Anlage“ mit den Entwürfen „Lagebericht · Lage 1400“ (gewählt) und „Befehl · Verlegung Behandlungsplatz“, darunter „Neuer Lagevortrag“, die Auswahl „Schreibweise“ und die Knöpfe „Abbrechen“ und „Anfügen“](../bilder/lagekarte/lageplan-anlage.png)
 
 ### Die Lagekarte exportieren
 

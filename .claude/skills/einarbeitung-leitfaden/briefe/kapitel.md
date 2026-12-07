@@ -34,17 +34,31 @@ Der Besitzer übt an einer Instanz mit eingeschalteten Demo-Daten. Zwei Übungsl
 unter „Verwaltung“ → „Demo-Daten“ importieren und jederzeit zurücksetzen:
 
 - **Starkregen** (`"lage": "starkregen"`): Einsatz „ÜBUNG – Starkregen Musterstadt“ mit
-  Einsatzkopf, Abschnitten, Einheiten samt Untereinheiten, Fahrzeugen mit Besatzung, Material,
-  Unfallhilfsstelle, Betroffenen, Betreuung, Meldungen, Aufträgen, einem Befehl, Lagebericht,
-  Erinnerungen, Einsatztagebuch und Gefahrengebieten; dazu die Einheiten-Vorlage „Sanitätszug
-  Musterstadt“ und das Schichtmodell „12-h-Schicht Hochwasser“.
+  Einsatzkopf und Einsatzort, Abschnitten, Einheiten samt Untereinheiten, Fahrzeugen mit
+  Besatzung, Material, Unfallhilfsstelle, aktivem Bereitstellungsraum, Betroffenen,
+  Evakuierungsbezirk, Betreuung, Meldungen, Aufträgen, einem Befehl, Lagebericht, Erinnerungen,
+  Einsatztagebuch und Gefahrengebieten. Dazu drei Nachforderungen (zwei RTW angefordert, eine
+  Betreuungsgruppe zugesagt, drei Tauchpumpen eingetroffen und noch nicht übernommen), die
+  Verpflegungsstelle „Feldküche Gesamtschule“ mit dem laufenden Zeitfenster „Mittagessen“ und
+  einer Ausgabe, eine aufgenommene Katze und ein vermisster Hund, zwei Schäden (einer offen mit
+  Gefahr, einer übergeben), der „Erkundungstrupp Mühlbach“ ohne Fahrzeug mit Status von Hand und
+  eine Ablösung mit laufenden Schichten (eine bald fällig, mit Ablöser) und einer vollzogenen
+  Ablösung; außerdem die Einheiten-Vorlage „Sanitätszug Musterstadt“ und das Schichtmodell
+  „12-h-Schicht Hochwasser“.
 - **Stadtfest** (`"lage": "stadtfest"`): Sanitätsdienst „ÜBUNG – Sanitätsdienst Stadtfest
   Musterstadt“ mit den Abschnitten Bühne, Eingang und Festmeile, zwei Streifen, einer
   Unfallhilfsstelle mit Grundriss, einem KTW und rund zwanzig Patientenkontakten mit Anlass und
-  Verbleib; dazu die Planung „Stadtfest Musterstadt“.
+  Verbleib; das Lagebild zeigt die Reihe „Sanitätsdienst“, die Ablösung öffnet auf einem
+  laufenden Schichtplan, „Streife 1“ hat einen Status von Hand; dazu die Planung „Stadtfest
+  Musterstadt“.
 
-Der importierende System-Admin ist Einsatzleitung beider Einsätze. Braucht eine Übung etwas, das
-die Demo-Lage vermutlich nicht hat (ein zweites Konto, ein zweites Gerät, eine eigene Angabe), nenne
+Der importierende System-Admin ist Einsatzleitung beider Einsätze. Mit dem Häkchen „Übungskonten
+anlegen“ beim Import kommen je Lage zwei Konten dazu: „Übung Führung“ (Führungspersonal mit
+Funktion S2) und „Übung Mitarbeit“, beide Mitglieder des Demo-Einsatzes, mit Einmalpasswort.
+Damit lassen sich Rechte, Meldungseingang, Erwähnungen und Chat zu zweit üben; nenne dann „Lage
+mit Übungskonten importieren“ als ersten Schritt, statt ein Konto anlegen zu lassen. Keine Lage
+hat einen Pegel, Chatnachrichten, Dokumente oder Anrufe am Informationstelefon. Braucht eine
+Übung etwas, das die Demo-Lage vermutlich nicht hat (ein zweites Gerät, eine eigene Angabe), nenne
 das als ersten Schritt. Passt keine Lage, nimm `"lage": "eigene"` (frisch angelegter Einsatz) oder
 `"lage": "ohne"` (Verwaltung, Profil, kein Einsatz nötig).
 

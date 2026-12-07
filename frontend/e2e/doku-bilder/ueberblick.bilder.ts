@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
 
 /**
@@ -15,32 +14,15 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
 
 const KAPITEL = 'ueberblick';
 
-/**
- * Der Demo-Einsatz trägt keinen Einsatzort; im Überblick stünde deshalb die Startliste „Einsatz
- * starten“ mit diesem einen offenen Punkt (LLH-1815). Das Bild des laufenden Einsatzes zeigt den
- * Überblick ohne sie, die Startliste hat ihr eigenes Bild. Nur, wenn er fehlt.
- */
-async function demoEinsatzortFuellen(page: Page, einsatzId: number): Promise<void> {
-  const kopf = (await (await page.request.get(`/api/incidents/${einsatzId}`)).json()) as {
-    einsatzort?: string | null;
-  };
-  if (kopf.einsatzort) return;
-  await fuelle(page, 'patch', `/api/incidents/${einsatzId}`, {
-    einsatzort: 'Musterstadt, Mühlbachweg',
-    einsatzort_lat: 50.9512,
-    einsatzort_lon: 10.2489,
-  });
-}
-
 test.describe(KAPITEL, () => {
   test('Überblick des Demo-Einsatzes', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await demoEinsatzortFuellen(page, demo.id);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/ueberblick`);
     await expect(page.locator('[data-lfh="ueberblick-abschnitt"]').first()).toBeVisible();
-    // Alle fünf Punkte erledigt: die Startliste steht nicht im Bild des laufenden Einsatzes.
+    // Alle fünf Punkte erledigt, auch der Einsatzort (Übungslage, LLH-2316): die Startliste steht
+    // nicht im Bild des laufenden Einsatzes, sie hat ihr eigenes Bild.
     await expect(page.getByRole('region', { name: 'Einsatz starten' })).toHaveCount(0);
     await expect(page.locator('[data-lfh="ueberblick-marke"]').first()).toBeVisible();
     // Die Alarmzeile hat alle Quellen (LLH-1743), sonst zeigte das Bild einen Zwischenstand.

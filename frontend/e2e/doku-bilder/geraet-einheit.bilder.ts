@@ -12,10 +12,11 @@ import {
 
 /**
  * Bilder des Kapitels „Einheit am Gerät“ (`docs/anwender/kapitel/geraet-einheit.md`): ein Handy
- * der Einheit, Kontext Handy, eigener Browserkontext wie in `e2e/geraet-kopplung.spec.ts`. Die
- * Einheiten des Demo-Einsatzes führen alle Fahrzeuge; ihr Status wäre am Handy nur Anzeige. Die
- * Spec legt darum als Einsatzleitung über die API (D3) eine Einheit ohne Fahrzeug an, setzt ihren
- * Status und erteilt ihr zwei Aufträge, einen davon schon quittiert und in Bearbeitung.
+ * der Einheit, Kontext Handy, eigener Browserkontext wie in `e2e/geraet-kopplung.spec.ts`. Das
+ * Handy gehört dem „Erkundungstrupp Mühlbach“ der Übungslage: eine Einheit ohne Fahrzeug, deren
+ * Status von Hand gesetzt wird (LLH-2316, `src/demo/szenario.rs`); status.png zeigt den Status
+ * der Lage. Die Spec erteilt ihm als Einsatzleitung über die API zwei Aufträge, einen davon schon
+ * quittiert und in Bearbeitung, je Auftragstext nur, wenn es ihn noch nicht gibt.
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder e2e/doku-bilder/geraet-einheit.bilder.ts`, Mitänderungsregel in
@@ -27,7 +28,7 @@ import {
  */
 
 const KAPITEL = 'geraet-einheit';
-const EINHEIT = 'Erkundungstrupp';
+const EINHEIT = 'Erkundungstrupp Mühlbach';
 const AUFTRAG_NEU = 'Keller Lindenstraße 4 bis 12 erkunden, Wasserstand melden';
 const AUFTRAG_IN_ARBEIT = 'Unterführung Bahnhofstraße absperren';
 
@@ -36,48 +37,43 @@ interface Einheit {
   name: string;
 }
 
-interface Katalogstatus {
-  id: number;
-  fms_anker: number | null;
-}
-
 /**
- * Die Einheit ohne Fahrzeug, mit Status 2 und zwei Aufträgen; einmal je Lauf (die Tests teilen
+ * Die Einheit der Übungslage mit ihren zwei Aufträgen; jeder Auftrag nur einmal (die Tests teilen
  * die Datenbank).
  */
 async function einheitVorbereiten(page: Page, einsatz: number): Promise<Einheit> {
   const basis = `/api/incidents/${einsatz}`;
-  const vorhanden = (await (await page.request.get(`${basis}/units`)).json()) as Einheit[];
-  const alt = vorhanden.find((e) => e.name === EINHEIT);
-  if (alt) return alt;
+  const einheiten = (await (await page.request.get(`${basis}/units`)).json()) as Einheit[];
+  const einheit = einheiten.find((e) => e.name === EINHEIT);
+  expect(einheit, `Einheit „${EINHEIT}“ der Übungslage`).toBeDefined();
+  const auftraege = (await (await page.request.get(`${basis}/tasks`)).json()) as {
+    auftrag_text: string;
+  }[];
+  const fehlt = (text: string) => !auftraege.some((a) => a.auftrag_text === text);
 
-  const einheit = await fuelle<Einheit>(page, 'post', `${basis}/units`, { name: EINHEIT });
-  const katalog = (await (
-    await page.request.get('/api/vehicle-statuses')
-  ).json()) as Katalogstatus[];
-  const s2 = katalog.find((k) => k.fms_anker === 2);
-  expect(s2, 'Status 2 im Statuskatalog der Organisation').toBeDefined();
-  await fuelle(page, 'put', `${basis}/units/${einheit.id}/status`, { status_id: s2!.id });
-
-  const empfaenger = [{ empfaenger_typ: 'einheit', einheit_id: einheit.id }];
-  await fuelle(page, 'post', `${basis}/tasks`, {
-    auftrag_text: AUFTRAG_NEU,
-    prioritaet: 'dringend',
-    empfaenger,
-  });
-  const zweiter = await fuelle<{ id: number; empfaenger: { id: number }[] }>(
-    page,
-    'post',
-    `${basis}/tasks`,
-    { auftrag_text: AUFTRAG_IN_ARBEIT, empfaenger },
-  );
-  await fuelle(
-    page,
-    'post',
-    `${basis}/tasks/${zweiter.id}/recipients/${zweiter.empfaenger[0].id}/acknowledge`,
-  );
-  await fuelle(page, 'post', `${basis}/tasks/${zweiter.id}/execution`, { status: 'in_arbeit' });
-  return einheit;
+  const empfaenger = [{ empfaenger_typ: 'einheit', einheit_id: einheit!.id }];
+  if (fehlt(AUFTRAG_NEU)) {
+    await fuelle(page, 'post', `${basis}/tasks`, {
+      auftrag_text: AUFTRAG_NEU,
+      prioritaet: 'dringend',
+      empfaenger,
+    });
+  }
+  if (fehlt(AUFTRAG_IN_ARBEIT)) {
+    const zweiter = await fuelle<{ id: number; empfaenger: { id: number }[] }>(
+      page,
+      'post',
+      `${basis}/tasks`,
+      { auftrag_text: AUFTRAG_IN_ARBEIT, empfaenger },
+    );
+    await fuelle(
+      page,
+      'post',
+      `${basis}/tasks/${zweiter.id}/recipients/${zweiter.empfaenger[0].id}/acknowledge`,
+    );
+    await fuelle(page, 'post', `${basis}/tasks/${zweiter.id}/execution`, { status: 'in_arbeit' });
+  }
+  return einheit!;
 }
 
 /**

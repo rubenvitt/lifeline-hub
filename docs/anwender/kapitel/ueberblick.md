@@ -33,7 +33,7 @@ sind; erfasst wird in den Modulen selbst.
 4. Darunter „Nächste Marken“ lesen: die anstehenden Fristen aus Aufträgen, Erinnerungen,
    Lagebesprechung, Ablösungen, Pegel, Unwetter und Programm, das Überfällige zuerst.
 
-   ![Überblick mit der Zeile „Was brennt“, den nächsten Marken, offenen Vorgängen, Einsatzabschnitten und Entscheidungen der letzten Stunde](../bilder/ueberblick/ueberblick.png)
+   ![Überblick mit der Zeile „Was brennt“, den nächsten Marken mit Lagebesprechung und zwei Ablösungen und den offenen Vorgängen mit Meldungen, Aufträgen, Nachforderungen und Erinnerungen](../bilder/ueberblick/ueberblick.png)
 
 5. Daneben (am Handy darunter) „Offene Vorgänge“ lesen: Meldungen, Aufträge, Nachforderungen,
    Erinnerungen und Ablösungen, je mit ihrer Zahl und den drei dringendsten. Die Zahlen sind

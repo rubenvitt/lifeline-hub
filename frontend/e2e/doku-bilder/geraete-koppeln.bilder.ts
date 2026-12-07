@@ -15,9 +15,15 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   verlaengern.png     frontend/src/pages/einstellungen/EinsatzGeraete.tsx (Dialog „Verlängern“)
  *   verpflegungsstelle.png  frontend/src/pages/einstellungen/EinsatzGeraete.tsx,
  *                       frontend/src/pages/einstellungen/geraeteKern.ts (wahlweise Stelle, LLH-1048)
+ *
+ * Daten: Stellen der Übungslage (erste UHS, erster Bereitstellungsraum, erste Betreuungsstelle und
+ * die Verpflegungsstelle „Feldküche Gesamtschule“, LLH-2316). Die vier Kopplungen der Liste legt
+ * die Spec je Gerätebezeichnung nur einmal an.
  */
 
 const KAPITEL = 'geraete-koppeln';
+/** Verpflegungsstelle der Übungslage (`src/demo/szenario.rs`, aktiv ab Import). */
+const FELDKUECHE = 'Feldküche Gesamtschule';
 
 interface Kopplung {
   kopplung: { id: number; anzeigename: string };
@@ -48,32 +54,45 @@ async function einloesen(code: string) {
   }
 }
 
-/** Ein paar Kopplungen in verschiedenen Zuständen, damit die Liste etwas zeigt (D3). */
+/**
+ * Ein paar Kopplungen in verschiedenen Zuständen, damit die Liste etwas zeigt; je
+ * Gerätebezeichnung nur einmal (die Tests teilen die Datenbank).
+ */
 async function geraeteAnlegen(page: Page, einsatz: number) {
   const basis = `/api/incidents/${einsatz}`;
-  const uhs = await ersteId(page, `${basis}/uhs`);
-  const br = await ersteId(page, `${basis}/staging-areas`);
-  const tablet = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
-    ansicht: 'uhs-tablet',
-    stelle_id: uhs,
-    bezeichnung: 'Tablet Aufnahme',
-  });
-  await einloesen(tablet.code.code);
-  const brTablet = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
-    ansicht: 'bereitstellungsraum',
-    stelle_id: br,
-    bezeichnung: 'Tablet BR',
-  });
-  await einloesen(brTablet.code.code);
-  await fuelle(page, 'post', `${basis}/devices`, {
-    ansicht: 'lagemonitor',
-    bezeichnung: 'Monitor Stab',
-  });
-  const verpflegung = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
-    ansicht: 'verpflegung',
-    bezeichnung: 'Ausgabe Schule',
-  });
-  await fuelle(page, 'post', `${basis}/devices/${verpflegung.kopplung.id}/revoke`);
+  const uebersicht = await page.request.get(`${basis}/devices`);
+  expect(uebersicht.ok(), `Geräte: ${uebersicht.status()}`).toBe(true);
+  const { kopplungen } = (await uebersicht.json()) as { kopplungen: { bezeichnung: string }[] };
+  const fehlt = (bezeichnung: string) => !kopplungen.some((k) => k.bezeichnung === bezeichnung);
+  if (fehlt('Tablet Aufnahme')) {
+    const tablet = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
+      ansicht: 'uhs-tablet',
+      stelle_id: await ersteId(page, `${basis}/uhs`),
+      bezeichnung: 'Tablet Aufnahme',
+    });
+    await einloesen(tablet.code.code);
+  }
+  if (fehlt('Tablet BR')) {
+    const brTablet = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
+      ansicht: 'bereitstellungsraum',
+      stelle_id: await ersteId(page, `${basis}/staging-areas`),
+      bezeichnung: 'Tablet BR',
+    });
+    await einloesen(brTablet.code.code);
+  }
+  if (fehlt('Monitor Stab')) {
+    await fuelle(page, 'post', `${basis}/devices`, {
+      ansicht: 'lagemonitor',
+      bezeichnung: 'Monitor Stab',
+    });
+  }
+  if (fehlt('Ausgabe Schule')) {
+    const verpflegung = await fuelle<Kopplung>(page, 'post', `${basis}/devices`, {
+      ansicht: 'verpflegung',
+      bezeichnung: 'Ausgabe Schule',
+    });
+    await fuelle(page, 'post', `${basis}/devices/${verpflegung.kopplung.id}/revoke`);
+  }
 }
 
 test.describe(KAPITEL, () => {
@@ -85,7 +104,9 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/geraete`);
     const liste = page.getByRole('region', { name: 'Gekoppelte Geräte' });
-    await expect(liste.locator('[data-lfh="geraet-zustand"]')).toHaveCount(4);
+    for (const name of ['Tablet Aufnahme', 'Tablet BR', 'Monitor Stab', 'Ausgabe Schule']) {
+      await expect(liste.getByText(name, { exact: false }).first()).toBeVisible();
+    }
     await expect(liste.getByText(/widerrufen/)).toBeVisible();
     await fotografiere(liste, KAPITEL, 'geraeteliste');
   });
@@ -150,13 +171,6 @@ test.describe(KAPITEL, () => {
   test('Maske mit wahlweiser Verpflegungsstelle', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    const basis = `/api/incidents/${demo.id}/catering/positions`;
-    const { id } = await fuelle<{ id: number }>(page, 'post', basis, {
-      bezeichnung: 'Feldküche BR Sportplatz',
-      art: 'feldkueche',
-    });
-    await fuelle(page, 'post', `${basis}/${id}/status`, { status: 'aktiv' });
-
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/geraete`);
     await page.getByRole('button', { name: 'Gerät koppeln' }).click();
@@ -168,12 +182,12 @@ test.describe(KAPITEL, () => {
     await expect(maske.locator('.ant-form-item', { has: feld })).toContainText(
       'ohne Stelle (einsatzweit)',
     );
-    await waehleIn(stelle, 'Feldküche BR Sportplatz');
+    await waehleIn(stelle, FELDKUECHE);
     await maske.getByLabel('Gerätebezeichnung').fill('Tresen');
     await fotografiere(maske, KAPITEL, 'verpflegungsstelle');
     // Nachgeklickt: die Kopplung trägt die Stelle im Namen.
     await maske.getByRole('button', { name: 'Koppeln', exact: true }).click();
-    const code = page.getByRole('dialog', { name: 'Code für Feldküche BR Sportplatz · Tresen' });
+    const code = page.getByRole('dialog', { name: `Code für ${FELDKUECHE} · Tresen` });
     await expect(code).toBeVisible();
     await code.getByRole('button', { name: 'Fertig' }).click();
   });
