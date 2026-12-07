@@ -195,15 +195,15 @@ Eigenschaft.
   unteren Ende der Zeitachse, rollt die Seite zu ihr und hebt sie hervor (`scrolleZurZeile`, wie
   `?eintrag=`), statt ans Ende. Liegt ein eigener Nachtrag älter als das geladene Fenster, gilt der
   Sprung unten.
-- **Fremder Nachtrag außerhalb des Blickfelds** (offene Frage O1 an den Menschen, Empfehlung):
+- **Fremder Nachtrag außerhalb des Blickfelds** (O1, entschieden 07.12.2026: Hinweis unten):
   Steht die Achse am Ende und ist nicht eingefroren, läuft sie mit der untersten Zeile mit
   (`useFunkprotokollLauf`). In der Zeit-Ordnung landet ein fremder Nachtrag mit früher Zeit aber
-  still weiter oben. Nach Nummer stünde er unten im Blick. **Empfehlung:** An der Stelle des
+  still weiter oben. Nach Nummer stünde er unten im Blick. **Entschieden:** An der Stelle des
   Sammelbanners (unten über der Erfassung) steht dann ein Hinweis „1 Nachtrag weiter oben ·
   zeigen“ bzw. „n Nachträge …“. „zeigen“ rollt zur obersten dieser Zeilen und hebt sie hervor; der
   Hinweis geht weg, sobald sie gezeigt oder gesichtet sind. Erkannt wird der Fall wie der Zufluss an
   der Nummer: eine neue fremde Zeile mit `lfd_nr` über dem bisher gezeigten Höchststand, die nicht
-  die unterste ist. Alternative: kein Hinweis, nur die Marke „neu“ an der Zeile.
+  die unterste ist. Verworfen: kein Hinweis, nur die Marke „neu“ an der Zeile.
 - **Eigener Eintrag außerhalb des Filters** (`pruefeAusserhalb`): Die Annahme „ein passender neuer
   Eintrag stünde in der ersten Seite“ gilt nur nach Nummer. In der Zeit-Ordnung fragt die Prüfung
   ohne Cache-Key mit `ordnung=nr` und `limit` klein ab, oder nimmt einen gleichwertigen Weg. Der
@@ -284,4 +284,4 @@ Eigene Entscheidungen, zum Prüfen beim Lesen:
   Merkmal im Kopf, auch ohne Zählung.
 - Die Archiv-Akte bleibt nach Nummer.
 
-Offen für den Menschen: O1 (Hinweis auf einen fremden Nachtrag außerhalb des Blickfelds).
+Freigabe am 07.12.2026 mit allen eigenen Entscheidungen; O1: Hinweis unten.
