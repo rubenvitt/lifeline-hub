@@ -59,16 +59,16 @@ Anzeigetexte. Die Doku erklärt die Begriffe im Kapitel „Lageberichte“, die 
   aus `loadStartinhalt(a.vorlage, { qc, einsatzId, dtg: (iso) => zeitpunkt(iso, konventionen) })`;
   dann `legeLageberichtAn(einsatzId, { vorlage, titel, ...(abschnitte ? { abschnitte } : {}) })`.
 
-- [ ] **Step 1: Failing test** `lagevortragAnlegen.test.ts` mit MSW:
+- [x] **Step 1: Failing test** `lagevortragAnlegen.test.ts` mit MSW:
   - „ohne Lagebild: ein POST mit Vorlage und Titel, ohne Abschnitte“ → Body
     `{ vorlage: 'lagebeurteilung' }`, `titel` passt auf `/^Lagebeurteilung \S+$/`, kein Feld `abschnitte`.
   - „mit Lagebild für den Lagevortrag zur Information: Startinhalt im selben POST“ → Body
     `vorlage: 'lagebericht'`, `titel` `/^Lageüberblick /`, `abschnitte` enthält einen Eintrag mit
     `schluessel: 'eigene_lage'`; genau ein POST.
-- [ ] **Step 2:** `mise exec -- pnpm exec vitest run src/lageberichte/lagevortragAnlegen.test.ts` → FAIL (Modul fehlt).
-- [ ] **Step 3:** `legeLagevortragAn` implementieren; `LageberichtePage` ruft sie in `anlegenMutation.mutationFn` (`qc`, `konventionen` = bisheriges `konventionenOhneGeraet`), nicht mehr benötigte Imports raus.
-- [ ] **Step 4:** neuer Test und `src/pages/LageberichtePage.test.tsx` grün; `mise exec -- pnpm exec tsc -b --noEmit` bzw. `pnpm typecheck` grün.
-- [ ] **Step 5: Commit** `refactor: Lagevortrag über einen gemeinsamen Anlegeweg anlegen`
+- [x] **Step 2:** `mise exec -- pnpm exec vitest run src/lageberichte/lagevortragAnlegen.test.ts` → FAIL (Modul fehlt).
+- [x] **Step 3:** `legeLagevortragAn` implementieren; `LageberichtePage` ruft sie in `anlegenMutation.mutationFn` (`qc`, `konventionen` = bisheriges `konventionenOhneGeraet`), nicht mehr benötigte Imports raus.
+- [x] **Step 4:** neuer Test und `src/pages/LageberichtePage.test.tsx` grün; `mise exec -- pnpm exec tsc -b --noEmit` bzw. `pnpm typecheck` grün.
+- [x] **Step 5: Commit** `refactor: Lagevortrag über einen gemeinsamen Anlegeweg anlegen`
 
 ### Task 2: Paneel Vorbereitung — „Lagevortrag anlegen“
 
@@ -83,7 +83,7 @@ Anzeigetexte. Die Doku erklärt die Begriffe im Kapitel „Lageberichte“, die 
 **Interfaces:**
 - Consumes: `legeLagevortragAn` (Task 1) mit `vorlage: VORGABE_VORLAGE` (`'lagebericht'`), `ausLagebild: true`, `konventionen: konventionenOhneGeraet`.
 
-- [ ] **Step 1: Tests umschreiben** in `LagebesprechungPage.test.tsx`:
+- [x] **Step 1: Tests umschreiben** in `LagebesprechungPage.test.tsx`:
   - „„Lagevortrag anlegen“ legt EINEN Lagevortrag zur Information an und öffnet ihn“: Knopf
     `{ name: 'Lagevortrag anlegen' }`, Navigation auf `/einsaetze/1/lageberichte/77`,
     `anfragen` Länge 1, `toMatchObject({ vorlage: 'lagebericht' })`, Titel `/^Lageüberblick /`,
@@ -92,13 +92,13 @@ Anzeigetexte. Die Doku erklärt die Begriffe im Kapitel „Lageberichte“, die 
   - Fehlerfall: Text `Lagevortrag nicht angelegt`.
   - Ohne Schreibrecht / ohne Freigabe Lageberichte: `queryByRole('button', { name: 'Lagevortrag anlegen' })` ist `null`.
   - Kein Test sucht mehr `In Lagebericht übernehmen` im Paneel.
-- [ ] **Step 2:** `mise exec -- pnpm exec vitest run src/pages/LagebesprechungPage.test.tsx` → neue Tests FAIL.
-- [ ] **Step 3:** Paneel umbauen: Mutation ruft `legeLagevortragAn`; Knopf „Lagevortrag anlegen“, `loading={isPending}`, kein `disabled={laedt}` mehr; `SpeicherFehler titel="Lagevortrag nicht angelegt" fallback="Anlegen fehlgeschlagen"`; Dateikopf-Kommentar und Rechte-Kommentar auf den neuen Weg. `vorbereitungMarkdown` entfernen, wenn `grep -rn vorbereitungMarkdown frontend/src` danach nur noch die Tests trifft.
-- [ ] **Step 4:** Vitest für `LagebesprechungPage.test.tsx` und `lagebesprechung/` grün.
-- [ ] **Step 5:** e2e anpassen: Knopfname in beiden Specs; in `lagebesprechung-vorbereitung.spec.ts` statt `Quelle: Aufträge/Befehle` prüfen, dass der Entwurf den Abschnitt „Eigene Lage“ zeigt (`getByRole('heading', { name: 'Eigene Lage' })`), Testtitel „Beobachter: Lagestand ja, Lagevortrag anlegen nein“.
-- [ ] **Step 6:** Regel in `lagebesprechung/AGENTS.md`: „nichts wird eingefroren; die Vorbereitung speichert nichts. ‚Lagevortrag anlegen‘ legt über `lageberichte/lagevortragAnlegen.ts` einen Lagevortrag zur Information mit Startinhalt an (EIN Aufruf, LLH-2293), keinen Freien Bericht.“
-- [ ] **Step 7:** Kapitel `lagebesprechung.md`: Schritt 2 „Für die Besprechung „Lagevortrag anlegen“ wählen. Das legt einen Lagevortrag zur Information mit Inhalten aus den Modulen an und öffnet ihn (siehe [Lageberichte](lageberichte.md)).“; Rechte und „Vorbereitung“ nachziehen („die Vorbereitung speichert nichts“); `quellen:` um `frontend/src/lageberichte/lagevortragAnlegen.ts` ergänzen.
-- [ ] **Step 8: Commit** `feat: Vorbereitung legt einen Lagevortrag an statt eines Freien Berichts`
+- [x] **Step 2:** `mise exec -- pnpm exec vitest run src/pages/LagebesprechungPage.test.tsx` → neue Tests FAIL.
+- [x] **Step 3:** Paneel umbauen: Mutation ruft `legeLagevortragAn`; Knopf „Lagevortrag anlegen“, `loading={isPending}`, kein `disabled={laedt}` mehr; `SpeicherFehler titel="Lagevortrag nicht angelegt" fallback="Anlegen fehlgeschlagen"`; Dateikopf-Kommentar und Rechte-Kommentar auf den neuen Weg. `vorbereitungMarkdown` entfernen, wenn `grep -rn vorbereitungMarkdown frontend/src` danach nur noch die Tests trifft.
+- [x] **Step 4:** Vitest für `LagebesprechungPage.test.tsx` und `lagebesprechung/` grün.
+- [x] **Step 5:** e2e anpassen: Knopfname in beiden Specs; in `lagebesprechung-vorbereitung.spec.ts` statt `Quelle: Aufträge/Befehle` prüfen, dass der Entwurf den Abschnitt „Eigene Lage“ zeigt (`getByRole('heading', { name: 'Eigene Lage' })`), Testtitel „Beobachter: Lagestand ja, Lagevortrag anlegen nein“.
+- [x] **Step 6:** Regel in `lagebesprechung/AGENTS.md`: „nichts wird eingefroren; die Vorbereitung speichert nichts. ‚Lagevortrag anlegen‘ legt über `lageberichte/lagevortragAnlegen.ts` einen Lagevortrag zur Information mit Startinhalt an (EIN Aufruf, LLH-2293), keinen Freien Bericht.“
+- [x] **Step 7:** Kapitel `lagebesprechung.md`: Schritt 2 „Für die Besprechung „Lagevortrag anlegen“ wählen. Das legt einen Lagevortrag zur Information mit Inhalten aus den Modulen an und öffnet ihn (siehe [Lageberichte](lageberichte.md)).“; Rechte und „Vorbereitung“ nachziehen („die Vorbereitung speichert nichts“); `quellen:` um `frontend/src/lageberichte/lagevortragAnlegen.ts` ergänzen.
+- [x] **Step 8: Commit** `feat: Vorbereitung legt einen Lagevortrag an statt eines Freien Berichts`
 
 ### Task 3: Lagebild für Externe nennt den Lagebericht „Lagebericht“
 
@@ -109,27 +109,27 @@ Anzeigetexte. Die Doku erklärt die Begriffe im Kapitel „Lageberichte“, die 
 - Modify: `frontend/e2e/doku-bilder/lagebild-extern.bilder.ts:54`
 - Modify: `docs/anwender/kapitel/lagebild-extern.md:16-18,81-84`
 
-- [ ] **Step 1: Test** in `LagebildExternPage.test.tsx`: das Paneel mit der Zusammenfassung heißt „Lagebericht“; fehlt das Feld (`fehlt` enthält `lagemeldung`), nennt der Hinweis „Lagebericht“; kein Text „Lagemeldung“ auf der Seite.
-- [ ] **Step 2:** Vitest → FAIL.
-- [ ] **Step 3:** `FELD_WORT.lagemeldung = 'Lagebericht'`, Paneel `titel="Lagebericht"`, `STUFE_INHALT.lagebild = 'Zahlen, Unfallhilfsstellen, Karte, Lagebericht'`, Rust-Kommentar, Bilder-Spec-Text.
-- [ ] **Step 4:** Vitest der beiden Seiten grün; `cargo fmt --check` unberührt.
-- [ ] **Step 5:** Kapitel: Paneel „Lagebericht“, Erklärung durch Verweis auf die Begriffe in [Lageberichte](lageberichte.md) ersetzen; Satz „keine Lagemeldung aus dem Modul Lagemeldungen“ bleibt sinngemäß.
-- [ ] **Step 6: Commit** `fix: Lagebild für Externe nennt den Lagebericht „Lagebericht“`
+- [x] **Step 1: Test** in `LagebildExternPage.test.tsx`: das Paneel mit der Zusammenfassung heißt „Lagebericht“; fehlt das Feld (`fehlt` enthält `lagemeldung`), nennt der Hinweis „Lagebericht“; kein Text „Lagemeldung“ auf der Seite.
+- [x] **Step 2:** Vitest → FAIL.
+- [x] **Step 3:** `FELD_WORT.lagemeldung = 'Lagebericht'`, Paneel `titel="Lagebericht"`, `STUFE_INHALT.lagebild = 'Zahlen, Unfallhilfsstellen, Karte, Lagebericht'`, Rust-Kommentar, Bilder-Spec-Text.
+- [x] **Step 4:** Vitest der beiden Seiten grün; `cargo fmt --check` unberührt.
+- [x] **Step 5:** Kapitel: Paneel „Lagebericht“, Erklärung durch Verweis auf die Begriffe in [Lageberichte](lageberichte.md) ersetzen; Satz „keine Lagemeldung aus dem Modul Lagemeldungen“ bleibt sinngemäß.
+- [x] **Step 6: Commit** `fix: Lagebild für Externe nennt den Lagebericht „Lagebericht“`
 
 ### Task 4: Begriffe einmal erklären
 
 **Files:**
 - Modify: `docs/anwender/kapitel/lageberichte.md` (Überblick), `lagebild.md` (Z. 12, 35), `lagemeldungen.md` (Abschnitt „Lagemeldung und Meldung“)
 
-- [ ] **Step 1:** In `lageberichte.md` unter „Überblick“ einen Absatz mit den vier Begriffen aus dem Design-Doc (Lagemeldung, Lagebericht, Lagevortrag, Vorbereitung), je ein Satz, mit Links auf [Lagemeldungen](lagemeldungen.md) und [Lagebesprechung](lagebesprechung.md). Die Kapitelform (`docs/anwender/AGENTS.md`, „Kapitelform“) bestimmt, ob er im Überblick oder unter „Hintergrund“ steht; die eine Stelle ist er so oder so.
-- [ ] **Step 2:** `lagebild.md`, `lagemeldungen.md`: je ein Verweis „(Begriffe: [Lageberichte](lageberichte.md))“ an der ersten Nennung; keine zweite Erklärung.
-- [ ] **Step 3:** Wächter `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts` grün.
-- [ ] **Step 4: Commit** `docs: Lagemeldung, Lagebericht, Lagevortrag und Vorbereitung einmal erklärt`
+- [x] **Step 1:** In `lageberichte.md` unter „Überblick“ einen Absatz mit den vier Begriffen aus dem Design-Doc (Lagemeldung, Lagebericht, Lagevortrag, Vorbereitung), je ein Satz, mit Links auf [Lagemeldungen](lagemeldungen.md) und [Lagebesprechung](lagebesprechung.md). Die Kapitelform (`docs/anwender/AGENTS.md`, „Kapitelform“) bestimmt, ob er im Überblick oder unter „Hintergrund“ steht; die eine Stelle ist er so oder so.
+- [x] **Step 2:** `lagebild.md`, `lagemeldungen.md`: je ein Verweis „(Begriffe: [Lageberichte](lageberichte.md))“ an der ersten Nennung; keine zweite Erklärung.
+- [x] **Step 3:** Wächter `mise exec -- pnpm exec vitest run src/hilfe/anwenderdoku.guard.test.ts` grün.
+- [x] **Step 4: Commit** `docs: Lagemeldung, Lagebericht, Lagevortrag und Vorbereitung einmal erklärt`
 
 ### Task 5: Bilder und Gates
 
-- [ ] **Step 1:** `cargo build` im Repo-Wurzelverzeichnis, dann in `frontend/`:
+- [x] **Step 1:** `cargo build` im Repo-Wurzelverzeichnis, dann in `frontend/`:
   `mise exec -- pnpm doku:bilder --grep lagebesprechung` und
   `mise exec -- pnpm doku:bilder e2e/doku-bilder/lagebild-extern.bilder.ts`; geänderte PNGs committen.
-- [ ] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün; die geänderten e2e-Specs einzeln laufen lassen.
-- [ ] **Step 3:** Commit `docs: Bilder Lagebesprechung und Lagebild für Externe neu`; Plan abhaken.
+- [x] **Step 2:** `./scripts/check-all.sh --geaendert --ohne-e2e` grün; die geänderten e2e-Specs einzeln laufen lassen.
+- [x] **Step 3:** Commit `docs: Bilder Lagebesprechung und Lagebild für Externe neu`; Plan abhaken.
