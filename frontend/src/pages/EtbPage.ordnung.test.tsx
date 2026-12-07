@@ -276,6 +276,30 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
     expect(zeilen[zeilen.length - 1]?.getAttribute('data-zeile')).toBe('eintrag-300');
   }, 60000);
 
+  it('der eigene Eintrag außerhalb des geholten Fensters öffnet den Anker an ihm und wird hervorgehoben', async () => {
+    setzeEtbOrdnung('zeit');
+    // Nr. 301 steht nach Zeit unter Nr. 50: weit hinter der ersten Seite, der Kopf trägt sie nicht.
+    einschub = { nr: GESAMT + 1, nach: 50 };
+    const user = userEvent.setup();
+    const { container } = setup('/einsaetze/7/etb');
+    const feld = await screen.findByPlaceholderText(/Inhalt/);
+    const von = screen.getByRole('combobox', { name: 'Von' });
+    await user.clear(von);
+    await user.paste('Florian 3');
+    await user.keyboard('{Enter}');
+    await user.type(feld, 'Pegel stieg um 0700{Enter}');
+    await waitFor(
+      () =>
+        expect(container.querySelector('[data-zeile="eintrag-301"]')).toHaveClass(
+          'zeile-hervorgehoben',
+        ),
+      { timeout: 30000 },
+    );
+    const anker = listenAbrufe().filter((p) => p.get('bis_eintrag') === '301');
+    expect(anker).toHaveLength(1);
+    expect(anker[0].get('ordnung')).toBe('zeit');
+  }, 60000);
+
   it('„Zur Marke springen“ führt in der Zeit-Ordnung zur ersten ungelesenen Zeile', async () => {
     setzeEtbOrdnung('zeit');
     erfasser = 2;
