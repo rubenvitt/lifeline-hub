@@ -210,7 +210,11 @@ pub async fn anlegen(
     let adresse =
         support::optional_max(req.einsatzort, "Einsatzort", crate::einsatz::EINSATZORT_MAX)?;
     let koordinate = pruefe_koordinate(req.einsatzort_lat, req.einsatzort_lon)?;
-    let mitglieder = pruefe_mitglieder(req.mitglieder.unwrap_or_default(), benutzer.id)?;
+    let mitglieder: Vec<(i64, repo::RollenZuweisung)> =
+        pruefe_mitglieder(req.mitglieder.unwrap_or_default(), benutzer.id)?
+            .into_iter()
+            .map(|(id, rolle)| (id, rolle.into()))
+            .collect();
 
     let einsatz = repo::anlegen_mit_mitgliedern(
         &state.pool,
@@ -1289,7 +1293,7 @@ pub async fn mitglied_setzen(
         &state.pool,
         id,
         ziel_id,
-        neue_rolle,
+        neue_rolle.into(),
         fuehrungsstelle.as_ref(),
     )
     .await?;

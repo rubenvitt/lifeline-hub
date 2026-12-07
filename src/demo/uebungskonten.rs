@@ -157,7 +157,7 @@ pub(super) async fn anlegen_tx(
             conn,
             einsatz_id,
             benutzer_id,
-            rolle,
+            &rolle.into(),
             funktion.as_ref(),
         )
         .await?;

@@ -7646,6 +7646,189 @@ async fn migration_0363_check_lehnt_funktion_bei_mitarbeit_ab() {
     .expect("Führungspersonal trägt S4");
 }
 
+// --- LLH-2282: Einsatzrollen und Rechte an der Mitgliedschaft (0433) ---
+
+/// Bestehende Mitgliedschaften behalten nach dem Neubau Rolle, Funktion und Zeit und bleiben
+/// mitgeliefert (`rolle_id`, `rolle_name`, `rechte` leer); Index und die sechs Spiegel-Trigger
+/// stehen wieder, und der Neubau meldet dem Spiegel nichts.
+#[tokio::test]
+async fn migration_0433_bestehende_mitgliedschaften_bleiben_mitgeliefert() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 432).await;
+    let (e, b) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, \
+                zugewiesen_at, fuehrungsstelle, fuehrungsfunktion) \
+             VALUES (?, ?, 'einsatzleitung', '2026-12-01 07:00:00', 'THW', 'fachberater')",
+    )
+    .bind(e)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .unwrap();
+    mitglied_0363(&pool, e, "fp", "fuehrungspersonal", Some("s2"), None).await;
+    mitglied_0363(&pool, e, "ma", "mitarbeit", None, Some("Funk ELW 2")).await;
+    mitglied_0363(&pool, e, "bo", "beobachter", None, None).await;
+    let vorher = zeilen_0363(&pool).await;
+    sqlx::query("DELETE FROM einsatz_aenderung")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, 433).await;
+
+    assert_eq!(zeilen_0363(&pool).await, vorher, "Bestand unverändert");
+    let abzug: Vec<(Option<i64>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT rolle_id, rolle_name, rechte FROM einsatz_mitgliedschaft ORDER BY benutzer_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(abzug, vec![(None, None, None); 4], "alle mitgeliefert");
+    let protokoll: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_aenderung")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(protokoll, 0, "der Neubau meldet dem Spiegel nichts");
+    let namen: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE tbl_name = 'einsatz_mitgliedschaft' \
+             AND (type = 'trigger' OR name = 'idx_mitgliedschaft_benutzer') ORDER BY name",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        namen,
+        [
+            "einsatz_mitgliedschaft_spiegellog_d",
+            "einsatz_mitgliedschaft_spiegellog_i",
+            "einsatz_mitgliedschaft_spiegellog_u",
+            "einsatz_mitgliedschaft_spiegelschutz_d",
+            "einsatz_mitgliedschaft_spiegelschutz_i",
+            "einsatz_mitgliedschaft_spiegelschutz_u",
+            "idx_mitgliedschaft_benutzer",
+        ]
+    );
+    let reste: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE name = 'einsatz_mitgliedschaft_neu'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(reste, 0, "keine Reste der Zwischentabelle");
+
+    // Die Rollen der Organisation: Name je Org eindeutig.
+    let rolle = "INSERT INTO einsatzrolle (org_id, name, rechte, katalog_stand) \
+                 VALUES (1, 'Lagedienst', '[]', 1)";
+    sqlx::query(rolle).execute(&pool).await.unwrap();
+    let doppelt = sqlx::query(rolle)
+        .execute(&pool)
+        .await
+        .expect_err("Name doppelt");
+    assert!(doppelt.to_string().contains("UNIQUE"), "{doppelt}");
+}
+
+/// Der Spiegelschutz greift nach dem Neubau wie vorher: Schreiben auf eine Mitgliedschaft eines
+/// Spiegels scheitert ohne den Merker der Übernahme, und am eigenen Einsatz schreibt der
+/// Log-Trigger ins Änderungsprotokoll.
+#[tokio::test]
+async fn migration_0433_spiegelschutz_trigger_greift_nach_dem_umbau() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 433).await;
+    let (e, b) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, \
+                rolle_name, rechte) VALUES (?, ?, 'beobachter', 7, 'Lagedienst', '[]')",
+    )
+    .bind(e)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let protokoll: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM einsatz_aenderung WHERE art = 'einsatz_mitgliedschaft'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(protokoll, 1, "eigener Einsatz: Log-Trigger schreibt");
+
+    crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e).await;
+    let zweiter = konto_0433(&pool, "zweit").await;
+    for (was, sql) in [
+        (
+            "INSERT",
+            format!(
+                "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+                 VALUES ({e}, {zweiter}, 'beobachter')"
+            ),
+        ),
+        (
+            "UPDATE",
+            format!(
+                "UPDATE einsatz_mitgliedschaft SET rechte = '[\"incident:edit\"]' \
+                 WHERE einsatz_id = {e} AND benutzer_id = {b}"
+            ),
+        ),
+        (
+            "DELETE",
+            format!("DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = {e}"),
+        ),
+    ] {
+        let fehler = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&pool)
+            .await
+            .expect_err(was);
+        assert!(
+            fehler.to_string().contains("einsatz_ist_spiegel"),
+            "{was}: {fehler}"
+        );
+    }
+}
+
+/// Der Tabellen-CHECK „Funktion nur in der Führung“ (0363) entfällt: eine eigene Rolle mit
+/// `incident:leadership` trägt eine Funktion auch unter der Grundstufe Führungspersonal. Der
+/// CHECK auf `einsatz_rolle` bleibt.
+#[tokio::test]
+async fn migration_0433_funktion_bei_eigener_fuehrungsrolle_unter_grundstufe_erlaubt() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 433).await;
+    let (e, b) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, \
+                fuehrungsfunktion, rolle_id, rolle_name, rechte) \
+             VALUES (?, ?, 'beobachter', 's2', 7, 'Lagedienst', '[\"incident:leadership\"]')",
+    )
+    .bind(e)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .expect("Funktion unter der Grundstufe");
+    let zweiter = konto_0433(&pool, "zweit").await;
+    let fehler = sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+             VALUES (?, ?, 'unsinn')",
+    )
+    .bind(e)
+    .bind(zweiter)
+    .execute(&pool)
+    .await
+    .expect_err("unbekannte Grundstufe");
+    assert!(
+        fehler.to_string().contains("CHECK constraint failed"),
+        "{fehler}"
+    );
+}
+
+/// Ein Konto der Org 1 ohne Mitgliedschaft.
+async fn konto_0433(pool: &SqlitePool, name: &str) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+             VALUES (1, ?1, ?1, 'h') RETURNING id",
+    )
+    .bind(name)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
 // --- LLH-1042: Einheiten-Vorlagen (0190) ---
 
 /// Org, Einheitstyp, zwei Fahrzeuge, eine Person und ein Demo-Kopf mit zwei Marken auf dem
