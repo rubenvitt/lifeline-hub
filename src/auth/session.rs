@@ -1098,7 +1098,10 @@ mod tests {
             .unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
         let hoechstens = tage_bis(&pool, &token, "hoechstens_bis").await;
-        assert!(ungefaehr(ende, 7.0), "Ende nach 7 Tagen erwartet, war {ende}");
+        assert!(
+            ungefaehr(ende, 7.0),
+            "Ende nach 7 Tagen erwartet, war {ende}"
+        );
         assert!(
             ungefaehr(hoechstens, 30.0),
             "Höchstdauer 30 Tage erwartet, war {hoechstens}"
@@ -1120,7 +1123,10 @@ mod tests {
         .await;
         sitzung_aus_token(&pool, &token).await.unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
-        assert!(ungefaehr(ende, 7.0), "nach Benutzung 7 Tage erwartet, war {ende}");
+        assert!(
+            ungefaehr(ende, 7.0),
+            "nach Benutzung 7 Tage erwartet, war {ende}"
+        );
     }
 
     #[tokio::test]
@@ -1138,7 +1144,10 @@ mod tests {
         .await;
         sitzung_aus_token(&pool, &token).await.unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
-        assert!(ungefaehr(ende, 1.0), "innerhalb des Takts unverändert, war {ende}");
+        assert!(
+            ungefaehr(ende, 1.0),
+            "innerhalb des Takts unverändert, war {ende}"
+        );
     }
 
     #[tokio::test]
@@ -1157,7 +1166,10 @@ mod tests {
         .await;
         sitzung_aus_token(&pool, &token).await.unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
-        assert!(ungefaehr(ende, 2.0), "an der Höchstdauer gekappt, war {ende}");
+        assert!(
+            ungefaehr(ende, 2.0),
+            "an der Höchstdauer gekappt, war {ende}"
+        );
     }
 
     #[tokio::test]
@@ -1176,7 +1188,10 @@ mod tests {
         .await;
         sitzung_aus_token(&pool, &token).await.unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
-        assert!(ungefaehr(ende, 9.0), "Gleiten darf nicht verkürzen, war {ende}");
+        assert!(
+            ungefaehr(ende, 9.0),
+            "Gleiten darf nicht verkürzen, war {ende}"
+        );
     }
 
     #[tokio::test]
@@ -1208,7 +1223,10 @@ mod tests {
         .await;
         fortschreiben(&pool, &hash_token(&token)).await.unwrap();
         let ende = tage_bis(&pool, &token, "expires_at").await;
-        assert!(ungefaehr(ende, 1.0), "Gerätesitzung gleitet nicht, war {ende}");
+        assert!(
+            ungefaehr(ende, 1.0),
+            "Gerätesitzung gleitet nicht, war {ende}"
+        );
         let hoechstens: Option<String> =
             sqlx::query_scalar("SELECT hoechstens_bis FROM session WHERE token_hash = ?")
                 .bind(hash_token(&token))
@@ -1224,7 +1242,10 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert!(gesehen_alter_min < 0.5, "zuletzt gesehen trotzdem fortgeschrieben");
+        assert!(
+            gesehen_alter_min < 0.5,
+            "zuletzt gesehen trotzdem fortgeschrieben"
+        );
     }
 
     #[tokio::test]

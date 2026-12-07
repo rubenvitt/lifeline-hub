@@ -20,7 +20,7 @@ import {
   sitzungsMeldungZuruecksetzen,
 } from './sitzungsEvent';
 import { sitzungEntsperren } from './sitzungsSperre';
-import { erneuernSchliessen, oeffneErneuern } from './anmeldungEndet';
+import { erneuernSchliessen, leseErneuernOffen, oeffneErneuern } from './anmeldungEndet';
 import * as neuLaden from './seiteNeuLaden';
 import * as webPush from '../alarm/webPush';
 import * as geraetRaeumung from '../offline/geraetRaeumung';
@@ -125,6 +125,8 @@ describe('Anmeldung erneuern im laufenden Tab (LLH-2322)', () => {
     window.removeEventListener(SITZUNG_WIEDERHERGESTELLT, wieder);
     expect(wieder).toHaveBeenCalledTimes(1);
     expect(webPush.pushAbgleichen).toHaveBeenCalledWith(1, { nurBeiBedarf: true });
+    // Die erste Anmeldung hat das Erneuern geschlossen; die Person öffnet es erneut.
+    oeffneErneuern();
     sitzung = bruno;
     await act(() => auth.aktualisiere());
     expect(neuLaden.seiteNeuLaden).toHaveBeenCalledTimes(1);
@@ -170,5 +172,18 @@ describe('Anmeldung erneuern im laufenden Tab (LLH-2322)', () => {
     );
     expect(auth.benutzer?.sitzung).toBe('neu');
     expect(neuLaden.seiteNeuLaden).not.toHaveBeenCalled();
+  });
+
+  it('eine Unterbrechung schließt das offene Erneuern', async () => {
+    await starte();
+    expect(leseErneuernOffen()).toBe(true);
+    act(() => void auth.unterbrechen());
+    expect(leseErneuernOffen()).toBe(false);
+  });
+
+  it('eine Anmeldung im laufenden Tab schließt das Erneuern', async () => {
+    await starte();
+    await act(() => auth.login('anna', 'pw'));
+    expect(leseErneuernOffen()).toBe(false);
   });
 });

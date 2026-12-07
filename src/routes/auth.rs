@@ -909,10 +909,10 @@ pub async fn passwort_festlegen(
     let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure)
         .await?
         .remove(
-        Cookie::build((PASSWORT_WECHSEL_COOKIE, ""))
-            .path("/api/auth")
-            .build(),
-    );
+            Cookie::build((PASSWORT_WECHSEL_COOKIE, ""))
+                .path("/api/auth")
+                .build(),
+        );
 
     tracing::info!(
         benutzer_id = benutzer.id,

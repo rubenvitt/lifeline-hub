@@ -30,7 +30,7 @@ import {
 } from './sitzungsEvent';
 import { sitzungEntsperren, sitzungSperren } from './sitzungsSperre';
 import { seiteNeuLaden } from './seiteNeuLaden';
-import { leseErneuernOffen } from './anmeldungEndet';
+import { erneuernSchliessen, leseErneuernOffen } from './anmeldungEndet';
 import { gleicheIdentitaet, setzeSpeicherKennung, type SitzungsBenutzer } from './identitaet';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
@@ -262,6 +262,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const vorher = unterbrechungRef.current;
       unterbrechungRef.current = u;
       setUnterbrechung(u);
+      // Ein offenes Erneuern endet mit der Sitzung (LLH-2322): sonst stünde es nach der Anmeldung
+      // im Dialog „Sitzung beendet“ ungefragt wieder da.
+      if (u) erneuernSchliessen();
       if (u) sitzungSperren();
       else if (vorher) sitzungEntsperren(ergebnis);
     },
@@ -348,6 +351,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ): Promise<boolean> => {
       const bisher = u ? u.bisher : leseErneuernOffen() ? benutzerRef.current : null;
       if (!bisher) return false;
+      // Die Anmeldung ist abgeschlossen; was folgt, entscheidet dieser Weg, nicht mehr der Dialog.
+      erneuernSchliessen();
       if (!gleicheIdentitaet(b, bisher)) {
         geraetTabRaeumen();
         meldeAuthWechsel({ art: 'angemeldet' });
