@@ -20,6 +20,7 @@ import { anzahl, segmentLabel } from '../anzeige/anzahl';
 import ListeDetail from '../components/ListeDetail';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { SeitenLeer } from '../components/SeitenZustand';
+import { FACHZEILE } from './fachzeile';
 import { FELD_KLASSE, Feld, Segmentleiste, useRollen } from '../components/instrument';
 import BefehlListenKarte from './BefehlListenKarte';
 import BefehlDetail from './BefehlDetail';
@@ -296,6 +297,7 @@ export default function BefehlListe({
                   ? 'Keine Entwürfe'
                   : 'Keine freigegebenen Befehle'
             }
+            hinweis={befehle.length === 0 ? FACHZEILE.befehle : undefined}
             aktion={
               darfSchreiben
                 ? { label: 'Befehl entwerfen', onClick: () => setAnlegenOffen(true) }

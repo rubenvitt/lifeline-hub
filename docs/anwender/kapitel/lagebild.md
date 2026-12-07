@@ -2,14 +2,15 @@
 titel: Lagebild
 gruppen: [alle, fuehrung]
 reihenfolge: 400
-quellen: [frontend/src/pages/lage-dashboard/LageDashboardPage.tsx, frontend/src/lage/wasBrennt.ts, frontend/src/lage/useWasBrennt.ts, frontend/src/lage/alarmZiel.ts, frontend/src/pages/lage-dashboard/LagePaneele.tsx, frontend/src/pages/lage-dashboard/lagebild.ts, frontend/src/pages/lage-dashboard/verlauf.ts, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/lage-dashboard/meldungsstrom.ts, frontend/src/pages/lage-dashboard/useLagebild.ts, frontend/src/pages/lage-dashboard/fuehrungsZahlen.ts, src/einsatz/lagekennzahl.rs, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/WetterKopfMarke.tsx, frontend/src/api/queryKeys.ts, frontend/src/pages/lage-dashboard/LagebildGrossbild.tsx, frontend/src/pages/lage-dashboard/kennzahlAnzeige.ts, frontend/src/components/grossbild/, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx]
+quellen: [frontend/src/pages/lage-dashboard/LageDashboardPage.tsx, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/pages/lage-dashboard/LagePaneele.tsx, frontend/src/pages/lage-dashboard/lagebild.ts, frontend/src/pages/lage-dashboard/verlauf.ts, frontend/src/pages/lage-dashboard/lageVerdichtung.ts, frontend/src/pages/gefahren/erlaeuterungen.ts, frontend/src/pages/gefahren/ErlaeuterungsMarke.tsx, frontend/src/pages/lage-dashboard/meldungsstrom.ts, frontend/src/pages/lage-dashboard/useLagebild.ts, frontend/src/pages/lage-dashboard/fuehrungsZahlen.ts, src/einsatz/lagekennzahl.rs, frontend/src/wetter/kopfWarnung.ts, frontend/src/wetter/WetterKopfMarke.tsx, frontend/src/api/queryKeys.ts, frontend/src/pages/lage-dashboard/LagebildGrossbild.tsx, frontend/src/pages/lage-dashboard/kennzahlAnzeige.ts, frontend/src/components/grossbild/, frontend/src/pages/einstellungen/EinsatzKennzahlen.tsx]
 ---
 
 ## Überblick
 
-Das Lagebild zeigt, was los ist, auf einem Schirm: ganz oben, was gerade brennt, darunter sechs
+Das Lagebild zeigt, was los ist, auf einem Schirm: ganz oben der akute Handlungsbedarf, darunter sechs
 Kennzahlen, die Gefahren je Gefahrentyp, die Sichtung der Betroffenen, den Strom der jüngsten
-Einträge aus dem Einsatztagebuch und am Fuß den Stand von Lagebericht und Unfallhilfsstellen. Was
+Einträge aus dem Einsatztagebuch und am Fuß den Stand von Lagebericht (Begriffe im Kapitel
+[Lageberichte](lageberichte.md)) und Unfallhilfsstellen. Was
 zu tun ist (Aufträge, Meldungen, offene Vorgänge), zeigt der [Überblick](ueberblick.md). Das
 Lagebild ist eine reine Leseansicht für alle, die den Einsatz sehen; jede Zahl kommt aus dem
 Modul, in dem sie erfasst wird.
@@ -22,7 +23,7 @@ Modul, in dem sie erfasst wird.
    einer Minute mit Alter „Stand 1430 · vor 2 min“); rechts steht, sobald eine erhöhte Warnstufe gilt, der Hinweis
    „Warnstufe …“ und, sobald für den Einsatzort eine Wetterwarnung gilt oder angekündigt ist, ihre
    Marke, etwa „Markantes Wetter Dauerregen bis 21:00 ›“. Die Marke öffnet „Wetter & Pegel“.
-2. Die Zeile „Was brennt“ lesen: dieselbe wie im Überblick, mit offenen Sofortmeldungen ab
+2. Die Zeile „Handlungsbedarf“ lesen: dieselbe wie im Überblick, mit offenen Sofortmeldungen ab
    Eingang, Vermissten, kritischen Abschnitten, überfälligen Rückmeldungen und Fristen (Kapitel
    [Überblick](ueberblick.md)). Ein Eintrag führt in sein Modul, auf die Betroffenen eingegrenzt.
 3. Das Kennzahlenband lesen. Fest stehen „Betroffene“, „Kräfte“, „Vermisste“ und „Einsatzdauer“;
@@ -30,7 +31,7 @@ Modul, in dem sie erfasst wird.
    (siehe Hintergrund).
 4. Die drei Paneele darunter lesen: „Gefahrenmatrix“, „Sichtung“ und „Jüngste ETB-Einträge“.
 
-   ![Lagebild mit der Zeile „Was brennt“, Kennzahlenband, Gefahrenmatrix, Sichtung, jüngsten ETB-Einträgen und Stand](../bilder/lagebild/lagebild.png)
+   ![Lagebild mit der Zeile „Handlungsbedarf“, Kennzahlenband, Gefahrenmatrix, Sichtung, jüngsten ETB-Einträgen und Stand](../bilder/lagebild/lagebild.png)
 
 5. Am Fuß den Stand lesen: der jüngste „Lagebericht“ und „UHS aktiv“ mit den geplanten UHS und
    den Kräften an aktiven UHS, etwa „1 geplant · 3 Kräfte an UHS“.
@@ -53,7 +54,7 @@ Modul, in dem sie erfasst wird.
 Für einen Beamer oder Wandbildschirm im Führungsraum, ab Tablet-Breite:
 
 1. Im Seitenkopf des Lagebilds „Großbild“ wählen. Das Lagebild füllt den Bildschirm ohne Kopfleiste
-   und Navigation: ganz oben die Zeile „Was brennt“, darunter die sechs Kennzahlen groß, dann die
+   und Navigation: ganz oben die Zeile „Handlungsbedarf“, darunter die sechs Kennzahlen groß, dann die
    Gefahren je Typ (in der Reihe Sanitätsdienst der Verlauf), die Sichtung und der Stand mit
    Lagebericht und UHS.
 2. Hat der Browser das Vollbild abgelehnt, steht oben „Vollbild“; es holt das Vollbild nach.
@@ -67,7 +68,7 @@ Für einen Beamer oder Wandbildschirm im Führungsraum, ab Tablet-Breite:
 Das Großbild ist nur zum Ansehen: Nichts darin führt in ein Modul oder ändert etwas. Die Zahlen
 kommen aus derselben Zusammenstellung wie die Seite und laufen live mit. Bei 1920 × 1080 sind die
 Zahlen so groß wie am Lagemonitor, auf einem kleineren oder größeren Bildschirm wächst alles im
-selben Verhältnis mit, ohne Bildlauf. Die Zeile „Was brennt“ zeigt dieselben Einträge wie auf der
+selben Verhältnis mit, ohne Bildlauf. Die Zeile „Handlungsbedarf“ zeigt dieselben Einträge wie auf der
 Seite, nur ohne Sprünge; was nicht in die Breite passt, steht als „+2“ ohne Liste. Die jüngsten
 ETB-Einträge stehen nicht im Großbild. Gehen Alarme oder Hinweise ein, nennt das Großbild nur ihre Zahl („1 Alarm offen“), ohne Titel;
 bearbeitet werden sie nach dem Verlassen in der Alarmzone. Ist das Netz weg oder die Live-Verbindung
@@ -151,7 +152,7 @@ Kennzahlenband: dessen Plätze folgen nur Festlegungen am Einsatz, nie einem Mes
   oder „Verbindung unterbrochen“, ohne Netz oder Server „offline“. Ein berichtigter Eintrag trägt wie im Einsatztagebuch die Marke
   „berichtigt“ und den Sprung „→ Nr. …“ auf die jüngste Berichtigung.
 - **Aufträge und Meldungen** stehen nicht im Lagebild, sondern im Überblick; was davon überfällig
-  ist, nennt die Zeile „Was brennt“.
+  ist, nennt die Zeile „Handlungsbedarf“.
 
 ### Gesperrte Module und ohne Netz
 

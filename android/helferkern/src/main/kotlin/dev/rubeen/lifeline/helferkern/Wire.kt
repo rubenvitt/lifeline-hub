@@ -325,6 +325,9 @@ object Wire {
     /** Liste aus `GET /api/helper-devices/me/incidents`. */
     fun heimatEinsaetze(text: String): List<HeimatEinsatz>? = lies { json.decodeFromString<List<HeimatEinsatz>>(text) }
 
+    /** Liste aus `GET /api/helper-devices/me/triage/incidents` („An Hub senden“, LLH-2447). */
+    fun sendeziele(text: String): List<Heimatsendeziel>? = lies { json.decodeFromString<List<Heimatsendeziel>>(text) }
+
     /** Liste aus `GET /api/devices/me/tasks`. */
     fun auftraege(text: String): List<HelperTask>? = lies { json.decodeFromString<HelperTaskList>(text).tasks }
 

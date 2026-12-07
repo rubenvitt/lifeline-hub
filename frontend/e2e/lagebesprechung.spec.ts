@@ -229,7 +229,7 @@ test.describe('LLH-1111: Lagebesprechung am Handy', () => {
         ...['Termin', 'Vorbereitung', 'Verlauf'].map((n) => paneel(page, n)),
         ...(await schnellwahl.all()),
         paneel(page, 'Termin').getByRole('textbox', { name: 'Termin wählen' }),
-        page.getByRole('button', { name: 'In Lagebericht übernehmen' }),
+        page.getByRole('button', { name: 'Lagevortrag anlegen' }),
       ],
       'Lagebesprechung (Admin)',
     );
@@ -244,7 +244,7 @@ test.describe('LLH-1111: Lagebesprechung am Handy', () => {
     await page.goto(lagebesprechungPfad(id));
     await seiteSteht(page, id);
 
-    // Vorbedingung des Rollenzweigs: Hinweis steht, Schnellwahl gesperrt, keine Übernahme.
+    // Vorbedingung des Rollenzweigs: Hinweis steht, Schnellwahl gesperrt, kein Lagevortrag anlegen.
     await rechteHinweisSteht(page);
     // Die Schnellwahl ohne „In Kalender übernehmen“: der Knopf ist bewusst nur an Lesen
     // gebunden (LLH-1196, p133o8h2-Design), ein Beobachter darf den Termin exportieren.
@@ -260,8 +260,8 @@ test.describe('LLH-1111: Lagebesprechung am Handy', () => {
       ).toBeDisabled();
     }
     await expect(
-      page.getByRole('button', { name: 'In Lagebericht übernehmen' }),
-      'Vorbedingung: ohne Schreibrecht keine Übernahme',
+      page.getByRole('button', { name: 'Lagevortrag anlegen' }),
+      'Vorbedingung: ohne Schreibrecht kein „Lagevortrag anlegen“',
     ).toHaveCount(0);
 
     await keinQuerlauf(

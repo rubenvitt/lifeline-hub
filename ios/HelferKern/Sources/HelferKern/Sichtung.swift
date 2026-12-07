@@ -2,7 +2,7 @@ import Foundation
 
 // Sichtung am Handy (Zunder LLH-2445, Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156,
 // `src/helfer/sichtung.rs`). Ersteintreffende sichten ohne Server und ohne Einsatz; alles liegt
-// nur auf diesem Handy, bis „An Hub senden“ (LLH-2447) es weitergibt. Gemeinsame Fälle:
+// nur auf diesem Handy, bis „An Hub senden“ (LLH-2447, `SichtungSenden.swift`) es weitergibt. Gemeinsame Fälle:
 // `src-tauri/faelle/helfer-sichtung.json`.
 
 /// Kategorie einer Sichtung; die Werte sind die Drahtform des Servers (`category`).
@@ -69,6 +69,8 @@ public struct Sichtungspatient: Codable, Equatable, Sendable, Identifiable {
     public var sichtungen: [Sichtungseintrag]
     /// Letzte Änderung (Sichtung oder Notiz); ordnet die Liste.
     public var geaendert: Date
+    /// Quittung des Hubs der aktuellen Verbindung (LLH-2447); fehlt in älteren Ablagen.
+    public var quittung: Hubquittung? = nil
 
     public var id: String { clientId }
 
@@ -88,6 +90,7 @@ public struct Sichtungspatient: Codable, Equatable, Sendable, Identifiable {
         case gesichtetVon = "triaged_by"
         case sichtungen = "triages"
         case geaendert = "changed_at"
+        case quittung = "receipt"
     }
 }
 
@@ -180,6 +183,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
     public var patienten: [Sichtungspatient]
     /// Zuletzt vergebene laufende Zahl ohne Tasche.
     public var laufend: Int
+    /// Der Einsatz, an den die Sichtungslage geht (LLH-2447); fehlt ohne „An Hub senden“.
+    public var verbindung: Hubverbindung?
 
     enum CodingKeys: String, CodingKey {
         case kuerzel = "prefix"
@@ -187,6 +192,7 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
         case geaendert = "changed_at"
         case patienten = "patients"
         case laufend = "provisional_count"
+        case verbindung = "hub"
     }
 
     public init(kuerzel: String, jetzt: Date) {
@@ -266,8 +272,10 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
             .map(\.element)
     }
 
+    /// Verbunden oder vorgemerkt und noch etwas offen: nie (E6, erst nach voller Quittung des Hubs).
     public func isAbgelaufen(jetzt: Date) -> Bool {
-        jetzt.timeIntervalSince(geaendert) >= Self.frist
+        if let v = verbindung, v.stand != .geloest, !offene.isEmpty { return false }
+        return jetzt.timeIntervalSince(geaendert) >= Self.frist
     }
 
     // MARK: Ändern
@@ -348,7 +356,8 @@ public struct Sichtungslage: Codable, Equatable, Sendable {
     }
 
     /// Trägt den Fundort nach, wenn die Messung erst nach dem Erfassen kommt; einmal, ein
-    /// vorhandener Fundort bleibt. Keine Änderung im Sinn der Frist.
+    /// vorhandener Fundort bleibt. Keine Änderung im Sinn der Frist; verbunden macht er den Patienten
+    /// wieder offen (`isOffen`).
     public mutating func setzeFundort(clientId: String, fundort: Fundort) {
         guard let i = patienten.firstIndex(where: { $0.clientId == clientId }),
             patienten[i].fundort == nil

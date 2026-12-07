@@ -68,7 +68,7 @@ for (const [ansicht, groesse] of Object.entries(ANSICHTEN)) {
 
     await page.goto(`/einsaetze/${einsatzId}/ueberblick`);
     // Vorbedingung: die Lage-Abfrage hängt, die Alarmzeile steht, darunter noch nichts.
-    await expect(page.getByRole('status', { name: 'Was brennt' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Handlungsbedarf' })).toBeVisible();
     await expect.poll(() => gehalten).toBeGreaterThan(0);
     await expect(startliste(page)).toHaveCount(0);
     await expect(page.locator('[data-lfh="ueberblick-paneele"]')).toHaveCount(0);

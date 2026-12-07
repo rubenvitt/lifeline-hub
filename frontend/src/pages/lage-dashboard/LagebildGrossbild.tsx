@@ -13,7 +13,7 @@ import {
 } from '../../components/grossbild';
 import { AlarmZeile, useRollen } from '../../components/instrument';
 import { modulName } from '../../einsatz/modulRegistry';
-import type { AlarmZeilenDaten } from '../../lage/useWasBrennt';
+import type { AlarmZeilenDaten } from '../../lage/useAlarmZeile';
 import { sichtung, warnstufeBalkenFarbe } from '../../theme/statusFarben';
 import { sichtungsfarben } from '../../theme/tokens';
 import { NICHT_FREIGEGEBEN } from './fuehrungsZahlen';
@@ -67,7 +67,7 @@ interface LagebildGrossbildProps {
   };
   fuehrung: readonly KennzahlAnzeige[];
   /**
-   * Die Alarmzeile der Seite, wie `useWasBrennt` sie dort liefert (LLH-1931, ADR-0057, design.md D1
+   * Die Alarmzeile der Seite, wie `useAlarmZeile` sie dort liefert (LLH-1931, ADR-0057, design.md D1
    * der Change `t14j0wpt-alarmzeile-grossbild`): kein zweiter Abruf, keine zweite Uhr.
    */
   alarm: Pick<AlarmZeilenDaten, 'eintraege' | 'stand' | 'fehlend'>;
@@ -81,7 +81,7 @@ interface LagebildGrossbildProps {
  * Die Seite reicht ihre schon berechneten Werte herein, das Großbild rechnet nichts selbst: das Band
  * und der Stand (Lagebericht, UHS) kommen als {@link KennzahlAnzeige} aus `kennzahlAnzeige.ts`, Gefahren,
  * Sichtung und Verlauf aus denselben Verdichtungen wie die Paneele. Aufteilung bei 16:9: ganz oben die
- * Alarmzeile „Was brennt“ der Seite in der Größe `grossbild`, ohne Sprünge (LLH-1931), das Band in
+ * Alarmzeile „Handlungsbedarf“ der Seite in der Größe `grossbild`, ohne Sprünge (LLH-1931), das Band in
  * drei Spalten und zwei Reihen, darunter Gefahren (oder der Verlauf in der Reihe
  * „Sanitätsdienst“), Sichtung und Stand. Der Meldungsstrom fehlt: ETB-Text ist aus 3 m
  * kein Lagewert.
@@ -105,7 +105,7 @@ export default function LagebildGrossbild({
       einsatz={einsatz}
       onVerlassen={onVerlassen}
     >
-      <KachelGrenze titel="Was brennt" form="gross" neuversuch={meta}>
+      <KachelGrenze titel="Handlungsbedarf" form="gross" neuversuch={meta}>
         <div style={{ flexShrink: 0 }}>
           <AlarmZeile daten={alarm} groesse="grossbild" />
         </div>

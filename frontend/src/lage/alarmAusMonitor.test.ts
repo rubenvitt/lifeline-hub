@@ -3,7 +3,7 @@ import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
 import type { LagemonitorAnzeige } from '../api/types';
 import { alarmAusMonitor } from './alarmAusMonitor';
-import { wasBrennt, type WasBrenntQuellen } from './wasBrennt';
+import { buildAlarmZeile, type AlarmQuellen } from './alarmZeile';
 
 dayjs.extend(utc);
 
@@ -11,7 +11,7 @@ const JETZT = dayjs.utc('2026-11-16 14:10:00');
 
 describe('alarmAusMonitor (LLH-1743, D5)', () => {
   it('derselbe Fall über Browser-Quellen und Monitor ergibt dieselbe Zeile (LLH-1929: mit Ausfall)', () => {
-    const browser: WasBrenntQuellen = {
+    const browser: AlarmQuellen = {
       meldungen: {
         zustand: 'daten',
         wert: {
@@ -66,17 +66,18 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
         ruhe_zu_kurz: [],
       },
     } as unknown as LagemonitorAnzeige;
-    const ohneBezug = (q: WasBrenntQuellen) =>
-      wasBrennt(q, JETZT).eintraege.map(({ art, rolle, text, voll }) => ({
+    const ohneBezug = (q: AlarmQuellen) =>
+      buildAlarmZeile(q, JETZT).eintraege.map(({ art, rolle, text, voll }) => ({
         art,
         rolle,
         text,
         voll,
       }));
     expect(ohneBezug(alarmAusMonitor(monitor))).toEqual(ohneBezug(browser));
-    expect(wasBrennt(alarmAusMonitor(monitor), JETZT).stand).toBe('vollstaendig');
+    expect(buildAlarmZeile(alarmAusMonitor(monitor), JETZT).stand).toBe('vollstaendig');
     expect(
-      wasBrennt(alarmAusMonitor(monitor), JETZT).eintraege.find((e) => e.art === 'ausfall')?.text,
+      buildAlarmZeile(alarmAusMonitor(monitor), JETZT).eintraege.find((e) => e.art === 'ausfall')
+        ?.text,
     ).toBe('Ausfall: Sanitätszug, Logistiktrupp +1');
   });
 
@@ -96,7 +97,7 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
     } as unknown as LagemonitorAnzeige;
     expect(alarmAusMonitor(lage).ausfall).toBeNull();
     expect(alarmAusMonitor(lage).dienst).toBeNull();
-    expect(wasBrennt(alarmAusMonitor(lage), JETZT).stand).toBe('vollstaendig');
+    expect(buildAlarmZeile(alarmAusMonitor(lage), JETZT).stand).toBe('vollstaendig');
   });
 
   it('ausgeblendete Quellen sind gesperrt, nicht unvollständig (LLH-1964)', () => {
@@ -119,22 +120,22 @@ describe('alarmAusMonitor (LLH-1743, D5)', () => {
     expect(quellen.auftraege).toEqual({ zustand: 'gesperrt' });
     expect(quellen.vermisst).toEqual({ zustand: 'gesperrt' });
     expect(quellen.ausfall).toEqual({ zustand: 'gesperrt' });
-    const w = wasBrennt(quellen, JETZT);
+    const w = buildAlarmZeile(quellen, JETZT);
     expect(w.stand).toBe('vollstaendig');
     expect(w.eintraege.map((e) => e.art)).toEqual(['sofort']);
   });
 
   it('ohne Antwort lädt die Zeile', () => {
-    expect(wasBrennt(alarmAusMonitor(undefined), JETZT).stand).toBe('laedt');
+    expect(buildAlarmZeile(alarmAusMonitor(undefined), JETZT).stand).toBe('laedt');
   });
 
   it('gescheiterter Abruf ohne Daten: unvollständig statt „lädt“ (Review)', () => {
-    expect(wasBrennt(alarmAusMonitor(undefined, true), JETZT).stand).toBe('unvollstaendig');
+    expect(buildAlarmZeile(alarmAusMonitor(undefined, true), JETZT).stand).toBe('unvollstaendig');
   });
 
   it('Antwort ohne Block `alarm`: unvollständig, die Vermissten bleiben', () => {
     const lage = { betroffene: { vermisst: 2 } } as unknown as LagemonitorAnzeige;
-    const w = wasBrennt(alarmAusMonitor(lage), JETZT);
+    const w = buildAlarmZeile(alarmAusMonitor(lage), JETZT);
     expect(w.stand).toBe('unvollstaendig');
     expect(w.eintraege.map((e) => e.text)).toEqual(['2 vermisst']);
   });

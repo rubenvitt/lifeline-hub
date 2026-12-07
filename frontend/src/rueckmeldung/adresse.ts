@@ -2,18 +2,19 @@ import { matchRoutes, type RouteObject } from 'react-router';
 import { huellePlatform, inHuelle } from '../huelle/faehigkeiten';
 
 /**
- * Der Rückmeldeweg (LLH-1549): „Rückmeldung geben“ in der Übersicht der Hilfe (seit LLH-1642,
- * vorher ein Eintrag im Benutzermenü) öffnet das Issue-Formular im
- * öffentlichen Repo, vorbefüllt mit Version, Oberfläche und dem Bereich der App. Ein Workflow
- * wirft jedes Issue in Zunder ein (`.github/workflows/rueckmeldung.yml`).
+ * Der Rückmeldeweg (LLH-2285, vorher LLH-1549): „E-Mail schreiben“ in der Übersicht der Hilfe
+ * öffnet eine E-Mail an {@link RUECKMELDUNG_EMAIL}, vorbefüllt mit Version, Oberfläche und dem
+ * Bereich der App. Dieselben Angaben stehen daneben zum Kopieren, für Rechner ohne Mailprogramm.
+ * Das GitHub-Formular verlangte eine Anmeldung bei GitHub und ist nicht mehr verlinkt.
  *
- * NUR DAS ROUTENMUSTER (`/einsatz/:id/etb`), nie der echte Pfad: Das Issue ist öffentlich, und
- * Kennungen aus dem Einsatz verlassen die Installation nicht. Kein Name, kein Einsatz, kein
- * Server. Die Feld-`id`s stehen in `.github/ISSUE_TEMPLATE/rueckmeldung.yml` und dürfen sich nur
- * gemeinsam ändern.
+ * NUR DAS ROUTENMUSTER (`/einsatz/:id/etb`), nie der echte Pfad: Eine Mail wird weitergeleitet,
+ * und Kennungen aus dem Einsatz verlassen die Installation nicht. Kein Name, kein Einsatz, kein
+ * Server.
  */
-export const RUECKMELDUNG_FORMULAR =
-  'https://github.com/rubenvitt/lifeline-hub/issues/new?template=rueckmeldung.yml';
+export const RUECKMELDUNG_EMAIL = 'rueckmeldung@lifeline-hub.de';
+
+/** Betreff der vorbefüllten E-Mail. */
+const BETREFF = 'Rückmeldung';
 
 let gemerkteRouten: RouteObject[] | null = null;
 
@@ -59,32 +60,50 @@ const OBERFLAECHE_JE_PLATTFORM: Readonly<Record<string, string>> = {
 };
 
 /**
- * Oberfläche im Formular nach der Plattform der Hülle. Eine Hülle ohne oder mit unbekannter
- * Plattform (Desktop-Hülle vor LLH-1982) heißt „Desktop-App“.
+ * Oberfläche nach der Plattform der Hülle. Eine Hülle ohne oder mit unbekannter Plattform
+ * (Desktop-Hülle vor LLH-1982) heißt „Desktop-App“; am gekoppelten Gerät steht das Gerät davor.
  */
-function oberflaecheText(huelle: boolean, platform: string | null): string {
+function oberflaecheText(huelle: boolean, platform: string | null, geraet: boolean): string {
   const bekannt = platform ? OBERFLAECHE_JE_PLATTFORM[platform] : undefined;
-  if (bekannt) return bekannt;
-  return huelle ? 'Desktop-App' : 'Browser';
+  const oberflaeche = bekannt ?? (huelle ? 'Desktop-App' : 'Browser');
+  return geraet ? `Gekoppeltes Gerät · ${oberflaeche}` : oberflaeche;
 }
 
-export function rueckmeldungsAdresse({
+/**
+ * Die Angaben zur Rückmeldung, eine Zeile je Angabe; ohne passende Route fehlt der Bereich.
+ * Stehen in der Hilfe zum Kopieren und im Text der vorbefüllten E-Mail.
+ */
+export function rueckmeldungsAngaben({
   version,
   pfad,
   routen = gemerkteRouten,
   huelle = inHuelle(),
   platform = huellePlatform(),
+  geraet = false,
 }: {
   version: string;
   pfad: string;
   routen?: RouteObject[] | null;
   huelle?: boolean;
   platform?: string | null;
+  geraet?: boolean;
 }): string {
-  const adresse = new URL(RUECKMELDUNG_FORMULAR);
-  adresse.searchParams.set('version', version);
-  adresse.searchParams.set('oberflaeche', oberflaecheText(huelle, platform));
+  const zeilen = [
+    `Version: ${version}`,
+    `Oberfläche: ${oberflaecheText(huelle, platform, geraet)}`,
+  ];
   const muster = routen ? routenMuster(routen, pfad) : '';
-  if (muster) adresse.searchParams.set('seite', muster);
-  return adresse.toString();
+  if (muster) zeilen.push(`Bereich der App: ${muster}`);
+  return zeilen.join('\n');
+}
+
+/**
+ * `mailto:` an die Rückmeldeadresse mit Betreff und den Angaben im Text, dahinter Platz für die
+ * Beobachtung. `encodeURIComponent` statt `URLSearchParams`: Mailprogramme lesen `+` nicht als
+ * Leerzeichen.
+ */
+export function rueckmeldungsMailto(angaben: string): string {
+  const betreff = encodeURIComponent(BETREFF);
+  const text = encodeURIComponent(`${angaben}\n\n`);
+  return `mailto:${RUECKMELDUNG_EMAIL}?subject=${betreff}&body=${text}`;
 }

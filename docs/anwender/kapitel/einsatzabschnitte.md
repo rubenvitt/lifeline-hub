@@ -179,9 +179,9 @@ Einsatz lesen; ein Modul braucht es dafür nicht. „Auf Karte zeigen ›“ ste
 lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
 
-### Kritische Abschnitte in der Zeile „Was brennt“
+### Kritische Abschnitte in der Zeile „Handlungsbedarf“
 
-Ein kritischer Abschnitt steht in der Zeile „Was brennt“. Bei genau einem führt der Eintrag auf
+Ein kritischer Abschnitt steht in der Zeile „Handlungsbedarf“. Bei genau einem führt der Eintrag auf
 diesen Abschnitt, bei mehreren auf die Gliederung mit nur den kritischen Abschnitten und ihren
 Über-Abschnitten: darüber steht „Gefiltert“ mit „kritisch“, gewählt ist der erste kritische.
 „Filter zurücksetzen“ und der Wechsel auf „Organigramm“ zeigen wieder alle.

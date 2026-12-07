@@ -976,6 +976,7 @@ function FuehrungsstellePaneel({
                       vermerk={fs.vermerke?.einsatzleiter}
                       praesenz={praesenzVon(einsatzId, 'fuehrungsstelle', 'einsatzleiter')}
                       einsatzId={einsatzId}
+                      alarmzeit={einsatz.begonnen_at}
                       fs={fs}
                       darfSchreiben={darfSchreiben}
                       onSpeichern={(einsatzleiter, alt) =>

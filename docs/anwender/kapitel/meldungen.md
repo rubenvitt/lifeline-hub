@@ -272,7 +272,7 @@ Alarm „Bestätigung ausstehend“, wie beim Eingang mit Absender und Anfang de
 der Bestätigung schließt die Erinnerung
 (Kapitel [Erinnerungen](erinnerungen.md)).
 
-Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Was brennt“
+Die Einträge „Sofortmeldung“, „Bestätigung überfällig“ und „dringend“ der Zeile „Handlungsbedarf“
 öffnen die Meldungen auf die Betroffenen eingegrenzt, ebenso die Kennzahlen „Unbearbeitet“ und
 „Bestätigung überfällig“ über der Liste; ist dort eine Richtung gewählt, bleibt sie stehen. Über
 der Liste steht „Gefiltert“ mit „Sofortmeldungen“, „Bestätigung überfällig“, „dringend“ oder

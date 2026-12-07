@@ -96,7 +96,21 @@ enum class Testzustand(val wert: String) {
     SICHTUNG_PATIENT("sichtung-patient"),
 
     /** Übersicht mit der Rückfrage „Sichtung beenden?“. */
-    SICHTUNG_BEENDEN("sichtung-beenden");
+    SICHTUNG_BEENDEN("sichtung-beenden"),
+
+    // An Hub senden (LLH-2447, wie iOS).
+
+    /** Seite „An Hub senden“ über der Übersicht ohne Verbindung, mit einem sendbaren und einem gespiegelten Einsatz. */
+    SICHTUNG_SENDEN("sichtung-senden"),
+
+    /** Übersicht verbunden: Rückmeldung der Übergabe, R-Nummern und ein offener Patient. */
+    SICHTUNG_VERBUNDEN("sichtung-verbunden"),
+
+    /** Übersicht vorgemerkt: die Einsatzleitung hat die Anmeldung noch nicht bestätigt. */
+    SICHTUNG_VORGEMERKT("sichtung-vorgemerkt"),
+
+    /** Übersicht nicht zustellbar: der Einsatz ist beendet. */
+    SICHTUNG_NICHT_ZUSTELLBAR("sichtung-nicht-zustellbar");
 
     companion object {
         const val EXTRA = "lifeline.helfer.testzustand"

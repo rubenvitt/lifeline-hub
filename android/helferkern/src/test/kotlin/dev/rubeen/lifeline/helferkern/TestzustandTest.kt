@@ -29,7 +29,8 @@ class TestzustandTest {
                 "auftraege", "mitteilungen-aus", "auftrag-offen", "auftrag-angenommen", "auftrag-ablehnen",
                 "auftrag-erledigen", "auftrag-abgelehnt", "auftrag-erledigt", "auftrag-aufgehoben", "schritt-fehler",
                 "sichtung-zuhause", "sichten-nummer", "sichten-kategorie", "sichten-gespeichert",
-                "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden",
+                "sichtung-uebersicht", "sichtung-patient", "sichtung-beenden", "sichtung-senden",
+                "sichtung-verbunden", "sichtung-vorgemerkt", "sichtung-nicht-zustellbar",
             ),
             Testzustand.entries.map { it.wert },
         )

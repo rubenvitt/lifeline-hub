@@ -100,6 +100,17 @@ interface Verbindung {
 
     /** „Ich bin dabei“: 201 mit Set-Cookie und Zustand wie das Einlösen. */
     fun beitreten(einsatzId: Long, beitreten: Beitreten): Rueckmeldung
+
+    // An Hub senden (LLH-2447): der Body kommt roh aus dem Kern (`Sendeauftrag.kodiert`).
+
+    /** Einsätze der Heimat, an die eine Sichtung gehen kann; nur freigeschaltet. */
+    fun sendeziele(): Rueckmeldung
+
+    /** Sichtung an einen Einsatz der Heimat (Geräteschlüssel). */
+    fun sichtungSenden(einsatzId: Long, body: String): Rueckmeldung
+
+    /** Sichtung über die Kopplung (Sitzung); 403 `not_confirmed` vor der Bestätigung beendet sie nicht. */
+    fun sichtungSendenKopplung(body: String): Rueckmeldung
 }
 
 /**
@@ -153,6 +164,15 @@ class Serververbindung(
 
     override fun beitreten(einsatzId: Long, beitreten: Beitreten): Rueckmeldung =
         anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/join", Wire.beitreten(beitreten))
+
+    // An Hub senden (LLH-2447, src/helfer/sichtung.rs): der Body geht roh, wie der Kern ihn baut.
+
+    override fun sendeziele(): Rueckmeldung = anfrage("GET", "api/helper-devices/me/triage/incidents")
+
+    override fun sichtungSenden(einsatzId: Long, body: String): Rueckmeldung =
+        anfrage("POST", "api/helper-devices/me/incidents/$einsatzId/triage", body)
+
+    override fun sichtungSendenKopplung(body: String): Rueckmeldung = anfrage("POST", "api/devices/me/triage", body)
 
     // Aufträge (ADR-0111, src/routes/helfer.rs).
 

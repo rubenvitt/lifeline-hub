@@ -17,14 +17,17 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,12 +78,23 @@ import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Fundort
+import dev.rubeen.lifeline.helferkern.Hubband
 import dev.rubeen.lifeline.helferkern.LifelineFarbe
+import dev.rubeen.lifeline.helferkern.Loesegrund
 import dev.rubeen.lifeline.helferkern.NummerArt
 import dev.rubeen.lifeline.helferkern.Paar
+import dev.rubeen.lifeline.helferkern.Sendeweg
+import dev.rubeen.lifeline.helferkern.Sendeziel
 import dev.rubeen.lifeline.helferkern.Sichtungskategorie
+import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.Sichtungspatient
 import dev.rubeen.lifeline.helferkern.Sichtungszaehler
+import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
+import dev.rubeen.lifeline.helferkern.Verbindungsstand
+import dev.rubeen.lifeline.helferkern.Zustellung
+import dev.rubeen.lifeline.helferkern.band
+import dev.rubeen.lifeline.helferkern.offene
+import dev.rubeen.lifeline.helferkern.zustellung
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -89,7 +103,8 @@ import java.util.Locale
 
 // Sichtung am Handy (LLH-2446, Entwurf LLH-2443; Gegenstück zu `SichtungSeiten.swift` aus
 // LLH-2445): Karte auf Willkommen und Zuhause, „Patient sichten“ (PAT-Nummer, Kategorie,
-// gespeichert), Übersicht, Patient mit Verlauf, „Sichtung beenden“ und „Als PDF teilen“. Was gilt,
+// gespeichert), Übersicht, Patient mit Verlauf, „Sichtung beenden“ und „Als PDF teilen“; dazu „An Hub
+// senden“ (LLH-2447: Knopf, Band, Übergabe, Liste der Einsätze, „Nicht mehr senden“). Was gilt,
 // entscheidet `Sichtungslage` im Kern; die Seiten zeigen nur an. Sie liegen als Vollbild-Ebene über
 // jeder Phase der App (`SichtungEbene` in `Wurzel`), auch vor der Einrichtung (E1).
 
@@ -209,7 +224,7 @@ fun Sichtungskarte(sichtung: SichtungsModell, onSichten: () -> Unit) {
                     )
                 }
                 Zaehlerraster(lage.zaehler)
-                NurAufDiesemHandy()
+                if (lage.verbindung == null) NurAufDiesemHandy()
             }
             Hauptknopf(Anzeige.PATIENT_SICHTEN, onClick = onSichten, modifier = Modifier.testTag("patient-sichten"), rolle = Knopfrolle.ALARM)
         }
@@ -259,6 +274,7 @@ fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> U
                 Ansicht.UEBERSICHT -> {
                     val offen = sichtung.offenerPatient?.let { id -> sichtung.lage?.patient(id) }
                     when {
+                        sichtung.isSendenOffen -> SendenSeite(sichtung)
                         offen != null && sichtung.nachsichtenFuer == offen.clientId -> NachsichtenSeite(sichtung, offen.clientId)
                         offen != null -> PatientSeite(sichtung, offen)
                         else -> SichtungUebersicht(sichtung, onSichten)
@@ -288,7 +304,14 @@ private fun SichtungUebersicht(sichtung: SichtungsModell, onSichten: () -> Unit)
         UebersichtKopf(sichtung, onTeilen = { teilen() })
         val lage = sichtung.lage ?: return@Seite
         Zaehlerraster(lage.zaehler)
-        NurAufDiesemHandy()
+        val verbindung = lage.verbindung
+        if (verbindung == null) {
+            NurAufDiesemHandy()
+            Nebenknopf(Anzeige.AN_HUB_SENDEN, onClick = { sichtung.anHubSenden() }, modifier = Modifier.testTag("an-hub-senden"))
+        } else {
+            Hubbandfeld(lage.band, verbindung.stichwort, onErneut = { sichtung.anHubSenden() })
+        }
+        sichtung.uebergabe?.let { Uebergabefeld(it) }
         sichtung.meldung?.let { Hinweis(it) }
         Hauptknopf(Anzeige.PATIENT_SICHTEN, onClick = onSichten, modifier = Modifier.testTag("patient-sichten"), rolle = Knopfrolle.ALARM)
         if (lage.patienten.isEmpty()) {
@@ -297,7 +320,7 @@ private fun SichtungUebersicht(sichtung: SichtungsModell, onSichten: () -> Unit)
             Liste {
                 lage.liste.forEachIndexed { i, p ->
                     if (i > 0) Trennlinie()
-                    Patientenzeile(p, onClick = { sichtung.offenerPatient = p.clientId })
+                    Patientenzeile(p, lage.zustellung(p), onClick = { sichtung.offenerPatient = p.clientId })
                 }
             }
         }
@@ -308,7 +331,7 @@ private fun SichtungUebersicht(sichtung: SichtungsModell, onSichten: () -> Unit)
             onDismissRequest = { sichtung.beendenFragen = false },
             shape = eckig,
             title = { Text(Anzeige.BEENDEN_FRAGE) },
-            text = { Text(Anzeige.BEENDEN_TEXT) },
+            text = { Text(beendenText(sichtung.lage)) },
             confirmButton = {
                 TextButton(onClick = { sichtung.beenden() }, modifier = Modifier.testTag("beenden-loeschen")) {
                     Text(Anzeige.LOESCHEN, color = farbe.alarmText)
@@ -320,6 +343,87 @@ private fun SichtungUebersicht(sichtung: SichtungsModell, onSichten: () -> Unit)
                 }
             },
         )
+    }
+    val verbindung = sichtung.lage?.verbindung
+    if (sichtung.nichtMehrSendenFragen && verbindung != null) {
+        AlertDialog(
+            onDismissRequest = { sichtung.nichtMehrSendenFragen = false },
+            shape = eckig,
+            title = { Text(Anzeige.nichtMehrSendenFrage(verbindung.stichwort)) },
+            text = { Text(Anzeige.NICHT_MEHR_SENDEN_TEXT) },
+            confirmButton = {
+                TextButton(onClick = { sichtung.nichtMehrSenden() }, modifier = Modifier.testTag("nicht-mehr-senden-bestaetigen")) {
+                    Text(Anzeige.NICHT_MEHR_SENDEN, color = farbe.alarmText)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sichtung.nichtMehrSendenFragen = false }, modifier = Modifier.testTag("nicht-mehr-senden-abbrechen")) {
+                    Text(Anzeige.ABBRECHEN)
+                }
+            },
+        )
+    }
+}
+
+/** Text der Rückfrage „Sichtung beenden?“; was noch nicht beim Hub ist, steht davor (LLH-2447). */
+internal fun beendenText(lage: Sichtungslage?): String {
+    val offen = lage?.takeIf { it.verbindung != null }?.offene?.size ?: 0
+    return if (offen > 0) Anzeige.nochNichtBeimHubSatz(offen) + " " + Anzeige.BEENDEN_TEXT else Anzeige.BEENDEN_TEXT
+}
+
+/** Band über der Liste, solange die Sichtung an einen Einsatz geht; gelöst mit „Erneut an Hub senden“. */
+@Composable
+private fun Hubbandfeld(band: Hubband, stichwort: String, onErneut: () -> Unit) {
+    val (titel, text) = Anzeige.band(band, stichwort) ?: return
+    val (linie, flaeche) = when (band) {
+        Hubband.AllesUebermittelt -> farbe.normalText to farbe.normalFlaeche
+        is Hubband.Offen -> farbe.bedienText to farbe.bedienFlaeche
+        Hubband.Vorgemerkt -> farbe.achtungText to farbe.achtungFlaeche
+        is Hubband.Geloest ->
+            if (band.grund == Loesegrund.VON_HAND) farbe.text2 to farbe.flaeche2 else farbe.alarmText to farbe.alarmFlaeche
+        Hubband.Keins -> return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .background(flaeche, eckig)
+                .semantics(mergeDescendants = true) {}
+                .testTag("hub-band"),
+        ) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(linie))
+            Column(modifier = Modifier.padding(Abstand.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titel, style = Stil.kartentitel, color = if (band is Hubband.Geloest) linie else farbe.text)
+                Text(text, style = Stil.klein, color = farbe.text2)
+            }
+        }
+        if (band is Hubband.Geloest) {
+            Nebenknopf(Anzeige.ERNEUT_SENDEN, onClick = onErneut, modifier = Modifier.testTag("erneut-senden"))
+        }
+    }
+}
+
+/** Rückmeldung nach der Übergabe: „Übermittelt“, die Zahlen und die Nummern, die der Hub mehrfach kennt. */
+@Composable
+private fun Uebergabefeld(e: Uebergabeergebnis) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(farbe.normalFlaeche, eckig)
+            .semantics(mergeDescendants = true) {}
+            .testTag("uebergabe"),
+    ) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(farbe.normalText))
+        Column(modifier = Modifier.padding(Abstand.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.xs)) {
+                Icon(painterResource(R.drawable.symbol_haken), contentDescription = null, tint = farbe.normalText, modifier = Modifier.size(16.dp))
+                Text(Anzeige.UEBERMITTELT, style = Stil.kartentitel, color = farbe.normalText)
+            }
+            Text(Anzeige.uebergabe(e), style = Stil.klein, color = farbe.text)
+            Anzeige.mehrfach(e)?.let { Text(it, style = Stil.klein, color = farbe.text2) }
+        }
     }
 }
 
@@ -356,6 +460,13 @@ private fun UebersichtKopf(sichtung: SichtungsModell, onTeilen: () -> Unit) {
                         onTeilen()
                     }
                 }
+                val verbindung = sichtung.lage?.verbindung
+                if (verbindung != null && verbindung.stand != Verbindungsstand.GELOEST) {
+                    Menueeintrag(R.drawable.symbol_kein_netz, Anzeige.NICHT_MEHR_SENDEN, farbe.text, "nicht-mehr-senden") {
+                        offen = false
+                        sichtung.nichtMehrSendenFragen = true
+                    }
+                }
                 Menueeintrag(R.drawable.symbol_loeschen, Anzeige.SICHTUNG_BEENDEN, farbe.alarmText, "sichtung-beenden") {
                     offen = false
                     sichtung.beendenFragen = true
@@ -376,7 +487,7 @@ private fun Menueeintrag(@DrawableRes symbol: Int, text: String, schrift: Color,
 }
 
 @Composable
-private fun Patientenzeile(p: Sichtungspatient, onClick: () -> Unit) {
+private fun Patientenzeile(p: Sichtungspatient, zustellung: Zustellung, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -393,8 +504,109 @@ private fun Patientenzeile(p: Sichtungspatient, onClick: () -> Unit) {
             Text(p.nummer, style = Stil.wert, color = farbe.text)
             if (p.isNachgesichtet) Text(Anzeige.NACHGESICHTET, style = Stil.klein, color = farbe.gedaempft)
         }
-        Text(uhrzeit(p.geaendert), style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily), color = farbe.gedaempft)
+        // Uhrzeit, darunter der Stand beim Hub (LLH-2447): R-Nummer, „offen“ oder „nicht zugestellt“;
+        // ohne Verbindung nichts. Untereinander wie iOS, damit die Nummer ihre Breite behält.
+        Column(horizontalAlignment = Alignment.End) {
+            Text(uhrzeit(p.geaendert), style = Stil.klein.copy(fontFamily = Stil.wert.fontFamily), color = farbe.gedaempft)
+            Anzeige.zustellung(zustellung)?.let { kennung ->
+                Text(
+                    kennung,
+                    modifier = Modifier.testTag("zustellung"),
+                    style = Stil.klein,
+                    color = when (zustellung) {
+                        Zustellung.NichtZugestellt -> farbe.alarmText
+                        is Zustellung.Quittiert -> farbe.text2
+                        else -> farbe.gedaempft
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
         Icon(painterResource(R.drawable.symbol_weiter_klein), contentDescription = null, tint = farbe.gedaempft, modifier = Modifier.size(16.dp))
+    }
+}
+
+// An Hub senden
+
+/**
+ * „An Hub senden“ (LLH-2447): die Einsätze der Kopplung und der Heimat; ein Tipp auf einen sendbaren
+ * fragt nach („An … senden?“). Zurück (Taste oder Knopf) führt zur Übersicht.
+ */
+@Composable
+private fun SendenSeite(sichtung: SichtungsModell) {
+    Seite(modifier = Modifier.testTag("senden-seite")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
+            Eckknopf(R.drawable.symbol_zurueck, Anzeige.ZURUECK, onClick = { sichtung.schliesseSenden() }, modifier = Modifier.testTag("zurueck"))
+            Seitentitel(Anzeige.AN_HUB_SENDEN, modifier = Modifier.weight(1f))
+        }
+        Text(Anzeige.AN_HUB_SENDEN_HINWEIS, style = Stil.text, color = farbe.text2)
+        sichtung.zieleFehler?.let { Hinweis(it) }
+        val ziele = sichtung.sendeziele
+        when {
+            ziele == null || (ziele.isEmpty() && sichtung.isZieleLaden) ->
+                Text(Anzeige.SENDEZIELE_LADEN, modifier = Modifier.testTag("ziele-laden"), style = Stil.text, color = farbe.gedaempft)
+            ziele.isEmpty() && sichtung.hasZieleMitHeimat ->
+                Text(Anzeige.KEINE_SENDEZIELE, modifier = Modifier.testTag("keine-ziele"), style = Stil.text, color = farbe.gedaempft)
+            ziele.isEmpty() -> Karte(modifier = Modifier.testTag("kein-ziel")) {
+                Text(Anzeige.KEIN_ZIEL, style = Stil.kartentitel, color = farbe.text)
+                Text(Anzeige.KEIN_ZIEL_TEXT, style = Stil.text, color = farbe.text2)
+            }
+            else -> Liste(Modifier.testTag("sendeziele")) {
+                ziele.forEachIndexed { i, ziel ->
+                    if (i > 0) Trennlinie()
+                    Zielzeile(ziel, onClick = { sichtung.waehle(ziel) })
+                }
+            }
+        }
+    }
+    val frage = sichtung.sendenFrage
+    if (frage != null) {
+        AlertDialog(
+            onDismissRequest = { sichtung.sendenFrage = null },
+            shape = eckig,
+            title = { Text(Anzeige.sendenFrage(frage.stichwort)) },
+            text = { Text(Anzeige.SENDEN_TEXT) },
+            confirmButton = {
+                TextButton(onClick = { sichtung.senden(frage) }, modifier = Modifier.testTag("senden-bestaetigen")) {
+                    Text(Anzeige.SENDEN, color = farbe.bedienText)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sichtung.sendenFrage = null }, modifier = Modifier.testTag("senden-abbrechen")) {
+                    Text(Anzeige.ABBRECHEN)
+                }
+            },
+        )
+    }
+}
+
+/** Ein Einsatz der Liste: Stichwort, Ort, „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut mit der führenden Stelle. */
+@Composable
+private fun Zielzeile(ziel: Sendeziel, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Abstand.steuer + 8.dp)
+            .then(if (ziel.sendbar) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = Abstand.md, vertical = Abstand.sm)
+            .semantics(mergeDescendants = true) {}
+            .testTag("ziel-${ziel.einsatzId}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Abstand.sm),
+    ) {
+        val schrift = if (ziel.sendbar) farbe.text else farbe.gedaempft
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(ziel.stichwort, style = Stil.kartentitel, color = schrift)
+            ziel.ort?.let { Text(it, style = Stil.klein, color = farbe.gedaempft) }
+            if (ziel.weg == Sendeweg.KOPPLUNG) Text(Anzeige.EINSATZ_DER_ANMELDUNG, style = Stil.klein, color = farbe.gedaempft)
+            if (!ziel.sendbar) {
+                ziel.gefuehrtVon?.let { Text(Anzeige.FUEHRT + it, style = Stil.klein, color = farbe.gedaempft) }
+                Text(Anzeige.NICHT_VON_HIER, style = Stil.klein, color = farbe.gedaempft)
+            }
+        }
+        if (ziel.sendbar) {
+            Icon(painterResource(R.drawable.symbol_weiter_klein), contentDescription = null, tint = farbe.gedaempft, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

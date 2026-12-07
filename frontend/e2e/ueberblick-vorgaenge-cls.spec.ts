@@ -240,7 +240,7 @@ async function messe(
   } else if (folge === 'Gliederung zuletzt' || folge === 'Marken zuletzt') {
     // Vorbedingung: Quellen der Gliederung bzw. der Marken fehlen noch, es steht nur die Alarmzeile
     // (kein Band seit LLH-1748; als Admin wartet auch die Startliste, Dateikopf).
-    await expect(page.getByRole('status', { name: 'Was brennt' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Handlungsbedarf' })).toBeVisible();
     await expect(page.locator('[data-lfh="ueberblick-paneele"]')).toHaveCount(0);
     await expect(page.locator('[data-lfh="ueberblick-abschnitt"]')).toHaveCount(0);
     await ruheShifts(page);

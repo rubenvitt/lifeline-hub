@@ -272,9 +272,9 @@ test('LFH-1026: Lagemonitor zeigt das Lagebild ohne Bildlauf und endet beim Wide
       }));
       expect(masse.hoehe).toBeLessThanOrEqual(1080);
       expect(masse.breite).toBeLessThanOrEqual(1920);
-      // Die Alarmzeile „Was brennt“ steht ganz im Bild, Text ab 28 px (LLH-1743); bei so vielen
+      // Die Alarmzeile „Handlungsbedarf“ steht ganz im Bild, Text ab 28 px (LLH-1743); bei so vielen
       // Arten läuft sie über und fasst den Rest als „+n“ zusammen, ohne zu wachsen.
-      const alarmZeile = monitor.getByRole('status', { name: 'Was brennt' });
+      const alarmZeile = monitor.getByRole('status', { name: 'Handlungsbedarf' });
       await expect(alarmZeile).toBeInViewport({ ratio: 1 });
       await expect(alarmZeile.locator('[data-lfh="alarm-mehr"]')).toBeVisible();
       await expect(alarmZeile.locator('[data-lfh="alarm-mehr"]')).toBeInViewport({ ratio: 1 });

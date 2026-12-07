@@ -2,7 +2,7 @@
 titel: Lagebesprechung
 gruppen: [fuehrung]
 reihenfolge: 150
-quellen: [frontend/src/pages/LagebesprechungPage.tsx, frontend/src/lagebesprechung/TerminPaneel.tsx, frontend/src/lagebesprechung/VorbereitungPaneel.tsx, frontend/src/lagebesprechung/vorbereitung.ts, frontend/src/lagebesprechung/useVorbereitung.ts, frontend/src/lagebesprechung/LagebesprechungGrossbild.tsx, frontend/src/components/grossbild/, frontend/src/lagebesprechung/LagebesprechungModal.tsx, frontend/src/lagebesprechung/LagebesprechungHistorie.tsx, frontend/src/lagebesprechung/lagebesprechungZustand.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/lagebesprechung.rs, src/lagebesprechung/mod.rs, src/lagebesprechung/repo.rs, src/lagebesprechung/ankuendigung.rs, src/erinnerung/scheduler.rs, src/benachrichtigung/text.rs, src/lagebesprechung/ics.rs, android/app/src/main/kotlin/dev/rubeen/lifeline/android/dienste/Downloads.kt, android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Linkweiche.kt, frontend/src/components/dateiSpeichern.ts, frontend/src/api/lagebesprechung.ts, ios/App/Kalenderdialog.swift]
+quellen: [frontend/src/pages/LagebesprechungPage.tsx, frontend/src/lagebesprechung/TerminPaneel.tsx, frontend/src/lagebesprechung/VorbereitungPaneel.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/lagebesprechung/vorbereitung.ts, frontend/src/lagebesprechung/useVorbereitung.ts, frontend/src/lagebesprechung/LagebesprechungGrossbild.tsx, frontend/src/components/grossbild/, frontend/src/lagebesprechung/LagebesprechungModal.tsx, frontend/src/lagebesprechung/LagebesprechungHistorie.tsx, frontend/src/lagebesprechung/lagebesprechungZustand.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/lagebesprechung.rs, src/lagebesprechung/mod.rs, src/lagebesprechung/repo.rs, src/lagebesprechung/ankuendigung.rs, src/erinnerung/scheduler.rs, src/benachrichtigung/text.rs, src/lagebesprechung/ics.rs, android/app/src/main/kotlin/dev/rubeen/lifeline/android/dienste/Downloads.kt, android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Linkweiche.kt, frontend/src/components/dateiSpeichern.ts, frontend/src/api/lagebesprechung.ts, ios/App/Kalenderdialog.swift]
 ---
 
 ## Überblick
@@ -34,8 +34,9 @@ Einsatzes, bedienen Einsatzleitung und Führungspersonal.
 
    ![Paneel „Vorbereitung“ mit Kennzahlen und Quellen je Zeile](../bilder/lagebesprechung/vorbereitung.png)
 
-2. Soll der Stand festgehalten werden, „In Lagebericht übernehmen“ wählen. Das legt einen
-   Lagebericht „Vorbereitung Lagebesprechung …“ an.
+2. Für den Vortrag in der Besprechung „Lagevortrag anlegen“ wählen. Das legt einen Lagevortrag
+   zur Information an, schon gefüllt mit Inhalten aus den Modulen, und öffnet ihn; dort wird er
+   geschrieben und freigegeben (Kapitel [Lageberichte](lageberichte.md)).
 
 ### Die Lagebesprechung im Großbild zeigen
 
@@ -96,7 +97,7 @@ unberührt. Die iOS-App trägt den Termin nicht selbst ein und liest den Kalende
 
 Termin und Abschluss bedienen Einsatzleitung und Führungspersonal, solange der Einsatz läuft. Wer
 das nicht darf, sieht „Lagebesprechung abschließen“ und die Schnellwahl gesperrt mit dem Grund
-darunter. „In Lagebericht übernehmen“ erscheint nur für sie und nur, wenn das Modul Lageberichte
+darunter. „Lagevortrag anlegen“ erscheint nur für sie und nur, wenn das Modul Lageberichte
 freigegeben ist. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md).
 
 Die Lagebesprechung hat ihre eigene Freigabe. Ist sie gesperrt, fehlen die Seite und die
@@ -123,9 +124,11 @@ Gesetzt wird er nur hier.
 
 Die „Vorbereitung“ rechnet keine eigenen Zahlen, sie zeigt dieselben wie Überblick und
 Modulzähler. Fehlt einer Person das Recht auf eine Quelle oder ist die Quelle nicht geladen, steht
-„—“ mit Grund, nie eine 0. Sie gibt kein Vortragsschema vor und friert nichts ein; einen festen
-Stand gibt es nur über „In Lagebericht übernehmen“. Das Großbild zeigt dieselben Zeilen ohne
-Quellenangabe und ohne Bedienung; die Quelle bleibt im Paneel und im übernommenen Lagebericht.
+„—“ mit Grund, nie eine 0. Sie gibt kein Vortragsschema vor, speichert nichts und ist kein
+Lagebericht (Begriffe im Kapitel [Lageberichte](lageberichte.md)). „Lagevortrag anlegen“ übernimmt
+nicht ihre Zeilen, sondern füllt den Lagevortrag aus denselben Quellen wie „Neuer Lagevortrag“.
+Das Großbild zeigt dieselben Zeilen ohne Quellenangabe und ohne Bedienung; die Quelle bleibt im
+Paneel.
 Oben stehen Uhr und Stand mit Alter; gehen währenddessen Alarme oder Hinweise ein, nennt es
 nur ihre Zahl, und ein fehlendes Netz oder eine getrennte Live-Verbindung meldet es oben. Ist der Termin ohne
 Netz nie geladen worden, steht dort „ohne Netz nicht geladen“.
