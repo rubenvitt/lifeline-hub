@@ -149,8 +149,8 @@ Hinweise an EL).
    Organigramm und Führungsorganisation, Einsatzleiter-Angabe, Einsatzdaten, Einsatzbericht,
    Gerätemeldungen, Bereitstellungsraum-Eintreffen, Geräte- und Helferseiten aus Entscheidung 3).
    Jeder Eintrag trägt seinen Grund. Ebenso steht „Einsatzverwaltung“ als sichtbarer Text nur
-   in `rollenVokabular.ts`; andere Stellen setzen den Namen aus dem Vokabular zusammen. Unabhängig von der Liste verbietet er überall die
-   Rollenwendungen „nur Einsatzleitung“, „nur die Einsatzleitung“, „letzte (aktive)
+   in `rollenVokabular.ts`; andere Stellen setzen den Namen aus dem Vokabular zusammen.
+   Unabhängig von der Liste verbietet er überall die Rollenwendungen „nur Einsatzleitung“, „nur die Einsatzleitung“, „letzte (aktive)
    Einsatzleitung“, „Einsatzleitung und Führungspersonal“, „Einsatzleitung, Führungspersonal“,
    „Einsatzleitung oder “ und „Rolle: Einsatzleitung“. Selbstbeweise wie bisher.
 2. **Anwenderdoku:** dieselben Rollenwendungen in `docs/anwender/kapitel/*.md` sind verboten.
