@@ -89,12 +89,18 @@ fn neue_kennung() -> String {
 /// den Zeitpunkt mit dieser Unschärfe.
 pub const ZULETZT_GESEHEN_TAKT_MINUTEN: i64 = 5;
 
-/// Lebensdauer einer Sitzung ab Anmeldung, ohne Verlängerung. Eine Quelle für den Ablauf in
-/// der DB und das `Max-Age` des Cookies (LFH-779), damit das Cookie nie länger lebt als die
-/// Sitzung dahinter und umgekehrt.
-pub const SITZUNG_TAGE: i64 = 7;
+/// Leerlauffrist einer Personensitzung (LLH-2322): sie endet so viele Tage nach ihrer letzten
+/// Benutzung. Jede angenommene Anfrage schiebt das Ende im Takt von „zuletzt gesehen“
+/// ([`fortschreiben`]), nie über [`HOECHSTDAUER_TAGE`] hinaus.
+pub const LEERLAUF_TAGE: i64 = 7;
 
-/// Legt eine neue Session für den Benutzer an (TTL [`SITZUNG_TAGE`]) und liefert den Token.
+/// Höchstdauer einer Personensitzung ab dem Anmelden (LLH-2322), gespeichert in
+/// `session.hoechstens_bis`. Eine Quelle für die Obergrenze in der DB und das `Max-Age` des
+/// Cookies (LFH-779): das Cookie lebt nie kürzer als die Sitzung dahinter.
+pub const HOECHSTDAUER_TAGE: i64 = 30;
+
+/// Legt eine neue Session für den Benutzer an (Ende nach [`LEERLAUF_TAGE`], höchstens
+/// [`HOECHSTDAUER_TAGE`]) und liefert den Token.
 /// `geraet` ist die grobe Bezeichnung aus dem User-Agent ([`crate::auth::geraet_bezeichnung`]),
 /// `anmeldeweg` der Weg des `login_ok`-Eintrags dieser Anmeldung (LFH-1152): ihn schreiben
 /// Abmeldung und Beenden der Sitzung in die Spur.
@@ -134,13 +140,13 @@ pub async fn anlegen_mit(
         anmeldeweg,
         bestaetigt,
         "now",
-        &format!("+{SITZUNG_TAGE} days"),
+        &format!("+{HOECHSTDAUER_TAGE} days"),
     )
     .await
 }
 
-/// Wie [`anlegen`], aber mit vorgegebenem Ende `expires_at` (Format der Spalte) statt
-/// [`SITZUNG_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und nicht länger
+/// Wie [`anlegen`], aber mit vorgegebener Höchstdauer `expires_at` (Format der Spalte) statt
+/// [`HOECHSTDAUER_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und nicht länger
 /// leben darf als diese (Anmeldung im Systembrowser, LLH-2176). Das Bestätigungsfenster folgt dem
 /// Anmeldeweg ([`Anmeldeweg::bestaetigt_beim_anlegen`], LLH-2174).
 pub async fn anlegen_bis(
@@ -162,7 +168,8 @@ pub async fn anlegen_bis(
     .await
 }
 
-/// Gemeinsamer Teil von [`anlegen_mit`] und [`anlegen_bis`]: Ende ist `datetime(basis, versatz)`.
+/// Gemeinsamer Teil von [`anlegen_mit`] und [`anlegen_bis`]: Höchstdauer ist
+/// `datetime(basis, versatz)`, das Ende [`LEERLAUF_TAGE`] ab jetzt, aber nie danach.
 async fn einfuegen(
     pool: &SqlitePool,
     benutzer_id: i64,
@@ -177,15 +184,16 @@ async fn einfuegen(
     }
     let token = neuer_token();
     sqlx::query(
-        "INSERT INTO session (token_hash, benutzer_id, expires_at, kennung, zuletzt_gesehen_at, geraet, \
-                              anmeldeweg, bestaetigt_at) \
-         VALUES (?, ?, datetime(?, ?), ?, datetime('now'), ?, ?, \
-                 CASE WHEN ? THEN datetime('now') END)",
+        "INSERT INTO session (token_hash, benutzer_id, hoechstens_bis, expires_at, kennung, \
+                              zuletzt_gesehen_at, geraet, anmeldeweg, bestaetigt_at) \
+         VALUES (?1, ?2, datetime(?3, ?4), min(datetime('now', ?5), datetime(?3, ?4)), ?6, \
+                 datetime('now'), ?7, ?8, CASE WHEN ?9 THEN datetime('now') END)",
     )
     .bind(hash_token(&token))
     .bind(benutzer_id)
     .bind(basis)
     .bind(versatz)
+    .bind(format!("+{LEERLAUF_TAGE} days"))
     .bind(neue_kennung())
     .bind(geraet)
     .bind(anmeldeweg.as_str())
@@ -569,13 +577,7 @@ pub(crate) async fn sitzung_aus_token(
     .ok_or(AppError::Unauthorized)?;
 
     if zeile.gesehen_veraltet {
-        if let Err(e) = sqlx::query(
-            "UPDATE session SET zuletzt_gesehen_at = datetime('now') WHERE token_hash = ?",
-        )
-        .bind(&token_hash)
-        .execute(pool)
-        .await
-        {
+        if let Err(e) = fortschreiben(pool, &token_hash).await {
             tracing::warn!(error = %e, "zuletzt gesehen nicht fortgeschrieben");
         }
     }
@@ -589,6 +591,25 @@ pub(crate) async fn sitzung_aus_token(
         ),
     };
     Ok((zeile.benutzer, geraet, zeile.kennung.map(SitzungKennung)))
+}
+
+/// Schreibt „zuletzt gesehen“ fort und lässt eine Personensitzung gleiten (LLH-2322): das Ende
+/// rückt auf [`LEERLAUF_TAGE`] ab jetzt, nie über `hoechstens_bis` hinaus und nie früher als
+/// bisher. Eine Gerätesitzung (`kopplung_id`) gleitet nicht; ihr Ende zieht die Kopplung nach.
+/// Ein Schreibvorgang, gerufen nur nach dem Takt [`ZULETZT_GESEHEN_TAKT_MINUTEN`].
+async fn fortschreiben(pool: &SqlitePool, token_hash: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE session SET zuletzt_gesehen_at = datetime('now'), \
+                expires_at = CASE WHEN kopplung_id IS NULL AND hoechstens_bis IS NOT NULL \
+                    THEN max(expires_at, min(datetime('now', ?), hoechstens_bis)) \
+                    ELSE expires_at END \
+         WHERE token_hash = ?",
+    )
+    .bind(format!("+{LEERLAUF_TAGE} days"))
+    .bind(token_hash)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Kopf, mit dem ein Browser-Tab bei schreibenden Anfragen den Benutzer nennt, den er anzeigt

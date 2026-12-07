@@ -37,10 +37,10 @@ pub struct LoginRequest {
 /// Login da. Widerruf bleibt serverseitig (Abmelden, Konto sperren, Passwortwechsel löschen die
 /// Sitzung); ein übrig gebliebenes Cookie läuft dann in 401.
 pub(crate) fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
-    session_cookie_fuer(token, secure, time::Duration::days(session::SITZUNG_TAGE))
+    session_cookie_fuer(token, secure, time::Duration::days(session::LEERLAUF_TAGE))
 }
 
-/// Wie [`session_cookie`], aber mit der Restlaufzeit einer Sitzung, die nicht [`session::SITZUNG_TAGE`]
+/// Wie [`session_cookie`], aber mit der Restlaufzeit einer Sitzung, die nicht [`session::LEERLAUF_TAGE`]
 /// lebt (Anmeldung im Systembrowser, LLH-2176): das Cookie lebt nie länger als die Sitzung.
 fn session_cookie_fuer(token: String, secure: bool, max_age: time::Duration) -> Cookie<'static> {
     Cookie::build((SESSION_COOKIE, token))
@@ -675,7 +675,7 @@ pub(crate) async fn pruefe_eigenes_passwort(
 ///
 /// **Sitzungen:** alle ANDEREN Sitzungen des Benutzers enden, in derselben Transaktion wie der
 /// neue Hash. Der Wechsel ist die Antwort auf ein verratenes oder geteiltes Passwort; eine damit
-/// eröffnete Sitzung dürfte sonst bis zu [`session::SITZUNG_TAGE`] Tage weiterlaufen. Die eigene
+/// eröffnete Sitzung dürfte sonst bis zu [`session::LEERLAUF_TAGE`] Tage weiterlaufen. Die eigene
 /// Sitzung bleibt, sonst würfe der Wechsel den Handelnden aus dem laufenden Einsatz. Passkeys
 /// und der TOTP-Zweitfaktor bleiben unberührt: sie hängen nicht am Passwort.
 ///
