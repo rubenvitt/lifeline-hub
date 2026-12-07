@@ -258,6 +258,5 @@ Freigabe abgenickt werden.
 
 - Genaue Form und Position des Hinweises im Kopf und des 1-h-Hinweises, innerhalb der
   Gestaltungsregeln von `frontend/AGENTS.md`; Bilder der Änderung im PR.
-- Ob Gerätesitzungen `hoechstens_bis` gefüllt oder `NULL` bekommen.
 - Schnitt der Funktionen in `session.rs` (`anlegen_bis` umbauen oder neu benennen).
 - Wortlaut der Texte (ohne Anrede).
