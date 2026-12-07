@@ -17,6 +17,7 @@ import { erfasseAusgabe } from '../api/verpflegung';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
 import { legeSchadenAn } from '../api/einsatzSchaden';
 import { erledigeErinnerung, quittiereErinnerung } from '../api/erinnerungen';
+import { erfasseAnruf } from '../api/infotelefon';
 import { sendAbmeldung, sendRegistrierung } from '../api/betreuungRegistrierung';
 import {
   markiereBenachrichtigungenGelesen,
@@ -25,6 +26,7 @@ import {
 import { OFFLINE_QUEUE_EVENT, queueLeerenFuerTests, schreibaktionenLaden } from './queue';
 import { merkeServerzeit, serveruhrVergessenFuerTests } from './serveruhr';
 import {
+  erfasseAnrufOfflineFaehig,
   erfasseBelegungOfflineFaehig,
   erfasseEintreffenOfflineFaehig,
   erfasseMeldungOfflineFaehig,
@@ -65,6 +67,7 @@ vi.mock('../api/erinnerungen', () => ({
   erledigeErinnerung: vi.fn(),
   quittiereErinnerung: vi.fn(),
 }));
+vi.mock('../api/infotelefon', () => ({ erfasseAnruf: vi.fn() }));
 vi.mock('../api/betreuungRegistrierung', () => ({
   sendRegistrierung: vi.fn(),
   sendAbmeldung: vi.fn(),
@@ -1106,5 +1109,90 @@ describe('Antrag am Spiegel (LLH-1492, Spec `spiegel-antraege`)', () => {
     await expect(
       erfasseMeldungOfflineFaehig(11, 7, { inhalt: 'x' } as never),
     ).resolves.toMatchObject({ zustand: 'gesendet', daten: { id: 5 } });
+  });
+});
+
+describe('Anruf am Informationstelefon ohne Netz (LLH-2494)', () => {
+  const anruf = {
+    anliegen: 'hinweis' as const,
+    notiz: 'Baum auf Straße',
+    anrufer_name: 'K. Meyer',
+    rueckruf: '0171 000000',
+    rueckruf_noetig: true,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T12:12:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('merkt offline mit client_id und dem Eingang nach der Serveruhr vor', async () => {
+    // Das Gerät geht 5 min vor; der Eingang gilt nach der Uhr des Servers.
+    merkeServerzeit(
+      new Response(null, { headers: { Date: new Date('2026-12-06T12:07:00Z').toUTCString() } }),
+    );
+    online(false);
+    const ergebnis = await erfasseAnrufOfflineFaehig(11, 7, { ...anruf, client_id: 'a-1' });
+    expect(ergebnis).toEqual({ zustand: 'vorgemerkt', client_id: 'a-1', grund: 'offline' });
+    expect(erfasseAnruf).not.toHaveBeenCalled();
+    expect(await schreibaktionenLaden(11, 7)).toEqual([
+      expect.objectContaining({
+        aktion: {
+          art: 'anruf',
+          daten: { ...anruf, client_id: 'a-1', eingang_at: '2026-12-06 12:07:00' },
+        },
+      }),
+    ]);
+  });
+
+  it('lässt eine eingetragene Uhrzeit beim Vormerken stehen', async () => {
+    online(false);
+    await erfasseAnrufOfflineFaehig(11, 7, { ...anruf, eingang_at: '2026-12-06 11:00:00' });
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    expect(zeile.aktion.daten).toMatchObject({ eingang_at: '2026-12-06 11:00:00' });
+  });
+
+  it('sendet online mit client_id und Queue-Besitzer, ohne Eingang', async () => {
+    const antwort = { id: 9 } as Awaited<ReturnType<typeof erfasseAnruf>>;
+    vi.mocked(erfasseAnruf).mockResolvedValue(antwort);
+    const ergebnis = await erfasseAnrufOfflineFaehig(11, 7, anruf);
+    expect(ergebnis).toEqual({ zustand: 'gesendet', daten: antwort });
+    const [einsatz, gesendet, optionen] = vi.mocked(erfasseAnruf).mock.calls[0];
+    expect([einsatz, optionen]).toEqual([7, { offlineQueueBenutzerId: 11 }]);
+    expect(gesendet).toEqual({ ...anruf, client_id: expect.any(String) });
+    expect(gesendet).not.toHaveProperty('eingang_at');
+    expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
+  });
+
+  it('abgerissene Antwort: merkt mit DERSELBEN client_id vor', async () => {
+    vi.mocked(erfasseAnruf).mockRejectedValueOnce(new NetzFehler());
+    const ergebnis = await erfasseAnrufOfflineFaehig(11, 7, anruf);
+    const gesendet = vi.mocked(erfasseAnruf).mock.calls[0][1];
+    expect(ergebnis).toEqual({
+      zustand: 'vorgemerkt',
+      client_id: gesendet.client_id,
+      grund: 'offline',
+    });
+    const [zeile] = await schreibaktionenLaden(11, 7);
+    expect(zeile.aktion.daten).toEqual({ ...gesendet, eingang_at: '2026-12-06 12:12:00' });
+  });
+
+  it('eine fachliche Ablehnung (Rückrufnummer fehlt) wirft und merkt nichts vor', async () => {
+    vi.mocked(erfasseAnruf).mockRejectedValueOnce(new ApiError(422, 'Rückrufnummer fehlt'));
+    await expect(erfasseAnrufOfflineFaehig(11, 7, anruf)).rejects.toMatchObject({ status: 422 });
+    expect(await schreibaktionenLaden(11, 7)).toHaveLength(0);
+  });
+
+  it('liefert am Spiegel „beantragt“', async () => {
+    vi.mocked(erfasseAnruf).mockResolvedValueOnce({
+      antrag: { id: 41, zustand: 'ausstehend' },
+    } as never);
+    await expect(erfasseAnrufOfflineFaehig(11, 7, anruf)).resolves.toEqual({
+      zustand: 'beantragt',
+      antrag: { id: 41, zustand: 'ausstehend' },
+    });
   });
 });

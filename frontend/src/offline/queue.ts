@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { NeuerEintrag } from '../api/etb';
+import type { AnrufEingabe } from '../api/infotelefon';
 import { neueClientId } from './clientId';
 import type { PersonAnlegenEingabe } from '../api/einsatzPerson';
 import type { SchadenEingabe } from '../api/einsatzSchaden';
@@ -63,6 +64,9 @@ export type OfflineSchreibaktion =
       bezeichnung: string;
       daten: { ziel: 'erledigt' | 'quittiert'; zeitpunkt_at: string };
     }
+  /** Ein Anruf am Informationstelefon (LLH-2494): Name und Rückrufnummer der Bürger liegen bis
+   *  zum Senden hier, wie die Personendaten bei `person`; abgelehnt höchstens 30 Tage. */
+  | { art: 'anruf'; daten: AnrufEingabe }
   | PersonEintragAktion;
 
 export interface AusstehendeSchreibaktion {

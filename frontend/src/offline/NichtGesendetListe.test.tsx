@@ -113,5 +113,9 @@ describe('NichtGesendetListe (LLH-1758)', () => {
     });
     expect(aktionWort(abschluss('erledigt'))).toBe('Erinnerung erledigt: Lagemeldung S2');
     expect(aktionWort(abschluss('quittiert'))).toBe('Erinnerung erübrigt: Lagemeldung S2');
+    // LLH-2494: das Anliegen, nicht Name oder Rückrufnummer.
+    expect(
+      aktionWort({ art: 'anruf', daten: { anliegen: 'vermisstensuche', anrufer_name: 'K. M.' } }),
+    ).toBe('Anruf: Vermisstensuche');
   });
 });

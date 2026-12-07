@@ -14,6 +14,8 @@ import {
   setzeAnrufStatus,
 } from '../api/infotelefon';
 import { ApiError } from '../api/client';
+import { queueLeerenFuerTests } from '../offline/queue';
+import { meldeOfflineSchreibaktionGesendet } from '../offline/ereignisse';
 import { einsatzKeys } from '../api/queryKeys';
 import type { EinsatzAnzeige, InfotelefonAnruf, InfotelefonZaehler } from '../api/types';
 import InfotelefonPage from './InfotelefonPage';
@@ -389,6 +391,21 @@ describe('InfotelefonPage (LFH-554)', () => {
     await client.invalidateQueries({ queryKey: einsatzKeys.infotelefon(1) });
     expect(await screen.findByText('1 neuer Anruf')).toBeInTheDocument();
     expect(screen.queryByText('vom Zweitgerät')).toBeNull();
+  });
+
+  it('ein nachgesendeter eigener Anruf steht sofort, nicht hinter dem Banner (LLH-2494)', async () => {
+    server.use(meHandler(benutzerFixture({ id: 1 })));
+    const { client } = setup();
+    const liste = await screen.findByRole('list', { name: 'Anrufprotokoll' });
+    (await within(liste).findAllByRole('button', { name: /^Status von Anruf / }))[0].focus();
+    // Der Abgleich hat den vorgemerkten Anruf gesendet; seine Kennung kam erst jetzt zurück.
+    act(() =>
+      meldeOfflineSchreibaktionGesendet({ art: 'anruf', benutzerId: 1, einsatzId: 1, anrufId: 3 }),
+    );
+    serve([anruf({ id: 3, angelegt_von_id: 1, notiz: 'ohne Netz erfasst' }), ...ANRUFE]);
+    await client.invalidateQueries({ queryKey: einsatzKeys.infotelefon(1) });
+    expect(await screen.findByText('ohne Netz erfasst')).toBeInTheDocument();
+    expect(screen.queryByText('1 neuer Anruf')).toBeNull();
   });
 
   it('hält einen Nachtrag aus „Ältere laden“ nicht als neuen Anruf zurück', async () => {
@@ -876,5 +893,54 @@ describe('InfotelefonPage · Filter in der Adresse (LLH-1826)', () => {
   it('?sicht=offen zeigt die offenen Rückrufe', async () => {
     setupWithLocation('/einsaetze/1/infotelefon?sicht=offen');
     expect(await screen.findByRole('radio', { name: 'offene Rückrufe' })).toBeChecked();
+  });
+});
+
+describe('InfotelefonPage · Anruf ohne Netz vormerken (LLH-2494)', () => {
+  beforeEach(async () => {
+    await queueLeerenFuerTests();
+  });
+  afterEach(() => setzeOnline(true));
+
+  async function waehleAnliegen(label: string) {
+    await userEvent.click(screen.getByLabelText('Anliegen'));
+    await userEvent.click(await screen.findByTitle(label));
+  }
+
+  it('merkt den Anruf vor, leert die Felder und zeigt ihn unter „Nicht gesendet“', async () => {
+    server.use(meHandler(benutzerFixture({ id: 1 })));
+    setup();
+    await screen.findByRole('list', { name: 'Anrufprotokoll' });
+    act(() => setzeOnline(false));
+    await waehleAnliegen('Hinweis zur Lage');
+    await userEvent.type(screen.getByLabelText('Notiz'), 'Baum auf Straße{Enter}');
+    expect(
+      await screen.findByText(/Offline vorgemerkt: Anruf \(Hinweis zur Lage\)/),
+    ).toBeInTheDocument();
+    const abschnitt = await screen.findByRole('region', { name: 'Nicht gesendet' });
+    expect(within(abschnitt).getByText(/Hinweis zur Lage · Baum auf Straße/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Notiz')).toHaveValue(''));
+    expect(screen.getByText('1 nicht gesendet')).toBeInTheDocument();
+    expect(erfasseAnruf).not.toHaveBeenCalled();
+    // Die Zahlen sind die des Servers: der vorgemerkte Anruf zählt dort noch nicht.
+    expect(within(kennzahl('Anrufe')).getByText('2')).toBeInTheDocument();
+  });
+
+  it('Neuladen ohne Netz: Zahlen aus dem vorgehaltenen Stand, Erfassung da, Liste als Fehler', async () => {
+    setzeOnline(false);
+    const client = neuerQueryClient();
+    client.setQueryData(einsatzKeys.einsatz(1), EINSATZ);
+    client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
+    client.setQueryData(einsatzKeys.infotelefonZaehler(1), zaehler({ gesamt: 7, offen: 3 }));
+    renderMitProviders(
+      <Routes>
+        <Route path="/einsaetze/:id/infotelefon" element={<InfotelefonPage />} />
+      </Routes>,
+      { route: '/einsaetze/1/infotelefon', client },
+    );
+    expect(await screen.findByText('Anrufe konnten nicht geladen werden')).toBeInTheDocument();
+    expect(within(kennzahl('Anrufe')).getByText('7')).toBeInTheDocument();
+    expect(within(kennzahl('offene Rückrufe')).getByText('3')).toBeInTheDocument();
+    expect(screen.getByLabelText('Anliegen')).toBeInTheDocument();
   });
 });

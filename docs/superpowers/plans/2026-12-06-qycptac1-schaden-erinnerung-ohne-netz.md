@@ -41,7 +41,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 ### Task 1: Schaden anlegen — Server (Migration, Replay, Erfassungszeit, Antrag am Spiegel)
 
 **Files:**
-- Create: `migrations/0430_schaden_client_id.sql`
+- Create: `migrations/0431_schaden_client_id.sql`
 - Modify: `src/schaden/repo.rs` (`NeueDaten`, `anlegen_tx`, neue `mit_client_id`)
 - Modify: `src/routes/einsatz_schaden.rs` (`AnlegenBody`, `anlegen`)
 - Modify: `src/demo/import/module.rs:229` (neue Felder `None`)
@@ -86,7 +86,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/qycptac14crr8rc3lhmkbe5l (LLH-2495)
 ### Task 2: Erinnerung abschließen mit Erfassungszeit — Server und ADR
 
 **Files:**
-- Create: `migrations/0431_erinnerung_wieder_geoeffnet.sql`
+- Create: `migrations/0432_erinnerung_wieder_geoeffnet.sql`
 - Create: `docs/architektur/entscheidungen/ADR-0166-ein-zustandswechsel-aus-offen-darf-vorgemerkt-werden.md`
 - Modify: `src/erinnerung/repo.rs` (`abschliessen_tx`, `wieder_oeffnen_tx`, `oeffne_letzte_auto_tx`)
 - Modify: `src/routes/erinnerung.rs` (`erledigen`, `quittieren`, `abschliessen`)
