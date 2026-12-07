@@ -408,7 +408,7 @@ describe('MitgliederAbschnitt', () => {
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).not.toBeInTheDocument();
   });
 
-  describe('LFH-966: Fehler im Paneel, letzte Einsatzleitung, eigene Herabstufung', () => {
+  describe('LFH-966: Fehler im Paneel, letzte Einsatzverwaltung, eigene Herabstufung', () => {
     const leitung = (id: number, name: string) =>
       mitglied({
         benutzer_id: id,
@@ -507,7 +507,7 @@ describe('MitgliederAbschnitt', () => {
     });
 
     // LLH-2198: eine inaktive Einsatzleitung zählt nicht, wie am Server.
-    it('sperrt die letzte aktive Einsatzleitung, auch neben einer inaktiven', async () => {
+    it('sperrt die letzte aktive Einsatzverwaltung, auch neben einer inaktiven', async () => {
       server.use(
         meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
         http.get('/api/incidents/7/members', () =>

@@ -183,7 +183,7 @@ describe('EinsatzModule', () => {
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
   });
 
-  it('erklaert das strengere Recht — Modul-Overrides darf nur die Einsatzleitung (M16)', async () => {
+  it('erklaert das strengere Recht — Modul-Overrides darf nur die Einsatzverwaltung (M16)', async () => {
     // Führungspersonal darf die Einstellungen schreiben, die Modul-Sichtbarkeit aber nicht
     // (Backend-Gate einsatzleitung|admin). Die beiden Rechte-Achsen dürfen nicht verschmelzen.
     benutzerRolle.wert = 'benutzer';
@@ -198,7 +198,7 @@ describe('EinsatzModule', () => {
 
     await waitFor(() =>
       expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
-        'Nur Ansicht nur Einsatzleitung oder System-Admin der Organisation',
+        'Nur Ansicht nur Einsatzverwaltung oder System-Admin der Organisation',
       ),
     );
     expect(screen.getByRole('switch', { name: 'Sichtbar: ETB' })).toBeDisabled();
@@ -243,7 +243,9 @@ describe('EinsatzModule', () => {
     rendern();
 
     expect(await screen.findByRole('switch', { name: 'Sichtbar: ETB' })).toBeEnabled();
-    expect(screen.queryByText('nur Einsatzleitung oder System-Admin der Organisation')).toBeNull();
+    expect(
+      screen.queryByText('nur Einsatzverwaltung oder System-Admin der Organisation'),
+    ).toBeNull();
   });
 
   it('sperrt den Admin einer fremden Org ohne Mitgliedschaft', async () => {
@@ -260,7 +262,7 @@ describe('EinsatzModule', () => {
 
     await waitFor(() =>
       expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
-        'Nur Ansicht nur Einsatzleitung oder System-Admin der Organisation',
+        'Nur Ansicht nur Einsatzverwaltung oder System-Admin der Organisation',
       ),
     );
     expect(screen.getByRole('switch', { name: 'Sichtbar: ETB' })).toBeDisabled();
@@ -280,7 +282,7 @@ describe('EinsatzModule', () => {
 
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
     expect(
-      within(zeile).getByText('nur Einsatzleitung oder System-Admin der Organisation'),
+      within(zeile).getByText('nur Einsatzverwaltung oder System-Admin der Organisation'),
     ).toBeInTheDocument();
   });
 
@@ -305,7 +307,7 @@ describe('EinsatzModule', () => {
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
     expect(within(zeile).getByText('Spiegel von ELW 1')).toBeInTheDocument();
     expect(
-      within(zeile).queryByText('nur Einsatzleitung oder System-Admin der Organisation'),
+      within(zeile).queryByText('nur Einsatzverwaltung oder System-Admin der Organisation'),
     ).toBeNull();
   });
 
@@ -324,7 +326,7 @@ describe('EinsatzModule', () => {
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
     expect(within(zeile).getByText('Einsatz abgeschlossen')).toBeInTheDocument();
     expect(
-      within(zeile).queryByText('nur Einsatzleitung oder System-Admin der Organisation'),
+      within(zeile).queryByText('nur Einsatzverwaltung oder System-Admin der Organisation'),
     ).toBeNull();
   });
 

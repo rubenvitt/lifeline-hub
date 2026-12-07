@@ -250,7 +250,7 @@ describe('AufnahmePage', () => {
   it('zeigt Beobachtern „Nur Ansicht · Grund“ statt der Maske (LFH-1078)', async () => {
     render(einsatzBeobachter);
     const hinweis = await screen.findByRole('status');
-    expect(hinweis).toHaveTextContent('Nur Ansicht nur Einsatzleitung und Führungspersonal');
+    expect(hinweis).toHaveTextContent('Nur Ansicht nur Einsatzverwaltung und Führungspersonal');
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 

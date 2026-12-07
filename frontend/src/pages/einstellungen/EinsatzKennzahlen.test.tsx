@@ -121,7 +121,9 @@ describe('EinsatzKennzahlen (LLH-1371)', () => {
     const s = await schalter();
     await waitFor(() => expect(s).toBeChecked());
     expect(s).toBeDisabled();
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
   });
 
   it('abgeschlossener Einsatz: Schalter gesperrt', async () => {

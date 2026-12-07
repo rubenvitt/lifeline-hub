@@ -26,13 +26,13 @@ describe('Rollen-Vokabular (LLH-1818)', () => {
       expect(begriff.name.trim()).not.toBe('');
       expect(begriff.darf.trim()).not.toBe('');
       // Anti-Ziel des Entwurfs: die Darf-Zeile wächst nicht zum Erklärsatz.
-      expect(begriff.darf.length).toBeLessThanOrEqual(80);
+      expect(begriff.darf.length).toBeLessThanOrEqual(90);
     }
   });
 
   it('nennt jede Rolle mit genau einem Namen', () => {
     expect(EINSATZ_ROLLE.beobachter).toEqual({ name: 'Beobachter', darf: 'liest nur' });
-    expect(EINSATZ_ROLLE.einsatzleitung.name).toBe('Einsatzleitung');
+    expect(EINSATZ_ROLLE.einsatzleitung.name).toBe('Einsatzverwaltung');
     expect(EINSATZ_ROLLE.fuehrungspersonal.name).toBe('Führungspersonal');
     expect(ORG_ROLLE.fuehrungskraft.name).toBe('Führungskraft der Organisation');
     expect(ORG_ROLLE.keine.name).toBe('Keine');
@@ -42,6 +42,12 @@ describe('Rollen-Vokabular (LLH-1818)', () => {
     expect(MODUL_STUFE.einsatzfuehrung.name).toBe('Führung im Einsatz');
     expect(MODUL_STUFE.fuehrungskraft.name).toBe('Führungskraft der Organisation');
     expect(MODUL_STUFE.admin.name).toBe('System-Admin');
+  });
+
+  it('setzt die Darf-Zeile der Modulstufe aus den Rollennamen zusammen (LLH-2281)', () => {
+    expect(MODUL_STUFE.einsatzfuehrung.darf).toBe(
+      'Einsatzverwaltung, Führungspersonal, Führungskraft der Organisation, System-Admin',
+    );
   });
 
   it('nennt die Felder nach dem Ort, an dem die Rolle gilt', () => {

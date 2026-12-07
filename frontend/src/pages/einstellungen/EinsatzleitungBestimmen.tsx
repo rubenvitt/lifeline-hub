@@ -7,6 +7,7 @@ import { einsatzKeys, globalKeys } from '../../api/queryKeys';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { Stapel } from '../../components/instrument';
+import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 
 interface Props {
   einsatzId: number;
@@ -19,6 +20,9 @@ interface Props {
  * Benutzerverwaltung: die Auswahl des Einsatzes (`…/members/selection`) ist der Einsatzleitung
  * vorbehalten. Ein ETB-Systemeintrag hält den Eingriff fest (Server).
  */
+/** Name der Rechtestufe (LLH-2281), aus dem Vokabular. */
+const VERWALTUNG = EINSATZ_ROLLE.einsatzleitung.name;
+
 export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
   const qc = useQueryClient();
   const [ziel, setZiel] = useState<number>();
@@ -41,17 +45,17 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
     <Alert
       type="warning"
       showIcon
-      title="Dieser Einsatz hat keine aktive Einsatzleitung"
+      title={`Dieser Einsatz hat keine aktive ${EINSATZ_ROLLE.einsatzleitung.name}`}
       description={
         <Stapel abstand="xs" ausrichten="start">
           <span>
-            Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Ein Admin der
+            Abschließen, Mitglieder und Geräte verwaltet nur die {VERWALTUNG}. Ein Admin der
             Organisation bestimmt eine neue; das ETB hält es fest.
           </span>
           {/* Mindestbreite an der Hülle, nicht am Feld (Feld-Wächter, Vorbild StichworteTab). */}
           <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
             <Select
-              aria-label="Neue Einsatzleitung"
+              aria-label={`Neue ${EINSATZ_ROLLE.einsatzleitung.name}`}
               placeholder="Person wählen"
               loading={benutzerQuery.isLoading}
               options={optionen}
@@ -68,10 +72,13 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
             loading={bestimmen.isPending}
             onClick={() => ziel !== undefined && bestimmen.mutate(ziel)}
           >
-            Einsatzleitung bestimmen
+            {VERWALTUNG} bestimmen
           </Button>
           <SpeicherFehler fehler={benutzerQuery.error} titel="Personen nicht ladbar" />
-          <SpeicherFehler fehler={bestimmen.error} titel="Einsatzleitung nicht bestimmt" />
+          <SpeicherFehler
+            fehler={bestimmen.error}
+            titel={`${EINSATZ_ROLLE.einsatzleitung.name} nicht bestimmt`}
+          />
         </Stapel>
       }
     />

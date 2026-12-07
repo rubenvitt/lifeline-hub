@@ -324,7 +324,7 @@ describe('VerpflegungPage (LFH-634)', () => {
     einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
     renderPage();
     await screen.findAllByRole('article');
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
     expect(within(kopf()).getByRole('button', { name: 'Zeitfenster anlegen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Ausgabe nachtragen/ })).toBeNull();
     // Kein Sprung zur Ausgabeansicht: dem Leser zeigt die Karte schon alles (LLH-1032, D1).
@@ -350,7 +350,7 @@ describe('VerpflegungPage (LFH-634)', () => {
     await screen.findAllByRole('article');
     expect(
       within(kopf()).getByRole('button', {
-        name: 'Tag aus Vorlage anlegen (nur Einsatzleitung und Führungspersonal)',
+        name: 'Tag aus Vorlage anlegen (nur Einsatzverwaltung und Führungspersonal)',
       }),
     ).toBeDisabled();
   });
@@ -1048,7 +1048,7 @@ describe('VerpflegungPage (LFH-634)', () => {
       await userEvent.click(screen.getByRole('radio', { name: /^Stellen/ }));
       await screen.findByRole('region', { name: 'Verpflegungsstellen' });
       expect(within(kopf()).getByRole('button', { name: 'Stelle anlegen' })).toBeDisabled();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Aktionen zu Stelle/ })).toBeNull();
       expect(screen.queryByRole('button', { name: /zu Stelle/ })).toBeNull();
     });

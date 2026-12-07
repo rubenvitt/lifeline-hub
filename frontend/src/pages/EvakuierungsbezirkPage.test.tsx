@@ -594,7 +594,7 @@ describe('EvakuierungsbezirkPage (LLH-1076)', () => {
       api.ladeEvakuierung.mockResolvedValue({ bezirke: [{ ...UFER, flaechen: 1 }] });
       renderSeite();
       await titel();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Stand melden' })).toBeNull();
       expect(screen.queryByRole('button', { name: kopfAusloeser })).toBeNull();
       expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();

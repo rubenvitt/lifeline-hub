@@ -199,7 +199,8 @@ export function darfEinsatzWiedereroeffnen(
 /** Verwaltungsangaben des Einsatzes ändern (LFH-1066): Kopfdaten, Einstellungen und
     Führungsstelle. Aktiver Einsatz UND (Einsatzleitung ODER Führungspersonal ODER System-Admin der
     Einsatz-Org) — wie der Server (`EinsatzVerwaltungszugriff`). Der Admin einer fremden Org liest
-    nur; eine Mitgliedschaft trägt auch über die Org-Grenze. */
+    nur; eine Mitgliedschaft trägt auch über die Org-Grenze. Nicht zu verwechseln mit der
+    Rechtestufe „Einsatzverwaltung“ (Wire `einsatzleitung`, `istEinsatzLeitung`, LLH-2281). */
 export function darfEinsatzVerwalten(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,

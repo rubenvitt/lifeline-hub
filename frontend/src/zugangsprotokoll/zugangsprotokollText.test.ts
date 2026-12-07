@@ -97,7 +97,7 @@ describe('instanzText (LLH-1490)', () => {
 });
 
 describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
-  it('nennt die Einsätze, die ihre letzte aktive Einsatzleitung verloren haben', () => {
+  it('nennt die Einsätze, die ihre letzte aktive Einsatzverwaltung verloren haben', () => {
     expect(
       aenderungText({
         einsaetze: [
@@ -105,7 +105,7 @@ describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
           { id: 13, name: 'Sturm' },
         ],
       }),
-    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser, #13 Sturm');
+    ).toBe('Letzte Einsatzverwaltung in: #12 Hochwasser, #13 Sturm');
     expect(aenderungText({ einsaetze: [] })).toBeUndefined();
   });
 });

@@ -591,7 +591,7 @@ describe('AusgabeAnsicht — Zustände (D1, D7)', () => {
     einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
     zeige();
     await geladen();
-    const grundText = 'nur Einsatzleitung und Führungspersonal';
+    const grundText = 'nur Einsatzverwaltung und Führungspersonal';
     expect(document.querySelector('[data-lfh="seiten-beschreibung"]')).toHaveTextContent(grundText);
     expect(taste('+1')).toBeDisabled();
     expect(beschreibung(taste('+1'))).toBe(grundText);

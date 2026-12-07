@@ -83,14 +83,14 @@ describe('EinsatzZugriff', () => {
     const zugriff = await screen.findByRole('region', { name: 'Zugriff' });
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
     expect(zugriff).toContainElement(screen.getByRole('button', { name: 'Hinzufügen' }));
-    expect(screen.queryByText('nur Einsatzleitung')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
   });
 
   it('Führungspersonal: Liste ohne Bedienziele, der Grund steht dabei', async () => {
     setupServer('fuehrungspersonal');
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-    expect(screen.getByText('nur Einsatzleitung')).toBeInTheDocument();
+    expect(screen.getByText('nur Einsatzverwaltung')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeDisabled();
@@ -108,7 +108,7 @@ describe('EinsatzZugriff', () => {
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
     expect(screen.getByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzleitung')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 
@@ -136,12 +136,12 @@ describe('EinsatzZugriff', () => {
     setupServer('einsatzleitung', 'abgeschlossen');
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzleitung')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 
   // LLH-2198: der Rückweg für einen Einsatz ohne aktive Einsatzleitung.
-  describe('Einsatzleitung bestimmen (LLH-2198)', () => {
+  describe('Einsatzverwaltung bestimmen (LLH-2198)', () => {
     function ohneAktiveLeitung(gesendet: string[]) {
       server.use(
         meHandler(benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' })),
@@ -171,16 +171,16 @@ describe('EinsatzZugriff', () => {
       );
     }
 
-    it('Admin der Org: Hinweis und Bestimmen, wenn keine aktive Einsatzleitung da ist', async () => {
+    it('Admin der Org: Hinweis und Bestimmen, wenn keine aktive Einsatzverwaltung da ist', async () => {
       const gesendet: string[] = [];
       setupServer(null);
       ohneAktiveLeitung(gesendet);
       renderZugriff();
       expect(
-        await screen.findByText('Dieser Einsatz hat keine aktive Einsatzleitung'),
+        await screen.findByText('Dieser Einsatz hat keine aktive Einsatzverwaltung'),
       ).toBeInTheDocument();
-      await waehleOption('Neue Einsatzleitung', 'Paul Probe');
-      await userEvent.click(screen.getByRole('button', { name: 'Einsatzleitung bestimmen' }));
+      await waehleOption('Neue Einsatzverwaltung', 'Paul Probe');
+      await userEvent.click(screen.getByRole('button', { name: 'Einsatzverwaltung bestimmen' }));
       await waitFor(() => expect(gesendet).toEqual(['4']));
     });
 
@@ -203,7 +203,7 @@ describe('EinsatzZugriff', () => {
       );
       renderZugriff();
       expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzleitung')).toBeNull();
+      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzverwaltung')).toBeNull();
     });
 
     it('ohne Adminrolle kein Hinweis', async () => {
@@ -224,7 +224,7 @@ describe('EinsatzZugriff', () => {
       );
       renderZugriff();
       expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzleitung')).toBeNull();
+      expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzverwaltung')).toBeNull();
     });
   });
 

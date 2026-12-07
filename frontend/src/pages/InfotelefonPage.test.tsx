@@ -622,7 +622,9 @@ describe('InfotelefonPage (LFH-554)', () => {
   it('Beobachtung liest, die Erfassung fehlt, und der Grund steht da', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
     setup();
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();
     await screen.findByText('Sperrung B 3');
     expect(screen.queryByRole('button', { name: 'Erfassen' })).toBeNull();

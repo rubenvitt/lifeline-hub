@@ -1428,7 +1428,7 @@ describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
     setup();
     const sb = await oeffneZeile('eh-20');
     expect(await desinfektion(sb)).toBeDisabled();
-    expect(within(sb).getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(within(sb).getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
     expect(blickMittel('em-40')).toHaveTextContent('Desinfektion nötig');
     expect(within(sb).queryByRole('button', { name: /Status von Sanitätsrucksack/ })).toBeNull();
   });

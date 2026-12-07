@@ -1695,7 +1695,7 @@ describe('UeberblickPage', () => {
     rendern();
     await screen.findByText('Hochwasser Weserlauf');
     expect(screen.getByRole('button', { name: 'Eintrag' })).toBeEnabled();
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
   });
 
   it('ohne Schreibrecht: „Eintrag" gesperrt mit Grund, Leer-Aktionen zum Schreiben fehlen', async () => {
@@ -1705,7 +1705,9 @@ describe('UeberblickPage', () => {
       ),
     ]);
     rendern();
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Eintrag' })).toBeDisabled();
     expect(
       await screen.findByText('Noch keine Entscheidung im Einsatztagebuch.'),
@@ -2080,10 +2082,12 @@ describe('UeberblickPage', () => {
       expect(document.querySelector('[data-lfh="seiten-inhalt"]')).toBeEmptyDOMElement(),
     );
     expect(screen.queryByRole('status', { name: 'Was brennt' })).toBeNull();
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
     act(() => freigeben());
     // Mit dem Einsatz kommen Hinweis und Körper im selben Zug.
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(await koerperDa()).toBeInTheDocument();
   });
 

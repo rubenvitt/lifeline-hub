@@ -223,7 +223,7 @@ describe('darfEinsatzVerwalten (LFH-1066)', () => {
   const adminOrg2 = { system_rolle: 'admin' as const, org_id: 2 };
   const keinerOrg2 = { system_rolle: 'keiner' as const, org_id: 2 };
 
-  it('erlaubt Einsatzleitung und Führungspersonal, auch über die Org-Grenze', () => {
+  it('erlaubt Einsatzverwaltung und Führungspersonal, auch über die Org-Grenze', () => {
     for (const meine_rolle of ['einsatzleitung', 'fuehrungspersonal'] as const) {
       expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, keinerOrg2)).toBe(true);
       expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, adminOrg2)).toBe(true);
