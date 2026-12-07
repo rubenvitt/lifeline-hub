@@ -1,4 +1,5 @@
 import { waehleIn, zeigtWahl } from '../auswahl-kern';
+import { kontoAnlegen } from '../konto-anlegen';
 import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
 
 /**
@@ -133,19 +134,21 @@ test.describe(KAPITEL, () => {
   test('Notweg: Dialog „Weitere Einsatzleitung bestimmen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    // Ein zweiter Lauf auf derselben Datenbank findet das Konto schon vor (409).
-    const angelegt = await page.request.post('/api/users', {
-      data: {
+    // Anlage mit Erstwechsel (Änderungszwang LFH-1121); ein zweiter Lauf auf derselben
+    // Datenbank findet das Konto schon vor.
+    const konten = (await (await page.request.get('/api/users')).json()) as {
+      benutzername: string;
+    }[];
+    if (!konten.some((k) => k.benutzername === 'f.fuehrung')) {
+      await kontoAnlegen(page.request, {
         anzeigename: 'Frida Führung',
         benutzername: 'f.fuehrung',
         passwort: 'doku-passwort-123',
         org_rolle: 'fuehrungskraft',
-      },
-    });
-    expect([201, 409], await angelegt.text()).toContain(angelegt.status());
-    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an. Ohne das
-    // Admin-Cookie, sonst bliebe die Seite beim Admin.
-    await page.context().clearCookies();
+      });
+    }
+    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an.
+    expect((await page.request.post('/api/auth/logout')).ok()).toBe(true);
     await anmelden(page, { benutzername: 'f.fuehrung', passwort: 'doku-passwort-123' });
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
