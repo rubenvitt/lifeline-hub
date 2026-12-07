@@ -35,6 +35,9 @@ Nachgetragen 01.12.2026 (LLH-2350): erste Sichtung über den Workflow, 35 offene
 stand nur offen, weil im Security-Tab nie geschlossen wurde, ein Teil, weil verschobene Zeilen neue
 Nummern bekamen (Nummern unten ergänzt). Neu sind die Abschnitte zu
 `rust/hard-coded-cryptographic-value` und `rust/unsafe-deserialization`; #73 ist behoben.
+Nachgetragen 07.12.2026 (Wochenlauf, LLH-2348): 12 neue Alerts, keiner ein echter Fund. #84 zu
+`rust/insecure-cookie`, #85–#87 zu `rust/uncontrolled-allocation-size`, neu der Abschnitt zu
+`actions/cache-poisoning/poisonable-step` (#76–#83).
 
 ---
 
@@ -78,6 +81,11 @@ Am 01.12.2026 offen unter dieser Begründung: #13–#21, #33, #41–#43 (`src/ro
 verschobene Zeilen derselben Setter und Removal-Cookies), #72 (`auth.rs`, `session_cookie_fuer`
 aus LLH-2176, `.secure(secure)` wie `session_cookie`) und #74/#75 (`src/routes/bestaetigung.rs`,
 `confirm_cookie(key, secure)` mit `.secure(secure)` und dessen Removal-Cookie).
+
+Am 07.12.2026 dazu #84 (`src/routes/helfer.rs:1812`): das Removal-Cookie der Sitzung beim
+„Ich bin raus“ der Helfer-App (LLH-2313). Leerer Wert, Name und Pfad wie beim Setzen; gesetzt
+wird die Sitzung dort über `routes::auth::session_cookie(token, secure)` mit `SichererTransport`,
+also wie unten beschrieben.
 
 **`Secure` folgt dem Transport, und das ist die Zusicherung, nicht ihr Fehlen.**
 `session_cookie`, `mfa_pending_cookie`, `oidc_state_cookie`, `webauthn_reg_cookie`,
@@ -174,6 +182,45 @@ Body-Limit-Layer, nicht diese Zeile.
 
 Der Unterschied zu #11 ist genau dieser: dort war die Zahl ein `i64` aus dem Body und **nicht**
 durch bereits allokierten Speicher gedeckelt.
+
+### #85–#87 · `rust/uncontrolled-allocation-size` · Helfer-App (3 Alerts)
+
+Dasselbe Muster wie #10, jeweils hinter einer ausdrücklichen Obergrenze, die vorher mit 400
+abweist:
+
+| Alert | Ort | Kapazität | Grenze davor |
+|---|---|---|---|
+| #85 | `src/helfer/anmeldung.rs:248` | `p.qualifications.len()` | `QUALIFIKATIONEN_MAX` = 10 |
+| #86 | `src/helfer/sichtung.rs:177` | `body.patients.len()` | `PATIENTEN_MAX` = 500 |
+| #87 | `src/helfer/sichtung.rs:229` | `p.triages.len()` | `SICHTUNGEN_MAX` = 50 |
+
+Die Längen sind die bereits deserialisierter `Vec`s; die Allokation kann deren Speicher nicht
+übersteigen, und die Grenze davor deckelt sie zusätzlich.
+
+**Was diesen Eintrag ungültig machen würde:** eine Kapazität aus einer Zahl im Body statt aus
+einer Länge, oder eine Grenze, die erst nach der Allokation geprüft wird.
+
+### #76–#83 · `actions/cache-poisoning/poisonable-step` · `.github/workflows/artefakte.yml` (8 Alerts)
+
+Zeilen 160–232 im Job `bauen`: die Schritte nach `actions/checkout` mit
+`ref: needs.vorbereiten.outputs.commit` (apt-Pakete, MinGW, Toolchain, `Swatinem/rust-cache`,
+`mise-action` mit Cache, SBOM-Werkzeuge, `build-release.sh`). CodeQL nimmt an, ein
+`workflow_dispatch` laufe im Cache-Bereich des Default-Branches (`alpha`) und checke dabei
+fremden Code aus, der den Cache vergiften könnte.
+
+**Beides trifft hier nicht zu:**
+
+- **Kein Lauf auf dem Default-Branch.** `vorbereiten` ruft `scripts/release/tag-herkunft.sh
+  --ref "$GITHUB_REF"` auf und bricht ab, wenn der Lauf nicht auf `refs/tags/<tag>` steht.
+  `bauen` hängt an `vorbereiten`; ein Handstart auf `alpha` baut nie. Caches eines Laufs auf
+  einem Tag-Ref liest nur dieser Tag-Ref, nicht `alpha` und kein PR.
+- **Kein fremder Code.** Der ausgecheckte Commit ist der des Tags, und `tag-herkunft.sh` prüft,
+  dass er Vorfahre seines Kanal-Branches (`alpha`, `beta` oder `main`) ist, also gemergter Code.
+  Starten kann den Workflow nur, wer Schreibrecht am Repo hat (`release.yml` oder ein Handstart).
+
+**Was diesen Eintrag ungültig machen würde:** ein Auslöser, der auf dem Default-Branch oder für
+PRs von außen läuft (`pull_request_target`, `workflow_run`), oder ein Checkout, der die
+Herkunftsprüfung umgeht.
 
 ### #3 · `rust/cleartext-logging` · `src/auth/oidc/mod.rs:423`
 
