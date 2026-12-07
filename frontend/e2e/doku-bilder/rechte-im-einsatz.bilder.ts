@@ -133,13 +133,19 @@ test.describe(KAPITEL, () => {
   test('Notweg: Dialog „Weitere Einsatzleitung bestimmen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    await fuelle(page, 'post', '/api/users', {
-      anzeigename: 'Frida Führung',
-      benutzername: 'f.fuehrung',
-      passwort: 'doku-passwort-123',
-      org_rolle: 'fuehrungskraft',
+    // Ein zweiter Lauf auf derselben Datenbank findet das Konto schon vor (409).
+    const angelegt = await page.request.post('/api/users', {
+      data: {
+        anzeigename: 'Frida Führung',
+        benutzername: 'f.fuehrung',
+        passwort: 'doku-passwort-123',
+        org_rolle: 'fuehrungskraft',
+      },
     });
-    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an.
+    expect([201, 409], await angelegt.text()).toContain(angelegt.status());
+    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an. Ohne das
+    // Admin-Cookie, sonst bliebe die Seite beim Admin.
+    await page.context().clearCookies();
     await anmelden(page, { benutzername: 'f.fuehrung', passwort: 'doku-passwort-123' });
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
