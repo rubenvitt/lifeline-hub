@@ -63,6 +63,7 @@ import { FELD_KLASSE, Segmentleiste, useRollen } from '../components/instrument'
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import ListeDetail, { type ListeDetailGruppen } from '../components/ListeDetail';
 import { SeitenLeer, istNichtGefunden } from '../components/SeitenZustand';
+import { FACHZEILE } from './fachzeile';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import ZumKopfKnopf from '../components/ZumKopfKnopf';
@@ -736,6 +737,7 @@ export default function AuftraegeListe({
         leer={
           <SeitenLeer
             titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
+            hinweis={eingrenzung ? undefined : FACHZEILE.auftraege}
             aktion={
               darfSchreiben && !eingrenzung
                 ? { label: 'Auftrag erteilen', onClick: openErteilen }
