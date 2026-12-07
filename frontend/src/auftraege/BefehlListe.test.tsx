@@ -251,6 +251,10 @@ describe('BefehlListe — Liste + Detailpaneel (Spec `auftraege-befehle`)', () =
     vi.mocked(befehleApi.listeBefehle).mockResolvedValue([] as never);
     const { container } = renderListe();
     expect(await screen.findByText('Noch keine Befehle')).toBeInTheDocument();
+    // Dieselbe Fachzeile wie am Umschalter der Seite (LLH-2291).
+    expect(
+      screen.getByText('Schriftliche Anordnung an einen Verteiler · freigegeben, fortgeschrieben'),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Befehl entwerfen' })).toHaveLength(2);
     expect(container.querySelector('.ant-empty')).toBeNull();
   });

@@ -45,3 +45,13 @@ describe('AuftraegeListe — ohne Netz nicht geladen ist nicht leer (LLH-2376)',
     expect(listeOffeneAuftraege).not.toHaveBeenCalled();
   });
 });
+
+describe('AuftraegeListe — Leerzustand mit Fachzeile (LLH-2291)', () => {
+  it('nennt unter „Keine Aufträge“ dieselbe Fachzeile wie der Umschalter der Seite', async () => {
+    renderListe();
+    expect(await screen.findByText('Keine Aufträge')).toBeInTheDocument();
+    expect(
+      screen.getByText('Eine Aufgabe an eine Stelle · quittiert, vollzogen, abgenommen'),
+    ).toBeInTheDocument();
+  });
+});
