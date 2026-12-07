@@ -1,6 +1,6 @@
 # 3. Kontextabgrenzung
 
-Stand: 22.11.2026 (iOS-Push über das Push-Relais, LLH-1981; Einwurf-Zugang, LLH-1654).
+Stand: 07.12.2026 (Leckprüfung neuer Passwörter, LLH-2284; iOS-Push über das Push-Relais, LLH-1981; Einwurf-Zugang, LLH-1654).
 
 Lifeline Hub ist ein einzelner Server (`lifeline-hub`), der Oberfläche, API und Live-Kanal
 ausliefert. An der Systemgrenze stehen Menschen an Geräten und Fremdsysteme, die der Server
@@ -23,6 +23,7 @@ es nicht (kein SMTP-Crate in [`Cargo.toml`](../../Cargo.toml)).
 | Karten- und Ortsdienste | Hintergrundkarten online und als Offline-Datei, Ortsnamen zu Koordinaten und Adresssuche |
 | Push-Dienste der Browser-Hersteller | Benachrichtigungen bei geschlossener App, nur mit Schalter `--web-push` ([`docs/betrieb/web-push.md`](../betrieb/web-push.md)) |
 | Push-Relais des Projekts und Apple (APNs) | Benachrichtigungen an die iOS-App bei geschlossener App, nur mit Schalter `--ios-push`; der Inhalt ist für das Gerät verschlüsselt, Relais und Apple sehen Token, Stufe und Zeitpunkt, nicht den Inhalt ([ADR-0090](entscheidungen/ADR-0090-ios-push-laeuft-ueber-ein-relais-mit-ende-zu-ende-verschluesselter-nutzlast.md), [`docs/betrieb/push-relais.md`](../betrieb/push-relais.md)) |
+| Leckdienst für Passwörter (`api.pwnedpasswords.com`) | Prüfung selbst gewählter neuer Passwörter, nur mit Schalter `--passwort-leckpruefung`; der Dienst sieht nur die ersten fünf Zeichen des SHA-1-Hashes ([ADR-0167](entscheidungen/ADR-0167-neue-passwoerter-pruefen-eine-eingebettete-liste-und-optional-den-leckdienst.md)) |
 
 ## 3.2 Technischer Kontext
 
@@ -58,6 +59,7 @@ flowchart LR
     relais["push-relais<br/>(betreibt das Projekt)"]
     apns["APNs (Apple)"]
     clamd["clamd (ClamAV)"]
+    leck["Leckdienst<br/>api.pwnedpasswords.com"]
     gh["GitHub Releases"]
   end
 
@@ -89,6 +91,7 @@ flowchart LR
   relais -- "HTTP/2, Anbieter-Token aus dem .p8" --> apns
   hub -- "Webhook: HTTPS POST,<br/>signiert in Lifeline-Signature" --> maschine
   hub -- "INSTREAM (TCP oder Unix-Socket)" --> clamd
+  hub -- "GET /range/Hash-Präfix" --> leck
 ```
 
 Alle Pfeile zeigen die Richtung des Verbindungsaufbaus. Der Server baut jede ausgehende
@@ -123,6 +126,7 @@ diese nur unter `/api/v1/`.
 | Fachebenen | Server → NINA, DWD, LHP, BfS-ODL, Autobahn, UBA, MaStR, Overpass, Copernicus EMS | HTTPS, JSON/GeoJSON/WFS; normalisiert zu GeoJSON | `src/karte/quellen.rs`, `src/karte/copernicus.rs`, `src/karte/copernicus_alt.rs`, Satellitenbilder per HTTP-Range in `src/karte/copernicus_bilder.rs` (ADR-0100); Tabelle der Quellen in [`docs/fachebenen-quellen.md`](../fachebenen-quellen.md) |
 | KRITIS-Extrakt | Server → Geofabrik | HTTPS, `HEAD` und Download einer `.osm.pbf` | `src/karte/kritis/scheduler.rs`; `--kritis-extrakt-url` in `src/config.rs` |
 | Web Push | Server → Push-Dienst | HTTPS, verschlüsselt nach RFC 8291; nur bekannte Dienste (`PUSH_DIENSTE`) | `src/web_push/`; [`docs/betrieb/web-push.md`](../betrieb/web-push.md) |
+| Leckprüfung | Server → Leckdienst | HTTPS, `GET /range/<5 Zeichen>` mit `Add-Padding: true`, Zeitlimit 3 s, Antwort höchstens 256 KiB; jeder Fehler nimmt an | `src/auth/passwort_pruefung.rs`; [`docs/betrieb/env-registry.md`](../betrieb/env-registry.md) |
 | iOS-Push | Server → Push-Relais → APNs | HTTPS, JSON: `POST /v1/server` (Selbstanmeldung beim ersten Versand), `POST /v1/senden` mit `Authorization: Bearer <server_id>.<geheimnis>`, höchstens 100 Nachrichten je Aufruf; die Nutzlast ist AES-256-GCM mit dem Schlüssel des Geräts. Das Relais spricht APNs über HTTP/2 mit einem Anbieter-Token (ES256) | `src/ios_push/`, `push-relais/src/api.rs`, `push-relais/src/apns.rs`; [`docs/betrieb/push-relais.md`](../betrieb/push-relais.md) |
 | Virenscan der Uploads | Server → clamd | ClamAV `INSTREAM` über TCP oder `unix:`-Socket; ohne Adresse kein Scan | `clamd_verbinden` in `src/anhang/mod.rs`; [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Backend — ClamAV-Upload-Scan“ |
 | Sicherung | Server → lokales Verzeichnis | Datei, optional mit `age` verschlüsselt | `src/backup/`; [`docs/betrieb/backup-restore.md`](../betrieb/backup-restore.md) |

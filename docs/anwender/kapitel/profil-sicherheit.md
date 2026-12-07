@@ -49,7 +49,9 @@ nie dieser Wahl; beim Drucken lässt sich eine andere Schreibweise wählen (Kapi
 
 1. Im Profil unter „Sicherheit“ „Passwort ändern“ wählen.
 2. „Bisheriges Passwort“ eingeben, dann zweimal das neue Passwort („Neues Passwort“, „Neues
-   Passwort wiederholen“), mindestens 8 Zeichen.
+   Passwort wiederholen“), mindestens 8 Zeichen. Ein häufiges oder aus bekannten Datenlecks
+   stammendes Passwort lehnt die App ab: „Dieses Passwort ist aus bekannten Datenlecks bekannt
+   und deshalb unsicher. Bitte ein anderes wählen.“
 3. „Passwort ändern“ wählen. Die App meldet „Passwort geändert. Andere Anmeldungen dieses Kontos
    sind beendet.“
 

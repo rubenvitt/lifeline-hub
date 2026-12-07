@@ -36,7 +36,8 @@ Bei der ersten Anmeldung mit einem neuen Konto und nach einem Einmalpasswort der
 folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 
 1. Unter „Neues Passwort festlegen“ ein eigenes Passwort in „Neues Passwort“ und „Neues Passwort
-   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige.
+   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige. Häufige oder aus
+   bekannten Datenlecks stammende Passwörter lehnt die App mit einem Hinweis ab.
 
    ![Anmeldeseite mit „Neues Passwort festlegen“, den Feldern „Neues Passwort“ und „Neues Passwort wiederholen“ und dem Knopf „Passwort festlegen“](../bilder/anmelden-abmelden/passwort-festlegen.png)
 
