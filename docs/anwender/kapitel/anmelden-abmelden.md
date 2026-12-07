@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/SitzungErneuernDialog.tsx, frontend/src/auth/AnmeldungEndetHinweis.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts]
 ---
 
 ## Überblick
@@ -121,12 +121,26 @@ kann den zweiten Faktor nur die Administration.
 
 ### Wie lange eine Anmeldung gilt
 
-Eine Anmeldung gilt **sieben Tage ab dem Anmelden**, auch über Neustarts des Geräts hinweg. Sie
-verlängert sich nicht durch Benutzung.
+Eine Anmeldung verlängert sich mit der Benutzung, auch über Neustarts des Geräts hinweg: Wer
+arbeitet, bleibt angemeldet. Ungenutzt endet sie nach **sieben Tagen**, auf jeden Fall aber
+**30 Tage nach dem Anmelden**.
 
-Die Anmeldung einer App über den Browser (Mac, iPhone, Android) gilt nur so lange wie die
-Browser-Anmeldung, aus der sie kam: Wer sich im Browser vor fünf Tagen angemeldet hat, ist in der
-App nach zwei Tagen wieder abgemeldet. Abmelden im Browser beendet die App-Anmeldung nicht.
+Ab einem Tag vor diesem Ende steht oben in der Kopfleiste „Anmeldung endet“ mit Tag und Uhrzeit.
+Eine Stunde vorher fragt ein Hinweis einmal, ob die Anmeldung jetzt erneuert werden soll;
+„Später“ schließt ihn. „Erneuern“, im Hinweis oder in der Kopfleiste, öffnet die Anmeldung über
+der Seite. Die Seite bleibt dabei sichtbar, offene Formulare behalten ihre Eingaben, und danach
+gilt die Anmeldung wieder 30 Tage. Ohne Verbindung zum Server lässt sich nicht erneuern; die
+Seite bleibt bis dahin nutzbar. Die Anmeldung über die Organisation (SSO) verlässt die Seite,
+ungesicherte Eingaben gehen dabei verloren. Meldet sich im Dialog jemand anderes an, lädt die
+Seite neu.
+
+Wer sich im selben Browser erneut anmeldet, ersetzt damit die bisherige Anmeldung; in der Liste
+der Anmeldungen steht sie danach nur einmal.
+
+Die Anmeldung einer App über den Browser (Mac, iPhone, Android) endet spätestens dann, wenn die
+Browser-Anmeldung, aus der sie kam, ihre 30 Tage erreicht; bis dahin verlängert sie sich mit der
+Benutzung der App. Steht dieses Ende in weniger als einem Tag an, verlangt der Browser zuerst eine
+neue Anmeldung. Abmelden im Browser beendet die App-Anmeldung nicht.
 
 Eine Anmeldung endet außerdem, wenn
 

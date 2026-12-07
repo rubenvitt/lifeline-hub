@@ -101,7 +101,7 @@ sequenceDiagram
     BE-->>FE: {passwort_wechsel_erforderlich}
     FE->>BE: POST /api/auth/password/set
   end
-  BE->>DB: session::anlegen (Token-Hash, 7 Tage), auth_audit login_ok
+  BE->>DB: session::anlegen (Token-Hash, Leerlauf 7 / höchstens 30 Tage), auth_audit login_ok
   BE-->>FE: Benutzer, Cookie lifeline_sid (HttpOnly, SameSite=Lax)
   FE->>FE: AuthContext übernimmt, Lagebild und Gerätedaten anmelden
   FE->>BE: GET /api/auth/me (Wahrheit über die Sitzung)
@@ -112,8 +112,12 @@ sequenceDiagram
   Seite (`Sec-Fetch-Site` weder `same-origin` noch `none`, sonst fremder `Origin`), endet sie mit
   403, bevor ein Handler läuft (Login-CSRF, [ADR-0141](entscheidungen/ADR-0141-schreibende-browseranfragen-fremder-seiten-und-eingebettete-abrufe-mit-wirkung-enden-mit-403.md)).
 - Passwortweg: `login` in `src/routes/auth.rs`. Bei Zweitfaktor entsteht noch keine Sitzung,
-  nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `session_cookie`; Lebensdauer
-  `SITZUNG_TAGE` = 7 (`src/auth/session.rs`).
+  nur ein Schlüssel in `src/auth/totp/state.rs` (5 min). Cookie: `replace_sitzung_cookie`, das
+  eine alte Sitzung derselben Person im mitgeschickten Cookie beendet. Die Sitzung gleitet mit der
+  Benutzung um `LEERLAUF_TAGE` = 7 bis zur Höchstdauer `HOECHSTDAUER_TAGE` = 30 ab der Anmeldung
+  (`src/auth/session.rs`), das Cookie lebt bis zur Höchstdauer; `/me` nennt sie, der Client warnt
+  vorher und lässt erneuern
+  ([ADR-0167](entscheidungen/ADR-0167-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md)).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
   `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
   Ein neues SSO-Konto entsteht inaktiv (`src/auth/oidc/provisioning.rs`): Der Callback legt dann
@@ -127,8 +131,8 @@ sequenceDiagram
   `POST /api/auth/app-code` einen Einmalcode (`TTL` 60 s, `src/auth/huelle/state.rs`) und springt
   mit `lifeline://anmeldung?code=…` zurück; die Hülle löst ihn mit dem PKCE-`verifier` im Webview
   über `POST /api/auth/app-code/redeem` ein (`src-tauri/src/anmeldung.rs`). Die neue Sitzung erbt
-  das Ende der ausstellenden und entsteht nur, solange diese lebt (`session::anlegen_bis`,
-  LLH-2176). Regeln:
+  die Höchstdauer der ausstellenden, gleitet selbst bis dorthin und entsteht nur, solange diese
+  lebt (`session::anlegen_bis`, LLH-2176, LLH-2322). Regeln:
   [`src-tauri/AGENTS.md`](../../src-tauri/AGENTS.md).
 - Jede schreibende Anfrage trägt `X-Erwarteter-Benutzer-Id`; bei Abweichung antwortet
   `CurrentUser` mit 412 und der Client prüft per `/me`. Regeln und Abmeldewege:

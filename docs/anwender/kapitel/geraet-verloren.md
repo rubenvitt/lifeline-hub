@@ -73,8 +73,8 @@ Für die Einsatzleitung:
 
 ### Warum sofort
 
-Eine Anmeldung gilt sieben Tage. Wer ein entsperrtes Gerät mit laufender Anmeldung findet,
-arbeitet bis dahin mit allen Rechten der Person weiter, sieht die aktuelle Lage und kann
+Eine Anmeldung verlängert sich mit jeder Benutzung, bis zu 30 Tage lang. Wer ein entsperrtes Gerät
+mit laufender Anmeldung findet, arbeitet bis dahin mit allen Rechten der Person weiter, sieht die aktuelle Lage und kann
 schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät kommen hinzu.
 
 ### Was die einzelnen Wege bewirken
