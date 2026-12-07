@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { meHandler, server } from '../test/server';
@@ -29,6 +29,13 @@ vi.mock('../components/Markdown', () => ({
  */
 let gesamt = 300;
 const GESAMT = 300;
+/** Wer die Einträge schrieb: 1 ist die angemeldete Person (`adminFixture`). */
+let erfasser = 1;
+/**
+ * Nach Ereigniszeit steht ein Eintrag mit dieser Nummer direkt unter (älter als) `nach`: ein
+ * Nachtrag, der in der Zeit-Ordnung mitten in der Liste landet.
+ */
+let einschub: { nr: number; nach: number } | null = null;
 
 function eintrag(n: number): EtbEintragAnzeige {
   return {
@@ -40,7 +47,7 @@ function eintrag(n: number): EtbEintragAnzeige {
     an: 'Leitstelle',
     meldeweg: null,
     veranlassung: null,
-    erfasser_id: 1,
+    erfasser_id: erfasser,
     erfasser_name: 'Admin',
     ereigniszeit: '2026-05-23 10:00:00',
     received_at: '2026-05-23 10:00:01',
@@ -63,7 +70,12 @@ function tagebuch() {
     const p = new URL(request.url).searchParams;
     abrufe.push(p.toString());
     const limit = Number(p.get('limit') ?? 100);
-    const alle = Array.from({ length: gesamt }, (_, i) => gesamt - i);
+    let alle = Array.from({ length: gesamt }, (_, i) => gesamt - i);
+    const e = einschub;
+    if (e != null && p.get('ordnung') === 'zeit' && alle.includes(e.nr)) {
+      alle = alle.filter((n) => n !== e.nr);
+      alle.splice(alle.indexOf(e.nach) + 1, 0, e.nr);
+    }
     const vor = p.get('before_eintrag') ?? p.get('before_lfd_nr');
     const bis = p.get('bis_eintrag');
     const unter =
@@ -140,6 +152,8 @@ beforeEach(async () => {
   etbOrdnungVergessenFuerTests();
   abrufe = [];
   gesamt = GESAMT;
+  erfasser = 1;
+  einschub = null;
 });
 
 afterEach(() => {
@@ -197,5 +211,61 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
       },
     );
     expect(listenAbrufe().every((p) => p.get('ordnung') === 'zeit')).toBe(true);
+  }, 60000);
+
+  it('der eigene Eintrag mitten in der Zeit-Ordnung wird hervorgehoben statt ans Ende gerollt', async () => {
+    setzeEtbOrdnung('zeit');
+    // Nr. 301 trägt eine frühe Ereigniszeit: nach Zeit steht sie unter Nr. 250, nicht unten.
+    einschub = { nr: GESAMT + 1, nach: 250 };
+    const user = userEvent.setup();
+    const { container } = setup('/einsaetze/7/etb');
+    const feld = await screen.findByPlaceholderText(/Inhalt/);
+    const von = screen.getByRole('combobox', { name: 'Von' });
+    await user.clear(von);
+    await user.paste('Florian 3');
+    await user.keyboard('{Enter}');
+    await user.type(feld, 'Pegel stieg um 0930{Enter}');
+    await waitFor(
+      () =>
+        expect(container.querySelector('[data-zeile="eintrag-301"]')).toHaveClass(
+          'zeile-hervorgehoben',
+        ),
+      { timeout: 30000 },
+    );
+    // Die jüngste Zeile unten ist eine andere: der eigene Eintrag steht nicht am Ende.
+    const zeilen = [...container.querySelectorAll('[data-lfh="datensicht-karte"]')];
+    expect(zeilen[zeilen.length - 1]?.getAttribute('data-zeile')).toBe('eintrag-300');
+  }, 60000);
+
+  it('„Zur Marke springen“ führt in der Zeit-Ordnung zur ersten ungelesenen Zeile', async () => {
+    setzeEtbOrdnung('zeit');
+    erfasser = 2;
+    server.use(
+      http.get('/api/incidents/7/etb/read-marker', () =>
+        HttpResponse.json({
+          neue_anzahl: 3,
+          hoechste_lfd_nr: GESAMT,
+          gesichtet_lfd_nr: GESAMT - 3,
+          gesichtet_at: '2026-05-23 10:00:00',
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { container } = setup('/einsaetze/7/etb');
+    await screen.findByText('Eintrag 300');
+    // Keine Trennlinie in der Zeit-Ordnung, dafür die Marke an jeder ungelesenen Zeile.
+    expect(container.querySelector('[data-lfh="etb-lesemarke"]')).toBeNull();
+    const zeile = (nr: number) => container.querySelector(`[data-zeile="eintrag-${nr}"]`)!;
+    await waitFor(() => expect(within(zeile(298) as HTMLElement).getByText('Neu')).toBeVisible());
+    expect(within(zeile(297) as HTMLElement).queryByText('Neu')).toBeNull();
+
+    const vorher = abrufe.length;
+    await user.click(await screen.findByRole('button', { name: 'Zur Marke springen' }));
+    await waitFor(() => expect(zeile(298)).toHaveClass('zeile-hervorgehoben'));
+    expect(zeile(297)).not.toHaveClass('zeile-hervorgehoben');
+    // Kein Abruf der Marke: das Ziel liegt im Fenster.
+    expect(abrufe.slice(vorher).some((a) => new URLSearchParams(a).get('limit') === '1')).toBe(
+      false,
+    );
   }, 60000);
 });

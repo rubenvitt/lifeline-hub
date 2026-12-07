@@ -1,4 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { EtbEintragAnzeige } from '../api/types';
 import { renderMitProviders } from '../test/utils';
 import { baueZeilen, type EtbZeile } from './etbZeile';
@@ -95,5 +96,188 @@ describe('EtbZeitachse – Fensterung (LFH-947, D6)', () => {
       expect(zeile).not.toBeNull();
       expect(zeile!.getAttribute('data-zeile')).toMatch(/^eintrag-\d+$/);
     }
+  });
+});
+
+/**
+ * Zeit-Ordnung (LLH-2289, design.md „Client: Zeitachse“): Marke „Neu“ statt Trennlinie, die Marke
+ * bricht ein Bündel, ein fremder Nachtrag weiter oben meldet sich unten, „anzeigen“ rollt zur
+ * freigegebenen Zeile.
+ */
+describe('EtbZeitachse – Zeit-Ordnung (LLH-2289)', () => {
+  const gerollt: Element[] = [];
+  const vorher = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    gerollt.length = 0;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      gerollt.push(this);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = vorher;
+  });
+
+  function fremd(n: number, stunde = 10, over: Partial<EtbEintragAnzeige> = {}) {
+    return { ...eintrag(n, stunde), erfasser_id: 2, ...over };
+  }
+  const neuAb = (nr: number) => (e: EtbEintragAnzeige) => e.lfd_nr > nr;
+  const linie = {
+    nachLfdNr: 1,
+    knoten: <li key="lesemarke" data-lfh="etb-lesemarke" />,
+  };
+
+  it('trägt in der Zeit-Ordnung „Neu“ an ungelesenen Zeilen und keine Lesemarken-Linie', () => {
+    const { container } = renderMitProviders(
+      <EtbZeitachse
+        einsatzId={1}
+        zeilen={zeilen([fremd(2), fremd(1)])}
+        ordnung="zeit"
+        ungelesen={neuAb(1)}
+        lesemarke={linie}
+      />,
+    );
+    const neu = container.querySelector('[data-zeile="eintrag-2"]') as HTMLElement;
+    expect(within(neu).getByText('Neu')).toBeInTheDocument();
+    const alt = container.querySelector('[data-zeile="eintrag-1"]') as HTMLElement;
+    expect(within(alt).queryByText('Neu')).toBeNull();
+    expect(container.querySelector('[data-lfh="etb-lesemarke"]')).toBeNull();
+  });
+
+  it('nach Nummer ändert sich nichts: keine Marke „Neu“, die Linie steht', () => {
+    const { container } = renderMitProviders(
+      <EtbZeitachse
+        einsatzId={1}
+        zeilen={zeilen([fremd(2), fremd(1)])}
+        ordnung="nr"
+        ungelesen={neuAb(1)}
+        lesemarke={linie}
+      />,
+    );
+    expect(screen.queryByText('Neu')).toBeNull();
+    expect(container.querySelector('[data-lfh="etb-lesemarke"]')).not.toBeNull();
+  });
+
+  it('ein ungelesener Systemeintrag bricht ein Bündel', () => {
+    const system = (n: number) => fremd(n, 10, { typ: 'system', von: 'System', an: 'System' });
+    const drei = zeilen([system(3), system(2), system(1)]);
+    const nr = renderMitProviders(
+      <EtbZeitachse einsatzId={1} zeilen={drei} ordnung="zeit" ungelesen={() => false} />,
+    );
+    // Gegenprobe: ohne ungelesene Zeile steht das Bündel.
+    expect(nr.container.querySelector('[data-lfh="etb-buendel"]')).not.toBeNull();
+    nr.unmount();
+
+    const { container } = renderMitProviders(
+      <EtbZeitachse einsatzId={1} zeilen={drei} ordnung="zeit" ungelesen={(e) => e.lfd_nr === 2} />,
+    );
+    expect(container.querySelector('[data-lfh="etb-buendel"]')).toBeNull();
+    const mitte = container.querySelector('[data-zeile="eintrag-2"]') as HTMLElement;
+    expect(within(mitte).getByText('Neu')).toBeInTheDocument();
+  });
+
+  it('meldet einen fremden Nachtrag weiter oben; „zeigen“ rollt zu ihm und räumt den Hinweis', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const bau2 = (z: EtbZeile[]) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" eigeneBenutzerId={1} />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a])));
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+
+    // Nr. 11 kommt an, ihre Ereigniszeit liegt zwischen a und b: sie steht oben, nicht unten.
+    rerender(bau2(zeilen([b, fremd(11, 10), a])));
+    expect(screen.getByText('1 Nachtrag weiter oben')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'zeigen' }));
+    const ziel = container.querySelector('[data-zeile="eintrag-11"]');
+    expect(ziel).toHaveClass('zeile-hervorgehoben');
+    expect(gerollt).toContain(ziel);
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  it('meldet nach Nummer keinen Nachtrag, und unten Angekommenes auch in der Zeit-Ordnung nicht', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const nr = renderMitProviders(
+      <EtbZeitachse einsatzId={1} zeilen={zeilen([b, a])} ordnung="nr" />,
+    );
+    nr.rerender(<EtbZeitachse einsatzId={1} zeilen={zeilen([b, fremd(11, 10), a])} ordnung="nr" />);
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+    nr.unmount();
+
+    const zeit = renderMitProviders(
+      <EtbZeitachse einsatzId={1} zeilen={zeilen([b, a])} ordnung="zeit" />,
+    );
+    zeit.rerender(
+      <EtbZeitachse einsatzId={1} zeilen={zeilen([fremd(11, 12), b, a])} ordnung="zeit" />,
+    );
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  it('der Zufluss hat Vorrang: hochgerollt steht das Sammelbanner, „anzeigen“ rollt zur freigegebenen Zeile', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const zumEnde = vi.fn();
+    const bau2 = (z: EtbZeile[], amEnde: boolean) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" amEnde={amEnde} onZumEnde={zumEnde} />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a]), true));
+    rerender(bau2(zeilen([b, a]), false));
+    rerender(bau2(zeilen([b, fremd(11, 10), a]), false));
+    expect(screen.getByText('1 neuer Eintrag')).toBeInTheDocument();
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    });
+    expect(zumEnde).not.toHaveBeenCalled();
+    const ziel = container.querySelector('[data-zeile="eintrag-11"]');
+    expect(ziel).toHaveClass('zeile-hervorgehoben');
+    expect(gerollt).toContain(ziel);
+  });
+
+  it('der Hinweis geht, sobald die Nachträge gesichtet sind', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const bau2 = (z: EtbZeile[], ungelesen: (e: EtbEintragAnzeige) => boolean) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" ungelesen={ungelesen} />
+    );
+    const mitNeu = zeilen([b, fremd(11, 10), a]);
+    const { rerender } = renderMitProviders(bau2(zeilen([b, a]), neuAb(2)));
+    rerender(bau2(mitNeu, neuAb(2)));
+    expect(screen.getByText('1 Nachtrag weiter oben')).toBeInTheDocument();
+    // „alle als gesichtet markieren“ hebt die Marke über Nr. 11.
+    rerender(bau2(mitNeu, neuAb(11)));
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  it('meldet die mit „anzeigen“ gezeigte Zeile danach nicht noch einmal als Nachtrag', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const bau2 = (z: EtbZeile[], amEnde: boolean) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" amEnde={amEnde} />
+    );
+    const mitNeu = zeilen([b, fremd(11, 10), a]);
+    const { rerender } = renderMitProviders(bau2(zeilen([b, a]), true));
+    rerender(bau2(zeilen([b, a]), false));
+    rerender(bau2(mitNeu, false));
+    fireEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    // Zurück am Ende: die Zeile war eben im Bild.
+    rerender(bau2(mitNeu, true));
+    expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  it('„anzeigen“ rollt in der Zeit-Ordnung ans Ende, wenn die freigegebene Zeile dort steht', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const zumEnde = vi.fn();
+    const bau2 = (z: EtbZeile[], amEnde: boolean) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" amEnde={amEnde} onZumEnde={zumEnde} />
+    );
+    const { rerender } = renderMitProviders(bau2(zeilen([b, a]), true));
+    rerender(bau2(zeilen([b, a]), false));
+    rerender(bau2(zeilen([fremd(11, 12), b, a]), false));
+    fireEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    expect(zumEnde).toHaveBeenCalledOnce();
   });
 });

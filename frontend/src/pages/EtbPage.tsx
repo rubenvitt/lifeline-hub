@@ -68,7 +68,7 @@ import {
   useEtbKopfKleben,
 } from '../etb/etbKopfKleben';
 import EtbLesemarkeBanner, { useEtbLesemarke } from '../etb/EtbLesemarkeBanner';
-import { lesemarkeImFenster } from '../etb/lesemarkeModell';
+import { istUngelesen, lesemarkeImFenster } from '../etb/lesemarkeModell';
 import { Select } from '../components/Select';
 import EtbFilterleiste, { type LeistenFilter } from '../etb/EtbFilterleiste';
 import ZeitraumWahl from '../anzeige/ZeitraumWahl';
@@ -805,12 +805,47 @@ export default function EtbPage() {
    */
   /*
    * Lesemarke (LLH-1149, D3): steht der zuletzt gesichtete Eintrag im ungefilterten Fenster, ist
-   * sie eine Linie in der Achse, sonst ein Banner darüber. Derselbe Abruf wie im Banner.
+   * sie eine Linie in der Achse, sonst ein Banner darüber. Derselbe Abruf wie im Banner. Nach
+   * Ereigniszeit gibt es keine Linie (LLH-2289, D4): jede ungelesene Zeile trägt „Neu“.
    */
   const lesemarkeQuery = useEtbLesemarke(einsatzId, !!filter.ohne_system);
   const geladeneNummern = useMemo(() => eintraege.map((e) => e.lfd_nr), [eintraege]);
-  const markeInAchse = lesemarkeImFenster(lesemarkeQuery.data, geladeneNummern, filterAktiv);
+  const markeInAchse =
+    ordnung !== 'zeit' && lesemarkeImFenster(lesemarkeQuery.data, geladeneNummern, filterAktiv);
   const markeNr = lesemarkeQuery.data?.gesichtet_lfd_nr;
+  /*
+   * „Neu“ trägt, was die Zahl der Lesemarke zählt (`istUngelesen`). Ohne gesetzte Marke reicht die
+   * Seite nichts: dann trägt keine Zeile die Marke, und der Hinweis auf Nachträge fragt nicht nach
+   * einer Sichtung, die es nicht gibt.
+   */
+  const lesemarkeDaten = lesemarkeQuery.data;
+  const ungelesen = useMemo(
+    () =>
+      ordnung === 'zeit' && lesemarkeDaten?.gesichtet_lfd_nr != null
+        ? (e: EtbEintragAnzeige) =>
+            istUngelesen(e, lesemarkeDaten, {
+              eigeneBenutzerId: benutzer?.id,
+              ohneSystem: !!filter.ohne_system,
+            })
+        : undefined,
+    [ordnung, lesemarkeDaten, benutzer?.id, filter.ohne_system],
+  );
+  /*
+   * „Zur Marke springen“ nach Ereigniszeit: zur ersten ungelesenen Zeile in Lesefolge im Fenster.
+   * Gibt es keine, gilt der Sprung zum Eintrag der Marke wie nach Nummer.
+   */
+  const zurErstenUngelesenen = useMemo(
+    () =>
+      ungelesen == null
+        ? undefined
+        : () => {
+            const erste = funkprotokollFolge(eintraege).find(ungelesen);
+            if (erste == null) return false;
+            setHervorhebung((v) => ({ id: erste.id, marke: (v?.marke ?? 0) + 1 }));
+            return true;
+          },
+    [ungelesen, eintraege],
+  );
   const lesemarkeLinie = useMemo(
     () =>
       markeInAchse && markeNr != null
@@ -1433,7 +1468,11 @@ export default function EtbPage() {
                 Fenster steht, sonst hier als Banner im Fluss; das Sammelbanner des
                 Live-Zuflusses liegt dagegen auf der Zeitachse. */}
             {!markeInAchse && (
-              <EtbLesemarkeBanner einsatzId={einsatzId} ohneSystem={!!filter.ohne_system} />
+              <EtbLesemarkeBanner
+                einsatzId={einsatzId}
+                ohneSystem={!!filter.ohne_system}
+                onZurMarke={zurErstenUngelesenen}
+              />
             )}
             {/* Funkprotokoll (LLH-1149): ältere Einträge stehen oben, also auch der Weg zu ihnen.
                 Die Lesestelle hält `useFunkprotokollLauf` beim Einfügen darüber. */}
@@ -1472,6 +1511,8 @@ export default function EtbPage() {
               onGezeigt={setGezeigt}
               fensterSchluessel={JSON.stringify(filter)}
               lesemarke={lesemarkeLinie}
+              ordnung={ordnung}
+              ungelesen={ungelesen}
               ladend={etbQuery.isLoading}
               fehler={etbNichtGeladen}
               leerText={leerInhalt}
