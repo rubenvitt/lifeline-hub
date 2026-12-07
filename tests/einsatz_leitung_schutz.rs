@@ -254,7 +254,10 @@ async fn bestimmen_schreibt_einen_eintrag_der_admin_spur() {
     .await
     .unwrap();
     assert_eq!(eintraege.len(), 1);
-    assert_eq!((eintraege[0].0, eintraege[0].1), (Some(ADMIN_ID), Some(ADMIN_ID)));
+    assert_eq!(
+        (eintraege[0].0, eintraege[0].1),
+        (Some(ADMIN_ID), Some(ADMIN_ID))
+    );
     let detail: Value = serde_json::from_str(eintraege[0].2.as_deref().unwrap()).unwrap();
     assert_eq!(detail["grund"], "Konto deaktiviert");
     assert_eq!(detail["einsaetze"][0]["id"], e);
@@ -345,7 +348,10 @@ async fn ziel_schon_leitung_ist_409_ohne_etb() {
             .0,
         StatusCode::CONFLICT
     );
-    assert_eq!(common::system_etb_inhalte(&app, &admin, e).await.len(), vorher);
+    assert_eq!(
+        common::system_etb_inhalte(&app, &admin, e).await.len(),
+        vorher
+    );
 }
 
 /// Zwei Admins (oder ein Doppelklick) bestimmen gleichzeitig dieselbe Person: genau einmal 200,
@@ -550,6 +556,39 @@ async fn notweg_benachrichtigt_die_bisherige_leitung() {
             e,
             Some(ADMIN_ID)
         )]
+    );
+}
+
+/// Die bisherige Leitung liest, wer den Notweg genommen hat; den Grund nur im ETB (D6).
+#[tokio::test]
+async fn notweg_hinweis_nennt_den_ausloeser() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let (admin, erika, _erika_id, e) = einsatz_mit_leitung_erika(&app).await;
+    let (s, j) = bestimmen(&app, &admin, e, ADMIN_ID, Some("nicht erreichbar")).await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    let admin_name: String = sqlx::query_scalar("SELECT anzeigename FROM benutzer WHERE id = ?")
+        .bind(ADMIN_ID)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let (s, liste) = anfrage(&app, "GET", "/api/notifications", &erika, None).await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    let hinweis = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["art"] == "einsatzleitung_notweg")
+        .unwrap_or_else(|| panic!("kein Notweg-Hinweis: {liste}"));
+    assert_eq!(
+        hinweis["titel"],
+        "Weitere Einsatzleitung im Notweg bestimmt"
+    );
+    assert_eq!(
+        hinweis["detail"],
+        format!(
+            "{admin_name} hat im Notweg eine weitere Einsatzleitung bestimmt. \
+             Einzelheiten im Einsatztagebuch."
+        )
     );
 }
 

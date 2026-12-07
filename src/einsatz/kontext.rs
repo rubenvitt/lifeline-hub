@@ -476,8 +476,7 @@ impl EinsatzNotwegzugriff {
         if ctx.geraet.is_some() {
             return Err(AppError::Forbidden);
         }
-        if !(ctx.benutzer.darf_notweg_einsatzleitung()
-            && ctx.benutzer.org_id == ctx.einsatz.org_id)
+        if !(ctx.benutzer.darf_notweg_einsatzleitung() && ctx.benutzer.org_id == ctx.einsatz.org_id)
         {
             return Err(AppError::Forbidden);
         }
