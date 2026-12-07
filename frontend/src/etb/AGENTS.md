@@ -40,12 +40,21 @@ Ableitungen in `etb/zeitachseModell.ts`)
   „Weitere“; „nach Zeit“ steht als Merkmal im Kopf, die ordnende Spalte trägt ▲. Der Druck liest
   die Wahl nie. **In der Zeit-Ordnung** entfällt die Trennlinie der Lesemarke: jede ungelesene
   fremde Zeile trägt die Marke „Neu“, genau nach der Zählung der Lesemarke und nur bei gesetzter
-  Marke, nie in einem Bündel. Fremde Einträge oberhalb der sichtbaren Stelle meldet statt des
-  Sammelbanners „n Nachträge weiter oben · zeigen“; „zeigen“ und „anzeigen“ rollen zur Zeile statt
-  ans Ende, ebenso nach einem eigenen Eintrag mit früher Ereigniszeit (er wird dort hervorgehoben),
-  „Zur Marke springen“ führt zur ersten ungelesenen Zeile. Umschalten lädt vom Kopf neu und
-  übernimmt kein Bündel, keine Hervorhebung, keinen Einfrierstand. Den Bildlauf am Dokument trägt `components/useFunkprotokollLauf.ts`: Öffnen am
-  Ende (außer mit `?eintrag=`), Mitlaufen am Ende an der jüngsten Zeile, Anker beim Nachladen
+  Marke, nie in einem Bündel. Am Ende stehend meldet „n Nachträge weiter oben · zeigen“ an der
+  Stelle des Sammelbanners Einträge, die oberhalb der sichtbaren Stelle ankommen; der Zufluss hat
+  Vorrang (hält er etwas zurück, steht das Sammelbanner und zählt den Nachtrag mit). Der Hinweis
+  folgt dem Zufluss, nicht der Marke „Neu“ (M3, entschieden 07.12.2026): fremd heißt nicht auf
+  diesem Gerät geschrieben (`hierGeschrieben`), gesichtet nur `lfd_nr <= gesichtet_lfd_nr`, ohne
+  Lesemarke filtert nichts. Fokus im Hinweis friert die Achse nicht ein, sonst verschwände er vor
+  dem Klick. „zeigen“ und „anzeigen“ rollen zur Zeile statt ans Ende, ebenso nach einem eigenen
+  Eintrag mit früher Ereigniszeit (er wird dort hervorgehoben). „Zur Marke springen“ führt zur
+  ersten ungelesenen Zeile im Fenster, gibt es keine, wie nach Nummer zum Eintrag der Marke.
+  Umschalten lädt vom Kopf neu (ein verankertes Fenster der Zielordnung wird mit Netz verworfen,
+  der Lauf beginnt über `start` wieder am Ende) und übernimmt kein Bündel, keine Hervorhebung,
+  keinen Einfrierstand; ohne Netz steht nur eine vorher geladene Ordnung. Am Ende hält der Lauf
+  nach Zeit die Unterkante auch, wenn ein Nachtrag oben ankommt (`bestand`, die Zahl der
+  gezeigten Zeilen). Den Bildlauf am Dokument trägt `components/useFunkprotokollLauf.ts`: Öffnen
+  am Ende (außer mit `?eintrag=`), Mitlaufen am Ende an der jüngsten Zeile, Anker beim Nachladen
   oben (`overflow-anchor: none`, eigene Korrektur). „Ende“ ist die Unterkante der
   Zeitachsenspalte über der Erfassung (`ende`), nicht das Dokumentende: darunter stehen die
   Hinweise zu vorgemerkten Einträgen. Eingefroren wird bei Fokus in der Achse ODER
@@ -204,11 +213,11 @@ Ableitungen in `etb/zeitachseModell.ts`)
 - **Seitenfenster** (LFH-947, Spec `etb-zeitachse-fenster`, Herleitung
   `openspec/changes/archive/2026-10-06-lfh-947-etb-zeitachse-seitenfenster/design.md`): die Liste
   blättert über `components/fensterBeideRichtungen.ts` wie Chat und Infotelefon (LLH-2036) und hält
-  höchstens `FENSTER_MAX_SEITEN` (5) Seiten; Cursor ist je Ordnung ein anderer (`ETB_CURSOR`,
-  `etb/seitenfenster.ts`): nach Nr. die laufende Nummer (`{ aelter }` → `before_lfd_nr`,
-  `{ neuer }` → `after_lfd_nr` mit einem Eintrag mehr, `etbSeitenAbfrage`), nach Zeit die
-  Eintrags-ID (`before_eintrag`/`after_eintrag`, Sprung `bis_eintrag`/`ab_eintrag`), nie eine
-  nackte Zahl. Ein Sprung (`?eintrag=`, „Zur Marke springen“) lädt in der Zeit-Ordnung eine
+  höchstens `FENSTER_MAX_SEITEN` (5) Seiten; Cursor ist je Ordnung ein anderer (`ETB_CURSOR`
+  und `ETB_CURSOR_ZEIT`, `etb/seitenfenster.ts`): nach Nr. die laufende Nummer (`{ aelter }` →
+  `before_lfd_nr`, `{ neuer }` → `after_lfd_nr` mit einem Eintrag mehr, `etbSeitenAbfrage`),
+  nach Zeit die Eintrags-ID (`before_eintrag`/`after_eintrag`, Sprung `bis_eintrag`/`ab_eintrag`),
+  nie eine nackte Zahl. Ein Sprung (`?eintrag=`, „Zur Marke springen“) lädt in der Zeit-Ordnung eine
   Ankerseite um den Zieleintrag (`etb/ordnungSprung.ts`); der Schlüssel des Fensters trägt die
   Ordnung (Migration 0433 stützt den Index).
   Eine nicht volle `neuer`-Seite vorn wird zum Kopf (`useKopfAnnehmen`).

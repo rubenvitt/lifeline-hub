@@ -40,11 +40,12 @@ Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsat
    „Ordnung der Zeitachse“ mit „Nr.“ und „Zeit“, auf schmalen Bildschirmen im Menü „Weitere“ als
    „Nach Nr. ordnen“ und „Nach Zeit ordnen“. Beim Wechsel lädt die Zeitachse neu und steht wieder am
    Ende. Nach Zeit steht im Kopf zusätzlich „nach Zeit“, und im Spaltenkopf der kompakten Dichte
-   trägt die ordnende Spalte den Pfeil ▲, nach Zeit also „Zeit“, nach Nummer „Nr.“. Ein Nachtrag und eine Berichtigung stehen nach Zeit an
-   ihrer eigenen Ereigniszeit, nicht an der Stelle ihrer Erfassung; die Verweise „berichtigt durch
-   Nr. …“ und „berichtigt Nr. …“ verbinden sie mit dem Original. Bei gleicher Zeit entscheidet die
-   Nummer. Noch nicht gesendete Einträge stehen in beiden Ordnungen ganz unten. Die Wahl merkt sich
-   das Gerät für alle Einsätze; Druck und Archiv-Akte ordnen immer nach Nummer.
+   trägt die ordnende Spalte den Pfeil ▲, nach Zeit also „Zeit“, nach Nummer „Nr.“. Ein Nachtrag
+   und eine Berichtigung stehen nach Zeit an ihrer eigenen Ereigniszeit, nicht an der Stelle ihrer
+   Erfassung; die Verweise „berichtigt durch Nr. …“ und „berichtigt Nr. …“ verbinden sie mit dem
+   Original. Bei gleicher Zeit entscheidet die Nummer. Noch nicht gesendete Einträge stehen in
+   beiden Ordnungen ganz unten. Die Wahl merkt sich das Gerät für alle Einsätze; Druck und
+   Archiv-Akte ordnen immer nach Nummer.
 4. In der Bediendichte „Kompakt“ auf einem breiten Bildschirm steht jeder Eintrag in einer Zeile
    mit den Spalten „Zeit“, „Nr.“, „Typ“, „Von → An“, „Inhalt“ und „Vermerk“; der Spaltenkopf
    bleibt beim Rollen stehen. Hinter „Von → An“ steht der Meldeweg, etwa „ELW 1 → EL · Funk“; ist
@@ -65,15 +66,20 @@ Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsat
    Ausgeblendete Systemeinträge zählen dabei nicht als neu. Nach Zeit gibt es diese Linie nicht:
    dort trägt jede ungelesene Zeile eines anderen Verfassers die Marke „Neu“, wo sie auch steht, und
    zwar nur, solange eine Lesemarke gesetzt ist. Eine Zeile mit „Neu“ fasst die Zeitachse nie mit
-   anderen Systemeinträgen zusammen. „Zur Marke springen“ führt zur ersten ungelesenen Zeile.
+   anderen Systemeinträgen zusammen. „Zur Marke springen“ führt dort zur ersten ungelesenen Zeile
+   im geladenen Teil; steht keine darin, führt es wie nach Nummer zum zuletzt gesichteten Eintrag.
 8. Kommen neue Einträge an, während die Seite am Ende steht, erscheinen sie unten und die Seite
    läuft mit. Wer hochgerollt hat oder ein Menü in der Zeitachse offen hat, sieht stattdessen
    unten „3 neue Einträge“; „anzeigen“ fügt sie ein und rollt ans Ende. Was auf diesem Gerät
    gesendet wird, erscheint immer sofort; Einträge desselben Kontos von einem anderen Gerät zählen
-   wie fremde zu den neuen. Nach Zeit gilt das nur für Einträge am Ende. Kommt ein fremder
-   Nachtrag mit früher Ereigniszeit hinzu und liegt weiter oben, als die Zeitachse zeigt, steht
-   unten statt „3 neue Einträge“ der Hinweis „1 Nachtrag weiter oben“ bzw. „2 Nachträge weiter
-   oben“ mit „zeigen“; „zeigen“ rollt zur obersten neuen Zeile. Ein eigener Eintrag mit früher
+   wie fremde zu den neuen. Nach Zeit gilt das nur für Einträge am Ende. Kommt, während die Seite
+   am Ende steht, ein Nachtrag mit früher Ereigniszeit von einem anderen Gerät hinzu und liegt
+   weiter oben, als die Zeitachse zeigt, bleibt die Seite am Ende stehen, und unten steht der
+   Hinweis „1 Nachtrag weiter oben“ bzw. „2 Nachträge weiter oben“ mit „zeigen“; „zeigen“ rollt
+   zur obersten neuen Zeile. Wie bei den neuen Einträgen zählt dabei ein Eintrag desselben Kontos
+   von einem anderen Gerät mit; nur was schon als gesichtet markiert ist, meldet sich nicht. Der
+   Hinweis steht an der Stelle von „3 neue Einträge“: Werden neue Einträge zurückgehalten, steht
+   dieser, und ein Nachtrag zählt zu ihnen. Ein auf diesem Gerät erfasster Eintrag mit früher
    Ereigniszeit wird an seiner Stelle hervorgehoben, statt ans Ende zu rollen.
 
 Wer einen Eintrag geschrieben hat, erscheint beim Zeigen auf die Zeile und im Menü „Aktionen zu
@@ -421,8 +427,9 @@ vorgemerkten Zeilen. Lehnt der Server einen vorgemerkten Eintrag ab, steht er
 mit „Erneut senden“ und „Verwerfen“ in der Zeitachse. Ein vorgemerkter Eintrag vom Typ „Meldung“
 oder „Lage“ legt seine Meldung erst beim Senden an; wird er abgelehnt, etwa weil das Modul
 Meldungen inzwischen gesperrt ist, bietet seine Zeile zusätzlich „Nur protokollieren“, und er geht
-ohne Meldung hinaus. Anhänge gehen nur mit Verbindung. Beide Ordnungen stehen auch ohne Netz zur Verfügung. Mehr dazu im
-Kapitel [Arbeiten ohne Netz](ohne-netz.md).
+ohne Meldung hinaus. Anhänge gehen nur mit Verbindung. Ohne Netz zeigt die Zeitachse nur eine
+Ordnung, die dieses Gerät vorher mit Netz geladen hat; wer ohne Netz auf die andere umschaltet,
+sieht sie erst, wenn das Netz zurück ist. Mehr dazu im Kapitel [Arbeiten ohne Netz](ohne-netz.md).
 
 ### Rückmeldung in der iOS-App
 
