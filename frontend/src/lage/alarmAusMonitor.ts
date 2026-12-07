@@ -1,6 +1,6 @@
 /**
  * Die Quellen der Alarmzeile aus der Antwort des Lagemonitors (LLH-1743, design.md D5): dieselben
- * Eingaben wie im Browser (`useWasBrennt`), nur vom Server verdichtet. So zeigen Monitor,
+ * Eingaben wie im Browser (`useAlarmZeile`), nur vom Server verdichtet. So zeigen Monitor,
  * Überblick und Lagebild dieselbe Folge und denselben Wortlaut. Den Ausfall zählt der Server nach
  * der Regel des Meldebilds (`einsatz::ausfall`, LLH-1929), in der Folge der Einheitenliste wie
  * `einheitenMitAusfall`. Fehlt das Feld (älterer Server), fehlt die Quelle (`null`), statt als
@@ -9,7 +9,7 @@
  * `geraet/AGENTS.md`, Lagemonitor).
  */
 import type { LagemonitorAnzeige } from '../api/types';
-import type { WasBrenntQuellen } from './wasBrennt';
+import type { AlarmQuellen } from './alarmZeile';
 
 /**
  * `fehler`: der Abruf ist gescheitert (Review LLH-1743). Ohne Daten heißt das „Stand
@@ -18,7 +18,7 @@ import type { WasBrenntQuellen } from './wasBrennt';
 export function alarmAusMonitor(
   lage: LagemonitorAnzeige | undefined,
   fehler = false,
-): WasBrenntQuellen {
+): AlarmQuellen {
   const a = lage?.alarm;
   if (!lage || !a) {
     const ohne = { zustand: lage || fehler ? 'fehler' : 'laden' } as const;
@@ -34,8 +34,8 @@ export function alarmAusMonitor(
       dienst: null,
     };
   }
-  const aus = new Set<keyof WasBrenntQuellen>(a.ausgeblendet ?? []);
-  const quellen: WasBrenntQuellen = {
+  const aus = new Set<keyof AlarmQuellen>(a.ausgeblendet ?? []);
+  const quellen: AlarmQuellen = {
     meldungen: {
       zustand: 'daten',
       wert: {

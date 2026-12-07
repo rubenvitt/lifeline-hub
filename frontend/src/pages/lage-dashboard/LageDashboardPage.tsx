@@ -13,8 +13,8 @@
  *    neue Einträge per Sammelbanner, nie eingeschoben).
  * 3. Stand: Lagebericht und UHS aktiv. Aufträge und Meldungen stehen seit LLH-1743 nur noch im
  *    Überblick („Führen: was ist zu tun“, Seitenrollen in `frontend/AGENTS.md`); ihre Alarmbeiträge
- *    (überfällig, Sofortmeldungen ab Eingang) trägt die Alarmzeile „Was brennt“ ganz oben, auf
- *    beiden Übersichten dieselbe (`lage/useWasBrennt.ts`).
+ *    (überfällig, Sofortmeldungen ab Eingang) trägt die Alarmzeile „Handlungsbedarf“ ganz oben, auf
+ *    beiden Übersichten dieselbe (`lage/useAlarmZeile.ts`).
  *
  * Die Warnstufe hat keine eigene Kennzahl: sie steht als Hinweis im Seitenkopf und je Gefahrentyp
  * in der Matrix. Daneben steht eine geltende oder angekündigte DWD-Warnung als Marke (LLH-1117,
@@ -135,7 +135,7 @@ import { bandKennzahl, fuehrungsKennzahlen } from './kennzahlAnzeige';
 import LagebildGrossbild from './LagebildGrossbild';
 import { IconPfeileAuswaerts } from '../../icons';
 import { kraefteZustand, useLagebild } from './useLagebild';
-import { useWasBrennt } from '../../lage/useWasBrennt';
+import { useAlarmZeile } from '../../lage/useAlarmZeile';
 import { alarmZiel } from '../../lage/alarmZiel';
 
 /**
@@ -165,8 +165,8 @@ export default function LageDashboardPage() {
   // Uhr der Seite nach der Serveruhr (LLH-2324), wie die Kopfzeilenuhr.
   const jetzt = useUhr(TAKT_MS).valueOf();
   const versatz = useServeruhrVersatz();
-  // Alarmzeile „Was brennt“ (LLH-1743): derselbe Hook wie im Überblick, gegen die Uhr der Seite.
-  const wasBrenntDaten = useWasBrennt(einsatzId, dayjs(jetzt));
+  // Alarmzeile „Handlungsbedarf“ (LLH-1743): derselbe Hook wie im Überblick, gegen die Uhr der Seite.
+  const alarmDaten = useAlarmZeile(einsatzId, dayjs(jetzt));
   const liveStatus = useSyncExternalStore(abonniereLiveStatus, leseLiveStatus, leseLiveStatus);
   // Großbild (LLH-1747, Spec `grossbild-ansicht`): ein Zweig dieser Seite, nur im React-State. Die
   // Seite bleibt darunter stehen, Abfragen und gehaltener Zuschnitt laufen weiter.
@@ -402,7 +402,7 @@ export default function LageDashboardPage() {
     zGefahren === 'daten' && lagebild ? warnstufeTon(lagebild.hoechsteWarnstufe) : 'neutral';
   const dwdWarnung = kopfWarnung(wetterWarnungen, jetzt, konv);
   const bandSpalten = abBreite('xl') ? 6 : abBreite('md') ? 3 : 2;
-  const ueberblickGesperrt = istSprungGesperrt('ueberblick', wasBrenntDaten.freigaben);
+  const ueberblickGesperrt = istSprungGesperrt('ueberblick', alarmDaten.freigaben);
   // Stand (siehe Dateikopf): Lagebericht und UHS aktiv. Aufträge und Meldungen haben ihre Heimat
   // im Überblick (LLH-1743). Seite und Großbild lesen dieselbe Liste (`kennzahlAnzeige.ts`,
   // LLH-1747).
@@ -482,12 +482,12 @@ export default function LageDashboardPage() {
         }
       >
         <DashboardFlaeche kennung="lagebild">
-          {/* Alarmzeile „Was brennt“ (LLH-1743, Spec `lage-alarmzeile`): das erste Element unter
+          {/* Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lage-alarmzeile`): das erste Element unter
             dem Seitenkopf, dieselbe wie im Überblick. */}
-          <KachelGrenze titel="Was brennt">
+          <KachelGrenze titel="Handlungsbedarf">
             <AlarmZeile
-              daten={wasBrenntDaten}
-              ziel={(e) => alarmZiel(e, einsatzId, wasBrenntDaten.freigaben)}
+              daten={alarmDaten}
+              ziel={(e) => alarmZiel(e, einsatzId, alarmDaten.freigaben)}
             />
           </KachelGrenze>
           {wechsel && (
@@ -646,7 +646,7 @@ export default function LageDashboardPage() {
             ohneSichtung: lagebild?.sk.ohne ?? 0,
           }}
           fuehrung={fuehrungsKennzahlen(fuehrungsQuellen)}
-          alarm={wasBrenntDaten}
+          alarm={alarmDaten}
           onVerlassen={() => setIsGrossbild(false)}
         />
       )}

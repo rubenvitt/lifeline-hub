@@ -160,7 +160,7 @@ export function stufeEin(
 }
 
 /**
- * Einstufung je Einheit (LLH-2501): die eine Stelle, aus der die Alarmzeile (`useWasBrennt`) und
+ * Einstufung je Einheit (LLH-2501): die eine Stelle, aus der die Alarmzeile (`useAlarmZeile`) und
  * die Kräfteübersicht („Im Einsatz“, Hinweise der Sicht „Aufmerksamkeit“) lesen, damit Zahl und
  * Liste nicht auseinanderlaufen (ADR-0161). Aufgelöste Einheiten fehlen wie im Raster; nur
  * Einheiten mit Einstufung stehen in der Map.

@@ -141,7 +141,7 @@ pub fn einheiten_mit_ausfall(e: &AusfallEingabe) -> Vec<String> {
 }
 
 /// Welche Mittel-Listen der Lader liest (LLH-1964). Eine nicht gelesene Liste geht leer in die
-/// Regel, wie eine gesperrte Liste im Browser (`leerWennGesperrt` in `lage/useWasBrennt.ts`).
+/// Regel, wie eine gesperrte Liste im Browser (`leerWennGesperrt` in `lage/useAlarmZeile.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AusfallListen {
     pub personal: bool,

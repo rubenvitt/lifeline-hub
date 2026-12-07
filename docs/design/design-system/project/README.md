@@ -53,7 +53,7 @@ die Karten deckungsgleich.
 | Laden, leer oder Fehler einer Seite oder eines Paneels                                          | `SeitenSkeleton`/`SeitenLeer`/`SeitenFehler`, `PaneelZustand`                                                                                    | `Zustaende`                        |
 | Hinweis zu Rechten, Warnstufe oder Lage der Fläche                                              | `RechteHinweis`, `WarnstufenHinweis`, `Alert` auf der Statusfläche                                                                               | `Hinweis`                          |
 | Mehrere gleichartige Meldungen gebündelt                                                        | `Sammelbanner`                                                                                                                                   | `Sammelbanner`                     |
-| Was gerade brennt, unter dem Seitenkopf von Überblick und Lagebild                              | `AlarmZeile` („Dashboard-Baukasten“)                                                                                                             | `AlarmZeile`                       |
+| Akuter Handlungsbedarf, unter dem Seitenkopf von Überblick und Lagebild                         | `AlarmZeile` („Dashboard-Baukasten“)                                                                                                             | `AlarmZeile`                       |
 | Alarm, der eine Handlung verlangt                                                               | `AlarmZone`                                                                                                                                      | `Alarmzone`                        |
 | Eingang (Einwurf, Nachricht)                                                                    | `EingaengeKnopf`, `Eingangsband`                                                                                                                 | `Eingaenge`                        |
 | **Eingabe**                                                                                     |                                                                                                                                                  |                                    |
@@ -104,7 +104,7 @@ die Karten deckungsgleich.
 - **Großbild: Kennzahl** (`components/GrossKennzahl/`, Gruppe Großbild)
 - **Großbild: Zeilen** (`components/GrossZeile/`, Gruppe Großbild)
 - **Segmentleiste (Filter, Umbruch, als Formularfeld)** (`components/Segmentleiste/`, Gruppe Bedienung)
-- **AlarmZeile „Was brennt“ (Einträge, Ruhe, unvollständig, Großbild)** (`components/AlarmZeile/`, Gruppe Rückmeldung)
+- **AlarmZeile „Handlungsbedarf“ (Einträge, Ruhe, unvollständig, Großbild)** (`components/AlarmZeile/`, Gruppe Rückmeldung)
 - **Sammelbanner** (`components/Sammelbanner/`, Gruppe Rückmeldung)
 - **Zustände: Seite und Paneel (laden, leer, Fehler)** (`components/Zustaende/`, Gruppe Rückmeldung)
 - **Hinweis: Rechte, Warnstufe und Alert auf der Statusfläche** (`components/Hinweis/`, Gruppe Rückmeldung)

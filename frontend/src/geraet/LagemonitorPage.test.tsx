@@ -564,7 +564,7 @@ describe('Lagemonitor — offene Sofortmeldungen und neue Dringlichkeit', () => 
         },
       });
     renderApp('/geraet/7/monitor');
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveTextContent('kritisch: UHS Turnhalle'));
     expect(zeile.style.fontSize).toBe('28px');
     const arten = Array.from(zeile.querySelectorAll<HTMLElement>('[data-lfh="alarm-eintrag"]')).map(
@@ -580,7 +580,7 @@ describe('Lagemonitor — offene Sofortmeldungen und neue Dringlichkeit', () => 
     bereit();
     lagebildAntwort = () => HttpResponse.json({ error: 'kaputt' }, { status: 500 });
     renderApp('/geraet/7/monitor');
-    const zeile = await screen.findByRole('status', { name: 'Was brennt' });
+    const zeile = await screen.findByRole('status', { name: 'Handlungsbedarf' });
     await waitFor(() => expect(zeile).toHaveAttribute('data-stand', 'unvollstaendig'));
     expect(zeile).toHaveTextContent('Stand unvollständig');
   });
@@ -944,7 +944,7 @@ describe('Lagemonitor — Livebild der Drohne (LLH-2109)', () => {
     expect(within(kachel).getByText(/Stand/)).toBeInTheDocument();
   });
 
-  it('ohne Video: „Kein Livebild“ ohne Alarm, nichts in „Was brennt“', async () => {
+  it('ohne Video: „Kein Livebild“ ohne Alarm, nichts in „Handlungsbedarf“', async () => {
     bereit();
     lagebildAntwort = () => HttpResponse.json({ ...lage, drohne: { ...drohne, videos: [] } });
     renderApp('/geraet/7/monitor');
@@ -1012,7 +1012,7 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     renderApp('/geraet/7/monitor');
     expect(await screen.findByText('Lagebild nicht erreichbar')).toBeInTheDocument();
     expect(screen.queryByText('Lagebild wird geladen …')).toBeNull();
-    const zeile = screen.getByRole('status', { name: 'Was brennt' });
+    const zeile = screen.getByRole('status', { name: 'Handlungsbedarf' });
     expect(zeile).toHaveAttribute('data-stand', 'unvollstaendig');
     const leiste = document.querySelector<HTMLElement>('[data-lfh="monitor-statusleiste"]')!;
     expect(within(leiste).getByText('Einsatzart nicht geladen')).toBeInTheDocument();
