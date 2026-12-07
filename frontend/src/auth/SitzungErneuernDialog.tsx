@@ -42,7 +42,10 @@ export default function SitzungErneuernDialog() {
   if (!benutzer || !endet || unterbrechung) return null;
   const stufe = anmeldungEndetStufe(endet, jetzt);
   const zeit = tagUndUhrzeit(endet, konventionen);
-  const hinweis = stufe === 'gleich' && beantwortet !== endet && !offen;
+  // Die App-Anmeldung bietet bei kurzer Restzeit selbst die neue Anmeldung an
+  // (`AppAnmeldungPage`); ein zweites Angebot darüber verdeckte sie.
+  const hinweis =
+    stufe === 'gleich' && beantwortet !== endet && !offen && pathname !== '/app-anmeldung';
 
   const erneuern = () => {
     setBeantwortet(endet);

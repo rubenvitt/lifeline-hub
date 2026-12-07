@@ -88,6 +88,16 @@ describe('SitzungErneuernDialog (LLH-2322)', () => {
     expect(screen.queryByText('Anmeldung endet bald')).not.toBeInTheDocument();
   });
 
+  it('auf der App-Anmeldung fragt er nicht: die Seite bietet die Anmeldung selbst an', () => {
+    benutzer = person(wire(Date.now() + 50 * 60_000));
+    render(
+      <MemoryRouter initialEntries={['/app-anmeldung?challenge=x']}>
+        <SitzungErneuernDialog />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Anmeldung endet bald')).not.toBeInTheDocument();
+  });
+
   it('mehr als eine Stunde vorher fragt er nicht', () => {
     benutzer = person(wire(Date.now() + 3 * STUNDE));
     zeige();
