@@ -194,8 +194,8 @@ describe('LagebildExternPage', () => {
     bereit(
       antwort({
         nicht_uebertragen: ['kraefte', 'karte', 'lagemeldung'],
+        einsatz: { ...antwort().einsatz, lagemeldung: null },
         karte: undefined,
-        lagemeldung: undefined,
         karte_etag: undefined,
         quelle: {
           spiegel: true,
