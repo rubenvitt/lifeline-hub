@@ -89,7 +89,12 @@ Freigabe abgenickt werden.
 - `HOECHSTDAUER_TAGE = 30`: Spätestens 30 Tage nach dem Anmelden endet sie, gleich wie viel
   benutzt. Lagen über mehrere Wochen bleiben die Ausnahme; dort erneuert man einmal nach
   Vorwarnung.
-- `SITZUNG_TAGE` entfällt; jede Stelle, die es nennt, nennt danach die passende der beiden.
+- `SITZUNG_TAGE` entfällt für Personensitzungen; jede Stelle, die es für eine Person nennt,
+  nennt danach die passende der beiden. Das Cookie gekoppelter Geräte und Helfer
+  (`src/routes/geraet.rs`, `src/routes/helfer.rs`, `src/routes/helfer_geraet.rs`) behält seine
+  7 Tage unter einer eigenen Konstante: deren Sitzungen verlängern `geraet::repo::verlaengern` und
+  `helfer::bestaetigung` ohne neues Cookie, ein an das Kopplungsende gebundenes Cookie liefe
+  vorher ab. (Nach Gegenlesen am Code.)
 
 ### D2 Benutzung = jede angenommene Anfrage dieser Sitzung, im 5-Minuten-Takt (Claude)
 
@@ -112,8 +117,8 @@ Freigabe abgenickt werden.
   Personensitzung: `erstellt + 30 Tage`; `expires_at = min(erstellt + 7 Tage, hoechstens_bis)`.
 - Migration für den Bestand: `hoechstens_bis = expires_at`. Bestehende Sitzungen behalten also
   ihr festes Ende und gleiten innerhalb davon (Anti-Ziel „nicht rückwirkend verlängern“).
-- Gerätesitzungen: `hoechstens_bis = expires_at` aus der Kopplung (oder `NULL`, wenn der Builder
-  das sauberer findet; sie gleiten ohnehin nicht).
+- Gerätesitzungen: `hoechstens_bis = NULL`. Ihr `expires_at` verlängern Kopplung und
+  Helferbestätigung selbst; ein gefülltes `hoechstens_bis` wäre danach überholt.
 - Migrationsnummer nach `migrations/AGENTS.md`.
 
 ### D4 Cookie lebt bis zur Höchstdauer (Claude)
@@ -173,8 +178,10 @@ Freigabe abgenickt werden.
   Organisation verlässt diese Seite; ungesicherte Eingaben gehen verloren.“); die 24 h Vorlauf
   lassen einen ruhigen Moment.
 - **In der App** (Hülle, `huelle/faehigkeiten`): „Erneuern“ startet die Anmeldung im
-  Systembrowser wie die erste Anmeldung (`huelleAnmeldungImBrowser`); D9 sorgt dafür, dass die
-  App danach volle 30 Tage hat.
+  Systembrowser wie die erste Anmeldung (`huelleAnmeldungImBrowser`). Die neue App-Sitzung erbt
+  die Höchstdauer der Browser-Sitzung (D5); D9 sorgt dafür, dass das mindestens 24 h sind. Hat die
+  Browser-Anmeldung nur wenig mehr als 24 h, warnt die App bald wieder; das ist in Kauf
+  genommen (eine Erkennung „kommt aus Erneuern“ bräuchte Änderungen in allen drei Hüllen).
 
 ### D9 `/app-anmeldung` verlangt eine frische Browser-Anmeldung (entschieden: „Browser frisch anmelden“)
 
@@ -187,16 +194,22 @@ Freigabe abgenickt werden.
 
 ### D10 Neue Anmeldung derselben Person beendet die alte Sitzung im Browser (Claude)
 
-- Jeder Anmeldeabschluss, der `session::anlegen…` ruft (Passwort, TOTP, Passkey, OIDC), löscht
+- Jeder Anmeldeabschluss, der `session::anlegen…` ruft (Passwort, TOTP, Passkey, OIDC und
+  `POST /api/auth/password/set` nach einem Einmalpasswort), löscht
   die Sitzung des mitgeschickten Cookies, **wenn sie derselben Person gehört**, und meldet ihre
   Kennung an `live.melde_sitzung_ende` (Regel in `frontend/src/auth/AGENTS.md`, „Sitzungen
-  beenden“). So wie `app_code_einloesen` es schon tut.
+  beenden“). Vorbild ist `app_code_einloesen`, das allerdings jede alte Webview-Sitzung löscht;
+  hier bewusst nur die derselben Person.
 - Gehört das alte Cookie einer anderen Person, bleibt alles wie heute (deren Sitzung bleibt
   bestehen, das Cookie wird überschrieben).
 - Die Live-Ströme des erneuernden Tabs enden dabei und verbinden über
   `SITZUNG_WIEDERHERGESTELLT` neu (D8); andere Tabs desselben Browsers nutzen das neue Cookie.
   Der Builder prüft, dass dabei keine 401 in einem anderen Tab eine Unterbrechung auslöst; falls
   doch, löst die Prüfung per `/me` sie sofort auf (dieselbe Person).
+- Das Web-Push-Abo hängt per `ON DELETE CASCADE` an der Sitzung (`migrations/0203_web_push.sql`)
+  und fällt mit der alten weg. Der Client gleicht Web Push deshalb nach **jedem**
+  Anmeldeabschluss ab, der die Sitzung ersetzt (auch die frische Anmeldung auf `/app-anmeldung`
+  und jede Anmeldung ohne Neuladen), nicht nur nach „Erneuern“. (Nach Gegenlesen am Code.)
 
 ### D11 Eine ADR hält die neue Regel fest (Claude)
 
