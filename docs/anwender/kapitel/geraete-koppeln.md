@@ -50,10 +50,10 @@ Für die Einsatzleitung:
 2. Unter „Verpflegungsstelle“ die Stelle wählen, an der das Gerät steht. Vorgabe ist „ohne Stelle
    (einsatzweit)“; dann sieht das Gerät alle Zeitfenster und Stellen des Einsatzes.
 
-   ![Maske „Gerät koppeln“ mit der Ansicht „Verpflegung“, der Verpflegungsstelle „Feldküche BR Sportplatz“ und der Gerätebezeichnung „Tresen“](../bilder/geraete-koppeln/verpflegungsstelle.png)
+   ![Maske „Gerät koppeln“ mit der Ansicht „Verpflegung“, der Verpflegungsstelle „Feldküche Gesamtschule“ und der Gerätebezeichnung „Tresen“](../bilder/geraete-koppeln/verpflegungsstelle.png)
 
 3. Die „Gerätebezeichnung“ angeben und „Koppeln“ wählen. Das Gerät heißt danach mit der Stelle,
-   etwa „Feldküche BR Sportplatz · Tresen“.
+   etwa „Feldküche Gesamtschule · Tresen“.
 
 ### Kopplungen im Blick behalten
 

@@ -42,14 +42,14 @@ Ansicht.
    die Untereinheiten, die in dieser Schicht mitlaufen. Ist eine geplante ablösende Einheit
    alarmiert oder
    eingetroffen, steht dort ihr Stand, etwa „Ablösung: 2. Rettungsstaffel · alarmiert 1340 ·
-   eingetroffen 1412 (BR Sportplatz)“. Wurde sie aus dem Bereitstellungsraum abgerufen, kommt
-   „· abgerufen 1425“ hinzu, bis sie ausrückt. Ist ein Verband geplant, zählen seine
+   eingetroffen 1412 (Parkplatz Stadion Nord)“. Wurde sie aus dem Bereitstellungsraum abgerufen,
+   kommt „· abgerufen 1425“ hinzu, bis sie ausrückt. Ist ein Verband geplant, zählen seine
    Untereinheiten mit: die Zeile nennt den Verband mit der jeweils frühesten Zeit, etwa die
    Alarmierung seiner ersten Staffel. Ist eine geplante Einheit schon für eine andere Schicht
    geplant oder steht sie selbst im Einsatz, nennt die Zeile darunter das, etwa „Sanitätsgruppe UHS
    steht selbst im Einsatz seit 0820“.
 
-   ![Drei Schichtkarten: Rettungsstaffel überfällig, ihre ablösende 2. Rettungsstaffel eingetroffen im BR Sportplatz; Sanitätszug „Ablösung bald fällig“ mit der Sanitätsgruppe UHS als geplanter Ablösung und der Warnung, dass sie selbst im Einsatz steht; Sanitätsgruppe UHS ohne Marke mit „Schichtlänge 8 h (eigen)“](../bilder/abloesung/schichten.png)
+   ![Vier Schichtkarten: Sanitätszug Musterstadt überfällig, seine ablösende 2. Rettungsstaffel eingetroffen im Bereitstellungsraum Parkplatz Stadion Nord; Sanitätsgruppe UHS „Ablösung bald fällig“ mit „Schichtlänge 4 h (eigen)“; Rettungsstaffel ohne Marke mit der Sanitätsgruppe UHS als geplanter Ablösung und der Warnung, dass sie selbst im Einsatz steht; Erkundungstrupp Mühlbach ohne Marke mit „Folgeschicht seit“ und „Schichtlänge 8 h (eigen)“](../bilder/abloesung/schichten.png)
 
 3. Unter „Vergangen“ mit „Abgelöst“ die vollzogenen Ablösungen nachlesen: „Abgelöst durch …“
    nennt alle ablösenden Einheiten, eine übernommene Schicht mit „(Schicht übernommen)“, und
@@ -67,7 +67,7 @@ Ansicht.
    unterwegs ist, seit wann sie alarmiert ist („alarmiert“); daneben Name und Abschnitt. Eine
    Einheit, die schon als ablösende Einheit geplant ist, nennt „als Ablöser geplant für …“.
 
-   ![Ansicht „Ohne Schicht“: Betreuungsgruppe alarmiert mit „Schicht beginnen“, 2. Rettungsstaffel eingetroffen und als Ablöser für die Rettungsstaffel geplant](../bilder/abloesung/ohne-schicht.png)
+   ![Ansicht „Ohne Schicht“: Betreuungsgruppe alarmiert mit „Schicht beginnen“, 2. Rettungsstaffel eingetroffen und als Ablöser für den Sanitätszug Musterstadt geplant](../bilder/abloesung/ohne-schicht.png)
 
 3. Einsatzleitung und Führungspersonal wählen an der Zeile „Schicht beginnen“. Der Dialog öffnet mit
    der Einheit schon gewählt; weiter wie unter „Eine Schicht beginnen“ ab Schritt 3. Danach
@@ -108,7 +108,7 @@ Für Einsatzleitung und Führungspersonal:
    „Bereitstellungsraum «…»“ schickt sie in einen aktiven Raum, „Entlassen“ entlässt sie aus dem
    Einsatz.
 
-   ![Dialog „Ablösung Rettungsstaffel vollziehen“ mit ablösender Einheit „2. Rettungsstaffel“, Zeitpunkt jetzt, angehaktem „Abschnitt übergeben (Sanitätsdienst)“ und „Danach: Bereitstellungsraum «Parkplatz Stadion Nord»“](../bilder/abloesung/vollziehen.png)
+   ![Dialog „Ablösung Sanitätszug Musterstadt vollziehen“ mit ablösender Einheit „2. Rettungsstaffel“, Zeitpunkt jetzt, angehaktem „Abschnitt übergeben (Sanitätsdienst)“ und „Danach: Bereitstellungsraum «Parkplatz Stadion Nord»“](../bilder/abloesung/vollziehen.png)
 
 6. „Vollziehen“ wählen. Die abgelöste Schicht wandert nach „Vergangen“, „Abgelöst“, ihre Karte
    nennt den Verbleib („danach Bereitstellungsraum …“, „danach entlassen“). Jede neue Folgeschicht

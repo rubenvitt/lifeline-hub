@@ -39,12 +39,17 @@ import {
  * Abruf (LLH-1085): die Betreuungsgruppe ist nach „Betreuung“ abgerufen und noch nicht
  * ausgerückt; raum.png zeigt sie unter „Abgerufen“, verlauf.png den Abruf.
  *
- * Demo-Lücke (D3): der Demo-BR „Parkplatz Stadion Nord“ ist aktiv, aber leer. Die Spec lässt
- * dort den Sanitätszug ein- und wieder austreten (für den Verlauf), stellt zwei Einheiten bereit
- * und legt einen zweiten, geplanten BR an. Beide Einheiten tragen im Demo-Einsatz Fahrzeuge
- * (Rettungsstaffel RTW 1 und RTW 2, Betreuungsgruppe MTW), „Fahrzeuge“ in raum.png zählt sie mit
- * (LLH-1095). Die Uhr steht 48 Minuten nach der Belegung (`WARTEN`), damit Wartezeit und Folge
- * im Bild etwas zeigen; mit der Uhr „jetzt“ stünde überall „0 min“.
+ * Daten (LLH-2316): der BR der Übungslage „Parkplatz Stadion Nord“ ist aktiv, aber leer. Die Spec
+ * lässt dort den Sanitätszug ein- und wieder austreten (für den Verlauf), bucht das Eintreffen
+ * zweier Einheiten (`zeitpunkt_at` vor `WARTEN`) und legt einen zweiten, geplanten BR an. Beide
+ * Einheiten tragen in der Lage Fahrzeuge (Rettungsstaffel RTW 1 und RTW 2, Betreuungsgruppe MTW),
+ * „Fahrzeuge“ in raum.png zählt sie mit (LLH-1095). Gebucht wird je Einheit nur, was der Verlauf
+ * des Raums noch nicht trägt, der BR „BR Ost“ nur, wenn es ihn nicht gibt: der Lauf teilt eine
+ * Datenbank, und nach einem roten Test läuft `beforeAll` erneut.
+ *
+ * Wartezeit: die Anzeige rechnet nach der Uhr des Servers (LLH-2417), eine angehaltene
+ * Browser-Uhr verschiebt sie nicht. Deshalb liegt das Eintreffen in der Vergangenheit, und die
+ * Bilder zeigen „48 min“, solange sie in der Minute danach entstehen.
  */
 
 const KAPITEL = 'bereitstellungsraeume';
@@ -53,19 +58,20 @@ const ZUG = 'Sanitätszug Musterstadt';
 /** Ziel-Abschnitt des Abrufs der Betreuungsgruppe (Demo-Abschnitt „EA 2“). */
 const ZIEL_ABRUF = 'Betreuung';
 /**
- * Angezeigte Wartezeit in den Bildern: die Uhr steht 48 Minuten und 30 Sekunden hinter dem
- * frühesten „seit“ des Raums. Gerechnet vom Server-Stempel und nicht von `Date.now()` im Test,
- * sonst zeigte eine Minutengrenze zwischen Belegung und Bild „49 min“.
+ * Wartezeit der eingetroffenen Einheiten in den Bildern: 48 Minuten und 2 Sekunden vor dem
+ * Buchen. Die Anzeige rundet auf ganze Minuten ab und zeigt „48 min“ für knapp eine Minute; die
+ * Bilder mit Wartezeit entstehen in den ersten Tests.
  */
-const WARTEN = 48 * 60_000 + 30_000;
+const WARTEN = 48 * 60_000 + 2_000;
 
-async function nachDerWartezeit(api: APIRequestContext, einsatzId: number, brId: number) {
-  const antwort = await api.get(`/api/incidents/${einsatzId}/staging-areas/${brId}`);
-  expect(antwort.ok()).toBe(true);
-  const { belegung } = (await antwort.json()) as { belegung: { laengste_seit_at?: string | null } };
-  expect(belegung.laengste_seit_at, 'Belegung des Demo-BR').toBeTruthy();
-  // UTC ohne Zone (wie `wartezeitMinuten`).
-  return new Date(Date.parse(`${belegung.laengste_seit_at!.replace(' ', 'T')}Z`) + WARTEN);
+/** Drahtformat des Servers: UTC ohne Zonenkennung. */
+function draht(zeit: Date): string {
+  return zeit.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+interface Verlaufseintrag {
+  art: string;
+  objekt_id: number;
 }
 
 interface Benannt {
@@ -94,30 +100,36 @@ test.describe(KAPITEL, () => {
       const demo = await demoEinsatz(api);
       const br = await demoBr(api, demo.id);
       const einheiten = await liste(api, `/api/incidents/${demo.id}/units`);
-      const belegung = `/api/incidents/${demo.id}/staging-areas/${br.id}/occupancy`;
+      const raum = `/api/incidents/${demo.id}/staging-areas/${br.id}`;
       const id = (name: string) => {
         const einheit = einheiten.find((e) => e.name === name);
         expect(einheit, `Einheit „${name}“`).toBeDefined();
         return einheit!.id;
       };
+      const verlaufAntwort = await api.get(`${raum}/history`);
+      expect(verlaufAntwort.ok(), `Verlauf: ${verlaufAntwort.status()}`).toBe(true);
+      const verlauf = (await verlaufAntwort.json()) as Verlaufseintrag[];
+      const gebucht = (objektId: number, art: string) =>
+        verlauf.some((e) => e.objekt_id === objektId && e.art === art);
+      // Erst das Eintreffen (in der Vergangenheit), dann der Zug: der Verlauf ordnet nach der
+      // Buchung und stünde sonst nicht in zeitlicher Folge.
+      const eingetroffen = draht(new Date(Date.now() - WARTEN));
+      for (const name of ['Betreuungsgruppe', 'Rettungsstaffel']) {
+        if (gebucht(id(name), 'eintritt')) continue;
+        await fuelle(api, 'post', `${raum}/arrival`, {
+          kraft: { objekt_typ: 'einheit', objekt_id: id(name) },
+          zeitpunkt_at: eingetroffen,
+        });
+      }
       // Der Zug tritt ein und wieder aus: verlauf.png zeigt einen Austritt, raum.png den Zug
       // wieder frei in „Kräfte ohne BR“.
       const zug = id(ZUG);
-      await fuelle(api, 'post', belegung, {
-        objekt_typ: 'einheit',
-        objekt_id: zug,
-        art: 'eintritt',
-      });
-      await fuelle(api, 'post', belegung, {
-        objekt_typ: 'einheit',
-        objekt_id: zug,
-        art: 'austritt',
-      });
-      for (const name of ['Betreuungsgruppe', 'Rettungsstaffel']) {
-        await fuelle(api, 'post', belegung, {
+      for (const art of ['eintritt', 'austritt']) {
+        if (gebucht(zug, art)) continue;
+        await fuelle(api, 'post', `${raum}/occupancy`, {
           objekt_typ: 'einheit',
-          objekt_id: id(name),
-          art: 'eintritt',
+          objekt_id: zug,
+          art,
         });
       }
       // Die Betreuungsgruppe ist abgerufen, aber noch nicht ausgerückt (LLH-1085): raum.png zeigt
@@ -125,16 +137,21 @@ test.describe(KAPITEL, () => {
       const abschnitte = await liste(api, `/api/incidents/${demo.id}/sectors`);
       const betreuung = abschnitte.find((a) => a.name === ZIEL_ABRUF);
       expect(betreuung, `Abschnitt „${ZIEL_ABRUF}“`).toBeDefined();
-      await fuelle(api, 'post', `/api/incidents/${demo.id}/staging-areas/${br.id}/dispatch`, {
-        objekt_typ: 'einheit',
-        objekt_id: id('Betreuungsgruppe'),
-        abschnitt_id: betreuung!.id,
-        auftrag_text: 'Notunterkunft Turnhalle Süd einrichten',
-      });
-      await fuelle(api, 'post', `/api/incidents/${demo.id}/staging-areas`, {
-        bezeichnung: 'BR Ost',
-        standort: 'Sportplatz Ost, Zufahrt Parkstraße',
-      });
+      if (!gebucht(id('Betreuungsgruppe'), 'abruf')) {
+        await fuelle(api, 'post', `${raum}/dispatch`, {
+          objekt_typ: 'einheit',
+          objekt_id: id('Betreuungsgruppe'),
+          abschnitt_id: betreuung!.id,
+          auftrag_text: 'Notunterkunft Turnhalle Süd einrichten',
+        });
+      }
+      const raeume = await liste(api, `/api/incidents/${demo.id}/staging-areas`);
+      if (!raeume.some((r) => r.bezeichnung === 'BR Ost')) {
+        await fuelle(api, 'post', `/api/incidents/${demo.id}/staging-areas`, {
+          bezeichnung: 'BR Ost',
+          standort: 'Sportplatz Ost, Zufahrt Parkstraße',
+        });
+      }
     } finally {
       await api.dispose();
     }
@@ -143,8 +160,7 @@ test.describe(KAPITEL, () => {
   test('Liste der Bereitstellungsräume', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
-    const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page, await nachDerWartezeit(page.request, demo.id, br.id));
+    await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/liste`);
     await expect(page.getByRole('link', { name: 'BR Ost' })).toBeVisible();
     await expect(page.getByRole('link', { name: DEMO_BR })).toBeVisible();
@@ -171,7 +187,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page, await nachDerWartezeit(page.request, demo.id, br.id));
+    await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await expect(page.getByText('Rettungsstaffel').first()).toBeVisible();
     await expect(page.getByTestId('br-summe')).toContainText(/Fahrzeuge\s*3/);
@@ -221,13 +237,12 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const br = await demoBr(page.request, demo.id);
-    await uhrAnhalten(page, await nachDerWartezeit(page.request, demo.id, br.id));
+    await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/bereitstellungsraeume/${br.id}`);
     await page.getByRole('button', { name: `Verlauf des Bereitstellungsraums ${DEMO_BR}` }).click();
     const verlauf = page.getByRole('list', { name: 'Verlauf' });
-    await expect(verlauf.getByRole('listitem')).toHaveCount(5);
-    await expect(verlauf.getByRole('listitem').nth(0)).toContainText(`Abruf nach ${ZIEL_ABRUF}`);
-    await expect(verlauf.getByRole('listitem').nth(3)).toContainText(`Austritt${ZUG}`);
+    await expect(verlauf.getByRole('listitem').first()).toContainText(`Abruf nach ${ZIEL_ABRUF}`);
+    await expect(verlauf.getByRole('listitem').filter({ hasText: `Austritt${ZUG}` })).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(page.locator('[data-lfh="br-verlauf"]'), KAPITEL, 'verlauf');
   });

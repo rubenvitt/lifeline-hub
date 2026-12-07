@@ -32,25 +32,28 @@ import {
  *   helfer.png           frontend/src/abloesung/schichtplan/HelferListe.tsx, Knopf „Helfer“ in
  *                        frontend/src/abloesung/schichtplan/SchichtplanAnsicht.tsx
  *
- * Demo-Lücke (D3): die Demo-Daten tragen keine Schichten. Die Spec setzt am Abschnitt
- * „Sanitätsdienst“ die Vorgabe 6 h, bildet eine „2. Rettungsstaffel“ als Ablöser und beginnt drei
- * Schichten: eine überfällige, eine in der Vorwarnzeit und eine planmäßige mit eigener Schichtlänge.
- * Die Vorgabe des Einsatzes bringen die Demo-Daten mit (LLH-1122: „12-h-Schicht Hochwasser“,
- * `src/demo/szenario.rs`).
+ * Daten (LLH-2316): die Übungslage bringt die Vorgabe des Einsatzes mit („12-h-Schicht
+ * Hochwasser“, LLH-1122) und zwei laufende Schichten: die Rettungsstaffel (4 h eigen, fällig etwa
+ * 90 min nach dem Import, geplante Ablösung „Sanitätsgruppe UHS“) und die Folgeschicht des
+ * „Erkundungstrupp Mühlbach“ (8 h eigen) nach der vollzogenen Ablösung des Logistiktrupps
+ * (`src/demo/szenario.rs`). Die Spec nutzt beide und ergänzt je Name nur, was fehlt: am Abschnitt
+ * „Sanitätsdienst“ die Vorgabe 6 h, eine überfällige Schicht des Sanitätszugs mit der neu
+ * gebildeten „2. Rettungsstaffel“ als Ablöser und eine Schicht der Sanitätsgruppe UHS in der
+ * Vorwarnzeit. Weil die UHS selbst eine laufende Schicht hat, trägt die Karte der Rettungsstaffel
+ * die Warnung „… steht selbst im Einsatz seit …“.
  *
- * „Ohne Schicht“ (LLH-1128): die Demo-Daten tragen keine Kräfte-Zeitachse. Die Spec lässt den
- * geplanten Ablöser per Nachtrag eintreffen (mit der Vorgabe des Einsatzes begänne jede andere
- * Einheit beim Eintreffen ihre Schicht von selbst, er nicht) und die Betreuungsgruppe alarmieren,
- * noch ohne Eintreffen.
+ * „Ohne Schicht“ (LLH-1128): die Übungslage trägt keine Kräfte-Zeitachse. Die Spec lässt den
+ * geplanten Ablöser per Nachtrag alarmieren und eintreffen (mit der Vorgabe des Einsatzes begänne
+ * jede andere Einheit beim Eintreffen ihre Schicht von selbst, er nicht) und bucht ihn danach im
+ * Bereitstellungsraum der Lage („Parkplatz Stadion Nord“) ein (die Zeitachse lässt das zweite
+ * Eintreffen aus); die Betreuungsgruppe wird alarmiert, noch ohne Eintreffen.
  *
  * Besatzungswechsel (LLH-1150): die Spec disponiert zwei Kräfte ohne Einheit („Lena Brandt“,
  * „Tom Weber“), aus denen der Dialog die neue Besatzung wählt.
  * Helfer des Schichtplans (Change `y106s29r-blockplan-kern`, D7): die Spec legt zwei Helfer anderer
  * Organisationen an; Qualifikationen bleiben leer (keine festen Kennungen im Stamm).
- * Hinweise an der Karte (LLH-1131 Teil II): der geplante Ablöser wird vor seinem Eintreffen per
- * Nachtrag alarmiert und danach am neu angelegten „BR Sportplatz“ eingebucht (die Zeitachse lässt
- * das zweite Eintreffen aus); der Sanitätszug plant die Sanitätsgruppe UHS, die selbst eine
- * laufende Schicht hat, und trägt damit die Warnung „… steht selbst im Einsatz seit …“.
+ * Jede Füllung prüft vorher am Namen bzw. an der Einheit, ob es sie schon gibt: der Lauf teilt
+ * eine Datenbank, und nach einem roten Test läuft `beforeAll` erneut.
  */
 
 const KAPITEL = 'abloesung';
@@ -65,7 +68,20 @@ interface Vorgabe {
 }
 interface Schicht {
   id: number;
+  einheit_id: number;
 }
+interface Perioden {
+  einheit_id: number;
+  perioden: unknown[];
+}
+interface Raum {
+  id: number;
+  bezeichnung: string;
+  einheit_ids: number[];
+}
+
+/** Bereitstellungsraum der Übungslage (`src/demo/szenario.rs`, `BrVorlage`), aktiv ab Import. */
+const DEMO_BR = 'Parkplatz Stadion Nord';
 
 /** Drahtformat des Servers: UTC ohne Zonenkennung. */
 function draht(zeit: Date): string {
@@ -110,57 +126,72 @@ test.describe(KAPITEL, () => {
       await fuelle(api, 'put', `${basis}/reliefs/defaults/${sanitaetsdienst!.abschnitt_id}`, {
         rhythmus_minuten: 360,
       });
-      const abloeser = await fuelle<Einheit>(api, 'post', `${basis}/units`, {
-        name: '2. Rettungsstaffel',
-      });
+      const abloeser =
+        einheiten.find((e) => e.name === '2. Rettungsstaffel') ??
+        (await fuelle<Einheit>(api, 'post', `${basis}/units`, { name: '2. Rettungsstaffel' }));
 
-      const rettung = await fuelle<Schicht>(api, 'post', `${basis}/reliefs`, {
-        einheit_id: einheit('Rettungsstaffel'),
-        beginn_at: draht(vor(jetzt, 380)),
-      });
-      await fuelle(api, 'patch', `${basis}/reliefs/${rettung.id}`, {
+      // Schichten nur für Einheiten ohne laufende: die der Lage (Rettungsstaffel, Erkundungstrupp
+      // Mühlbach) bleiben, wie sie sind.
+      const laufende = await liste<Schicht>(api, `${basis}/reliefs?status=laufend`);
+      const schicht = async (name: string, beginnVor: number, rhythmus?: number) => {
+        const id = einheit(name);
+        const da = laufende.find((x) => x.einheit_id === id);
+        if (da) return da;
+        return fuelle<Schicht>(api, 'post', `${basis}/reliefs`, {
+          einheit_id: id,
+          beginn_at: draht(vor(jetzt, beginnVor)),
+          ...(rhythmus ? { rhythmus_minuten: rhythmus } : {}),
+        });
+      };
+      // Erst die UHS, dann der Zug: sonst erbte die UHS die Schicht des Zugs.
+      await schicht('Sanitätsgruppe UHS', 220, 240);
+      const sanitaetszug = await schicht('Sanitätszug Musterstadt', 380);
+      await fuelle(api, 'patch', `${basis}/reliefs/${sanitaetszug.id}`, {
         abloesende_einheit_id: abloeser.id,
       });
-      const sanitaetszug = await fuelle<Schicht>(api, 'post', `${basis}/reliefs`, {
-        einheit_id: einheit('Sanitätszug Musterstadt'),
-        beginn_at: draht(vor(jetzt, 340)),
-      });
-      await fuelle(api, 'post', `${basis}/reliefs`, {
-        einheit_id: einheit('Sanitätsgruppe UHS'),
-        beginn_at: draht(vor(jetzt, 240)),
-        rhythmus_minuten: 480,
-      });
-      await fuelle(api, 'patch', `${basis}/reliefs/${sanitaetszug.id}`, {
-        abloeser_ids: [einheit('Sanitätsgruppe UHS')],
-      });
-      await fuelle(api, 'post', `${basis}/units/${abloeser.id}/timeline`, {
-        art: 'alarmierung',
-        zeitpunkt_at: draht(vor(jetzt, 55)),
-      });
-      await fuelle(api, 'post', `${basis}/units/${abloeser.id}/timeline`, {
-        art: 'eintreffen',
-        zeitpunkt_at: draht(vor(jetzt, 25)),
-      });
-      const raum = await fuelle<{ id: number }>(api, 'post', `${basis}/staging-areas`, {
-        bezeichnung: 'BR Sportplatz',
-      });
-      await fuelle(api, 'post', `${basis}/staging-areas/${raum.id}/status`, {
-        status: 'aktiv',
-      });
-      await fuelle(api, 'post', `${basis}/staging-areas/${raum.id}/arrival`, {
-        kraft: { objekt_typ: 'einheit', objekt_id: abloeser.id },
-      });
-      await fuelle(api, 'post', `${basis}/units/${einheit('Betreuungsgruppe')}/timeline`, {
-        art: 'alarmierung',
-        zeitpunkt_at: draht(vor(jetzt, 40)),
-      });
+
+      const zeitachse = await liste<Perioden>(api, `${basis}/units/timeline`);
+      const ohneZeitachse = (id: number) =>
+        !zeitachse.some((z) => z.einheit_id === id && z.perioden.length > 0);
+      if (ohneZeitachse(abloeser.id)) {
+        await fuelle(api, 'post', `${basis}/units/${abloeser.id}/timeline`, {
+          art: 'alarmierung',
+          zeitpunkt_at: draht(vor(jetzt, 55)),
+        });
+        await fuelle(api, 'post', `${basis}/units/${abloeser.id}/timeline`, {
+          art: 'eintreffen',
+          zeitpunkt_at: draht(vor(jetzt, 25)),
+        });
+      }
+      const raeume = await liste<Raum>(api, `${basis}/staging-areas`);
+      const raum = raeume.find((r) => r.bezeichnung === DEMO_BR);
+      expect(raum, `Bereitstellungsraum „${DEMO_BR}“`).toBeDefined();
+      if (!raeume.some((r) => r.einheit_ids.includes(abloeser.id))) {
+        await fuelle(api, 'post', `${basis}/staging-areas/${raum!.id}/arrival`, {
+          kraft: { objekt_typ: 'einheit', objekt_id: abloeser.id },
+        });
+      }
+      const betreuung = einheit('Betreuungsgruppe');
+      if (ohneZeitachse(betreuung)) {
+        await fuelle(api, 'post', `${basis}/units/${betreuung}/timeline`, {
+          art: 'alarmierung',
+          zeitpunkt_at: draht(vor(jetzt, 40)),
+        });
+      }
+
+      const personal = await liste<{ name: string }>(api, `${basis}/personnel`);
       for (const name of ['Lena Brandt', 'Tom Weber']) {
+        if (personal.some((p) => p.name === name)) continue;
         await fuelle(api, 'post', `${basis}/personnel`, { adhoc: { name } });
       }
+      const plan = await api.get(`${basis}/reliefs/shift-plan`);
+      expect(plan.ok(), `Schichtplan: ${plan.status()}`).toBe(true);
+      const { helfer: vorhanden } = (await plan.json()) as { helfer: { name: string }[] };
       for (const helfer of [
         { name: 'Mia Beispiel', organisation: 'DRK OV Nord', telefon: '0151 2345678' },
         { name: 'Jonas Keller', organisation: 'DLRG Musterstadt' },
       ]) {
+        if (vorhanden.some((h) => h.name === helfer.name)) continue;
         await fuelle(api, 'post', `${basis}/reliefs/shift-plan/helpers`, helfer);
       }
     } finally {
@@ -172,23 +203,21 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
     const schichten = page.getByRole('region', { name: 'Laufende Schichten' });
-    await expect(schichten.locator('[data-lfh="abloesung-karte"]')).toHaveCount(3);
+    const karte = (name: string) => schichten.getByRole('article', { name: `Schicht ${name}` });
     await expect(
-      schichten
-        .getByRole('article', { name: 'Schicht Rettungsstaffel' })
-        .locator('[data-lfh="abloesung-abloeser"]'),
+      karte('Sanitätszug Musterstadt').locator('[data-lfh="abloesung-abloeser"]'),
     ).toHaveText(
       new RegExp(
-        String.raw`^Ablösung: 2\. Rettungsstaffel · alarmiert ${ZEIT} · eingetroffen ${ZEIT} \(BR Sportplatz\)$`,
+        String.raw`^Ablösung: 2\. Rettungsstaffel · alarmiert ${ZEIT} · eingetroffen ${ZEIT} \(${DEMO_BR}\)$`,
       ),
     );
+    await expect(karte('Sanitätsgruppe UHS')).toContainText('Ablösung bald fällig');
     await expect(
-      schichten
-        .getByRole('article', { name: 'Schicht Sanitätszug Musterstadt' })
-        .locator('[data-lfh="abloesung-planung-warnung"]'),
+      karte('Rettungsstaffel').locator('[data-lfh="abloesung-planung-warnung"]'),
     ).toHaveText(new RegExp(String.raw`^Sanitätsgruppe UHS steht selbst im Einsatz seit ${ZEIT}$`));
+    await expect(karte('Erkundungstrupp Mühlbach')).toContainText('Schichtlänge 8 h (eigen)');
     await fotografiere(schichten, KAPITEL, 'schichten');
   });
 
@@ -196,12 +225,19 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
     const segment = page.getByRole('radio', { name: /^Ohne Schicht/ });
-    await expect(segment).toHaveText('Ohne Schicht (2)');
+    await expect(segment).toHaveText(/^Ohne Schicht \(\d+\)$/);
     await segment.click();
     const liste = page.getByRole('region', { name: 'Einheiten ohne Schicht' });
-    await expect(liste.locator('[data-lfh="abloesung-ohne-schicht"]')).toHaveCount(2);
+    await expect(
+      liste.getByRole('button', { name: 'Schicht beginnen für Betreuungsgruppe' }),
+    ).toBeVisible();
+    await expect(
+      liste
+        .getByLabel('2. Rettungsstaffel ohne Schicht')
+        .locator('[data-lfh="abloesung-abloeser-fuer"]'),
+    ).toHaveText('als Ablöser geplant für Sanitätszug Musterstadt');
     await fotografiere(liste, KAPITEL, 'ohne-schicht');
   });
 
@@ -211,7 +247,7 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/abloesung`);
     const paneel = page.getByRole('region', { name: 'Schichtlänge je Abschnitt' });
-    await expect(paneel.getByText('6 h · 2 laufend')).toBeVisible();
+    await expect(paneel.getByText(/^6 h · \d+ laufend$/)).toBeVisible();
     await fotografiere(paneel, KAPITEL, 'vorgaben');
   });
 
@@ -234,7 +270,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
     await page.getByRole('button', { name: 'Schicht beginnen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Schicht beginnen' });
     await waehleIn(dialog.getByRole('combobox', { name: 'Einheit' }), 'Betreuungsgruppe');
@@ -249,16 +285,18 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
-    const karte = page.getByRole('article', { name: 'Schicht Rettungsstaffel' });
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
+    const karte = page.getByRole('article', { name: 'Schicht Sanitätszug Musterstadt' });
     await karte.getByRole('button', { name: 'Ablösung vollziehen' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Ablösung Rettungsstaffel vollziehen' });
+    const dialog = page.getByRole('dialog', {
+      name: 'Ablösung Sanitätszug Musterstadt vollziehen',
+    });
     await expect(dialog.getByTitle('2. Rettungsstaffel', { exact: true })).toBeVisible();
     // Der Dialog setzt den Fokus ins erste Feld; das Bild soll keinen Fokusrahmen zeigen.
     await expect(dialog.getByRole('checkbox', { name: /^Abschnitt übergeben/ })).toBeChecked();
-    // „Danach“ (LLH-1308): die abgelöste Staffel geht in den Bereitstellungsraum des Demo-Einsatzes.
+    // „Danach“ (LLH-1308): der abgelöste Zug geht in den Bereitstellungsraum der Übungslage.
     const danach = dialog.getByRole('combobox', { name: 'Danach' });
-    await waehleIn(danach, 'Bereitstellungsraum «Parkplatz Stadion Nord»');
+    await waehleIn(danach, `Bereitstellungsraum «${DEMO_BR}»`);
     await danach.blur();
     await page.mouse.move(0, 0);
     await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(400);
@@ -269,7 +307,7 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/abloesung`);
+    await page.goto(`/einsaetze/${demo.id}/abloesung?ansicht=laufend`);
     const karte = page.getByRole('article', { name: 'Schicht Sanitätszug Musterstadt' });
     await karte.getByRole('button', { name: 'Ablösung vollziehen' }).click();
     const dialog = page.getByRole('dialog', {
