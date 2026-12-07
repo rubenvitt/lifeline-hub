@@ -145,16 +145,17 @@ pub async fn anlegen_mit(
     .await
 }
 
-/// Wie [`anlegen`], aber mit vorgegebener Höchstdauer `expires_at` (Format der Spalte) statt
-/// [`HOECHSTDAUER_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und nicht länger
-/// leben darf als diese (Anmeldung im Systembrowser, LLH-2176). Das Bestätigungsfenster folgt dem
-/// Anmeldeweg ([`Anmeldeweg::bestaetigt_beim_anlegen`], LLH-2174).
+/// Wie [`anlegen`], aber mit vorgegebener Höchstdauer `hoechstens_bis` (Format der Spalte) statt
+/// [`HOECHSTDAUER_TAGE`] ab jetzt: für eine Sitzung, die aus einer anderen hervorgeht und deren
+/// Höchstdauer erbt (Anmeldung im Systembrowser, LLH-2176, LLH-2322). Sie gleitet selbst bis
+/// dorthin. Das Bestätigungsfenster folgt dem Anmeldeweg
+/// ([`Anmeldeweg::bestaetigt_beim_anlegen`], LLH-2174).
 pub async fn anlegen_bis(
     pool: &SqlitePool,
     benutzer_id: i64,
     geraet: Option<&str>,
     anmeldeweg: Anmeldeweg,
-    expires_at: &str,
+    hoechstens_bis: &str,
 ) -> Result<String, AppError> {
     einfuegen(
         pool,
@@ -162,7 +163,7 @@ pub async fn anlegen_bis(
         geraet,
         anmeldeweg,
         anmeldeweg.bestaetigt_beim_anlegen(),
-        expires_at,
+        hoechstens_bis,
         "+0 seconds",
     )
     .await
@@ -203,11 +204,12 @@ async fn einfuegen(
     Ok(token)
 }
 
-/// Ende einer noch lebenden Sitzung: `expires_at` wie gespeichert und die Restlaufzeit in
-/// Sekunden (für das `Max-Age` des Cookies).
+/// Grenze einer noch lebenden Sitzung: ihre Höchstdauer wie gespeichert und die Restlaufzeit bis
+/// dorthin in Sekunden (für das `Max-Age` des Cookies, LLH-2322). Eine Sitzung von vor der
+/// Höchstdauer (Spalte leer) gilt mit ihrem Ende.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SitzungEnde {
-    pub expires_at: String,
+    pub hoechstens_bis: String,
     pub rest_sekunden: i64,
 }
 
@@ -219,7 +221,9 @@ pub async fn ende_lebender_sitzung(
     kennung: &str,
 ) -> Result<Option<SitzungEnde>, AppError> {
     let zeile: Option<(String, i64)> = sqlx::query_as(
-        "SELECT expires_at, CAST(strftime('%s', expires_at) - strftime('%s', 'now') AS INTEGER) \
+        "SELECT COALESCE(hoechstens_bis, expires_at), \
+                CAST(strftime('%s', COALESCE(hoechstens_bis, expires_at)) - strftime('%s', 'now') \
+                     AS INTEGER) \
          FROM session \
          WHERE kennung = ? AND benutzer_id = ? AND kopplung_id IS NULL \
            AND expires_at > datetime('now')",
@@ -228,10 +232,45 @@ pub async fn ende_lebender_sitzung(
     .bind(benutzer_id)
     .fetch_optional(pool)
     .await?;
-    Ok(zeile.map(|(expires_at, rest_sekunden)| SitzungEnde {
-        expires_at,
+    Ok(zeile.map(|(hoechstens_bis, rest_sekunden)| SitzungEnde {
+        hoechstens_bis,
         rest_sekunden,
     }))
+}
+
+/// Die Höchstdauer der lebenden Personensitzung `kennung` (LLH-2322, für `/me`); `None` für eine
+/// Gerätesitzung, eine Sitzung von vor der Höchstdauer oder eine, die es nicht mehr gibt.
+pub async fn hoechstens_bis_zu(
+    pool: &SqlitePool,
+    kennung: &str,
+) -> Result<Option<String>, AppError> {
+    let wert: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT hoechstens_bis FROM session WHERE kennung = ? AND kopplung_id IS NULL",
+    )
+    .bind(kennung)
+    .fetch_optional(pool)
+    .await?;
+    Ok(wert.flatten())
+}
+
+/// Löscht die Personensitzung hinter `token`, wenn sie `benutzer_id` gehört, und liefert ihre
+/// Kennung (LLH-2322, D10): eine neue Anmeldung derselben Person im selben Browser ersetzt die
+/// alte. Die Sitzung einer anderen Person und eine Gerätesitzung bleiben stehen. Der Aufrufer
+/// meldet die Kennung an [`crate::live::LiveHub::melde_sitzung_ende`].
+pub async fn loeschen_wenn_von(
+    pool: &SqlitePool,
+    token: &str,
+    benutzer_id: i64,
+) -> Result<Option<String>, AppError> {
+    let kennung: Option<Option<String>> = sqlx::query_scalar(
+        "DELETE FROM session WHERE token_hash = ? AND benutzer_id = ? AND kopplung_id IS NULL \
+         RETURNING kennung",
+    )
+    .bind(hash_token(token))
+    .bind(benutzer_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(kennung.flatten())
 }
 
 /// Löscht eine Session anhand ihres Tokens (idempotent) und liefert ihre Kennung, falls es sie
