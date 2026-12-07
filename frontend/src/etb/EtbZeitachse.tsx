@@ -561,7 +561,7 @@ export default function EtbZeitachse({
    * Der aktuelle Stand kommt über eine Ref, kein Effektlauf je neuer Lesemarke: ein Höchststand,
    * der schon den eben eingetroffenen Nachtrag zählt, verschluckte ihn.
    */
-  const gezeigt = useRef<{ schluessel: ReadonlySet<string>; hoechststand?: number }>({
+  const gezeigt = useRef<{ schluessel: ReadonlySet<string>; hoechststand?: number | null }>({
     schluessel: new Set(),
   });
   const buchHoechststandRef = useRef(buchHoechststand);
