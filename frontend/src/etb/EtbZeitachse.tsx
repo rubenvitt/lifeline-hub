@@ -916,7 +916,9 @@ export default function EtbZeitachse({
           : {}),
       }}
     >
-      {form === 'spalten' && sichtbar.length > 0 && <EtbSpaltenkopf klebt={kopfKlebt} />}
+      {form === 'spalten' && sichtbar.length > 0 && (
+        <EtbSpaltenkopf klebt={kopfKlebt} ordnung={ordnung} />
+      )}
       {inhalt}
       {/* In der Wurzel: der Fokus im Menü (Portal) steigt im React-Baum zu `betreten` auf und
           hält die Achse wie jeder Fokus in ihr (D4). */}

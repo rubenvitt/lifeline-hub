@@ -96,7 +96,8 @@ import {
   sprungRichtung,
   type EtbZeitCursor,
 } from '../etb/seitenfenster';
-import { useEtbOrdnung } from '../etb/ordnungStore';
+import EtbOrdnungWahl from '../etb/EtbOrdnungWahl';
+import { setzeEtbOrdnung, useEtbOrdnung } from '../etb/ordnungStore';
 import { eigeneZeileZiel, sprungAnker } from '../etb/ordnungSprung';
 import {
   fensterOptionen,
@@ -114,6 +115,7 @@ import {
   monoStil,
   Segmentleiste,
   SegmentUmschalter,
+  Status,
   useRollen,
   type SegmentOption,
 } from '../components/instrument';
@@ -1232,7 +1234,13 @@ export default function EtbPage() {
 
   // Der Einsatzabschluss steht nicht hier, sondern auf den Einsatzdaten (LFH-960): Unumkehrbares
   // für den ganzen Einsatz gehört nicht in den Kopf einer Arbeitsseite.
-  const weitereEintraege: MenueEintrag<'druck'>[] = [{ key: 'druck', label: DRUCKANSICHT }];
+  // Unter `md` steht der Umschalter der Ordnung im Menü: die Segmentleiste fände im Kopf keinen
+  // Platz (LLH-2289). Der aktive Eintrag ist markiert (`gewaehlt`).
+  const weitereEintraege: MenueEintrag<'druck' | 'ordnung-nr' | 'ordnung-zeit'>[] = [
+    { key: 'druck', label: DRUCKANSICHT },
+    { key: 'ordnung-nr', label: 'Nach Nr. ordnen' },
+    { key: 'ordnung-zeit', label: 'Nach Zeit ordnen' },
+  ];
 
   // Ab `md` steht der Typ in der Filterleiste über der Zeitachse (LLH-1065): der Kopf trägt, was
   // ÖFFNET, nicht was filtert. Unter `md` rollt er einzeilig im Kopf (LFH-955 D3).
@@ -1256,13 +1264,19 @@ export default function EtbPage() {
       <MenueAusloeser
         eintraege={weitereEintraege}
         zugaenglicherName="Weitere Aktionen zum Einsatztagebuch"
+        gewaehlt={ordnung === 'zeit' ? 'ordnung-zeit' : 'ordnung-nr'}
         onWahl={(key) => {
           if (key === 'druck') navigate(etbDruckPfad(einsatzId, filter));
+          else setzeEtbOrdnung(key === 'ordnung-zeit' ? 'zeit' : 'nr');
         }}
       />
     </>
   ) : (
     <>
+      {/* Die Ordnung der Zeitachse (LLH-2289) steht im Kopf, nicht in der Filterleiste: dort ist
+          bei 1180 px kein Platz mehr (`e2e/rahmen-stehen-bleiben.spec.ts`: Leiste einzeilig). Sie
+          filtert nichts, sie ordnet. Unter `md` steht sie im Menü „Weitere“. */}
+      <EtbOrdnungWahl />
       {/* Sendestatus vor dem Druck (kwc2yszv D7, Entwurf `Main.dc.html`). */}
       <span style={{ display: 'inline-flex', alignItems: 'center' }}>{sendestatus}</span>
       {/* Einstieg in die Druckansicht: öffnet und sendet nichts ab, gehört also in den Kopf
@@ -1334,6 +1348,15 @@ export default function EtbPage() {
         />
       }
       meta={kopfZahl}
+      // Das Merkmal der Zeit-Ordnung (LLH-2289) hängt nicht an der Zählung: `kopfMeta` liefert
+      // bis zu ihr nichts, die Ordnung steht aber vom ersten Bild an fest.
+      metaZusatz={
+        ordnung === 'zeit' ? (
+          <span data-lfh="etb-ordnung-merkmal">
+            <Status groesse="klein" ton="neutral" wort="nach Zeit" />
+          </span>
+        ) : undefined
+      }
       // Die Form der Zahl, solange die Zählung aussteht (LLH-1463): kommt sie spät, bräche die
       // Meta-Zeile sonst erst dann um und schöbe die Zeitachse (`e2e/leisten-flaeche.spec.ts`).
       // Scheitert die Zählung, kommt keine Zahl mehr: dann auch kein Platzhalter.

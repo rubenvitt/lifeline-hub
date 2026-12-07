@@ -6,6 +6,8 @@ import { Route, Routes } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { renderMitProviders } from '../test/utils';
+import { setzeViewportBreite } from '../test/viewport';
+import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import { adminFixture } from '../test/fixtures';
 import { entwuerfeLeerenFuerTests } from '../etb/entwuerfe/entwurfStore';
 import { queueLeerenFuerTests } from '../offline/queue';
@@ -36,6 +38,8 @@ let erfasser = 1;
  * Nachtrag, der in der Zeit-Ordnung mitten in der Liste landet.
  */
 let einschub: { nr: number; nach: number } | null = null;
+/** Die Zählung antwortet nie (Kopfzahl lädt noch). */
+let zaehlungHaengt = false;
 
 function eintrag(n: number): EtbEintragAnzeige {
   return {
@@ -109,17 +113,19 @@ function setup(route: string) {
       return HttpResponse.json(eintrag(gesamt), { status: 201 });
     }),
     http.get('/api/incidents/7/etb/counts', () =>
-      HttpResponse.json({
-        gesamt: GESAMT,
-        je_typ: {
-          meldung: GESAMT,
-          anordnung: 0,
-          lage: 0,
-          entscheidung: 0,
-          system: 0,
-          berichtigung: 0,
-        },
-      }),
+      zaehlungHaengt
+        ? new Promise<never>(() => {})
+        : HttpResponse.json({
+            gesamt: GESAMT,
+            je_typ: {
+              meldung: GESAMT,
+              anordnung: 0,
+              lage: 0,
+              entscheidung: 0,
+              system: 0,
+              berichtigung: 0,
+            },
+          }),
     ),
     http.get('/api/etb-snippets', () => HttpResponse.json([])),
     http.get('/api/incidents/7/vehicles', () => HttpResponse.json([])),
@@ -154,6 +160,7 @@ beforeEach(async () => {
   gesamt = GESAMT;
   erfasser = 1;
   einschub = null;
+  zaehlungHaengt = false;
 });
 
 afterEach(() => {
@@ -268,4 +275,63 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
       false,
     );
   }, 60000);
+  it('der Umschalter steht ab md im Kopf der Seite und stellt die Ordnung um', async () => {
+    const user = userEvent.setup();
+    setup('/einsaetze/7/etb');
+    await screen.findByText('Eintrag 300');
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    await user.click(within(kopf).getByRole('radio', { name: /nach Ereigniszeit/ }));
+    await waitFor(() => expect(listenAbrufe().some((p) => p.get('ordnung') === 'zeit')).toBe(true));
+  }, 60000);
+
+  describe('Kopfmerkmal „nach Zeit“', () => {
+    it('steht in der Zeit-Ordnung im Kopf, auch solange die Zählung lädt', async () => {
+      setzeEtbOrdnung('zeit');
+      // Die Zählung kommt nie: das Merkmal hängt nicht an der Kopfzahl.
+      zaehlungHaengt = true;
+      setup('/einsaetze/7/etb');
+      expect(await screen.findByText('nach Zeit')).toBeInTheDocument();
+      // Die Kopfzahl fehlt noch: an ihrer Stelle steht nur der unsichtbare Platzhalter.
+      expect(document.querySelector('[data-lfh="meta-platzhalter"]')).not.toBeNull();
+    });
+
+    it('fehlt nach Nummer', async () => {
+      setup('/einsaetze/7/etb');
+      await screen.findByText('Eintrag 300');
+      expect(screen.queryByText('nach Zeit')).toBeNull();
+    });
+  });
+
+  describe('unter md', () => {
+    async function menueOeffnen() {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Weitere Aktionen zum Einsatztagebuch' }),
+      );
+      await warteAufMenueFokus();
+      return offenesMenue();
+    }
+
+    it('das Menü „Weitere“ nennt beide Ordnungen, die aktive ist markiert', async () => {
+      setzeViewportBreite(390);
+      setup('/einsaetze/7/etb');
+      const menue = await menueOeffnen();
+      expect(within(menue).getByRole('menuitem', { name: 'Nach Nr. ordnen' })).toHaveClass(
+        'ant-dropdown-menu-item-selected',
+      );
+      expect(within(menue).getByRole('menuitem', { name: 'Nach Zeit ordnen' })).not.toHaveClass(
+        'ant-dropdown-menu-item-selected',
+      );
+    });
+
+    it('„Nach Zeit ordnen“ stellt die Ordnung um', async () => {
+      setzeViewportBreite(390);
+      setup('/einsaetze/7/etb');
+      const menue = await menueOeffnen();
+      await userEvent.click(within(menue).getByRole('menuitem', { name: 'Nach Zeit ordnen' }));
+      await waitFor(() =>
+        expect(listenAbrufe().some((p) => p.get('ordnung') === 'zeit')).toBe(true),
+      );
+      expect(await screen.findByText('nach Zeit')).toBeInTheDocument();
+    });
+  });
 });
