@@ -27,11 +27,11 @@ Ein Deployment nennt die Version (`payload.version`) und ab LLH-2214 b die Abbil
 2. **Fehlt es,** liest er `abbilder.json` am Release `v<version>`. Liegt die Datei dort, gilt
    dasselbe wie in 1. Ein Release ab LLH-2214 b lässt sich also nie ungeprüft ausrollen, auch
    nicht über ein Deployment, das nur die Version trägt.
-3. **Fehlt auch das** (Release vor LLH-2214 b, typischer Rücksprung): per Tag `:<version>`. Status
-   und Meldung sagen dann „per Tag, ohne Herkunftsprüfung“.
+3. **Fehlt auch das** (Release vor LLH-2214 b) oder gibt es das Release nicht: abgelehnt. Ungeprüft
+   rollt der Agent nichts aus.
 
-Ist das Release nicht abrufbar (Netz, Rate-Limit, alles außer 404), lehnt der Agent ab, statt
-auf den ungeprüften Weg zu fallen.
+Es müssen genau die drei Abbilder `hub`, `karten` und `relais` sein. Ist das Release nicht
+abrufbar (Netz, Rate-Limit), lehnt der Agent ebenfalls ab.
 
 ### Prüfungen vor der ersten Änderung
 
@@ -61,8 +61,7 @@ Erst wenn alle bestanden sind, fasst der Agent `.env` und Container an.
 2. **Push-Relais zuerst**, falls konfiguriert. Ein älteres Relais schickt neue Nachrichtenarten
    mit falschem Thema an Apple (`push-relais.md`). Ohne Relais-Abbild für die Version bleibt es
    stehen.
-3. `LIFELINE_VERSION`, `LIFELINE_ABBILD` und `KARTEN_ABBILD` in die `.env`. Beim Weg per Tag
-   entfernt der Agent die beiden `*_ABBILD`.
+3. `LIFELINE_VERSION`, `LIFELINE_ABBILD` und `KARTEN_ABBILD` in die `.env`.
 4. `docker compose pull` und `up -d --remove-orphans`, danach der optionale Nachlauf `NACHHER`.
 5. **Gesund heißt dreierlei:** `HEALTH_URL` liefert `{"status":"ok","version":"<version>"}`, und
    der Hub- und der karten-service-Container laufen mit genau dem Abbild aus der `.env`
@@ -113,15 +112,16 @@ der Agent ab (Exit 78), statt auf den `gh`-Login auszuweichen. `--pruefen` nennt
   Deployments auf GitHub und geht an `MELDER`, wenn einer gesetzt ist.
 - Rücksprung: Workflow „Deployment“ von Hand (`workflow_dispatch`) mit dem älteren Tag. Für ein
   Release ab LLH-2214 b liest `deployment.yml` dessen `abbilder.json`, und der Agent prüft wie
-  gewohnt. Ältere Releases laufen per Tag mit dem Hinweis „ohne Herkunftsprüfung“.
+  gewohnt. Ältere Releases lehnt der Agent ab. Dorthin geht es nur von Hand: Version in der
+  `.env` setzen, `docker compose up -d`, mit dem Wissen, dass das Abbild ungeprüft ist.
 - Pausieren: `systemctl --user stop pull-agent.timer`.
 - Herkunft von Hand prüfen: der `gh attestation verify`-Befehl oben, mit dem Digest aus
   `--status` oder aus `abbilder.json` am Release.
 
 ## Grenzen
 
-- Ein Release vor LLH-2214 b hat keine Attestation. Ein Rücksprung dorthin läuft ungeprüft per
-  Tag, sichtbar im Status.
+- Ein Release vor LLH-2214 b hat keine Attestation. Der Agent rollt es nicht aus (seit 07.12.2026,
+  vorher per Tag ohne Prüfung).
 - Wer im Repo Deployments anlegen darf, bestimmt, **welches** geprüfte Release läuft, auch ein
   älteres. Ein fremdes oder verändertes Abbild bringt er nicht durch.
 - Der Agent prüft nur die eigenen Abbilder. Fremde Abbilder im Stack (z. B. Garage) pinnt die
