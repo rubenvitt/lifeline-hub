@@ -1,0 +1,359 @@
+//! ETB-Liste nach Ereigniszeit (LLH-2289): `?ordnung=zeit` mit Keyset-Cursor über das Paar
+//! `(ereigniszeit, lfd_nr)`.
+//!
+//! Die tragende Zusicherung: seitenweise Blättern nach unten (`before_eintrag`) und nach oben
+//! (`after_eintrag`) ergibt dieselbe Folge wie eine einzige große Seite — auch bei Gleichstand
+//! der Sekunde über die Seitengrenze, sonst fielen Einträge still heraus oder doppelt an.
+
+use axum::http::StatusCode;
+use serde_json::Value;
+
+use crate::common;
+use common::{anfrage, einsatz_anlegen, login_cookie, setup};
+
+async fn erfassen(
+    app: &axum::Router,
+    cookie: &str,
+    einsatz: i64,
+    typ: &str,
+    inhalt: &str,
+    zeit: &str,
+) -> i64 {
+    let body = format!(
+        r#"{{"von":"ELW 1","an":"ELW 1","typ":"{typ}","inhalt":"{inhalt}","ereigniszeit":"{zeit}"}}"#
+    );
+    let (status, v) = anfrage(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/etb"),
+        cookie,
+        Some(&body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "erfassen: {v:?}");
+    v["id"].as_i64().unwrap()
+}
+
+async fn aufbau() -> (axum::Router, String, i64) {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    (app, admin, einsatz)
+}
+
+async fn liste(app: &axum::Router, cookie: &str, einsatz: i64, query: &str) -> (StatusCode, Value) {
+    anfrage(
+        app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/etb{query}"),
+        cookie,
+        None,
+    )
+    .await
+}
+
+/// Liste mit 200 und den Einträgen als Vektor.
+async fn liste_ok(app: &axum::Router, cookie: &str, einsatz: i64, query: &str) -> Vec<Value> {
+    let (status, v) = liste(app, cookie, einsatz, query).await;
+    assert_eq!(status, StatusCode::OK, "liste{query}: {v:?}");
+    v.as_array().unwrap().clone()
+}
+
+fn ids(eintraege: &[Value]) -> Vec<i64> {
+    eintraege
+        .iter()
+        .map(|e| e["id"].as_i64().unwrap())
+        .collect()
+}
+
+fn inhalte(eintraege: &[Value]) -> Vec<String> {
+    eintraege
+        .iter()
+        .map(|e| e["inhalt"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Sechs Einträge mit gemischten Zeiten, darunter ein Gleichstand (Nachtrag und Nachzügler).
+async fn gemischte_zeiten(app: &axum::Router, admin: &str, einsatz: i64) {
+    for (inhalt, zeit) in [
+        ("a", "2030-01-01T10:00:00Z"),
+        ("b", "2030-01-01T09:00:00Z"),
+        ("c", "2030-01-01T10:00:00Z"),
+        ("d", "2030-01-01T08:00:00Z"),
+        ("e", "2030-01-01T10:00:00Z"),
+        ("f", "2030-01-01T11:00:00Z"),
+    ] {
+        erfassen(app, admin, einsatz, "meldung", inhalt, zeit).await;
+    }
+}
+
+#[tokio::test]
+async fn zeit_ordnung_liefert_spaeteste_ereigniszeit_zuerst() {
+    let (app, admin, einsatz) = aufbau().await;
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "eins",
+        "2030-01-01T08:00:00Z",
+    )
+    .await;
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "zwei",
+        "2030-01-01T09:00:00Z",
+    )
+    .await;
+    // Nachtrag: spät erfasst, früh geschehen.
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "drei",
+        "2030-01-01T07:30:00Z",
+    )
+    .await;
+
+    let nach_zeit = liste_ok(&app, &admin, einsatz, "?typ=meldung&ordnung=zeit").await;
+    assert_eq!(inhalte(&nach_zeit), ["zwei", "eins", "drei"]);
+    let nach_nr = liste_ok(&app, &admin, einsatz, "?typ=meldung").await;
+    assert_eq!(inhalte(&nach_nr), ["drei", "zwei", "eins"]);
+}
+
+#[tokio::test]
+async fn zeit_ordnung_gleichstand_ueber_seitengrenze() {
+    let (app, admin, einsatz) = aufbau().await;
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "davor",
+        "2030-01-01T07:00:00Z",
+    )
+    .await;
+    for inhalt in ["g1", "g2", "g3"] {
+        erfassen(
+            &app,
+            &admin,
+            einsatz,
+            "meldung",
+            inhalt,
+            "2030-01-01T08:00:00Z",
+        )
+        .await;
+    }
+    let voll = liste_ok(&app, &admin, einsatz, "?typ=meldung&ordnung=zeit&limit=100").await;
+    // Gleichstand: absteigende laufende Nummer.
+    assert_eq!(inhalte(&voll), ["g3", "g2", "g1", "davor"]);
+
+    let mut gesammelt: Vec<i64> = Vec::new();
+    let mut cursor: Option<i64> = None;
+    loop {
+        let q = match cursor {
+            Some(c) => format!("?typ=meldung&ordnung=zeit&limit=2&before_eintrag={c}"),
+            None => "?typ=meldung&ordnung=zeit&limit=2".to_string(),
+        };
+        let seite = liste_ok(&app, &admin, einsatz, &q).await;
+        if seite.is_empty() {
+            break;
+        }
+        gesammelt.extend(ids(&seite));
+        cursor = seite.last().unwrap()["id"].as_i64();
+    }
+    assert_eq!(gesammelt, ids(&voll), "keine Lücke, kein Doppelter");
+}
+
+#[tokio::test]
+async fn zeit_ordnung_blaettert_lueckenlos_in_beide_richtungen() {
+    let (app, admin, einsatz) = aufbau().await;
+    gemischte_zeiten(&app, &admin, einsatz).await;
+    let voll = liste_ok(&app, &admin, einsatz, "?ordnung=zeit&limit=100").await;
+    let voll_ids = ids(&voll);
+
+    // Nach unten, von der neuesten Seite.
+    let mut unten: Vec<i64> = Vec::new();
+    let mut cursor: Option<i64> = None;
+    loop {
+        let q = match cursor {
+            Some(c) => format!("?ordnung=zeit&limit=2&before_eintrag={c}"),
+            None => "?ordnung=zeit&limit=2".to_string(),
+        };
+        let seite = liste_ok(&app, &admin, einsatz, &q).await;
+        if seite.is_empty() {
+            break;
+        }
+        unten.extend(ids(&seite));
+        cursor = seite.last().unwrap()["id"].as_i64();
+    }
+    assert_eq!(unten, voll_ids, "nach unten");
+
+    // Nach oben, von der ältesten Seite: jede Seite kommt absteigend, die Seiten aufsteigend.
+    let mut seiten_oben: Vec<Vec<i64>> = Vec::new();
+    let mut cursor = *voll_ids.last().unwrap();
+    loop {
+        let seite = liste_ok(
+            &app,
+            &admin,
+            einsatz,
+            &format!("?ordnung=zeit&limit=2&after_eintrag={cursor}"),
+        )
+        .await;
+        if seite.is_empty() {
+            break;
+        }
+        // Die Seite direkt über dem Cursor endet (absteigend) mit dem Eintrag nächst dem Cursor.
+        cursor = seite.first().unwrap()["id"].as_i64().unwrap();
+        seiten_oben.push(ids(&seite));
+    }
+    seiten_oben.reverse();
+    let oben: Vec<i64> = seiten_oben.into_iter().flatten().collect();
+    assert_eq!(oben, &voll_ids[..voll_ids.len() - 1], "nach oben");
+}
+
+#[tokio::test]
+async fn bis_und_ab_eintrag_schliessen_den_cursor_ein() {
+    let (app, admin, einsatz) = aufbau().await;
+    gemischte_zeiten(&app, &admin, einsatz).await;
+    let voll = ids(&liste_ok(&app, &admin, einsatz, "?ordnung=zeit&limit=100").await);
+    let k = voll[3];
+
+    let bis = liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        &format!("?ordnung=zeit&limit=100&bis_eintrag={k}"),
+    )
+    .await;
+    assert_eq!(ids(&bis), &voll[3..], "bis_eintrag beginnt mit dem Cursor");
+
+    let ab = liste_ok(
+        &app,
+        &admin,
+        einsatz,
+        &format!("?ordnung=zeit&limit=100&ab_eintrag={k}"),
+    )
+    .await;
+    assert_eq!(ids(&ab), &voll[..=3], "ab_eintrag endet mit dem Cursor");
+}
+
+#[tokio::test]
+async fn zeit_ordnung_mit_filtern() {
+    let (app, admin, einsatz) = aufbau().await;
+    gemischte_zeiten(&app, &admin, einsatz).await;
+    erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "anordnung",
+        "x",
+        "2030-01-01T09:30:00Z",
+    )
+    .await;
+
+    for query in [
+        "typ=meldung",
+        "ohne_system=true",
+        "von=2030-01-01T09:00:00Z&bis=2030-01-01T10:00:00Z",
+        "von=2030-01-01T09:00:00Z&bis=2030-01-01T10:00:00Z&ohne_system=true&typ=meldung",
+    ] {
+        let mut ohne = ids(&liste_ok(&app, &admin, einsatz, &format!("?{query}&limit=100")).await);
+        let mut mit = ids(&liste_ok(
+            &app,
+            &admin,
+            einsatz,
+            &format!("?{query}&limit=100&ordnung=zeit"),
+        )
+        .await);
+        assert!(!ohne.is_empty(), "{query}: Menge nicht leer");
+        ohne.sort();
+        mit.sort();
+        assert_eq!(mit, ohne, "{query}: dieselbe Menge");
+    }
+}
+
+#[tokio::test]
+async fn ordnung_aendert_zaehler_nicht() {
+    let (app, admin, einsatz) = aufbau().await;
+    gemischte_zeiten(&app, &admin, einsatz).await;
+    for pfad in ["count", "counts"] {
+        let (s1, ohne) = anfrage(
+            &app,
+            "GET",
+            &format!("/api/incidents/{einsatz}/etb/{pfad}"),
+            &admin,
+            None,
+        )
+        .await;
+        let (s2, mit) = anfrage(
+            &app,
+            "GET",
+            &format!("/api/incidents/{einsatz}/etb/{pfad}?ordnung=zeit"),
+            &admin,
+            None,
+        )
+        .await;
+        assert_eq!((s1, s2), (StatusCode::OK, StatusCode::OK), "{pfad}");
+        assert_eq!(mit, ohne, "{pfad}");
+    }
+}
+
+#[tokio::test]
+async fn unbekannte_ordnung_ist_400() {
+    let (app, admin, einsatz) = aufbau().await;
+    let (status, _) = liste(&app, &admin, einsatz, "?ordnung=typ").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn cursor_kombinationen_sind_422() {
+    let (app, admin, einsatz) = aufbau().await;
+    let id = erfassen(
+        &app,
+        &admin,
+        einsatz,
+        "meldung",
+        "a",
+        "2030-01-01T08:00:00Z",
+    )
+    .await;
+    for query in [
+        "?ordnung=zeit&before_lfd_nr=3".to_string(),
+        format!("?before_eintrag={id}"),
+        format!("?ordnung=zeit&before_eintrag={id}&after_eintrag={id}"),
+        format!("?ordnung=zeit&bis_eintrag={id}&ab_eintrag={id}"),
+    ] {
+        let (status, v) = liste(&app, &admin, einsatz, &query).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{query}: {v:?}");
+    }
+}
+
+#[tokio::test]
+async fn zeit_cursor_aus_fremdem_einsatz_ist_422() {
+    let (app, admin, einsatz) = aufbau().await;
+    let fremder = einsatz_anlegen(&app, &admin).await;
+    let fremd_id = erfassen(
+        &app,
+        &admin,
+        fremder,
+        "meldung",
+        "b",
+        "2030-01-01T08:00:00Z",
+    )
+    .await;
+    for cursor in [fremd_id, 999_999] {
+        let (status, v) = liste(
+            &app,
+            &admin,
+            einsatz,
+            &format!("?ordnung=zeit&before_eintrag={cursor}"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{cursor}: {v:?}");
+    }
+}
