@@ -85,9 +85,6 @@ und die Seite sagt das, statt eine leere Liste oder eine „0“ zu zeigen:
 - Die Ansicht „Abgeschlossen“ der Seite „Meldungen“ nennt „Meldungen konnten nicht geladen
   werden“ mit „Erneut abrufen“. Die eigenen vorgemerkten Meldungen stehen darüber unter „Nicht
   gesendet“, Erfassen geht.
-- Bei der Lagebesprechung stehen „Stand der Lagebesprechung konnte nicht geladen werden“ und
-  „Verlauf der Lagebesprechungen konnte nicht geladen werden“; die Zahlen der Vorbereitung kommen
-  aus dem Vorgehaltenen.
 
 So hält es jede Seite: Was ohne Netz nie geladen wurde, steht als „… konnte nicht geladen werden“,
 „nicht geladen“ oder „Stand unbekannt“ da, nie als „Noch keine …“. War ein Einsatz auf dem Gerät nie
@@ -153,23 +150,24 @@ dem, was bewusst nicht geht.
 | Aufträge und Befehle | ja | nein | — |
 | Betroffene, Unfallhilfsstellen | ja, mit PAT-Nummer; ohne Fachrichtung, Zustand, Notiz, Adresse, Melder und Fundort | Personen erfassen; an einer Person Sichtung, Anlass, Verbleib, Verlaufsnotiz, Transport, Maßnahme, Verletzung | Gesundheitsdaten und Freitexte liegen nicht auf dem Gerät; Personendaten, PAT-Nummer, Kontamination und „Zustand / Verdacht“ ändern braucht Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Betreuung | ja | Belegung, Registrierung, Abmeldung | — |
-| Verpflegung | nein | Ausgaben, auf einer mit Netz geöffneten Seite | — |
+| Verpflegung | ja | Ausgaben | — |
 | Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums, wenn sie vorher mit Netz offen war, ohne Verlauf, erwartete Kräfte und Stamm-Treffer | Eintreffen, auf der Seite des Raums | — |
-| Ablösung, Schichtplan | nein | nein | — |
+| Ablösung, Schichtplan | ja; die Druckansicht und die Telefonnummern der Helfer nicht | nein | Ein Vollzug verschiebt Kräfte |
 | Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden, Tiere, eigene Führungsstelle; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst | nein | — |
 | Schäden | ja | Schäden erfassen | Anhänge, Ändern und Übergeben brauchen Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Tiere | nur als Marker der Lagekarte (Tierart, Status, Rufname, Lage); die Liste und die Seite eines Tiers nicht | nein | Halterkontakt und Kennzeichnung liegen nicht auf dem Gerät |
-| Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
+| Gefahrenmatrix | ja | nein | Eine Bewertung ändert Bestehendes |
+| Pegel, Wetter | ja, mit Mess- bzw. Abrufzeit; nach 60 min (Pegel) bzw. 30 min (Warnungen) „veraltet“; eine inzwischen abgelaufene Warnung steht unter „Abgelaufen“ | nein | — |
 | Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
 | Lageberichte | nein | nein | Freitext, auch mit Namen; den Lagevortrag ohne Netz trägt das Einsatztagebuch |
-| Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
+| Lagebesprechung | ja, Stand und Verlauf | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
 | Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
 | Meldungen | ja: offene Meldungen je Richtung, die Zahlen, erledigte Meldungen mit überfälliger Bestätigung und die letzte Rückmeldung je Einheit und Abschnitt; die abgeschlossenen und eine einzeln verlinkte Meldung nicht | Meldungen erfassen | — |
-| Erinnerungen | nein | „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ an einer offenen Seite | Erfassen braucht Netz; wurde die Erinnerung inzwischen anders abgeschlossen oder wieder geöffnet, wird das Vorgemerkte mit Grund abgelehnt |
+| Erinnerungen | die offenen und die Zahlen; abgeschlossene nicht | „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ an einer offenen Seite | Erfassen braucht Netz; wurde die Erinnerung inzwischen anders abgeschlossen oder wieder geöffnet, wird das Vorgemerkte mit Grund abgelehnt |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
 | Informationstelefon | nur die Zahlen | Anrufe erfassen | Name und Rückrufnummer der Anrufer liegen bis zum Senden nur in der Warteschlange; das Protokoll nie |
 | Kommunikationsplan | ja, mit Besetzung; die Verbindungen der eigenen Führungsstelle nicht | nein | — |
-| Fernmeldeskizze | nein | nein | — |
+| Fernmeldeskizze, Sprechgruppen | ja, mit Besetzung | nein | Bearbeitet wird gemeinsam und mit Versionsprüfung |
 | Mitglieder samt Führungsfunktionen | ja, ohne Benutzername | nein | — |
 | Eingänge | ja | „Alle gelesen“, einzelner Eingang gelesen | — |
 | Gekoppelte Geräte | ja, ein enger Stand je Ansicht (unten, „Gekoppelte Geräte“) | wie oben | Ein Gerät hält nur, was seine Ansicht braucht, höchstens bis zum Ende der Kopplung |

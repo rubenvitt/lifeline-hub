@@ -271,6 +271,38 @@ function mitgliedKuerzen(m: unknown): unknown {
 }
 
 /**
+ * Schichtplan ohne Netz (LLH-2491): die Helferliste bleibt lesbar, ihre Rufnummern bleiben vom
+ * Gerät fern wie jede andere Rufnummer im Lagebild (Kontaktdaten, nicht Lage). Name,
+ * Organisation, Kennung und Qualifikationen bleiben: die Ablösung plant ohne Netz mit ihnen.
+ * Die Marke `nicht_geladen` am Helfer nennt die Rufnummer. Wiederholt angewandt gleich.
+ */
+function schichtplanKuerzen(plan: unknown): unknown {
+  if (plan === null || typeof plan !== 'object') return plan;
+  const helfer = (plan as { helfer?: unknown }).helfer;
+  if (!Array.isArray(helfer)) return plan;
+  return {
+    ...plan,
+    helfer: helfer.map((h: unknown) => {
+      if (h === null || typeof h !== 'object') return h;
+      const rest: Record<string, unknown> = { ...h };
+      delete rest.telefon;
+      return { ...rest, [MARKE]: ['telefon'] };
+    }),
+  };
+}
+
+/** Ist die Rufnummer dieses Helfers ohne Netz nicht geladen? Dann ist sie weder leer noch offen. */
+export function helferTelefonNichtGeladen(h: object): boolean {
+  const marke = (h as { [MARKE]?: unknown })[MARKE];
+  return Array.isArray(marke) && marke.includes('telefon');
+}
+
+/** Ist dieser Key der Schichtplan selbst (nicht ein Wechsel darunter)? */
+function istSchichtplan(key: readonly unknown[]): boolean {
+  return key.length === 3 && key[0] === EINSATZ_KEYS.abloesungen && key[2] === 'schichtplan';
+}
+
+/**
  * Das UHS-Detail am gekoppelten Gerät (LLH-2493, Review): jede Belegung ohne ihre Notiz, einen
  * Freitext zur Person (Zuweisungsdialog, Austrittsgrund). Was eine Person auf der Platte nicht
  * trägt, trägt auch ihre Belegung nicht. Markiert wie eine Person, damit die Anzeige
@@ -314,6 +346,10 @@ export function lagebildKuerzen<
   E extends { queryKey: readonly unknown[]; state: { data?: unknown } },
 >(eintrag: E): E {
   const daten = eintrag.state.data;
+  if (istSchichtplan(eintrag.queryKey)) {
+    const plan = schichtplanKuerzen(daten);
+    return plan === daten ? eintrag : { ...eintrag, state: { ...eintrag.state, data: plan } };
+  }
   const prefix = eintrag.queryKey[0];
   if (typeof prefix !== 'string') return eintrag;
   const jeElement = KUERZUNG[prefix];

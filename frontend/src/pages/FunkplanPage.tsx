@@ -149,7 +149,8 @@ import { datenstandAufServeruhr, serverJetzt } from '../offline/serveruhr';
  *   Darstellung. Die Tabelle klappt, die Sprechgruppen sind flach.
  * - **Taktische Fernmeldeskizze** (LFH-893, `openspec/changes/archive/2026-10-05-lfh-893-taktische-fernmeldeskizze/
  *   design.md`): zwei weitere Quellen mit eigener Weiche — die Stellen des Kommunikationsplans und
- *   die Daten der Skizze (ohne Netz „nicht geladen“, die Skizze ist nicht offline). Das Netz
+ *   die Daten der Skizze (ohne Netz aus dem vorgehaltenen Stand, LLH-2315; ohne ihn „nicht
+ *   geladen“). Das Netz
  *   (`baueFernmeldenetz`) entsteht EINMAL und speist Skizze, Lücken-Paneel und Übernahme; das
  *   Paneel trägt dazu „Sprechgruppen mit nur einem Teilnehmer“ und die Lücke „Leitstelle“. In der
  *   Skizze wählt ein Klick auf einen Betroffenen das Element. Bearbeitet wird nur mit

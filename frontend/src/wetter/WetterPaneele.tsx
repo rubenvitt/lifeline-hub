@@ -44,6 +44,7 @@ import {
   type PaneelDatenzustand,
 } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
+import { standZeit } from '../pegel/pegelKennzahl';
 import { dwdWarnstufe } from '../theme/statusFarben';
 import VorhersageTabelle from './VorhersageTabelle';
 import { vorhersageBloecke, vorhersageSumme } from './vorhersageBloecke';
@@ -164,10 +165,13 @@ function WarnungEintrag({
   w,
   jetzt,
   konv,
+  abgelaufen = false,
 }: {
   w: WetterWarnung;
   jetzt: number;
   konv: AnzeigeKonventionen;
+  /** Ende verstrichen (LLH-2491): ohne Stufenfarbe, Zeitraum „abgelaufen um …“. */
+  abgelaufen?: boolean;
 }) {
   const { token, rollen } = useRollen();
   const [offen, setOffen] = useState(false);
@@ -182,6 +186,7 @@ function WarnungEintrag({
     <li
       data-lfh="wetter-warnung"
       data-stufe={w.stufe}
+      data-abgelaufen={abgelaufen || undefined}
       style={{
         display: 'grid',
         gap: token.marginXXS,
@@ -191,8 +196,18 @@ function WarnungEintrag({
       }}
     >
       <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte">
-        <Status groesse="klein" ton={tonVonRolle(d.rolle) ?? 'achtung'} wort={d.label} />
+        {abgelaufen ? (
+          <Status groesse="klein" ton="neutral" wort="abgelaufen" />
+        ) : (
+          <Status groesse="klein" ton={tonVonRolle(d.rolle) ?? 'achtung'} wort={d.label} />
+        )}
         <Textstufe stufe="kartentitel">{titelSchreibung(w.ereignis)}</Textstufe>
+        {/* Die Stufe bleibt lesbar, aber ohne Farbe: sie gilt nicht mehr. */}
+        {abgelaufen && (
+          <Textstufe stufe="textKlein" ton="text2">
+            {d.label}
+          </Textstufe>
+        )}
       </Stapel>
       {/* „seit 13:00 · bis 16:00“ trägt Wörter: Textschrift (ADR-0094). */}
       <span
@@ -202,7 +217,9 @@ function WarnungEintrag({
           color: rollen.text2,
         }}
       >
-        {warnZeitraum(w.beginn, w.ende, jetzt, konv)}
+        {abgelaufen && w.ende
+          ? `abgelaufen um ${standZeit(w.ende, jetzt, konv)}`
+          : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
       </span>
       {hatText && (
         <span>
@@ -249,11 +266,13 @@ function WarnGruppe({
   liste,
   jetzt,
   konv,
+  abgelaufen = false,
 }: {
   titel: string;
   liste: readonly WetterWarnung[];
   jetzt: number;
   konv: AnzeigeKonventionen;
+  abgelaufen?: boolean;
 }) {
   const { token } = useRollen();
   if (liste.length === 0) return null;
@@ -267,7 +286,13 @@ function WarnGruppe({
       </Augenbraue>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {warnungsSchluessel(liste).map(([schluessel, w]) => (
-          <WarnungEintrag key={schluessel} w={w} jetzt={jetzt} konv={konv} />
+          <WarnungEintrag
+            key={schluessel}
+            w={w}
+            jetzt={jetzt}
+            konv={konv}
+            abgelaufen={abgelaufen}
+          />
         ))}
       </ul>
     </section>
@@ -334,10 +359,11 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
   const teil = wetter?.warnungen;
   const stand = teil ? teilStand(teil, 'warnungen', jetzt, konv) : null;
   const ort = ortName(wetter?.ort);
-  const { giltJetzt, angekuendigt } = teileWarnungen(
+  const { giltJetzt, angekuendigt, abgelaufen } = teileWarnungen(
     teil?.zustand === 'ok' ? (teil.daten ?? []) : [],
     jetzt,
   );
+  // Gezählt wird, was gilt oder angekündigt ist; Abgelaufenes steht nur darunter (LLH-2491).
   const anzahl = giltJetzt.length + angekuendigt.length;
   const mitInhalt = stand && (stand.art === 'aktuell' || stand.art === 'veraltet');
   return (
@@ -351,22 +377,32 @@ export function WarnungenPaneel({ zustand, wetter, jetzt, konv, onNeuladen }: Te
         onNeuladen={onNeuladen}
       >
         {stand && <StandHinweis stand={stand} />}
-        {mitInhalt &&
-          (anzahl === 0 ? (
-            <div
-              data-lfh="wetter-keine-warnung"
-              style={{ paddingBlock: token.paddingSM, paddingInline: token.padding }}
-            >
-              <Textstufe stufe="textKlein">
-                Keine gültigen Warnungen{ort ? ` für ${ort}` : ''}.
-              </Textstufe>
-            </div>
-          ) : (
-            <>
-              <WarnGruppe titel="Gilt jetzt" liste={giltJetzt} jetzt={jetzt} konv={konv} />
-              <WarnGruppe titel="Angekündigt" liste={angekuendigt} jetzt={jetzt} konv={konv} />
-            </>
-          ))}
+        {mitInhalt && (
+          <>
+            {anzahl === 0 ? (
+              <div
+                data-lfh="wetter-keine-warnung"
+                style={{ paddingBlock: token.paddingSM, paddingInline: token.padding }}
+              >
+                <Textstufe stufe="textKlein">
+                  Keine gültigen Warnungen{ort ? ` für ${ort}` : ''}.
+                </Textstufe>
+              </div>
+            ) : (
+              <>
+                <WarnGruppe titel="Gilt jetzt" liste={giltJetzt} jetzt={jetzt} konv={konv} />
+                <WarnGruppe titel="Angekündigt" liste={angekuendigt} jetzt={jetzt} konv={konv} />
+              </>
+            )}
+            <WarnGruppe
+              titel="Abgelaufen"
+              liste={abgelaufen}
+              jetzt={jetzt}
+              konv={konv}
+              abgelaufen
+            />
+          </>
+        )}
       </PaneelZustand>
     </Paneel>
   );

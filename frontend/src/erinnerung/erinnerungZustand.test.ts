@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Erinnerung } from '../api/types';
 import { GRUPPE_LABEL } from '../kommunikation';
-import { ERINNERUNG_GRUPPE_LABEL, erinnerungZustand } from './erinnerungZustand';
+import { ERINNERUNG_GRUPPE_LABEL, erinnerungZustand, istFaellig } from './erinnerungZustand';
 
 const JETZT = Date.UTC(2026, 10, 15, 14, 0);
 const erinnerung = (over: Partial<Erinnerung>): Erinnerung =>
@@ -53,5 +53,13 @@ describe('ERINNERUNG_GRUPPE_LABEL (LLH-1911)', () => {
     expect(ERINNERUNG_GRUPPE_LABEL.heute).toBe(GRUPPE_LABEL.heute);
     expect(ERINNERUNG_GRUPPE_LABEL.spaeter).toBe(GRUPPE_LABEL.spaeter);
     expect(ERINNERUNG_GRUPPE_LABEL.ohne_frist).toBe(GRUPPE_LABEL.ohne_frist);
+  });
+});
+
+describe('istFaellig (LLH-2491)', () => {
+  it('Flag vom Server ODER verstrichene Zeit, nach der Seitenuhr', () => {
+    expect(istFaellig(erinnerung({}), JETZT)).toBe(false);
+    expect(istFaellig(erinnerung({ ist_faellig: true }), JETZT)).toBe(true);
+    expect(istFaellig(erinnerung({ faellig_at: '2026-11-15 14:00:00' }), JETZT)).toBe(true);
   });
 });

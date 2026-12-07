@@ -169,6 +169,21 @@ describe('ErinnerungenPage', () => {
     expect(screen.queryByText(/Überfällig/)).not.toBeInTheDocument();
   });
 
+  it('stellt eine Erinnerung, deren Zeit seit dem Abruf verstrichen ist, unter „Fällig“ (LLH-2491)', async () => {
+    // Ein Stand von der Platte ohne Netz: der Server sagte beim Abruf noch „nicht fällig“.
+    const vorEinerMinute = new Date(Date.now() - 60_000)
+      .toISOString()
+      .slice(0, 19)
+      .replace('T', ' ');
+    const [offen] = await listeOffeneErinnerungen(1);
+    vi.mocked(listeOffeneErinnerungen).mockResolvedValueOnce([
+      { ...offen, faellig_at: vorEinerMinute, ist_faellig: false },
+    ]);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Lagemeldung')).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Fällig (1)' })).toBeInTheDocument();
+  });
+
   it('lädt ältere abgeschlossene mit dem Cursor der letzten Zeile nach (LFH-940)', async () => {
     const seite = (von: number, n: number) =>
       Array.from({ length: n }, (_, i) => ({

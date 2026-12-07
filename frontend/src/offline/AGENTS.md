@@ -20,12 +20,17 @@ LFH-669 statt der Overrides —, Einstellungen, Zähler,
 Einsatzliste, Kartenkonfiguration, Organisation, Fahrzeugstatus) und die Präferenzen der Person:
 ohne den Standard-Rufnamen hielte die Von/An-Pflicht jede Erfassung nach einem Kaltstart auf
 (LFH-894). Dazu der Verlauf ihrer Benachrichtigungen (LLH-1422; die Detailzeile trägt nur
-Retain-Spalten, keine Freitexte). Von den Meldungen zählen die Rückmeldungen und die festen
-Ansichten des Eingangs (unten), vom Fernmeldewesen nur der
-Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des Fernmeldewesens, nicht des Stabs),
-vom Informationstelefon nur die Zählung (LLH-2494; Liste und Anrufe tragen Namen und
-Rückrufnummern). Gespeichert wird in einer eigenen IndexedDB `lifeline-lagebild`
-(`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie über Workbox auf URL-Ebene.
+Retain-Spalten, keine Freitexte). Seit LLH-2491 (Paket A von LLH-2315) auch Gefahrenmatrix, Pegel,
+Wetter, Ablösung samt Schichtplan (nicht seine Druckansicht; die Rufnummern der Helfer kürzt
+`lagebildKuerzen` weg), Verpflegung, Sprechgruppen und
+Lagebesprechung; Namen darin (Besatzung der Ablösung, Zeichnender der Skizze) ungekürzt
+(Entscheidung Ruben 06.12.2026). Von den Meldungen zählen die Rückmeldungen und die festen
+Ansichten des Eingangs (unten), vom Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180
+unter dem Prefix des Fernmeldewesens, nicht des Stabs) und die Skizze, von den Erinnerungen nur
+die offenen und die Kennzahlen (abgeschlossene nicht), vom Informationstelefon nur die Zählung
+(LLH-2494; Liste und Anrufe tragen Namen und Rückrufnummern). Gespeichert wird in einer eigenen
+IndexedDB `lifeline-lagebild` (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie
+über Workbox auf URL-Ebene.
 `lagebildOffline.guard.test.ts` vergleicht die Liste mit **jedem** verwalteten Prefix. Ein neuer
 Prefix landet also nicht still auf der Platte, er muss aufgenommen oder ausdrücklich
 draußen gelassen werden.

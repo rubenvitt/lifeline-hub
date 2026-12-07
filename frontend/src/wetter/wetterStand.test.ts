@@ -139,7 +139,7 @@ describe('teileWarnungen', () => {
     expect(angekuendigt.map((w) => w.id)).toEqual(['c']);
   });
 
-  it('eine Warnung, deren Ende verstrichen ist, fällt heraus — auch ohne neuen Abruf', () => {
+  it('eine Warnung, deren Ende verstrichen ist, gilt nicht mehr — auch ohne neuen Abruf', () => {
     const vorbei = { id: 'vorbei', beginn: vor(120 * MIN), ende: vor(MIN) };
     const genauJetzt = { id: 'genau', beginn: vor(120 * MIN), ende: new Date(JETZT).toISOString() };
     const laeuft = {
@@ -151,6 +151,22 @@ describe('teileWarnungen', () => {
     const { giltJetzt } = teileWarnungen([vorbei, genauJetzt, laeuft, offen], JETZT);
     // `ende ≤ jetzt` ist dieselbe Grenze wie im Backend (`quelle::gueltige`).
     expect(giltJetzt.map((w) => w.id)).toEqual(['laeuft', 'offen']);
+  });
+
+  it('legt abgelaufene Warnungen in eine eigene Liste, die zuletzt abgelaufene zuerst (LLH-2491)', () => {
+    const iso = (ms: number) => new Date(JETZT + ms).toISOString();
+    const a = { id: 'a', beginn: vor(240 * MIN), ende: iso(-120 * MIN) };
+    const b = { id: 'b', beginn: vor(240 * MIN), ende: iso(-30 * MIN) };
+    const genau = { id: 'genau', beginn: vor(240 * MIN), ende: iso(0) };
+    const laeuft = { id: 'laeuft', beginn: vor(60 * MIN), ende: iso(120 * MIN) };
+    const kommt = { id: 'kommt', beginn: iso(60 * MIN), ende: null };
+    const { giltJetzt, angekuendigt, abgelaufen } = teileWarnungen(
+      [a, laeuft, genau, kommt, b],
+      JETZT,
+    );
+    expect(abgelaufen.map((w) => w.id)).toEqual(['genau', 'b', 'a']);
+    expect(giltJetzt.map((w) => w.id)).toEqual(['laeuft']);
+    expect(angekuendigt.map((w) => w.id)).toEqual(['kommt']);
   });
 });
 

@@ -98,22 +98,28 @@ export function messStand(
 }
 
 /**
- * „gilt jetzt" (Beginn ≤ jetzt oder unbekannt) gegen „angekündigt". Abgelaufene Warnungen
- * (`ende ≤ jetzt`, wie `quelle::gueltige`) fallen heraus. Die Eingabereihenfolge bleibt. Rein.
+ * „gilt jetzt" (Beginn ≤ jetzt oder unbekannt) gegen „angekündigt" und „abgelaufen"
+ * (`ende ≤ jetzt`, wie `quelle::gueltige`). Abgelaufene fallen nicht heraus (LLH-2491): die
+ * zuletzt abgelaufene steht vorn. Sonst bleibt die Eingabereihenfolge. Rein.
  */
 export function teileWarnungen<W extends { beginn?: string | null; ende?: string | null }>(
   warnungen: readonly W[],
   jetzt: number,
-): { giltJetzt: W[]; angekuendigt: W[] } {
+): { giltJetzt: W[]; angekuendigt: W[]; abgelaufen: W[] } {
   const giltJetzt: W[] = [];
   const angekuendigt: W[] = [];
+  const abgelaufen: Array<[number, W]> = [];
   for (const w of warnungen) {
     const ende = w.ende ? Date.parse(w.ende) : Number.NaN;
-    if (Number.isFinite(ende) && ende <= jetzt) continue;
+    if (Number.isFinite(ende) && ende <= jetzt) {
+      abgelaufen.push([ende, w]);
+      continue;
+    }
     const t = w.beginn ? Date.parse(w.beginn) : Number.NaN;
     (Number.isFinite(t) && t > jetzt ? angekuendigt : giltJetzt).push(w);
   }
-  return { giltJetzt, angekuendigt };
+  abgelaufen.sort((a, b) => b[0] - a[0]);
+  return { giltJetzt, angekuendigt, abgelaufen: abgelaufen.map(([, w]) => w) };
 }
 
 const RICHTUNGEN = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] as const;

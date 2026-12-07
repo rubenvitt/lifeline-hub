@@ -33,7 +33,15 @@ export function erinnerungZustand(
   e: Pick<Erinnerung, 'ist_faellig' | 'faellig_at'>,
   jetzt: number,
 ): { wort: 'fällig' | 'bald'; ton: 'achtung' | null } {
+  return istFaellig(e, jetzt) ? { ...ERINNERUNG_FAELLIG } : { wort: 'bald', ton: null };
+}
+
+/**
+ * Fällig nach dem Server ODER nach der Seitenuhr. Auch das Modul liest so (LLH-2491): ein Stand
+ * von der Platte trägt das Flag vom Zeitpunkt des Abrufs, ohne Netz kommt kein neues.
+ */
+export function istFaellig(e: Pick<Erinnerung, 'ist_faellig' | 'faellig_at'>, jetzt: number) {
+  if (e.ist_faellig) return true;
   const faellig = dayjs.utc(e.faellig_at);
-  const erreicht = e.ist_faellig || (faellig.isValid() && faellig.valueOf() <= jetzt);
-  return erreicht ? { ...ERINNERUNG_FAELLIG } : { wort: 'bald', ton: null };
+  return faellig.isValid() && faellig.valueOf() <= jetzt;
 }

@@ -417,10 +417,11 @@ Aktionen und kein „Ausgabe öffnen“, die Stellen keine Aktionen, und in der 
 Zähltasten, die Stellenwahl und die Empfängerwahl mit dem Grund gesperrt. Die Klappen „Ausgaben“
 und „Einheiten“ lassen sich auch ohne Schreibrecht aufklappen, nur ohne „Zurücknehmen“.
 
-Die Zeitfenster und der Verpflegungsplan gehören nicht zu dem, was die App für die Arbeit ohne
-Netz vorhält; einen Tag aus der Vorlage legt nur an, wer Netz hat. Wird die App
-ohne Netz neu gestartet, zeigt die Ausgabeansicht „Zeitfenster nicht geladen“ und es gibt nichts
-zu zählen. Fällt das Netz bei offener Seite aus, lässt sich weiter zählen und nachtragen: Der Kopf
+Zeitfenster, Stellen und Verpflegungsplan hält die App für die Arbeit ohne Netz vor; einen Tag aus
+der Vorlage legt nur an, wer Netz hat. Auch nach einem Neustart ohne Netz lässt sich in der
+Ausgabeansicht zählen. Nur ein gekoppeltes Gerät hält nichts vor: dort zeigt die Ausgabeansicht
+nach einem Start ohne Netz „Zeitfenster nicht geladen“, und es gibt nichts zu zählen. Ohne Netz
+lässt sich weiter zählen und nachtragen: Der Kopf
 der Ausgabeansicht zeigt „Offline vorgemerkt“, gebuchte Sammlungen stehen als „+ … ausstehend“
 und unter „Letzte Buchungen“, auf der Karte im Kopf der Klappe „Ausgaben“ als „… ausstehend“. Sie zählen erst in die Deckung, wenn
 der Server sie bestätigt hat (Kapitel [Ohne Netz](ohne-netz.md)). Eine vorgemerkte Ausgabe an eine

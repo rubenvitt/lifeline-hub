@@ -14,11 +14,14 @@ Desktop-App, der iOS-App oder der Android-App, in den beiden Mobil-Apps je Serve
 
 - das **Lagebild**: ETB, Meldebild, Aufträge, Lagekarte samt Tiermarkern (Tierart, Status,
   Rufname, Lage; ohne Halter, Kennzeichnung und Fundort), Betreuung, UHS, Kommunikationsplan,
-  Bereitstellungsräume samt der Seite eines Raums, der Meldungseingang in festen Ansichten (offen,
-  Zahlen, überfällige Bestätigungen), die eigene Führungsstelle ohne Adresse und Verbindungen, die
-  Mitglieder des Einsatzes samt Führungsfunktionen ohne Benutzername und die **Betroffenen mit
-  Personen- und Gesundheitsdaten** (Name, Geburtsdatum, PAT-Nummer, Sichtung, Verbleib; ohne
-  Adresse, Melderkontakt, Notiz, Zustand, Fachrichtung und Fundort, LFH-1095, LLH-2492);
+  Fernmeldeskizze (mit dem Namen des Zeichnenden), Sprechgruppen, Gefahrenmatrix, Pegel, Wetter,
+  Ablösung samt Schichtplan (mit den Namen der Besatzung, ohne die Rufnummern der Helfer),
+  Verpflegung, Lagebesprechung, die offenen Erinnerungen (LLH-2491), Bereitstellungsräume samt der
+  Seite eines Raums, der Meldungseingang in festen Ansichten (offen, Zahlen, überfällige
+  Bestätigungen), die eigene Führungsstelle ohne Adresse und Verbindungen, die Mitglieder des
+  Einsatzes samt Führungsfunktionen ohne Benutzername und die **Betroffenen mit Personen- und
+  Gesundheitsdaten** (Name, Geburtsdatum, PAT-Nummer, Sichtung, Verbleib; ohne Adresse,
+  Melderkontakt, Notiz, Zustand, Fachrichtung und Fundort, LFH-1095, LLH-2492);
 - die **Offline-Warteschlange**: noch nicht gesendete Eingaben mit allen Feldern, auch
   abgelehnte (diese höchstens 30 Tage, LFH-1093); darunter Anrufe am Informationstelefon mit
   Name und Rückrufnummer der Anrufer (LLH-2494), das Protokoll selbst nicht, und vorgemerkte
