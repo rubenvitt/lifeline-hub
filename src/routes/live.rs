@@ -88,7 +88,7 @@ pub async fn stream(
         einsatz_id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     // Ein Gerät (LFH-892) erhält nur die Ereignisse seiner Ansicht.

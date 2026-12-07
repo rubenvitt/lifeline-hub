@@ -70,6 +70,8 @@ mod einsatz_person;
 mod einsatz_personal;
 #[path = "../einsatz_rechte_aequivalenz.rs"]
 mod einsatz_rechte_aequivalenz;
+#[path = "../einsatz_rechte_gates.rs"]
+mod einsatz_rechte_gates;
 #[path = "../einsatz_schaden.rs"]
 mod einsatz_schaden;
 #[path = "../einsatz_tier.rs"]

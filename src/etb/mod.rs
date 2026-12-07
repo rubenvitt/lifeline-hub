@@ -141,17 +141,12 @@ impl EtbTyp {
     }
 }
 
-/// Welche Eintragstypen eine Rolle erfassen darf (LLH-1817, design.md D3/D4): die Mitarbeit nur
-/// `meldung`, `lage` und `berichtigung`; Anordnung und Entscheidung bleiben der Führung. Alle
-/// anderen Rollen sind hier nicht eingeschränkt (ihr Recht prüft das Gate).
-pub fn fordere_etb_typ_fuer_rolle(
-    rolle: Option<crate::einsatz::EinsatzRolle>,
-    typ: EtbTyp,
-) -> Result<(), AppError> {
-    let Some(rolle) = rolle else { return Ok(()) };
-    if rolle.ist_mitarbeit()
-        && !matches!(typ, EtbTyp::Meldung | EtbTyp::Lage | EtbTyp::Berichtigung)
-    {
+/// Welche Eintragstypen erfasst werden dürfen (LLH-1817, design.md D3/D4): wer im ETB nur erfasst
+/// (`module:etb:record` ohne `write`, LLH-2282; die mitgelieferte Mitarbeit), nur `meldung`,
+/// `lage` und `berichtigung`; Anordnung und Entscheidung bleiben dem Schreibrecht. Wer schreibt,
+/// ist hier nicht eingeschränkt (sein Recht prüft das Gate).
+pub fn fordere_etb_typ_beim_erfassen(erfasst_nur: bool, typ: EtbTyp) -> Result<(), AppError> {
+    if erfasst_nur && !matches!(typ, EtbTyp::Meldung | EtbTyp::Lage | EtbTyp::Berichtigung) {
         return Err(AppError::Forbidden);
     }
     Ok(())

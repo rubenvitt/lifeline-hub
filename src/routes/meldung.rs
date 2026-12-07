@@ -2,7 +2,7 @@ use crate::app::AppState;
 use crate::einsatz::kontext::{
     EinsatzErfassungsfreigabe, EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff,
 };
-use crate::einsatz::modul::{Auftraege, Lagemeldungen, Meldungen};
+use crate::einsatz::modul::{Auftraege, Lagemeldungen, Meldungen, ModulMarker};
 use crate::einsatz::repo as einsatz_repo;
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -371,7 +371,10 @@ pub(crate) async fn pruefe_neue_meldung(
     if !crate::meldung::meldungsart_gueltig(meldungsart) {
         return Err(AppError::Validation("Ungültige Meldungsart".into()));
     }
-    crate::meldung::fordere_meldungsart_fuer_rolle(ctx.rolle, meldungsart)?;
+    crate::meldung::fordere_meldungsart_beim_erfassen(
+        ctx.erfasst_nur(Meldungen::KEY),
+        meldungsart,
+    )?;
     let prioritaet = req
         .prioritaet
         .as_deref()
@@ -608,7 +611,7 @@ pub async fn zuweisen(
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     // Bearbeiter (falls gesetzt) muss Einsatz-Mitglied sein (Cross-Einsatz-Schutz).
     if let Some(bid) = req.bearbeiter_id {
-        if einsatz_repo::rolle_von(&state.pool, einsatz_id, bid)
+        if einsatz_repo::mitgliedschaft_von(&state.pool, einsatz_id, bid)
             .await?
             .is_none()
         {

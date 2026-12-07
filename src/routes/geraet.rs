@@ -9,6 +9,7 @@ use crate::auth::session::{self, SichererTransport, SESSION_COOKIE};
 use crate::einsatz::berechtigung::gesperrt_fuer_geraet;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
+use crate::einsatz::recht::GeraeteKoppeln;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self, KopplungAnzeige, NeueKopplung};
@@ -222,7 +223,7 @@ async fn stelle_pruefen(
 /// Einsatzleitung eines aktiven Einsatzes. Schreibt einen System-Eintrag ins ETB.
 pub async fn anlegen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     JsonBody(body): JsonBody<NeueKopplungBody>,
 ) -> Result<(StatusCode, Json<KopplungMitCode>), AppError> {
     let ansicht = Funktionsansicht::parse(&body.ansicht)
@@ -355,7 +356,7 @@ async fn lade_geraet(
 /// geleert). Der alte Code verfällt; beim Einlösen des neuen enden die alten Sitzungen.
 pub async fn code_ausstellen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<KopplungMitCode>, AppError> {
     let einsatz_id = ctx.einsatz.id;
@@ -392,7 +393,7 @@ pub struct VerlaengernBody {
 /// POST /api/incidents/{id}/devices/{gid}/extend — neues Ende (höchstens 72 h ab jetzt).
 pub async fn verlaengern(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<VerlaengernBody>,
 ) -> Result<Json<KopplungAnzeige>, AppError> {
@@ -414,7 +415,7 @@ pub async fn verlaengern(
 /// erlaubt wäre sinnlos: dort ist jede Kopplung schon beendet, deshalb der Leitungszugriff.
 pub async fn widerrufen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<KopplungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;

@@ -3,7 +3,7 @@
 //! hier, das Schreiben in [`crate::meldung::korrektur`].
 use crate::app::AppState;
 use crate::einsatz::kontext::EinsatzErfassungszugriff;
-use crate::einsatz::modul::Meldungen;
+use crate::einsatz::modul::{Meldungen, ModulMarker};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::kommunikation::{Prioritaet, Richtung};
@@ -132,9 +132,9 @@ pub async fn korrigieren(
     PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
     JsonBody(mut req): JsonBody<MeldungAenderung>,
 ) -> Result<Json<MeldungAnzeige>, AppError> {
-    // Die Mitarbeit (LLH-1817) korrigiert nur ihre eigene Meldung, und das vor allem anderen:
-    // fremd ist 404, auch bei einem ungültigen Body.
-    let mitarbeit = ctx.rolle.is_some_and(|r| r.ist_mitarbeit());
+    // Wer in den Meldungen nur erfasst (LLH-1817, LLH-2282), korrigiert nur seine eigene Meldung,
+    // und das vor allem anderen: fremd ist 404, auch bei einem ungültigen Body.
+    let mitarbeit = ctx.erfasst_nur(Meldungen::KEY);
     if mitarbeit {
         crate::meldung::fordere_eigene_meldung(
             &state.pool,

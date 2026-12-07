@@ -51,6 +51,8 @@ pub struct Leserecht {
     overrides: HashMap<String, EinsatzModulOverride>,
     org_defaults: HashMap<String, OrgModulVorgabe>,
     rollen: HashMap<i64, EinsatzRolle>,
+    /// Wirksame Rechte der Mitglieder (LLH-2282): Lese-Policy und Modulstufe fragen sie.
+    rechte: HashMap<i64, crate::einsatz::recht::Rechte>,
 }
 
 impl Leserecht {
@@ -58,20 +60,32 @@ impl Leserecht {
     pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Self, AppError> {
         let einsatz = einsatz_repo::laden(pool, einsatz_id).await?;
         let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz.id, einsatz.org_id).await?;
-        let rollen = sqlx::query_as::<_, (i64, String)>(
-            "SELECT benutzer_id, einsatz_rolle FROM einsatz_mitgliedschaft WHERE einsatz_id = ?",
-        )
-        .bind(einsatz.id)
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .filter_map(|(id, r)| EinsatzRolle::parse(&r).map(|r| (id, r)))
-        .collect();
+        let mitglieder: Vec<(i64, EinsatzRolle, crate::einsatz::recht::Rechte)> =
+            sqlx::query_as::<_, (i64, String, Option<String>)>(
+                "SELECT benutzer_id, einsatz_rolle, rechte FROM einsatz_mitgliedschaft \
+                 WHERE einsatz_id = ?",
+            )
+            .bind(einsatz.id)
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .filter_map(|(id, r, rechte)| {
+                let rolle = EinsatzRolle::parse(&r)?;
+                Some((
+                    id,
+                    rolle,
+                    crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, rechte.as_deref()),
+                ))
+            })
+            .collect();
+        let rollen = mitglieder.iter().map(|(id, r, _)| (*id, *r)).collect();
+        let rechte = mitglieder.into_iter().map(|(id, _, r)| (id, r)).collect();
         Ok(Self {
             einsatz,
             overrides,
             org_defaults,
             rollen,
+            rechte,
         })
     }
 
@@ -83,6 +97,8 @@ impl Leserecht {
     /// Ob `benutzer` den Einsatz lesen darf und, falls `modul` gesetzt ist, auch dieses Modul.
     pub fn darf(&self, benutzer: &Benutzer, modul: Option<&str>) -> bool {
         let rolle = self.rollen.get(&benutzer.id).copied();
+        let leer = crate::einsatz::recht::Rechte::default();
+        let rechte = self.rechte.get(&benutzer.id).unwrap_or(&leer);
         let e = &self.einsatz;
         if !darf_lesen(
             benutzer,
@@ -92,10 +108,13 @@ impl Leserecht {
             e.retention_bis.as_deref(),
             e.geloescht_at.as_deref(),
             rolle,
+            rechte,
             Utc::now(),
         ) {
             return false;
         }
+        // Benachrichtigungen erreichen nur Personen, nie ein Gerät: Führung = das Recht.
+        let fuehrung = rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership);
         modul.is_none_or(|m| {
             modul_freigabe(
                 &self.overrides,
@@ -103,7 +122,7 @@ impl Leserecht {
                 m,
                 benutzer,
                 e.org_id,
-                rolle,
+                fuehrung,
             )
             .zugriff
         })

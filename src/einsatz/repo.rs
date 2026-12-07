@@ -637,21 +637,29 @@ pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Einsatz, AppErr
     .ok_or(AppError::NotFound)
 }
 
-/// Liefert die Einsatz-Rolle eines Benutzers in einem Einsatz (`None` = kein Mitglied).
-pub async fn rolle_von(
+/// Grundstufe und wirksame Rechte eines Benutzers in einem Einsatz (`None` = kein Mitglied).
+/// Die Rechte kommen aus dem Abzug der Spalte `rechte`, bei NULL aus der mitgelieferten Rolle
+/// (LLH-2282, Entwurf §4); die Grundstufe dient nur noch Anzeige und Fallback.
+pub async fn mitgliedschaft_von(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
-) -> Result<Option<EinsatzRolle>, AppError> {
-    let rolle: Option<String> = sqlx::query_scalar(
-        "SELECT einsatz_rolle FROM einsatz_mitgliedschaft \
+) -> Result<Option<(EinsatzRolle, super::recht::Rechte)>, AppError> {
+    let zeile: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT einsatz_rolle, rechte FROM einsatz_mitgliedschaft \
          WHERE einsatz_id = ? AND benutzer_id = ?",
     )
     .bind(einsatz_id)
     .bind(benutzer_id)
     .fetch_optional(pool)
     .await?;
-    Ok(rolle.and_then(|s| EinsatzRolle::parse(&s)))
+    Ok(zeile.and_then(|(rolle, rechte)| {
+        let rolle = EinsatzRolle::parse(&rolle)?;
+        Some((
+            rolle,
+            crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, rechte.as_deref()),
+        ))
+    }))
 }
 
 /// Eigene Führungsstelle (Code und Text), ausdrücklich auf Benutzer UND Einsatz begrenzt —
@@ -736,6 +744,8 @@ pub async fn liste_fuer(
         nachbereitung_bis: Option<String>,
         geloescht_at: Option<String>,
         meine_rolle: Option<String>,
+        /// Abzug der Rechte der Mitgliedschaft (`einsatz_mitgliedschaft.rechte`, LLH-2282).
+        meine_rechte_spalte: Option<String>,
         meine_fuehrungsstelle: Option<String>,
         meine_fuehrungsfunktion: Option<String>,
         pegel_festgelegt: bool,
@@ -773,7 +783,8 @@ pub async fn liste_fuer(
                 e.retention_bis, e.nachbereitung_bis, e.geloescht_at, e.naechste_lagebesprechung_at, ",
         abgeschlossen_von_name_spalte!(),
         ", \
-                m.einsatz_rolle AS meine_rolle, m.fuehrungsstelle AS meine_fuehrungsstelle, \
+                m.einsatz_rolle AS meine_rolle, m.rechte AS meine_rechte_spalte, \
+                m.fuehrungsstelle AS meine_fuehrungsstelle, \
                 m.fuehrungsfunktion AS meine_fuehrungsfunktion, \
                 EXISTS (SELECT 1 FROM einsatz_pegel p WHERE p.einsatz_id = e.id) AS pegel_festgelegt, \
                 EXISTS (SELECT 1 FROM evakuierungsbezirk b WHERE b.einsatz_id = e.id \
@@ -818,6 +829,15 @@ pub async fn liste_fuer(
     let rows: Vec<Row> = rows
         .into_iter()
         .filter(|r| {
+            let rolle = r.meine_rolle.as_deref().and_then(EinsatzRolle::parse);
+            let rechte = rolle
+                .map(|rolle| {
+                    crate::einsatzrolle::rechte_der_mitgliedschaft(
+                        rolle,
+                        r.meine_rechte_spalte.as_deref(),
+                    )
+                })
+                .unwrap_or_default();
             darf_lesen(
                 benutzer,
                 r.org_id,
@@ -825,7 +845,8 @@ pub async fn liste_fuer(
                 r.abgeschlossen_at.as_deref(),
                 r.retention_bis.as_deref(),
                 r.geloescht_at.as_deref(),
-                r.meine_rolle.as_deref().and_then(EinsatzRolle::parse),
+                rolle,
+                &rechte,
                 jetzt,
             )
         })

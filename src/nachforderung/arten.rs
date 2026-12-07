@@ -104,6 +104,7 @@ pub async fn uebliche_arten(
         retention_bis: Option<String>,
         geloescht_at: Option<String>,
         rolle: Option<String>,
+        rechte: Option<String>,
     }
     let modul_key = Nachforderungen::KEY.expect("Nachforderungen ist ein Modul");
 
@@ -113,7 +114,7 @@ pub async fn uebliche_arten(
     let nur_mitglied = !benutzer.darf_fremdeinsatz_lesen(einsatz.org_id);
     let kandidaten: Vec<Kandidat> = sqlx::query_as(
         "SELECT e.id, e.org_id, e.status, e.abgeschlossen_at, e.retention_bis, e.geloescht_at, \
-                m.einsatz_rolle AS rolle \
+                m.einsatz_rolle AS rolle, m.rechte \
          FROM einsatz e \
          LEFT JOIN einsatz_mitgliedschaft m ON m.einsatz_id = e.id AND m.benutzer_id = ? \
          WHERE e.org_id = ? AND e.id <> ? \
@@ -132,10 +133,15 @@ pub async fn uebliche_arten(
     .await?;
 
     let jetzt = Utc::now();
-    let lesbar: Vec<(i64, Option<EinsatzRolle>)> = kandidaten
+    // Je lesbarem Einsatz, ob die Person dort zur Führung gehört (`incident:leadership`,
+    // LLH-2282): die Modulstufe „Führung im Einsatz“ fragt nur das.
+    let lesbar: Vec<(i64, bool)> = kandidaten
         .into_iter()
         .filter_map(|k| {
             let rolle = k.rolle.as_deref().and_then(EinsatzRolle::parse);
+            let rechte = rolle
+                .map(|r| crate::einsatzrolle::rechte_der_mitgliedschaft(r, k.rechte.as_deref()))
+                .unwrap_or_default();
             darf_lesen(
                 benutzer,
                 k.org_id,
@@ -144,9 +150,13 @@ pub async fn uebliche_arten(
                 k.retention_bis.as_deref(),
                 k.geloescht_at.as_deref(),
                 rolle,
+                &rechte,
                 jetzt,
             )
-            .then_some((k.id, rolle))
+            .then_some((
+                k.id,
+                rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership),
+            ))
         })
         .collect();
     if lesbar.is_empty() {
@@ -175,14 +185,14 @@ pub async fn uebliche_arten(
     let leer = HashMap::new();
     let freigegeben: Vec<i64> = lesbar
         .into_iter()
-        .filter(|(id, rolle)| {
+        .filter(|(id, fuehrung)| {
             modul_freigabe(
                 override_je.get(id).unwrap_or(&leer),
                 &org_vorgaben,
                 modul_key,
                 benutzer,
                 einsatz.org_id,
-                *rolle,
+                *fuehrung,
             )
             .zugriff
         })

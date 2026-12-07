@@ -42,7 +42,7 @@ use crate::auth::Benutzer;
 use crate::einsatz::modul::{
     Abloesung, Einheiten, Einsatzabschnitte, ModulMarker, Personal, Unfallhilfsstellen,
 };
-use crate::einsatz::{berechtigung, repo as einsatz_repo, EinsatzRolle};
+use crate::einsatz::{berechtigung, repo as einsatz_repo};
 use crate::error::AppError;
 use crate::uhs::UhsTyp;
 use crate::zeit;
@@ -368,16 +368,27 @@ async fn check_ziel(
     if einsatz.org_id != benutzer.org_id {
         return Err(AppError::NotFound);
     }
-    let rolle = einsatz_repo::rolle_von(pool, einsatz_id, benutzer.id).await?;
-    berechtigung::fordere_schreibrecht(rolle)?;
+    // Wie das Gate `EinsatzSchreibzugriff<Abloesung>` des Einlesens (LLH-2282): Schreibrecht im
+    // Modul Ablösung; die übrigen Module, in die der Plan schreibt, brauchen ihr Schreibrecht und
+    // ihre Freigabe.
+    let rechte = einsatz_repo::mitgliedschaft_von(pool, einsatz_id, benutzer.id)
+        .await?
+        .map(|(_, rechte)| rechte)
+        .unwrap_or_default();
+    berechtigung::fordere_schreibrecht(&rechte, Some(key::<Abloesung>()))?;
+    let fuehrung = rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership);
+    let rechte = &rechte;
     let can_use = |k: &'static str| async move {
+        if !rechte.darf_schreiben(k) {
+            return Ok(false);
+        }
         match berechtigung::fordere_modul_zugriff_laden(
             pool,
             einsatz_id,
             einsatz.org_id,
             k,
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await
         {
@@ -408,12 +419,13 @@ async fn load_rechte_neu_tx(
     einsatz_id: i64,
     benutzer: &Benutzer,
 ) -> Result<Rechte, AppError> {
-    let rolle = Some(EinsatzRolle::Einsatzleitung);
+    // Die Einsatzleitung gehört zur Führung (`incident:leadership`).
+    let fuehrung = true;
     for (k, name) in [
         (key::<Abloesung>(), "Ablösung"),
         (key::<Personal>(), "Personal"),
     ] {
-        if !berechtigung::can_use_modul_tx(conn, einsatz_id, benutzer.org_id, k, benutzer, rolle)
+        if !berechtigung::can_use_modul_tx(conn, einsatz_id, benutzer.org_id, k, benutzer, fuehrung)
             .await?
         {
             return Err(AppError::UnprocessableEntity(format!(
@@ -428,7 +440,7 @@ async fn load_rechte_neu_tx(
             benutzer.org_id,
             key::<Einheiten>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
         uhs: berechtigung::can_use_modul_tx(
@@ -437,7 +449,7 @@ async fn load_rechte_neu_tx(
             benutzer.org_id,
             key::<Unfallhilfsstellen>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
         abschnitte: berechtigung::can_use_modul_tx(
@@ -446,7 +458,7 @@ async fn load_rechte_neu_tx(
             benutzer.org_id,
             key::<Einsatzabschnitte>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
     })

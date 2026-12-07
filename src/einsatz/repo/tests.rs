@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// Die Grundstufe der Mitgliedschaft (`None` = kein Mitglied), wie vor LLH-2282 `rolle_von`.
+async fn rolle_von(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+) -> Result<Option<EinsatzRolle>, AppError> {
+    Ok(mitgliedschaft_von(pool, einsatz_id, benutzer_id)
+        .await?
+        .map(|(rolle, _)| rolle))
+}
+
 /// Der Kopf-Patch ohne Altwerte und ohne Vermerk, wie ihn die Tests dieser Datei vor LLH-1831
 /// riefen (Feld-CAS und Vermerk prüfen `tests/einsatz_kopf_konflikt.rs` über die Route).
 async fn patche_kopf(
@@ -3168,6 +3179,11 @@ async fn liste_fuer_wie_darf_lesen_ueber_alle() {
                     ret.as_deref(),
                     gel.as_deref(),
                     rolle.as_deref().and_then(EinsatzRolle::parse),
+                    &rolle
+                        .as_deref()
+                        .and_then(EinsatzRolle::parse)
+                        .map(crate::einsatz::recht::mitgeliefert)
+                        .unwrap_or_default(),
                     jetzt,
                 )
             })

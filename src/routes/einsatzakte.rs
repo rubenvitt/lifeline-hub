@@ -68,7 +68,7 @@ pub async fn anlagen_zip(
         einsatz_id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     let module = sichtbare_module(&freigaben)?;

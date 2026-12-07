@@ -1,0 +1,253 @@
+//! Gates prüfen Einzelrechte statt Rollen (LLH-2282, Entwurf §5): eine eigene Einsatzrolle
+//! wirkt an den Gates genau mit ihren Rechten, nicht mit ihrer Grundstufe.
+
+use axum::http::StatusCode;
+use serde_json::json;
+use sqlx::SqlitePool;
+
+use crate::common;
+use common::{anfrage, anfrage_json, benutzer_anlegen, einsatz_anlegen, login_cookie};
+use lifeline_hub::einsatz::recht::Rechte;
+use lifeline_hub::einsatz::repo::{setze_mitgliedschaft, RollenZuweisung};
+use lifeline_hub::einsatzrolle::{repo as rollen_repo, EinsatzrolleEingabe};
+
+/// Legt eine eigene Rolle mit `rechte` an, nimmt ein neues Konto `name` mit ihr in den Einsatz
+/// auf und meldet es an; liefert (Benutzer-id, Cookie).
+async fn mit_eigener_rolle(
+    app: &axum::Router,
+    pool: &SqlitePool,
+    admin: &str,
+    einsatz: i64,
+    name: &str,
+    rechte: &[&str],
+) -> (i64, String) {
+    let id = benutzer_anlegen(app, admin, name, "keine").await;
+    let (org_id, admin_id): (i64, i64) = sqlx::query_as(
+        "SELECT e.org_id, b.id FROM einsatz e, benutzer b \
+         WHERE e.id = ? AND b.benutzername = 'admin'",
+    )
+    .bind(einsatz)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    let keys: Vec<String> = rechte.iter().map(|r| r.to_string()).collect();
+    let eingabe = EinsatzrolleEingabe {
+        name: format!("Rolle {name}"),
+        beschreibung: None,
+        rechte: Rechte::aus_keys(&keys).unwrap(),
+    };
+    let mut conn = pool.acquire().await.unwrap();
+    let rolle_id = rollen_repo::create(&mut conn, org_id, &eingabe, admin_id)
+        .await
+        .unwrap();
+    drop(conn);
+    let rolle = rollen_repo::load(pool, org_id, rolle_id)
+        .await
+        .unwrap()
+        .unwrap();
+    setze_mitgliedschaft(pool, einsatz, id, RollenZuweisung::Eigene(rolle), None)
+        .await
+        .unwrap();
+    let cookie = login_cookie(app, name, &format!("{name}pw1")).await;
+    (id, cookie)
+}
+
+fn etb_body(typ: &str, extra: serde_json::Value) -> serde_json::Value {
+    let mut v = json!({ "typ": typ, "inhalt": "Pegel steigt", "von": "Abschnitt", "an": "ELW 1" });
+    for (k, w) in extra.as_object().unwrap() {
+        v[k] = w.clone();
+    }
+    v
+}
+
+async fn etb(
+    app: &axum::Router,
+    einsatz: i64,
+    cookie: &str,
+    typ: &str,
+    extra: serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/etb"),
+        cookie,
+        Some(&etb_body(typ, extra)),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn nur_lagekarte_schreiben() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, karte) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "kartenfuehrer",
+        &["module:lagekarte:write"],
+    )
+    .await;
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/map-views"),
+        &karte,
+        Some(r#"{"name":"Lage Nord"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Lagekarte schreiben: {v:?}");
+
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/units"),
+        &karte,
+        Some(r#"{"name":"Trupp"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Kräfte schreiben: {v:?}");
+}
+
+#[tokio::test]
+async fn erfassen_ohne_schreiben_darf_nur_eigenes() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, erfasser) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "erfasser",
+        &["module:etb:record"],
+    )
+    .await;
+
+    let (s, eigen) = etb(&app, einsatz, &erfasser, "meldung", json!({})).await;
+    assert_eq!(s, StatusCode::CREATED, "ETB erfassen: {eigen:?}");
+
+    // Anordnung und Entscheidung bleiben dem Schreibrecht vorbehalten.
+    let (s, v) = etb(&app, einsatz, &erfasser, "anordnung", json!({})).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Anordnung: {v:?}");
+
+    let (_, fremd) = etb(&app, einsatz, &admin, "meldung", json!({})).await;
+    let (s, v) = etb(
+        &app,
+        einsatz,
+        &erfasser,
+        "berichtigung",
+        json!({ "berichtigt_eintrag_id": fremd["id"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "fremden berichtigen: {v:?}");
+
+    let (s, v) = etb(
+        &app,
+        einsatz,
+        &erfasser,
+        "berichtigung",
+        json!({ "berichtigt_eintrag_id": eigen["id"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "eigenen berichtigen: {v:?}");
+
+    // Erfassen im ETB ist kein Erfassen in den Meldungen.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/reports"),
+        &erfasser,
+        Some(&json!({
+            "absender": "Florian Nord 1",
+            "empfaenger": "ELW 1",
+            "meldeweg": "funk",
+            "inhalt": "Wasser im Keller",
+            "ereigniszeit": "2026-10-21 09:00:00",
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Meldung erfassen: {v:?}");
+}
+
+#[tokio::test]
+async fn ohne_archive_read_nach_der_nachlauffrist_kein_lesen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, schreiber) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "schreiber",
+        &["module:etb:write", "incident:edit"],
+    )
+    .await;
+    let (_, archiv) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "archivleser",
+        &["incident:archive_read"],
+    )
+    .await;
+    sqlx::query(
+        "UPDATE einsatz SET status = 'abgeschlossen', \
+         abgeschlossen_at = datetime('now', '-25 hours') WHERE id = ?",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let uri = format!("/api/incidents/{einsatz}");
+    let (s, v) = anfrage(&app, "GET", &uri, &schreiber, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "ohne archive_read: {v:?}");
+    assert_eq!(v["grund"], "nachlauf_abgelaufen");
+
+    let (s, v) = anfrage(&app, "GET", &uri, &archiv, None).await;
+    assert_eq!(s, StatusCode::OK, "mit archive_read: {v:?}");
+}
+
+#[tokio::test]
+async fn leitungszugriff_fragt_das_einzelrecht() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, geraete) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "geraetewart",
+        &["incident:devices"],
+    )
+    .await;
+    let anderer = benutzer_anlegen(&app, &admin, "neuling", "keine").await;
+
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/devices"),
+        &geraete,
+        Some(&json!({ "ansicht": "lagemonitor", "bezeichnung": "Monitor" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Gerät anlegen: {v:?}");
+
+    let (s, v) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{anderer}"),
+        &geraete,
+        Some(r#"{"einsatz_rolle":"beobachter"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Mitglied setzen: {v:?}");
+}

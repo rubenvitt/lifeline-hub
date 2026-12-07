@@ -766,7 +766,9 @@ pub async fn zuruecknehmen(
     }
     let rechte = crate::personal::ruecknahme::RuecknahmeRechte {
         // Wie das Gate der Führungsstelle (`EinsatzVerwaltungszugriff`), design.md D5.
-        einsatzdaten: ctx.fordere_schreibrecht_oder_admin().is_ok(),
+        einsatzdaten: ctx
+            .fordere_recht_oder_admin(crate::einsatz::recht::EinsatzRecht::Edit)
+            .is_ok(),
         einheiten: ctx.darf_zielmodul::<Einheiten>(&state.pool).await?,
         fahrzeuge: ctx.darf_zielmodul::<Fahrzeuge>(&state.pool).await?,
         unfallhilfsstellen: ctx

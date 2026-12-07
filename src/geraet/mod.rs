@@ -225,6 +225,14 @@ impl Funktionsansicht {
         }
     }
 
+    /// Die Rechte eines Geräts dieser Ansicht (LLH-2282, Entwurf §8): genau die der geliehenen
+    /// mitgelieferten Rolle [`Self::rolle`], ohne `incident:leadership`, denn ein Gerät ist keine
+    /// Person in Führung (wie `EinsatzKontext::modul_fuehrung`). Die Routenliste verengt sie.
+    pub fn rechte(self) -> crate::einsatz::recht::Rechte {
+        crate::einsatz::recht::mitgeliefert(self.rolle())
+            .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
+    }
+
     /// Die Module, deren Live-Ereignisse, Zähler und Freigaben das Gerät erhält.
     pub fn lese_module(self) -> &'static [&'static str] {
         match self {
@@ -902,6 +910,29 @@ mod tests {
         assert!(Funktionsansicht::UhsTablet.rolle().darf_schreiben());
         assert!(Funktionsansicht::UhsLaptop.ist_stellengebunden());
         assert!(!Funktionsansicht::Lagemonitor.ist_stellengebunden());
+    }
+
+    #[test]
+    fn rechte_der_ansichten_sind_die_geliehene_rolle_ohne_fuehrung() {
+        use crate::einsatz::recht::{mitgeliefert, EinsatzRecht};
+        for ansicht in Funktionsansicht::ALLE {
+            let rechte = ansicht.rechte();
+            assert!(
+                !rechte.hat_einsatzrecht(EinsatzRecht::Leadership),
+                "{ansicht:?}"
+            );
+            assert_eq!(
+                rechte,
+                mitgeliefert(ansicht.rolle()).ohne_einsatzrecht(EinsatzRecht::Leadership),
+                "{ansicht:?}"
+            );
+        }
+        assert!(Funktionsansicht::UhsTablet
+            .rechte()
+            .darf_schreiben("personen"));
+        assert!(!Funktionsansicht::Lagemonitor
+            .rechte()
+            .darf_irgendwo_erfassen());
     }
 
     #[test]

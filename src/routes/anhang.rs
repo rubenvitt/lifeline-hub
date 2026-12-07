@@ -44,19 +44,18 @@ async fn fordere_hochladende_bei_ungebunden(
     Ok(())
 }
 
-/// Die Mitarbeit löscht nur selbst hochgeladene Anhänge — in jedem Linker-Zustand, auch wenn der
-/// Anhang an einer fremden Chat-Nachricht hängt (Design
+/// Wer nur erfasst und nirgends schreibt (die mitgelieferte Mitarbeit; LLH-2282,
+/// `EinsatzKontext::erfasst_nur` über alle Module), löscht nur selbst hochgeladene Anhänge — in
+/// jedem Linker-Zustand, auch wenn der Anhang an einer fremden Chat-Nachricht hängt (Design
 /// `2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit`, D4). Fremde bekommen 404 wie für einen
-/// unbekannten Anhang. Andere Rollen bleiben unberührt.
-async fn fordere_hochladende_bei_mitarbeit(
+/// unbekannten Anhang. Wer schreibt, bleibt unberührt.
+async fn fordere_hochladende_beim_erfassen(
     pool: &sqlx::SqlitePool,
-    rolle: Option<crate::einsatz::EinsatzRolle>,
+    erfasst_nur: bool,
     anhang_id: i64,
     benutzer_id: i64,
 ) -> Result<(), AppError> {
-    if rolle.is_some_and(|r| r.ist_mitarbeit())
-        && anhang::repo::hochgeladen_von(pool, anhang_id).await? != Some(benutzer_id)
-    {
+    if erfasst_nur && anhang::repo::hochgeladen_von(pool, anhang_id).await? != Some(benutzer_id) {
         return Err(AppError::NotFound);
     }
     Ok(())
@@ -152,7 +151,13 @@ pub async fn loeschen(
     }
     let linker = anhang::repo::linker_stand(&state.pool, anhang_id).await?;
     fordere_chat_bei_chat_datei(&state, &ctx, &linker).await?;
-    fordere_hochladende_bei_mitarbeit(&state.pool, ctx.rolle, anhang_id, ctx.benutzer.id).await?;
+    fordere_hochladende_beim_erfassen(
+        &state.pool,
+        ctx.erfasst_nur(None),
+        anhang_id,
+        ctx.benutzer.id,
+    )
+    .await?;
     // Ein modulgebundener Anhang wird in seinem Modul entfernt (Soft-Delete mit ETB-Nachweis) oder
     // gar nicht (ETB: nur per Schwärzung). Der generische Hard-Delete umginge das → 422.
     if let Some(modul) = linker.modul {

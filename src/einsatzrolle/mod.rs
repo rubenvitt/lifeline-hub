@@ -11,7 +11,8 @@
 
 pub mod repo;
 
-use crate::einsatz::recht::Rechte;
+use crate::einsatz::recht::{mitgeliefert, Rechte};
+use crate::einsatz::EinsatzRolle;
 
 /// Eine eigene Einsatzrolle der Organisation, wie sie gespeichert ist.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +69,15 @@ pub fn rechte_aus_spalte(json: &str) -> Rechte {
     }
 }
 
+/// Die wirksamen Rechte einer Mitgliedschaft (Entwurf §4): der Abzug aus der Spalte `rechte`, bei
+/// NULL (mitgelieferte Rolle) die Rechte der Rolle in `einsatz_rolle` aus dem Code.
+pub fn rechte_der_mitgliedschaft(einsatz_rolle: EinsatzRolle, spalte: Option<&str>) -> Rechte {
+    match spalte {
+        Some(json) => rechte_aus_spalte(json),
+        None => mitgeliefert(einsatz_rolle),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,6 +97,18 @@ mod tests {
         assert_eq!(
             rechte_aus_spalte(&spalte),
             rechte(&["module:etb:write", "module:etb:record", "incident:edit"])
+        );
+    }
+
+    #[test]
+    fn mitgliedschaft_ohne_abzug_traegt_die_mitgelieferte_rolle() {
+        assert_eq!(
+            rechte_der_mitgliedschaft(EinsatzRolle::Mitarbeit, None),
+            mitgeliefert(EinsatzRolle::Mitarbeit)
+        );
+        assert_eq!(
+            rechte_der_mitgliedschaft(EinsatzRolle::Einsatzleitung, Some(r#"["incident:edit"]"#)),
+            rechte(&["incident:edit"])
         );
     }
 

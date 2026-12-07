@@ -7,6 +7,7 @@ use crate::einsatz::kontext::{
     EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzSchreibfreigabe, EinsatzSchreibzugriff,
 };
 use crate::einsatz::modul::Personen;
+use crate::einsatz::recht::Datenschutz;
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -2847,7 +2848,7 @@ pub struct EntscheidungBody {
 /// ETB-Spur. SSE für beide beteiligten Personen.
 pub async fn abgleich_entscheiden(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff<Personen>,
+    ctx: EinsatzLeitungszugriff<Datenschutz, Personen>,
     PfadParam((_eid, person_id, abgleich_id)): PfadParam<(i64, i64, i64)>,
     JsonBody(body): JsonBody<EntscheidungBody>,
 ) -> Result<Json<AbgleichAnzeige>, AppError> {

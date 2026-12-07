@@ -2,12 +2,12 @@ use crate::app::AppState;
 use crate::einsatz::kontext::{
     EinsatzErfassungsfreigabe, EinsatzErfassungszugriff, EinsatzLesezugriff, EinsatzSchreibzugriff,
 };
-use crate::einsatz::modul::{Auftraege, Etb, Meldungen};
+use crate::einsatz::modul::{Auftraege, Etb, Meldungen, ModulMarker};
 use crate::error::AppError;
 use crate::etb::lesemarke::{self, EtbLesemarkeAnzeige};
 use crate::etb::zaehler::EtbZaehlerAnzeige;
 use crate::etb::{
-    fordere_etb_typ_fuer_rolle, normalisiere_zeit, repo, EtbEintragAnzeige, EtbTyp, MeldeWeg,
+    fordere_etb_typ_beim_erfassen, normalisiere_zeit, repo, EtbEintragAnzeige, EtbTyp, MeldeWeg,
     SUCHE_MAX,
 };
 use crate::extract::pruefe_herkunft;
@@ -145,17 +145,22 @@ pub async fn erfassen(
         ));
     }
 
-    // Mitarbeit (LLH-1817, design.md D3/D4): Typ-Positivliste und Eigentum an den Anhängen, vor
-    // jedem Schreiben. Sie gelten auch für den Weg in den Meldungseingang: eine Lage legt dort
-    // eine Lagemeldung an, die der Mitarbeit auf der Meldungsroute verwehrt ist.
-    let ist_mitarbeit = ctx.rolle.is_some_and(|r| r.ist_mitarbeit());
-    fordere_etb_typ_fuer_rolle(ctx.rolle, typ)?;
-    if ist_mitarbeit {
-        if in_meldungseingang && typ == EtbTyp::Lage {
-            return Err(AppError::Forbidden);
-        }
+    // Nur Erfassen im ETB (LLH-1817, design.md D3/D4; seit LLH-2282 `module:etb:record` ohne
+    // `write`): Typ-Positivliste und Eigentum an den Anhängen, vor jedem Schreiben.
+    let nur_erfassen = ctx.erfasst_nur(Etb::KEY);
+    fordere_etb_typ_beim_erfassen(nur_erfassen, typ)?;
+    if nur_erfassen {
         crate::etb::fordere_eigene_anhaenge(&state.pool, einsatz_id, &anhang_ids, ctx.benutzer.id)
             .await?;
+    }
+    // Der Weg in den Meldungseingang erfasst eine Meldung: dafür das Erfassungsrecht in den
+    // Meldungen (LLH-2282), und eine Lage legt dort eine Lagemeldung an, die auf der Meldungsroute
+    // nur mit Schreibrecht entsteht.
+    if in_meldungseingang {
+        ctx.fordere_modul_erfassen(Meldungen::KEY)?;
+        if typ == EtbTyp::Lage && ctx.erfasst_nur(Meldungen::KEY) {
+            return Err(AppError::Forbidden);
+        }
     }
 
     // Grenzen nach dem Replay-Check (LFH-937, `src/AGENTS.md`, „Eingabegrenzen“).
@@ -183,7 +188,7 @@ pub async fn erfassen(
         let ziel = req.berichtigt_eintrag_id.ok_or_else(|| {
             AppError::Validation("Berichtigung erfordert berichtigt_eintrag_id".into())
         })?;
-        if ist_mitarbeit {
+        if nur_erfassen {
             crate::etb::fordere_eigenen_eintrag(&state.pool, einsatz_id, ziel, ctx.benutzer.id)
                 .await?;
             crate::etb::fordere_eintrag_ausserhalb_der_lage(&state.pool, ziel).await?;

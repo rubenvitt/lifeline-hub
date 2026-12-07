@@ -1,6 +1,6 @@
 //! Rechtekatalog des Einsatzes (LLH-2282): welche Rechte es gibt, welche Rechte die mitgelieferten
-//! Rollen tragen und wie eine Rechtemenge entscheidet. Reines Modul ohne Datenbank; die Gates
-//! lesen es erst in späteren Schritten. Lesen ist kein Recht.
+//! Rollen tragen und wie eine Rechtemenge entscheidet. Reines Modul ohne Datenbank; die Gates in
+//! `einsatz/kontext.rs` entscheiden über diese Mengen (Entwurf §5). Lesen ist kein Recht.
 //!
 //! Wire-Schlüssel: `module:<modul_key>:record`, `module:<modul_key>:write` und `incident:<recht>`.
 //! `record` (erfassen) gibt es nur für `meldungen`, `chat` und `etb`; `write` schließt `record` ein.
@@ -35,6 +35,42 @@ wire_enum! {
         Leadership => "incident:leadership",
         Command => "incident:command",
     }
+}
+
+/// Das Einzelrecht, das ein `EinsatzLeitungszugriff` fordert (Entwurf §5). Je Handler-Gruppe ein
+/// Marker statt eines Gate-Typs je Recht; der Wächter `tests/einsatz_kontext_guard.rs` kennt die
+/// Namen aus [`RECHT_MARKER`].
+pub trait RechtMarker {
+    const RECHT: EinsatzRecht;
+}
+
+macro_rules! recht_marker {
+    ($($(#[$doc:meta])* $typ:ident => $recht:ident;)*) => {
+        $(
+            $(#[$doc])*
+            pub struct $typ;
+            impl RechtMarker for $typ {
+                const RECHT: EinsatzRecht = EinsatzRecht::$recht;
+            }
+        )*
+        /// (Markername, Recht) aller [`RechtMarker`], für den Gate-Wächter.
+        pub const RECHT_MARKER: &[(&str, EinsatzRecht)] = &[$((stringify!($typ), EinsatzRecht::$recht)),*];
+    };
+}
+
+recht_marker! {
+    /// Mitglieder auswählen, setzen und entfernen (`incident:members`).
+    ZugriffVerwalten => Members;
+    /// Geräte koppeln, Codes ausstellen, verlängern und widerrufen (`incident:devices`).
+    GeraeteKoppeln => Devices;
+    /// Helfer einladen, bestätigen, ablehnen und entfernen (`incident:helpers`).
+    HelferVerwalten => Helpers;
+    /// Freigaben nach außen, etwa die Drohne (`incident:sharing`).
+    FreigabenNachAussen => Sharing;
+    /// Einsatz abschließen und die Abschlussprüfung (`incident:close`).
+    EinsatzAbschliessen => Close;
+    /// Personendaten-Abgleich und Protokolle (`incident:privacy`).
+    Datenschutz => Privacy;
 }
 
 /// Ein einzelnes Recht. Modulschlüssel zeigen in [`MODUL_KEYS`].
@@ -157,6 +193,12 @@ impl Rechte {
             })
             .collect();
         self.0.extend(ergaenzt);
+        self
+    }
+
+    /// Die Menge ohne das Einsatzrecht `r` (gekoppelte Geräte tragen keine Führung).
+    pub fn ohne_einsatzrecht(mut self, r: EinsatzRecht) -> Rechte {
+        self.0.remove(&Recht::Einsatz(r));
         self
     }
 

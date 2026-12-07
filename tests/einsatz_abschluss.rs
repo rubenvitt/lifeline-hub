@@ -691,6 +691,7 @@ async fn ein_geraet_bekommt_403() {
             EinsatzKontext {
                 einsatz: lifeline_hub::einsatz::repo::laden(&pool, e).await.unwrap(),
                 rolle: Some(EinsatzRolle::Einsatzleitung),
+                rechte: lifeline_hub::einsatz::recht::mitgeliefert(EinsatzRolle::Einsatzleitung),
                 benutzer,
                 geraet,
             }

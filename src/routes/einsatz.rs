@@ -9,6 +9,7 @@ use crate::einsatz::kontext::{
     EinsatzAdminzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
+use crate::einsatz::recht::{EinsatzAbschliessen, ZugriffVerwalten};
 use crate::einsatz::{
     einstellungen, modul, modul_override, repo, EinsatzAnzeige, EinsatzRolle, Einsatzart,
     MitgliedAnzeige, MitgliedAuswahl, EINSATZ_ROLLE_LEITUNG,
@@ -318,7 +319,7 @@ pub async fn detail(
 /// Nur Einsatzleitung, nur wenn der Einsatz aktuell aktiv ist.
 pub async fn abschliessen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<EinsatzAbschliessen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
 
@@ -385,14 +386,14 @@ async fn aufbewahrung_ohne_frist_erledigen(state: &AppState, einsatz_id: i64) {
 /// Bezeichnungen nur aus Modulen, die die Person lesen darf (design.md D1).
 pub async fn abschluss_pruefung(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<EinsatzAbschliessen>,
 ) -> Result<Json<crate::einsatz::abschluss::AbschlussPruefung>, AppError> {
     let lesbar = crate::einsatz::berechtigung::erlaubte_module(
         &state.pool,
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     Ok(Json(
@@ -525,6 +526,7 @@ pub async fn aufbewahrungsfrist_setzen(
             &ctx.einsatz,
             &ctx.benutzer,
             ctx.rolle,
+            &ctx.rechte,
         )));
     }
     if ist_fristverkuerzung(alt, neue_frist.as_deref()) && !req.bestaetigt {
@@ -562,6 +564,7 @@ pub async fn aufbewahrungsfrist_setzen(
         &aktualisiert,
         &ctx.benutzer,
         ctx.rolle,
+        &ctx.rechte,
     )))
 }
 
@@ -624,6 +627,7 @@ pub async fn nachbereitung_setzen(
         &aktualisiert,
         &ctx.benutzer,
         ctx.rolle,
+        &ctx.rechte,
     )))
 }
 
@@ -764,6 +768,7 @@ fn ohne_kopf_pii_wenn_gesperrt(
     einsatz: &crate::einsatz::Einsatz,
     benutzer: &crate::auth::Benutzer,
     rolle: Option<EinsatzRolle>,
+    rechte: &crate::einsatz::recht::Rechte,
 ) -> EinsatzAnzeige {
     let lesbar = crate::einsatz::berechtigung::darf_lesen(
         benutzer,
@@ -773,6 +778,7 @@ fn ohne_kopf_pii_wenn_gesperrt(
         einsatz.retention_bis.as_deref(),
         einsatz.geloescht_at.as_deref(),
         rolle,
+        rechte,
         chrono::Utc::now(),
     );
     if !lesbar {
@@ -1108,7 +1114,7 @@ pub async fn modul_freigaben_laden(
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     crate::geraet::verenge_freigaben(ctx.geraet.as_ref(), &mut freigaben);
@@ -1203,7 +1209,7 @@ pub async fn mitglieder(
 /// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `src/geraet/mod.rs`).
 pub async fn mitglied_auswahl(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
 ) -> Result<Json<Vec<MitgliedAuswahl>>, AppError> {
     Ok(Json(
         repo::mitglied_auswahl(&state.pool, ctx.einsatz.id).await?,
@@ -1230,7 +1236,7 @@ pub async fn mitglied_auswahl_anlage(
 /// Schützt die letzte Einsatzleitung vor Herabstufung.
 pub async fn mitglied_setzen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
     JsonBody(req): JsonBody<MitgliedRolle>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
@@ -1326,7 +1332,7 @@ pub async fn mitglied_setzen(
 /// Schützt die letzte Einsatzleitung vor Entfernung.
 pub async fn mitglied_entfernen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;

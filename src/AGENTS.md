@@ -1264,7 +1264,7 @@ sie stehen nur dort.
   Org-Grenze. Fremd ohne Mitgliedschaft: 403, vor dem 409 des
   Freeze.
 - Kopfdaten, Einstellungen und Führungsstelle tragen das zentral über
-  `EinsatzVerwaltungszugriff` (`fordere_schreibrecht_oder_admin`); Frist-PUT, Kategorien-Frist,
+  `EinsatzVerwaltungszugriff` (`fordere_recht_oder_admin`); Frist-PUT, Kategorien-Frist,
   Original-Abruf und Modul-Override prüfen `benutzer.org_id == einsatz.org_id` im Handler. Ein
   neuer Admin-Schreibweg nimmt den Extractor oder dieselbe Prüfung, nie `ist_admin()` allein.
 - Der Client spiegelt das über `BenutzerAnzeige.org_id` (`darfEinsatzVerwalten`,

@@ -1180,7 +1180,7 @@ async fn modul_freigabe_fuer(
     .await?;
     let benutzer = ctx.benutzer.clone();
     let org_id = ctx.einsatz.org_id;
-    let rolle = ctx.modul_rolle();
+    let fuehrung = ctx.modul_fuehrung();
     Ok(move |modul: &str| {
         crate::einsatz::berechtigung::modul_freigabe(
             &overrides,
@@ -1188,7 +1188,7 @@ async fn modul_freigabe_fuer(
             modul,
             &benutzer,
             org_id,
-            rolle,
+            fuehrung,
         )
         .zugriff
     })
