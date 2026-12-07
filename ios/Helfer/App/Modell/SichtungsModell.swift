@@ -3,9 +3,12 @@ import HelferKern
 import Observation
 
 /// Sichtung am Handy (LLH-2445, Entwurf LLH-2443 E1–E7, E17): führt nur aus, was der Kern
-/// (`Sichtungslage`) entscheidet, und hält die Seiten offen. Ohne Server, ohne Einsatz und ohne
-/// Einrichtung; alles liegt verschlüsselt in der `Sichtungsablage`, bis „Sichtung beenden“ oder die
-/// Frist es löscht. Im Testzustand ohne Ablage und ohne Ortung.
+/// (`Sichtungslage`) entscheidet, und hält die Seiten offen. Erfassen geht ohne Server, ohne
+/// Einsatz und ohne Einrichtung; alles liegt verschlüsselt in der `Sichtungsablage`, bis „Sichtung
+/// beenden“ oder die Frist es löscht. „An Hub senden“ (LLH-2447, E8, E9, E13–E16) verbindet die
+/// Lage mit einem Einsatz und sendet danach jede Änderung von selbst, nur im Vordergrund; den Body
+/// und die Folge einer Antwort entscheidet der Kern (`sendeauftrag`, `entscheideSendung`). Im
+/// Testzustand ohne Ablage, ohne Ortung und ohne Netz.
 @MainActor
 @Observable
 final class SichtungsModell {
@@ -33,6 +36,50 @@ final class SichtungsModell {
     var nachsichtenFuer: String?
     var beendenFragen = false
     var meldung: String?
+
+    // An Hub senden (LLH-2447)
+
+    /// Wohin gesendet werden kann; liefert das `HelferModell`. Heimat nur mit Freischaltung,
+    /// Kopplung nur, solange sie besteht.
+    struct Hubzugang {
+        struct Heimat {
+            let server: URL
+            let schluessel: String
+        }
+        struct Kopplung {
+            let verbindung: Serververbindung
+            let ziel: Kopplungsziel
+            /// Die Einsatzleitung hat das Gerät bestätigt (Phase nicht „unbestätigt“).
+            let bestaetigt: Bool
+        }
+        var heimat: Heimat?
+        /// Die Heimat hat die Freischaltung entzogen: der Weg mit dem Geräteschlüssel ist zu.
+        var heimatEntzogen = false
+        var kopplung: Kopplung?
+    }
+
+    @ObservationIgnored var zugang: () -> Hubzugang = { Hubzugang() }
+    /// Liste „An Hub senden“ offen.
+    var zeigtSenden = false
+    /// Ziele der Liste; `nil`, bis sie einmal geladen ist.
+    private(set) var sendeziele: [Sendeziel]?
+    /// Die Liste kam mit einer Heimat (sonst „Kein Ziel“, wenn auch keine Kopplung besteht).
+    private(set) var zieleMitHeimat = false
+    private(set) var zieleLaden = false
+    private(set) var zieleFehler: String?
+    /// Rückfrage „An … senden?“ für dieses Ziel.
+    var sendenFrage: Sendeziel?
+    /// Rückmeldung nach der ersten Antwort einer neuen Verbindung, bis zur nächsten Aktion.
+    private(set) var uebergabe: Uebergabeergebnis?
+    var nichtMehrSendenFragen = false
+
+    @ObservationIgnored private var plan: Task<Void, Never>?
+    @ObservationIgnored private var sendetGerade = false
+    @ObservationIgnored private var nochmal = false
+    @ObservationIgnored private var wiederholung = Wiederholung()
+    @ObservationIgnored private var imVordergrund = true
+    /// Die nächste quittierte Antwort ist die erste der neuen Verbindung: sie zeigt `uebergabe`.
+    @ObservationIgnored private var ersteAntwort = false
 
     @ObservationIgnored private let ablage: Sichtungsablage?
     @ObservationIgnored private let fundortdienst: Fundortdienst?
@@ -79,6 +126,7 @@ final class SichtungsModell {
 
     func schliessen() {
         meldung = nil
+        uebergabe = nil
         ansicht = nil
     }
 
@@ -91,6 +139,7 @@ final class SichtungsModell {
     /// „Patient sichten“: Scanner und Eingabe für die PAT-Nummer.
     func sichtenStarten() {
         meldung = nil
+        uebergabe = nil
         schritt = .nummer
         laden()
         if lage == nil {
@@ -139,6 +188,7 @@ final class SichtungsModell {
             lage = neu
             speichern()
             schritt = .gespeichert(clientId: id)
+            planeSenden()
             messeFundort(fuer: id)
         }
     }
@@ -151,6 +201,7 @@ final class SichtungsModell {
         case .ok:
             lage = neu
             speichern()
+            planeSenden()
         }
         nachsichtenFuer = nil
     }
@@ -161,10 +212,17 @@ final class SichtungsModell {
         guard neu != lage else { return }
         lage = neu
         speichern()
+        planeSenden()
     }
 
     /// „Sichtung beenden“ nach der Rückfrage (E6): alles vom Handy.
     func beenden() {
+        plan?.cancel()
+        plan = nil
+        uebergabe = nil
+        zeigtSenden = false
+        sendenFrage = nil
+        nichtMehrSendenFragen = false
         ablage?.loeschen()
         Sichtungspdf.aufraeumen()
         ablageGesperrt = false
@@ -175,11 +233,220 @@ final class SichtungsModell {
     }
 
     /// Bei jedem Start und jeder Rückkehr in den Vordergrund: nach der Frist ohne Zutun löschen.
-    /// Verbunden mit einem Einsatz gilt das erst nach der vollen Quittung des Hubs (LLH-2447).
+    /// Verbunden mit einem Einsatz gilt das erst nach der vollen Quittung des Hubs (LLH-2447,
+    /// `Sichtungslage.isAbgelaufen`).
     func pruefeFrist() {
         laden()
         guard let lage, !lage.patienten.isEmpty, lage.isAbgelaufen(jetzt: jetzt()) else { return }
         beenden()
+    }
+
+    // MARK: An Hub senden (LLH-2447)
+
+    /// Verbunden oder vorgemerkt, nicht gelöst: das Menü hat „Nicht mehr senden“, Änderungen gehen
+    /// von selbst.
+    var isVerbunden: Bool {
+        guard let v = lage?.verbindung else { return false }
+        return v.stand != .geloest
+    }
+
+    /// Knopf „An Hub senden“ (oder „Erneut senden“): Liste auf und Ziele laden.
+    func anHubSenden() {
+        meldung = nil
+        uebergabe = nil
+        sendenFrage = nil
+        zeigtSenden = true
+        Task { await ladeSendeziele() }
+    }
+
+    func sendenSchliessen() {
+        zeigtSenden = false
+        sendenFrage = nil
+    }
+
+    /// Die Ziele: der Einsatz der Kopplung ohne Netz, die der Heimat über den Geräteschlüssel. Ein
+    /// Fehler lässt die letzte Liste stehen.
+    func ladeSendeziele() async {
+        guard ablage != nil, !zieleLaden else { return }
+        let z = zugang()
+        let kopplung = z.kopplung?.ziel
+        guard let heimat = z.heimat else {
+            sendeziele = Sendeziel.liste(kopplung: kopplung, heimat: nil, heimatZiele: [])
+            zieleMitHeimat = false
+            zieleFehler = nil
+            return
+        }
+        zieleLaden = true
+        defer { zieleLaden = false }
+        let rueck = await Serververbindung(server: heimat.server, cookie: nil, schluessel: heimat.schluessel)
+            .sendeziele()
+        let antwort = entscheideHeimat(status: rueck.status, grund: rueck.grund)
+        if antwort == .weiter, let ziele = rueck.dekodiert([Heimatsendeziel].self) {
+            sendeziele = Sendeziel.liste(
+                kopplung: kopplung, heimat: heimat.server.absoluteString, heimatZiele: ziele)
+            zieleMitHeimat = true
+            zieleFehler = nil
+        } else {
+            zieleFehler =
+                Anzeige.meldungHeimat(antwort, fehlertext: rueck.fehlertext)
+                ?? Anzeige.meldung(status: rueck.status, grund: rueck.grund, fehlertext: rueck.fehlertext)
+            if sendeziele == nil {
+                sendeziele = Sendeziel.liste(kopplung: kopplung, heimat: nil, heimatZiele: [])
+            }
+        }
+    }
+
+    /// Tipp auf ein Ziel: erst die Rückfrage.
+    func waehle(_ ziel: Sendeziel) {
+        guard ziel.sendbar else { return }
+        sendenFrage = ziel
+    }
+
+    /// „Senden“ in der Rückfrage: verbinden, speichern und sofort senden.
+    func senden(an ziel: Sendeziel) {
+        sendenFrage = nil
+        guard var neu = lage else { return }
+        let bestaetigt = ziel.weg == .geraet || (zugang().kopplung?.bestaetigt ?? false)
+        neu.verbinde(ziel, bestaetigt: bestaetigt, jetzt: jetzt())
+        lage = neu
+        speichern()
+        zeigtSenden = false
+        meldung = nil
+        ersteAntwort = true
+        wiederholung.zuruecksetzen()
+        planeSenden(nach: 0)
+    }
+
+    /// „Nicht mehr senden“ nach der Rückfrage: löst nur die Verbindung; im Hub bleibt alles.
+    func nichtMehrSenden() {
+        nichtMehrSendenFragen = false
+        loese(.vonHand)
+    }
+
+    /// Das `HelferModell` meldet das Ende der Kopplung: ein Weg über sie ist zu.
+    func kopplungBeendet() {
+        laden()
+        guard lage?.verbindung?.weg == .kopplung else { return }
+        loese(.kopplungBeendet)
+    }
+
+    /// Das `HelferModell` meldet die Bestätigung der Kopplung: was vorgemerkt war, geht jetzt.
+    func kopplungBestaetigt() {
+        guard let v = lage?.verbindung, v.weg == .kopplung, v.stand == .vorgemerkt else { return }
+        planeSenden(nach: 0)
+    }
+
+    /// Vordergrund: sofort senden, was offen ist; Hintergrund: nichts planen.
+    func vordergrund(_ aktiv: Bool) {
+        imVordergrund = aktiv
+        if aktiv {
+            planeSenden(nach: 0)
+        } else {
+            plan?.cancel()
+            plan = nil
+        }
+    }
+
+    private func loese(_ grund: Loesegrund) {
+        plan?.cancel()
+        plan = nil
+        uebergabe = nil
+        guard var neu = lage else { return }
+        neu.loese(grund)
+        guard neu != lage else { return }
+        lage = neu
+        speichern()
+    }
+
+    /// Senden in `sekunden` planen; ein neuer Plan ersetzt den alten (Änderungen bündeln). Der
+    /// Plan wartet nur; die Anfrage läuft in einer eigenen Aufgabe, die kein neuer Plan abbricht.
+    private func planeSenden(nach sekunden: Int = 2) {
+        guard ablage != nil, imVordergrund, isVerbunden else { return }
+        plan?.cancel()
+        plan = Task { [weak self] in
+            if sekunden > 0 {
+                try? await Task.sleep(for: .seconds(sekunden))
+                guard !Task.isCancelled else { return }
+            }
+            self?.starteSendung()
+        }
+    }
+
+    /// Eine Sendung zur Zeit; was währenddessen dazukommt, geht gleich danach.
+    private func starteSendung() {
+        guard !sendetGerade else {
+            nochmal = true
+            return
+        }
+        sendetGerade = true
+        Task {
+            await sende()
+            sendetGerade = false
+            if nochmal {
+                nochmal = false
+                planeSenden(nach: 0)
+            }
+        }
+    }
+
+    private func sende() async {
+        guard imVordergrund, let auftrag = lage?.sendeauftrag(jetzt: jetzt(), von: verfasser()) else { return }
+        let z = zugang()
+        let rueck: Rueckmeldung
+        switch auftrag.weg {
+        case .geraet:
+            guard let heimat = z.heimat, Sendeziel.gleicherServer(heimat.server.absoluteString, auftrag.server)
+            else {
+                if z.heimatEntzogen { loese(.entzogen) }
+                return
+            }
+            rueck = await Serververbindung(server: heimat.server, cookie: nil, schluessel: heimat.schluessel)
+                .sendeSichtung(einsatz: auftrag.einsatzId, auftrag)
+        case .kopplung:
+            // Ohne Kopplung wartet die Sendung; das Ende meldet `kopplungBeendet`.
+            guard let kopplung = z.kopplung, kopplung.ziel.einsatzId == auftrag.einsatzId,
+                Sendeziel.gleicherServer(kopplung.ziel.server, auftrag.server)
+            else { return }
+            rueck = await kopplung.verbindung.sendeSichtung(auftrag)
+        }
+        let folge = entscheideSendung(weg: auftrag.weg, status: rueck.status, grund: rueck.grund)
+        let quittungen = folge == .quittiert ? Sendeantwort.dekodiert(rueck.daten)?.patients ?? [] : []
+        // Beendet, während die Anfrage lief: nichts mehr anwenden.
+        guard var neu = lage else { return }
+        neu.nachSendung(auftrag, folge: folge, quittungen: quittungen)
+        if neu != lage {
+            lage = neu
+            speichern()
+        }
+        switch folge {
+        case .quittiert:
+            if ersteAntwort {
+                ersteAntwort = false
+                uebergabe = neu.uebergabeergebnis(quittungen)
+            }
+            // Was beim Senden schon so war und trotzdem offen blieb, nahm der Hub nicht an:
+            // später noch einmal. Was sich währenddessen änderte, geht gleich.
+            let unquittiert = neu.offene.contains { p in
+                guard let stand = auftrag.staende[p.clientId] else { return false }
+                return stand.geaendert == p.geaendert && stand.mitFundort == (p.fundort != nil)
+            }
+            if unquittiert {
+                planeSenden(nach: wiederholung.naechsterAbstandS())
+            } else {
+                wiederholung.zuruecksetzen()
+                if !neu.offene.isEmpty { planeSenden(nach: 0) }
+            }
+        case .wiederholen:
+            planeSenden(nach: wiederholung.naechsterAbstandS())
+        case .vorgemerkt:
+            break
+        case .geloest:
+            plan?.cancel()
+            plan = nil
+            uebergabe = nil
+        case .meldung:
+            meldung = rueck.fehlertext ?? Anzeige.hubNimmtNicht
+        }
     }
 
     // MARK: Intern
@@ -206,6 +473,7 @@ final class SichtungsModell {
             guard neu != lage else { return }
             lage = neu
             speichern()
+            planeSenden()
         }
     }
 
@@ -233,7 +501,34 @@ final class SichtungsModell {
         l.erfasse(nummer: "12345702", kategorie: .sk2, jetzt: um(16), von: "J. Muster", neueId: id)
         let haupt = l.patient(nummer: "12345678")?.clientId ?? ""
         l.setzeNotiz(clientId: haupt, text: "eingeklemmt, Beckenschmerz", jetzt: um(1))
+        // An Hub senden (LLH-2447): verbunden, alle quittiert, danach der Hauptpatient nachgesichtet.
+        let server = "https://hub.drk-musterstadt.de"
+        let bahnhof = Sendeziel(
+            weg: .geraet, server: server, einsatzId: 7, stichwort: "MANV Bahnhof", ort: "Bahnhofstraße 1",
+            gefuehrtVon: nil, sendbar: true)
+        switch testzustand {
+        case .sichtungVerbunden, .sichtungNichtZustellbar:
+            l.verbinde(bahnhof, bestaetigt: true, jetzt: um(17))
+            if let auftrag = l.sendeauftrag(jetzt: um(17), von: "J. Muster") {
+                // Zwei kannte der Hub schon, einen gibt es dort mehrfach.
+                let ergebnisse = ["new", "matched", "ambiguous", "new", "matched", "new", "new", "new"]
+                let quittungen = auftrag.body.patienten.enumerated().map { i, p in
+                    Quittungseingang(
+                        clientId: p.clientId, registrierNr: String(format: "R-%03ld", i + 1),
+                        ergebnis: ergebnisse[i % ergebnisse.count])
+                }
+                l.nachSendung(auftrag, folge: .quittiert, quittungen: quittungen)
+                if testzustand == .sichtungVerbunden { uebergabe = l.uebergabeergebnis(quittungen) }
+            }
+        case .sichtungVorgemerkt:
+            var ueberKopplung = bahnhof
+            ueberKopplung.weg = .kopplung
+            l.verbinde(ueberKopplung, bestaetigt: false, jetzt: um(17))
+        default:
+            break
+        }
         l.nachsichten(clientId: haupt, kategorie: .sk1, jetzt: um(19), neueId: id)
+        if testzustand == .sichtungNichtZustellbar { l.loese(.einsatzWeg) }
         lage = l
         jetzt = { ende }
         switch testzustand {
@@ -254,6 +549,18 @@ final class SichtungsModell {
         case .sichtungBeenden:
             ansicht = .uebersicht
             beendenFragen = true
+        case .sichtungSenden:
+            ansicht = .uebersicht
+            sendeziele = [
+                bahnhof,
+                Sendeziel(
+                    weg: .geraet, server: server, einsatzId: 9, stichwort: "Brand Lager", ort: nil,
+                    gefuehrtVon: "ELW Nord", sendbar: false),
+            ]
+            zieleMitHeimat = true
+            zeigtSenden = true
+        case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar:
+            ansicht = .uebersicht
         default:
             break
         }

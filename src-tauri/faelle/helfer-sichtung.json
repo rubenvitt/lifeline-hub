@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet. Die Sichtungslage am Handy (LLH-2445): „vorlaeufige_nummer“ bildet die Nummer ohne Tasche aus dem Kürzel der Sichtungslage und der laufenden Zahl (mindestens dreistellig). „frist“ sagt, ob eine Sichtungslage ohne Verbindung zum Hub so viele Stunden nach ihrer letzten Änderung gelöscht wird (72 h). „ablauf“ spielt Schritte ab einer leeren Sichtungslage mit Kürzel S7 durch: gescannt (Eingabe der Kamera oder Tastatur; ergebnis neu, vorhanden oder ungueltig), erfasst (neuer Patient mit Nummer der Tasche oder ohne Tasche, kategorie null = betroffen, nicht gesichtet), nachgesichtet (Nummer wie angezeigt; kategorie null ist nicht erlaubt), notiz; ergebnis ok oder ein Fehlercode. Am Ende stehen die Zähler je Kategorie der letzten Sichtung (nicht_gesichtet für null) und die Nummern der Liste, die zuletzt geänderte zuerst.",
+  "zweck": "Gemeinsame Fälle der Sichtung in der Helfer-App (Zunder LLH-2443/LLH-2444; ios/HelferKern, android/helferkern und der Server src/helfer/sichtung.rs lesen diese Datei). „pat_nummer“ legt fest, wie eine PAT-Nummer der Patiententasche aufbereitet wird, bevor App und Hub sie vergleichen: aus einer Adresse nur der letzte Pfadteil ohne Abfrage und Anker, dann ohne Leerzeichen und Bindestriche, in Großbuchstaben. Vorläufige Nummern (ohne Tasche) werden nicht aufbereitet. Die Sichtungslage am Handy (LLH-2445): „vorlaeufige_nummer“ bildet die Nummer ohne Tasche aus dem Kürzel der Sichtungslage und der laufenden Zahl (mindestens dreistellig). „frist“ sagt, ob eine Sichtungslage ohne Verbindung zum Hub so viele Stunden nach ihrer letzten Änderung gelöscht wird (72 h). „ablauf“ spielt Schritte ab einer leeren Sichtungslage mit Kürzel S7 durch: gescannt (Eingabe der Kamera oder Tastatur; ergebnis neu, vorhanden oder ungueltig), erfasst (neuer Patient mit Nummer der Tasche oder ohne Tasche, kategorie null = betroffen, nicht gesichtet), nachgesichtet (Nummer wie angezeigt; kategorie null ist nicht erlaubt), notiz; ergebnis ok oder ein Fehlercode. Am Ende stehen die Zähler je Kategorie der letzten Sichtung (nicht_gesichtet für null) und die Nummern der Liste, die zuletzt geänderte zuerst. Senden an den Hub (LLH-2447): „sendung“ geht von einer Sichtungslage in Ablageform aus (mit Verbindung „hub“ und Quittung „receipt“ je Patient), baut den Body von POST …/triage nur aus den offenen Patienten (ohne Quittung, seit der Quittung geändert oder mit Fundort, den die Quittung noch nicht kannte), mit sent_at = jetzt, triaged_by = Profilname, Fundort flach als lat/lon ohne Genauigkeit, Zeiten in UTC auf die Sekunde; Felder mit null dürfen im Body fehlen. body null heißt: nichts zu senden. Danach wird die Antwort des Hubs angewandt: „folge“ ist die Entscheidung aus „antwort_sendung“, „danach“ der Stand der Verbindung, die Nummern der noch offenen Patienten (Reihenfolge des Erfassens) und je Nummer die Zeile der Liste (R-Nummer, „offen“, „nicht_zugestellt“). Der Server prüft, dass er jeden body annimmt. „antwort_sendung“ entscheidet je Weg (device = Geräteschlüssel, coupling = Kopplung), HTTP-Status (0 = keine Antwort) und reason: quittiert, wiederholen, vorgemerkt (Anmeldung noch nicht bestätigt), geloest:<grund> (Verbindung endgültig gelöst) oder meldung. „frist_verbunden“: verbunden oder vorgemerkt und noch etwas offen, löscht die Frist nicht; sonst 72 h nach der letzten Änderung. „ziele“ bildet die Liste „An Hub senden“: zuerst der Einsatz der Kopplung, dann die Ziele der Heimat (GET …/me/triage/incidents); steht der Einsatz der Kopplung auch bei der Heimat (gleicher Server), gilt er einmal, auf dem Weg device.",
   "pat_nummer": [
     {
       "eingabe": "12345678",
@@ -295,6 +295,1309 @@
         "1",
         "2"
       ]
+    }
+  ],
+  "sendung": [
+    {
+      "beschreibung": "Übergabe: alle drei sind offen, der Hub legt zwei an und ergänzt einen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z"
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          },
+          {
+            "client_id": "p-3",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-4",
+                "category": "tot",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "triaged_by": "J. Muster",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ]
+          },
+          {
+            "client_id": "p-3",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-4",
+                "category": "tot",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 200,
+        "patients": [
+          {
+            "client_id": "p-1",
+            "person_id": 12,
+            "registration_number": "R-012",
+            "result": "matched"
+          },
+          {
+            "client_id": "p-2",
+            "person_id": 13,
+            "registration_number": "R-013",
+            "result": "new"
+          },
+          {
+            "client_id": "p-3",
+            "person_id": 14,
+            "registration_number": "R-014",
+            "result": "new"
+          }
+        ]
+      },
+      "folge": "quittiert",
+      "danach": {
+        "state": "connected",
+        "offen": [],
+        "zeilen": {
+          "12345678": "R-012",
+          "S7-001": "R-013",
+          "AB12": "R-014"
+        }
+      }
+    },
+    {
+      "beschreibung": "Live: nur der nachgesichtete Patient ist offen; storniert im Hub gilt als quittiert",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": true
+            }
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "p-3",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-4",
+                "category": "tot",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": null,
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          }
+        ]
+      },
+      "antwort": {
+        "status": 200,
+        "patients": [
+          {
+            "client_id": "p-1",
+            "person_id": 12,
+            "registration_number": "R-012",
+            "result": "cancelled"
+          }
+        ]
+      },
+      "folge": "quittiert",
+      "danach": {
+        "state": "connected",
+        "offen": [],
+        "zeilen": {
+          "12345678": "R-012",
+          "S7-001": "R-013",
+          "AB12": "R-014"
+        }
+      }
+    },
+    {
+      "beschreibung": "Live: der Fundort kam nach der Quittung, der Patient ist wieder offen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:50:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "p-3",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-4",
+                "category": "tot",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "triaged_by": "J. Muster",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          }
+        ]
+      },
+      "antwort": {
+        "status": 200,
+        "patients": [
+          {
+            "client_id": "p-1",
+            "person_id": 12,
+            "registration_number": "R-012",
+            "result": "matched"
+          }
+        ]
+      },
+      "folge": "quittiert",
+      "danach": {
+        "state": "connected",
+        "offen": [],
+        "zeilen": {
+          "12345678": "R-012",
+          "S7-001": "R-013",
+          "AB12": "R-014"
+        }
+      }
+    },
+    {
+      "beschreibung": "Alles quittiert: nichts zu senden",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:50:00Z",
+              "with_location": true
+            }
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z",
+            "receipt": {
+              "registration_number": "R-013",
+              "result": "new",
+              "changed_at": "2026-12-04T09:42:00Z",
+              "with_location": false
+            }
+          },
+          {
+            "client_id": "p-3",
+            "number": "AB12",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-4",
+                "category": "tot",
+                "at": "2026-12-04T09:45:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:45:00Z",
+            "receipt": {
+              "registration_number": "R-014",
+              "result": "new",
+              "changed_at": "2026-12-04T09:45:00Z",
+              "with_location": false
+            }
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": "connected",
+        "offen": [],
+        "zeilen": {
+          "12345678": "R-012",
+          "S7-001": "R-013",
+          "AB12": "R-014"
+        }
+      }
+    },
+    {
+      "beschreibung": "Kopplung noch nicht bestätigt: bleibt vorgemerkt, alles offen",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z"
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "coupling",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "triaged_by": "J. Muster",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 403,
+        "reason": "not_confirmed"
+      },
+      "folge": "vorgemerkt",
+      "danach": {
+        "state": "pending",
+        "offen": [
+          "12345678",
+          "S7-001"
+        ],
+        "zeilen": {
+          "12345678": "offen",
+          "S7-001": "offen"
+        }
+      }
+    },
+    {
+      "beschreibung": "Kein Netz: bleibt verbunden, alles offen, später noch einmal",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "triaged_by": "J. Muster",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          }
+        ]
+      },
+      "antwort": {
+        "status": 0
+      },
+      "folge": "wiederholen",
+      "danach": {
+        "state": "connected",
+        "offen": [
+          "12345678"
+        ],
+        "zeilen": {
+          "12345678": "offen"
+        }
+      }
+    },
+    {
+      "beschreibung": "Einsatz beendet: die Verbindung löst sich, Ungesendetes ist nicht zugestellt",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:40:00Z",
+              "with_location": true
+            }
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "connected",
+          "since": "2026-12-04T09:55:00Z"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": {
+        "sent_at": "2026-12-04T10:00:00Z",
+        "triaged_by": "J. Muster",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "note": "Bein",
+            "lat": 53.1,
+            "lon": 8.2
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "antwort": {
+        "status": 404
+      },
+      "folge": "geloest:incident_gone",
+      "danach": {
+        "state": "released",
+        "reason": "incident_gone",
+        "offen": [
+          "12345678",
+          "S7-001"
+        ],
+        "zeilen": {
+          "12345678": "nicht_zugestellt",
+          "S7-001": "nicht_zugestellt"
+        }
+      }
+    },
+    {
+      "beschreibung": "Gelöst: quittierte Patienten behalten ihre R-Nummer, gesendet wird nichts mehr",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z",
+            "receipt": {
+              "registration_number": "R-012",
+              "result": "matched",
+              "changed_at": "2026-12-04T09:50:00Z",
+              "with_location": true
+            }
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          }
+        ],
+        "provisional_count": 1,
+        "hub": {
+          "way": "device",
+          "server": "https://hub.example",
+          "incident_id": 7,
+          "keyword": "MANV Bahnhof",
+          "state": "released",
+          "since": "2026-12-04T09:55:00Z",
+          "reason": "by_hand"
+        }
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": "released",
+        "reason": "by_hand",
+        "offen": [
+          "S7-001"
+        ],
+        "zeilen": {
+          "12345678": "R-012",
+          "S7-001": "nicht_zugestellt"
+        }
+      }
+    },
+    {
+      "beschreibung": "Ohne Verbindung: nichts zu senden, die Liste zeigt nichts zum Hub",
+      "lage": {
+        "prefix": "S7",
+        "started_at": "2026-12-04T09:38:00Z",
+        "changed_at": "2026-12-04T09:50:00Z",
+        "patients": [
+          {
+            "client_id": "p-1",
+            "number": "12345678",
+            "number_kind": "pat",
+            "note": "Bein",
+            "location": {
+              "lat": 53.1,
+              "lon": 8.2,
+              "accuracy_m": 12.0
+            },
+            "triaged_by": "J. Muster",
+            "triages": [
+              {
+                "client_id": "s-1",
+                "category": "sk2",
+                "at": "2026-12-04T09:40:00Z"
+              },
+              {
+                "client_id": "s-2",
+                "category": "sk1",
+                "at": "2026-12-04T09:50:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:50:00Z"
+          },
+          {
+            "client_id": "p-2",
+            "number": "S7-001",
+            "number_kind": "provisional",
+            "triages": [
+              {
+                "client_id": "s-3",
+                "category": null,
+                "at": "2026-12-04T09:42:00Z"
+              }
+            ],
+            "changed_at": "2026-12-04T09:42:00Z"
+          }
+        ],
+        "provisional_count": 1
+      },
+      "von": "J. Muster",
+      "jetzt": "2026-12-04T10:00:00Z",
+      "body": null,
+      "antwort": null,
+      "folge": null,
+      "danach": {
+        "state": null,
+        "offen": [],
+        "zeilen": {
+          "12345678": "",
+          "S7-001": ""
+        }
+      }
+    }
+  ],
+  "antwort_sendung": [
+    {
+      "weg": "device",
+      "status": 200,
+      "reason": null,
+      "folge": "quittiert"
+    },
+    {
+      "weg": "coupling",
+      "status": 200,
+      "reason": null,
+      "folge": "quittiert"
+    },
+    {
+      "weg": "device",
+      "status": 0,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "device",
+      "status": 408,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "device",
+      "status": 429,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "device",
+      "status": 500,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "device",
+      "status": 503,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "coupling",
+      "status": 0,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "coupling",
+      "status": 502,
+      "reason": null,
+      "folge": "wiederholen"
+    },
+    {
+      "weg": "device",
+      "status": 401,
+      "reason": null,
+      "folge": "geloest:revoked"
+    },
+    {
+      "weg": "device",
+      "status": 404,
+      "reason": null,
+      "folge": "geloest:incident_gone"
+    },
+    {
+      "weg": "device",
+      "status": 409,
+      "reason": "relayed_incident",
+      "folge": "geloest:relayed"
+    },
+    {
+      "weg": "device",
+      "status": 409,
+      "reason": "persons_module_hidden",
+      "folge": "geloest:persons_hidden"
+    },
+    {
+      "weg": "device",
+      "status": 400,
+      "reason": null,
+      "folge": "meldung"
+    },
+    {
+      "weg": "device",
+      "status": 409,
+      "reason": null,
+      "folge": "meldung"
+    },
+    {
+      "weg": "device",
+      "status": 302,
+      "reason": null,
+      "folge": "meldung"
+    },
+    {
+      "weg": "coupling",
+      "status": 403,
+      "reason": "not_confirmed",
+      "folge": "vorgemerkt"
+    },
+    {
+      "weg": "coupling",
+      "status": 403,
+      "reason": null,
+      "folge": "geloest:coupling_ended"
+    },
+    {
+      "weg": "coupling",
+      "status": 401,
+      "reason": null,
+      "folge": "geloest:coupling_ended"
+    },
+    {
+      "weg": "coupling",
+      "status": 404,
+      "reason": null,
+      "folge": "geloest:coupling_ended"
+    },
+    {
+      "weg": "coupling",
+      "status": 409,
+      "reason": "relayed_incident",
+      "folge": "geloest:relayed"
+    },
+    {
+      "weg": "coupling",
+      "status": 409,
+      "reason": "persons_module_hidden",
+      "folge": "geloest:persons_hidden"
+    },
+    {
+      "weg": "coupling",
+      "status": 400,
+      "reason": null,
+      "folge": "meldung"
+    }
+  ],
+  "frist_verbunden": [
+    {
+      "state": "connected",
+      "offen": true,
+      "stunden_seit_aenderung": 200,
+      "geloescht": false
+    },
+    {
+      "state": "pending",
+      "offen": true,
+      "stunden_seit_aenderung": 200,
+      "geloescht": false
+    },
+    {
+      "state": "connected",
+      "offen": false,
+      "stunden_seit_aenderung": 71.99,
+      "geloescht": false
+    },
+    {
+      "state": "connected",
+      "offen": false,
+      "stunden_seit_aenderung": 72,
+      "geloescht": true
+    },
+    {
+      "state": "released",
+      "offen": true,
+      "stunden_seit_aenderung": 72,
+      "geloescht": true
+    },
+    {
+      "state": "released",
+      "offen": true,
+      "stunden_seit_aenderung": 71.99,
+      "geloescht": false
+    }
+  ],
+  "ziele": [
+    {
+      "beschreibung": "Nur Heimat: alle Ziele, ein Spiegel ist nicht sendbar",
+      "kopplung": null,
+      "heimat": "https://hub.example",
+      "heimat_ziele": [
+        {
+          "id": 7,
+          "keyword": "MANV Bahnhof",
+          "started_at": "2026-12-04T09:30:00Z",
+          "led_by": "Hub Kreis",
+          "sendable": true,
+          "location": "Bahnhofstraße 1"
+        },
+        {
+          "id": 9,
+          "keyword": "Brand Lager",
+          "started_at": "2026-12-04T09:30:00Z",
+          "led_by": "ELW Nord",
+          "sendable": false
+        }
+      ],
+      "erwartet": [
+        {
+          "weg": "device",
+          "server": "https://hub.example",
+          "einsatz_id": 7,
+          "sendbar": true
+        },
+        {
+          "weg": "device",
+          "server": "https://hub.example",
+          "einsatz_id": 9,
+          "sendbar": false
+        }
+      ]
+    },
+    {
+      "beschreibung": "Nur Kopplung (anderer Server): ein Ziel auf dem Weg coupling",
+      "kopplung": {
+        "server": "https://elw.example",
+        "einsatz_id": 3,
+        "name": "VU A1"
+      },
+      "heimat": null,
+      "heimat_ziele": [],
+      "erwartet": [
+        {
+          "weg": "coupling",
+          "server": "https://elw.example",
+          "einsatz_id": 3,
+          "sendbar": true
+        }
+      ]
+    },
+    {
+      "beschreibung": "Kopplung an der Heimat: derselbe Einsatz einmal, auf dem Weg device, zuerst",
+      "kopplung": {
+        "server": "https://hub.example/",
+        "einsatz_id": 9,
+        "name": "Brand Lager"
+      },
+      "heimat": "https://hub.example",
+      "heimat_ziele": [
+        {
+          "id": 7,
+          "keyword": "MANV Bahnhof",
+          "started_at": "2026-12-04T09:30:00Z",
+          "led_by": "Hub Kreis",
+          "sendable": true
+        },
+        {
+          "id": 9,
+          "keyword": "Brand Lager",
+          "started_at": "2026-12-04T09:30:00Z",
+          "led_by": "Hub Kreis",
+          "sendable": true
+        }
+      ],
+      "erwartet": [
+        {
+          "weg": "device",
+          "server": "https://hub.example",
+          "einsatz_id": 9,
+          "sendbar": true
+        },
+        {
+          "weg": "device",
+          "server": "https://hub.example",
+          "einsatz_id": 7,
+          "sendbar": true
+        }
+      ]
+    },
+    {
+      "beschreibung": "Kopplung an einem anderen Server und Heimat: Kopplung zuerst, dann Heimat",
+      "kopplung": {
+        "server": "https://elw.example",
+        "einsatz_id": 7,
+        "name": "VU A1"
+      },
+      "heimat": "https://hub.example",
+      "heimat_ziele": [
+        {
+          "id": 7,
+          "keyword": "MANV Bahnhof",
+          "started_at": "2026-12-04T09:30:00Z",
+          "led_by": "Hub Kreis",
+          "sendable": true
+        }
+      ],
+      "erwartet": [
+        {
+          "weg": "coupling",
+          "server": "https://elw.example",
+          "einsatz_id": 7,
+          "sendbar": true
+        },
+        {
+          "weg": "device",
+          "server": "https://hub.example",
+          "einsatz_id": 7,
+          "sendbar": true
+        }
+      ]
+    },
+    {
+      "beschreibung": "Weder Kopplung noch Heimat: leer",
+      "kopplung": null,
+      "heimat": null,
+      "heimat_ziele": [],
+      "erwartet": []
     }
   ]
 }

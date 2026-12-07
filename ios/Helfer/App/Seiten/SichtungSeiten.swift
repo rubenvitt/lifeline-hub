@@ -3,7 +3,8 @@ import SwiftUI
 
 // Sichtung am Handy (LLH-2445, Entwurf LLH-2443; Bildschirme im Canvas „Sichtung in der
 // Helfer-App“): Karte auf Zuhause, „Patient sichten“ (PAT-Nummer, Kategorie, gespeichert),
-// Übersicht, Patient mit Verlauf, „Sichtung beenden“ und „Als PDF teilen“. Was gilt, entscheidet
+// Übersicht, Patient mit Verlauf, „Sichtung beenden“, „Als PDF teilen“ und „An Hub senden“
+// (LLH-2447: Knopf unter dem Zähler, danach das Band, Liste der Ziele). Was gilt, entscheidet
 // `Sichtungslage` im Kern; die Seiten zeigen nur an. Die Seiten liegen in einer Vollbild-Hülle über
 // jeder Phase der App (`SichtungHuelle`), auch vor der Einrichtung (E1).
 
@@ -168,7 +169,7 @@ struct SichtungUebersicht: View {
                 kopf
                 if let lage = sichtung.lage {
                     Zaehlerraster(zaehler: lage.zaehler)
-                    NurAufDiesemHandy()
+                    hub(lage)
                     if let meldung = sichtung.meldung { Hinweis(text: meldung) }
                     Button(Anzeige.patientSichten) { sichtung.sichtenStarten() }
                         .buttonStyle(Hauptknopfstil(rolle: .alarm))
@@ -183,6 +184,9 @@ struct SichtungUebersicht: View {
             .navigationDestination(for: String.self) { id in
                 PatientSeite(sichtung: sichtung, clientId: id)
             }
+            .sheet(isPresented: $sichtung.zeigtSenden, onDismiss: { sichtung.sendenSchliessen() }) {
+                SendenBlatt(sichtung: sichtung)
+            }
         }
         .sheet(
             isPresented: Binding(get: { pdf != nil }, set: { if !$0 { pdf = nil } }),
@@ -195,7 +199,49 @@ struct SichtungUebersicht: View {
                 .accessibilityIdentifier("beenden-loeschen")
             Button(Anzeige.abbrechen, role: .cancel) {}
         } message: {
-            Text(Anzeige.beendenText)
+            Text(beendenText)
+        }
+        .alert(
+            Anzeige.nichtMehrSendenFrage(sichtung.lage?.verbindung?.stichwort ?? ""),
+            isPresented: $sichtung.nichtMehrSendenFragen
+        ) {
+            Button(Anzeige.nichtMehrSenden, role: .destructive) { sichtung.nichtMehrSenden() }
+                .accessibilityIdentifier("nicht-mehr-senden-ja")
+            Button(Anzeige.abbrechen, role: .cancel) {}
+        } message: {
+            Text(Anzeige.nichtMehrSendenText)
+        }
+    }
+
+    /// Mit offenen Patienten einer Verbindung steht vorn, wie viele der Hub noch nicht hat.
+    private var beendenText: String {
+        let offen = sichtung.lage?.offene.count ?? 0
+        return offen > 0 ? Anzeige.nochNichtBeimHubSatz(offen) + " " + Anzeige.beendenText : Anzeige.beendenText
+    }
+
+    /// Unter dem Zähler: ohne Verbindung „nur auf diesem Handy“ und „An Hub senden“, mit ihr das
+    /// Band; nach der ersten Antwort die Rückmeldung der Übergabe.
+    @ViewBuilder
+    private func hub(_ lage: Sichtungslage) -> some View {
+        if let v = lage.verbindung, let text = Anzeige.band(lage.band, stichwort: v.stichwort) {
+            Hubbandansicht(band: lage.band, titel: text.titel, text: text.text)
+            if case .geloest = lage.band {
+                Button(Anzeige.erneutSenden) { sichtung.anHubSenden() }
+                    .buttonStyle(Nebenknopfstil())
+                    .accessibilityIdentifier("erneut-senden")
+            }
+        } else {
+            NurAufDiesemHandy()
+            Button {
+                sichtung.anHubSenden()
+            } label: {
+                Label(Anzeige.anHubSenden, systemImage: "paperplane")
+            }
+            .buttonStyle(Nebenknopfstil())
+            .accessibilityIdentifier("an-hub-senden")
+        }
+        if let e = sichtung.uebergabe {
+            Uebergabe(ergebnis: e)
         }
     }
 
@@ -239,6 +285,14 @@ struct SichtungUebersicht: View {
                     }
                     .accessibilityIdentifier("als-pdf-teilen")
                 }
+                if sichtung.isVerbunden {
+                    Button {
+                        sichtung.nichtMehrSendenFragen = true
+                    } label: {
+                        Label(Anzeige.nichtMehrSenden, systemImage: "paperplane.circle")
+                    }
+                    .accessibilityIdentifier("nicht-mehr-senden")
+                }
                 Button(role: .destructive) {
                     sichtung.beendenFragen = true
                 } label: {
@@ -264,7 +318,7 @@ struct SichtungUebersicht: View {
                 ForEach(Array(lage.liste.enumerated()), id: \.element.id) { i, p in
                     if i > 0 { Trennlinie() }
                     NavigationLink(value: p.clientId) {
-                        Patientenzeile(patient: p)
+                        Patientenzeile(patient: p, zustellung: lage.zustellung(p))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("patient-\(p.nummer)")
@@ -277,6 +331,8 @@ struct SichtungUebersicht: View {
 
 struct Patientenzeile: View {
     let patient: Sichtungspatient
+    /// Stand beim Hub (LLH-2447); ohne Verbindung `.keine`.
+    var zustellung: Zustellung = .keine
 
     var body: some View {
         HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
@@ -292,9 +348,17 @@ struct Patientenzeile: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(Uhrzeit.text(patient.geaendert))
-                .schrift(Stil.wert, relativeTo: .subheadline)
-                .foregroundStyle(Farbe.gedaempft)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(Uhrzeit.text(patient.geaendert))
+                    .schrift(Stil.wert, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.gedaempft)
+                if let text = Anzeige.zustellung(zustellung) {
+                    Text(text)
+                        .schrift(Stil.klein, relativeTo: .footnote)
+                        .foregroundStyle(zustellung == .nichtZugestellt ? Farbe.alarmText : Farbe.gedaempft)
+                        .lineLimit(1)
+                }
+            }
             Image(systemName: "chevron.right").foregroundStyle(Farbe.gedaempft)
         }
         .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel + 4)
@@ -610,5 +674,206 @@ struct PatientSeite: View {
 
     private func speichere() {
         sichtung.notiz(clientId, notiz)
+    }
+}
+
+// MARK: An Hub senden (LLH-2447)
+
+/// Band unter dem Zähler, solange die Sichtung mit einem Einsatz verbunden ist.
+struct Hubbandansicht: View {
+    let band: HelferKern.Hubband
+    let titel: String
+    let text: String
+
+    private var farben: (symbol: String, farbe: Color, flaeche: Color) {
+        switch band {
+        case .keins, .allesUebermittelt: ("checkmark.circle.fill", Farbe.normalText, Farbe.normalFlaeche)
+        case .offen: ("arrow.up.circle", Farbe.bedienText, Farbe.bedienFlaeche)
+        case .vorgemerkt: ("clock", Farbe.achtungText, Farbe.achtungFlaeche)
+        case .geloest: ("xmark.octagon", Farbe.alarmText, Farbe.alarmFlaeche)
+        }
+    }
+
+    var body: some View {
+        let f = farben
+        HStack(alignment: .top, spacing: LifelineAbstand.abstandKomfortabelSm) {
+            Image(systemName: f.symbol)
+                .font(.title3)
+                .foregroundStyle(f.farbe)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
+                Text(titel)
+                    .schrift(Stil.kartentitel, relativeTo: .headline)
+                    .foregroundStyle(f.farbe)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(text)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(f.farbe)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(LifelineAbstand.abstandKomfortabelMd)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(f.flaeche, in: eckig)
+        .overlay(eckig.strokeBorder(Farbe.linieStark, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("hub-band")
+    }
+}
+
+/// Rückmeldung nach der ersten Antwort einer Verbindung: „Übermittelt · 6 neu, 2 ergänzt“.
+struct Uebergabe: View {
+    let ergebnis: Uebergabeergebnis
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
+            Text("\(Anzeige.uebermittelt) · \(Anzeige.uebergabe(ergebnis))")
+                .schrift(Stil.kartentitel, relativeTo: .headline)
+                .foregroundStyle(Farbe.normalText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let mehrfach = Anzeige.mehrfach(ergebnis) {
+                Text(mehrfach)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(LifelineAbstand.abstandKomfortabelSm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Farbe.normalFlaeche, in: eckig)
+        .overlay(alignment: .leading) { Rectangle().fill(Farbe.normalText).frame(width: 3) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("uebergabe")
+    }
+}
+
+/// Blatt „An Hub senden“: der Einsatz der Kopplung und die Einsätze der Heimat; ein Tipp fragt
+/// nach, „Senden“ verbindet und sendet sofort.
+struct SendenBlatt: View {
+    @Bindable var sichtung: SichtungsModell
+
+    var body: some View {
+        Seite {
+            HStack(alignment: .top, spacing: LifelineAbstand.abstandKomfortabelSm) {
+                Seitentitel(Anzeige.anHubSenden)
+                Spacer(minLength: 0)
+                Button {
+                    sichtung.sendenSchliessen()
+                } label: {
+                    Image(systemName: "xmark").font(.body.weight(.semibold))
+                }
+                .buttonStyle(Symbolknopfstil())
+                .accessibilityLabel(Anzeige.schliessen)
+                .accessibilityIdentifier("senden-schliessen")
+            }
+            Text(Anzeige.anHubSendenHinweis)
+                .schrift(Stil.text, relativeTo: .body)
+                .foregroundStyle(Farbe.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let fehler = sichtung.zieleFehler { Hinweis(text: fehler) }
+            inhalt
+        }
+        .presentationDetents([.medium, .large])
+        .alert(
+            Anzeige.sendenFrage(sichtung.sendenFrage?.stichwort ?? ""),
+            isPresented: Binding(
+                get: { sichtung.sendenFrage != nil }, set: { if !$0 { sichtung.sendenFrage = nil } })
+        ) {
+            Button(Anzeige.senden) {
+                if let ziel = sichtung.sendenFrage { sichtung.senden(an: ziel) }
+            }
+            .accessibilityIdentifier("senden-ja")
+            Button(Anzeige.abbrechen, role: .cancel) {}
+        } message: {
+            Text(Anzeige.sendenText)
+        }
+    }
+
+    @ViewBuilder
+    private var inhalt: some View {
+        if let ziele = sichtung.sendeziele, !ziele.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(ziele.enumerated()), id: \.element.id) { i, ziel in
+                    if i > 0 { Trennlinie() }
+                    Button {
+                        sichtung.waehle(ziel)
+                    } label: {
+                        Zielzeile(ziel: ziel)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!ziel.sendbar)
+                    .accessibilityIdentifier("ziel-\(ziel.einsatzId)")
+                }
+            }
+            .karte()
+        } else if sichtung.zieleLaden || sichtung.sendeziele == nil {
+            HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+                ProgressView()
+                Text(Anzeige.sendezieleLaden)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.gedaempft)
+            }
+        } else if sichtung.zieleMitHeimat {
+            Text(Anzeige.keineSendeziele)
+                .schrift(Stil.text, relativeTo: .body)
+                .foregroundStyle(Farbe.gedaempft)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelXs) {
+                Text(Anzeige.keinZiel)
+                    .schrift(Stil.kartentitel, relativeTo: .headline)
+                    .foregroundStyle(Farbe.text)
+                Text(Anzeige.keinZielText)
+                    .schrift(Stil.klein, relativeTo: .subheadline)
+                    .foregroundStyle(Farbe.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .karte()
+            .accessibilityIdentifier("kein-ziel")
+        }
+    }
+}
+
+/// Ein Ziel der Liste: Stichwort, Ort oder „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut
+/// mit der führenden Stelle.
+private struct Zielzeile: View {
+    let ziel: Sendeziel
+
+    var body: some View {
+        HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ziel.stichwort)
+                    .schrift(Stil.kartentitel, relativeTo: .headline)
+                    .foregroundStyle(ziel.sendbar ? Farbe.text : Farbe.gedaempft)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let ort = ziel.ort {
+                    Text(ort)
+                        .schrift(Stil.klein, relativeTo: .subheadline)
+                        .foregroundStyle(Farbe.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if ziel.weg == .kopplung {
+                    Text(Anzeige.einsatzDerAnmeldung)
+                        .schrift(Stil.klein, relativeTo: .subheadline)
+                        .foregroundStyle(Farbe.text2)
+                }
+                if !ziel.sendbar {
+                    Text(Anzeige.fuehrt + (ziel.gefuehrtVon ?? "") + ". " + Anzeige.nichtVonHier)
+                        .schrift(Stil.klein, relativeTo: .subheadline)
+                        .foregroundStyle(Farbe.gedaempft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if ziel.sendbar {
+                Image(systemName: "paperplane").foregroundStyle(Farbe.bedien)
+            }
+        }
+        .frame(minHeight: LifelineGroesse.steuerhoeheKomfortabel + 4)
+        .padding(.vertical, LifelineAbstand.abstandKomfortabelXs)
+        .contentShape(Rectangle())
+        .opacity(ziel.sendbar ? 1 : 0.7)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -206,6 +206,25 @@ final class HelferModell {
             guard let self, nutzung == .eigen else { return nil }
             return profil?.name
         }
+        sichtung.zugang = { [weak self] in self?.hubzugang ?? .init() }
+    }
+
+    /// Wohin die Sichtung senden kann (LLH-2447): die Heimat nur mit Freischaltung, die Kopplung
+    /// nur, solange sie besteht und ihr Einsatz bekannt ist.
+    private var hubzugang: SichtungsModell.Hubzugang {
+        var zugang = SichtungsModell.Hubzugang()
+        if let heimat, let schluessel = geraeteschluessel, freischaltung == .freigeschaltet {
+            zugang.heimat = .init(server: heimat, schluessel: schluessel)
+        }
+        zugang.heimatEntzogen = freischaltung == .entzogen
+        if phase.gekoppelt, let verbindung, let einsatz = zustand?.incident {
+            zugang.kopplung = .init(
+                verbindung: verbindung,
+                ziel: Kopplungsziel(
+                    server: verbindung.server.absoluteString, einsatzId: einsatz.id, name: einsatz.name),
+                bestaetigt: phase != .unbestaetigt)
+        }
+        return zugang
     }
 
     /// Stand der Heimatablage beim Start. Mit gespeicherter Kopplung beginnt die App in ihr, auch
@@ -279,6 +298,7 @@ final class HelferModell {
         zuhauseTakt?.cancel()
         zuhauseTakt = nil
         imVordergrund = aktiv
+        sichtung.vordergrund(aktiv)
         guard aktiv else { return }
         sichtung.pruefeFrist()
         // Ohne eigene Live-Verbindung (ADR-0111): die Aufträge kommen beim Öffnen, bei jedem Push
@@ -1312,6 +1332,10 @@ final class HelferModell {
         if let tipp = wartenderTipp, phase.meldungstipp != .warten {
             meldungAngetippt(auftrag: tipp)
         }
+        if vorher == .unbestaetigt, phase.gekoppelt {
+            // Vorgemerkte Sichtungen gehen jetzt an den Einsatz der Kopplung (LLH-2447).
+            sichtung.kopplungBestaetigt()
+        }
         if vorher == .unbestaetigt, phase == .aktiv {
             bestaetigungen += 1
             aktivitaet?.aktualisiere(aktivitaetsstand)
@@ -1344,6 +1368,8 @@ final class HelferModell {
         startNachRuhe = false
         Sitzungsablage.loeschen()
         verbindung = nil
+        // Ein Weg der Sichtung über die Kopplung ist zu; die Patienten bleiben am Handy.
+        sichtung.kopplungBeendet()
         // Der Server löscht die Push-Anmeldung mit der Kopplung; hier fallen Kennung und Schlüssel.
         if umgebung == .echt { Pushschluessel.loeschen() }
         pushGemeldet = false
@@ -1432,7 +1458,8 @@ final class HelferModell {
             gewaehltesZiel = Beispiel.zielliste.targets.first
             michOrten = true
         case .sichtungZuhause, .sichtenNummer, .sichtenKategorie, .sichtenGespeichert,
-            .sichtungUebersicht, .sichtungPatient, .sichtungBeenden:
+            .sichtungUebersicht, .sichtungPatient, .sichtungBeenden, .sichtungSenden, .sichtungVerbunden,
+            .sichtungVorgemerkt, .sichtungNichtZustellbar:
             anmeldung = HelferKern.Anmeldung(phase: .zuhause)
             freischaltung = .freigeschaltet
             katalog = Beispiel.katalog
