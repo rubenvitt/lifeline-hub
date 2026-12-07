@@ -121,7 +121,9 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 2. Eine Person aus dem disponierten Personal wählen. Für einen Einsatzleiter, der nicht im
    Personal steht, den Namen eintippen und den Vorschlag „… als externen Einsatzleiter
    übernehmen“ wählen.
-3. Unter „seit“ die Uhrzeit der Übernahme eintragen. Leer gilt die Zeit des Speicherns. Eine
+3. Unter „seit“ die Uhrzeit der Übernahme eintragen. Leer gilt die Zeit des Speicherns. Beim
+   ersten Einsatzleiter steht dort schon die Alarmzeit des Einsatzes mit dem Hinweis „Vorschlag:
+   Alarmzeit“; sie lässt sich ändern oder leeren. Eine
    Zeit in der Zukunft, etwa für eine geplante Übernahme, nennt die App mit dem Abstand („„seit“
    liegt 1 d 02 h in der Zukunft“); die Angabe gilt trotzdem schon ab dem Speichern.
 4. „Speichern“ wählen. Liegt „seit“ in der Zukunft, heißt der Knopf danach „Trotzdem speichern“
@@ -192,6 +194,11 @@ Für die Einsatzleitung:
 - Jedes Festlegen, Übergeben und Leeren schreibt genau einen Eintrag ins Einsatztagebuch, etwa
   „Übergabe der Einsatzleitung von … an …“, mit der Zeit aus „seit“. Dieselbe Person mit anderer
   Uhrzeit schreibt keinen.
+- Der erste Einsatzleiter führt meist von Anfang an. Deshalb schlägt die Zeile die Alarmzeit als
+  „seit“ vor, solange kein Einsatzleiter gespeichert ist, auch nach „Einsatzleiter leeren“. Liegt
+  die Alarmzeit in der Zukunft, etwa bei einem geplanten Sanitätsdienst, bleibt „seit“ leer. Bei
+  jeder Übergabe an einen anderen Einsatzleiter bleibt „seit“ leer und meint die Zeit des
+  Speicherns.
 - Eine Person als Einsatzleiter anbieten kann die Zeile nur, wenn das Modul Personal freigegeben
   ist; sonst steht „Personal nicht freigegeben — nur Freitext“. Wird die Person aus dem Einsatz
   entlassen, bleibt ihr Name mit „nicht mehr disponiert“ stehen. Bei der Schwärzung des Einsatzes
