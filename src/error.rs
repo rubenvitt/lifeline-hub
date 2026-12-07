@@ -240,7 +240,7 @@ impl std::fmt::Display for AppError {
             AppError::Fremdebene(fehler) => write!(f, "{}", fehler.meldung()),
             AppError::LetzteEinsatzleitung(_) => write!(
                 f,
-                "Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze"
+                "Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze"
             ),
         }
     }

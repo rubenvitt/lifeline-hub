@@ -495,7 +495,7 @@ pub async fn helfer_ziel_setzen(
         Ok(())
     } else {
         Err(AppError::Conflict(
-            "Nach der Bestätigung setzt nur die Einsatzleitung ein neues Ziel".into(),
+            "Nach der Bestätigung setzt nur die Einsatzverwaltung ein neues Ziel".into(),
         ))
     }
 }

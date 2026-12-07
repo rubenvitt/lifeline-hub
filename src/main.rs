@@ -773,7 +773,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     if review_zugang.is_an() {
         tracing::warn!(
             "Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist \
-             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung \
+             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzverwaltung \
              bestätigt. Nur auf einem Testserver setzen."
         );
     }
