@@ -456,6 +456,45 @@ final class StartTests: XCTestCase {
         XCTAssertFalse(self.element(app, "sichtung-karte").exists, "alles gelöscht")
     }
 
+    // An Hub senden (LLH-2447)
+
+    @MainActor
+    func testSichtungSenden() {
+        let app = hellUndDunkel("sichtung-senden", bild: "helfer-sichtung-senden") { app in
+            XCTAssertTrue(self.element(app, "ziel-7").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "ziel-9").exists)
+        }
+        self.element(app, "ziel-7").tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        bild("helfer-sichtung-senden-frage")
+    }
+
+    @MainActor
+    func testSichtungVerbunden() {
+        let app = hellUndDunkel("sichtung-verbunden", bild: "helfer-sichtung-verbunden") { app in
+            XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))
+            XCTAssertTrue(self.element(app, "uebergabe").exists)
+            XCTAssertFalse(app.buttons["an-hub-senden"].exists, "verbunden: Band statt Knopf")
+        }
+        app.buttons["sichtung-menue"].tap()
+        XCTAssertTrue(app.buttons["nicht-mehr-senden"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSichtungVorgemerkt() {
+        hellUndDunkel("sichtung-vorgemerkt", bild: "helfer-sichtung-vorgemerkt") { app in
+            XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))
+        }
+    }
+
+    @MainActor
+    func testSichtungNichtZustellbar() {
+        hellUndDunkel("sichtung-nicht-zustellbar", bild: "helfer-sichtung-nicht-zustellbar") { app in
+            XCTAssertTrue(self.element(app, "hub-band").waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["erneut-senden"].exists)
+        }
+    }
+
     /// Startet den Testzustand hell und dunkel, prüft je und nimmt je ein Bild; gibt die zweite
     /// (helle) App zurück, damit der Test weiter bedient.
     @MainActor

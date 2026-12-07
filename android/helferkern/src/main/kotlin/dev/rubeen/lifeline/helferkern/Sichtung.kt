@@ -16,8 +16,8 @@ import kotlinx.serialization.json.Json
 
 // Sichtung am Handy (Zunder LLH-2446, Gegenstück zu `ios/HelferKern/…/Sichtung.swift` aus LLH-2445;
 // Entwurf LLH-2443 E1–E7, E17; Server: ADR-0156, `src/helfer/sichtung.rs`). Ersteintreffende sichten
-// ohne Server und ohne Einsatz; alles liegt nur auf diesem Handy, bis „An Hub senden“ (LLH-2447) es
-// weitergibt. Gemeinsame Fälle: `src-tauri/faelle/helfer-sichtung.json`.
+// ohne Server und ohne Einsatz; alles liegt nur auf diesem Handy, bis „An Hub senden“ (LLH-2447,
+// `SichtungSenden.kt`) es weitergibt. Gemeinsame Fälle: `src-tauri/faelle/helfer-sichtung.json`.
 
 /** Kategorie einer Sichtung; [wert] ist die Drahtform des Servers (`category`). */
 @Serializable
@@ -82,6 +82,8 @@ data class Sichtungspatient(
     @SerialName("triages") val sichtungen: List<Sichtungseintrag>,
     /** Letzte Änderung (Sichtung oder Notiz); ordnet die Liste. */
     @SerialName("changed_at") @Serializable(with = InstantAlsText::class) val geaendert: Instant,
+    /** Quittung des Hubs der aktuellen Verbindung (LLH-2447); fehlt in älteren Ablagen. */
+    @SerialName("receipt") val quittung: Hubquittung? = null,
 ) {
     /** Kategorie der letzten Sichtung. */
     val kategorie: Sichtungskategorie? get() = sichtungen.lastOrNull()?.kategorie
@@ -186,6 +188,8 @@ data class Sichtungslage(
     @SerialName("patients") val patienten: List<Sichtungspatient> = emptyList(),
     /** Zuletzt vergebene laufende Zahl ohne Tasche. */
     @SerialName("provisional_count") val laufend: Int = 0,
+    /** Der Einsatz, an den die Sichtungslage geht (LLH-2447); fehlt ohne „An Hub senden“. */
+    @SerialName("hub") val verbindung: Hubverbindung? = null,
 ) {
     // Nummern
 
@@ -228,7 +232,12 @@ data class Sichtungslage(
             .sortedWith(compareByDescending<IndexedValue<Sichtungspatient>> { it.value.geaendert }.thenByDescending { it.index })
             .map { it.value }
 
-    fun isAbgelaufen(jetzt: Instant): Boolean = !jetzt.isBefore(geaendert.plusSeconds(FRIST_S))
+    /** Verbunden oder vorgemerkt und noch etwas offen: nie (E6, erst nach voller Quittung des Hubs). */
+    fun isAbgelaufen(jetzt: Instant): Boolean {
+        val v = verbindung
+        if (v != null && v.stand != Verbindungsstand.GELOEST && offene.isNotEmpty()) return false
+        return !jetzt.isBefore(geaendert.plusSeconds(FRIST_S))
+    }
 
     // Ändern
 
@@ -305,7 +314,8 @@ data class Sichtungslage(
 
     /**
      * Trägt den Fundort nach, wenn die Messung erst nach dem Erfassen kommt; einmal, ein vorhandener
-     * Fundort bleibt. Keine Änderung im Sinn der Frist.
+     * Fundort bleibt. Keine Änderung im Sinn der Frist; verbunden macht er den Patienten wieder offen
+     * ([isOffen]).
      */
     fun setzeFundort(clientId: String, fundort: Fundort): Sichtungslage {
         val i = patienten.indexOfFirst { it.clientId == clientId }
@@ -349,7 +359,7 @@ data class Sichtungslage(
         const val NOTIZ_MAX = 200
         const val NUMMER_MAX = 32
 
-        /** Ohne Verbindung zum Hub löscht die App die Sichtungslage so lange nach der letzten Änderung (E6). */
+        /** Ohne offene Verbindung zum Hub löscht die App die Sichtungslage so lange nach der letzten Änderung (E6). */
         const val FRIST_S: Long = 72 * 3600
 
         private val json = Json { ignoreUnknownKeys = true }

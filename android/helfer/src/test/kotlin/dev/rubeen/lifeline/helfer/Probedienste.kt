@@ -1,17 +1,21 @@
 package dev.rubeen.lifeline.helfer
 
+import dev.rubeen.lifeline.helfer.dienste.Ablagestand
 import dev.rubeen.lifeline.helfer.dienste.Dienste
 import dev.rubeen.lifeline.helfer.dienste.Dienstvorgabe
 import dev.rubeen.lifeline.helfer.dienste.Heimat
 import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
+import dev.rubeen.lifeline.helfer.dienste.Sichtungsdienste
 import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helfer.dienste.Verbindung
 import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
+import dev.rubeen.lifeline.helferkern.Fundort
 import dev.rubeen.lifeline.helferkern.HelperTask
 import dev.rubeen.lifeline.helferkern.OrgEinladung
 import dev.rubeen.lifeline.helferkern.Profil
+import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.ZielEingabe
 import dev.rubeen.lifeline.kern.ServerAdresse
 
@@ -26,6 +30,8 @@ class Probedienste(
     var antrag: OrgEinladung? = null,
     override var anzeigename: String = "",
     override val geraetename: String = "Pixel 9",
+    /** Ablage der Sichtung im Speicher; ohne (`null`) sichtet und sendet das Modell nicht. */
+    override val sichtung: Sichtungsdienste? = null,
 ) : Dienste {
     /** Eine Anfrage: Route, Server, Geräteschlüssel und Body. */
     data class Anfrage(val route: String, val server: ServerAdresse, val schluessel: String?, val body: Any? = null)
@@ -34,7 +40,10 @@ class Probedienste(
     val vorgaben = mutableListOf<Dienstvorgabe>()
     var gestoppt = 0
 
-    /** Antwort je Route (`beantragen`, `selbst`, `katalog`, `einsaetze`, `heimatZiele`, `beitreten`, …). */
+    /**
+     * Antwort je Route (`beantragen`, `selbst`, `katalog`, `einsaetze`, `heimatZiele`, `beitreten`,
+     * `sendeziele`, `sichtungSenden`, `sichtungSendenKopplung`, …).
+     */
     val antworten = mutableMapOf<String, Rueckmeldung>()
 
     /** Läuft bei jeder Anfrage mit ihrer Route, bevor die Antwort kommt (etwas ändert sich, während sie unterwegs ist). */
@@ -147,5 +156,30 @@ class Probedienste(
         override fun beitreten(einsatzId: Long, beitreten: Beitreten) = antwort("beitreten", beitreten).also {
             if (it.status == 201) cookie = neuesCookie
         }
+
+        override fun sendeziele() = antwort("sendeziele")
+
+        /** Body roh, wie der Kern ihn baut; im [protokoll] als Paar aus Einsatz und Body. */
+        override fun sichtungSenden(einsatzId: Long, body: String) = antwort("sichtungSenden", einsatzId to body)
+
+        override fun sichtungSendenKopplung(body: String) = antwort("sichtungSendenKopplung", body)
     }
+}
+
+/** Ablage der Sichtung im Speicher, ohne Fundort (für Tests des [HelferModell] mit Sichtung). */
+class Probesichtung : Sichtungsdienste {
+    var stand: Ablagestand = Ablagestand.Leer
+
+    override fun lesen(): Ablagestand = stand
+
+    override fun speichern(lage: Sichtungslage): Boolean {
+        stand = Ablagestand.Lage(lage)
+        return true
+    }
+
+    override fun loeschen() {
+        stand = Ablagestand.Leer
+    }
+
+    override suspend fun messeFundort(): Fundort? = null
 }

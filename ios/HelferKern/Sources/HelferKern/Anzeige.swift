@@ -311,6 +311,57 @@ public enum Anzeige {
     public static let zuVieleSichtungen = "Dieser Patient hat schon 50 Sichtungen."
     public static let sichtungNichtGespeichert = "Die Sichtung ließ sich auf diesem Handy nicht speichern."
 
+    // An Hub senden (LLH-2447, Entwurf LLH-2443 E8, E9, E13–E16).
+    public static let anHubSenden = "An Hub senden"
+    public static let anHubSendenHinweis = "Wähle den Einsatz. Danach sendet die App jede Änderung von selbst."
+    public static let keinZiel = "Kein Einsatz zum Senden"
+    public static let keinZielText = "Richte die App mit deinem Hub ein oder scanne den QR-Code des Einsatzes. Bis dahin bleibt alles auf diesem Handy."
+    public static let keineSendeziele = "Gerade läuft kein Einsatz mit Personen."
+    public static let sendezieleLaden = "Einsätze werden geladen …"
+    public static let einsatzDerAnmeldung = "Einsatz deiner Anmeldung"
+    /// Anfang; die App hängt die führende Stelle an.
+    public static let fuehrt = "Führt "
+    public static let nichtVonHier = "Senden geht nur dort."
+    /// Anfang; die App hängt das Stichwort an, dann `sendenFrageEnde`.
+    public static let sendenFrageAnfang = "An "
+    public static let sendenFrageEnde = " senden?"
+    public static let sendenText = "Alle Patienten dieser Sichtung gehen an den Hub. Danach sendet die App jede Änderung von selbst."
+    public static let senden = "Senden"
+    public static let uebermittelt = "Übermittelt"
+    /// Nach der Zahl: „2 neu“.
+    public static let neu = "neu"
+    /// Nach der Zahl: „1 ergänzt“.
+    public static let ergaenzt = "ergänzt"
+    /// Nach der Zahl: „1 nicht übernommen“.
+    public static let nichtUebernommen = "nicht übernommen"
+    /// Anfang; die App hängt die Nummern an.
+    public static let mehrfachImHub = "Im Hub mehrfach: "
+    public static let mehrfachText = "Die Einsatzleitung ordnet sie zu."
+    /// Anfang des Bands; die App hängt das Stichwort an.
+    public static let an = "An "
+    public static let allesUebermittelt = "Alles übermittelt"
+    /// Nach der Zahl: „2 offen, wird gesendet“.
+    public static let offenWirdGesendet = "offen, wird gesendet"
+    public static let wartetAufBestaetigung = "Wird gesendet, sobald die Einsatzleitung deine Anmeldung bestätigt."
+    public static let nichtZustellbar = "Nicht zustellbar"
+    public static let sendenBeendet = "Senden beendet"
+    public static let grundEinsatzWeg = "Der Einsatz ist beendet oder nicht mehr erreichbar."
+    public static let grundGespiegelt = "Diesen Einsatz führt eine andere Stelle."
+    public static let grundPersonenAus = "Der Einsatz führt keine Personen."
+    public static let grundEntzogen = "Die Freischaltung dieses Handys ist aufgehoben."
+    public static let grundKopplungBeendet = "Deine Anmeldung am Einsatz ist beendet."
+    public static let grundVonHand = "Was übermittelt ist, bleibt im Hub."
+    public static let offen = "offen"
+    public static let nichtZugestellt = "nicht zugestellt"
+    public static let nichtMehrSenden = "Nicht mehr senden"
+    /// Anfang; die App hängt das Stichwort an, dann `sendenFrageEnde`.
+    public static let nichtMehrAn = "Nicht mehr an "
+    public static let nichtMehrSendenText = "Was schon übermittelt ist, bleibt im Hub. Die Sichtung bleibt auf diesem Handy, bis du sie beendest."
+    public static let erneutSenden = "Erneut an Hub senden"
+    /// Anfang; die App hängt die Zahl der Patienten an.
+    public static let nochNichtBeimHub = "Noch nicht beim Hub: "
+    public static let hubNimmtNicht = "Der Hub hat die Sichtungen nicht angenommen."
+
     /// Kurzname der Kategorie („SK I“ … „unverletzt“); `nil` = „Betroffen, nicht gesichtet“.
     public static func kategorie(_ k: Sichtungskategorie?) -> String {
         switch k {
@@ -338,6 +389,62 @@ public enum Anzeige {
 
     /// „1 Patient“, „8 Patienten“.
     public static func patientenAnzahl(_ n: Int) -> String { n == 1 ? einPatient : "\(n) \(patienten)" }
+
+    /// „An MANV Bahnhof senden?“
+    public static func sendenFrage(_ stichwort: String) -> String { sendenFrageAnfang + stichwort + sendenFrageEnde }
+
+    /// „Nicht mehr an MANV Bahnhof senden?“
+    public static func nichtMehrSendenFrage(_ stichwort: String) -> String { nichtMehrAn + stichwort + sendenFrageEnde }
+
+    /// „2 neu, 1 ergänzt, 1 nicht übernommen“; Teile mit null fehlen, außer „neu“ ohne alles andere.
+    public static func uebergabe(_ e: Uebergabeergebnis) -> String {
+        var teile: [String] = []
+        if e.neu > 0 || (e.ergaenzt == 0 && e.nichtUebernommen == 0) { teile.append("\(e.neu) \(neu)") }
+        if e.ergaenzt > 0 { teile.append("\(e.ergaenzt) \(ergaenzt)") }
+        if e.nichtUebernommen > 0 { teile.append("\(e.nichtUebernommen) \(nichtUebernommen)") }
+        return teile.joined(separator: ", ")
+    }
+
+    /// „Im Hub mehrfach: 12345678, AB12. Die Einsatzleitung ordnet sie zu.“; `nil` ohne Mehrfache.
+    public static func mehrfach(_ e: Uebergabeergebnis) -> String? {
+        e.mehrfach.isEmpty ? nil : mehrfachImHub + e.mehrfach.joined(separator: ", ") + ". " + mehrfachText
+    }
+
+    public static func grund(_ g: Loesegrund) -> String {
+        switch g {
+        case .einsatzWeg: grundEinsatzWeg
+        case .gespiegelt: grundGespiegelt
+        case .personenAus: grundPersonenAus
+        case .entzogen: grundEntzogen
+        case .kopplungBeendet: grundKopplungBeendet
+        case .vonHand: grundVonHand
+        }
+    }
+
+    /// Titel und Text des Bands über der Übersicht; `nil` ohne Verbindung.
+    public static func band(_ b: Hubband, stichwort: String) -> (titel: String, text: String)? {
+        switch b {
+        case .keins: nil
+        case .allesUebermittelt: (an + stichwort, allesUebermittelt)
+        case .offen(let n): (an + stichwort, "\(n) \(offenWirdGesendet)")
+        case .vorgemerkt: (an + stichwort, wartetAufBestaetigung)
+        case .geloest(.vonHand): (sendenBeendet, grundVonHand)
+        case .geloest(let g): (nichtZustellbar, grund(g))
+        }
+    }
+
+    /// Kennung rechts in der Zeile eines Patienten; `nil` ohne Verbindung.
+    public static func zustellung(_ z: Zustellung) -> String? {
+        switch z {
+        case .keine: nil
+        case .offen: offen
+        case .nichtZugestellt: nichtZugestellt
+        case .quittiert(let nr): nr
+        }
+    }
+
+    /// „Noch nicht beim Hub: 2 Patienten.“
+    public static func nochNichtBeimHubSatz(_ n: Int) -> String { nochNichtBeimHub + patientenAnzahl(n) + "." }
 
     /// Satz zu einer abgewiesenen Änderung der Sichtungslage.
     public static func meldungSichtung(_ f: Sichtungsfehler) -> String {

@@ -820,6 +820,28 @@ mod tests {
         }
     }
 
+    /// Den Body, den die Apps aus der Sichtungslage bauen (LLH-2447, Abschnitt `sendung`), nimmt
+    /// der Hub an.
+    #[test]
+    fn sendung_faelle_der_apps_besteht_die_pruefung() {
+        let faelle = faelle();
+        let liste = faelle["sendung"].as_array().unwrap();
+        let mut geprueft = 0;
+        for f in liste {
+            if f["body"].is_null() {
+                continue;
+            }
+            let body: SendungBody = serde_json::from_value(f["body"].clone())
+                .unwrap_or_else(|e| panic!("{}: {e}", f["beschreibung"]));
+            let anzahl = body.patients.len();
+            let sendung = pruefe(body, t("2026-12-04 10:00:05"))
+                .unwrap_or_else(|e| panic!("{}: {e:?}", f["beschreibung"]));
+            assert_eq!(sendung.patienten.len(), anzahl);
+            geprueft += 1;
+        }
+        assert!(geprueft >= 5, "zu wenige Bodys: {geprueft}");
+    }
+
     #[test]
     fn korrigiere_rechnet_den_versatz() {
         let jetzt = t("2026-12-04 10:00:00");

@@ -3,6 +3,7 @@ package dev.rubeen.lifeline.helfer
 import android.os.Looper
 import dev.rubeen.lifeline.helfer.dienste.Heimat
 import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
+import dev.rubeen.lifeline.helfer.dienste.Sitzung
 import dev.rubeen.lifeline.helfer.dienste.geraetename
 import dev.rubeen.lifeline.helferkern.Antrag
 import dev.rubeen.lifeline.helferkern.Anzeige
@@ -10,12 +11,19 @@ import dev.rubeen.lifeline.helferkern.Beitreten
 import dev.rubeen.lifeline.helferkern.Einloesung
 import dev.rubeen.lifeline.helferkern.Freischaltung
 import dev.rubeen.lifeline.helferkern.Grund
+import dev.rubeen.lifeline.helferkern.Hubband
+import dev.rubeen.lifeline.helferkern.Loesegrund
 import dev.rubeen.lifeline.helferkern.Nutzung
 import dev.rubeen.lifeline.helferkern.Phase
 import dev.rubeen.lifeline.helferkern.Profil
 import dev.rubeen.lifeline.helferkern.Profilpruefung
 import dev.rubeen.lifeline.helferkern.Ruhegrund
+import dev.rubeen.lifeline.helferkern.Sendeweg
+import dev.rubeen.lifeline.helferkern.Sichtungskategorie
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.helferkern.Verbindungsstand
+import dev.rubeen.lifeline.helferkern.band
+import dev.rubeen.lifeline.helferkern.offene
 import dev.rubeen.lifeline.kern.ServerAdresse
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
@@ -620,6 +628,80 @@ class HelferModellTest {
         assertEquals("Google Pixel 9", geraetename(" Google ", "Pixel 9 "))
         assertEquals("Android", geraetename("", null))
         assertEquals(60, geraetename("X".repeat(40), "Y".repeat(40)).length)
+    }
+
+    // An Hub senden (LLH-2447)
+
+    @Test
+    fun `die Sichtung sendet ueber die Kopplung, 403 not_confirmed beendet sie nicht, die Bestaetigung sendet`() {
+        val elw = ServerAdresse.parse("https://elw.local:8443/")
+        val dienste = Probedienste(sitzung = Sitzung(elw, "probe"), sichtung = Probesichtung())
+        dienste.antworten["zustand"] = Rueckmeldung(200, zustand("unbestaetigt"))
+        val m = mit(dienste)
+        warte()
+        assertEquals(Phase.Unbestaetigt, m.phase)
+        m.szene(aktiv = true)
+        warte()
+        val s = m.sichtung
+        s.sichtenStarten()
+        s.ohneTasche()
+        s.erfasse(Sichtungskategorie.SK2)
+        s.anHubSenden()
+        val ziel = checkNotNull(s.sendeziele).single()
+        assertEquals(Sendeweg.KOPPLUNG, ziel.weg)
+        assertEquals(42L, ziel.einsatzId)
+        assertEquals("Stadtfest", ziel.stichwort)
+
+        dienste.antworten["sichtungSendenKopplung"] = Rueckmeldung(403, """{"error":"noch nicht bestätigt","reason":"not_confirmed"}""")
+        s.senden(ziel)
+        warte()
+        assertEquals(1, dienste.anfragen("sichtungSendenKopplung").size)
+        assertEquals(Verbindungsstand.VORGEMERKT, s.lage?.verbindung?.stand)
+        assertEquals("die Kopplung bleibt", Phase.Unbestaetigt, m.phase)
+        assertNotNull(dienste.sitzung)
+
+        // Die Leitung bestätigt: die nächste Abfrage des Zustands sendet, was wartet.
+        val clientId = checkNotNull(s.lage).patienten.single().clientId
+        dienste.antworten["zustand"] = Rueckmeldung(200, zustand("aktiv"))
+        dienste.antworten["sichtungSendenKopplung"] =
+            Rueckmeldung(200, """{"patients":[{"client_id":"$clientId","person_id":3,"registration_number":"R-7","result":"new"}]}""")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
+        assertEquals(Phase.Aktiv, m.phase)
+        assertEquals(2, dienste.anfragen("sichtungSendenKopplung").size)
+        assertEquals(Verbindungsstand.VERBUNDEN, s.lage?.verbindung?.stand)
+        assertTrue(checkNotNull(s.lage).offene.isEmpty())
+
+        // „Ich bin raus“: die Verbindung über die Kopplung löst sich, die Sichtung bleibt.
+        dienste.antworten["raus"] = Rueckmeldung(200, "")
+        m.raus()
+        warte()
+        assertEquals(Hubband.Geloest(Loesegrund.KOPPLUNG_BEENDET), s.lage?.band)
+        assertEquals(1, s.lage?.patienten?.size)
+    }
+
+    @Test
+    fun `die Heimat geht nur freigeschaltet an die Sichtung, ohne Dienste gar nichts`() {
+        val dienste = Probedienste(heimat = freigeschaltet().copy(freischaltung = Freischaltung.BEANTRAGT), sichtung = Probesichtung())
+        val m = mit(dienste)
+        m.sichtung.sichtenStarten()
+        m.sichtung.ohneTasche()
+        m.sichtung.erfasse(Sichtungskategorie.SK2)
+        m.sichtung.anHubSenden()
+        warte()
+        assertEquals(emptyList<Any>(), m.sichtung.sendeziele)
+        assertFalse(m.sichtung.hasZieleMitHeimat)
+        assertTrue(dienste.anfragen("sendeziele").isEmpty())
+
+        val frei = Probedienste(heimat = freigeschaltet(), sichtung = Probesichtung())
+        frei.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        val f = mit(frei)
+        f.sichtung.sichtenStarten()
+        f.sichtung.ohneTasche()
+        f.sichtung.erfasse(Sichtungskategorie.SK2)
+        f.sichtung.anHubSenden()
+        warte()
+        assertEquals(listOf(7L), f.sichtung.sendeziele?.map { it.einsatzId })
+        assertEquals("llh_hg_geheim", frei.anfragen("sendeziele").single().schluessel)
     }
 
     private companion object {
