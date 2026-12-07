@@ -128,6 +128,15 @@ describe('istUngelesen (LLH-2289, Marke „Neu“ in der Zeit-Ordnung)', () => {
     expect(istUngelesen(eintrag({ lfd_nr: 11 }), marke({ neue_anzahl: 3 }), ich)).toBe(false);
   });
 
+  it('trägt keine Zeile, solange die eigene Benutzer-ID fehlt (`/me` lädt, offline ohne Cache)', () => {
+    // Sonst trüge jede eigene Zeile über der Marke kurz „Neu“, anders als die Server-Zählung.
+    const ohneMich = { eigeneBenutzerId: undefined, ohneSystem: false };
+    expect(istUngelesen(eintrag({ lfd_nr: 11, erfasser_id: 1 }), m, ohneMich)).toBe(false);
+    expect(istUngelesen(eintrag({ lfd_nr: 11 }), m, { ...ohneMich, eigeneBenutzerId: null })).toBe(
+      false,
+    );
+  });
+
   it('zählt Systemeinträge nur, wenn die Marke sie mitzählt', () => {
     const system = eintrag({ lfd_nr: 12, typ: 'system' });
     expect(istUngelesen(system, m, { eigeneBenutzerId: 1, ohneSystem: true })).toBe(false);

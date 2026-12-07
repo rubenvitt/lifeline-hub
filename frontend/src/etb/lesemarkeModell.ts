@@ -69,7 +69,8 @@ export function lesemarkeImFenster(
  * D4)? Genau, was die Zahl der Lesemarke zählt (`src/etb/lesemarke.rs:laden`), damit Banner und
  * Marken nicht auseinanderlaufen: über der Marke, nicht vom eigenen Konto („wer ihn schrieb, hat
  * ihn gesehen“), ohne Systemeinträge, wenn die Marke ohne sie geladen ist. Ohne gesetzte Marke
- * trägt keine Zeile „Neu“: sonst stünde sie an jeder fremden.
+ * trägt keine Zeile „Neu“: sonst stünde sie an jeder fremden. Ebenso ohne eigene Benutzer-ID
+ * (`/me` lädt, offline ohne Cache): sonst trüge jede eigene Zeile über der Marke kurz „Neu“.
  */
 export function istUngelesen(
   e: EtbEintragAnzeige,
@@ -79,6 +80,7 @@ export function istUngelesen(
   const grenze = marke?.gesichtet_lfd_nr;
   return (
     grenze != null &&
+    opt.eigeneBenutzerId != null &&
     e.lfd_nr > grenze &&
     e.erfasser_id !== opt.eigeneBenutzerId &&
     !(opt.ohneSystem && e.typ === 'system')

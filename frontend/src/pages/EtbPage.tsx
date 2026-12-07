@@ -829,20 +829,21 @@ export default function EtbPage() {
   const markeNr = lesemarkeQuery.data?.gesichtet_lfd_nr;
   /*
    * „Neu“ trägt, was die Zahl der Lesemarke zählt (`istUngelesen`). Ohne gesetzte Marke reicht die
-   * Seite nichts: dann trägt keine Zeile die Marke, und der Hinweis auf Nachträge fragt nicht nach
-   * einer Sichtung, die es nicht gibt.
+   * Seite nichts, ebenso ohne eigene Benutzer-ID (`/me` lädt, offline ohne Cache): sonst trüge jede
+   * eigene Zeile kurz „Neu“, anders als die Zählung des Servers.
    */
   const lesemarkeDaten = lesemarkeQuery.data;
+  const eigeneBenutzerId = benutzer?.id;
   const ungelesen = useMemo(
     () =>
-      ordnung === 'zeit' && lesemarkeDaten?.gesichtet_lfd_nr != null
+      ordnung === 'zeit' && lesemarkeDaten?.gesichtet_lfd_nr != null && eigeneBenutzerId != null
         ? (e: EtbEintragAnzeige) =>
             istUngelesen(e, lesemarkeDaten, {
-              eigeneBenutzerId: benutzer?.id,
+              eigeneBenutzerId,
               ohneSystem: !!filter.ohne_system,
             })
         : undefined,
-    [ordnung, lesemarkeDaten, benutzer?.id, filter.ohne_system],
+    [ordnung, lesemarkeDaten, eigeneBenutzerId, filter.ohne_system],
   );
   /*
    * „Zur Marke springen“ nach Ereigniszeit: zur ersten ungelesenen Zeile in Lesefolge im Fenster.
