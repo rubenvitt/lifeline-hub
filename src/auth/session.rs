@@ -1001,25 +1001,170 @@ mod tests {
         assert_eq!(treffer, 0, "Klartext-Token darf keine Session matchen");
     }
 
+    /// Tage von jetzt bis zur Spalte `spalte` der einzigen Sitzung mit `token`.
+    async fn tage_bis(pool: &SqlitePool, token: &str, spalte: &str) -> f64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT julianday({spalte}) - julianday('now') FROM session WHERE token_hash = ?"
+        )))
+        .bind(hash_token(token))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// Setzt Spalten einer Sitzung per SQL-Ausdruck (`expires_at = datetime('now', '+1 day')` …).
+    async fn setze(pool: &SqlitePool, token: &str, zuweisung: &str) {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE session SET {zuweisung} WHERE token_hash = ?"
+        )))
+        .bind(hash_token(token))
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn ungefaehr(ist: f64, soll: f64) -> bool {
+        (ist - soll).abs() < 0.01
+    }
+
     #[tokio::test]
-    async fn sitzung_laeuft_nach_sitzung_tagen_ab() {
-        // LFH-779: das Cookie-`Max-Age` rechnet mit derselben Konstante. Die Cookie-Tests
-        // pinnen die 7 Tage bewusst als Literal: eine andere Dauer ist eine Entscheidung.
+    async fn neue_sitzung_laeuft_nach_leerlauf_und_hat_hoechstdauer() {
+        // LLH-2322: 7 Tage Leerlauf, 30 Tage höchstens. Bewusst als Literale: eine andere Dauer
+        // ist eine Entscheidung (ADR), kein Nebeneffekt einer Konstante.
         let pool = crate::db::test_pool().await;
         let id = benutzer_anlegen(&pool, 1).await;
-        anlegen(&pool, id, None, Anmeldeweg::Passwort)
+        let token = anlegen(&pool, id, None, Anmeldeweg::Passwort)
             .await
             .unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        let hoechstens = tage_bis(&pool, &token, "hoechstens_bis").await;
+        assert!(ungefaehr(ende, 7.0), "Ende nach 7 Tagen erwartet, war {ende}");
+        assert!(
+            ungefaehr(hoechstens, 30.0),
+            "Höchstdauer 30 Tage erwartet, war {hoechstens}"
+        );
+    }
 
-        let tage: f64 =
-            sqlx::query_scalar("SELECT julianday(expires_at) - julianday('now') FROM session")
+    #[tokio::test]
+    async fn benutzung_schiebt_ende_im_takt() {
+        let pool = crate::db::test_pool().await;
+        let id = benutzer_anlegen(&pool, 1).await;
+        let token = anlegen(&pool, id, None, Anmeldeweg::Passwort)
+            .await
+            .unwrap();
+        setze(
+            &pool,
+            &token,
+            "expires_at = datetime('now', '+1 day'), zuletzt_gesehen_at = datetime('now', '-10 minutes')",
+        )
+        .await;
+        sitzung_aus_token(&pool, &token).await.unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        assert!(ungefaehr(ende, 7.0), "nach Benutzung 7 Tage erwartet, war {ende}");
+    }
+
+    #[tokio::test]
+    async fn benutzung_im_takt_schreibt_nichts() {
+        let pool = crate::db::test_pool().await;
+        let id = benutzer_anlegen(&pool, 1).await;
+        let token = anlegen(&pool, id, None, Anmeldeweg::Passwort)
+            .await
+            .unwrap();
+        setze(
+            &pool,
+            &token,
+            "expires_at = datetime('now', '+1 day'), zuletzt_gesehen_at = datetime('now', '-1 minute')",
+        )
+        .await;
+        sitzung_aus_token(&pool, &token).await.unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        assert!(ungefaehr(ende, 1.0), "innerhalb des Takts unverändert, war {ende}");
+    }
+
+    #[tokio::test]
+    async fn gleiten_endet_an_der_hoechstdauer() {
+        let pool = crate::db::test_pool().await;
+        let id = benutzer_anlegen(&pool, 1).await;
+        let token = anlegen(&pool, id, None, Anmeldeweg::Passwort)
+            .await
+            .unwrap();
+        setze(
+            &pool,
+            &token,
+            "expires_at = datetime('now', '+1 day'), hoechstens_bis = datetime('now', '+2 days'), \
+             zuletzt_gesehen_at = datetime('now', '-10 minutes')",
+        )
+        .await;
+        sitzung_aus_token(&pool, &token).await.unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        assert!(ungefaehr(ende, 2.0), "an der Höchstdauer gekappt, war {ende}");
+    }
+
+    #[tokio::test]
+    async fn gleiten_verkuerzt_nie() {
+        let pool = crate::db::test_pool().await;
+        let id = benutzer_anlegen(&pool, 1).await;
+        let token = anlegen(&pool, id, None, Anmeldeweg::Passwort)
+            .await
+            .unwrap();
+        setze(
+            &pool,
+            &token,
+            "expires_at = datetime('now', '+9 days'), hoechstens_bis = datetime('now', '+20 days'), \
+             zuletzt_gesehen_at = datetime('now', '-10 minutes')",
+        )
+        .await;
+        sitzung_aus_token(&pool, &token).await.unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        assert!(ungefaehr(ende, 9.0), "Gleiten darf nicht verkürzen, war {ende}");
+    }
+
+    #[tokio::test]
+    async fn geraetesitzung_gleitet_nicht() {
+        let pool = crate::db::test_pool().await;
+        let id = benutzer_anlegen(&pool, 1).await;
+        // Kopplung ohne Einsatz: die Sitzungszeile braucht nur ihre Kennung, geprüft wird hier
+        // allein das Fortschreiben.
+        let token = {
+            let mut conn = pool.acquire().await.unwrap();
+            sqlx::query("PRAGMA foreign_keys = OFF")
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+            let token = anlegen_geraet(&mut conn, id, 999, "2099-01-01 00:00:00")
+                .await
+                .unwrap();
+            sqlx::query("PRAGMA foreign_keys = ON")
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+            token
+        };
+        setze(
+            &pool,
+            &token,
+            "expires_at = datetime('now', '+1 day'), zuletzt_gesehen_at = datetime('now', '-10 minutes')",
+        )
+        .await;
+        fortschreiben(&pool, &hash_token(&token)).await.unwrap();
+        let ende = tage_bis(&pool, &token, "expires_at").await;
+        assert!(ungefaehr(ende, 1.0), "Gerätesitzung gleitet nicht, war {ende}");
+        let hoechstens: Option<String> =
+            sqlx::query_scalar("SELECT hoechstens_bis FROM session WHERE token_hash = ?")
+                .bind(hash_token(&token))
                 .fetch_one(&pool)
                 .await
                 .unwrap();
-        assert!(
-            (tage - SITZUNG_TAGE as f64).abs() < 0.01,
-            "Ablauf nach {SITZUNG_TAGE} Tagen erwartet, war {tage}"
-        );
+        assert_eq!(hoechstens, None);
+        let gesehen_alter_min: f64 = sqlx::query_scalar(
+            "SELECT (julianday('now') - julianday(zuletzt_gesehen_at)) * 1440 FROM session \
+             WHERE token_hash = ?",
+        )
+        .bind(hash_token(&token))
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(gesehen_alter_min < 0.5, "zuletzt gesehen trotzdem fortgeschrieben");
     }
 
     #[tokio::test]
