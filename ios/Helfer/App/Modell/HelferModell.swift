@@ -216,13 +216,14 @@ final class HelferModell {
         if let heimat, let schluessel = geraeteschluessel, freischaltung == .freigeschaltet {
             zugang.heimat = .init(server: heimat, schluessel: schluessel)
         }
-        zugang.heimatEntzogen = freischaltung == .entzogen
+        zugang.isHeimatWartet = heimat != nil && freischaltung == .beantragt
+        zugang.isGekoppelt = phase.gekoppelt
         if phase.gekoppelt, let verbindung, let einsatz = zustand?.incident {
             zugang.kopplung = .init(
                 verbindung: verbindung,
                 ziel: Kopplungsziel(
                     server: verbindung.server.absoluteString, einsatzId: einsatz.id, name: einsatz.name),
-                bestaetigt: phase != .unbestaetigt)
+                isBestaetigt: phase != .unbestaetigt)
         }
         return zugang
     }

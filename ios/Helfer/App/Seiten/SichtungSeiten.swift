@@ -185,7 +185,7 @@ struct SichtungUebersicht: View {
             .navigationDestination(for: String.self) { id in
                 PatientSeite(sichtung: sichtung, clientId: id)
             }
-            .sheet(isPresented: $sichtung.zeigtSenden, onDismiss: { sichtung.sendenSchliessen() }) {
+            .sheet(isPresented: $sichtung.isSendenOffen, onDismiss: { sichtung.sendenSchliessen() }) {
                 SendenBlatt(sichtung: sichtung)
             }
         }
@@ -781,14 +781,14 @@ struct SendenBlatt: View {
         .alert(
             Anzeige.sendenFrage(sichtung.sendenFrage?.stichwort ?? ""),
             isPresented: Binding(
-                get: { sichtung.sendenFrage != nil }, set: { if !$0 { sichtung.sendenFrage = nil } })
-        ) {
-            Button(Anzeige.senden) {
-                if let ziel = sichtung.sendenFrage { sichtung.senden(an: ziel) }
-            }
-            .accessibilityIdentifier("senden-ja")
+                get: { sichtung.sendenFrage != nil }, set: { if !$0 { sichtung.sendenFrage = nil } }),
+            presenting: sichtung.sendenFrage
+        ) { ziel in
+            // Das Ziel kommt mit der Rückfrage: das Schließen setzt `sendenFrage` schon zurück.
+            Button(Anzeige.senden) { sichtung.senden(an: ziel) }
+                .accessibilityIdentifier("senden-ja")
             Button(Anzeige.abbrechen, role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text(Anzeige.sendenText)
         }
     }
@@ -810,14 +810,14 @@ struct SendenBlatt: View {
                 }
             }
             .karte()
-        } else if sichtung.zieleLaden || sichtung.sendeziele == nil {
+        } else if sichtung.isZieleLaden || sichtung.sendeziele == nil {
             HStack(spacing: LifelineAbstand.abstandKomfortabelSm) {
                 ProgressView()
                 Text(Anzeige.sendezieleLaden)
                     .schrift(Stil.klein, relativeTo: .subheadline)
                     .foregroundStyle(Farbe.gedaempft)
             }
-        } else if sichtung.zieleMitHeimat {
+        } else if sichtung.hasZieleMitHeimat {
             Text(Anzeige.keineSendeziele)
                 .schrift(Stil.text, relativeTo: .body)
                 .foregroundStyle(Farbe.gedaempft)

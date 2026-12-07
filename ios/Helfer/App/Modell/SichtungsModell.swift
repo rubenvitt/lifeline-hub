@@ -50,22 +50,24 @@ final class SichtungsModell {
             let verbindung: Serververbindung
             let ziel: Kopplungsziel
             /// Die Einsatzleitung hat das Gerät bestätigt (Phase nicht „unbestätigt“).
-            let bestaetigt: Bool
+            let isBestaetigt: Bool
         }
         var heimat: Heimat?
-        /// Die Heimat hat die Freischaltung entzogen: der Weg mit dem Geräteschlüssel ist zu.
-        var heimatEntzogen = false
+        /// Die Freischaltung ist beantragt: der Weg mit dem Geräteschlüssel kommt vielleicht wieder.
+        var isHeimatWartet = false
         var kopplung: Kopplung?
+        /// Eine Kopplung besteht (auch, solange ihr Einsatz noch nicht bekannt ist).
+        var isGekoppelt = false
     }
 
     @ObservationIgnored var zugang: () -> Hubzugang = { Hubzugang() }
     /// Liste „An Hub senden“ offen.
-    var zeigtSenden = false
+    var isSendenOffen = false
     /// Ziele der Liste; `nil`, bis sie einmal geladen ist.
     private(set) var sendeziele: [Sendeziel]?
     /// Die Liste kam mit einer Heimat (sonst „Kein Ziel“, wenn auch keine Kopplung besteht).
-    private(set) var zieleMitHeimat = false
-    private(set) var zieleLaden = false
+    private(set) var hasZieleMitHeimat = false
+    private(set) var isZieleLaden = false
     private(set) var zieleFehler: String?
     /// Rückfrage „An … senden?“ für dieses Ziel.
     var sendenFrage: Sendeziel?
@@ -74,12 +76,14 @@ final class SichtungsModell {
     var nichtMehrSendenFragen = false
 
     @ObservationIgnored private var plan: Task<Void, Never>?
-    @ObservationIgnored private var sendetGerade = false
-    @ObservationIgnored private var nochmal = false
+    @ObservationIgnored private var isSendungUnterwegs = false
+    @ObservationIgnored private var isNachsendenNoetig = false
     @ObservationIgnored private var wiederholung = Wiederholung()
     @ObservationIgnored private var imVordergrund = true
     /// Die nächste quittierte Antwort ist die erste der neuen Verbindung: sie zeigt `uebergabe`.
-    @ObservationIgnored private var ersteAntwort = false
+    @ObservationIgnored private var isErsteAntwortOffen = false
+    /// Die Meldung der letzten Sendung; eine quittierte Antwort nimmt sie wieder weg.
+    @ObservationIgnored private var sendemeldung: String?
 
     @ObservationIgnored private let ablage: Sichtungsablage?
     @ObservationIgnored private let fundortdienst: Fundortdienst?
@@ -188,7 +192,7 @@ final class SichtungsModell {
             lage = neu
             speichern()
             schritt = .gespeichert(clientId: id)
-            planeSenden()
+            scheduleSenden()
             messeFundort(fuer: id)
         }
     }
@@ -201,7 +205,7 @@ final class SichtungsModell {
         case .ok:
             lage = neu
             speichern()
-            planeSenden()
+            scheduleSenden()
         }
         nachsichtenFuer = nil
     }
@@ -212,7 +216,7 @@ final class SichtungsModell {
         guard neu != lage else { return }
         lage = neu
         speichern()
-        planeSenden()
+        scheduleSenden()
     }
 
     /// „Sichtung beenden“ nach der Rückfrage (E6): alles vom Handy.
@@ -220,7 +224,7 @@ final class SichtungsModell {
         plan?.cancel()
         plan = nil
         uebergabe = nil
-        zeigtSenden = false
+        isSendenOffen = false
         sendenFrage = nil
         nichtMehrSendenFragen = false
         ablage?.loeschen()
@@ -255,36 +259,36 @@ final class SichtungsModell {
         meldung = nil
         uebergabe = nil
         sendenFrage = nil
-        zeigtSenden = true
-        Task { await ladeSendeziele() }
+        isSendenOffen = true
+        Task { await loadSendeziele() }
     }
 
     func sendenSchliessen() {
-        zeigtSenden = false
+        isSendenOffen = false
         sendenFrage = nil
     }
 
     /// Die Ziele: der Einsatz der Kopplung ohne Netz, die der Heimat über den Geräteschlüssel. Ein
     /// Fehler lässt die letzte Liste stehen.
-    func ladeSendeziele() async {
-        guard ablage != nil, !zieleLaden else { return }
+    func loadSendeziele() async {
+        guard ablage != nil, !isZieleLaden else { return }
         let z = zugang()
         let kopplung = z.kopplung?.ziel
         guard let heimat = z.heimat else {
             sendeziele = Sendeziel.liste(kopplung: kopplung, heimat: nil, heimatZiele: [])
-            zieleMitHeimat = false
+            hasZieleMitHeimat = false
             zieleFehler = nil
             return
         }
-        zieleLaden = true
-        defer { zieleLaden = false }
+        isZieleLaden = true
+        defer { isZieleLaden = false }
         let rueck = await Serververbindung(server: heimat.server, cookie: nil, schluessel: heimat.schluessel)
             .sendeziele()
         let antwort = entscheideHeimat(status: rueck.status, grund: rueck.grund)
         if antwort == .weiter, let ziele = rueck.dekodiert([Heimatsendeziel].self) {
             sendeziele = Sendeziel.liste(
                 kopplung: kopplung, heimat: heimat.server.absoluteString, heimatZiele: ziele)
-            zieleMitHeimat = true
+            hasZieleMitHeimat = true
             zieleFehler = nil
         } else {
             zieleFehler =
@@ -306,15 +310,15 @@ final class SichtungsModell {
     func senden(an ziel: Sendeziel) {
         sendenFrage = nil
         guard var neu = lage else { return }
-        let bestaetigt = ziel.weg == .geraet || (zugang().kopplung?.bestaetigt ?? false)
+        let bestaetigt = ziel.weg == .geraet || (zugang().kopplung?.isBestaetigt ?? false)
         neu.verbinde(ziel, bestaetigt: bestaetigt, jetzt: jetzt())
         lage = neu
         speichern()
-        zeigtSenden = false
+        isSendenOffen = false
         meldung = nil
-        ersteAntwort = true
+        isErsteAntwortOffen = true
         wiederholung.zuruecksetzen()
-        planeSenden(nach: 0)
+        scheduleSenden(nach: 0)
     }
 
     /// „Nicht mehr senden“ nach der Rückfrage: löst nur die Verbindung; im Hub bleibt alles.
@@ -333,14 +337,14 @@ final class SichtungsModell {
     /// Das `HelferModell` meldet die Bestätigung der Kopplung: was vorgemerkt war, geht jetzt.
     func kopplungBestaetigt() {
         guard let v = lage?.verbindung, v.weg == .kopplung, v.stand == .vorgemerkt else { return }
-        planeSenden(nach: 0)
+        scheduleSenden(nach: 0)
     }
 
     /// Vordergrund: sofort senden, was offen ist; Hintergrund: nichts planen.
     func vordergrund(_ aktiv: Bool) {
         imVordergrund = aktiv
         if aktiv {
-            planeSenden(nach: 0)
+            scheduleSenden(nach: 0)
         } else {
             plan?.cancel()
             plan = nil
@@ -360,7 +364,7 @@ final class SichtungsModell {
 
     /// Senden in `sekunden` planen; ein neuer Plan ersetzt den alten (Änderungen bündeln). Der
     /// Plan wartet nur; die Anfrage läuft in einer eigenen Aufgabe, die kein neuer Plan abbricht.
-    private func planeSenden(nach sekunden: Int = 2) {
+    private func scheduleSenden(nach sekunden: Int = 2) {
         guard ablage != nil, imVordergrund, isVerbunden else { return }
         plan?.cancel()
         plan = Task { [weak self] in
@@ -368,23 +372,23 @@ final class SichtungsModell {
                 try? await Task.sleep(for: .seconds(sekunden))
                 guard !Task.isCancelled else { return }
             }
-            self?.starteSendung()
+            self?.startSendung()
         }
     }
 
     /// Eine Sendung zur Zeit; was währenddessen dazukommt, geht gleich danach.
-    private func starteSendung() {
-        guard !sendetGerade else {
-            nochmal = true
+    private func startSendung() {
+        guard !isSendungUnterwegs else {
+            isNachsendenNoetig = true
             return
         }
-        sendetGerade = true
+        isSendungUnterwegs = true
         Task {
             await sende()
-            sendetGerade = false
-            if nochmal {
-                nochmal = false
-                planeSenden(nach: 0)
+            isSendungUnterwegs = false
+            if isNachsendenNoetig {
+                isNachsendenNoetig = false
+                scheduleSenden(nach: 0)
             }
         }
     }
@@ -397,31 +401,53 @@ final class SichtungsModell {
         case .geraet:
             guard let heimat = z.heimat, Sendeziel.gleicherServer(heimat.server.absoluteString, auftrag.server)
             else {
-                if z.heimatEntzogen { loese(.entzogen) }
+                // Kein Weg mehr mit dem Geräteschlüssel (entzogen, zurückgesetzt, andere Heimat):
+                // lösen, sonst hielte die offene Verbindung die Frist für immer an.
+                if !z.isHeimatWartet { loese(.entzogen) }
                 return
             }
             rueck = await Serververbindung(server: heimat.server, cookie: nil, schluessel: heimat.schluessel)
                 .sendeSichtung(einsatz: auftrag.einsatzId, auftrag)
         case .kopplung:
-            // Ohne Kopplung wartet die Sendung; das Ende meldet `kopplungBeendet`.
             guard let kopplung = z.kopplung, kopplung.ziel.einsatzId == auftrag.einsatzId,
                 Sendeziel.gleicherServer(kopplung.ziel.server, auftrag.server)
-            else { return }
+            else {
+                // Gekoppelt, aber der Einsatz ist noch nicht bekannt: warten. Keine oder eine
+                // andere Kopplung: der Weg ist zu.
+                if !z.isGekoppelt || z.kopplung != nil { loese(.kopplungBeendet) }
+                return
+            }
             rueck = await kopplung.verbindung.sendeSichtung(auftrag)
         }
-        let folge = entscheideSendung(weg: auftrag.weg, status: rueck.status, grund: rueck.grund)
-        let quittungen = folge == .quittiert ? Sendeantwort.dekodiert(rueck.daten)?.patients ?? [] : []
+        var folge = entscheideSendung(weg: auftrag.weg, status: rueck.status, grund: rueck.grund)
+        var quittungen: [Quittungseingang] = []
+        if folge == .quittiert {
+            if let antwort = Sendeantwort.dekodiert(rueck.daten) {
+                quittungen = antwort.patients
+            } else {
+                // 2xx ohne lesbare Antwort: nichts quittiert, eine Meldung statt einer Schleife.
+                folge = .meldung
+            }
+        }
         // Beendet, während die Anfrage lief: nichts mehr anwenden.
         guard var neu = lage else { return }
+        let gilt = neu.verbindung.map {
+            $0.weg == auftrag.weg && $0.einsatzId == auftrag.einsatzId
+                && Sendeziel.gleicherServer($0.server, auftrag.server)
+        } ?? false
         neu.nachSendung(auftrag, folge: folge, quittungen: quittungen)
         if neu != lage {
             lage = neu
             speichern()
         }
+        // Die Antwort einer früheren Verbindung wirkt nicht auf die neue.
+        guard gilt else { return }
         switch folge {
         case .quittiert:
-            if ersteAntwort {
-                ersteAntwort = false
+            if let sendemeldung, meldung == sendemeldung { meldung = nil }
+            sendemeldung = nil
+            if isErsteAntwortOffen {
+                isErsteAntwortOffen = false
                 uebergabe = neu.uebergabeergebnis(quittungen)
             }
             // Was beim Senden schon so war und trotzdem offen blieb, nahm der Hub nicht an:
@@ -431,13 +457,13 @@ final class SichtungsModell {
                 return stand.geaendert == p.geaendert && stand.mitFundort == (p.fundort != nil)
             }
             if unquittiert {
-                planeSenden(nach: wiederholung.naechsterAbstandS())
+                scheduleSenden(nach: wiederholung.naechsterAbstandS())
             } else {
                 wiederholung.zuruecksetzen()
-                if !neu.offene.isEmpty { planeSenden(nach: 0) }
+                if !neu.offene.isEmpty { scheduleSenden(nach: 0) }
             }
         case .wiederholen:
-            planeSenden(nach: wiederholung.naechsterAbstandS())
+            scheduleSenden(nach: wiederholung.naechsterAbstandS())
         case .vorgemerkt:
             break
         case .geloest:
@@ -445,7 +471,9 @@ final class SichtungsModell {
             plan = nil
             uebergabe = nil
         case .meldung:
-            meldung = rueck.fehlertext ?? Anzeige.hubNimmtNicht
+            // Der Satz des Servers kann Kennungen der Patienten nennen; die App sagt es allgemein.
+            sendemeldung = Anzeige.hubNimmtNicht
+            meldung = Anzeige.hubNimmtNicht
         }
     }
 
@@ -473,7 +501,7 @@ final class SichtungsModell {
             guard neu != lage else { return }
             lage = neu
             speichern()
-            planeSenden()
+            scheduleSenden()
         }
     }
 
@@ -557,8 +585,8 @@ final class SichtungsModell {
                     weg: .geraet, server: server, einsatzId: 9, stichwort: "Brand Lager", ort: nil,
                     gefuehrtVon: "ELW Nord", sendbar: false),
             ]
-            zieleMitHeimat = true
-            zeigtSenden = true
+            hasZieleMitHeimat = true
+            isSendenOffen = true
         case .sichtungVerbunden, .sichtungVorgemerkt, .sichtungNichtZustellbar:
             ansicht = .uebersicht
         default:

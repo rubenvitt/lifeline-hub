@@ -308,7 +308,11 @@ class HelferModell(
         } else {
             null
         }
-        return Sendezugang(heimatVerbindung, kopplung)
+        return Sendezugang(
+            heimatVerbindung, kopplung,
+            isHeimatWartet = h != null && h.freischaltung == Freischaltung.BEANTRAGT,
+            isGekoppelt = phase.gekoppelt,
+        )
     }
 
     init {
@@ -1259,10 +1263,12 @@ class HelferModell(
      */
     private fun nachWechsel(vorher: Phase, ortetVorher: Boolean) {
         if (phase == vorher && ortet == ortetVorher) return
-        if (vorher == Phase.Unbestaetigt && phase == Phase.Aktiv) {
-            bestaetigungen += 1
+        if (vorher == Phase.Unbestaetigt && phase.gekoppelt) {
             // Was die Sichtung über die Kopplung vorgemerkt hat, geht jetzt (LLH-2447, E14).
             sichtung.kopplungBestaetigt()
+        }
+        if (vorher == Phase.Unbestaetigt && phase == Phase.Aktiv) {
+            bestaetigungen += 1
         }
         val ruhteVorher = vorher is Phase.Ruht
         if (phase is Phase.Ruht) {

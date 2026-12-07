@@ -274,7 +274,7 @@ fun SichtungEbene(sichtung: SichtungsModell, kamera: Boolean, onSichten: () -> U
                 Ansicht.UEBERSICHT -> {
                     val offen = sichtung.offenerPatient?.let { id -> sichtung.lage?.patient(id) }
                     when {
-                        sichtung.zeigtSenden -> SendenSeite(sichtung)
+                        sichtung.isSendenOffen -> SendenSeite(sichtung)
                         offen != null && sichtung.nachsichtenFuer == offen.clientId -> NachsichtenSeite(sichtung, offen.clientId)
                         offen != null -> PatientSeite(sichtung, offen)
                         else -> SichtungUebersicht(sichtung, onSichten)
@@ -543,9 +543,9 @@ private fun SendenSeite(sichtung: SichtungsModell) {
         sichtung.zieleFehler?.let { Hinweis(it) }
         val ziele = sichtung.sendeziele
         when {
-            ziele == null || (ziele.isEmpty() && sichtung.zieleLaden) ->
+            ziele == null || (ziele.isEmpty() && sichtung.isZieleLaden) ->
                 Text(Anzeige.SENDEZIELE_LADEN, modifier = Modifier.testTag("ziele-laden"), style = Stil.text, color = farbe.gedaempft)
-            ziele.isEmpty() && sichtung.mitHeimat ->
+            ziele.isEmpty() && sichtung.hasZieleMitHeimat ->
                 Text(Anzeige.KEINE_SENDEZIELE, modifier = Modifier.testTag("keine-ziele"), style = Stil.text, color = farbe.gedaempft)
             ziele.isEmpty() -> Karte(modifier = Modifier.testTag("kein-ziel")) {
                 Text(Anzeige.KEIN_ZIEL, style = Stil.kartentitel, color = farbe.text)

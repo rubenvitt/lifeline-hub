@@ -689,7 +689,7 @@ class HelferModellTest {
         m.sichtung.anHubSenden()
         warte()
         assertEquals(emptyList<Any>(), m.sichtung.sendeziele)
-        assertFalse(m.sichtung.mitHeimat)
+        assertFalse(m.sichtung.hasZieleMitHeimat)
         assertTrue(dienste.anfragen("sendeziele").isEmpty())
 
         val frei = Probedienste(heimat = freigeschaltet(), sichtung = Probesichtung())

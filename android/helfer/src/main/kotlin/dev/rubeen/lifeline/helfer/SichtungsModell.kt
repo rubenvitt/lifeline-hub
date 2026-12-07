@@ -50,7 +50,14 @@ import kotlinx.coroutines.withContext
  * Was „An Hub senden“ (LLH-2447) erreicht, vom [HelferModell] geliefert: die Heimat mit dem
  * Geräteschlüssel (nur freigeschaltet) und die Kopplung per Einsatz-QR (nur solange sie besteht).
  */
-data class Sendezugang(val heimat: Verbindung? = null, val kopplung: Kopplungszugang? = null)
+data class Sendezugang(
+    val heimat: Verbindung? = null,
+    val kopplung: Kopplungszugang? = null,
+    /** Die Freischaltung ist beantragt: der Weg mit dem Geräteschlüssel kommt vielleicht wieder. */
+    val isHeimatWartet: Boolean = false,
+    /** Eine Kopplung besteht (auch, solange ihr Einsatz noch nicht bekannt ist). */
+    val isGekoppelt: Boolean = kopplung != null,
+)
 
 /** Die Kopplung mit ihrer Sitzung und ihrem Einsatz; [isBestaetigt] nicht mehr `Unbestaetigt`. */
 data class Kopplungszugang(val verbindung: Verbindung, val ziel: Kopplungsziel, val isBestaetigt: Boolean)
@@ -126,9 +133,9 @@ class SichtungsModell(
         private set
 
     /** Ob beim Laden eine Heimat da war (sonst sagt die leere Liste „Kein Einsatz zum Senden“). */
-    var mitHeimat by mutableStateOf(false)
+    var hasZieleMitHeimat by mutableStateOf(false)
         private set
-    var zieleLaden by mutableStateOf(false)
+    var isZieleLaden by mutableStateOf(false)
         private set
 
     /** Satz zu einer Liste, die sich nicht laden ließ; die alte bleibt. */
@@ -136,7 +143,7 @@ class SichtungsModell(
         private set
 
     /** Die Seite „An Hub senden“ ist offen (über der Übersicht). */
-    var zeigtSenden by mutableStateOf(false)
+    var isSendenOffen by mutableStateOf(false)
         private set
 
     /** Rückfrage „An … senden?“ für dieses Ziel. */
@@ -153,11 +160,13 @@ class SichtungsModell(
 
     /** Der geplante Lauf (Warten, dann Senden); eine laufende Sendung hängt nicht daran. */
     private var sendeplan: Job? = null
-    private var sendetGerade = false
+    private var isSendungUnterwegs = false
+    /** Während einer Sendung kam ein neuer Anlass: gleich danach noch einmal. */
+    private var isNachsendenNoetig = false
     private var imVordergrund = false
 
     /** Die nächste quittierte Antwort ist die erste der neuen Verbindung ([uebergabe]). */
-    private var uebergabeOffen = false
+    private var isUebergabeOffen = false
 
     /** Die Meldung der letzten Sendung; eine quittierte nimmt sie wieder weg. */
     private var sendemeldung: String? = null
@@ -205,7 +214,7 @@ class SichtungsModell(
         uebergabe = null
         offenerPatient = null
         nachsichtenFuer = null
-        zeigtSenden = false
+        isSendenOffen = false
         sendenFrage = null
         ansicht = null
     }
@@ -234,7 +243,7 @@ class SichtungsModell(
     fun zurueck(): Boolean {
         when {
             ansicht == null -> return false
-            ansicht == Ansicht.UEBERSICHT && zeigtSenden -> schliesseSenden()
+            ansicht == Ansicht.UEBERSICHT && isSendenOffen -> schliesseSenden()
             nachsichtenFuer != null -> nachsichtenFuer = null
             ansicht == Ansicht.SICHTEN && schritt is Schritt.Kategorie -> schritt = Schritt.Nummer
             ansicht == Ansicht.SICHTEN -> sichtenFertig()
@@ -282,7 +291,7 @@ class SichtungsModell(
                 lage = aenderung.lage
                 speichern()
                 schritt = Schritt.Gespeichert(ergebnis.clientId)
-                plane(LIVE_MS)
+                scheduleSenden(LIVE_MS)
                 messeFundort(ergebnis.clientId)
             }
         }
@@ -296,7 +305,7 @@ class SichtungsModell(
             is Sichtungsergebnis.Ok -> {
                 lage = aenderung.lage
                 speichern()
-                plane(LIVE_MS)
+                scheduleSenden(LIVE_MS)
             }
         }
         nachsichtenFuer = null
@@ -308,7 +317,7 @@ class SichtungsModell(
         if (neu == alt) return
         lage = neu
         speichern()
-        plane(LIVE_MS)
+        scheduleSenden(LIVE_MS)
     }
 
     /** „Sichtung beenden“ nach der Rückfrage (E6): alles vom Handy. */
@@ -321,11 +330,11 @@ class SichtungsModell(
         beendenFragen = false
         meldung = null
         ansicht = null
-        zeigtSenden = false
+        isSendenOffen = false
         sendenFrage = null
         nichtMehrSendenFragen = false
         uebergabe = null
-        uebergabeOffen = false
+        isUebergabeOffen = false
         sendemeldung = null
         sendeplan?.cancel()
         sendeplan = null
@@ -340,13 +349,13 @@ class SichtungsModell(
         sendenFrage = null
         // Die Seite liegt über der Übersicht (auch von der Karte aus).
         ansicht = Ansicht.UEBERSICHT
-        zeigtSenden = true
-        ladeZiele()
+        isSendenOffen = true
+        loadZiele()
     }
 
     fun schliesseSenden() {
         sendenFrage = null
-        zeigtSenden = false
+        isSendenOffen = false
     }
 
     /** Tipp auf einen Einsatz der Liste: die Rückfrage, nur für sendbare. */
@@ -364,13 +373,13 @@ class SichtungsModell(
         val bestaetigt = ziel.weg == Sendeweg.GERAET || zugang().kopplung?.isBestaetigt == true
         lage = alt.verbinde(ziel, bestaetigt, jetzt())
         speichern()
-        zeigtSenden = false
+        isSendenOffen = false
         meldung = null
         uebergabe = null
-        uebergabeOffen = true
+        isUebergabeOffen = true
         sendemeldung = null
         wiederholung.zuruecksetzen()
-        plane(0)
+        scheduleSenden(0)
     }
 
     /** „Nicht mehr senden“ nach der Rückfrage: löst nur die Verbindung, im Hub bleibt alles. */
@@ -382,19 +391,20 @@ class SichtungsModell(
 
     /** Die Kopplung ist zu Ende ([HelferModell]): eine Verbindung über sie löst sich. */
     fun kopplungBeendet() {
+        laden()
         if (lage?.verbindung?.weg == Sendeweg.KOPPLUNG) loese(Loesegrund.KOPPLUNG_BEENDET)
     }
 
     /** Die Einsatzleitung hat die Anmeldung bestätigt: was über die Kopplung wartet, geht jetzt. */
     fun kopplungBestaetigt() {
-        if (lage?.verbindung?.weg == Sendeweg.KOPPLUNG) plane(0)
+        if (lage?.verbindung?.weg == Sendeweg.KOPPLUNG) scheduleSenden(0)
     }
 
     /** Vordergrund ([HelferModell.szene]): zurück sofort senden; im Hintergrund nichts planen. */
     fun vordergrund(aktiv: Boolean) {
         imVordergrund = aktiv
         if (aktiv) {
-            plane(0)
+            scheduleSenden(0)
         } else {
             sendeplan?.cancel()
             sendeplan = null
@@ -411,18 +421,18 @@ class SichtungsModell(
         speichern()
     }
 
-    private fun ladeZiele() {
+    private fun loadZiele() {
         dienste ?: return
         val z = zugang()
         val kopplung = z.kopplung?.ziel
         val heimat = z.heimat
-        mitHeimat = heimat != null
+        hasZieleMitHeimat = heimat != null
         zieleFehler = null
         if (heimat == null) {
             sendeziele = Sendeziel.liste(kopplung, null, emptyList())
             return
         }
-        zieleLaden = true
+        isZieleLaden = true
         scope.launch {
             try {
                 val rueckmeldung = withContext(io) { heimat.sendeziele() }
@@ -435,7 +445,7 @@ class SichtungsModell(
                     if (sendeziele == null) sendeziele = Sendeziel.liste(kopplung, null, emptyList())
                 }
             } finally {
-                zieleLaden = false
+                isZieleLaden = false
             }
         }
     }
@@ -444,7 +454,7 @@ class SichtungsModell(
      * Plant das Senden in [nachMs] und ersetzt einen geplanten Lauf; nur im Vordergrund, nur mit
      * einer Verbindung, die nicht gelöst ist, und nie ohne [dienste] (Testzustand).
      */
-    private fun plane(nachMs: Long) {
+    private fun scheduleSenden(nachMs: Long) {
         sendeplan?.cancel()
         sendeplan = null
         if (dienste == null || !imVordergrund) return
@@ -452,23 +462,45 @@ class SichtungsModell(
         if (v.stand == Hubstand.GELOEST) return
         sendeplan = scope.launch {
             if (nachMs > 0) delay(nachMs)
-            // Ab hier läuft die Sendung; ein neuer Plan bricht sie nicht ab.
-            sendeplan = null
-            sende()
+            startSendung()
+        }
+    }
+
+    /**
+     * Startet die Sendung in einem eigenen Job, den kein neuer Plan, kein Hintergrund und kein
+     * Lösen abbricht (sonst ginge die Antwort einer schon angekommenen Sendung verloren). Läuft schon
+     * eine, geht das Neue gleich danach.
+     */
+    private fun startSendung() {
+        if (isSendungUnterwegs) {
+            isNachsendenNoetig = true
+            return
+        }
+        isSendungUnterwegs = true
+        scope.launch {
+            try {
+                sende()
+            } finally {
+                isSendungUnterwegs = false
+            }
+            if (isNachsendenNoetig) {
+                isNachsendenNoetig = false
+                scheduleSenden(0)
+            }
         }
     }
 
     /** Eine Sendung der offenen Patienten auf dem Weg der Verbindung; die Folge entscheidet der Kern. */
     private suspend fun sende() {
-        if (sendetGerade) return
+        if (!imVordergrund) return
         val auftrag = lage?.sendeauftrag(jetzt(), verfasser()) ?: return
-        val anfrage = anfrage(auftrag) ?: return
-        sendetGerade = true
-        val rueckmeldung = try {
-            withContext(io) { anfrage() }
-        } finally {
-            sendetGerade = false
+        val z = zugang()
+        val anfrage = anfrage(auftrag, z)
+        if (anfrage == null) {
+            ohneWeg(auftrag, z)
+            return
         }
+        val rueckmeldung = withContext(io) { anfrage() }
         var folge = entscheideSendung(auftrag.weg, rueckmeldung.status, rueckmeldung.grund)
         val quittungen: List<Quittungseingang> = when (folge) {
             Sendefolge.Quittiert -> Sendeantwort.dekodiert(rueckmeldung.text)?.patients ?: run {
@@ -491,18 +523,25 @@ class SichtungsModell(
         if (!gilt) return
         when (folge) {
             Sendefolge.Quittiert -> {
-                wiederholung.zuruecksetzen()
                 if (meldung != null && meldung == sendemeldung) meldung = null
                 sendemeldung = null
-                if (uebergabeOffen) {
-                    uebergabeOffen = false
+                if (isUebergabeOffen) {
+                    isUebergabeOffen = false
                     uebergabe = vorher.uebergabeergebnis(quittungen)
                 }
-                // Was sich während der Sendung geändert hat, gleich hinterher.
-                val geaendert = neu.offene.any { p -> auftrag.staende[p.clientId] != Sendeauftrag.Stand(p.geaendert, p.fundort != null) }
-                if (geaendert) plane(0)
+                // Was beim Senden schon so war und trotzdem offen blieb, nahm der Hub nicht an:
+                // später noch einmal (wie iOS). Was sich währenddessen änderte, geht gleich.
+                val unquittiert = neu.offene.any { p ->
+                    auftrag.staende[p.clientId] == Sendeauftrag.Stand(p.geaendert, p.fundort != null)
+                }
+                if (unquittiert) {
+                    scheduleSenden(wiederholung.naechsterAbstandS() * 1_000L)
+                } else {
+                    wiederholung.zuruecksetzen()
+                    if (neu.offene.isNotEmpty()) scheduleSenden(0)
+                }
             }
-            Sendefolge.Wiederholen -> plane(wiederholung.naechsterAbstandS() * 1_000L)
+            Sendefolge.Wiederholen -> scheduleSenden(wiederholung.naechsterAbstandS() * 1_000L)
             // Wartet auf die Bestätigung ([kopplungBestaetigt]).
             Sendefolge.Vorgemerkt -> Unit
             is Sendefolge.Geloest -> {
@@ -510,17 +549,29 @@ class SichtungsModell(
                 sendeplan = null
             }
             Sendefolge.Meldung -> {
-                val satz = rueckmeldung.fehler.error?.takeIf { it.isNotBlank() } ?: Anzeige.HUB_NIMMT_NICHT
-                sendemeldung = satz
-                meldung = satz
+                // Der Satz des Servers kann Kennungen der Patienten nennen; die App sagt es allgemein.
+                sendemeldung = Anzeige.HUB_NIMMT_NICHT
+                meldung = Anzeige.HUB_NIMMT_NICHT
             }
         }
     }
 
+    /**
+     * Kein Weg für die Verbindung: mit dem Geräteschlüssel (entzogen, zurückgesetzt, andere Heimat)
+     * oder über die Kopplung (keine oder eine andere) lösen, sonst hielte die offene Verbindung die
+     * Frist für immer an. Warten nur, solange die Freischaltung beantragt ist oder der Einsatz der
+     * Kopplung noch nicht bekannt ist.
+     */
+    private fun ohneWeg(auftrag: Sendeauftrag, z: Sendezugang) {
+        when (auftrag.weg) {
+            Sendeweg.GERAET -> if (!z.isHeimatWartet) loese(Loesegrund.ENTZOGEN)
+            Sendeweg.KOPPLUNG -> if (!z.isGekoppelt || z.kopplung != null) loese(Loesegrund.KOPPLUNG_BEENDET)
+        }
+    }
+
     /** Die Anfrage für [auftrag] auf ihrem Weg; `null`, wenn Heimat oder Kopplung dieser Verbindung fehlen. */
-    private fun anfrage(auftrag: Sendeauftrag): (() -> Rueckmeldung)? {
+    private fun anfrage(auftrag: Sendeauftrag, z: Sendezugang): (() -> Rueckmeldung)? {
         val body = auftrag.kodiert()
-        val z = zugang()
         return when (auftrag.weg) {
             Sendeweg.GERAET -> z.heimat
                 ?.takeIf { Sendeziel.gleicherServer(it.server.text, auftrag.server) }
@@ -567,7 +618,7 @@ class SichtungsModell(
             if (neu == alt) return@launch
             lage = neu
             speichern()
-            plane(LIVE_MS)
+            scheduleSenden(LIVE_MS)
         }
     }
 
@@ -647,8 +698,8 @@ class SichtungsModell(
             }
             Testzustand.SICHTUNG_SENDEN -> {
                 ansicht = Ansicht.UEBERSICHT
-                zeigtSenden = true
-                mitHeimat = true
+                isSendenOffen = true
+                hasZieleMitHeimat = true
                 sendeziele = Sendeziel.liste(
                     null,
                     BEISPIEL_HUB,
