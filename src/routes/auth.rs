@@ -591,13 +591,14 @@ pub async fn me(
                 .kennung,
         ),
     };
-    let mut conn = state.pool.acquire().await?;
-    let betreiber = state.betreiber.ist_betreiber(&mut conn, &benutzer).await?;
     let sitzung = sitzung.map(|SitzungKennung(k)| k);
+    // Vor `conn`: zwei gleichzeitig gehaltene Verbindungen erschöpfen einen kleinen Pool (503).
     let sitzung_endet_spaetestens = match &sitzung {
         Some(k) => session::hoechstens_bis_zu(&state.pool, k).await?,
         None => None,
     };
+    let mut conn = state.pool.acquire().await?;
+    let betreiber = state.betreiber.ist_betreiber(&mut conn, &benutzer).await?;
     Ok(Json(MeAntwort {
         benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
