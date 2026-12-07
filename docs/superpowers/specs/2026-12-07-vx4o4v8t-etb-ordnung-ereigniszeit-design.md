@@ -86,7 +86,8 @@ Nach Nummer steht er am Ende, nach Zeit dort, wo das Ereignis geschah.
   Nachtrag-Marke (`istNachgetragen`). Bei gleicher Ereigniszeit entscheidet die Nummer (aufsteigend).
 - **V3 Gepufferte Zeilen** (noch nicht gesendet oder abgelehnt, ohne Nummer) stehen in beiden
   Ordnungen ganz unten, wie heute. Sie sind noch nicht im Buch.
-- **V4 Erkennbarkeit:** ein Umschalter „Nr. | Zeit“ in der Filterleiste und ein Pfeil an der
+- **V4 Erkennbarkeit:** ein Umschalter „Nr. | Zeit“ im Seitenkopf (Umsetzung: in der Filterleiste
+  brach die Leiste bei 1180 px um) und ein Pfeil an der
   ordnenden Spalte im Spaltenkopf (nach dem Builder-Check: nur wo es ihn gibt, kompakte Dichte ab
   `lg`). Unter `md` steht die Wahl im Menü „Weitere“.
 - **V5 Druck** ordnet immer nach Nummer.
@@ -218,9 +219,11 @@ Eigenschaft.
 
 ### Client: Bedienung und Erkennbarkeit (V4)
 
-- **Ab `md`:** In der Filterleiste (`EtbFilterleiste`) steht am Ende eine `Segmentleiste` mit dem
+- **Ab `md`:** Im Seitenkopf, vor dem Sendestatus, steht eine `Segmentleiste` mit dem
   Namen „Ordnung der Zeitachse“ und den Werten „Nr.“ und „Zeit“, Beschreibung „nach laufender
-  Nummer“ bzw. „nach Ereigniszeit“.
+  Nummer“ bzw. „nach Ereigniszeit“. (Nachtrag aus der Umsetzung, 07.12.2026: geplant war das Ende
+  der Filterleiste; dort brach sie bei 1180 px in eine zweite Zeile um und verletzte
+  `rahmen-stehen-bleiben.spec.ts`. Die Filterleiste bleibt unverändert.)
 - **Spaltenkopf, wo es ihn gibt:** `EtbSpaltenkopf` steht nur in der Zeilenform `spalten` (kompakte
   Dichte ab `lg`, `etb/etbSpalten.ts:etbZeilenform`). Dort trägt die ordnende Spalte („Nr.“ oder
   „Zeit“) einen kleinen Pfeil nach oben (aufsteigend, das Älteste oben) mit zugänglichem Namen
