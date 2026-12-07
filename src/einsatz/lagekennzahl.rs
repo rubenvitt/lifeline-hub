@@ -159,37 +159,48 @@ pub async fn waehlen(
     benutzer_id: i64,
     gewaehlt: &[Lagekennzahl],
 ) -> Result<WahlErgebnis, AppError> {
+    crate::write_retry!(pool, |conn| {
+        waehlen_tx(conn, einsatz_id, benutzer_id, gewaehlt).await
+    })
+}
+
+/// [`waehlen`] in der Transaktion des Aufrufers; der Demo-Import wählt so die Reihe einer Lage
+/// (LLH-2316, Muster LFH-690 D5).
+pub async fn waehlen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    gewaehlt: &[Lagekennzahl],
+) -> Result<WahlErgebnis, AppError> {
     let wire = serde_json::to_string(&gewaehlt.iter().map(|k| k.as_str()).collect::<Vec<_>>())
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    crate::write_retry!(pool, |conn| {
-        let vorher = lesen(conn, einsatz_id).await?;
-        sqlx::query(
-            "DELETE FROM einsatz_lagekennzahl_wahl WHERE einsatz_id = ? \
-             AND kennzahl NOT IN (SELECT value FROM json_each(?))",
-        )
-        .bind(einsatz_id)
-        .bind(&wire)
-        .execute(&mut *conn)
-        .await?;
-        sqlx::query(
-            "INSERT INTO einsatz_lagekennzahl_wahl (einsatz_id, kennzahl, gewaehlt_von_id) \
-             SELECT ?, value, ? FROM json_each(?) WHERE true \
-             ON CONFLICT(einsatz_id, kennzahl) DO NOTHING",
-        )
-        .bind(einsatz_id)
-        .bind(benutzer_id)
-        .bind(&wire)
-        .execute(&mut *conn)
-        .await?;
-        let nachher = lesen(conn, einsatz_id).await?;
-        Ok(WahlErgebnis {
-            gewaehlt: nachher
-                .iter()
-                .copied()
-                .filter(|k| k.ist_waehlbar())
-                .collect(),
-            umgeschaltet: nachher != vorher,
-        })
+    let vorher = lesen(conn, einsatz_id).await?;
+    sqlx::query(
+        "DELETE FROM einsatz_lagekennzahl_wahl WHERE einsatz_id = ? \
+         AND kennzahl NOT IN (SELECT value FROM json_each(?))",
+    )
+    .bind(einsatz_id)
+    .bind(&wire)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "INSERT INTO einsatz_lagekennzahl_wahl (einsatz_id, kennzahl, gewaehlt_von_id) \
+         SELECT ?, value, ? FROM json_each(?) WHERE true \
+         ON CONFLICT(einsatz_id, kennzahl) DO NOTHING",
+    )
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .bind(&wire)
+    .execute(&mut *conn)
+    .await?;
+    let nachher = lesen(conn, einsatz_id).await?;
+    Ok(WahlErgebnis {
+        gewaehlt: nachher
+            .iter()
+            .copied()
+            .filter(|k| k.ist_waehlbar())
+            .collect(),
+        umgeschaltet: nachher != vorher,
     })
 }
 

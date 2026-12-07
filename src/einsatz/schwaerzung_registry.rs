@@ -2778,6 +2778,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("erledigt_at", G_ZEIT),
             retain("angelegt_von_id", G_FK),
             retain("angelegt_at", G_ZEIT),
+            // LLH-2494: Kennung des Geräts für das Nachsenden eines vorgemerkten Anrufs.
+            retain("client_id", G_IDEMPOTENZ),
         ],
     },
     TabellenRegel {

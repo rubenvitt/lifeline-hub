@@ -778,3 +778,38 @@ describe('OfflineRecoveryDrawer: Fehler am Ort (LFH-1077)', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('OfflineRecoveryDrawer: abgelehnter Anruf am Informationstelefon (LLH-2494)', () => {
+  it('nennt das Anliegen, zeigt den Grund und reiht mit derselben client_id erneut ein', async () => {
+    const aktion = {
+      art: 'anruf' as const,
+      daten: {
+        anliegen: 'vermisstensuche' as const,
+        anrufer_name: 'K. Meyer',
+        rueckruf: '0171 000000',
+        rueckruf_noetig: true,
+        client_id: 'anruf-abgelehnt',
+        eingang_at: '2026-12-06 12:12:00',
+      },
+    };
+    await schreibaktionEinreihen(11, 7, aktion);
+    const [anruf] = await schreibaktionenLaden(11, 7);
+    await schreibaktionAblehnen(11, anruf, 'Einsatz ist abgeschlossen');
+
+    render(
+      <App>
+        <OfflineRecoveryDrawer open onClose={vi.fn()} benutzerId={11} />
+      </App>,
+    );
+
+    expect(await screen.findByText('Abgelehnter Anruf: Vermisstensuche')).toBeInTheDocument();
+    expect(screen.getByText('Einsatz ist abgeschlossen')).toBeInTheDocument();
+    // Der Beleg zeigt alles, was erfasst wurde, auch die Rückrufnummer.
+    expect(screen.getByText(/"rueckruf": "0171 000000"/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Erneut versuchen/ }));
+    await waitFor(async () =>
+      expect((await schreibaktionenLaden(11, 7)).map((z) => z.aktion)).toEqual([aktion]),
+    );
+  });
+});

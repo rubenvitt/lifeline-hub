@@ -27,8 +27,9 @@ Lagebesprechung; Namen darin (Besatzung der Ablösung, Zeichnender der Skizze) u
 (Entscheidung Ruben 06.12.2026). Von den Meldungen zählen nur die Rückmeldungen, vom
 Fernmeldewesen der Kommunikationsplan (LFH-848; seit LLH-1180 unter dem Prefix des
 Fernmeldewesens, nicht des Stabs) und die Skizze, von den Erinnerungen nur die offenen und die
-Kennzahlen (abgeschlossene nicht). Gespeichert wird in einer eigenen IndexedDB `lifeline-lagebild`
-(`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie über Workbox auf URL-Ebene.
+Kennzahlen (abgeschlossene nicht), vom Informationstelefon nur die Zählung (LLH-2494; Liste und
+Anrufe tragen Namen und Rückrufnummern). Gespeichert wird in einer eigenen IndexedDB
+`lifeline-lagebild` (`offline/lagebildSpeicher.ts`, genau ein Datensatz je Gerät), nie über Workbox auf URL-Ebene.
 `lagebildOffline.guard.test.ts` vergleicht die Liste mit **jedem** verwalteten Prefix. Ein neuer
 Prefix landet also nicht still auf der Platte, er muss aufgenommen oder ausdrücklich
 draußen gelassen werden.
@@ -297,6 +298,11 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   Ausgabe. Ablehnungen nennen im Wiederherstellungsbereich das Objekt (`bezeichnung`, beim
   Eintreffen dazu `name`, bei einer Ausgabe an einer Stelle deren Namen aus `stellen[]` der
   Verpflegung, LLH-1298), nie nur Kennungen.
+- **Ein Anruf am Informationstelefon wird vorgemerkt** (LLH-2494, `erfasseAnrufOfflineFaehig`,
+  Art `anruf`): `mitErfassungszeitOfflineFaehig` füllt das Zeitfeld der Route (`zeitFeld`, hier
+  `eingang_at`), sonst `zeitpunkt_at`. Die Aktion trägt Name und Rückrufnummer des Anrufers;
+  Liste, Wiederherstellungsbereich und Hinweisband nennen nur das Anliegen (Notiz im Band wie bei
+  einer Meldung), der Beleg einer Ablehnung alles. Einzelheiten: `infotelefon/AGENTS.md`.
 - **„Alle gelesen“ der Eingänge wird vorgemerkt, nicht gesperrt** (LLH-1422,
   `saveEingaengeGelesenOfflineCapable`, Spec `benachrichtigungen`, „Verlauf ohne Netz“): Aktion
   `eingaenge_gelesen` mit `bis_id`, ohne `client_id` und Erfassungszeit, weil der Server nur

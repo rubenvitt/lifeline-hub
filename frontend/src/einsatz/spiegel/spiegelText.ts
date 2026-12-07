@@ -8,12 +8,14 @@ import type {
   SpiegelAntragAnzeige,
 } from '../../api/types';
 import type { PersonEintragAktion } from '../../offline/personEintrag';
+import { ANLIEGEN_LABEL } from '../../infotelefon/labels';
 import { vormerkungText } from '../../personen/personEintragSpeichern';
 import {
   betreuungsstellePfad,
   bereitstellungsraumDetailPfad,
   etbPfad,
   evakuierungsbezirkPfad,
+  infotelefonPfad,
   meldungenPfad,
   personDetailPfad,
   personenPfad,
@@ -109,6 +111,7 @@ const ART_WORT: Readonly<Record<string, string>> = {
   abmeldung: 'Abmeldung',
   eintreffen: 'Eintreffen',
   ausgabe: 'Verpflegungsausgabe',
+  anruf: 'Anruf',
 };
 
 export function antragArtWort(art: string): string {
@@ -227,6 +230,17 @@ export function antragDatenText(
       return d != null && typeof d === 'object' && (d as { unangemeldet?: unknown }).unangemeldet
         ? 'unangemeldete Kraft'
         : 'Kraft';
+    case 'anruf': {
+      // LLH-2494: Anliegen und Notiz; Name und Rückrufnummer des Anrufers nicht ins Band.
+      const anliegen = zeichenkette(d, 'anliegen');
+      const wort =
+        anliegen != null && Object.prototype.hasOwnProperty.call(ANLIEGEN_LABEL, anliegen)
+          ? ANLIEGEN_LABEL[anliegen as keyof typeof ANLIEGEN_LABEL]
+          : null;
+      if (wort == null) return '';
+      const notiz = zeichenkette(d, 'notiz');
+      return [wort, notiz ? auszug(notiz, voll) : null].filter(Boolean).join(': ');
+    }
     default:
       return '';
   }
@@ -283,6 +297,8 @@ export function antragErfassungsort(
       const zid = zielZahl(a.ziel, 'zid');
       return zid == null ? null : verpflegungAusgabePfad(einsatzId, zid);
     }
+    case 'anruf':
+      return infotelefonPfad(einsatzId, { neu: true });
     default:
       return null;
   }

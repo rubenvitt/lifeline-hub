@@ -20,7 +20,8 @@ Einsatzleitung und Führungspersonal.
 
 Unter „Schichtplan“ plant die Führung im Voraus, wer wann an welchem Posten steht: je Einheit,
 Unfallhilfsstelle und Pause eine Zeile, die Zeit läuft nach rechts. Ein Einsatz der Art
-Sanitätsdienst öffnet die Ablösung gleich auf dieser Ansicht.
+Sanitätsdienst oder einer, der schon einen Schichtplan hat, öffnet die Ablösung gleich auf dieser
+Ansicht.
 
 ## Abläufe
 

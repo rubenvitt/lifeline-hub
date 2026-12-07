@@ -169,10 +169,6 @@ describe('istLagebildOfflineKey', () => {
   });
 
   // Gehört zu LLH-2494 (Anruf vormerken): bis dahin bleibt das ganze Modul draußen.
-  it('nimmt das Informationstelefon weiter nicht offline (LLH-2494)', () => {
-    expect(istLagebildOfflineKey(einsatzKeys.infotelefonZaehler(7))).toBe(false);
-  });
-
   it('nimmt unter dem alten Stab-Prefix nichts offline (LLH-1180, i6k6mzed)', () => {
     expect(istLagebildOfflineKey(['einsatz-stab', 7, 'kommunikationsplan'])).toBe(false);
     expect(istLagebildOfflineKey(['einsatz-stab', 7])).toBe(false);
@@ -378,5 +374,14 @@ describe('Sperrmarke nach Rechteentzug (design.md D6)', () => {
     qc.setQueryData(einsatzKeys.einheiten(7), []);
     lagebildSperren(qc, einsatzKeys.personen(7), 'prefix');
     expect(geschriebeneKeys(qc)).toEqual([einsatzKeys.einheiten(7)]);
+  });
+});
+
+describe('Informationstelefon ohne Netz (LLH-2494)', () => {
+  it('hält die Zählung vor, nicht Liste und einzelne Anrufe', () => {
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonZaehler(7))).toBe(true);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonListe(7, 'alle'))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefonAnruf(7, 1))).toBe(false);
+    expect(istLagebildOfflineKey(einsatzKeys.infotelefon(7))).toBe(false);
   });
 });

@@ -38,6 +38,7 @@ use super::{DemoBericht, DemoLage, DemoVorgang};
 use crate::error::AppError;
 use crate::katalog::StatusKategorie;
 
+mod einsatzplan;
 mod module;
 
 /// Ergebnis eines gelungenen Imports; die Route (Block 5) baut daraus den Status.
@@ -145,6 +146,12 @@ pub async fn importieren_mit_konten_tx(
     )
     .await?;
 
+    // 3a. Gewählte Lagebild-Reihen der Lage (LLH-2316), wie über „Lagekennzahlen wählen“.
+    if !sz.lagekennzahlen.is_empty() {
+        crate::einsatz::lagekennzahl::waehlen_tx(conn, einsatz_id, admin_id, sz.lagekennzahlen)
+            .await?;
+    }
+
     // 4. Der Kopf braucht die Einsatz-ID. Der Bericht ist vorläufig und wird am Ende ersetzt;
     //    die Transaktion macht ihn nie sichtbar.
     let importiert_at = crate::zeit::formatiere(jetzt);
@@ -244,6 +251,9 @@ pub async fn importieren_mit_konten_tx(
         ablauf.schritt(conn, schritt, &zeit).await?;
         letzte_etb_id = uhr_stellen(conn, einsatz_id, letzte_etb_id, &zeit).await?;
     }
+
+    // 6. Der Schichtplan (LLH-2316) teilt die Einheiten des Drehbuchs ein, entsteht also danach.
+    ablauf.einsatzplan(conn, sz.einsatzplan).await?;
 
     // 6a. Rückmeldungen des Drehbuchs, die schon beim Import überfällig sind, gelten als gemeldet
     //     (LLH-1425, D10): der erste Takt danach meldet nicht jede Einheit auf Vorrat.

@@ -749,6 +749,33 @@ async fn beide_lagen_nebeneinander_ueber_http() {
         "ÜBUNG – Sanitätsdienst Stadtfest Musterstadt"
     );
     assert_eq!(lage(&fest, "stadtfest")["bericht"]["vorgang"], "importiert");
+    // Das Stadtfest zeigt die Eigenheiten eines Sanitätsdienstes (LLH-2316): Reihe
+    // „Sanitätsdienst“ im Kopf, ein Schichtplan an beiden Streifen, und bleibt eine Übung.
+    let (s, kopf) = common::anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e_fest}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{kopf}");
+    assert_eq!(kopf["einsatzart"], "uebung");
+    assert_eq!(
+        kopf["lagekennzahlen"],
+        serde_json::json!(["sanitaetsdienst"]),
+        "{kopf}"
+    );
+    let (s, plan) = common::anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{e_fest}/reliefs/shift-plan"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{plan}");
+    assert_eq!(plan["bloecke"].as_array().map(Vec::len), Some(4), "{plan}");
     // Jede Lage trägt ihren eigenen Bericht: das Stadtfest legt zwei Fahrzeuge an, der
     // Starkregen mehr.
     let fahrzeuge = |l: &Value| {

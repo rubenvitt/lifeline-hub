@@ -413,7 +413,25 @@ pub struct Szenario {
     pub planung: Option<&'static super::planung::PlanungVorlage>,
     /// Einsatzort (LLH-2316): „Wetter & Pegel“ zeigt das Wetter dort; `None` = ohne Ort.
     pub einsatzort: Option<EinsatzortVorlage>,
+    /// Gewählte Lagebild-Reihen (LLH-2316), vom Import-Admin direkt nach der Anlage gewählt wie
+    /// über „Lagekennzahlen wählen“; leer = keine Wahl. Kein ETB (die Wahl schreibt keins).
+    pub lagekennzahlen: &'static [crate::einsatz::lagekennzahl::Lagekennzahl],
+    /// Schichtplan des Demo-Einsatzes (LLH-2316); leer = ohne Plan. Entsteht nach dem Drehbuch,
+    /// weil er dessen Einheiten einteilt; Zeiten relativ zum Import ([`EinsatzplanBlockVorlage`]).
+    pub einsatzplan: &'static [EinsatzplanBlockVorlage],
     pub drehbuch: &'static [Schritt],
+}
+
+/// Ein Block im Schichtplan des Demo-Einsatzes (LLH-2316): an der Einheit (Szenario-Schlüssel)
+/// mit Stamm-Personal (Szenario-Schlüssel). `von_min`/`bis_min` zählen ab dem Anker, dem
+/// Importzeitpunkt auf die Viertelstunde abgerundet (Raster des Plans), damit jeder Block im
+/// Raster liegt, gleich wann importiert wird.
+#[derive(Debug, Clone, Copy)]
+pub struct EinsatzplanBlockVorlage {
+    pub einheit: &'static str,
+    pub von_min: i64,
+    pub bis_min: i64,
+    pub personal: &'static [&'static str],
 }
 
 impl Szenario {
@@ -2207,6 +2225,8 @@ pub const STARKREGEN: Szenario = Szenario {
         adresse: "Mühlbachweg, 99999 Musterstadt",
         punkt: (10.246, 50.954),
     }),
+    lagekennzahlen: &[],
+    einsatzplan: &[],
     drehbuch: DREHBUCH,
 };
 

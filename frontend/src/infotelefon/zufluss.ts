@@ -74,9 +74,9 @@ function nachgerueckt(a: Stelle, gefroren: Einfrierstand, kopfImFenster: boolean
 }
 
 /**
- * `hierErfasst`: Kennungen der Anrufe, die die Erfassung auf diesem Gerät zurückbekam. Das
- * Informationstelefon erfasst nicht ohne Netz, die Kennung steht also mit der Antwort fest; eine
- * `client_id` wie im ETB braucht es dafür nicht. `kopfImFenster`: die neueste Seite ist geladen.
+ * `hierErfasst`: Kennungen der Anrufe, die die Erfassung auf diesem Gerät zurückbekam, direkt
+ * oder beim Nachsenden eines vorgemerkten Anrufs (LLH-2494, `meldeOfflineSchreibaktionGesendet`).
+ * `kopfImFenster`: die neueste Seite ist geladen.
  */
 export function teileZufluss(
   anrufe: readonly InfotelefonAnruf[],

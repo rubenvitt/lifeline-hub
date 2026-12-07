@@ -8,6 +8,7 @@ import {
 import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis';
 import { ApiError, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
+import { erfasseAnruf, type AnrufEingabe } from '../api/infotelefon';
 import { legePersonAn, type PersonAnlegenEingabe } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
 import type {
@@ -19,6 +20,7 @@ import type {
   EintreffenEingabe,
   EintreffenErgebnis,
   Haushalt,
+  InfotelefonAnruf,
   Meldung,
   NeueMeldung,
   Person,
@@ -135,16 +137,21 @@ interface SchreibZiel {
   bezeichnung: string;
 }
 
+/** Feld, in dem eine Route ihre Erfassungszeit annimmt: `zeitpunkt_at`, beim Anruf am
+ *  Informationstelefon `eingang_at` (LLH-2494). */
+type ZeitFeld = 'zeitpunkt_at' | 'eingang_at';
+
 /**
  * Setzt die `client_id` einmal und nimmt den Erfassungszeitpunkt nach der Serveruhr (LFH-705);
- * `vormerkenMitZeit` schreibt die Kopie mit diesem Zeitpunkt in die Queue, falls keiner
- * eingetragen ist. Geteilt vom Senden-oder-Vormerken und vom direkten Vormerken (LLH-1032).
+ * `vormerkenMitZeit` schreibt die Kopie mit diesem Zeitpunkt in `zeitFeld` in die Queue, falls
+ * keiner eingetragen ist. Geteilt vom Senden-oder-Vormerken und vom direkten Vormerken (LLH-1032).
  */
-function vormerkbar<E extends { client_id?: string | null; zeitpunkt_at?: string | null }>(
+function vormerkbar<E extends { client_id?: string | null } & Partial<Record<ZeitFeld, unknown>>>(
   benutzerId: number,
   einsatzId: number,
   eingabe: E,
   aktion: (daten: E) => Parameters<typeof schreibaktionEinreihen>[2],
+  zeitFeld: ZeitFeld = 'zeitpunkt_at',
 ) {
   const erfasst = alsBackendZeit(serverJetzt());
   const daten: E = { ...eingabe, client_id: clientId(eingabe.client_id) };
@@ -152,7 +159,7 @@ function vormerkbar<E extends { client_id?: string | null; zeitpunkt_at?: string
     vormerken(
       benutzerId,
       einsatzId,
-      aktion({ ...daten, zeitpunkt_at: daten.zeitpunkt_at ?? erfasst }),
+      aktion({ ...daten, [zeitFeld]: daten[zeitFeld] ?? erfasst }),
       daten.client_id!,
       grund,
     );
@@ -172,7 +179,7 @@ function vormerkbar<E extends { client_id?: string | null; zeitpunkt_at?: string
  * (LFH-705): sonst scheiterte er auf einem vorgehenden Gerät am Zukunftsriegel des Servers.
  */
 async function mitErfassungszeitOfflineFaehig<
-  E extends { client_id?: string | null; zeitpunkt_at?: string | null },
+  E extends { client_id?: string | null } & Partial<Record<ZeitFeld, unknown>>,
   T,
 >(
   benutzerId: number,
@@ -180,8 +187,9 @@ async function mitErfassungszeitOfflineFaehig<
   eingabe: E,
   senden: (daten: E) => Promise<T>,
   aktion: (daten: E) => Parameters<typeof schreibaktionEinreihen>[2],
+  zeitFeld: ZeitFeld = 'zeitpunkt_at',
 ): Promise<OfflineSchreibErgebnis<T>> {
-  const { daten, vormerkenMitZeit } = vormerkbar(benutzerId, einsatzId, eingabe, aktion);
+  const { daten, vormerkenMitZeit } = vormerkbar(benutzerId, einsatzId, eingabe, aktion, zeitFeld);
   if (!navigator.onLine) return vormerkenMitZeit('offline');
   try {
     return gesendetOderBeantragt(await senden(daten));
@@ -316,6 +324,29 @@ export function erfasseEintreffenOfflineFaehig(
         queueSendOptionen(benutzerId, aktuelleSpeicherKennung()),
       ),
     (daten) => ({ art: 'eintreffen', br_id: br.id, bezeichnung: br.bezeichnung, name, daten }),
+  );
+}
+
+/**
+ * Anruf am Informationstelefon senden oder mit Erfassungszeit vormerken (LLH-2494, Entwurf
+ * LLH-2315, Paket D). Das Telefon klingelt ohne Netz weiter: der Anruf geht in die Warteschlange,
+ * sein Eingang ist der Zeitpunkt der Erfassung nach der Serveruhr (`eingang_at`), außer die Person
+ * hat eine Uhrzeit eingetragen. Die `client_id` steht vor dem ersten Versuch fest; der Server
+ * liefert für sie bei jeder Wiederholung denselben Anruf. Der Rückrufstatus bleibt online.
+ */
+export function erfasseAnrufOfflineFaehig(
+  benutzerId: number,
+  einsatzId: number,
+  eingabe: AnrufEingabe,
+): Promise<OfflineSchreibErgebnis<InfotelefonAnruf>> {
+  return mitErfassungszeitOfflineFaehig(
+    benutzerId,
+    einsatzId,
+    eingabe,
+    (daten) =>
+      erfasseAnruf(einsatzId, daten, queueSendOptionen(benutzerId, aktuelleSpeicherKennung())),
+    (daten) => ({ art: 'anruf', daten }),
+    'eingang_at',
   );
 }
 

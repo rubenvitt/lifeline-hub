@@ -11,6 +11,7 @@ import { isAntragAngenommen, type AntragAngenommen } from '../api/antragEreignis
 import { ApiError, fehlerText, queueSendOptionen } from '../api/client';
 import { bucheEintreffen } from '../api/einsatzBereitstellungsraum';
 import { erfasseEtb } from '../api/etb';
+import { erfasseAnruf } from '../api/infotelefon';
 import { legePersonAn } from '../api/einsatzPerson';
 import { legeMeldungAn } from '../api/meldungen';
 import { einsatzKeys } from '../api/queryKeys';
@@ -288,6 +289,28 @@ export function useOfflineSync(benutzerId?: number, instanz?: string): void {
             await qc.invalidateQueries({
               queryKey: einsatzKeys.benachrichtigungVerlauf(einsatzId),
             });
+            await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
+          } else if (aktion.art === 'anruf') {
+            // LLH-2494: dieselbe `client_id` wie beim ersten Versuch; hat der Server den Anruf
+            // schon (abgerissene Antwort, auch nach dem Einsatzabschluss), liefert er ihn erneut.
+            // Ablehnungen (Einsatz abgeschlossen 409, Rechte 403, Eingabe 422) gehen unten in den
+            // Wiederherstellungsbereich.
+            const einsatzId = element.wert.einsatz_id;
+            const ergebnis = await erfasseAnruf(einsatzId, aktion.daten, optionen);
+            if (!montiert.current || aktiverBenutzer.current !== aktuelleIdentitaet) break;
+            // Am Spiegel ist der Anruf beantragt, nicht im Protokoll; sonst steht er in Liste und
+            // Kennzahlen, BEVOR „Nicht gesendet“ verschwindet. Der Abruf wirft nicht.
+            if (!isAntragAngenommen(ergebnis)) {
+              // Erst die Kennung melden, dann neu laden: sonst hielte die eingefrorene Liste den
+              // eigenen Anruf als fremden hinter dem Banner zurück.
+              meldeOfflineSchreibaktionGesendet({
+                art: 'anruf',
+                benutzerId: aktuellerBenutzerId,
+                einsatzId,
+                anrufId: ergebnis.id,
+              });
+              await qc.invalidateQueries({ queryKey: einsatzKeys.infotelefon(einsatzId) });
+            }
             await schreibaktionEntfernen(aktuellerBenutzerId, element.wert.id!);
           } else if (isPersonEintrag(aktion)) {
             // LLH-1138, design.md D8: Sichtung, Verbleib, Notiz, Transport, Maßnahme, Verletzung.

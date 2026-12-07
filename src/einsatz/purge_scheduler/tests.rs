@@ -1421,6 +1421,7 @@ async fn schwaerzung_infotelefon_leert_freitexte_und_haelt_struktur() {
                     rueckruf: nummer.map(str::to_string),
                     rueckruf_noetig: noetig,
                     eingang_at: "2026-01-01 11:00:00".into(),
+                    client_id: None,
                 },
             )
             .await
