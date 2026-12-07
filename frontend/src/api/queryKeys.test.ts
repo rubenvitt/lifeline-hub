@@ -12,6 +12,7 @@ import {
   istKeyDesEinsatzes,
   istLagebildOfflineKey,
   istRueckmeldungenKey,
+  istFesteEtbAnsicht,
 } from './queryKeys';
 
 // Das Event→Keys-Registry ist die EINE Quelle für Listener, Invalidierung und lagged-Abgleich
@@ -1120,5 +1121,12 @@ describe('einsatzKeys.ortungKandidaten (LLH-2091)', () => {
       expect(prefixe as readonly string[]).not.toContain('einsatz-ortung-kandidaten');
     }
     expect(istLagebildOfflineKey(einsatzKeys.ortungKandidaten(7, 10))).toBe(false);
+  });
+});
+
+describe('istFesteEtbAnsicht — Ordnung (LLH-2289)', () => {
+  it('die Zeit-Ordnung ist eine feste Ansicht und bleibt offline vorgehalten', () => {
+    expect(istFesteEtbAnsicht(['etb', 1, { ordnung: 'zeit', limit: 50 }])).toBe(true);
+    expect(istFesteEtbAnsicht(['etb', 1, { ordnung: 'zeit', q: 'x' }])).toBe(false);
   });
 });
