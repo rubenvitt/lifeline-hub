@@ -784,9 +784,12 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Organisation“, ohne Rolle „Keine“ bzw. am Konto „Keine Rolle“; Felder heißen „Rolle in der
   Verwaltung“, „Rolle in der Organisation“, „Rolle im Einsatz“. Jede Auswahl, die eine Rolle
   vergibt, nutzt `rollenOptionen` und `rollenOptionRender` (`einsatz/rollenOption.tsx`): offen Name
-  und Darf-Zeile, geschlossen nur der Name. Darf-Zeilen höchstens 80 Zeichen. Eine neue Rolle kommt
-  zuerst ins Vokabular (der `Record` bricht sonst den Build). Wächter
-  `einsatz/rollenVokabular.guard.test.ts`.
+  und Darf-Zeile, geschlossen nur der Name. Darf-Zeilen höchstens 90 Zeichen (Platz für
+  eine Aufzählung von Rollennamen). Eine neue Rolle kommt zuerst ins Vokabular (der `Record` bricht
+  sonst den Build). „Einsatzleitung“ und „Einsatzleiter“ meinen nur Person und Funktion, die Stufe heißt „Einsatzverwaltung“ (Entwurf
+  `docs/superpowers/specs/2026-12-07-yk7v2v81-rechtestufe-einsatzverwaltung-design.md`); der
+  Wächter lässt „Einsatzleitung“ nur in benannten Funktionsquellen zu und Wendungen wie „nur
+  Einsatzleitung“ auch in der Anwenderdoku nicht. Wächter `einsatz/rollenVokabular.guard.test.ts`.
 - **Voreingestellte Werte heißen „Vorgabe“**: nie „Default“,
   „Fallback“ oder „Standard“ im sichtbaren Text. Platzhalter nennen den Wert, der leer wirklich
   gilt; kein „Leer = …“-Satz daneben. Bausteine in `components/vorgabeText.ts`
