@@ -548,3 +548,75 @@ async fn zeit_cursor_aus_fremder_organisation_ist_422() {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{cursor}: {v:?}");
     }
 }
+
+/// Die Schritte von `EXPLAIN QUERY PLAN` (Spalte `detail`); `sql` beginnt damit.
+async fn plan(pool: &sqlx::SqlitePool, sql: &'static str) -> Vec<String> {
+    use sqlx::Row;
+    sqlx::query(sql)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get::<String, _>("detail"))
+        .collect()
+}
+
+#[tokio::test]
+async fn ein_index_traegt_zeit_ordnung_und_zeitraumfilter() {
+    // Migration 0433: `(einsatz_id, ereigniszeit, lfd_nr)` ersetzt `(einsatz_id, ereigniszeit)`
+    // aus 0004; jede Abfrage auf `ereigniszeit` nimmt den neuen als Präfix.
+    let (_app, pool) = common::setup_mit_pool().await;
+    let indizes: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'etb_eintrag'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(
+        indizes
+            .iter()
+            .any(|n| n == "idx_etb_einsatz_ereigniszeit_lfd"),
+        "{indizes:?}"
+    );
+    assert!(
+        !indizes.iter().any(|n| n == "idx_etb_einsatz_ereigniszeit"),
+        "der alte Index ist ein Präfix des neuen: {indizes:?}"
+    );
+    for (was, sql, ohne_sortierung) in [
+        (
+            "Seite nach Zeit",
+            "EXPLAIN QUERY PLAN SELECT e.id FROM etb_eintrag e WHERE e.einsatz_id = 1 \
+             AND (e.ereigniszeit, e.lfd_nr) < ('2030-01-01 10:00:00', 5) \
+             ORDER BY e.ereigniszeit DESC, e.lfd_nr DESC LIMIT 100",
+            true,
+        ),
+        (
+            "Zeitraum nach Nr.",
+            "EXPLAIN QUERY PLAN SELECT e.id FROM etb_eintrag e WHERE e.einsatz_id = 1 \
+             AND e.ereigniszeit >= '2030-01-01 08:00:00' \
+             AND e.ereigniszeit <= '2030-01-01 10:00:00' ORDER BY e.lfd_nr DESC LIMIT 100",
+            false,
+        ),
+        (
+            "Zeitraum zählen",
+            "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM etb_eintrag e WHERE e.einsatz_id = 1 \
+             AND e.ereigniszeit >= '2030-01-01 08:00:00' \
+             AND e.ereigniszeit <= '2030-01-01 10:00:00'",
+            true,
+        ),
+    ] {
+        let schritte = plan(&pool, sql).await;
+        assert!(
+            schritte
+                .iter()
+                .any(|s| s.contains("INDEX idx_etb_einsatz_ereigniszeit_lfd (einsatz_id=? AND")),
+            "{was}: {schritte:?}"
+        );
+        if ohne_sortierung {
+            assert!(
+                !schritte.iter().any(|s| s.contains("TEMP B-TREE")),
+                "{was}: {schritte:?}"
+            );
+        }
+    }
+}
