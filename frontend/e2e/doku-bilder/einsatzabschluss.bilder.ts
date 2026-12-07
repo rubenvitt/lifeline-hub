@@ -1,4 +1,13 @@
-import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
+import {
+  KONTEXTE,
+  anmelden,
+  demoEinsatz,
+  expect,
+  fotografiere,
+  fuelle,
+  test,
+  uhrAnhalten,
+} from './kern';
 
 /**
  * Bilder des Kapitels „Einsatz abschließen und Einsatzbericht“
@@ -40,6 +49,9 @@ test.describe(KAPITEL, () => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     await uhrAnhalten(page);
+    // Der Dialog ist mit den offenen Punkten der Übungslage höher als der Fükw-Schirm; ein
+    // höherer Schirm zeigt ihn ganz, statt dass die Aufnahme die Seite dahinter mitnimmt.
+    await page.setViewportSize({ width: KONTEXTE.fuekw.width, height: 1400 });
     await page.goto(`/einsaetze/${demo.id}/einsatzdaten`);
     const abschluss = page.getByRole('region', { name: 'Einsatzabschluss' });
     await abschluss.getByRole('button', { name: 'Einsatz abschließen…' }).click();

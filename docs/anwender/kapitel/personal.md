@@ -36,7 +36,7 @@ Führungspersonal.
    Auswahlfelder über der Liste; „Ad-hoc-Person“ steht dort im Menü „Weitere Aktionen zum
    Personal“.
 
-   ![Personalliste mit der Gruppenzeile „1 nicht eingeteilt · 2 Sanitätszug Musterstadt · 4 Rettungsstaffel …“; je Person Name, Funktion, Einheit, Fahrzeug, Position als Kürzel, Status und Einsatzdauer, zuerst die nicht eingeteilte Ad-hoc-Kraft Tim Neu](../bilder/personal/personal.png)
+   ![Personalliste mit der Gruppenzeile „1 nicht eingeteilt · 2 Sanitätszug Musterstadt · 4 Sanitätszug Musterstadt › Rettungsstaffel …“; je Person Name, Funktion, Einheit, Fahrzeug, Position als Kürzel, Status und Einsatzdauer, zuerst die nicht eingeteilte Ad-hoc-Kraft Tim Neu](../bilder/personal/personal.png)
 
 3. Unter „Spalten“ die ausgeblendeten Spalten „Träger“, „Ruhe“ und „Bemerkung“ einblenden; unter
    1600 px Fensterbreite auch „Abschnitt“. Gefiltert wird nur nach Spalten, die in der Liste
@@ -86,7 +86,7 @@ Für Einsatzleitung und Führungspersonal, in der Liste oder in der Ansicht der 
    „„‹Name›“ als Einheit anlegen“ wählen: Die Einheit entsteht mit diesem Namen und ist gewählt;
    Typ, Abschnitt und Führung ergänzt ihre eigene Seite.
 
-   ![Personalliste; an der Zeile einer nicht eingeteilten Person schwebt die Einheitsauswahl, gewählt „Rettungsstaffel“, darunter „Speichern“ und „Abbrechen“](../bilder/personal/einteilen.png)
+   ![Personalliste; an der Zeile einer nicht eingeteilten Person schwebt die Einheitsauswahl, gewählt „Sanitätszug Musterstadt › Rettungsstaffel“, darunter „Speichern“ und „Abbrechen“](../bilder/personal/einteilen.png)
 
 3. Ebenso in der Spalte „Fahrzeug“ das Fahrzeug wählen. Die Fahrzeuge der eigenen Einheit stehen
    oben unter „Einheit «…»“, die übrigen unter „Weitere Fahrzeuge“. Ein Fahrzeug, das es im

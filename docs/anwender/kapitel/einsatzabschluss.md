@@ -75,7 +75,7 @@ Für die Einsatzleitung:
 4. In „Zur Bestätigung Einsatznummer oder Bezeichnung eintippen“ die interne Einsatznummer oder
    die Bezeichnung eintippen. Groß- und Kleinschreibung spielen keine Rolle.
 
-   ![Dialog „Einsatz abschließen“ mit offenen Kräften, Aufträgen, Meldungen und Betroffenen unter „Noch offen“ und der eingetippten Bezeichnung](../bilder/einsatzabschluss/abschluss-dialog.png)
+   ![Dialog „Einsatz abschließen“ mit offenen Kräften, Aufträgen, Meldungen, Nachforderungen und Betroffenen unter „Noch offen“ und der eingetippten Bezeichnung](../bilder/einsatzabschluss/abschluss-dialog.png)
 
 5. „Einsatz abschließen“ wählen. Der Knopf ist erst aktiv, wenn die Eingabe passt, und nur mit
    Verbindung zum Server; ohne steht dort „Ohne Verbindung nicht änderbar“.

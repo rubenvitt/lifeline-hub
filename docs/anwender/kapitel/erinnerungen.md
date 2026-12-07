@@ -46,7 +46,7 @@ Häkchen „Werte behalten“ bleiben Empfänger und Intervall stehen.
 1. In den Erinnerungen die Ansicht „Offen“ wählen. Die Erinnerungen stehen in den Gruppen
    „Fällig“, „Heute fällig“ und „Später“. Unter „Fällig“ steht, was sich schon gemeldet hat.
 
-   ![Offene Erinnerungen in der Gruppe „Heute fällig“, eine davon mit „alle 60 Min“ und „für: S2“, je mit „Erübrigt (zur Kenntnis)“ und „Erledigt (durchgeführt)“](../bilder/erinnerungen/erinnerungen-liste.png)
+   ![Offene Erinnerungen in der Gruppe „Heute fällig“, eine davon mit „alle 60 Min“ und „für: S2“, weitere mit „automatisch“ aus der Ablösung, je mit „Erübrigt (zur Kenntnis)“ und „Erledigt (durchgeführt)“](../bilder/erinnerungen/erinnerungen-liste.png)
 
 2. Ist die Sache getan, „Erledigt (durchgeführt)“ wählen.
 3. Hat sie sich auf anderem Weg erledigt, „Erübrigt (zur Kenntnis)“ wählen.
