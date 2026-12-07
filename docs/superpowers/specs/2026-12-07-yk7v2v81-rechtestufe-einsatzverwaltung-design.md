@@ -54,6 +54,21 @@ bekommt aber zunächst, wer den Einsatz anlegt, und das muss nicht der Einsatzle
 5. **Rollen der Organisation sind nicht betroffen** (geprüft): `OrgRolle` = keine,
    fuehrungskraft; `SystemRolle` = keiner, admin; Modulstufen = admin, fuehrungskraft,
    einsatzfuehrung. Keine heißt Einsatzleiter oder Einsatzleitung.
+6. **Der Name ist im Bestand schon einmal vergeben** (Fund der Gegenlese): Die Fernmeldeskizze
+   nennt am Kasten der Führungsstelle „Einsatzverwaltung: kein Schreibrecht“
+   (`frontend/src/fernmeldewesen/skizze/bedienung.ts`, `RECHT_WORT.verwaltung`). Gemeint ist dort
+   ein anderes Recht, das Einsatzdaten zu ändern (`darfEinsatzVerwalten`, Server
+   `EinsatzVerwaltungszugriff`: oberste Stufe, Führungspersonal, System-Admin der Organisation).
+   Der Text heißt künftig „Einsatzdaten: kein Schreibrecht“, passend zum Ziel des Kastens
+   (`einsatzdatenPfad`). Danach steht „Einsatzverwaltung“ als sichtbarer Text nur noch für die
+   Stufe. Die Code-Bezeichner `darfEinsatzVerwalten` und `EinsatzVerwaltungszugriff` meinen
+   weiter das Recht an den Einsatzdaten und bleiben (Entscheidung 4); ihr Kommentar nennt den
+   Unterschied. „Verwaltungsangaben“ (was ein System-Admin ohne Rolle ändern darf) bleibt als
+   Wort für Daten, nicht für eine Rolle.
+7. **Keine neue ADR** (eigene Entscheidung): `docs/architektur/AGENTS.md` verlangt bei E1 eine
+   ADR. Ein Anzeigename ist keine Architekturentscheidung (auch das Rollen-Vokabular, LLH-1818,
+   hat keine); die Regel trägt `frontend/AGENTS.md`, „Begriffe“, das Glossar (Kapitel 12) nimmt
+   den Begriff auf.
 
 ## Ansätze
 
@@ -86,7 +101,11 @@ Dateinamen), Kommentare im Code, die die Rolle beim Wire-Namen nennen.
 | Anwenderdoku | rund 450 Zeilen in fast allen Kapiteln unter `docs/anwender/kapitel/`, `README.md` (Rollentabelle), `docs/anwender/AGENTS.md` (zwei Beispielsätze) |
 | Bilder | Kapitel, deren Bilder den Rollennamen zeigen, neu erzeugen (mindestens `rechte-im-einsatz`, `einsatz-oberflaeche`; weitere, wo „Nur Ansicht · nur Einsatzleitung …“ oder „Eigene Rolle: …“ im Bild steht). `bilder/rechte-im-einsatz/einsatzleitung-bestimmen*.png` heißt künftig `einsatzverwaltung-bestimmen*.png` |
 | Architekturdoku | lebende arc42-Kapitel `docs/architektur/` 01, 03, 04, 05, 06, 08, 11, 12 (Glossar: neuer Eintrag „Einsatzverwaltung“, Abgrenzung zu EL und Einsatzleiter) |
+| Skizzen | SVG-Quellen unter `docs/anwender/skizzen/` (u. a. `externe-lagemonitore/spiegel.svg`, `instanzkopplung/spiegel.svg`, `lagebild-extern/elw-hub.svg`), wo die Stufe gemeint ist; ihre PNGs neu erzeugen. `helfer-anmelden/vermittlung.svg` folgt Entscheidung 3 |
+| Weitere Doku | `docs/datenschutz/` (u. a. DSFA-Vorlage Ortung), `docs/betrieb/`, `docs/betrieb-oidc.md`, `docs/konzepte/`: Stellen, die die Stufe meinen. Inhaltlich ändert sich nichts; eine schon ausgefüllte DSFA bleibt richtig, nur der Name in der App ist neu |
+| Bereichs-`AGENTS.md` | nur Sätze, die einen sichtbaren Text zitieren (etwa einen Grund „nur Einsatzleitung …“); Sätze, die die Rolle technisch beim Wire-Namen nennen, bleiben |
 | Regel | `frontend/AGENTS.md`, „Begriffe“, Punkt „Rollen-Vokabular“: ein Satz zur Abgrenzung und zum Wächter |
+| Fernmeldeskizze | „Einsatzverwaltung: kein Schreibrecht“ → „Einsatzdaten: kein Schreibrecht“ (Entscheidung 6) |
 | Tests | rund 51 Unit-Tests, rund 20 e2e-Stellen, die den Rollennamen erwarten; `e2e/laufzeiten.json` folgt geänderten Testtiteln; Rust: `tests/einsatz_leitung_schutz.rs`, `tests/anhang_metadaten.rs` |
 
 **Bleibt, weil die Funktion oder Person gemeint ist:** Führungsfunktion EL (`src/fuehrung/mod.rs`),
@@ -129,7 +148,8 @@ Hinweise an EL).
    die Funktion oder Person meint (Führungsfunktionen, Fernmeldeskizze, Funk-/Kommunikationsplan,
    Organigramm und Führungsorganisation, Einsatzleiter-Angabe, Einsatzdaten, Einsatzbericht,
    Gerätemeldungen, Bereitstellungsraum-Eintreffen, Geräte- und Helferseiten aus Entscheidung 3).
-   Jeder Eintrag trägt seinen Grund. Unabhängig von der Liste verbietet er überall die
+   Jeder Eintrag trägt seinen Grund. Ebenso steht „Einsatzverwaltung“ als sichtbarer Text nur
+   in `rollenVokabular.ts`; andere Stellen setzen den Namen aus dem Vokabular zusammen. Unabhängig von der Liste verbietet er überall die
    Rollenwendungen „nur Einsatzleitung“, „nur die Einsatzleitung“, „letzte (aktive)
    Einsatzleitung“, „Einsatzleitung und Führungspersonal“, „Einsatzleitung, Führungspersonal“,
    „Einsatzleitung oder “ und „Rolle: Einsatzleitung“. Selbstbeweise wie bisher.
