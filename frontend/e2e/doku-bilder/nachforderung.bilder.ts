@@ -41,123 +41,138 @@ const KAPITEL = 'nachforderung';
 /** Die Nachforderungen aus `beforeAll`, über die die Aufnahmen ihre Karten finden. */
 interface Gesaet {
   lindenstrasse: number;
+  rtw: number;
   pumpen: number;
   saecke: number;
 }
 
-const LINDENSTRASSE = 'Sandsäcke gefüllt für Unterführung Lindenstraße';
-const PUMPEN = '3 Tauchpumpen für Keller Hauptstraße';
-const SAECKE = 'Sandsäcke für Deich Nord';
+interface Nachforderung {
+  id: number;
+  art: string;
+  bezeichnung: string | null;
+  anzahl: number | null;
+  begruendung: string | null;
+  status: string;
+}
 
-/** Die Nachforderungen des Demo-Einsatzes, mit Bezeichnung und Kennung. */
-async function vorhandene(
-  api: APIRequestContext,
-  einsatzId: number,
-): Promise<{ id: number; bezeichnung: string }[]> {
+const LINDENSTRASSE = 'Sandsäcke gefüllt für Unterführung Lindenstraße';
+const VERPFLEGUNG = 'Abendverpflegung für 80 Personen Gesamtschule';
+const SAECKE = 'Sandsäcke für Deich Nord';
+/** Begründung der RTW-Nachforderung der Übungslage (`src/demo/szenario.rs`, Schlüssel `rtw`). */
+const DEMO_RTW = 'Transportkapazität für die UHS Turnhalle, KTW 85-2 ausgefallen';
+
+/** Die Nachforderungen des Demo-Einsatzes. */
+async function vorhandene(api: APIRequestContext, einsatzId: number): Promise<Nachforderung[]> {
   const pfad = `/api/incidents/${einsatzId}/resource-requests`;
   const antwort = await api.get(pfad);
   expect(antwort.ok(), `${pfad}: ${antwort.status()}`).toBe(true);
-  return (await antwort.json()) as { id: number; bezeichnung: string }[];
+  return (await antwort.json()) as Nachforderung[];
 }
 
 /**
- * Demo-Lücke (D3): der Demo-Einsatz hat keine Nachforderung. Drei kommen über die API dazu, in
- * den Stufen Angefordert, Zugesagt und Unterwegs. Von den RTW ist einer zugesagt, mit Rufname und
- * einem schon verstrichenen Eintreffen (LLH-1097): das Board zeigt „überfällig“ und den Rest.
+ * Die Übungslage bringt drei Nachforderungen mit (LLH-2316): „RTW“ ×2 angefordert,
+ * „Betreuungsgruppe“ zugesagt und „Tauchpumpe“ ×3 eingetroffen, noch nicht übernommen. Die
+ * Aufnahmen nutzen sie: von den RTW sagt die Leitstelle einen zu, mit Rufname und einem schon
+ * verstrichenen Eintreffen (LLH-1097), das Board zeigt „überfällig“ und den Rest; die Tauchpumpen
+ * zeigen „Als Material übernehmen“.
  *
- * Einmal je Datenbank (LLH-1983): nach einem roten Fall verwirft Playwright den Worker, und der
- * neue fährt `beforeAll` erneut. Ein zweites Säen stellte jede Karte doppelt aufs Board, und alle
- * Aufnahmen danach scheiterten an der Doppelung statt an ihrem eigenen Befund. Stehen die Karten
- * schon, liefert es nur ihre Kennungen.
+ * Demo-Lücke (D3), je Bezeichnung über die API ergänzt: 500 Sandsäcke angefordert (für die
+ * Zusage), eine SEG Verpflegung unterwegs (die Lage hat keine Karte in dieser Stufe) und
+ * eingetroffene Sandsäcke mit einer Teillieferung, die schon als Posten an der Rettungsstaffel
+ * steht (LLH-1226).
+ *
+ * Je Karte nur, was fehlt (LLH-1983): nach einem roten Fall verwirft Playwright den Worker, und
+ * der neue fährt `beforeAll` erneut. Ein zweites Säen stellte jede Karte doppelt aufs Board, und
+ * alle Aufnahmen danach scheiterten an der Doppelung statt an ihrem eigenen Befund.
  */
 async function nachforderungenFuellen(api: APIRequestContext): Promise<Gesaet> {
   const demo = await demoEinsatz(api);
   const da = await vorhandene(api, demo.id);
-  const kennung = (bezeichnung: string) => da.find((n) => n.bezeichnung === bezeichnung)?.id;
-  const [lindenstrasse, pumpenDa, saeckeDa] = [LINDENSTRASSE, PUMPEN, SAECKE].map(kennung);
-  if (lindenstrasse != null && pumpenDa != null && saeckeDa != null) {
-    return { lindenstrasse, pumpen: pumpenDa, saecke: saeckeDa };
-  }
-  expect(da, 'Nachforderungen nur zum Teil gesät; Lauf mit frischer Datenbank wiederholen').toEqual(
-    [],
-  );
   const basis = `/api/incidents/${demo.id}/resource-requests`;
   const anlegen = (daten: Record<string, unknown>) =>
     fuelle<{ id: number }>(api, 'post', basis, daten);
-  const linden = await anlegen({
-    art: 'Sandsäcke',
-    anzahl: 500,
-    bezeichnung: LINDENSTRASSE,
-    ziel_text: 'Unterführung Lindenstraße',
-    adressat_kategorie: 'leitstelle',
-    adressat_bezeichnung: 'Leitstelle Musterstadt',
-    begruendung: 'Wasser steigt, Keller Lindenstraße 4 bis 8 gefährdet.',
-    prioritaet: 'dringend',
-  });
-  const draht = (vorMinuten: number) =>
-    new Date(Date.now() - vorMinuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
-  const rtw = await anlegen({
-    art: 'RTW',
-    anzahl: 2,
-    bezeichnung: 'Transport aus der UHS Turnhalle',
-    adressat_kategorie: 'leitstelle',
-    prioritaet: 'sofort',
-    angefordert_at: draht(40),
-  });
-  await fuelle(api, 'post', `${basis}/${rtw.id}/commitment`, {
-    anzahl: 1,
-    rufnamen: ['Rotkreuz Musterstadt 83-1'],
-    eintreffen_erwartet_at: draht(10),
-  });
-  const seg = await anlegen({
-    art: 'SEG Verpflegung',
-    anzahl: 1,
-    bezeichnung: 'Abendverpflegung für 80 Personen Gesamtschule',
-    adressat_kategorie: 'uebergeordnet',
-    adressat_bezeichnung: 'Kreisbereitschaftsleitung',
-    prioritaet: 'normal',
-  });
-  await fuelle(api, 'post', `${basis}/${seg.id}/status`, { status: 'zugesagt' });
-  await fuelle(api, 'post', `${basis}/${seg.id}/status`, { status: 'unterwegs' });
+  const mitBezeichnung = (bezeichnung: string) => da.find((n) => n.bezeichnung === bezeichnung);
+  const ausDerLage = (art: string) => da.filter((n) => n.art === art && n.bezeichnung == null);
 
-  // Zwei eingetroffene für „Als Material übernehmen“ (LLH-1226): Tauchpumpen noch ohne Posten,
-  // Sandsäcke mit einer Teillieferung, die schon als Posten an der Rettungsstaffel steht.
-  const eintreffen = async (id: number) => {
-    for (const status of ['zugesagt', 'unterwegs', 'eingetroffen']) {
-      await fuelle(api, 'post', `${basis}/${id}/status`, { status });
+  const pumpen = ausDerLage('Tauchpumpe').find((n) => n.status === 'eingetroffen');
+  expect(pumpen, 'eingetroffene „Tauchpumpe“ der Übungslage').toBeTruthy();
+
+  // Die RTW der Lage: einer von zweien zugesagt, der Rest bleibt angefordert.
+  const rtwDerLage = ausDerLage('RTW').filter((n) => n.begruendung === DEMO_RTW);
+  let rtw = rtwDerLage.find((n) => n.status === 'zugesagt')?.id;
+  if (rtw == null) {
+    const angefordert = rtwDerLage.find((n) => n.status === 'angefordert' && n.anzahl === 2);
+    expect(angefordert, '„RTW“ ×2 der Übungslage, angefordert').toBeTruthy();
+    const draht = (vorMinuten: number) =>
+      new Date(Date.now() - vorMinuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+    await fuelle(api, 'post', `${basis}/${angefordert!.id}/commitment`, {
+      anzahl: 1,
+      rufnamen: ['Rotkreuz Musterstadt 83-1'],
+      eintreffen_erwartet_at: draht(10),
+    });
+    rtw = angefordert!.id;
+  }
+
+  const lindenstrasse =
+    mitBezeichnung(LINDENSTRASSE)?.id ??
+    (
+      await anlegen({
+        art: 'Sandsäcke',
+        anzahl: 500,
+        bezeichnung: LINDENSTRASSE,
+        ziel_text: 'Unterführung Lindenstraße',
+        adressat_kategorie: 'leitstelle',
+        adressat_bezeichnung: 'Leitstelle Musterstadt',
+        begruendung: 'Wasser steigt, Keller Lindenstraße 4 bis 8 gefährdet.',
+        prioritaet: 'dringend',
+      })
+    ).id;
+
+  if (!mitBezeichnung(VERPFLEGUNG)) {
+    const seg = await anlegen({
+      art: 'SEG Verpflegung',
+      anzahl: 1,
+      bezeichnung: VERPFLEGUNG,
+      adressat_kategorie: 'uebergeordnet',
+      adressat_bezeichnung: 'Kreisbereitschaftsleitung',
+      prioritaet: 'normal',
+    });
+    for (const status of ['zugesagt', 'unterwegs']) {
+      await fuelle(api, 'post', `${basis}/${seg.id}/status`, { status });
     }
-  };
-  const pumpen = await anlegen({
-    art: 'Tauchpumpe',
-    anzahl: 3,
-    bezeichnung: PUMPEN,
-    adressat_kategorie: 'leitstelle',
-    prioritaet: 'dringend',
-  });
-  await eintreffen(pumpen.id);
-  const saecke = await anlegen({
-    art: 'Sandsäcke',
-    anzahl: 2000,
-    bezeichnung: SAECKE,
-    adressat_kategorie: 'uebergeordnet',
-    adressat_bezeichnung: 'Kreisbereitschaftsleitung',
-    prioritaet: 'dringend',
-  });
-  await eintreffen(saecke.id);
-  const antwort = await api.get(`/api/incidents/${demo.id}/units`);
-  expect(antwort.ok(), `Einheiten: ${antwort.status()}`).toBe(true);
-  const staffel = ((await antwort.json()) as { id: number; name: string }[]).find(
-    (e) => e.name === 'Rettungsstaffel',
-  );
-  expect(staffel, 'Demo-Einheit „Rettungsstaffel“ fehlt').toBeTruthy();
-  await fuelle(api, 'post', `/api/incidents/${demo.id}/material`, {
-    adhoc: { bezeichnung: 'Sandsäcke' },
-    menge: 1200,
-    art: 'verbrauchsgut',
-    einheit_id: staffel!.id,
-    nachforderung_id: saecke.id,
-  });
-  return { lindenstrasse: linden.id, pumpen: pumpen.id, saecke: saecke.id };
+  }
+
+  // Eingetroffen und zum Teil übernommen: der Posten entsteht mit der Karte.
+  let saecke = mitBezeichnung(SAECKE)?.id;
+  if (saecke == null) {
+    saecke = (
+      await anlegen({
+        art: 'Sandsäcke',
+        anzahl: 2000,
+        bezeichnung: SAECKE,
+        adressat_kategorie: 'uebergeordnet',
+        adressat_bezeichnung: 'Kreisbereitschaftsleitung',
+        prioritaet: 'dringend',
+      })
+    ).id;
+    for (const status of ['zugesagt', 'unterwegs', 'eingetroffen']) {
+      await fuelle(api, 'post', `${basis}/${saecke}/status`, { status });
+    }
+    const antwort = await api.get(`/api/incidents/${demo.id}/units`);
+    expect(antwort.ok(), `Einheiten: ${antwort.status()}`).toBe(true);
+    const staffel = ((await antwort.json()) as { id: number; name: string }[]).find(
+      (e) => e.name === 'Rettungsstaffel',
+    );
+    expect(staffel, 'Demo-Einheit „Rettungsstaffel“ fehlt').toBeTruthy();
+    await fuelle(api, 'post', `/api/incidents/${demo.id}/material`, {
+      adhoc: { bezeichnung: 'Sandsäcke' },
+      menge: 1200,
+      art: 'verbrauchsgut',
+      einheit_id: staffel!.id,
+      nachforderung_id: saecke,
+    });
+  }
+  return { lindenstrasse, rtw, pumpen: pumpen!.id, saecke };
 }
 
 /**
@@ -240,7 +255,7 @@ async function nachforderungenOeffnen(page: Page) {
   await uhrAnhalten(page);
   await page.goto(`/einsaetze/${demo.id}/nachforderungen`);
   await expect(page.getByRole('button', { name: 'Nachforderung anlegen' })).toBeVisible();
-  await expect(page.getByText('Transport aus der UHS Turnhalle').first()).toBeVisible();
+  await expect(page.getByText(VERPFLEGUNG).first()).toBeVisible();
   const saeckePosten = page
     .locator('[data-nachforderung-id]', { hasText: 'Sandsäcke für Deich Nord' })
     .locator('[data-lfh="nachforderung-posten"]');
@@ -320,6 +335,7 @@ test.describe(KAPITEL, () => {
     await nachforderungenOeffnen(page);
     await expect(page.getByRole('button', { name: 'Eintreffen melden' })).toBeVisible();
     await expect(page.locator('[data-lfh="board-ueberfaellig"]')).toContainText('1');
+    await expect(karteZu(page, gesaet.rtw)).toContainText('überfällig');
     const eingetroffen = page.locator('[data-lfh="board-spalte"][data-stufe="eingetroffen"]');
     for (const id of [gesaet.pumpen, gesaet.saecke]) {
       await expect(eingetroffen.locator(`[data-nachforderung-id="${id}"]`)).toBeVisible();
@@ -354,9 +370,8 @@ test.describe(KAPITEL, () => {
 
   test('Dialog „Nachforderung ablehnen“', async ({ page }) => {
     await nachforderungenOeffnen(page);
-    await page
+    await karteZu(page, gesaet.lindenstrasse)
       .getByRole('button', { name: /^Aktionen zu Nachforderung / })
-      .first()
       .click();
     await page.getByRole('menuitem', { name: 'Ablehnen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nachforderung ablehnen' });

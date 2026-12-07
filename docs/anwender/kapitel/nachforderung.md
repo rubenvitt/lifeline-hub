@@ -144,9 +144,10 @@ Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben i
 
 1. In der Spalte „Eingetroffen“ an der Karte der Nachforderung „Als Material übernehmen“ wählen.
 2. Der Dialog nennt im Titel die Art der Nachforderung, etwa „„Tauchpumpe“ als Material
-   übernehmen“, darunter den Bedarf. Unter „Art“ „Gerät“ oder „Verbrauchsgut“ wählen.
+   übernehmen“, darunter den Bedarf, soweit „Details / Zweck“ ihn nennt. Unter „Art“ „Gerät“ oder
+   „Verbrauchsgut“ wählen.
 
-   ![Dialog „„Tauchpumpe“ als Material übernehmen“ mit dem Bedarf, Art „Gerät“, Menge 1 gesperrt und der Einheit „Rettungsstaffel“ unter „Ort“](../bilder/nachforderung/nachforderung-material-uebernehmen.png)
+   ![Dialog „„Tauchpumpe“ als Material übernehmen“ mit Art „Gerät“, Menge 1 gesperrt und der Einheit „Rettungsstaffel“ unter „Ort“](../bilder/nachforderung/nachforderung-material-uebernehmen.png)
 
 3. Unter „Menge“ die Menge prüfen. Bei einem Gerät steht sie fest auf 1.
 4. Unter „Ort“ eine Einheit, ein Fahrzeug, eine UHS oder einen Bereitstellungsraum wählen, oder
