@@ -103,8 +103,8 @@ interface BildProps {
   org: Fuehrungsorganisation;
   /** Aus der Führungsstelle (LFH-1199); der Aufrufer lädt sie. */
   einsatzleiter: EinsatzleiterDarstellung;
-  /** Die geführten Sachgebiete aus den Mitgliedern; leer = keine Stabsstelle. */
-  stab: readonly FunktionZeile[];
+  /** Die geführten Sachgebiete aus den Mitgliedern; leer = kein Kasten „Sachgebiete“. */
+  sachgebiete: readonly FunktionZeile[];
   fuehrungsstelle?: WurzelFuehrungsstelle | null;
   /** Führungsstelle oder Mitglieder laden noch: die Schleuse hält den Kopf nicht (LLH-1166). */
   kopfLaedt?: boolean;
@@ -115,17 +115,17 @@ interface BildProps {
 }
 
 /**
- * Einsatzleitung, daneben (unter `md` darunter) die Stabsstelle. Eigene Komponente: die Schleuse des
+ * Einsatzleitung, daneben (unter `md` darunter) der Kasten „Sachgebiete“. Eigene Komponente: die Schleuse des
  * Gerüsts (LFH-867) hält das Element mit seinem Inhalt, die Anordnung folgt der Breite trotzdem —
  * `useViewport` rendert das gehaltene Element bei einem Wechsel neu.
  */
 function OrganigrammKopf({
   einsatzleiter,
-  stab,
+  sachgebiete,
   fuehrungsstelle,
 }: {
   einsatzleiter: EinsatzleiterDarstellung;
-  stab: readonly FunktionZeile[];
+  sachgebiete: readonly FunktionZeile[];
   fuehrungsstelle: WurzelFuehrungsstelle | null;
 }) {
   const { token, rollen } = useRollen();
@@ -185,9 +185,9 @@ function OrganigrammKopf({
           </div>
         )}
       </div>
-      {stab.length > 0 && (
+      {sachgebiete.length > 0 && (
         <>
-          {/* Stabslinie: der Stab ist beigeordnet, nicht unterstellt (FwDV 100). */}
+          {/* Seitenlinie: die Sachgebiete sind beigeordnet, nicht unterstellt (FwDV 100). */}
           <span
             aria-hidden
             style={
@@ -200,19 +200,19 @@ function OrganigrammKopf({
                   }
             }
           />
-          <Stabsstelle zeilen={stab} stil={kasten} />
+          <SachgebieteKasten zeilen={sachgebiete} stil={kasten} />
         </>
       )}
     </div>
   );
 }
 
-/** Reine Darstellung — der Klappzustand und die Stabsstelle kommen von außen. */
+/** Reine Darstellung — der Klappzustand und der Kasten „Sachgebiete“ kommen von außen. */
 export function OrganigrammBild({
   einsatzId,
   org,
   einsatzleiter,
-  stab,
+  sachgebiete,
   fuehrungsstelle = null,
   kopfLaedt = false,
   veraltet,
@@ -230,7 +230,7 @@ export function OrganigrammBild({
       kopf={
         <OrganigrammKopf
           einsatzleiter={einsatzleiter}
-          stab={stab}
+          sachgebiete={sachgebiete}
           fuehrungsstelle={fuehrungsstelle}
         />
       }
@@ -381,8 +381,8 @@ function LeitungEintragen({
   );
 }
 
-/** Die Stabsstelle: je geführtem Sachgebiet in S-Folge das Kürzel und die Namen der Mitglieder. */
-function Stabsstelle({
+/** Kasten „Sachgebiete“: je geführtem Sachgebiet in S-Folge das Kürzel und die Namen der Mitglieder. */
+function SachgebieteKasten({
   zeilen,
   stil,
 }: {
@@ -526,7 +526,7 @@ interface Props {
 }
 
 /**
- * Das Organigramm mit Klappzustand, Stabsstelle und Werkzeugzeile. Gemerkt werden die
+ * Das Organigramm mit Klappzustand, Kasten „Sachgebiete“ und Werkzeugzeile. Gemerkt werden die
  * ZUGEklappten Schlüssel: es startet offen, und was live hinzukommt, steht offen da (Muster
  * `FunkplanPage`).
  */
@@ -587,10 +587,10 @@ export default function Organigramm({
   const fuehrungsstelle = wurzelFuehrungsstelle(fuehrungsstelleQuery.data);
 
   // Die Mitglieder liest jedes Mitglied ohne Modul (i6k6mzed, D7); aus ihren Führungsfunktionen
-  // entsteht die Stabsstelle. Solange nichts da ist oder der Abruf scheitert, steht keine da.
+  // entsteht der Kasten „Sachgebiete“. Solange nichts da ist oder der Abruf scheitert, steht keiner da.
   const mitgliederQuery = useQuery(mitgliederAbfrage(einsatz.id));
   // S1–S7 ohne EL: die Einsatzleitung steht schon in der Wurzel (LLH-2287).
-  const stab = useMemo(
+  const sachgebiete = useMemo(
     () => fuehrungsfunktionZeilen(mitgliederQuery.data).filter((z) => z.funktion !== 'el'),
     [mitgliederQuery.data],
   );
@@ -737,7 +737,7 @@ export default function Organigramm({
         einsatzId={einsatz.id}
         org={org}
         einsatzleiter={einsatzleiter}
-        stab={stab}
+        sachgebiete={sachgebiete}
         fuehrungsstelle={fuehrungsstelle}
         kopfLaedt={kopfLaedt}
         veraltet={veraltet}

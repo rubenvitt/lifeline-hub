@@ -98,7 +98,7 @@ const EINHEITEN = [
 
 const daten = <T,>(d: T[]): Quelle<T> => ({ zustand: 'daten', daten: d });
 
-/** Ein Mitglied mit Führungsfunktion: die Quelle der Stabsstelle (i6k6mzed, D7). */
+/** Ein Mitglied mit Führungsfunktion: die Quelle des Kastens „Sachgebiete“ (i6k6mzed, D7). */
 function mitglied(id: number, name: string, funktion?: Fuehrungsfunktion): MitgliedAnzeige {
   return {
     benutzer_id: id,
@@ -125,7 +125,7 @@ function bild(
           einsatzId={1}
           org={org}
           einsatzleiter={einsatzleiter}
-          stab={[]}
+          sachgebiete={[]}
           zugeklappt={zugeklappt}
           onUmschalten={onUmschalten}
         />
@@ -148,7 +148,7 @@ describe('OrganigrammBild — Einsatzleitung', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(ABSCHNITTE, EINHEITEN)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         fuehrungsstelle={{ bezeichnung: 'ELW 2 Musterstadt', rufname: 'Florian Musterstadt 10/1' }}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
@@ -166,7 +166,7 @@ describe('OrganigrammBild — Einsatzleitung', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(ABSCHNITTE, EINHEITEN)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         fuehrungsstelle={{ bezeichnung: null, rufname: 'Florian 10/1' }}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
@@ -235,7 +235,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -266,7 +266,7 @@ describe('OrganigrammBild — Knoten', () => {
             einsatzId={1}
             org={org}
             einsatzleiter={{ art: 'nicht-erfasst' }}
-            stab={[]}
+            sachgebiete={[]}
             zugeklappt={new Set()}
             onUmschalten={vi.fn()}
           />
@@ -296,7 +296,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -314,7 +314,7 @@ describe('OrganigrammBild — Knoten', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -330,7 +330,7 @@ describe('OrganigrammBild — Lagezustand und Leitung (LLH-1742)', () => {
         einsatzId={1}
         org={buildFuehrungsorganisation(abschnitte, einheiten)}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,
@@ -394,7 +394,7 @@ describe('OrganigrammBild — Klappen', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set(['ab-1'])}
         onUmschalten={onUmschalten}
       />,

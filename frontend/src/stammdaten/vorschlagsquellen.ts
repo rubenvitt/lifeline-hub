@@ -29,7 +29,7 @@ import { useAuth } from '../auth/AuthContext';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import type { Vorschlag, Vorschlagsquelle } from '../components/stammdatenFeldKern';
 import {
-  etbStabVorschlaege,
+  etbSachgebietVorschlaege,
   KEINE_VORSCHLAEGE,
   type FunktionsVorschlaege,
 } from '../fuehrung/funktionsOptionenKern';
@@ -102,8 +102,8 @@ export function useFunkrufnamenEinsatz(einsatzId: number, aktiv = true): Vorschl
 }
 
 /** Sachgebiete mit Besetzung im Label, übernommen wird das Kürzel (LFH-549). */
-export function sachgebieteAusStab(funktionen: FunktionsVorschlaege): Vorschlag[] {
-  return etbStabVorschlaege(funktionen).map((o) => ({ label: o.label, wert: o.value }));
+export function sachgebieteAusFunktionen(funktionen: FunktionsVorschlaege): Vorschlag[] {
+  return etbSachgebietVorschlaege(funktionen).map((o) => ({ label: o.label, wert: o.value }));
 }
 
 // ─── Stammdaten ─────────────────────────────────────────────────────────────────────────────────
@@ -214,7 +214,11 @@ export function useFunkrufnamenQuellen({
   return useMemo(
     () => [
       { id: 'funkrufnamenEinsatz', gruppe: 'einsatz', eintraege: funkrufnamen },
-      { id: 'sachgebieteEinsatz', gruppe: 'einsatz', eintraege: sachgebieteAusStab(funktionen) },
+      {
+        id: 'sachgebieteEinsatz',
+        gruppe: 'einsatz',
+        eintraege: sachgebieteAusFunktionen(funktionen),
+      },
       fahrzeuge,
       stellen,
       zuletzt,

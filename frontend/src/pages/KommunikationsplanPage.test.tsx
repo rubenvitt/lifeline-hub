@@ -331,7 +331,7 @@ describe('KommunikationsplanPage — Anzeige', () => {
     const schluessel = [...container.querySelectorAll('tr[data-row-key]')].map((z) =>
       z.getAttribute('data-row-key'),
     );
-    expect(schluessel.indexOf('fs')).toBe(schluessel.indexOf('gruppe-stab') + 1);
+    expect(schluessel.indexOf('fs')).toBe(schluessel.indexOf('gruppe-fuehrung') + 1);
   });
 
   // LLH-1168: der Einsatzleiter im Nebentext der Zeile, am Schirm und im Druck.

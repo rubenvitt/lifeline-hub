@@ -45,10 +45,10 @@ import { nichtGeladen } from '../offline/lagebildKuerzung';
  * - Eine fehlende Quelle ist kein leerer Bestand: die Gruppe trägt ihren Zustand.
  */
 
-export type KommunikationsGruppeArt = 'stab' | 'abschnitte' | 'einheiten' | 'extern';
+export type KommunikationsGruppeArt = 'fuehrung' | 'abschnitte' | 'einheiten' | 'extern';
 
 export const GRUPPEN_TITEL: Record<KommunikationsGruppeArt, string> = {
-  stab: 'Führungsstelle und Führungsfunktionen',
+  fuehrung: 'Führungsstelle und Führungsfunktionen',
   abschnitte: 'Abschnitte',
   einheiten: 'Einheiten',
   extern: 'Externe Stellen',
@@ -310,7 +310,7 @@ export function baueKommunikationsplan(q: KommunikationsplanQuellen): Kommunikat
 
   const fs = fuehrungsstelleZeile(q);
   return [
-    gruppe('stab', q.stellen.zustand, [
+    gruppe('fuehrung', q.stellen.zustand, [
       ...(fs ? [fs] : []),
       ...stellen
         .filter((s) => s.stellenart === 'funktion')

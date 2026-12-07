@@ -29,7 +29,7 @@ describe('OrganigrammBild — ohne darstellbares Zeichen', () => {
         einsatzId={1}
         org={org}
         einsatzleiter={{ art: 'nicht-erfasst' }}
-        stab={[]}
+        sachgebiete={[]}
         zugeklappt={new Set()}
         onUmschalten={vi.fn()}
       />,

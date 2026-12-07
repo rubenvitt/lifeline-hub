@@ -92,7 +92,7 @@ describe('baueKommunikationsplan', () => {
   it('liefert die vier Gruppen in fester Folge', () => {
     const plan = baueKommunikationsplan(quellen());
     expect(plan.map((g) => [g.art, g.titel])).toEqual([
-      ['stab', 'Führungsstelle und Führungsfunktionen'],
+      ['fuehrung', 'Führungsstelle und Führungsfunktionen'],
       ['abschnitte', 'Abschnitte'],
       ['einheiten', 'Einheiten'],
       ['extern', 'Externe Stellen'],
