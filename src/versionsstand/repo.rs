@@ -2,7 +2,7 @@
 //! Lesestands je Person (Benutzer-Einstellungsfach, LLH-2286).
 //!
 //! Die Tabelle hält genau eine Zeile mit `id = 1`. Nur diese Datei schreibt sie. Ihre Spalte
-//! `gelesen_bis` schreibt seit LLH-2286 nur noch der erste Start; gelesen wird sie nicht mehr. Sie
+//! `gelesen_bis` setzt seit LLH-2286 nur noch der erste Start; gelesen wird sie nicht mehr. Sie
 //! war die Quelle, aus der Migration 0433 den Lesestand jeder Person übernommen hat.
 
 use super::{nach_start, Versionsstand};
@@ -39,8 +39,8 @@ pub async fn beim_start(pool: &SqlitePool, laufend: &str) -> Result<Versionsstan
 /// Der eigene Lesestand einer Person (LLH-2286), `None` solange sie noch nie gelesen hat und
 /// keiner übernommen wurde. Steht im Benutzer-Einstellungsfach unter
 /// [`SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS`]; der Schlüssel fehlt dort bewusst auf der Whitelist der
-/// PUT-Route, damit nur [`lesestand_setzen`] ihn schreibt.
-pub async fn lesestand_laden(
+/// PUT-Route, damit nur [`save_lesestand`] ihn schreibt.
+pub async fn load_lesestand(
     pool: &SqlitePool,
     benutzer_id: i64,
 ) -> Result<Option<String>, AppError> {
@@ -54,7 +54,7 @@ pub async fn lesestand_laden(
 }
 
 /// Setzt den eigenen Lesestand einer Person; der Stand der Instanz bleibt unberührt.
-pub async fn lesestand_setzen(
+pub async fn save_lesestand(
     pool: &SqlitePool,
     benutzer_id: i64,
     version: &str,
@@ -198,13 +198,13 @@ mod tests {
     #[tokio::test]
     async fn eigener_lesestand_ist_je_person_getrennt() {
         let pool = pool_mit_bestand(Some("1.0.0-alpha.90")).await;
-        lesestand_setzen(&pool, 1, "1.0.0-alpha.106").await.unwrap();
+        save_lesestand(&pool, 1, "1.0.0-alpha.106").await.unwrap();
         assert_eq!(
-            lesestand_laden(&pool, 1).await.unwrap().as_deref(),
+            load_lesestand(&pool, 1).await.unwrap().as_deref(),
             Some("1.0.0-alpha.106")
         );
         assert_eq!(
-            lesestand_laden(&pool, 2).await.unwrap().as_deref(),
+            load_lesestand(&pool, 2).await.unwrap().as_deref(),
             Some("1.0.0-alpha.90")
         );
     }

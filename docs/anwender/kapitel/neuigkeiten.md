@@ -2,7 +2,7 @@
 titel: Neuigkeiten
 gruppen: [alle]
 reihenfolge: 70
-quellen: [src/versionsstand/, src/routes/versionsstand.rs, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
+quellen: [src/versionsstand/, src/routes/versionsstand.rs, src/benutzer_einstellungen/mod.rs, migrations/0433_neuigkeiten_lesestand_je_person.sql, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
 ---
 
 ## Überblick

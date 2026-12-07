@@ -35,7 +35,7 @@ pub async fn lesen(
     CurrentUser(benutzer): CurrentUser,
 ) -> Result<Json<VersionsstandAnzeige>, AppError> {
     let stand = stand_der_instanz(&state).await?;
-    let eigener = repo::lesestand_laden(&state.pool, benutzer.id).await?;
+    let eigener = repo::load_lesestand(&state.pool, benutzer.id).await?;
     Ok(Json(anzeige_fuer_person(stand, eigener)))
 }
 
@@ -46,7 +46,7 @@ pub async fn gelesen(
     CurrentUser(benutzer): CurrentUser,
 ) -> Result<Json<VersionsstandAnzeige>, AppError> {
     let stand = stand_der_instanz(&state).await?;
-    repo::lesestand_setzen(&state.pool, benutzer.id, LAUFENDE_VERSION).await?;
+    repo::save_lesestand(&state.pool, benutzer.id, LAUFENDE_VERSION).await?;
     Ok(Json(anzeige_fuer_person(
         stand,
         Some(LAUFENDE_VERSION.to_owned()),

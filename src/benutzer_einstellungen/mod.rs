@@ -57,7 +57,7 @@ pub const SCHLUESSEL_RUNDGANG_EINSATZ_GESEHEN: &str = "rundgang_einsatz_gesehen"
 /// Version, bis zu der die Person die Neuigkeiten gelesen hat (LLH-2286); Wert ist eine Version
 /// wie `1.0.0-alpha.106`. **Nicht** in [`BEKANNTE_SCHLUESSEL`]: geschrieben wird er nur vom Server
 /// (`POST /api/release-notes/read` setzt immer die laufende Version), gelesen über
-/// `GET /api/release-notes` (`versionsstand::repo::lesestand_laden`). Im Fach liefert ihn
+/// `GET /api/release-notes` (`versionsstand::repo::load_lesestand`). Im Fach liefert ihn
 /// `GET /api/user-settings` trotzdem mit, wie jeden gespeicherten Schlüssel.
 pub const SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS: &str = "neuigkeiten_gelesen_bis";
 
