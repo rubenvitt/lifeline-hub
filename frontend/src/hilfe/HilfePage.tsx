@@ -8,12 +8,16 @@ import Markdown from '../components/Markdown';
 import { Select } from '../components/Select';
 import { SeitenLeer } from '../components/SeitenZustand';
 import DruckKnopf from '../components/druck/DruckKnopf';
+import KopierbarerText from '../components/KopierbarerText';
 import SprungZumInhalt, { sprungzielInhalt } from '../components/SprungZumInhalt';
 import { useViewport } from '../components/useViewport';
 import { Bildmarke } from '../marke/Bildmarke';
-import { warGeraet } from '../geraet/geraetMarke';
 import { useEinsatzRueckweg } from '../einsatz/einsatzRueckweg';
-import { rueckmeldungsAdresse } from '../rueckmeldung/adresse';
+import {
+  RUECKMELDUNG_EMAIL,
+  rueckmeldungsAngaben,
+  rueckmeldungsMailto,
+} from '../rueckmeldung/adresse';
 import {
   GERAET_START_PFAD,
   einsaetzePfad,
@@ -127,27 +131,22 @@ export default function HilfePage() {
       ? { pfad: '/login', label: 'Zur Anmeldung' }
       : (einsatzRueckweg ?? { pfad: einsaetzePfad(), label: 'Zu den Einsätzen' });
 
-  // Rückmeldeweg (LLH-1549, seit LLH-1642 hier statt im Benutzermenü): das Issue-Formular,
-  // vorbefüllt mit Version, Oberfläche und dem Bereich, aus dem die Hilfe geöffnet wurde — nur als
-  // Routenmuster, nie mit Kennungen. Ohne Referer: die Adresse der Installation bleibt bei uns.
-  function openRueckmeldung() {
-    window.open(
-      rueckmeldungsAdresse({
-        version: __APP_VERSION__,
-        pfad: parseHerkunft(location.state) ?? location.pathname,
-      }),
-      '_blank',
-      'noopener,noreferrer',
-    );
-  }
+  // Rückmeldeweg (LLH-2285, vorher LLH-1549; seit LLH-1642 hier statt im Benutzermenü): eine
+  // E-Mail, vorbefüllt mit Version, Oberfläche und dem Bereich, aus dem die Hilfe geöffnet wurde —
+  // nur als Routenmuster, nie mit Kennungen. Dieselben Angaben stehen zum Kopieren daneben, damit
+  // ein Rechner ohne Mailprogramm nicht in einer Sackgasse endet.
+  const rueckmeldung = rueckmeldungsAngaben({
+    version: __APP_VERSION__,
+    pfad: parseHerkunft(location.state) ?? location.pathname,
+    geraet: geraet != null,
+  });
 
-  // Am gekoppelten Gerät kein Rückmeldeweg (LLH-1549): auch nicht, solange die Sitzung noch lädt,
-  // und nicht nach einer widerrufenen Kopplung (der Browser lief zuletzt als Gerät).
-  const isRueckmeldungSichtbar = !geraet && !laedt && !warGeraet();
+  // Erst nach dem Laden der Sitzung: bis dahin ist offen, ob das ein gekoppeltes Gerät ist. Seit
+  // LLH-2285 auch am Gerät, der Weg braucht kein GitHub-Konto mehr.
+  const isRueckmeldungSichtbar = !laedt;
 
   // Rückmeldung und Lizenzen (LLH-1642, Spec `benutzermenue`): aus dem Benutzermenü hierher,
-  // außerhalb der Druckwurzel. Am gekoppelten Gerät ohne Rückmeldeweg (Entscheidung LLH-1549);
-  // ohne Anmeldung mit, das Formular ist öffentlich. Steht auch ohne Suchtreffer: die Wege gehören
+  // außerhalb der Druckwurzel. Ohne Anmeldung mit. Steht auch ohne Suchtreffer: die Wege gehören
   // zur Hilfe, nicht zu den Kapiteln.
   const rueckmeldungAbschnitt = (
     <section
@@ -158,11 +157,11 @@ export default function HilfePage() {
       {isRueckmeldungSichtbar && (
         <>
           <p className="hilfe-rueckmeldung__frage">Fehler gefunden oder eine Idee?</p>
-          <p className="hilfe-rueckmeldung__text">
-            Das Formular öffnet sich in einem neuen Fenster, vorbefüllt mit Version, Oberfläche und
-            Bereich der App. Keine Namen, keine Einsatzdaten.
-          </p>
-          <Button onClick={openRueckmeldung}>Rückmeldung geben ↗</Button>
+          <KopierbarerText text={RUECKMELDUNG_EMAIL} bezeichnung="Adresse" />
+          <Button href={rueckmeldungsMailto(rueckmeldung)}>E-Mail schreiben</Button>
+          <KopierbarerText text={rueckmeldung} bezeichnung="Angaben">
+            <span className="hilfe-rueckmeldung__angaben">{rueckmeldung}</span>
+          </KopierbarerText>
         </>
       )}
       <p className="hilfe-rueckmeldung__fuss">

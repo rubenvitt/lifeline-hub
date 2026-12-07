@@ -469,13 +469,15 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Stände gepinnt mit Commit in `drittanbieter-quellen.txt`, Selbsttest in Schritt 8). Ein neuer
   Stand einer Bibliothek im Binary heißt: Liste nachziehen (Herleitung
   `frontend/src/heic/LIESMICH.md`).
-- **Rückmeldungen** (LLH-1549): Tester melden über das Issue-Formular
-  `.github/ISSUE_TEMPLATE/rueckmeldung.yml` (freie Issues sind abgeschaltet). Der Workflow
-  `rueckmeldung.yml` (`issues: opened`) wirft jedes Formular-Issue über den Zunder-Eingang in das
-  Projekt „Lifeline Hub Eingang“ ein (`scripts/rueckmeldung/einwurf.mjs`, Selbsttest in Schritt 8)
-  und setzt `aufgenommen` bzw. `nicht-aufgenommen`. Wer ein Feld des Formulars umbenennt, zieht
-  `FELDER` im Skript und, bei `version`/`oberflaeche`/`seite`, `frontend/src/rueckmeldung/adresse.ts`
-  nach; der Selbsttest vergleicht die Labels. Secret `ZUNDER_EINGANG_TOKEN`, Variable `ZUNDER_URL`.
+- **Rückmeldungen** (LLH-1549, LLH-2285): App und Kapitel `rueckmeldung` nennen nur die E-Mail an
+  rueckmeldung@lifeline-hub.de (`frontend/src/rueckmeldung/adresse.ts`); die Übernahme nach Zunder
+  ist Handarbeit. Das Issue-Formular `.github/ISSUE_TEMPLATE/rueckmeldung.yml` bleibt für
+  GitHub-Nutzer, unverlinkt (freie Issues sind abgeschaltet). Der Workflow `rueckmeldung.yml`
+  (`issues: opened`) wirft jedes Formular-Issue über den Zunder-Eingang in das Projekt „Lifeline
+  Hub Eingang“ ein (`scripts/rueckmeldung/einwurf.mjs`, Selbsttest in Schritt 8) und setzt
+  `aufgenommen` bzw. `nicht-aufgenommen`. Wer ein Feld des Formulars umbenennt, zieht `FELDER` im
+  Skript nach; der Selbsttest vergleicht die Labels. Secret `ZUNDER_EINGANG_TOKEN`, Variable
+  `ZUNDER_URL`.
 - **Eigene Lizenz** (LLH-1446): `LICENSE` ist die einzige Quelle. Das Binary bettet sie ein
   (`src/lizenz.rs`, Unterbefehl `lizenz`), das Abbild legt sie unter `/LICENSE` ab, `artefakte.yml`
   hängt sie als `lifeline-hub-<version>-LIZENZ.txt` ans Release und vergleicht im Starttest die
