@@ -1,8 +1,12 @@
-//! Persistenz des Versionsstands (Tabelle `instanz_versionsstand`, Migration 0175).
+//! Persistenz des Versionsstands (Tabelle `instanz_versionsstand`, Migration 0175) und des
+//! Lesestands je Person (Benutzer-Einstellungsfach, LLH-2286).
 //!
-//! Die Tabelle hält genau eine Zeile mit `id = 1`. Nur diese Datei schreibt sie.
+//! Die Tabelle hält genau eine Zeile mit `id = 1`. Nur diese Datei schreibt sie. Ihre Spalte
+//! `gelesen_bis` schreibt seit LLH-2286 nur noch der erste Start; gelesen wird sie nicht mehr. Sie
+//! war die Quelle, aus der Migration 0433 den Lesestand jeder Person übernommen hat.
 
 use super::{nach_start, Versionsstand};
+use crate::benutzer_einstellungen::SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS;
 use crate::error::AppError;
 use sqlx::SqlitePool;
 
@@ -32,23 +36,36 @@ pub async fn beim_start(pool: &SqlitePool, laufend: &str) -> Result<Versionsstan
     Ok(neu)
 }
 
-/// Markiert die laufende Version als gelesen. Legt die Zeile an, falls sie fehlt.
-pub async fn als_gelesen_markieren(
+/// Der eigene Lesestand einer Person (LLH-2286), `None` solange sie noch nie gelesen hat und
+/// keiner übernommen wurde. Steht im Benutzer-Einstellungsfach unter
+/// [`SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS`]; der Schlüssel fehlt dort bewusst auf der Whitelist der
+/// PUT-Route, damit nur [`lesestand_setzen`] ihn schreibt.
+pub async fn lesestand_laden(
     pool: &SqlitePool,
-    laufend: &str,
-) -> Result<Versionsstand, AppError> {
-    sqlx::query(
-        "INSERT INTO instanz_versionsstand (id, laufend, gelesen_bis) VALUES (1, ?, ?) \
-         ON CONFLICT(id) DO UPDATE SET gelesen_bis = excluded.gelesen_bis",
+    benutzer_id: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT wert FROM benutzer_einstellungen WHERE benutzer_id = ? AND schluessel = ?",
     )
-    .bind(laufend)
-    .bind(laufend)
-    .execute(pool)
-    .await?;
+    .bind(benutzer_id)
+    .bind(SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS)
+    .fetch_optional(pool)
+    .await?)
+}
 
-    laden(pool)
-        .await?
-        .ok_or_else(|| AppError::Internal("Versionsstand fehlt nach dem Schreiben".into()))
+/// Setzt den eigenen Lesestand einer Person; der Stand der Instanz bleibt unberührt.
+pub async fn lesestand_setzen(
+    pool: &SqlitePool,
+    benutzer_id: i64,
+    version: &str,
+) -> Result<(), AppError> {
+    crate::benutzer_einstellungen::repo::setzen(
+        pool,
+        benutzer_id,
+        SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS,
+        version,
+    )
+    .await
 }
 
 async fn speichern(pool: &SqlitePool, stand: &Versionsstand) -> Result<(), AppError> {
@@ -108,25 +125,87 @@ mod tests {
         assert_eq!(anzahl, 1);
     }
 
-    #[tokio::test]
-    async fn gelesen_markieren_setzt_die_laufende_version() {
-        let pool = crate::db::test_pool().await;
-        beim_start(&pool, "1.0.0-alpha.100").await.unwrap();
-        beim_start(&pool, "1.0.0-alpha.106").await.unwrap();
-        let stand = als_gelesen_markieren(&pool, "1.0.0-alpha.106")
+    /// Spielt die Migrationen vor 0433 ein, legt Bestand an und danach den Rest.
+    async fn pool_mit_bestand(gelesen_bis: Option<&str>) -> SqlitePool {
+        use sqlx::migrate::Migrator;
+        use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+        use std::borrow::Cow;
+
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(SqliteConnectOptions::new().filename(":memory:"))
             .await
             .unwrap();
-        assert_eq!(stand.gelesen_bis.as_deref(), Some("1.0.0-alpha.106"));
-        assert_eq!(stand.zuletzt_gestartet.as_deref(), Some("1.0.0-alpha.100"));
+        let alle = sqlx::migrate!("./migrations");
+        let vorher = Migrator {
+            migrations: Cow::Owned(alle.iter().filter(|m| m.version < 433).cloned().collect()),
+            ..Migrator::DEFAULT
+        };
+        vorher.run(&pool).await.unwrap();
+        sqlx::query("INSERT INTO organisation (id, name) VALUES (1, 'Bestand')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        for name in ["anna", "bert"] {
+            sqlx::query(
+                "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
+                 VALUES (1, ?, ?, 'h')",
+            )
+            .bind(name)
+            .bind(name)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO instanz_versionsstand (id, laufend, zuletzt_gestartet, gelesen_bis) \
+             VALUES (1, '1.0.0-alpha.106', '1.0.0-alpha.100', ?)",
+        )
+        .bind(gelesen_bis)
+        .execute(&pool)
+        .await
+        .unwrap();
+        alle.run(&pool).await.unwrap();
+        pool
     }
 
     #[tokio::test]
-    async fn gelesen_markieren_legt_fehlende_zeile_an() {
-        let pool = crate::db::test_pool().await;
-        let stand = als_gelesen_markieren(&pool, "1.0.0-alpha.106")
-            .await
-            .unwrap();
-        assert_eq!(stand.laufend, "1.0.0-alpha.106");
-        assert_eq!(stand.gelesen_bis.as_deref(), Some("1.0.0-alpha.106"));
+    async fn migration_uebernimmt_den_lesestand_der_instanz_fuer_jede_person() {
+        let pool = pool_mit_bestand(Some("1.0.0-alpha.90")).await;
+        let werte: Vec<String> = sqlx::query_scalar(
+            "SELECT wert FROM benutzer_einstellungen \
+             WHERE schluessel = 'neuigkeiten_gelesen_bis' ORDER BY benutzer_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(werte, vec!["1.0.0-alpha.90", "1.0.0-alpha.90"]);
+    }
+
+    #[tokio::test]
+    async fn migration_ohne_lesestand_der_instanz_legt_nichts_an() {
+        let pool = pool_mit_bestand(None).await;
+        let anzahl: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM benutzer_einstellungen \
+             WHERE schluessel = 'neuigkeiten_gelesen_bis'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(anzahl, 0);
+    }
+
+    #[tokio::test]
+    async fn eigener_lesestand_ist_je_person_getrennt() {
+        let pool = pool_mit_bestand(Some("1.0.0-alpha.90")).await;
+        lesestand_setzen(&pool, 1, "1.0.0-alpha.106").await.unwrap();
+        assert_eq!(
+            lesestand_laden(&pool, 1).await.unwrap().as_deref(),
+            Some("1.0.0-alpha.106")
+        );
+        assert_eq!(
+            lesestand_laden(&pool, 2).await.unwrap().as_deref(),
+            Some("1.0.0-alpha.90")
+        );
     }
 }

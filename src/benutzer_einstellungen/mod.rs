@@ -54,6 +54,13 @@ pub const SCHLUESSEL_RUNDGANG_LISTE_GESEHEN: &str = "rundgang_liste_gesehen";
 /// [`SCHLUESSEL_RUNDGANG_LISTE_GESEHEN`].
 pub const SCHLUESSEL_RUNDGANG_EINSATZ_GESEHEN: &str = "rundgang_einsatz_gesehen";
 
+/// Version, bis zu der die Person die Neuigkeiten gelesen hat (LLH-2286); Wert ist eine Version
+/// wie `1.0.0-alpha.106`. **Nicht** in [`BEKANNTE_SCHLUESSEL`]: geschrieben wird er nur vom Server
+/// (`POST /api/release-notes/read` setzt immer die laufende Version), gelesen über
+/// `GET /api/release-notes` (`versionsstand::repo::lesestand_laden`). Im Fach liefert ihn
+/// `GET /api/user-settings` trotzdem mit, wie jeden gespeicherten Schlüssel.
+pub const SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS: &str = "neuigkeiten_gelesen_bis";
+
 /// Der gesamte gültige Schlüsselraum. Eine neue Präferenz wird hier eingetragen —
 /// die Tabelle bleibt unangetastet.
 pub const BEKANNTE_SCHLUESSEL: &[&str] = &[
@@ -153,6 +160,10 @@ mod tests {
         assert_eq!(SCHLUESSEL_ETB_STANDARD_RUFNAME, "etb_standard_rufname");
         assert!(!ist_gueltiger_schluessel("theme"));
         assert!(!ist_gueltiger_schluessel(""));
+        // Den Lesestand der Neuigkeiten schreibt nur der Server (LLH-2286).
+        assert!(!ist_gueltiger_schluessel(
+            SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS
+        ));
         // Kein Präfix-Match: ein Schlüssel gilt ganz oder gar nicht.
         assert!(!ist_gueltiger_schluessel("zuletzt_befehle_v2"));
     }
