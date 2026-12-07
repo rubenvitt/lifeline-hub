@@ -2059,3 +2059,150 @@ async fn lage_snapshot_friert_gefahrenart_und_schadensgrad_ein() {
     assert_eq!(schaden["gefahrenart"], "elektrizitaet");
     assert_eq!(schaden["schadensgrad"], "zerstoert");
 }
+
+// ---------- Anlegen ohne Netz: client_id und Erfassungszeit (LLH-2495) ----------
+
+async fn schaeden_im_einsatz(pool: &sqlx::SqlitePool, einsatz: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_schaden WHERE einsatz_id = ?")
+        .bind(einsatz)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn mit(extra: Value) -> Value {
+    let mut body = gueltig();
+    for (k, v) in extra.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    body
+}
+
+/// Eine abgerissene Antwort: der Client sendet dieselbe `client_id` noch einmal und bekommt den
+/// schon gespeicherten Schaden, keinen zweiten.
+#[tokio::test]
+async fn replay_liefert_denselben_schaden() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{e}/damages");
+    let body = mit(json!({ "client_id": "c-1" }));
+    let (s1, v1) = anfrage_json(&app, "POST", &uri, &admin, Some(&body)).await;
+    let (s2, v2) = anfrage_json(&app, "POST", &uri, &admin, Some(&body)).await;
+    assert_eq!(s1, StatusCode::CREATED, "{v1}");
+    assert_eq!(s2, StatusCode::CREATED, "{v2}");
+    assert_eq!(v1["id"], v2["id"]);
+    assert_eq!(v1["registrier_nr"], v2["registrier_nr"]);
+    assert_eq!(schaeden_im_einsatz(&pool, e).await, 1);
+    let angelegt = system_etb_inhalte(&app, &admin, e)
+        .await
+        .into_iter()
+        .filter(|t| t.contains("angelegt"))
+        .count();
+    assert_eq!(angelegt, 1, "genau ein ETB-Systemeintrag");
+}
+
+/// Ein vorgemerkter Schaden trägt den Zeitpunkt der Erfassung, nicht den des Nachreichens; der
+/// ETB-Systemeintrag ebenso.
+#[tokio::test]
+async fn erfassungszeit_wird_erfasst_at() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/damages"),
+        &admin,
+        Some(&mit(
+            json!({ "client_id": "c-zeit", "zeitpunkt_at": "2026-06-11 09:00:00" }),
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["erfasst_at"], "2026-06-11 09:00:00");
+    let ereigniszeit: String = sqlx::query_scalar(
+        "SELECT ereigniszeit FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE '%angelegt%'",
+    )
+    .bind(e)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        ereigniszeit.starts_with("2026-06-11 09:00"),
+        "ETB zur Erfassung: {ereigniszeit}"
+    );
+}
+
+#[tokio::test]
+async fn zeitpunkt_in_der_zukunft_ist_400() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let spaeter = (chrono::Utc::now() + chrono::Duration::minutes(10))
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string();
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/damages"),
+        &admin,
+        Some(&mit(json!({ "zeitpunkt_at": spaeter }))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
+
+/// Ist der Einsatz zwischen Erfassen und Nachreichen abgeschlossen worden, beantwortet der Server
+/// das Replay eines schon gespeicherten Schadens trotzdem; einen neuen nimmt er nicht an.
+#[tokio::test]
+async fn replay_nach_einsatzende() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let uri = format!("/api/incidents/{e}/damages");
+    let (s, v1) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-1" }))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v1}");
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{e}/close"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "abschliessen: {v}");
+
+    let (s, v2) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-1" }))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Replay nach Einsatzende: {v2}");
+    assert_eq!(v1["id"], v2["id"]);
+
+    let (s, v3) = anfrage_json(
+        &app,
+        "POST",
+        &uri,
+        &admin,
+        Some(&mit(json!({ "client_id": "c-2" }))),
+    )
+    .await;
+    assert_ne!(
+        s,
+        StatusCode::CREATED,
+        "neuer Schaden im abgeschlossenen Einsatz: {v3}"
+    );
+    assert_eq!(schaeden_im_einsatz(&pool, e).await, 1);
+}

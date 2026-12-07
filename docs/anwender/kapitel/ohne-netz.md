@@ -157,7 +157,7 @@ dem, was bewusst nicht geht.
 | Bereitstellungsräume | als Liste mit Standort und Belegung; die Seite eines Raums, wenn sie vorher mit Netz offen war, ohne Verlauf, erwartete Kräfte und Stamm-Treffer | Eintreffen, auf der Seite des Raums | — |
 | Ablösung, Schichtplan | nein | nein | — |
 | Lagekarte | ja: Zonen, Zeichen, Gefahrengebiete, Schäden, Tiere, eigene Führungsstelle; eingeblendete Fremdebenen zusammen bis 16 MB je Einsatz, die kleinsten zuerst | nein | — |
-| Schäden | ja | nein | — |
+| Schäden | ja | Schäden erfassen | Anhänge, Ändern und Übergeben brauchen Netz, weil eine Änderung einen neueren Stand überschreiben könnte |
 | Tiere | nur als Marker der Lagekarte (Tierart, Status, Rufname, Lage); die Liste und die Seite eines Tiers nicht | nein | Halterkontakt und Kennzeichnung liegen nicht auf dem Gerät |
 | Gefahrenmatrix, Pegel, Wetter | nein | nein | — |
 | Lagemeldungen, Evakuierung | ja | Lagemeldungen, Standmeldungen | — |
@@ -165,7 +165,7 @@ dem, was bewusst nicht geht.
 | Lagebesprechung | nein; die Zahlen der Vorbereitung kommen aus dem Vorgehaltenen | nein | Ein vorgemerkter Abschluss von zwei Geräten ergäbe zwei Abschlüsse; beim Termin gewönne der zuletzt gesendete |
 | Dokumente | nein | nein | Dateien laden ohne Netz ohnehin nicht; ein Upload wird auf dem Server geprüft |
 | Meldungen | ja: offene Meldungen je Richtung, die Zahlen, erledigte Meldungen mit überfälliger Bestätigung und die letzte Rückmeldung je Einheit und Abschnitt; die abgeschlossenen und eine einzeln verlinkte Meldung nicht | Meldungen erfassen | — |
-| Erinnerungen | nein | nein | — |
+| Erinnerungen | nein | „Erledigt (durchgeführt)“ und „Erübrigt (zur Kenntnis)“ an einer offenen Seite | Erfassen braucht Netz; wurde die Erinnerung inzwischen anders abgeschlossen oder wieder geöffnet, wird das Vorgemerkte mit Grund abgelehnt |
 | Chat | nein | nein | Freitext, auch mit Namen von Betroffenen; eine spät gesendete Nachricht landete mitten in einem späteren Gespräch |
 | Informationstelefon | nur die Zahlen | Anrufe erfassen | Name und Rückrufnummer der Anrufer liegen bis zum Senden nur in der Warteschlange; das Protokoll nie |
 | Kommunikationsplan | ja, mit Besetzung; die Verbindungen der eigenen Führungsstelle nicht | nein | — |
