@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   },
   "scripts": {
     "setup": "node scripts/setup-dev-env.mjs",
@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@ant-design/cssinjs": "~2.2.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@tanstack/react-query-devtools": "^5.108.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
