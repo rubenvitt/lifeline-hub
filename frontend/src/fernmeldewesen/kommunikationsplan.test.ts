@@ -299,7 +299,7 @@ describe('baueKommunikationsplan', () => {
       const plan = baueKommunikationsplan(quellen({ fuehrungsstelle }));
       expect(plan.flatMap((g) => g.zeilen)).toEqual([]);
       // Der Gruppentitel nennt die Führungsstelle (LLH-2287); sonst darf sie nirgends stehen.
-      const ohneTitel = plan.map(({ titel: _titel, ...gruppe }) => gruppe);
+      const ohneTitel = plan.map((gruppe) => ({ ...gruppe, titel: '' }));
       expect(JSON.stringify(ohneTitel)).not.toMatch(/Führungsstelle/);
     }
   });
