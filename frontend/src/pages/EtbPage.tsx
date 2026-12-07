@@ -1,6 +1,7 @@
 import { Alert, App, Breadcrumb, Button } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
+  onlineManager,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -103,7 +104,7 @@ import {
   useKopfAnnehmen,
   type FensterParam,
 } from '../components/fensterBeideRichtungen';
-import { zuAnker, zumKopf as fensterZumKopf } from '../components/listenFenster';
+import { kopfVerlassen, zuAnker, zumKopf as fensterZumKopf } from '../components/listenFenster';
 import { funkprotokollFolge } from '../components/useFunkprotokollLauf';
 import { scrolleZurZeile } from '../components/Datensicht';
 import type { AbgelehnterEintrag } from '../offline/queue';
@@ -884,6 +885,7 @@ export default function EtbPage() {
   const [gezeigt, setGezeigt] = useState<GezeigteRaender>({
     juengste: undefined,
     aelteste: undefined,
+    anzahl: 0,
   });
   const { amEnde, zumEnde } = useFunkprotokollLauf({
     wurzel: zeitachseKopf,
@@ -892,6 +894,15 @@ export default function EtbPage() {
     juengste: gezeigt.juengste,
     aelteste: gezeigt.aelteste,
     kopfImFenster: !etbQuery.hasPreviousPage,
+    /*
+     * Nach Ereigniszeit landet ein fremder Nachtrag mitten in der Achse, jüngste und älteste Zeile
+     * bleiben (LLH-2289, I1): am Ende hält die Seite die Unterkante, sonst schöbe die neue Zeile
+     * alles Sichtbare nach unten, die Seite stünde nicht mehr am Ende, und der Hinweis „Nachtrag
+     * weiter oben“ ginge mit dem Einfrieren verloren. Nach Nummer kommen Zeilen nur unten an.
+     */
+    bestand: ordnung === 'zeit' ? gezeigt.anzahl : undefined,
+    // Umschalten öffnet die neue Ordnung wie beim ersten Mal am Ende (I3).
+    start: ordnung,
     ohneStartlauf: zielEintragId != null,
     // Das Ende ist die Spalte über der Erfassung, nicht das Dokumentende: unter ihr stehen noch die
     // Hinweise zu vorgemerkten Einträgen.
@@ -910,6 +921,21 @@ export default function EtbPage() {
     await fensterZumKopf(qc, einsatzKeys.etbListe(einsatzId, listenFilter), () =>
       listeEtb(einsatzId, listenFilter),
     );
+  }
+
+  /**
+   * Umschalten der Ordnung (LLH-2289, I3): die neue Ordnung lädt vom Kopf, wie beim Öffnen. Ein
+   * Fenster der Zielordnung ohne Kopf (Sprung-Anker, „Neuere laden“) wird vorher verworfen, sonst
+   * käme es unverändert zurück. Ohne Netz bleibt es: verworfen ließe es nur einen Ladekreis
+   * (dieselbe Abwägung wie `useKopfBeimVerlassen`). Ans Ende rollt `useFunkprotokollLauf` (`start`).
+   */
+  function ordnungWechseln(neu: EtbOrdnung) {
+    if (neu === ordnung) return;
+    const ziel = einsatzKeys.etbListe(einsatzId, etbListenFilter(filter, neu));
+    if (onlineManager.isOnline() && kopfVerlassen(qc.getQueryData(ziel))) {
+      qc.removeQueries({ queryKey: ziel, exact: true });
+    }
+    setzeEtbOrdnung(neu);
   }
 
   /**
@@ -1280,7 +1306,7 @@ export default function EtbPage() {
         gewaehlt={ordnung === 'zeit' ? 'ordnung-zeit' : 'ordnung-nr'}
         onWahl={(key) => {
           if (key === 'druck') navigate(etbDruckPfad(einsatzId, filter));
-          else setzeEtbOrdnung(key === 'ordnung-zeit' ? 'zeit' : 'nr');
+          else ordnungWechseln(key === 'ordnung-zeit' ? 'zeit' : 'nr');
         }}
       />
     </>
@@ -1289,7 +1315,7 @@ export default function EtbPage() {
       {/* Die Ordnung der Zeitachse (LLH-2289) steht im Kopf, nicht in der Filterleiste: dort ist
           bei 1180 px kein Platz mehr (`e2e/rahmen-stehen-bleiben.spec.ts`: Leiste einzeilig). Sie
           filtert nichts, sie ordnet. Unter `md` steht sie im Menü „Weitere“. */}
-      <EtbOrdnungWahl />
+      <EtbOrdnungWahl onWechsel={ordnungWechseln} />
       {/* Sendestatus vor dem Druck (kwc2yszv D7, Entwurf `Main.dc.html`). */}
       <span style={{ display: 'inline-flex', alignItems: 'center' }}>{sendestatus}</span>
       {/* Einstieg in die Druckansicht: öffnet und sendet nichts ab, gehört also in den Kopf

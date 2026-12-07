@@ -13,13 +13,18 @@ const OPTIONEN: SegmentOption<EtbOrdnung>[] = [
   { wert: 'zeit', label: 'Zeit', name: 'Zeit, nach Ereigniszeit' },
 ];
 
-export default function EtbOrdnungWahl() {
+export default function EtbOrdnungWahl({
+  onWechsel = setzeEtbOrdnung,
+}: {
+  /** Statt die Wahl nur zu setzen: die Seite bereitet die Zielordnung vor (Fenster am Kopf). */
+  onWechsel?: (ordnung: EtbOrdnung) => void;
+}) {
   const ordnung = useEtbOrdnung();
   return (
     <Segmentleiste<EtbOrdnung>
       optionen={OPTIONEN}
       wert={ordnung}
-      onWechsel={setzeEtbOrdnung}
+      onWechsel={onWechsel}
       beschriftung="Ordnung der Zeitachse"
     />
   );

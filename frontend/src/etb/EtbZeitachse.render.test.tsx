@@ -195,6 +195,27 @@ describe('EtbZeitachse – Zeit-Ordnung (LLH-2289)', () => {
     expect(screen.queryByText(/weiter oben/)).toBeNull();
   });
 
+  it('der Hinweis auf Nachträge bleibt stehen, wenn sein Knopf den Fokus bekommt', () => {
+    // Im Browser fokussiert der Mausdruck den Knopf vor dem Klick, die Tastatur ebenso. Fröre das
+    // die Achse ein, verschwände der Hinweis samt Knopf, und der Klick ginge ins Leere.
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const bau2 = (z: EtbZeile[]) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" eigeneBenutzerId={1} />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a])));
+    rerender(bau2(zeilen([b, fremd(11, 10), a])));
+
+    const knopf = screen.getByRole('button', { name: 'zeigen' });
+    act(() => knopf.focus());
+    expect(screen.getByText('1 Nachtrag weiter oben')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'zeigen' }));
+    const ziel = container.querySelector('[data-zeile="eintrag-11"]');
+    expect(ziel).toHaveClass('zeile-hervorgehoben');
+    expect(gerollt).toContain(ziel);
+  });
+
   it('meldet nach Nummer keinen Nachtrag, und unten Angekommenes auch in der Zeit-Ordnung nicht', () => {
     const a = fremd(1, 9);
     const b = fremd(2, 11);
@@ -315,6 +336,23 @@ describe('EtbZeitachse – Zeit-Ordnung (LLH-2289)', () => {
     expect(screen.queryByText(/neuer Eintrag/)).toBeNull();
     rerender(bau2(zeilen([b, a, nachtrag]), true));
     expect(screen.queryByText(/weiter oben/)).toBeNull();
+  });
+
+  /*
+   * I3: Umschalten montiert die Achse neu (`key={ordnung}`). Steht die Seite dabei nicht am Ende,
+   * beginnt sie eingefroren: ein neuer Eintrag wartet hinter dem Sammelbanner, statt unter dem
+   * Cursor einzuspringen.
+   */
+  it('beginnt abseits des Endes eingefroren', () => {
+    const a = fremd(1, 9);
+    const b = fremd(2, 11);
+    const bau2 = (z: EtbZeile[]) => (
+      <EtbZeitachse einsatzId={1} zeilen={z} ordnung="zeit" amEnde={false} />
+    );
+    const { container, rerender } = renderMitProviders(bau2(zeilen([b, a])));
+    rerender(bau2(zeilen([fremd(11, 12), b, a])));
+    expect(screen.getByText('1 neuer Eintrag')).toBeInTheDocument();
+    expect(container.querySelector('[data-zeile="eintrag-11"]')).toBeNull();
   });
 
   it('meldet die mit „anzeigen“ gezeigte Zeile danach nicht noch einmal als Nachtrag', () => {

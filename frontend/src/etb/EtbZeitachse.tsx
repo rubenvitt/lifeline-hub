@@ -412,7 +412,14 @@ export default function EtbZeitachse({
   const gesichtetBis = nachZeit ? lesestand?.gesichtet_lfd_nr : undefined;
   const wurzel = useRef<HTMLDivElement>(null);
   const kopfIdBasis = useId();
-  const [gefroren, setGefroren] = useState<Einfrierstand | null>(null);
+  /*
+   * Abseits des Endes beginnt die Achse eingefroren (I3): Umschalten der Ordnung montiert sie neu
+   * (`key={ordnung}` in der Seite), und eine Achse, die erst beim nächsten Wechsel von `amEnde`
+   * einfröre, ließe Zufluss und Nachträge bis dahin ungeschützt einspringen.
+   */
+  const [gefroren, setGefroren] = useState<Einfrierstand | null>(() =>
+    amEnde ? null : einfrieren(zeilen, buchHoechststand),
+  );
   /** Liegt der Fokus in der Zeitachse? Zweiter Grund zum Einfrieren neben „nicht am Ende“. */
   const [fokusDrin, setFokusDrin] = useState(false);
   const weitGerollt = useWeitGerollt();
@@ -635,13 +642,27 @@ export default function EtbZeitachse({
     meldeGezeigt.current = onGezeigt;
   });
   useLayoutEffect(() => {
-    meldeGezeigt.current?.({ juengste: raender.juengste, aelteste: raender.aelteste });
-  }, [raender.juengste, raender.aelteste]);
+    meldeGezeigt.current?.({
+      juengste: raender.juengste,
+      aelteste: raender.aelteste,
+      anzahl: raender.anzahl,
+    });
+  }, [raender.juengste, raender.aelteste, raender.anzahl]);
 
-  const betreten = useCallback(() => {
-    setFokusDrin(true);
-    setGefroren((vorher) => vorher ?? einfrieren(zeilen, buchHoechststand));
-  }, [zeilen, buchHoechststand]);
+  /*
+   * Der Hinweis auf Nachträge lebt nur, solange die Achse nicht eingefroren ist. Fröre schon der
+   * Fokus auf seinem Knopf ein (Mausdruck vor dem Klick, Tab), verschwände er samt Knopf, und der
+   * Klick ginge ins Leere. Sein Fokus ist deshalb kein Betreten.
+   */
+  const nachtragHinweis = useRef<HTMLDivElement>(null);
+  const betreten = useCallback(
+    (e: FocusEvent<HTMLDivElement>) => {
+      if (nachtragHinweis.current?.contains(e.target as Node)) return;
+      setFokusDrin(true);
+      setGefroren((vorher) => vorher ?? einfrieren(zeilen, buchHoechststand));
+    },
+    [zeilen, buchHoechststand],
+  );
 
   const verlassen = useCallback(
     (e: FocusEvent<HTMLDivElement>) => {
@@ -1063,21 +1084,23 @@ export default function EtbZeitachse({
           ) : (
             // An derselben Stelle, nie neben dem Zufluss: der Zufluss gewinnt (LLH-2289, O1).
             nachtraege.length > 0 && (
-              <Sammelbanner
-                ref={bannerRef}
-                aktion={{
-                  label: 'zeigen',
-                  onKlick: () => {
-                    // Wie „anzeigen“: der Knopf verschwindet ohne Blur-Ereignis.
-                    setFokusDrin(false);
-                    setOffeneNachtraege(new Set());
-                    zeigeZeile(nachtraege[0].id);
-                  },
-                }}
-                style={{ alignSelf: 'stretch', pointerEvents: 'auto' }}
-              >
-                {nachtragHinweisText(nachtraege.length)}
-              </Sammelbanner>
+              <div ref={nachtragHinweis} style={{ display: 'contents' }}>
+                <Sammelbanner
+                  ref={bannerRef}
+                  aktion={{
+                    label: 'zeigen',
+                    onKlick: () => {
+                      // Wie „anzeigen“: der Knopf verschwindet ohne Blur-Ereignis.
+                      setFokusDrin(false);
+                      setOffeneNachtraege(new Set());
+                      zeigeZeile(nachtraege[0].id);
+                    },
+                  }}
+                  style={{ alignSelf: 'stretch', pointerEvents: 'auto' }}
+                >
+                  {nachtragHinweisText(nachtraege.length)}
+                </Sammelbanner>
+              </div>
             )
           )}
         </div>
@@ -1627,6 +1650,11 @@ const EtbBuendelzeile = memo(function EtbBuendelzeile({
 export interface GezeigteRaender {
   juengste: string | undefined;
   aelteste: string | undefined;
+  /**
+   * Zahl der gezeigten Zeilen: ändert sich auch, wenn mitten in der Achse eine Zeile dazukommt
+   * (Zeit-Ordnung, ein Nachtrag), ohne dass ein Rand wechselt (`useFunkprotokollLauf`, `bestand`).
+   */
+  anzahl: number;
 }
 
 /**
@@ -1641,5 +1669,6 @@ export function gezeigteRaender(sichtbar: readonly EtbZeile[]): GezeigteRaender 
     juengste:
       sichtbar.length === 0 ? undefined : `${puffer.join(',')}|${ersterEintrag?.schluessel ?? ''}`,
     aelteste: sichtbar[sichtbar.length - 1]?.schluessel,
+    anzahl: sichtbar.length,
   };
 }

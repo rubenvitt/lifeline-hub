@@ -316,6 +316,49 @@ describe('EtbPage — Ordnung (LLH-2289)', () => {
     await waitFor(() => expect(listenAbrufe().some((p) => p.get('ordnung') === 'zeit')).toBe(true));
   }, 60000);
 
+  /*
+   * I3: Umschalten lädt die Zielordnung vom Kopf, wie beim Öffnen. Ein verankertes Fenster der
+   * Zielordnung (Sprung) oder eines ohne Kopf käme sonst unverändert zurück, und die Leser stünden
+   * irgendwo in einer anderen Liste.
+   */
+  it('Umschalten auf eine Ordnung mit verankertem Fenster lädt sie vom Kopf', async () => {
+    setzeEtbOrdnung('zeit');
+    const user = userEvent.setup();
+    const { container, client } = setup('/einsaetze/7/etb?eintrag=50');
+    // Wie im Betrieb bleibt der Cache der verlassenen Ordnung liegen (die Tests räumen sofort).
+    client.setQueryDefaults(['etb'], { gcTime: Infinity });
+    await waitFor(
+      () =>
+        expect(container.querySelector('[data-zeile="eintrag-50"]')).toHaveClass(
+          'zeile-hervorgehoben',
+        ),
+      { timeout: 30000 },
+    );
+    const zeitSchluessel = ['etb', 7, { ohne_system: true, ordnung: 'zeit' }];
+    expect(client.getQueryData<{ pageParams: unknown[] }>(zeitSchluessel)?.pageParams[0]).toEqual({
+      aelter: { id: 50, einschliessend: true },
+    });
+    const kopf = () => document.querySelector<HTMLElement>('[data-lfh="seitenkopf-aktionen"]')!;
+    await user.click(within(kopf()).getByRole('radio', { name: /nach laufender Nummer/ }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-zeile="eintrag-300"]')).not.toBeNull(),
+    );
+
+    const vorher = abrufe.length;
+    await user.click(within(kopf()).getByRole('radio', { name: /nach Ereigniszeit/ }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-zeile="eintrag-300"]')).not.toBeNull(),
+    );
+    // Vom Kopf geladen: ohne Cursor, und das Fenster beginnt am Kopf.
+    const danach = abrufe.slice(vorher).map((a) => new URLSearchParams(a));
+    expect(danach.some((p) => p.get('ordnung') === 'zeit' && !p.has('bis_eintrag'))).toBe(true);
+    expect(danach.some((p) => p.has('bis_eintrag'))).toBe(false);
+    expect(client.getQueryData<{ pageParams: unknown[] }>(zeitSchluessel)?.pageParams[0]).toBe(
+      undefined,
+    );
+    expect(container.querySelector('[data-zeile="eintrag-50"]')).toBeNull();
+  }, 60000);
+
   describe('Kopfmerkmal „nach Zeit“', () => {
     it('steht in der Zeit-Ordnung im Kopf, auch solange die Zählung lädt', async () => {
       setzeEtbOrdnung('zeit');
