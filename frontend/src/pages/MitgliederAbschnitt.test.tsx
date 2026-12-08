@@ -1203,6 +1203,82 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
     await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 5 }]));
   });
 
+  describe('Vorgabe beim Hinzufügen liegt in der Rechtegrenze (LLH-2282)', () => {
+    function hinzufuegenMit(rollen: unknown[], gesendet: unknown[]) {
+      server.use(
+        http.get('/api/incident-roles', () => HttpResponse.json(rollen)),
+        http.get('/api/incidents/7/members', () => HttpResponse.json([])),
+        http.get('/api/incidents/:id/members/selection', () =>
+          HttpResponse.json([{ benutzer_id: 4, anzeigename: 'Olaf Neu' }]),
+        ),
+        http.put('/api/incidents/7/members/4', async ({ request }) => {
+          gesendet.push(await request.json());
+          return HttpResponse.json([]);
+        }),
+      );
+    }
+
+    it('wer nur den Zugriff verwaltet, nimmt vorgegeben als Beobachter auf', async () => {
+      const gesendet: unknown[] = [];
+      hinzufuegenMit([...mitgelieferteRollen(), S2], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt
+          einsatzId={7}
+          darfVerwalten
+          darfFuehrungsstelleVerwalten
+          rechtegrenze={['incident:members']}
+        />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      const feld = screen
+        .getByRole('combobox', { name: 'Rolle im Einsatz' })
+        .closest('.ant-select');
+      await waitFor(() => expect(feld).toHaveTextContent('Beobachter'));
+      expect(feld).not.toHaveTextContent('fuehrungspersonal');
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ einsatz_rolle: 'beobachter' }]));
+    });
+
+    it('gibt die stärkste angebotene Rolle innerhalb der Grenze vor', async () => {
+      const gesendet: unknown[] = [];
+      const personal = eigeneRolle({
+        id: 6,
+        name: 'Personal führen',
+        permissions: ['module:personal:record', 'module:personal:write'],
+      });
+      hinzufuegenMit([...mitgelieferteRollen(), S2, personal], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt
+          einsatzId={7}
+          darfVerwalten
+          darfFuehrungsstelleVerwalten
+          rechtegrenze={['incident:members', 'module:personal:record', 'module:personal:write']}
+        />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      const feld = screen
+        .getByRole('combobox', { name: 'Rolle im Einsatz' })
+        .closest('.ant-select');
+      await waitFor(() => expect(feld).toHaveTextContent('Personal führen'));
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 6 }]));
+    });
+
+    it('ohne Grenze bleibt Führungspersonal die Vorgabe wie vorher', async () => {
+      const gesendet: unknown[] = [];
+      hinzufuegenMit([...mitgelieferteRollen(), S2], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ einsatz_rolle: 'fuehrungspersonal' }]));
+    });
+  });
+
   it('die Führungsstelle eines Mitglieds mit eigener Rolle behält die Rolle', async () => {
     const gesendet: unknown[] = [];
     const eva = mitglied({

@@ -215,7 +215,8 @@ export default function MitgliederAbschnitt({
   const grundPraefix = useId();
   const [herabstufung, setHerabstufung] = useState<Herabstufung | null>(null);
   const [neuerBenutzer, setNeuerBenutzer] = useState<number | undefined>();
-  const [neueRolle, setNeueRolle] = useState<string>('fuehrungspersonal');
+  // Eigene Wahl beim Hinzufügen; ohne sie gilt die Vorgabe (`rolleBeimHinzufuegen`).
+  const [neueRolle, setNeueRolle] = useState<string | undefined>();
   const [stelleZiel, setStelleZiel] = useState<StellenZiel | null>(null);
 
   const stelleSetzen = useMutation({
@@ -295,6 +296,20 @@ export default function MitgliederAbschnitt({
   );
   const optionZu = (wert: string): EinsatzRollenOption | undefined =>
     alleRollen.find((o) => o.value === wert);
+  /*
+   * „Hinzufügen“ wählt nur aus den angebotenen Rollen (LLH-2282): Vorgabe ist Führungspersonal wie
+   * bisher, liegt es über der Grenze, die stärkste angebotene Rolle (meiste Rechte), ohne Angebot
+   * keine. Eine Wahl, die nach dem Laden der Rechte über der Grenze liegt, fällt auf die Vorgabe.
+   */
+  const angeboten = (wert: string | undefined) =>
+    wert == null ? undefined : rollenOptionen.find((o) => o.value === wert);
+  const vorgabe =
+    angeboten('fuehrungspersonal') ??
+    rollenOptionen.reduce<EinsatzRollenOption | undefined>(
+      (best, o) => (!best || (o.rechte?.length ?? 0) > (best.rechte?.length ?? 0) ? o : best),
+      undefined,
+    );
+  const rolleBeimHinzufuegen = angeboten(neueRolle) ?? vorgabe;
 
   const setzen = useMutation({
     mutationFn: (v: { benutzerId: number; wahl: RollenWahl }) =>
@@ -646,7 +661,7 @@ export default function MitgliederAbschnitt({
             style={{ width: 'var(--lfh-feld-schmal)', maxWidth: '100%' }}
           >
             <Select
-              value={neueRolle}
+              value={rolleBeimHinzufuegen?.value}
               aria-label={ROLLE_IM_EINSATZ_FELD}
               options={rollenOptionen}
               optionRender={rollenOptionRender}
@@ -656,10 +671,10 @@ export default function MitgliederAbschnitt({
           </div>
           <Button
             type="primary"
-            disabled={neuerBenutzer == null}
+            disabled={neuerBenutzer == null || rolleBeimHinzufuegen == null}
             loading={setzen.isPending}
             onClick={() => {
-              const wahl = optionZu(neueRolle)?.wahl;
+              const wahl = rolleBeimHinzufuegen?.wahl;
               if (neuerBenutzer != null && wahl) rolleSetzen({ benutzerId: neuerBenutzer, wahl });
             }}
           >
