@@ -169,6 +169,21 @@ und sagen, dass sich die Planung geändert hat (LLH-1610).
 - **WHEN** die Demo-Planung „Stadtfest Musterstadt“ in einen neuen Einsatz übernommen wird
 - **THEN** nennt die Vorschau „4 Programmpunkte neu“, und der Ablauf des Einsatzes zeigt Festbeginn, Einlass Bühne, Bühnenprogramm und Feuerwerk
 
+### Requirement: Planung als Kopie anlegen
+Das System SHALL im Menü jeder Planung, auch einer übernommenen, „Als Kopie anlegen“ anbieten. Die Kopie SHALL alles der Quelle mitnehmen (Kopf mit Einsatzart, Ort und Grenzwerten, Posten, Blöcke, Helfer, Einteilungen, Ablauf), nie als übernommen gelten und die Quelle nicht ändern. Mit „Erster Tag“ SHALL das System Zeitraum, Blöcke und Programmpunkte um die ganzen Tage zwischen dem ersten Tag der Quelle und dem gewählten Tag verschieben; die Uhrzeit in der Zeitzone der Organisation bleibt, auch über eine Zeitumstellung. Ohne „Erster Tag“ bleiben alle Zeiten. Der Dialog SHALL als Bezeichnung „<Name> (Kopie)“ vorschlagen, ist sie vergeben „(Kopie 2)“ und so weiter. Kopieren darf, wer die Planung bearbeiten darf; eine vergebene Bezeichnung ist 409, ein unlesbarer Tag 400. Route: `POST /api/plans/{id}/copy` (LLH-2299).
+
+#### Scenario: Rückweg nach falscher Übernahme
+- **WHEN** jemand eine übernommene Planung mit erstem Tag eine Woche später kopiert
+- **THEN** öffnet sich eine bearbeitbare Kopie, deren Blöcke und Programmpunkte zur selben Uhrzeit sieben Tage später liegen, die Einteilungen zeigen auf die kopierten Helfer, und die Kopie lässt sich in einen neuen Einsatz übernehmen
+
+#### Scenario: Kopie über die Zeitumstellung
+- **WHEN** ein Block um 10:00 Ortszeit in der Woche vor der Umstellung auf Sommerzeit liegt und die Kopie eine Woche später beginnt
+- **THEN** liegt der kopierte Block wieder um 10:00 Ortszeit, also eine Stunde früher in UTC
+
+#### Scenario: Vergebener Name
+- **WHEN** der Name der Kopie in anderer Schreibweise schon vergeben ist
+- **THEN** antwortet das System mit 409 und legt nichts an
+
 ### Requirement: Planung als Excel-Mappe
 Eine Planung SHALL dieselbe Excel-Mappe wie der Schichtplan eines Einsatzes ausgeben
 (`GET /api/planungen/{id}/export`), mit Ort und Zeitraum der Planung in der Übersicht und den

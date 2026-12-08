@@ -1195,6 +1195,11 @@ export interface PlanungUebernehmenBody extends PlanungUebernahmeBody {
 }
 
 /** Kein Backend-Schema: `POST /api/plans`; Einsatzart fehlt = Sanitätsdienst. */
+/** „Als Kopie anlegen“ (LLH-2299): `erster_tag` als `JJJJ-MM-TT`, ohne ihn bleibt der Zeitraum. */
+export interface PlanungKopierenBody {
+  bezeichnung: string;
+  erster_tag?: string;
+}
 export interface PlanungBody {
   bezeichnung: string;
   einsatzart?: Einsatzart;
