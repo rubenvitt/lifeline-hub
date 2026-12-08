@@ -283,8 +283,8 @@ Bestätigungsweg bleiben Rolle ändern, Mitglied entfernen und eine Einsatzrolle
   Die Oberfläche der Führungsübergabe nennt den Grund.
   Nicht gesperrt (Nachtrag 08.12.2026, Review): Wege, auf denen die Führung zu dieser Instanz
   wandert, und das Bestätigen einer bereits vollzogenen Notübernahme durch das ältere Gegenüber;
-  dort hält ein ETB-Eintrag fest, dass eigene Rollen an der anderen Installation als Grundstufe
-  gelten.
+  dort hält der Verlauf der Führung (nie das ETB) fest, dass eigene Rollen an der anderen
+  Installation als Grundstufe gelten.
 - Anträge am Spiegel prüft der Führer weiter unter den eigenen Rechten des Antragstellers; der
   Spiegel blendet nur nach seinem Abzug ein.
 - Die Rolle einer Organisation reist nicht; der Spiegel kann sie nicht zuweisen (er ist ohnehin
