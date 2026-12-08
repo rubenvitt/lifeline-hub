@@ -134,6 +134,10 @@ const ERFASSUNGS_HANDLER: &[(&str, &str)] = &[
     ("etb", "anhang_hochladen"),
     ("anhang", "hochladen"),
     ("anhang", "loeschen"),
+    // LLH-2292: der Dokumenten-Eingang ist der Weg der Mitarbeit zu den Dokumenten.
+    ("dokument_eingang", "liste"),
+    ("dokument_eingang", "ablegen"),
+    ("dokument_eingang", "datei"),
 ];
 
 /// Die Gate-Typen des Erfassens; nur an [`ERFASSUNGS_HANDLER`].

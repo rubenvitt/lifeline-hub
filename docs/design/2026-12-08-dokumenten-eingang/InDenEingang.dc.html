@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>In den Eingang legen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";font-weight:400;src:url(/_blob/dfe16f1c3907be7132b83be7c79b1a64) format("woff2")}
+@font-face{font-family:"Archivo";font-weight:600;src:url(/_blob/41fc87633cf25143c54536c6a2dbd0dc) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(/_blob/919c84d848ff2015ef0a8b2420993730) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:600;src:url(/_blob/2faeb05dde9bb6b1b538faab12f74336) format("woff2")}
+body{margin:0}
+a{color:#4d94d6}a:hover{color:#7db3e8}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 640px; height: 520px; box-sizing: border-box; background: rgba(5,6,8,0.72); font-family: Archivo, system-ui, sans-serif; color: #e8ebee; display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="In den Eingang legen" style="width: 520px; background: #1f2123; border: 1px solid #2e343a; display: flex; flex-direction: column">
+<div style="padding: 16px 20px; border-bottom: 1px solid #22262b; display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">In den Eingang legen</h2><span aria-hidden="true" style="color: #9fa7b0">✕</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label style="font-size: 13px; color: #e8ebee"><span style="color: #ff6b6b" aria-hidden="true">* </span>Datei</label><div style="height: 120px; border: 1px dashed #6c747d; background: #151719; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #c6ccd2"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 11V2M4 6l4-4 4 4M2 11v3h12v-3"></path></svg><span style="font-size: 14px; font-weight: 600; border: 1px solid #6c747d; padding: 8px 14px; color: #e8ebee">Datei wählen</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label style="font-size: 13px; color: #e8ebee">Hinweis</label><div style="height: 64px; box-sizing: border-box; border: 1px solid #6c747d; background: #151719; padding: 8px 10px; font-size: 14px; color: #9199a2; font-family: Archivo, system-ui, sans-serif">Für die Einsatzleitung</div></div>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid #22262b; display: flex; justify-content: flex-end; gap: 8px"><button type="button" style="background: #151719; color: #e8ebee; border: 1px solid #6c747d; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap">Abbrechen</button><button type="button" style="background: #4d94d6; color: #08090b; border: 1px solid #4d94d6; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap">In den Eingang legen</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":520}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

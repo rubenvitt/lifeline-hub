@@ -257,6 +257,13 @@ fn ist_ausgenommen(methode: &str, pfad: &str) -> bool {
         .any(|(m, p)| *m == methode && *p == pfad)
 }
 
+/// Eine Route trägt die gemeinsame Upload-Grenze: `upload_grenze` (Konto-Schicht) oder
+/// `upload_code_grenze` (Code-Schicht für Externe im Dokumenten-Eingang, LLH-2292, ADR-0173);
+/// beide Stapel enden in derselben `transfer::upload_grenze`.
+fn traegt_upload_grenze(block: &str) -> bool {
+    block.contains("upload_grenze") || block.contains("upload_code_grenze")
+}
+
 /// LFH-938, L24: ETB- und Schaden-Upload hatten 26 MiB Body-Grenze, standen aber nicht in der
 /// Liste und brachen nach 60 s ab. Jede Route mit großem Body ist ein Upload: ihre
 /// Body-Methode steht in der Liste, und sie trägt die gemeinsame Upload-Grenze.
@@ -293,7 +300,7 @@ fn jede_grosse_body_grenze_ist_ausgenommen_und_traegt_die_upload_grenze() {
                      OHNE_ZULASSUNGSGRENZE — ein langsamer Upload endet nach dem Zeitbudget in 503"
                 ));
             }
-            if !block.contains("upload_grenze") {
+            if !traegt_upload_grenze(&block) {
                 verstoesse.push(format!(
                     "{pfad}: Body-Grenze {grenze} B ohne `.layer(upload_grenze.clone())` — der \
                      Upload läuft ohne Parallelitätsgrenze"
@@ -352,7 +359,7 @@ fn jede_ausnahme_hat_eine_eigene_grenze() {
         }
         let aufruf = format!("{}(", methode.to_lowercase());
         let geschuetzt = route_bloecke(&app, pfad).iter().any(|b| {
-            b.contains(&aufruf) && (b.contains("upload_grenze") || b.contains("download_grenze()"))
+            b.contains(&aufruf) && (traegt_upload_grenze(b) || b.contains("download_grenze()"))
         });
         if !geschuetzt {
             verstoesse.push(format!(

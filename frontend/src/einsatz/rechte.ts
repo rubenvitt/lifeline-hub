@@ -27,7 +27,7 @@ export const EINSATZ_RECHTE = [
 export type EinsatzRecht = (typeof EINSATZ_RECHTE)[number];
 
 /** Module, in denen es neben „schreiben“ die Stufe „erfassen“ gibt. */
-export const ERFASSBARE_MODULE = ['meldungen', 'chat', 'etb'] as const;
+export const ERFASSBARE_MODULE = ['meldungen', 'chat', 'etb', 'dokumente'] as const;
 
 /** Stufe eines Modulrechts: lesen (`read`, LLH-2526), erfassen (`record`, schließt lesen ein) oder
  *  schreiben (`write`, schließt beide ein). */

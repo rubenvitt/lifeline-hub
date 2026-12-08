@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>QR-Anzeige beendet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";font-weight:400;src:url(/_blob/dfe16f1c3907be7132b83be7c79b1a64) format("woff2")}
+@font-face{font-family:"Archivo";font-weight:600;src:url(/_blob/41fc87633cf25143c54536c6a2dbd0dc) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(/_blob/919c84d848ff2015ef0a8b2420993730) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:600;src:url(/_blob/2faeb05dde9bb6b1b538faab12f74336) format("woff2")}
+body{margin:0}
+a{color:#4d94d6}a:hover{color:#7db3e8}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 640px; height: 440px; box-sizing: border-box; background: #08090b; color: #e8ebee; font-family: Archivo, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; padding: 32px">
+<div style="border: 1px solid #2e343a; background: #151719; padding: 28px; display: flex; flex-direction: column; gap: 14px; width: 100%; box-sizing: border-box">
+<span style="font-size: 12px; letter-spacing: 0.08em; color: #9199a2; font-weight: 600">QR-EINGANG FÜR EXTERNE</span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Anzeige beendet</h2>
+<p style="margin: 0; font-size: 14px; color: #c6ccd2; line-height: 1.5">Letzter Code gilt bis <span style="font-family: &quot;JetBrains Mono&quot;, monospace">15:07</span>.</p>
+<div style="display: flex; gap: 8px; padding-top: 6px"><button type="button" style="background: #4d94d6; color: #08090b; border: 1px solid #4d94d6; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="1.5" width="5" height="5"></rect><rect x="9.5" y="1.5" width="5" height="5"></rect><rect x="1.5" y="9.5" width="5" height="5"></rect><path d="M9.5 9.5h2v2h-2zM12.5 12.5h2v2h-2zM12.5 9.5h2M9.5 12.5v2"></path></svg>Neu öffnen</button><button type="button" style="background: #151719; color: #e8ebee; border: 1px solid #6c747d; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap">Schließen</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":440}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

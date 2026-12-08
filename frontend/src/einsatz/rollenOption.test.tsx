@@ -27,7 +27,7 @@ describe('rollenOptionen und rollenOptionRender (LLH-1818)', () => {
       {
         value: 'mitarbeit',
         label: 'Mitarbeit',
-        darf: 'erfasst Meldungen, Chat und ETB-Einträge, ändert sonst nichts',
+        darf: 'erfasst Meldungen, Chat, ETB-Einträge und Dateien im Eingang, ändert sonst nichts',
       },
       { value: 'beobachter', label: 'Beobachter', darf: 'liest nur' },
     ]);

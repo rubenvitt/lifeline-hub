@@ -39,7 +39,7 @@ export const EINSATZ_ROLLE: Record<EinsatzRolle, RollenBegriff> = {
   },
   mitarbeit: {
     name: 'Mitarbeit',
-    darf: 'erfasst Meldungen, Chat und ETB-Einträge, ändert sonst nichts',
+    darf: 'erfasst Meldungen, Chat, ETB-Einträge und Dateien im Eingang, ändert sonst nichts',
   },
   beobachter: { name: 'Beobachter', darf: 'liest nur' },
 };

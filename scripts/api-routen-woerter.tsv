@@ -103,9 +103,11 @@ diets	Kostformen
 discard	verwerfen
 discoverable	-
 dispatch	Abruf
+displays	Anzeigen
 distribution	Verteiler
 distributions	Ausgaben
 districts	Bezirke
+document-inbox	Dokumenten-Eingang
 documents	Dokumente
 download	-
 drone	Drohne
@@ -182,6 +184,7 @@ leave	-
 limits	Grenzwerte
 list-accesses	Listenzugriffe
 live	-
+lock	sperren
 login	-
 logins	Anmeldungen
 logo	-

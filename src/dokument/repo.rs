@@ -178,31 +178,97 @@ pub async fn ablegen(
         let etb_id =
             crate::etb::system_audit_tx(conn, einsatz_id, benutzer_id, etb_startwert, &inhalt)
                 .await?;
-        let (ab, eh, et) = match ablage.bezug {
-            Some(Bezug::Abschnitt(i)) => (Some(i), None, None),
-            Some(Bezug::Einheit(i)) => (None, Some(i), None),
-            Some(Bezug::EtbEintrag(i)) => (None, None, Some(i)),
-            None => (None, None, None),
-        };
-        let id: i64 = sqlx::query_scalar(
-            "INSERT INTO einsatz_dokument \
-               (einsatz_id, anhang_id, kategorie, titel, bezug_abschnitt_id, bezug_einheit_id, \
-                bezug_etb_eintrag_id, etb_eintrag_id, abgelegt_von_id) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        let id = einfuegen_tx(
+            conn,
+            einsatz_id,
+            benutzer_id,
+            anhang_id,
+            ablage.kategorie,
+            ablage.titel,
+            ablage.bezug,
+            etb_id,
         )
-        .bind(einsatz_id)
-        .bind(anhang_id)
-        .bind(ablage.kategorie.as_str())
-        .bind(ablage.titel)
-        .bind(ab)
-        .bind(eh)
-        .bind(et)
-        .bind(etb_id)
-        .bind(benutzer_id)
-        .fetch_one(&mut *conn)
         .await?;
         Ok((id, etb_id))
     })
+}
+
+/// Angaben eines Dokuments, das auf eine schon gespeicherte Datei abgelegt wird (Übernahme aus
+/// dem Dokumenten-Eingang, LLH-2292) — vom Handler validiert.
+pub struct AblageAufAnhang<'a> {
+    pub kategorie: DokumentKategorie,
+    pub titel: &'a str,
+    pub bezug: Option<Bezug>,
+}
+
+/// Legt ein Dokument auf einen bestehenden Anhang ab, samt System-ETB-Eintrag `etb_inhalt`, in der
+/// Transaktion des Aufrufers. Der Aufrufer hat den Anhang vorher von seinem bisherigen Linker
+/// gelöst (eine Datei hat genau einen Modul-Linker, `anhang::repo::MODUL_LINKER`). Liefert
+/// `(dokument_id, etb_id)`.
+pub(crate) async fn ablegen_auf_anhang_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    etb_startwert: i64,
+    anhang_id: i64,
+    ablage: &AblageAufAnhang<'_>,
+    etb_inhalt: &str,
+) -> Result<(i64, i64), AppError> {
+    if let Some(b) = ablage.bezug {
+        check_bezug(conn, einsatz_id, b).await?;
+    }
+    let etb_id =
+        crate::etb::system_audit_tx(conn, einsatz_id, benutzer_id, etb_startwert, etb_inhalt)
+            .await?;
+    let id = einfuegen_tx(
+        conn,
+        einsatz_id,
+        benutzer_id,
+        anhang_id,
+        ablage.kategorie,
+        ablage.titel,
+        ablage.bezug,
+        etb_id,
+    )
+    .await?;
+    Ok((id, etb_id))
+}
+
+/// Die eine Stelle, die eine Dokumentzeile einfügt.
+#[allow(clippy::too_many_arguments)]
+async fn einfuegen_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    anhang_id: i64,
+    kategorie: DokumentKategorie,
+    titel: &str,
+    bezug: Option<Bezug>,
+    etb_id: i64,
+) -> Result<i64, AppError> {
+    let (ab, eh, et) = match bezug {
+        Some(Bezug::Abschnitt(i)) => (Some(i), None, None),
+        Some(Bezug::Einheit(i)) => (None, Some(i), None),
+        Some(Bezug::EtbEintrag(i)) => (None, None, Some(i)),
+        None => (None, None, None),
+    };
+    Ok(sqlx::query_scalar(
+        "INSERT INTO einsatz_dokument \
+           (einsatz_id, anhang_id, kategorie, titel, bezug_abschnitt_id, bezug_einheit_id, \
+            bezug_etb_eintrag_id, etb_eintrag_id, abgelegt_von_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(einsatz_id)
+    .bind(anhang_id)
+    .bind(kategorie.as_str())
+    .bind(titel)
+    .bind(ab)
+    .bind(eh)
+    .bind(et)
+    .bind(etb_id)
+    .bind(benutzer_id)
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// Bezeichnet ein Dokument im ETB über den Eintrag seiner Ablage („Ablage ETB 12“), nicht über

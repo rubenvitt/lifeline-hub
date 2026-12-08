@@ -106,14 +106,14 @@ Sortierung und Filter stehen in der Adresse: ein geteilter Link öffnet die List
 
 ### Was die Rollen dürfen
 
-Was eine Rolle darf, sind Rechte: je Modul „Lesen“ und „Schreiben“, in Meldungen, Chat und ETB auch
-„Erfassen“, dazu Rechte auf den Einsatz wie „Zugriff verwalten“ oder „Geräte koppeln“. Die
+Was eine Rolle darf, sind Rechte: je Modul „Lesen“ und „Schreiben“, in Meldungen, Chat, ETB und
+Dokumente auch „Erfassen“, dazu Rechte auf den Einsatz wie „Zugriff verwalten“ oder „Geräte koppeln“. Die
 mitgelieferten Rollen lesen alle Module; eine eigene Rolle kann einzelne Module nicht lesen, dann
 fehlen sie für die Person überall. Die ganze Liste steht in [Einsatzrollen](einsatzrollen.md).
 
 Die Auswahl der Rolle nennt aufgeklappt unter jedem Namen in einer Zeile, was die Rolle darf:
 „Einsatzverwaltung“ schreibt überall, verwaltet Zugriff und Geräte; „Führungspersonal“ schreibt in
-Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat und ETB-Einträge,
+Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat, ETB-Einträge und Dateien im Eingang,
 ändert sonst nichts; „Beobachter“ liest nur. Bei einer eigenen Rolle steht dort eine
 Zusammenfassung ihrer Rechte, etwa „liest 30 von 32 Modulen; schreibt in 1 Modul“. Ändert sich die
 Rolle einer Person, lädt ihre Ansicht des Einsatzes neu. Die mitgelieferten Rollen im Einzelnen:
@@ -131,9 +131,12 @@ Rolle einer Person, lädt ihre Ansicht des Einsatzes neu. Die mitgelieferten Rol
     steht und keine Lagemeldung ist. Das gilt auch für die Berichtigung einer Berichtigung; an
     solchen Einträgen bietet das Menü „Berichtigen“ gar nicht an.
   - Fotos und Anhänge hochladen, nur eigene anhängen und nur eigene Uploads löschen.
+  - Dateien in den Eingang der Dokumente legen; Einsatzverwaltung oder Führungspersonal übernimmt
+    sie in die Dokumente (siehe [Dokumente](dokumente.md)).
 
   Alles andere bleibt zu: Meldungen bestätigen, zuweisen oder im Status ändern, Vorschläge aus dem
-  Maschinen-Eingang übernehmen oder verwerfen, Aufträge, Kräfte,
+  Maschinen-Eingang übernehmen oder verwerfen, Dokumente ablegen und den Eingang der Dokumente
+  sichten, Aufträge, Kräfte,
   Abschnitte und Einstellungen. Ein Modul, das auf „Führung im Einsatz“ steht, bleibt der Mitarbeit
   verschlossen. Ohne Netz laufen die erlaubten Eingaben nach (siehe [Ohne Netz](ohne-netz.md)); am
   Spiegel einer gekoppelten Instanz beantragt Mitarbeit nur Einträge des Einsatztagebuchs und

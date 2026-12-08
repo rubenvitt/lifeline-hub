@@ -5,7 +5,8 @@
 //!
 //! Wire-Schlüssel: `module:<modul_key>:read`, `module:<modul_key>:record`,
 //! `module:<modul_key>:write` und `incident:<recht>`. `record` (erfassen) gibt es nur für
-//! `meldungen`, `chat` und `etb`; `write` schließt `record` ein, beide schließen `read` ein.
+//! `meldungen`, `chat`, `etb` und `dokumente` (Dokumenten-Eingang, LLH-2292); `write` schließt
+//! `record` ein, beide schließen `read` ein.
 
 use std::collections::BTreeSet;
 
@@ -14,9 +15,9 @@ use super::EinsatzRolle;
 use crate::wire_enum::wire_enum;
 
 /// Stand des Katalogs; steigt, wenn ein Recht dazukommt (Grundlage der Nachpflege in Rollen).
-/// Stand 2: `module:<m>:read` (LLH-2526).
+/// Stand 2: `module:<m>:read` (LLH-2526). Stand 3: `module:dokumente:record` (LLH-2292).
 /// Wer ihn hebt, trägt die neuen Rechte in [`NEUE_RECHTE`] ein (LLH-2528).
-pub const KATALOG_STAND: i64 = 2;
+pub const KATALOG_STAND: i64 = 3;
 
 /// Rechte, die nach Stand 1 in den Katalog kamen (LLH-2528): `(Stand, Schlüsselmuster)`. Ein `*`
 /// im Muster steht für genau ein Segment zwischen `:` (etwa `module:*:read` für jedes Modul).
@@ -24,10 +25,11 @@ pub const KATALOG_STAND: i64 = 2;
 /// neuen Rechte (`new_permissions`), und die Seite markiert sie. Der Wächter
 /// `tests::katalog_waechst_nur_mit_stand` hält die Schlüssel von Stand 1 fest: ein neuer
 /// Schlüssel ohne Eintrag hier bricht ihn.
-pub const NEUE_RECHTE: &[(i64, &str)] = &[(2, "module:*:read")];
+pub const NEUE_RECHTE: &[(i64, &str)] = &[(2, "module:*:read"), (3, "module:dokumente:record")];
 
-/// Module, in denen es neben `write` auch die Stufe `record` gibt.
-const ERFASSBARE_MODULE: [&str; 3] = ["meldungen", "chat", "etb"];
+/// Module, in denen es neben `write` auch die Stufe `record` gibt. `dokumente` seit Stand 3
+/// (LLH-2292): erfassen heißt dort, Dateien in den Dokumenten-Eingang zu legen.
+const ERFASSBARE_MODULE: [&str; 4] = ["meldungen", "chat", "etb", "dokumente"];
 
 wire_enum! {
     #[wire(ohne_serde)]
@@ -421,19 +423,19 @@ mod tests {
     fn mitgelieferte_rollen_entsprechen_der_tabelle() {
         // Einsatzleitung: alles.
         let el = mitgeliefert(EinsatzRolle::Einsatzleitung);
-        assert_eq!(zaehle(&el), (32, 32, 3, 12));
+        assert_eq!(zaehle(&el), (32, 32, 4, 12));
 
         // Führungspersonal: alle Modul-write (+ record), Bearbeiten, Führung.
         let fp = mitgeliefert(EinsatzRolle::Fuehrungspersonal);
-        assert_eq!(zaehle(&fp), (32, 32, 3, 2));
+        assert_eq!(zaehle(&fp), (32, 32, 4, 2));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Edit));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Leadership));
         assert!(!fp.hat_einsatzrecht(EinsatzRecht::Members));
 
-        // Mitarbeit: liest alles, erfasst in Meldungen, Chat, ETB.
+        // Mitarbeit: liest alles, erfasst in Meldungen, Chat, ETB und Dokumente (Eingang, LLH-2292).
         let ma = mitgeliefert(EinsatzRolle::Mitarbeit);
-        assert_eq!(zaehle(&ma), (32, 0, 3, 0));
-        for m in ["meldungen", "chat", "etb"] {
+        assert_eq!(zaehle(&ma), (32, 0, 4, 0));
+        for m in ["meldungen", "chat", "etb", "dokumente"] {
             assert!(ma.darf_erfassen(m) && !ma.darf_schreiben(m));
         }
 
@@ -585,6 +587,9 @@ mod tests {
         "infotelefon",
     ];
 
+    /// Module mit `record` auf Stand 1; `dokumente` kam mit Stand 3 (LLH-2292).
+    const ERFASSBAR_STAND_1: [&str; 3] = ["meldungen", "chat", "etb"];
+
     /// Einsatzrechte auf Stand 1 (LLH-2528).
     const EINSATZRECHTE_STAND_1: [&str; 12] = [
         "incident:edit",
@@ -610,7 +615,7 @@ mod tests {
             .iter()
             .flat_map(|m| {
                 let mut k = vec![format!("module:{m}:write")];
-                if ERFASSBARE_MODULE.contains(m) {
+                if ERFASSBAR_STAND_1.contains(m) {
                     k.push(format!("module:{m}:record"));
                 }
                 k
@@ -689,7 +694,17 @@ mod tests {
             .into_iter()
             .map(|m| Recht::ModulLesen(m).key())
             .collect();
-        assert_eq!(neu_seit(1), lesen);
+        // Ab Stand 3 kommt das Erfassen in den Dokumenten dazu (LLH-2292), in Katalogfolge.
+        let mut seit_1: Vec<String> = neu_seit(1);
+        seit_1.retain(|k| k != "module:dokumente:record");
+        assert_eq!(seit_1, lesen);
+        assert!(neu_seit(1).contains(&"module:dokumente:record".to_string()));
+    }
+
+    #[test]
+    fn stand_3_bringt_erfassen_in_den_dokumenten() {
+        // LLH-2292: Dateien in den Dokumenten-Eingang legen.
+        assert_eq!(neu_seit(2), ["module:dokumente:record"]);
     }
 
     #[test]

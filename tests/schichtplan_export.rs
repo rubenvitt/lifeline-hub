@@ -18,6 +18,7 @@ const AN: RouterOptionen = RouterOptionen {
     heic_decoder_verzeichnis: None,
     tls: false,
     einwurf_allow_http: false,
+    dokument_eingang_allow_http: false,
     upload_durchsatz: None,
     hsts: false,
     csp_mode: lifeline_hub::schutzkoepfe::CspMode::Enforce,

@@ -22,6 +22,7 @@ wire_enum! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, ToSchema)]
     pub enum StorageArea {
         Documents => "documents",
+        DocumentInbox => "document_inbox",
         Chat => "chat",
         Etb => "etb",
         Persons => "persons",
@@ -45,7 +46,7 @@ impl StorageArea {
     pub fn modul_key(self) -> Option<&'static str> {
         use StorageArea::*;
         Some(match self {
-            Documents => "dokumente",
+            Documents | DocumentInbox => "dokumente",
             Chat => "chat",
             Etb => "etb",
             Persons => "personen",
@@ -111,31 +112,34 @@ pub struct StorageFile {
     pub owner_id: Option<i64>,
 }
 
-/// Lebender Modul-Linker einer Ablage: `(Tabelle, Ablage, Linker hat geloescht_at)`. Höchstens
+/// Lebender Modul-Linker einer Ablage: `(Tabelle, Ablage, Bedingung an den lebenden Linker `x`)`.
+/// Höchstens
 /// einer je Anhang (`anhang_id UNIQUE`); die Reihenfolge ist die des Registers
 /// `anhang::repo::MODUL_LINKER`, dessen Wächter jeden Linker kennt.
-const MODUL_ABLAGEN: &[(&str, &str, bool)] = &[
-    ("einsatz_dokument", "documents", true),
-    ("etb_eintrag_anhang", "etb", false),
-    ("einsatz_schaden_anhang", "damages", true),
-    ("einsatz_tier_anhang", "animals", true),
-    ("uhs_anhang", "uhs_files", true),
-    ("einsatz_person_anhang", "persons", true),
-    ("lagebericht_anlage", "report_attachments", false),
-    ("befehl_anlage", "order_attachments", false),
+const MODUL_ABLAGEN: &[(&str, &str, &str)] = &[
+    ("einsatz_dokument", "documents", WEICH),
+    ("dokument_eingang", "document_inbox", OFFEN),
+    ("etb_eintrag_anhang", "etb", ""),
+    ("einsatz_schaden_anhang", "damages", WEICH),
+    ("einsatz_tier_anhang", "animals", WEICH),
+    ("uhs_anhang", "uhs_files", WEICH),
+    ("einsatz_person_anhang", "persons", WEICH),
+    ("lagebericht_anlage", "report_attachments", ""),
+    ("befehl_anlage", "order_attachments", ""),
 ];
+
+/// Ein weich entfernter Linker zählt als `removed`.
+const WEICH: &str = " AND x.geloescht_at IS NULL";
+
+/// Ein verworfener Eingang zählt als `removed` (LLH-2292): die Datei bleibt bis zur Schwärzung.
+const OFFEN: &str = " AND x.status = 'offen'";
 
 /// Je Datei des Einsatzes `?1` eine Zeile `(area, bytes, name, created_at, owner_id,
 /// is_storniert)`. Liest keinen BLOB außer über `length()` (wie `einsatz_belegt`).
 static ZEILEN_SQL: LazyLock<String> = LazyLock::new(|| {
     let lebend: Vec<String> = MODUL_ABLAGEN
         .iter()
-        .map(|(tabelle, ablage, weich)| {
-            let bedingung = if *weich {
-                " AND x.geloescht_at IS NULL"
-            } else {
-                ""
-            };
+        .map(|(tabelle, ablage, bedingung)| {
             format!(
                 "WHEN EXISTS (SELECT 1 FROM {tabelle} x WHERE x.anhang_id = a.id{bedingung}) \
                  THEN '{ablage}'"
@@ -158,6 +162,7 @@ static ZEILEN_SQL: LazyLock<String> = LazyLock::new(|| {
     // Genau ein Modul-Linker je Anhang: COALESCE nimmt den einen.
     let besitzer = "COALESCE( \
          (SELECT x.id FROM einsatz_dokument x WHERE x.anhang_id = a.id), \
+         (SELECT x.id FROM dokument_eingang x WHERE x.anhang_id = a.id), \
          (SELECT x.eintrag_id FROM etb_eintrag_anhang x WHERE x.anhang_id = a.id), \
          (SELECT x.schaden_id FROM einsatz_schaden_anhang x WHERE x.anhang_id = a.id), \
          (SELECT x.tier_id FROM einsatz_tier_anhang x WHERE x.anhang_id = a.id), \

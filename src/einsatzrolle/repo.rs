@@ -266,6 +266,7 @@ mod tests {
                 "module:meldungen:record",
                 "module:chat:record",
                 "module:etb:record",
+                "module:dokumente:record",
             ],
         );
         lagekarte.rechte = lagekarte.rechte.mit_lesen_aller_module();

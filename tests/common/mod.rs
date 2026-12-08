@@ -1100,6 +1100,57 @@ pub async fn referenzschema_vorwaermen() {
         .expect("Referenzschema");
 }
 
+/// Multipart-POST mit der Datei im Feld `file` (neue Routen mit englischem Wire, etwa der
+/// Dokumenten-Eingang, LLH-2292), eigenen Köpfen (Cookie, `Authorization`) und optional einer
+/// Gegenstelle (`ConnectInfo`, für Sperren je Quelle). Liefert Status, Köpfe und JSON-Body.
+pub async fn multipart_senden(
+    app: &axum::Router,
+    uri: &str,
+    kopf: &[(&str, &str)],
+    quelle: Option<&str>,
+    datei: Option<(&str, &[u8])>,
+    felder: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, Value) {
+    let b = "LFHEINGANGBOUNDARY";
+    let mut body = Vec::new();
+    for (name, wert) in felder {
+        body.extend_from_slice(
+            format!("--{b}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{wert}\r\n")
+                .as_bytes(),
+        );
+    }
+    if let Some((dateiname, daten)) = datei {
+        body.extend_from_slice(format!(
+            "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{dateiname}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        ).as_bytes());
+        body.extend_from_slice(daten);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{b}--\r\n").as_bytes());
+    let mut req = Request::builder().method("POST").uri(uri).header(
+        header::CONTENT_TYPE,
+        format!("multipart/form-data; boundary={b}"),
+    );
+    for (name, wert) in kopf {
+        req = req.header(*name, *wert);
+    }
+    let mut req = req.body(Body::from(body)).unwrap();
+    if let Some(quelle) = quelle {
+        let adresse: std::net::SocketAddr = quelle.parse().unwrap();
+        req.extensions_mut()
+            .insert(axum::extract::ConnectInfo(adresse));
+    }
+    let resp = app.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let headers = resp.headers().clone();
+    let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    (
+        status,
+        headers,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
 /// `rechte` samt Lesen in allen Modulen (LLH-2526), in der Folge, in der der Server sie nennt: eine
 /// eigene Rolle, die wie vor LLH-2526 alles liest und nur beim Erfassen, Schreiben und Verwalten
 /// abweicht.

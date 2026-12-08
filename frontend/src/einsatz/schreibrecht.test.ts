@@ -304,7 +304,7 @@ describe('darfImEinsatzSchreiben', () => {
 });
 
 // Erfassen (LLH-1817; seit LLH-2282 die Stufe `record` je Modul): die mitgelieferte Mitarbeit
-// erfasst in Meldungen, Chat und ETB, ändert sonst nichts.
+// erfasst in Meldungen, Chat, ETB und Dokumente (Eingang, LLH-2292), ändert sonst nichts.
 describe('Erfassen (LLH-1817)', () => {
   const rollen = ['einsatzleitung', 'fuehrungspersonal', 'mitarbeit', 'beobachter', null] as const;
   const erfasst = (r: (typeof rollen)[number]) =>
@@ -331,7 +331,8 @@ describe('Erfassen (LLH-1817)', () => {
       expect(darfImEinsatzSchreiben(a, 'etb')).toBe(schreibt(r));
       expect(darfBeantragen({ ...a, spiegel }, 'personen')).toBe(schreibt(r));
       expect(darfNachreichenVerwerfen(a)).toBe(schreibt(r));
-      // Erfassen gibt es nur in Meldungen, Chat und ETB.
+      // Erfassen gibt es nur in Meldungen, Chat, ETB und Dokumente.
+      expect(darfImEinsatzErfassen(a, 'dokumente')).toBe(erfasst(r));
       expect(darfImEinsatzErfassen(a, 'lagekarte')).toBe(schreibt(r));
     },
   );

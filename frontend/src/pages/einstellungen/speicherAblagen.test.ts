@@ -8,6 +8,7 @@ import { SPEICHER_ABLAGEN, type StorageArea } from './speicherAblagen';
  */
 const WORTLAUT: Record<StorageArea, [string, string]> = {
   documents: ['Dokumente', 'bleibt gespeichert'],
+  document_inbox: ['Dokumenten-Eingang', 'übernehmen oder verwerfen'],
   chat: ['Chat', 'bleibt gespeichert'],
   etb: ['ETB', 'nicht möglich'],
   persons: ['Personen', 'bleibt gespeichert'],

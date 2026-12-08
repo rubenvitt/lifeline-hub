@@ -297,6 +297,10 @@ Einzige Ausnahme vom Schlüsselpaar ist der Einwurf für Absender, die nicht sig
 Schlüssel im Pfad, nur unter `/api/v1/intake/`, nur schreibend, nur über TLS und nie im Protokoll
 ([ADR-0023](entscheidungen/ADR-0023-absender-ohne-signatur-werfen-ueber-einen-einwurf-zugang-ein.md),
 `src/public_api/einwurf/`, Spec [`einwurf-zugang`](../../openspec/specs/einwurf-zugang/spec.md)).
+Personen ohne Konto schreiben nur in den Dokumenten-Eingang: ein wechselnder Code (`llh_de_`, als
+`Authorization: Bearer`, nie im Pfad), nur unter `/api/external/v1/document-inbox`, nur über TLS,
+höchstens 20 Dateien je Code, nie im Protokoll; ein unbekannter Code zählt als Fehlversuch der
+Quelle ([ADR-0173](entscheidungen/ADR-0173-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md), `src/dokument/eingang/zugriff.rs`).
 Erklärungen eines Org-Admins, die eine andere Instanz prüfen soll, unterschreibt er mit einem
 eigenen Passkey, der nie zur Anmeldung taugt (`src/auth/unterschrift/`). Einen nachgelieferten neuen
 Schlüssel nimmt die übernehmende Instanz erst nach der Bestätigung eines Admins dort an, der die

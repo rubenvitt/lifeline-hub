@@ -36,7 +36,7 @@ pub async fn liste(
 }
 
 /// Titel: Pflicht, nach `trim` nicht leer, höchstens [`TITEL_MAX`] Zeichen (400).
-fn pruefe_titel(titel: &str) -> Result<String, AppError> {
+pub(super) fn pruefe_titel(titel: &str) -> Result<String, AppError> {
     let titel = pflicht(titel, "Titel")?;
     if titel.chars().count() > TITEL_MAX {
         return Err(AppError::Validation(format!(
@@ -47,7 +47,7 @@ fn pruefe_titel(titel: &str) -> Result<String, AppError> {
 }
 
 /// Kategorie: Pflicht, bekannter Wire-Wert (400).
-fn pruefe_kategorie(kategorie: &str) -> Result<DokumentKategorie, AppError> {
+pub(super) fn pruefe_kategorie(kategorie: &str) -> Result<DokumentKategorie, AppError> {
     let roh = kategorie.trim();
     if roh.is_empty() {
         return Err(AppError::Validation("Kategorie fehlt".into()));
@@ -58,7 +58,7 @@ fn pruefe_kategorie(kategorie: &str) -> Result<DokumentKategorie, AppError> {
 
 /// Bezugstyp + id → [`Bezug`]. Unbekannter Typ → 400. Die Paarregel („nur gemeinsam“, 422)
 /// prüft der Aufrufer, weil Ablegen und Ändern das Fehlen verschieden ausdrücken.
-fn pruefe_bezug(typ: &str, id: i64) -> Result<Bezug, AppError> {
+pub(super) fn pruefe_bezug(typ: &str, id: i64) -> Result<Bezug, AppError> {
     Ok(match typ.trim() {
         "abschnitt" => Bezug::Abschnitt(id),
         "einheit" => Bezug::Einheit(id),
@@ -71,7 +71,7 @@ fn pruefe_bezug(typ: &str, id: i64) -> Result<Bezug, AppError> {
     })
 }
 
-fn nur_gemeinsam() -> AppError {
+pub(super) fn nur_gemeinsam() -> AppError {
     AppError::UnprocessableEntity("bezug_typ und bezug_id nur gemeinsam".into())
 }
 

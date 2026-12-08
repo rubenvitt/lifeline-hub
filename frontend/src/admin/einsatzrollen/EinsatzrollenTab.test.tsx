@@ -98,6 +98,7 @@ describe('EinsatzrollenTab', () => {
       permissions: inFolge([
         ...ALLES_LESEN,
         'module:etb:record',
+        'module:dokumente:record',
         'module:chat:record',
         'module:meldungen:record',
       ]),

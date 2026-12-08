@@ -2035,6 +2035,17 @@ export function einsatzHelferPfad(einsatzId: number): string {
 /** Seite des Lagebilds für Externe (LLH-1496), ohne Sitzung. */
 export const EXTERN_PFAD = '/extern';
 
+/** Seite für Externe, die Dateien in den Dokumenten-Eingang laden (LLH-2292), ohne Sitzung. */
+export const EINGANG_PFAD = '/eingang';
+
+/**
+ * Adresse im QR-Code der Anzeige (LLH-2292, ADR-0173): der Code steht im Fragment, das der
+ * Browser nie an den Server schickt (wie {@link lagebildExternAdresse}).
+ */
+export function dokumentEingangAdresse(origin: string, code: string): string {
+  return `${origin}${EINGANG_PFAD}#${encodeURIComponent(code)}`;
+}
+
 /**
  * Link auf das Lagebild für Externe (LLH-1496, design.md D1): der Schlüssel steht im Fragment,
  * das der Browser nie an den Server schickt (wie {@link koppelnAdresse}).

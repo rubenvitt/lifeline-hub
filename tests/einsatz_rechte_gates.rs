@@ -752,7 +752,7 @@ async fn einsatzkopf_nennt_die_wirksamen_rechte() {
     assert!(v["meine_rolle"].is_string(), "Grundstufe bleibt: {v:?}");
     assert_eq!(v["meine_rolle_name"], "Rolle kartenwart");
 
-    // Mitgelieferte Mitarbeit: die drei `record`, kein Rollenname.
+    // Mitgelieferte Mitarbeit: die vier `record`, kein Rollenname.
     let (_, v) = anfrage_json(
         &app,
         "GET",
@@ -767,7 +767,8 @@ async fn einsatzkopf_nennt_die_wirksamen_rechte() {
         sortiert(&[
             "module:meldungen:record",
             "module:chat:record",
-            "module:etb:record"
+            "module:etb:record",
+            "module:dokumente:record"
         ])
     );
     assert!(v.get("meine_rolle_name").is_none(), "{v:?}");
