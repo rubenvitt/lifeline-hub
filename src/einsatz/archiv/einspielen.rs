@@ -638,8 +638,10 @@ async fn uebernehmen_tx(
         kopplung_id: ZUORDNUNG_DATEI,
         kopplung_org_id: ZUORDNUNG_DATEI,
         meldend: true,
-        // Archiv und Ziel sind derselbe Stand: die Rolle `mitarbeit` geht unverändert über.
+        // Archiv und Ziel sind derselbe Stand: die Rolle `mitarbeit` geht unverändert über,
+        // ebenso eigene Einsatzrollen mit ihren Rechten (LLH-2282).
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let empfaenger = Empfaenger {
         kopplung_id,
@@ -649,6 +651,7 @@ async fn uebernehmen_tx(
         // Keine Direktkopplung (LLH-1497): Abbildung wie bisher, Ursprung nur als letzter Versuch.
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         // Ein Admin spielt ein Archiv bewusst ein; das Kontingent gilt für Gegenstellen (LLH-2184).
         kontingent: crate::instanz::spiegel::kontingent::Kontingent::unbegrenzt(),
     };

@@ -217,6 +217,10 @@ pub(super) async fn liefere_alle(
     // geschrieben, gingen sie sonst als `beobachter` hinaus, und die Nachlieferung wäre verbraucht.
     let gegenueber_mitarbeit =
         crate::instanz::repo::load_gegenueber_rolle_mitarbeit(conn, kopplung.id).await?;
+    // Ebenso frisch (LLH-2282): sonst verbrauchte ein Austausch mit der alten Zeile die einmalige
+    // Nachlieferung der eigenen Rollen (`repo::save_rollen_rechte`).
+    let gegenueber_rollen_rechte =
+        crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung.id).await?;
     let mut lieferungen = Vec::new();
     let mut alle = Vec::new();
     for o in orgs {
@@ -236,6 +240,7 @@ pub(super) async fn liefere_alle(
             kopplung_org_id: o.id,
             meldend,
             gegenueber_mitarbeit,
+            gegenueber_rollen_rechte,
         };
         let wire = org_wire(eigen, kopplung, o);
         let kennung = liefern::ensure_kennung(conn, &eigen.kennung, &e).await?;
@@ -278,6 +283,8 @@ async fn uebernehme_alle(
     // Frisch wie beim Liefern: Eine eben gemeldete echte Herabstufung gilt sofort.
     let gegenueber_mitarbeit =
         crate::instanz::repo::load_gegenueber_rolle_mitarbeit(conn, kopplung.id).await?;
+    let gegenueber_rollen_rechte =
+        crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung.id).await?;
     let mut staende = Vec::new();
     // Ein Gegenüber liefert nur Einsätze, die es selbst führt: ihre Kennung beginnt mit seiner.
     let praefix = format!("{}/", kopplung.gegenueber_kennung);
@@ -301,6 +308,7 @@ async fn uebernehme_alle(
             meldend,
             vor_ort: kopplung.art() == crate::instanz::InstanzKopplungArt::VorOrt,
             gegenueber_mitarbeit,
+            gegenueber_rollen_rechte,
             kontingent: super::kontingent::aktuell(),
         };
         let vorher: Option<i64> =

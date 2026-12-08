@@ -78,6 +78,59 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
     }
 }
 
+/// Grund der Sperre eines Führungswechsels zu oder von einem Gegenüber ohne eigene Einsatzrollen
+/// (LLH-2282, Entwurf §7, Entscheidung vom 07.12.2026).
+pub const EIGENE_ROLLEN_GESPERRT: &str =
+    "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+
+/// Ob im Einsatz eine Mitgliedschaft mit eigener Einsatzrolle besteht (LLH-2282). Mitgelieferte
+/// Rollen allein zählen nicht.
+pub(crate) async fn has_eigene_rollen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft \
+         WHERE einsatz_id = ? AND rolle_id IS NOT NULL)",
+    )
+    .bind(einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// Ob die Führung über die Kopplung `kopplung_id` wechseln darf, ohne eigene Einsatzrollen zu
+/// verlieren (LLH-2282, Entwurf §7): ja, wenn das Gegenüber sie kennt (Fähigkeit
+/// `rollen_rechte`) oder im Einsatz keine vergeben ist. Ohne Einsatz an dieser Instanz gibt es
+/// hier nichts zu verlieren.
+pub(crate) async fn is_rollenwechsel_erlaubt(
+    conn: &mut SqliteConnection,
+    einsatz_id: Option<i64>,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    let Some(einsatz_id) = einsatz_id else {
+        return Ok(true);
+    };
+    Ok(
+        crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung_id).await?
+            || !has_eigene_rollen(conn, einsatz_id).await?,
+    )
+}
+
+/// 409 [`EIGENE_ROLLEN_GESPERRT`] für Übergabe, Anfrage und Notübernahme zu bzw. von einem
+/// Gegenüber ohne eigene Einsatzrollen, solange im Einsatz eine vergeben ist (LLH-2282,
+/// Entwurf §7): Das Gegenüber führte sonst mit der Grundstufe weiter.
+async fn fordere_rollen_rechte(
+    conn: &mut SqliteConnection,
+    a: &AkteZeile,
+    g: &FuehrungGegenueber,
+) -> Result<(), AppError> {
+    if is_rollenwechsel_erlaubt(conn, a.einsatz_id, g.kopplung_id).await? {
+        Ok(())
+    } else {
+        Err(AppError::Conflict(EIGENE_ROLLEN_GESPERRT.into()))
+    }
+}
+
 /// Ob die Seite gegenüber `g` die Rolle der meldenden Seite hat: bei einer Standardkopplung, wenn
 /// sie sich meldet; über eine Direktkopplung immer (gleichrangig, design.md D1).
 fn wie_meldend(g: &FuehrungGegenueber) -> bool {
@@ -190,6 +243,7 @@ pub async fn uebergeben(
         fordere_fuehrend(&a, &ich)?;
         fordere_nicht_verwahrt(conn, &a).await?;
         let g = gegenueber(conn, &a, an).await?;
+        fordere_rollen_rechte(conn, &a, &g).await?;
         // Übergeben wird nur, was das Gegenüber vollständig hat (LLH-1641, E4); sonst entstünde
         // ohne Not eine Bruchstelle.
         if let Some(einsatz_id) = a.einsatz_id {
@@ -244,6 +298,7 @@ pub async fn code_abgeben(
                 "Per Code gibt nur die Seite ab, die sich meldet.".into(),
             ));
         }
+        fordere_rollen_rechte(conn, &a, &g).await?;
         let epoche = Epoche::naechste([&a.epoche()], &ich.kennung);
         let schluessel = erklaerung::abgabe_schluessel(&c, &a.kennung, &epoche);
         a.set_epoche(&epoche);
@@ -286,6 +341,7 @@ pub async fn anfragen(pool: &SqlitePool, akte: AkteRef<'_>) -> Result<AkteZeile,
                 "Anfragen kann nur die Seite, die sich meldet.".into(),
             ));
         }
+        fordere_rollen_rechte(conn, &a, &g).await?;
         a.anfrage_at = Some(crate::zeit::jetzt());
         // Die Kennung dieser Anfrage vor Ort (LLH-1678, design.md D4): Eine Ablehnung gilt genau
         // ihr, eine neue Anfrage unterscheidet sich, auch in derselben Sekunde.
@@ -327,6 +383,7 @@ pub async fn notuebernahme_gegen_erreichte(
                     .into(),
             ));
         }
+        fordere_rollen_rechte(conn, &a, &g).await?;
         let von = a.fuehrer_name.clone();
         let alt = a.epoche();
         let neu = Epoche::naechste([&alt], &ich.kennung);
@@ -447,6 +504,7 @@ pub async fn build_erklaerung_gegen_meldende(
             "Gegen die erreichte Seite braucht die Notübernahme keine Unterschrift.".into(),
         ));
     }
+    fordere_rollen_rechte(&mut conn, &a, &g).await?;
     let alt = a.epoche();
     let e = NotuebernahmeErklaerung {
         typ: TYP_NOTUEBERNAHME.into(),

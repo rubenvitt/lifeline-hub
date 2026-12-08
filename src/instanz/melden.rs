@@ -138,6 +138,11 @@ pub struct MeldenAnfrage {
     /// älterer Stand nennt es nicht: dann `false`, und `mitarbeit` geht ihm als `beobachter` zu.
     #[serde(default)]
     pub rolle_mitarbeit: bool,
+    /// Die meldende Seite kennt eigene Einsatzrollen (LLH-2282, Entwurf §7). Ein älterer Stand
+    /// nennt es nicht: dann `false`, und eine Mitgliedschaft geht ihm ohne `rolle_id`,
+    /// `rolle_name` und `rechte` mit ihrer Grundstufe zu.
+    #[serde(default)]
+    pub rollen_rechte: bool,
     /// Die meldende Seite nimmt vermittelte Helfergeräte an (LLH-2392, ADR-0153). Ein älterer
     /// Stand nennt es nicht: dann `false`, und der Hub vermittelt ihm nichts.
     #[serde(default)]
@@ -211,6 +216,10 @@ pub struct MeldenAntwort {
     /// [`MeldenAnfrage::rolle_mitarbeit`].
     #[serde(default)]
     pub rolle_mitarbeit: bool,
+    /// Die erreichte Seite kennt eigene Einsatzrollen (LLH-2282, Entwurf §7); wie
+    /// [`MeldenAnfrage::rollen_rechte`].
+    #[serde(default)]
+    pub rollen_rechte: bool,
 }
 
 /// Bytes eines Feldes der Antwort samt Namen und Trennzeichen (LLH-1871): was es vom Budget der
@@ -1080,6 +1089,7 @@ async fn melden_einmal_mit(
         fuehrung_gesendet_bis: fuehrung_gesendet,
         tls_zertifikat: kopplung.tls_zertifikat.clone(),
         rolle_mitarbeit: rolle_mitarbeit_melden(),
+        rollen_rechte: rollen_rechte_melden(),
         helfer_vermittlung: crate::helfer::vermittlung::is_aktiv(),
     };
     let jetzt = crate::zeit::jetzt();
@@ -1166,6 +1176,7 @@ async fn melden_einmal_mit(
             a.rolle_mitarbeit,
         )
         .await?;
+        repo::save_rollen_rechte(conn, kopplung.id, a.rollen_rechte).await?;
         let ids: Vec<i64> = offen.iter().map(|o| o.id).collect();
         repo::mark_widerruf_gemeldet(conn, &ids, &jetzt).await?;
         for oa in &a.orgs {
@@ -1707,6 +1718,7 @@ pub async fn handle_meldung(
         )
         .await?;
         repo::save_rolle_mitarbeit(conn, kopplung.id, anfrage.rolle_mitarbeit).await?;
+        repo::save_rollen_rechte(conn, kopplung.id, anfrage.rollen_rechte).await?;
         repo::save_helfer_vermittlung(conn, kopplung.id, anfrage.helfer_vermittlung).await?;
         if kopplung.art() == super::InstanzKopplungArt::VorOrt {
             repo::save_tls_zertifikat_gemeldet(
@@ -2111,6 +2123,7 @@ pub async fn handle_meldung(
         ios_push,
         ios_push_gesperrt_seit: ios_push_gesperrt_seit.filter(|_| ios_push),
         rolle_mitarbeit: rolle_mitarbeit_melden(),
+        rollen_rechte: rollen_rechte_melden(),
     })
 }
 
@@ -2129,6 +2142,22 @@ static ROLLE_MITARBEIT: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 #[doc(hidden)]
 pub fn rolle_mitarbeit_fuer_tests(an: bool) {
     ROLLE_MITARBEIT.store(an, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Ob diese Instanz eigene Einsatzrollen beim Melden nennt (LLH-2282, Entwurf §7): immer, außer
+/// ein Test stellt eine ältere Instanz nach ([`rollen_rechte_fuer_tests`]).
+fn rollen_rechte_melden() -> bool {
+    ROLLEN_RECHTE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static ROLLEN_RECHTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Test-Hook: lässt diese Instanz die Fähigkeit `rollen_rechte` nicht nennen (`false`), wie ein
+/// Stand vor LLH-2282, oder wieder nennen (`true`, Vorgabe). Wie [`rolle_mitarbeit_fuer_tests`]
+/// prozessweit: nur in einem Test-Binary aufrufen, dessen Tests nacheinander laufen.
+#[doc(hidden)]
+pub fn rollen_rechte_fuer_tests(an: bool) {
+    ROLLEN_RECHTE.store(an, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -2213,6 +2242,7 @@ mod tests {
             fuehrung_bis: 0,
             fuehrung_gesendet_bis: 0,
             rolle_mitarbeit: true,
+            rollen_rechte: true,
             helfer_vermittlung: true,
         }
     }
@@ -2352,6 +2382,7 @@ mod tests {
             ios_push: false,
             ios_push_gesperrt_seit: None,
             rolle_mitarbeit: true,
+            rollen_rechte: true,
         }
     }
 
@@ -2675,6 +2706,24 @@ mod tests {
         // Der eigene Stand nennt die Fähigkeit in beiden Richtungen.
         assert_eq!(
             serde_json::to_value(anfrage(&[], &[])).unwrap()["rolle_mitarbeit"],
+            serde_json::json!(true)
+        );
+    }
+
+    #[test]
+    fn alte_meldung_ohne_feld_heisst_keine_eigenen_rollen() {
+        // Ein Stand vor LLH-2282 nennt `rollen_rechte` weder in der Anfrage noch in der Antwort.
+        let mut v = serde_json::to_value(anfrage(&["h/1"], &[])).unwrap();
+        v.as_object_mut().unwrap().remove("rollen_rechte");
+        let a: MeldenAnfrage = serde_json::from_value(v).unwrap();
+        assert!(!a.rollen_rechte, "Anfrage");
+        let a: MeldenAntwort = serde_json::from_value(serde_json::json!({
+            "name": "Hub", "softwarestand": "1", "protokoll": PROTOKOLL, "orgs": []
+        }))
+        .expect("ältere Antwort");
+        assert!(!a.rollen_rechte, "Antwort");
+        assert_eq!(
+            serde_json::to_value(anfrage(&[], &[])).unwrap()["rollen_rechte"],
             serde_json::json!(true)
         );
     }

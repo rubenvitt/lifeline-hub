@@ -40,6 +40,9 @@ pub struct Empfaenger {
     /// Das Gegenüber kennt die Einsatzrolle `mitarbeit` (Kopplung `gegenueber_rolle_mitarbeit`,
     /// LLH-1817, design.md D7). Ohne sie überschreibt sein `beobachter` keine hiesige `mitarbeit`.
     pub gegenueber_mitarbeit: bool,
+    /// Das Gegenüber kennt eigene Einsatzrollen (Kopplung `gegenueber_rollen_rechte`, LLH-2282,
+    /// Entwurf §7). Ohne sie gelten `rolle_id`, `rolle_name` und `rechte` seiner Zeilen nicht.
+    pub gegenueber_rollen_rechte: bool,
     /// Grenzen der Kopplung (LLH-2184): über [`Kontingent::einsaetze`] entsteht kein neuer
     /// Spiegel.
     pub kontingent: Kontingent,
@@ -436,6 +439,7 @@ async fn uebernehme_zeilen(
                             continue;
                         }
                     }
+                    rollen_rechte_annehmen(t, e, &mut werte);
                     keep_mitarbeit(conn, t, e, &mut werte).await?;
                     strip_funktion(conn, t, einsatz_id, &mut werte).await?;
                     match zeile_schreiben(conn, t, einsatz_id, &z.schluessel, &werte).await {
@@ -1020,6 +1024,44 @@ async fn ist_mitgliedschaft_eines_stellvertreters(
             .fetch_one(&mut *conn)
             .await?,
     )
+}
+
+/// Die Rechtespalten einer gelieferten Mitgliedschaft (LLH-2282, Entwurf §7), fail-closed:
+///
+/// - Kennt das Gegenüber eigene Einsatzrollen nicht, oder fehlt `rechte` in der Zeile (der Führer
+///   hält uns für älter, `liefern::ohne_rollen_rechte_fuer`), werden `rolle_id`, `rolle_name` und
+///   `rechte` leer. Sie wegzulassen genügte nicht: `upsert` ließe einen früheren Abzug stehen.
+///   Dann gilt die Grundstufe in `einsatz_rolle`.
+/// - Sonst bleiben von `rechte` nur die Schlüssel, die der Katalog hier kennt, jedes `write` um
+///   sein `record` ergänzt (`einsatzrolle::rechte_aus_spalte`); ein Wert, der kein Text ist, wird
+///   zur leeren Menge. NULL bleibt NULL (mitgelieferte Rolle).
+///
+/// Läuft vor [`keep_mitarbeit`] und [`strip_funktion`]: Beide entscheiden über die Menge, die
+/// hier gilt.
+fn rollen_rechte_annehmen(t: &Tabelle, e: &Empfaenger, werte: &mut Vec<(String, Value)>) {
+    if t.name != "einsatz_mitgliedschaft" {
+        return;
+    }
+    let geliefert = werte.iter().any(|(s, _)| s == "rechte");
+    if !e.gegenueber_rollen_rechte || !geliefert {
+        for spalte in super::liefern::ROLLEN_RECHTE_SPALTEN {
+            match werte.iter_mut().find(|(s, _)| s == spalte) {
+                Some((_, w)) => *w = Value::Null,
+                None => werte.push((spalte.to_string(), Value::Null)),
+            }
+        }
+        return;
+    }
+    for (s, w) in werte.iter_mut() {
+        if s != "rechte" || w.is_null() {
+            continue;
+        }
+        let rechte = w
+            .as_str()
+            .map(crate::einsatzrolle::rechte_aus_spalte)
+            .unwrap_or_default();
+        *w = Value::from(crate::einsatzrolle::rechte_als_spalte(&rechte));
+    }
 }
 
 /// Ein Gegenüber ohne die Einsatzrolle `mitarbeit` liefert sie als `beobachter` zurück (es hat

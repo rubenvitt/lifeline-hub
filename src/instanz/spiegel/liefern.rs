@@ -28,6 +28,9 @@ pub struct Absender<'a> {
     /// Das Gegenüber kennt die Einsatzrolle `mitarbeit` (Kopplung `gegenueber_rolle_mitarbeit`,
     /// LLH-1817, design.md D7); sonst geht sie als `beobachter` hinaus.
     pub gegenueber_mitarbeit: bool,
+    /// Das Gegenüber kennt eigene Einsatzrollen (Kopplung `gegenueber_rollen_rechte`, LLH-2282,
+    /// Entwurf §7); sonst geht eine Mitgliedschaft ohne ihre Rechtespalten hinaus.
+    pub gegenueber_rollen_rechte: bool,
 }
 
 /// Platz für Zeilen in einem Paket.
@@ -437,6 +440,58 @@ pub async fn resend_mitarbeit(
     Ok(())
 }
 
+/// Spalten einer Mitgliedschaft, die eine eigene Einsatzrolle tragen (LLH-2282, Entwurf §4).
+pub(super) const ROLLEN_RECHTE_SPALTEN: [&str; 3] = ["rolle_id", "rolle_name", "rechte"];
+
+/// Das Gegenüber kennt eigene Einsatzrollen neu (LLH-2282, Entwurf §7; Muster
+/// [`resend_mitarbeit`]): Bis eben bekam es Mitgliedschaften mit eigener Rolle ohne ihre Rechte,
+/// nur mit der Grundstufe. Ihre Zeilen gehen einmal neu ins Log, damit sie im nächsten Abgleich
+/// mit `rolle_id`, `rolle_name` und `rechte` hinausgehen. Nur Einsätze, die diese Instanz für die
+/// aktiven Orgs der Kopplung führt; der Aufrufer ruft das nur beim Wechsel 0 → 1.
+pub async fn resend_rollen_rechte(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+) -> Result<(), AppError> {
+    let tabelle = "einsatz_mitgliedschaft";
+    let Some(t) = schema::schema().await?.tabelle(tabelle) else {
+        return Ok(());
+    };
+    let auswahl = format!(
+        "SELECT m.einsatz_id, {} FROM einsatz_mitgliedschaft m JOIN einsatz e ON e.id = m.einsatz_id \
+         WHERE (m.rolle_id IS NOT NULL OR m.rechte IS NOT NULL) AND e.spiegel = 0 \
+         AND e.org_id IN (SELECT org_id FROM instanz_kopplung_org WHERE kopplung_id = ? \
+         AND widerrufen_at IS NULL)",
+        t.schluessel.ausdruck("m")
+    );
+    let zeilen: Vec<(i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(auswahl))
+        .bind(kopplung_id)
+        .fetch_all(&mut *conn)
+        .await?;
+    for (einsatz_id, schluessel) in zeilen {
+        super::nachtrag::relog_mitgliedschaft(conn, einsatz_id, &schluessel).await?;
+    }
+    Ok(())
+}
+
+/// Ein Gegenüber ohne eigene Einsatzrollen bekommt eine Mitgliedschaft ohne `rolle_id`,
+/// `rolle_name` und `rechte` (LLH-2282, Entwurf §7): Dort gilt die Grundstufe in
+/// `einsatz_rolle`, die nie mehr Rechte hat als die eigene Rolle (fail-closed). Ein älteres
+/// Gegenüber verwürfe die unbekannten Spalten ohnehin; ein neueres, das die Fähigkeit hier nur
+/// noch nicht gemeldet hat, setzt sie beim Empfang leer. Wie bei [`herabstufen_fuer`] ändert sich
+/// nur der Inhalt, der hinausgeht.
+pub(super) fn ohne_rollen_rechte_fuer(
+    a: &Absender<'_>,
+    t: &Tabelle,
+    daten: &mut Map<String, Value>,
+) {
+    if t.name != "einsatz_mitgliedschaft" || a.gegenueber_rollen_rechte {
+        return;
+    }
+    for spalte in ROLLEN_RECHTE_SPALTEN {
+        daten.remove(spalte);
+    }
+}
+
 /// Ein Gegenüber ohne die Einsatzrolle `mitarbeit` lehnt sie an seinem CHECK ab: Eine
 /// Mitgliedschaft geht ihm als `beobachter` zu (LLH-1817, design.md D7). Nur der Inhalt, der
 /// hinausgeht, ändert sich; die Zeile hier und ihr Log bleiben `mitarbeit`.
@@ -467,6 +522,7 @@ async fn baue_zeile(
     let (daten, blob, geloescht) = match geladen {
         Some((mut daten, blob)) => {
             herabstufen_fuer(a, t, &mut daten);
+            ohne_rollen_rechte_fuer(a, t, &mut daten);
             ursprung = ursprung_hinaus(conn, t, &daten).await?;
             if a.meldend {
                 stammdaten_hinaus(conn, a, t, &mut daten).await?;

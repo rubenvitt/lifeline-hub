@@ -7307,3 +7307,110 @@ async fn ohne_schalter_ist_zurueckholen_404() {
     let (s, _) = zurueckholen(&elw, &elw.admin, e, "Probe").await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+// ── Eigene Einsatzrollen (LLH-2282, Entwurf §7) ──────────────────────────────────────────────
+
+const EIGENE_ROLLEN_GESPERRT: &str =
+    "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+
+/// Legt an `i` eine eigene Einsatzrolle an, legt ein Konto an und weist ihm die Rolle im Einsatz
+/// zu. Liefert die ID des Kontos.
+async fn mitglied_mit_eigener_rolle(i: &Instanz, einsatz: i64) -> i64 {
+    let (s, v) = post(
+        i,
+        "/api/incident-roles",
+        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let rolle = v["id"].as_i64().unwrap();
+    // Nicht `common::benutzer_anlegen`: es hebt den Änderungszwang im Pool des zuletzt gebauten
+    // Routers auf, und das ist hier nicht immer `i`.
+    let (s, v) = post(
+        i,
+        "/api/users",
+        json!({"anzeigename": "Erika", "benutzername": "erika",
+               "passwort": "erika-pw-12345", "org_rolle": "keine"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let konto = v["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{konto}"),
+        &i.admin,
+        Some(&json!({ "rolle_id": rolle })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    konto
+}
+
+/// Das Gegenüber gilt an `i` als älter: es hat die Fähigkeit `rollen_rechte` nicht gemeldet.
+async fn gegenueber_ohne_rollen_rechte(i: &Instanz) {
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_rollen_rechte = 0")
+        .execute(&i.pool)
+        .await
+        .unwrap();
+}
+
+/// Entscheidung vom 07.12.2026: Solange im Einsatz eine eigene Rolle vergeben ist, wechselt die
+/// Führung nicht zu einer Instanz, die eigene Rollen nicht kennt. Mitgelieferte Rollen allein
+/// sperren nicht.
+#[tokio::test]
+async fn fuehrungswechsel_zu_aelterer_instanz_ist_gesperrt_solange_eigene_rollen_vergeben_sind() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let erika = mitglied_mit_eigener_rolle(&elw, e).await;
+    gegenueber_ohne_rollen_rechte(&elw).await;
+    abgleichen(&elw).await;
+    let uebergabe = format!("/api/incidents/{e}/command/hand-over");
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], EIGENE_ROLLEN_GESPERRT);
+    assert_eq!(fuehrung(&elw, e).await["fuehrend"], true);
+
+    // Mit nur mitgelieferten Rollen geht die Übergabe.
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika, "mitarbeit").await;
+    abgleichen(&elw).await;
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["fuehrend"], false);
+}
+
+/// Auch Anfrage und Notübernahme von einem älteren Führer sind gesperrt, solange hier eine
+/// Mitgliedschaft mit eigener Rolle besteht.
+#[tokio::test]
+async fn anfrage_und_notuebernahme_von_aelterer_instanz_sind_gesperrt() {
+    let (hub, elw) = gekoppelt().await;
+    let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    mitglied_mit_eigener_rolle(&hub, h).await;
+    elw_meldet(&elw).await;
+    let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
+    let eigene: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM einsatz_mitgliedschaft WHERE rolle_id IS NOT NULL",
+    )
+    .fetch_one(&elw.pool)
+    .await
+    .unwrap();
+    assert_eq!(eigene, 1, "der Spiegel trägt die eigene Rolle");
+    gegenueber_ohne_rollen_rechte(&elw).await;
+    for (pfad, body) in [
+        ("request", json!({})),
+        (
+            "emergency-takeover",
+            json!({"grund": "Hub nicht erreichbar"}),
+        ),
+    ] {
+        let (s, v) = post(
+            &elw,
+            &format!("/api/admin/instance/command/{akte}/{pfad}"),
+            body,
+        )
+        .await;
+        assert_eq!(s, StatusCode::CONFLICT, "{pfad}: {v}");
+        assert_eq!(v["error"], EIGENE_ROLLEN_GESPERRT, "{pfad}");
+    }
+    assert_eq!(fremde(&elw).await[0]["fuehrer_kennung"], hub.kennung);
+}

@@ -788,6 +788,48 @@ pub async fn save_rolle_mitarbeit(
     Ok(())
 }
 
+/// Die Fähigkeit `rollen_rechte` des Gegenübers (Spalte `gegenueber_rollen_rechte`, Migration
+/// 0435; LLH-2282, Entwurf §7), frisch aus der DB wie [`load_gegenueber_rolle_mitarbeit`].
+/// Liefern, Übernehmen und der Führungswechsel lesen sie hier.
+pub async fn load_gegenueber_rollen_rechte(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT gegenueber_rollen_rechte FROM instanz_kopplung WHERE id = ?")
+            .bind(kopplung_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .unwrap_or(false),
+    )
+}
+
+/// Ob das Gegenüber eigene Einsatzrollen kennt (LLH-2282, Entwurf §7); die erreichte Seite ruft
+/// das mit der Anfrage, die meldende mit der Antwort. Muster [`save_rolle_mitarbeit`]: Lernt die
+/// Kopplung die Fähigkeit neu (0 → 1), gehen die Mitgliedschaften mit eigener Rolle, die das
+/// Gegenüber bisher ohne ihre Rechte bekam, einmal neu hinaus
+/// (`spiegel::liefern::resend_rollen_rechte`). Der Wechsel steht in der Bedingung des UPDATE.
+pub async fn save_rollen_rechte(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    rollen_rechte: bool,
+) -> Result<(), AppError> {
+    let geaendert = sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_rollen_rechte = ? \
+         WHERE id = ? AND gegenueber_rollen_rechte IS NOT ?",
+    )
+    .bind(rollen_rechte)
+    .bind(kopplung_id)
+    .bind(rollen_rechte)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if rollen_rechte && geaendert > 0 {
+        super::spiegel::liefern::resend_rollen_rechte(conn, kopplung_id).await?;
+    }
+    Ok(())
+}
+
 /// Erreichte Seite: ob das ELW die Fähigkeit `helfer_vermittlung` nennt (LLH-2392). Eine
 /// Änderung zieht nichts nach; die Vermittlung liest den Wert, wenn sie ihn braucht.
 pub async fn save_helfer_vermittlung(
