@@ -137,6 +137,11 @@ Bei „UHS-Tablet“ und „UHS-Laptop“ steht unter dem Zweck zusätzlich „B
 einschalten: es hält Patientendaten ohne Netz bis zu 24 h.“ An diesen Geräten ist die Sperre
 Pflicht (siehe [UHS-Tablet und UHS-Laptop](geraet-uhs.md)).
 
+Ein Gerät bekommt nie mehr Rechte, als die Person hat, die es koppelt. Eine Ansicht darüber steht
+in der Auswahl gesperrt mit „mehr Rechte als Sie“, und an einer solchen Kopplung fehlen „Neuen Code
+ausstellen“ und „Verlängern“. Ein System-Admin der Organisation des Einsatzes koppelt ohne diese
+Grenze.
+
 Zur Wahl stehen nur Stellen, die noch arbeiten: keine stornierte oder aufgelöste
 Unfallhilfsstelle, kein aufgelöster Bereitstellungsraum, keine aufgelöste Einheit. Eine
 geschlossene Betreuungsstelle bleibt wählbar.
