@@ -194,6 +194,10 @@ totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
 ed25519-dalek = "3.0"
 # LLH-1652: Referenz-Client des Maschinenzugangs; das Kommando `lifeline-hub zugang` nutzt ihn.
 lifeline-machine-client = { path = "crates/lifeline-machine-client", features = ["http"] }
+# Log und Traces (LLH-2522, `crates/lifeline-telemetry`): OpenTelemetry nur mit
+# `OTEL_EXPORTER_OTLP_ENDPOINT`; ohne die Variable dasselbe Log wie bisher. Bringt
+# `reqwest/blocking` für den Export-Thread mit.
+lifeline-telemetry = { path = "crates/lifeline-telemetry" }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 hmac = "0.13"
 hkdf = "0.13"
@@ -452,7 +456,7 @@ clamav = ["dep:clamav-client"]
 version = "1.0.0-alpha.217"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

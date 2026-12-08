@@ -5,6 +5,7 @@ use crate::{regions, storage::Storage};
 use karten_katalog::signatur::Signierer;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tracing::Instrument as _;
 
 #[derive(Clone)]
 pub struct WorkerState {
@@ -25,6 +26,9 @@ pub async fn tick(st: &WorkerState) -> bool {
     let Some((id, slug)) = st.registry.naechster_queued() else {
         return false;
     };
+    // Je Bau ein eigener Trace (LLH-2522); der Auftrag kam über `POST /builds`, dessen Trace
+    // nur das Einreihen umfasst.
+    let span = tracing::info_span!(parent: None, "lauf", otel.name = "Bau", slug = %slug);
     match regions::finde(&slug) {
         Some(reg) => {
             fahre_build(
@@ -36,6 +40,7 @@ pub async fn tick(st: &WorkerState) -> bool {
                 st.bestand.clone(),
                 st.signierer.clone(),
             )
+            .instrument(span)
             .await
         }
         None => st

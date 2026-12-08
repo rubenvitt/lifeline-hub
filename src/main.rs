@@ -6,7 +6,6 @@ use lifeline_hub::db;
 use lifeline_hub::live::LiveHub;
 use lifeline_hub::verbindung;
 use std::path::Path;
-use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -19,14 +18,19 @@ async fn main() -> anyhow::Result<()> {
         .buffered_lines_limit(16 * 1024)
         .lossy(true)
         .finish(std::io::stdout());
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(ausgabe)
-        .init();
-
+    // Die Config zuerst: sie trägt Log-Format und Collector (LLH-2522). Ohne
+    // `OTEL_EXPORTER_OTLP_ENDPOINT` ist es dasselbe Log wie bisher, ohne Traces. Der Wächter
+    // schickt offene Spans beim Ende von `main`, vor dem Log-Wächter.
     let config = Config::parse();
+    let _telemetrie = lifeline_telemetry::init(
+        &lifeline_telemetry::Settings {
+            otlp_endpoint: config.otel_exporter_otlp_endpoint.clone(),
+            service_name: config.otel_service_name.clone(),
+            log_format: config.log_format,
+            span_targets: &["lifeline_hub"],
+        },
+        ausgabe,
+    );
     // Netz unter den ausdrücklichen Rechten (LLH-2189, `owner_only`): Was der Server sonst anlegt,
     // bekommt nur Besitzerrechte. Vor dem ersten Thread, der Dateien schreibt.
     lifeline_hub::owner_only::restrict_umask();

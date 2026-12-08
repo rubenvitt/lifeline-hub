@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 02.12.2026 (Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 08.12.2026 (Traces per OpenTelemetry und JSON-Log, LLH-2522; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -237,6 +237,10 @@ Request-ID (`x-request-id`). Gegen Log-Flut fasst `src/log_drossel.rs` Ereigniss
 zu Sammelzeilen zusammen, und
 HTTP/1-Köpfe über `HTTP1_MAX_KOPF` weist `src/verbindung.rs` mit 431 ab. Abstürze im Browser
 kommen als gedrosselte Warnzeile an (Abschnitt 8.30).
+Log und Traces richtet `crates/lifeline-telemetry` für Hub und karten-service gemeinsam ein:
+mit `OTEL_EXPORTER_OTLP_ENDPOINT` gehen Spans per OTLP hinaus und `traceparent` verbindet den Hub
+mit dem karten-service zu einem Trace, ohne die Variable bleibt alles wie zuvor
+([ADR-0167](entscheidungen/ADR-0167-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)).
 Beschreibung für den Betrieb: [`docs/betrieb/observability.md`](../betrieb/observability.md).
 
 ## 8.17 Anmeldung, Sitzung und Transportsicherheit

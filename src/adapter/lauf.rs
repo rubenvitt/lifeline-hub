@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tracing::Instrument as _;
 
 use age::secrecy::SecretString;
 use chrono::{DateTime, Utc};
@@ -194,22 +195,26 @@ async fn takt(
         let (pool, rahmen, live) = (pool.clone(), rahmen.clone(), live.clone());
         let (laufend, plaetze) = (laufend.clone(), plaetze.clone());
         let gestartet = Instant::now();
-        handles.push(tokio::spawn(async move {
-            let id = adapter.id.clone();
-            if let Ok(_platz) = plaetze.acquire_owned().await {
-                let jetzt_echt =
-                    jetzt + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default();
-                let lauf = run_one(&pool, &rahmen, &live, &*art, adapter, jetzt_echt);
-                match AssertUnwindSafe(lauf).catch_unwind().await {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => {
-                        tracing::error!(adapter = %id, "Adapter-Abruf fehlgeschlagen: {e}")
+        handles.push(tokio::spawn(
+            async move {
+                let id = adapter.id.clone();
+                if let Ok(_platz) = plaetze.acquire_owned().await {
+                    let jetzt_echt =
+                        jetzt + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default();
+                    let lauf = run_one(&pool, &rahmen, &live, &*art, adapter, jetzt_echt);
+                    match AssertUnwindSafe(lauf).catch_unwind().await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            tracing::error!(adapter = %id, "Adapter-Abruf fehlgeschlagen: {e}")
+                        }
+                        Err(_) => tracing::error!(adapter = %id, "Adapter-Abruf abgestürzt"),
                     }
-                    Err(_) => tracing::error!(adapter = %id, "Adapter-Abruf abgestürzt"),
                 }
+                laufend.lock().expect("Merker nicht vergiftet").remove(&id);
             }
-            laufend.lock().expect("Merker nicht vergiftet").remove(&id);
-        }));
+            // Je Abruf ein eigener Trace (LLH-2522).
+            .instrument(tracing::info_span!(parent: None, "lauf", otel.name = "Adapter-Abruf")),
+        ));
     }
     Ok(handles)
 }

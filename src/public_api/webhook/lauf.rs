@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tracing::Instrument as _;
 
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
@@ -117,20 +118,26 @@ async fn takt<Z: Zusteller>(
         let (laufend, plaetze) = (laufend.clone(), plaetze.clone());
         // Die Uhr läuft ab hier, auch während der Belieferung auf einen Platz wartet.
         let gestartet = Instant::now();
-        handles.push(tokio::spawn(async move {
-            let id = webhook.id;
-            if let Ok(_platz) = plaetze.acquire_owned().await {
-                let lauf = beliefern(&pool, &identitaet, &*zusteller, &id, jetzt, gestartet);
-                match AssertUnwindSafe(lauf).catch_unwind().await {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => {
-                        tracing::error!(webhook = %id, "Webhook-Zustellung fehlgeschlagen: {e}")
+        handles.push(tokio::spawn(
+            async move {
+                let id = webhook.id;
+                if let Ok(_platz) = plaetze.acquire_owned().await {
+                    let lauf = beliefern(&pool, &identitaet, &*zusteller, &id, jetzt, gestartet);
+                    match AssertUnwindSafe(lauf).catch_unwind().await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            tracing::error!(webhook = %id, "Webhook-Zustellung fehlgeschlagen: {e}")
+                        }
+                        Err(_) => tracing::error!(webhook = %id, "Webhook-Zustellung abgestürzt"),
                     }
-                    Err(_) => tracing::error!(webhook = %id, "Webhook-Zustellung abgestürzt"),
                 }
+                laufend.lock().expect("Merker nicht vergiftet").remove(&id);
             }
-            laufend.lock().expect("Merker nicht vergiftet").remove(&id);
-        }));
+            // Je Belieferung ein eigener Trace (LLH-2522).
+            .instrument(
+                tracing::info_span!(parent: None, "lauf", otel.name = "Webhook-Zustellung"),
+            ),
+        ));
     }
     Ok(handles)
 }
