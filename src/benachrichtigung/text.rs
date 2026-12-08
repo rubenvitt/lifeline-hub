@@ -65,6 +65,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterGestoert => "Anbindung gestört",
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
         BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
+        BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzleitung im Notweg bestimmt",
     }
 }
 
@@ -440,6 +441,32 @@ pub fn pfad(einsatz_id: i64, bezug: Bezug) -> String {
         // Eine Adapterzeile hat keinen Einsatz; ihren Pfad bildet `benachrichtigung::adapter`.
         BenachrichtigungBezugTyp::Adapter => basis,
     }
+}
+
+/// Der Anzeigename des Auslösers eines Notweg-Hinweises (LLH-2283, D6). `benutzer` ist ein
+/// Stammdatum, keine einsatzbezogene Tabelle der Schwärzungs-Registry: der Name ist derselbe,
+/// den das ETB als Erfasser zeigt. Der Grund steht nur im ETB, nie im Hinweis.
+pub const NOTWEG_AUSLOESER_SQL: &str = "SELECT b.anzeigename FROM benachrichtigung n \
+     JOIN benutzer b ON b.id = n.ausloeser_id WHERE n.id = ?";
+
+/// Die Detailzeile eines Notweg-Hinweises `benachrichtigung_id`: wer die weitere
+/// Einsatzleitung bestimmt hat; ohne bekannten Auslöser ohne Namen.
+pub async fn notweg_detail(
+    pool: &SqlitePool,
+    benachrichtigung_id: i64,
+) -> Result<String, AppError> {
+    let name: Option<String> = sqlx::query_scalar(NOTWEG_AUSLOESER_SQL)
+        .bind(benachrichtigung_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(match name.filter(|n| !n.trim().is_empty()) {
+        Some(n) => format!(
+            "{n} hat im Notweg eine weitere Einsatzleitung bestimmt. Einzelheiten im Einsatztagebuch."
+        ),
+        None => "Im Notweg wurde eine weitere Einsatzleitung bestimmt. Einzelheiten im \
+                 Einsatztagebuch."
+            .to_string(),
+    })
 }
 
 /// Was der Sprung zu einer Chat-Nachricht liest (Erwähnung, LLH-1220): nur den Kanal, kein

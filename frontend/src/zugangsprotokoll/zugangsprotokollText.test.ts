@@ -291,3 +291,21 @@ describe('aenderungText (LLH-2161)', () => {
     expect(aenderungText({})).toBeUndefined();
   });
 });
+
+describe('Notweg zur Einsatzleitung (LLH-2283)', () => {
+  it('nennt den Einsatz und den Grund', () => {
+    const text = aenderungText(
+      { grund: 'nicht erreichbar', einsaetze: [{ id: 12, name: 'Hochwasser' }] },
+      'einsatzleitung_bestimmt',
+    );
+    expect(text).toContain('Einsatz: #12 Hochwasser');
+    expect(text).toContain('Grund: nicht erreichbar');
+    expect(text).not.toContain('Letzte Einsatzleitung');
+  });
+
+  it('das Deaktivieren nennt weiter die letzte Einsatzleitung', () => {
+    expect(
+      aenderungText({ einsaetze: [{ id: 12, name: 'Hochwasser' }] }, 'benutzer_deaktiviert'),
+    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser');
+  });
+});

@@ -1,4 +1,5 @@
 import { waehleIn, zeigtWahl } from '../auswahl-kern';
+import { kontoAnlegen } from '../konto-anlegen';
 import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
 
 /**
@@ -14,6 +15,8 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                        frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx,
  *                        frontend/src/pages/MitgliederAbschnitt.tsx (Etikett „inaktiv“)
+ *   notweg-dialog.png    frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx
+ *                        (WeitereEinsatzleitungDialog), EinsatzZugriff.tsx (LLH-2283)
  *
  * Die aufgenommene Person wird am Ende wieder entfernt (über die Oberfläche, das ist der zweite
  * Ablauf des Kapitels): Spätere Bilder zeigen den Zugriff des Demo-Einsatzes unverändert. Ebenso
@@ -119,10 +122,44 @@ test.describe(KAPITEL, () => {
     // Zurück zum Stand der Demo-Daten: die erste bisherige Leitung bestimmen, die übrigen
     // wieder als Einsatzleitung führen, Kim entfernen.
     const [erste, ...weitere] = vorher;
-    await fuelle(page, 'post', `${basis}/${erste.benutzer_id}/appoint-lead`);
+    await fuelle(page, 'post', `${basis}/${erste.benutzer_id}/appoint-lead`, {
+      reason: 'Demo-Stand wiederherstellen',
+    });
     for (const m of weitere) {
       await fuelle(page, 'put', `${basis}/${m.benutzer_id}`, { einsatz_rolle: 'einsatzleitung' });
     }
     await fuelle(page, 'delete', `${basis}/${kim.id}`);
+  });
+
+  test('Notweg: Dialog „Weitere Einsatzleitung bestimmen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    // Anlage mit Erstwechsel (Änderungszwang LFH-1121); ein zweiter Lauf auf derselben
+    // Datenbank findet das Konto schon vor.
+    const konten = (await (await page.request.get('/api/users')).json()) as {
+      benutzername: string;
+    }[];
+    if (!konten.some((k) => k.benutzername === 'f.fuehrung')) {
+      await kontoAnlegen(page.request, {
+        anzeigename: 'Frida Führung',
+        benutzername: 'f.fuehrung',
+        passwort: 'doku-passwort-123',
+        org_rolle: 'fuehrungskraft',
+      });
+    }
+    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an.
+    expect((await page.request.post('/api/auth/logout')).ok()).toBe(true);
+    await anmelden(page, { benutzername: 'f.fuehrung', passwort: 'doku-passwort-123' });
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
+    await page.getByRole('button', { name: 'Weitere Einsatzleitung bestimmen …' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Weitere Einsatzleitung bestimmen' });
+    await waehleIn(dialog.getByRole('combobox', { name: 'Neue Einsatzleitung' }), 'Frida Führung');
+    const grund = dialog.getByRole('textbox', { name: 'Grund' });
+    await grund.fill('nicht erreichbar seit 14:20');
+    // Der Fokus stünde sonst im Feld (Fokusring und Cursor im Bild). Gesendet wird nichts.
+    await grund.blur();
+    await page.mouse.move(0, 0);
+    await fotografiere(dialog, KAPITEL, 'notweg-dialog');
   });
 });

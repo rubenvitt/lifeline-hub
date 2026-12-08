@@ -223,6 +223,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
     org: true,
     einstellbar: true,
   },
+  // Notweg (LLH-2283): eine weitere Einsatzleitung wurde bestimmt; an die bisherige, ohne Grund.
+  einsatzleitung_notweg: {
+    name: 'Weitere Einsatzleitung im Notweg',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
 };
 
 /** Arten, die nur System-Admins erreichen (LLH-2026, LLH-2277): nur sie schalten sie. */

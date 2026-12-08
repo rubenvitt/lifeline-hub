@@ -1279,6 +1279,14 @@ sie stehen nur dort.
   `EinsatzSchreibzugriff`, `EinsatzLeitungszugriff` und `fordere_schreibrecht` fragen allein die
   Rolle. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfEinsatzLeiten` nimmt darum keinen
   Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
+- **Notweg zur Einsatzleitung** (LLH-2283,
+  `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`): der einzige Weg,
+  auf dem jemand ohne Leitungsrolle die Mitgliedschaft ändert — `POST …/appoint-lead`, nur über
+  `EinsatzNotwegzugriff` (System-Admin oder Führungskraft der Einsatz-Org, kein Gerät, kein
+  Spiegel, aktiver Einsatz). Er fügt nur die Rolle Einsatzleitung hinzu, nie entfernt oder
+  stuft er herab. Pflicht-Grund, ETB-Systemeintrag (mit Grund), Eintrag der Admin-Spur und der
+  Hinweis `einsatzleitung_notweg` an die bisherige aktive Leitung gehören zu einem Vorgang; ein
+  neuer Weg dorthin übernimmt alle vier. Am Spiegel trägt die Notübernahme der Führung.
 
 ## Backend — Stammdaten lesen (LLH-2380)
 

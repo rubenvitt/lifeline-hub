@@ -94,16 +94,17 @@ export function darfEinsatzLeiten(einsatz?: EinsatzSchreibkontext): boolean {
   return einsatz?.status === 'aktiv' && !istSpiegel(einsatz) && istEinsatzLeitung(einsatz);
 }
 
-/** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
-    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob der Einsatz wirklich
-    keine aktive Einsatzleitung hat, prüft der Aufrufer an der Mitgliederliste; der Server prüft es
-    in seiner Transaktion noch einmal. */
+/** Notweg „Weitere Einsatzleitung bestimmen“ (LLH-2198, erweitert durch LLH-2283): System-Admin
+    oder Führungskraft der Einsatz-Org an einem aktiven, nicht gespiegelten Einsatz — wie der
+    Server (`EinsatzNotwegzugriff`). Ob schon eine aktive Einsatzleitung da ist, entscheidet nur
+    die Form des Angebots (Warnkasten oder Knopf), nicht das Recht. */
 export function darfEinsatzleitungBestimmen(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
 ): boolean {
   if (!einsatz || einsatz.status !== 'aktiv' || istSpiegel(einsatz)) return false;
-  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+  const darf = istAdmin(benutzer) || benutzer?.org_rolle === 'fuehrungskraft';
+  return darf && benutzer?.org_id === einsatz.org_id;
 }
 
 /** Führung je Einsatz bedienen (LLH-1491): Einsatzleitung ODER System-Admin der Einsatz-Org,
@@ -136,9 +137,13 @@ export type EinsatzOrgKontext =
   | null
   | undefined;
 
-/** System-Rolle und eigene Org des Benutzers — Gegenstück zu {@link EinsatzOrgKontext}. */
+/** System-Rolle und eigene Org des Benutzers — Gegenstück zu {@link EinsatzOrgKontext}. Die
+    Org-Rolle ist optional: nur der Notweg (LLH-2283) fragt sie, und die übrigen Aufrufer reichen
+    ältere Fixtures ohne sie. */
 export type BenutzerOrgKontext =
-  Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> | null | undefined;
+  | (Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> & Partial<Pick<BenutzerAnzeige, 'org_rolle'>>)
+  | null
+  | undefined;
 
 /** Modul-Overrides des Einsatzes verwalten (LFH-995): aktiver Einsatz UND (Einsatzleitung ODER
     System-Admin der Einsatz-Org) — wie der Server (`modul_override_setzen`). Der Admin einer

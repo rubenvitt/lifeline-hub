@@ -140,90 +140,166 @@ describe('EinsatzZugriff', () => {
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 
-  // LLH-2198: der Rückweg für einen Einsatz ohne aktive Einsatzleitung.
-  describe('Einsatzverwaltung bestimmen (LLH-2198)', () => {
-    function ohneAktiveLeitung(gesendet: string[]) {
+  // LLH-2198/LLH-2283: der Notweg zur Einsatzleitung, mit und ohne aktive Einsatzleitung.
+  describe('Einsatzverwaltung bestimmen (LLH-2198, LLH-2283)', () => {
+    const leitung = (aktiv: boolean) => ({
+      benutzer_id: 2,
+      anzeigename: 'Eva Einsatz',
+      benutzername: 'eva',
+      einsatz_rolle: 'einsatzleitung',
+      zugewiesen_at: '2026-05-23 10:00:00',
+      aktiv,
+    });
+
+    function notweg(
+      ich: ReturnType<typeof benutzerFixture>,
+      leitungAktiv: boolean,
+      gesendet: { id: string; body: unknown }[],
+    ) {
       server.use(
-        meHandler(benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' })),
-        http.get('/api/incidents/1/members', () =>
+        meHandler(ich),
+        http.get('/api/incidents/1/members', () => HttpResponse.json([leitung(leitungAktiv)])),
+        http.get('/api/incidents/1/members/lead-candidates', () =>
           HttpResponse.json([
-            {
-              benutzer_id: 2,
-              anzeigename: 'Eva Einsatz',
-              benutzername: 'eva',
-              einsatz_rolle: 'einsatzleitung',
-              zugewiesen_at: '2026-05-23 10:00:00',
-              aktiv: false,
-            },
+            { benutzer_id: ich.id, anzeigename: ich.anzeigename },
+            { benutzer_id: 4, anzeigename: 'Paul Probe' },
           ]),
         ),
-        http.get('/api/users', () =>
-          HttpResponse.json([
-            benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' }),
-            benutzerFixture({ id: 4, anzeigename: 'Paul Probe', benutzername: 'paul' }),
-            benutzerFixture({ id: 2, anzeigename: 'Eva Einsatz', aktiv: false }),
-          ]),
-        ),
-        http.post('/api/incidents/1/members/:bid/appoint-lead', ({ params }) => {
-          gesendet.push(String(params.bid));
-          return HttpResponse.json([]);
+        http.post('/api/incidents/1/members/:bid/appoint-lead', async ({ params, request }) => {
+          gesendet.push({ id: String(params.bid), body: await request.json() });
+          return HttpResponse.json([leitung(leitungAktiv)]);
         }),
       );
     }
 
-    it('Admin der Org: Hinweis und Bestimmen, wenn keine aktive Einsatzverwaltung da ist', async () => {
-      const gesendet: string[] = [];
+    const admin = benutzerFixture({ id: 9, anzeigename: 'Ada Admin', system_rolle: 'admin' });
+    const fuehrungskraft = benutzerFixture({
+      id: 7,
+      anzeigename: 'Frida Führung',
+      org_rolle: 'fuehrungskraft',
+    });
+
+    it('ohne aktive Einsatzverwaltung: Hinweis mit Person und Pflicht-Grund', async () => {
+      const gesendet: { id: string; body: unknown }[] = [];
       setupServer(null);
-      ohneAktiveLeitung(gesendet);
+      notweg(admin, false, gesendet);
       renderZugriff();
       expect(
         await screen.findByText('Dieser Einsatz hat keine aktive Einsatzverwaltung'),
       ).toBeInTheDocument();
+      expect(screen.getByText(/Ein Admin oder eine Führungskraft der Organisation/)).toBeVisible();
       await waehleOption('Neue Einsatzverwaltung', 'Paul Probe');
-      await userEvent.click(screen.getByRole('button', { name: 'Einsatzverwaltung bestimmen' }));
-      await waitFor(() => expect(gesendet).toEqual(['4']));
+      const knopf = screen.getByRole('button', { name: 'Einsatzverwaltung bestimmen' });
+      expect(knopf).toBeDisabled();
+      await userEvent.type(screen.getByRole('textbox', { name: 'Grund' }), '   ');
+      expect(knopf).toBeDisabled();
+      await userEvent.type(screen.getByRole('textbox', { name: 'Grund' }), 'Konto deaktiviert');
+      await userEvent.click(knopf);
+      await waitFor(() =>
+        expect(gesendet).toEqual([{ id: '4', body: { reason: 'Konto deaktiviert' } }]),
+      );
     });
 
-    it('mit aktiver Einsatzleitung kein Hinweis, auch für den Admin', async () => {
+    it('Führungskraft bei aktiver Leitung: Knopf öffnet den Notweg-Dialog', async () => {
+      const gesendet: { id: string; body: unknown }[] = [];
       setupServer(null);
-      server.use(
-        meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
-        http.get('/api/incidents/1/members', () =>
-          HttpResponse.json([
-            {
-              benutzer_id: 2,
-              anzeigename: 'Eva Einsatz',
-              benutzername: 'eva',
-              einsatz_rolle: 'einsatzleitung',
-              zugewiesen_at: '2026-05-23 10:00:00',
-              aktiv: true,
-            },
-          ]),
-        ),
+      notweg(fuehrungskraft, true, gesendet);
+      renderZugriff();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }),
       );
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Weitere Einsatzverwaltung bestimmen',
+      });
+      expect(
+        within(dialog).getByText(
+          'Nur für den Notfall, wenn die Einsatzverwaltung nicht erreichbar ist.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          'Bisherige Einsatzverwaltung: Eva Einsatz (bleibt Einsatzverwaltung und wird benachrichtigt)',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          'Einsatztagebuch und Zugangsprotokoll halten Person und Grund fest.',
+        ),
+      ).toBeInTheDocument();
+      await waehleOption('Neue Einsatzverwaltung', 'Frida Führung');
+      await userEvent.type(
+        within(dialog).getByRole('textbox', { name: 'Grund' }),
+        'nicht erreichbar',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Einsatzverwaltung bestimmen' }),
+      );
+      await waitFor(() =>
+        expect(gesendet).toEqual([{ id: '7', body: { reason: 'nicht erreichbar' } }]),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Weitere Einsatzverwaltung bestimmen' }),
+        ).toBeNull(),
+      );
+    });
+
+    it('der Dialog sendet nichts ohne Grund', async () => {
+      const gesendet: { id: string; body: unknown }[] = [];
+      setupServer(null);
+      notweg(admin, true, gesendet);
+      renderZugriff();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }),
+      );
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Weitere Einsatzverwaltung bestimmen',
+      });
+      await waehleOption('Neue Einsatzverwaltung', 'Paul Probe');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Einsatzverwaltung bestimmen' }),
+      );
+      expect(
+        await within(dialog).findByText(/Grund/, { selector: '.ant-form-item-explain-error' }),
+      ).toBeInTheDocument();
+      expect(gesendet).toEqual([]);
+    });
+
+    it('die Einsatzverwaltung selbst sieht keinen Notweg', async () => {
+      setupServer('einsatzleitung');
+      notweg(fuehrungskraft, true, []);
+      renderZugriff();
+      expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }),
+      ).toBeNull();
+    });
+
+    it('ohne Org-Rolle und Adminrolle weder Hinweis noch Knopf', async () => {
+      setupServer('fuehrungspersonal');
+      notweg(benutzerFixture({ id: 5, org_rolle: 'keine' }), false, []);
       renderZugriff();
       expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
       expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzverwaltung')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }),
+      ).toBeNull();
     });
 
-    it('ohne Adminrolle kein Hinweis', async () => {
-      setupServer('fuehrungspersonal');
-      server.use(
-        http.get('/api/incidents/1/members', () =>
-          HttpResponse.json([
-            {
-              benutzer_id: 2,
-              anzeigename: 'Eva Einsatz',
-              benutzername: 'eva',
-              einsatz_rolle: 'einsatzleitung',
-              zugewiesen_at: '2026-05-23 10:00:00',
-              aktiv: false,
-            },
-          ]),
-        ),
-      );
+    it('am Spiegel weder Hinweis noch Knopf', async () => {
+      setupServer(null, 'aktiv', {
+        gegenstelle: 'ELW 1',
+        beendet: false,
+        antraege_ausstehend: 0,
+        antraege_abgelehnt: 0,
+        bruchstelle: 0,
+      });
+      notweg(admin, true, []);
       renderZugriff();
       expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }),
+      ).toBeNull();
       expect(screen.queryByText('Dieser Einsatz hat keine aktive Einsatzverwaltung')).toBeNull();
     });
   });

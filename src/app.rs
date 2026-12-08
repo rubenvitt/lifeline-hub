@@ -664,6 +664,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/members/selection",
             get(routes::einsatz::mitglied_auswahl),
         )
+        // Notweg (LLH-2283): statisches Segment vor `{benutzer_id}` wie `selection`.
+        .route(
+            "/api/incidents/{id}/members/lead-candidates",
+            get(routes::einsatz::einsatzleitung_kandidaten),
+        )
         .route(
             "/api/incidents/{id}/members/{benutzer_id}",
             put(routes::einsatz::mitglied_setzen),
