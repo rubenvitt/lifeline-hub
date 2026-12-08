@@ -5,7 +5,6 @@ import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import type { Einheit, EinheitTyp, Nachforderung } from '../api/types';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { Select } from '../components/Select';
-import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import {
   bereinigeZeilen,
   bestehendeEinheit,
@@ -44,8 +43,11 @@ export interface EinheitUebernahmeModalProps {
   typen: readonly Pick<EinheitTyp, 'id' | 'label'>[];
   /** Name des Bereitstellungsraums der Nachforderung, soweit bekannt. */
   raumName?: string | null;
-  /** Modul Bereitstellungsräume nicht bedienbar: der Haken steht gesperrt. */
-  raumGesperrt?: boolean;
+  /**
+   * Grund, wenn der Haken gesperrt steht: Freigabe oder Schreibrecht Bereitstellungsräume fehlt
+   * (`zielmodulGrund`, LLH-2525). Fehlt = frei.
+   */
+  raumGesperrt?: string;
   laeuft: boolean;
   speicherung: Speicherung;
   /** Lehnt bei Ablehnung ab (`mutateAsync`); der Dialog bleibt dann mit dem Grund offen. */
@@ -89,7 +91,7 @@ export default function EinheitUebernahmeModal({
   einheiten,
   typen,
   raumName,
-  raumGesperrt = false,
+  raumGesperrt,
   laeuft,
   speicherung,
   onUebernehmen,
@@ -109,7 +111,7 @@ export default function EinheitUebernahmeModal({
     form.setFieldsValue({
       einheiten: einheitenVorbelegung(n, s.einheiten),
       typ_id: typVorbelegung(n, s.typen),
-      in_bereitstellungsraum: n.ziel_br_id != null && !s.raumGesperrt,
+      in_bereitstellungsraum: n.ziel_br_id != null && s.raumGesperrt == null,
     });
   }, [offenId, form]);
   // Der Typenkatalog kommt evtl. erst nach dem Öffnen: dann einmal nachtragen, solange leer.
@@ -189,12 +191,8 @@ export default function EinheitUebernahmeModal({
         <Select<number | null> aria-label="Typ" allowClear options={typOptionen} />
       </Feld>
       {nachforderung?.ziel_br_id != null && (
-        <Feld
-          name="in_bereitstellungsraum"
-          valuePropName="checked"
-          extra={raumGesperrt ? KEINE_BERECHTIGUNG : undefined}
-        >
-          <Checkbox disabled={raumGesperrt}>{raumEtikett}</Checkbox>
+        <Feld name="in_bereitstellungsraum" valuePropName="checked" extra={raumGesperrt}>
+          <Checkbox disabled={raumGesperrt != null}>{raumEtikett}</Checkbox>
         </Feld>
       )}
     </ErfassungsModal>

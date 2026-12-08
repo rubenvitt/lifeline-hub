@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import { eintraegeVon, erwarteBrowsermenue, oeffneKontextmenue } from '../../test/kontextmenue';
-import { freigabenFixture } from '../../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { warteAufMenueFokus } from '../../test/menue';
 import { useState, type ComponentProps } from 'react';
 import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, ModulFreigaben } from '../../api/types';
@@ -145,7 +145,7 @@ function zeige({
   listState = 'daten',
 }: Optionen = {}) {
   server.use(http.get('/api/vehicle-statuses', () => HttpResponse.json(KATALOG)));
-  const rechte = buildEinheitRechte(darfSchreiben, freigaben);
+  const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatzFixture());
   const onSetFuehrer = vi.fn<(epId: number) => Promise<unknown>>().mockResolvedValue(undefined);
   const onReload = vi.fn();
   const r = renderMitProviders(
@@ -658,7 +658,7 @@ describe('FahrzeugeBesatzung · Rückweg nach dem Lösen (LLH-1722)', () => {
 
   /** Wie die Seite: hält die Gründe gegen die sichtbaren Zeilen samt der gehaltenen. */
   function Seite({ e, fahrzeuge }: { e: Einheit; fahrzeuge: readonly EinsatzFahrzeug[] }) {
-    const rechte = buildEinheitRechte(true, freigabenFixture());
+    const rechte = buildEinheitRechte(true, freigabenFixture(), einsatzFixture());
     const mittel = buildBesatzungMittel(e, [e, GAST], PERSONAL, fahrzeuge, rechte);
     const [gehalten, setGehalten] = useState<ReadonlyMap<number, string>>(() => new Map());
     const errors = useBesatzungErrors(

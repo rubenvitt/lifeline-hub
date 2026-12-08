@@ -243,7 +243,7 @@ export default function EinheitDetailPage() {
         einsatzId={einsatzId}
         einsatz={einsatzQuery.data}
         einheit={aufgeloest}
-        rechte={buildEinheitRechte(false, freigaben)}
+        rechte={buildEinheitRechte(false, freigaben, einsatzQuery.data)}
         stand={aufgeloesteQuery.dataUpdatedAt}
         hinweis={standVeraltet(einsatzQuery, aufgeloesteQuery)}
       />
@@ -318,7 +318,7 @@ function EinheitAnsicht({
   const { message } = App.useApp();
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const freigaben = useModulFreigaben(einsatzId);
-  const rechte = buildEinheitRechte(darfSchreiben, freigaben);
+  const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatz);
   const gliederung = useEinheitGliederung();
 
   const typenQuery = useQuery({ queryKey: globalKeys.einheitTypen(), queryFn: listeEinheitTypen });
@@ -617,8 +617,8 @@ function EinheitAnsicht({
         <EinheitGliederung onSprung={gliederung.springe} />
 
         {/* Offene Übernahme (LLH-1075, D14): zuoberst, vor der Besatzung (LLH-1797), nur mit
-            Recht Einheiten; Abweisen entlässt die Fahrzeuge und braucht deren Freigabe. Ohne
-            Recht bleibt das Kennzeichen im Kopf. */}
+            Recht Einheiten; Abweisen entlässt die Fahrzeuge und braucht deren Freigabe und
+            Schreibrecht (LLH-2525). Ohne Recht bleibt das Kennzeichen im Kopf. */}
         {aktuell.nicht_uebernommen_seit != null && rechte.canEditEinheit && (
           <EinheitUebernahme
             key={aktuell.id}
@@ -626,7 +626,7 @@ function EinheitAnsicht({
             einheit={aktuell}
             einheiten={einheiten}
             abschnitte={abschnitteQuery.data}
-            canAbweisen={rechte.hasFahrzeugLink}
+            canAbweisen={darfZielmodulSchreiben(einsatz, 'fahrzeuge', freigaben)}
             onAbgewiesen={() => {
               // Wie nach dem Auflösen: die Einheit ist aufgelöst, zurück zur Gliederung.
               void navigate(einheitenPfad(einsatzId));

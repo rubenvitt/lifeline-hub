@@ -12,10 +12,12 @@ import {
   type SammelPersonalEingabe,
 } from '../api/einsatzPersonal';
 import { listePersonal } from '../api/personal';
+import type { EinsatzAnzeige } from '../api/types';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import { nichtGefundenInhalt } from '../components/SeitenZustand';
+import { zielmodulGrund } from '../components/nurAnsicht';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import { demoGroupedOptions, SUCHTEXT_SUCHE } from '../stammdaten/demoAuswahl';
@@ -34,6 +36,8 @@ import { pflicht } from '../components/pflichtRegel';
 interface PersonalDisponierenModalProps {
   offen: boolean;
   einsatzId: number;
+  /** Rechte des Einsatzkopfs: Einheit und Fahrzeug schreiben in deren Module (LLH-2525). */
+  einsatz: Pick<EinsatzAnzeige, 'meine_rechte'> | undefined;
   /** Serienmodus wie in der Personal-Liste: eine Gruppe nach der anderen. */
   serie?: boolean;
   onSchliessen: () => void;
@@ -45,7 +49,9 @@ type Werte = { personal_ids: number[]; einheit_id?: number; fahrzeug_id?: number
  * Personal disponieren (LLH-1100, Spec `kraefte-disposition`, Change
  * `iw7x9980-sammel-disposition`): mehrere Stamm-Personen in einem Absenden, optional in eine
  * Einheit und auf ein Fahrzeug. Feldbudget drei (Auswahl, Einheit, Fahrzeug); ein Zielfeld nur
- * bei Freigabe seines Moduls (D4), das Fahrzeug aus der gewählten Einheit (D5). „Werte behalten“
+ * bei Freigabe seines Moduls (D4), ohne Schreibrecht dort gesperrt mit Grund und ohne Wert im
+ * Absenden (LLH-2525, Server `einsatz_personal::sammel_disponieren`), das Fahrzeug aus der
+ * gewählten Einheit (D5). „Werte behalten“
  * hält die Einheit, nicht das Fahrzeug (D8). Aktiv disponierte und entlassene Personen fehlen in
  * der Auswahl — eine Entlassene kommt über „Erneut disponieren“ im Block „Entlassen“ zurück; die
  * Ablehnung „entlassen“ des Servers bleibt die Wache.
@@ -53,6 +59,7 @@ type Werte = { personal_ids: number[]; einheit_id?: number; fahrzeug_id?: number
 export default function PersonalDisponierenModal({
   offen,
   einsatzId,
+  einsatz,
   serie = false,
   onSchliessen,
 }: PersonalDisponierenModalProps) {
@@ -62,6 +69,9 @@ export default function PersonalDisponierenModal({
   const freigaben = useModulFreigaben(einsatzId);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
   const fahrzeugeFrei = istKeyFreigegeben('fahrzeuge', freigaben);
+  // Mit Freigabe steht das Feld; ohne Schreibrecht gesperrt mit Grund (LLH-2525).
+  const einheitGrund = zielmodulGrund(einsatz, 'einheiten', freigaben);
+  const fahrzeugGrund = zielmodulGrund(einsatz, 'fahrzeuge', freigaben);
   /** Namen der zuletzt abgesendeten Auswahl: die Gründe nennen sie, auch wenn die Liste wechselt. */
   const [namen, setNamen] = useState<ReadonlyMap<number, string>>(new Map());
 
@@ -144,7 +154,7 @@ export default function PersonalDisponierenModal({
       erfassenText="Disponieren"
       serie={serie}
       // „Werte behalten“ nur, wenn es etwas zu behalten gibt: das Feld Einheit steht.
-      uebernahme={einheitenFrei ? ['einheit_id'] : undefined}
+      uebernahme={einheitenFrei && einheitGrund == null ? ['einheit_id'] : undefined}
       laeuft={mutation.isPending}
       speicherung={mutation}
       speicherFehlerTitel="Nicht disponiert"
@@ -154,8 +164,8 @@ export default function PersonalDisponierenModal({
         setNamen(new Map(w.personal_ids.map((id) => [id, labels.get(id) ?? `Person ${id}`])));
         return mutation.mutateAsync({
           personal_ids: w.personal_ids,
-          einheit_id: w.einheit_id,
-          fahrzeug_id: w.fahrzeug_id,
+          einheit_id: einheitGrund == null ? w.einheit_id : undefined,
+          fahrzeug_id: fahrzeugGrund == null ? w.fahrzeug_id : undefined,
         });
       }}
       onFertig={onSchliessen}
@@ -199,9 +209,10 @@ export default function PersonalDisponierenModal({
         />
       </Feld>
       {einheitenFrei && (
-        <Feld label="In Einheit" name="einheit_id">
+        <Feld label="In Einheit" name="einheit_id" extra={einheitGrund}>
           <Select<number>
             allowClear
+            disabled={einheitGrund != null}
             placeholder="optional"
             options={einheitOptionen}
             notFoundContent="Keine Einheit im Einsatz"
@@ -213,9 +224,10 @@ export default function PersonalDisponierenModal({
         </Feld>
       )}
       {fahrzeugeFrei && (
-        <Feld label="Auf Fahrzeug" name="fahrzeug_id">
+        <Feld label="Auf Fahrzeug" name="fahrzeug_id" extra={fahrzeugGrund}>
           <Select<number>
             allowClear
+            disabled={fahrzeugGrund != null}
             placeholder="optional"
             options={fahrzeugOptionen}
             notFoundContent={

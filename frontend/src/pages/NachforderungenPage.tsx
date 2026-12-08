@@ -12,6 +12,7 @@ import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { MODUL_EINHEITEN_GESPERRT, zielmodulGrund } from '../components/nurAnsicht';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { istKonflikt } from '../api/client';
 import {
@@ -259,7 +260,6 @@ export default function NachforderungenPage() {
    */
   const [einheitUebernahme, setEinheitUebernahme] = useState<Nachforderung | null>(null);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
-  const einheitGesperrt = freigabenBekannt && !einheitenFrei;
   const needsEinheiten =
     einheitUebernahme != null ||
     formular != null ||
@@ -962,6 +962,13 @@ export default function NachforderungenPage() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
+  // Die Übernahme schreibt Einheiten: ohne Freigabe oder Schreibrecht dort steht der Knopf
+  // gesperrt mit Grund (LLH-2525); solange die Freigaben laden, steht er nicht.
+  const einheitGesperrt = !freigabenBekannt
+    ? undefined
+    : einheitenFrei
+      ? zielmodulGrund(einsatz, 'einheiten', freigaben)
+      : MODUL_EINHEITEN_GESPERRT;
   // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
   const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
   /*
@@ -1230,11 +1237,12 @@ export default function NachforderungenPage() {
         onSchliessen={() => setZuordnen(null)}
       />
       <EinheitUebernahmeModal
-        nachforderung={darfSchreiben && einheitenFrei ? einheitN : null}
+        nachforderung={darfSchreiben && einheitenFrei && einheitGesperrt == null ? einheitN : null}
         einheiten={einheitenListe ?? KEINE_EINHEITEN}
         typen={typenQuery.data ?? KEINE_TYPEN}
         raumName={einheitRaumName}
-        raumGesperrt={!raeumeFrei}
+        // Eintragen in den Raum schreibt dort (LLH-2525, `einsatz_einheit::aus_nachforderung`).
+        raumGesperrt={zielmodulGrund(einsatz, 'bereitstellungsraeume', freigaben)}
         laeuft={einheitMutation.isPending}
         speicherung={einheitMutation}
         onUebernehmen={(werte) => {

@@ -267,16 +267,27 @@ function EinheitenZeile({
   );
 }
 
-/** Ein gesperrter Übernahme-Knopf mit dem Grund sichtbar daneben (M16, LFH-1078). */
-function GesperrterKnopf({ etikett, grundId }: { etikett: string; grundId: string }) {
+/**
+ * Ein gesperrter Übernahme-Knopf mit dem Grund sichtbar daneben (M16, LFH-1078); ohne eigenen
+ * Grund „Keine Berechtigung“, an der Einheit der aus `zielmodulGrund` (LLH-2525).
+ */
+function GesperrterKnopf({
+  etikett,
+  grundId,
+  grund = KEINE_BERECHTIGUNG,
+}: {
+  etikett: string;
+  grundId: string;
+  grund?: string;
+}) {
   const { token } = theme.useToken();
   return (
     <Space size={token.marginSM} wrap>
-      <Button disabled title={KEINE_BERECHTIGUNG} aria-describedby={grundId}>
+      <Button disabled title={grund} aria-describedby={grundId}>
         {etikett}
       </Button>
       <Text type="secondary" id={grundId}>
-        {KEINE_BERECHTIGUNG}
+        {grund}
       </Text>
     </Space>
   );
@@ -336,8 +347,11 @@ interface NachforderungKarteProps {
    * `null`/fehlend: Modul Einheiten nicht freigegeben oder Liste nicht da — dann nur die Zahl.
    */
   einheitenJeId?: ReadonlyMap<number, UebernahmeEinheit> | null;
-  /** Modul Einheiten nicht bedienbar: „Als Einheit übernehmen“ steht gesperrt. */
-  einheitGesperrt?: boolean;
+  /**
+   * Grund, wenn „Als Einheit übernehmen“ gesperrt steht: Freigabe oder Schreibrecht Einheiten
+   * fehlt (`zielmodulGrund`, LLH-2525). Fehlt = frei.
+   */
+  einheitGesperrt?: string;
   /** Öffnet den Dialog „Als Einheit übernehmen“ (an eingetroffenen Karten). */
   onEinheitUebernehmen?: (id: number) => void;
   /** Vorschläge für „Wer“ an Zusage und Bearbeiten (D10), stabil über den Datenstand. */
@@ -461,7 +475,7 @@ function NachforderungKarte({
   onMaterialUebernehmen,
   onPostenZuordnen,
   einheitenJeId,
-  einheitGesperrt = false,
+  einheitGesperrt,
   onEinheitUebernehmen,
   werVorschlaege,
   hervorgehoben = false,
@@ -586,7 +600,9 @@ function NachforderungKarte({
           key: 'einheit',
           label: isWeitereEinheit(n) ? 'Weitere Einheit übernehmen' : 'Als Einheit übernehmen',
           onWahl: () => onEinheitUebernehmen(n.id),
-          ...gesperrtOhneRecht(einheitGesperrt),
+          ...(einheitGesperrt != null
+            ? { gesperrt: true as const, sperrgrund: einheitGesperrt }
+            : {}),
         }
       : null;
   const materialAktion: KartenAktion | null =
@@ -650,7 +666,7 @@ function NachforderungKarte({
 
   const knopf = (a: KartenAktion, grundId: string) =>
     a.gesperrt ? (
-      <GesperrterKnopf key={a.key} etikett={a.label} grundId={grundId} />
+      <GesperrterKnopf key={a.key} etikett={a.label} grundId={grundId} grund={a.sperrgrund} />
     ) : (
       <Button key={a.key} onClick={a.onWahl}>
         {a.label}

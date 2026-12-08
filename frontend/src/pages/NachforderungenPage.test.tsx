@@ -1750,6 +1750,49 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
     ).toBeDisabled();
     expect(screen.getByText('1 Einheit übernommen')).toBeInTheDocument();
   });
+  /** Eine eigene Rolle (LLH-2525): `meine_rechte` ohne das Recht im Zielmodul. */
+  function eigeneRolle(rechte: string[]) {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: rechte,
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+  }
+
+  // Die Übernahme schreibt Einheiten (Server: Schreibrecht Einheiten, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Einheiten: Knopf gesperrt mit Grund (LLH-2525)', async () => {
+    eigeneRolle(['module:nachforderungen:write']);
+    listeNachforderungen.mockResolvedValue([rtw()]);
+    einheitServer(() => []);
+    renderPage();
+    const knopf = await screen.findByRole('button', { name: 'Als Einheit übernehmen' });
+    await waitFor(() => expect(knopf).toBeDisabled());
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
+    await userEvent.click(knopf);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Das Eintragen in den Raum schreibt dort (Server: Schreibrecht Bereitstellungsräume, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Haken gesperrt mit Grund, er geht nicht hinaus (LLH-2525)', async () => {
+    eigeneRolle(['module:nachforderungen:write', 'module:einheiten:write']);
+    listeNachforderungen.mockResolvedValue([rtw()]);
+    const { koerper } = einheitServer(() => []);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Einheit übernehmen' }));
+    const dialog = await screen.findByRole('dialog');
+    const haken = await within(dialog).findByRole('checkbox', { name: /eintragen/ });
+    expect(haken).toBeDisabled();
+    expect(haken).not.toBeChecked();
+    expect(
+      within(dialog).getByText('ohne Schreibrecht in Bereitstellungsräume'),
+    ).toBeInTheDocument();
+    await within(dialog).findByText('RTW');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(koerper).toHaveLength(1));
+    expect(koerper[0]).not.toHaveProperty('in_bereitstellungsraum');
+  });
 });
 
 /** LLH-1082 (design.md D7): Bedarf einer Betreuungsstelle — Bezug per Deeplink, Filter „für Stelle“. */

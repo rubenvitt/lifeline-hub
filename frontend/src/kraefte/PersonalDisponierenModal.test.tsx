@@ -5,7 +5,8 @@ import { Button } from 'antd';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
-import { freigabenFixture } from '../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 import { renderMitProviders } from '../test/utils';
 import { gewaehlteOptionen, oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, Personal } from '../api/types';
@@ -75,7 +76,15 @@ beforeEach(() => {
   bodies = [];
 });
 
-function Harness({ serie = false }: { serie?: boolean }) {
+const LEITUNG = einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') });
+
+function Harness({
+  serie = false,
+  einsatz = LEITUNG,
+}: {
+  serie?: boolean;
+  einsatz?: ReturnType<typeof einsatzFixture>;
+}) {
   const [offen, setOffen] = useState(true);
   return (
     <>
@@ -83,6 +92,7 @@ function Harness({ serie = false }: { serie?: boolean }) {
       <PersonalDisponierenModal
         offen={offen}
         einsatzId={1}
+        einsatz={einsatz}
         serie={serie}
         onSchliessen={() => setOffen(false)}
       />
@@ -136,6 +146,30 @@ describe('PersonalDisponierenModal', () => {
     expect(within(gesperrt).queryByRole('combobox', { name: 'Auf Fahrzeug' })).toBeNull();
     // Ohne Einheit gibt es nichts zu behalten.
     expect(within(gesperrt).queryByRole('checkbox', { name: 'Werte behalten' })).toBeNull();
+  });
+
+  // Eine eigene Rolle, die nur Personal schreibt (LLH-2525): Ziel-Einheit und Ziel-Fahrzeug
+  // schreiben in deren Module, der Server lehnt sie ohne Schreibrecht dort mit 403 ab.
+  it('eigene Rolle ohne Schreibrecht in Einheiten und Fahrzeugen: Ziele gesperrt mit Grund, nur die Personen gehen hinaus (LLH-2525)', async () => {
+    standardHandler();
+    renderMitProviders(
+      <Harness
+        serie
+        einsatz={einsatzFixture({ meine_rolle: null, meine_rechte: ['module:personal:write'] })}
+      />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    const einheit = await within(dialog).findByRole('combobox', { name: 'In Einheit' });
+    expect(einheit).toBeDisabled();
+    expect(within(dialog).getByText('ohne Schreibrecht in Einheiten')).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Auf Fahrzeug' })).toBeDisabled();
+    expect(within(dialog).getByText('ohne Schreibrecht in Fahrzeuge')).toBeInTheDocument();
+    // Eine gesperrte Einheit gibt es nicht zu behalten.
+    expect(within(dialog).queryByRole('checkbox', { name: 'Werte behalten' })).toBeNull();
+    await waehle('Personen', 'Anna Berg (P-1)');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disponieren' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ personal_ids: [1], einheit_id: null, fahrzeug_id: null });
   });
 
   it('bietet weder aktiv disponierte noch entlassene Personen an', async () => {
@@ -245,7 +279,12 @@ describe('PersonalDisponierenModal', () => {
       server.use(ablehnen());
       const onSchliessen = vi.fn();
       renderMitProviders(
-        <PersonalDisponierenModal offen einsatzId={1} onSchliessen={onSchliessen} />,
+        <PersonalDisponierenModal
+          offen
+          einsatzId={1}
+          einsatz={LEITUNG}
+          onSchliessen={onSchliessen}
+        />,
       );
       const dialog = await screen.findByRole('dialog');
       await waehle('Personen', 'Anna Berg (P-1)', 'Bernd Clausen (P-2)');
