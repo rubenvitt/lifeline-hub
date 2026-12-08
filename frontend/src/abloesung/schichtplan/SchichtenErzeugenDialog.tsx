@@ -18,7 +18,7 @@ import { dauerMinuten, dauerRegel } from '../dauer';
 import { langeLaengeGrund } from './blockZeit';
 import type { RasterZeile } from './raster';
 import { MINDEST_MS } from './raster';
-import { PAUSE, postenEingabe } from './schichtplanZeilen';
+import { PAUSE, postenAuswahl, postenEingabe } from './schichtplanZeilen';
 import { pflicht } from '../../components/pflichtRegel';
 
 /**
@@ -87,9 +87,8 @@ export default function SchichtenErzeugenDialog({
   onSchliessen,
 }: SchichtenErzeugenDialogProps) {
   const [form] = Form.useForm<ErzeugenWerte>();
-  const postenOptionen = zeilen
-    .filter((z) => z.schluessel !== PAUSE)
-    .map((z) => ({ value: z.schluessel, label: z.gruppe ? `${z.titel} · ${z.gruppe}` : z.titel }));
+  // Gesperrte Zeilen (LLH-2525) fehlen, ihr Grund steht unter dem Feld.
+  const auswahl = postenAuswahl(zeilen.filter((z) => z.schluessel !== PAUSE));
   const konflikte = konfliktZeilen(speicherung.error);
   // Mit Konflikten nennt der Dialog Meldung und Zeilen in einem Hinweis; die Hülle zeigt dann
   // keinen zweiten.
@@ -142,8 +141,13 @@ export default function SchichtenErzeugenDialog({
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
     >
-      <Feld<ErzeugenWerte> name="posten" label="Posten" rules={[pflicht('Posten')]}>
-        <Select placeholder="Posten wählen…" options={postenOptionen} />
+      <Feld<ErzeugenWerte>
+        name="posten"
+        label="Posten"
+        extra={darfSchreiben ? auswahl.grund : undefined}
+        rules={[pflicht('Posten')]}
+      >
+        <Select placeholder="Posten wählen…" options={auswahl.optionen} />
       </Feld>
       <Feld<ErzeugenWerte>
         name="zeit"

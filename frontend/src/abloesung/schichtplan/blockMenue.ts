@@ -23,17 +23,22 @@ export type BlockMenueKey = 'bearbeiten' | 'kopieren' | 'wechsel' | 'loeschen';
 export function blockMenueEintraege({
   wechsel,
   laeuft,
+  loeschen = true,
 }: {
   wechsel: boolean;
   laeuft: boolean;
+  /** „Block löschen …“ anbieten; ohne fehlt der Eintrag (LLH-2525). */
+  loeschen?: boolean;
 }): MenueEintrag<BlockMenueKey>[] {
   const sperre = laeuft ? { gesperrt: true as const } : {};
-  return [
+  const eintraege: MenueEintrag<BlockMenueKey>[] = [
     { key: 'bearbeiten', label: 'Bearbeiten' },
     { key: 'kopieren', label: 'Als nächsten Block kopieren', ...sperre },
-    ...(wechsel ? [{ key: 'wechsel' as const, label: 'Wechsel vollziehen …' }] : []),
-    { key: 'loeschen', label: 'Block löschen …', gefahr: true, ...sperre },
   ];
+  if (wechsel) eintraege.push({ key: 'wechsel', label: 'Wechsel vollziehen …' });
+  if (loeschen)
+    eintraege.push({ key: 'loeschen', label: 'Block löschen …', gefahr: true, ...sperre });
+  return eintraege;
 }
 
 export interface BlockMenueOptionen {
@@ -47,6 +52,13 @@ export interface BlockMenueOptionen {
   /** Wechsel aus dem Plan (nur Einsatz); ohne gibt es den Eintrag nicht. */
   onWechsel?: (block: SchichtplanBlock) => void;
   wechselMoeglich?: (block: SchichtplanBlock) => boolean;
+  /**
+   * Wird der Block geschrieben? Ohne Schreibrecht im Modul seines Postens nicht (LLH-2525): dann
+   * kein Menü, das Browsermenü bleibt. Vorgabe: ja.
+   */
+  schreibbar?: (block: SchichtplanBlock) => boolean;
+  /** Wird er gelöscht? Sonst fehlt „Block löschen …“ (belegt ohne Personal, LLH-2525). */
+  loeschbar?: (block: SchichtplanBlock) => boolean;
   laeuft: boolean;
 }
 
@@ -75,14 +87,15 @@ export function useBlockMenue(optionen: BlockMenueOptionen): RasterBlockMenue {
     [],
   );
 
-  const { blockVon, onWechsel, wechselMoeglich, laeuft } = optionen;
+  const { blockVon, onWechsel, wechselMoeglich, schreibbar, loeschbar, laeuft } = optionen;
   return {
     eintraege: (blockId) => {
       const block = blockVon(blockId);
-      if (block == null) return [];
+      if (block == null || schreibbar?.(block) === false) return [];
       return blockMenueEintraege({
         wechsel: onWechsel != null && (wechselMoeglich?.(block) ?? true),
         laeuft,
+        loeschen: loeschbar?.(block) ?? true,
       });
     },
     onWahl: (blockId, key) => {

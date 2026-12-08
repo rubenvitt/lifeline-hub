@@ -35,6 +35,7 @@ import {
   PAUSE,
   PERSONEN_GRUPPEN,
   personEingabe,
+  postenAuswahl,
   postenEingabe,
   postenSchluessel,
   type PersonOption,
@@ -211,10 +212,16 @@ export default function SchichtplanBlockDialog({
     return m;
   }, [personen, block]);
 
-  const postenOptionen = zeilen.map((z) => ({
-    value: z.schluessel,
-    label: z.gruppe ? `${z.titel} · ${z.gruppe}` : z.titel,
-  }));
+  // Eine gesperrte Zeile (LLH-2525): ihr Block bleibt lesbar, nichts an ihm geht zum Server; als
+  // Ziel fehlt sie in der Auswahl, der Grund steht unter dem Feld.
+  const zeileGesperrt =
+    block != null ? zeilen.find((z) => z.schluessel === anfang.posten)?.gesperrt : undefined;
+  const schreibbar = darfSchreiben && zeileGesperrt == null;
+  const auswahl = postenAuswahl(zeilen, block ? anfang.posten : undefined);
+  const postenGrund = darfSchreiben ? (zeileGesperrt ?? auswahl.grund) : undefined;
+  // Ein belegter Block nimmt mit dem Löschen Einteilungen weg: das verlangt Personal (Server
+  // `delete_block`, LLH-2525).
+  const loeschbar = schreibbar && !(personenGesperrt != null && (block?.personen_anzahl ?? 0) > 0);
 
   const vorgabe = posten != null ? sollVorgabe.get(posten) : undefined;
   const sollPlatzhalter =
@@ -365,7 +372,7 @@ export default function SchichtplanBlockDialog({
           : trotzdemText(lang, 'Anlegen', 'anlegen')
       }
       laeuft={laeuft}
-      gesperrt={!darfSchreiben || !!kopierenLaeuft}
+      gesperrt={!schreibbar || !!kopierenLaeuft}
       speicherung={speicherung}
       speicherFehlerTitel={block ? 'Block nicht gespeichert' : 'Block nicht angelegt'}
       onErfassen={speichern}
@@ -401,8 +408,13 @@ export default function SchichtplanBlockDialog({
             ))}
           </div>
         )}
-        <Feld<BlockWerte> name="posten" label="Posten" rules={[pflicht('Posten')]}>
-          <Select placeholder="Posten wählen…" options={postenOptionen} />
+        <Feld<BlockWerte>
+          name="posten"
+          label="Posten"
+          extra={postenGrund}
+          rules={[pflicht('Posten')]}
+        >
+          <Select placeholder="Posten wählen…" options={auswahl.optionen} />
         </Feld>
         <Feld<BlockWerte>
           name="zeit"
@@ -462,7 +474,7 @@ export default function SchichtplanBlockDialog({
                     children: (
                       <Feld<BlockWerte> name="quali" label="Qualifikationssoll">
                         <QualiSollFeld
-                          disabled={!darfSchreiben}
+                          disabled={!schreibbar}
                           bekannt={block?.quali_soll ?? (posten ? qualiVorgabe.get(posten) : null)}
                         />
                       </Feld>
@@ -491,7 +503,7 @@ export default function SchichtplanBlockDialog({
         {kopierFehler != null && (
           <SpeicherFehler fehler={kopierFehler} titel="Block nicht kopiert" />
         )}
-        {block && onKopieren && darfSchreiben && (
+        {block && onKopieren && schreibbar && (
           <Button
             data-lfh="schichtplan-block-kopieren"
             loading={kopierenLaeuft}
@@ -512,7 +524,7 @@ export default function SchichtplanBlockDialog({
             {wechselText}
           </Button>
         )}
-        {block && onLoeschen && darfSchreiben && (
+        {block && onLoeschen && loeschbar && (
           <Popconfirm
             title="Block löschen?"
             okText="Block löschen"

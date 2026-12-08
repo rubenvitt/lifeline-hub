@@ -39,6 +39,27 @@ export function postenSchluessel(p: {
   return PAUSE;
 }
 
+/**
+ * Die Posten zur Wahl in Blockdialog und „Blöcke erzeugen“ (LLH-2525): ohne die gesperrten Zeilen
+ * (`RasterZeile.gesperrt`), außer dem schon gewählten `behalten`; dazu deren Gründe, je einmal mit
+ * „ · “ verbunden, `undefined`, wenn keine fehlt. Wie die Räume unter „Danach“: wählbar ist nur,
+ * was der Server annimmt, der Grund steht unter dem Feld.
+ */
+export function postenAuswahl(
+  zeilen: readonly RasterZeile[],
+  behalten?: string,
+): { optionen: { value: string; label: string }[]; grund: string | undefined } {
+  const gruende = new Set<string>();
+  const optionen = zeilen.flatMap((z) => {
+    if (z.gesperrt != null) {
+      gruende.add(z.gesperrt);
+      if (z.schluessel !== behalten) return [];
+    }
+    return [{ value: z.schluessel, label: z.gruppe ? `${z.titel} · ${z.gruppe}` : z.titel }];
+  });
+  return { optionen, grund: gruende.size > 0 ? [...gruende].join(' · ') : undefined };
+}
+
 /** Umkehr von {@link postenSchluessel}; Unbekanntes ist `null`. */
 export function postenEingabe(schluessel: string): SchichtplanPostenEingabe | null {
   if (schluessel === PAUSE) return { art: 'pause' };
