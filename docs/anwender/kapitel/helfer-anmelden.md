@@ -73,7 +73,7 @@ Für System-Admins:
 3. Hat jemand den Org-QR gescannt, steht das Gerät unter „Beantragt“, mit dem Namen aus dem
    Profil, dem Gerät und „beantragt …“. Ein geteiltes Gerät trägt „geteilt“.
 
-   ![Seite „Helfergeräte“: links der Org-QR mit Code, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
+   ![Seite „Helfergeräte“: links der Org-QR mit „Adresse“ und „Org-Code“, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
 
 4. Ein bekanntes Gerät mit „Freischalten“ zulassen, ein fremdes mit „Ablehnen“ verwerfen.
 5. Unter „Freigeschaltet“ steht jedes Gerät mit „Zuletzt gesehen“. Im Aktionsmenü sperrt
