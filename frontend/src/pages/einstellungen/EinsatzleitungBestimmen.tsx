@@ -13,10 +13,12 @@ interface Props {
   einsatzId: number;
 }
 
-/** Die Rechte, die ohne Einsatzleitung niemand mehr trägt (Banner). */
-const FEHLENDE_RECHTE = (['incident:members', 'incident:devices', 'incident:close'] as const)
-  .map((recht) => `„${EINSATZ_RECHT[recht]}“`)
-  .join(', ');
+/**
+ * Das Recht, das ohne Einsatzleitung sicher niemand Aktives mehr trägt: nur dessen Fehlen löst das
+ * Banner aus (`EinsatzZugriff`). Geräte oder Abschluss kann eine eigene Rolle weiter tragen
+ * (LLH-2282), deshalb nennt das Banner sie nicht.
+ */
+const FEHLENDES_RECHT = `„${EINSATZ_RECHT['incident:members']}“`;
 
 /**
  * Rückweg für einen Einsatz ohne aktive Einsatzleitung (LLH-2198, Entwurf D3): der System-Admin
@@ -51,8 +53,8 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
       description={
         <Stapel abstand="xs" ausrichten="start">
           <span>
-            Ohne sie fehlt, wer {FEHLENDE_RECHTE} darf. Ein Admin der Organisation bestimmt eine
-            neue; das ETB hält es fest.
+            Niemand Aktives darf mehr {FEHLENDES_RECHT}. Ein Admin der Organisation bestimmt eine
+            neue Einsatzleitung; das ETB hält es fest.
           </span>
           {/* Mindestbreite an der Hülle, nicht am Feld (Feld-Wächter, Vorbild StichworteTab). */}
           <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>

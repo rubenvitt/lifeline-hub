@@ -183,6 +183,10 @@ describe('EinsatzZugriff', () => {
       expect(
         await screen.findByText('Dieser Einsatz hat keine aktive Einsatzleitung'),
       ).toBeInTheDocument();
+      // Nur, was das Banner auslöst (LLH-2282): Geräte und Abschluss kann eine eigene Rolle tragen.
+      const banner = screen.getByRole('alert');
+      expect(banner).toHaveTextContent('Niemand Aktives darf mehr „Zugriff verwalten“');
+      expect(banner).not.toHaveTextContent(/Geräte|abschließen/);
       await waehleOption('Neue Einsatzleitung', 'Paul Probe');
       await userEvent.click(screen.getByRole('button', { name: 'Einsatzleitung bestimmen' }));
       await waitFor(() => expect(gesendet).toEqual(['4']));
