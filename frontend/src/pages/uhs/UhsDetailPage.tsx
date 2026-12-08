@@ -507,6 +507,10 @@ function UhsDetailInhalt() {
                     uhs={uhs}
                     schreibgeschuetzt={schreibgeschuetzt}
                     platzBearbeitbar={darf('grundriss-bearbeiten')}
+                    // Belegen ändert den Aufenthalt einer Person: der Server fordert dazu das
+                    // Schreibrecht in Personen (LLH-2282). Die Freigabe prüft der Grundriss
+                    // selbst: ohne sie stehen keine Personen da (LLH-2247).
+                    belegungGesperrt={!darfImEinsatzSchreiben(einsatz, 'personen')}
                   />
                 </div>
               </Flex>

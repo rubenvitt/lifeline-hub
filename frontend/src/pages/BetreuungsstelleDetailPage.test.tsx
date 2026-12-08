@@ -667,6 +667,50 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
     ).toBeInTheDocument();
   });
 
+  // Registrieren und Abmelden legen Personen an oder ändern sie: der Server fordert dazu das
+  // Schreibrecht in Personen (LLH-2282). Die Beispielrolle „Betreuungsstelle“ schreibt Betreuung
+  // und Verpflegung, aber nicht Personen.
+  it('eigene Rolle „Betreuungsstelle“ ohne Schreibrecht in Personen: Registrieren gesperrt mit Grund (LLH-2282)', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:betreuung:write', 'module:verpflegung:write'],
+    };
+    server.use(
+      http.get('/api/incidents/1/care/positions/8/registrations', () =>
+        HttpResponse.json({
+          stelle_id: 8,
+          haushalte: [
+            {
+              id: 3,
+              nummer: 1,
+              bezugsperson_name: 'Weber, Anna',
+              personen: [
+                {
+                  id: 21,
+                  registrier_nr: 12,
+                  name: 'Weber',
+                  vorname: 'Anna',
+                  kostform: 'vegetarisch',
+                  erfasst_at: '2026-09-23 09:00:00',
+                },
+              ],
+            },
+          ],
+          ohne_haushalt: [],
+        }),
+      ),
+    );
+    renderPage();
+    const haushalt = await screen.findByRole('button', { name: /H-1 · Weber, Anna · 1 Person/ });
+    // Belegung melden bleibt: sie gehört der Betreuung.
+    expect(screen.getByRole('button', { name: 'Belegung melden' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Registrieren' })).toBeDisabled();
+    expect(screen.getByText('ohne Schreibrecht in Betroffene')).toBeInTheDocument();
+    await userEvent.click(haushalt);
+    expect(screen.queryByRole('button', { name: /abmelden/ })).toBeNull();
+  });
+
   it('LLH-1612: ohne Personenrecht steht statt der Registrierung ein Grund, „Registrieren“ fehlt', async () => {
     api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, STADION] });
     renderPage();

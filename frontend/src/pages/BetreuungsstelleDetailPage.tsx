@@ -78,7 +78,7 @@ import {
   monoStil,
 } from '../components/instrument';
 import { MenueAusloeser, type MenueEintrag } from '../components/MenueAusloeser';
-import { einsatzRechteGrund } from '../components/nurAnsicht';
+import { einsatzRechteGrund, fehlendesRechtGrund } from '../components/nurAnsicht';
 import { Select } from '../components/Select';
 import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
 import StelleNichtGefunden from '../betreuung/StelleNichtGefunden';
@@ -91,7 +91,11 @@ import SpeicherKnopf from '../components/SpeicherKnopf';
 import { AenderungsstandProvider, EnterOhneAenderung } from '../components/aenderungsstand';
 import { ortZeichenRegel, zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { KEINE_BERECHTIGUNG, modulName } from '../einsatz/modulRegistry';
-import { darfBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import {
+  darfBeantragen,
+  darfImEinsatzSchreiben,
+  darfZielmodulBeantragen,
+} from '../einsatz/schreibrecht';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { erfasseBelegungOfflineFaehig } from '../offline/schreiben';
@@ -245,6 +249,9 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
     : false;
   // Belegung melden, Registrieren und Abmelden: am Spiegel ein Antrag (LLH-1492, D13).
   const darfErfassenImEinsatz = darfBeantragen(einsatzQuery.data, 'betreuung');
+  // Registrieren, Abmelden und Haushalte umbauen legen Personen an oder ändern sie: dazu das
+  // Schreibrecht in Personen (LLH-2282, `betreuung_registrierung.rs`).
+  const darfPersonenSchreiben = darfZielmodulBeantragen(einsatzQuery.data, 'personen', freigaben);
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),
     queryFn: () => listeAbschnitte(einsatzId),
@@ -750,8 +757,14 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           einsatzId={einsatzId}
           stelle={s}
           personenFrei={personenFrei}
-          darfSchreiben={darfErfassen}
-          rechteGrund={storniert ? 'Stelle storniert' : einsatzRechteGrund(einsatz, 'betreuung')}
+          darfSchreiben={darfErfassen && darfPersonenSchreiben}
+          rechteGrund={
+            storniert
+              ? 'Stelle storniert'
+              : darfErfassen
+                ? fehlendesRechtGrund('personen')
+                : einsatzRechteGrund(einsatz, 'betreuung')
+          }
         />
 
         <Paneel

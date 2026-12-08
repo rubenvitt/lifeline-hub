@@ -21,6 +21,7 @@ import {
   darfNachreichenVerwerfen,
   darfOriginalLaden,
   darfVerwaltung,
+  darfZielmodulBeantragen,
   darfZielmodulSchreiben,
   darfZugriffVerwalten,
   fuehrtHier,
@@ -210,6 +211,32 @@ describe('darfZielmodulSchreiben (Querwege, LLH-2282)', () => {
     expect(darfZielmodulSchreiben({ ...mit('einsatzleitung'), spiegel }, 'etb', undefined)).toBe(
       false,
     );
+  });
+});
+
+describe('darfZielmodulBeantragen (Registrieren an der Betreuungsstelle, LLH-2282)', () => {
+  // „Betreuungsstelle“ aus dem Entwurf: schreibt Betreuung und Verpflegung, nicht Personen.
+  const betreuungsstelle = {
+    status: 'aktiv' as const,
+    meine_rechte: ['module:betreuung:write', 'module:verpflegung:write'],
+  };
+
+  it('verlangt das Schreibrecht in Personen', () => {
+    expect(darfZielmodulBeantragen(betreuungsstelle, 'personen', undefined)).toBe(false);
+    expect(darfZielmodulBeantragen(mit('fuehrungspersonal'), 'personen', undefined)).toBe(true);
+  });
+
+  it('bleibt am Spiegel ein Antrag wie bisher, nicht gesperrt', () => {
+    expect(
+      darfZielmodulBeantragen({ ...mit('fuehrungspersonal'), spiegel }, 'personen', undefined),
+    ).toBe(true);
+  });
+
+  it('verlangt die Freigabe der Personen', () => {
+    const gesperrt = { personen: { zugriff: false } } as unknown as Parameters<
+      typeof darfZielmodulBeantragen
+    >[2];
+    expect(darfZielmodulBeantragen(mit('fuehrungspersonal'), 'personen', gesperrt)).toBe(false);
   });
 });
 

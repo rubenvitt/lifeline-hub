@@ -37,10 +37,14 @@ vi.mock('./Grundriss', async () => {
   const { useState } = await import('react');
   let instanzen = 0;
   return {
-    default: function GrundrissAttrappe() {
+    default: function GrundrissAttrappe({ belegungGesperrt }: { belegungGesperrt?: boolean }) {
       const [instanz] = useState(() => ++instanzen);
       return (
-        <div data-testid="grundriss" data-instanz={instanz}>
+        <div
+          data-testid="grundriss"
+          data-instanz={instanz}
+          data-belegung-gesperrt={String(!!belegungGesperrt)}
+        >
           GRUNDRISS
         </div>
       );
@@ -638,6 +642,41 @@ describe('UhsDetailPage — Patientenaufnahme ohne Modulwechsel (LFH-341 · H38)
     // Seite ist da — Grundriss ist in dieser Datei gemockt (kein „Bett" im DOM).
     expect(await screen.findByText('GRUNDRISS')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Patient aufnehmen' })).not.toBeInTheDocument();
+  });
+});
+
+describe('UhsDetailPage — Belegen fordert das Schreibrecht in Personen (LLH-2282)', () => {
+  const uhsBasis = {
+    id: 7,
+    einsatz_id: 1,
+    bezeichnung: 'UHS Nord',
+    standort: 'Halle 1',
+    notiz: null,
+    typ: 'patientenablage',
+    material: [],
+    plaetze: [],
+    belegungen: [],
+  };
+  it.each([
+    ['einsatzleitung', 'false', rechteFuer('einsatzleitung')],
+    ['fuehrungspersonal', 'false', rechteFuer('fuehrungspersonal')],
+    ['eigene Rolle nur UHS', 'true', ['module:unfallhilfsstellen:write']],
+  ])('%s: Belegung gesperrt = %s', async (_name, erwartet, rechte) => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: rechte,
+    } as Awaited<ReturnType<typeof ladeEinsatz>>);
+    vi.mocked(ladeUhs).mockResolvedValue({
+      ...uhsBasis,
+      id: 7,
+      status: 'aktiv',
+    } as unknown as Awaited<ReturnType<typeof ladeUhs>>);
+    renderBei('/einsaetze/1/unfallhilfsstellen/7');
+    const grundriss = await screen.findByTestId('grundriss');
+    await waitFor(() => expect(grundriss).toHaveAttribute('data-belegung-gesperrt', erwartet));
   });
 });
 

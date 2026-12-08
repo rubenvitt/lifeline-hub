@@ -383,6 +383,20 @@ export function darfBeantragen(einsatz: EinsatzSchreibkontext, modul: ModulKey |
 }
 
 /**
+ * Wie {@link darfZielmodulSchreiben}, aber an einem Erfassungsort, der am Spiegel beantragt
+ * ({@link darfBeantragen}): Schreibrecht im Ziel `ziel` und seine Freigabe (unbekannt heißt offen).
+ * Für Registrieren und Abmelden an einer Betreuungsstelle, die Personen anlegen oder ändern
+ * (LLH-2282, Server `betreuung_registrierung.rs`).
+ */
+export function darfZielmodulBeantragen(
+  einsatz: EinsatzSchreibkontext,
+  ziel: ModulKey,
+  freigaben: ModulFreigaben | undefined,
+): boolean {
+  return darfBeantragen(einsatz, ziel) && !istSprungGesperrt(ziel, freigaben);
+}
+
+/**
  * Eine Meldung korrigieren (LLH-1817): Wer in Meldungen schreiben darf, an jeder; wer dort nur
  * erfasst, nur an einer eigenen (`erfasst_von_id`) und nur, solange sie weder in der Lage steht
  * noch eine Lagemeldung ist — wie der Server (`meldung_korrektur`), der sonst mit 404 bzw. 403
