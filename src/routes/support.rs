@@ -269,7 +269,7 @@ pub const BEREINIGT_CACHE_CONTROL: &str = "private, no-cache";
 
 /// Meldung des 422, wenn sich ein Bild nicht bereinigen lässt (Spec `anhang-metadaten`).
 pub const UNBEREINIGBAR_MELDUNG: &str = "Die Datei lässt sich nicht von Metadaten bereinigen. \
-     Das Original kann die Einsatzleitung abrufen.";
+     Das Original kann die Einsatzverwaltung abrufen.";
 
 /// Gate und Vermerk vor jedem Original-Abruf (LFH-747, design.md D7): nur die Einsatzleitung
 /// oder ein System-Admin der Einsatz-Org, sonst 403. Danach ein System-Eintrag im ETB, der die

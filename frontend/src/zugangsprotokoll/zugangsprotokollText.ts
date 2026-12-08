@@ -7,6 +7,7 @@ import {
   SYSTEM_ROLLE,
   type RollenBegriff,
 } from '../einsatz/rollenVokabular';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 
 /**
  * Wortlaut des Zugangsprotokolls (LFH-1097). Exhaustive `Record`s: ein neuer Wert im Backend
@@ -100,7 +101,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
   sicherung_heruntergeladen: 'Sicherung heruntergeladen',
-  einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
+  einsatzleitung_bestimmt: `${EINSATZ_ROLLE.einsatzleitung.name} bestimmt`,
   passkeys_entfernt: 'Passkeys entfernt',
   helfergeraet_einladung_angelegt: 'Helfergeräte: Org-QR angelegt',
   helfergeraet_einladung_widerrufen: 'Helfergeräte: Org-QR widerrufen',
@@ -237,7 +238,7 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
  */
 export function einsatzleitungText(a: ZugangsAngaben): string | undefined {
   if (!a.einsaetze?.length) return undefined;
-  return `Letzte Einsatzleitung in: ${a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ')}`;
+  return `Letzte ${EINSATZ_ROLLE.einsatzleitung.name} in: ${a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ')}`;
 }
 
 /**

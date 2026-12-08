@@ -186,7 +186,7 @@ async fn admin_bestimmt_leitung_wenn_keine_aktive_da_ist() {
     let etb = common::system_etb_inhalte(&app, &admin, e).await;
     assert!(
         etb.iter()
-            .any(|t| t.starts_with("Einsatzleitung durch Administration bestimmt:")),
+            .any(|t| t.starts_with("Einsatzverwaltung durch Administration bestimmt:")),
         "{etb:?}"
     );
 }

@@ -320,7 +320,7 @@ pub struct Config {
     /// Review-Zugang der Helfer-App (LLH-2405, ADR-0158): der Code einer Helfer-Einladung, die
     /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
     /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
-    /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
+    /// darüber ohne Einsatzverwaltung**. Nur für einen Testserver, den die Prüfer der App-Stores
     /// erreichen. Ohne den Schalter widerruft der Start eine solche Einladung. Der Wert muss die
     /// Form eines Einladungscodes haben (8 Zeichen), sonst bricht der Start ab.
     #[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE", hide_env_values = true)]

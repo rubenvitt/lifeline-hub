@@ -332,7 +332,7 @@ describe('ModulEinstellungsListe · Gruppierung und Filter (LFH-346)', () => {
  * oder bloß schreibenden Zeile, und an „Einsatzdaten“ ohne Recht genau ein Grund.
  */
 describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
-  const RECHTE = 'nur Einsatzleitung';
+  const RECHTE = 'nur Einsatzverwaltung';
 
   function zeileVon(label: string) {
     return screen.getByText(label).closest('[data-modul-zeile]') as HTMLElement;
@@ -357,7 +357,7 @@ describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
       <ModulEinstellungsListe {...einsatzProps()} darfVerwalten={false} rechteGrund={RECHTE} />,
     );
 
-    expect(within(zeileVon('ETB')).getByText('nur Einsatzleitung')).toBeInTheDocument();
+    expect(within(zeileVon('ETB')).getByText('nur Einsatzverwaltung')).toBeInTheDocument();
   });
 
   it('trägt an einer Zeile mit zwei Gründen nur den strukturellen', () => {
@@ -367,7 +367,7 @@ describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
 
     const zeile = zeileVon('Einsatzdaten');
     expect(within(zeile).getByText('immer sichtbar, nicht ausblendbar')).toBeInTheDocument();
-    expect(within(zeile).queryByText('nur Einsatzleitung')).toBeNull();
+    expect(within(zeile).queryByText('nur Einsatzverwaltung')).toBeNull();
   });
 
   it('fällt ohne Wortlaut des Aufrufers auf „nur lesen“ zurück — ein Wort, das immer stimmt', () => {
@@ -379,7 +379,7 @@ describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
   it('hängt an eine bedienbare Zeile keinen Rechte-Text', () => {
     renderMitProviders(<ModulEinstellungsListe {...einsatzProps()} rechteGrund={RECHTE} />);
 
-    expect(screen.queryByText('nur Einsatzleitung')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
     expect(screen.queryByText('nur lesen')).toBeNull();
   });
 
@@ -390,7 +390,7 @@ describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
     );
 
     const zeile = zeileVon('ETB');
-    expect(within(zeile).queryByText('nur Einsatzleitung')).toBeNull();
+    expect(within(zeile).queryByText('nur Einsatzverwaltung')).toBeNull();
     expect(within(zeile).queryByText('nur lesen')).toBeNull();
     // Der zugängliche Name bleibt stehen: das `aria-label` schlägt das Lade-Icon.
     const schalter = screen.getByRole('switch', { name: 'Sichtbar: ETB' });
@@ -408,7 +408,7 @@ describe('ModulEinstellungsListe · Sperrgrund je Zeile (LFH-383)', () => {
       <ModulEinstellungsListe {...einsatzProps()} darfVerwalten={false} rechteGrund={RECHTE} />,
     );
 
-    fireEvent.mouseEnter(within(zeileVon('ETB')).getByText('nur Einsatzleitung'));
+    fireEvent.mouseEnter(within(zeileVon('ETB')).getByText('nur Einsatzverwaltung'));
     fireEvent.mouseEnter(
       within(zeileVon('Einsatzdaten')).getByText('immer sichtbar, nicht ausblendbar'),
     );

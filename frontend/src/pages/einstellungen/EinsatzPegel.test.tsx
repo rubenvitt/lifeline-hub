@@ -452,7 +452,9 @@ describe('EinsatzPegel', () => {
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
     aufbau.rolle = 'beobachter';
     await client.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) });
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -521,7 +523,9 @@ describe('EinsatzPegel', () => {
     stelleBereit({ rolle: 'beobachter' });
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Station wählen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
@@ -533,7 +537,7 @@ describe('EinsatzPegel', () => {
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
     expect(await screen.findByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -547,7 +551,9 @@ describe('EinsatzPegel', () => {
     );
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
   });
@@ -556,7 +562,7 @@ describe('EinsatzPegel', () => {
     stelleBereit();
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Aktionen zu Pegel/ })).toHaveLength(2);
   });
 

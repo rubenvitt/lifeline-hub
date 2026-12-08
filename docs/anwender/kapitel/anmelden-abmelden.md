@@ -13,7 +13,7 @@ Benutzername und Passwort, Passkey oder die Anmeldung über die eigene Organisat
 
 Tablets und Monitore an einer Stelle (Unfallhilfsstelle, Betreuungsstelle, Bereitstellungsraum,
 Einsatzabschnitt, Lagemonitor) arbeiten ohne persönliches Konto. Sie werden mit dem Einsatz
-**gekoppelt**. Einen Kopplungscode stellt nur die Einsatzleitung eines laufenden Einsatzes aus.
+**gekoppelt**. Einen Kopplungscode stellt nur die Einsatzverwaltung eines laufenden Einsatzes aus.
 
 ## Abläufe
 
@@ -75,7 +75,7 @@ folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 
 ### Ein Gerät koppeln
 
-Die Einsatzleitung am eigenen Gerät:
+Die Einsatzverwaltung am eigenen Gerät:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen.
 2. „Gerät koppeln“ wählen.
@@ -202,14 +202,14 @@ Fenster gehen verloren.
 ### Gekoppelte Geräte
 
 - Ein Kopplungscode gilt **10 Minuten und nur einmal** und ist nur beim Ausstellen sichtbar.
-- Eine Kopplung gilt **24 Stunden**. Die Einsatzleitung kann sie verlängern, höchstens bis
+- Eine Kopplung gilt **24 Stunden**. Die Einsatzverwaltung kann sie verlängern, höchstens bis
   72 Stunden ab dem Zeitpunkt der Verlängerung.
 - Ein gekoppeltes Gerät zeigt nur seine Ansicht in diesem einen Einsatz.
 - Für die Arbeit ohne Netz hält es einen engen Stand seiner Ansicht, höchstens 24 Stunden nach
   der letzten Verbindung und höchstens bis zum Ende der Kopplung (siehe
   [Arbeiten ohne Netz](ohne-netz.md)). „Kopplung beendet“ und „Gerät abmelden …“ löschen ihn.
 
-Die Kopplung endet mit dem Widerruf durch die Einsatzleitung, mit ihrem Ablauf und mit dem
+Die Kopplung endet mit dem Widerruf durch die Einsatzverwaltung, mit ihrem Ablauf und mit dem
 Abschluss des Einsatzes; das Gerät zeigt dann „Kopplung beendet“. „Gerät abmelden …“ im
 Gerätemenü nimmt das Gerät ebenfalls aus dem Einsatz. Zurück kommt es in jedem Fall nur mit einem
 neuen Code.

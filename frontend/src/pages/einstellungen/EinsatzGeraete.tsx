@@ -75,12 +75,13 @@ import EinsatzAnbindungen from './EinsatzAnbindungen';
 import EinsatzLagebildExtern from './EinsatzLagebildExtern';
 import EinsatzHelfer from './EinsatzHelfer';
 import { pflicht } from '../../components/pflichtRegel';
+import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 
 /**
  * Ohne Einsatzleitung lädt die Sektion nichts (der Server lässt nur sie zu, auch keinen Admin):
  * ein Leerzustand mit Grund, kein „Nur Ansicht“ — es gibt nichts anzusehen.
  */
-const RECHTE_TEXT = 'Nur die Einsatzleitung koppelt Geräte';
+const RECHTE_TEXT = `Nur die ${EINSATZ_ROLLE.einsatzleitung.name} koppelt Geräte`;
 
 interface AnlegenWerte {
   ansicht?: Funktionsansicht;

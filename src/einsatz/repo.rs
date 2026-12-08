@@ -2343,7 +2343,7 @@ pub async fn setze_mitgliedschaft(
             && ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await?
         {
             return Err(AppError::Conflict(
-                "Die letzte Einsatzleitung kann nicht herabgestuft werden".into(),
+                "Die letzte Einsatzverwaltung kann nicht herabgestuft werden".into(),
             ));
         }
         if mitglied_aufnehmen_tx(&mut *conn, einsatz_id, benutzer_id, rolle, fuehrungsstelle)
@@ -2476,7 +2476,7 @@ pub async fn entferne(
         }
         if ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await? {
             return Err(AppError::Conflict(
-                "Die letzte Einsatzleitung kann nicht entfernt werden".into(),
+                "Die letzte Einsatzverwaltung kann nicht entfernt werden".into(),
             ));
         }
         sqlx::query("DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?")
@@ -2524,7 +2524,7 @@ pub async fn bestimme_einsatzleitung(
         }
         if zaehle_aktive_einsatzleitung_tx(&mut *conn, einsatz_id).await? > 0 {
             return Err(AppError::Conflict(
-                "Der Einsatz hat eine aktive Einsatzleitung".into(),
+                "Der Einsatz hat eine aktive Einsatzverwaltung".into(),
             ));
         }
         let bestand: Option<i64> = sqlx::query_scalar(

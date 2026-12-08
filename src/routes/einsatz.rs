@@ -114,7 +114,7 @@ fn pruefe_mitglieder(
                 .ok_or_else(|| AppError::Validation("Mitglieder: ungültige Rolle".into()))?;
             if m.benutzer_id == ersteller_id {
                 return Err(AppError::Validation(
-                    "Mitglieder: Wer anlegt, ist schon Einsatzleitung.".into(),
+                    "Mitglieder: Wer anlegt, ist schon Einsatzverwaltung.".into(),
                 ));
             }
             if !gesehen.insert(m.benutzer_id) {
@@ -1356,7 +1356,7 @@ pub async fn einsatzleitung_bestimmen(
     let Some(name) = name else {
         return Err(AppError::NotFound);
     };
-    let text = format!("Einsatzleitung durch Administration bestimmt: {name}");
+    let text = format!("Einsatzverwaltung durch Administration bestimmt: {name}");
     let (aufgenommen, etb_id) =
         repo::bestimme_einsatzleitung(&state.pool, id, ziel_id, ctx.benutzer.id, &text).await?;
     // Eine Admin-Aktion, die den Zugang ändert: genau ein Eintrag der Admin-Spur nach dem Commit

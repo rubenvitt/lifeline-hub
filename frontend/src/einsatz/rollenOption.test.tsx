@@ -16,7 +16,7 @@ describe('rollenOptionen und rollenOptionRender (LLH-1818)', () => {
     expect(rollenOptionen(EINSATZ_ROLLE)).toEqual([
       {
         value: 'einsatzleitung',
-        label: 'Einsatzleitung',
+        label: 'Einsatzverwaltung',
         darf: 'schreibt überall, verwaltet Zugriff und Geräte',
       },
       {

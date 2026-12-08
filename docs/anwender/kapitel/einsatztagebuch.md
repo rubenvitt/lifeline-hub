@@ -18,10 +18,10 @@ Ein erfasster Eintrag lässt sich weder ändern noch löschen. Ein Fehler wird m
 entstehen von selbst, etwa aus Meldungen, Aufträgen, Befehlen und Nachforderungen oder als
 Systemeintrag (Typ „System“), wenn sich Abschnitte, Einheiten oder Gefahren ändern.
 
-Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Berichtigen dürfen Einsatzleitung,
+Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Berichtigen dürfen Einsatzverwaltung,
 Führungspersonal und Mitarbeit, solange der Einsatz läuft; die Mitarbeit erfasst nur „Meldung“ und
 „Lage“ und berichtigt nur eigene Einträge. Wiedervorlagen und Aufträge aus einem Eintrag bleiben
-Einsatzleitung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
+Einsatzverwaltung und Führungspersonal (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
 
@@ -98,7 +98,7 @@ Meldungen (Kapitel [Lagemeldungen](lagemeldungen.md)). Berichtigungen findet der
 
 ### Einen Eintrag erfassen
 
-Für Einsatzleitung, Führungspersonal und Mitarbeit:
+Für Einsatzverwaltung, Führungspersonal und Mitarbeit:
 
 1. In der Erfassungsleiste am Fuß der Seite die Felder über dem Inhalt prüfen. Sie stehen in der
    Reihenfolge des Papier-ETB: Typ, Zeit, Von, An und Weg.
@@ -214,7 +214,7 @@ Mitarbeit auch bei Typ „Lage“: eine Lagemeldung legt sie nicht an.
 
 ### Eine Datei anhängen
 
-Für Einsatzleitung, Führungspersonal und Mitarbeit, nur mit Verbindung:
+Für Einsatzverwaltung, Führungspersonal und Mitarbeit, nur mit Verbindung:
 
 1. In der Erfassungsleiste „Anhang“ wählen und eine oder mehrere Dateien aussuchen.
 2. Den Inhalt schreiben; ein Eintrag nur aus Dateien geht nicht.
@@ -281,7 +281,7 @@ steht neben dem Typ.
 
 ### Einen Eintrag berichtigen
 
-Für Einsatzleitung und Führungspersonal, für die Mitarbeit nur an eigenen Einträgen, deren Meldung
+Für Einsatzverwaltung und Führungspersonal, für die Mitarbeit nur an eigenen Einträgen, deren Meldung
 nicht in der Lage steht und keine Lagemeldung ist; an anderen Einträgen fehlt ihr „Berichtigen“:
 
 1. An dem Eintrag das Menü „Aktionen zu Eintrag …“ öffnen und „Berichtigen“ wählen.
@@ -305,7 +305,7 @@ sich wieder berichtigen; die Erfassungsleiste nennt dann die Kette, etwa „Beri
 
 ### Eine Wiedervorlage anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An dem Eintrag das Menü „Aktionen zu Eintrag …“ öffnen und „Wiedervorlage“ wählen.
 
@@ -321,7 +321,7 @@ Verweis zurück auf den Eintrag.
 
 ### Aus einem Eintrag einen Auftrag erteilen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An dem Eintrag das Menü „Aktionen zu Eintrag …“ öffnen und „Auftrag erteilen“ wählen.
 2. Im Dialog „Aus ETB-Eintrag Auftrag erteilen“ den Empfänger eintragen, den vorbelegten Text
@@ -359,7 +359,7 @@ stammt, findet ihn hier; der Typ ist „System“, wo nichts anderes steht:
 | Nachforderung | Anlage | „Meldung“ |
 | Nachforderung | jede Stufe, Zusage, Ablehnung, Änderung, Rückzug; Eintreffen im Bereitstellungsraum und daraus gebildete Einheit | System |
 | Lagebesprechung | Abschluss mit Entschluss | „Entscheidung“ |
-| Einsatzdaten | Einsatzleitung übernommen, übergeben oder durch die Administration bestimmt; Sprechgruppe zugeordnet oder entfernt, auch an Abschnitt und Einheit | System |
+| Einsatzdaten | Einsatzleitung übernommen oder übergeben, Einsatzverwaltung durch die Administration bestimmt; Sprechgruppe zugeordnet oder entfernt, auch an Abschnitt und Einheit | System |
 | Einsatzabschluss und Aufbewahrung | Abschluss, Wiederöffnen, Nachbereitung, Fristen, Löschvormerkung, Schwärzung, Löschersuchen | System |
 | Einsatzabschnitte | Abschnitt angelegt, Lage des Abschnitts geändert, aufgelöst | System |
 | Kräfte | Einheiten, Fahrzeuge, Personal und Material: bilden, disponieren, zuordnen, Status, Nachtrag oder Streichung eines Zeitpunkts, entlassen, stornieren, auflösen; Ortung gekoppelt oder getrennt | System |

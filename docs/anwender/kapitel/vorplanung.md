@@ -217,7 +217,7 @@ Eine Planung wird 90 Tage nach ihrem Ende gelöscht. Ab 14 Tagen vorher nennt di
 
 Lesen und schreiben dürfen nur der System-Admin und die Führungskräfte der Organisation; allen
 anderen fehlt „Planungen“ in der Kopfleiste, und der Server lehnt ab. Übernehmen in einen
-laufenden Einsatz verlangt dort zusätzlich das Schreibrecht (Einsatzleitung oder
+laufenden Einsatz verlangt dort zusätzlich das Schreibrecht (Einsatzverwaltung oder
 Führungspersonal) und die Module Ablösung und Personal; neue Einheiten und UHS verlangen ihre
 Module. Sind Ablösung oder Personal im neuen Einsatz nicht freigegeben, etwa weil die gewählte
 Einsatz-Vorlage oder die Organisation sie ausblendet, lehnt der Server die Übernahme ab. Planungen einer anderen

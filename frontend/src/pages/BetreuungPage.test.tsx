@@ -177,7 +177,7 @@ describe('BetreuungPage (LFH-639)', () => {
     const knoepfe = screen.getAllByRole('button', { name: 'Betreuungsstelle anlegen' });
     expect(knoepfe).toHaveLength(2);
     for (const k of knoepfe) expect(k).toBeDisabled();
-    expect(knoepfe[1]).toHaveAccessibleDescription('nur Einsatzleitung und Führungspersonal');
+    expect(knoepfe[1]).toHaveAccessibleDescription('nur Einsatzverwaltung und Führungspersonal');
   });
 
   it('ein Abruffehler ist kein Leerzustand', async () => {
@@ -529,7 +529,7 @@ describe('BetreuungPage (LFH-639)', () => {
     einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
     renderPage();
     await screen.findByText('Turnhalle Ost');
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Betreuungsstelle anlegen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Belegung melden/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Aktionen zu/ })).toBeNull();

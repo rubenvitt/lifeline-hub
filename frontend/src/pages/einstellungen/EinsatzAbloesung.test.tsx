@@ -304,7 +304,7 @@ describe('EinsatzAbloesung (LLH-1122)', () => {
     rendern();
     const p = await paneel();
     await within(p).findByText('Wechsel 0600/1800 · Mindestdauer 4 h');
-    expect(screen.getByText(/nur Einsatzleitung und Führungspersonal/)).toBeInTheDocument();
+    expect(screen.getByText(/nur Einsatzverwaltung und Führungspersonal/)).toBeInTheDocument();
     expect(within(p).queryByRole('button', { name: 'Werte ändern' })).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Vorgabe entfernen' })).toBeNull();
@@ -317,7 +317,7 @@ describe('EinsatzAbloesung (LLH-1122)', () => {
     const p = await paneel();
     await within(p).findByText('Wechsel 0600/1800 · Mindestdauer 4 h');
     expect(screen.getByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText(/nur Einsatzleitung und Führungspersonal/)).toBeNull();
+    expect(screen.queryByText(/nur Einsatzverwaltung und Führungspersonal/)).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Werte ändern' })).toBeNull();
   });
 

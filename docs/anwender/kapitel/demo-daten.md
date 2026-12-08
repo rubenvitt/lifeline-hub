@@ -75,7 +75,7 @@ Einheiten-Vorlagen, Schichtmodelle und Planungen, was entfernt und was behalten 
 ### Was der Import anlegt
 
 - Je Lage genau einen Einsatz der Einsatzart Übung, mit fiktivem Ort und erkennbar erfundenen
-  Namen. Der importierende System-Admin ist seine Einsatzleitung; außer ihm und den
+  Namen. Der importierende System-Admin trägt darin die Rolle Einsatzverwaltung; außer ihm und den
   Übungskonten ist niemand Mitglied. Als Einsatzleiter der eigenen Führungsstelle steht der
   Zugführer der Übungslage, mit dem Eintrag „Einsatzleitung übernommen“ im Einsatztagebuch.
 - Fahrzeuge, Personal und Material, je Lage mit eigenen Kennungen. Gibt es in der Organisation

@@ -13,14 +13,14 @@ werden. Dafür trägt jeder Einsatz eine **Aufbewahrungsfrist**, auf Wunsch dazu
 Datenkategorie. Nach Ablauf schwärzt der Server die Personendaten; übrig bleibt ein pseudonymes
 Gerüst, das Skelett, mit dem Einsatztagebuch im Wortlaut.
 
-Die Frist eines Einsatzes setzt die Einsatzleitung oder ein System-Admin. Vorgaben, Übersicht,
+Die Frist eines Einsatzes setzt die Einsatzverwaltung oder ein System-Admin. Vorgaben, Übersicht,
 Archivakte und Löschersuchen sind Sache der System-Admins.
 
 ## Abläufe
 
 ### Die Aufbewahrungs-Dauer eines laufenden Einsatzes festlegen
 
-Für die Einsatzleitung, das Führungspersonal und System-Admins der Organisation des Einsatzes,
+Für die Einsatzverwaltung, das Führungspersonal und System-Admins der Organisation des Einsatzes,
 solange er läuft:
 
 1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Aufbewahrung“ wählen.
@@ -35,7 +35,7 @@ nur noch die Frist.
 
 ### Die Aufbewahrungsfrist eines Einsatzes setzen
 
-Für die Einsatzleitung und System-Admins der Organisation des Einsatzes:
+Für die Einsatzverwaltung und System-Admins der Organisation des Einsatzes:
 
 1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Aufbewahrung“ wählen.
 2. Im Paneel „Aufbewahrungsfrist“ „Frist ändern“ wählen.
@@ -54,7 +54,7 @@ Kategorie verlangt eine „Rechtsgrundlage“.
 
 ### Die Nachbereitung eines Einsatzes ändern
 
-Für die Einsatzleitung und System-Admins der Organisation des Einsatzes, ab dem Abschluss:
+Für die Einsatzverwaltung und System-Admins der Organisation des Einsatzes, ab dem Abschluss:
 
 1. Im Einsatz „Einstellungen“ öffnen und den Reiter „Aufbewahrung“ wählen.
 2. Im Paneel „Nachbereitung“ „Nachbereitung ändern“ wählen.
@@ -214,7 +214,7 @@ Archiv-Schlüssel der Organisation hat:
    der Einsatz binnen 24 Stunden wieder geöffnet, nimmt das die so gesetzte Frist und die Fristen
    je Datenkategorie zurück; von Hand gesetzte bleiben (siehe
    [Einsatz abschließen und Einsatzbericht](einsatzabschluss.md)).
-3. **Frist abgelaufen:** Ab dann ist der Einsatz für alle gesperrt, auch für die Einsatzleitung
+3. **Frist abgelaufen:** Ab dann ist der Einsatz für alle gesperrt, auch für die Einsatzverwaltung
    und System-Admins; es bleibt nur die pseudonyme Archivakte. Der Server prüft alle zehn
    Minuten und merkt ihn zur Löschung vor.
 4. **Karenz:** 30 Tage lang lässt er sich noch wiederherstellen: in der Archivakte
@@ -362,10 +362,10 @@ darunter bleiben. Daher lautet der Vorschlag für die Personenauskunft 0 Tage.
 
 ### Wer was darf
 
-- **Frist eines Einsatzes und der Kategorien:** Einsatzleitung und System-Admins der
+- **Frist eines Einsatzes und der Kategorien:** Einsatzverwaltung und System-Admins der
   Organisation des Einsatzes, auch nach dem Abschluss.
 - **Nachbereitung eines Einsatzes:** wie die Frist, ab dem Abschluss.
-- **Aufbewahrungs-Dauer im Einsatz:** Einsatzleitung, Führungspersonal und System-Admins der
+- **Aufbewahrungs-Dauer im Einsatz:** Einsatzverwaltung, Führungspersonal und System-Admins der
   Organisation des Einsatzes, nur solange er läuft.
 - **Vorgaben, Übersicht, Archivakte, Löschersuchen und Wiederherstellen:** nur System-Admins,
   und nur für Einsätze der eigenen Organisation.

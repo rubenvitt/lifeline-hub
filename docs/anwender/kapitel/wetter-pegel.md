@@ -170,7 +170,7 @@ Seitenkopf des Lagebilds (Kapitel [Lagebild](lagebild.md)).
 ### Rechte und ohne Netz
 
 Lesen kann jede Person im Einsatz. Pegel festlegen, umordnen und Prognosen erfassen braucht das
-Schreibrecht: Einsatzleitung oder Führungspersonal in einem laufenden Einsatz (Kapitel
+Schreibrecht: Einsatzverwaltung oder Führungspersonal in einem laufenden Einsatz (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Wetter und Pegel kommen aus externen Quellen. Die App
 hält den zuletzt geholten Stand für die Arbeit ohne Netz vor, mit seiner Mess- bzw. Abrufzeit:
 nach 60 Minuten heißt der Pegel, nach 30 Minuten heißen die Warnungen „veraltet“ (Kapitel

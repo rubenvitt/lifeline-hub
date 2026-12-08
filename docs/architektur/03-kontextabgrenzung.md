@@ -1,6 +1,6 @@
 # 3. Kontextabgrenzung
 
-Stand: 07.12.2026 (Leckprüfung neuer Passwörter, LLH-2284; iOS-Push über das Push-Relais, LLH-1981; Einwurf-Zugang, LLH-1654).
+Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Leckprüfung neuer Passwörter, LLH-2284; iOS-Push über das Push-Relais, LLH-1981; Einwurf-Zugang, LLH-1654).
 
 Lifeline Hub ist ein einzelner Server (`lifeline-hub`), der Oberfläche, API und Live-Kanal
 ausliefert. An der Systemgrenze stehen Menschen an Geräten und Fremdsysteme, die der Server
@@ -14,7 +14,7 @@ es nicht (kein SMTP-Crate in [`Cargo.toml`](../../Cargo.toml)).
 
 | Partner | Was ausgetauscht wird |
 | --- | --- |
-| Einsatzleitung, Führungspersonal, Mitarbeit, Beobachter | Erfassen und lesen Einsatzdaten in Browser, PWA, Desktop- oder iOS-Hülle; Rechte nach Rolle im Einsatz ([Kapitel 1](01-einfuehrung-und-ziele.md), Stakeholder) |
+| Einsatzverwaltung, Führungspersonal, Mitarbeit, Beobachter | Erfassen und lesen Einsatzdaten in Browser, PWA, Desktop- oder iOS-Hülle; Rechte nach Rolle im Einsatz ([Kapitel 1](01-einfuehrung-und-ziele.md), Stakeholder) |
 | Einsatzkräfte an gekoppelten Geräten | Erfassen für genau eine Stelle eines Einsatzes ohne Personenkonto (Spec [`geraete-kopplung`](../../openspec/specs/geraete-kopplung/spec.md)) |
 | Lagemonitor | Zeigt das Lagebild ohne Bedienung und ohne personenbezogene Daten (Spec [`lagemonitor`](../../openspec/specs/lagemonitor/spec.md)) |
 | Administration | Benutzer, Organisation, Karten, Aufbewahrung, Zugangsprotokoll |
