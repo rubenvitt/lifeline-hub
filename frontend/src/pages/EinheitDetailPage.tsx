@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben, hatRecht } from '../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, darfZielmodulSchreiben, hatRecht } from '../einsatz/schreibrecht';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import AuftraegeDesEmpfaengers from '../auftraege/AuftraegeDesEmpfaengers';
 import KraftZeitachse from '../kraefte/KraftZeitachse';
@@ -754,9 +754,12 @@ function EinheitAnsicht({
           />
         </Sprungziel>
 
+        {/* Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht (LLH-2525). */}
         {rechte.canEditEinheit &&
           aktuell.nachforderung_id != null &&
-          istKeyFreigegeben('nachforderungen', freigaben) && (
+          istKeyFreigegeben('nachforderungen', freigaben) &&
+          (!aktuell.storno_bucht_aus_raum ||
+            darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)) && (
             <EinheitUebernahmeStorno
               nachforderungId={aktuell.nachforderung_id}
               onStornieren={() => uebernahmeStorno.mutateAsync()}

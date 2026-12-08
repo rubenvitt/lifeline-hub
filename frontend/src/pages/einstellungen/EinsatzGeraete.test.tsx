@@ -11,16 +11,21 @@ import { eintraegeVon, erwarteBrowsermenue, oeffneKontextmenue } from '../../tes
 import { tippeZeit } from '../../test/zeitEingabe';
 import { waehleMenueEintrag } from '../../test/menue';
 import EinsatzGeraete from './EinsatzGeraete';
-import { rechteFuer } from '../../test/rechte';
+import { geraeteRechteFuer, rechteFuer } from '../../test/rechte';
 
 /** Sektion „Geräte“ (LFH-892, Spec `geraete-kopplung`). */
 
-const einsatz = (meine_rolle = 'einsatzleitung', status = 'aktiv', spiegel: unknown = null) => ({
+const einsatz = (
+  meine_rolle = 'einsatzleitung',
+  status = 'aktiv',
+  spiegel: unknown = null,
+  meine_rechte: string[] = rechteFuer(meine_rolle),
+) => ({
   id: 1,
   bezeichnung: 'Hochwasser Weser',
   status,
   meine_rolle,
-  meine_rechte: rechteFuer(meine_rolle),
+  meine_rechte,
   spiegel,
 });
 
@@ -53,6 +58,8 @@ const UHS = [
 
 interface Aufbau {
   rolle?: string;
+  /** Eigene Rolle: ihre Rechte statt der von `rolle` (LLH-2525). */
+  rechte?: string[];
   status?: string;
   spiegel?: unknown;
   kopplungen?: unknown[];
@@ -61,11 +68,22 @@ interface Aufbau {
   anbindungen?: unknown[];
 }
 
-/** Die heute koppelbaren Ansichten, wie der Server sie anbietet (LFH-1040). */
+/** Die heute koppelbaren Ansichten, wie der Server sie anbietet (LFH-1040), mit den Rechten ihres
+ *  Geräts (LLH-2525). */
 const ANSICHTEN = [
-  { ansicht: 'uhs-tablet', stellenart: 'uhs', stelle_pflicht: true },
-  { ansicht: 'uhs-laptop', stellenart: 'uhs', stelle_pflicht: true },
-  { ansicht: 'lagemonitor', stellenart: null, stelle_pflicht: false },
+  {
+    ansicht: 'uhs-tablet',
+    stellenart: 'uhs',
+    stelle_pflicht: true,
+    rechte: geraeteRechteFuer('fuehrungspersonal'),
+  },
+  {
+    ansicht: 'uhs-laptop',
+    stellenart: 'uhs',
+    stelle_pflicht: true,
+    rechte: geraeteRechteFuer('fuehrungspersonal'),
+  },
+  { ansicht: 'lagemonitor', stellenart: null, stelle_pflicht: false, rechte: [] },
 ];
 
 function stelleBereit(a: Aufbau = {}) {
@@ -73,7 +91,7 @@ function stelleBereit(a: Aufbau = {}) {
   const gelesen: string[] = [];
   server.use(
     http.get('/api/incidents/1', () =>
-      HttpResponse.json(einsatz(a.rolle, a.status ?? 'aktiv', a.spiegel ?? null)),
+      HttpResponse.json(einsatz(a.rolle, a.status ?? 'aktiv', a.spiegel ?? null, a.rechte)),
     ),
     http.get('/api/incidents/1/settings', () =>
       HttpResponse.json({ einsatz_id: 1, org_defaults: { org_id: 1 } }),
@@ -83,7 +101,8 @@ function stelleBereit(a: Aufbau = {}) {
       return HttpResponse.json({
         kopplungen: a.kopplungen ?? [kopplung(1, 'aktiv')],
         sperren: a.sperren ?? [],
-        ansichten: a.ansichten ?? ANSICHTEN,
+        // Ohne eigene Angabe trägt eine Ansicht keine Rechte: sie liegt in jeder Grenze.
+        ansichten: (a.ansichten ?? ANSICHTEN).map((x) => ({ rechte: [], ...(x as object) })),
       });
     }),
     http.get('/api/incidents/1/uhs', () => HttpResponse.json(UHS)),
@@ -273,6 +292,38 @@ describe('EinsatzGeraete (LFH-892)', () => {
         'Lagemonitor',
       ]),
     );
+  });
+
+  it('sperrt Ansichten über den eigenen Rechten mit Grund (LLH-2525)', async () => {
+    // Eigene Rolle: koppelt Geräte, schreibt aber in keinem Modul.
+    stelleBereit({ rolle: 'geraetewart', rechte: ['incident:devices'], kopplungen: [] });
+    rendern();
+    await userEvent.click(await screen.findByRole('button', { name: 'Gerät koppeln' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Ansicht' }));
+    await waitFor(() => expect(optionenVon('Ansicht')).toHaveLength(3));
+    const zustand = optionenVon('Ansicht').map((k) => [
+      k.getAttribute('title'),
+      k.getAttribute('aria-disabled') === 'true' ||
+        k.classList.contains('ant-select-item-option-disabled'),
+    ]);
+    expect(zustand).toEqual([
+      ['UHS-Tablet · mehr Rechte als Sie', true],
+      ['UHS-Laptop · mehr Rechte als Sie', true],
+      ['Lagemonitor', false],
+    ]);
+  });
+
+  it('bietet Neuen Code und Verlängern nur innerhalb der eigenen Rechte an (LLH-2525)', async () => {
+    stelleBereit({ rolle: 'geraetewart', rechte: ['incident:devices'] });
+    rendern();
+    await screen.findByText('UHS Nord · Tablet 1');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Aktionen zu Gerät UHS Nord · Tablet 1' }),
+    );
+    const menue = await screen.findByRole('menu');
+    expect(within(menue).getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Widerrufen …',
+    ]);
   });
 
   it('fragt nach der Stelle der Art, die die Ansicht braucht', async () => {

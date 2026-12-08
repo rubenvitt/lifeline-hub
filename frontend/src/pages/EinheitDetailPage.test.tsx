@@ -1508,9 +1508,20 @@ describe('EinheitDetailPage · Übernahme einer unangemeldeten Einheit (LLH-1075
 
 /** Storno einer Fehlübernahme aus einer Nachforderung (LLH-1388, design.md D7). */
 describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
-  const aus = (nachforderungId: number | null) =>
+  const aus = (nachforderungId: number | null, ausRaum = false) =>
     http.get('/api/incidents/1/units', () =>
-      HttpResponse.json([{ ...einheiten[0], nachforderung_id: nachforderungId ?? undefined }]),
+      HttpResponse.json([
+        {
+          ...einheiten[0],
+          nachforderung_id: nachforderungId ?? undefined,
+          storno_bucht_aus_raum: ausRaum,
+        },
+      ]),
+    );
+  /** Eigene Rolle mit genau diesen Rechten (LLH-2525). */
+  const mitRechten = (meine_rechte: string[]) =>
+    http.get('/api/incidents/1', () =>
+      HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter', meine_rechte, status: 'aktiv' }),
     );
 
   function rendereMitBoard() {
@@ -1557,6 +1568,34 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
     );
     await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     expect(screen.queryByRole('region', { name: 'Übernahme stornieren' })).toBeNull();
+  });
+
+  it('bucht der Storno aus einem Raum aus, nur mit Schreibrecht dort (LLH-2525)', async () => {
+    const ohneRaum = ['module:einheiten:write', 'module:nachforderungen:write'];
+    zeige(aus(4, true), mitRechten(ohneRaum));
+    await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
+    expect(screen.queryByRole('region', { name: 'Übernahme stornieren' })).toBeNull();
+  });
+
+  it('bucht der Storno nicht aus einem Raum aus, genügt Einheiten (LLH-2525)', async () => {
+    zeige(aus(4, false), mitRechten(['module:einheiten:write', 'module:nachforderungen:write']));
+    expect(
+      await screen.findByRole('region', { name: 'Übernahme stornieren' }),
+    ).toBeInTheDocument();
+  });
+
+  it('mit Schreibrecht im Raum steht der Storno aus dem Raum da (LLH-2525)', async () => {
+    zeige(
+      aus(4, true),
+      mitRechten([
+        'module:einheiten:write',
+        'module:nachforderungen:write',
+        'module:bereitstellungsraeume:write',
+      ]),
+    );
+    expect(
+      await screen.findByRole('region', { name: 'Übernahme stornieren' }),
+    ).toBeInTheDocument();
   });
 
   it('Beobachter: kein Paneel', async () => {
