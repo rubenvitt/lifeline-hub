@@ -6,6 +6,7 @@ import { ueberstaende } from './ueberstand-kern';
 import { oeffneEbenenGruppe } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { ladeInDichte } from './trefflaeche-kern';
+import { stelleWetterOhneWarnung } from './wetter-kern';
 
 /**
  * Browser-Nachweise der Prüfliste für den Pegel (LFH-606): Trefflächen über die
@@ -114,23 +115,6 @@ async function stellePegel(page: Page, einsatzId: string, liste: unknown[]) {
   );
   await page.route('**/api/map/overlays/pegelonline', (route) =>
     route.fulfill({ json: STATIONEN }),
-  );
-}
-
-/**
- * Stellt das Wetter des Einsatzes auf „keine Warnung“. Ohne das fragt das Backend für den
- * verorteten Einsatzort Bright Sky: an einem Tag mit amtlicher Unwetterwarnung steht dann ein Alarm
- * in der Handy-Leiste, und die deckt bei 390 × 420 den Klappkopf, den der Test antippt.
- */
-async function stelleWetterOhneWarnung(page: Page, einsatzId: string) {
-  await page.route(`**/api/incidents/${einsatzId}/weather`, (route) =>
-    route.fulfill({
-      json: {
-        warnungen: { zustand: 'ok', abgerufen_at: new Date().toISOString(), daten: [] },
-        vorhersage: { zustand: 'ausfall' },
-        aktuell: { zustand: 'ausfall' },
-      },
-    }),
   );
 }
 
