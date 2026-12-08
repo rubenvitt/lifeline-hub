@@ -165,8 +165,8 @@ Benutzerverwaltung weder herabstufen noch deaktivieren.
 
 „Deaktivieren“ fragt nur nach, wenn die Person die letzte aktive Einsatzverwaltung eines laufenden
 Einsatzes ist: ohne sie dürfte dort niemand mehr abschließen, Mitglieder aufnehmen oder Geräte
-koppeln, bis ein System-Admin eine neue Einsatzverwaltung bestimmt. Sonst wirkt es sofort und beendet
-jede Anmeldung der Person. Das Konto bleibt
+koppeln, bis ein System-Admin oder eine Führungskraft der Organisation eine neue Einsatzverwaltung
+bestimmt. Sonst wirkt es sofort und beendet jede Anmeldung der Person. Das Konto bleibt
 mit allen Einträgen erhalten; „Reaktivieren“ lässt Passwort und zweiten Faktor unverändert. Wie
 das bei einem verlorenen Gerät hilft, beschreibt [Gerät verloren](geraet-verloren.md).
 

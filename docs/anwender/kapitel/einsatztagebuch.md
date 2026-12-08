@@ -359,7 +359,7 @@ stammt, findet ihn hier; der Typ ist „System“, wo nichts anderes steht:
 | Nachforderung | Anlage | „Meldung“ |
 | Nachforderung | jede Stufe, Zusage, Ablehnung, Änderung, Rückzug; Eintreffen im Bereitstellungsraum und daraus gebildete Einheit | System |
 | Lagebesprechung | Abschluss mit Entschluss | „Entscheidung“ |
-| Einsatzdaten | Einsatzleitung übernommen oder übergeben, Einsatzverwaltung durch die Administration bestimmt; Sprechgruppe zugeordnet oder entfernt, auch an Abschnitt und Einheit | System |
+| Einsatzdaten | Einsatzleitung übernommen oder übergeben, Einsatzverwaltung im Notweg bestimmt; Sprechgruppe zugeordnet oder entfernt, auch an Abschnitt und Einheit | System |
 | Einsatzabschluss und Aufbewahrung | Abschluss, Wiederöffnen, Nachbereitung, Fristen, Löschvormerkung, Schwärzung, Löschersuchen | System |
 | Einsatzabschnitte | Abschnitt angelegt, Lage des Abschnitts geändert, aufgelöst | System |
 | Kräfte | Einheiten, Fahrzeuge, Personal und Material: bilden, disponieren, zuordnen, Status, Nachtrag oder Streichung eines Zeitpunkts, entlassen, stornieren, auflösen; Ortung gekoppelt oder getrennt | System |
