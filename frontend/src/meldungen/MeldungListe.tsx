@@ -50,6 +50,8 @@ interface MeldungListeProps {
   auftragZuordnenGesperrt?: boolean;
   /** Öffnet „Betroffene erfassen“ mit Bezug auf die Meldung (LLH-1567). */
   onPatientAnlegen?: (m: Meldung) => void;
+  /** Personen ohne Freigabe oder Schreibrecht: „Patient anlegen“ gesperrt mit Grund. */
+  patientAnlegenGesperrt?: boolean;
   /** Personen ohne Freigabe: „Patient anlegen“ gesperrt mit Grund, Verweise R-n nur als Text. */
   personenGesperrt?: boolean;
   /**
@@ -85,6 +87,7 @@ export default function MeldungListe({
   auftragGesperrt,
   auftragZuordnenGesperrt,
   onPatientAnlegen,
+  patientAnlegenGesperrt,
   personenGesperrt,
   kartenFehler,
   uebernahme,
@@ -118,6 +121,7 @@ export default function MeldungListe({
           auftragGesperrt={auftragGesperrt}
           auftragZuordnenGesperrt={auftragZuordnenGesperrt}
           onPatientAnlegen={onPatientAnlegen}
+          patientAnlegenGesperrt={patientAnlegenGesperrt}
           personenGesperrt={personenGesperrt}
           fehlerGrund={kartenFehler?.(m.id) ?? null}
           uebernahme={uebernahme?.(m) ?? null}

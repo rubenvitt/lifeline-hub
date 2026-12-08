@@ -112,7 +112,12 @@ interface MeldungKarteProps {
    * Meldung. Nur mit Schreibrecht; ohne Freigabe der Personen gesperrt mit Grund.
    */
   onPatientAnlegen?: (m: Meldung) => void;
-  /** Personen ohne Freigabe: „Patient anlegen“ gesperrt, die Verweise R-n nur als Text (D6). */
+  /**
+   * „Patient anlegen“ schreibt in die Personen: ohne Freigabe oder ohne das Schreibrecht dort
+   * gesperrt mit Grund (LLH-2282). Fehlt die Angabe, gilt `personenGesperrt`.
+   */
+  patientAnlegenGesperrt?: boolean;
+  /** Personen ohne Freigabe: die Verweise R-n nur als Text (D6), „Patient anlegen“ gesperrt. */
   personenGesperrt?: boolean;
   /**
    * Grund der zuletzt abgelehnten Karten-Aktion (Status, Bearbeiter, Bestätigen, Korrektur), aus
@@ -192,6 +197,7 @@ function MeldungKarte({
   auftragZuordnenGesperrt = auftragGesperrt,
   onPatientAnlegen,
   personenGesperrt = false,
+  patientAnlegenGesperrt = personenGesperrt,
   fehlerGrund,
   uebernahme = null,
 }: MeldungKarteProps) {
@@ -333,7 +339,7 @@ function MeldungKarte({
         // Ein Hilfeersuchen kann mehrere Patienten haben: der Eintrag bleibt nach der ersten Anlage.
         ...(onPatientAnlegen
           ? [
-              personenGesperrt
+              patientAnlegenGesperrt
                 ? {
                     key: 'pa',
                     label: `Patient anlegen (${KEINE_BERECHTIGUNG})`,

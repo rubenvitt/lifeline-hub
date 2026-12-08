@@ -947,7 +947,7 @@ describe('MeldungenPage', () => {
       meine_rolle: 'beobachter',
       meine_rechte: ['module:meldungen:record', 'module:meldungen:write'],
     } as Awaited<ReturnType<typeof ladeEinsatz>>;
-    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle).mockResolvedValueOnce(eigeneRolle);
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle);
     renderPage();
     await screen.findByText('Florian Nord 1');
     const menue = await oeffneAktionsmenue();
@@ -959,6 +959,48 @@ describe('MeldungenPage', () => {
     expect(
       within(menue).getByRole('menuitem', { name: 'Mit Auftrag verknüpfen …' }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // Der Verweis R-n liest nur: er hängt an der Freigabe der Personen, nicht am Schreibrecht dort.
+  // Mitgelieferte Rollen ohne Personen-Schreibrecht sehen ihn wie vorher (Spec Ziel 6).
+  it.each(['mitarbeit', 'beobachter'] as const)(
+    '%s sieht den Verweis R-n auf den Patienten wie vorher (LLH-2282)',
+    async (rolle) => {
+      const einsatz = {
+        id: 1,
+        bezeichnung: 'Lage',
+        status: 'aktiv',
+        meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
+      } as Awaited<ReturnType<typeof ladeEinsatz>>;
+      vi.mocked(ladeEinsatz).mockResolvedValueOnce(einsatz);
+      listeMeldungen.mockResolvedValue([meldung({ patienten: [{ id: 5, registrier_nr: 12 }] })]);
+      renderPage();
+      await screen.findByText('Florian Nord 1');
+      expect(await screen.findByRole('link', { name: '› R-012' })).toHaveAttribute(
+        'href',
+        '/einsaetze/1/personen/5',
+      );
+    },
+  );
+
+  it('eigene Rolle ohne Schreibrecht in Personen: „Patient anlegen“ gesperrt, R-n bleibt Verweis (LLH-2282)', async () => {
+    const eigeneRolle = {
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:meldungen:record', 'module:meldungen:write'],
+    } as Awaited<ReturnType<typeof ladeEinsatz>>;
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle);
+    listeMeldungen.mockResolvedValue([meldung({ patienten: [{ id: 5, registrier_nr: 12 }] })]);
+    renderPage();
+    await screen.findByText('Florian Nord 1');
+    expect(screen.getByRole('link', { name: '› R-012' })).toBeInTheDocument();
+    const menue = await oeffneAktionsmenue();
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Patient anlegen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('zeigt bei verknüpfter Meldung einen Backlink zum Auftrag statt der Erteilen-Aktion', async () => {

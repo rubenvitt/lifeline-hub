@@ -823,8 +823,10 @@ export default function MeldungenPage() {
   const auftragGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'auftraege', freigaben);
   // Verknüpfen und Lösen ändern nur den Verweis: dort genügt die Freigabe (`meldung.rs`).
   const auftragZuordnenGesperrt = sprungGesperrt('auftraege');
-  // „Patient anlegen“ schreibt in die Personen: ebenso.
-  const personenGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'personen', freigaben);
+  // „Patient anlegen“ schreibt in die Personen: ebenso. Der Verweis R-n liest nur und hängt
+  // allein an der Freigabe, sonst verlören Mitarbeit und Beobachter ihn (Spec Ziel 6).
+  const patientAnlegenGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'personen', freigaben);
+  const personenGesperrt = sprungGesperrt('personen');
   // Mit Netz wartet die Maske auf die frische Einheitenliste, damit kein veralteter Cache eine
   // inzwischen aufgelöste Einheit vorbelegt. Ohne Netz pausiert die Abfrage: dann öffnet sie mit
   // dem, was da ist (oder ohne Einheit), statt gar nicht. Einmal offen, bleibt sie offen, auch
@@ -950,6 +952,7 @@ export default function MeldungenPage() {
     auftragGesperrt,
     auftragZuordnenGesperrt,
     onPatientAnlegen,
+    patientAnlegenGesperrt,
     personenGesperrt,
     kartenFehler: kartenFehler.grund,
     uebernahme,
