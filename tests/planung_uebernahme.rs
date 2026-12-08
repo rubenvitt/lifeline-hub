@@ -1049,13 +1049,20 @@ async fn abschnitte_der_posten_entstehen_einmal_je_name() {
         "{vorschau}"
     );
     assert_eq!(vorschau["zaehlung"]["abschnitte_neu"], 2, "{vorschau}");
-    assert_eq!(abschnitte_gesamt().await, vorher, "Vorschau schreibt nichts");
+    assert_eq!(
+        abschnitte_gesamt().await,
+        vorher,
+        "Vorschau schreibt nichts"
+    );
 
     let (s, ergebnis) = uebernehmen(&app, &admin, p, ziel).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
     let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     assert_eq!(ergebnis["zaehlung"]["abschnitte_neu"], 2, "{ergebnis}");
-    assert_eq!(abschnitt_namen(&pool, einsatz).await, ["Festmeile", "Bühne"]);
+    assert_eq!(
+        abschnitt_namen(&pool, einsatz).await,
+        ["Festmeile", "Bühne"]
+    );
     let s = |x: &str| Some(x.to_string());
     assert_eq!(
         posten_abschnitte(&pool, einsatz).await,
