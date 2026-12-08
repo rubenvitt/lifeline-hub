@@ -309,11 +309,12 @@ Führungspersonal mit dem Modul Personal:
 
 1. Im Schichtplan den Pausenblock öffnen und „Wechsel vollziehen“ wählen.
 2. „Pause beginnen“ wählen. Wer im Block steht und im Einsatz ist, bekommt den Status „Pause“;
-   „Nicht im Einsatz“ nennt, wer übersprungen wird. Wer schon „Pause“ trägt, erfasst der Beginn
-   nicht; beim Ende bekommt er deshalb keinen früheren Status zurück, sein Status ist danach von
-   Hand zu prüfen.
+   „Nicht im Einsatz“ nennt, wer übersprungen wird. Wer schon „Pause“ trägt, steht unter „Schon in
+   Pause“ und kommt mit, etwa „Cora → im Einsatz“: Zum Ende bekommt er den Status zurück, den er
+   vor seiner eigenen Pause trug.
 3. Zum Ende der Pause den Block wieder öffnen, „Wechsel vollziehen“ und dann „Pause beenden“
-   wählen. Unter „Zurück“ steht, wer seinen vorigen Status wiederbekommt.
+   wählen. Unter „Zurück“ steht, wer seinen vorigen Status wiederbekommt, unter „Von Hand prüfen“,
+   wer in Pause bleibt, weil sein Status davor nicht bekannt ist.
 
 Unter „Vollzogen“ steht jeder Wechsel des Blocks mit „Zurücknehmen“.
 
@@ -498,7 +499,13 @@ ohne Einheit geht, eine Ablösung; wer zu einer Einheit gehört, folgt deren Zei
 Welcher Status „Pause“ ist, legen die Stammdaten fest (Schalter „Pause im Schichtplan“ am
 Personal-Status). Trägt ihn keiner, lässt sich keine Pause beginnen; eine begonnene Pause lässt
 sich trotzdem beenden. Das Ende gibt nur
-zurück, wer dann noch „Pause“ trägt; wer zwischendurch einen anderen Status bekam, behält ihn. Ein
+zurück, wer dann noch „Pause“ trägt; wer zwischendurch einen anderen Status bekam, behält ihn.
+Wer beim Beginn schon „Pause“ trug, bekommt den Status vor seiner eigenen Pause zurück. Ist der
+nicht bekannt, etwa weil die Kraft schon mit „Pause“ in den Einsatz kam, bleibt sie in Pause; das
+Ende nennt sie unter „Von Hand prüfen“ und im Einsatztagebuch. Hält ein anderer Pausenblock, der
+noch nicht beendet ist, ihre Pause, kommt sie nicht mit: Unter „Schon in Pause“ steht dann „Pause
+bis …“, und ihre Pause endet mit jenem Block. Die Rücknahme eines Beginns lässt, wer schon vorher
+„Pause“ trug, in Pause. Ein
 Block mit begonnener Pause lässt sich erst löschen oder in eine andere Zeile schieben, wenn die
 Pause beendet oder ihr Beginn zurückgenommen ist.
 
