@@ -20995,18 +20995,14 @@
         "description": "Antwort der Übernahme einer Planung (LLH-1587): der Einsatz, die Zählung des Kerns und die\nnun schreibgeschützte Planung.",
         "required": [
           "einsatz_id",
-          "einsatz_neu",
           "zaehlung",
           "planung"
         ],
         "properties": {
           "einsatz_id": {
             "type": "integer",
-            "format": "int64"
-          },
-          "einsatz_neu": {
-            "type": "boolean",
-            "description": "Der Einsatz ist mit der Übernahme entstanden."
+            "format": "int64",
+            "description": "Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer)."
           },
           "planung": {
             "$ref": "#/components/schemas/PlanungAnzeige"
