@@ -83,9 +83,9 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
 pub const EIGENE_ROLLEN_GESPERRT: &str =
     "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
 
-/// Satz im ETB, wenn diese Instanz die Übernahme durch ein Gegenüber ohne eigene Einsatzrollen
-/// bestätigt, während hier eine vergeben ist (LLH-2282, Entwurf §7): gesperrt wird das Bestätigen
-/// nicht, die Führung ist dort schon übernommen.
+/// Satz im Verlauf der Führung, wenn diese Instanz die Übernahme durch ein Gegenüber ohne eigene
+/// Einsatzrollen bestätigt, während hier eine vergeben ist (LLH-2282, Entwurf §7): gesperrt wird
+/// das Bestätigen nicht, die Führung ist dort schon übernommen.
 pub const EIGENE_ROLLEN_GRUNDSTUFE: &str =
     "Eigene Rollen gelten an der anderen Installation als Grundstufe.";
 
@@ -608,16 +608,15 @@ pub async fn notuebernahme_mit_code(
 /// Bestätigt eine offene Übernahme gegen diese Instanz (meldende Seite): sie gilt, die Bruchstelle
 /// wird festgehalten (D7, D11).
 ///
-/// Ergebnis: die gespeicherte Akte, ob es ein Konflikt war (die erreichte Seite nannte einen
+/// Ergebnis: die gespeicherte Akte und ob es ein Konflikt war (die erreichte Seite nannte einen
 /// Dritten, D4 der Change `faq7l7m4-zwei-elw-unterlegene-seite`; die Admin-Spur beschreibt ihn
-/// anders) und der ETB-Eintrag des Grundstufen-Vermerks (LLH-2282), den der Aufrufer nach dem
-/// Commit live verteilt (`src/AGENTS.md`, „ETB live verteilen“).
+/// anders).
 pub async fn bestaetigen(
     pool: &SqlitePool,
     akte: AkteRef<'_>,
     wer: &str,
-) -> Result<(AkteZeile, bool, Option<i64>), AppError> {
-    let (a, konflikt, vermerk) = crate::write_retry!(pool, |conn| {
+) -> Result<(AkteZeile, bool), AppError> {
+    let (a, konflikt) = crate::write_retry!(pool, |conn| {
         let ich = repo::ich(conn).await?;
         let mut a = repo::load_ref(conn, akte).await?;
         let m: AkteMeldung = a
@@ -692,12 +691,16 @@ pub async fn bestaetigen(
         } else {
             gegen_mich.map(|e| e.grund.clone())
         };
-        // Vor dem Speichern: danach ist der Einsatz hier Spiegel, und der Eintrag geht als
-        // Bruchstelle mit (LLH-2282, Entwurf §7).
-        let vermerk = if konflikt {
-            None
+        // Der Grundstufen-Vermerk (LLH-2282, Entwurf §7) steht im Verlauf der Führung, nicht im
+        // ETB: dort läge er über dem Stand des neuen Führers und bliebe nur als offene
+        // Bruchstelle (Linie vom 25.11.2026, `spiegel::fuehrung::werde_spiegel`).
+        let grund = if !konflikt && is_grundstufe_beim_gegenueber(conn, &a, &m.fuehrer).await? {
+            Some(match grund {
+                Some(g) => format!("{g} · {EIGENE_ROLLEN_GRUNDSTUFE}"),
+                None => EIGENE_ROLLEN_GRUNDSTUFE.to_owned(),
+            })
         } else {
-            vermerke_grundstufe(conn, &a, &m.fuehrer, &m.fuehrer_name).await?
+            grund
         };
         repo::save(conn, &mut a, true).await?;
         repo::add_verlauf(
@@ -715,48 +718,31 @@ pub async fn bestaetigen(
             },
         )
         .await?;
-        Ok((a, konflikt, vermerk))
+        Ok((a, konflikt))
     })?;
     anstossen(pool).await;
-    Ok((a, konflikt, vermerk))
+    Ok((a, konflikt))
 }
 
-/// Schreibt [`EIGENE_ROLLEN_GRUNDSTUFE`] ins ETB, wenn das übernehmende Gegenüber `fuehrer` eigene
-/// Einsatzrollen nicht kennt und hier eine vergeben ist (LLH-2282, Entwurf §7); liefert die ID des
-/// Eintrags. Ohne Einsatz, ohne gekoppeltes Gegenüber oder ohne Systemakteur bleibt es still.
-async fn vermerke_grundstufe(
+/// Ob das übernehmende Gegenüber `fuehrer` eigene Einsatzrollen nicht kennt, während hier eine
+/// vergeben ist (LLH-2282, Entwurf §7): dann vermerkt das Bestätigen
+/// [`EIGENE_ROLLEN_GRUNDSTUFE`] im Verlauf. Ohne Einsatz oder ohne gekoppeltes Gegenüber nein.
+async fn is_grundstufe_beim_gegenueber(
     conn: &mut SqliteConnection,
     a: &AkteZeile,
     fuehrer: &str,
-    fuehrer_name: &str,
-) -> Result<Option<i64>, AppError> {
+) -> Result<bool, AppError> {
     let Some(einsatz_id) = a.einsatz_id else {
-        return Ok(None);
+        return Ok(false);
     };
     let Some(g) = repo::list_gegenueber(conn, a.org_id)
         .await?
         .into_iter()
         .find(|g| g.kennung == fuehrer)
     else {
-        return Ok(None);
+        return Ok(false);
     };
-    if is_rollenwechsel_erlaubt(conn, Some(einsatz_id), g.kopplung_id).await? {
-        return Ok(None);
-    }
-    let Some(akteur) = crate::einsatz::repo::ermittle_system_akteur(conn, einsatz_id).await? else {
-        tracing::warn!(einsatz_id, "Kein Systemakteur für den Grundstufen-Vermerk");
-        return Ok(None);
-    };
-    let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
-    let etb_id = crate::etb::system_audit_tx(
-        conn,
-        einsatz_id,
-        akteur,
-        startwert,
-        &format!("Übernahme durch {fuehrer_name} bestätigt. {EIGENE_ROLLEN_GRUNDSTUFE}"),
-    )
-    .await?;
-    Ok(Some(etb_id))
+    Ok(!is_rollenwechsel_erlaubt(conn, Some(einsatz_id), g.kopplung_id).await?)
 }
 
 /// Grund im Verlauf und in der Admin-Spur, wenn die eigene Führung am Hub nicht gegriffen hat.

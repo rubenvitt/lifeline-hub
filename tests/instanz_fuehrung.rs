@@ -7366,6 +7366,8 @@ async fn ohne_schalter_ist_zurueckholen_404() {
 
 const EIGENE_ROLLEN_GESPERRT: &str =
     "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+const EIGENE_ROLLEN_GRUNDSTUFE: &str =
+    "Eigene Rollen gelten an der anderen Installation als Grundstufe.";
 
 /// Legt an `i` eine eigene Einsatzrolle an, legt ein Konto an und weist ihm die Rolle im Einsatz
 /// zu. Liefert die ID des Kontos.
@@ -7471,8 +7473,10 @@ async fn anfrage_und_notuebernahme_von_aelterer_instanz_sind_nicht_gesperrt() {
 }
 
 /// Das Bestätigen einer Übernahme durch ein älteres Gegenüber sperrt die eigene Rolle nicht (die
-/// Übernahme ist dort schon vollzogen); es vermerkt im ETB, dass eigene Rollen dort als
-/// Grundstufe gelten. Mit einem Gegenüber, das eigene Rollen kennt, entfällt der Vermerk.
+/// Übernahme ist dort schon vollzogen); es vermerkt im Verlauf der Führung, dass eigene Rollen dort
+/// als Grundstufe gelten. Nicht im ETB: ein Eintrag dort läge nach dem Bestätigen über dem Stand
+/// des neuen Führers und bliebe nur als offene Bruchstelle stehen (Linie vom 25.11.2026). Mit
+/// einem Gegenüber, das eigene Rollen kennt, entfällt der Vermerk.
 #[tokio::test]
 async fn bestaetigen_der_uebernahme_durch_aeltere_instanz_vermerkt_die_grundstufe() {
     for aelter in [true, false] {
@@ -7493,27 +7497,38 @@ async fn bestaetigen_der_uebernahme_durch_aeltere_instanz_vermerkt_die_grundstuf
         .await;
         assert_eq!(s, StatusCode::OK, "aelter={aelter}: {v}");
         assert_eq!(v["fuehrend"], false);
-        let vermerke: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND typ = 'system' \
-             AND inhalt LIKE '%Eigene Rollen gelten an der anderen Installation als Grundstufe.'",
+        let letzter = v["verlauf"]
+            .as_array()
+            .and_then(|l| l.last())
+            .unwrap_or_else(|| panic!("Verlauf fehlt: {v}"));
+        assert_eq!(letzter["art"], "bestaetigt", "{letzter}");
+        let grund = letzter["grund"].as_str().unwrap_or_default();
+        // Der Grund der Erklärung bleibt, der Vermerk kommt dazu.
+        assert!(
+            grund.contains("ELW ausgefallen"),
+            "aelter={aelter}: {grund}"
+        );
+        assert_eq!(
+            grund.contains(EIGENE_ROLLEN_GRUNDSTUFE),
+            aelter,
+            "aelter={aelter}: {grund}"
+        );
+        let im_etb: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE '%als Grundstufe.%'",
         )
         .bind(e)
         .fetch_one(&elw.pool)
         .await
         .unwrap();
-        assert_eq!(vermerke, i64::from(aelter), "aelter={aelter}");
-        if aelter {
-            // Der neue Führer kennt den Eintrag nicht: er bleibt als nicht übernommene Erfassung
-            // erhalten, statt beim Neuaufbau des Spiegels still zu verschwinden.
-            let gesichert: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ? \
-                 AND daten LIKE '%als Grundstufe.%'",
-            )
-            .bind(e)
-            .fetch_one(&elw.pool)
-            .await
-            .unwrap();
-            assert_eq!(gesichert, 1);
-        }
+        assert_eq!(im_etb, 0, "aelter={aelter}: kein ETB-Eintrag");
+        let bruchstellen: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ? \
+             AND daten LIKE '%als Grundstufe.%'",
+        )
+        .bind(e)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(bruchstellen, 0, "aelter={aelter}: keine Bruchstelle");
     }
 }

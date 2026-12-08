@@ -37,9 +37,9 @@ herleitung:
 - MUST: Ein laufender Einsatz behält mindestens eine aktive Person mit `incident:members`
   (`einsatz::repo::fordere_zugriff_verwalten_bleibt_tx`, Wire-Fehler bleibt
   `AppError::LetzteEinsatzleitung`); das gilt auch beim Bearbeiten einer eigenen Rolle.
-- MUST: Die Führung an ein Gegenüber ohne Fähigkeit `rollen_rechte` abgeben (Übergabe, Code,
-  wartende Anfrage) scheitert mit 409, solange eine eigene Rolle vergeben ist
-  (`fordere_rollen_rechte`); holen bleibt offen, das Bestätigen vermerkt die Grundstufe im ETB.
+- MUST: Die Führung an ein Gegenüber ohne `rollen_rechte` abgeben (Übergabe, Code, wartende
+  Anfrage) scheitert mit 409, solange eine eigene Rolle vergeben ist (`fordere_rollen_rechte`);
+  holen bleibt offen, Bestätigen vermerkt die Grundstufe im Verlauf der Führung, nie im ETB.
 - MUST: Wer eine Rolle zuweist oder ein Gerät koppelt, vergibt nie mehr Rechte, als er selbst
   hat (403 mit Grund, `setze_mitgliedschaft_begrenzt`); ausgenommen ist nur der Org-Admin.
 - SHOULD: Die Oberfläche fragt `meine_rechte` bzw. `rechte` nur über
@@ -60,6 +60,7 @@ rest="$(git grep --untracked -nE 'EinsatzRolle::(Einsatzleitung|Fuehrungspersona
   | grep -vE 'recht::mitgeliefert\(EinsatzRolle::[A-Za-z]+\)|^[^:]+:[0-9]+: *EinsatzRolle::[A-Za-z]+ => "[^"]*",$' || true)"
 if [ -n "$rest" ]; then echo "Rollen-Literal entscheidet in src/routes: $rest" >&2; exit 1; fi
 verlange 'fordere_rollen_rechte\(' src/instanz/fuehrung/dienst.rs
+verbiete 'system_audit_tx' src/instanz/fuehrung/dienst.rs
 verlange 'pub async fn setze_mitgliedschaft_begrenzt' src/einsatz/repo.rs
 verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' src/einsatz/repo.rs
 verlange 'ROLLENFELD' frontend/src/einsatz/schreibrecht.guard.test.ts

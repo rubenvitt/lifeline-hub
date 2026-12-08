@@ -394,12 +394,8 @@ async fn run_bestaetigen(
     peer_ip: Option<IpAddr>,
 ) -> Result<FuehrungAnzeige, AppError> {
     let eigene_notuebernahme = a.art() == fuehrung::FuehrungWechselArt::Notuebernahme;
-    let (saved, konflikt, vermerk) =
+    let (saved, konflikt) =
         dienst::bestaetigen(&state.pool, a.as_akte_ref(), &b.anzeigename).await?;
-    // Der Grundstufen-Vermerk (LLH-2282) geht nach dem Commit live hinaus.
-    if let (Some(einsatz_id), Some(etb_id)) = (saved.einsatz_id, vermerk) {
-        crate::routes::etb_verteilen(state, einsatz_id, [etb_id]);
-    }
     let text = if konflikt {
         // Die erreichte Seite nannte einen Dritten (Change `faq7l7m4-zwei-elw-unterlegene-seite`,
         // D4): keine Notübernahme gegen diese Instanz, und die Erklärung gehört einer anderen ELW.

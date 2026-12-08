@@ -1233,12 +1233,11 @@ Herleitung in
   Mitgliedschaften mit eigener Rolle einmal neu hinaus (`liefern::resend_rollen_rechte`). Eine
   geänderte eigene Rolle führt nur die Mitgliedschaften von Einsätzen nach, die diese Instanz
   führt; Spiegel bekommen den Abzug über die Replikation, `rolle_id` ist dort kein Fremdschlüssel.
-  Die Abgabe der Führung an ein solches Gegenüber sperrt
-  [ADR-0168](../docs/architektur/entscheidungen/ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
-  solange eine eigene Rolle vergeben ist; holen bleibt offen, das Bestätigen einer Übernahme
-  vermerkt die Grundstufe im ETB (`dienst::vermerke_grundstufe`). Nachweis
+  Abgabe der Führung an ein solches Gegenüber und den Grundstufen-Vermerk beim Bestätigen regelt
+  [ADR-0168](../docs/architektur/entscheidungen/ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)
+  (`dienst::fordere_rollen_rechte`, `dienst::is_grundstufe_beim_gegenueber`). Nachweis
   `tests/instanz_spiegel.rs` (Liefern und Empfang) und `tests/instanz_fuehrung.rs` (Sperre des
-  Führungswechsels, Vermerk beim Bestätigen).
+  Führungswechsels, Vermerk im Verlauf beim Bestätigen).
 - Nachweis: `tests/instanz_kopplung.rs` (zwei Instanzen auf Loopback),
   `tests/instanz_mitarbeit_nachtrag.rs` (Rückgabe und Notübernahme an eine ältere Instanz).
 
