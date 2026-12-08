@@ -348,6 +348,13 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(kraefteuebersichtPfad(E, {})).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
+  it('kraefteuebersichtPfad mit ?erwartet=1 rollt zum Block „Erwartet“ (LLH-2295)', () => {
+    expect(kraefteuebersichtPfad(E, { erwartet: true })).toBe(
+      '/einsaetze/5/kraefteuebersicht?erwartet=1',
+    );
+    expect(kraefteuebersichtPfad(E, { erwartet: false })).toBe('/einsaetze/5/kraefteuebersicht');
+  });
+
   it('kraefteuebersichtPfad mit ?sicht= stellt die Sicht (LLH-2241)', () => {
     expect(kraefteuebersichtPfad(E, { sicht: 'aufmerksamkeit' })).toBe(
       '/einsaetze/5/kraefteuebersicht?sicht=aufmerksamkeit',

@@ -1241,7 +1241,13 @@ export default function KraefteuebersichtPage() {
             fahrzeuge={fahrzeugKennzahl}
             // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
             zulauf={gefiltert ? null : zulauf}
-            zulaufZiel={nachforderungenPfad(einsatzId)}
+            // Mit Zulauf rollt die Kachel zum Block „Erwartet“ (LLH-2295 D5); nur Angefordertes
+            // steht dort nicht, dann bleibt das Board das Ziel.
+            zulaufZiel={
+              zulauf && zulauf.wert > 0
+                ? kraefteuebersichtPfad(einsatzId, { erwartet: true })
+                : nachforderungenPfad(einsatzId)
+            }
             // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
             // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
             einheitenZiel={kraefteuebersichtPfad(einsatzId, {

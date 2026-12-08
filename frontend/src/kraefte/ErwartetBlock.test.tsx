@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import type { Nachforderung } from '../api/types';
 import { ApiError } from '../api/client';
@@ -169,6 +170,41 @@ describe('ErwartetBlock (LLH-2295 D1/D4/D6)', () => {
     api.listeNachforderungen.mockResolvedValue([RTW]);
     await userEvent.click(within(block).getByRole('button', { name: 'Erneut abrufen' }));
     expect(await within(block).findByRole('list', { name: ERWARTET_TITEL })).toBeInTheDocument();
+  });
+
+  it('der Link-Auftrag ?erwartet=1 rollt den Block in Sicht und räumt die Adresse (D5)', async () => {
+    const gerollt: Element[] = [];
+    const vorher = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      gerollt.push(this);
+    };
+    let suche = '';
+    function Adresse() {
+      suche = useLocation().search;
+      return null;
+    }
+    try {
+      renderMitProviders(
+        <Routes>
+          <Route
+            path="/einsaetze/:id/kraefteuebersicht"
+            element={
+              <>
+                <ErwartetBlock einsatzId={1} lesart="nachforderung" />
+                <Adresse />
+              </>
+            }
+          />
+        </Routes>,
+        { route: '/einsaetze/1/kraefteuebersicht?erwartet=1' },
+      );
+      const block = await screen.findByRole('region', { name: ERWARTET_TITEL });
+      await waitFor(() => expect(suche).toBe(''));
+      expect(gerollt).toHaveLength(1);
+      expect(gerollt[0].contains(block)).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = vorher;
+    }
   });
 
   it('ohne erwartete Nachforderung steht kein Block da', async () => {

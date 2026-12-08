@@ -775,8 +775,8 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
     expect(k).toHaveTextContent(/RTW, Eintreffen (\d{2})?\d{4}$/);
     // Eingetroffenes zählt nicht zum Zulauf.
     expect(k).not.toHaveTextContent('KTW');
-    // Der Zulauf führt aufs Board.
-    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    // Der Zulauf rollt zum Block „Erwartet“ auf derselben Seite (LLH-2295 D5).
+    expect(k).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?erwartet=1');
     // Die Stärke bleibt die der Kräfte im Einsatz (D3).
     expect(await kennzahl('Kräfte')).toHaveTextContent('0/0/1//1');
   });
@@ -848,6 +848,19 @@ describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
       '2× RTW',
     );
     expect(await stand()).toEqual(vorher);
+  });
+
+  it('nur Angefordertes: kein Block, die Kachel führt weiter aufs Board (D5)', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ status: 'angefordert' })]);
+    setup();
+    const k = await waitFor(() => {
+      const z = zulaufKennzahl();
+      expect(z).not.toBeNull();
+      return z!;
+    });
+    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    expect(block()).toBeNull();
   });
 
   it('bei gesetztem Filter entfällt der Block wie der Zulauf', async () => {

@@ -1,4 +1,5 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from 'antd';
 import ZeitAnzeige from '../anzeige/ZeitAnzeige';
@@ -21,6 +22,7 @@ import { useModulFreigabenStand } from '../einsatz/useSprungSperre';
 import { NACHFORDERUNG_STATUS, StatusBadge } from '../kommunikation';
 import { zielZeile, type ZielNamen } from '../nachforderungen/zielVorschlaege';
 import { nachforderungenPfad } from '../routing/deeplinks';
+import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { erwarteteNachforderungen, erwarteteRufnamen, type ErwarteteZeile } from './erwartet';
 
 /** Wortlaut der Augenbraue — exportiert, damit Tests und Seiten ihn nicht nachschreiben. */
@@ -29,6 +31,8 @@ export const ERWARTET_TITEL = 'Erwartet';
 export const EINTREFFEN_BUCHEN = 'Eintreffen buchen';
 /** Anker des Blocks für den Sprung der Kachel „Zulauf“ (D5). */
 export const ERWARTET_ANKER = 'kraefte-erwartet';
+/** Der Link-Auftrag `?erwartet=1` (`kraefteuebersichtPfad`, D5). */
+const ERWARTET_PARAM = 'erwartet';
 
 export type ErwartetLesart = 'nachforderung' | 'rufname';
 
@@ -108,6 +112,19 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
   const [buchen, setBuchen] = useState<Nachforderung | null>(null);
   void buchen;
 
+  // Sprung der Kachel „Zulauf“ (D5): einmal je Verlaufseintrag in Sicht rollen und räumen, sobald
+  // feststeht, ob der Block steht. Ohne Freigabe oder Zeile räumt er nur.
+  const [searchParams] = useSearchParams();
+  const sprung = useLinkAuftrag();
+  const ankerRef = useRef<HTMLDivElement>(null);
+  const entschieden = freigaben !== undefined && (!frei || !nfQuery.isPending);
+  useEffect(() => {
+    if (searchParams.get(ERWARTET_PARAM) !== '1') return;
+    if (sprung.verbraucht() || !entschieden) return;
+    ankerRef.current?.scrollIntoView?.({ block: 'start' });
+    sprung.raeume(ERWARTET_PARAM);
+  }, [searchParams, sprung, entschieden]);
+
   if (!frei) return null;
   const zustand = abrufZustand(nfQuery);
   if (zustand === 'laden' || zustand === 'gesperrt') return null;
@@ -120,7 +137,12 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
   const wartet = !einsatz;
 
   return (
-    <div id={ERWARTET_ANKER} data-lfh="kraefte-erwartet" className="kraefte-no-print">
+    <div
+      ref={ankerRef}
+      id={ERWARTET_ANKER}
+      data-lfh="kraefte-erwartet"
+      className="kraefte-no-print"
+    >
       <Paneel
         titel={ERWARTET_TITEL}
         meta={zustand === 'daten' ? String(zeilen.length) : undefined}
