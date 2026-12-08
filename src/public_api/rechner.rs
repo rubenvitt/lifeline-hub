@@ -94,8 +94,8 @@ wire_enum! {
         Basis => "basis",
         /// Wert der Organisation des Zugangs.
         Org => "org",
-        /// Wert des Einsatzes aus `einsatz_id`, den die Einsatzleitung für den Zugang freigegeben
-        /// hat.
+        /// Wert des Einsatzes aus `einsatz_id`, den die Einsatzverwaltung für den Zugang
+        /// freigegeben hat.
         Einsatz => "einsatz",
         /// Wert aus `richtwerte` dieser Anfrage.
         Anfrage => "anfrage",
@@ -245,8 +245,8 @@ pub struct UnterkunftRequest {
     /// `GET /api/v1/calculators/accommodation/reference-values`.
     #[schema(value_type = Option<HashMap<String, f64>>)]
     pub richtwerte: Option<Werte>,
-    /// Einsatz, dessen Richtwerte gelten sollen. Nur ein Einsatz, den die Einsatzleitung für den
-    /// Zugang freigegeben hat, sonst 404. `null` gilt wie fehlend.
+    /// Einsatz, dessen Richtwerte gelten sollen. Nur ein Einsatz, den die Einsatzverwaltung für
+    /// den Zugang freigegeben hat, sonst 404. `null` gilt wie fehlend.
     pub einsatz_id: Option<i64>,
 }
 
@@ -1021,7 +1021,7 @@ fn parse_einsatz_id(roh: Option<&str>) -> Result<Option<i64>, ApiError> {
 ///
 /// Wirksam ist je Richtwert der Wert aus `richtwerte` der Anfrage, sonst der Wert des Einsatzes aus
 /// `einsatz_id`, sonst der Wert der Organisation des Zugangs, sonst die Vorgabe des Programms. Den
-/// Einsatz nimmt die Rechnung nur, wenn die Einsatzleitung ihn für den Zugang freigegeben hat.
+/// Einsatz nimmt die Rechnung nur, wenn die Einsatzverwaltung ihn für den Zugang freigegeben hat.
 #[utoipa::path(
     post,
     path = "/api/v1/calculators/accommodation",
@@ -1034,7 +1034,7 @@ fn parse_einsatz_id(roh: Option<&str>) -> Result<Option<i64>, ApiError> {
         (status = 400, description = "Ein Feld für sich ist ungültig: kein JSON, unbekanntes oder doppeltes Feld, falscher Typ, unbekannter Wert oder Richtwert, Zahl außerhalb der Grenzen. Der Text nennt das Feld.", body = super::ApiErrorBody),
         (status = 401, description = "Anmeldung fehlgeschlagen (Grund nur am Zugang)", body = super::ApiErrorBody),
         (status = 403, description = "Dem Zugang fehlt das Recht `rechner:use`", body = super::ApiErrorBody),
-        (status = 404, description = "`einsatz_id` nennt keinen laufenden Einsatz, den die Einsatzleitung für den Zugang freigegeben hat (`not_found`); die Antwort verrät nicht, ob es den Einsatz gibt. Geprüft wird nach 400 und 422.", body = super::ApiErrorBody),
+        (status = 404, description = "`einsatz_id` nennt keinen laufenden Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat (`not_found`); die Antwort verrät nicht, ob es den Einsatz gibt. Geprüft wird nach 400 und 422.", body = super::ApiErrorBody),
         (status = 413, description = "Der Body ist größer als 64 KiB", body = super::ApiErrorBody),
         (status = 422, description = "Die Felder passen nicht zusammen: Block fehlt oder gehört zu einem anderen Weg; `personen`, `flaeche` oder `zelte` ohne Angabe; `gesamt` neben einer Gruppe oder bei Trennung; von `maenner` und `frauen` fehlt eine; Zelte ohne Trennung ohne `gesamt`; Belegung eines Raums passt nicht zur Trennung. Eine leere Raumliste ist gültig und ergibt 0 Plätze.", body = super::ApiErrorBody),
         (status = 429, description = "Gedrosselt; `Retry-After` nennt die Wartezeit", body = super::ApiErrorBody),
@@ -1057,7 +1057,7 @@ pub async fn calculate_unterkunft(
 ///
 /// `wert` ist mit `einsatz_id` der Wert dieses Einsatzes, sonst der Wert der Organisation des
 /// Zugangs, sonst die Vorgabe des Programms. Den Einsatz nimmt die Auskunft nur, wenn die
-/// Einsatzleitung ihn für den Zugang freigegeben hat.
+/// Einsatzverwaltung ihn für den Zugang freigegeben hat.
 #[utoipa::path(
     get,
     path = "/api/v1/calculators/accommodation/reference-values",
@@ -1066,14 +1066,14 @@ pub async fn calculate_unterkunft(
     security(("machine" = [])),
     params(
         ("einsatz_id" = Option<i64>, Query,
-            description = "Einsatz, dessen Richtwerte gelten sollen; nur ein Einsatz, den die Einsatzleitung für den Zugang freigegeben hat"),
+            description = "Einsatz, dessen Richtwerte gelten sollen; nur ein Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat"),
     ),
     responses(
         (status = 200, description = "Richtwerte und Zelttypen; Antwort signiert im Kopf `Lifeline-Signature`", body = UnterkunftRichtwerteResponse),
         (status = 400, description = "`einsatz_id` ist keine ganze Zahl (`invalid_field`)", body = super::ApiErrorBody),
         (status = 401, description = "Anmeldung fehlgeschlagen (Grund nur am Zugang)", body = super::ApiErrorBody),
         (status = 403, description = "Dem Zugang fehlt das Recht `rechner:use`", body = super::ApiErrorBody),
-        (status = 404, description = "`einsatz_id` nennt keinen laufenden Einsatz, den die Einsatzleitung für den Zugang freigegeben hat (`not_found`); die Antwort verrät nicht, ob es den Einsatz gibt", body = super::ApiErrorBody),
+        (status = 404, description = "`einsatz_id` nennt keinen laufenden Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat (`not_found`); die Antwort verrät nicht, ob es den Einsatz gibt", body = super::ApiErrorBody),
         (status = 429, description = "Gedrosselt; `Retry-After` nennt die Wartezeit", body = super::ApiErrorBody),
         (status = "default", description = "Fehler mit stabilem `code`", body = super::ApiErrorBody),
     ),

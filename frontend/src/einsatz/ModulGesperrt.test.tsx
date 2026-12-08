@@ -82,18 +82,18 @@ describe('ModulGesperrt (LFH-888)', () => {
   it('nennt die Einsatzleitung beim Namen, alle in Reihenfolge', () => {
     rendern(false, undefined, ['Anna Muster', 'Ben Beispiel']);
     expect(
-      screen.getByText('Freigabe erteilt die Einsatzleitung: Anna Muster, Ben Beispiel'),
+      screen.getByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster, Ben Beispiel'),
     ).toBeInTheDocument();
   });
 
   it('ohne bekannte Einsatzleitung steht der Satz ohne Namen und ohne Doppelpunkt', () => {
     rendern(false, undefined, []);
-    expect(screen.getByText('Freigabe erteilt die Einsatzleitung.')).toBeInTheDocument();
+    expect(screen.getByText('Freigabe erteilt die Einsatzverwaltung.')).toBeInTheDocument();
   });
 
   it('ohne geladene Liste steht der Satz ohne Namen', () => {
     rendern(false);
-    expect(screen.getByText('Freigabe erteilt die Einsatzleitung.')).toBeInTheDocument();
+    expect(screen.getByText('Freigabe erteilt die Einsatzverwaltung.')).toBeInTheDocument();
   });
 
   it('wer die Freigaben verwaltet, bekommt keinen Ansprechpartner, nur den Knopf', () => {
@@ -106,7 +106,7 @@ describe('ModulGesperrt (LFH-888)', () => {
   it('auch ein ausgeblendetes Modul nennt die Einsatzleitung', () => {
     rendern(true, undefined, ['Anna Muster']);
     expect(
-      screen.getByText('Freigabe erteilt die Einsatzleitung: Anna Muster'),
+      screen.getByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster'),
     ).toBeInTheDocument();
   });
 });

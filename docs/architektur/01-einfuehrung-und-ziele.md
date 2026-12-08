@@ -1,6 +1,6 @@
 # 1. Einführung und Ziele
 
-Stand: 18.11.2026 (Superpowers statt OpenSpec, LLH-1967).
+Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Superpowers statt OpenSpec, LLH-1967).
 
 Lifeline Hub ist eine Anwendung zur Führungsunterstützung in Einsatzlagen des
 Bevölkerungsschutzes. Sie bündelt Einsatztagebuch, Lagekarte, Kräfteübersicht, Betroffenen- und
@@ -50,7 +50,7 @@ stehen in [Kapitel 4](04-loesungsstrategie.md).
 
 | Rolle | Erwartung an das System | Wo im Code oder in der Doku |
 | --- | --- | --- |
-| Einsatzleitung | Führt einen Einsatz, verwaltet seinen Zugriff, koppelt Geräte, schreibt in allen freigegebenen Modulen | `EinsatzRolle::Einsatzleitung` in `src/einsatz/mod.rs`; [`rechte-im-einsatz.md`](../anwender/kapitel/rechte-im-einsatz.md) |
+| Einsatzverwaltung | Verwaltet Zugriff, Geräte und Abschluss eines Einsatzes, schreibt in allen freigegebenen Modulen; eine Rechtestufe in der App, nicht die Person, die den Einsatz führt ([Kapitel 12](12-glossar.md)) | `EinsatzRolle::Einsatzleitung` in `src/einsatz/mod.rs`, `EinsatzLeitungszugriff` in `src/einsatz/kontext.rs`; [`rechte-im-einsatz.md`](../anwender/kapitel/rechte-im-einsatz.md) |
 | Führungspersonal | Schreibt in den Modulen; wer ein Sachgebiet S1 bis S7 führt, trägt es als Führungsfunktion seiner Mitgliedschaft im Einsatz | `EinsatzRolle::Fuehrungspersonal`; [`frontend/src/fuehrung/AGENTS.md`](../../frontend/src/fuehrung/AGENTS.md) |
 | Mitarbeit | Erfasst Meldungen, Chat und ETB-Einträge, ändert sonst nichts | `EinsatzRolle::Mitarbeit`; [`rechte-im-einsatz.md`](../anwender/kapitel/rechte-im-einsatz.md) |
 | Beobachter | Liest einen Einsatz mit, ohne zu schreiben | `EinsatzRolle::Beobachter` |

@@ -10,7 +10,7 @@ quellen: [frontend/src/pages/LagebesprechungPage.tsx, frontend/src/lagebesprechu
 Die Seite „Lagebesprechung“ trägt den Rhythmus der Lagebesprechungen: den Termin der nächsten
 Besprechung, ihre Vorbereitung, den Abschluss mit dem Entschluss und den Verlauf aller
 Besprechungen. Sie ist ein eigenes Modul unter Führung. Lesen können alle Mitglieder des
-Einsatzes, bedienen Einsatzleitung und Führungspersonal.
+Einsatzes, bedienen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -95,7 +95,7 @@ unberührt. Die iOS-App trägt den Termin nicht selbst ein und liest den Kalende
 
 ### Wer was darf
 
-Termin und Abschluss bedienen Einsatzleitung und Führungspersonal, solange der Einsatz läuft. Wer
+Termin und Abschluss bedienen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft. Wer
 das nicht darf, sieht „Lagebesprechung abschließen“ und die Schnellwahl gesperrt mit dem Grund
 darunter. „Lagevortrag anlegen“ erscheint nur für sie und nur, wenn das Modul Lageberichte
 freigegeben ist. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md).

@@ -60,7 +60,7 @@ wire_enum! {
 wire_enum! {
     /// Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
     /// fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0418_stille_grenzen_hinweise.sql`)
+    /// CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0433_benachrichtigung_einsatzleitung_notweg.sql`)
     /// spiegelt `ALLE`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, ToSchema)]
     pub enum BenachrichtigungArt {
@@ -138,6 +138,10 @@ wire_enum! {
         /// Org-Art (LLH-2277): ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen; an die
         /// System-Admins seiner Org.
         AufbewahrungOhneFrist => "aufbewahrung_ohne_frist",
+        /// Org-Art (LLH-2283): eine Admin oder Führungskraft hat im Notweg eine weitere
+        /// Einsatzleitung bestimmt; an die bisherige aktive Einsatzleitung. Ohne Grund und Namen
+        /// (der Grund steht im ETB).
+        EinsatzleitungNotweg => "einsatzleitung_notweg",
     }
     try_from = |s| format!("Ungültige Benachrichtigungsart: {s}");
 }
@@ -187,7 +191,8 @@ impl BenachrichtigungArt {
             | BenachrichtigungArt::AdapterEingriff
             | BenachrichtigungArt::AdapterGestoert
             | BenachrichtigungArt::AdapterWiederOk
-            | BenachrichtigungArt::AufbewahrungOhneFrist => BenachrichtigungStufe::Hinweis,
+            | BenachrichtigungArt::AufbewahrungOhneFrist
+            | BenachrichtigungArt::EinsatzleitungNotweg => BenachrichtigungStufe::Hinweis,
         }
     }
 
@@ -203,6 +208,7 @@ impl BenachrichtigungArt {
                 | BenachrichtigungArt::AdapterGestoert
                 | BenachrichtigungArt::AdapterWiederOk
                 | BenachrichtigungArt::AufbewahrungOhneFrist
+                | BenachrichtigungArt::EinsatzleitungNotweg
         )
     }
 

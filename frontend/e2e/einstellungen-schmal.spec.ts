@@ -248,11 +248,11 @@ for (const [name, fenster] of [
 /** Die Rechtehinweise der Sektionen, je über ein Fragment, das nur EINEN Hinweis trifft —
  *  auf der Aufbewahrung stehen zwei (Einstellungen und Frist). */
 const HINWEIS_EINSTELLUNGEN =
-  'nur Einsatzleitung, Führungspersonal oder System-Admin der Organisation';
-const HINWEIS_FRIST = 'nur Einsatzleitung oder System-Admin der Organisation';
-const HINWEIS_MODULE = 'nur Einsatzleitung oder System-Admin der Organisation';
+  'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation';
+const HINWEIS_FRIST = 'nur Einsatzverwaltung oder System-Admin der Organisation';
+const HINWEIS_MODULE = 'nur Einsatzverwaltung oder System-Admin der Organisation';
 /** Pegel schreibt über die Modul-Achse, nicht die Verwaltungsachse (LFH-1118). */
-const HINWEIS_PEGEL = 'nur Einsatzleitung und Führungspersonal';
+const HINWEIS_PEGEL = 'nur Einsatzverwaltung und Führungspersonal';
 
 function rechteHinweis(p: Page, fragment: string) {
   return rechteHinweisZeile(p, fragment);
@@ -347,7 +347,7 @@ test('bei 390 px läuft keine Einstellungs-Sektion über — auch mit gesperrten
   await keinQuerlauf(page, `${basis}/aufbewahrung`, /Aufbewahrungs-Dauer/, async (p) => {
     await expect(
       rechteHinweis(p, HINWEIS_FRIST),
-      'Vorbedingung: die Frist setzen nur Einsatzleitung und Admin der Einsatz-Org',
+      'Vorbedingung: die Frist setzen nur Einsatzverwaltung und Admin der Einsatz-Org',
     ).toBeVisible();
     await expect(p.getByRole('button', { name: 'Frist ändern', exact: true })).toBeDisabled();
   });
@@ -444,7 +444,7 @@ test.describe('LFH-1170 Zugriff am Handy', () => {
     }
   }
 
-  test('Einsatzleitung: Rolle und „Entfernen“ ohne Wischen erreichbar, die Rückfrage öffnet sich', async ({
+  test('Einsatzverwaltung: Rolle und „Entfernen“ ohne Wischen erreichbar, die Rückfrage öffnet sich', async ({
     page,
   }) => {
     await anmeldenAlsAdmin(page);
@@ -474,7 +474,7 @@ test.describe('LFH-1170 Zugriff am Handy', () => {
     // Vorbedingung des Rollenzweigs: Rolle gesperrt, kein „Entfernen“, der Grund steht.
     await expect(zugriff(page).getByRole('combobox').first()).toBeDisabled();
     await expect(zugriff(page).getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
-    await expect(page.getByText('nur Einsatzleitung', { exact: true })).toBeVisible();
+    await expect(page.getByText('nur Einsatzverwaltung', { exact: true })).toBeVisible();
     await rechteKanten(
       page,
       [zugriff(page), ...(await zugriff(page).getByRole('combobox').all())],

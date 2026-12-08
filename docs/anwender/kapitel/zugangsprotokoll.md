@@ -70,8 +70,8 @@ abgewiesene Aktion hinterlässt nichts.
   Organisation“. Eine reine
   Änderung des Anzeigenamens schreibt nichts.
 - **„Konto deaktiviert“** und **„Konto reaktiviert“**: unter „Benutzer“. War die Person die letzte
-  aktive Einsatzleitung laufender Einsätze und wurde trotzdem deaktiviert, nennt „Detail“ diese
-  Einsätze, etwa „Letzte Einsatzleitung in: #12 Hochwasser“.
+  aktive Einsatzverwaltung laufender Einsätze und wurde trotzdem deaktiviert, nennt „Detail“ diese
+  Einsätze, etwa „Letzte Einsatzverwaltung in: #12 Hochwasser“.
 - **„Sitzung beendet“**: eine Anmeldung der Person unter „Benutzer“, „Anmeldungen“ beendet, eine
   Zeile je Anmeldung. „Detail“ nennt das Gerät und den Zeitpunkt der Anmeldung, in derselben
   Form wie die Spalte „Zeitpunkt“.
@@ -217,7 +217,7 @@ fest und hängen an keinem Einsatz; die Fristen der Einsätze beschreibt
   des System-Admins, der geschaltet hat.
 - Das Lesen selbst hinterlässt keinen Eintrag.
 - Wer Personendaten im Einsatz gelesen, gedruckt oder exportiert hat, steht nicht hier, sondern
-  im Zugriffsprotokoll der Betroffenen, das die Einsatzleitung unter „Listenzugriffe“ und
+  im Zugriffsprotokoll der Betroffenen, das die Einsatzverwaltung unter „Listenzugriffe“ und
   „Zugriffs-Audit“ einsieht ([Betroffene und Sichtung](betroffene.md)).
 
 ### Lücken

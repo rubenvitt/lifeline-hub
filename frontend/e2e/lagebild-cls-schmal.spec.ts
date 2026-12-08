@@ -221,7 +221,7 @@ for (const route of ['ueberblick', 'lage-dashboard'] as const) {
           if (route === 'ueberblick') {
             await expect(inhalt(page).getByRole('alert')).toHaveCount(0);
             await expect(
-              page.getByText('nur Einsatzleitung und Führungspersonal', { exact: true }),
+              page.getByText('nur Einsatzverwaltung und Führungspersonal', { exact: true }),
             ).toHaveCount(rolle === 'beobachter' ? 1 : 0);
           }
           werte.push(`${folge}: ${bericht(m)}`);

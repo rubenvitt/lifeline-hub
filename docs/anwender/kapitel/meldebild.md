@@ -16,7 +16,7 @@ zeigt sie den ganzen Kräftebaum.
 Die **Kräfte-Zeitachse** hält je Einheit und Person fest, wann sie alarmiert wurde, eingetroffen
 ist, abgelöst oder entlassen wurde. Aus ihr rechnet die App Einsatzdauer und Ruhezeit.
 
-Beides liest, wer die Module Einheiten und Personal sieht; Einsatzleitung und Führungspersonal
+Beides liest, wer die Module Einheiten und Personal sieht; Einsatzverwaltung und Führungspersonal
 setzen Status, tragen nach und streichen.
 
 ## Abläufe
@@ -122,7 +122,7 @@ Material, je mit ihrer Zahl.
 
 ### Die Rückmeldung einer Einheit erfassen
 
-Für Einsatzleitung, Führungspersonal und Mitarbeit, solange der Einsatz läuft:
+Für Einsatzverwaltung, Führungspersonal und Mitarbeit, solange der Einsatz läuft:
 
 1. In der Liste auf „Keine Rückmeldung“ oder „überfällig …“ in der Spalte „Rückmeldung“ klicken.
    Im Seitenblick steht „Rückmeldung erfassen“ am Hinweis der Einheit, ohne Hinweis am Feld
@@ -137,7 +137,7 @@ Ohne Recht ist „Rückmeldung erfassen“ gesperrt und nennt den Grund, etwa �
 
 ### Den Status eines Fahrzeugs im Seitenblick setzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Seitenblick der Einheit öffnen.
 2. Unter „Fahrzeuge“ auf den Status des Fahrzeugs rechts in seiner Zeile klicken. Das Menü nennt
@@ -150,7 +150,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Den Status von Material im Seitenblick setzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Seitenblick der Einheit öffnen.
 2. Unter „Material“ oder in der Beladung eines Fahrzeugs auf den Status des Postens rechts in
@@ -168,7 +168,7 @@ Grund, etwa „Einsatz abgeschlossen“.
 
 ### Die Besatzung eines Fahrzeugs aus dem Seitenblick erfassen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Seitenblick der Einheit öffnen. Ein Fahrzeug ohne erfasste Besatzung trägt unter seinem
    Namen „Besatzung erfassen ›“.
@@ -195,7 +195,7 @@ Für Einsatzleitung und Führungspersonal:
    Rückmeldung“
    (Hintergrund, „Ausfall“).
 
-„In Lagebericht übernehmen“ steht nur Einsatzleitung und Führungspersonal zur Verfügung.
+„In Lagebericht übernehmen“ steht nur Einsatzverwaltung und Führungspersonal zur Verfügung.
 
 ### Die Zeitachse einer Kraft ansehen
 
@@ -211,7 +211,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Ein Ereignis nachtragen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Paneel „Zeitachse“ „Nachtragen“ wählen.
 2. Unter „Ereignis“ Alarmierung, Eintreffen oder Entlassung wählen.
@@ -224,7 +224,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine ganze Einsatzperiode nachtragen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Paneel „Zeitachse“ „Periode nachtragen“ wählen.
 2. Im Dialog „Periode nachtragen: …“ „Alarmierung“ oder „Eintreffen“ eintragen, oder beides, und
@@ -234,7 +234,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Einen Zeitpunkt berichtigen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Am Ereignis mit der falschen Zeit „Zeit berichtigen“ wählen.
 2. Im Dialog „Zeit berichtigen: …“ den „Zeitpunkt“ ändern; er steht auf der bisherigen Zeit und
@@ -248,7 +248,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Ein Ereignis streichen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Am falschen Ereignis „Streichen“ wählen.
 2. Im Dialog „Ereignis streichen“ einen „Grund“ eingeben; ohne Grund lässt sich nicht streichen.
@@ -262,7 +262,7 @@ Hat eine Einheit Fahrzeuge, folgt ihr Status deren FMS-Status. Stehen die Fahrze
 nennt „Lage“ den häufigsten und zählt die übrigen dazu, etwa „Am Einsatzort, 1 Fz auf Anfahrt“.
 Ein nicht einsatzbereites Fahrzeug zählt dort nicht mit; es steht als Ausfall unter „Braucht
 Aufmerksamkeit“. Im Druck steht „gemischt“ mit der Verteilung, etwa „1× S3 · 1× S4“. Nur eine Einheit ohne
-Fahrzeug bekommt einen Status von Hand: Einsatzleitung und Führungspersonal wählen ihn im
+Fahrzeug bekommt einen Status von Hand: Einsatzverwaltung und Führungspersonal wählen ihn im
 Seitenblick unter „Status“ aus dem FMS-Katalog, „kein Status“ entfernt ihn. Den Status eines
 Fahrzeugs setzen sie im Seitenblick an seiner Zeile, in der Fahrzeugliste oder im FMS-Tableau; alle
 drei gehen denselben Weg. Solange ein Wechsel läuft, nimmt der Seitenblick keinen zweiten an.
@@ -326,7 +326,7 @@ Ablauf der Frist, und die Einheit steht unter „Braucht Aufmerksamkeit“. Hat 
 nie zurückgemeldet, läuft die Frist ab ihrem Eintreffen im laufenden Einsatzabschnitt der
 Kräfte-Zeitachse: bis zum Ablauf steht „Keine Rückmeldung“, danach „überfällig“ wie nach einer
 Rückmeldung. Ohne Eintreffen, etwa nur alarmiert, bleibt es bei „Keine Rückmeldung“. Die Frist beträgt
-60 Minuten, solange nichts anderes eingestellt ist. Einsatzleitung und Führungspersonal ändern sie
+60 Minuten, solange nichts anderes eingestellt ist. Einsatzverwaltung und Führungspersonal ändern sie
 in den Einstellungen des Einsatzes unter „Verhalten & Automatik“, Feld „Rückmeldefrist Einheiten
 (Minuten)“. In der Verwaltung unter „Einsatz-Vorgaben“ steht dasselbe Feld als Vorgabe der
 Organisation; sie gilt für jeden Einsatz ohne eigene Frist. Wird die letzte Rückmeldung einer
@@ -409,7 +409,7 @@ Paneel „Zeitachse“ ihrer Ansicht und in der Personalliste in den Spalten „
 Unter „Im Einsatz“ und in der Personalliste unter „Einsatzdauer“ steht neben der Zahl
 ein Wort, wenn eine Kraft die Grenzwerte des Schichtplans reißt (Kapitel [Ablösung](abloesung.md)):
 Höchstdienst und Mindestruhe des Einsatzes, ohne eigenen Wert 12 h und 8 h. Der Plan prüft mit
-denselben Werten. Einsatzleitung und Führungspersonal legen sie in den Einstellungen des Einsatzes
+denselben Werten. Einsatzverwaltung und Führungspersonal legen sie in den Einstellungen des Einsatzes
 fest, Reiter „Ablösung“, unter „Dienst und Ruhe“ (Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Eine Änderung stuft die
 Kräfte sofort neu ein, ohne Neuladen.
@@ -452,7 +452,7 @@ gesperrt“. Ohne Einheiten steht der Grund in der Liste, statt eines leeren Ein
 dieser Module, ist „In Lagebericht übernehmen“ gesperrt, weil der Bericht sonst falsche Zahlen
 trüge oder Abschnitte verlöre. Ohne das Modul Aufträge steht statt des Auftrags „Modul Aufträge gesperrt“. Den Zulauf sieht nur, wer auch das Modul
 Nachforderungen lesen darf; sonst fehlt die Kennzahl ganz. Status setzen, nachtragen, eine Periode
-nachtragen, Zeit berichtigen, streichen und in den Lagebericht übernehmen dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft
+nachtragen, Zeit berichtigen, streichen und in den Lagebericht übernehmen dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft
 (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Eine Rückmeldung erfasst auch die Mitarbeit;
 ohne das Modul Meldungen gibt es weder den Hinweis noch „Rückmeldung erfassen“.
 

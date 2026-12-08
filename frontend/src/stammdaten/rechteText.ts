@@ -1,5 +1,5 @@
 // Nicht aus `components/nurAnsicht`: die e2e-Specs laden dieses Modul in Node (s. dort).
-import { NUR_ADMIN, SYSTEM_ROLLE } from '../einsatz/rollenVokabular';
+import { EINSATZ_ROLLE, NUR_ADMIN, SYSTEM_ROLLE } from '../einsatz/rollenVokabular';
 
 /**
  * EIN Grund für alle Verwaltungssektionen (LFH-346, Befund M45): wer ohne Admin-Rolle eine
@@ -19,8 +19,8 @@ export const STAMMDATEN_RECHTE_TEXT = NUR_ADMIN;
  * nicht erst im Fehler des Servers. Wenige Wörter, kein Satz (`frontend/AGENTS.md`, „Texte:
  * zeigen statt erklären“): was fehlt, zeigt der gesperrte Knopf.
  */
-/** Zugriff eines Einsatzes: die einzige Einsatzleitung (Server: 409, `routes/einsatz.rs`). */
-export const LETZTE_EINSATZLEITUNG_TEXT = 'Gesperrt: letzte Einsatzleitung';
+/** Zugriff eines Einsatzes: die einzige Einsatzverwaltung (Server: 409, `routes/einsatz.rs`). */
+export const LETZTE_EINSATZLEITUNG_TEXT = `Gesperrt: letzte ${EINSATZ_ROLLE.einsatzleitung.name}`;
 /**
  * Benutzerverwaltung: der Grund steht im Aktionsmenü der Zeile („Deaktivieren gesperrt: …“), wo
  * kein Grund unter den Eintrag passt; das Menü trägt die Zeile auf jeder Breite (LFH-1122).

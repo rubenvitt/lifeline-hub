@@ -320,7 +320,7 @@ pub struct Config {
     /// Review-Zugang der Helfer-App (LLH-2405, ADR-0158): der Code einer Helfer-Einladung, die
     /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
     /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
-    /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
+    /// darüber ohne Einsatzverwaltung**. Nur für einen Testserver, den die Prüfer der App-Stores
     /// erreichen. Ohne den Schalter widerruft der Start eine solche Einladung. Der Wert muss die
     /// Form eines Einladungscodes haben (8 Zeichen), sonst bricht der Start ab.
     #[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE", hide_env_values = true)]
@@ -674,6 +674,14 @@ pub struct Config {
     /// nimmt nur `true`/`false`.
     #[arg(long, env = "LIFELINE_IOS_PUSH", default_value_t = false)]
     pub ios_push: bool,
+
+    /// Leckprüfung neuer Passwörter (LLH-2284, ADR-0167). **Vorgabe AUS.** Mit dem Schalter
+    /// fragt der Server bei einem selbst gewählten neuen Passwort den Leckdienst
+    /// `api.pwnedpasswords.com`; hinaus gehen nur die ersten fünf Zeichen des SHA-1-Hashes. Ist
+    /// der Dienst nicht erreichbar, gilt das Passwort als angenommen. Die eingebettete Liste
+    /// häufiger Passwörter gilt immer. Die Umgebungsvariable nimmt nur `true`/`false`.
+    #[arg(long, env = "LIFELINE_PASSWORT_LECKPRUEFUNG", default_value_t = false)]
+    pub passwort_leckpruefung: bool,
 
     /// Adresse des Push-Relais für `--ios-push` (nur `https`). Standard ist das Relais des
     /// Projekts; wer ein eigenes Relais betreibt (`push-relais/`), trägt es hier ein.
@@ -1502,6 +1510,19 @@ mod tests {
         assert_eq!(c.instanz_spiegel_einsaetze_max, 5000);
         let c = parse_hermetisch(["lifeline-hub", "--instanz-spiegel-inhalt-gib-max", "50"]);
         assert_eq!(c.instanz_spiegel_inhalt_gib_max, 50);
+    }
+
+    /// Die Leckprüfung neuer Passwörter ist per Vorgabe aus (LLH-2284); die Env nimmt `true`.
+    #[test]
+    fn passwort_leckpruefung_vorgabe_aus() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).passwort_leckpruefung);
+        assert!(
+            parse_hermetisch(["lifeline-hub", "--passwort-leckpruefung"]).passwort_leckpruefung
+        );
+        assert!(
+            parse_mit_env("LIFELINE_PASSWORT_LECKPRUEFUNG", "true", &["lifeline-hub"])
+                .passwort_leckpruefung
+        );
     }
 
     /// Web Push ist per Vorgabe aus (LLH-1223); mit Schalter ist der Kontakt Pflicht und muss

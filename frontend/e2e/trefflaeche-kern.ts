@@ -152,7 +152,7 @@ export async function alleHaltenStufe(
 }
 
 /** Grund aller Rechtehinweise der Einsatzmodule (aktiver Einsatz, ohne Schreibrecht). */
-export const NUR_SCHREIBENDE = /nur Einsatzleitung und Führungspersonal$/;
+export const NUR_SCHREIBENDE = /nur Einsatzverwaltung und Führungspersonal$/;
 
 /**
  * Der Rechtehinweis des Nur-Lese-Zweigs: die Zeile „Nur Ansicht · Grund“ (`RechteHinweis`,

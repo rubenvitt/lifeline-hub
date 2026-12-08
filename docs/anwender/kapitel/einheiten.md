@@ -15,12 +15,12 @@ Soll-Stärke trägt die Führung ein.
 Das Modul zeigt die Gliederung aller Einheiten; jede Einheit hat eine eigene Seite mit den
 Paneelen „Fahrzeuge und Besatzung“, „Kopfdaten“, „Zeitachse“, „Material“, „Funk“, „Telefon und
 weitere Verbindungen“ und „Taktisches Zeichen“, oben eine Leiste mit Sprüngen zu diesen Paneelen
-(„Funk“ führt zu Funk und Telefon); für die Einsatzleitung „Gerät“ mit „Gerät koppeln“ für
+(„Funk“ führt zu Funk und Telefon); für die Einsatzverwaltung „Gerät“ mit „Gerät koppeln“ für
 das Handy der Einheit (siehe [Einheit am Gerät](geraet-einheit.md)), zuletzt „Einheit auflösen oder stornieren“. „Fahrzeuge und Besatzung“
 zeigt je Fahrzeug, wer darauf sitzt, und darunter, wer ohne Fahrzeug zur Einheit gehört. Jede
 Angabe wird an ihrem Wert geändert. Eine stehende Einheit wie ein Sanitätszug lässt sich in einem Zug aus ihrer
 Einheiten-Vorlage bilden, samt Untereinheiten, Fahrzeugen und Besatzung. Bilden, ändern und
-zuordnen dürfen Einsatzleitung und Führungspersonal.
+zuordnen dürfen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -40,7 +40,7 @@ zuordnen dürfen Einsatzleitung und Führungspersonal.
 
 ### Eine Einheit bilden
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In „Einheiten“ „Einheit bilden“ wählen.
 2. Die „Vorlage“ leer lassen, einen „Name“ eingeben und bei Bedarf einen „Typ“ und einen
@@ -54,7 +54,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Einheit aus einer Vorlage bilden
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In „Einheiten“ „Einheit bilden“ wählen.
 2. Unter „Vorlage“ die Vorlage wählen, bei Bedarf einen „Abschnitt“, und „Weiter“ wählen.
@@ -75,7 +75,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Angaben einer Einheit ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Die Einheit öffnen.
 2. Im Paneel „Kopfdaten“ den Wert der Angabe wählen, etwa „Name“. Eine leere Angabe steht als
@@ -120,7 +120,7 @@ nicht. Ohne Freigabe des Moduls Nachforderungen steht sie ohne Sprung.
 
 ### Das taktische Zeichen setzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Die Einheit öffnen.
 2. Im Paneel „Taktisches Zeichen“ „Fachaufgabe eintragen“ oder „Organisation eintragen“ wählen
@@ -134,7 +134,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Personal und Fahrzeuge zuordnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Die Einheit öffnen.
 2. Im Paneel „Fahrzeuge und Besatzung“ unter „Fahrzeug zuordnen …“ ein Fahrzeug wählen. Unter
@@ -173,7 +173,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Material zuordnen, lösen und ausgeben
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist:
 
 1. Die Einheit öffnen. Das Paneel „Material“ zeigt jeden Posten mit Menge und Status; die
    Kopfzeile zählt die Posten und, falls vorhanden, den Ausfall.
@@ -191,7 +191,7 @@ Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben i
 
 ### Eine Einheit auflösen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Die Einheit öffnen.
 2. Im letzten Paneel „Einheit auflösen oder stornieren“ „Einheit auflösen“ wählen.
@@ -204,7 +204,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine versehentlich angelegte Einheit stornieren
 
-Für Einsatzleitung und Führungspersonal, solange die Einheit noch keine Spur im Einsatz hat:
+Für Einsatzverwaltung und Führungspersonal, solange die Einheit noch keine Spur im Einsatz hat:
 
 1. Die Einheit öffnen.
 2. Im letzten Paneel „Einheit auflösen oder stornieren“ „Einheit stornieren“ wählen.
@@ -234,7 +234,7 @@ Für alle, die das Modul Einheiten sehen:
 
 ### Eine unangemeldete Einheit übernehmen oder abweisen
 
-Für Einsatzleitung und Führungspersonal. Bucht ein Bereitstellungsraum eine Kraft, die der Einsatz
+Für Einsatzverwaltung und Führungspersonal. Bucht ein Bereitstellungsraum eine Kraft, die der Einsatz
 noch nicht kannte, entsteht eine Einheit mit „nicht übernommen“ (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)). Die Meldung dazu steht unter „Meldungen“.
 
@@ -484,7 +484,7 @@ aufgelöst, eine verknüpfte bleibt. Danach lässt sich die Rücknahme wieder w�
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Einheiten sieht. Bilden, ändern, zuordnen, auflösen und stornieren dürfen
-Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel [Rechte im
+Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel [Rechte im
 Einsatz](rechte-im-einsatz.md)); das gilt auch für Übernehmen. Abweisen verlangt zusätzlich das
 Recht auf Fahrzeuge, weil es die Fahrzeuge entlässt. An der Meldung führt ohne Recht auf Einheiten
 nur ein Verweis zur Einheit. Ohne dieses Recht zeigt die Seite einer Einheit nur die Werte,

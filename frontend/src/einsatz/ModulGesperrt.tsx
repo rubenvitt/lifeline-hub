@@ -8,6 +8,7 @@ import Textstufe from '../components/instrument/Textstufe';
 import type { PlatzhalterRueckweg } from '../components/Platzhalter';
 import { flaeche } from '../theme/tokens';
 import { KEINE_BERECHTIGUNG, type ModulEintrag } from './modulRegistry';
+import { EINSATZ_ROLLE } from './rollenVokabular';
 
 interface Props {
   modul: ModulEintrag;
@@ -30,8 +31,8 @@ interface Props {
 /** Wer die Freigabe erteilt (LLH-1819); ohne Namen ein Satz statt einer leeren Aufzählung. */
 function ansprechpartnerZeile(einsatzleitung: string[] | undefined): string {
   return einsatzleitung && einsatzleitung.length > 0
-    ? `Freigabe erteilt die Einsatzleitung: ${einsatzleitung.join(', ')}`
-    : 'Freigabe erteilt die Einsatzleitung.';
+    ? `Freigabe erteilt die ${EINSATZ_ROLLE.einsatzleitung.name}: ${einsatzleitung.join(', ')}`
+    : `Freigabe erteilt die ${EINSATZ_ROLLE.einsatzleitung.name}.`;
 }
 
 /**

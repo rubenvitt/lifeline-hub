@@ -115,7 +115,7 @@ noch Kopf. Konten früherer Kopplungen übernimmt nur ein serverbestätigter Sta
   eines Tiers tragen Halterkontakt und Kennzeichnung (LLH-1123) und bleiben draußen. Herleitung:
   `docs/superpowers/specs/2026-12-05-gg5dcb69-ohne-netz-luecken-design.md`.
 - **Das ETB nur in festen Ansichten** (LFH-939, D4, Entscheidung Ruben 06.10.2026): Ein
-  ETB-Key geht nur auf die Platte, wenn sein Filter allein `typ`, `limit` und den Schalter
+  ETB-Key geht nur auf die Platte, wenn sein Filter allein `typ`, `limit`, `ordnung` (LLH-2289) und den Schalter
   `ohne_system` trägt (die Vorgabe-Ansicht blendet Systemeinträge aus, kwc2yszv D6)
   (`istFesteEtbAnsicht`, Positivliste), dazu Zähler und Lesemarke. Ergebnisse freier Eingaben
   (Volltext, Zeitraum, Einheit, Nummernsprung, Bezugssuche, Lageentwicklung) bleiben draußen

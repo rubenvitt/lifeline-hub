@@ -1,8 +1,9 @@
 //! Integrationstests für GET /api/release-notes und POST /api/release-notes/read (Spec
 //! `versionsstand`, Change neuigkeiten-versionshinweise).
 //!
-//! Der Versionsstand gilt für die ganze Instanz: was eine Person als gelesen markiert, sieht
-//! jede andere angemeldete Person. Beide Routen verlangen eine Sitzung.
+//! Laufende und zuletzt gestartete Version gelten für die ganze Instanz, der Lesestand je Person
+//! (LLH-2286): was eine Person als gelesen markiert, bleibt für die anderen ungelesen. Beide
+//! Routen verlangen eine Sitzung.
 
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
@@ -106,7 +107,7 @@ async fn gelesen_setzt_den_lesestand_auf_die_laufende_version_und_ist_wiederholb
 }
 
 #[tokio::test]
-async fn der_lesestand_gilt_fuer_alle_personen_der_instanz() {
+async fn der_lesestand_gilt_je_person() {
     let (app, pool) = setup_mit_pool().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     repo::beim_start(&pool, "0.9.0").await.unwrap();
@@ -114,8 +115,45 @@ async fn der_lesestand_gilt_fuer_alle_personen_der_instanz() {
     benutzer_anlegen(&app, &admin, "lesende", "keine").await;
     let andere = login_cookie(&app, "lesende", "lesendepw1").await;
 
-    anfrage(&app, "POST", GELESEN, &andere, None).await;
-    let (_, json) = anfrage(&app, "GET", PFAD, &admin, None).await;
-
+    let (_, json) = anfrage(&app, "POST", GELESEN, &andere, None).await;
     assert_eq!(json["gelesen_bis"], LAUFENDE_VERSION);
+
+    let (_, json) = anfrage(&app, "GET", PFAD, &admin, None).await;
+    assert_eq!(
+        json["gelesen_bis"], "0.9.0",
+        "das Lesen einer anderen Person ändert den eigenen Stand nicht"
+    );
+    let (_, json) = anfrage(&app, "GET", PFAD, &andere, None).await;
+    assert_eq!(json["gelesen_bis"], LAUFENDE_VERSION);
+}
+
+#[tokio::test]
+async fn gelesen_laesst_den_stand_der_instanz_unveraendert() {
+    let (app, pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+    repo::beim_start(&pool, "0.9.0").await.unwrap();
+    repo::beim_start(&pool, LAUFENDE_VERSION).await.unwrap();
+
+    anfrage(&app, "POST", GELESEN, &cookie, None).await;
+
+    let stand = repo::laden(&pool).await.unwrap().unwrap();
+    assert_eq!(stand.gelesen_bis.as_deref(), Some("0.9.0"));
+    assert_eq!(stand.zuletzt_gestartet.as_deref(), Some("0.9.0"));
+}
+
+#[tokio::test]
+async fn den_lesestand_setzt_nur_die_neuigkeiten_route() {
+    let (app, _pool) = setup_mit_pool().await;
+    let cookie = login_cookie(&app, "admin", "startpw12").await;
+
+    let (status, _) = anfrage(
+        &app,
+        "PUT",
+        "/api/user-settings/neuigkeiten_gelesen_bis",
+        &cookie,
+        Some(r#"{"wert":"0.0.1"}"#),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

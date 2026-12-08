@@ -1,4 +1,4 @@
-import { SEITENGROESSE, type EtbAbfrage } from '../api/etb';
+import { SEITENGROESSE, type EtbAbfrage, type EtbFilterWerte, type EtbOrdnung } from '../api/etb';
 import {
   seitenLimit,
   type CursorAdapter,
@@ -35,6 +35,48 @@ export function etbSeitenAbfrage(
   if (param == null) return { limit };
   if ('aelter' in param) return { before_lfd_nr: param.aelter, limit };
   return { after_lfd_nr: param.neuer, limit };
+}
+
+/**
+ * Cursor der Zeitachse nach Ereigniszeit (LLH-2289): die Eintrags-ID. Ereigniszeit und laufende
+ * Nummer ordnen dort nicht gleich; der Server vergleicht das Paar des Cursor-Eintrags. Der Nachbar
+ * „einschließend“ ist deshalb kein Zahlenschritt, sondern dasselbe Ziel mit Kennzeichen
+ * (`bis_eintrag`/`ab_eintrag`).
+ */
+export interface EtbZeitCursor {
+  id: number;
+  einschliessend: boolean;
+}
+
+export const ETB_CURSOR_ZEIT: CursorAdapter<{ id: number }, EtbZeitCursor> = {
+  cursor: (e) => ({ id: e.id, einschliessend: false }),
+  einschliessendAelter: (c) => ({ id: c.id, einschliessend: true }),
+  einschliessendNeuer: (c) => ({ id: c.id, einschliessend: true }),
+};
+
+/** Seitenmerkmale in der Zeit-Ordnung: wie {@link etbSeitenAbfrage}, mit Eintrags-Cursorn. */
+export function etbSeitenAbfrageZeit(
+  param: FensterParam<EtbZeitCursor>,
+): Pick<EtbAbfrage, 'before_eintrag' | 'bis_eintrag' | 'after_eintrag' | 'ab_eintrag' | 'limit'> {
+  const limit = seitenLimit(SEITENGROESSE, param);
+  if (param == null) return { limit };
+  if ('aelter' in param) {
+    const { id, einschliessend } = param.aelter;
+    return einschliessend ? { bis_eintrag: id, limit } : { before_eintrag: id, limit };
+  }
+  const { id, einschliessend } = param.neuer;
+  return einschliessend ? { ab_eintrag: id, limit } : { after_eintrag: id, limit };
+}
+
+/**
+ * Der Filter der Liste samt Ordnung: `ordnung: 'zeit'` nur in der Zeit-Ordnung, in der Vorgabe
+ * bleibt der Filter (und damit sein Query-Key) unverändert.
+ */
+export function etbListenFilter(
+  filter: EtbFilterWerte,
+  ordnung: EtbOrdnung,
+): EtbFilterWerte & { ordnung?: 'zeit' } {
+  return ordnung === 'zeit' ? { ...filter, ordnung: 'zeit' } : filter;
 }
 
 /**

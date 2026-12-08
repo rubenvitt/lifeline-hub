@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EtbLesemarke } from '../api/types';
-import { lesemarkeImFenster, lesemarkeLinie, lesemarkeText } from './lesemarkeModell';
+import type { EtbEintragAnzeige, EtbLesemarke } from '../api/types';
+import { istUngelesen, lesemarkeImFenster, lesemarkeLinie, lesemarkeText } from './lesemarkeModell';
 
 const BERLIN = { zeitzone: 'Europe/Berlin' };
 
@@ -87,5 +87,59 @@ describe('lesemarkeLinie und lesemarkeImFenster (LLH-1149)', () => {
     expect(lesemarkeImFenster(marke({ neue_anzahl: 0, gesichtet_lfd_nr: 5 }), [5, 6], false)).toBe(
       false,
     );
+  });
+});
+
+describe('istUngelesen (LLH-2289, Marke „Neu“ in der Zeit-Ordnung)', () => {
+  function eintrag(over: Partial<EtbEintragAnzeige>): EtbEintragAnzeige {
+    return {
+      id: 1,
+      lfd_nr: 1,
+      typ: 'meldung',
+      inhalt: 'x',
+      erfasser_id: 2,
+      erfasser_name: 'Fremd',
+      ereigniszeit: '2026-05-23 10:00:00',
+      received_at: '2026-05-23 10:00:00',
+      folgeauftraege: [],
+      berichtigt_durch: [],
+      einheiten: [],
+      anhaenge: [],
+      ...over,
+    };
+  }
+  const m = marke({ neue_anzahl: 2, gesichtet_lfd_nr: 10 });
+  const ich = { eigeneBenutzerId: 1, ohneSystem: false };
+
+  it('trägt ein fremder Eintrag über der Marke', () => {
+    expect(istUngelesen(eintrag({ lfd_nr: 11 }), m, ich)).toBe(true);
+  });
+
+  it('trägt der eigene Eintrag nicht: wer ihn schrieb, hat ihn gesehen', () => {
+    expect(istUngelesen(eintrag({ lfd_nr: 11, erfasser_id: 1 }), m, ich)).toBe(false);
+  });
+
+  it('trägt der zuletzt gesichtete Eintrag nicht', () => {
+    expect(istUngelesen(eintrag({ lfd_nr: 10 }), m, ich)).toBe(false);
+  });
+
+  it('trägt ohne gesetzte Marke keine Zeile', () => {
+    expect(istUngelesen(eintrag({ lfd_nr: 11 }), undefined, ich)).toBe(false);
+    expect(istUngelesen(eintrag({ lfd_nr: 11 }), marke({ neue_anzahl: 3 }), ich)).toBe(false);
+  });
+
+  it('trägt keine Zeile, solange die eigene Benutzer-ID fehlt (`/me` lädt, offline ohne Cache)', () => {
+    // Sonst trüge jede eigene Zeile über der Marke kurz „Neu“, anders als die Server-Zählung.
+    const ohneMich = { eigeneBenutzerId: undefined, ohneSystem: false };
+    expect(istUngelesen(eintrag({ lfd_nr: 11, erfasser_id: 1 }), m, ohneMich)).toBe(false);
+    expect(istUngelesen(eintrag({ lfd_nr: 11 }), m, { ...ohneMich, eigeneBenutzerId: null })).toBe(
+      false,
+    );
+  });
+
+  it('zählt Systemeinträge nur, wenn die Marke sie mitzählt', () => {
+    const system = eintrag({ lfd_nr: 12, typ: 'system' });
+    expect(istUngelesen(system, m, { eigeneBenutzerId: 1, ohneSystem: true })).toBe(false);
+    expect(istUngelesen(system, m, { eigeneBenutzerId: 1, ohneSystem: false })).toBe(true);
   });
 });

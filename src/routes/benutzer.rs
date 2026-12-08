@@ -28,7 +28,8 @@ const PASSWORT_MAX_LEN: usize = 128;
 
 /// 400, wenn ein neues Passwort kürzer als [`PASSWORT_MIN_LEN`] oder länger als
 /// [`PASSWORT_MAX_LEN`] Zeichen ist. Eine Stelle für die Grenzen und ihre Meldungen, damit
-/// Anlegen und Wechsel nicht auseinanderlaufen.
+/// Anlegen und Wechsel nicht auseinanderlaufen. Selbst gewählte Passwörter (Wechsel, Festlegen)
+/// gehen zusätzlich durch `auth::passwort_pruefung` (LLH-2284), das diese Prüfung einschließt.
 pub(crate) fn pruefe_passwort_laenge(passwort: &str) -> Result<(), AppError> {
     if passwort.chars().count() < PASSWORT_MIN_LEN {
         return Err(AppError::Validation(format!(

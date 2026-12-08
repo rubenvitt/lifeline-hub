@@ -14,17 +14,17 @@ describe('nurAnsicht (LFH-1078)', () => {
   it('nennt die Rollen mit den Namen des Rollen-Vokabulars (LLH-1818)', () => {
     expect(NUR_ADMIN).toBe('nur System-Admin');
     expect(NUR_LEITUNG_FUEHRUNG_MITARBEIT).toBe(
-      'nur Einsatzleitung, Führungspersonal und Mitarbeit',
+      'nur Einsatzverwaltung, Führungspersonal und Mitarbeit',
     );
-    expect(NUR_LEITUNG_ORG_ADMIN).toBe('nur Einsatzleitung oder System-Admin der Organisation');
+    expect(NUR_LEITUNG_ORG_ADMIN).toBe('nur Einsatzverwaltung oder System-Admin der Organisation');
     expect(NUR_LEITUNG_FUEHRUNG_ORG_ADMIN).toBe(
-      'nur Einsatzleitung, Führungspersonal oder System-Admin der Organisation',
+      'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
     );
   });
 
   it('nennt beim abgeschlossenen Einsatz den Abschluss, sonst die Rolle', () => {
     expect(einsatzRechteGrund('abgeschlossen')).toBe('Einsatz abgeschlossen');
-    expect(einsatzRechteGrund('aktiv')).toBe('nur Einsatzleitung und Führungspersonal');
+    expect(einsatzRechteGrund('aktiv')).toBe('nur Einsatzverwaltung und Führungspersonal');
   });
 
   it('sagt der Mitarbeit, dass sie nur erfasst (LLH-1817)', () => {
@@ -34,7 +34,9 @@ describe('nurAnsicht (LFH-1078)', () => {
       meine_rolle: 'mitarbeit' as const,
     };
     expect(einsatzRechteGrund(mitarbeit)).toBe('als Mitarbeit nur erfassen');
-    expect(einsatzRechteGrund(mitarbeit, 'nur Einsatzleitung')).toBe('als Mitarbeit nur erfassen');
+    expect(einsatzRechteGrund(mitarbeit, 'nur Einsatzverwaltung')).toBe(
+      'als Mitarbeit nur erfassen',
+    );
     // Abschluss und Spiegel gehen vor: dort gilt der Grund für jede Rolle.
     expect(einsatzRechteGrund({ ...mitarbeit, status: 'abgeschlossen' })).toBe(
       'Einsatz abgeschlossen',
@@ -52,7 +54,7 @@ describe('nurAnsicht (LFH-1078)', () => {
       }),
     ).toBe('Spiegel von ELW 1');
     expect(einsatzRechteGrund({ ...mitarbeit, meine_rolle: 'beobachter' })).toBe(
-      'nur Einsatzleitung und Führungspersonal',
+      'nur Einsatzverwaltung und Führungspersonal',
     );
   });
 
@@ -67,7 +69,7 @@ describe('nurAnsicht (LFH-1078)', () => {
     expect(einsatzRechteGrund({ status: 'aktiv', spiegel })).toBe('Spiegel von ELW 1');
     expect(einsatzRechteGrund({ status: 'abgeschlossen', spiegel })).toBe('Spiegel von ELW 1');
     expect(einsatzRechteGrund({ status: 'aktiv', spiegel: null })).toBe(
-      'nur Einsatzleitung und Führungspersonal',
+      'nur Einsatzverwaltung und Führungspersonal',
     );
   });
 
@@ -80,7 +82,7 @@ describe('nurAnsicht (LFH-1078)', () => {
       bruchstelle: 0,
     };
     expect(einsatzRechteGrund({ status: 'aktiv', spiegel: null }, NUR_LEITUNG_ORG_ADMIN)).toBe(
-      'nur Einsatzleitung oder System-Admin der Organisation',
+      'nur Einsatzverwaltung oder System-Admin der Organisation',
     );
     expect(einsatzRechteGrund({ status: 'aktiv', spiegel }, NUR_LEITUNG_ORG_ADMIN)).toBe(
       'Spiegel von ELW 1',

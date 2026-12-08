@@ -10,7 +10,8 @@ import type { BenoetigteRolle, EinsatzRolle, OrgRolle, SystemRolle } from '../ap
  * (so kam „Mitarbeit“ hinzu, LLH-1817), statt still den Rohwert zu zeigen.
  *
  * Darf-Zeilen nennen den Umfang in wenigen Wörtern, nie die Bedienung (benannte Ausnahme in
- * „Texte: zeigen statt erklären“); höchstens 80 Zeichen.
+ * „Texte: zeigen statt erklären“); höchstens 90 Zeichen (LLH-2281: Platz für eine Aufzählung von
+ * Rollennamen wie bei „Führung im Einsatz“).
  */
 export interface RollenBegriff {
   /** Der Name, überall gleich. */
@@ -19,10 +20,16 @@ export interface RollenBegriff {
   darf: string;
 }
 
-/** Rolle im Einsatz (Reiter „Zugriff“). Reihenfolge = Rang, Einsatzleitung zuerst. */
+/**
+ * Rolle im Einsatz (Reiter „Zugriff“). Reihenfolge = Rang, Einsatzverwaltung zuerst.
+ *
+ * Die oberste Stufe heißt „Einsatzverwaltung“, nicht „Einsatzleitung“ (LLH-2281): „Einsatzleitung“
+ * und „Einsatzleiter“ meinen nur die Person bzw. Führungsfunktion EL, die den Einsatz führt. Der
+ * Wire-Wert bleibt `einsatzleitung`.
+ */
 export const EINSATZ_ROLLE: Record<EinsatzRolle, RollenBegriff> = {
   einsatzleitung: {
-    name: 'Einsatzleitung',
+    name: 'Einsatzverwaltung',
     darf: 'schreibt überall, verwaltet Zugriff und Geräte',
   },
   fuehrungspersonal: {
@@ -72,7 +79,12 @@ export const MODUL_STUFE: Record<BenoetigteRolle | 'frei', RollenBegriff> = {
   frei: { name: 'Frei (alle)', darf: 'alle, die den Einsatz sehen' },
   einsatzfuehrung: {
     name: 'Führung im Einsatz',
-    darf: 'Einsatzleitung, Führungspersonal, Führungskraft der Organisation, System-Admin',
+    darf: [
+      EINSATZ_ROLLE.einsatzleitung.name,
+      EINSATZ_ROLLE.fuehrungspersonal.name,
+      ORG_ROLLE.fuehrungskraft.name,
+      SYSTEM_ROLLE.admin.name,
+    ].join(', '),
   },
   fuehrungskraft: {
     name: 'Führungskraft der Organisation',
