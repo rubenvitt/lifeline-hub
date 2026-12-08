@@ -106,6 +106,8 @@ export const EINSATZ_KEYS = {
   // Ereignisse erreichen den Monitor nicht; er holt die Zahlen zusätzlich im Takt.
   lagemonitor: 'einsatz-lagemonitor',
   dokumente: 'einsatz-dokumente',
+  // Dokumenten-Eingang (LLH-2292): Eingänge vor der Ablage, eigenes Ereignis.
+  dokumentEingang: 'einsatz-dokument-eingang',
   abloesungen: 'einsatz-abloesungen',
   // Kräfte-Zeitachse (LFH-552): Perioden je Einheit/Person und Zeitachse einer Kraft unter EINEM
   // Prefix. Kein eigenes Live-Ereignis — jedes Ereignis entsteht in einer Transaktion, die
@@ -451,6 +453,8 @@ export const EINSATZ_STREAM_EVENTS = {
   ],
   // Der ETB-Nachweis kommt über das eigene `etb`-Ereignis.
   dokument: [EINSATZ_KEYS.dokumente, EINSATZ_KEYS.modulZaehler],
+  // Der Eingang ist keine gezählte Liste; die Übernahme sendet zusätzlich `dokument`.
+  dokument_eingang: [EINSATZ_KEYS.dokumentEingang],
   // Schichten und Rhythmus-Vorgaben hängen unter EINEM Prefix (Sub-Keys 'liste'/'vorgaben'). Trägt
   // das Ereignis `art`, stammt es vom Scheduler; alarmiert wird über die Benachrichtigung.
   // Der Vollzug beendet die Einsatzperiode der abgelösten Einheit (LFH-552).
@@ -1065,6 +1069,8 @@ export const einsatzKeys = {
 
   // Dokumentenablage.
   dokumente: (einsatzId: number) => [EINSATZ_KEYS.dokumente, einsatzId] as const,
+  // Dokumenten-Eingang (LLH-2292): Liste samt `qr_ready`.
+  dokumentEingang: (einsatzId: number) => [EINSATZ_KEYS.dokumentEingang, einsatzId] as const,
 
   // Bereitstellungsraum
   br: (einsatzId: number) => [EINSATZ_KEYS.br, einsatzId] as const,
@@ -1223,6 +1229,8 @@ export const GLOBAL_KEYS = {
   adapterVeranstaltungen: 'adapter-veranstaltungen',
   // Lagebild für Externe (LLH-1496): Abruf der Seite `/extern` mit dem Schlüssel aus dem Link.
   lagebildExtern: 'lagebild-extern',
+  // Dokumenten-Eingang für Externe (LLH-2292): Prüfung des Codes auf der Seite `/eingang`.
+  dokumentEingangCode: 'dokument-eingang-code',
   // Instanzkopplung (LLH-1490): Identität, Kopplungen und Unterschriftsschlüssel der Org.
   instanzkopplung: 'instanzkopplung',
   // Archiv-Schlüssel der Org (LLH-1494): Empfänger der Archive am Ende der Nachbereitung.
@@ -1374,6 +1382,8 @@ export const globalKeys = {
   lagebildExtern: () => [GLOBAL_KEYS.lagebildExtern] as const,
   /** Kartenkonfiguration der Seite `/extern`, mit dem Schlüssel des Links geholt (LLH-2200). */
   lagebildExternKarteConfig: () => [GLOBAL_KEYS.lagebildExtern, 'karte-config'] as const,
+  /** Prüfung des Codes auf `/eingang` (LLH-2292). Ohne den Code: der bleibt aus dem Cache. */
+  dokumentEingangCode: () => [GLOBAL_KEYS.dokumentEingangCode] as const,
   instanzkopplung: () => [GLOBAL_KEYS.instanzkopplung] as const,
   stammdatenHerkunft: () => [GLOBAL_KEYS.stammdatenHerkunft] as const,
   /** Offene Schnappschüsse des Stammdaten-Abrufs (LLH-1194), Hinweis über dem Personal. */
@@ -1650,6 +1660,8 @@ export const ORG_LIVE_KEYS: readonly GlobalKey[] = [
  *   wer inzwischen nicht mehr aufnehmbar ist, lehnt der Server beim Anlegen mit Namen ab.
  */
 export const NICHT_LIVE_GLOBAL_KEYS = [
+  // Seite `/eingang` (LLH-2292): Externe ohne Sitzung, kein Org-Stream.
+  GLOBAL_KEYS.dokumentEingangCode,
   GLOBAL_KEYS.benutzer,
   GLOBAL_KEYS.authProvider,
   GLOBAL_KEYS.anbindungen,

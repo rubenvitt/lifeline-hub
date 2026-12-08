@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { App, Collapse, Form, Input, type UploadFile } from 'antd';
+import { Alert, App, Collapse, Form, Input, type UploadFile } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Select } from '../components/Select';
 import { ErfassungsModal } from '../components/Erfassung';
@@ -9,16 +9,24 @@ import { ablageFehlerKopf, useUploadFortschritt } from '../components/useUploadF
 import { einsatzKeys } from '../api/queryKeys';
 import DateiFeld from '../components/DateiFeld';
 import { DOKUMENT_ACCEPT, legeDokumentAb, type DokumentAblage } from '../api/dokumente';
-import type { DokumentKategorie } from '../api/types';
+import { uebernimmEingang } from '../api/dokumentEingang';
+import { ApiError } from '../api/client';
+import type { DocumentInboxItem, DokumentKategorie } from '../api/types';
+import { eingangHerkunft, titelAusDateiname } from './eingang/herkunft';
 import { DOKUMENT_KATEGORIEN, DOKUMENT_KATEGORIE_REIHENFOLGE } from './kategorien';
 import { bezugAusWert } from './bezug';
 import { useBezugswahl } from './bezugswahl';
 import { pflicht } from '../components/pflichtRegel';
+import { useRollen } from '../components/instrument';
 
 interface Props {
   einsatzId: number;
   offen: boolean;
   onSchliessen: () => void;
+  /** Übernahme aus dem Dokumenten-Eingang (LLH-2292): die Datei liegt schon am Server, der Dialog
+   *  fragt nur Kategorie, Titel und Bezug. Der Aufrufer hängt den Dialog je Eingang neu ein
+   *  (`key`), damit der Titel-Vorschlag greift. */
+  ausEingang?: DocumentInboxItem | null;
 }
 
 interface AblageFormular {
@@ -59,8 +67,14 @@ function zuAblage(werte: AblageFormular): DokumentAblage {
  * Gründe: `openspec/changes/archive/2026-10-01-lfh-654-dokumentenablage-rueckmeldung/design.md`,
  * D5); der Dialog bleibt mit Datei und Feldern stehen, „Ablegen“ versucht es erneut.
  */
-export default function DokumentAblegenModal({ einsatzId, offen, onSchliessen }: Props) {
+export default function DokumentAblegenModal({
+  einsatzId,
+  offen,
+  onSchliessen,
+  ausEingang,
+}: Props) {
   const { message } = App.useApp();
+  const { token } = useRollen();
   const qc = useQueryClient();
   const [form] = Form.useForm<AblageFormular>();
   const [bezugOffen, setBezugOffen] = useState(false);
@@ -72,12 +86,30 @@ export default function DokumentAblegenModal({ einsatzId, offen, onSchliessen }:
   const bezugswahl = useBezugswahl(einsatzId, { offen, etbLaden: bezugOffen });
 
   const mutation = useMutation({
-    mutationFn: (eingabe: DokumentAblage) =>
-      fortschritt.begleite((onFortschritt) => legeDokumentAb(einsatzId, eingabe, onFortschritt)),
+    mutationFn: (werte: AblageFormular) => {
+      if (ausEingang) {
+        const bezug = bezugAusWert(werte.bezug);
+        return uebernimmEingang(einsatzId, ausEingang.id, {
+          title: werte.titel,
+          category: werte.kategorie,
+          ...(bezug ? { reference_type: bezug.typ, reference_id: bezug.id } : {}),
+        });
+      }
+      return fortschritt.begleite((onFortschritt) =>
+        legeDokumentAb(einsatzId, zuAblage(werte), onFortschritt),
+      );
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: einsatzKeys.dokumente(einsatzId) });
       void qc.invalidateQueries({ queryKey: einsatzKeys.etb(einsatzId) });
+      if (ausEingang)
+        void qc.invalidateQueries({ queryKey: einsatzKeys.dokumentEingang(einsatzId) });
       message.success('Dokument abgelegt');
+    },
+    // Schon übernommen oder verworfen: der Eingang zeigt danach den Stand des Servers.
+    onError: (e) => {
+      if (ausEingang && e instanceof ApiError && e.status === 409)
+        void qc.invalidateQueries({ queryKey: einsatzKeys.dokumentEingang(einsatzId) });
     },
   });
 
@@ -94,26 +126,43 @@ export default function DokumentAblegenModal({ einsatzId, offen, onSchliessen }:
       offen={offen}
       titel="Dokument ablegen"
       form={form}
-      onErfassen={(werte) => mutation.mutateAsync(zuAblage(werte))}
+      onErfassen={(werte) => mutation.mutateAsync(werte)}
+      initialValues={ausEingang ? { titel: titelAusDateiname(ausEingang.file_name) } : undefined}
       onFertig={schliessen}
       onAbbrechen={schliessen}
       laeuft={mutation.isPending}
       erfassenText="Ablegen"
     >
       <SpeicherFehler fehler={mutation.error} {...ablageFehlerKopf(mutation.error)} />
-      <UploadFortschrittAnzeige stand={mutation.isPending ? fortschritt.stand : null} />
-      {/* Dateifeld samt Vorab-Größenprüfung und Anfangsfokus: `components/DateiFeld`. */}
-      <DateiFeld
-        accept={DOKUMENT_ACCEPT}
-        onDateiWahl={(file) => {
-          const aktuell: string | undefined = form.getFieldValue('titel');
-          if (!aktuell || aktuell === autoTitel.current) {
-            const neu = file.name.replace(/\.[^.]+$/, '');
-            autoTitel.current = neu;
-            form.setFieldValue('titel', neu);
+      {ausEingang ? (
+        <Alert
+          type="info"
+          title={`Aus dem Eingang · ${eingangHerkunft(ausEingang)}`}
+          description={
+            <>
+              <div>{ausEingang.file_name}</div>
+              {ausEingang.note && <div>{ausEingang.note}</div>}
+            </>
           }
-        }}
-      />
+          style={{ marginBottom: token.margin }}
+        />
+      ) : (
+        <>
+          <UploadFortschrittAnzeige stand={mutation.isPending ? fortschritt.stand : null} />
+          {/* Dateifeld samt Vorab-Größenprüfung und Anfangsfokus: `components/DateiFeld`. */}
+          <DateiFeld
+            accept={DOKUMENT_ACCEPT}
+            onDateiWahl={(file) => {
+              const aktuell: string | undefined = form.getFieldValue('titel');
+              if (!aktuell || aktuell === autoTitel.current) {
+                const neu = file.name.replace(/\.[^.]+$/, '');
+                autoTitel.current = neu;
+                form.setFieldValue('titel', neu);
+              }
+            }}
+          />
+        </>
+      )}
       <Form.Item name="kategorie" label="Kategorie" rules={[pflicht('Kategorie')]}>
         <Select
           options={DOKUMENT_KATEGORIE_REIHENFOLGE.map((k) => ({

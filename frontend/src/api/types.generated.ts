@@ -477,6 +477,14 @@ export interface components {
          * @enum {string}
          */
         AbschnittLagezustand: "planmaessig" | "angespannt" | "kritisch";
+        /** @description Body der Übernahme: wie das Ablegen eines Dokuments, ohne Datei. */
+        AcceptBody: {
+            category?: string | null;
+            /** Format: int64 */
+            reference_id?: number | null;
+            reference_type?: string | null;
+            title?: string | null;
+        };
         /** @description Ein Adapter, wie die Verwaltung ihn zeigt. */
         AdapterAnzeige: {
             angehalten_at?: string | null;
@@ -2619,6 +2627,46 @@ export interface components {
         DiscardedReportSuggestions: {
             /** Format: int64 */
             discarded: number;
+        };
+        /** @description Der Eingang eines Einsatzes für die Dokumente-Seite. */
+        DocumentInbox: {
+            items: components["schemas"]["DocumentInboxItem"][];
+            /**
+             * @description Die Instanz nimmt Uploads von Externen an (über HTTPS oder mit dem Schalter
+             *     `--dokument-eingang-allow-http`). Ohne das ist „QR-Code für Externe“ gesperrt.
+             */
+            qr_ready: boolean;
+        };
+        /** @description Ein Eingang, wie die Dokumente-Seite ihn zeigt. Die Mitarbeit sieht nur ihre eigenen. */
+        DocumentInboxItem: {
+            /**
+             * Format: int64
+             * @description Das Dokument, das aus dem Eingang wurde.
+             */
+            document_id?: number | null;
+            /** @description Datei des Eingangs; nach der Übernahme die des Dokuments. */
+            file_name?: string | null;
+            /**
+             * Format: int64
+             * @description Wer abgelegt hat; bei einem Externen die Person, die den Code gezeigt hat.
+             */
+            filed_by_id: number;
+            filed_by_name?: string | null;
+            /** Format: int64 */
+            id: number;
+            mime?: string | null;
+            note?: string | null;
+            origin: components["schemas"]["InboxOrigin"];
+            /** @description Zeitpunkt im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC). */
+            received_at: string;
+            resolved_at?: string | null;
+            resolved_by_name?: string | null;
+            /** @description Name und Stelle des Absenders, nur bei `external`. */
+            sender_name?: string | null;
+            sender_unit?: string | null;
+            /** Format: int64 */
+            size?: number | null;
+            status: components["schemas"]["InboxStatus"];
         };
         /**
          * @description Eine Anlage auf dem Wire. `id` ist die **Linker-id**; die Datei ist nur über die Route des
@@ -5323,6 +5371,31 @@ export interface components {
             /** Format: int64 */
             uhs_neu: number;
         };
+        /** @description Ein Code der QR-Anzeige. Er verlässt den Server nur hier. */
+        InboxDisplayCode: {
+            code: string;
+            /** Format: int64 */
+            display_id: number;
+            /**
+             * Format: int64
+             * @description Nach so vielen Sekunden holt die Anzeige den nächsten Code.
+             */
+            renew_in_seconds: number;
+            /** @description Ende der Gültigkeit im Wire-Format (UTC). */
+            valid_until: string;
+        };
+        /**
+         * @description Woher ein Eingang kommt. In der Tabelle deutsch (`mitarbeit`, `extern`), siehe
+         *     [`InboxOrigin::db_wert`].
+         * @enum {string}
+         */
+        InboxOrigin: "staff" | "external";
+        /**
+         * @description Stand eines Eingangs. In der Tabelle deutsch (`offen`, `uebernommen`, `verworfen`), siehe
+         *     [`InboxStatus::db_wert`].
+         * @enum {string}
+         */
+        InboxStatus: "open" | "accepted" | "discarded";
         /**
          * @description Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt
          *     (`GET /api/incidents/{id}/storage`).
@@ -6664,7 +6737,7 @@ export interface components {
          *     die Emitter routen über `as_str()`, das Frontend filtert exakt auf diese Wire-Tags.
          * @enum {string}
          */
-        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "sprechgruppe" | "helfer_auftrag" | "lagged";
+        LiveEvent: "uhs" | "schaden" | "fahrzeug" | "material" | "tier" | "lage_zone" | "freies_zeichen" | "gefahr" | "einheit" | "abschnitt" | "person" | "personal" | "lagebericht" | "chat" | "erinnerung" | "auftrag" | "nachforderung" | "meldung" | "meldung_vorschlag" | "bereitstellungsraum" | "karte_bild" | "karte_fremdebene" | "etb" | "befehl" | "ausgang" | "lagebesprechung" | "fernmeldewesen" | "dokument" | "dokument_eingang" | "abloesung" | "betreuung" | "evakuierung" | "verpflegung" | "infotelefon" | "karten_ansicht" | "lage_snapshot" | "sofortmeldung" | "einsatz" | "mitglieder" | "benachrichtigung" | "praesenz" | "helfer" | "sprechgruppe" | "helfer_auftrag" | "lagged";
         /**
          * @description Wer einen übernommenen Meldungsvorschlag geschickt hat (LLH-2112): Adapter, Kennung und
          *     Name des Absenders im Fremdsystem, und ob das Fremdsystem die Nachricht als signiert meldet.
@@ -9622,7 +9695,7 @@ export interface components {
          *     24 h verwirft.
          * @enum {string}
          */
-        StorageArea: "documents" | "chat" | "etb" | "persons" | "damages" | "animals" | "uhs_files" | "uhs_plans" | "report_attachments" | "order_attachments" | "map_backgrounds" | "foreign_layers" | "layer_snapshots" | "removed" | "unassigned";
+        StorageArea: "documents" | "document_inbox" | "chat" | "etb" | "persons" | "damages" | "animals" | "uhs_files" | "uhs_plans" | "report_attachments" | "order_attachments" | "map_backgrounds" | "foreign_layers" | "layer_snapshots" | "removed" | "unassigned";
         /** @description Bytes und Dateien einer Ablage. */
         StorageAreaUsage: {
             area: components["schemas"]["StorageArea"];

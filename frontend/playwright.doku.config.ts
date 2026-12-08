@@ -112,8 +112,10 @@ export default defineConfig({
     {
       name: 'Backend',
       // `--demo-daten` schaltet `/api/demo-data` frei (src/AGENTS.md, Demo-Daten);
-      // `--kritis-extrakt false` wie im e2e-Lauf (kein Deutschland-Extrakt je Lauf).
-      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --demo-daten --lizenz-akzeptiert`,
+      // `--kritis-extrakt false` wie im e2e-Lauf (kein Deutschland-Extrakt je Lauf);
+      // `--dokument-eingang-allow-http`: der Lauf spricht kein TLS, ohne den Schalter wäre
+      // „QR-Code für Externe“ gesperrt (ADR-0170).
+      command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --demo-daten --dokument-eingang-allow-http --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

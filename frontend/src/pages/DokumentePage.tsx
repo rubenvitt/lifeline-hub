@@ -8,7 +8,16 @@ import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
 import { dokumentDownloadPfad, entferneDokument, listeDokumente } from '../api/dokumente';
 import type { Dokument } from '../api/types';
-import { darfImEinsatzSchreiben, darfOriginalLaden } from '../einsatz/schreibrecht';
+import {
+  darfImEinsatzErfassen,
+  darfImEinsatzSchreiben,
+  darfOriginalLaden,
+} from '../einsatz/schreibrecht';
+import { ladeDokumentEingang } from '../api/dokumentEingang';
+import EingangFlaeche from '../dokumente/eingang/EingangFlaeche';
+import InDenEingangModal from '../dokumente/eingang/InDenEingangModal';
+import MeineEingaenge from '../dokumente/eingang/MeineEingaenge';
+import QrAnzeige from '../dokumente/eingang/QrAnzeige';
 import { isBildMime, originalPfad } from '../api/anhangFassung';
 import { useAuth } from '../auth/AuthContext';
 import Datensicht, {
@@ -76,6 +85,10 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  */
 
 const rechteText = einsatzRechteGrund;
+
+/** Grund, warum „QR-Code für Externe“ gesperrt ist (Spec LLH-2292, „TLS-Bereitschaft“). */
+export const OHNE_HTTPS =
+  'Dieser Server ist nicht über HTTPS erreichbar; Externe könnten ihre Dateien unverschlüsselt senden.';
 
 /** EIN Folgesatz vor dem unumkehrbaren Schritt (LFH-1078). */
 const ENTFERNEN_TEXT = 'ETB-Nachweis bleibt.';
@@ -273,6 +286,8 @@ export default function DokumentePage() {
   const [inBearbeitung, setInBearbeitung] = useState<Dokument | null>(null);
   /** Rückfrage „Entfernen“ aus dem Kartenmenü (die Tabelle fragt per `Popconfirm`). */
   const [zuEntfernen, setZuEntfernen] = useState<Dokument | null>(null);
+  const [inDenEingangOffen, setInDenEingangOffen] = useState(false);
+  const [qrOffen, setQrOffen] = useState(false);
 
   // Live gehalten über den Einsatz-Stream (`dokument`-Ereignis → 'einsatz-dokumente').
   const einsatzQuery = useQuery({
@@ -282,6 +297,14 @@ export default function DokumentePage() {
   const dokumenteQuery = useQuery({
     queryKey: einsatzKeys.dokumente(einsatzId),
     queryFn: () => listeDokumente(einsatzId),
+  });
+  // Dokumenten-Eingang (LLH-2292): Führung sichtet alle, Mitarbeit sieht ihre eigenen. Der
+  // Beobachter bekäme 403 und fragt nicht.
+  const darfErfassenRoh = darfImEinsatzErfassen(einsatzQuery.data);
+  const eingangQuery = useQuery({
+    queryKey: einsatzKeys.dokumentEingang(einsatzId),
+    queryFn: () => ladeDokumentEingang(einsatzId),
+    enabled: darfErfassenRoh,
   });
 
   /*
@@ -366,6 +389,11 @@ export default function DokumentePage() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  // Mitarbeit legt in den Eingang statt in die Dokumente.
+  const legtInDenEingang = !darfSchreiben && darfImEinsatzErfassen(einsatz);
+  const eingaenge = eingangQuery.data?.items ?? [];
+  const offeneEingaenge = eingaenge.filter((e) => e.status === 'open');
+  const qrBereit = eingangQuery.data?.qr_ready === true;
 
   // Listenzustand — an der Stelle der Liste, gemessen an der Vollmenge.
   const alle = dokumenteQuery.data ?? [];
@@ -394,16 +422,33 @@ export default function DokumentePage() {
       }
       // Gesperrt statt fehlend: der Rechte-Hinweis darüber nennt den Grund.
       aktionen={
-        <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
-          Dokument ablegen
-        </Button>
+        legtInDenEingang ? (
+          <Button type="primary" onClick={() => setInDenEingangOffen(true)}>
+            In den Eingang legen
+          </Button>
+        ) : (
+          <>
+            {darfSchreiben && (
+              <Button
+                disabled={!qrBereit}
+                title={eingangQuery.isSuccess && !qrBereit ? OHNE_HTTPS : undefined}
+                onClick={() => setQrOffen(true)}
+              >
+                QR-Code für Externe
+              </Button>
+            )}
+            <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
+              Dokument ablegen
+            </Button>
+          </>
+        )
       }
       neueZeile={darfSchreiben ? () => setAblegenOffen(true) : undefined}
       hinweis={
         <SeitenHinweise
           fehler={entfernenMutation.error}
           fehlerTitel="Nicht entfernt"
-          rechteFehlt={!darfSchreiben}
+          rechteFehlt={!darfSchreiben && !legtInDenEingang}
           rechteText={rechteText(einsatz.status)}
         />
       }
@@ -417,6 +462,8 @@ export default function DokumentePage() {
       ) : (
         <>
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Dokument" />
+          {darfSchreiben && <EingangFlaeche einsatzId={einsatzId} eingaenge={offeneEingaenge} />}
+          {legtInDenEingang && <MeineEingaenge eingaenge={eingaenge} />}
           {standVeraltet && (
             <SeitenStandVeraltet onWiederholen={() => void dokumenteQuery.refetch()} />
           )}
@@ -441,6 +488,21 @@ export default function DokumentePage() {
         offen={ablegenOffen}
         onSchliessen={() => setAblegenOffen(false)}
       />
+      {legtInDenEingang && (
+        <InDenEingangModal
+          einsatzId={einsatzId}
+          offen={inDenEingangOffen}
+          onSchliessen={() => setInDenEingangOffen(false)}
+        />
+      )}
+      {qrOffen && darfSchreiben && (
+        <QrAnzeige
+          einsatzId={einsatzId}
+          einsatzName={einsatz.bezeichnung}
+          eingaenge={eingaenge}
+          onSchliessen={() => setQrOffen(false)}
+        />
+      )}
       <DokumentBearbeitenModal
         einsatzId={einsatzId}
         dokument={darfSchreiben ? inBearbeitung : null}

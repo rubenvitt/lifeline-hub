@@ -298,7 +298,7 @@ function lese403Pruefen(methode: string, pfad: string): boolean {
   return methode === 'GET' && pfad !== ME_PFAD;
 }
 
-async function fehlerWerfen(res: Response, lese403: boolean): Promise<never> {
+async function fehlerWerfen(res: Response, lese403: boolean, ohneSitzung = false): Promise<never> {
   // 412 heißt: die Sitzung gehört (vielleicht) nicht mehr dem Benutzer, den dieser Tab zeigt.
   // Nie abmelden — nur prüfen lassen; das entscheidet der AuthProvider (LFH-387).
   // 403 auf eine Leseanfrage ebenso (LLH-1360): Leseanfragen sind nicht an den Benutzer gebunden
@@ -335,7 +335,13 @@ async function fehlerWerfen(res: Response, lese403: boolean): Promise<never> {
   } catch {
     // keine JSON-Antwort — generische Meldung beibehalten
   }
-  throw new ApiError(res.status, message, { vomAnwendungsserver, zeilen, grund, details });
+  throw new ApiError(res.status, message, {
+    vomAnwendungsserver,
+    zeilen,
+    grund,
+    details,
+    ohneSitzung,
+  });
 }
 
 /** Fetch wirft bei einem Leitungsfehler `TypeError`, bei Abbruch je nach Browser
@@ -592,6 +598,12 @@ export interface UploadMitFortschrittOptionen extends UploadOptionen {
    */
   timeoutMs?: number;
   onFortschritt?: (stand: UploadFortschritt) => void;
+  /**
+   * Upload ohne Sitzung mit einem Code als `Authorization: Bearer` (Dokumenten-Eingang für
+   * Externe, LLH-2292): ohne Schreibköpfe der Sitzung, und eine 401 meldet keine abgelaufene
+   * Anmeldung (`ohneSitzung`).
+   */
+  bearer?: string;
 }
 
 /**
@@ -637,9 +649,13 @@ export function apiUploadMitFortschritt<T>(
       frist = setTimeout(() => xhr.abort(), ms);
     };
     xhr.open(optionen.methode ?? 'POST', pfad);
-    xhr.withCredentials = true;
+    xhr.withCredentials = optionen.bearer == null;
     xhr.timeout = 0;
-    for (const [name, wert] of Object.entries(schreibKoepfe())) xhr.setRequestHeader(name, wert);
+    if (optionen.bearer != null) {
+      xhr.setRequestHeader('Authorization', `Bearer ${optionen.bearer}`);
+    } else {
+      for (const [name, wert] of Object.entries(schreibKoepfe())) xhr.setRequestHeader(name, wert);
+    }
 
     xhr.upload.addEventListener('progress', (e) => {
       if (!uebertragen && e.loaded > gesendetBytes) {
@@ -675,7 +691,11 @@ export function apiUploadMitFortschritt<T>(
         return;
       }
       const body = OHNE_BODY.has(xhr.status) ? null : xhr.responseText;
-      fehlerWerfen(new Response(body, { status: xhr.status }), false).catch(reject);
+      fehlerWerfen(
+        new Response(body, { status: xhr.status }),
+        false,
+        optionen.bearer != null,
+      ).catch(reject);
     });
 
     setzeFrist(UPLOAD_STALL_TIMEOUT_MS);

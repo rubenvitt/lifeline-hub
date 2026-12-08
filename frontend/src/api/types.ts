@@ -874,6 +874,12 @@ export type WetterSymbol = S['WetterSymbol'];
 // ============================== LFH-632 Dokumentenablage ==============================
 export type Dokument = S['DokumentAnzeige'];
 export type DokumentKategorie = S['DokumentKategorie'];
+// Dokumenten-Eingang (LLH-2292).
+export type DocumentInbox = S['DocumentInbox'];
+export type DocumentInboxItem = S['DocumentInboxItem'];
+export type InboxDisplayCode = S['InboxDisplayCode'];
+export type InboxOrigin = S['InboxOrigin'];
+export type InboxStatus = S['InboxStatus'];
 
 // ============================== LFH-549 Funktionskatalog ==============================
 export type Fuehrungsfunktion = S['Fuehrungsfunktion'];

@@ -159,6 +159,7 @@ import {
   KOPPELN_PFAD,
   HELFER_PFAD,
   EXTERN_PFAD,
+  EINGANG_PFAD,
   KOPPLUNG_BEENDET_PFAD,
 } from './routing/deeplinks';
 import LiveStatusBanner from './live/LiveStatusBanner';
@@ -176,6 +177,7 @@ const GeraetAbschnittKarte = lazy(() => import('./geraet/GeraetAbschnittKarte'))
 // Hilfe (LFH-1096): eigener Chunk mit den Kapiteltexten; der Service Worker hält ihn vor.
 const HilfePage = lazy(() => import('./hilfe/HilfePage'));
 const LagebildExternPage = lazy(() => import('./extern/LagebildExternPage'));
+const DokumentEingangPage = lazy(() => import('./extern/DokumentEingangPage'));
 const NeuigkeitenPage = lazy(() => import('./neuigkeiten/NeuigkeitenPage'));
 // Vorplanung ohne Einsatz (LLH-1586): eigener Chunk, nur Planer kommen hierher.
 const PlanungenPage = lazy(() => import('./planung/PlanungenPage'));
@@ -351,6 +353,15 @@ export const appRouten = createRoutesFromElements(
       element={
         <Suspense fallback={null}>
           <LagebildExternPage />
+        </Suspense>
+      }
+    />
+    {/* Dokumenten-Eingang für Externe (LLH-2292): ohne Sitzung, der Code steht im Fragment. */}
+    <Route
+      path={EINGANG_PFAD}
+      element={
+        <Suspense fallback={null}>
+          <DokumentEingangPage />
         </Suspense>
       }
     />

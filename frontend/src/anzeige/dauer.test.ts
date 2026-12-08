@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import faelle from './dauer.faelle.json';
-import { dauer, dauerAusgeschrieben, dauerZwischen, relativ, vorText } from './dauer';
+import { dauer, dauerAusgeschrieben, dauerZwischen, relativ, restMinSek, vorText } from './dauer';
 
 const MIN = 60_000;
 
@@ -82,5 +82,13 @@ describe('Ausgeschriebene Dauer für Vorlesehilfen', () => {
     expect(dauerAusgeschrieben(40)).toBe('40 Minuten');
     expect(dauerAusgeschrieben(60)).toBe('1 Stunde');
     expect(dauerAusgeschrieben(312)).toBe('5 Stunden 12 Minuten');
+  });
+});
+
+describe('Restzeit eines Takts (QR-Anzeige, LLH-2292)', () => {
+  it('schreibt Minuten und Sekunden', () => {
+    expect(restMinSek(432)).toBe('7:12');
+    expect(restMinSek(5)).toBe('0:05');
+    expect(restMinSek(-3)).toBe('0:00');
   });
 });

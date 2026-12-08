@@ -52,6 +52,9 @@ const ERLAUBT: readonly string[] = [
   'Einheit bilden',
   'Bilden',
   'Ablegen',
+  // Dokumenten-Eingang (LLH-2292): die Mitarbeit legt eine Datei vor die Ablage, der Knopf nennt
+  // die Folge wie „Ablegen“.
+  'In den Eingang legen',
   'Heraufstufen',
   'Koppeln',
   'Eintragen',

@@ -45,6 +45,12 @@ export function dauer(minuten: number, opts: DauerOptionen = {}): string {
   return rest === 0 ? `${stunden} h` : `${stunden} h ${zwei(rest)} min`;
 }
 
+/** Restzeit eines Takts in Minuten und Sekunden: „7:12“, „0:05“ (QR-Anzeige, LLH-2292). */
+export function restMinSek(sekunden: number): string {
+  const ganz = Math.max(0, Math.floor(sekunden));
+  return `${Math.floor(ganz / 60)}:${zwei(ganz % 60)}`;
+}
+
 /** Vorwort einer relativen Angabe: vergangen, andauernd, kommend, verbleibend. */
 export type Vorwort = 'vor' | 'seit' | 'in' | 'noch';
 
