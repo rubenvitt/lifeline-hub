@@ -294,7 +294,7 @@ mod tests {
         // So 24.03.2030 10:00 MEZ (09:00 UTC) → So 31.03.2030 10:00 MESZ (08:00 UTC).
         assert_eq!(
             verschiebe(utc("2030-03-24 09:00:00"), Berlin, 7).unwrap(),
-            utc("2030-03-30 08:00:00")
+            utc("2030-03-31 08:00:00")
         );
     }
 
