@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { listeBenutzer } from '../../api/benutzer';
 import { bestimmeEinsatzleitung } from '../../api/einsaetze';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import { EINSATZ_RECHT } from '../../einsatz/rollenVokabular';
 import { Select } from '../../components/Select';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { Stapel } from '../../components/instrument';
@@ -11,6 +12,11 @@ import { Stapel } from '../../components/instrument';
 interface Props {
   einsatzId: number;
 }
+
+/** Die Rechte, die ohne Einsatzleitung niemand mehr trägt (Banner). */
+const FEHLENDE_RECHTE = (['incident:members', 'incident:devices', 'incident:close'] as const)
+  .map((recht) => `„${EINSATZ_RECHT[recht]}“`)
+  .join(', ');
 
 /**
  * Rückweg für einen Einsatz ohne aktive Einsatzleitung (LLH-2198, Entwurf D3): der System-Admin
@@ -45,8 +51,8 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
       description={
         <Stapel abstand="xs" ausrichten="start">
           <span>
-            Abschließen, Mitglieder und Geräte verwaltet nur die Einsatzleitung. Ein Admin der
-            Organisation bestimmt eine neue; das ETB hält es fest.
+            Ohne sie fehlt, wer {FEHLENDE_RECHTE} darf. Ein Admin der Organisation bestimmt eine
+            neue; das ETB hält es fest.
           </span>
           {/* Mindestbreite an der Hülle, nicht am Feld (Feld-Wächter, Vorbild StichworteTab). */}
           <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>

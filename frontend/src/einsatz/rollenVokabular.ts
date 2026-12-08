@@ -128,13 +128,13 @@ export const NUR_BETREIBER = 'nur Betreiber';
 /**
  * Stufe der Modulsperre, von offen nach eng; `frei` steht für „keine Stufe“ (Wire: `null`). Die
  * Darf-Zeile nennt, wer das Modul öffnet (Spec `modul-freigabe`, Archiv: „Führung im Einsatz“
- * zählt die Rolle im Einsatz mit, „Führungskraft der Organisation“ nur die Org-Rolle).
+ * zählt das Recht „Zur Führung gehören“ mit, „Führungskraft der Organisation“ nur die Org-Rolle).
  */
 export const MODUL_STUFE: Record<BenoetigteRolle | 'frei', RollenBegriff> = {
   frei: { name: 'Frei (alle)', darf: 'alle, die den Einsatz sehen' },
   einsatzfuehrung: {
     name: 'Führung im Einsatz',
-    darf: 'Einsatzleitung, Führungspersonal, Führungskraft der Organisation, System-Admin',
+    darf: `alle mit „${EINSATZ_RECHT['incident:leadership']}“, Führungskraft der Organisation, System-Admin`,
   },
   fuehrungskraft: {
     name: 'Führungskraft der Organisation',
