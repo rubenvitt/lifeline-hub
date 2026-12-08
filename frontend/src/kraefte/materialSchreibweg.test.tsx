@@ -122,6 +122,7 @@ const ORTE: Ort[] = [
     host: (hier) => (
       <MaterialTab
         einsatzId={1}
+        einsatz={einsatzFixture()}
         uhs={{ id: 3, status: 'aktiv', material: [hier] } as unknown as UhsDetail}
         schreibgeschuetzt={false}
       />

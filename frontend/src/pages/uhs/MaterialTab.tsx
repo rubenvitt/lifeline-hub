@@ -5,6 +5,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import type { UhsDetail } from '../../api/types';
 import { useAuthOptional } from '../../auth/AuthContext';
 import { istKeyFreigegeben, istSprungGesperrt } from '../../einsatz/modulRegistry';
+import { darfImEinsatzSchreiben, type EinsatzSchreibkontext } from '../../einsatz/schreibrecht';
 import { SprungKnopf } from '../../components/Sprung';
 import { useRollen } from '../../components/instrument';
 import MaterialAmOrt from '../../kraefte/MaterialAmOrt';
@@ -12,6 +13,8 @@ import { nachforderungenPfad } from '../../routing/deeplinks';
 
 interface Props {
   einsatzId: number;
+  /** Für die Rechte in Material und Nachforderungen (LLH-2525); am Gerät `null`. */
+  einsatz: EinsatzSchreibkontext;
   uhs: UhsDetail;
   schreibgeschuetzt: boolean;
 }
@@ -21,7 +24,8 @@ interface Props {
  * Ort. Die Posten kommen aus dem UHS-Detail (`uhs.material`), das auch Leser ohne Materialrecht
  * bekommen (LLH-1182) und das die Live-Meldung `material` nachlädt. Das Angebot von „Material
  * zuordnen …“ kommt aus der Materialliste: nur mit Schreibrecht und Freigabe Material abgefragt,
- * nie am Gerät.
+ * nie am Gerät. Zuordnen und Lösen schreiben in Material: ohne Schreibrecht dort (eigene Rolle)
+ * fehlen sie, die Posten stehen lesend (LLH-2525).
  *
  * Ein Gerät (UHS-Laptop) liest nur das Material seiner UHS: die Einsatzliste ist ihm verwehrt
  * (403), Zuordnen und Lösen ebenso (LFH-892). Bis `/me` sagt, ob ein Gerät angemeldet ist, bleibt
@@ -32,8 +36,9 @@ interface Props {
  *
  * „Fehlmenge melden“ (LLH-1133 D5) steht nur hier, an der UHS: ein Sprung in die Erfassung einer
  * Nachforderung, vorbelegt mit der Art Material und der UHS in der Begründung. Bezeichnung und
- * Anzahl trägt die Person ein. Ohne Schreibrecht oder Freigabe Nachforderungen fehlt er (nicht
- * gesperrt: die Erfassung dort ließe sich ohnehin nicht öffnen).
+ * Anzahl trägt die Person ein. Ohne Schreibrecht in der UHS oder in Nachforderungen (LLH-2525) oder
+ * ohne Freigabe Nachforderungen fehlt er (nicht gesperrt: die Erfassung dort ließe sich ohnehin
+ * nicht öffnen).
  *
  * Ohne Sortieren und Filtern (LLH-1096, Ausnahme mit Grund): `MaterialAmOrt` ist keine
  * Vergleichsliste, sondern der eine Baustein für Material an einem Ort (Einheit, Fahrzeug, UHS,
@@ -51,11 +56,13 @@ export function fehlmengeBegruendung(bezeichnung: string): string {
     : `Fehlmenge UHS «${bezeichnung}»`;
 }
 
-export default function MaterialTab({ einsatzId, uhs, schreibgeschuetzt }: Props) {
+export default function MaterialTab({ einsatzId, einsatz, uhs, schreibgeschuetzt }: Props) {
   const auth = useAuthOptional();
   const { token } = useRollen();
   const nurLesen = auth != null && (auth.laedt || auth.geraet != null);
   const darfSchreiben = !schreibgeschuetzt && !nurLesen;
+  // Zuordnen und Lösen gehen an `EinsatzSchreibzugriff<Material>` (LLH-2525).
+  const darfMaterial = darfSchreiben && darfImEinsatzSchreiben(einsatz, 'material');
 
   // Derselbe Schlüssel wie `useModulFreigaben`; der Abruf hier sagt zusätzlich, ob sie feststehen.
   const freigabenQuery = useQuery({
@@ -69,12 +76,15 @@ export default function MaterialTab({ einsatzId, uhs, schreibgeschuetzt }: Props
   const materialQuery = useQuery({
     queryKey: einsatzKeys.material(einsatzId),
     queryFn: () => listEinsatzMaterial(einsatzId),
-    enabled: darfSchreiben && freigabenFest && materialFrei,
+    enabled: darfMaterial && freigabenFest && materialFrei,
   });
 
   // Bekannt freigegeben, nicht „unbekannt heißt offen“: der Sprung erschiene sonst und fiele weg.
+  // Die Erfassung dort legt eine Nachforderung an: Schreibrecht dort (LLH-2525).
   const fehlmengeMelden =
-    darfSchreiben && istKeyFreigegeben('nachforderungen', freigabenQuery.data);
+    darfSchreiben &&
+    istKeyFreigegeben('nachforderungen', freigabenQuery.data) &&
+    darfImEinsatzSchreiben(einsatz, 'nachforderungen');
 
   return (
     <>
@@ -82,8 +92,8 @@ export default function MaterialTab({ einsatzId, uhs, schreibgeschuetzt }: Props
         einsatzId={einsatzId}
         ort={{ art: 'uhs', id: uhs.id }}
         posten={uhs.material}
-        angebot={darfSchreiben && materialFrei ? materialQuery : undefined}
-        darfSchreiben={darfSchreiben}
+        angebot={darfMaterial && materialFrei ? materialQuery : undefined}
+        darfSchreiben={darfMaterial}
         materialFrei={materialFrei}
         loesenText="Lösen"
         sperrgrund={

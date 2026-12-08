@@ -52,14 +52,14 @@ const ANDERE_STELLE = nf({ id: 4, art: 'Hygieneartikel', betreuungsstelle_id: 9 
 const EINSATZWEIT = nf({ id: 5, art: 'RTW', betreuungsstelle_id: undefined });
 
 function zeige(
-  props: Partial<{ freigaben: ReturnType<typeof freigabenFixture>; darfSchreiben: boolean }> = {},
+  props: Partial<{ freigaben: ReturnType<typeof freigabenFixture>; darfAnfordern: boolean }> = {},
 ) {
   return renderMitProviders(
     <StelleBedarf
       einsatzId={1}
       stelleId={8}
       freigaben={'freigaben' in props ? props.freigaben : freigabenFixture()}
-      darfSchreiben={props.darfSchreiben ?? true}
+      darfAnfordern={props.darfAnfordern ?? true}
     />,
   );
 }
@@ -121,7 +121,7 @@ describe('StelleBedarf — Paneel „Bedarf“ der Detailseite (LLH-1082)', () =
   });
 
   it('ohne Schreibrecht kein „Bedarf anfordern“, die Liste bleibt', async () => {
-    zeige({ darfSchreiben: false });
+    zeige({ darfAnfordern: false });
     const paneel = await screen.findByRole('region', { name: 'Bedarf' });
     await within(paneel).findByRole('link', { name: 'Dolmetscher' });
     expect(within(paneel).queryByRole('link', { name: /Bedarf anfordern/ })).toBeNull();

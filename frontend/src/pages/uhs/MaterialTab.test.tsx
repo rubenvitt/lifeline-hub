@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '../../test/server';
-import { freigabenFixture } from '../../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { renderMitProviders } from '../../test/utils';
 import type { EinsatzMaterial, MaterialStatus, ModulFreigaben, UhsDetail } from '../../api/types';
 import MaterialTab, { fehlmengeBegruendung } from './MaterialTab';
@@ -107,6 +107,7 @@ function render({
   storniertAt = null,
   freigaben = freigabenFixture(),
   listeKaputt = false,
+  rechte,
   patch,
 }: {
   hier?: EinsatzMaterial[];
@@ -116,6 +117,8 @@ function render({
   storniertAt?: string | null;
   freigaben?: ModulFreigaben;
   listeKaputt?: boolean;
+  /** Rechte einer eigenen Rolle; ohne Angabe die der Einsatzleitung. */
+  rechte?: string[];
   patch?: Parameters<typeof http.patch>[1];
 } = {}) {
   const patches: Patch[] = [];
@@ -142,6 +145,7 @@ function render({
     ...renderMitProviders(
       <MaterialTab
         einsatzId={1}
+        einsatz={einsatzFixture(rechte ? { meine_rechte: rechte } : {})}
         uhs={uhsMit(hier, status, storniertAt)}
         schreibgeschuetzt={schreibgeschuetzt}
       />,
@@ -395,6 +399,30 @@ describe('MaterialTab · Fehlmenge melden', () => {
   });
 });
 
+/** Zuordnen und Lösen schreiben in Material, „Fehlmenge melden“ legt eine Nachforderung an: eine
+ *  eigene Rolle ohne Schreibrecht dort sieht diese Wege nicht (LLH-2525). */
+describe('MaterialTab · Rechte der Zielmodule (LLH-2525)', () => {
+  it('eigene Rolle ohne Schreibrecht in Material: Posten lesend, kein Zuordnen, kein Lösen', async () => {
+    const { abrufe } = render({ rechte: ['module:unfallhilfsstellen:write'] });
+    await waitFor(() => expect(zeile('Trage')).toBeInTheDocument());
+    // Bedienelemente kämen erst nach `/me` und den Freigaben: kurz abwarten.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('combobox', { name: 'Material zuordnen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trage lösen' })).toBeNull();
+    expect(abrufe).toEqual([]);
+  });
+
+  it('eigene Rolle ohne Schreibrecht in Nachforderungen: Zuordnen ja, „Fehlmenge melden“ nein', async () => {
+    const { abrufe } = render({
+      rechte: ['module:unfallhilfsstellen:write', 'module:material:write'],
+    });
+    // Die Materialliste fragt erst, wenn die Freigaben feststehen; dann stünde auch der Sprung.
+    await waitFor(() => expect(abrufe).toContain('material'));
+    await waitFor(() => expect(auswahl()).toBeEnabled());
+    expect(screen.queryByRole('link', { name: /Fehlmenge melden/ })).toBeNull();
+  });
+});
+
 /** Der UHS-Laptop liest das Material seiner UHS nur (LFH-892, Spec `material-am-ort`). */
 describe('MaterialTab · Gerät (UHS-Laptop)', () => {
   it('zeigt die Posten ohne Bedienelemente und fragt weder Liste noch Freigaben ab', async () => {
@@ -411,7 +439,12 @@ describe('MaterialTab · Gerät (UHS-Laptop)', () => {
       }),
     );
     renderMitProviders(
-      <MaterialTab einsatzId={1} uhs={uhsMit([verortet])} schreibgeschuetzt={false} />,
+      <MaterialTab
+        einsatzId={1}
+        einsatz={einsatzFixture()}
+        uhs={uhsMit([verortet])}
+        schreibgeschuetzt={false}
+      />,
       { route: '/geraet/3/uhs/3' },
     );
     // Die Sitzung des Geräts kommt mit `/me`; bis dahin ist der Reiter nur lesend.
