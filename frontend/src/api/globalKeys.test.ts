@@ -197,10 +197,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 60 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 61 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(60);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(60);
+    expect(werte).toHaveLength(61);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(61);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

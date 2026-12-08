@@ -1048,6 +1048,37 @@
           "kritisch"
         ]
       },
+      "AcceptBody": {
+        "type": "object",
+        "description": "Body der Übernahme: wie das Ablegen eines Dokuments, ohne Datei.",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reference_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AdapterAnzeige": {
         "type": "object",
         "description": "Ein Adapter, wie die Verwaltung ihn zeigt.",
@@ -6492,6 +6523,123 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "DocumentInbox": {
+        "type": "object",
+        "description": "Der Eingang eines Einsatzes für die Dokumente-Seite.",
+        "required": [
+          "items",
+          "qr_ready"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentInboxItem"
+            }
+          },
+          "qr_ready": {
+            "type": "boolean",
+            "description": "Die Instanz nimmt Uploads von Externen an (über HTTPS oder mit dem Schalter\n`--dokument-eingang-allow-http`). Ohne das ist „QR-Code für Externe“ gesperrt."
+          }
+        }
+      },
+      "DocumentInboxItem": {
+        "type": "object",
+        "description": "Ein Eingang, wie die Dokumente-Seite ihn zeigt. Die Mitarbeit sieht nur ihre eigenen.",
+        "required": [
+          "id",
+          "origin",
+          "filed_by_id",
+          "received_at",
+          "status"
+        ],
+        "properties": {
+          "document_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Das Dokument, das aus dem Eingang wurde."
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Datei des Eingangs; nach der Übernahme die des Dokuments."
+          },
+          "filed_by_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wer abgelegt hat; bei einem Externen die Person, die den Code gezeigt hat."
+          },
+          "filed_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/InboxOrigin"
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Zeitpunkt im Wire-Format `JJJJ-MM-TT HH:MM:SS` (UTC)."
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sender_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name und Stelle des Absenders, nur bei `external`."
+          },
+          "sender_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InboxStatus"
           }
         }
       },
@@ -13295,6 +13443,51 @@
           }
         }
       },
+      "InboxDisplayCode": {
+        "type": "object",
+        "description": "Ein Code der QR-Anzeige. Er verlässt den Server nur hier.",
+        "required": [
+          "display_id",
+          "code",
+          "valid_until",
+          "renew_in_seconds"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "display_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "renew_in_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Nach so vielen Sekunden holt die Anzeige den nächsten Code."
+          },
+          "valid_until": {
+            "type": "string",
+            "description": "Ende der Gültigkeit im Wire-Format (UTC)."
+          }
+        }
+      },
+      "InboxOrigin": {
+        "type": "string",
+        "description": "Woher ein Eingang kommt. In der Tabelle deutsch (`mitarbeit`, `extern`), siehe\n[`InboxOrigin::db_wert`].",
+        "enum": [
+          "staff",
+          "external"
+        ]
+      },
+      "InboxStatus": {
+        "type": "string",
+        "description": "Stand eines Eingangs. In der Tabelle deutsch (`offen`, `uebernommen`, `verworfen`), siehe\n[`InboxStatus::db_wert`].",
+        "enum": [
+          "open",
+          "accepted",
+          "discarded"
+        ]
+      },
       "IncidentRole": {
         "type": "object",
         "description": "Eine Einsatzrolle, wie Verwaltung und Reiter „Zugriff“ sie zeigen: mitgeliefert (`builtin`)\noder eigene der Org (`id`).",
@@ -16616,6 +16809,7 @@
           "lagebesprechung",
           "fernmeldewesen",
           "dokument",
+          "dokument_eingang",
           "abloesung",
           "betreuung",
           "evakuierung",
@@ -24117,6 +24311,7 @@
         "description": "Wo die Bytes eines Einsatzes liegen. `removed` ist weich Entferntes (Linker gelöscht,\nChat-Nachricht als Tombstone, von der Schwärzung zur Entfernung vorgesehen): es bleibt bis\nzur Schwärzung gespeichert. `unassigned` sind Uploads ohne Bindung, die der Sweep nach\n24 h verwirft.",
         "enum": [
           "documents",
+          "document_inbox",
           "chat",
           "etb",
           "persons",

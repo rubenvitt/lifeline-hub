@@ -82,7 +82,12 @@ describe('EinsatzrollenTab', () => {
     expect(gesendet[0]).toEqual({
       name: 'Mitarbeit (Kopie)',
       description: null,
-      permissions: ['module:etb:record', 'module:chat:record', 'module:meldungen:record'],
+      permissions: [
+        'module:etb:record',
+        'module:dokumente:record',
+        'module:chat:record',
+        'module:meldungen:record',
+      ],
     });
   });
 

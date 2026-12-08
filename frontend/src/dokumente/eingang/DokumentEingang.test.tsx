@@ -9,6 +9,7 @@ import { benutzerFixture } from '../../test/fixtures';
 import { FakeEventSource } from '../../test/eventSource';
 import { waehle } from '../../test/auswahlListe';
 import DokumentePage, { OHNE_HTTPS, OHNE_HTTPS_KURZ } from '../../pages/DokumentePage';
+import { rechteFuer } from '../../test/rechte';
 import { eingangHerkunft, titelAusDateiname } from './herkunft';
 
 beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
@@ -19,6 +20,7 @@ const einsatz = (meine_rolle: string) => ({
   bezeichnung: 'ÜBUNG – Starkregen Musterstadt',
   status: 'aktiv',
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   org_id: 5,
 });
 
