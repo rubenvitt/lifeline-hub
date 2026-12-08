@@ -27,6 +27,7 @@ vi.mock('../../api/einsaetze', () => ({
 
 import { ladeEinsatz, ladeEinstellungen, speichereEinstellungen } from '../../api/einsaetze';
 import { ApiError } from '../../api/client';
+import { rechteFuer } from '../../test/rechte';
 
 const BASIS = {
   einsatz_id: 1,
@@ -86,6 +87,7 @@ describe('EinsatzAllgemein', () => {
       status: 'aktiv',
       org_id: 1,
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(speichereEinstellungen).mockResolvedValue({} as never);
     benutzerRolle.wert = 'admin';
@@ -255,16 +257,13 @@ describe('EinsatzAllgemein', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(BASIS as never);
 
     rendern();
 
-    expect(
-      await screen.findByText(
-        'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Kopfdaten und Einstellungen“')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   });
 
@@ -276,16 +275,13 @@ describe('EinsatzAllgemein', () => {
       status: 'aktiv',
       org_id: 1,
       meine_rolle: null,
+      meine_rechte: [],
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(BASIS as never);
 
     rendern();
 
-    expect(
-      await screen.findByText(
-        'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Kopfdaten und Einstellungen“')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   });
 
@@ -296,6 +292,7 @@ describe('EinsatzAllgemein', () => {
       status: 'aktiv',
       org_id: 1,
       meine_rolle: null,
+      meine_rechte: [],
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(BASIS as never);
 
@@ -303,11 +300,7 @@ describe('EinsatzAllgemein', () => {
 
     await aendereZeitzone();
     expect(await screen.findByRole('button', { name: 'Speichern' })).toBeEnabled();
-    expect(
-      screen.queryByText(
-        'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-      ),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('ohne Recht „Kopfdaten und Einstellungen“')).not.toBeInTheDocument();
   });
 
   it('nennt einen gescheiterten Speicherversuch dauerhaft auf der Seite (H14)', async () => {

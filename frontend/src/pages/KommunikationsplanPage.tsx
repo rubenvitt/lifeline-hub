@@ -596,7 +596,7 @@ export default function KommunikationsplanPage() {
     setDialog(d);
   };
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen');
   const mitAktionen = darfSchreiben && !druckt;
   const aktionen = useMemo(
     () =>

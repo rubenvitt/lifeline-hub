@@ -610,12 +610,12 @@ export interface components {
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0439_admin_audit_einsatzrolle.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
          */
-        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt";
+        AdminAktion: "benutzer_angelegt" | "benutzer_deaktiviert" | "benutzer_reaktiviert" | "rolle_geaendert" | "zweitfaktor_zurueckgesetzt" | "anmeldeweg_aktiviert" | "anmeldeweg_deaktiviert" | "sitzung_beendet" | "einmalpasswort_vergeben" | "lesezugang_angelegt" | "lesezugang_widerrufen" | "instanz_code_ausgestellt" | "instanz_code_eingeloest" | "instanz_zertifikat_gewechselt" | "instanz_adresse_geaendert" | "instanz_gekoppelt" | "instanz_kopplung_widerrufen" | "instanz_kopplung_vom_gegenueber_widerrufen" | "unterschrift_registriert" | "unterschrift_gegengezeichnet" | "unterschrift_widerrufen" | "unterschrift_abgelehnt" | "unterschrift_bestaetigt" | "unterschrift_zurueckgewiesen" | "fuehrung_notuebernahme" | "fuehrung_verworfen" | "fuehrung_widerspruch" | "instanz_elw_verloren" | "archiv_schluessel_eingetragen" | "archiv_schluessel_geprueft" | "archiv_schluessel_entfernt" | "archiv_heruntergeladen" | "archiv_eingespielt" | "archiv_person_geschwaerzt" | "archiv_durchsucht" | "maschinenzugang_angelegt" | "maschinenzugang_code_ausgestellt" | "maschinenzugang_schluessel_gebunden" | "maschinenzugang_geaendert" | "maschinenzugang_widerrufen" | "einwurf_zugang_angelegt" | "einwurf_zugang_schluessel_gewechselt" | "einwurf_zugang_widerrufen" | "maschinenzugang_webhook_angelegt" | "maschinenzugang_webhook_geaendert" | "maschinenzugang_webhook_entfernt" | "maschinenzugang_webhook_wieder_aufgenommen" | "maschinenzugang_webhook_lan_erlaubt" | "maschinenzugang_webhook_lan_entzogen" | "maschinenzugang_webhook_pin_gesetzt" | "maschinenzugang_webhook_pin_entfernt" | "maschinenzugang_webhook_zertifikat_abgerufen" | "adapter_angelegt" | "adapter_geaendert" | "adapter_geloescht" | "adapter_geheimnis_gesetzt" | "adapter_geheimnis_entfernt" | "adapter_lan_erlaubt" | "adapter_lan_entzogen" | "adapter_angehalten" | "adapter_fortgesetzt" | "fremdebenen_lan_erlaubt" | "fremdebenen_lan_entzogen" | "ortung_eingeschaltet" | "ortung_ausgeschaltet" | "ortung_personen_eingeschaltet" | "ortung_personen_ausgeschaltet" | "aufbewahrung_frist_geaendert" | "skelett_frist_geaendert" | "nachbereitung_frist_geaendert" | "sicherung_heruntergeladen" | "einsatzleitung_bestimmt" | "passkeys_entfernt" | "helfergeraet_einladung_angelegt" | "helfergeraet_einladung_widerrufen" | "helfergeraet_freigeschaltet" | "helfergeraet_abgelehnt" | "helfergeraet_gesperrt" | "helfergeraet_entsperrt" | "helfergeraet_entfernt" | "einsatzrolle_angelegt" | "einsatzrolle_geaendert" | "einsatzrolle_geloescht";
         /**
          * @description Geteilte externe Adressat-Kategorie für Nachforderung (`adressat_kategorie`) und Auftrag
          *     (`extern_kategorie`) (Schema-Anker für die OpenAPI-Union, LFH-120).
@@ -2397,6 +2397,14 @@ export interface components {
                 status: "failed";
             };
         };
+        /** @description Ein Recht im Katalog. Beschriftungen führt die Oberfläche. */
+        CatalogPermission: {
+            key: string;
+            /** @description `record` oder `write` bei Modulrechten. */
+            level?: string | null;
+            /** @description Modulschlüssel bei Modulrechten. */
+            module?: string | null;
+        };
         /** @description Öffentliche Darstellung eines Chat-Kanals. */
         ChatKanalAnzeige: {
             archiviert_at?: string | null;
@@ -3133,7 +3141,23 @@ export interface components {
              */
             meine_funktion_bezeichnung?: string | null;
             meine_funktion_code?: components["schemas"]["Fuehrungsfunktion"] | null;
+            /**
+             * @description Wirksame Rechte des Abfragenden in diesem Einsatz als Wire-Schlüssel (LLH-2282), sortiert
+             *     nach der Ordnung des Katalogs: bei einer Person die Rechte ihrer Mitgliedschaft (eigene
+             *     Rolle: der Abzug, mitgelieferte: ihre Menge), bei einem Gerät die seiner Ansicht ohne
+             *     `incident:leadership`. Ohne Mitgliedschaft (Fremdleser) leer. `meine_rolle` bleibt die
+             *     Grundstufe; die Oberfläche fragt dieses Feld, nicht die Rolle.
+             *
+             *     **Leer ist `[]`, nie `absent`** — an mehreren Stellen gebaut (Detail, Liste, Snapshot),
+             *     daher `#[schema(required)]` und kein `skip_serializing_if`.
+             */
+            meine_rechte: string[];
             meine_rolle?: components["schemas"]["EinsatzRolle"] | null;
+            /**
+             * @description Name der eigenen Einsatzrolle der Mitgliedschaft (LLH-2282); fehlt bei einer
+             *     mitgelieferten Rolle, einem Gerät und ohne Mitgliedschaft.
+             */
+            meine_rolle_name?: string | null;
             /**
              * @description Sachgebiet der eigenen Führungsfunktion in diesem Einsatz, höchstens eines (LFH-46;
              *     seit i6k6mzed aus `einsatz_mitgliedschaft.fuehrungsfunktion`, design.md D2).
@@ -3239,6 +3263,13 @@ export interface components {
              */
             position_aktualisiert_at?: string | null;
             position_quelle?: components["schemas"]["Positionsquelle"] | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             soll_besatzung?: components["schemas"]["Staerke"] | null;
             status_farbe?: string | null;
             /** Format: int64 */
@@ -3347,6 +3378,13 @@ export interface components {
              *     Nachforderungen. Fehlt ohne Bezug.
              */
             nachforderung_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             status: components["schemas"]["MaterialStatus"];
             traegerorganisation?: string | null;
             /**
@@ -3425,6 +3463,13 @@ export interface components {
              * @description `None` = Ad-hoc-externe Person (kein Stamm-Bezug).
              */
             personal_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
             status_farbe?: string | null;
             /** Format: int64 */
@@ -3440,7 +3485,9 @@ export interface components {
             uhs_id?: number | null;
         };
         /**
-         * @description Rolle einer Person innerhalb eines konkreten Einsatzes.
+         * @description Rolle einer Person innerhalb eines konkreten Einsatzes, seit LLH-2282 die Grundstufe der
+         *     Mitgliedschaft. Was sie darf, entscheidet allein die Rechtemenge (`recht::mitgeliefert`,
+         *     eigene Rollen `einsatzrolle`); Prädikate auf dem Rollennamen gibt es nicht mehr.
          *     Wird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).
          * @enum {string}
          */
@@ -5397,6 +5444,29 @@ export interface components {
          */
         InboxStatus: "open" | "accepted" | "discarded";
         /**
+         * @description Eine Einsatzrolle, wie Verwaltung und Reiter „Zugriff“ sie zeigen: mitgeliefert (`builtin`)
+         *     oder eigene der Org (`id`).
+         */
+        IncidentRole: {
+            builtin?: components["schemas"]["EinsatzRolle"] | null;
+            /**
+             * @description Der Katalog ist neuer als der Stand, auf dem die Rolle zuletzt gespeichert wurde: sie
+             *     kennt seine neuen Rechte nicht (fail-closed, Entwurf §3). Bei mitgelieferten nie.
+             */
+            catalog_outdated: boolean;
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Kennung einer eigenen Rolle; fehlt bei einer mitgelieferten.
+             */
+            id?: number | null;
+            name: string;
+            /** @description Wire-Schlüssel der Rechte, in der Ordnung des Katalogs. */
+            permissions: string[];
+            /** @description Was die Rolle darf, in einer Zeile. */
+            summary: string;
+        };
+        /**
          * @description Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt
          *     (`GET /api/incidents/{id}/storage`).
          */
@@ -7112,6 +7182,10 @@ export interface components {
             /** Format: int64 */
             benutzer_id: number;
             benutzername: string;
+            /**
+             * @description Grundstufe der Mitgliedschaft (LLH-2282): die mitgelieferte Rolle selbst, bei einer
+             *     eigenen die höchste mitgelieferte, deren Rechte ganz in ihr liegen.
+             */
             einsatz_rolle: components["schemas"]["EinsatzRolle"];
             fuehrungsfunktion?: components["schemas"]["Fuehrungsfunktion"] | null;
             /**
@@ -7121,6 +7195,23 @@ export interface components {
             fuehrungsstelle?: string | null;
             /** @description Anzeige der Führungsstelle: „S2 Lage“, „Fachberater: THW“ oder der Freitext. */
             fuehrungsstelle_anzeige?: string | null;
+            /**
+             * @description Wirksame Rechte der Mitgliedschaft als Wire-Schlüssel (LLH-2282): bei einer eigenen Rolle
+             *     ihr Abzug, bei einer mitgelieferten deren Menge, nie leer allein wegen der Herkunft. Am
+             *     Spiegel ist es, was die führende Instanz mitgab. Leer ist `[]`.
+             */
+            rechte: string[];
+            /**
+             * Format: int64
+             * @description Eigene Einsatzrolle der Org (LLH-2282); fehlt bei einer mitgelieferten. Am Spiegel nennt
+             *     sie eine Rolle der führenden Instanz und ist nur Auskunft.
+             */
+            rolle_id?: number | null;
+            /**
+             * @description Name der eigenen Rolle beim Zuweisen bzw. beim letzten Nachführen; bleibt am
+             *     abgeschlossenen Einsatz, auch wenn die Rolle später gelöscht oder umbenannt wird.
+             */
+            rolle_name?: string | null;
             zugewiesen_at: string;
         };
         /**
@@ -7878,6 +7969,17 @@ export interface components {
             /** Format: double */
             distanz_m: number;
             richtung: string;
+        };
+        /** @description Der Rechtekatalog (Entwurf §1) mit seinem Stand (`katalog_stand` der Rollen). */
+        PermissionCatalog: {
+            groups: components["schemas"]["PermissionGroup"][];
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description Eine Gruppe des Katalogs: `module`, `incident_admin`, `closing_privacy`, `leadership`. */
+        PermissionGroup: {
+            key: string;
+            permissions: components["schemas"]["CatalogPermission"][];
         };
         /**
          * @description Ein Anhang einer Person. `id` ist die **Linker-id** (`einsatz_person_anhang.id`), nicht

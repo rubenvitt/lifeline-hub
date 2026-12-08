@@ -12,6 +12,7 @@ import { adminFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import EtbPage from './EtbPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * ETB am Spiegel (LLH-1492, Spec `spiegel-antraege`, „ETB-Eintrag am Hub“): erfassen geht (als
@@ -31,6 +32,7 @@ const einsatz = {
   status: 'aktiv',
   begonnen_at: '2026-05-23 09:00:00',
   meine_rolle: 'fuehrungspersonal',
+  meine_rechte: rechteFuer('fuehrungspersonal'),
   spiegel,
 };
 const eintrag = {

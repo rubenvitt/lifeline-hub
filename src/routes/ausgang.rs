@@ -567,6 +567,7 @@ pub async fn list_deliveries(
     };
     match (art, q.source_id) {
         (Some(art), Some(id)) => {
+            // Leseweg: Versandliste einer Quelle.
             ctx.fordere_modul_zugriff(&state.pool, modul_key(art))
                 .await?;
             Ok(Json(
@@ -574,6 +575,7 @@ pub async fn list_deliveries(
             ))
         }
         (Some(art), None) => {
+            // Leseweg: Versandliste einer Quellart.
             ctx.fordere_modul_zugriff(&state.pool, modul_key(art))
                 .await?;
             let alle = repo::list_fuer_einsatz(&state.pool, einsatz_id).await?;
@@ -585,6 +587,7 @@ pub async fn list_deliveries(
         (None, None) => {
             let mut lesbar = Vec::new();
             for art in QuelleArt::ALLE {
+                // Leseweg: nur Versände lesbarer Quellarten.
                 if ctx
                     .fordere_modul_zugriff(&state.pool, modul_key(art))
                     .await
@@ -616,7 +619,8 @@ pub async fn retry_delivery(
         let mut conn = state.pool.acquire().await?;
         repo::load(&mut conn, einsatz_id, &did).await?
     };
-    ctx.fordere_modul_zugriff(&state.pool, modul_key(zeile.quelle_art))
+    // Erneut senden schreibt im Modul der Quelle: dessen Schreibrecht (LLH-2282).
+    ctx.fordere_schreibzugriff(&state.pool, modul_key(zeile.quelle_art))
         .await?;
     pruefe_kein_spiegel(&state, einsatz_id).await?;
     if !ausgang::lauf::is_quelle_aktuell(&state.pool, &zeile).await? {

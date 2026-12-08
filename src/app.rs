@@ -95,7 +95,7 @@ pub struct RouterOptionen {
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
     /// Uploads von Externen in den Dokumenten-Eingang auch ohne TLS annehmen
-    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0170), für ein Netz, das selbst
+    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0173), für ein Netz, das selbst
     /// verschlüsselt.
     pub dokument_eingang_allow_http: bool,
     /// Fenster und Mindestbytes des Upload-Durchsatzes (LLH-2188). `None` = Vorgabe
@@ -204,7 +204,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             ),
             crate::transfer::upload_grenze,
         ));
-    // Upload von Externen in den Dokumenten-Eingang (LLH-2292, ADR-0170): außen die Code-Schicht
+    // Upload von Externen in den Dokumenten-Eingang (LLH-2292, ADR-0173): außen die Code-Schicht
     // (Code statt Konto, zwei Plätze je Code), innen dieselbe gemeinsame Grenze wie oben.
     // `tests/zulassung_guard.rs` nimmt `upload_code_grenze` wie `upload_grenze`.
     let upload_code_grenze = tower::ServiceBuilder::new()
@@ -2774,6 +2774,20 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/org-archive-keys/{id}/check",
             post(routes::archiv_empfaenger::pruefen),
         )
+        // Eigene Einsatzrollen der Org (LLH-2282): lesen jede angemeldete Person, schreiben nur
+        // System-Admins (Admin-Spur). Statisches `catalog` vor `{rolle_id}`; Kennungen sind Zahlen.
+        .route(
+            "/api/incident-roles",
+            get(routes::einsatzrolle::liste).post(routes::einsatzrolle::anlegen),
+        )
+        .route(
+            "/api/incident-roles/catalog",
+            get(routes::einsatzrolle::katalog_lesen),
+        )
+        .route(
+            "/api/incident-roles/{rolle_id}",
+            put(routes::einsatzrolle::aendern).delete(routes::einsatzrolle::loeschen),
+        )
         .route(
             "/api/command-roles",
             get(routes::fuehrungsfunktion::katalog),
@@ -2888,6 +2902,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             patch(routes::planung::update_programmpunkt)
                 .delete(routes::planung::delete_programmpunkt),
         )
+        // LLH-2299: Kopie einer Planung, auch einer übernommenen.
+        .route("/api/plans/{id}/copy", post(routes::planung::kopieren))
         // LLH-1587: Übernahme in einen neuen Einsatz (LLH-2299); `preview` schreibt nichts.
         .route(
             "/api/plans/{id}/transfer/preview",

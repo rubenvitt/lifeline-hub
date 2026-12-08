@@ -24,6 +24,7 @@ import { warteAufMenueFokus } from '../test/menue';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../api/einsaetze', () => ({
@@ -32,6 +33,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeMitglieder: vi.fn().mockResolvedValue([
     {
@@ -39,6 +44,9 @@ vi.mock('../api/einsaetze', () => ({
       anzeigename: 'Sani Schmidt',
       benutzername: 'sani',
       einsatz_rolle: 'fuehrungspersonal',
+      get rechte() {
+        return rechteFuer('fuehrungspersonal');
+      },
       zugewiesen_at: '',
     },
   ]),
@@ -532,6 +540,7 @@ describe('MeldungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPage('/einsaetze/1/meldungen?neu=1', client);
@@ -550,6 +559,7 @@ describe('MeldungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage('/einsaetze/1/meldungen?neu=1');
     expect(await screen.findByText('Florian Nord 1')).toBeInTheDocument();
@@ -563,6 +573,7 @@ describe('MeldungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     expect(await screen.findByText('Florian Nord 1')).toBeInTheDocument();
@@ -577,6 +588,7 @@ describe('MeldungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'mitarbeit',
+      meine_rechte: rechteFuer('mitarbeit'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
   }
 
@@ -663,6 +675,7 @@ describe('MeldungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     await screen.findByText('Florian Nord 1');
@@ -924,6 +937,70 @@ describe('MeldungenPage', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Zu Meldung #1/)).toBeInTheDocument();
     expect(within(dialog).queryByText('Streife 1')).not.toBeInTheDocument();
+  });
+
+  it('eigene Rolle ohne Schreibrecht in Aufträgen: „Auftrag erteilen“ gesperrt, Verknüpfen bleibt (LLH-2282)', async () => {
+    const eigeneRolle = {
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:meldungen:record', 'module:meldungen:write'],
+    } as Awaited<ReturnType<typeof ladeEinsatz>>;
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle);
+    renderPage();
+    await screen.findByText('Florian Nord 1');
+    const menue = await oeffneAktionsmenue();
+    expect(within(menue).queryByRole('menuitem', { name: 'Auftrag erteilen' })).toBeNull();
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Auftrag erteilen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    // Verknüpfen ändert nur den Verweis: der Server fordert dort nur die Freigabe.
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Mit Auftrag verknüpfen …' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // Der Verweis R-n liest nur: er hängt an der Freigabe der Personen, nicht am Schreibrecht dort.
+  // Mitgelieferte Rollen ohne Personen-Schreibrecht sehen ihn wie vorher (Spec Ziel 6).
+  it.each(['mitarbeit', 'beobachter'] as const)(
+    '%s sieht den Verweis R-n auf den Patienten wie vorher (LLH-2282)',
+    async (rolle) => {
+      const einsatz = {
+        id: 1,
+        bezeichnung: 'Lage',
+        status: 'aktiv',
+        meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
+      } as Awaited<ReturnType<typeof ladeEinsatz>>;
+      vi.mocked(ladeEinsatz).mockResolvedValueOnce(einsatz);
+      listeMeldungen.mockResolvedValue([meldung({ patienten: [{ id: 5, registrier_nr: 12 }] })]);
+      renderPage();
+      await screen.findByText('Florian Nord 1');
+      expect(await screen.findByRole('link', { name: '› R-012' })).toHaveAttribute(
+        'href',
+        '/einsaetze/1/personen/5',
+      );
+    },
+  );
+
+  it('eigene Rolle ohne Schreibrecht in Personen: „Patient anlegen“ gesperrt, R-n bleibt Verweis (LLH-2282)', async () => {
+    const eigeneRolle = {
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:meldungen:record', 'module:meldungen:write'],
+    } as Awaited<ReturnType<typeof ladeEinsatz>>;
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle);
+    listeMeldungen.mockResolvedValue([meldung({ patienten: [{ id: 5, registrier_nr: 12 }] })]);
+    renderPage();
+    await screen.findByText('Florian Nord 1');
+    expect(screen.getByRole('link', { name: '› R-012' })).toBeInTheDocument();
+    const menue = await oeffneAktionsmenue();
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Patient anlegen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('zeigt bei verknüpfter Meldung einen Backlink zum Auftrag statt der Erteilen-Aktion', async () => {
@@ -1858,6 +1935,7 @@ describe('MeldungenPage · Übernahme an der Meldung (LLH-1075, design.md D14)',
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     const karte = (await screen.findByText('BR Alpha')).closest('[data-meldung-id]') as HTMLElement;
@@ -1871,6 +1949,7 @@ describe('MeldungenPage · Übernahme an der Meldung (LLH-1075, design.md D14)',
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
   });
 });

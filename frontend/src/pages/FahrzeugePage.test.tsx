@@ -1,4 +1,6 @@
 import { ganzerText } from '../test/kuerzel';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,10 +20,12 @@ import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtu
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 // Normaler Benutzer (kein System-Admin): geprüft wird die Einsatz-Rolle; dass die Systemrolle
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
 const nutzer = benutzerFixture();
+dayjs.extend(utc);
 
 function einsatz(overrides: Partial<EinsatzAnzeige> = {}) {
   return einsatzFixture({
@@ -401,7 +405,7 @@ describe('FahrzeugePage', () => {
     });
 
     it('ohne Schreibrecht bleibt das Etikett Text', async () => {
-      render(einsatz({ meine_rolle: 'beobachter' }), []);
+      render(einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }), []);
       await screen.findByText('Florian 1');
       expect(await screen.findByText('Besatzung nicht erfasst')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
@@ -502,9 +506,9 @@ describe('FahrzeugePage', () => {
   const entlassenAntwort = () =>
     HttpResponse.json({ fahrzeug: { ...ef, beendet_als: 'entlassen' }, vorzustand: VORZUSTAND });
 
-  it('Entlassen fragt nicht nach, Rückgängig nimmt die Entlassung mit dem Vorzustand zurück (LLH-1722)', async () => {
+  it('Entlassen fragt nicht nach, Rückgängig nimmt die Entlassung ohne Body zurück (LLH-1722, LLH-2325)', async () => {
     const aufrufe: string[] = [];
-    let body: unknown = null;
+    let body: string | null = null;
     server.use(
       http.post('/api/incidents/7/vehicles/10/stand-down', () => {
         aufrufe.push('entlassen');
@@ -512,7 +516,7 @@ describe('FahrzeugePage', () => {
       }),
       http.post('/api/incidents/7/vehicles/10/stand-down/undo', async ({ request }) => {
         aufrufe.push('zuruecknehmen');
-        body = await request.json();
+        body = await request.text();
         return HttpResponse.json({ fahrzeug: ef, ausgelassen: [] });
       }),
       http.post('/api/incidents/7/vehicles/10/reactivate', () => {
@@ -528,7 +532,8 @@ describe('FahrzeugePage', () => {
     expect(await screen.findByText('Florian 1 entlassen')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(aufrufe).toEqual(['entlassen', 'zuruecknehmen']));
-    expect(body).toEqual(VORZUSTAND);
+    // Den Vorzustand hält der Server an der Zeile (LLH-2325).
+    expect(body).toBe('');
   });
 
   it('nennt im Seitenhinweis, was die Rücknahme ausgelassen hat (LLH-1722)', async () => {
@@ -633,8 +638,79 @@ describe('FahrzeugePage', () => {
     await waitFor(() => expect(reaktiviert).toBe(20));
   });
 
+  /**
+   * LLH-2325: Solange die Rücknahmefrist läuft und ich selbst entlassen habe, steht an der Zeile
+   * „Rückgängig“ mit dem Fristende statt „Erneut disponieren“, und der Block klappt dafür auf.
+   * Fremd entlassene und abgelaufene Einträge bieten weiter „Erneut disponieren“.
+   */
+  it('bietet „Rückgängig“ an der eigenen Zeile im Block, solange die Frist läuft (LLH-2325)', async () => {
+    let body: string | null = null;
+    server.use(
+      http.post('/api/incidents/7/vehicles/20/stand-down/undo', async ({ request }) => {
+        body = await request.text();
+        return HttpResponse.json({ fahrzeug: { ...ef, id: 20 }, ausgelassen: [] });
+      }),
+    );
+    const frist = (minuten: number) =>
+      dayjs.utc().add(minuten, 'minute').format('YYYY-MM-DD HH:mm:ss');
+    const entlassen = (id: number, funkrufname: string, extra: Record<string, unknown>) => ({
+      ...ef,
+      id,
+      funkrufname,
+      beendet_at: '2026-05-26 12:00:00',
+      beendet_als: 'entlassen',
+      beendet_von: nutzer.id,
+      ...extra,
+    });
+    render(einsatz(), [], ef, [
+      entlassen(20, 'Florian 8', { ruecknahme_bis: frist(5) }),
+      entlassen(21, 'Florian 9', { ruecknahme_bis: frist(5), beendet_von: nutzer.id + 1 }),
+      entlassen(22, 'Florian 7', { ruecknahme_bis: frist(-1) }),
+    ]);
+    const kopf = await screen.findByRole('button', { name: /Entlassen \(3\)/ });
+    await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'true'));
+    const rueck = await screen.findByRole('button', { name: 'Rückgängig: Florian 8' });
+    expect(rueck.closest('li')).toHaveTextContent(/bis \d{2}:?\d{2}/);
+    expect(screen.queryByRole('button', { name: 'Erneut disponieren: Florian 8' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Erneut disponieren: Florian 9' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Erneut disponieren: Florian 7' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rückgängig: Florian 9' })).toBeNull();
+    await userEvent.click(rueck);
+    await waitFor(() => expect(body).toBe(''));
+  });
+
+  /** LLH-2325: Lehnt der Server die Rücknahme an der Zeile ab, steht der Grund am Eintrag. */
+  it('nennt die Ablehnung der Rücknahme am Eintrag im Block (LLH-2325)', async () => {
+    server.use(
+      http.post('/api/incidents/7/vehicles/20/stand-down/undo', () =>
+        HttpResponse.json(
+          { error: 'Die Entlassung lässt sich nicht mehr zurücknehmen' },
+          { status: 409 },
+        ),
+      ),
+    );
+    render(einsatz(), [], ef, [
+      {
+        ...ef,
+        id: 20,
+        funkrufname: 'Florian 8',
+        beendet_at: '2026-05-26 12:00:00',
+        beendet_als: 'entlassen',
+        beendet_von: nutzer.id,
+        ruecknahme_bis: dayjs.utc().add(5, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+      },
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig: Florian 8' }));
+    const grund = await screen.findByText('Die Entlassung lässt sich nicht mehr zurücknehmen');
+    expect(grund.closest('[data-lfh="entlassen-block"]')).not.toBeNull();
+  });
+
   it('Beobachter sieht reine Anzeige (Status-Badge statt Select)', async () => {
-    render(einsatz({ meine_rolle: 'beobachter' }));
+    render(einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }));
     await screen.findByText('Florian 1');
     expect(screen.queryByRole('button', { name: 'Ad-hoc-Fahrzeug' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fahrzeuge disponieren' })).not.toBeInTheDocument();
@@ -1607,7 +1683,7 @@ describe('FahrzeugePage · Einheit, Abschnitt und Seit (LLH-1073)', () => {
 
   it('Beobachter sieht die Einheit als Text', async () => {
     const { container } = render(
-      einsatz({ meine_rolle: 'beobachter' }),
+      einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
       [],
       { ...mitSeit, einheit_id: 1 },
       [],
@@ -1773,7 +1849,11 @@ describe('FahrzeugePage · Zeilenmenü (LLH-1073)', () => {
   });
 
   it('ohne Schreibrecht kein Auslöser', async () => {
-    render(einsatz({ meine_rolle: 'beobachter' }), [], adhoc);
+    render(
+      einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      [],
+      adhoc,
+    );
     await screen.findByText('Florian Nachbarstadt 44/1');
     expect(
       screen.queryByRole('button', { name: 'Weitere Aktionen zu Florian Nachbarstadt 44/1' }),

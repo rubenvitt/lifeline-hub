@@ -42,12 +42,8 @@ import type {
   KopplungAnzeige,
   KopplungMitCode,
 } from '../../api/types';
-import {
-  darfEinsatzLeiten,
-  fuehrtHier,
-  istEinsatzLeitung,
-  istSpiegel,
-} from '../../einsatz/schreibrecht';
+import { darfLeitungsaktion, fuehrtHier, hatRecht, istSpiegel } from '../../einsatz/schreibrecht';
+import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { modulRegistry } from '../../einsatz/modulRegistry';
 import { koppelnAdresse, parseRouteId } from '../../routing/deeplinks';
 import { deeplinkStand, useQueryParamSelektion } from '../../routing/useQueryParamSelektion';
@@ -75,13 +71,16 @@ import EinsatzAnbindungen from './EinsatzAnbindungen';
 import EinsatzLagebildExtern from './EinsatzLagebildExtern';
 import EinsatzHelfer from './EinsatzHelfer';
 import { pflicht } from '../../components/pflichtRegel';
-import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 
 /**
- * Ohne Einsatzleitung lädt die Sektion nichts (der Server lässt nur sie zu, auch keinen Admin):
- * ein Leerzustand mit Grund, kein „Nur Ansicht“ — es gibt nichts anzusehen.
+ * Ohne eines der Rechte dieser Sektion (Geräte, Helfer, Freigaben nach außen; LLH-2282) lädt sie
+ * nichts (der Server lässt nur sie zu, auch keinen Admin): ein Leerzustand mit Grund, kein „Nur
+ * Ansicht“ — es gibt nichts anzusehen.
  */
-const RECHTE_TEXT = `Nur die ${EINSATZ_ROLLE.einsatzleitung.name} koppelt Geräte`;
+export const RECHTE_TEXT = fehlendesRechtGrund('incident:devices');
+
+/** Ohne das Recht auf die Geräte: keine Liste, keine Ansichten. */
+const OHNE_GERAETE: GeraeteUebersicht = { kopplungen: [], sperren: [], ansichten: [] };
 
 interface AnlegenWerte {
   ansicht?: Funktionsansicht;
@@ -100,16 +99,18 @@ function modulName(key: string): string {
 /**
  * Sektion `…/einstellungen/geraete` — Gerätekopplung (LFH-892, Spec `geraete-kopplung`).
  *
- * Die Einsatzleitung koppelt hier UHS-Tablet, UHS-Laptop oder Lagemonitor an diesen Einsatz.
- * Das Anlegen gibt einen Code aus, der 10 Minuten gilt und genau einmal einlösbar ist; er steht
+ * Mit dem Recht `incident:devices` koppelt man hier UHS-Tablet, UHS-Laptop oder Lagemonitor an
+ * diesen Einsatz. Das Anlegen gibt einen Code aus, der 10 Minuten gilt und genau einmal einlösbar ist; er steht
  * einmal als Text und als QR im Dialog und ist danach nicht mehr abrufbar (der Server speichert
  * nur seinen Hash). Für einen weiteren Versuch stellt „Neuen Code ausstellen" einen frischen aus.
  *
  * Speicherweg sofort, wie die Pegel: jede Handlung ist ein eigener Aufruf, kein Entwurf. Widerruf
  * ist unumkehrbar und fragt deshalb zurück (LFH-363); Verlängern und Neu-Ausstellen nicht.
  *
- * Rechte: der Server lässt nur die Einsatzleitung zu (`EinsatzLeitungszugriff`), auch keinen
- * System-Admin ohne Mitgliedschaft. Ohne sie lädt die Sektion nichts und nennt den Grund.
+ * Rechte (LLH-2282): jeder Teil fragt sein Recht, wie der Server (`EinsatzLeitungszugriff<R>`,
+ * auch kein System-Admin ohne Mitgliedschaft): die Geräte `incident:devices`, die Helfer-App
+ * `incident:helpers`, Anbindungen und Lagebild für Externe `incident:sharing`. Fehlen alle drei,
+ * lädt die Sektion nichts und nennt den Grund.
  *
  * `?einheit=<id>` ist der Auftrag „Gerät koppeln“ aus dem Einheiten-Detail (LLH-1579): die Maske
  * öffnet mit Ansicht „Einheit“ und dieser Einheit; der Auftrag verfällt danach.
@@ -127,15 +128,18 @@ export default function EinsatzGeraete() {
   const { token, rollen } = useRollen();
   const { konventionen: konv } = useAnzeigeKonventionen();
   const daten = useEinstellungenDaten(einsatzId);
-  const leitung = istEinsatzLeitung(daten.einsatz);
-  const darf = leitung && daten.istAktiv;
+  const geraeteLesen = hatRecht(daten.einsatz, 'incident:devices');
+  const helferLesen = hatRecht(daten.einsatz, 'incident:helpers');
+  const freigabenLesen = hatRecht(daten.einsatz, 'incident:sharing');
   // Koppeln und Widerrufen schreiben einen ETB-Eintrag; am Spiegel sperrt das die Datenbank
   // (LLH-1492).
-  const darfKoppeln = darf && darfEinsatzLeiten(daten.einsatz);
+  const darfKoppeln = darfLeitungsaktion(daten.einsatz, 'incident:devices');
+  const darfHelfer = darfLeitungsaktion(daten.einsatz, 'incident:helpers');
   // Lagebild für Externe (LLH-1496) und Anbindungen (LLH-1638): die Freigabe gilt an dieser
   // Instanz, auch am Spiegel (der ETB-Eintrag geht dort als Antrag); führt eine andere Instanz
   // ohne Spiegel hier, lehnt der Server ab.
-  const darfFreigeben = darf && (istSpiegel(daten.einsatz) || fuehrtHier(daten.einsatz));
+  const darfFreigeben =
+    freigabenLesen && daten.istAktiv && (istSpiegel(daten.einsatz) || fuehrtHier(daten.einsatz));
 
   const [anlegenOffen, setAnlegenOffen] = useState(false);
   const [anlegenVorbelegung, setAnlegenVorbelegung] = useState<AnlegenWerte | undefined>();
@@ -151,7 +155,7 @@ export default function EinsatzGeraete() {
   const geraeteQ = useQuery({
     queryKey: einsatzKeys.geraete(einsatzId),
     queryFn: () => ladeGeraete(einsatzId),
-    enabled: leitung,
+    enabled: geraeteLesen,
   });
   // Die Stellen lädt die Maske erst, wenn eine Ansicht ihrer Art gewählt ist (LFH-1040).
   const stellenFeld = stellenFeldVon(geraeteQ.data?.ansichten ?? [], gewaehlteAnsicht);
@@ -194,7 +198,7 @@ export default function EinsatzGeraete() {
   // verfällt er ebenso, die Sektion nennt dann ihren Grund.
   const uebersichtDa = geraeteQ.data != null;
   useEffect(() => {
-    if (einheitAuftrag == null || daten.laedt || (leitung && !uebersichtDa)) return;
+    if (einheitAuftrag == null || daten.laedt || (geraeteLesen && !uebersichtDa)) return;
     if (darfKoppeln) {
       setAnlegenVorbelegung({ ansicht: 'einheit', stelle_id: einheitAuftrag });
       setAnlegenOffen(true);
@@ -207,7 +211,7 @@ export default function EinsatzGeraete() {
       },
       { replace: true },
     );
-  }, [einheitAuftrag, daten.laedt, leitung, uebersichtDa, darfKoppeln, setSuche]);
+  }, [einheitAuftrag, daten.laedt, geraeteLesen, uebersichtDa, darfKoppeln, setSuche]);
 
   // Vorbelegen ist kein Reset (`frontend/AGENTS.md`, Erfassung): erst wenn das Formular hängt,
   // und nicht als `initialValues`, sonst setzten Abbrechen und Erfolg auf die Einheit zurück und
@@ -264,14 +268,14 @@ export default function EinsatzGeraete() {
   });
 
   // Auftrag aus „Kopplung läuft ab“: einmal anwenden, dann räumt der Hook den Parameter. Ohne
-  // Einsatzleitung gibt es keine Liste: der Auftrag verfällt still, die Sektion nennt ihren Grund.
+  // das Recht auf die Geräte gibt es keine Liste: der Auftrag verfällt still, die Sektion nennt ihren Grund.
   const [hervorgehobenId, setHervorgehobenId] = useState<number | null>(null);
   const [scrollZiel, setScrollZiel] = useState<number | null>(null);
   const kopplungHinweis = useQueryParamSelektion(
     'kopplung',
-    leitung ? deeplinkStand([geraeteQ]) : !daten.laedt,
+    geraeteLesen ? deeplinkStand([geraeteQ]) : !daten.laedt,
     (kid) => {
-      if (!leitung) return;
+      if (!geraeteLesen) return;
       const k = geraeteQ.data?.kopplungen.find((x) => x.id === kid);
       if (!k) return false;
       setHervorgehobenId(kid);
@@ -325,11 +329,11 @@ export default function EinsatzGeraete() {
     schluessel: (k) => k.id,
   });
 
-  if (daten.laedt || (leitung && geraeteQ.isLoading)) return <SeitenSkeleton />;
-  if (!leitung) {
+  if (daten.laedt || (geraeteLesen && geraeteQ.isLoading)) return <SeitenSkeleton />;
+  if (!geraeteLesen && !helferLesen && !freigabenLesen) {
     return <SeitenLeer titel={RECHTE_TEXT} />;
   }
-  if (geraeteQ.isError || !geraeteQ.data) {
+  if (geraeteLesen && (geraeteQ.isError || !geraeteQ.data)) {
     return (
       <SeitenFehler
         text="Geräte nicht ladbar"
@@ -339,7 +343,7 @@ export default function EinsatzGeraete() {
     );
   }
 
-  const { kopplungen, sperren, ansichten } = geraeteQ.data;
+  const { kopplungen, sperren, ansichten } = geraeteQ.data ?? OHNE_GERAETE;
   const stellenAuswahl = stellenart
     ? stellenOptionen(
         {
@@ -365,98 +369,100 @@ export default function EinsatzGeraete() {
   return (
     <>
       <SeitenHinweise fehler={neuerCode.error ?? verlaengern.error} />
-      <Formularpaneel
-        titel="Gekoppelte Geräte"
-        dataUpdatedAt={geraeteQ.dataUpdatedAt}
-        aktion={
-          darfKoppeln && (
-            <Button
-              type="primary"
-              icon={<IconPlus />}
-              onClick={() => {
-                setAnlegenVorbelegung(undefined);
-                setAnlegenOffen(true);
-              }}
-            >
-              Gerät koppeln
-            </Button>
-          )
-        }
-      >
-        <DeeplinkHinweis lage={kopplungHinweis} sache="Kopplung" />
-        <Liste<KopplungAnzeige>
-          // Ohne `unterEbene`: eine Einstellungsliste, keine eigenständigen Gegenstände (LFH-826).
-          bordered
-          dataSource={kopplungen}
-          rowKey={(k) => k.id}
-          emptyText="Noch kein Gerät gekoppelt"
-          renderItem={(k) => (
-            // Hülle für das Kontextmenü: `ListenEintrag` nimmt keine Ereignis-Props (LLH-1599 D3).
-            // Die Marke der `Datensicht`-Karte trägt die Hervorhebung nach dem Sprung
-            // (`?kopplung=`, LLH-2429): dieselbe Regel in `index.css` wie an jeder anderen Zeile.
-            <div
-              data-lfh="datensicht-karte"
-              data-kopplung-id={k.id}
-              className={k.id === hervorgehobenId ? HERVORGEHOBEN : undefined}
-              {...(kopplungMenue ? kontext.ausloeser(k) : {})}
-            >
-              <ListenEintrag
-                actions={
-                  kopplungMenue && !istBeendet(k)
-                    ? [<ZeilenMenueAusloeser key="aktionen" menue={kopplungMenue} zeile={k} />]
-                    : undefined
-                }
+      {geraeteLesen && (
+        <Formularpaneel
+          titel="Gekoppelte Geräte"
+          dataUpdatedAt={geraeteQ.dataUpdatedAt}
+          aktion={
+            darfKoppeln && (
+              <Button
+                type="primary"
+                icon={<IconPlus />}
+                onClick={() => {
+                  setAnlegenVorbelegung(undefined);
+                  setAnlegenOffen(true);
+                }}
               >
-                <ListenEintragMeta
-                  title={<span data-lfh="geraet-titel">{k.anzeigename}</span>}
-                  description={
-                    <div data-lfh="geraet-zustand">
-                      <MetaZeile>
-                        <MetaZeile.Teil>{ANSICHT_LABEL[k.ansicht]}</MetaZeile.Teil>
-                        <MetaZeile.Teil>{STATUS_WORT[k.status]}</MetaZeile.Teil>
-                        <MetaZeile.Teil>
-                          {k.status === 'widerrufen' ? (
-                            <>
-                              {`von ${k.widerrufen_von_name ?? '—'} um `}
-                              <MetaZeile.Zahl>{zeitKurz(k.widerrufen_at, konv)}</MetaZeile.Zahl>
-                            </>
-                          ) : (
-                            <>
-                              {'bis '}
-                              <MetaZeile.Zahl>{zeitKurz(k.laeuft_ab_at, konv)}</MetaZeile.Zahl>
-                            </>
-                          )}
-                        </MetaZeile.Teil>
-                        <MetaZeile.Teil>
-                          {k.letzter_zugriff_at ? (
-                            <>
-                              {'zuletzt '}
-                              <MetaZeile.Zahl>
-                                {zeitKurz(k.letzter_zugriff_at, konv)}
-                              </MetaZeile.Zahl>
-                            </>
-                          ) : null}
-                        </MetaZeile.Teil>
-                        <MetaZeile.Teil>{`angelegt von ${k.erstellt_von_name}`}</MetaZeile.Teil>
-                      </MetaZeile>
-                    </div>
+                Gerät koppeln
+              </Button>
+            )
+          }
+        >
+          <DeeplinkHinweis lage={kopplungHinweis} sache="Kopplung" />
+          <Liste<KopplungAnzeige>
+            // Ohne `unterEbene`: eine Einstellungsliste, keine eigenständigen Gegenstände (LFH-826).
+            bordered
+            dataSource={kopplungen}
+            rowKey={(k) => k.id}
+            emptyText="Noch kein Gerät gekoppelt"
+            renderItem={(k) => (
+              // Hülle für das Kontextmenü: `ListenEintrag` nimmt keine Ereignis-Props (LLH-1599 D3).
+              // Die Marke der `Datensicht`-Karte trägt die Hervorhebung nach dem Sprung
+              // (`?kopplung=`, LLH-2429): dieselbe Regel in `index.css` wie an jeder anderen Zeile.
+              <div
+                data-lfh="datensicht-karte"
+                data-kopplung-id={k.id}
+                className={k.id === hervorgehobenId ? HERVORGEHOBEN : undefined}
+                {...(kopplungMenue ? kontext.ausloeser(k) : {})}
+              >
+                <ListenEintrag
+                  actions={
+                    kopplungMenue && !istBeendet(k)
+                      ? [<ZeilenMenueAusloeser key="aktionen" menue={kopplungMenue} zeile={k} />]
+                      : undefined
                   }
-                />
-              </ListenEintrag>
-            </div>
-          )}
-        />
-        {kontext.menue}
-      </Formularpaneel>
-
-      {/* Helfer-App: Einladen und Bestätigen schreiben wie das Koppeln einen ETB-Eintrag. */}
-      {daten.einsatz && (
-        <EinsatzHelfer einsatzId={einsatzId} einsatz={daten.einsatz} darf={darfKoppeln} />
+                >
+                  <ListenEintragMeta
+                    title={<span data-lfh="geraet-titel">{k.anzeigename}</span>}
+                    description={
+                      <div data-lfh="geraet-zustand">
+                        <MetaZeile>
+                          <MetaZeile.Teil>{ANSICHT_LABEL[k.ansicht]}</MetaZeile.Teil>
+                          <MetaZeile.Teil>{STATUS_WORT[k.status]}</MetaZeile.Teil>
+                          <MetaZeile.Teil>
+                            {k.status === 'widerrufen' ? (
+                              <>
+                                {`von ${k.widerrufen_von_name ?? '—'} um `}
+                                <MetaZeile.Zahl>{zeitKurz(k.widerrufen_at, konv)}</MetaZeile.Zahl>
+                              </>
+                            ) : (
+                              <>
+                                {'bis '}
+                                <MetaZeile.Zahl>{zeitKurz(k.laeuft_ab_at, konv)}</MetaZeile.Zahl>
+                              </>
+                            )}
+                          </MetaZeile.Teil>
+                          <MetaZeile.Teil>
+                            {k.letzter_zugriff_at ? (
+                              <>
+                                {'zuletzt '}
+                                <MetaZeile.Zahl>
+                                  {zeitKurz(k.letzter_zugriff_at, konv)}
+                                </MetaZeile.Zahl>
+                              </>
+                            ) : null}
+                          </MetaZeile.Teil>
+                          <MetaZeile.Teil>{`angelegt von ${k.erstellt_von_name}`}</MetaZeile.Teil>
+                        </MetaZeile>
+                      </div>
+                    }
+                  />
+                </ListenEintrag>
+              </div>
+            )}
+          />
+          {kontext.menue}
+        </Formularpaneel>
       )}
 
-      <EinsatzAnbindungen einsatzId={einsatzId} darf={darfFreigeben} />
+      {/* Helfer-App: Einladen und Bestätigen schreiben wie das Koppeln einen ETB-Eintrag. */}
+      {daten.einsatz && helferLesen && (
+        <EinsatzHelfer einsatzId={einsatzId} einsatz={daten.einsatz} darf={darfHelfer} />
+      )}
 
-      <EinsatzLagebildExtern einsatzId={einsatzId} darf={darfFreigeben} />
+      {freigabenLesen && <EinsatzAnbindungen einsatzId={einsatzId} darf={darfFreigeben} />}
+
+      {freigabenLesen && <EinsatzLagebildExtern einsatzId={einsatzId} darf={darfFreigeben} />}
 
       <ErfassungsModal<AnlegenWerte>
         offen={anlegenOffen}

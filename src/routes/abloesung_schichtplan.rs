@@ -59,6 +59,7 @@ fn einsatzplan(ctx: &EinsatzKontext) -> Einsatzplan {
 
 /// Ob der Benutzer die Personen des Plans sehen darf (Freigabe Personal).
 async fn mit_personen(state: &AppState, ctx: &EinsatzKontext) -> Result<bool, AppError> {
+    // Leseweg: Namen im Plan.
     match ctx.fordere_zielmodul::<Personal>(&state.pool).await {
         Ok(()) => Ok(true),
         Err(AppError::Forbidden) => Ok(false),
@@ -66,16 +67,21 @@ async fn mit_personen(state: &AppState, ctx: &EinsatzKontext) -> Result<bool, Ap
     }
 }
 
-/// Das Zusatzmodul eines Postens (403 ohne Freigabe). Die Pause braucht keins.
+/// Das Zusatzmodul eines Postens (403 ohne Freigabe oder ohne Schreibrecht dort, LLH-2282). Nur
+/// Schreibwege rufen es: ein Block an einer Einheit oder UHS plant deren Kräfte, wie beim Einlesen
+/// (`Rechte`). Die Pause braucht keins.
 async fn fordere_posten_modul(
     state: &AppState,
     ctx: &EinsatzKontext,
     posten: Posten,
 ) -> Result<(), AppError> {
     match posten {
-        Posten::Einheit(_) => ctx.fordere_zielmodul::<Einheiten>(&state.pool).await,
+        Posten::Einheit(_) => {
+            ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+                .await
+        }
         Posten::Uhs(_) => {
-            ctx.fordere_zielmodul::<Unfallhilfsstellen>(&state.pool)
+            ctx.fordere_zielmodul_schreiben::<Unfallhilfsstellen>(&state.pool)
                 .await
         }
         Posten::Pause => Ok(()),
@@ -259,7 +265,8 @@ pub async fn create_block(
     };
     fordere_posten_modul(&state, &ctx, posten).await?;
     if !eingabe.personen.is_empty() {
-        ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?;
     }
     let (art, jetzt) = (einsatzplan(&ctx), jetzt());
     write_retry!(&state.pool, |conn| {
@@ -316,7 +323,8 @@ pub async fn update_block(
         fordere_posten_modul(&state, &ctx, neu).await?;
     }
     if patch.personen.is_some() {
-        ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?;
     }
     let (art, jetzt) = (einsatzplan(&ctx), jetzt());
     write_retry!(&state.pool, |conn| {
@@ -351,9 +359,9 @@ pub async fn delete_block(
     let version = params.version()?;
     let posten = repo::load_posten(&state.pool, ctx.einsatz.id, bid).await?;
     fordere_posten_modul(&state, &ctx, posten).await?;
-    // Ein belegter Block nimmt mit dem Löschen Einteilungen weg: das verlangt Personal, geprüft
-    // in der Transaktion gegen den Stand von `version`.
-    let darf_personen = mit_personen(&state, &ctx).await?;
+    // Ein belegter Block nimmt mit dem Löschen Einteilungen weg: das verlangt Personal (Freigabe
+    // und Schreibrecht, LLH-2282), geprüft in der Transaktion gegen den Stand von `version`.
+    let darf_personen = darf::<Personal>(&state, &ctx, Weg::Schreiben).await?;
     let (art, jetzt) = (einsatzplan(&ctx), jetzt());
     let benutzer_id = ctx.benutzer.id;
     write_retry!(&state.pool, |conn| {
@@ -485,7 +493,8 @@ pub async fn create_helfer(
     JsonBody(req): JsonBody<HelferAnlegen>,
 ) -> Result<(StatusCode, Json<PlanHelferAnzeige>), AppError> {
     let eingabe = req.eingabe()?;
-    ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+        .await?;
     let art = einsatzplan(&ctx);
     let helfer = write_retry!(&state.pool, |conn| {
         plan_repo::create_helfer_tx(conn, &art, ctx.benutzer.id, &eingabe).await
@@ -536,7 +545,8 @@ pub async fn update_helfer(
     JsonBody(req): JsonBody<HelferAendern>,
 ) -> Result<Json<PlanHelferAnzeige>, AppError> {
     let patch = req.patch()?;
-    ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+        .await?;
     let art = einsatzplan(&ctx);
     let helfer = write_retry!(&state.pool, |conn| {
         plan_repo::update_helfer_tx(conn, &art, hid, &patch).await
@@ -552,7 +562,8 @@ pub async fn delete_helfer(
     ctx: EinsatzSchreibzugriff<Abloesung>,
     PfadParam((_eid, hid)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
-    ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+        .await?;
     let (art, jetzt) = (einsatzplan(&ctx), jetzt());
     write_retry!(&state.pool, |conn| {
         plan_repo::delete_helfer_tx(conn, &art, hid, ctx.benutzer.id, &jetzt).await
@@ -573,17 +584,18 @@ fn publiziere_wechsel(state: &AppState, einsatz_id: i64, wirkung: &WechselWirkun
 }
 
 /// Die Module eines Wechsels: Personal immer (er nennt und ändert Kräfte), an der UHS dazu
-/// Unfallhilfsstellen (403).
+/// Unfallhilfsstellen (403). Vollzug und Rücknahme ändern dort (`Weg::Schreiben`, LLH-2282), die
+/// Vorlage liest nur.
 async fn fordere_wechsel_module(
     state: &AppState,
     ctx: &EinsatzKontext,
     art: WechselArt,
+    weg: Weg,
 ) -> Result<(), AppError> {
     if art == WechselArt::Uhs {
-        ctx.fordere_zielmodul::<Unfallhilfsstellen>(&state.pool)
-            .await?;
+        weg.fordere::<Unfallhilfsstellen>(state, ctx).await?;
     }
-    ctx.fordere_zielmodul::<Personal>(&state.pool).await
+    weg.fordere::<Personal>(state, ctx).await
 }
 
 /// GET /api/incidents/{id}/reliefs/shift-plan/blocks/{bid}/handovers — der nächste Wechsel
@@ -598,7 +610,7 @@ pub async fn wechsel_vorlage(
         Posten::Uhs(_) => WechselArt::Uhs,
         _ => WechselArt::PauseBeginn,
     };
-    fordere_wechsel_module(&state, &ctx, art).await?;
+    fordere_wechsel_module(&state, &ctx, art, Weg::Lesen).await?;
     Ok(Json(
         vollzug::vorlage(&state.pool, ctx.einsatz.id, bid).await?,
     ))
@@ -671,7 +683,7 @@ pub async fn wechsel_vollziehen(
     let jetzt = jetzt();
     let eingabe = wechsel_eingabe(req, &jetzt)?;
     repo::load_posten(&state.pool, ctx.einsatz.id, bid).await?;
-    fordere_wechsel_module(&state, &ctx, eingabe.art()).await?;
+    fordere_wechsel_module(&state, &ctx, eingabe.art(), Weg::Schreiben).await?;
     let (anzeige, wirkung) = vollzug::vollziehen(
         &state.pool,
         ctx.einsatz.id,
@@ -701,7 +713,7 @@ pub async fn wechsel_zuruecknehmen(
     PfadParam((_eid, wid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<PlanWechselAnzeige>, AppError> {
     let art = vollzug::art_von(&state.pool, ctx.einsatz.id, wid).await?;
-    fordere_wechsel_module(&state, &ctx, art).await?;
+    fordere_wechsel_module(&state, &ctx, art, Weg::Schreiben).await?;
     let (anzeige, wirkung) =
         vollzug::zuruecknehmen(&state.pool, ctx.einsatz.id, wid, ctx.benutzer.id, &jetzt()).await?;
     publiziere_wechsel(&state, ctx.einsatz.id, &wirkung);
@@ -763,12 +775,35 @@ async fn lies_einlese_anfrage(
     Ok((datei, entscheidungen.unwrap_or_default()))
 }
 
-/// Ob ein Modul freigegeben ist (403 heißt nein).
+/// Ob ein Querweg ins Zielmodul nur liest oder dort schreibt (LLH-2282): Schreiben verlangt
+/// neben der Freigabe `module:<ziel>:write`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Weg {
+    Lesen,
+    Schreiben,
+}
+
+impl Weg {
+    async fn fordere<M: crate::einsatz::modul::ModulMarker>(
+        self,
+        state: &AppState,
+        ctx: &EinsatzKontext,
+    ) -> Result<(), AppError> {
+        match self {
+            // Leseweg: `Weg::Schreiben` prüft das Schreibrecht.
+            Weg::Lesen => ctx.fordere_zielmodul::<M>(&state.pool).await,
+            Weg::Schreiben => ctx.fordere_zielmodul_schreiben::<M>(&state.pool).await,
+        }
+    }
+}
+
+/// Ob ein Modul auf diesem Weg erlaubt ist (403 heißt nein).
 async fn darf<M: crate::einsatz::modul::ModulMarker>(
     state: &AppState,
     ctx: &EinsatzKontext,
+    weg: Weg,
 ) -> Result<bool, AppError> {
-    match ctx.fordere_zielmodul::<M>(&state.pool).await {
+    match weg.fordere::<M>(state, ctx).await {
         Ok(()) => Ok(true),
         Err(AppError::Forbidden) => Ok(false),
         Err(e) => Err(e),
@@ -782,8 +817,10 @@ async fn einlesen_vorbereiten(
     ctx: &EinsatzKontext,
     multipart: &mut Multipart,
 ) -> Result<(PlanPaket, Vec<ImportMeldung>, Entscheidungen, Rechte), AppError> {
-    // Die Vorschau zeigt Namen: ohne Personal nichts lesen (403 vor der Datei).
-    ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+    // Die Vorschau zeigt Namen: ohne Personal nichts lesen (403 vor der Datei). Einlesen teilt
+    // Personal ein, also mit Schreibrecht dort (LLH-2282, wie die Übernahme einer Planung).
+    ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+        .await?;
     let (datei, entscheidungen) = lies_einlese_anfrage(multipart).await?;
     let stil = crate::zeitdarstellung::zeitstil_laden(&state.pool, ctx.einsatz.id).await?;
     // Entpacken und Parsen (XLSX bis 2 MiB, 5.000 Zeilen) außerhalb der Async-Worker.
@@ -793,8 +830,8 @@ async fn einlesen_vorbereiten(
             .await
             .map_err(|e| AppError::Internal(format!("Einlesen der Schichtplan-Datei: {e}")))??;
     let rechte = Rechte {
-        einheiten: darf::<Einheiten>(state, ctx).await?,
-        uhs: darf::<Unfallhilfsstellen>(state, ctx).await?,
+        einheiten: darf::<Einheiten>(state, ctx, Weg::Schreiben).await?,
+        uhs: darf::<Unfallhilfsstellen>(state, ctx, Weg::Schreiben).await?,
         // Eine Datei legt keine Abschnitte an; fehlende bleiben ein Hinweis (LLH-1609).
         abschnitte: false,
     };
@@ -829,10 +866,11 @@ pub async fn export(
     Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<axum::response::Response, AppError> {
     let schreibweise = q.darstellung()?;
+    // Leseweg: die Mappe nennt Personen.
     ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
     let sicht = crate::abloesung::schichtplan::ausgabe::repo::Sicht {
-        einheiten: darf::<Einheiten>(&state, &ctx).await?,
-        uhs: darf::<Unfallhilfsstellen>(&state, &ctx).await?,
+        einheiten: darf::<Einheiten>(&state, &ctx, Weg::Lesen).await?,
+        uhs: darf::<Unfallhilfsstellen>(&state, &ctx, Weg::Lesen).await?,
     };
     let plan = crate::abloesung::schichtplan::ausgabe::repo::einsatz(
         &state.pool,

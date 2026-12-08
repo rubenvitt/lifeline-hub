@@ -25,7 +25,7 @@ import { listeQualifikationen } from '../api/qualifikationen';
 import { listePersonalPerioden } from '../api/kraefteZeitachse';
 import { PERSONAL_ADHOC_TEXT_MAX, PERSONAL_BEMERKUNG_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
-import type { EinsatzPersonal, PersonalEntlassungVorzustand } from '../api/types';
+import type { EinsatzPersonal } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useUhr } from '../abloesung/useUhr';
@@ -80,7 +80,8 @@ import {
 } from '../kraefte/useOptimistischesZeilenUpdate';
 import { usePersonalStatusQuittung } from '../kraefte/useStatusQuittung';
 import { kraftDauern } from '../kraefte/zeitachse';
-import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { schliesseRueckgaengig, zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { useEigeneRuecknahme } from '../kraefte/useEigeneRuecknahme';
 import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
 import {
   einheitDetailPfad,
@@ -160,6 +161,10 @@ export default function EinsatzkraftPage() {
     queryFn: () => listEntlassenesPersonal(einsatzId),
     enabled: idGueltig,
   });
+  // Der Rückweg nach dem Entlassen steht die ganze Frist im Paneel „Aus dem Einsatz“ (LLH-2325).
+  const ruecknahmeVon = useEigeneRuecknahme(
+    entlasseneQuery.data?.filter((x) => x.id === epId) ?? [],
+  );
   const statusQuery = useQuery({
     queryKey: globalKeys.personalStatus(),
     queryFn: listePersonalStatus,
@@ -251,17 +256,19 @@ export default function EinsatzkraftPage() {
     rueckgaengig?.einsatzId === einsatzId && rueckgaengig.epId === epId ? rueckgaengig : null;
   const rueckgaengigFehler = hinweis?.fehler ?? null;
   const ausgelassenText = hinweis?.ausgelassen ?? null;
-  // Rückgängig nimmt mit dem Vorzustand aus der Antwort des Entlassens alles zurück: Bindungen,
-  // Status, Zeitachse ohne neue Periode (Spec `kraefte-entlassung`, „Entlassung einer Person
-  // zurücknehmen“). Einsatz und Person kommen in den `variables` mit: der Toast überlebt einen
-  // Wechsel der Route, die Rücknahme gilt trotzdem der Person, die entlassen wurde.
+  // Rückgängig nimmt mit dem Vorzustand, den der Server an der Zeile hält (LLH-2325), alles
+  // zurück: Bindungen, Status, Zeitachse ohne neue Periode (Spec `kraefte-entlassung`, „Entlassung
+  // einer Person zurücknehmen“). Einsatz und Person kommen in den `variables` mit: der Toast
+  // überlebt einen Wechsel der Route, die Rücknahme gilt trotzdem der Person, die entlassen wurde.
+  // Aus dem Paneel „Aus dem Einsatz“ schließt sie einen noch stehenden Hinweis, sonst schriebe sein
+  // Knopf ein zweites Mal.
   const rueckgaengigMutation = useMutation({
-    mutationFn: (v: {
-      einsatzId: number;
-      epId: number;
-      vorzustand: PersonalEntlassungVorzustand;
-    }) => nimmEntlassungZurueck(v.einsatzId, v.epId, v.vorzustand),
-    onMutate: () => setRueckgaengig(null),
+    mutationFn: (v: { einsatzId: number; epId: number }) =>
+      nimmEntlassungZurueck(v.einsatzId, v.epId),
+    onMutate: () => {
+      schliesseRueckgaengig(message);
+      setRueckgaengig(null);
+    },
     onSuccess: (antwort, v) => {
       moveZeile(antwort.personal, 'aktiv', v.einsatzId);
       void qc.invalidateQueries({ queryKey: einsatzKeys.kraefteZeitachse(v.einsatzId) });
@@ -290,11 +297,9 @@ export default function EinsatzkraftPage() {
       orte.beginne('aus');
       setRueckgaengig(null);
     },
-    onSuccess: ({ personal: neu, vorzustand }, v) => {
+    onSuccess: ({ personal: neu }, v) => {
       moveZeile(neu, 'entlassen', v.einsatzId);
-      zeigeRueckgaengig(message, `${neu.name} entlassen`, () =>
-        rueckgaengigMutation.mutate({ ...v, vorzustand }),
-      );
+      zeigeRueckgaengig(message, `${neu.name} entlassen`, () => rueckgaengigMutation.mutate(v));
     },
     onError: (e) => orte.melde('aus', e, 'Nicht entlassen'),
   });
@@ -379,13 +384,13 @@ export default function EinsatzkraftPage() {
   // Gescheitert ist ein Neuabruf, der Stand im Zwischenspeicher trägt die Seite weiter (LLH-1975).
   const listeQuery = isEntlassen ? entlasseneQuery : epQuery;
   const veraltet = einsatzQuery.isError || listeQuery.isError;
-  const imEinsatzSchreiben = darfImEinsatzSchreiben(einsatz);
+  const imEinsatzSchreiben = darfImEinsatzSchreiben(einsatz, 'personal');
   /**
    * Eine entlassene Kraft lehnt der Server bei jedem Schreibweg ab (409, D12), außer an ihrer
    * Zeitachse (LLH-1263, Spec `kraefte-entlassung`): die bekommt `imEinsatzSchreiben`.
    */
   const darfSchreiben = imEinsatzSchreiben && !isEntlassen;
-  const rechteText = isEntlassen ? 'entlassen' : einsatzRechteGrund(einsatz);
+  const rechteText = isEntlassen ? 'entlassen' : einsatzRechteGrund(einsatz, 'personal');
 
   const einheiten = einheitenQuery.data ?? [];
   const einheitOptionen = buildEinheitOptions(einheiten, abschnitteQuery.data ?? []);
@@ -478,7 +483,11 @@ export default function EinsatzkraftPage() {
 
   const fristAbgelaufen = dayjs.utc(ep.disponiert_at).add(STORNO_FRIST_MIN, 'minute').isBefore(uhr);
   const ausLaeuft =
-    entlassenMutation.isPending || stornierenMutation.isPending || reaktivierenMutation.isPending;
+    entlassenMutation.isPending ||
+    stornierenMutation.isPending ||
+    reaktivierenMutation.isPending ||
+    rueckgaengigMutation.isPending;
+  const ruecknahmeBis = isEntlassen ? ruecknahmeVon(ep) : null;
   const ausGrund = orte.grund('aus');
   const statusGrund = orte.grund('status');
   const meldebildGesperrt = istSprungGesperrt('kraefteuebersicht', freigaben);
@@ -765,7 +774,7 @@ export default function EinsatzkraftPage() {
             id={ep.id}
             kennung={ep.name}
             darfSchreiben={imEinsatzSchreiben}
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'personal')}
             isBeendet={isEntlassen}
           />
         </Paneel>
@@ -777,14 +786,29 @@ export default function EinsatzkraftPage() {
                 <span>
                   entlassen <span style={monoStil('mono')}>{zeitKurz(ep.beendet_at)}</span>
                 </span>
-                {imEinsatzSchreiben && (
+                {imEinsatzSchreiben && ruecknahmeBis ? (
+                  // Solange die Rücknahme geht, nur sie (LLH-2325): „Erneut disponieren“ begänne
+                  // mit Anfangsstatus und neuer Periode.
+                  <Space size="small">
+                    <Button
+                      loading={rueckgaengigMutation.isPending}
+                      disabled={ausLaeuft}
+                      onClick={() => rueckgaengigMutation.mutate({ einsatzId, epId })}
+                    >
+                      Rückgängig
+                    </Button>
+                    <Textstufe ton="gedaempft">
+                      bis <span style={monoStil('mono')}>{zeitKurz(ruecknahmeBis)}</span>
+                    </Textstufe>
+                  </Space>
+                ) : imEinsatzSchreiben ? (
                   <Button
                     loading={reaktivierenMutation.isPending}
                     onClick={() => reaktivierenMutation.mutate()}
                   >
                     Erneut disponieren
                   </Button>
-                )}
+                ) : null}
               </Space>
             ) : darfSchreiben ? (
               <Space size="middle" wrap>

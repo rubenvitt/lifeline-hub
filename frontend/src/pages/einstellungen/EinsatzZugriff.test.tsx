@@ -10,6 +10,7 @@ import { waehle as waehleOption } from '../../test/auswahlListe';
 import userEvent from '@testing-library/user-event';
 import EinsatzEinstellungenPage from '../EinsatzEinstellungenPage';
 import EinsatzZugriff from './EinsatzZugriff';
+import { rechteFuer } from '../../test/rechte';
 
 /** Sektion „Zugriff“ (LFH-1170, Spec `einsatz-zugriff`): das Paneel der Einsatzdaten, umgezogen. */
 
@@ -19,6 +20,7 @@ const einsatz = (meine_rolle: string | null, status = 'aktiv', spiegel: unknown 
   bezeichnung: 'Hochwasser Weser',
   status,
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   spiegel,
 });
 
@@ -35,6 +37,7 @@ function setupServer(rolle: string | null, status = 'aktiv', spiegel: unknown = 
           anzeigename: 'Eva Einsatz',
           benutzername: 'eva',
           einsatz_rolle: 'fuehrungspersonal',
+          rechte: rechteFuer('fuehrungspersonal'),
           zugewiesen_at: '2026-05-23 10:00:00',
           aktiv: true,
         },
@@ -83,14 +86,14 @@ describe('EinsatzZugriff', () => {
     const zugriff = await screen.findByRole('region', { name: 'Zugriff' });
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
     expect(zugriff).toContainElement(screen.getByRole('button', { name: 'Hinzufügen' }));
-    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
+    expect(screen.queryByText('ohne Recht „Zugriff verwalten“')).toBeNull();
   });
 
   it('Führungspersonal: Liste ohne Bedienziele, der Grund steht dabei', async () => {
     setupServer('fuehrungspersonal');
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-    expect(screen.getByText('nur Einsatzverwaltung')).toBeInTheDocument();
+    expect(screen.getByText('ohne Recht „Zugriff verwalten“')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeDisabled();
@@ -108,7 +111,7 @@ describe('EinsatzZugriff', () => {
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
     expect(screen.getByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
+    expect(screen.queryByText('ohne Recht „Zugriff verwalten“')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 
@@ -136,7 +139,7 @@ describe('EinsatzZugriff', () => {
     setupServer('einsatzleitung', 'abgeschlossen');
     renderZugriff();
     expect(await screen.findByText('Eva Einsatz')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzverwaltung')).toBeNull();
+    expect(screen.queryByText('ohne Recht „Zugriff verwalten“')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 
@@ -147,6 +150,7 @@ describe('EinsatzZugriff', () => {
       anzeigename: 'Eva Einsatz',
       benutzername: 'eva',
       einsatz_rolle: 'einsatzleitung',
+      rechte: rechteFuer('einsatzleitung'),
       zugewiesen_at: '2026-05-23 10:00:00',
       aktiv,
     });
@@ -187,6 +191,10 @@ describe('EinsatzZugriff', () => {
       expect(
         await screen.findByText('Dieser Einsatz hat keine aktive Einsatzverwaltung'),
       ).toBeInTheDocument();
+      // Nur, was den Kasten auslöst (LLH-2282): Geräte und Abschluss kann eine eigene Rolle tragen.
+      const banner = screen.getByRole('alert');
+      expect(banner).toHaveTextContent('Niemand Aktives darf mehr „Zugriff verwalten“');
+      expect(banner).not.toHaveTextContent(/Geräte|abschließen/);
       expect(screen.getByText(/Ein Admin oder eine Führungskraft der Organisation/)).toBeVisible();
       await waehleOption('Neue Einsatzverwaltung', 'Paul Probe');
       const knopf = screen.getByRole('button', { name: 'Einsatzverwaltung bestimmen' });

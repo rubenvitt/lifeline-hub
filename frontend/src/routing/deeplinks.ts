@@ -316,6 +316,8 @@ export function kraefteuebersichtPfad(
     abschnitt?: number | null;
     /** Filter „Trägerorganisation“ der Seite. */
     traeger?: string | null;
+    /** AUFTRAG: den Block „Erwartet“ in Sicht rollen (LLH-2295 D5, Kachel „Zulauf“). */
+    erwartet?: boolean;
     /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Einheiten. */
     ansicht?: 'verlauf';
   } = {},
@@ -323,6 +325,7 @@ export function kraefteuebersichtPfad(
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     ansicht: opts.ansicht,
     einheit: opts.einheit,
+    erwartet: opts.erwartet ? 1 : undefined,
     filter_abschnitt: opts.abschnitt ?? undefined,
     sicht: opts.sicht,
     traeger: opts.traeger ?? undefined,
@@ -1321,6 +1324,16 @@ export const OFFEN_ABGESCHLOSSEN_ERLAUBT: Record<OffenAbgeschlossen, true> = {
 };
 
 /**
+ * Sicht der Einzelaufträge: „offen“, „abgeschlossen“ oder der Vorgangs-Wasserfall „verlauf“
+ * (LLH-2360); die Meldungen behalten {@link OFFEN_ABGESCHLOSSEN_ERLAUBT}.
+ */
+export type AuftraegeSicht = OffenAbgeschlossen | 'verlauf';
+export const AUFTRAEGE_SICHT_ERLAUBT: Record<AuftraegeSicht, true> = {
+  ...OFFEN_ABGESCHLOSSEN_ERLAUBT,
+  verlauf: true,
+};
+
+/**
  * Richtungsfilter der Meldungen und Einzelaufträge, Zustand der Adresse `?richtung=` (LLH-1826);
  * Vorgabe `alle`.
  */
@@ -1435,6 +1448,13 @@ export function nachforderungenPfad(
 export type NachforderungenNur = 'ueberfaellig';
 export const NACHFORDERUNGEN_NUR_ERLAUBT: Record<NachforderungenNur, true> = {
   ueberfaellig: true,
+};
+
+/** `?sicht=verlauf`: Vorgangs-Wasserfall statt Board (LLH-2360); ohne Parameter das Board. */
+export type NachforderungenSicht = 'board' | 'verlauf';
+export const NACHFORDERUNGEN_SICHT_ERLAUBT: Record<NachforderungenSicht, true> = {
+  board: true,
+  verlauf: true,
 };
 
 /** Der Query-Schlüssel des Stellenbezugs einer neuen Nachforderung (LLH-1082) — die Seite räumt ihn. */
@@ -2019,7 +2039,7 @@ export const EXTERN_PFAD = '/extern';
 export const EINGANG_PFAD = '/eingang';
 
 /**
- * Adresse im QR-Code der Anzeige (LLH-2292, ADR-0170): der Code steht im Fragment, das der
+ * Adresse im QR-Code der Anzeige (LLH-2292, ADR-0173): der Code steht im Fragment, das der
  * Browser nie an den Server schickt (wie {@link lagebildExternAdresse}).
  */
 export function dokumentEingangAdresse(origin: string, code: string): string {

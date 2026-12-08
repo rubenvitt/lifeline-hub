@@ -871,7 +871,7 @@ sequenceDiagram
 
 Mitarbeit und Externe ohne Konto legen Dateien in einen Eingang vor den Dokumenten; Einsatzleitung
 und Führungspersonal übernehmen oder verwerfen (LLH-2292,
-[ADR-0170](entscheidungen/ADR-0170-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md)).
+[ADR-0173](entscheidungen/ADR-0173-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md)).
 
 ```mermaid
 sequenceDiagram

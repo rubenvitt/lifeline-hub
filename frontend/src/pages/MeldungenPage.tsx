@@ -12,7 +12,8 @@ import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
   darfMeldungKorrigieren,
-  istMitarbeit,
+  darfZielmodulSchreiben,
+  nurErfassen,
 } from '../einsatz/schreibrecht';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
@@ -114,7 +115,7 @@ import {
 } from '../components/listenFenster';
 import { MeldungKennzahlZeile, RichtungFilterKnopf } from '../meldungen/MeldungenSchmal';
 import { modulName } from '../einsatz/modulRegistry';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { useFunkrufnamenQuellen } from '../stammdaten/vorschlagsquellen';
 import { flaeche } from '../theme/tokens';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
@@ -265,7 +266,8 @@ export default function MeldungenPage() {
   // (`useLinkAuftrag`, LLH-1558). Das Recht ist das des Kopf-Knopfs (`darfErfassungBeantragen`).
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
-  const darfMeldenRoh = einsatzQuery.data != null && darfErfassungBeantragen(einsatzQuery.data);
+  const darfMeldenRoh =
+    einsatzQuery.data != null && darfErfassungBeantragen(einsatzQuery.data, 'meldungen');
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -814,10 +816,16 @@ export default function MeldungenPage() {
     [funktionsVorschlaege],
   );
   const mitglieder = mitgliederQuery.data ?? KEINE_MITGLIEDER;
-  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe gesperrt sichtbar (LFH-1051).
+  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe (LFH-1051) oder ohne das
+  // Schreibrecht dort (LLH-2282) gesperrt sichtbar.
   const sprungGesperrt = useSprungSperre(einsatzId);
-  const auftragGesperrt = sprungGesperrt('auftraege');
-  // „Patient anlegen“ schreibt in die Personen: ohne deren Freigabe gesperrt sichtbar.
+  const freigaben = useModulFreigaben(einsatzId);
+  const auftragGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'auftraege', freigaben);
+  // Verknüpfen und Lösen ändern nur den Verweis: dort genügt die Freigabe (`meldung.rs`).
+  const auftragZuordnenGesperrt = sprungGesperrt('auftraege');
+  // „Patient anlegen“ schreibt in die Personen: ebenso. Der Verweis R-n liest nur und hängt
+  // allein an der Freigabe, sonst verlören Mitarbeit und Beobachter ihn (Spec Ziel 6).
+  const patientAnlegenGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'personen', freigaben);
   const personenGesperrt = sprungGesperrt('personen');
   // Mit Netz wartet die Maske auf die frische Einheitenliste, damit kein veralteter Cache eine
   // inzwischen aufgelöste Einheit vorbelegt. Ohne Netz pausiert die Abfrage: dann öffnet sie mit
@@ -864,7 +872,7 @@ export default function MeldungenPage() {
   );
   const einheitenSchreiben =
     einsatzQuery.data != null &&
-    darfImEinsatzSchreiben(einsatzQuery.data) &&
+    darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten') &&
     !sprungGesperrt('einheiten');
   const einheitenSprung = !sprungGesperrt('einheiten');
   const fahrzeugeOffen = !sprungGesperrt('fahrzeuge');
@@ -910,9 +918,9 @@ export default function MeldungenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'meldungen');
   // „Meldung erfassen“ am Spiegel als Antrag (LLH-1492, D13); die Karten bleiben gesperrt.
-  const darfMelden = darfErfassungBeantragen(einsatz);
+  const darfMelden = darfErfassungBeantragen(einsatz, 'meldungen');
 
   const lageSpeicherung = imEinsatz(lageMutation);
   const auftragSpeicherung = imEinsatz(auftragMutation);
@@ -921,7 +929,7 @@ export default function MeldungenPage() {
 
   // Mitarbeit (LLH-1817) erfasst Meldungen ohne Lagemeldung und korrigiert nur eigene, die nicht in
   // der Lage stehen; alles andere an der Karte bleibt bei `darfSchreiben`.
-  const ohneLagemeldungsart = istMitarbeit(einsatz);
+  const ohneLagemeldungsart = nurErfassen(einsatz, 'meldungen');
   const listenProps = {
     einsatzId,
     darfSchreiben,
@@ -942,7 +950,9 @@ export default function MeldungenPage() {
     funktionsOptionen,
     onAusDerLage,
     auftragGesperrt,
+    auftragZuordnenGesperrt,
     onPatientAnlegen,
+    patientAnlegenGesperrt,
     personenGesperrt,
     kartenFehler: kartenFehler.grund,
     uebernahme,

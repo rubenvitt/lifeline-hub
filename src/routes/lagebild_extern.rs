@@ -109,12 +109,12 @@ fn dauer_wort(dauer: LagebildDauer) -> &'static str {
 }
 
 /// GET /api/incidents/{id}/situation-picture-shares — die Links dieses Einsatzes an dieser Instanz,
-/// mit Protokoll. Nur die Einsatzleitung, wie die Geräte.
+/// mit Protokoll. Nur mit `incident:sharing` (LLH-2282; mitgeliefert nur die Einsatzleitung).
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<Vec<LagebildFreigabeAnzeige>>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(crate::einsatz::recht::EinsatzRecht::Sharing)?;
     Ok(Json(lagebild::liste(&state.pool, ctx.einsatz.id).await?))
 }
 

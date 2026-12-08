@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { BenutzerAnzeige, EinsatzAnzeige } from '../api/types';
-import { NUR_LEITUNG_ORG_ADMIN, spiegelGrund } from '../components/nurAnsicht';
-import { istAdmin, istEinsatzLeitung, istSpiegel } from '../einsatz/schreibrecht';
+import { fehlendesRechtGrund, spiegelGrund } from '../components/nurAnsicht';
+import { hatRecht, istAdmin, istSpiegel } from '../einsatz/schreibrecht';
 
 dayjs.extend(utc);
 
@@ -25,17 +25,20 @@ export function istFristverkuerzung(
   return neu < alt;
 }
 
-/** Einsatz-Kontext des Frist-Rechts: Rolle und Org des Einsatzes. */
+/** Einsatz-Kontext des Frist-Rechts: Rechte und Org des Einsatzes. */
 export type FristEinsatzKontext =
-  Pick<EinsatzAnzeige, 'status' | 'meine_rolle' | 'org_id' | 'spiegel'> | null | undefined;
+  | (Pick<EinsatzAnzeige, 'status' | 'org_id' | 'spiegel'> &
+      Partial<Pick<EinsatzAnzeige, 'meine_rechte'>>)
+  | null
+  | undefined;
 
 /** Benutzer-Kontext des Frist-Rechts: System-Rolle und eigene Org. */
 export type FristBenutzerKontext =
   Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> | null | undefined;
 
 /**
- * Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org — wie der Server
- * (`aufbewahrungsfrist_setzen`, LFH-753), unabhängig vom Status. Der Admin einer fremden Org
+ * Recht `incident:retention` (Mitgliedschaft, LLH-2282) oder System-Admin der Einsatz-Org — wie
+ * der Server (`aufbewahrungsfrist_setzen`, LFH-753), unabhängig vom Status. Der Admin einer fremden Org
  * bekäme dort 403, die Aktion steht für ihn deshalb gesperrt. Am Spiegel (LLH-1492) nie: die Frist
  * gehört dem Einsatz, den die führende Instanz hält, der Server antwortet 409.
  */
@@ -44,13 +47,15 @@ export function darfFristSetzen(
   benutzer: FristBenutzerKontext,
 ): boolean {
   if (istSpiegel(einsatz)) return false;
-  if (istEinsatzLeitung(einsatz)) return true;
+  if (hatRecht(einsatz, 'incident:retention')) return true;
   return istAdmin(benutzer) && einsatz != null && benutzer?.org_id === einsatz.org_id;
 }
 
-/** Grund der Sperre an der Frist: am Spiegel die führende Instanz, sonst die Rollen. */
+/** Grund der Sperre an der Frist: am Spiegel die führende Instanz, sonst das fehlende Recht. */
 export function fristSperrGrund(einsatz: FristEinsatzKontext): string {
-  return einsatz?.spiegel != null ? spiegelGrund(einsatz.spiegel) : NUR_LEITUNG_ORG_ADMIN;
+  return einsatz?.spiegel != null
+    ? spiegelGrund(einsatz.spiegel)
+    : fehlendesRechtGrund('incident:retention');
 }
 
 /**

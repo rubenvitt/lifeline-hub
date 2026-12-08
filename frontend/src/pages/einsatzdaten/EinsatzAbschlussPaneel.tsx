@@ -5,8 +5,8 @@ import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { Paneel, Stapel, Textstufe, useRollen } from '../../components/instrument';
 import {
-  darfEinsatzLeiten,
   darfEinsatzWiedereroeffnen,
+  darfLeitungsaktion,
   wiedereroeffnenBis,
   type BenutzerOrgKontext,
 } from '../../einsatz/schreibrecht';
@@ -21,10 +21,11 @@ import { useServeruhrVersatz } from '../../offline/useServeruhrVersatz';
  * steht nicht im Kopf einer Arbeitsseite (`frontend/AGENTS.md`, „Destruktiv ist nicht gleich
  * destruktiv“).
  *
- * - **Aktiver Einsatz:** nur für die Einsatzleitung (`darfEinsatzLeiten`) „Einsatz abschließen…“,
+ * - **Aktiver Einsatz:** nur mit dem Recht `incident:close` (`darfLeitungsaktion`, LLH-2282)
+ *   „Einsatz abschließen…“,
  *   das den Dialog mit offenen Punkten und Eintippen öffnet. Für alle anderen fehlt das Paneel.
  * - **Abgeschlossener Einsatz:** für jeden, der die Seite liest, „Abgeschlossen am … von …“; für
- *   Einsatzleitung und System-Admin der Einsatz-Org binnen der Frist (`darfEinsatzWiedereroeffnen`)
+ *   `incident:close` und System-Admin der Einsatz-Org binnen der Frist (`darfEinsatzWiedereroeffnen`)
  *   „Einsatz wieder öffnen…“ mit dem Ende der Frist. Am Fristende verschwindet der Knopf von selbst.
  *
  * Die Dialoge hängen nur, solange sie offen sind; der Aufrufer setzt `key` auf den Einsatz, damit
@@ -46,7 +47,7 @@ export default function EinsatzAbschlussPaneel({
   const abgeschlossen = einsatz.status === 'abgeschlossen';
 
   const darfWiedereroeffnen = darfEinsatzWiedereroeffnen(einsatz, benutzer, jetzt);
-  const darfAbschliessen = !abgeschlossen && darfEinsatzLeiten(einsatz);
+  const darfAbschliessen = !abgeschlossen && darfLeitungsaktion(einsatz, 'incident:close');
   const passt =
     (dialog === 'abschliessen' && darfAbschliessen) ||
     (dialog === 'wiedereroeffnen' && darfWiedereroeffnen);
@@ -56,7 +57,7 @@ export default function EinsatzAbschlussPaneel({
     if (dialog != null && !passt) setDialog(null);
   }, [dialog, passt]);
 
-  if (!abgeschlossen && !darfEinsatzLeiten(einsatz)) return null;
+  if (!abgeschlossen && !darfAbschliessen) return null;
 
   return (
     <Paneel titel="Einsatzabschluss" koerperPolster style={{ marginTop: token.marginLG }}>

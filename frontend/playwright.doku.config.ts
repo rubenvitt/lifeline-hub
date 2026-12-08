@@ -114,7 +114,7 @@ export default defineConfig({
       // `--demo-daten` schaltet `/api/demo-data` frei (src/AGENTS.md, Demo-Daten);
       // `--kritis-extrakt false` wie im e2e-Lauf (kein Deutschland-Extrakt je Lauf);
       // `--dokument-eingang-allow-http`: der Lauf spricht kein TLS, ohne den Schalter wäre
-      // „QR-Code für Externe“ gesperrt (ADR-0170).
+      // „QR-Code für Externe“ gesperrt (ADR-0173).
       command: `${binaer} --db-path ${datenbank} --bind 127.0.0.1:${backendPort} --admin-password ${ADMIN_START_PW} --kritis-extrakt false --demo-daten --dokument-eingang-allow-http --lizenz-akzeptiert`,
       url: `${backendUrl}/api/health`,
       reuseExistingServer: false,

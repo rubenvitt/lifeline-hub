@@ -44,10 +44,14 @@ interface MeldungListeProps {
   funktionsOptionen?: FunktionsAuswahl;
   /** „Aus der Lage nehmen“ (LLH-1066). */
   onAusDerLage?: (meldungId: number) => void;
-  /** Aufträge ohne Freigabe: „Auftrag erteilen“ steht gesperrt mit Grund. */
+  /** Aufträge ohne Freigabe oder Schreibrecht: „Auftrag erteilen“ steht gesperrt mit Grund. */
   auftragGesperrt?: boolean;
+  /** Aufträge ohne Freigabe: Verknüpfen und Lösen stehen gesperrt (`MeldungKarte`). */
+  auftragZuordnenGesperrt?: boolean;
   /** Öffnet „Betroffene erfassen“ mit Bezug auf die Meldung (LLH-1567). */
   onPatientAnlegen?: (m: Meldung) => void;
+  /** Personen ohne Freigabe oder Schreibrecht: „Patient anlegen“ gesperrt mit Grund. */
+  patientAnlegenGesperrt?: boolean;
   /** Personen ohne Freigabe: „Patient anlegen“ gesperrt mit Grund, Verweise R-n nur als Text. */
   personenGesperrt?: boolean;
   /**
@@ -81,7 +85,9 @@ export default function MeldungListe({
   funktionsOptionen,
   onAusDerLage,
   auftragGesperrt,
+  auftragZuordnenGesperrt,
   onPatientAnlegen,
+  patientAnlegenGesperrt,
   personenGesperrt,
   kartenFehler,
   uebernahme,
@@ -113,7 +119,9 @@ export default function MeldungListe({
           funktionsOptionen={funktionsOptionen}
           onAusDerLage={onAusDerLage}
           auftragGesperrt={auftragGesperrt}
+          auftragZuordnenGesperrt={auftragZuordnenGesperrt}
           onPatientAnlegen={onPatientAnlegen}
+          patientAnlegenGesperrt={patientAnlegenGesperrt}
           personenGesperrt={personenGesperrt}
           fehlerGrund={kartenFehler?.(m.id) ?? null}
           uebernahme={uebernahme?.(m) ?? null}

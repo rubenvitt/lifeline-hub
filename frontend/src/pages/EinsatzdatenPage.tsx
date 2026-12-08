@@ -72,15 +72,15 @@ import { teilwortSuche } from '../components/teilwortSuche';
 import { MELDENDE_STELLE_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { RechteHinweis, SpeicherFehler } from '../components/SpeicherHinweis';
-import { NUR_LEITUNG_FUEHRUNG_ORG_ADMIN, spiegelGrund } from '../components/nurAnsicht';
+import { fehlendesRechtGrund, spiegelGrund } from '../components/nurAnsicht';
 import { InlineAngabe, type InlineEingabe } from '../components/InlineAngabe';
 import { useViewport } from '../components/useViewport';
 import { useAuth } from '../auth/AuthContext';
 import {
-  darfEinsatzLeiten,
   darfEinsatzVerwalten,
   darfFuehrungBedienen,
   darfFuehrungUnterschreiben,
+  darfZugriffVerwalten,
 } from '../einsatz/schreibrecht';
 import FuehrungPaneel from '../instanz/FuehrungPaneel';
 import { loadFuehrung } from '../api/fuehrung';
@@ -1579,7 +1579,7 @@ export default function EinsatzdatenPage() {
   });
 
   // Aktiver Einsatz und Einsatzleitung, ohne Admin-Zweig (wie der Server): Abschluss und Zugriff.
-  const darfLeiten = darfEinsatzLeiten(einsatz);
+  const darfZugriff = darfZugriffVerwalten(einsatz);
 
   const stichwortOptionen = (vorschlaegeQuery.data ?? []).map((v) => ({ value: v.text }));
   const stellenOptionen = externeStellenOptions(stellenQuery.data ?? []);
@@ -1599,7 +1599,7 @@ export default function EinsatzdatenPage() {
       ...druckansichtNebenweg({ ziel: akteZiel, navigate, dokument: 'Einsatzakte' }),
       key: 'einsatzakte',
     },
-    ...(darfLeiten
+    ...(darfZugriff
       ? [
           {
             key: 'zugriff',
@@ -1642,7 +1642,9 @@ export default function EinsatzdatenPage() {
         !darfBearbeiten && (
           <RechteHinweis
             sichtbar
-            text={einsatz.spiegel ? spiegelGrund(einsatz.spiegel) : NUR_LEITUNG_FUEHRUNG_ORG_ADMIN}
+            text={
+              einsatz.spiegel ? spiegelGrund(einsatz.spiegel) : fehlendesRechtGrund('incident:edit')
+            }
           />
         )
       }

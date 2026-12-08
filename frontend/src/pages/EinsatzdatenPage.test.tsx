@@ -29,6 +29,7 @@ import { setzeViewportBreite } from '../test/viewport';
 import { tippeZeit } from '../test/zeitEingabe';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { cssForm } from '../test/cssForm';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Der PATCH-Körper ohne den Altwert des Feld-CAS (LLH-1831): die Tests dieser Datei vergleichen die
@@ -83,6 +84,7 @@ const mitglieder = [
     anzeigename: 'Admin',
     benutzername: 'admin',
     einsatz_rolle: 'einsatzleitung',
+    rechte: rechteFuer('einsatzleitung'),
     zugewiesen_at: '2026-05-23 09:00:00',
   },
   {
@@ -90,6 +92,7 @@ const mitglieder = [
     anzeigename: 'Frank Führung',
     benutzername: 'frank',
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-05-23 09:05:00',
   },
 ];
@@ -341,7 +344,7 @@ describe('EinsatzdatenPage', () => {
 
   it('Beobachter: keine Aufforderung an der Bezeichnung', async () => {
     setup({
-      einsatz: { meine_rolle: 'beobachter' },
+      einsatz: { meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
       benutzer: { ...admin, system_rolle: 'keiner' },
     });
     await screen.findByText('Realeinsatz');
@@ -349,31 +352,26 @@ describe('EinsatzdatenPage', () => {
   });
 
   it('LFH-1066: sperrt den Admin einer fremden Org und nennt den Grund', async () => {
-    setup({ einsatz: { meine_rolle: null }, benutzer: { ...admin, org_id: 2 } });
-    expect(
-      await screen.findByText(
-        'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-      ),
-    ).toBeInTheDocument();
+    setup({ einsatz: { meine_rolle: null, meine_rechte: [] }, benutzer: { ...admin, org_id: 2 } });
+    expect(await screen.findByText('ohne Recht „Kopfdaten und Einstellungen“')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /eintragen$|bearbeiten$/ })).toBeNull();
     const fs = within(await screen.findByRole('region', { name: 'Eigene Führungsstelle' }));
     expect(fs.queryByRole('button', { name: 'Rufname eintragen' })).toBeNull();
   });
 
   it('LFH-1066: der Admin der Einsatz-Org bearbeitet ohne Mitgliedschaft, ohne Grund-Zeile', async () => {
-    setup({ einsatz: { meine_rolle: null } });
+    setup({ einsatz: { meine_rolle: null, meine_rechte: [] } });
     expect(await screen.findByRole('button', { name: 'Bezeichnung bearbeiten' })).toBeVisible();
     const fs = within(await screen.findByRole('region', { name: 'Eigene Führungsstelle' }));
     expect(await fs.findByRole('button', { name: 'Rufname eintragen' })).toBeInTheDocument();
-    expect(
-      screen.queryByText(
-        'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-      ),
-    ).toBeNull();
+    expect(screen.queryByText('ohne Recht „Kopfdaten und Einstellungen“')).toBeNull();
   });
 
   it('LFH-1066: ein Admin einer fremden Org als Führungspersonal bearbeitet weiter', async () => {
-    setup({ einsatz: { meine_rolle: 'fuehrungspersonal' }, benutzer: { ...admin, org_id: 2 } });
+    setup({
+      einsatz: { meine_rolle: 'fuehrungspersonal', meine_rechte: rechteFuer('fuehrungspersonal') },
+      benutzer: { ...admin, org_id: 2 },
+    });
     expect(await screen.findByRole('button', { name: 'Bezeichnung bearbeiten' })).toBeVisible();
   });
 
@@ -776,7 +774,7 @@ describe('EinsatzdatenPage · Zeilenbearbeitung (LFH-472)', () => {
   it.each([
     [
       'Beobachter',
-      { meine_rolle: 'beobachter' as const },
+      { meine_rolle: 'beobachter' as const, meine_rechte: rechteFuer('beobachter') },
       { ...admin, system_rolle: 'keiner' as const },
     ],
     [
@@ -1072,7 +1070,11 @@ describe('EinsatzdatenPage — Einstieg in den Einsatzbericht (LFH-726)', () => 
 
   it('steht auch für Beobachter und im abgeschlossenen Einsatz da', async () => {
     setup({
-      einsatz: { meine_rolle: 'beobachter', status: 'abgeschlossen' },
+      einsatz: {
+        meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
+        status: 'abgeschlossen',
+      },
       benutzer: { ...admin, system_rolle: 'keiner' },
     });
     const k = await kopf();
@@ -1102,7 +1104,10 @@ describe('EinsatzdatenPage — Nebenweg „Zugriff verwalten“ (LFH-1170)', () 
     ['Führungspersonal', 'fuehrungspersonal' as const],
     ['Beobachter', 'beobachter' as const],
   ])('fehlt für %s', async (_fall, meine_rolle) => {
-    setup({ einsatz: { meine_rolle }, benutzer: { ...admin, system_rolle: 'keiner' } });
+    setup({
+      einsatz: { meine_rolle, meine_rechte: rechteFuer(meine_rolle) },
+      benutzer: { ...admin, system_rolle: 'keiner' },
+    });
     await screen.findByRole('link', { name: 'Einsatzbericht – Druckansicht' });
     expect(screen.queryByRole('link', { name: /Zugriff verwalten/ })).toBeNull();
   });
@@ -1507,7 +1512,7 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
   it('Rufname: ohne Schreibrecht kein Abruf der Organisationsfahrzeuge (LFH-1187)', async () => {
     let abrufe = 0;
     setup({
-      einsatz: { meine_rolle: 'beobachter' },
+      einsatz: { meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
       benutzer: { ...admin, system_rolle: 'keiner' },
     });
     server.use(
@@ -1953,7 +1958,7 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
 
   it('Beobachter: Angaben ohne Aufforderung, leer als „—“', async () => {
     setup({
-      einsatz: { meine_rolle: 'beobachter' },
+      einsatz: { meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
       benutzer: { ...admin, system_rolle: 'keiner' },
     });
     fuehrungsstelleMitschnitt({
@@ -2035,7 +2040,10 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
 
   it('öffnet den Dialog; erst der rote Knopf nach dem Eintippen schließt ab', async () => {
     let abgeschlossen = false;
-    setup({ benutzer: leitung, einsatz: { meine_rolle: 'einsatzleitung' } });
+    setup({
+      benutzer: leitung,
+      einsatz: { meine_rolle: 'einsatzleitung', meine_rechte: rechteFuer('einsatzleitung') },
+    });
     mitPruefung();
     server.use(
       http.post('/api/incidents/7/close', () => {
@@ -2065,7 +2073,10 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   });
 
   it('steht nicht im Seitenkopf', async () => {
-    const { container } = setup({ benutzer: leitung, einsatz: { meine_rolle: 'einsatzleitung' } });
+    const { container } = setup({
+      benutzer: leitung,
+      einsatz: { meine_rolle: 'einsatzleitung', meine_rechte: rechteFuer('einsatzleitung') },
+    });
     await screen.findByRole('button', { name: 'Einsatz abschließen…' });
     const kopf = container.querySelector('[data-lfh="seitenkopf-aktionen"]') as HTMLElement;
     expect(kopf).not.toBeNull();
@@ -2075,7 +2086,7 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   it.each(['fuehrungspersonal', 'beobachter'] as const)(
     'fehlt am aktiven Einsatz für %s',
     async (meine_rolle) => {
-      setup({ benutzer: leitung, einsatz: { meine_rolle } });
+      setup({ benutzer: leitung, einsatz: { meine_rolle, meine_rechte: rechteFuer(meine_rolle) } });
       await screen.findByText('Realeinsatz');
       expect(screen.queryByRole('heading', { name: 'Einsatzabschluss' })).toBeNull();
       expect(screen.queryByRole('button', { name: /Einsatz abschließen/ })).toBeNull();
@@ -2083,7 +2094,10 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   );
 
   it('zeigt eine Ablehnung im Dialog, ohne Toast', async () => {
-    setup({ benutzer: leitung, einsatz: { meine_rolle: 'einsatzleitung' } });
+    setup({
+      benutzer: leitung,
+      einsatz: { meine_rolle: 'einsatzleitung', meine_rechte: rechteFuer('einsatzleitung') },
+    });
     mitPruefung();
     server.use(
       http.post('/api/incidents/7/close', () =>
@@ -2104,7 +2118,11 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   it('nennt am abgeschlossenen Einsatz Zeitpunkt und Person, ohne „Einsatz abschließen“', async () => {
     setup({
       benutzer: leitung,
-      einsatz: { meine_rolle: 'einsatzleitung', ...abgeschlossenVor(48) },
+      einsatz: {
+        meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
+        ...abgeschlossenVor(48),
+      },
     });
     const paneel = await abschlussPaneel();
     expect(paneel.getByText(/^Abgeschlossen am .+ von Anna Leitung$/)).toBeInTheDocument();
@@ -2116,7 +2134,11 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   it('bietet der Einsatzleitung binnen der Frist „Einsatz wieder öffnen…“ mit dem Ende der Frist', async () => {
     setup({
       benutzer: leitung,
-      einsatz: { meine_rolle: 'einsatzleitung', ...abgeschlossenVor(1) },
+      einsatz: {
+        meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
+        ...abgeschlossenVor(1),
+      },
     });
     const paneel = await abschlussPaneel();
     expect(paneel.getByRole('button', { name: 'Einsatz wieder öffnen…' })).toBeInTheDocument();
@@ -2124,7 +2146,10 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   });
 
   it('bietet das Wiederöffnen dem System-Admin der Einsatz-Org ohne Einsatzrolle', async () => {
-    setup({ benutzer: admin, einsatz: { meine_rolle: null, ...abgeschlossenVor(1) } });
+    setup({
+      benutzer: admin,
+      einsatz: { meine_rolle: null, meine_rechte: [], ...abgeschlossenVor(1) },
+    });
     const paneel = await abschlussPaneel();
     expect(paneel.getByRole('button', { name: 'Einsatz wieder öffnen…' })).toBeInTheDocument();
   });
@@ -2132,7 +2157,10 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   it.each(['fuehrungspersonal', 'beobachter'] as const)(
     'bietet %s kein Wiederöffnen, nennt aber den Abschluss',
     async (meine_rolle) => {
-      setup({ benutzer: leitung, einsatz: { meine_rolle, ...abgeschlossenVor(1) } });
+      setup({
+        benutzer: leitung,
+        einsatz: { meine_rolle, meine_rechte: rechteFuer(meine_rolle), ...abgeschlossenVor(1) },
+      });
       const paneel = await abschlussPaneel();
       expect(paneel.getByText(/^Abgeschlossen am /)).toBeInTheDocument();
       expect(paneel.queryByRole('button', { name: 'Einsatz wieder öffnen…' })).toBeNull();
@@ -2143,7 +2171,11 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
     const bodies: unknown[] = [];
     setup({
       benutzer: leitung,
-      einsatz: { meine_rolle: 'einsatzleitung', ...abgeschlossenVor(1) },
+      einsatz: {
+        meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
+        ...abgeschlossenVor(1),
+      },
     });
     server.use(
       http.post('/api/incidents/7/reopen', async ({ request }) => {
@@ -2178,7 +2210,11 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
   it('zeigt eine Ablehnung des Wiederöffnens im Dialog', async () => {
     setup({
       benutzer: leitung,
-      einsatz: { meine_rolle: 'einsatzleitung', ...abgeschlossenVor(1) },
+      einsatz: {
+        meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
+        ...abgeschlossenVor(1),
+      },
     });
     server.use(
       http.post('/api/incidents/7/reopen', () =>
@@ -2203,7 +2239,11 @@ describe('EinsatzdatenPage · Einsatzabschluss (LFH-960, LLH-1814)', () => {
 
   it('meldet eine Ablehnung aus dem vorigen Einsatz nicht im neuen', async () => {
     let lehneAb: (() => void) | null = null;
-    const leitungEinsatz = { ...basisEinsatz, meine_rolle: 'einsatzleitung' as const };
+    const leitungEinsatz = {
+      ...basisEinsatz,
+      meine_rolle: 'einsatzleitung' as const,
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
     server.use(
       meHandler(leitung),
       http.get('/api/incidents/:id', ({ params }) =>
@@ -2499,6 +2539,7 @@ describe('EinsatzdatenPage · Paneel Einsatzort (LFH-1175)', () => {
     setup({
       einsatz: {
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
         einsatzort: 'Deich Süd',
         einsatzort_lat: 48.1,
         einsatzort_lon: 11.6,
@@ -2778,7 +2819,7 @@ describe('Sprung zu „Einsatzort“ und „Eigene Führungsstelle“ (LLH-1815)
     const { ziele, zurueck } = rollenMitschreiben();
     try {
       setup({
-        einsatz: { meine_rolle: 'beobachter' },
+        einsatz: { meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
         benutzer: { ...admin, system_rolle: 'keiner' },
         route: '/einsaetze/7/einsatzdaten?paneel=einsatzort',
       });

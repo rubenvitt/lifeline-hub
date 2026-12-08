@@ -68,10 +68,13 @@ bereiche_von() {
     # Wiederöffnens (`NACHLAUF_STUNDEN`, schreibrecht.test.ts, LLH-1814), dazu TTL und
     # Wire-Wörter der Copernicus-Ebene (fachebenen.test.ts, LLH-1200), dazu der Abruftakt der
     # Drohnenquelle (`intervall_vorschlag_s`, fachebenen.test.ts, LLH-2106), dazu der
-    # Mindest-Zoom der Copernicus-Bilder (`MIN_ZOOM_BACKEND`, fachebenen.test.ts, LLH-2021).
+    # Mindest-Zoom der Copernicus-Bilder (`MIN_ZOOM_BACKEND`, fachebenen.test.ts, LLH-2021), dazu
+    # Rechtekatalog und Modulschlüssel des Backends (`recht.rs` in schreibrecht.test.ts, `modul.rs`
+    # in modulRegistry.test.ts, LLH-2282).
     src/karte/quellen.rs | src/karte/copernicus.rs | src/drohne/art.rs | src/karte/cog.rs | tests/fixtures/verdichtung/* | src/freies_zeichen/zeichen_werte.json \
       | tests/fixtures/unterkunft/* | src/unterkunft/richtwerte_basis.json \
-      | tests/fixtures/quali_deckung_faelle.json | src/einsatz/berechtigung.rs)
+      | tests/fixtures/quali_deckung_faelle.json | src/einsatz/berechtigung.rs \
+      | src/einsatz/recht.rs | src/einsatz/modul.rs)
       echo "rust frontend e2e" ;;
     # Das Frontend bindet die CHANGELOG.md als Neuigkeiten ein (vite.config.ts, neuigkeiten/);
     # e2e liest sie für den Versionshinweis (e2e/neuigkeiten.spec.ts). Steht vor `*.md` unten.

@@ -53,7 +53,7 @@ interface Datei {
 const codeGiltNicht = (e: unknown) => e instanceof ApiError && e.status === 401;
 
 /**
- * Seite für Externe (LLH-2292, ADR-0170): ohne Anmeldung, der Code steht im Fragment. Sie prüft
+ * Seite für Externe (LLH-2292, ADR-0173): ohne Anmeldung, der Code steht im Fragment. Sie prüft
  * ihn beim Öffnen, nimmt Name, Stelle, Hinweis und eine oder mehrere Dateien und schickt jede
  * Datei als eigene Anfrage mit Fortschritt. Name und Stelle merkt sie sich nur bis zum Neuladen
  * (kein Browserspeicher). Einsatzdaten zeigt sie keine: der Code öffnet nichts außer dem Eingang.

@@ -235,7 +235,7 @@ pub async fn upload_konto(
 const CODE_VOLL: &str =
     "Über diesen Code laufen schon zwei Uploads – bitte warten, bis einer fertig ist.";
 
-/// Zustand der Code-Schicht vor der Upload-Grenze (LLH-2292, ADR-0170): wie [`UploadWaechter`],
+/// Zustand der Code-Schicht vor der Upload-Grenze (LLH-2292, ADR-0173): wie [`UploadWaechter`],
 /// nur zählen die Plätze je Code des Dokumenten-Eingangs statt je Konto, denn hinter dem Upload
 /// eines Externen steht kein Konto, das er selbst angemeldet hat.
 #[derive(Clone)]
@@ -272,7 +272,7 @@ impl CodeWaechter {
 /// Code über denselben Extractor wie der Handler (`dokument::eingang::zugriff::EingangZugriff`;
 /// ohne gültigen Code dessen 401, ohne einen Platz zu belegen), prüft den Mindestplatz (503) und
 /// belegt einen der `UPLOADS_JE_CODE` Plätze des Codes, sonst sofort 429 mit `Retry-After`.
-/// Sonst wie [`upload_konto`] (ADR-0119, präzisiert durch ADR-0170).
+/// Sonst wie [`upload_konto`] (ADR-0119, präzisiert durch ADR-0173).
 pub async fn upload_code(
     State(waechter): State<CodeWaechter>,
     req: Request,

@@ -11,7 +11,7 @@ import { schriftStil, useRollen } from '../../components/instrument';
 
 export interface DrohnenQuelleProps {
   einsatzId: number;
-  /** Nur die Einsatzleitung eines laufenden Einsatzes schaltet (`darfEinsatzLeiten`). */
+  /** Nur wer Freigaben nach außen erteilt, schaltet, im laufenden Einsatz (`incident:sharing`). */
   darfSchalten: boolean;
   /** Öffnet das Livebild der Quelle (Fenster über der Karte); ohne sie kein Knopf. */
   onLivebild?: (adapterId: string) => void;

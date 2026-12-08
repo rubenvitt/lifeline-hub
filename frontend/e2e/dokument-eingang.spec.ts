@@ -5,7 +5,7 @@ import { einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 
 /**
- * Dokumenten-Eingang (LLH-2292, ADR-0170) im Browser, von der QR-Anzeige bis zur Übernahme:
+ * Dokumenten-Eingang (LLH-2292, ADR-0173) im Browser, von der QR-Anzeige bis zur Übernahme:
  *
  * 1. Die Führung öffnet „QR-Code für Externe“; der Code kommt aus der Antwort der Anzeige (einen
  *    QR-Code liest der Test nicht).

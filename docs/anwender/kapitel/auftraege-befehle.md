@@ -2,7 +2,7 @@
 titel: Aufträge und Befehle
 gruppen: [fuehrung]
 reihenfolge: 140
-quellen: [frontend/src/auftraege/fachzeile.ts, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs, src/helfer/pager.rs]
+quellen: [frontend/src/auftraege/fachzeile.ts, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs, src/helfer/pager.rs]
 ---
 
 ## Überblick
@@ -84,6 +84,27 @@ geladen sind.
 Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die Liste behält höchstens
 500 Einträge; wer weiter zurückblättert, dem fallen die neuesten oben heraus. Dann führt
 „Zu den neuesten springen“ über der Liste zurück zum Anfang.
+
+### Sehen, wo ein Auftrag hängt
+
+Für alle mit Zugang zum Einsatz:
+
+1. Im Reiter „Einzelaufträge“ die Ansicht „Verlauf“ wählen.
+2. Je Auftrag steht eine Zeile auf der Zeitachse: „bis Quittung“, „bis Beginn“, „in Bearbeitung“
+   und „bis Abnahme“ als Balken, die laufende Phase gestrichelt bis zur Linie „jetzt“. „bis
+   Quittung“ endet erst, wenn jeder Empfänger quittiert hat. Rechts steht die Dauer seit der
+   Erteilung, bei offenen mit „offen“ davor, bei aufgehobenen „aufgehoben“.
+
+   ![Ansicht „Verlauf“ der Einzelaufträge mit einer Zeile je Auftrag, links Kennung und Empfänger, den vier Phasen in Blau, der gestrichelten offenen Phase bis zur Linie „jetzt“ und rechts der Dauer](../bilder/auftraege-befehle/auftraege-verlauf.png)
+
+3. Den Namen einer Zeile wählen, um den Auftrag in seiner Liste zu öffnen.
+
+Der Verlauf zeigt die offenen Aufträge und die in den letzten 12 Stunden abgeschlossenen, in der
+Folge der Erteilung; Suche, „Richtung“ und „Empfänger filtern“ gelten weiter. Ein vollzogener
+Auftrag bleibt bis zur Abnahme offen. Mit dem Zeiger, dem Finger oder, wenn das Bild den Fokus hat, mit den
+Pfeiltasten hoch und runter liest jede Zeile je Phase Beginn, Ende und Dauer ab, dazu, was an der
+Quittung fehlt („Quittung 2 von 3“), und den Stand in der Helfer-App. Fehlt ein Zwischenschritt,
+etwa „Bearbeitung beginnen“, geht seine Phase in der nächsten auf.
 
 ### Einen Auftrag berichtigen
 

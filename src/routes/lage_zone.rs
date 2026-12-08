@@ -41,8 +41,9 @@ fn sse_bezirk(state: &AppState, einsatz_id: i64, bezirk_id: i64) {
 
 /// Prüft eine Bezirks-Zuordnung (LFH-673, design.md D4/D5). Reihenfolge = Codes:
 /// - Zone anderen Typs → **422** (Zusammenhang: Typ × Zuordnung, wie beim Gefahrengebiet);
-/// - kein Zugriff auf das Modul Evakuierung (LLH-1034) → **403** (sonst ließen sich fremde
-///   Bezirks-ids per 404/409 abtasten);
+/// - kein Zugriff auf das Modul Evakuierung (LLH-1034) oder kein Schreibrecht dort (die Zone
+///   gibt dem Bezirk seine Fläche, LLH-2282) → **403** (sonst ließen sich fremde Bezirks-ids per
+///   404/409 abtasten);
 /// - Bezirk fehlt oder gehört zu einem anderen Einsatz → **404**;
 /// - Bezirk storniert → **409** (Lebenszyklus, kein CAS — die Zonen-Route hat keinen
 ///   Überschreiben-Dialog).
@@ -57,7 +58,7 @@ async fn pruefe_bezirk_zuordnung(
             "Bezirks-Zuordnung nur an Zonen vom Typ evakuierungsbezirk".into(),
         ));
     }
-    ctx.fordere_modul_zugriff(&state.pool, "evakuierung")
+    ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Evakuierung>(&state.pool)
         .await?;
     let bezirk =
         crate::betreuung::repo::bezirk_laden(&state.pool, ctx.einsatz.id, bezirk_id).await?;

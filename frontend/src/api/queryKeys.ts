@@ -1308,6 +1308,10 @@ export const GLOBAL_KEYS = {
   // Katalog der Führungsfunktionen mit Mandantenlabels (LFH-549). Nicht im Lagebild: gelesen
   // werden Snapshot und Auflösung, die im Auftrag stecken.
   fuehrungsfunktionen: 'fuehrungsfunktionen',
+  // Einsatzrollen der Organisation mit ihren Rechten (LLH-2282), darunter das Fach `katalog` für
+  // den Rechtekatalog. Nicht im Lagebild: die Rechte der Person im Einsatz liefert der Einsatz
+  // selbst (`rechte`), die Rollen braucht nur, wer Zugriff vergibt, und das geht nur mit Netz.
+  einsatzrollen: 'einsatzrollen',
   // Richtwerte des Unterkunftsrechners je Organisation (LLH-1520). Nicht im Lagebild: im Einsatz
   // liest der Rechner die Einsatz-Fassung (Unter-Key der Einstellungen), die die Org-Werte trägt.
   unterkunftRichtwerte: 'unterkunft-richtwerte',
@@ -1457,6 +1461,8 @@ export const globalKeys = {
   bereitschaft: () => [GLOBAL_KEYS.bereitschaft] as const,
   mitgliedAuswahlAnlage: () => [GLOBAL_KEYS.mitgliedAuswahlAnlage] as const,
   fuehrungsfunktionen: () => [GLOBAL_KEYS.fuehrungsfunktionen] as const,
+  einsatzrollen: () => [GLOBAL_KEYS.einsatzrollen] as const,
+  einsatzrollenKatalog: () => [GLOBAL_KEYS.einsatzrollen, 'katalog'] as const,
   unterkunftRichtwerte: () => [GLOBAL_KEYS.unterkunftRichtwerte] as const,
   schichtmodelle: () => [GLOBAL_KEYS.schichtmodelle] as const,
 
@@ -1586,6 +1592,7 @@ export const ORG_STREAM_EVENTS = {
     GLOBAL_KEYS.bereitschaft,
     GLOBAL_KEYS.externeStellen,
     GLOBAL_KEYS.fuehrungsfunktionen,
+    GLOBAL_KEYS.einsatzrollen,
     GLOBAL_KEYS.unterkunftRichtwerte,
     GLOBAL_KEYS.schichtmodelle,
     GLOBAL_KEYS.organisation,

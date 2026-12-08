@@ -85,6 +85,7 @@ export function mitglied(
     anzeigename,
     benutzername: `konto${id}`,
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: [],
     zugewiesen_at: '2026-10-08T08:00:00Z',
     aktiv: true,
     ...(fuehrungsfunktion ? { fuehrungsfunktion } : {}),

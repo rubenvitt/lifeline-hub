@@ -103,6 +103,8 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.einsatzVorlagen()).toEqual(['einsatz-vorlagen']);
     expect(globalKeys.bereitschaft()).toEqual(['bereitschaft']);
     expect(globalKeys.fuehrungsfunktionen()).toEqual(['fuehrungsfunktionen']);
+    expect(globalKeys.einsatzrollen()).toEqual(['einsatzrollen']);
+    expect(globalKeys.einsatzrollenKatalog()).toEqual(['einsatzrollen', 'katalog']);
   });
 
   it('Dienstfilter-Listen: barer Prefix UND beide Filter-Fächer', () => {

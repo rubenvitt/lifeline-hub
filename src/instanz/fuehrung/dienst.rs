@@ -78,6 +78,66 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
     }
 }
 
+/// Grund der Sperre eines Führungswechsels an ein Gegenüber ohne eigene Einsatzrollen (LLH-2282,
+/// Entwurf §7, Entscheidung vom 07.12.2026).
+pub const EIGENE_ROLLEN_GESPERRT: &str =
+    "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+
+/// Satz im Verlauf der Führung, wenn diese Instanz die Übernahme durch ein Gegenüber ohne eigene
+/// Einsatzrollen bestätigt, während hier eine vergeben ist (LLH-2282, Entwurf §7): gesperrt wird
+/// das Bestätigen nicht, die Führung ist dort schon übernommen.
+pub const EIGENE_ROLLEN_GRUNDSTUFE: &str =
+    "Eigene Rollen gelten an der anderen Installation als Grundstufe.";
+
+/// Ob im Einsatz eine Mitgliedschaft mit eigener Einsatzrolle besteht (LLH-2282). Mitgelieferte
+/// Rollen allein zählen nicht.
+pub(crate) async fn has_eigene_rollen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft \
+         WHERE einsatz_id = ? AND rolle_id IS NOT NULL)",
+    )
+    .bind(einsatz_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// Ob die Führung über die Kopplung `kopplung_id` wechseln darf, ohne eigene Einsatzrollen zu
+/// verlieren (LLH-2282, Entwurf §7): ja, wenn das Gegenüber sie kennt (Fähigkeit
+/// `rollen_rechte`) oder im Einsatz keine vergeben ist. Ohne Einsatz an dieser Instanz gibt es
+/// hier nichts zu verlieren.
+pub(crate) async fn is_rollenwechsel_erlaubt(
+    conn: &mut SqliteConnection,
+    einsatz_id: Option<i64>,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    let Some(einsatz_id) = einsatz_id else {
+        return Ok(true);
+    };
+    Ok(
+        crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung_id).await?
+            || !has_eigene_rollen(conn, einsatz_id).await?,
+    )
+}
+
+/// 409 [`EIGENE_ROLLEN_GESPERRT`], wenn diese Instanz die Führung an ein Gegenüber ohne eigene
+/// Einsatzrollen gäbe (Übergabe, Code, wartende Anfrage), solange im Einsatz eine vergeben ist
+/// (LLH-2282, Entwurf §7): Das Gegenüber führte sonst mit der Grundstufe weiter. Holt diese
+/// Instanz die Führung (Anfrage, Notübernahme), bleibt der Weg offen.
+async fn fordere_rollen_rechte(
+    conn: &mut SqliteConnection,
+    a: &AkteZeile,
+    g: &FuehrungGegenueber,
+) -> Result<(), AppError> {
+    if is_rollenwechsel_erlaubt(conn, a.einsatz_id, g.kopplung_id).await? {
+        Ok(())
+    } else {
+        Err(AppError::Conflict(EIGENE_ROLLEN_GESPERRT.into()))
+    }
+}
+
 /// Ob die Seite gegenüber `g` die Rolle der meldenden Seite hat: bei einer Standardkopplung, wenn
 /// sie sich meldet; über eine Direktkopplung immer (gleichrangig, design.md D1).
 fn wie_meldend(g: &FuehrungGegenueber) -> bool {
@@ -190,6 +250,7 @@ pub async fn uebergeben(
         fordere_fuehrend(&a, &ich)?;
         fordere_nicht_verwahrt(conn, &a).await?;
         let g = gegenueber(conn, &a, an).await?;
+        fordere_rollen_rechte(conn, &a, &g).await?;
         // Übergeben wird nur, was das Gegenüber vollständig hat (LLH-1641, E4); sonst entstünde
         // ohne Not eine Bruchstelle.
         if let Some(einsatz_id) = a.einsatz_id {
@@ -244,6 +305,7 @@ pub async fn code_abgeben(
                 "Per Code gibt nur die Seite ab, die sich meldet.".into(),
             ));
         }
+        fordere_rollen_rechte(conn, &a, &g).await?;
         let epoche = Epoche::naechste([&a.epoche()], &ich.kennung);
         let schluessel = erklaerung::abgabe_schluessel(&c, &a.kennung, &epoche);
         a.set_epoche(&epoche);
@@ -547,8 +609,8 @@ pub async fn notuebernahme_mit_code(
 /// wird festgehalten (D7, D11).
 ///
 /// Ergebnis: die gespeicherte Akte und ob es ein Konflikt war (die erreichte Seite nannte einen
-/// Dritten, D4 der Change `faq7l7m4-zwei-elw-unterlegene-seite`); die Admin-Spur beschreibt ihn
-/// anders.
+/// Dritten, D4 der Change `faq7l7m4-zwei-elw-unterlegene-seite`; die Admin-Spur beschreibt ihn
+/// anders).
 pub async fn bestaetigen(
     pool: &SqlitePool,
     akte: AkteRef<'_>,
@@ -629,6 +691,17 @@ pub async fn bestaetigen(
         } else {
             gegen_mich.map(|e| e.grund.clone())
         };
+        // Der Grundstufen-Vermerk (LLH-2282, Entwurf §7) steht im Verlauf der Führung, nicht im
+        // ETB: dort läge er über dem Stand des neuen Führers und bliebe nur als offene
+        // Bruchstelle (Linie vom 25.11.2026, `spiegel::fuehrung::werde_spiegel`).
+        let grund = if !konflikt && is_grundstufe_beim_gegenueber(conn, &a, &m.fuehrer).await? {
+            Some(match grund {
+                Some(g) => format!("{g} · {EIGENE_ROLLEN_GRUNDSTUFE}"),
+                None => EIGENE_ROLLEN_GRUNDSTUFE.to_owned(),
+            })
+        } else {
+            grund
+        };
         repo::save(conn, &mut a, true).await?;
         repo::add_verlauf(
             conn,
@@ -649,6 +722,27 @@ pub async fn bestaetigen(
     })?;
     anstossen(pool).await;
     Ok((a, konflikt))
+}
+
+/// Ob das übernehmende Gegenüber `fuehrer` eigene Einsatzrollen nicht kennt, während hier eine
+/// vergeben ist (LLH-2282, Entwurf §7): dann vermerkt das Bestätigen
+/// [`EIGENE_ROLLEN_GRUNDSTUFE`] im Verlauf. Ohne Einsatz oder ohne gekoppeltes Gegenüber nein.
+async fn is_grundstufe_beim_gegenueber(
+    conn: &mut SqliteConnection,
+    a: &AkteZeile,
+    fuehrer: &str,
+) -> Result<bool, AppError> {
+    let Some(einsatz_id) = a.einsatz_id else {
+        return Ok(false);
+    };
+    let Some(g) = repo::list_gegenueber(conn, a.org_id)
+        .await?
+        .into_iter()
+        .find(|g| g.kennung == fuehrer)
+    else {
+        return Ok(false);
+    };
+    Ok(!is_rollenwechsel_erlaubt(conn, Some(einsatz_id), g.kopplung_id).await?)
 }
 
 /// Grund im Verlauf und in der Admin-Spur, wenn die eigene Führung am Hub nicht gegriffen hat.

@@ -19,8 +19,8 @@ import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfBeantragen,
   darfImEinsatzSchreiben,
-  darfEinsatzLeiten,
-  istEinsatzLeitung,
+  darfLeitungsaktion,
+  hatRecht,
 } from '../einsatz/schreibrecht';
 import {
   entscheideAbgleich,
@@ -233,7 +233,7 @@ export default function PersonenDetailPage() {
     if (!einsatzFuerAuftrag || !personFuerAuftrag) return;
     const bedienbar =
       darf('person-zuordnungen') &&
-      darfImEinsatzSchreiben(einsatzFuerAuftrag) &&
+      darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') &&
       !uhsGesperrt &&
       !personFuerAuftrag.storniert_at;
     if (bedienbar) {
@@ -249,7 +249,7 @@ export default function PersonenDetailPage() {
   const auditQuery = useQuery({
     queryKey: einsatzKeys.personAudit(einsatzId, personId),
     queryFn: () => ladePersonAudit(einsatzId, personId),
-    enabled: idGueltig && auditOffen && istEinsatzLeitung(einsatzQuery.data),
+    enabled: idGueltig && auditOffen && hatRecht(einsatzQuery.data, 'incident:privacy'),
   });
 
   const statusMutation = useMutation({
@@ -460,7 +460,7 @@ export default function PersonenDetailPage() {
   // Breadcrumb und Tab-Titel bleiben ohne Namen, damit er nicht in Verlauf und Lesezeichen landet.
   const kopfName = [p.name, p.vorname].filter(Boolean).join(', ') || null;
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'personen');
   const darfZuordnen = darfSchreiben && !p.storniert_at;
 
   /**
@@ -546,7 +546,7 @@ export default function PersonenDetailPage() {
                       <Knopfreihe umbruch={false}>
                         <Button
                           type="primary"
-                          disabled={!darfEinsatzLeiten(einsatz)}
+                          disabled={!darfLeitungsaktion(einsatz, 'incident:privacy')}
                           onClick={() =>
                             abgleichEntscheidenMutation.mutate({
                               vermisstId: person.id,
@@ -560,7 +560,7 @@ export default function PersonenDetailPage() {
                         </Button>
                         <Button
                           danger
-                          disabled={!darfEinsatzLeiten(einsatz)}
+                          disabled={!darfLeitungsaktion(einsatz, 'incident:privacy')}
                           onClick={() =>
                             abgleichEntscheidenMutation.mutate({
                               vermisstId: person.id,
@@ -676,7 +676,7 @@ export default function PersonenDetailPage() {
                 />
               ),
             },
-            ...(istEinsatzLeitung(einsatz)
+            ...(hatRecht(einsatz, 'incident:privacy')
               ? [
                   {
                     key: 'audit',
@@ -940,7 +940,7 @@ export default function PersonenDetailPage() {
           person={p}
           darfSchreiben={darfSchreiben}
           // Am Spiegel werden die Einträge zum Antrag (LLH-1492, D13).
-          darfErfassen={darfBeantragen(einsatz)}
+          darfErfassen={darfBeantragen(einsatz, 'personen')}
           darfSichten={darf('person-sichtung')}
           darfBehandeln={darf('person-behandlung')}
           aufenthaltAktionen={aufenthaltAktionen}

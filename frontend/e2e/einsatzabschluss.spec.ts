@@ -18,8 +18,8 @@ import { wechsleZuRolle } from './rollen-kern';
  * nicht-privilegiert): Führungspersonal schreibt im Einsatz, leitet ihn aber nicht.
  *
  * Mutationsproben (die erste und die dritte für LLH-1814 gefahren, die zweite seit LFH-960):
- *   • in `pages/einsatzdaten/EinsatzAbschlussPaneel.tsx` `darfEinsatzLeiten` auf
- *     `darfImEinsatzSchreiben` → nur der Führungspersonal-Test wird rot (Abschnitt ohne
+ *   • in `pages/einsatzdaten/EinsatzAbschlussPaneel.tsx` `darfLeitungsaktion(…, 'incident:close')`
+ *     auf `darfImEinsatzSchreiben(…, null)` → nur der Führungspersonal-Test wird rot (Abschnitt ohne
  *     Leitungsrecht);
  *   • in `pages/EtbPage.tsx` den Menüeintrag „Einsatz abschließen“ zurück in „Weitere“ → beide
  *     Tests werden bei 390 px rot (Menü „Weitere“);

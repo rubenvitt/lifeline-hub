@@ -13,6 +13,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 /** Ziel des Sprungs „Auf Karte verorten“ (LLH-1123): zeigt den Auftrag aus der Adresse. */
 function KartenSonde() {
@@ -27,7 +28,10 @@ afterEach(() => vi.unstubAllGlobals());
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
 const nutzer = benutzerFixture();
 const einsatzAktiv = einsatzFixture();
-const einsatzBeobachter = einsatzFixture({ meine_rolle: 'beobachter' });
+const einsatzBeobachter = einsatzFixture({
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+});
 
 // Quelle der Halter-Combobox (lädt beim Öffnen des Edit-Formulars). Der HalterPicker liest nur
 // id/registrier_nr/name/vorname.

@@ -353,6 +353,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+  Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall` (LLH-2360):
+  Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
+  `vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
 - **Dashboard-Baukasten** (LLH-1140, Vorbild Lagebild): jede Fläche, die eine Lage in Zahlen
   zeigt (Lagebild, Führung · Überblick, Kopf der Kräfteübersicht), baut sich aus denselben Bausteinen in
   `components/instrument/`.
@@ -492,6 +495,7 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
 | Sichtungskategorie                                                                              | `SichtungsTag`                                                                                                                                   | `Sichtung`                         |
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
 | Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
+| Wo ein Vorgang hängt (Phasen je Vorgang bis jetzt)                                              | `Wasserfall` aus dem Diagramm-Baukasten („Diagramm-Baukasten“)                                                                                   | `Wasserfall`                       |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |
@@ -1713,11 +1717,12 @@ und `pages/personen/`.
   Fehlmenge der Verpflegung, die Startliste „Einsatz starten“. Bestandsaufnahme und Folgeaufgaben:
   `docs/superpowers/specs/2026-12-03-n46a8sqr-hinweis-mit-ausweg-design.md`.
 - **Fehlende Berechtigung wird benannt, nicht stumm weggeschaltet** (M16): `RechteHinweis` zeigt
-  „Nur Ansicht · Grund“ über dem Block (Grund aus `components/nurAnsicht.ts`, wenige Wörter,
-  Rollen wie in der Mitgliederverwaltung), Primäraktion gesperrt sichtbar; Zeilenaktionsspalte
+  „Nur Ansicht · Grund“ über dem Block (Grund aus `components/nurAnsicht.ts`, wenige Wörter; er
+  nennt das fehlende Recht, nicht eine Rolle, LLH-2282), Primäraktion gesperrt sichtbar; Zeilenaktionsspalte
   entfällt (M45); gesperrte Einzelzeilen tragen ihren Kurzgrund selbst.
 - **Was der Server sicher ablehnt, steht gesperrt mit Grund** (LFH-966): Entfernen und
-  Herabstufen der letzten Einsatzleitung, Deaktivieren des letzten aktiven Admins und des
+  Herabstufen der letzten aktiven Person mit „Zugriff verwalten“ (`incident:members`, Invariante
+  aus ADR-0170; vorher „letzte Einsatzleitung“), Deaktivieren des letzten aktiven Admins und des
   eigenen Kontos. Der Grund steht in wenigen Wörtern neben der Aktion (`aria-describedby`),
   Wortlaut in `stammdaten/rechteText.ts`. Die eigene Herabstufung ohne Systemrolle fragt nach
   (kein eigener Rückweg); der Knopf nennt die Handlung.
@@ -1912,8 +1917,9 @@ Spec `bedien-arbeitsplatz`).
   Schlüsselraum; der Rufname ist ein Wert, keine Arbeitsweise) und der **Gelesen-Stand** der
   Benachrichtigungen (Server, `benachrichtigung.quittiert_at`, LLH-1143: ein Zustand, keine
   Arbeitsweise; er wandert mit der Person auf jedes Gerät).
-- **Nicht zuständig für Rechte:** Sichtbarkeit und Schreibrecht kommen allein aus `EinsatzRolle`,
-  Systemrolle und Modulfreigabe (`einsatz/schreibrecht.ts`, `berechtigung::erlaubte_module`). Ein
+- **Nicht zuständig für Rechte:** Sichtbarkeit und Schreibrecht kommen allein aus den Rechten im
+  Einsatzkopf (`meine_rechte`, LLH-2282), Systemrolle und Modulfreigabe
+  (`einsatz/schreibrecht.ts`, `berechtigung::erlaubte_module`). Ein
   Einstieg prüft die Modulfreigabe seines Ziels (`istSprungGesperrt`, gesperrt sichtbar: Knopf
   `disabled` mit `title={KEINE_BERECHTIGUNG}`, Link und Kennzahl-Ziel entfallen). Der Rahmen fängt
   jede Route in ein gesperrtes Modul ab (`ModulGesperrt`, LFH-888,
@@ -1943,7 +1949,9 @@ Spec `bedien-arbeitsplatz`).
   Zusage). **Dialog**: jede andere Erfassung (`ErfassungsModal`, `AnlegenModal`), schließt nach
   dem Senden, mit `serie` „Speichern und nächste“. Die eigene Seite bleibt die Ausnahme ab Ablauf
   oder > ~5 Pflichtfeldern und folgt dem Vertrag des Dialogs. Die Felder eines aufgeklappten
-  Formulars folgen den Feldzeilen des Dialogs.
+  Formulars folgen den Feldzeilen des Dialogs. Ausnahme: „Neue Rolle“ und „Kopieren“ der
+  Einsatzrollen (`admin/einsatzrollen`) legen einen Entwurf im Detailformular an, kein Dialog, weil
+  die Rechtematrix die Breite des Detailpaneels braucht (LLH-2282).
 - **Ein Sendeverb.** „Erfassen“ (ohne Objekt; Titel, Zeile oder Klappkopf nennen es) auf jeder
   Erfassung eines Einsatz-Datensatzes; die ETB-Formen „Erfassen als HHMM“ und „Berichtigung
   erfassen“ sind dasselbe Verb. „Anlegen“ beim Neuanlegen von Struktur und Verwaltung (Einsatz,

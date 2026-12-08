@@ -17,6 +17,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { FakeEventSource } from '../test/eventSource';
 import { beendeHuelle, type IosNachricht, starteIosHuelle } from '../test/huelle';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Zeilenaktionen der Betroffenenliste (LLH-1130, Spec `betroffene-lagedaten`, „Sichtung und
@@ -692,11 +693,12 @@ describe('Ohne Schreibrecht (LLH-1130, 2.5)', () => {
   it('Beobachter: „Nur Ansicht“ mit Grund über der Liste, keine Bedienelemente in den Zeilen', async () => {
     render(() => [r007, { ...r007, id: 71, registrier_nr: 9, aktuelle_sichtung: null }], {
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     });
     await screen.findByText('R-007');
     const hinweis = await screen.findByRole('status');
     expect(hinweis).toHaveTextContent('Nur Ansicht');
-    expect(hinweis).toHaveTextContent('nur Einsatzverwaltung und Führungspersonal');
+    expect(hinweis).toHaveTextContent('ohne Schreibrecht in Betroffene');
     // Der Hinweis steht über der Liste.
     const liste = screen.getByRole('region', { name: 'Personen' });
     expect(hinweis.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -715,11 +717,9 @@ describe('Ohne Schreibrecht (LLH-1130, 2.5)', () => {
 
   it('unter md: keine Bedienelemente in der Karte', async () => {
     setzeViewportBreite(390);
-    render(() => [r007], { meine_rolle: 'beobachter' });
+    render(() => [r007], { meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') });
     await screen.findByText('R-007');
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht in Betroffene')).toBeInTheDocument();
     ohneBedienung();
   });
 });

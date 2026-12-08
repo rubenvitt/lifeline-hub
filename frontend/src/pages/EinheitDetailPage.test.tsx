@@ -11,6 +11,7 @@ import { erwarteNichtGefunden, MarkenRahmen } from '../test/nichtGefunden';
 import { einsatzKeys } from '../api/queryKeys';
 import EinheitDetailPage from './EinheitDetailPage';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Einheit-Ansicht (LLH-1036, Spec `einheit-ansicht`) über die ganze Kette bis zur Anfrage: jede
@@ -73,7 +74,12 @@ const einheiten = [
 function handlers(rolle = 'einsatzleitung', status = 'aktiv') {
   return [
     http.get('/api/incidents/1', () =>
-      HttpResponse.json({ ...einsatz, meine_rolle: rolle, status }),
+      HttpResponse.json({
+        ...einsatz,
+        meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
+        status,
+      }),
     ),
     http.get('/api/incidents/1/units', () => HttpResponse.json(einheiten)),
     http.get('/api/incidents/1/sectors', () =>

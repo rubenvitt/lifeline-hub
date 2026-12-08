@@ -640,7 +640,7 @@ function rechteHinweis(p: Page, text: RegExp) {
   ).toBeVisible();
 }
 
-const NUR_SCHREIBENDE = /nur Einsatzverwaltung und Führungspersonal$/;
+const NUR_SCHREIBENDE = /ohne Schreibrecht( in .+)?$/;
 
 /*
  * DIE ROUTEN VON GATE 1 in sechs Durchgängen (LLH-1363). Alle in einem Test passten mit Trace bei
@@ -2238,10 +2238,11 @@ test.describe('Gate 1 · Tabellen am Führungsarbeitsplatz (LFH-1149)', () => {
       if (rolle === 'admin') {
         await expect(menue, 'Menüauslöser ohne Querscrollen').toBeInViewport({ ratio: 1 });
         // Geklickt, nicht nur sichtbar (`e2e/AGENTS.md`): Entlassen fragt nicht nach, der
-        // Rückgängig-Toast steht (LLH-1079 Teil II).
+        // Rückgängig-Toast steht (LLH-1079 Teil II). `exact`: der Block „Entlassen“ trägt
+        // daneben „Rückgängig: <Funkrufname>“ (LLH-2325).
         await menue.click();
         await page.getByRole('menuitem', { name: 'Entlassen', exact: true }).click();
-        await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
       }
     });
 

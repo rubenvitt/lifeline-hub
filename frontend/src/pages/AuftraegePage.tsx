@@ -60,7 +60,7 @@ export default function AuftraegePage() {
   // entscheiden, immer räumen, einmal je Verlaufseintrag (`useLinkAuftrag`, LLH-1558).
   const neuAuftrag = useLinkAuftrag();
   const [erteilenAngefordert, setErteilenAngefordert] = useState(false);
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'auftraege');
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -81,7 +81,7 @@ export default function AuftraegePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'auftraege');
 
   return (
     // Titel und Ortspfad trägt der Seitenkopf; Mengen, Datenstand und Anlegen-Aktion

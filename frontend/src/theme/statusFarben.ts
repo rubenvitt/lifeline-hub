@@ -5,6 +5,10 @@ import {
   anlassVerlaufFarbenDunkel,
   anlassVerlaufFarbenHell,
   type AnlassVerlaufTon,
+  vorgangsPhaseFarbenDunkel,
+  vorgangsPhaseFarbenHell,
+  type VorgangsPhaseFarbe,
+  type VorgangsPhaseStufe,
   fachebeneFarbenDunkel,
   fachebeneFarbenHell,
   farbenDunkel,
@@ -1076,6 +1080,17 @@ export function fachebeneFarbe(quelle: FachebeneQuelle, token: GlobalToken): str
 export function fremdebeneFarbe(schluessel: string, token: GlobalToken): string {
   const palette = istDunklerModus(token) ? FREMDEBENEN_PALETTE.dunkel : FREMDEBENEN_PALETTE.hell;
   return palette[schluessel as keyof typeof palette] ?? palette['fremd-1'];
+}
+
+/**
+ * Füllung und Kante einer Phase im Vorgangs-Wasserfall (LLH-2360) im aktiven Modus. Nur Farbe;
+ * das Wort steht in Legende und Ablesung.
+ */
+export function vorgangsPhaseFarbe(
+  stufe: VorgangsPhaseStufe,
+  token: GlobalToken,
+): VorgangsPhaseFarbe {
+  return (istDunklerModus(token) ? vorgangsPhaseFarbenDunkel : vorgangsPhaseFarbenHell)[stufe];
 }
 
 /**

@@ -19,6 +19,7 @@ import { schliessePushMeldungen } from '../alarm/webPush';
 import { pushKanal } from '../alarm/pushKanal';
 import { desktopPermission, schliesseAlleDesktopAlarme } from '../alarm/desktopAlarm';
 import { antworteIosHuelle, beendeHuelle, starteIosHuelle } from '../test/huelle';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Start in der iOS-Hülle (Change t39ltxxi, design.md Fakt 1): im WKWebView einer App gibt es keinen
@@ -36,6 +37,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 beforeAll(() => merkeRouten(appRouten));

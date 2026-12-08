@@ -7,6 +7,7 @@ import { renderMitProviders } from '../test/utils';
 import EtbPage from './EtbPage';
 import { benutzerFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
+import { rechteFuer } from '../test/rechte';
 
 // Normaler Benutzer (kein System-Admin): geprüft wird die Einsatz-Rolle; dass die Systemrolle
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
@@ -21,6 +22,7 @@ function einsatz(status: string) {
     abgeschlossen_at: null,
     abgeschlossen_von: null,
     meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
   };
 }
 
@@ -69,7 +71,11 @@ describe('EtbPage – kein Einsatzabschluss (LFH-960)', () => {
     server.use(
       meHandler(nutzer),
       http.get('/api/incidents/7', () =>
-        HttpResponse.json({ ...einsatz('aktiv'), meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...einsatz('aktiv'),
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
       http.get('/api/incidents/7/etb', () => HttpResponse.json([])),
       http.get('/api/incidents/7/etb/counts', () =>

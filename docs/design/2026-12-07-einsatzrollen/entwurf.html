@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einsatzrollen und Rechtematrix</title>
+<style>
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('../design-system/project/fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH JetBrains Mono';src:url('../design-system/project/fonts/lfh-jetbrains-mono-400.woff2') format('woff2');font-weight:400}
+
+/* Rollen aus docs/design/design-system/project/tokens.json (Stand 07.12.2026) */
+.nacht{--grund:#08090b;--paneel:#08090b;--kopf:#151719;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--text2:#c6ccd2;--gedaempft:#9fa7b0;--bedien:#4d94d6;--bedienText:#8ec2f0;--aufBedien:#08090b;--auswahl:#08172b;--steuer:#6c747d;--achtungText:#e8cc3a;--achtungFlaeche:#1c1705;--gesperrt:#9ca4ad}
+.tag{--grund:#e6e7e9;--paneel:#f2f3f5;--kopf:#e6e7e9;--flaeche:#ffffff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--text2:#272d34;--gedaempft:#323941;--bedien:#154e84;--bedienText:#114577;--aufBedien:#ffffff;--auswahl:#dbe7f5;--steuer:#747c85;--achtungText:#604200;--achtungFlaeche:#f7efd5;--gesperrt:#525a63}
+
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;background:#2a2d31;color:#e8ebee}
+header.doc{padding:32px 32px 8px;max-width:1100px}
+header.doc h1{font:600 22px/1.25 'LFH Archivo';margin:0 0 6px}
+header.doc p,section>p{font:400 14px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 6px;max-width:900px}
+section{padding:24px 32px;border-top:1px solid #3a3f45}
+section>h2{font:600 17px 'LFH Archivo';margin:0 0 8px}
+figure{margin:0 0 24px}
+figcaption{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:#a0a8b1;margin:0 0 8px}
+
+.app{background:var(--grund);color:var(--text);width:1094px;max-width:100%;padding:16px 24px;font:400 14px/1.35 'LFH Archivo';border:1px solid #3a3f45}
+.skopf{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.skopf h1{font:600 16px 'LFH Archivo';margin:0}
+.knopf{display:inline-flex;align-items:center;height:30px;padding:0 12px;font:600 14px 'LFH Archivo';background:var(--flaeche3);color:var(--text);box-shadow:inset 0 0 0 1px var(--steuer)}
+.knopf.prim{background:var(--bedien);color:var(--aufBedien);box-shadow:none}
+.knopf.gefahr{color:#ff6b6b}
+.tag .knopf.gefahr{color:#88140d}
+.raster{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;align-items:start}
+.pan{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie)}
+.pk{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--flaeche2);border-bottom:1px solid var(--linie)}
+.aug{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:var(--gedaempft)}
+.eintrag{padding:8px 12px;border-bottom:1px solid var(--linie);min-height:30px}
+.eintrag.gew{background:var(--auswahl)}
+.eintrag b{font:600 15px 'LFH Archivo'}
+.eintrag small{display:block;font:400 12px 'LFH Archivo';color:var(--text2)}
+.marke{display:inline-block;padding:0 6px;font:500 12px/18px 'LFH Archivo';background:var(--flaeche3);color:var(--text2);margin-left:6px}
+.marke.achtung{background:var(--achtungFlaeche);color:var(--achtungText)}
+.koerper{padding:12px;display:grid;gap:12px}
+.feld label{display:block;font:400 12px 'LFH Archivo';color:var(--gedaempft);margin-bottom:4px}
+.eingabe{height:30px;padding:0 8px;display:flex;align-items:center;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--steuer);max-width:320px}
+.matrix{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px 72px}
+.matrix>div{min-height:30px;display:flex;align-items:center;border-bottom:1px solid var(--linie);padding:0 8px}
+.matrix .k{background:var(--flaeche2);font-weight:600}
+.matrix .s{justify-content:center}
+.matrix .ein{padding-left:28px}
+.kopfz{font:600 11px 'LFH Archivo';letter-spacing:.1em;text-transform:uppercase;color:var(--gedaempft)}
+.kb{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px var(--steuer);font-size:12px;line-height:1}
+.kb.an{background:var(--bedien);color:var(--aufBedien);box-shadow:none}
+.kb.teil::after{content:'';width:8px;height:8px;background:var(--bedien)}
+.kb.gesperrt{box-shadow:inset 0 0 0 1px var(--steuer);outline:1px dashed var(--steuer);outline-offset:-1px;color:var(--gesperrt)}
+.baum{display:grid;gap:2px}
+.baum div{min-height:30px;display:flex;align-items:center;gap:8px}
+.baum .ein{padding-left:28px}
+.darf{padding:8px 12px;background:var(--flaeche2);color:var(--text2);font-size:13px}
+.leiste{display:flex;gap:12px;align-items:center;padding:12px;border-top:1px solid var(--linie)}
+.ged{color:var(--gedaempft);font-size:12px}
+.notiz{font:400 13px/1.5 'LFH Archivo';color:#c6ccd2;max-width:900px}
+.notiz li{margin:0 0 4px}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>LLH-2282 · Einsatzrollen mit Rechtematrix · Entwurf</h1>
+  <p>Verwaltung › Stammdaten › Einsatzrollen (nach Führungsfunktionen). Links die Rollen, rechts die
+  Rolle als Formularseite: Name, Kurzbeschreibung, die Matrix der Module und der Baum der übrigen
+  Rechte, darunter die Zeile „Darf“. Grundlage: Entwurf §10, Bausteine aus dem Design System.</p>
+</header>
+
+<section>
+  <h2>Fükw, eigene Rolle „S2 Lage“ in Bearbeitung</h2>
+  <template id="seite">
+    <div class="app">
+      <div class="skopf"><h1>Einsatzrollen</h1><span class="knopf prim">Neue Rolle</span></div>
+      <div class="raster">
+        <div class="pan">
+          <div class="pk"><span class="aug">Rollen</span><span class="ged">6</span></div>
+          <div class="eintrag"><b>Einsatzleitung</b><span class="marke">mitgeliefert</span><small>schreibt in allen Modulen; verwaltet Kopfdaten, Module, Zugriff …</small></div>
+          <div class="eintrag"><b>Führungspersonal</b><span class="marke">mitgeliefert</span><small>schreibt in allen Modulen; verwaltet Kopfdaten; gehört zur Führung</small></div>
+          <div class="eintrag"><b>Mitarbeit</b><span class="marke">mitgeliefert</span><small>erfasst in 3 Modulen</small></div>
+          <div class="eintrag"><b>Beobachter</b><span class="marke">mitgeliefert</span><small>liest nur</small></div>
+          <div class="eintrag gew"><b>S2 Lage</b><small>schreibt in 1 Modul</small></div>
+          <div class="eintrag"><b>Betreuungsstelle</b><span class="marke achtung">Neue Rechte</span><small>schreibt in 2 Modulen</small></div>
+        </div>
+        <div class="pan">
+          <div class="pk"><span class="aug">S2 Lage</span><span><span class="knopf">Kopieren</span> <span class="knopf gefahr">Löschen</span></span></div>
+          <div class="koerper">
+            <div class="feld"><label>Name</label><div class="eingabe">S2 Lage</div></div>
+            <div class="feld"><label>Kurzbeschreibung</label><div class="eingabe">Lage führen, Rest lesen</div></div>
+            <div>
+              <div class="matrix">
+                <div class="kopfz">Module</div><div class="s kopfz">Lesen</div><div class="s kopfz">Erfassen</div><div class="s kopfz">Schreiben</div>
+                <div class="k">▾ Führung</div><div class="s k"><span class="kb gesperrt">✓</span></div><div class="s k"><span class="kb"></span></div><div class="s k"><span class="kb"></span></div>
+                <div class="ein">Einsatztagebuch</div><div class="s"><span class="kb gesperrt">✓</span></div><div class="s"><span class="kb"></span></div><div class="s"><span class="kb"></span></div>
+                <div class="ein">Aufträge</div><div class="s"><span class="kb gesperrt">✓</span></div><div class="s ged">–</div><div class="s"><span class="kb"></span></div>
+                <div class="k">▾ Lage</div><div class="s k"><span class="kb gesperrt">✓</span></div><div class="s k ged">–</div><div class="s k"><span class="kb teil"></span></div>
+                <div class="ein">Lagekarte</div><div class="s"><span class="kb gesperrt">✓</span></div><div class="s ged">–</div><div class="s"><span class="kb an">✓</span></div>
+                <div class="ein">Lageberichte</div><div class="s"><span class="kb gesperrt">✓</span></div><div class="s ged">–</div><div class="s"><span class="kb"></span></div>
+                <div class="k">▸ Kommunikation</div><div class="s k"><span class="kb gesperrt">✓</span></div><div class="s k"><span class="kb"></span></div><div class="s k"><span class="kb"></span></div>
+              </div>
+            </div>
+            <div class="baum">
+              <div><span class="kb"></span> ▸ Einsatz verwalten</div>
+              <div><span class="kb"></span> ▸ Abschluss und Datenschutz</div>
+              <div><span class="kb teil"></span> ▾ Führung</div>
+              <div class="ein"><span class="kb an">✓</span> Zur Führung gehören</div>
+              <div class="ein"><span class="kb"></span> Führung übergeben und übernehmen</div>
+            </div>
+          </div>
+          <div class="darf"><span class="ged">Darf</span> · schreibt in 1 Modul; gehört zur Führung</div>
+          <div class="leiste"><span class="knopf prim">Speichern</span><span class="ged">1 Änderung</span></div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <figure class="nacht" id="nacht"><figcaption>Nacht</figcaption></figure>
+  <figure class="tag" id="tag"><figcaption>Tag</figcaption></figure>
+</section>
+
+<section>
+  <h2>Entscheidungen</h2>
+  <ul class="notiz">
+    <li><b>Liste und Rolle nebeneinander</b> ab <code>lg</code>, darunter gestapelt (Liste über der Rolle). Die
+      Wahl steht in der Adresse (<code>?rolle=</code>).</li>
+    <li><b>Mitgeliefert</b>: Marke „mitgeliefert“, Felder gesperrt, nur „Kopieren“. Eine Kopie entsteht
+      als Entwurf „&lt;Name&gt; (Kopie)“ und wird erst mit „Speichern“ angelegt.</li>
+    <li><b>Neue Rolle</b> legt einen Entwurf im selben Formular an: die Rechte gehören zur Rolle, ein Dialog
+      mit nur Name und Kurzbeschreibung legte eine Rolle ohne Rechte an.</li>
+    <li><b>Lesen</b> ist vorerst kein Recht: die Spalte steht gesperrt und gesetzt.</li>
+    <li><b>Kopfzeile je Kategorie</b> schaltet alle Module der Kategorie in der Spalte; Teilzustand zeigt das
+      Kästchen halb. Schreiben setzt Erfassen, Erfassen abwählen nimmt Schreiben mit.</li>
+    <li><b>Neue Rechte</b> seit der letzten Bearbeitung: achtung-Marke an der Liste und ein Hinweis über dem
+      Formular; die Rolle bekommt sie nicht von selbst.</li>
+    <li><b>Reiter „Zugriff“</b>: die Rollenauswahl listet die mitgelieferten und die eigenen Rollen, offen mit
+      der Zeile „Darf“; geschlossen nur der Name.</li>
+  </ul>
+</section>
+<script>
+for (const id of ['nacht', 'tag']) {
+  document.getElementById(id).appendChild(document.getElementById('seite').content.cloneNode(true));
+}
+</script>
+</body>
+</html>

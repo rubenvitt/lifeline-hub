@@ -330,7 +330,7 @@ pub mod code {
         LagebildLink,
         /// Antrag eines Helfergeräts mit dem Org-QR (`POST /api/helper-devices/enroll`).
         HelferGeraet,
-        /// Upload eines Externen über den QR-Code des Dokumenten-Eingangs (LLH-2292, ADR-0170).
+        /// Upload eines Externen über den QR-Code des Dokumenten-Eingangs (LLH-2292, ADR-0173).
         DokumentEingang,
     }
 

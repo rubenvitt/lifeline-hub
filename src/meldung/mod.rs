@@ -560,14 +560,15 @@ pub(crate) async fn sofortalarm_nach_heraufstufung(
     auto_frist_erinnerung_sicherstellen(state, meldung, AutoFristHerkunft::Meldung).await
 }
 
-/// Die Mitarbeit (LLH-1817) meldet nur normale Meldungen: eine Lagemeldung setzt implizit
-/// `lagerelevant` und wirkt damit in die Lage, die sie nicht ändert. Für alle anderen Rollen
-/// gilt keine Einschränkung.
-pub fn fordere_meldungsart_fuer_rolle(
-    rolle: Option<crate::einsatz::EinsatzRolle>,
+/// Wer in den Meldungen nur erfasst (LLH-1817; seit LLH-2282 `module:meldungen:record` ohne
+/// `write`, die mitgelieferte Mitarbeit), meldet nur normale Meldungen: eine Lagemeldung setzt
+/// implizit `lagerelevant` und wirkt damit in die Lage, die er nicht ändert. Wer schreibt, ist
+/// nicht eingeschränkt.
+pub fn fordere_meldungsart_beim_erfassen(
+    erfasst_nur: bool,
     art: &str,
 ) -> Result<(), crate::error::AppError> {
-    if rolle.is_some_and(|r| r.ist_mitarbeit()) && art == ART_LAGEMELDUNG {
+    if erfasst_nur && art == ART_LAGEMELDUNG {
         return Err(crate::error::AppError::Forbidden);
     }
     Ok(())

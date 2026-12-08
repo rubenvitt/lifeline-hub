@@ -722,9 +722,9 @@ describe('MaterialPage', () => {
   const herausnehmenAntwort = () =>
     HttpResponse.json({ material: { ...em, beendet_als: 'entlassen' }, vorzustand: VORZUSTAND });
 
-  it('Aus dem Einsatz nehmen fragt nicht nach, Rückgängig nimmt mit dem Vorzustand zurück (LLH-1923)', async () => {
+  it('Aus dem Einsatz nehmen fragt nicht nach, Rückgängig nimmt ohne Body zurück (LLH-1923, LLH-2325)', async () => {
     const aufrufe: string[] = [];
-    let body: unknown = null;
+    let body: string | null = null;
     server.use(
       http.post('/api/incidents/1/material/10/stand-down', () => {
         aufrufe.push('entlassen');
@@ -732,7 +732,7 @@ describe('MaterialPage', () => {
       }),
       http.post('/api/incidents/1/material/10/stand-down/undo', async ({ request }) => {
         aufrufe.push('zuruecknehmen');
-        body = await request.json();
+        body = await request.text();
         return HttpResponse.json({ material: em, ausgelassen: [] });
       }),
       http.post('/api/incidents/1/material/10/reactivate', () => {
@@ -749,7 +749,8 @@ describe('MaterialPage', () => {
     expect(await screen.findByText('Wolldecke aus dem Einsatz genommen')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     await waitFor(() => expect(aufrufe).toEqual(['entlassen', 'zuruecknehmen']));
-    expect(body).toEqual(VORZUSTAND);
+    // Den Vorzustand hält der Server an der Zeile (LLH-2325).
+    expect(body).toBe('');
   });
 
   it('nennt im Seitenhinweis den Ort, den die Rücknahme ausgelassen hat (LLH-1923)', async () => {
@@ -855,6 +856,42 @@ describe('MaterialPage', () => {
       await screen.findByRole('button', { name: 'Erneut disponieren: Feldbett' }),
     );
     await waitFor(() => expect(reaktiviert).toBe(20));
+  });
+
+  /**
+   * LLH-2325: Solange die Frist läuft und ich selbst herausgenommen habe, steht an der Zeile
+   * „Rückgängig“ statt „Erneut disponieren“; der Block klappt dafür auf.
+   */
+  it('bietet „Rückgängig“ an der eigenen Zeile im Block, solange die Frist läuft (LLH-2325)', async () => {
+    let body: string | null = null;
+    server.use(
+      http.post('/api/incidents/1/material/20/stand-down/undo', async ({ request }) => {
+        body = await request.text();
+        return HttpResponse.json({ material: { ...em, id: 20 }, ausgelassen: [] });
+      }),
+    );
+    const bis = new Date(Date.now() + 5 * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+    render(
+      einsatzAktiv,
+      [em],
+      [
+        {
+          ...em,
+          id: 20,
+          bezeichnung: 'Feldbett',
+          menge: 4,
+          beendet_at: '2026-05-27 12:00:00',
+          beendet_als: 'entlassen',
+          beendet_von: admin.id,
+          ruecknahme_bis: bis,
+        },
+      ],
+    );
+    const kopf = await screen.findByRole('button', { name: /Aus dem Einsatz genommen \(1\)/ });
+    await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'true'));
+    expect(screen.queryByRole('button', { name: 'Erneut disponieren: Feldbett' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig: Feldbett' }));
+    await waitFor(() => expect(body).toBe(''));
   });
 });
 

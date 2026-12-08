@@ -4,14 +4,15 @@
 //!
 //! „Älter“ heißt hier: Die Instanzen nennen die Fähigkeit `rolle_mitarbeit` nicht
 //! (`melden::rolle_mitarbeit_fuer_tests(false)`), bis sie „aufgerüstet“ werden. Der Schalter gilt
-//! prozessweit, deshalb ein eigenes Test-Binary und die Tests nacheinander.
+//! prozessweit, deshalb ein eigenes Test-Binary und die Tests nacheinander. Aus demselben Grund
+//! steht hier auch die Anfrage einer Instanz ohne eigene Einsatzrollen (`rollen_rechte`, LLH-2282).
 
 mod common;
 
 use axum::http::StatusCode;
 use lifeline_hub::auth::unterschrift::pruefen::test_authenticator::SoftwarePasskey;
 use lifeline_hub::auth::unterschrift::repo as unterschrift;
-use lifeline_hub::instanz::melden::rolle_mitarbeit_fuer_tests;
+use lifeline_hub::instanz::melden::{rolle_mitarbeit_fuer_tests, rollen_rechte_fuer_tests};
 use serde_json::{json, Value};
 
 const RP: &str = "hub.example.org";
@@ -332,4 +333,72 @@ async fn notuebernahme_durch_alte_instanz_traegt_mitarbeit_nach() {
     );
     assert_eq!(rolle(&hub).await, "mitarbeit");
     assert_eq!(ausgang(&hub).await, 0, "quittiert");
+}
+
+/// Eine Anfrage einer Instanz ohne eigene Einsatzrollen erfüllt der Führer nicht, solange im
+/// Einsatz eine eigene Rolle vergeben ist (LLH-2282, Entscheidung 07.12.2026): Sie wartet wie
+/// eine Anfrage, deren Absender noch nicht alles hat, und gilt, sobald nur mitgelieferte Rollen
+/// vergeben sind.
+#[tokio::test]
+async fn anfrage_einer_instanz_ohne_eigene_rollen_wartet() {
+    let _nacheinander = NACHEINANDER.lock().await;
+    rolle_mitarbeit_fuer_tests(true);
+    rollen_rechte_fuer_tests(false);
+    let (hub, elw) = gekoppelt().await;
+    let (erika_hub, _) = erika(&hub, &elw).await;
+    let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+    let (s, v) = post(
+        &hub,
+        "/api/incident-roles",
+        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = common::anfrage_json(
+        &hub.app,
+        "PUT",
+        &format!("/api/incidents/{h}/members/{erika_hub}"),
+        &hub.admin,
+        Some(&json!({ "rolle_id": v["id"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    let (s, v) = common::anfrage(
+        &elw.app,
+        "GET",
+        "/api/admin/instance/command",
+        &elw.admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let akte = v[0]["id"].as_i64().unwrap();
+    let (s, v) = post(
+        &elw,
+        &format!("/api/admin/instance/command/{akte}/request"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    elw_meldet(&elw).await;
+    elw_meldet(&elw).await;
+    let fuehrer = |i: &Instanz| {
+        let pool = i.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>("SELECT fuehrer_kennung FROM einsatz_fuehrung")
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(fuehrer(&hub).await, hub.kennung, "die Anfrage wartet");
+    assert_eq!(fuehrer(&elw).await, hub.kennung);
+
+    // Nur noch mitgelieferte Rollen: Die wartende Anfrage gilt.
+    mitglied(&hub, h, erika_hub, "mitarbeit", None).await;
+    elw_meldet(&elw).await;
+    elw_meldet(&elw).await;
+    rollen_rechte_fuer_tests(true);
+    assert_eq!(fuehrer(&hub).await, elw.kennung, "die Anfrage ist erfüllt");
 }

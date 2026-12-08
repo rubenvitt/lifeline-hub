@@ -759,6 +759,9 @@ fn serde_wire_gleich_as_str() {
         HelfergeraetGesperrt,
         HelfergeraetEntsperrt,
         HelfergeraetEntfernt,
+        EinsatzrolleAngelegt,
+        EinsatzrolleGeaendert,
+        EinsatzrolleGeloescht,
     });
     // Einwurf (LLH-1654): Transportlage der Verwaltung.
     enum_wire!(lifeline_hub::public_api::einwurf::EinwurfTransport {

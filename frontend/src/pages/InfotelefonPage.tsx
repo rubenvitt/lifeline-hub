@@ -266,7 +266,7 @@ export default function InfotelefonPage() {
     if (neuAuftrag.verbraucht()) return;
     if (freigabe.zustand === 'laden') return;
     if (frei && einsatzQuery.isLoading) return;
-    if (frei && einsatzQuery.data && darfImEinsatzSchreiben(einsatzQuery.data)) {
+    if (frei && einsatzQuery.data && darfImEinsatzSchreiben(einsatzQuery.data, 'infotelefon')) {
       setFocusRequest((n) => n + 1);
     }
     neuAuftrag.raeume('neu');
@@ -427,7 +427,7 @@ export default function InfotelefonPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'infotelefon');
   const personenFrei = istKeyFreigegeben('personen', freigabe.freigaben);
   // Die Zahlen kommen allein aus der Zählung; ohne sie steht keine Zahl da (LLH-732).
   // Ohne Netz angehalten lädt nichts: „Stand unbekannt“ statt endlosem „····“ (LLH-2376).
@@ -531,7 +531,9 @@ export default function InfotelefonPage() {
         />
       }
       hinweis={
-        darfSchreiben ? undefined : <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+        darfSchreiben ? undefined : (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'infotelefon')} />
+        )
       }
       fuss={
         darfSchreiben ? (

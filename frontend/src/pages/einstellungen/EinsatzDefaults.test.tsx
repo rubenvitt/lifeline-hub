@@ -400,7 +400,7 @@ describe('EinsatzDefaults', () => {
     ]);
     // Unter jedem Namen steht, wer das Modul öffnet (LLH-1818).
     expect(optionen[1]).toHaveTextContent(
-      'Einsatzverwaltung, Führungspersonal, Führungskraft der Organisation, System-Admin',
+      'alle mit „Zur Führung gehören“, Führungskraft der Organisation, System-Admin',
     );
     fireEvent.click(await screen.findByText('Führung im Einsatz'));
 

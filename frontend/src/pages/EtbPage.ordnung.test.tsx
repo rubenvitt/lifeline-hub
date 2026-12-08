@@ -9,6 +9,7 @@ import { renderMitProviders } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import { adminFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 import { entwuerfeLeerenFuerTests } from '../etb/entwuerfe/entwurfStore';
 import { queueLeerenFuerTests } from '../offline/queue';
 import { SCHLUESSEL_ETB_STANDARD_RUFNAME } from '../etb/standardRufname';
@@ -114,6 +115,7 @@ function setup(route: string) {
         abgeschlossen_at: null,
         abgeschlossen_von: null,
         meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
       }),
     ),
     tagebuch(),

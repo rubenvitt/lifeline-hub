@@ -41,10 +41,12 @@ fn sse_fremdebene(state: &AppState, einsatz_id: i64) {
         .publiziere_einsatz(einsatz_id, LiveEvent::KarteFremdebene);
 }
 
-/// Ob der Aufrufer schreiben darf: dieselbe Rollenprüfung wie `EinsatzSchreibzugriff`. Nur sie
-/// sieht die volle `url` (Entwurf, „URL mit Geheimnis im Query“).
+/// Ob der Aufrufer schreiben darf: dieselbe Rechteprüfung wie `EinsatzSchreibzugriff<Lagekarte>`
+/// (`module:lagekarte:write`, LLH-2282). Nur sie sieht die volle `url` (Entwurf, „URL mit
+/// Geheimnis im Query“).
 fn darf_schreiben(ctx: &EinsatzKontext) -> bool {
-    ctx.fordere_schreibrecht().is_ok()
+    use crate::einsatz::modul::ModulMarker;
+    ctx.fordere_modul_schreiben(Lagekarte::KEY).is_ok()
 }
 
 /// GET Liste (Metadaten ohne Inhalt). Leser ohne Schreibrecht bekommen nur `url_host`.

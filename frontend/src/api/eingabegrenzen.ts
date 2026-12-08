@@ -317,3 +317,7 @@ export const ARCHIV_PRIVATSCHLUESSEL_MAX = 65_536;
 export const ARCHIV_PASSPHRASE_MAX = 1_024;
 /** Name einer Fremdebene der Lagekarte (LLH-2099), `karte_fremdebene::NAME_MAX`. */
 export const FREMDEBENE_NAME_MAX = 120;
+/** Name einer Einsatzrolle (LLH-2282), `einsatzrolle::NAME_MAX`. */
+export const EINSATZROLLE_NAME_MAX = 60;
+/** Kurzbeschreibung einer Einsatzrolle (LLH-2282), `einsatzrolle::BESCHREIBUNG_MAX`. */
+export const EINSATZROLLE_BESCHREIBUNG_MAX = 200;

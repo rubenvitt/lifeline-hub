@@ -11,6 +11,7 @@ import { setzeViewportBreite } from '../test/viewport';
 import { baueZeilen, type EtbZeile } from './etbZeile';
 import EtbZeitachse, { gezeigteRaender } from './EtbZeitachse';
 import { LANGDRUCK_MS } from '../components/useKontextMenue';
+import { rechteFuer } from '../test/rechte';
 
 type ZeitachsenProps = ComponentProps<typeof EtbZeitachse>;
 
@@ -1134,7 +1135,10 @@ describe('EtbZeitachse – Anhänge (LFH-117)', () => {
     'fragt die Rolle aus dem Einsatz-Cache: %s sieht %i Original-Verweis (LFH-747)',
     (rolle, anzahl) => {
       const client = neuerQueryClient();
-      client.setQueryData(einsatzKeys.einsatz(1), einsatzFixture({ id: 1, meine_rolle: rolle }));
+      client.setQueryData(
+        einsatzKeys.einsatz(1),
+        einsatzFixture({ id: 1, meine_rolle: rolle, meine_rechte: rechteFuer(rolle) }),
+      );
       const { container } = renderMitProviders(
         <EtbZeitachse
           einsatzId={1}

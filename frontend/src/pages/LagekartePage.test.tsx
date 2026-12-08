@@ -16,6 +16,7 @@ import type { KartenflaecheProps } from './lagekarte/Kartenflaeche';
 import { OBJEKT_GRUPPEN } from './lagekarte/objektsuche';
 import LagekartePage, { kopfMeta, quellenMeldung } from './LagekartePage';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 // URL.createObjectURL / revokeObjectURL fehlen in jsdom → Stubs direkt auf URL setzen (spyOn geht
 // nicht, die Methoden existieren nicht).
@@ -36,6 +37,7 @@ const kartenHandle = vi.hoisted(() => ({
   stelleKameraHer: vi.fn(),
 }));
 
+const PEGEL_UUID = vi.hoisted(() => '47174d8f-1b8e-4599-8a59-b580dd55bc87');
 const KONTEXT_PUNKT = vi.hoisted(() => ({ lng: 8.6, lat: 50.1, quelle: 'maus' as const }));
 
 /** Jede `flaechen`-Prop, die die Karte bekommt, in Render-Folge (LFH-945: Identität). */
@@ -106,6 +108,17 @@ vi.mock('./lagekarte/Kartenflaeche', async () => {
             bbox-melden
           </button>
           <button onClick={() => props.onKarteKlick?.({ lng: 8.6, lat: 50.1 })}>karte-klick</button>
+          {/* Klick auf einen PEGELONLINE-Punkt der Fachebene (Schnellweg „Pegel festlegen“). */}
+          <button
+            onClick={() =>
+              props.onFachebeneKlick?.(
+                { titel: 'HANN. MÜNDEN', gewaesser: 'WESER', uuid: PEGEL_UUID },
+                'pegelonline',
+              )
+            }
+          >
+            fachebene-pegel-klick
+          </button>
           {/* Messen: welche Form die Karte bekommt, und ein Auslöser, der eine abgeschlossene
               Strecke von ~111 m meldet wie terra-draw beim Doppelklick. */}
           <div data-testid="messen">{props.messen ?? 'aus'}</div>
@@ -1657,7 +1670,11 @@ describe('LagekartePage', () => {
   it('Deeplink ?zentrum= fliegt die Stelle an und räumt den Param (LFH-619)', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zentrum=52.52,13.405');
@@ -1789,7 +1806,11 @@ describe('LagekartePage', () => {
     // Der Param wird trotzdem geräumt, damit ein Neuladen ihn nicht wieder aufgreift.
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?platzieren=schaden:10');
@@ -1812,7 +1833,11 @@ describe('LagekartePage', () => {
   it('Deeplink ?platzieren=betreuungsstelle: ein Beobachter kommt nicht in den Modus (LFH-673)', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?platzieren=betreuungsstelle:4');
@@ -2671,7 +2696,11 @@ describe('LagekartePage · Neuentwurf S5', () => {
   it('ohne Schreibrecht: kein Knopf „Zeichenwerkzeuge“, „Messen“ steht da', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeite();
@@ -3488,7 +3517,11 @@ describe('LFH-825: Zeichnen per Link', () => {
   it('ein Beobachter kommt nicht in den Zeichenmodus, der Param wird trotzdem geräumt', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zeichnen=gefahrengebiet');
@@ -3843,7 +3876,11 @@ describe('LLH-1069: Gebiet eines Bezirks per Link zeichnen', () => {
     basisHandler([
       mitBezirken(),
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zeichnen=evakuierungsbezirk&bezirk=5');
@@ -5150,5 +5187,53 @@ describe('LLH-1361: Link-Aufträge gelten einmal je Verlaufseintrag', () => {
     await user.click(screen.getByRole('button', { name: 'neuer-link' }));
     await fall.gewirkt();
     await waitFor(() => expect(screen.getByTestId('location-search')).toBeEmptyDOMElement());
+  });
+});
+
+/**
+ * Schnellweg „Als maßgeblichen Pegel festlegen“ an einem PEGELONLINE-Punkt (LLH-2282): die Route
+ * fordert `wetter-pegel:write`, nicht das Schreibrecht der Lagekarte.
+ */
+describe('LagekartePage · Pegel festlegen folgt dem Recht in Wetter & Pegel (LLH-2282)', () => {
+  async function pegelPunktWaehlen(rechte?: string[]) {
+    basisHandler([
+      ...(rechte
+        ? [
+            http.get('/api/incidents/1', () =>
+              HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter', meine_rechte: rechte }),
+            ),
+          ]
+        : []),
+      http.get('/api/incidents/1/gauges', () => HttpResponse.json([])),
+    ]);
+    const user = userEvent.setup();
+    renderSeite();
+    await user.click(await screen.findByRole('button', { name: 'fachebene-pegel-klick' }));
+    await screen.findByText('WESER');
+  }
+
+  it('Einsatzleitung sieht den Knopf wie vorher', async () => {
+    await pegelPunktWaehlen();
+    expect(
+      await screen.findByRole('button', { name: 'Als maßgeblichen Pegel festlegen' }),
+    ).toBeInTheDocument();
+  });
+
+  it('eigene Rolle „S2 Lage“ (nur Lagekarte schreiben): kein Knopf', async () => {
+    await pegelPunktWaehlen(['module:lagekarte:write']);
+    // Die Rechte sind da und die Karte ist beschreibbar (Kontextmenü mit Zeichnen), der
+    // Pegel-Knopf aber nicht.
+    await waitFor(() =>
+      expect(screen.getByTestId('kontextmenue')).toHaveTextContent('Hier Zeichen setzen'),
+    );
+    await screen.findByText('Kein aktueller Messwert');
+    expect(screen.queryByRole('button', { name: 'Als maßgeblichen Pegel festlegen' })).toBeNull();
+  });
+
+  it('eigene Rolle mit Schreibrecht in Wetter & Pegel: Knopf da', async () => {
+    await pegelPunktWaehlen(['module:wetter-pegel:write']);
+    expect(
+      await screen.findByRole('button', { name: 'Als maßgeblichen Pegel festlegen' }),
+    ).toBeInTheDocument();
   });
 });

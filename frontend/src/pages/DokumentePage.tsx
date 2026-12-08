@@ -85,7 +85,8 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  * stünde die Zeile kurz ohne Zusatz da.
  */
 
-const rechteText = einsatzRechteGrund;
+const rechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
+  einsatzRechteGrund(einsatz, 'dokumente');
 
 /** Grund, warum „QR-Code für Externe“ gesperrt ist (Spec LLH-2292, „TLS-Bereitschaft“). */
 export const OHNE_HTTPS =
@@ -304,7 +305,7 @@ export default function DokumentePage() {
   });
   // Dokumenten-Eingang (LLH-2292): Führung sichtet alle, Mitarbeit sieht ihre eigenen. Der
   // Beobachter bekäme 403 und fragt nicht.
-  const darfErfassenRoh = darfImEinsatzErfassen(einsatzQuery.data);
+  const darfErfassenRoh = darfImEinsatzErfassen(einsatzQuery.data, 'dokumente');
   const eingangQuery = useQuery({
     queryKey: einsatzKeys.dokumentEingang(einsatzId),
     queryFn: () => ladeDokumentEingang(einsatzId),
@@ -348,7 +349,7 @@ export default function DokumentePage() {
   });
   const { mutate: entfernen } = entfernenMutation;
 
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'dokumente');
   const darfOriginal = darfOriginalLaden(einsatzQuery.data, benutzer);
   const spalten = useMemo(
     () =>
@@ -392,9 +393,9 @@ export default function DokumentePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'dokumente');
   // Mitarbeit legt in den Eingang statt in die Dokumente.
-  const legtInDenEingang = !darfSchreiben && darfImEinsatzErfassen(einsatz);
+  const legtInDenEingang = !darfSchreiben && darfImEinsatzErfassen(einsatz, 'dokumente');
   const eingaenge = eingangQuery.data?.items ?? [];
   const offeneEingaenge = eingaenge.filter((e) => e.status === 'open');
   const qrBereit = eingangQuery.data?.qr_ready === true;

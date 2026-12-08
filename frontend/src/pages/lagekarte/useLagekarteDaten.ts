@@ -18,7 +18,7 @@ import { listeTierMarker } from '../../api/einsatzTier';
 import { istKeyFreigegeben, modulRegistry } from '../../einsatz/modulRegistry';
 import { personenMarker } from '../../personen/personenKarte';
 import { ohneAbgeschlossene } from '../../personen/personenBilanz';
-import { darfEinsatzLeiten, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, darfLeitungsaktion } from '../../einsatz/schreibrecht';
 import { listeUhs } from '../../api/einsatzUhs';
 import { listeSchadenMarker } from '../../api/einsatzSchaden';
 import { ladeKarteConfig } from '../../api/karte';
@@ -405,10 +405,10 @@ export function useLagekarteDaten({
   const orgDefault = (istSnapshot ? snap?.org_default : orgQuery.data?.tz_organisation) ?? null;
 
   // Schreibsperre im Historien-Modus: hart `false` → alle UI-Schreibpfade (prop-gegatet) fallen weg.
-  const darfSchreiben = istSnapshot ? false : darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = istSnapshot ? false : darfImEinsatzSchreiben(einsatz, 'lagekarte');
   // Die Drohnenquelle zuschalten (LLH-2106): Leitungsaktion wie am Server (`EinsatzLeitungszugriff`),
   // im Stand-Modus nie.
-  const darfDrohneSchalten = istSnapshot ? false : darfEinsatzLeiten(einsatz);
+  const darfDrohneSchalten = istSnapshot ? false : darfLeitungsaktion(einsatz, 'incident:sharing');
 
   // Ansichts-Filter (client-seitig): Objekte der aktiven Ansicht plus die ansichtslosen. `== null`
   // fängt `null` und das per skip_serializing_if weggelassene Feld.

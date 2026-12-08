@@ -202,6 +202,7 @@ pub async fn disponieren(
     // 404 gegen 201 ihre Existenz (design.md D1, wie `routes/verpflegung.rs`).
     let nachforderung_id = body.nachforderung_id;
     if nachforderung_id.is_some() {
+        // Leseweg: der Bezug liest die Nachforderung.
         ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
             .await?;
     }
@@ -897,6 +898,7 @@ pub async fn verknuepfen(
     let nachforderung_id = body.nachforderung_id;
     let ergaenzen = body.ergaenzen.unwrap_or(false);
     // Erst die Freigabe (403), sonst verriete 404 gegen 200 die Nachforderung (LLH-1226 D1).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -944,6 +946,7 @@ pub async fn loesen(
 ) -> Result<Json<EinsatzMaterialAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     // Erst die Freigabe (403), sonst verriete 422 gegen 200 den Bezug (wie `verknuepfen`).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -994,6 +997,15 @@ pub async fn entlassen(
         let ergebnis =
             disposition_repo::entlassen_tx(conn, einsatz_id, em_id, ctx.benutzer.id, &jetzt)
                 .await?;
+        // Der Rückweg steht die ganze Frist an der Zeile (LLH-2325), nicht nur im Hinweis.
+        crate::entlassung::merke_vorzustand_tx(
+            conn,
+            crate::entlassung::VorzustandTabelle::Material,
+            einsatz_id,
+            em_id,
+            &ergebnis.vorzustand(&jetzt),
+        )
+        .await?;
         let etb_id = crate::etb::system_audit_tx(
             conn,
             einsatz_id,
@@ -1025,7 +1037,8 @@ pub async fn entlassen(
 
 /// POST /api/incidents/{id}/material/{em_id}/stand-down/undo — „Rückgängig“ nach dem
 /// Herausnehmen (LLH-1923, Spec `kraefte-entlassung`, „Herausnahme von Material zurücknehmen“):
-/// Body ist der Vorzustand aus der Antwort von `…/stand-down`. Nur die herausnehmende Person, nur
+/// den Vorzustand hält die Zeile seit dem Herausnehmen (LLH-2325), der Body (Vorzustand aus der
+/// Antwort von `…/stand-down`) ist optional und gilt nur ohne gemerkten. Nur die herausnehmende Person, nur
 /// dieses Herausnehmen, höchstens zehn Minuten danach, sonst 409; ebenso 409, wenn dasselbe Gerät
 /// inzwischen in einer anderen Zeile im Einsatz steht. Mehr als ein Ort im Body → 422. Nimmt der
 /// Ort den Posten nicht mehr auf, kommt er ohne Ort zurück, und der Ort steht in `ausgelassen`.
@@ -1035,9 +1048,20 @@ pub async fn zuruecknehmen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Material>,
     PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
-    JsonBody(vorzustand): JsonBody<MaterialEntlassungVorzustand>,
+    body: Option<JsonBody<MaterialEntlassungVorzustand>>,
 ) -> Result<Json<MaterialRuecknahmeAntwort>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    // Der gemerkte Vorzustand geht vor (LLH-2325); ohne ihn der Body (Hinweis eines Clients vor
+    // LLH-2325), ohne beides ein leerer, an dem der Riegel mit 409 ablehnt.
+    let vorzustand = crate::entlassung::gemerkter_vorzustand(
+        &state.pool,
+        crate::entlassung::VorzustandTabelle::Material,
+        einsatz_id,
+        em_id,
+    )
+    .await?
+    .or(body.map(|JsonBody(v)| v))
+    .unwrap_or_default();
     vorzustand.ort()?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();

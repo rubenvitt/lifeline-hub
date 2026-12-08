@@ -235,10 +235,12 @@ pub async fn sammel_disponieren(
     JsonBody(body): JsonBody<SammelBody>,
 ) -> Result<(StatusCode, Json<Vec<EinsatzPersonalAnzeige>>), AppError> {
     if body.einheit_id.is_some() {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     if body.fahrzeug_id.is_some() {
-        ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?;
     }
     let wahl: Vec<kraefte_disposition::PersonalWahl> =
         kraefte_disposition::check_ids(&body.personal_ids)?
@@ -704,6 +706,16 @@ pub async fn entlassen(
         let ergebnis =
             disposition_repo::entlassen_tx(conn, einsatz_id, ep_id, ctx.benutzer.id, &jetzt)
                 .await?;
+        // Der Rückweg steht die ganze Frist an der Zeile (LLH-2325), nicht nur im Hinweis.
+        let vorzustand = ergebnis.vorzustand(&jetzt);
+        crate::entlassung::merke_vorzustand_tx(
+            conn,
+            crate::entlassung::VorzustandTabelle::Personal,
+            einsatz_id,
+            ep_id,
+            &vorzustand,
+        )
+        .await?;
         let etb_id = crate::etb::system_audit_tx(
             conn,
             einsatz_id,
@@ -717,7 +729,7 @@ pub async fn entlassen(
         )
         .await?;
         let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, ep_id, true).await?;
-        Ok((betroffen, anzeige, ergebnis.vorzustand(&jetzt), etb_id))
+        Ok((betroffen, anzeige, vorzustand, etb_id))
     })?;
     state.live.publiziere(einsatz_id, etb_id);
     sse_personal(&state, einsatz_id, ep_id);
@@ -729,8 +741,9 @@ pub async fn entlassen(
 }
 
 /// POST /api/incidents/{id}/personnel/{ep_id}/stand-down/undo — „Rückgängig“ nach dem
-/// Entlassen (LLH-1922, Spec `kraefte-entlassung`, „Entlassung einer Person zurücknehmen“): Body ist
-/// der Vorzustand aus der Antwort von `…/stand-down`. Nur die entlassende Person, nur dieses
+/// Entlassen (LLH-1922, Spec `kraefte-entlassung`, „Entlassung einer Person zurücknehmen“): den
+/// Vorzustand hält die Zeile seit dem Entlassen (LLH-2325), der Body (Vorzustand aus der Antwort
+/// von `…/stand-down`) ist optional und gilt nur ohne gemerkten. Nur die entlassende Person, nur dieses
 /// Entlassen, höchstens [`crate::entlassung::RUECKNAHME_FRIST_MINUTEN`] danach, und nur, solange
 /// die Zeitachse seitdem unberichtigt ist; sonst 409. Was inzwischen anders gebunden ist oder
 /// wofür das Modulrecht fehlt, bleibt aus und steht in `ausgelassen`. Ein ETB-Eintrag,
@@ -739,9 +752,20 @@ pub async fn zuruecknehmen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Personal>,
     PfadParam((_eid, ep_id)): PfadParam<(i64, i64)>,
-    JsonBody(mut vorzustand): JsonBody<PersonalEntlassungVorzustand>,
+    body: Option<JsonBody<PersonalEntlassungVorzustand>>,
 ) -> Result<Json<PersonalEntlassungRuecknahmeAntwort>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    // Der gemerkte Vorzustand geht vor (LLH-2325); ohne ihn der Body (Hinweis eines Clients vor
+    // LLH-2325), ohne beides ein leerer, an dem der Riegel mit 409 ablehnt.
+    let mut vorzustand = crate::entlassung::gemerkter_vorzustand(
+        &state.pool,
+        crate::entlassung::VorzustandTabelle::Personal,
+        einsatz_id,
+        ep_id,
+    )
+    .await?
+    .or(body.map(|JsonBody(v)| v))
+    .unwrap_or_default();
     // Listen von außen: gedeckelt vor dem Entdoppeln, dann entdoppelt (`src/AGENTS.md`,
     // „Eingabegrenzen“).
     for (feld, liste) in [
@@ -766,13 +790,21 @@ pub async fn zuruecknehmen(
     }
     let rechte = crate::personal::ruecknahme::RuecknahmeRechte {
         // Wie das Gate der Führungsstelle (`EinsatzVerwaltungszugriff`), design.md D5.
-        einsatzdaten: ctx.fordere_schreibrecht_oder_admin().is_ok(),
-        einheiten: ctx.darf_zielmodul::<Einheiten>(&state.pool).await?,
-        fahrzeuge: ctx.darf_zielmodul::<Fahrzeuge>(&state.pool).await?,
-        unfallhilfsstellen: ctx
-            .darf_zielmodul::<Unfallhilfsstellen>(&state.pool)
+        einsatzdaten: ctx
+            .fordere_recht_oder_admin(crate::einsatz::recht::EinsatzRecht::Edit)
+            .is_ok(),
+        einheiten: ctx
+            .darf_zielmodul_schreiben::<Einheiten>(&state.pool)
             .await?,
-        einsatzabschnitte: ctx.darf_zielmodul::<Einsatzabschnitte>(&state.pool).await?,
+        fahrzeuge: ctx
+            .darf_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?,
+        unfallhilfsstellen: ctx
+            .darf_zielmodul_schreiben::<Unfallhilfsstellen>(&state.pool)
+            .await?,
+        einsatzabschnitte: ctx
+            .darf_zielmodul_schreiben::<Einsatzabschnitte>(&state.pool)
+            .await?,
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let jetzt = crate::zeit::jetzt();

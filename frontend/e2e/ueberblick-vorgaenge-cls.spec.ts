@@ -268,9 +268,9 @@ for (const [ansicht, groesse] of Object.entries(ANSICHTEN)) {
       for (const folge of FOLGEN) {
         const m = await messe(page, einsatzId, folge, rolle);
         // Der Rollenzweig ist Vorbedingung der Zahl (LFH-435).
-        await expect(
-          page.getByText('nur Einsatzverwaltung und Führungspersonal', { exact: true }),
-        ).toHaveCount(rolle === 'beobachter' ? 1 : 0);
+        await expect(page.getByText('ohne Schreibrecht', { exact: true })).toHaveCount(
+          rolle === 'beobachter' ? 1 : 0,
+        );
         werte.push(`${folge}: ${bericht(m)}`);
         expect
           .soft(m.summe, `${ansicht} als ${rolle}, ${folge}: ${bericht(m)}`)

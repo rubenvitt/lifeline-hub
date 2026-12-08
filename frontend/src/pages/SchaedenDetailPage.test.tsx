@@ -12,6 +12,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import { bestaetigeVerwerfen, ohneVerwerfenRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
 
@@ -39,10 +40,15 @@ const einsatzAktiv = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   org_id: 5,
   org_name: 'DRK Musterstadt',
 };
-const einsatzBeobachter = { ...einsatzAktiv, meine_rolle: 'beobachter' };
+const einsatzBeobachter = {
+  ...einsatzAktiv,
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+};
 
 // Quellen der Geschädigt-Combobox (laden beim Öffnen des Edit-Formulars).
 const einePerson = {

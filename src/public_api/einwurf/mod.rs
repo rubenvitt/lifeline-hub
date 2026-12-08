@@ -142,7 +142,7 @@ pub struct Transport {
     /// Der Betreiber nimmt Einwürfe auch ohne TLS an (`--einwurf-allow-http`).
     pub einwurf_allow_http: bool,
     /// Der Betreiber nimmt Uploads von Externen in den Dokumenten-Eingang auch ohne TLS an
-    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0170).
+    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0173).
     pub dokument_eingang_allow_http: bool,
 }
 

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Button, Collapse, Space, Typography, theme } from 'antd';
 import { ZeilenFehler } from '../components/SpeicherHinweis';
 import { KennungsLink } from '../components/kennungsLink';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { ZeilenGrund } from '../components/useZeilenFehler';
+import { monoStil } from '../components/instrument/rollenwerte';
 
 /** Ein beendeter Eintrag des Blocks: Kennung, Zusatz (Funktion o. ä.) und Ende. */
 export interface BeendeterEintrag {
@@ -13,6 +15,11 @@ export interface BeendeterEintrag {
   zusatz?: string | null;
   /** Zeitpunkt des Endes (Server, UTC). */
   beendetAt?: string | null;
+  /**
+   * Ende der Rücknahmefrist (Server, UTC), solange die angemeldete Person dieses Ende selbst
+   * zurücknehmen kann (LLH-2325, `useEigeneRuecknahme`); sonst fehlt es.
+   */
+  ruecknahmeBis?: string | null;
 }
 
 export interface EntlassenBlockProps {
@@ -35,6 +42,15 @@ export interface EntlassenBlockProps {
    * lesende Ansicht einer aufgelösten Einheit). Fehlt es, steht der Name als Text.
    */
   ziel?: (id: number) => string;
+  /**
+   * „Rückgängig“ an einem Eintrag mit `ruecknahmeBis` (LLH-2325): ersetzt dort die `aktion`, bis
+   * die Frist um ist. Die Rücknahme stellt den Zustand vor dem Ende her, „Erneut disponieren“
+   * beginnt neu; solange die Rücknahme geht, steht nur sie da.
+   */
+  ruecknahme?: {
+    onKlick: (id: number) => void;
+    laeuft: (id: number) => boolean;
+  };
   /** Grund einer Ablehnung am Eintrag (`useZeilenFehler`). */
   fehler?: (id: number) => ZeilenGrund | null;
   /** Aufgeklappt erzwingen, etwa im Druck: ein eingeklappter Block fehlte auf dem Blatt. */
@@ -52,12 +68,24 @@ export default function EntlassenBlock({
   endeWort,
   eintraege,
   aktion,
+  ruecknahme,
   ziel,
   fehler,
   aufgeklappt,
 }: EntlassenBlockProps) {
   const { zeitKurz } = useAnzeigeKonventionen();
   const { token } = theme.useToken();
+  // Kommt ein Eintrag mit Rückweg dazu, klappt der Block auf (LLH-2325): der Rückweg liegt sonst
+  // hinter einem Klick, den nach dem Entlassen niemand sucht. Zuklappen bleibt möglich.
+  const zuruecknehmbar = ruecknahme
+    ? eintraege.filter((e) => e.ruecknahmeBis).map((e) => e.schluessel ?? String(e.id))
+    : [];
+  const [offen, setOffen] = useState(zuruecknehmbar.length > 0);
+  const [bekannt, setBekannt] = useState<readonly string[]>(zuruecknehmbar);
+  if (zuruecknehmbar.join() !== bekannt.join()) {
+    setBekannt(zuruecknehmbar);
+    if (zuruecknehmbar.some((k) => !bekannt.includes(k))) setOffen(true);
+  }
   if (eintraege.length === 0) return null;
   const sortiert = [...eintraege].sort((a, b) =>
     (b.beendetAt ?? '').localeCompare(a.beendetAt ?? ''),
@@ -67,7 +95,8 @@ export default function EntlassenBlock({
       ghost
       data-lfh="entlassen-block"
       style={{ marginTop: token.margin }}
-      {...(aufgeklappt ? { activeKey: ['entlassen'] } : {})}
+      activeKey={aufgeklappt || offen ? ['entlassen'] : []}
+      onChange={(keys) => setOffen(keys.length > 0)}
       items={[
         {
           key: 'entlassen',
@@ -97,7 +126,20 @@ export default function EntlassenBlock({
                         {endeWort} {zeitKurz(e.beendetAt)}
                       </Typography.Text>
                     ) : null}
-                    {aktion ? (
+                    {ruecknahme && e.ruecknahmeBis ? (
+                      <Space size="small">
+                        <Button
+                          aria-label={`Rückgängig: ${e.name}`}
+                          loading={ruecknahme.laeuft(e.id)}
+                          onClick={() => ruecknahme.onKlick(e.id)}
+                        >
+                          Rückgängig
+                        </Button>
+                        <Typography.Text type="secondary">
+                          bis <span style={monoStil('mono')}>{zeitKurz(e.ruecknahmeBis)}</span>
+                        </Typography.Text>
+                      </Space>
+                    ) : aktion ? (
                       <Button
                         aria-label={`${aktion.etikett}: ${e.name}`}
                         loading={aktion.laeuft(e.id)}

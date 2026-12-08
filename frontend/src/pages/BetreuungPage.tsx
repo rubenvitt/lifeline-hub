@@ -48,7 +48,8 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { useAdressWahl } from '../routing/useAdressWert';
 
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
-const betreuungRechteText = einsatzRechteGrund;
+const betreuungRechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
+  einsatzRechteGrund(einsatz, 'betreuung');
 
 /**
  * Welcher Dialog offen ist — einer zur Zeit, jeder frisch montiert (`initialValues`). Der Datensatz
@@ -135,9 +136,11 @@ function BetreuungInhalt({ einsatzId }: { einsatzId: number }) {
     queryKey: einsatzKeys.betreuung(einsatzId),
     queryFn: () => ladeBetreuung(einsatzId),
   });
-  const darfSchreiben = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
+  const darfSchreiben = einsatzQuery.data
+    ? darfImEinsatzSchreiben(einsatzQuery.data, 'betreuung')
+    : false;
   // „Belegung melden“ am Spiegel als Antrag (LLH-1492, D13).
-  const darfMelden = darfBeantragen(einsatzQuery.data);
+  const darfMelden = darfBeantragen(einsatzQuery.data, 'betreuung');
   // Die Abschnitte braucht nur, wer anlegen oder bearbeiten darf.
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),

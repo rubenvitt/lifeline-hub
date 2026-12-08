@@ -44,9 +44,9 @@ describe('Rollen-Vokabular (LLH-1818)', () => {
     expect(MODUL_STUFE.admin.name).toBe('System-Admin');
   });
 
-  it('setzt die Darf-Zeile der Modulstufe aus den Rollennamen zusammen (LLH-2281)', () => {
+  it('nennt in der Darf-Zeile der Modulstufe das Recht, nicht Rollennamen (LLH-2282)', () => {
     expect(MODUL_STUFE.einsatzfuehrung.darf).toBe(
-      'Einsatzverwaltung, Führungspersonal, Führungskraft der Organisation, System-Admin',
+      'alle mit „Zur Führung gehören“, Führungskraft der Organisation, System-Admin',
     );
   });
 

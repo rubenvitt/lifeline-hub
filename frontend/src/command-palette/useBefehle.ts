@@ -3,9 +3,9 @@ import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import {
-  darfEinsatzLeiten,
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
+  darfZugriffVerwalten,
 } from '../einsatz/schreibrecht';
 import { useDichte, useHelligkeit, useThemeMode } from '../theme/ThemeModeProvider';
 import { listeEinsaetze, ladeModulFreigaben, ladeEinsatz } from '../api/einsaetze';
@@ -15,7 +15,7 @@ import { setzeZeitdarstellung } from '../anzeige/zeitDarstellungStore';
 import { einsatzIdAusPfad } from './einsatzPfad';
 import { baueBefehle } from './befehle';
 import { leseZuletztModule, merkeModulBesuch } from '../einsatz/zuletztModule';
-import { modulAusPfad } from '../einsatz/modulRegistry';
+import { modulAusPfad, type ModulKey } from '../einsatz/modulRegistry';
 import { useHilfeSeitenleiste } from '../hilfe/HilfeSeitenleisteProvider';
 import { useRundgang } from '../hilfe/rundgang/RundgangProvider';
 import { useViewport } from '../components/useViewport';
@@ -84,9 +84,17 @@ export function useBefehle(
     queryFn: () => ladeEinsatz(einsatzId!),
     enabled: einsatzId != null,
   });
-  const darfSchreibenImEinsatz = darfImEinsatzSchreiben(aktuellerEinsatz);
-  const darfLeiten = darfEinsatzLeiten(aktuellerEinsatz);
-  const darfErfassen = darfErfassungBeantragen(aktuellerEinsatz);
+  // Je Modul (LLH-2282): die Schnellaktionen fragen das Recht ihres eigenen Moduls. Memoisiert über
+  // den Einsatzkopf, damit das `useMemo` unten nicht je Render neu baut.
+  const darfSchreibenIn = useCallback(
+    (modul: ModulKey) => darfImEinsatzSchreiben(aktuellerEinsatz, modul),
+    [aktuellerEinsatz],
+  );
+  const darfErfassenIn = useCallback(
+    (modul: ModulKey) => darfErfassungBeantragen(aktuellerEinsatz, modul),
+    [aktuellerEinsatz],
+  );
+  const darfZugriff = darfZugriffVerwalten(aktuellerEinsatz);
 
   /**
    * Der Speicher liegt in localStorage, nicht in React: gelesen wird bei JEDEM Render (höchstens
@@ -123,9 +131,9 @@ export function useBefehle(
         benutzer,
         einsaetze,
         freigaben,
-        darfSchreibenImEinsatz: darfSchreibenImEinsatz ?? false,
-        darfEinsatzLeiten: darfLeiten,
-        darfErfassen,
+        darfSchreibenIn,
+        darfErfassenIn,
+        darfZugriffVerwalten: darfZugriff,
         zuletztModulKeys,
         aktuellerModulKey,
         merkeModulBesuch: merkeBesuch,
@@ -153,9 +161,9 @@ export function useBefehle(
       benutzer,
       einsaetze,
       freigaben,
-      darfSchreibenImEinsatz,
-      darfLeiten,
-      darfErfassen,
+      darfSchreibenIn,
+      darfErfassenIn,
+      darfZugriff,
       navigate,
       setModus,
       setDichte,

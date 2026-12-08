@@ -40,7 +40,7 @@ import { serverJetzt } from '../offline/serveruhr';
  * Fehler-Toast; der Erfolg quittiert per Toast.
  */
 
-type FristEinsatz = Pick<EinsatzAnzeige, 'status' | 'meine_rolle' | 'retention_bis' | 'org_id'>;
+type FristEinsatz = Pick<EinsatzAnzeige, 'status' | 'meine_rechte' | 'retention_bis' | 'org_id'>;
 
 interface FristFormWerte {
   frist?: Dayjs | null;

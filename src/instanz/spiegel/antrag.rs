@@ -533,14 +533,22 @@ async fn beantragen(
     let (mut parts, body) = req.into_parts();
     let crate::auth::session::CurrentUser(benutzer) =
         crate::auth::session::CurrentUser::from_request_parts(&mut parts, state).await?;
-    // Dieselbe Schranke wie die Route: Einsatzrolle mit Schreib- oder Erfassungsrecht (die
-    // Mitgliedschaft ist gespiegelt). Die Eigen-Prüfungen der Mitarbeit (keine Lagemeldung,
-    // nur eigene Berichtigungen) greifen beim Führer, der den Antrag unter dem Konto des
-    // Antragstellers über dieselbe Route ausführt (`AntragAkteur`).
-    let rolle = crate::einsatz::repo::rolle_von(&state.pool, einsatz_id, benutzer.id).await?;
+    // Dieselbe Schranke wie die Route: Schreib- oder Erfassungsrecht im Modul des Pfads (die
+    // Mitgliedschaft samt Rechten ist gespiegelt, LLH-2282). Die Eigen-Prüfungen beim Erfassen
+    // (keine Lagemeldung, nur eigene Berichtigungen) greifen beim Führer, der den Antrag unter dem
+    // Konto des Antragstellers über dieselbe Route ausführt (`AntragAkteur`).
+    let rechte = crate::einsatz::repo::mitgliedschaft_von(&state.pool, einsatz_id, benutzer.id)
+        .await?
+        .map(|(_, rechte)| rechte)
+        .unwrap_or_default();
+    let modul = crate::einsatz::modul::key_fuer_pfad(b.pfad).flatten();
     match b.recht {
-        Antragsrecht::Schreiben => crate::einsatz::berechtigung::fordere_schreibrecht(rolle)?,
-        Antragsrecht::Erfassen => crate::einsatz::berechtigung::fordere_erfassungsrecht(rolle)?,
+        Antragsrecht::Schreiben => {
+            crate::einsatz::berechtigung::fordere_schreibrecht(&rechte, modul)?
+        }
+        Antragsrecht::Erfassen => {
+            crate::einsatz::berechtigung::fordere_erfassungsrecht(&rechte, modul)?
+        }
     }
     let status: String = sqlx::query_scalar("SELECT status FROM einsatz WHERE id = ?")
         .bind(einsatz_id)

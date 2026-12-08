@@ -337,7 +337,7 @@ export default function SchaedenPage() {
 
   // Erfassen ist beantragbar (LLH-2495): am Spiegel ein Antrag, ohne Netz vorgemerkt. Bearbeiten
   // und Löschen stehen auf der Detailseite und bleiben bei `darfImEinsatzSchreiben`.
-  const darfSchreibenRoh = darfBeantragen(einsatzQuery.data);
+  const darfSchreibenRoh = darfBeantragen(einsatzQuery.data, 'schaeden');
   // Auf diesem Gerät vorgemerkte oder am Spiegel beantragte Schäden: über der Liste, nicht in ihr
   // und nicht in den Kennzahlen (Muster `LagemeldungenPage`, LLH-1758).
   const { benutzer } = useAuth();
@@ -376,7 +376,7 @@ export default function SchaedenPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfBeantragen(einsatz);
+  const darfSchreiben = darfBeantragen(einsatz, 'schaeden');
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -450,7 +450,7 @@ export default function SchaedenPage() {
       hinweis={
         (nurAnsicht || csvExport.fehler != null) && (
           <SeitenHinweise
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'schaeden')}
             rechteFehlt={nurAnsicht}
             fehler={csvExport.fehler}
             fehlerTitel="Export fehlgeschlagen"

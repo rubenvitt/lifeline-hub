@@ -24,9 +24,9 @@ import {
 } from '../routing/deeplinks';
 import type { EinsatzEinstellungen } from '../api/types';
 import {
-  EINSATZ_ABGESCHLOSSEN,
-  NUR_LEITUNG_FUEHRUNG_ORG_ADMIN,
   einsatzRechteGrund,
+  fehlendesRechtGrund,
+  type FehlendesRecht,
 } from '../components/nurAnsicht';
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { modulName } from '../einsatz/modulRegistry';
@@ -51,11 +51,12 @@ interface EinstellungenDaten {
       der Einsatz-Org. */
   darfBearbeiten: boolean;
   /**
-   * Grund des `RechteHinweis` einer Sektion: am Spiegel die führende Instanz, sonst `rollen`
-   * (Vorgabe {@link RECHTE_TEXT}). Die Rollen sperren an einem Spiegel nicht, das Band darüber
-   * nennt die führende Instanz; ein Rollen-Grund darunter widerspräche ihm (LLH-1675).
+   * Grund des `RechteHinweis` einer Sektion: am Spiegel die führende Instanz, abgeschlossen der
+   * Abschluss, sonst das fehlende Recht `fehlt` (Vorgabe: die Einstellungen selbst, also
+   * `incident:edit`; LLH-2282). Ein Rechte-Grund unter dem Band des Spiegels widerspräche ihm
+   * (LLH-1675).
    */
-  rechteGrund: (rollen?: string) => string;
+  rechteGrund: (fehlt?: FehlendesRecht) => string;
   neuLaden: () => void;
 }
 
@@ -75,8 +76,8 @@ export function useEinstellungenDaten(einsatzId: number): EinstellungenDaten {
     einstellungen: einstellungenQuery.data,
     istAktiv: einsatzQuery.data?.status === 'aktiv',
     darfBearbeiten: darfEinsatzVerwalten(einsatzQuery.data, benutzer),
-    rechteGrund: (rollen = RECHTE_TEXT) =>
-      einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data, rollen) : rollen,
+    rechteGrund: (fehlt = 'einsatz-einstellungen') =>
+      einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data, fehlt) : fehlendesRechtGrund(fehlt),
     neuLaden: () => {
       void einsatzQuery.refetch();
       void einstellungenQuery.refetch();
@@ -88,7 +89,7 @@ export function useEinstellungenDaten(einsatzId: number): EinstellungenDaten {
  * Erklärt die fehlende Berechtigung auf allen Sektionen mit Verwaltungsrecht gleich. Ausgegraut
  * allein nennt keinen Grund; der Text steht einmal, damit er nicht auseinanderläuft.
  */
-export const RECHTE_TEXT = NUR_LEITUNG_FUEHRUNG_ORG_ADMIN;
+export const RECHTE_TEXT = fehlendesRechtGrund('incident:edit');
 
 /**
  * Einmal-Auftrag an die Sektionen (LFH-1170): `mitgliedAufnehmen` kommt aus `?neu=1`, dem Ziel der
@@ -192,7 +193,7 @@ export default function EinsatzEinstellungenPage() {
       // gesetzter `hinweis` reserviert in `EinsatzSeite` auch leer seinen Abstand.
       hinweis={
         !daten.istAktiv && aktiv !== 'aufbewahrung' && aktiv !== 'anzeige' ? (
-          <RechteHinweis sichtbar text={daten.rechteGrund(EINSATZ_ABGESCHLOSSEN)} />
+          <RechteHinweis sichtbar text={daten.rechteGrund()} />
         ) : undefined
       }
     >

@@ -24,6 +24,7 @@ import {
 } from '../api/eingabegrenzen';
 import { waehle } from '../test/auswahlListe';
 import { AdresseSteht } from '../test/adresseSteht';
+import { rechteFuer } from '../test/rechte';
 
 /*
  * Die Uhr steht auf dem Einsatztag (nur `Date`): „Eingetroffen“ zeigt die letzten 12 h, die
@@ -85,6 +86,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeModulFreigaben: (...a: unknown[]) => ladeModulFreigaben(...a),
 }));
@@ -209,6 +214,7 @@ describe('NachforderungenPage', () => {
             bezeichnung: 'Lage',
             status: 'aktiv',
             meine_rolle: 'einsatzleitung',
+            meine_rechte: rechteFuer('einsatzleitung'),
           });
           client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
         },
@@ -686,6 +692,7 @@ describe('NachforderungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     listeNachforderungen.mockResolvedValue([
       nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-12 10:00:00' }),
@@ -693,6 +700,44 @@ describe('NachforderungenPage', () => {
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
     expect(screen.queryByRole('button', { name: /^Aktionen zu Nachforderung/ })).toBeNull();
+  });
+
+  describe('Ansicht „Verlauf“ (LLH-2360)', () => {
+    it('zeigt je Nachforderung eine Zeile, der Name springt auf die Karte im Board', async () => {
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '2× RTW' })).toHaveAttribute(
+        'href',
+        nachforderungenPfad(1, { nachforderung: 1 }),
+      );
+      expect(document.querySelector('[data-lfh="board-spalte"]')).toBeNull();
+      expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
+    });
+
+    it('der Wechsel zurück aufs Board räumt die Ansicht aus der Adresse', async () => {
+      const nutzer = userEvent.setup({ delay: null });
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      await screen.findByRole('img', { name: /^Verlauf:/ });
+      await nutzer.click(screen.getByRole('radio', { name: 'Board' }));
+      expect(await screen.findByText('2 RTW zur Verstärkung')).toBeInTheDocument();
+      expect(stufeVon('2 RTW zur Verstärkung')).toBe('angefordert');
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/nachforderungen$/);
+    });
+
+    it('eine vor mehr als 12 h eingetroffene fehlt im Verlauf', async () => {
+      listeNachforderungen.mockResolvedValue([
+        nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-11 20:00:00' }),
+        nf({ id: 2, art: 'KTW', anzahl: 1 }),
+      ]);
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '2× RTW' })).toBeNull();
+      expect(screen.getByRole('link', { name: '1× KTW' })).toBeInTheDocument();
+    });
   });
 
   describe('Vorbelegung per Deeplink (LFH-634)', () => {
@@ -808,6 +853,7 @@ describe('NachforderungenPage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       renderPage(deeplink);
       await screen.findByText('2 RTW zur Verstärkung');
@@ -834,6 +880,7 @@ describe('NachforderungenPage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       await act(() => zuletztClient!.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
       await waitFor(() =>
@@ -1542,6 +1589,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
                 bezeichnung: 'Lage',
                 status: 'aktiv',
                 meine_rolle: 'einsatzleitung',
+                meine_rechte: rechteFuer('einsatzleitung'),
               } as Awaited<ReturnType<typeof ladeEinsatz>>);
           }),
       );

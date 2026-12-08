@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useState } from 'react';
 import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
-import { darfImEinsatzSchreiben, istEinsatzLeitung } from '../../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, hatRecht } from '../../einsatz/schreibrecht';
 import { useAuth } from '../../auth/AuthContext';
 import {
   einsaetzePfad,
@@ -278,7 +278,7 @@ function UhsDetailInhalt() {
   const einsatz = einsatzQuery.data;
   const uhs = detailQuery.data;
   const veraltet = einsatzQuery.isError || detailQuery.isError;
-  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatz);
+  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatz, 'unfallhilfsstellen');
   const verwalten = !schreibgeschuetzt && darf('uhs-verwalten');
   // Stammdaten ändern (LLH-1407): geplant und aktiv, nicht mehr nach dem Auflösen (Muster BR). Der
   // Server lehnt nur eine stornierte UHS ab (409). Bearbeitet wird im Bereich „Angaben“ (LLH-1920).
@@ -507,6 +507,10 @@ function UhsDetailInhalt() {
                     uhs={uhs}
                     schreibgeschuetzt={schreibgeschuetzt}
                     platzBearbeitbar={darf('grundriss-bearbeiten')}
+                    // Belegen ändert den Aufenthalt einer Person: der Server fordert dazu das
+                    // Schreibrecht in Personen (LLH-2282). Die Freigabe prüft der Grundriss
+                    // selbst: ohne sie stehen keine Personen da (LLH-2247).
+                    belegungGesperrt={!darfImEinsatzSchreiben(einsatz, 'personen')}
                   />
                 </div>
               </Flex>
@@ -540,7 +544,7 @@ function UhsDetailInhalt() {
                 einsatzId={einsatzId}
                 uhs={uhs}
                 darfSchreiben={!schreibgeschuetzt}
-                zeigeZugriffe={istEinsatzLeitung(einsatz)}
+                zeigeZugriffe={hatRecht(einsatz, 'incident:privacy')}
               />
             )}
             {/* Die Dialoge hängen sich in den `body`; sie stehen hier, weil ein Kind der Seite

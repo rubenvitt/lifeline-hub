@@ -137,6 +137,7 @@ async fn abgleichen_mit_kontingent(
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: mitarbeit(f).await,
+        gegenueber_rollen_rechte: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     budget.zeilen = zeilen;
@@ -162,6 +163,7 @@ async fn abgleichen_mit_kontingent(
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit,
+        gegenueber_rollen_rechte: true,
         kontingent,
     };
     let mut hinweise = Vec::new();
@@ -456,6 +458,7 @@ async fn unbekannte_freigabestufe_haelt_den_spiegel_an() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -536,6 +539,7 @@ async fn grosse_abhaengigkeit_nach_einer_frueheren_lieferung_wartet() {
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -697,6 +701,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     let mut fc = f.begin().await.unwrap();
@@ -724,6 +729,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         kontingent: Kontingent::default(),
     };
     for (katalog, rueckt_vor) in [(true, false), (false, true)] {
@@ -997,6 +1003,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     // Erster Einsatz eines leeren Pakets: dort ging eine übergroße Zeile bisher allein mit und
     // trieb das Paket über die Grenze.
@@ -1033,6 +1040,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
             meldend: false,
             vor_ort: false,
             gegenueber_mitarbeit: true,
+            gegenueber_rollen_rechte: true,
             kontingent: Kontingent::default(),
         },
         &l,
@@ -1476,6 +1484,7 @@ async fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um() {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         kontingent: Kontingent::default(),
     };
     let mut sc = s.acquire().await.unwrap();
@@ -1555,6 +1564,7 @@ async fn mitarbeit_geht_an_altes_gegenueber_als_beobachter() {
             kopplung_org_id: 1,
             meldend: true,
             gegenueber_mitarbeit: kann,
+            gegenueber_rollen_rechte: true,
         };
         let mut fc = f.begin().await.unwrap();
         let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -2720,6 +2730,7 @@ async fn eine_in_anderem_einsatz_neu_vergebene_id_geht_als_loeschung_hinaus() {
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -2855,6 +2866,7 @@ async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -3360,6 +3372,7 @@ async fn liefern_ab(f: &SqlitePool, s: &SqlitePool, seit: i64, zeilen: usize) {
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     budget.zeilen = zeilen;
@@ -3382,6 +3395,7 @@ async fn liefern_ab(f: &SqlitePool, s: &SqlitePool, seit: i64, zeilen: usize) {
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         kontingent: Kontingent::default(),
     };
     uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -3522,6 +3536,7 @@ async fn lieferung_von(
         kopplung_org_id: 1,
         meldend: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
     };
     let mut c = pool.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut c, 1, &HashMap::new())
@@ -3611,6 +3626,7 @@ async fn bild_vor_den_bytes_loeschen(
         kopplung_org_id: 1,
         meldend: true,
         gegenueber_mitarbeit: false,
+        gegenueber_rollen_rechte: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -3640,6 +3656,7 @@ async fn bild_vor_den_bytes_loeschen(
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: false,
+        gegenueber_rollen_rechte: true,
         kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &emp, &l).await.unwrap();

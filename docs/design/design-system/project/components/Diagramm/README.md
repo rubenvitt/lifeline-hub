@@ -10,6 +10,9 @@ schwebende Box per Zeiger, Finger und Pfeiltasten, die Tastatur-Ablesung über `
 Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
 gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
 Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall`:
+Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
+`vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
 
 Quelle: `frontend/src/components/instrument/diagramm/Diagramm.tsx` im Repo `rubenvitt/lifeline-hub`. Die Vorschau ist aus
 dem echten Baustein gerendert (der Zustand nach einer Bedienung im jsdom), mit dem antd-Theme der App, Nacht und Tag, Dichte `kompakt`.

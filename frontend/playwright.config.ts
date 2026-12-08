@@ -201,7 +201,7 @@ export default defineConfig({
       // Deutschland-Extrakt (mehrere GB je Lauf); die Specs brauchen keinen Bestand.
       // `--einwurf-allow-http`: der Test-Server spricht kein TLS; ohne den Schalter lehnte er
       // jeden Einwurf mit 403 ab (ADR-0023, `e2e/anbindungen.spec.ts`).
-      // `--dokument-eingang-allow-http`: dasselbe für den QR-Eingang der Dokumente (ADR-0170,
+      // `--dokument-eingang-allow-http`: dasselbe für den QR-Eingang der Dokumente (ADR-0173,
       // `e2e/dokument-eingang.spec.ts`).
       // `--betreiber`: ohne Angabe ist der Admin nur an einer Ein-Org-Instanz Betreiber
       // (LLH-2222, ADR-0135). `e2e/einsatz-spiegel.spec.ts` legt eine zweite Org an; danach

@@ -711,7 +711,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         );
     }
 
-    // Dokumenten-Eingang ohne TLS (LLH-2292, ADR-0170): Externe senden Dateien und ihren Namen im
+    // Dokumenten-Eingang ohne TLS (LLH-2292, ADR-0173): Externe senden Dateien und ihren Namen im
     // Klartext; deshalb im Log.
     if config.dokument_eingang_allow_http && !config.tls {
         tracing::warn!(

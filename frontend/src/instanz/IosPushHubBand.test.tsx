@@ -14,6 +14,7 @@ import { adminFixture, authWertFixture, benutzerFixture } from '../test/fixtures
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
 import { QueryClient } from '@tanstack/react-query';
+import { rechteFuer } from '../test/rechte';
 
 /** Die Freigaben liegen im Cache des Einsatzrahmens; das Band fragt sie nicht selbst ab. */
 function mitFreigaben(freigaben: ModulFreigaben): QueryClient {
@@ -33,6 +34,7 @@ const einsatz = (
     org_id: 1,
     status: 'aktiv',
     meine_rolle: rolle,
+    meine_rechte: rechteFuer(rolle),
     ios_push_hub_gesperrt: sperren,
   }) as EinsatzAnzeige;
 

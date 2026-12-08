@@ -80,7 +80,7 @@ import {
 } from '../nachforderungen/materialUebernahme';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { useAdressAenderung, useLinkAuftrag } from '../routing/useLinkAuftrag';
-import { useAdressWahl } from '../routing/useAdressWert';
+import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -99,6 +99,7 @@ import {
   NACHFORDERUNG_PERSON_PARAM,
   NACHFORDERUNG_ZIEL_BR_PARAM,
   NACHFORDERUNGEN_NUR_ERLAUBT,
+  NACHFORDERUNGEN_SICHT_ERLAUBT,
   NACHFORDERUNG_VORBELEGUNG_PARAMS,
   betreuungsstellePfad,
   parseNachforderungBezug,
@@ -109,7 +110,8 @@ import {
   parseNachforderungVorbelegung,
   type NachforderungVorbelegung,
 } from '../routing/deeplinks';
-import { Filterhinweis, Paneel, useRollen } from '../components/instrument';
+import { Filterhinweis, Paneel, Segmentleiste, useRollen } from '../components/instrument';
+import NachforderungVerlauf from '../nachforderungen/NachforderungVerlauf';
 import { Select } from '../components/Select';
 import { flaeche } from '../theme/tokens';
 
@@ -168,6 +170,8 @@ export default function NachforderungenPage() {
   // (LLH-2428, ADR-0161): die Regel des Zählers (`istUeberfaellig`). Neben „für Stelle“ wirken
   // beide; das Zurücksetzen löscht beide in einem Zug.
   const [nur, setNur] = useAdressWahl('nur', NACHFORDERUNGEN_NUR_ERLAUBT);
+  // Board oder Vorgangs-Wasserfall (LLH-2360); Ansicht in der Adresse (LLH-1826).
+  const [sicht, setSicht] = useAdressWert('sicht', NACHFORDERUNGEN_SICHT_ERLAUBT, 'board');
   const aendereAdresse = useAdressAenderung();
   const filterZuruecksetzen = () =>
     aendereAdresse((naechste) => {
@@ -578,7 +582,7 @@ export default function NachforderungenPage() {
     },
     onError: invalidiere,
   });
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'nachforderungen');
   // Übliche Arten der Organisation (LLH-1379): nur, solange das Formular offen ist und angelegt
   // werden darf. Ein Fehler lässt die Schnellwahl still auf der festen Liste.
   const orgArtenQuery = useQuery({
@@ -973,7 +977,7 @@ export default function NachforderungenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
   // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
   const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
   /*
@@ -1160,8 +1164,25 @@ export default function NachforderungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Nachforderung" />
-      {stellenOptionen.length > 0 && (
-        <div style={{ marginBottom: token.margin }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: token.marginSM,
+          marginBottom: token.margin,
+        }}
+      >
+        <Segmentleiste
+          beschriftung="Ansicht"
+          wert={sicht}
+          onWechsel={setSicht}
+          optionen={[
+            { wert: 'board', label: 'Board' },
+            { wert: 'verlauf', label: 'Verlauf' },
+          ]}
+        />
+        {stellenOptionen.length > 0 && (
           <div style={{ display: 'inline-grid', minWidth: 'var(--lfh-feld-schmal)' }}>
             <Select<number>
               aria-label="Für Stelle"
@@ -1172,8 +1193,8 @@ export default function NachforderungenPage() {
               onChange={(id) => setzeStelleFilter(id ?? null)}
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {(stelleFilter != null || nur != null) && (
         <div style={{ marginBottom: token.marginSM }}>
           <Filterhinweis
@@ -1188,7 +1209,10 @@ export default function NachforderungenPage() {
           />
         </div>
       )}
-      {nfQuery.isSuccess && (
+      {nfQuery.isSuccess && sicht === 'verlauf' && (
+        <NachforderungVerlauf einsatzId={einsatzId} liste={gefiltert} jetzt={jetzt} />
+      )}
+      {nfQuery.isSuccess && sicht === 'board' && (
         <NachforderungBoard
           stand={board}
           jetzt={jetzt}

@@ -258,7 +258,7 @@ fn ist_ausgenommen(methode: &str, pfad: &str) -> bool {
 }
 
 /// Eine Route trägt die gemeinsame Upload-Grenze: `upload_grenze` (Konto-Schicht) oder
-/// `upload_code_grenze` (Code-Schicht für Externe im Dokumenten-Eingang, LLH-2292, ADR-0170);
+/// `upload_code_grenze` (Code-Schicht für Externe im Dokumenten-Eingang, LLH-2292, ADR-0173);
 /// beide Stapel enden in derselben `transfer::upload_grenze`.
 fn traegt_upload_grenze(block: &str) -> bool {
     block.contains("upload_grenze") || block.contains("upload_code_grenze")

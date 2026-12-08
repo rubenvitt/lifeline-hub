@@ -4,7 +4,6 @@ import type {
   FahrzeugPatchAntwort,
   StatusRuecknahmeBeleg,
   EntlassungRuecknahmeAntwort,
-  EntlassungVorzustand,
 } from './types';
 import { apiGet, apiSend } from './client';
 import { zuruecknahmeQuery, type PositionPatch, type ZuruecknahmeFilter } from './einheiten';
@@ -104,8 +103,9 @@ export function listEntlasseneFahrzeuge(einsatzId: number): Promise<EinsatzFahrz
 
 /**
  * Aus dem Einsatz entlassen (LLH-1079): die Zeile bleibt, Besatzung, Einheit,
- * Bereitstellungsraum, Führungsstelle und Beladung gehen. Die Antwort trägt den Vorzustand, mit
- * dem {@link nimmEntlassungZurueck} alles zurücknimmt (LLH-1722); deshalb ohne Rückfrage.
+ * Bereitstellungsraum, Führungsstelle und Beladung gehen. Den Vorzustand hält der Server an der
+ * Zeile (LLH-2325), {@link nimmEntlassungZurueck} nimmt mit ihm alles zurück (LLH-1722); deshalb
+ * ohne Rückfrage.
  */
 export function entlasseDisposition(einsatzId: number, efId: number): Promise<EntlassungAntwort> {
   return apiSend<EntlassungAntwort>(
@@ -116,18 +116,17 @@ export function entlasseDisposition(einsatzId: number, efId: number): Promise<En
 
 /**
  * „Rückgängig“ nach dem Entlassen (LLH-1722, Spec `kraefte-entlassung`): stellt den Zustand
- * davor her; was inzwischen anders gebunden ist, steht in `ausgelassen`. Nur direkt danach und
- * nur für die entlassende Person, sonst 409; danach bleibt {@link reaktiviereDisposition}.
+ * davor her; was inzwischen anders gebunden ist, steht in `ausgelassen`. Ohne Body: den Vorzustand
+ * hält die Zeile (LLH-2325). Nur bis `ruecknahme_bis` und nur für die entlassende Person, sonst
+ * 409; danach bleibt {@link reaktiviereDisposition}.
  */
 export function nimmEntlassungZurueck(
   einsatzId: number,
   efId: number,
-  vorzustand: EntlassungVorzustand,
 ): Promise<EntlassungRuecknahmeAntwort> {
   return apiSend<EntlassungRuecknahmeAntwort>(
     `/api/incidents/${einsatzId}/vehicles/${efId}/stand-down/undo`,
     'POST',
-    vorzustand,
   );
 }
 

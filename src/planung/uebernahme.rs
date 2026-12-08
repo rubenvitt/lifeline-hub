@@ -42,7 +42,7 @@ use crate::auth::Benutzer;
 use crate::einsatz::modul::{
     Abloesung, Einheiten, Einsatzabschnitte, ModulMarker, Personal, Unfallhilfsstellen,
 };
-use crate::einsatz::{berechtigung, repo as einsatz_repo, EinsatzRolle};
+use crate::einsatz::{berechtigung, repo as einsatz_repo};
 use crate::error::AppError;
 use crate::uhs::UhsTyp;
 use crate::zeit;
@@ -350,12 +350,14 @@ async fn load_rechte_neu_tx(
     einsatz_id: i64,
     benutzer: &Benutzer,
 ) -> Result<Rechte, AppError> {
-    let rolle = Some(EinsatzRolle::Einsatzleitung);
+    // Die Einsatzleitung gehört zur Führung (`incident:leadership`).
+    let fuehrung = true;
     for (k, name) in [
         (key::<Abloesung>(), "Ablösung"),
         (key::<Personal>(), "Personal"),
     ] {
-        if !berechtigung::can_use_modul_tx(conn, einsatz_id, benutzer.org_id, k, benutzer, rolle)
+        // Recht geprüft: im neuen Einsatz leitet die Person (alle Rechte); hier die Freigabe.
+        if !berechtigung::can_use_modul_tx(conn, einsatz_id, benutzer.org_id, k, benutzer, fuehrung)
             .await?
         {
             return Err(AppError::UnprocessableEntity(format!(
@@ -364,31 +366,34 @@ async fn load_rechte_neu_tx(
         }
     }
     Ok(Rechte {
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         einheiten: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,
             benutzer.org_id,
             key::<Einheiten>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         uhs: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,
             benutzer.org_id,
             key::<Unfallhilfsstellen>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         abschnitte: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,
             benutzer.org_id,
             key::<Einsatzabschnitte>(),
             benutzer,
-            rolle,
+            fuehrung,
         )
         .await?,
     })

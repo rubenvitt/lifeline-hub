@@ -79,21 +79,27 @@ describe('ModulGesperrt (LFH-888)', () => {
 
   // --- Ansprechpartner (LLH-1819) ---
 
-  it('nennt die Einsatzleitung beim Namen, alle in Reihenfolge', () => {
+  it('nennt, wer Module freigibt, beim Namen, alle in Reihenfolge', () => {
     rendern(false, undefined, ['Anna Muster', 'Ben Beispiel']);
     expect(
-      screen.getByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster, Ben Beispiel'),
+      screen.getByText(
+        'Freigabe erteilt, wer „Module ein- und ausblenden“ darf: Anna Muster, Ben Beispiel',
+      ),
     ).toBeInTheDocument();
   });
 
-  it('ohne bekannte Einsatzleitung steht der Satz ohne Namen und ohne Doppelpunkt', () => {
+  it('ohne bekannte Namen steht der Satz ohne Namen und ohne Doppelpunkt', () => {
     rendern(false, undefined, []);
-    expect(screen.getByText('Freigabe erteilt die Einsatzverwaltung.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Freigabe erteilt, wer „Module ein- und ausblenden“ darf.'),
+    ).toBeInTheDocument();
   });
 
   it('ohne geladene Liste steht der Satz ohne Namen', () => {
     rendern(false);
-    expect(screen.getByText('Freigabe erteilt die Einsatzverwaltung.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Freigabe erteilt, wer „Module ein- und ausblenden“ darf.'),
+    ).toBeInTheDocument();
   });
 
   it('wer die Freigaben verwaltet, bekommt keinen Ansprechpartner, nur den Knopf', () => {
@@ -103,10 +109,10 @@ describe('ModulGesperrt (LFH-888)', () => {
     expect(screen.getByRole('button', { name: 'Modulfreigaben öffnen' })).toBeInTheDocument();
   });
 
-  it('auch ein ausgeblendetes Modul nennt die Einsatzleitung', () => {
+  it('auch ein ausgeblendetes Modul nennt, wer Module freigibt', () => {
     rendern(true, undefined, ['Anna Muster']);
     expect(
-      screen.getByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster'),
+      screen.getByText('Freigabe erteilt, wer „Module ein- und ausblenden“ darf: Anna Muster'),
     ).toBeInTheDocument();
   });
 });

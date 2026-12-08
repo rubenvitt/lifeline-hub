@@ -144,7 +144,7 @@ export default function LageberichtePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'lageberichte');
 
   const berichte = berichteQuery.data ?? [];
   const uebersicht = teileUebersicht(berichte);
@@ -234,7 +234,7 @@ export default function LageberichtePage() {
           fehlerTitel={anlegenFehler ? 'Nicht angelegt' : 'Nicht fortgeschrieben'}
           fehlerFallback={anlegenFehler ? 'Anlegen fehlgeschlagen' : 'Fortschreiben fehlgeschlagen'}
           rechteFehlt={!darfSchreiben}
-          rechteText={einsatzRechteGrund(einsatz)}
+          rechteText={einsatzRechteGrund(einsatz, 'lageberichte')}
         />
       }
     >

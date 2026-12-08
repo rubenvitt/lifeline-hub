@@ -29,7 +29,7 @@ import { serverJetzt } from '../offline/serveruhr';
 
 type NachbereitungEinsatz = Pick<
   EinsatzAnzeige,
-  'status' | 'meine_rolle' | 'org_id' | 'spiegel' | 'nachbereitung_bis' | 'verwahrung'
+  'status' | 'meine_rechte' | 'org_id' | 'spiegel' | 'nachbereitung_bis' | 'verwahrung'
 >;
 
 interface FormWerte {

@@ -199,6 +199,9 @@ const G_ARCHIV: &str =
 const G_AUSGANG_TEIL: &str =
     "Gesendeter Teil eines Versands (LLH-2094): Kennung des Versands, Teilnummer und Event-ID \
      des Homeservers, kein Inhalt";
+const G_EINSATZROLLE: &str =
+    "Abzug der Einsatzrolle (LLH-2282): Kennung und Name einer Rolle der Organisation und die \
+     Schlüssel ihrer Rechte (Katalog), kein Personenbezug";
 const G_SPIEGEL: &str =
     "Verwaltung des Spiegels einer gekoppelten Instanz (LLH-1492): Kennungen, Stände, \
      Tabellennamen, kein Inhalt";
@@ -710,6 +713,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("einheit_id", G_FK),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
@@ -945,7 +951,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
         ],
     },
     TabellenRegel {
-        // Dokumenten-Eingang (LLH-2292, migrations/0437): ganze Zeile löschen wie
+        // Dokumenten-Eingang (LLH-2292, migrations/0445): ganze Zeile löschen wie
         // `einsatz_dokument`. Name, Stelle und Hinweis eines Externen sind Freitext mit
         // Personenbezug; die Datei eines offenen oder verworfenen Eingangs löscht schon die
         // `anhang`-Regel davor mit (FK `ON DELETE CASCADE`), übernommene Zeilen tragen keine Datei
@@ -1363,6 +1369,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("einheit_id", G_FK),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
@@ -1403,6 +1412,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("uhs_id", G_FK),
             // Material-Modell (LLH-1224): Art der Zeile, ausgegebene Menge, zwei weitere Orte.
             retain("art", G_ENUM),
@@ -1427,6 +1439,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // `fuehrungsstelle` und wird oben genullt.
             retain("fuehrungsfunktion", G_ENUM),
             retain("zugewiesen_at", G_ZEIT),
+            retain("rolle_id", G_EINSATZROLLE),
+            retain("rolle_name", G_EINSATZROLLE),
+            retain("rechte", G_EINSATZROLLE),
         ],
     },
     // Ablösungsschichten: kein Freitext, Namen kommen per Join aus `einsatz_einheit`/
@@ -3356,7 +3371,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("abrufe", G_ZAEHLER),
         ],
     },
-    // ---------- QR-Anzeige des Dokumenten-Eingangs (LLH-2292, migrations/0437) ----------
+    // ---------- QR-Anzeige des Dokumenten-Eingangs (LLH-2292, migrations/0445) ----------
     TabellenRegel {
         tabelle: "dokument_eingang_anzeige",
         scoping: Scoping::EinsatzId,
@@ -4611,6 +4626,9 @@ mod tests {
             "einsatz_vorlage_modul_aus",
             // Richtwerte des Unterkunftsrechners je Organisation (LLH-1520): Org-Stammdatum.
             "org_unterkunft_richtwert",
+            // Eigene Einsatzrollen (LLH-2282): Org-Stammdatum; die Mitgliedschaft hält einen Abzug
+            // ohne Fremdschlüssel. Ein künftiger Verweis aus dem Einsatz zöge sie sonst mit.
+            "einsatzrolle",
             "qualifikation",
             "karte_registry",
             // Logo der Organisation: hängt an der Org, nicht am Einsatz. Ein späterer FK Richtung

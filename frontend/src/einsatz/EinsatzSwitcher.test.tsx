@@ -8,6 +8,7 @@ import { renderMitProviders } from '../test/utils';
 import EinsatzSwitcher from './EinsatzSwitcher';
 import DefaultModulRedirect from './DefaultModulRedirect';
 import { schriftskala } from '../theme/tokens';
+import { rechteFuer } from '../test/rechte';
 
 function einsatz(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -19,6 +20,7 @@ function einsatz(over: Partial<Record<string, unknown>> = {}) {
     abgeschlossen_at: null,
     abgeschlossen_von: null,
     meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
     ...over,
   };
 }

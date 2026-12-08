@@ -1,4 +1,4 @@
--- LLH-2292: Dokumenten-Eingang vor der Dokumentenablage (ADR-0170).
+-- LLH-2292: Dokumenten-Eingang vor der Dokumentenablage (ADR-0173).
 -- Entwurf: docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md.
 --
 -- `dokument_eingang`: was die Mitarbeit oder ein Externer über den QR-Code ablegt. Kein Dokument:

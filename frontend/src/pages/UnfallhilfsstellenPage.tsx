@@ -78,7 +78,7 @@ export default function UnfallhilfsstellenPage() {
   } | null>(null);
   const navigate = useNavigate();
 
-  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data);
+  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data, 'unfallhilfsstellen');
 
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();

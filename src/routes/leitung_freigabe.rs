@@ -10,11 +10,12 @@ use crate::error::AppError;
 use crate::etb::EtbTyp;
 use sqlx::SqliteConnection;
 
-/// Darf die Einsatzleitung hier freigeben? Aktiver Einsatz, und diese Instanz führt ihn oder hält
+/// Darf diese Person hier freigeben (`incident:sharing`, LLH-2282; mitgeliefert nur die
+/// Einsatzleitung)? Aktiver Einsatz, und diese Instanz führt ihn oder hält
 /// ihn als Spiegel. Wer einen Einsatz nicht führt, hält ihn als Spiegel, der ETB-Eintrag geht
 /// dann als Antrag an den Führer (LLH-1641, ADR-0044).
 pub(crate) fn fordere_freigabe_moeglich(ctx: &EinsatzLesezugriff) -> Result<(), AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(crate::einsatz::recht::EinsatzRecht::Sharing)?;
     if !ctx.einsatz.ist_aktiv() {
         return Err(AppError::Conflict(
             "Einsatz ist abgeschlossen und schreibgeschützt".into(),

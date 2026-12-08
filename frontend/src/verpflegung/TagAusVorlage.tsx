@@ -178,7 +178,7 @@ function TagAusVorlageInhalt({
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'verpflegung');
   const titel = 'Tag aus Vorlage anlegen';
   const breadcrumb = (
     <Breadcrumb
@@ -319,7 +319,9 @@ function TagAusVorlageInhalt({
       breite="schmal"
       dataUpdatedAt={planQuery.dataUpdatedAt}
       hinweis={
-        darfSchreiben ? undefined : <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+        darfSchreiben ? undefined : (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'verpflegung')} />
+        )
       }
     >
       {/* Ein Griff für Bildlauf und e2e: Tag und Vorschau zusammen. */}

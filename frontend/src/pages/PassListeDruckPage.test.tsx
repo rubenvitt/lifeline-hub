@@ -7,6 +7,7 @@ import { renderMitProviders } from '../test/utils';
 import type { PassZeile } from '../api/types';
 import { ZWECK_BILDSCHIRM, ZWECK_BLATT } from '../personen/passListe';
 import PassListeDruckPage from './PassListeDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Druckansicht der PASS-Liste (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): Zeilen nur
@@ -20,6 +21,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 const ZEILE: PassZeile = {

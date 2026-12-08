@@ -817,8 +817,9 @@ impl FromRequestParts<AppState> for AdminUser {
 
 /// Extractor: darf die Personalliste der eigenen Org lesen (LLH-2380, Stufe 1). Name, Telefon,
 /// Personalnummer und Bemerkung aller Kräfte bekommt nur, wer damit disponiert: System-Admin oder
-/// Führungskraft der Org ([`Benutzer::darf_admin_bereich`]) oder Einsatzleitung bzw.
-/// Führungspersonal eines laufenden Einsatzes der eigenen Org. 401 ohne Sitzung, sonst 403.
+/// Führungskraft der Org ([`Benutzer::darf_admin_bereich`]) oder ein Mitglied eines laufenden
+/// Einsatzes der eigenen Org mit `module:personal:write` (LLH-2282, Entwurf §12; mitgeliefert
+/// Einsatzleitung und Führungspersonal). 401 ohne Sitzung, sonst 403.
 pub struct PersonalLeser(pub Benutzer);
 
 impl FromRequestParts<AppState> for PersonalLeser {
@@ -862,21 +863,31 @@ impl FromRequestParts<AppState> for StammdatenLeser {
     }
 }
 
-/// Einsatzleitung oder Führungspersonal in einem laufenden Einsatz der eigenen Org.
+/// Mitglied eines laufenden Einsatzes der eigenen Org, das dort im Modul Personal schreibt. Die
+/// Rechte kommen wie an den Gates aus der Mitgliedschaft (`rechte`, bei NULL die mitgelieferte
+/// Rolle), nie aus dem Rollennamen.
 async fn disponiert_in_laufendem_einsatz(
     pool: &SqlitePool,
     benutzer: &Benutzer,
 ) -> Result<bool, AppError> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+    use crate::einsatz::modul::{ModulMarker, Personal};
+    let zeilen: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT m.einsatz_rolle, m.rechte FROM einsatz_mitgliedschaft m \
          JOIN einsatz e ON e.id = m.einsatz_id \
-         WHERE m.benutzer_id = ? AND e.org_id = ? AND e.status = 'aktiv' \
-           AND m.einsatz_rolle IN ('einsatzleitung', 'fuehrungspersonal'))",
+         WHERE m.benutzer_id = ? AND e.org_id = ? AND e.status = 'aktiv'",
     )
     .bind(benutzer.id)
     .bind(benutzer.org_id)
-    .fetch_one(pool)
-    .await?)
+    .fetch_all(pool)
+    .await?;
+    Ok(zeilen.into_iter().any(|(rolle, rechte)| {
+        crate::einsatz::EinsatzRolle::parse(&rolle).is_some_and(|rolle| {
+            Personal::KEY.is_some_and(|m| {
+                crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, rechte.as_deref())
+                    .darf_schreiben(m)
+            })
+        })
+    }))
 }
 
 /// Mitglied (jede Rolle) in irgendeinem Einsatz der eigenen Org.

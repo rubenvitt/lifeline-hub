@@ -341,9 +341,9 @@ export default function AusgabeAnsicht() {
   const selectEmpfaenger = (wahl: EmpfaengerWahl | null) =>
     setEmpfaengerWahl({ zeitfenster: zfId, wahl });
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'verpflegung');
   // Zählen und Nachtragen sind am Spiegel ein Antrag (LLH-1492, D13); Zurücknehmen bleibt gesperrt.
-  const darfZaehlen = darfBeantragen(einsatzQuery.data);
+  const darfZaehlen = darfBeantragen(einsatzQuery.data, 'verpflegung');
   const vergangen = zf != null && istVergangen(zf, jetzt);
   // Nach dem Ende fragt die Ansicht einmal nach (LLH-2276, `components/ungewoehnlich.tsx`): bis zur
   // Bestätigung sind die Tasten gesperrt wie bisher, danach zählen sie mit der Uhrzeit jetzt.
@@ -440,7 +440,7 @@ export default function AusgabeAnsicht() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const rechteText = einsatzRechteGrund(einsatz);
+  const rechteText = einsatzRechteGrund(einsatz, 'verpflegung');
   const verpflegungPfad = pfade.verpflegung(einsatzId);
 
   const ortspfad = (titel: string) =>

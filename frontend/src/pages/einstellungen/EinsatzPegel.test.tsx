@@ -13,6 +13,7 @@ import { AnzeigeKonventionenProvider } from '../../anzeige/AnzeigeKonventionenCo
 import { QueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../../api/queryKeys';
 import EinsatzPegel, { stationenAus, stationsLabel, verschiebe, wendeAn } from './EinsatzPegel';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Sektion „Pegel": Sofort-Speichern wie die Modul-Liste, keine Speicher-Leiste — Begründung im
@@ -36,6 +37,7 @@ const einsatz = (meine_rolle = 'einsatzleitung', spiegel: unknown = null) => ({
   bezeichnung: 'Hochwasser Weser',
   status: 'aktiv',
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   spiegel,
 });
 
@@ -78,6 +80,8 @@ const antwort = (status: 'ok' | 'offline' | 'leer', features: unknown[]) => ({
 
 interface Aufbau {
   rolle?: string;
+  /** Rechte einer eigenen Rolle statt der mitgelieferten (LLH-2282). */
+  rechte?: string[];
   spiegel?: unknown;
   liste?: unknown[];
   stationenStatus?: number;
@@ -96,7 +100,12 @@ function stelleBereit(a: Aufbau = {}) {
   const aufrufe: { methode: string; body: unknown }[] = [];
   let liste = a.liste ?? [HMUE, WAHN];
   server.use(
-    http.get('/api/incidents/1', () => HttpResponse.json(einsatz(a.rolle, a.spiegel))),
+    http.get('/api/incidents/1', () =>
+      HttpResponse.json({
+        ...einsatz(a.rolle, a.spiegel),
+        ...(a.rechte ? { meine_rechte: a.rechte } : {}),
+      }),
+    ),
     http.get('/api/incidents/1/settings', () =>
       HttpResponse.json({ einsatz_id: 1, org_defaults: { org_id: 1 } }),
     ),
@@ -452,9 +461,7 @@ describe('EinsatzPegel', () => {
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
     aufbau.rolle = 'beobachter';
     await client.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) });
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -523,12 +530,29 @@ describe('EinsatzPegel', () => {
     stelleBereit({ rolle: 'beobachter' });
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Station wählen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
+  });
+
+  // Die Pegel-Routen fordern `wetter-pegel:write` (LLH-2282): wer nur die Lagekarte schreibt,
+  // ändert keinen Pegel.
+  it('eigene Rolle „S2 Lage“ (nur Lagekarte schreiben): Pegel gesperrt mit Grund (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:lagekarte:write'] });
+    rendern();
+    await waitFor(() => expect(zeilentitel()).toHaveLength(2));
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
+  });
+
+  it('eigene Rolle mit Schreibrecht in Wetter & Pegel: Pegel bedienbar (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:wetter-pegel:write'] });
+    rendern();
+    await waitFor(() => expect(zeilentitel()).toHaveLength(2));
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Aktionen zu Pegel/ })).toHaveLength(2);
   });
 
   // LLH-1675: Am Spiegel sperrt die führende Instanz, nicht die Rolle.
@@ -537,7 +561,7 @@ describe('EinsatzPegel', () => {
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
     expect(await screen.findByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -546,14 +570,12 @@ describe('EinsatzPegel', () => {
     server.use(
       meHandler(adminFixture({ org_id: 1 })),
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...einsatz(), org_id: 1, meine_rolle: null }),
+        HttpResponse.json({ ...einsatz(), org_id: 1, meine_rolle: null, meine_rechte: [] }),
       ),
     );
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
   });
@@ -562,7 +584,7 @@ describe('EinsatzPegel', () => {
     stelleBereit();
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Aktionen zu Pegel/ })).toHaveLength(2);
   });
 

@@ -17,6 +17,7 @@ describe('kapitelFuerPfad', () => {
     ['/profil', 'profil-sicherheit'],
     ['/admin/stammdaten/personal/3', 'stammdaten'],
     ['/admin/stammdaten/helfergeraete', 'helfer-anmelden'],
+    ['/admin/stammdaten/einsatzrollen', 'einsatzrollen'],
     ['/admin/benutzer', 'benutzer'],
     ['/admin/einstellungen/anbindungen/7', 'anbindungen'],
     ['/admin/einstellungen/instanzkopplung', 'instanzkopplung'],

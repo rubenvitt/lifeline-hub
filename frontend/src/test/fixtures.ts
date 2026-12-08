@@ -7,6 +7,7 @@ import type {
   ModulFreigaben,
 } from '../api/types';
 import { modulRegistry } from '../einsatz/modulRegistry';
+import { rechteFuer } from './rechte';
 import type { useAuth } from '../auth/AuthContext';
 import type { SitzungsBenutzer } from '../auth/identitaet';
 
@@ -36,6 +37,8 @@ export function einsatzFixture(overrides: Partial<EinsatzAnzeige> = {}): Einsatz
     sachverhalt: null,
     anzahl_betroffene_initial: null,
     meine_rolle: 'einsatzleitung',
+    // Die Oberfläche fragt die Rechte (LLH-2282): ohne eigene Angabe die der Rolle.
+    meine_rechte: rechteFuer('meine_rolle' in overrides ? overrides.meine_rolle : 'einsatzleitung'),
     org_id: 1,
     org_name: 'Org',
     meine_sachgebiete: [],

@@ -34,7 +34,7 @@ function kontext(over: Partial<BefehlKontext> = {}): BefehlKontext {
     benutzer: fuehrungskraft,
     einsaetze: [],
     freigaben: freigabenFixture(),
-    darfSchreibenImEinsatz: true,
+    darfSchreibenIn: () => true,
     navigate: vi.fn(),
     setThemeModus: vi.fn(),
     setDichte: vi.fn(),

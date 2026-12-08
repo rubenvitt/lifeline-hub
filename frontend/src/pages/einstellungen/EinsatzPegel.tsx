@@ -36,7 +36,6 @@ import {
   wasserstandMeter,
 } from '../../pegel/pegelKennzahl';
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import PegelPrognoseModal from './PegelPrognoseModal';
 import { wiederherstellBody } from './pegelPrognoseKern';
@@ -133,8 +132,9 @@ type Aenderung = { art: 'hinzufuegen'; station: PegelEingabe } | PegelOperation;
  * einer gescheiterten Änderung steht als `SpeicherFehler` über der Liste.
  *
  * Rechte: anders als die Formular-Sektionen nicht die Verwaltungsachse, sondern
- * `darfImEinsatzSchreiben` — die Pegel-Routen ziehen `EinsatzSchreibzugriff`, der Admin ohne
- * Schreibrolle bekäme 403 (LFH-1118). Ohne Recht: `RechteHinweis`, Auswahl und „Hinzufügen"
+ * `darfImEinsatzSchreiben(…, 'wetter-pegel')` — die Pegel-Routen ziehen `EinsatzSchreibzugriff`
+ * und fordern das Schreibrecht in Wetter & Pegel (LLH-2282); der Admin ohne Schreibrolle bekäme
+ * 403 (LFH-1118). Ohne Recht: `RechteHinweis`, Auswahl und „Hinzufügen"
  * gesperrt, die Zeilenaktionen entfallen.
  *
  * Zeilenaktionen (Nach oben, Nach unten, Entfernen, Prognose) gebündelt im Menü. An den Enden ist
@@ -234,6 +234,7 @@ export default function EinsatzPegel() {
     aendern.isPending || prognoseLoeschen.isPending || prognoseWiederherstellen.isPending;
   const pegelMenue: WeitereAktionen<PegelAnzeige> | undefined = darfImEinsatzSchreiben(
     daten.einsatz,
+    'wetter-pegel',
   )
     ? {
         eintraege: (p) => {
@@ -304,7 +305,7 @@ export default function EinsatzPegel() {
   }
 
   const liste = pegelQ.data;
-  const darf = darfImEinsatzSchreiben(daten.einsatz);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, 'wetter-pegel');
   const laeuft =
     aendern.isPending || prognoseLoeschen.isPending || prognoseWiederherstellen.isPending;
   const voll = liste.length >= PEGEL_MAX;
@@ -331,7 +332,7 @@ export default function EinsatzPegel() {
       <SeitenHinweise
         fehler={aendern.error ?? prognoseLoeschen.error ?? prognoseWiederherstellen.error}
         rechteFehlt={daten.istAktiv && !darf}
-        rechteText={daten.rechteGrund(NUR_LEITUNG_FUEHRUNG)}
+        rechteText={daten.rechteGrund(null)}
       />
       <Formularpaneel
         titel="Maßgebliche Pegel"

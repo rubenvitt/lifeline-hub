@@ -91,9 +91,9 @@ export default function GeraetBetreuungsstellePage() {
   const namentlich = betreuungQuery.data?.namentlich
     ? (betreuungQuery.data.namentlich.find((n) => n.stelle_id === stelleId)?.anzahl ?? 0)
     : undefined;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'betreuung');
   // Belegung, Registrierung, Abmeldung und Meldung: am Spiegel ein Antrag (LLH-1492, D13).
-  const darfErfassen = darfBeantragen(einsatzQuery.data);
+  const darfErfassen = darfBeantragen(einsatzQuery.data, 'betreuung');
   const personenFrei = betreuungQuery.data?.namentlich != null;
   const namentlichGefuehrt = stelle?.belegungsart === 'namentlich';
 
@@ -185,7 +185,9 @@ export default function GeraetBetreuungsstellePage() {
                 stelle={stelle}
                 personenFrei={personenFrei}
                 darfSchreiben={darfErfassen}
-                rechteGrund={einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data) : undefined}
+                rechteGrund={
+                  einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data, 'betreuung') : undefined
+                }
               />
             ) : (
               <GeraetMeldungen

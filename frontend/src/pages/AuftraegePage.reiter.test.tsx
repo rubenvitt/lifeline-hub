@@ -6,6 +6,7 @@ import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import AuftraegePage from './AuftraegePage';
 import { ladeEinsatz } from '../api/einsaetze';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({
@@ -28,7 +29,13 @@ vi.mock('../api/auftraege', async () => ({
   nimmAb: vi.fn(),
 }));
 
-const EINSATZ = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+const EINSATZ = {
+  id: 1,
+  bezeichnung: 'Lage',
+  status: 'aktiv',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+};
 
 function renderPage(route = '/einsaetze/1/auftraege') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -74,15 +81,16 @@ describe('AuftraegePage — beide Reiter gleich gebaut (Spec `auftraege-befehle`
   beforeEach(() => vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ as never));
 
   /** Die Filterleiste eines Reiters: Segmentleiste mit zwei Segmenten samt Zahl und Suchfeld. */
-  async function pruefeLeiste(leiste: HTMLElement) {
+  async function pruefeLeiste(leiste: HTMLElement, weitere: string[] = []) {
     const gruppe = within(leiste).getAllByRole('radiogroup')[0];
     // Die Zahl steht erst mit der ersten Lieferung da (vorher keine Aussage über die Menge).
+    // Die Einzelaufträge haben dahinter den Verlauf (LLH-2360), ohne Zahl.
     await waitFor(() =>
       expect(
         within(gruppe)
           .getAllByRole('radio')
           .map((s) => s.textContent),
-      ).toEqual([expect.stringMatching(/\(\d+\)$/), expect.stringMatching(/\(\d+\)$/)]),
+      ).toEqual([expect.stringMatching(/\(\d+\)$/), expect.stringMatching(/\(\d+\)$/), ...weitere]),
     );
     expect(within(leiste).getByRole('textbox', { name: /durchsuchen/ })).toBeInTheDocument();
   }
@@ -91,7 +99,7 @@ describe('AuftraegePage — beide Reiter gleich gebaut (Spec `auftraege-befehle`
     const { container } = renderPage();
     await screen.findByRole('textbox', { name: 'Aufträge durchsuchen' });
     const auftragsLeiste = container.querySelector<HTMLElement>('[data-lfh="auftraege-filter"]')!;
-    await pruefeLeiste(auftragsLeiste);
+    await pruefeLeiste(auftragsLeiste, ['Verlauf']);
     expect(within(auftragsLeiste).getByText('Empfänger filtern')).toBeInTheDocument();
     expect(within(auftragsLeiste).getByText('Alle Richtungen')).toBeInTheDocument();
 

@@ -212,7 +212,9 @@ export default function LagemeldungenPage() {
   const freigabenStand = useModulFreigabenStand(einsatzId);
   const freigabenBekannt = freigabenStand.freigaben !== undefined || freigabenStand.gescheitert;
   const darfErfassenRoh =
-    einsatzQuery.data != null && darfBeantragen(einsatzQuery.data) && !meldungenGesperrt;
+    einsatzQuery.data != null &&
+    darfBeantragen(einsatzQuery.data, 'meldungen') &&
+    !meldungenGesperrt;
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -376,13 +378,16 @@ export default function LagemeldungenPage() {
   }
   const einsatz = einsatzQuery.data;
   const gefiltert = angezeigt.length;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
-  // Erfassen schreibt eine Meldung: Schreibrecht im Einsatz UND Modul Meldungen. Am Spiegel wird
-  // das Erfassen zum Antrag (LLH-1492, D13); das Bearbeiten der Lageangaben bleibt gesperrt.
-  const darfErfassen = darfBeantragen(einsatz) && !meldungenGesperrt;
-  const darfBearbeiten = darfSchreiben && !meldungenGesperrt;
-  const rechteGrund = !darfSchreiben
-    ? einsatzRechteGrund(einsatz)
+  // „Gesehen“ schreibt in den Lagemeldungen (`EinsatzSchreibzugriff<Lagemeldungen>`).
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'lagemeldungen');
+  // Erfassen und Bearbeiten schreiben eine Meldung: Schreibrecht in den Meldungen (LLH-2282; eine
+  // Lagemeldung braucht mehr als Erfassen) UND das freigegebene Modul. Am Spiegel wird das
+  // Erfassen zum Antrag (LLH-1492, D13); das Bearbeiten der Lageangaben bleibt gesperrt.
+  const meldungenSchreiben = darfImEinsatzSchreiben(einsatz, 'meldungen');
+  const darfErfassen = darfBeantragen(einsatz, 'meldungen') && !meldungenGesperrt;
+  const darfBearbeiten = meldungenSchreiben && !meldungenGesperrt;
+  const rechteGrund = !meldungenSchreiben
+    ? einsatzRechteGrund(einsatz, 'meldungen')
     : meldungenGesperrt
       ? MODUL_MELDUNGEN_GESPERRT
       : undefined;

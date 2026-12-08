@@ -19,6 +19,7 @@ import {
   schreibaktionEinreihen,
   schreibaktionenLaden,
 } from '../offline/queue';
+import { rechteFuer } from '../test/rechte';
 
 beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -47,6 +48,7 @@ const einsatzAktiv = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   org_id: 5,
   org_name: 'DRK Musterstadt',
 };
@@ -55,6 +57,7 @@ const einsatzBeobachter = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
   org_id: 5,
   org_name: 'DRK Musterstadt',
 };

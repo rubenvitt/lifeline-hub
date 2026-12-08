@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfImEinsatzSchreiben, istEinsatzLeitung } from '../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, hatRecht } from '../einsatz/schreibrecht';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import AuftraegeDesEmpfaengers from '../auftraege/AuftraegeDesEmpfaengers';
 import KraftZeitachse from '../kraefte/KraftZeitachse';
@@ -316,7 +316,7 @@ function EinheitAnsicht({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const freigaben = useModulFreigaben(einsatzId);
   const rechte = buildEinheitRechte(darfSchreiben, freigaben);
   const gliederung = useEinheitGliederung();
@@ -762,8 +762,8 @@ function EinheitAnsicht({
               onStornieren={() => uebernahmeStorno.mutateAsync()}
             />
           )}
-        {/* Koppeln nur durch die Einsatzleitung (`EinsatzLeitungszugriff`), LLH-1579. */}
-        {darfSchreiben && istEinsatzLeitung(einsatz) && (
+        {/* Koppeln nur mit `incident:devices` (`EinsatzLeitungszugriff`), LLH-1579, LLH-2282. */}
+        {darfSchreiben && hatRecht(einsatz, 'incident:devices') && (
           <Paneel titel="Gerät" koerperPolster>
             <Button
               onClick={() =>

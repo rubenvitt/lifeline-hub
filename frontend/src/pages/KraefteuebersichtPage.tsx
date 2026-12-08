@@ -30,10 +30,10 @@ import { ladeEinsatz } from '../api/einsaetze';
 import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
-  istEinsatzLeitung,
-  istMitarbeit,
+  hatRecht,
+  nurErfassen,
 } from '../einsatz/schreibrecht';
-import { einsatzRechteGrund, NUR_LEITUNG_FUEHRUNG_MITARBEIT } from '../components/nurAnsicht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { listeEinheiten, setzeEinheitStatus } from '../api/einheiten';
 import { listeEinsatzPersonal, listEntlassenesPersonal } from '../api/einsatzPersonal';
 import { listeEinsatzFahrzeuge, listEntlasseneFahrzeuge } from '../api/einsatzFahrzeuge';
@@ -97,6 +97,7 @@ import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import {
   toEntlassene,
   toEntlasseneFahrzeuge,
@@ -711,7 +712,11 @@ export default function KraefteuebersichtPage() {
     }
     return m;
   }, [periodenQuery.data, einstufungen, jetztMs]);
-  const darfSchreibenFrueh = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
+  // Jede Bedienung fragt ihr Modul (LLH-2282): Handstatus die Einheiten, Fahrzeugstatus die
+  // Fahrzeuge, Materialstatus und Desinfektion das Material.
+  const darfEinheitenFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten');
+  const darfFahrzeugeFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'fahrzeuge');
+  const darfMaterialFrueh = darfImEinsatzSchreiben(einsatzQuery.data, 'material');
   const statusOptionen = useMemo(
     () => handStatusOptionen(statusKatalogQuery.data ?? []),
     [statusKatalogQuery.data],
@@ -720,7 +725,7 @@ export default function KraefteuebersichtPage() {
   const handEid = handStatusMutation.variables?.eid;
   const handMutate = handStatusMutation.mutate;
   const handStatus = useMemo<StatusKontext['handStatus']>(() => {
-    if (!darfSchreibenFrueh) return null;
+    if (!darfEinheitenFrueh) return null;
     const HandStatusZelle = (z: RasterZeile) => {
       const s = z.status;
       const aktuell =
@@ -753,7 +758,7 @@ export default function KraefteuebersichtPage() {
       );
     };
     return HandStatusZelle;
-  }, [darfSchreibenFrueh, statusOptionen, handLaeuft, handEid, handMutate]);
+  }, [darfEinheitenFrueh, statusOptionen, handLaeuft, handEid, handMutate]);
 
   /**
    * FMS-Status eines Fahrzeugs im Seitenblick (LLH-2245): derselbe Schreibweg wie Fahrzeugliste und
@@ -772,7 +777,7 @@ export default function KraefteuebersichtPage() {
     [fahrzeugeQuery.data],
   );
   const fahrzeugStatus =
-    darfSchreibenFrueh && (statusKatalogQuery.data?.length ?? 0) > 0
+    darfFahrzeugeFrueh && (statusKatalogQuery.data?.length ?? 0) > 0
       ? (z: RasterZeile) => {
           const ef = z.mittelId != null ? fahrzeugJeId.get(z.mittelId) : undefined;
           if (!ef) return null;
@@ -797,7 +802,7 @@ export default function KraefteuebersichtPage() {
     () => new Map((materialQuery.data ?? []).map((em) => [em.id, em])),
     [materialQuery.data],
   );
-  const materialStatus = darfSchreibenFrueh
+  const materialStatus = darfMaterialFrueh
     ? (z: RasterZeile) => {
         const em = z.mittelId != null ? materialJeId.get(z.mittelId) : undefined;
         if (!em) return null;
@@ -820,8 +825,10 @@ export default function KraefteuebersichtPage() {
   const desinfektionErfassen = (mittelKey: string): DesinfektionErfassen | null => {
     const em = mittelKey.startsWith('em-') ? materialJeId.get(Number(mittelKey.slice(3))) : null;
     if (!em || em.status !== 'desinfektion_noetig') return null;
-    if (!darfSchreibenFrueh) {
-      return { gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data) : '' };
+    if (!darfMaterialFrueh) {
+      return {
+        gesperrt: einsatzQuery.data ? einsatzRechteGrund(einsatzQuery.data, 'material') : '',
+      };
     }
     const laeuft = materialWechsel.laeuftFuer(em.id);
     return {
@@ -849,7 +856,7 @@ export default function KraefteuebersichtPage() {
   // Ein Hinweis trägt seinen Ausweg (LLH-2274): die Rückmeldung der Einheit wird am Hinweis
   // erfasst. Ohne lesbare Meldungen gibt es keinen Hinweis und damit keinen Ausweg.
   const [rueckmeldungFuer, setRueckmeldungFuer] = useState<RueckmeldungEinheit | null>(null);
-  const darfRueckmeldung = einsatzQuery.data ? darfErfassungBeantragen(einsatzQuery.data) : false;
+  const darfRueckmeldung = darfErfassungBeantragen(einsatzQuery.data, 'meldungen');
   const onRueckmeldung = useMemo(
     () =>
       meldungenLesbar && darfRueckmeldung
@@ -995,7 +1002,9 @@ export default function KraefteuebersichtPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfLagebericht = darfImEinsatzSchreiben(einsatz, 'lageberichte');
+  const darfEinheiten = darfImEinsatzSchreiben(einsatz, 'einheiten');
+  const darfFahrzeuge = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
 
   /** Ältester erfolgreicher Listenabruf — trägt Kopfzeile UND Druckstand. */
   const datenstand = gemeinsamerDatenstand(
@@ -1089,7 +1098,7 @@ export default function KraefteuebersichtPage() {
 
   const lageberichtSperre = lageberichtGesperrt ? KEINE_BERECHTIGUNG : berichtGesperrt;
   const nebenwege: Nebenweg[] = [
-    ...(darfSchreiben
+    ...(darfLagebericht
       ? [
           {
             key: 'lagebericht',
@@ -1135,7 +1144,7 @@ export default function KraefteuebersichtPage() {
       ? null
       : onRueckmeldung
         ? { onOeffnen: () => onRueckmeldung(blickZeile) }
-        : { gesperrt: einsatzRechteGrund(einsatzQuery.data, NUR_LEITUNG_FUEHRUNG_MITARBEIT) };
+        : { gesperrt: einsatzRechteGrund(einsatzQuery.data, 'meldungen', 'record') };
 
   const abloesungImBlick: AbloesungPlanen | null =
     !blickHatDienst || blickZeile?.einheitId == null
@@ -1160,7 +1169,7 @@ export default function KraefteuebersichtPage() {
     ) : (
       <span>
         Keine Einheiten und keine Kräfte im Einsatz
-        {darfSchreiben && !einheitenGesperrt && (
+        {darfEinheiten && !einheitenGesperrt && (
           <>
             {' — '}
             <Link to={einheitenPfad(einsatzId)}>Einheit bilden</Link>
@@ -1198,7 +1207,7 @@ export default function KraefteuebersichtPage() {
         dataUpdatedAt={datenstand}
         weitere={{ name: 'Weitere Aktionen zur Kräfteübersicht', eintraege: nebenwege }}
         aktionen={
-          darfSchreiben ? (
+          darfEinheiten ? (
             <Knopfreihe className="kraefte-no-print">
               {/* Primär: eine Einheit bilden. Die Maske lebt auf der Einheiten-Seite. */}
               <Button
@@ -1259,7 +1268,13 @@ export default function KraefteuebersichtPage() {
             fahrzeuge={fahrzeugKennzahl}
             // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
             zulauf={gefiltert ? null : zulauf}
-            zulaufZiel={nachforderungenPfad(einsatzId)}
+            // Mit Zulauf rollt die Kachel zum Block „Erwartet“ (LLH-2295 D5); nur Angefordertes
+            // steht dort nicht, dann bleibt das Board das Ziel.
+            zulaufZiel={
+              zulauf && zulauf.wert > 0
+                ? kraefteuebersichtPfad(einsatzId, { erwartet: true })
+                : nachforderungenPfad(einsatzId)
+            }
             // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
             // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
             einheitenZiel={kraefteuebersichtPfad(einsatzId, {
@@ -1343,7 +1358,16 @@ export default function KraefteuebersichtPage() {
                   onChange={(e) => setFilter((f) => ({ ...f, suche: e.target.value }))}
                 />
               </div>
-              <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+              {/* Gibt nach, bevor die Zeile umbricht: mit drei Darstellungen und vier Sichten passt
+                  die Zeile am Tablet quer im Handschuh-Betrieb sonst nicht in eine Reihe (LLH-2297). */}
+              <div
+                style={{
+                  display: 'grid',
+                  flex: '1 1 var(--lfh-feld-kurz)',
+                  minWidth: 'var(--lfh-feld-kurz)',
+                  maxWidth: 'var(--lfh-feld-schmal)',
+                }}
+              >
                 <Select
                   aria-label="Abschnitt filtern"
                   placeholder="Abschnitt"
@@ -1486,6 +1510,8 @@ export default function KraefteuebersichtPage() {
 
         {!gefiltert && !imVerlauf && (
           <>
+            {/* Was zugesagt oder unterwegs ist, getrennt von dem, was da ist (LLH-2295 D1). */}
+            <ErwartetBlock einsatzId={einsatzId} lesart="nachforderung" />
             {/* Personen und Fahrzeuge in einem Block wie im Lagebericht (LLH-1235). */}
             <EntlassenBlock
               titel="Entlassen"
@@ -1544,7 +1570,7 @@ export default function KraefteuebersichtPage() {
         fahrzeugFehler={fahrzeugFehler.grund}
         sprungGesperrt={sprungGesperrt}
         abschnittVon={spaltenKontext.abschnittVon}
-        helferLesbar={istEinsatzLeitung(einsatz)}
+        helferLesbar={hatRecht(einsatz, 'incident:helpers')}
         onEinheit={(eid) => oeffne(`eh-${eid}`)}
         rueckmeldungErfassen={rueckmeldungImBlick}
         materialStatus={materialStatus}
@@ -1554,7 +1580,7 @@ export default function KraefteuebersichtPage() {
         // „Besatzung nicht erfasst“ führt zur Besatzung in der Fahrzeugliste (LLH-2431); nur wer
         // dort schreiben darf, bekommt den Sprung.
         besatzungZiel={(z) =>
-          darfSchreiben && z.mittelId != null
+          darfFahrzeuge && z.mittelId != null
             ? fahrzeugePfad(einsatzId, { fahrzeug: z.mittelId, besatzung: true })
             : null
         }
@@ -1568,7 +1594,7 @@ export default function KraefteuebersichtPage() {
         einheit={rueckmeldungFuer}
         einheiten={einheitenQuery.data ?? []}
         abschnitte={abschnitteQuery.data ?? []}
-        ohneLagemeldungsart={istMitarbeit(einsatzQuery.data)}
+        ohneLagemeldungsart={nurErfassen(einsatzQuery.data, 'meldungen')}
         onSchliessen={() => setRueckmeldungFuer(null)}
       />
     </div>

@@ -126,6 +126,7 @@ pub async fn uebersicht(
     }
     // Ein 403 heißt „keine Auskunft“; jeder andere Fehler (DB) bleibt ein Fehler, statt still
     // als fehlendes Recht durchzugehen (`EinsatzKontext::darf_modul`, LLH-2198).
+    // Leseweg: Zahl der namentlich Aufgenommenen je Stelle.
     if ctx.darf_modul(&state.pool, "personen").await? {
         uebersicht.namentlich = Some(
             crate::person::repo::namentlich_je_stelle(&state.pool, ctx.einsatz.id)

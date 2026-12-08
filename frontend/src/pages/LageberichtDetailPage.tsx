@@ -135,7 +135,7 @@ function LageberichtDetail() {
   const verteilerQuellen = useVerteilerSources(
     einsatzId,
     berichtQuery.data?.status === 'entwurf' && einsatzQuery.data != null
-      ? darfImEinsatzSchreiben(einsatzQuery.data)
+      ? darfImEinsatzSchreiben(einsatzQuery.data, 'lageberichte')
       : false,
   );
   const verteilerSync = useVerteilerSync(verteilerQuellen);
@@ -313,7 +313,7 @@ function LageberichtDetail() {
   // Quellen der Vorlage für die Sammelfüllung (LLH-1081); ohne Quellen kein Knopf.
   const quellen = UEBERNAHMEN[bericht.vorlage];
   const istEntwurf = bericht.status === 'entwurf';
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'lageberichte');
   /**
    * Druckkopf im Entwurf aus dem Formular (LFH-731): Titel- und Zeitstand-Feld sind im Druck
    * ausgeblendet, das Papier trägt beide nur noch im Kopf. Der gespeicherte Stand verlöre dort eine

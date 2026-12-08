@@ -18,10 +18,12 @@ import type { Auftrag } from '../api/types';
 import { ladeEinsatz } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import { ApiError } from '../api/client';
+import { auftraegePfad } from '../routing/deeplinks';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
 import { SERVER_SUCHE_ENTPRELLUNG_MS } from '../components/Datensicht';
 import { warteAufMenueFokus } from '../test/menue';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({
@@ -34,6 +36,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
 }));
 vi.mock('../api/befehle', () => ({
@@ -263,6 +269,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage('/einsaetze/1/auftraege?neu=1');
     await geladen();
@@ -604,6 +611,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     await geladen();
@@ -621,6 +629,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     listeAuftraege.mockResolvedValue([
       auftrag({ quell_etb_eintrag_id: 9 }),
@@ -808,6 +817,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     expect(await geladen()).toBeInTheDocument();
@@ -1536,6 +1546,7 @@ describe('AuftraegePage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       listeAuftraege.mockResolvedValue([auftrag({ lfd_nr: 4 })]);
       renderPage();
@@ -1804,5 +1815,59 @@ describe('AuftraegePage — ?nur=ueberfaellig grenzt auf überfällige Aufträge
       'true',
     );
     expect(band()).toBeNull();
+  });
+});
+
+describe('Ansicht „Verlauf“ der Einzelaufträge (LLH-2360)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Nur `Date`: die Uhr steht am Abend des Fixture-Tags, Ereignisse laufen weiter.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T20:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('zeigt offene und in 12 h abgeschlossene je als Zeile; der Name springt auf den Auftrag', async () => {
+    listeAuftraege.mockResolvedValue([
+      auftrag({ id: 1, lfd_nr: 3, auftrag_text: 'Deich sichern' }),
+      auftrag({
+        id: 2,
+        lfd_nr: 2,
+        auftrag_text: 'Sandsäcke füllen',
+        bearbeitungsstatus: 'abgenommen',
+        vollzogen_at: '2026-06-11 10:00:00',
+        abgenommen_at: '2026-06-11 11:00:00',
+      }),
+      auftrag({
+        id: 3,
+        lfd_nr: 1,
+        auftrag_text: 'Alter Auftrag',
+        erteilt_at: '2026-06-10 06:00:00',
+        bearbeitungsstatus: 'abgenommen',
+        vollzogen_at: '2026-06-10 07:00:00',
+        abgenommen_at: '2026-06-10 07:30:00',
+      }),
+    ]);
+    renderPage('/einsaetze/1/auftraege?sicht=verlauf');
+    expect(
+      await screen.findByRole('img', { name: 'Verlauf: 2 Aufträge, davon 1 offen' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
+    expect(screen.getByRole('link', { name: '#3 · EA Nord' })).toHaveAttribute(
+      'href',
+      auftraegePfad(1, { auftrag: 1 }),
+    );
+    expect(screen.getByRole('link', { name: '#2 · EA Nord' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '#1 · EA Nord' })).toBeNull();
+    // Statt der Liste der Verlauf: keine Karten.
+    expect(document.querySelector('[data-auftrag-id]')).toBeNull();
+  });
+
+  it('der Wechsel auf „Offen“ zeigt wieder die Liste', async () => {
+    renderPage('/einsaetze/1/auftraege?sicht=verlauf');
+    await screen.findByRole('img', { name: /^Verlauf:/ });
+    await userEvent.click(screen.getByRole('radio', { name: /^Offen/ }));
+    expect(await geladen()).toBeInTheDocument();
+    expect(screen.getByTestId('loc-search')).toHaveTextContent(/^$/);
   });
 });

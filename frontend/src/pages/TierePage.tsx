@@ -299,7 +299,7 @@ export default function TierePage() {
   // Maske sonst ein zweites Mal.
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'tiere');
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -379,7 +379,7 @@ export default function TierePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'tiere');
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -457,7 +457,7 @@ export default function TierePage() {
       hinweis={
         (nurAnsicht || csvExport.fehler != null) && (
           <SeitenHinweise
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'tiere')}
             rechteFehlt={nurAnsicht}
             fehler={csvExport.fehler}
             fehlerTitel="Export fehlgeschlagen"

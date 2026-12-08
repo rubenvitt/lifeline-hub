@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust (axum, sqlx/SQLite, utoipa), React + antd + TanStack Query, `qrcode.react` (vorhanden), Vitest, Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md` (freigegeben 07.12.2026), ADR `docs/architektur/entscheidungen/ADR-0170-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md`.
+**Spec:** `docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md` (freigegeben 07.12.2026), ADR `docs/architektur/entscheidungen/ADR-0173-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md`.
 
 Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
 
@@ -57,7 +57,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
 - [ ] **Step 1:** Unit-Test `codes_tragen_das_praefix_und_sind_verschieden` (Präfix, Länge `7 + 43`, zwei Codes verschieden, Hash 64 Zeichen) und `wire_werte_sind_englisch` (`InboxOrigin::External.as_str() == "external"`, `InboxStatus::parse("accepted")`).
 - [ ] **Step 2:** `cargo test --lib dokument::eingang` → FAIL (Modul fehlt).
 - [ ] **Step 3:** Migration: `dokument_eingang` (Spalten wie Design-Doc; `anhang_id INTEGER UNIQUE REFERENCES anhang(id) ON DELETE CASCADE` nullable; `dokument_id REFERENCES einsatz_dokument(id) ON DELETE SET NULL`; `status TEXT NOT NULL DEFAULT 'offen' CHECK (status IN ('offen','uebernommen','verworfen'))`; `herkunft CHECK IN ('mitarbeit','extern')`; CHECK: `herkunft = 'extern'` ⇔ `absender_name`, `absender_stelle` NOT NULL; CHECK: `status = 'offen'` ⇒ `anhang_id IS NOT NULL`), Spiegel-Log- und Schutz-Trigger nach dem Muster von `migrations/0385_karte_fremdebene_stand.sql`; `dokument_eingang_anzeige`, `dokument_eingang_code` (`hash TEXT NOT NULL UNIQUE`, `anzeige_id REFERENCES dokument_eingang_anzeige(id) ON DELETE CASCADE`) ohne Spiegel-Trigger. Index `dokument_eingang(einsatz_id, status)`. Modul-Datei mit Typen.
-- [ ] **Step 4:** Registrierungen: `MODUL_LINKER` (`tabelle: "dokument_eingang"`, `loesch_meldung: "Anhang liegt im Dokumenten-Eingang und wird dort übernommen oder verworfen"`, `ort: "Dokumenten-Eingang"`); Spiegel: `dokument_eingang` gespiegelt in Kategorie `Anhaenge`, Anzeige und Code in `AUSGENOMMEN` mit Grund „QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0170)“; Schwärzung: `dokument_eingang` alle Spalten `ZeileLoeschen`, `Z_ANHAENGE` (Muster `einsatz_dokument`), Anzeige und Code wie `lagebild_freigabe` (Hash retain, Zeiten retain); Anhang-Regel-Kommentar um den Linker ergänzen, falls der atomare Linker-Abbau eine Liste führt. Speicherbelegung wie oben.
+- [ ] **Step 4:** Registrierungen: `MODUL_LINKER` (`tabelle: "dokument_eingang"`, `loesch_meldung: "Anhang liegt im Dokumenten-Eingang und wird dort übernommen oder verworfen"`, `ort: "Dokumenten-Eingang"`); Spiegel: `dokument_eingang` gespiegelt in Kategorie `Anhaenge`, Anzeige und Code in `AUSGENOMMEN` mit Grund „QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0173)“; Schwärzung: `dokument_eingang` alle Spalten `ZeileLoeschen`, `Z_ANHAENGE` (Muster `einsatz_dokument`), Anzeige und Code wie `lagebild_freigabe` (Hash retain, Zeiten retain); Anhang-Regel-Kommentar um den Linker ergänzen, falls der atomare Linker-Abbau eine Liste führt. Speicherbelegung wie oben.
 - [ ] **Step 5:** `cargo test --lib dokument::eingang` → PASS; dann `cargo test --test buendel_einsatz` und die Wächter, die rot werden (Spiegel-Art, Schwärzung, `jeder_fremdschluessel_auf_anhang_ist_registriert`, Speicherbelegung), bis grün. Erwartet: alle PASS.
 - [ ] **Step 6:** Commit `feat(dokument): Tabellen und Typen des Dokumenten-Eingangs (LLH-2292)`.
 
@@ -129,7 +129,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
 
 **Files:**
 - Create: `src/dokument/eingang/zugriff.rs` (Extractor), `src/routes/dokument_eingang_extern.rs`
-- Modify: `src/auth/rate_limit.rs` (`Weg::DokumentEingang`, `ALLE` auf 7), `src/transfer.rs` (`upload_code` + `CodeWaechter`), `src/app.rs` (Routen `GET/POST /api/external/v1/document-inbox`, Stapel `upload_code_grenze` = `upload_code` außen + `upload_grenze` innen; `pfad_fuer_protokoll` unverändert, der Code steht nie im Pfad), `tests/zulassung_guard.rs` (erkennt `upload_code_grenze` als gleichwertigen Stapel), `docs/architektur/entscheidungen/ADR-0170-…md` (Prüfblock, `status: akzeptiert`)
+- Modify: `src/auth/rate_limit.rs` (`Weg::DokumentEingang`, `ALLE` auf 7), `src/transfer.rs` (`upload_code` + `CodeWaechter`), `src/app.rs` (Routen `GET/POST /api/external/v1/document-inbox`, Stapel `upload_code_grenze` = `upload_code` außen + `upload_grenze` innen; `pfad_fuer_protokoll` unverändert, der Code steht nie im Pfad), `tests/zulassung_guard.rs` (erkennt `upload_code_grenze` als gleichwertigen Stapel), `docs/architektur/entscheidungen/ADR-0173-…md` (Prüfblock, `status: akzeptiert`)
 - Test: `tests/dokument_eingang_extern.rs` — **eigenständig** (`[[test]]` in `Cargo.toml`, `mod common;`), weil er Fehlversuche je Quelle erzeugt (`src/AGENTS.md`, Integrationstests in Bündeln)
 
 **Interfaces:**
@@ -140,7 +140,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
 - [ ] **Step 1:** Tests: `foto_landet_im_eingang_nicht_in_den_dokumenten` (Akzeptanzkriterium; danach Führung sieht Eintrag `origin: external`, `sender_unit` gesetzt, Dokumentliste leer, ETB „Dokument von extern in den Eingang gelegt (QR-Anzeige ETB n)“), `abgelaufener_code_nimmt_nichts_an` (Akzeptanzkriterium; `gueltig_bis` per SQL in die Vergangenheit setzen → GET 401, POST 401, kein Eintrag), `gesperrter_und_geschlossener_code` (gesperrt → 401; geschlossen → bis Ablauf 204), `upload_vor_ablauf_wird_fertig_angenommen` (Extractor-Prüfung passiert, dann `gueltig_bis` in die Vergangenheit, dann Body fertig → 204; über einen Body, der erst nach der Änderung endet), `zwanzig_dateien_je_code_und_abgelehnte_zaehlen_nicht`, `name_und_stelle_pflicht_und_grenzen` (fehlt → 400, 81 Zeichen → 400, Hinweis 501 → 400), `ohne_tls_403_mit_schalter_204`, `unbekannter_code_zaehlt_als_fehlversuch_bekannter_nicht` (10 erfundene → 429; Muster `tests/lagebild_extern.rs`, eigene Quelladresse), `code_oeffnet_nichts_anderes` (Bearer an `/api/incidents/{id}/documents` → 401), `drei_gleichzeitige_uploads_eines_codes_dritter_429`, `antwort_ohne_daten_und_no_store`.
 - [ ] **Step 2:** `cargo test --test dokument_eingang_extern` → FAIL.
 - [ ] **Step 3:** Implementieren.
-- [ ] **Step 4:** Tests PASS; `cargo test --test zulassung_guard` PASS (bzw. dessen Bündel); `bash scripts/check-architektur.sh` mit Prüfblock in ADR-0170:
+- [ ] **Step 4:** Tests PASS; `cargo test --test zulassung_guard` PASS (bzw. dessen Bündel); `bash scripts/check-architektur.sh` mit Prüfblock in ADR-0173:
   ```sh
   verlange 'CODE_PRAEFIX: &str = "llh_de_"' src/dokument/eingang/mod.rs
   verlange 'transfer::upload_code' src/app.rs
@@ -149,7 +149,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
   verbiete 'tracing::[a-z]+!\(.*(code|hash)' src/dokument/eingang/zugriff.rs src/routes/dokument_eingang_extern.rs
   ```
   und `status: akzeptiert` → PASS.
-- [ ] **Step 5:** Commit `feat(dokument): Upload ohne Konto über den QR-Code (LLH-2292, ADR-0170)`.
+- [ ] **Step 5:** Commit `feat(dokument): Upload ohne Konto über den QR-Code (LLH-2292, ADR-0173)`.
 
 ### Task 6: Typen und API im Frontend
 

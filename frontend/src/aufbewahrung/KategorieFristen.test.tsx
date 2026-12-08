@@ -10,6 +10,7 @@ import { tippeZeit } from '../test/zeitEingabe';
 import FristPaneel from './FristPaneel';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
 import type { BenutzerAnzeige, KategorieAufbewahrung } from '../api/types';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Kategorie-Zeilen im Frist-Paneel (LFH-749, Spec `aufbewahrung-archiv`, „Frist am Einsatz
@@ -57,7 +58,15 @@ function zeige(
   return renderMitProviders(
     <FristPaneel
       einsatzId={1}
-      einsatz={{ status, meine_rolle: rolle, retention_bis: null, org_id: 1 } as never}
+      einsatz={
+        {
+          status,
+          meine_rolle: rolle,
+          meine_rechte: rechteFuer(rolle),
+          retention_bis: null,
+          org_id: 1,
+        } as never
+      }
     />,
   );
 }

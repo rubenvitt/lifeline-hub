@@ -1,5 +1,6 @@
 use super::modul::ist_ausblendbar;
 use super::modul_override::EinsatzModulOverride;
+use super::recht::{EinsatzRecht, Rechte};
 use super::{modul_override, Einsatz, EinsatzRolle, STATUS_ABGESCHLOSSEN, STATUS_AKTIV};
 use crate::auth::Benutzer;
 use crate::einsatz::effektiv::{effektiv_sichtbar, effektive_modul_rolle};
@@ -64,7 +65,8 @@ pub fn ist_fristverkuerzung(alt: Option<&str>, neu: Option<&str>) -> bool {
 /// - Ohne Mitgliedschaft und ohne diesen Fremdeinsatz-Lesezugriff: kein Zugriff.
 /// - Aktiver Einsatz: jedes Mitglied (jede Rolle).
 /// - Abgeschlossener Einsatz in der Schonfrist: jedes Mitglied.
-/// - Abgeschlossener Einsatz nach der Schonfrist: nur die Einsatzleitung.
+/// - Abgeschlossener Einsatz nach der Schonfrist: nur ein Mitglied mit `incident:archive_read`
+///   (LLH-2282; bei den mitgelieferten Rollen die Einsatzleitung).
 /// - Abgeschlossener Einsatz mit abgelaufener Aufbewahrungsfrist (`retention_bis`):
 ///   für NIEMANDEN lesbar, auch nicht für höhere Berechtigungen (DSGVO-Löschpflicht;
 ///   die Daten sind physisch noch da, der Purge folgt im Archiv-Feature). Greift nie
@@ -81,6 +83,7 @@ pub fn ist_fristverkuerzung(alt: Option<&str>, neu: Option<&str>) -> bool {
 /// Reihenfolge gleichgültig, es entspricht dem früheren `darf_lesen` für jede Eingabe.
 ///
 /// `jetzt` wird injiziert (Testbarkeit).
+#[allow(clippy::too_many_arguments)]
 pub fn lese_sperre(
     benutzer: &Benutzer,
     einsatz_org_id: i64,
@@ -89,6 +92,7 @@ pub fn lese_sperre(
     retention_bis: Option<&str>,
     geloescht_at: Option<&str>,
     rolle: Option<EinsatzRolle>,
+    rechte: &Rechte,
     jetzt: DateTime<Utc>,
 ) -> Option<LeseSperre> {
     let fremdleser = benutzer.darf_fremdeinsatz_lesen(einsatz_org_id);
@@ -107,13 +111,15 @@ pub fn lese_sperre(
     if status == STATUS_AKTIV || ist_in_nachlauffrist(abgeschlossen_at, jetzt) {
         return None;
     }
-    match rolle {
-        Some(r) if r.ist_einsatzleitung() => None,
-        _ => Some(LeseSperre::NachlaufAbgelaufen),
+    if rolle.is_some() && rechte.hat_einsatzrecht(EinsatzRecht::ArchiveRead) {
+        None
+    } else {
+        Some(LeseSperre::NachlaufAbgelaufen)
     }
 }
 
 /// Darf der Benutzer den Einsatz lesen? Ja/Nein zu [`lese_sperre`].
+#[allow(clippy::too_many_arguments)]
 pub fn darf_lesen(
     benutzer: &Benutzer,
     einsatz_org_id: i64,
@@ -122,6 +128,7 @@ pub fn darf_lesen(
     retention_bis: Option<&str>,
     geloescht_at: Option<&str>,
     rolle: Option<EinsatzRolle>,
+    rechte: &Rechte,
     jetzt: DateTime<Utc>,
 ) -> bool {
     lese_sperre(
@@ -132,6 +139,7 @@ pub fn darf_lesen(
         retention_bis,
         geloescht_at,
         rolle,
+        rechte,
         jetzt,
     )
     .is_none()
@@ -143,6 +151,7 @@ pub fn fordere_lesezugriff(
     benutzer: &Benutzer,
     einsatz: &Einsatz,
     rolle: Option<EinsatzRolle>,
+    rechte: &Rechte,
 ) -> Result<(), AppError> {
     match lese_sperre(
         benutzer,
@@ -152,6 +161,7 @@ pub fn fordere_lesezugriff(
         einsatz.retention_bis.as_deref(),
         einsatz.geloescht_at.as_deref(),
         rolle,
+        rechte,
         Utc::now(),
     ) {
         None => Ok(()),
@@ -187,50 +197,64 @@ pub fn fordere_org_zugehoerigkeit(
     }
 }
 
-/// Stellt sicher, dass der Benutzer die Einsatzleitung ist.
-/// `Forbidden`, wenn keine Mitgliedschaft oder andere Rolle.
-pub fn fordere_einsatzleitung(rolle: Option<EinsatzRolle>) -> Result<(), AppError> {
-    match rolle {
-        Some(r) if r.ist_einsatzleitung() => Ok(()),
-        _ => Err(AppError::Forbidden),
+/// Stellt sicher, dass die Rechtemenge das Einsatzrecht `recht` trägt (LLH-2282, Entwurf §5);
+/// sonst `Forbidden`. Ohne Mitgliedschaft ist die Menge leer.
+pub fn fordere_recht(rechte: &Rechte, recht: EinsatzRecht) -> Result<(), AppError> {
+    if rechte.hat_einsatzrecht(recht) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
     }
 }
 
-/// Stellt sicher, dass der Benutzer im Einsatz schreibberechtigt ist
-/// (Einsatzleitung oder Führungspersonal). `Forbidden` bei Beobachter
-/// oder fehlender Mitgliedschaft.
-pub fn fordere_schreibrecht(rolle: Option<EinsatzRolle>) -> Result<(), AppError> {
-    match rolle {
-        Some(r) if r.darf_schreiben() => Ok(()),
-        _ => Err(AppError::Forbidden),
+/// Schreib-Gate eines Moduls (Entwurf §5): `module:<modul>:write`. `None` (Gate ohne Modul) heißt
+/// „in irgendeinem Modul“. Die nicht ausblendbaren Module tragen keine Modulrechte; wer dort
+/// schreibt, verwaltet den Einsatz (`incident:edit`). `Forbidden` sonst.
+pub fn fordere_schreibrecht(rechte: &Rechte, modul: Option<&str>) -> Result<(), AppError> {
+    let darf = match modul {
+        None => rechte.darf_irgendwo_schreiben(),
+        Some(m) if !ist_ausblendbar(m) => rechte.hat_einsatzrecht(EinsatzRecht::Edit),
+        Some(m) => rechte.darf_schreiben(m),
+    };
+    if darf {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
     }
 }
 
-/// Stellt sicher, dass der Benutzer im Einsatz erfassen darf: Einsatzleitung, Führungspersonal
-/// oder Mitarbeit (`EinsatzRolle::darf_erfassen`). `Forbidden` bei Beobachter oder fehlender
-/// Mitgliedschaft. Nur für Handler der Positivliste, siehe `src/AGENTS.md`,
-/// „Erfassungs-Gate (LLH-1817)“; Ändern bleibt hinter [`fordere_schreibrecht`].
-pub fn fordere_erfassungsrecht(rolle: Option<EinsatzRolle>) -> Result<(), AppError> {
-    match rolle {
-        Some(r) if r.darf_erfassen() => Ok(()),
-        _ => Err(AppError::Forbidden),
+/// Erfassungs-Gate eines Moduls (Entwurf §5, ADR-0072): `module:<modul>:record`, das `write`
+/// einschließt. `None` heißt „in irgendeinem Modul“; nicht ausblendbare Module wie bei
+/// [`fordere_schreibrecht`]. Nur für Handler der Positivliste, siehe `src/AGENTS.md`,
+/// „Erfassungs-Gate (LLH-1817)“.
+pub fn fordere_erfassungsrecht(rechte: &Rechte, modul: Option<&str>) -> Result<(), AppError> {
+    let darf = match modul {
+        None => rechte.darf_irgendwo_erfassen(),
+        Some(m) if !ist_ausblendbar(m) => rechte.hat_einsatzrecht(EinsatzRecht::Edit),
+        Some(m) => rechte.darf_erfassen(m),
+    };
+    if darf {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
     }
 }
 
-/// Gate der Verwaltungsrouten (Kopfdaten, Einstellungen, Führungsstelle; hinter
-/// `EinsatzVerwaltungszugriff`): Einsatz-Schreibrecht (Einsatzleitung oder Führungspersonal)
-/// ODER System-Admin der Einsatz-Org (`src/AGENTS.md`, „Admin-Schreibwege am Einsatz“, LFH-1066).
-/// Der Admin einer fremden Org liest und schreibt hier nur mit Mitgliedschaft (ADR-0136); die
-/// Admin-Erlaubnis gilt NICHT für org-weite Führungskräfte ohne Mitgliedschaft.
-pub fn fordere_schreibrecht_oder_admin(
+/// Einsatzrecht `recht` ODER System-Admin der Einsatz-Org (`src/AGENTS.md`, „Admin-Schreibwege am
+/// Einsatz“, LFH-1066): hinter `EinsatzVerwaltungszugriff` (`incident:edit`),
+/// `EinsatzFuehrungszugriff` (`incident:command`) und `EinsatzWiedereroeffnungszugriff`
+/// (`incident:close`). Der Admin einer fremden Org schreibt nur mit Mitgliedschaft (ADR-0136);
+/// die Admin-Erlaubnis gilt NICHT für org-weite Führungskräfte ohne Mitgliedschaft.
+pub fn fordere_recht_oder_admin(
     benutzer: &Benutzer,
     einsatz_org_id: i64,
-    rolle: Option<EinsatzRolle>,
+    rechte: &Rechte,
+    recht: EinsatzRecht,
 ) -> Result<(), AppError> {
     if benutzer.ist_admin() && benutzer.org_id == einsatz_org_id {
         return Ok(());
     }
-    fordere_schreibrecht(rolle)
+    fordere_recht(rechte, recht)
 }
 
 /// Stellt sicher, dass der Einsatz noch aktiv (beschreibbar) ist: `Conflict` (409) bei
@@ -275,14 +299,15 @@ pub struct ModulFreigabe {
 ///    System-Admin der Einsatz-Org (oben schon durch); `fuehrungskraft` → System-Admin oder
 ///    Führungskraft der Einsatz-Org (`darf_fremdeinsatz_lesen(einsatz_org_id)`, LLH-1157);
 ///    `einsatzfuehrung` →
-///    dieselben oder `einsatz_rolle` Einsatzleitung/Führungspersonal (LFH-1150). `None` → frei;
+///    dieselben oder `fuehrung` (LFH-1150; seit LLH-2282 `incident:leadership`). `None` → frei;
 ///    ein unbekannter Wert sperrt (nur System-Admin), damit eine künftige Stufe nie als „frei“
 ///    gelesen wird.
 ///
 /// `einsatz_org_id` ist die Organisation des Einsatzes: eine Führungskraft einer fremden
 /// Organisation, die im Einsatz etwa als Beobachter Mitglied ist, zählt nicht als Führungskraft
-/// (LLH-1157). `einsatz_rolle` ist die Rolle der Person im Einsatz; ein gekoppeltes Gerät gibt
-/// `None` ([`super::kontext::EinsatzKontext::modul_rolle`], design.md D4 der Change LFH-1150).
+/// (LLH-1157). `fuehrung` sagt, ob die Person im Einsatz zur Führung gehört (`incident:leadership`,
+/// LLH-2282); ein gekoppeltes Gerät gibt `false` ([`super::kontext::EinsatzKontext::modul_fuehrung`],
+/// design.md D4 der Change LFH-1150).
 ///
 /// `sichtbar` hängt bewusst NICHT am Admin: ein ausgeblendetes Modul steht auch für ihn in
 /// keiner Navigation (das bisherige Client-Verhalten), erreichbar bleibt es über `zugriff`.
@@ -292,7 +317,7 @@ pub fn modul_freigabe(
     modul_key: &str,
     benutzer: &Benutzer,
     einsatz_org_id: i64,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> ModulFreigabe {
     if !ist_ausblendbar(modul_key) {
         return ModulFreigabe {
@@ -327,10 +352,7 @@ pub fn modul_freigabe(
     let zugriff = match effektive_modul_rolle(einsatz_override_rolle, org_default).as_deref() {
         None => true,
         Some("fuehrungskraft") => fuehrungskraft_der_einsatz_org,
-        Some("einsatzfuehrung") => {
-            fuehrungskraft_der_einsatz_org
-                || einsatz_rolle.is_some_and(|r| r.gehoert_zur_fuehrung())
-        }
+        Some("einsatzfuehrung") => fuehrungskraft_der_einsatz_org || fuehrung,
         // `admin` und jeder unbekannte Wert: nur System-Admin der Einsatz-Org, und der ist oben
         // bereits durch.
         Some(_) => false,
@@ -401,7 +423,7 @@ pub fn fordere_modul_zugriff(
     modul_key: &str,
     benutzer: &Benutzer,
     einsatz_org_id: i64,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> Result<(), AppError> {
     if modul_freigabe(
         overrides,
@@ -409,7 +431,7 @@ pub fn fordere_modul_zugriff(
         modul_key,
         benutzer,
         einsatz_org_id,
-        einsatz_rolle,
+        fuehrung,
     )
     .zugriff
     {
@@ -428,7 +450,7 @@ pub async fn can_use_modul_tx(
     org_id: i64,
     modul_key: &str,
     benutzer: &Benutzer,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> Result<bool, AppError> {
     let overrides = modul_override::laden_alle(&mut *conn, einsatz_id).await?;
     let org_defaults = crate::org::modul_einstellung::laden_alle(&mut *conn, org_id).await?;
@@ -438,7 +460,7 @@ pub async fn can_use_modul_tx(
         modul_key,
         benutzer,
         org_id,
-        einsatz_rolle,
+        fuehrung,
     )
     .zugriff)
 }
@@ -468,7 +490,7 @@ pub(crate) async fn lade_modul_regeln(
 
 /// Welche der `module` in diesem Einsatz einem gekoppelten Gerät gesperrt sind (LFH-892): ein
 /// Konto ohne System- und Org-Rolle und ohne Einsatzrolle für die Modulfreigabe (LFH-1150,
-/// [`super::kontext::EinsatzKontext::modul_rolle`]). Die Kopplungsmaske nennt sie, bevor ein
+/// [`super::kontext::EinsatzKontext::modul_fuehrung`]). Die Kopplungsmaske nennt sie, bevor ein
 /// Gerät gekoppelt wird, das seine Ansicht nicht nutzen könnte.
 pub async fn gesperrt_fuer_geraet(
     pool: &SqlitePool,
@@ -491,7 +513,7 @@ pub async fn gesperrt_fuer_geraet(
     Ok(module
         .iter()
         .copied()
-        .filter(|m| !modul_freigabe(&overrides, &org_defaults, m, &mitglied, org_id, None).zugriff)
+        .filter(|m| !modul_freigabe(&overrides, &org_defaults, m, &mitglied, org_id, false).zugriff)
         .collect())
 }
 
@@ -503,7 +525,7 @@ pub async fn fordere_modul_zugriff_laden(
     org_id: i64,
     modul_key: &str,
     benutzer: &Benutzer,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> Result<(), AppError> {
     let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz_id, org_id).await?;
     fordere_modul_zugriff(
@@ -512,7 +534,7 @@ pub async fn fordere_modul_zugriff_laden(
         modul_key,
         benutzer,
         org_id,
-        einsatz_rolle,
+        fuehrung,
     )
 }
 
@@ -524,7 +546,7 @@ pub async fn modul_freigaben(
     einsatz_id: i64,
     org_id: i64,
     benutzer: &Benutzer,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> Result<HashMap<&'static str, ModulFreigabe>, AppError> {
     let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz_id, org_id).await?;
     Ok(super::modul::MODUL_KEYS
@@ -532,14 +554,7 @@ pub async fn modul_freigaben(
         .map(|key| {
             (
                 *key,
-                modul_freigabe(
-                    &overrides,
-                    &org_defaults,
-                    key,
-                    benutzer,
-                    org_id,
-                    einsatz_rolle,
-                ),
+                modul_freigabe(&overrides, &org_defaults, key, benutzer, org_id, fuehrung),
             )
         })
         .collect())
@@ -557,10 +572,10 @@ pub async fn erlaubte_module(
     einsatz_id: i64,
     org_id: i64,
     benutzer: &Benutzer,
-    einsatz_rolle: Option<EinsatzRolle>,
+    fuehrung: bool,
 ) -> Result<HashSet<&'static str>, AppError> {
     Ok(
-        modul_freigaben(pool, einsatz_id, org_id, benutzer, einsatz_rolle)
+        modul_freigaben(pool, einsatz_id, org_id, benutzer, fuehrung)
             .await?
             .into_iter()
             .filter(|(_, f)| f.zugriff)
@@ -575,7 +590,24 @@ mod tests {
     use crate::auth::{
         OrgRolle, SystemRolle, ORG_ROLLE_FUEHRUNGSKRAFT, ORG_ROLLE_KEINE, ROLLE_ADMIN, ROLLE_KEINER,
     };
+    use crate::einsatz::recht::mitgeliefert;
     use crate::einsatz::{EinsatzStatus, STATUS_ABGESCHLOSSEN, STATUS_AKTIV};
+
+    /// Die Rechte der mitgelieferten Rolle; `None` (kein Mitglied) trägt keine (LLH-2282).
+    fn rechte_von(rolle: Option<EinsatzRolle>) -> Rechte {
+        rolle.map(mitgeliefert).unwrap_or_default()
+    }
+
+    /// Ob die mitgelieferte Rolle zur Führung gehört (`incident:leadership`), wie
+    /// `EinsatzKontext::modul_fuehrung` für eine Person.
+    fn fuehrung(rolle: Option<EinsatzRolle>) -> bool {
+        rechte_von(rolle).hat_einsatzrecht(EinsatzRecht::Leadership)
+    }
+
+    fn rechte(keys: &[&str]) -> Rechte {
+        let keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
+        Rechte::aus_keys(&keys).unwrap()
+    }
 
     fn einsatz_mit_status(status: EinsatzStatus) -> Einsatz {
         Einsatz {
@@ -680,6 +712,7 @@ mod tests {
             None,
             None,
             Some(EinsatzRolle::Beobachter),
+            &rechte_von(Some(EinsatzRolle::Beobachter)),
             jetzt()
         ));
     }
@@ -695,6 +728,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -710,6 +744,7 @@ mod tests {
             None,
             None,
             Some(EinsatzRolle::Beobachter),
+            &rechte_von(Some(EinsatzRolle::Beobachter)),
             jetzt()
         ));
     }
@@ -725,12 +760,13 @@ mod tests {
             None,
             None,
             Some(EinsatzRolle::Beobachter),
+            &rechte_von(Some(EinsatzRolle::Beobachter)),
             jetzt()
         ));
     }
 
     #[test]
-    fn darf_lesen_abgeschlossen_nach_frist_einsatzleitung_ist_true() {
+    fn darf_lesen_abgeschlossen_nach_frist_mit_der_einsatzleitung_ist_true() {
         let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         assert!(darf_lesen(
             &b,
@@ -740,6 +776,7 @@ mod tests {
             None,
             None,
             Some(EinsatzRolle::Einsatzleitung),
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
             jetzt()
         ));
     }
@@ -755,6 +792,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -770,6 +808,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -789,6 +828,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -806,6 +846,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -822,6 +863,7 @@ mod tests {
             None,
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -860,6 +902,7 @@ mod tests {
             Some("2026-05-24 12:00:00"),
             None,
             Some(EinsatzRolle::Einsatzleitung),
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
             jetzt()
         ));
     }
@@ -876,6 +919,7 @@ mod tests {
             Some("2026-05-24 12:00:00"),
             None,
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -892,6 +936,7 @@ mod tests {
             Some("2026-05-24 12:00:00"),
             None,
             Some(EinsatzRolle::Beobachter),
+            &rechte_von(Some(EinsatzRolle::Beobachter)),
             jetzt()
         ));
     }
@@ -935,6 +980,7 @@ mod tests {
             Some("2026-06-24 12:00:00"),
             None,
             Some(EinsatzRolle::Einsatzleitung),
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
             jetzt()
         ));
     }
@@ -954,6 +1000,7 @@ mod tests {
             Some("2026-06-24 12:00:00"),
             Some("2026-05-24 12:00:00"),
             Some(EinsatzRolle::Einsatzleitung),
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
             jetzt()
         ));
     }
@@ -970,6 +1017,7 @@ mod tests {
             None,
             Some("2026-05-24 12:00:00"),
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -985,6 +1033,7 @@ mod tests {
             None,
             Some("2026-05-24 12:00:00"),
             None,
+            &rechte_von(None),
             jetzt()
         ));
     }
@@ -1001,6 +1050,7 @@ mod tests {
             None,
             None,
             Some(EinsatzRolle::Beobachter),
+            &rechte_von(Some(EinsatzRolle::Beobachter)),
             jetzt()
         ));
     }
@@ -1024,6 +1074,7 @@ mod tests {
             retention_bis,
             geloescht_at,
             rolle,
+            &rechte_von(rolle),
             jetzt(),
         )
     }
@@ -1134,46 +1185,117 @@ mod tests {
         );
     }
 
+    /// Nach der Nachlauffrist liest, wer `incident:archive_read` trägt, nicht wer die Grundstufe
+    /// Einsatzleitung hat (LLH-2282).
     #[test]
-    fn fordere_einsatzleitung_nur_fuer_leitung() {
-        assert!(fordere_einsatzleitung(Some(EinsatzRolle::Einsatzleitung)).is_ok());
-        assert!(matches!(
-            fordere_einsatzleitung(Some(EinsatzRolle::Fuehrungspersonal)).unwrap_err(),
-            AppError::Forbidden
-        ));
-        assert!(matches!(
-            fordere_einsatzleitung(None).unwrap_err(),
-            AppError::Forbidden
-        ));
+    fn lese_sperre_nach_nachlauf_fragt_archive_read() {
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let nach = |rolle, rechte: &Rechte| {
+            lese_sperre(
+                &b,
+                1,
+                STATUS_ABGESCHLOSSEN,
+                Some("2026-05-24 11:00:00"),
+                None,
+                None,
+                rolle,
+                rechte,
+                jetzt(),
+            )
+        };
+        assert_eq!(
+            nach(
+                Some(EinsatzRolle::Beobachter),
+                &rechte(&["incident:archive_read"])
+            ),
+            None
+        );
+        let mut el_ohne = mitgeliefert(EinsatzRolle::Einsatzleitung).keys();
+        el_ohne.retain(|k| k != "incident:archive_read");
+        assert_eq!(
+            nach(
+                Some(EinsatzRolle::Einsatzleitung),
+                &Rechte::aus_keys(&el_ohne).unwrap()
+            ),
+            Some(LeseSperre::NachlaufAbgelaufen)
+        );
+        // Ohne Mitgliedschaft trägt auch eine Rechtemenge nichts.
+        assert_eq!(
+            nach(None, &rechte(&["incident:archive_read"])),
+            Some(LeseSperre::KeinMitglied)
+        );
     }
 
     #[test]
-    fn fordere_erfassungsrecht_laesst_mitarbeit_durch_und_sperrt_beobachter() {
-        assert!(fordere_erfassungsrecht(Some(EinsatzRolle::Mitarbeit)).is_ok());
-        assert!(fordere_erfassungsrecht(Some(EinsatzRolle::Fuehrungspersonal)).is_ok());
-        assert!(fordere_erfassungsrecht(Some(EinsatzRolle::Einsatzleitung)).is_ok());
-        assert!(matches!(
-            fordere_erfassungsrecht(Some(EinsatzRolle::Beobachter)).unwrap_err(),
-            AppError::Forbidden
-        ));
-        assert!(matches!(
-            fordere_erfassungsrecht(None).unwrap_err(),
-            AppError::Forbidden
-        ));
+    fn modul_erfassen_laesst_mitarbeit_durch_und_sperrt_beobachter() {
+        for (rolle, darf) in [
+            (Some(EinsatzRolle::Mitarbeit), true),
+            (Some(EinsatzRolle::Fuehrungspersonal), true),
+            (Some(EinsatzRolle::Einsatzleitung), true),
+            (Some(EinsatzRolle::Beobachter), false),
+            (None, false),
+        ] {
+            for modul in [Some("etb"), None] {
+                let r = fordere_erfassungsrecht(&rechte_von(rolle), modul);
+                assert_eq!(r.is_ok(), darf, "{rolle:?} {modul:?}");
+                if !darf {
+                    assert!(matches!(r.unwrap_err(), AppError::Forbidden));
+                }
+            }
+        }
+        // Erfassen gibt es nur bei Meldungen, Chat und ETB; die Mitarbeit schreibt nirgends.
+        assert!(fordere_erfassungsrecht(
+            &rechte_von(Some(EinsatzRolle::Mitarbeit)),
+            Some("lagekarte")
+        )
+        .is_err());
     }
 
     #[test]
-    fn fordere_schreibrecht_blockt_beobachter_und_fremde() {
-        assert!(fordere_schreibrecht(Some(EinsatzRolle::Einsatzleitung)).is_ok());
-        assert!(fordere_schreibrecht(Some(EinsatzRolle::Fuehrungspersonal)).is_ok());
+    fn modul_schreiben_blockt_beobachter_mitarbeit_und_fremde() {
+        for (rolle, darf) in [
+            (Some(EinsatzRolle::Einsatzleitung), true),
+            (Some(EinsatzRolle::Fuehrungspersonal), true),
+            (Some(EinsatzRolle::Mitarbeit), false),
+            (Some(EinsatzRolle::Beobachter), false),
+            (None, false),
+        ] {
+            for modul in [Some("lagekarte"), Some("etb"), None] {
+                let r = fordere_schreibrecht(&rechte_von(rolle), modul);
+                assert_eq!(r.is_ok(), darf, "{rolle:?} {modul:?}");
+                if !darf {
+                    assert!(matches!(r.unwrap_err(), AppError::Forbidden));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn modul_rechte_gelten_je_modul() {
+        let karte = rechte(&["module:lagekarte:write", "module:etb:record"]);
+        assert!(fordere_schreibrecht(&karte, Some("lagekarte")).is_ok());
+        assert!(fordere_schreibrecht(&karte, Some("einheiten")).is_err());
+        assert!(fordere_schreibrecht(&karte, Some("etb")).is_err());
+        assert!(fordere_erfassungsrecht(&karte, Some("etb")).is_ok());
+        assert!(fordere_erfassungsrecht(&karte, Some("chat")).is_err());
+        // Ohne Modul: in irgendeinem.
+        assert!(fordere_schreibrecht(&karte, None).is_ok());
+        assert!(fordere_schreibrecht(&rechte(&["module:etb:record"]), None).is_err());
+        assert!(fordere_erfassungsrecht(&rechte(&["module:etb:record"]), None).is_ok());
+        // Nicht ausblendbare Module tragen keine Modulrechte: dort zählt `incident:edit`.
+        assert!(fordere_schreibrecht(&karte, Some("einsatzdaten")).is_err());
+        assert!(fordere_schreibrecht(&rechte(&["incident:edit"]), Some("einsatzdaten")).is_ok());
+    }
+
+    #[test]
+    fn einsatzrecht_fragt_nur_das_eine_recht() {
+        let geraete = rechte(&["incident:devices"]);
+        assert!(fordere_recht(&geraete, EinsatzRecht::Devices).is_ok());
         assert!(matches!(
-            fordere_schreibrecht(Some(EinsatzRolle::Beobachter)).unwrap_err(),
+            fordere_recht(&geraete, EinsatzRecht::Members).unwrap_err(),
             AppError::Forbidden
         ));
-        assert!(matches!(
-            fordere_schreibrecht(None).unwrap_err(),
-            AppError::Forbidden
-        ));
+        assert!(fordere_recht(&Rechte::default(), EinsatzRecht::Devices).is_err());
     }
 
     #[test]
@@ -1200,61 +1322,87 @@ mod tests {
     }
 
     #[test]
-    fn schreibrecht_oder_admin_erlaubt_admin_der_einsatz_org_ohne_rolle() {
+    fn recht_oder_admin_erlaubt_admin_der_einsatz_org_ohne_rolle() {
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
-        assert!(fordere_schreibrecht_oder_admin(&admin, 1, None).is_ok());
+        assert!(fordere_recht_oder_admin(&admin, 1, &rechte_von(None), EinsatzRecht::Edit).is_ok());
     }
 
     #[test]
-    fn schreibrecht_oder_admin_blockt_admin_einer_fremden_org_ohne_schreibrolle() {
+    fn recht_oder_admin_blockt_admin_einer_fremden_org_ohne_schreibrolle() {
         // LFH-1066: schreiben nur in der eigenen Org (lesen seit LLH-2353 ebenso).
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
         assert!(matches!(
-            fordere_schreibrecht_oder_admin(&admin, 2, None).unwrap_err(),
+            fordere_recht_oder_admin(&admin, 2, &rechte_von(None), EinsatzRecht::Edit).unwrap_err(),
             AppError::Forbidden
         ));
         assert!(matches!(
-            fordere_schreibrecht_oder_admin(&admin, 2, Some(EinsatzRolle::Beobachter)).unwrap_err(),
+            fordere_recht_oder_admin(
+                &admin,
+                2,
+                &rechte_von(Some(EinsatzRolle::Beobachter)),
+                EinsatzRecht::Edit
+            )
+            .unwrap_err(),
             AppError::Forbidden
         ));
         // Die Mitgliedschaft trägt über die Org-Grenze.
-        assert!(
-            fordere_schreibrecht_oder_admin(&admin, 2, Some(EinsatzRolle::Einsatzleitung)).is_ok()
-        );
-        assert!(
-            fordere_schreibrecht_oder_admin(&admin, 2, Some(EinsatzRolle::Fuehrungspersonal))
-                .is_ok()
-        );
+        assert!(fordere_recht_oder_admin(
+            &admin,
+            2,
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
+            EinsatzRecht::Edit
+        )
+        .is_ok());
+        assert!(fordere_recht_oder_admin(
+            &admin,
+            2,
+            &rechte_von(Some(EinsatzRolle::Fuehrungspersonal)),
+            EinsatzRecht::Edit
+        )
+        .is_ok());
     }
 
     #[test]
-    fn schreibrecht_oder_admin_erlaubt_schreibberechtigte_rollen() {
+    fn recht_oder_admin_erlaubt_schreibberechtigte_rollen() {
         let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
-        assert!(
-            fordere_schreibrecht_oder_admin(&normal, 1, Some(EinsatzRolle::Einsatzleitung)).is_ok()
-        );
-        assert!(
-            fordere_schreibrecht_oder_admin(&normal, 1, Some(EinsatzRolle::Fuehrungspersonal))
-                .is_ok()
-        );
+        assert!(fordere_recht_oder_admin(
+            &normal,
+            1,
+            &rechte_von(Some(EinsatzRolle::Einsatzleitung)),
+            EinsatzRecht::Edit
+        )
+        .is_ok());
+        assert!(fordere_recht_oder_admin(
+            &normal,
+            1,
+            &rechte_von(Some(EinsatzRolle::Fuehrungspersonal)),
+            EinsatzRecht::Edit
+        )
+        .is_ok());
     }
 
     #[test]
-    fn schreibrecht_oder_admin_blockt_beobachter_und_fremde_ohne_admin() {
+    fn recht_oder_admin_blockt_beobachter_und_fremde_ohne_admin() {
         let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         assert!(matches!(
-            fordere_schreibrecht_oder_admin(&normal, 1, Some(EinsatzRolle::Beobachter))
-                .unwrap_err(),
+            fordere_recht_oder_admin(
+                &normal,
+                1,
+                &rechte_von(Some(EinsatzRolle::Beobachter)),
+                EinsatzRecht::Edit
+            )
+            .unwrap_err(),
             AppError::Forbidden
         ));
         assert!(matches!(
-            fordere_schreibrecht_oder_admin(&normal, 1, None).unwrap_err(),
+            fordere_recht_oder_admin(&normal, 1, &rechte_von(None), EinsatzRecht::Edit)
+                .unwrap_err(),
             AppError::Forbidden
         ));
         // Org-Führungskraft ohne Mitgliedschaft ist KEIN System-Admin → blockiert.
         let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
         assert!(matches!(
-            fordere_schreibrecht_oder_admin(&fk, 1, None).unwrap_err(),
+            fordere_recht_oder_admin(&fk, 1, &rechte_von(None), EinsatzRecht::Edit).unwrap_err(),
             AppError::Forbidden
         ));
     }
@@ -1380,7 +1528,7 @@ mod tests {
             "etb",
             &normal,
             EINSATZ_ORG,
-            None
+            fuehrung(None)
         )
         .is_ok());
     }
@@ -1396,7 +1544,7 @@ mod tests {
                 "etb",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             )
             .unwrap_err(),
             AppError::Forbidden
@@ -1414,7 +1562,7 @@ mod tests {
             "etb",
             &admin,
             EINSATZ_ORG,
-            None
+            fuehrung(None)
         )
         .is_ok());
     }
@@ -1430,16 +1578,21 @@ mod tests {
                 "etb",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             )
             .unwrap_err(),
             AppError::Forbidden
         ));
         let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
-        assert!(
-            fordere_modul_zugriff(&ov, &leere_org_defaults(), "etb", &fk, EINSATZ_ORG, None)
-                .is_ok()
-        );
+        assert!(fordere_modul_zugriff(
+            &ov,
+            &leere_org_defaults(),
+            "etb",
+            &fk,
+            EINSATZ_ORG,
+            fuehrung(None)
+        )
+        .is_ok());
     }
 
     #[test]
@@ -1447,8 +1600,15 @@ mod tests {
         let ov = overrides_mit(vec![override_zeile("etb", true, Some("admin"))]);
         let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
         assert!(matches!(
-            fordere_modul_zugriff(&ov, &leere_org_defaults(), "etb", &fk, EINSATZ_ORG, None)
-                .unwrap_err(),
+            fordere_modul_zugriff(
+                &ov,
+                &leere_org_defaults(),
+                "etb",
+                &fk,
+                EINSATZ_ORG,
+                fuehrung(None)
+            )
+            .unwrap_err(),
             AppError::Forbidden
         ));
     }
@@ -1461,8 +1621,15 @@ mod tests {
         for key in ["einsatzdaten", "einsatz-einstellungen"] {
             let ov = overrides_mit(vec![override_zeile(key, false, None)]);
             assert!(
-                fordere_modul_zugriff(&ov, &leere_org_defaults(), key, &normal, EINSATZ_ORG, None)
-                    .is_ok(),
+                fordere_modul_zugriff(
+                    &ov,
+                    &leere_org_defaults(),
+                    key,
+                    &normal,
+                    EINSATZ_ORG,
+                    fuehrung(None)
+                )
+                .is_ok(),
                 "{key} darf nicht versteckt werden"
             );
         }
@@ -1485,7 +1652,7 @@ mod tests {
             "einsatz-einstellungen",
             &normal,
             EINSATZ_ORG,
-            None
+            fuehrung(None)
         )
         .is_ok());
     }
@@ -1500,12 +1667,15 @@ mod tests {
         let leer = HashMap::new();
         let org = org_defaults_mit("etb", Some("fuehrungskraft"));
         assert!(matches!(
-            fordere_modul_zugriff(&leer, &org, "etb", &normal, EINSATZ_ORG, None).unwrap_err(),
+            fordere_modul_zugriff(&leer, &org, "etb", &normal, EINSATZ_ORG, fuehrung(None))
+                .unwrap_err(),
             AppError::Forbidden
         ));
         // Führungskraft kommt durch.
         let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
-        assert!(fordere_modul_zugriff(&leer, &org, "etb", &fk, EINSATZ_ORG, None).is_ok());
+        assert!(
+            fordere_modul_zugriff(&leer, &org, "etb", &fk, EINSATZ_ORG, fuehrung(None)).is_ok()
+        );
     }
 
     #[test]
@@ -1516,7 +1686,7 @@ mod tests {
         let ov = overrides_mit(vec![override_zeile("etb", true, Some("admin"))]);
         let org = org_defaults_mit("etb", Some("fuehrungskraft"));
         assert!(matches!(
-            fordere_modul_zugriff(&ov, &org, "etb", &fk, EINSATZ_ORG, None).unwrap_err(),
+            fordere_modul_zugriff(&ov, &org, "etb", &fk, EINSATZ_ORG, fuehrung(None)).unwrap_err(),
             AppError::Forbidden
         ));
     }
@@ -1532,7 +1702,7 @@ mod tests {
             "etb",
             &normal,
             EINSATZ_ORG,
-            None
+            fuehrung(None)
         )
         .is_ok());
     }
@@ -1543,7 +1713,9 @@ mod tests {
         let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         let leer: HashMap<String, EinsatzModulOverride> = HashMap::new();
         let org = org_defaults_mit("etb", None); // NULL in DB: Some(None) in Map
-        assert!(fordere_modul_zugriff(&leer, &org, "etb", &normal, EINSATZ_ORG, None).is_ok());
+        assert!(
+            fordere_modul_zugriff(&leer, &org, "etb", &normal, EINSATZ_ORG, fuehrung(None)).is_ok()
+        );
     }
 
     #[test]
@@ -1560,7 +1732,7 @@ mod tests {
                 "einsatz-einstellungen",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             )
             .is_ok(),
             "Org-Default darf nicht-ausblendbares Modul nicht sperren"
@@ -1584,7 +1756,7 @@ mod tests {
                 "schaeden",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(true, true)
         );
@@ -1596,7 +1768,14 @@ mod tests {
         let leer = overrides_mit(vec![]);
         let org = org_defaults_mit("schaeden", Some("fuehrungskraft"));
         assert_eq!(
-            modul_freigabe(&leer, &org, "schaeden", &normal, EINSATZ_ORG, None),
+            modul_freigabe(
+                &leer,
+                &org,
+                "schaeden",
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None)
+            ),
             freigabe(true, false)
         );
     }
@@ -1607,7 +1786,7 @@ mod tests {
         let leer = overrides_mit(vec![]);
         let org = org_defaults_mit("schaeden", Some("fuehrungskraft"));
         assert_eq!(
-            modul_freigabe(&leer, &org, "schaeden", &fk, EINSATZ_ORG, None),
+            modul_freigabe(&leer, &org, "schaeden", &fk, EINSATZ_ORG, fuehrung(None)),
             freigabe(true, true)
         );
     }
@@ -1618,7 +1797,7 @@ mod tests {
         let ov = overrides_mit(vec![override_zeile("schaeden", true, Some("admin"))]);
         let org = org_defaults_mit("schaeden", Some("fuehrungskraft"));
         assert_eq!(
-            modul_freigabe(&ov, &org, "schaeden", &fk, EINSATZ_ORG, None),
+            modul_freigabe(&ov, &org, "schaeden", &fk, EINSATZ_ORG, fuehrung(None)),
             freigabe(true, false)
         );
     }
@@ -1630,7 +1809,7 @@ mod tests {
             let ov = overrides_mit(vec![override_zeile(key, false, Some("admin"))]);
             let org = org_defaults_mit(key, Some("admin"));
             assert_eq!(
-                modul_freigabe(&ov, &org, key, &normal, EINSATZ_ORG, None),
+                modul_freigabe(&ov, &org, key, &normal, EINSATZ_ORG, fuehrung(None)),
                 freigabe(true, true),
                 "{key} ist nie sperrbar"
             );
@@ -1648,7 +1827,7 @@ mod tests {
                 "meldungen",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, false)
         );
@@ -1665,7 +1844,7 @@ mod tests {
                 "meldungen",
                 &admin,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, true)
         );
@@ -1692,7 +1871,7 @@ mod tests {
                 "schaeden",
                 &normal,
                 EINSATZ_ORG,
-                Some(EinsatzRolle::Einsatzleitung)
+                fuehrung(Some(EinsatzRolle::Einsatzleitung))
             ),
             freigabe(true, true)
         );
@@ -1709,7 +1888,7 @@ mod tests {
                 "schaeden",
                 &normal,
                 EINSATZ_ORG,
-                Some(EinsatzRolle::Fuehrungspersonal)
+                fuehrung(Some(EinsatzRolle::Fuehrungspersonal))
             )
             .zugriff
         );
@@ -1727,7 +1906,7 @@ mod tests {
                     "schaeden",
                     &normal,
                     EINSATZ_ORG,
-                    einsatz_rolle
+                    fuehrung(einsatz_rolle)
                 ),
                 freigabe(true, false),
                 "{einsatz_rolle:?}"
@@ -1746,7 +1925,7 @@ mod tests {
                 "schaeden",
                 &fk,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             )
             .zugriff
         );
@@ -1757,7 +1936,8 @@ mod tests {
         let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         let org = org_defaults_mit("schaeden", Some("einsatzfuehrung"));
         let leer = overrides_mit(vec![]);
-        let mit = |r| modul_freigabe(&leer, &org, "schaeden", &normal, EINSATZ_ORG, r).zugriff;
+        let mit =
+            |r| modul_freigabe(&leer, &org, "schaeden", &normal, EINSATZ_ORG, fuehrung(r)).zugriff;
         assert!(mit(Some(EinsatzRolle::Einsatzleitung)));
         assert!(!mit(Some(EinsatzRolle::Beobachter)));
     }
@@ -1777,7 +1957,7 @@ mod tests {
                 "schaeden",
                 &normal,
                 EINSATZ_ORG,
-                Some(EinsatzRolle::Einsatzleitung)
+                fuehrung(Some(EinsatzRolle::Einsatzleitung))
             )
             .zugriff
         );
@@ -1801,7 +1981,7 @@ mod tests {
                     "schaeden",
                     &fk,
                     EINSATZ_ORG,
-                    einsatz_rolle
+                    fuehrung(einsatz_rolle)
                 ),
                 freigabe(true, false),
                 "{einsatz_rolle:?}"
@@ -1820,7 +2000,7 @@ mod tests {
                 "schaeden",
                 &fk,
                 EINSATZ_ORG,
-                Some(EinsatzRolle::Beobachter)
+                fuehrung(Some(EinsatzRolle::Beobachter))
             ),
             freigabe(true, false)
         );
@@ -1838,7 +2018,7 @@ mod tests {
                 "schaeden",
                 &fk,
                 EINSATZ_ORG,
-                Some(EinsatzRolle::Einsatzleitung)
+                fuehrung(Some(EinsatzRolle::Einsatzleitung))
             )
             .zugriff
         );
@@ -1857,7 +2037,7 @@ mod tests {
                     "schaeden",
                     &admin,
                     EINSATZ_ORG,
-                    None
+                    fuehrung(None)
                 )
                 .zugriff,
                 "{rolle}"
@@ -1873,7 +2053,15 @@ mod tests {
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
         let el = Some(EinsatzRolle::Einsatzleitung);
         assert!(
-            !modul_freigabe(&ov, &leere_org_defaults(), "schaeden", &fk, EINSATZ_ORG, el).zugriff
+            !modul_freigabe(
+                &ov,
+                &leere_org_defaults(),
+                "schaeden",
+                &fk,
+                EINSATZ_ORG,
+                fuehrung(el)
+            )
+            .zugriff
         );
         assert!(
             modul_freigabe(
@@ -1882,7 +2070,7 @@ mod tests {
                 "schaeden",
                 &admin,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             )
             .zugriff
         );
@@ -1900,11 +2088,19 @@ mod tests {
         for rolle in ["fuehrungskraft", "einsatzfuehrung", "admin"] {
             let org = org_defaults_mit("etb", Some(rolle));
             assert!(
-                modul_freigabe(&ohne, &org, "etb", &admin, EINSATZ_ORG, None).zugriff,
+                modul_freigabe(&ohne, &org, "etb", &admin, EINSATZ_ORG, fuehrung(None)).zugriff,
                 "Admin der Einsatz-Org, {rolle}"
             );
             assert!(
-                !modul_freigabe(&ohne, &org, "etb", &fremd, EINSATZ_ORG, beobachter).zugriff,
+                !modul_freigabe(
+                    &ohne,
+                    &org,
+                    "etb",
+                    &fremd,
+                    EINSATZ_ORG,
+                    fuehrung(beobachter)
+                )
+                .zugriff,
                 "Admin fremder Org, {rolle}"
             );
         }
@@ -1916,7 +2112,7 @@ mod tests {
                 "etb",
                 &fremd,
                 EINSATZ_ORG,
-                beobachter
+                fuehrung(beobachter)
             )
             .zugriff,
             "ausgeblendet"
@@ -1928,7 +2124,7 @@ mod tests {
                 "etb",
                 &fremd,
                 EINSATZ_ORG,
-                beobachter
+                fuehrung(beobachter)
             )
             .zugriff,
             "ohne Sperre frei"
@@ -2002,9 +2198,15 @@ mod tests {
                             // Die bisherigen Stufen hängen nicht an der Einsatzrolle (LFH-1150).
                             for einsatz_rolle in einsatz_rollen {
                                 let fall = format!("{fall} einsatz={einsatz_rolle:?}");
-                                let zugriff =
-                                    modul_freigabe(&ovs, &org, key, b, EINSATZ_ORG, einsatz_rolle)
-                                        .zugriff;
+                                let zugriff = modul_freigabe(
+                                    &ovs,
+                                    &org,
+                                    key,
+                                    b,
+                                    EINSATZ_ORG,
+                                    fuehrung(einsatz_rolle),
+                                )
+                                .zugriff;
                                 assert_eq!(
                                     zugriff,
                                     alte_entscheidung(&ovs, &org, key, b),
@@ -2017,7 +2219,7 @@ mod tests {
                                         key,
                                         b,
                                         EINSATZ_ORG,
-                                        einsatz_rolle
+                                        fuehrung(einsatz_rolle)
                                     )
                                     .is_ok(),
                                     zugriff,
@@ -2043,7 +2245,7 @@ mod tests {
                 "lagebesprechung",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, false)
         );
@@ -2060,7 +2262,7 @@ mod tests {
                 "lagebesprechung",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(true, true)
         );
@@ -2077,7 +2279,7 @@ mod tests {
                 "lagebesprechung",
                 &normal,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, false)
         );
@@ -2097,7 +2299,7 @@ mod tests {
                 "lagebesprechung",
                 &fk,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, false)
         );
@@ -2113,7 +2315,7 @@ mod tests {
                 "lagebesprechung",
                 &admin,
                 EINSATZ_ORG,
-                None
+                fuehrung(None)
             ),
             freigabe(false, true)
         );
@@ -2130,7 +2332,7 @@ mod tests {
                     key,
                     &normal,
                     EINSATZ_ORG,
-                    None
+                    fuehrung(None)
                 ),
                 freigabe(true, true),
                 "{key}"
@@ -2171,20 +2373,41 @@ mod tests {
         // Normaler Benutzer → 403.
         let normal = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
         assert!(matches!(
-            fordere_modul_zugriff(&leer, &org_defaults, "etb", &normal, EINSATZ_ORG, None)
-                .unwrap_err(),
+            fordere_modul_zugriff(
+                &leer,
+                &org_defaults,
+                "etb",
+                &normal,
+                EINSATZ_ORG,
+                fuehrung(None)
+            )
+            .unwrap_err(),
             AppError::Forbidden
         ));
 
         // Führungskraft → OK.
         let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
-        assert!(fordere_modul_zugriff(&leer, &org_defaults, "etb", &fk, EINSATZ_ORG, None).is_ok());
+        assert!(fordere_modul_zugriff(
+            &leer,
+            &org_defaults,
+            "etb",
+            &fk,
+            EINSATZ_ORG,
+            fuehrung(None)
+        )
+        .is_ok());
 
         // Admin → OK (Mindest-Guard).
         let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
-        assert!(
-            fordere_modul_zugriff(&leer, &org_defaults, "etb", &admin, EINSATZ_ORG, None).is_ok()
-        );
+        assert!(fordere_modul_zugriff(
+            &leer,
+            &org_defaults,
+            "etb",
+            &admin,
+            EINSATZ_ORG,
+            fuehrung(None)
+        )
+        .is_ok());
     }
 
     /// LLH-1964: ausgeblendet ist, was die wirksame Sichtbarkeit (Einsatz vor Organisation)

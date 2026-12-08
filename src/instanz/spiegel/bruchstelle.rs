@@ -1149,12 +1149,14 @@ async fn stelle_zeile_tx(
 
 /// Stellt alle nachreichbaren offenen Erfassungen in der Reihenfolge ihrer Zeit (N5), jede in
 /// eigener Transaktion. Was scheitert (ein Bezug fehlt noch), bleibt offen und steht mit Grund im
-/// Ergebnis. `darf` wie bei [`liste`].
+/// Ergebnis. `darf` wie bei [`liste`]; `darf_erfassen` entscheidet je Modul der Antragsart wie die
+/// Einzelroute (Erfassungsrecht und Freigabe, LLH-2282): ohne bleibt die Erfassung offen.
 pub async fn alle_stellen(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
     darf: impl Fn(&str) -> bool,
+    darf_erfassen: impl Fn(&str) -> bool,
 ) -> Result<BruchAlleErgebnis, AppError> {
     let offen: Vec<BruchErfassung> = liste(pool, einsatz_id, &darf)
         .await?
@@ -1166,6 +1168,15 @@ pub async fn alle_stellen(
         offen: Vec::new(),
     };
     for e in offen {
+        if let Some(modul) = e.antrag_art.as_deref().map(modul_des_antrags) {
+            if !darf_erfassen(modul) {
+                ergebnis.offen.push(BruchOffen {
+                    id: e.id,
+                    grund: format!("Keine Berechtigung, im Modul {modul} zu erfassen"),
+                });
+                continue;
+            }
+        }
         let lauf = crate::write_retry!(pool, |conn| {
             stellen_tx(conn, einsatz_id, e.id, benutzer_id).await
         });

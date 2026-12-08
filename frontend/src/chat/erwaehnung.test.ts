@@ -8,6 +8,7 @@ import {
 } from './erwaehnung';
 import { einsatzKeys } from '../api/queryKeys';
 import { lagebildKuerzen } from '../offline/lagebildKuerzung';
+import { rechteFuer } from '../test/rechte';
 
 function eintrag(
   funktion: FuehrungsfunktionEintrag['funktion'],
@@ -42,6 +43,7 @@ function mitglied(
     anzeigename,
     benutzername: anzeigename.toLowerCase().replace(/\s/g, ''),
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-10-15 08:00:00',
     ...extra,
   } as MitgliedAnzeige;

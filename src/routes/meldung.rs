@@ -2,7 +2,7 @@ use crate::app::AppState;
 use crate::einsatz::kontext::{
     EinsatzErfassungsfreigabe, EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff,
 };
-use crate::einsatz::modul::{Auftraege, Lagemeldungen, Meldungen};
+use crate::einsatz::modul::{Auftraege, Lagemeldungen, Meldungen, ModulMarker};
 use crate::einsatz::repo as einsatz_repo;
 use crate::error::AppError;
 use crate::extract::JsonBody;
@@ -371,7 +371,10 @@ pub(crate) async fn pruefe_neue_meldung(
     if !crate::meldung::meldungsart_gueltig(meldungsart) {
         return Err(AppError::Validation("Ungültige Meldungsart".into()));
     }
-    crate::meldung::fordere_meldungsart_fuer_rolle(ctx.rolle, meldungsart)?;
+    crate::meldung::fordere_meldungsart_beim_erfassen(
+        ctx.erfasst_nur(Meldungen::KEY),
+        meldungsart,
+    )?;
     let prioritaet = req
         .prioritaet
         .as_deref()
@@ -608,7 +611,7 @@ pub async fn zuweisen(
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     // Bearbeiter (falls gesetzt) muss Einsatz-Mitglied sein (Cross-Einsatz-Schutz).
     if let Some(bid) = req.bearbeiter_id {
-        if einsatz_repo::rolle_von(&state.pool, einsatz_id, bid)
+        if einsatz_repo::mitgliedschaft_von(&state.pool, einsatz_id, bid)
             .await?
             .is_none()
         {
@@ -694,7 +697,8 @@ pub async fn auftrag_erteilen(
 ) -> Result<(StatusCode, Json<MeldungAnzeige>), AppError> {
     // Der Weg schreibt in die Aufträge, also gilt deren Modulfreigabe wie beim Heraufstufen aus
     // dem Chat (Spec `modul-freigabe`, LFH-1051). 403 vor 404.
-    ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Auftraege>(&state.pool)
+        .await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
 
     // Gleiche Validierung wie POST /auftraege (geteilt) → kein zweiter, ungeprüfter Pfad.
@@ -753,6 +757,7 @@ pub async fn auftrag_verknuepfen(
     PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
     JsonBody(req): JsonBody<AuftragVerknuepfung>,
 ) -> Result<Json<MeldungAnzeige>, AppError> {
+    // Leseweg: Verweis an der Meldung, kein Fachvorgang im Auftrag.
     ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     repo::verknuepfe_auftrag_tx(&state.pool, einsatz_id, meldung_id, req.task_id).await?;
@@ -767,6 +772,7 @@ pub async fn auftrag_loesen(
     ctx: EinsatzSchreibzugriff<Meldungen>,
     PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<MeldungAnzeige>, AppError> {
+    // Leseweg: Verweis an der Meldung, kein Fachvorgang im Auftrag.
     ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     repo::loese_auftrag_tx(&state.pool, meldung_id).await?;

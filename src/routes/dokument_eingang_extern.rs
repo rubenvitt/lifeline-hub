@@ -1,4 +1,4 @@
-//! Routen für Externe ohne Konto (LLH-2292, ADR-0170): ein Code der QR-Anzeige als
+//! Routen für Externe ohne Konto (LLH-2292, ADR-0173): ein Code der QR-Anzeige als
 //! `Authorization: Bearer llh_de_…` öffnet nur diese beiden Routen.
 //!
 //! **Der Code steht in keinem Protokoll.** Kein `tracing`-Aufruf hier nennt Code oder Hash; die

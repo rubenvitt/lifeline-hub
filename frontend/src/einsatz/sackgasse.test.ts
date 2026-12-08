@@ -4,13 +4,13 @@ import { sackgasseBeiFehler } from './sackgasse';
 
 const KEIN_ZUGRIFF = {
   titel: 'Kein Zugriff auf diesen Einsatz',
-  hinweis: 'Zugriff vergibt die Einsatzverwaltung dieses Einsatzes.',
+  hinweis: 'Zugriff vergibt, wer in diesem Einsatz „Zugriff verwalten“ darf.',
   wiederholbar: false,
   gesperrt: true,
 };
 
 describe('sackgasseBeiFehler (LLH-1819)', () => {
-  it('403 kein_mitglied nennt die Einsatzleitung und bietet keinen Neuversuch', () => {
+  it('403 kein_mitglied nennt, wer Zugriff vergibt, und bietet keinen Neuversuch', () => {
     const e = new ApiError(403, 'Keine Berechtigung', { grund: 'kein_mitglied' });
     expect(sackgasseBeiFehler(e)).toEqual(KEIN_ZUGRIFF);
   });
@@ -24,7 +24,7 @@ describe('sackgasseBeiFehler (LLH-1819)', () => {
     expect(sackgasseBeiFehler(e)).toEqual({
       titel: 'Einsatz nicht mehr einsehbar',
       hinweis:
-        'Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch die Einsatzverwaltung.',
+        'Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch, wer das Recht „Nach Ablauf der Lesefrist lesen“ hat.',
       wiederholbar: false,
       gesperrt: true,
     });

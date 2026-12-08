@@ -11,6 +11,7 @@ import AufnahmePage from './AufnahmePage';
 import { benutzerFixture, einsatzFixture } from '../../test/fixtures';
 import { FakeEventSource } from '../../test/eventSource';
 import { beendeHuelle, type IosNachricht, starteIosHuelle } from '../../test/huelle';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Vollseiten-Aufnahme. Die Maske selbst prüft `personen/AufnahmeFelder.test.tsx`; hier geht es um
@@ -44,7 +45,10 @@ afterEach(() => {
 
 const nutzer = benutzerFixture();
 const einsatzAktiv = einsatzFixture();
-const einsatzBeobachter = einsatzFixture({ meine_rolle: 'beobachter' });
+const einsatzBeobachter = einsatzFixture({
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+});
 
 const angelegt = {
   id: 10,
@@ -250,7 +254,7 @@ describe('AufnahmePage', () => {
   it('zeigt Beobachtern „Nur Ansicht · Grund“ statt der Maske (LFH-1078)', async () => {
     render(einsatzBeobachter);
     const hinweis = await screen.findByRole('status');
-    expect(hinweis).toHaveTextContent('Nur Ansicht nur Einsatzverwaltung und Führungspersonal');
+    expect(hinweis).toHaveTextContent('Nur Ansicht ohne Schreibrecht in Betroffene');
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 

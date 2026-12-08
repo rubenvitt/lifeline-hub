@@ -312,13 +312,15 @@ async fn verweigere_admin_lockout(
 /// Optionaler Body des Deaktivierens (LLH-2198). Ohne Body gilt `confirmed: false`.
 #[derive(Debug, Default, Deserialize)]
 pub struct DeactivateBody {
-    /// Die Rückfrage „letzte aktive Einsatzleitung“ ist bestätigt.
+    /// Die Rückfrage „letzte Person mit Zugriff verwalten“ (vormals „letzte aktive
+    /// Einsatzleitung“) ist bestätigt.
     #[serde(default)]
     pub confirmed: bool,
 }
 
-/// Verweigert das Deaktivieren eines Kontos, das in laufenden Einsätzen die letzte aktive
-/// Einsatzleitung ist (LLH-2198), mit 409 und der Liste dieser Einsätze. Läuft in der
+/// Verweigert das Deaktivieren eines Kontos, das in laufenden Einsätzen als letzte aktive Person
+/// den Zugriff verwaltet (LLH-2198, seit LLH-2282 nach `incident:members`), mit 409 und der Liste
+/// dieser Einsätze. Läuft in der
 /// Schreibtransaktion des Deaktivierens. Geteilt von `deaktivieren` (mit Bestätigung) und
 /// `bearbeiten` (ohne: bestätigt wird nur über `/deactivate`). Bestätigt liefert es die Einsätze
 /// für die Admin-Spur (LLH-2247).
@@ -328,7 +330,7 @@ async fn verweigere_leitung_lockout(
     bestaetigt: bool,
 ) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
     let einsaetze =
-        crate::einsatz::repo::einsaetze_mit_letzter_aktiver_leitung_tx(conn, ziel_id).await?;
+        crate::einsatz::repo::einsaetze_mit_letzter_verwaltung_tx(conn, ziel_id).await?;
     if bestaetigt || einsaetze.is_empty() {
         Ok(einsaetze)
     } else {

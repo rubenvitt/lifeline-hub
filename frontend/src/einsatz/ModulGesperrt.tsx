@@ -8,7 +8,7 @@ import Textstufe from '../components/instrument/Textstufe';
 import type { PlatzhalterRueckweg } from '../components/Platzhalter';
 import { flaeche } from '../theme/tokens';
 import { KEINE_BERECHTIGUNG, type ModulEintrag } from './modulRegistry';
-import { EINSATZ_ROLLE } from './rollenVokabular';
+import { werDarf } from './rollenVokabular';
 
 interface Props {
   modul: ModulEintrag;
@@ -22,17 +22,21 @@ interface Props {
    */
   freigabenPfad?: string;
   /**
-   * Anzeigenamen der Mitglieder mit Einsatzrolle Einsatzleitung (LLH-1819): sie erteilen die
-   * Freigabe. `undefined` oder leer = unbekannt, dann steht der Satz ohne Namen.
+   * Anzeigenamen der Mitglieder, die Module freigeben (LLH-1819; seit LLH-2282 nach dem Recht
+   * `incident:modules`, nicht nach der Rolle): sie erteilen die Freigabe. `undefined` oder leer = unbekannt, dann steht der Satz ohne Namen.
    */
   einsatzleitung?: string[];
 }
 
-/** Wer die Freigabe erteilt (LLH-1819); ohne Namen ein Satz statt einer leeren Aufzählung. */
+/**
+ * Wer die Freigabe erteilt (LLH-1819); ohne Namen ein Satz statt einer leeren Aufzählung. Nach dem
+ * Recht, nicht nach einer Rolle (LLH-2282): eine eigene Rolle kann es tragen.
+ */
 function ansprechpartnerZeile(einsatzleitung: string[] | undefined): string {
+  const wer = `Freigabe erteilt, ${werDarf('incident:modules')}`;
   return einsatzleitung && einsatzleitung.length > 0
-    ? `Freigabe erteilt die ${EINSATZ_ROLLE.einsatzleitung.name}: ${einsatzleitung.join(', ')}`
-    : `Freigabe erteilt die ${EINSATZ_ROLLE.einsatzleitung.name}.`;
+    ? `${wer}: ${einsatzleitung.join(', ')}`
+    : `${wer}.`;
 }
 
 /**

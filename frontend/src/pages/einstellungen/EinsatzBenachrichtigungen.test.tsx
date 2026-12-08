@@ -31,6 +31,7 @@ import {
 } from '../../api/benachrichtigungen';
 import { ApiError } from '../../api/client';
 import type { BenachrichtigungVorgaben } from '../../api/types';
+import { rechteFuer } from '../../test/rechte';
 
 const VORGABEN: BenachrichtigungVorgaben = {
   funktionen: [
@@ -46,7 +47,14 @@ const VORGABEN: BenachrichtigungVorgaben = {
 };
 
 function einsatz(meine_rolle: string, status = 'aktiv') {
-  return { id: 1, org_id: 1, bezeichnung: 'Lage', status, meine_rolle } as never;
+  return {
+    id: 1,
+    org_id: 1,
+    bezeichnung: 'Lage',
+    status,
+    meine_rolle,
+    meine_rechte: rechteFuer(meine_rolle),
+  } as never;
 }
 
 function rendern() {

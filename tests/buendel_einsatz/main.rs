@@ -68,6 +68,10 @@ mod einsatz_mitglieder_auswahl;
 mod einsatz_person;
 #[path = "../einsatz_personal.rs"]
 mod einsatz_personal;
+#[path = "../einsatz_rechte_aequivalenz.rs"]
+mod einsatz_rechte_aequivalenz;
+#[path = "../einsatz_rechte_gates.rs"]
+mod einsatz_rechte_gates;
 #[path = "../einsatz_schaden.rs"]
 mod einsatz_schaden;
 #[path = "../einsatz_tier.rs"]
@@ -84,6 +88,8 @@ mod einsatzabschnitt;
 mod einsatzabschnitt_lage;
 #[path = "../einsatzakte.rs"]
 mod einsatzakte;
+#[path = "../einsatzrolle_api.rs"]
+mod einsatzrolle_api;
 #[path = "../einsatzrolle_mitarbeit.rs"]
 mod einsatzrolle_mitarbeit;
 #[path = "../loeschersuchen.rs"]

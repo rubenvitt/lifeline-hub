@@ -4,7 +4,9 @@
 //! (Einsatz laden → Rolle bestimmen → Org-Zugehörigkeit prüfen) in einen
 //! wiederverwendbaren Axum-Extractor. Ein Handler zieht `EinsatzKontext` deklarativ
 //! in die Signatur und ruft danach nur noch das fachlich passende Gate
-//! (`fordere_lesezugriff`/`fordere_schreibrecht`/…) auf `self`.
+//! (`fordere_lesezugriff`/`fordere_modul_schreiben`/…) auf `self`. Seit LLH-2282 entscheiden
+//! die Gates über die Rechtemenge des Kontexts ([`EinsatzKontext::rechte`]), nie über den
+//! Rollennamen (Entwurf `docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md`, §5).
 //!
 //! Der **Org-Isolations-Floor** ([`berechtigung::fordere_org_zugehoerigkeit`]) läuft
 //! dabei IMMER im Extractor — damit die Cross-Org-Lücke (LFH-115) für neue Sub-Routen
@@ -23,6 +25,7 @@ use crate::app::AppState;
 use crate::auth::session::CurrentUser;
 use crate::auth::Benutzer;
 use crate::einsatz::modul::{ModulMarker, OhneModul};
+use crate::einsatz::recht::{EinsatzRecht, RechtMarker, Rechte};
 use crate::einsatz::{berechtigung, repo as einsatz_repo, Einsatz, EinsatzRolle};
 use crate::error::AppError;
 use crate::geraet::GeraetKontext;
@@ -34,12 +37,17 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 
 /// Der zugriffs-geprüfte Kontext eines einsatz-gebundenen Handlers: der geladene
-/// Einsatz, die Rolle des aufrufenden Benutzers darin (`None` = kein Mitglied) und
+/// Einsatz, die Rolle des aufrufenden Benutzers darin (`None` = kein Mitglied), seine Rechte und
 /// der Benutzer selbst. Bei erfolgreicher Extraktion ist der **Org-Floor** bereits
 /// bestanden (Mitglied ODER fremdeinsatz-leseberechtigt).
 pub struct EinsatzKontext {
     pub einsatz: Einsatz,
+    /// Grundstufe der Mitgliedschaft (bei einem Gerät die geliehene Rolle der Ansicht). Seit
+    /// LLH-2282 nur Mitgliedschaftsmerkmal, Anzeige und Fallback; die Gates fragen [`Self::rechte`].
     pub rolle: Option<EinsatzRolle>,
+    /// Wirksame Rechte (LLH-2282, Entwurf §4): Mitglied aus der Mitgliedschaft, Gerät aus der
+    /// Ansicht (`Funktionsansicht::rechte`), ohne Mitgliedschaft leer.
+    pub rechte: Rechte,
     pub benutzer: Benutzer,
     /// Gerätesitzung (LFH-892): Kopplung, Ansicht und Stelle. `None` bei einer Person. Die
     /// Routenschranke hat `CurrentUser` schon geprüft; Handler mit Stellenbindung lesen hier die
@@ -74,6 +82,35 @@ impl FromRequestParts<AppState> for EinsatzKontext {
 }
 
 impl EinsatzKontext {
+    /// Grenze beim Vergeben von Rechten (LLH-2282, ADR-0170): wer eine Rolle zuweist oder ein
+    /// Gerät koppelt, gibt nie mehr, als er selbst hat. `None` nur für den Org-Admin des Einsatzes
+    /// (Admin-Schreibwege, `src/AGENTS.md`).
+    pub fn rechtegrenze(&self) -> Option<&Rechte> {
+        if self.geraet.is_none()
+            && self.benutzer.ist_admin()
+            && self.benutzer.org_id == self.einsatz.org_id
+        {
+            None
+        } else {
+            Some(&self.rechte)
+        }
+    }
+
+    /// 403 mit Grund, wenn `vergeben` über [`Self::rechtegrenze`] hinausgeht; `was` nennt, was
+    /// vergeben wird („Die Ansicht Verpflegung“).
+    pub fn fordere_innerhalb_rechtegrenze(
+        &self,
+        vergeben: &Rechte,
+        was: &str,
+    ) -> Result<(), AppError> {
+        match self.rechtegrenze() {
+            Some(grenze) if !vergeben.ist_teilmenge_von(grenze) => Err(AppError::ForbiddenMit(
+                format!("{was} hat mehr Rechte als die eigene Rolle im Einsatz."),
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// Baut den Kontext wie der Extractor, ohne Anfrage: Einsatz laden, Rolle bestimmen,
     /// Org-Floor. Für Wege, die für einen bestimmten Benutzer prüfen, was eine Route ihm
     /// antworten würde (iOS-Push, LLH-2040: Absender und Wortlaut nur mit Leserecht).
@@ -84,15 +121,19 @@ impl EinsatzKontext {
         geraet: Option<GeraetKontext>,
     ) -> Result<Self, AppError> {
         let einsatz = einsatz_repo::laden(pool, einsatz_id).await?;
-        // Ein Gerät ist nie Mitglied: seine Rolle kommt aus der Ansicht (design.md D5).
-        let rolle = match &geraet {
-            Some(g) => Some(g.ansicht.rolle()),
-            None => einsatz_repo::rolle_von(pool, einsatz_id, benutzer.id).await?,
+        // Ein Gerät ist nie Mitglied: Rolle und Rechte kommen aus der Ansicht (design.md D5).
+        let (rolle, rechte) = match &geraet {
+            Some(g) => (Some(g.ansicht.rolle()), g.ansicht.rechte()),
+            None => match einsatz_repo::mitgliedschaft_von(pool, einsatz_id, benutzer.id).await? {
+                Some((rolle, rechte)) => (Some(rolle), rechte),
+                None => (None, Rechte::default()),
+            },
         };
         berechtigung::fordere_org_zugehoerigkeit(&benutzer, einsatz.org_id, rolle)?;
         Ok(EinsatzKontext {
             einsatz,
             rolle,
+            rechte,
             benutzer,
             geraet,
         })
@@ -100,31 +141,45 @@ impl EinsatzKontext {
 
     /// Lese-Gate inkl. DSGVO-Zeit-Policy (Nachlauffrist/Aufbewahrungsfrist/Tombstone).
     pub fn fordere_lesezugriff(&self) -> Result<(), AppError> {
-        berechtigung::fordere_lesezugriff(&self.benutzer, &self.einsatz, self.rolle)
+        berechtigung::fordere_lesezugriff(&self.benutzer, &self.einsatz, self.rolle, &self.rechte)
     }
 
-    /// Schreib-Gate: Einsatzleitung oder Führungspersonal.
-    pub fn fordere_schreibrecht(&self) -> Result<(), AppError> {
-        berechtigung::fordere_schreibrecht(self.rolle)
+    /// Einsatzrecht-Gate (LLH-2282, Entwurf §5): `Forbidden` ohne das Recht `recht`.
+    pub fn fordere_recht(&self, recht: EinsatzRecht) -> Result<(), AppError> {
+        berechtigung::fordere_recht(&self.rechte, recht)
     }
 
-    /// Erfassungs-Gate: Einsatzleitung, Führungspersonal oder Mitarbeit (LLH-1817).
-    pub fn fordere_erfassungsrecht(&self) -> Result<(), AppError> {
-        berechtigung::fordere_erfassungsrecht(self.rolle)
+    /// Schreib-Gate eines Moduls: `module:<modul>:write`; `None` = in irgendeinem Modul.
+    pub fn fordere_modul_schreiben(&self, modul: Option<&str>) -> Result<(), AppError> {
+        berechtigung::fordere_schreibrecht(&self.rechte, modul)
     }
 
-    /// Schreib-Gate ODER System-Admin der Einsatz-Org (Kopfdaten, Einstellungen, Führungsstelle).
-    pub fn fordere_schreibrecht_oder_admin(&self) -> Result<(), AppError> {
-        berechtigung::fordere_schreibrecht_oder_admin(
+    /// Erfassungs-Gate eines Moduls: `module:<modul>:record` (oder `write`); `None` = in
+    /// irgendeinem Modul (LLH-1817, LLH-2282).
+    pub fn fordere_modul_erfassen(&self, modul: Option<&str>) -> Result<(), AppError> {
+        berechtigung::fordere_erfassungsrecht(&self.rechte, modul)
+    }
+
+    /// Ob dieser Kontext im Modul nur erfasst, aber nicht schreibt (bis LLH-2282 „Rolle
+    /// Mitarbeit“): dann gelten die Eigen-Prüfungen des Erfassungs-Gates (`src/AGENTS.md`,
+    /// „Erfassungs-Gate (LLH-1817)“). `None` = über alle Module: erfasst irgendwo, schreibt nirgends.
+    pub fn erfasst_nur(&self, modul: Option<&str>) -> bool {
+        match modul {
+            Some(m) => self.rechte.darf_erfassen(m) && !self.rechte.darf_schreiben(m),
+            None => self.rechte.darf_irgendwo_erfassen() && !self.rechte.darf_irgendwo_schreiben(),
+        }
+    }
+
+    /// Einsatzrecht `recht` ODER System-Admin der Einsatz-Org (Kopfdaten, Einstellungen,
+    /// Führungsstelle mit `incident:edit`; Führung mit `incident:command`; Wiederöffnen mit
+    /// `incident:close`).
+    pub fn fordere_recht_oder_admin(&self, recht: EinsatzRecht) -> Result<(), AppError> {
+        berechtigung::fordere_recht_oder_admin(
             &self.benutzer,
             self.einsatz.org_id,
-            self.rolle,
+            &self.rechte,
+            recht,
         )
-    }
-
-    /// Nur-Einsatzleitung-Gate.
-    pub fn fordere_einsatzleitung(&self) -> Result<(), AppError> {
-        berechtigung::fordere_einsatzleitung(self.rolle)
     }
 
     /// Schreib-Freeze: der Einsatz muss noch aktiv (beschreibbar) sein.
@@ -132,18 +187,21 @@ impl EinsatzKontext {
         berechtigung::fordere_aktiv(&self.einsatz)
     }
 
-    /// Die Einsatzrolle, mit der die Modulfreigabe rechnet (LFH-1150, design.md D4): bei einem
-    /// gekoppelten Gerät keine, denn seine Ansichtsrolle ist ein Schreibrecht an einer Stelle und
-    /// keine Person in Führung; sonst die Rolle der Mitgliedschaft.
-    pub fn modul_rolle(&self) -> Option<EinsatzRolle> {
-        if self.geraet.is_some() {
-            None
-        } else {
-            self.rolle
-        }
+    /// Ob die Modulstufe „Führung im Einsatz“ (`einsatzfuehrung`) diesen Kontext durchlässt
+    /// (LFH-1150, design.md D4; seit LLH-2282 `incident:leadership`): ein gekoppeltes Gerät nie,
+    /// denn seine Ansicht ist ein Schreibrecht an einer Stelle und keine Person in Führung; sonst
+    /// ein Mitglied mit dem Führungsrecht.
+    pub fn modul_fuehrung(&self) -> bool {
+        self.geraet.is_none()
+            && self.rolle.is_some()
+            && self.rechte.hat_einsatzrecht(EinsatzRecht::Leadership)
     }
 
-    /// Modul-Sichtbarkeit/-Rolle (LFH-132) für `modul_key` prüfen (lädt Override-Maps).
+    /// Modul-Sichtbarkeit/-Rolle (LFH-132) für `modul_key` prüfen (lädt Override-Maps). Prüft
+    /// nur die Freigabe, kein Recht: außerhalb dieser Datei nur auf Lesewegen, mit einem
+    /// Kommentar `Leseweg` darüber (Wächter in `tests/einsatz_kontext_guard.rs`). Wer im Modul
+    /// schreibt oder erfasst, nimmt [`Self::fordere_schreibzugriff`] bzw.
+    /// [`Self::fordere_erfassungszugriff`] (LLH-2282).
     pub async fn fordere_modul_zugriff(
         &self,
         pool: &SqlitePool,
@@ -155,7 +213,7 @@ impl EinsatzKontext {
             self.einsatz.org_id,
             modul_key,
             &self.benutzer,
-            self.modul_rolle(),
+            self.modul_fuehrung(),
         )
         .await
     }
@@ -179,9 +237,12 @@ impl EinsatzKontext {
         }
     }
 
-    /// Modulfreigabe des Moduls, in das ein Weg aus einem anderen Modul heraus schreibt
+    /// Modulfreigabe eines anderen Moduls, das ein Weg aus seinem Quellmodul heraus liest
     /// (Spec `modul-freigabe`; LFH-904 Chat, LFH-1051 ETB und Meldungen). Der Extractor prüft
     /// nur das Quellmodul; das Zielmodul kommt als Marker, damit kein Key als Literal driftet.
+    /// Nur für Lesewege (ein Bezug, eine Vorschau, Namen in einer Antwort): ein Weg, der im
+    /// Zielmodul schreibt oder erfasst, nimmt [`Self::fordere_zielmodul_schreiben`] bzw.
+    /// [`Self::fordere_zielmodul_erfassen`] (LLH-2282).
     pub async fn fordere_zielmodul<Z: ModulMarker>(
         &self,
         pool: &SqlitePool,
@@ -190,19 +251,73 @@ impl EinsatzKontext {
         self.fordere_modul_zugriff(pool, key).await
     }
 
-    /// Wie [`Self::fordere_zielmodul`], als Antwort statt Fehler: für die Rücknahme eines
-    /// Entlassens, die einen Teil ohne Recht auslässt statt abzulehnen (LLH-1722, LLH-1922).
-    pub async fn darf_zielmodul<Z: ModulMarker>(
+    /// Ein Querweg, der ins Zielmodul `Z` schreibt (LLH-2282): `module:<Z>:write` wie das
+    /// Schreib-Gate des Moduls selbst, dann seine Freigabe wie [`Self::fordere_zielmodul`]. Ohne
+    /// das Recht `Forbidden`. Sonst schriebe eine eigene Rolle mit Schreibrecht in einem Modul
+    /// über dessen Querwege in jedes andere.
+    pub async fn fordere_zielmodul_schreiben<Z: ModulMarker>(
+        &self,
+        pool: &SqlitePool,
+    ) -> Result<(), AppError> {
+        let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
+        self.fordere_schreibzugriff(pool, key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_schreiben`], als Antwort statt Fehler: für die Rücknahme
+    /// eines Entlassens, die einen Teil ohne Recht auslässt statt abzulehnen (LLH-1722,
+    /// LLH-1922).
+    pub async fn darf_zielmodul_schreiben<Z: ModulMarker>(
         &self,
         pool: &SqlitePool,
     ) -> Result<bool, AppError> {
-        match self.fordere_zielmodul::<Z>(pool).await {
-            Ok(()) => Ok(true),
-            Err(AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_)) => {
-                Ok(false)
-            }
-            Err(e) => Err(e),
+        als_antwort(self.fordere_zielmodul_schreiben::<Z>(pool).await)
+    }
+
+    /// Ein Querweg, der im Zielmodul `Z` nur erfasst (LLH-2282): `module:<Z>:record` (oder
+    /// `write`) wie das Erfassungs-Gate, dann die Freigabe. Nur, wo die mitgelieferte Mitarbeit
+    /// heute über den Querweg erfasst; die Eigen-Prüfungen bleiben beim Aufrufer
+    /// ([`Self::erfasst_nur`]).
+    pub async fn fordere_zielmodul_erfassen<Z: ModulMarker>(
+        &self,
+        pool: &SqlitePool,
+    ) -> Result<(), AppError> {
+        let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
+        self.fordere_erfassungszugriff(pool, key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_schreiben`] für ein Modul, das erst zur Laufzeit feststeht
+    /// (Quelle eines Versands, Art eines Antrags) oder als Key vorliegt (LLH-2282):
+    /// `module:<modul_key>:write`, dann die Freigabe wie [`Self::fordere_modul_zugriff`].
+    pub async fn fordere_schreibzugriff(
+        &self,
+        pool: &SqlitePool,
+        modul_key: &str,
+    ) -> Result<(), AppError> {
+        self.fordere_modul_schreiben(Some(modul_key))?;
+        self.fordere_modul_zugriff(pool, modul_key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_erfassen`] für ein Modul als Key (LLH-2282):
+    /// `module:<modul_key>:record` (oder `write`), dann die Freigabe.
+    pub async fn fordere_erfassungszugriff(
+        &self,
+        pool: &SqlitePool,
+        modul_key: &str,
+    ) -> Result<(), AppError> {
+        self.fordere_modul_erfassen(Some(modul_key))?;
+        self.fordere_modul_zugriff(pool, modul_key).await
+    }
+}
+
+/// Ein Gate-Ergebnis als Antwort: 403 (auch mit Grund oder als Lesesperre) heißt `false`, jeder
+/// andere Fehler bleibt einer.
+fn als_antwort(pruefung: Result<(), AppError>) -> Result<bool, AppError> {
+    match pruefung {
+        Ok(()) => Ok(true),
+        Err(AppError::Forbidden | AppError::ForbiddenMit(_) | AppError::KeinLesezugriff(_)) => {
+            Ok(false)
         }
+        Err(e) => Err(e),
     }
 }
 
@@ -238,8 +353,9 @@ impl<M: ModulMarker> Deref for EinsatzLesezugriff<M> {
     }
 }
 
-/// Schreib-Gate-Extractor (LFH-230): Org-Floor + `fordere_schreibrecht`
-/// (+ Modul-Gate `M`) + `fordere_aktiv` — in genau dieser Reihenfolge (Status-Code-
+/// Schreib-Gate-Extractor (LFH-230): Org-Floor + `module:M:write` (`fordere_modul_schreiben`;
+/// ohne Modul: in irgendeinem Modul, LLH-2282) + Modul-Gate `M` + `fordere_aktiv` — in genau
+/// dieser Reihenfolge (Status-Code-
 /// Präzedenz UNTER den Gates erhalten). Ownership-/Objekt-Prüfungen (gehört das Kind-Objekt
 /// zum Einsatz?) bleiben bewusst im Handler.
 ///
@@ -254,7 +370,7 @@ impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibzugriff<M> {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_schreibrecht()?;
+        ctx.fordere_modul_schreiben(M::KEY)?;
         if let Some(key) = M::KEY {
             ctx.fordere_modul_zugriff(&state.pool, key).await?;
         }
@@ -278,7 +394,7 @@ impl<M: ModulMarker> Deref for EinsatzSchreibzugriff<M> {
 ///
 /// Dazu zieht der Typ die volle Lese-Policy (`fordere_lesezugriff`, LFH-769): ein Replay gibt
 /// einen gespeicherten Datensatz heraus und ist damit ein Lesezugriff. Nach der Nachlauffrist
-/// (außer für die Einsatzleitung), nach Fristablauf, Vormerkung oder Schwärzung ist er 403 ohne
+/// (außer mit `incident:archive_read`), nach Fristablauf, Vormerkung oder Schwärzung ist er 403 ohne
 /// Inhalt, wie jede Leseroute dort (Totalsperre, `src/AGENTS.md`, „Aufbewahrung“). Die Sperre
 /// fragt nicht, ob es den Schlüssel gibt, sonst verriete der Statuscode ihn. Am aktiven Einsatz
 /// liest jedes Mitglied, dort ändert sich nichts.
@@ -289,7 +405,7 @@ impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzSchreibfreigabe<M> {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_schreibrecht()?;
+        ctx.fordere_modul_schreiben(M::KEY)?;
         if let Some(key) = M::KEY {
             ctx.fordere_modul_zugriff(&state.pool, key).await?;
         }
@@ -306,10 +422,10 @@ impl<M: ModulMarker> Deref for EinsatzSchreibfreigabe<M> {
 }
 
 /// Erfassungs-Gate-Extractor (LLH-1817): wie [`EinsatzSchreibzugriff`], nur mit
-/// `fordere_erfassungsrecht` statt `fordere_schreibrecht`: Org-Floor → Erfassungsrecht →
-/// Modul-Gate `M` → `fordere_aktiv`. Lässt zusätzlich die Rolle Mitarbeit durch, die erfassen,
-/// aber nichts ändern darf. Nur an Handlern der Positivliste, siehe `src/AGENTS.md`,
-/// „Erfassungs-Gate (LLH-1817)“.
+/// `module:M:record` (`fordere_modul_erfassen`, LLH-2282) statt `write`: Org-Floor →
+/// Erfassungsrecht → Modul-Gate `M` → `fordere_aktiv`. Lässt zusätzlich durch, wer erfassen, aber
+/// nichts ändern darf (`EinsatzKontext::erfasst_nur`). Nur an Handlern der Positivliste, siehe
+/// `src/AGENTS.md`, „Erfassungs-Gate (LLH-1817)“.
 pub struct EinsatzErfassungszugriff<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
 
 impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzErfassungszugriff<M> {
@@ -317,7 +433,7 @@ impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzErfassungszugriff<M> 
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_erfassungsrecht()?;
+        ctx.fordere_modul_erfassen(M::KEY)?;
         if let Some(key) = M::KEY {
             ctx.fordere_modul_zugriff(&state.pool, key).await?;
         }
@@ -334,7 +450,7 @@ impl<M: ModulMarker> Deref for EinsatzErfassungszugriff<M> {
 }
 
 /// Wie [`EinsatzSchreibfreigabe`] (idempotenter Replay ohne vorgezogene Aktiv-Prüfung, mit
-/// voller Lese-Policy), nur mit `fordere_erfassungsrecht`: Org-Floor → Erfassungsrecht →
+/// voller Lese-Policy), nur mit `fordere_modul_erfassen`: Org-Floor → Erfassungsrecht →
 /// Modul-Gate `M` → `fordere_lesezugriff`. Der Handler ruft `fordere_aktiv` nach seinem
 /// Replay-Lookup und vor jedem echten Insert selbst auf.
 pub struct EinsatzErfassungsfreigabe<M: ModulMarker = OhneModul>(
@@ -347,7 +463,7 @@ impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzErfassungsfreigabe<M>
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_erfassungsrecht()?;
+        ctx.fordere_modul_erfassen(M::KEY)?;
         if let Some(key) = M::KEY {
             ctx.fordere_modul_zugriff(&state.pool, key).await?;
         }
@@ -363,19 +479,24 @@ impl<M: ModulMarker> Deref for EinsatzErfassungsfreigabe<M> {
     }
 }
 
-/// Wie [`EinsatzSchreibzugriff`], nur mit `fordere_einsatzleitung` statt
-/// `fordere_schreibrecht`: Org-Floor → Einsatzleitung → Modul-Gate `M` → `fordere_aktiv`.
-/// Für Aktionen, die allein der Einsatzleitung zustehen und einen aktiven Einsatz verlangen.
-/// Ein eigener Typ statt Schreibzugriff plus Prüfung im Rumpf, weil sonst Führungspersonal an
-/// einem abgeschlossenen Einsatz 409 statt 403 bekäme.
-pub struct EinsatzLeitungszugriff<M: ModulMarker = OhneModul>(pub EinsatzKontext, PhantomData<M>);
+/// Wie [`EinsatzSchreibzugriff`], nur mit dem Einzelrecht `R` statt des Modul-Schreibrechts:
+/// Org-Floor → `fordere_recht(R::RECHT)` → Modul-Gate `M` → `fordere_aktiv` (LLH-2282, Entwurf
+/// §5). Für Aktionen, die ein Recht der Einsatzverwaltung tragen (bei den mitgelieferten Rollen
+/// allein die Einsatzleitung) und einen aktiven Einsatz verlangen. Ein eigener Typ statt
+/// Schreibzugriff plus Prüfung im Rumpf, weil sonst eine Person ohne das Recht an einem
+/// abgeschlossenen Einsatz 409 statt 403 bekäme. Der Recht-Marker steht zuerst, der Modul-Marker
+/// als zweiter Typparameter (Wächter `tests/einsatz_kontext_guard.rs`).
+pub struct EinsatzLeitungszugriff<R: RechtMarker, M: ModulMarker = OhneModul>(
+    pub EinsatzKontext,
+    PhantomData<(R, M)>,
+);
 
-impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzLeitungszugriff<M> {
+impl<R: RechtMarker, M: ModulMarker> FromRequestParts<AppState> for EinsatzLeitungszugriff<R, M> {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_einsatzleitung()?;
+        ctx.fordere_recht(R::RECHT)?;
         if let Some(key) = M::KEY {
             ctx.fordere_modul_zugriff(&state.pool, key).await?;
         }
@@ -384,7 +505,7 @@ impl<M: ModulMarker> FromRequestParts<AppState> for EinsatzLeitungszugriff<M> {
     }
 }
 
-impl<M: ModulMarker> Deref for EinsatzLeitungszugriff<M> {
+impl<R: RechtMarker, M: ModulMarker> Deref for EinsatzLeitungszugriff<R, M> {
     type Target = EinsatzKontext;
     fn deref(&self) -> &EinsatzKontext {
         &self.0
@@ -392,7 +513,7 @@ impl<M: ModulMarker> Deref for EinsatzLeitungszugriff<M> {
 }
 
 /// Gate der Kopfdaten-, Einstellungs- und Führungsstellen-Routen: Org-Floor →
-/// `fordere_schreibrecht_oder_admin` → `fordere_aktiv`. Anders als [`EinsatzSchreibzugriff`] darf
+/// `incident:edit` oder Admin (LLH-2282) → `fordere_aktiv`. Anders als [`EinsatzSchreibzugriff`] darf
 /// hier auch der System-Admin der Einsatz-Org ohne Mitgliedschaft schreiben (der einer fremden
 /// Org nicht, LFH-1066); ein Modul-Gate gibt es nicht.
 pub struct EinsatzVerwaltungszugriff(pub EinsatzKontext);
@@ -402,7 +523,7 @@ impl FromRequestParts<AppState> for EinsatzVerwaltungszugriff {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let ctx = EinsatzKontext::from_request_parts(parts, state).await?;
-        ctx.fordere_schreibrecht_oder_admin()?;
+        ctx.fordere_recht_oder_admin(EinsatzRecht::Edit)?;
         ctx.fordere_aktiv()?;
         Ok(Self(ctx))
     }
@@ -416,7 +537,7 @@ impl Deref for EinsatzVerwaltungszugriff {
 }
 
 /// Gate der Führung je Einsatz (LLH-1491, Spec `instanz-fuehrung`, design.md D5): Schalter (sonst
-/// 404) → Org-Floor → Einsatzleitung oder System-Admin der Einsatz-Org → Lese-Policy. Bewusst
+/// 404) → Org-Floor → `incident:command` (LLH-2282) oder System-Admin der Einsatz-Org → Lese-Policy. Bewusst
 /// **ohne** `fordere_aktiv`: die Führung wird auch bedient, wenn eine andere Instanz führt oder
 /// der Einsatz abgeschlossen ist (Übergabe zur Verwahrung). Ein gekoppeltes Gerät bedient sie nie.
 pub struct EinsatzFuehrungszugriff(pub EinsatzKontext);
@@ -430,10 +551,7 @@ impl FromRequestParts<AppState> for EinsatzFuehrungszugriff {
         if ctx.geraet.is_some() {
             return Err(AppError::Forbidden);
         }
-        let admin = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-        if !admin {
-            ctx.fordere_einsatzleitung()?;
-        }
+        ctx.fordere_recht_oder_admin(EinsatzRecht::Command)?;
         ctx.fordere_lesezugriff()?;
         Ok(Self(ctx))
     }
@@ -446,12 +564,12 @@ impl Deref for EinsatzFuehrungszugriff {
     }
 }
 
-/// Gate des Notwegs „Weitere Einsatzleitung bestimmen“ (LLH-2198 D3, erweitert durch LLH-2283,
+/// Gate des Notwegs „Weitere Einsatzverwaltung bestimmen“ (LLH-2198 D3, erweitert durch LLH-2283,
 /// `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`, D1): Org-Floor →
 /// kein Gerät (403) → System-Admin oder Führungskraft der Einsatz-Org (sonst 403) → kein Spiegel
-/// (409) → `fordere_aktiv`. Bewusst ohne Einsatzleitung: der Weg ist genau für den Einsatz da,
-/// dessen Leitung nicht erreichbar ist. Ob das Ziel schon Leitung ist, prüft das Repo in seiner
-/// Schreibtransaktion (`repo::bestimme_einsatzleitung`).
+/// (409) → `fordere_aktiv`. Bewusst ohne Einsatzrecht: der Weg ist genau für den Einsatz da, in
+/// dem niemand Erreichbares mehr den Zugriff verwaltet (LLH-2282). Ob das Ziel die Rolle schon
+/// hat, prüft das Repo in seiner Schreibtransaktion (`repo::bestimme_einsatzleitung`).
 pub struct EinsatzNotwegzugriff(pub EinsatzKontext);
 
 /// Meldung des 409 am Spiegel (D1).
@@ -497,7 +615,8 @@ impl Deref for EinsatzNotwegzugriff {
 }
 
 /// Gate des Wiederöffnens (LLH-1814, Spec `einsatz-abschluss`, design.md D4): Org-Floor → kein
-/// Gerät (403) → Einsatzleitung oder System-Admin der Einsatz-Org (sonst 403) → Lese-Policy. Bewusst
+/// Gerät (403) → `incident:close` (LLH-2282) oder System-Admin der Einsatz-Org (sonst 403) →
+/// Lese-Policy. Bewusst
 /// **ohne** `fordere_aktiv`: es wirkt gerade am abgeschlossenen Einsatz. Frist, Zustand und
 /// Spiegel prüft der Repo-Vorgang `repo::wiedereroeffnen` in seiner Transaktion.
 pub struct EinsatzWiedereroeffnungszugriff(pub EinsatzKontext);
@@ -521,10 +640,7 @@ impl EinsatzWiedereroeffnungszugriff {
         if ctx.geraet.is_some() {
             return Err(AppError::Forbidden);
         }
-        let admin = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-        if !admin {
-            ctx.fordere_einsatzleitung()?;
-        }
+        ctx.fordere_recht_oder_admin(EinsatzRecht::Close)?;
         ctx.fordere_lesezugriff()
     }
 }

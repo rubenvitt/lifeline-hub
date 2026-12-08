@@ -9,6 +9,7 @@ use crate::auth::session::{self, SichererTransport, SESSION_COOKIE};
 use crate::einsatz::berechtigung::gesperrt_fuer_geraet;
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
+use crate::einsatz::recht::{GeraeteKoppeln, RechtMarker};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self, KopplungAnzeige, NeueKopplung};
@@ -70,13 +71,14 @@ pub struct KopplungMitCode {
     pub code: KopplungsCode,
 }
 
-/// GET /api/incidents/{id}/devices — alle Kopplungen und die Modulsperren je Ansicht. Nur die
-/// Einsatzleitung; auch nach Abschluss lesbar, solange der Einsatz lesbar ist.
+/// GET /api/incidents/{id}/devices — alle Kopplungen und die Modulsperren je Ansicht. Nur mit
+/// `incident:devices` (LLH-2282; mitgeliefert nur die Einsatzleitung); auch nach Abschluss
+/// lesbar, solange der Einsatz lesbar ist.
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<GeraeteUebersicht>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(GeraeteKoppeln::RECHT)?;
     let kopplungen = repo::liste(&state.pool, ctx.einsatz.id).await?;
     let mut sperren = Vec::new();
     for ansicht in Funktionsansicht::ALLE
@@ -222,7 +224,7 @@ async fn stelle_pruefen(
 /// Einsatzleitung eines aktiven Einsatzes. Schreibt einen System-Eintrag ins ETB.
 pub async fn anlegen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     JsonBody(body): JsonBody<NeueKopplungBody>,
 ) -> Result<(StatusCode, Json<KopplungMitCode>), AppError> {
     let ansicht = Funktionsansicht::parse(&body.ansicht)
@@ -246,6 +248,11 @@ pub async fn anlegen(
             ansicht.label()
         )));
     }
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0170).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &ansicht.rechte(),
+        &format!("Die Ansicht {}", ansicht.label()),
+    )?;
     let einsatz_id = ctx.einsatz.id;
     let (stelle, stelle_name) = match (ansicht.stellenart(), body.stelle_id) {
         // Wahlweise Stelle (Verpflegung, LLH-1048): ohne sie einsatzweit.
@@ -355,11 +362,17 @@ async fn lade_geraet(
 /// geleert). Der alte Code verfällt; beim Einlösen des neuen enden die alten Sitzungen.
 pub async fn code_ausstellen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<KopplungMitCode>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+    let k = lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+
+    // Ein neuer Code gibt die Ansicht neu aus: dieselbe Grenze wie beim Anlegen (LLH-2282).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &k.ansicht.rechte(),
+        &format!("Die Ansicht {}", k.ansicht.label()),
+    )?;
     let von = ctx.benutzer.id;
     let (code, laeuft_ab_at) = crate::write_retry!(&state.pool, |conn| {
         repo::code_ausstellen(conn, kopplung_id, von).await
@@ -392,12 +405,18 @@ pub struct VerlaengernBody {
 /// POST /api/incidents/{id}/devices/{gid}/extend — neues Ende (höchstens 72 h ab jetzt).
 pub async fn verlaengern(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<VerlaengernBody>,
 ) -> Result<Json<KopplungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+    let k = lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+
+    // Verlängern hält die Ansicht am Leben: dieselbe Grenze wie beim Anlegen (LLH-2282).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &k.ansicht.rechte(),
+        &format!("Die Ansicht {}", k.ansicht.label()),
+    )?;
     let ende = ende_aus(Some(&body.laeuft_ab_at))?;
     let von = ctx.benutzer.id;
     crate::write_retry!(&state.pool, |conn| {
@@ -414,7 +433,7 @@ pub async fn verlaengern(
 /// erlaubt wäre sinnlos: dort ist jede Kopplung schon beendet, deshalb der Leitungszugriff.
 pub async fn widerrufen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<GeraeteKoppeln>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<KopplungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;

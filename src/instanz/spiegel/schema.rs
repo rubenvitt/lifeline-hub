@@ -79,7 +79,7 @@ pub const VERWEISE_OHNE_FK: &[VerweisOhneFk] = &[
         "dokument_eingang",
         "eingang_anzeige_id",
         ZielOhneFk::Kein(
-            "QR-Anzeige gilt nur an der Instanz, die sie zeigt (LLH-2292, ADR-0170); am Spiegel nur Nachweis",
+            "QR-Anzeige gilt nur an der Instanz, die sie zeigt (LLH-2292, ADR-0173); am Spiegel nur Nachweis",
         ),
     ),
     v(
@@ -189,6 +189,13 @@ pub const VERWEISE_OHNE_FK: &[VerweisOhneFk] = &[
         ZielOhneFk::QualiListe,
     ),
     v("lage_snapshot", "daten", ZielOhneFk::SnapshotBilder),
+    // Eigene Einsatzrolle beim Führer (LLH-2282, Entwurf §7): nur informativ, am Spiegel gibt es
+    // die Rolle nicht; Name und Rechte reisen als Abzug in derselben Zeile.
+    v(
+        "einsatz_mitgliedschaft",
+        "rolle_id",
+        ZielOhneFk::Kein("Einsatzrolle der führenden Instanz, nur informativ"),
+    ),
 ];
 
 const fn v(tabelle: &'static str, spalte: &'static str, ziel: ZielOhneFk) -> VerweisOhneFk {

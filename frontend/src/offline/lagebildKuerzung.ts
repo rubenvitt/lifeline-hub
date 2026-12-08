@@ -150,6 +150,9 @@ export const MITGLIED_AUF_DER_PLATTE = {
   fuehrungsfunktion: 'behalten',
   fuehrungsstelle: 'behalten',
   fuehrungsstelle_anzeige: 'behalten',
+  rolle_id: 'behalten',
+  rolle_name: 'behalten',
+  rechte: 'behalten',
   zugewiesen_at: 'behalten',
 } as const satisfies Record<keyof MitgliedAnzeige, 'behalten' | 'auslassen'>;
 

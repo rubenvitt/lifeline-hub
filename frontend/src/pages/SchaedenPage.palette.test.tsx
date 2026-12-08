@@ -11,6 +11,7 @@ import type { TastaturAktionen } from '../command-palette/typen';
 import SchaedenPage from './SchaedenPage';
 import { benutzerFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * „Neue Zeile" an einer echten Modulseite — mit demselben Rechte-Riegel wie der Knopf daneben.
@@ -47,10 +48,15 @@ const einsatzAktiv = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   org_id: 5,
   org_name: 'DRK Musterstadt',
 };
-const einsatzBeobachter = { ...einsatzAktiv, meine_rolle: 'beobachter' };
+const einsatzBeobachter = {
+  ...einsatzAktiv,
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+};
 
 const einSchaden = {
   id: 10,

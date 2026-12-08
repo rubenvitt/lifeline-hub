@@ -1,4 +1,4 @@
-//! Zugang ohne Konto zum Dokumenten-Eingang (LLH-2292, ADR-0170): ein Code der QR-Anzeige als
+//! Zugang ohne Konto zum Dokumenten-Eingang (LLH-2292, ADR-0173): ein Code der QR-Anzeige als
 //! `Authorization: Bearer llh_de_…`. Er öffnet allein `GET` und `POST`
 //! `/api/external/v1/document-inbox`; jede andere Route verlangt weiter `CurrentUser`.
 //!

@@ -16,6 +16,7 @@ import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
 import { setzeViewportBreite, setzeViewportZurueck } from '../test/viewport';
 import { erwarteNichtGefunden } from '../test/nichtGefunden';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsaetze');
 vi.mock('../api/lageberichte');
@@ -75,7 +76,12 @@ describe('LageberichtDetailPage — Deeplink-Robustheit (LFH-25)', () => {
     knopf: 'Zu den Lageberichten',
     liste: 'LB-LISTE',
   };
-  const einsatzAktiv = { id: 1, status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatzAktiv = {
+    id: 1,
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
 
   it('zeigt bei ungültiger Lagebericht-ID das Muster statt still auf die Liste umzuleiten', async () => {
     const { router } = renderBei('/einsaetze/1/lageberichte/abc');
@@ -107,6 +113,7 @@ describe('LageberichtDetailPage — Deeplink-Robustheit (LFH-25)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(bericht() as never);
@@ -124,6 +131,7 @@ describe('LageberichtDetailPage — Deeplink-Robustheit (LFH-25)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(bericht() as never);
@@ -147,6 +155,7 @@ describe('LageberichtDetailPage — gescheitertes Fortschreiben (LFH-1077)', () 
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(bericht() as never);
@@ -221,6 +230,7 @@ describe('LageberichtDetailPage — Zeitstand (LFH-350 · H60)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(einsaetzeApi.ladeEinstellungen).mockResolvedValue({
@@ -278,6 +288,7 @@ describe('LageberichtDetailPage — Zeitstand im Entwurf (LFH-499)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     renderMitZone('/einsaetze/1/lageberichte/9');
@@ -294,6 +305,7 @@ describe('LageberichtDetailPage — Zeitstand im Entwurf (LFH-499)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
       bezeichnung: 'Übung',
     } as never);
     renderMitZone('/einsaetze/1/lageberichte/9');
@@ -320,6 +332,7 @@ describe('LageberichtDetailPage — gescheiterte Freigabe (LFH-535)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(
@@ -438,6 +451,7 @@ describe('LageberichtDetailPage — Druckwurzel (LFH-71)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
   });
@@ -491,6 +505,7 @@ describe('LageberichtDetailPage — Druckkopf (LFH-22)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(bericht() as never);
@@ -554,6 +569,7 @@ describe('LageberichtDetailPage — Entwurfsdruck (LFH-731)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(einsaetzeApi.ladeEinstellungen).mockResolvedValue({
@@ -619,6 +635,7 @@ describe('LageberichtDetailPage — Übernahmen (LFH-869)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(einsaetzeApi.ladeModulFreigaben).mockResolvedValue(freigabenFixture());
@@ -655,6 +672,7 @@ describe('LageberichtDetailPage — Nebenwege im Kopf (LFH-1079)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
   });
@@ -721,6 +739,7 @@ describe('LageberichtDetailPage — Verteiler (LLH-1172)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     server.use(
@@ -806,6 +825,7 @@ describe('LageberichtDetailPage — Verlassen-Schutz (LLH-1351)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(
@@ -1040,6 +1060,7 @@ describe('LageberichtDetailPage — Stand der Übernahme (LLH-1357)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(einsaetzeApi.ladeModulFreigaben).mockResolvedValue(freigabenFixture());
@@ -1145,6 +1166,7 @@ describe('LageberichtDetailPage — Senden (LLH-2093)', () => {
       id: 1,
       status: 'aktiv',
       meine_rolle: meineRolle,
+      meine_rechte: rechteFuer(meineRolle),
       bezeichnung: 'Übung',
     } as never);
     vi.mocked(lageberichteApi.ladeLagebericht).mockResolvedValue(bericht() as never);

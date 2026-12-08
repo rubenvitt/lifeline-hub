@@ -37,6 +37,7 @@ import {
   schreibaktionEinreihen,
   schreibaktionenLaden,
 } from '../../offline/queue';
+import { rechteFuer } from '../../test/rechte';
 
 // `BrSwitcher` feuert eine eigene `listeBr`-Query ohne MSW-Handler (`onUnhandledFrame: 'error'`);
 // diese Datei testet die Seiten-Komposition, nicht den Switcher.
@@ -53,7 +54,12 @@ beforeEach(() => {
 });
 
 function einsatz(over: Partial<EinsatzAnzeige> = {}): EinsatzAnzeige {
-  return einsatzFixture({ bezeichnung: 'Test-Einsatz', meine_rolle: 'fuehrungspersonal', ...over });
+  return einsatzFixture({
+    bezeichnung: 'Test-Einsatz',
+    meine_rolle: 'fuehrungspersonal',
+    meine_rechte: rechteFuer('fuehrungspersonal'),
+    ...over,
+  });
 }
 
 type EinheitEingabe = Omit<BrEinheitKurz, 'fahrzeuge' | 'unangemeldet'> &
@@ -510,7 +516,11 @@ describe('BrDetailPage – Schreibschutz (LFH-14)', () => {
     const frei = einheit({ id: 30, name: 'Einheit Frei', aktueller_br_id: null });
 
     server.use(
-      http.get('/api/incidents/1', () => HttpResponse.json(einsatz({ meine_rolle: 'beobachter' }))),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(
+          einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+        ),
+      ),
       http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
       http.get('/api/incidents/1/units', () => HttpResponse.json([frei])),
       http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),
@@ -1316,7 +1326,7 @@ describe('BrDetailPage — Raumdaten in der Ansicht bearbeiten (LFH-1147, LLH-19
       http.get('/api/incidents/1', () =>
         stand.scheitert === 'einsatz'
           ? HttpResponse.json({ error: 'kaputt' }, { status: 500 })
-          : HttpResponse.json(einsatz({ meine_rolle: rolle })),
+          : HttpResponse.json(einsatz({ meine_rolle: rolle, meine_rechte: rechteFuer(rolle) })),
       ),
       http.get('/api/incidents/1/staging-areas/1', async () => {
         stand.gets += 1;
@@ -1716,7 +1726,12 @@ describe('BrDetailPage — Material am Ort (LLH-1225 D13)', () => {
     const gesendet: { url: string; body: unknown }[] = [];
     server.use(
       http.get('/api/incidents/1', () =>
-        HttpResponse.json(einsatz({ meine_rolle: rolle as EinsatzAnzeige['meine_rolle'] })),
+        HttpResponse.json(
+          einsatz({
+            meine_rolle: rolle as EinsatzAnzeige['meine_rolle'],
+            meine_rechte: rechteFuer(rolle),
+          }),
+        ),
       ),
       http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
       http.get('/api/incidents/1/staging-areas', () =>
@@ -2389,7 +2404,7 @@ describe('BrDetailPage — Verlauf (LLH-1095 D12)', () => {
 
   it('steht auch ohne Schreibrecht zur Verfügung', async () => {
     stelleVerlaufBereit(() => HttpResponse.json(VERLAUF), {
-      einsatzDaten: einsatz({ meine_rolle: 'beobachter' }),
+      einsatzDaten: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
     });
     renderBrDetail();
     await screen.findByText('1. Zug');
@@ -2478,7 +2493,9 @@ describe('BrDetailPage — „Eintreffen buchen“ im Kopf (LLH-1075, design.md 
 
   function seite(br: BrDetail, rolle: EinsatzAnzeige['meine_rolle'] = 'fuehrungspersonal') {
     server.use(
-      http.get('/api/incidents/1', () => HttpResponse.json(einsatz({ meine_rolle: rolle }))),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(einsatz({ meine_rolle: rolle, meine_rechte: rechteFuer(rolle) })),
+      ),
       http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
       http.get('/api/incidents/1/units', () =>
         HttpResponse.json([einheit({ id: 30, name: 'Zug Nord' })]),
@@ -3279,7 +3296,9 @@ describe('BrDetailPage — Auf Karte verorten (LLH-1107)', () => {
     } = {},
   ) {
     server.use(
-      http.get('/api/incidents/1', () => HttpResponse.json(einsatz({ meine_rolle: rolle }))),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(einsatz({ meine_rolle: rolle, meine_rechte: rechteFuer(rolle) })),
+      ),
       http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(br)),
       http.get('/api/incidents/1/units', () => HttpResponse.json([])),
       http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),

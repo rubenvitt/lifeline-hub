@@ -306,14 +306,14 @@ pub(crate) struct KopfZeile {
     /// Zählt jede Änderung der Planung (LLH-1610), anders als `version` nicht nur den Kopf.
     stand: i64,
     bezeichnung: String,
-    einsatzart: String,
-    ort: Option<String>,
-    ort_lat: Option<f64>,
-    ort_lon: Option<f64>,
-    von: String,
-    bis: String,
-    max_dienst_min: Option<i64>,
-    min_ruhe_min: Option<i64>,
+    pub(super) einsatzart: String,
+    pub(super) ort: Option<String>,
+    pub(super) ort_lat: Option<f64>,
+    pub(super) ort_lon: Option<f64>,
+    pub(super) von: String,
+    pub(super) bis: String,
+    pub(super) max_dienst_min: Option<i64>,
+    pub(super) min_ruhe_min: Option<i64>,
     angelegt_at: String,
     uebernommen_at: Option<String>,
     uebernahme_einsatz: Option<i64>,
@@ -398,7 +398,11 @@ impl KopfZeile {
     }
 }
 
-async fn kopf_tx(conn: &mut SqliteConnection, org_id: i64, id: i64) -> Result<KopfZeile, AppError> {
+pub(super) async fn kopf_tx(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+) -> Result<KopfZeile, AppError> {
     sqlx::query_as(SELECT_KOPF)
         .bind(id)
         .bind(org_id)

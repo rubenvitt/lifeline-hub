@@ -129,6 +129,7 @@ modul_marker! {
     Evakuierung => "evakuierung",
     Verpflegung => "verpflegung",
     WetterPegel => "wetter-pegel",
+    LageDashboard => "lage-dashboard",
     Schaeden => "schaeden",
     Tiere => "tiere",
     Bereitstellungsraeume => "bereitstellungsraeume",
@@ -415,6 +416,7 @@ mod tests {
     #[test]
     fn marker_key_werte_stimmen() {
         assert_eq!(Meldungen::KEY, Some("meldungen"));
+        assert_eq!(LageDashboard::KEY, Some("lage-dashboard"));
         assert_eq!(Lagemeldungen::KEY, Some("lagemeldungen"));
         assert_eq!(Auftraege::KEY, Some("auftraege"));
         assert_eq!(Lagebesprechung::KEY, Some("lagebesprechung"));

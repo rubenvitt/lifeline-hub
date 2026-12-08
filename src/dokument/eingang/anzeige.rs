@@ -1,4 +1,4 @@
-//! QR-Anzeige für Externe (LLH-2292, ADR-0170): wechselnde Codes, gespeichert nur als SHA-256.
+//! QR-Anzeige für Externe (LLH-2292, ADR-0173): wechselnde Codes, gespeichert nur als SHA-256.
 //!
 //! Lebenslauf einer Anzeige (Entwurf, „Gültigkeit eines Codes“):
 //! - **Öffnen** legt immer eine neue Anzeige an (ETB-Eintrag); sie wird nie wieder aufgenommen.
@@ -32,7 +32,7 @@ macro_rules! anzeige_nimmt_an {
 
 /// Ohne Ablauf und Zähler: was die Ablage beim Schreiben noch einmal prüft (`repo::ablegen`).
 /// Ein Upload, der vor dem Sperren der Anzeige oder dem Abschluss des Einsatzes begann, wird so
-/// nicht mehr angenommen („sofort“, ADR-0170); nur der Ablauf des Codes bleibt nachsichtig.
+/// nicht mehr angenommen („sofort“, ADR-0173); nur der Ablauf des Codes bleibt nachsichtig.
 pub(super) const ANZEIGE_NIMMT_AN: &str = anzeige_nimmt_an!();
 
 /// Bedingung eines Codes, der annimmt; erwartet die Aliasse `c` (Code), `a` (Anzeige) und `e`

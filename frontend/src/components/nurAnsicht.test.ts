@@ -1,106 +1,96 @@
 import { describe, expect, it } from 'vitest';
+import { rechteFuer } from '../test/rechte';
 import {
   einsatzRechteGrund,
+  fehlendesRechtGrund,
   MODUL_PERSONAL_GESPERRT,
   MODULE_PERSONAL_FAHRZEUGE_GESPERRT,
   modulSperre,
   NUR_ADMIN,
-  NUR_LEITUNG_FUEHRUNG_MITARBEIT,
-  NUR_LEITUNG_FUEHRUNG_ORG_ADMIN,
-  NUR_LEITUNG_ORG_ADMIN,
+  NUR_ERFASSEN,
 } from './nurAnsicht';
 
-describe('nurAnsicht (LFH-1078)', () => {
-  it('nennt die Rollen mit den Namen des Rollen-Vokabulars (LLH-1818)', () => {
+const spiegel = {
+  gegenstelle: 'ELW 1',
+  beendet: false,
+  antraege_ausstehend: 0,
+  antraege_abgelehnt: 0,
+  bruchstelle: 0,
+};
+
+describe('nurAnsicht (LFH-1078, LLH-2282)', () => {
+  it('nennt das fehlende Recht mit den Namen des Rollen-Vokabulars', () => {
     expect(NUR_ADMIN).toBe('nur System-Admin');
-    expect(NUR_LEITUNG_FUEHRUNG_MITARBEIT).toBe(
-      'nur Einsatzverwaltung, Führungspersonal und Mitarbeit',
+    expect(fehlendesRechtGrund('incident:members')).toBe('ohne Recht „Zugriff verwalten“');
+    expect(fehlendesRechtGrund('incident:devices')).toBe('ohne Recht „Geräte koppeln“');
+    expect(fehlendesRechtGrund('lagekarte')).toBe('ohne Schreibrecht in Lagekarte');
+    expect(fehlendesRechtGrund('etb', 'record')).toBe('ohne Erfassungsrecht in ETB');
+    expect(fehlendesRechtGrund(null)).toBe('ohne Schreibrecht');
+    // Die nicht ausblendbaren Module tragen keine Modulrechte: dort fehlt `incident:edit`.
+    expect(fehlendesRechtGrund('einsatz-einstellungen')).toBe(
+      'ohne Recht „Kopfdaten und Einstellungen“',
     );
-    expect(NUR_LEITUNG_ORG_ADMIN).toBe('nur Einsatzverwaltung oder System-Admin der Organisation');
-    expect(NUR_LEITUNG_FUEHRUNG_ORG_ADMIN).toBe(
-      'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation',
-    );
+    expect(fehlendesRechtGrund('einsatzdaten')).toBe('ohne Recht „Kopfdaten und Einstellungen“');
   });
 
-  it('nennt beim abgeschlossenen Einsatz den Abschluss, sonst die Rolle', () => {
-    expect(einsatzRechteGrund('abgeschlossen')).toBe('Einsatz abgeschlossen');
-    expect(einsatzRechteGrund('aktiv')).toBe('nur Einsatzverwaltung und Führungspersonal');
+  it('nennt beim abgeschlossenen Einsatz den Abschluss, sonst das Recht', () => {
+    expect(einsatzRechteGrund('abgeschlossen', 'lagekarte')).toBe('Einsatz abgeschlossen');
+    expect(einsatzRechteGrund('aktiv', 'lagekarte')).toBe('ohne Schreibrecht in Lagekarte');
+    expect(
+      einsatzRechteGrund(
+        { status: 'aktiv', spiegel: null, meine_rechte: rechteFuer('beobachter') },
+        'incident:helpers',
+      ),
+    ).toBe('ohne Recht „Helfer einladen und bestätigen“');
   });
 
-  it('sagt der Mitarbeit, dass sie nur erfasst (LLH-1817)', () => {
+  it('sagt, wer im Modul nur erfasst, dass er nur erfasst (LLH-1817)', () => {
     const mitarbeit = {
       status: 'aktiv' as const,
       spiegel: null,
-      meine_rolle: 'mitarbeit' as const,
+      meine_rechte: rechteFuer('mitarbeit'),
     };
-    expect(einsatzRechteGrund(mitarbeit)).toBe('als Mitarbeit nur erfassen');
-    expect(einsatzRechteGrund(mitarbeit, 'nur Einsatzverwaltung')).toBe(
-      'als Mitarbeit nur erfassen',
+    expect(NUR_ERFASSEN).toBe('nur erfassen');
+    expect(einsatzRechteGrund(mitarbeit, 'etb')).toBe('nur erfassen');
+    expect(einsatzRechteGrund(mitarbeit, 'meldungen')).toBe('nur erfassen');
+    // Je Modul: in der Lagekarte erfasst die Mitarbeit nichts, dort fehlt das Schreibrecht.
+    expect(einsatzRechteGrund(mitarbeit, 'lagekarte')).toBe('ohne Schreibrecht in Lagekarte');
+    // Ein Recht auf den Einsatz bleibt das fehlende Recht.
+    expect(einsatzRechteGrund(mitarbeit, 'incident:members')).toBe(
+      'ohne Recht „Zugriff verwalten“',
     );
-    // Abschluss und Spiegel gehen vor: dort gilt der Grund für jede Rolle.
-    expect(einsatzRechteGrund({ ...mitarbeit, status: 'abgeschlossen' })).toBe(
+    // Abschluss und Spiegel gehen vor: dort gilt der Grund für jedes Recht.
+    expect(einsatzRechteGrund({ ...mitarbeit, status: 'abgeschlossen' }, 'etb')).toBe(
       'Einsatz abgeschlossen',
     );
-    expect(
-      einsatzRechteGrund({
-        ...mitarbeit,
-        spiegel: {
-          gegenstelle: 'ELW 1',
-          beendet: false,
-          antraege_ausstehend: 0,
-          antraege_abgelehnt: 0,
-          bruchstelle: 0,
-        },
-      }),
-    ).toBe('Spiegel von ELW 1');
-    expect(einsatzRechteGrund({ ...mitarbeit, meine_rolle: 'beobachter' })).toBe(
-      'nur Einsatzverwaltung und Führungspersonal',
+    expect(einsatzRechteGrund({ ...mitarbeit, spiegel }, 'etb')).toBe('Spiegel von ELW 1');
+    expect(einsatzRechteGrund({ ...mitarbeit, meine_rechte: [] }, 'etb')).toBe(
+      'ohne Schreibrecht in ETB',
+    );
+    // Fehlt schon das Erfassen (Chat, ETB), heißt es so.
+    expect(einsatzRechteGrund({ ...mitarbeit, meine_rechte: [] }, 'chat', 'record')).toBe(
+      'ohne Erfassungsrecht in Chat',
     );
   });
 
-  it('nennt am Spiegel die führende Instanz, auch im abgeschlossenen Einsatz (LLH-1492)', () => {
-    const spiegel = {
-      gegenstelle: 'ELW 1',
-      beendet: false,
-      antraege_ausstehend: 0,
-      antraege_abgelehnt: 0,
-      bruchstelle: 0,
-    };
-    expect(einsatzRechteGrund({ status: 'aktiv', spiegel })).toBe('Spiegel von ELW 1');
-    expect(einsatzRechteGrund({ status: 'abgeschlossen', spiegel })).toBe('Spiegel von ELW 1');
-    expect(einsatzRechteGrund({ status: 'aktiv', spiegel: null })).toBe(
-      'nur Einsatzverwaltung und Führungspersonal',
-    );
-  });
-
-  it('nimmt den Rollentext der Fläche, am Spiegel bleibt die führende Instanz (LLH-1675)', () => {
-    const spiegel = {
-      gegenstelle: 'ELW 1',
-      beendet: false,
-      antraege_ausstehend: 0,
-      antraege_abgelehnt: 0,
-      bruchstelle: 0,
-    };
-    expect(einsatzRechteGrund({ status: 'aktiv', spiegel: null }, NUR_LEITUNG_ORG_ADMIN)).toBe(
-      'nur Einsatzverwaltung oder System-Admin der Organisation',
-    );
-    expect(einsatzRechteGrund({ status: 'aktiv', spiegel }, NUR_LEITUNG_ORG_ADMIN)).toBe(
+  it('nennt am Spiegel die führende Instanz, auch im abgeschlossenen Einsatz (LLH-1492, LLH-1675)', () => {
+    expect(einsatzRechteGrund({ status: 'aktiv', spiegel }, 'lagekarte')).toBe('Spiegel von ELW 1');
+    expect(einsatzRechteGrund({ status: 'abgeschlossen', spiegel }, 'lagekarte')).toBe(
       'Spiegel von ELW 1',
     );
-    expect(einsatzRechteGrund('abgeschlossen', NUR_LEITUNG_ORG_ADMIN)).toBe(
-      'Einsatz abgeschlossen',
+    expect(einsatzRechteGrund({ status: 'aktiv', spiegel }, 'incident:modules')).toBe(
+      'Spiegel von ELW 1',
     );
   });
 
   it('bleibt bei wenigen Wörtern', () => {
     for (const grund of [
-      einsatzRechteGrund('abgeschlossen'),
-      einsatzRechteGrund('aktiv'),
+      einsatzRechteGrund('abgeschlossen', null),
+      einsatzRechteGrund('aktiv', 'bereitstellungsraeume'),
+      fehlendesRechtGrund('incident:close'),
+      fehlendesRechtGrund('incident:privacy'),
       NUR_ADMIN,
-      NUR_LEITUNG_FUEHRUNG_ORG_ADMIN,
-      NUR_LEITUNG_ORG_ADMIN,
     ])
-      // Sieben statt fünf Wörter, seit „Org-Admin“ „System-Admin der Organisation“ heißt (LLH-1818).
       expect(grund.split(' ').length).toBeLessThanOrEqual(7);
   });
 });

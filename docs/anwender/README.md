@@ -66,6 +66,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Einstellungen und Verwaltung | [Einstellungen des Einsatzes und Module](kapitel/einsatz-einstellungen.md) | Führung |
 | Einstellungen und Verwaltung | [Einsatz abschließen und Einsatzbericht](kapitel/einsatzabschluss.md) | Führung |
 | Einstellungen und Verwaltung | [Stammdaten](kapitel/stammdaten.md) | Administration |
+| Einstellungen und Verwaltung | [Einsatzrollen](kapitel/einsatzrollen.md) | Administration |
 | Einstellungen und Verwaltung | [Verwaltung](kapitel/verwaltung.md) | Administration |
 | Einstellungen und Verwaltung | [Karten](kapitel/karten.md) | Administration |
 | Einstellungen und Verwaltung | [Benutzer](kapitel/benutzer.md) | Administration |

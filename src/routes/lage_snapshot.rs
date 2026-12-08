@@ -6,6 +6,7 @@
 use crate::app::AppState;
 use crate::einsatz::kontext::{EinsatzKontext, EinsatzLesezugriff, EinsatzSchreibzugriff};
 use crate::einsatz::modul::Lagekarte;
+use crate::einsatz::recht::EinsatzRecht;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::lage_snapshot::{repo, LageSnapshotAnzeige, LageSnapshotDokument};
@@ -92,6 +93,7 @@ async fn redigiere_nach_modulrechten(
         return Ok(());
     };
     for (feld, modul) in REDIGIERBARE_MODUL_FELDER {
+        // Leseweg: Felder der Antwort nach Freigabe leeren.
         match ctx.fordere_modul_zugriff(&state.pool, modul).await {
             Ok(()) => {}
             Err(AppError::Forbidden) => {
@@ -144,14 +146,15 @@ pub async fn patch(
     Ok(Json(dok))
 }
 
-/// DELETE /api/incidents/{id}/situation-snapshots/{sid} — Dokumenten-Vernichtung. Nur Einsatzleitung
-/// (`fordere_einsatzleitung`, über das Schreib-Gate hinaus). Unbekannte id → 404.
+/// DELETE /api/incidents/{id}/situation-snapshots/{sid} — Dokumenten-Vernichtung. Über das
+/// Schreib-Gate hinaus `incident:privacy` (LLH-2282, Entwurf §1; bei den mitgelieferten Rollen
+/// nur die Einsatzleitung). Unbekannte id → 404.
 pub async fn loeschen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Lagekarte>,
     PfadParam((_id, sid)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     let einsatz_id = ctx.einsatz.id;
     if !repo::loesche(&state.pool, einsatz_id, sid).await? {
         return Err(AppError::NotFound);

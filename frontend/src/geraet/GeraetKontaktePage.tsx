@@ -236,7 +236,7 @@ export default function GeraetKontaktePage() {
     (v) => v.antrag != null || v.aktion.daten.versorgende_einheit_id === einheitId,
   );
   // Am Spiegel wird die Erfassung zum Antrag (LLH-1492, D13).
-  const darfErfassen = darfBeantragen(einsatzQuery.data) && stelle != null;
+  const darfErfassen = darfBeantragen(einsatzQuery.data, 'personen') && stelle != null;
 
   // Die eigenen vorgemerkten Kontakte stehen auch ohne geladenen Stand (LLH-2376).
   const vorgemerkteZeilen = eigeneVorgemerkt.map((v) => (

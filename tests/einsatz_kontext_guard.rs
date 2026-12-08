@@ -16,6 +16,7 @@
 //! `regex`-Dependency (das Projekt hält die Abhängigkeiten schlank).
 
 use lifeline_hub::einsatz::modul::key_fuer_pfad;
+use lifeline_hub::einsatz::recht::EinsatzRecht;
 use std::fs;
 
 /// Module, deren einsatz-gebundene Handler in der LFH-121/LFH-230-**Teil**migration
@@ -30,7 +31,8 @@ use std::fs;
 /// einsatz-Routen: den Gate-Extractor ziehen (nicht eintragen).
 const DEFERRED_MODULE: &[&str] = &[];
 
-/// Extractor-Typen, die ein Gate strukturell erzwingen (LFH-230). Neue Variante
+/// Extractor-Typen, die ein Gate strukturell erzwingen (LFH-230). Sie entscheiden seit LLH-2282
+/// über Einzelrechte (`src/einsatz/recht.rs`), nie über den Rollennamen. Neue Variante
 /// (z. B. `EinsatzEinsatzleitung`) beim Einführen hier ergänzen.
 const SANKTIONIERTE_GATES: &[&str] = &[
     "EinsatzLesezugriff",
@@ -54,19 +56,19 @@ const SANKTIONIERTE_GATES: &[&str] = &[
 /// Gate — z. B. DSGVO-Carve-outs (`aufbewahrungsfrist_setzen`), die auch auf einem
 /// abgelaufenen Einsatz laufen müssen. Jeder Eintrag braucht eine Begründung.
 const ORG_FLOOR_AUSNAHME: &[(&str, &str)] = &[
-    // Admin ODER Einsatzleitung, auch an einem Einsatz mit abgelaufener Frist, den das
+    // Admin ODER `incident:retention`, auch an einem Einsatz mit abgelaufener Frist, den das
     // Lese-Gate hart sperrt. Die Prüfung steht im Rumpf.
     ("einsatz", "aufbewahrungsfrist_setzen"),
     // Wie die Frist: die Nachbereitung eines abgeschlossenen Einsatzes (LLH-1494).
     ("einsatz", "nachbereitung_setzen"),
-    // LFH-749: dasselbe je Datenkategorie — Admin ODER Einsatzleitung, auch an einem Einsatz
+    // LFH-749: dasselbe je Datenkategorie — Admin ODER `incident:retention`, auch an einem Einsatz
     // mit abgelaufener Frist; die Zustandsprüfungen stehen im Repo.
     ("einsatz", "kategorie_frist_setzen"),
     // LFH-749: Lesen der Kategorie-Fristen — wer den Einsatz lesen darf, dazu Admin ODER
-    // Einsatzleitung auch an einem gesperrten Einsatz (wie der Frist-PUT); kein Personenbezug.
+    // `incident:retention` auch an einem gesperrten Einsatz (wie der Frist-PUT); kein Personenbezug.
     // Die Prüfung steht im Rumpf.
     ("einsatz", "kategorien_lesen"),
-    // Admin ODER Einsatzleitung plus aktiver Einsatz; kein Gate-Typ bildet das ab, die
+    // Admin ODER `incident:modules` plus aktiver Einsatz; kein Gate-Typ bildet das ab, die
     // Prüfung steht im Rumpf.
     ("einsatz", "modul_override_setzen"),
 ];
@@ -94,22 +96,22 @@ const LESE_GATE_SCHREIBT: &[(&str, &str, &str)] = &[
     (
         "einsatz_anbindungen",
         "freigeben",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "einsatz_anbindungen",
         "freigabe_beenden",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "lagebild_extern",
         "anlegen",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "lagebild_extern",
         "widerrufen",
-        "Einsatzleitung und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
+        "`incident:sharing` und aktiver Einsatz über `fordere_freigabe_moeglich`, am Spiegel als Antrag",
     ),
     (
         "instanz",
@@ -140,6 +142,55 @@ const ERFASSUNGS_HANDLER: &[(&str, &str)] = &[
 
 /// Die Gate-Typen des Erfassens; nur an [`ERFASSUNGS_HANDLER`].
 const ERFASSUNGS_GATES: &[&str] = &["EinsatzErfassungszugriff", "EinsatzErfassungsfreigabe"];
+
+/// Die Recht-Marker (`RechtMarker`) aus `src/einsatz/recht.rs` (LLH-2282, Entwurf §5): der erste
+/// Typparameter von `EinsatzLeitungszugriff<R, M>` muss einer dieser Namen sein, der zweite ist der
+/// Modul-Marker (ohne ihn `OhneModul`).
+const RECHT_MARKER: &[(&str, EinsatzRecht)] = lifeline_hub::einsatz::recht::RECHT_MARKER;
+
+/// Welcher Handler mit `EinsatzLeitungszugriff` welches Einzelrecht fordert (Entwurf §1, Tabelle
+/// „Was hinter den Einzelrechten steht“). Ein neuer Handler mit dem Gate oder ein anderer Marker
+/// ist eine Entscheidung über Rechte und steht hier.
+const LEITUNGS_HANDLER: &[(&str, &str, &str)] = &[
+    ("drohne", "abschalten", "FreigabenNachAussen"),
+    ("drohne", "zuschalten", "FreigabenNachAussen"),
+    ("einsatz", "abschliessen", "EinsatzAbschliessen"),
+    ("einsatz", "abschluss_pruefung", "EinsatzAbschliessen"),
+    ("einsatz", "mitglied_auswahl", "ZugriffVerwalten"),
+    ("einsatz", "mitglied_entfernen", "ZugriffVerwalten"),
+    ("einsatz", "mitglied_setzen", "ZugriffVerwalten"),
+    ("einsatz_person", "abgleich_entscheiden", "Datenschutz"),
+    ("geraet", "anlegen", "GeraeteKoppeln"),
+    ("geraet", "code_ausstellen", "GeraeteKoppeln"),
+    ("geraet", "verlaengern", "GeraeteKoppeln"),
+    ("geraet", "widerrufen", "GeraeteKoppeln"),
+    ("helfer", "ablehnen", "HelferVerwalten"),
+    ("helfer", "alle_entfernen", "HelferVerwalten"),
+    ("helfer", "bestaetigen", "HelferVerwalten"),
+    ("helfer", "einladung_anlegen", "HelferVerwalten"),
+    ("helfer", "einladung_widerrufen", "HelferVerwalten"),
+    ("helfer", "entfernen", "HelferVerwalten"),
+    ("helfer", "selbstanmeldung_schalten", "HelferVerwalten"),
+    ("helfer", "uebersicht", "HelferVerwalten"),
+    ("helfer", "verlaengern", "HelferVerwalten"),
+];
+
+/// Der Recht-Marker und der Modul-Marker aus den Typparametern eines Gates (`A, B` ohne die
+/// spitzen Klammern). Nur `EinsatzLeitungszugriff` trägt einen Recht-Marker, und zwar zuerst; bei
+/// jedem anderen Gate ist der einzige Parameter der Modul-Marker.
+fn gate_marker(gate: &str, parameter: Option<&str>) -> (Option<String>, String) {
+    let teile: Vec<String> = parameter
+        .map(|p| p.split(',').map(|t| t.trim().to_string()).collect())
+        .unwrap_or_default();
+    if gate == "EinsatzLeitungszugriff" {
+        let recht = teile.first().cloned();
+        let modul = teile.get(1).cloned().unwrap_or_else(|| "OhneModul".into());
+        (recht, modul)
+    } else {
+        let modul = teile.first().cloned().unwrap_or_else(|| "OhneModul".into());
+        (None, modul)
+    }
+}
 
 /// Der erste doppelt-gequotete String in einem `.route(`-Segment = der Pfad.
 fn erster_string(seg: &str) -> Option<&str> {
@@ -330,8 +381,13 @@ fn handler_refs(seg: &str) -> Vec<(&'static str, String, String)> {
 /// Ergebnis der Signatur-Analyse eines einsatz-gebundenen Handlers.
 enum GateAnalyse {
     /// Genau ein sanktionierter Gate-Typ mit diesem Marker-Typnamen (`OhneModul`,
-    /// wenn kein `<…>` geschrieben wurde — der Default-Typparameter).
-    Gate { gate: String, marker: String },
+    /// wenn kein `<…>` geschrieben wurde — der Default-Typparameter). `recht` ist der Recht-Marker
+    /// eines `EinsatzLeitungszugriff` (LLH-2282), bei jedem anderen Gate `None`.
+    Gate {
+        gate: String,
+        marker: String,
+        recht: Option<String>,
+    },
     /// Nur bare `EinsatzKontext` (Org-Floor-only).
     BareKontext,
     /// Kein Extractor / mehrere Gate-Typen / nicht interpretierbar.
@@ -376,17 +432,18 @@ fn gate_analyse(modul: &str, handler: &str) -> GateAnalyse {
         return GateAnalyse::Fehlt(format!("mehrere Gate-Typen in Signatur: {treffer:?}"));
     }
     if let Some(gate) = treffer.first() {
-        // Marker aus `Gate<...>` lesen; ohne `<…>` gilt der Default OhneModul.
+        // Marker aus `Gate<...>` lesen; ohne `<…>` gilt der Default OhneModul. Beim
+        // `EinsatzLeitungszugriff<R, M>` ist der Modul-Marker der zweite Parameter (LLH-2282).
         let gpos = bezeichner_pos(&args, gate).unwrap();
         let nach = args[gpos + gate.len()..].trim_start();
-        let marker = if let Some(rest) = nach.strip_prefix('<') {
-            rest.split('>').next().unwrap_or("").trim().to_string()
-        } else {
-            "OhneModul".to_string()
-        };
+        let parameter = nach
+            .strip_prefix('<')
+            .map(|rest| rest.split('>').next().unwrap_or(""));
+        let (recht, marker) = gate_marker(gate, parameter);
         return GateAnalyse::Gate {
             gate: gate.to_string(),
             marker,
+            recht,
         };
     }
     if enthaelt_bezeichner(&args, "EinsatzKontext") {
@@ -431,7 +488,22 @@ fn jede_einsatz_route_traegt_ein_gate_mit_korrektem_key() {
                 GateAnalyse::Fehlt(grund) => {
                     verstoesse.push(format!("{modul}::{handler} ({pfad}): {grund}"));
                 }
-                GateAnalyse::Gate { marker, .. } => {
+                GateAnalyse::Gate {
+                    gate,
+                    marker,
+                    recht,
+                } => {
+                    if gate == "EinsatzLeitungszugriff"
+                        && !recht
+                            .as_deref()
+                            .is_some_and(|r| RECHT_MARKER.iter().any(|(n, _)| *n == r))
+                    {
+                        verstoesse.push(format!(
+                            "{modul}::{handler} ({pfad}): EinsatzLeitungszugriff ohne bekannten \
+                             Recht-Marker als ersten Typparameter ({recht:?}, nicht in RECHT_MARKER)"
+                        ));
+                        continue;
+                    }
                     let Some(marker_key) = key_von_marker(&marker) else {
                         verstoesse.push(format!(
                             "{modul}::{handler} ({pfad}): Marker <{marker}> unbekannt (nicht in MARKER_KEYS)"
@@ -592,6 +664,59 @@ fn erfassungs_gates_nur_an_der_positivliste() {
     );
 }
 
+#[test]
+fn leitungszugriff_liest_recht_und_modul_marker() {
+    assert_eq!(
+        gate_marker("EinsatzLeitungszugriff", Some("Datenschutz, Personen")),
+        (Some("Datenschutz".to_string()), "Personen".to_string())
+    );
+    assert_eq!(
+        gate_marker("EinsatzLeitungszugriff", Some("GeraeteKoppeln")),
+        (Some("GeraeteKoppeln".to_string()), "OhneModul".to_string())
+    );
+    // Ohne Parameter fehlt der Recht-Marker; der Wächter bricht dann.
+    assert_eq!(
+        gate_marker("EinsatzLeitungszugriff", None),
+        (None, "OhneModul".to_string())
+    );
+    assert_eq!(
+        gate_marker("EinsatzSchreibzugriff", Some("Personen")),
+        (None, "Personen".to_string())
+    );
+    // Die Marker der Rechte sind eindeutig und fordern je ein anderes Recht.
+    let mut namen: Vec<&str> = RECHT_MARKER.iter().map(|(n, _)| *n).collect();
+    let mut rechte: Vec<EinsatzRecht> = RECHT_MARKER.iter().map(|(_, r)| *r).collect();
+    namen.sort();
+    namen.dedup();
+    rechte.sort();
+    rechte.dedup();
+    assert_eq!(namen.len(), RECHT_MARKER.len());
+    assert_eq!(rechte.len(), RECHT_MARKER.len());
+}
+
+/// Jeder Handler mit `EinsatzLeitungszugriff` steht mit seinem Recht-Marker in
+/// [`LEITUNGS_HANDLER`] (LLH-2282, Entwurf §1).
+#[test]
+fn leitungszugriff_fordert_das_recht_der_tabelle() {
+    let mut ist = Vec::new();
+    for (modul, handler) in handler_mit_gate(&["EinsatzLeitungszugriff"]) {
+        let GateAnalyse::Gate { recht, .. } = gate_analyse(&modul, &handler) else {
+            panic!("{modul}::{handler}: Gate nicht lesbar");
+        };
+        ist.push((modul, handler, recht.unwrap_or_default()));
+    }
+    ist.sort();
+    let mut soll: Vec<(String, String, String)> = LEITUNGS_HANDLER
+        .iter()
+        .map(|(m, h, r)| (m.to_string(), h.to_string(), r.to_string()))
+        .collect();
+    soll.sort();
+    assert_eq!(
+        ist, soll,
+        "EinsatzLeitungszugriff mit anderem Recht-Marker als in LEITUNGS_HANDLER (LLH-2282)"
+    );
+}
+
 // ---------- LLH-2247 (M8): keine Aliase oder Hüllen um Gate-Typen ----------
 
 /// Die Selbstprüfungen von `enthaelt_bezeichner` und `gate_huellen`: ganze Bezeichner, Aliase und
@@ -678,4 +803,108 @@ fn kein_alias_oder_wrapper_eines_gate_typs() {
          nennen, sonst sehen die Wächter das Gate nicht.\n{}",
         verstoesse.join("\n")
     );
+}
+
+/// Aufrufe, die im Zielmodul nur die Freigabe prüfen, kein Recht (LLH-2282); auch die freien
+/// Funktionen aus `einsatz/berechtigung.rs`, die Wege ohne `EinsatzKontext` direkt rufen.
+const NUR_FREIGABE: &[&str] = &[
+    ".fordere_modul_zugriff(",
+    ".darf_modul(",
+    ".fordere_zielmodul::<",
+    "modul_freigabe(",
+    "fordere_modul_zugriff_laden(",
+    "can_use_modul_tx(",
+];
+
+/// Kommentare, die einen Aufruf aus [`NUR_FREIGABE`] begründen: ein Leseweg, oder das Recht steht
+/// schon fest (`// Recht geprüft: …`, etwa `darf_schreiben` direkt davor).
+const BEGRUENDET: &[&str] = &["// Leseweg", "// Recht geprüft"];
+
+/// Zeilennummern (ab 1) in `quelle`, an denen ein Aufruf aus [`NUR_FREIGABE`] im Code steht, ohne
+/// dass dieselbe Zeile oder eine der vier darüber einen Kommentar aus [`BEGRUENDET`] trägt.
+fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
+    let zeilen: Vec<&str> = quelle.lines().collect();
+    let mut treffer = Vec::new();
+    for (i, zeile) in zeilen.iter().enumerate() {
+        let code = zeile.split("//").next().unwrap_or("");
+        if !NUR_FREIGABE.iter().any(|n| code.contains(n)) {
+            continue;
+        }
+        let von = i.saturating_sub(4);
+        if !zeilen[von..=i]
+            .iter()
+            .any(|z| BEGRUENDET.iter().any(|b| z.contains(b)))
+        {
+            treffer.push(i + 1);
+        }
+    }
+    treffer
+}
+
+/// LLH-2282: Ein Querweg, der in einem anderen Modul schreibt oder erfasst, verlangt dort das
+/// Recht seines Wegs (`fordere_schreibzugriff`, `fordere_erfassungszugriff`,
+/// `fordere_zielmodul_schreiben`, `fordere_zielmodul_erfassen`). Die Aufrufe, die nur die
+/// Freigabe prüfen, stehen außerhalb von `src/einsatz/kontext.rs` (dort bauen sie die Gates)
+/// und `src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
+/// darüber. Ein neuer Aufruf ohne den Kommentar bricht den Test: erst entscheiden, ob der Weg
+/// liest, erfasst oder schreibt.
+#[test]
+fn freigabe_ohne_recht_nur_auf_lesewegen() {
+    let mut pfade = Vec::new();
+    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    let mut ohne = Vec::new();
+    for pfad in pfade {
+        let rel = pfad.to_string_lossy().replace('\\', "/");
+        if rel == "src/einsatz/kontext.rs" || rel == "src/einsatz/berechtigung.rs" {
+            continue;
+        }
+        let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
+        for n in freigabe_ohne_leseweg(&quelle) {
+            ohne.push(format!("{rel}:{n}"));
+        }
+    }
+    ohne.sort();
+    assert!(
+        ohne.is_empty(),
+        "Freigabe-Prüfung ohne `// Leseweg` (LLH-2282). Schreibt oder erfasst der Weg im \
+         Zielmodul, nimmt er fordere_schreibzugriff/fordere_erfassungszugriff bzw. \
+         fordere_zielmodul_schreiben/_erfassen; liest er nur, steht `// Leseweg: <Grund>.` \
+         direkt darüber, prüft er das Recht selbst, `// Recht geprüft: <wo>.`:\n{ohne:#?}"
+    );
+}
+
+#[test]
+fn leseweg_kommentar_wird_erkannt() {
+    let quelle = "\
+fn a() {
+    // Leseweg: Namen in der Antwort.
+    ctx.fordere_modul_zugriff(pool, \"personen\").await?;
+    ctx.fordere_schreibzugriff(pool, \"personen\").await?;
+}
+fn b() {
+    let x = 1;
+    let y = 2;
+    let z = 3;
+    let w = 4;
+    let v = 5;
+    if ctx
+        .darf_modul(pool, \"personen\")
+        .await?
+    {}
+    // ctx.fordere_zielmodul::<Personal>(pool) im Kommentar zählt nicht
+    ctx.fordere_zielmodul::<Personal>(pool).await?; // Leseweg: Vorschau.
+    let a = 1;
+    let b = 2;
+    let c = 3;
+    let d = 4;
+    if !rechte.darf_schreiben(k) { return; } // Recht geprüft: hier.
+    berechtigung::can_use_modul_tx(conn, e, o, k, b, f).await?;
+    let e = 5;
+    let f = 6;
+    let g = 7;
+    let h = 8;
+    let ok = modul_freigabe(&ov, &od, k, b, o, f);
+}
+";
+    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13, 28]);
 }

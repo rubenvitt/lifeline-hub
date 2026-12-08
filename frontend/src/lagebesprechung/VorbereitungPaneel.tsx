@@ -61,12 +61,12 @@ export default function VorbereitungPaneel({
     besprechungStand,
   });
 
-  // „Lagevortrag anlegen“ legt einen Lagebericht an: Schreibrecht im Einsatz UND Modul
-  // Lageberichte frei (Freigabe vom Server; solange sie fehlt, gilt das Modul als nicht frei).
+  // „Lagevortrag anlegen“ legt einen Lagebericht an: Schreibrecht im Modul Lageberichte UND Modul
+  // frei (Freigabe vom Server; solange sie fehlt, gilt das Modul als nicht frei).
   // Die Zeilen der Vorbereitung gehen nicht in den Vortrag; der Startinhalt lädt seine Quellen
   // selbst, der Knopf wartet deshalb nicht auf sie.
   const darfAnlegen =
-    darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('lageberichte', freigaben);
+    darfImEinsatzSchreiben(einsatz, 'lageberichte') && istKeyFreigegeben('lageberichte', freigaben);
 
   // Riegel gegen den Doppelklick: zwischen Klick und Render der Ladeanzeige läge sonst ein
   // zweiter POST (wie `pages/LageberichtePage.tsx`).

@@ -20,6 +20,7 @@ import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { listeEinheitTypen } from '../api/einheitTypen';
 import { bildeEinheit, listAufgeloesteEinheiten, listeEinheiten } from '../api/einheiten';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { staerkeText } from '../anzeige/staerke';
@@ -356,7 +357,7 @@ export default function EinheitenPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
 
   // Erst nach dem Laden weiterleiten: vorher ist „gibt es die Einheit?" nicht beantwortbar.
   if (deeplinkZiel != null && einheiten.some((e) => e.id === deeplinkZiel)) {
@@ -407,7 +408,9 @@ export default function EinheitenPage() {
       }
       hinweis={
         // Nur gesetzt, wenn er Inhalt hat: ein leerer Slot hielte Abstand frei.
-        darfSchreiben ? undefined : <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+        darfSchreiben ? undefined : (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'einheiten')} />
+        )
       }
     >
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Einheit" />
@@ -466,6 +469,9 @@ export default function EinheitenPage() {
           />
         </>
       )}
+
+      {/* Erwartete Rufnamen aus Zusagen, getrennt von den Einheiten (LLH-2295 D1/D3). */}
+      <ErwartetBlock einsatzId={einsatzId} lesart="rufname" />
 
       {/* Unter der Tabelle, wie bei Personal; außerhalb der Zustände, damit er auch steht, wenn
           keine Einheit mehr aktiv ist. Ohne Einträge zeichnet er nichts. */}
@@ -541,7 +547,11 @@ export default function EinheitenPage() {
           <AbschnittWahl
             einsatzId={einsatzId}
             abschnitte={abschnitteQuery}
-            darfAnlegen={darfSchreiben && !sprungGesperrt('einsatzabschnitte')}
+            darfAnlegen={
+              darfSchreiben &&
+              !sprungGesperrt('einsatzabschnitte') &&
+              darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
+            }
             placeholder="ohne Abschnitt"
           />
         </Feld>

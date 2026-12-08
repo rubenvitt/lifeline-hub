@@ -4,7 +4,7 @@ import type { Dokument, DocumentInbox, InboxDisplayCode } from './types';
 import { UPLOAD_TIMEOUT_MS } from './upload';
 import type { DokumentBezugTyp } from './dokumente';
 
-// Dokumenten-Eingang (LLH-2292, ADR-0170): Eingänge vor der Ablage, die QR-Anzeige der Führung
+// Dokumenten-Eingang (LLH-2292, ADR-0173): Eingänge vor der Ablage, die QR-Anzeige der Führung
 // und der Upload von Externen ohne Sitzung (`/eingang`).
 
 const basis = (einsatzId: number) => `/api/incidents/${einsatzId}/document-inbox`;

@@ -19,6 +19,7 @@ const SELECT_AUFGELOEST: &str = "\
            ep.snap_name, ep.snap_funktion, ep.snap_traegerorganisation, \
            ep.bemerkung, ep.einsatzfunktion, ep.disponiert_at, ep.disponiert_von, \
            ep.beendet_at, ep.beendet_von, ep.beendet_als, \
+           (ep.entlassung_vorzustand IS NOT NULL) AS hat_entlassung_vorzustand, \
            p.name AS live_name, p.traegerorganisation AS live_traegerorganisation, \
            p.dienststatus AS live_dienststatus, p.staerke_position AS live_staerke_position, \
            (SELECT GROUP_CONCAT(label, ', ') FROM ( \
@@ -54,6 +55,7 @@ struct Row {
     beendet_at: Option<String>,
     beendet_von: Option<i64>,
     beendet_als: Option<String>,
+    hat_entlassung_vorzustand: bool,
     live_name: Option<String>,
     live_traegerorganisation: Option<String>,
     live_dienststatus: Option<String>,
@@ -111,6 +113,11 @@ fn zu_anzeige(row: Row, einsatz_aktiv: bool) -> EinsatzPersonalAnzeige {
         disponiert_at: row.disponiert_at,
         disponiert_von: row.disponiert_von,
         ist_demo: row.ist_demo,
+        ruecknahme_bis: crate::entlassung::ruecknahme_bis(
+            row.hat_entlassung_vorzustand,
+            row.beendet_at.as_deref(),
+            row.beendet_als.as_deref(),
+        ),
         beendet_at: row.beendet_at,
         beendet_von: row.beendet_von,
         beendet_als: row.beendet_als,
@@ -796,7 +803,7 @@ async fn set_beendet_tx(
     // `zuletzt_entlassen_at` überdauert das erneute Disponieren (Storno-Sperre, design.md D3).
     let r = sqlx::query(
         "UPDATE einsatz_personal SET beendet_at = ?1, beendet_von = ?2, beendet_als = ?3, \
-             status_gesetzt_von = NULL, status_gesetzt_at = NULL, status_vorher_id = NULL, \
+             entlassung_vorzustand = NULL, status_gesetzt_von = NULL, status_gesetzt_at = NULL, status_vorher_id = NULL, \
              status_ereignis_id = NULL, \
              zuletzt_entlassen_at = CASE WHEN ?3 = 'entlassen' THEN ?1 \
                                          ELSE zuletzt_entlassen_at END \
@@ -1018,7 +1025,7 @@ pub async fn reaktivieren_tx(
         status_repo::erster_der_kategorie(&mut *conn, org_id, KATEGORIE_GEBUNDEN).await?;
     sqlx::query(
         "UPDATE einsatz_personal SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
-             status_id = ?, \
+             entlassung_vorzustand = NULL, status_id = ?, \
              staerke_position = CASE WHEN ? THEN ? ELSE staerke_position END, \
              disponiert_at = datetime('now'), disponiert_von = ? \
          WHERE id = ? AND einsatz_id = ?",

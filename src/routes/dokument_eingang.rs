@@ -1,7 +1,7 @@
-//! Routen des Dokumenten-Eingangs für Personen im Einsatz (LLH-2292, ADR-0170).
+//! Routen des Dokumenten-Eingangs für Personen im Einsatz (LLH-2292, ADR-0173).
 //!
 //! - Liste, Ablegen und Datei: `EinsatzErfassung*<Dokumente>` (auch Mitarbeit; Beobachter 403).
-//!   Die Mitarbeit sieht nur ihre eigenen Eingänge (ADR-0170 präzisiert ADR-0072).
+//!   Die Mitarbeit sieht nur ihre eigenen Eingänge (ADR-0173 präzisiert ADR-0072).
 //! - Übernehmen, Verwerfen und die QR-Anzeige: `EinsatzSchreibzugriff<Dokumente>`
 //!   (Einsatzleitung und Führungspersonal, aktiver Einsatz).
 

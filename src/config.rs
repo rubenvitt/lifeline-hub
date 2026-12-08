@@ -648,7 +648,7 @@ pub struct Config {
     #[arg(long, env = "LIFELINE_EINWURF_ALLOW_HTTP", default_value_t = false)]
     pub einwurf_allow_http: bool,
 
-    /// Uploads von Externen in den Dokumenten-Eingang (QR-Code, LLH-2292, ADR-0170) auch ohne TLS
+    /// Uploads von Externen in den Dokumenten-Eingang (QR-Code, LLH-2292, ADR-0173) auch ohne TLS
     /// annehmen. **Default aus:** Externe senden Dateien, Namen und Stelle; ohne TLS (`--tls`, oder
     /// `X-Forwarded-Proto: https` von einem Proxy aus `--trusted-proxies`) ist „QR-Code für
     /// Externe“ gesperrt. Nur für ein Netz, das selbst verschlüsselt. Die Env nimmt nur
@@ -1937,7 +1937,7 @@ mod tests {
         );
     }
 
-    /// Dokumenten-Eingang ohne TLS (ADR-0170): Vorgabe aus, per Flag und per Umgebung an.
+    /// Dokumenten-Eingang ohne TLS (ADR-0173): Vorgabe aus, per Flag und per Umgebung an.
     #[test]
     fn dokument_eingang_allow_http_vorgabe_aus_und_zuschaltbar() {
         assert!(!parse_hermetisch(["lifeline-hub"]).dokument_eingang_allow_http);

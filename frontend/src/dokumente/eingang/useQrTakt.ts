@@ -9,7 +9,7 @@ import {
 import type { InboxDisplayCode } from '../../api/types';
 
 /** Nach einem gescheiterten Erneuern (kein Netz) so lange bis zum nächsten Versuch; der alte Code
- *  gilt bis dahin weiter (Nachlauf fünf Minuten, ADR-0170). */
+ *  gilt bis dahin weiter (Nachlauf fünf Minuten, ADR-0173). */
 export const WIEDERHOLEN_MS = 15_000;
 
 export type QrPhase =
@@ -37,7 +37,7 @@ export interface QrTakt {
 }
 
 /**
- * Takt der QR-Anzeige (LLH-2292, ADR-0170): öffnet die Anzeige, holt nach `renew_in_seconds` den
+ * Takt der QR-Anzeige (LLH-2292, ADR-0173): öffnet die Anzeige, holt nach `renew_in_seconds` den
  * nächsten Code und zählt bis dahin herunter. Antwortet der Server beim Erneuern mit 409, ist die
  * Anzeige beendet (der Rechner schlief, der Einsatz ist abgeschlossen); das zeigt die Anzeige mit
  * „Neu öffnen“. Ohne Netz wiederholt sie alle {@link WIEDERHOLEN_MS}.

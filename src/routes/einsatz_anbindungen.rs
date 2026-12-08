@@ -37,12 +37,13 @@ async fn liste_fuer(
 }
 
 /// GET /api/incidents/{id}/integrations — die Maschinenzugänge der Org, für die sich ein Einsatz
-/// freigeben lässt, aus Sicht dieses Einsatzes. Nur die Einsatzleitung, wie die Geräte.
+/// freigeben lässt, aus Sicht dieses Einsatzes. Nur mit `incident:sharing` (LLH-2282; mitgeliefert
+/// nur die Einsatzleitung).
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<Vec<AnbindungFreigabe>>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(crate::einsatz::recht::EinsatzRecht::Sharing)?;
     liste_fuer(&state, ctx.einsatz.org_id, ctx.einsatz.id).await
 }
 
@@ -64,25 +65,27 @@ async fn spiegel_lage(
     ))
 }
 
-/// Gehört die Person im Einsatz zur Führung? Nur von ihr nimmt der Führer einen Antrag an; sonst
-/// lehnte er ihn ab, und er bliebe als abgelehnt stehen.
+/// Gehört die Person im Einsatz zur Führung (`incident:leadership`, LLH-2282)? Nur von ihr nimmt
+/// der Führer einen Antrag an; sonst lehnte er ihn ab, und er bliebe als abgelehnt stehen.
 async fn is_in_fuehrung(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     benutzer_id: i64,
 ) -> Result<bool, AppError> {
-    let rolle: Option<String> = sqlx::query_scalar(
-        "SELECT einsatz_rolle FROM einsatz_mitgliedschaft \
+    let zeile: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT einsatz_rolle, rechte FROM einsatz_mitgliedschaft \
          WHERE einsatz_id = ? AND benutzer_id = ?",
     )
     .bind(einsatz_id)
     .bind(benutzer_id)
     .fetch_optional(&mut *conn)
     .await?;
-    Ok(rolle
-        .as_deref()
-        .and_then(crate::einsatz::EinsatzRolle::parse)
-        .is_some_and(|r| r.gehoert_zur_fuehrung()))
+    Ok(zeile.is_some_and(|(rolle, rechte)| {
+        crate::einsatz::EinsatzRolle::parse(&rolle).is_some_and(|rolle| {
+            crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, rechte.as_deref())
+                .hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
+        })
+    }))
 }
 
 /// Vermerkt im ETB eines Einsatzes, der nicht der des Handlers ist (der frühere beim Umstellen),

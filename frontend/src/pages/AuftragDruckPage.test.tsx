@@ -9,6 +9,7 @@ import type { Auftrag } from '../api/types';
 import { druckAuftrag, druckEmpfaenger } from '../auftraege/auftragDruckTestdaten';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import AuftragDruckPage from './AuftragDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /** Druckansicht eines Auftrags (LLH-1171, Change `ianaw5k1-auftrag-drucken` D2/D3). */
 
@@ -18,6 +19,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0005',
   status: 'aktiv',
   meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
 };
 
 function renderPage(

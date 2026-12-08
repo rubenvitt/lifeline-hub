@@ -197,11 +197,11 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
     ),
     (
         "dokument_eingang_anzeige",
-        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0170)",
+        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0173)",
     ),
     (
         "dokument_eingang_code",
-        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0170)",
+        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0173)",
     ),
     (
         "benachrichtigung",

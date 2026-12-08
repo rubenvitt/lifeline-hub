@@ -312,6 +312,7 @@ pub async fn aus_nachforderung(
     )?;
     // Der Bezug liest die Nachforderung: erst die Freigabe ihres Moduls, sonst verriete 404 gegen
     // 201 ihre Existenz (Muster `routes/einsatz_material.rs::disponieren`).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     fordere_verbleib(&ctx, &state.pool, verbleib).await?;
@@ -336,18 +337,20 @@ pub async fn aus_nachforderung(
     Ok((StatusCode::CREATED, Json(n)))
 }
 
-/// Die Rechte des Verbleibs einer Übernahme (LLH-1383 D5, LLH-2296): ein Raum braucht das Modul
-/// Bereitstellungsräume, ein Abschnitt das Modul Einsatzabschnitte; 403 vor jedem Lesen.
+/// Die Rechte des Verbleibs einer Übernahme (LLH-1383 D5, LLH-2296): ein Raum braucht Schreibrecht
+/// und Freigabe im Modul Bereitstellungsräume, ein Abschnitt im Modul Einsatzabschnitte (LLH-2282,
+/// ADR-0170: Querwege prüfen das Schreibrecht im Zielmodul); 403 vor jedem Lesen.
 pub(crate) async fn fordere_verbleib(
     ctx: &crate::einsatz::kontext::EinsatzKontext,
     pool: &sqlx::SqlitePool,
     verbleib: aus_nachforderung::Verbleib,
 ) -> Result<(), AppError> {
     if verbleib.ist_raum() {
-        ctx.fordere_zielmodul::<Bereitstellungsraeume>(pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(pool)
+            .await?;
     }
     if matches!(verbleib, aus_nachforderung::Verbleib::Abschnitt(_)) {
-        ctx.fordere_zielmodul::<crate::einsatz::modul::Einsatzabschnitte>(pool)
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Einsatzabschnitte>(pool)
             .await?;
     }
     Ok(())
@@ -391,17 +394,24 @@ pub(crate) async fn notify_aus_nachforderung(
 /// Nachforderung rückgängig machen (LLH-1388, design.md D1–D5, Spec `nachforderung-einheit`): den
 /// Verweis lösen, eine angelegte Einheit auflösen (samt Austritt aus dem Raum), eine verknüpfte
 /// aus dem gebuchten Raum austreten lassen, ein ETB-Eintrag. Reihenfolge: Gate Einheiten → 403
-/// ohne Freigabe Nachforderungen vor jedem Lesen → in der Transaktion 404/409/422. Antwort 200 mit
-/// der Nachforderung.
+/// ohne Freigabe Nachforderungen vor jedem Lesen → 403 ohne Schreibrecht der Bereitstellungsräume,
+/// wenn der Storno aus einem Raum austrägt (LLH-2282) → in der Transaktion 404/409/422. Antwort
+/// 200 mit der Nachforderung.
 pub async fn uebernahme_stornieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<crate::nachforderung::NachforderungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    // Die Herkunft ist eine Nachforderung: erst die Freigabe ihres Moduls (D5).
+    // Leseweg: die Herkunft ist eine Nachforderung, erst die Freigabe ihres Moduls (D5).
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
+    // Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht wie die Übernahme mit
+    // Buchung (LLH-2282).
+    if aus_nachforderung::storno_bucht_aus_raum(&state.pool, einsatz_id, eid).await? {
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
+            .await?;
+    }
     let jetzt = crate::zeit::jetzt();
     let benutzer_id = ctx.benutzer.id;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
@@ -441,6 +451,7 @@ pub async fn aus_vorlage_vorschau(
     PfadParam((_id, vorlage_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<aus_vorlage::VorlageVorschau>, AppError> {
     let gesperrt = aus_vorlage::Lesen {
+        // Leseweg: die Vorschau schreibt nichts.
         fahrzeuge: is_gesperrt(ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await)?,
         personal: is_gesperrt(ctx.fordere_zielmodul::<Personal>(&state.pool).await)?,
         material: is_gesperrt(ctx.fordere_zielmodul::<Material>(&state.pool).await)?,
@@ -575,13 +586,16 @@ pub async fn aus_vorlage_bilden(
         .map(|n| pflicht_max(n, "Name", crate::einheit::NAME_MAX))
         .transpose()?;
     if !fahrzeuge.is_empty() {
-        ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?;
     }
     if !personal.is_empty() {
-        ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+            .await?;
     }
     if !material.is_empty() {
-        ctx.fordere_zielmodul::<Material>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Material>(&state.pool)
+            .await?;
     }
     let einsatz_id = ctx.einsatz.id;
     let kontext = crate::kraefte_disposition::Kontext {
@@ -1212,7 +1226,8 @@ pub async fn abweisen(
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
-    ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+    ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+        .await?;
     let einsatz_id = ctx.einsatz.id;
     let org_id = ctx.einsatz.org_id;
     let jetzt = crate::zeit::jetzt();

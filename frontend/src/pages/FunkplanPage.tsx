@@ -873,7 +873,8 @@ export default function FunkplanPage() {
 
   // Das Netz EINMAL (LFH-893): Skizze, Lücken-Paneel und Übernahme lesen dasselbe. Die Rechte je
   // Quelle bestimmen, was die Fläche anbietet; ohne Verbindung bietet sie nichts an.
-  const darfSkizzeSchreiben = darfImEinsatzSchreiben(einsatzQuery.data) && !ohneVerbindung;
+  const darfSkizzeSchreiben =
+    darfImEinsatzSchreiben(einsatzQuery.data, 'fernmeldewesen') && !ohneVerbindung;
   const rechte = useMemo(
     () => (darfSkizzeSchreiben ? skizzenRechte(einsatzQuery.data, benutzer, freigaben) : undefined),
     [darfSkizzeSchreiben, einsatzQuery.data, benutzer, freigaben],
@@ -1082,10 +1083,12 @@ export default function FunkplanPage() {
   // freigegeben (Freigaben vom Server, LFH-669). Solange eine Quelle lädt, stünde „lädt“ im
   // unveränderlichen Bericht.
   const darfUebernehmen =
-    darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('lageberichte', freigabe.freigaben);
+    darfImEinsatzSchreiben(einsatz, 'lageberichte') &&
+    istKeyFreigegeben('lageberichte', freigabe.freigaben);
   // Befehle hängen am Modul Aufträge (`src/routes/befehl.rs`, `MODUL_KEY`).
   const darfInBefehl =
-    darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('auftraege', freigabe.freigaben);
+    darfImEinsatzSchreiben(einsatz, 'auftraege') &&
+    istKeyFreigegeben('auftraege', freigabe.freigaben);
   const quellenLaden = [...Object.values(quellen), stellen, skizzenDaten].some(
     (q) => q.zustand === 'laden',
   );

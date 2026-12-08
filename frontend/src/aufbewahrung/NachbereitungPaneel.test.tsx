@@ -40,7 +40,15 @@ function zeige(
   return renderMitProviders(
     <NachbereitungPaneel
       einsatzId={1}
-      einsatz={{ status: 'abgeschlossen', meine_rolle: null, org_id: 1, ...einsatz } as never}
+      einsatz={
+        {
+          status: 'abgeschlossen',
+          meine_rolle: null,
+          meine_rechte: [],
+          org_id: 1,
+          ...einsatz,
+        } as never
+      }
     />,
   );
 }

@@ -56,6 +56,7 @@ import type {
   Rueckmeldungen,
 } from '../api/types';
 import { fahrzeugePfad } from '../routing/deeplinks';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
@@ -101,6 +102,7 @@ const EINSATZ = {
   bezeichnung: 'Testeinsatz',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 const PERSON_P1 = {
@@ -507,6 +509,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     await screen.findByRole('button', { name: /Drucken/i });
@@ -781,8 +784,8 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
     expect(k).toHaveTextContent(/RTW, Eintreffen (\d{2})?\d{4}$/);
     // Eingetroffenes zählt nicht zum Zulauf.
     expect(k).not.toHaveTextContent('KTW');
-    // Der Zulauf führt aufs Board.
-    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    // Der Zulauf rollt zum Block „Erwartet“ auf derselben Seite (LLH-2295 D5).
+    expect(k).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?erwartet=1');
     // Die Stärke bleibt die der Kräfte im Einsatz (D3).
     expect(await kennzahl('Kräfte')).toHaveTextContent('0/0/1//1');
   });
@@ -820,6 +823,60 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
     await kennzahl('Einheiten');
     await waitFor(() => expect(listeNachforderungen).toHaveBeenCalled());
     expect(zulaufKennzahl()).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
+  const block = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-erwartet"]');
+
+  /** Was die Seite zählt und listet, sobald die Zeile der Einheit steht. */
+  async function stand() {
+    await warteAufZeile('eh-20');
+    const texte: Record<string, string> = {};
+    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
+      texte[titel] = wert(await kennzahl(titel))?.textContent ?? '';
+    }
+    return { texte, liste: liste()!.textContent };
+  }
+
+  it('zeigt Zugesagtes unter der Liste; Kennzahlen und Zeilen bleiben gleich (D1, D7)', async () => {
+    mitEinheit();
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
+    vi.mocked(listeNachforderungen).mockResolvedValue([]);
+    const ohne = setup();
+    const vorher = await stand();
+    expect(block()).toBeNull();
+    ohne.unmount();
+
+    vi.mocked(listeNachforderungen).mockResolvedValue([
+      nachforderung({ zusage_rufnamen: ['83-1', '83-2'], status: 'unterwegs' }),
+    ]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent('2× RTW');
+    expect(await stand()).toEqual(vorher);
+  });
+
+  it('nur Angefordertes: kein Block, die Kachel führt weiter aufs Board (D5)', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ status: 'angefordert' })]);
+    setup();
+    const k = await waitFor(() => {
+      const z = zulaufKennzahl();
+      expect(z).not.toBeNull();
+      return z!;
+    });
+    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    expect(block()).toBeNull();
+  });
+
+  it('bei gesetztem Filter entfällt der Block wie der Zulauf', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({})]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'xyz' } });
+    await waitFor(() => expect(block()).toBeNull());
   });
 });
 
@@ -1285,6 +1342,7 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
       vi.mocked(ladeEinsatz).mockResolvedValue({
         ...EINSATZ,
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as EinsatzAnzeige);
       setup();
       const sb = await oeffneZeile('eh-20');
@@ -1430,11 +1488,12 @@ describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     const sb = await oeffneZeile('eh-20');
     expect(await desinfektion(sb)).toBeDisabled();
-    expect(within(sb).getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
+    expect(within(sb).getByText('ohne Schreibrecht in Material')).toBeInTheDocument();
     expect(blickMittel('em-40')).toHaveTextContent('Desinfektion nötig');
     expect(within(sb).queryByRole('button', { name: /Status von Sanitätsrucksack/ })).toBeNull();
   });
@@ -1471,6 +1530,7 @@ describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     const sb = await oeffneZeile('eh-20');
@@ -2322,7 +2382,9 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
 
   it('Freigaben gescheitert: Fehler mit Neuladen statt leerem Einsatz oder ewigem Laden', async () => {
     mitEinheit();
-    vi.mocked(ladeModulFreigaben).mockRejectedValueOnce(new ApiError(500, 'kaputt'));
+    // Nicht nur einmal: jeder Baustein, der die Freigaben liest (etwa „Erwartet“, LLH-2295), holt
+    // einen gescheiterten Stand beim Einhängen neu, und der Fehler bliebe nicht stehen.
+    vi.mocked(ladeModulFreigaben).mockRejectedValue(new ApiError(500, 'kaputt'));
     vi.mocked(listeEinheiten).mockClear();
     setup();
     const band = await waitFor(() => {

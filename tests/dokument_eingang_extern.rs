@@ -1,4 +1,4 @@
-//! Externe laden ohne Konto in den Dokumenten-Eingang (LLH-2292, ADR-0170):
+//! Externe laden ohne Konto in den Dokumenten-Eingang (LLH-2292, ADR-0173):
 //! `GET` und `POST /api/external/v1/document-inbox` mit einem Code der QR-Anzeige.
 //!
 //! Eigenes Testprogramm, nicht im Bündel: die Tests erzeugen Fehlversuche je Quelle, und die

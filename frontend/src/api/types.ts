@@ -881,6 +881,19 @@ export type InboxDisplayCode = S['InboxDisplayCode'];
 export type InboxOrigin = S['InboxOrigin'];
 export type InboxStatus = S['InboxStatus'];
 
+// ============================== LLH-2282 Einsatzrollen ==============================
+export type IncidentRole = S['IncidentRole'];
+export type PermissionCatalog = S['PermissionCatalog'];
+export type PermissionGroup = S['PermissionGroup'];
+export type CatalogPermission = S['CatalogPermission'];
+
+/** Kein Backend-Schema: Body von `POST /api/incident-roles` und `PUT …/{rolle_id}`. */
+export interface IncidentRoleBody {
+  name: string;
+  description?: string | null;
+  permissions: string[];
+}
+
 // ============================== LFH-549 Funktionskatalog ==============================
 export type Fuehrungsfunktion = S['Fuehrungsfunktion'];
 export type FuehrungsfunktionEintrag = S['FuehrungsfunktionAnzeige'];
@@ -1201,6 +1214,11 @@ export interface PlanungUebernehmenBody extends PlanungUebernahmeBody {
 }
 
 /** Kein Backend-Schema: `POST /api/plans`; Einsatzart fehlt = Sanitätsdienst. */
+/** „Als Kopie anlegen“ (LLH-2299): `erster_tag` als `JJJJ-MM-TT`, ohne ihn bleibt der Zeitraum. */
+export interface PlanungKopierenBody {
+  bezeichnung: string;
+  erster_tag?: string;
+}
 export interface PlanungBody {
   bezeichnung: string;
   einsatzart?: Einsatzart;

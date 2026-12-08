@@ -4,7 +4,7 @@ Zunder: https://zunder.rubeen.dev/#/aufgabe/m672hah87xvrzk6kr7n9f33n
 Route `entwurf` (E1 Zugang ohne Konto mit mehreren Wegen, E3 Backend und Frontend). Lösungsweg
 abgestimmt am 07.12.2026: alle Punkte nach Empfehlung, die vier offenen Fragen (Mitarbeit,
 QR zeigen, Konto hinter Externen, Verwerfen) ausdrücklich beantwortet. ADR:
-`docs/architektur/entscheidungen/ADR-0170-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md`.
+`docs/architektur/entscheidungen/ADR-0173-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md`.
 
 ## Absicht
 
@@ -202,7 +202,7 @@ Neue Routenwörter in `scripts/api-routen-woerter.tsv`: `document-inbox` (Dokume
 | `GET /api/external/v1/document-inbox` | Code (Bearer) | 204, wenn er annimmt, sonst 401; keine Daten |
 | `POST /api/external/v1/document-inbox` | Code (Bearer), Upload-Stapel je Code | multipart `datei`, `absender_name`, `absender_stelle`, optional `hinweis`; 204 ohne Inhalt |
 
-Die externen Routen sind ADR-0170 unterworfen: nur über TLS (`extract::is_tls_nachgewiesen`,
+Die externen Routen sind ADR-0173 unterworfen: nur über TLS (`extract::is_tls_nachgewiesen`,
 Ausnahme per neuem Schalter `--dokument-eingang-allow-http`, Env
 `LIFELINE_DOKUMENT_EINGANG_ALLOW_HTTP`, Vorbild `einwurf_allow_http`), `Cache-Control: no-store`,
 Fehlversuche mit unbekanntem Code je IP in `rate_limit::code` auf neuem `Weg::DokumentEingang`
@@ -212,7 +212,7 @@ Seite ist dieselbe Herkunft.
 
 Gates und bestehende ADRs: Die beiden Erfassungs-Gates an `GET`/`POST …/document-inbox` und
 `…/{eid}/file` erweitern die Positivliste von ADR-0072, die Schicht je Code präzisiert ADR-0119
-für genau eine Route. Beide ADRs sind akzeptiert und bleiben unverändert; ADR-0170 nennt die
+für genau eine Route. Beide ADRs sind akzeptiert und bleiben unverändert; ADR-0173 nennt die
 Ausnahmen mit Route und Gate (Weg „präzisieren“, `docs/architektur/AGENTS.md`), und
 `ERFASSUNGS_HANDLER` in `tests/einsatz_kontext_guard.rs` bekommt die drei Handler.
 
@@ -280,7 +280,7 @@ der Inhalt, nicht die Form.
   `rechte-im-einsatz`. Bilder neu, wo eine fotografierte Ansicht sich ändert.
 - Architektur: Kapitel 5 (Baustein `dokument` erweitert, Frontend-Verzeichnis falls neu),
   Kapitel 6 (Ablauf Externer → Code → Eingang → Übernahme), Kapitel 8 (Zugänge ohne Konto),
-  Kapitel 12 (Begriff „Dokumenten-Eingang“), ADR-0170. Betriebsdoku: neuer Schalter.
+  Kapitel 12 (Begriff „Dokumenten-Eingang“), ADR-0173. Betriebsdoku: neuer Schalter.
 
 ## Entscheidungen beim Schreiben (zum Gegenlesen)
 
@@ -292,7 +292,7 @@ Nach der Abstimmung vom 07.12.2026 beim Ausformulieren getroffen, nicht einzeln 
    Freitext eines Externen, wird geschwärzt und darf deshalb nicht in den ETB-Text.
 3. Eine Anzeige wird nie wieder aufgenommen; neue Codes holt nur, wer sie geöffnet hat.
    „Schließen“ lässt den letzten Code auslaufen, „Sperren“ beendet ihn sofort.
-4. ADR-0170 präzisiert ADR-0072 (Mitarbeit an drei Eingangs-Routen) und ADR-0119 (Upload-Stapel
+4. ADR-0173 präzisiert ADR-0072 (Mitarbeit an drei Eingangs-Routen) und ADR-0119 (Upload-Stapel
    je Code an einer Route), statt beide zu ersetzen.
 5. Der QR trägt die Adresse, unter der die Anzeige offen ist; keine neue Einstellung.
 

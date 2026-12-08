@@ -349,6 +349,7 @@ pub async fn erwartet(
     PfadParam((_eid, br_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<crate::nachforderung::erwartet::ErwarteteKraft>>, AppError> {
     stelle::fordere_stelle(ctx.geraet.as_ref(), Bindungsart::Bereitstellungsraum, br_id)?;
+    // Leseweg: erwartete Kräfte.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let einsatz_id = ctx.einsatz.id;
@@ -633,10 +634,12 @@ pub async fn abruf(
     let auftrag_text = trimme(body.auftrag_text);
     // Rechte der Zielmodule vor jedem Lesen (D7, Muster `meldung::auftrag_erteilen`).
     if body.abschnitt_id.is_some() {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     if auftrag_text.is_some() {
-        ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Auftraege>(&state.pool)
+            .await?;
     }
     stelle::fordere_stelle(ctx.geraet.as_ref(), Bindungsart::Bereitstellungsraum, br_id)?;
     // Felder für sich (400).
@@ -900,16 +903,20 @@ pub async fn eintreffen(
     // Eine unangemeldete Kraft oder eine aus den Stammdaten (LLH-1300) legt Einheit und Fahrzeuge
     // an: deren Rechte, 403 vor dem Schreiben.
     if erfassung.is_neuanlage() {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
-        ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
+        ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+            .await?;
     }
     // Der Verweis auf eine Nachforderung schreibt an der Einheit und liest die Nachforderung
     // (LLH-1387 D4): beide Rechte, 403 vor jedem Lesen. Ein Fahrzeug wird dabei zur Einheit
     // (LLH-1444); das Recht dafür ist wie bei „Als eigene Einheit führen“ das an den Einheiten.
     if body.nachforderung_id.is_some() {
+        // Leseweg: der Bezug liest die Nachforderung.
         ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
             .await?;
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
     // Replay vor dem Aktiv-Gate und vor jeder Zustandsprüfung (D8).

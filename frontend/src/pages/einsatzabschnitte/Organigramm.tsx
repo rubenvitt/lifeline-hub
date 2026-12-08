@@ -603,10 +603,17 @@ export default function Organigramm({
     queryKey: einsatzKeys.modulFreigaben(einsatz.id),
     queryFn: () => ladeModulFreigaben(einsatz.id),
   });
-  // Grund, warum die Person keine Leitung eintragen darf (M16); `null`, wenn sie darf.
-  const schreibGrund = darfImEinsatzSchreiben(einsatz) ? null : einsatzRechteGrund(einsatz);
+  // Grund, warum die Person keine Leitung eintragen darf (M16); `null`, wenn sie darf. Der
+  // Abschnittsleiter steht am Abschnitt, der Einheitsführer an der Einheit (LLH-2282).
+  const abschnittGrund = darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
+    ? null
+    : einsatzRechteGrund(einsatz, 'einsatzabschnitte');
+  const einheitGrund = darfImEinsatzSchreiben(einsatz, 'einheiten')
+    ? null
+    : einsatzRechteGrund(einsatz, 'einheiten');
   const darfUebernehmen =
-    darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('lageberichte', freigabenQuery.data);
+    darfImEinsatzSchreiben(einsatz, 'lageberichte') &&
+    istKeyFreigegeben('lageberichte', freigabenQuery.data);
   // Solange eine Quelle lädt, stünde „lädt“ im unveränderlichen Bericht.
   const quellenLaden =
     einheiten.zustand === 'laden' || fuehrungsstelleQuery.isPending || mitgliederQuery.isPending;
@@ -692,7 +699,7 @@ export default function Organigramm({
           luecke="ohne Leitung"
           eintraege={ohneLeitung.abschnitte}
           ziel={(id) => einsatzabschnittePfad(einsatz.id, { abschnitt: id, leiter: true })}
-          gesperrt={schreibGrund}
+          gesperrt={abschnittGrund}
         />
         <LeitungEintragen
           label="Einheitsführer eintragen"
@@ -701,7 +708,7 @@ export default function Organigramm({
           eintraege={ohneLeitung.einheiten}
           ziel={(id) => einheitDetailPfad(einsatz.id, id, { feld: 'fuehrer' })}
           gesperrt={
-            schreibGrund ??
+            einheitGrund ??
             (istSprungGesperrt('einheiten', freigabenQuery.data) ? MODUL_EINHEITEN_GESPERRT : null)
           }
         />
