@@ -64,6 +64,12 @@ in der Transaktion mit `hinweis::anlaesse_tx` und meldet sie ebenso.
 Dauern rechnet der Client (`kraefte/zeitachse.ts`), ohne Ereignis keine Zahl. Anzeige in
 Kräfteübersicht/Personal/Einheit-Detail. Bewusster Bruch von LFH-46 E17 (Feldbefund)
 auf Entscheidung vom 30.09.2026 — gilt nur hierfür.
+
+**Kräfteverlauf** (LLH-2297, Freigabe Ruben 08.12.2026): Stärke über die Zeit und je Einheit ihre
+Perioden rechnet nur `kraefte/verlauf/verlaufKern.ts` aus denselben Perioden-Listen (Personen für
+die Stärke ab Beginn der Periode, „vor Ort“ ab Eintreffen; Einheiten für Zeilen und Ereignisse),
+kein eigener Server-Weg. Der Baustein `kraefte/verlauf/Kraefteverlauf.tsx` holt seine Listen selbst
+und hängt an keiner Seite; die Kräfteübersicht zeigt ihn unter `?ansicht=verlauf`.
 **Einstufung** (LLH-730, `openspec/changes/archive/2026-11-08-u1piomi1-zeitachse-grenzwerte-einstufen/design.md`):
 nur `zeitachse.ts:stufeEin` gegen die wirksamen `SchichtplanGrenzwerte` (Vorgaben 12 h/8 h
 eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan-Befund `dienst`

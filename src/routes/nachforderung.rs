@@ -457,6 +457,217 @@ pub async fn status(
     Ok(Json(n))
 }
 
+/// Was der Dialog „Eintreffen“ mit dem Eingetroffenen tut (LLH-2296, Entwurf Variante A).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EintreffenAls {
+    /// Nur die Stufe, wie „Eintreffen melden“ bisher.
+    Melden,
+    /// Als Einheiten übernehmen (wie `…/units/from-resource-request`), mit freiem Verbleib.
+    Einheiten,
+    /// Als Material übernehmen (wie `POST …/material` mit Bezug), mit Ort.
+    Material,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EintreffenReq {
+    pub als: EintreffenAls,
+    /// Nur `einheiten`: je Zeile eine neue (`name`) oder bestehende Einheit (`einheit_id`).
+    #[serde(default)]
+    pub einheiten: Vec<crate::einheit::aus_nachforderung::ZeileEingabe>,
+    /// Nur `einheiten`: Einheitstyp der neuen Einheiten.
+    #[serde(default)]
+    pub typ_id: Option<i64>,
+    /// Nur `einheiten`: Verbleib im Bereitstellungsraum …
+    #[serde(default)]
+    pub br_id: Option<i64>,
+    /// … oder im Einsatzabschnitt; höchstens eines, ohne beides nur im Einsatz.
+    #[serde(default)]
+    pub abschnitt_id: Option<i64>,
+    /// Nur `material`: Art, Menge, Ort.
+    #[serde(default)]
+    pub material: Option<crate::routes::einsatz_material::EintreffenMaterialBody>,
+}
+
+/// Was die Transaktion des Eintreffens geschrieben hat, für Live nach dem Commit.
+enum Eingetroffen {
+    Gemeldet(i64),
+    Einheiten(crate::einheit::aus_nachforderung::Uebernommen),
+    Material(i64, crate::material::EinsatzMaterialAnzeige),
+}
+
+/// POST /api/incidents/{id}/resource-requests/{nid}/arrival — „Eintreffen melden“ in einem
+/// Schritt (LLH-2296, Entwurf Variante A, freigegeben 08.12.2026): die Stufe „Eingetroffen“ aus
+/// „Zugesagt“ oder „Unterwegs“ und je nach `als` die Übernahme als Einheiten (mit Verbleib Raum,
+/// Abschnitt oder nur Einsatz) oder als Material (mit Ort), in EINER Transaktion mit EINEM
+/// ETB-Eintrag. Reihenfolge: Gate Nachforderungen → 400 (Felder) → 422 (Kombination) → 403
+/// (Einheiten bzw. Material, Raum, Abschnitt) → in der Transaktion 404/422/409. Antwort 200 mit
+/// der Nachforderung.
+pub async fn eintreffen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Nachforderungen>,
+    PfadParam((_eid, nachforderung_id)): PfadParam<(i64, i64)>,
+    JsonBody(req): JsonBody<EintreffenReq>,
+) -> Result<Json<NachforderungAnzeige>, AppError> {
+    use crate::einheit::aus_nachforderung::{self, Verbleib};
+    let einsatz_id = ctx.einsatz.id;
+    // Felder für sich (400), dann was zur Wahl nicht passt (422), dann die Rechte (403).
+    let zeilen = match req.als {
+        EintreffenAls::Einheiten => aus_nachforderung::check_zeilen(&req.einheiten)?,
+        _ => Vec::new(),
+    };
+    let material = match (req.als, &req.material) {
+        (EintreffenAls::Material, Some(m)) => Some(m.pruefen()?),
+        (EintreffenAls::Material, None) => {
+            Some(crate::routes::einsatz_material::EintreffenMaterialBody::default().pruefen()?)
+        }
+        _ => None,
+    };
+    let verbleib = Verbleib::aus_feldern(false, req.br_id, req.abschnitt_id)?;
+    let fremd = match req.als {
+        EintreffenAls::Melden => {
+            !req.einheiten.is_empty()
+                || req.typ_id.is_some()
+                || verbleib != Verbleib::Keiner
+                || req.material.is_some()
+        }
+        EintreffenAls::Einheiten => req.material.is_some(),
+        EintreffenAls::Material => {
+            !req.einheiten.is_empty() || req.typ_id.is_some() || verbleib != Verbleib::Keiner
+        }
+    };
+    if fremd {
+        return Err(AppError::UnprocessableEntity(
+            "Angaben passen nicht zur Wahl „als“".into(),
+        ));
+    }
+    match req.als {
+        EintreffenAls::Melden => {}
+        EintreffenAls::Einheiten => {
+            // Schreibt in Einheiten: Schreibrecht und Freigabe dort (LLH-2282, ADR-0170).
+            ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Einheiten>(&state.pool)
+                .await?;
+            super::einsatz_einheit::fordere_verbleib(&ctx, &state.pool, verbleib).await?;
+        }
+        EintreffenAls::Material => {
+            // Schreibt in Material: Schreibrecht und Freigabe dort (LLH-2282, ADR-0170).
+            ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Material>(&state.pool)
+                .await?;
+        }
+    }
+    let jetzt = jetzt();
+    let benutzer_id = ctx.benutzer.id;
+    let etb_startwert =
+        crate::einsatz::einstellungen::etb_startwert(&state.pool, einsatz_id).await?;
+    let rahmen = aus_nachforderung::Rahmen {
+        einsatz_id,
+        org_id: ctx.einsatz.org_id,
+        benutzer_id,
+        nachforderung_id,
+        typ_id: req.typ_id,
+        verbleib,
+        mit_eintreffen: true,
+        jetzt: &jetzt,
+        etb_startwert,
+    };
+    let ergebnis = crate::write_retry!(&state.pool, |conn| {
+        // 1. Die Nachforderung in der Transaktion: fremd 404, Stufe 422.
+        let (status, art, anzahl): (String, String, Option<i64>) = sqlx::query_as(
+            "SELECT status, art, anzahl FROM nachforderung WHERE id = ? AND einsatz_id = ?",
+        )
+        .bind(nachforderung_id)
+        .bind(einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
+        if status == STATUS_EINGETROFFEN {
+            return Err(AppError::UnprocessableEntity(
+                "Das Eintreffen ist schon gemeldet".into(),
+            ));
+        }
+        // 2. Die Stufe (auch über „Unterwegs“ hinweg), ohne eigenen ETB-Eintrag.
+        if !repo::eintreffen_tx(conn, nachforderung_id, &status, &jetzt).await? {
+            return Err(AppError::UnprocessableEntity(
+                "Eingetroffen ist erst eine zugesagte oder unterwegs gemeldete Nachforderung"
+                    .into(),
+            ));
+        }
+        // 3. Die Übernahme mit ihrem einen Satz.
+        Ok(match (req.als, material) {
+            (EintreffenAls::Einheiten, _) => Eingetroffen::Einheiten(
+                aus_nachforderung::uebernehmen_tx(conn, &rahmen, &zeilen).await?,
+            ),
+            (EintreffenAls::Material, Some(m)) => {
+                let (anzeige, satz) = crate::routes::einsatz_material::eintreffen_material_tx(
+                    conn,
+                    einsatz_id,
+                    benutzer_id,
+                    nachforderung_id,
+                    art.trim(),
+                    m,
+                )
+                .await?;
+                let text = format!(
+                    "Nachforderung {}: eingetroffen, als Material übernommen: {satz}",
+                    repo::kurzname(anzahl, &art)
+                );
+                let etb_id =
+                    repo::protokollieren_tx(conn, nachforderung_id, benutzer_id, &text).await?;
+                Eingetroffen::Material(etb_id, anzeige)
+            }
+            _ => Eingetroffen::Gemeldet(
+                repo::eingetroffen_protokollieren_tx(conn, nachforderung_id, benutzer_id).await?,
+            ),
+        })
+    })?;
+    // Live nach dem Commit.
+    match &ergebnis {
+        Eingetroffen::Gemeldet(etb_id) => state.live.publiziere(einsatz_id, *etb_id),
+        Eingetroffen::Einheiten(u) => {
+            super::einsatz_einheit::notify_aus_nachforderung(&state, einsatz_id, u).await;
+        }
+        Eingetroffen::Material(etb_id, anzeige) => {
+            state.live.publiziere(einsatz_id, *etb_id);
+            super::einsatz_material::notify_eintreffen_material(&state, anzeige);
+        }
+    }
+    let n = repo::load(&state.pool, nachforderung_id).await?;
+    sse_mit_person(&state, &n);
+    crate::nachforderung::benachrichtigung::status_gewechselt(
+        &state.pool,
+        &state.live,
+        einsatz_id,
+        nachforderung_id,
+        NachforderungStatus::Eingetroffen,
+        n.erstellt_von_id,
+        benutzer_id,
+    )
+    .await;
+    Ok(Json(n))
+}
+
+/// Nach einer Buchung am Raum, die die Nachforderung auf „Eingetroffen“ gesetzt hat (LLH-2296):
+/// Personenbezug live und der Hinweis an Ersteller und S4 wie beim Melden an der Karte.
+pub(crate) async fn nach_eintreffen_am_raum(
+    state: &AppState,
+    nachforderung_id: i64,
+    ausloeser_id: i64,
+) -> Result<(), AppError> {
+    let n = repo::load(&state.pool, nachforderung_id).await?;
+    sse_mit_person(state, &n);
+    crate::nachforderung::benachrichtigung::status_gewechselt(
+        &state.pool,
+        &state.live,
+        n.einsatz_id,
+        nachforderung_id,
+        NachforderungStatus::Eingetroffen,
+        n.erstellt_von_id,
+        ausloeser_id,
+    )
+    .await;
+    Ok(())
+}
+
 #[derive(Debug, Deserialize)]
 pub struct AblehnenReq {
     pub grund: Option<String>,

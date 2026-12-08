@@ -1311,6 +1311,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/resource-requests/{nid}/status",
             post(routes::nachforderung::status),
         )
+        // „Eintreffen“ in einem Schritt: Stufe, Übernahme, Verbleib (LLH-2296).
+        .route(
+            "/api/incidents/{id}/resource-requests/{nid}/arrival",
+            post(routes::nachforderung::eintreffen),
+        )
         .route(
             "/api/incidents/{id}/resource-requests/{nid}/decline",
             post(routes::nachforderung::ablehnen),
@@ -2826,7 +2831,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             patch(routes::planung::update_programmpunkt)
                 .delete(routes::planung::delete_programmpunkt),
         )
-        // LLH-1587: Übernahme in einen neuen oder laufenden Einsatz; `preview` schreibt nichts.
+        // LLH-1587: Übernahme in einen neuen Einsatz (LLH-2299); `preview` schreibt nichts.
         .route(
             "/api/plans/{id}/transfer/preview",
             post(routes::planung::uebernahme_vorschau),

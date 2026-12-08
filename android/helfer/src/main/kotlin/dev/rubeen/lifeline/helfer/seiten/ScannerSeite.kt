@@ -12,6 +12,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +22,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,18 +64,24 @@ import dev.rubeen.lifeline.helfer.R
 import dev.rubeen.lifeline.helfer.ui.Stil
 import dev.rubeen.lifeline.helfer.ui.eckig
 import dev.rubeen.lifeline.helfer.ui.farbe
+import dev.rubeen.lifeline.helferkern.Anzeige
 
 /**
  * Scanner über den ganzen Bildschirm (Spec „Scanner“): CameraX mit dem Barcode-Leser von ML Kit
  * (Modell in der App, keine Play-Dienste nötig), wie im Onboarding der Lifeline-App. Die Kamera
  * wird erst hier erfragt. Meldet den ersten QR-Code mit Text genau einmal; ob er eine
- * Helfer-Einladung ist, entscheidet `deuteHelferLink` im Modell.
+ * Helfer-Einladung ist, entscheidet `deuteHelferLink` im Modell. Mit [onBild] steht unten „Bild
+ * wählen“ (QR-Code aus einem Bild, LLH-2530), auch wenn die Kamera nicht geht.
  */
 @Composable
-fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit) {
+fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit, onBild: (() -> Unit)? = null) {
     BackHandler(onBack = onAbbrechen)
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        KameraMitRecht(onGefunden, rahmen = true, ausweg = "Oder „Code eingeben“ im Menü.")
+        KameraMitRecht(
+            onGefunden,
+            rahmen = true,
+            ausweg = if (onBild != null) "Oder „${Anzeige.BILD_WAEHLEN}“ oder „Code eingeben“ im Menü." else "Oder „Code eingeben“ im Menü.",
+        )
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Abstand.rinne)) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))
@@ -87,6 +98,21 @@ fun ScannerSeite(onGefunden: (String) -> Unit, onAbbrechen: () -> Unit) {
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
+            if (onBild != null) {
+                Spacer(Modifier.height(Abstand.md))
+                OutlinedButton(
+                    onClick = onBild,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Abstand.steuer + 4.dp).testTag("bild-waehlen"),
+                    shape = eckig,
+                    border = BorderStroke(1.dp, LINIE_HELL),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.55f),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text(Anzeige.BILD_WAEHLEN, style = Stil.kartentitel, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }

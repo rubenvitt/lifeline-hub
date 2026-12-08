@@ -1030,3 +1030,144 @@ async fn pause_mit_marke_streicht_ereignis_bei_ruecknahme() {
     erwartet.push(ereignis("entlassung", "status", true));
     assert_eq!(zeitachse(&pool, anna).await, erwartet);
 }
+
+/// Legt einen Pausenblock mit eigener Zeit an (der Helfer `block` findet nur den ersten).
+async fn pause_block_um(
+    app: &axum::Router,
+    cookie: &str,
+    pool: &sqlx::SqlitePool,
+    e: i64,
+    (von, bis): (&str, &str),
+    personen: Value,
+) -> i64 {
+    let (s, p) = anfrage_json(
+        app,
+        "POST",
+        &format!("{}/blocks", plan(e)),
+        cookie,
+        Some(&json!({"posten": {"art": "pause"}, "von": von, "bis": bis, "personen": personen})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{p}");
+    sqlx::query_scalar("SELECT MAX(id) FROM einsatz_planschicht WHERE einsatz_id = ?")
+        .bind(e)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// LLH-2327: Wer beim Beginn schon „Pause“ trägt, kommt mit und bekommt am Ende den Status vor
+/// seiner eigenen Pause; ohne bekannten Status davor nennt das Ende ihn zum Prüfen; hält ein
+/// anderer Pausenblock seine Pause, bleibt er bei diesem. Die Rücknahme des Beginns lässt
+/// Mitgenommene in Pause.
+#[tokio::test]
+async fn pause_nimmt_mit_wer_schon_pause_traegt() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let im_einsatz = status_id(&app, &admin, "im Einsatz").await;
+    let pause = status_id(&app, &admin, "Pause").await;
+    let mut kraefte = Vec::new();
+    for name in ["Anna", "Cora", "Dora", "Emil"] {
+        let ep = adhoc(&app, &admin, e, name).await;
+        status_setzen(&app, &admin, e, ep, im_einsatz).await;
+        kraefte.push(ep);
+    }
+    let [anna, cora, dora, emil] = kraefte[..] else {
+        unreachable!()
+    };
+    // Cora geht von Hand in Pause, Dora ebenso, aber ihr Status davor ist nicht mehr bekannt.
+    status_setzen(&app, &admin, e, cora, pause).await;
+    status_setzen(&app, &admin, e, dora, pause).await;
+    sqlx::query("UPDATE einsatz_personal SET status_vorher_id = NULL WHERE id = ?")
+        .bind(dora)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Emil ist in der Pause eines anderen Blocks bis 19:00.
+    let anderer = pause_block_um(
+        &app,
+        &admin,
+        &pool,
+        e,
+        ("2099-11-14 17:00:00", "2099-11-14 19:00:00"),
+        json!([{"art": "einsatz", "einsatz_personal_id": emil}]),
+    )
+    .await;
+    vollziehen(&app, &admin, e, anderer, json!({"art": "pause_beginn"})).await;
+    let bid = pause_block_um(
+        &app,
+        &admin,
+        &pool,
+        e,
+        ("2099-11-14 18:00:00", "2099-11-14 22:00:00"),
+        json!([{"art": "einsatz", "einsatz_personal_id": anna},
+               {"art": "einsatz", "einsatz_personal_id": cora},
+               {"art": "einsatz", "einsatz_personal_id": dora},
+               {"art": "einsatz", "einsatz_personal_id": emil}]),
+    )
+    .await;
+
+    let v = vorlage(&app, &admin, e, bid).await;
+    assert_eq!(v["art"], "pause_beginn", "{v}");
+    assert_eq!(namen(&v["kommen"]), ["Anna"]);
+    assert_eq!(namen(&v["schon_in_pause"]), ["Cora", "Dora", "Emil"]);
+    let schon = v["schon_in_pause"].as_array().unwrap();
+    assert_eq!(schon[0]["status_zurueck"], "im Einsatz", "{v}");
+    assert!(schon[0].get("pause_bis").is_none(), "{v}");
+    assert!(schon[1].get("status_zurueck").is_none(), "{v}");
+    assert_eq!(schon[2]["pause_bis"], "2099-11-14 19:00:00", "{v}");
+    assert!(schon[2].get("status_zurueck").is_none(), "{v}");
+
+    let beginn = vollziehen(&app, &admin, e, bid, json!({"art": "pause_beginn"})).await;
+    let text = etb_letzter(&pool, e, "Pause laut Plan ab").await;
+    assert!(
+        text.ends_with(": «Anna» auf «Pause». Schon in Pause: «Cora», «Dora», «Emil»."),
+        "{text}"
+    );
+    // Die Rücknahme des Beginns lässt die Mitgenommenen in Pause.
+    zuruecknehmen(&app, &admin, e, beginn["id"].as_i64().unwrap()).await;
+    assert_eq!(kraft(&app, &admin, e, anna).await["status_id"], im_einsatz);
+    for ep in [cora, dora, emil] {
+        assert_eq!(kraft(&app, &admin, e, ep).await["status_id"], pause);
+    }
+    let text = etb_letzter(&pool, e, "Beginn der Pause laut Plan").await;
+    assert!(
+        text.ends_with("zurückgenommen: «Anna» wieder «im Einsatz»."),
+        "{text}"
+    );
+    vollziehen(&app, &admin, e, bid, json!({"art": "pause_beginn"})).await;
+
+    let v = vorlage(&app, &admin, e, bid).await;
+    assert_eq!(v["art"], "pause_ende", "{v}");
+    assert_eq!(namen(&v["kommen"]), ["Anna", "Cora"]);
+    assert_eq!(v["kommen"][1]["status_zurueck"], "im Einsatz");
+    assert_eq!(namen(&v["pruefen"]), ["Dora"]);
+    assert!(namen(&v["uebersprungen"]).is_empty(), "{v}");
+    let ende = vollziehen(&app, &admin, e, bid, json!({"art": "pause_ende"})).await;
+    assert_eq!(kraft(&app, &admin, e, anna).await["status_id"], im_einsatz);
+    assert_eq!(kraft(&app, &admin, e, cora).await["status_id"], im_einsatz);
+    assert_eq!(kraft(&app, &admin, e, dora).await["status_id"], pause);
+    assert_eq!(
+        kraft(&app, &admin, e, emil).await["status_id"],
+        pause,
+        "Emils Pause endet mit dem anderen Block"
+    );
+    let text = etb_letzter(&pool, e, "Pause laut Plan bis").await;
+    assert!(
+        text.ends_with(
+            "beendet: «Anna» wieder «im Einsatz», «Cora» wieder «im Einsatz». \
+             Status von Hand prüfen: «Dora»."
+        ),
+        "{text}"
+    );
+
+    // Rücknahme des Endes: zurück in Pause.
+    zuruecknehmen(&app, &admin, e, ende["id"].as_i64().unwrap()).await;
+    assert_eq!(kraft(&app, &admin, e, cora).await["status_id"], pause);
+    assert_eq!(kraft(&app, &admin, e, anna).await["status_id"], pause);
+
+    // Der andere Block beendet Emils Pause.
+    vollziehen(&app, &admin, e, anderer, json!({"art": "pause_ende"})).await;
+    assert_eq!(kraft(&app, &admin, e, emil).await["status_id"], im_einsatz);
+}

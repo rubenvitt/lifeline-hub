@@ -1168,3 +1168,54 @@ describe('NachforderungKarte — Senden (LLH-2093)', () => {
     expect(abrufe).toEqual(['?source_kind=nachforderung']);
   });
 });
+
+describe('NachforderungKarte — Eintreffen melden öffnet den Dialog (LLH-2296)', () => {
+  it('in „Unterwegs“ öffnet „Eintreffen melden“ den Dialog statt zu schalten', async () => {
+    const onStatus = vi.fn();
+    const onEintreffen = vi.fn();
+    renderMitProviders(
+      <NachforderungKarte
+        nachforderung={nf({ status: 'unterwegs' })}
+        darfSchreiben
+        onStatus={onStatus}
+        onEintreffen={onEintreffen}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen melden' }));
+    expect(onEintreffen).toHaveBeenCalledWith(1);
+    expect(onStatus).not.toHaveBeenCalled();
+  });
+
+  it('in „Zugesagt“ steht „Eintreffen melden“ als zweiter Knopf neben „Abfahrt melden“', async () => {
+    const onStatus = vi.fn();
+    const onEintreffen = vi.fn();
+    renderMitProviders(
+      <NachforderungKarte
+        nachforderung={nf({ status: 'zugesagt' })}
+        darfSchreiben
+        onStatus={onStatus}
+        onEintreffen={onEintreffen}
+      />,
+    );
+    const knoepfe = screen
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => t === 'Abfahrt melden' || t === 'Eintreffen melden');
+    expect(knoepfe).toEqual(['Abfahrt melden', 'Eintreffen melden']);
+    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen melden' }));
+    expect(onEintreffen).toHaveBeenCalledWith(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Abfahrt melden' }));
+    expect(onStatus).toHaveBeenCalledWith(1, 'unterwegs');
+  });
+
+  it('ohne Schreibrecht kein zweiter Knopf', () => {
+    renderMitProviders(
+      <NachforderungKarte
+        nachforderung={nf({ status: 'zugesagt' })}
+        onStatus={vi.fn()}
+        onEintreffen={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Eintreffen melden' })).toBeNull();
+  });
+});

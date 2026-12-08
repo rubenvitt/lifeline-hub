@@ -232,6 +232,18 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
         let code: String?
     }
 
+    struct OrgEingabeFall: Decodable {
+        let adresse: String
+        let code: String
+        let server: String?
+        let ergebnis_code: String?
+    }
+
+    struct BildFall: Decodable {
+        let texte: [String]
+        let text: String?
+    }
+
     struct FreischaltungFall: Decodable {
         let state: String?
         let wert: String?
@@ -260,6 +272,8 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
 
     struct Datei: Decodable {
         let deute_org: [OrgFall]
+        let eingabe_org: [OrgEingabeFall]
+        let aus_bild: [BildFall]
         let freischaltung: [FreischaltungFall]
         let antwort_heimat: [HeimatFall]
         let automat: [AutomatFall]
@@ -330,6 +344,24 @@ final class HelferEinrichtungFaelleTests: XCTestCase {
             let einladung = deuteOrgLink(fall.text)
             XCTAssertEqual(einladung?.server.absoluteString, fall.server, fall.text)
             XCTAssertEqual(einladung?.code, fall.code, fall.text)
+        }
+    }
+
+    func testJederGemeinsameFallVonEingabeOrgGilt() throws {
+        let faelle = try datei().eingabe_org
+        XCTAssertGreaterThanOrEqual(faelle.count, 8)
+        for fall in faelle {
+            let einladung = orgEingabeLink(adresse: fall.adresse, code: fall.code).flatMap(deuteOrgLink)
+            XCTAssertEqual(einladung?.server.absoluteString, fall.server, "\(fall.adresse) \(fall.code)")
+            XCTAssertEqual(einladung?.code, fall.ergebnis_code, "\(fall.adresse) \(fall.code)")
+        }
+    }
+
+    func testJederGemeinsameFallVonAusBildGilt() throws {
+        let faelle = try datei().aus_bild
+        XCTAssertGreaterThanOrEqual(faelle.count, 5)
+        for fall in faelle {
+            XCTAssertEqual(qrAusBild(fall.texte), fall.text, "\(fall.texte)")
         }
     }
 

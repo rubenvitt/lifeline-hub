@@ -49,12 +49,16 @@ struct ZuhauseSeite: View {
         .refreshable { await modell.aktualisiereZuhause() }
         .task { await modell.aktualisiereZuhause() }
         .fullScreenCover(isPresented: $scannt) {
-            ScannerSeite { text in
-                scannt = false
-                modell.gescannt(text)
-            } abbrechen: {
-                scannt = false
-            }
+            ScannerSeite(
+                gefunden: { text in
+                    scannt = false
+                    modell.gescannt(text)
+                },
+                abbrechen: { scannt = false },
+                bild: { texte in
+                    scannt = false
+                    modell.ausBild(texte)
+                })
         }
         .sheet(isPresented: $codeEingeben) {
             CodeEingabe(modell: modell) { codeEingeben = false }
