@@ -277,10 +277,14 @@ Bestätigungsweg bleiben Rolle ändern, Mitglied entfernen und eine Einsatzrolle
   Replikation (sonst bricht der Spiegelschutz-Trigger die Transaktion ab). `rolle_id` ist am
   Spiegel kein Fremdschlüssel.
 - **Führungswechsel gesperrt** (Entscheidung 07.12.2026): Übergabe, Anfrage und Übernahme der
-  Führung (`fuehrung.rs`, ADR-0044) an bzw. von einem Gegenüber ohne `rollen_rechte` lehnt der
+  Führung (`fuehrung.rs`, ADR-0044) an ein Gegenüber ohne `rollen_rechte` lehnt der
   Server mit Grund ab („Eigene Rollen vergeben; die andere Installation kennt sie nicht“), solange
   im Einsatz eine Mitgliedschaft mit `rolle_id` besteht. Mitgelieferte Rollen allein sperren nicht.
   Die Oberfläche der Führungsübergabe nennt den Grund.
+  Nicht gesperrt (Nachtrag 08.12.2026, Review): Wege, auf denen die Führung zu dieser Instanz
+  wandert, und das Bestätigen einer bereits vollzogenen Notübernahme durch das ältere Gegenüber;
+  dort hält ein ETB-Eintrag fest, dass eigene Rollen an der anderen Installation als Grundstufe
+  gelten.
 - Anträge am Spiegel prüft der Führer weiter unter den eigenen Rechten des Antragstellers; der
   Spiegel blendet nur nach seinem Abzug ein.
 - Die Rolle einer Organisation reist nicht; der Spiegel kann sie nicht zuweisen (er ist ohnehin
