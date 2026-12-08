@@ -7379,38 +7379,87 @@ async fn fuehrungswechsel_zu_aelterer_instanz_ist_gesperrt_solange_eigene_rollen
     assert_eq!(v["fuehrend"], false);
 }
 
-/// Auch Anfrage und Notübernahme von einem älteren Führer sind gesperrt, solange hier eine
-/// Mitgliedschaft mit eigener Rolle besteht.
+/// In Richtung dieser, neueren Instanz geht nichts verloren: Anfrage und Notübernahme von einem
+/// älteren Führer sperrt eine eigene Rolle nicht, auch nicht über eine Restzeile am Spiegel
+/// (Entwurf §7, nur Richtung älteres Gegenüber).
 #[tokio::test]
-async fn anfrage_und_notuebernahme_von_aelterer_instanz_sind_gesperrt() {
-    let (hub, elw) = gekoppelt().await;
-    let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
-    mitglied_mit_eigener_rolle(&hub, h).await;
-    elw_meldet(&elw).await;
-    let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
-    let eigene: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM einsatz_mitgliedschaft WHERE rolle_id IS NOT NULL",
-    )
-    .fetch_one(&elw.pool)
-    .await
-    .unwrap();
-    assert_eq!(eigene, 1, "der Spiegel trägt die eigene Rolle");
-    gegenueber_ohne_rollen_rechte(&elw).await;
-    for (pfad, body) in [
-        ("request", json!({})),
-        (
-            "emergency-takeover",
-            json!({"grund": "Hub nicht erreichbar"}),
-        ),
-    ] {
+async fn anfrage_und_notuebernahme_von_aelterer_instanz_sind_nicht_gesperrt() {
+    for pfad in ["request", "emergency-takeover"] {
+        let (hub, elw) = gekoppelt().await;
+        let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+        mitglied_mit_eigener_rolle(&hub, h).await;
+        elw_meldet(&elw).await;
+        let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
+        let eigene: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM einsatz_mitgliedschaft WHERE rolle_id IS NOT NULL",
+        )
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(eigene, 1, "der Spiegel trägt die eigene Rolle");
+        gegenueber_ohne_rollen_rechte(&elw).await;
+        let body = match pfad {
+            "request" => json!({}),
+            _ => json!({"grund": "Hub nicht erreichbar"}),
+        };
         let (s, v) = post(
             &elw,
             &format!("/api/admin/instance/command/{akte}/{pfad}"),
             body,
         )
         .await;
-        assert_eq!(s, StatusCode::CONFLICT, "{pfad}: {v}");
-        assert_eq!(v["error"], EIGENE_ROLLEN_GESPERRT, "{pfad}");
+        assert_eq!(s, StatusCode::OK, "{pfad}: {v}");
+        assert_ne!(v["error"], EIGENE_ROLLEN_GESPERRT, "{pfad}");
+        if pfad == "emergency-takeover" {
+            assert_eq!(v["fuehrend"], true, "{v}");
+        }
     }
-    assert_eq!(fremde(&elw).await[0]["fuehrer_kennung"], hub.kennung);
+}
+
+/// Das Bestätigen einer Übernahme durch ein älteres Gegenüber sperrt die eigene Rolle nicht (die
+/// Übernahme ist dort schon vollzogen); es vermerkt im ETB, dass eigene Rollen dort als
+/// Grundstufe gelten. Mit einem Gegenüber, das eigene Rollen kennt, entfällt der Vermerk.
+#[tokio::test]
+async fn bestaetigen_der_uebernahme_durch_aeltere_instanz_vermerkt_die_grundstufe() {
+    for aelter in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        let (e, akte) = elw_einsatz(&hub, &elw).await;
+        mitglied_mit_eigener_rolle(&elw, e).await;
+        abgleichen(&elw).await;
+        hub_uebernimmt_mit_unterschrift(&hub, akte, "ELW ausgefallen").await;
+        elw_meldet(&elw).await;
+        if aelter {
+            gegenueber_ohne_rollen_rechte(&elw).await;
+        }
+        let (s, v) = post(
+            &elw,
+            &format!("/api/incidents/{e}/command/confirm"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "aelter={aelter}: {v}");
+        assert_eq!(v["fuehrend"], false);
+        let vermerke: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND typ = 'system' \
+             AND inhalt LIKE '%Eigene Rollen gelten an der anderen Installation als Grundstufe.'",
+        )
+        .bind(e)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(vermerke, i64::from(aelter), "aelter={aelter}");
+        if aelter {
+            // Der neue Führer kennt den Eintrag nicht: er bleibt als nicht übernommene Erfassung
+            // erhalten, statt beim Neuaufbau des Spiegels still zu verschwinden.
+            let gesichert: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ? \
+                 AND daten LIKE '%als Grundstufe.%'",
+            )
+            .bind(e)
+            .fetch_one(&elw.pool)
+            .await
+            .unwrap();
+            assert_eq!(gesichert, 1);
+        }
+    }
 }

@@ -37,9 +37,9 @@ herleitung:
 - MUST: Ein laufender Einsatz behält mindestens eine aktive Person mit `incident:members`
   (`einsatz::repo::fordere_zugriff_verwalten_bleibt_tx`, Wire-Fehler bleibt
   `AppError::LetzteEinsatzleitung`); das gilt auch beim Bearbeiten einer eigenen Rolle.
-- MUST: Übergabe, Anfrage und Notübernahme der Führung zu oder von einem Gegenüber ohne die
-  Fähigkeit `rollen_rechte` scheitern mit 409, solange im Einsatz eine eigene Rolle vergeben ist
-  (`instanz::fuehrung::dienst`, `fordere_rollen_rechte`).
+- MUST: Die Führung an ein Gegenüber ohne Fähigkeit `rollen_rechte` abgeben (Übergabe, Code,
+  wartende Anfrage) scheitert mit 409, solange eine eigene Rolle vergeben ist
+  (`fordere_rollen_rechte`); holen bleibt offen, das Bestätigen vermerkt die Grundstufe im ETB.
 - MUST: Wer eine Rolle zuweist oder ein Gerät koppelt, vergibt nie mehr Rechte, als er selbst
   hat (403 mit Grund, `setze_mitgliedschaft_begrenzt`); ausgenommen ist nur der Org-Admin.
 - SHOULD: Die Oberfläche fragt `meine_rechte` bzw. `rechte` nur über

@@ -78,10 +78,16 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
     }
 }
 
-/// Grund der Sperre eines Führungswechsels zu oder von einem Gegenüber ohne eigene Einsatzrollen
-/// (LLH-2282, Entwurf §7, Entscheidung vom 07.12.2026).
+/// Grund der Sperre eines Führungswechsels an ein Gegenüber ohne eigene Einsatzrollen (LLH-2282,
+/// Entwurf §7, Entscheidung vom 07.12.2026).
 pub const EIGENE_ROLLEN_GESPERRT: &str =
     "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+
+/// Satz im ETB, wenn diese Instanz die Übernahme durch ein Gegenüber ohne eigene Einsatzrollen
+/// bestätigt, während hier eine vergeben ist (LLH-2282, Entwurf §7): gesperrt wird das Bestätigen
+/// nicht, die Führung ist dort schon übernommen.
+pub const EIGENE_ROLLEN_GRUNDSTUFE: &str =
+    "Eigene Rollen gelten an der anderen Installation als Grundstufe.";
 
 /// Ob im Einsatz eine Mitgliedschaft mit eigener Einsatzrolle besteht (LLH-2282). Mitgelieferte
 /// Rollen allein zählen nicht.
@@ -116,9 +122,10 @@ pub(crate) async fn is_rollenwechsel_erlaubt(
     )
 }
 
-/// 409 [`EIGENE_ROLLEN_GESPERRT`] für Übergabe, Anfrage und Notübernahme zu bzw. von einem
-/// Gegenüber ohne eigene Einsatzrollen, solange im Einsatz eine vergeben ist (LLH-2282,
-/// Entwurf §7): Das Gegenüber führte sonst mit der Grundstufe weiter.
+/// 409 [`EIGENE_ROLLEN_GESPERRT`], wenn diese Instanz die Führung an ein Gegenüber ohne eigene
+/// Einsatzrollen gäbe (Übergabe, Code, wartende Anfrage), solange im Einsatz eine vergeben ist
+/// (LLH-2282, Entwurf §7): Das Gegenüber führte sonst mit der Grundstufe weiter. Holt diese
+/// Instanz die Führung (Anfrage, Notübernahme), bleibt der Weg offen.
 async fn fordere_rollen_rechte(
     conn: &mut SqliteConnection,
     a: &AkteZeile,
@@ -341,7 +348,6 @@ pub async fn anfragen(pool: &SqlitePool, akte: AkteRef<'_>) -> Result<AkteZeile,
                 "Anfragen kann nur die Seite, die sich meldet.".into(),
             ));
         }
-        fordere_rollen_rechte(conn, &a, &g).await?;
         a.anfrage_at = Some(crate::zeit::jetzt());
         // Die Kennung dieser Anfrage vor Ort (LLH-1678, design.md D4): Eine Ablehnung gilt genau
         // ihr, eine neue Anfrage unterscheidet sich, auch in derselben Sekunde.
@@ -383,7 +389,6 @@ pub async fn notuebernahme_gegen_erreichte(
                     .into(),
             ));
         }
-        fordere_rollen_rechte(conn, &a, &g).await?;
         let von = a.fuehrer_name.clone();
         let alt = a.epoche();
         let neu = Epoche::naechste([&alt], &ich.kennung);
@@ -504,7 +509,6 @@ pub async fn build_erklaerung_gegen_meldende(
             "Gegen die erreichte Seite braucht die Notübernahme keine Unterschrift.".into(),
         ));
     }
-    fordere_rollen_rechte(&mut conn, &a, &g).await?;
     let alt = a.epoche();
     let e = NotuebernahmeErklaerung {
         typ: TYP_NOTUEBERNAHME.into(),
@@ -604,15 +608,16 @@ pub async fn notuebernahme_mit_code(
 /// Bestätigt eine offene Übernahme gegen diese Instanz (meldende Seite): sie gilt, die Bruchstelle
 /// wird festgehalten (D7, D11).
 ///
-/// Ergebnis: die gespeicherte Akte und ob es ein Konflikt war (die erreichte Seite nannte einen
-/// Dritten, D4 der Change `faq7l7m4-zwei-elw-unterlegene-seite`); die Admin-Spur beschreibt ihn
-/// anders.
+/// Ergebnis: die gespeicherte Akte, ob es ein Konflikt war (die erreichte Seite nannte einen
+/// Dritten, D4 der Change `faq7l7m4-zwei-elw-unterlegene-seite`; die Admin-Spur beschreibt ihn
+/// anders) und der ETB-Eintrag des Grundstufen-Vermerks (LLH-2282), den der Aufrufer nach dem
+/// Commit live verteilt (`src/AGENTS.md`, „ETB live verteilen“).
 pub async fn bestaetigen(
     pool: &SqlitePool,
     akte: AkteRef<'_>,
     wer: &str,
-) -> Result<(AkteZeile, bool), AppError> {
-    let (a, konflikt) = crate::write_retry!(pool, |conn| {
+) -> Result<(AkteZeile, bool, Option<i64>), AppError> {
+    let (a, konflikt, vermerk) = crate::write_retry!(pool, |conn| {
         let ich = repo::ich(conn).await?;
         let mut a = repo::load_ref(conn, akte).await?;
         let m: AkteMeldung = a
@@ -687,6 +692,13 @@ pub async fn bestaetigen(
         } else {
             gegen_mich.map(|e| e.grund.clone())
         };
+        // Vor dem Speichern: danach ist der Einsatz hier Spiegel, und der Eintrag geht als
+        // Bruchstelle mit (LLH-2282, Entwurf §7).
+        let vermerk = if konflikt {
+            None
+        } else {
+            vermerke_grundstufe(conn, &a, &m.fuehrer, &m.fuehrer_name).await?
+        };
         repo::save(conn, &mut a, true).await?;
         repo::add_verlauf(
             conn,
@@ -703,10 +715,48 @@ pub async fn bestaetigen(
             },
         )
         .await?;
-        Ok((a, konflikt))
+        Ok((a, konflikt, vermerk))
     })?;
     anstossen(pool).await;
-    Ok((a, konflikt))
+    Ok((a, konflikt, vermerk))
+}
+
+/// Schreibt [`EIGENE_ROLLEN_GRUNDSTUFE`] ins ETB, wenn das übernehmende Gegenüber `fuehrer` eigene
+/// Einsatzrollen nicht kennt und hier eine vergeben ist (LLH-2282, Entwurf §7); liefert die ID des
+/// Eintrags. Ohne Einsatz, ohne gekoppeltes Gegenüber oder ohne Systemakteur bleibt es still.
+async fn vermerke_grundstufe(
+    conn: &mut SqliteConnection,
+    a: &AkteZeile,
+    fuehrer: &str,
+    fuehrer_name: &str,
+) -> Result<Option<i64>, AppError> {
+    let Some(einsatz_id) = a.einsatz_id else {
+        return Ok(None);
+    };
+    let Some(g) = repo::list_gegenueber(conn, a.org_id)
+        .await?
+        .into_iter()
+        .find(|g| g.kennung == fuehrer)
+    else {
+        return Ok(None);
+    };
+    if is_rollenwechsel_erlaubt(conn, Some(einsatz_id), g.kopplung_id).await? {
+        return Ok(None);
+    }
+    let Some(akteur) = crate::einsatz::repo::ermittle_system_akteur(conn, einsatz_id).await? else {
+        tracing::warn!(einsatz_id, "Kein Systemakteur für den Grundstufen-Vermerk");
+        return Ok(None);
+    };
+    let startwert = crate::einsatz::einstellungen::etb_startwert(&mut *conn, einsatz_id).await?;
+    let etb_id = crate::etb::system_audit_tx(
+        conn,
+        einsatz_id,
+        akteur,
+        startwert,
+        &format!("Übernahme durch {fuehrer_name} bestätigt. {EIGENE_ROLLEN_GRUNDSTUFE}"),
+    )
+    .await?;
+    Ok(Some(etb_id))
 }
 
 /// Grund im Verlauf und in der Admin-Spur, wenn die eigene Führung am Hub nicht gegriffen hat.
