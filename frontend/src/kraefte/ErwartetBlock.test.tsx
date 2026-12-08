@@ -16,6 +16,11 @@ const api = vi.hoisted(() => ({
   listeEinheiten: vi.fn(),
   listeBr: vi.fn(),
   listeAbschnitte: vi.fn(),
+  listeEinheitTypen: vi.fn(),
+}));
+vi.mock('../api/einheitTypen', async (orig) => ({
+  ...(await orig<typeof import('../api/einheitTypen')>()),
+  listeEinheitTypen: api.listeEinheitTypen,
 }));
 vi.mock('../api/nachforderungen', async (orig) => ({
   ...(await orig<typeof import('../api/nachforderungen')>()),
@@ -98,6 +103,7 @@ describe('ErwartetBlock (LLH-2295 D1/D4/D6)', () => {
       { id: 4, bezeichnung: 'BR Nord' } as unknown as Awaited<ReturnType<typeof api.listeBr>>,
     ]);
     api.listeAbschnitte.mockResolvedValue([]);
+    api.listeEinheitTypen.mockResolvedValue([]);
   });
 
   it('Kräfteübersicht: je erwarteter Nachforderung eine Zeile mit Stufe, Eintreffen, Ziel und Sprung', async () => {
@@ -144,13 +150,16 @@ describe('ErwartetBlock (LLH-2295 D1/D4/D6)', () => {
     expect(within(block).queryByText(/Sandsäcke/)).toBeNull();
   });
 
-  it('der Knopf „Eintreffen buchen“ steht je Zeile bedienbar', async () => {
+  it('„Eintreffen buchen“ öffnet den Dialog des Eintreffens für diese Nachforderung (D4)', async () => {
     zeige();
     const block = await screen.findByRole('region', { name: ERWARTET_TITEL });
     const knopf = await within(block).findByRole('button', {
       name: `${EINTREFFEN_BUCHEN}: 2× RTW`,
     });
     await waitFor(() => expect(knopf).toBeEnabled());
+    expect(screen.queryByText(/^Eintreffen: /)).toBeNull();
+    await userEvent.click(knopf);
+    expect(await screen.findByText(/^Eintreffen: .*RTW/)).toBeInTheDocument();
   });
 
   it('ohne Schreibrecht ist der Knopf gesperrt und nennt den Grund', async () => {

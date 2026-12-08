@@ -20,6 +20,7 @@ import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useModulFreigabenStand } from '../einsatz/useSprungSperre';
 import { NACHFORDERUNG_STATUS, StatusBadge } from '../kommunikation';
+import EintreffenModal from '../nachforderungen/EintreffenModal';
 import { zielZeile, type ZielNamen } from '../nachforderungen/zielVorschlaege';
 import { nachforderungenPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
@@ -109,8 +110,9 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
   );
 
   const { token } = useRollen();
-  const [buchen, setBuchen] = useState<Nachforderung | null>(null);
-  void buchen;
+  // Die Id, nicht die Zeile: der Dialog sieht den aktuellen Stand aus der Liste (wie das Board).
+  const [buchenId, setBuchenId] = useState<number | null>(null);
+  const buchen = buchenId != null ? (liste?.find((n) => n.id === buchenId) ?? null) : null;
 
   // Sprung der Kachel „Zulauf“ (D5): einmal je Verlaufseintrag in Sicht rollen und räumen, sobald
   // feststeht, ob der Block steht. Ohne Freigabe oder Zeile räumt er nur.
@@ -125,52 +127,69 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
     sprung.raeume(ERWARTET_PARAM);
   }, [searchParams, sprung, entschieden]);
 
-  if (!frei) return null;
-  const zustand = abrufZustand(nfQuery);
-  if (zustand === 'laden' || zustand === 'gesperrt') return null;
-  if (zustand === 'daten' && zeilen.length === 0) return null;
-
   // Ohne geladenen Einsatz wartet der Knopf ohne Grund; ohne Schreibrecht nennt er ihn (M16).
   const einsatz = einsatzQuery.data;
   const sperre: string | null =
     einsatz && !darfImEinsatzSchreiben(einsatz) ? einsatzRechteGrund(einsatz) : null;
   const wartet = !einsatz;
+  // Der Dialog steht neben dem Block, nicht darin: nach dem Eintreffen verschwindet die Zeile,
+  // mit der letzten auch der Block, und der Dialog schlösse mitten in seiner Quittung.
+  const dialog = (
+    <EintreffenModal
+      einsatzId={einsatzId}
+      nachforderung={frei && sperre == null && !wartet ? buchen : null}
+      onSchliessen={() => setBuchenId(null)}
+    />
+  );
+
+  const zustand = abrufZustand(nfQuery);
+  if (
+    !frei ||
+    zustand === 'laden' ||
+    zustand === 'gesperrt' ||
+    (zustand === 'daten' && zeilen.length === 0)
+  ) {
+    return dialog;
+  }
 
   return (
-    <div
-      ref={ankerRef}
-      id={ERWARTET_ANKER}
-      data-lfh="kraefte-erwartet"
-      className="kraefte-no-print"
-    >
-      <Paneel
-        titel={ERWARTET_TITEL}
-        meta={zustand === 'daten' ? String(zeilen.length) : undefined}
-        style={{ marginTop: token.margin }}
+    <>
+      <div
+        ref={ankerRef}
+        id={ERWARTET_ANKER}
+        data-lfh="kraefte-erwartet"
+        className="kraefte-no-print"
       >
-        <PaneelZustand
-          zustand={zustand === 'fehler' ? 'fehler' : 'daten'}
+        <Paneel
           titel={ERWARTET_TITEL}
-          leerText=""
-          onNeuladen={() => void nfQuery.refetch()}
+          meta={zustand === 'daten' ? String(zeilen.length) : undefined}
+          style={{ marginTop: token.margin }}
         >
-          <ul aria-label={ERWARTET_TITEL} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {zeilen.map((z) => (
-              <ErwartetZeile
-                key={z.schluessel}
-                einsatzId={einsatzId}
-                zeile={z}
-                lesart={lesart}
-                ziel={zielZeile(z.nachforderung, zielNamen)}
-                sperre={sperre}
-                wartet={wartet}
-                onBuchen={() => setBuchen(z.nachforderung)}
-              />
-            ))}
-          </ul>
-        </PaneelZustand>
-      </Paneel>
-    </div>
+          <PaneelZustand
+            zustand={zustand === 'fehler' ? 'fehler' : 'daten'}
+            titel={ERWARTET_TITEL}
+            leerText=""
+            onNeuladen={() => void nfQuery.refetch()}
+          >
+            <ul aria-label={ERWARTET_TITEL} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {zeilen.map((z) => (
+                <ErwartetZeile
+                  key={z.schluessel}
+                  einsatzId={einsatzId}
+                  zeile={z}
+                  lesart={lesart}
+                  ziel={zielZeile(z.nachforderung, zielNamen)}
+                  sperre={sperre}
+                  wartet={wartet}
+                  onBuchen={() => setBuchenId(z.nachforderung.id)}
+                />
+              ))}
+            </ul>
+          </PaneelZustand>
+        </Paneel>
+      </div>
+      {dialog}
+    </>
   );
 }
 
