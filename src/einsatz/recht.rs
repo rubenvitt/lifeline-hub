@@ -3,7 +3,8 @@
 //! `einsatz/kontext.rs` entscheiden über diese Mengen (Entwurf §5). Lesen ist kein Recht.
 //!
 //! Wire-Schlüssel: `module:<modul_key>:record`, `module:<modul_key>:write` und `incident:<recht>`.
-//! `record` (erfassen) gibt es nur für `meldungen`, `chat` und `etb`; `write` schließt `record` ein.
+//! `record` (erfassen) gibt es nur für `meldungen`, `chat`, `etb` und `dokumente` (Dokumenten-Eingang,
+//! LLH-2292); `write` schließt `record` ein.
 
 use std::collections::BTreeSet;
 
@@ -12,10 +13,11 @@ use super::EinsatzRolle;
 use crate::wire_enum::wire_enum;
 
 /// Stand des Katalogs; steigt, wenn ein Recht dazukommt (Grundlage der Nachpflege in Rollen).
-pub const KATALOG_STAND: i64 = 1;
+pub const KATALOG_STAND: i64 = 2;
 
-/// Module, in denen es neben `write` auch die Stufe `record` gibt.
-const ERFASSBARE_MODULE: [&str; 3] = ["meldungen", "chat", "etb"];
+/// Module, in denen es neben `write` auch die Stufe `record` gibt. `dokumente` seit Stand 2
+/// (LLH-2292): erfassen heißt dort, Dateien in den Dokumenten-Eingang zu legen.
+const ERFASSBARE_MODULE: [&str; 4] = ["meldungen", "chat", "etb", "dokumente"];
 
 wire_enum! {
     #[wire(ohne_serde)]

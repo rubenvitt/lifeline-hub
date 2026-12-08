@@ -26,7 +26,7 @@ use crate::dokument::DokumentAnzeige;
 use crate::einsatz::kontext::{
     EinsatzErfassungsfreigabe, EinsatzErfassungszugriff, EinsatzKontext, EinsatzSchreibzugriff,
 };
-use crate::einsatz::modul::Dokumente;
+use crate::einsatz::modul::{Dokumente, ModulMarker};
 use crate::error::AppError;
 use crate::extract::{pruefe_herkunft, JsonBody, PfadParam};
 use crate::live::LiveEvent;
@@ -46,7 +46,7 @@ pub(super) fn sse(state: &AppState, einsatz_id: i64, etb_id: i64) {
 /// Die Mitarbeit sieht und lädt nur ihre eigenen Eingänge; Einsatzleitung und Führungspersonal
 /// den ganzen Eingang.
 fn nur_eigene(ctx: &EinsatzKontext) -> Option<i64> {
-    ctx.fordere_schreibrecht()
+    ctx.fordere_modul_schreiben(Dokumente::KEY)
         .is_err()
         .then_some(ctx.benutzer.id)
 }
