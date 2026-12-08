@@ -939,6 +939,28 @@ describe('MeldungenPage', () => {
     expect(within(dialog).queryByText('Streife 1')).not.toBeInTheDocument();
   });
 
+  it('eigene Rolle ohne Schreibrecht in Aufträgen: „Auftrag erteilen“ gesperrt, Verknüpfen bleibt (LLH-2282)', async () => {
+    const eigeneRolle = {
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:meldungen:record', 'module:meldungen:write'],
+    } as Awaited<ReturnType<typeof ladeEinsatz>>;
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce(eigeneRolle).mockResolvedValueOnce(eigeneRolle);
+    renderPage();
+    await screen.findByText('Florian Nord 1');
+    const menue = await oeffneAktionsmenue();
+    expect(within(menue).queryByRole('menuitem', { name: 'Auftrag erteilen' })).toBeNull();
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Auftrag erteilen (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    // Verknüpfen ändert nur den Verweis: der Server fordert dort nur die Freigabe.
+    expect(
+      within(menue).getByRole('menuitem', { name: 'Mit Auftrag verknüpfen …' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('zeigt bei verknüpfter Meldung einen Backlink zum Auftrag statt der Erteilen-Aktion', async () => {
     listeMeldungen.mockResolvedValue([meldung({ auftrag_id: 42 })]);
     renderPage();

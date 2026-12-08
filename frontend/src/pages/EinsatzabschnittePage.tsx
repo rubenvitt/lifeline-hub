@@ -843,8 +843,10 @@ export default function EinsatzabschnittePage() {
   const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
   const wiederholeAbschnitte = () => void abschnitteQuery.refetch();
 
-  // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410).
-  const darfZuordnen = darfSchreiben && !istGesperrt('einheiten');
+  // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410)
+  // und Schreibrecht dort (LLH-2282).
+  const darfZuordnen =
+    darfSchreiben && !istGesperrt('einheiten') && darfImEinsatzSchreiben(einsatz, 'einheiten');
   const einheitenListe = aktuell && (
     <AbschnittEinheiten
       einsatzId={einsatzId}

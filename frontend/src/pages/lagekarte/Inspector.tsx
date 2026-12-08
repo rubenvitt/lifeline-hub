@@ -45,6 +45,11 @@ interface InspectorProps {
   einsatzId: number;
   marker: KarteMarker;
   darfSchreiben: boolean;
+  /**
+   * Darf der Benutzer im Modul Meldungen schreiben? Die Lage-Angaben einer Lagemeldung ändern die
+   * Meldung, nicht die Karte (LLH-2282).
+   */
+  darfMeldungSchreiben?: boolean;
   onSchliessen: () => void;
   onVerortungLoeschen: (marker: KarteMarker) => void;
   onSymbolAendern?: (
@@ -171,6 +176,7 @@ export default function Inspector({
   einsatzId,
   marker,
   darfSchreiben,
+  darfMeldungSchreiben = false,
   onSchliessen,
   onVerortungLoeschen,
   onSymbolAendern,
@@ -198,10 +204,11 @@ export default function Inspector({
 
   const symbolAuswahl = darfSchreiben && onSymbolAendern && TAKTISCHE_TYPEN.includes(marker.typ);
   // Lage-Text und Verortung einer Lagemeldung (LLH-1066): schreibt in die Meldung, also mit deren
-  // Freigabe; im Historien-Modus ist `darfSchreiben` aus. Der Schlüssel des Markers hält den
+  // Freigabe und dem Schreibrecht dort (LLH-2282); im Historien-Modus ist `darfSchreiben` aus. Der Schlüssel des Markers hält den
   // offenen Zustand an genau dieser Lagemeldung.
   const lageBearbeitbar =
     darfSchreiben &&
+    darfMeldungSchreiben &&
     marker.typ === 'lagemeldung' &&
     marker.lageMeldung != null &&
     !istSprungGesperrt('meldungen', freigaben);

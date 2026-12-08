@@ -41,9 +41,10 @@ import { useAuth } from '../auth/AuthContext';
 import {
   darfImEinsatzErfassen,
   darfImEinsatzSchreiben,
+  darfZielmodulSchreiben,
   darfOriginalLaden,
 } from '../einsatz/schreibrecht';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import KanalListe, { sortiereKanaele } from '../chat/KanalListe';
 import KanalAnlegenDialog from '../chat/KanalAnlegenDialog';
 import NachrichtenStrom from '../chat/NachrichtenStrom';
@@ -109,8 +110,10 @@ export default function ChatPage() {
   const { token, rollen } = useRollen();
   const { istSchmal } = useViewport();
   const { benutzer } = useAuth();
-  // Heraufstufen schreibt in ETB bzw. Aufträge: deren Freigabe gilt (Spec `modul-freigabe`, LFH-904).
+  // Heraufstufen schreibt in ETB bzw. Aufträge: deren Freigabe (Spec `modul-freigabe`, LFH-904)
+  // und seit LLH-2282 das Schreibrecht dort (`darfZielmodulSchreiben`).
   const istGesperrt = useSprungSperre(einsatzId);
+  const freigaben = useModulFreigaben(einsatzId);
   const qc = useQueryClient();
   const [kanalAuswahl, setKanalAuswahl] = useState<{
     einsatzId: number;
@@ -652,8 +655,8 @@ export default function ChatPage() {
             onLoeschen={(n) => loeschenMutation.mutateAsync({ einsatzId, nid: n.id })}
             loeschung={loeschSpeicherung}
             zeilenFehler={nachrichtFehler.grund}
-            etbGesperrt={istGesperrt('etb')}
-            auftragGesperrt={istGesperrt('auftraege')}
+            etbGesperrt={!darfZielmodulSchreiben(einsatz, 'etb', freigaben)}
+            auftragGesperrt={!darfZielmodulSchreiben(einsatz, 'auftraege', freigaben)}
             onHeraufstufen={(n) => setHeraufstufenAuswahl({ einsatzId, nachricht: n })}
             onHeraufstufenAuftrag={(n) =>
               setHeraufstufenAuftragAuswahl({
@@ -758,9 +761,10 @@ export default function ChatPage() {
         offen={heraufstufen !== null}
         nachricht={heraufstufen}
         senden={heraufstufenSpeicherung.isPending}
-        // Mit Meldung schreibt die Heraufstufung auch in die Meldungen (y3zh5ymv D8): deren
-        // Freigabe entscheidet, ob der Dialog es anbietet; der Server prüft sie selbst (403).
-        meldungenFrei={!istGesperrt('meldungen')}
+        // Mit Meldung erfasst die Heraufstufung auch in den Meldungen (y3zh5ymv D8): deren
+        // Freigabe und das Erfassungsrecht dort (LLH-2282) entscheiden, ob der Dialog es anbietet;
+        // der Server prüft beides selbst (403).
+        meldungenFrei={!istGesperrt('meldungen') && darfImEinsatzErfassen(einsatz, 'meldungen')}
         onAbbrechen={() => setHeraufstufenAuswahl(null)}
         // mutateAsync: die Erfassungshülle darf die Felder nur leeren, wenn der Eintrag angekommen
         // ist.

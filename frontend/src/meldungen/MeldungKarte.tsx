@@ -102,6 +102,12 @@ interface MeldungKarteProps {
    */
   auftragGesperrt?: boolean;
   /**
+   * „Mit Auftrag verknüpfen“ und „Vom Auftrag lösen“ ändern nur den Verweis: der Server fordert
+   * die Freigabe der Aufträge, nicht das Schreibrecht dort (LLH-2282). Fehlt die Angabe, gilt
+   * `auftragGesperrt`.
+   */
+  auftragZuordnenGesperrt?: boolean;
+  /**
    * „Patient anlegen“ (LLH-1567, design.md D5): öffnet „Betroffene erfassen“ mit Bezug auf die
    * Meldung. Nur mit Schreibrecht; ohne Freigabe der Personen gesperrt mit Grund.
    */
@@ -183,6 +189,7 @@ function MeldungKarte({
   funktionsOptionen,
   onAusDerLage,
   auftragGesperrt = false,
+  auftragZuordnenGesperrt = auftragGesperrt,
   onPatientAnlegen,
   personenGesperrt = false,
   fehlerGrund,
@@ -291,7 +298,7 @@ function MeldungKarte({
         // Server lehnt einen belegten Auftrag mit Grund ab.
         ...((m.auftrag_id == null || m.is_auftrag_aufgehoben) && onAuftragVerknuepfen
           ? [
-              auftragGesperrt
+              auftragZuordnenGesperrt
                 ? {
                     key: 'av',
                     label: `Mit Auftrag verknüpfen … (${KEINE_BERECHTIGUNG})`,
@@ -309,7 +316,7 @@ function MeldungKarte({
         // aufgehoben ist (Design §5): die Herkunft eines erteilten Auftrags bleibt.
         ...(m.auftrag_id != null && m.is_auftrag_verknuepft && onAuftragLoesen
           ? [
-              auftragGesperrt
+              auftragZuordnenGesperrt
                 ? {
                     key: 'al-auftrag',
                     label: `Vom Auftrag lösen (${KEINE_BERECHTIGUNG})`,

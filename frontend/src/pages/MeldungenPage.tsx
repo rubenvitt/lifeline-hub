@@ -12,6 +12,7 @@ import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
   darfMeldungKorrigieren,
+  darfZielmodulSchreiben,
   nurErfassen,
 } from '../einsatz/schreibrecht';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
@@ -114,7 +115,7 @@ import {
 } from '../components/listenFenster';
 import { MeldungKennzahlZeile, RichtungFilterKnopf } from '../meldungen/MeldungenSchmal';
 import { modulName } from '../einsatz/modulRegistry';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { useFunkrufnamenQuellen } from '../stammdaten/vorschlagsquellen';
 import { flaeche } from '../theme/tokens';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
@@ -815,11 +816,15 @@ export default function MeldungenPage() {
     [funktionsVorschlaege],
   );
   const mitglieder = mitgliederQuery.data ?? KEINE_MITGLIEDER;
-  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe gesperrt sichtbar (LFH-1051).
+  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe (LFH-1051) oder ohne das
+  // Schreibrecht dort (LLH-2282) gesperrt sichtbar.
   const sprungGesperrt = useSprungSperre(einsatzId);
-  const auftragGesperrt = sprungGesperrt('auftraege');
-  // „Patient anlegen“ schreibt in die Personen: ohne deren Freigabe gesperrt sichtbar.
-  const personenGesperrt = sprungGesperrt('personen');
+  const freigaben = useModulFreigaben(einsatzId);
+  const auftragGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'auftraege', freigaben);
+  // Verknüpfen und Lösen ändern nur den Verweis: dort genügt die Freigabe (`meldung.rs`).
+  const auftragZuordnenGesperrt = sprungGesperrt('auftraege');
+  // „Patient anlegen“ schreibt in die Personen: ebenso.
+  const personenGesperrt = !darfZielmodulSchreiben(einsatzQuery.data, 'personen', freigaben);
   // Mit Netz wartet die Maske auf die frische Einheitenliste, damit kein veralteter Cache eine
   // inzwischen aufgelöste Einheit vorbelegt. Ohne Netz pausiert die Abfrage: dann öffnet sie mit
   // dem, was da ist (oder ohne Einheit), statt gar nicht. Einmal offen, bleibt sie offen, auch
@@ -943,6 +948,7 @@ export default function MeldungenPage() {
     funktionsOptionen,
     onAusDerLage,
     auftragGesperrt,
+    auftragZuordnenGesperrt,
     onPatientAnlegen,
     personenGesperrt,
     kartenFehler: kartenFehler.grund,

@@ -1,6 +1,12 @@
-import type { BenutzerAnzeige, EinsatzAnzeige, MeAntwort, Meldung } from '../api/types';
+import type {
+  BenutzerAnzeige,
+  EinsatzAnzeige,
+  MeAntwort,
+  Meldung,
+  ModulFreigaben,
+} from '../api/types';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
-import { istModulAusblendbar, type ModulKey } from './modulRegistry';
+import { istModulAusblendbar, istSprungGesperrt, type ModulKey } from './modulRegistry';
 import { modulRecht, type EinsatzRecht } from './rechte';
 
 /**
@@ -309,6 +315,22 @@ export function darfImEinsatzSchreiben(
   modul: ModulKey | null,
 ): boolean {
   return istHierAktiv(einsatz) && schreibtIn(rechteVon(einsatz), modul);
+}
+
+/**
+ * Ein Querweg aus einem Modul in das Zielmodul `ziel` (Chat → ETB, ETB → Auftrag, Zone →
+ * Evakuierungsbezirk; `src/AGENTS.md`, „Querwege prüfen das Zielrecht“): Schreibrecht im Ziel
+ * wie `fordere_zielmodul_schreiben` des Servers, dazu seine Freigabe (Lesart
+ * {@link istSprungGesperrt}: unbekannt heißt offen). Das Recht im Quellmodul prüft der Aufrufer
+ * wie bisher; ohne dieses hier zeigte die Seite einer eigenen Rolle Knöpfe, die der Server mit
+ * 403 ablehnt (LLH-2282).
+ */
+export function darfZielmodulSchreiben(
+  einsatz: EinsatzSchreibkontext,
+  ziel: ModulKey,
+  freigaben: ModulFreigaben | undefined,
+): boolean {
+  return darfImEinsatzSchreiben(einsatz, ziel) && !istSprungGesperrt(ziel, freigaben);
 }
 
 /**

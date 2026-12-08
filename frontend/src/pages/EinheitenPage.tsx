@@ -543,7 +543,11 @@ export default function EinheitenPage() {
           <AbschnittWahl
             einsatzId={einsatzId}
             abschnitte={abschnitteQuery}
-            darfAnlegen={darfSchreiben && !sprungGesperrt('einsatzabschnitte')}
+            darfAnlegen={
+              darfSchreiben &&
+              !sprungGesperrt('einsatzabschnitte') &&
+              darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
+            }
             placeholder="ohne Abschnitt"
           />
         </Feld>

@@ -338,8 +338,13 @@ function EinheitAusVorlage({
           einsatzId={einsatzId}
           einheiten={einheiten}
           abschnitte={abschnitteQuery}
-          // Anlegen braucht die Freigabe Einsatzabschnitte (Server: `EinsatzSchreibzugriff`).
-          darfAbschnittAnlegen={darfSchreiben && !sprungGesperrt('einsatzabschnitte')}
+          // Anlegen braucht Freigabe und Schreibrecht Einsatzabschnitte (Server:
+          // `EinsatzSchreibzugriff`, LLH-2282).
+          darfAbschnittAnlegen={
+            darfSchreiben &&
+            !sprungGesperrt('einsatzabschnitte') &&
+            darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
+          }
         />
         <Baum
           vorschau={vorschau}

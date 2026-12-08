@@ -994,12 +994,16 @@ describe('Inspector für Lagemeldungen (LLH-1066)', () => {
     lageMeldung: { meldungId: 3, meldungLfdNr: 5, absender: 'Florian Nord 1', inhalt: 'Brücke' },
   } as KarteMarker;
 
-  function lageInspector(darfSchreiben: boolean): ReactElement {
+  function lageInspector(
+    darfSchreiben: boolean,
+    darfMeldungSchreiben = darfSchreiben,
+  ): ReactElement {
     return (
       <Inspector
         einsatzId={1}
         marker={lageMarker}
         darfSchreiben={darfSchreiben}
+        darfMeldungSchreiben={darfMeldungSchreiben}
         onSchliessen={() => {}}
         onVerortungLoeschen={() => {}}
       />
@@ -1031,6 +1035,12 @@ describe('Inspector für Lagemeldungen (LLH-1066)', () => {
 
   it('ohne Schreibrecht (auch im Historien-Modus) kein Bearbeiten', () => {
     renderMitProviders(lageInspector(false));
+    expect(screen.queryByRole('button', { name: 'Lage-Angaben bearbeiten' })).toBeNull();
+  });
+
+  it('eigene Rolle, die die Karte schreibt, aber keine Meldungen: kein Bearbeiten (LLH-2282)', async () => {
+    renderMitProviders(lageInspector(true, false));
+    expect(await screen.findByRole('link', { name: /Zur Quell-Meldung/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lage-Angaben bearbeiten' })).toBeNull();
   });
 

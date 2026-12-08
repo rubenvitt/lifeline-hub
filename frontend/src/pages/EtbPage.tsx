@@ -10,10 +10,11 @@ import {
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeDokumente } from '../api/dokumente';
-import { istKeyFreigegeben, istSprungGesperrt, modulName } from '../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
+  darfZielmodulSchreiben,
   nurErfassen,
 } from '../einsatz/schreibrecht';
 import { useAntraegeAusCache } from '../einsatz/spiegel/useSpiegelAntraege';
@@ -387,8 +388,6 @@ export default function EtbPage() {
       (e) => e.id > lbEintrag && (alsZeitpunkt(e.ereigniszeit)?.isBefore(lb) ?? false),
     );
   }, [nachtraegeQuery.data, seitLb, lbZeit, lbEintrag]);
-  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe gesperrt sichtbar (LFH-1051).
-  const auftragGesperrt = istSprungGesperrt('auftraege', modulFreigabenQuery.data);
   const dokumenteQuery = useQuery({
     queryKey: einsatzKeys.dokumente(einsatzId),
     queryFn: () => listeDokumente(einsatzId),
@@ -821,6 +820,9 @@ export default function EtbPage() {
   const einsatz = einsatzQuery.data;
 
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'etb');
+  // „Auftrag erteilen“ schreibt in die Aufträge: ohne deren Freigabe (LFH-1051) oder ohne das
+  // Schreibrecht dort (LLH-2282) gesperrt sichtbar.
+  const auftragGesperrt = !darfZielmodulSchreiben(einsatz, 'auftraege', modulFreigabenQuery.data);
   // Erfassen und Berichtigen sind am Spiegel ein Antrag (LLH-1492, D13); Wiedervorlage und Auftrag
   // bleiben gesperrt. Mitarbeit erfasst auch (LLH-1817), berichtigt aber nur Eigenes.
   const darfErfassen = darfErfassungBeantragen(einsatz, 'etb');

@@ -155,6 +155,11 @@ export interface ZonenInspectorProps {
    * Bezirksangaben (der Server lehnte das Setzen mit 403 ab).
    */
   evakuierungFrei?: boolean;
+  /**
+   * Darf der Benutzer im Modul Evakuierung schreiben (`darfZielmodulSchreiben`)? Die Zuordnung
+   * zum Bezirk ist ein Querweg: der Server fordert das Schreibrecht des Zielmoduls (LLH-2282).
+   */
+  darfBezirkZuordnen?: boolean;
   /** Ziel des Sprungs „Im Fachmodul öffnen" zu einem Bezirk (Detailseite, `evakuierungsbezirkPfad`). */
   bezirkPfad?: (bezirkId: number) => string;
   /** Zielmodul Gefahren gesperrt: „Gefahrenmatrix bearbeiten" steht gesperrt (LFH-888). */
@@ -176,6 +181,7 @@ export default function ZonenInspector({
   ansichten,
   bezirke = [],
   evakuierungFrei = false,
+  darfBezirkZuordnen = false,
   bezirkPfad,
   matrixGesperrt = false,
   onPunkteBearbeiten,
@@ -257,6 +263,7 @@ export default function ZonenInspector({
   }
 
   const gesperrt = !darfSchreiben || speicherStatus === 'speichert';
+  const bezirkSchreiben = darfSchreiben && darfBezirkZuordnen;
   const istFreieSkizze = entwurf.typ === 'freie_skizze';
   // Die Notiz kürzt nie (LLH-1559): über der Grenze bleibt sie stehen und geht nicht hinaus.
   const notizZuLang = istZuLang(entwurf.notiz, ZONE_NOTIZ_MAX);
@@ -472,7 +479,7 @@ export default function ZonenInspector({
         {istBezirksflaeche && !evakuierungFrei && (
           <Textstufe ton="gedaempft">Evakuierungsbezirk · kein Zugriff auf Evakuierung</Textstufe>
         )}
-        {istBezirksflaeche && evakuierungFrei && darfSchreiben && (
+        {istBezirksflaeche && evakuierungFrei && bezirkSchreiben && (
           <FeldLabel text="Gehört zu Evakuierungsbezirk" htmlFor={bezirkFeldId}>
             <Select<number>
               id={bezirkFeldId}
@@ -492,7 +499,7 @@ export default function ZonenInspector({
             />
           </FeldLabel>
         )}
-        {istBezirksflaeche && evakuierungFrei && !darfSchreiben && !aktuellerBezirk && (
+        {istBezirksflaeche && evakuierungFrei && !bezirkSchreiben && !aktuellerBezirk && (
           <Textstufe ton="gedaempft">keinem Evakuierungsbezirk zugeordnet</Textstufe>
         )}
         {aktuellerBezirk && (
@@ -501,7 +508,7 @@ export default function ZonenInspector({
               beschriftung={`Evakuierungsbezirk ${aktuellerBezirk.bezeichnung}`}
               spalten={1}
             >
-              {!darfSchreiben && (
+              {!bezirkSchreiben && (
                 <Datenfeld label="Bezirk">{aktuellerBezirk.bezeichnung}</Datenfeld>
               )}
               <Datenfeld label="Räumung">

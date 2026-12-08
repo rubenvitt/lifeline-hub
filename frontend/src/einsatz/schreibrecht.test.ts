@@ -21,6 +21,7 @@ import {
   darfNachreichenVerwerfen,
   darfOriginalLaden,
   darfVerwaltung,
+  darfZielmodulSchreiben,
   darfZugriffVerwalten,
   fuehrtHier,
   hatRecht,
@@ -165,6 +166,50 @@ describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
     expect([...erfassbar![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])).toEqual([
       ...ERFASSBARE_MODULE,
     ]);
+  });
+});
+
+describe('darfZielmodulSchreiben (Querwege, LLH-2282)', () => {
+  // „S2 Lage“ aus dem Entwurf: schreibt die Lagekarte, sonst nichts.
+  const s2 = { status: 'aktiv' as const, meine_rechte: ['module:lagekarte:write'] };
+  const s2MitEvakuierung = {
+    ...s2,
+    meine_rechte: [...s2.meine_rechte, 'module:evakuierung:write'],
+  };
+
+  it('verlangt das Schreibrecht im Zielmodul, nicht nur im Quellmodul', () => {
+    expect(darfImEinsatzSchreiben(s2, 'lagekarte')).toBe(true);
+    expect(darfZielmodulSchreiben(s2, 'evakuierung', undefined)).toBe(false);
+    expect(darfZielmodulSchreiben(s2MitEvakuierung, 'evakuierung', undefined)).toBe(true);
+  });
+
+  it('verlangt zusätzlich die Freigabe des Zielmoduls', () => {
+    const gesperrt = { evakuierung: { zugriff: false } } as unknown as Parameters<
+      typeof darfZielmodulSchreiben
+    >[2];
+    expect(darfZielmodulSchreiben(s2MitEvakuierung, 'evakuierung', gesperrt)).toBe(false);
+  });
+
+  it('ist für die mitgelieferten Rollen wie das Schreibrecht im Ziel', () => {
+    for (const rolle of [
+      'einsatzleitung',
+      'fuehrungspersonal',
+      'mitarbeit',
+      'beobachter',
+    ] as const) {
+      expect(darfZielmodulSchreiben(mit(rolle), 'auftraege', undefined)).toBe(
+        darfImEinsatzSchreiben(mit(rolle), 'auftraege'),
+      );
+    }
+  });
+
+  it('sperrt im abgeschlossenen Einsatz und am Spiegel', () => {
+    expect(darfZielmodulSchreiben(mit('einsatzleitung', 'abgeschlossen'), 'etb', undefined)).toBe(
+      false,
+    );
+    expect(darfZielmodulSchreiben({ ...mit('einsatzleitung'), spiegel }, 'etb', undefined)).toBe(
+      false,
+    );
   });
 });
 

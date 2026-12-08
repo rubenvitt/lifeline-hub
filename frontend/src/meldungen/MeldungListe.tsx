@@ -44,8 +44,10 @@ interface MeldungListeProps {
   funktionsOptionen?: FunktionsAuswahl;
   /** „Aus der Lage nehmen“ (LLH-1066). */
   onAusDerLage?: (meldungId: number) => void;
-  /** Aufträge ohne Freigabe: „Auftrag erteilen“ steht gesperrt mit Grund. */
+  /** Aufträge ohne Freigabe oder Schreibrecht: „Auftrag erteilen“ steht gesperrt mit Grund. */
   auftragGesperrt?: boolean;
+  /** Aufträge ohne Freigabe: Verknüpfen und Lösen stehen gesperrt (`MeldungKarte`). */
+  auftragZuordnenGesperrt?: boolean;
   /** Öffnet „Betroffene erfassen“ mit Bezug auf die Meldung (LLH-1567). */
   onPatientAnlegen?: (m: Meldung) => void;
   /** Personen ohne Freigabe: „Patient anlegen“ gesperrt mit Grund, Verweise R-n nur als Text. */
@@ -81,6 +83,7 @@ export default function MeldungListe({
   funktionsOptionen,
   onAusDerLage,
   auftragGesperrt,
+  auftragZuordnenGesperrt,
   onPatientAnlegen,
   personenGesperrt,
   kartenFehler,
@@ -113,6 +116,7 @@ export default function MeldungListe({
           funktionsOptionen={funktionsOptionen}
           onAusDerLage={onAusDerLage}
           auftragGesperrt={auftragGesperrt}
+          auftragZuordnenGesperrt={auftragZuordnenGesperrt}
           onPatientAnlegen={onPatientAnlegen}
           personenGesperrt={personenGesperrt}
           fehlerGrund={kartenFehler?.(m.id) ?? null}

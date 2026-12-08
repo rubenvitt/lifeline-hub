@@ -681,6 +681,27 @@ describe('ChatPage', () => {
     );
   });
 
+  it('eigene Rolle, die nur den Chat schreibt: „Zu ETB“ und „Zu Auftrag“ stehen gesperrt (LLH-2282)', async () => {
+    setup();
+    server.use(
+      http.get('/api/incidents/7', () =>
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: ['module:chat:record', 'module:chat:write'],
+        }),
+      ),
+    );
+    expect(await screen.findByText('Erste Lage')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Aktionen zu Nachricht von / }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Zu ETB (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('menuitem', { name: 'Zu Auftrag (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('zeigt bei abgeschlossenem Einsatz „Nur Ansicht · Einsatz abgeschlossen“ statt der Eingabe', async () => {
     server.use(
       meHandler(nutzer),

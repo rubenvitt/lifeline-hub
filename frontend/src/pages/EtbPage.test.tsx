@@ -1927,6 +1927,27 @@ describe('EtbPage — Ablehnungen am Ort (LFH-1077)', () => {
       expect(await within(dialog).findByRole('alert')).toHaveTextContent('Abschnitt aufgelöst');
     });
 
+    it('eigene Rolle, die das ETB schreibt, aber keine Aufträge: der Punkt steht gesperrt (LLH-2282)', async () => {
+      setup('/einsaetze/7/etb', [
+        http.get('/api/incidents/7', () =>
+          HttpResponse.json({
+            ...einsatz,
+            meine_rolle: 'beobachter',
+            meine_rechte: ['module:etb:record', 'module:etb:write'],
+          }),
+        ),
+      ]);
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: /^Aktionen zu Eintrag/ }));
+      const menue = document.querySelector<HTMLElement>(
+        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+      )!;
+      expect(within(menue).queryByRole('menuitem', { name: 'Auftrag erteilen' })).toBeNull();
+      expect(
+        within(menue).getByRole('menuitem', { name: 'Auftrag erteilen (Keine Berechtigung)' }),
+      ).toHaveAttribute('aria-disabled', 'true');
+    });
+
     it('zeigt nach Schließen und erneutem Öffnen keinen alten Grund', async () => {
       setup('/einsaetze/7/etb', [
         http.post('/api/incidents/7/etb/1/task', () =>
