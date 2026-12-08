@@ -5,7 +5,7 @@ import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
 import { einsatzKeys } from '../api/queryKeys';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { darfBeantragen } from '../einsatz/schreibrecht';
+import { darfErfassungBeantragen } from '../einsatz/schreibrecht';
 import GeraetMeldungen from './GeraetMeldungen';
 
 /**
@@ -52,7 +52,7 @@ export default function GeraetMeldenPage() {
       <GeraetMeldungen
         einsatzId={einsatzId}
         absender={absender}
-        schreibgeschuetzt={!darfBeantragen(einsatzQuery.data) || !stelleDa}
+        schreibgeschuetzt={!darfErfassungBeantragen(einsatzQuery.data, 'meldungen') || !stelleDa}
         standort={istEinheit}
       />
     </EinsatzSeite>

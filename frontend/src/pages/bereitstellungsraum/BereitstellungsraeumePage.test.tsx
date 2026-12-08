@@ -15,6 +15,7 @@ import { setzeViewportBreite } from '../../test/viewport';
 import { kopfFilterWaehlen } from '../../test/kopfFilter';
 import { AdresseSteht } from '../../test/adresseSteht';
 import { bestaetigeVerwerfen } from '../../test/verwerfen';
+import { rechteFuer } from '../../test/rechte';
 
 function einsatz(over: Partial<EinsatzAnzeige> = {}): EinsatzAnzeige {
   return einsatzFixture({ bezeichnung: 'Lage', ...over });
@@ -276,7 +277,7 @@ describe('BereitstellungsraeumePage', () => {
     });
 
     it('?neu=1 öffnet den Dialog NICHT für Beobachter', async () => {
-      mitListe(einsatz({ meine_rolle: 'beobachter' }));
+      mitListe(einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }));
       renderPage('/einsaetze/1/bereitstellungsraeume/liste?neu=1');
       // Synchronisationspunkt ist das Räumen des Parameters — erst danach hat der Effekt
       // entschieden.
@@ -308,7 +309,7 @@ describe('BereitstellungsraeumePage', () => {
         expect(document.querySelector('.ant-modal:not(.ant-zoom-leave)')).toBeNull(),
       );
 
-      e = einsatz({ meine_rolle: 'beobachter' });
+      e = einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') });
       await act(() => client.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Neu' })).toBeDisabled());
       e = einsatz();

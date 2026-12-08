@@ -55,7 +55,10 @@ export default function GeraetStatusPage() {
   const einheit = einheitenQuery.data?.find((e) => e.id === einheitId);
   const mitFahrzeug = (einheit?.fahrzeug_mitglieder.length ?? 0) > 0;
   const darfSetzen =
-    darfImEinsatzSchreiben(einsatzQuery.data) && !ohneVerbindung && einheit != null && !mitFahrzeug;
+    darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten') &&
+    !ohneVerbindung &&
+    einheit != null &&
+    !mitFahrzeug;
 
   const quittiereStatus = useEinheitStatusQuittung(einsatzId, katalogQuery.data);
   const setzen = useMutation({

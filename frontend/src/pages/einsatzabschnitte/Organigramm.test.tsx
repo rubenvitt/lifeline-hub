@@ -5,7 +5,7 @@ import { renderMitProviders } from '../../test/utils';
 import { ladeFuehrungsstelle, ladeMitglieder, ladeModulFreigaben } from '../../api/einsaetze';
 import { freigabenFixture } from '../../test/fixtures';
 import { waehleMenueEintrag } from '../../test/menue';
-import { MODUL_EINHEITEN_GESPERRT, NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
+import { MODUL_EINHEITEN_GESPERRT, fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { legeLageberichtAn } from '../../api/lageberichte';
 import { ApiError } from '../../api/client';
 import type {
@@ -28,6 +28,7 @@ import { buildFuehrungsorganisation } from './fuehrungsorganisation';
 import { contrastSurface } from '@einsatzzeichen/core/blocks';
 import { ConfigProvider, theme } from 'antd';
 import { ZEICHEN_THEME_DUNKEL } from '../../zeichen/zeichenTheme';
+import { rechteFuer } from '../../test/rechte';
 
 vi.mock('../../api/einsaetze', () => ({
   ladeModulFreigaben: vi.fn(),
@@ -50,6 +51,7 @@ const EINSATZ = {
   bezeichnung: 'Hochwasser Nord',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 function abschnitt(id: number, p: Partial<Einsatzabschnitt> = {}): Einsatzabschnitt {
@@ -105,6 +107,7 @@ function mitglied(id: number, name: string, funktion?: Fuehrungsfunktion): Mitgl
     anzeigename: name,
     benutzername: `konto${id}`,
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-10-01T08:00:00',
     aktiv: true,
     ...(funktion ? { fuehrungsfunktion: funktion } : {}),
@@ -774,15 +777,23 @@ describe('Organigramm — Ausweg der fehlenden Leitung (LLH-2431, „Ein Hinweis
   it('ohne Schreibrecht gesperrt, der Kurzgrund steht daneben (M16)', () => {
     const { container } = renderMitProviders(
       <Organigramm
-        einsatz={{ ...EINSATZ, meine_rolle: 'beobachter' } as EinsatzAnzeige}
+        einsatz={
+          {
+            ...EINSATZ,
+            meine_rolle: 'beobachter',
+            meine_rechte: rechteFuer('beobachter'),
+          } as EinsatzAnzeige
+        }
         abschnitte={ABSCHNITTE}
         einheiten={daten(EINHEITEN)}
       />,
     );
     const knopf = werkzeuge(container).getByRole('button', { name: /Abschnittsleiter eintragen/ });
     expect(knopf).toBeDisabled();
-    expect(knopf).toHaveAccessibleDescription(NUR_LEITUNG_FUEHRUNG);
-    expect(werkzeuge(container).getByText(NUR_LEITUNG_FUEHRUNG)).toBeInTheDocument();
+    expect(knopf).toHaveAccessibleDescription(fehlendesRechtGrund('einsatzabschnitte'));
+    expect(
+      werkzeuge(container).getByText(fehlendesRechtGrund('einsatzabschnitte')),
+    ).toBeInTheDocument();
     expect(werkzeuge(container).queryByRole('link')).toBeNull();
   });
 
@@ -852,14 +863,20 @@ describe('Organigramm — Ausweg „Einheiten ohne Führer“ (LLH-2467)', () =>
   it('ohne Schreibrecht gesperrt, der Kurzgrund steht daneben (M16)', () => {
     const { container } = renderMitProviders(
       <Organigramm
-        einsatz={{ ...EINSATZ, meine_rolle: 'beobachter' } as EinsatzAnzeige}
+        einsatz={
+          {
+            ...EINSATZ,
+            meine_rolle: 'beobachter',
+            meine_rechte: rechteFuer('beobachter'),
+          } as EinsatzAnzeige
+        }
         abschnitte={ABSCHNITTE}
         einheiten={daten([...EINHEITEN, OHNE_FUEHRER])}
       />,
     );
     const knopf = werkzeuge(container).getByRole('button', { name: /Einheitsführer eintragen/ });
     expect(knopf).toBeDisabled();
-    expect(knopf).toHaveAccessibleDescription(NUR_LEITUNG_FUEHRUNG);
+    expect(knopf).toHaveAccessibleDescription(fehlendesRechtGrund('einheiten'));
     expect(werkzeuge(container).queryByRole('link', { name: /Einheitsführer/ })).toBeNull();
   });
 
@@ -1146,7 +1163,11 @@ describe('Organigramm — In Lagebericht übernehmen', () => {
   });
 
   it('fehlt ohne Schreibrecht', async () => {
-    container({ ...EINSATZ, meine_rolle: 'beobachter' } as EinsatzAnzeige);
+    container({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    } as EinsatzAnzeige);
     expect(await screen.findByRole('button', { name: 'Alle aufklappen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
   });

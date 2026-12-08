@@ -2,7 +2,6 @@ import { Switch, Typography } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { Formularpaneel, Stapel } from '../../components/instrument';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { setzeLagekennzahlWahl } from '../../api/lagekennzahlWahl';
@@ -35,8 +34,9 @@ function umgeschaltet(
  * Gelesen wird die Wahl aus `EinsatzAnzeige.lagekennzahlen`, geschrieben über
  * `PUT …/situation-metric-selection` (Vollersatz der Wahl). Speicherweg sofort wie die Pegel-Sektion,
  * keine Speicherleiste: ein Schalter hat keinen Entwurf. Danach wird der Einsatz neu abgerufen,
- * damit das Dashboard den neuen Zuschnitt ohne Banner zeigt. Rechte wie der Pegel
- * (`darfImEinsatzSchreiben`, Server `EinsatzSchreibzugriff`).
+ * damit das Dashboard den neuen Zuschnitt ohne Banner zeigt. Rechte: Schreibrecht im
+ * Lage-Dashboard (`darfImEinsatzSchreiben(…, 'lage-dashboard')`, Server `EinsatzSchreibzugriff`
+ * mit `lage-dashboard:write`, LLH-2282).
  */
 export default function EinsatzKennzahlen() {
   const { id } = useParams();
@@ -61,7 +61,7 @@ export default function EinsatzKennzahlen() {
   const gewaehlt = aktiv.filter((k) => WAEHLBAR.includes(k));
   const nachforderungen = gewaehlt.includes('nachforderungen');
   const sanitaetsdienst = gewaehlt.includes('sanitaetsdienst');
-  const darf = darfImEinsatzSchreiben(daten.einsatz);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, 'lage-dashboard');
   const feldId = 'lagekennzahl-nachforderungen';
   const sanFeldId = 'lagekennzahl-sanitaetsdienst';
 
@@ -70,7 +70,7 @@ export default function EinsatzKennzahlen() {
       <SeitenHinweise
         fehler={waehlen.error}
         rechteFehlt={daten.istAktiv && !darf}
-        rechteText={daten.rechteGrund(NUR_LEITUNG_FUEHRUNG)}
+        rechteText={daten.rechteGrund(null)}
       />
       <Formularpaneel titel="Lage in Zahlen">
         <Stapel abstand="xs">

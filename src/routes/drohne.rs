@@ -20,6 +20,7 @@ use crate::drohne::video::{buendel, content_type_for, rewrite_playlist, ttl_for,
 use crate::einsatz::einstellungen;
 use crate::einsatz::kontext::{EinsatzLeitungszugriff, EinsatzLesezugriff};
 use crate::einsatz::modul::Lagekarte;
+use crate::einsatz::recht::FreigabenNachAussen;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::http_begrenzt::{DECKEL_FOTO, DECKEL_PLAYLIST, DECKEL_VIDEO};
@@ -61,7 +62,7 @@ async fn halter_name(
         .bind(halter)
         .fetch_optional(&state.pool)
         .await?;
-    let darf = crate::einsatz::repo::rolle_von(&state.pool, halter, benutzer_id)
+    let darf = crate::einsatz::repo::mitgliedschaft_von(&state.pool, halter, benutzer_id)
         .await?
         .is_some();
     Ok(name.filter(|_| darf))
@@ -162,7 +163,7 @@ pub async fn liste(
 /// PUT /api/incidents/{id}/drone/sources/{aid} — zuschalten (oder die Lagemonitor-Wahl ändern).
 pub async fn zuschalten(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff<Lagekarte>,
+    ctx: EinsatzLeitungszugriff<FreigabenNachAussen, Lagekarte>,
     PfadParam((_eid, adapter_id)): PfadParam<(i64, String)>,
     JsonBody(body): JsonBody<DroneSourceUpdate>,
 ) -> Result<Json<DroneSourceView>, AppError> {
@@ -261,7 +262,7 @@ pub async fn zuschalten(
 /// DELETE /api/incidents/{id}/drone/sources/{aid} — abschalten.
 pub async fn abschalten(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff<Lagekarte>,
+    ctx: EinsatzLeitungszugriff<FreigabenNachAussen, Lagekarte>,
     PfadParam((_eid, adapter_id)): PfadParam<(i64, String)>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;

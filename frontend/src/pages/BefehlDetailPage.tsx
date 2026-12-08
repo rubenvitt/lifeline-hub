@@ -108,7 +108,7 @@ function BefehlDetail() {
   const verteilerQuellen = useVerteilerSources(
     einsatzId,
     befehlQuery.data?.status === 'entwurf' && einsatzQuery.data != null
-      ? darfImEinsatzSchreiben(einsatzQuery.data)
+      ? darfImEinsatzSchreiben(einsatzQuery.data, 'auftraege')
       : false,
   );
   const verteilerSync = useVerteilerSync(verteilerQuellen);
@@ -257,7 +257,7 @@ function BefehlDetail() {
   const befehl = befehlQuery.data;
   const v = vorlage(befehl.vorlage);
   const istEntwurf = befehl.status === 'entwurf';
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'auftraege');
   /**
    * Druckkopf im Entwurf aus dem Formular (LFH-731): das Titel-Feld ist im Druck ausgeblendet, das
    * Papier trägt den Titel nur noch im Kopf. Der gespeicherte Titel verlöre dort eine ungespeicherte

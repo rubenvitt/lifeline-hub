@@ -23,6 +23,7 @@ import { SCHLUESSEL_ETB_STANDARD_RUFNAME } from '../etb/standardRufname';
 import { offenesMenue, warteAufMenueFokus } from '../test/menue';
 import { AdresseSteht } from '../test/adresseSteht';
 import { bestaetigeVerwerfen, ohneVerwerfenRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Sperre vor dem Laden der Entwürfe: offen, bis ein Test sie schließt. Damit montiert die
@@ -73,6 +74,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 const eintrag = {
   id: 1,
@@ -907,7 +909,11 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
         HttpResponse.json({ ...admin, system_rolle: 'keiner', anzeigename: 'Beobachter' }),
       ),
       http.get('/api/incidents/7', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
       http.get('/api/incidents/7/etb', () => HttpResponse.json([])),
     ]);
@@ -921,7 +927,7 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
     // Statt „Sobald jemand mit Schreibrecht …“: „Nur Ansicht · Grund“ im Kopf (LFH-1078).
     expect(screen.queryByText(/Sobald jemand/)).toBeNull();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toHaveTextContent(
-      'Nur Ansicht nur Einsatzverwaltung, Führungspersonal und Mitarbeit',
+      'Nur Ansicht ohne Erfassungsrecht in ETB',
     );
   });
 
@@ -1136,7 +1142,13 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
 
 describe('EtbPage – Mitarbeit (LLH-1817)', () => {
   const mitarbeit = [
-    http.get('/api/incidents/7', () => HttpResponse.json({ ...einsatz, meine_rolle: 'mitarbeit' })),
+    http.get('/api/incidents/7', () =>
+      HttpResponse.json({
+        ...einsatz,
+        meine_rolle: 'mitarbeit',
+        meine_rechte: rechteFuer('mitarbeit'),
+      }),
+    ),
   ];
 
   it('bietet zur Erfassung genau die Typen Meldung und Lage', async () => {
@@ -1913,6 +1925,27 @@ describe('EtbPage — Ablehnungen am Ort (LFH-1077)', () => {
       expect(dialog.querySelector('.ant-modal-close')).toBeDisabled();
       await act(async () => freigeben());
       expect(await within(dialog).findByRole('alert')).toHaveTextContent('Abschnitt aufgelöst');
+    });
+
+    it('eigene Rolle, die das ETB schreibt, aber keine Aufträge: der Punkt steht gesperrt (LLH-2282)', async () => {
+      setup('/einsaetze/7/etb', [
+        http.get('/api/incidents/7', () =>
+          HttpResponse.json({
+            ...einsatz,
+            meine_rolle: 'beobachter',
+            meine_rechte: ['module:etb:record', 'module:etb:write'],
+          }),
+        ),
+      ]);
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: /^Aktionen zu Eintrag/ }));
+      const menue = document.querySelector<HTMLElement>(
+        '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+      )!;
+      expect(within(menue).queryByRole('menuitem', { name: 'Auftrag erteilen' })).toBeNull();
+      expect(
+        within(menue).getByRole('menuitem', { name: 'Auftrag erteilen (Keine Berechtigung)' }),
+      ).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('zeigt nach Schließen und erneutem Öffnen keinen alten Grund', async () => {

@@ -21,6 +21,7 @@ import { adminFixture, benutzerFixture, freigabenFixture } from '../test/fixture
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
 import { queryNavEintrag } from './navEintragTest';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('./useModulZaehler', () => ({
   useModulZaehler: () => ({}),
@@ -53,6 +54,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 /**
@@ -374,11 +376,11 @@ describe('EinsatzLayout', () => {
    * LLH-1819: ohne Recht hilft kein Neuversuch. Die Sackgasse sagt, wer den Zugriff vergibt (ohne
    * Namen), und der Rückweg ist der eine Knopf.
    */
-  it('bei 403 nennt die Sackgasse die Einsatzleitung und bietet kein „Erneut abrufen“', async () => {
+  it('bei 403 nennt die Sackgasse, wer Zugriff vergibt, und bietet kein „Erneut abrufen“', async () => {
     setup({}, { einsatzVerweigert: true });
     expect(await screen.findByText('Kein Zugriff auf diesen Einsatz')).toBeInTheDocument();
     expect(
-      screen.getByText('Zugriff vergibt die Einsatzverwaltung dieses Einsatzes.'),
+      screen.getByText('Zugriff vergibt, wer in diesem Einsatz „Zugriff verwalten“ darf.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zur Einsatzliste' })).toBeInTheDocument();
@@ -1302,7 +1304,7 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
       rolle = einsatz.meine_rolle,
     }: { benutzer?: BenutzerAnzeige; rolle?: string } = {},
   ) {
-    const meinEinsatz = { ...einsatz, meine_rolle: rolle };
+    const meinEinsatz = { ...einsatz, meine_rolle: rolle, meine_rechte: rechteFuer(rolle) };
     server.use(
       meHandler(benutzer),
       http.get('/api/incidents', () => HttpResponse.json([meinEinsatz])),
@@ -1395,13 +1397,15 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
     expect(screen.queryByRole('button', { name: 'Modulfreigaben öffnen' })).not.toBeInTheDocument();
   });
 
-  /** LLH-1819: wer nicht selbst freigibt, erfährt, wen er fragt — nur die Einsatzverwaltung. */
-  it('ohne Verwaltungsrecht nennt der Hinweis die Einsatzleitung beim Namen', async () => {
+  /** LLH-1819: wer nicht selbst freigibt, erfährt, wen er fragt — wer Module freigibt. */
+  it('ohne Verwaltungsrecht nennt der Hinweis beim Namen, wer Module freigibt', async () => {
     const mitglied = (anzeigename: string, einsatz_rolle: string, benutzer_id: number) => ({
       benutzer_id,
       anzeigename,
       benutzername: anzeigename.toLowerCase(),
       einsatz_rolle,
+      // Wen man fragt, folgt dem Recht `incident:modules` (LLH-2282), nicht der Rolle.
+      rechte: rechteFuer(einsatz_rolle),
       zugewiesen_at: '2026-11-19 08:00:00',
     });
     server.use(
@@ -1419,7 +1423,9 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
       { benutzer: benutzerFixture({ anzeigename: 'Helfer' }), rolle: 'fuehrungspersonal' },
     );
     expect(
-      await screen.findByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster'),
+      await screen.findByText(
+        'Freigabe erteilt, wer „Module ein- und ausblenden“ darf: Anna Muster',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Fritz Fuehrung/)).not.toBeInTheDocument();
   });

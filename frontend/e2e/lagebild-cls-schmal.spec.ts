@@ -220,9 +220,9 @@ for (const route of ['ueberblick', 'lage-dashboard'] as const) {
           // Beobachter-Fall den Admin-Zustand.
           if (route === 'ueberblick') {
             await expect(inhalt(page).getByRole('alert')).toHaveCount(0);
-            await expect(
-              page.getByText('nur Einsatzverwaltung und Führungspersonal', { exact: true }),
-            ).toHaveCount(rolle === 'beobachter' ? 1 : 0);
+            await expect(page.getByText('ohne Schreibrecht', { exact: true })).toHaveCount(
+              rolle === 'beobachter' ? 1 : 0,
+            );
           }
           werte.push(`${folge}: ${bericht(m)}`);
           expect

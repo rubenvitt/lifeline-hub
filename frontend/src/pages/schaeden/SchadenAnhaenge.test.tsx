@@ -16,6 +16,7 @@ vi.mock('../../api/einsatzSchaden', async (importOriginal) => {
   return { ...echt, entferneSchadenAnhang: vi.fn(), legeSchadenAnhangAb: vi.fn() };
 });
 import { entferneSchadenAnhang, legeSchadenAnhangAb } from '../../api/einsatzSchaden';
+import { rechteFuer } from '../../test/rechte';
 
 const entferne = vi.mocked(entferneSchadenAnhang);
 const legeAb = vi.mocked(legeSchadenAnhangAb);
@@ -280,7 +281,10 @@ describe('SchadenAnhaenge — Original (LFH-747)', () => {
       ),
     );
     const client = neuerQueryClient();
-    client.setQueryData(einsatzKeys.einsatz(1), einsatzFixture({ id: 1, meine_rolle: rolle }));
+    client.setQueryData(
+      einsatzKeys.einsatz(1),
+      einsatzFixture({ id: 1, meine_rolle: rolle, meine_rechte: rechteFuer(rolle) }),
+    );
     return renderMitProviders(
       <SchadenAnhaenge einsatzId={1} schaden={schaden} darfSchreiben={false} />,
       { client },

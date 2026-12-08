@@ -21,6 +21,7 @@ import { LAGEENTWICKLUNG_QUELLE } from '../lageberichte/lageentwicklungUebernahm
 import { SCHADENLAGE_QUELLE } from '../lageberichte/schadenlageUebernahme';
 import type { UebernahmeQuelle } from '../lageberichte/uebernahmeQuelle';
 import { cssForm } from '../test/cssForm';
+import { rechteFuer } from '../test/rechte';
 
 const admin = adminFixture({
   anzeigename: 'A',
@@ -921,10 +922,12 @@ describe('LageberichtePage — Anlegen ohne Dialog (LLH-1064)', () => {
   });
 
   it('sperrt den Knopf ohne Schreibrecht sichtbar und nennt den Grund', async () => {
-    setupListe([bericht], { einsatz: { ...einsatz, meine_rolle: 'beobachter' } });
+    setupListe([bericht], {
+      einsatz: { ...einsatz, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
+    });
     expect(await screen.findByRole('button', { name: 'Neuer Lagevortrag' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Andere Vorlage wählen' })).toBeDisabled();
-    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Lageberichte')).toBeInTheDocument();
   });
 });
 

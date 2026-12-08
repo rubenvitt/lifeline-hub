@@ -1271,7 +1271,12 @@ export default function LagekartePage() {
     if (entwurf && auftrag?.bezirk != null) {
       const evakuierungFrei = evakuierungZugriff === 'frei';
       if (!bezirkAuftragEntschieden({ rechteBekannt, evakuierungFrei, bezirkeGeladen })) return;
-      entwurf = bezirkZeichnenEntwurf(entwurf, auftrag.bezirk, { evakuierungFrei, bezirke });
+      // Die Fläche dem Bezirk geben ist ein Querweg: ohne Schreibrecht in Evakuierung lehnte der
+      // Server ab (LLH-2282, `src/AGENTS.md`, „Querwege prüfen das Zielrecht“).
+      entwurf = bezirkZeichnenEntwurf(entwurf, auftrag.bezirk, {
+        evakuierungFrei: evakuierungFrei && darfImEinsatzSchreiben(einsatzDaten, 'evakuierung'),
+        bezirke,
+      });
     }
     if (entwurf) onZoneZeichnenStart(entwurf);
     zeichenAuftrag.raeume('zeichnen', 'radius', 'mitte', 'bezirk');
@@ -1285,6 +1290,7 @@ export default function LagekartePage() {
     evakuierungZugriff,
     bezirkeGeladen,
     bezirke,
+    einsatzDaten,
   ]);
 
   /**
@@ -1476,6 +1482,7 @@ export default function LagekartePage() {
             einsatzId={einsatzId}
             marker={aktiverMarker}
             darfSchreiben={!!darfSchreiben}
+            darfMeldungSchreiben={darfImEinsatzSchreiben(einsatzDaten, 'meldungen')}
             onSchliessen={() => setAuswahl(null)}
             onVerortungLoeschen={loescheVerortung}
             onSymbolAendern={aendereSymbol}
@@ -1507,7 +1514,13 @@ export default function LagekartePage() {
             geometrie={fachebeneAuswahl.geometrie}
             onSchliessen={() => setFachebeneAuswahl(null)}
             // Schnellweg „Als maßgeblichen Pegel festlegen"; wirkt nur an PEGELONLINE-Punkten.
-            pegelBezug={{ einsatzId, darfSchreiben: !!darfSchreiben }}
+            // Die Pegel-Routen fordern `wetter-pegel:write`, nicht die Lagekarte (LLH-2282); ein
+            // Stand (`?snapshot=`) schreibt nie.
+            pegelBezug={{
+              einsatzId,
+              darfSchreiben:
+                snapshotParam == null && darfImEinsatzSchreiben(einsatzDaten, 'wetter-pegel'),
+            }}
             einsatzId={einsatzId}
             abgerufen={fachebenenAbgerufen[fachebeneAuswahl.quelle]}
           />
@@ -1546,6 +1559,7 @@ export default function LagekartePage() {
             ansichten={ansichten ?? []}
             bezirke={bezirke}
             evakuierungFrei={evakuierungZugriff === 'frei'}
+            darfBezirkZuordnen={darfImEinsatzSchreiben(einsatzDaten, 'evakuierung')}
             matrixGesperrt={sprungGesperrt('gefahrenzonen')}
             bezirkPfad={(bid) => evakuierungsbezirkPfad(einsatzId, bid)}
           />
@@ -1623,7 +1637,7 @@ export default function LagekartePage() {
   const anlageGrund = rahmenEinsatz
     ? anlageSperrGrund({
         einsatz: rahmenEinsatz,
-        darfSchreiben: darfImEinsatzSchreiben(rahmenEinsatz),
+        darfSchreiben: darfImEinsatzSchreiben(rahmenEinsatz, 'lagekarte'),
         ohneVerbindung,
         lageberichte: freigabeStand(lageberichteFreigabe),
         befehle: freigabeStand(befehleFreigabe),

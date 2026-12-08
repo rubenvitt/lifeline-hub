@@ -87,7 +87,8 @@ import { flaeche } from '../theme/tokens';
 import { useAdressWert } from '../routing/useAdressWert';
 
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
-const verpflegungRechteText = einsatzRechteGrund;
+const verpflegungRechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
+  einsatzRechteGrund(einsatz, 'verpflegung');
 
 /**
  * Sortierschlüssel der Zeitfenster für die Zufluss-Schleuse: der Beginn, wie der Server ordnet
@@ -237,7 +238,7 @@ export default function VerpflegungPage() {
     queryFn: () => ladeModulFreigaben(einsatzId),
   });
   const freigaben = freigabenQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'verpflegung');
 
   // Nachforderungen nur bei bedienbarem Modul und bekannten Freigaben; ein 403 bleibt still.
   const {
@@ -653,7 +654,7 @@ export default function VerpflegungPage() {
                 jetzt={jetzt}
                 darfSchreiben={darfSchreiben}
                 // Ausgeben ist am Spiegel ein Antrag (LLH-1492, D13).
-                darfAusgeben={darfBeantragen(einsatzQuery.data)}
+                darfAusgeben={darfBeantragen(einsatzQuery.data, 'verpflegung')}
                 nachforderungenFrei={nachforderungenFrei}
                 nachforderungName={(nfId) => nachforderungNamen.get(nfId)}
                 onAusgabeNachtragen={(x) => {

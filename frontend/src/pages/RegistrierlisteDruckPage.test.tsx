@@ -8,6 +8,7 @@ import { renderMitProviders } from '../test/utils';
 import type { RegistrierListe } from '../api/types';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import RegistrierlisteDruckPage from './RegistrierlisteDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Druckansicht der Registrierliste (LLH-1616, Spec `betreuung-registrierung`, „Registrierliste
@@ -21,6 +22,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0005',
   status: 'aktiv',
   meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
 };
 
 const LISTE: RegistrierListe = {

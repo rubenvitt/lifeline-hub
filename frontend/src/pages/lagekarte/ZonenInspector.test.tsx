@@ -531,7 +531,12 @@ describe('ZonenInspector — Evakuierungsbezirk (LFH-673)', () => {
   const HAFEN = { ...UFER, id: 6, bezeichnung: 'Hafenviertel', flaechen: 0, stand: undefined };
 
   function mitBezirk(
-    opts: { zone?: LageZone; darfSchreiben?: boolean; evakuierungFrei?: boolean } = {},
+    opts: {
+      zone?: LageZone;
+      darfSchreiben?: boolean;
+      evakuierungFrei?: boolean;
+      darfBezirkZuordnen?: boolean;
+    } = {},
   ) {
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve());
     renderMitProviders(
@@ -546,6 +551,7 @@ describe('ZonenInspector — Evakuierungsbezirk (LFH-673)', () => {
         ansichten={[]}
         bezirke={[UFER, HAFEN]}
         evakuierungFrei={opts.evakuierungFrei ?? true}
+        darfBezirkZuordnen={opts.darfBezirkZuordnen ?? true}
         bezirkPfad={(id) => `/einsaetze/1/evakuierung?bezirk=${id}`}
       />,
     );
@@ -581,6 +587,13 @@ describe('ZonenInspector — Evakuierungsbezirk (LFH-673)', () => {
     expect(
       screen.getByText('Evakuierungsbezirk · kein Zugriff auf Evakuierung'),
     ).toBeInTheDocument();
+  });
+
+  it('eigene Rolle mit Lagekarte, aber ohne Schreibrecht in Evakuierung: keine Zuordnung (LLH-2282)', () => {
+    mitBezirk({ darfBezirkZuordnen: false });
+    expect(screen.queryByLabelText('Gehört zu Evakuierungsbezirk')).toBeNull();
+    // Lesen bleibt: der zugeordnete Bezirk steht als Wert da.
+    expect(screen.getByText('Uferstraße 12–40')).toBeInTheDocument();
   });
 
   it('an anderen Zonentypen erscheint nichts vom Bezirk', () => {

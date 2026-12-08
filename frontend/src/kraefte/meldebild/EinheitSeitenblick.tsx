@@ -90,7 +90,7 @@ interface EinheitSeitenblickProps {
   /** Wirksamer Abschnitt der Einheit: Ziel ihres Abschnittsnamens (LLH-2275); fehlt er, Text. */
   abschnittVon?: (einheitId: number) => number | null;
   /**
-   * Darf die Helfer-Übersicht gelesen werden (Einsatzleitung, `istEinsatzLeitung`)? Nur dann
+   * Darf die Helfer-Übersicht gelesen werden (`hatRecht(…, 'incident:helpers')`, LLH-2282)? Nur dann
    * zeigen Personen mit aktivem Helfer das Zeichen „Helfer-App“ und die Telefonnummer (LLH-2393).
    */
   helferLesbar?: boolean;

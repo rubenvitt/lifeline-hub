@@ -320,7 +320,7 @@ export default function EinsatzabschnittePage() {
   // der Router die Räumung committet, steht der Parameter noch in `searchParams`, und ein neues
   // Recht (Einsatz lädt neu) öffnete die geschlossene Erfassung sonst ein zweites Mal.
   const neuAuftrag = useLinkAuftrag();
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'einsatzabschnitte');
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -827,7 +827,7 @@ export default function EinsatzabschnittePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte');
 
   /**
    * Listenzustand der Gliederungs-Karte — der Fehler allein reicht als Bedingung nicht. Ohne
@@ -843,8 +843,10 @@ export default function EinsatzabschnittePage() {
   const standVeraltet = abschnitteQuery.isError && abschnitte.length > 0;
   const wiederholeAbschnitte = () => void abschnitteQuery.refetch();
 
-  // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410).
-  const darfZuordnen = darfSchreiben && !istGesperrt('einheiten');
+  // Hinzufügen, Lösen und Ziehen einer Einheit schreiben die Einheit: Freigabe Einheiten (LLH-2410)
+  // und Schreibrecht dort (LLH-2282).
+  const darfZuordnen =
+    darfSchreiben && !istGesperrt('einheiten') && darfImEinsatzSchreiben(einsatz, 'einheiten');
   const einheitenListe = aktuell && (
     <AbschnittEinheiten
       einsatzId={einsatzId}
@@ -940,7 +942,7 @@ export default function EinsatzabschnittePage() {
         darfSchreiben && rueckFehler == null ? undefined : (
           <SeitenHinweise
             rechteFehlt={!darfSchreiben}
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'einsatzabschnitte')}
             fehler={rueckFehler}
             fehlerTitel="Nicht zurückgenommen"
             fehlerFallback="Rückgängig fehlgeschlagen"

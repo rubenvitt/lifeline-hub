@@ -1412,6 +1412,7 @@ async fn eine_fremde_kopplung_erreicht_weder_anhaenge_noch_quittungen_noch_spieg
         meldend: false,
         vor_ort: false,
         gegenueber_mitarbeit: true,
+        gegenueber_rollen_rechte: true,
         kontingent: lifeline_hub::instanz::spiegel::kontingent::Kontingent::default(),
     };
     let mut conn = hub.pool.acquire().await.unwrap();
@@ -2721,4 +2722,317 @@ async fn der_fuehrer_lehnt_lagemeldung_und_anordnung_der_mitarbeit_ab() {
     )
     .await;
     assert_eq!(angelegt, 0);
+}
+
+// ── Eigene Einsatzrollen (LLH-2282, Entwurf §7) ──────────────────────────────────────────────
+
+/// Legt am Führer (ELW) eine eigene Einsatzrolle an und liefert ihre ID.
+async fn eigene_rolle(elw: &Instanz, name: &str, rechte: &[&str]) -> i64 {
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "POST",
+        "/api/incident-roles",
+        &elw.admin,
+        Some(&json!({ "name": name, "permissions": rechte })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Rolle anlegen: {v}");
+    v["id"].as_i64().unwrap()
+}
+
+/// Weist Erika am Führer die eigene Rolle zu, optional mit Führungsfunktion.
+async fn eigene_rolle_zuweisen(
+    elw: &Instanz,
+    einsatz: i64,
+    erika_elw: i64,
+    rolle_id: i64,
+    funktion: Option<&str>,
+) {
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{erika_elw}"),
+        &elw.admin,
+        Some(&json!({ "rolle_id": rolle_id, "fuehrungsfunktion": funktion })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "Rolle zuweisen: {v}");
+}
+
+/// Die Mitgliedschaft am Spiegel: (Grundstufe, rolle_id, rolle_name, rechte, fuehrungsfunktion).
+async fn mitgliedschaft_am_spiegel(
+    hub: &Instanz,
+    spiegel: i64,
+    erika_hub: i64,
+) -> (
+    String,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    sqlx::query_as(
+        "SELECT einsatz_rolle, rolle_id, rolle_name, rechte, fuehrungsfunktion \
+         FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+    )
+    .bind(spiegel)
+    .bind(erika_hub)
+    .fetch_one(&hub.pool)
+    .await
+    .unwrap()
+}
+
+/// Die Rechte, die der Einsatzkopf am Spiegel für das Konto nennt.
+async fn meine_rechte(i: &Instanz, einsatz: i64, cookie: &str) -> Vec<String> {
+    let (s, v) = common::anfrage(
+        &i.app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    serde_json::from_value(v["meine_rechte"].clone()).unwrap()
+}
+
+/// Die Rechte einer eigenen Rolle reisen mit der Mitgliedschaft zum Spiegel; der Spiegel prüft
+/// mit denselben Gates gegen diese Menge (Entwurf §7).
+#[tokio::test]
+async fn eigene_rolle_reist_mit_rechten_zum_spiegel() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(&elw, "S2 Lage", &["module:lagekarte:write"]).await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let (grundstufe, rolle_id, name, rechte, _) =
+        mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(grundstufe, "beobachter");
+    assert_eq!(rolle_id, Some(rolle), "nur informativ, kein Fremdschlüssel");
+    assert_eq!(name.as_deref(), Some("S2 Lage"));
+    assert_eq!(rechte.as_deref(), Some(r#"["module:lagekarte:write"]"#));
+    assert_eq!(
+        meine_rechte(&hub, s, &erika).await,
+        vec!["module:lagekarte:write".to_string()]
+    );
+
+    // Lagekarte ja: das Gate lässt durch, erst der Spiegel sperrt (409). Kräfte nein: 403.
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/map-views"),
+        &erika,
+        Some(&json!({ "name": "Nord" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], SPIEGEL_409);
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/units"),
+        &erika,
+        Some(&json!({ "name": "1. Zug" })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN, "{v}");
+}
+
+/// Ein älteres Gegenüber kennt eigene Rollen nicht: Es bekommt die Zeile ohne `rolle_id`,
+/// `rolle_name` und `rechte`, es gilt die Grundstufe (fail-closed, Entwurf §7).
+#[tokio::test]
+async fn aelteres_gegenueber_bekommt_die_grundstufe_ohne_rechtespalten() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    // Der ELW hält den Hub für älter (er hat die Fähigkeit nicht gemeldet).
+    exec(
+        &elw.pool,
+        "UPDATE instanz_kopplung SET gegenueber_rollen_rechte = 0",
+    )
+    .await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(
+        &elw,
+        "Erfassung und Lage",
+        &[
+            "module:meldungen:record",
+            "module:chat:record",
+            "module:etb:record",
+            "module:lagekarte:write",
+        ],
+    )
+    .await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let (grundstufe, rolle_id, name, rechte, _) =
+        mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(grundstufe, "mitarbeit", "die Grundstufe der eigenen Rolle");
+    assert_eq!((rolle_id, name, rechte), (None, None, None));
+    let mut erwartet = vec![
+        "module:chat:record".to_string(),
+        "module:etb:record".to_string(),
+        "module:meldungen:record".to_string(),
+    ];
+    erwartet.sort();
+    let mut gelesen = meine_rechte(&hub, s, &erika).await;
+    gelesen.sort();
+    assert_eq!(gelesen, erwartet, "keine Lagekarte über die Grundstufe");
+}
+
+/// Umgekehrt: Kommt eine Zeile von einem Gegenüber, das die Fähigkeit nicht gemeldet hat, gelten
+/// ihre Rechtespalten nicht; der Spiegel setzt sie leer und prüft mit der Grundstufe.
+#[tokio::test]
+async fn von_einem_gegenueber_ohne_faehigkeit_gelten_die_rechtespalten_nicht() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    exec(
+        &hub.pool,
+        "UPDATE instanz_kopplung SET gegenueber_rollen_rechte = 0",
+    )
+    .await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(&elw, "S2 Lage", &["module:lagekarte:write"]).await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let (grundstufe, rolle_id, name, rechte, _) =
+        mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(grundstufe, "beobachter");
+    assert_eq!((rolle_id, name, rechte), (None, None, None));
+    assert!(meine_rechte(&hub, s, &erika).await.is_empty());
+}
+
+/// Eine eigene Rolle mit `incident:leadership` unter der Grundstufe Führungspersonal behält am
+/// Spiegel ihre Führungsfunktion: `strip_funktion` fragt die gespiegelten Rechte, nicht die
+/// Grundstufe.
+#[tokio::test]
+async fn funktion_einer_eigenen_fuehrungsrolle_ueberlebt_die_spiegelung() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, _, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(
+        &elw,
+        "S2 mit Führung",
+        &["incident:leadership", "module:lagekarte:write"],
+    )
+    .await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, Some("s2")).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let (grundstufe, _, _, _, funktion) = mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(grundstufe, "beobachter");
+    assert_eq!(funktion.as_deref(), Some("s2"), "die Funktion bleibt");
+}
+
+/// Rechte-Schlüssel, die diese Instanz nicht kennt (neuere oder fehlerhafte Gegenstelle), fallen
+/// beim Empfang weg und gewähren nichts; gespeichert wird nur die gültige Menge.
+#[tokio::test]
+async fn unbekannte_rechte_vom_gegenueber_gewaehren_nichts() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(&elw, "S2 Lage", &["module:lagekarte:write"]).await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    // Am Führer an der API vorbei: Schlüssel eines unbekannten Moduls und Rechts und ein
+    // `record` an einem Modul ohne Erfassen.
+    exec(
+        &elw.pool,
+        &format!(
+            "UPDATE einsatz_mitgliedschaft SET rechte = '[\"module:lagekarte:write\", \
+             \"module:zukunft:write\", \"incident:allmacht\", \"module:lagekarte:record\"]' \
+             WHERE einsatz_id = {e} AND benutzer_id = {erika_elw}"
+        ),
+    )
+    .await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let (_, _, _, rechte, _) = mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(rechte.as_deref(), Some(r#"["module:lagekarte:write"]"#));
+    assert_eq!(
+        meine_rechte(&hub, s, &erika).await,
+        vec!["module:lagekarte:write".to_string()]
+    );
+}
+
+/// Ein Antrag am Spiegel läuft beim Führer unter den Rechten, die dort gelten (Entwurf §7): Der
+/// Spiegel nimmt ihn nach seinem Abzug an, der Führer prüft neu und lehnt ab, wenn die Rolle das
+/// Recht inzwischen nicht mehr trägt.
+#[tokio::test]
+async fn antrag_am_spiegel_prueft_der_fuehrer_mit_den_rechten() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (_, erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle(
+        &elw,
+        "ETB-Schreiber",
+        &["module:etb:record", "module:lagekarte:write"],
+    )
+    .await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+
+    let etb = |inhalt: &'static str, client_id: &'static str| json!({ "typ": "meldung", "inhalt": inhalt, "von": "A", "an": "B", "client_id": client_id });
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/etb"),
+        &erika,
+        Some(&etb("Mit Recht", "r-1")),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    let angelegt = |inhalt: &'static str| {
+        format!(
+            "SELECT COUNT(*) FROM etb_eintrag e JOIN benutzer b ON b.id = e.erfasser_id \
+             WHERE e.einsatz_id = {e} AND e.inhalt = '{inhalt}' AND b.benutzername = 'erika'"
+        )
+    };
+    assert_eq!(eine::<i64>(&elw.pool, &angelegt("Mit Recht")).await, 1);
+
+    // Der Spiegel nimmt den nächsten Antrag nach seinem Abzug an; vor dem Abgleich nimmt der
+    // Führer der Rolle das ETB.
+    let (st, v) = common::anfrage_json(
+        &hub.app,
+        "POST",
+        &format!("/api/incidents/{s}/etb"),
+        &erika,
+        Some(&etb("Ohne Recht", "r-2")),
+    )
+    .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let (st, v) = common::anfrage_json(
+        &elw.app,
+        "PUT",
+        &format!("/api/incident-roles/{rolle}"),
+        &elw.admin,
+        Some(&json!({ "name": "ETB-Schreiber", "permissions": ["module:lagekarte:write"] })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    for _ in 0..3 {
+        abgleichen(&elw).await;
+    }
+    assert_eq!(
+        eine::<i64>(&elw.pool, &angelegt("Ohne Recht")).await,
+        0,
+        "der Führer prüft mit seinen Rechten"
+    );
+    let abgelehnt: i64 = eine(
+        &hub.pool,
+        "SELECT COUNT(*) FROM spiegel_antrag WHERE zustand = 'abgelehnt'",
+    )
+    .await;
+    assert_eq!(abgelehnt, 1);
 }

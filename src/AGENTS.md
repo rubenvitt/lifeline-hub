@@ -486,7 +486,7 @@ Lese-Audit (wie Tiere insgesamt).
   `original_freigeben`; scheitert sie, geht nichts hinaus. Abgewiesene Anfragen, Liste und
   Ablegen protokollieren nichts. `anhang_id` dort **ohne FK** (sonst wäre die Tabelle für den
   Linker-Guard ein Linker, und die Schwärzung nähme das Protokoll mit); `ablage` hält den Ort
-  lesbar. Einsicht `GET …/uhs/{uid}/attachments/accesses` nur Einsatzleitung, selbst nicht
+  lesbar. Einsicht `GET …/uhs/{uid}/attachments/accesses` nur mit `incident:privacy`, selbst nicht
   protokolliert. Getrennt von `person_zugriff_audit` (LFH-757).
 - **UHS-Plan (LFH-999)** (Spec `uhs-plan`, Herleitung
   `openspec/changes/archive/2026-10-05-lfh-999-uhs-plan-hintergrund/design.md`): der Plan unter
@@ -520,7 +520,7 @@ gespeichert bleibt das Original (Beweismittel), **ausgeliefert wird bereinigt**.
 - Jeder Anhang-Download läuft über `routes::support::anhang_antwort` mit einer `Fassung`; nur dort
   steht `anhang::repo::laden_bytes` (Guard `nur_support_liefert_anhang_bytes_aus`,
   `tests/anhang_metadaten.rs`). Ein neuer Linker liest `?fassung=` über `FassungParam` und ruft
-  vor `Fassung::Original` `support::original_freigeben` (Einsatzleitung oder System-Admin der
+  vor `Fassung::Original` `support::original_freigeben` (`incident:sharing` oder System-Admin der
   Einsatz-Org, sonst 403; System-ETB-Vermerk ohne Dateinamen, ohne Vermerk kein Original).
 - Bereinigung in `anhang::metadaten`: Format aus den Magic Bytes, Positivlisten, fail-closed (422,
   nie das Original), Kontrollnetz nach jedem Format. Wer sie ändert, erhöht
@@ -1228,13 +1228,31 @@ Herleitung in
   Spiegel `mitarbeit` gegen einen älteren Führer festgehalten, meldet er sie beim selben Wechsel
   einmal nach (`spiegel::nachtrag`, Tabelle `mitarbeit_nachtrag`); der Führer hebt nur unter den
   Bedingungen aus ADR-0088 an.
+- **Fähigkeit `rollen_rechte` (LLH-2282)** steht ebenso im Melden beider Seiten und in
+  `instanz_kopplung.gegenueber_rollen_rechte` (Migration 0440). Ein Gegenüber ohne sie bekommt die
+  Mitgliedschaft ohne `rolle_id`, `rolle_name` und `rechte` (`liefern::ohne_rollen_rechte_fuer`);
+  dort gilt die Grundstufe in `einsatz_rolle`, die nie mehr darf als die eigene Rolle. Beim
+  Empfang setzt `uebernehmen::rollen_rechte_annehmen` die drei Spalten auf NULL, wenn das
+  Gegenüber die Fähigkeit nicht hat oder `rechte` fehlt; sonst bleiben nur Schlüssel, die der
+  Katalog hier kennt (unbekannte gewähren nichts). Kippt die Fähigkeit von 0 auf 1, gehen die
+  Mitgliedschaften mit eigener Rolle einmal neu hinaus (`liefern::resend_rollen_rechte`). Eine
+  geänderte eigene Rolle führt nur die Mitgliedschaften von Einsätzen nach, die diese Instanz
+  führt; Spiegel bekommen den Abzug über die Replikation, `rolle_id` ist dort kein Fremdschlüssel.
+  Abgabe der Führung an ein solches Gegenüber und den Grundstufen-Vermerk beim Bestätigen regelt
+  [ADR-0170](../docs/architektur/entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)
+  (`dienst::fordere_rollen_rechte`, `dienst::is_grundstufe_beim_gegenueber`). Nachweis
+  `tests/instanz_spiegel.rs` (Liefern und Empfang) und `tests/instanz_fuehrung.rs` (Sperre des
+  Führungswechsels, Vermerk im Verlauf beim Bestätigen).
 - Nachweis: `tests/instanz_kopplung.rs` (zwei Instanzen auf Loopback),
   `tests/instanz_mitarbeit_nachtrag.rs` (Rückgabe und Notübernahme an eine ältere Instanz).
 
 ## Backend — Erfassungs-Gate (LLH-1817)
 
-Die Einsatzrolle Mitarbeit erfasst, ändert aber nichts. Regeln (MUST/MUST NOT) und Prüfung in
-[ADR-0072](../docs/architektur/entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md);
+Erfassen ist ein eigenes Recht unter dem Schreiben: `module:<m>:record`, eingeschlossen in
+`module:<m>:write` (LLH-2282; mitgeliefert trägt es die Mitarbeit in Meldungen, Chat und ETB).
+Regeln (MUST/MUST NOT) und Prüfung in
+[ADR-0072](../docs/architektur/entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md)
+und [ADR-0170](../docs/architektur/entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md);
 sie stehen nur dort.
 
 - **Ein Handler trägt `EinsatzErfassungszugriff` oder `EinsatzErfassungsfreigabe`
@@ -1244,57 +1262,82 @@ sie stehen nur dort.
   Erfassungs-Gate außerhalb der Liste und bei jedem Eintrag ohne solchen Handler. Herleitung:
   `docs/superpowers/specs/2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit-design.md` (D3). Ein bloßes
   Lockern am Handler ist keine Entscheidung.
-- **`EinsatzRolle::darf_erfassen` ist eine Positivliste** (LLH-2198): eine neue Rolle erfasst
-  erst, wenn sie dort steht.
+- **`record` gibt es nur in `meldungen`, `chat` und `etb`** (`ERFASSBARE_MODULE` in
+  `einsatz/recht.rs`; `Recht::parse` verwirft es anderswo). Ein weiteres Modul bekommt einen
+  Erfassungsweg erst mit einem Eintrag dort und Handlern auf der Positivliste.
 - **Eine schreibende Einsatz-Route (POST/PUT/PATCH/DELETE) mit `EinsatzLesezugriff`** steht mit
   Begründung in `LESE_GATE_SCHREIBT` desselben Wächters (LLH-2198): eigener Lesestand oder ein
   Recht, das der Rumpf prüft, weil kein Gate-Typ es abbildet. Sonst zieht sie ein Schreib-,
   Erfassungs- oder Leitungs-Gate.
-- **Weil `darf_schreiben()` für Mitarbeit falsch bleibt**, schließt jeder Weg, der Schreibrecht
-  prüft (Benachrichtigungen, Zuweisungen, Auflösung von Funktionen), sie aus; nur das
-  Erfassungs-Gate lässt sie ein.
+- **Wer im Modul nur erfasst (`record` ohne `write`, `EinsatzKontext::erfasst_nur`)**, den
+  schließt jeder Weg aus, der das Schreibrecht prüft (Benachrichtigungen an Modul-Schreiber,
+  Zuweisungen); nur das Erfassungs-Gate lässt ihn ein.
 - **Eigen-Prüfungen stehen im Handler, direkt nach dem Gate** (nur eigene Meldung, Typ des
-  ETB-Eintrags, nur eigene Anhänge); für Einsatzleitung und Führungspersonal ändern sie nichts.
+  ETB-Eintrags, nur eigene Anhänge); bei `write` im Modul ändern sie nichts.
   Statuscodes (design.md D3): Meldung korrigieren und Anhang löschen an fremdem Objekt 404;
   ETB-Berichtigung eines fremden Eintrags und ein fremder Anhang in `anhang_ids` 403, ebenso
   jede verbotene Handlung am eigenen Objekt (Lagemeldung, ETB-Typ, Meldung in der Lage).
 - **Am Spiegel gilt die Positivliste für Anträge** (`instanz/spiegel/antrag.rs`): nur ETB-Eintrag
   und Meldung; die führende Instanz prüft dieselben Regeln neu.
 
+## Backend — Querwege prüfen das Zielrecht (LLH-2282)
+
+Ein Querweg handelt aus einem Modul heraus in einem anderen (ETB → Auftrag, Betreuung →
+Personen, Storno einer Übernahme → Bereitstellungsraum). Das Gate des Handlers prüft nur das
+Quellmodul.
+
+- **Schreibt oder erfasst der Weg im Zielmodul, verlangt er dort das Recht seines Wegs:**
+  `fordere_zielmodul_schreiben::<Z>` / `fordere_schreibzugriff(pool, key)` bzw.
+  `fordere_zielmodul_erfassen::<Z>` / `fordere_erfassungszugriff(pool, key)` in
+  `einsatz/kontext.rs`. Sonst schriebe eine eigene Rolle mit einem Modulrecht über die Querwege in
+  jedes andere Modul.
+- **Nur die Freigabe** (`fordere_zielmodul`, `fordere_modul_zugriff`, `darf_modul`, die freien
+  `modul_freigabe`, `fordere_modul_zugriff_laden`, `can_use_modul_tx`) gilt auf Lesewegen: ein
+  Bezug, eine Vorschau, Namen in einer Antwort. Jeder solche Aufruf außerhalb von
+  `einsatz/kontext.rs` und `einsatz/berechtigung.rs` trägt `// Leseweg: <Grund>.` auf derselben
+  Zeile oder in den vier Zeilen darüber; steht das Recht schon fest, `// Recht geprüft: <wo>.`.
+  Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in `tests/einsatz_kontext_guard.rs`.
+
 ## Backend — Admin-Schreibwege am Einsatz (LFH-1066)
 
 - **Ein System-Admin schreibt und liest ohne Mitgliedschaft nur an Einsätzen seiner eigenen
   Org** (Lesen: Org-Floor, `darf_fremdeinsatz_lesen`, wie die Führungskraft; Modulsperren:
-  `modul_freigabe`; LLH-2353, ADR-0136). Eine Mitgliedschaft mit Schreibrolle trägt über die
-  Org-Grenze. Fremd ohne Mitgliedschaft: 403, vor dem 409 des
+  `modul_freigabe`; LLH-2353, ADR-0136). Eine Mitgliedschaft mit dem nötigen Recht trägt über
+  die Org-Grenze. Fremd ohne Mitgliedschaft: 403, vor dem 409 des
   Freeze.
-- Kopfdaten, Einstellungen und Führungsstelle tragen das zentral über
-  `EinsatzVerwaltungszugriff` (`fordere_schreibrecht_oder_admin`); Frist-PUT, Kategorien-Frist,
-  Original-Abruf und Modul-Override prüfen `benutzer.org_id == einsatz.org_id` im Handler. Ein
-  neuer Admin-Schreibweg nimmt den Extractor oder dieselbe Prüfung, nie `ist_admin()` allein.
+- Jeder Admin-Schreibweg geht über `fordere_recht_oder_admin` (`einsatz/berechtigung.rs`: Recht
+  der Mitgliedschaft ODER System-Admin der Einsatz-Org): Kopfdaten, Einstellungen und
+  Führungsstelle zentral über `EinsatzVerwaltungszugriff` (`incident:edit`), Führung über
+  `EinsatzFuehrungszugriff` (`incident:command`), Wiederöffnen über
+  `EinsatzWiedereroeffnungszugriff` (`incident:close`); im Handler Frist-PUT und Kategorien-Frist
+  (`incident:retention`), Original-Abruf (`incident:sharing`) und Modul-Override
+  (`incident:modules`). Ein neuer Admin-Schreibweg nimmt den Extractor oder dieselbe Funktion,
+  nie `ist_admin()` allein.
 - Der Client spiegelt das über `BenutzerAnzeige.org_id` (`darfEinsatzVerwalten`,
   `darfModuleVerwalten` in `frontend/src/einsatz/schreibrecht.ts`). Nachweis
   `tests/einsatz_verwaltungsrecht.rs`.
-- **Modul-Schreibwege nur mit Einsatzrolle, auch für den Admin** (LFH-1118):
+- **Modul-Schreibwege nur mit Mitgliedschaft, auch für den Admin** (LFH-1118):
   `EinsatzSchreibzugriff`, `EinsatzLeitungszugriff` und `fordere_schreibrecht` fragen allein die
-  Rolle. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfEinsatzLeiten` nimmt darum keinen
-  Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
-- **Notweg zur Einsatzleitung** (LLH-2283,
+  Rechte der Mitgliedschaft. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfLeitungsaktion`
+  nimmt darum keinen Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
+- **Notweg zur Einsatzverwaltung** (LLH-2283,
   `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`): der einzige Weg,
-  auf dem jemand ohne Leitungsrolle die Mitgliedschaft ändert — `POST …/appoint-lead`, nur über
-  `EinsatzNotwegzugriff` (System-Admin oder Führungskraft der Einsatz-Org, kein Gerät, kein
-  Spiegel, aktiver Einsatz). Er fügt nur die Rolle Einsatzleitung hinzu, nie entfernt oder
-  stuft er herab. Pflicht-Grund, ETB-Systemeintrag (mit Grund), Eintrag der Admin-Spur und der
-  Hinweis `einsatzleitung_notweg` an die bisherige aktive Leitung gehören zu einem Vorgang; ein
-  neuer Weg dorthin übernimmt alle vier. Am Spiegel trägt die Notübernahme der Führung.
+  auf dem jemand ohne `incident:members` die Mitgliedschaft ändert — `POST …/appoint-lead`, nur
+  über `EinsatzNotwegzugriff` (System-Admin oder Führungskraft der Einsatz-Org, kein Gerät, kein
+  Spiegel, aktiver Einsatz). Er gibt nur die mitgelieferte Rolle Einsatzverwaltung (LLH-2282),
+  nie entfernt oder stuft er herab. Pflicht-Grund, ETB-Systemeintrag (mit Grund), Eintrag der
+  Admin-Spur und der Hinweis `einsatzleitung_notweg` an alle, die bisher aktiv den Zugriff
+  verwalten, gehören zu einem Vorgang; ein neuer Weg dorthin übernimmt alle vier. Am Spiegel
+  trägt die Notübernahme der Führung.
 
 ## Backend — Stammdaten lesen (LLH-2380)
 
 Org-weite Stammdaten liest nicht jedes angemeldete Konto. Eine Leseroute nimmt einen der zwei
 Extraktoren aus `src/auth/session.rs`, nie `CurrentUser` allein:
 - **`PersonalLeser`** für Personendaten mit Kontakt (heute `GET /api/personnel`): Admin oder
-  Führungskraft (`darf_admin_bereich`), sonst Einsatzleitung oder Führungspersonal eines
-  laufenden Einsatzes der eigenen Org. Mitarbeit und Beobachter nicht.
+  Führungskraft (`darf_admin_bereich`), sonst ein Mitglied eines laufenden Einsatzes der eigenen
+  Org mit `module:personal:write` (LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal,
+  nicht Mitarbeit und Beobachter).
 - **`StammdatenLeser`** für den übrigen Bestand (Fahrzeuge, Material samt Kategorien, externe
   Stellen samt Kanälen, Einheiten-Vorlagen): zusätzlich jedes Mitglied eines Einsatzes der
   eigenen Org, auch eines abgeschlossenen. Die Seite Material und die Einsatzdaten laden den
@@ -1382,20 +1425,24 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   `openspec/changes/archive/2026-11-09-i6k6mzed-stab-herausnehmen/design.md` D2): `Adressat::Funktion` erreicht jedes
   Mitglied, dessen `einsatz_mitgliedschaft.fuehrungsfunktion` sie trägt; für EL zuerst den
   verknüpften Nutzer des Einsatzleiters der Führungsstelle, nur ohne ihn die Mitgliedschaft.
-  Dabei zählt nur, wer im Einsatz schreiben darf (`darf_schreiben`, LLH-2008): Mitarbeit,
-  Beobachter und Nicht-Mitglieder (auch der Admin, LFH-1118) erreicht die Funktion nicht, ein
-  solcher Einsatzleiter gilt als nicht da. Dieselbe Quelle liest die Anzeige
+  Dabei zählt nur, wer zur Führung gehört (`incident:leadership`, LLH-2282; vorher das
+  Schreibrecht, LLH-2008): wer es nicht trägt (mitgeliefert Mitarbeit und Beobachter) und
+  Nicht-Mitglieder (auch der Admin, LFH-1118) erreicht die Funktion nicht, ein solcher
+  Einsatzleiter gilt als nicht da. Dieselbe Quelle liest die Anzeige
   (`fuehrung::aufloesung`, Regeln in `frontend/src/fuehrung/AGENTS.md`); eine zweite Zuordnung
-  „Funktion → Person“ gibt es nicht.
-- **Eine Funktion tragen nur Einsatzleitung und Führungspersonal** (LLH-2064, Entwurf
-  `docs/superpowers/specs/2026-11-22-u195f4et-funktion-nur-mit-schreibrecht-design.md`): CHECK
-  in `einsatz_mitgliedschaft` (Migration 0363), 422 in `mitglied_setzen`, Normalisieren beim
-  Übernehmen aus dem Spiegel (`spiegel::uebernehmen::strip_funktion`). Muss eine Funktion weichen
+  „Funktion → Person“ gibt es nicht. `Adressat::ModulSchreiber(m)` erreicht nur Mitglieder mit
+  `module:<m>:write`, `Adressat::Einsatzleitung` die mit `incident:members` (LLH-2282).
+- **Eine Funktion trägt nur, wer `incident:leadership` hat** (LLH-2064, Entwurf
+  `docs/superpowers/specs/2026-11-22-u195f4et-funktion-nur-mit-schreibrecht-design.md`;
+  LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal): 422 in `mitglied_setzen`
+  (`RollenZuweisung::traegt_funktion`), Normalisieren beim Übernehmen aus dem Spiegel
+  (`spiegel::uebernehmen::strip_funktion`, nach den Rechten der gelieferten Zeile). Den CHECK aus
+  Migration 0363 hat 0438 entfernt; die Regel prüft nur noch der Code. Muss eine Funktion weichen
   (Rollenwechsel, älteres Gegenüber), bleibt ihre Angabe als Freitext, nur über
   `Funktionsangabe::as_freitext` (in einem geschwärzten Einsatz nur der Code weg). Anzeige und
   Hinweise nennen dadurch für die Mitgliedschaft dieselben Personen; der Filter aus LLH-2008
-  bleibt als zweite Sicherung. Ein neuer Schreibweg der Funktion prüft die Rolle selbst, der
-  CHECK fängt den Rest mit 422.
+  bleibt als zweite Sicherung. Ein neuer Schreibweg der Funktion prüft `traegt_funktion` selbst;
+  ein Netz in der Tabelle gibt es nicht mehr.
 - **Kein Text in der Tabelle:** eine Zeile je Empfänger mit Art, Stufe und Bezug. Titel,
   Detailzeile und Pfad bildet `text::bilden` beim Lesen; die Detailzeile liest nur Retain-Spalten
   (Guard `detail_liest_nur_retain_spalten`). Trägt der Bezug die gemeinte Einheit nicht allein
@@ -1583,8 +1630,8 @@ Begriffe, Datenfluss, Migrations-SQL und Folgestellen:
   Backlink, **kein** Auto-ETB). Von/An werden Absender/Empfänger, eine Zeit `jetzt()` gilt für
   Eingang und Eintrag. Dieselbe `client_id` dedupliziert beide; eine Wiederholung mit anderer
   Kopplung ist 409 (`ist_derselbe_eintrag` vergleicht `mit_meldung`). Fehlt das Feld, wird nur
-  protokolliert (ältere Clients und Warteschlangen-Zeilen). Ohne Freigabe im Modul Meldungen 403
-  (`fordere_zielmodul::<Meldungen>`), nie stilles Herunterstufen. Live-Ereignisse und Hinweis
+  protokolliert (ältere Clients und Warteschlangen-Zeilen). Ohne Freigabe oder Erfassungsrecht im
+  Modul Meldungen 403 (`fordere_zielmodul_erfassen::<Meldungen>`), nie stilles Herunterstufen. Live-Ereignisse und Hinweis
   laufen über `meldung::live_publikation_sicherstellen`, auch im Replay-Pfad; die Meldung verhält
   sich danach wie eine erfasste. Nachweis `tests/etb_meldungseingang.rs`.
 - **Chat → Meldung (y3zh5ymv D8):** `routes/chat.rs::heraufstufen` legt bei
@@ -1697,7 +1744,7 @@ Herleitung: `openspec/changes/archive/2026-09-29-lfh-23-retention-rest/design.md
   unter `/admin/aufbewahrung/:einsatzId`.
 - Archivzugriff nur für den System-Admin der eigenen Org (`fordere_archivzugriff`: fremd 403,
   unbekannt 404, aktiv 409). `PUT …/retention-period` schneidet gleich (LFH-753): Admin nur
-  der Einsatz-Org, sonst Einsatzleitung (auch org-fremd); der Client spiegelt das über
+  der Einsatz-Org, sonst `incident:retention` (auch org-fremd); der Client spiegelt das über
   `BenutzerAnzeige.org_id`. Nach Fristablauf hat die Einsatzleitung bewusst keinen **UI**-Weg;
   der PUT bleibt ihr bis zur Vormerkung (≤ 10 min) offen, danach nur das Wiederherstellen des
   Org-Admins — kein Lesegate nachrüsten (Herleitung:

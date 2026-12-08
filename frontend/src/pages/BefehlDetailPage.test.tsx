@@ -15,11 +15,18 @@ import { ApiError } from '../api/client';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { erwarteNichtGefunden } from '../test/nichtGefunden';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/befehle');
 vi.mock('../api/einsaetze');
 
-const einsatz = { id: 1, bezeichnung: 'Übung', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+const einsatz = {
+  id: 1,
+  bezeichnung: 'Übung',
+  status: 'aktiv',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+};
 
 function renderAt(bid: number | string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -1115,6 +1122,7 @@ describe('BefehlDetailPage — Nebenwege im Kopf (LFH-1079)', () => {
     vi.mocked(einsaetzeApi.ladeEinsatz).mockResolvedValue({
       ...einsatz,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as never);
     vi.mocked(befehleApi.ladeBefehl).mockResolvedValue(befehl('freigegeben') as never);
     setzeViewportBreite(390);
@@ -1344,6 +1352,7 @@ describe('BefehlDetailPage — Senden (LLH-2093)', () => {
     vi.mocked(einsaetzeApi.ladeEinsatz).mockResolvedValue({
       ...einsatz,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as never);
     vi.mocked(befehleApi.ladeBefehl).mockResolvedValue(befehl('freigegeben') as never);
     renderAt(7);

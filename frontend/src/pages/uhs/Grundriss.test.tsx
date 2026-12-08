@@ -173,6 +173,8 @@ function renderGrundriss(
    * Grundriss erst mit bekannter Freigabe ab (LLH-2247), und ein Klick vor ihnen träfe leere Listen.
    */
   freigaben: ModulFreigaben | null = freigabenFixture(),
+  /** Ohne Schreibrecht in Personen (LLH-2282): Belegen gesperrt, die Plätze bleiben bedienbar. */
+  belegungGesperrt = false,
 ) {
   server.use(
     http.get('/api/incidents/1/persons', () => HttpResponse.json(personen)),
@@ -212,6 +214,7 @@ function renderGrundriss(
                   uhs={u}
                   schreibgeschuetzt={schreibgeschuetzt}
                   platzBearbeitbar={platzBearbeitbar}
+                  belegungGesperrt={belegungGesperrt}
                 />
               </AuthProvider>
             ) : (
@@ -220,6 +223,7 @@ function renderGrundriss(
                 uhs={u}
                 schreibgeschuetzt={schreibgeschuetzt}
                 platzBearbeitbar={platzBearbeitbar}
+                belegungGesperrt={belegungGesperrt}
               />
             )}
           </AntApp>
@@ -834,6 +838,58 @@ describe('Grundriss – Read-only (schreibgeschuetzt)', () => {
       screen.queryByRole('button', { name: /Platzaktionen zu Bett 1/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Plätze anlegen' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Grundriss – ohne Schreibrecht in Personen (LLH-2282)', () => {
+  // Belegen ändert den Aufenthalt einer Person: der Server fordert `personen:write`. Die Plätze
+  // selbst (Verfügbarkeit) gehören der UHS und bleiben bedienbar.
+  it('nimmt die Belegungswege heraus, nennt den Grund und lässt die Verfügbarkeit', async () => {
+    const belegt = person({ id: 7, registrier_nr: 7, aktuelle_uhs_id: 1, aktueller_platz_id: 10 });
+    const wartet = person({
+      id: 8,
+      registrier_nr: 8,
+      aktuelle_uhs_id: 1,
+      aktueller_platz_id: null,
+    });
+    const uhs = uhsDetail({
+      plaetze: [
+        platz({ id: 10, bezeichnung: 'Bett 1' }),
+        platz({ id: 11, bezeichnung: 'Bett 2', pos_x: 200 }),
+      ],
+    });
+    renderGrundriss(
+      uhs,
+      [belegt, wartet],
+      false,
+      'kompakt',
+      false,
+      true,
+      false,
+      freigabenFixture(),
+      true,
+    );
+    expect(await screen.findByText('belegt')).toBeInTheDocument();
+    expect(screen.getByText('Belegen · ohne Schreibrecht in Betroffene')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'zurückweisen' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Verbleib / Entlassung erfassen' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Platzaktionen zu Bett 2/ }));
+    const menue = document.querySelector<HTMLElement>(
+      '.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]',
+    )!;
+    expect(within(menue).queryByRole('menuitem', { name: /Patient zuweisen/ })).toBeNull();
+    expect(
+      within(menue).getByRole('menuitem', { name: /als defekt markieren/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('mit Schreibrecht in Personen steht kein Grund', async () => {
+    const uhs = uhsDetail({ plaetze: [platz({ id: 10, bezeichnung: 'Bett 1' })] });
+    renderGrundriss(uhs, []);
+    await screen.findByRole('button', { name: /Platzaktionen zu Bett 1/ });
+    expect(screen.queryByText(/Belegen ·/)).not.toBeInTheDocument();
   });
 });
 

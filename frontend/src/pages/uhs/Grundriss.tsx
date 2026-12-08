@@ -1,4 +1,5 @@
 import { dauer } from '../../anzeige/dauer';
+import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { WORTUMBRUCH_STIL } from '../../anzeige/wortumbruch';
 import {
   IconAbmelden,
@@ -197,6 +198,11 @@ interface PlatzMenueLage {
   niemandWartet?: boolean;
   /** Für die belegende Person darf ein Rettungsmittel angefordert werden (LLH-1573, D3). */
   rettungsmittel?: boolean;
+  /**
+   * Die Person am Platz bewegen (Verbleib, zurückweisen) darf nur, wer in Personen schreibt
+   * (LLH-2282); fehlt das Recht, bleiben Verfügbarkeit und Platz. Vorgabe `true`.
+   */
+  belegen?: boolean;
 }
 
 const VERFUEGBARKEIT_EINTRAEGE = [
@@ -234,6 +240,7 @@ export function platzMenueEintraege(lage: PlatzMenueLage): NonNullable<MenuProps
     belegungLaeuft,
     niemandWartet,
     rettungsmittel,
+    belegen = true,
   } = lage;
   const karte = form === 'karte';
   const trenner = { type: 'divider' as const };
@@ -247,16 +254,17 @@ export function platzMenueEintraege(lage: PlatzMenueLage): NonNullable<MenuProps
         },
       ]
     : [];
-  const verbleib = belegt
-    ? [
-        {
-          key: 'verbleib',
-          label: 'Verbleib / Entlassung erfassen',
-          icon: <IconAuto />,
-          disabled: belegungLaeuft,
-        },
-      ]
-    : [];
+  const verbleib =
+    belegt && belegen
+      ? [
+          {
+            key: 'verbleib',
+            label: 'Verbleib / Entlassung erfassen',
+            icon: <IconAuto />,
+            disabled: belegungLaeuft,
+          },
+        ]
+      : [];
   // Sprung in die Erfassung der Nachforderung mit Bezug auf die Person (LLH-1573, design.md D3).
   const anfordern =
     belegt && rettungsmittel
@@ -277,7 +285,7 @@ export function platzMenueEintraege(lage: PlatzMenueLage): NonNullable<MenuProps
       ]
     : [];
   const gefahr = [
-    ...(karte && belegt
+    ...(karte && belegt && belegen
       ? [
           {
             key: 'zurueckweisen',
@@ -539,6 +547,11 @@ interface PlatzKarteProps {
    * verloren (LFH-457). Gesperrt werden nur die Wege, die eine zweite Belegung anstoßen würden.
    */
   belegungLaeuft: boolean;
+  /**
+   * Ohne Schreibrecht in Personen (LLH-2282): keine Person zuweisen, ziehen, zurückweisen oder
+   * ihren Verbleib erfassen. Anders als `schreibgeschuetzt` bleiben Verfügbarkeit und Platz.
+   */
+  belegungGesperrt?: boolean;
   bearbeitbar: boolean;
   onVerfuegbarkeit: (v: Verfuegbarkeit) => void;
   onAustritt: () => void;
@@ -566,6 +579,7 @@ function PlatzKarte({
   belegtVon,
   schreibgeschuetzt,
   belegungLaeuft,
+  belegungGesperrt = false,
   bearbeitbar,
   onVerfuegbarkeit,
   onAustritt,
@@ -624,7 +638,7 @@ function PlatzKarte({
   // belegter Platz trägt eigene Klickziele) und nicht im Bearbeiten-Modus (dort gehört der Klick
   // dem Layout-Zug). Die Verfügbarkeit wird bewusst nicht geprüft — das Drop-Target tut es auch
   // nicht, und ein Ersatzweg darf nicht strenger sein als die Geste.
-  const zuweisbar = !schreibgeschuetzt && !bearbeitbar && !belegtVon;
+  const zuweisbar = !schreibgeschuetzt && !belegungGesperrt && !bearbeitbar && !belegtVon;
   // Während einer Belegung sind „Patient zuweisen" und „Zurück in den Wartebereich" gesperrt, nicht
   // entfernt: ein Eintrag, der aus dem offenen Menü verschwände, verschöbe die Liste unter dem
   // Cursor (bei `autoFocus` fiele der Fokus auf `<body>`). Der Wurzelklick hat keinen sichtbaren
@@ -670,6 +684,7 @@ function PlatzKarte({
     belegungLaeuft,
     niemandWartet,
     rettungsmittel: onRettungsmittel != null,
+    belegen: !belegungGesperrt,
   });
   const waehle = (key: string) => {
     if (key === 'zuweisen') onZuweisen();
@@ -795,7 +810,7 @@ function PlatzKarte({
         {belegtVon && (
           <PersonenkarteDrag
             person={belegtVon}
-            disabled={schreibgeschuetzt || belegungLaeuft || bearbeitbar}
+            disabled={schreibgeschuetzt || belegungGesperrt || belegungLaeuft || bearbeitbar}
             kompakt
             onOeffnen={karte ? undefined : onOeffnen}
             keinZiel={karte}
@@ -816,7 +831,7 @@ function PlatzKarte({
           {/* Gesperrt, nicht entfernt, solange eine Belegung läuft: das optimistische Update
               setzt die Person sofort auf diese Karte, beide Knöpfe gingen auf dieselbe Person
               und denselben Endpunkt wie die laufende Mutation. */}
-          {belegtVon && !schreibgeschuetzt && (
+          {belegtVon && !schreibgeschuetzt && !belegungGesperrt && (
             <>
               <Tooltip title="Verbleib / Entlassung erfassen">
                 {/* stopPropagation: sonst startet eine kleine Mausbewegung beim Klick einen Drag. */}
@@ -1348,10 +1363,17 @@ export default function Grundriss({
   uhs,
   schreibgeschuetzt,
   platzBearbeitbar = true,
+  belegungGesperrt = false,
 }: {
   einsatzId: number;
   uhs: UhsDetail;
   schreibgeschuetzt: boolean;
+  /**
+   * Ohne Schreibrecht in Personen (LLH-2282): Belegen, Wechseln, Austragen und Verbleib ändern den
+   * Aufenthalt einer Person, der Server fordert dafür `personen:write`. Diese Wege fehlen dann, der
+   * Grund steht über der Fläche; Plätze und ihre Verfügbarkeit bleiben (sie gehören der UHS).
+   */
+  belegungGesperrt?: boolean;
   /**
    * Ob die Plätze selbst (anlegen, verschieben, löschen) bearbeitbar sind. Unabhängig vom
    * Schreibrecht: das UHS-Tablet belegt und meldet Verfügbarkeit, ändert aber den Grundriss
@@ -1430,6 +1452,9 @@ export default function Grundriss({
     setPlatzBearbeitung(uhs.status === 'geplant');
   }, [uhs.status]);
   const platzEditAktiv = platzBearbeitung && !schreibgeschuetzt && platzBearbeitbar;
+  // Wege, die den Aufenthalt einer Person ändern (Belegen, Wechsel, Austritt, Verbleib): dazu das
+  // Schreibrecht in Personen (LLH-2282).
+  const belegungZu = schreibgeschuetzt || belegungGesperrt;
   // Bedienfeld des Plans (LFH-999): nur im Bearbeiten-Modus; das Tablet sieht nur das Bild.
   const [planOffen, setPlanOffen] = useState(false);
   const planPaneelSichtbar = planOffen && platzEditAktiv;
@@ -1846,11 +1871,11 @@ export default function Grundriss({
       <PersonenSpalte
         titel="Noch nicht aufgenommen"
         personen={nichtAufgenommen}
-        schreibgeschuetzt={schreibgeschuetzt}
+        schreibgeschuetzt={belegungZu}
         belegungLaeuft={belegungLaeuft}
         leerText={leerOder('keine')}
         onOeffnen={setDetailPersonId}
-        onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
+        onVerbleib={belegungZu ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
       />
       <PersonenSpalte
@@ -1858,12 +1883,12 @@ export default function Grundriss({
         personen={wartebereichPersonen}
         wartetSeitVon={wartetSeitVon}
         schleuse
-        schreibgeschuetzt={schreibgeschuetzt}
+        schreibgeschuetzt={belegungZu}
         belegungLaeuft={belegungLaeuft}
         droppableId="drop-inbox"
         leerText={leerOder('leer')}
         onOeffnen={setDetailPersonId}
-        onVerbleib={schreibgeschuetzt ? undefined : setTransportPerson}
+        onVerbleib={belegungZu ? undefined : setTransportPerson}
         vorgemerkt={verbleibVorgemerkt}
         fehler={platzFehler.grund('warte')}
       />
@@ -1886,6 +1911,12 @@ export default function Grundriss({
         }}
       >
         <Augenbraue als="h3">Unfallhilfsstelle</Augenbraue>
+        {/* Benannt statt stumm (M16): die Belegungswege fehlen, die Zeile sagt warum. */}
+        {belegungGesperrt && !schreibgeschuetzt && (
+          <Typography.Text type="secondary" data-lfh="belegung-ohne-recht">
+            Belegen · {fehlendesRechtGrund('personen')}
+          </Typography.Text>
+        )}
         {!schreibgeschuetzt && platzBearbeitbar && (
           <Space wrap style={{ minWidth: 0, maxWidth: '100%' }}>
             {platzEditAktiv && (
@@ -1979,6 +2010,7 @@ export default function Grundriss({
                   belegtVon={belegt}
                   schreibgeschuetzt={schreibgeschuetzt}
                   belegungLaeuft={belegungLaeuft}
+                  belegungGesperrt={belegungGesperrt}
                   bearbeitbar={platzEditAktiv && !layoutMut.isPending}
                   abgelehnt={platzFehler.grund(p.id) != null}
                   verbleibVorgemerkt={belegt != null && verbleibVorgemerkt.has(belegt.id)}
@@ -2017,7 +2049,7 @@ export default function Grundriss({
                     // hängen: ein fehlender Callback nähme den Eintrag aus dem Menü; gesperrt wird er
                     // über `belegungLaeuft` in der Karte.
                     (() => {
-                      if (!belegt || schreibgeschuetzt) return undefined;
+                      if (!belegt || belegungZu) return undefined;
                       return () =>
                         belegMut.mutate({ personId: belegt.id, platzId: null, ort: p.id });
                     })()
@@ -2051,10 +2083,10 @@ export default function Grundriss({
         personen={unterwegs}
         leerText={leerOder('niemand')}
         belegungen={uhs.belegungen}
-        schreibgeschuetzt={schreibgeschuetzt}
+        schreibgeschuetzt={belegungZu}
         belegungLaeuft={belegungLaeuft}
         onOeffnen={setDetailPersonId}
-        onUebergabe={schreibgeschuetzt ? undefined : setUebergabePerson}
+        onUebergabe={belegungZu ? undefined : setUebergabePerson}
         vorgemerkt={verbleibVorgemerkt}
       />
     </div>

@@ -3,8 +3,11 @@ import { App, Button, Input, Space, theme } from 'antd';
 import { Select } from './Select';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ladeEinsatz } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import { legeEinsatzSprechgruppeAn, listeEinsatzSprechgruppen } from '../api/sprechgruppen';
+import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import type { Betriebsart, Sprechgruppe } from '../api/types';
 import { SpeicherFehler } from './SpeicherHinweis';
 
@@ -36,6 +39,10 @@ interface SprechgruppenPickerProps {
  * Sprechgruppe stehen, sonst geht die lokale vor: sie liegt schon im Einsatz, die Katalogzeile
  * käme erst mit dieser Wahl dazu.
  *
+ * Anlegen fordert am Server das Schreibrecht im Fernmeldewesen (LLH-2282), gleich aus welchem
+ * Formular: ohne es steht „neue Sprechgruppe anlegen“ gesperrt mit Grund, die Auswahl bleibt. Der
+ * Einsatz kommt aus dem Cache (`EinsatzLayout` hält ihn geladen); fehlt er, entscheidet der Server.
+ *
  * Bewusst KEIN verschachteltes `<Form>`/Submit-Button: der Picker wird selbst in einem
  * antd-`<Form>` (Abschnitt/Einheit) gerendert — ein innerer Submit würde das äußere
  * Formular nativ abschicken (Seiten-Reload). Anlegen läuft daher rein über `onClick`.
@@ -52,6 +59,13 @@ export default function SprechgruppenPicker({
   const [anlegenOffen, setAnlegenOffen] = useState(false);
   const [neuBezeichnung, setNeuBezeichnung] = useState('');
   const [neuBetriebsart, setNeuBetriebsart] = useState<Betriebsart | undefined>(undefined);
+
+  const { data: einsatz } = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+    enabled: false,
+  });
+  const darfAnlegen = einsatz == null || darfImEinsatzSchreiben(einsatz, 'fernmeldewesen');
 
   const { data: sprechgruppen = [], isPending: listeLaedt } = useQuery({
     queryKey: einsatzKeys.sprechgruppen(einsatzId),
@@ -139,6 +153,8 @@ export default function SprechgruppenPicker({
           type="link"
           icon={<IconPlus />}
           style={{ padding: 0, marginTop: token.marginSM }}
+          disabled={!darfAnlegen}
+          title={darfAnlegen ? undefined : KEINE_BERECHTIGUNG}
           onClick={() => schalteAnlegen(true)}
         >
           neue Sprechgruppe anlegen

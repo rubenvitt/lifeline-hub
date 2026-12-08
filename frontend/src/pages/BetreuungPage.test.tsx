@@ -16,9 +16,19 @@ import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as unknown }));
 vi.mock('../api/einsaetze', () => ({
@@ -148,6 +158,7 @@ describe('BetreuungPage (LFH-639)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     api.ladeBetreuung.mockResolvedValue(MIT_DATEN);
     freigaben.wert = freigabenFixture();
@@ -170,14 +181,18 @@ describe('BetreuungPage (LFH-639)', () => {
   });
 
   it('Leerzustand ohne Schreibrecht: der Knopf steht gesperrt, der Grund sichtbar daneben (LLH-1050)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeBetreuung.mockResolvedValue({ stellen: [] });
     renderPage();
     await screen.findByText('Keine Betreuungsstellen');
     const knoepfe = screen.getAllByRole('button', { name: 'Betreuungsstelle anlegen' });
     expect(knoepfe).toHaveLength(2);
     for (const k of knoepfe) expect(k).toBeDisabled();
-    expect(knoepfe[1]).toHaveAccessibleDescription('nur Einsatzverwaltung und Führungspersonal');
+    expect(knoepfe[1]).toHaveAccessibleDescription('ohne Schreibrecht in Betreuung');
   });
 
   it('ein Abruffehler ist kein Leerzustand', async () => {
@@ -526,10 +541,14 @@ describe('BetreuungPage (LFH-639)', () => {
   });
 
   it('Beobachter: Hinweis mit Grund, Primäraktion gesperrt — Zeilenaktionen entfallen', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findByText('Turnhalle Ost');
-    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Betreuung')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Betreuungsstelle anlegen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Belegung melden/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Aktionen zu/ })).toBeNull();
@@ -813,7 +832,11 @@ describe('BetreuungPage (LFH-639)', () => {
   });
 
   it('ohne Schreibrecht gibt es keinen Einstieg „Auf Karte verorten" (LFH-673)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE] });
     renderPage();
     await screen.findByText('Turnhalle Ost');
@@ -906,7 +929,11 @@ describe('BetreuungPage (LFH-639)', () => {
 
   // ── Verlauf (LFH-676) ──
   it('Verlauf: Auslöser an jeder Zeile, auch ohne Schreibrecht, Abruf erst beim Aufklappen (LFH-676)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeBelegungVerlauf.mockResolvedValue([]);
     renderPage();
     const knopf = await screen.findByRole('button', { name: 'Verlauf zu Stelle Turnhalle Ost' });

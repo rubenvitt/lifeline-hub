@@ -1,6 +1,7 @@
 use crate::app::AppState;
 use crate::auth::session::{AdminUser, CurrentUser};
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
+use crate::einsatz::modul::{Fernmeldewesen, ModulMarker};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -332,13 +333,16 @@ pub async fn liste_fuer_einsatz(
 }
 
 /// POST /api/incidents/{einsatz_id}/talk-groups — einsatz-lokale Sprechgruppe anlegen.
-/// Schreibrecht + aktiver Einsatz; kein Modul-Key. Name einer Katalog-Sprechgruppe → Conflict
+/// Schreibrecht im Fernmeldewesen + aktiver Einsatz. Name einer Katalog-Sprechgruppe → Conflict
 /// (LLH-1645).
 pub async fn anlegen_einsatz_lokal(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff,
     JsonBody(body): JsonBody<EinsatzLokalBody>,
 ) -> Result<(StatusCode, Json<SprechgruppeAnzeige>), AppError> {
+    // Die Routen bleiben modul-los (`PFAD_KEY`), das Schreiben gehört dem Fernmeldewesen
+    // (LLH-2282): eine eigene Rolle ohne dieses Recht ändert keine Sprechgruppe.
+    ctx.fordere_modul_schreiben(Fernmeldewesen::KEY)?;
     let einsatz_id = ctx.einsatz.id;
     let n = normalisiere_lokal(body)?;
     // org_id kommt vom Einsatz, nicht vom Aufrufer (Cross-Org-Zugriff möglich).
@@ -373,6 +377,9 @@ pub async fn aendern_einsatz_lokal(
     PfadParam((_, sg_id)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<PatchEinsatzLokal>,
 ) -> Result<Json<SprechgruppeAnzeige>, AppError> {
+    // Die Routen bleiben modul-los (`PFAD_KEY`), das Schreiben gehört dem Fernmeldewesen
+    // (LLH-2282): eine eigene Rolle ohne dieses Recht ändert keine Sprechgruppe.
+    ctx.fordere_modul_schreiben(Fernmeldewesen::KEY)?;
     let einsatz_id = ctx.einsatz.id;
     let n = normalisiere_patch_lokal(body)?;
     let (sg, geaendert) = sg_repo::aendere_einsatz_lokal(
@@ -405,6 +412,9 @@ pub async fn entfernen_einsatz_lokal(
     ctx: EinsatzSchreibzugriff,
     PfadParam((_, sg_id)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
+    // Die Routen bleiben modul-los (`PFAD_KEY`), das Schreiben gehört dem Fernmeldewesen
+    // (LLH-2282): eine eigene Rolle ohne dieses Recht ändert keine Sprechgruppe.
+    ctx.fordere_modul_schreiben(Fernmeldewesen::KEY)?;
     let einsatz_id = ctx.einsatz.id;
     sg_repo::entferne_einsatz_lokal(&state.pool, ctx.einsatz.org_id, einsatz_id, sg_id).await?;
     state

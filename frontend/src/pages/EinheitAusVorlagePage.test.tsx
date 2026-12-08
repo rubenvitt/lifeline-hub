@@ -19,6 +19,7 @@ import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import EinheitAusVorlagePage from './EinheitAusVorlagePage';
 import { waehle } from '../test/auswahlListe';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Seite „Einheit aus Vorlage bilden“ (LLH-1049, Spec `einheit-vorlagen`, „Seite zum Bilden aus
@@ -139,7 +140,13 @@ function handlers({
 } = {}) {
   return [
     http.get('/api/incidents/1', () =>
-      HttpResponse.json(einsatzFixture({ bezeichnung: 'Lage', meine_rolle: rolle })),
+      HttpResponse.json(
+        einsatzFixture({
+          bezeichnung: 'Lage',
+          meine_rolle: rolle,
+          meine_rechte: rechteFuer(rolle),
+        }),
+      ),
     ),
     http.get('/api/incidents/1/units/from-template/5', () => HttpResponse.json(vorschau)),
     http.get('/api/incidents/1/units', () => HttpResponse.json(einheiten)),

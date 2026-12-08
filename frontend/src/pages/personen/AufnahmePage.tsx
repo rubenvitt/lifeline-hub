@@ -223,7 +223,7 @@ export default function AufnahmePage() {
   }
   const einsatz = einsatzQuery.data;
   // Die Aufnahme ist eine Erfassung: am Spiegel ein Antrag (LLH-1492, D13).
-  const darfSchreiben = darfBeantragen(einsatz);
+  const darfSchreiben = darfBeantragen(einsatz, 'personen');
 
   return (
     <EinsatzSeite
@@ -253,7 +253,9 @@ export default function AufnahmePage() {
           />
         )
       }
-      hinweis={!darfSchreiben && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />}
+      hinweis={
+        !darfSchreiben && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'personen')} />
+      }
     >
       {quittung?.einsatzId === einsatzId && (
         // Stehende Quittung statt Toast: an ihr wird die Registriernummer abgelesen. Nur „Erfassen“,

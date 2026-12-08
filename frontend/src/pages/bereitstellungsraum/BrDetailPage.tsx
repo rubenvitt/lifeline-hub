@@ -521,15 +521,20 @@ export default function BrDetailPage() {
   const br = detailQuery.data;
   const veraltet = einsatzQuery.isError || detailQuery.isError;
   const schreibgeschuetzt =
-    !darfImEinsatzSchreiben(einsatz) || br.status === 'geplant' || br.status === 'aufgeloest';
+    !darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') ||
+    br.status === 'geplant' ||
+    br.status === 'aufgeloest';
   // Raumdaten ändern (LFH-1147): geplant und aktiv, nicht mehr nach dem Auflösen oder Stornieren
   // (der Server lehnt beides mit 409 ab, LLH-1304). Ein BR-Gerät führt seinen Raum, verwaltet ihn
   // aber nicht.
   const bearbeitbar =
-    verwalten && darfImEinsatzSchreiben(einsatz) && br.status !== 'aufgeloest' && !br.storniert_at;
+    verwalten &&
+    darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') &&
+    br.status !== 'aufgeloest' &&
+    !br.storniert_at;
   const materialAmBr = (materialQuery.data ?? []).filter((em) => em.br_id === br.id);
   // Eintreffen buchen ist am Spiegel ein Antrag (LLH-1492, D13).
-  const eintreffen = darf('br-eintreffen') && darfBeantragen(einsatz);
+  const eintreffen = darf('br-eintreffen') && darfBeantragen(einsatz, 'bereitstellungsraeume');
   const inBetrieb = br.status === 'aktiv';
   const verlegenRaeume = raeumeQuery.data ? zielRaeume(raeumeQuery.data, br.id) : null;
   // Steht die Kraft des offenen Verlegen-Dialogs noch bereitgestellt hier? Aus dem Serverstand,
@@ -866,7 +871,7 @@ export default function BrDetailPage() {
         // „Stornieren“ (rot) steht im Zustand „geplant“ neben „In Betrieb nehmen“; den Abstand trägt
         // die Kopfhülle als Knopfreihe (`frontend/AGENTS.md`, „Knopfreihen über `Knopfreihe`“).
         <>
-          {darfImEinsatzSchreiben(einsatz) && br.status === 'geplant' && (
+          {darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') && br.status === 'geplant' && (
             <Button
               type="primary"
               onClick={() => setzeStatus('aktiv')}
@@ -1122,7 +1127,9 @@ export default function BrDetailPage() {
                 brId={br.id}
                 freigaben={freigabenQuery.data}
                 darfAnfordern={
-                  darfImEinsatzSchreiben(einsatz) && br.status !== 'aufgeloest' && !br.storniert_at
+                  darfImEinsatzSchreiben(einsatz, 'nachforderungen') &&
+                  br.status !== 'aufgeloest' &&
+                  !br.storniert_at
                 }
               />
             </div>
@@ -1142,7 +1149,7 @@ export default function BrDetailPage() {
                 posten={materialFrei ? materialAmBr : null}
                 angebot={materialQuery}
                 // Am Gerät nur lesen: Zuordnen und Lösen bleiben der Führungsstelle (LLH-1252).
-                darfSchreiben={geraet == null && darfImEinsatzSchreiben(einsatz)}
+                darfSchreiben={geraet == null && darfImEinsatzSchreiben(einsatz, 'material')}
                 materialFrei={materialFrei}
                 loesenText="Lösen"
                 sperrgrund={
@@ -1237,7 +1244,7 @@ export default function BrDetailPage() {
           LFH-1078), geplant „BR stornieren“. `key`: ein anderer Raum räumt eine alte Ablehnung. */}
       {verwalten &&
         ((!schreibgeschuetzt && br.status === 'aktiv') ||
-          (darfImEinsatzSchreiben(einsatz) &&
+          (darfImEinsatzSchreiben(einsatz, 'bereitstellungsraeume') &&
             br.status === 'geplant' &&
             br.storniert_at == null)) && (
           <BeendenAbschnitt

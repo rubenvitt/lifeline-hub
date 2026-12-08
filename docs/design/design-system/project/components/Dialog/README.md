@@ -23,7 +23,9 @@ Regeln dazu:
   Zusage). **Dialog**: jede andere Erfassung (`ErfassungsModal`, `AnlegenModal`), schließt nach
   dem Senden, mit `serie` „Speichern und nächste“. Die eigene Seite bleibt die Ausnahme ab Ablauf
   oder > ~5 Pflichtfeldern und folgt dem Vertrag des Dialogs. Die Felder eines aufgeklappten
-  Formulars folgen den Feldzeilen des Dialogs.
+  Formulars folgen den Feldzeilen des Dialogs. Ausnahme: „Neue Rolle“ und „Kopieren“ der
+  Einsatzrollen (`admin/einsatzrollen`) legen einen Entwurf im Detailformular an, kein Dialog, weil
+  die Rechtematrix die Breite des Detailpaneels braucht.
 
 - **Ein Sendeverb.** „Erfassen“ (ohne Objekt; Titel, Zeile oder Klappkopf nennen es) auf jeder
   Erfassung eines Einsatz-Datensatzes; die ETB-Formen „Erfassen als HHMM“ und „Berichtigung

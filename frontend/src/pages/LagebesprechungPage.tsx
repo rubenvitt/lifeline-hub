@@ -75,7 +75,7 @@ export default function LagebesprechungPage() {
 
   // Vor den frühen Returns (Hook-Reihenfolge): der `?neu=1`-Leser darunter braucht das Recht, bevor
   // der Einsatz sicher geladen ist. `darfImEinsatzSchreiben` liefert für `undefined` false.
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'lagebesprechung');
   const hasStand = standQuery.data != null;
   // Ohne Stand fehlte der bestehende Termin zur Vorbelegung — ein unverändertes Absenden schickte
   // `naechste_at: null` und löschte ihn.
@@ -151,7 +151,11 @@ export default function LagebesprechungPage() {
       }
       // Derselbe Riegel wie am Knopf — die Palette ist ein zweiter Weg auf dieselbe Aktion.
       neueZeile={canAbschliessen ? openAbschluss : undefined}
-      hinweis={!darfSchreiben && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />}
+      hinweis={
+        !darfSchreiben && (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'lagebesprechung')} />
+        )
+      }
     >
       {standFehler.gescheitert ? (
         <SeitenFehler

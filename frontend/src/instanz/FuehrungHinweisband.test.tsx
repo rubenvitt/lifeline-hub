@@ -18,6 +18,7 @@ vi.mock('../api/fuehrung', () => ({
 import { useAuth } from '../auth/AuthContext';
 import { bestaetigeUebernahme, loadFuehrung } from '../api/fuehrung';
 import { authWertFixture, benutzerFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = (rolle: EinsatzAnzeige['meine_rolle'], offen: boolean): EinsatzAnzeige =>
   ({
@@ -25,6 +26,7 @@ const einsatz = (rolle: EinsatzAnzeige['meine_rolle'], offen: boolean): EinsatzA
     org_id: 1,
     status: 'aktiv',
     meine_rolle: rolle,
+    meine_rechte: rechteFuer(rolle),
     fuehrung: { fuehrend: true, bei: 'ELW 1', epoche: 1, offen },
   }) as EinsatzAnzeige;
 

@@ -107,7 +107,7 @@ async function pruefeListeAmHandy(page: Page, einsatzId: string, mitSchreibrecht
     await expect(ersteZeile.getByRole('button', { name: 'Aktionen zu R-002' })).toBeVisible();
   } else {
     await expect(page.locator('[data-lfh="rechte-hinweis"]')).toContainText(
-      'nur Einsatzverwaltung und Führungspersonal',
+      'ohne Schreibrecht in Betroffene',
     );
     await expect(page.getByRole('button', { name: /^Aktionen zu R-/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Sichtung R-|sichten$/ })).toHaveCount(0);

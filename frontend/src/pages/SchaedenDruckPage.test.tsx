@@ -6,6 +6,7 @@ import { server } from '../test/server';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import SchaedenDruckPage from './SchaedenDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /** Schäden-Druckansicht (LFH-727, design.md D4/D5): Auswahl aus der Adresse, Schnappschuss. */
 
@@ -15,6 +16,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 function schaden(nr: number, status: string) {

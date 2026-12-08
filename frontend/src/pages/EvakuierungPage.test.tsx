@@ -17,9 +17,19 @@ import { setzeOnline, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as unknown }));
 vi.mock('../api/einsaetze', () => ({
@@ -184,6 +194,7 @@ describe('EvakuierungPage (LLH-1034)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     api.ladeEvakuierung.mockResolvedValue(MIT_DATEN);
     freigaben.wert = freigabenFixture();
@@ -279,10 +290,14 @@ describe('EvakuierungPage (LLH-1034)', () => {
   });
 
   it('Beobachter: Hinweis mit Grund, Primäraktion gesperrt — Zeilenaktionen entfallen', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findByText('Uferstraße 12–40');
-    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Evakuierung')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Evakuierungsbezirk anlegen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Stand melden/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Aktionen zu/ })).toBeNull();
@@ -457,7 +472,11 @@ describe('EvakuierungPage (LLH-1034)', () => {
   });
 
   it('„Auf Karte zeigen" auch am Bezirk ohne Fläche, aber mit verorteter Sammelstelle (LLH-1393)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeEvakuierung.mockResolvedValue({
       bezirke: [{ ...HAFEN, flaechen: 0, sammelstelle_lat: 53.54, sammelstelle_lon: 9.98 }],
     });
@@ -474,7 +493,11 @@ describe('EvakuierungPage (LLH-1034)', () => {
   });
 
   it('ohne Schreibrecht: am Bezirk mit Fläche nur „Auf Karte zeigen", ohne Fläche kein Menü (LFH-673)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeEvakuierung.mockResolvedValue({ bezirke: [{ ...UFER, flaechen: 1 }, HAFEN] });
     renderPage();
     await screen.findByText('Hafenviertel');
@@ -705,7 +728,11 @@ describe('EvakuierungPage (LLH-1034)', () => {
   });
 
   it('Verlauf: Auslöser an jeder Zeile, auch ohne Schreibrecht, Abruf erst beim Aufklappen (LFH-676)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     api.ladeStandVerlauf.mockResolvedValue([
       {
         id: 55,

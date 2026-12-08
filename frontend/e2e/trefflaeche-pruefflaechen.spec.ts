@@ -644,8 +644,8 @@ test('C8 · Kommunikation (Beobachter): Schreibaktionen fehlen, was bleibt, häl
     {
       pfad: `${R}/chat`,
       anker: (page) => inMain(page).getByText('Funkprobe').first(),
-      // Im Chat erfasst auch die Mitarbeit (LLH-1817).
-      hinweis: /nur Einsatzverwaltung, Führungspersonal und Mitarbeit$/,
+      // Im Chat genügt das Erfassungsrecht (LLH-1817, LLH-2282).
+      hinweis: /ohne Erfassungsrecht in Chat$/,
       fehlt: knopf('Senden'),
       // Die Eingabe weicht dem Hinweis; der Zweig wird als Vorbedingung belegt, ein eigenes
       // Bedienziel bleibt im Nachrichtenbereich nicht.
@@ -870,7 +870,7 @@ test('C10 · Einstellungen und Einsatzdaten (Beobachter): Schreibaktionen fehlen
     {
       pfad: `${R}/einstellungen/allgemein`,
       anker: segment(/^Allgemein$/, 'tab'),
-      hinweis: /nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation$/,
+      hinweis: /ohne Recht „Kopfdaten und Einstellungen“$/,
       gesperrt: knopf('Speichern'),
       ziele: [
         {
@@ -890,7 +890,7 @@ test('C10 · Einstellungen und Einsatzdaten (Beobachter): Schreibaktionen fehlen
           weitereAusloeser(page, EINSATZDATEN_WEITERE),
         ),
       vorbereiten: weitereAufklappen(EINSATZDATEN_WEITERE),
-      hinweis: /nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation$/,
+      hinweis: /ohne Recht „Kopfdaten und Einstellungen“$/,
       fehlt: knopf('Bezeichnung bearbeiten'),
       ziele: [
         {
@@ -1271,7 +1271,7 @@ test('C13 · Lagebericht und Berichtsliste (Beobachter): Schreibaktionen fehlen 
       anker: (page) =>
         inMain(page).getByRole('link', { name: 'Lagevortrag zur Entscheidung 1000' }),
       gesperrt: knopf('Neuer Lagevortrag'),
-      hinweis: /nur Einsatzverwaltung und Führungspersonal/,
+      hinweis: /ohne Schreibrecht in Lageberichte/,
       ziele: [
         {
           sorte: 'Berichtsliste Entwurf',

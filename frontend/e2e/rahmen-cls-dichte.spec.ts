@@ -173,9 +173,9 @@ for (const dichte of ['komfortabel', 'handschuh'] as const) {
       await measure(page, pfad, dichte);
       // Der Rollenzweig ist Vorbedingung der Zahl (LFH-435): ohne ihn mäße der Beobachter-Fall
       // den Admin-Zustand.
-      await expect(
-        page.getByText('nur Einsatzverwaltung und Führungspersonal', { exact: true }),
-      ).toHaveCount(rolle === 'beobachter' ? 1 : 0);
+      await expect(page.getByText('ohne Schreibrecht', { exact: true })).toHaveCount(
+        rolle === 'beobachter' ? 1 : 0,
+      );
       const kante = await findWrapEdge(page);
 
       const werte: string[] = [`Kante ${kante.twoRows}/${kante.oneRow} px`];

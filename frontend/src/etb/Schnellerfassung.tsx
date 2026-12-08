@@ -83,9 +83,10 @@ import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useMinutenTakt } from '../components/useMinutenTakt';
 import { lageberichtePfad } from '../routing/deeplinks';
-import { istMitarbeit, istSpiegel } from '../einsatz/schreibrecht';
+import { darfImEinsatzErfassen, nurErfassen, istSpiegel } from '../einsatz/schreibrecht';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { MODUL_MELDUNGEN_GESPERRT } from '../components/nurAnsicht';
+import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 
 interface Props {
   erfassen: (eintrag: NeuerEintrag) => Promise<void>;
@@ -375,7 +376,7 @@ export default function Schnellerfassung({
   const [inhalt, setInhalt] = useState(initialWerte?.inhalt ?? '');
   const mehrzeilig = istMehrzeilig(inhalt);
   // Mitarbeit erfasst nur Meldung und Lage (LLH-1817); der Server lehnt anderes mit 403 ab.
-  const erlaubteTypen = istMitarbeit(einsatz) ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
+  const erlaubteTypen = nurErfassen(einsatz, 'etb') ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
   const [typ, setTyp] = useState<EtbTyp>(
     initialWerte?.typ && erlaubteTypen.includes(initialWerte.typ) ? initialWerte.typ : 'meldung',
   );
@@ -528,7 +529,10 @@ export default function Schnellerfassung({
   const lageberichteGesperrt = sprungSperre('lageberichte');
   // Ohne Freigabe der Meldungen wird nur protokolliert (LLH-1037, design.md D8): Einsatz-Schreibrecht
   // hat, wer hier erfasst; es fehlt allein das Modul. Unbekannt heißt offen, der Server prüft.
-  const meldungenGesperrt = sprungSperre('meldungen');
+  const meldungenModulGesperrt = sprungSperre('meldungen');
+  // Der Eingang ist eine Erfassung in den Meldungen: ohne Erfassungsrecht dort lehnte der Server
+  // mit 403 ab (LLH-2282, `src/AGENTS.md`, „Querwege prüfen das Zielrecht“).
+  const meldungenGesperrt = meldungenModulGesperrt || !darfImEinsatzErfassen(einsatz, 'meldungen');
   // „Von“/„An“ über das Vorschlagsfeld (LLH-1144, Spec `stammdaten-feld`): im Einsatz Funkrufnamen
   // plus Sachgebiete (LFH-545/549), dazu Stammdaten und „Zuletzt verwendet“. Ohne „In Stammdaten
   // übernehmen“: die Leiste hat dafür kein Höhenbudget (LFH-955, design.md D4).
@@ -616,7 +620,7 @@ export default function Schnellerfassung({
       Mitarbeit hat ihn bei Lage nicht: Lage zusammen mit dem Meldungseingang lehnt der Server mit
       403 ab (LLH-1817), es erzeugte eine Lagemeldung. */
   const eingangMoeglich =
-    !berichtigungZu && (typ === 'meldung' || (typ === 'lage' && !istMitarbeit(einsatz)));
+    !berichtigungZu && (typ === 'meldung' || (typ === 'lage' && !nurErfassen(einsatz, 'etb')));
   /** Geht dieser Eintrag in den Meldungseingang? Der Client sendet es immer ausdrücklich. */
   const inMeldungseingang =
     eingangMoeglich &&
@@ -1159,7 +1163,7 @@ export default function Schnellerfassung({
           data-lfh="etb-protokoll-grund"
           style={{ color: rollen.text2, whiteSpace: 'nowrap' }}
         >
-          {MODUL_MELDUNGEN_GESPERRT}
+          {meldungenModulGesperrt ? MODUL_MELDUNGEN_GESPERRT : KEINE_BERECHTIGUNG}
         </span>
       )}
     </span>

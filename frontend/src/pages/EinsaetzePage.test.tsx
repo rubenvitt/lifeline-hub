@@ -18,6 +18,7 @@ import { adminFixture } from '../test/fixtures';
 import { tippeZeit } from '../test/zeitEingabe';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 const admin = adminFixture();
 
@@ -47,6 +48,7 @@ function einsatz(over: Partial<Record<string, unknown>> = {}) {
     abgeschlossen_at: null,
     abgeschlossen_von: null,
     meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
     ...over,
   };
 }
@@ -500,6 +502,7 @@ describe('Einsatzkarte — Lagebild statt vier Felder (LFH-336 · M4/M5)', () =>
       org_id: 1,
       org_name: 'THW Musterstadt',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       ...over,
     }) as EinsatzAnzeige;
 
@@ -550,7 +553,9 @@ describe('Einsatzkarte — Lagebild statt vier Felder (LFH-336 · M4/M5)', () =>
   });
 
   it('die Karte nennt die eigene Rolle in Klartext und mit Kontext, nie den Rohwert', async () => {
-    mockEinsaetze([e({ meine_rolle: 'fuehrungspersonal' })]);
+    mockEinsaetze([
+      e({ meine_rolle: 'fuehrungspersonal', meine_rechte: rechteFuer('fuehrungspersonal') }),
+    ]);
     const { container } = render();
     expect(await screen.findByText('Eigene Rolle: Führungspersonal')).toBeInTheDocument();
     expect(container).not.toHaveTextContent('fuehrungspersonal');
@@ -841,7 +846,13 @@ describe('Einsatzkarte — Lagebild statt vier Felder (LFH-336 · M4/M5)', () =>
     });
 
     it('ohne Angabe „nicht erfasst“, nie die eigene App-Rolle', async () => {
-      mockEinsaetze([e({ bezeichnung: 'Hochwasser', meine_rolle: 'einsatzleitung' })]);
+      mockEinsaetze([
+        e({
+          bezeichnung: 'Hochwasser',
+          meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
+        }),
+      ]);
       render();
       expect(await zeileVon('Hochwasser')).toHaveTextContent(/^EL nicht erfasst$/);
     });
@@ -1396,6 +1407,7 @@ describe('EinsaetzePage · Zufluss unter Zeiger und Fokus (LLH-1204)', () => {
       org_id: 1,
       org_name: 'THW Musterstadt',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       ...over,
     }) as EinsatzAnzeige;
 

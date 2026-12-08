@@ -23,6 +23,7 @@ import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { meHandler, server } from '../test/server';
 import { modulName } from '../einsatz/modulRegistry';
 import { setzeViewportBreite } from '../test/viewport';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsaetze', () => ({ ladeEinsatz: vi.fn(), ladeModulFreigaben: vi.fn() }));
 vi.mock('../api/infotelefon', async (original) => ({
@@ -39,6 +40,7 @@ const EINSATZ = {
   bezeichnung: 'Hochwasser Nord',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 function anruf(teil: Partial<InfotelefonAnruf>): InfotelefonAnruf {
@@ -620,11 +622,13 @@ describe('InfotelefonPage (LFH-554)', () => {
   });
 
   it('Beobachtung liest, die Erfassung fehlt, und der Grund steht da', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     setup();
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht in Informationstelefon')).toBeInTheDocument();
     expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();
     await screen.findByText('Sperrung B 3');
     expect(screen.queryByRole('button', { name: 'Erfassen' })).toBeNull();
@@ -743,7 +747,11 @@ describe('InfotelefonPage · ?neu=1', () => {
   });
 
   it('räumt den Auftrag auch ohne Schreibrecht, ohne eine Erfassung zu zeigen', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     setupWithLocation('/einsaetze/1/infotelefon?neu=1');
     await screen.findByText('Sperrung B 3');
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));

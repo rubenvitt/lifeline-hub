@@ -240,19 +240,19 @@ for (const [name, fenster] of [
 
 // ── LFH-435: die Sektionen ohne volles Recht ────────────────────────────────────────────
 //
-// Ohne Recht fügen die Sektionen hinzu (Rechtehinweis, Sperrgrund „nur Einsatzleitung oder
-// System-Admin der Organisation" an jeder Modulzeile) — genau die Zweige, die ein
+// Ohne Recht fügen die Sektionen hinzu (Rechtehinweis, Sperrgrund „ohne Recht „Module ein- und
+// ausblenden““ an jeder Modulzeile) — genau die Zweige, die ein
 // Admin-Durchgang nie sieht. Jede Vorbedingung steht VOR der Messung; ohne sie wäre der
 // Durchgang grün durch Nichtstun.
 
 /** Die Rechtehinweise der Sektionen, je über ein Fragment, das nur EINEN Hinweis trifft —
  *  auf der Aufbewahrung stehen zwei (Einstellungen und Frist). */
-const HINWEIS_EINSTELLUNGEN =
-  'nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation';
-const HINWEIS_FRIST = 'nur Einsatzverwaltung oder System-Admin der Organisation';
-const HINWEIS_MODULE = 'nur Einsatzverwaltung oder System-Admin der Organisation';
-/** Pegel schreibt über die Modul-Achse, nicht die Verwaltungsachse (LFH-1118). */
-const HINWEIS_PEGEL = 'nur Einsatzverwaltung und Führungspersonal';
+const HINWEIS_EINSTELLUNGEN = 'ohne Recht „Kopfdaten und Einstellungen“';
+const HINWEIS_FRIST = 'ohne Recht „Fristen“';
+const HINWEIS_MODULE = 'ohne Recht „Module ein- und ausblenden“';
+/** Pegel schreibt über die Modul-Achse, nicht die Verwaltungsachse (LFH-1118): ohne Schreibrecht
+ *  in irgendeinem Modul (LLH-2282). */
+const HINWEIS_PEGEL = 'ohne Schreibrecht';
 
 function rechteHinweis(p: Page, fragment: string) {
   return rechteHinweisZeile(p, fragment);
@@ -314,8 +314,8 @@ async function rollenAuswaehlerLesbar(page: Page) {
 }
 
 /**
- * LFH-435 · Zweig „Führungspersonal": schreibt, leitet aber nicht (`darfEinsatzLeiten` ≠
- * Schreibrecht). Die Modul-Sektion steht gesperrt mit Hinweis (`EinsatzModule.tsx`), die
+ * LFH-435 · Zweig „Führungspersonal": schreibt, leitet aber nicht (ohne `incident:modules` und
+ * `incident:retention`, LLH-2282). Die Modul-Sektion steht gesperrt mit Hinweis (`EinsatzModule.tsx`), die
  * Aufbewahrungsfrist ebenso (`darfFristSetzen`); Allgemein ist frei — das unterscheidet den
  * Zweig vom Beobachter und belegt, dass die Sitzung wirklich die gemeinte Rolle trägt.
  */
@@ -347,7 +347,7 @@ test('bei 390 px läuft keine Einstellungs-Sektion über — auch mit gesperrten
   await keinQuerlauf(page, `${basis}/aufbewahrung`, /Aufbewahrungs-Dauer/, async (p) => {
     await expect(
       rechteHinweis(p, HINWEIS_FRIST),
-      'Vorbedingung: die Frist setzen nur Einsatzverwaltung und Admin der Einsatz-Org',
+      'Vorbedingung: die Frist setzt nur, wer das Recht „Fristen“ trägt, oder der Admin der Einsatz-Org',
     ).toBeVisible();
     await expect(p.getByRole('button', { name: 'Frist ändern', exact: true })).toBeDisabled();
   });
@@ -474,7 +474,7 @@ test.describe('LFH-1170 Zugriff am Handy', () => {
     // Vorbedingung des Rollenzweigs: Rolle gesperrt, kein „Entfernen“, der Grund steht.
     await expect(zugriff(page).getByRole('combobox').first()).toBeDisabled();
     await expect(zugriff(page).getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
-    await expect(page.getByText('nur Einsatzverwaltung', { exact: true })).toBeVisible();
+    await expect(page.getByText('ohne Recht „Zugriff verwalten“', { exact: true })).toBeVisible();
     await rechteKanten(
       page,
       [zugriff(page), ...(await zugriff(page).getByRole('combobox').all())],

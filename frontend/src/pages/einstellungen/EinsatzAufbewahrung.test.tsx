@@ -29,6 +29,7 @@ vi.mock('../../api/aufbewahrung', () => ({
 
 import { ladeEinsatz, ladeEinstellungen, speichereEinstellungen } from '../../api/einsaetze';
 import { setzeAufbewahrungsfrist } from '../../api/aufbewahrung';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Durchweg nicht-null: gegen lauter null wäre der Vergleich auch grün, wenn der Merge Felder
@@ -90,6 +91,7 @@ describe('EinsatzAufbewahrung', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(VOLL as never);
     vi.mocked(speichereEinstellungen).mockResolvedValue({} as never);
@@ -178,6 +180,7 @@ describe('EinsatzAufbewahrung', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
 
     rendern();
@@ -228,6 +231,7 @@ describe('EinsatzAufbewahrung', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue({
       ...VOLL,
@@ -261,6 +265,7 @@ describe('EinsatzAufbewahrung', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       retention_bis: '2030-01-01 00:00:00',
     } as never);
     vi.mocked(setzeAufbewahrungsfrist).mockResolvedValue({} as never);

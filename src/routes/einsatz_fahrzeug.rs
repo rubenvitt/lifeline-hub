@@ -228,7 +228,8 @@ pub async fn sammel_disponieren(
     JsonBody(body): JsonBody<SammelBody>,
 ) -> Result<(StatusCode, Json<Vec<EinsatzFahrzeugAnzeige>>), AppError> {
     if body.einheit_id.is_some() {
-        ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+        ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?;
     }
     let ids = kraefte_disposition::check_ids(&body.fahrzeug_ids)?;
     let einsatz_id = ctx.einsatz.id;
@@ -856,10 +857,14 @@ pub async fn zuruecknehmen(
         liste.dedup();
     }
     let rechte = disposition_repo::RuecknahmeRechte {
-        einheiten: ctx.darf_zielmodul::<Einheiten>(&state.pool).await?,
-        material: ctx.darf_zielmodul::<Material>(&state.pool).await?,
+        einheiten: ctx
+            .darf_zielmodul_schreiben::<Einheiten>(&state.pool)
+            .await?,
+        material: ctx
+            .darf_zielmodul_schreiben::<Material>(&state.pool)
+            .await?,
         bereitstellungsraeume: ctx
-            .darf_zielmodul::<Bereitstellungsraeume>(&state.pool)
+            .darf_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
             .await?,
     };
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;

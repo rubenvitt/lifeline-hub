@@ -18,6 +18,7 @@ import * as dateiSpeichern from '../components/dateiSpeichern';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { AdresseSteht } from '../test/adresseSteht';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -29,7 +30,10 @@ afterEach(() => vi.unstubAllGlobals());
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
 const nutzer = benutzerFixture();
 const einsatzAktiv = einsatzFixture();
-const einsatzBeobachter = einsatzFixture({ meine_rolle: 'beobachter' });
+const einsatzBeobachter = einsatzFixture({
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+});
 
 const tierBasis: Tier = {
   id: 10,

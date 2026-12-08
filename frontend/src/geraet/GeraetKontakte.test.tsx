@@ -18,6 +18,7 @@ import { meldeServerErreichbar, verbindungZuruecksetzenFuerTests } from '../offl
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../offline/queue';
 import { schreibeErfassungsSitzungswert } from '../components/erfassungsSitzung';
 import { kontaktMarke, weichtAb } from './GeraetKontaktePage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Kontakt am Einheitengerät (LLH-1580, Konzept LLH-1571 S2): Schnellerfassung mit drei Ausgängen
@@ -85,7 +86,13 @@ function stelleBereit({
   server.use(
     meHandler({ ...benutzerFixture({ id: 60, anzeigename: 'Streife 2 · Handy' }), geraet: GERAET }),
     http.get('/api/incidents/7', () =>
-      HttpResponse.json(einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' })),
+      HttpResponse.json(
+        einsatzFixture({
+          id: 7,
+          meine_rolle: 'fuehrungspersonal',
+          meine_rechte: rechteFuer('fuehrungspersonal'),
+        }),
+      ),
     ),
     http.get('/api/incidents/7/units', () => HttpResponse.json([EINHEIT])),
     http.get('/api/incidents/7/tasks', () => HttpResponse.json([])),
@@ -221,7 +228,12 @@ describe('Einheitengerät — Kontakte', () => {
       server.use(
         http.get('/api/incidents/7', () =>
           HttpResponse.json(
-            einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal', spiegel: SPIEGEL }),
+            einsatzFixture({
+              id: 7,
+              meine_rolle: 'fuehrungspersonal',
+              meine_rechte: rechteFuer('fuehrungspersonal'),
+              spiegel: SPIEGEL,
+            }),
           ),
         ),
         http.get('/api/incidents/7/requests', () => HttpResponse.json(antraege)),
@@ -418,7 +430,11 @@ describe('ohne Netz nicht geladen ist nicht leer (LLH-2376)', () => {
     client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
     client.setQueryData(
       einsatzKeys.einsatz(7),
-      einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' }),
+      einsatzFixture({
+        id: 7,
+        meine_rolle: 'fuehrungspersonal',
+        meine_rechte: rechteFuer('fuehrungspersonal'),
+      }),
     );
     client.setQueryData(einsatzKeys.einheiten(7), [EINHEIT]);
     setzeOnline(false);
@@ -441,7 +457,11 @@ describe('Kontakte ohne Einheitenliste über die Bindung (LLH-2493)', () => {
     client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
     client.setQueryData(
       einsatzKeys.einsatz(7),
-      einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' }),
+      einsatzFixture({
+        id: 7,
+        meine_rolle: 'fuehrungspersonal',
+        meine_rechte: rechteFuer('fuehrungspersonal'),
+      }),
     );
     if (einheiten) client.setQueryData(einsatzKeys.einheiten(7), einheiten);
     return client;

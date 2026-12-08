@@ -24,7 +24,7 @@ pub async fn liste(
         einsatz_id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     // Wie `erlaubte_module`; dazu, was die Person sieht (LLH-1908, `zaehler::berechne`).

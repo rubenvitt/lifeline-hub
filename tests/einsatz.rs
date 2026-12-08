@@ -1275,7 +1275,7 @@ async fn aufbewahrungsfrist_nicht_admin_einsatzleitung_darf_setzen() {
 
 #[tokio::test]
 async fn aufbewahrungsfrist_fremder_ohne_rolle_ist_403() {
-    // Ablehn-Pfad: Nicht-Mitglied ohne höhere Berechtigung → fordere_einsatzleitung greift.
+    // Ablehn-Pfad: Nicht-Mitglied ohne höhere Berechtigung → ohne `incident:retention` 403.
     let app = setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (_, e) = einsatz_anlegen(&app, &admin, "Lage").await;

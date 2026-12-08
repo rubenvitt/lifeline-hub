@@ -2703,6 +2703,20 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/org-archive-keys/{id}/check",
             post(routes::archiv_empfaenger::pruefen),
         )
+        // Eigene Einsatzrollen der Org (LLH-2282): lesen jede angemeldete Person, schreiben nur
+        // System-Admins (Admin-Spur). Statisches `catalog` vor `{rolle_id}`; Kennungen sind Zahlen.
+        .route(
+            "/api/incident-roles",
+            get(routes::einsatzrolle::liste).post(routes::einsatzrolle::anlegen),
+        )
+        .route(
+            "/api/incident-roles/catalog",
+            get(routes::einsatzrolle::katalog_lesen),
+        )
+        .route(
+            "/api/incident-roles/{rolle_id}",
+            put(routes::einsatzrolle::aendern).delete(routes::einsatzrolle::loeschen),
+        )
         .route(
             "/api/command-roles",
             get(routes::fuehrungsfunktion::katalog),

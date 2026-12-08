@@ -56,7 +56,7 @@ export function anlageSperrGrund({
   lageberichte: Freigabe;
   befehle: Freigabe;
 }): string | null {
-  if (!darfSchreiben) return einsatzRechteGrund(einsatz);
+  if (!darfSchreiben) return einsatzRechteGrund(einsatz, 'lagekarte');
   if (ohneVerbindung) return 'ohne Verbindung';
   if (lageberichte === 'frei' || befehle === 'frei') return null;
   if (lageberichte === 'gesperrt' && befehle === 'gesperrt')

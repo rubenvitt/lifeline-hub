@@ -18,6 +18,7 @@ use crate::auth::session::{self, CurrentUser, SichererTransport, SESSION_COOKIE}
 use crate::einsatz::einstellungen::etb_startwert;
 use crate::einsatz::kontext::EinsatzLeitungszugriff;
 use crate::einsatz::modul::{Einheiten, Fahrzeuge, Personal};
+use crate::einsatz::recht::HelferVerwalten;
 use crate::error::AppError;
 use crate::extract::{JsonBody, PeerIp, PfadParam};
 use crate::geraet::repo::{self as geraet_repo, NeueHelferKopplung};
@@ -106,7 +107,7 @@ pub struct NeueEinladungBody {
 /// GET /api/incidents/{id}/helpers — gültige Einladung und Helfer des Einsatzes.
 pub async fn uebersicht(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
 ) -> Result<Json<HelferUebersicht>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     Ok(Json(
@@ -120,7 +121,7 @@ pub async fn uebersicht(
 /// (`helfer::review_zugang::VERWALTET`, ADR-0158).
 pub async fn einladung_anlegen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     JsonBody(body): JsonBody<NeueEinladungBody>,
 ) -> Result<(StatusCode, Json<HelferEinladungAnzeige>), AppError> {
     let minuten = einladung::pruefe_minuten(body.valid_minutes)?;
@@ -146,7 +147,7 @@ pub struct SelbstanmeldungBody {
 /// Laufende Helfer-Kopplungen betrifft das nicht. 409 an einem Spiegel (Schreibschutz).
 pub async fn selbstanmeldung_schalten(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     JsonBody(body): JsonBody<SelbstanmeldungBody>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
@@ -188,7 +189,7 @@ pub async fn selbstanmeldung_schalten(
 /// Review-Einsatz (ADR-0158).
 pub async fn einladung_widerrufen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     PfadParam((_eid, einladung_id)): PfadParam<(i64, i64)>,
 ) -> Result<StatusCode, AppError> {
     let einsatz_id = ctx.einsatz.id;
@@ -1348,7 +1349,7 @@ impl BestaetigenBody {
 /// hat (die App sendet dann nicht).
 pub async fn bestaetigen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<BestaetigenBody>,
 ) -> Result<Response, AppError> {
@@ -1359,7 +1360,8 @@ pub async fn bestaetigen(
     // sich bis zur Transaktion so, dass es mehr braucht, ist es 409 `target_changed`.
     let geprueft = match &kraft {
         bestaetigung::KraftWahl::Aufnahme(_) | bestaetigung::KraftWahl::Stammsatz(_) => {
-            ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
+            ctx.fordere_zielmodul_schreiben::<Personal>(&state.pool)
+                .await?;
             let mut conn = state.pool.acquire().await?;
             let ziel = match body.target {
                 Some(t) => Some(t.spalte()),
@@ -1370,10 +1372,12 @@ pub async fn bestaetigen(
             let platz = bestaetigung::platz_der_kraft(&mut conn, einsatz_id, ziel).await?;
             drop(conn);
             if platz.einheit_id.is_some() {
-                ctx.fordere_zielmodul::<Einheiten>(&state.pool).await?;
+                ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)
+                    .await?;
             }
             if platz.fahrzeug_id.is_some() {
-                ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await?;
+                ctx.fordere_zielmodul_schreiben::<Fahrzeuge>(&state.pool)
+                    .await?;
             }
             Some(platz)
         }
@@ -1510,7 +1514,7 @@ pub async fn bestaetigen(
 /// Sitzungen weg, ETB-Eintrag. 404 fremd; 409, wenn er nicht mehr wartet.
 pub async fn ablehnen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<HelferAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
@@ -1892,7 +1896,7 @@ pub(crate) async fn abmelden_durch_geraet(
 /// Position der Person gelöscht, ETB-Eintrag. Idempotent; 404 fremd.
 pub async fn entfernen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<HelferAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
@@ -1925,7 +1929,7 @@ pub async fn entfernen(
 /// einem Sammeleintrag im ETB. Liefert die Übersicht.
 pub async fn alle_entfernen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
 ) -> Result<Json<HelferUebersicht>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -1977,7 +1981,7 @@ pub async fn alle_entfernen(
 /// wenn er nicht aktiv ist.
 pub async fn verlaengern(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<HelferVerwalten>,
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<crate::routes::geraet::VerlaengernBody>,
 ) -> Result<Json<HelferAnzeige>, AppError> {

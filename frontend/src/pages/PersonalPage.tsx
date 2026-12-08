@@ -330,7 +330,7 @@ export default function PersonalPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'personal');
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -750,7 +750,9 @@ export default function PersonalPage() {
       hinweis={
         nurAnsicht || ausgelassenText != null ? (
           <>
-            {nurAnsicht && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />}
+            {nurAnsicht && (
+              <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'personal')} />
+            )}
             {ausgelassenText != null && (
               <Alert
                 type="warning"

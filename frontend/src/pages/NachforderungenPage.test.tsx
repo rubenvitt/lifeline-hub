@@ -24,6 +24,7 @@ import {
 } from '../api/eingabegrenzen';
 import { waehle } from '../test/auswahlListe';
 import { AdresseSteht } from '../test/adresseSteht';
+import { rechteFuer } from '../test/rechte';
 
 /*
  * Die Uhr steht auf dem Einsatztag (nur `Date`): „Eingetroffen“ zeigt die letzten 12 h, die
@@ -85,6 +86,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeModulFreigaben: (...a: unknown[]) => ladeModulFreigaben(...a),
 }));
@@ -209,6 +214,7 @@ describe('NachforderungenPage', () => {
             bezeichnung: 'Lage',
             status: 'aktiv',
             meine_rolle: 'einsatzleitung',
+            meine_rechte: rechteFuer('einsatzleitung'),
           });
           client.setQueryData(einsatzKeys.modulFreigaben(1), freigabenFixture());
         },
@@ -686,6 +692,7 @@ describe('NachforderungenPage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     listeNachforderungen.mockResolvedValue([
       nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-12 10:00:00' }),
@@ -846,6 +853,7 @@ describe('NachforderungenPage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       renderPage(deeplink);
       await screen.findByText('2 RTW zur Verstärkung');
@@ -872,6 +880,7 @@ describe('NachforderungenPage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       await act(() => zuletztClient!.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
       await waitFor(() =>
@@ -1580,6 +1589,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
                 bezeichnung: 'Lage',
                 status: 'aktiv',
                 meine_rolle: 'einsatzleitung',
+                meine_rechte: rechteFuer('einsatzleitung'),
               } as Awaited<ReturnType<typeof ladeEinsatz>>);
           }),
       );

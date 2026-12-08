@@ -11,6 +11,7 @@ import { eintraegeVon, erwarteBrowsermenue, oeffneKontextmenue } from '../../tes
 import { tippeZeit } from '../../test/zeitEingabe';
 import { waehleMenueEintrag } from '../../test/menue';
 import EinsatzGeraete from './EinsatzGeraete';
+import { rechteFuer } from '../../test/rechte';
 
 /** Sektion „Geräte“ (LFH-892, Spec `geraete-kopplung`). */
 
@@ -19,6 +20,7 @@ const einsatz = (meine_rolle = 'einsatzleitung', status = 'aktiv', spiegel: unkn
   bezeichnung: 'Hochwasser Weser',
   status,
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   spiegel,
 });
 
@@ -164,7 +166,7 @@ describe('EinsatzGeraete (LFH-892)', () => {
     const { gelesen } = stelleBereit({ rolle: 'fuehrungspersonal' });
     rendern();
     // Nichts geladen, also nichts anzusehen: Leerzustand mit Grund statt „Nur Ansicht“.
-    expect(await screen.findByText('Nur die Einsatzverwaltung koppelt Geräte')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Geräte koppeln“')).toBeInTheDocument();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toBeNull();
     expect(gelesen).toEqual([]);
   });
@@ -627,9 +629,7 @@ describe('EinsatzGeraete (LFH-892)', () => {
     it('sperrt die Schalter ohne Einsatzleitung nicht nur: die Sektion lädt dann gar nicht', async () => {
       stelleBereit({ rolle: 'fuehrungspersonal', anbindungen: [anbindung(1)] });
       rendern();
-      expect(
-        await screen.findByText('Nur die Einsatzverwaltung koppelt Geräte'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('ohne Recht „Geräte koppeln“')).toBeInTheDocument();
       expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     });
 
@@ -860,7 +860,7 @@ describe('Sprung auf eine Kopplung (LLH-2429)', () => {
   it('ohne Einsatzleitung verfällt der Auftrag still', async () => {
     stelleBereit({ rolle: 'fuehrungspersonal', kopplungen: KOPPLUNGEN });
     rendernMitOrt('/einsaetze/1/einstellungen/geraete?kopplung=5');
-    expect(await screen.findByText('Nur die Einsatzverwaltung koppelt Geräte')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Geräte koppeln“')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^$/));
     expect(screen.queryByText(/gibt es nicht/)).not.toBeInTheDocument();
   });

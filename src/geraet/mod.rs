@@ -225,6 +225,14 @@ impl Funktionsansicht {
         }
     }
 
+    /// Die Rechte eines Geräts dieser Ansicht (LLH-2282, Entwurf §8): genau die der geliehenen
+    /// mitgelieferten Rolle [`Self::rolle`], ohne `incident:leadership`, denn ein Gerät ist keine
+    /// Person in Führung (wie `EinsatzKontext::modul_fuehrung`). Die Routenliste verengt sie.
+    pub fn rechte(self) -> crate::einsatz::recht::Rechte {
+        crate::einsatz::recht::mitgeliefert(self.rolle())
+            .ohne_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership)
+    }
+
     /// Die Module, deren Live-Ereignisse, Zähler und Freigaben das Gerät erhält.
     pub fn lese_module(self) -> &'static [&'static str] {
         match self {
@@ -899,9 +907,34 @@ mod tests {
             Funktionsansicht::Lagemonitor.rolle(),
             EinsatzRolle::Beobachter
         );
-        assert!(Funktionsansicht::UhsTablet.rolle().darf_schreiben());
+        assert!(Funktionsansicht::UhsTablet
+            .rechte()
+            .darf_irgendwo_schreiben());
         assert!(Funktionsansicht::UhsLaptop.ist_stellengebunden());
         assert!(!Funktionsansicht::Lagemonitor.ist_stellengebunden());
+    }
+
+    #[test]
+    fn rechte_der_ansichten_sind_die_geliehene_rolle_ohne_fuehrung() {
+        use crate::einsatz::recht::{mitgeliefert, EinsatzRecht};
+        for ansicht in Funktionsansicht::ALLE {
+            let rechte = ansicht.rechte();
+            assert!(
+                !rechte.hat_einsatzrecht(EinsatzRecht::Leadership),
+                "{ansicht:?}"
+            );
+            assert_eq!(
+                rechte,
+                mitgeliefert(ansicht.rolle()).ohne_einsatzrecht(EinsatzRecht::Leadership),
+                "{ansicht:?}"
+            );
+        }
+        assert!(Funktionsansicht::UhsTablet
+            .rechte()
+            .darf_schreiben("personen"));
+        assert!(!Funktionsansicht::Lagemonitor
+            .rechte()
+            .darf_irgendwo_erfassen());
     }
 
     #[test]
@@ -950,7 +983,7 @@ mod tests {
     fn bereitstellungsraum_verwaltet_den_raum_nicht() {
         let b = Funktionsansicht::Bereitstellungsraum;
         assert!(b.ist_verfuegbar());
-        assert!(b.rolle().darf_schreiben());
+        assert!(b.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/staging-areas/{bid}"),
             ("GET", "/api/incidents/{id}/staging-areas/{bid}/history"),
@@ -1050,7 +1083,7 @@ mod tests {
     fn verpflegung_bucht_aber_plant_nicht() {
         let v = Funktionsansicht::Verpflegung;
         assert!(v.ist_verfuegbar());
-        assert!(v.rolle().darf_schreiben());
+        assert!(v.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/catering"),
             (
@@ -1169,7 +1202,7 @@ mod tests {
         assert!(e.ist_verfuegbar());
         assert!(e.ist_stellengebunden());
         assert_eq!(e.stellenart(), Some(Bindungsart::Einheit));
-        assert!(e.rolle().darf_schreiben());
+        assert!(e.rechte().darf_irgendwo_schreiben());
         assert_eq!(
             e.lese_module(),
             ["einheiten", "auftraege", "meldungen", "personen"]
@@ -1236,7 +1269,7 @@ mod tests {
     fn betreuungsstelle_meldet_nur_ihre_belegung() {
         let b = Funktionsansicht::Betreuungsstelle;
         assert!(b.ist_verfuegbar());
-        assert!(b.rolle().darf_schreiben());
+        assert!(b.rechte().darf_irgendwo_schreiben());
         for (m, p) in [
             ("GET", "/api/incidents/{id}/care"),
             (

@@ -1908,6 +1908,20 @@ describe('Auch in den Meldungseingang', () => {
     expect(gesendet(p)).toMatchObject({ in_meldungseingang: false });
   });
 
+  it('eigene Rolle ohne Erfassungsrecht in den Meldungen: aus und gesperrt mit Grund (LLH-2282)', async () => {
+    const p = props({
+      einsatz: { ...einsatz, meine_rechte: ['module:etb:record', 'module:etb:write'] },
+    });
+    renderMitProviders(<Schnellerfassung {...p} />);
+    const schalter = await screen.findByRole('checkbox', { name: NAME });
+    expect(schalter).not.toBeChecked();
+    expect(schalter).toBeDisabled();
+    expect(schalter).toHaveAccessibleDescription('Keine Berechtigung');
+    await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Pegel steigt{Enter}');
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(gesendet(p)).toMatchObject({ in_meldungseingang: false });
+  });
+
   it('lebt im Entwurf: ein alter Entwurf mit `nurProtokollieren: true` bleibt aus, Umlegen geht an den Aufrufer', async () => {
     const onWerteChange = vi.fn();
     renderMitProviders(

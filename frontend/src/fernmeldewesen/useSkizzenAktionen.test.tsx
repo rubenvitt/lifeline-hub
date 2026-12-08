@@ -34,6 +34,7 @@ import { freigabenFixture } from '../test/fixtures';
 import { skizzenRechte, useSkizzenAktionen } from './useSkizzenAktionen';
 import { HandlungVerfallen } from './skizzenAktionen';
 import { VERWORFEN } from '../components/useFeldKonflikt';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/fernmeldeskizze', () => ({
   ladeFernmeldeskizze: vi.fn(),
@@ -448,7 +449,11 @@ describe('useSkizzenAktionen — einzelne Lage verwerfen (Review O3)', () => {
 });
 
 describe('skizzenRechte (D5, D8)', () => {
-  const aktiv = { status: 'aktiv', meine_rolle: 'fuehrungspersonal' } as EinsatzAnzeige;
+  const aktiv = {
+    status: 'aktiv',
+    meine_rolle: 'fuehrungspersonal',
+    meine_rechte: rechteFuer('fuehrungspersonal'),
+  } as EinsatzAnzeige;
 
   it('leitet je Quelle das Recht aus Schreibrecht und Modulfreigabe ab', () => {
     expect(skizzenRechte(aktiv, null, freigabenFixture())).toEqual({
@@ -471,7 +476,12 @@ describe('skizzenRechte (D5, D8)', () => {
   });
 
   it('gibt dem Admin ohne Rolle nur in der eigenen Org die Führungsstelle frei, Module nie (LFH-1066, LFH-1118)', () => {
-    const ohneRolle = { status: 'aktiv', meine_rolle: null, org_id: 1 } as EinsatzAnzeige;
+    const ohneRolle = {
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: [],
+      org_id: 1,
+    } as unknown as EinsatzAnzeige;
     const fremd = { system_rolle: 'admin', org_id: 2 } as BenutzerAnzeige;
     expect(skizzenRechte(ohneRolle, fremd, freigabenFixture()).verwaltung).toBe(false);
     const eigen = { system_rolle: 'admin', org_id: 1 } as BenutzerAnzeige;
@@ -491,7 +501,11 @@ describe('skizzenRechte (D5, D8)', () => {
   });
 
   it('gibt ohne Schreibrecht im Einsatz nichts frei', () => {
-    const beobachter = { status: 'aktiv', meine_rolle: 'beobachter' } as EinsatzAnzeige;
+    const beobachter = {
+      status: 'aktiv',
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    } as EinsatzAnzeige;
     expect(skizzenRechte(beobachter, null, freigabenFixture())).toEqual({
       einsatzabschnitte: false,
       einheiten: false,

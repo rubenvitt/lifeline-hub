@@ -10,7 +10,7 @@ import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { Feld, Stapel, schriftStil, useRollen } from '../../components/instrument';
 import { pflicht } from '../../components/pflichtRegel';
 import { istZuLang, zeichenGrenze, zeichenRegel } from '../../components/zeichenGrenze';
-import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
+import { EINSATZ_RECHT, EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
 import { SOFORT_ODER_NIE } from '../einsatzdaten/EinsatzAbschlussDialog';
 
@@ -67,7 +67,14 @@ interface Props {
   einsatzId: number;
 }
 
-/** Warnkasten für einen Einsatz ohne aktive Einsatzleitung. */
+/**
+ * Das Recht, das ohne Einsatzverwaltung sicher niemand Aktives mehr trägt: nur dessen Fehlen löst
+ * den Warnkasten aus (`EinsatzZugriff`). Geräte oder Abschluss kann eine eigene Rolle weiter tragen
+ * (LLH-2282), deshalb nennt der Kasten sie nicht.
+ */
+const FEHLENDES_RECHT = `„${EINSATZ_RECHT['incident:members']}“`;
+
+/** Warnkasten für einen Einsatz, in dem niemand Aktives mehr den Zugriff verwaltet. */
 export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
   const { rollen } = useRollen();
   const [ziel, setZiel] = useState<number>();
@@ -85,8 +92,8 @@ export default function EinsatzleitungBestimmen({ einsatzId }: Props) {
       description={
         <Stapel abstand="xs" ausrichten="start">
           <span>
-            Abschließen, Mitglieder und Geräte verwaltet nur die {VERWALTUNG}. Ein Admin oder eine
-            Führungskraft der Organisation bestimmt eine neue; das ETB hält es fest.
+            Niemand Aktives darf mehr {FEHLENDES_RECHT}. Ein Admin oder eine Führungskraft der
+            Organisation bestimmt eine neue {VERWALTUNG}; das ETB hält es fest.
           </span>
           {/* Mindestbreite an der Hülle, nicht am Feld (Feld-Wächter, Vorbild StichworteTab). */}
           <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
@@ -149,14 +156,14 @@ interface NotwegWerte {
   grund?: string;
 }
 
-/** Dialog „Weitere Einsatzleitung bestimmen“ bei aktiver, aber nicht erreichbarer Leitung. */
+/** Dialog „Weitere Einsatzverwaltung bestimmen“, wenn die bisherige nicht erreichbar ist. */
 export function WeitereEinsatzleitungDialog({
   einsatzId,
   bisherige,
   onSchliessen,
 }: {
   einsatzId: number;
-  /** Anzeigenamen der aktiven Einsatzleitung. */
+  /** Anzeigenamen derer, die bisher aktiv den Zugriff verwalten. */
   bisherige: readonly string[];
   onSchliessen: () => void;
 }) {

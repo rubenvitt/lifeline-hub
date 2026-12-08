@@ -14,6 +14,7 @@ import { setzeViewportBreite } from '../test/viewport';
 import { installiereXhrAttrappe } from '../test/xhrAttrappe';
 import { waehleMenueEintrag } from '../test/menue';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -111,6 +112,7 @@ describe('ChatPage', () => {
         anzeigename: 'Bert Brandt',
         benutzername: 'bert',
         einsatz_rolle: 'fuehrungspersonal',
+        rechte: rechteFuer('fuehrungspersonal'),
         zugewiesen_at: '2026-10-15 08:00:00',
       },
     ]);
@@ -679,6 +681,27 @@ describe('ChatPage', () => {
     );
   });
 
+  it('eigene Rolle, die nur den Chat schreibt: „Zu ETB“ und „Zu Auftrag“ stehen gesperrt (LLH-2282)', async () => {
+    setup();
+    server.use(
+      http.get('/api/incidents/7', () =>
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: ['module:chat:record', 'module:chat:write'],
+        }),
+      ),
+    );
+    expect(await screen.findByText('Erste Lage')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Aktionen zu Nachricht von / }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Zu ETB (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('menuitem', { name: 'Zu Auftrag (Keine Berechtigung)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('zeigt bei abgeschlossenem Einsatz „Nur Ansicht · Einsatz abgeschlossen“ statt der Eingabe', async () => {
     server.use(
       meHandler(nutzer),
@@ -706,7 +729,11 @@ describe('ChatPage', () => {
     server.use(
       meHandler(nutzer),
       http.get('/api/incidents/7', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
       http.get('/api/incidents/7/chat/channels', () => HttpResponse.json([kanal])),
       http.get('/api/incidents/7/chat/channels/1/messages', () => HttpResponse.json([nachricht])),
@@ -719,7 +746,7 @@ describe('ChatPage', () => {
     );
     expect(await screen.findByText('Erste Lage')).toBeInTheDocument();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toHaveTextContent(
-      'Nur Ansicht nur Einsatzverwaltung, Führungspersonal und Mitarbeit',
+      'Nur Ansicht ohne Erfassungsrecht in Chat',
     );
     expect(screen.queryByText(/vorbehalten/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Nachricht…')).not.toBeInTheDocument();
@@ -916,7 +943,11 @@ describe('ChatPage — Mitarbeit (LLH-1817)', () => {
     server.use(
       meHandler(nutzer),
       http.get('/api/incidents/7', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: 'mitarbeit' }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'mitarbeit',
+          meine_rechte: rechteFuer('mitarbeit'),
+        }),
       ),
       http.get('/api/incidents/7/chat/channels', () => HttpResponse.json([kanal])),
       http.get('/api/incidents/7/chat/channels/1/messages', () => HttpResponse.json(nachrichten)),
@@ -962,7 +993,11 @@ describe('ChatPage — Kanal anlegen unter md (LFH-976)', () => {
     server.use(
       meHandler(nutzer),
       http.get('/api/incidents/7', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: meineRolle }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: meineRolle,
+          meine_rechte: rechteFuer(meineRolle),
+        }),
       ),
       http.get('/api/incidents/7/chat/channels', () => HttpResponse.json(kanaele)),
       http.get('/api/incidents/7/chat/channels/:kanalId/messages', ({ params }) =>
@@ -1032,9 +1067,7 @@ describe('ChatPage — Kanal anlegen unter md (LFH-976)', () => {
     expect(screen.getByTestId('kanal-leiste')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kanal anlegen' })).not.toBeInTheDocument();
     // Der Grund steht am Fuß, für Leiste und Spalte gleich (M16).
-    expect(
-      screen.getByText('nur Einsatzverwaltung, Führungspersonal und Mitarbeit'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('ohne Erfassungsrecht in Chat')).toBeInTheDocument();
   });
 });
 

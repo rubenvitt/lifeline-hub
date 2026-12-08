@@ -18,12 +18,22 @@ import { meHandler, server } from '../test/server';
 import { zeitfenster } from '../test/verpflegungDaten';
 import { verpflegungsplan } from '../test/verpflegungVorlageDaten';
 import type { BedarfsvorschlagArgs } from './useBedarfsvorschlag';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
   freigaben: {} as ModulFreigaben,
 }));
 vi.mock('../api/einsaetze', () => ({
@@ -126,6 +136,7 @@ describe('Tag aus Vorlage anlegen (LLH-1058) — Browser UTC, Anzeigezone Berlin
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     einsatz.freigaben = freigabenFixture();
     liefert();
@@ -331,7 +342,11 @@ describe('Tag aus Vorlage anlegen (LLH-1058) — Browser UTC, Anzeigezone Berlin
   });
 
   it('ohne Schreibrecht: Grund sichtbar, Anlegen gesperrt', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderSeite();
     await fenster('Frühstück');
     expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();

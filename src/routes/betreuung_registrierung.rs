@@ -13,7 +13,8 @@
 //! - `GET  …/betreuung/kostformen` — Kostformen der Registrierten ohne Personenbezug (D7).
 //!
 //! **Rechte:** Registrieren, Abmelden und die Liste verlangen die Module Betreuung UND Personen
-//! (403, bevor etwas gelesen wird); die Kostform-Zählung nur Betreuung. Das Gerät
+//! (403, bevor etwas gelesen wird); wer registriert, abmeldet oder Haushalte ändert, braucht in
+//! beiden das Schreibrecht (LLH-2282). Die Kostform-Zählung nur Betreuung. Das Gerät
 //! „Betreuungsstelle“ handelt nur an seiner eigenen Stelle, eine andere ist 403.
 //!
 //! **Prüfkette** der Schreibwege: 403 → Replay über `client_id` (vor dem Aktiv-Gate, LFH-769) →
@@ -181,7 +182,8 @@ pub async fn registrieren(
 ) -> Result<(StatusCode, Json<HaushaltAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
-    ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
+    // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
+    ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
     support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
     let client_id = support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
@@ -263,6 +265,7 @@ pub async fn liste(
     PfadParam((_eid, sid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<RegistrierListe>, AppError> {
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
+    // Leseweg: Namen der Registrierten.
     ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
     Ok(Json(
         registrierung::liste(&state.pool, ctx.einsatz.id, sid, ctx.geraet.is_some()).await?,
@@ -290,6 +293,7 @@ pub async fn druck(
     Query(q): Query<DruckQuery>,
 ) -> Result<Json<RegistrierListe>, AppError> {
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
+    // Leseweg: Namen der Registrierten.
     ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
     let has_unvertraeglichkeiten =
         matches!(q.unvertraeglichkeiten.as_deref(), Some("1") | Some("true"));
@@ -333,7 +337,8 @@ pub async fn abmelden(
 ) -> Result<Json<AbmeldungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
-    ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
+    // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
+    ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
     support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
     let client_id = support::parse_client_id(body.client_id.as_deref())?;
     if let Some(cid) = client_id.as_deref() {
@@ -405,7 +410,8 @@ pub async fn bezugsperson_setzen(
 ) -> Result<Json<HaushaltAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
-    ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
+    // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
+    ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
     ctx.fordere_aktiv()?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
     let benutzer_id = ctx.benutzer.id;
@@ -447,7 +453,8 @@ pub async fn haushalt_aendern(
 ) -> Result<Json<HaushaltAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     fordere_eigene_stelle(ctx.geraet.as_ref(), sid)?;
-    ctx.fordere_modul_zugriff(&state.pool, "personen").await?;
+    // Legt Personen an oder ändert sie: Schreibrecht im Modul Personen (LLH-2282).
+    ctx.fordere_schreibzugriff(&state.pool, "personen").await?;
     ctx.fordere_aktiv()?;
     // 404/409 der Stelle vor dem 422 des Bodys (Statuscode-Konvention).
     registrierung::stelle_pruefen(&state.pool, einsatz_id, sid).await?;

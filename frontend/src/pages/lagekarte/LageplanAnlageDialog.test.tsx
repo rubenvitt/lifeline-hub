@@ -284,7 +284,7 @@ describe('anlageSperrGrund', () => {
   it('nennt den ersten fehlenden Grund', () => {
     expect(anlageSperrGrund(basis)).toBeNull();
     expect(anlageSperrGrund({ ...basis, darfSchreiben: false })).toBe(
-      'nur Einsatzverwaltung und Führungspersonal',
+      'ohne Schreibrecht in Lagekarte',
     );
     expect(
       anlageSperrGrund({ ...basis, darfSchreiben: false, einsatz: { status: 'abgeschlossen' } }),

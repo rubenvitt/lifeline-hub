@@ -27,6 +27,7 @@ import { formatiereDatenstand } from '../components/Datenstand';
 import { kopplungEndetBald, kopplungRestText } from './GeraeteKopf';
 import { ortInDerUhs } from './GeraetPatientenPage';
 import { queueLeerenFuerTests } from '../offline/queue';
+import { rechteFuer } from '../test/rechte';
 // Die Hilfe ist ein eigener Chunk (`App.tsx`, `lazy`) und lädt eager alle Kapiteltexte
 // (`?raw`), rund 450 Bildadressen (`?url`) und react-markdown. Im Test übersetzt Vite das erst,
 // wenn die Route rendert: allein rund 2,7 s, unter acht parallelen Läufen mehr als die 5 s von
@@ -125,7 +126,13 @@ function stelleBereit(g: GeraetAnzeige = geraet()) {
   server.use(
     meHandler({ ...benutzerFixture({ id: 50, anzeigename: 'UHS Nord · Tablet 1' }), geraet: g }),
     http.get('/api/incidents/7', () =>
-      HttpResponse.json(einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' })),
+      HttpResponse.json(
+        einsatzFixture({
+          id: 7,
+          meine_rolle: 'fuehrungspersonal',
+          meine_rechte: rechteFuer('fuehrungspersonal'),
+        }),
+      ),
     ),
     http.get('/api/incidents/7/persons', () => HttpResponse.json([wartend, ausgetreten])),
     http.get('/api/incidents/7/uhs/2', () => HttpResponse.json(uhs)),

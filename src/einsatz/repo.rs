@@ -40,6 +40,74 @@ pub struct NeuerEinsatzort<'a> {
     pub koordinate: Option<(f64, f64)>,
 }
 
+/// Welche Rolle eine Mitgliedschaft bekommt (LLH-2282, Entwurf §4): eine mitgelieferte nach
+/// ihrem Schlüssel oder eine eigene Rolle der Organisation. Bei einer eigenen landen Kennung, Name
+/// und Rechte als Abzug an der Zeile, `einsatz_rolle` trägt ihre Grundstufe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RollenZuweisung {
+    Mitgeliefert(EinsatzRolle),
+    Eigene(crate::einsatzrolle::Einsatzrolle),
+}
+
+impl From<EinsatzRolle> for RollenZuweisung {
+    fn from(rolle: EinsatzRolle) -> Self {
+        RollenZuweisung::Mitgeliefert(rolle)
+    }
+}
+
+impl RollenZuweisung {
+    /// Wert für `einsatz_rolle`: die mitgelieferte Rolle selbst, bei einer eigenen die höchste
+    /// mitgelieferte, deren Rechte ganz in ihr liegen.
+    pub fn grundstufe(&self) -> EinsatzRolle {
+        match self {
+            RollenZuweisung::Mitgeliefert(rolle) => *rolle,
+            RollenZuweisung::Eigene(rolle) => super::recht::grundstufe(&rolle.rechte),
+        }
+    }
+
+    /// Die wirksamen Rechte der Zuweisung.
+    pub fn rechte(&self) -> super::recht::Rechte {
+        match self {
+            RollenZuweisung::Mitgeliefert(rolle) => super::recht::mitgeliefert(*rolle),
+            RollenZuweisung::Eigene(rolle) => rolle.rechte.clone(),
+        }
+    }
+
+    /// Ob die Rolle eine Führungsfunktion tragen darf (`incident:leadership`; bei den
+    /// mitgelieferten Rollen Einsatzleitung und Führungspersonal). Seit 0438 prüft das nur noch
+    /// der Code, nicht mehr ein CHECK der Tabelle.
+    pub fn traegt_funktion(&self) -> bool {
+        self.rechte()
+            .hat_einsatzrecht(super::recht::EinsatzRecht::Leadership)
+    }
+
+    /// Abzug für die Spalten `rolle_id`, `rolle_name` und `rechte`; bei einer mitgelieferten Rolle
+    /// alle leer (die Rechte kommen dann aus dem Code).
+    fn abzug(&self) -> (Option<i64>, Option<&str>, Option<String>) {
+        match self {
+            RollenZuweisung::Mitgeliefert(_) => (None, None, None),
+            RollenZuweisung::Eigene(rolle) => (
+                Some(rolle.id),
+                Some(rolle.name.as_str()),
+                Some(crate::einsatzrolle::rechte_als_spalte(&rolle.rechte)),
+            ),
+        }
+    }
+
+    /// Eine Führungsfunktion nur bei einer Rolle, die sie tragen darf (422, wie die Route).
+    fn pruefe_funktion(
+        &self,
+        fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
+    ) -> Result<(), AppError> {
+        if fuehrungsstelle.is_some_and(|a| a.funktion.is_some()) && !self.traegt_funktion() {
+            return Err(AppError::UnprocessableEntity(
+                "Diese Rolle trägt keine Führungsfunktion".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Legt einen Einsatz an und macht den Ersteller in derselben Transaktion zur Einsatzleitung.
 pub async fn anlegen(
     pool: &SqlitePool,
@@ -74,7 +142,7 @@ pub async fn anlegen_mit_mitgliedern(
     pool: &SqlitePool,
     daten: NeuerEinsatzDaten<'_>,
     ersteller_id: i64,
-    mitglieder: &[(i64, EinsatzRolle)],
+    mitglieder: &[(i64, RollenZuweisung)],
 ) -> Result<Einsatz, AppError> {
     let jetzt = chrono::Utc::now();
     let einsatz_id = crate::write_retry!(pool, |conn| {
@@ -114,15 +182,25 @@ fn aufnehmbar_in(b: &str) -> String {
 async fn mitglieder_aufnehmen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
-    mitglieder: &[(i64, EinsatzRolle)],
+    mitglieder: &[(i64, RollenZuweisung)],
 ) -> Result<(), AppError> {
     if mitglieder.is_empty() {
         return Ok(());
     }
+    // Je Person Grundstufe und Abzug der Rolle (LLH-2282); `k` ist die Rechte-Spalte als Text.
     let liste = serde_json::Value::Array(
         mitglieder
             .iter()
-            .map(|(id, rolle)| serde_json::json!({ "b": id, "r": rolle.as_str() }))
+            .map(|(id, zuweisung)| {
+                let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
+                serde_json::json!({
+                    "b": id,
+                    "r": zuweisung.grundstufe().as_str(),
+                    "i": rolle_id,
+                    "n": rolle_name,
+                    "k": rechte,
+                })
+            })
             .collect(),
     )
     .to_string();
@@ -154,8 +232,11 @@ async fn mitglieder_aufnehmen_tx(
     // Die Org-Prüfung steht zusätzlich im INSERT (wie `setze_mitgliedschaft`): ein Weg, der die
     // Vorprüfung umgeht, schreibt trotzdem keine org-fremde Mitgliedschaft.
     let geschrieben = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
-         SELECT ?1, {person}, json_extract(j.value, '$.r') FROM json_each(?2) j WHERE {}",
+        "INSERT INTO einsatz_mitgliedschaft \
+            (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, rolle_name, rechte) \
+         SELECT ?1, {person}, json_extract(j.value, '$.r'), json_extract(j.value, '$.i'), \
+                json_extract(j.value, '$.n'), json_extract(j.value, '$.k') \
+         FROM json_each(?2) j WHERE {}",
         aufnehmbar_in(person)
     )))
     .bind(einsatz_id)
@@ -556,21 +637,46 @@ pub async fn laden(pool: &SqlitePool, einsatz_id: i64) -> Result<Einsatz, AppErr
     .ok_or(AppError::NotFound)
 }
 
-/// Liefert die Einsatz-Rolle eines Benutzers in einem Einsatz (`None` = kein Mitglied).
-pub async fn rolle_von(
+/// Grundstufe und wirksame Rechte eines Benutzers in einem Einsatz (`None` = kein Mitglied).
+/// Die Rechte kommen aus dem Abzug der Spalte `rechte`, bei NULL aus der mitgelieferten Rolle
+/// (LLH-2282, Entwurf §4); die Grundstufe dient nur noch Anzeige und Fallback.
+pub async fn mitgliedschaft_von(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
-) -> Result<Option<EinsatzRolle>, AppError> {
-    let rolle: Option<String> = sqlx::query_scalar(
-        "SELECT einsatz_rolle FROM einsatz_mitgliedschaft \
+) -> Result<Option<(EinsatzRolle, super::recht::Rechte)>, AppError> {
+    let zeile: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT einsatz_rolle, rechte FROM einsatz_mitgliedschaft \
          WHERE einsatz_id = ? AND benutzer_id = ?",
     )
     .bind(einsatz_id)
     .bind(benutzer_id)
     .fetch_optional(pool)
     .await?;
-    Ok(rolle.and_then(|s| EinsatzRolle::parse(&s)))
+    Ok(zeile.and_then(|(rolle, rechte)| {
+        let rolle = EinsatzRolle::parse(&rolle)?;
+        Some((
+            rolle,
+            crate::einsatzrolle::rechte_der_mitgliedschaft(rolle, rechte.as_deref()),
+        ))
+    }))
+}
+
+/// Name der eigenen Einsatzrolle der Mitgliedschaft (`meine_rolle_name`, LLH-2282); `None` bei
+/// einer mitgelieferten Rolle und ohne Mitgliedschaft.
+pub async fn rolle_name_von(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+) -> Result<Option<String>, AppError> {
+    let name: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT rolle_name FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+    )
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(name.flatten())
 }
 
 /// Eigene Führungsstelle (Code und Text), ausdrücklich auf Benutzer UND Einsatz begrenzt —
@@ -655,6 +761,9 @@ pub async fn liste_fuer(
         nachbereitung_bis: Option<String>,
         geloescht_at: Option<String>,
         meine_rolle: Option<String>,
+        /// Abzug der Rechte der Mitgliedschaft (`einsatz_mitgliedschaft.rechte`, LLH-2282).
+        meine_rechte_spalte: Option<String>,
+        meine_rolle_name: Option<String>,
         meine_fuehrungsstelle: Option<String>,
         meine_fuehrungsfunktion: Option<String>,
         pegel_festgelegt: bool,
@@ -692,7 +801,9 @@ pub async fn liste_fuer(
                 e.retention_bis, e.nachbereitung_bis, e.geloescht_at, e.naechste_lagebesprechung_at, ",
         abgeschlossen_von_name_spalte!(),
         ", \
-                m.einsatz_rolle AS meine_rolle, m.fuehrungsstelle AS meine_fuehrungsstelle, \
+                m.einsatz_rolle AS meine_rolle, m.rechte AS meine_rechte_spalte, \
+                m.rolle_name AS meine_rolle_name, \
+                m.fuehrungsstelle AS meine_fuehrungsstelle, \
                 m.fuehrungsfunktion AS meine_fuehrungsfunktion, \
                 EXISTS (SELECT 1 FROM einsatz_pegel p WHERE p.einsatz_id = e.id) AS pegel_festgelegt, \
                 EXISTS (SELECT 1 FROM evakuierungsbezirk b WHERE b.einsatz_id = e.id \
@@ -737,6 +848,15 @@ pub async fn liste_fuer(
     let rows: Vec<Row> = rows
         .into_iter()
         .filter(|r| {
+            let rolle = r.meine_rolle.as_deref().and_then(EinsatzRolle::parse);
+            let rechte = rolle
+                .map(|rolle| {
+                    crate::einsatzrolle::rechte_der_mitgliedschaft(
+                        rolle,
+                        r.meine_rechte_spalte.as_deref(),
+                    )
+                })
+                .unwrap_or_default();
             darf_lesen(
                 benutzer,
                 r.org_id,
@@ -744,7 +864,8 @@ pub async fn liste_fuer(
                 r.abgeschlossen_at.as_deref(),
                 r.retention_bis.as_deref(),
                 r.geloescht_at.as_deref(),
-                r.meine_rolle.as_deref().and_then(EinsatzRolle::parse),
+                rolle,
+                &rechte,
                 jetzt,
             )
         })
@@ -784,6 +905,18 @@ pub async fn liste_fuer(
                 funktion_code: meine_funktion_code,
                 funktion_bezeichnung: meine_funktion_bezeichnung,
             } = super::MeineFelder::ableiten(r.meine_rolle.as_deref(), stelle, &karte);
+            let meine_rechte = r
+                .meine_rolle
+                .as_deref()
+                .and_then(EinsatzRolle::parse)
+                .map(|rolle| {
+                    crate::einsatzrolle::rechte_der_mitgliedschaft(
+                        rolle,
+                        r.meine_rechte_spalte.as_deref(),
+                    )
+                })
+                .unwrap_or_default()
+                .keys();
             EinsatzAnzeige {
                 id: r.id,
                 org_id: r.org_id,
@@ -810,6 +943,8 @@ pub async fn liste_fuer(
                 nachbereitung_bis: r.nachbereitung_bis,
                 verwahrung: None,
                 meine_rolle: r.meine_rolle,
+                meine_rechte,
+                meine_rolle_name: r.meine_rolle_name,
                 meine_fuehrungsstelle,
                 meine_sachgebiete,
                 meine_funktion,
@@ -2230,9 +2365,11 @@ pub async fn mitglied_auswahl(
     )
 }
 
-/// Die Personen, die im Notweg Einsatzleitung werden können (LLH-2283, D8): dieselbe Grundmenge
-/// wie [`mitglied_auswahl`] in der Einsatz-Org, auch Mitglieder und die anfragende Person, ohne
-/// die schon aktive Einsatzleitung.
+/// Die Personen, die im Notweg Einsatzverwaltung werden können (LLH-2283, D8): dieselbe
+/// Grundmenge wie [`mitglied_auswahl`] in der Einsatz-Org, auch Mitglieder und die anfragende
+/// Person, ohne die, die die mitgelieferte Rolle schon haben (wie der 409 in
+/// [`bestimme_einsatzleitung`]); eine eigene Rolle mit Grundstufe Einsatzverwaltung zählt nicht
+/// (LLH-2282).
 pub async fn einsatzleitung_kandidaten(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -2242,7 +2379,7 @@ pub async fn einsatzleitung_kandidaten(
         "b.org_id = e.org_id \
          AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
                          WHERE m.einsatz_id = e.id AND m.benutzer_id = b.id \
-                           AND m.einsatz_rolle = ?2)",
+                           AND m.einsatz_rolle = ?2 AND m.rolle_id IS NULL)",
     );
     Ok(
         sqlx::query_as::<_, MitgliedAuswahl>(sqlx::AssertSqlSafe(sql))
@@ -2289,9 +2426,17 @@ pub async fn mitglieder(
     pool: &SqlitePool,
     einsatz_id: i64,
 ) -> Result<Vec<MitgliedAnzeige>, AppError> {
-    let mut liste = sqlx::query_as::<_, MitgliedAnzeige>(
+    /// Die Zeile samt dem Abzug der Rechte, aus dem `rechte` wird (LLH-2282).
+    #[derive(sqlx::FromRow)]
+    struct Zeile {
+        #[sqlx(flatten)]
+        mitglied: MitgliedAnzeige,
+        rechte_spalte: Option<String>,
+    }
+    let zeilen = sqlx::query_as::<_, Zeile>(
         "SELECT m.benutzer_id, b.anzeigename, b.benutzername, m.einsatz_rolle, m.zugewiesen_at, \
-                b.aktiv, m.fuehrungsstelle, m.fuehrungsfunktion \
+                b.aktiv, m.fuehrungsstelle, m.fuehrungsfunktion, m.rolle_id, m.rolle_name, \
+                m.rechte AS rechte_spalte \
          FROM einsatz_mitgliedschaft m \
          JOIN benutzer b ON b.id = m.benutzer_id \
          WHERE m.einsatz_id = ? \
@@ -2300,6 +2445,18 @@ pub async fn mitglieder(
     .bind(einsatz_id)
     .fetch_all(pool)
     .await?;
+    let mut liste: Vec<MitgliedAnzeige> = zeilen
+        .into_iter()
+        .map(|z| {
+            let mut m = z.mitglied;
+            m.rechte = crate::einsatzrolle::rechte_der_mitgliedschaft(
+                m.einsatz_rolle,
+                z.rechte_spalte.as_deref(),
+            )
+            .keys();
+            m
+        })
+        .collect();
     // Anzeige der Führungsstelle mit wirksamem Label (LFH-549).
     let karte = labelkarte(pool, einsatz_id).await?;
     for m in liste.iter_mut() {
@@ -2320,13 +2477,15 @@ pub async fn setze_rolle(
     benutzer_id: i64,
     rolle: EinsatzRolle,
 ) -> Result<(), AppError> {
-    setze_mitgliedschaft(pool, einsatz_id, benutzer_id, rolle, None)
+    setze_mitgliedschaft(pool, einsatz_id, benutzer_id, rolle.into(), None)
         .await
         .map(|_| ())
 }
 
 /// Rolle und optional die Führungsstelle setzen. Fehlendes Feld erhält den Bestand; explizites
-/// null löscht die Stelle. Liefert `true`, wenn die Person dabei neu aufgenommen wurde, `false`
+/// null löscht die Stelle. Die Rolle schreibt ihre Grundstufe nach `einsatz_rolle` und bei einer
+/// eigenen Rolle den Abzug (`rolle_id`, `rolle_name`, `rechte`, LLH-2282); eine mitgelieferte
+/// leert den Abzug. Liefert `true`, wenn die Person dabei neu aufgenommen wurde, `false`
 /// bei einer bestehenden Mitgliedschaft (Rollenwechsel, Wiederholung). Daran hängt die
 /// Benachrichtigung `einsatz_aufnahme` (`routes::einsatz::mitglied_setzen`): sie kommt genau
 /// einmal je Aufnahme.
@@ -2334,10 +2493,33 @@ pub async fn setze_mitgliedschaft(
     pool: &SqlitePool,
     einsatz_id: i64,
     benutzer_id: i64,
-    rolle: EinsatzRolle,
+    zuweisung: RollenZuweisung,
     // `None` = Bestand behalten; `Some` setzt Code und Text als Paar (LFH-549), eine leere
     // Angabe leert beide.
     fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
+) -> Result<bool, AppError> {
+    setze_mitgliedschaft_begrenzt(
+        pool,
+        einsatz_id,
+        benutzer_id,
+        zuweisung,
+        fuehrungsstelle,
+        None,
+    )
+    .await
+}
+
+/// Wie [`setze_mitgliedschaft`], aber nie mit mehr Rechten als `grenze` (LLH-2282, ADR-0170): Wer
+/// zuweist, vergibt nur, was er selbst hat; sonst 403 mit Grund. `None` = ohne Grenze (Org-Admin,
+/// Demo, interne Wege). Eine eigene Rolle liest der Zug unter dem Schreib-Lock neu: eine eben
+/// geänderte Rolle landet mit ihrem neuen Stand an der Zeile, eine gelöschte ergibt 404.
+pub async fn setze_mitgliedschaft_begrenzt(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    zuweisung: RollenZuweisung,
+    fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
+    grenze: Option<&super::recht::Rechte>,
 ) -> Result<bool, AppError> {
     // Org-Guard IM SQL (F05/LFH-232), nicht im Handler: dies ist einer der wenigen
     // produktiven INSERTs in `einsatz_mitgliedschaft` (neben `bestimme_einsatzleitung`, das
@@ -2360,24 +2542,43 @@ pub async fn setze_mitgliedschaft(
         // Nur am aktiven Einsatz, geprüft unter dem Schreib-Lock (LLH-2247): das Route-Gate liest
         // den Stand von vor der Transaktion.
         fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
-        // Letzte aktive Einsatzleitung nicht herabstufen (LLH-2198): gezählt unter dem Schreib-Lock,
-        // damit zwei gleichzeitige Herabstufungen nicht beide die Zahl 2 sehen.
-        if rolle != EinsatzRolle::Einsatzleitung
-            && ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await?
-        {
-            return Err(AppError::Conflict(
-                "Die letzte Einsatzverwaltung kann nicht herabgestuft werden".into(),
+        let zuweisung = match &zuweisung {
+            RollenZuweisung::Eigene(r) => RollenZuweisung::Eigene(
+                crate::einsatzrolle::repo::load(&mut *conn, r.org_id, r.id)
+                    .await?
+                    .ok_or(AppError::NotFound)?,
+            ),
+            mitgeliefert => mitgeliefert.clone(),
+        };
+        if grenze.is_some_and(|g| !zuweisung.rechte().ist_teilmenge_von(g)) {
+            return Err(AppError::ForbiddenMit(
+                "Die Rolle hat mehr Rechte als die eigene Rolle im Einsatz.".into(),
             ));
         }
-        if mitglied_aufnehmen_tx(&mut *conn, einsatz_id, benutzer_id, rolle, fuehrungsstelle)
-            .await?
+        // Seit 0438 ohne Tabellen-CHECK: die Funktion nur bei einer Rolle mit Führungsrecht.
+        zuweisung.pruefe_funktion(fuehrungsstelle)?;
+        let rolle = zuweisung.grundstufe();
+        let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
+        // Zugriff verwalten bleibt (LLH-2282, Entwurf §6; vorher „letzte Einsatzleitung“,
+        // LLH-2198): verwaltet die Person den Zugriff, prüft der Zug nach dem Schreiben unter
+        // demselben Schreib-Lock, dass noch jemand verwaltet. So sehen zwei gleichzeitige
+        // Herabstufungen nicht beide eine zweite Person.
+        let verwaltete = verwaltet_zugriff_tx(&mut *conn, einsatz_id, benutzer_id).await?;
+        if mitglied_aufnehmen_tx(
+            &mut *conn,
+            einsatz_id,
+            benutzer_id,
+            &zuweisung,
+            fuehrungsstelle,
+        )
+        .await?
         {
             return Ok(true);
         }
 
-        // Eine Rolle außerhalb der Führung trägt keine Funktion (CHECK aus 0363); ohne Angabe
-        // im Body wird die bestehende zur Bezeichnung.
-        let gewichen = if !rolle.gehoert_zur_fuehrung() && fuehrungsstelle.is_none() {
+        // Eine Rolle ohne Führungsrecht trägt keine Funktion (bis 0438 CHECK aus 0363); ohne
+        // Angabe im Body wird die bestehende zur Bezeichnung.
+        let gewichen = if !zuweisung.traegt_funktion() && fuehrungsstelle.is_none() {
             gewichene_funktion(&mut *conn, einsatz_id, benutzer_id).await?
         } else {
             None
@@ -2386,6 +2587,7 @@ pub async fn setze_mitgliedschaft(
 
         let betroffen = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = ?3, \
+                 rolle_id = ?7, rolle_name = ?8, rechte = ?9, \
                  fuehrungsstelle = CASE WHEN ?6 THEN ?4 ELSE fuehrungsstelle END, \
                  fuehrungsfunktion = CASE WHEN ?6 THEN ?5 ELSE fuehrungsfunktion END \
              WHERE einsatz_id = ?1 AND benutzer_id = ?2 AND {guard}"
@@ -2396,6 +2598,9 @@ pub async fn setze_mitgliedschaft(
         .bind(angabe.and_then(|a| a.text.as_deref()))
         .bind(angabe.and_then(|a| a.funktion).map(|f| f.as_str()))
         .bind(angabe.is_some())
+        .bind(rolle_id)
+        .bind(rolle_name)
+        .bind(&rechte)
         .execute(&mut *conn)
         .await?
         .rows_affected();
@@ -2405,6 +2610,9 @@ pub async fn setze_mitgliedschaft(
             // nicht — die Existenz org-fremder Konten bleibt so unbeobachtbar (konsistent mit
             // dem bestehenden „Ziel-Benutzer unbekannt"-Pfad in `mitglied_setzen`).
             return Err(AppError::NotFound);
+        }
+        if verwaltete {
+            fordere_zugriff_verwalten_bleibt_tx(&mut *conn, &[einsatz_id]).await?;
         }
         Ok(false)
     })
@@ -2424,26 +2632,33 @@ fn mitglied_guard() -> String {
 /// Nimmt `benutzer_id` mit Rolle und optionaler Führungsfunktion in den Einsatz auf, auf einer
 /// offenen Verbindung (geteilt mit dem Demo-Import, LLH-2316). Liefert `true`, wenn die Zeile
 /// neu ist; eine bestehende Mitgliedschaft bleibt unberührt (`false`). Wächter wie letzte
-/// Einsatzleitung und aktiver Einsatz bleiben beim Aufrufer.
+/// Einsatzleitung und aktiver Einsatz bleiben beim Aufrufer; die Funktion prüft es selbst gegen
+/// die Rolle (422).
 pub async fn mitglied_aufnehmen_tx(
     conn: &mut SqliteConnection,
     einsatz_id: i64,
     benutzer_id: i64,
-    rolle: EinsatzRolle,
+    zuweisung: &RollenZuweisung,
     fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
 ) -> Result<bool, AppError> {
+    zuweisung.pruefe_funktion(fuehrungsstelle)?;
+    let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
     let guard = mitglied_guard();
     let eingefuegt = sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO einsatz_mitgliedschaft \
-            (einsatz_id, benutzer_id, einsatz_rolle, fuehrungsstelle, fuehrungsfunktion) \
-         SELECT ?1, ?2, ?3, ?4, ?5 WHERE {guard} \
+            (einsatz_id, benutzer_id, einsatz_rolle, fuehrungsstelle, fuehrungsfunktion, \
+             rolle_id, rolle_name, rechte) \
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE {guard} \
          ON CONFLICT(einsatz_id, benutzer_id) DO NOTHING"
     )))
     .bind(einsatz_id)
     .bind(benutzer_id)
-    .bind(rolle.as_str())
+    .bind(zuweisung.grundstufe().as_str())
     .bind(fuehrungsstelle.and_then(|a| a.text.as_deref()))
     .bind(fuehrungsstelle.and_then(|a| a.funktion).map(|f| f.as_str()))
+    .bind(rolle_id)
+    .bind(rolle_name)
+    .bind(&rechte)
     .execute(&mut *conn)
     .await?
     .rows_affected();
@@ -2478,8 +2693,8 @@ async fn gewichene_funktion(
     }))
 }
 
-/// Entfernt eine Mitgliedschaft. 404 ohne Mitgliedschaft, 409, wenn sie die letzte aktive
-/// Einsatzleitung ist (LLH-2198); Prüfen und Löschen in einer Schreibtransaktion.
+/// Entfernt eine Mitgliedschaft. 404 ohne Mitgliedschaft, 409, wenn danach niemand mehr den
+/// Zugriff verwaltet (LLH-2282, Entwurf §6); Prüfen und Löschen in einer Schreibtransaktion.
 pub async fn entferne(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -2497,23 +2712,22 @@ pub async fn entferne(
         if besteht.is_none() {
             return Err(AppError::NotFound);
         }
-        if ist_letzte_aktive_einsatzleitung_tx(&mut *conn, einsatz_id, benutzer_id).await? {
-            return Err(AppError::Conflict(
-                "Die letzte Einsatzverwaltung kann nicht entfernt werden".into(),
-            ));
-        }
+        let verwaltete = verwaltet_zugriff_tx(&mut *conn, einsatz_id, benutzer_id).await?;
         sqlx::query("DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?")
             .bind(einsatz_id)
             .bind(benutzer_id)
             .execute(&mut *conn)
             .await?;
+        if verwaltete {
+            fordere_zugriff_verwalten_bleibt_tx(&mut *conn, &[einsatz_id]).await?;
+        }
         Ok(())
     })
 }
 
 /// Ergebnis des Notwegs (LLH-2283): ob die Person neu aufgenommen wurde, die id des
-/// ETB-Eintrags und die bisherigen aktiven Einsatzleitungen `(id, anzeigename)`, nach
-/// Anzeigename sortiert (sie bekommen die Benachrichtigung).
+/// ETB-Eintrags und die bisherigen Personen, die aktiv den Zugriff verwalten, `(id, anzeigename)`,
+/// nach Anzeigename sortiert (sie bekommen die Benachrichtigung).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotwegErgebnis {
     pub aufgenommen: bool,
@@ -2523,10 +2737,12 @@ pub struct NotwegErgebnis {
 
 /// Notweg (LLH-2198 D3, erweitert durch LLH-2283,
 /// `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`, D3/D4):
-/// `benutzer_id` wird zusätzlich Einsatzleitung; die bisherigen bleiben. Das Ziel muss ein aktives
-/// Konto der Einsatz-Org sein, kein Gerätekonto, kein Stellvertreter (404 bzw. 409 wie
-/// `mitglied_setzen`); ist es schon Einsatzleitung, 409 ohne Eintrag. Prüfen, Schreiben und der
-/// ETB-Eintrag mit `grund` in einer Schreibtransaktion; ein Spiegel ist schon am Gate abgewiesen.
+/// `benutzer_id` bekommt zusätzlich die mitgelieferte Rolle Einsatzverwaltung (ein Abzug einer
+/// eigenen Rolle fällt weg, LLH-2282); wer bisher den Zugriff verwaltet, bleibt. Das Ziel muss ein
+/// aktives Konto der Einsatz-Org sein, kein Gerätekonto, kein Stellvertreter (404 bzw. 409 wie
+/// `mitglied_setzen`); hat es die mitgelieferte Rolle schon, 409 ohne Eintrag. Prüfen, Schreiben
+/// und der ETB-Eintrag mit `grund` in einer Schreibtransaktion; ein Spiegel ist schon am Gate
+/// abgewiesen.
 pub async fn bestimme_einsatzleitung(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -2557,38 +2773,54 @@ pub async fn bestimme_einsatzleitung(
             Some((false, _)) => return Err(AppError::Conflict("Benutzer ist deaktiviert".into())),
             Some((true, name)) => name,
         };
-        let rolle: Option<String> = sqlx::query_scalar(
-            "SELECT einsatz_rolle FROM einsatz_mitgliedschaft \
+        // (Grundstufe, Abzug-id) der bestehenden Mitgliedschaft; `None` = noch kein Mitglied.
+        let bestand: Option<(String, Option<i64>)> = sqlx::query_as(
+            "SELECT einsatz_rolle, rolle_id FROM einsatz_mitgliedschaft \
              WHERE einsatz_id = ? AND benutzer_id = ?",
         )
         .bind(einsatz_id)
         .bind(benutzer_id)
         .fetch_optional(&mut *conn)
         .await?;
-        if rolle.as_deref() == Some(EINSATZ_ROLLE_LEITUNG) {
+        if bestand
+            .as_ref()
+            .is_some_and(|(rolle, id)| rolle == EINSATZ_ROLLE_LEITUNG && id.is_none())
+        {
             return Err(AppError::Conflict(
                 "Die Person ist bereits Einsatzverwaltung".into(),
             ));
         }
-        let bisherige: Vec<(i64, String)> = sqlx::query_as(
+        // Wer bisher aktiv den Zugriff verwaltet (Invariante, LLH-2282 Entwurf §6), vor dem
+        // Schreiben gelesen: sie bekommen die Benachrichtigung (D6).
+        let bisherige: Vec<(i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT b.id, b.anzeigename FROM einsatz_mitgliedschaft m \
              JOIN benutzer b ON b.id = m.benutzer_id \
-             WHERE m.einsatz_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1 \
+             WHERE m.einsatz_id = ? AND {} \
              ORDER BY b.anzeigename COLLATE NOCASE, b.id",
-        )
+            verwaltet_zugriff_sql()
+        )))
         .bind(einsatz_id)
-        .bind(EINSATZ_ROLLE_LEITUNG)
         .fetch_all(&mut *conn)
         .await?;
+        // Die volle mitgelieferte Rolle (Entwurf §6): ohne Abzug einer eigenen Rolle.
+        let zuweisung = RollenZuweisung::Mitgeliefert(EinsatzRolle::Einsatzleitung);
+        let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
         let geschrieben = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
-             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
-                                             WHERE {ziel_der_org}) \
-             ON CONFLICT(einsatz_id, benutzer_id) DO UPDATE SET einsatz_rolle = excluded.einsatz_rolle"
+            "INSERT INTO einsatz_mitgliedschaft \
+                (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, rolle_name, rechte) \
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6 \
+             WHERE EXISTS (SELECT 1 FROM benutzer b JOIN einsatz e ON e.id = ?1 \
+                           WHERE {ziel_der_org}) \
+             ON CONFLICT(einsatz_id, benutzer_id) DO UPDATE SET \
+                einsatz_rolle = excluded.einsatz_rolle, rolle_id = excluded.rolle_id, \
+                rolle_name = excluded.rolle_name, rechte = excluded.rechte"
         )))
         .bind(einsatz_id)
         .bind(benutzer_id)
-        .bind(EINSATZ_ROLLE_LEITUNG)
+        .bind(zuweisung.grundstufe().as_str())
+        .bind(rolle_id)
+        .bind(rolle_name)
+        .bind(rechte)
         .execute(&mut *conn)
         .await?
         .rows_affected();
@@ -2605,14 +2837,14 @@ pub async fn bestimme_einsatzleitung(
         )
         .await?;
         Ok(NotwegErgebnis {
-            aufgenommen: rolle.is_none(),
+            aufgenommen: bestand.is_none(),
             etb_id,
             bisherige,
         })
     })
 }
 
-/// ETB-Text des Notwegs (D4): wer, wer bisher leitete, warum.
+/// ETB-Text des Notwegs (LLH-2283, D4): wer, wer bisher den Zugriff verwaltete, warum.
 fn notweg_etb_text(name: &str, bisherige: &[(i64, String)], grund: &str) -> String {
     let bisher = if bisherige.is_empty() {
         "Bisher keine aktive Einsatzverwaltung".to_string()
@@ -2623,69 +2855,200 @@ fn notweg_etb_text(name: &str, bisherige: &[(i64, String)], grund: &str) -> Stri
     format!("Einsatzverwaltung im Notweg bestimmt: {name}. {bisher}. Grund: {grund}")
 }
 
-/// Die laufenden Einsätze, deren einzige aktive Einsatzleitung `benutzer_id` ist (LLH-2198):
-/// Status aktiv, nicht gelöscht, kein Spiegel (dessen Leitung führt die andere Instanz). Leer,
-/// wenn das Konto selbst nicht aktiv ist. Innerhalb der Schreibtransaktion des Deaktivierens.
-pub async fn einsaetze_mit_letzter_aktiver_leitung_tx(
-    conn: &mut sqlx::SqliteConnection,
-    benutzer_id: i64,
-) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
-    sqlx::query_as(
-        "SELECT e.id, e.bezeichnung AS name FROM einsatz e \
-         JOIN einsatz_mitgliedschaft m ON m.einsatz_id = e.id \
-         JOIN benutzer b ON b.id = m.benutzer_id \
-         WHERE m.benutzer_id = ?1 AND m.einsatz_rolle = ?2 AND b.aktiv = 1 \
-           AND e.status = ?3 AND e.geloescht_at IS NULL \
-           AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = e.id) \
-           AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m2 \
-                           JOIN benutzer b2 ON b2.id = m2.benutzer_id \
-                           WHERE m2.einsatz_id = e.id AND m2.einsatz_rolle = ?2 \
-                             AND b2.aktiv = 1 AND m2.benutzer_id <> ?1) \
-         ORDER BY e.id",
+/// Bedingung „ein laufender Einsatz `e` dieser Instanz“ (LLH-2282): Status aktiv, nicht gelöscht,
+/// kein Spiegel (dessen Mitgliedschaften führt die andere Instanz, Entwurf §7).
+const LAUFEND_HIER: &str = "e.status = 'aktiv' AND e.geloescht_at IS NULL \
+     AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = e.id)";
+
+/// Bedingung „die Mitgliedschaft `m` mit dem Konto `b` verwaltet den Zugriff“ (Invariante,
+/// Entwurf §6): das Konto ist aktiv (ein deaktiviertes Konto und ein Stellvertreter zählen nicht)
+/// und die Rechte der Mitgliedschaft enthalten `incident:members`. Die Rechte stehen im Abzug
+/// `rechte`, bei NULL kommen sie aus der mitgelieferten Rolle in `einsatz_rolle`; welche
+/// mitgelieferten Rollen das Recht tragen, sagt der Code (`recht::mitgeliefert`).
+fn verwaltet_zugriff_sql() -> String {
+    use super::recht::{mitgeliefert, EinsatzRecht};
+    let mitgelieferte: Vec<String> = EinsatzRolle::ALLE
+        .iter()
+        .filter(|r| mitgeliefert(**r).hat_einsatzrecht(EinsatzRecht::Members))
+        .map(|r| format!("'{}'", r.as_str()))
+        .collect();
+    format!(
+        "b.aktiv = 1 AND CASE WHEN m.rechte IS NULL THEN m.einsatz_rolle IN ({}) \
+         ELSE EXISTS (SELECT 1 FROM json_each(m.rechte) WHERE value = '{}') END",
+        mitgelieferte.join(", "),
+        EinsatzRecht::Members.as_str()
     )
-    .bind(benutzer_id)
-    .bind(EINSATZ_ROLLE_LEITUNG)
-    .bind(EinsatzStatus::Aktiv.as_str())
-    .fetch_all(conn)
-    .await
-    .map_err(Into::into)
 }
 
-/// Anzahl der aktiven Einsatzleitungen eines Einsatzes (LLH-2198): Mitgliedschaften mit Rolle
-/// Einsatzleitung, deren Konto aktiv ist. Ein deaktiviertes Konto und ein Stellvertreter
-/// (`aktiv = 0`) zählen nicht. Innerhalb einer Schreibtransaktion aufrufen.
-pub async fn zaehle_aktive_einsatzleitung_tx(
+/// Ob `benutzer_id` in `einsatz_id` aktiv den Zugriff verwaltet. In der Schreibtransaktion.
+async fn verwaltet_zugriff_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+) -> Result<bool, AppError> {
+    let treffer: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT 1 FROM einsatz_mitgliedschaft m JOIN benutzer b ON b.id = m.benutzer_id \
+         WHERE m.einsatz_id = ? AND m.benutzer_id = ? AND {}",
+        verwaltet_zugriff_sql()
+    )))
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .fetch_optional(conn)
+    .await?;
+    Ok(treffer.is_some())
+}
+
+/// Anzahl der Mitgliedschaften eines Einsatzes, die aktiv den Zugriff verwalten (LLH-2282, vorher
+/// die aktiven Einsatzleitungen, LLH-2198). Innerhalb einer Schreibtransaktion aufrufen.
+pub async fn zaehle_zugriff_verwalten_tx(
     conn: &mut sqlx::SqliteConnection,
     einsatz_id: i64,
 ) -> Result<i64, AppError> {
-    sqlx::query_scalar(
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM einsatz_mitgliedschaft m JOIN benutzer b ON b.id = m.benutzer_id \
-         WHERE m.einsatz_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1",
-    )
+         WHERE m.einsatz_id = ? AND {}",
+        verwaltet_zugriff_sql()
+    )))
     .bind(einsatz_id)
-    .bind(EINSATZ_ROLLE_LEITUNG)
     .fetch_one(conn)
     .await
     .map_err(Into::into)
 }
 
-/// Ob `benutzer_id` aktive Einsatzleitung ist und keine weitere aktive neben sich hat.
-async fn ist_letzte_aktive_einsatzleitung_tx(
+/// Invariante „Zugriff verwalten“ (LLH-2282, Entwurf §6; ersetzt „letzte Einsatzleitung“,
+/// LLH-2198): Jeder laufende Einsatz unter `einsatz_ids` hat nach der Änderung des Aufrufers noch
+/// mindestens eine aktive Person mit `incident:members`. Sonst 409
+/// [`AppError::LetzteEinsatzleitung`] mit allen Einsätzen ohne sie; der Aufrufer bricht seine
+/// Transaktion damit ab. Läuft in der Schreibtransaktion NACH dem Schreiben; der Aufrufer gibt
+/// nur Einsätze an, in denen vorher jemand verwaltete (sonst sperrte ein Einsatz, der schon ohne
+/// ist, jede Änderung). Abgeschlossene Einsätze und Spiegel prüft sie nicht.
+pub async fn fordere_zugriff_verwalten_bleibt_tx(
     conn: &mut sqlx::SqliteConnection,
-    einsatz_id: i64,
-    benutzer_id: i64,
-) -> Result<bool, AppError> {
-    let ist_aktive_leitung: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM einsatz_mitgliedschaft m JOIN benutzer b ON b.id = m.benutzer_id \
-         WHERE m.einsatz_id = ? AND m.benutzer_id = ? AND m.einsatz_rolle = ? AND b.aktiv = 1",
-    )
-    .bind(einsatz_id)
-    .bind(benutzer_id)
-    .bind(EINSATZ_ROLLE_LEITUNG)
-    .fetch_optional(&mut *conn)
+    einsatz_ids: &[i64],
+) -> Result<(), AppError> {
+    if einsatz_ids.is_empty() {
+        return Ok(());
+    }
+    let ohne: Vec<crate::error::BetroffenerEinsatz> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT e.id, e.bezeichnung AS name FROM einsatz e \
+             WHERE e.id IN (SELECT value FROM json_each(?)) AND {LAUFEND_HIER} \
+               AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+                               JOIN benutzer b ON b.id = m.benutzer_id \
+                               WHERE m.einsatz_id = e.id AND {}) \
+             ORDER BY e.id",
+        verwaltet_zugriff_sql()
+    )))
+    .bind(serde_json::Value::from(einsatz_ids.to_vec()).to_string())
+    .fetch_all(conn)
     .await?;
-    Ok(ist_aktive_leitung.is_some()
-        && zaehle_aktive_einsatzleitung_tx(conn, einsatz_id).await? <= 1)
+    if ohne.is_empty() {
+        Ok(())
+    } else {
+        Err(AppError::LetzteEinsatzleitung(ohne))
+    }
+}
+
+/// Die laufenden Einsätze, in denen `benutzer_id` als einzige Person aktiv den Zugriff verwaltet
+/// (LLH-2282; vorher die letzte aktive Einsatzleitung, LLH-2198). Leer, wenn das Konto selbst
+/// nicht aktiv ist. Innerhalb der Schreibtransaktion des Deaktivierens, vor dem Schreiben: das
+/// bestätigte Deaktivieren nennt diese Einsätze in der Admin-Spur.
+pub async fn einsaetze_mit_letzter_verwaltung_tx(
+    conn: &mut sqlx::SqliteConnection,
+    benutzer_id: i64,
+) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
+    let verwaltet = verwaltet_zugriff_sql();
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT e.id, e.bezeichnung AS name FROM einsatz e \
+         WHERE {LAUFEND_HIER} \
+           AND EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+                       JOIN benutzer b ON b.id = m.benutzer_id \
+                       WHERE m.einsatz_id = e.id AND m.benutzer_id = ?1 AND {verwaltet}) \
+           AND NOT EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+                           JOIN benutzer b ON b.id = m.benutzer_id \
+                           WHERE m.einsatz_id = e.id AND m.benutzer_id <> ?1 AND {verwaltet}) \
+         ORDER BY e.id"
+    )))
+    .bind(benutzer_id)
+    .fetch_all(conn)
+    .await
+    .map_err(Into::into)
+}
+
+/// Die laufenden Einsätze der Org `org_id`, in denen die eigene Rolle `rolle_id` vergeben ist
+/// (LLH-2282, Entwurf §3): Löschen ist dann gesperrt. Spiegel zählen nicht, ihre `rolle_id` nennt
+/// eine Rolle der führenden Instanz.
+pub async fn laufende_einsaetze_mit_rolle_tx(
+    conn: &mut sqlx::SqliteConnection,
+    org_id: i64,
+    rolle_id: i64,
+) -> Result<Vec<crate::error::BetroffenerEinsatz>, AppError> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT e.id, e.bezeichnung AS name FROM einsatz e \
+         WHERE e.org_id = ?2 AND {LAUFEND_HIER} \
+           AND EXISTS (SELECT 1 FROM einsatz_mitgliedschaft m \
+                       WHERE m.einsatz_id = e.id AND m.rolle_id = ?1) \
+         ORDER BY e.id"
+    )))
+    .bind(rolle_id)
+    .bind(org_id)
+    .fetch_all(conn)
+    .await
+    .map_err(Into::into)
+}
+
+/// Mitgliedschaften mit der eigenen Rolle `rolle`, nach Einsatz gruppiert: (Einsatz, Konten).
+pub type RollenTraeger = Vec<(i64, Vec<i64>)>;
+
+/// Führt den Abzug der geänderten eigenen Rolle `rolle` in allen Mitgliedschaften laufender
+/// Einsätze ihrer Org nach (LLH-2282, Entwurf §3): Grundstufe, Name und Rechte. Abgeschlossene
+/// Einsätze behalten ihren Abzug, Spiegel bekommen ihn über die Replikation (Entwurf §7). Verliert
+/// die Rolle `incident:leadership`, weicht eine Führungsfunktion wie beim Rollenwechsel zur
+/// Bezeichnung. In der Schreibtransaktion des Aufrufers; liefert die betroffenen Mitgliedschaften.
+pub async fn rolle_nachfuehren_tx(
+    conn: &mut sqlx::SqliteConnection,
+    rolle: &crate::einsatzrolle::Einsatzrolle,
+) -> Result<RollenTraeger, AppError> {
+    let zeilen: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT m.einsatz_id, m.benutzer_id FROM einsatz_mitgliedschaft m \
+         JOIN einsatz e ON e.id = m.einsatz_id \
+         WHERE m.rolle_id = ?1 AND e.org_id = ?2 AND {LAUFEND_HIER} \
+         ORDER BY m.einsatz_id, m.benutzer_id"
+    )))
+    .bind(rolle.id)
+    .bind(rolle.org_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let zuweisung = RollenZuweisung::Eigene(rolle.clone());
+    let (_, rolle_name, rechte) = zuweisung.abzug();
+    let traegt_funktion = zuweisung.traegt_funktion();
+    let mut traeger: RollenTraeger = Vec::new();
+    for (einsatz_id, benutzer_id) in zeilen {
+        let gewichen = if traegt_funktion {
+            None
+        } else {
+            gewichene_funktion(&mut *conn, einsatz_id, benutzer_id).await?
+        };
+        sqlx::query(
+            "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = ?3, rolle_name = ?4, rechte = ?5, \
+                 fuehrungsstelle = CASE WHEN ?6 THEN ?7 ELSE fuehrungsstelle END, \
+                 fuehrungsfunktion = CASE WHEN ?6 THEN NULL ELSE fuehrungsfunktion END \
+             WHERE einsatz_id = ?1 AND benutzer_id = ?2",
+        )
+        .bind(einsatz_id)
+        .bind(benutzer_id)
+        .bind(zuweisung.grundstufe().as_str())
+        .bind(rolle_name)
+        .bind(&rechte)
+        .bind(gewichen.is_some())
+        .bind(gewichen.as_ref().and_then(|a| a.text.as_deref()))
+        .execute(&mut *conn)
+        .await?;
+        match traeger.last_mut() {
+            Some((e, konten)) if *e == einsatz_id => konten.push(benutzer_id),
+            _ => traeger.push((einsatz_id, vec![benutzer_id])),
+        }
+    }
+    Ok(traeger)
 }
 
 /// Riegel gegen den Lebenszyklus INNERHALB einer Schreibtransaktion.

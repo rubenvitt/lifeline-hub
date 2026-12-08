@@ -15,6 +15,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { formatiereDatenstand } from '../components/Datenstand';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 const tmoSprechgruppe = {
   id: 7,
@@ -134,7 +135,12 @@ function handlers(
 ) {
   return [
     http.get('/api/incidents/1', () =>
-      HttpResponse.json({ ...einsatz, meine_rolle: rolle, status }),
+      HttpResponse.json({
+        ...einsatz,
+        meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
+        status,
+      }),
     ),
     http.get('/api/incidents/1/sectors', () => HttpResponse.json(abschnitte)),
     http.get('/api/incidents/1/units', () => HttpResponse.json([])),
@@ -655,7 +661,12 @@ describe('EinsatzabschnittePage', () => {
       let rolle = 'einsatzleitung';
       server.use(
         http.get('/api/incidents/1', () =>
-          HttpResponse.json({ ...einsatz, meine_rolle: rolle, status: 'aktiv' }),
+          HttpResponse.json({
+            ...einsatz,
+            meine_rolle: rolle,
+            meine_rechte: rechteFuer(rolle),
+            status: 'aktiv',
+          }),
         ),
         ...handlers(),
       );
@@ -731,7 +742,7 @@ describe('EinsatzabschnittePage', () => {
     );
     // Der Grund steht als Zeile „Nur Ansicht · Grund“ (M16, LFH-1078).
     const hinweis = document.querySelector('[data-lfh="rechte-hinweis"]');
-    expect(hinweis?.textContent).toBe('Nur Ansicht nur Einsatzverwaltung und Führungspersonal');
+    expect(hinweis?.textContent).toBe('Nur Ansicht ohne Schreibrecht in Einsatzabschnitte');
   });
 
   it('abgeschlossener Einsatz: „Nur Ansicht · Einsatz abgeschlossen“ statt Satz', async () => {
@@ -2674,7 +2685,12 @@ describe('EinsatzabschnittePage · Feldmarke ?feld= (LLH-2432)', () => {
     server.use(
       http.get('/api/incidents/1', async () => {
         await delay(300);
-        return HttpResponse.json({ ...einsatz, meine_rolle: 'einsatzleitung', status: 'aktiv' });
+        return HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
+          status: 'aktiv',
+        });
       }),
       ...handlers('einsatzleitung', 'aktiv', zwei).slice(1),
     );

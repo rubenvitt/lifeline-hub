@@ -875,6 +875,19 @@ export type WetterSymbol = S['WetterSymbol'];
 export type Dokument = S['DokumentAnzeige'];
 export type DokumentKategorie = S['DokumentKategorie'];
 
+// ============================== LLH-2282 Einsatzrollen ==============================
+export type IncidentRole = S['IncidentRole'];
+export type PermissionCatalog = S['PermissionCatalog'];
+export type PermissionGroup = S['PermissionGroup'];
+export type CatalogPermission = S['CatalogPermission'];
+
+/** Kein Backend-Schema: Body von `POST /api/incident-roles` und `PUT …/{rolle_id}`. */
+export interface IncidentRoleBody {
+  name: string;
+  description?: string | null;
+  permissions: string[];
+}
+
 // ============================== LFH-549 Funktionskatalog ==============================
 export type Fuehrungsfunktion = S['Fuehrungsfunktion'];
 export type FuehrungsfunktionEintrag = S['FuehrungsfunktionAnzeige'];

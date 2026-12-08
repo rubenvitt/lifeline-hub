@@ -9,6 +9,7 @@ import { richtwerteAntwort } from '../../test/unterkunftRichtwerte';
 import { renderMitProviders } from '../../test/utils';
 import { RECHTE_TEXT } from '../EinsatzEinstellungenPage';
 import EinsatzUnterkunft from './EinsatzUnterkunft';
+import { rechteFuer } from '../../test/rechte';
 
 /** Sektion „Unterkunft“ der Einsatz-Einstellungen (LLH-1520, design.md D2). */
 
@@ -31,6 +32,7 @@ function stelleBereit(rolle = 'einsatzleitung', spiegel: unknown = null) {
         bezeichnung: 'Hochwasser',
         status: 'aktiv',
         meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
         org_id: 1,
         spiegel,
       }),

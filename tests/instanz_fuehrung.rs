@@ -4093,6 +4093,60 @@ async fn etb_inhalte(i: &Instanz, einsatz: i64) -> Vec<String> {
         .unwrap()
 }
 
+/// „Alle stellen“ prüft je Antragsart das Erfassungsrecht wie das einzelne Stellen (LLH-2282):
+/// Wer nur in Meldungen erfasst, stellt die Meldung; der ETB-Eintrag bleibt offen, mit Grund.
+#[tokio::test]
+async fn alle_stellen_laesst_offen_was_die_person_nicht_erfassen_darf() {
+    let (_hub, elw, e, _h, erika) = bruch_nach_notuebernahme().await;
+    let liste = bruchstelle(&elw, &erika, e).await;
+    let etb_bruch = liste
+        .iter()
+        .find(|l| l["tabelle"] == "etb_eintrag")
+        .unwrap()["id"]
+        .clone();
+    // Erika trägt am Spiegel jetzt eine eigene Rolle: Personal schreiben, Meldungen erfassen.
+    let mut conn = elw.pool.acquire().await.unwrap();
+    sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = 'beobachter', rolle_id = 999, \
+         rolle_name = 'Meldestelle', \
+         rechte = '[\"module:meldungen:record\",\"module:personal:write\"]' \
+         WHERE einsatz_id = ? AND benutzer_id = (SELECT id FROM benutzer WHERE benutzername = 'erika')",
+    )
+    .bind(e)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM spiegel_uebernahme")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    drop(conn);
+
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "POST",
+        &format!("/api/incidents/{e}/breaks/requests"),
+        &erika,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["gestellt"], 1, "nur die Meldung: {v}");
+    let offen = v["offen"].as_array().unwrap();
+    assert_eq!(offen.len(), 1, "{v}");
+    assert_eq!(offen[0]["id"], etb_bruch);
+    assert!(
+        offen[0]["grund"]
+            .as_str()
+            .is_some_and(|g| g.contains("erfassen")),
+        "{v}"
+    );
+}
+
 #[tokio::test]
 async fn nach_der_notuebernahme_reicht_der_elw_genau_einmal_nach() {
     let (hub, elw, e, h, erika) = bruch_nach_notuebernahme().await;
@@ -7306,4 +7360,175 @@ async fn ohne_schalter_ist_zurueckholen_404() {
     schalter(&elw, false).await;
     let (s, _) = zurueckholen(&elw, &elw.admin, e, "Probe").await;
     assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+// ── Eigene Einsatzrollen (LLH-2282, Entwurf §7) ──────────────────────────────────────────────
+
+const EIGENE_ROLLEN_GESPERRT: &str =
+    "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
+const EIGENE_ROLLEN_GRUNDSTUFE: &str =
+    "Eigene Rollen gelten an der anderen Installation als Grundstufe.";
+
+/// Legt an `i` eine eigene Einsatzrolle an, legt ein Konto an und weist ihm die Rolle im Einsatz
+/// zu. Liefert die ID des Kontos.
+async fn mitglied_mit_eigener_rolle(i: &Instanz, einsatz: i64) -> i64 {
+    let (s, v) = post(
+        i,
+        "/api/incident-roles",
+        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let rolle = v["id"].as_i64().unwrap();
+    // Nicht `common::benutzer_anlegen`: es hebt den Änderungszwang im Pool des zuletzt gebauten
+    // Routers auf, und das ist hier nicht immer `i`.
+    let (s, v) = post(
+        i,
+        "/api/users",
+        json!({"anzeigename": "Erika", "benutzername": "erika",
+               "passwort": "erika-pw-12345", "org_rolle": "keine"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let konto = v["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{konto}"),
+        &i.admin,
+        Some(&json!({ "rolle_id": rolle })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    konto
+}
+
+/// Das Gegenüber gilt an `i` als älter: es hat die Fähigkeit `rollen_rechte` nicht gemeldet.
+async fn gegenueber_ohne_rollen_rechte(i: &Instanz) {
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_rollen_rechte = 0")
+        .execute(&i.pool)
+        .await
+        .unwrap();
+}
+
+/// Entscheidung vom 07.12.2026: Solange im Einsatz eine eigene Rolle vergeben ist, wechselt die
+/// Führung nicht zu einer Instanz, die eigene Rollen nicht kennt. Mitgelieferte Rollen allein
+/// sperren nicht.
+#[tokio::test]
+async fn fuehrungswechsel_zu_aelterer_instanz_ist_gesperrt_solange_eigene_rollen_vergeben_sind() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let erika = mitglied_mit_eigener_rolle(&elw, e).await;
+    gegenueber_ohne_rollen_rechte(&elw).await;
+    abgleichen(&elw).await;
+    let uebergabe = format!("/api/incidents/{e}/command/hand-over");
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], EIGENE_ROLLEN_GESPERRT);
+    assert_eq!(fuehrung(&elw, e).await["fuehrend"], true);
+
+    // Mit nur mitgelieferten Rollen geht die Übergabe.
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika, "mitarbeit").await;
+    abgleichen(&elw).await;
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["fuehrend"], false);
+}
+
+/// In Richtung dieser, neueren Instanz geht nichts verloren: Anfrage und Notübernahme von einem
+/// älteren Führer sperrt eine eigene Rolle nicht, auch nicht über eine Restzeile am Spiegel
+/// (Entwurf §7, nur Richtung älteres Gegenüber).
+#[tokio::test]
+async fn anfrage_und_notuebernahme_von_aelterer_instanz_sind_nicht_gesperrt() {
+    for pfad in ["request", "emergency-takeover"] {
+        let (hub, elw) = gekoppelt().await;
+        let h = common::einsatz_anlegen(&hub.app, &hub.admin).await;
+        mitglied_mit_eigener_rolle(&hub, h).await;
+        elw_meldet(&elw).await;
+        let akte = fremde(&elw).await[0]["id"].as_i64().unwrap();
+        let eigene: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM einsatz_mitgliedschaft WHERE rolle_id IS NOT NULL",
+        )
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(eigene, 1, "der Spiegel trägt die eigene Rolle");
+        gegenueber_ohne_rollen_rechte(&elw).await;
+        let body = match pfad {
+            "request" => json!({}),
+            _ => json!({"grund": "Hub nicht erreichbar"}),
+        };
+        let (s, v) = post(
+            &elw,
+            &format!("/api/admin/instance/command/{akte}/{pfad}"),
+            body,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{pfad}: {v}");
+        assert_ne!(v["error"], EIGENE_ROLLEN_GESPERRT, "{pfad}");
+        if pfad == "emergency-takeover" {
+            assert_eq!(v["fuehrend"], true, "{v}");
+        }
+    }
+}
+
+/// Das Bestätigen einer Übernahme durch ein älteres Gegenüber sperrt die eigene Rolle nicht (die
+/// Übernahme ist dort schon vollzogen); es vermerkt im Verlauf der Führung, dass eigene Rollen dort
+/// als Grundstufe gelten. Nicht im ETB: ein Eintrag dort läge nach dem Bestätigen über dem Stand
+/// des neuen Führers und bliebe nur als offene Bruchstelle stehen (Linie vom 25.11.2026). Mit
+/// einem Gegenüber, das eigene Rollen kennt, entfällt der Vermerk.
+#[tokio::test]
+async fn bestaetigen_der_uebernahme_durch_aeltere_instanz_vermerkt_die_grundstufe() {
+    for aelter in [true, false] {
+        let (hub, elw) = gekoppelt().await;
+        let (e, akte) = elw_einsatz(&hub, &elw).await;
+        mitglied_mit_eigener_rolle(&elw, e).await;
+        abgleichen(&elw).await;
+        hub_uebernimmt_mit_unterschrift(&hub, akte, "ELW ausgefallen").await;
+        elw_meldet(&elw).await;
+        if aelter {
+            gegenueber_ohne_rollen_rechte(&elw).await;
+        }
+        let (s, v) = post(
+            &elw,
+            &format!("/api/incidents/{e}/command/confirm"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "aelter={aelter}: {v}");
+        assert_eq!(v["fuehrend"], false);
+        let letzter = v["verlauf"]
+            .as_array()
+            .and_then(|l| l.last())
+            .unwrap_or_else(|| panic!("Verlauf fehlt: {v}"));
+        assert_eq!(letzter["art"], "bestaetigt", "{letzter}");
+        let grund = letzter["grund"].as_str().unwrap_or_default();
+        // Der Grund der Erklärung bleibt, der Vermerk kommt dazu.
+        assert!(
+            grund.contains("ELW ausgefallen"),
+            "aelter={aelter}: {grund}"
+        );
+        assert_eq!(
+            grund.contains(EIGENE_ROLLEN_GRUNDSTUFE),
+            aelter,
+            "aelter={aelter}: {grund}"
+        );
+        let im_etb: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM etb_eintrag WHERE einsatz_id = ? AND inhalt LIKE '%als Grundstufe.%'",
+        )
+        .bind(e)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(im_etb, 0, "aelter={aelter}: kein ETB-Eintrag");
+        let bruchstellen: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM einsatz_bruchstelle WHERE einsatz_id = ? \
+             AND daten LIKE '%als Grundstufe.%'",
+        )
+        .bind(e)
+        .fetch_one(&elw.pool)
+        .await
+        .unwrap();
+        assert_eq!(bruchstellen, 0, "aelter={aelter}: keine Bruchstelle");
+    }
 }

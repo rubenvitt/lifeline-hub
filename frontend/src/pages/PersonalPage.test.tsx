@@ -15,6 +15,7 @@ import type { EinsatzAnzeige } from '../api/types';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
+import { rechteFuer } from '../test/rechte';
 
 const admin = adminFixture();
 
@@ -706,6 +707,7 @@ describe('PersonalPage', () => {
         status: 'abgeschlossen',
         abgeschlossen_at: '2026-05-26 12:00:00',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       }),
     );
     const zeile = await waitFor(() => {

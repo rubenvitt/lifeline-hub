@@ -12,7 +12,7 @@ import type { UhsDetail } from '../api/types';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { Segmentleiste, Stapel } from '../components/instrument';
-import { darfBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import MaterialTab from '../pages/uhs/MaterialTab';
 import UhsAnhaenge from '../pages/uhs/UhsAnhaenge';
 import UhsKraefte from '../pages/uhs/UhsKraefte';
@@ -80,7 +80,7 @@ export default function GeraetStellePage() {
     enabled: geraet != null && uhsId != null,
   });
   const uhs = uhsQuery.data;
-  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data);
+  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data, 'unfallhilfsstellen');
 
   return (
     <EinsatzSeite
@@ -120,7 +120,7 @@ export default function GeraetStellePage() {
                 einsatzId={einsatzId}
                 absender={[uhs.bezeichnung, geraet?.bezeichnung].filter(Boolean).join(' · ')}
                 // Eine Meldung ist am Spiegel ein Antrag (LLH-1492, D13).
-                schreibgeschuetzt={!darfBeantragen(einsatzQuery.data)}
+                schreibgeschuetzt={!darfErfassungBeantragen(einsatzQuery.data, 'meldungen')}
               />
             ) : (
               <UhsAnhaenge

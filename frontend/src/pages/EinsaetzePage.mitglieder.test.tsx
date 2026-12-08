@@ -11,6 +11,7 @@ import type { MitgliedAuswahl } from '../api/types';
 import EinsaetzePage from './EinsaetzePage';
 import { adminFixture } from '../test/fixtures';
 import { mitgliederKopf } from './MitgliederKlappteil';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Teil „Mitglieder“ im Anlegedialog (LLH-1820, Design-Doc
@@ -51,6 +52,7 @@ function setup(antwort?: () => Response) {
           status: 'aktiv',
           begonnen_at: '2026-05-23 09:00:00',
           meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
         },
         { status: 201 },
       );

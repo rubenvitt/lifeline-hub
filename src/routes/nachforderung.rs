@@ -137,6 +137,7 @@ async fn pruefe_person(
     ctx: &EinsatzSchreibzugriff<Nachforderungen>,
     person_id: i64,
 ) -> Result<(), AppError> {
+    // Leseweg: Bezug auf eine Person.
     ctx.fordere_modul_zugriff(
         &state.pool,
         <crate::einsatz::modul::Personen as crate::einsatz::modul::ModulMarker>::KEY
@@ -161,6 +162,7 @@ pub(crate) async fn pruefe_ziel(
     ziel_abschnitt_id: Option<i64>,
 ) -> Result<(), AppError> {
     if let Some(br_id) = ziel_br_id {
+        // Leseweg: das Ziel wird nur gelesen.
         ctx.fordere_zielmodul::<crate::einsatz::modul::Bereitstellungsraeume>(&state.pool)
             .await?;
         let br =
@@ -174,6 +176,7 @@ pub(crate) async fn pruefe_ziel(
         }
     }
     if let Some(abschnitt_id) = ziel_abschnitt_id {
+        // Leseweg: das Ziel wird nur gelesen.
         ctx.fordere_zielmodul::<crate::einsatz::modul::Einsatzabschnitte>(&state.pool)
             .await?;
         crate::einsatzabschnitt::repo::check_im_einsatz(&state.pool, ctx.einsatz.id, abschnitt_id)
@@ -191,6 +194,7 @@ async fn pruefe_betreuungsstelle(
     ctx: &EinsatzSchreibzugriff<Nachforderungen>,
     stelle_id: i64,
 ) -> Result<(), AppError> {
+    // Leseweg: Bezug auf eine Betreuungsstelle.
     ctx.fordere_modul_zugriff(
         &state.pool,
         <crate::einsatz::modul::Betreuung as crate::einsatz::modul::ModulMarker>::KEY
@@ -540,12 +544,14 @@ pub async fn eintreffen(
     match req.als {
         EintreffenAls::Melden => {}
         EintreffenAls::Einheiten => {
-            ctx.fordere_zielmodul::<crate::einsatz::modul::Einheiten>(&state.pool)
+            // Schreibt in Einheiten: Schreibrecht und Freigabe dort (LLH-2282, ADR-0170).
+            ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Einheiten>(&state.pool)
                 .await?;
             super::einsatz_einheit::fordere_verbleib(&ctx, &state.pool, verbleib).await?;
         }
         EintreffenAls::Material => {
-            ctx.fordere_zielmodul::<crate::einsatz::modul::Material>(&state.pool)
+            // Schreibt in Material: Schreibrecht und Freigabe dort (LLH-2282, ADR-0170).
+            ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Material>(&state.pool)
                 .await?;
         }
     }

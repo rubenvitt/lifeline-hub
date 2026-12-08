@@ -108,9 +108,12 @@ pub enum AppError {
     /// übrigen 409 (Lebenszyklus, doppelte Bezeichnung) trennt und nur hier „Zwischenzeitlich
     /// geändert“ fragt (`src/AGENTS.md`, Statuscode-Konvention).
     Veraltet,
-    /// Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze (409, LLH-2198):
-    /// `{error, grund: "letzte_einsatzleitung", incidents: [{id, name}]}`. Deaktivieren geht erst
-    /// mit Bestätigung; der Client nennt die Einsätze in der Rückfrage.
+    /// Laufende Einsätze verlören die letzte aktive Person mit „Zugriff verwalten“
+    /// (`incident:members`; 409, LLH-2198, seit LLH-2282 nach dem Recht statt der Rolle):
+    /// `{error, grund: "letzte_einsatzleitung", incidents: [{id, name}]}`. Name und `grund` sind
+    /// Grenzwerte und bleiben. Deaktivieren geht mit Bestätigung weiter, der Client nennt die
+    /// Einsätze in der Rückfrage; Rolle ändern, Mitglied entfernen und eine Einsatzrolle
+    /// bearbeiten haben keinen Bestätigungsweg.
     LetzteEinsatzleitung(Vec<BetroffenerEinsatz>),
     /// Eine Fremdebene der Lagekarte ist abgelehnt (LLH-2099): `{error, grund}` mit dem Code aus
     /// [`FremdebeneFehler`], 413 bei `zu_gross`, sonst 400. Der Client zeigt den Text zum Code.
@@ -240,7 +243,7 @@ impl std::fmt::Display for AppError {
             AppError::Fremdebene(fehler) => write!(f, "{}", fehler.meldung()),
             AppError::LetzteEinsatzleitung(_) => write!(
                 f,
-                "Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze"
+                "Danach verwaltet in laufenden Einsätzen niemand mehr den Zugriff"
             ),
         }
     }

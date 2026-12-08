@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ladeEinsatz } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { darfBeantragen } from '../einsatz/schreibrecht';
+import { darfErfassungBeantragen } from '../einsatz/schreibrecht';
 import { ANSICHT_LABEL } from '../pages/einstellungen/geraeteKern';
 import { parseMeldungInhalt } from '../routing/deeplinks';
 import GeraetMeldungen from './GeraetMeldungen';
@@ -43,7 +43,7 @@ export default function GeraetMeldungenPage() {
       <GeraetMeldungen
         einsatzId={einsatzId}
         absender={absender}
-        schreibgeschuetzt={!darfBeantragen(einsatzQuery.data)}
+        schreibgeschuetzt={!darfErfassungBeantragen(einsatzQuery.data, 'meldungen')}
         vorbelegung={vorbelegung}
       />
     </EinsatzSeite>

@@ -1,13 +1,14 @@
 import type { AdminAktion, AnmeldeEreignis, Anmeldeweg, ZugangsAngaben } from '../api/types';
 import { scopeText } from '../api/anbindungen';
 import {
+  EINSATZ_RECHT,
+  EINSATZ_ROLLE,
   ORG_ROLLE,
   ROLLE_IN_ORG_FELD,
   ROLLE_IN_VERWALTUNG_FELD,
   SYSTEM_ROLLE,
   type RollenBegriff,
 } from '../einsatz/rollenVokabular';
-import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 
 /**
  * Wortlaut des Zugangsprotokolls (LFH-1097). Exhaustive `Record`s: ein neuer Wert im Backend
@@ -110,6 +111,9 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   helfergeraet_gesperrt: 'Helfergerät gesperrt',
   helfergeraet_entsperrt: 'Helfergerät entsperrt',
   helfergeraet_entfernt: 'Helfergerät entfernt',
+  einsatzrolle_angelegt: 'Einsatzrolle angelegt',
+  einsatzrolle_geaendert: 'Einsatzrolle geändert',
+  einsatzrolle_geloescht: 'Einsatzrolle gelöscht',
 };
 
 /**
@@ -118,7 +122,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
  * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname),
- * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“).
+ * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“), Einsatzrolle (LLH-2282, ihr Name).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (
@@ -132,7 +136,8 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('einwurf_zugang_') ||
     aktion.startsWith('adapter_') ||
     aktion === 'sicherung_heruntergeladen' ||
-    aktion.startsWith('helfergeraet_')
+    aktion.startsWith('helfergeraet_') ||
+    aktion.startsWith('einsatzrolle_')
   );
 }
 
@@ -233,16 +238,16 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
 }
 
 /**
- * Einsätze einer Zugangsänderung: beim bestätigten Deaktivieren der letzten aktiven
- * Einsatzleitung (LLH-2247) im Stand dieses Moments, „Letzte Einsatzleitung in: #12 Hochwasser“;
- * beim Notweg (LLH-2283, `einsatzleitung_bestimmt`) der Einsatz, „Einsatz: #12 Hochwasser“.
- * `undefined` ohne Einsatz.
+ * Einsätze einer Zugangsänderung: beim bestätigten Deaktivieren der letzten aktiven Person, die
+ * den Zugriff verwalten darf (LLH-2247; seit LLH-2282 nach dem Recht) im Stand dieses Moments,
+ * „Letzte Person mit „Zugriff verwalten“ in: #12 Hochwasser“; beim Notweg (LLH-2283,
+ * `einsatzleitung_bestimmt`) der Einsatz, „Einsatz: #12 Hochwasser“. `undefined` ohne Einsatz.
  */
 export function einsatzleitungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
   if (!a.einsaetze?.length) return undefined;
   const liste = a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ');
   if (aktion === 'einsatzleitung_bestimmt') return `Einsatz: ${liste}`;
-  return `Letzte ${EINSATZ_ROLLE.einsatzleitung.name} in: ${liste}`;
+  return `Letzte Person mit „${EINSATZ_RECHT['incident:members']}“ in: ${liste}`;
 }
 
 /**

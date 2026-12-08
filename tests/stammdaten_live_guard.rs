@@ -36,6 +36,8 @@ const KATALOG_MODULE: &[&str] = &[
     "stichwort",
     "externe_stelle",
     "fuehrungsfunktion",
+    // Eigene Einsatzrollen (LLH-2282): der Reiter „Zugriff“ liest sie.
+    "einsatzrolle",
     "organisation",
 ];
 

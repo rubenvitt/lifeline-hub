@@ -20,6 +20,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { saveStartlisteAusgeblendet } from './startlisteSpeicher';
 import { pruefeKachelGrenzen } from '../../test/kachelWaechter';
 import { verschachtelteZiele } from '../../test/verschachtelteZiele';
+import { rechteFuer } from '../../test/rechte';
 
 /** Quelle und Modul heißen wie ihr Datenschlüssel, der Pfad ist englisch (ADR-0085). */
 const API_SEGMENT: Record<string, string> = {
@@ -59,6 +60,7 @@ const einsatz = {
   org_name: 'THW',
   meine_sachgebiete: [],
   meine_rolle: 'fuehrungspersonal',
+  meine_rechte: rechteFuer('fuehrungspersonal'),
   naechste_lagebesprechung_at: nach(120),
   // Pflichtfeld der Antwort (`[]`, nie fehlend); trägt es `pegel`, hält der Kopf Platz (LLH-2085).
   lagekennzahlen: [],
@@ -1695,19 +1697,21 @@ describe('UeberblickPage', () => {
     rendern();
     await screen.findByText('Hochwasser Weserlauf');
     expect(screen.getByRole('button', { name: 'Eintrag' })).toBeEnabled();
-    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
   });
 
   it('ohne Schreibrecht: „Eintrag" gesperrt mit Grund, Leer-Aktionen zum Schreiben fehlen', async () => {
     stelleBereit(leereDaten, [
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     rendern();
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Eintrag' })).toBeDisabled();
     expect(
       await screen.findByText('Noch keine Entscheidung im Einsatztagebuch.'),
@@ -2072,7 +2076,11 @@ describe('UeberblickPage', () => {
     stelleBereit(leereDaten, [
       http.get('/api/incidents/1', async () => {
         await tor;
-        return HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter' });
+        return HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        });
       }),
     ]);
     rendern();
@@ -2082,12 +2090,10 @@ describe('UeberblickPage', () => {
       expect(document.querySelector('[data-lfh="seiten-inhalt"]')).toBeEmptyDOMElement(),
     );
     expect(screen.queryByRole('status', { name: 'Handlungsbedarf' })).toBeNull();
-    expect(screen.queryByText('nur Einsatzverwaltung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
     act(() => freigeben());
     // Mit dem Einsatz kommen Hinweis und Körper im selben Zug.
-    expect(
-      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(await koerperDa()).toBeInTheDocument();
   });
 
@@ -2841,7 +2847,10 @@ describe('UeberblickPage Startliste „Einsatz starten“ (LLH-1815)', () => {
   });
 
   for (const [fall, kopf] of [
-    ['Beobachter', { ...einsatz, meine_rolle: 'beobachter' }],
+    [
+      'Beobachter',
+      { ...einsatz, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') },
+    ],
     ['abgeschlossener Einsatz', { ...einsatz, status: 'abgeschlossen' }],
     [
       'Spiegel',
@@ -2977,7 +2986,11 @@ describe('UeberblickPage Startliste „Einsatz starten“ (LLH-1815)', () => {
     const lage = { n: 0 };
     stelleBereit(leer, [
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...einsatz, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     const { client } = rendern();

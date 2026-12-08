@@ -19,6 +19,7 @@ import { einsatzFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { AdresseSteht } from '../test/adresseSteht';
+import { rechteFuer } from '../test/rechte';
 
 beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -27,7 +28,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function einsatzAntwort(rolle: 'einsatzleitung' | 'beobachter' = 'einsatzleitung') {
-  return einsatzFixture({ bezeichnung: 'Lage', meine_rolle: rolle });
+  return einsatzFixture({
+    bezeichnung: 'Lage',
+    meine_rolle: rolle,
+    meine_rechte: rechteFuer(rolle),
+  });
 }
 
 /** Eine UHS-Zeile — die Kennung `BHP 50` ist in mehreren Tests der Beleg „Zeile steht". */

@@ -13,6 +13,7 @@ import {
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { merkeModulBesuch } from '../einsatz/zuletztModule';
 import { useBefehle } from './useBefehle';
+import { rechteFuer } from '../test/rechte';
 
 /** Die Person, die `useAuth` im Mock liefert; ihre `id` trennt den Zuletzt-Speicher. */
 const ICH = benutzerFixture().id;
@@ -64,7 +65,7 @@ describe('useBefehle', () => {
    */
   it('zeigt der Mitarbeit die Erfassungs-Schnellaktionen, sonst keine', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValueOnce(
-      einsatzFixture({ id: 5, meine_rolle: 'mitarbeit' }),
+      einsatzFixture({ id: 5, meine_rolle: 'mitarbeit', meine_rechte: rechteFuer('mitarbeit') }),
     );
     const { result } = renderHook(() => useBefehle(undefined, undefined, vi.fn(), vi.fn()), {
       wrapper: wrapper('/einsaetze/5/etb'),
@@ -82,6 +83,7 @@ describe('useBefehle', () => {
       einsatzFixture({
         id: 5,
         meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
         spiegel: {
           antraege_abgelehnt: 0,
           antraege_ausstehend: 0,

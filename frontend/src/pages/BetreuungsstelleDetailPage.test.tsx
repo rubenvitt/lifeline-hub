@@ -22,9 +22,19 @@ import {
   BETREUUNG_STELLE_NOTIZ_MAX,
   BETREUUNG_STELLE_STANDORT_MAX,
 } from '../api/eingabegrenzen';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as unknown }));
 vi.mock('../api/einsaetze', () => ({
@@ -178,7 +188,11 @@ const kopf = () => screen.getByRole('heading', { level: 1 });
 describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
   beforeEach(() => {
     personenAnfragen = [];
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'einsatzleitung' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
     freigaben.wert = undefined;
     api.ladeBetreuung.mockResolvedValue(MIT_DATEN);
     api.ladeBelegungVerlauf.mockResolvedValue([]);
@@ -653,6 +667,50 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
     ).toBeInTheDocument();
   });
 
+  // Registrieren und Abmelden legen Personen an oder ändern sie: der Server fordert dazu das
+  // Schreibrecht in Personen (LLH-2282). Die Beispielrolle „Betreuungsstelle“ schreibt Betreuung
+  // und Verpflegung, aber nicht Personen.
+  it('eigene Rolle „Betreuungsstelle“ ohne Schreibrecht in Personen: Registrieren gesperrt mit Grund (LLH-2282)', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:betreuung:write', 'module:verpflegung:write'],
+    };
+    server.use(
+      http.get('/api/incidents/1/care/positions/8/registrations', () =>
+        HttpResponse.json({
+          stelle_id: 8,
+          haushalte: [
+            {
+              id: 3,
+              nummer: 1,
+              bezugsperson_name: 'Weber, Anna',
+              personen: [
+                {
+                  id: 21,
+                  registrier_nr: 12,
+                  name: 'Weber',
+                  vorname: 'Anna',
+                  kostform: 'vegetarisch',
+                  erfasst_at: '2026-09-23 09:00:00',
+                },
+              ],
+            },
+          ],
+          ohne_haushalt: [],
+        }),
+      ),
+    );
+    renderPage();
+    const haushalt = await screen.findByRole('button', { name: /H-1 · Weber, Anna · 1 Person/ });
+    // Belegung melden bleibt: sie gehört der Betreuung.
+    expect(screen.getByRole('button', { name: 'Belegung melden' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Registrieren' })).toBeDisabled();
+    expect(screen.getByText('ohne Schreibrecht in Betroffene')).toBeInTheDocument();
+    await userEvent.click(haushalt);
+    expect(screen.queryByRole('button', { name: /abmelden/ })).toBeNull();
+  });
+
   it('LLH-1612: ohne Personenrecht steht statt der Registrierung ein Grund, „Registrieren“ fehlt', async () => {
     api.ladeBetreuung.mockResolvedValue({ stellen: [TURNHALLE, STADION] });
     renderPage();
@@ -807,7 +865,11 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
   });
 
   it('Beobachter: keine Kopf-Handlungen und kein Bearbeiten, Hinweis mit Grund', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findByRole('group', { name: 'Belegung in Zahlen' });
     expect(screen.queryByRole('button', { name: 'Belegung melden' })).toBeNull();
@@ -894,7 +956,11 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
 describe('BetreuungsstelleDetailPage — Storno-Sperre (LLH-1832, Spec storno-sperre)', () => {
   beforeEach(() => {
     personenAnfragen = [];
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'einsatzleitung' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
     freigaben.wert = undefined;
     api.ladeBetreuung.mockResolvedValue(MIT_DATEN);
     api.ladeBelegungVerlauf.mockResolvedValue([]);

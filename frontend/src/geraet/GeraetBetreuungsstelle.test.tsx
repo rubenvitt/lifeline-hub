@@ -22,6 +22,7 @@ import { ThemeModeProvider } from '../theme/ThemeModeProvider';
 import { istHier } from './GeraetBetroffenePage';
 import { freiePlaetze } from '../betreuung/betreuungText';
 import { geraetDarf } from './geraetSicht';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Gerät einer Betreuungsstelle (LFH-1041, Spec `funktionsansichten`) im echten Routenbaum:
@@ -95,7 +96,13 @@ function bereit() {
   server.use(
     meHandler({ ...benutzerFixture({ id: 51, anzeigename: 'NU Nord · Tablet NU' }), geraet }),
     http.get('/api/incidents/7', () =>
-      HttpResponse.json(einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' })),
+      HttpResponse.json(
+        einsatzFixture({
+          id: 7,
+          meine_rolle: 'fuehrungspersonal',
+          meine_rechte: rechteFuer('fuehrungspersonal'),
+        }),
+      ),
     ),
     http.get('/api/incidents/7/persons', () => HttpResponse.json([hier, weiter])),
     http.get('/api/incidents/7/care', () =>

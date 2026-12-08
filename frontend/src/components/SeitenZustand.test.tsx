@@ -197,7 +197,7 @@ describe('SeitenLeer', () => {
         aktion={{
           label: 'Betreuungsstelle anlegen',
           onClick: anlegen,
-          gesperrt: 'nur Einsatzverwaltung und Führungspersonal',
+          gesperrt: 'ohne Schreibrecht in Betreuung',
         }}
       />,
     );
@@ -205,9 +205,9 @@ describe('SeitenLeer', () => {
     const knopf = screen.getByRole('button', { name: 'Betreuungsstelle anlegen' });
     expect(knopf).toBeDisabled();
     // Sichtbar, nicht nur Tooltip (Touch, LFH-1078), und als Beschreibung am Knopf.
-    const grund = screen.getByText('nur Einsatzverwaltung und Führungspersonal');
+    const grund = screen.getByText('ohne Schreibrecht in Betreuung');
     expect(grund).toBeVisible();
-    expect(knopf).toHaveAccessibleDescription('nur Einsatzverwaltung und Führungspersonal');
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Betreuung');
     await userEvent.click(knopf).catch(() => undefined);
     expect(anlegen).not.toHaveBeenCalled();
   });

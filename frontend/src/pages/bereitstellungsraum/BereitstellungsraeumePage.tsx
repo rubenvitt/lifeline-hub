@@ -112,7 +112,7 @@ export default function BereitstellungsraeumePage() {
 
   const [anlegen, setAnlegen] = useState(false);
 
-  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data);
+  const schreibgeschuetzt = !darfImEinsatzSchreiben(einsatzQuery.data, 'bereitstellungsraeume');
 
   // Schnellaktion: ?neu=1 öffnet den Anlege-Dialog (Sprungpalette, LFH-506). Gelesen auf der
   // LISTEN-Route — `BereitstellungsraeumeDefault` am baren Modulpfad liest den Parameter nicht,

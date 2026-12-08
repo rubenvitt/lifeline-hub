@@ -68,11 +68,13 @@ Gilt für `frontend/src/command-palette/`, ergänzt `frontend/AGENTS.md`. Pfade 
   braucht eine Zeile ein zweites Modul, trägt sie `braucht`. Die Zeile
   trägt Icon und Namen des Trägermoduls (`kontext`), die Beschriftung heißt Objekt + Verb
   („Person erfassen“); wer eine Beschriftung ändert, legt die alte als Schlagwort ab (LFH-1055).
-  Ein engeres Recht als das Schreibrecht trägt die Zeile selbst: `recht: 'leitung'` zeigt sie nur
-  der Einsatzleitung eines laufenden Einsatzes (`darfEinsatzLeiten`, „Mitglied aufnehmen“,
-  LFH-1170). Ein weiteres trägt sie ebenso: `recht: 'erfassen'` zeigt sie schon mit
-  `darfErfassungBeantragen` (Mitarbeit, Antrag am Spiegel; LLH-2006), nur an ETB-Eintrag und
-  Meldung, den Erfassungen hinter dem Erfassungs-Gate des Servers. Liegt das Ziel in einer Sektion der Einstellungen, liest das Layout
+  Jede Zeile fragt das Recht ihres eigenen Moduls (LLH-2282, `darfSchreibenIn(modul)` im
+  Kontext), ein anderes Modul trägt sie als `rechtIn` („Lagemeldung erfassen“ schreibt in den
+  Meldungen). Ein abweichendes Recht trägt die Zeile selbst: `recht: 'zugriff'` zeigt sie nur,
+  wer den Zugriff eines laufenden Einsatzes verwaltet (`darfZugriffVerwalten`, „Mitglied
+  aufnehmen“, LFH-1170); `recht: 'erfassen'` zeigt sie schon mit `darfErfassungBeantragen` im
+  Modul (Erfassungsrecht, Antrag am Spiegel; LLH-2006), nur an ETB-Eintrag und Meldung, den
+  Erfassungen hinter dem Erfassungs-Gate des Servers. Liegt das Ziel in einer Sektion der Einstellungen, liest das Layout
   `EinsatzEinstellungenPage.tsx` den Parameter (Zuordnung über den Dateinamen) und reicht ihn per
   `Outlet`-Context weiter.
   Funkplan und Kommunikationsplan gehören zum Fernmeldewesen (LLH-1180, `SEITE_MODUL` im Guard).

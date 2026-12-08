@@ -1464,7 +1464,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0439_admin_audit_einsatzrolle.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1545,7 +1545,10 @@
           "helfergeraet_abgelehnt",
           "helfergeraet_gesperrt",
           "helfergeraet_entsperrt",
-          "helfergeraet_entfernt"
+          "helfergeraet_entfernt",
+          "einsatzrolle_angelegt",
+          "einsatzrolle_geaendert",
+          "einsatzrolle_geloescht"
         ]
       },
       "AdressatKategorie": {
@@ -5867,6 +5870,32 @@
           }
         }
       },
+      "CatalogPermission": {
+        "type": "object",
+        "description": "Ein Recht im Katalog. Beschriftungen führt die Oberfläche.",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`record` oder `write` bei Modulrechten."
+          },
+          "module": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modulschlüssel bei Modulrechten."
+          }
+        }
+      },
       "ChatKanalAnzeige": {
         "type": "object",
         "description": "Öffentliche Darstellung eines Chat-Kanals.",
@@ -7571,6 +7600,7 @@
           "begonnen_at",
           "einsatzart",
           "angelegt_at",
+          "meine_rechte",
           "meine_sachgebiete",
           "lagekennzahlen"
         ],
@@ -7718,6 +7748,13 @@
               }
             ]
           },
+          "meine_rechte": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wirksame Rechte des Abfragenden in diesem Einsatz als Wire-Schlüssel (LLH-2282), sortiert\nnach der Ordnung des Katalogs: bei einer Person die Rechte ihrer Mitgliedschaft (eigene\nRolle: der Abzug, mitgelieferte: ihre Menge), bei einem Gerät die seiner Ansicht ohne\n`incident:leadership`. Ohne Mitgliedschaft (Fremdleser) leer. `meine_rolle` bleibt die\nGrundstufe; die Oberfläche fragt dieses Feld, nicht die Rolle.\n\n**Leer ist `[]`, nie `absent`** — an mehreren Stellen gebaut (Detail, Liste, Snapshot),\ndaher `#[schema(required)]` und kein `skip_serializing_if`."
+          },
           "meine_rolle": {
             "oneOf": [
               {
@@ -7727,6 +7764,13 @@
                 "type": "null"
               }
             ]
+          },
+          "meine_rolle_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der eigenen Einsatzrolle der Mitgliedschaft (LLH-2282); fehlt bei einer\nmitgelieferten Rolle, einem Gerät und ohne Mitgliedschaft."
           },
           "meine_sachgebiete": {
             "type": "array",
@@ -8466,7 +8510,7 @@
       },
       "EinsatzRolle": {
         "type": "string",
-        "description": "Rolle einer Person innerhalb eines konkreten Einsatzes.\nWird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).",
+        "description": "Rolle einer Person innerhalb eines konkreten Einsatzes, seit LLH-2282 die Grundstufe der\nMitgliedschaft. Was sie darf, entscheidet allein die Rechtemenge (`recht::mitgeliefert`,\neigene Rollen `einsatzrolle`); Prädikate auf dem Rollennamen gibt es nicht mehr.\nWird als TEXT in der DB gespeichert und manuell konvertiert (kein sqlx-Enum-Decode).",
         "enum": [
           "einsatzleitung",
           "fuehrungspersonal",
@@ -13251,6 +13295,61 @@
           }
         }
       },
+      "IncidentRole": {
+        "type": "object",
+        "description": "Eine Einsatzrolle, wie Verwaltung und Reiter „Zugriff“ sie zeigen: mitgeliefert (`builtin`)\noder eigene der Org (`id`).",
+        "required": [
+          "name",
+          "permissions",
+          "catalog_outdated",
+          "summary"
+        ],
+        "properties": {
+          "builtin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EinsatzRolle",
+                "description": "Schlüssel einer mitgelieferten Rolle (Wert von `einsatz_rolle`); fehlt bei einer eigenen."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "catalog_outdated": {
+            "type": "boolean",
+            "description": "Der Katalog ist neuer als der Stand, auf dem die Rolle zuletzt gespeichert wurde: sie\nkennt seine neuen Rechte nicht (fail-closed, Entwurf §3). Bei mitgelieferten nie."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Kennung einer eigenen Rolle; fehlt bei einer mitgelieferten."
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wire-Schlüssel der Rechte, in der Ordnung des Katalogs."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Was die Rolle darf, in einer Zeile."
+          }
+        }
+      },
       "IncidentStorage": {
         "type": "object",
         "description": "Speicherbelegung eines Einsatzes, wie die Sektion „Speicher“ sie zeigt\n(`GET /api/incidents/{id}/storage`).",
@@ -17318,6 +17417,7 @@
           "anzeigename",
           "benutzername",
           "einsatz_rolle",
+          "rechte",
           "zugewiesen_at",
           "aktiv"
         ],
@@ -17337,7 +17437,8 @@
             "type": "string"
           },
           "einsatz_rolle": {
-            "$ref": "#/components/schemas/EinsatzRolle"
+            "$ref": "#/components/schemas/EinsatzRolle",
+            "description": "Grundstufe der Mitgliedschaft (LLH-2282): die mitgelieferte Rolle selbst, bei einer\neigenen die höchste mitgelieferte, deren Rechte ganz in ihr liegen."
           },
           "fuehrungsfunktion": {
             "oneOf": [
@@ -17363,6 +17464,28 @@
               "null"
             ],
             "description": "Anzeige der Führungsstelle: „S2 Lage“, „Fachberater: THW“ oder der Freitext."
+          },
+          "rechte": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wirksame Rechte der Mitgliedschaft als Wire-Schlüssel (LLH-2282): bei einer eigenen Rolle\nihr Abzug, bei einer mitgelieferten deren Menge, nie leer allein wegen der Herkunft. Am\nSpiegel ist es, was die führende Instanz mitgab. Leer ist `[]`."
+          },
+          "rolle_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Eigene Einsatzrolle der Org (LLH-2282); fehlt bei einer mitgelieferten. Am Spiegel nennt\nsie eine Rolle der führenden Instanz und ist nur Auskunft."
+          },
+          "rolle_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der eigenen Rolle beim Zuweisen bzw. beim letzten Nachführen; bleibt am\nabgeschlossenen Einsatz, auch wenn die Rolle später gelöscht oder umbenannt wird."
           },
           "zugewiesen_at": {
             "type": "string"
@@ -19094,6 +19217,45 @@
           },
           "richtung": {
             "type": "string"
+          }
+        }
+      },
+      "PermissionCatalog": {
+        "type": "object",
+        "description": "Der Rechtekatalog (Entwurf §1) mit seinem Stand (`katalog_stand` der Rollen).",
+        "required": [
+          "version",
+          "groups"
+        ],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroup"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PermissionGroup": {
+        "type": "object",
+        "description": "Eine Gruppe des Katalogs: `module`, `incident_admin`, `closing_privacy`, `leadership`.",
+        "required": [
+          "key",
+          "permissions"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogPermission"
+            }
           }
         }
       },

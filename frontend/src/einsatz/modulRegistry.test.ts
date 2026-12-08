@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { auftragDruckPfad } from '../routing/deeplinks';
 import {
+  MODUL_KEYS,
   modulRegistry,
   kategorien,
   moduleNachKategorie,
@@ -108,6 +112,18 @@ describe('modulRegistry', () => {
     });
     // Kein Modulzähler (Spec `stab-infotelefon`).
     expect(modulRegistry.find((m) => m.key === 'infotelefon')?.zaehlerQuelle).toBeUndefined();
+  });
+
+  it('MODUL_KEYS folgt der Registry und dem Backend (`src/einsatz/modul.rs`)', () => {
+    expect(modulRegistry.map((m) => m.key)).toEqual([...MODUL_KEYS]);
+    const quelle = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../src/einsatz/modul.rs'),
+      'utf8',
+    );
+    const block = /pub const MODUL_KEYS: \[&str; \d+\] = \[([\s\S]*?)\];/.exec(quelle);
+    expect(block).not.toBeNull();
+    const backend = [...block![1].matchAll(/^\s*"([^"]+)",/gm)].map((m) => m[1]);
+    expect(backend).toEqual([...MODUL_KEYS]);
   });
 
   it('enthaelt das fertige ETB-Modul in der Kategorie Führung (y3zh5ymv D10)', () => {

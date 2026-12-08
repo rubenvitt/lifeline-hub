@@ -9,6 +9,8 @@ use crate::einsatz::kontext::{
     EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzNotwegzugriff,
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
+use crate::einsatz::recht::{EinsatzAbschliessen, EinsatzRecht, ZugriffVerwalten};
+use crate::einsatz::repo::RollenZuweisung;
 use crate::einsatz::{
     einstellungen, modul, modul_override, repo, EinsatzAnzeige, EinsatzRolle, Einsatzart,
     MitgliedAnzeige, MitgliedAuswahl, EINSATZ_ROLLE_LEITUNG,
@@ -52,7 +54,17 @@ pub(crate) async fn kopf_geaendert_fuer(state: &AppState, einsatz_id: i64, betro
 /// Kopf (`meine_*`, Schreibrecht, Einsatzliste der betroffenen Person; LFH-854) und die
 /// Mitgliederliste, aus der S1–S6 auflösen (`mitglieder`, i6k6mzed D2).
 async fn mitglieder_geaendert(state: &AppState, einsatz_id: i64, betroffen: i64) {
-    kopf_geaendert_fuer(state, einsatz_id, &[betroffen]).await;
+    mitglieder_geaendert_fuer(state, einsatz_id, &[betroffen]).await;
+}
+
+/// [`mitglieder_geaendert`] für mehrere Personen auf einmal, etwa nach dem Nachführen einer
+/// geänderten Einsatzrolle (LLH-2282).
+pub(crate) async fn mitglieder_geaendert_fuer(
+    state: &AppState,
+    einsatz_id: i64,
+    betroffene: &[i64],
+) {
+    kopf_geaendert_fuer(state, einsatz_id, betroffene).await;
     state
         .live
         .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::Mitglieder);
@@ -210,7 +222,11 @@ pub async fn anlegen(
     let adresse =
         support::optional_max(req.einsatzort, "Einsatzort", crate::einsatz::EINSATZORT_MAX)?;
     let koordinate = pruefe_koordinate(req.einsatzort_lat, req.einsatzort_lon)?;
-    let mitglieder = pruefe_mitglieder(req.mitglieder.unwrap_or_default(), benutzer.id)?;
+    let mitglieder: Vec<(i64, repo::RollenZuweisung)> =
+        pruefe_mitglieder(req.mitglieder.unwrap_or_default(), benutzer.id)?
+            .into_iter()
+            .map(|(id, rolle)| (id, rolle.into()))
+            .collect();
 
     let einsatz = repo::anlegen_mit_mitgliedern(
         &state.pool,
@@ -248,13 +264,41 @@ pub async fn anlegen(
     }
     Ok((
         StatusCode::CREATED,
-        Json(einsatz.anzeige(
-            Some(EINSATZ_ROLLE_LEITUNG.to_string()),
-            // Ein frisch angelegter Einsatz hat keine Führungsstelle — Literal statt Abfrage.
-            None,
-            &repo::labelkarte(&state.pool, einsatz.id).await?,
-        )),
+        Json(
+            einsatz
+                .anzeige(
+                    Some(EINSATZ_ROLLE_LEITUNG.to_string()),
+                    // Ein frisch angelegter Einsatz hat keine Führungsstelle — Literal statt
+                    // Abfrage.
+                    None,
+                    &repo::labelkarte(&state.pool, einsatz.id).await?,
+                )
+                // Die Anlegende ist mitgelieferte Einsatzleitung, ohne eigene Rolle.
+                .mit_rechten(
+                    &crate::einsatz::recht::mitgeliefert(EinsatzRolle::Einsatzleitung),
+                    None,
+                ),
+        ),
     ))
+}
+
+/// Der Einsatzkopf aus Sicht des Anfragenden: Rolle, Führungsstelle und Rechte (`meine_rechte`,
+/// `meine_rolle_name`, LLH-2282). Die Rechte stammen aus dem Kontext, ein Gerät trägt seine
+/// Ansicht, ein Fremdleser keine.
+async fn kopf_anzeige(
+    state: &AppState,
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+    einsatz: &crate::einsatz::Einsatz,
+) -> Result<EinsatzAnzeige, AppError> {
+    let id = einsatz.id;
+    let rolle_name = repo::rolle_name_von(&state.pool, id, ctx.benutzer.id).await?;
+    Ok(einsatz
+        .anzeige(
+            ctx.rolle.map(|r| r.as_str().to_string()),
+            repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
+            &repo::labelkarte(&state.pool, id).await?,
+        )
+        .mit_rechten(&ctx.rechte, rolle_name))
 }
 
 /// GET /api/incidents — alle Einsätze mit der Rolle des Abfragenden (`meine_rolle`).
@@ -273,11 +317,7 @@ pub async fn detail(
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    let mut anzeige = ctx.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let mut anzeige = kopf_anzeige(&state, &ctx, &ctx.einsatz).await?;
     // Lagemonitor und Verpflegung erhalten keine Freitexte, die Personen nennen können (LFH-892,
     // Spec `lagemonitor`, „Keine personenbezogenen Daten“; LFH-1044): Sachverhalt, meldende Stelle
     // und die Ortsangabe fehlen (eine Wohnanschrift ist personenbezogen). Die Karte braucht nur
@@ -314,7 +354,7 @@ pub async fn detail(
 /// Nur Einsatzleitung, nur wenn der Einsatz aktuell aktiv ist.
 pub async fn abschliessen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<EinsatzAbschliessen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
 
@@ -354,11 +394,7 @@ pub async fn abschliessen(
     for ef_id in &ergebnis.ortung_ef_ids {
         crate::ortung::publiziere(&state, id, crate::ortung::Ortungsziel::Fahrzeug(*ef_id));
     }
-    Ok(Json(ergebnis.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    )))
+    Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
 
 /// Der Hinweis „Einsatz ohne Aufbewahrungsfrist“ (LLH-2277) ist für alle erledigt: die Frist steht
@@ -381,14 +417,14 @@ async fn aufbewahrung_ohne_frist_erledigen(state: &AppState, einsatz_id: i64) {
 /// Bezeichnungen nur aus Modulen, die die Person lesen darf (design.md D1).
 pub async fn abschluss_pruefung(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<EinsatzAbschliessen>,
 ) -> Result<Json<crate::einsatz::abschluss::AbschlussPruefung>, AppError> {
     let lesbar = crate::einsatz::berechtigung::erlaubte_module(
         &state.pool,
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     Ok(Json(
@@ -444,11 +480,7 @@ pub async fn wiedereroeffnen(
             .live
             .publiziere_einsatz(id, crate::live::LiveEvent::Verpflegung);
     }
-    Ok(Json(ergebnis.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    )))
+    Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -462,9 +494,9 @@ pub struct FristSetzen {
 }
 
 /// PUT /api/incidents/{id}/retention-period — Aufbewahrungsfrist setzen, ändern
-/// oder aufheben (LFH-130). Nur Einsatzleitung oder System-Admin der Einsatz-Org. Eine Verkürzung
-/// (inkl. erstmaligem Setzen auf einen bislang unbegrenzten Einsatz) erfordert
-/// `bestaetigt=true`. Schreibt einen ETB-System-Eintrag als Audit. Die Frist greift
+/// oder aufheben (LFH-130). Nur mit `incident:retention` (LLH-2282) oder als System-Admin der
+/// Einsatz-Org. Eine Verkürzung (inkl. erstmaligem Setzen auf einen bislang unbegrenzten Einsatz)
+/// erfordert `bestaetigt=true`. Schreibt einen ETB-System-Eintrag als Audit. Die Frist greift
 /// erst ab Einsatzabschluss (reaktive Lese-Sperre), nie auf aktive Einsätze.
 pub async fn aufbewahrungsfrist_setzen(
     State(state): State<AppState>,
@@ -472,14 +504,12 @@ pub async fn aufbewahrungsfrist_setzen(
     JsonBody(req): JsonBody<FristSetzen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
-    // derselbe Org-Schnitt wie am Archiv (`aufbewahrung::fordere_archivzugriff`, LFH-753).
-    // Der Extractor-Floor hält den Admin einer fremden Org schon auf (ADR-0136); der Schnitt
-    // steht hier trotzdem, weil das Recht ein anderes ist als das Lesen.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Administrativ: `incident:retention` (LLH-2282; mitgeliefert nur die Einsatzleitung) oder
+    // System-Admin der Einsatz-Org — derselbe Org-Schnitt wie am Archiv
+    // (`aufbewahrung::fordere_archivzugriff`, LFH-753). Der Extractor-Floor hält den Admin einer
+    // fremden Org schon auf (ADR-0136); der Schnitt steht hier trotzdem, weil das Recht ein
+    // anderes ist als das Lesen.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
 
     // LFH-23 (design.md D6): an einem geschwärzten Einsatz oder nach Ende der Karenz gibt es
     // nichts mehr zu fristen (409, endgültiger Lebenszyklus-Zustand), an einem vorgemerkten
@@ -511,16 +541,13 @@ pub async fn aufbewahrungsfrist_setzen(
     let alt = ctx.einsatz.retention_bis.as_deref();
     // Unverändert → kein UPDATE, kein Audit-Eintrag (kein Rauschen im ETB).
     if alt == neue_frist.as_deref() {
-        let anzeige = ctx.einsatz.anzeige(
-            ctx.rolle.map(|r| r.as_str().to_string()),
-            repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-            &repo::labelkarte(&state.pool, id).await?,
-        );
+        let anzeige = kopf_anzeige(&state, &ctx, &ctx.einsatz).await?;
         return Ok(Json(ohne_kopf_pii_wenn_gesperrt(
             anzeige,
             &ctx.einsatz,
             &ctx.benutzer,
             ctx.rolle,
+            &ctx.rechte,
         )));
     }
     if ist_fristverkuerzung(alt, neue_frist.as_deref()) && !req.bestaetigt {
@@ -548,16 +575,13 @@ pub async fn aufbewahrungsfrist_setzen(
     if aktualisiert.retention_bis.is_some() {
         aufbewahrung_ohne_frist_erledigen(&state, id).await;
     }
-    let anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     Ok(Json(ohne_kopf_pii_wenn_gesperrt(
         anzeige,
         &aktualisiert,
         &ctx.benutzer,
         ctx.rolle,
+        &ctx.rechte,
     )))
 }
 
@@ -579,7 +603,7 @@ where
 }
 
 /// PUT /api/incidents/{id}/follow-up — Nachbereitungsfrist setzen, ändern oder aufheben
-/// (LLH-1494, design.md D1). Rechte wie der Frist-PUT: Einsatzleitung oder System-Admin der
+/// (LLH-1494, design.md D1). Rechte wie der Frist-PUT: `incident:retention` oder System-Admin der
 /// Einsatz-Org. Nur an einem abgeschlossenen Einsatz (laufend 422), der weder vorgemerkt noch
 /// geschwärzt noch übergeben ist (409); am Spiegel 409 aus dem Schutz. Fehlt das Feld, 400.
 /// ETB-Eintrag mit altem und neuem Wert.
@@ -589,10 +613,7 @@ pub async fn nachbereitung_setzen(
     JsonBody(req): JsonBody<NachbereitungSetzen>,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
     let Some(bis) = req.nachbereitung_bis else {
         return Err(AppError::Validation(
             "nachbereitung_bis fehlt (null hebt die Frist auf)".into(),
@@ -610,23 +631,20 @@ pub async fn nachbereitung_setzen(
         etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
     }
     let aktualisiert = ergebnis.einsatz;
-    let anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     Ok(Json(ohne_kopf_pii_wenn_gesperrt(
         anzeige,
         &aktualisiert,
         &ctx.benutzer,
         ctx.rolle,
+        &ctx.rechte,
     )))
 }
 
 /// GET /api/incidents/{id}/retention-categories — Aufbewahrung je Datenkategorie (LFH-749,
 /// Spec `aufbewahrung-kategorien`, „Zustand je Kategorie“): alle drei Kategorien mit Frist,
 /// Zustand und Rechtsgrundlage, bei einem aktiven Einsatz mit der Dauer der Org-Vorgabe. Kein
-/// Personenbezug; lesen darf, wer den Einsatz lesen darf, dazu Einsatzleitung und System-Admin
+/// Personenbezug; lesen darf, wer den Einsatz lesen darf, dazu `incident:retention` und System-Admin
 /// auch an einem gesperrten Einsatz (wie der Frist-PUT, damit das Paneel dort nicht leer bleibt).
 pub async fn kategorien_lesen(
     State(state): State<AppState>,
@@ -634,8 +652,10 @@ pub async fn kategorien_lesen(
 ) -> Result<Json<Vec<KategorieAufbewahrungAnzeige>>, AppError> {
     // Org-Schnitt wie beim Frist-PUT (LFH-753): der Admin einer fremden Org braucht das reguläre
     // Lese-Gate.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org && ctx.fordere_einsatzleitung().is_err() {
+    if ctx
+        .fordere_recht_oder_admin(EinsatzRecht::Retention)
+        .is_err()
+    {
         ctx.fordere_lesezugriff()?;
     }
     let id = ctx.einsatz.id;
@@ -683,11 +703,9 @@ pub async fn kategorie_frist_setzen(
 ) -> Result<Json<Vec<KategorieAufbewahrungAnzeige>>, AppError> {
     use crate::einsatz::aufbewahrung_kategorie as kat;
     let id = ctx.einsatz.id;
-    // Org-Schnitt wie beim Frist-PUT (LFH-753): Admin nur der Einsatz-Org, sonst Einsatzleitung.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Org-Schnitt wie beim Frist-PUT (LFH-753): Admin nur der Einsatz-Org, sonst
+    // `incident:retention`.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Retention)?;
     let Some(kategorie) = crate::einsatz::retention::Datenkategorie::parse(&kategorie) else {
         return Err(AppError::Validation(format!(
             "Unbekannte Datenkategorie: {kategorie}"
@@ -760,6 +778,7 @@ fn ohne_kopf_pii_wenn_gesperrt(
     einsatz: &crate::einsatz::Einsatz,
     benutzer: &crate::auth::Benutzer,
     rolle: Option<EinsatzRolle>,
+    rechte: &crate::einsatz::recht::Rechte,
 ) -> EinsatzAnzeige {
     let lesbar = crate::einsatz::berechtigung::darf_lesen(
         benutzer,
@@ -769,6 +788,7 @@ fn ohne_kopf_pii_wenn_gesperrt(
         einsatz.retention_bis.as_deref(),
         einsatz.geloescht_at.as_deref(),
         rolle,
+        rechte,
         chrono::Utc::now(),
     );
     if !lesbar {
@@ -1104,7 +1124,7 @@ pub async fn modul_freigaben_laden(
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_rolle(),
+        ctx.modul_fuehrung(),
     )
     .await?;
     crate::geraet::verenge_freigaben(ctx.geraet.as_ref(), &mut freigaben);
@@ -1121,7 +1141,7 @@ pub struct ModulOverrideUpdate {
 }
 
 /// PUT /api/incidents/{id}/module-overrides/{modul_key} — Sichtbarkeit + benötigte
-/// Rolle eines Moduls überschreiben (LFH-132); `sichtbar: null` = erbt (LLH-1179). Gate: Einsatzleitung ODER System-Admin der
+/// Rolle eines Moduls überschreiben (LFH-132); `sichtbar: null` = erbt (LLH-1179). Gate: `incident:modules` (LLH-2282) ODER System-Admin der
 /// Einsatz-Org (fremde Org → 403, LFH-995), plus aktiver Einsatz (Freeze → 409). Unbekannter Modul-Key → 400. Nicht-ausblendbare
 /// Module (einsatzdaten, einsatz-einstellungen) lassen sich nicht verstecken
 /// (Selbst-Aussperr-Schutz) → 400. Ungültige `benoetigte_rolle` → 400.
@@ -1132,13 +1152,11 @@ pub async fn modul_override_setzen(
     JsonBody(req): JsonBody<ModulOverrideUpdate>,
 ) -> Result<Json<modul_override::EinsatzModulOverride>, AppError> {
     let id = ctx.einsatz.id;
-    // Administrativ: Einsatzleitung (Mitgliedschaft) oder System-Admin der Einsatz-Org —
-    // derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der Extractor-Floor hält den Admin einer
-    // fremden Org schon auf (ADR-0136); der Schnitt steht hier für das Schreibrecht.
-    let admin_der_org = ctx.benutzer.ist_admin() && ctx.benutzer.org_id == ctx.einsatz.org_id;
-    if !admin_der_org {
-        ctx.fordere_einsatzleitung()?;
-    }
+    // Administrativ: `incident:modules` (LLH-2282; mitgeliefert nur die Einsatzleitung) oder
+    // System-Admin der Einsatz-Org — derselbe Org-Schnitt wie am Frist-PUT (LFH-995). Der
+    // Extractor-Floor hält den Admin einer fremden Org schon auf (ADR-0136); der Schnitt steht
+    // hier für das Schreibrecht.
+    ctx.fordere_recht_oder_admin(EinsatzRecht::Modules)?;
     ctx.fordere_aktiv()?; // Freeze bei Abschluss
 
     if !modul::ist_gueltiger_modul_key(&modul_key) {
@@ -1175,8 +1193,14 @@ pub async fn modul_override_setzen(
 
 #[derive(Debug, Deserialize)]
 pub struct MitgliedRolle {
-    /// 'einsatzleitung' | 'fuehrungspersonal' | 'mitarbeit' | 'beobachter'.
-    pub einsatz_rolle: String,
+    /// Mitgelieferte Rolle: 'einsatzleitung' | 'fuehrungspersonal' | 'mitarbeit' | 'beobachter'.
+    /// Pflicht, wenn `rolle_id` fehlt.
+    #[serde(default)]
+    pub einsatz_rolle: Option<String>,
+    /// Eigene Einsatzrolle der Org des Einsatzes (LLH-2282); hat Vorrang vor `einsatz_rolle`.
+    /// Eine fremde oder unbekannte Rolle ist 404.
+    #[serde(default)]
+    pub rolle_id: Option<i64>,
     #[serde(default, deserialize_with = "support::deserialize_optional_field")]
     pub fuehrungsstelle: Option<Option<String>>,
     /// Katalogcode der Führungsstelle (LFH-549); tri-state wie `fuehrungsstelle`.
@@ -1199,7 +1223,7 @@ pub async fn mitglieder(
 /// Gekoppelte Geräte erreichen die Route nicht (Positivliste in `src/geraet/mod.rs`).
 pub async fn mitglied_auswahl(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
 ) -> Result<Json<Vec<MitgliedAuswahl>>, AppError> {
     Ok(Json(
         repo::mitglied_auswahl(&state.pool, ctx.einsatz.id).await?,
@@ -1234,18 +1258,32 @@ pub async fn mitglied_auswahl_anlage(
 }
 
 /// PUT /api/incidents/{id}/members/{benutzer_id} — Mitglied hinzufügen oder
-/// dessen Rolle ändern. Nur Einsatzleitung, nur bei aktivem Einsatz.
-/// Schützt die letzte Einsatzleitung vor Herabstufung.
+/// dessen Rolle ändern, mitgeliefert (`einsatz_rolle`) oder eigen (`rolle_id`, LLH-2282). Nur mit
+/// `incident:members`, nur bei aktivem Einsatz. Die letzte Person, die den Zugriff verwaltet, lässt
+/// sich nicht herabstufen (409, Entwurf §6).
 pub async fn mitglied_setzen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
     JsonBody(req): JsonBody<MitgliedRolle>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
 
-    let neue_rolle = EinsatzRolle::parse(&req.einsatz_rolle)
-        .ok_or_else(|| AppError::Validation("Ungültige einsatz_rolle".into()))?;
+    // Eine eigene Rolle gehört zur Org des Einsatzes (Org-Isolation); fremd oder unbekannt ist sie
+    // aus Sicht dieses Einsatzes nicht da.
+    let zuweisung: RollenZuweisung = match req.rolle_id {
+        Some(rolle_id) => RollenZuweisung::Eigene(
+            crate::einsatzrolle::repo::load(&state.pool, ctx.einsatz.org_id, rolle_id)
+                .await?
+                .ok_or(AppError::NotFound)?,
+        ),
+        None => req
+            .einsatz_rolle
+            .as_deref()
+            .and_then(EinsatzRolle::parse)
+            .ok_or_else(|| AppError::Validation("Ungültige einsatz_rolle".into()))?
+            .into(),
+    };
     // Führungsstelle als Katalogwert oder Freitext (LFH-549): Code und Text werden als PAAR
     // gesetzt, sobald eines der beiden Felder im Body steht; fehlen beide, bleibt der Bestand.
     // Explizites null (oder leer) auf beiden leert die Stelle.
@@ -1259,16 +1297,22 @@ pub async fn mitglied_setzen(
     } else {
         None
     };
-    // Eine Führungsfunktion trägt nur die Führung (LLH-2064, Entwurf D2; `src/AGENTS.md`,
-    // Benachrichtigungen). Freitext bleibt jeder Rolle; ein Rollenwechsel ohne Angabe macht die
-    // bestehende Funktion im Repo zur Bezeichnung.
-    if !neue_rolle.gehoert_zur_fuehrung()
+    // Eine Führungsfunktion trägt nur die Führung (LLH-2064, Entwurf D2; seit LLH-2282 das Recht
+    // `incident:leadership`; `src/AGENTS.md`, Benachrichtigungen). Freitext bleibt jeder Rolle;
+    // ein Rollenwechsel ohne Angabe macht die bestehende Funktion im Repo zur Bezeichnung.
+    if !zuweisung.traegt_funktion()
         && fuehrungsstelle
             .as_ref()
             .is_some_and(|a| a.funktion.is_some())
     {
         return Err(AppError::UnprocessableEntity(
-            "Mitarbeit und Beobachter tragen keine Führungsfunktion".into(),
+            match zuweisung {
+                RollenZuweisung::Mitgeliefert(_) => {
+                    "Mitarbeit und Beobachter tragen keine Führungsfunktion"
+                }
+                RollenZuweisung::Eigene(_) => "Diese Rolle trägt keine Führungsfunktion",
+            }
+            .into(),
         ));
     }
 
@@ -1295,14 +1339,17 @@ pub async fn mitglied_setzen(
         Some(true) => {}
     }
 
-    // Die letzte aktive Einsatzleitung schützt `setze_mitgliedschaft` in seiner Transaktion
-    // (LLH-2198).
-    let aufgenommen = repo::setze_mitgliedschaft(
+    // Die letzte Person mit „Zugriff verwalten“ schützt `setze_mitgliedschaft` in seiner
+    // Transaktion (LLH-2198, LLH-2282).
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0170); geprüft unter dem
+    // Schreib-Lock gegen die frisch gelesene Rolle.
+    let aufgenommen = repo::setze_mitgliedschaft_begrenzt(
         &state.pool,
         id,
         ziel_id,
-        neue_rolle,
+        zuweisung,
         fuehrungsstelle.as_ref(),
+        ctx.rechtegrenze(),
     )
     .await?;
     // Die Liste des neuen Mitglieds bekommt den Einsatz, die der übrigen eine neue `meine_*`-Lage;
@@ -1330,16 +1377,16 @@ pub async fn mitglied_setzen(
 }
 
 /// DELETE /api/incidents/{id}/members/{benutzer_id} — Mitglied entfernen.
-/// Nur Einsatzleitung, nur bei aktivem Einsatz.
-/// Schützt die letzte Einsatzleitung vor Entfernung.
+/// Nur mit `incident:members`, nur bei aktivem Einsatz.
+/// Die letzte Person, die den Zugriff verwaltet, bleibt (409, LLH-2282, Entwurf §6).
 pub async fn mitglied_entfernen(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff,
+    ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
 
-    // 404 ohne Mitgliedschaft, 409 bei der letzten aktiven Einsatzleitung (LLH-2198).
+    // 404 ohne Mitgliedschaft, 409 bei der letzten Person mit „Zugriff verwalten“ (LLH-2282).
     repo::entferne(&state.pool, id, ziel_id).await?;
     // Die entfernte Person ist kein Mitglied mehr, ihre Liste verliert den Einsatz trotzdem;
     // ihr offener Kopf verliert das Schreibrecht (LFH-854).
@@ -1356,10 +1403,10 @@ pub struct EinsatzleitungBestimmen {
 
 /// POST /api/incidents/{id}/members/{benutzer_id}/appoint-lead — Notweg (LLH-2198 D3, erweitert
 /// durch LLH-2283, `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`):
-/// System-Admin oder Führungskraft der Einsatz-Org bestimmt eine weitere Einsatzleitung, auch bei
-/// aktiver Leitung; die bisherigen bleiben. Grund fehlt, leer oder über
-/// [`crate::einsatz::NOTWEG_GRUND_MAX`] → 400; Ziel
-/// schon Leitung → 409. Schreibt einen ETB-Systemeintrag mit Grund und einen Eintrag der
+/// System-Admin oder Führungskraft der Einsatz-Org gibt einer Person die mitgelieferte Rolle
+/// Einsatzverwaltung (LLH-2282), auch wenn schon jemand den Zugriff verwaltet; die bisherigen
+/// bleiben. Grund fehlt, leer oder über [`crate::einsatz::NOTWEG_GRUND_MAX`] → 400; Ziel hat
+/// die Rolle schon → 409. Schreibt einen ETB-Systemeintrag mit Grund und einen Eintrag der
 /// Admin-Spur; Folgen wie `mitglied_setzen`.
 pub async fn einsatzleitung_bestimmen(
     State(state): State<AppState>,
@@ -1722,11 +1769,7 @@ pub async fn aktualisieren(
     .await?;
     kopf_geaendert(&state, id).await;
 
-    let mut anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let mut anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     anzeige.vermerke = crate::einsatz::feld_vermerk::load(
         &state.pool,
         id,

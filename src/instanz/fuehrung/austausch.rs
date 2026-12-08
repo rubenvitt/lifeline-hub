@@ -998,8 +998,12 @@ async fn erfuelle_anfrage(
                 .await?;
             return Ok(());
         }
+        // Ein Gegenüber ohne eigene Einsatzrollen führte mit der Grundstufe weiter (LLH-2282,
+        // Entwurf §7): Die Anfrage wartet wie eine, deren Absender noch nicht alles hat, bis im
+        // Einsatz nur mitgelieferte Rollen vergeben sind.
         if !crate::instanz::spiegel::fuehrung::ist_abgeglichen(conn, einsatz_id, kopplung.id)
             .await?
+            || !super::dienst::is_rollenwechsel_erlaubt(conn, Some(einsatz_id), kopplung.id).await?
         {
             sqlx::query("UPDATE einsatz_fuehrung SET anfrage_von = ? WHERE id = ?")
                 .bind(&kopplung.gegenueber_kennung)

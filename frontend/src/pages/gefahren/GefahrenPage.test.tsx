@@ -39,6 +39,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { formatiereDatenstand } from '../../components/Datenstand';
 import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { GEFAHR_GEBIET_LABEL_MAX } from '../../api/eingabegrenzen';
+import { rechteFuer } from '../../test/rechte';
 
 const einsatz = einsatzFixture({ bezeichnung: 'Lage' });
 const gebiet = { id: 7, einsatz_id: 1, label: 'Nord', zonen_ids: [9], hoechste_warnstufe: 'hoch' };
@@ -351,10 +352,16 @@ describe('GefahrenPage', () => {
   });
 
   it('ohne Schreibrecht: „Nur Ansicht · Grund“, kein „Umbenennen", der Sprung bleibt', async () => {
-    server.use(...handlers([gebiet], [], einsatzFixture({ meine_rolle: 'beobachter' })));
+    server.use(
+      ...handlers(
+        [gebiet],
+        [],
+        einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      ),
+    );
     renderPage();
     expect(await screen.findByText('Nur Ansicht')).toBeInTheDocument();
-    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Gefahren')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Nord');
     expect(screen.queryByRole('button', { name: 'Umbenennen' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Auf Karte zeigen' })).toBeInTheDocument();
@@ -430,7 +437,13 @@ describe('GefahrenPage', () => {
     });
 
     it('ohne Schreibrecht kein Knopf, die Aussage bleibt', async () => {
-      server.use(...handlers([gebiet], [], einsatzFixture({ meine_rolle: 'beobachter' })));
+      server.use(
+        ...handlers(
+          [gebiet],
+          [],
+          einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+        ),
+      );
       renderPage();
       expect(await screen.findByText('Nur Ansicht')).toBeInTheDocument();
       expect(screen.getAllByText('unbestätigt').length).toBeGreaterThan(0);
@@ -743,7 +756,13 @@ describe('GefahrenPage · Druck (LLH-1364)', () => {
   });
 
   it('markiert Gebietsliste, Gebietskopf, Beurteilungszeile und Hinweise als Bildschirmteil', async () => {
-    server.use(...handlers([gebiet], [], einsatzFixture({ meine_rolle: 'beobachter' })));
+    server.use(
+      ...handlers(
+        [gebiet],
+        [],
+        einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      ),
+    );
     renderPage();
     await screen.findByRole('button', { name: 'Drucken / als PDF' });
     const keinDruck = (el: Element | null) =>
@@ -757,7 +776,13 @@ describe('GefahrenPage · Druck (LLH-1364)', () => {
   });
 
   it('druckt auch ohne Schreibrecht, über den Nebenweg im Seitenkopf', async () => {
-    server.use(...handlers([gebiet], [], einsatzFixture({ meine_rolle: 'beobachter' })));
+    server.use(
+      ...handlers(
+        [gebiet],
+        [],
+        einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      ),
+    );
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Drucken / als PDF' }));
     await waitFor(() => expect(drucke).toHaveBeenCalledTimes(1));
@@ -835,7 +860,13 @@ describe('GefahrenPage · Lagekarte gesperrt (LFH-888)', () => {
   });
 
   it('Leerzustand ohne Aktion „Gefahrengebiet zeichnen“, ohne Schreibrecht', async () => {
-    server.use(...handlers([], [], einsatzFixture({ meine_rolle: 'beobachter' })));
+    server.use(
+      ...handlers(
+        [],
+        [],
+        einsatzFixture({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      ),
+    );
     renderPage();
     expect(await screen.findByText(/keine Gefahrengebiete/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gefahrengebiet zeichnen' })).toBeNull();

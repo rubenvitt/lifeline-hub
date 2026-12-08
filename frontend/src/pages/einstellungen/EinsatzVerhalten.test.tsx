@@ -19,6 +19,7 @@ vi.mock('../../api/einsaetze', () => ({
 }));
 
 import { ladeEinsatz, ladeEinstellungen, speichereEinstellungen } from '../../api/einsaetze';
+import { rechteFuer } from '../../test/rechte';
 
 const BASIS = {
   einsatz_id: 1,
@@ -75,6 +76,7 @@ describe('EinsatzVerhalten', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(speichereEinstellungen).mockResolvedValue({} as never);
     benutzerRolle.wert = 'admin';

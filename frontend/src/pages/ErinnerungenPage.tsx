@@ -438,7 +438,7 @@ export default function ErinnerungenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'erinnerungen');
   const offene = offeneQuery.data ?? [];
   /*
    * Zahlen nur aus einem echten Stand (LLH-1959, Muster LLH-1823 aus `MeldungenPage`): vor der

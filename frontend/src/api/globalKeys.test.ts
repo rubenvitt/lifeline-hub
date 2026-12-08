@@ -101,6 +101,8 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.einsatzVorlagen()).toEqual(['einsatz-vorlagen']);
     expect(globalKeys.bereitschaft()).toEqual(['bereitschaft']);
     expect(globalKeys.fuehrungsfunktionen()).toEqual(['fuehrungsfunktionen']);
+    expect(globalKeys.einsatzrollen()).toEqual(['einsatzrollen']);
+    expect(globalKeys.einsatzrollenKatalog()).toEqual(['einsatzrollen', 'katalog']);
   });
 
   it('Dienstfilter-Listen: barer Prefix UND beide Filter-Fächer', () => {
@@ -193,10 +195,10 @@ describe('globalKeys: Byte-Pin gegen die ersetzten Literale (LFH-307)', () => {
     expect(globalKeys.fachebene('copernicus_bilder')).toEqual(['fachebene', 'copernicus_bilder']);
   });
 
-  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 59 Prefixe und keine Dubletten', () => {
+  it('LEERLAUF-SCHUTZ: die Registry hat die gemessenen 60 Prefixe und keine Dubletten', () => {
     const werte = Object.values(GLOBAL_KEYS);
-    expect(werte).toHaveLength(59);
-    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(59);
+    expect(werte).toHaveLength(60);
+    expect(new Set(werte).size, 'zwei Properties tragen denselben Wire-String').toBe(60);
   });
 
   it('kollidiert nicht mit den einsatz-scoped Prefixen', async () => {

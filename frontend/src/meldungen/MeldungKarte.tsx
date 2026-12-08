@@ -102,11 +102,22 @@ interface MeldungKarteProps {
    */
   auftragGesperrt?: boolean;
   /**
+   * „Mit Auftrag verknüpfen“ und „Vom Auftrag lösen“ ändern nur den Verweis: der Server fordert
+   * die Freigabe der Aufträge, nicht das Schreibrecht dort (LLH-2282). Fehlt die Angabe, gilt
+   * `auftragGesperrt`.
+   */
+  auftragZuordnenGesperrt?: boolean;
+  /**
    * „Patient anlegen“ (LLH-1567, design.md D5): öffnet „Betroffene erfassen“ mit Bezug auf die
    * Meldung. Nur mit Schreibrecht; ohne Freigabe der Personen gesperrt mit Grund.
    */
   onPatientAnlegen?: (m: Meldung) => void;
-  /** Personen ohne Freigabe: „Patient anlegen“ gesperrt, die Verweise R-n nur als Text (D6). */
+  /**
+   * „Patient anlegen“ schreibt in die Personen: ohne Freigabe oder ohne das Schreibrecht dort
+   * gesperrt mit Grund (LLH-2282). Fehlt die Angabe, gilt `personenGesperrt`.
+   */
+  patientAnlegenGesperrt?: boolean;
+  /** Personen ohne Freigabe: die Verweise R-n nur als Text (D6), „Patient anlegen“ gesperrt. */
   personenGesperrt?: boolean;
   /**
    * Grund der zuletzt abgelehnten Karten-Aktion (Status, Bearbeiter, Bestätigen, Korrektur), aus
@@ -183,8 +194,10 @@ function MeldungKarte({
   funktionsOptionen,
   onAusDerLage,
   auftragGesperrt = false,
+  auftragZuordnenGesperrt = auftragGesperrt,
   onPatientAnlegen,
   personenGesperrt = false,
+  patientAnlegenGesperrt = personenGesperrt,
   fehlerGrund,
   uebernahme = null,
 }: MeldungKarteProps) {
@@ -291,7 +304,7 @@ function MeldungKarte({
         // Server lehnt einen belegten Auftrag mit Grund ab.
         ...((m.auftrag_id == null || m.is_auftrag_aufgehoben) && onAuftragVerknuepfen
           ? [
-              auftragGesperrt
+              auftragZuordnenGesperrt
                 ? {
                     key: 'av',
                     label: `Mit Auftrag verknüpfen … (${KEINE_BERECHTIGUNG})`,
@@ -309,7 +322,7 @@ function MeldungKarte({
         // aufgehoben ist (Design §5): die Herkunft eines erteilten Auftrags bleibt.
         ...(m.auftrag_id != null && m.is_auftrag_verknuepft && onAuftragLoesen
           ? [
-              auftragGesperrt
+              auftragZuordnenGesperrt
                 ? {
                     key: 'al-auftrag',
                     label: `Vom Auftrag lösen (${KEINE_BERECHTIGUNG})`,
@@ -326,7 +339,7 @@ function MeldungKarte({
         // Ein Hilfeersuchen kann mehrere Patienten haben: der Eintrag bleibt nach der ersten Anlage.
         ...(onPatientAnlegen
           ? [
-              personenGesperrt
+              patientAnlegenGesperrt
                 ? {
                     key: 'pa',
                     label: `Patient anlegen (${KEINE_BERECHTIGUNG})`,

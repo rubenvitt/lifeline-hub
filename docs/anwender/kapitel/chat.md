@@ -15,9 +15,10 @@ ist kein Tagebuch.
 Mit „@“ erwähnt eine Nachricht Mitglieder oder besetzte Funktionen; wer erwähnt ist, bekommt
 einen Hinweis.
 
-Lesen kann jedes Mitglied des Einsatzes. Schreiben können Einsatzverwaltung, Führungspersonal und
-Mitarbeit, solange der Einsatz läuft; Kanäle anlegen, Bezüge setzen und Nachrichten übernehmen
-nur Einsatzverwaltung und Führungspersonal.
+Lesen kann jedes Mitglied des Einsatzes. Nachrichten schreibt, wer im Chat erfassen darf,
+solange der Einsatz läuft; Kanäle anlegen, Bezüge setzen und Nachrichten übernehmen nur, wer im
+Chat schreiben darf. Welche Rolle welches Recht trägt, steht in
+[Rechte im Einsatz](rechte-im-einsatz.md).
 
 ## Abläufe
 
@@ -104,11 +105,12 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 
 ### Wer was darf
 
-- **Lesen** kann jedes Mitglied des Einsatzes, auch als Beobachter. Statt des Eingabefelds steht
-  dann „Nur Ansicht“ mit dem Grund „nur Einsatzverwaltung, Führungspersonal und Mitarbeit“.
-- **Schreiben** können Einsatzverwaltung, Führungspersonal und Mitarbeit. **Kanäle anlegen, Bezüge
-  setzen und Übernehmen** (auch Heraufstufen) bleiben Einsatzverwaltung und Führungspersonal
-  vorbehalten; der Mitarbeit sind sie gesperrt. Nach dem Abschluss des Einsatzes ist der Chat nur
+- **Lesen** kann jedes Mitglied des Einsatzes, auch als Beobachter. Fehlt das Erfassungsrecht,
+  steht statt des Eingabefelds „Nur Ansicht“ mit dem Grund „ohne Erfassungsrecht in Chat“.
+- **Nachrichten schreiben**, bearbeiten und löschen braucht das Erfassungsrecht im Chat; die
+  mitgelieferten Rollen Einsatzverwaltung, Führungspersonal und Mitarbeit tragen es. **Kanäle
+  anlegen, Bezüge setzen und Übernehmen** (auch Heraufstufen) braucht das Schreibrecht im Chat;
+  die mitgelieferte Mitarbeit trägt es nicht. Nach dem Abschluss des Einsatzes ist der Chat nur
   noch lesbar („Einsatz abgeschlossen“).
 - **Bearbeiten und Löschen** kann nur, wer die Nachricht geschrieben hat, auch in der Mitarbeit.
   Nachrichten anderer zeigen im Aktionsmenü diese beiden Punkte nicht.

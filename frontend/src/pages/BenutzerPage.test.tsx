@@ -1446,7 +1446,7 @@ describe('BenutzerPage', () => {
       seite();
       await waehle('Eva', 'Deaktivieren');
       const dialog = await screen.findByRole('dialog', {
-        name: 'Eva ist die letzte aktive Einsatzverwaltung',
+        name: 'Eva ist die letzte Person mit „Zugriff verwalten“',
       });
       expect(within(dialog).getByText(/Hochwasser Weser/)).toBeInTheDocument();
       // Kein zweiter Hinweis über der Tabelle: die Rückfrage ist der Ort.
@@ -1461,12 +1461,14 @@ describe('BenutzerPage', () => {
       seite();
       await waehle('Eva', 'Deaktivieren');
       const dialog = await screen.findByRole('dialog', {
-        name: 'Eva ist die letzte aktive Einsatzverwaltung',
+        name: 'Eva ist die letzte Person mit „Zugriff verwalten“',
       });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
       await waitFor(() =>
         expect(
-          screen.queryByRole('dialog', { name: 'Eva ist die letzte aktive Einsatzverwaltung' }),
+          screen.queryByRole('dialog', {
+            name: 'Eva ist die letzte Person mit „Zugriff verwalten“',
+          }),
         ).toBeNull(),
       );
       expect(gesendet).toEqual([null]);

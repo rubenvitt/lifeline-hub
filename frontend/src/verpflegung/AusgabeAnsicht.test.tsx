@@ -32,11 +32,21 @@ import {
 } from '../test/verpflegungDaten';
 import type { VerpflegungEmpfaenger, Verpflegungsstelle } from '../api/types';
 import { loadGemerkteStelle, saveGemerkteStelle } from './stellenGedaechtnis';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
   freigaben: {} as ModulFreigaben,
 }));
 vi.mock('../api/einsaetze', () => ({
@@ -141,6 +151,7 @@ beforeEach(() => {
     bezeichnung: 'Hochwasser',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
   };
   einsatz.freigaben = freigabenFixture();
   liefert([mittag()]);
@@ -588,10 +599,14 @@ describe('AusgabeAnsicht — Zustände (D1, D7)', () => {
   });
 
   it('Beobachter: Zähltasten gesperrt sichtbar, Rechtehinweis, kein „Zurücknehmen“, „Ausgabe nachtragen“ gesperrt mit Grund', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     zeige();
     await geladen();
-    const grundText = 'nur Einsatzverwaltung und Führungspersonal';
+    const grundText = 'ohne Schreibrecht in Verpflegung';
     expect(document.querySelector('[data-lfh="seiten-beschreibung"]')).toHaveTextContent(grundText);
     expect(taste('+1')).toBeDisabled();
     expect(beschreibung(taste('+1'))).toBe(grundText);
@@ -1137,7 +1152,11 @@ describe('AusgabeAnsicht — Empfänger (LLH-1055 Teil II)', () => {
   });
 
   it('Beobachter: Empfängerwahl gesperrt', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     zeige();
     await geladen();
     expect(screen.getByRole('combobox', { name: 'Empfänger' })).toBeDisabled();

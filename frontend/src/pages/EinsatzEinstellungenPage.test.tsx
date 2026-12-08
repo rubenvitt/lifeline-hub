@@ -24,6 +24,7 @@ vi.mock('../api/einsaetze', () => ({
 }));
 
 import { ladeEinsatz, ladeEinstellungen } from '../api/einsaetze';
+import { rechteFuer } from '../test/rechte';
 
 const EINSTELLUNGEN = {
   einsatz_id: 1,
@@ -77,6 +78,7 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(EINSTELLUNGEN as never);
   });
@@ -117,6 +119,7 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
 
     const { container } = rendern();
@@ -132,6 +135,7 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
 
     const { container } = rendern('/einsaetze/1/einstellungen/aufbewahrung');
@@ -155,6 +159,7 @@ describe('EinsatzEinstellungenPage (Sektions-Layout)', () => {
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as never);
 
     const { container } = rendern('/einsaetze/1/einstellungen/anzeige');

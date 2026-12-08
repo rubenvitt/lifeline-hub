@@ -1180,7 +1180,8 @@ async fn modul_freigabe_fuer(
     .await?;
     let benutzer = ctx.benutzer.clone();
     let org_id = ctx.einsatz.org_id;
-    let rolle = ctx.modul_rolle();
+    let fuehrung = ctx.modul_fuehrung();
+    // Leseweg: Sichtbarkeit der Bruchstellen; Stellen prüft das Erfassungsrecht je Art dazu.
     Ok(move |modul: &str| {
         crate::einsatz::berechtigung::modul_freigabe(
             &overrides,
@@ -1188,7 +1189,7 @@ async fn modul_freigabe_fuer(
             modul,
             &benutzer,
             org_id,
-            rolle,
+            fuehrung,
         )
         .zugriff
     })
@@ -1227,8 +1228,9 @@ pub async fn bruchstelle_stellen(
         if e.verborgen {
             return Err(AppError::Forbidden);
         }
+        // Der Antrag ist eine Erfassung im Modul seiner Art: dessen Erfassungsrecht (LLH-2282).
         if let Some(art) = &e.antrag_art {
-            ctx.fordere_modul_zugriff(
+            ctx.fordere_erfassungszugriff(
                 &state.pool,
                 crate::instanz::spiegel::bruchstelle::modul_des_antrags(art),
             )
@@ -1261,11 +1263,15 @@ pub async fn bruchstelle_alle_stellen(
     ctx: crate::einsatz::kontext::EinsatzSchreibzugriff,
 ) -> Result<Json<crate::instanz::spiegel::bruchstelle::BruchAlleErgebnis>, AppError> {
     let darf = modul_freigabe_fuer(&state, &ctx).await?;
+    // Je Antragsart wie die Einzelroute: Erfassungsrecht im Modul und dessen Freigabe (LLH-2282).
+    let darf_erfassen =
+        |modul: &str| ctx.fordere_modul_erfassen(Some(modul)).is_ok() && darf(modul);
     let ergebnis = crate::instanz::spiegel::bruchstelle::alle_stellen(
         &state.pool,
         ctx.einsatz.id,
         ctx.benutzer.id,
-        darf,
+        &darf,
+        darf_erfassen,
     )
     .await?;
     if ergebnis.gestellt > 0 {

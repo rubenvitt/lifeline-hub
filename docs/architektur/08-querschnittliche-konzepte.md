@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 08.12.2026 (Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 08.12.2026 (Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -19,23 +19,35 @@ zieht, erzwingt `tests/einsatz_kontext_guard.rs`; die Grenze gegen eine echte zw
 prüft `tests/cross_org.rs`. Wie ein System-Admin über die Org-Grenze liest und schreibt, regelt
 [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Schreibwege am Einsatz“.
 
-## 8.2 Autorisierung: Einsatzrollen und Modulrechte
+## 8.2 Autorisierung: Einsatzrollen, Rechte und Modulrechte
 
-Im Einsatz gibt es vier Rollen (`EinsatzRolle` in `src/einsatz/mod.rs`: `einsatzleitung`,
-`fuehrungspersonal`, `mitarbeit`, `beobachter`); ein gekoppeltes Gerät bekommt seine Rolle aus der
-Funktionsansicht, nicht aus einer Mitgliedschaft (`src/einsatz/kontext.rs`). Die Lese-, Schreib-
-und Modul-Gates stehen in `src/einsatz/berechtigung.rs`, die gültigen Modul-Keys in
-`src/einsatz/modul.rs` (Spiegel der Frontend-`modulRegistry.ts`, Drift-Test in
+Im Einsatz entscheiden Einzelrechte, nicht Rollennamen
+([ADR-0170](entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
+präzisiert [ADR-0005](entscheidungen/ADR-0005-einsatz-autorisierung-ueber-typisierte-extractor.md)).
+Der Rechtekatalog steht in `src/einsatz/recht.rs`: je Modul `module:<m>:write`, in Meldungen,
+Chat und ETB dazu `module:<m>:record` (Erfassen), dazu die Rechte auf den Einsatz
+(`incident:edit`, `incident:members`, `incident:leadership` …); Lesen ist kein Recht. Vier Rollen
+sind mitgeliefert (`EinsatzRolle` in `src/einsatz/mod.rs`, Mengen in `recht::mitgeliefert`); eigene
+Rollen legt der System-Admin der Organisation an (`src/einsatzrolle/`, `/api/incident-roles`). Die
+Mitgliedschaft trägt einen Abzug der Rechte, `einsatz_rolle` nur die Grundstufe; ein gekoppeltes
+Gerät bekommt seine Rechte aus der Funktionsansicht (`Funktionsansicht::rechte`). Die Gate-Typen
+(`src/einsatz/kontext.rs`) prüfen über `src/einsatz/berechtigung.rs`, die gültigen Modul-Keys
+stehen in `src/einsatz/modul.rs` (Spiegel der Frontend-`modulRegistry.ts`, Drift-Test in
 `tests/modul_override.rs`). Die effektive Modulfreigabe rechnet allein der Server; der Client
-zeigt nur an (Spec [`modul-freigabe`](../../openspec/specs/modul-freigabe/spec.md)). Wer Zugriff
-verwaltet, regelt Spec [`einsatz-zugriff`](../../openspec/specs/einsatz-zugriff/spec.md).
-Mitarbeit erfasst ohne Schreibrecht: `EinsatzErfassungszugriff` und `EinsatzErfassungsfreigabe`
-(`src/einsatz/kontext.rs`) stehen nur an einer Positivliste, Regeln in
-[ADR-0072](entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md)
-und [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Erfassungs-Gate (LLH-1817)“.
+zeigt nur an (Spec [`modul-freigabe`](../../openspec/specs/modul-freigabe/spec.md)) und fragt
+Rechte nur über `frontend/src/einsatz/schreibrecht.ts`. Wer Zugriff verwaltet, regelt Spec
+[`einsatz-zugriff`](../../openspec/specs/einsatz-zugriff/spec.md), seit LLH-2282 als Recht
+`incident:members`. Erfassen ohne Schreibrecht: `EinsatzErfassungszugriff` und
+`EinsatzErfassungsfreigabe` (`src/einsatz/kontext.rs`) stehen nur an einer Positivliste, Regeln
+in [ADR-0072](entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md)
+und [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Erfassungs-Gate (LLH-1817)“; Querwege in
+ein anderes Modul prüfen dort das Zielrecht (Abschnitt „Querwege prüfen das Zielrecht“).
 Ein Spiegel, der `mitarbeit` gegen einen älteren Führer festgehalten hat, trägt sie nach dessen
 Aufrüsten einmal nach
-([ADR-0088](entscheidungen/ADR-0088-ein-spiegel-traegt-festgehaltene-mitarbeit-einmal-beim-fuehrer-nach.md)).
+([ADR-0088](entscheidungen/ADR-0088-ein-spiegel-traegt-festgehaltene-mitarbeit-einmal-beim-fuehrer-nach.md));
+ein älteres Gegenüber ohne eigene Rollen bekommt die Grundstufe ([`src/AGENTS.md`](../../src/AGENTS.md),
+Abschnitt „Instanzkopplung“). Herleitung:
+`docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md`.
 
 ## 8.3 Fehlervertrag und Statuscodes
 

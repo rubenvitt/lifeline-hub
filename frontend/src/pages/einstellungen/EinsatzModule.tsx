@@ -14,7 +14,6 @@ import {
 } from '../../api/einsaetze';
 import { orgVorgabe } from '../../components/vorgabeText';
 import { rollenName } from './optionen';
-import { NUR_LEITUNG_ORG_ADMIN } from '../../components/nurAnsicht';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useAuth } from '../../auth/AuthContext';
 import { darfModuleVerwalten } from '../../einsatz/schreibrecht';
@@ -33,12 +32,6 @@ function orgRollenHinweis(rolle: string | null | undefined): string | undefined 
 const ORG_AUSGEBLENDET = orgVorgabe('ausgeblendet');
 
 /**
- * Grund des `RechteHinweis`: Modul-Overrides verwalten Einsatzleitung und System-Admin der
- * Einsatz-Org (LFH-995), nicht Führungspersonal — anders als die Formular-Sektionen.
- */
-const RECHTE_TEXT = NUR_LEITUNG_ORG_ADMIN;
-
-/**
  * Sektion `…/einstellungen/module` — Modul-Sichtbarkeit und Rollen-Schranke je Modul.
  *
  * Sichtbarkeit (LLH-1179, design.md D4 der Change
@@ -54,9 +47,9 @@ const RECHTE_TEXT = NUR_LEITUNG_ORG_ADMIN;
  * sie nicht.
  *
  * Andere Rechte-Achse als die Formular-Sektionen (`darfModuleVerwalten` statt
- * `darfImEinsatzSchreiben`): Modul-Overrides verwalten nur Einsatzleitung und System-Admin der
- * Einsatz-Org (Backend-Gate, LFH-995). Führungspersonal darf Einstellungen ändern, die
- * Modulsichtbarkeit nicht.
+ * `darfImEinsatzSchreiben`): Modul-Overrides verwaltet, wer das Recht `incident:modules` trägt,
+ * und der System-Admin der Einsatz-Org (Backend-Gate, LFH-995; LLH-2282). Führungspersonal darf
+ * Einstellungen ändern, die Modulsichtbarkeit nicht.
  */
 export default function EinsatzModule() {
   const { id } = useParams();
@@ -182,7 +175,7 @@ export default function EinsatzModule() {
       <SeitenHinweise
         fehler={overrideMutation.error}
         rechteFehlt={daten.istAktiv && !darfVerwalten}
-        rechteText={daten.rechteGrund(RECHTE_TEXT)}
+        rechteText={daten.rechteGrund('incident:modules')}
       />
       <Formularpaneel titel="Modul-Sichtbarkeit & Berechtigungen">
         <ModulEinstellungsListe
@@ -216,7 +209,7 @@ export default function EinsatzModule() {
           darfVerwalten={darfVerwalten}
           // Drei Ursachen, drei Wörter: ein abgeschlossener Einsatz und ein Spiegel sperren auch
           // die Einsatzleitung, ein Rollenwort widerspräche dann Seitenkopf und Band (LLH-1675).
-          rechteGrund={daten.rechteGrund(RECHTE_TEXT)}
+          rechteGrund={daten.rechteGrund('incident:modules')}
           // Nur die schreibende Zeile ist gesperrt, nur die gescheiterte markiert.
           laeuftKey={laeuftKey}
           fehlerKey={overrideMutation.isError ? overrideMutation.variables.modulKey : null}

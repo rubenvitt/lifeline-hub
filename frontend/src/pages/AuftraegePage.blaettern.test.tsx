@@ -6,6 +6,7 @@ import { App as AntApp } from 'antd';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import AuftraegePage from './AuftraegePage';
 import type { Auftrag } from '../api/types';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Das Auftragsboard blättert am Server (LFH-1071, Spec `auftraege-blaettern`): offene und
@@ -24,6 +25,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
 }));
 vi.mock('../api/befehle', () => ({

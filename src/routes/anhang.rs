@@ -1,7 +1,7 @@
 use crate::anhang::{self, AnhangAnzeige};
 use crate::app::AppState;
 use crate::einsatz::kontext::{EinsatzErfassungszugriff, EinsatzKontext, EinsatzLesezugriff};
-use crate::einsatz::modul::Chat;
+use crate::einsatz::modul::{Chat, ModulMarker};
 use crate::error::AppError;
 use crate::extract::{pruefe_herkunft, PfadParam};
 use axum::extract::{Multipart, State};
@@ -12,15 +12,22 @@ use axum::Json;
 use super::support::{anhang_antwort, original_freigeben, Fassung, FassungParam};
 
 /// Eine Datei an einer Chat-Nachricht gehört dem Chat: die modul-lose generische Route
-/// verlangt dann dessen Freigabe (LLH-2195, DATEI-02). Ungebundene und modulgebundene Dateien
-/// regeln die übrigen Prüfungen.
+/// verlangt dann dessen Freigabe (LLH-2195, DATEI-02), beim Löschen dazu das Erfassungsrecht im
+/// Chat (`loeschen = true`, LLH-2282). Ungebundene und modulgebundene Dateien regeln die übrigen
+/// Prüfungen.
 async fn fordere_chat_bei_chat_datei(
     state: &AppState,
     ctx: &EinsatzKontext,
     linker: &anhang::repo::LinkerStand,
+    loeschen: bool,
 ) -> Result<(), AppError> {
     if linker.ist_chat_gebunden() {
-        ctx.fordere_zielmodul::<Chat>(&state.pool).await?;
+        if loeschen {
+            ctx.fordere_zielmodul_erfassen::<Chat>(&state.pool).await?;
+        } else {
+            // Leseweg: Herunterladen.
+            ctx.fordere_zielmodul::<Chat>(&state.pool).await?;
+        }
     }
     Ok(())
 }
@@ -44,19 +51,18 @@ async fn fordere_hochladende_bei_ungebunden(
     Ok(())
 }
 
-/// Die Mitarbeit löscht nur selbst hochgeladene Anhänge — in jedem Linker-Zustand, auch wenn der
-/// Anhang an einer fremden Chat-Nachricht hängt (Design
+/// Wer nur erfasst und nirgends schreibt (die mitgelieferte Mitarbeit; LLH-2282,
+/// `EinsatzKontext::erfasst_nur` über alle Module), löscht nur selbst hochgeladene Anhänge — in
+/// jedem Linker-Zustand, auch wenn der Anhang an einer fremden Chat-Nachricht hängt (Design
 /// `2026-11-19-yd9hmb6c-einsatzrolle-mitarbeit`, D4). Fremde bekommen 404 wie für einen
-/// unbekannten Anhang. Andere Rollen bleiben unberührt.
-async fn fordere_hochladende_bei_mitarbeit(
+/// unbekannten Anhang. Wer schreibt, bleibt unberührt.
+async fn fordere_hochladende_beim_erfassen(
     pool: &sqlx::SqlitePool,
-    rolle: Option<crate::einsatz::EinsatzRolle>,
+    erfasst_nur: bool,
     anhang_id: i64,
     benutzer_id: i64,
 ) -> Result<(), AppError> {
-    if rolle.is_some_and(|r| r.ist_mitarbeit())
-        && anhang::repo::hochgeladen_von(pool, anhang_id).await? != Some(benutzer_id)
-    {
+    if erfasst_nur && anhang::repo::hochgeladen_von(pool, anhang_id).await? != Some(benutzer_id) {
         return Err(AppError::NotFound);
     }
     Ok(())
@@ -114,7 +120,7 @@ pub async fn herunterladen(
     if linker.ist_modul_gebunden() {
         return Err(AppError::NotFound);
     }
-    fordere_chat_bei_chat_datei(&state, &ctx, &linker).await?;
+    fordere_chat_bei_chat_datei(&state, &ctx, &linker, false).await?;
     if linker.generischer_download_gesperrt() {
         return Err(AppError::NotFound);
     }
@@ -151,8 +157,14 @@ pub async fn loeschen(
         return Err(AppError::NotFound);
     }
     let linker = anhang::repo::linker_stand(&state.pool, anhang_id).await?;
-    fordere_chat_bei_chat_datei(&state, &ctx, &linker).await?;
-    fordere_hochladende_bei_mitarbeit(&state.pool, ctx.rolle, anhang_id, ctx.benutzer.id).await?;
+    fordere_chat_bei_chat_datei(&state, &ctx, &linker, true).await?;
+    // Eine Chat-Datei löscht fremd nur, wer im Chat schreibt; sonst zählt, ob irgendwo.
+    let erfasst_nur = if linker.ist_chat_gebunden() {
+        ctx.erfasst_nur(Chat::KEY)
+    } else {
+        ctx.erfasst_nur(None)
+    };
+    fordere_hochladende_beim_erfassen(&state.pool, erfasst_nur, anhang_id, ctx.benutzer.id).await?;
     // Ein modulgebundener Anhang wird in seinem Modul entfernt (Soft-Delete mit ETB-Nachweis) oder
     // gar nicht (ETB: nur per Schwärzung). Der generische Hard-Delete umginge das → 422.
     if let Some(modul) = linker.modul {

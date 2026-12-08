@@ -13,8 +13,10 @@ werden, welche Fristen gelten und wer welche Module sieht. Jede Einstellung gilt
 Einsatz. Was hier leer bleibt, übernimmt die Vorgabe der Organisation aus der Verwaltung, und
 fehlt auch die, die Vorgabe des Systems.
 
-Bedient wird das Modul von der Einsatzverwaltung und dem Führungspersonal, die Reiter „Module“ und
-„Zugriff“ nur von der Einsatzverwaltung. Der Reiter „Ablösung“ legt das Schichtmodell fest, nach dem
+Bedient wird das Modul mit dem Recht „Kopfdaten und Einstellungen“ (mitgeliefert: Einsatzverwaltung
+und Führungspersonal), der Reiter „Module“ mit „Module ein- und ausblenden“, der Reiter „Zugriff“
+mit „Zugriff verwalten“ (beide mitgeliefert nur bei der Einsatzverwaltung). Der Reiter „Ablösung“
+legt das Schichtmodell fest, nach dem
 die Ablösung des Einsatzes rechnet (Kapitel [Ablösung](abloesung.md)), dazu Höchstdienst und
 Mindestruhe, gegen die Schichtplan, Kräfteübersicht und Personalliste prüfen. Der Reiter „Kennzahlen“
 wählt, was Platz 3 der Kennzahlen im Lagebild zeigt, und schaltet die Reihe für den
@@ -67,7 +69,7 @@ leert, stellt es auf die Vorgabe zurück.
 
 ### Das Schichtmodell des Einsatzes festlegen
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Schreibrecht in „Ablösung“ (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Ablösung“ öffnen. Unter „Schichtmodell des Einsatzes“ steht die Vorgabe des
    Einsatzes mit Bezeichnung, Regel, Vorwarnung, Planungsvorlauf und laufenden Schichten.
@@ -88,7 +90,7 @@ gespeichert“.
 
 ### Die Schichtlänge je Abschnitt vorgeben
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Schreibrecht in „Ablösung“ (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Ablösung“ öffnen. Unter „Schichtlänge je Abschnitt“ steht je Abschnitt seine
    Schichtlänge, etwa „6 h · 2 laufend“, oder „keine Vorgabe“.
@@ -101,7 +103,7 @@ ihr folgen, rechnen neu; Schichten mit eigener Schichtlänge bleiben (Kapitel
 
 ### Dienst und Ruhe festlegen
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Schreibrecht in „Ablösung“ (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Ablösung“ öffnen. Unter „Dienst und Ruhe“ stehen „Höchstdienst“ und
    „Mindestruhe“. Gilt die Vorgabe, steht sie mit dem Zusatz, etwa „12 h (Vorgabe)“.
@@ -119,7 +121,7 @@ Die App meldet „Dienst und Ruhe gespeichert“ bzw. „Vorgaben wiederhergeste
 
 ### Richtwerte für die Unterkunft anpassen
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Recht „Kopfdaten und Einstellungen“ (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Unterkunft“ öffnen. Jede Zeile nennt einen Richtwert des Rechners „Unterkunft
    planen“, gruppiert nach „Schlafen“, „Sanitär“, „Gesundheit“, „Ver- und Entsorgung“,
@@ -132,7 +134,7 @@ kommt („Einsatz“, „Organisation“ oder „Vorgabe“), und die Vorgabe de
 
 ### Nachforderungen im Lagebild zeigen
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Schreibrecht in einem Modul (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Kennzahlen“ öffnen.
 2. „Nachforderungen offen auf Platz 3“ einschalten. Platz 3 der Kennzahlen im Lagebild zeigt dann
@@ -143,7 +145,7 @@ Jede Änderung gilt sofort, ohne „Speichern“.
 
 ### Lagebild für den Sanitätsdienst zuschneiden
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Schreibrecht in einem Modul (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Kennzahlen“ öffnen.
 2. „Reihe Sanitätsdienst“ einschalten. Das Lagebild zeigt dann Kontakte, letzte Stunde, in
@@ -156,7 +158,7 @@ Ein Einsatz, der mit der Einsatzart Sanitätsdienst angelegt wird, etwa über di
 
 ### Eingänge für Funktionen still stellen
 
-Für Einsatzverwaltung und Führungspersonal:
+Mit dem Recht „Kopfdaten und Einstellungen“ (mitgeliefert: Einsatzverwaltung und Führungspersonal):
 
 1. Den Reiter „Benachrichtigungen“ öffnen. Unter „Still je Funktion“ steht je Eingang eine Zeile,
    etwa „Neuer Auftrag“ oder „Neuer Lagebericht“.
@@ -170,7 +172,7 @@ vorher.
 
 ### Module ausblenden oder auf eine Rolle beschränken
 
-Für die Einsatzverwaltung:
+Mit dem Recht „Module ein- und ausblenden“ (mitgeliefert: die Einsatzverwaltung):
 
 1. Den Reiter „Module“ öffnen.
 2. Unter „Modul filtern“ einen Teil des Modulnamens eintippen.
@@ -203,8 +205,8 @@ dann „Datei in …“ mit dem Namen der Ablage.
 
 ### Speicherbelegung
 
-Die Zahl oben ist dieselbe, nach der der Server „Viel Speicher belegt“ an die Einsatzverwaltung
-schickt: alle Dateien des Einsatzes, auch weich entfernte und noch nicht zugeordnete Uploads.
+Die Zahl oben ist dieselbe, nach der der Server „Viel Speicher belegt“ an alle mit „Zugriff
+verwalten“ schickt: alle Dateien des Einsatzes, auch weich entfernte und noch nicht zugeordnete Uploads.
 Jede Datei zählt in genau einer Ablage, die Summe der Ablagen ist die Zahl oben.
 
 - **Entfernt, noch gespeichert:** Dateien, die an Dokumenten, Personen, Schäden, Tieren oder
@@ -325,11 +327,12 @@ führt.
 
 - **Ausgeblendet** fehlt ein Modul in der Navigation aller Personen und ist für sie gesperrt.
   Nur System-Admins erreichen es noch über seine Adresse; in ihrer Navigation fehlt es ebenso.
-- **„Führung im Einsatz“** lässt die Einsatzverwaltung, das Führungspersonal, Führungskräfte der
-  Organisation und System-Admins in das Modul. Beobachter und Mitarbeit bleiben draußen, ebenso
-  gekoppelte Geräte: ein Gerät arbeitet an einer Stelle und zählt nicht als Führung. Wer als
-  Einsatzverwaltung ein Modul der Führung vorbehalten will, wählt diese Stufe; damit sperrt sie sich nicht selbst
-  aus.
+- **„Führung im Einsatz“** lässt alle mit dem Recht „Zur Führung gehören“ (mitgeliefert:
+  Einsatzverwaltung und Führungspersonal), Führungskräfte der Organisation und System-Admins in das
+  Modul. Beobachter und Mitarbeit bleiben draußen, ebenso gekoppelte Geräte: ein Gerät arbeitet an
+  einer Stelle und zählt nicht als Führung. Wer als Einsatzverwaltung ein Modul der Führung
+  vorbehalten will, wählt diese Stufe; damit sperrt sie sich nicht selbst aus. Eine eigene Rolle
+  ohne „Zur Führung gehören“ bleibt draußen ([Einsatzrollen](einsatzrollen.md)).
 - **„Führungskraft der Organisation“** lässt nur Führungskräfte der Organisation und
   System-Admins in das Modul. Gemeint ist die Rolle in der Organisation, nicht die im Einsatz:
   Einsatzverwaltung und Führungspersonal ohne diese Organisationsrolle bleiben draußen.
@@ -352,23 +355,27 @@ die Organisation selbst ausblendet, bleibt auch mit Vorlage ausgeblendet.
 
 ### Wer was darf
 
-- „Allgemein“, „Verhalten & Automatik“ und die Aufbewahrungs-Dauer ändern die Einsatzverwaltung,
-  das Führungspersonal und System-Admins der Organisation des Einsatzes.
-- „Module“ ändern nur die Einsatzverwaltung und System-Admins der Organisation des Einsatzes.
+- „Allgemein“ und „Verhalten & Automatik“ ändert, wer das Recht „Kopfdaten und Einstellungen“
+  hat, die Aufbewahrungs-Dauer, wer das Recht „Fristen“ hat; dazu System-Admins der Organisation
+  des Einsatzes. „Kopfdaten und Einstellungen“ tragen mitgeliefert Einsatzverwaltung und
+  Führungspersonal, „Fristen“ nur die Einsatzverwaltung.
+- „Module“ ändert, wer das Recht „Module ein- und ausblenden“ hat (mitgeliefert: die
+  Einsatzverwaltung), sowie System-Admins der Organisation des Einsatzes.
   Die Hinweise „Vorgabe der Organisation: …“ in „Module“ sieht jede Person, die im Einsatz
   mitarbeitet oder zur Organisation des Einsatzes gehört, auch ohne Rolle in der Organisation.
-- „Zugriff“ bedient nur die Einsatzverwaltung eines laufenden Einsatzes, auch ein System-Admin nur
-  mit dieser Rolle. Hat der Einsatz keine aktive Einsatzverwaltung mehr, bestimmt ein System-Admin der
-  Organisation dort eine neue ([Rechte im Einsatz](rechte-im-einsatz.md)).
-- „Ablösung“ ändern die Einsatzverwaltung und das Führungspersonal eines laufenden Einsatzes, wie
-  die Schichtlänge eines Abschnitts; ein System-Admin ohne Rolle im Einsatz sieht sie nur.
+- „Zugriff“ bedient in einem laufenden Einsatz nur, wer dort „Zugriff verwalten“ darf, auch ein
+  System-Admin nur mit diesem Recht. Verwaltet dort niemand Erreichbares mehr den Zugriff,
+  bestimmt ein System-Admin oder eine Führungskraft der Organisation im Notweg eine weitere
+  Einsatzverwaltung ([Rechte im Einsatz](rechte-im-einsatz.md)).
+- „Ablösung“ ändert, wer im laufenden Einsatz das Schreibrecht in „Ablösung“ hat, wie die
+  Schichtlänge eines Abschnitts; ein System-Admin ohne Rolle im Einsatz sieht sie nur.
   Das gilt für das Schichtmodell, die Schichtlänge je Abschnitt und „Dienst und Ruhe“.
-- „Unterkunft“ ändern die Einsatzverwaltung, das Führungspersonal und System-Admins der
+- „Unterkunft“ ändert, wer das Recht „Kopfdaten und Einstellungen“ hat, sowie System-Admins der
   Organisation des Einsatzes, solange er läuft; alle anderen sehen die Werte nur.
-- „Kennzahlen“ ändern die Einsatzverwaltung und das Führungspersonal eines laufenden Einsatzes, wie
-  die Pegel; ein System-Admin ohne Rolle im Einsatz sieht den Schalter nur.
-- „Benachrichtigungen“ ändern die Einsatzverwaltung, das Führungspersonal und System-Admins der
-  Organisation des Einsatzes, solange er läuft. Wer den Einsatz sieht, sieht die Liste; an den
+- „Kennzahlen“ ändert, wer im laufenden Einsatz in irgendeinem Modul schreiben darf, wie die
+  Pegel; ein System-Admin ohne Rolle im Einsatz sieht den Schalter nur.
+- „Benachrichtigungen“ ändert, wer das Recht „Kopfdaten und Einstellungen“ hat, sowie
+  System-Admins der Organisation des Einsatzes, solange er läuft. Wer den Einsatz sieht, sieht die Liste; an den
   Zeilen steht dann „nur lesen“ bzw. nach dem Abschluss „Einsatz abgeschlossen“.
 - „Anzeige“ bedient jede Person, die den Einsatz sieht, auch ohne Schreibrecht und im
   abgeschlossenen Einsatz: Die Wahl gilt nur für das eigene Gerät.

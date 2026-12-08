@@ -25,7 +25,11 @@ import {
   type ModulEintrag,
 } from './modulRegistry';
 import ModulGesperrt from './ModulGesperrt';
-import { darfImEinsatzSchreiben, darfModuleVerwalten } from './schreibrecht';
+import {
+  darfImEinsatzSchreiben,
+  darfModuleVerwalten,
+  mitgliedVerwaltetModule,
+} from './schreibrecht';
 import { Status, UebungsBand, UebungsMarke } from '../components/instrument';
 import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
 import IosPushHubBand from '../instanz/IosPushHubBand';
@@ -701,7 +705,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             <EinsatzAnzeigeProvider einsatzId={einsatzId}>
               <AlarmZentrale
                 einsatzId={einsatzId}
-                darfSichten={darfImEinsatzSchreiben(einsatz)}
+                darfSichten={darfImEinsatzSchreiben(einsatz, 'meldungen')}
                 eingaengeUngelesen={ungelesen}
                 modulFreigaben={modulFreigaben}
               />
@@ -946,7 +950,8 @@ function GesperrtesModul({
     queryKey: einsatzKeys.einstellungen(einsatzId),
     queryFn: () => ladeEinstellungen(einsatzId),
   });
-  // Wen man fragt (LLH-1819): die Mitglieder mit Rolle Einsatzleitung. Nur wer nicht selbst
+  // Wen man fragt (LLH-1819): die Mitglieder, die Module freigeben (`incident:modules`, LLH-2282).
+  // Nur wer nicht selbst
   // freigibt, braucht sie. Lädt die Liste noch oder scheitert sie (etwa ohne Netz), steht der Satz
   // ohne Namen.
   const mitgliederQuery = useQuery({
@@ -955,7 +960,7 @@ function GesperrtesModul({
     enabled: !darfFreigabenVerwalten,
   });
   const einsatzleitung = mitgliederQuery.data
-    ?.filter((m) => m.einsatz_rolle === 'einsatzleitung')
+    ?.filter(mitgliedVerwaltetModule)
     .map((m) => m.anzeigename);
   const ziel = freiesRueckwegModul(freigaben, data?.standard_modul);
   return (

@@ -18,6 +18,7 @@ import {
   wahlNachStichwort,
 } from './einsatzVorlageWahlKern';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Einsatz-Vorlage im Anlegedialog (LLH-1375, Spec `einsatz-vorlagen`, „Der Anlegedialog bietet die
@@ -80,6 +81,7 @@ function setup(vorlagen: EinsatzVorlage[] = VORLAGEN) {
           status: 'aktiv',
           begonnen_at: '2026-05-23 09:00:00',
           meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
         },
         { status: 201 },
       );

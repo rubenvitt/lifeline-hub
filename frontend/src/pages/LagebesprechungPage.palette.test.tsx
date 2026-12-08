@@ -10,6 +10,7 @@ import type { TastaturAktionen } from '../command-palette/typen';
 import LagebesprechungPage from './LagebesprechungPage';
 import { benutzerFixture, freigabenFixture } from '../test/fixtures';
 import { FakeEventSource } from '../test/eventSource';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * „Neue Zeile" der Seite Lagebesprechung (seit LLH-1111, vorher Stab-Seite) mit demselben
@@ -39,6 +40,7 @@ const einsatzAktiv = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   meine_sachgebiete: [],
   org_id: 5,
   begonnen_at: '2026-06-11 05:00:00',
@@ -105,7 +107,7 @@ describe('LagebesprechungPage · „Neue Zeile" in der Kommandopalette', () => {
 
   it('bietet sie dem Beobachter NICHT an', async () => {
     const u = userEvent.setup();
-    render({ ...einsatzAktiv, meine_rolle: 'beobachter' });
+    render({ ...einsatzAktiv, meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') });
     await standGeladen();
     await u.keyboard('{Control>}k{/Control}');
     // Positivhälfte: die Palette ist offen (ihr Eingabefeld trägt `role="combobox"`) — sonst

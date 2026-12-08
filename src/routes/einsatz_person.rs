@@ -7,6 +7,7 @@ use crate::einsatz::kontext::{
     EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzSchreibfreigabe, EinsatzSchreibzugriff,
 };
 use crate::einsatz::modul::Personen;
+use crate::einsatz::recht::{Datenschutz, EinsatzRecht};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 use crate::extract::PfadParam;
@@ -496,8 +497,9 @@ pub async fn anlegen(
         // „Zur UHS“ bucht den Kontakt bei der Anlage in den Eingang einer aktiven UHS.
         return Err(AppError::Forbidden);
     }
+    // Der Eintritt in den Eingang belegt die UHS: Schreibrecht dort (LLH-2282).
     if body.uhs_id.is_some() {
-        ctx.fordere_modul_zugriff(&state.pool, "unfallhilfsstellen")
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Unfallhilfsstellen>(&state.pool)
             .await?;
     }
     // Aufnahme an der Betreuungsstelle (LFH-1041, Spec `funktionsansichten`): im selben Schritt
@@ -596,7 +598,7 @@ pub async fn anlegen(
                 "Eine RTW-Anforderung braucht eine client_id".into(),
             ));
         }
-        ctx.fordere_zielmodul::<crate::einsatz::modul::Meldungen>(&state.pool)
+        ctx.fordere_zielmodul_erfassen::<crate::einsatz::modul::Meldungen>(&state.pool)
             .await?;
     }
     crate::routes::support::fordere_offline_queue_benutzer(&headers, ctx.benutzer.id)?;
@@ -823,6 +825,7 @@ pub async fn anlegen(
         repo::pruefe_versorgende_einheit(&state.pool, einsatz_id, einheit_id).await?;
     }
     if let Some(meldung_id) = body.meldung_id {
+        // Leseweg: Verweis auf die Meldung.
         ctx.fordere_zielmodul::<crate::einsatz::modul::Meldungen>(&state.pool)
             .await?;
         // Ein Gerät verknüpft nur, was es lesen darf: Meldungen in seiner Ansicht und davon nur
@@ -2135,15 +2138,15 @@ pub async fn bestaetiger(
 }
 
 /// GET /api/incidents/{id}/persons/{pid}/audit — Lese-Audit der Person, samt den Listenzugriffen
-/// aus ihrem Erfassungsfenster (LFH-916, design.md D3). Nur Einsatzleitung. Selbst NICHT
-/// auditiert (kein detail-Eintrag).
+/// aus ihrem Erfassungsfenster (LFH-916, design.md D3). Nur mit `incident:privacy` (LLH-2282;
+/// mitgeliefert nur die Einsatzleitung). Selbst NICHT auditiert (kein detail-Eintrag).
 pub async fn audit(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Personen>,
     PfadParam((_eid, person_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<ZugriffAnzeige>>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     // Existenz der Person sicherstellen (404 statt leerer Liste bei Tippfehler).
     repo::laden(&state.pool, einsatz_id, person_id).await?;
     Ok(Json(
@@ -2153,12 +2156,12 @@ pub async fn audit(
 
 /// GET /api/incidents/{id}/persons/list-accesses — Zugriffe auf die ganze Personenliste
 /// (Export, Druck), neueste zuerst (LFH-916, Spec `personen-zugriffsprotokoll`). Gate wie
-/// `audit`: nur Einsatzleitung, selbst NICHT auditiert.
+/// `audit`: nur mit `incident:privacy`, selbst NICHT auditiert.
 pub async fn listenzugriffe(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Personen>,
 ) -> Result<Json<Vec<ZugriffAnzeige>>, AppError> {
-    ctx.fordere_einsatzleitung()?;
+    ctx.fordere_recht(EinsatzRecht::Privacy)?;
     Ok(Json(
         audit_repo::liste_listenweit(&state.pool, ctx.einsatz.id).await?,
     ))
@@ -2211,7 +2214,7 @@ fn is_pass_profile(params: &ExportParams) -> Result<bool, AppError> {
 /// Personen. **Schreibt einen `export`-Audit-Eintrag** (person_id = NULL).
 ///
 /// Mit `?profile=pass` (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): die PASS-Liste als
-/// CSV für Excel, nur für die Einsatzleitung (ein Gerät ist es nie), erst der
+/// CSV für Excel, nur mit `incident:privacy` (ein Gerät hat es nie), erst der
 /// `pass_export`-Eintrag, dann die Daten.
 pub async fn export(
     State(state): State<AppState>,
@@ -2221,7 +2224,7 @@ pub async fn export(
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
     if is_pass_profile(&params)? {
-        ctx.fordere_einsatzleitung()?;
+        ctx.fordere_recht(EinsatzRecht::Privacy)?;
         audit_repo::create(
             &state.pool,
             einsatz_id,
@@ -2267,7 +2270,7 @@ pub async fn druck(
 ) -> Result<Response, AppError> {
     let einsatz_id = ctx.einsatz.id;
     if is_pass_profile(&params)? {
-        ctx.fordere_einsatzleitung()?;
+        ctx.fordere_recht(EinsatzRecht::Privacy)?;
         audit_repo::create(&state.pool, einsatz_id, None, ctx.benutzer.id, "pass_druck").await?;
         return Ok(
             Json(crate::person::pass::pass_liste(&state.pool, einsatz_id).await?).into_response(),
@@ -2319,8 +2322,9 @@ pub struct VerbleibBody {
 /// Schreibberechtigt + aktiv. Cache-Kurzform via `VerbleibArt::kurzform`. Pseudonyme ETB-Spur + SSE.
 ///
 /// LFH-674 (design.md D2): ein Verweis auf eine Betreuungsstelle wird in fester Reihenfolge
-/// geprüft — 422 bei anderer Art als `notunterkunft`, 403 ohne Lesezugriff auf das Modul
-/// Betreuung (VOR jedem Lesen der Stelle, sonst verrieten 404/409 ihre Existenz), 404 bei
+/// geprüft — 422 bei anderer Art als `notunterkunft`, 403 ohne Freigabe oder Schreibrecht des
+/// Moduls Betreuung (LLH-2282; VOR jedem Lesen der Stelle, sonst verrieten 404/409 ihre
+/// Existenz), 404 bei
 /// fremder/unbekannter Stelle, 409 bei stornierter. Eine geschlossene Stelle ist erlaubt
 /// (Entscheidung 24.09.2026: ein Verbleib wird oft nachgetragen). Der Server setzt keinen
 /// Stellennamen in Ziel, Kurzform oder ETB.
@@ -2403,12 +2407,9 @@ pub async fn verbleib(
                 "Eine Betreuungsstelle gibt es nur beim Verbleib Notunterkunft".into(),
             ));
         }
-        ctx.fordere_modul_zugriff(
-            &state.pool,
-            <crate::einsatz::modul::Betreuung as crate::einsatz::modul::ModulMarker>::KEY
-                .expect("Betreuung ist an ein Modul gebunden"),
-        )
-        .await?;
+        // Die Aufnahme belegt die Stelle (Belegung der Betreuung): Schreibrecht dort (LLH-2282).
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Betreuung>(&state.pool)
+            .await?;
         let stelle =
             crate::betreuung::repo::stelle_laden(&state.pool, einsatz_id, stelle_id).await?;
         if stelle.storniert_at.is_some() {
@@ -2847,7 +2848,7 @@ pub struct EntscheidungBody {
 /// ETB-Spur. SSE für beide beteiligten Personen.
 pub async fn abgleich_entscheiden(
     State(state): State<AppState>,
-    ctx: EinsatzLeitungszugriff<Personen>,
+    ctx: EinsatzLeitungszugriff<Datenschutz, Personen>,
     PfadParam((_eid, person_id, abgleich_id)): PfadParam<(i64, i64, i64)>,
     JsonBody(body): JsonBody<EntscheidungBody>,
 ) -> Result<Json<AbgleichAnzeige>, AppError> {

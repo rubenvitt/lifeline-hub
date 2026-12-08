@@ -24,7 +24,7 @@ function kontext(over: Partial<BefehlKontext> = {}): BefehlKontext {
     benutzer: fuehrungskraft,
     einsaetze: [],
     freigaben: freigabenFixture(),
-    darfSchreibenImEinsatz: true,
+    darfSchreibenIn: () => true,
     navigate: vi.fn(),
     setThemeModus: vi.fn(),
     setDichte: vi.fn(),
@@ -336,7 +336,7 @@ describe('baueBefehle — Schnellaktionen', () => {
     const hat = (k: BefehlKontext) =>
       baueBefehle(k).some((x) => x.id === 'aktion:infotelefon-anruf');
     expect(hat(kontext())).toBe(true);
-    expect(hat(kontext({ darfSchreibenImEinsatz: false }))).toBe(false);
+    expect(hat(kontext({ darfSchreibenIn: () => false }))).toBe(false);
     expect(hat(kontext({ freigaben: freigabenFixture({ infotelefon: { zugriff: false } }) }))).toBe(
       false,
     );
@@ -382,7 +382,7 @@ describe('baueBefehle — Schnellaktionen', () => {
       );
     });
     it('fehlt ohne Schreibrecht im Einsatz', () => {
-      const b = baueBefehle(kontext({ darfSchreibenImEinsatz: false }));
+      const b = baueBefehle(kontext({ darfSchreibenIn: () => false }));
       expect(b.some((x) => x.id === ID)).toBe(false);
     });
     it('fehlt, wenn die Lagekarte nicht freigegeben ist', () => {
@@ -416,14 +416,14 @@ describe('baueBefehle — Schnellaktionen', () => {
     expect(baueBefehle(kontext()).some((x) => x.id === 'aktion:etb')).toBe(true);
   });
   /**
-   * „Mitglied aufnehmen“ (LFH-1170, Spec `einsatz-zugriff`): Mitglieder aufnehmen darf nur die
-   * Einsatzleitung eines laufenden Einsatzes. `darfSchreibenImEinsatz` schließt Führungspersonal
-   * ein und reicht deshalb nicht.
+   * „Mitglied aufnehmen“ (LFH-1170, Spec `einsatz-zugriff`): Mitglieder aufnehmen darf nur, wer
+   * den Zugriff eines laufenden Einsatzes verwaltet (`incident:members`, LLH-2282). Schreibrecht in
+   * den Modulen (Führungspersonal) reicht nicht.
    */
   describe('Mitglied aufnehmen (LFH-1170)', () => {
     const ID = 'aktion:mitglied-aufnehmen';
     it('springt für die Einsatzleitung in die Personenauswahl der Sektion „Zugriff“', () => {
-      const k = kontext({ darfEinsatzLeiten: true });
+      const k = kontext({ darfZugriffVerwalten: true });
       const b = baueBefehle(k);
       const zeile = b.find((x) => x.id === ID)!;
       expect(zeile.label).toBe('Mitglied aufnehmen');
@@ -433,7 +433,7 @@ describe('baueBefehle — Schnellaktionen', () => {
       expect(k.navigate).toHaveBeenCalledWith('/einsaetze/5/einstellungen/zugriff?neu=1');
     });
     it('steht hinter den älteren Zeilen; die übrigen behalten ihre Reihenfolge', () => {
-      const ids = baueBefehle(kontext({ darfEinsatzLeiten: true }))
+      const ids = baueBefehle(kontext({ darfZugriffVerwalten: true }))
         .map((x) => x.id)
         .filter((id) => id.startsWith('aktion:'));
       // Hinter „Gefahrengebiet zeichnen“, vor der jüngeren Zeile „Anruf erfassen“ (LLH-1127).
@@ -444,22 +444,22 @@ describe('baueBefehle — Schnellaktionen', () => {
           .filter((id) => id.startsWith('aktion:')),
       );
     });
-    it('fehlt ohne Leitungsrecht, auch mit Schreibrecht (Führungspersonal)', () => {
+    it('fehlt ohne das Recht, den Zugriff zu verwalten, auch mit Schreibrecht (Führungspersonal)', () => {
       expect(baueBefehle(kontext()).some((x) => x.id === ID)).toBe(false);
-      expect(baueBefehle(kontext({ darfEinsatzLeiten: false })).some((x) => x.id === ID)).toBe(
+      expect(baueBefehle(kontext({ darfZugriffVerwalten: false })).some((x) => x.id === ID)).toBe(
         false,
       );
     });
-    it('fehlt ohne Schreibrecht im Einsatz (abgeschlossen)', () => {
-      const b = baueBefehle(kontext({ darfSchreibenImEinsatz: false, darfEinsatzLeiten: true }));
-      expect(b.some((x) => x.id === ID)).toBe(false);
+    it('braucht kein Schreibrecht in einem Modul: das Recht, den Zugriff zu verwalten, genügt', () => {
+      const b = baueBefehle(kontext({ darfSchreibenIn: () => false, darfZugriffVerwalten: true }));
+      expect(b.some((x) => x.id === ID)).toBe(true);
     });
     it('„person“ führt auch für die Einsatzleitung zuerst zur Erfassung, nicht in den Zugriff', () => {
-      const b = baueBefehle(kontext({ darfEinsatzLeiten: true }));
+      const b = baueBefehle(kontext({ darfZugriffVerwalten: true }));
       expect(ordneTreffer(filtereBefehle(b, 'person'), 'person')[0]?.id).toBe('aktion:personen');
     });
     it('findet sich über „mitglied“ und „zugriff“', () => {
-      const b = baueBefehle(kontext({ darfEinsatzLeiten: true }));
+      const b = baueBefehle(kontext({ darfZugriffVerwalten: true }));
       for (const q of ['mitglied aufnehmen', 'zugriff']) {
         expect(ordneTreffer(filtereBefehle(b, q), q)[0]?.id).toBe(ID);
       }
@@ -468,10 +468,10 @@ describe('baueBefehle — Schnellaktionen', () => {
   /**
    * Erfassen ohne Schreibrecht (LLH-2006): Die Einsatzrolle Mitarbeit erfasst ETB-Einträge und
    * Meldungen, sonst nichts (LLH-1817). Am Spiegel stellt die Schreibrolle dort einen Antrag. In
-   * beiden Fällen ist `darfErfassen` gesetzt, `darfSchreibenImEinsatz` nicht.
+   * beiden Fällen sagt `darfErfassenIn` ja, `darfSchreibenIn` nein.
    */
   describe('Erfassen ohne Schreibrecht (LLH-2006)', () => {
-    const nurErfassen = () => kontext({ darfSchreibenImEinsatz: false, darfErfassen: true });
+    const nurErfassen = () => kontext({ darfSchreibenIn: () => false, darfErfassenIn: () => true });
     const aktionen = (k: BefehlKontext) =>
       baueBefehle(k)
         .map((x) => x.id)
@@ -492,19 +492,36 @@ describe('baueBefehle — Schnellaktionen', () => {
       expect(aktionen({ ...nurErfassen(), freigaben })).toEqual(['aktion:etb']);
     });
     it('ohne Erfassungs- und Schreibrecht bleibt die Gruppe leer (Beobachter)', () => {
-      expect(aktionen(kontext({ darfSchreibenImEinsatz: false, darfErfassen: false }))).toEqual([]);
+      expect(
+        aktionen(kontext({ darfSchreibenIn: () => false, darfErfassenIn: () => false })),
+      ).toEqual([]);
     });
-    it('mit Schreibrecht stehen beide Zeilen auch ohne gesetztes `darfErfassen`', () => {
+    it('mit Schreibrecht stehen beide Zeilen auch ohne gesetztes `darfErfassenIn`', () => {
       const ids = aktionen(kontext());
       expect(ids).toContain('aktion:etb');
       expect(ids).toContain('aktion:meldung-erfassen');
     });
   });
-  it('versteckt ALLE Schnellaktionen wenn darfSchreibenImEinsatz=false (Beobachter/abgeschlossen)', () => {
-    const b = baueBefehle(kontext({ darfSchreibenImEinsatz: false }));
+  it('versteckt ALLE Schnellaktionen ohne Schreibrecht in jedem Modul (Beobachter/abgeschlossen)', () => {
+    const b = baueBefehle(kontext({ darfSchreibenIn: () => false }));
     expect(b.some((x) => x.id.startsWith('aktion:'))).toBe(false);
     // Modul-Navigation bleibt trotzdem sichtbar
     expect(b.some((x) => x.id === 'modul:etb')).toBe(true);
+  });
+  it('eine eigene Rolle sieht nur die Schnellaktionen der Module, in denen sie schreibt (LLH-2282)', () => {
+    const schreibtIn = new Set(['etb', 'schaeden']);
+    const ids = baueBefehle(kontext({ darfSchreibenIn: (m) => schreibtIn.has(m) }))
+      .map((x) => x.id)
+      .filter((id) => id.startsWith('aktion:'));
+    expect(ids).toEqual(['aktion:etb', 'aktion:schaeden']);
+  });
+  it('„Lagemeldung erfassen“ fragt das Schreibrecht in den Meldungen, nicht in den Lagemeldungen', () => {
+    const lagemeldung = (schreibtIn: string) =>
+      baueBefehle(kontext({ darfSchreibenIn: (m) => m === schreibtIn })).some(
+        (x) => x.id === 'aktion:lagemeldung-erfassen',
+      );
+    expect(lagemeldung('meldungen')).toBe(true);
+    expect(lagemeldung('lagemeldungen')).toBe(false);
   });
 });
 
@@ -1180,7 +1197,7 @@ describe('baueBefehle — Einsatzbericht (LFH-726)', () => {
 
   it('steht auch für Beobachter da: der Bericht prüft die Rechte je Quelle selbst', () => {
     expect(
-      baueBefehle(kontext({ darfSchreibenImEinsatz: false })).some(
+      baueBefehle(kontext({ darfSchreibenIn: () => false })).some(
         (x) => x.id === 'sprung:einsatzbericht',
       ),
     ).toBe(true);

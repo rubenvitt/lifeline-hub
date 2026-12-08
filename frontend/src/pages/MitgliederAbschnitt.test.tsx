@@ -13,6 +13,7 @@ import { kopfFilterWaehlen, openKopfFilter } from '../test/kopfFilter';
 import { ort, Ortsfuehler } from '../test/ortsfuehler';
 import { setzeViewportBreite } from '../test/viewport';
 import { bestaetigeVerwerfen, dialogOhneRueckfrage } from '../test/verwerfen';
+import { eigeneRolle, mitgelieferteRollen, rechteFuer } from '../test/rechte';
 
 // Katalog und Besetzung stehen fest, statt über das Netz zu kommen (LFH-549).
 vi.mock('../fuehrung/useFunktionsVorschlaege', async () => ({
@@ -38,6 +39,7 @@ function mitglied(over: Partial<Record<string, unknown>> = {}) {
     anzeigename: 'Eva Einsatz',
     benutzername: 'eva',
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-05-23 10:00:00',
     aktiv: true,
     ...over,
@@ -197,6 +199,7 @@ describe('MitgliederAbschnitt', () => {
     expect(gespeichert).toEqual([
       {
         einsatz_rolle: 'fuehrungspersonal',
+
         fuehrungsfunktion: null,
         fuehrungsstelle: 'Florian Leitung',
       },
@@ -210,6 +213,7 @@ describe('MitgliederAbschnitt', () => {
     await waitFor(() => expect(gespeichert).toHaveLength(2));
     expect(gespeichert[1]).toEqual({
       einsatz_rolle: 'fuehrungspersonal',
+
       fuehrungsfunktion: null,
       fuehrungsstelle: null,
     });
@@ -284,7 +288,12 @@ describe('MitgliederAbschnitt', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(gespeichert).toEqual([
-      { einsatz_rolle: 'fuehrungspersonal', fuehrungsfunktion: 's2', fuehrungsstelle: null },
+      {
+        einsatz_rolle: 'fuehrungspersonal',
+
+        fuehrungsfunktion: 's2',
+        fuehrungsstelle: null,
+      },
     ]);
     expect(
       screen.getByRole('button', { name: 'Führungsstelle für Eva Einsatz bearbeiten' }),
@@ -415,6 +424,7 @@ describe('MitgliederAbschnitt', () => {
         anzeigename: name,
         benutzername: name.toLowerCase(),
         einsatz_rolle: 'einsatzleitung',
+        rechte: rechteFuer('einsatzleitung'),
       });
     const keinToast = () =>
       expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
@@ -494,6 +504,8 @@ describe('MitgliederAbschnitt', () => {
       const lea = await zeile('Lea');
       const knopf = within(lea).getByRole('button', { name: 'Entfernen' });
       expect(knopf).toBeDisabled();
+      // Nach dem Recht, nicht nach der Rolle (LLH-2282).
+      expect(LETZTE_EINSATZLEITUNG_TEXT).toBe('Gesperrt: letzte Person mit „Zugriff verwalten“');
       const grund = within(lea).getByText(LETZTE_EINSATZLEITUNG_TEXT);
       expect(knopf).toHaveAttribute('aria-describedby', grund.id);
       const beobachter = await rollenOption('Lea', 'Beobachter');
@@ -554,7 +566,12 @@ describe('MitgliederAbschnitt', () => {
         http.put('/api/incidents/7/members/1', async ({ request }) => {
           gesendet.push(await request.json());
           return HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'beobachter' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'beobachter',
+              rechte: rechteFuer('beobachter'),
+            }),
             leitung(3, 'Leo'),
           ]);
         }),
@@ -745,8 +762,18 @@ describe('MitgliederAbschnitt', () => {
         meHandler(benutzerFixture({ id: 1, anzeigename: 'Lea' })),
         http.get('/api/incidents/7/members', () =>
           HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'einsatzleitung' }),
-            mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
+            mitglied({
+              benutzer_id: 3,
+              anzeigename: 'Leo',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
           ]),
         ),
         http.get('/api/incidents/7/members/selection', () => {
@@ -755,8 +782,18 @@ describe('MitgliederAbschnitt', () => {
         }),
         http.put('/api/incidents/7/members/1', () =>
           HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'beobachter' }),
-            mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'beobachter',
+              rechte: rechteFuer('beobachter'),
+            }),
+            mitglied({
+              benutzer_id: 3,
+              anzeigename: 'Leo',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
           ]),
         ),
       );
@@ -850,6 +887,7 @@ describe('MitgliederAbschnitt · Sortieren und Filtern (LLH-1096)', () => {
       benutzer_id: 3,
       anzeigename: 'Anna Leitung',
       einsatz_rolle: 'einsatzleitung',
+      rechte: rechteFuer('einsatzleitung'),
       fuehrungsstelle: 'EL',
     }),
   ];
@@ -918,13 +956,19 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     const gespeichert: unknown[] = [];
     server.use(
       http.get('/api/incidents/7/members', () =>
-        HttpResponse.json([mitglied({ einsatz_rolle: 'mitarbeit' })]),
+        HttpResponse.json([
+          mitglied({ einsatz_rolle: 'mitarbeit', rechte: rechteFuer('mitarbeit') }),
+        ]),
       ),
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
       http.put('/api/incidents/7/members/2', async ({ request }) => {
         gespeichert.push(await request.json());
         return HttpResponse.json([
-          mitglied({ einsatz_rolle: 'mitarbeit', fuehrungsstelle: 'Funk ELW 2' }),
+          mitglied({
+            einsatz_rolle: 'mitarbeit',
+            rechte: rechteFuer('mitarbeit'),
+            fuehrungsstelle: 'Funk ELW 2',
+          }),
         ]);
       }),
     );
@@ -938,7 +982,8 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     );
     expect(
       screen.getByText(
-        'Mitarbeit und Beobachter tragen keine Führungsfunktion. Die Angabe ist nur der erste Vorschlag für den ETB-Rufnamen.',
+        // Nach dem Recht, nicht nach der Rolle (LLH-2282): eine eigene Rolle kann es tragen.
+        'Ohne das Recht „Zur Führung gehören“ keine Führungsfunktion. Die Angabe ist nur der erste Vorschlag für den ETB-Rufnamen.',
       ),
     ).toBeInTheDocument();
     await userEvent.click(stellenFeld());
@@ -947,7 +992,12 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(gespeichert).toEqual([
-      { einsatz_rolle: 'mitarbeit', fuehrungsfunktion: null, fuehrungsstelle: 'Funk ELW 2' },
+      {
+        einsatz_rolle: 'mitarbeit',
+
+        fuehrungsfunktion: null,
+        fuehrungsstelle: 'Funk ELW 2',
+      },
     ]);
   });
 
@@ -959,7 +1009,13 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
       http.put('/api/incidents/7/members/2', async ({ request }) => {
         gesendet.push(await request.json());
-        return HttpResponse.json([mitglied({ einsatz_rolle: 'mitarbeit', fuehrungsstelle: 'S4' })]);
+        return HttpResponse.json([
+          mitglied({
+            einsatz_rolle: 'mitarbeit',
+            rechte: rechteFuer('mitarbeit'),
+            fuehrungsstelle: 'S4',
+          }),
+        ]);
       }),
     );
     renderMitProviders(
@@ -1010,10 +1066,16 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
             anzeigename: 'Lea',
             benutzername: 'lea',
             einsatz_rolle: 'einsatzleitung',
+            rechte: rechteFuer('einsatzleitung'),
             fuehrungsfunktion: 'el',
             fuehrungsstelle_anzeige: 'Einsatzleitung',
           }),
-          mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+          mitglied({
+            benutzer_id: 3,
+            anzeigename: 'Leo',
+            einsatz_rolle: 'einsatzleitung',
+            rechte: rechteFuer('einsatzleitung'),
+          }),
         ]),
       ),
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
@@ -1069,5 +1131,353 @@ describe('MitgliederAbschnitt · Ladefehler ist nicht leer (LLH-2376)', () => {
     );
     expect(await screen.findByText('Mitglieder konnten nicht geladen werden')).toBeInTheDocument();
     expect(screen.queryByText('Keine Daten')).toBeNull();
+  });
+});
+
+describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
+  const S2 = eigeneRolle();
+  async function rollenOption(name: string, option: string): Promise<HTMLElement> {
+    await userEvent.click(screen.getByRole('combobox', { name: `Rolle von ${name}` }));
+    const treffer = await screen.findAllByTitle(option);
+    const sichtbar = treffer.filter((el) => el.closest('.ant-select-item-option'));
+    return sichtbar[sichtbar.length - 1].closest('.ant-select-item-option') as HTMLElement;
+  }
+  const zeile = async (name: string) =>
+    (await screen.findByText(name)).closest('tr') as HTMLElement;
+
+  it('bietet eigene Rollen mit ihrer Darf-Zeile an und setzt sie per rolle_id', async () => {
+    const gesendet: unknown[] = [];
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json([...mitgelieferteRollen(), S2])),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([mitglied()])),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+      http.put('/api/incidents/7/members/2', async ({ request }) => {
+        gesendet.push(await request.json());
+        return HttpResponse.json([
+          mitglied({
+            einsatz_rolle: 'beobachter',
+            rolle_id: 5,
+            rolle_name: 'S2 Lage',
+            rechte: S2.permissions,
+          }),
+        ]);
+      }),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    const option = await rollenOption('Eva Einsatz', 'S2 Lage');
+    expect(option).toHaveTextContent('schreibt in 1 Modul');
+    await userEvent.click(option);
+    await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 5 }]));
+    // Geschlossen steht der Name der eigenen Rolle, nicht ihre Grundstufe.
+    const eva = await zeile('Eva Einsatz');
+    await waitFor(() =>
+      expect(within(eva).getByRole('combobox').closest('.ant-select')).toHaveTextContent('S2 Lage'),
+    );
+  });
+
+  it('nimmt eine Person gleich mit einer eigenen Rolle auf', async () => {
+    const gesendet: unknown[] = [];
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json([...mitgelieferteRollen(), S2])),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([])),
+      http.get('/api/incidents/:id/members/selection', () =>
+        HttpResponse.json([{ benutzer_id: 4, anzeigename: 'Olaf Neu' }]),
+      ),
+      http.put('/api/incidents/7/members/4', async ({ request }) => {
+        gesendet.push(await request.json());
+        return HttpResponse.json([]);
+      }),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+    await userEvent.click(await screen.findByTitle('Olaf Neu'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Rolle im Einsatz' }));
+    const treffer = await screen.findAllByTitle('S2 Lage');
+    await userEvent.click(treffer[treffer.length - 1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 5 }]));
+  });
+
+  it('LLH-2282: die Führungsstelle eines Mitglieds über der Rechtegrenze ist gesperrt, mit Grund', async () => {
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json(mitgelieferteRollen())),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied(),
+          mitglied({
+            benutzer_id: 3,
+            anzeigename: 'Bert Blick',
+            einsatz_rolle: 'beobachter',
+            rechte: rechteFuer('beobachter'),
+          }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten
+        darfFuehrungsstelleVerwalten
+        rechtegrenze={['incident:members']}
+      />,
+    );
+    const ueber = await screen.findByRole('button', {
+      name: 'Führungsstelle für Eva Einsatz bearbeiten',
+    });
+    expect(ueber).toBeDisabled();
+    expect(ueber).toHaveAttribute(
+      'title',
+      'Die Rolle hat mehr Rechte als die eigene Rolle im Einsatz.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Führungsstelle für Bert Blick bearbeiten' }),
+    ).toBeEnabled();
+  });
+
+  describe('Vorgabe beim Hinzufügen liegt in der Rechtegrenze (LLH-2282)', () => {
+    function hinzufuegenMit(rollen: unknown[], gesendet: unknown[]) {
+      server.use(
+        http.get('/api/incident-roles', () => HttpResponse.json(rollen)),
+        http.get('/api/incidents/7/members', () => HttpResponse.json([])),
+        http.get('/api/incidents/:id/members/selection', () =>
+          HttpResponse.json([{ benutzer_id: 4, anzeigename: 'Olaf Neu' }]),
+        ),
+        http.put('/api/incidents/7/members/4', async ({ request }) => {
+          gesendet.push(await request.json());
+          return HttpResponse.json([]);
+        }),
+      );
+    }
+
+    it('wer nur den Zugriff verwaltet, nimmt vorgegeben als Beobachter auf', async () => {
+      const gesendet: unknown[] = [];
+      hinzufuegenMit([...mitgelieferteRollen(), S2], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt
+          einsatzId={7}
+          darfVerwalten
+          darfFuehrungsstelleVerwalten
+          rechtegrenze={['incident:members']}
+        />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      const feld = screen
+        .getByRole('combobox', { name: 'Rolle im Einsatz' })
+        .closest('.ant-select');
+      await waitFor(() => expect(feld).toHaveTextContent('Beobachter'));
+      expect(feld).not.toHaveTextContent('fuehrungspersonal');
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ einsatz_rolle: 'beobachter' }]));
+    });
+
+    it('gibt die stärkste angebotene Rolle innerhalb der Grenze vor', async () => {
+      const gesendet: unknown[] = [];
+      const personal = eigeneRolle({
+        id: 6,
+        name: 'Personal führen',
+        permissions: ['module:personal:record', 'module:personal:write'],
+      });
+      hinzufuegenMit([...mitgelieferteRollen(), S2, personal], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt
+          einsatzId={7}
+          darfVerwalten
+          darfFuehrungsstelleVerwalten
+          rechtegrenze={['incident:members', 'module:personal:record', 'module:personal:write']}
+        />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      const feld = screen
+        .getByRole('combobox', { name: 'Rolle im Einsatz' })
+        .closest('.ant-select');
+      await waitFor(() => expect(feld).toHaveTextContent('Personal führen'));
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 6 }]));
+    });
+
+    it('ohne Grenze bleibt Führungspersonal die Vorgabe wie vorher', async () => {
+      const gesendet: unknown[] = [];
+      hinzufuegenMit([...mitgelieferteRollen(), S2], gesendet);
+      renderMitProviders(
+        <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+      );
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Person zum Aufnehmen' }));
+      await userEvent.click(await screen.findByTitle('Olaf Neu'));
+      await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+      await waitFor(() => expect(gesendet).toEqual([{ einsatz_rolle: 'fuehrungspersonal' }]));
+    });
+  });
+
+  it('die Führungsstelle eines Mitglieds mit eigener Rolle behält die Rolle', async () => {
+    const gesendet: unknown[] = [];
+    const eva = mitglied({
+      einsatz_rolle: 'beobachter',
+      rolle_id: 5,
+      rolle_name: 'S2 Lage',
+      rechte: S2.permissions,
+    });
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json([...mitgelieferteRollen(), S2])),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([eva])),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+      http.put('/api/incidents/7/members/2', async ({ request }) => {
+        gesendet.push(await request.json());
+        return HttpResponse.json([{ ...eva, fuehrungsstelle: 'Funk ELW 2' }]);
+      }),
+    );
+    renderMitProviders(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />
+      </ConfigProvider>,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Führungsstelle für Eva Einsatz bearbeiten' }),
+    );
+    await userEvent.type(stellenFeld(), 'Funk ELW 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toEqual({
+      rolle_id: 5,
+      fuehrungsfunktion: null,
+      fuehrungsstelle: 'Funk ELW 2',
+    });
+  });
+
+  it('fragt nach, wenn die gewählte eigene Rolle nicht zur Führung gehört', async () => {
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json([...mitgelieferteRollen(), S2])),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({ fuehrungsfunktion: 's4', fuehrungsstelle_anzeige: 'S4 Versorgung' }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    await userEvent.click(await rollenOption('Eva Einsatz', 'S2 Lage'));
+    const dialog = await screen.findByRole('dialog', { name: 'Führungsfunktion beenden?' });
+    expect(dialog).toHaveTextContent('Mit „S2 Lage“ endet die Führungsfunktion „S4 Versorgung“');
+  });
+
+  it('bietet nur Rollen an, die nicht mehr dürfen als man selbst (LLH-2282)', async () => {
+    const personal = eigeneRolle({
+      id: 6,
+      name: 'Personal führen',
+      permissions: ['module:personal:record', 'module:personal:write'],
+    });
+    server.use(
+      http.get('/api/incident-roles', () =>
+        HttpResponse.json([...mitgelieferteRollen(), S2, personal]),
+      ),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([mitglied()])),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten
+        darfFuehrungsstelleVerwalten
+        rechtegrenze={['incident:members', 'module:personal:record', 'module:personal:write']}
+      />,
+    );
+    await zeile('Eva Einsatz');
+    expect(await rollenOption('Eva Einsatz', 'Personal führen')).not.toHaveClass(
+      'ant-select-item-option-disabled',
+    );
+    const liste = document.querySelector<HTMLElement>(
+      '.ant-select-dropdown:not(.ant-select-dropdown-hidden)',
+    )!;
+    expect(within(liste).queryByTitle('S2 Lage')).toBeNull();
+    expect(within(liste).queryByTitle('Einsatzleitung')).toBeNull();
+    expect(within(liste).getByTitle('Beobachter')).toBeInTheDocument();
+    // Die bisherige Rolle bleibt sichtbar, aber gesperrt.
+    expect(
+      within(liste).getByTitle('Führungspersonal').closest('.ant-select-item-option'),
+    ).toHaveClass('ant-select-item-option-disabled');
+  });
+
+  it('sperrt die Rollenauswahl, solange die Rollen laden: keine Frage aus falschen Rechten', async () => {
+    server.use(
+      http.get('/api/incident-roles', () => new Promise<never>(() => {})),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({ fuehrungsfunktion: 's4', fuehrungsstelle_anzeige: 'S4 Versorgung' }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeDisabled();
+  });
+
+  it('ohne geladene Rollen behauptet die Rückfrage nichts über die Rolle', async () => {
+    server.use(
+      http.get('/api/incident-roles', () =>
+        HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+      ),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({ fuehrungsfunktion: 's4', fuehrungsstelle_anzeige: 'S4 Versorgung' }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeEnabled(),
+    );
+    await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzverwaltung'));
+    const dialog = await screen.findByRole('dialog', { name: 'Rolle ändern?' });
+    expect(dialog).not.toHaveTextContent('Mit „Einsatzverwaltung“ endet');
+    expect(dialog).toHaveTextContent('ließ sich nicht laden');
+  });
+
+  it('sperrt an der letzten verwaltenden Person jede eigene Rolle ohne „Zugriff verwalten“', async () => {
+    server.use(
+      meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
+      http.get('/api/incident-roles', () =>
+        HttpResponse.json([
+          ...mitgelieferteRollen(),
+          S2,
+          eigeneRolle({ id: 6, name: 'Verwaltung', permissions: ['incident:members'] }),
+        ]),
+      ),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({
+            benutzer_id: 1,
+            anzeigename: 'Lea',
+            einsatz_rolle: 'einsatzleitung',
+            rechte: rechteFuer('einsatzleitung'),
+          }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Lea');
+    expect(await rollenOption('Lea', 'S2 Lage')).toHaveClass('ant-select-item-option-disabled');
+    expect(await rollenOption('Lea', 'Verwaltung')).not.toHaveClass(
+      'ant-select-item-option-disabled',
+    );
   });
 });

@@ -94,7 +94,7 @@ test('Chat: der Hinweis ersetzt die Eingabe und bleibt bei langem Strom sichtbar
   // „Nur Ansicht · Grund“ (`RechteHinweis`, LFH-1078).
   const hinweis = page
     .locator('[data-lfh="rechte-hinweis"]')
-    .filter({ hasText: 'nur Einsatzverwaltung, Führungspersonal und Mitarbeit' });
+    .filter({ hasText: 'ohne Erfassungsrecht in Chat' });
   await expect(hinweis, 'Vorbedingung: der Hinweis steht statt der Eingabe').toHaveCount(1);
   await expect(
     page.getByPlaceholder('Nachricht…'),
@@ -213,9 +213,7 @@ test('Chat: unter md fehlt dem Beobachter die Kanalanlage, die Leiste läuft nic
   const leiste = page.getByTestId('kanal-leiste');
   await expect(leiste.getByRole('tab')).toHaveCount(9);
   await expect(
-    page
-      .locator('[data-lfh="rechte-hinweis"]')
-      .filter({ hasText: 'nur Einsatzverwaltung, Führungspersonal und Mitarbeit' }),
+    page.locator('[data-lfh="rechte-hinweis"]').filter({ hasText: 'ohne Erfassungsrecht in Chat' }),
   ).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Kanal anlegen' })).toHaveCount(0);
 

@@ -976,7 +976,7 @@ function FahrzeugeInhalt() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'fahrzeuge');
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
   /**
@@ -1477,7 +1477,7 @@ function FahrzeugeInhalt() {
         ausgelassenText != null ? (
           <>
             <SeitenHinweise
-              rechteText={einsatzRechteGrund(einsatz)}
+              rechteText={einsatzRechteGrund(einsatz, 'fahrzeuge')}
               rechteFehlt={nurAnsicht}
               fehler={rueckgaengigFehler ?? besatzungRueckOhneZeile}
               fehlerTitel="Nicht zurückgenommen"

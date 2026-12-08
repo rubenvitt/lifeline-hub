@@ -127,7 +127,7 @@ interface AlleBestaetigt {
  */
 export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: Props) {
   // Am Spiegel entscheidet die führende Gegenstelle; `darf` ist dort ohnehin falsch
-  // (`darfEinsatzLeiten`), die Prüfung hier hält es für die Zeilen fest.
+  // (`darfLeitungsaktion`), die Prüfung hier hält es für die Zeilen fest.
   const spiegel = istSpiegel(einsatz);
   const darf = darfRecht && !spiegel;
   const qc = useQueryClient();

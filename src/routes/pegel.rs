@@ -1,7 +1,8 @@
 //! Routen der maßgeblichen Pegel eines Einsatzes (LFH-606).
 //!
 //! Gate `OhneModul` wie die Einsatz-Kopfdaten: die Kennzahl steht auf Dashboard und
-//! Überblick, nicht nur auf der Karte. Alle drei Routen antworten mit der vollständigen
+//! Überblick, nicht nur auf der Karte. Schreiben fordert seit LLH-2282 im Handler das Recht des
+//! Moduls „Wetter & Pegel“ (`module:wetter-pegel:write`), ohne dessen Freigabe. Alle drei Routen antworten mit der vollständigen
 //! Liste samt Messungen — das Frontend setzt damit genau einen Cache-Eintrag.
 //!
 //! Der **24-h-Verlauf** (LFH-633) für die Modulseite „Wetter & Pegel" hat eine eigene
@@ -34,7 +35,7 @@ use std::collections::HashSet;
 
 use crate::app::AppState;
 use crate::einsatz::kontext::{EinsatzLesezugriff, EinsatzSchreibzugriff};
-use crate::einsatz::modul::OhneModul;
+use crate::einsatz::modul::{ModulMarker, OhneModul, WetterPegel};
 use crate::error::AppError;
 use crate::extract::{JsonBody, PfadParam};
 use crate::pegel::repo::{self, PegelEingabe};
@@ -203,6 +204,7 @@ pub async fn ersetzen(
     ctx: EinsatzSchreibzugriff<OhneModul>,
     JsonBody(req): JsonBody<PegelListe>,
 ) -> Result<Json<Vec<PegelAnzeige>>, AppError> {
+    ctx.fordere_modul_schreiben(WetterPegel::KEY)?;
     if req.stationen.len() > PEGEL_MAX {
         return Err(AppError::Validation(format!(
             "Höchstens {PEGEL_MAX} Pegel je Einsatz"
@@ -240,6 +242,7 @@ pub async fn anfuegen(
     ctx: EinsatzSchreibzugriff<OhneModul>,
     JsonBody(req): JsonBody<PegelWahl>,
 ) -> Result<(StatusCode, Json<Vec<PegelAnzeige>>), AppError> {
+    ctx.fordere_modul_schreiben(WetterPegel::KEY)?;
     let eingabe = validiere(req)?;
     let ergebnis = repo::anfuegen(&state.pool, ctx.einsatz.id, ctx.benutzer.id, &eingabe).await?;
     if ergebnis.umgeschaltet {
@@ -264,6 +267,7 @@ pub async fn prognose_setzen(
     PfadParam((_, pegel_id)): PfadParam<(i64, i64)>,
     JsonBody(req): JsonBody<PrognoseEingabe>,
 ) -> Result<Json<Vec<PegelAnzeige>>, AppError> {
+    ctx.fordere_modul_schreiben(WetterPegel::KEY)?;
     let (cm, zeit) = validiere_prognose(&req)?;
     if !repo::setze_prognose(
         &state.pool,
@@ -288,6 +292,7 @@ pub async fn prognose_loeschen(
     ctx: EinsatzSchreibzugriff<OhneModul>,
     PfadParam((_, pegel_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<PegelAnzeige>>, AppError> {
+    ctx.fordere_modul_schreiben(WetterPegel::KEY)?;
     if !repo::setze_prognose(&state.pool, ctx.einsatz.id, pegel_id, ctx.benutzer.id, None).await? {
         return Err(AppError::NotFound);
     }

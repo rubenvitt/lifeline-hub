@@ -176,6 +176,7 @@ async fn meldung_inhalt(
     let ctx = EinsatzKontext::load(pool, einsatz_id, benutzer.clone(), None).await?;
     ctx.fordere_lesezugriff()?;
     let modul = Meldungen::KEY.expect("Meldungen ist ein Modul");
+    // Leseweg: Inhalt der Meldung für die Mitteilung.
     ctx.fordere_modul_zugriff(pool, modul).await?;
     // Wie `routes::meldung::detail`: ein Gerät sähe nur die eigenen.
     let m = crate::meldung::repo::laden_im_einsatz(

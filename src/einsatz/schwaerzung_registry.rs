@@ -199,6 +199,9 @@ const G_ARCHIV: &str =
 const G_AUSGANG_TEIL: &str =
     "Gesendeter Teil eines Versands (LLH-2094): Kennung des Versands, Teilnummer und Event-ID \
      des Homeservers, kein Inhalt";
+const G_EINSATZROLLE: &str =
+    "Abzug der Einsatzrolle (LLH-2282): Kennung und Name einer Rolle der Organisation und die \
+     Schlüssel ihrer Rechte (Katalog), kein Personenbezug";
 const G_SPIEGEL: &str =
     "Verwaltung des Spiegels einer gekoppelten Instanz (LLH-1492): Kennungen, Stände, \
      Tabellennamen, kein Inhalt";
@@ -1407,6 +1410,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             // `fuehrungsstelle` und wird oben genullt.
             retain("fuehrungsfunktion", G_ENUM),
             retain("zugewiesen_at", G_ZEIT),
+            retain("rolle_id", G_EINSATZROLLE),
+            retain("rolle_name", G_EINSATZROLLE),
+            retain("rechte", G_EINSATZROLLE),
         ],
     },
     // Ablösungsschichten: kein Freitext, Namen kommen per Join aus `einsatz_einheit`/
@@ -4554,6 +4560,9 @@ mod tests {
             "einsatz_vorlage_modul_aus",
             // Richtwerte des Unterkunftsrechners je Organisation (LLH-1520): Org-Stammdatum.
             "org_unterkunft_richtwert",
+            // Eigene Einsatzrollen (LLH-2282): Org-Stammdatum; die Mitgliedschaft hält einen Abzug
+            // ohne Fremdschlüssel. Ein künftiger Verweis aus dem Einsatz zöge sie sonst mit.
+            "einsatzrolle",
             "qualifikation",
             "karte_registry",
             // Logo der Organisation: hängt an der Org, nicht am Einsatz. Ein späterer FK Richtung

@@ -42,6 +42,7 @@ pub async fn load_speicher_belegung(
             Some(key) if datei.area != StorageArea::Chat => match darf.get(key) {
                 Some(&d) => d,
                 None => {
+                    // Leseweg: Dateinamen in der Antwort.
                     let d = ctx.darf_modul(pool, key).await?;
                     darf.insert(key, d);
                     d

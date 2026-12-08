@@ -52,7 +52,7 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
     mutationFn: () => stelleAlleBruchAntraege(einsatzId),
     onSettled: neuLaden,
   });
-  const stellen = darfBeantragen(einsatz);
+  const stellen = darfBeantragen(einsatz, null);
   const verwerfen = darfNachreichenVerwerfen(einsatz);
   const eintraege = liste.data;
   const stellbar = eintraege?.filter(bruchStellbar).length ?? 0;

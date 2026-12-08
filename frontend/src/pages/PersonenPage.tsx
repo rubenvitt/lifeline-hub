@@ -23,7 +23,7 @@ import {
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { ladeEinsatz } from '../api/einsaetze';
-import { darfBeantragen, darfImEinsatzSchreiben, istEinsatzLeitung } from '../einsatz/schreibrecht';
+import { darfBeantragen, darfImEinsatzSchreiben, hatRecht } from '../einsatz/schreibrecht';
 import { useAuth } from '../auth/AuthContext';
 import {
   loadPassListeExport,
@@ -763,7 +763,7 @@ export default function PersonenPage() {
     if (einsatzQuery.isLoading) return;
     const e = einsatzQuery.data;
     // Erfassen ist am Spiegel ein Antrag (LLH-1492, D13).
-    if (darfBeantragen(e)) setModusFuer(einsatzId, 'erfassen');
+    if (darfBeantragen(e, 'personen')) setModusFuer(einsatzId, 'erfassen');
     neuAuftrag.raeume('neu');
   }, [searchParams, neuAuftrag, einsatzQuery.isLoading, einsatzQuery.data, benutzer, einsatzId]);
 
@@ -780,7 +780,7 @@ export default function PersonenPage() {
     if (!auftrag || auftrag.personId == null || aufnahmeAuftrag.verbraucht()) return;
     if (!personenFuerAuftrag || !einsatzFuerAuftrag) return;
     const person = personenFuerAuftrag.find((p) => p.id === auftrag.personId && !p.storniert_at);
-    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag) && !uhsGesperrt) {
+    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') && !uhsGesperrt) {
       setUhsFuer({ einsatzId, person, vorwahl: auftrag.uhsId });
     }
     aufnahmeAuftrag.raeume('aufnahme_uhs', 'aufnahme_person');
@@ -868,7 +868,7 @@ export default function PersonenPage() {
    * `person`-Ereignis alle Zeilen. Steht vor dem Frühausstieg, wie jeder Hook; das Schreibrecht
    * ist ohne Einsatz `false`, wie unten.
    */
-  const darfSchreibenListe = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenListe = darfImEinsatzSchreiben(einsatzQuery.data, 'personen');
   const darfAbgleichenListe = darfSchreibenListe && sicht.filter === 'vermisst';
   // Nur im Abgleich gebraucht; dort entsteht die Liste je Datenstand neu, die Menge ist klein.
   const gefundeneListe = darfAbgleichenListe
@@ -1018,10 +1018,10 @@ export default function PersonenPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'personen');
   // Betroffene erfassen, Vermisst melden und der leichte Fall: am Spiegel ein Antrag (LLH-1492,
   // D13). Die Zeilen bleiben ohne Schreibrecht Anzeige.
-  const darfErfassen = darfBeantragen(einsatz);
+  const darfErfassen = darfBeantragen(einsatz, 'personen');
   /*
    * Ohne Schreibrecht steht „Nur Ansicht · Grund“ über der Liste (M16; LLH-1130, Spec
    * `betroffene-lagedaten`): beim Beobachter die Rollen, die schreiben, beim abgeschlossenen Einsatz
@@ -1332,10 +1332,10 @@ export default function PersonenPage() {
             laeuft: csvExport.laeuft,
             onWahl: csvExport.exportieren,
           },
-          // PASS-Liste für die Personenauskunftsstelle (LLH-1198): nur die Einsatzleitung, der
-          // Server prüft dasselbe. EIN Eintrag (Entscheidung 25.11.2026, der Kopf war voll); sein
+          // PASS-Liste für die Personenauskunftsstelle (LLH-1198): nur mit dem Recht
+          // `incident:privacy` (LLH-2282), der Server prüft dasselbe. EIN Eintrag (Entscheidung 25.11.2026, der Kopf war voll); sein
           // Dialog nennt die Zweckbindung und bietet Druckansicht und CSV.
-          ...(istEinsatzLeitung(einsatz)
+          ...(hatRecht(einsatz, 'incident:privacy')
             ? [
                 {
                   key: 'pass-liste',
@@ -1372,7 +1372,7 @@ export default function PersonenPage() {
           sichtungFort.length > 0) && (
           <Stapel abstand="sm">
             <SeitenHinweise
-              rechteText={einsatzRechteGrund(einsatz)}
+              rechteText={einsatzRechteGrund(einsatz, 'personen')}
               rechteFehlt={nurAnsicht}
               fehler={csvExport.fehler}
               fehlerTitel="Export fehlgeschlagen"
@@ -1735,7 +1735,7 @@ export default function PersonenPage() {
           });
         }}
       />
-      {istEinsatzLeitung(einsatz) && (
+      {hatRecht(einsatz, 'incident:privacy') && (
         <PassListeDialog
           offen={passListeFuer === einsatzId}
           druckZiel={passListeDruckPfad(einsatzId)}
@@ -1750,7 +1750,7 @@ export default function PersonenPage() {
           onAbbrechen={() => setPassListeFuer(null)}
         />
       )}
-      {istEinsatzLeitung(einsatz) && (
+      {hatRecht(einsatz, 'incident:privacy') && (
         <ListenzugriffeDrawer
           einsatzId={einsatzId}
           offen={listenzugriffeFuer === einsatzId}

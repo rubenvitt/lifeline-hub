@@ -31,6 +31,7 @@ import { spieleAlarmTon } from '../alarm/alarmTon';
 import { EINSATZKOPF_REFETCH_MS } from '../components/instrument';
 import { seitenfussKante } from '../components/Erfassung';
 import { cssForm } from '../test/cssForm';
+import { rechteFuer } from '../test/rechte';
 
 // Ob ein gekoppeltes Gerät einen Ton spielt, zeigt der Aufruf; jsdom hat kein Web-Audio.
 vi.mock('../alarm/alarmTon', async (original) => ({
@@ -135,7 +136,13 @@ function stelleBereit(g: GeraetAnzeige = geraet()) {
   server.use(
     meHandler({ ...benutzerFixture({ id: 60, anzeigename: 'EA Nord · Tablet A' }), geraet: g }),
     http.get('/api/incidents/7', () =>
-      HttpResponse.json(einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' })),
+      HttpResponse.json(
+        einsatzFixture({
+          id: 7,
+          meine_rolle: 'fuehrungspersonal',
+          meine_rechte: rechteFuer('fuehrungspersonal'),
+        }),
+      ),
     ),
     http.get('/api/incidents/7/sectors', () => HttpResponse.json([NORD, NORD_OST])),
     http.get('/api/incidents/7/units', () =>
@@ -192,7 +199,12 @@ describe('Gerätehülle — Übung (LLH-1725, Spec `uebungsmarke`)', () => {
     server.use(
       http.get('/api/incidents/7', () =>
         HttpResponse.json(
-          einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal', einsatzart: 'uebung' }),
+          einsatzFixture({
+            id: 7,
+            meine_rolle: 'fuehrungspersonal',
+            meine_rechte: rechteFuer('fuehrungspersonal'),
+            einsatzart: 'uebung',
+          }),
         ),
       ),
     );
@@ -228,7 +240,12 @@ describe('Gerätehülle — Übung (LLH-1725, Spec `uebungsmarke`)', () => {
           return abrufe === 1
             ? new HttpResponse(null, { status: 503 })
             : HttpResponse.json(
-                einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal', einsatzart: 'uebung' }),
+                einsatzFixture({
+                  id: 7,
+                  meine_rolle: 'fuehrungspersonal',
+                  meine_rechte: rechteFuer('fuehrungspersonal'),
+                  einsatzart: 'uebung',
+                }),
               );
         }),
       );
