@@ -854,6 +854,11 @@ Spec `passwort-anmeldung`, Herleitung
   `spawn_blocking`). Synchrones `password::hash` bleibt `bootstrap.rs`, `dev/seed.rs` und Tests.
   Neue Passwörter höchstens 128 Zeichen (`pruefe_passwort_laenge`), sonst passen sie nicht in die
   4-KiB-Grenze des Logins.
+- **Ein selbst gewähltes neues Passwort geht durch `auth::passwort_pruefung`** (LLH-2284,
+  ADR-0167): `pruefe_sofort` (Länge, eingebettete Liste häufiger Passwörter) als erster Schritt,
+  `Leckpruefung::pruefe` (Leckdienst, nur mit `--passwort-leckpruefung`) erst nach der Prüfung
+  der Person, direkt vor `hash_gedrosselt`. Treffer → 422. Die Online-Stufe nimmt bei jedem
+  Fehler des Dienstes an. Admin-Anlage und `bootstrap_admin` prüfen nur die Länge.
 
 ## Backend — Admin-Spur (LFH-1005)
 
@@ -1224,7 +1229,7 @@ Herleitung in
   einmal nach (`spiegel::nachtrag`, Tabelle `mitarbeit_nachtrag`); der Führer hebt nur unter den
   Bedingungen aus ADR-0088 an.
 - **Fähigkeit `rollen_rechte` (LLH-2282)** steht ebenso im Melden beider Seiten und in
-  `instanz_kopplung.gegenueber_rollen_rechte` (Migration 0435). Ein Gegenüber ohne sie bekommt die
+  `instanz_kopplung.gegenueber_rollen_rechte` (Migration 0439). Ein Gegenüber ohne sie bekommt die
   Mitgliedschaft ohne `rolle_id`, `rolle_name` und `rechte` (`liefern::ohne_rollen_rechte_fuer`);
   dort gilt die Grundstufe in `einsatz_rolle`, die nie mehr darf als die eigene Rolle. Beim
   Empfang setzt `uebernehmen::rollen_rechte_annehmen` die drei Spalten auf NULL, wenn das
@@ -1234,7 +1239,7 @@ Herleitung in
   geänderte eigene Rolle führt nur die Mitgliedschaften von Einsätzen nach, die diese Instanz
   führt; Spiegel bekommen den Abzug über die Replikation, `rolle_id` ist dort kein Fremdschlüssel.
   Abgabe der Führung an ein solches Gegenüber und den Grundstufen-Vermerk beim Bestätigen regelt
-  [ADR-0168](../docs/architektur/entscheidungen/ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)
+  [ADR-0170](../docs/architektur/entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)
   (`dienst::fordere_rollen_rechte`, `dienst::is_grundstufe_beim_gegenueber`). Nachweis
   `tests/instanz_spiegel.rs` (Liefern und Empfang) und `tests/instanz_fuehrung.rs` (Sperre des
   Führungswechsels, Vermerk im Verlauf beim Bestätigen).
@@ -1247,7 +1252,7 @@ Erfassen ist ein eigenes Recht unter dem Schreiben: `module:<m>:record`, eingesc
 `module:<m>:write` (LLH-2282; mitgeliefert trägt es die Mitarbeit in Meldungen, Chat und ETB).
 Regeln (MUST/MUST NOT) und Prüfung in
 [ADR-0072](../docs/architektur/entscheidungen/ADR-0072-erfassen-ohne-schreibrecht-hat-eigene-gate-typen-an-einer-positivliste.md)
-und [ADR-0168](../docs/architektur/entscheidungen/ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md);
+und [ADR-0170](../docs/architektur/entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md);
 sie stehen nur dort.
 
 - **Ein Handler trägt `EinsatzErfassungszugriff` oder `EinsatzErfassungsfreigabe`
@@ -1316,6 +1321,15 @@ Quellmodul.
   `EinsatzSchreibzugriff`, `EinsatzLeitungszugriff` und `fordere_schreibrecht` fragen allein die
   Rechte der Mitgliedschaft. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfLeitungsaktion`
   nimmt darum keinen Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
+- **Notweg zur Einsatzverwaltung** (LLH-2283,
+  `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`): der einzige Weg,
+  auf dem jemand ohne `incident:members` die Mitgliedschaft ändert — `POST …/appoint-lead`, nur
+  über `EinsatzNotwegzugriff` (System-Admin oder Führungskraft der Einsatz-Org, kein Gerät, kein
+  Spiegel, aktiver Einsatz). Er gibt nur die mitgelieferte Rolle Einsatzverwaltung (LLH-2282),
+  nie entfernt oder stuft er herab. Pflicht-Grund, ETB-Systemeintrag (mit Grund), Eintrag der
+  Admin-Spur und der Hinweis `einsatzleitung_notweg` an alle, die bisher aktiv den Zugriff
+  verwalten, gehören zu einem Vorgang; ein neuer Weg dorthin übernimmt alle vier. Am Spiegel
+  trägt die Notübernahme der Führung.
 
 ## Backend — Stammdaten lesen (LLH-2380)
 
@@ -1424,7 +1438,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal): 422 in `mitglied_setzen`
   (`RollenZuweisung::traegt_funktion`), Normalisieren beim Übernehmen aus dem Spiegel
   (`spiegel::uebernehmen::strip_funktion`, nach den Rechten der gelieferten Zeile). Den CHECK aus
-  Migration 0363 hat 0433 entfernt; die Regel prüft nur noch der Code. Muss eine Funktion weichen
+  Migration 0363 hat 0437 entfernt; die Regel prüft nur noch der Code. Muss eine Funktion weichen
   (Rollenwechsel, älteres Gegenüber), bleibt ihre Angabe als Freitext, nur über
   `Funktionsangabe::as_freitext` (in einem geschwärzten Einsatz nur der Code weg). Anzeige und
   Hinweise nennen dadurch für die Mitgliedschaft dieselben Personen; der Filter aus LLH-2008

@@ -77,6 +77,7 @@ import MitgliederKlappteil, { type AnlageMitglied } from './MitgliederKlappteil'
 import { useAdressSuche } from '../routing/useAdressWert';
 import { pflicht } from '../components/pflichtRegel';
 import { ereignisZukunft } from '../components/ungewoehnlich';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 
 /** Werte des Anlegedialogs (`begonnen_at` als Zeitpunkt aus der `ZeitpunktEingabe`). */
 interface AnlegeWerte {
@@ -187,7 +188,7 @@ const einsatzGruppe = (e: EinsatzAnzeige) => e.status;
  * Wer keinen Einsatz sieht, ist meist in keinem Einsatz Mitglied (LLH-1819): aufnehmen kann nur
  * die Einsatzleitung des jeweiligen Einsatzes. Ohne Namen, die Liste kennt keinen Einsatz.
  */
-const HINWEIS_KEINE_EINSAETZE = 'In einen Einsatz aufnehmen kann nur dessen Einsatzleitung.';
+const HINWEIS_KEINE_EINSAETZE = `In einen Einsatz aufnehmen kann nur dessen ${EINSATZ_ROLLE.einsatzleitung.name}.`;
 
 /**
  * Die Einsatzliste liegt außerhalb jedes Einsatzes: Anzeige und „Einsatz anlegen“ nehmen die

@@ -92,6 +92,9 @@ crypto_secretbox = { version = "0.1.1", default-features = false, features = ["s
 # Schlüsselmaterial nach Gebrauch nullen (Threema, privater Schlüssel).
 zeroize = "1"
 sha2 = "0.11"
+# Leckprüfung neuer Passwörter (LLH-2284): SHA-1 verlangt das k-Anonymitäts-Verfahren des
+# Leckdienstes; schon im Lockfile.
+sha1 = "0.11"
 base64 = "0.23"
 mime_guess = "2"
 # Schichtplan-Datei einlesen (LLH-1556, `src/abloesung/schichtplan/uebernahme/datei.rs`): liest
@@ -194,6 +197,10 @@ totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
 ed25519-dalek = "3.0"
 # LLH-1652: Referenz-Client des Maschinenzugangs; das Kommando `lifeline-hub zugang` nutzt ihn.
 lifeline-machine-client = { path = "crates/lifeline-machine-client", features = ["http"] }
+# Log und Traces (LLH-2522, `crates/lifeline-telemetry`): OpenTelemetry nur mit
+# `OTEL_EXPORTER_OTLP_ENDPOINT`; ohne die Variable dasselbe Log wie bisher. Bringt
+# `reqwest/blocking` für den Export-Thread mit.
+lifeline-telemetry = { path = "crates/lifeline-telemetry" }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 hmac = "0.13"
 hkdf = "0.13"
@@ -449,10 +456,10 @@ clamav = ["dep:clamav-client"]
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
 # Versionsfelder drifteten beim Einmergen eines alpha-Releases auseinander.
 [workspace.package]
-version = "1.0.0-alpha.216"
+version = "1.0.0-alpha.219"
 
 [workspace]
-members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "karten-service", "push-relais", "src-tauri"]
+members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "karten-service", "push-relais", "src-tauri"]
 # Gepatchte Fremdkopie (LLH-2094, `vendor/matrix-sdk-sqlite/PATCH.md`): kein Mitglied, sonst
 # liefen ihre Tests, rustfmt und Lints im Workspace mit.
 exclude = ["vendor/matrix-sdk-sqlite"]

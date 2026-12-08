@@ -29,9 +29,9 @@ die Lifeline Hub bedienen.
    Einsatznummer, Beginn („seit …“) und Stichwort. Eine Übung trägt statt der grauen Einsatzart
    die violette Marke „ÜBUNG“.
 
-   ![Einsatzliste unter der Kopfzeile: die Kachel „Neuer Einsatz“ und die Kachel eines laufenden Übungseinsatzes mit „Eigene Rolle: Einsatzleitung“, Ort und „EL Max Mustermann“](../bilder/einsatz-oberflaeche/einsatzliste.png)
+   ![Einsatzliste unter der Kopfzeile: die Kachel „Neuer Einsatz“ und die Kachel eines laufenden Übungseinsatzes mit „Eigene Rolle: Einsatzverwaltung“, Ort und „EL Max Mustermann“](../bilder/einsatz-oberflaeche/einsatzliste.png)
 
-„Eigene Rolle: Einsatzleitung“ nennt nur die eigenen Rechte im Einsatz. Wer den Einsatz führt,
+„Eigene Rolle: Einsatzverwaltung“ nennt nur die eigenen Rechte im Einsatz. Wer den Einsatz führt,
 steht unter „EL“; festgelegt wird er bei der Führungsstelle (siehe
 [Einsatzdaten und Führungsstelle](einsatzdaten.md)).
 
@@ -66,10 +66,10 @@ Für System-Admins und Führungskräfte der Organisation:
    getippte Koordinate gilt gleich als Punkt.
 5. Sollen gleich weitere Personen mitarbeiten, „Mitglieder“ aufklappen und sie unter „Personen“
    wählen. Jede steht zuerst auf „Führungspersonal“; die Rolle lässt sich je Person ändern. Der
-   Kopf zeigt die Wahl auch zugeklappt, etwa „Einsatzleitung + 2 Personen“.
+   Kopf zeigt die Wahl auch zugeklappt, etwa „Einsatzverwaltung + 2 Personen“.
 6. „Anlegen“ wählen. Die App öffnet den neuen Einsatz.
 
-Wer anlegt, ist immer Einsatzleitung. Die gewählten Personen sind gleich Mitglied und bekommen
+Wer anlegt, ist immer Einsatzverwaltung. Die gewählten Personen sind gleich Mitglied und bekommen
 die Benachrichtigung „Aufgenommen in …“. Kann eine Person nicht aufgenommen werden, etwa weil ihr
 Zugang inzwischen deaktiviert ist, entsteht der Einsatz nicht; der Dialog nennt die Person, und
 nach dem Entfernen aus der Wahl lässt er sich erneut anlegen. Später kommen Mitglieder unter
@@ -422,23 +422,27 @@ Einsatztagebuch und Abschnitte auf der Lagekarte sind violett.
 
 ### Hinweise auf der Einsatzliste
 
-Zwei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
+Drei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet hat:
 
 - **„Aufgenommen in …“** mit dem Namen des Einsatzes (unter „Benachrichtigungen“ die Art
   „Aufnahme in einen Einsatz“) geht an die Person, die die
-  Einsatzleitung in einen Einsatz aufnimmt oder die schon beim Anlegen gewählt wird. Ein Wechsel der Rolle oder der Funktion bei einem
+  Einsatzverwaltung in einen Einsatz aufnimmt oder die schon beim Anlegen gewählt wird. Ein Wechsel der Rolle oder der Funktion bei einem
   bestehenden Mitglied ist keine Aufnahme und bleibt still; wer entfernt und wieder aufgenommen
   wird, erhält den Hinweis erneut.
 - **„Neuer Einsatz“** mit dem Namen des Einsatzes geht beim Anlegen an die Führungskräfte und
   System-Admins der Organisation, die ihn lesen dürfen. Wer ihn nicht lesen darf, etwa ein
   Konto ohne Rolle in der Organisation, erfährt von ihm nichts.
+- **„Weitere Einsatzverwaltung im Notweg bestimmt“** geht an die bisherige aktive
+  Einsatzverwaltung, wenn ein System-Admin oder eine Führungskraft im Notweg eine weitere bestimmt
+  (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Der Hinweis nennt, wer sie bestimmt hat; wen
+  und warum, steht im Einsatztagebuch.
 
-Beide Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
+Alle drei Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
 bekommt keinen Hinweis dazu. Auch das Einspielen der Demo-Daten meldet nichts.
 
 ### Was ein Einsatz zeigt
 
-Ein Einsatz öffnet mit dem „Überblick“, es sei denn, die Einsatzleitung hat in den Einstellungen
+Ein Einsatz öffnet mit dem „Überblick“, es sei denn, die Einsatzverwaltung hat in den Einstellungen
 des Einsatzes ein anderes „Einstiegsmodul“ festgelegt. Welche Module erscheinen, legt der
 Einsatz fest: Ein ausgeblendetes Modul fehlt in der Liste, ein gesperrtes steht mit „Keine
 Berechtigung“ da. Was die eigene Rolle im Einsatz erlaubt, steht in

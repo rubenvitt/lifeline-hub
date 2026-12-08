@@ -458,9 +458,9 @@ fn lage_einsatz(
     }
 }
 
-/// Das Lagebild des Einsatzes, den die Einsatzleitung für diesen Zugang freigegeben hat.
+/// Das Lagebild des Einsatzes, den die Einsatzverwaltung für diesen Zugang freigegeben hat.
 ///
-/// Ohne Freigabe ist `einsatz` `null`. Gibt die Einsatzleitung einen Einsatz frei oder beendet
+/// Ohne Freigabe ist `einsatz` `null`. Gibt die Einsatzverwaltung einen Einsatz frei oder beendet
 /// die Freigabe, ändert sich die Antwort beim nächsten Abruf.
 #[utoipa::path(
     get,

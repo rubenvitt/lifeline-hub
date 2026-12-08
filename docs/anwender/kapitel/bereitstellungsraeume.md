@@ -12,7 +12,7 @@ warten. Das Modul zeigt je Raum, wer dort bereitsteht, mit welcher Stärke und s
 längsten wartet, wer abgerufen ist und noch ausrücken soll, wer wann kam und ging, welche Kräfte
 noch keinem Raum zugewiesen sind und welches Material dort liegt.
 
-Dieses Kapitel beschreibt die Sicht der Einsatzleitung. Einsatzleitung und Führungspersonal legen
+Dieses Kapitel beschreibt die Sicht der Führung im Einsatz. Einsatzverwaltung und Führungspersonal legen
 Räume an, ändern ihre Raumdaten, nehmen sie in Betrieb, weisen Kräfte zu, rufen sie mit Ziel und
 Auftrag ab und lösen Räume wieder auf. Die Bedienung am gekoppelten Tablet eines Bereitstellungsraums beschreibt
 [Bereitstellungsraum am Gerät](geraet-bereitstellungsraum.md).
@@ -44,7 +44,7 @@ Auftrag ab und lösen Räume wieder auf. Die Bedienung am gekoppelten Tablet ein
 
 ### Einen Bereitstellungsraum anlegen und in Betrieb nehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Übersicht „Neu“ wählen, oder im Seitenkopf eines Raums den Namen öffnen und „+ Neuer BR“
    wählen. Der Dialog „Bereitstellungsraum anlegen“ öffnet sich.
@@ -59,7 +59,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Bezeichnung, Standort und Notiz ändern
 
-Für Einsatzleitung und Führungspersonal, solange der Raum geplant oder aktiv ist:
+Für Einsatzverwaltung und Führungspersonal, solange der Raum geplant oder aktiv ist:
 
 1. Den Raum öffnen und im Kopf der „Raumdaten“ „Bearbeiten“ wählen. Die Raumdaten werden an Ort
    und Stelle zu Eingabefeldern.
@@ -78,7 +78,7 @@ Hat jemand anderes den Raum inzwischen geändert, fragt die App „Zwischenzeitl
 
 ### Einen Bereitstellungsraum auf der Lagekarte verorten
 
-Für Einsatzleitung und Führungspersonal, solange der Raum geplant oder aktiv ist:
+Für Einsatzverwaltung und Führungspersonal, solange der Raum geplant oder aktiv ist:
 
 1. Den Raum öffnen und im Kopf der „Raumdaten“ „Auf Karte verorten“ wählen. Steht der Raum schon auf der
    Karte, heißt der Knopf „Auf Karte versetzen“.
@@ -92,7 +92,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum geplant oder aktiv i
 
 ### Eintreffen buchen
 
-Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist. Im Zustand „geplant“ steht
+Für Einsatzverwaltung und Führungspersonal, solange der Raum aktiv ist. Im Zustand „geplant“ steht
 „Eintreffen buchen“ gesperrt, daneben „BR nicht in Betrieb“.
 
 1. Den Raum öffnen und im Seitenkopf „Eintreffen buchen“ wählen.
@@ -114,9 +114,9 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist. Im Zustan
    legt sie an. Beide Wege verknüpfen die Einheit mit der Nachforderung. Unter „Aus den
    Stammdaten“ bildet „Eintreffen“ die Einheit samt Untereinheiten aus der Vorlage und bucht sie
    in den Raum. Mit kommen die Fahrzeuge der Vorlage, die nicht schon in einer anderen Einheit
-   stehen oder außer Dienst sind; Besatzung und Material trägt die Einsatzleitung danach in der
-   Einheit nach. Die Einheit ist sofort übernommen, eine Meldung an die Einsatzleitung gibt es
-   nicht; das Einsatztagebuch nennt sie „… eingetroffen (aus den Stammdaten …)“.
+   stehen oder außer Dienst sind; Besatzung und Material tragen Einsatzverwaltung oder
+   Führungspersonal danach in der Einheit nach. Die Einheit ist sofort übernommen, eine Meldung an
+   die Einsatzleitung gibt es nicht; das Einsatztagebuch nennt sie „… eingetroffen (aus den Stammdaten …)“.
 4. Steht die Kraft nicht in der Liste, „Nicht in der Liste“ wählen. „Funkrufname“ ist mit der Suche
    vorbelegt; bei Bedarf „Trägerorganisation“, „Fahrzeugtyp“ und „Stärke“ eintragen, unter
    „Bemerkung“ einen freien Text, unter „Weiteres Fahrzeug“ mit „Fahrzeug hinzufügen“ die übrigen
@@ -135,7 +135,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist. Im Zustan
 
 ### Kräfte zuweisen und austragen
 
-Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist:
+Für Einsatzverwaltung und Führungspersonal, solange der Raum aktiv ist:
 
 1. Den Raum öffnen. Rechts steht „Kräfte ohne BR“: oben unter „Erwartet“ die Kräfte ohne
    Abschnitt, nach Typ gruppiert, darunter zugeklappt „Im Einsatz“ mit ihrer Zahl. Aufklappen zeigt
@@ -158,7 +158,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist:
 
 ### Eine Kraft abrufen
 
-Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist:
+Für Einsatzverwaltung und Führungspersonal, solange der Raum aktiv ist:
 
 1. Den Raum öffnen und bei der Einheit oder dem Fahrzeug unter „Bereitgestellte Einheiten“ bzw.
    „Bereitgestellte Fahrzeuge“ „Abrufen“ wählen.
@@ -179,7 +179,7 @@ Für Einsatzleitung und Führungspersonal, solange der Raum aktiv ist:
 
 ### Eine Kraft in einen anderen Raum verlegen
 
-Für Einsatzleitung und Führungspersonal, solange beide Räume aktiv sind:
+Für Einsatzverwaltung und Führungspersonal, solange beide Räume aktiv sind:
 
 1. Den Raum öffnen und bei der Einheit oder dem Fahrzeug unter „Bereitgestellte Einheiten“ bzw.
    „Bereitgestellte Fahrzeuge“ das Aktionsmenü öffnen.
@@ -249,7 +249,7 @@ noch nicht, lässt er sich beim Absetzen einer Nachforderung unter „Wohin“ a
 
 ### Material im Raum führen
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben ist, auch in einem
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist, auch in einem
 geplanten Raum:
 
 1. Den Raum öffnen. Unter den bereitgestellten Fahrzeugen steht „Material“ mit der Zahl der Posten
@@ -269,7 +269,7 @@ geplanten Raum:
 
 ### Einen Bereitstellungsraum auflösen oder stornieren
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Einen aktiven Raum erst leeren: abgerufene Kräfte ausrücken lassen, die übrigen austragen.
    Solange noch Kräfte dort stehen, auch abgerufene, ist „BR auflösen“ gesperrt, daneben steht
@@ -321,8 +321,8 @@ Funkrufnamen des ersten Fahrzeugs, mit ihren Fahrzeugen und der Bemerkung. Die S
 Soll-Stärke; sie steht nur im Text der Meldung und des Einsatztagebuchs. Dazu geht eine Meldung an
 die Einsatzleitung, etwa „Florian Nachbar 3 (FF Nachbarort, HLF) unangemeldet im BR Parkplatz Stadion
 Nord eingetroffen, Stärke 0/1/8//9. Übernahme offen.“; die Bemerkung steht nicht darin.
-Die Einheit trägt „nicht übernommen“, bis die Einsatzleitung sie übernimmt oder abweist (Kapitel
-[Einheiten](einheiten.md)); danach trägt sie in der Belegung dauerhaft das neutrale Kennzeichen
+Die Einheit trägt „nicht übernommen“, bis Einsatzverwaltung oder Führungspersonal sie übernehmen
+oder abweisen (Kapitel [Einheiten](einheiten.md)); danach trägt sie in der Belegung dauerhaft das neutrale Kennzeichen
 „unangemeldet“.
 
 Ob ein Funkrufname schon im Einsatz steht, vergleicht die App ohne Groß- und Kleinschreibung und
@@ -349,11 +349,11 @@ Nachforderung zeigt die Gruppe nur Art, Anzahl, Stufe, die Rufnamen der Zusage u
 Eintreffen, keine Details, Begründung oder Adressaten; ohne Freigabe des Moduls Nachforderungen
 fehlt sie. Eine so gebuchte Einheit verweist auf die Nachforderung, die Karte der Nachforderung
 nennt sie, und ihr Rufname verschwindet aus der Gruppe; ist die Anzahl erreicht, die ganze
-Nachforderung. Die Stufe bleibt: „Eintreffen melden“ an der Karte bleibt der Einsatzleitung. Das
-Einsatztagebuch bekommt genau einen Eintrag mit Verweis auf die Nachforderung, etwa „Nachforderung
+Nachforderung. Die Stufe bleibt: „Eintreffen melden“ an der Karte bleibt Sache von
+Einsatzverwaltung und Führungspersonal. Das Einsatztagebuch bekommt genau einen Eintrag mit Verweis auf die Nachforderung, etwa „Nachforderung
 2× RTW: 83-1 im BR Nord eingetroffen“; eine dabei neu angelegte Einheit meldet sich wie jede
 unangemeldete Kraft bei der Einsatzleitung, mit „aus Nachforderung 2× RTW“ statt „unangemeldet“,
-und trägt „nicht übernommen“, bis die Einsatzleitung sie übernimmt.
+und trägt „nicht übernommen“, bis Einsatzverwaltung oder Führungspersonal sie übernehmen.
 
 ### Was ein Abruf schreibt
 
@@ -469,7 +469,7 @@ frühere Einträge den alten Namen.
 
 Lesen darf, wer das Modul Bereitstellungsräume sieht. Anlegen, ändern, in Betrieb nehmen,
 Eintreffen buchen, zuweisen, abrufen, Ausrücken buchen, Abrufe zurücknehmen, verlegen, austragen, auflösen
-und stornieren dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel
+und stornieren dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)).
 Ohne das Modul Einheiten steht die Stärke eines Raums als „Modul Einheiten gesperrt“; fehlen
 Einheiten oder Fahrzeuge, nennt die Seitenleiste „Kräfte ohne BR“ und der Dialog „Eintreffen

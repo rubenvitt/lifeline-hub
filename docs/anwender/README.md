@@ -98,7 +98,7 @@ Bereichs und bekommt hier eine Zeile; das Kapitel eines Moduls steht im Bereich 
 | Gruppe | Wer |
 | --- | --- |
 | Alle | jede angemeldete Person |
-| Führung | wer einen Einsatz führt oder darin schreibt (Einsatzleitung, Führungspersonal) |
+| Führung | wer einen Einsatz führt oder darin schreibt (Einsatzverwaltung, Führungspersonal) |
 | Administration | wer Benutzer, Organisation und Geräte verwaltet |
 | Gekoppelte Geräte | wer ein gekoppeltes Tablet oder einen Lagemonitor bedient oder einrichtet |
 

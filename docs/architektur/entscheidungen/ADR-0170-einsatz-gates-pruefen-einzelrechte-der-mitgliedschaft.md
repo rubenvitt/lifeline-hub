@@ -1,5 +1,5 @@
 ---
-id: ADR-0168
+id: ADR-0170
 titel: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollennamen
 status: akzeptiert
 datum: 2026-12-08
@@ -17,7 +17,7 @@ herleitung:
   - Zunder LLH-2282 (Checkpoint mit Ruben am 07.12.2026)
 ---
 
-# ADR-0168: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollennamen
+# ADR-0170: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollennamen
 
 ## Regeln
 

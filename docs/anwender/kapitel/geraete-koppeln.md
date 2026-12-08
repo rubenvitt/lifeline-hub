@@ -8,11 +8,11 @@ quellen: [frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/page
 ## Überblick
 
 Tablets, Laptops und Monitore an einer Stelle arbeiten ohne persönliches Konto: Die
-Einsatzleitung **koppelt** sie mit dem Einsatz. Ein gekoppeltes Gerät zeigt nur eine
+Einsatzverwaltung **koppelt** sie mit dem Einsatz. Ein gekoppeltes Gerät zeigt nur eine
 **Ansicht**, etwa die Patientenliste einer Unfallhilfsstelle oder das Großbild für die Führungsstelle, und
 nur in diesem einen Einsatz.
 
-Die Einsatzleitung verwaltet alle Kopplungen in den Einstellungen des Einsatzes unter „Geräte“:
+Die Einsatzverwaltung verwaltet alle Kopplungen in den Einstellungen des Einsatzes unter „Geräte“:
 koppeln, einen neuen Code ausstellen, verlängern und widerrufen. Was die einzelnen Ansichten am
 Gerät zeigen, steht in den Kapiteln [Gerät bedienen](geraet-bedienen.md),
 [UHS-Tablet und UHS-Laptop](geraet-uhs.md), [Betreuungsstelle](geraet-betreuungsstelle.md),
@@ -25,7 +25,7 @@ Gerät zeigen, steht in den Kapiteln [Gerät bedienen](geraet-bedienen.md),
 
 ### Gerät koppeln
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen und „Gerät koppeln“ wählen.
 2. „Ansicht“, bei Bedarf die Stelle und die „Gerätebezeichnung“ angeben und „Koppeln“ wählen. Die
@@ -44,7 +44,7 @@ Bis das Gerät den Code eingelöst hat, steht es in der Liste als „wartet auf 
 
 ### Verpflegungsgerät an eine Verpflegungsstelle koppeln
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. „Gerät koppeln“ wählen und unter „Ansicht“ „Verpflegung“ wählen.
 2. Unter „Verpflegungsstelle“ die Stelle wählen, an der das Gerät steht. Vorgabe ist „ohne Stelle
@@ -57,7 +57,7 @@ Für die Einsatzleitung:
 
 ### Kopplungen im Blick behalten
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen.
 2. Die Liste „Gekoppelte Geräte“ nennt je Gerät Stelle und Gerätebezeichnung, darunter Ansicht,
@@ -68,7 +68,7 @@ Für die Einsatzleitung:
 
 ### Kopplung verlängern
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In der Liste beim Gerät das Aktionsmenü öffnen und „Verlängern …“ wählen.
 2. Unter „Neues Ende“ den Zeitpunkt eintragen. Vorbelegt sind 24 Stunden ab jetzt; höchstens
@@ -80,13 +80,13 @@ Für die Einsatzleitung:
 
 Am Gerät steht die Restzeit der Kopplung in der Kopfzeile („Kopplung noch 5 h“); in der letzten
 Stunde davor zählt sie in Minuten und ist hervorgehoben. Zu Beginn dieser Stunde bekommt die
-Einsatzleitung den Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung; „Öffnen“ führt in diese
+Einsatzverwaltung den Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung; „Öffnen“ führt in diese
 Liste zum Gerät und öffnet „Verlängern“. Ist die Kopplung inzwischen beendet, ist nur ihre Zeile
 hervorgehoben (Hintergrund, „Fristen“).
 
 ### Neuen Code ausstellen
 
-Wenn ein Gerät getauscht wird oder der erste Code verfallen ist, für die Einsatzleitung:
+Wenn ein Gerät getauscht wird oder der erste Code verfallen ist, für die Einsatzverwaltung:
 
 1. In der Liste beim Gerät das Aktionsmenü öffnen.
 
@@ -100,7 +100,7 @@ Kopplung; das alte Gerät ist dann draußen.
 
 ### Kopplung widerrufen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In der Liste beim Gerät das Aktionsmenü öffnen und „Widerrufen …“ wählen.
 2. Die Rückfrage „… widerrufen?“ mit „Widerrufen“ bestätigen.
@@ -114,9 +114,9 @@ das Vorgehen in [Gerät verloren](geraet-verloren.md).
 
 ### Wer koppeln darf
 
-Geräte koppelt nur die **Einsatzleitung eines laufenden Einsatzes**; ein Administratorkonto nur
-dann, wenn es dort Einsatzleitung ist. Andere sehen unter „Geräte“ den Satz „Nur die
-Einsatzleitung koppelt Geräte“. Nach dem Abschluss des Einsatzes bleibt die Liste lesbar, ohne
+Geräte koppelt nur die **Einsatzverwaltung eines laufenden Einsatzes**; ein Administratorkonto
+nur dann, wenn es dort die Rolle Einsatzverwaltung hat. Andere sehen unter „Geräte“ den Satz
+„Nur die Einsatzverwaltung koppelt Geräte“. Nach dem Abschluss des Einsatzes bleibt die Liste lesbar, ohne
 Knopf „Gerät koppeln“ und ohne Aktionsmenü. Die Rollen erklärt
 [Rechte im Einsatz](rechte-im-einsatz.md).
 
@@ -157,7 +157,7 @@ Ein Gerät zählt dabei weder als Führungskraft der Organisation noch als Führ
   Dialog „Code für …“ sichtbar. Gespeichert wird er nur unkenntlich.
 - Eine **Kopplung** gilt 24 Stunden ab dem Anlegen. Verlängern geht bis höchstens 72 Stunden ab
   dem Zeitpunkt des Verlängerns, beliebig oft, solange die Kopplung läuft.
-- **60 Minuten vor dem Ablauf** einer eingelösten Kopplung bekommt die Einsatzleitung den
+- **60 Minuten vor dem Ablauf** einer eingelösten Kopplung bekommt die Einsatzverwaltung den
   Hinweis „Kopplung läuft ab“ mit der Gerätebezeichnung, je Ende einmal. Verlängern oder
   Widerrufen erledigt ihn für alle; nach dem Verlängern kommt er 60 Minuten vor dem neuen Ende
   wieder. Kopplungen der Helfer-App melden sich so nicht; für sie gilt die Warnung 30 Minuten vor
@@ -171,7 +171,7 @@ Ein Gerät zählt dabei weder als Führungskraft der Organisation noch als Führ
 
 ### Wann eine Kopplung endet
 
-- mit dem Widerruf durch die Einsatzleitung,
+- mit dem Widerruf durch die Einsatzverwaltung,
 - mit ihrem Ablauf,
 - mit dem Abschluss des Einsatzes: alle Geräte verlieren den Zugriff, auch wenn der Einsatz
   danach wieder geöffnet wird,

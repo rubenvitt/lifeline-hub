@@ -1,8 +1,9 @@
 //! Versionsstand der Instanz (Spec `versionsstand`, Change neuigkeiten-versionshinweise).
 //!
 //! Der Server schreibt beim Start seine Version in eine Zeile je Instanz und erkennt daraus einen
-//! Versionswechsel. `gelesen_bis` bleibt dabei unberührt, damit ein ungelesener Hinweis bestehen
-//! bleibt. Die Übergänge stehen hier als reine Funktionen, die Persistenz in [`repo`].
+//! Versionswechsel. Der Lesestand gilt je Person (LLH-2286) und steht im Benutzer-Einstellungsfach;
+//! ein Versionswechsel lässt ihn unberührt, damit ein ungelesener Hinweis bestehen bleibt. Die
+//! Übergänge stehen hier als reine Funktionen, die Persistenz in [`repo`].
 
 pub mod repo;
 
@@ -17,18 +18,25 @@ pub struct VersionsstandAnzeige {
     /// Die Version davor, nur wenn ein Versionswechsel stattfand.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zuletzt_gestartet: Option<String>,
-    /// Die Version, bis zu der die Neuigkeiten als gelesen gelten.
+    /// Die Version, bis zu der die angemeldete Person die Neuigkeiten gelesen hat.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gelesen_bis: Option<String>,
 }
 
-impl From<Versionsstand> for VersionsstandAnzeige {
-    fn from(s: Versionsstand) -> Self {
-        Self {
-            laufend: s.laufend,
-            zuletzt_gestartet: s.zuletzt_gestartet,
-            gelesen_bis: s.gelesen_bis,
-        }
+/// Die Anzeige für eine Person mit ihrem eigenen Lesestand `eigener` (LLH-2286).
+///
+/// Ohne eigenen Lesestand gilt die zuletzt gestartete Version als gelesen: wer nach einem Update
+/// dazukommt, sieht die letzte Aktualisierung einmal; auf einer Instanz ohne Versionswechsel gibt
+/// es nichts zu lesen. Die Instanzspalte `gelesen_bis` zählt dabei nicht mehr; den Stand, den sie
+/// trug, hat Migration 0435 jeder bestehenden Person als eigenen übernommen.
+pub fn anzeige_fuer_person(stand: Versionsstand, eigener: Option<String>) -> VersionsstandAnzeige {
+    let gelesen_bis = eigener
+        .or_else(|| stand.zuletzt_gestartet.clone())
+        .unwrap_or_else(|| stand.laufend.clone());
+    VersionsstandAnzeige {
+        laufend: stand.laufend,
+        zuletzt_gestartet: stand.zuletzt_gestartet,
+        gelesen_bis: Some(gelesen_bis),
     }
 }
 
@@ -39,7 +47,8 @@ pub struct Versionsstand {
     pub laufend: String,
     /// Die Version davor, sobald ein Wechsel stattfand.
     pub zuletzt_gestartet: Option<String>,
-    /// Die Version, bis zu der die Neuigkeiten als gelesen gelten.
+    /// Bis LLH-2286 der Lesestand aller Personen; heute nur noch vom Start mitgeführt und nicht
+    /// mehr gelesen (Quelle der Übernahme in Migration 0435).
     pub gelesen_bis: Option<String>,
 }
 
@@ -104,6 +113,43 @@ mod tests {
                 Some("1.0.0-alpha.100"),
                 Some("1.0.0-alpha.100")
             )
+        );
+    }
+
+    #[test]
+    fn der_eigene_lesestand_gilt_vor_allem_anderen() {
+        let instanz = stand(
+            "1.0.0-alpha.106",
+            Some("1.0.0-alpha.100"),
+            Some("1.0.0-alpha.90"),
+        );
+        assert_eq!(
+            anzeige_fuer_person(instanz, Some("1.0.0-alpha.106".into())).gelesen_bis,
+            Some("1.0.0-alpha.106".into())
+        );
+    }
+
+    #[test]
+    fn ohne_eigenen_lesestand_gilt_die_vorversion_gelesen() {
+        // Die Instanzspalte `gelesen_bis` zählt nicht mehr: sie ist nur noch die Quelle der
+        // Übernahme (Migration 0435).
+        let instanz = stand(
+            "1.0.0-alpha.106",
+            Some("1.0.0-alpha.100"),
+            Some("1.0.0-alpha.90"),
+        );
+        let anzeige = anzeige_fuer_person(instanz, None);
+        assert_eq!(anzeige.gelesen_bis, Some("1.0.0-alpha.100".into()));
+        assert_eq!(anzeige.zuletzt_gestartet, Some("1.0.0-alpha.100".into()));
+        assert_eq!(anzeige.laufend, "1.0.0-alpha.106");
+    }
+
+    #[test]
+    fn ohne_eigenen_lesestand_und_ohne_versionswechsel_ist_alles_gelesen() {
+        let instanz = stand("1.0.0-alpha.106", None, None);
+        assert_eq!(
+            anzeige_fuer_person(instanz, None).gelesen_bis,
+            Some("1.0.0-alpha.106".into())
         );
     }
 

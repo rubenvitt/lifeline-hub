@@ -855,24 +855,17 @@ async fn rueckweg_vergibt_die_mitgelieferte_einsatzleitung() {
     )
     .await;
 
-    // Solange Erika verwaltet, ist der Rückweg zu.
+    // Der Notweg bestimmt eine weitere Einsatzverwaltung, auch solange Erika über ihre eigene
+    // Rolle verwaltet; er ersetzt Moritz' eigene Rolle durch die mitgelieferte.
     let bestimmen = format!("/api/incidents/{einsatz}/members/{moritz_id}/appoint-lead");
-    let (s, v) = anfrage(&app, "POST", &bestimmen, &admin, None).await;
-    assert_eq!(s, StatusCode::CONFLICT, "{v}");
-
-    let (s, v) = anfrage(
-        &app,
-        "POST",
-        &format!("/api/users/{erika_id}/deactivate"),
-        &admin,
-        Some(r#"{"confirmed":true}"#),
-    )
-    .await;
-    assert_eq!(s, StatusCode::OK, "{v}");
-    let (s, v) = anfrage(&app, "POST", &bestimmen, &admin, None).await;
+    let grund = Some(r#"{"reason":"nicht erreichbar"}"#);
+    let (s, v) = anfrage(&app, "POST", &bestimmen, &admin, grund).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let m = mitglied(&app, &admin, einsatz, moritz_id).await;
     assert_eq!(m["einsatz_rolle"], "einsatzleitung");
+    // Wer die mitgelieferte Einsatzverwaltung schon hat, wird nicht ein zweites Mal bestimmt.
+    let (s, v) = anfrage(&app, "POST", &bestimmen, &admin, grund).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(abzug(&pool, einsatz, moritz_id).await, (None, None, None));
 }
 
@@ -912,7 +905,7 @@ async fn eigene_rolle_heisst_nicht_wie_eine_mitgelieferte() {
 }
 
 /// Wer nur „Zugriff verwalten“ trägt, vergibt keine Rolle mit mehr Rechten, als er selbst hat:
-/// weder sich noch anderen die Einsatzleitung, noch eine breitere eigene Rolle (ADR-0168).
+/// weder sich noch anderen die Einsatzleitung, noch eine breitere eigene Rolle (ADR-0170).
 /// Eine Rolle innerhalb der eigenen Rechte geht; die Einsatzleitung vergibt alles.
 #[tokio::test]
 async fn zuweisen_gibt_nie_mehr_rechte_als_der_vergebende_hat() {

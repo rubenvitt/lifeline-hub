@@ -444,7 +444,7 @@ test.describe('LFH-1170 Zugriff am Handy', () => {
     }
   }
 
-  test('Einsatzleitung: Rolle und „Entfernen“ ohne Wischen erreichbar, die Rückfrage öffnet sich', async ({
+  test('Einsatzverwaltung: Rolle und „Entfernen“ ohne Wischen erreichbar, die Rückfrage öffnet sich', async ({
     page,
   }) => {
     await anmeldenAlsAdmin(page);

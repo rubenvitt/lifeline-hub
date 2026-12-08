@@ -108,7 +108,7 @@ Export sofort und meldet das an der Seite.
 
 ### Die PASS-Liste exportieren oder drucken
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In „Betroffene“ im Kopf der Seite „PASS-Liste“ wählen; auf schmalen Bildschirmen und in der
    Bediendichte „Komfortabel“ oder „Handschuh“ unter „Weitere“. Der Dialog nennt die
@@ -196,7 +196,7 @@ Einsatztagebuch selbst zeigt ohne „system=an“ keine Systemeinträge
 
 Drucken und Exportieren ist Lesen: Wer eine Liste sehen darf, darf sie auch drucken und
 exportieren, ohne Schreibrecht. Das Zugriffsprotokoll der Betroffenen sieht nur die
-Einsatzleitung, unter „Listenzugriffe“ und „Zugriffs-Audit“ ([Betroffene und Sichtung](betroffene.md)). Das Öffnen der
+Einsatzverwaltung, unter „Listenzugriffe“ und „Zugriffs-Audit“ ([Betroffene und Sichtung](betroffene.md)). Das Öffnen der
 Druckansicht einer Person steht im „Zugriffs-Audit“ der Person als „Blatt gedruckt“; der Druck der
 Liste heißt dort und unter „Listenzugriffe“ „Liste gedruckt“.
 
@@ -210,7 +210,7 @@ Erfasst am. Die Art der Betroffenheit leitet sich ab, die erste zutreffende Rege
 „verletzt/erkrankt“ (Sichtung SK I bis SK IV oder eine nicht aufgehobene Maßnahme oder
 Verletzung), „untergebracht“ (Verbleib Notunterkunft), sonst „unverletzt“.
 
-Abrufen darf die PASS-Liste nur die Einsatzleitung, auch an der Schnittstelle; ein gekoppeltes
+Abrufen darf die PASS-Liste nur die Einsatzverwaltung, auch an der Schnittstelle; ein gekoppeltes
 Gerät nie. Jeder Abruf steht unter „Listenzugriffe“ als „PASS-Liste exportiert“ oder „PASS-Liste
 gedruckt“, getrennt vom gewöhnlichen Export. Die Datei ist UTF-8 mit Semikolon und öffnet sich in
 Excel per Doppelklick mit Umlauten. Das Format folgt den Feldern des PASS-Erlasses NRW; ein

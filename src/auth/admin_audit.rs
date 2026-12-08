@@ -225,7 +225,7 @@ wire_enum! {
         HelfergeraetEntsperrt => "helfergeraet_entsperrt",
         /// Helfergerät entfernt.
         HelfergeraetEntfernt => "helfergeraet_entfernt",
-        /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0434); Ziel ist ihr Name.
+        /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0438); Ziel ist ihr Name.
         EinsatzrolleAngelegt => "einsatzrolle_angelegt",
         /// Name, Beschreibung oder Rechte einer eigenen Einsatzrolle geändert; Ziel ist der neue
         /// Name. Welche laufenden Einsätze sie nachgeführt hat, nennen deren ETB-Systemeinträge.
@@ -298,6 +298,8 @@ pub enum Ziel<'a> {
 ///   „keine Frist“ (vorher keine gesetzt bzw. geleert).
 /// - `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive
 ///   Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
+/// - `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des
+///   Notwegs); Ziel ist das bestimmte Konto.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]

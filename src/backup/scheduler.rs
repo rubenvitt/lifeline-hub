@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
+use tracing::Instrument as _;
 
 /// Präfix aller automatisch erzeugten Sicherungen. Dient zugleich als Filter der Rotation,
 /// damit fremde Dateien im Zielverzeichnis unangetastet bleiben.
@@ -200,19 +201,30 @@ pub fn starte_backup_scheduler(
                     }
                 }
                 _ = ticker.tick() => {
-                    let zeitstempel = chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
-                    match tick_einmal_mit(
-                        &pool,
-                        &verzeichnis,
-                        config.behalten,
-                        &zeitstempel,
-                        &config.empfaenger,
-                    )
-                    .await
-                    {
-                        Ok(pfad) => tracing::info!(datei = %pfad.display(), "Sicherung erstellt"),
-                        Err(e) => tracing::error!("Automatische Sicherung fehlgeschlagen: {e}"),
+                    // Je Lauf ein eigener Trace (LLH-2522); ohne Telemetrie nur ein Log-Span.
+                    let span = tracing::info_span!(parent: None, "lauf", otel.name = "Sicherung");
+                    async {
+                        let zeitstempel =
+                            chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+                        match tick_einmal_mit(
+                            &pool,
+                            &verzeichnis,
+                            config.behalten,
+                            &zeitstempel,
+                            &config.empfaenger,
+                        )
+                        .await
+                        {
+                            Ok(pfad) => {
+                                tracing::info!(datei = %pfad.display(), "Sicherung erstellt")
+                            }
+                            Err(e) => {
+                                tracing::error!("Automatische Sicherung fehlgeschlagen: {e}")
+                            }
+                        }
                     }
+                    .instrument(span)
+                    .await
                 }
             }
         }

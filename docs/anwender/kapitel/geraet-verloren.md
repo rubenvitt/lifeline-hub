@@ -8,8 +8,8 @@ quellen: [src/auth/session.rs, src/routes/benutzer.rs, src/routes/geraet.rs, fro
 ## Überblick
 
 Wer ein Gerät verliert, auf dem Lifeline Hub angemeldet war, meldet das **sofort** der
-Einsatzleitung oder der Administration der Organisation, auch wenn das Gerät gesperrt war. Die
-Person selbst, die Administration und die Einsatzleitung können die Anmeldung auf dem verlorenen
+Einsatzverwaltung oder der Administration der Organisation, auch wenn das Gerät gesperrt war. Die
+Person selbst, die Administration und die Einsatzverwaltung können die Anmeldung auf dem verlorenen
 Gerät beenden, jede auf ihrem Weg. War auf dem Gerät die Authenticator-App für den zweiten Faktor,
 setzt die Administration ihn zurück.
 
@@ -63,7 +63,7 @@ Wiederherstellungscode mehr hat:
 
 ### Gekoppeltes Gerät widerrufen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen.
 2. Beim Gerät das Aktionsmenü öffnen und „Widerrufen …“ wählen.
@@ -73,8 +73,8 @@ Für die Einsatzleitung:
 
 ### Warum sofort
 
-Eine Anmeldung gilt sieben Tage. Wer ein entsperrtes Gerät mit laufender Anmeldung findet,
-arbeitet bis dahin mit allen Rechten der Person weiter, sieht die aktuelle Lage und kann
+Eine Anmeldung verlängert sich mit jeder Benutzung, bis zu 30 Tage lang. Wer ein entsperrtes Gerät
+mit laufender Anmeldung findet, arbeitet bis dahin mit allen Rechten der Person weiter, sieht die aktuelle Lage und kann
 schreiben. Das ist das größere Risiko; die vorgehaltenen Daten auf dem Gerät kommen hinzu.
 
 ### Was die einzelnen Wege bewirken

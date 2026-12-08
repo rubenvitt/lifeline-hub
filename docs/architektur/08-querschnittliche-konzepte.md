@@ -1,6 +1,6 @@
 # 8. Querschnittliche Konzepte
 
-Stand: 08.12.2026 (Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
+Stand: 08.12.2026 (Einsatz-Gates prüfen Einzelrechte, eigene Einsatzrollen, LLH-2282; Traces per OpenTelemetry und JSON-Log, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Herkunftsprüfung für Browseranfragen, LLH-2190; Sammel-Gate ohne feste Schrittzahl, LLH-2272; Threema als Kanal des Ausgangskorbs, LLH-2096; Koordinaten über eine Direktkopplung nur an das führende ELW, LLH-2144; Koordinaten über den Hub nur für gekoppelte Kennungen, LLH-2119; Fax und PDF des Ausgangs, LLH-2095; Matrix als zweiter Kanal des Ausgangskorbs, LLH-2094; Nachrichten an Menschen über den Ausgangskorb, LLH-2093; Ortung von Fahrzeugen, LLH-2091; Ablage und Löschung abgerufener Veranstaltungen, LLH-2097; iOS-Push über das Push-Relais, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle im Hüllen-Vertrag, LLH-1989; Geheimnisse und Abrufe der Adapter, LLH-2017; Hüllen-Vertrag der App-Hüllen, LLH-1978; Fehlergrenze und Client-Fehlerbericht, LLH-1822).
 
 Dieses Kapitel nennt jedes Konzept, das mehrere Bausteine trägt, sagt, wo es im Code sitzt, und
 zeigt auf die Stelle, an der seine Regeln stehen. Es wiederholt diese Regeln nicht: maßgeblich
@@ -22,7 +22,7 @@ prüft `tests/cross_org.rs`. Wie ein System-Admin über die Org-Grenze liest und
 ## 8.2 Autorisierung: Einsatzrollen, Rechte und Modulrechte
 
 Im Einsatz entscheiden Einzelrechte, nicht Rollennamen
-([ADR-0168](entscheidungen/ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
+([ADR-0170](entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
 präzisiert [ADR-0005](entscheidungen/ADR-0005-einsatz-autorisierung-ueber-typisierte-extractor.md)).
 Der Rechtekatalog steht in `src/einsatz/recht.rs`: je Modul `module:<m>:write`, in Meldungen,
 Chat und ETB dazu `module:<m>:record` (Erfassen), dazu die Rechte auf den Einsatz
@@ -238,7 +238,7 @@ Anmeldungen schreiben in `auth_audit` (`src/auth/audit.rs`), zugangsändernde Ad
 `admin_audit` (`src/auth/admin_audit.rs`); gelesen werden beide nur über
 `routes::zugangsprotokoll` (Spec [`zugangsprotokoll`](../../openspec/specs/zugangsprotokoll/spec.md)).
 Zugriffe auf Personendaten protokolliert `src/person/audit_repo.rs`; die Einsicht für die
-Einsatzleitung regelt Spec
+Einsatzverwaltung regelt Spec
 [`personen-zugriffsprotokoll`](../../openspec/specs/personen-zugriffsprotokoll/spec.md). Regeln
 zur Admin-Spur: [`src/AGENTS.md`](../../src/AGENTS.md), Abschnitt „Admin-Spur“.
 
@@ -249,6 +249,10 @@ Request-ID (`x-request-id`). Gegen Log-Flut fasst `src/log_drossel.rs` Ereigniss
 zu Sammelzeilen zusammen, und
 HTTP/1-Köpfe über `HTTP1_MAX_KOPF` weist `src/verbindung.rs` mit 431 ab. Abstürze im Browser
 kommen als gedrosselte Warnzeile an (Abschnitt 8.30).
+Log und Traces richtet `crates/lifeline-telemetry` für Hub und karten-service gemeinsam ein:
+mit `OTEL_EXPORTER_OTLP_ENDPOINT` gehen Spans per OTLP hinaus und `traceparent` verbindet den Hub
+mit dem karten-service zu einem Trace, ohne die Variable bleibt alles wie zuvor
+([ADR-0169](entscheidungen/ADR-0169-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)).
 Beschreibung für den Betrieb: [`docs/betrieb/observability.md`](../betrieb/observability.md).
 
 ## 8.17 Anmeldung, Sitzung und Transportsicherheit
@@ -332,8 +336,9 @@ nach der Bestätigung eines Menschen (Ablauf 6.6c).
 
 Über eine Direktkopplung wechselt die Führung gleichrangig (LLH-1678, `instanz::wechselregel`): Jede
 Seite verhält sich gegenüber der anderen wie die Instanz, die sich meldet, gleich wer den Code
-eingelöst hat. Eine Notübernahme braucht dort immer einen Beweis, und eine Anfrage entscheidet die
-Einsatzleitung der führenden Seite. Dafür kennen beide Seiten die Unterschriftsschlüssel der
+eingelöst hat. Eine Notübernahme braucht dort immer einen Beweis, und eine Anfrage entscheiden an
+der führenden Seite die Einsatzverwaltung und der System-Admin der Einsatz-Org
+(`EinsatzFuehrungszugriff` in `src/einsatz/kontext.rs`). Dafür kennen beide Seiten die Unterschriftsschlüssel der
 anderen; ein ELW liefert seine dem Hub, wo sie auf die Bestätigung eines Admins warten. Der Hub
 zieht einen Wechsel zwischen zwei ELW nach, wenn der bisherige Führer ihn bezeugt oder eine
 Unterschrift ihn belegt, die am Hub gilt (Spec `instanz-fuehrung`).

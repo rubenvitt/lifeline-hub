@@ -12,14 +12,14 @@ in Lifeline Hub zu haben. Sie empfangen Aufträge und melden, wenn sie es wollen
 die Einsatzleitung. Der Regelfall ist das **eigene Handy**: Es wird einmal eingerichtet, mit dem
 QR-Code der Organisation (Org-QR) und einem Profil aus Name, Qualifikationen und Telefon. Ein
 System-Admin schaltet es einmal frei. Danach zeigt die App die laufenden Einsätze der
-Organisation, und „Ich bin dabei“ meldet an. Die Einsatzleitung **bestätigt** jede Anmeldung und
+Organisation, und „Ich bin dabei“ meldet an. Die Einsatzverwaltung **bestätigt** jede Anmeldung und
 nimmt die Person dabei mit einem Klick als Kraft auf. Ohne Freischaltung, an einem fremden Server
 oder für Spontanhelfer bleibt der **Einsatz-QR**, den die Einsatzleitung zeigt.
 
-Das Kapitel richtet sich an System-Admins (Freischalten), an die Einsatzleitung (Einladen,
-Bestätigen, Aufträge) und an die Helfenden (Einrichten, Anmelden, „Ich bin raus“). Die Ortung
-schaltet die Organisation getrennt davon ein (siehe Hintergrund). Die Gerätekopplung für Tablets
-und Monitore ist ein anderer Weg ([Geräte koppeln](geraete-koppeln.md)).
+Das Kapitel richtet sich an System-Admins (Freischalten), an die Einsatzverwaltung (Einladen,
+Bestätigen, Aufträge), an das Führungspersonal (Aufträge) und an die Helfenden (Einrichten,
+Anmelden, „Ich bin raus“). Die Ortung schaltet die Organisation getrennt davon ein (siehe
+Hintergrund). Die Gerätekopplung für Tablets und Monitore ist ein anderer Weg ([Geräte koppeln](geraete-koppeln.md)).
 
 ## Abläufe
 
@@ -82,7 +82,7 @@ Für System-Admins:
 
 ### Helfer einladen und Blatt drucken
 
-Für die Einsatzleitung, für den Einsatz-QR:
+Für die Einsatzverwaltung, für den Einsatz-QR:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen und im Bereich „Helfer“ „Helfer einladen“
    wählen.
@@ -148,7 +148,7 @@ Einsatz dort an; der eingerichtete Server bleibt gespeichert.
 
 ### Wartende Helfer sehen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Wartende Helfer erscheinen als Band „1 Helfer wartet auf Bestätigung“ unter der Kopfleiste. Ein
    Klick auf das Band führt in den Einstellungen des Einsatzes zum Bereich „Helfer“.
@@ -160,7 +160,7 @@ Für die Einsatzleitung:
 
 ### Helfer bestätigen und als Kraft aufnehmen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Beim wartenden Helfer „Bestätigen …“ wählen. Der Dialog „Helfer bestätigen — …“ zeigt oben das
    Profil.
@@ -188,7 +188,7 @@ nicht bestätigt“.
 
 ### Helfer ändern, verlängern und entfernen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Beim angemeldeten Helfer das Aktionsmenü öffnen. Es bietet „Ändern …“ (Kraft, Ziel,
    Ortungsgerät), „Verlängern …“ und „Entfernen …“.
@@ -247,11 +247,11 @@ ohne „… auch als Person“ anmelden. Im „Menü“ wechselt „Gerätenutzu
 3. Ein Klick auf einen Eintrag springt zum Marker. Ist die Position älter als fünf Minuten, steht
    „veraltet“ dabei, und der Marker ist blass gezeichnet.
 
-Handpositionen der Einsatzleitung tragen keine Quelle und stehen nicht in dieser Liste.
+Von Hand gesetzte Positionen tragen keine Quelle und stehen nicht in dieser Liste.
 
 ### Aufträge an Helfer geben
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung und das Führungspersonal:
 
 1. Einen Auftrag wie gewohnt erteilen und als Empfänger die Einheit, das Fahrzeug oder die Person
    wählen, an die der Helfer gebunden ist (siehe [Aufträge und Befehle](auftraege-befehle.md)).
@@ -319,10 +319,10 @@ laufende Sichtung als Karte.
 ### Wer das darf und was vorher nötig ist
 
 Helfergeräte freischalten, sperren und entfernen und den Org-QR anlegen dürfen System-Admins.
-Einladen, Bestätigen, Ändern und Entfernen darf die Einsatzleitung eines laufenden Einsatzes;
+Einladen, Bestätigen, Ändern und Entfernen darf die Einsatzverwaltung eines laufenden Einsatzes;
 sie schaltet auch „Selbstanmeldung aus der App“. Der Bereich „Helfer“ und das Band mit den
 wartenden Helfern sind nur für sie da; die Liste und das Ereignis „helfer“ gehen nur an die
-Einsatzleitung. Das Zeichen „Helfer-App“ und das Telefon im Seitenblick der Kräfteübersicht sieht
+Einsatzverwaltung. Das Zeichen „Helfer-App“ und das Telefon im Seitenblick der Kräfteübersicht sieht
 ebenfalls nur sie.
 
 Anmelden geht ohne Ortung: dann für Aufträge und für die Stärke. Orten lässt sich nur, wer „Mich
@@ -342,7 +342,7 @@ Wer ihn scannt, beantragt die Freischaltung mit dem Namen aus dem Profil und dem
 (Hersteller und Modell). Die App erhält dabei einen Geräteschlüssel, der nur die Liste und die
 Anmeldung öffnet; er ist kein Zugang zu Lifeline Hub. Ein abgelehnter Antrag wird gelöscht. Ein
 gesperrtes Gerät sieht keine Liste mehr und meldet sich nicht mehr selbst an; eine laufende
-Anmeldung bleibt, bis sie endet oder die Einsatzleitung sie entfernt. Die App zeigt dann „Dieses
+Anmeldung bleibt, bis sie endet oder die Einsatzverwaltung sie entfernt. Die App zeigt dann „Dieses
 Gerät ist nicht mehr freigeschaltet.“, und angemeldet wird mit dem Einsatz-QR. Ein entferntes
 Gerät beantragt neu.
 
@@ -353,7 +353,7 @@ geöffneter App lädt sie alle 30 Sekunden neu.
 ### Bestätigung und Kraft
 
 Jede Anmeldung, ob aus der Liste, per Einsatz-QR oder über den Hub, wartet auf die Bestätigung
-der Einsatzleitung. Die aufgenommene Kraft steht mit Stärke und Funktion in der Kräfteübersicht,
+der Einsatzverwaltung. Die aufgenommene Kraft steht mit Stärke und Funktion in der Kräfteübersicht,
 an der Einheit des Ziels bzw. als Besatzung auf dem Fahrzeug des Ziels und an dessen Einheit; ohne
 Ziel ohne Einheit. Im Einsatztagebuch steht „Helfer „…“ bestätigt von …, als Kraft aufgenommen
 (…)“. Eine zugeordnete Kraft ist nötig, damit „Ich bin raus“ sie entlässt und Aufträge an die
@@ -362,7 +362,7 @@ Helfer „… auch als Person“ gewählt hat und die Organisation „Auch Perso
 Person des Einsatzes zeigt im Seitenblick der Einheit das Zeichen „Helfer-App“ und das Telefon aus
 dem Profil, solange ihr Helfer angemeldet ist.
 
-„Ich bin raus“ entlässt die Kraft. Entfernt die Einsatzleitung den Helfer, läuft die Anmeldung
+„Ich bin raus“ entlässt die Kraft. Entfernt die Einsatzverwaltung den Helfer, läuft die Anmeldung
 ab oder meldet sich die App still ab (etwa „Abbrechen“ beim Warten), bleibt die Kraft im Einsatz.
 
 ### Einsatz am ELW, Handy am Hub
@@ -373,7 +373,7 @@ Das Handy kennt nur seine Heimat, meist den Hub. Führt ein ELW den Einsatz und 
 den Spiegel ([Instanzkopplung](instanzkopplung.md)), steht der Einsatz trotzdem in der Liste,
 mit „geführt von …“ und dem Namen des ELW. „Ich bin dabei“ meldet am Hub an; der Hub reicht die
 Anmeldung im Abgleich an das ELW weiter. Dort erscheint der Helfer unter „Wartende Helfer“ mit
-„über … (Hub)“, und die Einsatzleitung am ELW bestätigt, nimmt auf, ändert und entfernt wie bei
+„über … (Hub)“, und die Einsatzverwaltung am ELW bestätigt, nimmt auf, ändert und entfernt wie bei
 jedem Helfer. Am Hub steht bei einem Wartenden „wartet am ELW“, im Kopf des Bereichs
 „entscheidet …“. Bestätigung, Aufträge und Position gehen denselben Weg; eine Quittung aus der App
 erreicht das ELW mit dem nächsten Abgleich.
@@ -384,7 +384,7 @@ erreicht das ELW mit dem nächsten Abgleich.
   gilt trotzdem.
 - „Nur vor Ort per QR“ steht, wenn der Hub nicht vermitteln kann: das ELW kennt die Vermittlung
   noch nicht (ältere Fassung), oder der Einsatz kommt über eine Direktkopplung. Am Spiegel gibt es
-  keinen Einsatz-QR; die Einladung legt die Einsatzleitung am ELW an.
+  keinen Einsatz-QR; die Einladung legt die Einsatzverwaltung am ELW an.
 - Stauen sich am Hub zu viele Meldungen für das ELW, nimmt er für diesen Einsatz keine neue
   Anmeldung an; die App meldet „Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal
   versuchen.“
@@ -396,7 +396,7 @@ erreicht das ELW mit dem nächsten Abgleich.
 
 - Eine **Einladung** gilt standardmäßig 4 Stunden, höchstens 72 Stunden, und endet mit dem
   Abschluss des Einsatzes. Wird er wieder geöffnet, bleibt sie beendet; der alte QR-Code nimmt
-  nichts mehr an, die Einsatzleitung legt eine neue Einladung an.
+  nichts mehr an, die Einsatzverwaltung legt eine neue Einladung an.
 - Ausnahme ist der **Review-Zugang** eines Testservers, ein Schalter des Betriebs für die
   App-Prüfung der Stores: Dort hält der Server am Einsatz „App-Review (Testzugang)“ eine Einladung
   ohne Ablauf und bestätigt Anmeldungen darüber selbst. Das Paneel „Helfer“ zeigt dann den Hinweis
@@ -436,13 +436,13 @@ einen Verlauf gibt es nicht. Beim Pausieren, bei „Ich bin raus“, beim Entfer
 der Anmeldung löscht der Server die Position der Person. Die Position an Einheit oder Fahrzeug
 bleibt als Lagestand stehen, bis eine neuere oder eine Handposition sie ersetzt. Anmelden,
 Bestätigen und Beenden stehen im Einsatztagebuch. Meldet sich ein Helfer ab, bevor die
-Einsatzleitung ihn bestätigt hat, steht das nicht im Einsatztagebuch, nur in der Übersicht der
+Einsatzverwaltung ihn bestätigt hat, steht das nicht im Einsatztagebuch, nur in der Übersicht der
 Helfer.
 
 ### Ein Ortungsgerät je Ziel
 
 Je Einheit oder Fahrzeug meldet nur ein Gerät die Position. Ein zweites Gerät am selben Ziel wird
-nur Ortungsgerät, wenn die Einsatzleitung das bisherige ersetzt; sonst ortet es höchstens die
+nur Ortungsgerät, wenn die Einsatzverwaltung das bisherige ersetzt; sonst ortet es höchstens die
 Person.
 
 ### Ohne Netz und Grenzen
@@ -459,7 +459,7 @@ App“, nie dauerhaft im Hintergrund ohne diese Anzeige.
 ### Aufträge an die Helfer-App
 
 - **Wer empfängt:** jeder bestätigte Helfer, dessen Einheit oder Fahrzeug Empfänger ist, und der
-  Helfer, dem die Einsatzleitung die Person zugeordnet hat. Ein pausierter Helfer empfängt
+  Helfer, dem die Einsatzverwaltung die Person zugeordnet hat. Ein pausierter Helfer empfängt
   ebenfalls. Vor der Bestätigung, nach dem Ende der Anmeldung und nach dem Einsatzende kommt
   nichts mehr an. Aufträge an Abschnitte, Funktionen und externe Stellen gehen nicht an Helfer.
 - **Quittung:** „Annehmen“ und „Ablehnen“ quittieren die Empfängerzeile, wie die Quittung in

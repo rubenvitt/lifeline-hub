@@ -432,7 +432,7 @@ pub async fn aendern(
                 format!(
                     "Die Rechte der Anbindung „{}“ mit Bezug auf den Einsatz wurden geändert (von \
                      {admin_name}); die Freigabe dieses Einsatzes ist beendet und braucht eine \
-                     neue Entscheidung der Einsatzleitung.",
+                     neue Entscheidung der Einsatzverwaltung.",
                     nachher.name
                 )
             } else {

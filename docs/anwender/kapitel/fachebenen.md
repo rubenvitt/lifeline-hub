@@ -41,7 +41,7 @@ Fachebenen mit ihrem aktuellen Stand, nicht mit dem beim Sichern.
 
 ### Einen Pegel als maßgeblich festlegen
 
-Für Einsatzleitung und Führungspersonal in einem laufenden Einsatz.
+Für Einsatzverwaltung und Führungspersonal in einem laufenden Einsatz.
 
 1. Die Ebene „Pegel / Hochwasser“ einschalten und den Pegel auf der Karte antippen.
 2. Unter „Auswahl“ „Als maßgeblichen Pegel festlegen“ wählen. Die App meldet „Als maßgeblicher

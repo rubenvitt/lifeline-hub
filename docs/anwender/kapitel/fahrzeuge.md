@@ -21,7 +21,7 @@ nicht freigegeben, fehlen Einheit und Abschnitt.
 Zwei Ansichten zeigen dieselben Fahrzeuge: die **Liste** zum Pflegen und Vergleichen und das
 **FMS-Tableau** als Überblick über die ganze Flotte, in dem sich der Status mit einem Klick oder
 einer Ziffer setzen lässt. Disponieren, Status setzen, die Einheit wählen, Besatzung zuordnen und
-entlassen dürfen Einsatzleitung und Führungspersonal.
+entlassen dürfen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -30,7 +30,7 @@ entlassen dürfen Einsatzleitung und Führungspersonal.
 1. Unter „Kräfte & Mittel“ „Fahrzeuge“ öffnen; oben rechts steht die Ansicht „Liste“.
 2. Je Fahrzeug „Einheit“, „Status“ und „Besatzung“ lesen. Die Besatzung steht als Urteil, etwa
    „Besatzung nicht erfasst“ oder „Soll erfüllt“, daneben Ist- und Soll-Stärke. Für
-   Einsatzleitung und Führungspersonal klappt ein Klick auf „Besatzung nicht erfasst“ die
+   Einsatzverwaltung und Führungspersonal klappt ein Klick auf „Besatzung nicht erfasst“ die
    „Details“ des Fahrzeugs auf und setzt die Eingabe in „Kraft zur Besatzung …“.
 
    ![Fahrzeugliste mit Funkrufname und Typ darunter, Einheit, FMS-Status, Besatzung und dem Menü „Weitere Aktionen“ je Fahrzeug, darüber der Knopf „Spalten“](../bilder/fahrzeuge/fahrzeuge.png)
@@ -49,7 +49,7 @@ entlassen dürfen Einsatzleitung und Führungspersonal.
 
 ### Fahrzeuge aus dem Stamm disponieren
 
-Für Einsatzleitung und Führungspersonal, für ein Fahrzeug oder mehrere:
+Für Einsatzverwaltung und Führungspersonal, für ein Fahrzeug oder mehrere:
 
 1. „Fahrzeuge disponieren“ wählen.
 2. Unter „Fahrzeuge“ ein oder mehrere Fahrzeuge aus dem Stamm wählen. Die Suche findet
@@ -65,7 +65,7 @@ Für Einsatzleitung und Führungspersonal, für ein Fahrzeug oder mehrere:
 
 ### Ein Ad-hoc-Fahrzeug disponieren
 
-Für Einsatzleitung und Führungspersonal, wenn ein Fahrzeug nicht im Stamm steht, etwa ein
+Für Einsatzverwaltung und Führungspersonal, wenn ein Fahrzeug nicht im Stamm steht, etwa ein
 Fahrzeug einer Nachbarwehr:
 
 1. „Ad-hoc-Fahrzeug“ wählen.
@@ -76,7 +76,7 @@ Fahrzeug einer Nachbarwehr:
 
 ### Die Einheit eines Fahrzeugs ändern
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Einheiten freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist:
 
 1. In der Zeile des Fahrzeugs unter „Einheit“ „Einheit eintragen“ wählen, oder bei einer schon
    zugeordneten Einheit den Stift „Einheit bearbeiten“ neben ihrem Namen; der Name selbst führt zur
@@ -90,7 +90,7 @@ Für Einsatzleitung und Führungspersonal, wenn das Modul Einheiten freigegeben 
 
 ### Ein Fahrzeug als eigene Einheit führen
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Einheiten freigegeben ist und ein Fahrzeug
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist und ein Fahrzeug
 allein fährt, etwa ein RTW einer Nachbarwache:
 
 1. In der Zeile des Fahrzeugs „Weitere Aktionen“ öffnen und „Als eigene Einheit führen …“ wählen.
@@ -109,7 +109,7 @@ allein fährt, etwa ein RTW einer Nachbarwache:
 
 ### Angaben eines Ad-hoc-Fahrzeugs ändern
 
-Für Einsatzleitung und Führungspersonal, etwa bei einem Tippfehler im Funkrufnamen:
+Für Einsatzverwaltung und Führungspersonal, etwa bei einem Tippfehler im Funkrufnamen:
 
 1. In der Zeile des Fahrzeugs „Weitere Aktionen“ öffnen und „Angaben ändern …“ wählen.
 2. „Funkrufname“, „Fahrzeugtyp“ oder „Trägerorganisation“ ändern; „Kennzeichen“ und „OPTA“ stehen
@@ -125,7 +125,7 @@ Stamm.
 
 ### Den FMS-Status im Tableau setzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In „Fahrzeuge“ die Ansicht „FMS-Tableau“ wählen, oder in der Seitenleiste „FMS-Tableau“.
 2. Die Kacheln stehen nach Abschnitt und Einheit geordnet, nie nach Status. Jede nennt groß den
@@ -151,7 +151,7 @@ dieses Recht steht er ohne Rahmen da.
 
 ### Die Besatzung eines Fahrzeugs zuordnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Liste beim Fahrzeug „Details“ aufklappen; bei einem Fahrzeug ohne Besatzung genügt ein
    Klick auf „Besatzung nicht erfasst“. Aus dem Seitenblick der Kräfteübersicht führt „Besatzung
@@ -172,7 +172,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Personal der Einheit als Besatzung übernehmen
 
-Für Einsatzleitung und Führungspersonal, wenn das Fahrzeug einer Einheit angehört:
+Für Einsatzverwaltung und Führungspersonal, wenn das Fahrzeug einer Einheit angehört:
 
 1. In der Liste beim Fahrzeug „Details“ aufklappen und „Personal der Einheit übernehmen“ wählen.
    Ist der Knopf gesperrt, steht daneben „keine freien Kräfte der Einheit“: alle Kräfte der
@@ -191,7 +191,7 @@ Für Einsatzleitung und Führungspersonal, wenn das Fahrzeug einer Einheit angeh
 
 ### Material auf ein Fahrzeug laden
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist:
 
 1. In der Liste beim Fahrzeug „Details“ aufklappen. Unter der Besatzung steht „Beladung“ mit der
    Zahl der Posten und, falls vorhanden, dem Ausfall, je Posten Menge und Status.
@@ -214,7 +214,7 @@ Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben i
 
 ### Ein Fahrzeug orten
 
-Für Einsatzleitung und Führungspersonal, wenn das Gerät im Fahrzeug seine Position an einen
+Für Einsatzverwaltung und Führungspersonal, wenn das Gerät im Fahrzeug seine Position an einen
 Einwurf-Zugang für Positionen meldet und die Organisation die Ortung freigegeben hat (Einrichtung
 im Kapitel [Anbindungen](anbindungen.md)):
 
@@ -238,7 +238,7 @@ im Kapitel [Anbindungen](anbindungen.md)):
 
 ### Ein Fahrzeug aus dem Einsatz entlassen
 
-Für Einsatzleitung und Führungspersonal, wenn ein Fahrzeug den Einsatz verlässt:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Fahrzeug den Einsatz verlässt:
 
 1. In der Zeile des Fahrzeugs „Weitere Aktionen“ öffnen und „Entlassen“ wählen, auf dem Handy
    ebenso im Menü der Karte. Eine Rückfrage gibt es nicht.
@@ -255,7 +255,7 @@ Für Einsatzleitung und Führungspersonal, wenn ein Fahrzeug den Einsatz verläs
 
 ### Eine Fehldisposition stornieren
 
-Für Einsatzleitung und Führungspersonal, wenn ein Fahrzeug versehentlich disponiert wurde:
+Für Einsatzverwaltung und Führungspersonal, wenn ein Fahrzeug versehentlich disponiert wurde:
 
 1. In der Zeile des Fahrzeugs „Weitere Aktionen“ öffnen und „Stornieren“ wählen.
 2. Die Rückfrage „… stornieren?“ mit „Stornieren“ bestätigen.
@@ -456,7 +456,7 @@ vergebene lehnt der Server ab. Ein erneutes Koppeln desselben Fahrzeugs ersetzt 
 - **Führungsabgabe:** Gibt ein Einsatz die Führung ab, enden seine Kopplungen ohne Eintrag im
   Einsatztagebuch, auch lokale Kopplungen eines Hubs, der an ein ELW abgibt. Die letzte Position
   bleibt stehen und wird veraltet. Beim neuen Führer wird neu gekoppelt.
-- **Rechte:** Koppeln und Trennen dürfen wie das Entlassen Einsatzleitung und Führungspersonal,
+- **Rechte:** Koppeln und Trennen dürfen wie das Entlassen Einsatzverwaltung und Führungspersonal,
   solange der Einsatz läuft. Wer nur liest, sieht an der Zeile die Marke „Ortung“.
 
 ### Einsatztagebuch
@@ -479,7 +479,7 @@ Ohne das Modul Personal steht in der Spalte „Besatzung“ und im aufgeklappten
 Personal gesperrt“ statt einer Besatzung, und die Stärke im Kopf der Seite steht als „—“. Ohne das
 Modul Einheiten zeigt das FMS-Tableau die Fahrzeuge ungegliedert mit „Modul Einheiten gesperrt“.
 Disponieren, Status setzen, die Einheit wählen, Angaben ändern, Besatzung zuordnen oder aus der
-Einheit übernehmen, Ortung koppeln und trennen, entlassen und stornieren dürfen Einsatzleitung und Führungspersonal, solange
+Einheit übernehmen, Ortung koppeln und trennen, entlassen und stornieren dürfen Einsatzverwaltung und Führungspersonal, solange
 der Einsatz läuft (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Die Einheit wählen und ein
 Fahrzeug als eigene Einheit führen darf nur, wer im Modul Einheiten schreiben darf. Material laden,
 abladen und ausgeben verlangt Schreibrecht im Einsatz und die Freigabe des Moduls Material.

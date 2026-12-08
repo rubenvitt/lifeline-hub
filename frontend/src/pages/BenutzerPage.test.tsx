@@ -1403,7 +1403,7 @@ describe('BenutzerPage', () => {
     });
   });
 
-  // LLH-2198: Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze.
+  // LLH-2198: Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze.
   describe('LLH-2198: Rückfrage bei der letzten Einsatzleitung', () => {
     const seite = () =>
       renderMitProviders(
@@ -1430,7 +1430,7 @@ describe('BenutzerPage', () => {
           }
           return HttpResponse.json(
             {
-              error: 'Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze',
+              error: 'Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze',
               grund: 'letzte_einsatzleitung',
               incidents: [{ id: 5, name: 'Hochwasser Weser' }],
             },

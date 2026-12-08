@@ -105,6 +105,46 @@ RUST_LOG=lifeline_hub=debug,tower_http=debug ./lifeline-hub …
 > Der `TraceLayer` liegt **außerhalb** des CatchPanic-Layers und sieht deshalb auch die
 > abgefederten Panik-500er.
 
+## Traces und JSON-Log (LLH-2522)
+
+Hub und karten-service senden Traces per OpenTelemetry, **nur wenn ein Collector eingetragen
+ist**. Ohne die Variable entsteht kein Exporter, keine Verbindung und kein `traceparent`; das
+Log bleibt, wie es war. Eingerichtet wird beides in `crates/lifeline-telemetry`
+([ADR-0169](../architektur/entscheidungen/ADR-0169-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)).
+
+| Variable | Dienst | Vorgabe | Wirkung |
+|---|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | beide | – | Basisadresse des Collectors, OTLP über HTTP/protobuf, z. B. `http://otel-gateway:4318`; Spans gehen an `<adresse>/v1/traces`. Leer oder fehlend: aus. |
+| `OTEL_SERVICE_NAME` | beide | `lifeline-hub` bzw. `lifeline-karten-service` | Name des Dienstes im Trace. |
+| `LIFELINE_LOG_FORMAT` | Hub | `text` | `json`: eine JSON-Zeile je Ereignis. |
+| `KS_LOG_FORMAT` | karten-service | `text` | wie oben. |
+
+**Was gesendet wird.** Sampler `ParentBased(AlwaysOn)`, Batch-Export in einem eigenen Thread, beim
+Beenden höchstens fünf Sekunden Nachlauf. Gesendet werden nur Spans der eigenen Crates:
+
+- je Anfrage ein Server-Span `GET /api/incidents/{einsatz_id}/…` (Methode und Route-Muster in
+  `http.route`, dazu die Felder des Request-Logs: Pfad wie im Log maskiert, Request-ID), mit dem
+  Elternkontext aus `traceparent` (Traefik); ab Status 500 gilt der Span als Fehler;
+- je Aufruf des karten-service ein Client-Span, der `traceparent` mitschickt: der Span der Anfrage
+  im karten-service hängt darunter, Hub und karten-service stehen in einem Trace. Fremddienste
+  (Geocoder, Fachebenen, Adapter, Webhooks) bekommen kein `traceparent`;
+- je Datenbankanweisung innerhalb eines Spans ein Kind-Span `sqlite SELECT` mit den ersten vier
+  Wörtern der Anweisung (`db.query.summary`) und den Zeilenzahlen, nie Werte (sqlx bindet sie);
+- je Lauf mit echter Arbeit ein eigener Trace `lauf`: Sicherung, Aufbewahrung, KRITIS-Import,
+  Adapter-Abruf, Zustellung im Ausgang, Webhook-Zustellung; im karten-service Cron-Lauf und Bau;
+- die Logzeilen innerhalb eines Spans als Span-Ereignisse. Eine ERROR-Zeile setzt den Span auf
+  Fehler und hängt ein Ereignis `exception` mit der Meldung an.
+
+Keine Bodies, keine Abfragen, keine Tokens. Was eine Logzeile enthält, steht aber auch im Trace.
+Die internen Meldungen des SDK sind aus: ein ausgefallener Collector fällt nur durch fehlende
+Traces auf, nicht durch eine Fehlerzeile alle paar Sekunden.
+
+**JSON-Log.** Mit `json` trägt jede Zeile `timestamp`, `level`, `target`, `message` und die Felder
+der Zeile oben, die Felder der umgebenden Spans unter `span`, und, sobald ein Trace läuft,
+`"trace_id":"<32 hex>"` und `span_id`. Grafana springt darüber von Loki nach Tempo. Vorgabe
+bleibt Text, weil journald-Leser bei den Organisationen Textzeilen erwarten; im Container des
+Projekts lohnt JSON. Im Text-Log fehlen die Steuerfelder des Traces (`otel.*`, `http.*`).
+
 ## Auth-Audit-Spur
 
 Anmelde-Ereignisse landen **zusätzlich zum Log** in der Tabelle `auth_audit` — nur so sind

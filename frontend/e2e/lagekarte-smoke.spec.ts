@@ -10,6 +10,7 @@ import {
 import { waehleAnzeige } from './menue-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { drohnenLageSimulieren, drohnenquelleAnlegen } from './drohne-kern';
+import { stelleWetterOhneWarnung } from './wetter-kern';
 
 // Browser-Smoke der Lagekarte: das EINZIGE automatisierte Netz unter MapLibre/WebGL.
 // `Kartenflaeche.tsx` ist die einzige Stelle mit `new maplibregl.Map`; die Unit-Tests stubben
@@ -240,6 +241,7 @@ test('Lagekarte: Livebild der Drohne bei 390 px verdeckt weder linken Block noch
   const eid = Number(await einsatzPerApi(page, `E2E Drohnensmoke ${Date.now()}`));
   const ort = { lat: 50.9571, lon: 10.2525 };
   await einsatzortSetzen(page, eid, ort);
+  await stelleWetterOhneWarnung(page, eid);
   const quelle = await drohnenquelleAnlegen(page, `Drohne Smoke ${Date.now()}`);
   const zu = await page.request.put(`/api/incidents/${eid}/drone/sources/${quelle}`, {
     data: { lagemonitor: false },

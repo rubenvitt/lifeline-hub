@@ -129,7 +129,7 @@ async fn lesbare_einsaetze(
     Ok(einsaetze)
 }
 
-/// Die laufenden Einsätze, die die Einsatzleitung für den Zugang freigegeben hat, mit dem Cursor
+/// Die laufenden Einsätze, die die Einsatzverwaltung für den Zugang freigegeben hat, mit dem Cursor
 /// für `GET /api/v1/events`. Dient dem ersten Aufbau und dem Neuaufbau nach `cursor_expired`.
 #[utoipa::path(
     get,

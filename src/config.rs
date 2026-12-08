@@ -320,7 +320,7 @@ pub struct Config {
     /// Review-Zugang der Helfer-App (LLH-2405, ADR-0158): der Code einer Helfer-Einladung, die
     /// der Server selbst hält. Gesetzt heißt eingeschaltet: der Server legt einen Einsatz
     /// „App-Review (Testzugang)“ mit dieser Einladung ohne Ablauf an und **bestätigt Anmeldungen
-    /// darüber ohne Einsatzleitung**. Nur für einen Testserver, den die Prüfer der App-Stores
+    /// darüber ohne Einsatzverwaltung**. Nur für einen Testserver, den die Prüfer der App-Stores
     /// erreichen. Ohne den Schalter widerruft der Start eine solche Einladung. Der Wert muss die
     /// Form eines Einladungscodes haben (8 Zeichen), sonst bricht der Start ab.
     #[arg(long, env = "LIFELINE_REVIEW_ZUGANG_CODE", hide_env_values = true)]
@@ -341,6 +341,21 @@ pub struct Config {
     /// damit es nicht versehentlich via `{config:?}` ins Log gelangt.
     #[arg(long, env = "LIFELINE_KARTEN_SERVICE_TOKEN")]
     pub karten_service_token: Option<GeheimesPasswort>,
+
+    /// Basisadresse eines OpenTelemetry-Collectors, OTLP über HTTP (LLH-2522, z. B.
+    /// `http://otel-gateway:4318`). Gesetzt, gehen Traces an `<adresse>/v1/traces`; ohne Angabe
+    /// sendet der Server nichts. Name nach dem OpenTelemetry-Standard, darum ohne `LIFELINE_`.
+    #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT")]
+    pub otel_exporter_otlp_endpoint: Option<String>,
+
+    /// Name des Dienstes in den Traces (LLH-2522).
+    #[arg(long, env = "OTEL_SERVICE_NAME", default_value = "lifeline-hub")]
+    pub otel_service_name: String,
+
+    /// Form der Logzeilen: `text` (Vorgabe) oder `json`, eine JSON-Zeile je Ereignis mit
+    /// `trace_id`, sobald ein Trace läuft (LLH-2522, `docs/betrieb/observability.md`).
+    #[arg(long, env = "LIFELINE_LOG_FORMAT", default_value = "text")]
+    pub log_format: lifeline_telemetry::LogFormat,
 
     /// clamd-Adresse für den Upload-Virenscan (LFH-114): TCP `host:port` oder Unix-Socket
     /// `unix:/pfad`. Fehlt sie, sind Uploads UNGESCANNT (No-op-Seam). Der echte Scan ist
@@ -674,6 +689,14 @@ pub struct Config {
     /// nimmt nur `true`/`false`.
     #[arg(long, env = "LIFELINE_IOS_PUSH", default_value_t = false)]
     pub ios_push: bool,
+
+    /// Leckprüfung neuer Passwörter (LLH-2284, ADR-0167). **Vorgabe AUS.** Mit dem Schalter
+    /// fragt der Server bei einem selbst gewählten neuen Passwort den Leckdienst
+    /// `api.pwnedpasswords.com`; hinaus gehen nur die ersten fünf Zeichen des SHA-1-Hashes. Ist
+    /// der Dienst nicht erreichbar, gilt das Passwort als angenommen. Die eingebettete Liste
+    /// häufiger Passwörter gilt immer. Die Umgebungsvariable nimmt nur `true`/`false`.
+    #[arg(long, env = "LIFELINE_PASSWORT_LECKPRUEFUNG", default_value_t = false)]
+    pub passwort_leckpruefung: bool,
 
     /// Adresse des Push-Relais für `--ios-push` (nur `https`). Standard ist das Relais des
     /// Projekts; wer ein eigenes Relais betreibt (`push-relais/`), trägt es hier ein.
@@ -1329,7 +1352,7 @@ mod tests {
     /// prozessweit.
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// Parst die Config so, als stünde **keine** `LIFELINE_*`-Variable in der Umgebung.
+    /// Parst die Config so, als stünde **keine** `LIFELINE_*`- oder `OTEL_*`-Variable in der Umgebung.
     ///
     /// Jedes Feld mit `#[arg(env = "…")]` machte einen Default-Test sonst vom Prozess-Env abhängig,
     /// und über `mise.local.toml`/`.env` (auch aus Elternverzeichnissen) ist dort viel gesetzt. Die
@@ -1343,7 +1366,7 @@ mod tests {
         // Ein vergifteter Mutex ist hier harmlos: der Guard schützt nur die Reihenfolge.
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gesichert: Vec<(String, String)> = std::env::vars()
-            .filter(|(k, _)| k.starts_with("LIFELINE_"))
+            .filter(|(k, _)| k.starts_with("LIFELINE_") || k.starts_with("OTEL_"))
             .collect();
         for (k, _) in &gesichert {
             std::env::remove_var(k);
@@ -1359,7 +1382,7 @@ mod tests {
     fn parse_mit_env(k: &str, v: &str, args: &[&str]) -> Config {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gesichert: Vec<(String, String)> = std::env::vars()
-            .filter(|(k, _)| k.starts_with("LIFELINE_"))
+            .filter(|(k, _)| k.starts_with("LIFELINE_") || k.starts_with("OTEL_"))
             .collect();
         for (k, _) in &gesichert {
             std::env::remove_var(k);
@@ -1379,7 +1402,7 @@ mod tests {
     fn try_parse_mit_env(k: &str, v: &str, args: &[&str]) -> Result<Config, clap::Error> {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gesichert: Vec<(String, String)> = std::env::vars()
-            .filter(|(k, _)| k.starts_with("LIFELINE_"))
+            .filter(|(k, _)| k.starts_with("LIFELINE_") || k.starts_with("OTEL_"))
             .collect();
         for (k, _) in &gesichert {
             std::env::remove_var(k);
@@ -1502,6 +1525,19 @@ mod tests {
         assert_eq!(c.instanz_spiegel_einsaetze_max, 5000);
         let c = parse_hermetisch(["lifeline-hub", "--instanz-spiegel-inhalt-gib-max", "50"]);
         assert_eq!(c.instanz_spiegel_inhalt_gib_max, 50);
+    }
+
+    /// Die Leckprüfung neuer Passwörter ist per Vorgabe aus (LLH-2284); die Env nimmt `true`.
+    #[test]
+    fn passwort_leckpruefung_vorgabe_aus() {
+        assert!(!parse_hermetisch(["lifeline-hub"]).passwort_leckpruefung);
+        assert!(
+            parse_hermetisch(["lifeline-hub", "--passwort-leckpruefung"]).passwort_leckpruefung
+        );
+        assert!(
+            parse_mit_env("LIFELINE_PASSWORT_LECKPRUEFUNG", "true", &["lifeline-hub"])
+                .passwort_leckpruefung
+        );
     }
 
     /// Web Push ist per Vorgabe aus (LLH-1223); mit Schalter ist der Kontakt Pflicht und muss
@@ -1697,6 +1733,27 @@ mod tests {
 
     /// LFH-993: Die Automatik der Offline-Karten ist per Vorgabe an (alle 6 h), auf beiden Wegen
     /// abschaltbar, und der Prüfabstand bleibt in 1…168 Stunden.
+    /// LLH-2522: ohne Variable kein Collector, Text-Log und der Standardname; der Endpunkt kommt
+    /// aus der Standardvariable von OpenTelemetry.
+    #[test]
+    fn telemetrie_vorgabe_aus_und_endpunkt_aus_der_umgebung() {
+        let c = parse_hermetisch(["lifeline-hub"]);
+        assert_eq!(c.otel_exporter_otlp_endpoint, None);
+        assert_eq!(c.otel_service_name, "lifeline-hub");
+        assert_eq!(c.log_format, lifeline_telemetry::LogFormat::Text);
+        let c = parse_mit_env(
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "http://otel-gateway:4318",
+            &["lifeline-hub", "--log-format", "json"],
+        );
+        assert_eq!(
+            c.otel_exporter_otlp_endpoint.as_deref(),
+            Some("http://otel-gateway:4318")
+        );
+        assert_eq!(c.log_format, lifeline_telemetry::LogFormat::Json);
+        assert!(try_parse_mit_env("LIFELINE_LOG_FORMAT", "logfmt", &["lifeline-hub"]).is_err());
+    }
+
     #[test]
     fn karten_auto_aktualisierung_vorgabe_an_und_abschaltbar() {
         let c = parse_hermetisch(["lifeline-hub"]);

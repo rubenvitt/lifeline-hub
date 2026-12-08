@@ -5,7 +5,14 @@ import {
   fensterOptionen,
   type FensterParam,
 } from '../components/fensterBeideRichtungen';
-import { ETB_CURSOR, etbSeitenAbfrage, sprungRichtung } from './seitenfenster';
+import {
+  ETB_CURSOR,
+  ETB_CURSOR_ZEIT,
+  etbListenFilter,
+  etbSeitenAbfrage,
+  etbSeitenAbfrageZeit,
+  sprungRichtung,
+} from './seitenfenster';
 
 /**
  * Das Seitenfenster der ETB-Zeitachse (LFH-947, design.md D1/D4; seit LLH-2036 über
@@ -83,5 +90,44 @@ describe('Seitenfenster der ETB-Zeitachse', () => {
     const mitLuecke = [seite(500, 100), seite(390, 90)];
     expect(sprungRichtung(mitLuecke, 395)).toBe('fehlt');
     expect(sprungRichtung([], 5)).toBe('aelter');
+  });
+});
+
+describe('Seitenfenster der ETB-Zeitachse nach Ereigniszeit (LLH-2289)', () => {
+  it('Cursor ist die Eintrags-ID; einschließend setzt das Kennzeichen, nicht die Zahl', () => {
+    const c = ETB_CURSOR_ZEIT.cursor({ id: 7 });
+    expect(c).toEqual({ id: 7, einschliessend: false });
+    expect(ETB_CURSOR_ZEIT.einschliessendAelter(c)).toEqual({ id: 7, einschliessend: true });
+    expect(ETB_CURSOR_ZEIT.einschliessendNeuer(c)).toEqual({ id: 7, einschliessend: true });
+  });
+
+  it('Seitenparameter werden zu den Eintrags-Cursorn', () => {
+    expect(etbSeitenAbfrageZeit(undefined)).toEqual({ limit: SEITENGROESSE });
+    expect(etbSeitenAbfrageZeit({ aelter: { id: 7, einschliessend: false } })).toEqual({
+      before_eintrag: 7,
+      limit: SEITENGROESSE,
+    });
+    expect(etbSeitenAbfrageZeit({ aelter: { id: 7, einschliessend: true } })).toEqual({
+      bis_eintrag: 7,
+      limit: SEITENGROESSE,
+    });
+    expect(etbSeitenAbfrageZeit({ neuer: { id: 7, einschliessend: false } })).toEqual({
+      after_eintrag: 7,
+      limit: SEITENGROESSE + 1,
+    });
+    expect(etbSeitenAbfrageZeit({ neuer: { id: 7, einschliessend: true } })).toEqual({
+      ab_eintrag: 7,
+      limit: SEITENGROESSE + 1,
+    });
+  });
+
+  it('Listenfilter trägt `ordnung` nur in der Zeit-Ordnung', () => {
+    const nr = etbListenFilter({ typ: 'meldung' }, 'nr');
+    expect(nr).toEqual({ typ: 'meldung' });
+    expect('ordnung' in nr).toBe(false);
+    expect(etbListenFilter({ typ: 'meldung' }, 'zeit')).toEqual({
+      typ: 'meldung',
+      ordnung: 'zeit',
+    });
   });
 });

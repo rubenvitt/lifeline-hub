@@ -1,7 +1,7 @@
 -- Neue Rechte einer eigenen Einsatzrolle bestätigen (Zunder LLH-2528): hinterlässt eine Zeile in
 -- admin_audit. Dazu im aktion-CHECK der Wert 'einsatzrolle_bestaetigt'. Blatt-Umbau nach Muster
--- 0434 ohne Marker in der Transaktion von sqlx; die Liste baut auf
--- 0434_admin_audit_einsatzrolle auf ('einsatzrolle_…').
+-- 0438 ohne Marker in der Transaktion von sqlx; die Liste baut auf
+-- 0438_admin_audit_einsatzrolle auf ('einsatzrolle_…').
 CREATE TABLE admin_audit_neu (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     zeitpunkt        TEXT NOT NULL DEFAULT (datetime('now')),

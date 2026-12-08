@@ -64,7 +64,7 @@
   <text x="605" y="176">16 Erfassungen werden zum</text>
   <text x="605" y="194">Antrag, alles andere ist gesperrt</text>
   <line class="fuge" x1="605" y1="210" x2="863" y2="210"/>
-  <text class="klein" x="605" y="232">am Spiegel schreibt auch die Einsatzleitung nicht</text>
+  <text class="klein" x="605" y="232">auch die Einsatzverwaltung schreibt hier nicht</text>
 
   <!-- Abgleich -->
   <text class="betont" x="440" y="62" text-anchor="middle">Abgleich</text>

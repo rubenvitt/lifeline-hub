@@ -77,7 +77,12 @@ test('1440 × 900 kompakt: alle Filter in höchstens zwei Zeilen, Typ und System
   const m = await zeilenDerLeiste(page);
   expect(m.zeilen, 'Zeilen der Filterleiste').toBeLessThanOrEqual(2);
   expect(m.typUndSystem, 'Typ und System in derselben Zeile').toBe(true);
-  await expect(page.locator('[data-lfh="seitenkopf"] [data-lfh="segmentleiste"]')).toHaveCount(0);
+  // Der Typ steht nicht im Kopf; die Segmentleiste der Ordnung (LLH-2289) darf dort stehen.
+  await expect(
+    page
+      .locator('[data-lfh="seitenkopf"]')
+      .getByRole('radiogroup', { name: 'Einträge nach Typ filtern' }),
+  ).toHaveCount(0);
 });
 
 /**

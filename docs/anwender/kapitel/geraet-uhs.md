@@ -186,4 +186,4 @@ Gerät.
 Weil das Gerät die Patientenliste seiner UHS ohne Netz bis zu 24 Stunden hält, ist am UHS-Tablet
 und am UHS-Laptop eine Bildschirmsperre am Gerät Pflicht. Die Maske „Gerät koppeln“ erinnert
 daran (siehe [Geräte koppeln](geraete-koppeln.md)). Geht ein Gerät verloren, widerruft die
-Einsatzleitung die Kopplung sofort (siehe [Gerät verloren](geraet-verloren.md)).
+Einsatzverwaltung die Kopplung sofort (siehe [Gerät verloren](geraet-verloren.md)).

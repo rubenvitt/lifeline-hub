@@ -142,10 +142,15 @@ export interface Bedienkontext {
   mobil: boolean;
 }
 
+/**
+ * `verwaltung` ist das Recht an den Einsatzdaten (`darfEinsatzVerwalten`: Einsatzverwaltung,
+ * Führungspersonal, System-Admin der Organisation), nicht die gleichnamige Rechtestufe; das Wort
+ * nennt deshalb das Ziel des Kastens, die Einsatzdaten (LLH-2281).
+ */
 const RECHT_WORT: Record<Rechtsquelle, string> = {
   einsatzabschnitte: 'Abschnitte',
   einheiten: 'Einheiten',
-  verwaltung: 'Einsatzverwaltung',
+  verwaltung: 'Einsatzdaten',
   fernmeldewesen: 'Fernmeldewesen',
 };
 

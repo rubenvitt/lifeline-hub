@@ -102,6 +102,8 @@ export type Zeitachsenposten = EtbZeile | SystemBuendel;
  *
  * `aus` unter `typ=system` und einer Volltextsuche: dort sucht jemand genau diese Einträge.
  * `brichtNach` beendet eine Folge nach der Zeile (die Lesemarke darf nicht im Bündel stehen).
+ * `einzeln` stellt eine Zeile ganz heraus, bricht also davor und danach: eine Zeile mit der Marke
+ * „Neu“ (LLH-2289) wäre im zugeklappten Bündel unsichtbar.
  * Ob ein Bündel offen ist, entscheidet die Zeitachse im Render, nicht diese Funktion.
  */
 export function buendleSystemfolgen(
@@ -110,6 +112,7 @@ export function buendleSystemfolgen(
     aus?: boolean;
     hatDokument?: (eintragId: number) => boolean;
     brichtNach?: (z: EtbZeile) => boolean;
+    einzeln?: (z: EtbZeile) => boolean;
   },
 ): Zeitachsenposten[] {
   if (optionen.aus) return [...zeilen];
@@ -124,7 +127,11 @@ export function buendleSystemfolgen(
     folge = [];
   };
   for (const z of zeilen) {
-    if (z.art === 'eintrag' && istSchlichterSystemeintrag(z.eintrag, optionen.hatDokument)) {
+    if (
+      z.art === 'eintrag' &&
+      istSchlichterSystemeintrag(z.eintrag, optionen.hatDokument) &&
+      !optionen.einzeln?.(z)
+    ) {
       folge.push(z);
     } else {
       schliessen();
@@ -448,10 +455,19 @@ export function teileZufluss(
  * Friert den gezeigten Stand ein — nur gesendete Einträge. Eine Folge ohne gesendeten
  * Eintrag friert nicht ein: sonst landete die erste Lieferung ganz hinter dem Banner
  * (dieselbe Falle, die `Datensicht` dokumentiert).
+ *
+ * `buchHoechststand` (Zeit-Ordnung, LLH-2289): die höchste Nummer des ganzen Buchs beim Einfrieren
+ * (`hoechste_lfd_nr` der Lesemarke). Nach Ereigniszeit trägt gerade eine ältere Seite die
+ * Nachträge, mit Nummern über allem im Kopffenster; mit dem Höchststand des Fensters hielte der
+ * Zufluss sie nach „Ältere laden“ als „neu“ zurück. Die Wassermarke ist dann das Größere von
+ * beidem, „neu“ heißt „seit dem Einfrieren erfasst“. Nach Nummer bleibt es das Fenster.
  */
-export function einfrieren(zeilen: readonly EtbZeile[]): Einfrierstand | null {
+export function einfrieren(
+  zeilen: readonly EtbZeile[],
+  buchHoechststand?: number | null,
+): Einfrierstand | null {
   const schluessel = new Set<string>();
-  let wassermarke = -Infinity;
+  let wassermarke = buchHoechststand ?? -Infinity;
   for (const z of zeilen) {
     if (z.art !== 'eintrag') continue;
     schluessel.add(z.schluessel);
@@ -462,6 +478,55 @@ export function einfrieren(zeilen: readonly EtbZeile[]): Einfrierstand | null {
 
 export function zuflussText(anzahl: number): string {
   return anzahl === 1 ? '1 neuer Eintrag' : `${anzahl} neue Einträge`;
+}
+
+// ── Nachträge weiter oben (LLH-2289, O1) ─────────────────────────────────────────────
+
+/**
+ * Neue fremde Einträge, die in der Zeit-Ordnung still über der Lesestelle landeten (design.md
+ * „Client: Zeitachse“, O1): ein Nachtrag mit früher Ereigniszeit steht nicht unten, wo die Achse
+ * mitläuft, sondern weiter oben. `zeilen` in Lesefolge (älteste zuerst); `gezeigt` die Schlüssel
+ * der zuletzt gezeigten gesendeten Zeilen.
+ *
+ * Neu ist wie im Zufluss nur, was an der Nummer neu ist: über dem Höchststand, nicht gezeigt und
+ * nicht hier geschrieben (`hierGeschrieben`). Der Höchststand ist der der gezeigten Zeilen oder,
+ * wenn bekannt, der des Buchs, als sie aufgenommen wurden (`buchHoechststand`, wie in
+ * `einfrieren`): eine nachgeladene ältere Seite liegt darunter, auch wenn ihre Nachträge höhere
+ * Nummern tragen als das Kopffenster. Gemeldet wird ein solcher Eintrag nur, wenn nach ihm noch eine
+ * gezeigte Zeile folgt; unten Angekommenes zeigt das Mitlaufen. Ergebnis in Lesefolge.
+ */
+export function nachtraegeOberhalb(
+  zeilen: readonly EtbZeile[],
+  gezeigt: ReadonlySet<string>,
+  eigeneClientIds: ReadonlySet<string>,
+  eigeneBenutzerId?: number | null,
+  buchHoechststand?: number | null,
+): EtbEintragAnzeige[] {
+  let hoechststand = buchHoechststand ?? -Infinity;
+  let letzteGezeigte = -1;
+  zeilen.forEach((z, i) => {
+    if (z.art !== 'eintrag' || !gezeigt.has(z.schluessel)) return;
+    hoechststand = Math.max(hoechststand, z.eintrag.lfd_nr);
+    letzteGezeigte = i;
+  });
+  const neu: EtbEintragAnzeige[] = [];
+  for (let i = 0; i < letzteGezeigte; i++) {
+    const z = zeilen[i];
+    if (
+      z.art === 'eintrag' &&
+      !gezeigt.has(z.schluessel) &&
+      z.eintrag.lfd_nr > hoechststand &&
+      !hierGeschrieben(z.eintrag, eigeneClientIds, eigeneBenutzerId)
+    ) {
+      neu.push(z.eintrag);
+    }
+  }
+  return neu;
+}
+
+/** Wortlaut des Hinweises an der Stelle des Sammelbanners. */
+export function nachtragHinweisText(n: number): string {
+  return n === 1 ? '1 Nachtrag weiter oben' : `${n} Nachträge weiter oben`;
 }
 
 // ── Verweise in der Hinweiszeile ────────────────────────────────────────────────────

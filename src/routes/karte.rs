@@ -1894,6 +1894,33 @@ static KARTEN_SERVICE_CLIENT: std::sync::LazyLock<reqwest::Client> =
             .expect("karten-service-Client baubar")
     });
 
+/// Schickt eine Anfrage an den karten-service in einem Client-Span und reicht den Trace weiter
+/// (`traceparent`, LLH-2522): Hub und karten-service stehen so in einem Trace. Ohne
+/// OpenTelemetry geht die Anfrage unverändert hinaus. `name` ist Methode und fester Pfad des
+/// Dienstes, nie die URL samt Host.
+async fn karten_service_senden(
+    name: &str,
+    anfrage: reqwest::RequestBuilder,
+) -> reqwest::Result<reqwest::Response> {
+    use tracing::Instrument as _;
+    let span = tracing::info_span!(
+        "karten_service",
+        otel.name = name,
+        otel.kind = "client",
+        http.response.status_code = tracing::field::Empty,
+        otel.status_code = tracing::field::Empty,
+    );
+    let kopf = span.in_scope(lifeline_telemetry::propagation_headers);
+    let antwort = anfrage.headers(kopf).send().instrument(span.clone()).await;
+    match &antwort {
+        Ok(r) => lifeline_telemetry::record_http_status(&span, r.status().as_u16()),
+        Err(_) => {
+            span.record("otel.status_code", "error");
+        }
+    }
+    antwort
+}
+
 /// Liest eine Antwort des karten-service gedeckelt (LLH-2202): Der Client entpackt gzip, eine
 /// gepackte Bombe endet am Deckel statt im OOM-Kill des Servers.
 async fn service_antwort<T: serde::de::DeserializeOwned>(
@@ -1923,15 +1950,17 @@ pub async fn offline_bauen(
             "karten-service nicht konfiguriert".into(),
         ));
     };
-    let resp = KARTEN_SERVICE_CLIENT
-        .post(format!("{}/builds", url.trim_end_matches('/')))
-        .bearer_auth(token)
-        .json(&serde_json::json!({ "slug": slug }))
-        .send()
-        .await
-        .map_err(|e| {
-            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
-        })?;
+    let resp = karten_service_senden(
+        "POST /builds",
+        KARTEN_SERVICE_CLIENT
+            .post(format!("{}/builds", url.trim_end_matches('/')))
+            .bearer_auth(token)
+            .json(&serde_json::json!({ "slug": slug })),
+    )
+    .await
+    .map_err(|e| {
+        AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+    })?;
     let status = resp.status();
     let antwort: serde_json::Value = service_antwort(resp).await.unwrap_or(serde_json::json!({}));
     if !status.is_success() {
@@ -1965,14 +1994,16 @@ pub(crate) async fn service_get_liste<T: serde::de::DeserializeOwned>(
     ) else {
         return Ok(Vec::new());
     };
-    let resp = KARTEN_SERVICE_CLIENT
-        .get(format!("{}{}", url.trim_end_matches('/'), pfad))
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|e| {
-            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
-        })?;
+    let resp = karten_service_senden(
+        &format!("GET {pfad}"),
+        KARTEN_SERVICE_CLIENT
+            .get(format!("{}{}", url.trim_end_matches('/'), pfad))
+            .bearer_auth(token),
+    )
+    .await
+    .map_err(|e| {
+        AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+    })?;
     if !resp.status().is_success() {
         return Err(AppError::BadGateway(format!(
             "karten-service {}",
@@ -2094,13 +2125,15 @@ async fn service_get_kurz<T: serde::de::DeserializeOwned>(
     token: &str,
     pfad: &str,
 ) -> Result<Option<T>, String> {
-    let resp = KARTEN_SERVICE_CLIENT
-        .get(format!("{}{}", url.trim_end_matches('/'), pfad))
-        .bearer_auth(token)
-        .timeout(std::time::Duration::from_secs(3))
-        .send()
-        .await
-        .map_err(|e| e.without_url().to_string())?;
+    let resp = karten_service_senden(
+        &format!("GET {pfad}"),
+        KARTEN_SERVICE_CLIENT
+            .get(format!("{}{}", url.trim_end_matches('/'), pfad))
+            .bearer_auth(token)
+            .timeout(std::time::Duration::from_secs(3)),
+    )
+    .await
+    .map_err(|e| e.without_url().to_string())?;
     if resp.status() == StatusCode::NOT_FOUND {
         return Ok(None);
     }
@@ -2115,15 +2148,17 @@ async fn service_get_kurz<T: serde::de::DeserializeOwned>(
 
 /// Stößt beim karten-service einen Bau an und gibt die Job-ID zurück (`502` bei Fehlern).
 async fn bau_anstossen(url: &str, token: &str, slug: &str) -> Result<u64, AppError> {
-    let resp = KARTEN_SERVICE_CLIENT
-        .post(format!("{}/builds", url.trim_end_matches('/')))
-        .bearer_auth(token)
-        .json(&serde_json::json!({ "slug": slug }))
-        .send()
-        .await
-        .map_err(|e| {
-            AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
-        })?;
+    let resp = karten_service_senden(
+        "POST /builds",
+        KARTEN_SERVICE_CLIENT
+            .post(format!("{}/builds", url.trim_end_matches('/')))
+            .bearer_auth(token)
+            .json(&serde_json::json!({ "slug": slug })),
+    )
+    .await
+    .map_err(|e| {
+        AppError::BadGateway(format!("karten-service unerreichbar: {}", e.without_url()))
+    })?;
     let status = resp.status();
     let antwort: serde_json::Value = service_antwort(resp).await.unwrap_or(serde_json::json!({}));
     if !status.is_success() {
@@ -2948,6 +2983,7 @@ mod finalisierung_tests {
             speicher: Default::default(),
             geocoder: Default::default(),
             review_zugang: Default::default(),
+            passwort_leckpruefung: Default::default(),
             betreiber: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();

@@ -76,7 +76,7 @@ Der **erste** erfolgreiche SSO-Login über PocketID legt automatisch ein
   Einsatz eine Rolle hat oder eine Org- bzw. System-Rolle bekommt. Mit einer
   Rolle gilt:
   - Personalliste (Name, Personalnummer, Telefon, Bemerkung, Qualifikationen):
-    System-Admin, Führungskraft der Organisation, sonst nur Einsatzleitung oder
+    System-Admin, Führungskraft der Organisation, sonst nur Einsatzverwaltung oder
     Führungspersonal eines laufenden Einsatzes der eigenen Organisation.
   - Fahrzeuge, Material, externe Stellen und Einheiten-Vorlagen: zusätzlich
     jedes Mitglied eines Einsatzes der eigenen Organisation, auch eines

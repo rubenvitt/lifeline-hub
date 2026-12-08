@@ -98,7 +98,7 @@ pub struct IncidentRoleInput {
 /// Name der mitgelieferten Rolle (Begriffe aus `frontend/src/einsatz/rollenVokabular.ts`).
 fn name_mitgeliefert(rolle: EinsatzRolle) -> &'static str {
     match rolle {
-        EinsatzRolle::Einsatzleitung => "Einsatzleitung",
+        EinsatzRolle::Einsatzleitung => "Einsatzverwaltung",
         EinsatzRolle::Fuehrungspersonal => "Führungspersonal",
         EinsatzRolle::Mitarbeit => "Mitarbeit",
         EinsatzRolle::Beobachter => "Beobachter",

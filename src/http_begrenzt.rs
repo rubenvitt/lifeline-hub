@@ -49,6 +49,10 @@ pub const DECKEL_RELAIS: usize = 64 * 1024;
 /// Zeitplan. Die Bau-Liste kappt der Dienst selbst (`karten-service/src/jobs.rs`, `kappe_verlauf`).
 pub const DECKEL_KARTEN_SERVICE: usize = 1024 * 1024;
 
+/// Deckel für Antworten des Leckdienstes (LLH-2284, `auth::passwort_pruefung`): eine aufgefüllte
+/// Bereichsantwort hat rund 800–1000 Zeilen zu 40 Bytes, also 30–40 KB.
+pub const DECKEL_LECKPRUEFUNG: usize = 256 * 1024;
+
 /// Fehler beim begrenzten Einlesen.
 #[derive(Debug)]
 pub enum LeseFehler {

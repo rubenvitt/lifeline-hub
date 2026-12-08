@@ -2,6 +2,7 @@ import type { AdminAktion, AnmeldeEreignis, Anmeldeweg, ZugangsAngaben } from '.
 import { scopeText } from '../api/anbindungen';
 import {
   EINSATZ_RECHT,
+  EINSATZ_ROLLE,
   ORG_ROLLE,
   ROLLE_IN_ORG_FELD,
   ROLLE_IN_VERWALTUNG_FELD,
@@ -101,7 +102,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   skelett_frist_geaendert: 'Skelett-Frist geändert',
   nachbereitung_frist_geaendert: 'Nachbereitung geändert',
   sicherung_heruntergeladen: 'Sicherung heruntergeladen',
-  einsatzleitung_bestimmt: 'Einsatzleitung bestimmt',
+  einsatzleitung_bestimmt: `${EINSATZ_ROLLE.einsatzleitung.name} bestimmt`,
   passkeys_entfernt: 'Passkeys entfernt',
   helfergeraet_einladung_angelegt: 'Helfergeräte: Org-QR angelegt',
   helfergeraet_einladung_widerrufen: 'Helfergeräte: Org-QR widerrufen',
@@ -238,23 +239,25 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
 }
 
 /**
- * Bestätigtes Deaktivieren der letzten aktiven Person, die den Zugriff verwalten darf (LLH-2247;
- * seit LLH-2282 nach dem Recht): die Einsätze im Stand dieses Moments, „Letzte Person mit „Zugriff
- * verwalten“ in: #12 Hochwasser“. `undefined` ohne Einsatz.
+ * Einsätze einer Zugangsänderung: beim bestätigten Deaktivieren der letzten aktiven Person, die
+ * den Zugriff verwalten darf (LLH-2247; seit LLH-2282 nach dem Recht) im Stand dieses Moments,
+ * „Letzte Person mit „Zugriff verwalten“ in: #12 Hochwasser“; beim Notweg (LLH-2283,
+ * `einsatzleitung_bestimmt`) der Einsatz, „Einsatz: #12 Hochwasser“. `undefined` ohne Einsatz.
  */
-export function einsatzleitungText(a: ZugangsAngaben): string | undefined {
+export function einsatzleitungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
   if (!a.einsaetze?.length) return undefined;
-  const einsaetze = a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ');
-  return `Letzte Person mit „${EINSATZ_RECHT['incident:members']}“ in: ${einsaetze}`;
+  const liste = a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ');
+  if (aktion === 'einsatzleitung_bestimmt') return `Einsatz: ${liste}`;
+  return `Letzte Person mit „${EINSATZ_RECHT['incident:members']}“ in: ${liste}`;
 }
 
 /**
- * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Gegenstelle und die
- * Einsätze ohne Leitung zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides
- * (LLH-2161), etwa „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
+ * Detail einer Zugangsänderung ohne Rollen und Sitzung: der Fristwechsel, die Einsätze und die
+ * Gegenstelle zusammen. Am Spiegel trägt eine vom Hub übernommene Frist beides (LLH-2161), etwa
+ * „3650 → 365 Tage · Org dort: DRK KV“. `undefined`, wenn keins davon steht.
  */
-export function aenderungText(a: ZugangsAngaben): string | undefined {
-  const teile = [fristText(a), instanzText(a), einsatzleitungText(a)].filter(
+export function aenderungText(a: ZugangsAngaben, aktion?: string | null): string | undefined {
+  const teile = [fristText(a), einsatzleitungText(a, aktion), instanzText(a)].filter(
     (t): t is string => t != null,
   );
   return teile.length > 0 ? teile.join(' · ') : undefined;

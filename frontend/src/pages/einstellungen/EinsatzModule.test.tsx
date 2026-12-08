@@ -185,7 +185,7 @@ describe('EinsatzModule', () => {
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
   });
 
-  it('erklaert das strengere Recht — Modul-Overrides darf nur die Einsatzleitung (M16)', async () => {
+  it('erklaert das strengere Recht — Modul-Overrides darf nur die Einsatzverwaltung (M16)', async () => {
     // Führungspersonal darf die Einstellungen schreiben, die Modul-Sichtbarkeit aber nicht
     // (Backend-Gate einsatzleitung|admin). Die beiden Rechte-Achsen dürfen nicht verschmelzen.
     benutzerRolle.wert = 'benutzer';
