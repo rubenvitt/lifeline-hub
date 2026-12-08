@@ -816,20 +816,39 @@ const NUR_FREIGABE: &[&str] = &[
 const BEGRUENDET: &[&str] = &["// Leseweg", "// Recht geprüft"];
 
 /// Zeilennummern (ab 1) in `quelle`, an denen ein Aufruf aus [`NUR_FREIGABE`] im Code steht, ohne
-/// dass dieselbe Zeile oder eine der vier darüber einen Kommentar aus [`BEGRUENDET`] trägt.
+/// dass ein Kommentar aus [`BEGRUENDET`] ihn trägt (LLH-2528, enger als vorher „vier Zeilen
+/// darüber“). Es zählt nur ein Kommentar in der Anweisung selbst (von ihrem Anfang bis zur Zeile
+/// des Aufrufs) oder im Kommentarblock direkt über ihr. So deckt ein `// Leseweg` über einem
+/// Aufruf nicht den nächsten mit, und ein Kommentar am Ende der Zeile davor zählt nicht.
 fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
     let zeilen: Vec<&str> = quelle.lines().collect();
+    let code = |z: &str| z.split("//").next().unwrap_or("").trim().to_owned();
+    let nur_kommentar = |z: &str| z.trim_start().starts_with("//");
+    let begruendet = |z: &str| BEGRUENDET.iter().any(|b| z.contains(b));
     let mut treffer = Vec::new();
     for (i, zeile) in zeilen.iter().enumerate() {
-        let code = zeile.split("//").next().unwrap_or("");
-        if !NUR_FREIGABE.iter().any(|n| code.contains(n)) {
+        if !NUR_FREIGABE.iter().any(|n| code(zeile).contains(n)) {
             continue;
         }
-        let von = i.saturating_sub(4);
-        if !zeilen[von..=i]
-            .iter()
-            .any(|z| BEGRUENDET.iter().any(|b| z.contains(b)))
-        {
+        // Anfang der Anweisung: Vorgängerzeilen, die sie fortsetzt (Code ohne `;` oder `}` am
+        // Ende), gehören dazu, auch die Zeile, die einen Block oder eine Closure öffnet, deren
+        // erste Anweisung der Aufruf ist.
+        let mut anfang = i;
+        while anfang > 0 {
+            let davor = zeilen[anfang - 1];
+            let c = code(davor);
+            if nur_kommentar(davor) || c.is_empty() || c.ends_with([';', '}']) {
+                break;
+            }
+            anfang -= 1;
+        }
+        let mut gedeckt = zeilen[anfang..=i].iter().any(|z| begruendet(z));
+        let mut k = anfang;
+        while !gedeckt && k > 0 && nur_kommentar(zeilen[k - 1]) {
+            k -= 1;
+            gedeckt = begruendet(zeilen[k]);
+        }
+        if !gedeckt {
             treffer.push(i + 1);
         }
     }
@@ -900,6 +919,20 @@ fn b() {
     let h = 8;
     let ok = modul_freigabe(&ov, &od, k, b, o, f);
 }
+fn c() {
+    // Leseweg: nur der erste.
+    ctx.darf_modul(pool, \"a\").await?;
+    ctx.darf_modul(pool, \"b\").await?;
+    let sichtbar = liste.filter(|m| {
+        // Leseweg: in der Closure.
+        modul_freigabe(&ov, &od, m, b, o, f)
+    });
+    // Leseweg: über der Closure, deren erste Anweisung der Aufruf ist.
+    let ok = liste.all(|m| {
+        modul_freigabe(&ov, &od, m, b, o, f)
+    });
+}
 ";
-    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13, 28]);
+    // 23: der Kommentar am Ende der Zeile davor trägt den Aufruf nicht (LLH-2528).
+    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13, 23, 28, 33]);
 }

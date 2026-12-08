@@ -7,7 +7,7 @@ import type {
 } from '../api/types';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { istModulAusblendbar, istSprungGesperrt, type ModulKey } from './modulRegistry';
-import { modulRecht, type EinsatzRecht } from './rechte';
+import { modulRecht, type EinsatzRecht, type RechtSchluessel } from './rechte';
 
 /**
  * Zentrale Quelle für die Einsatz-Schreibrecht-Regel „darf der aktuelle Benutzer in diesem
@@ -99,7 +99,7 @@ function rechteVon(einsatz: EinsatzRechtekontext): readonly string[] {
 
 /** Trägt der Einsatzkopf das Recht `recht`? Reine Mitgliedschaft in `meine_rechte`, ohne Status
  *  und Spiegel; für Modulrechte nimmt man {@link darfImEinsatzSchreiben} & Co. */
-export function hatRecht(einsatz: EinsatzRechtekontext, recht: EinsatzRecht | string): boolean {
+export function hatRecht(einsatz: EinsatzRechtekontext, recht: RechtSchluessel): boolean {
   return rechteVon(einsatz).includes(recht);
 }
 

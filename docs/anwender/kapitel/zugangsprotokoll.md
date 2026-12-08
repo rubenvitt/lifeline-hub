@@ -118,9 +118,9 @@ abgewiesene Aktion hinterlässt nichts.
   ELW, mit derselben Aktion wie oben. Unter „System-Admin“ steht der Name des Hubs, „Detail“ nennt die
   Tage, die Organisation dort und den Fingerabdruck des Hubs, etwa „3650 → 365 Tage · Org dort:
   …“. Siehe [Instanzkopplung](instanzkopplung.md).
-- **„Einsatzrolle angelegt“**, **„Einsatzrolle geändert“** und **„Einsatzrolle gelöscht“**: unter
-  „Stammdaten“, „Einsatzrollen“ (siehe [Einsatzrollen](einsatzrollen.md)). „Ziel“ ist der Name
-  der Rolle, beim Ändern der neue.
+- **„Einsatzrolle angelegt“**, **„Einsatzrolle geändert“**, **„Einsatzrolle gelöscht“** und
+  **„Neue Rechte der Einsatzrolle bestätigt“**: unter „Stammdaten“, „Einsatzrollen“ (siehe
+  [Einsatzrollen](einsatzrollen.md)). „Ziel“ ist der Name der Rolle, beim Ändern der neue.
 - **„Passkeys entfernt“**: unter „Benutzer“ mit „Passkeys …“ ein oder alle Passkeys eines Kontos
   entfernt. „Ziel“ ist das Konto, „Detail“ nennt die Zahl, etwa „2 Passkeys entfernt“, bei gesetztem
   Häkchen dazu die beendeten Anmeldungen. „ELW als verloren gemeldet“ schreibt keine eigene Zeile je

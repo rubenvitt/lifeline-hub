@@ -7,7 +7,9 @@
 //! - `POST /api/incident-roles`, `PUT …/{rolle_id}`, `DELETE …/{rolle_id}`: nur System-Admin, mit
 //!   Eintrag in der Admin-Spur. Ändern führt die Mitgliedschaften laufender Einsätze in derselben
 //!   Transaktion nach und schreibt dort je einen ETB-Systemeintrag; Löschen ist gesperrt, solange
-//!   die Rolle in einem laufenden Einsatz vergeben ist.
+//!   die Rolle in einem laufenden Einsatz vergeben ist (409 `rolle_vergeben` mit den Einsätzen).
+//! - `POST …/{rolle_id}/acknowledge`: nur System-Admin (LLH-2528). Bestätigt die neuen Rechte
+//!   des Katalogs: hebt den Katalogstand der Rolle, ohne Rechte zu ändern.
 //!
 //! `org_id` stammt stets aus dem angemeldeten Konto, nie aus dem Body (Org-Isolation).
 
@@ -21,7 +23,7 @@ use crate::app::AppState;
 use crate::auth::admin_audit::{self, AdminAktion, AdminEintrag, Ziel};
 use crate::auth::session::{AdminUser, CurrentUser};
 use crate::auth::Benutzer;
-use crate::einsatz::recht::{katalog, mitgeliefert, EinsatzRecht, KATALOG_STAND};
+use crate::einsatz::recht::{katalog, mitgeliefert, neu_seit, EinsatzRecht, KATALOG_STAND};
 use crate::einsatz::EinsatzRolle;
 use crate::einsatzrolle::{
     self, pruefe_rechte, repo, zusammenfassung, Einsatzrolle, EinsatzrolleEingabe,
@@ -48,6 +50,10 @@ pub struct IncidentRole {
     /// Der Katalog ist neuer als der Stand, auf dem die Rolle zuletzt gespeichert wurde: sie
     /// kennt seine neuen Rechte nicht (fail-closed, Entwurf §3). Bei mitgelieferten nie.
     pub catalog_outdated: bool,
+    /// Rechte des Katalogs, die nach dem Stand der Rolle dazukamen, in Katalogfolge (LLH-2528).
+    /// Die Seite markiert sie, bis die Rolle gespeichert oder bestätigt ist. Gesetzt sind sie
+    /// nicht von selbst (fail-closed). Bei mitgelieferten leer.
+    pub new_permissions: Vec<String>,
     /// Was die Rolle darf, in einer Zeile.
     pub summary: String,
 }
@@ -76,6 +82,8 @@ pub struct CatalogPermission {
     /// `record` oder `write` bei Modulrechten.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub level: Option<String>,
+    /// Katalogstand, seit dem es das Recht gibt (LLH-2528, `recht::NEUE_RECHTE`).
+    pub since: i64,
 }
 
 /// Body von Anlegen und Ändern. Ändern ersetzt alle drei Felder.
@@ -106,6 +114,7 @@ fn anzeige_mitgeliefert(rolle: EinsatzRolle) -> IncidentRole {
         description: None,
         permissions: rechte.keys(),
         catalog_outdated: false,
+        new_permissions: Vec::new(),
         summary: zusammenfassung(&rechte),
     }
 }
@@ -117,6 +126,7 @@ fn anzeige(rolle: Einsatzrolle) -> IncidentRole {
         summary: zusammenfassung(&rolle.rechte),
         permissions: rolle.rechte.keys(),
         catalog_outdated: rolle.katalog_stand < KATALOG_STAND,
+        new_permissions: neu_seit(rolle.katalog_stand),
         name: rolle.name,
         description: rolle.beschreibung,
     }
@@ -205,6 +215,7 @@ pub async fn katalog_lesen(CurrentUser(_): CurrentUser) -> Json<PermissionCatalo
                     key: r.key,
                     module: r.modul.map(str::to_string),
                     level: r.stufe.map(str::to_string),
+                    since: r.seit,
                 })
                 .collect(),
         })
@@ -309,7 +320,35 @@ pub async fn aendern(
     Ok(Json(anzeige(rolle)))
 }
 
-/// DELETE /api/incident-roles/{rolle_id} — 204; 409 mit den Einsätzen, solange die Rolle in einem
+/// POST /api/incident-roles/{rolle_id}/acknowledge — bestätigt die neuen Rechte des Katalogs
+/// (LLH-2528): hebt den Katalogstand der Rolle, Name, Beschreibung und Rechte bleiben. Kein
+/// ETB-Eintrag und keine Nachführung (die Mitgliedschaften tragen dieselben Rechte), aber ein
+/// Eintrag in der Admin-Spur. 200 mit der Rolle; 404 bei fremder oder unbekannter.
+pub async fn bestaetigen(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    PeerIp(peer_ip): PeerIp,
+    PfadParam(rolle_id): PfadParam<i64>,
+) -> Result<Json<IncidentRole>, AppError> {
+    let org_id = admin.org_id;
+    let rolle = crate::write_retry!(&state.pool, |conn| {
+        repo::acknowledge(&mut *conn, org_id, rolle_id).await?;
+        repo::load(&mut *conn, org_id, rolle_id)
+            .await?
+            .ok_or(AppError::NotFound)
+    })?;
+    spur(
+        &state,
+        &admin,
+        AdminAktion::EinsatzrolleBestaetigt,
+        &rolle.name,
+        peer_ip,
+    )
+    .await;
+    Ok(Json(anzeige(rolle)))
+}
+
+/// DELETE /api/incident-roles/{rolle_id} — 204; 409 `rolle_vergeben` mit den Einsätzen, solange die Rolle in einem
 /// laufenden vergeben ist. Abgeschlossene Einsätze behalten ihren Abzug.
 pub async fn loeschen(
     State(state): State<AppState>,

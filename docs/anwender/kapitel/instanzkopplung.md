@@ -233,6 +233,11 @@ führt, wenn die Gegenstelle einer Direktkopplung die Führung anfragt.
 2. „Übergeben“ wählen und die Rückfrage mit „Führung übergeben“ bestätigen, oder „Ablehnen“
    wählen. Die andere Installation sieht die Ablehnung nach ihrer nächsten Meldung.
 
+Kennt die anfragende Installation [eigene Einsatzrollen](einsatzrollen.md)
+noch nicht und ist im Einsatz eine vergeben, steht unter der Anfrage „Eigene Rollen vergeben; die
+andere Installation kennt sie nicht“, und „Übergeben“ ist gesperrt. Dann bleibt „Ablehnen“, oder
+die eigenen Rollen im Einsatz werden durch mitgelieferte ersetzt.
+
 ### Notübernahme
 
 Für die Einsatzleitung oder einen Admin der Organisation, wenn die führende Installation nicht

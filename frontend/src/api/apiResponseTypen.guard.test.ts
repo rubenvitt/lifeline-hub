@@ -42,9 +42,9 @@ const AUSNAHMEN: Record<string, string> = {
     'FE-lokale Transportoptionen des Uploads mit Fortschritt (Timeout, Rückruf, LFH-654) — ' +
     'weder Request- noch Response-Wire-DTO.',
   'client.ts#BetroffenerEinsatz':
-    'Zusatzfeld `incidents` des 409-Umschlags `letzte_einsatzleitung` (`src/error.rs`, LLH-2198); ' +
-    'Fehlerumschläge haben kein generiertes Schema, `letzteEinsatzleitungVon` prüft die Form zur ' +
-    'Laufzeit.',
+    'Zusatzfeld `incidents` der 409-Umschläge `letzte_einsatzleitung` (`src/error.rs`, LLH-2198) ' +
+    'und `rolle_vergeben` (LLH-2528); Fehlerumschläge haben kein generiertes Schema, ' +
+    '`letzteEinsatzleitungVon` und `rolleVergebenVon` prüfen die Form zur Laufzeit.',
   'antragEreignis.ts#AntragAngenommen':
     'Körper der 202-Antwort einer beantragbaren Erfassung am Spiegel (LLH-1492); der Server baut ' +
     'ihn per `json!` in `antrag_antwort`, ohne `ToSchema`-Gegenstück.',

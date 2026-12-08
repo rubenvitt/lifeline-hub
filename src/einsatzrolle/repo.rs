@@ -120,7 +120,29 @@ pub async fn update(
     Ok(())
 }
 
-/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id, `Conflict` mit
+/// Hebt eine Rolle der Organisation auf den heutigen Katalogstand, ohne Name, Beschreibung oder
+/// Rechte zu ändern (LLH-2528, „Bestätigen“ der neuen Rechte). `NotFound` bei fremder oder
+/// unbekannter id. Die Mitgliedschaften tragen dieselben Rechte weiter, nachzuführen ist nichts.
+pub async fn acknowledge(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+) -> Result<(), AppError> {
+    let betroffen =
+        sqlx::query("UPDATE einsatzrolle SET katalog_stand = ?3 WHERE id = ?1 AND org_id = ?2")
+            .bind(id)
+            .bind(org_id)
+            .bind(KATALOG_STAND)
+            .execute(&mut *conn)
+            .await?
+            .rows_affected();
+    if betroffen == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id, `RolleVergeben` mit
 /// den Einsätzen, solange sie in einem laufenden Einsatz vergeben ist (Entwurf §3). Mitgliedschaften
 /// abgeschlossener Einsätze behalten ihren Abzug (`rolle_id`, `rolle_name`, `rechte`). Der
 /// Aufrufer legt Prüfen und Löschen in eine Schreibtransaktion.
@@ -128,11 +150,7 @@ pub async fn delete(conn: &mut SqliteConnection, org_id: i64, id: i64) -> Result
     let vergeben =
         crate::einsatz::repo::laufende_einsaetze_mit_rolle_tx(&mut *conn, org_id, id).await?;
     if !vergeben.is_empty() {
-        let namen: Vec<&str> = vergeben.iter().map(|e| e.name.as_str()).collect();
-        return Err(AppError::Conflict(format!(
-            "Die Rolle ist in laufenden Einsätzen vergeben: {}",
-            namen.join(", ")
-        )));
+        return Err(AppError::RolleVergeben(vergeben));
     }
     let betroffen = sqlx::query("DELETE FROM einsatzrolle WHERE id = ? AND org_id = ?")
         .bind(id)

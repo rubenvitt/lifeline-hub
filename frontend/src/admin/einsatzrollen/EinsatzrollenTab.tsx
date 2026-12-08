@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import AdminPage from '../../components/AdminPage';
 import { AuswahlZiel } from '../../components/ListeDetail';
 import { SeitenHinweise, SpeicherFehler } from '../../components/SpeicherHinweis';
@@ -27,7 +27,9 @@ import { useFormularVerlassenSchutz } from '../../components/useFormularVerlasse
 import { useViewport } from '../../components/useViewport';
 import { useAuth } from '../../auth/AuthContext';
 import { EINSATZROLLE_BESCHREIBUNG_MAX, EINSATZROLLE_NAME_MAX } from '../../api/eingabegrenzen';
+import { rolleVergebenVon } from '../../api/client';
 import {
+  acknowledgeEinsatzrolle,
   createEinsatzrolle,
   deleteEinsatzrolle,
   loadEinsatzrollen,
@@ -37,6 +39,7 @@ import {
 } from '../../api/einsatzrollen';
 import { globalKeys } from '../../api/queryKeys';
 import type { IncidentRole, IncidentRoleBody, PermissionCatalog } from '../../api/types';
+import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
 import { STAMMDATEN_RECHTE_TEXT } from '../../stammdaten/rechteText';
 import RechteBaum from './RechteBaum';
 import RechteMatrix from './RechteMatrix';
@@ -56,6 +59,9 @@ import { baumGruppen, inKatalogFolge, matrixKategorien, zusammenfassung } from '
  *   `neu` für den Entwurf); ein Wechsel mit ungespeicherten Änderungen fragt nach.
  * - Die Rechte liegen als Liste in Katalogfolge im Formularspeicher (`permissions`): so zählt der
  *   Änderungsstand sie als eine Änderung, und gesendet wird in der Folge des Katalogs.
+ * - Neue Rechte seit dem Katalogstand der Rolle (`new_permissions`, LLH-2528) tragen in Matrix und
+ *   Baum die Marke „neu“; der Hinweis darüber trägt „Bestätigen“ (hebt nur den Stand) als Ausweg.
+ *   Unbearbeitete Änderungen im Formular bleiben dabei stehen.
  */
 
 const NEU = 'neu';
@@ -269,6 +275,7 @@ function RollenFormular({
   const mitgeliefert = rolle?.builtin != null;
   const darf = istAdmin && !mitgeliefert;
   const kategorien = useMemo(() => matrixKategorien(katalog), [katalog]);
+  const neu = useMemo(() => new Set(rolle?.new_permissions ?? []), [rolle]);
   const gruppen = useMemo(() => baumGruppen(katalog), [katalog]);
 
   const ausgang = useMemo<FormWerte>(
@@ -310,12 +317,25 @@ function RollenFormular({
     onSuccess: (antwort) => {
       // Die Antwort gleich in die Liste: eine neue Rolle steht so schon zur Wahl, bevor der
       // Abruf danach sie an ihren Platz sortiert.
-      qc.setQueryData<IncidentRole[]>(globalKeys.einsatzrollen(), (alt) => {
-        if (!alt) return alt;
-        const da = alt.some((r) => r.id != null && r.id === antwort.id);
-        return da ? alt.map((r) => (r.id === antwort.id ? antwort : r)) : [...alt, antwort];
-      });
+      inListe(antwort);
       message.success(rolle ? 'Rolle gespeichert' : 'Rolle angelegt');
+      void qc.invalidateQueries({ queryKey: globalKeys.einsatzrollen() });
+    },
+  });
+
+  /** Die Antwort an die Stelle der Rolle in der Liste (Anlegen, Speichern, Bestätigen). */
+  function inListe(antwort: IncidentRole) {
+    qc.setQueryData<IncidentRole[]>(globalKeys.einsatzrollen(), (alt) => {
+      if (!alt) return alt;
+      const da = alt.some((r) => r.id != null && r.id === antwort.id);
+      return da ? alt.map((r) => (r.id === antwort.id ? antwort : r)) : [...alt, antwort];
+    });
+  }
+
+  const bestaetigen = useMutation({
+    mutationFn: () => acknowledgeEinsatzrolle(rolle?.id as number),
+    onSuccess: (antwort) => {
+      inListe(antwort);
       void qc.invalidateQueries({ queryKey: globalKeys.einsatzrollen() });
     },
   });
@@ -349,6 +369,7 @@ function RollenFormular({
   }
 
   const unbekannt = unbekannteRechteVon(speichern.error);
+  const vergebenIn = rolleVergebenVon(loeschen.error);
   const titel = rolle ? rolle.name : 'Neue Rolle';
 
   return (
@@ -388,12 +409,28 @@ function RollenFormular({
         <AenderungsstandProvider ausgangswerte={ausgang} merkeRef={stand.merkeRef}>
           <Stapel abstand="md">
             {rolle?.catalog_outdated ? (
-              <Alert
-                type="warning"
-                showIcon
-                title="Neue Rechte seit der letzten Bearbeitung"
-                description="In dieser Rolle noch nicht gesetzt."
-              />
+              <div data-fehler={bestaetigen.isError ? '' : undefined}>
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="Neue Rechte seit der letzten Bearbeitung"
+                  description={
+                    <Stapel abstand="xxs">
+                      {neu.size > 0 ? (
+                        <span>{neu.size === 1 ? '1 neues Recht' : `${neu.size} neue Rechte`}</span>
+                      ) : null}
+                      <SpeicherFehler fehler={bestaetigen.error} titel="Nicht bestätigt" />
+                    </Stapel>
+                  }
+                  action={
+                    darf ? (
+                      <Button loading={bestaetigen.isPending} onClick={() => bestaetigen.mutate()}>
+                        Bestätigen
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
             ) : null}
             <div>
               <Feld
@@ -432,8 +469,15 @@ function RollenFormular({
               menge={menge}
               onChange={setzeRechte}
               gesperrt={!darf}
+              neu={neu}
             />
-            <RechteBaum gruppen={gruppen} menge={menge} onChange={setzeRechte} gesperrt={!darf} />
+            <RechteBaum
+              gruppen={gruppen}
+              menge={menge}
+              onChange={setzeRechte}
+              gesperrt={!darf}
+              neu={neu}
+            />
             {unbekannt ? (
               <div data-fehler>
                 <Alert
@@ -477,7 +521,26 @@ function RollenFormular({
               Abgeschlossene Einsätze behalten die Rolle mit ihren Rechten. Vergeben in einem
               laufenden Einsatz lässt sie sich nicht löschen.
             </span>
-            <SpeicherFehler fehler={loeschen.error} titel="Nicht gelöscht" />
+            {vergebenIn ? (
+              <div data-fehler>
+                <Alert
+                  type="error"
+                  showIcon
+                  title="Nicht gelöscht: vergeben in laufenden Einsätzen"
+                  description={
+                    <Stapel abstand="xxs" als="ul" aria-label="Einsätze mit dieser Rolle">
+                      {vergebenIn.map((e) => (
+                        <li key={e.id} style={{ listStyle: 'none' }}>
+                          <Link to={einsatzEinstellungenPfad(e.id, 'zugriff')}>{e.name}</Link>
+                        </li>
+                      ))}
+                    </Stapel>
+                  }
+                />
+              </div>
+            ) : (
+              <SpeicherFehler fehler={loeschen.error} titel="Nicht gelöscht" />
+            )}
           </Stapel>
         </Modal>
       ) : null}
