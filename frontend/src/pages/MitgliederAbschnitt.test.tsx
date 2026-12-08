@@ -1203,6 +1203,40 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
     await waitFor(() => expect(gesendet).toEqual([{ rolle_id: 5 }]));
   });
 
+  it('LLH-2282: die Führungsstelle eines Mitglieds über der Rechtegrenze ist gesperrt, mit Grund', async () => {
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json(mitgelieferteRollen())),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied(),
+          mitglied({
+            benutzer_id: 3,
+            anzeigename: 'Bert Blick',
+            einsatz_rolle: 'beobachter',
+            rechte: rechteFuer('beobachter'),
+          }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten
+        darfFuehrungsstelleVerwalten
+        rechtegrenze={['incident:members']}
+      />,
+    );
+    const ueber = await screen.findByRole('button', {
+      name: 'Führungsstelle für Eva Einsatz bearbeiten',
+    });
+    expect(ueber).toBeDisabled();
+    expect(ueber).toHaveAttribute('title', 'Die Rolle hat mehr Rechte, als Sie im Einsatz haben.');
+    expect(
+      screen.getByRole('button', { name: 'Führungsstelle für Bert Blick bearbeiten' }),
+    ).toBeEnabled();
+  });
+
   describe('Vorgabe beim Hinzufügen liegt in der Rechtegrenze (LLH-2282)', () => {
     function hinzufuegenMit(rollen: unknown[], gesendet: unknown[]) {
       server.use(

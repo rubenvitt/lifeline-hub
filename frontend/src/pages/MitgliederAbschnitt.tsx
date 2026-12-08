@@ -81,6 +81,9 @@ type Herabstufung = {
 const rollenName = (m: MitgliedAnzeige): string =>
   m.rolle_name ?? EINSATZ_ROLLE_LABELS[m.einsatz_rolle];
 
+/** Grund, wenn eine Rolle mehr Rechte trägt als die eigenen (Wortlaut des Servers, LLH-2282). */
+const UEBER_GRENZE_TEXT = 'Die Rolle hat mehr Rechte, als Sie im Einsatz haben.';
+
 /** Die Rolle, die ein Mitglied hat, als Wahl für den Server (Führungsstelle ändern, LLH-2282). */
 const bisherigeWahl = (m: MitgliedAnzeige): RollenWahl =>
   m.rolle_id != null ? { rolle_id: m.rolle_id } : { einsatz_rolle: m.einsatz_rolle };
@@ -394,11 +397,19 @@ export default function MitgliederAbschnitt({
   const mitgliedIds = new Set(mitglieder.map((m) => m.benutzer_id));
   const verfuegbar = (auswahlQuery.data ?? []).filter((p) => !mitgliedIds.has(p.benutzer_id));
 
+  /*
+   * Die Führungsstelle schickt die bisherige Rolle mit, und der Server prüft auch sie gegen die
+   * Grenze (LLH-2282, ADR-0168): über der Grenze bleibt der Knopf gesperrt, mit dem Grund des
+   * Servers.
+   */
+  const stelleUeberGrenze = (m: MitgliedAnzeige) => !liegtInRechtegrenze(m.rechte, rechtegrenze);
+
   const fuehrungsstelle = (m: MitgliedAnzeige) =>
     darfFuehrungsstelleVerwalten ? (
       <Button
         type="link"
-        disabled={stelleSetzen.isPending}
+        disabled={stelleSetzen.isPending || stelleUeberGrenze(m)}
+        title={stelleUeberGrenze(m) ? UEBER_GRENZE_TEXT : undefined}
         aria-label={`Führungsstelle für ${m.anzeigename} bearbeiten`}
         // Darf umbrechen: unter `md` steht der Knopf in der schmalen Namenszelle. `minHeight`
         // hält die Trefffläche auf der Dichte-Staffel, die `height: auto` sonst aufgibt.
