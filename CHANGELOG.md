@@ -1,3 +1,81 @@
+## [1.0.0-alpha.217](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.216...v1.0.0-alpha.217) (2026-12-08)
+
+### Wichtige Änderungen
+
+- **Ausrollen per Pull-Agent nur noch mit geprüften Abbildern:** Der Agent rollt ein Release nur noch aus, wenn es genau die drei Abbilder (Hub, Karten, Relais) enthält, jedes per Digest und mit Herkunftsnachweis. Releases ohne diese Angaben lassen sich nicht mehr per Agent ausrollen. Ein Rücksprung auf solche Releases geht nur von Hand.
+- **Neue Datenbankmigrationen:** Das Release erweitert die Datenbank für Schäden, Anrufe am Informationstelefon, Erinnerungen und die Herkunft von Demo-Konten. Sie müssen beim Update mit eingespielt werden.
+- **Schnittstellen erweitert:**
+  - Das Anlegen von Schäden und die Anrufe am Informationstelefon nehmen jetzt optional eine Client-Kennung und die Erfassungszeit an. Wiederholte Sendungen mit derselben Kennung erzeugen keine Dubletten.
+  - Das Erledigen und Quittieren von Erinnerungen nimmt optional einen Zeitpunkt an.
+  - Ein anderer Abschluss oder ein Wiederöffnen einer Erinnerung nach einem vorgemerkten Abschluss wird mit Grund abgelehnt (422).
+  - Neu ist eine schmale Route für Tier-Marker der Lagekarte.
+- **Begriffe in der Oberfläche geändert:** Die Zeile „Was brennt“ heißt jetzt „Handlungsbedarf“. Der Begriff „Stab“ ist aus Oberfläche und Anwenderdokumentation entfernt. Das Lagebild für Externe nennt die Zusammenfassung des Lageberichts „Lagebericht“ statt „Lagemeldung“. Das Schnittstellenfeld und gespeicherte Schlüssel bleiben unverändert.
+- **Rückmeldung per E-Mail:** Die Hilfe öffnet kein GitHub-Formular mehr, sondern verweist auf eine E-Mail-Adresse.
+
+### Arbeiten ohne Netz
+
+**Mehr Inhalte ohne Netz lesbar**
+- Ohne Verbindung lesbar sind jetzt Gefahrenmatrix, Pegel, Wetter, Ablösung mit Schichtplan, Verpflegung, Sprechgruppen, Lagebesprechung, Fernmeldeskizze und offene Erinnerungen. Zahlen des Informationstelefons gehören ebenfalls dazu.
+- Der Meldungseingang steht in festen Ansichten bereit: offene Meldungen je Richtung, Kennzahlen und überfällige Bestätigungen.
+- Die Seite eines Bereitstellungsraums lässt sich nach einem Neuladen ohne Netz öffnen. Verlauf und erwartete Kräfte bleiben draußen.
+- Die Tierebene der Lagekarte steht ohne Netz zur Verfügung. Das Kartenpaneel eines Tiers zeigt keine Zeile „Fundort“ mehr.
+- Die eigene Führungsstelle und die Mitglieder werden gekürzt vorgehalten, also ohne Adresse, Verbindungen, Vermerke und Benutzernamen. Fehlende Angaben stehen als „nicht geladen“ da. Die Fernmeldeskizze und der Kommunikationsplan zeigen ohne Netz die Besetzung.
+- Die PAT-Nummer bleibt auf dem Gerät. Die Palette findet Personen auch nach einem Start ohne Netz.
+- Rufnummern von Helfern werden bewusst nicht auf das Gerät übernommen. Die Spalte „Telefon“ zeigt ohne Netz „nicht geladen“.
+- Aus einem vorgehaltenen Stand werden Erinnerungen anhand der Uhrzeit auf der Seite als „fällig“ erkannt, auch ohne Netz. Pegel und Warnungen zeigen ohne Netz „veraltet“ mit ihrer Zeit.
+
+**Neu ohne Netz vormerken und nachreichen**
+- Anrufe am Informationstelefon werden vorgemerkt, mit „Nicht gesendet“ über dem Protokoll. Die Zählung in der Leiste entspricht der Warteschlange.
+- Schäden lassen sich ohne Netz erfassen. Am Spiegel entstehen daraus Anträge. Vorgemerkte und beantragte Schäden stehen getrennt über der Liste und fließen nicht in Liste und Kennzahlen ein.
+- Erinnerungen lassen sich ohne Netz als „Erledigt“ oder „Erübrigt“ vormerken, mit der Zeit des Klicks. Die Karte bleibt unter „Offen“ und trägt den Vermerk „vorgemerkt“. Ein Rückgängigmachen ist erst möglich, wenn der Server den Wechsel kennt.
+- Abgelehnte Schaden-Anträge erscheinen im Hinweisband mit Art, Typ und Ort und mit dem Weg zur Erfassung auf der Schadenseite.
+
+### Lage und Lagekarte
+
+- Die Alarmzeile unter dem Seitenkopf von Überblick, Lagebild, Großbild und Lagemonitor heißt „Handlungsbedarf“. Im Ruhezustand zeigt sie „Kein akuter Handlungsbedarf“.
+- Abgelaufene Wetterwarnungen stehen als eigene Gruppe „Abgelaufen“ im Warnpaneel, ohne Stufenfarbe und mit der Endzeit. Gezählt und im Seitenkopf, im Unwetter-Alarm und im Lagebericht berücksichtigt werden nur geltende und angekündigte Warnungen.
+
+### Lageberichte und Lagebesprechung
+
+- Das Paneel „Vorbereitung“ der Lagebesprechung bietet „Lagevortrag anlegen“ statt „In Lagebericht übernehmen“. Der Knopf legt einen Lagevortrag zur Information mit Startinhalt an. Die Vorbereitung speichert selbst nichts mehr.
+- Im Lagebild für Externe heißt das Paneel „Lagebericht“, ebenso der Hinweis „nicht übertragen“ und die Stufe in den Einsatz-Einstellungen.
+
+### Aufträge und Befehle
+
+- Unter dem Umschalter „Einzelaufträge / Einsatzbefehle“ erklärt eine Fachzeile den gewählten Reiter. Dieselbe Zeile steht im Leerzustand beider Listen.
+
+### Führung und Einsatzdaten
+
+- Beim ersten Einsatzleiter wird „seit“ mit der Alarmzeit des Einsatzes vorbelegt, mit dem Hinweis „Vorschlag: Alarmzeit“. Liegt die Alarmzeit in der Zukunft, wird sie nicht vorgeschlagen, und ein Wechsel bleibt bei „jetzt“.
+- Das Organigramm zeigt den Kasten „Sachgebiete“ statt „Stab“ und nennt S7, sobald ein Mitglied es trägt. Die erste Gruppe im Kommunikationsplan heißt „Führungsstelle und Führungsfunktionen“.
+
+### Kräfte und Mittel
+
+- Die Ablösung öffnet auf dem Schichtplan, sobald der Einsatz einen Plan mit mindestens einem Block hat, nicht mehr nur im Sanitätsdienst. Die Ansicht wird je Einsatz einmal festgelegt und springt nicht mehr um, wenn jemand anderes Blöcke anlegt oder löscht.
+
+### Helfer-App
+
+- Die Helfer-Apps für iOS und Android können eine Sichtung an den Hub senden („An Hub senden“):
+  - Die Seite listet die Ziele auf, ein Band zeigt den Stand.
+  - Das Senden läuft live im Vordergrund und lässt sich mit „Nicht mehr senden“ beenden.
+  - Ohne Weg zum Hub löst sich die Verbindung, und die Frist läuft weiter.
+- Von Hand beendetes Senden wird auf iOS neutral statt rot dargestellt.
+
+### Übungslagen und Demo-Daten
+
+- Die Lage „Stadtfest“ zeigt die Besonderheiten eines Sanitätsdienstes: Die Lagebild-Reihe „Sanitätsdienst“ ist gewählt, beide Streifen haben einen laufenden Schichtplan, und „Streife 1“ trägt einen Status von Hand. Die Besatzungen bleiben im Plan auf ihrer Streife, sodass auch Stunden nach dem Import keine Abweichungen gemeldet werden.
+
+### Dokumentation und Hilfe
+
+- Das Kapitel „Lageberichte“ erklärt die Begriffe Lagemeldung, Lagebericht, Lagevortrag und Vorbereitung. Die Kapitel „Aufträge und Befehle“ und „Demo-Daten“ sind erweitert, unter anderem um das Verhalten von „Neu importieren“ ohne Übungskonten.
+- Alle Anwenderbilder wurden auf den erweiterten Übungslagen neu erzeugt, die Texte dazu angepasst. Der Einarbeitungs-Leitfaden ist neu erzeugt und ordnet das Kapitel „Fachebenen der Lagekarte“ ein. Das Schulungspaket „Am gekoppelten Gerät“ übt jetzt an der Lage Starkregen.
+- Die Kapitel zur Arbeit ohne Netz und die Betriebsseite zu Endgeräten beschreiben, was auf dem Gerät liegt.
+
+### Betrieb und Installation
+
+- Eine Sicherheitsaktualisierung der JSON-Bibliothek des Servers (serde_json 1.0.157) schließt zwei veröffentlichte Schwachstellen-Meldungen.
+- Die Hilfe „Rückmeldung geben“ zeigt die E-Mail-Adresse, einen Link „E-Mail schreiben“ mit vorbefülltem Betreff und Text sowie die Angaben zum Kopieren: Version, Oberfläche und Bereich. Das funktioniert auch auf gekoppelten Geräten. Die Anleitung nennt den E-Mail-Weg ausdrücklich auch für Sicherheitslücken.
+
 ## [1.0.0-alpha.216](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.215...v1.0.0-alpha.216) (2026-12-06)
 
 ### Wichtige Änderungen
