@@ -736,7 +736,7 @@ export default function MitgliederAbschnitt({
           {herabstufung.eigene && (
             <p>
               {herabstufung.ungewiss
-                ? 'Fehlt ihr das Recht, den Zugriff dieses Einsatzes zu verwalten, endet es für Sie.'
+                ? 'Fehlt ihr das Recht, den Zugriff dieses Einsatzes zu verwalten, endet es für das eigene Konto.'
                 : `Mit „${herabstufung.rolle}“ endet das Recht, den Zugriff dieses Einsatzes zu verwalten.`}
             </p>
           )}
