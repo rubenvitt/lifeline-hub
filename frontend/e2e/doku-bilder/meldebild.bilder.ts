@@ -20,6 +20,9 @@ import {
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
  *                             frontend/src/kraefte/meldebild/ (Kennzahlen, Hinweise, Liste)
  *   meldebild-abschnitte.png  frontend/src/kraefte/meldebild/AbschnittSicht.tsx
+ *   meldebild-erwartet.png    frontend/src/kraefte/ErwartetBlock.tsx (zugesagte Betreuungsgruppe
+ *                             der Demo-Daten, LLH-2295)
+ *   kraefteverlauf.png        frontend/src/kraefte/verlauf/Kraefteverlauf.tsx (Diagramm)
  *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
  *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (in EinheitDetailPage.tsx)
@@ -28,7 +31,7 @@ import {
  *
  * Demo-Lücke (D3): die Demo-Daten tragen keine Ereignisse der Kräfte-Zeitachse. Die Spec trägt
  * für zwei Einheiten Alarmierung und Eintreffen nach und berichtigt ein falsches Eintreffen, damit
- * „Im Einsatz“ im Seitenblick und die Zeitachse etwas zeigen.
+ * „Im Einsatz“ im Seitenblick, die Zeitachse und der Kräfteverlauf etwas zeigen.
  *
  * Untereinheiten unter dem Sanitätszug, Besatzung, „Ohne Fahrzeug“ und Material mit Ausfall tragen
  * die Demo-Daten selbst (LLH-1230).
@@ -133,6 +136,19 @@ test.describe(KAPITEL, () => {
     await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
   });
 
+  test('Block „Erwartet“ unter der Liste', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    const block = page.locator('[data-lfh="kraefte-erwartet"]');
+    await expect(block.getByRole('list', { name: 'Erwartet' })).toBeVisible();
+    await expect(block.getByText('1× Betreuungsgruppe')).toBeVisible();
+    await block.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await fotografiere(block, KAPITEL, 'meldebild-erwartet');
+  });
+
   test('Kräfteübersicht nach Abschnitten', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
@@ -147,6 +163,18 @@ test.describe(KAPITEL, () => {
     await page.mouse.move(0, 0);
     // Ausschnitt: die Abschnittsfelder, ohne Kennzahlen und Werkzeugzeile darüber.
     await fotografiere(sicht, KAPITEL, 'meldebild-abschnitte');
+  });
+
+  test('Kräfteverlauf', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht?ansicht=verlauf`);
+    const verlauf = page.getByRole('region', { name: 'Kräfteverlauf' });
+    await expect(verlauf.locator('[data-lfh="kraefteverlauf-zeile"]').first()).toBeVisible();
+    await page.mouse.move(0, 0);
+    // Ausschnitt: das Diagramm, ohne Kennzahlen darüber und Ereignisse darunter.
+    await fotografiere(verlauf, KAPITEL, 'kraefteverlauf');
   });
 
   test('Zeitachse einer Einheit', async ({ page }) => {

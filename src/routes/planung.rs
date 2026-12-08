@@ -28,7 +28,7 @@ use crate::planung::repo::{
     self, BlockEingabe, Herkunft, KopfEingabe, KopfPatch, PostenEingabe, PostenPatch, Vorplanung,
 };
 use crate::planung::zugriff::{Planer, PlanungsZugriff};
-use crate::planung::{programm, uebernahme};
+use crate::planung::{kopie, programm, uebernahme};
 use crate::planung::{
     PlanungAnzeige, PlanungListeneintrag, PlanungPostenArt, PlanungUebernahmeErgebnis,
     PlanungUebernahmeVorschau, ABSCHNITT_MAX, BEZEICHNUNG_MAX, ORT_MAX, POSTEN_MAX,
@@ -752,6 +752,55 @@ pub async fn delete_programmpunkt(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Kopie (LLH-2299)
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanungKopieren {
+    bezeichnung: String,
+    /// Erster Tag der Kopie (`YYYY-MM-DD`, Zone der Organisation); fehlt = dieselben Zeiten.
+    #[serde(default)]
+    erster_tag: Option<String>,
+}
+
+/// POST /api/plans/{id}/copy — legt die Planung, auch eine übernommene, als neue Planung an
+/// (201, ganze Kopie): alles außer der Übernahme, wahlweise um ganze Tage verschoben
+/// (`planung::kopie`). Bezeichnung doppelt 409, ungültiger Tag oder Zeitraum außerhalb des
+/// Jahresbereichs 400.
+pub async fn kopieren(
+    State(state): State<AppState>,
+    z: PlanungsZugriff,
+    JsonBody(req): JsonBody<PlanungKopieren>,
+) -> Result<(StatusCode, Json<PlanungAnzeige>), AppError> {
+    let erster_tag = req
+        .erster_tag
+        .as_deref()
+        .map(|t| {
+            chrono::NaiveDate::parse_from_str(t.trim(), "%Y-%m-%d")
+                .map_err(|_| AppError::Validation("erster_tag: ungültiges Datum".into()))
+        })
+        .transpose()?;
+    let eingabe = kopie::KopieEingabe {
+        bezeichnung: support::pflicht_max(&req.bezeichnung, "bezeichnung", BEZEICHNUNG_MAX)?,
+        erster_tag,
+    };
+    let id = kopie::kopieren(
+        &state.pool,
+        z.benutzer.org_id,
+        z.benutzer.id,
+        z.planung_id,
+        &eingabe,
+    )
+    .await?;
+    melde(&state, z.benutzer.org_id, id);
+    Ok((
+        StatusCode::CREATED,
+        Json(repo::load(&state.pool, z.benutzer.org_id, id, chrono::Utc::now()).await?),
+    ))
+}
+
+// ---------------------------------------------------------------------------------------------
 // Übernahme (LLH-1587)
 // ---------------------------------------------------------------------------------------------
 
@@ -778,10 +827,10 @@ fn check_entscheidungen(e: Entscheidungen) -> Result<Entscheidungen, AppError> {
     Ok(e)
 }
 
-/// POST /api/plans/{id}/transfer/preview — gleicht die Planung mit dem Ziel ab und
-/// schreibt nichts; Fehler stehen in der Antwort (200). Ein laufender Einsatz: fremd oder
-/// unbekannt 404, ohne Schreibrecht, Ablösung oder Personal 403, abgeschlossen 409. Eine schon
-/// übernommene Planung 409. Die Antwort trägt den Stand der Planung (LLH-1610).
+/// POST /api/plans/{id}/transfer/preview — gleicht die Planung mit einem neuen Einsatz ab, den
+/// sie probehalber anlegt, und schreibt nichts; Fehler stehen in der Antwort (200). Ein anderes
+/// Ziel als `neu` (der laufende Einsatz ist mit LLH-2299 gestrichen) 400. Eine schon übernommene
+/// Planung 409. Die Antwort trägt den Stand der Planung (LLH-1610).
 pub async fn uebernahme_vorschau(
     State(state): State<AppState>,
     z: PlanungsZugriff,
@@ -796,7 +845,7 @@ pub async fn uebernahme_vorschau(
 }
 
 /// POST /api/plans/{id}/transfer — wie die Vorschau, schreibt aber in EINER Transaktion:
-/// neuer Einsatz (wenn gewählt), Plan des Einsatzes und Vermerk an der Planung. Danach ist die
+/// neuer Einsatz, Plan des Einsatzes und Vermerk an der Planung. Danach ist die
 /// Planung schreibgeschützt, ein zweiter Aufruf 409. Fehler des Abgleichs 422 (Zeilen). Ohne
 /// `stand` 400; hat sich die Planung seit der Vorschau geändert, 409 (LLH-1610).
 pub async fn uebernehmen(
@@ -810,14 +859,11 @@ pub async fn uebernehmen(
     let e = check_entscheidungen(req.entscheidungen)?;
     let u = uebernahme::uebernehmen(&state.pool, &z.benutzer, z.planung_id, req.ziel, &e, stand)
         .await?;
-    if u.neu {
-        super::einsatz::publish_neuer_einsatz(&state, u.einsatz_id, z.benutzer.id).await;
-    }
+    super::einsatz::publish_neuer_einsatz(&state, u.einsatz_id, z.benutzer.id).await;
     super::abloesung_schichtplan::publish_uebernahme(&state, u.einsatz_id, &u.geschrieben);
     melde(&state, z.benutzer.org_id, z.planung_id);
     Ok(Json(PlanungUebernahmeErgebnis {
         einsatz_id: u.einsatz_id,
-        einsatz_neu: u.neu,
         zaehlung: u.geschrieben.zaehlung,
         planung: planung(&state, &z).await?,
     }))

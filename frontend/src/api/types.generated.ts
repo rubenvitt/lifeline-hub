@@ -3221,6 +3221,13 @@ export interface components {
              */
             position_aktualisiert_at?: string | null;
             position_quelle?: components["schemas"]["Positionsquelle"] | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             soll_besatzung?: components["schemas"]["Staerke"] | null;
             status_farbe?: string | null;
             /** Format: int64 */
@@ -3329,6 +3336,13 @@ export interface components {
              *     Nachforderungen. Fehlt ohne Bezug.
              */
             nachforderung_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             status: components["schemas"]["MaterialStatus"];
             traegerorganisation?: string | null;
             /**
@@ -3407,6 +3421,13 @@ export interface components {
              * @description `None` = Ad-hoc-externe Person (kein Stamm-Bezug).
              */
             personal_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
             status_farbe?: string | null;
             /** Format: int64 */
@@ -8600,10 +8621,11 @@ export interface components {
          *     nun schreibgeschützte Planung.
          */
         PlanungUebernahmeErgebnis: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer).
+             */
             einsatz_id: number;
-            /** @description Der Einsatz ist mit der Übernahme entstanden. */
-            einsatz_neu: boolean;
             planung: components["schemas"]["PlanungAnzeige"];
             zaehlung: components["schemas"]["ImportZaehlung"];
         };
@@ -11114,6 +11136,13 @@ export interface components {
             kommen: components["schemas"]["WechselVorlagePerson"][];
             /** @description Pause: das Label des gekennzeichneten Status. */
             pause_status?: string | null;
+            /** @description Pausenende: Mitgenommene ohne bekannten Status davor; sie bleiben in Pause. */
+            pruefen: components["schemas"]["WechselVorlagePerson"][];
+            /**
+             * @description Pausenbeginn: Kräfte des Blocks, die schon „Pause“ tragen (LLH-2327). Sie kommen mit, außer
+             *     ein anderer Pausenblock hält ihre Pause (`pause_bis`).
+             */
+            schon_in_pause: components["schemas"]["WechselVorlagePerson"][];
             /**
              * @description Pause: Personen des Blocks, die nicht im Einsatz sind (beim Ende: die nicht mehr in Pause
              *     sind).
@@ -11140,11 +11169,16 @@ export interface components {
             /** Format: int64 */
             helfer_id?: number | null;
             name: string;
+            /** @description Beim Pausenbeginn: Ende des anderen Pausenblocks, der ihre Pause hält (LLH-2327). */
+            pause_bis?: string | null;
             /** Format: int64 */
             personal_id?: number | null;
             /** @description Ihr Status jetzt (Pause). */
             status?: string | null;
-            /** @description Beim Pausenende: der gemerkte Status, den sie zurückbekommt. */
+            /**
+             * @description Beim Pausenende: der gemerkte Status, den sie zurückbekommt. Beim Pausenbeginn an einer
+             *     Kraft, die schon „Pause“ trägt: der Status vor ihrer Pause (fehlt = unbekannt).
+             */
             status_zurueck?: string | null;
         };
         /**

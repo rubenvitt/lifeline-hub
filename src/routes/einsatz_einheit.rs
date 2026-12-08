@@ -284,6 +284,12 @@ pub struct AusNachforderungBody {
     /// In den Bereitstellungsraum des Ziels buchen (D5); fehlt = nein.
     #[serde(default)]
     pub in_bereitstellungsraum: bool,
+    /// Freier Verbleib (LLH-2296): ein Bereitstellungsraum des Einsatzes …
+    #[serde(default)]
+    pub br_id: Option<i64>,
+    /// … oder ein Einsatzabschnitt; höchstens eines der drei Felder.
+    #[serde(default)]
+    pub abschnitt_id: Option<i64>,
 }
 
 /// POST /api/incidents/{id}/units/from-resource-request — eine eingetroffene Nachforderung als
@@ -299,15 +305,17 @@ pub async fn aus_nachforderung(
 ) -> Result<(StatusCode, Json<crate::nachforderung::NachforderungAnzeige>), AppError> {
     let einsatz_id = ctx.einsatz.id;
     let zeilen = aus_nachforderung::check_zeilen(&body.einheiten)?;
+    let verbleib = aus_nachforderung::Verbleib::aus_feldern(
+        body.in_bereitstellungsraum,
+        body.br_id,
+        body.abschnitt_id,
+    )?;
     // Der Bezug liest die Nachforderung: erst die Freigabe ihres Moduls, sonst verriete 404 gegen
     // 201 ihre Existenz (Muster `routes/einsatz_material.rs::disponieren`).
     // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
-    if body.in_bereitstellungsraum {
-        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
-            .await?;
-    }
+    fordere_verbleib(&ctx, &state.pool, verbleib).await?;
     let jetzt = crate::zeit::jetzt();
     let rahmen = aus_nachforderung::Rahmen {
         einsatz_id,
@@ -315,7 +323,8 @@ pub async fn aus_nachforderung(
         benutzer_id: ctx.benutzer.id,
         nachforderung_id: body.nachforderung_id,
         typ_id: body.typ_id,
-        in_bereitstellungsraum: body.in_bereitstellungsraum,
+        verbleib,
+        mit_eintreffen: false,
         jetzt: &jetzt,
         etb_startwert: etb_startwert(&state.pool, einsatz_id).await?,
     };
@@ -323,25 +332,62 @@ pub async fn aus_nachforderung(
         aus_nachforderung::uebernehmen_tx(conn, &rahmen, &zeilen).await
     })?;
     // Live nach dem Commit (D12).
-    state.live.publiziere(einsatz_id, ergebnis.etb_id);
-    super::nachforderung::sse(&state, einsatz_id);
-    for id in &ergebnis.einheit_ids {
-        sse_einheit(&state, einsatz_id, *id);
-    }
-    // Ein zur Einheit gewordenes Fahrzeug und die Räume, in denen es stand (LLH-1448).
-    for ef_id in &ergebnis.fahrzeug_ids {
-        sse_fahrzeug(&state, einsatz_id, *ef_id);
-    }
-    for br_id in &ergebnis.br_ids {
-        super::einsatz_bereitstellungsraum::sse_br(&state, einsatz_id, *br_id);
-    }
-    for ep_id in &ergebnis.personen {
-        sse_personal(&state, einsatz_id, *ep_id);
-    }
-    super::abloesung::publish_kopplung(&state, einsatz_id, &ergebnis.abloesung, &ergebnis.hinweise)
-        .await;
+    notify_aus_nachforderung(&state, einsatz_id, &ergebnis).await;
     let n = crate::nachforderung::repo::load(&state.pool, body.nachforderung_id).await?;
     Ok((StatusCode::CREATED, Json(n)))
+}
+
+/// Die Rechte des Verbleibs einer Übernahme (LLH-1383 D5, LLH-2296): ein Raum braucht Schreibrecht
+/// und Freigabe im Modul Bereitstellungsräume, ein Abschnitt im Modul Einsatzabschnitte (LLH-2282,
+/// ADR-0170: Querwege prüfen das Schreibrecht im Zielmodul); 403 vor jedem Lesen.
+pub(crate) async fn fordere_verbleib(
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+    pool: &sqlx::SqlitePool,
+    verbleib: aus_nachforderung::Verbleib,
+) -> Result<(), AppError> {
+    if verbleib.ist_raum() {
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(pool)
+            .await?;
+    }
+    if matches!(verbleib, aus_nachforderung::Verbleib::Abschnitt(_)) {
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Einsatzabschnitte>(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Live nach dem Commit einer Übernahme aus einer Nachforderung (D12): ETB, Nachforderung,
+/// Einheiten, zur Einheit gewordene Fahrzeuge und ihre Räume (LLH-1448), Personen, Ablösung und
+/// die versorgten Personen einer Einheit, die einen Abschnitt bekam (LLH-2296).
+pub(crate) async fn notify_aus_nachforderung(
+    state: &AppState,
+    einsatz_id: i64,
+    ergebnis: &aus_nachforderung::Uebernommen,
+) {
+    state.live.publiziere(einsatz_id, ergebnis.etb_id);
+    super::nachforderung::sse(state, einsatz_id);
+    for id in &ergebnis.einheit_ids {
+        sse_einheit(state, einsatz_id, *id);
+    }
+    for ef_id in &ergebnis.fahrzeug_ids {
+        sse_fahrzeug(state, einsatz_id, *ef_id);
+    }
+    for br_id in &ergebnis.br_ids {
+        super::einsatz_bereitstellungsraum::sse_br(state, einsatz_id, *br_id);
+    }
+    for ep_id in &ergebnis.personen {
+        sse_personal(state, einsatz_id, *ep_id);
+    }
+    if !ergebnis.abschnitt_einheit_ids.is_empty() {
+        super::einsatz_person::sse_versorgte_personen(
+            state,
+            einsatz_id,
+            &ergebnis.abschnitt_einheit_ids,
+        )
+        .await;
+    }
+    super::abloesung::publish_kopplung(state, einsatz_id, &ergebnis.abloesung, &ergebnis.hinweise)
+        .await;
 }
 
 /// POST /api/incidents/{id}/units/{eid}/annul-takeover — eine Fehlübernahme aus einer

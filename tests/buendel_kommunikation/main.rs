@@ -98,6 +98,8 @@ mod nachforderung_arten;
 mod nachforderung_betreuungsstelle;
 #[path = "../nachforderung_einheit.rs"]
 mod nachforderung_einheit;
+#[path = "../nachforderung_eintreffen.rs"]
+mod nachforderung_eintreffen;
 #[path = "../nachforderung_erwartet.rs"]
 mod nachforderung_erwartet;
 #[path = "../nachforderung_person.rs"]

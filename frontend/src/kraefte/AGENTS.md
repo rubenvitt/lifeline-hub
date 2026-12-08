@@ -24,7 +24,12 @@ bleiben bei 409; der Client sperrt das Streichen der abschließenden Entlassung
 Entlassung dieses Entlassens (Quelle `disposition`, Grund „Entlassung zurückgenommen“), nachdem
 die Person wieder aktiv ist: die Periode davor ist wieder offen, eine neue entsteht nicht. Ist
 die Zeitachse der Person seit dem Entlassen berichtigt (ein Ereignis seitdem gestrichen oder
-erfasst, auch vor der Entlassung), ist es 409, und nichts kommt zurück. „Zeit berichtigen“ (LLH-1455, `zeitachse::repo::berichtige_tx`,
+erfasst, auch vor der Entlassung), ist es 409, und nichts kommt zurück. Den Vorzustand jedes
+Entlassens (Person, Fahrzeug, Material) hält seit LLH-2325 die Zeile (`entlassung_vorzustand`,
+`entlassung::merke_vorzustand_tx`; Beenden, erneutes Disponieren und Rücknahme leeren ihn): die
+Rücknahme geht ohne Body, die Listen nennen `ruecknahme_bis`, und `useEigeneRuecknahme` zeigt
+„Rückgängig“ im Block „Entlassen“ und im Paneel „Aus dem Einsatz“, solange die Frist läuft und
+die angemeldete Person entlassen hat. „Zeit berichtigen“ (LLH-1455, `zeitachse::repo::berichtige_tx`,
 Routen `…/zeitachse/{zid}/berichtigen`) streicht ein Ereignis und schreibt es mit gleicher Art,
 Quelle `nachtrag` und der alten Notiz zum neuen Zeitpunkt neu, in einer Transaktion; die
 Perioden-Regeln gelten nur am Ergebnis (`perioden::ersetze`). Die Kopien folgen den bisherigen
@@ -64,6 +69,12 @@ in der Transaktion mit `hinweis::anlaesse_tx` und meldet sie ebenso.
 Dauern rechnet der Client (`kraefte/zeitachse.ts`), ohne Ereignis keine Zahl. Anzeige in
 Kräfteübersicht/Personal/Einheit-Detail. Bewusster Bruch von LFH-46 E17 (Feldbefund)
 auf Entscheidung vom 30.09.2026 — gilt nur hierfür.
+
+**Kräfteverlauf** (LLH-2297, Freigabe Ruben 08.12.2026): Stärke über die Zeit und je Einheit ihre
+Perioden rechnet nur `kraefte/verlauf/verlaufKern.ts` aus denselben Perioden-Listen (Personen für
+die Stärke ab Beginn der Periode, „vor Ort“ ab Eintreffen; Einheiten für Zeilen und Ereignisse),
+kein eigener Server-Weg. Der Baustein `kraefte/verlauf/Kraefteverlauf.tsx` holt seine Listen selbst
+und hängt an keiner Seite; die Kräfteübersicht zeigt ihn unter `?ansicht=verlauf`.
 **Einstufung** (LLH-730, `openspec/changes/archive/2026-11-08-u1piomi1-zeitachse-grenzwerte-einstufen/design.md`):
 nur `zeitachse.ts:stufeEin` gegen die wirksamen `SchichtplanGrenzwerte` (Vorgaben 12 h/8 h
 eingeschlossen, keine zweite Einstellung), mit derselben Trennregel wie der Plan-Befund `dienst`

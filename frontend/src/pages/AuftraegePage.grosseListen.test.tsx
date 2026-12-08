@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
@@ -192,5 +192,32 @@ describe('Auftragsboard mit großen Mengen (LFH-949)', () => {
       ),
     );
     expect(document.querySelector('[data-auftrag-id="1"]')).toBeNull();
+  });
+});
+
+describe('Verlauf lädt abgeschlossene nach, bis eine älter als 12 h ist (LLH-2360)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 150 Abnahmen liegen zwischen 21:30 und 23:58, das Fenster reicht bis 18:00 zurück.
+    vi.setSystemTime(new Date('2026-06-12T06:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('zeigt alle im Fenster, auch über die erste Seite hinaus, keine älteren', async () => {
+    const alt = (id: number) =>
+      auftrag(id, { bearbeitungsstatus: 'abgenommen', abgenommen_at: '2026-06-11 08:00:00' });
+    listeAuftraege.mockResolvedValue([
+      ...Array.from({ length: 150 }, (_, i) => abgenommen(i + 1)),
+      ...Array.from({ length: 30 }, (_, i) => alt(1000 + i)),
+    ]);
+    renderPage('/einsaetze/1/auftraege?sicht=verlauf');
+    expect(
+      await screen.findByRole(
+        'img',
+        { name: 'Verlauf: 150 Aufträge, davon 0 offen' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -44,12 +44,7 @@ import {
 } from '../api/einsatzMaterial';
 import { MATERIAL_BEMERKUNG_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
-import type {
-  EinsatzMaterial,
-  MaterialArt,
-  MaterialEntlassungVorzustand,
-  MaterialStatus,
-} from '../api/types';
+import type { EinsatzMaterial, MaterialArt, MaterialStatus } from '../api/types';
 import { kraefteuebersichtPfad, nachforderungenPfad } from '../routing/deeplinks';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
@@ -98,7 +93,8 @@ import { useMaterialStatusQuittung } from '../kraefte/useStatusQuittung';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { MenueAusloeser } from '../components/MenueAusloeser';
-import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { schliesseRueckgaengig, zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { useEigeneRuecknahme } from '../kraefte/useEigeneRuecknahme';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
 import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
 import { useNewGesture } from './einsatzabschnitte/useNewGesture';
@@ -565,15 +561,22 @@ function MaterialInhalt() {
     invalidate();
     void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
   }
-  // Die nächste Rücknahme aus dem Toast räumt den Grund der vorigen. Sie bringt den Posten mit dem
-  // Vorzustand aus der Antwort des Herausnehmens an seinen Ort zurück (Spec `kraefte-entlassung`,
-  // „Herausnahme von Material zurücknehmen“).
+  // Die nächste Rücknahme räumt den Grund der vorigen. Sie bringt den Posten mit dem Vorzustand,
+  // den der Server an der Zeile hält (LLH-2325), an seinen Ort zurück (Spec `kraefte-entlassung`,
+  // „Herausnahme von Material zurücknehmen“). Zwei Wege: der Hinweis nach dem Herausnehmen
+  // (Ablehnung im Seitenhinweis) und die Zeile im Block „Aus dem Einsatz genommen“ die ganze Frist
+  // lang (Ablehnung an ihrem Eintrag; ein noch stehender Hinweis schließt sich).
+  const ruecknahmeVon = useEigeneRuecknahme(entlasseneQuery.data ?? []);
   const rueckgaengigMutation = useMutation({
-    mutationFn: (v: { emId: number; name: string; vorzustand: MaterialEntlassungVorzustand }) =>
-      nimmHerausnahmeZurueck(einsatzId, v.emId, v.vorzustand),
-    onMutate: () => {
+    mutationFn: (v: { emId: number; name: string; ausZeile?: boolean }) =>
+      nimmHerausnahmeZurueck(einsatzId, v.emId),
+    onMutate: (v) => {
       setRueckgaengigFehler(null);
       setAusgelassenText(null);
+      if (v.ausZeile) {
+        schliesseRueckgaengig(message);
+        zeilen.beginne(v.emId);
+      }
     },
     onSuccess: (antwort, v) => {
       invalidateMitEinheiten();
@@ -581,8 +584,9 @@ function MaterialInhalt() {
         setAusgelassenText(ausgelassenSatz(v.name, antwort));
       }
     },
-    onError: (e) => {
-      setRueckgaengigFehler({ fehler: e, titel: 'Nicht zurückgenommen' });
+    onError: (e, v) => {
+      if (v.ausZeile) zeilen.melde(v.emId, e, 'Nicht zurückgenommen');
+      else setRueckgaengigFehler({ fehler: e, titel: 'Nicht zurückgenommen' });
       invalidate();
     },
   });
@@ -628,10 +632,10 @@ function MaterialInhalt() {
   const herausnehmenMutation = useMutation({
     mutationFn: (v: { emId: number; name: string }) => nimmAusDemEinsatz(einsatzId, v.emId),
     onMutate: (v) => zeilen.beginne(v.emId),
-    onSuccess: (antwort, v) => {
+    onSuccess: (_antwort, v) => {
       invalidateMitEinheiten();
       zeigeRueckgaengig(message, `${v.name} aus dem Einsatz genommen`, () =>
-        rueckgaengigMutation.mutate({ ...v, vorzustand: antwort.vorzustand }),
+        rueckgaengigMutation.mutate(v),
       );
     },
     onError: (e, v) => zeilen.melde(v.emId, e, 'Nicht aus dem Einsatz genommen'),
@@ -1226,7 +1230,16 @@ function MaterialInhalt() {
               name: em.bezeichnung,
               zusatz: `×${em.menge}`,
               beendetAt: em.beendet_at,
+              ruecknahmeBis: darfSchreiben ? ruecknahmeVon(em) : null,
             }))}
+            ruecknahme={{
+              onKlick: (emId) => {
+                const em = entlassene.find((x) => x.id === emId);
+                if (em) rueckgaengigMutation.mutate({ emId, name: em.bezeichnung, ausZeile: true });
+              },
+              laeuft: (emId) =>
+                rueckgaengigMutation.isPending && rueckgaengigMutation.variables?.emId === emId,
+            }}
             aktion={
               darfSchreiben
                 ? {

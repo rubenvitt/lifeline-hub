@@ -1,0 +1,18 @@
+# Vorgangs-Wasserfall (wo ein Vorgang hängt)
+
+**Diagramm-Baukasten**: jedes Diagramm ist eigenes SVG aus
+`components/instrument/diagramm/`, kein Diagrammpaket. Die Geometrie rechnen reine Kerne
+(`zeitskala`, `wertskala`, `pfade`, `saeulen`, `spannen`, `ablesung`), Vitest pinnt sie; ein
+Diagramm setzt nur seine fachlichen Regeln als Optionen (festes Fenster statt Dehnen, Achse ab 0,
+Mindestspanne, Bezugsgröße). Gezeichnet wird in `Diagramm`, in Pixeln der gemessenen Breite:
+EIN Bild mit Aussage (`role="img"`, Zeichnung `aria-hidden`), EIN Tab-Stopp, Ablesung als
+schwebende Box per Zeiger, Finger und Pfeiltasten, die Tastatur-Ablesung über `aria-live`.
+Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
+gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
+Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall`:
+Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
+`vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
+
+Quelle: `frontend/src/components/instrument/diagramm/Wasserfall.tsx` im Repo `rubenvitt/lifeline-hub`. Die Vorschau ist aus
+dem echten Baustein gerendert, mit dem antd-Theme der App, Nacht und Tag, Dichte `kompakt`.

@@ -310,17 +310,17 @@ describe('HelferGeraeteTab', () => {
       await waitFor(() => expect(aufrufe).toEqual(['POST /api/helper-devices/invitations/revoke']));
     });
 
-    it('Drucken … öffnet das Blatt mit Code und Adresse', async () => {
+    it('Drucken … öffnet das Blatt mit Adresse und Org-Code zum Eintippen (LLH-2530)', async () => {
       handler({ qr: null });
       renderTab();
       const feld = await screen.findByRole('region', { name: 'Org-QR' });
       await userEvent.click(await within(feld).findByRole('button', { name: 'Org-QR erstellen' }));
       await userEvent.click(await within(feld).findByRole('button', { name: 'Drucken …' }));
       const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Org-Code')).toBeInTheDocument();
       expect(within(dialog).getByText('K7RM-4QX2')).toBeInTheDocument();
-      expect(
-        within(dialog).getByText(`${window.location.origin}/helfer-org#K7RM4QX2`),
-      ).toBeInTheDocument();
+      expect(within(dialog).getByText('Adresse')).toBeInTheDocument();
+      expect(within(dialog).getByText(window.location.host)).toBeInTheDocument();
     });
   });
 });

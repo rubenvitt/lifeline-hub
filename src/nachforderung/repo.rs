@@ -721,6 +721,79 @@ pub(crate) async fn update_status_tx(
         .map(Some)
 }
 
+/// Setzt eine zugesagte oder unterwegs gemeldete Nachforderung auf `eingetroffen` (LLH-2296,
+/// Entwurf Variante A): anders als [`update_status_tx`] auch über „Unterwegs“ hinweg, dessen
+/// Zeitpunkt dann leer bleibt. Schreibt KEINEN ETB-Eintrag: der Aufrufer nennt das Eintreffen in
+/// seinem einen Satz (Dialog „Eintreffen“, Buchung am Raum). `erwartet` ist der geprüfte
+/// Bestandsstatus (optimistische Sperre); `false` = nichts geändert.
+pub(crate) async fn eintreffen_tx(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+    erwartet: &str,
+    zeitpunkt: &str,
+) -> Result<bool, AppError> {
+    if ![super::STATUS_ZUGESAGT, super::STATUS_UNTERWEGS].contains(&erwartet) {
+        return Ok(false);
+    }
+    let r = sqlx::query(
+        "UPDATE nachforderung SET status = ?, eingetroffen_at = COALESCE(eingetroffen_at, ?) \
+         WHERE id = ? AND status = ?",
+    )
+    .bind(super::STATUS_EINGETROFFEN)
+    .bind(zeitpunkt)
+    .bind(id)
+    .bind(erwartet)
+    .execute(&mut *conn)
+    .await?;
+    Ok(r.rows_affected() > 0)
+}
+
+/// Nach einer Buchung am Raum mit Verweis (LLH-2296, Entscheidung 08.12.2026 „wenn alle da
+/// sind“): steht die Nachforderung noch auf „Zugesagt“ oder „Unterwegs“ und tragen so viele
+/// Einheiten den Verweis, wie sie anfordert (ohne Anzahl: eine), wird sie eingetroffen. Liefert,
+/// ob sie dabei umgeschaltet hat.
+pub(crate) async fn eintreffen_wenn_vollstaendig_tx(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+    zeitpunkt: &str,
+) -> Result<bool, AppError> {
+    let (status, anzahl): (String, Option<i64>) =
+        sqlx::query_as("SELECT status, anzahl FROM nachforderung WHERE id = ?")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
+    if ![super::STATUS_ZUGESAGT, super::STATUS_UNTERWEGS].contains(&status.as_str()) {
+        return Ok(false);
+    }
+    let verknuepft: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM einsatz_einheit WHERE nachforderung_id = ?")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
+    if verknuepft < anzahl.unwrap_or(1) {
+        return Ok(false);
+    }
+    eintreffen_tx(conn, id, &status, zeitpunkt).await
+}
+
+/// Der Systemeintrag „Nachforderung 2× RTW: eingetroffen“ für „Nur melden“ im Dialog
+/// „Eintreffen“ (LLH-2296), wie ihn [`update_status_tx`] schreibt.
+pub(crate) async fn eingetroffen_protokollieren_tx(
+    conn: &mut sqlx::SqliteConnection,
+    id: i64,
+    erfasser_id: i64,
+) -> Result<i64, AppError> {
+    stufe_protokollieren_tx(
+        conn,
+        id,
+        erfasser_id,
+        super::STATUS_EINGETROFFEN,
+        false,
+        None,
+    )
+    .await
+}
+
 /// Bedingung eines UPDATE auf `nachforderung`: keine verknüpfte Einheit (LLH-1387 design.md D5).
 const OHNE_EINHEITEN: &str = " AND NOT EXISTS (SELECT 1 FROM einsatz_einheit ee \
      WHERE ee.nachforderung_id = nachforderung.id)";

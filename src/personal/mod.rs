@@ -219,6 +219,12 @@ pub struct EinsatzPersonalAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<crate::entlassung::BeendetAls>)]
     pub beendet_als: Option<String>,
+    /// Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+    /// Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+    /// hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+    /// `beendet_von`. Fehlt sonst.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ruecknahme_bis: Option<String>,
 }
 
 impl EinsatzPersonalAnzeige {

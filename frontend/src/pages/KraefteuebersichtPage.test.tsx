@@ -33,7 +33,11 @@ import { listeOffeneAuftraege } from '../api/auftraege';
 import { ApiError } from '../api/client';
 import { listeFahrzeugStatus } from '../api/fahrzeugStatus';
 import { holeRueckmeldungen } from '../api/meldungen';
-import { ladeZeitachseGrenzwerte, listeEinheitenPerioden } from '../api/kraefteZeitachse';
+import {
+  ladeZeitachseGrenzwerte,
+  listeEinheitenPerioden,
+  listePersonalPerioden,
+} from '../api/kraefteZeitachse';
 import { listeAbloesungen } from '../api/abloesungen';
 import type { Abloesung } from '../api/types';
 import { listeNachforderungen } from '../api/nachforderungen';
@@ -80,6 +84,7 @@ vi.mock('../api/fahrzeugStatus', () => ({ listeFahrzeugStatus: vi.fn() }));
 vi.mock('../api/meldungen', () => ({ holeRueckmeldungen: vi.fn() }));
 vi.mock('../api/kraefteZeitachse', () => ({
   listeEinheitenPerioden: vi.fn(),
+  listePersonalPerioden: vi.fn(),
   ladeZeitachseGrenzwerte: vi.fn(),
 }));
 vi.mock('../api/nachforderungen', () => ({ listeNachforderungen: vi.fn() }));
@@ -265,6 +270,7 @@ beforeEach(() => {
   vi.mocked(listeFahrzeugStatus).mockResolvedValue(KATALOG);
   vi.mocked(holeRueckmeldungen).mockResolvedValue(KEINE_RUECKMELDUNGEN);
   vi.mocked(listeEinheitenPerioden).mockResolvedValue([]);
+  vi.mocked(listePersonalPerioden).mockResolvedValue([]);
   vi.mocked(ladeZeitachseGrenzwerte).mockResolvedValue({
     max_dienst_minuten: 720,
     min_ruhe_minuten: 480,
@@ -778,8 +784,8 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
     expect(k).toHaveTextContent(/RTW, Eintreffen (\d{2})?\d{4}$/);
     // Eingetroffenes zählt nicht zum Zulauf.
     expect(k).not.toHaveTextContent('KTW');
-    // Der Zulauf führt aufs Board.
-    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    // Der Zulauf rollt zum Block „Erwartet“ auf derselben Seite (LLH-2295 D5).
+    expect(k).toHaveAttribute('href', '/einsaetze/1/kraefteuebersicht?erwartet=1');
     // Die Stärke bleibt die der Kräfte im Einsatz (D3).
     expect(await kennzahl('Kräfte')).toHaveTextContent('0/0/1//1');
   });
@@ -817,6 +823,60 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
     await kennzahl('Einheiten');
     await waitFor(() => expect(listeNachforderungen).toHaveBeenCalled());
     expect(zulaufKennzahl()).toBeNull();
+  });
+});
+
+describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
+  const block = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-erwartet"]');
+
+  /** Was die Seite zählt und listet, sobald die Zeile der Einheit steht. */
+  async function stand() {
+    await warteAufZeile('eh-20');
+    const texte: Record<string, string> = {};
+    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
+      texte[titel] = wert(await kennzahl(titel))?.textContent ?? '';
+    }
+    return { texte, liste: liste()!.textContent };
+  }
+
+  it('zeigt Zugesagtes unter der Liste; Kennzahlen und Zeilen bleiben gleich (D1, D7)', async () => {
+    mitEinheit();
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
+    vi.mocked(listeNachforderungen).mockResolvedValue([]);
+    const ohne = setup();
+    const vorher = await stand();
+    expect(block()).toBeNull();
+    ohne.unmount();
+
+    vi.mocked(listeNachforderungen).mockResolvedValue([
+      nachforderung({ zusage_rufnamen: ['83-1', '83-2'], status: 'unterwegs' }),
+    ]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent('2× RTW');
+    expect(await stand()).toEqual(vorher);
+  });
+
+  it('nur Angefordertes: kein Block, die Kachel führt weiter aufs Board (D5)', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ status: 'angefordert' })]);
+    setup();
+    const k = await waitFor(() => {
+      const z = zulaufKennzahl();
+      expect(z).not.toBeNull();
+      return z!;
+    });
+    expect(k).toHaveAttribute('href', '/einsaetze/1/nachforderungen');
+    expect(block()).toBeNull();
+  });
+
+  it('bei gesetztem Filter entfällt der Block wie der Zulauf', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({})]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'xyz' } });
+    await waitFor(() => expect(block()).toBeNull());
   });
 });
 
@@ -2322,7 +2382,9 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
 
   it('Freigaben gescheitert: Fehler mit Neuladen statt leerem Einsatz oder ewigem Laden', async () => {
     mitEinheit();
-    vi.mocked(ladeModulFreigaben).mockRejectedValueOnce(new ApiError(500, 'kaputt'));
+    // Nicht nur einmal: jeder Baustein, der die Freigaben liest (etwa „Erwartet“, LLH-2295), holt
+    // einen gescheiterten Stand beim Einhängen neu, und der Fehler bliebe nicht stehen.
+    vi.mocked(ladeModulFreigaben).mockRejectedValue(new ApiError(500, 'kaputt'));
     vi.mocked(listeEinheiten).mockClear();
     setup();
     const band = await waitFor(() => {
@@ -2544,5 +2606,97 @@ describe('KraefteuebersichtPage — „Ablösung planen“ am Dienst-Hinweis (LL
     expect(knopf).toBeDisabled();
     expect(within(sb).getByText('Keine Berechtigung')).toBeInTheDocument();
     expect(listeAbloesungen).not.toHaveBeenCalled();
+  });
+});
+
+/** LLH-2297: der Kräfteverlauf als eigene Ansicht der Adresse. */
+describe('KraefteuebersichtPage — Verlauf (LLH-2297)', () => {
+  afterEach(() => localStorage.removeItem('lfh:kraefte:darstellung'));
+  function OrtSuche() {
+    return <output data-testid="ort-suche">{useLocation().search}</output>;
+  }
+  function setupMit(route = '/einsaetze/1/kraefteuebersicht') {
+    return renderMitProviders(
+      <Routes>
+        <Route
+          path="/einsaetze/:id/kraefteuebersicht"
+          element={
+            <>
+              <OrtSuche />
+              <KraefteuebersichtPage />
+            </>
+          }
+        />
+      </Routes>,
+      { route },
+    );
+  }
+  const verlauf = () => document.querySelector<HTMLElement>('[data-lfh="kraefteverlauf"]');
+  const beginn = wire(dayjs().subtract(3, 'hour'));
+  const eintreffen = wire(dayjs().subtract(150, 'minute'));
+  function mitPerioden() {
+    mitEinheit();
+    vi.mocked(listeEinheitenPerioden).mockResolvedValue([
+      {
+        einheit_id: 20,
+        perioden: [{ anker: 'alarmierung', beginn_at: beginn, eintreffen_at: eintreffen }],
+      },
+    ]);
+    vi.mocked(listePersonalPerioden).mockResolvedValue(
+      [1, 2, 3].map((id) => ({
+        personal_id: id,
+        perioden: [{ anker: 'alarmierung' as const, beginn_at: beginn, eintreffen_at: eintreffen }],
+      })),
+    );
+  }
+
+  it('„Verlauf“ steht in der Adresse, zeigt Stärke und Ereignisse statt Liste und Filter', async () => {
+    mitPerioden();
+    setupMit();
+    await warteAufZeile('eh-20');
+    fireEvent.click(screen.getByRole('radio', { name: 'Verlauf' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('ort-suche').textContent).toBe('?ansicht=verlauf'),
+    );
+    await waitFor(() => expect(verlauf()).not.toBeNull());
+    expect(liste()).toBeNull();
+    expect(screen.queryByPlaceholderText('Suche...')).toBeNull();
+    expect(blatt()).toBeNull();
+    const v = within(verlauf()!);
+    await waitFor(() => expect(v.getByRole('img', { name: /Stärke .*: 3/ })).toBeInTheDocument());
+    const ereignisse = verlauf()!.querySelectorAll('[data-lfh="kraefteverlauf-ereignis"]');
+    expect([...ereignisse].map((e) => e.textContent)).toEqual([
+      expect.stringMatching(/Eintreffen.*±0 · Stärke 3/),
+      expect.stringMatching(/Alarmierung.*\+3 · Stärke 3/),
+    ]);
+    // Der Name öffnet den Seitenblick der Einheit.
+    fireEvent.click(v.getAllByRole('button', { name: EINHEIT_E10.name })[0]);
+    expect(await warteAufSeitenblick()).toBeInTheDocument();
+  });
+
+  it('die Adresse öffnet den Verlauf direkt; „Liste“ nimmt ihn wieder heraus', async () => {
+    mitPerioden();
+    setupMit('/einsaetze/1/kraefteuebersicht?ansicht=verlauf');
+    await waitFor(() => expect(verlauf()).not.toBeNull());
+    expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Liste' }));
+    await waitFor(() => expect(screen.getByTestId('ort-suche').textContent).toBe(''));
+    await warteAufZeile('eh-20');
+    expect(verlauf()).toBeNull();
+  });
+
+  it('ohne Personal-Freigabe stehen die Einheiten, die Stärke heißt „nicht freigegeben“', async () => {
+    mitPerioden();
+    vi.mocked(ladeModulFreigaben).mockResolvedValue(
+      freigabenFixture({ personal: { zugriff: false } }),
+    );
+    setupMit('/einsaetze/1/kraefteuebersicht?ansicht=verlauf');
+    await waitFor(() => expect(verlauf()).not.toBeNull());
+    const v = within(verlauf()!);
+    expect(await v.findAllByText('Personal nicht freigegeben')).not.toHaveLength(0);
+    expect(listePersonalPerioden).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(verlauf()!.querySelectorAll('[data-lfh="kraefteverlauf-zeile"]')).toHaveLength(1),
+    );
   });
 });

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.rubeen.lifeline.helfer.seiten.AngemeldetSeite
+import dev.rubeen.lifeline.helfer.seiten.rememberBildwahl
 import dev.rubeen.lifeline.helfer.seiten.AnmeldenSeite
 import dev.rubeen.lifeline.helfer.seiten.AuftragSeite
 import dev.rubeen.lifeline.helfer.seiten.BeendetSeite
@@ -69,6 +70,11 @@ private fun seitenart(phase: Phase): Int = when (phase) {
 fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
     val kontext = LocalContext.current
     var scannt by rememberSaveable { mutableStateOf(false) }
+    // „Bild wählen“ am Scanner (LLH-2530): das Bild gilt wie ein Scan, der Scanner schließt.
+    val bildWaehlen = rememberBildwahl { texte ->
+        scannt = false
+        modell.ausBild(texte)
+    }
     // Was nach der Antwort auf die Rechte-Abfrage geschieht (Anmelden oder Ortung starten).
     var danach by rememberSaveable { mutableStateOf<String?>(null) }
     val ausfuehren: (String?) -> Unit = { schritt ->
@@ -138,6 +144,10 @@ fun Wurzel(modell: HelferModell, onEinstellungen: () -> Unit) {
                     modell.gescannt(text)
                 },
                 onAbbrechen = { scannt = false },
+                onBild = {
+                    modell.meldung = null
+                    bildWaehlen()
+                },
             )
         } else {
             AnimatedContent(
