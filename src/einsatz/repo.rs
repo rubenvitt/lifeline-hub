@@ -74,7 +74,7 @@ impl RollenZuweisung {
     }
 
     /// Ob die Rolle eine Führungsfunktion tragen darf (`incident:leadership`; bei den
-    /// mitgelieferten Rollen Einsatzleitung und Führungspersonal). Seit 0437 prüft das nur noch
+    /// mitgelieferten Rollen Einsatzleitung und Führungspersonal). Seit 0438 prüft das nur noch
     /// der Code, nicht mehr ein CHECK der Tabelle.
     pub fn traegt_funktion(&self) -> bool {
         self.rechte()
@@ -2555,7 +2555,7 @@ pub async fn setze_mitgliedschaft_begrenzt(
                 "Die Rolle hat mehr Rechte als die eigene Rolle im Einsatz.".into(),
             ));
         }
-        // Seit 0437 ohne Tabellen-CHECK: die Funktion nur bei einer Rolle mit Führungsrecht.
+        // Seit 0438 ohne Tabellen-CHECK: die Funktion nur bei einer Rolle mit Führungsrecht.
         zuweisung.pruefe_funktion(fuehrungsstelle)?;
         let rolle = zuweisung.grundstufe();
         let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
@@ -2576,7 +2576,7 @@ pub async fn setze_mitgliedschaft_begrenzt(
             return Ok(true);
         }
 
-        // Eine Rolle ohne Führungsrecht trägt keine Funktion (bis 0437 CHECK aus 0363); ohne
+        // Eine Rolle ohne Führungsrecht trägt keine Funktion (bis 0438 CHECK aus 0363); ohne
         // Angabe im Body wird die bestehende zur Bezeichnung.
         let gewichen = if !zuweisung.traegt_funktion() && fuehrungsstelle.is_none() {
             gewichene_funktion(&mut *conn, einsatz_id, benutzer_id).await?

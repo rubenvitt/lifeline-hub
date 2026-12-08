@@ -17,7 +17,7 @@
 -- (die neuen Spalten NULL). Index und die sechs Spiegel-Trigger fallen mit dem DROP und werden
 -- wortgleich aus 0363 neu angelegt (der Spiegellog nennt keine Spalten außer dem Schlüssel). Der
 -- Neubau schreibt nichts ins Änderungsprotokoll (die Trigger hängen an der alten Tabelle).
--- Abgesichert von db::tests::migration_0437_*.
+-- Abgesichert von db::tests::migration_0438_*.
 
 CREATE TABLE einsatzrolle (
     id            INTEGER PRIMARY KEY,
