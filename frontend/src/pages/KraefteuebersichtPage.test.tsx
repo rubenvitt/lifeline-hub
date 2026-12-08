@@ -844,9 +844,7 @@ describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
     ]);
     setup();
     await waitFor(() => expect(block()).not.toBeNull());
-    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent(
-      '2× RTW',
-    );
+    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent('2× RTW');
     expect(await stand()).toEqual(vorher);
   });
 
