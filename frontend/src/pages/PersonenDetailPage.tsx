@@ -234,6 +234,8 @@ export default function PersonenDetailPage() {
     const bedienbar =
       darf('person-zuordnungen') &&
       darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') &&
+      // Belegen fordert das Schreibrecht in der UHS (LLH-2525, `einsatz_uhs.rs`).
+      darfImEinsatzSchreiben(einsatzFuerAuftrag, 'unfallhilfsstellen') &&
       !uhsGesperrt &&
       !personFuerAuftrag.storniert_at;
     if (bedienbar) {
@@ -791,7 +793,11 @@ export default function PersonenDetailPage() {
    * sonst „Verlegen“ und „Austragen“, als Textknöpfe wie jede Handlung im Kopf (LLH-2420). Nicht am Gerät (`person-zuordnungen`); der Aufenthalt bleibt
    * dort lesbar. Der Grund eines gescheiterten Austragens steht darunter.
    */
-  const aufenthaltBedienbar = darf('person-zuordnungen') && darfSchreiben && !p.storniert_at;
+  // Aufnehmen, Verlegen und Austragen belegen die UHS: Schreibrecht dort (LLH-2525,
+  // `einsatz_uhs.rs`); ohne es fehlen die Knöpfe, der Aufenthalt bleibt lesbar.
+  const darfUhsBelegen = darfImEinsatzSchreiben(einsatz, 'unfallhilfsstellen');
+  const aufenthaltBedienbar =
+    darf('person-zuordnungen') && darfSchreiben && darfUhsBelegen && !p.storniert_at;
   const aufenthaltAktionen = aufenthaltBedienbar && (
     <>
       {p.aktuelle_uhs_id != null ? (
@@ -1043,7 +1049,7 @@ export default function PersonenDetailPage() {
         }}
         vorwahlUhsId={uhsVorwahl}
         onUhsAnlegen={
-          darfSchreiben && !uhsGesperrt
+          darfSchreiben && darfUhsBelegen && !uhsGesperrt
             ? (name) =>
                 navigate(
                   unfallhilfsstellenListePfad(einsatzId, {

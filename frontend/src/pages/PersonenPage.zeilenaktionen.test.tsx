@@ -831,6 +831,24 @@ describe('UHS aus der Zeile (LLH-2414)', () => {
     );
   });
 
+  // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): Aufnehmen, Verlegen
+  // und Austragen belegen die UHS, der Server lehnte mit 403 ab. Die Wege fehlen; der Rest des
+  // Menüs und der Verweis auf die UHS bleiben.
+  it('eigene Rolle ohne Schreibrecht in der UHS: keine UHS-Wege in Menü und Zelle', async () => {
+    mitUhs();
+    const user = userEvent.setup();
+    render(() => [inUhs], { meine_rechte: ['module:personen:write'] });
+    await user.click(await screen.findByRole('button', { name: 'Aktionen zu R-007' }));
+    const menue = await offenesMenue();
+    const namen = within(menue)
+      .getAllByRole('menuitem')
+      .map((e) => e.textContent);
+    expect(namen).toContain('Auf Lagekarte verorten');
+    expect(namen).not.toContain('Verlegen');
+    expect(namen).not.toContain('Austragen');
+    expect(screen.queryByRole('button', { name: 'UHS zu R-007 bearbeiten' })).toBeNull();
+  });
+
   it('der Stift neben der UHS öffnet „Verlegen“ mit der UHS vorgewählt', async () => {
     mitUhs();
     const user = userEvent.setup();
