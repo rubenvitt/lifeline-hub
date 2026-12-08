@@ -164,7 +164,7 @@ angelegt.
 
 ### Ortung für ein Fahrzeug einrichten
 
-Für den System-Admin; das Koppeln selbst übernehmen Einsatzleitung und Führungspersonal. Die Ortung zeigt die Position des Geräts in einem
+Für den System-Admin; das Koppeln selbst übernehmen Einsatzverwaltung und Führungspersonal. Die Ortung zeigt die Position des Geräts in einem
 Fahrzeug auf der Lagekarte (Hintergrund: „Ortung von Fahrzeugen“).
 
 1. In der Verwaltung unter „Einstellungen“ „Einsatz-Vorgaben“ im Bereich „Ortung“ den Schalter
@@ -421,7 +421,7 @@ System-Admin, zusammen mit einer Person, die Suchlage verwaltet:
    Teil nach „#“ einfügen und „Speichern“ wählen.
 5. „Verbindung prüfen“ wählen. „erreichbar“ zeigt, dass Adresse und Zugang stimmen.
 
-Abgerufen wird erst, wenn die Einsatzleitung das Drohnenbild an einem laufenden Einsatz
+Abgerufen wird erst, wenn die Einsatzverwaltung das Drohnenbild an einem laufenden Einsatz
 zuschaltet. Ohne „Fotos für Lifeline Hub“ kommen Lage und Livebild, aber keine Fotos.
 
 ### Erneut vorlegen
@@ -478,7 +478,7 @@ Die Rechte stehen fest, die Wege dahinter kommen nach und nach. Heute öffnen f�
 - „Rechner nutzen“: Damit rechnet ein Fremdsystem Unterkunft und Zelte durch, mit denselben
   Regeln wie der [Unterkunftsrechner](betreuung.md) und mit den Richtwerten der Organisation aus
   den [Stammdaten](stammdaten.md). Eigene Werte darf es je Rechnung mitschicken; gespeichert wird
-  davon nichts. Die Werte eines Einsatzes nimmt es nur für den Einsatz, den die Einsatzleitung für
+  davon nichts. Die Werte eines Einsatzes nimmt es nur für den Einsatz, den die Einsatzverwaltung für
   die Anbindung freigegeben hat (unten).
 - „Lage lesen“: das Lagebild eines Einsatzes, siehe unten.
 - „Einsätze lesen“: der Kopf des freigegebenen Einsatzes, also Einsatznummer, Bezeichnung,
@@ -556,17 +556,17 @@ bekommt keine Anfrage.
 Unter „Zustellungen“ stehen die letzten 50 Versuche mit Zeit, Nummer des Ereignisses oder
 „Test“, Ergebnis und Dauer. Was das Fremdsystem geantwortet hat, speichert der Server nicht.
 
-### Lesen und Einreichen braucht die Freigabe der Einsatzleitung
+### Lesen und Einreichen braucht die Freigabe der Einsatzverwaltung
 
 Eine Anbindung mit „Lage lesen“, „Einsätze lesen“ oder „Meldungen einreichen“ sieht und
-beschickt nur den Einsatz, den die Einsatzleitung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
+beschickt nur den Einsatz, den die Einsatzverwaltung auf der Seite „Geräte“ ihres Einsatzes im Paneel „Anbindungen“ für sie freigegeben
 hat, und höchstens einen. Ohne Freigabe geht nichts hinaus, auch kein Ereignis.
 Ihre Zeile nennt „liest“ mit der Bezeichnung des Einsatzes oder „kein Einsatz freigegeben“,
 solange die Anbindung weder widerrufen noch abgelaufen ist. Die
 Freigabe endet mit dem Abschluss des Einsatzes (auch wenn er danach wieder geöffnet wird), mit dem
 Widerruf oder Ablauf der Anbindung und mit jeder Änderung an diesen drei Rechten, wenn eines
 dazukommt wie wenn eines wegfällt. Die
-Einsatzleitung hat Lage, Einsatzkopf oder Meldungseingang in einem bestimmten Umfang freigegeben
+Einsatzverwaltung hat Lage, Einsatzkopf oder Meldungseingang in einem bestimmten Umfang freigegeben
 und entscheidet über einen anderen neu.
 Auch ein verlängertes „Gültig bis“ braucht eine neue Freigabe. Das Ende durch Ablauf steht binnen
 30 Sekunden mit dem Zeitpunkt des Ablaufs im Einsatztagebuch eines laufenden Einsatzes, ohne dass

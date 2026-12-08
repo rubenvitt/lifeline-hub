@@ -56,7 +56,7 @@ Weitere Befunde:
 | Nr. | Frage | Entscheidung |
 | --- | --- | --- |
 | D1 | Form der Anmeldung | **Ein JWS je Anfrage nach ADR-0014.** Es gibt weder Token-Endpunkt noch Bearer. Die Zugänglichkeit leisten die Hilfen rundherum (Abschnitt „Zugänglichkeit“). Wer gar nicht signieren kann, nutzt den Einwurf (D5). |
-| D2 | Rechte | **Feste Scopes je Zugang.** Ein Zugang gehört genau einer Org. Ein Lese-Scope mit Einsatzbezug braucht zusätzlich die Freigabe der Einsatzleitung, wie heute beim Lagemonitor. |
+| D2 | Rechte | **Feste Scopes je Zugang.** Ein Zugang gehört genau einer Org. Ein Lese-Scope mit Einsatzbezug braucht zusätzlich die Freigabe der Einsatzverwaltung, wie heute beim Lagemonitor. |
 | D3 | Vertrag | **Alles Öffentliche liegt unter `/api/v1/`.** Es hat ein eigenes OpenAPI-Dokument mit Pfaden und eigenem Drift-Test. Nur dort gilt eine Stabilitätszusage; die interne API bleibt ohne Zusage. |
 | D4 | Hinaus | **Eine Outbox von Anfang an.** Ausgangsereignisse werden in derselben Transaktion wie die Änderung geschrieben. Erster Leser ist der Abruf `GET /api/v1/events`. Zweiter Leser sind Webhooks; sie kommen direkt danach und werden mit dem Instanzschlüssel signiert, nicht per HMAC. |
 | D5 | Absender ohne Signatur | **Einwurf-Zugang** (E1 vom 10.11.): ein geheimer Schlüssel im Pfad, der nur in eine Ablage schreibt. Festgehalten als **ADR-0023**, weil die Nummer 0015 schon vergeben war. |
@@ -144,7 +144,7 @@ Geprüft wird in einem Extractor nach `FromRequest`, weil `bh` den Body braucht.
 - Der Extractor prüft vor dem Handler, in dieser Reihenfolge: Signatur, Widerruf und Ablauf, Scope
   der Route, Org.
 - Eine gescheiterte Anmeldung ergibt immer 401 ohne Grund, ein fehlender Scope 403.
-- Lese-Scopes mit Einsatzbezug sehen nur Einsätze, die die Einsatzleitung für diesen Zugang
+- Lese-Scopes mit Einsatzbezug sehen nur Einsätze, die die Einsatzverwaltung für diesen Zugang
   freigegeben hat, sonst 404. Die Freigabe endet mit dem Abschluss des Einsatzes.
 
 **Widerruf:**

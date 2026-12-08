@@ -2983,6 +2983,7 @@ mod finalisierung_tests {
             speicher: Default::default(),
             geocoder: Default::default(),
             review_zugang: Default::default(),
+            passwort_leckpruefung: Default::default(),
             betreiber: Default::default(),
         };
         let url = reqwest::Url::parse("https://example.test/de.mbtiles").unwrap();

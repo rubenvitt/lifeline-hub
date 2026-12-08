@@ -1,3 +1,69 @@
+## [1.0.0-alpha.218](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.217...v1.0.0-alpha.218) (2026-12-08)
+
+### Wichtige Änderungen
+
+- **Neue Datenbankmigrationen:** Dieses Release bringt vier Migrationen (0433 bis 0436) für den Notweg, die Ordnung des Einsatztagebuchs, den Lesestand der Neuigkeiten und die gleitende Sitzung. Der bisherige Lesestand der Neuigkeiten wird dabei für jede bestehende Person übernommen.
+- **Längere Anmeldung:** Das Sitzungs-Cookie einer Person lebt jetzt bis zur Höchstdauer von 30 Tagen statt 7 Tagen. Die Anmeldung gleitet bei Benutzung (siehe „Verwaltung“). Gerätesitzungen behalten 7 Tage und gleiten nicht.
+- **Neuer Aufrufparameter `--passwort-leckpruefung`:** Er schaltet die Prüfung neuer Passwörter gegen einen Leckdienst ein. Häufige Passwörter werden auch ohne ihn immer abgelehnt.
+- **Schnittstellen:**
+  - Die ETB-Liste nimmt den Parameter `ordnung=zeit` an. Eine unbekannte Ordnung ergibt 400.
+  - `/me` liefert zusätzlich `sitzung_endet_spaetestens`.
+  - Für den Notweg gibt es eine neue Kandidaten-Route und eine neue Benachrichtigungsart.
+- **Namen der Rechtestufe:** Nur die Bezeichnung in der Oberfläche ändert sich. Wire-Werte, Bezeichner und gespeicherte Schlüssel bleiben unverändert.
+
+### Einsatztagebuch
+
+- **Wahl der Ordnung:** Das Einsatztagebuch lässt sich wahlweise nach Nummer oder nach Ereigniszeit ordnen. Die Wahl gilt je Gerät.
+  - Auf breiten Bildschirmen steht der Umschalter im Seitenkopf, auf kleinen im Menü „Weitere“ („Nach Nr. ordnen“ / „Nach Zeit ordnen“).
+  - Ein Pfeil im Spaltenkopf zeigt die aktive Ordnung.
+  - Der Druck ordnet weiterhin nach Nummer.
+- **Nach Zeit:**
+  - Jede ungelesene Zeile trägt die Marke „Neu“, nach derselben Zählung wie die Lesemarke. Eine Trennlinie gibt es in dieser Ordnung nicht.
+  - Ein fremder Nachtrag, der weiter oben einsortiert wird, meldet sich als „Nachtrag weiter oben · zeigen“.
+  - „Zeigen“ und „Zur Marke springen“ rollen zur passenden Zeile. Auch Sprünge außerhalb des geladenen Ausschnitts finden ihr Ziel.
+  - Der eigene Eintrag rollt ans Ende oder wird hervorgehoben.
+  - Ohne Netz steht nur eine zuvor geladene Ordnung zur Verfügung.
+- **Korrekturen:**
+  - Beim Wechsel der Ordnung springt die Ansicht zum Anfang der Zielordnung.
+  - Am Ende stehend bleibt die Ansicht auch bei fremden Nachträgen unten.
+  - Ein Sprung auf einen ausgeblendeten Systemeintrag blendet ihn ein.
+  - Solange die eigene Benutzerkennung noch nicht geladen ist, erscheint keine falsche Marke „Neu“.
+  - Der Fokus auf „zeigen“ friert die Zeitachse nicht mehr ein.
+  - Die Abfrage nach Zeit ist über einen neuen Datenbankindex beschleunigt.
+
+### Führung und Rechte
+
+- **Rechtestufe „Einsatzverwaltung“:** Die oberste Rechtestufe im Einsatz heißt in der Oberfläche, in Servertexten und in der Dokumentation der öffentlichen API jetzt „Einsatzverwaltung“.
+  - „Einsatzleitung“ meint nur noch die Person oder Funktion, die den Einsatz führt.
+  - Die Fernmeldeskizze zum Bearbeiten der Einsatzdaten heißt jetzt „Einsatzdaten“.
+- **Notweg zur Einsatzverwaltung:** Fällt die Einsatzverwaltung eines laufenden Einsatzes aus, kann ein System-Admin oder eine Führungskraft der Einsatz-Organisation im Reiter „Zugriff“ eine weitere Einsatzverwaltung bestimmen. Das geht auch bei aktiver Leitung.
+  - Ein Grund ist Pflicht (bis 500 Zeichen).
+  - Eine Kandidatenliste hilft bei der Auswahl.
+  - Das Einsatztagebuch hält Person und Grund fest, ebenso das Protokoll der Administration.
+  - Die bisherige Einsatzverwaltung erhält einen Hinweis, der nennt, wer sie bestimmt hat. Der Grund steht dort nicht. Der Hinweis ist in den Benachrichtigungs-Einstellungen einstellbar.
+  - Der bisherige Weg „durch die Administration bestimmt“ entfällt.
+
+### Verwaltung
+
+- **Anmeldung gleitet:** Eine Anmeldung bleibt bei Benutzung bis zur Höchstdauer gültig. Der Leerlauf beträgt 7 Tage, die Höchstdauer 30 Tage.
+  - Ab 24 Stunden vor dem Ende steht im Kopf, wann die Anmeldung endet.
+  - Eine Stunde vorher fragt ein Hinweis einmal je Tab mit „Erneuern“ und „Später“.
+  - „Erneuern“ zeigt die Anmeldung über der aktuellen Seite. Die Seite geht dabei nicht verloren.
+  - Meldet sich dieselbe Person erneut an, läuft der Tab ohne Neuladen weiter. Eine andere Person lädt die Seite neu.
+  - Jede Anmeldung ersetzt die bisherige Sitzung derselben Person. Andere Tabs übernehmen die erneuerte Sitzung.
+  - Auf der Seite der App-Anmeldung erscheint der Erneuern-Hinweis nicht mehr doppelt.
+- **App-Anmeldung:** Sie erbt die Höchstdauer der Browsersitzung. Endet diese in weniger als 24 Stunden, verlangt die Seite zuerst eine frische Anmeldung im Browser.
+- **Passwörter:** Beim Wechsel im Profil und beim Festlegen nach einem Einmalpasswort lehnt das System häufige Passwörter anhand einer eingebetteten Liste immer ab (422).
+  - Ist `--passwort-leckpruefung` aktiv, werden auch bekannt gewordene Passwörter abgelehnt.
+  - Die Prüfung gegen den Leckdienst läuft per k-Anonymität.
+  - Fällt die Leckprüfung aus, wird der Grund protokolliert.
+- **Neuigkeiten:** Der Lesestand gilt jetzt je Person. Bisher nahm eine Person, die las, Karte und Punkt allen anderen weg. Ohne eigenen Eintrag gilt die zuletzt gestartete Version als gelesen.
+
+### Betrieb und Installation
+
+- Neuer Betriebsschalter `--passwort-leckpruefung` (siehe „Wichtige Änderungen“).
+- Beim Update werden die Migrationen 0433 bis 0436 angewendet.
+
 ## [1.0.0-alpha.217](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.216...v1.0.0-alpha.217) (2026-12-08)
 
 ### Wichtige Änderungen

@@ -65,6 +65,9 @@ pub struct AppState {
     pub betreiber: crate::auth::betreiber::Betreiber,
     /// Review-Zugang der Helfer-App (`--review-zugang-code`, LLH-2405, ADR-0158). Vorgabe aus.
     pub review_zugang: crate::helfer::review_zugang::Schalter,
+    /// Online-Stufe der Leckprüfung neuer Passwörter (`--passwort-leckpruefung`, LLH-2284,
+    /// ADR-0167). Vorgabe aus.
+    pub passwort_leckpruefung: crate::auth::passwort_pruefung::Leckpruefung,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -660,6 +663,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/members/selection",
             get(routes::einsatz::mitglied_auswahl),
+        )
+        // Notweg (LLH-2283): statisches Segment vor `{benutzer_id}` wie `selection`.
+        .route(
+            "/api/incidents/{id}/members/lead-candidates",
+            get(routes::einsatz::einsatzleitung_kandidaten),
         )
         .route(
             "/api/incidents/{id}/members/{benutzer_id}",
@@ -3742,6 +3750,7 @@ mod tests {
             geocoder: Default::default(),
             betreiber: Default::default(),
             review_zugang: Default::default(),
+            passwort_leckpruefung: Default::default(),
         }
     }
 

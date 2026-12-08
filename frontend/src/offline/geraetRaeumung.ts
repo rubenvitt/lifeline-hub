@@ -272,6 +272,12 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
     grund: 'Geräte-Einstellung der Zeitdarstellung (LLH-1053), ohne Personenbezug.',
   },
   {
+    ort: 'localStorage lifeline.etb.ordnung',
+    datei: 'etb/ordnungStore.ts',
+    entscheidung: 'bleibt',
+    grund: 'Geräte-Einstellung der ETB-Ordnung (LLH-2289), ohne Personenbezug.',
+  },
+  {
     ort: 'localStorage lfh:alarm:mute',
     datei: 'alarm/alarmTon.ts',
     entscheidung: 'bleibt',

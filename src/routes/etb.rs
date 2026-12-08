@@ -451,24 +451,49 @@ pub struct EtbAbfrageParams {
     pub before_lfd_nr: Option<i64>,
     /// Cursor nach oben (LFH-947): die Seite direkt über diesem Wert, absteigend geliefert.
     pub after_lfd_nr: Option<i64>,
+    /// Ordnung der Liste (LLH-2289): `nr` (Vorgabe) oder `zeit` (Ereigniszeit, bei Gleichstand
+    /// die laufende Nummer). Zählungen ignorieren sie.
+    pub ordnung: Option<String>,
+    /// Zeit-Cursor: Kennung eines Eintrags dieses Einsatzes; die ältere Seite, ohne ihn.
+    /// Nur mit `ordnung=zeit`.
+    pub before_eintrag: Option<i64>,
+    /// Wie `before_eintrag`, aber der Cursor-Eintrag gehört zur Seite (`<=`).
+    pub bis_eintrag: Option<i64>,
+    /// Zeit-Cursor nach oben: die Seite direkt über dem Eintrag, ohne ihn.
+    pub after_eintrag: Option<i64>,
+    /// Wie `after_eintrag`, aber der Cursor-Eintrag gehört zur Seite (`>=`).
+    pub ab_eintrag: Option<i64>,
     /// Seitengröße (Default STANDARD_LIMIT, max MAX_LIMIT).
     pub limit: Option<i64>,
 }
 
 /// GET /api/incidents/{id}/etb — ETB-Einträge eines Einsatzes (gefiltert,
 /// volltextdurchsucht, paginiert). Nur für Mitglieder (auch Beobachter).
-/// Sortierung: lfd_nr DESC (neueste zuerst); Cursor über before_lfd_nr bzw. nach oben über
-/// after_lfd_nr (beide zugleich: 422).
+/// Sortierung (`ordnung`, LLH-2289), jede Seite neueste zuerst:
+/// - `nr` (Vorgabe): lfd_nr DESC; Cursor über before_lfd_nr bzw. nach oben über after_lfd_nr
+///   (beide zugleich: 422).
+/// - `zeit`: ereigniszeit DESC, lfd_nr DESC; Cursor ist ein Eintrag desselben Einsatzes
+///   (`before_eintrag`/`bis_eintrag` nach unten, `after_eintrag`/`ab_eintrag` nach oben, genau
+///   einer; `bis`/`ab` schließen den Eintrag ein). Die `*_lfd_nr`-Cursor passen nicht dazu (422).
+///   Ein Cursor ohne `ordnung=zeit` ist ebenfalls 422.
 pub async fn liste(
     State(state): State<AppState>,
     ctx: EinsatzLesezugriff<Etb>,
     Query(params): Query<EtbAbfrageParams>,
 ) -> Result<Json<Vec<EtbEintragAnzeige>>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    // Erst das Feld (400), dann die Kombination (422; `src/AGENTS.md`, Statuscode-Konvention):
+    // `ordnung` vor `filter_merkmale`, das auch Kombinationen der Filter prüft.
+    let ordnung = parse_enum_opt(
+        repo::EtbOrdnung::parse,
+        params.ordnung.as_deref(),
+        "Ungültige Ordnung (erlaubt: nr, zeit)",
+    )?
+    .unwrap_or_default();
     let merkmale = filter_merkmale(&params)?;
+    let zeit_cursor = zeit_cursor(&params, ordnung)?;
     if params.before_lfd_nr.is_some() && params.after_lfd_nr.is_some() {
-        // Jeder Cursor ist für sich gültig, erst die Kombination nicht (`src/AGENTS.md`,
-        // Statuscode-Konvention).
+        // Jeder Cursor ist für sich gültig, erst die Kombination nicht.
         return Err(AppError::UnprocessableEntity(
             "before_lfd_nr und after_lfd_nr schließen sich aus".into(),
         ));
@@ -488,10 +513,48 @@ pub async fn liste(
         ohne_system: merkmale.ohne_system,
         before_lfd_nr: params.before_lfd_nr,
         after_lfd_nr: params.after_lfd_nr,
+        ordnung,
+        zeit_cursor,
         limit,
     };
 
     Ok(Json(repo::abfrage(&state.pool, einsatz_id, &filter).await?))
+}
+
+/// Der Zeit-Cursor aus den Parametern (LLH-2289). Zusammenhänge, alle 422: höchstens ein
+/// Eintrags-Cursor; Eintrags-Cursor nur mit `ordnung=zeit`; mit `ordnung=zeit` keine
+/// `*_lfd_nr`-Cursor.
+fn zeit_cursor(
+    params: &EtbAbfrageParams,
+    ordnung: repo::EtbOrdnung,
+) -> Result<Option<repo::ZeitCursor>, AppError> {
+    let kandidaten = [
+        params.before_eintrag.map(repo::ZeitCursor::Before),
+        params.bis_eintrag.map(repo::ZeitCursor::Bis),
+        params.after_eintrag.map(repo::ZeitCursor::After),
+        params.ab_eintrag.map(repo::ZeitCursor::Ab),
+    ];
+    let mut gesetzt = kandidaten.into_iter().flatten();
+    let cursor = gesetzt.next();
+    if gesetzt.next().is_some() {
+        return Err(AppError::UnprocessableEntity(
+            "before_eintrag, bis_eintrag, after_eintrag und ab_eintrag schließen sich aus".into(),
+        ));
+    }
+    match (ordnung, cursor) {
+        (repo::EtbOrdnung::Nr, Some(_)) => Err(AppError::UnprocessableEntity(
+            "before_eintrag, bis_eintrag, after_eintrag und ab_eintrag gelten nur mit ordnung=zeit"
+                .into(),
+        )),
+        (repo::EtbOrdnung::Zeit, _)
+            if params.before_lfd_nr.is_some() || params.after_lfd_nr.is_some() =>
+        {
+            Err(AppError::UnprocessableEntity(
+                "before_lfd_nr und after_lfd_nr gelten nur mit ordnung=nr".into(),
+            ))
+        }
+        _ => Ok(cursor),
+    }
 }
 
 /// Trefferzahl eines ETB-Filters (`GET /api/incidents/{id}/etb/count`).

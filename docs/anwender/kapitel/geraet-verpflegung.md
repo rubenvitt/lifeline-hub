@@ -12,7 +12,7 @@ ausgegeben sind, bucht sie bei Bedarf auf die Einheit, die abholt, zeigt, welche
 ohne Ausgabe ist, und meldet eine Fehlmenge an die Einsatzleitung. Die Zeitfenster mit ihrem
 Bedarf plant die Einsatzleitung; das Tablet arbeitet mit ihnen, plant aber selbst nicht.
 
-Die Einsatzleitung koppelt das Tablet einsatzweit oder an eine Verpflegungsstelle (siehe
+Die Einsatzverwaltung koppelt das Tablet einsatzweit oder an eine Verpflegungsstelle (siehe
 [Geräte koppeln](geraete-koppeln.md)). Einsatzweit sieht es alle Zeitfenster und alle
 Verpflegungsstellen des Einsatzes und wählt beim Zählen, an welcher Stelle ausgegeben wird. An
 einer Stelle gekoppelt nennt die Kopfzeile die Stelle, das Tablet sieht nur ihre Zeitfenster und

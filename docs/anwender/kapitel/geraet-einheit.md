@@ -20,7 +20,7 @@ Geräts selbst steht in [Gerät bedienen](geraet-bedienen.md).
 
 ### Handy an eine Einheit koppeln
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Die Einheit öffnen (siehe [Einheiten](einheiten.md)) und unter „Gerät“ „Gerät koppeln“ wählen.
    Die Kopplung öffnet sich mit der Ansicht „Einheit“ und dieser Einheit.

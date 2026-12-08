@@ -1,5 +1,5 @@
 ---
-id: ADR-0167
+id: ADR-0169
 titel: Traces gehen nur mit gesetztem OTLP-Endpunkt hinaus, über eine gemeinsame Crate
 status: vorgeschlagen
 datum: 2026-12-08
@@ -11,7 +11,7 @@ herleitung:
   - Zunder LLH-2522 (Tracing Stufe 2, Auftrag 08.12.2026)
 ---
 
-# ADR-0167: Traces gehen nur mit gesetztem OTLP-Endpunkt hinaus, über eine gemeinsame Crate
+# ADR-0169: Traces gehen nur mit gesetztem OTLP-Endpunkt hinaus, über eine gemeinsame Crate
 
 ## Regeln
 

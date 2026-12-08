@@ -737,6 +737,48 @@ pub const STANDARD_LIMIT: i64 = 100;
 /// Maximale Seitengröße (Schutz vor Riesen-Responses).
 pub const MAX_LIMIT: i64 = 500;
 
+/// Ordnung der ETB-Liste (LLH-2289): nach laufender Nummer (Vorgabe) oder nach Ereigniszeit.
+/// Sie betrifft nur die Seitenfolge und den Cursor, nie die Menge: Zählungen kennen sie nicht.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum EtbOrdnung {
+    #[default]
+    Nr,
+    Zeit,
+}
+
+impl EtbOrdnung {
+    /// Wire-Wert (`?ordnung=`); `None` bei unbekanntem Wert.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "nr" => Some(Self::Nr),
+            "zeit" => Some(Self::Zeit),
+            _ => None,
+        }
+    }
+}
+
+/// Cursor der Zeit-Ordnung: die Kennung (`etb_eintrag.id`) eines Eintrags desselben Einsatzes.
+/// Verglichen wird das Paar `(ereigniszeit, lfd_nr)` dieses Eintrags, nicht die Kennung selbst.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZeitCursor {
+    /// Ältere Seite, ohne den Cursor-Eintrag (`<`).
+    Before(i64),
+    /// Ältere Seite, mit dem Cursor-Eintrag (`<=`).
+    Bis(i64),
+    /// Neuere Seite, ohne den Cursor-Eintrag (`>`).
+    After(i64),
+    /// Neuere Seite, mit dem Cursor-Eintrag (`>=`).
+    Ab(i64),
+}
+
+impl ZeitCursor {
+    fn eintrag_id(self) -> i64 {
+        match self {
+            Self::Before(id) | Self::Bis(id) | Self::After(id) | Self::Ab(id) => id,
+        }
+    }
+}
+
 /// Filter- und Pagination-Parameter für die ETB-Abfrage.
 /// Alle Filter sind optional und werden mit UND verknüpft.
 #[derive(Debug, Default)]
@@ -776,6 +818,11 @@ pub struct EtbFilter {
     /// Wert, geliefert absteigend wie jede Seite. Nie zusammen mit `before_lfd_nr` (der Handler
     /// weist das ab).
     pub after_lfd_nr: Option<i64>,
+    /// Ordnung der Seite (LLH-2289). Bei `Zeit` gilt der `zeit_cursor`, bei `Nr` die
+    /// `*_lfd_nr`-Cursor; der Handler weist die Mischung ab.
+    pub ordnung: EtbOrdnung,
+    /// Cursor der Zeit-Ordnung (LLH-2289), nur mit `ordnung = Zeit`.
+    pub zeit_cursor: Option<ZeitCursor>,
     /// Seitengröße (vom Handler auf [1, MAX_LIMIT] geklemmt).
     pub limit: i64,
 }
@@ -881,9 +928,20 @@ fn filter_bedingung(qb: &mut QueryBuilder<Sqlite>, einsatz_id: i64, filter: &Etb
     }
 }
 
-/// Fragt Einträge eines Einsatzes ab. Sortierung: `lfd_nr DESC` (neueste zuerst),
-/// stabiler Cursor über `before_lfd_nr` (ältere Seite) bzw. `after_lfd_nr` (neuere Seite). Die fachliche Anzeige-Sortierung nach
-/// `ereigniszeit` erfolgt clientseitig (beide Zeitstempel werden geliefert).
+/// Fragt Einträge eines Einsatzes ab, in einer von zwei Ordnungen (LLH-2289); jede Seite
+/// kommt absteigend, neueste zuerst.
+///
+/// - `EtbOrdnung::Nr`: `lfd_nr DESC`, Cursor über `before_lfd_nr` (ältere Seite) bzw.
+///   `after_lfd_nr` (neuere Seite).
+/// - `EtbOrdnung::Zeit`: `ereigniszeit DESC, lfd_nr DESC`. Der Cursor ist ein Eintrag; verglichen
+///   wird dessen Paar `(ereigniszeit, lfd_nr)` als Row-Value, damit Einträge mit derselben
+///   Sekunde nicht über die Seitengrenze fallen. `ereigniszeit` ist überall
+///   `YYYY-MM-DD HH:MM:SS` (UTC), die Textordnung ist die Zeitordnung. Fehlt der Cursor-Eintrag im
+///   Einsatz, ist das 422 (sonst täuschte eine leere Seite ein Listenende vor).
+///
+/// Aufsteigende Lesungen (`after`, `ab`) werden umgedreht, damit die Seite DIREKT am Cursor
+/// beginnt (absteigend gelesen käme die neueste Seite, und der Weg zurück nach oben hätte eine
+/// Lücke).
 pub async fn abfrage(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -903,19 +961,52 @@ pub async fn abfrage(
     );
     filter_bedingung(&mut qb, einsatz_id, &filter.merkmale());
 
-    if let Some(cursor) = filter.before_lfd_nr {
-        qb.push(" AND e.lfd_nr < ");
-        qb.push_bind(cursor);
-    }
-    // Nach oben: aufsteigend lesen, damit die Seite DIREKT über dem Cursor beginnt (absteigend
-    // gelesen käme die neueste Seite, und der Weg zurück nach oben hätte eine Lücke).
-    if let Some(cursor) = filter.after_lfd_nr {
-        qb.push(" AND e.lfd_nr > ");
-        qb.push_bind(cursor);
-        qb.push(" ORDER BY e.lfd_nr ASC LIMIT ");
-    } else {
-        qb.push(" ORDER BY e.lfd_nr DESC LIMIT ");
-    }
+    let aufsteigend = match filter.ordnung {
+        EtbOrdnung::Nr => {
+            if let Some(cursor) = filter.before_lfd_nr {
+                qb.push(" AND e.lfd_nr < ");
+                qb.push_bind(cursor);
+            }
+            if let Some(cursor) = filter.after_lfd_nr {
+                qb.push(" AND e.lfd_nr > ");
+                qb.push_bind(cursor);
+                qb.push(" ORDER BY e.lfd_nr ASC LIMIT ");
+                true
+            } else {
+                qb.push(" ORDER BY e.lfd_nr DESC LIMIT ");
+                false
+            }
+        }
+        EtbOrdnung::Zeit => {
+            let mut aufsteigend = false;
+            if let Some(cursor) = filter.zeit_cursor {
+                zeit_cursor_pruefen(pool, einsatz_id, cursor.eintrag_id()).await?;
+                let (vergleich, auf) = match cursor {
+                    ZeitCursor::Before(_) => ("<", false),
+                    ZeitCursor::Bis(_) => ("<=", false),
+                    ZeitCursor::After(_) => (">", true),
+                    ZeitCursor::Ab(_) => (">=", true),
+                };
+                aufsteigend = auf;
+                qb.push(" AND (e.ereigniszeit, e.lfd_nr) ");
+                qb.push(vergleich);
+                qb.push(
+                    " (SELECT c.ereigniszeit, c.lfd_nr FROM etb_eintrag c \
+                       WHERE c.id = ",
+                );
+                qb.push_bind(cursor.eintrag_id());
+                qb.push(" AND c.einsatz_id = ");
+                qb.push_bind(einsatz_id);
+                qb.push(")");
+            }
+            qb.push(if aufsteigend {
+                " ORDER BY e.ereigniszeit ASC, e.lfd_nr ASC LIMIT "
+            } else {
+                " ORDER BY e.ereigniszeit DESC, e.lfd_nr DESC LIMIT "
+            });
+            aufsteigend
+        }
+    };
     qb.push_bind(filter.limit);
 
     let mut eintraege = qb
@@ -923,7 +1014,7 @@ pub async fn abfrage(
         .fetch_all(pool)
         .await?;
     // Jede Seite liefert dieselbe Ordnung: neueste zuerst.
-    if filter.after_lfd_nr.is_some() {
+    if aufsteigend {
         eintraege.reverse();
     }
     folgeauftraege_nachladen(pool, &mut eintraege).await?;
@@ -932,6 +1023,22 @@ pub async fn abfrage(
     load_einheiten(pool, &mut eintraege).await?;
     meldung_in_lage_nachladen(pool, &mut eintraege).await?;
     Ok(eintraege)
+}
+
+/// Der Cursor-Eintrag der Zeit-Ordnung muss im Einsatz liegen: 422 sonst (ein Fremder oder
+/// Unbekannter lieferte eine leere Seite, die wie das Listenende aussähe).
+async fn zeit_cursor_pruefen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    eintrag_id: i64,
+) -> Result<(), AppError> {
+    if gehoert_zu_einsatz(pool, eintrag_id, einsatz_id).await? {
+        Ok(())
+    } else {
+        Err(AppError::UnprocessableEntity(
+            "Der Cursor-Eintrag liegt nicht in diesem Einsatz".into(),
+        ))
+    }
 }
 
 /// Zählt die Einträge, die [`abfrage`] mit denselben Filtermerkmalen liefern würde — OHNE

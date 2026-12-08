@@ -722,7 +722,7 @@ describe('LagemeldungenPage', () => {
       renderPage();
       await screen.findByText('Brücke gesperrt');
       expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Lagemeldung erfassen' })).toBeNull();
     });
 

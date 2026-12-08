@@ -1978,6 +1978,7 @@ fn benachrichtigung_wire() {
         AdapterGestoert => "adapter_gestoert",
         AdapterWiederOk => "adapter_wieder_ok",
         AufbewahrungOhneFrist => "aufbewahrung_ohne_frist",
+        EinsatzleitungNotweg => "einsatzleitung_notweg",
     } in lifeline_hub::benachrichtigung::BenachrichtigungArt::ALLE);
     enum_wire!(lifeline_hub::benachrichtigung::BenachrichtigungBezugTyp {
         Einsatz => "einsatz",

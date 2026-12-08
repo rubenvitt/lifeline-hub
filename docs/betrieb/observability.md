@@ -110,7 +110,7 @@ RUST_LOG=lifeline_hub=debug,tower_http=debug ./lifeline-hub …
 Hub und karten-service senden Traces per OpenTelemetry, **nur wenn ein Collector eingetragen
 ist**. Ohne die Variable entsteht kein Exporter, keine Verbindung und kein `traceparent`; das
 Log bleibt, wie es war. Eingerichtet wird beides in `crates/lifeline-telemetry`
-([ADR-0167](../architektur/entscheidungen/ADR-0167-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)).
+([ADR-0169](../architektur/entscheidungen/ADR-0169-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)).
 
 | Variable | Dienst | Vorgabe | Wirkung |
 |---|---|---|---|

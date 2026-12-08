@@ -11,6 +11,7 @@ import {
   darfNachreichenVerwerfen,
   istMitarbeit,
   darfEinsatzWiedereroeffnen,
+  darfEinsatzleitungBestimmen,
   darfEinsatzLeiten,
   darfImEinsatzSchreiben,
   darfEinsatzVerwalten,
@@ -223,7 +224,7 @@ describe('darfEinsatzVerwalten (LFH-1066)', () => {
   const adminOrg2 = { system_rolle: 'admin' as const, org_id: 2 };
   const keinerOrg2 = { system_rolle: 'keiner' as const, org_id: 2 };
 
-  it('erlaubt Einsatzleitung und Führungspersonal, auch über die Org-Grenze', () => {
+  it('erlaubt Einsatzverwaltung und Führungspersonal, auch über die Org-Grenze', () => {
     for (const meine_rolle of ['einsatzleitung', 'fuehrungspersonal'] as const) {
       expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, keinerOrg2)).toBe(true);
       expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, adminOrg2)).toBe(true);
@@ -567,5 +568,36 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
     const treffer = /pub const NACHLAUF_STUNDEN: i64 = (\d+);/.exec(quelle);
     expect(treffer).not.toBeNull();
     expect(WIEDEREROEFFNEN_STUNDEN).toBe(Number(treffer![1]));
+  });
+});
+
+describe('darfEinsatzleitungBestimmen (LLH-2283, Notweg)', () => {
+  const offen = { ...aktiv, meine_rolle: null, org_id: 1 };
+  const fk = { ...keiner, org_rolle: 'fuehrungskraft' as const, org_id: 1 };
+  const ohne = { ...keiner, org_rolle: 'keine' as const, org_id: 1 };
+  const orgAdmin = { ...admin, org_rolle: 'keine' as const, org_id: 1 };
+  const spiegel = {
+    gegenstelle: 'Hub Nord',
+    beendet: false,
+    antraege_ausstehend: 0,
+    antraege_abgelehnt: 0,
+    bruchstelle: 0,
+  };
+
+  it('System-Admin und Führungskraft der Einsatz-Org dürfen', () => {
+    expect(darfEinsatzleitungBestimmen(offen, orgAdmin)).toBe(true);
+    expect(darfEinsatzleitungBestimmen(offen, fk)).toBe(true);
+    expect(darfEinsatzleitungBestimmen({ ...offen, meine_rolle: 'beobachter' }, fk)).toBe(true);
+  });
+
+  it('fremde Org, ohne Org-Rolle, Spiegel oder abgeschlossen: nein', () => {
+    expect(darfEinsatzleitungBestimmen(offen, { ...fk, org_id: 2 })).toBe(false);
+    expect(darfEinsatzleitungBestimmen(offen, ohne)).toBe(false);
+    expect(darfEinsatzleitungBestimmen({ ...offen, meine_rolle: 'einsatzleitung' }, ohne)).toBe(
+      false,
+    );
+    expect(darfEinsatzleitungBestimmen({ ...offen, spiegel }, fk)).toBe(false);
+    expect(darfEinsatzleitungBestimmen({ ...offen, status: 'abgeschlossen' }, fk)).toBe(false);
+    expect(darfEinsatzleitungBestimmen(offen, null)).toBe(false);
   });
 });

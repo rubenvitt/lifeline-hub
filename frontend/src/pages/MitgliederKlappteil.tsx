@@ -10,6 +10,7 @@ import { Feld, useRollen } from '../components/instrument';
 import { EINSATZ_ROLLE_OPTIONEN } from '../einsatz/einsatzRolle';
 import { rollenOptionRender } from '../einsatz/rollenOption';
 import { pflicht } from '../components/pflichtRegel';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 
 /** Eine Person, die mit dem Einsatz gleich aufgenommen wird (LLH-1820). */
 export interface AnlageMitglied {
@@ -31,8 +32,8 @@ const VORGABE_ROLLE: EinsatzRolle = 'fuehrungspersonal';
 export function mitgliederKopf(gewaehlt: number): string {
   const wahl =
     gewaehlt === 0
-      ? 'nur Einsatzleitung'
-      : `Einsatzleitung + ${anzahl(gewaehlt, 'Person', 'Personen')}`;
+      ? `nur ${EINSATZ_ROLLE.einsatzleitung.name}`
+      : `${EINSATZ_ROLLE.einsatzleitung.name} + ${anzahl(gewaehlt, 'Person', 'Personen')}`;
   return `Mitglieder · ${wahl}`;
 }
 
@@ -102,7 +103,7 @@ export default function MitgliederKlappteil({ offen, onOffenChange }: Props) {
                 />
               </Feld>
               <div style={{ marginBlockEnd: token.margin, color: rollen.gedaempft }}>
-                Eigene Rolle: Einsatzleitung
+                Eigene Rolle: {EINSATZ_ROLLE.einsatzleitung.name}
               </div>
               <Form.List name="mitglieder">
                 {(felder) =>

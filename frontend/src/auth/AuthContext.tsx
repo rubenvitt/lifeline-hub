@@ -30,6 +30,7 @@ import {
 } from './sitzungsEvent';
 import { sitzungEntsperren, sitzungSperren } from './sitzungsSperre';
 import { seiteNeuLaden } from './seiteNeuLaden';
+import { erneuernSchliessen, leseErneuernOffen } from './anmeldungEndet';
 import { gleicheIdentitaet, setzeSpeicherKennung, type SitzungsBenutzer } from './identitaet';
 import { erfassungsSitzungBinden } from '../components/erfassungsSitzung';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
@@ -261,6 +262,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const vorher = unterbrechungRef.current;
       unterbrechungRef.current = u;
       setUnterbrechung(u);
+      // Ein offenes Erneuern endet mit der Sitzung (LLH-2322): sonst stünde es nach der Anmeldung
+      // im Dialog „Sitzung beendet“ ungefragt wieder da.
+      if (u) erneuernSchliessen();
       if (u) sitzungSperren();
       else if (vorher) sitzungEntsperren(ergebnis);
     },
@@ -328,13 +332,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Eine bestätigte Sitzung trifft auf eine stehende Unterbrechung (LLH-1770). Dieselbe Person:
-   * auflösen — Lagebild wieder vorhalten, Leseanfragen wiederholen lassen, Live-Ströme und
-   * Web Push neu, alle Abfragen frisch; die Seite bleibt, wie sie war. Eine andere Person: die
-   * Seite neu laden, nie im laufenden Baum übernehmen (LFH-387) — sonst schriebe ein noch
-   * offenes Formular von `bisher` mit der Kennung der neuen Person. `false` ohne Unterbrechung.
+   * Eine bestätigte Anmeldung trifft auf einen Tab, der schon jemanden zeigt: eine stehende
+   * Unterbrechung (LLH-1770) oder das Erneuern vor der Höchstdauer (LLH-2322). Dieselbe Person:
+   * übernehmen ohne Räumen — Lagebild wieder vorhalten, Leseanfragen wiederholen lassen,
+   * Live-Ströme und Web Push neu, alle Abfragen frisch; die Seite bleibt, wie sie war. Eine andere
+   * Person: die Seite neu laden, nie im laufenden Baum übernehmen (LFH-387) — sonst schriebe ein
+   * noch offenes Formular von `bisher` mit der Kennung der neuen Person. `false` ohne
+   * Unterbrechung und ohne offenes Erneuern; dann gilt der gewöhnliche Anmeldeweg, auch für den
+   * Benutzerwechsel, den `/login` angemeldet erlaubt.
    */
-  const unterbrechungAufloesen = useCallback(
+  const imLaufendenTabAnmelden = useCallback(
     async (
       b: SitzungsBenutzer,
       // Die Unterbrechung beim START des Anmeldewegs: eine Prüfung kann sie während des Wegs
@@ -342,8 +349,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // den laufenden Baum.
       u: SitzungsUnterbrechung | null = unterbrechungRef.current,
     ): Promise<boolean> => {
-      if (!u) return false;
-      if (!gleicheIdentitaet(b, u.bisher)) {
+      const bisher = u ? u.bisher : leseErneuernOffen() ? benutzerRef.current : null;
+      if (!bisher) return false;
+      // Die Anmeldung ist abgeschlossen; was folgt, entscheidet dieser Weg, nicht mehr der Dialog.
+      erneuernSchliessen();
+      if (!gleicheIdentitaet(b, bisher)) {
         geraetTabRaeumen();
         meldeAuthWechsel({ art: 'angemeldet' });
         const { pathname, search, hash } = window.location;
@@ -351,7 +361,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return true;
       }
       await vorhaltungAnmelden(b);
-      if (unterbrechungRef.current !== u) return true;
+      if (u ? unterbrechungRef.current !== u : benutzerRef.current !== bisher) return true;
       vergissOffeneAbmeldung();
       uebernimm(b);
       altbestandUebernehmen(b);
@@ -362,6 +372,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Laufende Abrufe nicht abbrechen: die an der Sperre wartenden wiederholen gerade, ein
       // Abbruch schickte jeden zweimal.
       void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
+      // Jede Anmeldung legt eine neue Sitzung an, das Abo der alten fiel mit ihr (D10).
       void pushKanal().abgleichen(b.id, { nurBeiBedarf: true });
       meldeAuthWechsel({ art: 'angemeldet' });
       return true;
@@ -442,7 +453,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Eine andere endet die Unterbrechung OHNE Räumen — der Konflikt lädt neu, und die
           // Frist löschte sonst das Lagebild der neuen, gültigen Sitzung auf der Platte.
           if (gleicheIdentitaet(lokal, aufServer)) {
-            await unterbrechungAufloesen(aufServer);
+            await imLaufendenTabAnmelden(aufServer);
             return;
           }
           // Der Speicher des Tabs gehört `lokal`, die Seite lädt als `aufServer` neu.
@@ -476,6 +487,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               console.error('Lagebild: Kopplung ließ sich nicht auffrischen', e),
             );
           }
+          // Dieselbe Person hat in einem anderen Tab erneuert (LLH-2322): neue Sitzung, neue
+          // Höchstdauer. Sonst warnte dieser Tab weiter und meldete die alte Sitzung ab.
+          else if (
+            lokal.sitzung !== aufServer.sitzung ||
+            lokal.sitzung_endet_spaetestens !== aufServer.sitzung_endet_spaetestens
+          ) {
+            uebernimm(aufServer);
+          }
           altbestandUebernehmen(aufServer, true);
         }
       })().finally(() => {
@@ -494,7 +513,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setzeUnterbrechung,
       uebernimm,
       unterbrechen,
-      unterbrechungAufloesen,
+      imLaufendenTabAnmelden,
       vorhaltungAnmelden,
     ],
   );
@@ -614,6 +633,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [pruefe]);
 
+  /** Jede Anmeldung legt eine neue Sitzung an, und eine Anmeldung derselben Person beendet die
+   *  alte samt ihrem Web-Push-Abo (LLH-2322, D10). Ein Wechsel der Person meldet der Effekt an
+   *  `benutzerId` an; dieselbe Person ändert die ID nicht und braucht deshalb den Abgleich hier.
+   *  Vor `uebernimm` rufen, solange `benutzerRef` noch die bisherige Person hält. */
+  const pushNachAnmeldung = useCallback((b: SitzungsBenutzer) => {
+    if (b.geraet == null && benutzerRef.current?.id === b.id)
+      void pushKanal().abgleichen(b.id, { nurBeiBedarf: true });
+  }, []);
+
   /** Übernimmt die Antwort einer frisch angelegten Sitzung (Login, Festlegen nach Einmalpasswort). */
   const angemeldet = useCallback(
     async (anmeldung: BenutzerAnzeige, u: SitzungsUnterbrechung | null) => {
@@ -621,11 +649,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // die Nachfrage, gilt die Anmeldung trotzdem; der Tab lernt die Kennung bei der nächsten
       // Prüfung.
       const antwort = await mitSpeicherKennung(anmeldung);
-      if (await unterbrechungAufloesen(antwort, u)) return;
+      if (await imLaufendenTabAnmelden(antwort, u)) return;
       // Eine andere Person als die vorherige räumt deren Lagebild und Gerätedaten (LFH-767),
       // bevor der Benutzer wechselt.
       await vorhaltungAnmelden(antwort);
       vergissOffeneAbmeldung();
+      pushNachAnmeldung(antwort);
       uebernimm(antwort);
       altbestandUebernehmen(antwort);
       setKonflikt(null);
@@ -633,7 +662,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sitzungsMeldungZuruecksetzen();
       meldeAuthWechsel({ art: 'angemeldet' });
     },
-    [uebernimm, unterbrechungAufloesen, vorhaltungAnmelden],
+    [pushNachAnmeldung, uebernimm, imLaufendenTabAnmelden, vorhaltungAnmelden],
   );
 
   const login = useCallback(
@@ -698,19 +727,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const merkerVorher = offenerVorgang();
     const u = unterbrechungRef.current;
     const b = await authApi.me();
-    if (await unterbrechungAufloesen(b, u)) {
+    if (await imLaufendenTabAnmelden(b, u)) {
       vergissOffeneAbmeldungSeit(merkerVorher);
       return;
     }
     await vorhaltungAnmelden(b);
     vergissOffeneAbmeldungSeit(merkerVorher);
+    pushNachAnmeldung(b);
     uebernimm(b);
     altbestandUebernehmen(b);
     setKonflikt(null);
     // Wie in `login`: Passkey- und TOTP-Login etablieren die Sitzung hierüber.
     sitzungsMeldungZuruecksetzen();
     meldeAuthWechsel({ art: 'angemeldet' });
-  }, [uebernimm, unterbrechungAufloesen, vorhaltungAnmelden]);
+  }, [pushNachAnmeldung, uebernimm, imLaufendenTabAnmelden, vorhaltungAnmelden]);
 
   const geraet = benutzer?.geraet ?? null;
   const wert = useMemo<AuthWert>(

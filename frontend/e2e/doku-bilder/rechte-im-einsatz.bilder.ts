@@ -1,4 +1,5 @@
 import { waehleIn, zeigtWahl } from '../auswahl-kern';
+import { kontoAnlegen } from '../konto-anlegen';
 import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten } from './kern';
 
 /**
@@ -10,14 +11,16 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   zugriff.png          frontend/src/pages/MitgliederAbschnitt.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx
  *   mitglied-stelle.png  frontend/src/pages/MitgliederAbschnitt.tsx (FuehrungsstelleModal)
- *   einsatzleitung-bestimmen.png
+ *   einsatzverwaltung-bestimmen.png
  *                        frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx,
  *                        frontend/src/pages/MitgliederAbschnitt.tsx (Etikett „inaktiv“)
+ *   notweg-dialog.png    frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx
+ *                        (WeitereEinsatzleitungDialog), EinsatzZugriff.tsx (LLH-2283)
  *
  * Die aufgenommene Person wird am Ende wieder entfernt (über die Oberfläche, das ist der zweite
  * Ablauf des Kapitels): Spätere Bilder zeigen den Zugriff des Demo-Einsatzes unverändert. Ebenso
- * stellt das Bild „Einsatzleitung bestimmen“ die bisherigen Einsatzleitungen wieder her.
+ * stellt das Bild „Einsatzverwaltung bestimmen“ die bisherige Einsatzverwaltung wieder her.
  */
 
 const KAPITEL = 'rechte-im-einsatz';
@@ -44,7 +47,7 @@ test.describe(KAPITEL, () => {
     const rolle = zugriff.getByRole('combobox', { name: 'Rolle von Lea Probe' });
     await expect(rolle).toBeVisible();
     await zeigtWahl(rolle, 'Führungspersonal');
-    await expect(zugriff.getByText('Gesperrt: letzte Einsatzleitung')).toBeVisible();
+    await expect(zugriff.getByText('Gesperrt: letzte Einsatzverwaltung')).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(0, 0);
     await fotografiere(zugriff, KAPITEL, 'zugriff');
@@ -83,7 +86,7 @@ test.describe(KAPITEL, () => {
     await fotografiere(dialog, KAPITEL, 'mitglied-stelle');
   });
 
-  test('Einsatz ohne aktive Einsatzleitung: „Einsatzleitung bestimmen“', async ({ page }) => {
+  test('Einsatz ohne aktive Einsatzverwaltung: „Einsatzverwaltung bestimmen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     const basis = `/api/incidents/${demo.id}/members`;
@@ -109,20 +112,57 @@ test.describe(KAPITEL, () => {
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
     const hinweis = page.getByRole('alert').filter({
-      hasText: 'Dieser Einsatz hat keine aktive Einsatzleitung',
+      hasText: 'Dieser Einsatz hat keine aktive Einsatzverwaltung',
     });
     await expect(hinweis).toBeVisible();
     await expect(page.getByText('inaktiv', { exact: true })).toBeVisible();
     await page.mouse.move(0, 0);
-    await fotografiere(hinweis.locator('xpath=../..'), KAPITEL, 'einsatzleitung-bestimmen');
+    await fotografiere(hinweis.locator('xpath=../..'), KAPITEL, 'einsatzverwaltung-bestimmen');
 
     // Zurück zum Stand der Demo-Daten: die erste bisherige Leitung bestimmen, die übrigen
     // wieder als Einsatzleitung führen, Kim entfernen.
     const [erste, ...weitere] = vorher;
-    await fuelle(page, 'post', `${basis}/${erste.benutzer_id}/appoint-lead`);
+    await fuelle(page, 'post', `${basis}/${erste.benutzer_id}/appoint-lead`, {
+      reason: 'Demo-Stand wiederherstellen',
+    });
     for (const m of weitere) {
       await fuelle(page, 'put', `${basis}/${m.benutzer_id}`, { einsatz_rolle: 'einsatzleitung' });
     }
     await fuelle(page, 'delete', `${basis}/${kim.id}`);
+  });
+
+  test('Notweg: Dialog „Weitere Einsatzverwaltung bestimmen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    // Anlage mit Erstwechsel (Änderungszwang LFH-1121); ein zweiter Lauf auf derselben
+    // Datenbank findet das Konto schon vor.
+    const konten = (await (await page.request.get('/api/users')).json()) as {
+      benutzername: string;
+    }[];
+    if (!konten.some((k) => k.benutzername === 'f.fuehrung')) {
+      await kontoAnlegen(page.request, {
+        anzeigename: 'Frida Führung',
+        benutzername: 'f.fuehrung',
+        passwort: 'doku-passwort-123',
+        org_rolle: 'fuehrungskraft',
+      });
+    }
+    // Die Führungskraft ist kein Mitglied: ihr bietet der Reiter den Notweg an.
+    expect((await page.request.post('/api/auth/logout')).ok()).toBe(true);
+    await anmelden(page, { benutzername: 'f.fuehrung', passwort: 'doku-passwort-123' });
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
+    await page.getByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Weitere Einsatzverwaltung bestimmen' });
+    await waehleIn(
+      dialog.getByRole('combobox', { name: 'Neue Einsatzverwaltung' }),
+      'Frida Führung',
+    );
+    const grund = dialog.getByRole('textbox', { name: 'Grund' });
+    await grund.fill('nicht erreichbar seit 14:20');
+    // Der Fokus stünde sonst im Feld (Fokusring und Cursor im Bild). Gesendet wird nichts.
+    await grund.blur();
+    await page.mouse.move(0, 0);
+    await fotografiere(dialog, KAPITEL, 'notweg-dialog');
   });
 });

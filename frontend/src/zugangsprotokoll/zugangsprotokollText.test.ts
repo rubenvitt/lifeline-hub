@@ -97,7 +97,7 @@ describe('instanzText (LLH-1490)', () => {
 });
 
 describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
-  it('nennt die Einsätze, die ihre letzte aktive Einsatzleitung verloren haben', () => {
+  it('nennt die Einsätze, die ihre letzte aktive Einsatzverwaltung verloren haben', () => {
     expect(
       aenderungText({
         einsaetze: [
@@ -105,7 +105,7 @@ describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
           { id: 13, name: 'Sturm' },
         ],
       }),
-    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser, #13 Sturm');
+    ).toBe('Letzte Einsatzverwaltung in: #12 Hochwasser, #13 Sturm');
     expect(aenderungText({ einsaetze: [] })).toBeUndefined();
   });
 });
@@ -289,5 +289,23 @@ describe('aenderungText (LLH-2161)', () => {
     expect(aenderungText({ tage: 30 })).toBe('keine → 30 Tage');
     expect(aenderungText({ fremde_org: 'DRK KV' })).toBe('Org dort: DRK KV');
     expect(aenderungText({})).toBeUndefined();
+  });
+});
+
+describe('Notweg zur Einsatzleitung (LLH-2283)', () => {
+  it('nennt den Einsatz und den Grund', () => {
+    const text = aenderungText(
+      { grund: 'nicht erreichbar', einsaetze: [{ id: 12, name: 'Hochwasser' }] },
+      'einsatzleitung_bestimmt',
+    );
+    expect(text).toContain('Einsatz: #12 Hochwasser');
+    expect(text).toContain('Grund: nicht erreichbar');
+    expect(text).not.toContain('Letzte Einsatzverwaltung');
+  });
+
+  it('das Deaktivieren nennt weiter die letzte Einsatzverwaltung', () => {
+    expect(
+      aenderungText({ einsaetze: [{ id: 12, name: 'Hochwasser' }] }, 'benutzer_deaktiviert'),
+    ).toBe('Letzte Einsatzverwaltung in: #12 Hochwasser');
   });
 });

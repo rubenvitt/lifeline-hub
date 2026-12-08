@@ -16,14 +16,14 @@ als Board: je Stufe eine Spalte, oben die Zahl der offenen und davon unterwegs, 
 unterwegs“. In der Sprungpalette findet „Anforderung“ das Modul ebenso.
 
 Lesen dürfen alle mit Zugang zum Einsatz. Nachfordern und den Stand fortschreiben dürfen
-Einsatzleitung und Führungspersonal, solange der Einsatz läuft (siehe
+Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (siehe
 [Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ## Abläufe
 
 ### Eine Nachforderung absetzen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Einsatz „Nachforderungen“ öffnen und „Nachforderung anlegen“ wählen.
 2. Unter „Was“ angeben, was gebraucht wird. Die Knöpfe der Schnellwahl darüber setzen die
@@ -71,7 +71,7 @@ wählen, ein freier Ort schon. Ein aufgelöster Bereitstellungsraum ist kein Zie
 
 ### Den Stand fortschreiben
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Board die Karte der Nachforderung in der Spalte ihrer Stufe suchen. Sie zeigt Priorität,
    Menge, Art, Adressat, wie lange die Anforderung schon steht, und die bisherigen Zeitpunkte.
@@ -88,7 +88,7 @@ Einheiten verknüpft, kein Rückgängig“.
 
 ### „Eingetroffen“ später zurücknehmen
 
-Für Einsatzleitung und Führungspersonal, wenn „Eintreffen melden“ zu früh oder an der falschen
+Für Einsatzverwaltung und Führungspersonal, wenn „Eintreffen melden“ zu früh oder an der falschen
 Karte gewählt wurde und der Hinweis schon weg ist:
 
 1. In der Spalte „Eingetroffen“ an der Karte das Menü ⋮ öffnen.
@@ -102,7 +102,7 @@ lässt sich nicht wählen. Dann erst den Posten lösen oder die Einheit stornier
 
 ### Eine Zusage erfassen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte einer angeforderten Nachforderung „Zusage erfassen“ wählen. Unter der Karte
    öffnet sich ein kurzes Formular.
@@ -140,7 +140,7 @@ der gewählten Stufe. Vorgewählt ist die erste offene Stufe, in der etwas steht
 
 ### Eingetroffenes Material übernehmen
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist:
 
 1. In der Spalte „Eingetroffen“ an der Karte der Nachforderung „Als Material übernehmen“ wählen.
 2. Der Dialog nennt im Titel die Art der Nachforderung, etwa „„Tauchpumpe“ als Material
@@ -162,7 +162,7 @@ Nachforderung: …“.
 
 ### Weiteren Posten übernehmen
 
-Für Einsatzleitung und Führungspersonal, etwa für die zweite von drei Tauchpumpen oder die
+Für Einsatzverwaltung und Führungspersonal, etwa für die zweite von drei Tauchpumpen oder die
 nächste Fuhre Sandsäcke:
 
 1. An der Karte „Weiteren Posten übernehmen“ wählen.
@@ -175,7 +175,7 @@ nächste Fuhre Sandsäcke:
 
 ### Erfassten Posten zuordnen
 
-Für Einsatzleitung und Führungspersonal, wenn das Material schon vor dem Eintreffen von Hand in
+Für Einsatzverwaltung und Führungspersonal, wenn das Material schon vor dem Eintreffen von Hand in
 der Materialliste steht, etwa weil die Tauchpumpe direkt an der Einsatzstelle erfasst wurde:
 
 1. In der Spalte „Eingetroffen“ an der Karte der Nachforderung „Erfassten Posten zuordnen …“
@@ -192,7 +192,7 @@ Nachforderung verweist, lässt sich keiner anderen zuordnen.
 
 ### Eine Fehlzuordnung von Material lösen
 
-Für Einsatzleitung und Führungspersonal, wenn die Module Material und Nachforderungen freigegeben
+Für Einsatzverwaltung und Führungspersonal, wenn die Module Material und Nachforderungen freigegeben
 sind, etwa wenn die Tauchpumpe der falschen Nachforderung zugeordnet wurde:
 
 1. An der Karte „Material ›“ wählen; die [Materialliste](material.md) öffnet sich, bei einem
@@ -209,7 +209,7 @@ Einsatz genommener Posten erst nach „Erneut disponieren“.
 
 ### Eingetroffene Kräfte als Einheit übernehmen
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Einheiten freigegeben ist, etwa für zwei
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist, etwa für zwei
 eingetroffene RTW:
 
 1. In der Spalte „Eingetroffen“ an der Karte der Nachforderung „Als Einheit übernehmen“ wählen.
@@ -231,7 +231,7 @@ verknüpft“; diese Einheit bekommt den Verweis, eine zweite entsteht nicht. Di
 
 ### Weitere Einheit übernehmen
 
-Für Einsatzleitung und Führungspersonal, wenn erst ein Teil der angeforderten Kräfte übernommen
+Für Einsatzverwaltung und Führungspersonal, wenn erst ein Teil der angeforderten Kräfte übernommen
 ist, etwa der dritte von drei KTW:
 
 1. An der Karte „Weitere Einheit übernehmen“ wählen.
@@ -246,7 +246,7 @@ Sind so viele Einheiten übernommen, wie angefordert, bietet die Karte keine wei
 
 ### Eine versehentlich übernommene Einheit stornieren
 
-Für Einsatzleitung und Führungspersonal, wenn die Module Einheiten und Nachforderungen freigegeben
+Für Einsatzverwaltung und Führungspersonal, wenn die Module Einheiten und Nachforderungen freigegeben
 sind, etwa wenn „83-1“ der falschen Nachforderung zugeordnet wurde:
 
 1. An der Karte unter „Als Einheit übernommen“ den Rufnamen wählen; die Ansicht der Einheit öffnet
@@ -260,7 +260,7 @@ Einheiten wird jede einzeln storniert.
 
 ### Eine Nachforderung bearbeiten
 
-Für Einsatzleitung und Führungspersonal, solange die Nachforderung offen ist:
+Für Einsatzverwaltung und Führungspersonal, solange die Nachforderung offen ist:
 
 1. An der Karte das Menü ⋮ öffnen und „Bearbeiten“ wählen.
 2. Anzahl, Wohin, Priorität oder Details ändern. Bei einer zugesagten oder unterwegs gemeldeten
@@ -272,7 +272,7 @@ ohne dass etwas gespeichert wird.
 
 ### Eine Nachforderung zurückziehen
 
-Für Einsatzleitung und Führungspersonal, wenn der Bedarf entfällt:
+Für Einsatzverwaltung und Führungspersonal, wenn der Bedarf entfällt:
 
 1. An der Karte das Menü ⋮ öffnen und „Zurückziehen“ wählen.
 2. Im Dialog „Nachforderung zurückziehen“ bei Bedarf den Grund eintragen, etwa „nicht mehr
@@ -289,7 +289,7 @@ angeforderte Stelle sagt ab.
 
 ### Eine Nachforderung ablehnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte das Menü ⋮ öffnen und „Ablehnen“ wählen.
 2. Im Dialog „Nachforderung ablehnen“ bei Bedarf den Grund eintragen. Auch hier hat der Grund
@@ -304,7 +304,7 @@ Einheit mit ihr verknüpft, steht im Menü „Ablehnen (Einheiten verknüpft)“
 
 ### Eine Nachforderung per E-Mail oder Matrix senden
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte das Menü ⋮ öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen; vorbelegt ist der Adressat der
@@ -487,7 +487,7 @@ Karte nennt ihn dann mit „aus dem Einsatz genommen“. Wird ein übernommener 
 verweisen beide Teile auf die Nachforderung. Die Nachforderung selbst ändert sich durch die
 Übernahme nicht.
 
-Übernehmen dürfen Einsatzleitung und Führungspersonal, wenn das Modul Material für sie
+Übernehmen dürfen Einsatzverwaltung und Führungspersonal, wenn das Modul Material für sie
 freigegeben ist; ebenso das Zuordnen. Ein gelöster Posten zählt nicht mehr als übernommen; lösen
 dürfen dieselben, wenn zusätzlich das Modul Nachforderungen freigegeben ist, sonst fehlt „Von
 Nachforderung lösen“ im Menü. Ist es gesperrt, steht der Knopf gesperrt mit „Keine
@@ -521,8 +521,8 @@ die Nachforderung, und die Karte nennt sie als „Am Raum eingetroffen: 83-1 ›
 übernommen“, auch nach „Eintreffen melden“ (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)). Tragen beide Wege Einheiten, zeigt die Karte
 zwei Zeilen, zuerst „Am Raum eingetroffen“, dann „Als Einheit übernommen“. Die Stufe bleibt; „Eintreffen melden“
-setzt die Einsatzleitung. „Als Einheit übernehmen“ bietet danach nur die Rufnamen an, die noch
-keine Einheit tragen, und zählt die verknüpften mit.
+setzen Einsatzverwaltung und Führungspersonal. „Als Einheit übernehmen“ bietet danach nur die
+Rufnamen an, die noch keine Einheit tragen, und zählt die verknüpften mit.
 
 Mit dem Haken „In BR … eintragen“ stehen die neuen Einheiten in der Belegung des
 [Bereitstellungsraums](bereitstellungsraeume.md), als eingetroffen zum Zeitpunkt von „Eintreffen
@@ -530,7 +530,7 @@ melden“. Eine verknüpfte Einheit, die schon in einem Raum steht, bleibt dort.
 Einheit schließen sich an einer Karte aus: Ist eines übernommen, bietet die Karte das andere
 nicht mehr an.
 
-Übernehmen dürfen Einsatzleitung und Führungspersonal, wenn das Modul Einheiten freigegeben ist,
+Übernehmen dürfen Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist,
 für den Haken zusätzlich das Modul Bereitstellungsräume. Ist Einheiten gesperrt, steht der Knopf
 gesperrt mit „Keine Berechtigung“, und die Karte zeigt nur die Zahl, etwa „2 Einheiten
 übernommen“. Eine aufgelöste Einheit zählt weiter als übernommen, außer sie wird beim Auflösen
@@ -548,6 +548,6 @@ wurde, bleibt in ihrem Raum, denn sie steht dort; der Storno löst nur den Verwe
 Buchung im Raum wird im Raum korrigiert. Die Zeitachse der Einheit behält ihr Eintreffen. Das
 Einsatztagebuch hält den Storno in einem Eintrag der Nachforderung fest, etwa „Nachforderung 2×
 RTW: Übernahme von 83-1 storniert, aus BR Nord ausgetreten, Einheit aufgelöst“, bei einer
-verknüpften Einheit mit „Verknüpfung gelöst“ am Ende. Stornieren dürfen Einsatzleitung und
+verknüpften Einheit mit „Verknüpfung gelöst“ am Ende. Stornieren dürfen Einsatzverwaltung und
 Führungspersonal, wenn die Module Einheiten und Nachforderungen freigegeben sind; eine Frist gibt
 es nicht.

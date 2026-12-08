@@ -285,6 +285,8 @@ pub enum Ziel<'a> {
 ///   „keine Frist“ (vorher keine gesetzt bzw. geleert).
 /// - `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive
 ///   Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
+/// - `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des
+///   Notwegs); Ziel ist das bestimmte Konto.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ZugangsAngaben {
     #[serde(default, skip_serializing_if = "Option::is_none")]

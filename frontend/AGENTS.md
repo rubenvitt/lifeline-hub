@@ -1087,9 +1087,12 @@ anwendbar), „nicht geprüft" ist keins.
   Organisation“, ohne Rolle „Keine“ bzw. am Konto „Keine Rolle“; Felder heißen „Rolle in der
   Verwaltung“, „Rolle in der Organisation“, „Rolle im Einsatz“. Jede Auswahl, die eine Rolle
   vergibt, nutzt `rollenOptionen` und `rollenOptionRender` (`einsatz/rollenOption.tsx`): offen Name
-  und Darf-Zeile, geschlossen nur der Name. Darf-Zeilen höchstens 80 Zeichen. Eine neue Rolle kommt
-  zuerst ins Vokabular (der `Record` bricht sonst den Build). Wächter
-  `einsatz/rollenVokabular.guard.test.ts`.
+  und Darf-Zeile, geschlossen nur der Name. Darf-Zeilen höchstens 90 Zeichen (LLH-2281: Platz für
+  eine Aufzählung von Rollennamen). Eine neue Rolle kommt zuerst ins Vokabular (der `Record` bricht
+  sonst den Build). „Einsatzleitung“ und „Einsatzleiter“ meinen nur Person und Funktion, die Stufe heißt „Einsatzverwaltung“ (LLH-2281, Entwurf
+  `docs/superpowers/specs/2026-12-07-yk7v2v81-rechtestufe-einsatzverwaltung-design.md`); der
+  Wächter lässt „Einsatzleitung“ nur in benannten Funktionsquellen zu und Wendungen wie „nur
+  Einsatzleitung“ auch in der Anwenderdoku nicht. Wächter `einsatz/rollenVokabular.guard.test.ts`.
 - **Voreingestellte Werte heißen „Vorgabe“** (LFH-944, Spec `bedien-begriffe`): nie „Default“,
   „Fallback“ oder „Standard“ im sichtbaren Text. Platzhalter nennen den Wert, der leer wirklich
   gilt; kein „Leer = …“-Satz daneben (LFH-1078). Bausteine in `components/vorgabeText.ts`
@@ -2056,7 +2059,7 @@ Spec `bedien-arbeitsplatz`).
   bestimmt und das Stichwort sie einstellt (Modulzahl darunter, Vorgabe „Alle Module“); das letzte
   ist der optionale Einsatzort; ein siebtes gehört in die Kopfdaten. Darunter der eingeklappte
   Teil „Mitglieder“ (LLH-1820, `pages/MitgliederKlappteil.tsx`): zählt nicht zu den sechs, sein
-  Kopf nennt die Wahl („nur Einsatzleitung“, „Einsatzleitung + 2 Personen“), die Auswahl lädt erst beim
+  Kopf nennt die Wahl („nur Einsatzverwaltung“, „Einsatzverwaltung + 2 Personen“), die Auswahl lädt erst beim
   Aufklappen; eine Ablehnung des Servers nennt die Person in der Fehlerzeile des Dialogs. Ausnahme
   „Lagemeldung erfassen“ (LLH-1921, Entscheidung 17.11.2026, Change
   `asthqrqj-anlegen-vereinheitlichen`, design.md D4): vier Felder untereinander, weil die

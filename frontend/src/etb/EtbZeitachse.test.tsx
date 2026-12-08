@@ -956,13 +956,25 @@ describe('EtbZeitachse – gezeigte Ränder für den Bildlauf (LLH-1149)', () =>
       eigeneClientIds: new Set(['hier']),
       onWiedervorlage: vi.fn(),
     });
-    expect(onGezeigt).toHaveBeenLastCalledWith({ juengste: '|eintrag-1', aelteste: 'eintrag-1' });
+    expect(onGezeigt).toHaveBeenLastCalledWith({
+      juengste: '|eintrag-1',
+      aelteste: 'eintrag-1',
+      anzahl: 1,
+    });
     // Fokus in der Achse friert ein: der neue fremde Eintrag wird zurückgehalten.
     act(() => screen.getByRole('button', { name: 'Aktionen zu Eintrag 1' }).focus());
     rerender(zeilen([neu, alt]));
-    expect(onGezeigt).toHaveBeenLastCalledWith({ juengste: '|eintrag-1', aelteste: 'eintrag-1' });
+    expect(onGezeigt).toHaveBeenLastCalledWith({
+      juengste: '|eintrag-1',
+      aelteste: 'eintrag-1',
+      anzahl: 1,
+    });
     await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
-    expect(onGezeigt).toHaveBeenLastCalledWith({ juengste: '|eintrag-2', aelteste: 'eintrag-1' });
+    expect(onGezeigt).toHaveBeenLastCalledWith({
+      juengste: '|eintrag-2',
+      aelteste: 'eintrag-1',
+      anzahl: 2,
+    });
   });
 
   it('nennt im unteren Rand die Puffer UND den jüngsten Eintrag: eine stehende Ablehnung hält nichts an', () => {

@@ -92,6 +92,9 @@ crypto_secretbox = { version = "0.1.1", default-features = false, features = ["s
 # Schlüsselmaterial nach Gebrauch nullen (Threema, privater Schlüssel).
 zeroize = "1"
 sha2 = "0.11"
+# Leckprüfung neuer Passwörter (LLH-2284): SHA-1 verlangt das k-Anonymitäts-Verfahren des
+# Leckdienstes; schon im Lockfile.
+sha1 = "0.11"
 base64 = "0.23"
 mime_guess = "2"
 # Schichtplan-Datei einlesen (LLH-1556, `src/abloesung/schichtplan/uebernahme/datei.rs`): liest
@@ -453,7 +456,7 @@ clamav = ["dep:clamav-client"]
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
 # Versionsfelder drifteten beim Einmergen eines alpha-Releases auseinander.
 [workspace.package]
-version = "1.0.0-alpha.217"
+version = "1.0.0-alpha.218"
 
 [workspace]
 members = [".", "crates/karten-katalog", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "karten-service", "push-relais", "src-tauri"]

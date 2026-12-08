@@ -11,7 +11,7 @@ Unter „Benutzer“ in der Verwaltung legen System-Admins die Konten der Person
 Lifeline Hub arbeiten, vergeben ihre Rollen in System und Organisation, sehen ihre laufenden
 Anmeldungen, vergeben ein Einmalpasswort, wenn jemand sein Passwort vergessen hat, setzen einen
 verlorenen zweiten Faktor zurück und deaktivieren Konten, die nicht mehr gebraucht werden. Was
-eine Person in einem einzelnen Einsatz darf, regelt dagegen die Einsatzleitung, siehe
+eine Person in einem einzelnen Einsatz darf, regelt dagegen die Einsatzverwaltung, siehe
 [Rechte im Einsatz](rechte-im-einsatz.md).
 
 ## Abläufe
@@ -69,9 +69,9 @@ Hat eine Person ihr Passwort vergessen:
 
    ![Liste der Benutzer mit dem offenen Aktionsmenü bei Kim Beispiel: „Bearbeiten“, „Anmeldungen“ und, rot hinter einem Trenner, „Deaktivieren“](../bilder/benutzer/benutzerliste.png)
 
-2. Ist die Person die letzte aktive Einsatzleitung eines laufenden Einsatzes, fragt die App
-   „… ist die letzte aktive Einsatzleitung“ und nennt die Einsätze. „Trotzdem deaktivieren“
-   deaktiviert; danach eine neue Einsatzleitung bestimmen (siehe
+2. Ist die Person die letzte aktive Einsatzverwaltung eines laufenden Einsatzes, fragt die App
+   „… ist die letzte aktive Einsatzverwaltung“ und nennt die Einsätze. „Trotzdem deaktivieren“
+   deaktiviert; danach eine neue Einsatzverwaltung bestimmen (siehe
    [Rechte im Einsatz](rechte-im-einsatz.md)).
 3. Soll die Person wieder arbeiten, im selben Menü „Reaktivieren“ wählen.
 
@@ -85,9 +85,9 @@ deaktiviert ist. Die Person sieht beim Anmelden, dass sie auf Freischaltung wart
 3. Bei Bedarf über „Bearbeiten“ eine Rolle vergeben.
 
 Danach meldet sich die Person über SSO an. Ohne Rolle erreicht sie die Verwaltung nicht und
-arbeitet nur in Einsätzen, in die eine Einsatzleitung sie aufnimmt. Die Stammdaten der
+arbeitet nur in Einsätzen, in die eine Einsatzverwaltung sie aufnimmt. Die Stammdaten der
 Organisation liest sie erst mit einer Rolle: Fahrzeuge, Material und externe Stellen als Mitglied
-eines Einsatzes, die Personalliste mit Telefonnummern nur als Einsatzleitung oder Führungspersonal
+eines Einsatzes, die Personalliste mit Telefonnummern nur als Einsatzverwaltung oder Führungspersonal
 eines laufenden Einsatzes. Admin und Führungskraft lesen alles. Wer nicht freigeschaltet werden
 soll, bleibt einfach deaktiviert.
 
@@ -133,7 +133,7 @@ Die eigenen Passkeys verwaltet eine Administratorin im Profil, nicht hier.
   der eigenen Organisation und sieht die Verwaltung zum Nachschlagen. In Modulen, die
   „Führungskraft der Organisation“ oder „Führung im Einsatz“ verlangen, ist sie zugelassen.
 - **Beide Rollen „Keine“** (die Vorgabe; die Benutzerliste zeigt „Keine Rolle“): arbeitet nur in Einsätzen,
-  in die die Einsatzleitung die Person aufgenommen hat.
+  in die die Einsatzverwaltung die Person aufgenommen hat.
 
 Ein neues Konto gehört zur Organisation des System-Admins, der es anlegt. Die Liste zeigt nur
 die Konten der eigenen Organisation; Konten anderer Organisationen kann ein System-Admin weder
@@ -158,15 +158,15 @@ Benutzerverwaltung weder herabstufen noch deaktivieren.
 - In der eigenen Liste steht das eigene Gerät als „dieses Gerät“ ohne Knopf; es endet nur über
   Abmelden. Statt „Alle beenden“ steht dort „Alle anderen beenden“.
 - „Alle beenden“ erscheint erst ab zwei beendbaren Anmeldungen.
-- Gekoppelte Geräte stehen nicht in der Liste und enden hier nicht; sie trennt die Einsatzleitung
+- Gekoppelte Geräte stehen nicht in der Liste und enden hier nicht; sie trennt die Einsatzverwaltung
   in den Einstellungen des Einsatzes.
 
 ### Deaktivieren
 
-„Deaktivieren“ fragt nur nach, wenn die Person die letzte aktive Einsatzleitung eines laufenden
+„Deaktivieren“ fragt nur nach, wenn die Person die letzte aktive Einsatzverwaltung eines laufenden
 Einsatzes ist: ohne sie dürfte dort niemand mehr abschließen, Mitglieder aufnehmen oder Geräte
-koppeln, bis ein System-Admin eine neue Einsatzleitung bestimmt. Sonst wirkt es sofort und beendet
-jede Anmeldung der Person. Das Konto bleibt
+koppeln, bis ein System-Admin oder eine Führungskraft der Organisation eine neue Einsatzverwaltung
+bestimmt. Sonst wirkt es sofort und beendet jede Anmeldung der Person. Das Konto bleibt
 mit allen Einträgen erhalten; „Reaktivieren“ lässt Passwort und zweiten Faktor unverändert. Wie
 das bei einem verlorenen Gerät hilft, beschreibt [Gerät verloren](geraet-verloren.md).
 

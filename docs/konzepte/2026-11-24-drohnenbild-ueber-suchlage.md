@@ -122,7 +122,7 @@ Upload eines Fotos mit EXIF-GPS kommt ganz zuletzt und braucht einen GPS-Leser i
   es gibt, steht als Kennungsliste (`drohne.videos`) in `situation-monitor`.
 - **Personen im Bild** auf dem Großbild widersprechen dem Geist von „keine Personenkennungen“.
   Deshalb ist die Kachel **je Einsatz eigens zuzuschalten und steht standardmäßig aus**. Der
-  Schalter sitzt bei der Einsatzleitung und ist unabhängig von der Lagekarte.
+  Schalter sitzt bei der Einsatzverwaltung und ist unabhängig von der Lagekarte.
 - Die Kachelung bei 1920 × 1080 bekommt mit Livebild einen eigenen Aufbau, etwa Karte und Video
   links übereinander oder das Video statt einer rechten Kachel. Das ist ein UI-Entwurf
   (`frontend/AGENTS.md`, „Größere UI-Entwürfe“).

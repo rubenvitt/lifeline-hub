@@ -1,5 +1,6 @@
 import { IconLupe, IconMenue } from '../icons';
 import { useCommandPalette } from '../command-palette/CommandPaletteProvider';
+import AnmeldungEndetHinweis from '../auth/AnmeldungEndetHinweis';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Alert, Button, Drawer, Layout, Spin, theme } from 'antd';
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -707,6 +708,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
             </EinsatzAnzeigeProvider>
           </div>
           <SyncAnzeige liveErwartet kompakt={!mittel} />
+          <AnmeldungEndetHinweis kompakt={!mittel} />
           {/* Am Handy ist die Uhr die letzte Zelle; Suche und Benutzermenü stehen dort in der
               Navigation (LLH-1728, D3), sonst bliebe der Kopf zweizeilig. */}
           {/* Die Uhr folgt der Darstellung des Einsatzes, wenn das Gerät nichts wählt (LLH-1750). */}

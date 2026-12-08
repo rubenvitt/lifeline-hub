@@ -9,7 +9,7 @@ quellen: [frontend/src/pages/InfotelefonPage.tsx, frontend/src/components/useFun
 
 Das **Informationstelefon** ist ein eigenes Modul in der Kategorie „Kommunikation“. Es
 protokolliert Anrufe aus der Bevölkerung und hält offene Rückrufe nach. Lesen können alle
-Mitglieder des Einsatzes, erfassen dürfen Einsatzleitung und Führungspersonal.
+Mitglieder des Einsatzes, erfassen dürfen Einsatzverwaltung und Führungspersonal.
 
 ## Abläufe
 
@@ -36,7 +36,7 @@ Mitglieder des Einsatzes, erfassen dürfen Einsatzleitung und Führungspersonal.
 
 ### Wer was darf
 
-Anrufe erfassen und Rückrufe erledigen Einsatzleitung und Führungspersonal, solange der Einsatz
+Anrufe erfassen und Rückrufe erledigen Einsatzverwaltung und Führungspersonal, solange der Einsatz
 läuft. Einzelheiten stehen in [Rechte im Einsatz](rechte-im-einsatz.md). Das Informationstelefon
 folgt allein der Freigabe des eigenen Moduls „Informationstelefon“: Wer es ausblendet oder auf eine
 Rolle beschränkt, tut das unter „Module“ in den Einstellungen des Einsatzes. Neue Anrufe anderer

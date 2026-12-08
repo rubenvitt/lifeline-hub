@@ -63,7 +63,7 @@ pub(crate) async fn anzeige(
     if !recht.darf(benutzer, z.bezug_typ.modul()) {
         return Ok(None);
     }
-    let (t, detail_zeitstellen) = text::bilden_mit_stellen(
+    let (mut t, detail_zeitstellen) = text::bilden_mit_stellen(
         pool,
         einsatz_id,
         z.art,
@@ -74,6 +74,9 @@ pub(crate) async fn anzeige(
         },
     )
     .await?;
+    if z.art == BenachrichtigungArt::EinsatzleitungNotweg {
+        t.detail = Some(text::notweg_detail(pool, z.id).await?);
+    }
     Ok(Some(BenachrichtigungAnzeige {
         id: z.id,
         einsatz_id: z.einsatz_id,

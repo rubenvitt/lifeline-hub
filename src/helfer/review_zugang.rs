@@ -108,7 +108,7 @@ pub const TAKT: Duration = Duration::from_secs(60);
 /// Erster ETB-Eintrag des Review-Einsatzes.
 const ETB_ANLAGE: &str = "Review-Zugang: Diesen Einsatz hält der Server für die Prüfung der \
      Helfer-App durch die App-Stores. Anmeldungen über seine Einladung bestätigt der Server ohne \
-     Einsatzleitung.";
+     Einsatzverwaltung.";
 
 /// SQL-Bedingung „der Einsatz `e` ist ein Review-Einsatz“: an ihm hängt eine Einladung mit Marke,
 /// auch eine widerrufene. Literal für `concat!` (`einsatz::verlaesst_instanz_sql!`).

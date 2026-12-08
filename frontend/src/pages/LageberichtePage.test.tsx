@@ -924,7 +924,7 @@ describe('LageberichtePage — Anlegen ohne Dialog (LLH-1064)', () => {
     setupListe([bericht], { einsatz: { ...einsatz, meine_rolle: 'beobachter' } });
     expect(await screen.findByRole('button', { name: 'Neuer Lagevortrag' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Andere Vorlage wählen' })).toBeDisabled();
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
   });
 });
 

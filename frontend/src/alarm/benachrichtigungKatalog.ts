@@ -1,4 +1,5 @@
 import { anbindungenPfad } from '../admin/adminPfade';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 import type {
   BenachrichtigungArt,
   BenachrichtigungBezugTyp,
@@ -219,6 +220,13 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
   // Ein Einsatz wurde ohne Aufbewahrungsfrist abgeschlossen (LLH-2277): an die Admins der Org.
   aufbewahrung_ohne_frist: {
     name: 'Einsatz ohne Aufbewahrungsfrist',
+    stufe: 'hinweis',
+    org: true,
+    einstellbar: true,
+  },
+  // Notweg (LLH-2283): eine weitere Einsatzleitung wurde bestimmt; an die bisherige, ohne Grund.
+  einsatzleitung_notweg: {
+    name: `Weitere ${EINSATZ_ROLLE.einsatzleitung.name} im Notweg`,
     stufe: 'hinweis',
     org: true,
     einstellbar: true,

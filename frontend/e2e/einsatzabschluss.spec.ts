@@ -58,7 +58,12 @@ async function etbOhneAbschluss(page: Page, einsatzId: string, breite: number, w
     await expect(weitere, `${wo}: Menü „Weitere“ steht`).toBeVisible();
     await weitere.click();
     const menue = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) [role="menu"]');
-    await expect(menue.getByRole('menuitem'), `${wo}: Menü „Weitere“`).toHaveText(['Druckansicht']);
+    // Neben der Druckansicht steht hier nur die Ordnung der Zeitachse (LLH-2289), kein Abschluss.
+    await expect(menue.getByRole('menuitem'), `${wo}: Menü „Weitere“`).toHaveText([
+      'Druckansicht',
+      'Nach Nr. ordnen',
+      'Nach Zeit ordnen',
+    ]);
     await page.keyboard.press('Escape');
     await expect(menue).toHaveCount(0);
   }

@@ -765,6 +765,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
+    // LLH-2284, ADR-0167: Online-Stufe der Leckprüfung neuer Passwörter, Vorgabe aus.
+    let passwort_leckpruefung = if config.passwort_leckpruefung {
+        tracing::info!("Leckprüfung neuer Passwörter an (api.pwnedpasswords.com)");
+        lifeline_hub::auth::passwort_pruefung::Leckpruefung::an()
+    } else {
+        lifeline_hub::auth::passwort_pruefung::Leckpruefung::default()
+    };
     // LLH-2405, ADR-0158: ein Code in falscher Form bricht den Start ab (die Meldung nennt ihn
     // nicht). Der Schalter verschiebt eine Vertrauensgrenze und steht deshalb im Log.
     let review_zugang = lifeline_hub::helfer::review_zugang::Schalter::aus_code(
@@ -777,7 +784,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     if review_zugang.is_an() {
         tracing::warn!(
             "Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist \
-             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung \
+             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzverwaltung \
              bestätigt. Nur auf einem Testserver setzen."
         );
     }
@@ -811,6 +818,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         geocoder: Default::default(),
         betreiber,
         review_zugang,
+        passwort_leckpruefung,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());

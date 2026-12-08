@@ -33,7 +33,7 @@ describe('istFristverkuerzung (Spiegel des Servers)', () => {
   });
 });
 
-describe('darfFristSetzen (Einsatzleitung oder System-Admin der Einsatz-Org, unabhängig vom Status)', () => {
+describe('darfFristSetzen (Einsatzverwaltung oder System-Admin der Einsatz-Org, unabhängig vom Status)', () => {
   const admin = { system_rolle: 'admin' as const, org_id: 1 };
   const fremderAdmin = { system_rolle: 'admin' as const, org_id: 2 };
   const keiner = { system_rolle: 'keiner' as const, org_id: 1 };
@@ -136,7 +136,7 @@ describe('Frist am Spiegel (LLH-1492)', () => {
       'Spiegel von ELW 1',
     );
     expect(fristSperrGrund({ status: 'aktiv', meine_rolle: null, org_id: 1 })).toBe(
-      'nur Einsatzleitung oder System-Admin der Organisation',
+      'nur Einsatzverwaltung oder System-Admin der Organisation',
     );
   });
 });

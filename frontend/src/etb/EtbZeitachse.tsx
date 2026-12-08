@@ -6,6 +6,7 @@ import {
   Fragment,
   memo,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -16,8 +17,9 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { EtbEintragAnzeige, MeldeWeg } from '../api/types';
-import { HERVORGEHOBEN } from '../components/Datensicht';
+import type { EtbOrdnung } from '../api/etb';
+import type { EtbEintragAnzeige, EtbLesemarke, MeldeWeg } from '../api/types';
+import { HERVORGEHOBEN, scrolleZurZeile } from '../components/Datensicht';
 import { funkprotokollFolge } from '../components/useFunkprotokollLauf';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { KontextMenue, type KontextMenueOffen } from '../components/KontextMenue';
@@ -65,6 +67,7 @@ import { vermerkeVon, type Vermerk } from './vermerke';
 import { AnhangGrossansicht } from '../components/AnhangVorschau';
 import { scrollNachOben, useNachObenPasst, useWeitGerollt } from './nachOben';
 import type { EtbZeile } from './etbZeile';
+import { eigeneZeileZiel } from './ordnungSprung';
 import { MELDEWEG_OPTIONEN } from './schnellerfassungModell';
 import { istNachgetragen } from './typFarben';
 import { verfasserText } from './verfasser';
@@ -87,6 +90,8 @@ import {
   stundenKopf,
   teileZufluss,
   hatVerknuepfung,
+  nachtraegeOberhalb,
+  nachtragHinweisText,
   nachtragText,
   verweisStil,
   zuflussText,
@@ -154,6 +159,25 @@ interface Props {
    */
   lesemarke?: { nachLfdNr: number; knoten: ReactNode };
   /**
+   * Ordnung der Liste (LLH-2289, `etb/ordnungStore.ts`), Vorgabe `'nr'`. Nach Ereigniszeit gibt es
+   * keine Trennlinie (`lesemarke` bleibt ungenutzt): ungelesene Zeilen tragen „Neu“ (`ungelesen`),
+   * und ein fremder Nachtrag, der still weiter oben landet, meldet sich unten (O1).
+   */
+  ordnung?: EtbOrdnung;
+  /**
+   * Trägt der Eintrag die Marke „Neu“ (`istUngelesen`)? Nur in der Zeit-Ordnung gelesen. Fehlt sie,
+   * trägt keine Zeile die Marke, und der Hinweis auf Nachträge fragt nicht nach der Sichtung.
+   */
+  ungelesen?: (e: EtbEintragAnzeige) => boolean;
+  /**
+   * Lesestand der Lesemarke (`useEtbLesemarke`), nur in der Zeit-Ordnung gelesen:
+   * `hoechste_lfd_nr` ist die Wassermarke beim Einfrieren und der Höchststand des Hinweises auf
+   * Nachträge (der Höchststand des Fensters hielte eine ältere Seite voller Nachträge als „neu“
+   * zurück, `einfrieren`); `gesichtet_lfd_nr` räumt den Hinweis, sobald seine Zeilen gesichtet
+   * sind. Ohne Marke gibt es keinen Sichtungsfilter.
+   */
+  lesestand?: Pick<EtbLesemarke, 'gesichtet_lfd_nr' | 'hoechste_lfd_nr'>;
+  /**
    * Wenn gesetzt, bietet jeder gesendete Eintrag „Berichtigen" an — auch eine Berichtigung
    * (LLH-1099): eine fehlerhafte Berichtigung bliebe sonst unkorrigierbar stehen.
    */
@@ -201,6 +225,9 @@ interface Props {
    */
   dokumente?: ReadonlyMap<number, readonly EtbDokument[]>;
 }
+
+/** Ohne Gerät keine eigenen Kennungen (`nachtraegeOberhalb`). */
+const KEINE_SCHLUESSEL: ReadonlySet<string> = new Set();
 
 /** Anzeigewort je Meldeweg — auch die Palettenvorschau liest es von hier (LFH-664). */
 export const MELDEWEG_LABEL = Object.fromEntries(
@@ -290,8 +317,9 @@ function hinweisZeile(teile: ReactNode[], luft: number): ReactNode {
  *
  * ── WARUM KEINE `Datensicht` ─────────────────────────────────────────────────────────
  *
- * Ein Tagebuch wird GELESEN, in Zeitfolge, auf jedem Schirm. Es gibt keine Sortierung, keinen
- * Spaltenfilter, keine Spaltenauswahl — die Ordnung ist die Zeit und serverseitig festgelegt.
+ * Ein Tagebuch wird GELESEN, in Zeitfolge, auf jedem Schirm. Es gibt keine Spaltensortierung,
+ * keinen Spaltenfilter, keine Spaltenauswahl. Die Ordnung — nach Nummer oder nach Ereigniszeit —
+ * wählt das Gerät (`ordnungStore.ts`), der Server ordnet (LLH-2289).
  * Stundengruppen, Zeilenschleuse, Sammelbanner und Lade-/Leerweiche stehen als reine
  * Funktionen in `zeitachseModell.ts` und sind dort ohne Render geprüft.
  *
@@ -334,7 +362,10 @@ export default function EtbZeitachse({
   onZumEnde,
   onGezeigt,
   fensterSchluessel,
-  lesemarke,
+  lesemarke: lesemarkeProp,
+  ordnung = 'nr',
+  ungelesen,
+  lesestand,
   onBerichtigen,
   berichtigenGesperrt,
   berichtigenNurEigene = false,
@@ -362,9 +393,33 @@ export default function EtbZeitachse({
     kompakt: zeitachsenAufbau(token) === 'zeile',
   });
   const navigate = useNavigate();
+  /*
+   * Zeit-Ordnung (LLH-2289, design.md „Client: Zeitachse“, D4): keine Trennlinie, dafür die Marke
+   * „Neu“ an jeder ungelesenen Zeile, wo sie auch steht.
+   */
+  const nachZeit = ordnung === 'zeit';
+  const lesemarke = nachZeit ? undefined : lesemarkeProp;
+  const istNeu = useCallback(
+    (z: EtbZeile) => nachZeit && z.art === 'eintrag' && (ungelesen?.(z.eintrag) ?? false),
+    [nachZeit, ungelesen],
+  );
+  /*
+   * Höchste Nummer des Buchs (Zeit-Ordnung, I2): Wassermarke beim Einfrieren und Höchststand des
+   * Hinweises auf Nachträge, damit eine ältere Seite mit Nachträgen nicht als „neu“ gilt
+   * (`einfrieren`). Nach Nummer rechnet beides weiter am Fenster.
+   */
+  const buchHoechststand = nachZeit ? lesestand?.hoechste_lfd_nr : undefined;
+  const gesichtetBis = nachZeit ? lesestand?.gesichtet_lfd_nr : undefined;
   const wurzel = useRef<HTMLDivElement>(null);
   const kopfIdBasis = useId();
-  const [gefroren, setGefroren] = useState<Einfrierstand | null>(null);
+  /*
+   * Abseits des Endes beginnt die Achse eingefroren (I3): Umschalten der Ordnung montiert sie neu
+   * (`key={ordnung}` in der Seite), und eine Achse, die erst beim nächsten Wechsel von `amEnde`
+   * einfröre, ließe Zufluss und Nachträge bis dahin ungeschützt einspringen.
+   */
+  const [gefroren, setGefroren] = useState<Einfrierstand | null>(() =>
+    amEnde ? null : einfrieren(zeilen, buchHoechststand),
+  );
   /** Liegt der Fokus in der Zeitachse? Zweiter Grund zum Einfrieren neben „nicht am Ende“. */
   const [fokusDrin, setFokusDrin] = useState(false);
   const weitGerollt = useWeitGerollt();
@@ -391,7 +446,7 @@ export default function EtbZeitachse({
   const [gesehenAmEnde, setGesehenAmEnde] = useState(amEnde);
   if (amEnde !== gesehenAmEnde) {
     setGesehenAmEnde(amEnde);
-    if (!amEnde) setGefroren((vorher) => vorher ?? einfrieren(zeilen));
+    if (!amEnde) setGefroren((vorher) => vorher ?? einfrieren(zeilen, buchHoechststand));
     else if (!fokusDrin) setGefroren(null);
   }
   /*
@@ -400,10 +455,21 @@ export default function EtbZeitachse({
    * sonst noch hinter dem Banner.
    */
   const [gesehenerSprung, setGesehenerSprung] = useState(sprungMarke);
+  /*
+   * Eine Zeile, zu der die Achse selbst rollt (LLH-2289, V6/O1): „zeigen“ am Hinweis auf Nachträge
+   * und „anzeigen“, wenn die freigegebene Zeile nicht am Ende steht. Wie der Sprung der Seite
+   * hervorgehoben, damit `scrolleZurZeile` sie findet; ein Sprung der Seite löst sie ab.
+   */
+  const [zeigeZiel, setZeigeZiel] = useState<{ id: number; marke: number } | null>(null);
   if (sprungMarke !== gesehenerSprung) {
     setGesehenerSprung(sprungMarke);
     setGefroren(null);
+    setZeigeZiel(null);
   }
+  const hervorId = zeigeZiel?.id ?? highlightId;
+  useEffect(() => {
+    if (zeigeZiel != null) scrolleZurZeile(`eintrag-${zeigeZiel.id}`);
+  }, [zeigeZiel]);
   const [gesehenesFenster, setGesehenesFenster] = useState(fensterSchluessel);
   if (fensterSchluessel !== gesehenesFenster) {
     setGesehenesFenster(fensterSchluessel);
@@ -421,18 +487,21 @@ export default function EtbZeitachse({
   );
   // Funkprotokoll-Ordnung (LLH-1149): erst nach dem Zufluss gekehrt, damit Einfrieren und
   // Wassermarke weiter auf der Serverordnung rechnen (`funkprotokollFolge`).
+  const lesefolge = useMemo(() => funkprotokollFolge(sichtbar), [sichtbar]);
   const gruppen = useMemo(
     () =>
       gruppiereNachStunde(
-        funkprotokollFolge(sichtbar),
+        lesefolge,
         (utc) => inZone(utc, konventionen).format('YYYY-MM-DD HH'),
         (utc) => stundenKopf(utc, konventionen),
       ),
-    [sichtbar, konventionen],
+    [lesefolge, konventionen],
   );
   // Bündel nach dem Gruppieren, je Stundengruppe (LLH-1106, design.md D8): ein Bündel reicht nie
-  // über einen Stundenkopf. Die Lesemarke bricht eine Folge, sonst verschwände die Linie darin.
+  // über einen Stundenkopf. Die Lesemarke bricht eine Folge, sonst verschwände die Linie darin;
+  // eine Zeile mit der Marke „Neu“ steht allein, sonst verschwände die Marke (LLH-2289).
   const lesemarkeNr = lesemarke?.nachLfdNr;
+  const neuEinzeln = nachZeit && ungelesen != null;
   const gebuendelt = useMemo(
     () =>
       gruppen.map((g) => ({
@@ -444,9 +513,10 @@ export default function EtbZeitachse({
             lesemarkeNr == null
               ? undefined
               : (z) => z.art === 'eintrag' && z.eintrag.lfd_nr === lesemarkeNr,
+          einzeln: neuEinzeln ? istNeu : undefined,
         }),
       })),
-    [gruppen, buendeln, fundstellen, dokumente, lesemarkeNr],
+    [gruppen, buendeln, fundstellen, dokumente, lesemarkeNr, neuEinzeln, istNeu],
   );
   /*
    * Offene Bündel nach Schlüssel (dem ältesten Eintrag): wächst ein offenes Bündel unten, bleibt
@@ -455,19 +525,21 @@ export default function EtbZeitachse({
    */
   const [offen, setOffen] = useState<ReadonlySet<string>>(() => new Set());
   const zielBuendel = useMemo(() => {
-    if (highlightId == null) return null;
+    if (hervorId == null) return null;
     for (const g of gebuendelt) {
       for (const p of g.posten) {
-        if (p.art === 'buendel' && p.zeilen.some((z) => z.eintrag.id === highlightId)) {
+        if (p.art === 'buendel' && p.zeilen.some((z) => z.eintrag.id === hervorId)) {
           return p.schluessel;
         }
       }
     }
     return null;
-  }, [gebuendelt, highlightId]);
+  }, [gebuendelt, hervorId]);
   const [gesehenesZiel, setGesehenesZiel] = useState<string | null>(null);
   const zielSchluessel =
-    zielBuendel == null ? null : `${zielBuendel}|${highlightId}|${sprungMarke}`;
+    zielBuendel == null
+      ? null
+      : `${zielBuendel}|${hervorId}|${sprungMarke}|${zeigeZiel?.marke ?? ''}`;
   if (zielSchluessel !== gesehenesZiel) {
     setGesehenesZiel(zielSchluessel);
     if (zielBuendel != null && !offen.has(zielBuendel)) {
@@ -482,19 +554,115 @@ export default function EtbZeitachse({
     });
   }, []);
 
+  /*
+   * Fremder Nachtrag weiter oben (LLH-2289, O1, `nachtraegeOberhalb`): nur in der Zeit-Ordnung, am
+   * Ende und nicht eingefroren — sonst hält der Zufluss Neues ohnehin zurück. `gezeigt` sind die
+   * gesendeten Zeilen des letzten Commits, solange die Achse am Ende stand; was dabei weiter oben
+   * neu auftauchte, merkt `offeneNachtraege`, bis „zeigen“ es aufnimmt. Ein Sprung und ein neues
+   * Fenster beginnen ohne gezeigten Stand (beim nächsten Commit gilt alles als gezeigt).
+   */
+  const nachtragAktiv = nachZeit && amEnde && gefroren == null;
+  /*
+   * Mit den gezeigten Schlüsseln merkt sich die Achse den Höchststand des Buchs von damals (I2):
+   * was er schon zählte, ist kein Nachtrag, auch wenn es erst mit einer älteren Seite ins Bild kam.
+   * Der aktuelle Stand kommt über eine Ref, kein Effektlauf je neuer Lesemarke: ein Höchststand,
+   * der schon den eben eingetroffenen Nachtrag zählt, verschluckte ihn.
+   */
+  const gezeigt = useRef<{ schluessel: ReadonlySet<string>; hoechststand?: number | null }>({
+    schluessel: new Set(),
+  });
+  const buchHoechststandRef = useRef(buchHoechststand);
+  useLayoutEffect(() => {
+    buchHoechststandRef.current = buchHoechststand;
+  });
+  const [offeneNachtraege, setOffeneNachtraege] = useState<ReadonlySet<string>>(() => new Set());
+  useLayoutEffect(() => {
+    gezeigt.current = { schluessel: new Set() };
+    setOffeneNachtraege((v) => (v.size === 0 ? v : new Set()));
+  }, [sprungMarke, fensterSchluessel]);
+  useLayoutEffect(() => {
+    if (!nachtragAktiv) return;
+    const neu = nachtraegeOberhalb(
+      lesefolge,
+      gezeigt.current.schluessel,
+      eigeneClientIds ?? KEINE_SCHLUESSEL,
+      eigeneBenutzerId,
+      gezeigt.current.hoechststand,
+    );
+    gezeigt.current = {
+      schluessel: new Set(lesefolge.flatMap((z) => (z.art === 'eintrag' ? [z.schluessel] : []))),
+      hoechststand: buchHoechststandRef.current,
+    };
+    if (neu.length === 0) return;
+    setOffeneNachtraege((v) => {
+      const alle = new Set(v);
+      for (const e of neu) alle.add(`eintrag-${e.id}`);
+      return alle;
+    });
+  }, [nachtragAktiv, lesefolge, eigeneClientIds, eigeneBenutzerId]);
+  /*
+   * Gesichtete fallen heraus, ebenso Zeilen, die das Fenster verließen, und die Zeile, zu der die
+   * Achse eben selbst gerollt ist („anzeigen“). Gesichtet heißt nur: bis zur Lesemarke (M3,
+   * entschieden 07.12.2026). Der Hinweis folgt dem Zufluss, nicht der Marke „Neu“: ein Eintrag des
+   * eigenen Kontos von einem anderen Gerät meldet sich, mit oder ohne Marke.
+   */
+  const nachtraege =
+    nachtragAktiv && offeneNachtraege.size > 0
+      ? lesefolge.flatMap((z) =>
+          z.art === 'eintrag' &&
+          offeneNachtraege.has(z.schluessel) &&
+          z.eintrag.id !== zeigeZiel?.id &&
+          (gesichtetBis == null || z.eintrag.lfd_nr > gesichtetBis)
+            ? [z.eintrag]
+            : [],
+        )
+      : [];
+
+  /*
+   * „anzeigen“ am Sammelbanner (LLH-2289, V6): nach Ereigniszeit kann die jüngste freigegebene
+   * Zeile mitten in der Achse stehen. Dann rollt die Achse zu ihr, statt ans Ende.
+   */
+  const anzeigenZiel = (): number | null => {
+    if (!nachZeit) return null;
+    const gezeigteSchluessel = new Set(sichtbar.map((z) => z.schluessel));
+    let juengste: EtbEintragAnzeige | null = null;
+    for (const z of zeilen) {
+      if (z.art !== 'eintrag' || gezeigteSchluessel.has(z.schluessel)) continue;
+      if (juengste == null || z.eintrag.lfd_nr > juengste.lfd_nr) juengste = z.eintrag;
+    }
+    if (juengste == null) return null;
+    const gesendet = funkprotokollFolge(zeilen).filter((z) => z.art === 'eintrag');
+    return eigeneZeileZiel(gesendet, `eintrag-${juengste.id}`) === 'zeile' ? juengste.id : null;
+  };
+  const zeigeZeile = (id: number) => setZeigeZiel((v) => ({ id, marke: (v?.marke ?? 0) + 1 }));
+
   const raender = gezeigteRaender(sichtbar);
   const meldeGezeigt = useRef(onGezeigt);
   useLayoutEffect(() => {
     meldeGezeigt.current = onGezeigt;
   });
   useLayoutEffect(() => {
-    meldeGezeigt.current?.({ juengste: raender.juengste, aelteste: raender.aelteste });
-  }, [raender.juengste, raender.aelteste]);
+    meldeGezeigt.current?.({
+      juengste: raender.juengste,
+      aelteste: raender.aelteste,
+      anzahl: raender.anzahl,
+    });
+  }, [raender.juengste, raender.aelteste, raender.anzahl]);
 
-  const betreten = useCallback(() => {
-    setFokusDrin(true);
-    setGefroren((vorher) => vorher ?? einfrieren(zeilen));
-  }, [zeilen]);
+  /*
+   * Der Hinweis auf Nachträge lebt nur, solange die Achse nicht eingefroren ist. Fröre schon der
+   * Fokus auf seinem Knopf ein (Mausdruck vor dem Klick, Tab), verschwände er samt Knopf, und der
+   * Klick ginge ins Leere. Sein Fokus ist deshalb kein Betreten.
+   */
+  const nachtragHinweis = useRef<HTMLDivElement>(null);
+  const betreten = useCallback(
+    (e: FocusEvent<HTMLDivElement>) => {
+      if (nachtragHinweis.current?.contains(e.target as Node)) return;
+      setFokusDrin(true);
+      setGefroren((vorher) => vorher ?? einfrieren(zeilen, buchHoechststand));
+    },
+    [zeilen, buchHoechststand],
+  );
 
   const verlassen = useCallback(
     (e: FocusEvent<HTMLDivElement>) => {
@@ -621,7 +789,7 @@ export default function EtbZeitachse({
       if (z == null || zeilenAktionen(z, rechte).length === 0) return false;
       // Sofort einfrieren: der Fokus kommt erst einen Commit später ins Menü (`betreten`), und ein
       // Eintrag dazwischen verschöbe die Zeile unter dem Menü (D4).
-      setGefroren((vorher) => vorher ?? einfrieren(zeilen));
+      setGefroren((vorher) => vorher ?? einfrieren(zeilen, buchHoechststand));
       const zurueckInAchse =
         vorherFokus instanceof HTMLElement &&
         vorherFokus !== document.body &&
@@ -689,7 +857,8 @@ export default function EtbZeitachse({
       key={z.schluessel}
       z={z}
       einsatzId={einsatzId}
-      hervorgehoben={z.art === 'eintrag' && z.eintrag.id === highlightId}
+      hervorgehoben={z.art === 'eintrag' && z.eintrag.id === hervorId}
+      neu={istNeu(z)}
       fundstellen={z.art === 'eintrag' ? fundstellen || undefined : undefined}
       index={index}
       dokumente={z.art === 'eintrag' ? dokumente?.get(z.eintrag.id) : undefined}
@@ -803,7 +972,9 @@ export default function EtbZeitachse({
           : {}),
       }}
     >
-      {form === 'spalten' && sichtbar.length > 0 && <EtbSpaltenkopf klebt={kopfKlebt} />}
+      {form === 'spalten' && sichtbar.length > 0 && (
+        <EtbSpaltenkopf klebt={kopfKlebt} ordnung={ordnung} />
+      )}
       {inhalt}
       {/* In der Wurzel: der Fokus im Menü (Portal) steigt im React-Baum zu `betreten` auf und
           hält die Achse wie jeder Fokus in ihr (D4). */}
@@ -891,7 +1062,7 @@ export default function EtbZeitachse({
               Nach oben
             </Button>
           )}
-          {zurueckgehalten > 0 && (
+          {zurueckgehalten > 0 ? (
             <Sammelbanner
               ref={bannerRef}
               aktion={{
@@ -900,14 +1071,37 @@ export default function EtbZeitachse({
                   // Der Knopf verschwindet mit dem Banner, und mit ihm der Fokus — ohne Blur-Ereignis.
                   // Stünde `fokusDrin` weiter, bliebe die Achse am Ende eingefroren.
                   setFokusDrin(false);
-                  setGefroren(amEnde ? null : einfrieren(zeilen));
-                  onZumEnde?.();
+                  setGefroren(amEnde ? null : einfrieren(zeilen, buchHoechststand));
+                  const ziel = anzeigenZiel();
+                  if (ziel != null) zeigeZeile(ziel);
+                  else onZumEnde?.();
                 },
               }}
               style={{ alignSelf: 'stretch', pointerEvents: 'auto' }}
             >
               {zuflussText(zurueckgehalten)}
             </Sammelbanner>
+          ) : (
+            // An derselben Stelle, nie neben dem Zufluss: der Zufluss gewinnt (LLH-2289, O1).
+            nachtraege.length > 0 && (
+              <div ref={nachtragHinweis} style={{ display: 'contents' }}>
+                <Sammelbanner
+                  ref={bannerRef}
+                  aktion={{
+                    label: 'zeigen',
+                    onKlick: () => {
+                      // Wie „anzeigen“: der Knopf verschwindet ohne Blur-Ereignis.
+                      setFokusDrin(false);
+                      setOffeneNachtraege(new Set());
+                      zeigeZeile(nachtraege[0].id);
+                    },
+                  }}
+                  style={{ alignSelf: 'stretch', pointerEvents: 'auto' }}
+                >
+                  {nachtragHinweisText(nachtraege.length)}
+                </Sammelbanner>
+              </div>
+            )
           )}
         </div>
       </div>
@@ -922,6 +1116,8 @@ interface ZeilenProps {
   z: EtbZeile;
   einsatzId: number;
   hervorgehoben: boolean;
+  /** Marke „Neu“ (Zeit-Ordnung, LLH-2289): ungelesen nach `istUngelesen`. */
+  neu: boolean;
   /** Begriff der Volltextsuche, nur an gesendeten Einträgen (s. `EtbZeitachse fundstellen`). */
   fundstellen?: string;
   index: Berichtigungsindex;
@@ -952,6 +1148,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
   z,
   einsatzId,
   hervorgehoben,
+  neu,
   fundstellen,
   index,
   dokumente,
@@ -1148,6 +1345,19 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
     );
   }
 
+  /** Die Marke „Neu“ wie in den Lagemeldungen (LLH-1206), hier nur in der Zeit-Ordnung (LLH-2289). */
+  function neuMarke(abstand = false): ReactNode {
+    if (!neu) return null;
+    return (
+      <Status
+        groesse="klein"
+        ton="bedien"
+        wort="Neu"
+        style={abstand ? { marginInlineEnd: token.marginSM } : undefined}
+      />
+    );
+  }
+
   /** Grund, Fehler und Anhangzahl einer gepufferten Zeile. */
   function pufferHinweis(): ReactNode {
     if (z.art === 'eintrag') return undefined;
@@ -1233,7 +1443,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
         <EtbSpaltenzeile
           {...gemeinsam}
           vermerke={vermerke}
-          vermerkVor={pufferChip()}
+          vermerkVor={pufferChip() ?? neuMarke()}
           vermerkeVoll={
             e ? <EtbVermerkListe vermerke={vermerke} ohneDateien nach={dateien(e)} /> : undefined
           }
@@ -1251,7 +1461,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
     return (
       <EtbHandschirmzeile
         {...gemeinsam}
-        meta={pufferChip()}
+        meta={pufferChip() ?? neuMarke()}
         unten={
           <>
             {e ? veranlassung(e) : pufferHinweis()}
@@ -1316,7 +1526,16 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
       nr={`Nr. ${ei.lfd_nr}`}
       typ={ei.typ}
       typwort={etbTyp[ei.typ].label}
-      meta={kopfMeta(ei)}
+      meta={
+        neu ? (
+          <>
+            {neuMarke(true)}
+            {kopfMeta(ei)}
+          </>
+        ) : (
+          kopfMeta(ei)
+        )
+      }
       toenung={ei.typ === 'berichtigung' ? 'berichtigung' : undefined}
       leise={ei.typ === 'system'}
       hinweis={eintragsHinweis(ei)}
@@ -1431,6 +1650,11 @@ const EtbBuendelzeile = memo(function EtbBuendelzeile({
 export interface GezeigteRaender {
   juengste: string | undefined;
   aelteste: string | undefined;
+  /**
+   * Zahl der gezeigten Zeilen: ändert sich auch, wenn mitten in der Achse eine Zeile dazukommt
+   * (Zeit-Ordnung, ein Nachtrag), ohne dass ein Rand wechselt (`useFunkprotokollLauf`, `bestand`).
+   */
+  anzahl: number;
 }
 
 /**
@@ -1445,5 +1669,6 @@ export function gezeigteRaender(sichtbar: readonly EtbZeile[]): GezeigteRaender 
     juengste:
       sichtbar.length === 0 ? undefined : `${puffer.join(',')}|${ersterEintrag?.schluessel ?? ''}`,
     aelteste: sichtbar[sichtbar.length - 1]?.schluessel,
+    anzahl: sichtbar.length,
   };
 }
