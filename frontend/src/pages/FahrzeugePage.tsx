@@ -123,6 +123,7 @@ import { MenueAusloeser, type MenueEintrag } from '../components/MenueAusloeser'
 import { schliesseRueckgaengig, zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import EigeneEinheitDialog from '../kraefte/EigeneEinheitDialog';
 import BesatzungUebernehmenDialog from '../kraefte/BesatzungUebernehmenDialog';
 import MaterialAmOrt from '../kraefte/MaterialAmOrt';
@@ -1693,6 +1694,8 @@ function FahrzeugeInhalt() {
               }}
             />
           )}
+          {/* Erwartete Rufnamen aus Zusagen, getrennt vom Tableau (LLH-2295 D1/D3). */}
+          <ErwartetBlock einsatzId={einsatzId} lesart="rufname" />
           {/* Unter beiden Ansichten: das Tableau zeigt nur aktive Fahrzeuge, der Nachweis bleibt
               erreichbar (Spec `kraefte-entlassung`). */}
           <EntlassenBlock

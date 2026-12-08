@@ -817,6 +817,49 @@ describe('KraefteuebersichtPage — Zulauf aus Nachforderungen (LLH-1384)', () =
   });
 });
 
+describe('KraefteuebersichtPage — Block „Erwartet“ (LLH-2295)', () => {
+  const block = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-erwartet"]');
+
+  /** Was die Seite zählt und listet, sobald die Zeile der Einheit steht. */
+  async function stand() {
+    await warteAufZeile('eh-20');
+    const texte: Record<string, string> = {};
+    for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
+      texte[titel] = wert(await kennzahl(titel))?.textContent ?? '';
+    }
+    return { texte, liste: liste()!.textContent };
+  }
+
+  it('zeigt Zugesagtes unter der Liste; Kennzahlen und Zeilen bleiben gleich (D1, D7)', async () => {
+    mitEinheit();
+    vi.mocked(listeEinsatzPersonal).mockResolvedValue([PERSON_P1]);
+    vi.mocked(listeNachforderungen).mockResolvedValue([]);
+    const ohne = setup();
+    const vorher = await stand();
+    expect(block()).toBeNull();
+    ohne.unmount();
+
+    vi.mocked(listeNachforderungen).mockResolvedValue([
+      nachforderung({ zusage_rufnamen: ['83-1', '83-2'], status: 'unterwegs' }),
+    ]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    expect(within(block()!).getByRole('list', { name: 'Erwartet' })).toHaveTextContent(
+      '2× RTW',
+    );
+    expect(await stand()).toEqual(vorher);
+  });
+
+  it('bei gesetztem Filter entfällt der Block wie der Zulauf', async () => {
+    mitEinheit();
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({})]);
+    setup();
+    await waitFor(() => expect(block()).not.toBeNull());
+    fireEvent.change(screen.getByPlaceholderText('Suche...'), { target: { value: 'xyz' } });
+    await waitFor(() => expect(block()).toBeNull());
+  });
+});
+
 describe('KraefteuebersichtPage — Braucht Aufmerksamkeit (LLH-2241 D3)', () => {
   const paneel = () => document.querySelector<HTMLElement>('[data-lfh="kraefte-aufmerksamkeit"]');
   const eintraege = () =>
@@ -2316,7 +2359,9 @@ describe('KraefteuebersichtPage — gesperrte Nachbarmodule (LLH-1462)', () => {
 
   it('Freigaben gescheitert: Fehler mit Neuladen statt leerem Einsatz oder ewigem Laden', async () => {
     mitEinheit();
-    vi.mocked(ladeModulFreigaben).mockRejectedValueOnce(new ApiError(500, 'kaputt'));
+    // Nicht nur einmal: jeder Baustein, der die Freigaben liest (etwa „Erwartet“, LLH-2295), holt
+    // einen gescheiterten Stand beim Einhängen neu, und der Fehler bliebe nicht stehen.
+    vi.mocked(ladeModulFreigaben).mockRejectedValue(new ApiError(500, 'kaputt'));
     vi.mocked(listeEinheiten).mockClear();
     setup();
     const band = await waitFor(() => {

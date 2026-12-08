@@ -95,6 +95,7 @@ import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import {
   toEntlassene,
   toEntlasseneFahrzeuge,
@@ -1445,6 +1446,8 @@ export default function KraefteuebersichtPage() {
 
         {!gefiltert && (
           <>
+            {/* Was zugesagt oder unterwegs ist, getrennt von dem, was da ist (LLH-2295 D1). */}
+            <ErwartetBlock einsatzId={einsatzId} lesart="nachforderung" />
             {/* Personen und Fahrzeuge in einem Block wie im Lagebericht (LLH-1235). */}
             <EntlassenBlock
               titel="Entlassen"
