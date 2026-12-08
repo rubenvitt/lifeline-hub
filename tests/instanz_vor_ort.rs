@@ -1048,6 +1048,63 @@ async fn eine_anfrage_vor_ort_entscheidet_die_einsatzleitung() {
         .is_none());
 }
 
+/// LLH-2528: Kennt die anfragende Gegenstelle eigene Einsatzrollen nicht, während hier eine
+/// vergeben ist, kann die Führung nicht zu ihr (LLH-2282, Entwurf §7). Die wartende Anfrage nennt
+/// dann den Grund, statt stumm zu warten.
+#[tokio::test]
+async fn wartende_anfrage_nennt_die_sperre_durch_eigene_rollen() {
+    let v = vor_ort_mit_einsatz().await;
+    let (s, r) = post(
+        &v.elw1,
+        "/api/incident-roles",
+        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{r}");
+    let rolle = r["id"].as_i64().unwrap();
+    let (s, r) = post(
+        &v.elw1,
+        "/api/users",
+        json!({"anzeigename": "Erika", "benutzername": "erika",
+               "passwort": "erika-pw-12345", "org_rolle": "keine"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{r}");
+    let erika = r["id"].as_i64().unwrap();
+    let (s, r) = common::anfrage_json(
+        &v.elw1.app,
+        "PUT",
+        &format!("/api/incidents/{}/members/{erika}", v.e1),
+        &v.elw1.admin,
+        Some(&json!({ "rolle_id": rolle })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, r) = post(
+        &v.elw2,
+        &format!("/api/incidents/{}/command/request", v.e2),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    runde(&v).await;
+    let f = fuehrung(&v.elw1, v.e1).await;
+    assert_eq!(f["anfrage_eingang"]["kennung"], v.ich2, "{f}");
+    assert!(f["anfrage_eingang"].get("grund").is_none(), "{f}");
+
+    // ELW 2 gilt als älter: es hat `rollen_rechte` nicht gemeldet.
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_rollen_rechte = 0")
+        .execute(&v.elw1.pool)
+        .await
+        .unwrap();
+    let f = fuehrung(&v.elw1, v.e1).await;
+    assert_eq!(
+        f["anfrage_eingang"]["grund"],
+        "Eigene Rollen vergeben; die andere Installation kennt sie nicht",
+        "{f}"
+    );
+}
+
 /// Hub, ELW 1 und ELW 2 (beide beim Hub, ELW 2 vor Ort bei ELW 1) mit einem Einsatz von ELW 1,
 /// den Hub und ELW 2 spiegeln.
 async fn hub_mit_einsatz_von_elw1() -> (Instanz, VorOrtEinsatz) {

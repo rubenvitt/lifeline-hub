@@ -233,6 +233,11 @@ führt, wenn die Gegenstelle einer Direktkopplung die Führung anfragt.
 2. „Übergeben“ wählen und die Rückfrage mit „Führung übergeben“ bestätigen, oder „Ablehnen“
    wählen. Die andere Installation sieht die Ablehnung nach ihrer nächsten Meldung.
 
+Kennt die anfragende Installation [eigene Einsatzrollen](einsatzrollen.md)
+noch nicht und ist im Einsatz eine vergeben, steht unter der Anfrage „Eigene Rollen vergeben; die
+andere Installation kennt sie nicht“, und „Übergeben“ ist gesperrt. Dann bleibt „Ablehnen“, oder
+die eigenen Rollen im Einsatz werden durch mitgelieferte ersetzt.
+
 ### Notübernahme
 
 Für die Einsatzverwaltung oder einen Admin der Organisation, wenn die führende Installation nicht
@@ -374,6 +379,10 @@ eingelöst hat. Keine gibt still ab:
 Spricht die andere Installation noch einen älteren Stand, wechselt die Führung nicht. Das Paneel
 „Führung“ und die Zeile der Kopplung nennen dann „… braucht ein Update für den Führungswechsel vor
 Ort“.
+
+Ebenso wechselt die Führung nicht, solange im Einsatz eine Rolle vergeben ist, die die andere
+Installation nicht kennt: eine eigene Rolle oder eine, die nicht alle Module liest (siehe
+[Einsatzrollen](einsatzrollen.md), „Gekoppelte Instanzen“).
 
 Sind beide Installationen auch beim Hub gekoppelt, zieht der Hub den Wechsel nach: sobald die
 bisher führende Installation sich bei ihm meldet, oder sofort, wenn die Notübernahme die

@@ -77,7 +77,13 @@ test.describe(KAPITEL, () => {
 
   test('Eigene Rolle im Reiter „Zugriff“ wählen', async ({ page }) => {
     const api = await apiAlsAdmin();
-    const rolle = await fuelle<{ id: number }>(api, 'post', '/api/incident-roles', S2_LAGE);
+    // „den Rest lesen“: Lesen in allen Modulen des Katalogs (LLH-2526).
+    const katalog = JSON.stringify(await (await api.get('/api/incident-roles/catalog')).json());
+    const lesen = [...new Set(katalog.match(/module:[a-z-]+:read/g) ?? [])];
+    const rolle = await fuelle<{ id: number }>(api, 'post', '/api/incident-roles', {
+      ...S2_LAGE,
+      permissions: [...lesen, ...S2_LAGE.permissions],
+    });
     try {
       await anmelden(page);
       const demo = await demoEinsatz(page);

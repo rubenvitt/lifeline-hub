@@ -65,10 +65,19 @@ export interface AkteFreigabe {
   gesperrteModule: string[];
 }
 
-export function akteFreigabe(freigaben: ModulFreigaben): AkteFreigabe {
+/**
+ * `liest` sagt, ob die Rolle der Person ein Modul liest (LLH-2526, `liestModul`). Ein Modul der
+ * Akte, das sie nicht liest, sperrt die Akte wie ein gesperrtes, auch wenn die Freigaben es wie ein
+ * ausgeblendetes melden: eine Akte ohne diese Teile sähe vollständig aus. Spiegel von
+ * `sichtbare_module` in `src/routes/einsatzakte.rs`.
+ */
+export function akteFreigabe(
+  freigaben: ModulFreigaben,
+  liest: (modul: string) => boolean = () => true,
+): AkteFreigabe {
   const gesperrteModule: string[] = [];
   for (const modul of AKTE_MODULE) {
-    if (freigabeDesModuls(modul, freigaben) === 'gesperrt') {
+    if (!liest(modul) || freigabeDesModuls(modul, freigaben) === 'gesperrt') {
       const label = modulLabel(modul);
       if (!gesperrteModule.includes(label)) gesperrteModule.push(label);
     }

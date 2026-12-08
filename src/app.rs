@@ -2718,6 +2718,10 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             put(routes::einsatzrolle::aendern).delete(routes::einsatzrolle::loeschen),
         )
         .route(
+            "/api/incident-roles/{rolle_id}/acknowledge",
+            post(routes::einsatzrolle::bestaetigen),
+        )
+        .route(
             "/api/command-roles",
             get(routes::fuehrungsfunktion::katalog),
         )

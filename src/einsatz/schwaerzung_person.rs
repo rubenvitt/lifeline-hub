@@ -312,6 +312,8 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("snap_traegerorganisation", Mit),
             ("bemerkung", Mit),
             ("einsatzfunktion", Mit),
+            // Vorzustand für die Rücknahme der Entlassung (LLH-2325): Einteilung der Person.
+            ("entlassung_vorzustand", Mit),
         ],
     },
     PersonenBezug {

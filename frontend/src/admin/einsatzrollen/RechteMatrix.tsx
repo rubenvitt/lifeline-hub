@@ -3,29 +3,44 @@ import { Button, Checkbox } from 'antd';
 import { IconChevronRechts, IconChevronRunter } from '../../icons';
 import { useRollen } from '../../components/instrument';
 import { MODUL_STUFE_NAME } from '../../einsatz/rollenVokabular';
+import NeuMarke from './NeuMarke';
 import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './rechteMenge';
 
 /**
  * Matrix der Modulrechte einer Einsatzrolle (LLH-2282, Entwurf §10): Zeilen sind die Module nach
- * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist vorerst kein Recht und
- * steht gesperrt und gesetzt; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer
- * Kategorie schaltet ihre Module je Spalte und zeigt den Teilzustand.
+ * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist seit LLH-2526 ein Recht
+ * und abwählbar; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer Kategorie
+ * schaltet ihre Module je Spalte und zeigt den Teilzustand.
  *
  * Eine echte Tabelle: Zeilen- und Spaltenkopf benennen jedes Kästchen für den Vorleser, und jedes
  * Kästchen trägt zusätzlich seinen Namen („Lagekarte · Schreiben“). Das Kästchen hat keinen Text
  * und damit keinen Boden aus dem Kontext (`frontend/AGENTS.md`, „Beschriftetes Kästchen“); seine
  * Trefffläche ist deshalb die Steuerhöhe der Stufe in beiden Achsen.
+ *
+ * Rechte, die seit dem Katalogstand der Rolle dazukamen (`neu`, LLH-2528), tragen die Marke „neu“:
+ * am Modul und an seiner Kategorie; ist eine ganze Spalte neu (eine neue Stufe), nur am
+ * Spaltenkopf.
  */
 export interface RechteMatrixProps {
   kategorien: MatrixKategorie[];
   menge: Rechtemenge;
   onChange: (neu: Set<string>) => void;
   gesperrt: boolean;
+  /** Seit dem Katalogstand der Rolle neue Rechte (LLH-2528); leer ohne Hinweis. */
+  neu?: Rechtemenge;
 }
 
-type Spalte = 'record' | 'write';
+type Spalte = 'read' | 'record' | 'write';
 
-export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: RechteMatrixProps) {
+const LEER: Rechtemenge = new Set();
+
+export default function RechteMatrix({
+  kategorien,
+  menge,
+  onChange,
+  gesperrt,
+  neu = LEER,
+}: RechteMatrixProps) {
   const { token, rollen } = useRollen();
   const [zu, setZu] = useState<ReadonlySet<string>>(new Set());
 
@@ -59,9 +74,24 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
 
   const rechteDerSpalte = (k: MatrixKategorie, spalte: Spalte) =>
     k.module.flatMap((m) => {
-      const recht = spalte === 'write' ? m.schreiben : m.erfassen;
+      const recht = spalte === 'write' ? m.schreiben : spalte === 'read' ? m.lesen : m.erfassen;
       return recht ? [recht] : [];
     });
+
+  // Eine Spalte ist ganz neu, wenn jedes ihrer Rechte neu ist: dann trägt nur ihr Kopf die Marke.
+  const spalteNeu = (spalte: Spalte) => {
+    const rechte = kategorien.flatMap((k) => rechteDerSpalte(k, spalte));
+    return rechte.length > 0 && rechte.every((r) => neu.has(r));
+  };
+  const ganzNeu = {
+    read: spalteNeu('read'),
+    record: spalteNeu('record'),
+    write: spalteNeu('write'),
+  };
+  const zeileNeu = (recht: string | null, spalte: Spalte) =>
+    recht != null && !ganzNeu[spalte] && neu.has(recht);
+  const modulNeu = (m: MatrixKategorie['module'][number]) =>
+    zeileNeu(m.lesen, 'read') || zeileNeu(m.erfassen, 'record') || zeileNeu(m.schreiben, 'write');
 
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Rechte in Modulen">
@@ -72,12 +102,15 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
           </th>
           <th scope="col" style={kopfZelle}>
             {MODUL_STUFE_NAME.read}
+            {ganzNeu.read ? <NeuMarke /> : null}
           </th>
           <th scope="col" style={kopfZelle}>
             {MODUL_STUFE_NAME.record}
+            {ganzNeu.record ? <NeuMarke /> : null}
           </th>
           <th scope="col" style={kopfZelle}>
             {MODUL_STUFE_NAME.write}
+            {ganzNeu.write ? <NeuMarke /> : null}
           </th>
         </tr>
       </thead>
@@ -122,15 +155,9 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
                 >
                   {k.label}
                 </Button>
+                {k.module.some(modulNeu) ? <NeuMarke aufFlaeche2 /> : null}
               </th>
-              <td style={zelle}>
-                <Checkbox
-                  aria-label={`Alle in ${k.label} · ${MODUL_STUFE_NAME.read}`}
-                  checked
-                  disabled
-                  style={ziel}
-                />
-              </td>
+              <td style={zelle}>{gruppenKaestchen('read')}</td>
               <td style={zelle}>{gruppenKaestchen('record')}</td>
               <td style={zelle}>{gruppenKaestchen('write')}</td>
             </tr>
@@ -139,13 +166,15 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
                 <tr key={m.key}>
                   <th scope="row" style={zeilenKopf}>
                     {m.label}
+                    {modulNeu(m) ? <NeuMarke /> : null}
                   </th>
                   <td style={zelle}>
                     <Checkbox
                       aria-label={`${m.label} · ${MODUL_STUFE_NAME.read}`}
-                      checked
-                      disabled
+                      checked={menge.has(m.lesen)}
+                      disabled={gesperrt}
                       style={ziel}
+                      onChange={() => onChange(umschalten(m.lesen, menge))}
                     />
                   </td>
                   <td style={zelle}>

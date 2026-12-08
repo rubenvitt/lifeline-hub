@@ -23,7 +23,7 @@
 use super::vorgabe::{self, VorgabeFunktion};
 use super::{Adressat, Anlass, BenachrichtigungArt, BenachrichtigungStufe, Ort};
 use crate::auth::Benutzer;
-use crate::einsatz::berechtigung::{darf_lesen, lade_modul_regeln, modul_freigabe};
+use crate::einsatz::berechtigung::{darf_lesen, lade_modul_regeln, modul_freigabe, ModulPerson};
 use crate::einsatz::modul::{Erinnerungen, ModulMarker};
 use crate::einsatz::modul_override::EinsatzModulOverride;
 use crate::einsatz::recht::{EinsatzRecht, Rechte};
@@ -117,8 +117,12 @@ impl Leserecht {
         ) {
             return false;
         }
-        // Benachrichtigungen erreichen nur Personen, nie ein Gerät: Führung = das Recht.
-        let fuehrung = rechte.hat_einsatzrecht(EinsatzRecht::Leadership);
+        // Benachrichtigungen erreichen nur Personen, nie ein Gerät: Führung = das Recht, und ein
+        // Mitglied liest nur die Module seiner Rechte (LLH-2526).
+        let person = match rolle {
+            Some(_) => ModulPerson::mitglied(rechte),
+            None => ModulPerson::default(),
+        };
         // Leseweg: ob die Person den Anlass im Modul sehen darf.
         modul.is_none_or(|m| {
             modul_freigabe(
@@ -127,7 +131,7 @@ impl Leserecht {
                 m,
                 benutzer,
                 e.org_id,
-                fuehrung,
+                person,
             )
             .zugriff
         })

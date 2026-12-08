@@ -31,6 +31,10 @@ pub struct Absender<'a> {
     /// Das Gegenüber kennt eigene Einsatzrollen (Kopplung `gegenueber_rollen_rechte`, LLH-2282,
     /// Entwurf §7); sonst geht eine Mitgliedschaft ohne ihre Rechtespalten hinaus.
     pub gegenueber_rollen_rechte: bool,
+    /// Das Gegenüber kennt abwählbares Lesen je Modul (Kopplung `gegenueber_rollen_lesen`,
+    /// LLH-2526, Entwurf §5); sonst geht eine Mitgliedschaft, die nicht alle Module liest, als
+    /// Löschung hinaus ([`liest_zu_wenig_fuer`]).
+    pub gegenueber_rollen_lesen: bool,
 }
 
 /// Platz für Zeilen in einem Paket.
@@ -492,6 +496,25 @@ pub(super) fn ohne_rollen_rechte_fuer(
     }
 }
 
+/// Ein Gegenüber ohne abwählbares Lesen je Modul (LLH-2526, LLH-2527, Entwurf §5) kennt keine
+/// Mitgliedschaft, die weniger liest als „Beobachter“: Dort gälte die Grundstufe, und die liest
+/// alle Module. Eine solche Mitgliedschaft geht ihm deshalb als **Löschung** zu; die Person ist
+/// dort kein Mitglied. Maßgeblich ist der Rechte-Abzug der Zeile; ohne ihn (mitgelieferte Rolle)
+/// liest sie alles.
+pub(super) fn liest_zu_wenig_fuer(
+    a: &Absender<'_>,
+    t: &Tabelle,
+    daten: &Map<String, Value>,
+) -> bool {
+    if t.name != "einsatz_mitgliedschaft" || a.gegenueber_rollen_lesen {
+        return false;
+    }
+    match daten.get("rechte").and_then(Value::as_str) {
+        Some(rechte) => !crate::einsatzrolle::rechte_aus_spalte(rechte).liest_alle_module(),
+        None => false,
+    }
+}
+
 /// Ein Gegenüber ohne die Einsatzrolle `mitarbeit` lehnt sie an seinem CHECK ab: Eine
 /// Mitgliedschaft geht ihm als `beobachter` zu (LLH-1817, design.md D7). Nur der Inhalt, der
 /// hinausgeht, ändert sich; die Zeile hier und ihr Log bleiben `mitarbeit`.
@@ -519,6 +542,7 @@ async fn baue_zeile(
     let mut gegen = None;
     let mut katalogzeile = false;
     let mut ursprung = std::collections::BTreeMap::new();
+    let geladen = geladen.filter(|(daten, _)| !liest_zu_wenig_fuer(a, t, daten));
     let (daten, blob, geloescht) = match geladen {
         Some((mut daten, blob)) => {
             herabstufen_fuer(a, t, &mut daten);

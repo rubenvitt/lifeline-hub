@@ -120,7 +120,29 @@ pub async fn update(
     Ok(())
 }
 
-/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id, `Conflict` mit
+/// Hebt eine Rolle der Organisation auf den heutigen Katalogstand, ohne Name, Beschreibung oder
+/// Rechte zu ändern (LLH-2528, „Bestätigen“ der neuen Rechte). `NotFound` bei fremder oder
+/// unbekannter id. Die Mitgliedschaften tragen dieselben Rechte weiter, nachzuführen ist nichts.
+pub async fn acknowledge(
+    conn: &mut SqliteConnection,
+    org_id: i64,
+    id: i64,
+) -> Result<(), AppError> {
+    let betroffen =
+        sqlx::query("UPDATE einsatzrolle SET katalog_stand = ?3 WHERE id = ?1 AND org_id = ?2")
+            .bind(id)
+            .bind(org_id)
+            .bind(KATALOG_STAND)
+            .execute(&mut *conn)
+            .await?
+            .rows_affected();
+    if betroffen == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id, `RolleVergeben` mit
 /// den Einsätzen, solange sie in einem laufenden Einsatz vergeben ist (Entwurf §3). Mitgliedschaften
 /// abgeschlossener Einsätze behalten ihren Abzug (`rolle_id`, `rolle_name`, `rechte`). Der
 /// Aufrufer legt Prüfen und Löschen in eine Schreibtransaktion.
@@ -128,11 +150,7 @@ pub async fn delete(conn: &mut SqliteConnection, org_id: i64, id: i64) -> Result
     let vergeben =
         crate::einsatz::repo::laufende_einsaetze_mit_rolle_tx(&mut *conn, org_id, id).await?;
     if !vergeben.is_empty() {
-        let namen: Vec<&str> = vergeben.iter().map(|e| e.name.as_str()).collect();
-        return Err(AppError::Conflict(format!(
-            "Die Rolle ist in laufenden Einsätzen vergeben: {}",
-            namen.join(", ")
-        )));
+        return Err(AppError::RolleVergeben(vergeben));
     }
     let betroffen = sqlx::query("DELETE FROM einsatzrolle WHERE id = ? AND org_id = ?")
         .bind(id)
@@ -240,20 +258,18 @@ mod tests {
         let leitung = konto(&pool, 1, "leit").await;
         let erika = konto(&pool, 1, "erika").await;
         let e = einsatz(&pool, leitung).await;
-        let rolle = rolle_anlegen(
-            &pool,
-            1,
-            &eingabe(
-                "Lagekarte",
-                &[
-                    "module:lagekarte:write",
-                    "module:meldungen:record",
-                    "module:chat:record",
-                    "module:etb:record",
-                ],
-            ),
-        )
-        .await;
+        // Die Grundstufe Mitarbeit verlangt Lesen in allen Modulen (LLH-2526).
+        let mut lagekarte = eingabe(
+            "Lagekarte",
+            &[
+                "module:lagekarte:write",
+                "module:meldungen:record",
+                "module:chat:record",
+                "module:etb:record",
+            ],
+        );
+        lagekarte.rechte = lagekarte.rechte.mit_lesen_aller_module();
+        let rolle = rolle_anlegen(&pool, 1, &lagekarte).await;
         assert_eq!(grundstufe(&rolle.rechte), EinsatzRolle::Mitarbeit);
 
         let neu = einsatz_repo::setze_mitgliedschaft(
@@ -388,7 +404,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             abzug(&pool, e, erika).await.3.as_deref(),
-            Some(r#"["module:chat:record","module:chat:write"]"#),
+            Some(r#"["module:chat:read","module:chat:record","module:chat:write"]"#),
             "der Abzug der geänderten Rolle"
         );
 
@@ -436,7 +452,7 @@ mod tests {
         assert_eq!(name.as_deref(), Some("Funk"));
         assert_eq!(
             spalte.as_deref(),
-            Some(r#"["module:etb:record","module:etb:write"]"#)
+            Some(r#"["module:etb:read","module:etb:record","module:etb:write"]"#)
         );
         assert_eq!(
             abzug(&pool, einsatz.id, max).await,
@@ -474,8 +490,8 @@ mod tests {
         assert_eq!(rolle.beschreibung.as_deref(), Some("Lagedienst im Einsatz"));
         assert_eq!(
             rolle.rechte,
-            rechte(&["module:etb:write", "module:etb:record"]),
-            "write schließt record ein"
+            rechte(&["module:etb:write", "module:etb:record", "module:etb:read"]),
+            "write schließt record und read ein"
         );
         assert_eq!(rolle.katalog_stand, KATALOG_STAND);
         assert_eq!(load(&pool, 2, id).await.unwrap(), None, "fremde Org");

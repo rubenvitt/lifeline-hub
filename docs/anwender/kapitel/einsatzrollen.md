@@ -23,7 +23,9 @@ Für System-Admins:
 1. In der Verwaltung unter „Stammdaten“ „Einsatzrollen“ öffnen.
 2. „Neue Rolle“ wählen.
 3. „Name“ und, wenn gewünscht, „Kurzbeschreibung“ eingeben.
-4. In der Tabelle der Module je Modul „Erfassen“ oder „Schreiben“ ankreuzen. Die Module stehen
+4. In der Tabelle der Module je Modul „Lesen“, „Erfassen“ oder „Schreiben“ ankreuzen. Eine neue
+   Rolle liest alle Module; ein Modul, das sie nicht sehen soll, verliert sein Kreuz bei „Lesen“.
+   Die Module stehen
    nach den Kategorien der Navigation; ein Klick auf den Namen einer Kategorie klappt sie auf und
    zu. Das Kästchen in der Zeile einer Kategorie setzt die ganze Spalte ihrer Module; ein
    gefülltes Quadrat darin heißt, dass nur ein Teil gesetzt ist. Die Zeile „Darf:“ über der
@@ -82,13 +84,19 @@ Für alle, die im Einsatz „Zugriff verwalten“ dürfen:
 
 Die Rechte stehen in einem festen Katalog. Eine Rolle ist eine Auswahl daraus.
 
-- **Lesen** ist kein Recht: Jedes Mitglied liest jedes Modul, das im Einsatz freigegeben ist.
-  Die Spalte „Lesen“ ist darum immer angekreuzt und nicht bedienbar.
+- **Lesen** in einem Modul heißt: es sehen. Ohne Lesen fehlt das Modul für die Person überall: in
+  der Navigation, der Sprungpalette, den Zählern, im Einsatzbericht und ohne Netz. Die Einsatzakte
+  steht ihr dann gar nicht zur Verfügung, denn eine Akte ohne dieses Modul sähe vollständig aus.
+  Öffnet sie das Modul über einen Verweis, steht dort „Die eigene Rolle liest dieses Modul nicht“
+  und wer die Rolle ändern darf. Das Einsatztagebuch zeigt weiter alle Einträge, auch die aus Modulen, die die Rolle nicht liest;
+  wer das nicht sehen soll, bekommt das ETB nicht zum Lesen. Eine Führungskraft der Organisation
+  und ein System-Admin lesen jedes Modul, auch mit einer eingeschränkten Rolle.
 - **Schreiben** in einem Modul heißt: dort alles ändern, wie Führungspersonal.
 - **Erfassen** gibt es nur in Meldungen, Chat und ETB. Es heißt: neu erfassen und Eigenes
-  berichtigen, wie die Mitarbeit (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Schreiben
-  schließt Erfassen ein: Ein Kreuz bei „Schreiben“ setzt „Erfassen“ mit, ohne „Erfassen“ fällt
-  auch „Schreiben“ weg.
+  berichtigen, wie die Mitarbeit (siehe [Rechte im Einsatz](rechte-im-einsatz.md)).
+- Die Stufen bauen aufeinander auf: Schreiben schließt Erfassen und Lesen ein, Erfassen schließt
+  Lesen ein. Ein Kreuz bei „Schreiben“ setzt die beiden anderen mit; ohne „Lesen“ fallen
+  „Erfassen“ und „Schreiben“ weg, ohne „Erfassen“ auch „Schreiben“.
 - „Einsatzdaten“ und „Einstellungen“ stehen nicht in der Tabelle. Dort schreibt, wer
   „Kopfdaten und Einstellungen“ darf.
 
@@ -116,12 +124,27 @@ Die Rechte auf den Einsatz:
 | Einsatzverwaltung | alle |
 | Führungspersonal | Schreiben in allen Modulen, „Kopfdaten und Einstellungen“, „Zur Führung gehören“ |
 | Mitarbeit | Erfassen in Meldungen, Chat und ETB |
-| Beobachter | keine, liest nur |
+| Beobachter | Lesen in allen Modulen, sonst keine |
+
+Jede mitgelieferte Rolle liest alle Module.
 
 Kommt mit einer neuen Version ein Modul oder Recht hinzu, bekommen es die mitgelieferten Rollen
-nach dieser Tabelle mit. Eine eigene Rolle bekommt es nicht von selbst: Die Liste zeigt bei ihr
-„Neue Rechte“, der Editor „Neue Rechte seit der letzten Bearbeitung“. Nach dem nächsten Speichern
-verschwindet der Hinweis.
+nach dieser Tabelle mit. Eine eigene Rolle bekommt es nicht von selbst, auch ein neues Modul nicht
+zum Lesen; die neuen Rechte bleiben leer:
+
+- Die Liste zeigt bei ihr „Neue Rechte“, der Editor den Hinweis „Neue Rechte seit der letzten
+  Bearbeitung“ mit ihrer Zahl.
+- Jedes neue Recht trägt die Marke „neu“, ebenso seine Kategorie oder Gruppe. Ist eine ganze
+  Spalte der Module neu, etwa eine neue Stufe, trägt nur ihr Kopf die Marke.
+- Wer ein neues Recht will, hakt es an und wählt „Speichern“.
+- „Bestätigen“ im Hinweis nimmt die neuen Rechte zur Kenntnis, ohne etwas an der Rolle zu
+  ändern: Hinweis und Marken verschwinden, laufende Einsätze bleiben unberührt. Noch nicht
+  gespeicherte Änderungen im Editor bleiben stehen. Das Zugangsprotokoll hält es fest („Neue
+  Rechte der Einsatzrolle bestätigt“).
+- Nach dem nächsten Speichern verschwindet der Hinweis ebenso.
+
+Mit der Einführung von „Lesen“ als Recht lesen bestehende eigene Rollen weiter alle Module. Sie
+zeigen einmal „Neue Rechte“, die Spalte „Lesen“ trägt die Marke „neu“ und ist schon angehakt.
 
 ### Ändern und Löschen
 
@@ -131,9 +154,11 @@ verschwindet der Hinweis.
 - Jeder laufende Einsatz behält mindestens eine aktive Person, die „Zugriff verwalten“ darf.
   Nähme eine Änderung das Recht der letzten solchen Person, lehnt der Server sie ab („Danach
   verwaltet in laufenden Einsätzen niemand mehr den Zugriff“) und ändert nichts.
-- Gelöscht wird eine Rolle nur, wenn sie in keinem laufenden Einsatz vergeben ist.
-  Abgeschlossene Einsätze behalten Name und Rechte der gelöschten Rolle.
-- Anlegen, Ändern und Löschen stehen im [Zugangsprotokoll](zugangsprotokoll.md).
+- Gelöscht wird eine Rolle nur, wenn sie in keinem laufenden Einsatz vergeben ist. Sonst nennt
+  der Dialog „Nicht gelöscht: vergeben in laufenden Einsätzen“ mit der Liste dieser Einsätze;
+  jeder führt zu seinem Reiter „Zugriff“, wo die Rolle ersetzt wird. Abgeschlossene Einsätze
+  behalten Name und Rechte der gelöschten Rolle.
+- Anlegen, Ändern, Bestätigen und Löschen stehen im [Zugangsprotokoll](zugangsprotokoll.md).
 - Alle anderen sehen die Seite als „Nur Ansicht · nur System-Admin“.
 
 ### Gekoppelte Instanzen
@@ -145,3 +170,10 @@ Rolle stecken, mindestens Beobachter; dort darf sie also nie mehr als hier. Sola
 Einsatz eine eigene Rolle vergeben ist, lässt sich die Führung an eine solche Installation weder
 übergeben noch von ihr übernehmen („Eigene Rollen vergeben; die andere Installation kennt sie
 nicht“).
+
+Kennt die andere Installation das abwählbare Lesen noch nicht, ist dort kein Mitglied, wessen Rolle
+nicht alle Module liest; so sieht die Person dort nichts, was sie hier nicht sieht. Solange in einem
+Einsatz eine solche Rolle vergeben ist, wechselt die Führung zu dieser Installation nicht („Rollen
+mit eingeschränktem Lesen vergeben; die andere Installation kennt sie nicht“). Hat sie die Führung
+schon übernommen, vermerkt das Bestätigen „Mitglieder mit eingeschränktem Lesen fehlen an der
+anderen Installation.“

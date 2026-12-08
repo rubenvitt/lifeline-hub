@@ -1099,3 +1099,19 @@ pub async fn referenzschema_vorwaermen() {
         .await
         .expect("Referenzschema");
 }
+
+/// `rechte` samt Lesen in allen Modulen (LLH-2526), in der Folge, in der der Server sie nennt: eine
+/// eigene Rolle, die wie vor LLH-2526 alles liest und nur beim Erfassen, Schreiben und Verwalten
+/// abweicht.
+pub fn mit_lesen(rechte: &[&str]) -> Vec<String> {
+    let keys: Vec<String> = rechte.iter().map(|r| r.to_string()).collect();
+    lifeline_hub::einsatz::recht::Rechte::aus_keys(&keys)
+        .expect("bekannte Rechte")
+        .mit_lesen_aller_module()
+        .keys()
+}
+
+/// [`mit_lesen`] als JSON-Text für die Spalte `rechte`.
+pub fn mit_lesen_spalte(rechte: &[&str]) -> String {
+    serde_json::to_string(&mit_lesen(rechte)).expect("JSON")
+}

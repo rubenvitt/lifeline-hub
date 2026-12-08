@@ -3,7 +3,7 @@
 //! Einsätze, deren Nachforderungen der Benutzer selbst lesen dürfte (D1). Speist Schnellwahl und
 //! Vorschläge der Erfassung; der laufende Einsatz zählt der Client selbst (D2).
 use crate::auth::Benutzer;
-use crate::einsatz::berechtigung::{darf_lesen, modul_freigabe};
+use crate::einsatz::berechtigung::{darf_lesen, modul_freigabe, ModulPerson};
 use crate::einsatz::modul::{ModulMarker, Nachforderungen};
 use crate::einsatz::modul_override::EinsatzModulOverride;
 use crate::einsatz::{Einsatz, EinsatzRolle};
@@ -133,9 +133,10 @@ pub async fn uebliche_arten(
     .await?;
 
     let jetzt = Utc::now();
-    // Je lesbarem Einsatz, ob die Person dort zur Führung gehört (`incident:leadership`,
-    // LLH-2282): die Modulstufe „Führung im Einsatz“ fragt nur das.
-    let lesbar: Vec<(i64, bool)> = kandidaten
+    // Je lesbarem Einsatz die Rechte der Person dort (`None` ohne Mitgliedschaft): die
+    // Modulstufe „Führung im Einsatz“ fragt `incident:leadership` (LLH-2282), das Lesen je Modul
+    // `module:<m>:read` (LLH-2526).
+    let lesbar: Vec<(i64, Option<crate::einsatz::recht::Rechte>)> = kandidaten
         .into_iter()
         .filter_map(|k| {
             let rolle = k.rolle.as_deref().and_then(EinsatzRolle::parse);
@@ -153,10 +154,7 @@ pub async fn uebliche_arten(
                 &rechte,
                 jetzt,
             )
-            .then_some((
-                k.id,
-                rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership),
-            ))
+            .then(|| (k.id, rolle.map(|_| rechte.clone())))
         })
         .collect();
     if lesbar.is_empty() {
@@ -186,14 +184,17 @@ pub async fn uebliche_arten(
     let freigegeben: Vec<i64> = lesbar
         .into_iter()
         // Leseweg: nur Arten aus Einsätzen, deren Nachforderungen die Person sehen darf.
-        .filter(|(id, fuehrung)| {
+        .filter(|(id, rechte)| {
             modul_freigabe(
                 override_je.get(id).unwrap_or(&leer),
                 &org_vorgaben,
                 modul_key,
                 benutzer,
                 einsatz.org_id,
-                *fuehrung,
+                rechte
+                    .as_ref()
+                    .map(ModulPerson::mitglied)
+                    .unwrap_or_default(),
             )
             .zugriff
         })

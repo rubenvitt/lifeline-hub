@@ -25,9 +25,9 @@ herleitung:
   Mitgliedschaft, Gerät: `Funktionsansicht::rechte`), nie über `EinsatzRolle`. Ein Gate für ein
   Einsatzrecht nennt es als `RechtMarker` (`EinsatzLeitungszugriff<R, M>`) oder über
   `fordere_recht` bzw. `fordere_recht_oder_admin`. `EinsatzKontext::rolle` ist nur Grundstufe.
-- MUST: Rechte-Schlüssel (`module:<m>:record`, `module:<m>:write`, `incident:<recht>`) und die
-  Mengen der mitgelieferten Rollen entstehen nur in `src/einsatz/recht.rs`; mit jedem neuen
-  Recht steigt dort `KATALOG_STAND`.
+- MUST: Rechte-Schlüssel (`module:<m>:read`, `module:<m>:record`, `module:<m>:write`,
+  `incident:<recht>`) und die Mengen der mitgelieferten Rollen entstehen nur in
+  `src/einsatz/recht.rs`; mit jedem neuen Recht steigt dort `KATALOG_STAND`.
 - MUST NOT: Außerhalb von `src/einsatz/recht.rs` entscheidet kein Rollen-Literal
   (`EinsatzRolle::Einsatzleitung`, `::Fuehrungspersonal`, `::Mitarbeit`) über ein Recht. Erlaubt
   bleiben: eine mitgelieferte Rolle zuweisen (`recht::mitgeliefert(…)`), die Grundstufe für ein

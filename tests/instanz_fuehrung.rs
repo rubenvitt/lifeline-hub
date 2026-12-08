@@ -4112,10 +4112,13 @@ async fn alle_stellen_laesst_offen_was_die_person_nicht_erfassen_darf() {
         .unwrap();
     sqlx::query(
         "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = 'beobachter', rolle_id = 999, \
-         rolle_name = 'Meldestelle', \
-         rechte = '[\"module:meldungen:record\",\"module:personal:write\"]' \
+         rolle_name = 'Meldestelle', rechte = ? \
          WHERE einsatz_id = ? AND benutzer_id = (SELECT id FROM benutzer WHERE benutzername = 'erika')",
     )
+    .bind(common::mit_lesen_spalte(&[
+        "module:meldungen:record",
+        "module:personal:write",
+    ]))
     .bind(e)
     .execute(&mut *conn)
     .await
@@ -7375,7 +7378,7 @@ async fn mitglied_mit_eigener_rolle(i: &Instanz, einsatz: i64) -> i64 {
     let (s, v) = post(
         i,
         "/api/incident-roles",
-        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+        json!({ "name": "S2 Lage", "permissions": common::mit_lesen(&["module:lagekarte:write"]) }),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -7433,6 +7436,97 @@ async fn fuehrungswechsel_zu_aelterer_instanz_ist_gesperrt_solange_eigene_rollen
     let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["fuehrend"], false);
+}
+
+const LESEN_GESPERRT: &str =
+    "Rollen mit eingeschränktem Lesen vergeben; die andere Installation kennt sie nicht";
+const LESEN_FEHLT: &str =
+    "Mitglieder mit eingeschränktem Lesen fehlen an der anderen Installation.";
+
+/// Weist an `i` dem Konto `konto` eine eigene Rolle zu, die alle Module außer den Betroffenen
+/// liest (LLH-2526).
+async fn rolle_ohne_betroffene(i: &Instanz, einsatz: i64, konto: i64) {
+    let rechte: Vec<String> = common::mit_lesen(&[])
+        .into_iter()
+        .filter(|k| k != "module:personen:read")
+        .collect();
+    let (s, v) = post(
+        i,
+        "/api/incident-roles",
+        json!({ "name": "Presse", "permissions": rechte }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let rolle = v["id"].as_i64().unwrap();
+    let (s, v) = common::anfrage_json(
+        &i.app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{konto}"),
+        &i.admin,
+        Some(&json!({ "rolle_id": rolle })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Das Gegenüber gilt an `i` als älter: es hat die Fähigkeit `rollen_lesen` nicht gemeldet.
+async fn gegenueber_ohne_rollen_lesen(i: &Instanz) {
+    sqlx::query("UPDATE instanz_kopplung SET gegenueber_rollen_lesen = 0")
+        .execute(&i.pool)
+        .await
+        .unwrap();
+}
+
+/// LLH-2527 (Entwurf LLH-2526 §5): Solange im Einsatz ein Mitglied nicht alle Module liest,
+/// wechselt die Führung nicht zu einer Instanz, die abwählbares Lesen nicht kennt; dort fehlte die
+/// Person. Eine eigene Rolle, die alles liest, sperrt deswegen nicht.
+#[tokio::test]
+async fn fuehrungswechsel_zu_aelterer_instanz_ist_gesperrt_solange_jemand_weniger_liest() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, _) = elw_einsatz(&hub, &elw).await;
+    let erika = mitglied_mit_eigener_rolle(&elw, e).await;
+    gegenueber_ohne_rollen_lesen(&elw).await;
+    abgleichen(&elw).await;
+    let uebergabe = format!("/api/incidents/{e}/command/hand-over");
+    rolle_ohne_betroffene(&elw, e, erika).await;
+    abgleichen(&elw).await;
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"], LESEN_GESPERRT);
+    assert_eq!(fuehrung(&elw, e).await["fuehrend"], true);
+
+    // Liest die Rolle wieder alles, geht die Übergabe.
+    common::rolle_setzen(&elw.app, &elw.admin, e, erika, "mitarbeit").await;
+    abgleichen(&elw).await;
+    let (s, v) = post(&elw, &uebergabe, json!({"an": hub.kennung})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["fuehrend"], false);
+}
+
+/// Das Bestätigen einer Übernahme durch ein Gegenüber ohne abwählbares Lesen sperrt nicht; es
+/// vermerkt im Verlauf, dass Mitglieder mit eingeschränktem Lesen dort fehlen (LLH-2527).
+#[tokio::test]
+async fn bestaetigen_der_uebernahme_vermerkt_fehlende_mitglieder() {
+    let (hub, elw) = gekoppelt().await;
+    let (e, akte) = elw_einsatz(&hub, &elw).await;
+    let erika = mitglied_mit_eigener_rolle(&elw, e).await;
+    rolle_ohne_betroffene(&elw, e, erika).await;
+    abgleichen(&elw).await;
+    hub_uebernimmt_mit_unterschrift(&hub, akte, "ELW ausgefallen").await;
+    elw_meldet(&elw).await;
+    gegenueber_ohne_rollen_lesen(&elw).await;
+    let (s, v) = post(
+        &elw,
+        &format!("/api/incidents/{e}/command/confirm"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let letzter = v["verlauf"].as_array().and_then(|l| l.last()).unwrap();
+    let grund = letzter["grund"].as_str().unwrap_or_default();
+    assert!(grund.contains("ELW ausgefallen"), "{grund}");
+    assert!(grund.contains(LESEN_FEHLT), "{grund}");
+    assert!(!grund.contains(EIGENE_ROLLEN_GRUNDSTUFE), "{grund}");
 }
 
 /// In Richtung dieser, neueren Instanz geht nichts verloren: Anfrage und Notübernahme von einem

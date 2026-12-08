@@ -83,12 +83,20 @@ pub async fn stream(
         None => state.live.stroeme.belegen(ctx.benutzer.id)?,
     };
     let einsatz_id = ctx.einsatz.id;
+    // Vor dem Modulfilter abonniert (LLH-2526): Eine Rechteänderung während des Aufbaus beendet
+    // den Strom, statt ihn mit dem älteren, weiteren Filter laufen zu lassen. Offen bleibt nur
+    // die Spanne zwischen dem Laden der Rechte im Extractor und diesem Abo.
+    let rechte = rechte_geaendert(
+        &state,
+        einsatz_id,
+        ctx.geraet.is_none().then_some(ctx.benutzer.id),
+    );
     let mut erlaubt = erlaubte_module(
         &state.pool,
         einsatz_id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_fuehrung(),
+        ctx.modul_person(),
     )
     .await?;
     // Ein Gerät (LFH-892) erhält nur die Ereignisse seiner Ansicht.
@@ -182,6 +190,7 @@ pub async fn stream(
         tokio::select! {
             _ = kopplung => {}
             _ = sitzung => {}
+            _ = rechte => {}
         }
     };
     let feed = futures::StreamExt::take_until(verbunden.chain(stream), ende);
@@ -261,6 +270,35 @@ fn sitzung_ende(
                 // Ohne Hub meldet niemand mehr ein Ende; der Strom endet dann mit seiner
                 // Lebensdauer (`live::strom`), nicht hier. Ein vorzeitiges Ende schlösse jeden
                 // Strom, dessen Router schon fallen gelassen ist (`oneshot` in den Tests).
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                    std::future::pending::<()>().await
+                }
+            }
+        }
+    })
+}
+
+/// Endet, sobald sich die Mitgliedschaft der Person in diesem Einsatz ändert (LLH-2526):
+/// sofort über [`crate::live::LiveHub::melde_rechte_geaendert`]. Verpasst der Empfänger
+/// Meldungen (`Lagged`), endet der Strom vorsorglich; der Neuaufbau prüft frisch. Ein Gerät
+/// (`None`) hat keine Mitgliedschaft, für es endet nichts hier.
+fn rechte_geaendert(
+    state: &AppState,
+    einsatz_id: i64,
+    benutzer_id: Option<i64>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+    let Some(benutzer_id) = benutzer_id else {
+        return Box::pin(std::future::pending());
+    };
+    // Vor dem ersten `await` abonniert, wie bei [`sitzung_ende`].
+    let mut rx = state.live.abonniere_rechte_geaendert();
+    Box::pin(async move {
+        loop {
+            match rx.recv().await {
+                Ok(geaendert) if geaendert == (einsatz_id, benutzer_id) => return,
+                Ok(_) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => return,
+                // Wie bei [`sitzung_ende`]: ohne Hub endet der Strom mit seiner Lebensdauer.
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => {
                     std::future::pending::<()>().await
                 }
