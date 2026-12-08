@@ -88,8 +88,9 @@ pub fn rechte_der_mitgliedschaft(einsatz_rolle: EinsatzRolle, spalte: Option<&st
 }
 
 /// Prüft die Rechte einer Rolle beim Speichern (Entwurf §1): jeder Schlüssel aus dem Katalog,
-/// sonst 422 mit den unbekannten; Schreiben schließt Erfassen ein, ein `write` ohne sein `record`
-/// ist 422 mit den fehlenden. Eine zu lange Liste ist 400.
+/// sonst 400 mit den unbekannten (das Feld für sich, `src/AGENTS.md`, Statuscode-Konvention);
+/// Schreiben schließt Erfassen ein, ein `write` ohne sein `record` ist 422 mit den fehlenden (ein
+/// Zusammenhang). Eine zu lange Liste ist 400.
 pub fn pruefe_rechte(keys: &[String]) -> Result<Rechte, AppError> {
     if keys.len() > RECHTE_MAX {
         return Err(AppError::Validation(format!(
@@ -97,7 +98,7 @@ pub fn pruefe_rechte(keys: &[String]) -> Result<Rechte, AppError> {
         )));
     }
     let rechte = Rechte::aus_keys(keys).map_err(|unbekannt| {
-        AppError::UnprocessableEntity(format!("Unbekannte Rechte: {}", unbekannt.join(", ")))
+        AppError::Validation(format!("Unbekannte Rechte: {}", unbekannt.join(", ")))
     })?;
     let gesetzt = rechte.keys();
     let fehlend: Vec<String> = rechte
@@ -192,7 +193,7 @@ mod tests {
         let fehler = pruefe_rechte(&keys(&["incident:edit", "module:x:write", "nix"]))
             .expect_err("unbekannt");
         assert!(
-            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:x:write, nix")),
+            matches!(&fehler, AppError::Validation(m) if m.ends_with("module:x:write, nix")),
             "{fehler:?}"
         );
         let fehler = pruefe_rechte(&keys(&["module:chat:write"])).expect_err("ohne record");

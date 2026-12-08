@@ -31,11 +31,12 @@ export function deleteEinsatzrolle(id: number): Promise<void> {
 const UNBEKANNTE_RECHTE = 'Unbekannte Rechte: ';
 
 /**
- * Die Rechte, die der Server nicht kennt, wenn `e` sein 422 „Unbekannte Rechte: a, b“ ist, sonst
- * `null`. Die Seite zeigt sie einzeln, statt die Rolle still zu beschneiden.
+ * Die Rechte, die der Server nicht kennt, wenn `e` sein 400 „Unbekannte Rechte: a, b“ ist, sonst
+ * `null` (das Feld für sich, Statuscode-Konvention in `src/AGENTS.md`). Die Seite zeigt sie
+ * einzeln, statt die Rolle still zu beschneiden.
  */
 export function unbekannteRechteVon(e: unknown): string[] | null {
-  if (!(e instanceof ApiError) || e.status !== 422) return null;
+  if (!(e instanceof ApiError) || e.status !== 400) return null;
   if (!e.message.startsWith(UNBEKANNTE_RECHTE)) return null;
   return e.message
     .slice(UNBEKANNTE_RECHTE.length)

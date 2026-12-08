@@ -278,7 +278,7 @@ async fn nicht_admin_darf_keine_rolle_anlegen() {
 }
 
 #[tokio::test]
-async fn unbekanntes_recht_ergibt_422() {
+async fn unbekanntes_recht_ergibt_400() {
     let app = common::setup().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (s, v) = anfrage_json(
@@ -292,7 +292,11 @@ async fn unbekanntes_recht_ergibt_422() {
         })),
     )
     .await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        s,
+        StatusCode::BAD_REQUEST,
+        "unbekannter Wert (Statuscode-Konvention): {v}"
+    );
     let text = v["error"].as_str().unwrap();
     assert!(text.contains("module:gibtsnicht:write"), "{text}");
     assert!(text.contains("incident:fliegen"), "{text}");
@@ -307,7 +311,7 @@ async fn unbekanntes_recht_ergibt_422() {
         Some(&json!({ "name": "Phantasie", "permissions": ["module:lagekarte:record"] })),
     )
     .await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     assert!(rollen(&app, &admin)
         .await
         .iter()

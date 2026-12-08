@@ -132,14 +132,14 @@ describe('EinsatzrollenTab', () => {
     expect(gruppe).toHaveAttribute('aria-checked', 'mixed');
   });
 
-  it('ein 422 nennt die unbekannten Rechte', async () => {
+  it('ein 400 nennt die unbekannten Rechte', async () => {
     server.use(meHandler(adminFixture()));
     rollenHandler();
     server.use(
       http.put('/api/incident-roles/5', () =>
         HttpResponse.json(
           { error: 'Unbekannte Rechte: module:altmodul:write, incident:alt' },
-          { status: 422 },
+          { status: 400 },
         ),
       ),
     );
