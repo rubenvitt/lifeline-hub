@@ -20,6 +20,7 @@ import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { listeEinheitTypen } from '../api/einheitTypen';
 import { bildeEinheit, listAufgeloesteEinheiten, listeEinheiten } from '../api/einheiten';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { staerkeText } from '../anzeige/staerke';
@@ -466,6 +467,9 @@ export default function EinheitenPage() {
           />
         </>
       )}
+
+      {/* Erwartete Rufnamen aus Zusagen, getrennt von den Einheiten (LLH-2295 D1/D3). */}
+      <ErwartetBlock einsatzId={einsatzId} lesart="rufname" />
 
       {/* Unter der Tabelle, wie bei Personal; außerhalb der Zustände, damit er auch steht, wenn
           keine Einheit mehr aktiv ist. Ohne Einträge zeichnet er nichts. */}

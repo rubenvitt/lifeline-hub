@@ -20,6 +20,8 @@ import {
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
  *                             frontend/src/kraefte/meldebild/ (Kennzahlen, Hinweise, Liste)
  *   meldebild-abschnitte.png  frontend/src/kraefte/meldebild/AbschnittSicht.tsx
+ *   meldebild-erwartet.png    frontend/src/kraefte/ErwartetBlock.tsx (zugesagte Betreuungsgruppe
+ *                             der Demo-Daten, LLH-2295)
  *   kraefteverlauf.png        frontend/src/kraefte/verlauf/Kraefteverlauf.tsx (Diagramm)
  *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
@@ -132,6 +134,19 @@ test.describe(KAPITEL, () => {
       .getByRole('dialog')
       .filter({ has: page.locator('[data-lfh="einheit-seitenblick"]') });
     await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
+  });
+
+  test('Block „Erwartet“ unter der Liste', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    const block = page.locator('[data-lfh="kraefte-erwartet"]');
+    await expect(block.getByRole('list', { name: 'Erwartet' })).toBeVisible();
+    await expect(block.getByText('1× Betreuungsgruppe')).toBeVisible();
+    await block.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await fotografiere(block, KAPITEL, 'meldebild-erwartet');
   });
 
   test('Kräfteübersicht nach Abschnitten', async ({ page }) => {

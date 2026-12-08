@@ -97,6 +97,7 @@ import Druckkopf from '../components/druck/Druckkopf';
 import { useDruckNebenwege } from '../components/druck/useDruckNebenwege';
 import { useDruckModus } from '../components/druck/useDruckModus';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
+import ErwartetBlock from '../kraefte/ErwartetBlock';
 import {
   toEntlassene,
   toEntlasseneFahrzeuge,
@@ -1259,7 +1260,13 @@ export default function KraefteuebersichtPage() {
             fahrzeuge={fahrzeugKennzahl}
             // Der Zulauf gehört zu keiner Auswahl (wie die Entlassenen im Lagebericht).
             zulauf={gefiltert ? null : zulauf}
-            zulaufZiel={nachforderungenPfad(einsatzId)}
+            // Mit Zulauf rollt die Kachel zum Block „Erwartet“ (LLH-2295 D5); nur Angefordertes
+            // steht dort nicht, dann bleibt das Board das Ziel.
+            zulaufZiel={
+              zulauf && zulauf.wert > 0
+                ? kraefteuebersichtPfad(einsatzId, { erwartet: true })
+                : nachforderungenPfad(einsatzId)
+            }
             // Ausweg der Teilzahlen (LLH-2431): beide zählen unter Abschnitt und Träger, also
             // nimmt der Sprung sie mit; Sicht und Suche grenzen nur die Liste ein und fallen weg.
             einheitenZiel={kraefteuebersichtPfad(einsatzId, {
@@ -1495,6 +1502,8 @@ export default function KraefteuebersichtPage() {
 
         {!gefiltert && !imVerlauf && (
           <>
+            {/* Was zugesagt oder unterwegs ist, getrennt von dem, was da ist (LLH-2295 D1). */}
+            <ErwartetBlock einsatzId={einsatzId} lesart="nachforderung" />
             {/* Personen und Fahrzeuge in einem Block wie im Lagebericht (LLH-1235). */}
             <EntlassenBlock
               titel="Entlassen"

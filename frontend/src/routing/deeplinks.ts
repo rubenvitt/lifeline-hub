@@ -316,6 +316,8 @@ export function kraefteuebersichtPfad(
     abschnitt?: number | null;
     /** Filter „Trägerorganisation“ der Seite. */
     traeger?: string | null;
+    /** AUFTRAG: den Block „Erwartet“ in Sicht rollen (LLH-2295 D5, Kachel „Zulauf“). */
+    erwartet?: boolean;
     /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Einheiten. */
     ansicht?: 'verlauf';
   } = {},
@@ -323,6 +325,7 @@ export function kraefteuebersichtPfad(
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
     ansicht: opts.ansicht,
     einheit: opts.einheit,
+    erwartet: opts.erwartet ? 1 : undefined,
     filter_abschnitt: opts.abschnitt ?? undefined,
     sicht: opts.sicht,
     traeger: opts.traeger ?? undefined,
