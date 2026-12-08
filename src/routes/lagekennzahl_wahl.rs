@@ -23,7 +23,7 @@ use utoipa::ToSchema;
 use crate::app::AppState;
 use crate::einsatz::kontext::EinsatzSchreibzugriff;
 use crate::einsatz::lagekennzahl::{self, Lagekennzahl, WAHL_MAX};
-use crate::einsatz::modul::OhneModul;
+use crate::einsatz::modul::{LageDashboard, ModulMarker, OhneModul};
 use crate::error::AppError;
 use crate::extract::JsonBody;
 
@@ -67,7 +67,7 @@ pub async fn setzen(
     ctx: EinsatzSchreibzugriff<OhneModul>,
     JsonBody(req): JsonBody<WahlEingabe>,
 ) -> Result<Json<LagekennzahlWahl>, AppError> {
-    ctx.fordere_modul_schreiben(Some("lage-dashboard"))?;
+    ctx.fordere_modul_schreiben(LageDashboard::KEY)?;
     let gewaehlt = pruefe(&req.gewaehlt)?;
     let ergebnis =
         lagekennzahl::waehlen(&state.pool, ctx.einsatz.id, ctx.benutzer.id, &gewaehlt).await?;
