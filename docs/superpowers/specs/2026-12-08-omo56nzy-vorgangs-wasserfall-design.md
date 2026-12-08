@@ -96,12 +96,12 @@ die Zeilen, die Ablesung nennt je Phase Beginn, Ende und Dauer.
   Abbruch, rechts das Wort statt der Dauer.
 - **Phasenfarben** in `theme/tokens.ts` (`vorgangsPhaseFarben…`, vier Stufen Blau, ordinal,
   nachts umgekehrt) und `theme/statusFarben.ts` (`vorgangsPhaseFarbe`).
-- **Nachforderungen** (`nachforderungen/nachforderungVerlauf.ts`): Phasen aus den Zeitstempeln,
+- **Nachforderungen** (`nachforderungen/nachforderungVerlaufKern.ts`): Phasen aus den Zeitstempeln,
   Auswahl offen + in 12 h abgeschlossen (Abschluss = eingetroffen, abgelehnt, zurückgezogen),
   Folge nach `angefordert_at`. Seite: Segmentleiste „Board | Verlauf“, Ansicht in der Adresse
   (`?sicht=verlauf`); Filter „Für Stelle“ und `?nur=` gelten weiter. Name → Board mit
   Hervorhebung (`nachforderungenPfad({ nachforderung })`).
-- **Aufträge** (`auftraege/auftragVerlauf.ts`): eine Zeile je Auftrag, „bis Quittung“ endet mit
+- **Aufträge** (`auftraege/auftragVerlaufKern.ts`): eine Zeile je Auftrag, „bis Quittung“ endet mit
   der letzten Quittung, sobald alle Empfänger quittiert haben. Auswahl: die offenen (Server)
   und die abgeschlossenen, deren Abschluss (`auftragAbschlussCursor`: aufgehoben, abgenommen,
   vollzogen) in den letzten 12 h liegt; die Liste lädt dafür Seiten nach, bis eine älter ist.

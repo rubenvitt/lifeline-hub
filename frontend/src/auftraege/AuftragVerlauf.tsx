@@ -17,7 +17,7 @@ import {
   auftragZeile,
   verlaufAuftraege,
   type AuftragPhase,
-} from './auftragVerlauf';
+} from './auftragVerlaufKern';
 
 /** „#12 · Logistiktrupp“: Kennung und Empfänger wie auf der Karte. */
 export function auftragVerlaufName(a: Auftrag): string {

@@ -12,7 +12,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                          frontend/src/auftraege/AuftragListenKarte.tsx,
  *                          frontend/src/auftraege/AuftragDetail.tsx,
  *                          frontend/src/auftraege/EmpfaengerQuittung.tsx
- *   auftraege-verlauf.png  frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlauf.ts,
+ *   auftraege-verlauf.png  frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlaufKern.ts,
  *                          frontend/src/components/instrument/diagramm/Wasserfall.tsx
  *   auftrag-erteilen.png   frontend/src/auftraege/AuftragErteilenDialog.tsx,
  *                          frontend/src/auftraege/AuftragFormular.tsx,

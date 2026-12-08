@@ -6,7 +6,7 @@ import {
   nachforderungVerlaufAussage,
   nachforderungZeile,
   verlaufNachforderungen,
-} from './nachforderungVerlauf';
+} from './nachforderungVerlaufKern';
 
 dayjs.extend(utc);
 const ms = (s: string) => dayjs.utc(s).valueOf();

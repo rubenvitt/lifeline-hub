@@ -21,7 +21,7 @@ import {
  *                                frontend/src/nachforderungen/NachforderungBoard.tsx,
  *                                frontend/src/nachforderungen/NachforderungKarte.tsx
  *   nachforderungen-verlauf.png  frontend/src/nachforderungen/NachforderungVerlauf.tsx,
- *                                frontend/src/nachforderungen/nachforderungVerlauf.ts,
+ *                                frontend/src/nachforderungen/nachforderungVerlaufKern.ts,
  *                                frontend/src/components/instrument/diagramm/Wasserfall.tsx
  *   nachforderung-absetzen.png   frontend/src/nachforderungen/NachforderungFormular.tsx
  *                                (Zusage mit Wer, Teilzusage, „überfällig“, LLH-1097)

@@ -7,7 +7,7 @@ import {
   auftragZeile,
   verlaufAuftraege,
   type AuftragFelder,
-} from './auftragVerlauf';
+} from './auftragVerlaufKern';
 
 dayjs.extend(utc);
 const ms = (s: string) => dayjs.utc(s).valueOf();

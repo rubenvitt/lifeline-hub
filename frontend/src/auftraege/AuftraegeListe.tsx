@@ -80,7 +80,7 @@ import {
 import { serverJetzt } from '../offline/serveruhr';
 import { useMinutenTakt } from '../components/useMinutenTakt';
 import AuftragVerlauf from './AuftragVerlauf';
-import { imVerlaufsFenster } from './auftragVerlauf';
+import { imVerlaufsFenster } from './auftragVerlaufKern';
 
 /** Abgeschlossen nach der gemeinsamen Phasen-Semantik. */
 function istAuftragAbgeschlossen(a: Auftrag): boolean {

@@ -15,7 +15,7 @@ import {
   nachforderungZeile,
   verlaufNachforderungen,
   type NachforderungPhase,
-} from './nachforderungVerlauf';
+} from './nachforderungVerlaufKern';
 
 /**
  * Ansicht „Verlauf“ der Nachforderungen (LLH-2360): je Nachforderung eine Zeile im

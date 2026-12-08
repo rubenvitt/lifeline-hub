@@ -13,9 +13,9 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
 - [x] 3. **Baustein `diagramm/Wasserfall.tsx`**: Namen, Diagramm, Dauer, Legende, Abbruch-Linie,
       Ablesung; Test `Wasserfall.test.tsx` (Aussage, Tastatur-Ablesung, offen gestrichelt,
       Abbruchwort).
-- [x] 4. **Nachforderungen**: `nachforderungVerlauf.ts` (+ Test: Phasen, Rücknahme zeigt offen,
+- [x] 4. **Nachforderungen**: `nachforderungVerlaufKern.ts` (+ Test: Phasen, Rücknahme zeigt offen,
       12-h-Auswahl, Folge), Ansicht „Board | Verlauf“ in `NachforderungenPage` mit `?sicht=`.
-- [x] 5. **Aufträge**: `auftragVerlauf.ts` (+ Test: vier Phasen, fehlender Beginn, Quittung
+- [x] 5. **Aufträge**: `auftragVerlaufKern.ts` (+ Test: vier Phasen, fehlender Beginn, Quittung
       unvollständig, aufgehoben, 12-h-Auswahl), Ansicht „Verlauf“ in `AuftraegeListe`, Seiten
       nachladen bis außerhalb 12 h.
 - [x] 6. **Doku**: Abläufe in `nachforderung` und `auftraege-befehle`, Bilder-Specs, Bilder.
