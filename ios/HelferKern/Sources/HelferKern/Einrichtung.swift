@@ -68,3 +68,25 @@ public func deuteOrgLink(_ text: String) -> OrgEinladung? {
     else { return nil }
     return OrgEinladung(server: server.url, code: code.uppercased())
 }
+
+/// Link des Org-QR aus „Adresse eingeben“ mit Org-Code (LLH-2530): `https://<adresse>/helfer-org#<CODE>`,
+/// die Adresse auch ohne `https://` und mit `/` am Ende, der Code ohne Leerzeichen (Bindestriche und
+/// Kleinbuchstaben nimmt der Server). `nil` ohne Code; ob der Link gilt, entscheidet
+/// `deuteOrgLink(_:)` (gemeinsame Fälle `eingabe_org`).
+public func orgEingabeLink(adresse: String, code: String) -> String? {
+    var server = adresse.trimmingCharacters(in: .whitespacesAndNewlines)
+    while server.hasSuffix("/") { server.removeLast() }
+    if !server.lowercased().hasPrefix("https://") { server = "https://" + server }
+    let ohneLeer = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        .replacingOccurrences(of: " ", with: "")
+    guard !ohneLeer.isEmpty else { return nil }
+    return "\(server)\(HelferLink.orgPfad)#\(ohneLeer)"
+}
+
+/// QR-Code aus einem Bild („Bild wählen“, LLH-2530): von den Texten aller QR-Codes im Bild der
+/// erste, der ein Org-QR oder eine Helfer-Einladung ist, sonst der erste nicht leere (die Seite
+/// meldet dann wie beim Scan); `nil` ohne QR-Code im Bild (gemeinsame Fälle `aus_bild`).
+public func qrAusBild(_ texte: [String]) -> String? {
+    let gelesen = texte.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    return gelesen.first { deuteOrgLink($0) != nil || deuteHelferLink($0) != nil } ?? gelesen.first
+}

@@ -2,8 +2,9 @@ import HelferKern
 import SwiftUI
 
 /// Seite 2 „Heimat“ (`Phase.heimatWaehlen`): „Org-QR scannen“ über die ganze Fläche, darunter
-/// „Adresse eingeben“. Ein Org-QR beantragt die Freischaltung, ein Einsatz-QR führt gleich zu
-/// „Anmelden“ (ohne Heimat), eine Adresse speichert nur die Heimat. Zurück führt bei der
+/// „Bild wählen“ (QR-Code aus einem Bild, LLH-2530) und „Adresse eingeben“. Ein Org-QR beantragt
+/// die Freischaltung, ein Einsatz-QR führt gleich zu „Anmelden“ (ohne Heimat); Adresse mit
+/// Org-Code gilt wie der Org-QR, eine Adresse allein speichert nur die Heimat. Zurück führt bei der
 /// Ersteinrichtung zum Willkommen, aus dem Menü nach Zuhause (entscheidet der Kern).
 struct HeimatSeite: View {
     @Bindable var modell: HelferModell
@@ -37,6 +38,12 @@ struct HeimatSeite: View {
             if let meldung = modell.meldung, !adresseEingeben {
                 Hinweis(text: meldung)
             }
+            BildWaehlen { texte in
+                Task { await modell.heimatAusBild(texte) }
+            }
+            .buttonStyle(Nebenknopfstil())
+            .disabled(modell.beschaeftigt)
+            .accessibilityIdentifier("bild-waehlen")
             Button(Anzeige.adresseEingeben) {
                 modell.meldung = nil
                 adresseEingeben = true
@@ -52,7 +59,11 @@ struct HeimatSeite: View {
                     Task { await modell.heimatGescannt(text) }
                 },
                 abbrechen: { scannt = false },
-                hinweis: Anzeige.orgQr)
+                hinweis: Anzeige.orgQr,
+                bild: { texte in
+                    scannt = false
+                    Task { await modell.heimatAusBild(texte) }
+                })
         }
         .sheet(isPresented: $adresseEingeben) {
             AdresseEingabe(modell: modell) { adresseEingeben = false }

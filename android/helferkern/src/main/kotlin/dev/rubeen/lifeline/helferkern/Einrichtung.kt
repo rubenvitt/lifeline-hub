@@ -76,3 +76,27 @@ fun deuteOrgLink(text: String): OrgEinladung? {
     val server = herkunft("https://${link.autoritaet}") ?: return null
     return OrgEinladung(server, link.code.uppercase())
 }
+
+/**
+ * Link des Org-QR aus „Adresse eingeben“ mit Org-Code (LLH-2530): `https://<adresse>/helfer-org#<CODE>`,
+ * die Adresse auch ohne `https://` und mit `/` am Ende, der Code ohne Leerzeichen (Bindestriche und
+ * Kleinbuchstaben nimmt der Server). `null` ohne Code; ob der Link gilt, entscheidet [deuteOrgLink]
+ * (gemeinsame Fälle `eingabe_org`).
+ */
+fun orgEingabeLink(adresse: String, code: String): String? {
+    var server = adresse.trim().trimEnd('/')
+    if (!server.lowercase().startsWith("https://")) server = "https://$server"
+    val ohneLeer = code.trim().replace(" ", "")
+    if (ohneLeer.isEmpty()) return null
+    return "$server${HelferLink.ORG_PFAD}#$ohneLeer"
+}
+
+/**
+ * QR-Code aus einem Bild („Bild wählen“, LLH-2530): von den Texten aller QR-Codes im Bild der erste,
+ * der ein Org-QR oder eine Helfer-Einladung ist, sonst der erste nicht leere (die Seite meldet dann
+ * wie beim Scan); `null` ohne QR-Code im Bild (gemeinsame Fälle `aus_bild`).
+ */
+fun qrAusBild(texte: List<String>): String? {
+    val gelesen = texte.filter { it.isNotBlank() }
+    return gelesen.firstOrNull { deuteOrgLink(it) != null || deuteHelferLink(it) != null } ?: gelesen.firstOrNull()
+}
