@@ -175,11 +175,10 @@ test.describe(KAPITEL, () => {
     await fuelle(page, 'post', `/api/incidents/${demo.id}/vehicles/${weg.id}/stand-down`);
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/fahrzeuge?ansicht=liste`);
+    // Eben selbst entlassen: der Block klappt von selbst auf und bietet „Rückgängig“ bis zum
+    // Ende der Frist (LLH-2325).
     const block = page.locator('[data-lfh="entlassen-block"]');
-    await block.getByText('Entlassen (1)').click();
-    await expect(
-      block.getByRole('button', { name: 'Erneut disponieren: Musterstadt 19-1' }),
-    ).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Rückgängig: Musterstadt 19-1' })).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(block, KAPITEL, 'entlassen');
   });

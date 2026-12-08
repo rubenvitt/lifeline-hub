@@ -24,7 +24,12 @@ bleiben bei 409; der Client sperrt das Streichen der abschließenden Entlassung
 Entlassung dieses Entlassens (Quelle `disposition`, Grund „Entlassung zurückgenommen“), nachdem
 die Person wieder aktiv ist: die Periode davor ist wieder offen, eine neue entsteht nicht. Ist
 die Zeitachse der Person seit dem Entlassen berichtigt (ein Ereignis seitdem gestrichen oder
-erfasst, auch vor der Entlassung), ist es 409, und nichts kommt zurück. „Zeit berichtigen“ (LLH-1455, `zeitachse::repo::berichtige_tx`,
+erfasst, auch vor der Entlassung), ist es 409, und nichts kommt zurück. Den Vorzustand jedes
+Entlassens (Person, Fahrzeug, Material) hält seit LLH-2325 die Zeile (`entlassung_vorzustand`,
+`entlassung::merke_vorzustand_tx`; Beenden, erneutes Disponieren und Rücknahme leeren ihn): die
+Rücknahme geht ohne Body, die Listen nennen `ruecknahme_bis`, und `useEigeneRuecknahme` zeigt
+„Rückgängig“ im Block „Entlassen“ und im Paneel „Aus dem Einsatz“, solange die Frist läuft und
+die angemeldete Person entlassen hat. „Zeit berichtigen“ (LLH-1455, `zeitachse::repo::berichtige_tx`,
 Routen `…/zeitachse/{zid}/berichtigen`) streicht ein Ereignis und schreibt es mit gleicher Art,
 Quelle `nachtrag` und der alten Notiz zum neuen Zeitpunkt neu, in einer Transaktion; die
 Perioden-Regeln gelten nur am Ergebnis (`perioden::ersetze`). Die Kopien folgen den bisherigen

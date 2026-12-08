@@ -567,7 +567,7 @@ describe('EinsatzkraftPage – Aus dem Einsatz (3.4)', () => {
     expect(screen.getByRole('button', { name: 'Erneut disponieren' })).toBeVisible();
   });
 
-  it('Rückgängig nimmt mit dem Vorzustand zurück statt neu zu disponieren', async () => {
+  it('Rückgängig nimmt ohne Body zurück statt neu zu disponieren (LLH-2325)', async () => {
     renderAnsicht();
     entlassenAntwortet();
     let reaktiviert = false;
@@ -578,7 +578,7 @@ describe('EinsatzkraftPage – Aus dem Einsatz (3.4)', () => {
       }),
       http.post('/api/incidents/7/personnel/10/stand-down/undo', async ({ request }) => {
         requests.push(`POST ${new URL(request.url).pathname}`);
-        bodies.push(await request.json());
+        bodies.push(await request.text());
         serverState = { aktiv: [kraft()], entlassene: [] };
         return HttpResponse.json({ personal: kraft(), ausgelassen: [] });
       }),
@@ -588,11 +588,64 @@ describe('EinsatzkraftPage – Aus dem Einsatz (3.4)', () => {
     await waitFor(() =>
       expect(requests).toContain('POST /api/incidents/7/personnel/10/stand-down/undo'),
     );
-    expect(bodies).toContainEqual(VORZUSTAND);
+    // Den Vorzustand hält der Server an der Zeile (LLH-2325).
+    expect(bodies).toContain('');
     const kopf = screen.getByRole('heading', { level: 1 });
     await waitFor(() => expect(within(kopf).queryByText('entlassen')).toBeNull());
     expect(reaktiviert).toBe(false);
     expect(screen.queryByText(/zurück, ohne/)).toBeNull();
+  });
+
+  /**
+   * LLH-2325: Nach dem Hinweis bleibt der Rückweg im Paneel „Aus dem Einsatz“, solange die Frist
+   * läuft und ich selbst entlassen habe; „Erneut disponieren“ steht erst danach.
+   */
+  it('bietet „Rückgängig“ im Paneel „Aus dem Einsatz“, solange die Frist läuft (LLH-2325)', async () => {
+    const admin = adminFixture();
+    const bis = dayjs.utc().add(5, 'minute').format('YYYY-MM-DD HH:mm:ss');
+    renderAnsicht('/einsaetze/7/personal/10', {
+      aktiv: [],
+      entlassene: [
+        kraft({
+          beendet_at: minutesAgo(1),
+          beendet_als: 'entlassen',
+          beendet_von: admin.id,
+          ruecknahme_bis: bis,
+        }),
+      ],
+    });
+    let gesendet = false;
+    server.use(
+      http.post('/api/incidents/7/personnel/10/stand-down/undo', () => {
+        gesendet = true;
+        serverState = { aktiv: [kraft()], entlassene: [] };
+        return HttpResponse.json({ personal: kraft(), ausgelassen: [] });
+      }),
+    );
+    const knopf = await screen.findByRole('button', { name: 'Rückgängig' });
+    expect(knopf.parentElement?.parentElement).toHaveTextContent(/bis \d{2}:?\d{2}/);
+    expect(screen.queryByRole('button', { name: 'Erneut disponieren' })).toBeNull();
+    await userEvent.click(knopf);
+    await waitFor(() => expect(gesendet).toBe(true));
+    const kopf = screen.getByRole('heading', { level: 1 });
+    await waitFor(() => expect(within(kopf).queryByText('entlassen')).toBeNull());
+  });
+
+  it('bietet nach Ablauf der Frist nur „Erneut disponieren“ (LLH-2325)', async () => {
+    const admin = adminFixture();
+    renderAnsicht('/einsaetze/7/personal/10', {
+      aktiv: [],
+      entlassene: [
+        kraft({
+          beendet_at: minutesAgo(11),
+          beendet_als: 'entlassen',
+          beendet_von: admin.id,
+          ruecknahme_bis: minutesAgo(1),
+        }),
+      ],
+    });
+    expect(await screen.findByRole('button', { name: 'Erneut disponieren' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
   });
 
   it('nennt im Seitenhinweis, was die Rücknahme ausgelassen hat', async () => {

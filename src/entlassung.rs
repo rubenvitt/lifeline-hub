@@ -104,9 +104,102 @@ pub fn is_in_ruecknahme_frist(entlassen_at: &str, jetzt: &str) -> bool {
         .is_some_and(|grenze| jetzt <= grenze.as_str())
 }
 
+/// Bis wann die Rücknahme eines Entlassens gelingt (LLH-2325): Ende der Frist ab `beendet_at`,
+/// nur an einer entlassenen Zeile, deren Vorzustand der Server hält ([`merke_vorzustand_tx`]).
+/// Ein Entlassen ohne gemerkten Vorzustand (Vollzug einer Ablösung, Bestand vor LLH-2325) hat
+/// keinen Rückweg an der Zeile.
+pub fn ruecknahme_bis(
+    hat_vorzustand: bool,
+    beendet_at: Option<&str>,
+    beendet_als: Option<&str>,
+) -> Option<String> {
+    if !hat_vorzustand || beendet_als != Some(BeendetAls::Entlassen.as_str()) {
+        return None;
+    }
+    crate::zeit::plus_minuten(beendet_at?, RUECKNAHME_FRIST_MINUTEN)
+}
+
+/// Die Tabellen, deren Zeile den Vorzustand ihres letzten Entlassens hält (LLH-2325, Spalte
+/// `entlassung_vorzustand`, Migration 0437). Das Entlassen schreibt ihn, jedes Beenden,
+/// erneute Disponieren und die Rücknahme leeren ihn. So bleibt der Rückweg die ganzen
+/// [`RUECKNAHME_FRIST_MINUTEN`] erreichbar, nicht nur solange der Hinweis des Clients steht, und
+/// die Rücknahme prüft nur, was der Server selbst geschrieben hat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VorzustandTabelle {
+    Personal,
+    Fahrzeug,
+    Material,
+}
+
+impl VorzustandTabelle {
+    /// Tabellenname, eine Konstante (nie Eingabe).
+    const fn tabelle(self) -> &'static str {
+        match self {
+            Self::Personal => "einsatz_personal",
+            Self::Fahrzeug => "einsatz_fahrzeug",
+            Self::Material => "einsatz_material",
+        }
+    }
+}
+
+/// Merkt den Vorzustand eines Entlassens an der Zeile, in der Transaktion des Entlassens.
+pub async fn merke_vorzustand_tx<T: serde::Serialize>(
+    conn: &mut sqlx::SqliteConnection,
+    tabelle: VorzustandTabelle,
+    einsatz_id: i64,
+    id: i64,
+    vorzustand: &T,
+) -> Result<(), crate::error::AppError> {
+    let json = serde_json::to_string(vorzustand)
+        .map_err(|e| crate::error::AppError::Internal(format!("Vorzustand: {e}")))?;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE {} SET entlassung_vorzustand = ? WHERE id = ? AND einsatz_id = ?",
+        tabelle.tabelle()
+    )))
+    .bind(json)
+    .bind(id)
+    .bind(einsatz_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Der gemerkte Vorzustand des letzten Entlassens; `None`, wenn keiner gemerkt ist (die
+/// Rücknahme nimmt dann den Body des Clients, sonst lehnt der Riegel ab). Ein unlesbarer Wert
+/// zählt wie keiner.
+pub async fn gemerkter_vorzustand<T: serde::de::DeserializeOwned>(
+    pool: &sqlx::SqlitePool,
+    tabelle: VorzustandTabelle,
+    einsatz_id: i64,
+    id: i64,
+) -> Result<Option<T>, crate::error::AppError> {
+    let json: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT entlassung_vorzustand FROM {} WHERE id = ? AND einsatz_id = ?",
+        tabelle.tabelle()
+    )))
+    .bind(id)
+    .bind(einsatz_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(json.flatten().and_then(|j| serde_json::from_str(&j).ok()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ruecknahme_bis_nur_mit_gemerktem_vorzustand() {
+        let e = Some("2026-12-08 18:00:00");
+        assert_eq!(
+            ruecknahme_bis(true, e, Some("entlassen")).as_deref(),
+            Some("2026-12-08 18:10:00")
+        );
+        assert_eq!(ruecknahme_bis(false, e, Some("entlassen")), None);
+        assert_eq!(ruecknahme_bis(true, e, Some("storniert")), None);
+        assert_eq!(ruecknahme_bis(true, None, Some("entlassen")), None);
+        assert_eq!(ruecknahme_bis(true, e, None), None);
+    }
 
     #[test]
     fn ruecknahme_frist_endet_nach_zehn_minuten() {

@@ -205,7 +205,9 @@ Für Einsatzverwaltung und Führungspersonal, wenn ein Posten den Einsatz verlä
    dem Handy ebenso im Menü der Karte. Eine Rückfrage gibt es nicht.
 2. Der Posten verlässt die Liste. Der Hinweis unten bietet einige Sekunden lang „Rückgängig“: Es
    holt den Posten mit Menge, Status und Ort zurück. Nimmt der Ort ihn nicht mehr auf, nennt ihn
-   ein Hinweis über der Liste.
+   ein Hinweis über der Liste. Danach steht „Rückgängig“ zehn Minuten lang im Block „Aus dem
+   Einsatz genommen“ am Posten, daneben die Uhrzeit, bis zu der es geht; der Block klappt dafür
+   auf. Das gilt nur für die Person, die ihn herausgenommen hat.
 3. Unter der Liste „Aus dem Einsatz genommen“ aufklappen. Dort stehen alle herausgenommenen
    Posten mit Menge und Zeitpunkt.
 
