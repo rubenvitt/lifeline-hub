@@ -1852,7 +1852,12 @@ const LAGEBILD_GLOBAL: ReadonlySet<unknown> = new Set<unknown>(LAGEBILD_OFFLINE.
  * still auf der Platte, es muss hier aufgenommen werden. `ohne_system` ist der Schalter der
  * Vorgabe-Ansicht (Systemeinträge aus, kwc2yszv D6), keine freie Eingabe.
  */
-const ETB_FESTE_FILTERFELDER: ReadonlySet<string> = new Set(['typ', 'limit', 'ohne_system']);
+const ETB_FESTE_FILTERFELDER: ReadonlySet<string> = new Set([
+  'typ',
+  'limit',
+  'ohne_system',
+  'ordnung',
+]);
 
 /**
  * Ist dieser ETB-Key eine feste Ansicht? Liste (`['etb', id, filter]`), Zähler

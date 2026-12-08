@@ -2144,7 +2144,7 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
     );
   });
 
-  it('auch die Einsatzleitung findet im Menü nur die Druckansicht (LFH-960)', async () => {
+  it('auch die Einsatzleitung findet im Menü keinen Abschluss, nur Druck und Ordnung (LFH-960)', async () => {
     setzeViewportBreite(390);
     setup();
     await kopf();
@@ -2162,7 +2162,7 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
       within(menue)
         .getAllByRole('menuitem')
         .map((e) => e.textContent),
-    ).toEqual(['Druckansicht']);
+    ).toEqual(['Druckansicht', 'Nach Nr. ordnen', 'Nach Zeit ordnen']);
   });
 
   it('die Filter stehen hinter „Filter“ und klappen auf', async () => {

@@ -25,6 +25,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
  * 4. **Höhe ohne Bildlauf.** Wächst oder schrumpft die Liste, ohne dass gerollt wird, misst ein
  *    `ResizeObserver` „am Ende“ neu; in der Öffnungsphase hält er die Seite am Ende (LLH-1833).
  *
+ * Zwei Kennungen für Listen, deren Zeilen nicht nur an den Rändern wechseln (ETB nach
+ * Ereigniszeit, LLH-2289): `bestand` lässt am Ende auch dann mitlaufen, wenn eine Zeile mitten in
+ * der Liste dazukommt, und `start` beginnt den Lauf neu wie beim Öffnen (Umschalten der Ordnung).
+ *
  * Gemessen wird nur in Effekten, im Bildlauf-Zuhörer und im Beobachter, nie im Render.
  */
 
@@ -69,6 +73,19 @@ interface Optionen {
   kopfImFenster?: boolean;
   /** Beim Öffnen nicht ans Ende rollen, etwa weil ein Sprungziel selbst rollt. */
   ohneStartlauf?: boolean;
+  /**
+   * Kennung des gezeigten Bestands, etwa die Zahl der Zeilen. Ändert sie sich, während die Seite am
+   * Ende steht und das Fenster den Kopf hält, hält die Seite die Unterkante wie beim Mitlaufen:
+   * eine Zeile, die mitten in der Liste dazukommt (ETB nach Ereigniszeit, ein Nachtrag), schöbe
+   * sonst alles Sichtbare um ihre Höhe nach unten, und die Seite stünde nicht mehr am Ende. Ohne
+   * Angabe zählen nur die Ränder (Listen, die nur oben und unten wachsen).
+   */
+  bestand?: string | number;
+  /**
+   * Kennung der Ansicht. Wechselt sie, beginnt der Lauf neu wie beim Öffnen (Punkt 1, mit
+   * Öffnungsphase), sobald die Liste steht — auch wenn die Seite vorher hochgerollt war.
+   */
+  start?: string;
   /**
    * Wo das Ende liegt, wenn unter der Liste noch etwas steht (ETB: Hinweise zu vorgemerkten
    * Einträgen): die
@@ -130,6 +147,8 @@ export function useFunkprotokollLauf({
   aelteste,
   ohneStartlauf = false,
   kopfImFenster = true,
+  bestand,
+  start,
   ende,
 }: Optionen): { amEnde: boolean; zumEnde: () => void } {
   // Über einen Ref gelesen: die Seite baut das Objekt je Render neu, die Rückrufe bleiben stabil.
@@ -221,15 +240,22 @@ export function useFunkprotokollLauf({
    * Lesestelle: die nächste Änderung braucht den Anker VOR sich, und ein Bildlauf-Ereignis kommt
    * nicht, wenn sich nur der Inhalt ändert.
    */
-  const vorige = useRef({ juengste, aelteste, kopfImFenster });
+  const vorige = useRef({ juengste, aelteste, kopfImFenster, bestand });
+  const startGesehen = useRef(start);
   useLayoutEffect(() => {
+    // Eine neue Ansicht beginnt wie beim Öffnen, sobald sie steht (auch wenn sie erst lädt).
+    if (startGesehen.current !== start) {
+      startGesehen.current = start;
+      gestartet.current = false;
+    }
     // Erst, wenn die Liste steht UND gezeichnet ist: eine Seite, die noch ihr Skelett zeigt
     // (Einsatz lädt nach der Liste), verbrauchte sonst den Startlauf an der falschen Höhe.
     if (!bereit || wurzel.current == null) return;
     const neueJuengste = vorige.current.juengste !== juengste;
     const neueAelteste = vorige.current.aelteste !== aelteste;
+    const neuerBestand = vorige.current.bestand !== bestand;
     const kopfVorher = vorige.current.kopfImFenster;
-    vorige.current = { juengste, aelteste, kopfImFenster };
+    vorige.current = { juengste, aelteste, kopfImFenster, bestand };
     let rahmen = 0;
     if (!gestartet.current) {
       // 1. Öffnen am Ende — einmal. Ein zweiter Rahmen fängt Gruppen, deren Höhe der Browser erst
@@ -245,8 +271,9 @@ export function useFunkprotokollLauf({
         amEndeRef.current = istAmEnde(endeRef.current);
         setAmEnde(amEndeRef.current);
       }
-    } else if (amEndeRef.current && kopfVorher && (neueJuengste || neueAelteste)) {
-      // 2. Mitlaufen: stand die Seite am Ende, folgt sie der neuen jüngsten Zeile.
+    } else if (amEndeRef.current && kopfVorher && (neueJuengste || neueAelteste || neuerBestand)) {
+      // 2. Mitlaufen: stand die Seite am Ende, folgt sie der neuen jüngsten Zeile — oder hält die
+      // Unterkante, wenn mitten in der Liste eine Zeile dazukam (`bestand`).
       rolleAnsEnde(endeRef.current);
     } else if (neueAelteste && anker.current) {
       // 3. Anker: die Lesestelle bleibt am Schirm.
@@ -259,7 +286,7 @@ export function useFunkprotokollLauf({
     }
     anker.current = obersteSichtbare(wurzel.current);
     return () => cancelAnimationFrame(rahmen);
-  }, [bereit, juengste, aelteste, kopfImFenster, ohneStartlauf, wurzel, zumEnde]);
+  }, [bereit, juengste, aelteste, kopfImFenster, bestand, start, ohneStartlauf, wurzel, zumEnde]);
 
   return { amEnde, zumEnde };
 }
