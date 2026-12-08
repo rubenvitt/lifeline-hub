@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { umschalten, zusammenfassung, zustand } from './rechteBaum';
+import { umschalten, zusammenfassung, zustand } from './rechteMenge';
 
 const ETB_ERFASSEN = 'module:etb:record';
 const ETB_SCHREIBEN = 'module:etb:write';
@@ -9,7 +9,7 @@ const LAGEBERICHTE = 'module:lageberichte:write';
 /** Eine Gruppe wie die Kopfzeile „Lage · Schreiben“ der Matrix. */
 const LAGE = { rechte: [LAGEKARTE, LAGEBERICHTE] };
 
-describe('rechteBaum', () => {
+describe('rechteMenge', () => {
   it('Gruppe an schaltet alle ihre Rechte an', () => {
     const menge = umschalten(LAGE, new Set());
     expect([...menge].sort()).toEqual([LAGEBERICHTE, LAGEKARTE]);

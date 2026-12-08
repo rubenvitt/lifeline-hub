@@ -16,7 +16,7 @@ import {
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep einsatzrollen`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   rolle-anlegen.png  frontend/src/admin/einsatzrollen/RechteMatrix.tsx,
- *                      frontend/src/admin/einsatzrollen/rechteBaum.ts (Kategorien, Teilzustand),
+ *                      frontend/src/admin/einsatzrollen/rechteMenge.ts (Kategorien, Teilzustand),
  *                      frontend/src/einsatz/modulRegistry.ts (Kategorien und Module)
  *   rolle-zuweisen.png frontend/src/pages/MitgliederAbschnitt.tsx (Rollenauswahl),
  *                      frontend/src/einsatz/rollenOption.tsx, frontend/src/einsatz/rollenVokabular.ts

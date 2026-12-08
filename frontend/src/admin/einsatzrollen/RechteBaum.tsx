@@ -2,7 +2,7 @@ import { Checkbox } from 'antd';
 import { useRollen } from '../../components/instrument';
 import type { EinsatzRecht } from '../../einsatz/rechte';
 import { EINSATZ_RECHT, RECHTE_GRUPPE } from '../../einsatz/rollenVokabular';
-import { umschalten, zustand, type BaumGruppe, type Rechtemenge } from './rechteBaum';
+import { umschalten, zustand, type BaumGruppe, type Rechtemenge } from './rechteMenge';
 
 /**
  * Baum der Rechte auf den Einsatz (LLH-2282, Entwurf §10): je Gruppe des Katalogs ein Kästchen,

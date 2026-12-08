@@ -3,7 +3,7 @@ import { Button, Checkbox } from 'antd';
 import { IconChevronRechts, IconChevronRunter } from '../../icons';
 import { useRollen } from '../../components/instrument';
 import { MODUL_STUFE_NAME } from '../../einsatz/rollenVokabular';
-import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './rechteBaum';
+import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './rechteMenge';
 
 /**
  * Matrix der Modulrechte einer Einsatzrolle (LLH-2282, Entwurf §10): Zeilen sind die Module nach

@@ -40,7 +40,7 @@ import type { IncidentRole, IncidentRoleBody, PermissionCatalog } from '../../ap
 import { STAMMDATEN_RECHTE_TEXT } from '../../stammdaten/rechteText';
 import RechteBaum from './RechteBaum';
 import RechteMatrix from './RechteMatrix';
-import { baumGruppen, inKatalogFolge, matrixKategorien, zusammenfassung } from './rechteBaum';
+import { baumGruppen, inKatalogFolge, matrixKategorien, zusammenfassung } from './rechteMenge';
 
 /**
  * Verwaltung → Stammdaten → Einsatzrollen (LLH-2282, Entwurf §10,
