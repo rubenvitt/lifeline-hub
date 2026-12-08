@@ -20,6 +20,9 @@ Für Einsatzverwaltung und Führungspersonal:
 
 1. In „Dokumente“ „QR-Code für Externe“ wählen. Die Anzeige füllt den Bildschirm: der Code, der
    Name des Einsatzes und „neuer Code in“ mit der Zeit bis zum nächsten Code.
+
+   ![QR-Anzeige mit dem Code, dem Einsatznamen, der Zeit bis zum nächsten Code und einer eingegangenen Datei vom Bauhof](../bilder/dateien-von-externen/qr-anzeige.png)
+
 2. Rechts steht unter „Eingegangen“ jede Datei, die seit dem Öffnen von Externen kam, mit Stelle,
    Zeit und Dateiname.
 3. „Schließen“ wählen, wenn keine Dateien mehr erwartet werden. Der zuletzt gezeigte Code nimmt
@@ -32,6 +35,9 @@ Für Einsatzverwaltung und Führungspersonal:
    Dateien senden“, ohne Anmeldung.
 2. „Name“ und „Stelle“ eintragen, bei Bedarf einen „Hinweis“.
 3. „Foto aufnehmen“ oder „Datei wählen“; mehrere Dateien gehen.
+
+   ![Seite „Fotos und Dateien senden“ am Handy mit Name, Stelle, Hinweis und einem gewählten Foto](../bilder/dateien-von-externen/extern-senden.png)
+
 4. „Senden“ wählen. Jede Datei zeigt ihren Fortschritt, danach steht „Danke, angekommen.“ Mit
    „Weitere Datei senden?“ geht es mit denselben Angaben weiter.
 

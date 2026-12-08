@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test';
+import { request, type APIRequestContext } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 import { waehleIn } from '../auswahl-kern';
 import {
@@ -7,6 +7,7 @@ import {
   demoEinsatz,
   expect,
   fotografiere,
+  fuelle,
   test,
   uhrAnhalten,
 } from './kern';
@@ -18,11 +19,13 @@ import {
  * (`pnpm doku:bilder --grep dokumente`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   dokumente.png         frontend/src/pages/DokumentePage.tsx
  *   dokument-ablegen.png  frontend/src/dokumente/DokumentAblegenModal.tsx
+ *   eingang.png           frontend/src/dokumente/eingang/EingangFlaeche.tsx
  *
  * Füllung (D3): der Demo-Einsatz hat keine Dokumente. Ein Lageplan (PDF, Bezug auf den Abschnitt
  * Sanitätsdienst), ein Befehl (PDF) und ein Foto (PNG) werden über die API abgelegt, jeweils nur,
  * wenn es sie noch nicht gibt (ein Lauf aller Kapitel teilt eine Datenbank). Im Dialog wird nur
- * ausgefüllt, nicht abgelegt.
+ * ausgefüllt, nicht abgelegt. Für den Eingang (LLH-2292) schickt eine externe Stelle über eine
+ * QR-Anzeige ein Foto; die Anzeige wird danach gesperrt.
  */
 
 const KAPITEL = 'dokumente';
@@ -170,5 +173,48 @@ test.describe(KAPITEL, () => {
     await dialog.getByRole('combobox', { name: 'Kategorie' }).blur();
     await page.mouse.move(0, 0);
     await fotografiere(dialog, KAPITEL, 'dokument-ablegen');
+  });
+
+  test('Eingang mit einem Foto von extern', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    const basis = `/api/incidents/${demo.id}/document-inbox`;
+    const DATEI = 'Pegel Mühlbach.png';
+    const stand = (await (await page.request.get(basis)).json()) as {
+      items: { file_name: string | null; status: string }[];
+    };
+    if (!stand.items.some((e) => e.file_name === DATEI && e.status === 'open')) {
+      const anzeige = await fuelle<{ display_id: number; code: string }>(
+        page,
+        'post',
+        `${basis}/displays`,
+      );
+      // Die externe Stelle hat keine Sitzung: eigener Kontext, der Code geht als Bearer.
+      const extern = await request.newContext({ baseURL: test.info().project.use.baseURL });
+      const antwort = await extern.post('/api/external/v1/document-inbox', {
+        headers: { Authorization: `Bearer ${anzeige.code}` },
+        multipart: {
+          sender_name: 'J. Beispiel',
+          sender_unit: 'Polizei Musterstadt',
+          note: 'Pegel an der Brücke, Zufahrt Nordseite überflutet',
+          file: { name: DATEI, mimeType: 'image/png', buffer: fotoPng() },
+        },
+      });
+      expect(antwort.ok(), `Eingang von extern: ${antwort.status()} ${await antwort.text()}`).toBe(
+        true,
+      );
+      await extern.dispose();
+      await fuelle(page, 'post', `${basis}/displays/${anzeige.display_id}/lock`);
+    }
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/dokumente`);
+    const eingang = page.getByRole('region', { name: /^Eingang \(\d+\)$/ });
+    await expect(eingang.getByText('Extern: J. Beispiel, Polizei Musterstadt')).toBeVisible();
+    const vorschau = eingang.locator('img').first();
+    await expect
+      .poll(() => vorschau.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0))
+      .toBe(true);
+    await page.mouse.move(0, 0);
+    await fotografiere(eingang, KAPITEL, 'eingang');
   });
 });

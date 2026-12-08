@@ -55,6 +55,9 @@ Für Einsatzverwaltung und Führungspersonal:
 1. In „Dokumente“ steht über der Liste „Eingang“ mit der Zahl der offenen Eingänge, solange
    welche da sind. Jede Zeile nennt Zeit, Herkunft („Extern: Name, Stelle“ bei Externen), Datei
    und Hinweis; Bilder mit einem Vorschaubild.
+
+   ![Eingang mit einem Foto von extern, Herkunft, Hinweis und den Knöpfen Übernehmen und Verwerfen](../bilder/dokumente/eingang.png)
+
 2. „Übernehmen“ wählen. Es öffnet sich „Dokument ablegen“ mit dem Dateinamen als „Titel“; die
    Herkunft und der Hinweis stehen darüber.
 3. „Kategorie“ wählen, Titel und Bezug bei Bedarf anpassen und „Ablegen“ wählen. Das Dokument
