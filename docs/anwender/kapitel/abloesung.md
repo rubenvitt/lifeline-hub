@@ -16,7 +16,7 @@ Die Führung sieht hier auch, welche Einheiten im Einsatz noch keine Schicht hab
 Einheit welche ablöst, und hält den Vollzug fest. Wer das Modul sieht, erfährt ohne Blick auf die
 Seite, wenn die geplante ablösende Einheit alarmiert ist, eintrifft oder abgerufen wird und wenn
 kurz vor der Fälligkeit noch keine geplant ist. Schichten beginnen, ändern und vollziehen dürfen
-Einsatzleitung und Führungspersonal.
+Einsatzverwaltung und Führungspersonal.
 
 Unter „Schichtplan“ plant die Führung im Voraus, wer wann an welchem Posten steht: je Einheit,
 Unfallhilfsstelle und Pause eine Zeile, die Zeit läuft nach rechts. Ein Einsatz der Art
@@ -69,13 +69,13 @@ Ansicht.
 
    ![Ansicht „Ohne Schicht“: Betreuungsgruppe alarmiert mit „Schicht beginnen“, 2. Rettungsstaffel eingetroffen und als Ablöser für den Sanitätszug Musterstadt geplant](../bilder/abloesung/ohne-schicht.png)
 
-3. Einsatzleitung und Führungspersonal wählen an der Zeile „Schicht beginnen“. Der Dialog öffnet mit
+3. Einsatzverwaltung und Führungspersonal wählen an der Zeile „Schicht beginnen“. Der Dialog öffnet mit
    der Einheit schon gewählt; weiter wie unter „Eine Schicht beginnen“ ab Schritt 3. Danach
    verschwindet die Zeile.
 
 ### Eine Schicht beginnen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. „Schicht beginnen“ wählen.
 2. Unter „Einheit“ eine Einheit ohne laufende Schicht wählen.
@@ -91,7 +91,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Ablösung vollziehen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte „Ablösung vollziehen“ wählen. Der Knopf steht auf der Karte, sobald die Ablösung
    ansteht (Vorwarnzeit erreicht oder eine ablösende Einheit eingetroffen); vorher liegt
@@ -119,7 +119,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Die Besatzung wechseln
 
-Für Einsatzleitung und Führungspersonal, wenn das Fahrzeug vor Ort bleibt und nur die Mannschaft
+Für Einsatzverwaltung und Führungspersonal, wenn das Fahrzeug vor Ort bleibt und nur die Mannschaft
 getauscht wird:
 
 1. Auf der Karte „Ablösung vollziehen“ wählen (vor der Vorwarnzeit im Menü „Aktionen zu …“).
@@ -145,7 +145,7 @@ getauscht wird:
 
 ### Ablösung planen und Schichtlänge ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte das Menü „Aktionen zu …“ (drei Punkte) öffnen.
 2. „Ablösung planen“ wählen. Mit „Ganze Einheit“ unter „Ablösende Einheiten“ eine oder mehrere
@@ -173,7 +173,7 @@ Schicht folgt wieder dem Plan.
 
 Die Vorgaben der Ablösung stehen an einem Ort: in den Einstellungen des Einsatzes, Reiter
 „Ablösung“. Von der Seite Ablösung führt „Vorgaben“ im Kopf der Seite dorthin (auf schmalen
-Bildschirmen unter „Weitere“). Für Einsatzleitung und Führungspersonal:
+Bildschirmen unter „Weitere“). Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Paneel „Schichtlänge je Abschnitt“ beim Abschnitt den Stift wählen.
 
@@ -188,7 +188,7 @@ Schichtplan (Kapitel [Einstellungen des Einsatzes und Module](einsatz-einstellun
 
 ### Den Schichtplan führen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Ablösung die Ansicht „Schichtplan“ wählen (auf dem Handy „Plan“). Über „6 h“, „12 h“
    oder „Einsatz“ die gezeigte Zeitspanne wählen; die senkrechte Linie steht auf jetzt. Daneben
@@ -275,7 +275,7 @@ Hat die Einheit Blöcke im Schichtplan, steht auf ihrer Karte statt der Schichtl
 steht dort „Laut Plan · Posten endet“. Ist für die Schicht ausdrücklich eine Ablösung geplant,
 führt diese Planung (Ablauf „Ablösung planen und Schichtlänge ändern“).
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Auf der Karte „Ablösung vollziehen“ wählen (vor der Vorwarnzeit im Menü „Aktionen zu …“). Unter
    „Art“ steht „Laut Plan“; darunter, wann der
@@ -291,7 +291,7 @@ Posten, steht „Ganze Einheit“ ohne ablösende Einheit bereit, und der Knopf 
 
 ### An der UHS wechseln
 
-Blöcke an einer Unfallhilfsstelle wechseln im Schichtplan selbst. Für Einsatzleitung und
+Blöcke an einer Unfallhilfsstelle wechseln im Schichtplan selbst. Für Einsatzverwaltung und
 Führungspersonal mit den Modulen Personal und Unfallhilfsstellen:
 
 1. Im Schichtplan den Block öffnen und „Wechsel vollziehen“ wählen.
@@ -304,7 +304,7 @@ Unter „Vollzogen“ steht jeder Wechsel des Blocks mit „Zurücknehmen“.
 
 ### In der Pause wechseln
 
-Blöcke in der Zeile „Pause“ wechseln ebenfalls im Schichtplan. Für Einsatzleitung und
+Blöcke in der Zeile „Pause“ wechseln ebenfalls im Schichtplan. Für Einsatzverwaltung und
 Führungspersonal mit dem Modul Personal:
 
 1. Im Schichtplan den Pausenblock öffnen und „Wechsel vollziehen“ wählen.
@@ -321,7 +321,7 @@ Unter „Vollzogen“ steht jeder Wechsel des Blocks mit „Zurücknehmen“.
 
 Über dem Schichtplan steht in einer Zeile hinter „Wechsel“ je Zeitpunkt der nächsten 24 Stunden ein
 Knopf, etwa „1400 · 3 Wechsel“. Ein Zeitpunkt, an dem noch etwas offen ist, obwohl er vorbei ist,
-trägt „überfällig“. Für Einsatzleitung und Führungspersonal:
+trägt „überfällig“. Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Knopf des Zeitpunkts wählen. Darunter steht jeder Wechsel mit Posten, Art („Schichtwechsel“,
    „Posten beginnt“, „Posten endet“, „Wechsel an der UHS“, „Pause beginnt“, „Pause endet“) und
@@ -338,7 +338,7 @@ eines Zeitpunkts führen mit „Öffnen“ direkt zu diesem Knopf.
 
 ### Einen Schichtplan einlesen
 
-Für Einsatzleitung und Führungspersonal mit Freigabe des Moduls Personal, wenn der Plan schon in
+Für Einsatzverwaltung und Führungspersonal mit Freigabe des Moduls Personal, wenn der Plan schon in
 einer Tabelle steht, etwa aus der Helferplanung der Gliederung:
 
 1. In der Ansicht „Schichtplan“ unter „Mehr“ „Schichtplan einlesen“ wählen.
@@ -362,7 +362,7 @@ schon im Plan steht, bleibt, nur Neues kommt dazu. Ist nichts neu, steht „Kein
 
 ### Helfer des Plans führen
 
-Für Einsatzleitung und Führungspersonal mit Freigabe des Moduls Personal. Helfer sind Personen ohne
+Für Einsatzverwaltung und Führungspersonal mit Freigabe des Moduls Personal. Helfer sind Personen ohne
 Stammdatensatz, die nur in diesem Plan stehen, etwa von einer anderen Organisation:
 
 1. In der Ansicht „Schichtplan“ „Helfer“ wählen. Statt des Rasters steht die Liste der Helfer des
@@ -383,7 +383,7 @@ gesperrt“, ohne Schreibrecht am Einsatz lässt sie sich nur lesen.
 
 ### Den Schichtplan drucken
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Ansicht „Schichtplan“ im Kopf der Seite „Druckansicht“ wählen; auf schmalen Bildschirmen
    steht der Punkt unter „Weitere“. Die „Schichtplan – Druckansicht“ öffnet sich.
@@ -917,7 +917,7 @@ neu, 1 Einheit neu.“, eine neue Einheit dazu mit „Einheit … gebildet“.
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Ablösung sieht. Schichten beginnen, ändern, vollziehen und zurücknehmen
-und Vorgaben setzen dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel
+und Vorgaben setzen dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel
 [Rechte im Einsatz](rechte-im-einsatz.md)). Ohne Schreibrecht ist „Schicht beginnen“ gesperrt, und
 die Karten zeigen keine Aktionen. Schichten und Schichtplan hält die App für die Arbeit ohne Netz
 vor, die Druckansicht des Schichtplans und die Telefonnummern der Helfer nicht: in der Spalte

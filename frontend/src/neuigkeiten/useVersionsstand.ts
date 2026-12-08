@@ -4,7 +4,11 @@ import { globalKeys } from '../api/queryKeys';
 import type { VersionsstandAnzeige } from '../api/types';
 import { istVersionVor } from './version';
 
-/** Der Versionsstand der Instanz. Ohne Netz bleibt er leer; dann gibt es keinen Hinweis. */
+/**
+ * Der Versionsstand der Instanz mit dem Lesestand der angemeldeten Person (LLH-2286). Ohne Netz
+ * bleibt er leer; dann gibt es keinen Hinweis. Beim Abmelden leert `lagebildLoeschen` den Cache,
+ * eine andere Person im selben Tab sieht also nie einen fremden Lesestand.
+ */
 export function useVersionsstand() {
   return useQuery({
     queryKey: globalKeys.versionsstand(),

@@ -51,6 +51,8 @@ pub(crate) use verlaesst_instanz_sql;
 /// „Eingabegrenzen“). Gleich [`crate::externe_stelle::BEZEICHNUNG_MAX`]: jede Stelle aus dem
 /// Katalog passt hinein. Geprüft nur beim Ändern; ein längerer Altwert bleibt stehen.
 pub const MELDENDE_STELLE_MAX: usize = 200;
+/// Grund des Notwegs zur Einsatzleitung, in Zeichen (LLH-2283, D2).
+pub const NOTWEG_GRUND_MAX: usize = 500;
 
 /// Einsatz-Rolle: voller Zugriff + Einsatz-Administration (anlegen/abschließen/Personen).
 pub const EINSATZ_ROLLE_LEITUNG: &str = EinsatzRolle::Einsatzleitung.as_str();

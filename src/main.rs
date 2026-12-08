@@ -6,7 +6,6 @@ use lifeline_hub::db;
 use lifeline_hub::live::LiveHub;
 use lifeline_hub::verbindung;
 use std::path::Path;
-use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -19,14 +18,19 @@ async fn main() -> anyhow::Result<()> {
         .buffered_lines_limit(16 * 1024)
         .lossy(true)
         .finish(std::io::stdout());
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(ausgabe)
-        .init();
-
+    // Die Config zuerst: sie trägt Log-Format und Collector (LLH-2522). Ohne
+    // `OTEL_EXPORTER_OTLP_ENDPOINT` ist es dasselbe Log wie bisher, ohne Traces. Der Wächter
+    // schickt offene Spans beim Ende von `main`, vor dem Log-Wächter.
     let config = Config::parse();
+    let _telemetrie = lifeline_telemetry::init(
+        &lifeline_telemetry::Settings {
+            otlp_endpoint: config.otel_exporter_otlp_endpoint.clone(),
+            service_name: config.otel_service_name.clone(),
+            log_format: config.log_format,
+            span_targets: &["lifeline_hub"],
+        },
+        ausgabe,
+    );
     // Netz unter den ausdrücklichen Rechten (LLH-2189, `owner_only`): Was der Server sonst anlegt,
     // bekommt nur Besitzerrechte. Vor dem ersten Thread, der Dateien schreibt.
     lifeline_hub::owner_only::restrict_umask();
@@ -761,6 +765,13 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     let betreiber = lifeline_hub::auth::betreiber::Betreiber::aus_namen(&config.betreiber)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     lifeline_hub::auth::betreiber::melde_beim_start(&pool, &betreiber).await;
+    // LLH-2284, ADR-0167: Online-Stufe der Leckprüfung neuer Passwörter, Vorgabe aus.
+    let passwort_leckpruefung = if config.passwort_leckpruefung {
+        tracing::info!("Leckprüfung neuer Passwörter an (api.pwnedpasswords.com)");
+        lifeline_hub::auth::passwort_pruefung::Leckpruefung::an()
+    } else {
+        lifeline_hub::auth::passwort_pruefung::Leckpruefung::default()
+    };
     // LLH-2405, ADR-0158: ein Code in falscher Form bricht den Start ab (die Meldung nennt ihn
     // nicht). Der Schalter verschiebt eine Vertrauensgrenze und steht deshalb im Log.
     let review_zugang = lifeline_hub::helfer::review_zugang::Schalter::aus_code(
@@ -773,7 +784,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
     if review_zugang.is_an() {
         tracing::warn!(
             "Review-Zugang aktiv: --review-zugang-code (LIFELINE_REVIEW_ZUGANG_CODE) ist \
-             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzleitung \
+             gesetzt — Anmeldungen über die Review-Einladung werden ohne Einsatzverwaltung \
              bestätigt. Nur auf einem Testserver setzen."
         );
     }
@@ -807,6 +818,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         geocoder: Default::default(),
         betreiber,
         review_zugang,
+        passwort_leckpruefung,
     };
     // LFH-993: Wächter der Offline-Karten (erste Prüfung 60 s nach dem Start).
     lifeline_hub::karte::auto_aktualisierung::starte_waechter(state.clone());

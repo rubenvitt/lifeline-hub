@@ -789,7 +789,7 @@ pub async fn save_rolle_mitarbeit(
 }
 
 /// Die Fähigkeit `rollen_rechte` des Gegenübers (Spalte `gegenueber_rollen_rechte`, Migration
-/// 0435; LLH-2282, Entwurf §7), frisch aus der DB wie [`load_gegenueber_rolle_mitarbeit`].
+/// 0439; LLH-2282, Entwurf §7), frisch aus der DB wie [`load_gegenueber_rolle_mitarbeit`].
 /// Liefern, Übernehmen und der Führungswechsel lesen sie hier.
 pub async fn load_gegenueber_rollen_rechte(
     conn: &mut SqliteConnection,

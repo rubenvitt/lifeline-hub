@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 karten-katalog = { path = "../crates/karten-katalog" }
+# Log und Traces (LLH-2522): OpenTelemetry nur mit `OTEL_EXPORTER_OTLP_ENDPOINT`.
+lifeline-telemetry = { path = "../crates/lifeline-telemetry" }
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
@@ -21,7 +23,6 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 sha2 = "0.11"
 anyhow = "1"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 object_store = { version = "0.14", features = ["aws"] }
 tokio-cron-scheduler = "0.15"
 # LFH-993: Job-ID des Crons für `next_tick_for_job` (schon im Lock, transitiv über den Scheduler).

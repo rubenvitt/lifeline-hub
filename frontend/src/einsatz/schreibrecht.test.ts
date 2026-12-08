@@ -10,6 +10,7 @@ import {
   darfBeantragen,
   darfEinsatzVerwalten,
   darfEinsatzWiedereroeffnen,
+  darfEinsatzleitungBestimmen,
   darfErfassungBeantragen,
   darfFuehrungBedienen,
   darfFuehrungUnterschreiben,
@@ -741,5 +742,27 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
     const treffer = /pub const NACHLAUF_STUNDEN: i64 = (\d+);/.exec(quelle);
     expect(treffer).not.toBeNull();
     expect(WIEDEREROEFFNEN_STUNDEN).toBe(Number(treffer![1]));
+  });
+});
+
+describe('darfEinsatzleitungBestimmen (LLH-2283, Notweg)', () => {
+  const offen = { ...mit(null), org_id: 1 };
+  const fk = { ...keiner, org_rolle: 'fuehrungskraft' as const, org_id: 1 };
+  const ohne = { ...keiner, org_rolle: 'keine' as const, org_id: 1 };
+  const orgAdmin = { ...admin, org_rolle: 'keine' as const, org_id: 1 };
+
+  it('System-Admin und Führungskraft der Einsatz-Org dürfen', () => {
+    expect(darfEinsatzleitungBestimmen(offen, orgAdmin)).toBe(true);
+    expect(darfEinsatzleitungBestimmen(offen, fk)).toBe(true);
+    expect(darfEinsatzleitungBestimmen({ ...mit('beobachter'), org_id: 1 }, fk)).toBe(true);
+  });
+
+  it('fremde Org, ohne Org-Rolle, Spiegel oder abgeschlossen: nein', () => {
+    expect(darfEinsatzleitungBestimmen(offen, { ...fk, org_id: 2 })).toBe(false);
+    expect(darfEinsatzleitungBestimmen(offen, ohne)).toBe(false);
+    expect(darfEinsatzleitungBestimmen({ ...mit('einsatzleitung'), org_id: 1 }, ohne)).toBe(false);
+    expect(darfEinsatzleitungBestimmen({ ...offen, spiegel }, fk)).toBe(false);
+    expect(darfEinsatzleitungBestimmen({ ...offen, status: 'abgeschlossen' }, fk)).toBe(false);
+    expect(darfEinsatzleitungBestimmen(offen, null)).toBe(false);
   });
 });

@@ -158,7 +158,7 @@ Pfeil neben „CSV exportieren“ bietet „Taktisch“ und „Datum und Uhrzeit
 
 ### Rechte
 
-Erfassen, übergeben, abschließen und ändern dürfen Einsatzleitung und Führungspersonal eines
+Erfassen, übergeben, abschließen und ändern dürfen Einsatzverwaltung und Führungspersonal eines
 laufenden Einsatzes ([Rechte im Einsatz](rechte-im-einsatz.md)).
 
 ### Ohne Netz

@@ -75,6 +75,7 @@ import {
 import HelferBestaetigenDialog from './HelferBestaetigenDialog';
 import './helferEinladungPrint.css';
 import { serverJetzt } from '../../offline/serveruhr';
+import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 
 /** Anker des Bereichs; der Hinweis im Einsatzkopf springt hierher (`einsatzHelferPfad`). */
 export const HELFER_ANKER = 'helfer';
@@ -609,9 +610,9 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
                 title="Review-Zugang"
                 description={
                   <>
-                    {
-                      'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter '
-                    }
+                    {'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, wird ohne ' +
+                      EINSATZ_ROLLE.einsatzleitung.name +
+                      ' bestätigt. Abschalten: den Schalter '}
                     <span style={monoStil('mono')}>LIFELINE_REVIEW_ZUGANG_CODE</span>
                     {' entfernen und neu starten.'}
                   </>
@@ -749,8 +750,8 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
                 </li>
                 <li>QR-Code mit der Kamera scannen oder den Code in der App eingeben.</li>
                 <li>
-                  Namen eingeben, Einheit oder Fahrzeug wählen und warten, bis die Einsatzleitung
-                  bestätigt.
+                  Namen eingeben, Einheit oder Fahrzeug wählen und warten, bis die{' '}
+                  {EINSATZ_ROLLE.einsatzleitung.name} bestätigt.
                 </li>
               </ol>
             </Stapel>

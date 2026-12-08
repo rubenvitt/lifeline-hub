@@ -16,6 +16,8 @@ import {
   handeintraege,
   istGefiltert,
   kopfMeta,
+  nachtraegeOberhalb,
+  nachtragHinweisText,
   segmentTitel,
   segmentZahl,
   nachtragText,
@@ -447,6 +449,31 @@ describe('teileZufluss', () => {
     expect(s.wassermarke).toBe(3);
   });
 
+  /*
+   * Zeit-Ordnung (LLH-2289, I2): eine ältere Seite trägt gerade die Nachträge, und die haben oft
+   * höhere Nummern als alles im Kopffenster. Die Wassermarke ist dort der Höchststand des Buchs beim
+   * Einfrieren, nicht der des Fensters: „neu“ heißt „seit dem Einfrieren erfasst“.
+   */
+  it('hält mit dem Höchststand des Buchs eine nachgeladene ältere Seite mit hoher Nummer nicht zurück', () => {
+    const folge = (...nummern: number[]) =>
+      baueZeilen({
+        eintraege: nummern.map((n) => e({ id: n, lfd_nr: n })),
+        ausstehend: [],
+        abgelehnt: [],
+      });
+    const stand = einfrieren(folge(20, 19), 25)!;
+    expect(stand.wassermarke).toBe(25);
+    // „Ältere laden“: Nr. 24 ist ein Nachtrag mit früher Zeit, Nr. 3 ein alter Eintrag.
+    const { sichtbar, zurueckgehalten } = teileZufluss(folge(20, 19, 24, 3), stand, new Set());
+    expect(zurueckgehalten).toBe(0);
+    expect(sichtbar.map((z) => z.schluessel)).toContain('eintrag-24');
+    // Gegenprobe: was nach dem Einfrieren erfasst wurde, wartet weiter.
+    expect(teileZufluss(folge(26, 20, 19), stand, new Set()).zurueckgehalten).toBe(1);
+    // Ohne bekannten Höchststand gilt das Fenster, wie nach Nummer; kleiner zählt nicht.
+    expect(einfrieren(folge(20, 19), undefined)!.wassermarke).toBe(20);
+    expect(einfrieren(folge(20, 19), 5)!.wassermarke).toBe(20);
+  });
+
   it('friert eine Folge ohne gesendeten Eintrag nicht ein', () => {
     expect(
       einfrieren(baueZeilen({ eintraege: [], ausstehend: [puffer], abgelehnt: [] })),
@@ -578,6 +605,19 @@ describe('buendleSystemfolgen (LLH-1106)', () => {
     expect(arten(posten)).toEqual(['B3', 'B3']);
   });
 
+  it('lässt eine Zeile mit Marke „Neu“ allein stehen: im zugeklappten Bündel wäre sie unsichtbar', () => {
+    const vier = zeilenAus([sys(1), sys(2), sys(3), sys(4)]);
+    const einzeln = (id: number) => (z: (typeof vier)[number]) =>
+      z.art === 'eintrag' && z.eintrag.id === id;
+    expect(arten(buendleSystemfolgen(vier, { einzeln: einzeln(2) }))).toEqual([
+      'e1',
+      'e2',
+      'e3',
+      'e4',
+    ]);
+    expect(arten(buendleSystemfolgen(vier, { einzeln: einzeln(4) }))).toEqual(['B3', 'e4']);
+  });
+
   it('bündelt nicht, wenn es aus ist (Typfilter System, Volltext)', () => {
     const posten = buendleSystemfolgen(zeilenAus([sys(1), sys(2), sys(3)]), { aus: true });
     expect(arten(posten)).toEqual(['e1', 'e2', 'e3']);
@@ -621,5 +661,66 @@ describe('nachtragText (LLH-1088)', () => {
     expect(nachtragText('2026-10-10 10:00:00', '2026-10-10 12:21:00', datum)).toBe(
       'nachgetragen um 14:21',
     );
+  });
+});
+
+describe('nachtraegeOberhalb (LLH-2289, O1)', () => {
+  // In Lesefolge, älteste zuerst; a und b sind gezeigt, n1–n3 kamen neu dazu.
+  const z = (id: number, over: Partial<EtbEintragAnzeige> = {}) =>
+    baueZeilen({
+      eintraege: [e({ id, lfd_nr: id, erfasser_id: 2, ...over })],
+      ausstehend: [],
+      abgelehnt: [],
+    })[0];
+  const a = z(1);
+  const b = z(2);
+  const n1 = z(11);
+  const n2 = z(12);
+  const n3 = z(13);
+  const gezeigt = new Set([a.schluessel, b.schluessel]);
+  const ids = (zeilen: EtbEintragAnzeige[]) => zeilen.map((x) => x.id);
+
+  it('meldet einen neuen fremden Eintrag, nach dem ein gezeigter folgt', () => {
+    expect(ids(nachtraegeOberhalb([a, n1, b], gezeigt, new Set(), 1))).toEqual([11]);
+  });
+
+  it('schweigt über einen neuen Eintrag unten: dort läuft die Achse mit', () => {
+    expect(nachtraegeOberhalb([a, b, n2], gezeigt, new Set(), 1)).toEqual([]);
+  });
+
+  it('schweigt über einen hier geschriebenen Eintrag', () => {
+    const eigen = z(14, { client_id: 'hier' });
+    expect(nachtraegeOberhalb([a, eigen, b], gezeigt, new Set(['hier']), 1)).toEqual([]);
+    const folge = z(15, { erfasser_id: 1 });
+    expect(nachtraegeOberhalb([a, folge, b], gezeigt, new Set(), 1)).toEqual([]);
+  });
+
+  it('meldet mehrere in Lesefolge', () => {
+    expect(ids(nachtraegeOberhalb([n1, a, n3, b], gezeigt, new Set(), 1))).toEqual([11, 13]);
+  });
+
+  it('meldet keine nachgeladene ältere Seite: neu ist nur, was über dem gezeigten Höchststand liegt', () => {
+    const alt = z(0);
+    expect(nachtraegeOberhalb([alt, a, b], gezeigt, new Set(), 1)).toEqual([]);
+  });
+
+  it('meldet mit dem Höchststand des Buchs keine ältere Seite mit hoher Nummer (I2)', () => {
+    // Hochgerollt „Ältere laden“: Nr. 12 ist ein Nachtrag, der schon im Buch stand, als die
+    // gezeigten Zeilen a und b aufgenommen wurden (Höchststand damals 12). Zurück am Ende ist er
+    // weder neu noch ein Nachtrag weiter oben.
+    expect(nachtraegeOberhalb([n2, a, b], gezeigt, new Set(), 1, 12)).toEqual([]);
+    // Erst ein danach erfasster meldet sich.
+    expect(ids(nachtraegeOberhalb([n2, n3, a, b], gezeigt, new Set(), 1, 12))).toEqual([13]);
+  });
+
+  it('schweigt ohne gezeigten Stand', () => {
+    expect(nachtraegeOberhalb([n1, a, b], new Set(), new Set(), 1)).toEqual([]);
+  });
+});
+
+describe('nachtragHinweisText', () => {
+  it('nennt Einzahl und Mehrzahl', () => {
+    expect(nachtragHinweisText(1)).toBe('1 Nachtrag weiter oben');
+    expect(nachtragHinweisText(3)).toBe('3 Nachträge weiter oben');
   });
 });

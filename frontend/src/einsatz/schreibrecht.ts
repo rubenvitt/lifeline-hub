@@ -198,16 +198,18 @@ export function mitgliedFuehrt(mitglied: MitgliedRechte): boolean {
   return mitglied.rechte.includes('incident:leadership');
 }
 
-/** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
-    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob den Zugriff wirklich
-    niemand Aktives mehr verwaltet, prüft der Aufrufer an der Mitgliederliste
-    ({@link mitgliedVerwaltetZugriff}); der Server prüft es in seiner Transaktion noch einmal. */
+/** Notweg „Weitere Einsatzverwaltung bestimmen“ (LLH-2198, erweitert durch LLH-2283): System-Admin
+    oder Führungskraft der Einsatz-Org an einem aktiven, nicht gespiegelten Einsatz — wie der
+    Server (`EinsatzNotwegzugriff`). Ob schon jemand aktiv den Zugriff verwaltet
+    ({@link mitgliedVerwaltetZugriff}), entscheidet nur die Form des Angebots (Warnkasten oder
+    Knopf), nicht das Recht. */
 export function darfEinsatzleitungBestimmen(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
 ): boolean {
   if (!einsatz || einsatz.status !== 'aktiv' || istSpiegel(einsatz)) return false;
-  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+  const darf = istAdmin(benutzer) || benutzer?.org_rolle === 'fuehrungskraft';
+  return darf && benutzer?.org_id === einsatz.org_id;
 }
 
 /** Recht `recht` ODER System-Admin der Einsatz-Org — wie `fordere_recht_oder_admin`. */
@@ -249,12 +251,16 @@ export type EinsatzOrgKontext =
   | null
   | undefined;
 
-/** System-Rolle und eigene Org des Benutzers — Gegenstück zu {@link EinsatzOrgKontext}. */
+/** System-Rolle und eigene Org des Benutzers — Gegenstück zu {@link EinsatzOrgKontext}. Die
+    Org-Rolle ist optional: nur der Notweg (LLH-2283) fragt sie, und die übrigen Aufrufer reichen
+    ältere Fixtures ohne sie. */
 export type BenutzerOrgKontext =
-  Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> | null | undefined;
+  | (Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> & Partial<Pick<BenutzerAnzeige, 'org_rolle'>>)
+  | null
+  | undefined;
 
 /**
- * Grenze beim Vergeben einer Rolle (LLH-2282, ADR-0168, wie `EinsatzKontext::rechtegrenze`): die
+ * Grenze beim Vergeben einer Rolle (LLH-2282, ADR-0170, wie `EinsatzKontext::rechtegrenze`): die
  * eigenen Rechte im Einsatz; `null` für den System-Admin der Einsatz-Org, der ohne Grenze vergibt.
  */
 export function rechtegrenze(
@@ -332,7 +338,8 @@ export function darfEinsatzWiedereroeffnen(
 /** Verwaltungsangaben des Einsatzes ändern (LFH-1066): Kopfdaten, Einstellungen und
     Führungsstelle. Aktiver Einsatz UND (`incident:edit` ODER System-Admin der Einsatz-Org) — wie
     der Server (`EinsatzVerwaltungszugriff`). Der Admin einer fremden Org liest nur; das Recht aus
-    der Mitgliedschaft trägt auch über die Org-Grenze. */
+    der Mitgliedschaft trägt auch über die Org-Grenze. Nicht zu verwechseln mit der mitgelieferten
+    Rolle „Einsatzverwaltung“ (Wire `einsatzleitung`, LLH-2281). */
 export function darfEinsatzVerwalten(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,

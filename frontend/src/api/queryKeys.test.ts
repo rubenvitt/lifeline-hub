@@ -12,6 +12,7 @@ import {
   istKeyDesEinsatzes,
   istLagebildOfflineKey,
   istRueckmeldungenKey,
+  istFesteEtbAnsicht,
 } from './queryKeys';
 
 // Das Event→Keys-Registry ist die EINE Quelle für Listener, Invalidierung und lagged-Abgleich
@@ -377,6 +378,10 @@ describe('einsatzKeys (Factory-Output)', () => {
     expect(einsatzKeys.personenListenzugriffe(1)).toEqual(['einsatz-personen-listenzugriffe', 1]);
     expect(einsatzKeys.personenBestaetiger(1)).toEqual(['einsatz-personen-bestaetiger', 1]);
     expect(einsatzKeys.mitgliedAuswahl(1)).toEqual(['einsatz-mitglieder-auswahl', 1]);
+    expect(einsatzKeys.einsatzleitungKandidaten(1)).toEqual([
+      'einsatz-einsatzleitung-kandidaten',
+      1,
+    ]);
     expect(einsatzKeys.uhsDetail(1, 2)).toEqual(['einsatz-uhs-detail', 1, 2]);
     expect(einsatzKeys.schaden(1, 2)).toEqual(['einsatz-schaden', 1, 2]);
     expect(einsatzKeys.schadenAnhaenge(1, 2)).toEqual(['einsatz-schaden-anhaenge', 1, 2]);
@@ -1122,5 +1127,12 @@ describe('einsatzKeys.ortungKandidaten (LLH-2091)', () => {
       expect(prefixe as readonly string[]).not.toContain('einsatz-ortung-kandidaten');
     }
     expect(istLagebildOfflineKey(einsatzKeys.ortungKandidaten(7, 10))).toBe(false);
+  });
+});
+
+describe('istFesteEtbAnsicht — Ordnung (LLH-2289)', () => {
+  it('die Zeit-Ordnung ist eine feste Ansicht und bleibt offline vorgehalten', () => {
+    expect(istFesteEtbAnsicht(['etb', 1, { ordnung: 'zeit', limit: 50 }])).toBe(true);
+    expect(istFesteEtbAnsicht(['etb', 1, { ordnung: 'zeit', q: 'x' }])).toBe(false);
   });
 });

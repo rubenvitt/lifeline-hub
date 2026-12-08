@@ -5,6 +5,7 @@ import RequireAuth from './routes/RequireAuth';
 import { useSitzungsWache } from './auth/useSitzungsWache';
 import BenutzerKonfliktDialog from './auth/BenutzerKonfliktDialog';
 import SitzungBeendetDialog from './auth/SitzungBeendetDialog';
+import SitzungErneuernDialog from './auth/SitzungErneuernDialog';
 import AppLayout from './components/AppLayout';
 import RollWiederherstellung from './components/RollWiederherstellung';
 import SprungZumInhalt from './components/SprungZumInhalt';
@@ -316,6 +317,8 @@ function SitzungsLayout() {
       <BenutzerKonfliktDialog />
       {/* Sitzung im Betrieb beendet (LLH-1770): Anmeldung über der montierten, verdeckten Seite. */}
       <SitzungBeendetDialog />
+      {/* Vor der Höchstdauer (LLH-2322): Hinweis und Erneuern über der sichtbaren Seite. */}
+      <SitzungErneuernDialog />
     </>
   );
 }

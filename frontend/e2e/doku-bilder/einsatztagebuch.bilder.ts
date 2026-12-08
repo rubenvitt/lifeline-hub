@@ -8,7 +8,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, test, uhrAnhalten } from '
  * (`pnpm doku:bilder --grep einsatztagebuch`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
  *   zeitachse.png       frontend/src/pages/EtbPage.tsx, frontend/src/etb/EtbZeitachse.tsx,
  *                       frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/EtbFilterleiste.tsx,
- *                       frontend/src/etb/EtbSendestatus.tsx
+ *                       frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/EtbOrdnungWahl.tsx
  *   erfassung.png       frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx,
  *                       frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx
  *   berichtigung.png    frontend/src/etb/Schnellerfassung.tsx (Berichtigung)

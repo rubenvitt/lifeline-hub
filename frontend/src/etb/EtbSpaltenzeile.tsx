@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import type { EtbOrdnung } from '../api/etb';
 import type { EtbTyp } from '../api/types';
 import Fundstellen from '../components/Fundstellen';
 import { Textstufe, useRollen } from '../components/instrument';
@@ -59,8 +60,12 @@ export const NUR_VORLESER: CSSProperties = {
  * rechnete der Fokusabstand oben ihn nicht ein, ein getabbtes Ziel läge unter ihm (Review L4).
  * Ein Bild der Spalten, kein Tabellenkopf: Vorleser lesen
  * die Zeilen, die ihre Bezeichnungen selbst tragen (`aria-hidden`).
+ *
+ * Die Spalte der Ordnung (LLH-2289) trägt einen kleinen Pfeil hinter dem Namen: „Nr.“ nach
+ * Nummer, „Zeit“ nach Ereigniszeit. Er ist nur ein Zeichen (▲ aufsteigend, oben das Älteste); die
+ * Ordnung selbst sagt der Umschalter.
  */
-export function EtbSpaltenkopf({ klebt }: { klebt: boolean }) {
+export function EtbSpaltenkopf({ klebt, ordnung }: { klebt: boolean; ordnung: EtbOrdnung }) {
   const { rollen } = useRollen();
   return (
     <div
@@ -89,8 +94,17 @@ export function EtbSpaltenkopf({ klebt }: { klebt: boolean }) {
       }}
     >
       {ETB_SPALTEN.map((s) => (
-        <span key={s.name || 'menue'} data-spalte={s.name || 'menue'}>
+        <span
+          key={s.name || 'menue'}
+          data-spalte={s.name || 'menue'}
+          style={{ whiteSpace: 'nowrap' }}
+        >
           {s.name}
+          {s.name === (ordnung === 'zeit' ? 'Zeit' : 'Nr.') && (
+            <span aria-hidden="true" data-lfh="etb-ordnungspfeil" style={{ marginInlineStart: 2 }}>
+              ▲
+            </span>
+          )}
         </span>
       ))}
     </div>

@@ -18,7 +18,7 @@ Das Modul „Aufträge/Befehle“ hat zwei Reiter:
   Stelle im Verteiler eines freigegebenen Befehls wird der Empfang quittiert.
 
 Lesen dürfen alle mit Zugang zum Einsatz. Erteilen, Quittieren, Berichtigen, Aufheben,
-Entwerfen und Freigeben dürfen Einsatzleitung und Führungspersonal, solange der Einsatz läuft
+Entwerfen und Freigeben dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft
 (siehe
 [Rechte im Einsatz](rechte-im-einsatz.md)).
 
@@ -26,7 +26,7 @@ Entwerfen und Freigeben dürfen Einsatzleitung und Führungspersonal, solange de
 
 ### Einen Auftrag erteilen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Einsatz „Aufträge/Befehle“ öffnen, Reiter „Einzelaufträge“, und „Auftrag erteilen“ wählen.
    Der Dialog „Auftrag erteilen“ öffnet sich.
@@ -87,7 +87,7 @@ Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die 
 
 ### Einen Auftrag berichtigen
 
-Für Einsatzleitung und Führungspersonal, solange der Auftrag offen ist und noch kein Empfänger
+Für Einsatzverwaltung und Führungspersonal, solange der Auftrag offen ist und noch kein Empfänger
 quittiert hat:
 
 1. Den Auftrag wählen, im Auftrag das Menü „Aktionen zu Auftrag #…“ öffnen und „Berichtigen“
@@ -102,7 +102,7 @@ hat den alten Wortlaut bestätigt. Dann den Auftrag aufheben und neu erteilen. �
 
 ### Den Vollzug melden und den Auftrag abnehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Auftrag wählen und „Vollzug melden“ wählen.
 2. Im Dialog „Vollzug melden“ die „Vollzugsmeldung“ eintragen und „Vollzug melden“ wählen. Ohne
@@ -115,7 +115,7 @@ Die Abnahme lässt sich nicht zurücknehmen.
 
 ### Einen Auftrag aufheben
 
-Für Einsatzleitung und Führungspersonal, solange der Auftrag nicht abgenommen ist:
+Für Einsatzverwaltung und Führungspersonal, solange der Auftrag nicht abgenommen ist:
 
 1. Den Auftrag wählen und im Auftrag „Auftrag aufheben“ wählen. Bei einem offenen Auftrag steht
    es rot im Menü „Aktionen zu Auftrag #…“, sonst als roter Knopf.
@@ -143,7 +143,7 @@ inzwischen dazugekommen ist (siehe [Drucken und Export](drucken-export.md)).
 
 ### Einen Einsatzbefehl entwerfen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Reiter „Einsatzbefehle“ „Befehl entwerfen“ wählen.
 2. Im Dialog „Neuer Befehlsentwurf“ ein „Schema“ wählen und einen „Titel“ eintragen, dann
@@ -190,7 +190,7 @@ Ein gespeicherter Entwurf öffnet sich wieder über den Reiter „Einsatzbefehle
 
 ### Den Empfang eines Einsatzbefehls quittieren
 
-Für Einsatzleitung und Führungspersonal, an der jüngsten freigegebenen Fassung eines Befehls:
+Für Einsatzverwaltung und Führungspersonal, an der jüngsten freigegebenen Fassung eines Befehls:
 
 1. Im Reiter „Einsatzbefehle“ die Ansicht „Freigegeben“ wählen und den Befehl wählen. Seine Karte
    zählt die Quittungen, etwa „2 Empfänger · 1/2 quittiert“.
@@ -210,7 +210,7 @@ offenen Stellen stehen ohne „Quittieren“ da, ihre Quittungen bleiben sichtba
 
 ### Einen Einsatzbefehl freigeben und fortschreiben
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Den Entwurf in der Ansicht „Entwürfe“ wählen und „Freigeben“ wählen. Die Rückfrage „Befehl
    freigeben?“ warnt: „Endgültig: geht ins ETB, Korrektur nur per Fortschreibung.“ Mit
@@ -225,7 +225,7 @@ Fortschreibung trägt denselben Titel wie ihr Vorgänger.
 
 ### Einen Einsatzbefehl per E-Mail oder Matrix senden
 
-Für Einsatzleitung und Führungspersonal, mit freigegebenem Befehl:
+Für Einsatzverwaltung und Führungspersonal, mit freigegebenem Befehl:
 
 1. Den Befehl in der Ansicht „Freigegeben“ öffnen und „Senden“ wählen.
 2. Im Dialog „Senden“ unter „An“ die Adressen ankreuzen; vorbelegt ist je externer Stelle des

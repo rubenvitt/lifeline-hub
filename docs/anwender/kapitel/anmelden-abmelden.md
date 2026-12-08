@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/SitzungErneuernDialog.tsx, frontend/src/auth/AnmeldungEndetHinweis.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts, src/auth/passwort_pruefung.rs]
 ---
 
 ## Überblick
@@ -13,7 +13,7 @@ Benutzername und Passwort, Passkey oder die Anmeldung über die eigene Organisat
 
 Tablets und Monitore an einer Stelle (Unfallhilfsstelle, Betreuungsstelle, Bereitstellungsraum,
 Einsatzabschnitt, Lagemonitor) arbeiten ohne persönliches Konto. Sie werden mit dem Einsatz
-**gekoppelt**. Einen Kopplungscode stellt nur die Einsatzleitung eines laufenden Einsatzes aus.
+**gekoppelt**. Einen Kopplungscode stellt nur die Einsatzverwaltung eines laufenden Einsatzes aus.
 
 ## Abläufe
 
@@ -36,7 +36,9 @@ Bei der ersten Anmeldung mit einem neuen Konto und nach einem Einmalpasswort der
 folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 
 1. Unter „Neues Passwort festlegen“ ein eigenes Passwort in „Neues Passwort“ und „Neues Passwort
-   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige.
+   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige. Häufige Passwörter
+   lehnt die App mit einem Hinweis ab; ist auf dem Server die Leckprüfung eingeschaltet, auch
+   solche aus bekannten Datenlecks.
 
    ![Anmeldeseite mit „Neues Passwort festlegen“, den Feldern „Neues Passwort“ und „Neues Passwort wiederholen“ und dem Knopf „Passwort festlegen“](../bilder/anmelden-abmelden/passwort-festlegen.png)
 
@@ -73,7 +75,7 @@ folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 
 ### Ein Gerät koppeln
 
-Die Einsatzleitung am eigenen Gerät:
+Die Einsatzverwaltung am eigenen Gerät:
 
 1. In den Einstellungen des Einsatzes „Geräte“ öffnen.
 2. „Gerät koppeln“ wählen.
@@ -121,12 +123,26 @@ kann den zweiten Faktor nur die Administration.
 
 ### Wie lange eine Anmeldung gilt
 
-Eine Anmeldung gilt **sieben Tage ab dem Anmelden**, auch über Neustarts des Geräts hinweg. Sie
-verlängert sich nicht durch Benutzung.
+Eine Anmeldung verlängert sich mit der Benutzung, auch über Neustarts des Geräts hinweg: Wer
+arbeitet, bleibt angemeldet. Ungenutzt endet sie nach **sieben Tagen**, auf jeden Fall aber
+**30 Tage nach dem Anmelden**.
 
-Die Anmeldung einer App über den Browser (Mac, iPhone, Android) gilt nur so lange wie die
-Browser-Anmeldung, aus der sie kam: Wer sich im Browser vor fünf Tagen angemeldet hat, ist in der
-App nach zwei Tagen wieder abgemeldet. Abmelden im Browser beendet die App-Anmeldung nicht.
+Ab einem Tag vor diesem Ende steht oben in der Kopfleiste „Anmeldung endet“ mit Tag und Uhrzeit.
+Eine Stunde vorher fragt ein Hinweis einmal, ob die Anmeldung jetzt erneuert werden soll;
+„Später“ schließt ihn. „Erneuern“, im Hinweis oder in der Kopfleiste, öffnet die Anmeldung über
+der Seite. Die Seite bleibt dabei sichtbar, offene Formulare behalten ihre Eingaben, und danach
+gilt die Anmeldung wieder 30 Tage. Ohne Verbindung zum Server lässt sich nicht erneuern; die
+Seite bleibt bis dahin nutzbar. Die Anmeldung über die Organisation (SSO) verlässt die Seite,
+ungesicherte Eingaben gehen dabei verloren. Meldet sich im Dialog jemand anderes an, lädt die
+Seite neu.
+
+Wer sich im selben Browser erneut anmeldet, ersetzt damit die bisherige Anmeldung; in der Liste
+der Anmeldungen steht sie danach nur einmal.
+
+Die Anmeldung einer App über den Browser (Mac, iPhone, Android) endet spätestens dann, wenn die
+Browser-Anmeldung, aus der sie kam, ihre 30 Tage erreicht; bis dahin verlängert sie sich mit der
+Benutzung der App. Steht dieses Ende in weniger als einem Tag an, verlangt der Browser zuerst eine
+neue Anmeldung. Abmelden im Browser beendet die App-Anmeldung nicht.
 
 Eine Anmeldung endet außerdem, wenn
 
@@ -186,14 +202,14 @@ Fenster gehen verloren.
 ### Gekoppelte Geräte
 
 - Ein Kopplungscode gilt **10 Minuten und nur einmal** und ist nur beim Ausstellen sichtbar.
-- Eine Kopplung gilt **24 Stunden**. Die Einsatzleitung kann sie verlängern, höchstens bis
+- Eine Kopplung gilt **24 Stunden**. Die Einsatzverwaltung kann sie verlängern, höchstens bis
   72 Stunden ab dem Zeitpunkt der Verlängerung.
 - Ein gekoppeltes Gerät zeigt nur seine Ansicht in diesem einen Einsatz.
 - Für die Arbeit ohne Netz hält es einen engen Stand seiner Ansicht, höchstens 24 Stunden nach
   der letzten Verbindung und höchstens bis zum Ende der Kopplung (siehe
   [Arbeiten ohne Netz](ohne-netz.md)). „Kopplung beendet“ und „Gerät abmelden …“ löschen ihn.
 
-Die Kopplung endet mit dem Widerruf durch die Einsatzleitung, mit ihrem Ablauf und mit dem
+Die Kopplung endet mit dem Widerruf durch die Einsatzverwaltung, mit ihrem Ablauf und mit dem
 Abschluss des Einsatzes; das Gerät zeigt dann „Kopplung beendet“. „Gerät abmelden …“ im
 Gerätemenü nimmt das Gerät ebenfalls aus dem Einsatz. Zurück kommt es in jedem Fall nur mit einem
 neuen Code.

@@ -128,7 +128,7 @@ describe('EinsaetzePage', () => {
     server.use(http.get('/api/incidents', () => HttpResponse.json([einsatz()])));
     setup();
     await waitFor(() => expect(screen.getByText('Hochwasser Nord')).toBeInTheDocument());
-    expect(screen.getByText('Eigene Rolle: Einsatzleitung')).toBeInTheDocument();
+    expect(screen.getByText('Eigene Rolle: Einsatzverwaltung')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Datenstand \d{4}$/)).toBeInTheDocument();
   });
 
@@ -464,7 +464,7 @@ describe('EinsaetzePage', () => {
     expect(await screen.findByText('Keine Einsätze')).toBeInTheDocument();
     // LLH-1819: der Leerzustand sagt, wer zu einem Einsatz aufnimmt (ohne Namen).
     expect(
-      screen.getByText('In einen Einsatz aufnehmen kann nur dessen Einsatzleitung.'),
+      screen.getByText('In einen Einsatz aufnehmen kann nur dessen Einsatzverwaltung.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Neuer Einsatz' })).toBeInTheDocument();
     // Getauscht ist der Knoten, nicht der Wortlaut — die Textzeile darüber belegt allein nichts.
@@ -710,7 +710,9 @@ describe('Einsatzkarte — Lagebild statt vier Felder (LFH-336 · M4/M5)', () =>
     expect(screen.queryByText('Einsatz 1')).not.toBeInTheDocument();
     expect(screen.getByText('Alter Einsatz')).toBeInTheDocument();
     // Eine Suche ohne Treffer ist kein fehlender Zugang (LLH-1819).
-    expect(screen.queryByText(/aufnehmen kann nur dessen Einsatzleitung/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/aufnehmen kann nur dessen Einsatzverwaltung/),
+    ).not.toBeInTheDocument();
   });
 
   it('fällt die Zahl aktiver Einsätze unter die Schwelle, bleibt kein leeres Raster ohne Ausweg stehen (M6)', async () => {

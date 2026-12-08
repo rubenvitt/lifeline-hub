@@ -97,7 +97,7 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     zeige();
     const hinweise = await screen.findByRole('region', { name: 'Hinweise' });
     const alle = await within(hinweise).findAllByRole('switch');
-    expect(alle).toHaveLength(28);
+    expect(alle).toHaveLength(29);
     for (const s of alle) expect(s).toBeChecked();
     expect(within(hinweise).getByRole('switch', { name: 'Neuer Auftrag' })).toBeInTheDocument();
     // Ein Helfer lehnt einen Auftrag ab (LLH-2154).
@@ -114,6 +114,10 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     ).toBeInTheDocument();
     expect(
       within(hinweise).getByRole('switch', { name: 'Führung übernommen' }),
+    ).toBeInTheDocument();
+    // Die bisherige Leitung erfährt vom Notweg (LLH-2283), abschaltbar.
+    expect(
+      within(hinweise).getByRole('switch', { name: 'Weitere Einsatzverwaltung im Notweg' }),
     ).toBeInTheDocument();
     // Rückmeldung überfällig ist ein Eingang (LLH-1425); Unwetter ist seither ein Alarm.
     expect(
@@ -148,7 +152,7 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     ]) {
       expect(await within(hinweise).findByRole('switch', { name })).toBeChecked();
     }
-    expect(within(hinweise).getAllByRole('switch')).toHaveLength(32);
+    expect(within(hinweise).getAllByRole('switch')).toHaveLength(33);
   });
 
   it('zeigt die gespeicherten abgeschalteten Arten aus', async () => {

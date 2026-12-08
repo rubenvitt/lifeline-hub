@@ -178,4 +178,54 @@ describe('AppAnmeldungPage (LFH-818)', () => {
       await screen.findByText(`Anmeldung, zurück nach /app-anmeldung?challenge=${CHALLENGE}`),
     ).toBeInTheDocument();
   });
+
+  describe('kurz vor der Höchstdauer (LLH-2322)', () => {
+    const STUNDE = 3_600_000;
+    const wire = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+    it('unter 24 h verlangt die Seite zuerst eine Anmeldung', async () => {
+      let endet = wire(Date.now() + 5 * STUNDE);
+      server.use(
+        http.get('/api/auth/me', () =>
+          HttpResponse.json({ ...ANGEMELDET, sitzung_endet_spaetestens: endet }),
+        ),
+        http.get('/api/auth/providers', () =>
+          HttpResponse.json([
+            { id: 'passwort', typ: 'passwort', anzeigename: 'Passwort', aktiviert: true },
+          ]),
+        ),
+        http.post('/api/auth/login', () => {
+          endet = wire(Date.now() + 30 * 24 * STUNDE);
+          return HttpResponse.json(ANGEMELDET);
+        }),
+      );
+      setup(`/app-anmeldung?challenge=${CHALLENGE}`);
+      expect(
+        await screen.findByText(/Die Anmeldung in diesem Browser endet bald/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'In der App anmelden' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Benutzername')).toHaveValue('gerda');
+      await userEvent.type(screen.getByLabelText('Passwort'), 'pw');
+      await userEvent.click(screen.getByRole('button', { name: /^Anmelden$/ }));
+      expect(
+        await screen.findByRole('button', { name: 'In der App anmelden' }),
+      ).toBeInTheDocument();
+    });
+
+    it('über 24 h bleibt die Seite, wie sie ist', async () => {
+      server.use(
+        http.get('/api/auth/me', () =>
+          HttpResponse.json({
+            ...ANGEMELDET,
+            sitzung_endet_spaetestens: wire(Date.now() + 25 * STUNDE),
+          }),
+        ),
+      );
+      setup(`/app-anmeldung?challenge=${CHALLENGE}`);
+      expect(
+        await screen.findByRole('button', { name: 'In der App anmelden' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/endet bald/)).not.toBeInTheDocument();
+    });
+  });
 });

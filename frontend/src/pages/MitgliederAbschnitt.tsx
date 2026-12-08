@@ -82,7 +82,7 @@ const rollenName = (m: MitgliedAnzeige): string =>
   m.rolle_name ?? EINSATZ_ROLLE_LABELS[m.einsatz_rolle];
 
 /** Grund, wenn eine Rolle mehr Rechte trägt als die eigenen (Wortlaut des Servers, LLH-2282). */
-const UEBER_GRENZE_TEXT = 'Die Rolle hat mehr Rechte, als Sie im Einsatz haben.';
+const UEBER_GRENZE_TEXT = 'Die Rolle hat mehr Rechte als die eigene Rolle im Einsatz.';
 
 /** Die Rolle, die ein Mitglied hat, als Wahl für den Server (Führungsstelle ändern, LLH-2282). */
 const bisherigeWahl = (m: MitgliedAnzeige): RollenWahl =>
@@ -97,7 +97,7 @@ interface Props {
   darfVerwalten: boolean;
   darfFuehrungsstelleVerwalten: boolean;
   /**
-   * Grenze der wählbaren Rollen (LLH-2282, ADR-0168, `rechtegrenze` in `einsatz/schreibrecht.ts`):
+   * Grenze der wählbaren Rollen (LLH-2282, ADR-0170, `rechtegrenze` in `einsatz/schreibrecht.ts`):
    * angeboten wird nur, was die Person selbst darf; `null` (Vorgabe) ohne Grenze.
    */
   rechtegrenze?: readonly string[] | null;
@@ -292,7 +292,7 @@ export default function MitgliederAbschnitt({
   // falschem Text nach (LLH-2282).
   const rollenLaden = darfVerwalten && rollenQuery.isPending;
   const alleRollen = einsatzRollenOptionen(rollenQuery.data);
-  // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168; der Server lehnt mit 403
+  // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0170; der Server lehnt mit 403
   // ab). Ohne geladene Rechte entscheidet der Server.
   const rollenOptionen = alleRollen.filter(
     (o) => o.rechte === null || liegtInRechtegrenze(o.rechte, rechtegrenze),
@@ -399,7 +399,7 @@ export default function MitgliederAbschnitt({
 
   /*
    * Die Führungsstelle schickt die bisherige Rolle mit, und der Server prüft auch sie gegen die
-   * Grenze (LLH-2282, ADR-0168): über der Grenze bleibt der Knopf gesperrt, mit dem Grund des
+   * Grenze (LLH-2282, ADR-0170): über der Grenze bleibt der Knopf gesperrt, mit dem Grund des
    * Servers.
    */
   const stelleUeberGrenze = (m: MitgliedAnzeige) => !liegtInRechtegrenze(m.rechte, rechtegrenze);

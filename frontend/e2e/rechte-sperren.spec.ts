@@ -60,7 +60,7 @@ for (const breite of [390, 1440]) {
   test.describe(`LFH-966 Zugriff bei ${breite} px`, () => {
     test.use({ viewport: { width: breite, height: 900 } });
 
-    test('Einsatzleitung: die letzte Leitung ist gesperrt, mit Grund', async ({ page }) => {
+    test('Einsatzverwaltung: die letzte Leitung ist gesperrt, mit Grund', async ({ page }) => {
       await anmeldenAlsAdmin(page);
       const id = await einsatzAnlegen(page);
       await page.goto(einsatzEinstellungenPfad(id, 'zugriff'));
@@ -92,7 +92,7 @@ for (const breite of [390, 1440]) {
       await expect(
         zugriff(page).getByRole('combobox', { name: `Rolle von ${name}` }),
       ).toHaveAccessibleDescription(LETZTE_EINSATZLEITUNG_TEXT);
-      await expect(zeile).toContainText('Einsatzleitung');
+      await expect(zeile).toContainText('Einsatzverwaltung');
       expect(puts.anzahl, 'kein PUT für die gesperrte Rolle').toBe(0);
       await keinToast(page);
     });
@@ -117,7 +117,7 @@ for (const breite of [390, 1440]) {
   });
 }
 
-test('LFH-966 Zweite Einsatzleitung ohne Systemrolle: eigene Herabstufung fragt nach', async ({
+test('LFH-966 Zweite Einsatzverwaltung ohne Systemrolle: eigene Herabstufung fragt nach', async ({
   page,
 }) => {
   await anmeldenAlsAdmin(page);
@@ -137,7 +137,7 @@ test('LFH-966 Zweite Einsatzleitung ohne Systemrolle: eigene Herabstufung fragt 
   await frage.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(frage).toHaveCount(0);
   const eigene = zugriff(page).getByRole('row').filter({ hasText: 'Zweite Leitung' });
-  await expect(eigene).toContainText('Einsatzleitung');
+  await expect(eigene).toContainText('Einsatzverwaltung');
   expect(puts.anzahl, 'ohne Bestätigung kein PUT').toBe(0);
 
   await rolleWaehlen(page, 'Zweite Leitung', 'Beobachter');
@@ -147,7 +147,7 @@ test('LFH-966 Zweite Einsatzleitung ohne Systemrolle: eigene Herabstufung fragt 
   await keinToast(page);
 });
 
-test('LFH-1141 Einsatzleitung ohne Systemrolle nimmt eine Person der Organisation auf', async ({
+test('LFH-1141 Einsatzverwaltung ohne Systemrolle nimmt eine Person der Organisation auf', async ({
   page,
 }) => {
   await anmeldenAlsAdmin(page);

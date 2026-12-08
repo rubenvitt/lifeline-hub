@@ -389,7 +389,7 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(hinweis).toHaveTextContent('Review-Zugang');
     expect(hinweis).toHaveTextContent(
       'Diese Einladung verwaltet der Server; sie läuft nicht ab, und wer sich darüber anmeldet, ' +
-        'wird ohne Einsatzleitung bestätigt. Abschalten: den Schalter ' +
+        'wird ohne Einsatzverwaltung bestätigt. Abschalten: den Schalter ' +
         'LIFELINE_REVIEW_ZUGANG_CODE entfernen und neu starten.',
     );
     expect(screen.queryByText(/Einladung gültig bis/)).not.toBeInTheDocument();

@@ -64,6 +64,8 @@ mod etb_lesemarke;
 mod etb_meldungseingang;
 #[path = "../etb_nachlauf.rs"]
 mod etb_nachlauf;
+#[path = "../etb_ordnung.rs"]
+mod etb_ordnung;
 #[path = "../etb_zaehler.rs"]
 mod etb_zaehler;
 #[path = "../lagebericht.rs"]

@@ -132,7 +132,7 @@ einer Vorplanung, steht ihr Ablauf schon hier (Kapitel [Vorplanung](vorplanung.m
 
 ### Zum Zugriff wechseln
 
-Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzleitung):
+Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzverwaltung):
 
 1. Im Seitenkopf „Zugriff verwalten“ wählen (am Handy unter „Weitere“).
 2. Es öffnen sich die Einstellungen des Einsatzes im Reiter „Zugriff“; die Abläufe dort stehen in
@@ -143,7 +143,7 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzleitung):
 ### Wer was darf
 
 - **Angaben und eigene Führungsstelle** ändert, wer das Recht „Kopfdaten und Einstellungen“
-  hat (mitgeliefert: Einsatzleitung und Führungspersonal), sowie die Administration der
+  hat (mitgeliefert: Einsatzverwaltung und Führungspersonal), sowie die Administration der
   Organisation des Einsatzes, solange der Einsatz läuft. Wer das nicht darf, sieht den Hinweis
   „ohne Recht „Kopfdaten und Einstellungen““.
 - **Zugriff** (Mitglieder, Rollen, Führungsstelle je Mitglied) verwaltet nur, wer das Recht
@@ -190,7 +190,7 @@ Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzleitung):
   „Führungsfahrzeuge“ bietet nur disponierte Fahrzeuge an und nur, wenn das Modul Fahrzeuge
   freigegeben ist.
 - Der **Einsatzleiter** ist die Person, die den Einsatz nach FwDV 100 führt. Die Rolle
-  Einsatzleitung im „Zugriff“ trägt nur Rechte und macht niemanden zum Einsatzleiter. Die
+  Einsatzverwaltung im „Zugriff“ trägt nur Rechte und macht niemanden zum Einsatzleiter. Die
   Kopfleiste, die Wurzel des Organigramms, die Zeile der Führungsstelle im Funkplan, die
   Lagebericht-Übernahmen und der Einsatzbericht zeigen alle denselben Einsatzleiter. Ist keiner
   festgelegt, steht dort „nicht erfasst“.

@@ -388,7 +388,7 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
    zur vermissten Person“.
 3. Wird jemand gefunden, der die vermisste Person sein könnte: den Statusfilter „Vermisst“
    wählen und in der Spalte „Abgleich vorschlagen“ die gefundene Person wählen.
-4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzleitung),
+4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzverwaltung),
    öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit „Bestätigen“ oder
    „Verwerfen“.
 
@@ -400,7 +400,7 @@ geändert, nennt der Vorschlag den Grund und bleibt offen; „Verwerfen“ räum
 
 ### Nachsehen, wer auf Betroffene zugegriffen hat
 
-Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Einsatzleitung):
+Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Einsatzverwaltung):
 
 1. Für die ganze Liste: in „Betroffene“ im Kopf der Seite „Listenzugriffe“ wählen; auf schmalen
    Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter
@@ -639,7 +639,7 @@ Die PASS-Liste für die Personenauskunftsstelle, ihre Spalten und ihr Abruf steh
 ### Rechte
 
 Erfassen und ändern darf, wer in „Betroffene“ das Schreibrecht hat, solange der Einsatz läuft;
-mitgeliefert tragen es Einsatzleitung und Führungspersonal
+mitgeliefert tragen es Einsatzverwaltung und Führungspersonal
 ([Rechte im Einsatz](rechte-im-einsatz.md)). Einen Vermisstenabgleich bestätigen oder verwerfen
 darf nur, wer das Recht „Personendaten-Protokolle und Exporte“ hat. Wer nicht schreiben darf,
 sieht über der Liste „Nur Ansicht“ mit dem Grund („ohne Schreibrecht in Betroffene“ bzw. „Einsatz

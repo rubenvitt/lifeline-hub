@@ -14,7 +14,7 @@ Fahrzeug, Stärke-Position, Status und Einsatzdauer. Jede Person hat eine eigene
 Angaben, ihrer Zeitachse und dem Weg aus dem Einsatz.
 
 Die Führung liest hier, wer wo eingeteilt ist, wer verfügbar oder gebunden ist und wer wie lange
-im Einsatz steht. Disponieren, einteilen, Status setzen und entlassen dürfen Einsatzleitung und
+im Einsatz steht. Disponieren, einteilen, Status setzen und entlassen dürfen Einsatzverwaltung und
 Führungspersonal.
 
 ## Abläufe
@@ -44,7 +44,7 @@ Führungspersonal.
 
 ### Personal aus dem Stamm disponieren
 
-Für Einsatzleitung und Führungspersonal, für eine Person oder eine ganze Gruppe:
+Für Einsatzverwaltung und Führungspersonal, für eine Person oder eine ganze Gruppe:
 
 1. „Personal disponieren“ wählen.
 2. Unter „Personen“ eine oder mehrere Personen aus dem Personalstamm wählen. Die Suche findet
@@ -62,7 +62,7 @@ Für Einsatzleitung und Führungspersonal, für eine Person oder eine ganze Grup
 
 ### Eine Ad-hoc-Person disponieren
 
-Für Einsatzleitung und Führungspersonal, wenn eine Kraft nicht im Personalstamm steht:
+Für Einsatzverwaltung und Führungspersonal, wenn eine Kraft nicht im Personalstamm steht:
 
 1. „Ad-hoc-Person“ wählen.
 2. „Name“ eingeben, bei Bedarf „Qualifikation“, „Trägerorganisation“ und „Stärke-Position“.
@@ -76,7 +76,7 @@ Ad-hoc-Kräfte tragen in der Liste die Marke „ad-hoc“.
 
 ### Eine Person einteilen
 
-Für Einsatzleitung und Führungspersonal, in der Liste oder in der Ansicht der Person:
+Für Einsatzverwaltung und Führungspersonal, in der Liste oder in der Ansicht der Person:
 
 1. In der Spalte „Einheit“ der Person „Einheit eintragen“ wählen, bei einer schon gesetzten
    Einheit den Stift „Einheit bearbeiten“ neben ihrem Namen. Der Name selbst führt zur Einheit.
@@ -106,7 +106,7 @@ stehen und wandert erst in die neue Gruppe, wenn beide die Liste verlassen haben
 
 ### Eine Einsatzfunktion vergeben
 
-Für Einsatzleitung und Führungspersonal, wenn eine Person im Einsatz eine Aufgabe übernimmt:
+Für Einsatzverwaltung und Führungspersonal, wenn eine Person im Einsatz eine Aufgabe übernimmt:
 
 1. In der Spalte „Funktion“ der Person den Stift neben ihrer Qualifikation wählen (ohne
    Qualifikation „Funktion eintragen“), bei einer schon vergebenen Einsatzfunktion auf ihren
@@ -118,7 +118,7 @@ Für Einsatzleitung und Führungspersonal, wenn eine Person im Einsatz eine Aufg
 
 ### Status und Bemerkung ändern
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. In der Spalte „Status“ den Status der Person wählen. Er gilt sofort. Unten erscheint kurz
    „Anna Probe: alarmiert → im Einsatz · Rückgängig“. War es die falsche Person oder der falsche
@@ -147,7 +147,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Angaben einer Ad-hoc-Person berichtigen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Die Ansicht der Person öffnen.
 2. Im Paneel „Person“ „Name“, „Qualifikation“ oder „Träger“ anklicken, berichtigen und
@@ -171,7 +171,7 @@ Verwaltung im Personalstamm („im Stamm ändern“).
 
 ### Eine Person entlassen oder stornieren
 
-Für Einsatzleitung und Führungspersonal, in der Ansicht der Person:
+Für Einsatzverwaltung und Führungspersonal, in der Ansicht der Person:
 
 1. Ist die Person schon früher gegangen, zuerst in ihrer „Zeitachse“ mit „Nachtragen“ die
    Entlassung mit der richtigen Zeit erfassen. Die App trägt dann keine zweite ein.
@@ -191,7 +191,7 @@ Für Einsatzleitung und Führungspersonal, in der Ansicht der Person:
 
 ### Die Zeitachse einer entlassenen Person berichtigen
 
-Für Einsatzleitung und Führungspersonal, solange der Einsatz läuft:
+Für Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft:
 
 1. Unter der Personalliste „Entlassen“ aufklappen und den Namen der Person wählen.
 2. Im Paneel „Zeitachse“ eine falsche Zeit mit „Zeit berichtigen“ und einem Grund berichtigen,
@@ -354,7 +354,7 @@ setzt Suche und Filter zurück und führt an die Zeile.
 ### Rechte und ohne Netz
 
 Lesen darf, wer das Modul Personal sieht. Disponieren, ändern, entlassen und stornieren dürfen
-Einsatzleitung und Führungspersonal, solange der Einsatz läuft (Kapitel [Rechte im
+Einsatzverwaltung und Führungspersonal, solange der Einsatz läuft (Kapitel [Rechte im
 Einsatz](rechte-im-einsatz.md)). Einheit, Fahrzeug und Unfallhilfsstelle hängen zusätzlich an
 ihrem Modul: Ist es im Einsatz nicht freigegeben, fehlt die Spalte in der Liste und die Angabe in
 der Ansicht, statt eine Person als nicht eingeteilt zu zeigen. Ohne Freigabe der Einheiten

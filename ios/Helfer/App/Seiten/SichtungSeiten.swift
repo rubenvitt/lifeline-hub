@@ -802,7 +802,7 @@ struct SendenBlatt: View {
                     Button {
                         sichtung.waehle(ziel)
                     } label: {
-                        Zielzeile(ziel: ziel)
+                        Sendezielzeile(ziel: ziel)
                     }
                     .buttonStyle(.plain)
                     .disabled(!ziel.sendbar)
@@ -840,7 +840,7 @@ struct SendenBlatt: View {
 
 /// Ein Ziel der Liste: Stichwort, Ort oder „Einsatz deiner Anmeldung“; nicht sendbar ausgegraut
 /// mit der führenden Stelle.
-private struct Zielzeile: View {
+private struct Sendezielzeile: View {
     let ziel: Sendeziel
 
     var body: some View {

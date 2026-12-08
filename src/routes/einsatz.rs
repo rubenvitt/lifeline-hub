@@ -6,7 +6,7 @@ use crate::benachrichtigung::{
 use crate::einsatz::aufbewahrung_kategorie::KategorieAufbewahrungAnzeige;
 use crate::einsatz::berechtigung::ist_fristverkuerzung;
 use crate::einsatz::kontext::{
-    EinsatzAdminzugriff, EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff,
+    EinsatzKontext, EinsatzLeitungszugriff, EinsatzLesezugriff, EinsatzNotwegzugriff,
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
 use crate::einsatz::recht::{EinsatzAbschliessen, EinsatzRecht, ZugriffVerwalten};
@@ -126,7 +126,7 @@ fn pruefe_mitglieder(
                 .ok_or_else(|| AppError::Validation("Mitglieder: ungültige Rolle".into()))?;
             if m.benutzer_id == ersteller_id {
                 return Err(AppError::Validation(
-                    "Mitglieder: Wer anlegt, ist schon Einsatzleitung.".into(),
+                    "Mitglieder: Wer anlegt, ist schon Einsatzverwaltung.".into(),
                 ));
             }
             if !gesehen.insert(m.benutzer_id) {
@@ -1230,6 +1230,18 @@ pub async fn mitglied_auswahl(
     ))
 }
 
+/// GET /api/incidents/{id}/members/lead-candidates — die Personen, die im Notweg Einsatzleitung
+/// werden können (LLH-2283, D8): aktive Personen der Einsatz-Org, die es noch nicht sind, auch die
+/// anfragende. Dieselbe Tür wie [`einsatzleitung_bestimmen`] (Gate `EinsatzNotwegzugriff`).
+pub async fn einsatzleitung_kandidaten(
+    State(state): State<AppState>,
+    ctx: EinsatzNotwegzugriff,
+) -> Result<Json<Vec<MitgliedAuswahl>>, AppError> {
+    Ok(Json(
+        repo::einsatzleitung_kandidaten(&state.pool, ctx.einsatz.id).await?,
+    ))
+}
+
 /// GET /api/incidents/member-selection — die Personen, die sich beim Anlegen gleich aufnehmen
 /// lassen (LLH-1820): aktive Personen der eigenen Org ohne die anfragende Person, nur Kennung und
 /// Anzeigename. Dieselbe Tür wie [`anlegen`] (`darf_einsatz_anlegen`).
@@ -1329,7 +1341,7 @@ pub async fn mitglied_setzen(
 
     // Die letzte Person mit „Zugriff verwalten“ schützt `setze_mitgliedschaft` in seiner
     // Transaktion (LLH-2198, LLH-2282).
-    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168); geprüft unter dem
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0170); geprüft unter dem
     // Schreib-Lock gegen die frisch gelesene Rolle.
     let aufgenommen = repo::setze_mitgliedschaft_begrenzt(
         &state.pool,
@@ -1382,32 +1394,38 @@ pub async fn mitglied_entfernen(
     Ok(Json(repo::mitglieder(&state.pool, id).await?))
 }
 
-/// POST /api/incidents/{id}/members/{benutzer_id}/appoint-lead — Rückweg (LLH-2198, Entwurf D3):
-/// der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung (mitgeliefert, LLH-2282), wenn im
-/// Einsatz niemand mehr aktiv den Zugriff verwaltet (sonst 409). Schreibt einen ETB-Systemeintrag; Folgen wie `mitglied_setzen`.
+/// Body von `POST …/appoint-lead` (LLH-2283, D2): der Grund ist Pflicht.
+#[derive(Debug, Deserialize)]
+pub struct EinsatzleitungBestimmen {
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// POST /api/incidents/{id}/members/{benutzer_id}/appoint-lead — Notweg (LLH-2198 D3, erweitert
+/// durch LLH-2283, `docs/superpowers/specs/2026-12-07-hnjmf5cr-notweg-einsatzleitung-design.md`):
+/// System-Admin oder Führungskraft der Einsatz-Org gibt einer Person die mitgelieferte Rolle
+/// Einsatzverwaltung (LLH-2282), auch wenn schon jemand den Zugriff verwaltet; die bisherigen
+/// bleiben. Grund fehlt, leer oder über [`crate::einsatz::NOTWEG_GRUND_MAX`] → 400; Ziel hat
+/// die Rolle schon → 409. Schreibt einen ETB-Systemeintrag mit Grund und einen Eintrag der
+/// Admin-Spur; Folgen wie `mitglied_setzen`.
 pub async fn einsatzleitung_bestimmen(
     State(state): State<AppState>,
-    ctx: EinsatzAdminzugriff,
+    ctx: EinsatzNotwegzugriff,
     crate::extract::PeerIp(peer_ip): crate::extract::PeerIp,
     PfadParam((_eid, ziel_id)): PfadParam<(i64, i64)>,
+    body: Option<JsonBody<EinsatzleitungBestimmen>>,
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
-    let name: Option<String> = sqlx::query_scalar(
-        "SELECT anzeigename FROM benutzer b JOIN einsatz e ON e.id = ? \
-         WHERE b.id = ? AND b.org_id = e.org_id",
-    )
-    .bind(id)
-    .bind(ziel_id)
-    .fetch_optional(&state.pool)
-    .await?;
-    let Some(name) = name else {
-        return Err(AppError::NotFound);
-    };
-    let text = format!("Einsatzleitung durch Administration bestimmt: {name}");
-    let (aufgenommen, etb_id) =
-        repo::bestimme_einsatzleitung(&state.pool, id, ziel_id, ctx.benutzer.id, &text).await?;
-    // Eine Admin-Aktion, die den Zugang ändert: genau ein Eintrag der Admin-Spur nach dem Commit
-    // (`src/AGENTS.md`, „Admin-Spur“).
+    let reason = body.and_then(|JsonBody(b)| b.reason);
+    let grund = support::pflicht_max(
+        reason.as_deref().unwrap_or_default(),
+        "Grund",
+        crate::einsatz::NOTWEG_GRUND_MAX,
+    )?;
+    let ergebnis =
+        repo::bestimme_einsatzleitung(&state.pool, id, ziel_id, ctx.benutzer.id, &grund).await?;
+    // Eine Aktion, die den Zugang ändert: genau ein Eintrag der Admin-Spur nach dem Commit
+    // (`src/AGENTS.md`, „Admin-Spur“), mit Grund und Einsatz (D5).
     let benutzername: String = sqlx::query_scalar("SELECT benutzername FROM benutzer WHERE id = ?")
         .bind(ziel_id)
         .fetch_one(&state.pool)
@@ -1421,14 +1439,40 @@ pub async fn einsatzleitung_bestimmen(
                 id: ziel_id,
                 benutzername: &benutzername,
             },
-            angaben: None,
+            angaben: Some(crate::auth::admin_audit::ZugangsAngaben {
+                grund: Some(grund),
+                einsaetze: Some(vec![crate::error::BetroffenerEinsatz {
+                    id,
+                    name: ctx.einsatz.bezeichnung.clone(),
+                }]),
+                ..Default::default()
+            }),
             peer_ip,
         },
     )
     .await;
-    etb_eintraege_melden(&state, id, &[etb_id]);
+    etb_eintraege_melden(&state, id, &[ergebnis.etb_id]);
     mitglieder_geaendert(&state, id, ziel_id).await;
-    if aufgenommen {
+    // Die bisherige Einsatzleitung erfährt vom Notweg (D6), ohne Grund und Namen; wer selbst
+    // handelt oder bestimmt wird, bekommt keinen Hinweis.
+    for (bisher_id, _) in &ergebnis.bisherige {
+        if *bisher_id == ctx.benutzer.id || *bisher_id == ziel_id {
+            continue;
+        }
+        benachrichtigung::melden(
+            &state.pool,
+            &state.live,
+            Anlass::neu(
+                id,
+                BenachrichtigungArt::EinsatzleitungNotweg,
+                Bezug::neu(BenachrichtigungBezugTyp::Einsatz, id),
+            )
+            .von(ctx.benutzer.id)
+            .an(Adressat::Nutzer(*bisher_id)),
+        )
+        .await;
+    }
+    if ergebnis.aufgenommen {
         benachrichtigung::melden(
             &state.pool,
             &state.live,

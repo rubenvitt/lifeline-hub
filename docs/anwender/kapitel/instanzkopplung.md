@@ -193,7 +193,7 @@ Für den System-Admin:
 
 ### Führung eines Einsatzes übergeben
 
-Nur mit eingeschalteter Führung je Einsatz. Für die Einsatzleitung oder einen Admin der
+Nur mit eingeschalteter Führung je Einsatz. Für die Einsatzverwaltung oder einen Admin der
 Organisation, an der Installation, die den Einsatz führt.
 
 1. Am Einsatz „Einsatzdaten“ öffnen; das Paneel „Führung“ steht vor „Einsatzabschluss“.
@@ -210,7 +210,7 @@ abgeben“).
 
 ### Führung anfragen
 
-Für die Einsatzleitung oder einen Admin der Organisation, an der Installation, die sich meldet,
+Für die Einsatzverwaltung oder einen Admin der Organisation, an der Installation, die sich meldet,
 etwa am ELW bei Ankunft.
 
 1. Liegt der Einsatz hier als Spiegel vor, am Einsatz „Einsatzdaten“ öffnen. Sonst (nur für einen
@@ -220,12 +220,12 @@ etwa am ELW bei Ankunft.
    mit der nächsten Meldung; sonst bleibt die Anfrage offen, bis der Abgleich nachgezogen hat.
    Wechselt die Führung vorher, etwa an eine andere Installation, verfällt die Anfrage; dann neu
    anfragen. Über eine Direktkopplung vor Ort fragen beide Installationen an, und die führende
-   gibt nicht von selbst ab: Ihre Einsatzleitung entscheidet. Lehnt sie ab, steht im Paneel
+   gibt nicht von selbst ab: Ihre Einsatzverwaltung entscheidet. Lehnt sie ab, steht im Paneel
    „Anfrage abgelehnt“.
 
 ### Anfrage vor Ort beantworten
 
-Für die Einsatzleitung oder einen Admin der Organisation an der Installation, die den Einsatz
+Für die Einsatzverwaltung oder einen Admin der Organisation an der Installation, die den Einsatz
 führt, wenn die Gegenstelle einer Direktkopplung die Führung anfragt.
 
 1. Die Benachrichtigung „Führung angefragt“ führt zum Paneel „Führung“ auf „Einsatzdaten“.
@@ -235,7 +235,7 @@ führt, wenn die Gegenstelle einer Direktkopplung die Führung anfragt.
 
 ### Notübernahme
 
-Für die Einsatzleitung oder einen Admin der Organisation, wenn die führende Installation nicht
+Für die Einsatzverwaltung oder einen Admin der Organisation, wenn die führende Installation nicht
 erreichbar ist. Übernehmen lässt sich nur ein Einsatz, der hier schon als Spiegel vorliegt; der
 Knopf steht im Paneel „Führung“ auf „Einsatzdaten“ des Spiegels und, nur für einen Admin, unter
 „Einsätze beim Gegenüber“.
@@ -245,13 +245,13 @@ Knopf steht im Paneel „Führung“ auf „Einsatzdaten“ des Spiegels und, nu
 3. Führt eine Installation, die sich hier meldet (der ELW), oder die Gegenstelle einer
    Direktkopplung vor Ort, braucht es einen Beweis. Ein Admin
    wählt unter „Beweis“ „Eigene Unterschrift“ und bestätigt mit dem Unterschriftsschlüssel, oder
-   „Code des Gegenübers“ und trägt den durchgegebenen Code ein. Die Einsatzleitung ohne
+   „Code des Gegenübers“ und trägt den durchgegebenen Code ein. Die Einsatzverwaltung ohne
    Admin-Rolle trägt den Code unter „Code“ ein; unterschreiben kann sie nicht.
 4. „Führung übernehmen“ wählen.
 
 ### Übernahme bestätigen oder widersprechen
 
-Für die Einsatzleitung oder einen Admin der Organisation, an der Installation, die sich meldet,
+Für die Einsatzverwaltung oder einen Admin der Organisation, an der Installation, die sich meldet,
 und an beiden Seiten einer Direktkopplung vor Ort.
 
 1. Unter der Kopfleiste des Einsatzes steht „Führung übernommen von …“ mit Zeit, Unterzeichner
@@ -261,7 +261,7 @@ und an beiden Seiten einer Direktkopplung vor Ort.
 
 ### Führung zurückholen
 
-Für die Einsatzleitung oder einen Admin der Organisation, an einem Spiegel, dessen führende
+Für die Einsatzverwaltung oder einen Admin der Organisation, an einem Spiegel, dessen führende
 Installation nicht mehr gekoppelt ist (Widerruf bei ausgeschalteter Führung je Einsatz, siehe
 „Widerruf“ unter Hintergrund).
 
@@ -363,13 +363,13 @@ eingelöst hat. Keine gibt still ab:
 
 - Eine Notübernahme braucht immer einen Beweis, die Unterschrift eines Admins oder den Code der
   anderen Installation. Die übernehmende Installation führt sofort. Die andere schreibt weiter,
-  bis ihre Einsatzleitung „Übernahme bestätigen“ oder „Widersprechen“ wählt. Ohne gültigen Beweis
+  bis ihre Einsatzverwaltung „Übernahme bestätigen“ oder „Widersprechen“ wählt. Ohne gültigen Beweis
   führt sie weiter und meldet „Ungültige Übernahme der Führung“; „Öffnen“ führt zum Paneel
   „Führung“ auf „Einsatzdaten“.
 - Widerspricht sie, gibt die übernehmende Installation die Führung zurück und meldet ihrer
-  Einsatzleitung ebenfalls „Ungültige Übernahme der Führung“; an der Kopplung steht „… hat der
+  Einsatzverwaltung ebenfalls „Ungültige Übernahme der Führung“; an der Kopplung steht „… hat der
   Notübernahme widersprochen“.
-- Eine Anfrage entscheidet die Einsatzleitung der führenden Installation.
+- Eine Anfrage entscheidet die Einsatzverwaltung der führenden Installation.
 
 Spricht die andere Installation noch einen älteren Stand, wechselt die Führung nicht. Das Paneel
 „Führung“ und die Zeile der Kopplung nennen dann „… braucht ein Update für den Führungswechsel vor
@@ -540,7 +540,7 @@ Bietet der Hub iOS-Push an, bekommen Konten vom Hub ihre Push-Meldungen auf dem 
 nicht vom Einsatzleitwagen: Die iPhones sind am Hub angemeldet. Sperrt das Push-Relais den Hub,
 kommt bei diesen iPhones nichts an, auch kein Alarm. Der Hub meldet die Sperre dem
 Einsatzleitwagen. Dort zeigt jeder Einsatz, dessen Hinweise über diesen Hub reisen, der
-Einsatzleitung und den Admins der Organisation das gelbe Band „iOS-Push über den Hub „…“ wird
+Einsatzverwaltung und den Admins der Organisation das gelbe Band „iOS-Push über den Hub „…“ wird
 nicht zugestellt“. An der Kopplung steht „iOS-Push an Hub-Konten kommt nicht an: das Push-Relais
 sperrt den Hub (seit …)“. Die Zeit nennt, seit wann das Relais den Hub sperrt. Web
 Push und die offene App bleiben. Der Einsatzleitwagen springt nicht selbst ein; wichtige
@@ -560,7 +560,7 @@ Abgleich an den Einsatzleitwagen weiter; Bestätigung, Aufträge und das Ende ko
 Weg zurück. Das geht nur, wenn sich der Einsatzleitwagen selbst beim Hub meldet, nicht über eine
 Direktkopplung vor Ort; sonst steht der Einsatz in der App mit „Nur vor Ort per QR“ da. Hat sich
 der Einsatzleitwagen länger als drei Minuten nicht gemeldet, steht dort „ELW gerade nicht
-erreichbar“. Wie Helfende sich anmelden und was die Einsatzleitung sieht, beschreibt
+erreichbar“. Wie Helfende sich anmelden und was die Einsatzverwaltung sieht, beschreibt
 [Helfer anmelden](helfer-anmelden.md).
 
 ### Spiegel
@@ -615,7 +615,7 @@ Jede Seite eines Spiegels zeigt das Hinweisband „Spiegel von …“ mit der Ze
 Abgleichs und der Zahl der ausstehenden und abgelehnten Anträge. Liegt bei einem laufenden
 Einsatz der letzte Abgleich länger als eine Minute zurück, steht dort „keine Verbindung seit …“.
 Wo am Spiegel etwas gesperrt ist, nennt auch der Grund unter „Nur Ansicht“ die führende
-Installation („Spiegel von …“), nicht die Rollen: Am Spiegel schreibt auch die Einsatzleitung nicht.
+Installation („Spiegel von …“), nicht die Rollen: Am Spiegel schreibt auch die Einsatzverwaltung nicht.
 
 Abgeglichen wird alle fünf Sekunden, solange an der Kopplung ein Einsatz aktiv ist, ein Antrag
 offen ist oder ein Anhang geholt wird; sonst im Takt der Meldung. Den kurzen
@@ -654,7 +654,7 @@ Installation wendet dieselben Regeln an und kann einen Antrag ablehnen (siehe
 Anhänge lassen sich an einem Antrag nicht mitschicken. Eine Maßnahme aufheben geht am Spiegel
 nicht, weil das auch ohne Netz nicht vormerkbar ist.
 
-Ausgenommen sind außerdem zwei Freigaben der Einsatzleitung, die nur an der eigenen Instanz
+Ausgenommen sind außerdem zwei Freigaben der Einsatzverwaltung, die nur an der eigenen Instanz
 gelten und nicht gespiegelt werden: Links des [Lagebilds für Externe](lagebild-extern.md)
 ausgeben und widerrufen, und den Einsatz für eine Anbindung freigeben oder die Freigabe beenden
 (siehe [Externe Lagemonitore](externe-lagemonitore.md)). Sie wirken sofort an dieser Instanz;
@@ -763,14 +763,14 @@ dem Stand, den sie sah: Wechselt die Führung inzwischen, verfällt sie, und das
 „Führung anfragen“ wieder an.
 
 Gegen die Installation, die sich meldet (den ELW), braucht eine Notübernahme die Unterschrift
-eines Admins oder den Code, den die Einsatzleitung oder ein Admin am ELW mit „Führung per Code
+eines Admins oder den Code, den die Einsatzverwaltung oder ein Admin am ELW mit „Führung per Code
 abgeben“ erzeugt hat. Unterschreiben kann nur ein Admin, denn nur Admins haben
-Unterschriftsschlüssel; die Einsatzleitung übernimmt mit dem Code. Der ELW prüft die Unterschrift gegen die Unterschriftsschlüssel,
+Unterschriftsschlüssel; die Einsatzverwaltung übernimmt mit dem Code. Der ELW prüft die Unterschrift gegen die Unterschriftsschlüssel,
 die bei ihm gelten, und gibt nie still ab: bis jemand bestätigt oder widerspricht, schreibt er
-weiter, und die Einsatzleitung bekommt die Benachrichtigung „Führung übernommen“. Widersprechen
+weiter, und die Einsatzverwaltung bekommt die Benachrichtigung „Führung übernommen“. Widersprechen
 heißt, der ELW führt mit der nächsten Epoche weiter; die andere Installation zeigt an der
 Kopplung „… hat der Notübernahme widersprochen“. Eine Übernahme ohne gültige Unterschrift oder
-mit falschem Code verwirft der ELW: er führt weiter, die Einsatzleitung bekommt den Alarm
+mit falschem Code verwirft der ELW: er führt weiter, die Einsatzverwaltung bekommt den Alarm
 „Ungültige Übernahme der Führung“, und die Admin-Spur zeigt „Ungültige Übernahme verworfen“.
 Gilt die Unterschrift nicht mehr, bevor jemand entschieden hat, etwa weil der Schlüssel des
 Admins inzwischen widerrufen ist, verwirft der ELW die offene Übernahme mit der nächsten Meldung
@@ -781,7 +781,7 @@ Meldung an und zeigt sie im Verlauf. Erklären zwei ELW ohne Verbindung beide ei
 gegen denselben Hub, behält der Hub die zuerst gemeldete. Der andere ELW zeigt nach seiner
 nächsten Meldung das Hinweisband „Die Notübernahme dieser Instanz hat am Hub nicht gegriffen,
 die Führung liegt bei …“ (war seine Führung keine Notübernahme: „Die Führung liegt am Hub bei …, nicht hier“),
-und seine Einsatzleitung bekommt die Benachrichtigung „Führung übernommen“. Bis
+und seine Einsatzverwaltung bekommt die Benachrichtigung „Führung übernommen“. Bis
 jemand „Übernahme bestätigen“ wählt, schreibt er weiter; widersprechen lässt sich hier nicht,
 denn der Hub nähme den Widerspruch nicht an. Mit dem Bestätigen wird der Einsatz dort zum
 Spiegel. Ist dieser ELW mit dem führenden ELW nicht selbst gekoppelt, bekommt der Spiegel danach
@@ -790,7 +790,7 @@ bleibt dort als Bruchstelle aufgehoben. Wird die Kopplung zum Hub widerrufen, ve
 Hinweisband, und der ELW führt weiter. Hat der Hub die Führung inzwischen von einem anderen ELW
 zurückbekommen oder sie sich von ihm zurückgeholt, per Notübernahme oder durch den Widerruf der
 Kopplung zu ihm, zeigt der ELW „Führung übernommen von …“ mit „Übernahme bestätigen“ und
-„Widersprechen“, ohne Alarm; widerspricht die Einsatzleitung, führt er mit der nächsten Epoche
+„Widersprechen“, ohne Alarm; widerspricht die Einsatzverwaltung, führt er mit der nächsten Epoche
 weiter, und der Hub nimmt das an. Wer per Code abgibt, schreibt ab dem Code nicht mehr: Der
 Einsatz ist dort sofort ein Spiegel, und der Verlauf zeigt „Abgabe per Code“, ohne auf den Hub zu
 warten. Ein Tippfehler am Hub zeigt sich erst am ELW, als verworfene Übernahme.

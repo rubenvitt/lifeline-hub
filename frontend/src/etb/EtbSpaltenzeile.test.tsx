@@ -161,9 +161,10 @@ describe('Spaltenzeile in kompakter Dichte', () => {
     });
     const kopf = container.querySelector<HTMLElement>('[data-lfh="etb-spaltenkopf"]')!;
     expect(kopf).not.toBeNull();
+    // Der Pfeil der Ordnung (hier nach Nummer) ist ein eigenes Zeichen hinter dem Namen.
     expect([...kopf.children].map((k) => k.textContent)).toEqual([
       'Zeit',
-      'Nr.',
+      'Nr.▲',
       'Typ',
       'Von → An',
       'Inhalt',
@@ -177,6 +178,28 @@ describe('Spaltenzeile in kompakter Dichte', () => {
       expect(z.style.paddingInlineStart).toBe(kopf.style.paddingInlineStart);
       expect(zellen(z)[4]).toHaveAttribute('data-lfh', 'etb-inhalt');
     }
+  });
+
+  it('der Spaltenkopf zeigt den Pfeil der Ordnung an der Zeit- oder Nr.-Spalte, bleibt aber aria-hidden', () => {
+    const { container, rerender } = renderZeitachse({ eintraege: [eintrag()] });
+    const kopf = () => container.querySelector<HTMLElement>('[data-lfh="etb-spaltenkopf"]')!;
+    const pfeil = (spalte: string) =>
+      kopf().querySelector(`[data-spalte="${spalte}"] [data-lfh="etb-ordnungspfeil"]`);
+    expect(kopf()).toHaveAttribute('aria-hidden', 'true');
+    // Vorgabe: nach Nummer, der Pfeil steht an „Nr.“.
+    expect(pfeil('Nr.')).not.toBeNull();
+    expect(pfeil('Zeit')).toBeNull();
+    rerender(
+      <EtbZeitachse
+        einsatzId={1}
+        ordnung="zeit"
+        zeilen={baueZeilen({ eintraege: [eintrag()], ausstehend: [], abgelehnt: [] })}
+      />,
+    );
+    expect(pfeil('Zeit')).not.toBeNull();
+    expect(pfeil('Nr.')).toBeNull();
+    expect(pfeil('Zeit')).toHaveAttribute('aria-hidden', 'true');
+    expect(kopf()).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('der Spaltenkopf klebt unter dem Kopf der Seite, solange die Köpfe kleben', () => {

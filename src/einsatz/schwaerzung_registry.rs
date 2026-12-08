@@ -3577,6 +3577,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("benutzer_id", G_FK),
             retain("erstellt_at", G_ZEIT),
             retain("expires_at", G_ZEIT),
+            retain("hoechstens_bis", G_ZEIT),
             retain("kopplung_id", G_FK),
             retain(
                 "kennung",

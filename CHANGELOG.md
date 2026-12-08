@@ -1,3 +1,178 @@
+## [1.0.0-alpha.219](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.218...v1.0.0-alpha.219) (2026-12-08)
+
+### Betrieb und Installation
+
+**Ablaufverfolgung (Traces) per OpenTelemetry für Hub und Kartendienst**
+
+Betreiber können den Weg einer Anfrage jetzt durch das System nachverfolgen. Das hilft bei der Suche nach Fehlern und Engpässen.
+
+- **Nur auf Wunsch aktiv:** Die Ablaufverfolgung startet nur, wenn der Endpunkt über `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist. Die Daten gehen dann per OTLP über HTTP an diesen Endpunkt. Ohne die Variable wird nichts gesendet, und das Log bleibt wie bisher.
+- **Anfragen:** Jede Anfrage erscheint als eigener Abschnitt der Ablaufverfolgung, benannt nach Methode und Route. Antworten ab Status 500 gelten als Fehler. Ein vom Aufrufer mitgegebener Ablaufkontext wird übernommen.
+- **Hub und Kartendienst gemeinsam:** Ruft der Hub den Kartendienst auf, erscheinen beide Seiten in derselben Ablaufverfolgung.
+- **Datenbank:** Datenbankzugriffe werden miterfasst, jedoch nur mit einer Kurzform der Anweisung.
+- **Fehler im Log:** Fehlermeldungen im Log markieren den zugehörigen Abschnitt als fehlerhaft und fügen die Fehlerdetails an.
+- **Eigene Abläufe:** Folgende Hintergrundvorgänge werden je Lauf eigenständig erfasst:
+  - Sicherung
+  - Aufbewahrung
+  - KRITIS-Import
+  - Adapter-Abruf
+  - Zustellung von Ausgang und Webhooks
+  - Cron-Läufe
+  - Bau
+- **Beim Beenden:** Noch ausstehende Daten werden vor dem Beenden gesendet.
+
+**Log im JSON-Format**
+
+Mit `LIFELINE_LOG_FORMAT=json` für den Hub bzw. `KS_LOG_FORMAT=json` für den Kartendienst schreibt das Log maschinenlesbare JSON-Zeilen. Diese enthalten Kennungen für Ablaufverfolgung und Abschnitt, sodass sich Logzeilen und Traces einander zuordnen lassen. Standard bleibt das bisherige Textformat.
+
+**Dokumentation**
+
+Die Betriebsdokumentation enthält eine neue Beschreibung zur Beobachtbarkeit. Das Runbook für den Kartendienst und die betreffenden Kapitel der Dokumentation sind ergänzt.
+
+## [1.0.0-alpha.218](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.217...v1.0.0-alpha.218) (2026-12-08)
+
+### Wichtige Änderungen
+
+- **Neue Datenbankmigrationen:** Dieses Release bringt vier Migrationen (0433 bis 0436) für den Notweg, die Ordnung des Einsatztagebuchs, den Lesestand der Neuigkeiten und die gleitende Sitzung. Der bisherige Lesestand der Neuigkeiten wird dabei für jede bestehende Person übernommen.
+- **Längere Anmeldung:** Das Sitzungs-Cookie einer Person lebt jetzt bis zur Höchstdauer von 30 Tagen statt 7 Tagen. Die Anmeldung gleitet bei Benutzung (siehe „Verwaltung“). Gerätesitzungen behalten 7 Tage und gleiten nicht.
+- **Neuer Aufrufparameter `--passwort-leckpruefung`:** Er schaltet die Prüfung neuer Passwörter gegen einen Leckdienst ein. Häufige Passwörter werden auch ohne ihn immer abgelehnt.
+- **Schnittstellen:**
+  - Die ETB-Liste nimmt den Parameter `ordnung=zeit` an. Eine unbekannte Ordnung ergibt 400.
+  - `/me` liefert zusätzlich `sitzung_endet_spaetestens`.
+  - Für den Notweg gibt es eine neue Kandidaten-Route und eine neue Benachrichtigungsart.
+- **Namen der Rechtestufe:** Nur die Bezeichnung in der Oberfläche ändert sich. Wire-Werte, Bezeichner und gespeicherte Schlüssel bleiben unverändert.
+
+### Einsatztagebuch
+
+- **Wahl der Ordnung:** Das Einsatztagebuch lässt sich wahlweise nach Nummer oder nach Ereigniszeit ordnen. Die Wahl gilt je Gerät.
+  - Auf breiten Bildschirmen steht der Umschalter im Seitenkopf, auf kleinen im Menü „Weitere“ („Nach Nr. ordnen“ / „Nach Zeit ordnen“).
+  - Ein Pfeil im Spaltenkopf zeigt die aktive Ordnung.
+  - Der Druck ordnet weiterhin nach Nummer.
+- **Nach Zeit:**
+  - Jede ungelesene Zeile trägt die Marke „Neu“, nach derselben Zählung wie die Lesemarke. Eine Trennlinie gibt es in dieser Ordnung nicht.
+  - Ein fremder Nachtrag, der weiter oben einsortiert wird, meldet sich als „Nachtrag weiter oben · zeigen“.
+  - „Zeigen“ und „Zur Marke springen“ rollen zur passenden Zeile. Auch Sprünge außerhalb des geladenen Ausschnitts finden ihr Ziel.
+  - Der eigene Eintrag rollt ans Ende oder wird hervorgehoben.
+  - Ohne Netz steht nur eine zuvor geladene Ordnung zur Verfügung.
+- **Korrekturen:**
+  - Beim Wechsel der Ordnung springt die Ansicht zum Anfang der Zielordnung.
+  - Am Ende stehend bleibt die Ansicht auch bei fremden Nachträgen unten.
+  - Ein Sprung auf einen ausgeblendeten Systemeintrag blendet ihn ein.
+  - Solange die eigene Benutzerkennung noch nicht geladen ist, erscheint keine falsche Marke „Neu“.
+  - Der Fokus auf „zeigen“ friert die Zeitachse nicht mehr ein.
+  - Die Abfrage nach Zeit ist über einen neuen Datenbankindex beschleunigt.
+
+### Führung und Rechte
+
+- **Rechtestufe „Einsatzverwaltung“:** Die oberste Rechtestufe im Einsatz heißt in der Oberfläche, in Servertexten und in der Dokumentation der öffentlichen API jetzt „Einsatzverwaltung“.
+  - „Einsatzleitung“ meint nur noch die Person oder Funktion, die den Einsatz führt.
+  - Die Fernmeldeskizze zum Bearbeiten der Einsatzdaten heißt jetzt „Einsatzdaten“.
+- **Notweg zur Einsatzverwaltung:** Fällt die Einsatzverwaltung eines laufenden Einsatzes aus, kann ein System-Admin oder eine Führungskraft der Einsatz-Organisation im Reiter „Zugriff“ eine weitere Einsatzverwaltung bestimmen. Das geht auch bei aktiver Leitung.
+  - Ein Grund ist Pflicht (bis 500 Zeichen).
+  - Eine Kandidatenliste hilft bei der Auswahl.
+  - Das Einsatztagebuch hält Person und Grund fest, ebenso das Protokoll der Administration.
+  - Die bisherige Einsatzverwaltung erhält einen Hinweis, der nennt, wer sie bestimmt hat. Der Grund steht dort nicht. Der Hinweis ist in den Benachrichtigungs-Einstellungen einstellbar.
+  - Der bisherige Weg „durch die Administration bestimmt“ entfällt.
+
+### Verwaltung
+
+- **Anmeldung gleitet:** Eine Anmeldung bleibt bei Benutzung bis zur Höchstdauer gültig. Der Leerlauf beträgt 7 Tage, die Höchstdauer 30 Tage.
+  - Ab 24 Stunden vor dem Ende steht im Kopf, wann die Anmeldung endet.
+  - Eine Stunde vorher fragt ein Hinweis einmal je Tab mit „Erneuern“ und „Später“.
+  - „Erneuern“ zeigt die Anmeldung über der aktuellen Seite. Die Seite geht dabei nicht verloren.
+  - Meldet sich dieselbe Person erneut an, läuft der Tab ohne Neuladen weiter. Eine andere Person lädt die Seite neu.
+  - Jede Anmeldung ersetzt die bisherige Sitzung derselben Person. Andere Tabs übernehmen die erneuerte Sitzung.
+  - Auf der Seite der App-Anmeldung erscheint der Erneuern-Hinweis nicht mehr doppelt.
+- **App-Anmeldung:** Sie erbt die Höchstdauer der Browsersitzung. Endet diese in weniger als 24 Stunden, verlangt die Seite zuerst eine frische Anmeldung im Browser.
+- **Passwörter:** Beim Wechsel im Profil und beim Festlegen nach einem Einmalpasswort lehnt das System häufige Passwörter anhand einer eingebetteten Liste immer ab (422).
+  - Ist `--passwort-leckpruefung` aktiv, werden auch bekannt gewordene Passwörter abgelehnt.
+  - Die Prüfung gegen den Leckdienst läuft per k-Anonymität.
+  - Fällt die Leckprüfung aus, wird der Grund protokolliert.
+- **Neuigkeiten:** Der Lesestand gilt jetzt je Person. Bisher nahm eine Person, die las, Karte und Punkt allen anderen weg. Ohne eigenen Eintrag gilt die zuletzt gestartete Version als gelesen.
+
+### Betrieb und Installation
+
+- Neuer Betriebsschalter `--passwort-leckpruefung` (siehe „Wichtige Änderungen“).
+- Beim Update werden die Migrationen 0433 bis 0436 angewendet.
+
+## [1.0.0-alpha.217](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.216...v1.0.0-alpha.217) (2026-12-08)
+
+### Wichtige Änderungen
+
+- **Ausrollen per Pull-Agent nur noch mit geprüften Abbildern:** Der Agent rollt ein Release nur noch aus, wenn es genau die drei Abbilder (Hub, Karten, Relais) enthält, jedes per Digest und mit Herkunftsnachweis. Releases ohne diese Angaben lassen sich nicht mehr per Agent ausrollen. Ein Rücksprung auf solche Releases geht nur von Hand.
+- **Neue Datenbankmigrationen:** Das Release erweitert die Datenbank für Schäden, Anrufe am Informationstelefon, Erinnerungen und die Herkunft von Demo-Konten. Sie müssen beim Update mit eingespielt werden.
+- **Schnittstellen erweitert:**
+  - Das Anlegen von Schäden und die Anrufe am Informationstelefon nehmen jetzt optional eine Client-Kennung und die Erfassungszeit an. Wiederholte Sendungen mit derselben Kennung erzeugen keine Dubletten.
+  - Das Erledigen und Quittieren von Erinnerungen nimmt optional einen Zeitpunkt an.
+  - Ein anderer Abschluss oder ein Wiederöffnen einer Erinnerung nach einem vorgemerkten Abschluss wird mit Grund abgelehnt (422).
+  - Neu ist eine schmale Route für Tier-Marker der Lagekarte.
+- **Begriffe in der Oberfläche geändert:** Die Zeile „Was brennt“ heißt jetzt „Handlungsbedarf“. Der Begriff „Stab“ ist aus Oberfläche und Anwenderdokumentation entfernt. Das Lagebild für Externe nennt die Zusammenfassung des Lageberichts „Lagebericht“ statt „Lagemeldung“. Das Schnittstellenfeld und gespeicherte Schlüssel bleiben unverändert.
+- **Rückmeldung per E-Mail:** Die Hilfe öffnet kein GitHub-Formular mehr, sondern verweist auf eine E-Mail-Adresse.
+
+### Arbeiten ohne Netz
+
+**Mehr Inhalte ohne Netz lesbar**
+- Ohne Verbindung lesbar sind jetzt Gefahrenmatrix, Pegel, Wetter, Ablösung mit Schichtplan, Verpflegung, Sprechgruppen, Lagebesprechung, Fernmeldeskizze und offene Erinnerungen. Zahlen des Informationstelefons gehören ebenfalls dazu.
+- Der Meldungseingang steht in festen Ansichten bereit: offene Meldungen je Richtung, Kennzahlen und überfällige Bestätigungen.
+- Die Seite eines Bereitstellungsraums lässt sich nach einem Neuladen ohne Netz öffnen. Verlauf und erwartete Kräfte bleiben draußen.
+- Die Tierebene der Lagekarte steht ohne Netz zur Verfügung. Das Kartenpaneel eines Tiers zeigt keine Zeile „Fundort“ mehr.
+- Die eigene Führungsstelle und die Mitglieder werden gekürzt vorgehalten, also ohne Adresse, Verbindungen, Vermerke und Benutzernamen. Fehlende Angaben stehen als „nicht geladen“ da. Die Fernmeldeskizze und der Kommunikationsplan zeigen ohne Netz die Besetzung.
+- Die PAT-Nummer bleibt auf dem Gerät. Die Palette findet Personen auch nach einem Start ohne Netz.
+- Rufnummern von Helfern werden bewusst nicht auf das Gerät übernommen. Die Spalte „Telefon“ zeigt ohne Netz „nicht geladen“.
+- Aus einem vorgehaltenen Stand werden Erinnerungen anhand der Uhrzeit auf der Seite als „fällig“ erkannt, auch ohne Netz. Pegel und Warnungen zeigen ohne Netz „veraltet“ mit ihrer Zeit.
+
+**Neu ohne Netz vormerken und nachreichen**
+- Anrufe am Informationstelefon werden vorgemerkt, mit „Nicht gesendet“ über dem Protokoll. Die Zählung in der Leiste entspricht der Warteschlange.
+- Schäden lassen sich ohne Netz erfassen. Am Spiegel entstehen daraus Anträge. Vorgemerkte und beantragte Schäden stehen getrennt über der Liste und fließen nicht in Liste und Kennzahlen ein.
+- Erinnerungen lassen sich ohne Netz als „Erledigt“ oder „Erübrigt“ vormerken, mit der Zeit des Klicks. Die Karte bleibt unter „Offen“ und trägt den Vermerk „vorgemerkt“. Ein Rückgängigmachen ist erst möglich, wenn der Server den Wechsel kennt.
+- Abgelehnte Schaden-Anträge erscheinen im Hinweisband mit Art, Typ und Ort und mit dem Weg zur Erfassung auf der Schadenseite.
+
+### Lage und Lagekarte
+
+- Die Alarmzeile unter dem Seitenkopf von Überblick, Lagebild, Großbild und Lagemonitor heißt „Handlungsbedarf“. Im Ruhezustand zeigt sie „Kein akuter Handlungsbedarf“.
+- Abgelaufene Wetterwarnungen stehen als eigene Gruppe „Abgelaufen“ im Warnpaneel, ohne Stufenfarbe und mit der Endzeit. Gezählt und im Seitenkopf, im Unwetter-Alarm und im Lagebericht berücksichtigt werden nur geltende und angekündigte Warnungen.
+
+### Lageberichte und Lagebesprechung
+
+- Das Paneel „Vorbereitung“ der Lagebesprechung bietet „Lagevortrag anlegen“ statt „In Lagebericht übernehmen“. Der Knopf legt einen Lagevortrag zur Information mit Startinhalt an. Die Vorbereitung speichert selbst nichts mehr.
+- Im Lagebild für Externe heißt das Paneel „Lagebericht“, ebenso der Hinweis „nicht übertragen“ und die Stufe in den Einsatz-Einstellungen.
+
+### Aufträge und Befehle
+
+- Unter dem Umschalter „Einzelaufträge / Einsatzbefehle“ erklärt eine Fachzeile den gewählten Reiter. Dieselbe Zeile steht im Leerzustand beider Listen.
+
+### Führung und Einsatzdaten
+
+- Beim ersten Einsatzleiter wird „seit“ mit der Alarmzeit des Einsatzes vorbelegt, mit dem Hinweis „Vorschlag: Alarmzeit“. Liegt die Alarmzeit in der Zukunft, wird sie nicht vorgeschlagen, und ein Wechsel bleibt bei „jetzt“.
+- Das Organigramm zeigt den Kasten „Sachgebiete“ statt „Stab“ und nennt S7, sobald ein Mitglied es trägt. Die erste Gruppe im Kommunikationsplan heißt „Führungsstelle und Führungsfunktionen“.
+
+### Kräfte und Mittel
+
+- Die Ablösung öffnet auf dem Schichtplan, sobald der Einsatz einen Plan mit mindestens einem Block hat, nicht mehr nur im Sanitätsdienst. Die Ansicht wird je Einsatz einmal festgelegt und springt nicht mehr um, wenn jemand anderes Blöcke anlegt oder löscht.
+
+### Helfer-App
+
+- Die Helfer-Apps für iOS und Android können eine Sichtung an den Hub senden („An Hub senden“):
+  - Die Seite listet die Ziele auf, ein Band zeigt den Stand.
+  - Das Senden läuft live im Vordergrund und lässt sich mit „Nicht mehr senden“ beenden.
+  - Ohne Weg zum Hub löst sich die Verbindung, und die Frist läuft weiter.
+- Von Hand beendetes Senden wird auf iOS neutral statt rot dargestellt.
+
+### Übungslagen und Demo-Daten
+
+- Die Lage „Stadtfest“ zeigt die Besonderheiten eines Sanitätsdienstes: Die Lagebild-Reihe „Sanitätsdienst“ ist gewählt, beide Streifen haben einen laufenden Schichtplan, und „Streife 1“ trägt einen Status von Hand. Die Besatzungen bleiben im Plan auf ihrer Streife, sodass auch Stunden nach dem Import keine Abweichungen gemeldet werden.
+
+### Dokumentation und Hilfe
+
+- Das Kapitel „Lageberichte“ erklärt die Begriffe Lagemeldung, Lagebericht, Lagevortrag und Vorbereitung. Die Kapitel „Aufträge und Befehle“ und „Demo-Daten“ sind erweitert, unter anderem um das Verhalten von „Neu importieren“ ohne Übungskonten.
+- Alle Anwenderbilder wurden auf den erweiterten Übungslagen neu erzeugt, die Texte dazu angepasst. Der Einarbeitungs-Leitfaden ist neu erzeugt und ordnet das Kapitel „Fachebenen der Lagekarte“ ein. Das Schulungspaket „Am gekoppelten Gerät“ übt jetzt an der Lage Starkregen.
+- Die Kapitel zur Arbeit ohne Netz und die Betriebsseite zu Endgeräten beschreiben, was auf dem Gerät liegt.
+
+### Betrieb und Installation
+
+- Eine Sicherheitsaktualisierung der JSON-Bibliothek des Servers (serde_json 1.0.157) schließt zwei veröffentlichte Schwachstellen-Meldungen.
+- Die Hilfe „Rückmeldung geben“ zeigt die E-Mail-Adresse, einen Link „E-Mail schreiben“ mit vorbefülltem Betreff und Text sowie die Angaben zum Kopieren: Version, Oberfläche und Bereich. Das funktioniert auch auf gekoppelten Geräten. Die Anleitung nennt den E-Mail-Weg ausdrücklich auch für Sicherheitslücken.
+
 ## [1.0.0-alpha.216](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.215...v1.0.0-alpha.216) (2026-12-06)
 
 ### Wichtige Änderungen
