@@ -12,7 +12,16 @@ use super::EinsatzRolle;
 use crate::wire_enum::wire_enum;
 
 /// Stand des Katalogs; steigt, wenn ein Recht dazukommt (Grundlage der Nachpflege in Rollen).
+/// Wer ihn hebt, trägt die neuen Rechte in [`NEUE_RECHTE`] ein (LLH-2528).
 pub const KATALOG_STAND: i64 = 1;
+
+/// Rechte, die nach Stand 1 in den Katalog kamen (LLH-2528): `(Stand, Schlüsselmuster)`. Ein `*`
+/// im Muster steht für genau ein Segment zwischen `:` (etwa `module:*:read` für jedes Modul).
+/// Alles, was hier nicht steht, gibt es seit Stand 1. Daraus liefert eine eigene Rolle ihre
+/// neuen Rechte (`new_permissions`), und die Seite markiert sie. Der Wächter
+/// `tests::katalog_waechst_nur_mit_stand` hält die Schlüssel von Stand 1 fest: ein neuer
+/// Schlüssel ohne Eintrag hier bricht ihn.
+pub const NEUE_RECHTE: &[(i64, &str)] = &[];
 
 /// Module, in denen es neben `write` auch die Stufe `record` gibt.
 const ERFASSBARE_MODULE: [&str; 3] = ["meldungen", "chat", "etb"];
@@ -256,6 +265,45 @@ pub struct KatalogRecht {
     pub modul: Option<&'static str>,
     /// `record` oder `write` bei Modulrechten.
     pub stufe: Option<&'static str>,
+    /// Katalogstand, seit dem es das Recht gibt ([`NEUE_RECHTE`]).
+    pub seit: i64,
+}
+
+/// Ob der Schlüssel `key` auf das Muster `muster` passt (`*` = genau ein Segment).
+fn passt(muster: &str, key: &str) -> bool {
+    let (mut m, mut k) = (muster.split(':'), key.split(':'));
+    loop {
+        match (m.next(), k.next()) {
+            (None, None) => return true,
+            (Some(a), Some(b)) if a == "*" || a == b => {}
+            _ => return false,
+        }
+    }
+}
+
+/// Stand, seit dem es das Recht `key` gibt, nach der Tabelle `neue` (Muster wie [`NEUE_RECHTE`]).
+fn seit_nach(neue: &[(i64, &str)], key: &str) -> i64 {
+    neue.iter()
+        .filter(|(_, m)| passt(m, key))
+        .map(|(s, _)| *s)
+        .max()
+        .unwrap_or(1)
+}
+
+/// Katalogstand, seit dem es das Recht `key` gibt (LLH-2528).
+pub fn seit(key: &str) -> i64 {
+    seit_nach(NEUE_RECHTE, key)
+}
+
+/// Die Rechte des Katalogs, die nach dem Stand `stand` dazukamen, in Katalogfolge (LLH-2528).
+/// Eine eigene Rolle zeigt sie als neu, bis sie gespeichert oder bestätigt ist.
+pub fn neu_seit(stand: i64) -> Vec<String> {
+    katalog()
+        .into_iter()
+        .flat_map(|g| g.rechte)
+        .filter(|r| r.seit > stand)
+        .map(|r| r.key)
+        .collect()
 }
 
 /// Eine Gruppe des Katalogs: `module`, `incident_admin`, `closing_privacy`, `leadership`.
@@ -267,9 +315,20 @@ pub struct RechteGruppe {
 
 fn einsatz_eintrag(r: EinsatzRecht) -> KatalogRecht {
     KatalogRecht {
+        seit: seit(r.as_str()),
         key: r.as_str().to_string(),
         modul: None,
         stufe: None,
+    }
+}
+
+fn modul_eintrag(r: Recht, modul: &'static str, stufe: &'static str) -> KatalogRecht {
+    let key = r.key();
+    KatalogRecht {
+        seit: seit(&key),
+        key,
+        modul: Some(modul),
+        stufe: Some(stufe),
     }
 }
 
@@ -279,17 +338,9 @@ pub fn katalog() -> Vec<RechteGruppe> {
     let mut module = Vec::new();
     for m in rechte_module() {
         if ERFASSBARE_MODULE.contains(&m) {
-            module.push(KatalogRecht {
-                key: Recht::ModulErfassen(m).key(),
-                modul: Some(m),
-                stufe: Some("record"),
-            });
+            module.push(modul_eintrag(Recht::ModulErfassen(m), m, "record"));
         }
-        module.push(KatalogRecht {
-            key: Recht::ModulSchreiben(m).key(),
-            modul: Some(m),
-            stufe: Some("write"),
-        });
+        module.push(modul_eintrag(Recht::ModulSchreiben(m), m, "write"));
     }
     let gruppe = |key, rechte: &[EinsatzRecht]| RechteGruppe {
         key,
@@ -432,6 +483,140 @@ mod tests {
             grundstufe(&Rechte::aus_keys(&ma).unwrap()),
             EinsatzRolle::Mitarbeit
         );
+    }
+
+    /// Module mit Rechten auf Stand 1 (LLH-2528). Nur ergänzen zusammen mit einem Eintrag in
+    /// [`NEUE_RECHTE`] und einem höheren [`KATALOG_STAND`], nie stillschweigend.
+    const MODULE_STAND_1: [&str; 32] = [
+        "ueberblick",
+        "etb",
+        "einsatzabschnitte",
+        "auftraege",
+        "lagebesprechung",
+        "dokumente",
+        "kraefteuebersicht",
+        "einheiten",
+        "personal",
+        "fahrzeuge",
+        "material",
+        "verpflegung",
+        "bereitstellungsraeume",
+        "nachforderungen",
+        "abloesung",
+        "personen",
+        "unfallhilfsstellen",
+        "evakuierung",
+        "betreuung",
+        "tiere",
+        "schaeden",
+        "lage-dashboard",
+        "lagekarte",
+        "lageberichte",
+        "gefahrenzonen",
+        "wetter-pegel",
+        "lagemeldungen",
+        "chat",
+        "erinnerungen",
+        "meldungen",
+        "fernmeldewesen",
+        "infotelefon",
+    ];
+
+    /// Einsatzrechte auf Stand 1 (LLH-2528).
+    const EINSATZRECHTE_STAND_1: [&str; 12] = [
+        "incident:edit",
+        "incident:modules",
+        "incident:members",
+        "incident:devices",
+        "incident:helpers",
+        "incident:sharing",
+        "incident:close",
+        "incident:retention",
+        "incident:archive_read",
+        "incident:privacy",
+        "incident:leadership",
+        "incident:command",
+    ];
+
+    /// Wächter (LLH-2528): Jedes Recht des Katalogs ist entweder ein Schlüssel von Stand 1 oder
+    /// steht mit seinem Stand in [`NEUE_RECHTE`]. Ein neues Modul oder Recht ohne Eintrag wäre in
+    /// eigenen Rollen nie als neu markiert.
+    #[test]
+    fn katalog_waechst_nur_mit_stand() {
+        let mut stand_1: Vec<String> = MODULE_STAND_1
+            .iter()
+            .flat_map(|m| {
+                let mut k = vec![format!("module:{m}:write")];
+                if ERFASSBARE_MODULE.contains(m) {
+                    k.push(format!("module:{m}:record"));
+                }
+                k
+            })
+            .chain(EINSATZRECHTE_STAND_1.iter().map(|k| k.to_string()))
+            .collect();
+        stand_1.sort();
+        let mut im_katalog: Vec<String> = katalog()
+            .into_iter()
+            .flat_map(|g| g.rechte)
+            .filter(|r| r.seit == 1)
+            .map(|r| r.key)
+            .collect();
+        im_katalog.sort();
+        assert_eq!(
+            im_katalog, stand_1,
+            "Neues Recht ohne Eintrag in NEUE_RECHTE (LLH-2528): KATALOG_STAND heben und das \
+             Recht mit dem neuen Stand eintragen, damit eigene Rollen es als neu zeigen."
+        );
+        for (stand, muster) in NEUE_RECHTE {
+            assert!(
+                (2..=KATALOG_STAND).contains(stand),
+                "{muster}: Stand {stand} liegt nicht in 2..={KATALOG_STAND}"
+            );
+            assert!(
+                katalog()
+                    .iter()
+                    .flat_map(|g| &g.rechte)
+                    .any(|r| passt(muster, &r.key)),
+                "{muster}: trifft kein Recht des Katalogs"
+            );
+        }
+        for stand in 2..=KATALOG_STAND {
+            assert!(
+                NEUE_RECHTE.iter().any(|(s, _)| *s == stand),
+                "Stand {stand} ohne neues Recht in NEUE_RECHTE"
+            );
+        }
+    }
+
+    #[test]
+    fn muster_trifft_genau_ein_segment() {
+        assert!(passt("module:*:read", "module:etb:read"));
+        assert!(!passt("module:*:read", "module:etb:write"));
+        assert!(!passt("module:*", "module:etb:read"));
+        assert!(passt("incident:edit", "incident:edit"));
+        assert!(!passt("incident:edit", "incident:edit:x"));
+    }
+
+    #[test]
+    fn seit_nimmt_den_hoechsten_passenden_stand() {
+        let neue = [(2, "module:*:read"), (3, "module:pegel:*")];
+        assert_eq!(seit_nach(&neue, "module:etb:write"), 1);
+        assert_eq!(seit_nach(&neue, "module:etb:read"), 2);
+        assert_eq!(seit_nach(&neue, "module:pegel:read"), 3);
+        assert_eq!(seit_nach(&neue, "module:pegel:write"), 3);
+        assert_eq!(seit_nach(&neue, "incident:edit"), 1);
+    }
+
+    #[test]
+    fn neu_seit_aktuellem_stand_ist_leer() {
+        assert!(neu_seit(KATALOG_STAND).is_empty());
+        // Ein Stand vor jedem Katalog kennt nichts: alles ist neu, in Katalogfolge.
+        let alles: Vec<String> = katalog()
+            .into_iter()
+            .flat_map(|g| g.rechte)
+            .map(|r| r.key)
+            .collect();
+        assert_eq!(neu_seit(0), alles);
     }
 
     #[test]
