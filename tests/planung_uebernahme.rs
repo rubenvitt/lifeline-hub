@@ -1,7 +1,7 @@
 //! Integrationstests „Planung übernehmen“ (LLH-1587, Spec `vorplanung`, „Übernahme in einen
-//! Einsatz“): die Demo-Planung Stadtfest in einen neuen Einsatz, eine eigene Planung in einen
-//! laufenden Einsatz, Vorschau ohne Schreiben, Schreibschutz danach (409), Rechte und Ziele.
-//! Fehlende Abschnitte neuer Posten entstehen mit (LLH-1609), im neuen wie im laufenden Einsatz.
+//! Einsatz“): die Demo-Planung Stadtfest und eigene Planungen in einen neuen Einsatz, Vorschau
+//! ohne Schreiben, Schreibschutz danach (409), Rechte und Ziele. Ein laufender Einsatz ist kein
+//! Ziel mehr (LLH-2299). Fehlende Abschnitte der Posten entstehen mit (LLH-1609).
 //! Den Abgleich selbst prüft der Übernahme-Kern (`abloesung::schichtplan::uebernahme`).
 
 use axum::http::StatusCode;
@@ -332,53 +332,80 @@ async fn stadtfest_in_neuen_einsatz_danach_schreibgeschuetzt_und_zweiter_aufruf_
     assert_eq!(s, StatusCode::NO_CONTENT, "Löschen bleibt erlaubt");
 }
 
+/// LLH-2299 (Entscheidung Ruben 08.12.2026): Eine Planung geht nie in einen laufenden Einsatz.
+/// Das frühere Ziel ist 400, in Vorschau und Übernahme; Planung und Einsatz bleiben unberührt.
 #[tokio::test]
-async fn in_laufenden_einsatz_helfer_mit_herkunft_und_bestehende_einheit() {
+async fn laufender_einsatz_ist_kein_ziel_mehr() {
+    let app = setup().await;
+    let admin = admin(&app).await;
+    let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
+    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
+    let ziel = json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}});
+
+    let (s, v) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}/transfer/preview"),
+        ziel.clone(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let mut body = ziel;
+    body["stand"] = json!(0);
+    let (s, v) = post(&app, &admin, &format!("{PFAD}/{p}/transfer"), body).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+
+    let plan = get(&app, &admin, &format!("{PFAD}/{p}")).await;
+    assert!(plan["kopf"].get("uebernahme").is_none(), "{plan}");
+    let schichtplan = get(
+        &app,
+        &admin,
+        &format!("/api/incidents/{einsatz}/reliefs/shift-plan"),
+    )
+    .await;
+    assert!(
+        schichtplan["bloecke"].as_array().unwrap().is_empty(),
+        "{schichtplan}"
+    );
+}
+
+/// Helfer der Planung kommen mit der Herkunft „vorplanung“, Stamm-Personal mit festem Bezug.
+#[tokio::test]
+async fn helfer_mit_herkunft_und_stamm_mit_bezug() {
     let app = setup().await;
     let admin = admin(&app).await;
     let (p, mia) = kleine_planung(&app, &admin, "Konzert").await;
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    let streife = einheit_bilden(&app, &admin, einsatz, "Streife 2").await;
+    let ziel = json!({"ziel": {"art": "neu"}});
 
     let (s, vorschau) = post(
         &app,
         &admin,
         &format!("{PFAD}/{p}/transfer/preview"),
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
+        ziel.clone(),
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{vorschau}");
-    let posten = &vorschau["posten"][0];
-    assert_eq!(posten["ziel"]["art"], "einheit", "{posten}");
-    assert_eq!(posten["ziel"]["einheit_id"], streife);
-    let nora = vorschau["personen"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|x| x["name"] == "Nora Exempel")
-        .unwrap();
+    let person = |name: &str| {
+        vorschau["personen"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    let nora = person("Nora Exempel");
     assert_eq!(nora["ziel"]["art"], "neu", "{nora}");
     assert_eq!(nora["herkunft"], "vorplanung");
-    let mia_v = vorschau["personen"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|x| x["name"] == "Mia Muster")
-        .unwrap();
+    let mia_v = person("Mia Muster");
     assert_eq!(mia_v["ziel"]["personal_id"], mia, "{mia_v}");
     assert_eq!(mia_v["grund"], "bezug");
 
-    let (s, ergebnis) = uebernehmen(
-        &app,
-        &admin,
-        p,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
-    )
-    .await;
+    let (s, ergebnis) = uebernehmen(&app, &admin, p, ziel).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
-    assert_eq!(ergebnis["einsatz_id"], einsatz);
-    assert_eq!(ergebnis["zaehlung"]["einheiten_neu"], 0);
+    assert_eq!(ergebnis["zaehlung"]["einheiten_neu"], 1);
     assert_eq!(ergebnis["zaehlung"]["helfer_neu"], 1);
+    let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     let plan = get(
         &app,
         &admin,
@@ -387,7 +414,6 @@ async fn in_laufenden_einsatz_helfer_mit_herkunft_und_bestehende_einheit() {
     .await;
     let bloecke = plan["bloecke"].as_array().unwrap();
     assert_eq!(bloecke.len(), 1, "{plan}");
-    assert_eq!(bloecke[0]["posten"]["einheit_id"], streife, "{plan}");
     assert_eq!(bloecke[0]["personen"].as_array().unwrap().len(), 2);
     let helfer = &plan["helfer"][0];
     assert_eq!(helfer["name"], "Nora Exempel", "{plan}");
@@ -403,15 +429,9 @@ async fn nach_dem_loeschen_nennt_die_planung_die_nummer_aus_dem_loeschprotokoll(
     let (app, pool) = setup_mit_pool().await;
     let admin = admin(&app).await;
     let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    let (s, ergebnis) = uebernehmen(
-        &app,
-        &admin,
-        p,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
-    )
-    .await;
+    let (s, ergebnis) = uebernehmen(&app, &admin, p, json!({"ziel": {"art": "neu"}})).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     for sql in [
         "UPDATE einsatz SET einsatznummer_intern = 'E-2099-0042' WHERE id = ?1",
         "INSERT INTO aufbewahrung_loeschprotokoll (org_id, einsatz_id, art, einsatznummer_intern, \
@@ -448,15 +468,9 @@ async fn uebernommene_planung_zeigt_die_aktuelle_einsatznummer() {
     let (app, pool) = setup_mit_pool().await;
     let admin = admin(&app).await;
     let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    let (s, ergebnis) = uebernehmen(
-        &app,
-        &admin,
-        p,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
-    )
-    .await;
+    let (s, ergebnis) = uebernehmen(&app, &admin, p, json!({"ziel": {"art": "neu"}})).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     let gemerkt = ergebnis["planung"]["kopf"]["uebernahme"]["einsatznummer"].clone();
     assert!(gemerkt.is_string(), "{ergebnis}");
 
@@ -501,7 +515,7 @@ async fn uebernommene_planung_zeigt_die_aktuelle_einsatznummer() {
 
 #[tokio::test]
 async fn ziel_und_rechte() {
-    let (app, pool) = setup_mit_pool().await;
+    let app = setup().await;
     let admin = admin(&app).await;
     let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
     let vorschau = format!("{PFAD}/{p}/transfer/preview");
@@ -511,59 +525,6 @@ async fn ziel_und_rechte() {
     let beob = login_cookie(&app, "beobachter", "beobachterpw1").await;
     let (s, _) = post(&app, &beob, &vorschau, json!({"ziel": {"art": "neu"}})).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
-
-    // Ein unbekannter oder fremder Einsatz ist 404.
-    let (s, v) = post(
-        &app,
-        &admin,
-        &vorschau,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": 999999}}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
-    fremde_org_anlegen(&pool, "Andere", "fremd", "fremdpw12", "fuehrungskraft").await;
-    let fremd = login_cookie(&app, "fremd", "fremdpw12").await;
-    let fremder_einsatz = einsatz_anlegen(&app, &fremd).await;
-    let (s, v) = post(
-        &app,
-        &admin,
-        &vorschau,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": fremder_einsatz}}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
-
-    // Eine Führungskraft ohne Schreibrecht im Einsatz: 403.
-    benutzer_anlegen(&app, &admin, "kraft", "fuehrungskraft").await;
-    let kraft = login_cookie(&app, "kraft", "kraftpw1").await;
-    let einsatz = einsatz_anlegen(&app, &admin).await;
-    let (s, v) = post(
-        &app,
-        &kraft,
-        &vorschau,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
-
-    // Ein abgeschlossener Einsatz nimmt nichts mehr an: 409.
-    let (s, v) = anfrage(
-        &app,
-        "POST",
-        &format!("/api/incidents/{einsatz}/close"),
-        &admin,
-        None,
-    )
-    .await;
-    assert_eq!(s, StatusCode::OK, "{v}");
-    let (s, v) = uebernehmen(
-        &app,
-        &admin,
-        p,
-        json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::CONFLICT, "{v}");
 
     // Eine unbekannte Art des Ziels oder eine fremde Vorlage: 400.
     let (s, _) = post(
@@ -586,33 +547,6 @@ async fn ziel_und_rechte() {
     // Die Planung bleibt dabei unberührt und übernehmbar.
     let plan = get(&app, &admin, &format!("{PFAD}/{p}")).await;
     assert!(plan["kopf"].get("uebernahme").is_none(), "{plan}");
-}
-
-#[tokio::test]
-async fn entscheidung_neu_statt_bestehender_einheit() {
-    let app = setup().await;
-    let admin = admin(&app).await;
-    let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    einheit_bilden(&app, &admin, einsatz, "Streife 2").await;
-    let ziel = json!({"art": "einsatz", "einsatz_id": einsatz});
-    let (_, vorschau) = post(
-        &app,
-        &admin,
-        &format!("{PFAD}/{p}/transfer/preview"),
-        json!({"ziel": ziel}),
-    )
-    .await;
-    let schluessel = vorschau["posten"][0]["schluessel"].as_str().unwrap();
-    let (s, ergebnis) = uebernehmen(
-        &app,
-        &admin,
-        p,
-        json!({"ziel": ziel, "entscheidungen": {"posten": {schluessel: {"art": "neu"}}}}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::OK, "{ergebnis}");
-    assert_eq!(ergebnis["zaehlung"]["einheiten_neu"], 1, "{ergebnis}");
 }
 
 #[tokio::test]
@@ -695,7 +629,7 @@ async fn block_ohne_soll_bleibt_ohne_soll_auch_mit_vorlage() {
 }
 
 #[tokio::test]
-async fn posten_ohne_block_wird_einheit_und_laufender_einsatz_ohne_aenderung_ist_422() {
+async fn posten_ohne_block_wird_einheit() {
     let app = setup().await;
     let admin = admin(&app).await;
     let (s, plan) = post(
@@ -715,33 +649,7 @@ async fn posten_ohne_block_wird_einheit_und_laufender_einsatz_ohne_aenderung_ist
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
 
-    // In einen laufenden Einsatz, der beide schon hat: nichts zu tun, 422, Planung bleibt offen.
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    einheit_bilden(&app, &admin, einsatz, "Reserve").await;
-    let (s, v) = post(
-        &app,
-        &admin,
-        &format!("/api/incidents/{einsatz}/uhs"),
-        json!({"bezeichnung": "UHS Bühne", "typ": "behandlungsplatz"}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
-    let ziel = json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}});
-    let (s, vorschau) = post(
-        &app,
-        &admin,
-        &format!("{PFAD}/{p}/transfer/preview"),
-        ziel.clone(),
-    )
-    .await;
-    assert_eq!(s, StatusCode::OK, "{vorschau}");
-    assert_eq!(vorschau["zaehlung"]["aenderungen"], 0, "{vorschau}");
-    let (s, v) = uebernehmen(&app, &admin, p, ziel).await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    let plan = get(&app, &admin, &format!("{PFAD}/{p}")).await;
-    assert!(plan["kopf"].get("uebernahme").is_none(), "{plan}");
-
-    // In einen neuen Einsatz: beide Posten entstehen, obwohl kein Block sie braucht.
+    // Beide Posten entstehen, obwohl kein Block sie braucht.
     let (s, ergebnis) = uebernehmen(&app, &admin, p, json!({"ziel": {"art": "neu"}})).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
     assert_eq!(ergebnis["zaehlung"]["einheiten_neu"], 1, "{ergebnis}");
@@ -1094,24 +1002,10 @@ async fn posten_anlegen(app: &axum::Router, cookie: &str, p: i64, body: Value) {
     assert_eq!(s, StatusCode::CREATED, "{v}");
 }
 
-async fn abschnitt_anlegen(app: &axum::Router, cookie: &str, einsatz: i64, name: &str) -> i64 {
-    let (s, v) = post(
-        app,
-        cookie,
-        &format!("/api/incidents/{einsatz}/sectors"),
-        json!({"name": name, "sortier": 0}),
-    )
-    .await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
-    v["id"].as_i64().unwrap()
-}
-
-/// LLH-1609, Entscheidung Ruben 10.11.2026 (Variante A): auch ein laufender Einsatz bekommt die
-/// fehlenden Abschnitte seiner neuen Posten. Ein vorhandener Abschnitt wird genutzt (auch über
-/// andere Schreibweise), und für einen Posten, der eine bestehende Einheit trifft, entsteht kein
-/// leerer Abschnitt.
+/// LLH-1609: Die Abschnitte der Posten entstehen im neuen Einsatz mit, jeder Name einmal, auch
+/// in anderer Schreibweise; die Vorschau schreibt keinen.
 #[tokio::test]
-async fn laufender_einsatz_bekommt_fehlende_abschnitte_neuer_posten() {
+async fn abschnitte_der_posten_entstehen_einmal_je_name() {
     let (app, pool) = setup_mit_pool().await;
     let admin = admin(&app).await;
     let (s, plan) = post(
@@ -1126,17 +1020,20 @@ async fn laufender_einsatz_bekommt_fehlende_abschnitte_neuer_posten() {
     for body in [
         json!({"bezeichnung": "Streife 1", "art": "einheit", "abschnitt": "Festmeile"}),
         json!({"bezeichnung": "Streife 2", "art": "einheit", "abschnitt": " festmeile "}),
-        json!({"bezeichnung": "Streife 3", "art": "einheit", "abschnitt": "nord"}),
         json!({"bezeichnung": "UHS Bühne", "art": "uhs", "uhs_typ": "behandlungsplatz",
                "abschnitt": "Bühne"}),
-        json!({"bezeichnung": "Reserve", "art": "einheit", "abschnitt": "Lager"}),
+        json!({"bezeichnung": "Reserve", "art": "einheit"}),
     ] {
         posten_anlegen(&app, &admin, p, body).await;
     }
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
-    let nord = abschnitt_anlegen(&app, &admin, einsatz, "Nord").await;
-    let reserve = einheit_bilden(&app, &admin, einsatz, "Reserve").await;
-    let ziel = json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}});
+    let abschnitte_gesamt = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM einsatzabschnitt")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    let vorher = abschnitte_gesamt().await;
+    let ziel = json!({"ziel": {"art": "neu"}});
 
     let (s, vorschau) = post(
         &app,
@@ -1152,33 +1049,19 @@ async fn laufender_einsatz_bekommt_fehlende_abschnitte_neuer_posten() {
         "{vorschau}"
     );
     assert_eq!(vorschau["zaehlung"]["abschnitte_neu"], 2, "{vorschau}");
-    let posten = |name: &str| {
-        vorschau["posten"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|x| x["name"] == name)
-            .unwrap()
-            .clone()
-    };
-    assert_eq!(posten("Streife 1")["abschnitt_neu"], true);
-    assert_eq!(posten("Streife 3")["abschnitt_neu"], false);
-    assert_eq!(posten("Streife 3")["abschnitt_id"], nord);
-    assert_eq!(posten("Reserve")["ziel"]["einheit_id"], reserve);
-    assert_eq!(posten("Reserve")["abschnitt_neu"], false);
     assert_eq!(
-        abschnitt_namen(&pool, einsatz).await,
-        ["Nord"],
+        abschnitte_gesamt().await,
+        vorher,
         "Vorschau schreibt nichts"
     );
 
     let (s, ergebnis) = uebernehmen(&app, &admin, p, ziel).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     assert_eq!(ergebnis["zaehlung"]["abschnitte_neu"], 2, "{ergebnis}");
     assert_eq!(
         abschnitt_namen(&pool, einsatz).await,
-        ["Nord", "Festmeile", "Bühne"],
-        "kein Abschnitt „Lager“: Reserve bleibt, wo sie ist"
+        ["Festmeile", "Bühne"]
     );
     let s = |x: &str| Some(x.to_string());
     assert_eq!(
@@ -1187,7 +1070,6 @@ async fn laufender_einsatz_bekommt_fehlende_abschnitte_neuer_posten() {
             ("Reserve".to_string(), None),
             ("Streife 1".to_string(), s("Festmeile")),
             ("Streife 2".to_string(), s("Festmeile")),
-            ("Streife 3".to_string(), s("Nord")),
             ("UHS Bühne".to_string(), s("Bühne")),
         ]
     );
@@ -1195,7 +1077,7 @@ async fn laufender_einsatz_bekommt_fehlende_abschnitte_neuer_posten() {
 
 /// Ohne Freigabe des Moduls Einsatzabschnitte entsteht kein Abschnitt; der Posten bleibt ohne
 /// und die Vorschau sagt es wie vor LLH-1609. Ausgeblendet trifft es nur Nicht-Admins: eine
-/// Führungskraft als Einsatzleitung.
+/// Führungskraft der Organisation, die den neuen Einsatz leitet.
 #[tokio::test]
 async fn ohne_modul_abschnitte_bleibt_der_hinweis() {
     let (app, pool) = setup_mit_pool().await;
@@ -1216,20 +1098,18 @@ async fn ohne_modul_abschnitte_bleibt_der_hinweis() {
         json!({"bezeichnung": "Streife 1", "art": "einheit", "abschnitt": "Festmeile"}),
     )
     .await;
-    let einsatz = einsatz_anlegen_mit(&app, &admin, "Konzert").await;
     let (s, v) = anfrage_json(
         &app,
         "PUT",
-        &format!("/api/incidents/{einsatz}/module-overrides/einsatzabschnitte"),
+        "/api/org-module-settings/einsatzabschnitte",
         &admin,
-        Some(&json!({"sichtbar": false})),
+        Some(&json!({"benoetigte_rolle": null, "sichtbar": false})),
     )
     .await;
     assert!(s.is_success(), "{s}: {v}");
-    let kraft_id = benutzer_anlegen(&app, &admin, "kraft", "fuehrungskraft").await;
-    rolle_setzen(&app, &admin, einsatz, kraft_id, "einsatzleitung").await;
+    benutzer_anlegen(&app, &admin, "kraft", "fuehrungskraft").await;
     let kraft = login_cookie(&app, "kraft", "kraftpw1").await;
-    let ziel = json!({"ziel": {"art": "einsatz", "einsatz_id": einsatz}});
+    let ziel = json!({"ziel": {"art": "neu"}});
 
     let (s, vorschau) = post(
         &app,
@@ -1248,6 +1128,7 @@ async fn ohne_modul_abschnitte_bleibt_der_hinweis() {
     );
     let (s, ergebnis) = uebernehmen(&app, &kraft, p, ziel).await;
     assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    let einsatz = ergebnis["einsatz_id"].as_i64().unwrap();
     assert!(abschnitt_namen(&pool, einsatz).await.is_empty());
     assert_eq!(
         posten_abschnitte(&pool, einsatz).await,

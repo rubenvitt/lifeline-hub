@@ -8501,10 +8501,11 @@ export interface components {
          *     nun schreibgeschützte Planung.
          */
         PlanungUebernahmeErgebnis: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer).
+             */
             einsatz_id: number;
-            /** @description Der Einsatz ist mit der Übernahme entstanden. */
-            einsatz_neu: boolean;
             planung: components["schemas"]["PlanungAnzeige"];
             zaehlung: components["schemas"]["ImportZaehlung"];
         };

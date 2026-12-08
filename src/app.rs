@@ -2817,7 +2817,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             patch(routes::planung::update_programmpunkt)
                 .delete(routes::planung::delete_programmpunkt),
         )
-        // LLH-1587: Übernahme in einen neuen oder laufenden Einsatz; `preview` schreibt nichts.
+        // LLH-1587: Übernahme in einen neuen Einsatz (LLH-2299); `preview` schreibt nichts.
         .route(
             "/api/plans/{id}/transfer/preview",
             post(routes::planung::uebernahme_vorschau),

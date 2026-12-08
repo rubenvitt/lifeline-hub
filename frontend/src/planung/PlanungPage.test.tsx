@@ -8,7 +8,7 @@ import type { Planung, PlanungPosten, PlanungUebernahmeVorschau } from '../api/t
 import { meHandler, server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import { adminFixture } from '../test/fixtures';
-import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
+import { waehle } from '../test/auswahlListe';
 import { waehleMenueEintrag } from '../test/menue';
 import { setzeViewportBreite } from '../test/viewport';
 import { tippeZeit } from '../test/zeitEingabe';
@@ -550,7 +550,6 @@ describe('PlanungPage (LLH-1586)', () => {
           uebernahmeBody = await request.json();
           return HttpResponse.json({
             einsatz_id: 42,
-            einsatz_neu: true,
             zaehlung: vorschau().zaehlung,
             planung: uebernommen,
           });
@@ -565,8 +564,14 @@ describe('PlanungPage (LLH-1586)', () => {
         entscheidungen: { posten: {}, personen: {} },
       });
       expect(
-        within(dialog).getByText('Neuer Einsatz: „Stadtfest“ · Sanitätsdienst · Marktplatz'),
+        within(dialog).getByText('„Stadtfest“ · Sanitätsdienst · Marktplatz', {
+          selector: '[data-lfh="uebernahme-neu-hinweis"]',
+        }),
       ).toBeInTheDocument();
+      // Einen laufenden Einsatz gibt es als Ziel nicht (LLH-2299).
+      expect(within(dialog).queryByRole('radio', { name: 'Laufender Einsatz' })).toBeNull();
+      expect(within(dialog).queryByRole('combobox', { name: 'Laufender Einsatz' })).toBeNull();
+      expect(within(dialog).getByRole('combobox', { name: 'Einsatz-Vorlage' })).toBeInTheDocument();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
       expect(
         await within(dialog).findByText('Einsatz angelegt, Plan übernommen · E-2027-0042'),
@@ -610,7 +615,6 @@ describe('PlanungPage (LLH-1586)', () => {
           }
           return HttpResponse.json({
             einsatz_id: 42,
-            einsatz_neu: true,
             zaehlung: vorschau().zaehlung,
             planung: uebernommen,
           });
@@ -668,86 +672,6 @@ describe('PlanungPage (LLH-1586)', () => {
       expect(
         within(dialog).queryByText('Planung geändert, Vorschau neu geladen'),
       ).not.toBeInTheDocument();
-    });
-
-    it('ein laufender Einsatz muss erst gewählt werden; ohne Schreibrecht oder fremd steht er nicht zur Wahl', async () => {
-      const anfragen: unknown[] = [];
-      setup();
-      server.use(
-        http.get('/api/incident-templates', () => HttpResponse.json([])),
-        http.get('/api/incidents', () =>
-          HttpResponse.json([
-            {
-              id: 7,
-              org_id: 1,
-              bezeichnung: 'Konzert',
-              einsatznummer_intern: 'E-2027-0007',
-              einsatzart: 'uebung',
-              status: 'aktiv',
-              meine_rolle: 'einsatzleitung',
-            },
-            {
-              id: 8,
-              org_id: 1,
-              bezeichnung: 'Nur lesen',
-              status: 'aktiv',
-              meine_rolle: 'beobachter',
-            },
-            {
-              id: 9,
-              org_id: 1,
-              bezeichnung: 'Vorbei',
-              status: 'abgeschlossen',
-              meine_rolle: 'einsatzleitung',
-            },
-            {
-              id: 10,
-              org_id: 2,
-              bezeichnung: 'Fremde Organisation',
-              status: 'aktiv',
-              meine_rolle: 'fuehrungspersonal',
-            },
-          ]),
-        ),
-        http.post('/api/plans/5/transfer/preview', async ({ request }) => {
-          anfragen.push(await request.json());
-          return HttpResponse.json(vorschau());
-        }),
-      );
-      await userEvent.click(await screen.findByRole('button', { name: 'In Einsatz übernehmen' }));
-      const dialog = await screen.findByRole('dialog', { name: 'In Einsatz übernehmen' });
-      await within(dialog).findByText('1 Einheit neu');
-      await userEvent.click(within(dialog).getByRole('radio', { name: 'Laufender Einsatz' }));
-      expect(
-        within(dialog).getByText('Einsatz wählen', {
-          selector: '[data-lfh="uebernahme-gesperrt"]',
-        }),
-      ).toBeInTheDocument();
-      expect(within(dialog).getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
-      await oeffne('Laufender Einsatz');
-      expect(optionenVon('Laufender Einsatz')).toEqual(['E-2027-0007 · Konzert']);
-      // Eine Übung trägt in der Auswahl die Übungsmarke (LLH-1725).
-      expect(
-        document
-          .querySelector('.ant-select-item-option[title="E-2027-0007 · Konzert"]')!
-          .querySelector('[data-lfh="uebung-marke"]'),
-      ).not.toBeNull();
-      // Die Suche findet die Übung über ihren Namen, obwohl ihre Option die Marke trägt (LLH-1725).
-      await userEvent.type(screen.getByRole('combobox', { name: 'Laufender Einsatz' }), 'Konz');
-      expect(optionenVon('Laufender Einsatz')).toEqual(['E-2027-0007 · Konzert']);
-      await userEvent.clear(screen.getByRole('combobox', { name: 'Laufender Einsatz' }));
-      await waehle('Laufender Einsatz', 'E-2027-0007 · Konzert');
-      await waitFor(() =>
-        expect(anfragen[anfragen.length - 1]).toEqual({
-          ziel: { art: 'einsatz', einsatz_id: 7 },
-          entscheidungen: { posten: {}, personen: {} },
-        }),
-      );
-      // Ein zweiter Klick auf das aktive Ziel lässt Einsatz und Vorschau stehen.
-      const bisher = anfragen.length;
-      await userEvent.click(within(dialog).getByRole('radio', { name: 'Laufender Einsatz' }));
-      expect(within(dialog).getByText('E-2027-0007 · Konzert')).toBeInTheDocument();
-      expect(anfragen).toHaveLength(bisher);
     });
 
     it('Fehler in der Vorschau sperren das Übernehmen', async () => {
