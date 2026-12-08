@@ -6806,6 +6806,12 @@ export interface components {
              */
             sitzung?: string | null;
             /**
+             * @description Spätestens dann endet die Sitzung dieser Anfrage, auch bei Benutzung (LLH-2322): die
+             *     Höchstdauer ab der Anmeldung, UTC im Format der Spalte. Der Client warnt davor und bietet
+             *     „Erneuern“ an. Fehlt bei einem gekoppelten Gerät und bei Altsitzungen ohne Höchstdauer.
+             */
+            sitzung_endet_spaetestens?: string | null;
+            /**
              * @description Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
              *     Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
              *     Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.

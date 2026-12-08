@@ -32,16 +32,47 @@ pub struct LoginRequest {
 /// Baut das Session-Cookie; `Secure` folgt dem Transport (`SichererTransport`, LFH-603). Pur, damit beide Zweige ohne den
 /// prozessweiten OnceLock testbar sind.
 ///
-/// Persistent mit `Max-Age` = Sitzungsdauer (LFH-779): ohne Ablaufangabe verwerfen Webviews
-/// (Tauri-Hülle) und Browser das Cookie beim Prozessende, und nach jedem Neustart stünde der
-/// Login da. Widerruf bleibt serverseitig (Abmelden, Konto sperren, Passwortwechsel löschen die
-/// Sitzung); ein übrig gebliebenes Cookie läuft dann in 401.
+/// Persistent mit `Max-Age` = Höchstdauer der Sitzung (LFH-779, LLH-2322): ohne Ablaufangabe
+/// verwerfen Webviews (Tauri-Hülle) und Browser das Cookie beim Prozessende, und nach jedem
+/// Neustart stünde der Login da. Das Cookie wird beim Gleiten nicht erneuert und hält deshalb bis
+/// zur Höchstdauer; endet die Sitzung früher (Leerlauf, Abmelden, Konto sperren, Passwortwechsel),
+/// läuft es in eine 401.
 pub(crate) fn session_cookie(token: String, secure: bool) -> Cookie<'static> {
-    session_cookie_fuer(token, secure, time::Duration::days(session::SITZUNG_TAGE))
+    session_cookie_fuer(
+        token,
+        secure,
+        time::Duration::days(session::HOECHSTDAUER_TAGE),
+    )
 }
 
-/// Wie [`session_cookie`], aber mit der Restlaufzeit einer Sitzung, die nicht [`session::SITZUNG_TAGE`]
-/// lebt (Anmeldung im Systembrowser, LLH-2176): das Cookie lebt nie länger als die Sitzung.
+/// Lebensdauer des Cookies einer gekoppelten Gerätesitzung (Gerät, Helfer, LLH-2322): sie gleitet
+/// nicht und hängt an der Kopplung, ihr Cookie bleibt deshalb bei sieben Tagen wie vorher.
+const GERAET_COOKIE_TAGE: i64 = 7;
+
+/// Wie [`session_cookie`], für eine gekoppelte Gerätesitzung ([`GERAET_COOKIE_TAGE`]).
+pub(crate) fn geraet_session_cookie(token: String, secure: bool) -> Cookie<'static> {
+    session_cookie_fuer(token, secure, time::Duration::days(GERAET_COOKIE_TAGE))
+}
+
+/// Ersetzt beim Abschluss einer Anmeldung das Sitzungs-Cookie (LLH-2322, D10): gehört die
+/// Sitzung im alten Cookie derselben Person, endet sie, statt neben der neuen stehen zu bleiben;
+/// die Sitzung einer anderen Person bleibt. Danach das neue Cookie mit [`session_cookie`].
+async fn replace_sitzung_cookie(
+    state: &AppState,
+    jar: CookieJar,
+    benutzer_id: i64,
+    token: String,
+    secure: bool,
+) -> Result<CookieJar, AppError> {
+    if let Some(alt) = jar.get(SESSION_COOKIE) {
+        let beendet = session::loeschen_wenn_von(&state.pool, alt.value(), benutzer_id).await?;
+        state.live.melde_sitzung_ende(beendet);
+    }
+    Ok(jar.add(session_cookie(token, secure)))
+}
+
+/// Wie [`session_cookie`], aber mit der Restlaufzeit bis zur geerbten Höchstdauer (Anmeldung im
+/// Systembrowser, LLH-2176, LLH-2322): das Cookie lebt nie länger als die Sitzung dahinter.
 fn session_cookie_fuer(token: String, secure: bool, max_age: time::Duration) -> Cookie<'static> {
     Cookie::build((SESSION_COOKIE, token))
         .http_only(true)
@@ -398,7 +429,7 @@ pub async fn login(
         Anmeldeweg::Passwort,
     )
     .await?;
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure).await?;
     tracing::info!(
         benutzer_id = benutzer.id,
         benutzername = %crate::auth::benutzername::fuer_protokoll(&benutzer.benutzername),
@@ -560,12 +591,19 @@ pub async fn me(
                 .kennung,
         ),
     };
+    let sitzung = sitzung.map(|SitzungKennung(k)| k);
+    // Vor `conn`: zwei gleichzeitig gehaltene Verbindungen erschöpfen einen kleinen Pool (503).
+    let sitzung_endet_spaetestens = match &sitzung {
+        Some(k) => session::hoechstens_bis_zu(&state.pool, k).await?,
+        None => None,
+    };
     let mut conn = state.pool.acquire().await?;
     let betreiber = state.betreiber.ist_betreiber(&mut conn, &benutzer).await?;
     Ok(Json(MeAntwort {
         benutzer: benutzer.anzeige(totp_aktiviert, passkey_anzahl),
         geraet,
-        sitzung: sitzung.map(|SitzungKennung(k)| k),
+        sitzung,
+        sitzung_endet_spaetestens,
         speicher_kennung,
         betreiber,
     }))
@@ -584,6 +622,11 @@ pub struct MeAntwort {
     /// bei Altsitzungen ohne Kennung.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sitzung: Option<String>,
+    /// Spätestens dann endet die Sitzung dieser Anfrage, auch bei Benutzung (LLH-2322): die
+    /// Höchstdauer ab der Anmeldung, UTC im Format der Spalte. Der Client warnt davor und bietet
+    /// „Erneuern“ an. Fehlt bei einem gekoppelten Gerät und bei Altsitzungen ohne Höchstdauer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sitzung_endet_spaetestens: Option<String>,
     /// Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
     /// Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
     /// Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.
@@ -678,7 +721,7 @@ pub(crate) async fn pruefe_eigenes_passwort(
 ///
 /// **Sitzungen:** alle ANDEREN Sitzungen des Benutzers enden, in derselben Transaktion wie der
 /// neue Hash. Der Wechsel ist die Antwort auf ein verratenes oder geteiltes Passwort; eine damit
-/// eröffnete Sitzung dürfte sonst bis zu [`session::SITZUNG_TAGE`] Tage weiterlaufen. Die eigene
+/// eröffnete Sitzung dürfte sonst bis zu [`session::LEERLAUF_TAGE`] Tage weiterlaufen. Die eigene
 /// Sitzung bleibt, sonst würfe der Wechsel den Handelnden aus dem laufenden Einsatz. Passkeys
 /// und der TOTP-Zweitfaktor bleiben unberührt: sie hängen nicht am Passwort.
 ///
@@ -885,11 +928,13 @@ pub async fn passwort_festlegen(
         Anmeldeweg::Passwort
     };
     let token = session::anlegen(&state.pool, benutzer.id, geraet.as_deref(), anmeldeweg).await?;
-    let jar = jar.add(session_cookie(token, secure)).remove(
-        Cookie::build((PASSWORT_WECHSEL_COOKIE, ""))
-            .path("/api/auth")
-            .build(),
-    );
+    let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure)
+        .await?
+        .remove(
+            Cookie::build((PASSWORT_WECHSEL_COOKIE, ""))
+                .path("/api/auth")
+                .build(),
+        );
 
     tracing::info!(
         benutzer_id = benutzer.id,
@@ -1316,8 +1361,8 @@ pub async fn oidc_callback(
     )
     .await;
     match ergebnis {
-        Ok((_, token, ziel_pfad)) => {
-            let jar = jar.add(session_cookie(token, secure));
+        Ok((benutzer, token, ziel_pfad)) => {
+            let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure).await?;
             Ok((jar, Redirect::to(&ziel_pfad)))
         }
         // Nur Punkt 8 weist ein Konto ab, das der Server selbst festgestellt hat.
@@ -1875,9 +1920,9 @@ pub async fn webauthn_auth_finish(
         ergebnis.as_ref().map(|(benutzer, _)| benutzer),
     )
     .await;
-    let (_, token) = ergebnis.map_err(|abgewiesen| abgewiesen.fehler)?;
+    let (benutzer, token) = ergebnis.map_err(|abgewiesen| abgewiesen.fehler)?;
 
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure).await?;
     let jar = jar.remove(
         Cookie::build((WEBAUTHN_AUTH_COOKIE, ""))
             .path("/api/auth/webauthn")
@@ -2050,9 +2095,9 @@ pub async fn webauthn_discoverable_finish(
         ergebnis.as_ref().map(|(benutzer, _)| benutzer),
     )
     .await;
-    let (_, token) = ergebnis.map_err(|abgewiesen| abgewiesen.fehler)?;
+    let (benutzer, token) = ergebnis.map_err(|abgewiesen| abgewiesen.fehler)?;
 
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure).await?;
     let jar = jar.remove(
         Cookie::build((WEBAUTHN_DISC_COOKIE, ""))
             .path("/api/auth/webauthn")
@@ -2487,7 +2532,7 @@ pub async fn totp_finish(
             return passwort_wechsel_beginnen(jar, &benutzer, true, secure);
         }
     };
-    let jar = jar.add(session_cookie(token, secure));
+    let jar = replace_sitzung_cookie(&state, jar, benutzer.id, token, secure).await?;
     // Der Pending-State entsteht nur im TOTP-Zweig von `login`; der Status ist hier sicher `true`.
     let passkey_anzahl = crate::auth::webauthn::storage::anzahl(&state.pool, benutzer.id).await?;
     Ok((
@@ -2768,7 +2813,7 @@ pub async fn app_code_einloesen(
         benutzer.id,
         geraet.as_deref(),
         Anmeldeweg::Systembrowser,
-        &ende.expires_at,
+        &ende.hoechstens_bis,
     )
     .await?;
     let jar = jar.add(session_cookie_fuer(
@@ -2808,10 +2853,20 @@ mod tests {
     }
 
     #[test]
-    fn session_cookie_lebt_so_lange_wie_die_serversitzung() {
-        // LFH-779: ohne Max-Age verwirft eine Webview das Cookie beim Neustart.
+    fn session_cookie_lebt_bis_zur_hoechstdauer() {
+        // LFH-779: ohne Max-Age verwirft eine Webview das Cookie beim Neustart. LLH-2322: die
+        // Sitzung gleitet bis zur Höchstdauer, das Cookie muss so lange halten.
         assert_eq!(
             session_cookie("t".into(), false).max_age(),
+            Some(time::Duration::days(30))
+        );
+    }
+
+    #[test]
+    fn geraet_cookie_lebt_sieben_tage() {
+        // LLH-2322: eine Gerätesitzung gleitet nicht; ihr Cookie bleibt bei sieben Tagen.
+        assert_eq!(
+            geraet_session_cookie("t".into(), false).max_age(),
             Some(time::Duration::days(7))
         );
     }

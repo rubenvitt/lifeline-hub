@@ -418,10 +418,10 @@ PocketID).
 
 Die Übergabe läuft über einen Einmalcode: 60 Sekunden gültig, nur einmal einlösbar und an ein
 Geheimnis gebunden, das nur die App kennt. Ein Code, den eine fremde Seite der App unterschiebt,
-ergibt keine Sitzung. Die Sitzung der App endet mit der Browsersitzung, aus der der Code kam, nicht
-sieben Tage nach der Übergabe; ist die Browsersitzung beim Einlösen schon abgemeldet oder
-abgelaufen, ergibt der Code keine Sitzung (LLH-2176). So verlängert eine Kette aus Übergaben keine
-Anmeldung. Im Auth-Audit steht die Übergabe als `login_ok` mit dem Anbieter
+ergibt keine Sitzung. Die Sitzung der App erbt die Höchstdauer der Browsersitzung, aus der der Code
+kam, und verlängert sich mit der Benutzung nur bis dorthin; ist die Browsersitzung beim Einlösen
+schon abgemeldet oder abgelaufen, ergibt der Code keine Sitzung (LLH-2176, LLH-2322). So verlängert
+eine Kette aus Übergaben keine Anmeldung. Im Auth-Audit steht die Übergabe als `login_ok` mit dem Anbieter
 `systembrowser`. Herleitung: `openspec/changes/archive/2026-09-30-lfh-818-anmeldung-im-systembrowser/design.md`.
 
 ## App-Symbol

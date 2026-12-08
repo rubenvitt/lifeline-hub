@@ -55,7 +55,8 @@ async fn login_erfolgreich_setzt_httponly_cookie() {
     assert!(cookie.to_lowercase().contains("httponly"));
 }
 
-/// LFH-779: Das Cookie ist persistent und lebt genau so lange wie die Serversitzung (7 Tage).
+/// LFH-779: Das Cookie ist persistent und lebt so lange, wie die Serversitzung höchstens leben
+/// kann: bis zur Höchstdauer von 30 Tagen (LLH-2322, ADR-0167), weil sie bei Benutzung gleitet.
 /// Ohne `Max-Age` verwerfen Webviews (Tauri-Hülle) und Browser es beim Prozessende.
 #[tokio::test]
 async fn login_cookie_lebt_so_lange_wie_die_serversitzung() {
@@ -64,8 +65,8 @@ async fn login_cookie_lebt_so_lange_wie_die_serversitzung() {
     assert_eq!(status, StatusCode::OK);
     let cookie = cookie.expect("Set-Cookie erwartet");
     assert!(
-        cookie.contains("Max-Age=604800"),
-        "Max-Age = 7 Tage erwartet: {cookie}"
+        cookie.contains("Max-Age=2592000"),
+        "Max-Age = 30 Tage (Höchstdauer) erwartet: {cookie}"
     );
 }
 

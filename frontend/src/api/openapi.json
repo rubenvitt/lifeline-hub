@@ -16864,6 +16864,13 @@
                 ],
                 "description": "Öffentliche Kennung der Sitzung dieser Anfrage (LFH-1092, nie der Token-Hash). Ein Tab, der\nabgemeldet hat, dessen Server-Abmeldung aber scheiterte, erkennt daran die alte Sitzung und\nübernimmt sie nicht wieder (LLH-1535); jede neue Anmeldung bekommt eine neue Kennung. Fehlt\nbei Altsitzungen ohne Kennung."
               },
+              "sitzung_endet_spaetestens": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Spätestens dann endet die Sitzung dieser Anfrage, auch bei Benutzung (LLH-2322): die\nHöchstdauer ab der Anmeldung, UTC im Format der Spalte. Der Client warnt davor und bietet\n„Erneuern“ an. Fehlt bei einem gekoppelten Gerät und bei Altsitzungen ohne Höchstdauer."
+              },
               "speicher_kennung": {
                 "type": "string",
                 "description": "Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im\nBrowserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der\nInstanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich."

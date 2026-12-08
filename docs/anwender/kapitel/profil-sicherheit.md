@@ -207,8 +207,8 @@ ein unbeaufsichtigtes Gerät mit offener Anmeldung findet, kommt so nicht zu ein
 
 ### Anmeldungen
 
-Eine Anmeldung gilt sieben Tage ab dem Anmelden (siehe
-[Anmelden und Abmelden](anmelden-abmelden.md)). Die Liste zeigt alle laufenden Anmeldungen des
+Eine Anmeldung verlängert sich mit der Benutzung und endet spätestens 30 Tage nach dem Anmelden
+(siehe [Anmelden und Abmelden](anmelden-abmelden.md)). Die Liste zeigt alle laufenden Anmeldungen des
 Kontos. Die Gerätebezeichnung ist grob, etwa „Firefox · Windows“; mehr speichert der Server über
 das Gerät nicht. „Zuletzt“ schreibt er nur alle fünf Minuten fort, darunter steht „gerade eben“.
 
