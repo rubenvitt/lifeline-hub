@@ -51,7 +51,8 @@ export function bedarfDerStelle(
  *   Ohne Freigabe steht statt des Paneels eine Zeile mit dem Grund (M16), wie „Betroffene hier“.
  * - „Bedarf anfordern ›“ führt in die Erfassung der Nachforderungsseite, mit Bezug auf die Stelle
  *   und gefiltert auf sie: das Formular hat sieben Felder, kein Fall für einen Dialog
- *   (`frontend/AGENTS.md`, UI-Form-Leitlinie). Nur mit Schreibrecht.
+ *   (`frontend/AGENTS.md`, UI-Form-Leitlinie). Nur mit Schreibrecht in der Betreuung und in
+ *   Nachforderungen (`darfAnfordern`, LLH-2525): die Erfassung dort legt die Nachforderung an.
  * - Eingetroffene und abgelehnte Nachforderungen sind kein offener Bedarf; der Fuß führt auf alle
  *   der Stelle, sobald es welche gibt.
  */
@@ -59,13 +60,17 @@ export default function StelleBedarf({
   einsatzId,
   stelleId,
   freigaben,
-  darfSchreiben,
+  darfAnfordern,
 }: {
   einsatzId: number;
   stelleId: number;
   /** Modulfreigaben aus dem Rahmen-Cache; `undefined`, solange sie laden. */
   freigaben: ModulFreigaben | undefined;
-  darfSchreiben: boolean;
+  /**
+   * „Bedarf anfordern“ zeigen: Schreibrecht an der Stelle und in Nachforderungen samt Freigabe
+   * (LLH-2525, `darfZielmodulSchreiben`); ohne fehlt der Sprung, die Liste bleibt.
+   */
+  darfAnfordern: boolean;
 }) {
   const { token } = theme.useToken();
   const frei = istKeyFreigegeben('nachforderungen', freigaben);
@@ -102,7 +107,7 @@ export default function StelleBedarf({
       titel={TITEL}
       meta={zustand === 'daten' ? `${offene.length} offen` : undefined}
       aktion={
-        darfSchreiben && frei ? (
+        darfAnfordern && frei ? (
           <SprungKnopf
             to={nachforderungenPfad(einsatzId, { bezugStelle: stelleId, stelle: stelleId })}
           >

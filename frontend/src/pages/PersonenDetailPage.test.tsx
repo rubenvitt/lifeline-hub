@@ -1439,6 +1439,19 @@ describe('PersonenDetailPage — Aufenthalt im Kopf (LFH-152, LLH-1129)', () => 
     await waitFor(() => expect(gesendet).toMatchObject({ art: 'eintritt', uhs_id: 5 }));
   });
 
+  // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): Verlegen und
+  // Austragen belegen die UHS, der Server lehnte mit 403 ab. Die Knöpfe fehlen, der Aufenthalt
+  // bleibt lesbar.
+  it('eigene Rolle ohne Schreibrecht in der UHS: kein Verlegen und kein Austragen', async () => {
+    render(einsatzFixture({ meine_rechte: ['module:personen:write'] }), belegt, [
+      http.get('/api/incidents/1/uhs', () => HttpResponse.json(uhsListe)),
+    ]);
+    await screen.findByRole('heading', { name: /R-001/ });
+    expect(kopf().querySelector('[data-lfh="aufenthalt"]')).toHaveTextContent(/^BHP 50/);
+    expect(within(kopf()).queryByRole('button', { name: 'Verlegen' })).toBeNull();
+    expect(within(kopf()).queryByRole('button', { name: 'Austragen' })).toBeNull();
+  });
+
   /** Spec-Szenario „Verlegen aus dem Kopf“. */
   it('verlegt eine verortete Person (art=wechsel), der Kopf zeigt danach die neue UHS', async () => {
     let gesendet: { art?: string; uhs_id?: number } = {};

@@ -12,11 +12,12 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import { monoStil, useRollen } from '../../components/instrument';
-import { darfBeantragen, darfNachreichenVerwerfen } from '../schreibrecht';
+import { darfBeantragen, darfErfassungBeantragen, darfNachreichenVerwerfen } from '../schreibrecht';
 import {
   bruchArtWort,
   bruchFolgenText,
   bruchKetteText,
+  bruchModul,
   bruchOffenText,
   bruchStellbar,
 } from './bruchstelleText';
@@ -55,7 +56,12 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
   const stellen = darfBeantragen(einsatz, null);
   const verwerfen = darfNachreichenVerwerfen(einsatz);
   const eintraege = liste.data;
-  const stellbar = eintraege?.filter(bruchStellbar).length ?? 0;
+  // Der Antrag ist eine Erfassung im Modul seiner Art: dort fordert der Server das Erfassungsrecht
+  // (LLH-2525, `bruchstelle_stellen`). „Alle stellen“ lässt die übrigen offen, steht also nur,
+  // wenn mindestens zwei Zeilen stellbar sind.
+  const stellbarFuer = (e: BruchErfassung) =>
+    stellen && bruchStellbar(e) && darfErfassungBeantragen(einsatz, bruchModul(e.antrag_art ?? ''));
+  const stellbar = eintraege?.filter(stellbarFuer).length ?? 0;
   const offenText = alle.data ? bruchOffenText(alle.data.offen) : null;
 
   if (liste.isError && eintraege == null) {
@@ -73,7 +79,7 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
     <div data-lfh="spiegel-bruchstelle">
       {/* Das Ergebnis von „Alle stellen“ bleibt stehen, auch wenn danach nur noch eine
           Erfassung stellbar ist und der Knopf verschwindet. */}
-      {((stellen && stellbar >= 2) || offenText) && (
+      {(stellbar >= 2 || offenText) && (
         <div
           style={{
             display: 'flex',
@@ -83,7 +89,7 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
             paddingBlockEnd: token.paddingXXS,
           }}
         >
-          {stellen && stellbar >= 2 && (
+          {stellbar >= 2 && (
             <Button loading={alle.isPending} onClick={() => alle.mutate()}>
               Alle stellen
             </Button>
@@ -107,7 +113,7 @@ export default function BruchstelleListe({ einsatz }: { einsatz: EinsatzAnzeige 
             key={e.id}
             einsatzId={einsatzId}
             erfassung={e}
-            darfStellen={stellen}
+            darfStellen={stellbarFuer(e)}
             darfVerwerfen={verwerfen}
             neuLaden={neuLaden}
           />
@@ -126,6 +132,7 @@ function BruchZeile({
 }: {
   einsatzId: number;
   erfassung: BruchErfassung;
+  /** Diese Zeile lässt sich stellen: Antragsart, Inhalt und Erfassungsrecht in ihrem Modul. */
   darfStellen: boolean;
   darfVerwerfen: boolean;
   neuLaden: () => void;
@@ -173,7 +180,7 @@ function BruchZeile({
       )}
       {!e.verborgen && !e.nachgereicht && (darfStellen || darfVerwerfen) && (
         <span style={{ display: 'inline-flex', gap: token.marginXS, marginInlineStart: 'auto' }}>
-          {darfStellen && bruchStellbar(e) && (
+          {darfStellen && (
             <Button loading={stellen.isPending} onClick={() => stellen.mutate()}>
               Als Antrag stellen
             </Button>

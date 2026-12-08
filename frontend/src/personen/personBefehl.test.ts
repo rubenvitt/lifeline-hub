@@ -424,6 +424,17 @@ describe('loeseBefehl', () => {
     });
   });
 
+  // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): die Anlage mit `uhs_id`
+  // lehnte der Server ab; `@` ist dann ein Problem mit dem Grund, ohne `@` geht es weiter.
+  it('ohne Schreibrecht in der UHS: „@“ nennt den Grund und sendet nicht', () => {
+    const grund = 'ohne Schreibrecht in Unfallhilfsstellen';
+    expect(loeseBefehl(parsePersonBefehl('Kowalski @Weser'), liste, grund)).toEqual({
+      ok: false,
+      probleme: [grund],
+    });
+    expect(loeseBefehl(parsePersonBefehl('Kowalski sk3'), liste, grund).ok).toBe(true);
+  });
+
   it('liefert für leere Eingabe „nicht senden" OHNE Grund', () => {
     expect(loeseBefehl(parsePersonBefehl(''), liste)).toEqual({ ok: false, probleme: [] });
   });

@@ -114,7 +114,7 @@ export default function GeraetStellePage() {
                 einheitZuordnen={false}
               />
             ) : bereich === 'material' ? (
-              <MaterialTab einsatzId={einsatzId} uhs={uhs} schreibgeschuetzt />
+              <MaterialTab einsatzId={einsatzId} einsatz={null} uhs={uhs} schreibgeschuetzt />
             ) : bereich === 'meldungen' ? (
               <GeraetMeldungen
                 einsatzId={einsatzId}

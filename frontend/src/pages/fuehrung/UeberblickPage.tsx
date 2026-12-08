@@ -17,7 +17,13 @@ import {
   modulRegistry,
   modulName,
 } from '../../einsatz/modulRegistry';
-import { darfErfassungBeantragen, darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
+import {
+  darfEinsatzVerwalten,
+  darfErfassungBeantragen,
+  darfImEinsatzErfassen,
+  darfImEinsatzSchreiben,
+} from '../../einsatz/schreibrecht';
+import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { useModulWahl } from '../../einsatz/useModulWahl';
 import {
   Augenbraue,
@@ -640,10 +646,29 @@ export default function UeberblickPage() {
         personal: startQuelle(personalQ, personalFrei || freigabenStand !== 'da'),
         lage: startQuelle(ersteLageQ, etbFrei || freigabenStand !== 'da'),
         freigaben,
+        // Recht am Ziel jedes Sprungs wie der Server (LLH-2525): Einsatzort und Einsatzleiter
+        // `EinsatzVerwaltungszugriff`, Abschnitte und Einheiten `EinsatzSchreibzugriff`, die
+        // Lagefeststellung `EinsatzErfassungszugriff<Etb>`.
+        ohneRecht: {
+          ...(!darfEinsatzVerwalten(einsatz, benutzer) && {
+            einsatzort: fehlendesRechtGrund('einsatzdaten'),
+            einsatzleiter: fehlendesRechtGrund('einsatzdaten'),
+          }),
+          ...(!darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte') && {
+            einsatzabschnitte: fehlendesRechtGrund('einsatzabschnitte'),
+          }),
+          ...(!darfImEinsatzSchreiben(einsatz, 'einheiten') && {
+            kraefte: fehlendesRechtGrund('einheiten'),
+          }),
+          ...(!darfImEinsatzErfassen(einsatz, 'etb') && {
+            lage: fehlendesRechtGrund('etb', 'record'),
+          }),
+        },
       }),
     [
       einsatzId,
       einsatz,
+      benutzer,
       abschnitteQ,
       einheitenQ,
       personalQ,

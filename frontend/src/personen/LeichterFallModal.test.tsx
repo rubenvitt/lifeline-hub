@@ -145,7 +145,9 @@ describe('Fundort aus „Versorgt von“', () => {
   });
 });
 
-function zeige(opts: { stelle?: LeichterFallStelle | null; uhsListe?: Uhs[] } = {}) {
+function zeige(
+  opts: { stelle?: LeichterFallStelle | null; uhsListe?: Uhs[]; uhsGrund?: string } = {},
+) {
   const onErfassen: Mock = vi.fn().mockResolvedValue(undefined);
   const onFertig: Mock = vi.fn();
   renderMitProviders(
@@ -154,6 +156,7 @@ function zeige(opts: { stelle?: LeichterFallStelle | null; uhsListe?: Uhs[] } = 
       offen
       stelle={opts.stelle}
       uhsListe={opts.uhsListe}
+      uhsGrund={opts.uhsGrund}
       laeuft={false}
       onErfassen={onErfassen}
       onFertig={onFertig}
@@ -269,5 +272,28 @@ describe('LeichterFallModal', () => {
     expect(onErfassen.mock.calls[0][0]).toEqual(
       expect.objectContaining({ versorgende_einheit_id: 7, antreff_ort: 'Zelt 3' }),
     );
+  });
+
+  // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): die Anlage mit `uhs_id`
+  // belegte die UHS und der Server lehnte ab. Die UHS stehen gesperrt mit Grund, die Einheiten
+  // bleiben wählbar, eine gemerkte UHS wird nicht vorbelegt.
+  it('ohne Schreibrecht in der UHS: UHS in „Versorgt von“ gesperrt mit Grund', async () => {
+    schreibeErfassungsSitzungswert(1, 'leichter-fall', 'versorgt_von', 'uhs:3');
+    const grund = 'ohne Schreibrecht in Unfallhilfsstellen';
+    zeige({
+      uhsListe: [{ ...BUEHNE, status: 'aktiv' } as unknown as Uhs],
+      uhsGrund: grund,
+    });
+    expect(await screen.findByText(grund)).toBeInTheDocument();
+    const feld = screen.getByRole('combobox', { name: 'Versorgt von' });
+    expect(feld).not.toHaveValue();
+    await userEvent.click(feld);
+    const uhsOption = await screen.findByTitle('UHS Bühne');
+    expect(uhsOption.closest('.ant-select-item-option')).toHaveClass(
+      'ant-select-item-option-disabled',
+    );
+    expect(
+      (await screen.findByTitle('RTW 1 · Abschnitt Nord')).closest('.ant-select-item-option'),
+    ).not.toHaveClass('ant-select-item-option-disabled');
   });
 });

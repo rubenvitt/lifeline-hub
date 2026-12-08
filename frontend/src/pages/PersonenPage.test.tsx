@@ -1563,6 +1563,33 @@ describe('PersonenPage', () => {
       );
     });
 
+    // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): die Anlage mit
+    // `uhs_id` belegte die UHS, der Server lehnte mit 403 ab. Die Zeile nennt den Grund.
+    it('eigene Rolle ohne Schreibrecht in der UHS: „@“ sendet nicht und nennt den Grund', async () => {
+      const post = vi.fn();
+      server.use(
+        http.get('/api/incidents/:einsatzId/uhs', () =>
+          HttpResponse.json([
+            { id: 7, einsatz_id: 1, bezeichnung: 'Weserstadion', typ: 'uhs', status: 'aktiv' },
+          ]),
+        ),
+        http.post('/api/incidents/1/persons', () => {
+          post();
+          return HttpResponse.json(person, { status: 201 });
+        }),
+      );
+      render(einsatzFixture({ meine_rechte: ['module:personen:write'] }), []);
+      await userEvent.type(
+        await screen.findByRole('textbox', { name: 'Kurzeingabe Person' }),
+        'Bauer sk3 @weser',
+      );
+      await userEvent.keyboard('{Enter}');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /ohne Schreibrecht in Unfallhilfsstellen/,
+      );
+      expect(post).not.toHaveBeenCalled();
+    });
+
     it('sendet bei unerkanntem Kürzel NICHT und sagt warum; der Wortlaut bleibt stehen', async () => {
       const post = vi.fn();
       server.use(

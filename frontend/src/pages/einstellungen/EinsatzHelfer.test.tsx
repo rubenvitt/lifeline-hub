@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
+import { einsatzFixture } from '../../test/fixtures';
 import { renderMitProviders } from '../../test/utils';
 import type { EinsatzAnzeige } from '../../api/types';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -15,7 +16,7 @@ vi.mock('qrcode.react', () => ({
 
 /** Bereich „Helfer“ der Geräte-Sektion (Helfer-App, Spec „Oberfläche“). */
 
-const EINSATZ = { id: 1, bezeichnung: 'Hochwasser Weser' } as EinsatzAnzeige;
+const EINSATZ = einsatzFixture({ id: 1, bezeichnung: 'Hochwasser Weser' });
 const ZIEL = { kind: 'vehicle', id: 7, name: 'Rotkreuz 1/83-1' };
 
 const helfer = (id: number, state: string, extra: Record<string, unknown> = {}) => ({
@@ -855,6 +856,37 @@ describe('EinsatzHelfer (Helfer-App)', () => {
       ).toEqual(['Kraft 7']),
     );
     expect(screen.queryByTestId('helfer-nicht-bestaetigt')).toBeNull();
+  });
+
+  // „Alle bestätigen“ nimmt jede Person als Kraft auf (LLH-2525, `helfer.rs` `bestaetigen`):
+  // ohne Schreibrecht in Personal fehlt der Knopf; wessen Ziel das Recht fehlt, wartet weiter.
+  it('eigene Rolle ohne Schreibrecht in Personal: kein „Alle bestätigen“', async () => {
+    stelleBereit({ helpers: [helfer(2, 'unbestaetigt'), helfer(3, 'unbestaetigt')] });
+    rendern(true, einsatzFixture({ meine_rechte: ['incident:helpers', 'module:fahrzeuge:write'] }));
+    await gruppe('wartet');
+    expect(screen.getAllByRole('button', { name: 'Bestätigen …' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Alle bestätigen' })).not.toBeInTheDocument();
+  });
+
+  it('„Alle bestätigen“ lässt Wartende ohne Recht am Ziel warten', async () => {
+    const aufbau: Aufbau = {
+      helpers: [
+        helfer(2, 'unbestaetigt'),
+        helfer(3, 'unbestaetigt', { target: { kind: 'unit', id: 4, name: 'Sanitätszug 1' } }),
+      ],
+      kraefte: [],
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern(
+      true,
+      einsatzFixture({
+        meine_rechte: ['incident:helpers', 'module:personal:write', 'module:einheiten:write'],
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+    const meldung = await screen.findByTestId('helfer-nicht-bestaetigt');
+    expect(meldung.textContent).toBe('1 nicht bestätigt');
+    expect(aufrufe.map((a) => a.pfad)).toEqual(['bestaetigen/3']);
   });
 
   it('„Alle bestätigen“ lässt Wartende mit gleichnamiger Kraft im Einsatz warten', async () => {
