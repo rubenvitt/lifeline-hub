@@ -56,7 +56,7 @@ async fn login_erfolgreich_setzt_httponly_cookie() {
 }
 
 /// LFH-779: Das Cookie ist persistent und lebt so lange, wie die Serversitzung höchstens leben
-/// kann: bis zur Höchstdauer von 30 Tagen (LLH-2322, ADR-0167), weil sie bei Benutzung gleitet.
+/// kann: bis zur Höchstdauer von 30 Tagen (LLH-2322, ADR-0168), weil sie bei Benutzung gleitet.
 /// Ohne `Max-Age` verwerfen Webviews (Tauri-Hülle) und Browser es beim Prozessende.
 #[tokio::test]
 async fn login_cookie_lebt_so_lange_wie_die_serversitzung() {

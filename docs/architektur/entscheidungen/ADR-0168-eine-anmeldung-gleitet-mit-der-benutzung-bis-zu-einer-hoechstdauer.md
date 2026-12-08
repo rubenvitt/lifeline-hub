@@ -1,5 +1,5 @@
 ---
-id: ADR-0167
+id: ADR-0168
 titel: Eine Anmeldung gleitet mit der Benutzung bis zu einer Höchstdauer
 status: akzeptiert
 datum: 2026-12-07
@@ -13,7 +13,7 @@ herleitung:
   - docs/superpowers/specs/2026-12-07-bcdpthse-anmeldung-gleitet-design.md
 ---
 
-# ADR-0167: Eine Anmeldung gleitet mit der Benutzung bis zu einer Höchstdauer
+# ADR-0168: Eine Anmeldung gleitet mit der Benutzung bis zu einer Höchstdauer
 
 ## Regeln
 

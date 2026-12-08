@@ -88,13 +88,13 @@ im 5-min-Takt.
 - `SitzungsListe` fragt nicht nach (umkehrbar durch erneutes Anmelden), „Alle … beenden“ steht
   erst ab zwei beendbaren Sitzungen. Der Query-Key `sitzungen` ist nicht live.
 - **Eine neue Anmeldung derselben Person ersetzt ihre Sitzung im mitgeschickten Cookie**
-  (LLH-2322, ADR-0167): jeder Anmeldeabschluss setzt das Cookie über `replace_sitzung_cookie` im
+  (LLH-2322, ADR-0168): jeder Anmeldeabschluss setzt das Cookie über `replace_sitzung_cookie` im
   Backend-Modul `src/routes/auth.rs`, nie direkt. Die Sitzung einer anderen Person und die eines
   Geräts bleiben stehen. Nachweis `tests/sitzungen.rs`.
 
 ## Anmeldung endet: Vorwarnung und Erneuern (LLH-2322)
 
-Herleitung: `docs/superpowers/specs/2026-12-07-bcdpthse-anmeldung-gleitet-design.md`, ADR-0167.
+Herleitung: `docs/superpowers/specs/2026-12-07-bcdpthse-anmeldung-gleitet-design.md`, ADR-0168.
 Eine Personensitzung gleitet mit der Benutzung (Leerlauf 7 Tage) bis zur Höchstdauer (30 Tage
 nach der Anmeldung), die `/me` als `sitzung_endet_spaetestens` nennt; Geräte haben keine.
 

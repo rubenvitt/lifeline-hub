@@ -223,7 +223,7 @@ Run: `cargo test --test sitzungen` → PASS. Run: `grep -n "jar.add(session_cook
 ### Task 9: ADR, Regeln, Doku
 
 **Files:**
-- Create: `docs/architektur/entscheidungen/ADR-0167-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md` (nächste freie Nummer prüfen; Vorlage `VORLAGE.md`)
+- Create: `docs/architektur/entscheidungen/ADR-0168-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md` (nächste freie Nummer prüfen; Vorlage `VORLAGE.md`)
 - Modify: `frontend/src/auth/AGENTS.md` (neuer Abschnitt „Anmeldung endet: Vorwarnung und Erneuern (LLH-2322)“; Regel zu D10 in „Sitzungen beenden“)
 - Modify: `docs/architektur/06-laufzeitsicht.md` (Z. 104, 115–116, 130)
 - Modify: `docs/anwender/kapitel/anmelden-abmelden.md` (Z. 122–147), `profil-sicherheit.md:208`, `geraet-verloren.md:76`

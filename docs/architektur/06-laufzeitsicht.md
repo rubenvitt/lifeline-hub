@@ -117,7 +117,7 @@ sequenceDiagram
   Benutzung um `LEERLAUF_TAGE` = 7 bis zur Höchstdauer `HOECHSTDAUER_TAGE` = 30 ab der Anmeldung
   (`src/auth/session.rs`), das Cookie lebt bis zur Höchstdauer; `/me` nennt sie, der Client warnt
   vorher und lässt erneuern
-  ([ADR-0167](entscheidungen/ADR-0167-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md)).
+  ([ADR-0168](entscheidungen/ADR-0168-eine-anmeldung-gleitet-mit-der-benutzung-bis-zu-einer-hoechstdauer.md)).
 - **OIDC:** `oidc_start` leitet mit PKCE, `state` und `nonce` zum Identitätsanbieter;
   `oidc_callback` prüft das `state`-Cookie, legt die Sitzung an und leitet auf den Zielpfad.
   Ein neues SSO-Konto entsteht inaktiv (`src/auth/oidc/provisioning.rs`): Der Callback legt dann
