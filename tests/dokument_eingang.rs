@@ -147,15 +147,26 @@ async fn lfd_nr(pool: &sqlx::SqlitePool, einsatz: i64, inhalt: &str) -> i64 {
 async fn mitarbeit_legt_ab_und_das_etb_nennt_keinen_dateinamen() {
     let (app, pool, admin, einsatz) = start().await;
     let (mid, mitarbeit) = person(&app, &admin, einsatz, "mitarbeit1", "mitarbeit").await;
-    let status = legen(&app, einsatz, &mitarbeit, &[("note", "Skizze vom Nordeingang")]).await;
+    let status = legen(
+        &app,
+        einsatz,
+        &mitarbeit,
+        &[("note", "Skizze vom Nordeingang")],
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED);
 
     let inhalte = system_etb_inhalte(&app, &admin, einsatz).await;
     assert!(
-        inhalte.iter().any(|i| i == "Dokument in den Eingang gelegt"),
+        inhalte
+            .iter()
+            .any(|i| i == "Dokument in den Eingang gelegt"),
         "{inhalte:?}"
     );
-    assert!(inhalte.iter().all(|i| !i.contains("lageplan")), "{inhalte:?}");
+    assert!(
+        inhalte.iter().all(|i| !i.contains("lageplan")),
+        "{inhalte:?}"
+    );
     assert!(inhalte.iter().all(|i| !i.contains("Skizze")), "{inhalte:?}");
 
     let (_, dokumente) = anfrage(
@@ -176,7 +187,10 @@ async fn mitarbeit_legt_ab_und_das_etb_nennt_keinen_dateinamen() {
     assert_eq!(items[0]["note"], "Skizze vom Nordeingang");
     assert_eq!(items[0]["file_name"], "lageplan.pdf");
     assert_eq!(items[0]["sender_name"], Value::Null);
-    assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz_dokument").await, 0);
+    assert_eq!(
+        zahl(&pool, "SELECT COUNT(*) FROM einsatz_dokument").await,
+        0
+    );
 }
 
 #[tokio::test]
@@ -251,7 +265,10 @@ async fn zweite_uebernahme_ist_409_und_legt_kein_zweites_dokument_an() {
     let mut stati = [a, b];
     stati.sort();
     assert_eq!(stati, [StatusCode::CREATED, StatusCode::CONFLICT]);
-    assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM einsatz_dokument").await, 1);
+    assert_eq!(
+        zahl(&pool, "SELECT COUNT(*) FROM einsatz_dokument").await,
+        1
+    );
 
     let (status, _) = anfrage(
         &app,
@@ -295,7 +312,10 @@ async fn verwerfen_behaelt_die_datei() {
         inhalte.contains(&format!("Eingang verworfen (ETB {gelegt})")),
         "{inhalte:?}"
     );
-    assert_eq!(eintraege(&app, einsatz, &admin).await[0]["status"], "discarded");
+    assert_eq!(
+        eintraege(&app, einsatz, &admin).await[0]["status"],
+        "discarded"
+    );
     // Die verworfene Datei lässt sich nicht übernehmen.
     let (status, _) = accept(&app, einsatz, eid, &admin, foto()).await;
     assert_eq!(status, StatusCode::CONFLICT);
@@ -309,7 +329,10 @@ async fn beobachter_bekommt_403() {
     let (_, beob) = person(&app, &admin, einsatz, "beobachter", "beobachter").await;
     let (status, _) = anfrage(&app, "GET", &pfad(einsatz), &beob, None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(legen(&app, einsatz, &beob, &[]).await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        legen(&app, einsatz, &beob, &[]).await,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[tokio::test]
@@ -411,7 +434,10 @@ async fn am_spiegel_nimmt_der_eingang_nichts_an() {
     spiegel_machen(&pool, einsatz).await;
     let status = legen(&app, einsatz, &admin, &[]).await;
     assert!(status.is_client_error(), "{status}");
-    assert_eq!(zahl(&pool, "SELECT COUNT(*) FROM dokument_eingang").await, 0);
+    assert_eq!(
+        zahl(&pool, "SELECT COUNT(*) FROM dokument_eingang").await,
+        0
+    );
 }
 
 #[tokio::test]
@@ -505,7 +531,9 @@ async fn anzeige_oeffnen_braucht_https_oder_schalter() {
     );
     let inhalte = system_etb_inhalte(&app, &admin, einsatz).await;
     assert!(
-        inhalte.iter().any(|i| i == "QR-Eingang für Externe geöffnet"),
+        inhalte
+            .iter()
+            .any(|i| i == "QR-Eingang für Externe geöffnet"),
         "{inhalte:?}"
     );
 }
@@ -567,7 +595,9 @@ async fn schliessen_laesst_den_code_auslaufen_sperren_nicht() {
     assert!(!code_gilt(&pool, &wert).await);
     let inhalte = system_etb_inhalte(&app, &admin, einsatz).await;
     assert!(
-        inhalte.iter().any(|i| i == "QR-Eingang für Externe gesperrt"),
+        inhalte
+            .iter()
+            .any(|i| i == "QR-Eingang für Externe gesperrt"),
         "{inhalte:?}"
     );
 }

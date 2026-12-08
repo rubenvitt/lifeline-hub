@@ -21,7 +21,10 @@ use common::{
 };
 
 const EXTERN: &str = "/api/external/v1/document-inbox";
-const ABSENDER: &[(&str, &str)] = &[("sender_name", "Max Polizist"), ("sender_unit", "PI Musterstadt")];
+const ABSENDER: &[(&str, &str)] = &[
+    ("sender_name", "Max Polizist"),
+    ("sender_unit", "PI Musterstadt"),
+];
 
 struct Welt {
     app: axum::Router,
@@ -259,9 +262,9 @@ async fn foto_landet_im_eingang_nicht_in_den_dokumenten() {
         format!("Dokument von extern in den Eingang gelegt (QR-Anzeige ETB {geoeffnet})");
     assert!(inhalte.contains(&erwartet), "{inhalte:?}");
     assert!(
-        inhalte
-            .iter()
-            .all(|i| !i.contains("Polizist") && !i.contains("PI Musterstadt") && !i.contains("foto")),
+        inhalte.iter().all(|i| !i.contains("Polizist")
+            && !i.contains("PI Musterstadt")
+            && !i.contains("foto")),
         "{inhalte:?}"
     );
 }
@@ -311,8 +314,14 @@ async fn name_und_stelle_pflicht_und_grenzen() {
         vec![("sender_unit", "PI Musterstadt")],
         vec![("sender_name", "Max Polizist")],
         vec![("sender_name", " "), ("sender_unit", "PI Musterstadt")],
-        vec![("sender_name", lang.as_str()), ("sender_unit", "PI Musterstadt")],
-        vec![("sender_name", "Max Polizist"), ("sender_unit", lang.as_str())],
+        vec![
+            ("sender_name", lang.as_str()),
+            ("sender_unit", "PI Musterstadt"),
+        ],
+        vec![
+            ("sender_name", "Max Polizist"),
+            ("sender_unit", lang.as_str()),
+        ],
         vec![
             ("sender_name", "Max Polizist"),
             ("sender_unit", "PI Musterstadt"),
@@ -327,7 +336,10 @@ async fn name_und_stelle_pflicht_und_grenzen() {
         .senden(
             &code,
             None,
-            &[("sender_name", genau.as_str()), ("sender_unit", genau.as_str())],
+            &[
+                ("sender_name", genau.as_str()),
+                ("sender_unit", genau.as_str()),
+            ],
         )
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{json:?}");
@@ -412,6 +424,40 @@ async fn upload_vor_ablauf_wird_fertig_angenommen() {
     // Ein neuer Upload über denselben Code beginnt nach dem Ablauf und scheitert.
     let (status, _, _) = w.senden(&code, None, ABSENDER).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn sperren_waehrend_des_uploads_nimmt_ihn_nicht_mehr_an() {
+    let w = Welt::neu().await;
+    let (aid, code) = w.anzeige().await;
+    let upload = gehalten(&w.app, &code);
+    upload.gelesen.await.unwrap();
+    // „Sperren“ heißt sofort: auch ein Upload, dessen Code schon geprüft ist, kommt nicht an.
+    assert_eq!(w.anzeige_post(aid, "lock").await, StatusCode::NO_CONTENT);
+    upload.weiter.send(()).unwrap();
+    assert_eq!(upload.antwort.await.unwrap(), StatusCode::UNAUTHORIZED);
+    assert_eq!(w.zahl("SELECT COUNT(*) FROM dokument_eingang").await, 0);
+    assert_eq!(w.zahl("SELECT uploads FROM dokument_eingang_code").await, 0);
+}
+
+#[tokio::test]
+async fn einsatz_abgeschlossen_waehrend_des_uploads_nimmt_ihn_nicht_mehr_an() {
+    let w = Welt::neu().await;
+    let (_, code) = w.anzeige().await;
+    let upload = gehalten(&w.app, &code);
+    upload.gelesen.await.unwrap();
+    let (status, _) = anfrage(
+        &w.app,
+        "POST",
+        &format!("/api/incidents/{}/close", w.einsatz),
+        &w.admin,
+        None,
+    )
+    .await;
+    assert!(status.is_success(), "{status}");
+    upload.weiter.send(()).unwrap();
+    assert_eq!(upload.antwort.await.unwrap(), StatusCode::UNAUTHORIZED);
+    assert_eq!(w.zahl("SELECT COUNT(*) FROM dokument_eingang").await, 0);
 }
 
 #[tokio::test]
@@ -509,15 +555,21 @@ async fn unbekannter_code_zaehlt_als_fehlversuch_bekannter_nicht() {
     let (status, _, json) = w.senden(&code, Some(quelle), ABSENDER).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{json:?}");
 
-    // Zehn erfundene sperren sie, dann auch für den gültigen Code.
+    // Zehn erfundene sperren sie für alles ohne gültigen Code; ein gültiger kommt weiter durch,
+    // sonst sperrte Unfug vor dem Bildschirm die Handys hinter demselben NAT aus.
     let quelle = "198.51.100.72:5000";
     for _ in 0..10 {
         let erfunden = lifeline_hub::dokument::eingang::neuer_code();
         let (status, _, _) = w.senden(&erfunden, Some(quelle), ABSENDER).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
-    let (status, _, _) = w.senden(&code, Some(quelle), ABSENDER).await;
+    let erfunden = lifeline_hub::dokument::eingang::neuer_code();
+    let (status, _, _) = w.senden(&erfunden, Some(quelle), ABSENDER).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    let (status, _, _) = w.senden(&abgelaufen, Some(quelle), ABSENDER).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    let (status, _, json) = w.senden(&code, Some(quelle), ABSENDER).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{json:?}");
     // Die Anmeldung von Menschen bleibt von dieser Adresse möglich.
     let ip = quelle.parse::<std::net::SocketAddr>().unwrap().ip();
     assert!(!lifeline_hub::auth::rate_limit::ist_gesperrt(ip));

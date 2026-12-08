@@ -81,9 +81,10 @@ pub(super) async fn lies_upload(
             }
             Some(n) if textfelder.contains(&n) => {
                 let n = n.to_string();
-                let text = feld.text().await.map_err(|e| {
-                    AppError::Validation(format!("Feld lesen fehlgeschlagen: {e}"))
-                })?;
+                let text = feld
+                    .text()
+                    .await
+                    .map_err(|e| AppError::Validation(format!("Feld lesen fehlgeschlagen: {e}")))?;
                 felder.insert(n, text);
             }
             _ => {}

@@ -24,6 +24,8 @@ herleitung:
   Einsatz aktiv und die Instanz nicht Spiegel des Einsatzes ist; er nimmt höchstens 20 Dateien an.
   Neue Codes holt nur, wer die Anzeige geöffnet hat, solange sie nicht beendet ist und ihr
   jüngster Code gilt; eine beendete Anzeige wird nie wieder aufgenommen.
+- MUST: Die Ablage prüft alles außer dem Ablauf beim Schreiben noch einmal; ein Upload, der vor
+  dem Sperren oder Abschluss begann, kommt nicht an.
 - MUST: Abschluss, Wiederöffnen und Übergang zum Spiegel sperren alle offenen Anzeigen des Einsatzes.
 - MUST: Anzeige öffnen, Code erneuern, schließen und sperren dürfen nur Einsatzleitung und
   Führungspersonal.
@@ -40,7 +42,8 @@ herleitung:
 - MUST: Ein Upload mit Code wird nur über TLS angenommen (`extract::is_tls_nachgewiesen`), sonst
   403; Ausnahme nur per Schalter `--dokument-eingang-allow-http` des Betreibers.
 - MUST: Ein unbekannter Code zählt je IP in `rate_limit::code` auf `Weg::DokumentEingang`, nie in
-  der Anmeldesperre; ein bekannter, abgelaufener oder gesperrter Code zählt nicht.
+  der Anmeldesperre; ein bekannter, abgelaufener oder gesperrter Code zählt nicht. Ein gültiger
+  Code kommt auch von einer gesperrten Adresse durch.
 - MUST: Antworten mit Code tragen `Cache-Control: no-store`; kein Protokoll trägt Code oder Hash.
 - MUST: Konto hinter einem Upload mit Code (`anhang.hochgeladen_von`, Akteur im ETB) ist die
   Person, die die Anzeige geöffnet hat.
@@ -57,6 +60,7 @@ verlange 'transfer::upload_code' 'src/app.rs'
 verlange 'Weg::DokumentEingang' 'src/dokument/eingang/zugriff.rs'
 verlange 'is_tls_nachgewiesen' 'src/dokument/eingang/anzeige.rs'
 verlange 'qr_bereit\(parts\)' 'src/dokument/eingang/zugriff.rs'
+verlange 'ANZEIGE_NIMMT_AN' 'src/dokument/eingang/repo.rs'
 verbiete 'tracing::[a-z]+!\(.*(code|hash)' 'src/dokument/eingang/zugriff.rs' 'src/routes/dokument_eingang_extern.rs'
 ```
 

@@ -221,7 +221,8 @@ pub const MODUL_LINKER: &[ModulLinker] = &[
     // sie generisch ladbar, auch für die Mitarbeit, die nur ihre eigenen Eingänge sieht.
     ModulLinker {
         tabelle: "dokument_eingang",
-        loesch_meldung: "Anhang liegt im Dokumenten-Eingang und wird dort übernommen oder verworfen",
+        loesch_meldung:
+            "Anhang liegt im Dokumenten-Eingang und wird dort übernommen oder verworfen",
         ort: "Dokumenten-Eingang",
     },
     ModulLinker {

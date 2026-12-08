@@ -42,8 +42,9 @@ async fn lfd_nr(conn: &mut SqliteConnection, etb_id: i64) -> Result<i64, AppErro
 }
 
 /// Legt Anhang, Eingang und ETB-Eintrag in EINER Transaktion an. Kommt die Datei über einen Code,
-/// zählt derselbe Befehl dessen `uploads` hoch; ist der Code voll ([`DATEIEN_JE_CODE`]), legt er
-/// nichts an und liefert 401 wie jeder Code, der nicht annimmt. Liefert `(eingang_id, etb_id)`.
+/// zählt derselbe Befehl dessen `uploads` hoch; ist der Code voll ([`DATEIEN_JE_CODE`]), die
+/// Anzeige inzwischen gesperrt oder der Einsatz nicht mehr aktiv, legt er nichts an und liefert
+/// 401 wie jeder Code, der nicht annimmt. Liefert `(eingang_id, etb_id)`.
 pub async fn ablegen(
     pool: &SqlitePool,
     einsatz_id: i64,
@@ -53,10 +54,16 @@ pub async fn ablegen(
     crate::write_retry!(pool, |conn| {
         let inhalt = match eingang.ueber_code {
             Some(c) => {
-                let gezaehlt = sqlx::query(
+                // Sperre der Anzeige und Zustand des Einsatzes zählen auch für einen Upload, der
+                // vorher begann; der Ablauf des Codes nicht (`anzeige::ANZEIGE_NIMMT_AN`).
+                let gezaehlt = sqlx::query(sqlx::AssertSqlSafe(format!(
                     "UPDATE dokument_eingang_code SET uploads = uploads + 1 \
-                     WHERE id = ? AND uploads < ?",
-                )
+                     WHERE id = ? AND uploads < ? AND EXISTS ( \
+                       SELECT 1 FROM dokument_eingang_anzeige a \
+                       JOIN einsatz e ON e.id = a.einsatz_id \
+                       WHERE a.id = dokument_eingang_code.anzeige_id AND {} )",
+                    super::anzeige::ANZEIGE_NIMMT_AN
+                )))
                 .bind(c.code_id)
                 .bind(DATEIEN_JE_CODE)
                 .execute(&mut *conn)
@@ -191,7 +198,10 @@ pub async fn liste(
     .bind(nur_von)
     .fetch_all(pool)
     .await?;
-    zeilen.into_iter().map(DocumentInboxItem::try_from).collect()
+    zeilen
+        .into_iter()
+        .map(DocumentInboxItem::try_from)
+        .collect()
 }
 
 /// `anhang_id` eines Eingangs dieses Einsatzes, der seine Datei noch trägt (offen oder

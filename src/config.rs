@@ -653,7 +653,11 @@ pub struct Config {
     /// `X-Forwarded-Proto: https` von einem Proxy aus `--trusted-proxies`) ist „QR-Code für
     /// Externe“ gesperrt. Nur für ein Netz, das selbst verschlüsselt. Die Env nimmt nur
     /// `true`/`false`.
-    #[arg(long, env = "LIFELINE_DOKUMENT_EINGANG_ALLOW_HTTP", default_value_t = false)]
+    #[arg(
+        long,
+        env = "LIFELINE_DOKUMENT_EINGANG_ALLOW_HTTP",
+        default_value_t = false
+    )]
     pub dokument_eingang_allow_http: bool,
 
     /// Nur für die e2e-Suite (LLH-2093): der Ausgangskorb stellt Mails nicht über SMTP zu,

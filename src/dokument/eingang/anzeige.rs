@@ -19,14 +19,29 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use sqlx::{SqliteConnection, SqlitePool};
 
+/// Anzeige `a` und Einsatz `e` nehmen an: Anzeige nicht gesperrt, Einsatz aktiv und an dieser
+/// Instanz geführt (kein Spiegel). Als Makro, damit [`GUELTIG`] und [`ANZEIGE_NIMMT_AN`] ein Text
+/// sind (`concat!` nimmt nur Literale).
+macro_rules! anzeige_nimmt_an {
+    () => {
+        "a.gesperrt = 0 \
+         AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
+         AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = e.id)"
+    };
+}
+
+/// Ohne Ablauf und Zähler: was die Ablage beim Schreiben noch einmal prüft (`repo::ablegen`).
+/// Ein Upload, der vor dem Sperren der Anzeige oder dem Abschluss des Einsatzes begann, wird so
+/// nicht mehr angenommen („sofort“, ADR-0170); nur der Ablauf des Codes bleibt nachsichtig.
+pub(super) const ANZEIGE_NIMMT_AN: &str = anzeige_nimmt_an!();
+
 /// Bedingung eines Codes, der annimmt; erwartet die Aliasse `c` (Code), `a` (Anzeige) und `e`
-/// (Einsatz). Nicht abgelaufen, nicht voll, Anzeige nicht gesperrt, Einsatz aktiv und an dieser
-/// Instanz geführt (kein Spiegel).
-pub(super) const GUELTIG: &str = "c.gueltig_bis > datetime('now') \
-     AND c.uploads < 20 \
-     AND a.gesperrt = 0 \
-     AND e.status = 'aktiv' AND e.geloescht_at IS NULL \
-     AND NOT EXISTS (SELECT 1 FROM einsatz_spiegel s WHERE s.einsatz_id = e.id)";
+/// (Einsatz). Nicht abgelaufen, nicht voll ([`super::DATEIEN_JE_CODE`], gehalten im Test unten)
+/// und [`ANZEIGE_NIMMT_AN`].
+pub(super) const GUELTIG: &str = concat!(
+    "c.gueltig_bis > datetime('now') AND c.uploads < 20 AND ",
+    anzeige_nimmt_an!()
+);
 
 /// Der jüngste Code der Anzeige `a` gilt noch (Ablauf, nicht Zähler).
 const LEBT: &str = "EXISTS (SELECT 1 FROM dokument_eingang_code c \
@@ -270,4 +285,15 @@ pub async fn sperre_offene_tx(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod grenze_tests {
+    use super::*;
+
+    #[test]
+    fn gueltig_zaehlt_bis_zur_dateigrenze_je_code() {
+        assert!(GUELTIG.contains(&format!("c.uploads < {} ", super::super::DATEIEN_JE_CODE)));
+        assert!(GUELTIG.ends_with(ANZEIGE_NIMMT_AN));
+    }
 }
