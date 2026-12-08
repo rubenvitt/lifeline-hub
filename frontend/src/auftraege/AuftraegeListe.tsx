@@ -40,9 +40,9 @@ import AuftragErteilenDialog from './AuftragErteilenDialog';
 import EmpfaengerFilter, { istEmpfaengerFilter, parseEmpfaengerFilter } from './EmpfaengerFilter';
 import {
   AUFTRAEGE_NUR_ERLAUBT,
-  OFFEN_ABGESCHLOSSEN_ERLAUBT,
+  AUFTRAEGE_SICHT_ERLAUBT,
   RICHTUNG_ERLAUBT,
-  type OffenAbgeschlossen,
+  type AuftraegeSicht,
   type RichtungFilter,
 } from '../routing/deeplinks';
 import {
@@ -62,7 +62,12 @@ import Bereichskopf from '../kommunikation/Bereichskopf';
 import { FELD_KLASSE, Segmentleiste, useRollen } from '../components/instrument';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import ListeDetail, { type ListeDetailGruppen } from '../components/ListeDetail';
-import { SeitenLeer, istNichtGefunden } from '../components/SeitenZustand';
+import {
+  SeitenFehler,
+  SeitenLeer,
+  SeitenSkeleton,
+  istNichtGefunden,
+} from '../components/SeitenZustand';
 import { FACHZEILE } from './fachzeile';
 import { angehaltenOhneStand } from '../api/abrufZustand';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
@@ -73,6 +78,9 @@ import {
   useKopfBeimVerlassen,
 } from '../components/listenFenster';
 import { serverJetzt } from '../offline/serveruhr';
+import { useMinutenTakt } from '../components/useMinutenTakt';
+import AuftragVerlauf from './AuftragVerlauf';
+import { imVerlaufsFenster } from './auftragVerlauf';
 
 /** Abgeschlossen nach der gemeinsamen Phasen-Semantik. */
 function istAuftragAbgeschlossen(a: Auftrag): boolean {
@@ -124,7 +132,7 @@ export default function AuftraegeListe({
 
   // Ansicht und Filter sind Zustand der Adresse (LLH-1826, `frontend/AGENTS.md`, „Ansicht und
   // Filter gehören in die Adresse“). Die Befehle derselben Seite tragen `befehle_…`.
-  const [ansicht, setAnsicht] = useAdressWert('sicht', OFFEN_ABGESCHLOSSEN_ERLAUBT, 'offen');
+  const [ansicht, setAnsicht] = useAdressWert('sicht', AUFTRAEGE_SICHT_ERLAUBT, 'offen');
   const [richtungsKey, setRichtung] = useAdressWert('richtung', RICHTUNG_ERLAUBT, 'alle');
   const richtungFilter = richtungsKey === 'alle' ? undefined : richtungsKey;
   // `?nur=ueberfaellig` grenzt die offene Liste auf Aufträge über ihrer Frist ein (LLH-2428,
@@ -181,7 +189,8 @@ export default function AuftraegeListe({
       letzte.length < AUFTRAEGE_SEITE
         ? undefined
         : auftragAbschlussCursor(letzte[letzte.length - 1]),
-    enabled: ansicht === 'abgeschlossen',
+    // Der Verlauf braucht die in den letzten 12 h abgeschlossenen (LLH-2360).
+    enabled: ansicht !== 'offen',
     placeholderData: (prev) => prev,
   });
 
@@ -230,9 +239,9 @@ export default function AuftraegeListe({
   // Ein Wechsel der Ansicht löst die Wahl (Spec `liste-detail`, „Gewähltes Objekt entfällt“). Die
   // Ansicht steht in der Adresse und kommt erst mit der Navigation an (LLH-1826); bis dahin ruht
   // die Vorauswahl, sonst wählte sie noch in der alten Ansicht, und die Wahl entfiele danach.
-  const [ansichtZiel, setAnsichtZiel] = useState<OffenAbgeschlossen | null>(null);
+  const [ansichtZiel, setAnsichtZiel] = useState<AuftraegeSicht | null>(null);
   if (ansichtZiel !== null && ansicht === ansichtZiel) setAnsichtZiel(null);
-  const changeAnsicht = (neu: OffenAbgeschlossen) => {
+  const changeAnsicht = (neu: AuftraegeSicht) => {
     setAnsicht(neu);
     setNur(undefined);
     setAnsichtZiel(neu === ansicht ? null : neu);
@@ -498,6 +507,26 @@ export default function AuftraegeListe({
       return true;
     });
   }, [abgeschlosseneQuery.data]);
+  /*
+   * Verlauf (LLH-2360): die offenen und die in den letzten 12 h abgeschlossenen. Die
+   * abgeschlossenen kommen zuletzt abgeschlossen zuerst; liegt die letzte geladene noch im
+   * Fenster, holt die Ansicht die nächste Seite, bis eine älter ist.
+   */
+  const jetzt = useMinutenTakt();
+  const imVerlauf = ansicht === 'verlauf';
+  const letzteAbgeschlossene = abgeschlossene[abgeschlossene.length - 1];
+  const verlaufBrauchtMehr =
+    imVerlauf &&
+    abgeschlosseneQuery.hasNextPage &&
+    !abgeschlosseneQuery.isFetchingNextPage &&
+    !abgeschlosseneQuery.isError &&
+    letzteAbgeschlossene != null &&
+    imVerlaufsFenster(letzteAbgeschlossene, jetzt);
+  const { fetchNextPage: ladeAeltere } = abgeschlosseneQuery;
+  useEffect(() => {
+    if (verlaufBrauchtMehr) void ladeAeltere();
+  }, [verlaufBrauchtMehr, ladeAeltere]);
+  const verlaufListe = useMemo(() => [...offene, ...abgeschlossene], [offene, abgeschlossene]);
   const verlinkteAngeheftet =
     verlinkte &&
     istAuftragAbgeschlossen(verlinkte) &&
@@ -592,6 +621,12 @@ export default function AuftraegeListe({
   const listenQuery = imOffenen ? offeneQuery : abgeschlosseneQuery;
   // Ohne Netz angehalten lädt nichts: Ladefehler statt endlosem Skelett (LLH-2376).
   const listeAngehalten = angehaltenOhneStand(listenQuery);
+  // Der Verlauf braucht beide Listen; es gilt die, die noch fehlt oder scheiterte.
+  const verlaufQuery =
+    offeneQuery.isError || offeneQuery.isPending || angehaltenOhneStand(offeneQuery)
+      ? offeneQuery
+      : abgeschlosseneQuery;
+  const verlaufAngehalten = angehaltenOhneStand(verlaufQuery);
   const openErteilen = () => {
     if (!anlegenMutation.isPending && anlegenMutation.error != null) anlegenMutation.reset();
     setErteilenOffen(true);
@@ -642,6 +677,7 @@ export default function AuftraegeListe({
           optionen={[
             { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
             { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
+            { wert: 'verlauf', label: 'Verlauf' },
           ]}
         />
         {/* Die Suche gibt nach, nicht die Zeile (LLH-2005): Kommen die Mengen in „Offen (n)“ und
@@ -706,92 +742,110 @@ export default function AuftraegeListe({
         </div>
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Auftrag" />
-      {!imOffenen && kopfVerlassen(abgeschlosseneQuery.data) && (
-        <ZumKopfKnopf
-          schluessel={abgeschlossenSchluessel}
-          ladeKopf={() => listeAbgeschlosseneAuftraege(einsatzId, filter)}
-        />
-      )}
-      <ListeDetail<Auftrag>
-        bezeichnung={imOffenen ? 'Offene Aufträge' : 'Abgeschlossene Aufträge'}
-        eintraege={imOffenen ? offeneGezeigt : abgeschlosseneEintraege}
-        schluessel={auftragSchluessel}
-        gewaehlt={gewaehlt}
-        onWahl={select}
-        sprung={sprung}
-        resolve={resolve}
-        gruppen={imOffenen ? offeneGruppen : verlinktGruppen}
-        fenster={!imOffenen}
-        // Zeigt der Deeplink ins Leere, ist nichts gewählt (Spec `liste-detail`).
-        vorauswahl={deeplinkHinweis.unbekannt == null && ansichtZiel === null}
-        ladend={listenQuery.isPending && !listeAngehalten}
-        fehler={
-          listenQuery.isError || listeAngehalten
-            ? {
-                text: 'Aufträge konnten nicht geladen werden',
-                ursache: listenQuery.error,
-                onWiederholen: () => void listenQuery.refetch(),
-              }
-            : null
-        }
-        leer={
-          <SeitenLeer
-            titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
-            hinweis={eingrenzung ? undefined : FACHZEILE.auftraege}
-            aktion={
-              darfSchreiben && !eingrenzung
-                ? { label: 'Auftrag erteilen', onClick: openErteilen }
-                : undefined
+      {imVerlauf ? (
+        verlaufQuery.isPending && !verlaufAngehalten ? (
+          <SeitenSkeleton />
+        ) : verlaufQuery.isError || verlaufAngehalten ? (
+          <SeitenFehler
+            text="Aufträge konnten nicht geladen werden"
+            ursache={verlaufQuery.error}
+            onWiederholen={() => void verlaufQuery.refetch()}
+          />
+        ) : (
+          <AuftragVerlauf einsatzId={einsatzId} liste={verlaufListe} jetzt={jetzt} />
+        )
+      ) : (
+        <>
+          {!imOffenen && kopfVerlassen(abgeschlosseneQuery.data) && (
+            <ZumKopfKnopf
+              schluessel={abgeschlossenSchluessel}
+              ladeKopf={() => listeAbgeschlosseneAuftraege(einsatzId, filter)}
+            />
+          )}
+          <ListeDetail<Auftrag>
+            bezeichnung={imOffenen ? 'Offene Aufträge' : 'Abgeschlossene Aufträge'}
+            eintraege={imOffenen ? offeneGezeigt : abgeschlosseneEintraege}
+            schluessel={auftragSchluessel}
+            gewaehlt={gewaehlt}
+            onWahl={select}
+            sprung={sprung}
+            resolve={resolve}
+            gruppen={imOffenen ? offeneGruppen : verlinktGruppen}
+            fenster={!imOffenen}
+            // Zeigt der Deeplink ins Leere, ist nichts gewählt (Spec `liste-detail`).
+            vorauswahl={deeplinkHinweis.unbekannt == null && ansichtZiel === null}
+            ladend={listenQuery.isPending && !listeAngehalten}
+            fehler={
+              listenQuery.isError || listeAngehalten
+                ? {
+                    text: 'Aufträge konnten nicht geladen werden',
+                    ursache: listenQuery.error,
+                    onWiederholen: () => void listenQuery.refetch(),
+                  }
+                : null
+            }
+            leer={
+              <SeitenLeer
+                titel={eingrenzung ? 'Keine überfälligen Aufträge' : 'Keine Aufträge'}
+                hinweis={eingrenzung ? undefined : FACHZEILE.auftraege}
+                aktion={
+                  darfSchreiben && !eingrenzung
+                    ? { label: 'Auftrag erteilen', onClick: openErteilen }
+                    : undefined
+                }
+              />
+            }
+            karte={(a, z) => (
+              <AuftragListenKarte
+                auftrag={a}
+                gewaehlt={z.gewaehlt}
+                hervorgehoben={z.hervorgehoben}
+                auswahl={z.auswahl}
+              />
+            )}
+            detail={(a, { entfallen }) => (
+              <AuftragDetail
+                auftrag={a}
+                einsatzId={einsatzId}
+                darfSchreiben={darfSchreiben}
+                entfallen={entfallen}
+                quittierungLaeuft={quittierenMutation.isPending}
+                quittierungZiel={quittierenMutation.variables ?? null}
+                onQuittieren={onQuittieren}
+                onInArbeit={onInArbeit}
+                onVollzugMelden={setVollzugFuer}
+                onAbnehmen={onAbnehmen}
+                onBerichtigen={onBerichtigen}
+                onAufheben={onAufheben}
+                fehlerGrund={kartenFehler.grund(a.id)}
+                quittierFehlerGrund={quittierFehler.grund(a.id)}
+              />
+            )}
+            fuss={
+              // Eine volle letzte Seite meldet noch eine Folgeseite; die Zahl der Abgeschlossenen
+              // sagt, dass es keine gibt.
+              !imOffenen &&
+              abgeschlosseneQuery.hasNextPage &&
+              (ohneKopf ||
+                kennzahlen == null ||
+                abgeschlossene.length < kennzahlen.abgeschlossen) && (
+                <div style={{ textAlign: 'center', marginTop: token.margin }}>
+                  <Button
+                    onClick={() => void abgeschlosseneQuery.fetchNextPage()}
+                    loading={abgeschlosseneQuery.isFetchingNextPage}
+                  >
+                    Ältere laden
+                  </Button>
+                  <div style={{ marginTop: token.marginXS, color: token.colorTextSecondary }}>
+                    {abgeschlossene.length}
+                    {!ohneKopf && abgeschlossenZahl != null && ` von ${abgeschlossenZahl}`} geladen
+                  </div>
+                </div>
+              )
             }
           />
-        }
-        karte={(a, z) => (
-          <AuftragListenKarte
-            auftrag={a}
-            gewaehlt={z.gewaehlt}
-            hervorgehoben={z.hervorgehoben}
-            auswahl={z.auswahl}
-          />
-        )}
-        detail={(a, { entfallen }) => (
-          <AuftragDetail
-            auftrag={a}
-            einsatzId={einsatzId}
-            darfSchreiben={darfSchreiben}
-            entfallen={entfallen}
-            quittierungLaeuft={quittierenMutation.isPending}
-            quittierungZiel={quittierenMutation.variables ?? null}
-            onQuittieren={onQuittieren}
-            onInArbeit={onInArbeit}
-            onVollzugMelden={setVollzugFuer}
-            onAbnehmen={onAbnehmen}
-            onBerichtigen={onBerichtigen}
-            onAufheben={onAufheben}
-            fehlerGrund={kartenFehler.grund(a.id)}
-            quittierFehlerGrund={quittierFehler.grund(a.id)}
-          />
-        )}
-        fuss={
-          // Eine volle letzte Seite meldet noch eine Folgeseite; die Zahl der Abgeschlossenen
-          // sagt, dass es keine gibt.
-          !imOffenen &&
-          abgeschlosseneQuery.hasNextPage &&
-          (ohneKopf || kennzahlen == null || abgeschlossene.length < kennzahlen.abgeschlossen) && (
-            <div style={{ textAlign: 'center', marginTop: token.margin }}>
-              <Button
-                onClick={() => void abgeschlosseneQuery.fetchNextPage()}
-                loading={abgeschlosseneQuery.isFetchingNextPage}
-              >
-                Ältere laden
-              </Button>
-              <div style={{ marginTop: token.marginXS, color: token.colorTextSecondary }}>
-                {abgeschlossene.length}
-                {!ohneKopf && abgeschlossenZahl != null && ` von ${abgeschlossenZahl}`} geladen
-              </div>
-            </div>
-          )
-        }
-      />
+        </>
+      )}
 
       <AuftragErteilenDialog
         offen={darfSchreiben && erteilenOffen}

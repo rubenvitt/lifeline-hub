@@ -12,6 +12,8 @@ import {
   farbenDunkel,
   farbenHell,
   FREMDEBENEN_PALETTE,
+  vorgangsPhaseFarbenDunkel,
+  vorgangsPhaseFarbenHell,
   warnstufeFarbenDunkel,
   warnstufeFarbenHell,
   type Farbrollen,
@@ -1077,4 +1079,42 @@ describe('Palette der Fremdebenen (LLH-2099)', () => {
       }
     }
   });
+});
+
+describe('Phasen des Vorgangs-Wasserfalls (LLH-2360)', () => {
+  const STUFEN = [1, 2, 3, 4] as const;
+  const MODI = [
+    ['Tag', vorgangsPhaseFarbenHell, farbenHell, hellToken],
+    ['Nacht', vorgangsPhaseFarbenDunkel, farbenDunkel, dunkelToken],
+  ] as const;
+
+  it.each(MODI)('%s: folgt dem Modus', (_name, palette, _rollen, token) => {
+    for (const s of STUFEN) expect(sf.vorgangsPhaseFarbe(s, token)).toBe(palette[s]);
+  });
+
+  it.each(MODI)(
+    '%s: Kante ≥ 3 : 1 gegen Fläche und Paneel, Füllung ≥ 2 : 1 gegen die Fläche',
+    (name, palette, rollen) => {
+      for (const s of STUFEN) {
+        for (const g of ['flaeche', 'paneel'] as const) {
+          expect(
+            kontrast(palette[s].kante, rollen[g]),
+            `${name}: Kante ${s} auf ${g}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+        expect(
+          kontrast(palette[s].fuellung, rollen.flaeche),
+          `${name}: Füllung ${s}`,
+        ).toBeGreaterThanOrEqual(2);
+      }
+    },
+  );
+
+  it.each(MODI)(
+    '%s: die Stufen sind geordnet (Abstand zur Fläche wächst)',
+    (_n, palette, rollen) => {
+      const k = STUFEN.map((s) => kontrast(palette[s].fuellung, rollen.flaeche));
+      for (let i = 1; i < k.length; i++) expect(k[i]).toBeGreaterThan(k[i - 1]);
+    },
+  );
 });
