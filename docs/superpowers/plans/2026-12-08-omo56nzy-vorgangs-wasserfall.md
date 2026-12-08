@@ -20,4 +20,4 @@ Jede Aufgabe per TDD (erst der rote Test, dann der Code), Vitest mit `TZ=Europe/
       nachladen bis außerhalb 12 h.
 - [x] 6. **Doku**: Abläufe in `nachforderung` und `auftraege-befehle`, Bilder-Specs, Bilder.
 - [x] 7. **Design System**: Karte `Wasserfall` in `PREVIEWS`, `pnpm design-system`.
-- [ ] 8. **Gates** (`check-all.sh --geaendert --ohne-e2e`), Bilder der Änderung, PR gegen `alpha`.
+- [x] 8. **Gates** (`check-all.sh --geaendert --ohne-e2e`), Bilder der Änderung, PR gegen `alpha`.
