@@ -43,6 +43,10 @@ pub struct Empfaenger {
     /// Das Gegenüber kennt eigene Einsatzrollen (Kopplung `gegenueber_rollen_rechte`, LLH-2282,
     /// Entwurf §7). Ohne sie gelten `rolle_id`, `rolle_name` und `rechte` seiner Zeilen nicht.
     pub gegenueber_rollen_rechte: bool,
+    /// Das Gegenüber kennt abwählbares Lesen je Modul (Kopplung `gegenueber_rollen_lesen`,
+    /// LLH-2526, Entwurf §5). Ohne sie liest ein Rechte-Abzug von ihm alle Module: Sein Stand
+    /// kennt kein Lesen als Recht, dort liest jedes Mitglied jedes Modul.
+    pub gegenueber_rollen_lesen: bool,
     /// Grenzen der Kopplung (LLH-2184): über [`Kontingent::einsaetze`] entsteht kein neuer
     /// Spiegel.
     pub kontingent: Kontingent,
@@ -85,6 +89,10 @@ pub struct Ergebnis {
     /// Aufträge, deren bestehende Zeile diese Übernahme geändert hat (Aufhebung, Berichtigung), als
     /// `(einsatz_id, auftrag_id)`; nur live an alle vermittelten Helfer-Apps des Auftrags.
     pub geaenderte_auftraege: Vec<(i64, i64)>,
+    /// Mitgliedschaften, die diese Übernahme geschrieben oder gelöscht hat, als
+    /// `(einsatz_id, benutzer_id)` (LLH-2526): Nach dem Commit endet der Live-Strom der Person,
+    /// damit sein Modulfilter die neuen Rechte bekommt (`LiveHub::melde_rechte_geaendert`).
+    pub geaenderte_mitglieder: Vec<(i64, i64)>,
 }
 
 /// Ein nullbarer Verweis, der erst nach allen Zeilen gesetzt wird.
@@ -446,6 +454,7 @@ async fn uebernehme_zeilen(
                         Ok((lokal, eingefuegt)) => {
                             merke_auftragszeile(conn, t, einsatz_id, &lokal, eingefuegt, ergebnis)
                                 .await?;
+                            merke_mitglied(t, einsatz_id, &werte, ergebnis);
                             ergebnis.kategorien.insert(t.kategorie);
                             ergebnis
                                 .erledigt
@@ -712,6 +721,21 @@ async fn loeschen(
             .push((z.art.clone(), z.schluessel.clone()));
         return Ok(());
     };
+    // Eine gelöschte Mitgliedschaft beendet den Live-Strom der Person (LLH-2526).
+    if t.name == "einsatz_mitgliedschaft" {
+        let benutzer: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT benutzer_id FROM einsatz_mitgliedschaft WHERE {} AND {} = ?",
+            t.schluessel.gleich(t.name),
+            art::einsatz_ausdruck(t.scoping, t.name)
+        )))
+        .bind(&lokal)
+        .bind(einsatz_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(benutzer) = benutzer {
+            ergebnis.geaenderte_mitglieder.push((einsatz_id, benutzer));
+        }
+    }
     // Nur die Zeile dieses Einsatzes: Eine veraltete Herkunft kann auf eine ID zeigen, die SQLite
     // in einem anderen Einsatz neu vergeben hat (LLH-2029).
     let geloescht = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1037,6 +1061,8 @@ async fn ist_mitgliedschaft_eines_stellvertreters(
 /// - Sonst bleiben von `rechte` nur die Schlüssel, die der Katalog hier kennt, jedes `write` um
 ///   sein `record` ergänzt (`einsatzrolle::rechte_aus_spalte`); ein Wert, der kein Text ist, wird
 ///   zur leeren Menge. NULL bleibt NULL (mitgelieferte Rolle).
+/// - Kennt das Gegenüber abwählbares Lesen nicht (LLH-2526), liest der Abzug alle Module: Dort
+///   liest jedes Mitglied jedes Modul, der Abzug nennt Lesen nur nicht.
 ///
 /// Läuft vor [`keep_mitarbeit`] und [`strip_funktion`]: Beide entscheiden über die Menge, die
 /// hier gilt.
@@ -1058,10 +1084,13 @@ fn rollen_rechte_annehmen(t: &Tabelle, e: &Empfaenger, werte: &mut Vec<(String, 
         if s != "rechte" || w.is_null() {
             continue;
         }
-        let rechte = w
+        let mut rechte = w
             .as_str()
             .map(crate::einsatzrolle::rechte_aus_spalte)
             .unwrap_or_default();
+        if !e.gegenueber_rollen_lesen {
+            rechte = rechte.mit_lesen_aller_module();
+        }
         *w = Value::from(crate::einsatzrolle::rechte_als_spalte(&rechte));
     }
 }
@@ -1453,6 +1482,25 @@ async fn snapshot_bilder(
         }
     }
     Ok(Value::from(doc.to_string()))
+}
+
+/// Merkt eine eben geschriebene Mitgliedschaft in [`Ergebnis::geaenderte_mitglieder`] (LLH-2526).
+fn merke_mitglied(
+    t: &Tabelle,
+    einsatz_id: i64,
+    werte: &[(String, Value)],
+    ergebnis: &mut Ergebnis,
+) {
+    if t.name != "einsatz_mitgliedschaft" {
+        return;
+    }
+    if let Some(benutzer) = werte
+        .iter()
+        .find(|(spalte, _)| spalte == "benutzer_id")
+        .and_then(|(_, w)| w.as_i64())
+    {
+        ergebnis.geaenderte_mitglieder.push((einsatz_id, benutzer));
+    }
 }
 
 /// Merkt eine eben geschriebene Zeile eines Auftrags für die vermittelte Zustellung (LLH-2392):

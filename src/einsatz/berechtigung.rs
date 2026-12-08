@@ -269,6 +269,41 @@ pub fn fordere_aktiv(einsatz: &Einsatz) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Wer eine Modulfreigabe erfragt (LLH-2526): die Angaben über die Person, die neben dem
+/// Benutzerkonto zählen.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ModulPerson<'a> {
+    /// Ob die Person im Einsatz zur Führung gehört (`incident:leadership`, Modulstufe
+    /// „Führung im Einsatz“); ein gekoppeltes Gerät nie.
+    pub fuehrung: bool,
+    /// Die Rechte eines Mitglieds, nach denen es Module lesen darf (`module:<m>:read`).
+    /// `None`, wo keine Mitgliedschaft liest: Fremdleser der Org-Achse (ADR-0136), Wege ohne
+    /// Person (Lagemonitor-Alarm, Kopplungsmaske) und ein gekoppeltes Gerät, dessen Ansicht
+    /// über `lese_module` schneidet.
+    pub lesen: Option<&'a Rechte>,
+}
+
+impl<'a> ModulPerson<'a> {
+    /// Ein Mitglied mit seinen Rechten: Führung aus `incident:leadership`, Lesen je Modul.
+    pub fn mitglied(rechte: &'a Rechte) -> Self {
+        ModulPerson {
+            fuehrung: rechte.hat_einsatzrecht(EinsatzRecht::Leadership),
+            lesen: Some(rechte),
+        }
+    }
+}
+
+/// In den Tests der Freigabe steht `fuehrung` allein für eine Person ohne Leseschranke.
+#[cfg(test)]
+impl From<bool> for ModulPerson<'static> {
+    fn from(fuehrung: bool) -> Self {
+        ModulPerson {
+            fuehrung,
+            lesen: None,
+        }
+    }
+}
+
 /// Die effektive Modulfreigabe eines Benutzers für ein Modul (LFH-669) — Antwort von
 /// `GET /api/incidents/{id}/module-access` und die EINE Auswertung hinter
 /// [`fordere_modul_zugriff`] und [`erlaubte_module`].
@@ -302,23 +337,30 @@ pub struct ModulFreigabe {
 ///    dieselben oder `fuehrung` (LFH-1150; seit LLH-2282 `incident:leadership`). `None` → frei;
 ///    ein unbekannter Wert sperrt (nur System-Admin), damit eine künftige Stufe nie als „frei“
 ///    gelesen wird.
+/// 5. Lesen (LLH-2526): ein Mitglied ohne `module:<m>:read` sieht das Modul nicht
+///    (`sichtbar` und `zugriff` `false`), außer es ist Führungskraft der Einsatz-Org: die
+///    Org-Achse geht vor, sonst gäbe das Entfernen aus dem Einsatz mehr Lesen als die
+///    Mitgliedschaft (Entscheidung 08.12.2026, Entwurf
+///    `docs/superpowers/specs/2026-12-08-ssymsi7f-lesen-je-modul-design.md`).
 ///
 /// `einsatz_org_id` ist die Organisation des Einsatzes: eine Führungskraft einer fremden
 /// Organisation, die im Einsatz etwa als Beobachter Mitglied ist, zählt nicht als Führungskraft
-/// (LLH-1157). `fuehrung` sagt, ob die Person im Einsatz zur Führung gehört (`incident:leadership`,
-/// LLH-2282); ein gekoppeltes Gerät gibt `false` ([`super::kontext::EinsatzKontext::modul_fuehrung`],
-/// design.md D4 der Change LFH-1150).
+/// (LLH-1157). `person.fuehrung` sagt, ob die Person im Einsatz zur Führung gehört
+/// (`incident:leadership`, LLH-2282); ein gekoppeltes Gerät gibt `false`
+/// ([`super::kontext::EinsatzKontext::modul_fuehrung`], design.md D4 der Change LFH-1150).
+/// `person.lesen` trägt die Rechte eines Mitglieds für Schritt 5 ([`ModulPerson`]).
 ///
 /// `sichtbar` hängt bewusst NICHT am Admin: ein ausgeblendetes Modul steht auch für ihn in
 /// keiner Navigation (das bisherige Client-Verhalten), erreichbar bleibt es über `zugriff`.
-pub fn modul_freigabe(
+pub fn modul_freigabe<'a>(
     overrides: &HashMap<String, EinsatzModulOverride>,
     org_defaults: &HashMap<String, OrgModulVorgabe>,
     modul_key: &str,
     benutzer: &Benutzer,
     einsatz_org_id: i64,
-    fuehrung: bool,
+    person: impl Into<ModulPerson<'a>>,
 ) -> ModulFreigabe {
+    let ModulPerson { fuehrung, lesen } = person.into();
     if !ist_ausblendbar(modul_key) {
         return ModulFreigabe {
             sichtbar: true,
@@ -357,6 +399,13 @@ pub fn modul_freigabe(
         // bereits durch.
         Some(_) => false,
     };
+    // Schritt 5: Lesen je Modul (LLH-2526); die Org-Achse geht vor.
+    if !fuehrungskraft_der_einsatz_org && lesen.is_some_and(|r| !r.darf_lesen(modul_key)) {
+        return ModulFreigabe {
+            sichtbar: false,
+            zugriff: false,
+        };
+    }
     ModulFreigabe { sichtbar, zugriff }
 }
 
@@ -417,13 +466,13 @@ pub async fn is_modul_ausgeblendet_tx(
 
 /// Per-Handler-Guard für die Modul-Berechtigung (LFH-132): `Forbidden`, wenn
 /// [`modul_freigabe`] keinen Zugriff gibt.
-pub fn fordere_modul_zugriff(
+pub fn fordere_modul_zugriff<'a>(
     overrides: &HashMap<String, EinsatzModulOverride>,
     org_defaults: &HashMap<String, OrgModulVorgabe>,
     modul_key: &str,
     benutzer: &Benutzer,
     einsatz_org_id: i64,
-    fuehrung: bool,
+    person: impl Into<ModulPerson<'a>>,
 ) -> Result<(), AppError> {
     if modul_freigabe(
         overrides,
@@ -431,7 +480,7 @@ pub fn fordere_modul_zugriff(
         modul_key,
         benutzer,
         einsatz_org_id,
-        fuehrung,
+        person,
     )
     .zugriff
     {
@@ -450,7 +499,7 @@ pub async fn can_use_modul_tx(
     org_id: i64,
     modul_key: &str,
     benutzer: &Benutzer,
-    fuehrung: bool,
+    person: ModulPerson<'_>,
 ) -> Result<bool, AppError> {
     let overrides = modul_override::laden_alle(&mut *conn, einsatz_id).await?;
     let org_defaults = crate::org::modul_einstellung::laden_alle(&mut *conn, org_id).await?;
@@ -460,7 +509,7 @@ pub async fn can_use_modul_tx(
         modul_key,
         benutzer,
         org_id,
-        fuehrung,
+        person,
     )
     .zugriff)
 }
@@ -513,7 +562,17 @@ pub async fn gesperrt_fuer_geraet(
     Ok(module
         .iter()
         .copied()
-        .filter(|m| !modul_freigabe(&overrides, &org_defaults, m, &mitglied, org_id, false).zugriff)
+        .filter(|m| {
+            !modul_freigabe(
+                &overrides,
+                &org_defaults,
+                m,
+                &mitglied,
+                org_id,
+                ModulPerson::default(),
+            )
+            .zugriff
+        })
         .collect())
 }
 
@@ -525,7 +584,7 @@ pub async fn fordere_modul_zugriff_laden(
     org_id: i64,
     modul_key: &str,
     benutzer: &Benutzer,
-    fuehrung: bool,
+    person: ModulPerson<'_>,
 ) -> Result<(), AppError> {
     let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz_id, org_id).await?;
     fordere_modul_zugriff(
@@ -534,7 +593,7 @@ pub async fn fordere_modul_zugriff_laden(
         modul_key,
         benutzer,
         org_id,
-        fuehrung,
+        person,
     )
 }
 
@@ -546,7 +605,7 @@ pub async fn modul_freigaben(
     einsatz_id: i64,
     org_id: i64,
     benutzer: &Benutzer,
-    fuehrung: bool,
+    person: ModulPerson<'_>,
 ) -> Result<HashMap<&'static str, ModulFreigabe>, AppError> {
     let (overrides, org_defaults) = lade_modul_regeln(pool, einsatz_id, org_id).await?;
     Ok(super::modul::MODUL_KEYS
@@ -554,7 +613,7 @@ pub async fn modul_freigaben(
         .map(|key| {
             (
                 *key,
-                modul_freigabe(&overrides, &org_defaults, key, benutzer, org_id, fuehrung),
+                modul_freigabe(&overrides, &org_defaults, key, benutzer, org_id, person),
             )
         })
         .collect())
@@ -572,16 +631,14 @@ pub async fn erlaubte_module(
     einsatz_id: i64,
     org_id: i64,
     benutzer: &Benutzer,
-    fuehrung: bool,
+    person: ModulPerson<'_>,
 ) -> Result<HashSet<&'static str>, AppError> {
-    Ok(
-        modul_freigaben(pool, einsatz_id, org_id, benutzer, fuehrung)
-            .await?
-            .into_iter()
-            .filter(|(_, f)| f.zugriff)
-            .map(|(key, _)| key)
-            .collect(),
-    )
+    Ok(modul_freigaben(pool, einsatz_id, org_id, benutzer, person)
+        .await?
+        .into_iter()
+        .filter(|(_, f)| f.zugriff)
+        .map(|(key, _)| key)
+        .collect())
 }
 
 #[cfg(test)]
@@ -2424,5 +2481,139 @@ mod tests {
         org.extend(org_defaults_mit("personen", Some("admin")));
         let aus = ausgeblendete_module_from(&overrides, &org);
         assert_eq!(aus, HashSet::from(["material", "erinnerungen"]));
+    }
+
+    // --- Schritt 5: Lesen je Modul (LLH-2526) ---
+
+    /// Rechte, die alle Module außer `ohne` lesen.
+    fn liest_ohne(ohne: &str) -> Rechte {
+        let keys: Vec<String> = Rechte::default()
+            .mit_lesen_aller_module()
+            .keys()
+            .into_iter()
+            .filter(|k| k != &format!("module:{ohne}:read"))
+            .collect();
+        Rechte::aus_keys(&keys).unwrap()
+    }
+
+    #[test]
+    fn mitglied_ohne_lesen_sieht_das_modul_nicht() {
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let r = liest_ohne("personal");
+        let person = ModulPerson {
+            fuehrung: false,
+            lesen: Some(&r),
+        };
+        let f =
+            |m: &str| modul_freigabe(&HashMap::new(), &HashMap::new(), m, &b, EINSATZ_ORG, person);
+        assert_eq!(f("personal"), freigabe(false, false), "nicht lesbar");
+        assert_eq!(f("etb"), freigabe(true, true), "anderes Modul lesbar");
+        assert_eq!(f("einsatzdaten"), freigabe(true, true), "nicht ausblendbar");
+    }
+
+    #[test]
+    fn mitglied_in_der_fuehrung_ohne_lesen_sieht_das_modul_nicht() {
+        // `incident:leadership` ersetzt das Lesen nicht, nur die Org-Achse tut es.
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let r = liest_ohne("personal");
+        let person = ModulPerson {
+            fuehrung: true,
+            lesen: Some(&r),
+        };
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "personal",
+                &b,
+                EINSATZ_ORG,
+                person
+            ),
+            freigabe(false, false)
+        );
+    }
+
+    #[test]
+    fn fuehrungskraft_der_einsatz_org_liest_trotz_eingeschraenkter_rolle() {
+        // Entscheidung 08.12.2026: Die Org-Achse geht vor.
+        let fk = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_FUEHRUNGSKRAFT);
+        let r = liest_ohne("personal");
+        let person = ModulPerson {
+            fuehrung: false,
+            lesen: Some(&r),
+        };
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "personal",
+                &fk,
+                EINSATZ_ORG,
+                person
+            ),
+            freigabe(true, true)
+        );
+        // Eine Führungskraft einer fremden Org nicht (LLH-1157).
+        let fremd = aus_fremder_org(fk);
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "personal",
+                &fremd,
+                EINSATZ_ORG,
+                person
+            ),
+            freigabe(false, false)
+        );
+    }
+
+    #[test]
+    fn admin_der_einsatz_org_liest_trotz_eingeschraenkter_rolle() {
+        let admin = benutzer_mit(ROLLE_ADMIN, ORG_ROLLE_KEINE);
+        let r = liest_ohne("personal");
+        let person = ModulPerson {
+            fuehrung: false,
+            lesen: Some(&r),
+        };
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "personal",
+                &admin,
+                EINSATZ_ORG,
+                person
+            ),
+            freigabe(true, true)
+        );
+    }
+
+    #[test]
+    fn ohne_rechte_kein_schritt_fuenf() {
+        // Gerät und Leser ohne Mitgliedschaft tragen keine Rechte (`lesen: None`).
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        assert_eq!(
+            modul_freigabe(
+                &HashMap::new(),
+                &HashMap::new(),
+                "personal",
+                &b,
+                EINSATZ_ORG,
+                ModulPerson::default()
+            ),
+            freigabe(true, true)
+        );
+    }
+
+    #[test]
+    fn erfassen_schliesst_lesen_ein() {
+        let b = benutzer_mit(ROLLE_KEINER, ORG_ROLLE_KEINE);
+        let r = rechte(&["module:chat:record"]);
+        let person = ModulPerson::mitglied(&r);
+        let f =
+            |m: &str| modul_freigabe(&HashMap::new(), &HashMap::new(), m, &b, EINSATZ_ORG, person);
+        assert_eq!(f("chat"), freigabe(true, true));
+        assert_eq!(f("etb"), freigabe(false, false));
     }
 }

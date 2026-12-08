@@ -1413,6 +1413,7 @@ async fn eine_fremde_kopplung_erreicht_weder_anhaenge_noch_quittungen_noch_spieg
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: lifeline_hub::instanz::spiegel::kontingent::Kontingent::default(),
     };
     let mut conn = hub.pool.acquire().await.unwrap();
@@ -2733,7 +2734,7 @@ async fn eigene_rolle(elw: &Instanz, name: &str, rechte: &[&str]) -> i64 {
         "POST",
         "/api/incident-roles",
         &elw.admin,
-        Some(&json!({ "name": name, "permissions": rechte })),
+        Some(&json!({ "name": name, "permissions": common::mit_lesen(rechte) })),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "Rolle anlegen: {v}");
@@ -2813,10 +2814,11 @@ async fn eigene_rolle_reist_mit_rechten_zum_spiegel() {
     assert_eq!(grundstufe, "beobachter");
     assert_eq!(rolle_id, Some(rolle), "nur informativ, kein Fremdschlüssel");
     assert_eq!(name.as_deref(), Some("S2 Lage"));
-    assert_eq!(rechte.as_deref(), Some(r#"["module:lagekarte:write"]"#));
+    let mit_lesen = common::mit_lesen_spalte(&["module:lagekarte:write"]);
+    assert_eq!(rechte.as_deref(), Some(mit_lesen.as_str()));
     assert_eq!(
         meine_rechte(&hub, s, &erika).await,
-        vec!["module:lagekarte:write".to_string()]
+        common::mit_lesen(&["module:lagekarte:write"])
     );
 
     // Lagekarte ja: das Gate lässt durch, erst der Spiegel sperrt (409). Kräfte nein: 403.
@@ -2874,12 +2876,13 @@ async fn aelteres_gegenueber_bekommt_die_grundstufe_ohne_rechtespalten() {
         mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
     assert_eq!(grundstufe, "mitarbeit", "die Grundstufe der eigenen Rolle");
     assert_eq!((rolle_id, name, rechte), (None, None, None));
-    let mut erwartet = vec![
-        "module:chat:record".to_string(),
-        "module:etb:record".to_string(),
-        "module:meldungen:record".to_string(),
-        "module:dokumente:record".to_string(),
-    ];
+    // Die Grundstufe Mitarbeit liest alle Module (LLH-2526).
+    let mut erwartet = common::mit_lesen(&[
+        "module:chat:record",
+        "module:etb:record",
+        "module:meldungen:record",
+        "module:dokumente:record",
+    ]);
     erwartet.sort();
     let mut gelesen = meine_rechte(&hub, s, &erika).await;
     gelesen.sort();
@@ -2907,7 +2910,11 @@ async fn von_einem_gegenueber_ohne_faehigkeit_gelten_die_rechtespalten_nicht() {
         mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
     assert_eq!(grundstufe, "beobachter");
     assert_eq!((rolle_id, name, rechte), (None, None, None));
-    assert!(meine_rechte(&hub, s, &erika).await.is_empty());
+    assert_eq!(
+        meine_rechte(&hub, s, &erika).await,
+        common::mit_lesen(&[]),
+        "Beobachter liest nur"
+    );
 }
 
 /// Eine eigene Rolle mit `incident:leadership` unter der Grundstufe Führungspersonal behält am
@@ -2956,12 +2963,112 @@ async fn unbekannte_rechte_vom_gegenueber_gewaehren_nichts() {
     abgleichen(&elw).await;
     let s = spiegel_von(&hub).await;
 
+    // Der Abzug am Führer nennt kein Lesen; die Lagekarte liest er über ihr Schreiben (LLH-2526).
     let (_, _, _, rechte, _) = mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
-    assert_eq!(rechte.as_deref(), Some(r#"["module:lagekarte:write"]"#));
+    assert_eq!(
+        rechte.as_deref(),
+        Some(r#"["module:lagekarte:read","module:lagekarte:write"]"#)
+    );
     assert_eq!(
         meine_rechte(&hub, s, &erika).await,
-        vec!["module:lagekarte:write".to_string()]
+        vec![
+            "module:lagekarte:read".to_string(),
+            "module:lagekarte:write".to_string()
+        ]
     );
+}
+
+/// Legt am Führer eine eigene Rolle mit genau `rechte` an (ohne [`common::mit_lesen`]).
+async fn eigene_rolle_genau(elw: &Instanz, name: &str, rechte: &[String]) -> i64 {
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "POST",
+        "/api/incident-roles",
+        &elw.admin,
+        Some(&json!({ "name": name, "permissions": rechte })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Rolle anlegen: {v}");
+    v["id"].as_i64().unwrap()
+}
+
+/// Lesen in allen Modulen außer Betroffene (LLH-2526).
+fn ohne_betroffene() -> Vec<String> {
+    common::mit_lesen(&[])
+        .into_iter()
+        .filter(|k| k != "module:personen:read")
+        .collect()
+}
+
+async fn mitgliedschaften_am_spiegel(hub: &Instanz, spiegel: i64, erika_hub: i64) -> i64 {
+    eine(
+        &hub.pool,
+        &format!(
+            "SELECT COUNT(*) FROM einsatz_mitgliedschaft \
+             WHERE einsatz_id = {spiegel} AND benutzer_id = {erika_hub}"
+        ),
+    )
+    .await
+}
+
+/// LLH-2527 (Entwurf LLH-2526 §5): Ein Gegenüber ohne abwählbares Lesen bekommt eine
+/// Mitgliedschaft, die nicht alle Module liest, als Löschung; die Person ist dort kein Mitglied.
+/// Meldet es die Fähigkeit, geht die Mitgliedschaft neu hinaus, nun mit ihrer Rolle.
+#[tokio::test]
+async fn eingeschraenktes_lesen_fehlt_am_aelteren_spiegel() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, _erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    exec(
+        &elw.pool,
+        "UPDATE instanz_kopplung SET gegenueber_rollen_lesen = 0",
+    )
+    .await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle_genau(&elw, "Presse", &ohne_betroffene()).await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    assert_eq!(
+        mitgliedschaften_am_spiegel(&hub, s, erika_hub).await,
+        0,
+        "am älteren Spiegel kein Mitglied"
+    );
+
+    melden(&elw).await;
+    abgleichen(&elw).await;
+    assert_eq!(
+        eine::<i64>(
+            &elw.pool,
+            "SELECT gegenueber_rollen_lesen FROM instanz_kopplung"
+        )
+        .await,
+        1
+    );
+    let (_, _, name, rechte, _) = mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(name.as_deref(), Some("Presse"));
+    let rechte = rechte.unwrap();
+    assert!(!rechte.contains("module:personen:read"), "{rechte}");
+    assert!(rechte.contains("module:etb:read"), "{rechte}");
+}
+
+/// Umgekehrt: Kommt ein Abzug von einem Führer ohne abwählbares Lesen, liest er alle Module; dort
+/// liest jedes Mitglied jedes Modul (LLH-2526).
+#[tokio::test]
+async fn abzug_eines_aelteren_fuehrers_liest_alle_module() {
+    let (hub, elw) = gekoppelt_gemeldet().await;
+    let (erika_hub, _erika, erika_elw) = gemeinsames_konto(&hub, &elw, "erika").await;
+    exec(
+        &hub.pool,
+        "UPDATE instanz_kopplung SET gegenueber_rollen_lesen = 0",
+    )
+    .await;
+    let e = common::einsatz_anlegen(&elw.app, &elw.admin).await;
+    let rolle = eigene_rolle_genau(&elw, "Presse", &ohne_betroffene()).await;
+    eigene_rolle_zuweisen(&elw, e, erika_elw, rolle, None).await;
+    abgleichen(&elw).await;
+    let s = spiegel_von(&hub).await;
+    let (_, _, _, rechte, _) = mitgliedschaft_am_spiegel(&hub, s, erika_hub).await;
+    assert_eq!(rechte, Some(common::mit_lesen_spalte(&[])));
 }
 
 /// Ein Antrag am Spiegel läuft beim Führer unter den Rechten, die dort gelten (Entwurf §7): Der
@@ -3019,7 +3126,10 @@ async fn antrag_am_spiegel_prueft_der_fuehrer_mit_den_rechten() {
         "PUT",
         &format!("/api/incident-roles/{rolle}"),
         &elw.admin,
-        Some(&json!({ "name": "ETB-Schreiber", "permissions": ["module:lagekarte:write"] })),
+        Some(&json!({
+            "name": "ETB-Schreiber",
+            "permissions": common::mit_lesen(&["module:lagekarte:write"]),
+        })),
     )
     .await;
     assert_eq!(st, StatusCode::OK, "{v}");

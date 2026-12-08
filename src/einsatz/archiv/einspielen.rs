@@ -642,6 +642,7 @@ async fn uebernehmen_tx(
         // ebenso eigene Einsatzrollen mit ihren Rechten (LLH-2282).
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let empfaenger = Empfaenger {
         kopplung_id,
@@ -652,6 +653,7 @@ async fn uebernehmen_tx(
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         // Ein Admin spielt ein Archiv bewusst ein; das Kontingent gilt für Gegenstellen (LLH-2184).
         kontingent: crate::instanz::spiegel::kontingent::Kontingent::unbegrenzt(),
     };

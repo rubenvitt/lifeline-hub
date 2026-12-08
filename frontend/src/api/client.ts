@@ -251,7 +251,7 @@ export const GRUND_VERALTET = 'veraltet';
  */
 export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
 
-/** Ein Einsatz im 409 `letzte_einsatzleitung` (`incidents`). */
+/** Ein Einsatz im 409 `letzte_einsatzleitung` oder `rolle_vergeben` (`incidents`). */
 export interface BetroffenerEinsatz {
   id: number;
   name: string;
@@ -263,7 +263,11 @@ export interface BetroffenerEinsatz {
  */
 export function letzteEinsatzleitungVon(e: unknown): BetroffenerEinsatz[] | null {
   if (!istKonflikt(e) || e.grund !== GRUND_LETZTE_EINSATZLEITUNG) return null;
-  const roh = e.details.incidents;
+  return betroffeneEinsaetze(e.details.incidents);
+}
+
+/** Die Einsätze aus `incidents` eines 409-Umschlags, roh geprüft. */
+function betroffeneEinsaetze(roh: unknown): BetroffenerEinsatz[] {
   if (!Array.isArray(roh)) return [];
   return roh.filter(
     (x): x is BetroffenerEinsatz =>
@@ -272,6 +276,18 @@ export function letzteEinsatzleitungVon(e: unknown): BetroffenerEinsatz[] | null
       typeof (x as BetroffenerEinsatz).id === 'number' &&
       typeof (x as BetroffenerEinsatz).name === 'string',
   );
+}
+
+/**
+ * `grund` des 409 beim Löschen einer eigenen Einsatzrolle, die in laufenden Einsätzen vergeben ist
+ * (`src/error.rs`, `GRUND_ROLLE_VERGEBEN`, LLH-2528).
+ */
+export const GRUND_ROLLE_VERGEBEN = 'rolle_vergeben';
+
+/** Die Einsätze, wenn `e` der 409 `rolle_vergeben` ist (LLH-2528), sonst `null`. */
+export function rolleVergebenVon(e: unknown): BetroffenerEinsatz[] | null {
+  if (!istKonflikt(e) || e.grund !== GRUND_ROLLE_VERGEBEN) return null;
+  return betroffeneEinsaetze(e.details.incidents);
 }
 
 /**

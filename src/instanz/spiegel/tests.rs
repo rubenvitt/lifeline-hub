@@ -114,6 +114,18 @@ async fn abgleichen_mit_kontingent(
     zeilen: usize,
     kontingent: Kontingent,
 ) -> (usize, Vec<String>) {
+    let (anzahl, hinweise, _) = abgleichen_voll(f, s, zeilen, kontingent).await;
+    (anzahl, hinweise)
+}
+
+/// Wie [`abgleichen_mit_kontingent`], liefert dazu die geänderten Mitgliedschaften
+/// (`Ergebnis::geaenderte_mitglieder`, LLH-2526).
+async fn abgleichen_voll(
+    f: &SqlitePool,
+    s: &SqlitePool,
+    zeilen: usize,
+    kontingent: Kontingent,
+) -> (usize, Vec<String>, Vec<(i64, i64)>) {
     let staende: Vec<(String, i64)> =
         sqlx::query_as("SELECT fremde_kennung, stand FROM einsatz_spiegel")
             .fetch_all(s)
@@ -138,6 +150,7 @@ async fn abgleichen_mit_kontingent(
         meldend: true,
         gegenueber_mitarbeit: mitarbeit(f).await,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     budget.zeilen = zeilen;
@@ -164,12 +177,15 @@ async fn abgleichen_mit_kontingent(
         vor_ort: false,
         gegenueber_mitarbeit,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent,
     };
     let mut hinweise = Vec::new();
+    let mut mitglieder = Vec::new();
     for l in &lieferungen {
         let erg = uebernehmen::uebernehmen(&mut sc, &e, l).await.unwrap();
         hinweise.extend(erg.hinweise);
+        mitglieder.extend(erg.geaenderte_mitglieder);
         let _ = EinsatzStand {
             kennung: l.kennung.clone(),
             stand: erg.stand,
@@ -177,7 +193,7 @@ async fn abgleichen_mit_kontingent(
         };
     }
     sc.commit().await.unwrap();
-    (lieferungen.len(), hinweise)
+    (lieferungen.len(), hinweise, mitglieder)
 }
 
 #[tokio::test]
@@ -459,6 +475,7 @@ async fn unbekannte_freigabestufe_haelt_den_spiegel_an() {
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -540,6 +557,7 @@ async fn grosse_abhaengigkeit_nach_einer_frueheren_lieferung_wartet() {
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -702,6 +720,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     let mut fc = f.begin().await.unwrap();
@@ -730,6 +749,7 @@ async fn ohne_katalogzeile_eines_aelteren_absenders_rueckt_der_spiegel_vor() {
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: Kontingent::default(),
     };
     for (katalog, rueckt_vor) in [(true, false), (false, true)] {
@@ -1004,6 +1024,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     // Erster Einsatz eines leeren Pakets: dort ging eine übergroße Zeile bisher allein mit und
     // trieb das Paket über die Grenze.
@@ -1041,6 +1062,7 @@ async fn eine_zeile_ueber_der_paketgrenze_kommt_als_hinweis_und_haelt_den_abglei
             vor_ort: false,
             gegenueber_mitarbeit: true,
             gegenueber_rollen_rechte: true,
+            gegenueber_rollen_lesen: true,
             kontingent: Kontingent::default(),
         },
         &l,
@@ -1485,6 +1507,7 @@ async fn eine_zuordnung_einer_anderen_org_haengt_den_spiegel_nicht_um() {
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: Kontingent::default(),
     };
     let mut sc = s.acquire().await.unwrap();
@@ -1565,6 +1588,7 @@ async fn mitarbeit_geht_an_altes_gegenueber_als_beobachter() {
             meldend: true,
             gegenueber_mitarbeit: kann,
             gegenueber_rollen_rechte: true,
+            gegenueber_rollen_lesen: true,
         };
         let mut fc = f.begin().await.unwrap();
         let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -2731,6 +2755,7 @@ async fn eine_in_anderem_einsatz_neu_vergebene_id_geht_als_loeschung_hinaus() {
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -2867,6 +2892,7 @@ async fn eine_katalogzeile_einer_anderen_org_geht_als_loeschung_hinaus() {
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -3373,6 +3399,7 @@ async fn liefern_ab(f: &SqlitePool, s: &SqlitePool, seit: i64, zeilen: usize) {
         meldend: true,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut budget = Budget::neu(1024 * 1024);
     budget.zeilen = zeilen;
@@ -3396,6 +3423,7 @@ async fn liefern_ab(f: &SqlitePool, s: &SqlitePool, seit: i64, zeilen: usize) {
         vor_ort: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: Kontingent::default(),
     };
     uebernehmen::uebernehmen(&mut sc, &e, &l).await.unwrap();
@@ -3537,6 +3565,7 @@ async fn lieferung_von(
         meldend: false,
         gegenueber_mitarbeit: true,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut c = pool.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut c, 1, &HashMap::new())
@@ -3627,6 +3656,7 @@ async fn bild_vor_den_bytes_loeschen(
         meldend: true,
         gegenueber_mitarbeit: false,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
     };
     let mut fc = f.begin().await.unwrap();
     let e = liefern::list_gefuehrt(&mut fc, 1, &HashMap::new())
@@ -3657,6 +3687,7 @@ async fn bild_vor_den_bytes_loeschen(
         vor_ort: false,
         gegenueber_mitarbeit: false,
         gegenueber_rollen_rechte: true,
+        gegenueber_rollen_lesen: true,
         kontingent: Kontingent::default(),
     };
     let erg = uebernehmen::uebernehmen(&mut sc, &emp, &l).await.unwrap();
@@ -3910,4 +3941,36 @@ async fn ein_eintrag_eines_anderen_einsatzes_mit_gleicher_pruefsumme_ersetzt_den
         (a, "5"),
         "nicht der Eintrag von {b}"
     );
+}
+
+/// LLH-2526: Eine am Spiegel geschriebene oder gelöschte Mitgliedschaft wird gemerkt, damit nach
+/// dem Commit der Live-Strom der Person endet und mit den neuen Rechten neu aufgebaut wird.
+#[tokio::test]
+async fn geaenderte_mitgliedschaft_am_spiegel_wird_fuer_live_gemerkt() {
+    let (f, s) = zwei_seiten().await;
+    let (erika_elw, erika_hub) = gemeinsames_konto(&f, &s, "Erika").await;
+    let einsatz: i64 = eine(
+        &f,
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Lage') RETURNING id",
+    )
+    .await;
+    exec(
+        &f,
+        &format!(
+            "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) VALUES \
+             ({einsatz}, {erika_elw}, 'beobachter')"
+        ),
+    )
+    .await;
+    let (_, _, mitglieder) = abgleichen_voll(&f, &s, 500, Kontingent::default()).await;
+    let spiegel: i64 = eine(&s, "SELECT einsatz_id FROM einsatz_spiegel").await;
+    assert_eq!(mitglieder, vec![(spiegel, erika_hub)], "neu geschrieben");
+
+    exec(
+        &f,
+        &format!("DELETE FROM einsatz_mitgliedschaft WHERE benutzer_id = {erika_elw}"),
+    )
+    .await;
+    let (_, _, mitglieder) = abgleichen_voll(&f, &s, 500, Kontingent::default()).await;
+    assert_eq!(mitglieder, vec![(spiegel, erika_hub)], "gelöscht");
 }

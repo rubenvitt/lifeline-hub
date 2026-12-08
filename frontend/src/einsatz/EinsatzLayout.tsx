@@ -28,7 +28,9 @@ import ModulGesperrt from './ModulGesperrt';
 import {
   darfImEinsatzSchreiben,
   darfModuleVerwalten,
+  liestModul,
   mitgliedVerwaltetModule,
+  mitgliedVerwaltetZugriff,
 } from './schreibrecht';
 import { Status, UebungsBand, UebungsMarke } from '../components/instrument';
 import FuehrungHinweisband from '../instanz/FuehrungHinweisband';
@@ -854,6 +856,7 @@ function EinsatzRahmen({ einsatzId }: { einsatzId: number }) {
                       modul={aktuellesModul}
                       freigaben={modulFreigaben!}
                       darfFreigabenVerwalten={darfModuleVerwalten(einsatz, benutzer)}
+                      liestNicht={!liestModul(einsatz, benutzer, aktuellesModul.key)}
                     />
                   ) : (
                     // Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec
@@ -939,12 +942,15 @@ function GesperrtesModul({
   modul,
   freigaben,
   darfFreigabenVerwalten,
+  liestNicht,
 }: {
   einsatzId: number;
   modul: ModulEintrag;
   freigaben: ModulFreigaben;
   /** `darfModuleVerwalten`: dann führt ein zweiter Knopf zu Einstellungen › Module (LFH-1078). */
   darfFreigabenVerwalten: boolean;
+  /** Die eigene Rolle liest das Modul nicht (LLH-2526, `liestModul`). */
+  liestNicht: boolean;
 }) {
   const { data, isLoading } = useQuery({
     queryKey: einsatzKeys.einstellungen(einsatzId),
@@ -957,7 +963,7 @@ function GesperrtesModul({
   const mitgliederQuery = useQuery({
     queryKey: einsatzKeys.mitglieder(einsatzId),
     queryFn: () => ladeMitglieder(einsatzId),
-    enabled: !darfFreigabenVerwalten,
+    enabled: !darfFreigabenVerwalten || liestNicht,
   });
   const einsatzleitung = mitgliederQuery.data
     ?.filter(mitgliedVerwaltetModule)
@@ -967,6 +973,10 @@ function GesperrtesModul({
     <ModulGesperrt
       modul={modul}
       ausgeblendet={freigaben[modul.key]?.sichtbar === false}
+      liestNicht={liestNicht}
+      zugriffVerwalter={mitgliederQuery.data
+        ?.filter(mitgliedVerwaltetZugriff)
+        .map((m) => m.anzeigename)}
       rueckweg={
         isLoading
           ? undefined

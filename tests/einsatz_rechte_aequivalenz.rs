@@ -32,6 +32,19 @@ fn eingefrorene_tabelle_der_alten_antworten() {
     assert_eq!(ERWARTET.len(), 4 * 48);
 }
 
+/// Vor LLH-2526 las jede Rolle jedes Modul, ohne dass es ein Recht war; jede mitgelieferte Rolle
+/// trägt deshalb Lesen in allen Modulen.
+#[test]
+fn mitgelieferte_rollen_lesen_alle_module() {
+    for rolle in ROLLEN {
+        assert!(
+            mitgeliefert(rolle).liest_alle_module(),
+            "{}",
+            rolle.as_str()
+        );
+    }
+}
+
 const ERWARTET: &[(&str, &str, bool)] = &[
     ("einsatzleitung", "module:ueberblick:write", true),
     ("einsatzleitung", "module:etb:record", true),

@@ -46,7 +46,8 @@ pub struct EinsatzrolleEingabe {
 }
 
 /// Eine Rechtemenge als Spaltenwert (`einsatzrolle.rechte`, `einsatz_mitgliedschaft.rechte`):
-/// JSON-Array der Wire-Schlüssel, jedes `write` um sein `record` ergänzt.
+/// JSON-Array der Wire-Schlüssel, jedes `write` um sein `record` und jedes `write` und `record`
+/// um sein `read` ergänzt (LLH-2526).
 pub fn rechte_als_spalte(rechte: &Rechte) -> String {
     serde_json::Value::from(rechte.clone().vervollstaendigt().keys()).to_string()
 }
@@ -89,7 +90,8 @@ pub fn rechte_der_mitgliedschaft(einsatz_rolle: EinsatzRolle, spalte: Option<&st
 
 /// Prüft die Rechte einer Rolle beim Speichern (Entwurf §1): jeder Schlüssel aus dem Katalog,
 /// sonst 400 mit den unbekannten (das Feld für sich, `src/AGENTS.md`, Statuscode-Konvention);
-/// Schreiben schließt Erfassen ein, ein `write` ohne sein `record` ist 422 mit den fehlenden (ein
+/// Schreiben schließt Erfassen ein, beide schließen Lesen ein (LLH-2526): ein `write` ohne sein
+/// `record` oder ein `write`/`record` ohne sein `read` ist 422 mit den fehlenden (ein
 /// Zusammenhang). Eine zu lange Liste ist 400.
 pub fn pruefe_rechte(keys: &[String]) -> Result<Rechte, AppError> {
     if keys.len() > RECHTE_MAX {
@@ -110,7 +112,7 @@ pub fn pruefe_rechte(keys: &[String]) -> Result<Rechte, AppError> {
         .collect();
     if !fehlend.is_empty() {
         return Err(AppError::UnprocessableEntity(format!(
-            "Schreiben schließt Erfassen ein, es fehlt: {}",
+            "Schreiben schließt Erfassen und Lesen ein, Erfassen schließt Lesen ein; es fehlt: {}",
             fehlend.join(", ")
         )));
     }
@@ -125,6 +127,7 @@ pub fn zusammenfassung(rechte: &Rechte) -> String {
         .copied()
         .filter(|m| ist_ausblendbar(m))
         .collect();
+    let liest = module.iter().filter(|m| rechte.darf_lesen(m)).count();
     let schreibt = module.iter().filter(|m| rechte.darf_schreiben(m)).count();
     let erfasst = module
         .iter()
@@ -138,6 +141,12 @@ pub fn zusammenfassung(rechte: &Rechte) -> String {
         }
     };
     let mut teile = Vec::new();
+    // Lesen je Modul (LLH-2526): nur genannt, wenn die Rolle nicht alles liest.
+    if liest == 0 {
+        teile.push("liest kein Modul".to_string());
+    } else if liest < module.len() {
+        teile.push(format!("liest {liest} von {} Modulen", module.len()));
+    }
     if schreibt == module.len() {
         teile.push("schreibt in allen Modulen".to_string());
     } else if schreibt > 0 {
@@ -187,8 +196,13 @@ mod tests {
     fn rechte_pruefen_nennt_unbekannte_und_fehlendes_erfassen() {
         let keys = |k: &[&str]| k.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
-            pruefe_rechte(&keys(&["module:etb:record", "module:etb:write"])).unwrap(),
-            rechte(&["module:etb:record", "module:etb:write"])
+            pruefe_rechte(&keys(&[
+                "module:etb:read",
+                "module:etb:record",
+                "module:etb:write"
+            ]))
+            .unwrap(),
+            rechte(&["module:etb:read", "module:etb:record", "module:etb:write"])
         );
         let fehler = pruefe_rechte(&keys(&["incident:edit", "module:x:write", "nix"]))
             .expect_err("unbekannt");
@@ -198,7 +212,13 @@ mod tests {
         );
         let fehler = pruefe_rechte(&keys(&["module:chat:write"])).expect_err("ohne record");
         assert!(
-            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:chat:record")),
+            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:chat:read, module:chat:record")),
+            "{fehler:?}"
+        );
+        // Erfassen ohne Lesen (LLH-2526).
+        let fehler = pruefe_rechte(&keys(&["module:etb:record"])).expect_err("ohne read");
+        assert!(
+            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:etb:read")),
             "{fehler:?}"
         );
         let zu_viele = vec!["incident:edit".to_string(); RECHTE_MAX + 1];
@@ -229,8 +249,16 @@ mod tests {
                 "incident:members",
                 "incident:archive_read",
             ])),
-            "schreibt in 1 Modul; erfasst in 1 Modul; verwaltet Zugriff; liest nach der Lesefrist"
+            "liest 2 von 32 Modulen; schreibt in 1 Modul; erfasst in 1 Modul; verwaltet Zugriff; \
+             liest nach der Lesefrist"
         );
+        assert_eq!(
+            zusammenfassung(
+                &rechte(&["module:lagekarte:write", "module:etb:record"]).vervollstaendigt()
+            ),
+            "liest 2 von 32 Modulen; schreibt in 1 Modul; erfasst in 1 Modul"
+        );
+        assert_eq!(zusammenfassung(&Rechte::default()), "liest kein Modul");
     }
 
     fn rechte(keys: &[&str]) -> Rechte {
@@ -243,11 +271,16 @@ mod tests {
         let spalte = rechte_als_spalte(&rechte(&["module:etb:write", "incident:edit"]));
         assert_eq!(
             spalte,
-            r#"["module:etb:record","module:etb:write","incident:edit"]"#
+            r#"["module:etb:read","module:etb:record","module:etb:write","incident:edit"]"#
         );
         assert_eq!(
             rechte_aus_spalte(&spalte),
-            rechte(&["module:etb:write", "module:etb:record", "incident:edit"])
+            rechte(&[
+                "module:etb:read",
+                "module:etb:write",
+                "module:etb:record",
+                "incident:edit"
+            ])
         );
     }
 

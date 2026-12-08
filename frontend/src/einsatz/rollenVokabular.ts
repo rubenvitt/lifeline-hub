@@ -75,8 +75,8 @@ export const RECHTE_GRUPPE: Record<string, string> = {
   leadership: 'Führung',
 };
 
-/** Spalten der Matrix: Lesen ist vorerst kein Recht (immer an), dann die beiden Stufen. */
-export const MODUL_STUFE_NAME: Record<ModulStufe | 'read', string> = {
+/** Spalten der Matrix: Lesen, Erfassen, Schreiben (Lesen ist seit LLH-2526 ein Recht). */
+export const MODUL_STUFE_NAME: Record<ModulStufe, string> = {
   read: 'Lesen',
   record: 'Erfassen',
   write: 'Schreiben',

@@ -1,3 +1,56 @@
+## [1.0.0-alpha.220](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.219...v1.0.0-alpha.220) (2026-12-08)
+
+### Wichtige Änderungen
+
+- **Rechte statt Rollen im Einsatz:** Zugriffe im Einsatz richten sich jetzt nach einzelnen Rechten der Mitgliedschaft, nicht mehr nach dem Rollennamen. Die mitgelieferten Rollen Einsatzleitung, Führungspersonal, Mitarbeit und Beobachter verhalten sich unverändert. Die Datenbank wird um neue Tabellen und Spalten erweitert (Migrationen).
+- **Geänderte Rechteprüfung bei Fachfunktionen:** Sprechgruppen, maßgeblicher Pegel und die Wahl der Lagekennzahl verlangen jetzt das Schreibrecht im jeweiligen Fachmodul. Bisher genügte das Schreibrecht in irgendeinem Modul. Eigene Rollen, die nur in einem anderen Modul schreiben dürfen, verlieren diese Möglichkeit.
+- **Führungswechsel und Kopplung:** Installationen, die eigene Einsatzrollen noch nicht kennen, erhalten Mitgliedschaften nur mit der Grundstufe. Solange im Einsatz eine eigene Rolle vergeben ist, sind Übergabe, Abgabe per Code und eine wartende Anfrage der Führung an eine solche Installation gesperrt (Fehler 409).
+- **Planung übernehmen:** Eine Planung lässt sich nur noch in einen **neuen** Einsatz übernehmen. Die Übernahme in einen laufenden Einsatz entfällt und wird von der Schnittstelle mit Fehler 400 abgelehnt. Die Antwort enthält das Feld für den bisherigen Einsatz nicht mehr. Einen Plan in einen laufenden Einsatz bringt man nur noch über die Mappe und „Schichtplan einlesen“.
+- **Schnittstellen:** Unbekannte Rechte beim Speichern einer Einsatzrolle ergeben jetzt Fehler 400 statt 422. Die Rücknahme nach dem Entlassen braucht keinen mitgeschickten Vorzustand mehr. Neu sind Schnittstellen zum Kopieren einer Planung, zum Buchen des Eintreffens an einer Nachforderung und zum Bestätigen neuer Rechte.
+
+### Führung und Rechte im Einsatz
+
+- **Eigene Einsatzrollen:** Unter Verwaltung › Stammdaten › Einsatzrollen legen Administratoren eigene Rollen mit einer Rechtematrix an. Die Matrix regelt je Modul Erfassen und Schreiben (Lesen bleibt für alle Mitglieder offen) und enthält Rechte zur Führung des Einsatzes. Mitgelieferte Rollen sind gesperrt, lassen sich aber kopieren. Eigene Rollen dürfen nicht wie mitgelieferte heißen.
+- **Zuweisen im Reiter „Zugriff“:** Die Rollenauswahl bietet nur Rollen an, deren Rechte in den eigenen Rechten liegen. Auch Zuweisen, Koppeln und Verlängern einer Gerätekopplung vergeben nie mehr Rechte, als man selbst hat. Ausgenommen ist die Organisationsverwaltung.
+- **Rollenänderungen wirken sofort:** Ändert sich eine Rolle, werden die Mitgliedschaften laufender Einsätze nachgeführt, und im Einsatztagebuch erscheint je Einsatz ein Systemeintrag. Eine in einem laufenden Einsatz vergebene Rolle lässt sich nicht löschen. Der Dialog nennt die betroffenen Einsätze und verlinkt auf deren Reiter „Zugriff“.
+- **Schutz der Verwaltung:** Die letzte aktive Person mit „Zugriff verwalten“ lässt sich weiterhin nicht entfernen oder herabstufen. Ein Warnkasten erscheint, wenn niemand Aktives dieses Recht trägt.
+- **Neue Rechte erkennen:** Bringt ein Update neue Rechte, markiert die Seite sie mit „neu“ (an Modul, Kategorie, Recht und Gruppe). Ein Hinweis mit „Bestätigen“ quittiert den neuen Stand, und die Bestätigung steht im Zugangsprotokoll.
+- **Oberfläche passt sich den Rechten an:** Knöpfe, die der Server ablehnen würde, erscheinen gesperrt mit Begründung. Das betrifft Registrieren an der Betreuungsstelle, Belegung in der UHS, Pegel, Lagekennzahl-Wahl, neue Sprechgruppen sowie „Zu ETB“ oder „Zu Auftrag“ im Chat. Querverbindungen in andere Module verlangen dort ebenfalls das Schreibrecht. Die „Hinzufügen“-Vorgabe wählt eine Rolle innerhalb der eigenen Rechte. Texte nennen das fehlende Recht statt einer Rolle.
+- **Kopplung mehrerer Installationen:** Die Rechte eigener Rollen reisen mit der Mitgliedschaft zur gekoppelten Installation. Bestätigt eine Installation eine Übernahme durch ein Gegenüber ohne Rollenrechte, steht ein Vermerk zur Grundstufe im Verlauf der Führung. Eine wartende Führungsanfrage nennt bei Sperre den Grund, und „Übergeben“ ist dann gesperrt.
+- **Sammelantrag bei Bruchstellen:** „Alle stellen“ prüft je Antragsart das Erfassungsrecht. Was die Person nicht erfassen darf, bleibt offen und erscheint mit Grund.
+
+### Kräfte und Mittel
+
+- **Erwartete Kräfte sichtbar:** Der neue Block „Erwartet“ zeigt in Kräfteübersicht, Einheiten und Fahrzeugen, welche Kräfte aus Nachforderungen noch unterwegs sind. Die Kachel „Zulauf“ führt direkt dorthin, und „Eintreffen buchen“ öffnet den Dialog zum Eintreffen.
+- **Kräfteverlauf:** Die Kräfteübersicht hat neben Liste und Abschnitten die Darstellung „Verlauf“. Sie zeigt die Stärke über den gesamten Einsatz (alarmiert und vor Ort), je Einheit eine Zeile und die Ereignisse mit Stärke danach.
+- **Rückgängig nach dem Entlassen:** Für Personal, Fahrzeuge und Material steht „Rückgängig · bis HH:MM“ für die volle Frist von zehn Minuten an der Zeile im Block „Entlassen“ bzw. „Aus dem Einsatz genommen“. Es steht außerdem im Paneel „Aus dem Einsatz“ der Personenansicht. Die Möglichkeit besteht nur für die Person, die entlassen hat. Bisher blieb der Hinweis nur Sekunden stehen.
+- **Pausen bei der Ablösung:** Wer beim Beginn eines Pausenblocks schon den Status „Pause“ trägt, wird jetzt mitgenommen und bekommt am Ende den Status vor seiner Pause zurück. Ist dieser Status unbekannt, bleibt die Person in Pause und erscheint unter „Von Hand prüfen“ im Dialog und im Einsatztagebuch. Zuvor blieben diese Kräfte nach dem Pausenende fälschlich auf „Pause“.
+- **Tablet:** Die Werkzeugzeile der Kräfteübersicht bleibt auch mit der dritten Darstellung einreihig, weil sich der Abschnittsfilter verkleinert.
+
+### Nachforderungen, Aufträge und Befehle
+
+- **Eintreffen und Verbleib in einem Schritt:** Der Dialog „Eintreffen“ an der Nachforderungskarte meldet das Eintreffen und übernimmt in einem Zug als Einheiten (mit Typ und Verbleib in Bereitstellungsraum oder Einsatzabschnitt), als Material (mit Ort) oder nur als Meldung. „Eintreffen melden“ gibt es jetzt auch im Zustand „Zugesagt“.
+- **Automatisch eingetroffen:** Eine Buchung am Bereitstellungsraum setzt die Nachforderung auf „Eingetroffen“, sobald die angeforderte Anzahl erreicht ist (ohne Anzahl bei der ersten Kraft). Ersteller und S4 werden benachrichtigt. Der Material-Ort ist mit dem Ziel-Raum vorbelegt.
+- **Vorgangs-Wasserfall:** Nachforderungen („Board | Verlauf“) und Einzelaufträge (Ansicht „Verlauf“) zeigen je Vorgang die Phasen auf einer Zeitachse und machen sichtbar, wo etwas hängt. Offene Phasen laufen gestrichelt bis jetzt. Angezeigt werden offene und in den letzten 12 Stunden abgeschlossene Vorgänge. Bei Aufträgen erscheinen fehlende Quittungen und der Stand der Helfer-App. Die Ablesung geht per Zeiger, Finger und Pfeiltasten.
+
+### Vorplanung
+
+- **Planung als Kopie anlegen:** Im Menü jeder Planung, auch einer bereits übernommenen, legt „Als Kopie anlegen“ eine neue offene Planung an. Sie enthält Kopf, Grenzwerte, Posten, Blöcke, Helfer, Einteilungen und Ablauf. Mit „Erster Tag“ verschiebt man Zeitraum, Blöcke und Programmpunkte um ganze Tage, die Uhrzeit in der Zone der Organisation bleibt erhalten.
+- **Übernahme nur in neuen Einsatz:** Der Dialog zeigt den neuen Einsatz und die Vorlagenwahl statt der Zielwahl. Wurde eine Planung in den falschen Einsatz übernommen, gibt es einen Rückweg.
+
+### Helfer-App
+
+- **Einrichten ohne Kamera-Scan:** „Bild wählen“ liest den QR-Code aus einem Bildschirmfoto, auf der Seite „Heimat“ und am Scanner für den Einsatz-QR. Die Erkennung läuft auf dem Gerät, es wird nichts hochgeladen.
+- **Adresse und Org-Code:** Der Dialog „Adresse eingeben“ hat ein freiwilliges zweites Feld „Org-Code“. Mit Code gilt die Eingabe wie der Org-QR. Die Stammdaten zeigen am Org-QR und im Druck Adresse und Org-Code zum Eintippen.
+
+### Dokumentation und Betrieb
+
+- Neues Anwenderkapitel „Sichtung mit der Helfer-App“ (Sichten, Übersicht, Senden an den Hub, Abgleich, Fristen).
+- Betriebsdoku um den Abschnitt „Sichtung am Handy“ ergänzt, die Berechtigungen sind berichtigt (Kamera, Standort für den Fundort).
+- Neue Vorlage für die Datenschutz-Folgenabschätzung zur Sichtung.
+- Neues Kapitel „Einsatzrollen“. Die Kapitel zu Rechten im Einsatz, Einstellungen, Chat, Betroffenen, Meldebild, Stammdaten und Zugangsprotokoll nennen Rechte statt Rollen.
+- Die Kapitel zu Kräfteübersicht, Personal, Fahrzeugen, Material, Nachforderung, Aufträgen und Bereitstellungsräumen sind auf den neuen Stand gebracht, die Bilder neu aufgenommen.
+
 ## [1.0.0-alpha.219](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.218...v1.0.0-alpha.219) (2026-12-08)
 
 ### Betrieb und Installation

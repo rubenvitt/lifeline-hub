@@ -197,6 +197,28 @@ impl EinsatzKontext {
             && self.rechte.hat_einsatzrecht(EinsatzRecht::Leadership)
     }
 
+    /// Wer hier die Modulfreigabe erfragt (LLH-2526): Führung wie [`Self::modul_fuehrung`] und,
+    /// für ein Mitglied, seine Rechte für das Lesen je Modul. Ein Gerät liest nach seiner Ansicht
+    /// (`lese_module`), ein Fremdleser ohne Mitgliedschaft nach der Org-Achse; beide ohne
+    /// Leseschranke der Rechte.
+    pub fn modul_person(&self) -> berechtigung::ModulPerson<'_> {
+        berechtigung::ModulPerson {
+            fuehrung: self.modul_fuehrung(),
+            lesen: (self.geraet.is_none() && self.rolle.is_some()).then_some(&self.rechte),
+        }
+    }
+
+    /// Ob die Rechte dieses Kontexts das Modul lesen lassen (LLH-2526), ohne Ausblenden und
+    /// Modulstufe: ein Mitglied nach `module:<m>:read`, außer es ist Admin oder Führungskraft der
+    /// Einsatz-Org (die Org-Achse geht vor); Gerät und Fremdleser immer. Für Antworten, die ein
+    /// nicht lesbares Modul anders behandeln als ein ausgeblendetes (Einsatzakte).
+    pub fn liest_modul(&self, modul_key: &str) -> bool {
+        self.modul_person()
+            .lesen
+            .is_none_or(|r| r.darf_lesen(modul_key))
+            || self.benutzer.darf_fremdeinsatz_lesen(self.einsatz.org_id)
+    }
+
     /// Modul-Sichtbarkeit/-Rolle (LFH-132) für `modul_key` prüfen (lädt Override-Maps). Prüft
     /// nur die Freigabe, kein Recht: außerhalb dieser Datei nur auf Lesewegen, mit einem
     /// Kommentar `Leseweg` darüber (Wächter in `tests/einsatz_kontext_guard.rs`). Wer im Modul
@@ -213,7 +235,7 @@ impl EinsatzKontext {
             self.einsatz.org_id,
             modul_key,
             &self.benutzer,
-            self.modul_fuehrung(),
+            self.modul_person(),
         )
         .await
     }

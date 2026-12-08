@@ -1532,20 +1532,41 @@ async fn rueckgaengig_prueft_zugang_der_org() {
         "zugang-scope",
         "gibt-es-nicht",
     ] {
-        // Der Riegel (`entlassen_at`) ist nach jeder Rücknahme verbraucht: erneut entlassen und
-        // eine Ortung mit dem untergeschobenen Zugang mitschicken.
-        let mut vorzustand = f.entlassen(&admin).await;
-        vorzustand["ortung"] = serde_json::json!({
-            "zugang_id": zugang,
-            "kennung": KENNUNG,
-        });
-        let (s, v) = f.zuruecknehmen(&admin, &vorzustand).await;
-        assert_eq!(s, StatusCode::OK, "{zugang}: {v}");
-        assert_eq!(
-            v["ausgelassen"][0]["bezeichnung"], "Ortung",
-            "{zugang}: {v}"
-        );
-        assert!(!f.hat_kopplung(f.ef).await, "{zugang}");
+        // Zwei Quellen des Vorzustands (LLH-2325): der an der Zeile gemerkte (Vorrang) und der
+        // mitgeschickte, wenn nichts gemerkt ist (Zeilen von vor dem Merken). Beide prüft der
+        // Server gleich. Der Riegel (`entlassen_at`) ist nach jeder Rücknahme verbraucht: je
+        // Quelle erneut entlassen und den untergeschobenen Zugang dort einsetzen.
+        for gemerkt in [true, false] {
+            let mut vorzustand = f.entlassen(&admin).await;
+            let ortung = serde_json::json!({ "zugang_id": zugang, "kennung": KENNUNG });
+            if gemerkt {
+                sqlx::query(
+                    "UPDATE einsatz_fahrzeug SET entlassung_vorzustand = \
+                     json_set(entlassung_vorzustand, '$.ortung', json(?)) WHERE id = ?",
+                )
+                .bind(ortung.to_string())
+                .bind(f.ef)
+                .execute(&f.pool)
+                .await
+                .unwrap();
+            } else {
+                sqlx::query(
+                    "UPDATE einsatz_fahrzeug SET entlassung_vorzustand = NULL WHERE id = ?",
+                )
+                .bind(f.ef)
+                .execute(&f.pool)
+                .await
+                .unwrap();
+                vorzustand["ortung"] = ortung;
+            }
+            let (s, v) = f.zuruecknehmen(&admin, &vorzustand).await;
+            assert_eq!(s, StatusCode::OK, "{zugang} (gemerkt {gemerkt}): {v}");
+            assert_eq!(
+                v["ausgelassen"][0]["bezeichnung"], "Ortung",
+                "{zugang} (gemerkt {gemerkt}): {v}"
+            );
+            assert!(!f.hat_kopplung(f.ef).await, "{zugang} (gemerkt {gemerkt})");
+        }
     }
 }
 

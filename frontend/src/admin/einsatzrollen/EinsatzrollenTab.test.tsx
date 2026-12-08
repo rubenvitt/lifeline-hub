@@ -20,6 +20,19 @@ function zeige(route = '/admin/stammdaten/einsatzrollen') {
   return renderMitProviders(<EinsatzrollenTab />, { datenRouter: true, route });
 }
 
+/** Die Rechte der Menge in der Folge des Katalogs, so wie die Seite sie sendet. */
+function inFolge(rechte: Iterable<string>): string[] {
+  const menge = new Set(rechte);
+  return rechteKatalog()
+    .groups.flatMap((g) => g.permissions.map((p) => p.key))
+    .filter((k) => menge.has(k));
+}
+
+/** Lesen in allen Modulen (LLH-2526). */
+const ALLES_LESEN = rechteKatalog()
+  .groups[0].permissions.filter((p) => p.level === 'read')
+  .map((p) => p.key);
+
 /** Das Auswahlziel einer Rolle in der Liste. */
 const eintrag = (name: string) =>
   screen.findByRole('button', { name: new RegExp(`^${name}( ·|$)`) });
@@ -82,12 +95,13 @@ describe('EinsatzrollenTab', () => {
     expect(gesendet[0]).toEqual({
       name: 'Mitarbeit (Kopie)',
       description: null,
-      permissions: [
+      permissions: inFolge([
+        ...ALLES_LESEN,
         'module:etb:record',
         'module:dokumente:record',
         'module:chat:record',
         'module:meldungen:record',
-      ],
+      ]),
     });
   });
 
@@ -115,12 +129,45 @@ describe('EinsatzrollenTab', () => {
     expect(gesendet[0]).toEqual({
       name: 'S3 Einsatz',
       description: null,
-      permissions: [
+      // Eine neue Rolle liest alle Module (LLH-2526).
+      permissions: inFolge([
+        ...ALLES_LESEN,
         'module:etb:record',
         'module:etb:write',
         'module:lagekarte:write',
         'incident:leadership',
-      ],
+      ]),
+    });
+  });
+
+  it('Lesen abwählen nimmt das Modul aus der Rolle, mit Erfassen und Schreiben (LLH-2526)', async () => {
+    server.use(meHandler(adminFixture()));
+    rollenHandler();
+    const gesendet: unknown[] = [];
+    server.use(
+      http.post('/api/incident-roles', async ({ request }) => {
+        gesendet.push(await request.json());
+        return HttpResponse.json(eigeneRolle({ id: 9, name: 'Presse' }), { status: 201 });
+      }),
+    );
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Neue Rolle' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Presse');
+    expect(screen.getByRole('checkbox', { name: 'Betroffene · Lesen' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ETB · Schreiben' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Betroffene · Lesen' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ETB · Lesen' }));
+    expect(screen.getByRole('checkbox', { name: 'ETB · Erfassen' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'ETB · Schreiben' })).not.toBeChecked();
+    expect(screen.getByText(/liest 30 von 32 Modulen/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toEqual({
+      name: 'Presse',
+      description: null,
+      permissions: inFolge(
+        ALLES_LESEN.filter((k) => k !== 'module:personen:read' && k !== 'module:etb:read'),
+      ),
     });
   });
 
@@ -167,6 +214,90 @@ describe('EinsatzrollenTab', () => {
     expect(await screen.findByText('Neue Rechte seit der letzten Bearbeitung')).toBeInTheDocument();
   });
 
+  it('markiert neue Rechte mit „neu“ und lässt sie leer', async () => {
+    server.use(meHandler(adminFixture()));
+    rollenHandler([
+      ...mitgelieferteRollen(),
+      eigeneRolle({
+        catalog_outdated: true,
+        new_permissions: ['module:etb:write', 'incident:members'],
+      }),
+    ]);
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    expect(await screen.findByText('2 neue Rechte')).toBeInTheDocument();
+    const matrix = screen.getByRole('table', { name: 'Rechte in Modulen' });
+    const etb = within(matrix).getByRole('rowheader', { name: /^ETB/ });
+    expect(within(etb).getByText('neu')).toBeInTheDocument();
+    expect(within(matrix).getByRole('checkbox', { name: 'ETB · Schreiben' })).not.toBeChecked();
+    const lagekarte = within(matrix).getByRole('rowheader', { name: /^Lagekarte/ });
+    expect(within(lagekarte).queryByText('neu')).toBeNull();
+    const baum = screen.getByRole('list', { name: 'Rechte im Einsatz' });
+    const zugriff = within(baum).getByRole('checkbox', { name: 'Zugriff verwalten' });
+    expect(zugriff).not.toBeChecked();
+    expect(within(zugriff.closest('li') as HTMLElement).getByText('neu')).toBeInTheDocument();
+  });
+
+  it('eine ganz neue Spalte trägt die Marke nur im Kopf', async () => {
+    server.use(meHandler(adminFixture()));
+    const schreiben = rechteKatalog()
+      .groups.flatMap((g) => g.permissions)
+      .filter((p) => p.key.endsWith(':write'))
+      .map((p) => p.key);
+    rollenHandler([
+      ...mitgelieferteRollen(),
+      eigeneRolle({ permissions: [], catalog_outdated: true, new_permissions: schreiben }),
+    ]);
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    const matrix = await screen.findByRole('table', { name: 'Rechte in Modulen' });
+    const kopf = within(matrix).getByRole('columnheader', { name: /^Schreiben/ });
+    expect(within(kopf).getByText('neu')).toBeInTheDocument();
+    expect(within(matrix).getAllByText('neu')).toHaveLength(1);
+  });
+
+  it('„Lesen“ als neue Stufe markiert nur den Spaltenkopf (LLH-2526)', async () => {
+    server.use(meHandler(adminFixture()));
+    const lesen = rechteKatalog()
+      .groups.flatMap((g) => g.permissions)
+      .filter((p) => p.key.endsWith(':read'))
+      .map((p) => p.key);
+    rollenHandler([
+      ...mitgelieferteRollen(),
+      eigeneRolle({ permissions: lesen, catalog_outdated: true, new_permissions: lesen }),
+    ]);
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    const matrix = await screen.findByRole('table', { name: 'Rechte in Modulen' });
+    const kopf = within(matrix).getByRole('columnheader', { name: /^Lesen/ });
+    expect(within(kopf).getByText('neu')).toBeInTheDocument();
+    expect(within(matrix).getAllByText('neu')).toHaveLength(1);
+  });
+
+  it('„Bestätigen“ hebt nur den Stand und lässt das Formular stehen', async () => {
+    server.use(meHandler(adminFixture()));
+    let rolle = eigeneRolle({ catalog_outdated: true, new_permissions: ['module:etb:write'] });
+    rollenHandler();
+    let bestaetigt = false;
+    server.use(
+      http.get('/api/incident-roles', () => HttpResponse.json([...mitgelieferteRollen(), rolle])),
+      http.post('/api/incident-roles/5/acknowledge', () => {
+        bestaetigt = true;
+        rolle = { ...rolle, catalog_outdated: false, new_permissions: [] };
+        return HttpResponse.json(rolle);
+      }),
+    );
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'S2 Lage neu');
+    await userEvent.click(screen.getByRole('button', { name: 'Bestätigen' }));
+    await waitFor(() => expect(bestaetigt).toBe(true));
+    await waitFor(() =>
+      expect(screen.queryByText('Neue Rechte seit der letzten Bearbeitung')).toBeNull(),
+    );
+    expect(screen.queryByText('neu')).toBeNull();
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('S2 Lage neu');
+  });
+
   it('Löschen fragt nach und ruft DELETE', async () => {
     server.use(meHandler(adminFixture()));
     rollenHandler();
@@ -182,6 +313,30 @@ describe('EinsatzrollenTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Rolle „S2 Lage“ löschen?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rolle löschen' }));
     await waitFor(() => expect(geloescht).toBe(true));
+  });
+
+  it('eine vergebene Rolle nennt beim Löschen die Einsätze mit Link auf „Zugriff“', async () => {
+    server.use(meHandler(adminFixture()));
+    rollenHandler();
+    server.use(
+      http.delete('/api/incident-roles/5', () =>
+        HttpResponse.json(
+          {
+            error: 'Die Rolle ist in laufenden Einsätzen vergeben',
+            grund: 'rolle_vergeben',
+            incidents: [{ id: 42, name: 'ÜBUNG – Starkregen Musterstadt' }],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    await userEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rolle „S2 Lage“ löschen?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rolle löschen' }));
+    const liste = await within(dialog).findByRole('list', { name: 'Einsätze mit dieser Rolle' });
+    const link = within(liste).getByRole('link', { name: 'ÜBUNG – Starkregen Musterstadt' });
+    expect(link.getAttribute('href')).toMatch(/\/42\/.*zugriff/);
   });
 
   it('ohne System-Admin nur lesen, mit Grund', async () => {

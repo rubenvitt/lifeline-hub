@@ -1240,9 +1240,18 @@ Herleitung in
   führt; Spiegel bekommen den Abzug über die Replikation, `rolle_id` ist dort kein Fremdschlüssel.
   Abgabe der Führung an ein solches Gegenüber und den Grundstufen-Vermerk beim Bestätigen regelt
   [ADR-0170](../docs/architektur/entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)
-  (`dienst::fordere_rollen_rechte`, `dienst::is_grundstufe_beim_gegenueber`). Nachweis
+  (`dienst::fordere_rollen_rechte`, `dienst::verlust_beim_gegenueber`). Nachweis
   `tests/instanz_spiegel.rs` (Liefern und Empfang) und `tests/instanz_fuehrung.rs` (Sperre des
   Führungswechsels, Vermerk im Verlauf beim Bestätigen).
+- **Fähigkeit `rollen_lesen` (LLH-2526)** steht im Melden beider Seiten und in
+  `instanz_kopplung.gegenueber_rollen_lesen` (Migration 0444). Ein Gegenüber ohne sie kennt
+  `module:<m>:read` nicht und ließe jedes Mitglied alle Module lesen; deshalb liefert
+  `liefern::liest_zu_wenig_fuer` die Mitgliedschaft einer Rolle, die nicht alle Module liest, als
+  Löschung (dort kein Mitglied). Beim Empfang von einem solchen Gegenüber ergänzt
+  `uebernehmen::rollen_rechte_annehmen` Lesen in allen Modulen. Kippt die Fähigkeit, gehen die
+  Mitgliedschaften einmal neu hinaus (`repo::save_rollen_lesen` → `resend_rollen_rechte`). Die
+  Führung wechselt nicht, solange ein Mitglied weniger liest (`dienst::LESEN_GESPERRT`); ist sie
+  schon übernommen, vermerkt das Bestätigen `dienst::LESEN_FEHLT`.
 - Nachweis: `tests/instanz_kopplung.rs` (zwei Instanzen auf Loopback),
   `tests/instanz_mitarbeit_nachtrag.rs` (Rückgabe und Notübernahme an eine ältere Instanz).
 
@@ -1294,9 +1303,33 @@ Quellmodul.
 - **Nur die Freigabe** (`fordere_zielmodul`, `fordere_modul_zugriff`, `darf_modul`, die freien
   `modul_freigabe`, `fordere_modul_zugriff_laden`, `can_use_modul_tx`) gilt auf Lesewegen: ein
   Bezug, eine Vorschau, Namen in einer Antwort. Jeder solche Aufruf außerhalb von
-  `einsatz/kontext.rs` und `einsatz/berechtigung.rs` trägt `// Leseweg: <Grund>.` auf derselben
-  Zeile oder in den vier Zeilen darüber; steht das Recht schon fest, `// Recht geprüft: <wo>.`.
+  `einsatz/kontext.rs` und `einsatz/berechtigung.rs` trägt `// Leseweg: <Grund>.` in seiner
+  Anweisung oder im Kommentarblock direkt darüber (LLH-2528; je Aufruf ein eigener Kommentar, einer
+  am Ende der Zeile davor zählt nicht); steht das Recht schon fest, `// Recht geprüft: <wo>.`.
   Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in `tests/einsatz_kontext_guard.rs`.
+
+## Backend — Lesen je Modul (LLH-2526)
+
+Lesen ist ein eigenes Recht unter dem Erfassen: `module:<m>:read` ⊂ `record` ⊂ `write`
+(`Rechte::vervollstaendigt`). Mitgelieferte Rollen lesen alle Module; eine eigene Rolle kann es je
+Modul abwählen. Regeln in
+[ADR-0172](../docs/architektur/entscheidungen/ADR-0172-lesen-ist-je-modul-ein-recht-die-org-achse-geht-vor.md).
+
+- **`modul_freigabe` prüft Lesen als Schritt 5**, aber nur mit `ModulPerson.lesen` gesetzt.
+  Ein Handler mit Einsatzkontext nimmt `ctx.modul_person()`, nie `ModulPerson::default()` (das
+  lässt Schritt 5 aus und steht nur dort, wo keine Person dahinter ist, etwa Auflösung ohne
+  Empfänger). Ohne Lesen ist das Modul gesperrt wie ein abgeschaltetes: aus Navigation, Zählern,
+  Suche, Live und Akte.
+- **Die Org-Achse gewinnt:** Admin oder Führungskraft der Einsatz-Org
+  (`darf_fremdeinsatz_lesen`) liest trotz eingeschränkter Rolle (`EinsatzKontext::liest_modul`).
+- **Das ETB bleibt vollständig**: Einträge aus nicht gelesenen Modulen stehen im ETB.
+- **Rechte ändern sich während des Streams:** `mitglieder_geaendert_fuer` meldet
+  `LiveHub::melde_rechte_geaendert`; der Live-Stream der betroffenen Person schließt, der Client
+  verbindet neu mit neuen Rechten.
+- **Ein neues Modul** bekommt `module:<m>:read` in mitgelieferten Rollen, eigene Rollen nicht von
+  selbst (`KATALOG_STAND` heben, damit sie „Neue Rechte“ zeigen). Im Frontend braucht es einen
+  Eintrag in `LISTEN` (`einsatz/gesperrteListen.ts`), sonst bleibt sein Offline-Cache nach dem
+  Entzug stehen; der Wächter in `gesperrteListen.test.ts` bricht sonst.
 
 ## Backend — Admin-Schreibwege am Einsatz (LFH-1066)
 

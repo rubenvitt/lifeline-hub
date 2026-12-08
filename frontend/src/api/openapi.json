@@ -1495,7 +1495,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0439_admin_audit_einsatzrolle.sql`) — beide Seiten\nmüssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich\nSchema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in\n`0441_admin_audit_einsatzrolle_bestaetigt.sql`) — beide Seiten müssen zusammenpassen\n(Test `jede_aktion_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
@@ -1579,7 +1579,8 @@
           "helfergeraet_entfernt",
           "einsatzrolle_angelegt",
           "einsatzrolle_geaendert",
-          "einsatzrolle_geloescht"
+          "einsatzrolle_geloescht",
+          "einsatzrolle_bestaetigt"
         ]
       },
       "AdressatKategorie": {
@@ -5905,7 +5906,8 @@
         "type": "object",
         "description": "Ein Recht im Katalog. Beschriftungen führt die Oberfläche.",
         "required": [
-          "key"
+          "key",
+          "since"
         ],
         "properties": {
           "key": {
@@ -5924,6 +5926,11 @@
               "null"
             ],
             "description": "Modulschlüssel bei Modulrechten."
+          },
+          "since": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Katalogstand, seit dem es das Recht gibt (LLH-2528, `recht::NEUE_RECHTE`)."
           }
         }
       },
@@ -11313,6 +11320,13 @@
           "name"
         ],
         "properties": {
+          "grund": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Warum die Führung gerade nicht an die Gegenstelle gehen kann (LLH-2528): heute nur\n[`EIGENE_ROLLEN_GESPERRT`], wenn sie eigene Einsatzrollen nicht kennt und hier eine\nvergeben ist. Die Anfrage wartet dann, bis nur mitgelieferte Rollen vergeben sind."
+          },
           "kennung": {
             "type": "string"
           },
@@ -13495,6 +13509,7 @@
           "name",
           "permissions",
           "catalog_outdated",
+          "new_permissions",
           "summary"
         ],
         "properties": {
@@ -13529,6 +13544,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "new_permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Rechte des Katalogs, die nach dem Stand der Rolle dazukamen, in Katalogfolge (LLH-2528).\nDie Seite markiert sie, bis die Rolle gespeichert oder bestätigt ist. Gesetzt sind sie\nnicht von selbst (fail-closed). Bei mitgelieferten leer."
           },
           "permissions": {
             "type": "array",

@@ -115,6 +115,10 @@ pub enum AppError {
     /// Einsätze in der Rückfrage; Rolle ändern, Mitglied entfernen und eine Einsatzrolle
     /// bearbeiten haben keinen Bestätigungsweg.
     LetzteEinsatzleitung(Vec<BetroffenerEinsatz>),
+    /// Eine eigene Einsatzrolle ist in laufenden Einsätzen vergeben und lässt sich deshalb nicht
+    /// löschen (409, LLH-2528): `{error, grund: "rolle_vergeben", incidents: [{id, name}]}` wie
+    /// [`AppError::LetzteEinsatzleitung`]. Der Löschen-Dialog nennt die Einsätze als Verweise.
+    RolleVergeben(Vec<BetroffenerEinsatz>),
     /// Eine Fremdebene der Lagekarte ist abgelehnt (LLH-2099): `{error, grund}` mit dem Code aus
     /// [`FremdebeneFehler`], 413 bei `zu_gross`, sonst 400. Der Client zeigt den Text zum Code.
     Fremdebene(FremdebeneFehler),
@@ -144,6 +148,10 @@ pub struct BetroffenerEinsatz {
 /// Wert von `grund` im Umschlag von [`AppError::LetzteEinsatzleitung`]; der Client vergleicht
 /// ihn (`frontend/src/api/client.ts`, `GRUND_LETZTE_EINSATZLEITUNG`).
 pub const GRUND_LETZTE_EINSATZLEITUNG: &str = "letzte_einsatzleitung";
+
+/// Wert von `grund` im Umschlag von [`AppError::RolleVergeben`]; der Client vergleicht ihn
+/// (`frontend/src/api/client.ts`, `GRUND_ROLLE_VERGEBEN`).
+pub const GRUND_ROLLE_VERGEBEN: &str = "rolle_vergeben";
 
 /// Wert von `grund` im Umschlag von [`AppError::Veraltet`]; der Client vergleicht ihn
 /// (`frontend/src/api/client.ts`, `GRUND_VERALTET`).
@@ -245,6 +253,9 @@ impl std::fmt::Display for AppError {
                 f,
                 "Danach verwaltet in laufenden Einsätzen niemand mehr den Zugriff"
             ),
+            AppError::RolleVergeben(_) => {
+                write!(f, "Die Rolle ist in laufenden Einsätzen vergeben")
+            }
         }
     }
 }
@@ -285,7 +296,8 @@ impl AppError {
             AppError::Conflict(_)
             | AppError::Veraltet
             | AppError::ConflictGrund { .. }
-            | AppError::LetzteEinsatzleitung(_) => StatusCode::CONFLICT,
+            | AppError::LetzteEinsatzleitung(_)
+            | AppError::RolleVergeben(_) => StatusCode::CONFLICT,
             AppError::UnprocessableEntity(_) | AppError::UnprocessableGrund { .. } => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
@@ -489,13 +501,20 @@ impl IntoResponse for AppError {
             )
                 .into_response();
         }
-        if let AppError::LetzteEinsatzleitung(einsaetze) = &self {
+        if let AppError::LetzteEinsatzleitung(einsaetze) | AppError::RolleVergeben(einsaetze) =
+            &self
+        {
+            let grund = if matches!(self, AppError::RolleVergeben(_)) {
+                GRUND_ROLLE_VERGEBEN
+            } else {
+                GRUND_LETZTE_EINSATZLEITUNG
+            };
             let message = self.public_message();
             return (
                 status,
                 Json(json!({
                     "error": message,
-                    "grund": GRUND_LETZTE_EINSATZLEITUNG,
+                    "grund": grund,
                     "incidents": einsaetze,
                 })),
             )
