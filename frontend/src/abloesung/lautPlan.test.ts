@@ -6,6 +6,7 @@ import type { Abloesung, AbloesungPlanVorlage } from '../api/types';
 import {
   folgtPlan,
   lautPlanText,
+  planUebernimmt,
   planVollzugBody,
   vorlageWechselt,
   vorlageZeilen,
@@ -114,5 +115,15 @@ describe('lautPlan (LLH-1555)', () => {
       besatzung: [],
       plan_block_id: 40,
     });
+  });
+
+  it('übernimmt nur, wer aus dem Plan kommt und keine Kraft des Einsatzes ist (LLH-2525)', () => {
+    expect(planUebernimmt(vorlage())).toBe(false);
+    expect(
+      planUebernimmt(vorlage({ kommen: [{ personal_id: 21, name: 'Cora', einheit_id: 12 }] })),
+    ).toBe(false);
+    expect(
+      planUebernimmt(vorlage({ kommen: [{ plan_helfer_id: 9, name: 'Cem', einheit_id: 12 }] })),
+    ).toBe(true);
   });
 });

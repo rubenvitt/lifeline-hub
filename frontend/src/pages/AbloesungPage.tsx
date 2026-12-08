@@ -80,13 +80,14 @@ import { angehaltenOhneStand, ohneStand as abrufOhneStand } from '../api/abrufZu
 import { Sammelbanner, sammelbannerKurz, Segmentleiste, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
 import { freigabeVon, istKeyFreigegeben } from '../einsatz/modulRegistry';
-import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, darfZielmodulSchreiben } from '../einsatz/schreibrecht';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import {
   einsatzRechteGrund,
   MODUL_BR_GESPERRT,
   MODUL_EINHEITEN_GESPERRT,
   MODUL_PERSONAL_GESPERRT,
+  zielmodulGrund,
 } from '../components/nurAnsicht';
 import { abschnittVorgabe, einsatzVorgabe } from '../components/vorgabeText';
 import {
@@ -353,6 +354,15 @@ export default function AbloesungPage() {
         : !personalFrei
           ? MODUL_PERSONAL_GESPERRT
           : undefined;
+  // Der Vollzug schreibt mit dem Besatzungswechsel, was sonst das Modul Einheiten schreibt; dafür
+  // braucht er dort das Schreibrecht, nicht nur die Freigabe (Server `vollziehen`, LLH-2525). Die
+  // Planung (`aendern`) verlangt es nicht und bleibt bei `besatzungGesperrt`.
+  const freigaben = freigabenQuery.data;
+  const vollzugBesatzungGesperrt =
+    zielmodulGrund(einsatzQuery.data, 'einheiten', freigaben) ?? besatzungGesperrt;
+  // Die Übernahme laut Plan disponiert Personal (LLH-1555): ohne Schreibrecht dort sperrt sie
+  // „Laut Plan“, sobald die Vorlage Personen übernimmt (LLH-2525).
+  const uebernahmeGesperrt = zielmodulGrund(einsatzQuery.data, 'personal', freigaben);
   // Vollzug laut Schichtplan (LLH-1555): die Vorlage rechnet der Server; sie nennt Personen und
   // wird ein Besatzungswechsel, braucht also beide Freigaben. Ohne sie oder bei einem Fehler bleibt
   // der Dialog, wie er ist.
@@ -360,7 +370,7 @@ export default function AbloesungPage() {
     vollzugSchicht != null &&
     folgtPlan(vollzugSchicht) &&
     freigabenQuery.data != null &&
-    besatzungGesperrt == null
+    vollzugBesatzungGesperrt == null
       ? vollzugSchicht
       : null;
   const planVorlageQuery = useQuery({
@@ -395,6 +405,9 @@ export default function AbloesungPage() {
       ? abloeserOptionen(einheitenQuery.data, laufende, schicht)
       : geplanteAbloeserOptionen(schicht);
   const einheitenGrund = einheitenGesperrt ? MODUL_EINHEITEN_GESPERRT : undefined;
+  // Die Abschnittsübergabe schreibt die Unterstellung im Modul Einheiten: Freigabe und
+  // Schreibrecht dort (Server `vollziehen`, LLH-1512, LLH-2525).
+  const uebergabeGrund = zielmodulGrund(einsatzQuery.data, 'einheiten', freigaben);
 
   // Stand der geplanten Ablöser (LLH-1131 Teil II): Zeitpunkte aus der Zeitachse, der Raum aus
   // `aktueller_br_id` der Einheit und dem Namen in der Raumliste, der Abruf aus deren `abrufe`
@@ -417,13 +430,13 @@ export default function AbloesungPage() {
     enabled: brFrei && (abloeserImBr || vollzugSchicht != null),
   });
   // Gesperrt erst, wenn die Freigaben da sind (wie `besatzungGesperrt`). Scheitert die Raumliste,
-  // steht der Grund unter „Danach“, statt dass die Räume still fehlen.
+  // steht der Grund unter „Danach“, statt dass die Räume still fehlen. Der Eintritt in einen Raum
+  // schreibt in Bereitstellungsräume: ohne Schreibrecht dort ebenso (LLH-2525).
   const raumGesperrt =
     freigabenQuery.data != null && !brFrei
       ? MODUL_BR_GESPERRT
-      : brFrei && brQuery.isError
-        ? BR_NICHT_GELADEN
-        : undefined;
+      : (zielmodulGrund(einsatzQuery.data, 'bereitstellungsraeume', freigaben) ??
+        (brFrei && brQuery.isError ? BR_NICHT_GELADEN : undefined));
   const standJeSchicht = useMemo(() => {
     const m = new Map<number, AbloeserStand[]>();
     if (!periodenQuery.data) return m;
@@ -1159,8 +1172,10 @@ export default function AbloesungPage() {
                   ?.abschnitt_name ?? null)
               : (vollzugSchicht.abschnitt_name ?? null)
           }
-          uebergabeGesperrt={einheitenGrund}
+          uebergabeGesperrt={uebergabeGrund}
           {...besatzungProps(vollzugSchicht)}
+          besatzungGesperrt={vollzugBesatzungGesperrt}
+          uebernahmeGesperrt={uebernahmeGesperrt}
           raeume={verbleibRaeume(brFrei ? brQuery.data : undefined)}
           raumGesperrt={raumGesperrt}
           planVorlage={planVorlage}

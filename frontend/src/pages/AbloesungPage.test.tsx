@@ -2360,3 +2360,139 @@ describe('AbloesungPage — Helfer im Schichtplan (Change y106s29r, Spec kraefte
     expect(screen.queryByRole('button', { name: 'Ole Lesend bearbeiten' })).toBeNull();
   });
 });
+
+/**
+ * LLH-2525: Eine eigene Rolle mit Schreibrecht nur in der Ablösung sieht im Vollzug keine Option,
+ * die der Server mit 403 ablehnt (`routes/abloesung.rs`, `vollziehen`): Besatzungswechsel und
+ * Abschnittsübergabe schreiben in Einheiten, die Übernahme laut Plan in Personal, der Verbleib im
+ * Raum in Bereitstellungsräume.
+ */
+describe('AbloesungPage — Vollzug ohne Schreibrecht im Zielmodul (LLH-2525)', () => {
+  const MIT_ABSCHNITT = [
+    {
+      id: 11,
+      name: 'Florian 1',
+      abschnitt_id: 7,
+      abschnitt_name: 'Deichwache Nord',
+      personal_mitglieder: [{ ep_id: 20, name: 'Anna Alt', ist_fuehrer: false }],
+    },
+    { id: 12, name: 'Florian 2', abschnitt_id: null },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(1440);
+    freigaben.wert = freigabenFixture();
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Hochwasser',
+      status: 'aktiv',
+      meine_rolle: null as unknown as string,
+      meine_rechte: ['module:abloesung:write'],
+    };
+    einheiten.wert = MIT_ABSCHNITT;
+    listeEinheitenPerioden.mockResolvedValue([]);
+    listeEinsatzPersonal.mockResolvedValue([]);
+    listeBr.mockResolvedValue([{ id: 4, bezeichnung: 'BR Sportplatz', abrufe: [] }]);
+    fetchEinsatzSchichtmodell.mockResolvedValue({ vorwarnung_minuten: 30, laufende_schichten: 0 });
+    listeAbloesungVorgaben.mockResolvedValue([]);
+    // Ohne Blöcke öffnet die Seite „Laufend“; die Attrappe eines früheren Satzes bliebe sonst.
+    fetchSchichtplan.mockResolvedValue({ bloecke: [], helfer: [], wechsel: [] });
+  });
+  afterEach(() => {
+    einheiten.wert = undefined;
+  });
+
+  it('nur Ablösung: Besatzungswechsel, Abschnitt übergeben und Raum gesperrt mit Grund', async () => {
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(-12),
+        abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2', untereinheiten: [] }],
+      }),
+    ]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const wechsel = within(dialog).getByRole('radio', { name: 'Besatzungswechsel' });
+    await waitFor(() => expect(wechsel).toHaveAttribute('aria-disabled', 'true'));
+    expect(dialog.querySelector('[data-lfh="vollzug-besatzung-gesperrt"]')).toHaveTextContent(
+      'ohne Schreibrecht in Einheiten',
+    );
+    const uebergabe = await within(dialog).findByRole('checkbox', { name: /Abschnitt übergeben/ });
+    expect(uebergabe).toBeDisabled();
+    expect(uebergabe).not.toBeChecked();
+    expect(uebergabe).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
+    const danach = within(dialog).getByRole('combobox', { name: 'Danach' });
+    await waitFor(() =>
+      expect(danach).toHaveAccessibleDescription('ohne Schreibrecht in Bereitstellungsräume'),
+    );
+    await userEvent.click(danach);
+    expect(document.querySelector('.ant-select-item-option[title*="BR Sportplatz"]')).toBeNull();
+  });
+
+  it('mit Einheiten und Bereitstellungsräumen: Übergabe und Raum wählbar wie bisher', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rechte: [
+        'module:abloesung:write',
+        'module:einheiten:write',
+        'module:bereitstellungsraeume:write',
+      ],
+    };
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(-12),
+        abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2', untereinheiten: [] }],
+      }),
+    ]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const uebergabe = await within(dialog).findByRole('checkbox', { name: /Abschnitt übergeben/ });
+    expect(uebergabe).toBeEnabled();
+    expect(within(dialog).getByRole('radio', { name: 'Besatzungswechsel' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(dialog.querySelector('[data-lfh="vollzug-raum-gesperrt"]')).toBeNull();
+  });
+
+  it('laut Plan mit Übernahme ohne Schreibrecht in Personal: „Laut Plan“ gesperrt mit Grund', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rechte: ['module:abloesung:write', 'module:einheiten:write'],
+    };
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(10),
+        faellig_laut_plan: true,
+        plan_folgeblock: { id: 40, von: inMinuten(10), bis: inMinuten(130), personen: 1 },
+      }),
+    ]);
+    ladePlanVorlage.mockResolvedValue({
+      folgeblock_id: 40,
+      wechsel_at: inMinuten(10),
+      kommen: [{ plan_helfer_id: 9, name: 'Cem', einheit_id: 11 }],
+      bleiben: [],
+      gehen: [{ personal_id: 20, name: 'Anna Alt' }],
+      fehlen: [],
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const lautPlan = await within(dialog).findByRole('radio', { name: 'Laut Plan' });
+    await waitFor(() => expect(lautPlan).toHaveAttribute('aria-disabled', 'true'));
+    expect(lautPlan).not.toBeChecked();
+    expect(dialog.querySelector('[data-lfh="vollzug-besatzung-gesperrt"]')).toHaveTextContent(
+      'ohne Schreibrecht in Personal',
+    );
+    // Der Besatzungswechsel ohne Übernahme bleibt: er schreibt nur in Einheiten.
+    expect(within(dialog).getByRole('radio', { name: 'Besatzungswechsel' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+});
