@@ -4,7 +4,7 @@ import { zeichenGrenze, zeichenRegel } from '../components/zeichenGrenze';
 import { Select } from '../components/Select';
 import { useEffect } from 'react';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
-import { MODUL_MELDUNGEN_GESPERRT } from '../components/nurAnsicht';
+import { MODUL_MELDUNGEN_GESPERRT, fehlendesRechtGrund } from '../components/nurAnsicht';
 import { ETB_ANHAENGE_MAX } from '../api/etb';
 import { formatGroesse } from '../karten/formatGroesse';
 import type { ChatNachricht, EtbTyp } from '../api/types';
@@ -40,6 +40,11 @@ interface Props {
    * Meldungen“).
    */
   meldungenFrei: boolean;
+  /**
+   * Darf eine Lage eine Lagemeldung im Meldungseingang anlegen? Nur mit Schreibrecht in den
+   * Meldungen; mit dem Erfassungsrecht allein lehnt der Server sie ab (403, LLH-2525).
+   */
+  lageInMeldungen: boolean;
   onAbbrechen: () => void;
   /** Heraufstufen. Muss bei Ablehnung ablehnen (`mutateAsync`), sonst leert die Hülle. */
   onHeraufstufen: (
@@ -69,14 +74,16 @@ export default function HeraufstufenModal({
   nachricht,
   senden,
   meldungenFrei,
+  lageInMeldungen,
   onAbbrechen,
   onHeraufstufen,
   speicherung,
 }: Props) {
+  const typMitMeldung = (t: EtbTyp) => MIT_MELDUNG.includes(t) && (t !== 'lage' || lageInMeldungen);
   const [form] = Form.useForm<FormWerte>();
   // Vor dem ersten Setzen liefert `useWatch` nichts; vorbelegt ist „Meldung“ (unten).
   const typ = Form.useWatch('typ', form) ?? 'meldung';
-  const mitMeldung = MIT_MELDUNG.includes(typ);
+  const mitMeldung = typMitMeldung(typ);
   const anhaenge = [...(nachricht?.anhaenge ?? [])].sort((a, b) => a.id - b.id);
   const gewaehlt = Form.useWatch('anhang_ids', form) ?? [];
   const voll = gewaehlt.length >= ETB_ANHAENGE_MAX;
@@ -112,7 +119,7 @@ export default function HeraufstufenModal({
           w.anhang_ids ?? [],
           // Wie die ETB-Schnellerfassung (LLH-1037): „Auch in den Meldungseingang“ ist vorgewählt,
           // gilt aber nur bei Meldung/Lage und freigegebenen Meldungen.
-          meldungenFrei && MIT_MELDUNG.includes(w.typ) && w.in_meldungseingang !== false,
+          meldungenFrei && typMitMeldung(w.typ) && w.in_meldungseingang !== false,
         )
       }
       onFertig={onAbbrechen}
@@ -129,6 +136,11 @@ export default function HeraufstufenModal({
       {mitMeldung && !meldungenFrei && (
         <Typography.Paragraph type="secondary">
           Nur ins ETB: {MODUL_MELDUNGEN_GESPERRT}
+        </Typography.Paragraph>
+      )}
+      {typ === 'lage' && !lageInMeldungen && meldungenFrei && (
+        <Typography.Paragraph type="secondary">
+          Nur ins ETB: {fehlendesRechtGrund('meldungen')}
         </Typography.Paragraph>
       )}
       <Feld

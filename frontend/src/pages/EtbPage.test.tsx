@@ -1174,6 +1174,35 @@ describe('EtbPage – Mitarbeit (LLH-1817)', () => {
     await waitFor(() => expect(screen.queryByText('Auch in den Meldungseingang')).toBeNull());
   });
 
+  // Der Server lehnt Lage mit Meldungseingang ab, wenn in den Meldungen nur erfasst wird; das
+  // Recht im ETB entscheidet es nicht (LLH-2525).
+  const eigeneRolle = (rechte: string[]) => [
+    http.get('/api/incidents/7', () =>
+      HttpResponse.json({ ...einsatz, meine_rolle: null, meine_rechte: rechte }),
+    ),
+  ];
+
+  it('eigene Rolle: Lage geht ohne Schreibrecht in Meldungen nicht in den Meldungseingang (LLH-2525)', async () => {
+    setup(
+      '/einsaetze/7/etb',
+      eigeneRolle(['module:etb:record', 'module:etb:write', 'module:meldungen:record']),
+    );
+    const typ = await screen.findByRole('radiogroup', { name: 'Typ des Eintrags' });
+    expect(await screen.findByText('Auch in den Meldungseingang')).toBeInTheDocument();
+    await userEvent.click(within(typ).getByRole('radio', { name: 'Lage' }));
+    await waitFor(() => expect(screen.queryByText('Auch in den Meldungseingang')).toBeNull());
+  });
+
+  it('eigene Rolle: Lage geht mit Schreibrecht in Meldungen auch bei nur erfassendem ETB in den Meldungseingang (LLH-2525)', async () => {
+    setup(
+      '/einsaetze/7/etb',
+      eigeneRolle(['module:etb:record', 'module:meldungen:record', 'module:meldungen:write']),
+    );
+    const typ = await screen.findByRole('radiogroup', { name: 'Typ des Eintrags' });
+    await userEvent.click(within(typ).getByRole('radio', { name: 'Lage' }));
+    expect(await screen.findByText('Auch in den Meldungseingang')).toBeInTheDocument();
+  });
+
   async function menuepunkte(eintraege: unknown[]) {
     setup('/einsaetze/7/etb', [
       ...mitarbeit,

@@ -765,6 +765,7 @@ export default function ChatPage() {
         // Freigabe und das Erfassungsrecht dort (LLH-2282) entscheiden, ob der Dialog es anbietet;
         // der Server prüft beides selbst (403).
         meldungenFrei={!istGesperrt('meldungen') && darfImEinsatzErfassen(einsatz, 'meldungen')}
+        lageInMeldungen={darfImEinsatzSchreiben(einsatz, 'meldungen')}
         onAbbrechen={() => setHeraufstufenAuswahl(null)}
         // mutateAsync: die Erfassungshülle darf die Felder nur leeren, wenn der Eintrag angekommen
         // ist.
