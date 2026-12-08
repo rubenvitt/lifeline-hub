@@ -10498,7 +10498,7 @@ export interface components {
         VersandZustand: "wartet" | "uebergeben" | "zugestellt" | "fehlgeschlagen";
         /** @description Die Antwort von `GET /api/release-notes` und `POST /api/release-notes/read`. */
         VersionsstandAnzeige: {
-            /** @description Die Version, bis zu der die Neuigkeiten als gelesen gelten. */
+            /** @description Die Version, bis zu der die angemeldete Person die Neuigkeiten gelesen hat. */
             gelesen_bis?: string | null;
             /** @description Die laufende Version des Servers. */
             laufend: string;

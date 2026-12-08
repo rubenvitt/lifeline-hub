@@ -2,7 +2,7 @@
 titel: Neuigkeiten
 gruppen: [alle]
 reihenfolge: 70
-quellen: [src/versionsstand/, src/routes/versionsstand.rs, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
+quellen: [src/versionsstand/, src/routes/versionsstand.rs, src/benutzer_einstellungen/mod.rs, migrations/0433_neuigkeiten_lesestand_je_person.sql, frontend/src/neuigkeiten/, frontend/scripts/changelog-zerlegen.mjs]
 ---
 
 ## Überblick
@@ -40,10 +40,11 @@ gelesen ist.
 
 ## Hintergrund
 
-**Lesestand gilt für den Server.** Öffnet eine Person die Seite oder schließt sie die Karte, gilt
-die laufende Version für alle Personen auf diesem Server als gelesen. Die Karte und der Punkt
-verschwinden dann für alle. Arbeiten mehrere Personen auf dem Server, kann das eine Information
-übergehen, die eine andere Person noch braucht.
+**Lesestand gilt je Person.** Öffnet eine Person die Seite oder schließt sie die Karte, gilt die
+laufende Version nur für sie als gelesen. Karte und Punkt verschwinden nur bei ihr; alle anderen
+sehen beides weiter, bis sie selbst gelesen haben. Wer neu angelegt wird, sieht einmal die
+Neuigkeiten der letzten Aktualisierung des Servers. Auf einem Server, der seit seiner
+Einrichtung nie aktualisiert wurde, gibt es nichts zu lesen.
 
 **Kanäle.** Eine Alpha-Version trägt im Namen `-alpha`, eine Beta-Version `-beta`. Alles andere ist
 ein stabiles Release. Ein Wechsel in den stabilen Kanal zeigt das stabile Release, das die
