@@ -307,8 +307,8 @@ describe('EinsatzGeraete (LFH-892)', () => {
         k.classList.contains('ant-select-item-option-disabled'),
     ]);
     expect(zustand).toEqual([
-      ['UHS-Tablet · mehr Rechte als Sie', true],
-      ['UHS-Laptop · mehr Rechte als Sie', true],
+      ['UHS-Tablet · mehr Rechte als die eigenen', true],
+      ['UHS-Laptop · mehr Rechte als die eigenen', true],
       ['Lagemonitor', false],
     ]);
   });

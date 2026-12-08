@@ -90,7 +90,7 @@ export const RECHTE_TEXT = fehlendesRechtGrund('incident:devices');
 /** Ohne das Recht auf die Geräte: keine Liste, keine Ansichten. */
 const OHNE_GERAETE: GeraeteUebersicht = { kopplungen: [], sperren: [], ansichten: [] };
 /** Grund an einer Ansicht über der eigenen Rechtegrenze (LLH-2525). */
-export const ANSICHT_UEBER_GRENZE = 'mehr Rechte als Sie';
+export const ANSICHT_UEBER_GRENZE = 'mehr Rechte als die eigenen';
 
 interface AnlegenWerte {
   ansicht?: Funktionsansicht;

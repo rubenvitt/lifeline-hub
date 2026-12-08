@@ -138,7 +138,7 @@ einschalten: es hält Patientendaten ohne Netz bis zu 24 h.“ An diesen Geräte
 Pflicht (siehe [UHS-Tablet und UHS-Laptop](geraet-uhs.md)).
 
 Ein Gerät bekommt nie mehr Rechte, als die Person hat, die es koppelt. Eine Ansicht darüber steht
-in der Auswahl gesperrt mit „mehr Rechte als Sie“, und an einer solchen Kopplung fehlen „Neuen Code
+in der Auswahl gesperrt mit „mehr Rechte als die eigenen“, und an einer solchen Kopplung fehlen „Neuen Code
 ausstellen“ und „Verlängern“. Ein System-Admin der Organisation des Einsatzes koppelt ohne diese
 Grenze.
 
