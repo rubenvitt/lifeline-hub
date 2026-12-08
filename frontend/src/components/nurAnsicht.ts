@@ -119,7 +119,9 @@ export function einsatzRechteGrund(
  * `darfZielmodulSchreiben`): „Modul Einheiten gesperrt“, wenn die Freigabe fehlt, sonst „ohne
  * Schreibrecht in Einheiten“, wenn das Recht fehlt; `undefined`, wenn das Ziel offen ist. Status und
  * Spiegel sperren die ganze Fläche und stehen darum nicht hier. `stufe` `record` für Ziele, die nur
- * erfassen (RTW-Anforderung → Meldungen).
+ * erfassen (RTW-Anforderung → Meldungen). Solange der Einsatz noch lädt, gilt das Recht wie die
+ * Freigabe als offen: sonst stünde für volle Rechte kurz ein Grund, und ein Dialog, der dabei
+ * öffnet, übernähme eine gesperrte Vorgabe.
  */
 export function zielmodulGrund(
   einsatz: Partial<Pick<EinsatzAnzeige, 'meine_rechte'>> | null | undefined,
@@ -128,6 +130,7 @@ export function zielmodulGrund(
   stufe: 'record' | 'write' = 'write',
 ): string | undefined {
   if (istSprungGesperrt(ziel, freigaben)) return modulSperre([modulName(ziel)]) ?? undefined;
+  if (einsatz == null) return undefined;
   if (!hatModulrecht(einsatz, ziel, stufe)) return fehlendesRechtGrund(ziel, stufe);
   return undefined;
 }

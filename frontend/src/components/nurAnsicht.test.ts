@@ -121,6 +121,11 @@ describe('zielmodulGrund (LLH-2525)', () => {
     );
   });
 
+  it('lässt das Ziel offen, solange der Einsatz noch lädt', () => {
+    expect(zielmodulGrund(undefined, 'einheiten', undefined)).toBeUndefined();
+    expect(zielmodulGrund(null, 'einheiten', undefined)).toBeUndefined();
+  });
+
   it('ist offen mit dem Recht im Ziel', () => {
     const mitEinheiten = { meine_rechte: ['module:einheiten:write'] };
     expect(zielmodulGrund(mitEinheiten, 'einheiten', undefined)).toBeUndefined();
