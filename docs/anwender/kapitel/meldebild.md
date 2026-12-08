@@ -115,6 +115,9 @@ Material, je mit ihrer Zahl.
    „entlassen …“ oder „im Einsatz“. Mit dem Zeiger, einem Tippen oder den Pfeiltasten liest man
    je volle Stunde, am Beginn und jetzt die Stärke, vor Ort, alarmiert und die Zahl der
    Einheiten ab.
+
+   ![Feld „Kräfteverlauf“: oben die Stärkelinie mit hell hinterlegtem Teil vor Ort, darunter je Einheit eine Zeile, hell alarmiert und gestrichelt noch im Einsatz, rechts „im Einsatz“](../bilder/meldebild/kraefteverlauf.png)
+
 4. Unter „Ereignisse der Einheiten“ stehen Alarmierung, Eintreffen, Ablösung und Entlassung jeder
    Einheit, das jüngste oben, mit dem Sprung der Stärke („+12“) und der Stärke danach. Den Namen
    anklicken, um den Seitenblick der Einheit zu öffnen. Drucken druckt in dieser Ansicht den
