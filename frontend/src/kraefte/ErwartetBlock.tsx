@@ -130,7 +130,9 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
   // Ohne geladenen Einsatz wartet der Knopf ohne Grund; ohne Schreibrecht nennt er ihn (M16).
   const einsatz = einsatzQuery.data;
   const sperre: string | null =
-    einsatz && !darfImEinsatzSchreiben(einsatz) ? einsatzRechteGrund(einsatz) : null;
+    einsatz && !darfImEinsatzSchreiben(einsatz, 'nachforderungen')
+      ? einsatzRechteGrund(einsatz, 'nachforderungen')
+      : null;
   const wartet = !einsatz;
   // Der Dialog steht neben dem Block, nicht darin: nach dem Eintreffen verschwindet die Zeile,
   // mit der letzten auch der Block, und der Dialog schlösse mitten in seiner Quittung.
