@@ -20,8 +20,11 @@ import {
   stammSuche,
   trefferHinweise,
   vorlageEingabe,
+  eintreffenSperren,
   type EintreffenTreffer,
 } from './eintreffenKern';
+import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
 
 const einheit = (id: number, name: string, mehr: Partial<Einheit> = {}): Einheit =>
   ({
@@ -613,5 +616,49 @@ describe('Aus den Stammdaten (LLH-1300, design.md D6)', () => {
 
   it('bucht mit dem Körper `vorlage`', () => {
     expect(vorlageEingabe(zug())).toEqual({ vorlage: { vorlage_id: 9 } });
+  });
+});
+
+// Eintreffen schreibt je nach Weg in andere Module (LLH-2525, Server `bereitstellungsraum::eintreffen`):
+// eine Neuanlage (unangemeldet, aus den Stammdaten) in Einheiten und Fahrzeuge, der Verweis auf eine
+// Nachforderung in Einheiten. Eine bekannte Kraft buchen braucht nur den Raum.
+describe('eintreffenSperren (LLH-2525)', () => {
+  const eigeneRolle = (rechte: string[]) =>
+    einsatzFixture({ meine_rolle: null, meine_rechte: rechte });
+
+  it('mitgelieferte Rollen: alles frei', () => {
+    expect(
+      eintreffenSperren(
+        einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') }),
+        freigabenFixture(),
+      ),
+    ).toEqual({});
+  });
+
+  it('eigene Rolle nur mit Bereitstellungsräumen: Neuanlage und Bezug gesperrt mit Grund', () => {
+    expect(
+      eintreffenSperren(eigeneRolle(['module:bereitstellungsraeume:write']), freigabenFixture()),
+    ).toEqual({
+      neuanlage: 'ohne Schreibrecht in Einheiten',
+      bezug: 'ohne Schreibrecht in Einheiten',
+    });
+  });
+
+  it('mit Einheiten, ohne Fahrzeuge: nur die Neuanlage gesperrt', () => {
+    expect(
+      eintreffenSperren(
+        eigeneRolle(['module:bereitstellungsraeume:write', 'module:einheiten:write']),
+        freigabenFixture(),
+      ),
+    ).toEqual({ neuanlage: 'ohne Schreibrecht in Fahrzeuge' });
+  });
+
+  it('gesperrte Freigabe nennt das Modul', () => {
+    expect(
+      eintreffenSperren(
+        einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') }),
+        freigabenFixture({ fahrzeuge: { zugriff: false } }),
+      ),
+    ).toEqual({ neuanlage: 'Modul Fahrzeuge gesperrt' });
   });
 });

@@ -78,7 +78,7 @@ const ORTE: Ort[] = [
     etikett: '1. Zug',
     loesen: 'Trage aus Einheit lösen',
     host: (hier) => {
-      const rechte = buildEinheitRechte(true, freigabenFixture());
+      const rechte = buildEinheitRechte(true, freigabenFixture(), einsatzFixture());
       return (
         <EinheitMaterial
           einsatzId={1}
@@ -122,6 +122,7 @@ const ORTE: Ort[] = [
     host: (hier) => (
       <MaterialTab
         einsatzId={1}
+        einsatz={einsatzFixture()}
         uhs={{ id: 3, status: 'aktiv', material: [hier] } as unknown as UhsDetail}
         schreibgeschuetzt={false}
       />

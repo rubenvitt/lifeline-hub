@@ -4,14 +4,11 @@ import type {
   BrEinheitKurz,
   BrFahrzeugKurz,
   Einheit,
+  EinsatzAnzeige,
   ModulFreigaben,
   ObjektTyp,
 } from '../../api/types';
-import {
-  MODUL_ABSCHNITTE_GESPERRT,
-  MODUL_AUFTRAEGE_GESPERRT,
-  MODUL_EINHEITEN_GESPERRT,
-} from '../../components/nurAnsicht';
+import { MODUL_ABSCHNITTE_GESPERRT, zielmodulGrund } from '../../components/nurAnsicht';
 import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
 import { collectNachfahren } from '../einheit/einheitAnsichtKern';
 import { folgeSchluessel, ordnungsschluessel } from './brBelegungKern';
@@ -129,21 +126,23 @@ export function verbandImRaum(
 /**
  * Sperren der beiden Felder des Abruf-Dialogs, je `null` (frei), `''` (gesperrt, solange die
  * Freigaben laden; kein erfundener Grund) oder der Grund in wenigen Wörtern (`frontend/AGENTS.md`,
- * „Fehlende Berechtigung wird benannt“). Der Server verlangt für den Abschnitt das Modul Einheiten
- * und für den Auftrag das Modul Aufträge (403 sonst); die Liste der Abschnitte liest das Modul
- * Einsatzabschnitte.
+ * „Fehlende Berechtigung wird benannt“). Der Server verlangt für den Abschnitt das Schreibrecht
+ * Einheiten und für den Auftrag das Schreibrecht Aufträge (403 sonst, LLH-2525: Recht und
+ * Freigabe, `zielmodulGrund`); die Liste der Abschnitte liest das Modul Einsatzabschnitte. Status
+ * und Spiegel prüft der Aufrufer: abrufen darf nur, wer im Raum schreibt.
  */
-export function abrufFelderRechte(freigaben: ModulFreigaben | undefined): {
+export function abrufFelderRechte(
+  einsatz: Partial<Pick<EinsatzAnzeige, 'meine_rechte'>> | null | undefined,
+  freigaben: ModulFreigaben | undefined,
+): {
   abschnitt: string | null;
   auftrag: string | null;
 } {
   if (freigaben == null) return { abschnitt: '', auftrag: '' };
-  const abschnitt = !istKeyFreigegeben('einheiten', freigaben)
-    ? MODUL_EINHEITEN_GESPERRT
-    : !istKeyFreigegeben('einsatzabschnitte', freigaben)
-      ? MODUL_ABSCHNITTE_GESPERRT
-      : null;
-  const auftrag = istKeyFreigegeben('auftraege', freigaben) ? null : MODUL_AUFTRAEGE_GESPERRT;
+  const abschnitt =
+    zielmodulGrund(einsatz, 'einheiten', freigaben) ??
+    (istKeyFreigegeben('einsatzabschnitte', freigaben) ? null : MODUL_ABSCHNITTE_GESPERRT);
+  const auftrag = zielmodulGrund(einsatz, 'auftraege', freigaben) ?? null;
   return { abschnitt, auftrag };
 }
 

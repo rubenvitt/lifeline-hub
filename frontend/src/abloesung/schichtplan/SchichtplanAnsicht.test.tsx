@@ -1,6 +1,7 @@
 import { describe, vi } from 'vitest';
 import type { AbloesungVorgabe, ModulFreigaben } from '../../api/types';
 import { freigabenFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
 import { renderMitProviders } from '../../test/utils';
 import { planEditorFaelle, type ApiMock, type PlanEditorHuelle } from './planEditor.cases';
 import SchichtplanAnsicht from './SchichtplanAnsicht';
@@ -157,6 +158,7 @@ const huelle: PlanEditorHuelle = {
       <SchichtplanAnsicht
         einsatzId={einsatzId}
         einsatzBeginn={wire(STUNDE_NULL - 3 * STUNDE)}
+        einsatz={{ meine_rechte: rechteFuer('einsatzleitung') }}
         darfSchreiben
         abschnitte={ABSCHNITTE}
       />

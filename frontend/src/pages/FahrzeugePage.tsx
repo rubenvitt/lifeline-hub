@@ -1778,6 +1778,7 @@ function FahrzeugeInhalt() {
       <FahrzeugeDisponierenModal
         offen={disponierenOffen}
         einsatzId={einsatzId}
+        einsatz={einsatz}
         serie
         onSchliessen={() => setDisponierenOffen(false)}
       />

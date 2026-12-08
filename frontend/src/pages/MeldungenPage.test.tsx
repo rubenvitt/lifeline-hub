@@ -1929,6 +1929,29 @@ describe('MeldungenPage · Übernahme an der Meldung (LLH-1075, design.md D14)',
     );
   });
 
+  // Abweisen entlässt die Fahrzeuge (Server: Schreibrecht Fahrzeuge, LLH-2525). Eine eigene Rolle,
+  // die Meldungen und Einheiten schreibt, aber nicht Fahrzeuge, übernimmt nur.
+  it('eigene Rolle ohne Schreibrecht in Fahrzeugen: „Übernehmen“ ja, „Abweisen“ nicht (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:meldungen:write', 'module:einheiten:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    renderPage();
+    const karte = (await screen.findByText('BR Alpha')).closest('[data-meldung-id]') as HTMLElement;
+    expect(await within(karte).findByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    expect(within(karte).queryByRole('button', { name: 'Abweisen' })).toBeNull();
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    } as Awaited<ReturnType<typeof ladeEinsatz>>);
+  });
+
   it('ohne Einheitenrecht nur der Sprung zur Einheit', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       id: 1,

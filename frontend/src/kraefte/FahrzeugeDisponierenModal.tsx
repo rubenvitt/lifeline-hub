@@ -12,9 +12,11 @@ import {
 } from '../api/einsatzFahrzeuge';
 import { listeFahrzeuge } from '../api/fahrzeuge';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
+import type { EinsatzAnzeige } from '../api/types';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
 import { nichtGefundenInhalt } from '../components/SeitenZustand';
+import { zielmodulGrund } from '../components/nurAnsicht';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import { demoGroupedOptions, SUCHTEXT_SUCHE } from '../stammdaten/demoAuswahl';
@@ -31,6 +33,8 @@ import { pflicht } from '../components/pflichtRegel';
 interface FahrzeugeDisponierenModalProps {
   offen: boolean;
   einsatzId: number;
+  /** Rechte des Einsatzkopfs: die Einheit schreibt in deren Modul (LLH-2525). */
+  einsatz: Pick<EinsatzAnzeige, 'meine_rechte'> | undefined;
   /** Serienmodus wie in der Fahrzeug-Liste: eine Einheit nach der anderen. */
   serie?: boolean;
   onSchliessen: () => void;
@@ -41,7 +45,8 @@ type Werte = { fahrzeug_ids: number[]; einheit_id?: number };
 /**
  * Fahrzeuge disponieren (LLH-1100, Spec `kraefte-disposition`, Change
  * `iw7x9980-sammel-disposition`): mehrere Stamm-Fahrzeuge in einem Absenden, optional in eine
- * Einheit — das Feld nur bei Freigabe des Moduls Einheiten (D4). Keine Zeitachse für Fahrzeuge
+ * Einheit — das Feld nur bei Freigabe des Moduls Einheiten (D4), ohne Schreibrecht dort gesperrt
+ * mit Grund und ohne Wert im Absenden (LLH-2525, Server `einsatz_fahrzeug::sammel_disponieren`). Keine Zeitachse für Fahrzeuge
  * (D6). „Werte behalten“ hält die Einheit (D8). Gründe je Fahrzeug wie im Personal-Dialog.
  * Aktiv disponierte und entlassene Fahrzeuge fehlen in der Auswahl (LLH-1079 Teil II) — ein
  * entlassenes kommt über „Erneut disponieren“ im Block „Entlassen“ zurück; die Ablehnung
@@ -50,6 +55,7 @@ type Werte = { fahrzeug_ids: number[]; einheit_id?: number };
 export default function FahrzeugeDisponierenModal({
   offen,
   einsatzId,
+  einsatz,
   serie = false,
   onSchliessen,
 }: FahrzeugeDisponierenModalProps) {
@@ -58,6 +64,8 @@ export default function FahrzeugeDisponierenModal({
   const [form] = Form.useForm<Werte>();
   const freigaben = useModulFreigaben(einsatzId);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
+  // Mit Freigabe steht das Feld; ohne Schreibrecht gesperrt mit Grund (LLH-2525).
+  const einheitGrund = zielmodulGrund(einsatz, 'einheiten', freigaben);
   /** Namen der zuletzt abgesendeten Auswahl: die Gründe nennen sie, auch wenn die Liste wechselt. */
   const [namen, setNamen] = useState<ReadonlyMap<number, string>>(new Map());
 
@@ -126,7 +134,7 @@ export default function FahrzeugeDisponierenModal({
       erfassenText="Disponieren"
       serie={serie}
       // „Werte behalten“ nur, wenn es etwas zu behalten gibt: das Feld Einheit steht.
-      uebernahme={einheitenFrei ? ['einheit_id'] : undefined}
+      uebernahme={einheitenFrei && einheitGrund == null ? ['einheit_id'] : undefined}
       laeuft={mutation.isPending}
       speicherung={mutation}
       speicherFehlerTitel="Nicht disponiert"
@@ -134,7 +142,10 @@ export default function FahrzeugeDisponierenModal({
       onErfassen={(w) => {
         const labels = new Map(pool.map((f) => [f.id, fahrzeugLabel(f)] as const));
         setNamen(new Map(w.fahrzeug_ids.map((id) => [id, labels.get(id) ?? `Fahrzeug ${id}`])));
-        return mutation.mutateAsync({ fahrzeug_ids: w.fahrzeug_ids, einheit_id: w.einheit_id });
+        return mutation.mutateAsync({
+          fahrzeug_ids: w.fahrzeug_ids,
+          einheit_id: einheitGrund == null ? w.einheit_id : undefined,
+        });
       }}
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
@@ -177,9 +188,10 @@ export default function FahrzeugeDisponierenModal({
         />
       </Feld>
       {einheitenFrei && (
-        <Feld label="In Einheit" name="einheit_id">
+        <Feld label="In Einheit" name="einheit_id" extra={einheitGrund}>
           <Select<number>
             allowClear
+            disabled={einheitGrund != null}
             placeholder="optional"
             options={einheitOptionen}
             notFoundContent="Keine Einheit im Einsatz"

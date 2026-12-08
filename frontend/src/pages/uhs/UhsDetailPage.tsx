@@ -526,6 +526,7 @@ function UhsDetailInhalt() {
               <MaterialTab
                 key={uhs.id}
                 einsatzId={einsatzId}
+                einsatz={einsatz}
                 uhs={uhs}
                 schreibgeschuetzt={schreibgeschuetzt}
               />

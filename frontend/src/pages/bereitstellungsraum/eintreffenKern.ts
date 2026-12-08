@@ -8,6 +8,7 @@
  * Raums (Rufnamen der Zusage) und der Verweis auf die Nachforderung beim Buchen.
  * LLH-1300: die Gruppe „Aus den Stammdaten“ aus den Stamm-Treffern des Raums
  * (Einheiten-Vorlagen) und der Körper `vorlage` beim Buchen.
+ * LLH-2525: welche Wege ohne Recht in den Zielmodulen gesperrt stehen.
  */
 import type {
   Einheit,
@@ -15,9 +16,13 @@ import type {
   EinsatzFahrzeug,
   EintreffenEingabe,
   ErwarteteKraft,
+  ModulFreigaben,
   StammTreffer,
   Staerke,
 } from '../../api/types';
+import { einsatzRechteGrund, zielmodulGrund } from '../../components/nurAnsicht';
+import type { ModulKey } from '../../einsatz/modulRegistry';
+import { darfZielmodulBeantragen, type EinsatzSchreibkontext } from '../../einsatz/schreibrecht';
 import { abschnittDerEinheit, COLLATOR } from '../../kraefte/kraeftebaumKern';
 
 /** Ein buchbarer Treffer der Suche. */
@@ -393,4 +398,44 @@ export function stammHinweise(z: StammZeile, zeitpunkt: (wert: string) => string
 /** Körper für eine Einheit aus den Stammdaten. */
 export function vorlageEingabe(t: StammTreffer): EintreffenEingabe {
   return { vorlage: { vorlage_id: t.vorlage_id } };
+}
+
+/**
+ * Gesperrte Wege des Dialogs, je mit Grund; ein fehlender Schlüssel heißt frei (LLH-2525). Der
+ * Server (`bereitstellungsraum::eintreffen`) verlangt für eine Neuanlage (unangemeldet, aus den
+ * Stammdaten, neu aus einer Nachforderung) das Schreibrecht in Einheiten und Fahrzeugen, für den
+ * Verweis auf eine Nachforderung das in Einheiten. Eine bekannte Kraft zu buchen braucht nur den
+ * Raum und bleibt immer offen.
+ */
+export interface EintreffenSperren {
+  neuanlage?: string;
+  bezug?: string;
+}
+
+/** Grund, wenn das Zielmodul nicht beantragbar ist (am Spiegel ein Antrag wie das Eintreffen). */
+function zielSperre(
+  einsatz: EinsatzSchreibkontext,
+  ziel: ModulKey,
+  freigaben: ModulFreigaben | undefined,
+): string | undefined {
+  if (darfZielmodulBeantragen(einsatz, ziel, freigaben)) return undefined;
+  return (
+    zielmodulGrund(einsatz, ziel, freigaben) ?? (einsatz ? einsatzRechteGrund(einsatz, ziel) : '')
+  );
+}
+
+/**
+ * Die Sperren aus Rechten und Freigaben (`darfZielmodulBeantragen`, Grund aus `zielmodulGrund`).
+ * Status und Spiegel sperren den ganzen Dialog und prüft der Aufrufer (`darfBeantragen`).
+ */
+export function eintreffenSperren(
+  einsatz: EinsatzSchreibkontext,
+  freigaben: ModulFreigaben | undefined,
+): EintreffenSperren {
+  const einheiten = zielSperre(einsatz, 'einheiten', freigaben);
+  const neuanlage = einheiten ?? zielSperre(einsatz, 'fahrzeuge', freigaben);
+  return {
+    ...(neuanlage != null ? { neuanlage } : {}),
+    ...(einheiten != null ? { bezug: einheiten } : {}),
+  };
 }

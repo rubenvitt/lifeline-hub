@@ -95,6 +95,7 @@ import {
   darfBeantragen,
   darfImEinsatzSchreiben,
   darfZielmodulBeantragen,
+  darfZielmodulSchreiben,
 } from '../einsatz/schreibrecht';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
@@ -745,7 +746,10 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           einsatzId={einsatzId}
           stelleId={s.id}
           freigaben={freigaben}
-          darfSchreiben={darfSchreiben}
+          // Die Erfassung dort legt eine Nachforderung an: Schreibrecht dort (LLH-2525).
+          darfAnfordern={
+            darfSchreiben && darfZielmodulSchreiben(einsatz, 'nachforderungen', freigaben)
+          }
         />
         <StelleUnterkunft
           einsatzId={einsatzId}

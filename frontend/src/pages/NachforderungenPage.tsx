@@ -11,7 +11,16 @@ import { legeBrAn, listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
-import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import {
+  darfImEinsatzSchreiben,
+  darfZielmodulSchreiben,
+  hatModulrecht,
+} from '../einsatz/schreibrecht';
+import {
+  MODUL_EINHEITEN_GESPERRT,
+  MODUL_MATERIAL_GESPERRT,
+  zielmodulGrund,
+} from '../components/nurAnsicht';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { istKonflikt } from '../api/client';
 import {
@@ -238,11 +247,10 @@ export default function NachforderungenPage() {
   /*
    * Knopf und Abruf hängen an derselben Bedingung (Review): bedienbar nur bei `materialFrei`. Sonst
    * stünde er etwa für einen Admin bei ausgeblendetem Modul (`sichtbar: false`, `zugriff: true`)
-   * frei, öffnete aber einen Dialog ohne Posten und ohne Rest. Gesperrt mit demselben Grund wie
-   * ohne Freigabe; solange die Freigaben noch nicht feststehen, steht er gar nicht.
+   * frei, öffnete aber einen Dialog ohne Posten und ohne Rest. Gesperrt mit Grund (unten,
+   * `materialGrund`); solange die Freigaben noch nicht feststehen, steht er gar nicht.
    */
   const freigabenBekannt = !freigabenQuery.isPending;
-  const materialGesperrt = freigabenBekannt && !materialFrei;
   const needsMaterial =
     uebernahme != null ||
     zuordnen != null ||
@@ -269,7 +277,6 @@ export default function NachforderungenPage() {
   /** Dialog „Eintreffen“ (LLH-2296): Kennung der Nachforderung, `null` = zu. */
   const [eintreffenId, setEintreffenId] = useState<number | null>(null);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
-  const einheitGesperrt = freigabenBekannt && !einheitenFrei;
   const needsEinheiten =
     einheitUebernahme != null ||
     formular != null ||
@@ -978,8 +985,25 @@ export default function NachforderungenPage() {
   }
   const einsatz = einsatzQuery.data;
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
-  // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
-  const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
+  // Die Übernahme schreibt Einheiten: ohne Freigabe oder Schreibrecht dort steht der Knopf
+  // gesperrt mit Grund (LLH-2525); solange die Freigaben laden, steht er nicht.
+  const einheitGesperrt = !freigabenBekannt
+    ? undefined
+    : einheitenFrei
+      ? zielmodulGrund(einsatz, 'einheiten', freigaben)
+      : MODUL_EINHEITEN_GESPERRT;
+  // Die Material-Übernahme schreibt Material (Server: Schreibrecht Material, LLH-2525).
+  const materialGrund = !freigabenBekannt
+    ? undefined
+    : materialFrei
+      ? zielmodulGrund(einsatz, 'material', freigaben)
+      : MODUL_MATERIAL_GESPERRT;
+  // Einen Raum anlegen darf, wer im Einsatz schreibt und in Bereitstellungsräumen schreiben darf
+  // (Freigabe und Recht, LLH-2525).
+  const onRaumAnlegen =
+    darfSchreiben && darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)
+      ? raumAnlegen
+      : null;
   /*
    * Das Formular gilt nur, solange seine Karte es tragen kann: offen und bei der Zusage noch
    * angefordert. Wandert sie durch einen anderen Arbeitsplatz weiter, ist es weg — sonst hielte
@@ -1008,7 +1032,7 @@ export default function NachforderungenPage() {
     onRaumAnlegen,
     kartenFehler: kartenFehler.grund,
     materialJeId,
-    materialGesperrt,
+    materialGesperrt: materialGrund,
     onMaterialUebernehmen: freigabenBekannt ? onMaterialUebernehmen : undefined,
     onPostenZuordnen: freigabenBekannt ? onPostenZuordnen : undefined,
     einheitenJeId,
@@ -1271,13 +1295,14 @@ export default function NachforderungenPage() {
         onSchliessen={() => setZuordnen(null)}
       />
       <EinheitUebernahmeModal
-        nachforderung={darfSchreiben && einheitenFrei ? einheitN : null}
+        nachforderung={darfSchreiben && einheitenFrei && einheitGesperrt == null ? einheitN : null}
         einheiten={einheitenListe ?? KEINE_EINHEITEN}
         typen={typenQuery.data ?? KEINE_TYPEN}
         raeume={raeume ?? KEINE_RAEUME}
         abschnitte={abschnitte ?? KEINE_ABSCHNITTE}
-        raeumeFrei={raeumeFrei}
-        abschnitteFrei={abschnitteFrei}
+        // Der Verbleib schreibt in Raum bzw. Abschnitt (LLH-2525, `einsatz_einheit::fordere_verbleib`).
+        raeumeFrei={raeumeFrei && hatModulrecht(einsatz, 'bereitstellungsraeume')}
+        abschnitteFrei={abschnitteFrei && hatModulrecht(einsatz, 'einsatzabschnitte')}
         laeuft={einheitMutation.isPending}
         speicherung={einheitMutation}
         onUebernehmen={(werte) => {

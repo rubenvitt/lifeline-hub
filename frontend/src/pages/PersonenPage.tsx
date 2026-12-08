@@ -108,7 +108,7 @@ import { useCsvExport } from '../components/useCsvExport';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import { useHalteQuellen } from '../components/useHalteQuellen';
-import { einsatzRechteGrund } from '../components/nurAnsicht';
+import { einsatzRechteGrund, zielmodulGrund } from '../components/nurAnsicht';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { vorgemerktText } from '../offline/vorgemerktText';
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
@@ -320,7 +320,8 @@ export default function PersonenPage() {
    * Die Abschnitte für die Spalte „Abschnitt“ (LLH-1096): der Abschnitt einer Person ist der ihrer
    * aktuellen UHS. Nur mit freiem Modul Einsatzabschnitte; sonst fehlt die Spalte.
    */
-  const abschnitteFrei = istKeyFreigegeben('einsatzabschnitte', useModulFreigaben(einsatzId));
+  const freigaben = useModulFreigaben(einsatzId);
+  const abschnitteFrei = istKeyFreigegeben('einsatzabschnitte', freigaben);
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),
     queryFn: () => listeAbschnitte(einsatzId),
@@ -780,7 +781,13 @@ export default function PersonenPage() {
     if (!auftrag || auftrag.personId == null || aufnahmeAuftrag.verbraucht()) return;
     if (!personenFuerAuftrag || !einsatzFuerAuftrag) return;
     const person = personenFuerAuftrag.find((p) => p.id === auftrag.personId && !p.storniert_at);
-    if (person && darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') && !uhsGesperrt) {
+    if (
+      person &&
+      darfImEinsatzSchreiben(einsatzFuerAuftrag, 'personen') &&
+      // Belegen fordert das Schreibrecht in der UHS (LLH-2525, `einsatz_uhs.rs`).
+      darfImEinsatzSchreiben(einsatzFuerAuftrag, 'unfallhilfsstellen') &&
+      !uhsGesperrt
+    ) {
       setUhsFuer({ einsatzId, person, vorwahl: auftrag.uhsId });
     }
     aufnahmeAuftrag.raeume('aufnahme_uhs', 'aufnahme_person');
@@ -869,6 +876,11 @@ export default function PersonenPage() {
    * ist ohne Einsatz `false`, wie unten.
    */
   const darfSchreibenListe = darfImEinsatzSchreiben(einsatzQuery.data, 'personen');
+  // Aufnehmen, Verlegen und Austragen belegen die UHS: der Server fordert dazu ihr Schreibrecht
+  // (LLH-2525, `einsatz_uhs.rs`). Ohne es fehlen die Wege; eine gesperrte Freigabe steht weiter
+  // gesperrt mit Grund im Menü.
+  const darfUhsBelegen =
+    darfSchreibenListe && darfImEinsatzSchreiben(einsatzQuery.data, 'unfallhilfsstellen');
   const darfAbgleichenListe = darfSchreibenListe && sicht.filter === 'vermisst';
   // Nur im Abgleich gebraucht; dort entsteht die Liste je Datenstand neu, die Menge ist klein.
   const gefundeneListe = darfAbgleichenListe
@@ -887,7 +899,7 @@ export default function PersonenPage() {
       darfSchreiben: darfSchreibenListe,
       rueckmeldung,
       onVerbleib: openVerbleib,
-      onUhs: darfSchreibenListe ? onUhs : undefined,
+      onUhs: darfUhsBelegen ? onUhs : undefined,
       vorgemerkt,
       // Ohne Schreibrecht entfällt die Zeilenaktionsspalte ganz (`frontend/AGENTS.md`, M45), wie
       // das Menü der Karte (`weitere` unten).
@@ -903,6 +915,7 @@ export default function PersonenPage() {
     [
       einsatzId,
       darfSchreibenListe,
+      darfUhsBelegen,
       rueckmeldung,
       openVerbleib,
       onUhs,
@@ -1022,6 +1035,9 @@ export default function PersonenPage() {
   // Betroffene erfassen, Vermisst melden und der leichte Fall: am Spiegel ein Antrag (LLH-1492,
   // D13). Die Zeilen bleiben ohne Schreibrecht Anzeige.
   const darfErfassen = darfBeantragen(einsatz, 'personen');
+  // Eine Anlage mit UHS (`@UHS`, „Versorgt von“) belegt die UHS: dort fordert der Server das
+  // Schreibrecht (LLH-2525). Ohne es nennen Zeile und Dialog den Grund.
+  const uhsGrund = zielmodulGrund(einsatz, 'unfallhilfsstellen', freigaben);
   /*
    * Ohne Schreibrecht steht „Nur Ansicht · Grund“ über der Liste (M16; LLH-1130, Spec
    * `betroffene-lagedaten`): beim Beobachter die Rollen, die schreiben, beim abgeschlossenen Einsatz
@@ -1224,6 +1240,7 @@ export default function PersonenPage() {
         feldRef={feldRef}
         entwurf={[kurzText, setKurzText]}
         uhsListe={uhsListe}
+        uhsGrund={uhsGrund}
         laeuft={
           anlegenMutation.isPending &&
           anlegenMutation.variables?.einsatzId === einsatzId &&
@@ -1639,7 +1656,7 @@ export default function PersonenPage() {
           }
           vorwahlUhsId={uhsFuer.vorwahl}
           onUhsAnlegen={
-            darfSchreibenListe && !uhsGesperrt
+            darfUhsBelegen && !uhsGesperrt
               ? (name) =>
                   navigate(
                     unfallhilfsstellenListePfad(einsatzId, {
@@ -1715,6 +1732,7 @@ export default function PersonenPage() {
         einsatzId={einsatzId}
         offen={leichterFallFuer === einsatzId}
         uhsListe={uhsListe}
+        uhsGrund={uhsGrund}
         laeuft={leichtLaeuft}
         speicherung={{
           error: leichtFehler?.einsatzId === einsatzId ? leichtFehler.fehler : null,

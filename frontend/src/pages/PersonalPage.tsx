@@ -872,6 +872,7 @@ export default function PersonalPage() {
       <PersonalDisponierenModal
         offen={disponierenOffen}
         einsatzId={einsatzId}
+        einsatz={einsatz}
         serie
         onSchliessen={() => setDisponierenOffen(false)}
       />

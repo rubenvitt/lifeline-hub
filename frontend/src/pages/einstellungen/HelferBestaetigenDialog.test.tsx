@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import type { HelferAnzeige } from '../../api/types';
+import type { EinsatzAnzeige, HelferAnzeige } from '../../api/types';
+import { einsatzFixture } from '../../test/fixtures';
 import HelferBestaetigenDialog from './HelferBestaetigenDialog';
 
 /** Dialog „Helfer bestätigen“ mit Kraftwahl (LLH-2393, Entwurf `Bestaetigen.dc.html`). */
@@ -84,9 +85,18 @@ function stelleBereit(a: Aufbau = {}) {
   return { aufrufe };
 }
 
-function rendern(h: HelferAnzeige, onSchliessen = vi.fn()) {
+function rendern(
+  h: HelferAnzeige,
+  onSchliessen = vi.fn(),
+  einsatz: EinsatzAnzeige = einsatzFixture(),
+) {
   renderMitProviders(
-    <HelferBestaetigenDialog einsatzId={1} helfer={h} onSchliessen={onSchliessen} />,
+    <HelferBestaetigenDialog
+      einsatzId={1}
+      einsatz={einsatz}
+      helfer={h}
+      onSchliessen={onSchliessen}
+    />,
   );
   return { onSchliessen };
 }
@@ -420,5 +430,56 @@ describe('HelferBestaetigenDialog', () => {
       is_tracker: true,
       expected_target: { kind: 'vehicle', id: 8 },
     });
+  });
+});
+
+/**
+ * Eine neue Kraft fordert am Server das Schreibrecht in Personal und für den Platz am Ziel das in
+ * Einheiten bzw. Fahrzeugen (LLH-2525, `helfer.rs` `bestaetigen`). Eine eigene Rolle ohne diese
+ * Rechte sah die Wahlen und bekam 403.
+ */
+describe('HelferBestaetigenDialog — Rechte der neuen Kraft (LLH-2525)', () => {
+  const mitRechten = (meine_rechte: string[]) =>
+    einsatzFixture({ meine_rechte: ['incident:helpers', ...meine_rechte] });
+
+  it('ohne Schreibrecht in Personal: neue Kraft gesperrt mit Grund, Vorwahl „Keine“', async () => {
+    const { aufrufe } = stelleBereit();
+    rendern(
+      helfer(2, 'unbestaetigt'),
+      vi.fn(),
+      mitRechten(['module:einheiten:write', 'module:fahrzeuge:write']),
+    );
+    const d = await dialog();
+    const aufnehmen = within(d).getByRole('radio', { name: 'Als Kraft aufnehmen' });
+    expect(aufnehmen).toHaveAttribute('aria-disabled', 'true');
+    expect(aufnehmen).toHaveAccessibleDescription('ohne Schreibrecht in Personal');
+    expect(within(d).getByRole('radio', { name: 'Aus Stammdaten' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(d).getByRole('radio', { name: 'Keine' })).toBeChecked();
+    await bestaetige(d);
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0]).not.toHaveProperty('admit');
+  });
+
+  it('ohne Schreibrecht am Ziel Fahrzeug: gesperrt, an einer Einheit wieder frei', async () => {
+    const { aufrufe } = stelleBereit();
+    rendern(
+      helfer(2, 'unbestaetigt'),
+      vi.fn(),
+      mitRechten(['module:personal:write', 'module:einheiten:write']),
+    );
+    const d = await dialog();
+    const aufnehmen = () => within(d).getByRole('radio', { name: 'Als Kraft aufnehmen' });
+    expect(aufnehmen()).toHaveAccessibleDescription('ohne Schreibrecht in Fahrzeuge');
+    await userEvent.click(within(d).getByRole('combobox', { name: 'Ziel' }));
+    await userEvent.click(await screen.findByTitle('Einheit Sanitätszug 1'));
+    // Das gesperrte Segment trägt einen Tooltip: frei ist es ein neues Element.
+    await waitFor(() => expect(aufnehmen()).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(aufnehmen());
+    await bestaetige(d);
+    await waitFor(() => expect(aufrufe).toHaveLength(1));
+    expect(aufrufe[0]).toMatchObject({ admit: {}, target: { kind: 'unit', id: 4 } });
   });
 });

@@ -152,6 +152,12 @@ Rolle einer Person, lädt ihre Ansicht des Einsatzes neu. Die mitgelieferten Rol
 Wo ein Recht fehlt, nennt der Grund „Nur Ansicht“ das fehlende Recht, nicht eine Rolle: „ohne
 Schreibrecht in Lagekarte“, „ohne Erfassungsrecht in ETB“ oder „ohne Recht „…““.
 
+Schreibt ein Weg zugleich in ein anderes Modul, etwa der Besatzungswechsel einer Ablösung in
+Einheiten oder „Zur UHS“ an einer Person in Unfallhilfsstellen, braucht er auch dort das Recht.
+Fehlt es, steht ein Feld, das der Weg nur wahlweise füllt, gesperrt mit demselben Grund („ohne
+Schreibrecht in Einheiten“); ein Knopf, der nur ins andere Modul schreibt, fehlt. Mit den
+mitgelieferten Rollen kommt das nicht vor.
+
 Die letzte aktive Person mit „Zugriff verwalten“ lässt sich weder entfernen noch auf eine Rolle
 ohne dieses Recht setzen („Gesperrt: letzte Person mit „Zugriff verwalten““). Ein deaktiviertes
 Konto zählt dabei nicht; es steht in der Liste mit „inaktiv“ neben dem Namen.

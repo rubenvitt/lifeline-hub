@@ -875,7 +875,8 @@ export default function MeldungenPage() {
     darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten') &&
     !sprungGesperrt('einheiten');
   const einheitenSprung = !sprungGesperrt('einheiten');
-  const fahrzeugeOffen = !sprungGesperrt('fahrzeuge');
+  // Abweisen entlässt die Fahrzeuge: Freigabe und Schreibrecht Fahrzeuge (LLH-2525).
+  const fahrzeugeOffen = darfZielmodulSchreiben(einsatzQuery.data, 'fahrzeuge', freigaben);
   const uebernahme = useCallback(
     (m: Meldung) => {
       const e = m.einheit_id != null ? offeneUebernahmen.get(m.einheit_id) : undefined;

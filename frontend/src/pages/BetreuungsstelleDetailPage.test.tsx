@@ -809,6 +809,44 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
     expect(screen.queryByRole('region', { name: 'Bedarf' })).toBeNull();
   });
 
+  // „Bedarf anfordern“ legt eine Nachforderung an: der Server fordert dort das Schreibrecht
+  // (LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Nachforderungen: kein „Bedarf anfordern“', async () => {
+    freigaben.wert = freigabenFixture();
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: ['module:betreuung:write', 'module:verpflegung:write'],
+    };
+    server.use(
+      http.get('/api/incidents/1/resource-requests', () =>
+        HttpResponse.json([
+          {
+            id: 21,
+            einsatz_id: 1,
+            art: 'Feldbetten',
+            bezeichnung: 'Feldbetten für die Nacht',
+            anzahl: 40,
+            adressat_kategorie: 'leitstelle',
+            prioritaet: 'normal',
+            status: 'angefordert',
+            angefordert_at: '2026-09-23 09:00:00',
+            erstellt_von_id: 1,
+            erstellt_at: '2026-09-23 09:00:00',
+            ist_offen: true,
+            material_ids: [],
+            zusage_rufnamen: [],
+            betreuungsstelle_id: 8,
+          },
+        ]),
+      ),
+    );
+    renderPage();
+    const paneel = await screen.findByRole('region', { name: 'Bedarf' });
+    expect(await within(paneel).findByRole('link', { name: '40× Feldbetten' })).toBeInTheDocument();
+    expect(within(paneel).queryByRole('link', { name: /Bedarf anfordern/ })).toBeNull();
+  });
+
   it('Verpflegung: Anteil an „in Betreuung“ und Sprung ins Modul', async () => {
     renderPage();
     expect(await screen.findByText(/in Betreuung/)).toHaveTextContent(

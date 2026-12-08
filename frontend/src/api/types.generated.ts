@@ -835,6 +835,12 @@ export interface components {
         AnsichtAuswahl: {
             ansicht: components["schemas"]["Funktionsansicht"];
             /**
+             * @description Die Rechte eines Geräts dieser Ansicht (Schlüssel wie `meine_rechte`). Koppeln geht nur
+             *     innerhalb der eigenen Rechte (`fordere_innerhalb_rechtegrenze`); die Oberfläche sperrt eine
+             *     Ansicht darüber vorab (LLH-2525).
+             */
+            rechte: string[];
+            /**
              * @description Ob die Kopplung die Stelle braucht. `false` mit `stellenart`: die Stelle ist wahlweise,
              *     ohne sie arbeitet das Gerät einsatzweit (Verpflegung, LLH-1048).
              */
@@ -2793,6 +2799,14 @@ export interface components {
             sprechgruppen: components["schemas"]["SprechgruppeAnzeige"][];
             /** @description Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus. */
             status: components["schemas"]["EinheitStatus"];
+            /**
+             * @description Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,
+             *     wie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum
+             *     gebucht, oder sie stammt aus dem Eintreffen am Raum. Dann braucht der Storno das
+             *     Schreibrecht der Bereitstellungsräume; die Oberfläche bietet ihn ohne dieses nicht an.
+             *     Fehlt, wenn nicht.
+             */
+            storno_bucht_aus_raum?: boolean;
             /** Format: int64 */
             typ_id?: number | null;
             typ_label?: string | null;

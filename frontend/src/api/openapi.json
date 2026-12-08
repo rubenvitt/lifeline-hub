@@ -2136,11 +2136,19 @@
         "description": "Eine Ansicht, die die Einsatzleitung koppeln kann, mit der Art ihrer Stelle.",
         "required": [
           "ansicht",
-          "stelle_pflicht"
+          "stelle_pflicht",
+          "rechte"
         ],
         "properties": {
           "ansicht": {
             "$ref": "#/components/schemas/Funktionsansicht"
+          },
+          "rechte": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Die Rechte eines Geräts dieser Ansicht (Schlüssel wie `meine_rechte`). Koppeln geht nur\ninnerhalb der eigenen Rechte (`fordere_innerhalb_rechtegrenze`); die Oberfläche sperrt eine\nAnsicht darüber vorab (LLH-2525)."
           },
           "stelle_pflicht": {
             "type": "boolean",
@@ -6955,6 +6963,10 @@
           "status": {
             "$ref": "#/components/schemas/EinheitStatus",
             "description": "Status der Einheit mit „Seit“ (LFH-609) — abgeleitet oder Handstatus."
+          },
+          "storno_bucht_aus_raum": {
+            "type": "boolean",
+            "description": "Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,\nwie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum\ngebucht, oder sie stammt aus dem Eintreffen am Raum. Dann braucht der Storno das\nSchreibrecht der Bereitstellungsräume; die Oberfläche bietet ihn ohne dieses nicht an.\nFehlt, wenn nicht."
           },
           "typ_id": {
             "type": [

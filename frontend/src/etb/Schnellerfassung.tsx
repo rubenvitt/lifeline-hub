@@ -617,10 +617,12 @@ export default function Schnellerfassung({
   const zeigeSchalter = !berichtigungZu && onWerteBehaltenChange != null;
   const uebernahmeAktiv = zeigeSchalter && werteBehalten;
   /** Typ Meldung oder Lage, nicht in der Berichtigung: nur dann gibt es den Weg in den Eingang.
-      Mitarbeit hat ihn bei Lage nicht: Lage zusammen mit dem Meldungseingang lehnt der Server mit
-      403 ab (LLH-1817), es erzeugte eine Lagemeldung. */
+      Wer in den Meldungen nur erfasst, hat ihn bei Lage nicht: Lage zusammen mit dem
+      Meldungseingang lehnt der Server dann mit 403 ab (LLH-1817, LLH-2525), es erzeugte eine
+      Lagemeldung. */
   const eingangMoeglich =
-    !berichtigungZu && (typ === 'meldung' || (typ === 'lage' && !nurErfassen(einsatz, 'etb')));
+    !berichtigungZu &&
+    (typ === 'meldung' || (typ === 'lage' && !nurErfassen(einsatz, 'meldungen')));
   /** Geht dieser Eintrag in den Meldungseingang? Der Client sendet es immer ausdrücklich. */
   const inMeldungseingang =
     eingangMoeglich &&

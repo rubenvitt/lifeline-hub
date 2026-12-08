@@ -16,7 +16,8 @@ import {
   MODUL_PERSONAL_GESPERRT,
   MODULE_PERSONAL_FAHRZEUGE_GESPERRT,
 } from '../../components/nurAnsicht';
-import { istSprungGesperrt } from '../../einsatz/modulRegistry';
+import { istSprungGesperrt, type ModulKey } from '../../einsatz/modulRegistry';
+import { darfZielmodulSchreiben, type EinsatzSchreibkontext } from '../../einsatz/schreibrecht';
 import { personLabel } from '../../kraefte/einsatzfunktionKern';
 import {
   filterAktive,
@@ -75,13 +76,22 @@ export interface EinheitRechte {
   canEditEinheit: boolean;
   /** Schreiben + Einheiten + Personal: „Im Einsatz frei“ in „Person zuordnen …“. */
   canZuordnenPersonalEinsatz: boolean;
-  /** Schreiben + Einheiten + Personal: „Aus dem Stamm“ in „Person zuordnen …“. */
+  /**
+   * Schreiben + Einheiten + Schreibrecht Personal: „Aus dem Stamm“ und das Anlegen in „Person
+   * zuordnen …“ disponieren im Modul Personal (LLH-2525).
+   */
   canZuordnenPersonalStamm: boolean;
   /** Schreiben + Einheiten + Fahrzeuge: „Im Einsatz frei“ in „Fahrzeug zuordnen …“. */
   canZuordnenFahrzeugEinsatz: boolean;
-  /** Schreiben + Einheiten + Fahrzeuge: „Aus dem Stamm“ in „Fahrzeug zuordnen …“. */
+  /**
+   * Schreiben + Einheiten + Schreibrecht Fahrzeuge: „Aus dem Stamm“ und das Anlegen in „Fahrzeug
+   * zuordnen …“ disponieren im Modul Fahrzeuge (LLH-2525).
+   */
   canZuordnenFahrzeugStamm: boolean;
-  /** Schreiben + Fahrzeuge: „Auf <Funkrufname>“, „Vom Fahrzeug lösen“, FMS-Status. */
+  /**
+   * Schreiben + Schreibrecht Fahrzeuge: „Auf <Funkrufname>“, „Vom Fahrzeug lösen“, FMS-Status
+   * (die Besatzung gehört dem Fahrzeug, LLH-2525).
+   */
   canEditBesatzung: boolean;
   /**
    * Schreiben: „Material zuordnen …“ steht, ohne Freigabe Material gesperrt mit Grund. Bedient
@@ -102,8 +112,9 @@ export interface EinheitRechte {
   /** Freigabe Material: die Materialliste des Einsatzes wird abgefragt (Angebot der Auswahl). */
   hasMaterialListe: boolean;
   /**
-   * Schreiben + Einheiten + Einsatzabschnitte: im Feld „Abschnitt“ einen fehlenden Abschnitt
-   * anlegen (LLH-2410); der Server verlangt für das Anlegen die Freigabe Einsatzabschnitte.
+   * Schreiben + Einheiten + Schreibrecht Einsatzabschnitte: im Feld „Abschnitt“ einen fehlenden
+   * Abschnitt anlegen (LLH-2410); der Server verlangt dafür Freigabe und Schreibrecht
+   * Einsatzabschnitte (LLH-2525).
    */
   canAnlegenAbschnitt: boolean;
 }
@@ -113,28 +124,33 @@ export interface EinheitRechte {
  * Modulfreigaben ab. Die Freigabe heißt im Client `zugriff` (Spec `modul-freigabe`) und kennt kein
  * eigenes Leserecht: „Lesen Personal“ und „Schreiben Personal“ fallen hier in dieselbe Freigabe,
  * das Schreiben selbst trägt `darfSchreiben`. Unbekannt heißt offen, wie `istSprungGesperrt`.
+ * Wege, die in ein anderes Modul schreiben, fragen dazu dessen Schreibrecht im Einsatz `einsatz`
+ * (`darfZielmodulSchreiben`, LLH-2525): eine eigene Rolle kann Einheiten schreiben, ohne Personal
+ * oder Fahrzeuge zu schreiben.
  */
 export function buildEinheitRechte(
   darfSchreiben: boolean,
   freigaben: ModulFreigaben | undefined,
+  einsatz: EinsatzSchreibkontext,
 ): EinheitRechte {
   const isOffen = (key: string) => !istSprungGesperrt(key, freigaben);
+  const schreibt = (ziel: ModulKey) => darfZielmodulSchreiben(einsatz, ziel, freigaben);
   const einheiten = darfSchreiben && isOffen('einheiten');
   const personal = isOffen('personal');
   const fahrzeuge = isOffen('fahrzeuge');
   return {
     canEditEinheit: einheiten,
     canZuordnenPersonalEinsatz: einheiten && personal,
-    canZuordnenPersonalStamm: einheiten && personal,
+    canZuordnenPersonalStamm: einheiten && schreibt('personal'),
     canZuordnenFahrzeugEinsatz: einheiten && fahrzeuge,
-    canZuordnenFahrzeugStamm: einheiten && fahrzeuge,
-    canEditBesatzung: darfSchreiben && fahrzeuge,
+    canZuordnenFahrzeugStamm: einheiten && schreibt('fahrzeuge'),
+    canEditBesatzung: darfSchreiben && schreibt('fahrzeuge'),
     showMaterialAuswahl: darfSchreiben,
     hasPersonalLink: personal,
     hasFahrzeugLink: fahrzeuge,
     hasBesatzung: personal && fahrzeuge,
     hasMaterialListe: isOffen('material'),
-    canAnlegenAbschnitt: einheiten && isOffen('einsatzabschnitte'),
+    canAnlegenAbschnitt: einheiten && schreibt('einsatzabschnitte'),
   };
 }
 

@@ -334,6 +334,45 @@ describe('startliste · Modulsperre (LLH-1815, Aufgabe 1.2)', () => {
 });
 
 /*
+ * Eine eigene Rolle ohne Recht am Ziel eines Punkts (LLH-2525): der offene Punkt steht wie ein
+ * gesperrter, mit dem Grund der Seite und ohne Sprung, den der Server mit 403 abwiese.
+ */
+describe('startliste · Recht am Ziel (LLH-2525)', () => {
+  it('offener Punkt ohne Recht: gesperrt mit Grund, ohne Ziel; die übrigen bleiben offen', () => {
+    const punkte = startliste(quellen({ ohneRecht: { lage: 'ohne Erfassungsrecht in ETB' } }));
+    const p = punkt(punkte, 'lage');
+    expect(p).toMatchObject({ zustand: 'gesperrt', grund: 'ohne Erfassungsrecht in ETB' });
+    expect(p.ziel).toBeUndefined();
+    expect(punkt(punkte, 'einsatzabschnitte')).toMatchObject({ zustand: 'offen' });
+  });
+
+  it('erledigter Punkt ohne Recht bleibt erledigt mit seinem Wert', () => {
+    const p = punkt(
+      startliste(
+        quellen({
+          einsatz: kopf({ einsatzort: 'Deich West', einsatzort_lat: 52, einsatzort_lon: 8 }),
+          ohneRecht: { einsatzort: 'ohne Recht' },
+        }),
+      ),
+      'einsatzort',
+    );
+    expect(p).toMatchObject({ zustand: 'erledigt', wert: 'Deich West' });
+  });
+
+  it('nur Punkte ohne Recht offen: startlisteOffen ist falsch', () => {
+    const punkte = startliste(
+      quellen({
+        einsatz: kopf({ einsatzort: 'Deich West', einsatzleiter: anna }),
+        abschnitte: { zustand: 'daten', daten: [{ id: 1 }] },
+        personal: { zustand: 'daten', daten: [{ id: 3 }] },
+        ohneRecht: { lage: 'ohne Erfassungsrecht in ETB' },
+      }),
+    );
+    expect(startlisteOffen(punkte)).toBe(false);
+  });
+});
+
+/*
  * Review LLH-1815 (Befunde 6, 10): TanStack v5 behält `data`, wenn ein Neuabruf scheitert. Die
  * zuletzt geladenen Daten zählen weiter; „fehler“ heißt nur: nie geladen. Sonst würde ein
  * erledigter Punkt nach einem 502 „unbekannt“ und holte die verschwundene Liste zurück.

@@ -521,9 +521,16 @@ type UhsAufloesung = { uhs: Uhs } | { problem: string };
 
 /**
  * `@`-Suchtext → Unfallhilfsstelle. Nur ein EINDEUTIGER Treffer gilt: zuerst exakt (mit oder
- * ohne „UHS"), dann als Teilwort. Mehrdeutig oder unbekannt → Problem, kein Raten.
+ * ohne „UHS"), dann als Teilwort. Mehrdeutig oder unbekannt → Problem, kein Raten. `gesperrt`
+ * (LLH-2525, `zielmodulGrund`): ohne Schreibrecht in der UHS ist jedes `@` ein Problem mit
+ * diesem Grund — die Anlage mit `uhs_id` lehnte der Server ab.
  */
-export function loeseUhsAuf(suche: string, liste: readonly Uhs[]): UhsAufloesung {
+export function loeseUhsAuf(
+  suche: string,
+  liste: readonly Uhs[],
+  gesperrt?: string,
+): UhsAufloesung {
+  if (gesperrt) return { problem: gesperrt };
   const norm = (s: string) =>
     s
       .toLowerCase()
@@ -544,14 +551,18 @@ type BefehlErgebnis =
 
 /**
  * Befehl + UHS-Liste → Anlage oder Probleme. Leere Eingabe ist KEIN Problem, sondern „noch
- * nichts": `ok: false` ohne Grund.
+ * nichts": `ok: false` ohne Grund. `uhsGesperrt` wie bei {@link loeseUhsAuf}.
  */
-export function loeseBefehl(befehl: PersonBefehl, uhsListe: readonly Uhs[]): BefehlErgebnis {
+export function loeseBefehl(
+  befehl: PersonBefehl,
+  uhsListe: readonly Uhs[],
+  uhsGesperrt?: string,
+): BefehlErgebnis {
   if (befehl.leer) return { ok: false, probleme: [] };
   const probleme = [...befehl.probleme];
   let uhs: Uhs | null = null;
   if (befehl.uhsSuche != null) {
-    const a = loeseUhsAuf(befehl.uhsSuche, uhsListe);
+    const a = loeseUhsAuf(befehl.uhsSuche, uhsListe, uhsGesperrt);
     if ('problem' in a) probleme.push(a.problem);
     else uhs = a.uhs;
   }

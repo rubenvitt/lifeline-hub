@@ -280,6 +280,19 @@ describe('AufnahmePage — UHS-Auftrag (LFH-341 · C6, Befund H38)', () => {
     expect(screen.queryByRole('link', { name: 'Betroffene' })).not.toBeInTheDocument();
   });
 
+  // Eine eigene Rolle ohne Schreibrecht in Unfallhilfsstellen (LLH-2525): die Aufnahme mit
+  // `uhs_id` belegte die UHS, der Server lehnte mit 403 ab. Statt der Maske steht der Grund.
+  it('eigene Rolle ohne Schreibrecht in der UHS: Grund statt Maske', async () => {
+    render(
+      einsatzFixture({ meine_rechte: ['module:personen:write'] }),
+      [],
+      '/einsaetze/1/personen/aufnahme?uhs=7',
+    );
+    const hinweis = await screen.findByRole('status');
+    expect(hinweis).toHaveTextContent('ohne Schreibrecht in Unfallhilfsstellen');
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
   it('erfasst Person und UHS-Eintritt mit genau einem Schreibrequest', async () => {
     let daten: Record<string, unknown> = {};
     const { client } = render(

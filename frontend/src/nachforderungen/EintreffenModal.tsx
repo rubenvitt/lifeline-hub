@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { listeEinheiten } from '../api/einheiten';
 import { listeEinheitTypen } from '../api/einheitTypen';
-import { ladeModulFreigaben } from '../api/einsaetze';
+import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeBr } from '../api/einsatzBereitstellungsraum';
 import { meldeEintreffen } from '../api/nachforderungen';
@@ -17,7 +17,9 @@ import { Select } from '../components/Select';
 import { Feld, Segmentleiste } from '../components/instrument';
 import type { SegmentOption } from '../components/instrument/Segmentleiste';
 import { pflicht } from '../components/pflichtRegel';
+import type { ModulKey } from '../einsatz/modulRegistry';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import { hatModulrecht } from '../einsatz/schreibrecht';
 import {
   bereinigeZeilen,
   bestehendeEinheit,
@@ -110,10 +112,22 @@ export default function EintreffenModal({
     enabled: offen,
   });
   const freigaben = freigabenQuery.data;
-  const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
-  const materialFrei = istKeyFreigegeben('material', freigaben);
-  const raeumeFrei = istKeyFreigegeben('bereitstellungsraeume', freigaben);
-  const abschnitteFrei = istKeyFreigegeben('einsatzabschnitte', freigaben);
+  // Die Rechte des Einsatzes, wie die öffnende Seite sie geladen hat: nur aus dem Cache (Muster
+  // `SprechgruppenPicker`), kein eigener Abruf.
+  const einsatzQuery = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+    enabled: false,
+  });
+  const einsatz = einsatzQuery.data;
+  // Jede Handlung schreibt in ihr Zielmodul: Freigabe und Schreibrecht dort (LLH-2525, Server
+  // `nachforderung::eintreffen`). Solange der Einsatz lädt, gilt das Recht als offen.
+  const frei = (modul: ModulKey) =>
+    istKeyFreigegeben(modul, freigaben) && (einsatz == null || hatModulrecht(einsatz, modul));
+  const einheitenFrei = frei('einheiten');
+  const materialFrei = frei('material');
+  const raeumeFrei = frei('bereitstellungsraeume');
+  const abschnitteFrei = frei('einsatzabschnitte');
   const einheitenQuery = useQuery({
     queryKey: einsatzKeys.einheiten(einsatzId),
     queryFn: () => listeEinheiten(einsatzId),

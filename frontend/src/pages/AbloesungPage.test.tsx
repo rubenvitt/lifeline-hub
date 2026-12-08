@@ -2360,3 +2360,293 @@ describe('AbloesungPage — Helfer im Schichtplan (Change y106s29r, Spec kraefte
     expect(screen.queryByRole('button', { name: 'Ole Lesend bearbeiten' })).toBeNull();
   });
 });
+
+/**
+ * LLH-2525: Eine eigene Rolle mit Schreibrecht nur in der Ablösung sieht im Vollzug keine Option,
+ * die der Server mit 403 ablehnt (`routes/abloesung.rs`, `vollziehen`): Besatzungswechsel und
+ * Abschnittsübergabe schreiben in Einheiten, die Übernahme laut Plan in Personal, der Verbleib im
+ * Raum in Bereitstellungsräume.
+ */
+describe('AbloesungPage — Vollzug ohne Schreibrecht im Zielmodul (LLH-2525)', () => {
+  const MIT_ABSCHNITT = [
+    {
+      id: 11,
+      name: 'Florian 1',
+      abschnitt_id: 7,
+      abschnitt_name: 'Deichwache Nord',
+      personal_mitglieder: [{ ep_id: 20, name: 'Anna Alt', ist_fuehrer: false }],
+    },
+    { id: 12, name: 'Florian 2', abschnitt_id: null },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(1440);
+    freigaben.wert = freigabenFixture();
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Hochwasser',
+      status: 'aktiv',
+      meine_rolle: null as unknown as string,
+      meine_rechte: ['module:abloesung:write'],
+    };
+    einheiten.wert = MIT_ABSCHNITT;
+    listeEinheitenPerioden.mockResolvedValue([]);
+    listeEinsatzPersonal.mockResolvedValue([]);
+    listeBr.mockResolvedValue([{ id: 4, bezeichnung: 'BR Sportplatz', abrufe: [] }]);
+    fetchEinsatzSchichtmodell.mockResolvedValue({ vorwarnung_minuten: 30, laufende_schichten: 0 });
+    listeAbloesungVorgaben.mockResolvedValue([]);
+    // Ohne Blöcke öffnet die Seite „Laufend“; die Attrappe eines früheren Satzes bliebe sonst.
+    fetchSchichtplan.mockResolvedValue({ bloecke: [], helfer: [], wechsel: [] });
+  });
+  afterEach(() => {
+    einheiten.wert = undefined;
+  });
+
+  it('nur Ablösung: Besatzungswechsel, Abschnitt übergeben und Raum gesperrt mit Grund', async () => {
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(-12),
+        abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2', untereinheiten: [] }],
+      }),
+    ]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const wechsel = within(dialog).getByRole('radio', { name: 'Besatzungswechsel' });
+    await waitFor(() => expect(wechsel).toHaveAttribute('aria-disabled', 'true'));
+    expect(dialog.querySelector('[data-lfh="vollzug-besatzung-gesperrt"]')).toHaveTextContent(
+      'ohne Schreibrecht in Einheiten',
+    );
+    const uebergabe = await within(dialog).findByRole('checkbox', { name: /Abschnitt übergeben/ });
+    expect(uebergabe).toBeDisabled();
+    expect(uebergabe).not.toBeChecked();
+    expect(uebergabe).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
+    const danach = within(dialog).getByRole('combobox', { name: 'Danach' });
+    await waitFor(() =>
+      expect(danach).toHaveAccessibleDescription('ohne Schreibrecht in Bereitstellungsräume'),
+    );
+    await userEvent.click(danach);
+    expect(document.querySelector('.ant-select-item-option[title*="BR Sportplatz"]')).toBeNull();
+  });
+
+  it('mit Einheiten und Bereitstellungsräumen: Übergabe und Raum wählbar wie bisher', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rechte: [
+        'module:abloesung:write',
+        'module:einheiten:write',
+        'module:bereitstellungsraeume:write',
+      ],
+    };
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(-12),
+        abloeser: [{ einheit_id: 12, einheit_name: 'Florian 2', untereinheiten: [] }],
+      }),
+    ]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const uebergabe = await within(dialog).findByRole('checkbox', { name: /Abschnitt übergeben/ });
+    expect(uebergabe).toBeEnabled();
+    expect(within(dialog).getByRole('radio', { name: 'Besatzungswechsel' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(dialog.querySelector('[data-lfh="vollzug-raum-gesperrt"]')).toBeNull();
+  });
+
+  it('laut Plan mit Übernahme ohne Schreibrecht in Personal: „Laut Plan“ gesperrt mit Grund', async () => {
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rechte: ['module:abloesung:write', 'module:einheiten:write'],
+    };
+    laufendLiefert([
+      schicht({
+        id: 1,
+        faellig_at: inMinuten(10),
+        faellig_laut_plan: true,
+        plan_folgeblock: { id: 40, von: inMinuten(10), bis: inMinuten(130), personen: 1 },
+      }),
+    ]);
+    ladePlanVorlage.mockResolvedValue({
+      folgeblock_id: 40,
+      wechsel_at: inMinuten(10),
+      kommen: [{ plan_helfer_id: 9, name: 'Cem', einheit_id: 11 }],
+      bleiben: [],
+      gehen: [{ personal_id: 20, name: 'Anna Alt' }],
+      fehlen: [],
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ablösung vollziehen' }));
+    const dialog = await screen.findByRole('dialog');
+    const lautPlan = await within(dialog).findByRole('radio', { name: 'Laut Plan' });
+    await waitFor(() => expect(lautPlan).toHaveAttribute('aria-disabled', 'true'));
+    expect(lautPlan).not.toBeChecked();
+    expect(dialog.querySelector('[data-lfh="vollzug-besatzung-gesperrt"]')).toHaveTextContent(
+      'ohne Schreibrecht in Personal',
+    );
+    // Der Besatzungswechsel ohne Übernahme bleibt: er schreibt nur in Einheiten.
+    expect(within(dialog).getByRole('radio', { name: 'Besatzungswechsel' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+});
+
+/**
+ * LLH-2525: Der Schichtplan schreibt an einer Einheit oder UHS in deren Modul und mit Personen in
+ * Personal (`routes/abloesung_schichtplan.rs`, `fordere_posten_modul`, Personal bei `personen`,
+ * Helfer, Wechsel, Einlesen). Eine eigene Rolle ohne diese Rechte liest die Zeilen, bearbeitet sie
+ * aber nicht; was ganz am Zielrecht hängt, fehlt.
+ */
+describe('AbloesungPage — Schichtplan ohne Schreibrecht im Zielmodul (LLH-2525)', () => {
+  const block = (
+    id: number,
+    posten: Record<string, unknown>,
+    personen: unknown[] = [],
+  ): Record<string, unknown> => ({
+    id,
+    von: inMinuten(-30),
+    bis: inMinuten(90),
+    posten: { aufgeloest: false, ...posten },
+    befunde: [],
+    offene_anforderungen: [],
+    offene_plaetze: 0,
+    personen,
+    personen_anzahl: personen.length,
+    soll_anzahl: null,
+    version: 1,
+  });
+  const ANNA = {
+    art: 'stamm',
+    personal_id: 50,
+    name: 'Anna Alt',
+    befunde: [],
+    im_einsatz: true,
+    qualifikationen: [],
+  };
+  const PLAN = {
+    bloecke: [
+      block(1, { art: 'einheit', einheit_id: 11, bezeichnung: 'Florian 1' }, [ANNA]),
+      block(2, { art: 'einheit', einheit_id: 12, bezeichnung: 'Florian 2' }),
+      block(3, { art: 'pause', bezeichnung: null }, [ANNA]),
+    ],
+    grenzwerte: {
+      max_dienst_eigen: false,
+      max_dienst_minuten: 720,
+      min_ruhe_eigen: false,
+      min_ruhe_minuten: 600,
+    },
+    helfer: [{ id: 33, name: 'Ole Lesend', qualifikationen: [] }],
+    wechsel: [],
+  };
+  const rechte = (r: string[]) => {
+    einsatz.wert = { ...einsatz.wert, meine_rolle: null as unknown as string, meine_rechte: r };
+  };
+  const raster = () => screen.findByRole('region', { name: 'Schichtplan' });
+  const oeffneBlock = async (name: RegExp, titel: string) => {
+    await userEvent.click(await within(await raster()).findByRole('button', { name }));
+    return screen.findByRole('dialog', { name: titel });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setzeViewportBreite(1440);
+    freigaben.wert = freigabenFixture();
+    einsatz.wert = {
+      id: 1,
+      bezeichnung: 'Stadtfest',
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+      einsatzart: 'sanitaetsdienst',
+      begonnen_at: inMinuten(-120),
+    } as typeof einsatz.wert;
+    einheiten.wert = undefined;
+    laufendLiefert([]);
+    listeEinheitenPerioden.mockResolvedValue([]);
+    listeEinsatzPersonal.mockResolvedValue([]);
+    fetchEinsatzSchichtmodell.mockResolvedValue({ vorwarnung_minuten: 30, laufende_schichten: 0 });
+    listeAbloesungVorgaben.mockResolvedValue([
+      { abschnitt_id: 7, abschnitt_name: 'Deichwache Nord', rhythmus_minuten: 360 },
+    ]);
+    fetchSchichtplan.mockResolvedValue(PLAN);
+  });
+
+  it('nur Ablösung: Einheiten-Zeilen nur lesbar, Posten ohne sie, Personen gesperrt, kein Einlesen', async () => {
+    rechte(['module:abloesung:write']);
+    renderPage();
+    await raster();
+    // Einlesen teilt Personal ein: ohne Schreibrecht dort fehlt der Eintrag.
+    await userEvent.click(screen.getByRole('button', { name: /^Mehr zum/ }));
+    await warteAufMenueFokus();
+    expect(
+      within(offenesMenue())
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['Blöcke erzeugen']);
+    await userEvent.keyboard('{Escape}');
+
+    // Ein Block an einer Einheit: lesbar, aber nicht zu ändern, zu kopieren oder zu löschen.
+    const dialog = await oeffneBlock(/^Florian 1 /, 'Block Florian 1');
+    expect(within(dialog).getByText('ohne Schreibrecht in Einheiten')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Block löschen' })).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Als nächsten Block kopieren' }),
+    ).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // „Block anlegen“: nur die Pause zur Wahl, der Grund unter dem Posten; Personen gesperrt.
+    await userEvent.click(screen.getByRole('button', { name: 'Block anlegen' }));
+    const anlegen = await screen.findByRole('dialog', { name: 'Block anlegen' });
+    expect(within(anlegen).getByText('ohne Schreibrecht in Einheiten')).toBeInTheDocument();
+    expect(within(anlegen).getByText('ohne Schreibrecht in Personal')).toBeInTheDocument();
+    await userEvent.click(within(anlegen).getByRole('combobox', { name: 'Posten' }));
+    const optionen = [...document.querySelectorAll('.ant-select-item-option')].map(
+      (o) => o.textContent,
+    );
+    expect(optionen).toEqual(['Pause']);
+  });
+
+  it('nur Ablösung: die Helferliste lässt nur lesen', async () => {
+    rechte(['module:abloesung:write']);
+    renderPage();
+    await raster();
+    await userEvent.click(screen.getByRole('button', { name: 'Helfer' }));
+    expect(await screen.findByText('Ole Lesend')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Helfer anlegen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ole Lesend bearbeiten' })).toBeNull();
+  });
+
+  it('ohne Schreibrecht in Personal: einen belegten Block löscht nur, wer Personal darf', async () => {
+    rechte(['module:abloesung:write', 'module:einheiten:write']);
+    renderPage();
+    const belegt = await oeffneBlock(/^Florian 1 /, 'Block Florian 1');
+    expect(within(belegt).getByRole('button', { name: 'Speichern' })).toBeEnabled();
+    expect(within(belegt).queryByRole('button', { name: 'Block löschen' })).toBeNull();
+    expect(within(belegt).getByText('ohne Schreibrecht in Personal')).toBeInTheDocument();
+    await userEvent.click(within(belegt).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const leer = await oeffneBlock(/^Florian 2 /, 'Block Florian 2');
+    expect(within(leer).getByRole('button', { name: 'Block löschen' })).toBeInTheDocument();
+  });
+
+  it('der Wechsel in der Pause braucht das Schreibrecht in Personal', async () => {
+    rechte(['module:abloesung:write', 'module:einheiten:write']);
+    renderPage();
+    const ohne = await oeffneBlock(/^Pause /, 'Block Pause');
+    expect(within(ohne).queryByRole('button', { name: 'Wechsel vollziehen' })).toBeNull();
+  });
+
+  it('mit Schreibrecht in Personal steht der Wechsel in der Pause', async () => {
+    renderPage();
+    const mit = await oeffneBlock(/^Pause /, 'Block Pause');
+    expect(within(mit).getByRole('button', { name: 'Wechsel vollziehen' })).toBeInTheDocument();
+  });
+});

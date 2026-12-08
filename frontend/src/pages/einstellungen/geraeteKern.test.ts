@@ -18,12 +18,18 @@ const JETZT = dayjs('2026-10-04T12:00:00Z');
 describe('geraeteKern (LFH-892)', () => {
   it('nimmt die Stellenart aus der Übersicht des Servers', () => {
     const ansichten = [
-      { ansicht: 'uhs-tablet' as const, stellenart: 'uhs' as const, stelle_pflicht: true },
-      { ansicht: 'lagemonitor' as const, stellenart: null, stelle_pflicht: false },
+      {
+        ansicht: 'uhs-tablet' as const,
+        stellenart: 'uhs' as const,
+        stelle_pflicht: true,
+        rechte: [],
+      },
+      { ansicht: 'lagemonitor' as const, stellenart: null, stelle_pflicht: false, rechte: [] },
       {
         ansicht: 'verpflegung' as const,
         stellenart: 'verpflegungsstelle' as const,
         stelle_pflicht: false,
+        rechte: [],
       },
     ];
     expect(stellenFeldVon(ansichten, 'uhs-tablet')).toEqual({ art: 'uhs', pflicht: true });

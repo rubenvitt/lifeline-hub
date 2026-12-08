@@ -3,11 +3,13 @@ import { rechteFuer } from '../test/rechte';
 import {
   einsatzRechteGrund,
   fehlendesRechtGrund,
+  MODUL_EINHEITEN_GESPERRT,
   MODUL_PERSONAL_GESPERRT,
   MODULE_PERSONAL_FAHRZEUGE_GESPERRT,
   modulSperre,
   NUR_ADMIN,
   NUR_ERFASSEN,
+  zielmodulGrund,
 } from './nurAnsicht';
 
 const spiegel = {
@@ -102,6 +104,39 @@ describe('modulSperre (LLH-1462)', () => {
     expect(modulSperre(['Personal', 'Fahrzeuge'])).toBe(MODULE_PERSONAL_FAHRZEUGE_GESPERRT);
     expect(modulSperre(['Einheiten', 'Personal', 'Fahrzeuge'])).toBe(
       'Module Einheiten, Personal und Fahrzeuge gesperrt',
+    );
+  });
+});
+
+describe('zielmodulGrund (LLH-2525)', () => {
+  const nurAbloesung = { meine_rechte: ['module:abloesung:write'] };
+
+  it('nennt zuerst die gesperrte Freigabe, dann das fehlende Recht', () => {
+    const gesperrt = { einheiten: { zugriff: false } } as unknown as Parameters<
+      typeof zielmodulGrund
+    >[2];
+    expect(zielmodulGrund(nurAbloesung, 'einheiten', gesperrt)).toBe(MODUL_EINHEITEN_GESPERRT);
+    expect(zielmodulGrund(nurAbloesung, 'einheiten', undefined)).toBe(
+      'ohne Schreibrecht in Einheiten',
+    );
+  });
+
+  it('lässt das Ziel offen, solange der Einsatz noch lädt', () => {
+    expect(zielmodulGrund(undefined, 'einheiten', undefined)).toBeUndefined();
+    expect(zielmodulGrund(null, 'einheiten', undefined)).toBeUndefined();
+  });
+
+  it('ist offen mit dem Recht im Ziel', () => {
+    const mitEinheiten = { meine_rechte: ['module:einheiten:write'] };
+    expect(zielmodulGrund(mitEinheiten, 'einheiten', undefined)).toBeUndefined();
+  });
+
+  it('kennt die Stufe Erfassen', () => {
+    const erfasst = { meine_rechte: ['module:meldungen:record'] };
+    expect(zielmodulGrund(erfasst, 'meldungen', undefined, 'record')).toBeUndefined();
+    expect(zielmodulGrund(erfasst, 'meldungen', undefined)).toBe('ohne Schreibrecht in Meldungen');
+    expect(zielmodulGrund(nurAbloesung, 'meldungen', undefined, 'record')).toBe(
+      'ohne Erfassungsrecht in Meldungen',
     );
   });
 });

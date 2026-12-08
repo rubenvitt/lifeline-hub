@@ -8,6 +8,8 @@ import type {
   ModulFreigaben,
   Personal,
 } from '../../api/types';
+import { einsatzFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
 import {
   besatzungGrund,
   buildBesatzungMittel,
@@ -61,6 +63,8 @@ function freigaben(gesperrt: string[] = []): ModulFreigaben {
   ) as unknown as ModulFreigaben;
 }
 
+const LEITUNG = einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') });
+
 const ALLES: EinheitRechte = {
   canEditEinheit: true,
   canZuordnenPersonalEinsatz: true,
@@ -79,15 +83,15 @@ const ALLES: EinheitRechte = {
 /** Die Tabelle aus design.md D6, Zeile für Zeile. */
 describe('buildEinheitRechte (design.md D6)', () => {
   it('mit Schreibrecht und allen Freigaben ist alles offen', () => {
-    expect(buildEinheitRechte(true, freigaben())).toEqual(ALLES);
+    expect(buildEinheitRechte(true, freigaben(), LEITUNG)).toEqual(ALLES);
   });
 
   it('unbekannte Freigaben heißen offen (wie `istSprungGesperrt`)', () => {
-    expect(buildEinheitRechte(true, undefined)).toEqual(ALLES);
+    expect(buildEinheitRechte(true, undefined, LEITUNG)).toEqual(ALLES);
   });
 
   it('Beobachter: kein Bedienelement, nur die Links in freigegebene Module', () => {
-    expect(buildEinheitRechte(false, freigaben())).toEqual({
+    expect(buildEinheitRechte(false, freigaben(), LEITUNG)).toEqual({
       ...Object.fromEntries(Object.keys(ALLES).map((k) => [k, false])),
       hasPersonalLink: true,
       hasFahrzeugLink: true,
@@ -97,7 +101,7 @@ describe('buildEinheitRechte (design.md D6)', () => {
   });
 
   it('Personal gesperrt: kein Zuordnen von Personen, kein Link dorthin, der Rest bleibt', () => {
-    expect(buildEinheitRechte(true, freigaben(['personal']))).toEqual({
+    expect(buildEinheitRechte(true, freigaben(['personal']), LEITUNG)).toEqual({
       ...ALLES,
       canZuordnenPersonalEinsatz: false,
       canZuordnenPersonalStamm: false,
@@ -107,7 +111,7 @@ describe('buildEinheitRechte (design.md D6)', () => {
   });
 
   it('Fahrzeuge gesperrt: kein Zuordnen von Fahrzeugen, keine Besatzung, kein Link dorthin', () => {
-    expect(buildEinheitRechte(true, freigaben(['fahrzeuge']))).toEqual({
+    expect(buildEinheitRechte(true, freigaben(['fahrzeuge']), LEITUNG)).toEqual({
       ...ALLES,
       canZuordnenFahrzeugEinsatz: false,
       canZuordnenFahrzeugStamm: false,
@@ -118,14 +122,14 @@ describe('buildEinheitRechte (design.md D6)', () => {
   });
 
   it('Material gesperrt: keine Materialliste, die Auswahl steht gesperrt (Bedienung fällt weg)', () => {
-    expect(buildEinheitRechte(true, freigaben(['material']))).toEqual({
+    expect(buildEinheitRechte(true, freigaben(['material']), LEITUNG)).toEqual({
       ...ALLES,
       hasMaterialListe: false,
     });
   });
 
   it('Einsatzabschnitte gesperrt: der Abschnitt lässt sich wählen, aber nicht anlegen (LLH-2410)', () => {
-    expect(buildEinheitRechte(true, freigaben(['einsatzabschnitte']))).toEqual({
+    expect(buildEinheitRechte(true, freigaben(['einsatzabschnitte']), LEITUNG)).toEqual({
       ...ALLES,
       canAnlegenAbschnitt: false,
     });
@@ -133,7 +137,7 @@ describe('buildEinheitRechte (design.md D6)', () => {
 
   /** LLH-1225 D9: der Ort gehört dem Material, das Einheitenrecht zählt dafür nicht. */
   it('Einheiten gesperrt: alles, was die Einheit schreibt, fällt weg; Besatzung, Material und Links bleiben', () => {
-    expect(buildEinheitRechte(true, freigaben(['einheiten']))).toEqual({
+    expect(buildEinheitRechte(true, freigaben(['einheiten']), LEITUNG)).toEqual({
       ...Object.fromEntries(Object.keys(ALLES).map((k) => [k, false])),
       canEditBesatzung: true,
       showMaterialAuswahl: true,
@@ -145,20 +149,53 @@ describe('buildEinheitRechte (design.md D6)', () => {
   });
 });
 
+/**
+ * Eine eigene Rolle, die Einheiten schreibt, aber nicht Personal, Fahrzeuge oder Einsatzabschnitte
+ * (LLH-2525): „Aus dem Stamm“ disponiert im Modul der Kraft, die Besatzung schreibt am Fahrzeug,
+ * ein neuer Abschnitt im Modul Einsatzabschnitte. Der Server lehnt diese Wege ohne Recht mit 403
+ * ab; die Wege im Einsatz bleiben (sie schreiben die Einheit).
+ */
+describe('buildEinheitRechte mit eigener Rolle (LLH-2525)', () => {
+  const nurEinheiten = einsatzFixture({
+    meine_rolle: null,
+    meine_rechte: ['module:einheiten:write'],
+  });
+
+  it('ohne Schreibrecht in Personal, Fahrzeugen und Einsatzabschnitten: nur die Wege der Einheit', () => {
+    expect(buildEinheitRechte(true, freigaben(), nurEinheiten)).toEqual({
+      ...ALLES,
+      canZuordnenPersonalStamm: false,
+      canZuordnenFahrzeugStamm: false,
+      canEditBesatzung: false,
+      canAnlegenAbschnitt: false,
+    });
+  });
+
+  it('mit Schreibrecht in Personal: „Aus dem Stamm“ für Personen, nicht für Fahrzeuge', () => {
+    const mitPersonal = einsatzFixture({
+      meine_rolle: null,
+      meine_rechte: ['module:einheiten:write', 'module:personal:write'],
+    });
+    const rechte = buildEinheitRechte(true, freigaben(), mitPersonal);
+    expect(rechte.canZuordnenPersonalStamm).toBe(true);
+    expect(rechte.canZuordnenFahrzeugStamm).toBe(false);
+  });
+});
+
 describe('besatzungGrund (design.md D5)', () => {
   it('nennt jedes gesperrte Modul der Besatzung, sonst nichts', () => {
-    expect(besatzungGrund(buildEinheitRechte(true, freigaben()))).toBeNull();
-    expect(besatzungGrund(buildEinheitRechte(true, freigaben(['personal'])))).toBe(
+    expect(besatzungGrund(buildEinheitRechte(true, freigaben(), LEITUNG))).toBeNull();
+    expect(besatzungGrund(buildEinheitRechte(true, freigaben(['personal']), LEITUNG))).toBe(
       'Modul Personal gesperrt',
     );
-    expect(besatzungGrund(buildEinheitRechte(true, freigaben(['fahrzeuge'])))).toBe(
+    expect(besatzungGrund(buildEinheitRechte(true, freigaben(['fahrzeuge']), LEITUNG))).toBe(
       'Modul Fahrzeuge gesperrt',
     );
-    expect(besatzungGrund(buildEinheitRechte(true, freigaben(['personal', 'fahrzeuge'])))).toBe(
-      'Module Personal und Fahrzeuge gesperrt',
-    );
+    expect(
+      besatzungGrund(buildEinheitRechte(true, freigaben(['personal', 'fahrzeuge']), LEITUNG)),
+    ).toBe('Module Personal und Fahrzeuge gesperrt');
     // Der Beobachter sieht die Besatzung, er bedient sie nur nicht.
-    expect(besatzungGrund(buildEinheitRechte(false, freigaben()))).toBeNull();
+    expect(besatzungGrund(buildEinheitRechte(false, freigaben(), LEITUNG))).toBeNull();
   });
 });
 
@@ -422,7 +459,7 @@ describe('visibleBesatzungRows', () => {
   const fahrzeuge = [{ id: 30, funkrufname: '83-1', einheit_id: 10 } as EinsatzFahrzeug];
 
   it('mit Besatzung: die Personen auf dem Fahrzeug und ohne Fahrzeug, die Fahrzeuge', () => {
-    const rechte = buildEinheitRechte(true, freigaben());
+    const rechte = buildEinheitRechte(true, freigaben(), LEITUNG);
     const rows = visibleBesatzungRows(
       zug,
       buildBesatzungMittel(zug, [zug], personal, fahrzeuge, rechte),
@@ -438,7 +475,7 @@ describe('visibleBesatzungRows', () => {
   });
 
   it('ohne Freigabe Personal: flach aus dem DTO', () => {
-    const rechte = buildEinheitRechte(true, freigaben(['personal']));
+    const rechte = buildEinheitRechte(true, freigaben(['personal']), LEITUNG);
     expect(buildBesatzungMittel(zug, [zug], personal, fahrzeuge, rechte)).toBeNull();
     const rows = visibleBesatzungRows(zug, null);
     expect([...rows.personen.keys()]).toEqual([1, 2]);
@@ -447,7 +484,7 @@ describe('visibleBesatzungRows', () => {
 
   it('ohne Mitglieder im DTO: keine Zeile, auch wenn die Listen noch eine führen', () => {
     const leer = { ...zug, personal_mitglieder: [], fahrzeug_mitglieder: [] } as Einheit;
-    const rechte = buildEinheitRechte(true, freigaben());
+    const rechte = buildEinheitRechte(true, freigaben(), LEITUNG);
     const rows = visibleBesatzungRows(
       leer,
       buildBesatzungMittel(leer, [leer], personal, fahrzeuge, rechte),

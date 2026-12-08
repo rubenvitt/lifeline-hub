@@ -23,6 +23,7 @@ import {
   darfOriginalLaden,
   darfVerwaltung,
   darfZielmodulBeantragen,
+  darfZielmodulErfassen,
   darfZielmodulSchreiben,
   darfZugriffVerwalten,
   fuehrtHier,
@@ -210,6 +211,31 @@ describe('darfZielmodulSchreiben (Querwege, LLH-2282)', () => {
       false,
     );
     expect(darfZielmodulSchreiben({ ...mit('einsatzleitung'), spiegel }, 'etb', undefined)).toBe(
+      false,
+    );
+  });
+});
+
+describe('darfZielmodulErfassen (RTW anfordern, LLH-2525)', () => {
+  // Ein Handy der Einheit erfasst nur in Meldungen, schreibt dort aber nicht.
+  const erfasstMeldungen = { status: 'aktiv' as const, meine_rechte: ['module:meldungen:record'] };
+
+  it('genügt das Erfassungsrecht im Ziel', () => {
+    expect(darfZielmodulErfassen(erfasstMeldungen, 'meldungen', undefined)).toBe(true);
+    expect(darfZielmodulErfassen(mit('fuehrungspersonal'), 'meldungen', undefined)).toBe(true);
+  });
+
+  it('verlangt ein Recht im Ziel, nicht in irgendeinem Modul', () => {
+    const nurPersonen = { status: 'aktiv' as const, meine_rechte: ['module:personen:write'] };
+    expect(darfZielmodulErfassen(nurPersonen, 'meldungen', undefined)).toBe(false);
+  });
+
+  it('verlangt die Freigabe des Ziels und sperrt am Spiegel', () => {
+    const gesperrt = { meldungen: { zugriff: false } } as unknown as Parameters<
+      typeof darfZielmodulErfassen
+    >[2];
+    expect(darfZielmodulErfassen(erfasstMeldungen, 'meldungen', gesperrt)).toBe(false);
+    expect(darfZielmodulErfassen({ ...erfasstMeldungen, spiegel }, 'meldungen', undefined)).toBe(
       false,
     );
   });

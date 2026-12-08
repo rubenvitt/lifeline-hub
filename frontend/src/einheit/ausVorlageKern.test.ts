@@ -32,7 +32,11 @@ import {
   zeilenSchluessel,
   zusammenfassung,
   zustandWort,
+  ohneGesperrteTeile,
+  vorlageSperren,
 } from './ausVorlageKern';
+import { freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 const fz = (fahrzeug_id: number, funkrufname: string, extra: Partial<VorschauFahrzeug> = {}) =>
   ({ fahrzeug_id, funkrufname, fahrzeugtyp: null, zustand: 'neu', ...extra }) as VorschauFahrzeug;
@@ -491,5 +495,74 @@ describe('Material der Vorlage (LLH-1261, D3, D4, D8)', () => {
       ],
     });
     expect(gruendeJeZeile(fehler).get(zeilenSchluessel('material', 21))).toBe('schon im Einsatz');
+  });
+});
+
+/**
+ * Teile, die der Server ohne Schreibrecht im Modul ablehnt (LLH-2525, `einsatz_einheit::aus_vorlage`:
+ * Fahrzeuge, Personal, Material je nur, wenn welche mitkommen). Eine gesperrte Freigabe meldet die
+ * Vorschau selbst (`*_gesperrt`); das fehlende Recht prüft die Oberfläche.
+ */
+describe('vorlageSperren und ohneGesperrteTeile (LLH-2525)', () => {
+  const nurEinheiten = { meine_rechte: ['module:einheiten:write'] };
+
+  it('mitgelieferte Rolle: nichts gesperrt', () => {
+    expect(
+      vorlageSperren(
+        sanitaetszug(),
+        { meine_rechte: rechteFuer('einsatzleitung') },
+        freigabenFixture(),
+      ),
+    ).toEqual({});
+  });
+
+  it('eigene Rolle nur mit Einheiten: Fahrzeuge und Personal gesperrt, Material ohne Zeilen nicht', () => {
+    expect(vorlageSperren(sanitaetszug(), nurEinheiten, freigabenFixture())).toEqual({
+      fahrzeuge: 'ohne Schreibrecht in Fahrzeuge',
+      personal: 'ohne Schreibrecht in Personal',
+    });
+  });
+
+  it('die gesperrte Freigabe der Vorschau nennt das Modul', () => {
+    const v = { ...sanitaetszug(), material_gesperrt: true };
+    expect(
+      vorlageSperren(v, { meine_rechte: rechteFuer('einsatzleitung') }, freigabenFixture()),
+    ).toEqual({ material: 'Modul Material gesperrt' });
+  });
+
+  it('wer nur liest (`null`), sieht nur die gesperrte Freigabe der Vorschau', () => {
+    expect(vorlageSperren(sanitaetszug(), null, freigabenFixture())).toEqual({});
+    const v = { ...sanitaetszug(), personal_gesperrt: true };
+    expect(vorlageSperren(v, null, freigabenFixture())).toEqual({
+      personal: 'Modul Personal gesperrt',
+    });
+  });
+
+  it('ein gesperrter Teil verliert seine Zeilen und geht nicht hinaus', () => {
+    const v = ohneGesperrteTeile(sanitaetszug(), { fahrzeuge: 'ohne Schreibrecht in Fahrzeuge' });
+    expect(v.fahrzeuge_gesperrt).toBe(true);
+    expect(v.personal_gesperrt).toBe(false);
+    expect(v.knoten.every((k) => k.fahrzeuge.length === 0)).toBe(true);
+    expect(v.knoten.flatMap((k) => k.personal)).toHaveLength(6);
+    // Alle Personen gewählt (ihre Vorgabe ist aus, D4).
+    const vorgabe = reconcileWahl(LEERE_WAHL, v);
+    const wahl = {
+      ...vorgabe,
+      personal: new Map([...vorgabe.personal].map(([id, e]) => [id, { ...e, an: true }])),
+    };
+    const anfrage = buildAnfrage({
+      vorlageId: 1,
+      name: 'Zug',
+      abschnittId: null,
+      vorschau: v,
+      wahl,
+    });
+    expect(anfrage.fahrzeuge).toEqual([]);
+    expect(anfrage.personal).toHaveLength(6);
+  });
+
+  it('ohne Sperre bleibt die Vorschau dieselbe', () => {
+    const v = sanitaetszug();
+    expect(ohneGesperrteTeile(v, {})).toBe(v);
   });
 });

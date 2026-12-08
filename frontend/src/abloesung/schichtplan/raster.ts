@@ -35,6 +35,12 @@ export interface RasterZeile {
    * (LLH-1604, `zeilenSchleuse.ts`). In ihr wird nichts angelegt und nichts abgelegt.
    */
   entfallen?: boolean;
+  /**
+   * Grund, warum in dieser Zeile nichts geschrieben wird (LLH-2525): ihr Posten gehört einem Modul
+   * ohne Freigabe oder Schreibrecht („ohne Schreibrecht in Einheiten“). Ihre Blöcke bleiben lesbar;
+   * nichts wird in ihr angelegt, verschoben, abgelegt oder gelöscht.
+   */
+  gesperrt?: string;
 }
 
 /** Titel einer Zeile; eine entfallene trägt den Zusatz (LLH-1604). */
@@ -158,7 +164,8 @@ export function zugStand(zug: Zug, zeit: number, zeileUnterZeiger: string | null
   }
 }
 
-export type ZugPruefung = 'ok' | 'zu-kurz' | 'ueberschneidung' | 'keine-zeile' | 'unveraendert';
+export type ZugPruefung =
+  'ok' | 'zu-kurz' | 'ueberschneidung' | 'keine-zeile' | 'gesperrt' | 'unveraendert';
 
 /**
  * Darf der Stand eines Zugs geschrieben werden? Der Server prüft dasselbe (400/422); das Raster
@@ -178,6 +185,8 @@ export function pruefeZug(
   const zeile = zeilen.find((z) => z.schluessel === stand.zeile);
   // Eine entfallene Zeile hält nur die Schleuse (LLH-1604): ihren Posten gibt es nicht mehr.
   if (!zeile || zeile.entfallen) return 'keine-zeile';
+  // Ohne Schreibrecht im Modul des Postens lehnte der Server ab (LLH-2525).
+  if (zeile.gesperrt != null) return 'gesperrt';
   if (stand.bis - stand.von < MINDEST_MS) return 'zu-kurz';
   const alsKopie = kopie && zug.art === 'verschieben';
   if (zug.art !== 'anlegen' && !alsKopie) {

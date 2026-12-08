@@ -104,6 +104,18 @@ describe('useBlockMenue', () => {
     expect(o.onWechsel).toHaveBeenCalledWith(block(1));
   });
 
+  it('ein Block, der nicht geschrieben wird, trägt kein Menü (LLH-2525)', () => {
+    zeigeProbe({ schreibbar: () => false });
+    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Block löschen …' })).toBeNull();
+  });
+
+  it('ein Block, der nicht gelöscht wird, trägt kein Löschen (LLH-2525)', () => {
+    zeigeProbe({ loeschbar: () => false });
+    expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Block löschen …' })).toBeNull();
+  });
+
   it('ohne `onWechsel` (Vorplanung) gibt es keinen Wechsel', () => {
     zeigeProbe({ onWechsel: undefined, wechselMoeglich: undefined });
     expect(screen.queryByRole('button', { name: 'Wechsel vollziehen …' })).toBeNull();

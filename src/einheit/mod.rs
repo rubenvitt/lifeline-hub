@@ -283,6 +283,14 @@ pub struct EinheitAnzeige {
     /// den Kurznamen liest die Oberfläche aus dem Modul Nachforderungen. Fehlt ohne Herkunft.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nachforderung_id: Option<i64>,
+    /// Der Storno der Übernahme bucht die Einheit aus einem Bereitstellungsraum aus (LLH-2525,
+    /// wie `aus_nachforderung::storno_bucht_aus_raum`): die Übernahme hat sie in einen Raum
+    /// gebucht, oder sie stammt aus dem Eintreffen am Raum. Dann braucht der Storno das
+    /// Schreibrecht der Bereitstellungsräume; die Oberfläche bietet ihn ohne dieses nicht an.
+    /// Fehlt, wenn nicht.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schema(required = false)]
+    pub storno_bucht_aus_raum: bool,
     /// Wer und was beim Auflösen dazugehörte (LLH-1266, Change
     /// `oq1yp0k5-aufgeloeste-einheit-lesend`, design.md D2). Nur `GET …/units?aufgeloeste=1`
     /// füllt es; es fehlt an aktiven Einheiten und an solchen, die aufgelöst wurden, bevor das
