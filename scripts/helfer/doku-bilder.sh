@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bilder der Helfer-App für die Anwenderdoku (LLH-2273, `docs/anwender/AGENTS.md`, „Bilder der
 # Helfer-App“): fährt `DokuBilderTest` der Android-Helfer-App (Robolectric und Roborazzi, ohne
-# Gerät) und schreibt hell und dunkel nach `docs/anwender/bilder/helfer-anmelden/`.
+# Gerät) und schreibt hell und dunkel nach `docs/anwender/bilder/helfer-anmelden/` und
+# `docs/anwender/bilder/sichtung-helfer-app/` (LLH-2448).
 #
 #   scripts/helfer/doku-bilder.sh
 #
@@ -16,12 +17,17 @@ case "${1:-}" in
 esac
 
 WURZEL="$(cd "$(dirname "$0")/../.." && pwd)"
-ZIEL="$WURZEL/docs/anwender/bilder/helfer-anmelden"
-# Wie `DokuBilderTest.Bild`; je Bild hell und dunkel.
-SEITEN=(profil zuhause anmelden raus dabei-geteilt auftrag-offen)
+ZIEL="$WURZEL/docs/anwender/bilder"
+# Wie `DokuBilderTest.Bild` (Kapitel/Seite); je Bild hell und dunkel.
+SEITEN=(
+  helfer-anmelden/profil helfer-anmelden/zuhause helfer-anmelden/anmelden helfer-anmelden/raus
+  helfer-anmelden/dabei-geteilt helfer-anmelden/auftrag-offen
+  sichtung-helfer-app/sichten-kategorie sichtung-helfer-app/sichtung-uebersicht
+  sichtung-helfer-app/sichtung-senden sichtung-helfer-app/sichtung-verbunden
+)
 BILDER=()
 for seite in "${SEITEN[@]}"; do BILDER+=("$seite" "$seite.dunkel"); done
-mkdir -p "$ZIEL"
+for seite in "${SEITEN[@]}"; do mkdir -p "$ZIEL/$(dirname "$seite")"; done
 # Alte Bilder weg: ein übersprungener Test (Property nicht angekommen) liefe sonst still grün.
 for bild in "${BILDER[@]}"; do rm -f "$ZIEL/$bild.png"; done
 
