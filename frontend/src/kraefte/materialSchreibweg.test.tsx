@@ -78,7 +78,7 @@ const ORTE: Ort[] = [
     etikett: '1. Zug',
     loesen: 'Trage aus Einheit lösen',
     host: (hier) => {
-      const rechte = buildEinheitRechte(true, freigabenFixture());
+      const rechte = buildEinheitRechte(true, freigabenFixture(), einsatzFixture());
       return (
         <EinheitMaterial
           einsatzId={1}

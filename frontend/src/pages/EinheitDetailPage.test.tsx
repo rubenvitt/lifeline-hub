@@ -1482,6 +1482,25 @@ describe('EinheitDetailPage · Übernahme einer unangemeldeten Einheit (LLH-1075
     expect(within(paneel).getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
   });
 
+  // Abweisen entlässt die Fahrzeuge: der Server fordert dazu das Schreibrecht Fahrzeuge
+  // (LLH-2525). Eine eigene Rolle, die nur Einheiten schreibt, übernimmt, weist aber nicht ab.
+  it('eigene Rolle ohne Schreibrecht in Fahrzeugen kein „Abweisen“ (LLH-2525)', async () => {
+    zeige(
+      offen(),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: null,
+          meine_rechte: ['module:einheiten:write'],
+          status: 'aktiv',
+        }),
+      ),
+    );
+    const paneel = await screen.findByRole('region', { name: 'Übernahme' });
+    expect(within(paneel).getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    expect(within(paneel).queryByRole('button', { name: 'Abweisen' })).toBeNull();
+  });
+
   it('nach dem Abweisen die Gliederung', async () => {
     let abgewiesen = false;
     zeige(

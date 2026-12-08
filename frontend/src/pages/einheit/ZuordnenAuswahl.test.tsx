@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import { freigabenFixture } from '../../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
+import { rechteFuer } from '../../test/rechte';
 import type { EinsatzFahrzeug, EinsatzPersonal, ModulFreigaben } from '../../api/types';
 import { buildEinheitRechte } from './einheitAnsichtKern';
 import ZuordnenAuswahl from './ZuordnenAuswahl';
@@ -43,6 +44,8 @@ const EINSATZ_FAHRZEUGE = [
   { id: 30, funkrufname: '83-1', einheit_id: null, fahrzeug_id: 70 },
 ] as unknown as EinsatzFahrzeug[];
 
+const LEITUNG = einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') });
+
 function stammHandler() {
   return [
     http.get('/api/personnel', () =>
@@ -70,10 +73,15 @@ function zeige(
   {
     freigaben = freigabenFixture(),
     darfSchreiben = true,
-  }: { freigaben?: ModulFreigaben; darfSchreiben?: boolean } = {},
+    einsatz = LEITUNG,
+  }: {
+    freigaben?: ModulFreigaben;
+    darfSchreiben?: boolean;
+    einsatz?: ReturnType<typeof einsatzFixture>;
+  } = {},
 ) {
   server.use(...stammHandler());
-  const rechte = buildEinheitRechte(darfSchreiben, freigaben);
+  const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatz);
   return renderMitProviders(
     art === 'personal' ? (
       <ZuordnenAuswahl
@@ -109,7 +117,7 @@ function zeigeBeideMitMitschnitt(freigaben: ModulFreigaben) {
   server.events.on('request:start', mitschnitt);
   onTestFinished(() => server.events.removeListener('request:start', mitschnitt));
   server.use(...stammHandler());
-  const rechte = buildEinheitRechte(true, freigaben);
+  const rechte = buildEinheitRechte(true, freigaben, LEITUNG);
   renderMitProviders(
     <>
       <ZuordnenAuswahl
@@ -139,9 +147,9 @@ async function oeffne(platzhalter: string) {
   await userEvent.click(within(feld!).getByRole('combobox'));
 }
 
-/** Die Gruppen der offenen Liste mit ihren Einträgen, in Folge. */
-async function gruppenDerListe() {
-  await screen.findByText('Aus dem Stamm', { selector: '.ant-select-item-group' });
+/** Die Gruppen der offenen Liste mit ihren Einträgen, in Folge, sobald `anker` steht. */
+async function gruppenDerListe(anker = 'Aus dem Stamm') {
+  await screen.findByText(anker, { selector: '.ant-select-item-group' });
   const zeilen = [
     ...document.querySelectorAll<HTMLElement>(
       '.ant-select-item-group, .ant-select-item-option-content',
@@ -385,5 +393,33 @@ describe('ZuordnenAuswahl · anlegen an Ort und Stelle (LLH-2275)', () => {
     await screen.findByText('Aus dem Stamm', { selector: '.ant-select-item-group' });
     await userEvent.keyboard('erika muster');
     expect(screen.queryByText(/als Person anlegen/)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Eine eigene Rolle, die Einheiten schreibt, aber nicht Personal oder Fahrzeuge (LLH-2525): „Aus
+ * dem Stamm“ und das Anlegen disponieren im Modul der Kraft, der Server lehnt sie ohne Recht dort
+ * mit 403 ab. „Im Einsatz frei“ schreibt nur die Einheit und bleibt.
+ */
+describe('ZuordnenAuswahl · eigene Rolle ohne Recht im Modul der Kraft (LLH-2525)', () => {
+  const nurEinheiten = einsatzFixture({
+    meine_rolle: null,
+    meine_rechte: ['module:einheiten:write'],
+  });
+
+  it('Person: nur „Im Einsatz frei“, kein Stamm, kein Anlegen', async () => {
+    zeige('personal', { einsatz: nurEinheiten });
+    await oeffne('Person zuordnen …');
+    expect(await gruppenDerListe('Im Einsatz frei')).toEqual(['Im Einsatz frei', 'Erika Frei']);
+    await userEvent.keyboard('Neu Nina');
+    expect(screen.queryByText(/als Person anlegen/)).not.toBeInTheDocument();
+  });
+
+  it('Fahrzeug: nur „Im Einsatz frei“, kein Stamm, kein Anlegen', async () => {
+    zeige('fahrzeug', { einsatz: nurEinheiten });
+    await oeffne('Fahrzeug zuordnen …');
+    expect(await gruppenDerListe('Im Einsatz frei')).toEqual(['Im Einsatz frei', '83-1']);
+    await userEvent.keyboard('12-83-9');
+    expect(screen.queryByText(/als Fahrzeug anlegen/)).not.toBeInTheDocument();
   });
 });
