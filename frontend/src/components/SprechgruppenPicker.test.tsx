@@ -5,6 +5,9 @@ import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import SprechgruppenPicker from './SprechgruppenPicker';
 import type { Sprechgruppe } from '../api/types';
 import { ApiError } from '../api/client';
+import { einsatzKeys } from '../api/queryKeys';
+import { einsatzFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/sprechgruppen', () => ({
   listeEinsatzSprechgruppen: vi.fn(),
@@ -111,6 +114,36 @@ describe('SprechgruppenPicker', () => {
         betriebsart: 'DMO',
       });
       expect(onChange).toHaveBeenCalledWith(expect.arrayContaining([9]));
+    });
+  });
+
+  // Anlegen fordert am Server `fernmeldewesen:write` (LLH-2282): wer nur die Einheiten schreibt,
+  // wählt aus, legt aber keine Sprechgruppe an.
+  describe('Anlegen folgt dem Recht im Fernmeldewesen (LLH-2282)', () => {
+    function mitEinsatz(meine_rechte: string[]) {
+      const client = neuerQueryClient();
+      client.setQueryData(einsatzKeys.einsatz(5), einsatzFixture({ id: 5, meine_rechte }));
+      return client;
+    }
+
+    it('eigene Rolle ohne Fernmeldewesen: „neue Sprechgruppe anlegen“ gesperrt mit Grund', async () => {
+      vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue(MOCK_LISTE);
+      renderMitProviders(<SprechgruppenPicker einsatzId={5} value={[]} onChange={vi.fn()} />, {
+        client: mitEinsatz(['module:einheiten:write']),
+      });
+      const knopf = await screen.findByRole('button', { name: /neue sprechgruppe anlegen/i });
+      expect(knopf).toBeDisabled();
+      expect(knopf).toHaveAttribute('title', 'Keine Berechtigung');
+    });
+
+    it('Führungspersonal legt wie vorher an', async () => {
+      vi.mocked(listeEinsatzSprechgruppen).mockResolvedValue(MOCK_LISTE);
+      renderMitProviders(<SprechgruppenPicker einsatzId={5} value={[]} onChange={vi.fn()} />, {
+        client: mitEinsatz(rechteFuer('fuehrungspersonal')),
+      });
+      expect(
+        await screen.findByRole('button', { name: /neue sprechgruppe anlegen/i }),
+      ).toBeEnabled();
     });
   });
 

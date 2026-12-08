@@ -80,6 +80,8 @@ const antwort = (status: 'ok' | 'offline' | 'leer', features: unknown[]) => ({
 
 interface Aufbau {
   rolle?: string;
+  /** Rechte einer eigenen Rolle statt der mitgelieferten (LLH-2282). */
+  rechte?: string[];
   spiegel?: unknown;
   liste?: unknown[];
   stationenStatus?: number;
@@ -98,7 +100,12 @@ function stelleBereit(a: Aufbau = {}) {
   const aufrufe: { methode: string; body: unknown }[] = [];
   let liste = a.liste ?? [HMUE, WAHN];
   server.use(
-    http.get('/api/incidents/1', () => HttpResponse.json(einsatz(a.rolle, a.spiegel))),
+    http.get('/api/incidents/1', () =>
+      HttpResponse.json({
+        ...einsatz(a.rolle, a.spiegel),
+        ...(a.rechte ? { meine_rechte: a.rechte } : {}),
+      }),
+    ),
     http.get('/api/incidents/1/settings', () =>
       HttpResponse.json({ einsatz_id: 1, org_defaults: { org_id: 1 } }),
     ),
@@ -527,6 +534,25 @@ describe('EinsatzPegel', () => {
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Station wählen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
+  });
+
+  // Die Pegel-Routen fordern `wetter-pegel:write` (LLH-2282): wer nur die Lagekarte schreibt,
+  // ändert keinen Pegel.
+  it('eigene Rolle „S2 Lage“ (nur Lagekarte schreiben): Pegel gesperrt mit Grund (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:lagekarte:write'] });
+    rendern();
+    await waitFor(() => expect(zeilentitel()).toHaveLength(2));
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
+  });
+
+  it('eigene Rolle mit Schreibrecht in Wetter & Pegel: Pegel bedienbar (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:wetter-pegel:write'] });
+    rendern();
+    await waitFor(() => expect(zeilentitel()).toHaveLength(2));
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Aktionen zu Pegel/ })).toHaveLength(2);
   });
 
   // LLH-1675: Am Spiegel sperrt die führende Instanz, nicht die Rolle.

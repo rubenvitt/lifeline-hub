@@ -1514,7 +1514,13 @@ export default function LagekartePage() {
             geometrie={fachebeneAuswahl.geometrie}
             onSchliessen={() => setFachebeneAuswahl(null)}
             // Schnellweg „Als maßgeblichen Pegel festlegen"; wirkt nur an PEGELONLINE-Punkten.
-            pegelBezug={{ einsatzId, darfSchreiben: !!darfSchreiben }}
+            // Die Pegel-Routen fordern `wetter-pegel:write`, nicht die Lagekarte (LLH-2282); ein
+            // Stand (`?snapshot=`) schreibt nie.
+            pegelBezug={{
+              einsatzId,
+              darfSchreiben:
+                snapshotParam == null && darfImEinsatzSchreiben(einsatzDaten, 'wetter-pegel'),
+            }}
             einsatzId={einsatzId}
             abgerufen={fachebenenAbgerufen[fachebeneAuswahl.quelle]}
           />

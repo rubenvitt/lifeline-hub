@@ -34,8 +34,9 @@ function umgeschaltet(
  * Gelesen wird die Wahl aus `EinsatzAnzeige.lagekennzahlen`, geschrieben über
  * `PUT …/situation-metric-selection` (Vollersatz der Wahl). Speicherweg sofort wie die Pegel-Sektion,
  * keine Speicherleiste: ein Schalter hat keinen Entwurf. Danach wird der Einsatz neu abgerufen,
- * damit das Dashboard den neuen Zuschnitt ohne Banner zeigt. Rechte wie der Pegel
- * (`darfImEinsatzSchreiben`, Server `EinsatzSchreibzugriff`).
+ * damit das Dashboard den neuen Zuschnitt ohne Banner zeigt. Rechte: Schreibrecht im
+ * Lage-Dashboard (`darfImEinsatzSchreiben(…, 'lage-dashboard')`, Server `EinsatzSchreibzugriff`
+ * mit `lage-dashboard:write`, LLH-2282).
  */
 export default function EinsatzKennzahlen() {
   const { id } = useParams();
@@ -60,7 +61,7 @@ export default function EinsatzKennzahlen() {
   const gewaehlt = aktiv.filter((k) => WAEHLBAR.includes(k));
   const nachforderungen = gewaehlt.includes('nachforderungen');
   const sanitaetsdienst = gewaehlt.includes('sanitaetsdienst');
-  const darf = darfImEinsatzSchreiben(daten.einsatz, null);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, 'lage-dashboard');
   const feldId = 'lagekennzahl-nachforderungen';
   const sanFeldId = 'lagekennzahl-sanitaetsdienst';
 

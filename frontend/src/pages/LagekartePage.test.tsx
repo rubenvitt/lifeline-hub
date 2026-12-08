@@ -37,6 +37,7 @@ const kartenHandle = vi.hoisted(() => ({
   stelleKameraHer: vi.fn(),
 }));
 
+const PEGEL_UUID = vi.hoisted(() => '47174d8f-1b8e-4599-8a59-b580dd55bc87');
 const KONTEXT_PUNKT = vi.hoisted(() => ({ lng: 8.6, lat: 50.1, quelle: 'maus' as const }));
 
 /** Jede `flaechen`-Prop, die die Karte bekommt, in Render-Folge (LFH-945: Identität). */
@@ -107,6 +108,17 @@ vi.mock('./lagekarte/Kartenflaeche', async () => {
             bbox-melden
           </button>
           <button onClick={() => props.onKarteKlick?.({ lng: 8.6, lat: 50.1 })}>karte-klick</button>
+          {/* Klick auf einen PEGELONLINE-Punkt der Fachebene (Schnellweg „Pegel festlegen“). */}
+          <button
+            onClick={() =>
+              props.onFachebeneKlick?.(
+                { titel: 'HANN. MÜNDEN', gewaesser: 'WESER', uuid: PEGEL_UUID },
+                'pegelonline',
+              )
+            }
+          >
+            fachebene-pegel-klick
+          </button>
           {/* Messen: welche Form die Karte bekommt, und ein Auslöser, der eine abgeschlossene
               Strecke von ~111 m meldet wie terra-draw beim Doppelklick. */}
           <div data-testid="messen">{props.messen ?? 'aus'}</div>
@@ -5175,5 +5187,53 @@ describe('LLH-1361: Link-Aufträge gelten einmal je Verlaufseintrag', () => {
     await user.click(screen.getByRole('button', { name: 'neuer-link' }));
     await fall.gewirkt();
     await waitFor(() => expect(screen.getByTestId('location-search')).toBeEmptyDOMElement());
+  });
+});
+
+/**
+ * Schnellweg „Als maßgeblichen Pegel festlegen“ an einem PEGELONLINE-Punkt (LLH-2282): die Route
+ * fordert `wetter-pegel:write`, nicht das Schreibrecht der Lagekarte.
+ */
+describe('LagekartePage · Pegel festlegen folgt dem Recht in Wetter & Pegel (LLH-2282)', () => {
+  async function pegelPunktWaehlen(rechte?: string[]) {
+    basisHandler([
+      ...(rechte
+        ? [
+            http.get('/api/incidents/1', () =>
+              HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter', meine_rechte: rechte }),
+            ),
+          ]
+        : []),
+      http.get('/api/incidents/1/gauges', () => HttpResponse.json([])),
+    ]);
+    const user = userEvent.setup();
+    renderSeite();
+    await user.click(await screen.findByRole('button', { name: 'fachebene-pegel-klick' }));
+    await screen.findByText('WESER');
+  }
+
+  it('Einsatzleitung sieht den Knopf wie vorher', async () => {
+    await pegelPunktWaehlen();
+    expect(
+      await screen.findByRole('button', { name: 'Als maßgeblichen Pegel festlegen' }),
+    ).toBeInTheDocument();
+  });
+
+  it('eigene Rolle „S2 Lage“ (nur Lagekarte schreiben): kein Knopf', async () => {
+    await pegelPunktWaehlen(['module:lagekarte:write']);
+    // Die Rechte sind da und die Karte ist beschreibbar (Kontextmenü mit Zeichnen), der
+    // Pegel-Knopf aber nicht.
+    await waitFor(() =>
+      expect(screen.getByTestId('kontextmenue')).toHaveTextContent('Hier Zeichen setzen'),
+    );
+    await screen.findByText('Kein aktueller Messwert');
+    expect(screen.queryByRole('button', { name: 'Als maßgeblichen Pegel festlegen' })).toBeNull();
+  });
+
+  it('eigene Rolle mit Schreibrecht in Wetter & Pegel: Knopf da', async () => {
+    await pegelPunktWaehlen(['module:wetter-pegel:write']);
+    expect(
+      await screen.findByRole('button', { name: 'Als maßgeblichen Pegel festlegen' }),
+    ).toBeInTheDocument();
   });
 });

@@ -23,6 +23,8 @@ const SPIEGEL = {
 
 interface Aufbau {
   rolle?: string;
+  /** Rechte einer eigenen Rolle statt der mitgelieferten (LLH-2282). */
+  rechte?: string[];
   spiegel?: unknown;
   status?: string;
   lagekennzahlen?: string[];
@@ -41,7 +43,7 @@ function stelleBereit(a: Aufbau = {}) {
         bezeichnung: 'Hochwasser Weser',
         status: a.status ?? 'aktiv',
         meine_rolle: a.rolle ?? 'einsatzleitung',
-        meine_rechte: rechteFuer(a.rolle ?? 'einsatzleitung'),
+        meine_rechte: a.rechte ?? rechteFuer(a.rolle ?? 'einsatzleitung'),
         lagekennzahlen,
         spiegel: a.spiegel ?? null,
       });
@@ -124,6 +126,23 @@ describe('EinsatzKennzahlen (LLH-1371)', () => {
     await waitFor(() => expect(s).toBeChecked());
     expect(s).toBeDisabled();
     expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
+  });
+
+  // Die Wahl fordert `lage-dashboard:write` (LLH-2282), nicht ein Schreibrecht irgendwo.
+  it('eigene Rolle ohne Schreibrecht im Lage-Dashboard: Schalter gesperrt, Grund genannt (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:lagekarte:write'] });
+    rendern();
+    const s = await schalter();
+    expect(s).toBeDisabled();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
+  });
+
+  it('eigene Rolle mit Schreibrecht im Lage-Dashboard: Schalter bedienbar (LLH-2282)', async () => {
+    stelleBereit({ rolle: 'beobachter', rechte: ['module:lage-dashboard:write'] });
+    rendern();
+    const s = await schalter();
+    await waitFor(() => expect(s).not.toBeDisabled());
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
   });
 
   it('abgeschlossener Einsatz: Schalter gesperrt', async () => {
