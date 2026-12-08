@@ -127,6 +127,21 @@ function erfasstIn(rechte: readonly string[], modul: ModulKey | null): boolean {
 }
 
 /**
+ * Trägt der Einsatzkopf das Modulrecht der Stufe `stufe` in `modul`? Nur die Menge, ohne Status,
+ * Spiegel und Freigabe; Schreiben schließt Erfassen ein. Für den Grund an einem gesperrten
+ * Ziel-Feld ({@link zielmodulGrund} in `components/nurAnsicht.ts`, LLH-2525); ob geschrieben
+ * werden darf, sagen {@link darfZielmodulSchreiben} & Co.
+ */
+export function hatModulrecht(
+  einsatz: EinsatzRechtekontext,
+  modul: ModulKey,
+  stufe: 'record' | 'write' = 'write',
+): boolean {
+  const rechte = rechteVon(einsatz);
+  return stufe === 'write' ? schreibtIn(rechte, modul) : erfasstIn(rechte, modul);
+}
+
+/**
  * Nur erfassen, nicht schreiben (bis LLH-2282 „Rolle Mitarbeit“, LLH-1817): erfassen im Modul ja,
  * schreiben nein — wie `EinsatzKontext::erfasst_nur`. Dann gelten die Eigen-Regeln der Erfassung
  * (nur eigene Einträge berichtigen, keine Lagemeldung). `null` = über alle Module: erfasst
@@ -351,6 +366,19 @@ export function darfZielmodulSchreiben(
   freigaben: ModulFreigaben | undefined,
 ): boolean {
   return darfImEinsatzSchreiben(einsatz, ziel) && !istSprungGesperrt(ziel, freigaben);
+}
+
+/**
+ * Wie {@link darfZielmodulSchreiben}, aber mit der Stufe Erfassen (`fordere_zielmodul_erfassen`
+ * des Servers): Erfassungsrecht im Ziel `ziel` und seine Freigabe (unbekannt heißt offen). Etwa die
+ * RTW-Anforderung am Handy der Einheit, die eine Meldung erfasst (LLH-2525).
+ */
+export function darfZielmodulErfassen(
+  einsatz: EinsatzSchreibkontext,
+  ziel: ModulKey,
+  freigaben: ModulFreigaben | undefined,
+): boolean {
+  return darfImEinsatzErfassen(einsatz, ziel) && !istSprungGesperrt(ziel, freigaben);
 }
 
 /**

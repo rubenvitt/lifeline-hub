@@ -1,8 +1,13 @@
-import type { EinsatzAnzeige, EinsatzSpiegelAnzeige, EinsatzStatus } from '../api/types';
-import { modulName, type ModulKey } from '../einsatz/modulRegistry';
+import type {
+  EinsatzAnzeige,
+  EinsatzSpiegelAnzeige,
+  EinsatzStatus,
+  ModulFreigaben,
+} from '../api/types';
+import { istSprungGesperrt, modulName, type ModulKey } from '../einsatz/modulRegistry';
 import { EINSATZ_RECHTE, type EinsatzRecht } from '../einsatz/rechte';
 import { NUR_ERFASSEN, ohneModulRecht, ohneRecht } from '../einsatz/rollenVokabular';
-import { nurErfassen } from '../einsatz/schreibrecht';
+import { hatModulrecht, nurErfassen } from '../einsatz/schreibrecht';
 
 /**
  * Gründe der Zeile „Nur Ansicht · Grund“ (`RechteHinweis`, LFH-1078; `frontend/AGENTS.md`,
@@ -107,4 +112,22 @@ export function einsatzRechteGrund(
     return NUR_ERFASSEN;
   }
   return fehlendesRechtGrund(fehlt, stufe);
+}
+
+/**
+ * Grund an einem Feld oder einer Option, die in ein anderes Modul schreibt (LLH-2525, Querwege wie
+ * `darfZielmodulSchreiben`): „Modul Einheiten gesperrt“, wenn die Freigabe fehlt, sonst „ohne
+ * Schreibrecht in Einheiten“, wenn das Recht fehlt; `undefined`, wenn das Ziel offen ist. Status und
+ * Spiegel sperren die ganze Fläche und stehen darum nicht hier. `stufe` `record` für Ziele, die nur
+ * erfassen (RTW-Anforderung → Meldungen).
+ */
+export function zielmodulGrund(
+  einsatz: Partial<Pick<EinsatzAnzeige, 'meine_rechte'>> | null | undefined,
+  ziel: ModulKey,
+  freigaben: ModulFreigaben | undefined,
+  stufe: 'record' | 'write' = 'write',
+): string | undefined {
+  if (istSprungGesperrt(ziel, freigaben)) return modulSperre([modulName(ziel)]) ?? undefined;
+  if (!hatModulrecht(einsatz, ziel, stufe)) return fehlendesRechtGrund(ziel, stufe);
+  return undefined;
 }
