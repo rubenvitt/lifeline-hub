@@ -108,6 +108,8 @@ function zeige({
   gesperrt = null,
   einheitenFrei = true,
   abruf,
+  neuanlageGesperrt,
+  bezugGesperrt,
 }: {
   einheiten?: Einheit[];
   fahrzeuge?: EinsatzFahrzeug[];
@@ -115,6 +117,8 @@ function zeige({
   gesperrt?: string | null;
   einheitenFrei?: boolean;
   abruf?: 'laden' | 'fehler';
+  neuanlageGesperrt?: string;
+  bezugGesperrt?: string;
 } = {}) {
   const onClose = vi.fn();
   const onGebucht = vi.fn();
@@ -132,6 +136,8 @@ function zeige({
           gesperrt={gesperrt}
           einheitenFrei={einheitenFrei}
           abruf={abruf}
+          neuanlageGesperrt={neuanlageGesperrt}
+          bezugGesperrt={bezugGesperrt}
           offen={offen}
           onClose={onClose}
           onGebucht={onGebucht}
@@ -416,6 +422,71 @@ describe('EintreffenDialog — Aus den Stammdaten (LLH-1300, design.md D6)', () 
     expect(
       within(screen.getByRole('region', { name: 'Aus den Stammdaten' })).getByText(/vorgemerkt/),
     ).toBeInTheDocument();
+  });
+});
+
+// Eine eigene Rolle ohne Schreibrecht in Einheiten oder Fahrzeugen (LLH-2525): die Wege, die
+// eine Kraft anlegen oder an eine Nachforderung binden, lehnte der Server mit 403 ab. Sie stehen
+// gesperrt mit Grund; eine bekannte Kraft bucht weiter.
+describe('EintreffenDialog — ohne Recht in den Zielmodulen (LLH-2525)', () => {
+  const ZUG: StammTreffer = {
+    vorlage_id: 9,
+    name: 'Florian Musterstadt 1',
+    funkrufname: 'FL MUS 1',
+    typ_label: 'Löschzug',
+    untereinheiten: 0,
+    fahrzeuge: [],
+    ist_demo: false,
+  };
+  const NACHFORDERUNG = {
+    nachforderung_id: 4,
+    art: 'RTW',
+    anzahl: 2,
+    status: 'unterwegs',
+    rufnamen: ['83-1', '83-2'],
+    offen: 2,
+  };
+
+  it('Neuanlage gesperrt: „Nicht in der Liste“ und Stamm-Treffer gesperrt mit Grund, eine bekannte Kraft bucht', async () => {
+    server.use(
+      http.get('/api/incidents/1/staging-areas/1/master-data-matches', () =>
+        HttpResponse.json([ZUG]),
+      ),
+    );
+    const { onClose } = zeige({ neuanlageGesperrt: 'ohne Schreibrecht in Fahrzeuge' });
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Suche' }), 'Florian');
+    const stamm = await screen.findByRole('region', { name: 'Aus den Stammdaten' });
+    const stammKnopf = within(stamm).getByRole('button', {
+      name: 'Eintreffen Florian Musterstadt 1',
+    });
+    expect(stammKnopf).toBeDisabled();
+    expect(stammKnopf).toHaveAccessibleDescription('ohne Schreibrecht in Fahrzeuge');
+    const neu = screen.getByRole('button', { name: 'Nicht in der Liste' });
+    expect(neu).toBeDisabled();
+    expect(neu).toHaveAccessibleDescription('ohne Schreibrecht in Fahrzeuge');
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Suche' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen HLF 20 FF Musterstadt' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(koerper).toEqual([{ kraft: { objekt_typ: 'einheit', objekt_id: 30 } }]);
+  });
+
+  it('Bezug gesperrt: die Zeilen „Aus Nachforderungen“ stehen gesperrt mit Grund', async () => {
+    server.use(
+      http.get('/api/incidents/1/staging-areas/1/expected', () =>
+        HttpResponse.json([NACHFORDERUNG]),
+      ),
+    );
+    zeige({
+      einheiten: [...EINHEITEN, einheit(32, '83-1')],
+      neuanlageGesperrt: 'ohne Schreibrecht in Einheiten',
+      bezugGesperrt: 'ohne Schreibrecht in Einheiten',
+    });
+    const gruppe = await screen.findByRole('region', { name: 'Aus Nachforderungen' });
+    for (const name of ['Eintreffen 83-1', 'Eintreffen 83-2']) {
+      const knopf = within(gruppe).getByRole('button', { name });
+      expect(knopf).toBeDisabled();
+      expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
+    }
   });
 });
 

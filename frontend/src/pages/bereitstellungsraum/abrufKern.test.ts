@@ -8,6 +8,7 @@ import {
   splitNachAbruf,
   verbandImRaum,
 } from './abrufKern';
+import { rechteFuer } from '../../test/rechte';
 
 function abruf(over: Partial<BrAbrufKurz> = {}): BrAbrufKurz {
   return { seit_at: '2026-10-15 12:32:00', ...over };
@@ -119,32 +120,60 @@ describe('Rechte der Abruf-Felder (Spec „Rechte des Abrufs“)', () => {
   const frei = { sichtbar: true, zugriff: true };
   const zu = { sichtbar: true, zugriff: false };
   const alle = { einheiten: frei, einsatzabschnitte: frei, auftraege: frei };
+  const LEITUNG = { meine_rechte: rechteFuer('einsatzleitung') };
 
   it('alles frei: beide Felder offen', () => {
-    expect(abrufFelderRechte(alle)).toEqual({ abschnitt: null, auftrag: null });
+    expect(abrufFelderRechte(LEITUNG, alle)).toEqual({ abschnitt: null, auftrag: null });
   });
 
   it('ohne Einheiten ist der Abschnitt gesperrt, mit Grund', () => {
-    expect(abrufFelderRechte({ ...alle, einheiten: zu }).abschnitt).toBe(
-      'Modul Einheiten gesperrt',
-    );
+    expect(
+      abrufFelderRechte(LEITUNG, {
+        ...alle,
+        einheiten: zu,
+      }).abschnitt,
+    ).toBe('Modul Einheiten gesperrt');
   });
 
   it('ohne Einsatzabschnitte gibt es keine Liste der Abschnitte', () => {
-    expect(abrufFelderRechte({ ...alle, einsatzabschnitte: zu }).abschnitt).toBe(
-      'Modul Einsatzabschnitte gesperrt',
-    );
+    expect(
+      abrufFelderRechte(LEITUNG, {
+        ...alle,
+        einsatzabschnitte: zu,
+      }).abschnitt,
+    ).toBe('Modul Einsatzabschnitte gesperrt');
   });
 
   it('ohne Aufträge ist der Auftrag gesperrt, der Abschnitt nicht', () => {
-    expect(abrufFelderRechte({ ...alle, auftraege: zu })).toEqual({
+    expect(
+      abrufFelderRechte(LEITUNG, {
+        ...alle,
+        auftraege: zu,
+      }),
+    ).toEqual({
       abschnitt: null,
-      auftrag: 'Modul Aufträge gesperrt',
+      auftrag: 'Modul Aufträge/Befehle gesperrt',
     });
   });
 
   it('solange die Freigaben laden, ist beides gesperrt, ohne erfundenen Grund', () => {
-    expect(abrufFelderRechte(undefined)).toEqual({ abschnitt: '', auftrag: '' });
+    expect(abrufFelderRechte(LEITUNG, undefined)).toEqual({ abschnitt: '', auftrag: '' });
+  });
+  // Eine eigene Rolle, die nur Bereitstellungsräume schreibt (LLH-2525): der Server fordert für
+  // den Abschnitt das Schreibrecht Einheiten, für den Auftrag das Schreibrecht Aufträge.
+  it('eigene Rolle ohne Schreibrecht in Einheiten und Aufträgen: beide Felder gesperrt mit Grund (LLH-2525)', () => {
+    const br = { meine_rechte: ['module:bereitstellungsraeume:write'] };
+    expect(abrufFelderRechte(br, alle)).toEqual({
+      abschnitt: 'ohne Schreibrecht in Einheiten',
+      auftrag: 'ohne Schreibrecht in Aufträge/Befehle',
+    });
+  });
+
+  it('gesperrte Freigabe geht dem fehlenden Recht vor (LLH-2525)', () => {
+    const br = { meine_rechte: ['module:bereitstellungsraeume:write'] };
+    expect(abrufFelderRechte(br, { ...alle, einheiten: zu }).abschnitt).toBe(
+      'Modul Einheiten gesperrt',
+    );
   });
 });
 

@@ -2759,15 +2759,20 @@ describe('BrDetailPage — Abrufen (LLH-1085 Teil II, Spec „Abruf in der Oberf
       einheiten = [] as Einheit[],
       freigaben = freigabenFixture(),
       abruf = () => HttpResponse.json(ABRUF_ERGEBNIS, { status: 201 }),
+      rechte,
     }: {
       einheiten?: Einheit[];
       freigaben?: ReturnType<typeof freigabenFixture>;
       abruf?: () => Response;
+      /** Eine eigene Rolle (LLH-2525); fehlt = Führungspersonal. */
+      rechte?: string[];
     } = {},
   ): Aufrufe {
     const aufrufe = { abruf: [], aufheben: [], belegung: [] } as Omit<Aufrufe, 'qc'>;
     server.use(
-      http.get('/api/incidents/1', () => HttpResponse.json(einsatz())),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(einsatz(rechte ? { meine_rolle: null, meine_rechte: rechte } : {})),
+      ),
       http.get('/api/incidents/1/staging-areas/1', () => HttpResponse.json(stand.br)),
       http.get('/api/incidents/1/units', () => HttpResponse.json(einheiten)),
       http.get('/api/incidents/1/vehicles', () => HttpResponse.json([])),
@@ -2945,7 +2950,9 @@ describe('BrDetailPage — Abrufen (LLH-1085 Teil II, Spec „Abruf in der Oberf
       { freigaben: freigabenFixture({ auftraege: { zugriff: false } }) },
     );
     await userEvent.click(await screen.findByRole('button', { name: 'HLF 20 abrufen' }));
-    expect(await within(dialog()).findByText('Modul Aufträge gesperrt')).toBeInTheDocument();
+    expect(
+      await within(dialog()).findByText('Modul Aufträge/Befehle gesperrt'),
+    ).toBeInTheDocument();
     expect(within(dialog()).getByLabelText('Auftrag')).toBeDisabled();
     await userEvent.click(within(dialog()).getByRole('button', { name: /^Abrufen/ }));
     await waitFor(() => expect(aufrufe.abruf).toHaveLength(1));
@@ -2960,6 +2967,23 @@ describe('BrDetailPage — Abrufen (LLH-1085 Teil II, Spec „Abruf in der Oberf
     await userEvent.click(await screen.findByRole('button', { name: 'HLF 20 abrufen' }));
     expect(await within(dialog()).findByText('Modul Einheiten gesperrt')).toBeInTheDocument();
     // Das gesperrte Feld zeigt keinen vorbelegten Abschnitt, der doch nicht hinausginge.
+    expect(within(dialog()).queryByTitle('EA Deich')).toBeNull();
+    await userEvent.click(within(dialog()).getByRole('button', { name: /^Abrufen/ }));
+    await waitFor(() => expect(aufrufe.abruf).toHaveLength(1));
+    expect(aufrufe.abruf[0]).toEqual({ objekt_typ: 'einheit', objekt_id: 10 });
+  });
+
+  // Eine eigene Rolle, die nur Bereitstellungsräume schreibt: Abschnitt und Auftrag schreiben in
+  // Einheiten und Aufträge, der Server lehnt sie ohne deren Schreibrecht mit 403 ab (LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Einheiten und Aufträgen: beide Felder gesperrt mit Grund, nichts davon geht hinaus (LLH-2525)', async () => {
+    const aufrufe = seite(
+      { br: brDetail({ abschnitt_id: 5, einheiten: [{ id: 10, name: 'HLF 20' }] }) },
+      { rechte: ['module:bereitstellungsraeume:write'] },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'HLF 20 abrufen' }));
+    expect(await within(dialog()).findByText('ohne Schreibrecht in Einheiten')).toBeInTheDocument();
+    expect(within(dialog()).getByText('ohne Schreibrecht in Aufträge/Befehle')).toBeInTheDocument();
+    expect(within(dialog()).getByLabelText('Auftrag')).toBeDisabled();
     expect(within(dialog()).queryByTitle('EA Deich')).toBeNull();
     await userEvent.click(within(dialog()).getByRole('button', { name: /^Abrufen/ }));
     await waitFor(() => expect(aufrufe.abruf).toHaveLength(1));

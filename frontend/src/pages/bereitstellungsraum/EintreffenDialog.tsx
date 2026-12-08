@@ -1,6 +1,6 @@
 import { Alert, App, Button, Collapse, Form, Input, Modal, Space, Typography } from 'antd';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import {
   EINHEIT_BEMERKUNG_MAX,
@@ -109,6 +109,16 @@ function HinweisZeile({ hinweise }: { hinweise: readonly string[] }) {
   );
 }
 
+/** Kurzgrund neben einem gesperrten Weg (LLH-2525; `aria-describedby` des Knopfs zeigt hierher). */
+function SperrGrund({ id, grund }: { id: string; grund: string | undefined }) {
+  if (grund == null) return null;
+  return (
+    <Typography.Text type="secondary" id={id}>
+      {grund}
+    </Typography.Text>
+  );
+}
+
 export interface EintreffenDialogProps {
   einsatzId: number;
   /** Besitzer der Offline-Queue, in die eine Buchung ohne Netz geht (Teil III). */
@@ -134,6 +144,14 @@ export interface EintreffenDialogProps {
    * Treffer“ unbelegt, statt dessen steht der Abrufzustand.
    */
   abruf?: 'laden' | 'fehler';
+  /**
+   * Grund, wenn eine Neuanlage (unangemeldet, aus den Stammdaten, neu aus einer Nachforderung)
+   * nicht geht: dem Bediener fehlt das Schreibrecht in Einheiten oder Fahrzeugen (LLH-2525,
+   * `eintreffenSperren`). Die Wege stehen dann gesperrt mit diesem Grund.
+   */
+  neuanlageGesperrt?: string;
+  /** Grund, wenn der Verweis auf eine Nachforderung nicht geht (Schreibrecht Einheiten, LLH-2525). */
+  bezugGesperrt?: string;
   offen: boolean;
   onClose: () => void;
   /** Nach einer Buchung beim Server, vor der Invalidierung: die eigene Anmeldung steht sofort. */
@@ -156,6 +174,9 @@ export interface EintreffenDialogProps {
  * Katalog nicht). „Eintreffen“ bildet die Einheit aus der Vorlage und bucht sie mit einem Tipp. Ohne
  * Netz oder Freigabe fehlt die Gruppe still.
  *
+ * Fehlt das Recht in Einheiten oder Fahrzeugen (LLH-2525), stehen die Wege, die eine Kraft anlegen
+ * oder an eine Nachforderung binden, gesperrt mit Grund; eine bekannte Kraft bucht weiter.
+ *
  * Ohne Netz (Teil III, `frontend/src/offline/AGENTS.md`, „Schreiben ohne Netz“) geht die Buchung
  * mit `client_id` in die Offline-Queue: Hinweis „Offline vorgemerkt“, der Dialog schließt, die
  * Seite zeigt sie unter „Vorgemerkt“. Eine Ablehnung beim Nachsenden landet im
@@ -171,10 +192,13 @@ export default function EintreffenDialog({
   gesperrt = null,
   einheitenFrei = true,
   abruf,
+  neuanlageGesperrt,
+  bezugGesperrt,
   offen,
   onClose,
   onGebucht,
 }: EintreffenDialogProps) {
+  const grundId = useId();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { token, rollen } = useRollen();
@@ -461,12 +485,17 @@ export default function EintreffenDialog({
   const nachgefordertZeile = ({ zeile, ziel }: (typeof nachgefordert)[number]) => {
     const hinweise = nachgefordertHinweise(zeile, zeitKurz);
     if (ziel.art === 'vorgemerkt') hinweise.unshift('vorgemerkt');
+    // Buchen trägt den Verweis, die Neuanlage legt dazu an (LLH-2525).
+    const sperre =
+      ziel.art === 'buchen' ? bezugGesperrt : ziel.art === 'neu' ? neuanlageGesperrt : undefined;
+    const sperreId = `${grundId}-nf-${zeile.schluessel}`;
     return (
       <ListenEintrag
         actions={[
           <Button
             key="eintreffen"
             aria-label={`Eintreffen ${zeilenName(zeile)}`}
+            aria-describedby={sperre != null ? sperreId : undefined}
             onClick={() => bucheNachgefordert({ zeile, ziel })}
             loading={
               buchung.isPending &&
@@ -476,7 +505,7 @@ export default function EintreffenDialog({
               buchung.variables.daten.kraft.objekt_id === ziel.treffer.id
             }
             // Ohne Netz schon vorgemerkt: ein zweiter Tipp reihte eine zweite Buchung ein.
-            disabled={buchung.isPending || ziel.art === 'vorgemerkt'}
+            disabled={buchung.isPending || ziel.art === 'vorgemerkt' || sperre != null}
           >
             Eintreffen
           </Button>,
@@ -490,6 +519,7 @@ export default function EintreffenDialog({
             )}
           </Stapel>
           <HinweisZeile hinweise={hinweise} />
+          <SperrGrund id={sperreId} grund={sperre} />
         </Stapel>
       </ListenEintrag>
     );
@@ -498,18 +528,20 @@ export default function EintreffenDialog({
   const stammZeile = (z: StammZeile) => {
     const t = z.treffer;
     const hinweise = stammHinweise(z, zeitKurz);
+    const sperreId = `${grundId}-stamm-${t.vorlage_id}`;
     return (
       <ListenEintrag
         actions={[
           <Button
             key="eintreffen"
             aria-label={`Eintreffen ${t.name}`}
+            aria-describedby={neuanlageGesperrt != null ? sperreId : undefined}
             onClick={() => bucheStamm(z)}
             loading={
               buchung.isPending && buchung.variables?.daten.vorlage?.vorlage_id === t.vorlage_id
             }
             // Ohne Netz schon vorgemerkt: ein zweiter Tipp bildete eine zweite Einheit.
-            disabled={buchung.isPending || z.vorgemerktAt != null}
+            disabled={buchung.isPending || z.vorgemerktAt != null || neuanlageGesperrt != null}
           >
             Eintreffen
           </Button>,
@@ -530,6 +562,7 @@ export default function EintreffenDialog({
             </span>
           )}
           <HinweisZeile hinweise={hinweise} />
+          <SperrGrund id={sperreId} grund={neuanlageGesperrt} />
         </Stapel>
       </ListenEintrag>
     );
@@ -619,9 +652,17 @@ export default function EintreffenDialog({
             stammZeilen.length ===
             0 && <Typography.Text type="secondary">Keine Treffer</Typography.Text>}
       </div>
-      <Button block onClick={() => zuSchrittZwei()}>
-        Nicht in der Liste
-      </Button>
+      <Stapel abstand="xxs">
+        <Button
+          block
+          onClick={() => zuSchrittZwei()}
+          disabled={neuanlageGesperrt != null}
+          aria-describedby={neuanlageGesperrt != null ? `${grundId}-neu` : undefined}
+        >
+          Nicht in der Liste
+        </Button>
+        <SperrGrund id={`${grundId}-neu`} grund={neuanlageGesperrt} />
+      </Stapel>
     </Stapel>
   );
 

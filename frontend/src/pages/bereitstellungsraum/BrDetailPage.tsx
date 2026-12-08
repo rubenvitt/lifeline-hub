@@ -109,6 +109,7 @@ import { verlegenEintrag, zielRaeume } from './verlegenKern';
 import { MenueAusloeser, type MenueEintrag } from '../../components/MenueAusloeser';
 import BrVerlauf from './BrVerlauf';
 import EintreffenDialog from './EintreffenDialog';
+import { eintreffenSperren } from './eintreffenKern';
 import NichtUebernommenMarke, { UnangemeldetMarke } from '../../kraefte/NichtUebernommenMarke';
 import { useVorgemerkteEintreffen } from '../../offline/useVorgemerkteSchreibaktionen';
 import { flaeche as flaechenMass } from '../../theme/tokens';
@@ -535,6 +536,8 @@ export default function BrDetailPage() {
   const materialAmBr = (materialQuery.data ?? []).filter((em) => em.br_id === br.id);
   // Eintreffen buchen ist am Spiegel ein Antrag (LLH-1492, D13).
   const eintreffen = darf('br-eintreffen') && darfBeantragen(einsatz, 'bereitstellungsraeume');
+  // Neuanlage und Nachforderungs-Bezug schreiben in Einheiten und Fahrzeuge (LLH-2525).
+  const eintreffenSperre = eintreffenSperren(einsatz, freigabenQuery.data);
   const inBetrieb = br.status === 'aktiv';
   const verlegenRaeume = raeumeQuery.data ? zielRaeume(raeumeQuery.data, br.id) : null;
   // Steht die Kraft des offenen Verlegen-Dialogs noch bereitgestellt hier? Aus dem Serverstand,
@@ -1198,6 +1201,8 @@ export default function BrDetailPage() {
           gesperrt={listenGesperrt}
           einheitenFrei={einheitenFrei === true}
           abruf={listenAbruf}
+          neuanlageGesperrt={eintreffenSperre.neuanlage}
+          bezugGesperrt={eintreffenSperre.bezug}
           offen={eintreffenOffen}
           onClose={() => setEintreffenOffen(false)}
           onGebucht={(ergebnis) => {
@@ -1216,6 +1221,7 @@ export default function BrDetailPage() {
           einheiten={einheitenQuery.data ?? []}
           abschnitte={abschnitteQuery.data ?? KEINE_ABSCHNITTE}
           freigaben={freigabenQuery.data}
+          einsatz={einsatz}
           onAbgerufen={(ziel, ergebnis) => {
             // Die eigene Zeile steht sofort unter „Abgerufen“, auch wenn die Schleuse hält; ein
             // gleich ausgetragener Abruf hinterlässt keine.
