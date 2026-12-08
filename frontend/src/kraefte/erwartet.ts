@@ -63,7 +63,7 @@ export interface ErwarteteZeile<Q extends ErwartetQuelle = ErwartetQuelle> {
   ueberfaellig: boolean;
 }
 
-function istErwartet(n: ErwartetQuelle): n is ErwartetQuelle & { status: ErwartetStufe } {
+function istErwartet<Q extends ErwartetQuelle>(n: Q): n is Q & { status: ErwartetStufe } {
   return (n.status === 'zugesagt' || n.status === 'unterwegs') && restMenge(n) > 0;
 }
 
@@ -121,7 +121,7 @@ export function erwarteteNachforderungen<Q extends ErwartetQuelle>(
   jetzt: number,
 ): ErwarteteZeile<Q>[] {
   return liste
-    .filter(istErwartet)
+    .filter((n) => istErwartet(n))
     .map((n) => ({
       ...basis(n, jetzt),
       schluessel: `nf-${n.id}`,
@@ -138,7 +138,7 @@ export function erwarteteRufnamen<Q extends ErwartetQuelle>(
   jetzt: number,
 ): ErwarteteZeile<Q>[] {
   return liste
-    .filter(istErwartet)
+    .filter((n) => istErwartet(n))
     .flatMap((n) =>
       offeneRufnamen(n, einheiten).map((rufname, i) => ({
         ...basis(n, jetzt),
