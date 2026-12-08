@@ -1,5 +1,5 @@
 ---
-id: ADR-0167
+id: ADR-0170
 titel: Externe laden über einen wechselnden QR-Code ohne Konto in den Dokumenten-Eingang, der nur schreibt
 status: vorgeschlagen
 datum: 2026-12-07
@@ -12,7 +12,7 @@ herleitung:
   - docs/superpowers/specs/2026-12-07-m672hah8-dokumenten-eingang-design.md
 ---
 
-# ADR-0167: Externe laden über einen wechselnden QR-Code ohne Konto in den Dokumenten-Eingang, der nur schreibt
+# ADR-0170: Externe laden über einen wechselnden QR-Code ohne Konto in den Dokumenten-Eingang, der nur schreibt
 
 ## Regeln
 
