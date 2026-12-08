@@ -388,8 +388,9 @@ Breite und Länge wie „52.2691/9.1342“ eingeben (ein Komma als Dezimalzeiche
    zur vermissten Person“.
 3. Wird jemand gefunden, der die vermisste Person sein könnte: den Statusfilter „Vermisst“
    wählen und in der Spalte „Abgleich vorschlagen“ die gefundene Person wählen.
-4. Die Einsatzleitung öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit
-   „Bestätigen“ oder „Verwerfen“.
+4. Wer das Recht „Personendaten-Protokolle und Exporte“ hat (mitgeliefert: die Einsatzleitung),
+   öffnet die vermisste Person und entscheidet unter „Vermisstenabgleich“ mit „Bestätigen“ oder
+   „Verwerfen“.
 
 Nach dem Bestätigen steht die Vermisstmeldung auf dem Status „abgemeldet“, und das
 Einsatztagebuch vermerkt „Vermisstmeldung R-… aufgeklärt — identisch mit R-…“.
@@ -399,7 +400,7 @@ geändert, nennt der Vorschlag den Grund und bleibt offen; „Verwerfen“ räum
 
 ### Nachsehen, wer auf Betroffene zugegriffen hat
 
-Für die Einsatzleitung:
+Mit dem Recht „Personendaten-Protokolle und Exporte“ (mitgeliefert: die Einsatzleitung):
 
 1. Für die ganze Liste: in „Betroffene“ im Kopf der Seite „Listenzugriffe“ wählen; auf schmalen
    Bildschirmen und in der Bediendichte „Komfortabel“ oder „Handschuh“ steht der Punkt unter
@@ -627,7 +628,7 @@ exportiert“), den Druck der Liste („Liste gedruckt“) und jeden Abruf der P
 exportiert“, „PASS-Liste gedruckt“). Es hat zwei Ansichten: „Listenzugriffe“ zeigt die Zugriffe
 auf die ganze Liste, „Zugriffs-Audit“ die auf eine Person samt den Listenzugriffen aus der Zeit,
 in der sie erfasst war. Das Nachsehen selbst wird nicht protokolliert. Lesen darf das Protokoll
-nur die Einsatzleitung.
+nur, wer das Recht „Personendaten-Protokolle und Exporte“ hat.
 
 Das „Zugangsprotokoll“ der Verwaltung ist etwas anderes: Es führt Konten und Anmeldungen und ist
 nur für System-Admins ([Zugangsprotokoll](zugangsprotokoll.md)).
@@ -637,10 +638,12 @@ Die PASS-Liste für die Personenauskunftsstelle, ihre Spalten und ihr Abruf steh
 
 ### Rechte
 
-Erfassen und ändern dürfen Einsatzleitung und Führungspersonal eines laufenden Einsatzes
+Erfassen und ändern darf, wer in „Betroffene“ das Schreibrecht hat, solange der Einsatz läuft;
+mitgeliefert tragen es Einsatzleitung und Führungspersonal
 ([Rechte im Einsatz](rechte-im-einsatz.md)). Einen Vermisstenabgleich bestätigen oder verwerfen
-darf nur die Einsatzleitung. Wer nicht schreiben darf, sieht über der Liste „Nur Ansicht“ mit dem
-Grund („nur Einsatzleitung und Führungspersonal“ bzw. „Einsatz abgeschlossen“); Sichtungswahl,
+darf nur, wer das Recht „Personendaten-Protokolle und Exporte“ hat. Wer nicht schreiben darf,
+sieht über der Liste „Nur Ansicht“ mit dem Grund („ohne Schreibrecht in Betroffene“ bzw. „Einsatz
+abgeschlossen“); Sichtungswahl,
 „Verbleib erfassen“ und das Menü der Zeilen fehlen dann, ebenso „Anlass festlegen“, „Transport
 festlegen“, „Maßnahme erfassen“, „Verletzung markieren“ und das Eintragen von PAT-Nummer und
 Kontamination; die Angaben stehen lesend da, leere Personendaten als Satz „Ohne Angabe: …“. Am Gerät (UHS,

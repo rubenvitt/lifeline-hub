@@ -2,7 +2,7 @@
 titel: Zugangsprotokoll
 gruppen: [administration]
 reihenfolge: 680
-quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs, src/routes/archiv_einspielen.rs, src/einsatz/archiv/einspielen.rs, frontend/src/pages/BenutzerPage.tsx, src/einsatz/archiv/personen.rs, src/einsatz/archiv/loeschersuchen.rs]
+quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/zugangsprotokoll/zugangsprotokollText.ts, frontend/src/api/zugangsprotokoll.ts, frontend/src/admin/adminNav.tsx, frontend/src/admin/AdminLayout.tsx, src/routes/zugangsprotokoll.rs, src/auth/spur.rs, src/auth/audit.rs, src/auth/admin_audit.rs, src/auth/benutzername.rs, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/benutzer.rs, src/routes/org_einstellungen.rs, src/routes/sitzung.rs, src/routes/geraet.rs, src/auth/session.rs, frontend/src/stammdaten/rechteText.ts, src/extract.rs, src/einsatz/purge_scheduler.rs, src/routes/backup.rs, src/routes/archiv_einspielen.rs, src/einsatz/archiv/einspielen.rs, frontend/src/pages/BenutzerPage.tsx, src/einsatz/archiv/personen.rs, src/einsatz/archiv/loeschersuchen.rs, src/routes/einsatzrolle.rs]
 ---
 
 ## Überblick
@@ -69,9 +69,10 @@ abgewiesene Aktion hinterlässt nichts.
   „Detail“ nennt alte und neue Rolle, etwa „Rolle in der Organisation: Keine → Führungskraft der
   Organisation“. Eine reine
   Änderung des Anzeigenamens schreibt nichts.
-- **„Konto deaktiviert“** und **„Konto reaktiviert“**: unter „Benutzer“. War die Person die letzte
-  aktive Einsatzleitung laufender Einsätze und wurde trotzdem deaktiviert, nennt „Detail“ diese
-  Einsätze, etwa „Letzte Einsatzleitung in: #12 Hochwasser“.
+- **„Konto deaktiviert“** und **„Konto reaktiviert“**: unter „Benutzer“. War die Person in
+  laufenden Einsätzen die letzte aktive Person mit „Zugriff verwalten“ und wurde trotzdem
+  deaktiviert, nennt „Detail“ diese Einsätze, etwa „Letzte Person mit „Zugriff verwalten“ in: #12
+  Hochwasser“.
 - **„Sitzung beendet“**: eine Anmeldung der Person unter „Benutzer“, „Anmeldungen“ beendet, eine
   Zeile je Anmeldung. „Detail“ nennt das Gerät und den Zeitpunkt der Anmeldung, in derselben
   Form wie die Spalte „Zeitpunkt“.
@@ -117,6 +118,9 @@ abgewiesene Aktion hinterlässt nichts.
   ELW, mit derselben Aktion wie oben. Unter „System-Admin“ steht der Name des Hubs, „Detail“ nennt die
   Tage, die Organisation dort und den Fingerabdruck des Hubs, etwa „3650 → 365 Tage · Org dort:
   …“. Siehe [Instanzkopplung](instanzkopplung.md).
+- **„Einsatzrolle angelegt“**, **„Einsatzrolle geändert“** und **„Einsatzrolle gelöscht“**: unter
+  „Stammdaten“, „Einsatzrollen“ (siehe [Einsatzrollen](einsatzrollen.md)). „Ziel“ ist der Name
+  der Rolle, beim Ändern der neue.
 - **„Passkeys entfernt“**: unter „Benutzer“ mit „Passkeys …“ ein oder alle Passkeys eines Kontos
   entfernt. „Ziel“ ist das Konto, „Detail“ nennt die Zahl, etwa „2 Passkeys entfernt“, bei gesetztem
   Häkchen dazu die beendeten Anmeldungen. „ELW als verloren gemeldet“ schreibt keine eigene Zeile je

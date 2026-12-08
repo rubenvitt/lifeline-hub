@@ -1,0 +1,78 @@
+---
+id: ADR-0168
+titel: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollennamen
+status: akzeptiert
+datum: 2026-12-08
+gilt_fuer:
+  - src/einsatz/recht.rs
+  - src/einsatz/kontext.rs
+  - src/einsatz/berechtigung.rs
+  - src/einsatzrolle/**
+  - src/routes/**
+  - src/benachrichtigung/aufloesung.rs
+  - src/instanz/fuehrung/dienst.rs
+  - frontend/src/einsatz/schreibrecht.ts
+herleitung:
+  - docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md
+  - Zunder LLH-2282 (Checkpoint mit Ruben am 07.12.2026)
+---
+
+# ADR-0168: Einsatz-Gates prüfen Einzelrechte der Mitgliedschaft, nie den Rollennamen
+
+## Regeln
+
+- MUST: Jedes Einsatz-Gate entscheidet über die `Rechte` des `EinsatzKontext` (Mitglied: aus der
+  Mitgliedschaft, Gerät: `Funktionsansicht::rechte`), nie über `EinsatzRolle`. Ein Gate für ein
+  Einsatzrecht nennt es als `RechtMarker` (`EinsatzLeitungszugriff<R, M>`) oder über
+  `fordere_recht` bzw. `fordere_recht_oder_admin`. `EinsatzKontext::rolle` ist nur Grundstufe.
+- MUST: Rechte-Schlüssel (`module:<m>:record`, `module:<m>:write`, `incident:<recht>`) und die
+  Mengen der mitgelieferten Rollen entstehen nur in `src/einsatz/recht.rs`; mit jedem neuen
+  Recht steigt dort `KATALOG_STAND`.
+- MUST NOT: Außerhalb von `src/einsatz/recht.rs` entscheidet kein Rollen-Literal
+  (`EinsatzRolle::Einsatzleitung`, `::Fuehrungspersonal`, `::Mitarbeit`) über ein Recht. Erlaubt
+  bleiben: eine mitgelieferte Rolle zuweisen (`recht::mitgeliefert(…)`), die Grundstufe für ein
+  älteres Gegenüber oder die Leihrolle einer Geräteansicht abbilden, Namen anzeigen.
+- MUST: Fail-closed: Eine eigene Rolle bekommt ein neues Recht nie von selbst; ein unbekannter
+  Schlüssel aus der Datenbank oder von einem Gegenüber gewährt nichts.
+- MUST: Ein laufender Einsatz behält mindestens eine aktive Person mit `incident:members`
+  (`einsatz::repo::fordere_zugriff_verwalten_bleibt_tx`, Wire-Fehler bleibt
+  `AppError::LetzteEinsatzleitung`); das gilt auch beim Bearbeiten einer eigenen Rolle.
+- MUST: Übergabe, Anfrage und Notübernahme der Führung zu oder von einem Gegenüber ohne die
+  Fähigkeit `rollen_rechte` scheitern mit 409, solange im Einsatz eine eigene Rolle vergeben ist
+  (`instanz::fuehrung::dienst`, `fordere_rollen_rechte`).
+- SHOULD: Die Oberfläche fragt `meine_rechte` bzw. `rechte` nur über
+  `frontend/src/einsatz/schreibrecht.ts` (`hatRecht`, Modulschlüssel); `meine_rolle` und
+  `einsatz_rolle` zeigt sie nur an.
+
+## Prüfung
+
+```sh
+verlange 'pub rechte: Rechte,' src/einsatz/kontext.rs
+verlange 'EinsatzLeitungszugriff<R: RechtMarker' src/einsatz/kontext.rs
+verlange 'pub const KATALOG_STAND' src/einsatz/recht.rs
+verlange 'pub fn mitgeliefert\(rolle: EinsatzRolle\) -> Rechte' src/einsatz/recht.rs
+# Die alten Rollenprädikate kommen nicht zurück.
+verbiete 'fn (darf_schreiben|darf_erfassen|ist_einsatzleitung|gehoert_zur_fuehrung|ist_mitarbeit)\(&?self\)' 'src/**/*.rs'
+# Rollen-Literale in src/routes nur als Zuweisen einer mitgelieferten Rolle oder als Anzeige-Name.
+rest="$(git grep --untracked -nE 'EinsatzRolle::(Einsatzleitung|Fuehrungspersonal|Mitarbeit)' -- src/routes \
+  | grep -vE 'recht::mitgeliefert\(EinsatzRolle::[A-Za-z]+\)|^[^:]+:[0-9]+: *EinsatzRolle::[A-Za-z]+ => "[^"]*",$' || true)"
+if [ -n "$rest" ]; then echo "Rollen-Literal entscheidet in src/routes: $rest" >&2; exit 1; fi
+verlange 'fordere_rollen_rechte\(' src/instanz/fuehrung/dienst.rs
+verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' src/einsatz/repo.rs
+verlange 'ROLLENFELD' frontend/src/einsatz/schreibrecht.guard.test.ts
+```
+
+## Kontext
+
+Vier feste Einsatzrollen trugen ihre Rechte als Methoden im Code; eine Organisation konnte keine
+Rolle nach ihrer Aufbauorganisation schneiden. Jetzt legt der System-Admin eigene Rollen als
+Rechtemenge an, die Mitgliedschaft trägt einen Abzug davon. Ein Gate, das weiter am Rollennamen
+entschiede, wirkte bei einer eigenen Rolle falsch.
+
+## Konsequenzen
+
+Die ~510 Handler behalten ihre Gate-Typen (ADR-0005), nur deren Prüfung fragt Rechte; die
+Erfassungs-Gates aus ADR-0072 prüfen `record`, das „ohne die Einsatzleitung“ aus ADR-0044 heißt
+`incident:command`. Ein Äquivalenztest hält die vier mitgelieferten Rollen auf ihrem alten
+Verhalten. Präzisiert ADR-0005, ADR-0044 und ADR-0072; ältere Gegenüber bekommen die Grundstufe
+(Muster von ADR-0088, Regeln in `src/AGENTS.md`, Instanzkopplung).

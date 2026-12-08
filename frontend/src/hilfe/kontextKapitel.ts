@@ -30,6 +30,7 @@ export const KAPITEL_JE_PFAD: readonly { muster: string; kapitel: string }[] = [
   { muster: '/benachrichtigungen', kapitel: 'einsatz-oberflaeche' },
   { muster: '/admin/benutzer*', kapitel: 'benutzer' },
   { muster: '/admin/stammdaten/helfergeraete*', kapitel: 'helfer-anmelden' },
+  { muster: '/admin/stammdaten/einsatzrollen*', kapitel: 'einsatzrollen' },
   { muster: '/admin/stammdaten*', kapitel: 'stammdaten' },
   { muster: '/admin/demo-daten*', kapitel: 'demo-daten' },
   { muster: '/admin/aufbewahrung*', kapitel: 'aufbewahrung' },

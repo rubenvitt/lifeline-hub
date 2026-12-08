@@ -43,3 +43,11 @@ Die Einsatzrolle Mitarbeit darf erfassen, aber nichts ändern. Das Schreibrecht
 Das Erfassen bekommt eine Prüfung über die Signatur, spiegelbildlich zu den Schreib-Typen. Wer
 einen Handler zur Positivliste hinzufügt, ändert das Design-Doc und damit eine bewusste
 Entscheidung statt einer Nebenbei-Lockerung.
+
+## Nachtrag
+
+08.12.2026, LLH-2282: Erfassen und Schreiben sind Rechte der Mitgliedschaft
+([ADR-0168](ADR-0168-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md)). Das
+Erfassungsrecht ist `module:<m>:record`, das Schreibrecht `module:<m>:write`;
+`EinsatzRolle::darf_schreiben` gibt es nicht mehr. Die MUST-NOT-Regel liest sich als: Die
+mitgelieferte Mitarbeit trägt kein `write` (`recht::mitgeliefert`). Die Positivliste bleibt.

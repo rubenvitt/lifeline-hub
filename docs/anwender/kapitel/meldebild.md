@@ -195,7 +195,7 @@ Für Einsatzleitung und Führungspersonal:
    Rückmeldung“
    (Hintergrund, „Ausfall“).
 
-„In Lagebericht übernehmen“ steht nur Einsatzleitung und Führungspersonal zur Verfügung.
+„In Lagebericht übernehmen“ erscheint nur mit dem Schreibrecht in „Lageberichte“.
 
 ### Die Zeitachse einer Kraft ansehen
 

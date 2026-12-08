@@ -2,52 +2,56 @@
 titel: Rechte im Einsatz
 gruppen: [fuehrung, administration]
 reihenfolge: 40
-quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts]
+quellen: [src/einsatz/berechtigung.rs, src/auth/mod.rs, frontend/src/einsatz/rollenVokabular.ts, src/einsatz/kontext.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/MitgliederAbschnitt.tsx, frontend/src/pages/einstellungen/EinsatzZugriff.tsx, frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx, frontend/src/command-palette/befehle.ts, src/routes/einsatz.rs, src/fuehrung/aufloesung.rs, src/benachrichtigung/aufloesung.rs, src/einsatz/funktion.rs, frontend/src/fuehrung/besetzungAusMitgliedern.ts, frontend/src/einsatz/sackgasse.ts, frontend/src/einsatz/ModulGesperrt.tsx, frontend/src/components/nurAnsicht.ts, src/einsatz/recht.rs, frontend/src/einsatz/rollenOption.tsx]
 ---
 
 ## Überblick
 
-Was eine Person in einem Einsatz darf, hängt an ihrer Rolle in diesem Einsatz: **Einsatzleitung**,
-**Führungspersonal**, **Mitarbeit** oder **Beobachter**. Die Rollen vergibt die Einsatzleitung eines laufenden
-Einsatzes in den Einstellungen des Einsatzes, Reiter „Zugriff“. Ohne Rolle lesen Führungskräfte
-der Organisation und System-Admins jeden Einsatz der eigenen Organisation mit. Die Führungskraft
-schreibt dort nichts, der System-Admin nur die Verwaltungsangaben.
+Was eine Person in einem Einsatz darf, hängt an ihrer Rolle in diesem Einsatz. Jede Rolle trägt
+eine Menge von Rechten. Mitgeliefert sind **Einsatzleitung**, **Führungspersonal**, **Mitarbeit**
+und **Beobachter**; dazu kommen die eigenen Rollen der Organisation
+([Einsatzrollen](einsatzrollen.md)). Die Rollen vergibt in einem laufenden Einsatz, wer dort das
+Recht „Zugriff verwalten“ hat, in den Einstellungen des Einsatzes, Reiter „Zugriff“. Ohne Rolle
+lesen Führungskräfte der Organisation und System-Admins jeden Einsatz der eigenen Organisation
+mit. Die Führungskraft schreibt dort nichts, der System-Admin nur die Verwaltungsangaben.
 
 ## Abläufe
 
 ### Eine Person in den Einsatz aufnehmen
 
-Für die Einsatzleitung:
+Mit dem Recht „Zugriff verwalten“ (mitgeliefert: die Einsatzleitung):
 
 1. In der Sprungpalette „Mitglied aufnehmen“ wählen. Die Einstellungen öffnen sich im Reiter
    „Zugriff“, die Auswahl „Benutzer …“ ist aufgeklappt. Alternativ im Einsatz „Einstellungen“
    und dort den Reiter „Zugriff“ öffnen, oder in den „Einsatzdaten“ „Zugriff verwalten“ wählen.
 2. Unter „Benutzer …“ die Person wählen und daneben ihre „Rolle im Einsatz“; vorgewählt ist
-   „Führungspersonal“.
+   „Führungspersonal“. Die Liste nennt die mitgelieferten und die eigenen Rollen, unter jedem
+   Namen in einer Zeile, was die Rolle darf.
 3. „Hinzufügen“ wählen. Die Person steht danach in der Liste, mit ihrer Rolle in einem
    Auswahlfeld.
 
-   ![Reiter „Zugriff“ mit der Zeile zum Aufnehmen und zwei Mitgliedern: die Einsatzleitung mit „Gesperrt: letzte Einsatzleitung“ und eine neu aufgenommene Person als Führungspersonal](../bilder/rechte-im-einsatz/zugriff.png)
+   ![Reiter „Zugriff“ mit der Zeile zum Aufnehmen und zwei Mitgliedern: die Einsatzleitung mit „Gesperrt: letzte Person mit „Zugriff verwalten““ und eine neu aufgenommene Person als Führungspersonal](../bilder/rechte-im-einsatz/zugriff.png)
 
 ### Eine Rolle ändern oder entziehen
 
-Für die Einsatzleitung:
+Mit dem Recht „Zugriff verwalten“:
 
 1. Im Reiter „Zugriff“ der Einstellungen bei der Person eine andere Rolle wählen.
 2. Zum Entziehen „Entfernen“ wählen und die Rückfrage „Mitglied entfernen?“ mit „Entfernen“
    bestätigen.
 
-Wer die eigene Rolle herabstuft, bestätigt das zuerst mit „Rolle herabstufen“: danach endet das
-Recht, den Zugriff des Einsatzes zu verwalten.
+Wer sich selbst eine Rolle ohne „Zugriff verwalten“ gibt, bestätigt das zuerst mit „Rolle
+herabstufen“: danach endet das Recht, den Zugriff des Einsatzes zu verwalten.
 
-Trägt die Person eine Führungsfunktion und bekommt die Rolle „Mitarbeit“ oder „Beobachter“, fragt
-die App vorher „Führungsfunktion beenden?“; „Rolle ändern“ bestätigt. Die Funktion endet, ihre
+Trägt die Person eine Führungsfunktion und bekommt eine Rolle ohne „Zur Führung gehören“, etwa
+„Mitarbeit“ oder „Beobachter“, fragt die App vorher „Führungsfunktion beenden?“; „Rolle ändern“
+bestätigt. Die Funktion endet, ihre
 Angabe bleibt als Bezeichnung stehen, etwa „S4“ oder „Fachberater: THW“.
 
 ### Eine neue Einsatzleitung bestimmen
 
-Für System-Admins der Organisation des Einsatzes, wenn ein laufender Einsatz keine aktive
-Einsatzleitung mehr hat (etwa weil ihr Konto deaktiviert wurde):
+Für System-Admins der Organisation des Einsatzes, wenn in einem laufenden Einsatz keine aktive
+Person mehr „Zugriff verwalten“ darf (etwa weil das Konto der Einsatzleitung deaktiviert wurde):
 
 1. Im Reiter „Zugriff“ der Einstellungen steht „Dieser Einsatz hat keine aktive Einsatzleitung“.
    Unter „Person wählen“ eine aktive Person der Organisation wählen.
@@ -59,12 +63,13 @@ Einsatzleitung mehr hat (etwa weil ihr Konto deaktiviert wurde):
 
 ### Die Führungsstelle eines Mitglieds festlegen
 
-Für die Einsatzleitung:
+Mit dem Recht „Zugriff verwalten“:
 
 1. Im Reiter „Zugriff“ in der Spalte „Führungsstelle“ „Führungsstelle festlegen“ oder den
    bisherigen Wert wählen.
-2. Im Dialog eine Funktion aus der Liste wählen oder einen Freitext eingeben. Bei „Mitarbeit“ und
-   „Beobachter“ bietet die Liste keine Funktion an, nur Freitext.
+2. Im Dialog eine Funktion aus der Liste wählen oder einen Freitext eingeben. Trägt die Rolle des
+   Mitglieds „Zur Führung gehören“ nicht, etwa bei „Mitarbeit“ und „Beobachter“, bietet die Liste
+   keine Funktion an, nur Freitext.
 
    ![Dialog „Führungsstelle für Administrator“ mit dem Feld „Führungsstelle“](../bilder/rechte-im-einsatz/mitglied-stelle.png)
 
@@ -83,15 +88,20 @@ Sortierung und Filter stehen in der Adresse: ein geteilter Link öffnet die List
 
 ### Was die Rollen dürfen
 
+Lesen darf jedes Mitglied; das ist kein Recht einer Rolle. Alles andere sind Rechte: je Modul
+„Schreiben“, in Meldungen, Chat und ETB auch „Erfassen“, dazu Rechte auf den Einsatz wie „Zugriff
+verwalten“ oder „Geräte koppeln“. Die ganze Liste steht in [Einsatzrollen](einsatzrollen.md).
+
 Die Auswahl der Rolle nennt aufgeklappt unter jedem Namen in einer Zeile, was die Rolle darf:
 „Einsatzleitung“ schreibt überall, verwaltet Zugriff und Geräte; „Führungspersonal“ schreibt in
 Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat und ETB-Einträge,
-ändert sonst nichts; „Beobachter“ liest nur. Im Einzelnen:
+ändert sonst nichts; „Beobachter“ liest nur. Bei einer eigenen Rolle steht dort eine
+Zusammenfassung ihrer Rechte. Die mitgelieferten Rollen im Einzelnen:
 
 - **Einsatzleitung** und **Führungspersonal** schreiben in den Modulen, ändern Kopfdaten,
-  Einstellungen und die eigene Führungsstelle.
-- **Mitarbeit** erfasst und ändert sonst nichts; die Kopfzeile nennt als Grund „als Mitarbeit
-  nur erfassen“. Gelesen wird wie als Beobachter. Erlaubt ist:
+  Einstellungen und die eigene Führungsstelle und gehören zur Führung. Nur die Einsatzleitung
+  trägt dazu alle übrigen Rechte auf den Einsatz.
+- **Mitarbeit** erfasst und ändert sonst nichts; die Kopfzeile nennt als Grund „nur erfassen“. Gelesen wird wie als Beobachter. Erlaubt ist:
   - Meldungen erfassen, aber keine Lagemeldung; eigene Meldungen korrigieren, solange sie nicht in
     der Lage stehen und keine Lagemeldung sind.
   - Im Chat schreiben sowie eigene Nachrichten bearbeiten und löschen; Kanäle anlegen, einen Bezug
@@ -109,23 +119,29 @@ Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat un
   Spiegel einer gekoppelten Instanz beantragt Mitarbeit nur Einträge des Einsatztagebuchs und
   Meldungen, und die führende Instanz wendet dieselben Regeln an und kann einen Antrag später
   ablehnen (siehe [Instanzkopplung](instanzkopplung.md)).
-- **Beobachter** lesen nur. Im Chat und im Einsatztagebuch nennt der Grund „nur Einsatzleitung,
-  Führungspersonal und Mitarbeit“, denn dort erfasst auch die Mitarbeit.
-- Nur die **Einsatzleitung** verwaltet den Zugriff und koppelt Geräte. Alle anderen sehen den
-  Reiter „Zugriff“ als „Nur Ansicht“ mit dem Grund „nur Einsatzleitung“; die Schnellaktion
-  „Mitglied aufnehmen“ und der Sprung „Zugriff verwalten“ fehlen ihnen. Am Spiegel nennt der Grund
-  die führende Installation, auch der Einsatzleitung (siehe [Instanzkopplung](instanzkopplung.md)).
+- **Beobachter** lesen nur. Im Chat und im Einsatztagebuch nennt der Grund „ohne
+  Erfassungsrecht in Chat“ bzw. „ohne Erfassungsrecht in ETB“, denn dort erfasst auch die
+  Mitarbeit.
+- Den Zugriff verwaltet nur, wer „Zugriff verwalten“ hat, Geräte koppelt nur, wer „Geräte
+  koppeln“ hat; mitgeliefert trägt beides nur die **Einsatzleitung**. Alle anderen sehen den
+  Reiter „Zugriff“ als „Nur Ansicht“ mit dem Grund „ohne Recht „Zugriff verwalten““; die
+  Schnellaktion „Mitglied aufnehmen“ und der Sprung „Zugriff verwalten“ fehlen ihnen. Am Spiegel
+  nennt der Grund die führende Installation, auch der Einsatzleitung (siehe
+  [Instanzkopplung](instanzkopplung.md)).
 
-Die letzte aktive Einsatzleitung eines Einsatzes lässt sich weder entfernen noch herabstufen
-(„Gesperrt: letzte Einsatzleitung“). Ein deaktiviertes Konto zählt dabei nicht; es steht in der
-Liste mit „inaktiv“ neben dem Namen.
+Wo ein Recht fehlt, nennt der Grund „Nur Ansicht“ das fehlende Recht, nicht eine Rolle: „ohne
+Schreibrecht in Lagekarte“, „ohne Erfassungsrecht in ETB“ oder „ohne Recht „…““.
 
-Fehlt einem laufenden Einsatz die aktive Einsatzleitung, bestimmt ein System-Admin der
-Organisation eine neue, aber nur dann und nur eine aktive Person der Organisation. Das
-Einsatztagebuch hält es fest („Einsatzleitung durch Administration bestimmt: …“), ebenso das
+Die letzte aktive Person mit „Zugriff verwalten“ lässt sich weder entfernen noch auf eine Rolle
+ohne dieses Recht setzen („Gesperrt: letzte Person mit „Zugriff verwalten““). Ein deaktiviertes
+Konto zählt dabei nicht; es steht in der Liste mit „inaktiv“ neben dem Namen.
+
+Verwaltet in einem laufenden Einsatz keine aktive Person mehr den Zugriff, bestimmt ein
+System-Admin der Organisation eine neue Einsatzleitung, aber nur dann und nur eine aktive Person
+der Organisation. Das Einsatztagebuch hält es fest („Einsatzleitung durch Administration bestimmt: …“), ebenso das
 Protokoll der Administration.
 
-Aufnehmen kann die Einsatzleitung jede aktive Person der Organisation des Einsatzes, auch ohne
+Aufnehmen kann, wer „Zugriff verwalten“ darf, jede aktive Person der Organisation des Einsatzes, auch ohne
 Rolle in der Administration. Die Auswahl „Benutzer …“ zeigt nur diese Personen, mit ihrem
 Anzeigenamen; Personen anderer Organisationen, deaktivierte Konten und gekoppelte Geräte stehen
 nicht darin. Ist niemand mehr übrig, zeigt sie „Keine weitere Person der Organisation“.
@@ -142,25 +158,25 @@ Führungsfunktion des Mitglieds im Einsatz, die eine Quelle für „wer ist S2?�
   Funktion heißt „Einsatzleitung“.
 - Aufträge und Erinnerungen an S1 bis S6 zeigen hinter der Funktion die Namen der Mitglieder, die
   sie tragen, sonst „nicht vergeben“. Benachrichtigungen an eine Funktion erreichen diese
-  Mitglieder, wenn sie im Einsatz schreiben dürfen (Einsatzleitung, Führungspersonal); für EL
-  zuerst den Einsatzleiter der Führungsstelle, wenn er es darf.
+  Mitglieder, wenn sie zur Führung gehören (Recht „Zur Führung gehören“); für EL zuerst den
+  Einsatzleiter der Führungsstelle, wenn er dazugehört.
 - Das Organigramm zeigt den Kasten „Stab“ mit den geführten Sachgebieten, die Fernmeldeskizze ihre
   Zeichen im Kasten „Einsatzleitung“, der Kommunikationsplan die Namen in der Spalte „Besetzung“,
   Eigene Lage und Einsatzbericht die „Führungsfunktionen“.
 
 Mehrere Mitglieder dürfen dieselbe Funktion tragen; dann gelten alle, und ihre Namen stehen
 alphabetisch, getrennt durch Komma. Ein Modul braucht es dafür nicht: Wer den Einsatz liest, sieht
-die Mitglieder samt Funktion. Ändert die Einsatzleitung eine Funktion, folgen diese Anzeigen auf
-jedem offenen Schirm ohne Neuladen. Eine Funktion trägt nur, wer ein Konto hat und als
-Einsatzleitung oder Führungspersonal Mitglied ist: Mitarbeit und Beobachter können auf einen
-Auftrag oder einen Hinweis nicht reagieren. Ihre Führungsstelle ist deshalb nur ein Freitext, der
-erste Vorschlag für den ETB-Rufnamen; Anzeige und Hinweise kennen sie nicht als Funktion. Wer vor
-dieser Regel als Mitarbeit oder Beobachter eine Funktion trug, behält ihre Angabe als
-Bezeichnung. Ein gekoppeltes Gerät sieht keine Namen. Nach der Schwärzung eines Einsatzes nennt
+die Mitglieder samt Funktion. Ändert jemand eine Funktion, folgen diese Anzeigen auf jedem
+offenen Schirm ohne Neuladen. Eine Funktion trägt nur, wer ein Konto hat und mit einer Rolle
+Mitglied ist, die „Zur Führung gehören“ trägt (mitgeliefert: Einsatzleitung und
+Führungspersonal): Mitarbeit und Beobachter können auf einen Auftrag oder einen Hinweis nicht
+reagieren. Ihre Führungsstelle ist deshalb nur ein Freitext, der erste Vorschlag für den
+ETB-Rufnamen; Anzeige und Hinweise kennen sie nicht als Funktion. Wer vor dieser Regel als
+Mitarbeit oder Beobachter eine Funktion trug, behält ihre Angabe als Bezeichnung. Ein gekoppeltes Gerät sieht keine Namen. Nach der Schwärzung eines Einsatzes nennt
 die App keine Namen mehr.
 
 Entlassen im Personal berührt die Mitgliedschaft nicht: Wer entlassen ist und keine Funktion mehr
-führen soll, dem nimmt die Einsatzleitung sie im Reiter „Zugriff“ (Führungsstelle leeren) oder
+führen soll, dem nimmt sie, wer „Zugriff verwalten“ darf, im Reiter „Zugriff“ (Führungsstelle leeren) oder
 entfernt ihn als Mitglied.
 
 ### Ohne Rolle im Einsatz
@@ -176,7 +192,7 @@ entfernt ihn als Mitglied.
 - An einem Einsatz einer anderen Organisation schreibt ein System-Admin nur mit einer Rolle in
   diesem Einsatz.
 
-Wo ein Recht fehlt, steht die Seite auf „Nur Ansicht“ und nennt, wer schreiben darf.
+Wo ein Recht fehlt, steht die Seite auf „Nur Ansicht“ und nennt das fehlende Recht.
 
 ### Wenn der Zugriff fehlt
 
@@ -185,21 +201,24 @@ Die App sagt an jeder Stelle, wer den Zugriff vergibt:
 - Ist man in keinem Einsatz Mitglied, steht in der Einsatzliste unter „Keine Einsätze“: „In einen
   Einsatz aufnehmen kann nur dessen Einsatzleitung.“
 - Öffnet man einen Einsatz über einen Link, ohne Mitglied zu sein, steht dort „Kein Zugriff auf
-  diesen Einsatz · Zugriff vergibt die Einsatzleitung dieses Einsatzes.“ Einen Namen nennt die
+  diesen Einsatz · Zugriff vergibt, wer in diesem Einsatz „Zugriff verwalten“ darf.“ Einen Namen nennt die
   Seite hier nicht, weil die Person den Einsatz nicht sehen darf. Der einzige Knopf führt zur
   Einsatzliste.
 - Ist die Lesefrist nach dem Abschluss oder die Aufbewahrungsfrist abgelaufen, steht dort
-  „Einsatz nicht mehr einsehbar“ mit dem Grund.
-- Ist ein Modul für die eigene Rolle gesperrt oder ausgeblendet, nennt der Hinweis die
-  Einsatzleitung mit Namen: „Freigabe erteilt die Einsatzleitung: …“. Wer die Modulfreigaben
-  selbst verwaltet, sieht stattdessen „Modulfreigaben öffnen“.
+  „Einsatz nicht mehr einsehbar“ mit dem Grund, nach der Lesefrist etwa „Einsehen kann ihn nur
+  noch, wer das Recht „Nach Ablauf der Lesefrist lesen“ hat.“
+- Ist ein Modul für die eigene Rolle gesperrt oder ausgeblendet, nennt der Hinweis die Personen
+  mit Namen, die Module freigeben: „Freigabe erteilt, wer „Module ein- und ausblenden“ darf: …“.
+  Wer die Modulfreigaben selbst verwaltet, sieht stattdessen „Modulfreigaben öffnen“.
 
 ### Abgeschlossener Einsatz
 
 Ein abgeschlossener Einsatz ist schreibgeschützt, auch für Einsatzleitung und System-Admin; nur
 Aufbewahrungsfrist und Nachbereitung lassen sich noch ändern. Binnen 24 Stunden nach dem
-Abschluss können die Einsatzleitung und System-Admins der Organisation des Einsatzes ihn mit
-Grund wieder öffnen; danach ist er wieder aktiv und beschreibbar (siehe
+Abschluss können alle mit dem Recht „Einsatz abschließen und wieder öffnen“ (mitgeliefert: die
+Einsatzleitung) und System-Admins der Organisation des Einsatzes ihn mit Grund wieder öffnen;
+danach ist er wieder aktiv und beschreibbar (siehe
 [Einsatz abschließen und Einsatzbericht](einsatzabschluss.md)). Mitglieder lesen ihn noch 24 Stunden nach dem
-Abschluss, danach nur noch die Einsatzleitung, Führungskräfte der Organisation und System-Admins.
+Abschluss, danach nur noch Mitglieder mit dem Recht „Nach Ablauf der Lesefrist lesen“
+(mitgeliefert: die Einsatzleitung), Führungskräfte der Organisation und System-Admins.
 Nach Ablauf der Aufbewahrungsfrist liest ihn niemand mehr.
