@@ -145,6 +145,18 @@ export function kraftVorgabe(h: Pick<HelferAnzeige, 'state' | 'person'>): KraftW
   return h.state === 'aktiv' ? 'keine' : 'aufnehmen';
 }
 
+/**
+ * Das Modul, in das eine neue Kraft am Ziel kommt (LLH-2525, Server `helfer.rs` `bestaetigen`,
+ * `platz_der_kraft`): eine Einheit ist ein Platz in Einheiten, ein Fahrzeug ein Platz in
+ * Fahrzeugen (dazu die Einheit des Fahrzeugs, wenn es eine hat). Ohne Ziel keins.
+ */
+export function zielModul(
+  ziel: Pick<HelferZiel, 'kind'> | null | undefined,
+): 'einheiten' | 'fahrzeuge' | null {
+  if (!ziel) return null;
+  return ziel.kind === 'vehicle' ? 'fahrzeuge' : 'einheiten';
+}
+
 /** Ob zwei Ziele dasselbe meinen. */
 export function gleichesZiel(a: HelferZiel | null | undefined, b: HelferZiel | null | undefined) {
   return a != null && b != null && a.kind === b.kind && a.id === b.id;
