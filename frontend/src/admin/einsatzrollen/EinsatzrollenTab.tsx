@@ -43,7 +43,13 @@ import { einsatzEinstellungenPfad } from '../../routing/deeplinks';
 import { STAMMDATEN_RECHTE_TEXT } from '../../stammdaten/rechteText';
 import RechteBaum from './RechteBaum';
 import RechteMatrix from './RechteMatrix';
-import { baumGruppen, inKatalogFolge, matrixKategorien, zusammenfassung } from './rechteMenge';
+import {
+  baumGruppen,
+  inKatalogFolge,
+  matrixKategorien,
+  nurLesen,
+  zusammenfassung,
+} from './rechteMenge';
 
 /**
  * Verwaltung → Stammdaten → Einsatzrollen (LLH-2282, Entwurf §10,
@@ -150,7 +156,8 @@ export default function EinsatzrollenTab() {
         nr: entwurfNr.current,
         name: vorlage ? `${vorlage.name} (Kopie)` : '',
         description: vorlage?.description ?? '',
-        permissions: vorlage?.permissions ?? [],
+        // Eine neue Rolle liest alle Module (LLH-2526, Entwurf §4); „Kopieren“ übernimmt die Menge.
+        permissions: vorlage?.permissions ?? (katalog.data ? nurLesen(katalog.data) : []),
       });
       waehle(NEU);
     });

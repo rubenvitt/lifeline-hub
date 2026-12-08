@@ -18,8 +18,9 @@ import { ERFASSBARE_MODULE, modulRecht, type EinsatzRecht } from '../../einsatz/
  * „Einsatz verwalten“ im Baum. Sie ist an, aus oder teilweise gesetzt; umschalten setzt eine nicht
  * volle Gruppe ganz und nimmt eine volle ganz heraus.
  *
- * Abhängigkeit wie am Server (`pruefe_rechte`, 422 sonst): Schreiben schließt Erfassen ein, wo es
- * Erfassen gibt. Schreiben an setzt Erfassen mit; Erfassen ab nimmt Schreiben mit.
+ * Abhängigkeit wie am Server (`pruefe_rechte`, 422 sonst): Lesen ⊂ Erfassen ⊂ Schreiben (LLH-2526),
+ * Erfassen nur, wo es das gibt. Schreiben oder Erfassen an setzt die Stufen darunter mit; Lesen
+ * oder Erfassen ab nimmt die Stufen darüber mit.
  */
 
 export type Rechtemenge = ReadonlySet<string>;
@@ -47,15 +48,27 @@ export function zustand(gruppe: RechteGruppe, menge: Rechtemenge): GruppenZustan
   return gesetzt === gruppe.rechte.length ? 'an' : 'teil';
 }
 
-/** Hält „Schreiben schließt Erfassen ein“: nach dem Setzen kommt Erfassen dazu, nach dem
- *  Entfernen fällt Schreiben ohne Erfassen weg. */
+/** Die Stufen, die eine Stufe des Moduls voraussetzt: Schreiben Erfassen (wo es das gibt) und
+ *  Lesen, Erfassen Lesen. */
+function voraussetzungen(modul: string, stufe: string): string[] {
+  if (stufe === 'write') {
+    return ERFASSBAR.has(modul)
+      ? [modulRecht(modul, 'record'), modulRecht(modul, 'read')]
+      : [modulRecht(modul, 'read')];
+  }
+  if (stufe === 'record') return [modulRecht(modul, 'read')];
+  return [];
+}
+
+/** Hält „Lesen ⊂ Erfassen ⊂ Schreiben“: nach dem Setzen kommen die vorausgesetzten Stufen dazu,
+ *  nach dem Entfernen fällt jede Stufe weg, der eine Voraussetzung fehlt. */
 function abschliessen(menge: Set<string>, gesetzt: boolean): Set<string> {
   for (const recht of [...menge]) {
     const teile = modulTeile(recht);
-    if (!teile || teile.stufe !== 'write' || !ERFASSBAR.has(teile.modul)) continue;
-    const erfassen = modulRecht(teile.modul, 'record');
-    if (menge.has(erfassen)) continue;
-    if (gesetzt) menge.add(erfassen);
+    if (!teile) continue;
+    const fehlt = voraussetzungen(teile.modul, teile.stufe).filter((v) => !menge.has(v));
+    if (fehlt.length === 0) continue;
+    if (gesetzt) fehlt.forEach((v) => menge.add(v));
     else menge.delete(recht);
   }
   return menge;
@@ -105,11 +118,16 @@ const RECHTE_MODULE = MODUL_KEYS.filter(istModulAusblendbar);
  * danach liefert (`IncidentRole.summary`).
  */
 export function zusammenfassung(menge: Rechtemenge): string {
+  const liest = RECHTE_MODULE.filter((m) => menge.has(modulRecht(m, 'read'))).length;
   const schreibt = RECHTE_MODULE.filter((m) => menge.has(modulRecht(m, 'write'))).length;
   const erfasst = RECHTE_MODULE.filter(
     (m) => menge.has(modulRecht(m, 'record')) && !menge.has(modulRecht(m, 'write')),
   ).length;
   const teile: string[] = [];
+  // Lesen je Modul (LLH-2526): nur genannt, wenn die Rolle nicht alles liest.
+  if (liest === 0) teile.push('liest kein Modul');
+  else if (liest < RECHTE_MODULE.length)
+    teile.push(`liest ${liest} von ${RECHTE_MODULE.length} Modulen`);
   if (schreibt === RECHTE_MODULE.length) teile.push('schreibt in allen Modulen');
   else if (schreibt > 0) teile.push(`schreibt in ${moduleText(schreibt)}`);
   if (erfasst > 0) teile.push(`erfasst in ${moduleText(erfasst)}`);
@@ -128,6 +146,7 @@ export function zusammenfassung(menge: Rechtemenge): string {
 export interface MatrixModul {
   key: string;
   label: string;
+  lesen: string;
   erfassen: string | null;
   schreiben: string;
 }
@@ -158,9 +177,11 @@ export function matrixKategorien(katalog: PermissionCatalog): MatrixKategorie[] 
     const modul = je.get(recht.module) ?? {
       key: recht.module,
       label: recht.module,
+      lesen: modulRecht(recht.module, 'read'),
       erfassen: null,
       schreiben: modulRecht(recht.module, 'write'),
     };
+    if (recht.level === 'read') modul.lesen = recht.key;
     if (recht.level === 'record') modul.erfassen = recht.key;
     if (recht.level === 'write') modul.schreiben = recht.key;
     je.set(recht.module, modul);
@@ -196,4 +217,11 @@ export function inKatalogFolge(menge: Rechtemenge, katalog: PermissionCatalog): 
   const folge = katalog.groups.flatMap((g) => g.permissions.map((p) => p.key));
   const bekannt = new Set(folge);
   return [...folge.filter((k) => menge.has(k)), ...[...menge].filter((k) => !bekannt.has(k))];
+}
+
+/** Lesen in allen Modulen des Katalogs: die Menge, mit der „Neue Rolle“ beginnt (LLH-2526). */
+export function nurLesen(katalog: PermissionCatalog): string[] {
+  return (katalog.groups.find((g) => g.key === 'module')?.permissions ?? [])
+    .filter((p) => p.level === 'read')
+    .map((p) => p.key);
 }

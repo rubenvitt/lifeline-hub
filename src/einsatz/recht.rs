@@ -1,9 +1,11 @@
 //! Rechtekatalog des Einsatzes (LLH-2282): welche Rechte es gibt, welche Rechte die mitgelieferten
 //! Rollen tragen und wie eine Rechtemenge entscheidet. Reines Modul ohne Datenbank; die Gates in
-//! `einsatz/kontext.rs` entscheiden über diese Mengen (Entwurf §5). Lesen ist kein Recht.
+//! `einsatz/kontext.rs` entscheiden über diese Mengen (Entwurf §5). Seit LLH-2526 ist auch Lesen
+//! je Modul ein Recht (Entwurf `docs/superpowers/specs/2026-12-08-ssymsi7f-lesen-je-modul-design.md`).
 //!
-//! Wire-Schlüssel: `module:<modul_key>:record`, `module:<modul_key>:write` und `incident:<recht>`.
-//! `record` (erfassen) gibt es nur für `meldungen`, `chat` und `etb`; `write` schließt `record` ein.
+//! Wire-Schlüssel: `module:<modul_key>:read`, `module:<modul_key>:record`,
+//! `module:<modul_key>:write` und `incident:<recht>`. `record` (erfassen) gibt es nur für
+//! `meldungen`, `chat` und `etb`; `write` schließt `record` ein, beide schließen `read` ein.
 
 use std::collections::BTreeSet;
 
@@ -12,8 +14,9 @@ use super::EinsatzRolle;
 use crate::wire_enum::wire_enum;
 
 /// Stand des Katalogs; steigt, wenn ein Recht dazukommt (Grundlage der Nachpflege in Rollen).
+/// Stand 2: `module:<m>:read` (LLH-2526).
 /// Wer ihn hebt, trägt die neuen Rechte in [`NEUE_RECHTE`] ein (LLH-2528).
-pub const KATALOG_STAND: i64 = 1;
+pub const KATALOG_STAND: i64 = 2;
 
 /// Rechte, die nach Stand 1 in den Katalog kamen (LLH-2528): `(Stand, Schlüsselmuster)`. Ein `*`
 /// im Muster steht für genau ein Segment zwischen `:` (etwa `module:*:read` für jedes Modul).
@@ -21,7 +24,7 @@ pub const KATALOG_STAND: i64 = 1;
 /// neuen Rechte (`new_permissions`), und die Seite markiert sie. Der Wächter
 /// `tests::katalog_waechst_nur_mit_stand` hält die Schlüssel von Stand 1 fest: ein neuer
 /// Schlüssel ohne Eintrag hier bricht ihn.
-pub const NEUE_RECHTE: &[(i64, &str)] = &[];
+pub const NEUE_RECHTE: &[(i64, &str)] = &[(2, "module:*:read")];
 
 /// Module, in denen es neben `write` auch die Stufe `record` gibt.
 const ERFASSBARE_MODULE: [&str; 3] = ["meldungen", "chat", "etb"];
@@ -85,6 +88,7 @@ recht_marker! {
 /// Ein einzelnes Recht. Modulschlüssel zeigen in [`MODUL_KEYS`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Recht {
+    ModulLesen(&'static str),
     ModulErfassen(&'static str),
     ModulSchreiben(&'static str),
     Einsatz(EinsatzRecht),
@@ -107,6 +111,7 @@ impl Recht {
     /// Wire-Schlüssel des Rechts.
     pub fn key(&self) -> String {
         match self {
+            Recht::ModulLesen(m) => format!("module:{m}:read"),
             Recht::ModulErfassen(m) => format!("module:{m}:record"),
             Recht::ModulSchreiben(m) => format!("module:{m}:write"),
             Recht::Einsatz(r) => r.as_str().to_string(),
@@ -120,6 +125,7 @@ impl Recht {
             let (modul, stufe) = rest.rsplit_once(':')?;
             let modul = modul_schluessel(modul)?;
             return match stufe {
+                "read" => Some(Recht::ModulLesen(modul)),
                 "write" => Some(Recht::ModulSchreiben(modul)),
                 "record" if ERFASSBARE_MODULE.contains(&modul) => Some(Recht::ModulErfassen(modul)),
                 _ => None,
@@ -136,6 +142,26 @@ pub struct Rechte(BTreeSet<Recht>);
 impl Rechte {
     pub fn hat(&self, r: &Recht) -> bool {
         self.0.contains(r)
+    }
+
+    /// Ob das Modul gelesen werden darf (LLH-2526). Nicht ausblendbare Module (Einsatzdaten,
+    /// Einstellungen) tragen keine Rechte und sind immer lesbar.
+    pub fn darf_lesen(&self, modul: &str) -> bool {
+        match modul_schluessel(modul) {
+            Some(m) => {
+                self.hat(&Recht::ModulLesen(m))
+                    || self.hat(&Recht::ModulErfassen(m))
+                    || self.hat(&Recht::ModulSchreiben(m))
+            }
+            None => true,
+        }
+    }
+
+    /// Ob die Menge jedes Modul lesen darf, also mindestens so viel liest wie „Beobachter“
+    /// (LLH-2526). Eine Mitgliedschaft, die das nicht tut, fehlt an einem Gegenüber, das Lesen
+    /// je Modul nicht kennt (LLH-2527).
+    pub fn liest_alle_module(&self) -> bool {
+        rechte_module().all(|m| self.darf_lesen(m))
     }
 
     /// Ob das Modul geschrieben werden darf.
@@ -189,16 +215,18 @@ impl Rechte {
         }
     }
 
-    /// Ergänzt zu jedem `write` das zugehörige `record` (wo es `record` gibt).
+    /// Ergänzt zu jedem `write` das zugehörige `record` (wo es `record` gibt) und zu jedem
+    /// `write` und `record` das `read` desselben Moduls (LLH-2526).
     pub fn vervollstaendigt(mut self) -> Rechte {
         let ergaenzt: Vec<Recht> = self
             .0
             .iter()
-            .filter_map(|r| match r {
+            .flat_map(|r| match r {
                 Recht::ModulSchreiben(m) if ERFASSBARE_MODULE.contains(m) => {
-                    Some(Recht::ModulErfassen(m))
+                    vec![Recht::ModulErfassen(m), Recht::ModulLesen(m)]
                 }
-                _ => None,
+                Recht::ModulSchreiben(m) | Recht::ModulErfassen(m) => vec![Recht::ModulLesen(m)],
+                _ => Vec::new(),
             })
             .collect();
         self.0.extend(ergaenzt);
@@ -211,13 +239,20 @@ impl Rechte {
         self
     }
 
+    /// Die Menge mit `read` für jedes Modul (LLH-2526): so lasen alle Rollen vor Katalogstand 2,
+    /// und so liest eine Mitgliedschaft, die ein Führer ohne Lesen je Modul schickt.
+    pub fn mit_lesen_aller_module(mut self) -> Rechte {
+        self.0.extend(rechte_module().map(Recht::ModulLesen));
+        self
+    }
+
     /// Ob jedes Recht dieser Menge auch in `andere` steht (Grenze beim Zuweisen, LLH-2282).
     pub fn ist_teilmenge_von(&self, andere: &Rechte) -> bool {
         self.0.is_subset(&andere.0)
     }
 }
 
-/// Rechte der mitgelieferten Rolle (Spec §2).
+/// Rechte der mitgelieferten Rolle (Spec §2). Jede liest alle Module (LLH-2526).
 pub fn mitgeliefert(rolle: EinsatzRolle) -> Rechte {
     let schreiben = || {
         rechte_module()
@@ -241,11 +276,14 @@ pub fn mitgeliefert(rolle: EinsatzRolle) -> Rechte {
             .collect(),
         EinsatzRolle::Beobachter => BTreeSet::new(),
     };
-    Rechte(menge)
+    Rechte(menge).mit_lesen_aller_module()
 }
 
 /// Höchste mitgelieferte Rolle, deren Rechte vollständig in `rechte` stecken, sonst
-/// `Beobachter`. Sie bleibt als Grundstufe für die Spalte `einsatz_rolle` erhalten.
+/// `Beobachter`. Sie bleibt als Grundstufe für die Spalte `einsatz_rolle` erhalten. Liest die
+/// Menge nicht alle Module, ist sie selbst unter `Beobachter` ([`Rechte::liest_alle_module`]); die
+/// Spalte trägt dann trotzdem `beobachter`, und die Kopplung liefert die Zeile einem Gegenüber
+/// ohne Lesen je Modul nicht (LLH-2527).
 pub fn grundstufe(rechte: &Rechte) -> EinsatzRolle {
     [
         EinsatzRolle::Einsatzleitung,
@@ -263,7 +301,7 @@ pub struct KatalogRecht {
     pub key: String,
     /// Modulschlüssel bei Modulrechten.
     pub modul: Option<&'static str>,
-    /// `record` oder `write` bei Modulrechten.
+    /// `read`, `record` oder `write` bei Modulrechten.
     pub stufe: Option<&'static str>,
     /// Katalogstand, seit dem es das Recht gibt ([`NEUE_RECHTE`]).
     pub seit: i64,
@@ -337,6 +375,7 @@ pub fn katalog() -> Vec<RechteGruppe> {
     use EinsatzRecht::*;
     let mut module = Vec::new();
     for m in rechte_module() {
+        module.push(modul_eintrag(Recht::ModulLesen(m), m, "read"));
         if ERFASSBARE_MODULE.contains(&m) {
             module.push(modul_eintrag(Recht::ModulErfassen(m), m, "record"));
         }
@@ -368,9 +407,10 @@ mod tests {
         strs.iter().map(|s| s.to_string()).collect()
     }
 
-    fn zaehle(r: &Rechte) -> (usize, usize, usize) {
+    fn zaehle(r: &Rechte) -> (usize, usize, usize, usize) {
         let k = r.keys();
         (
+            k.iter().filter(|s| s.ends_with(":read")).count(),
             k.iter().filter(|s| s.ends_with(":write")).count(),
             k.iter().filter(|s| s.ends_with(":record")).count(),
             k.iter().filter(|s| s.starts_with("incident:")).count(),
@@ -381,28 +421,26 @@ mod tests {
     fn mitgelieferte_rollen_entsprechen_der_tabelle() {
         // Einsatzleitung: alles.
         let el = mitgeliefert(EinsatzRolle::Einsatzleitung);
-        assert_eq!(zaehle(&el), (32, 3, 12));
+        assert_eq!(zaehle(&el), (32, 32, 3, 12));
 
         // Führungspersonal: alle Modul-write (+ record), Bearbeiten, Führung.
         let fp = mitgeliefert(EinsatzRolle::Fuehrungspersonal);
-        assert_eq!(zaehle(&fp), (32, 3, 2));
+        assert_eq!(zaehle(&fp), (32, 32, 3, 2));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Edit));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Leadership));
         assert!(!fp.hat_einsatzrecht(EinsatzRecht::Members));
 
-        // Mitarbeit: nur erfassen in Meldungen, Chat, ETB.
+        // Mitarbeit: liest alles, erfasst in Meldungen, Chat, ETB.
         let ma = mitgeliefert(EinsatzRolle::Mitarbeit);
-        assert_eq!(ma.keys(), {
-            let mut k = keys(&[
-                "module:meldungen:record",
-                "module:chat:record",
-                "module:etb:record",
-            ]);
-            k.sort_by_key(|s| Recht::parse(s));
-            k
-        });
+        assert_eq!(zaehle(&ma), (32, 0, 3, 0));
+        for m in ["meldungen", "chat", "etb"] {
+            assert!(ma.darf_erfassen(m) && !ma.darf_schreiben(m));
+        }
 
-        assert!(mitgeliefert(EinsatzRolle::Beobachter).keys().is_empty());
+        // Beobachter: liest alles, sonst nichts (LLH-2526).
+        let be = mitgeliefert(EinsatzRolle::Beobachter);
+        assert_eq!(zaehle(&be), (32, 0, 0, 0));
+        assert!(be.liest_alle_module());
     }
 
     #[test]
@@ -421,13 +459,34 @@ mod tests {
     }
 
     #[test]
-    fn vervollstaendigt_ergaenzt_record_zu_write() {
+    fn vervollstaendigt_ergaenzt_record_und_read() {
         let r = Rechte::aus_keys(&keys(&["module:chat:write", "module:lagekarte:write"]))
             .unwrap()
             .vervollstaendigt();
         assert!(r.hat(&Recht::parse("module:chat:record").unwrap()));
+        assert!(r.hat(&Recht::parse("module:chat:read").unwrap()));
+        assert!(r.hat(&Recht::parse("module:lagekarte:read").unwrap()));
         assert!(Recht::parse("module:lagekarte:record").is_none());
-        assert_eq!(r.keys().len(), 3);
+        assert_eq!(r.keys().len(), 5);
+        let r = Rechte::aus_keys(&keys(&["module:etb:record"]))
+            .unwrap()
+            .vervollstaendigt();
+        assert_eq!(r.keys(), keys(&["module:etb:read", "module:etb:record"]));
+    }
+
+    #[test]
+    fn lesen_je_modul() {
+        let r = Rechte::aus_keys(&keys(&["module:lagekarte:read", "module:etb:record"])).unwrap();
+        assert!(r.darf_lesen("lagekarte"));
+        assert!(r.darf_lesen("etb"), "Erfassen schließt Lesen ein");
+        assert!(!r.darf_lesen("personal"));
+        // Nicht ausblendbare Module sind immer lesbar.
+        assert!(r.darf_lesen("einsatzdaten"));
+        assert!(!r.liest_alle_module());
+        assert!(Rechte::default()
+            .mit_lesen_aller_module()
+            .liest_alle_module());
+        assert!(!Rechte::default().liest_alle_module());
     }
 
     #[test]
@@ -439,7 +498,11 @@ mod tests {
         );
         // Nicht ausblendbare Module tragen keine Rechte.
         assert_eq!(Recht::parse("module:einsatzdaten:write"), None);
-        assert_eq!(Recht::parse("module:etb:read"), None);
+        assert_eq!(
+            Recht::parse("module:etb:read"),
+            Some(Recht::ModulLesen("etb"))
+        );
+        assert_eq!(Recht::parse("module:einsatzdaten:read"), None);
     }
 
     #[test]
@@ -617,6 +680,16 @@ mod tests {
             .map(|r| r.key)
             .collect();
         assert_eq!(neu_seit(0), alles);
+    }
+
+    #[test]
+    fn stand_2_bringt_lesen_in_jedem_modul() {
+        // LLH-2526: Eine Rolle auf Stand 1 sieht genau die Lese-Rechte als neu.
+        let lesen: Vec<String> = rechte_module()
+            .into_iter()
+            .map(|m| Recht::ModulLesen(m).key())
+            .collect();
+        assert_eq!(neu_seit(1), lesen);
     }
 
     #[test]

@@ -143,6 +143,11 @@ pub struct MeldenAnfrage {
     /// `rolle_name` und `rechte` mit ihrer Grundstufe zu.
     #[serde(default)]
     pub rollen_rechte: bool,
+    /// Die meldende Seite kennt abwählbares Lesen je Modul (LLH-2526, LLH-2527). Ein älterer
+    /// Stand nennt es nicht: dann `false`, und eine Mitgliedschaft, die nicht alle Module liest,
+    /// geht ihm nicht zu.
+    #[serde(default)]
+    pub rollen_lesen: bool,
     /// Die meldende Seite nimmt vermittelte Helfergeräte an (LLH-2392, ADR-0153). Ein älterer
     /// Stand nennt es nicht: dann `false`, und der Hub vermittelt ihm nichts.
     #[serde(default)]
@@ -220,6 +225,10 @@ pub struct MeldenAntwort {
     /// [`MeldenAnfrage::rollen_rechte`].
     #[serde(default)]
     pub rollen_rechte: bool,
+    /// Die erreichte Seite kennt abwählbares Lesen je Modul (LLH-2526); wie
+    /// [`MeldenAnfrage::rollen_lesen`].
+    #[serde(default)]
+    pub rollen_lesen: bool,
 }
 
 /// Bytes eines Feldes der Antwort samt Namen und Trennzeichen (LLH-1871): was es vom Budget der
@@ -1090,6 +1099,7 @@ async fn melden_einmal_mit(
         tls_zertifikat: kopplung.tls_zertifikat.clone(),
         rolle_mitarbeit: rolle_mitarbeit_melden(),
         rollen_rechte: rollen_rechte_melden(),
+        rollen_lesen: rollen_lesen_melden(),
         helfer_vermittlung: crate::helfer::vermittlung::is_aktiv(),
     };
     let jetzt = crate::zeit::jetzt();
@@ -1177,6 +1187,7 @@ async fn melden_einmal_mit(
         )
         .await?;
         repo::save_rollen_rechte(conn, kopplung.id, a.rollen_rechte).await?;
+        repo::save_rollen_lesen(conn, kopplung.id, a.rollen_lesen).await?;
         let ids: Vec<i64> = offen.iter().map(|o| o.id).collect();
         repo::mark_widerruf_gemeldet(conn, &ids, &jetzt).await?;
         for oa in &a.orgs {
@@ -1719,6 +1730,7 @@ pub async fn handle_meldung(
         .await?;
         repo::save_rolle_mitarbeit(conn, kopplung.id, anfrage.rolle_mitarbeit).await?;
         repo::save_rollen_rechte(conn, kopplung.id, anfrage.rollen_rechte).await?;
+        repo::save_rollen_lesen(conn, kopplung.id, anfrage.rollen_lesen).await?;
         repo::save_helfer_vermittlung(conn, kopplung.id, anfrage.helfer_vermittlung).await?;
         if kopplung.art() == super::InstanzKopplungArt::VorOrt {
             repo::save_tls_zertifikat_gemeldet(
@@ -2124,6 +2136,7 @@ pub async fn handle_meldung(
         ios_push_gesperrt_seit: ios_push_gesperrt_seit.filter(|_| ios_push),
         rolle_mitarbeit: rolle_mitarbeit_melden(),
         rollen_rechte: rollen_rechte_melden(),
+        rollen_lesen: rollen_lesen_melden(),
     })
 }
 
@@ -2158,6 +2171,22 @@ static ROLLEN_RECHTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 #[doc(hidden)]
 pub fn rollen_rechte_fuer_tests(an: bool) {
     ROLLEN_RECHTE.store(an, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Ob diese Instanz abwählbares Lesen je Modul beim Melden nennt (LLH-2526): immer, außer ein
+/// Test stellt eine ältere Instanz nach ([`rollen_lesen_fuer_tests`]).
+fn rollen_lesen_melden() -> bool {
+    ROLLEN_LESEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static ROLLEN_LESEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Test-Hook: lässt diese Instanz die Fähigkeit `rollen_lesen` nicht nennen (`false`), wie ein
+/// Stand vor LLH-2526, oder wieder nennen (`true`, Vorgabe). Wie [`rolle_mitarbeit_fuer_tests`]
+/// prozessweit: nur in einem Test-Binary aufrufen, dessen Tests nacheinander laufen.
+#[doc(hidden)]
+pub fn rollen_lesen_fuer_tests(an: bool) {
+    ROLLEN_LESEN.store(an, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -2243,6 +2272,7 @@ mod tests {
             fuehrung_gesendet_bis: 0,
             rolle_mitarbeit: true,
             rollen_rechte: true,
+            rollen_lesen: true,
             helfer_vermittlung: true,
         }
     }
@@ -2383,6 +2413,7 @@ mod tests {
             ios_push_gesperrt_seit: None,
             rolle_mitarbeit: true,
             rollen_rechte: true,
+            rollen_lesen: true,
         }
     }
 
@@ -2724,6 +2755,24 @@ mod tests {
         assert!(!a.rollen_rechte, "Antwort");
         assert_eq!(
             serde_json::to_value(anfrage(&[], &[])).unwrap()["rollen_rechte"],
+            serde_json::json!(true)
+        );
+    }
+
+    #[test]
+    fn alte_meldung_ohne_feld_heisst_kein_lesen_je_modul() {
+        // Ein Stand vor LLH-2526 nennt `rollen_lesen` weder in der Anfrage noch in der Antwort.
+        let mut v = serde_json::to_value(anfrage(&["h/1"], &[])).unwrap();
+        v.as_object_mut().unwrap().remove("rollen_lesen");
+        let a: MeldenAnfrage = serde_json::from_value(v).unwrap();
+        assert!(!a.rollen_lesen, "Anfrage");
+        let a: MeldenAntwort = serde_json::from_value(serde_json::json!({
+            "name": "Hub", "softwarestand": "1", "protokoll": PROTOKOLL, "orgs": []
+        }))
+        .expect("ältere Antwort");
+        assert!(!a.rollen_lesen, "Antwort");
+        assert_eq!(
+            serde_json::to_value(anfrage(&[], &[])).unwrap()["rollen_lesen"],
             serde_json::json!(true)
         );
     }

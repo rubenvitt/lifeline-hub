@@ -8,9 +8,9 @@ import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './r
 
 /**
  * Matrix der Modulrechte einer Einsatzrolle (LLH-2282, Entwurf §10): Zeilen sind die Module nach
- * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist vorerst kein Recht und
- * steht gesperrt und gesetzt; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer
- * Kategorie schaltet ihre Module je Spalte und zeigt den Teilzustand.
+ * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist seit LLH-2526 ein Recht
+ * und abwählbar; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer Kategorie
+ * schaltet ihre Module je Spalte und zeigt den Teilzustand.
  *
  * Eine echte Tabelle: Zeilen- und Spaltenkopf benennen jedes Kästchen für den Vorleser, und jedes
  * Kästchen trägt zusätzlich seinen Namen („Lagekarte · Schreiben“). Das Kästchen hat keinen Text
@@ -30,7 +30,7 @@ export interface RechteMatrixProps {
   neu?: Rechtemenge;
 }
 
-type Spalte = 'record' | 'write';
+type Spalte = 'read' | 'record' | 'write';
 
 const LEER: Rechtemenge = new Set();
 
@@ -74,7 +74,7 @@ export default function RechteMatrix({
 
   const rechteDerSpalte = (k: MatrixKategorie, spalte: Spalte) =>
     k.module.flatMap((m) => {
-      const recht = spalte === 'write' ? m.schreiben : m.erfassen;
+      const recht = spalte === 'write' ? m.schreiben : spalte === 'read' ? m.lesen : m.erfassen;
       return recht ? [recht] : [];
     });
 
@@ -83,11 +83,15 @@ export default function RechteMatrix({
     const rechte = kategorien.flatMap((k) => rechteDerSpalte(k, spalte));
     return rechte.length > 0 && rechte.every((r) => neu.has(r));
   };
-  const ganzNeu = { record: spalteNeu('record'), write: spalteNeu('write') };
+  const ganzNeu = {
+    read: spalteNeu('read'),
+    record: spalteNeu('record'),
+    write: spalteNeu('write'),
+  };
   const zeileNeu = (recht: string | null, spalte: Spalte) =>
     recht != null && !ganzNeu[spalte] && neu.has(recht);
   const modulNeu = (m: MatrixKategorie['module'][number]) =>
-    zeileNeu(m.erfassen, 'record') || zeileNeu(m.schreiben, 'write');
+    zeileNeu(m.lesen, 'read') || zeileNeu(m.erfassen, 'record') || zeileNeu(m.schreiben, 'write');
 
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Rechte in Modulen">
@@ -98,6 +102,7 @@ export default function RechteMatrix({
           </th>
           <th scope="col" style={kopfZelle}>
             {MODUL_STUFE_NAME.read}
+            {ganzNeu.read ? <NeuMarke /> : null}
           </th>
           <th scope="col" style={kopfZelle}>
             {MODUL_STUFE_NAME.record}
@@ -152,14 +157,7 @@ export default function RechteMatrix({
                 </Button>
                 {k.module.some(modulNeu) ? <NeuMarke aufFlaeche2 /> : null}
               </th>
-              <td style={zelle}>
-                <Checkbox
-                  aria-label={`Alle in ${k.label} · ${MODUL_STUFE_NAME.read}`}
-                  checked
-                  disabled
-                  style={ziel}
-                />
-              </td>
+              <td style={zelle}>{gruppenKaestchen('read')}</td>
               <td style={zelle}>{gruppenKaestchen('record')}</td>
               <td style={zelle}>{gruppenKaestchen('write')}</td>
             </tr>
@@ -173,9 +171,10 @@ export default function RechteMatrix({
                   <td style={zelle}>
                     <Checkbox
                       aria-label={`${m.label} · ${MODUL_STUFE_NAME.read}`}
-                      checked
-                      disabled
+                      checked={menge.has(m.lesen)}
+                      disabled={gesperrt}
                       style={ziel}
+                      onChange={() => onChange(umschalten(m.lesen, menge))}
                     />
                   </td>
                   <td style={zelle}>

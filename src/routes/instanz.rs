@@ -1181,6 +1181,7 @@ async fn modul_freigabe_fuer(
     let benutzer = ctx.benutzer.clone();
     let org_id = ctx.einsatz.org_id;
     let fuehrung = ctx.modul_fuehrung();
+    let lesen = ctx.modul_person().lesen.cloned();
     // Leseweg: Sichtbarkeit der Bruchstellen; Stellen prüft das Erfassungsrecht je Art dazu.
     Ok(move |modul: &str| {
         crate::einsatz::berechtigung::modul_freigabe(
@@ -1189,7 +1190,10 @@ async fn modul_freigabe_fuer(
             modul,
             &benutzer,
             org_id,
-            fuehrung,
+            crate::einsatz::berechtigung::ModulPerson {
+                fuehrung,
+                lesen: lesen.as_ref(),
+            },
         )
         .zugriff
     })

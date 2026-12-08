@@ -380,6 +380,10 @@ Spricht die andere Installation noch einen älteren Stand, wechselt die Führung
 „Führung“ und die Zeile der Kopplung nennen dann „… braucht ein Update für den Führungswechsel vor
 Ort“.
 
+Ebenso wechselt die Führung nicht, solange im Einsatz eine Rolle vergeben ist, die die andere
+Installation nicht kennt: eine eigene Rolle oder eine, die nicht alle Module liest (siehe
+[Einsatzrollen](einsatzrollen.md), „Gekoppelte Instanzen“).
+
 Sind beide Installationen auch beim Hub gekoppelt, zieht der Hub den Wechsel nach: sobald die
 bisher führende Installation sich bei ihm meldet, oder sofort, wenn die Notübernahme die
 Unterschrift eines Admins trägt, dessen Schlüssel am Hub bestätigt ist. Ein Code allein genügt

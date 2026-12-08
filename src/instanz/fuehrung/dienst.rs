@@ -83,6 +83,17 @@ pub fn fordere_wechsel(g: &FuehrungGegenueber) -> Result<(), AppError> {
 pub const EIGENE_ROLLEN_GESPERRT: &str =
     "Eigene Rollen vergeben; die andere Installation kennt sie nicht";
 
+/// Grund der Sperre eines Führungswechsels an ein Gegenüber ohne abwählbares Lesen (LLH-2526,
+/// Entwurf §5).
+pub const LESEN_GESPERRT: &str =
+    "Rollen mit eingeschränktem Lesen vergeben; die andere Installation kennt sie nicht";
+
+/// Satz im Verlauf der Führung, wenn diese Instanz die Übernahme durch ein Gegenüber ohne
+/// abwählbares Lesen bestätigt, während hier ein Mitglied nicht alle Module liest (LLH-2526,
+/// Entwurf §5): Die Person ist dort kein Mitglied.
+pub const LESEN_FEHLT: &str =
+    "Mitglieder mit eingeschränktem Lesen fehlen an der anderen Installation.";
+
 /// Satz im Verlauf der Führung, wenn diese Instanz die Übernahme durch ein Gegenüber ohne eigene
 /// Einsatzrollen bestätigt, während hier eine vergeben ist (LLH-2282, Entwurf §7): gesperrt wird
 /// das Bestätigen nicht, die Führung ist dort schon übernommen.
@@ -104,37 +115,87 @@ pub(crate) async fn has_eigene_rollen(
     .await?)
 }
 
-/// Ob die Führung über die Kopplung `kopplung_id` wechseln darf, ohne eigene Einsatzrollen zu
-/// verlieren (LLH-2282, Entwurf §7): ja, wenn das Gegenüber sie kennt (Fähigkeit
-/// `rollen_rechte`) oder im Einsatz keine vergeben ist. Ohne Einsatz an dieser Instanz gibt es
-/// hier nichts zu verlieren.
+/// Ob im Einsatz eine Mitgliedschaft besteht, die nicht alle Module liest (LLH-2526, Entwurf
+/// §5): Ein Gegenüber ohne abwählbares Lesen kennt sie nicht.
+pub(crate) async fn has_eingeschraenktes_lesen(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+) -> Result<bool, AppError> {
+    let abzuege: Vec<String> = sqlx::query_scalar(
+        "SELECT rechte FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND rechte IS NOT NULL",
+    )
+    .bind(einsatz_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(abzuege
+        .iter()
+        .any(|r| !crate::einsatzrolle::rechte_aus_spalte(r).liest_alle_module()))
+}
+
+/// Was an einem Gegenüber verloren ginge, wenn die Führung dorthin wechselte.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Rollenverlust {
+    /// Eigene Einsatzrollen gälten dort als Grundstufe (LLH-2282, Entwurf §7).
+    pub grundstufe: bool,
+    /// Mitglieder, die nicht alle Module lesen, fehlten dort (LLH-2526, Entwurf §5).
+    pub lesen: bool,
+}
+
+impl Rollenverlust {
+    fn keiner(&self) -> bool {
+        !self.grundstufe && !self.lesen
+    }
+}
+
+/// Was beim Wechsel der Führung über die Kopplung `kopplung_id` verloren ginge: eigene
+/// Einsatzrollen, wenn das Gegenüber sie nicht kennt (Fähigkeit `rollen_rechte`) und im Einsatz
+/// eine vergeben ist (LLH-2282); Mitglieder mit eingeschränktem Lesen, wenn das Gegenüber
+/// `rollen_lesen` nicht kennt und im Einsatz eine besteht (LLH-2526). Ohne Einsatz an dieser
+/// Instanz gibt es hier nichts zu verlieren.
+pub(crate) async fn rollenverlust(
+    conn: &mut SqliteConnection,
+    einsatz_id: Option<i64>,
+    kopplung_id: i64,
+) -> Result<Rollenverlust, AppError> {
+    let Some(einsatz_id) = einsatz_id else {
+        return Ok(Rollenverlust::default());
+    };
+    let grundstufe = !crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung_id)
+        .await?
+        && has_eigene_rollen(conn, einsatz_id).await?;
+    let lesen = !crate::instanz::repo::load_gegenueber_rollen_lesen(conn, kopplung_id).await?
+        && has_eingeschraenktes_lesen(conn, einsatz_id).await?;
+    Ok(Rollenverlust { grundstufe, lesen })
+}
+
+/// Ob die Führung über die Kopplung `kopplung_id` wechseln darf, ohne dass dort eigene
+/// Einsatzrollen als Grundstufe gelten oder Mitglieder fehlen ([`rollenverlust`]).
 pub(crate) async fn is_rollenwechsel_erlaubt(
     conn: &mut SqliteConnection,
     einsatz_id: Option<i64>,
     kopplung_id: i64,
 ) -> Result<bool, AppError> {
-    let Some(einsatz_id) = einsatz_id else {
-        return Ok(true);
-    };
-    Ok(
-        crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung_id).await?
-            || !has_eigene_rollen(conn, einsatz_id).await?,
-    )
+    Ok(rollenverlust(conn, einsatz_id, kopplung_id).await?.keiner())
 }
 
-/// 409 [`EIGENE_ROLLEN_GESPERRT`], wenn diese Instanz die Führung an ein Gegenüber ohne eigene
-/// Einsatzrollen gäbe (Übergabe, Code, wartende Anfrage), solange im Einsatz eine vergeben ist
-/// (LLH-2282, Entwurf §7): Das Gegenüber führte sonst mit der Grundstufe weiter. Holt diese
-/// Instanz die Führung (Anfrage, Notübernahme), bleibt der Weg offen.
+/// 409, wenn diese Instanz die Führung an ein Gegenüber gäbe (Übergabe, Code, wartende Anfrage),
+/// das eigene Einsatzrollen nicht kennt, solange im Einsatz eine vergeben ist
+/// ([`EIGENE_ROLLEN_GESPERRT`], LLH-2282, Entwurf §7: es führte mit der Grundstufe weiter), oder
+/// das abwählbares Lesen nicht kennt, solange ein Mitglied nicht alle Module liest
+/// ([`LESEN_GESPERRT`], LLH-2526: die Person fehlte dort). Holt diese Instanz die Führung
+/// (Anfrage, Notübernahme), bleibt der Weg offen.
 async fn fordere_rollen_rechte(
     conn: &mut SqliteConnection,
     a: &AkteZeile,
     g: &FuehrungGegenueber,
 ) -> Result<(), AppError> {
-    if is_rollenwechsel_erlaubt(conn, a.einsatz_id, g.kopplung_id).await? {
-        Ok(())
-    } else {
+    let verlust = rollenverlust(conn, a.einsatz_id, g.kopplung_id).await?;
+    if verlust.grundstufe {
         Err(AppError::Conflict(EIGENE_ROLLEN_GESPERRT.into()))
+    } else if verlust.lesen {
+        Err(AppError::Conflict(LESEN_GESPERRT.into()))
+    } else {
+        Ok(())
     }
 }
 
@@ -694,14 +755,26 @@ pub async fn bestaetigen(
         // Der Grundstufen-Vermerk (LLH-2282, Entwurf §7) steht im Verlauf der Führung, nicht im
         // ETB: dort läge er über dem Stand des neuen Führers und bliebe nur als offene
         // Bruchstelle (Linie vom 25.11.2026, `spiegel::fuehrung::werde_spiegel`).
-        let grund = if !konflikt && is_grundstufe_beim_gegenueber(conn, &a, &m.fuehrer).await? {
-            Some(match grund {
-                Some(g) => format!("{g} · {EIGENE_ROLLEN_GRUNDSTUFE}"),
-                None => EIGENE_ROLLEN_GRUNDSTUFE.to_owned(),
-            })
+        // Ebenso, wenn dort Mitglieder mit eingeschränktem Lesen fehlen (LLH-2526, Entwurf §5).
+        let verlust = if konflikt {
+            Rollenverlust::default()
         } else {
-            grund
+            verlust_beim_gegenueber(conn, &a, &m.fuehrer).await?
         };
+        let vermerke = [
+            (verlust.grundstufe, EIGENE_ROLLEN_GRUNDSTUFE),
+            (verlust.lesen, LESEN_FEHLT),
+        ];
+        let grund =
+            vermerke
+                .into_iter()
+                .filter(|(gilt, _)| *gilt)
+                .fold(grund, |grund, (_, satz)| {
+                    Some(match grund {
+                        Some(g) => format!("{g} · {satz}"),
+                        None => satz.to_owned(),
+                    })
+                });
         repo::save(conn, &mut a, true).await?;
         repo::add_verlauf(
             conn,
@@ -724,25 +797,25 @@ pub async fn bestaetigen(
     Ok((a, konflikt))
 }
 
-/// Ob das übernehmende Gegenüber `fuehrer` eigene Einsatzrollen nicht kennt, während hier eine
-/// vergeben ist (LLH-2282, Entwurf §7): dann vermerkt das Bestätigen
-/// [`EIGENE_ROLLEN_GRUNDSTUFE`] im Verlauf. Ohne Einsatz oder ohne gekoppeltes Gegenüber nein.
-async fn is_grundstufe_beim_gegenueber(
+/// Was beim übernehmenden Gegenüber `fuehrer` verloren ist ([`rollenverlust`]): Das Bestätigen
+/// vermerkt [`EIGENE_ROLLEN_GRUNDSTUFE`] (LLH-2282) bzw. [`LESEN_FEHLT`] (LLH-2526) im Verlauf.
+/// Ohne Einsatz oder ohne gekoppeltes Gegenüber nichts.
+async fn verlust_beim_gegenueber(
     conn: &mut SqliteConnection,
     a: &AkteZeile,
     fuehrer: &str,
-) -> Result<bool, AppError> {
+) -> Result<Rollenverlust, AppError> {
     let Some(einsatz_id) = a.einsatz_id else {
-        return Ok(false);
+        return Ok(Rollenverlust::default());
     };
     let Some(g) = repo::list_gegenueber(conn, a.org_id)
         .await?
         .into_iter()
         .find(|g| g.kennung == fuehrer)
     else {
-        return Ok(false);
+        return Ok(Rollenverlust::default());
     };
-    Ok(!is_rollenwechsel_erlaubt(conn, Some(einsatz_id), g.kopplung_id).await?)
+    rollenverlust(conn, Some(einsatz_id), g.kopplung_id).await
 }
 
 /// Grund im Verlauf und in der Admin-Spur, wenn die eigene Führung am Hub nicht gegriffen hat.

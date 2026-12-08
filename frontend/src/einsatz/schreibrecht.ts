@@ -18,9 +18,9 @@ import { modulRecht, type EinsatzRecht, type RechtSchluessel } from './rechte';
  * `docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md`, §10): jede
  * Regel fragt `meine_rechte` des Einsatzkopfs, die der Server vervollständigt schickt (bei einer
  * Person die Rechte der Mitgliedschaft, bei einem Gerät die seiner Ansicht). `meine_rolle` ist nur
- * noch die Grundstufe für die Anzeige. Modulrechte haben zwei Stufen (`record` erfassen, `write`
- * schreiben); Schreiben schließt Erfassen ein, auch wenn die Menge es nicht nennt. Lesen ist kein
- * Recht. Die Modul-Regeln nehmen das Modul als Pflichtparameter (der Compiler findet jede
+ * noch die Grundstufe für die Anzeige. Modulrechte haben drei Stufen (`read` lesen, LLH-2526;
+ * `record` erfassen; `write` schreiben); jede höhere schließt die niedrigeren ein, auch wenn die
+ * Menge sie nicht nennt. Die Modul-Regeln nehmen das Modul als Pflichtparameter (der Compiler findet jede
  * Aufrufstelle); `null` heißt „in irgendeinem Modul“ wie das Gate ohne Modul des Servers
  * (Kopfdaten, Anhänge).
  *
@@ -483,4 +483,35 @@ export function darfVerwaltung(benutzer?: BenutzerVerwaltungskontext): boolean {
  */
 export function darfPlanen(benutzer?: BenutzerVerwaltungskontext): boolean {
   return darfVerwaltung(benutzer);
+}
+
+/** Was {@link liestModul} vom Einsatzkopf braucht. */
+export type EinsatzLesekontext =
+  | (Pick<EinsatzAnzeige, 'org_id'> & Partial<Pick<EinsatzAnzeige, 'meine_rechte'>>)
+  | null
+  | undefined;
+
+/** Was {@link liestModul} von der angemeldeten Person braucht: Org-Achse samt eigener Org. */
+export type BenutzerLesekontext =
+  Pick<BenutzerAnzeige, 'system_rolle' | 'org_rolle' | 'org_id'> | null | undefined;
+
+/**
+ * Ob die Person das Modul im Einsatz liest (LLH-2526), Spiegel von `EinsatzKontext::liest_modul`:
+ * wenn `meine_rechte` das Modul lesen, erfassen oder schreiben, oder wenn sie die Organisation
+ * des Einsatzes verwaltet (Admin oder Führungskraft; die Org-Achse geht vor, Entscheidung
+ * 08.12.2026). Wer ohne Mitgliedschaft liest, kommt nur über diese Achse in den Einsatz. Fehlt
+ * `meine_rechte` (älterer Einsatzkopf aus dem Speicher), entscheidet der Server. Ausblenden und
+ * Modulstufe prüft das nicht: das sagen die Modulfreigaben.
+ */
+export function liestModul(
+  einsatz: EinsatzLesekontext,
+  benutzer: BenutzerLesekontext,
+  modul: string,
+): boolean {
+  if (!einsatz?.meine_rechte) return true;
+  const rechte = einsatz.meine_rechte;
+  if ((['read', 'record', 'write'] as const).some((s) => rechte.includes(modulRecht(modul, s)))) {
+    return true;
+  }
+  return benutzer?.org_id === einsatz.org_id && darfVerwaltung(benutzer);
 }

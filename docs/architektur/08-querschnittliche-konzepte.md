@@ -24,9 +24,11 @@ prüft `tests/cross_org.rs`. Wie ein System-Admin über die Org-Grenze liest und
 Im Einsatz entscheiden Einzelrechte, nicht Rollennamen
 ([ADR-0170](entscheidungen/ADR-0170-einsatz-gates-pruefen-einzelrechte-der-mitgliedschaft.md),
 präzisiert [ADR-0005](entscheidungen/ADR-0005-einsatz-autorisierung-ueber-typisierte-extractor.md)).
-Der Rechtekatalog steht in `src/einsatz/recht.rs`: je Modul `module:<m>:write`, in Meldungen,
-Chat und ETB dazu `module:<m>:record` (Erfassen), dazu die Rechte auf den Einsatz
-(`incident:edit`, `incident:members`, `incident:leadership` …); Lesen ist kein Recht. Vier Rollen
+Der Rechtekatalog steht in `src/einsatz/recht.rs`: je Modul `module:<m>:read` und
+`module:<m>:write`, in Meldungen, Chat und ETB dazu `module:<m>:record` (Erfassen), dazu die
+Rechte auf den Einsatz (`incident:edit`, `incident:members`, `incident:leadership` …). Lesen ist
+je Modul abwählbar
+([ADR-0172](entscheidungen/ADR-0172-lesen-ist-je-modul-ein-recht-die-org-achse-geht-vor.md)). Vier Rollen
 sind mitgeliefert (`EinsatzRolle` in `src/einsatz/mod.rs`, Mengen in `recht::mitgeliefert`); eigene
 Rollen legt der System-Admin der Organisation an (`src/einsatzrolle/`, `/api/incident-roles`). Die
 Mitgliedschaft trägt einen Abzug der Rechte, `einsatz_rolle` nur die Grundstufe; ein gekoppeltes

@@ -6,8 +6,9 @@ import { EINSATZ_RECHTE, ERFASSBARE_MODULE, modulRecht } from '../einsatz/rechte
  * Rechte der mitgelieferten Einsatzrollen für Testdaten (LLH-2282), Spiegel von `mitgeliefert` in
  * `src/einsatz/recht.rs`. Die Oberfläche fragt `meine_rechte`, nie `meine_rolle`: ein Fixture mit
  * Rolle braucht deshalb die passenden Rechte. Vervollständigt wie vom Server (schreiben bringt
- * erfassen mit).
+ * erfassen mit); jede mitgelieferte Rolle liest alle Module (LLH-2526).
  */
+const LESEN = MODUL_KEYS.filter(istModulAusblendbar).map((m) => modulRecht(m, 'read'));
 const ERFASSEN = ERFASSBARE_MODULE.map((m) => modulRecht(m, 'record'));
 const SCHREIBEN = [
   ...MODUL_KEYS.filter(istModulAusblendbar).map((m) => modulRecht(m, 'write')),
@@ -15,10 +16,10 @@ const SCHREIBEN = [
 ];
 
 const MITGELIEFERT: Record<EinsatzRolle, readonly string[]> = {
-  einsatzleitung: [...SCHREIBEN, ...EINSATZ_RECHTE],
-  fuehrungspersonal: [...SCHREIBEN, 'incident:edit', 'incident:leadership'],
-  mitarbeit: ERFASSEN,
-  beobachter: [],
+  einsatzleitung: [...LESEN, ...SCHREIBEN, ...EINSATZ_RECHTE],
+  fuehrungspersonal: [...LESEN, ...SCHREIBEN, 'incident:edit', 'incident:leadership'],
+  mitarbeit: [...LESEN, ...ERFASSEN],
+  beobachter: LESEN,
 };
 
 /** Die Rechte der mitgelieferten Rolle; ohne Rolle (Fremdleser) keine. Nimmt auch eine
@@ -59,7 +60,7 @@ export function eigeneRolle(over: Partial<IncidentRole> = {}): IncidentRole {
     id: 5,
     name: 'S2 Lage',
     description: 'Lage führen, Rest lesen',
-    permissions: ['module:lagekarte:write'],
+    permissions: [...LESEN, 'module:lagekarte:write'],
     catalog_outdated: false,
     new_permissions: [],
     summary: 'schreibt in 1 Modul',
@@ -70,6 +71,7 @@ export function eigeneRolle(over: Partial<IncidentRole> = {}): IncidentRole {
 /** Der Rechtekatalog wie `GET /api/incident-roles/catalog` (Spiegel von `katalog()`). */
 export function rechteKatalog(): PermissionCatalog {
   const module = MODUL_KEYS.filter(istModulAusblendbar).flatMap((m) => [
+    { key: modulRecht(m, 'read'), module: m, level: 'read', since: 2 },
     ...((ERFASSBARE_MODULE as readonly string[]).includes(m)
       ? [{ key: modulRecht(m, 'record'), module: m, level: 'record', since: 1 }]
       : []),
@@ -77,7 +79,7 @@ export function rechteKatalog(): PermissionCatalog {
   ]);
   const einsatz = (keys: readonly string[]) => keys.map((key) => ({ key, since: 1 }));
   return {
-    version: 1,
+    version: 2,
     groups: [
       { key: 'module', permissions: module },
       { key: 'incident_admin', permissions: einsatz(EINSATZ_RECHTE.slice(0, 6)) },
