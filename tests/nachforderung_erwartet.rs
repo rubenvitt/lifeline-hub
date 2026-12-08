@@ -346,8 +346,9 @@ async fn projektion_verlangt_die_freigabe_nachforderungen() {
 
 /// Akzeptanzkriterium „Buchen einer erwarteten Kraft setzt den Verweis beidseitig“ (D4): eine
 /// bekannte Einheit und eine am Raum neu angelegte, je mit Verweis an Einheit und Nachforderung,
-/// genau ein ETB-Eintrag je Buchung mit Verweis; der Status bleibt „unterwegs“; was gebucht ist,
-/// fällt aus der Projektion.
+/// genau ein ETB-Eintrag je Buchung mit Verweis; der Status bleibt „unterwegs“, bis so viele
+/// Kräfte gebucht sind wie angefordert, dann steht er ohne zweiten Schritt auf „eingetroffen“
+/// (LLH-2296); was gebucht ist, fällt aus der Projektion.
 #[tokio::test]
 async fn eintreffen_mit_nachforderung_setzt_den_verweis_beidseitig() {
     let app = setup().await;
@@ -401,7 +402,7 @@ async fn eintreffen_mit_nachforderung_setzt_den_verweis_beidseitig() {
     );
     assert_eq!(
         nf["status"], "unterwegs",
-        "Eintreffen melden bleibt der Führung"
+        "erst eine von zwei Kräften: die Stufe bleibt (LLH-2296)"
     );
 
     let (_, liste) = erwartet(&app, &admin, e, nord).await;
@@ -441,6 +442,16 @@ async fn eintreffen_mit_nachforderung_setzt_den_verweis_beidseitig() {
     assert_eq!(eintrag["nachforderung_id"], n);
     let nf = lade(&app, &admin, e, n).await;
     assert_eq!(nf["einheit_ids"], json!([bekannt, neu]));
+    // Die zweite von zwei Kräften: die Buchung meldet das Eintreffen (LLH-2296), im selben
+    // Meldungseintrag, ohne zweiten ETB-Eintrag.
+    assert_eq!(nf["status"], "eingetroffen", "{nf:?}");
+    assert!(nf["eingetroffen_at"].is_string(), "{nf:?}");
+    assert!(
+        eintrag["inhalt"]
+            .as_str()
+            .is_some_and(|i| i.ends_with("Nachforderung eingetroffen.")),
+        "{eintrag:?}"
+    );
 
     // Die Anzahl ist erreicht: nicht mehr erwartet, eine dritte Buchung 422.
     let (_, liste) = erwartet(&app, &admin, e, nord).await;
@@ -458,8 +469,17 @@ async fn eintreffen_mit_nachforderung_setzt_den_verweis_beidseitig() {
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{j:?}");
     assert!(einheit(&app, &admin, e, dritte).await["aktueller_br_id"].is_null());
 
-    // Danach geht „Eintreffen melden“ wie bisher, und die Übernahme zählt die Verknüpften mit.
-    status(&app, &admin, e, n, "eingetroffen", StatusCode::OK).await;
+    // Die Stufe steht schon; ein zweites Melden lehnt der Server ab, und die Übernahme zählt die
+    // Verknüpften mit.
+    status(
+        &app,
+        &admin,
+        e,
+        n,
+        "eingetroffen",
+        StatusCode::UNPROCESSABLE_ENTITY,
+    )
+    .await;
     let (s, j) = anfrage(
         &app,
         "POST",
@@ -700,7 +720,7 @@ async fn fahrzeug_ohne_einheit_wird_mit_verweis_zur_einheit() {
     );
     assert_eq!(
         nf["status"], "unterwegs",
-        "Eintreffen melden bleibt der Führung"
+        "erst eine von zwei Kräften: die Stufe bleibt (LLH-2296)"
     );
     let nach = etb(&app, &admin, e).await;
     assert_eq!(nach.len(), vorher + 1, "genau ein ETB-Eintrag: {nach:#?}");

@@ -996,6 +996,11 @@ mod tests {
             ("POST", "/api/incidents/{id}/units/from-template"),
             ("GET", "/api/incidents/{id}/resource-requests"),
             ("POST", "/api/incidents/{id}/resource-requests/{nid}/status"),
+            // Auch nicht im Dialog „Eintreffen“ (LLH-2296); am Raum schaltet die Buchung selbst.
+            (
+                "POST",
+                "/api/incidents/{id}/resource-requests/{nid}/arrival",
+            ),
             ("POST", "/api/incidents/{id}/units/from-resource-request"),
             // Ebenso der Storno einer Fehlübernahme (LLH-1388 D5).
             ("POST", "/api/incidents/{id}/units/{eid}/annul-takeover"),

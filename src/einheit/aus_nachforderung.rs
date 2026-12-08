@@ -74,6 +74,54 @@ pub fn check_zeilen(roh: &[ZeileEingabe]) -> Result<Vec<Zeile>, AppError> {
     Ok(zeilen)
 }
 
+/// Wohin die übernommenen Einheiten kommen (LLH-2296, Entwurf Entscheidung 1): ein Raum, ein
+/// Abschnitt oder nur der Einsatz. Ein freier Ort ist kein Verbleib: eine Einheit hat kein
+/// Ortsfeld.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Verbleib {
+    /// Nur im Einsatz.
+    #[default]
+    Keiner,
+    /// Der Bereitstellungsraum des Ziels (der Haken „In BR … eintragen“, LLH-1383 D5).
+    ZielRaum,
+    /// Ein beliebiger belegbarer Bereitstellungsraum des Einsatzes.
+    Raum(i64),
+    /// Ein Einsatzabschnitt: neue Einheiten stehen darin, verknüpfte nur, wenn sie keinen haben.
+    Abschnitt(i64),
+}
+
+impl Verbleib {
+    /// Aus den Feldern eines Bodies: höchstens eines, sonst 422.
+    pub fn aus_feldern(
+        ziel_raum: bool,
+        br_id: Option<i64>,
+        abschnitt_id: Option<i64>,
+    ) -> Result<Self, AppError> {
+        match (ziel_raum, br_id, abschnitt_id) {
+            (false, None, None) => Ok(Self::Keiner),
+            (true, None, None) => Ok(Self::ZielRaum),
+            (false, Some(b), None) => Ok(Self::Raum(b)),
+            (false, None, Some(a)) => Ok(Self::Abschnitt(a)),
+            _ => Err(AppError::UnprocessableEntity(
+                "Höchstens ein Verbleib: Bereitstellungsraum oder Abschnitt".into(),
+            )),
+        }
+    }
+
+    /// Bucht in einen Raum (braucht das Modul Bereitstellungsräume).
+    pub fn ist_raum(self) -> bool {
+        matches!(self, Self::ZielRaum | Self::Raum(_))
+    }
+}
+
+/// Der Verbleib im ETB-Satz (LLH-2296): der Raum mit den gebuchten Namen oder der Abschnitt mit
+/// den Einheiten, die ihn bekommen haben.
+#[derive(Debug, Clone, Copy)]
+pub enum VerbleibText<'a> {
+    Raum(&'a str, &'a [String]),
+    Abschnitt(&'a str, &'a [String]),
+}
+
 /// Rahmen einer Übernahme: wer, woraus, wohin.
 #[derive(Debug, Clone, Copy)]
 pub struct Rahmen<'a> {
@@ -83,8 +131,11 @@ pub struct Rahmen<'a> {
     pub nachforderung_id: i64,
     /// Einheitstyp der neuen Einheiten; `anlegen_tx` prüft ihn.
     pub typ_id: Option<i64>,
-    /// In den Bereitstellungsraum des Ziels buchen (D5).
-    pub in_bereitstellungsraum: bool,
+    /// Wohin die Einheiten kommen (D5, seit LLH-2296 frei wählbar).
+    pub verbleib: Verbleib,
+    /// Die Übernahme meldet zugleich das Eintreffen (Dialog „Eintreffen“, LLH-2296): der eine
+    /// ETB-Satz beginnt mit „eingetroffen“.
+    pub mit_eintreffen: bool,
     /// „Jetzt“ (DB-Format, UTC), Eingang der Buchung.
     pub jetzt: &'a str,
     /// ETB-Startwert des Einsatzes (vor der Transaktion gelesen).
@@ -101,6 +152,9 @@ pub struct Uebernommen {
     pub br_ids: Vec<i64>,
     /// Die Fahrzeuge, die dabei zur Einheit wurden (LLH-1448).
     pub fahrzeug_ids: Vec<i64>,
+    /// Die Einheiten, die dabei einen Abschnitt bekommen haben (LLH-2296): ihre versorgten
+    /// Personen tragen ihn per Join (LLH-1682).
+    pub abschnitt_einheit_ids: Vec<i64>,
     /// Der eine ETB-Eintrag (D6).
     pub etb_id: i64,
     pub personen: Vec<i64>,
@@ -119,20 +173,51 @@ pub fn etb_text(
     raum: Option<(&str, &[String])>,
     besatzung: &[String],
 ) -> String {
+    etb_text_verbleib(
+        kurz,
+        namen,
+        raum.map(|(b, g)| VerbleibText::Raum(b, g)),
+        besatzung,
+        false,
+    )
+}
+
+/// ETB-Wortlaut mit freiem Verbleib (LLH-2296): wie [`etb_text`], ein Abschnitt als
+/// „…, Abschnitt Deich“ (nur ein Teil: „…, Abschnitt Deich: 83-1“). Meldet die Übernahme zugleich
+/// das Eintreffen, beginnt der Satz mit „eingetroffen, “ und der Raum steht ohne zweites
+/// „eingetroffen“: „Nachforderung 2× RTW: eingetroffen, als Einheiten übernommen (83-1, 83-2),
+/// im BR Nord“.
+pub fn etb_text_verbleib(
+    kurz: &str,
+    namen: &[String],
+    verbleib: Option<VerbleibText<'_>>,
+    besatzung: &[String],
+    mit_eintreffen: bool,
+) -> String {
     let wort = if namen.len() == 1 {
         "als Einheit übernommen"
     } else {
         "als Einheiten übernommen"
     };
-    let mut text = format!("Nachforderung {kurz}: {wort} ({})", namen.join(", "));
-    if let Some((bezeichnung, gebucht)) = raum {
-        if gebucht.len() == namen.len() {
-            text.push_str(&format!(", im BR {bezeichnung} eingetroffen"));
-        } else if !gebucht.is_empty() {
-            text.push_str(&format!(
-                ", im BR {bezeichnung} eingetroffen: {}",
-                gebucht.join(", ")
-            ));
+    let vorn = if mit_eintreffen { "eingetroffen, " } else { "" };
+    let mut text = format!("Nachforderung {kurz}: {vorn}{wort} ({})", namen.join(", "));
+    let (ort, betroffen) = match verbleib {
+        Some(VerbleibText::Raum(bezeichnung, gebucht)) => (
+            if mit_eintreffen {
+                format!("im BR {bezeichnung}")
+            } else {
+                format!("im BR {bezeichnung} eingetroffen")
+            },
+            gebucht,
+        ),
+        Some(VerbleibText::Abschnitt(name, gesetzt)) => (format!("Abschnitt {name}"), gesetzt),
+        None => (String::new(), &[][..]),
+    };
+    if !betroffen.is_empty() {
+        if betroffen.len() == namen.len() {
+            text.push_str(&format!(", {ort}"));
+        } else {
+            text.push_str(&format!(", {ort}: {}", betroffen.join(", ")));
         }
     }
     if !besatzung.is_empty() {
@@ -190,15 +275,19 @@ pub async fn uebernehmen_tx(
             )));
         }
     }
-    // 3. Raum (D5): nur mit Ziel Raum, belegbar in derselben Transaktion.
-    let raum = match (r.in_bereitstellungsraum, ziel_br_id) {
-        (false, _) => None,
-        (true, None) => {
-            return Err(AppError::UnprocessableEntity(
+    // 3. Verbleib (D5, LLH-2296): ein Raum belegbar in derselben Transaktion, der des Ziels nur
+    // mit Ziel Raum; ein Abschnitt des Einsatzes, sonst 404.
+    let raum_id = match r.verbleib {
+        Verbleib::ZielRaum => Some(ziel_br_id.ok_or_else(|| {
+            AppError::UnprocessableEntity(
                 "Die Nachforderung hat keinen Bereitstellungsraum als Ziel".into(),
-            ))
-        }
-        (true, Some(br_id)) => Some(
+            )
+        })?),
+        Verbleib::Raum(br_id) => Some(br_id),
+        Verbleib::Keiner | Verbleib::Abschnitt(_) => None,
+    };
+    let raum = match raum_id {
+        Some(br_id) => Some(
             crate::bereitstellungsraum::belegung_repo::require_belegbar_tx(
                 &mut *conn,
                 r.einsatz_id,
@@ -206,6 +295,19 @@ pub async fn uebernehmen_tx(
             )
             .await?,
         ),
+        None => None,
+    };
+    let abschnitt: Option<(i64, String)> = match r.verbleib {
+        Verbleib::Abschnitt(id) => Some((
+            id,
+            sqlx::query_scalar("SELECT name FROM einsatzabschnitt WHERE id = ? AND einsatz_id = ?")
+                .bind(id)
+                .bind(r.einsatz_id)
+                .fetch_optional(&mut *conn)
+                .await?
+                .ok_or(AppError::NotFound)?,
+        )),
+        _ => None,
     };
     // 4. Neue Namen gibt es nicht zweimal im Einsatz (D3); ein gleichnamiges Fahrzeug ohne
     // Einheit wird zur Einheit (LLH-1448, D4).
@@ -325,6 +427,26 @@ pub async fn uebernehmen_tx(
         }
     }
 
+    // 6b. Abschnitt (LLH-2296): wer schon einen hat, behält ihn.
+    let mut im_abschnitt: Vec<String> = Vec::new();
+    if let Some((abschnitt_id, _)) = &abschnitt {
+        for u in &einheiten {
+            let r2 = sqlx::query(
+                "UPDATE einsatz_einheit SET abschnitt_id = ? \
+                 WHERE id = ? AND einsatz_id = ? AND abschnitt_id IS NULL",
+            )
+            .bind(abschnitt_id)
+            .bind(u.id)
+            .bind(r.einsatz_id)
+            .execute(&mut *conn)
+            .await?;
+            if r2.rows_affected() > 0 {
+                im_abschnitt.push(u.name.clone());
+                ergebnis.abschnitt_einheit_ids.push(u.id);
+            }
+        }
+    }
+
     // 7. Genau ein ETB-Eintrag mit Verweis auf die Nachforderung (D6).
     let namen: Vec<String> = einheiten
         .iter()
@@ -336,12 +458,23 @@ pub async fn uebernehmen_tx(
             }
         })
         .collect();
-    let text = etb_text(
+    let verbleib_text = match (&raum, &abschnitt) {
+        (Some(b), _) => Some(VerbleibText::Raum(
+            b.bezeichnung.as_str(),
+            gebucht.as_slice(),
+        )),
+        (None, Some((_, name))) => Some(VerbleibText::Abschnitt(
+            name.as_str(),
+            im_abschnitt.as_slice(),
+        )),
+        (None, None) => None,
+    };
+    let text = etb_text_verbleib(
         &nachforderung_repo::kurzname(anzahl, &art),
         &namen,
-        raum.as_ref()
-            .map(|b| (b.bezeichnung.as_str(), gebucht.as_slice())),
+        verbleib_text,
         &besatzung,
+        r.mit_eintreffen,
     );
     ergebnis.etb_id =
         nachforderung_repo::protokollieren_tx(conn, r.nachforderung_id, r.benutzer_id, &text)
@@ -726,6 +859,58 @@ mod tests {
                 "{roh:?}"
             );
         }
+    }
+
+    /// LLH-2296: freier Verbleib und Eintreffen im selben Satz.
+    #[test]
+    fn etb_text_mit_eintreffen_und_abschnitt() {
+        let namen = vec!["83-1".to_string(), "83-2".to_string()];
+        assert_eq!(
+            etb_text_verbleib(
+                "2× RTW",
+                &namen,
+                Some(VerbleibText::Raum("Nord", namen.as_slice())),
+                &[],
+                true
+            ),
+            "Nachforderung 2× RTW: eingetroffen, als Einheiten übernommen (83-1, 83-2), im BR Nord"
+        );
+        assert_eq!(
+            etb_text_verbleib(
+                "2× RTW",
+                &namen,
+                Some(VerbleibText::Abschnitt("Deich", &namen[1..])),
+                &[],
+                false
+            ),
+            "Nachforderung 2× RTW: als Einheiten übernommen (83-1, 83-2), Abschnitt Deich: 83-2"
+        );
+        assert_eq!(
+            etb_text_verbleib("RTW", &namen[..1], None, &[], true),
+            "Nachforderung RTW: eingetroffen, als Einheit übernommen (83-1)"
+        );
+    }
+
+    #[test]
+    fn verbleib_aus_feldern_hoechstens_einer() {
+        assert_eq!(
+            Verbleib::aus_feldern(false, None, None).unwrap(),
+            Verbleib::Keiner
+        );
+        assert_eq!(
+            Verbleib::aus_feldern(true, None, None).unwrap(),
+            Verbleib::ZielRaum
+        );
+        assert_eq!(
+            Verbleib::aus_feldern(false, Some(3), None).unwrap(),
+            Verbleib::Raum(3)
+        );
+        assert_eq!(
+            Verbleib::aus_feldern(false, None, Some(4)).unwrap(),
+            Verbleib::Abschnitt(4)
+        );
+        assert!(Verbleib::aus_feldern(true, Some(3), None).is_err());
+        assert!(Verbleib::aus_feldern(false, Some(3), Some(4)).is_err());
     }
 
     #[test]
