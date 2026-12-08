@@ -24,7 +24,9 @@ import { eingabeSchluessel } from './schichtplanZeilen';
 /**
  * Wechsel aus dem Plan an einer UHS oder in der Pause (LLH-1555, design.md D6/D7). Vorbelegt vom
  * Server: an der UHS kommt, wer im Block steht und nicht dort ist, und geht, wer dort ist und nicht
- * im Block steht; beide Listen lassen sich abwählen. Die Pause zeigt nur, wen sie betrifft.
+ * im Block steht; beide Listen lassen sich abwählen. Die Pause zeigt nur, wen sie betrifft;
+ * wer beim Beginn schon „Pause“ trägt, steht unter „Schon in Pause“ und kommt mit, wer beim Ende
+ * keinen bekannten Status davor hat, unter „Von Hand prüfen“ (LLH-2327).
  * Vollzogene Wechsel des Blocks stehen darunter mit „Zurücknehmen“.
  *
  * Die Vorlage wird je Öffnen frisch gelesen (`gcTime: 0`, wie der Vollzug laut Plan), der Knopf
@@ -225,6 +227,14 @@ export default function SchichtplanWechselDialog({
                 lfh="schichtplan-wechsel-pause"
               />
               <Namen
+                titel="Schon in Pause"
+                personen={vorlage.schon_in_pause.map((p) => {
+                  if (p.pause_bis) return `${p.name} · Pause bis ${zeit(p.pause_bis)}`;
+                  return `${p.name} → ${p.status_zurueck ?? 'von Hand prüfen'}`;
+                })}
+                lfh="schichtplan-wechsel-schon-in-pause"
+              />
+              <Namen
                 titel="Nicht im Einsatz"
                 personen={vorlage.uebersprungen.map((p) => p.name)}
                 lfh="schichtplan-wechsel-uebersprungen"
@@ -239,6 +249,11 @@ export default function SchichtplanWechselDialog({
                   p.status_zurueck ? `${p.name} → ${p.status_zurueck}` : p.name,
                 )}
                 lfh="schichtplan-wechsel-zurueck"
+              />
+              <Namen
+                titel="Von Hand prüfen"
+                personen={vorlage.pruefen.map((p) => p.name)}
+                lfh="schichtplan-wechsel-pruefen"
               />
               <Namen
                 titel="Nicht mehr in Pause"

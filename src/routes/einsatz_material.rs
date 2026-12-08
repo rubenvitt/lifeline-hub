@@ -280,6 +280,103 @@ pub async fn disponieren(
     Ok((StatusCode::CREATED, Json(anzeige)))
 }
 
+/// Material im Dialog „Eintreffen“ einer Nachforderung (LLH-2296, Entwurf Variante A): Art, Menge
+/// und Ort wie bei „Als Material übernehmen“ (LLH-1226), höchstens ein Ort.
+#[derive(Debug, Default, Deserialize)]
+pub struct EintreffenMaterialBody {
+    pub art: Option<String>,
+    pub menge: Option<i64>,
+    pub einheit_id: Option<i64>,
+    pub einsatz_fahrzeug_id: Option<i64>,
+    pub uhs_id: Option<i64>,
+    pub br_id: Option<i64>,
+}
+
+/// Geprüfte Angaben von [`EintreffenMaterialBody`]: 400 (Menge, Art), 422 (zwei Orte).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EintreffenMaterial {
+    art: Option<MaterialArt>,
+    menge: i64,
+    ort: Option<MaterialOrt>,
+}
+
+impl EintreffenMaterialBody {
+    pub(crate) fn pruefen(&self) -> Result<EintreffenMaterial, AppError> {
+        let menge = self.menge.unwrap_or(1);
+        if menge < 1 {
+            return Err(AppError::Validation("Menge muss mindestens 1 sein".into()));
+        }
+        let art = parse_art(self.art.as_deref())?;
+        let ort_patch = OrtPatch {
+            einheit_id: self.einheit_id.map(Some),
+            einsatz_fahrzeug_id: self.einsatz_fahrzeug_id.map(Some),
+            uhs_id: self.uhs_id.map(Some),
+            br_id: self.br_id.map(Some),
+        };
+        ort_patch.validate()?;
+        Ok(EintreffenMaterial {
+            art,
+            menge,
+            ort: ort_patch.ziel(None).flatten(),
+        })
+    }
+}
+
+/// Legt in der Transaktion des Aufrufers den Ad-hoc-Posten einer eingetroffenen Nachforderung an
+/// (LLH-2296): Bezeichnung = Art der Nachforderung, Verweis auf sie, der Ort über den einen
+/// Schreibweg. Prüft wie die Übernahme (`check_uebernahme_tx`: eingetroffen, noch kein Posten).
+/// Schreibt KEINEN ETB-Eintrag; liefert den Posten und den Satz „Material «…» (×…) disponiert,
+/// Ort …“ für den einen Eintrag des Aufrufers.
+pub(crate) async fn eintreffen_material_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    nachforderung_id: i64,
+    bezeichnung: &str,
+    m: EintreffenMaterial,
+) -> Result<(EinsatzMaterialAnzeige, String), AppError> {
+    crate::nachforderung::repo::check_uebernahme_tx(conn, einsatz_id, nachforderung_id, false)
+        .await?;
+    let bezeichnung = pflicht_max(bezeichnung, "Bezeichnung", ADHOC_TEXT_MAX)?;
+    let em_id = disposition_repo::disponiere_adhoc_tx(
+        conn,
+        einsatz_id,
+        AdhocDaten {
+            bezeichnung: &bezeichnung,
+            kategorie: None,
+            bestandsnummer: None,
+            traegerorganisation: None,
+        },
+        m.art,
+        m.menge,
+        benutzer_id,
+        Some(nachforderung_id),
+    )
+    .await?;
+    let ort_text = match m.ort {
+        Some(o) => {
+            ort::set_ort_tx(conn, einsatz_id, em_id, Some(o)).await?;
+            Some(ort::ort_text_tx(conn, einsatz_id, Some(o)).await?)
+        }
+        None => None,
+    };
+    let anzeige = disposition_repo::load_anzeige_tx(conn, einsatz_id, em_id, true).await?;
+    let text = crate::material::etb_text_disponiert(
+        &anzeige.bezeichnung,
+        anzeige.menge,
+        ort_text.as_deref(),
+    );
+    Ok((anzeige, text))
+}
+
+/// Live nach dem Commit eines Postens aus dem Dialog „Eintreffen“ (LLH-2296): Posten und Ort.
+pub(crate) fn notify_eintreffen_material(state: &AppState, anzeige: &EinsatzMaterialAnzeige) {
+    sse_material(state, anzeige.einsatz_id, anzeige.id);
+    if let Some(o) = anzeige.ort() {
+        sse_ort(state, anzeige.einsatz_id, o);
+    }
+}
+
 /// Die Karte einer Nachforderung zeigt ihre Posten (LLH-1226, design.md D7): `nachforderung`
 /// folgt, wenn ein verknüpfter Posten entsteht oder seine Zählung sich ändert (Übernahme,
 /// Aufteilen, Stornieren, Reaktivieren). Mengen, Status und Orte liest die Karte aus der

@@ -10,7 +10,7 @@ final class AnzeigeTests: XCTestCase {
             "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.")
         XCTAssertEqual(
             Anzeige.meldung(status: 401),
-            "Der Code ist ungültig oder abgelaufen. Bitte den QR-Code neu scannen.")
+            "Der Code ist ungültig oder abgelaufen. Bitte den Code prüfen oder neu scannen.")
         XCTAssertEqual(
             Anzeige.meldung(status: 403, grund: "tracking_off"),
             "Die Ortung ist für diese Organisation ausgeschaltet.")

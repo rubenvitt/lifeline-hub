@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,8 +30,9 @@ import dev.rubeen.lifeline.helferkern.Anzeige
 
 /**
  * Seite 2 „Heimat“ (Seitenentwurf LLH-2394): „Org-QR scannen“ mit dem Sucher über die freie Fläche,
- * darunter „Adresse eingeben“. Ein Org-QR beantragt die Freischaltung, ein Einsatz-QR führt gleich
- * zum Anmelden; die Adresse allein speichert die Heimat ohne Freischaltung. Zurück führt bei der
+ * darunter „Bild wählen“ (QR-Code aus einem Bild, LLH-2530) und „Adresse eingeben“. Ein Org-QR
+ * beantragt die Freischaltung, ein Einsatz-QR führt gleich zum Anmelden; Adresse mit Org-Code gilt
+ * wie der Org-QR, die Adresse allein speichert die Heimat ohne Freischaltung. Zurück führt bei der
  * Ersteinrichtung zum Willkommen, sonst nach Zuhause (Kern).
  */
 @Composable
@@ -40,6 +42,7 @@ fun HeimatSeite(modell: HelferModell) {
     var adresse by rememberSaveable { mutableStateOf(false) }
     // Nach einem abgewiesenen Code liest der Sucher neu.
     var versuch by rememberSaveable { mutableIntStateOf(0) }
+    val bildWaehlen = rememberBildwahl { texte -> if (!modell.heimatAusBild(texte)) versuch += 1 }
     VolleSeite(abstand = Abstand.md + 4.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Eckknopf(
@@ -57,6 +60,7 @@ fun HeimatSeite(modell: HelferModell) {
                 hinweis = Anzeige.ORG_QR,
                 onGefunden = { text -> if (!modell.heimatGescannt(text)) versuch += 1 },
                 kamera = modell.isEcht && !modell.beschaeftigt,
+                ausweg = "Oder „${Anzeige.BILD_WAEHLEN}“ oder „${Anzeige.ADRESSE_EINGEBEN}“.",
                 modifier = Modifier.weight(1f).heightIn(min = 300.dp),
             )
         }
@@ -64,6 +68,15 @@ fun HeimatSeite(modell: HelferModell) {
             Text(Anzeige.FREISCHALTUNG_WIRD_BEANTRAGT, style = Stil.klein, color = farbe.gedaempft)
         }
         modell.meldung?.let { Hinweis(it) }
+        Nebenknopf(
+            Anzeige.BILD_WAEHLEN,
+            onClick = {
+                modell.meldung = null
+                bildWaehlen()
+            },
+            modifier = Modifier.testTag("bild-waehlen"),
+            enabled = !modell.beschaeftigt,
+        )
         Nebenknopf(
             Anzeige.ADRESSE_EINGEBEN,
             onClick = {
@@ -77,11 +90,19 @@ fun HeimatSeite(modell: HelferModell) {
     if (adresse) AdresseEingeben(modell, fertig = { adresse = false })
 }
 
-/** „Adresse eingeben“: nur die Heimat, ohne Freischaltung; dann bleibt der Einsatz-QR. */
+/**
+ * „Adresse eingeben“: mit Org-Code wie der Org-QR (LLH-2530), ohne nur die Heimat, ohne Freischaltung;
+ * dann bleibt der Einsatz-QR.
+ */
 @Composable
-private fun AdresseEingeben(modell: HelferModell, fertig: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val uebernehmen = { if (modell.adresseEingegeben(text)) fertig() }
+internal fun AdresseEingeben(modell: HelferModell, fertig: () -> Unit, adresse: String = "", orgCode: String = "") {
+    // `adresse` und `orgCode` füllen den Dialog nur für die Bilder vor (EinrichtungOhneKameraTest).
+    var text by rememberSaveable { mutableStateOf(adresse) }
+    var code by rememberSaveable { mutableStateOf(orgCode) }
+    val uebernehmen = {
+        val gilt = if (code.isBlank()) modell.adresseEingegeben(text) else modell.orgEingegeben(text, code)
+        if (gilt) fertig()
+    }
     Formulardialog(
         titel = Anzeige.ADRESSE_EINGEBEN,
         text = Anzeige.ADRESSE_TEXT,
@@ -100,7 +121,21 @@ private fun AdresseEingeben(modell: HelferModell, fertig: () -> Unit) {
             kennung = "adresse",
             beispiel = "hub.example.org",
             mono = true,
-            tastatur = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+            tastatur = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+        )
+        Eingabefeld(
+            titel = Anzeige.ORG_CODE,
+            wert = code,
+            onWert = { code = it },
+            kennung = "org-code",
+            beispiel = "K7RM4QX2",
+            mono = true,
+            tastatur = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Go,
+            ),
             aktionen = KeyboardActions(onGo = { uebernehmen() }),
         )
         modell.meldung?.let { Hinweis(it) }

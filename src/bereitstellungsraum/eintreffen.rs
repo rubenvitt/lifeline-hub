@@ -317,6 +317,9 @@ pub struct Gebucht {
     pub hinweise: Vec<crate::benachrichtigung::Anlass>,
     /// Die Nachforderung, mit der die Einheit verknüpft wurde (LLH-1387), für Live.
     pub nachforderung_id: Option<i64>,
+    /// Die Buchung hat die Nachforderung auf „Eingetroffen“ gesetzt, weil nun alle angeforderten
+    /// Kräfte da sind (LLH-2296): Hinweis an Ersteller und S4 nach dem Commit.
+    pub nachforderung_eingetroffen: bool,
     /// Das gebuchte Fahrzeug ist dabei zur Einheit geworden (LLH-1444): Live meldet es mit.
     pub als_einheit: bool,
     /// Aus einer Vorlage gebildet (LLH-1300): die Untereinheiten, die mit eingetreten sind, alle
@@ -484,6 +487,27 @@ async fn verknuepfe_tx(
     Ok(())
 }
 
+/// Sind mit dieser Buchung alle angeforderten Kräfte da, wird die Nachforderung eingetroffen
+/// (LLH-2296, Entscheidung 08.12.2026, auch am gekoppelten Gerät des Raums), zum
+/// Erfassungszeitpunkt der Buchung.
+async fn vollstaendig_tx(
+    conn: &mut SqliteConnection,
+    r: &Rahmen<'_>,
+    h: &Herkunft,
+) -> Result<bool, AppError> {
+    crate::nachforderung::repo::eintreffen_wenn_vollstaendig_tx(conn, h.id, r.zeitpunkt_at).await
+}
+
+/// Der ETB-Satz einer Buchung, die die Nachforderung eingetroffen gesetzt hat (LLH-2296):
+/// „…; Nachforderung eingetroffen“. Ein Eintrag je Buchung bleibt (LLH-1387 D5).
+pub fn mit_eintreffen(text: String, eingetroffen: bool) -> String {
+    if eingetroffen {
+        format!("{text}; Nachforderung eingetroffen")
+    } else {
+        text
+    }
+}
+
 fn buchung<'a>(r: &Rahmen<'a>) -> Buchung<'a> {
     Buchung {
         art: BrBelegungsArt::Eintritt,
@@ -605,6 +629,7 @@ async fn bekannt_tx(
     objekt_id: i64,
     herkunft: Option<&Herkunft>,
 ) -> Result<Gebucht, AppError> {
+    let mut vollstaendig = false;
     // 2./3. Kraft prüfen (fremd 404, beendet 409, Fahrzeug einer Einheit 409, schon in einem
     // Raum 409) und Eintritt: `belege_tx` prüft genau das; bei einer Einheit samt Zeitachse (4.)
     // über `eintritt_einheit_tx`.
@@ -614,6 +639,7 @@ async fn bekannt_tx(
                 let e = eintritt_einheit_tx(conn, r, objekt_id).await?;
                 if let Some(h) = herkunft {
                     verknuepfe_tx(conn, r, h, objekt_id).await?;
+                    vollstaendig = vollstaendig_tx(conn, r, h).await?;
                 }
                 let name: String = sqlx::query_scalar(
                     "SELECT name FROM einsatz_einheit WHERE id = ? AND einsatz_id = ?",
@@ -679,7 +705,7 @@ async fn bekannt_tx(
                 conn,
                 h.id,
                 r.benutzer_id,
-                &format!("Nachforderung {}: {text}", h.kurz),
+                &mit_eintreffen(format!("Nachforderung {}: {text}", h.kurz), vollstaendig),
             )
             .await?
         }
@@ -707,6 +733,7 @@ async fn bekannt_tx(
         abloesung,
         hinweise,
         nachforderung_id: herkunft.filter(|_| typ == ObjektTyp::Einheit).map(|h| h.id),
+        nachforderung_eingetroffen: vollstaendig,
         als_einheit: false,
         gebildet: GebildetLive::default(),
     })
@@ -820,13 +847,17 @@ async fn fahrzeug_als_einheit_tx(
     let (einheit_id, name, besatzung) =
         fahrzeug_zur_einheit_tx(conn, r.einsatz_id, r.org_id, r.benutzer_id, ef_id, None).await?;
     verknuepfe_tx(conn, r, h, einheit_id).await?;
+    let vollstaendig = vollstaendig_tx(conn, r, h).await?;
     let e = eintritt_einheit_tx(conn, r, einheit_id).await?;
     let namen: Vec<String> = besatzung.iter().map(|(_, n)| n.clone()).collect();
     let etb_id = crate::nachforderung::repo::protokollieren_tx(
         conn,
         h.id,
         r.benutzer_id,
-        &etb_text_fahrzeug_als_einheit(&h.kurz, &name, br_bezeichnung, &namen),
+        &mit_eintreffen(
+            etb_text_fahrzeug_als_einheit(&h.kurz, &name, br_bezeichnung, &namen),
+            vollstaendig,
+        ),
     )
     .await?;
     let mut personen = e.personen;
@@ -846,6 +877,7 @@ async fn fahrzeug_als_einheit_tx(
         abloesung: e.abloesung,
         hinweise: e.hinweise,
         nachforderung_id: Some(h.id),
+        nachforderung_eingetroffen: vollstaendig,
         als_einheit: true,
         gebildet: GebildetLive::default(),
     })
@@ -1039,8 +1071,10 @@ async fn unangemeldet_tx(
         r.benutzer_id,
     )
     .await?;
+    let mut vollstaendig = false;
     if let Some(h) = herkunft {
         verknuepfe_tx(conn, r, h, einheit_id).await?;
+        vollstaendig = vollstaendig_tx(conn, r, h).await?;
     }
 
     // 3. Eintritt, 4. Eintreffen (eine neue Einheit hat keine Personen, also keinen Fan-out).
@@ -1077,13 +1111,16 @@ async fn unangemeldet_tx(
             organisation: f.organisation.as_deref(),
         })
         .collect();
-    let inhalt = super::meldung_text_unangemeldet(&UnangemeldetAngabe {
+    let mut inhalt = super::meldung_text_unangemeldet(&UnangemeldetAngabe {
         fahrzeuge: &angaben,
         staerke: u.staerke,
         br_bezeichnung: &br.bezeichnung,
         abschnitt: abschnitt.as_deref(),
         nachforderung: herkunft.map(|h| h.kurz.as_str()),
     });
+    if vollstaendig {
+        inhalt.push_str(" Nachforderung eingetroffen.");
+    }
     let absender = super::absender_text(&angaben);
     let einst = crate::einsatz::einstellungen::laden_oder_default(&mut *conn, r.einsatz_id).await?;
     let org_einst = crate::org::einstellungen::laden_oder_default(&mut *conn, r.org_id).await?;
@@ -1170,6 +1207,7 @@ async fn unangemeldet_tx(
         abloesung: beruehrt.abloesung,
         hinweise: beruehrt.hinweise,
         nachforderung_id: herkunft.map(|h| h.id),
+        nachforderung_eingetroffen: vollstaendig,
         als_einheit: false,
         gebildet: GebildetLive::default(),
     })

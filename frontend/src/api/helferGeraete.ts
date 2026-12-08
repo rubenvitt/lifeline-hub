@@ -22,6 +22,18 @@ export function orgQrAdresse(code: string, url: string | null, origin = window.l
   return url ?? `${origin}${HELFER_ORG_PFAD}#${encodeURIComponent(code)}`;
 }
 
+/**
+ * Adresse zum Eintippen in der Helfer-App („Adresse eingeben“ mit Org-Code, LLH-2530): Host und
+ * Port des Org-QR ohne `https://` und Pfad, z. B. `hub.example` oder `elw.local:8443`.
+ */
+export function orgQrHost(adresse: string): string {
+  try {
+    return new URL(adresse).host;
+  } catch {
+    return adresse;
+  }
+}
+
 /** Alle Helfergeräte der Organisation, in jedem Zustand. */
 export function loadHelferGeraete(): Promise<HelferGeraetAnzeige[]> {
   return apiGet<HelferGeraetAnzeige[]>(BASIS);

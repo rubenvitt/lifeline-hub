@@ -48,11 +48,13 @@ struct CodeEingabe: View {
     }
 }
 
-/// „Adresse eingeben“ auf der Seite „Heimat“: nur die Adresse der Heimat, ohne Freischaltung.
+/// „Adresse eingeben“ auf der Seite „Heimat“: mit Org-Code wie der Org-QR (LLH-2530), ohne nur
+/// die Adresse der Heimat, ohne Freischaltung.
 struct AdresseEingabe: View {
     @Bindable var modell: HelferModell
     let fertig: () -> Void
     @State private var adresse = ""
+    @State private var code = ""
 
     var body: some View {
         NavigationStack {
@@ -68,7 +70,11 @@ struct AdresseEingabe: View {
                     titel: Anzeige.adresse, text: $adresse, beispiel: "hub.example.org", kennung: "adresse"
                 )
                 .keyboardType(.URL)
-                .submitLabel(.done)
+                .submitLabel(.next)
+                Eingabefeld(
+                    titel: Anzeige.orgCode, text: $code, beispiel: "K7RM4QX2", mono: true, kennung: "org-code"
+                )
+                .submitLabel(.go)
                 .onSubmit(uebernehmen)
                 if let meldung = modell.meldung {
                     Hinweis(text: meldung)
@@ -87,7 +93,13 @@ struct AdresseEingabe: View {
     }
 
     private func uebernehmen() {
-        if modell.adresseEingegeben(adresse) { fertig() }
+        if code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if modell.adresseEingegeben(adresse) { fertig() }
+        } else if let link = modell.orgLinkEingegeben(adresse, code: code) {
+            // Den Antrag zeigt die Seite „Heimat“ („Freischaltung wird beantragt …“, Meldung).
+            fertig()
+            Task { await modell.heimatGescannt(link) }
+        }
     }
 }
 

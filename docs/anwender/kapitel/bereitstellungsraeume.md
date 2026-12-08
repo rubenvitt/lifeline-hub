@@ -333,12 +333,13 @@ eine ohne Netz vorgemerkte unangemeldete Kraft trägt.
 
 ### Kräfte aus einer Nachforderung
 
-Hat eine Nachforderung den Raum als Ziel, trägt „Als Einheit übernehmen“ an ihrer Karte die
-eingetroffenen Kräfte mit dem Haken „In BR … eintragen“ ein (Kapitel
-[Nachforderungen](nachforderung.md)). Die Belegung zeigt sie wie jede eingetroffene Einheit, mit
-dem Zeitpunkt von „Eintreffen melden“; die Zeitachse jeder Einheit nennt das Eintreffen im Raum.
-Das Einsatztagebuch bekommt keinen Eintrag je Einheit, sondern einen für die ganze Übernahme, etwa
-„Nachforderung 2× RTW: als Einheiten übernommen (83-1, 83-2), im BR Nord eingetroffen“. Wird die
+An der Karte einer Nachforderung tragen „Eintreffen melden“ und „Als Einheit übernehmen“ die
+eingetroffenen Kräfte in einen Raum ein, wenn er unter „Verbleib“ gewählt ist; vorbelegt ist der
+Raum, den die Nachforderung als Ziel hat (Kapitel [Nachforderungen](nachforderung.md)). Die
+Belegung zeigt sie wie jede eingetroffene Einheit, mit dem Zeitpunkt von „Eintreffen melden“; die
+Zeitachse jeder Einheit nennt das Eintreffen im Raum. Das Einsatztagebuch bekommt keinen Eintrag
+je Einheit, sondern einen für die ganze Übernahme, etwa „Nachforderung 2× RTW: eingetroffen, als
+Einheiten übernommen (83-1, 83-2), im BR Nord“. Wird die
 Übernahme einer Einheit storniert, bucht die App ihren Austritt; der Verlauf des Raums zeigt
 Eintritt und Austritt, bei einer angelegten Einheit mit der Notiz „Einheit aufgelöst“, bei einer
 verknüpften mit „Übernahme storniert“.
@@ -349,11 +350,15 @@ Nachforderung zeigt die Gruppe nur Art, Anzahl, Stufe, die Rufnamen der Zusage u
 Eintreffen, keine Details, Begründung oder Adressaten; ohne Freigabe des Moduls Nachforderungen
 fehlt sie. Eine so gebuchte Einheit verweist auf die Nachforderung, die Karte der Nachforderung
 nennt sie, und ihr Rufname verschwindet aus der Gruppe; ist die Anzahl erreicht, die ganze
-Nachforderung. Die Stufe bleibt: „Eintreffen melden“ an der Karte bleibt Sache von
-Einsatzverwaltung und Führungspersonal. Das Einsatztagebuch bekommt genau einen Eintrag mit Verweis auf die Nachforderung, etwa „Nachforderung
-2× RTW: 83-1 im BR Nord eingetroffen“; eine dabei neu angelegte Einheit meldet sich wie jede
-unangemeldete Kraft bei der Einsatzleitung, mit „aus Nachforderung 2× RTW“ statt „unangemeldet“,
-und trägt „nicht übernommen“, bis Einsatzverwaltung oder Führungspersonal sie übernehmen.
+Nachforderung. Mit der Buchung, die die Anzahl erreicht (ohne Anzahl: mit der ersten), steht die
+Nachforderung auf „Eingetroffen“, ohne zweiten Schritt an der Karte, auch direkt aus „Zugesagt“
+und auch am gekoppelten Gerät; bis dahin bleibt ihre Stufe. Ersteller der Nachforderung und
+Sachgebiet S4 bekommen dann den Hinweis wie beim Melden an der Karte. Das Einsatztagebuch bekommt
+je Buchung genau einen Eintrag mit Verweis auf die Nachforderung, etwa „Nachforderung 2× RTW: 83-1
+im BR Nord eingetroffen“, bei der letzten mit „; Nachforderung eingetroffen“ am Ende; eine dabei
+neu angelegte Einheit meldet sich wie jede unangemeldete Kraft bei der Einsatzleitung, mit „aus
+Nachforderung 2× RTW“ statt „unangemeldet“, und trägt „nicht übernommen“, bis
+Einsatzverwaltung oder Führungspersonal sie übernehmen.
 
 ### Was ein Abruf schreibt
 
