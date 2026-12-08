@@ -63,7 +63,7 @@ interface Props<K extends BaumKnoten<K>> {
   bezeichnung: string;
   /** `data-lfh` der Region, für Gates und e2e des Nutzers. */
   lfh?: string;
-  /** Der Wurzelbereich über der ersten Ebene (Einsatzleitung, ggf. Stabsstelle). */
+  /** Der Wurzelbereich über der ersten Ebene (Einsatzleitung, ggf. Kasten „Sachgebiete“). */
   kopf: ReactNode;
   /**
    * Eine Quelle des Kopfs lädt noch (LLH-1166). Dann hält die Schleuse den Kopf nicht: aus „lädt“

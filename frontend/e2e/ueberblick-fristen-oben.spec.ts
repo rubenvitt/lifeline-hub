@@ -62,7 +62,7 @@ test('Handy 390 px: „Nächste Marken“ ist das erste Paneel unter der Alarmze
     [...folge].sort((x, y) => x - y),
   );
   const alarm = await page
-    .getByRole('status', { name: 'Was brennt' })
+    .getByRole('status', { name: 'Handlungsbedarf' })
     .evaluate((el) => el.getBoundingClientRect().bottom);
   const oben = await marken(page).evaluate((el) => el.getBoundingClientRect().top);
   expect(oben, 'Marken direkt unter der Alarmzeile').toBeGreaterThanOrEqual(alarm);

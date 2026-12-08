@@ -1,13 +1,13 @@
 import { wireAlsEpoche } from '../pages/lage-dashboard/lagebild';
 import { datenstandText } from '../components/Datenstand';
 import { useOhneVerbindung } from '../offline/verbindung';
-import { aufServeruhr, serverJetzt, serverJetztMs } from '../offline/serveruhr';
+import { aufServeruhr, serverJetztMs } from '../offline/serveruhr';
 import { useServeruhrVersatz } from '../offline/useServeruhrVersatz';
+import { useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'antd';
 import type { AbrufZustand } from '../api/abrufZustand';
-import { legeLageberichtAn } from '../api/lageberichte';
 import type { EinsatzAnzeige, LagebesprechungStand, ModulFreigaben } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Paneel, PaneelZeile, Textstufe, monoStil, useRollen } from '../components/instrument';
@@ -15,9 +15,9 @@ import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { lageberichtDetailPfad } from '../routing/deeplinks';
+import { VORGABE_VORLAGE } from '../lageberichte/NeuerLagevortragKnopf';
+import { legeLagevortragAn } from '../lageberichte/lagevortragAnlegen';
 import { useVorbereitung } from './useVorbereitung';
-import { vorbereitungMarkdown } from './vorbereitung';
-import { zeitpunkt } from '../anzeige/zeitDarstellung';
 
 interface Props {
   einsatzId: number;
@@ -34,8 +34,9 @@ interface Props {
  * Die Zahlen kommen aus DERSELBEN Zusammenstellung wie das Lage-Dashboard (`useLagebild` +
  * `baueLagebild`) und aus dem Modulzähler — das Paneel rechnet nichts selbst
  * (`lagebesprechung/vorbereitung.ts`). Jede Zeile nennt ihre Quelle; eine gesperrte Quelle steht als „—" mit
- * Grund da. Nichts wird gespeichert: einen festen Stand gibt es nur über „In Lagebericht
- * übernehmen" (EIN Aufruf mit Startinhalt, Spec `dokument-uebernahme`).
+ * Grund da. Die Vorbereitung speichert nichts und ist kein Bericht (LLH-2293): „Lagevortrag
+ * anlegen" legt über den gemeinsamen Anlegeweg der Lageberichte (`lageberichte/lagevortragAnlegen.ts`)
+ * einen Lagevortrag zur Information mit Startinhalt an, EIN Aufruf, und öffnet ihn.
  */
 export default function VorbereitungPaneel({
   einsatzId,
@@ -46,35 +47,43 @@ export default function VorbereitungPaneel({
   besprechungStand,
 }: Props) {
   const { token } = useRollen();
-  const { konventionen: konv } = useAnzeigeKonventionen();
+  // Die Anzeige folgt dem Gerät; Titel und Startinhalt werden gespeichert und nehmen die
+  // Darstellung ohne Gerätewahl (LLH-1437, wie „Neuer Lagevortrag“).
+  const { konventionen: konv, konventionenOhneGeraet } = useAnzeigeKonventionen();
+  const qc = useQueryClient();
   const ohneNetz = useOhneVerbindung();
   const versatz = useServeruhrVersatz();
   const navigate = useNavigate();
-  const { zeilen, standWire, laedt } = useVorbereitung({
+  const { zeilen, standWire } = useVorbereitung({
     einsatzId,
     besprechung,
     besprechungZustand,
     besprechungStand,
   });
 
-  // Die Übernahme legt einen Lagebericht an: Schreibrecht im Einsatz UND Modul Lageberichte frei
-  // (Freigabe vom Server; solange sie fehlt, gilt das Modul als nicht frei).
-  // Solange eine Quelle lädt, stünde „lädt" im Bericht — der Knopf ist dann gesperrt.
-  const darfUebernehmen =
+  // „Lagevortrag anlegen“ legt einen Lagebericht an: Schreibrecht im Modul Lageberichte UND Modul
+  // frei (Freigabe vom Server; solange sie fehlt, gilt das Modul als nicht frei).
+  // Die Zeilen der Vorbereitung gehen nicht in den Vortrag; der Startinhalt lädt seine Quellen
+  // selbst, der Knopf wartet deshalb nicht auf sie.
+  const darfAnlegen =
     darfImEinsatzSchreiben(einsatz, 'lageberichte') && istKeyFreigegeben('lageberichte', freigaben);
 
-  const uebernehmen = useMutation({
-    mutationFn: async () => {
-      const titelDtg = zeitpunkt(serverJetzt(), konv);
-      const standDtg = standWire ? zeitpunkt(standWire, konv) : titelDtg;
-      const lb = await legeLageberichtAn(einsatzId, {
-        vorlage: 'freitext',
-        titel: `Vorbereitung Lagebesprechung ${titelDtg}`,
-        abschnitte: [{ schluessel: 'text', text: vorbereitungMarkdown(zeilen, standDtg) }],
-      });
-      return lb.id;
+  // Riegel gegen den Doppelklick: zwischen Klick und Render der Ladeanzeige läge sonst ein
+  // zweiter POST (wie `pages/LageberichtePage.tsx`).
+  const sendet = useRef(false);
+  const anlegen = useMutation({
+    mutationFn: () =>
+      legeLagevortragAn({
+        qc,
+        einsatzId,
+        vorlage: VORGABE_VORLAGE,
+        ausLagebild: true,
+        konventionen: konventionenOhneGeraet,
+      }),
+    onSuccess: (lb) => navigate(lageberichtDetailPfad(einsatzId, lb.id)),
+    onError: () => {
+      sendet.current = false;
     },
-    onSuccess: (lbId) => navigate(lageberichtDetailPfad(einsatzId, lbId)),
   });
 
   return (
@@ -91,23 +100,26 @@ export default function VorbereitungPaneel({
       }
       style={{ marginBottom: token.margin }}
       fuss={
-        darfUebernehmen || uebernehmen.error != null ? (
+        darfAnlegen || anlegen.error != null ? (
           <div style={{ padding: `${token.paddingSM}px ${token.padding}px` }}>
-            {darfUebernehmen && (
+            {darfAnlegen && (
               <Button
-                loading={uebernehmen.isPending || laedt}
-                disabled={laedt}
-                onClick={() => uebernehmen.mutate()}
+                loading={anlegen.isPending}
+                onClick={() => {
+                  if (sendet.current) return;
+                  sendet.current = true;
+                  anlegen.mutate();
+                }}
               >
-                In Lagebericht übernehmen
+                Lagevortrag anlegen
               </Button>
             )}
-            {uebernehmen.error != null && (
+            {anlegen.error != null && (
               <div style={{ marginBlockStart: token.marginSM }}>
                 <SpeicherFehler
-                  fehler={uebernehmen.error}
-                  titel="Nicht in den Lagebericht übernommen"
-                  fallback="Übernahme fehlgeschlagen"
+                  fehler={anlegen.error}
+                  titel="Lagevortrag nicht angelegt"
+                  fallback="Anlegen fehlgeschlagen"
                 />
               </div>
             )}

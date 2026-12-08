@@ -1,5 +1,5 @@
 /**
- * Die Alarmzeile „Was brennt“ für Überblick und Lagebild (LLH-1743, design.md D1): EIN Hook, damit
+ * Die Alarmzeile „Handlungsbedarf“ für Überblick und Lagebild (LLH-1743, design.md D1): EIN Hook, damit
  * beide Seiten zur selben Minute dieselbe Zeile zeigen. Er lädt seine Quellen über dieselben
  * Query-Keys wie die Seiten (kein Doppelabruf) und fragt eine gesperrte Liste gar nicht erst ab
  * (`zustandNachFreigabe`, Spec `modul-freigabe`). Das Urteil über Fristen fällt gegen die Uhr
@@ -41,11 +41,11 @@ import { listeEinheitenPerioden, ladeZeitachseGrenzwerte } from '../api/kraefteZ
 import { buildEinstufungen } from '../kraefte/zeitachse';
 import {
   buildDienstQuelle,
-  wasBrennt,
+  buildAlarmZeile,
   type QuellStand,
-  type WasBrennt,
-  type WasBrenntQuellen,
-} from './wasBrennt';
+  type AlarmZeilenInhalt,
+  type AlarmQuellen,
+} from './alarmZeile';
 
 function ausZaehler<T, W>(s: Zaehlstand<T>, wert: (t: T) => W): QuellStand<W> {
   return s.zustand === 'daten' ? { zustand: 'daten', wert: wert(s.zahl) } : { zustand: s.zustand };
@@ -63,12 +63,12 @@ function ausListe<T, W>(
 /** Abruftakt des Modulzählers für die Alarmzeile. */
 export const ZAEHLER_TAKT_MS = 60_000;
 
-export interface AlarmZeilenDaten extends WasBrennt {
+export interface AlarmZeilenDaten extends AlarmZeilenInhalt {
   /** Freigaben für die Sprungziele (`lage/alarmZiel.ts`). */
   freigaben: ModulFreigaben | undefined;
 }
 
-export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten {
+export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten {
   const freigabenQ = useQuery({
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
@@ -183,7 +183,7 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
     materialQ.data,
   ]);
 
-  const quellen: WasBrenntQuellen = {
+  const quellen: AlarmQuellen = {
     meldungen: ausZaehler(meldungsStand(zaehlerQ), (m) => m),
     auftraege: ausZaehler(auftragsStand(zaehlerQ), (a) => a),
     erinnerungen: ausZaehler(erinnerungsStand(zaehlerQ), (e) => e),
@@ -243,5 +243,5 @@ export function useWasBrennt(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten 
         ),
     ),
   };
-  return { ...wasBrennt(quellen, jetzt), freigaben };
+  return { ...buildAlarmZeile(quellen, jetzt), freigaben };
 }

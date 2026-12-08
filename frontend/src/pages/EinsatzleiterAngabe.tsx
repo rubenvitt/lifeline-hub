@@ -33,7 +33,11 @@ import type { PraesenzSchluessel } from '../live/praesenz';
 /**
  * Zeile „Einsatzleiter“ der eigenen Führungsstelle (LFH-1199): eine disponierte Person oder ein
  * externer Einsatzleiter als Freitext, dazu „seit“ (leer = jetzt). Ein Wechsel schreibt der Server
- * als Übergabe ins ETB. Herleitung: `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md` (D6).
+ * als Übergabe ins ETB, mit „seit“ als Ereigniszeit. Herleitung: `openspec/changes/archive/2026-10-11-lfh-1199-einsatzleiter-angabe/design.md` (D6).
+ *
+ * Der erste Einsatzleiter führt meist von Anfang an (LLH-2288): ist gerade keiner gespeichert,
+ * schlägt die Wahl die Alarmzeit des Einsatzes als „seit“ vor, außer sie liegt in der Zukunft. Ein
+ * Wechsel bleibt bei „seit jetzt“.
  *
  * Die Wahl ist ein Schlüssel: `p:<einsatz_personal.id>` für eine Person, `x:<Name>` für einen
  * externen, `bisher` für eine inzwischen entlassene Person (ihr Name steht nur noch eingefroren).
@@ -53,6 +57,12 @@ function toWahl(e: Einsatzleiter | null | undefined): string | null {
 
 function isSameZeit(a: Dayjs | null, b: Dayjs | null): boolean {
   return a === null || b === null ? a === b : a.valueOf() === b.valueOf();
+}
+
+/** Die Alarmzeit als Vorschlag für „seit“ (LLH-2288); keiner, wenn sie in der Zukunft liegt. */
+function vorschlagSeit(alarmzeit: string | undefined): Dayjs | null {
+  const z = alsZeitpunkt(alarmzeit);
+  return z && !z.isAfter(serverJetzt()) ? z : null;
 }
 
 /**
@@ -116,6 +126,7 @@ function usePersonalQuelle(
 
 export default function EinsatzleiterAngabe({
   einsatzId,
+  alarmzeit,
   fs,
   darfSchreiben,
   onSpeichern,
@@ -127,6 +138,8 @@ export default function EinsatzleiterAngabe({
   /** Präsenz an dieser Angabe (LLH-1946). */
   praesenz?: PraesenzSchluessel;
   einsatzId: number;
+  /** Alarmzeit des Einsatzes (Wire, `begonnen_at`): Vorschlag für „seit“ beim ersten (LLH-2288). */
+  alarmzeit?: string;
   fs: Fuehrungsstelle;
   darfSchreiben: boolean;
   onSpeichern: (
@@ -215,12 +228,16 @@ export default function EinsatzleiterAngabe({
             onSelect={() => setSuche('')}
             onBlur={() => setSuche('')}
             onChange={(w) => {
-              // Eine eigens gesetzte Zeit bleibt. Sonst beginnt eine neue Wahl „jetzt“, und die
-              // gespeicherte Wahl bekommt ihr gespeichertes „seit“ zurück.
+              // Eine eigens gesetzte Zeit bleibt. Sonst bekommt die gespeicherte Wahl ihr
+              // gespeichertes „seit“ zurück; eine neue beginnt „jetzt“, die erste mit der
+              // Alarmzeit als Vorschlag (LLH-2288).
+              const wahl = w ?? null;
               const eigeneZeit = value.seit !== null && !isSameZeit(value.seit, gespeichert.seit);
+              const neu =
+                wahl !== null && gespeichert.wahl === null ? vorschlagSeit(alarmzeit) : null;
               onChange({
-                wahl: w ?? null,
-                seit: eigeneZeit ? value.seit : w === gespeichert.wahl ? gespeichert.seit : null,
+                wahl,
+                seit: eigeneZeit ? value.seit : wahl === gespeichert.wahl ? gespeichert.seit : neu,
               });
             }}
           />
@@ -240,6 +257,14 @@ export default function EinsatzleiterAngabe({
             value={value.seit}
             onChange={(seit) => onChange({ ...value, seit: seit ?? null })}
           />
+          {gespeichert.wahl === null &&
+            value.wahl !== null &&
+            value.seit !== null &&
+            isSameZeit(value.seit, vorschlagSeit(alarmzeit)) && (
+              <Textstufe als="div" stufe="textKlein" ton="gedaempft">
+                Vorschlag: Alarmzeit
+              </Textstufe>
+            )}
           {value.wahl !== null && (
             <Button
               type="link"

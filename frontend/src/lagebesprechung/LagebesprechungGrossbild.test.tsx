@@ -56,7 +56,6 @@ function renderGrossbild(
         zeilen: ZEILEN,
         standWire: wire(Date.now() - 12_000),
         standMs: Date.now() - 12_000,
-        laedt: false,
       }}
       onVerlassen={() => undefined}
     />,

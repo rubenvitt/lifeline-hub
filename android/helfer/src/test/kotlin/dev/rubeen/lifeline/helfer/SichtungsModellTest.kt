@@ -1,22 +1,44 @@
 package dev.rubeen.lifeline.helfer
 
+import android.os.Looper
 import dev.rubeen.lifeline.helfer.dienste.Ablagestand
+import dev.rubeen.lifeline.helfer.dienste.Rueckmeldung
 import dev.rubeen.lifeline.helfer.dienste.Sichtungsdienste
 import dev.rubeen.lifeline.helferkern.Anzeige
 import dev.rubeen.lifeline.helferkern.Fundort
+import dev.rubeen.lifeline.helferkern.Hubband
+import dev.rubeen.lifeline.helferkern.Kopplungsziel
+import dev.rubeen.lifeline.helferkern.Loesegrund
+import dev.rubeen.lifeline.helferkern.Sendeweg
 import dev.rubeen.lifeline.helferkern.Sichtungskategorie
 import dev.rubeen.lifeline.helferkern.Sichtungslage
 import dev.rubeen.lifeline.helferkern.Testzustand
+import dev.rubeen.lifeline.helferkern.Uebergabeergebnis
+import dev.rubeen.lifeline.helferkern.Verbindungsstand
+import dev.rubeen.lifeline.helferkern.Zustellung
+import dev.rubeen.lifeline.helferkern.band
+import dev.rubeen.lifeline.helferkern.offene
+import dev.rubeen.lifeline.helferkern.zustellung
+import dev.rubeen.lifeline.kern.ServerAdresse
+import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -272,5 +294,429 @@ class SichtungsModellTest {
         assertEquals("12345678", p.nummer)
         assertTrue(p.isNachgesichtet)
         assertEquals(SichtungsModell.Ansicht.UEBERSICHT, m.ansicht)
+    }
+
+    // An Hub senden (LLH-2447): mit der Probeverbindung, Uhr des Hauptfadens von Hand.
+
+    private val hauptfaden = shadowOf(Looper.getMainLooper())
+    private val hub = ServerAdresse.parse("https://hub.musterstadt.example/")
+    private val elw = ServerAdresse.parse("https://elw.local:8443/")
+
+    private fun warte(ms: Long = 0) = if (ms > 0) hauptfaden.idleFor(Duration.ofMillis(ms)) else hauptfaden.idle()
+
+    /** Für Anfragen auf einem echten Faden: den Hauptfaden laufen lassen, bis [bedingung] gilt (höchstens 5 s). */
+    private fun warteBis(bedingung: () -> Boolean) {
+        val bis = System.nanoTime() + 5_000_000_000L
+        while (!bedingung() && System.nanoTime() < bis) {
+            Thread.sleep(10)
+            warte()
+        }
+    }
+
+    /** Modell im Vordergrund auf dem Hauptfaden, Anfragen sofort; zwei Patienten erfasst. */
+    private fun sender(probe: Probe, zugang: () -> Sendezugang): SichtungsModell {
+        val m = SichtungsModell(probe, CoroutineScope(Dispatchers.Main), jetzt = { uhr }, io = Dispatchers.Unconfined)
+        m.zugang = zugang
+        m.vordergrund(true)
+        m.sichtenStarten()
+        m.nummer("111")
+        m.erfasse(Sichtungskategorie.SK1)
+        m.ohneTasche()
+        m.erfasse(Sichtungskategorie.SK3)
+        warte()
+        return m
+    }
+
+    /** 200 mit einer Quittung je Patient der Lage (R-1, R-2 …), Ergebnis „new“. */
+    private fun quittiert(m: SichtungsModell, ergebnis: (Int) -> String = { "new" }): Rueckmeldung {
+        val patienten = checkNotNull(m.lage).patienten.mapIndexed { i, p ->
+            """{"client_id":"${p.clientId}","person_id":${i + 10},"registration_number":"R-${i + 1}","result":"${ergebnis(i)}"}"""
+        }
+        return Rueckmeldung(200, """{"patients":[${patienten.joinToString(",")}]}""")
+    }
+
+    /** Die `client_id`s im Body einer Sendung. */
+    private fun gesendet(body: Any?): List<String> {
+        val text = when (body) {
+            is Pair<*, *> -> body.second as String
+            else -> body as String
+        }
+        return Json.parseToJsonElement(text).jsonObject.getValue("patients").jsonArray.map {
+            it.jsonObject.getValue("client_id").jsonPrimitive.content
+        }
+    }
+
+    @Test
+    fun `an die Heimat gesendet, quittiert der Hub die Uebergabe`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(
+            200,
+            """[{"id":7,"keyword":"MANV Bahnhof","location":"Bahnhofstraße 1","started_at":"2026-12-04 09:30:00","sendable":true},
+               {"id":9,"keyword":"Brand Lager","started_at":"2026-12-04 09:30:00","led_by":"ELW Nord","sendable":false}]""",
+        )
+        val probe = Probe()
+        val m = sender(probe) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        assertTrue(m.isSendenOffen)
+        val ziele = checkNotNull(m.sendeziele)
+        assertEquals(listOf(7L, 9L), ziele.map { it.einsatzId })
+        m.waehle(ziele[1])
+        assertNull("nicht sendbar: keine Rückfrage", m.sendenFrage)
+        m.waehle(ziele[0])
+        assertEquals(ziele[0], m.sendenFrage)
+
+        dienste.antworten["sichtungSenden"] = quittiert(m) { if (it == 0) "ambiguous" else "matched" }
+        m.senden(ziele[0])
+        warte()
+        val anfrage = dienste.anfragen("sichtungSenden").single()
+        assertEquals("llh_hg_geheim", anfrage.schluessel)
+        assertEquals(7L, (anfrage.body as Pair<*, *>).first)
+        assertEquals(checkNotNull(m.lage).patienten.map { it.clientId }, gesendet(anfrage.body))
+        assertFalse(m.isSendenOffen)
+        assertNull(m.sendenFrage)
+        val lage = checkNotNull(m.lage)
+        assertTrue(lage.offene.isEmpty())
+        assertEquals(Hubband.AllesUebermittelt, lage.band)
+        assertEquals(Zustellung.Quittiert("R-1"), lage.zustellung(lage.patienten[0]))
+        assertEquals(Uebergabeergebnis(1, 1, listOf("111"), 0), m.uebergabe)
+        assertEquals("die Ablage hält Verbindung und Quittungen", lage, probe.gespeichert.last())
+    }
+
+    @Test
+    fun `403 not_confirmed an der Kopplung bleibt vorgemerkt und geht nach der Bestaetigung`() {
+        val dienste = Probedienste()
+        val kopplung = dienste.verbindung(elw, "lifeline_sid=probe")
+        var bestaetigt = false
+        val probe = Probe()
+        val m = sender(probe) {
+            Sendezugang(kopplung = Kopplungszugang(kopplung, Kopplungsziel(elw.text, 42, "Stadtfest"), bestaetigt))
+        }
+        m.anHubSenden()
+        warte()
+        val ziel = checkNotNull(m.sendeziele).single()
+        assertEquals(Sendeweg.KOPPLUNG, ziel.weg)
+        assertTrue("die Kopplung braucht kein Netz für die Liste", dienste.anfragen("sendeziele").isEmpty())
+
+        dienste.antworten["sichtungSendenKopplung"] =
+            Rueckmeldung(403, """{"error":"Die Anmeldung ist noch nicht bestätigt.","reason":"not_confirmed"}""")
+        m.senden(ziel)
+        warte()
+        assertEquals(1, dienste.anfragen("sichtungSendenKopplung").size)
+        assertEquals(Verbindungsstand.VORGEMERKT, m.lage?.verbindung?.stand)
+        assertEquals(2, m.lage?.offene?.size)
+        assertNull(m.meldung)
+        assertNull(m.uebergabe)
+        // Die Kopplung bleibt: kein „Ich bin raus“, keine Abmeldung, und die Sichtung wartet ohne Plan.
+        assertTrue(dienste.protokoll.none { it.route == "raus" || it.route == "abmelden" })
+        warte(60_000)
+        assertEquals(1, dienste.anfragen("sichtungSendenKopplung").size)
+
+        bestaetigt = true
+        dienste.antworten["sichtungSendenKopplung"] = quittiert(m)
+        m.kopplungBestaetigt()
+        warte()
+        assertEquals(2, dienste.anfragen("sichtungSendenKopplung").size)
+        assertEquals(Verbindungsstand.VERBUNDEN, m.lage?.verbindung?.stand)
+        assertTrue(checkNotNull(m.lage).offene.isEmpty())
+        assertEquals(Uebergabeergebnis(2, 0, emptyList(), 0), m.uebergabe)
+    }
+
+    @Test
+    fun `eine laufende Sendung bricht weder der Hintergrund noch eine Aenderung ab`() {
+        // Wie in der App: `viewModelScope` läuft auf `Main.immediate`, die Anfrage auf einem
+        // eigenen Faden. Kommt während der Anfrage eine Änderung und das Handy geht in den
+        // Hintergrund, gilt ihre Antwort trotzdem (die Patienten sind ja im Hub).
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        val m = SichtungsModell(Probe(), CoroutineScope(Dispatchers.Main.immediate), jetzt = { uhr }, io = Dispatchers.IO)
+        m.zugang = { Sendezugang(heimat = heimat) }
+        m.vordergrund(true)
+        m.sichtenStarten()
+        m.nummer("111")
+        m.erfasse(Sichtungskategorie.SK1)
+        warte()
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        m.anHubSenden()
+        warteBis { m.sendeziele != null }
+        val angekommen = CountDownLatch(1)
+        val los = CountDownLatch(1)
+        dienste.beiAnfrage = { route ->
+            if (route == "sichtungSenden" && angekommen.count > 0) {
+                angekommen.countDown()
+                los.await(5, TimeUnit.SECONDS)
+            }
+        }
+        m.senden(checkNotNull(m.sendeziele).single())
+        assertTrue(angekommen.await(5, TimeUnit.SECONDS))
+        uhr = uhr.plusSeconds(60)
+        m.notiz(checkNotNull(m.lage).patienten[0].clientId, "eingeklemmt")
+        m.vordergrund(false)
+        los.countDown()
+        warteBis { m.uebergabe != null }
+        assertEquals(Uebergabeergebnis(1, 0, emptyList(), 0), m.uebergabe)
+        assertEquals("die Notiz wartet auf den Vordergrund", 1, m.lage?.offene?.size)
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+    }
+
+    @Test
+    fun `ohne Weg mit dem Geraeteschluessel loest sich die Verbindung, beantragt wartet sie`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        var zugang = Sendezugang(heimat = heimat)
+        val m = sender(Probe()) { zugang }
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        val erster = checkNotNull(m.lage).patienten[0].clientId
+
+        // Freischaltung neu beantragt: warten, nichts senden, nichts lösen.
+        zugang = Sendezugang(isHeimatWartet = true)
+        uhr = uhr.plusSeconds(60)
+        m.nachsichten(erster, Sichtungskategorie.SK2)
+        warte(SichtungsModell.LIVE_MS * 2)
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+        assertEquals(Verbindungsstand.VERBUNDEN, m.lage?.verbindung?.stand)
+
+        // Entzogen oder zurückgesetzt: gelöst, damit die Frist wieder läuft.
+        zugang = Sendezugang()
+        m.vordergrund(true)
+        warte()
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+        assertEquals(Hubband.Geloest(Loesegrund.ENTZOGEN), m.lage?.band)
+    }
+
+    @Test
+    fun `ohne Kopplung loest sich eine Verbindung ueber sie, solange der Einsatz fehlt wartet sie`() {
+        val dienste = Probedienste()
+        val kopplung = dienste.verbindung(elw, "lifeline_sid=probe")
+        val ziel = Kopplungsziel(elw.text, 42, "Stadtfest")
+        var zugang = Sendezugang(kopplung = Kopplungszugang(kopplung, ziel, true))
+        val m = sender(Probe()) { zugang }
+        dienste.antworten["sichtungSendenKopplung"] = quittiert(m)
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        val erster = checkNotNull(m.lage).patienten[0].clientId
+
+        // Gekoppelt, der Einsatz ist nach dem Start noch nicht bekannt: warten.
+        zugang = Sendezugang(isGekoppelt = true)
+        uhr = uhr.plusSeconds(60)
+        m.nachsichten(erster, Sichtungskategorie.SK2)
+        warte(SichtungsModell.LIVE_MS * 2)
+        assertEquals(1, dienste.anfragen("sichtungSendenKopplung").size)
+        assertEquals(Verbindungsstand.VERBUNDEN, m.lage?.verbindung?.stand)
+
+        // Keine Kopplung mehr: gelöst.
+        zugang = Sendezugang()
+        m.vordergrund(true)
+        warte()
+        assertEquals(Hubband.Geloest(Loesegrund.KOPPLUNG_BEENDET), m.lage?.band)
+    }
+
+    @Test
+    fun `404 an der Heimat loest die Verbindung, Ungesendetes ist nicht zugestellt`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        dienste.antworten["sichtungSenden"] = Rueckmeldung(404, """{"error":"Einsatz nicht gefunden"}""")
+        val probe = Probe()
+        val m = sender(probe) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        val lage = checkNotNull(m.lage)
+        assertEquals(Hubband.Geloest(Loesegrund.EINSATZ_WEG), lage.band)
+        assertEquals(Zustellung.NichtZugestellt, lage.zustellung(lage.patienten[0]))
+        assertEquals(lage, probe.gespeichert.last())
+        // Gelöst sendet nichts mehr, auch nach einer Änderung nicht.
+        uhr = uhr.plusSeconds(60)
+        m.nachsichten(lage.patienten[0].clientId, Sichtungskategorie.SK2)
+        warte(SichtungsModell.LIVE_MS * 2)
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+    }
+
+    @Test
+    fun `nach einer Aenderung geht nach zwei Sekunden nur der geaenderte Patient, im Hintergrund nichts`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        val m = sender(Probe()) { Sendezugang(heimat = heimat) }
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+
+        val erster = checkNotNull(m.lage).patienten[0].clientId
+        uhr = uhr.plusSeconds(60)
+        m.nachsichten(erster, Sichtungskategorie.SK2)
+        assertEquals(1, m.lage?.offene?.size)
+        warte(SichtungsModell.LIVE_MS - 100)
+        assertEquals("noch nicht", 1, dienste.anfragen("sichtungSenden").size)
+        warte(200)
+        assertEquals(listOf(erster), gesendet(dienste.anfragen("sichtungSenden").last().body))
+        assertTrue(checkNotNull(m.lage).offene.isEmpty())
+        assertEquals("die Übergabe zeigt nur die erste Antwort", Uebergabeergebnis(2, 0, emptyList(), 0), m.uebergabe)
+
+        // Im Hintergrund wartet die Änderung; zurück im Vordergrund geht sie sofort.
+        m.vordergrund(false)
+        uhr = uhr.plusSeconds(60)
+        m.notiz(erster, "eingeklemmt")
+        warte(SichtungsModell.LIVE_MS * 5)
+        assertEquals(2, dienste.anfragen("sichtungSenden").size)
+        m.vordergrund(true)
+        warte()
+        assertEquals(3, dienste.anfragen("sichtungSenden").size)
+        assertEquals(listOf(erster), gesendet(dienste.anfragen("sichtungSenden").last().body))
+    }
+
+    @Test
+    fun `ohne Netz wiederholt das Modell mit wachsendem Abstand`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        val m = sender(Probe()) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        assertEquals(1, dienste.anfragen("sichtungSenden").size)
+        assertEquals(Verbindungsstand.VERBUNDEN, m.lage?.verbindung?.stand)
+        warte(5_000)
+        assertEquals(2, dienste.anfragen("sichtungSenden").size)
+        warte(9_000)
+        assertEquals(2, dienste.anfragen("sichtungSenden").size)
+        warte(1_000)
+        assertEquals(3, dienste.anfragen("sichtungSenden").size)
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        warte(20_000)
+        assertEquals(4, dienste.anfragen("sichtungSenden").size)
+        assertTrue(checkNotNull(m.lage).offene.isEmpty())
+    }
+
+    @Test
+    fun `eine abgewiesene Sendung meldet allgemein, bleibt offen, und die Quittung nimmt die Meldung weg`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        // Der Satz des Servers kann Kennungen der Patienten nennen: die App zeigt ihn nicht.
+        dienste.antworten["sichtungSenden"] = Rueckmeldung(400, """{"error":"Patient 3f2a: Nummer fehlt."}""")
+        val m = sender(Probe()) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        assertEquals(Anzeige.HUB_NIMMT_NICHT, m.meldung)
+        assertEquals(2, m.lage?.offene?.size)
+        dienste.antworten["sichtungSenden"] = quittiert(m)
+        uhr = uhr.plusSeconds(60)
+        m.nachsichten(checkNotNull(m.lage).patienten[0].clientId, Sichtungskategorie.SK2)
+        warte(SichtungsModell.LIVE_MS)
+        assertNull(m.meldung)
+        assertTrue(checkNotNull(m.lage).offene.isEmpty())
+    }
+
+    @Test
+    fun `Nicht mehr senden loest nur die Verbindung, das Ende der Kopplung ebenso`() {
+        val dienste = Probedienste()
+        val kopplung = dienste.verbindung(elw, "lifeline_sid=probe")
+        val zugang = Sendezugang(kopplung = Kopplungszugang(kopplung, Kopplungsziel(elw.text, 42, "Stadtfest"), true))
+        dienste.antworten["sichtungSendenKopplung"] = Rueckmeldung(503, "")
+        val probe = Probe()
+        val m = sender(probe) { zugang }
+        m.anHubSenden()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        m.nichtMehrSendenFragen = true
+        m.nichtMehrSenden()
+        assertFalse(m.nichtMehrSendenFragen)
+        assertEquals(Hubband.Geloest(Loesegrund.VON_HAND), m.lage?.band)
+        assertEquals(2, m.lage?.patienten?.size)
+        assertEquals(m.lage, probe.gespeichert.last())
+        warte(120_000)
+        assertEquals("gelöst wiederholt nichts", 1, dienste.anfragen("sichtungSendenKopplung").size)
+
+        // Erneut senden verbindet wieder; das Ende der Kopplung löst die Verbindung über sie.
+        m.anHubSenden()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        m.kopplungBeendet()
+        assertEquals(Hubband.Geloest(Loesegrund.KOPPLUNG_BEENDET), m.lage?.band)
+    }
+
+    @Test
+    fun `ohne Heimat und Kopplung ist die Liste leer, ein Fehler der Heimat laesst die alte stehen`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        var zugang = Sendezugang()
+        val m = sender(Probe()) { zugang }
+        m.anHubSenden()
+        assertEquals(emptyList<Any>(), m.sendeziele)
+        assertFalse(m.hasZieleMitHeimat)
+        zugang = Sendezugang(heimat = heimat)
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        m.anHubSenden()
+        warte()
+        assertEquals(listOf(7L), m.sendeziele?.map { it.einsatzId })
+        dienste.antworten["sendeziele"] = Rueckmeldung.NETZFEHLER
+        m.anHubSenden()
+        warte()
+        assertEquals(listOf(7L), m.sendeziele?.map { it.einsatzId })
+        assertNotNull(m.zieleFehler)
+        assertTrue(m.zurueck())
+        assertFalse(m.isSendenOffen)
+        assertEquals(SichtungsModell.Ansicht.UEBERSICHT, m.ansicht)
+    }
+
+    @Test
+    fun `verbunden und offen loescht die Frist nicht`() {
+        val dienste = Probedienste()
+        val heimat = dienste.verbindung(hub, null, "llh_hg_geheim")
+        dienste.antworten["sendeziele"] = Rueckmeldung(200, """[{"id":7,"keyword":"MANV","started_at":"x","sendable":true}]""")
+        val probe = Probe()
+        val m = sender(probe) { Sendezugang(heimat = heimat) }
+        m.anHubSenden()
+        warte()
+        m.senden(checkNotNull(m.sendeziele).single())
+        warte()
+        m.vordergrund(false)
+        uhr = uhr.plusSeconds(Sichtungslage.FRIST_S * 2)
+        m.pruefeFrist()
+        assertEquals(0, probe.geloescht)
+        assertNotNull(m.lage)
+    }
+
+    @Test
+    fun `die Testzustaende des Sendens zeigen Liste, Uebergabe, Vormerkung und Abbruch`() {
+        val senden = modell(null).apply { zeige(Testzustand.SICHTUNG_SENDEN) }
+        assertTrue(senden.isSendenOffen)
+        assertEquals(listOf(true, false), senden.sendeziele?.map { it.sendbar })
+        assertNull(senden.lage?.verbindung)
+
+        val verbunden = modell(null).apply { zeige(Testzustand.SICHTUNG_VERBUNDEN) }
+        val lage = checkNotNull(verbunden.lage)
+        assertEquals(Hubband.Offen(1), lage.band)
+        assertEquals(Uebergabeergebnis(6, 2, listOf("12345655"), 0), verbunden.uebergabe)
+        assertEquals(listOf("12345678"), lage.offene.map { it.nummer })
+        assertEquals(Zustellung.Quittiert("R-001"), lage.zustellung(lage.patienten[0]))
+
+        val vorgemerkt = modell(null).apply { zeige(Testzustand.SICHTUNG_VORGEMERKT) }
+        assertEquals(Hubband.Vorgemerkt, vorgemerkt.lage?.band)
+        assertEquals(Sendeweg.KOPPLUNG, vorgemerkt.lage?.verbindung?.weg)
+
+        val weg = modell(null).apply { zeige(Testzustand.SICHTUNG_NICHT_ZUSTELLBAR) }
+        val l = checkNotNull(weg.lage)
+        assertEquals(Hubband.Geloest(Loesegrund.EINSATZ_WEG), l.band)
+        assertEquals(1, l.patienten.count { l.zustellung(it) == Zustellung.NichtZugestellt })
+        assertNull(weg.uebergabe)
     }
 }

@@ -110,3 +110,21 @@ describe('AuftraegePage — beide Reiter gleich gebaut (Spec `auftraege-befehle`
     expect(within(befehlsLeiste).queryByText('Alle Richtungen')).toBeNull();
   });
 });
+
+describe('AuftraegePage — Fachzeile am Umschalter (LLH-2291)', () => {
+  beforeEach(() => vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ as never));
+
+  // Wer zum ersten Mal wählt, sieht am Umschalter, was der gewählte Reiter fachlich ist —
+  // auch wenn beide Listen schon Einträge haben und kein Leerzustand erscheint.
+  it('beschreibt den gewählten Reiter und wechselt die Zeile mit ihm', async () => {
+    renderPage();
+    const leiste = await screen.findByRole('tablist', { name: 'Aufträge und Befehle' });
+    expect(leiste).toHaveAccessibleDescription(
+      'Eine Aufgabe an eine Stelle · quittiert, vollzogen, abgenommen',
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Einsatzbefehle' }));
+    expect(leiste).toHaveAccessibleDescription(
+      'Schriftliche Anordnung an einen Verteiler · freigegeben, fortgeschrieben',
+    );
+  });
+});

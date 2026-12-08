@@ -6,9 +6,9 @@ import { lageberichtDetailPfad } from '../routing/deeplinks';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { einsatzKeys } from '../api/queryKeys';
-import { legeLageberichtAn, listeLageberichte, schreibeLageberichtFort } from '../api/lageberichte';
+import { listeLageberichte, schreibeLageberichtFort } from '../api/lageberichte';
 import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
-import type { LageberichtAbschnitt, LageberichtVorlageKey } from '../api/types';
+import type { LageberichtVorlageKey } from '../api/types';
 import { anzahl } from '../anzeige/anzahl';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
@@ -24,10 +24,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import NeuerLagevortragKnopf, { VORGABE_VORLAGE } from '../lageberichte/NeuerLagevortragKnopf';
 import LageberichtUebersicht from '../lageberichte/LageberichtUebersicht';
-import { loadStartinhalt } from '../lageberichte/startinhalt';
-import { hatNachfolger, teileUebersicht, titelVorschlag } from '../lageberichte/uebersicht';
-import { zeitpunkt } from '../anzeige/zeitDarstellung';
-import { serverJetzt } from '../offline/serveruhr';
+import { legeLagevortragAn } from '../lageberichte/lagevortragAnlegen';
+import { hatNachfolger, teileUebersicht } from '../lageberichte/uebersicht';
 
 /**
  * Lageberichte: Übersicht und Anlegen (LLH-1064).
@@ -108,23 +106,14 @@ export default function LageberichtePage() {
 
   // Kein `onError`: der Grund steht im Seitenhinweis, bis zum nächsten Versuch.
   const anlegenMutation = useMutation({
-    mutationFn: async (a: Anlegen) => {
-      const titel = titelVorschlag(a.vorlage, serverJetzt(), konventionen);
-      // Scheitert nicht: was fehlt, steht als „— (Grund)“ im Abschnitt.
-      const abschnitte: LageberichtAbschnitt[] | undefined = a.ausLagebild
-        ? await loadStartinhalt(a.vorlage, {
-            qc,
-            einsatzId: a.einsatzId,
-            dtg: (iso) => zeitpunkt(iso, konventionen),
-          })
-        : undefined;
-      return legeLageberichtAn(a.einsatzId, {
+    mutationFn: (a: Anlegen) =>
+      legeLagevortragAn({
+        qc,
+        einsatzId: a.einsatzId,
         vorlage: a.vorlage,
-        titel,
-        // Kein Zeitstand: der Server setzt jetzt (`routes/vorlagendokument.rs`).
-        ...(abschnitte ? { abschnitte } : {}),
-      });
-    },
+        ausLagebild: a.ausLagebild,
+        konventionen,
+      }),
     onSuccess: (neu, vars) => oeffne(vars, neu.id),
   });
   const fortschreibenMutation = useMutation({

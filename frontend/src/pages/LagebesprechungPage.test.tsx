@@ -732,7 +732,7 @@ describe('LagebesprechungPage · Vorbereitung der Lagebesprechung (LFH-550)', ()
     expect(abrufe.personen).toBe(1);
   });
 
-  it('„In Lagebericht übernehmen“ legt EINEN Freitext-Bericht an und öffnet ihn', async () => {
+  it('„Lagevortrag anlegen“ legt EINEN Lagevortrag zur Information an und öffnet ihn (LLH-2293)', async () => {
     const anfragen: Array<Record<string, unknown>> = [];
     rendere({ lage: { personen: [person(1)] } });
     server.use(
@@ -742,8 +742,7 @@ describe('LagebesprechungPage · Vorbereitung der Lagebesprechung (LFH-550)', ()
       }),
     );
     const p = await paneel();
-    const knopf = await within(p).findByRole('button', { name: /In Lagebericht übernehmen/ });
-    await waitFor(() => expect(knopf).toBeEnabled());
+    const knopf = await within(p).findByRole('button', { name: 'Lagevortrag anlegen' });
     await userEvent.click(knopf);
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Ort' })).toHaveTextContent(
@@ -751,16 +750,33 @@ describe('LagebesprechungPage · Vorbereitung der Lagebesprechung (LFH-550)', ()
       ),
     );
     expect(anfragen).toHaveLength(1);
-    expect(anfragen[0]).toMatchObject({ vorlage: 'freitext' });
-    expect(String(anfragen[0].titel)).toMatch(/^Vorbereitung Lagebesprechung \d{6}[a-z]{3}\d{2}$/);
-    const text = (anfragen[0].abschnitte as Array<{ schluessel: string; text: string }>)[0];
-    expect(text.schluessel).toBe('text');
-    expect(text.text).toContain('**Stand:**');
-    expect(text.text).toContain('- **Betroffene:** 1');
-    expect(text.text).toContain('Quelle: Betroffene');
+    expect(anfragen[0]).toMatchObject({ vorlage: 'lagebericht' });
+    expect(String(anfragen[0].titel)).toMatch(/^Lageüberblick /);
+    const abschnitte = anfragen[0].abschnitte as Array<{ schluessel: string; text: string }>;
+    expect(abschnitte.map((a) => a.schluessel)).toContain('eigene_lage');
   });
 
-  it('scheitert die Übernahme, steht der Fehler an der Seite, und es geht nicht weiter', async () => {
+  it('ein Doppelklick auf „Lagevortrag anlegen“ legt nur einen an', async () => {
+    let posts = 0;
+    rendere({});
+    server.use(
+      http.post('/api/incidents/1/situation-reports', () => {
+        posts += 1;
+        return HttpResponse.json({ id: 78 }, { status: 201 });
+      }),
+    );
+    const p = await paneel();
+    const knopf = await within(p).findByRole('button', { name: 'Lagevortrag anlegen' });
+    await userEvent.dblClick(knopf);
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Ort' })).toHaveTextContent(
+        '/einsaetze/1/lageberichte/78',
+      ),
+    );
+    expect(posts).toBe(1);
+  });
+
+  it('scheitert das Anlegen, steht der Fehler an der Seite, und es geht nicht weiter', async () => {
     rendere({});
     server.use(
       http.post('/api/incidents/1/situation-reports', () =>
@@ -768,29 +784,35 @@ describe('LagebesprechungPage · Vorbereitung der Lagebesprechung (LFH-550)', ()
       ),
     );
     const p = await paneel();
-    const knopf = await within(p).findByRole('button', { name: /In Lagebericht übernehmen/ });
-    await waitFor(() => expect(knopf).toBeEnabled());
+    const knopf = await within(p).findByRole('button', { name: 'Lagevortrag anlegen' });
     await userEvent.click(knopf);
-    expect(await within(p).findByText('Nicht in den Lagebericht übernommen')).toBeInTheDocument();
+    expect(await within(p).findByText('Lagevortrag nicht angelegt')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Ort' })).toHaveTextContent(
       /^\/einsaetze\/1\/lagebesprechung$/,
     );
   });
 
-  it('ohne Schreibrecht: Lagestand ja, Übernahme nein', async () => {
+  it('nennt die Vorbereitung nirgends „Lagebericht übernehmen“', async () => {
+    rendere({});
+    const p = await paneel();
+    await within(p).findByRole('button', { name: 'Lagevortrag anlegen' });
+    expect(within(p).queryByText(/In Lagebericht übernehmen/)).toBeNull();
+  });
+
+  it('ohne Schreibrecht: Lagestand ja, Lagevortrag anlegen nein', async () => {
     rendere({
       einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
     });
     const p = await paneel();
     await waitFor(() => expect(zeile(p, 'auftraege')).toHaveTextContent('5'));
-    expect(within(p).queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
+    expect(within(p).queryByRole('button', { name: 'Lagevortrag anlegen' })).toBeNull();
   });
 
-  it('ohne Freigabe der Lageberichte fehlt die Übernahme', async () => {
+  it('ohne Freigabe der Lageberichte fehlt „Lagevortrag anlegen“', async () => {
     rendere({ freigaben: freigabenFixture({ lageberichte: { sichtbar: false } }) });
     const p = await paneel();
     await waitFor(() => expect(zeile(p, 'auftraege')).toHaveTextContent('5'));
-    expect(within(p).queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
+    expect(within(p).queryByRole('button', { name: 'Lagevortrag anlegen' })).toBeNull();
   });
 });
 

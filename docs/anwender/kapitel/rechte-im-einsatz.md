@@ -160,7 +160,7 @@ Führungsfunktion des Mitglieds im Einsatz, die eine Quelle für „wer ist S2?�
   sie tragen, sonst „nicht vergeben“. Benachrichtigungen an eine Funktion erreichen diese
   Mitglieder, wenn sie zur Führung gehören (Recht „Zur Führung gehören“); für EL zuerst den
   Einsatzleiter der Führungsstelle, wenn er dazugehört.
-- Das Organigramm zeigt den Kasten „Stab“ mit den geführten Sachgebieten, die Fernmeldeskizze ihre
+- Das Organigramm zeigt den Kasten „Sachgebiete“ mit den geführten Sachgebieten, die Fernmeldeskizze ihre
   Zeichen im Kasten „Einsatzleitung“, der Kommunikationsplan die Namen in der Spalte „Besetzung“,
   Eigene Lage und Einsatzbericht die „Führungsfunktionen“.
 

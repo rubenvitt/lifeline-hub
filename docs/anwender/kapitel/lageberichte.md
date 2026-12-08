@@ -2,7 +2,7 @@
 titel: Lageberichte
 gruppen: [fuehrung]
 reihenfolge: 420
-quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs]
+quellen: [frontend/src/pages/LageberichtePage.tsx, frontend/src/lageberichte/LageberichtUebersicht.tsx, frontend/src/lageberichte/uebersicht.ts, frontend/src/lageberichte/NeuerLagevortragKnopf.tsx, frontend/src/lageberichte/lagevortragAnlegen.ts, frontend/src/pages/LageberichtDetailPage.tsx, frontend/src/lageberichte/vorlagen.ts, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/lageberichte/AbschnittUebernahme.tsx, frontend/src/lageberichte/LeereAbschnitteFuellen.tsx, frontend/src/lageberichte/startinhalt.ts, frontend/src/lageberichte/standFeld.ts, frontend/src/lageberichte/UebernahmeStand.tsx, frontend/src/lageberichte/uebernahmen.ts, frontend/src/lageberichte/eigeneLageUebernahme.ts, frontend/src/lageberichte/schadenlageUebernahme.ts, frontend/src/lageberichte/lageentwicklungUebernahme.ts, frontend/src/lageberichte/fuehrungsproblemeUebernahme.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, src/vorlagendokument/repo.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/benachrichtigung.rs, src/benachrichtigung/vorgabe.rs, src/lagebericht/mod.rs, src/routes/lagebericht.rs, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/SendenAktion.tsx, frontend/src/ausgang/Versandliste.tsx, frontend/src/api/ausgang.ts, src/ausgang/lauf.rs, src/ausgang/nachricht.rs, src/ausgang/zustand.rs, src/routes/ausgang.rs, src/ausgang/zusteller/matrix.rs, frontend/src/ausgang/empfaengerVorschlag.ts, frontend/src/ausgang/kanalAnzeige.ts, frontend/src/pages/lagekarte/LageplanAnlageDialog.tsx, src/routes/lagemonitor.rs]
 ---
 
 ## Überblick
@@ -124,6 +124,23 @@ Matrix-Konto ist angehalten“, und je betroffener Stelle ist die nächste freie
 Für eine gesperrte Faxnummer rückt nichts nach. Erneut „Senden“ wählen.
 
 ## Hintergrund
+
+### Lagemeldung, Lagebericht, Lagevortrag, Vorbereitung
+
+Vier ähnliche Wörter, vier verschiedene Dinge:
+
+- **Lagemeldung:** eine Meldung der Art „Lagemeldung“, die eingeht oder nach außen geht. Sie
+  steht im Modul [Lagemeldungen](lagemeldungen.md), nicht hier.
+- **Lagebericht:** das Dokument der eigenen Führung, das die Lage zu einem Zeitstand festhält. Es
+  entsteht als Entwurf und gilt mit der Freigabe; dann steht es im Einsatztagebuch. Der jüngste
+  freigegebene steht im [Lagebild](lagebild.md) am Fuß und im
+  [Lagebild für Externe](lagebild-extern.md) unter „Lagebericht“.
+- **Lagevortrag:** ein Lagebericht nach der Vorlage für die Lagebesprechung, zur Information oder
+  zur Entscheidung. Ein „Freier Bericht“ ist ein Lagebericht ohne diese Gliederung.
+- **Vorbereitung:** das Paneel der Seite [Lagebesprechung](lagebesprechung.md) mit dem laufenden
+  Stand der Kennzahlen zur nächsten Besprechung. Sie speichert nichts und ist kein Lagebericht;
+  „Lagevortrag anlegen“ dort legt einen Lagevortrag zur Information an wie „Neuer Lagevortrag“
+  hier.
 
 ### Übernahmen im Lagevortrag zur Information
 

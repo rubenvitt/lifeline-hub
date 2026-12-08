@@ -544,7 +544,7 @@ export default function KraefteuebersichtPage() {
    * zeigt.
    */
   /**
-   * Einstufung je Einheit (LLH-2501): dieselbe Funktion wie die Alarmzeile (`useWasBrennt`), für
+   * Einstufung je Einheit (LLH-2501): dieselbe Funktion wie die Alarmzeile (`useAlarmZeile`), für
    * „Im Einsatz“ und die Hinweise; `null`, solange eine Quelle fehlt.
    */
   const jetztMs = jetzt.valueOf();

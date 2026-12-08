@@ -160,7 +160,7 @@ Für Einsatzleitung und Führungspersonal:
 
 1. In der Leiste „Ansicht“ „Organigramm“ wählen.
 
-   ![Organigramm mit Einsatzleitung, Stab und den Abschnitten samt Einheiten](../bilder/einsatzabschnitte/organigramm.png)
+   ![Organigramm mit Einsatzleitung und den Abschnitten samt Einheiten](../bilder/einsatzabschnitte/organigramm.png)
 
 2. Mit „Alle aufklappen“ und „Alle zuklappen“ die Tiefe wählen; ein Name führt zu seinem
    Datensatz.
@@ -174,14 +174,14 @@ Für Einsatzleitung und Führungspersonal:
 
 Abschnitte anlegen, ändern und auflösen dürfen Einsatzleitung und Führungspersonal, solange der
 Einsatz läuft. „In Lagebericht übernehmen“ erscheint nur für sie und nur, wenn das Modul
-Lageberichte freigegeben ist. Den Stab zeigt das Organigramm allen, die den Einsatz lesen; ein
-Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
+Lageberichte freigegeben ist. Den Kasten „Sachgebiete“ zeigt das Organigramm allen, die den
+Einsatz lesen; ein Modul braucht es dafür nicht. „Auf Karte zeigen ›“ steht für alle, die den Abschnitt lesen; ohne Zugriff auf die Lagekarte
 lautet er „Auf Karte zeigen (Keine Berechtigung)“ und ist gesperrt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).
 
-### Kritische Abschnitte in der Zeile „Was brennt“
+### Kritische Abschnitte in der Zeile „Handlungsbedarf“
 
-Ein kritischer Abschnitt steht in der Zeile „Was brennt“. Bei genau einem führt der Eintrag auf
+Ein kritischer Abschnitt steht in der Zeile „Handlungsbedarf“. Bei genau einem führt der Eintrag auf
 diesen Abschnitt, bei mehreren auf die Gliederung mit nur den kritischen Abschnitten und ihren
 Über-Abschnitten: darüber steht „Gefiltert“ mit „kritisch“, gewählt ist der erste kritische.
 „Filter zurücksetzen“ und der Wechsel auf „Organigramm“ zeigen wieder alle.
@@ -274,7 +274,7 @@ während das Organigramm neue Knoten hinter einem Hinweis wie „1 neu“ zurüc
 gewählt wird. Der Ausdruck trägt Lagezustand und Sammelzeile wie der Bildschirm; „In Lagebericht
 übernehmen“ schreibt den Lagezustand und, wenn eine Leitung fehlt, die Sammelzeile.
 
-Daneben steht der Kasten „Stab“, sobald ein Mitglied ein Sachgebiet S1 bis S6 führt. Er nennt je
+Daneben steht der Kasten „Sachgebiete“, sobald ein Mitglied ein Sachgebiet S1 bis S7 führt. Er nennt je
 Sachgebiet die Namen der Mitglieder, die es tragen, mehrere alphabetisch; ein Sachgebiet ohne
 Mitglied fehlt. Gepflegt wird die Funktion als Führungsstelle der Mitglieder im Reiter „Zugriff“
 der Einstellungen (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). „In Lagebericht übernehmen“ schreibt dazu die Zeile

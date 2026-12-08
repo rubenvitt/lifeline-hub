@@ -635,7 +635,7 @@ Auch „Stumm auf diesem Gerät“ unter „Eingänge“ gehört zum **Gerät**,
 Eingang bringt auf diesem Gerät kein Band, keinen Ton und keine Meldung des Betriebssystems. Er
 bleibt ungelesen, zählt über „Eingänge“, im Titel des Tabs und am Symbol der App und steht unter
 „Neu“. Andere Geräte derselben Person melden ihn wie sonst; so bleibt etwa das Tablet leise, während
-der Rechner im Stab klingelt. Alarme lassen sich nicht stumm schalten. Die Einstellung bleibt beim
+der Rechner in der Führungsstelle klingelt. Alarme lassen sich nicht stumm schalten. Die Einstellung bleibt beim
 Abmelden auf dem Gerät, wie „Ton stumm“. Sie gilt auch, wenn „Auch bei geschlossener App“
 eingeschaltet und die App zu ist: Für eine stumme Art erscheint dann keine Meldung des
 Betriebssystems, ein Alarm schon. Wer ohne Netz umschaltet, hat bei geschlossener App bis zur

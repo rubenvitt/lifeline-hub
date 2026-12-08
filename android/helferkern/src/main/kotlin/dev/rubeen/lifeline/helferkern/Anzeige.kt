@@ -290,6 +290,69 @@ object Anzeige {
     const val ZU_VIELE_SICHTUNGEN = "Dieser Patient hat schon 50 Sichtungen."
     const val SICHTUNG_NICHT_GESPEICHERT = "Die Sichtung ließ sich auf diesem Handy nicht speichern."
 
+    // An Hub senden (LLH-2447, Entwurf LLH-2443 E8, E9, E13–E16).
+    const val AN_HUB_SENDEN = "An Hub senden"
+    const val AN_HUB_SENDEN_HINWEIS = "Wähle den Einsatz. Danach sendet die App jede Änderung von selbst."
+    const val KEIN_ZIEL = "Kein Einsatz zum Senden"
+    const val KEIN_ZIEL_TEXT =
+        "Richte die App mit deinem Hub ein oder scanne den QR-Code des Einsatzes. Bis dahin bleibt alles auf diesem Handy."
+    const val KEINE_SENDEZIELE = "Gerade läuft kein Einsatz mit Personen."
+    const val SENDEZIELE_LADEN = "Einsätze werden geladen …"
+    const val EINSATZ_DER_ANMELDUNG = "Einsatz deiner Anmeldung"
+
+    /** Anfang; die App hängt die führende Stelle an. */
+    const val FUEHRT = "Führt "
+    const val NICHT_VON_HIER = "Senden geht nur dort."
+
+    /** Anfang; die App hängt das Stichwort an, dann [SENDEN_FRAGE_ENDE]. */
+    const val SENDEN_FRAGE_ANFANG = "An "
+    const val SENDEN_FRAGE_ENDE = " senden?"
+    const val SENDEN_TEXT = "Alle Patienten dieser Sichtung gehen an den Hub. Danach sendet die App jede Änderung von selbst."
+    const val SENDEN = "Senden"
+    const val UEBERMITTELT = "Übermittelt"
+
+    /** Nach der Zahl: „2 neu“. */
+    const val NEU = "neu"
+
+    /** Nach der Zahl: „1 ergänzt“. */
+    const val ERGAENZT = "ergänzt"
+
+    /** Nach der Zahl: „1 nicht übernommen“. */
+    const val NICHT_UEBERNOMMEN = "nicht übernommen"
+
+    /** Anfang; die App hängt die Nummern an. */
+    const val MEHRFACH_IM_HUB = "Im Hub mehrfach: "
+    const val MEHRFACH_TEXT = "Die Einsatzleitung ordnet sie zu."
+
+    /** Anfang des Bands; die App hängt das Stichwort an. */
+    const val AN = "An "
+    const val ALLES_UEBERMITTELT = "Alles übermittelt"
+
+    /** Nach der Zahl: „2 offen, wird gesendet“. */
+    const val OFFEN_WIRD_GESENDET = "offen, wird gesendet"
+    const val WARTET_AUF_BESTAETIGUNG = "Wird gesendet, sobald die Einsatzleitung deine Anmeldung bestätigt."
+    const val NICHT_ZUSTELLBAR = "Nicht zustellbar"
+    const val SENDEN_BEENDET = "Senden beendet"
+    const val GRUND_EINSATZ_WEG = "Der Einsatz ist beendet oder nicht mehr erreichbar."
+    const val GRUND_GESPIEGELT = "Diesen Einsatz führt eine andere Stelle."
+    const val GRUND_PERSONEN_AUS = "Der Einsatz führt keine Personen."
+    const val GRUND_ENTZOGEN = "Die Freischaltung dieses Handys ist aufgehoben."
+    const val GRUND_KOPPLUNG_BEENDET = "Deine Anmeldung am Einsatz ist beendet."
+    const val GRUND_VON_HAND = "Was übermittelt ist, bleibt im Hub."
+    const val OFFEN = "offen"
+    const val NICHT_ZUGESTELLT = "nicht zugestellt"
+    const val NICHT_MEHR_SENDEN = "Nicht mehr senden"
+
+    /** Anfang; die App hängt das Stichwort an, dann [SENDEN_FRAGE_ENDE]. */
+    const val NICHT_MEHR_AN = "Nicht mehr an "
+    const val NICHT_MEHR_SENDEN_TEXT =
+        "Was schon übermittelt ist, bleibt im Hub. Die Sichtung bleibt auf diesem Handy, bis du sie beendest."
+    const val ERNEUT_SENDEN = "Erneut an Hub senden"
+
+    /** Anfang; die App hängt die Zahl der Patienten an. */
+    const val NOCH_NICHT_BEIM_HUB = "Noch nicht beim Hub: "
+    const val HUB_NIMMT_NICHT = "Der Hub hat die Sichtungen nicht angenommen."
+
     /** Kurzname der Kategorie („SK I“ … „unverletzt“); `null` = „Betroffen, nicht gesichtet“. */
     fun kategorie(k: Sichtungskategorie?): String = when (k) {
         Sichtungskategorie.SK1 -> SK1
@@ -313,6 +376,55 @@ object Anzeige {
 
     /** „1 Patient“, „8 Patienten“. */
     fun patientenAnzahl(n: Int): String = if (n == 1) EIN_PATIENT else "$n $PATIENTEN"
+
+    /** „An MANV Bahnhof senden?“ */
+    fun sendenFrage(stichwort: String): String = SENDEN_FRAGE_ANFANG + stichwort + SENDEN_FRAGE_ENDE
+
+    /** „Nicht mehr an MANV Bahnhof senden?“ */
+    fun nichtMehrSendenFrage(stichwort: String): String = NICHT_MEHR_AN + stichwort + SENDEN_FRAGE_ENDE
+
+    /** „2 neu, 1 ergänzt, 1 nicht übernommen“; Teile mit null fehlen, außer „neu“ ohne alles andere. */
+    fun uebergabe(e: Uebergabeergebnis): String {
+        val teile = mutableListOf<String>()
+        if (e.neu > 0 || (e.ergaenzt == 0 && e.nichtUebernommen == 0)) teile += "${e.neu} $NEU"
+        if (e.ergaenzt > 0) teile += "${e.ergaenzt} $ERGAENZT"
+        if (e.nichtUebernommen > 0) teile += "${e.nichtUebernommen} $NICHT_UEBERNOMMEN"
+        return teile.joinToString(", ")
+    }
+
+    /** „Im Hub mehrfach: 12345678, AB12. Die Einsatzleitung ordnet sie zu.“; `null` ohne Mehrfache. */
+    fun mehrfach(e: Uebergabeergebnis): String? =
+        if (e.mehrfach.isEmpty()) null else MEHRFACH_IM_HUB + e.mehrfach.joinToString(", ") + ". " + MEHRFACH_TEXT
+
+    fun grund(g: Loesegrund): String = when (g) {
+        Loesegrund.EINSATZ_WEG -> GRUND_EINSATZ_WEG
+        Loesegrund.GESPIEGELT -> GRUND_GESPIEGELT
+        Loesegrund.PERSONEN_AUS -> GRUND_PERSONEN_AUS
+        Loesegrund.ENTZOGEN -> GRUND_ENTZOGEN
+        Loesegrund.KOPPLUNG_BEENDET -> GRUND_KOPPLUNG_BEENDET
+        Loesegrund.VON_HAND -> GRUND_VON_HAND
+    }
+
+    /** Titel und Text des Bands über der Übersicht; `null` ohne Verbindung. */
+    fun band(b: Hubband, stichwort: String): Pair<String, String>? = when (b) {
+        Hubband.Keins -> null
+        Hubband.AllesUebermittelt -> AN + stichwort to ALLES_UEBERMITTELT
+        is Hubband.Offen -> AN + stichwort to "${b.anzahl} $OFFEN_WIRD_GESENDET"
+        Hubband.Vorgemerkt -> AN + stichwort to WARTET_AUF_BESTAETIGUNG
+        is Hubband.Geloest ->
+            if (b.grund == Loesegrund.VON_HAND) SENDEN_BEENDET to GRUND_VON_HAND else NICHT_ZUSTELLBAR to grund(b.grund)
+    }
+
+    /** Kennung rechts in der Zeile eines Patienten; `null` ohne Verbindung. */
+    fun zustellung(z: Zustellung): String? = when (z) {
+        Zustellung.Keine -> null
+        Zustellung.Offen -> OFFEN
+        Zustellung.NichtZugestellt -> NICHT_ZUGESTELLT
+        is Zustellung.Quittiert -> z.registrierNr
+    }
+
+    /** „Noch nicht beim Hub: 2 Patienten.“ */
+    fun nochNichtBeimHubSatz(n: Int): String = NOCH_NICHT_BEIM_HUB + patientenAnzahl(n) + "."
 
     /** Satz zu einer abgewiesenen Änderung der Sichtungslage. */
     fun meldungSichtung(f: Sichtungsfehler): String = when (f) {

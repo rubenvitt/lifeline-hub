@@ -187,7 +187,7 @@ pub struct LagemonitorRueckmeldung {
     pub seit_min: i64,
 }
 
-/// Eine Quelle der Alarmzeile, benannt wie in `WasBrenntQuellen` (`lage/wasBrennt.ts`). Für
+/// Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
 /// [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -206,7 +206,7 @@ pub enum AlarmQuelle {
 
 impl AlarmQuelle {
     /// Ob die Quelle ausgeblendet ist, wenn `aus` die im Einsatz ausgeblendeten Module nennt. Die
-    /// Zuordnung folgt `useWasBrennt` (`frontend/src/geraet/AGENTS.md`, Lagemonitor).
+    /// Zuordnung folgt `useAlarmZeile` (`frontend/src/geraet/AGENTS.md`, Lagemonitor).
     fn is_ausgeblendet(self, aus: &std::collections::HashSet<&'static str>) -> bool {
         let module: &[&str] = match self {
             Self::Meldungen => &["meldungen"],
@@ -266,7 +266,7 @@ impl LagemonitorKachel {
     const ALL: [Self; 4] = [Self::Betroffene, Self::Meldungen, Self::Kraefte, Self::Uhs];
 }
 
-/// Die Werte der Alarmzeile „Was brennt“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
+/// Die Werte der Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
 /// Personenbezug“, design.md D5): Zahlen aus denselben Zählfunktionen wie der Modulzähler und die
 /// überfälligen Rückmeldungen nach der Regel von `meldung::rueckmeldung`. Namen nur von Einheiten
 /// und Abschnitten; kein Meldungs-, Auftrags- oder Erinnerungstext. Den Ausfall zählt
@@ -1463,7 +1463,7 @@ mod tests {
         assert_eq!(karte_etag(&a).len(), 16);
     }
 
-    /// LLH-1964, Review: jede Quelle hängt an genau den Modulen, die `useWasBrennt` für sie prüft.
+    /// LLH-1964, Review: jede Quelle hängt an genau den Modulen, die `useAlarmZeile` für sie prüft.
     /// Je Modul einzeln ausgeblendet, damit eine vertauschte Zuordnung auffällt.
     #[test]
     fn jede_alarmquelle_haengt_an_ihren_modulen() {

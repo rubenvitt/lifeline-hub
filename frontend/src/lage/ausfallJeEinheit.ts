@@ -4,12 +4,12 @@
  * „Ohne Einheit“ (unter {@link OHNE_EINHEIT}). Jede Einheit zählt nur ihre eigenen Mittel (Spec
  * `kraeftebaum`), die Summe über einen Teilbaum zählt also keine Kraft doppelt. Eine Heimat für
  * „Ausfall“ (`frontend/AGENTS.md`, „Eine Heimat je Zahl“): die Abschnittskarte im Überblick und
- * die Alarmzeile (`lage/wasBrennt.ts`) lesen beide von hier. Der Server zählt dieselbe Regel für
+ * die Alarmzeile (`lage/alarmZeile.ts`) lesen beide von hier. Der Server zählt dieselbe Regel für
  * den Lagemonitor nach (`einsatz::ausfall`, LLH-1929); das Fixture `regeln.json`, Abschnitt
  * `ausfall`, bindet beide Seiten.
  */
 import type { Rohdaten } from '../kraefte/kraeftebild';
-import type { Benannt } from './wasBrennt';
+import type { Benannt } from './alarmZeile';
 import {
   baueMeldebildRaster,
   einheitZeilen,

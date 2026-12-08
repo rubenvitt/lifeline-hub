@@ -100,7 +100,7 @@ Betroffenen und Kräften, die Belegung der Unfallhilfsstellen und die Zahl der o
 Sofortmeldungen, also dieselben Zahlen wie der [Lagemonitor](lagemonitor.md); in der Reihe
 „Sanitätsdienst“ auch die Hilfeleistungen (Kontakte, letzte Stunde, in Versorgung, Transporte).
 Dazu kommt die „Zusammenfassung“ des zuletzt freigegebenen Lagevortrags zur Information (siehe
-[Lageberichte](lageberichte.md)), im Lagebild für Externe unter der Überschrift „Lagemeldung“; ein
+[Lageberichte](lageberichte.md)), im Lagebild für Externe unter der Überschrift „Lagebericht“; ein
 Entwurf und die anderen Vorlagen gehen nicht hinaus, Lagemeldungen aus dem Modul ebenso wenig. Die Zusammenfassung geht so
 hinaus, wie sie freigegeben ist: Bei einem freigegebenen Einsatz gehören keine Namen hinein.
 

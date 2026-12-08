@@ -362,7 +362,7 @@ dialog#bildgross form { display: flex; justify-content: space-between; align-ite
           <div class="paneel-inhalt">
             <p class="prosa">Folge einmal einer Information durch das System, an der Übungslage Starkregen:</p>
             <ol class="folge">
-              <li><a href="#kapitel-ueberblick">Überblick</a>: lesen, was brennt und was offen ist.</li>
+              <li><a href="#kapitel-ueberblick">Überblick</a>: lesen, wo Handlungsbedarf besteht und was offen ist.</li>
               <li><a href="#kapitel-meldungen">Meldungen</a>: eine Meldung erfassen und ihren Weg verfolgen.</li>
               <li><a href="#kapitel-auftraege-befehle">Aufträge und Befehle</a>: einen Auftrag erteilen.</li>
               <li><a href="#kapitel-meldebild">Kräfteübersicht</a>: sehen, wer verfügbar ist.</li>
@@ -884,7 +884,7 @@ const PAKETE = [
   { name: 'Mitarbeit', wer: 'Wer im Einsatz Meldungen, Chat und Einträge im Einsatztagebuch erfasst und sonst nichts ändert.', lage: 'starkregen', slugs: ['anmelden-abmelden', 'einsatz-oberflaeche', 'zeiten-und-kuerzel', 'meldungen', 'chat', 'einsatztagebuch', 'ohne-netz'] },
   { name: 'Führungspersonal', wer: 'Wer in den Modulen schreibt, etwa als Sachgebiet oder Abschnittsleitung. Baut auf dem Paket Mitarbeit auf.', lage: 'starkregen', slugs: ['ueberblick', 'auftraege-befehle', 'meldebild', 'einheiten', 'bereitstellungsraeume', 'nachforderung', 'betroffene', 'lagebild', 'lagekarte', 'lagemeldungen', 'erinnerungen', 'lagebesprechung'] },
   { name: 'Einsatzleitung', wer: 'Wer den Einsatz führt, Zugriff vergibt und Geräte koppelt. Baut auf Führungspersonal auf.', lage: 'starkregen', slugs: ['rechte-im-einsatz', 'einsatzdaten', 'einsatzabschnitte', 'einsatz-einstellungen', 'geraete-koppeln', 'drucken-export', 'einsatzabschluss'] },
-  { name: 'Am gekoppelten Gerät', wer: 'Einsatzkräfte an Unfallhilfsstelle, Betreuungsstelle, Bereitstellungsraum, Abschnitt, Einheit oder Verpflegung, ohne eigenes Konto. Geschult wird nur die Ansicht der eigenen Stelle.', lage: 'stadtfest', slugs: ['geraet-bedienen', 'geraet-uhs', 'geraet-betreuungsstelle', 'geraet-bereitstellungsraum', 'geraet-einsatzabschnitt', 'geraet-einheit', 'geraet-verpflegung', 'helfer-anmelden', 'lagemonitor'] },
+  { name: 'Am gekoppelten Gerät', wer: 'Einsatzkräfte an Unfallhilfsstelle, Betreuungsstelle, Bereitstellungsraum, Abschnitt, Einheit oder Verpflegung, ohne eigenes Konto. Geschult wird nur die Ansicht der eigenen Stelle.', lage: 'starkregen', slugs: ['geraet-bedienen', 'geraet-uhs', 'geraet-betreuungsstelle', 'geraet-bereitstellungsraum', 'geraet-einsatzabschnitt', 'geraet-einheit', 'geraet-verpflegung', 'helfer-anmelden', 'lagemonitor'] },
   { name: 'Administration', wer: 'Wer Benutzer, Organisation, Stammdaten, Karten und Geräte verwaltet.', lage: 'ohne', slugs: ['verwaltung', 'benutzer', 'stammdaten', 'karten', 'aufbewahrung', 'zugangsprotokoll', 'demo-daten', 'profil-sicherheit', 'geraet-verloren', 'anbindungen', 'instanzkopplung'] },
   { name: 'Mitlesen', wer: 'Beobachter im Einsatz und Führungskräfte der Organisation, die nur lesen.', lage: 'starkregen', slugs: ['anmelden-abmelden', 'einsatz-oberflaeche', 'ueberblick', 'lagebild', 'lagekarte'] },
 ];

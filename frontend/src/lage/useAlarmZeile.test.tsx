@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
 import { neuerQueryClient } from '../test/utils';
-import { useWasBrennt, ZAEHLER_TAKT_MS } from './useWasBrennt';
+import { useAlarmZeile, ZAEHLER_TAKT_MS } from './useAlarmZeile';
 
 dayjs.extend(utc);
 
@@ -86,10 +86,10 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={neuerQueryClient()}>{children}</QueryClientProvider>;
 }
 
-describe('useWasBrennt (LLH-1743)', () => {
+describe('useAlarmZeile (LLH-1743)', () => {
   it('liest alle Quellen und urteilt Rückmeldungen gegen die Seitenuhr', async () => {
     handler({ personen: [{ id: 1, status: 'vermisst', aktuelle_sichtung: null }] });
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     expect(result.current.eintraege.map((e) => e.text)).toEqual([
       '1 vermisst',
@@ -101,14 +101,14 @@ describe('useWasBrennt (LLH-1743)', () => {
 
   it('beim Laden kein „vollständig“', () => {
     handler();
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     expect(result.current.stand).toBe('laedt');
     expect(result.current.eintraege).toEqual([]);
   });
 
   it('gescheiterte Rückmeldungen: unvollständig, kein Rückmeldungseintrag', async () => {
     handler({ rueckmeldungen: () => HttpResponse.json({}, { status: 500 }) });
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('unvollstaendig'));
     expect(result.current.fehlend).toEqual(['Rückmeldungen']);
     expect(result.current.eintraege.map((e) => e.art)).toEqual(['kritisch']);
@@ -116,7 +116,7 @@ describe('useWasBrennt (LLH-1743)', () => {
 
   it('eine Frist läuft ohne neue Daten ab: der nächste Tick bringt den Eintrag', async () => {
     handler({ rueckmeldungen: () => HttpResponse.json(rueckmeldung('2026-11-16 14:00:30')) });
-    const { result, rerender } = renderHook(({ jetzt }) => useWasBrennt(1, jetzt), {
+    const { result, rerender } = renderHook(({ jetzt }) => useAlarmZeile(1, jetzt), {
       wrapper,
       initialProps: { jetzt: JETZT },
     });
@@ -133,7 +133,7 @@ describe('useWasBrennt (LLH-1743)', () => {
         HttpResponse.json(freigabenFixture({ meldungen: { sichtbar: true, zugriff: false } })),
       ),
     );
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     expect(result.current.eintraege.map((e) => e.art)).toEqual(['kritisch']);
   });
@@ -154,7 +154,7 @@ describe('useWasBrennt (LLH-1743)', () => {
         ]),
       ),
     );
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     expect(result.current.eintraege.map((e) => e.text)).toContain('Ausfall: Logistiktrupp');
   });
@@ -175,7 +175,7 @@ describe('useWasBrennt (LLH-1743)', () => {
         ]),
       ),
     );
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     const ausfall = result.current.eintraege.find((e) => e.art === 'ausfall');
     expect(ausfall?.text).toBe('Ausfall: Betreuungsgruppe, Sanitätszug');
@@ -189,7 +189,7 @@ describe('useWasBrennt (LLH-1743)', () => {
         HttpResponse.json(freigabenFixture({ einheiten: { sichtbar: true, zugriff: false } })),
       ),
     );
-    const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+    const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
     await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
     expect(result.current.eintraege.map((e) => e.art)).not.toContain('ausfall');
   });
@@ -208,7 +208,7 @@ describe('useWasBrennt (LLH-1743)', () => {
           });
         }),
       );
-      const { result } = renderHook(() => useWasBrennt(1, JETZT), { wrapper });
+      const { result } = renderHook(() => useAlarmZeile(1, JETZT), { wrapper });
       await waitFor(() => expect(result.current.stand).toBe('vollstaendig'));
       expect(result.current.eintraege.map((e) => e.art)).not.toContain('nachforderung');
       await vi.advanceTimersByTimeAsync(ZAEHLER_TAKT_MS);

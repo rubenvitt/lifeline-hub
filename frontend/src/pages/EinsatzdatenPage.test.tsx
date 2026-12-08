@@ -1627,6 +1627,8 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
     await user.click(await p.findByRole('button', { name: 'Einsatzleiter eintragen' }));
     await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
     await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
+    // Die vorgeschlagene Alarmzeit leeren (LLH-2288): leer gilt die Zeit des Speicherns.
+    await user.clear(p.getByRole('textbox', { name: 'Einsatzleiter seit' }));
     await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
     await waitFor(() =>
       expect(bodies).toEqual([{ einsatzleiter: { art: 'personal', personal_id: 3 } }]),
@@ -1651,7 +1653,9 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
       await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
       await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
       // Morgen 14:00 Berliner Zeit: 1 d 02 h voraus. Ein voller Tag, denn ein Ereignisfeld legt
-      // eine Angabe ohne Monat in die Vergangenheit. Kein gesperrter Tag, nur ein Hinweis.
+      // eine Angabe ohne Monat in die Vergangenheit. Kein gesperrter Tag, nur ein Hinweis. Die
+      // vorgeschlagene Alarmzeit (LLH-2288) erst leeren.
+      await user.clear(p.getByRole('textbox', { name: 'Einsatzleiter seit' }));
       await user.type(
         p.getByRole('textbox', { name: 'Einsatzleiter seit' }),
         '12.06.2026 14:00{Tab}',
@@ -1675,6 +1679,71 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
     }
   });
 
+  it('Einsatzleiter: der erste schlägt die Alarmzeit als „seit“ vor und sendet sie (LLH-2288)', async () => {
+    // Alarmzeit 06:10 Berliner Zeit.
+    setup({ zeitzone: 'Europe/Berlin', einsatz: { begonnen_at: '2026-05-23 04:10:00' } });
+    const bodies = fuehrungsstelleMitschnitt();
+    const user = userEvent.setup();
+    const p = await paneel();
+    await user.click(await p.findByRole('button', { name: 'Einsatzleiter eintragen' }));
+    // Vor der Wahl steht nichts vorbelegt.
+    expect(p.getByRole('textbox', { name: 'Einsatzleiter seit' })).toHaveValue('');
+    await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
+    await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
+    expect(p.getByRole('textbox', { name: 'Einsatzleiter seit' })).toHaveValue('230610mai26');
+    expect(p.getByText('Vorschlag: Alarmzeit')).toBeVisible();
+    await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { einsatzleiter: { art: 'personal', personal_id: 3, seit: '2026-05-23 04:10:00' } },
+      ]),
+    );
+  });
+
+  it('Einsatzleiter: ein Wechsel schlägt keine Alarmzeit vor, „seit“ bleibt jetzt (LLH-2288)', async () => {
+    setup({ zeitzone: 'Europe/Berlin', einsatz: { begonnen_at: '2026-05-23 04:10:00' } });
+    const bodies = fuehrungsstelleMitschnitt({
+      art: 'mobil',
+      sprechgruppen: [],
+      verbindungen: [],
+      fahrzeug_ids: [],
+      einsatzleiter: anna,
+    });
+    const user = userEvent.setup();
+    const p = await paneel();
+    await user.click(await p.findByRole('button', { name: 'Einsatzleiter bearbeiten' }));
+    await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
+    await user.click(await screen.findByText('Bernd Berg'));
+    expect(p.getByRole('textbox', { name: 'Einsatzleiter seit' })).toHaveValue('');
+    expect(p.queryByText(/Vorschlag: Alarmzeit/)).not.toBeInTheDocument();
+    await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
+    await waitFor(() =>
+      expect(bodies).toEqual([{ einsatzleiter: { art: 'personal', personal_id: 4 } }]),
+    );
+  });
+
+  it('Einsatzleiter: eine Alarmzeit in der Zukunft wird nicht vorgeschlagen (LLH-2288)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-11T10:00:00Z'));
+    try {
+      setup({ zeitzone: 'Europe/Berlin', einsatz: { begonnen_at: '2026-06-12 08:00:00' } });
+      const bodies = fuehrungsstelleMitschnitt();
+      const user = userEvent.setup();
+      const p = await paneel();
+      await user.click(await p.findByRole('button', { name: 'Einsatzleiter eintragen' }));
+      await user.click(p.getByRole('combobox', { name: 'Einsatzleiter' }));
+      await user.click(await screen.findByText('Anna Schulz · Zugführerin'));
+      expect(p.getByRole('textbox', { name: 'Einsatzleiter seit' })).toHaveValue('');
+      expect(p.queryByText(/Vorschlag: Alarmzeit/)).not.toBeInTheDocument();
+      await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
+      await waitFor(() =>
+        expect(bodies).toEqual([{ einsatzleiter: { art: 'personal', personal_id: 3 } }]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('Einsatzleiter: Freitext als externer Einsatzleiter', async () => {
     setup();
     const bodies = fuehrungsstelleMitschnitt();
@@ -1684,8 +1753,11 @@ describe('EinsatzdatenPage · Eigene Führungsstelle (LFH-849)', () => {
     await user.type(p.getByRole('combobox', { name: 'Einsatzleiter' }), 'KBM Weber');
     await user.click(await screen.findByText('„KBM Weber“ als externen Einsatzleiter übernehmen'));
     await user.click(p.getByRole('button', { name: 'Einsatzleiter speichern' }));
+    // Auch ein externer erster Einsatzleiter übernimmt die Alarmzeit als „seit“ (LLH-2288).
     await waitFor(() =>
-      expect(bodies).toEqual([{ einsatzleiter: { art: 'extern', name: 'KBM Weber' } }]),
+      expect(bodies).toEqual([
+        { einsatzleiter: { art: 'extern', name: 'KBM Weber', seit: basisEinsatz.begonnen_at } },
+      ]),
     );
     expect(
       await p.findByRole('button', { name: 'Einsatzleiter bearbeiten' }),

@@ -22,7 +22,7 @@ herleitung:
 ## Regeln
 
 - MUST: Einträge, Folge und Wortlaut der Alarmzeile „Was brennt“ entstehen nur in
-  `frontend/src/lage/wasBrennt.ts`. Überblick und Lagebild lesen sie über `useWasBrennt`, der
+  `frontend/src/lage/alarmZeile.ts`. Überblick und Lagebild lesen sie über `useAlarmZeile`, der
   Lagemonitor über `alarmAusMonitor`. Regeln dazu: `frontend/AGENTS.md`, „Dashboard-Baukasten“.
 - MUST NOT: Eine Seite baut keine eigene Sammlung von Alarmen und zählt keine Alarmzahl aus einer
   Liste (`frontend/AGENTS.md`, „Eine Heimat je Zahl“).
@@ -37,10 +37,10 @@ herleitung:
 ## Prüfung
 
 ```sh
-verlange 'useWasBrennt\(' frontend/src/pages/fuehrung/UeberblickPage.tsx
-verlange 'useWasBrennt\(' frontend/src/pages/lage-dashboard/LageDashboardPage.tsx
+verlange 'useAlarmZeile\(' frontend/src/pages/fuehrung/UeberblickPage.tsx
+verlange 'useAlarmZeile\(' frontend/src/pages/lage-dashboard/LageDashboardPage.tsx
 verlange 'alarmAusMonitor\(' frontend/src/geraet/LagemonitorPage.tsx
-verbiete "from '[./]*lage/wasBrennt'" 'frontend/src/pages/**/*.tsx'
+verbiete "from '[./]*lage/alarmZeile'" 'frontend/src/pages/**/*.tsx'
 verlange 'fuer_verbindung\(' src/routes/live.rs
 verlange 'data: "\{\}"\.into\(\)' src/live/mod.rs
 verbiete 'alarm: Some' src/routes/lagemonitor.rs
@@ -57,6 +57,6 @@ gesperrt, er bekommt Zahlen vom Server.
 ## Konsequenzen
 
 Überblick und Lagebild zeigen dieselbe Zeile, weil sie denselben Hook rufen; der Monitor dieselbe
-Folge aus Serverzahlen, ohne den Ausfall (LLH-1929). Eine neue Alarmart kommt in `wasBrennt.ts`,
+Folge aus Serverzahlen, ohne den Ausfall (LLH-1929). Eine neue Alarmart kommt in `alarmZeile.ts`,
 in den Block `alarm` und in `alarmAusMonitor`, an keiner Seite. Der Monitor erfährt eine
 Sofortmeldung sofort, ohne Inhalt und ohne Leserecht an Meldungen.

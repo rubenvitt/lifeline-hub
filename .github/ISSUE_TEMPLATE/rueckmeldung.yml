@@ -1,7 +1,7 @@
 # Rückmeldung von Testern (LLH-1549). Das einzige Formular: leere Issues sind in `config.yml`
-# abgeschaltet. Der Menüeintrag „Rückmeldung“ der App füllt `version`, `oberflaeche` und `seite`
-# über die Adresse vor (`frontend/src/rueckmeldung/adresse.ts`), deshalb dürfen sich diese drei
-# `id`s nicht ändern. Der Workflow `rueckmeldung.yml` liest die Überschriften der Felder
+# abgeschaltet. Seit LLH-2285 verlinkt die App es nicht mehr (sie nennt die E-Mail an
+# rueckmeldung@lifeline-hub.de); es bleibt für GitHub-Nutzer, `version`, `oberflaeche` und `seite`
+# lassen sich weiter über die Adresse vorbefüllen. Der Workflow `rueckmeldung.yml` liest die Überschriften der Felder
 # (`scripts/rueckmeldung/einwurf.mjs`, FELDER) und wirft die Meldung in Zunder ein.
 name: Rückmeldung
 description: Fehler, Wunsch oder Frage zu Lifeline Hub

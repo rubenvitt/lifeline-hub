@@ -165,7 +165,7 @@ export function besetzungText(b: AktuelleBesetzung | undefined): string | undefi
  * Label, übernommen wird das Kürzel als Freitext — das ETB bekommt keinen Code, es bildet den
  * Funkverkehr ab.
  */
-export function etbStabVorschlaege(vorschlaege: FunktionsVorschlaege): FunktionsOption[] {
+export function etbSachgebietVorschlaege(vorschlaege: FunktionsVorschlaege): FunktionsOption[] {
   return vorschlaege.katalog
     .filter((e) => e.art === 'sachgebiet' && e.kuerzel)
     .map((e) => ({ value: e.kuerzel ?? '', label: optionsLabel(e, vorschlaege.besetzung) }));

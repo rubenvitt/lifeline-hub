@@ -17,7 +17,7 @@ import {
  * der Liste. Ein Eintrag je Einheit und Grund, ein Klick öffnet den Seitenblick der Einheit. Ohne
  * Eintrag steht nichts da — kein „alles in Ordnung“, das eine unvollständige Lage behauptete.
  *
- * Nicht `AlarmZeile`: deren Arten und ihr „Nichts brennt“ gehören der Lage, hier geht es um
+ * Nicht `AlarmZeile`: deren Arten und ihr „Kein akuter Handlungsbedarf“ gehören der Lage, hier geht es um
  * Einheiten. Die Fläche je Eintrag kommt aus derselben `statusFlaeche`.
  *
  * Hält die Einheitenliste darunter ihren Zufluss (`halten`, LLH-2246), hält das Paneel seine Höhe:

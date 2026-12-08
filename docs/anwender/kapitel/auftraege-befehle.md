@@ -2,7 +2,7 @@
 titel: Aufträge und Befehle
 gruppen: [fuehrung]
 reihenfolge: 140
-quellen: [frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs, src/helfer/pager.rs]
+quellen: [frontend/src/auftraege/fachzeile.ts, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, src/auftrag/eingabe.rs, src/routes/befehl.rs, src/befehl/mod.rs, src/vorlagendokument/verteiler.rs, src/vorlagendokument/repo.rs, src/vorlagendokument/benachrichtigung.rs, src/auftrag/benachrichtigung.rs, src/benachrichtigung/text.rs, src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/lauf.rs, src/helfer/pager.rs]
 ---
 
 ## Überblick
@@ -238,6 +238,22 @@ Für Einsatzleitung und Führungspersonal, mit freigegebenem Befehl:
 
 ## Hintergrund
 
+### Was ist ein Auftrag, was ein Befehl
+
+Ein **Einzelauftrag** ist eine Aufgabe für eine Stelle, bei Bedarf für mehrere zugleich: einen
+Abschnitt, eine Einheit, eine Funktion oder eine externe Stelle. Er ist kurz, nennt Einheit, Auftrag, Mittel, Ziel, Weg und Zeit
+und wird in dieser Reihenfolge auch im Funk durchgegeben. Der Empfänger quittiert ihn, der Vollzug
+wird gemeldet und der Auftrag abgenommen; Frist und Alarm halten nach, was noch offen ist. Ein
+Auftrag passt für eine einzelne Tätigkeit im laufenden Einsatz, etwa wenn der Logistiktrupp
+Sandsäcke an eine Einsatzstelle bringen soll.
+
+Ein **Einsatzbefehl** ist eine schriftliche Anordnung an einen Verteiler, gegliedert nach einem
+Befehlsschema, etwa in Lage, Auftrag und Durchführung. Er entsteht als Entwurf, gilt mit der
+Freigabe und steht dann vollständig im Einsatztagebuch; eine Änderung wird eine neue Fassung. Jede
+Stelle im Verteiler quittiert den Empfang, einen Vollzug kennt der Befehl nicht. Ein Befehl passt,
+wenn die Ordnung des ganzen Einsatzes oder eines Abschnitts festgelegt oder nach einer
+Lageänderung neu gefasst wird, etwa zu Beginn des Einsatzes.
+
 ### Fristen und Alarm
 
 Eine Frist am Auftrag gilt für Quittung und Vollzug. Bleibt das Feld leer, setzt die App die
@@ -251,7 +267,7 @@ Auftrag erteilt hat, und die Empfänger, die noch nicht quittiert haben: je Funk
 die sie besetzen, und benannte Personen mit eigenem Zugang. Quittieren alle Empfänger, schließt
 die Erinnerung.
 
-Der Eintrag „Aufträge überfällig“ der Zeile „Was brennt“ öffnet die offenen Aufträge auf die
+Der Eintrag „Aufträge überfällig“ der Zeile „Handlungsbedarf“ öffnet die offenen Aufträge auf die
 überfälligen eingegrenzt: über der Liste steht „Gefiltert“ mit „überfällig“, ein einziger
 Auftrag steht gleich im Detail. „Filter zurücksetzen“ und der Wechsel auf „Abgeschlossen“ oder
 „Einsatzbefehle“ zeigen wieder alle.
@@ -328,13 +344,11 @@ von“ und „Grund“.
 Drucken ist Lesen: Die Druckansicht steht allen offen, die Aufträge lesen dürfen, auch ohne
 Schreibrecht und in jeder Phase des Auftrags.
 
-### Einzelauftrag oder Einsatzbefehl
+### Das Befehlsschema „Einzelauftrag (EA/ZMW)“
 
-Ein Einzelauftrag wird als Auftrag erteilt: nur der Auftrag kennt Vollzug und Abnahme. Am
-Einsatzbefehl wird nur der Empfang je Stelle im Verteiler quittiert.
-Das Schema „Einzelauftrag (EA/ZMW)“ bietet „Neuer Befehlsentwurf“ deshalb nicht mehr an.
-Befehle, die schon mit diesem Schema angelegt sind, lassen sich weiter öffnen, bearbeiten,
-freigeben, fortschreiben und drucken.
+Einen Einzelauftrag erteilt die App nur als Auftrag. Das Schema „Einzelauftrag (EA/ZMW)“ bietet
+„Neuer Befehlsentwurf“ deshalb nicht mehr an. Befehle, die schon mit diesem Schema angelegt sind,
+lassen sich weiter öffnen, bearbeiten, freigeben, fortschreiben und drucken.
 
 ### Befehle im Einsatztagebuch
 

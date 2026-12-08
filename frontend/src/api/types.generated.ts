@@ -651,7 +651,7 @@ export interface components {
             zustand: components["schemas"]["BesetzungsZustand"];
         };
         /**
-         * @description Eine Quelle der Alarmzeile, benannt wie in `WasBrenntQuellen` (`lage/wasBrennt.ts`). Für
+         * @description Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für
          *     [`LagemonitorAlarm::ausgeblendet`] (LLH-1964).
          * @enum {string}
          */
@@ -6372,7 +6372,7 @@ export interface components {
             kurzbezeichnung?: string | null;
         };
         /**
-         * @description Die Werte der Alarmzeile „Was brennt“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
+         * @description Die Werte der Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne
          *     Personenbezug“, design.md D5): Zahlen aus denselben Zählfunktionen wie der Modulzähler und die
          *     überfälligen Rückmeldungen nach der Regel von `meldung::rueckmeldung`. Namen nur von Einheiten
          *     und Abschnitten; kein Meldungs-, Auftrags- oder Erinnerungstext. Den Ausfall zählt

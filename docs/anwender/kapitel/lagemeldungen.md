@@ -13,7 +13,8 @@ gekoppelten Gerät entsteht, und gleich ob sie eingeht oder nach außen geht. Me
 Art, die die Lage betreffen, übernimmt die Führung im Modul „Meldungen“ in die Lage, auf Wunsch mit
 eigenem Lage-Text und Ort. Das Modul
 „Lagemeldungen“ zeigt beide als Zeitachse; verortete erscheinen zusätzlich als Marker auf der
-Lagekarte.
+Lagekarte. Eine Lagemeldung ist kein Lagebericht (Begriffe im Kapitel
+[Lageberichte](lageberichte.md)).
 
 ## Abläufe
 

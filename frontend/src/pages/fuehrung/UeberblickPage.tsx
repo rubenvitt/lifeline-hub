@@ -1,7 +1,7 @@
 import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { STAERKE_AUSGESCHRIEBEN, STAERKE_SCHREIBWEISE } from '../../anzeige/staerke';
 import { IconBericht, IconPlus } from '../../icons';
-import { useWasBrennt } from '../../lage/useWasBrennt';
+import { useAlarmZeile } from '../../lage/useAlarmZeile';
 import { alarmZiel } from '../../lage/alarmZiel';
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -288,8 +288,8 @@ export default function UeberblickPage() {
     queryFn: () => ladeModulFreigaben(einsatzId),
   });
   const freigaben = freigabenQ.data;
-  // Alarmzeile „Was brennt“ (LLH-1743): derselbe Hook wie im Lagebild, gegen die Uhr der Seite.
-  const wasBrenntDaten = useWasBrennt(einsatzId, jetzt);
+  // Alarmzeile „Handlungsbedarf“ (LLH-1743): derselbe Hook wie im Lagebild, gegen die Uhr der Seite.
+  const alarmDaten = useAlarmZeile(einsatzId, jetzt);
   // Ein gescheiterter Neuabruf lässt die alten Freigaben gültig, wie auf der Lagekarte.
   // Ohne Netz angehalten ohne Stand: Fehler, kein endloses Laden (LLH-2376).
   const freigabenStand: FreigabenStand =
@@ -854,10 +854,10 @@ export default function UeberblickPage() {
             Quellen der Startliste (`startlisteSchranke`, LLH-1815). */}
         {einsatzQ.isLoading || zaehlerQ.isLoading ? null : (
           <DashboardFlaeche kennung="ueberblick">
-            {/* Die Alarmzeile „Was brennt“ steht als erstes unter dem Seitenkopf, auf Überblick,
+            {/* Die Alarmzeile „Handlungsbedarf“ steht als erstes unter dem Seitenkopf, auf Überblick,
               Lagebild und Lagemonitor dieselbe (LLH-1743, Spec `lage-alarmzeile`). */}
-            <KachelGrenze titel="Was brennt">
-              <AlarmZeile daten={wasBrenntDaten} ziel={(e) => alarmZiel(e, einsatzId, freigaben)} />
+            <KachelGrenze titel="Handlungsbedarf">
+              <AlarmZeile daten={alarmDaten} ziel={(e) => alarmZiel(e, einsatzId, freigaben)} />
             </KachelGrenze>
             {startlisteSchranke ? null : (
               <>
@@ -1164,7 +1164,7 @@ function abschnittGliederung(
   freigaben: ModulFreigaben | undefined,
 ): Gliederungszeile {
   const [juengster, ...weitere] = zeile.auftraege;
-  // Was brennt (LLH-1739): Ausfall und Rückmeldung wie im Meldebild, als Etikett in Alarmrolle
+  // Handlungsbedarf (LLH-1739): Ausfall und Rückmeldung wie im Meldebild, als Etikett in Alarmrolle
   // direkt neben dem Lagezustand. Der gepflegte Zustand bleibt stehen (Beurteilung, LFH-608).
   const gruende = abschnittGruende(zeile, jetzt);
   // Ein Hinweis trägt seinen Ausweg (`frontend/AGENTS.md`, „Rückwege und Fehler“; LLH-2430): die

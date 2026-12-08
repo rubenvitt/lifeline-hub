@@ -7,7 +7,12 @@ import {
   starteWindowsHuelle,
 } from '../test/huelle';
 import type { RouteObject } from 'react-router';
-import { RUECKMELDUNG_FORMULAR, routenMuster, rueckmeldungsAdresse } from './adresse';
+import {
+  RUECKMELDUNG_EMAIL,
+  routenMuster,
+  rueckmeldungsAngaben,
+  rueckmeldungsMailto,
+} from './adresse';
 
 const routen: RouteObject[] = [
   {
@@ -40,34 +45,58 @@ describe('routenMuster (LLH-1549)', () => {
   });
 });
 
-describe('rueckmeldungsAdresse (LLH-1549)', () => {
-  it('Formular mit Version, Oberfläche und Muster, ohne Kennungen', () => {
-    const adresse = new URL(
-      rueckmeldungsAdresse({
-        version: '1.0.0-beta.1',
-        pfad: '/einsatz/7f3a/etb',
-        routen,
-        huelle: true,
-      }),
+describe('rueckmeldungsAngaben (LLH-2285)', () => {
+  it('Version, Oberfläche und Muster je Zeile, ohne Kennungen', () => {
+    const angaben = rueckmeldungsAngaben({
+      version: '1.0.0-beta.1',
+      pfad: '/einsatz/7f3a/etb',
+      routen,
+      huelle: true,
+    });
+    expect(angaben).toBe(
+      'Version: 1.0.0-beta.1\nOberfläche: Desktop-App\nBereich der App: /einsatz/:id/etb',
     );
-    expect(adresse.origin + adresse.pathname).toBe(
-      'https://github.com/rubenvitt/lifeline-hub/issues/new',
-    );
-    expect(adresse.searchParams.get('template')).toBe('rueckmeldung.yml');
-    expect(adresse.searchParams.get('version')).toBe('1.0.0-beta.1');
-    expect(adresse.searchParams.get('oberflaeche')).toBe('Desktop-App');
-    expect(adresse.searchParams.get('seite')).toBe('/einsatz/:id/etb');
-    expect(adresse.toString()).not.toContain('7f3a');
+    expect(angaben).not.toContain('7f3a');
   });
 
   it('ohne Routen fehlt nur der Bereich', () => {
-    const adresse = rueckmeldungsAdresse({
+    const angaben = rueckmeldungsAngaben({
       version: '1.0.0',
       pfad: '/einsatz/7f3a',
       routen: null,
       huelle: false,
     });
-    expect(adresse).toBe(`${RUECKMELDUNG_FORMULAR}&version=1.0.0&oberflaeche=Browser`);
+    expect(angaben).toBe('Version: 1.0.0\nOberfläche: Browser');
+  });
+
+  it('am gekoppelten Gerät steht das Gerät vor der Oberfläche', () => {
+    const angaben = rueckmeldungsAngaben({
+      version: '1.0.0',
+      pfad: '/',
+      routen: null,
+      huelle: false,
+      geraet: true,
+    });
+    expect(angaben).toContain('Oberfläche: Gekoppeltes Gerät · Browser');
+  });
+});
+
+describe('rueckmeldungsMailto (LLH-2285)', () => {
+  const angaben = 'Version: 1.0.0\nOberfläche: Browser\nBereich der App: /einsatz/:id/etb';
+
+  it('an die Rückmeldeadresse mit Betreff „Rückmeldung“', () => {
+    const link = rueckmeldungsMailto(angaben);
+    expect(RUECKMELDUNG_EMAIL).toBe('rueckmeldung@lifeline-hub.de');
+    expect(link.startsWith('mailto:rueckmeldung@lifeline-hub.de?')).toBe(true);
+    expect(link).toContain('subject=R%C3%BCckmeldung');
+  });
+
+  it('trägt die Angaben im Text, Umbrüche und Leerzeichen kodiert', () => {
+    const link = rueckmeldungsMailto(angaben);
+    expect(link).toContain('%0A');
+    expect(link).not.toContain('+');
+    const body = new URLSearchParams(link.split('?')[1]).get('body');
+    expect(body?.startsWith(angaben)).toBe(true);
   });
 });
 
@@ -75,9 +104,9 @@ describe('Oberfläche der Rückmeldung je Hülle (t39ltxxi)', () => {
   afterEach(beendeHuelle);
 
   const oberflaeche = () =>
-    new URL(rueckmeldungsAdresse({ version: '1.0.0', pfad: '/', routen: null })).searchParams.get(
-      'oberflaeche',
-    );
+    /^Oberfläche: (.*)$/m.exec(
+      rueckmeldungsAngaben({ version: '1.0.0', pfad: '/', routen: null }),
+    )?.[1];
 
   it('nennt in der iOS-Hülle die iOS-App (ausgeliefertes Init-Skript)', () => {
     starteIosHuelle({ bruecke: { postMessage: vi.fn() } });

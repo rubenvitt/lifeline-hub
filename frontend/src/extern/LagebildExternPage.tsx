@@ -37,7 +37,8 @@ const FELD_WORT: Readonly<Record<string, string>> = {
   einsatzkraefte_gesamt: 'Einsatzkräfte',
   kraefte: 'Kräfte',
   uhs: 'Unfallhilfsstellen',
-  lagemeldung: 'Lagemeldung',
+  // Wire-Feld bleibt `lagemeldung`; gezeigt wird der freigegebene Lagebericht (LLH-2293).
+  lagemeldung: 'Lagebericht',
   karte: 'Karte',
 };
 
@@ -71,7 +72,7 @@ export function mitKarte(neu: LagebildExtern, alt: LagebildExtern | undefined): 
  * und ohne App-Rahmen für Behörden, Nachbarorganisationen und Presse. Der Schlüssel steht im
  * Fragment des Links; die Seite fragt alle {@link ABRUF_MS} nach und hält bei 401 an.
  *
- * Gezeigt wird nur, was der Server liefert: keine Namen, keine Freitexte außer der Lagemeldung.
+ * Gezeigt wird nur, was der Server liefert: keine Namen, keine Freitexte außer der Zusammenfassung des Lageberichts.
  * Fehlt ein Feld, weil die führende Stelle seine Kategorie nicht überträgt, steht es als „nicht
  * übertragen“ da.
  */
@@ -271,7 +272,7 @@ export default function LagebildExternPage() {
       )}
 
       {e.lagemeldung && (
-        <Paneel titel="Lagemeldung" meta={zeit(e.lagemeldung.freigegeben_at)} koerperPolster>
+        <Paneel titel="Lagebericht" meta={zeit(e.lagemeldung.freigegeben_at)} koerperPolster>
           <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
             {e.lagemeldung.text}
           </Typography.Paragraph>

@@ -208,17 +208,15 @@ describe('HilfePage', () => {
 
 /**
  * Rückmeldung und Lizenzen (LLH-1642, Spec `benutzermenue`): seit dem Entschlacken des
- * Benutzermenüs stehen beide in der Übersicht der Hilfe. Der Rückmeldeweg gibt den Bereich mit,
- * aus dem die Hilfe geöffnet wurde (Router-State `von`), wie bisher nur als Routenmuster.
+ * Benutzermenüs stehen beide in der Übersicht der Hilfe. Seit LLH-2285 per E-Mail statt über das
+ * GitHub-Formular: Link „E-Mail schreiben“, Adresse und Angaben zum Kopieren. Die Angaben nennen
+ * den Bereich, aus dem die Hilfe geöffnet wurde (Router-State `von`), nur als Routenmuster.
  */
-describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
-  let oeffnen: ReturnType<typeof vi.spyOn>;
+describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
   beforeEach(() => {
-    oeffnen = vi.spyOn(window, 'open').mockReturnValue(null);
     merkeRouten([{ path: '/einsatz/:id/etb' }, { path: '/hilfe' }, { path: '/hilfe/:kapitel' }]);
   });
   afterEach(() => {
-    oeffnen.mockRestore();
     merkeRouten([]);
     merkeGeraet(false);
   });
@@ -241,25 +239,43 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
     );
   }
 
-  function seiteVonAdresse(): string | null {
-    const [ziel] = oeffnen.mock.calls[0]!;
-    return new URL(String(ziel)).searchParams.get('seite');
+  const abschnitt = () => screen.findByRole('region', { name: 'Rückmeldung und Lizenzen' });
+
+  async function mailLink(): Promise<string> {
+    const link = await within(await abschnitt()).findByRole('link', { name: 'E-Mail schreiben' });
+    return link.getAttribute('href') ?? '';
   }
 
-  it('die Übersicht trägt „Rückmeldung geben“ und „Lizenzen“', async () => {
+  /** Der Text der vorbefüllten E-Mail. */
+  async function mailText(): Promise<string> {
+    return new URLSearchParams((await mailLink()).split('?')[1]).get('body') ?? '';
+  }
+
+  async function bereich(): Promise<string | undefined> {
+    return /^Bereich der App: (.*)$/m.exec(await mailText())?.[1];
+  }
+
+  it('die Übersicht trägt „E-Mail schreiben“, die Adresse und „Lizenzen“', async () => {
     zeige('/hilfe');
-    const abschnitt = await screen.findByRole('region', { name: 'Rückmeldung und Lizenzen' });
+    const region = await abschnitt();
     // Erst nach dem Laden der Sitzung: bis dahin ist offen, ob das ein gekoppeltes Gerät ist.
-    expect(
-      await within(abschnitt).findByRole('button', { name: /Rückmeldung geben/ }),
-    ).toBeInTheDocument();
-    expect(within(abschnitt).getByRole('link', { name: /Lizenzen/ })).toHaveAttribute(
+    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lifeline-hub\.de\?/);
+    expect(within(region).getByText('rueckmeldung@lifeline-hub.de')).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: /Lizenzen/ })).toHaveAttribute(
       'href',
       '/lizenzen/HEIC-DECODER.txt',
     );
-    expect(within(abschnitt).getByText(`Version ${__APP_VERSION__}`)).toBeInTheDocument();
+    expect(within(region).getByText(`Version ${__APP_VERSION__}`)).toBeInTheDocument();
     // Nicht im Druck: der Abschnitt liegt außerhalb der Druckwurzel.
-    expect(inhalt().contains(abschnitt)).toBe(false);
+    expect(inhalt().contains(region)).toBe(false);
+  });
+
+  it('die Angaben stehen auch ohne Mailprogramm lesbar im Abschnitt', async () => {
+    zeige('/hilfe');
+    const region = await abschnitt();
+    await mailLink();
+    expect(within(region).getByText(/Version: /)).toHaveTextContent(`Version: ${__APP_VERSION__}`);
+    expect(within(region).getByText(/Bereich der App: \/hilfe/)).toBeInTheDocument();
   });
 
   it('mit Kapitel in der Adresse fehlt der Abschnitt', async () => {
@@ -269,7 +285,7 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
     expect(screen.queryByRole('region', { name: 'Rückmeldung und Lizenzen' })).toBeNull();
   });
 
-  it('„Rückmeldung geben“ trägt den Bereich, aus dem die Hilfe geöffnet wurde', async () => {
+  it('die E-Mail trägt den Bereich, aus dem die Hilfe geöffnet wurde, ohne Kennung', async () => {
     renderMitProviders(
       <Routes>
         <Route
@@ -280,19 +296,9 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
       </Routes>,
       { route: '/start' },
     );
-    await userEvent.click(await screen.findByRole('button', { name: /Rückmeldung geben/ }));
-    expect(oeffnen).toHaveBeenCalledTimes(1);
-    const [ziel, fenster, merkmale] = oeffnen.mock.calls[0]!;
-    expect(fenster).toBe('_blank');
-    expect(merkmale).toBe('noopener,noreferrer');
-    const adresse = new URL(String(ziel));
-    expect(adresse.origin + adresse.pathname).toBe(
-      'https://github.com/rubenvitt/lifeline-hub/issues/new',
-    );
-    expect(adresse.searchParams.get('version')).toBe(__APP_VERSION__);
-    // Das Muster, nie die Kennung.
-    expect(seiteVonAdresse()).toBe('/einsatz/:id/etb');
-    expect(String(ziel)).not.toContain('42');
+    expect(await bereich()).toBe('/einsatz/:id/etb');
+    expect(await mailText()).toContain(`Version: ${__APP_VERSION__}`);
+    expect(await mailLink()).not.toContain('42');
   });
 
   it('die Herkunft bleibt über einen Wechsel der Lesergruppe erhalten', async () => {
@@ -306,13 +312,12 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
       </Routes>,
       { route: '/start' },
     );
-    await screen.findByRole('region', { name: 'Rückmeldung und Lizenzen' });
+    await abschnitt();
     await waehle('Lesergruppe', 'Administration');
     await waitFor(() =>
       expect(titel()).toEqual(kapitelDerGruppe('administration').map((k) => k.titel)),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Rückmeldung geben/ }));
-    expect(seiteVonAdresse()).toBe('/einsatz/:id/etb');
+    expect(await bereich()).toBe('/einsatz/:id/etb');
   });
 
   // LLH-1731 D5: im neuen Tab reist die Herkunft als `von` in der Adresse.
@@ -323,19 +328,17 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
     );
     await waehle('Lesergruppe', 'Alle');
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/hilfe$/));
-    await userEvent.click(await screen.findByRole('button', { name: /Rückmeldung geben/ }));
-    expect(seiteVonAdresse()).toBe('/einsatz/:id/etb');
-    expect(String(oeffnen.mock.calls[0]![0])).not.toContain('42');
+    expect(await bereich()).toBe('/einsatz/:id/etb');
+    expect(await mailLink()).not.toContain('42');
   });
 
   it('verwirft einen `von`, der keine Adresse der App ist', async () => {
     zeige(`/hilfe?von=${encodeURIComponent('//fremd.example/einsatz/42/etb')}`);
     await waitFor(() => expect(screen.getByTestId('ort')).toHaveTextContent(/^\/hilfe$/));
-    await userEvent.click(await screen.findByRole('button', { name: /Rückmeldung geben/ }));
-    expect(seiteVonAdresse()).toBe('/hilfe');
+    expect(await bereich()).toBe('/hilfe');
   });
 
-  it('nach einer widerrufenen Kopplung (Browser lief als Gerät) fehlt „Rückmeldung geben“', async () => {
+  it('nach einer widerrufenen Kopplung (Browser lief als Gerät) steht der Rückmeldeweg', async () => {
     merkeGeraet(true);
     let beantwortet = false;
     server.use(
@@ -345,16 +348,11 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
       }),
     );
     zeige('/hilfe');
-    // Erst nach der Antwort zur Sitzung prüfen: davor fehlt der Knopf ohnehin (`laedt`).
     await waitFor(() => expect(beantwortet).toBe(true));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Zur Anmeldung' })).toBeInTheDocument(),
     );
-    await new Promise((r) => setTimeout(r, 50));
-    // Positive Gegenprobe: der Abschnitt steht, nur ohne Knopf.
-    const abschnitt = await screen.findByRole('region', { name: 'Rückmeldung und Lizenzen' });
-    expect(within(abschnitt).getByRole('link', { name: /Lizenzen/ })).toBeInTheDocument();
-    expect(within(abschnitt).queryByRole('button', { name: /Rückmeldung geben/ })).toBeNull();
+    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lifeline-hub\.de\?/);
   });
 
   // LLH-1825: wer ein Kürzel nicht versteht, findet das Glossar über das Kürzel selbst.
@@ -375,7 +373,7 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
     });
   }
 
-  it('ohne Suchtreffer bleiben „Rückmeldung geben“ und „Lizenzen“ erreichbar', async () => {
+  it('ohne Suchtreffer bleiben „E-Mail schreiben“ und „Lizenzen“ erreichbar', async () => {
     zeige('/hilfe');
     await userEvent.type(
       screen.getByRole('searchbox', { name: 'Kapitel durchsuchen' }),
@@ -383,26 +381,21 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642)', () => {
     );
     // Vorbedingung: die Suche hat wirklich keinen Treffer.
     expect(await screen.findByText('Kein Kapitel passt zur Suche.')).toBeInTheDocument();
-    const abschnitt = screen.getByRole('region', { name: 'Rückmeldung und Lizenzen' });
-    expect(
-      await within(abschnitt).findByRole('button', { name: /Rückmeldung geben/ }),
-    ).toBeInTheDocument();
-    expect(within(abschnitt).getByRole('link', { name: /Lizenzen/ })).toBeInTheDocument();
+    expect(await mailLink()).toMatch(/^mailto:/);
+    expect(within(await abschnitt()).getByRole('link', { name: /Lizenzen/ })).toBeInTheDocument();
   });
 
-  it('ohne Herkunft trägt die Rückmeldung das Muster der Hilfe', async () => {
+  it('ohne Herkunft trägt die E-Mail das Muster der Hilfe', async () => {
     zeige('/hilfe');
-    await userEvent.click(await screen.findByRole('button', { name: /Rückmeldung geben/ }));
-    expect(seiteVonAdresse()).toBe('/hilfe');
+    expect(await bereich()).toBe('/hilfe');
   });
 
-  it('in der Sitzung eines gekoppelten Geräts fehlt „Rückmeldung geben“, „Lizenzen“ bleibt', async () => {
+  it('in der Sitzung eines gekoppelten Geräts steht der Rückmeldeweg mit dem Gerät als Oberfläche', async () => {
     geraeteSitzung();
     zeige('/hilfe');
     // Positive Gegenprobe: die Sitzung ist geladen, der Rückweg führt zum Gerät.
     expect(await screen.findByRole('button', { name: 'Zum Gerät' })).toBeInTheDocument();
-    const abschnitt = screen.getByRole('region', { name: 'Rückmeldung und Lizenzen' });
-    expect(within(abschnitt).getByRole('link', { name: /Lizenzen/ })).toBeInTheDocument();
-    expect(within(abschnitt).queryByRole('button', { name: /Rückmeldung geben/ })).toBeNull();
+    expect(await mailText()).toContain('Oberfläche: Gekoppeltes Gerät · Browser');
+    expect(within(await abschnitt()).getByRole('link', { name: /Lizenzen/ })).toBeInTheDocument();
   });
 });

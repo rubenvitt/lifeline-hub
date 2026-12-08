@@ -1662,7 +1662,7 @@
       },
       "AlarmQuelle": {
         "type": "string",
-        "description": "Eine Quelle der Alarmzeile, benannt wie in `WasBrenntQuellen` (`lage/wasBrennt.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
+        "description": "Eine Quelle der Alarmzeile, benannt wie in `AlarmQuellen` (`lage/alarmZeile.ts`). Für\n[`LagemonitorAlarm::ausgeblendet`] (LLH-1964).",
         "enum": [
           "meldungen",
           "auftraege",
@@ -15848,7 +15848,7 @@
       },
       "LagemonitorAlarm": {
         "type": "object",
-        "description": "Die Werte der Alarmzeile „Was brennt“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne\nPersonenbezug“, design.md D5): Zahlen aus denselben Zählfunktionen wie der Modulzähler und die\nüberfälligen Rückmeldungen nach der Regel von `meldung::rueckmeldung`. Namen nur von Einheiten\nund Abschnitten; kein Meldungs-, Auftrags- oder Erinnerungstext. Den Ausfall zählt\n`einsatz::ausfall` nach der Regel des Meldebilds (LLH-1929).",
+        "description": "Die Werte der Alarmzeile „Handlungsbedarf“ (LLH-1743, Spec `lagemonitor`, „Alarmzeile ohne\nPersonenbezug“, design.md D5): Zahlen aus denselben Zählfunktionen wie der Modulzähler und die\nüberfälligen Rückmeldungen nach der Regel von `meldung::rueckmeldung`. Namen nur von Einheiten\nund Abschnitten; kein Meldungs-, Auftrags- oder Erinnerungstext. Den Ausfall zählt\n`einsatz::ausfall` nach der Regel des Meldebilds (LLH-1929).",
         "required": [
           "sofort_offen",
           "dringend_offen",
