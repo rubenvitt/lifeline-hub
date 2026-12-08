@@ -333,8 +333,11 @@ interface NachforderungKarteProps {
    * die Zahl der übernommenen Posten.
    */
   materialJeId?: ReadonlyMap<number, UebernahmePosten> | null;
-  /** Modul Material nicht bedienbar (`istKeyFreigegeben`): „Als Material übernehmen“ steht gesperrt. */
-  materialGesperrt?: boolean;
+  /**
+   * Grund, wenn „Als Material übernehmen“ gesperrt steht: Modul Material nicht freigegeben oder
+   * ohne Schreibrecht dort (LLH-2525); fehlt = frei.
+   */
+  materialGesperrt?: string;
   /** Öffnet den Dialog „Als Material übernehmen“ (an eingetroffenen Karten). */
   onMaterialUebernehmen?: (id: number) => void;
   /**
@@ -471,7 +474,7 @@ function NachforderungKarte({
   onRaumAnlegen,
   fehlerGrund,
   materialJeId,
-  materialGesperrt = false,
+  materialGesperrt,
   onMaterialUebernehmen,
   onPostenZuordnen,
   einheitenJeId,
@@ -592,8 +595,6 @@ function NachforderungKarte({
    * sichtbar daneben, nicht nur im Tooltip (M16, LFH-1078).
    */
   const eingetroffen = !!darfSchreiben && n.status === 'eingetroffen';
-  const gesperrtOhneRecht = (gesperrt: boolean) =>
-    gesperrt ? { gesperrt: true as const, sperrgrund: KEINE_BERECHTIGUNG } : {};
   const einheitAktion: KartenAktion | null =
     eingetroffen && onEinheitUebernehmen && kannEinheitUebernehmen(n)
       ? {
@@ -611,12 +612,14 @@ function NachforderungKarte({
           key: 'material',
           label: isErgaenzen(n) ? 'Weiteren Posten übernehmen' : 'Als Material übernehmen',
           onWahl: () => onMaterialUebernehmen(n.id),
-          ...gesperrtOhneRecht(materialGesperrt),
+          ...(materialGesperrt != null
+            ? { gesperrt: true as const, sperrgrund: materialGesperrt }
+            : {}),
         }
       : null;
   // Der zweite Weg (LLH-1259 D5); gesperrt nennt „Als Material übernehmen“ schon den Grund.
   const zuordnenAktion: KartenAktion | null =
-    eingetroffen && onPostenZuordnen && n.einheit_ids.length === 0 && !materialGesperrt
+    eingetroffen && onPostenZuordnen && n.einheit_ids.length === 0 && materialGesperrt == null
       ? {
           key: 'zuordnen',
           label: 'Erfassten Posten zuordnen …',

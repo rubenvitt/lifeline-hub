@@ -1392,7 +1392,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     renderPage();
     const knopf = await screen.findByRole('button', { name: 'Weiteren Posten übernehmen' });
     await waitFor(() => expect(knopf).toBeDisabled());
-    expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
     expect(screen.getByText('1 Posten übernommen')).toBeInTheDocument();
     await userEvent.click(knopf);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1439,7 +1439,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     const knopf = await screen.findByRole('button', { name: 'Weiteren Posten übernehmen' });
     await freigabenAufgeloest();
     expect(knopf).toBeDisabled();
-    expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
     await userEvent.click(knopf);
     expect(screen.queryByRole('dialog')).toBeNull();
     keinMaterialAbruf(abrufe);
@@ -1452,7 +1452,27 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     renderPage();
     await screen.findByText('Sandsäcke Deich Nord');
     expect(screen.queryByRole('button', { name: 'Als Material übernehmen' })).toBeNull();
-    expect(screen.queryByText('Keine Berechtigung')).toBeNull();
+    expect(screen.queryByText('Modul Material gesperrt')).toBeNull();
+  });
+
+  // Die Übernahme schreibt Material (Server: Schreibrecht Material, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Material: Knopf gesperrt mit Grund, kein Zuordnen (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    listeNachforderungen.mockResolvedValue([sandsaecke()]);
+    materialServer(() => []);
+    renderPage();
+    const knopf = await screen.findByRole('button', { name: 'Als Material übernehmen' });
+    await waitFor(() => expect(knopf).toBeDisabled());
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Material');
+    expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
+    await userEvent.click(knopf);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('422 „erst nach dem Eintreffen“: der Dialog bleibt offen auf „Übernehmen“ und nennt den Grund', async () => {

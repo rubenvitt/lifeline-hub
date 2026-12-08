@@ -12,7 +12,11 @@ import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
 import { darfImEinsatzSchreiben, darfZielmodulSchreiben } from '../einsatz/schreibrecht';
-import { MODUL_EINHEITEN_GESPERRT, zielmodulGrund } from '../components/nurAnsicht';
+import {
+  MODUL_EINHEITEN_GESPERRT,
+  MODUL_MATERIAL_GESPERRT,
+  zielmodulGrund,
+} from '../components/nurAnsicht';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { istKonflikt } from '../api/client';
 import {
@@ -231,11 +235,10 @@ export default function NachforderungenPage() {
   /*
    * Knopf und Abruf hängen an derselben Bedingung (Review): bedienbar nur bei `materialFrei`. Sonst
    * stünde er etwa für einen Admin bei ausgeblendetem Modul (`sichtbar: false`, `zugriff: true`)
-   * frei, öffnete aber einen Dialog ohne Posten und ohne Rest. Gesperrt mit demselben Grund wie
-   * ohne Freigabe; solange die Freigaben noch nicht feststehen, steht er gar nicht.
+   * frei, öffnete aber einen Dialog ohne Posten und ohne Rest. Gesperrt mit Grund (unten,
+   * `materialGrund`); solange die Freigaben noch nicht feststehen, steht er gar nicht.
    */
   const freigabenBekannt = !freigabenQuery.isPending;
-  const materialGesperrt = freigabenBekannt && !materialFrei;
   const needsMaterial =
     uebernahme != null ||
     zuordnen != null ||
@@ -969,6 +972,12 @@ export default function NachforderungenPage() {
     : einheitenFrei
       ? zielmodulGrund(einsatz, 'einheiten', freigaben)
       : MODUL_EINHEITEN_GESPERRT;
+  // Die Material-Übernahme schreibt Material (Server: Schreibrecht Material, LLH-2525).
+  const materialGrund = !freigabenBekannt
+    ? undefined
+    : materialFrei
+      ? zielmodulGrund(einsatz, 'material', freigaben)
+      : MODUL_MATERIAL_GESPERRT;
   // Einen Raum anlegen darf, wer im Einsatz schreibt und in Bereitstellungsräumen schreiben darf
   // (Freigabe und Recht, LLH-2525).
   const onRaumAnlegen =
@@ -1002,7 +1011,7 @@ export default function NachforderungenPage() {
     onRaumAnlegen,
     kartenFehler: kartenFehler.grund,
     materialJeId,
-    materialGesperrt,
+    materialGesperrt: materialGrund,
     onMaterialUebernehmen: freigabenBekannt ? onMaterialUebernehmen : undefined,
     onPostenZuordnen: freigabenBekannt ? onPostenZuordnen : undefined,
     einheitenJeId,

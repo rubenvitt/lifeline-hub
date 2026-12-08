@@ -150,7 +150,11 @@ describe('NachforderungKarte — Material übernehmen (LLH-1226 D10)', () => {
 
   it('Material gesperrt: der Knopf steht gesperrt mit „Keine Berechtigung“, ein Klick öffnet nichts', async () => {
     const onMaterialUebernehmen = vi.fn();
-    zeigeKarte({ darfSchreiben: true, materialGesperrt: true, onMaterialUebernehmen });
+    zeigeKarte({
+      darfSchreiben: true,
+      materialGesperrt: KEINE_BERECHTIGUNG,
+      onMaterialUebernehmen,
+    });
     const knopf = screen.getByRole('button', { name: 'Als Material übernehmen' });
     expect(knopf).toBeDisabled();
     expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
@@ -182,7 +186,11 @@ describe('NachforderungKarte — Material übernehmen (LLH-1226 D10)', () => {
     const dritte = zeigeKarte({ onPostenZuordnen: vi.fn() });
     expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
     dritte.unmount();
-    zeigeKarte({ darfSchreiben: true, materialGesperrt: true, onPostenZuordnen: vi.fn() });
+    zeigeKarte({
+      darfSchreiben: true,
+      materialGesperrt: KEINE_BERECHTIGUNG,
+      onPostenZuordnen: vi.fn(),
+    });
     expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
   });
 
@@ -1035,7 +1043,7 @@ describe('NachforderungKarte — Kontextmenü (LLH-1598)', () => {
           eingetroffen_at: '2026-06-12 09:30:00',
         })}
         darfSchreiben
-        materialGesperrt
+        materialGesperrt={KEINE_BERECHTIGUNG}
         onMaterialUebernehmen={vi.fn()}
         onStatus={vi.fn()}
       />,

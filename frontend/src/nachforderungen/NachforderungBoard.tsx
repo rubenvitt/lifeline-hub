@@ -111,7 +111,8 @@ export interface BoardKartenProps {
   onRaumAnlegen?: ((name: string) => Promise<unknown>) | null;
   kartenFehler?: (id: number) => ZeilenGrund | null;
   materialJeId?: ReadonlyMap<number, UebernahmePosten> | null;
-  materialGesperrt?: boolean;
+  /** Grund, wenn „Als Material übernehmen“ gesperrt steht (LLH-2525); fehlt = frei. */
+  materialGesperrt?: string;
   onMaterialUebernehmen?: (id: number) => void;
   onPostenZuordnen?: (id: number) => void;
   einheitenJeId?: ReadonlyMap<number, UebernahmeEinheit> | null;
