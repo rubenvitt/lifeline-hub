@@ -1,3 +1,34 @@
+## [1.0.0-alpha.219](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.218...v1.0.0-alpha.219) (2026-12-08)
+
+### Betrieb und Installation
+
+**Ablaufverfolgung (Traces) per OpenTelemetry für Hub und Kartendienst**
+
+Betreiber können den Weg einer Anfrage jetzt durch das System nachverfolgen. Das hilft bei der Suche nach Fehlern und Engpässen.
+
+- **Nur auf Wunsch aktiv:** Die Ablaufverfolgung startet nur, wenn der Endpunkt über `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist. Die Daten gehen dann per OTLP über HTTP an diesen Endpunkt. Ohne die Variable wird nichts gesendet, und das Log bleibt wie bisher.
+- **Anfragen:** Jede Anfrage erscheint als eigener Abschnitt der Ablaufverfolgung, benannt nach Methode und Route. Antworten ab Status 500 gelten als Fehler. Ein vom Aufrufer mitgegebener Ablaufkontext wird übernommen.
+- **Hub und Kartendienst gemeinsam:** Ruft der Hub den Kartendienst auf, erscheinen beide Seiten in derselben Ablaufverfolgung.
+- **Datenbank:** Datenbankzugriffe werden miterfasst, jedoch nur mit einer Kurzform der Anweisung.
+- **Fehler im Log:** Fehlermeldungen im Log markieren den zugehörigen Abschnitt als fehlerhaft und fügen die Fehlerdetails an.
+- **Eigene Abläufe:** Folgende Hintergrundvorgänge werden je Lauf eigenständig erfasst:
+  - Sicherung
+  - Aufbewahrung
+  - KRITIS-Import
+  - Adapter-Abruf
+  - Zustellung von Ausgang und Webhooks
+  - Cron-Läufe
+  - Bau
+- **Beim Beenden:** Noch ausstehende Daten werden vor dem Beenden gesendet.
+
+**Log im JSON-Format**
+
+Mit `LIFELINE_LOG_FORMAT=json` für den Hub bzw. `KS_LOG_FORMAT=json` für den Kartendienst schreibt das Log maschinenlesbare JSON-Zeilen. Diese enthalten Kennungen für Ablaufverfolgung und Abschnitt, sodass sich Logzeilen und Traces einander zuordnen lassen. Standard bleibt das bisherige Textformat.
+
+**Dokumentation**
+
+Die Betriebsdokumentation enthält eine neue Beschreibung zur Beobachtbarkeit. Das Runbook für den Kartendienst und die betreffenden Kapitel der Dokumentation sind ergänzt.
+
 ## [1.0.0-alpha.218](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.217...v1.0.0-alpha.218) (2026-12-08)
 
 ### Wichtige Änderungen
