@@ -104,7 +104,7 @@ describe('bestehendeEinheit und einheitenBody (D3)', () => {
       {
         einheiten: [' 83-1 ', 'Florian Nord 1', '83-1', ''],
         typ_id: 2,
-        in_bereitstellungsraum: true,
+        verbleib: 'br:7',
       },
       bestand,
     );
@@ -112,13 +112,19 @@ describe('bestehendeEinheit und einheitenBody (D3)', () => {
       nachforderung_id: 4,
       einheiten: [{ name: '83-1' }, { einheit_id: 5 }],
       typ_id: 2,
-      in_bereitstellungsraum: true,
+      br_id: 7,
     });
   });
 
-  it('ohne Typ und ohne Raum nur das Nötige', () => {
+  it('Verbleib Abschnitt sendet nur die Kennung des Abschnitts (LLH-2296)', () => {
     expect(
-      einheitenBody(nf(), { einheiten: ['83-1'], typ_id: null, in_bereitstellungsraum: false }, []),
+      einheitenBody(nf(), { einheiten: ['83-1'], typ_id: null, verbleib: 'abschnitt:3' }, []),
+    ).toEqual({ nachforderung_id: 4, einheiten: [{ name: '83-1' }], abschnitt_id: 3 });
+  });
+
+  it('ohne Typ und nur im Einsatz nur das Nötige', () => {
+    expect(
+      einheitenBody(nf(), { einheiten: ['83-1'], typ_id: null, verbleib: 'einsatz' }, []),
     ).toEqual({
       nachforderung_id: 4,
       einheiten: [{ name: '83-1' }],

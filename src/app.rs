@@ -1311,6 +1311,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/resource-requests/{nid}/status",
             post(routes::nachforderung::status),
         )
+        // „Eintreffen“ in einem Schritt: Stufe, Übernahme, Verbleib (LLH-2296).
+        .route(
+            "/api/incidents/{id}/resource-requests/{nid}/arrival",
+            post(routes::nachforderung::eintreffen),
+        )
         .route(
             "/api/incidents/{id}/resource-requests/{nid}/decline",
             post(routes::nachforderung::ablehnen),

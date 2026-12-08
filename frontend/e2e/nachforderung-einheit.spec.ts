@@ -3,11 +3,12 @@ import { dialogSteht } from './dialog-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
- * Eine eingetroffene Nachforderung als Einheit übernehmen und in den Bereitstellungsraum ihres
- * Ziels buchen (LLH-1383), Durchstich im Browser: „2× RTW“ mit Ziel BR Nord und Zusage „83-1“,
- * „83-2“ per API bis „Unterwegs“ → „Eintreffen melden“ → „Als Einheit übernehmen“ (Rufnamen und
- * Haken vorbelegt) → „Übernehmen“. Danach stehen beide Einheiten im Einsatz und im Raum, die Karte
- * nennt sie mit Sprung, das Detail der Einheit verweist zurück auf die hervorgehobene Karte.
+ * Eine Nachforderung beim Eintreffen als Einheit übernehmen und in den Bereitstellungsraum ihres
+ * Ziels buchen (LLH-1383, seit LLH-2296 in einem Schritt), Durchstich im Browser: „2× RTW“ mit Ziel
+ * BR Nord und Zusage „83-1“, „83-2“ per API bis „Unterwegs“ → „Eintreffen melden“ (Dialog
+ * „Eintreffen“: „Einheiten“, Rufnamen, Typ und Verbleib vorbelegt) → „Eintreffen melden“. Danach
+ * stehen beide Einheiten im Einsatz und im Raum, die Karte nennt sie mit Sprung, das Detail der
+ * Einheit verweist zurück auf die hervorgehobene Karte.
  * Gewartet wird auf Inhaltsanker, nie auf `networkidle` (LFH-385).
  */
 
@@ -61,7 +62,7 @@ test.beforeEach(async ({ page }) => {
   await anmeldenAlsAdmin(page);
 });
 
-test('Eintreffen melden und als Einheit übernehmen mit Ziel BR Nord (LLH-1383)', async ({
+test('Eintreffen melden und als Einheit übernehmen mit Ziel BR Nord (LLH-1383, LLH-2296)', async ({
   page,
 }) => {
   const { einsatzId, nfId, brId } = await seed(page);
@@ -71,18 +72,18 @@ test('Eintreffen melden und als Einheit übernehmen mit Ziel BR Nord (LLH-1383)'
     .locator(`[data-nachforderung-id="${nfId}"]`)
     .getByRole('button', { name: 'Eintreffen melden' })
     .click();
+  const dialog = await dialogSteht(page, 'Eintreffen: 2× RTW');
+  // Vorbelegt: „Einheiten“, die Rufnamen der Zusage, der Typ aus der Art, das Ziel als Verbleib.
+  await expect(dialog.getByRole('radio', { name: 'Einheiten' })).toBeChecked();
+  await expect(dialog).toContainText('83-1');
+  await expect(dialog).toContainText('83-2');
+  await expect(dialog.getByText('RTW', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Nord', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Eintreffen melden' }).click();
+  await expect(dialog).toHaveCount(0);
 
   const eingetroffen = page.locator('[data-lfh="board-spalte"][data-stufe="eingetroffen"]');
   const karte = eingetroffen.locator(`[data-nachforderung-id="${nfId}"]`);
-  await karte.getByRole('button', { name: 'Als Einheit übernehmen' }).click();
-  const dialog = await dialogSteht(page, '„RTW“ als Einheit übernehmen');
-  // Vorbelegt: die Rufnamen der Zusage, der Typ aus der Art, der Haken für den Raum.
-  await expect(dialog).toContainText('83-1');
-  await expect(dialog).toContainText('83-2');
-  await expect(dialog.getByRole('checkbox', { name: 'In BR Nord eintragen' })).toBeChecked();
-  await expect(dialog.getByText('RTW', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
-  await expect(dialog).toHaveCount(0);
 
   await expect(karte).toContainText('Als Einheit übernommen: 83-1 ›, 83-2 ›');
   await expect(karte.getByRole('button', { name: 'Als Material übernehmen' })).toHaveCount(0);

@@ -341,6 +341,11 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(kraefteuebersichtPfad(E)).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
+  it('kraefteuebersichtPfad mit ?ansicht=verlauf öffnet den Kräfteverlauf (LLH-2297)', () => {
+    expect(kraefteuebersichtPfad(E, { ansicht: 'verlauf' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?ansicht=verlauf',
+    );
+  });
   it('kraefteuebersichtPfad mit ?einheit= springt auf eine Einheit (LLH-1049)', () => {
     expect(kraefteuebersichtPfad(E, { einheit: 12 })).toBe(
       '/einsaetze/5/kraefteuebersicht?einheit=12',

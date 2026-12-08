@@ -373,7 +373,7 @@ stammt, findet ihn hier; der Typ ist „System“, wo nichts anderes steht:
 | Ablösung | Ablösung vollzogen; ihre Rücknahme | „Meldung“, die Rücknahme „Berichtigung“ |
 | Ablösung | Planung, Beginn, Schichtplan, Pausen | System |
 | Dokumente | Dokument abgelegt, geändert oder entfernt; Originaldatei mit Standort und Gerät abgerufen | System |
-| Geräte und Helfer-App | Gerät angelegt, gekoppelt, widerrufen; Helfer bestätigt, abgelehnt, abgemeldet; Ende der Anmeldung | System |
+| Geräte und Helfer-App | Gerät angelegt, gekoppelt, widerrufen; Helfer bestätigt, abgelehnt, abgemeldet; Ende der Anmeldung; Sichtungen aus der Helfer-App übernommen (ein Eintrag je Sendung) | System |
 | Drohne | Drohnenbild zugeschaltet, Livebild am Lagemonitor ein oder aus | System |
 | Anbindungen und Lagebild für Externe | Freigabe erteilt, umgestellt, beendet oder widerrufen | System |
 | Instanzkopplung | Einsatznummer beim Führungswechsel neu vergeben, Einsatz zur Verwahrung übernommen | System |

@@ -649,7 +649,12 @@ mod tests {
         let neu: Ziel = serde_json::from_str(r#"{"art":"neu"}"#).unwrap();
         assert_eq!(neu, Ziel::Neu { vorlage_id: None });
         let v: Ziel = serde_json::from_str(r#"{"art":"neu","vorlage_id":3}"#).unwrap();
-        assert_eq!(v, Ziel::Neu { vorlage_id: Some(3) });
+        assert_eq!(
+            v,
+            Ziel::Neu {
+                vorlage_id: Some(3)
+            }
+        );
         // LLH-2299: ein laufender Einsatz ist kein Ziel mehr.
         assert!(serde_json::from_str::<Ziel>(r#"{"art":"einsatz","einsatz_id":4}"#).is_err());
         assert!(serde_json::from_str::<Ziel>(r#"{"art":"irgendwo"}"#).is_err());

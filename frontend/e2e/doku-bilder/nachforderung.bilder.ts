@@ -182,13 +182,15 @@ async function nachforderungenFuellen(api: APIRequestContext): Promise<Gesaet> {
  * `beforeAll`: das Board-Bild zeigt den Stand ohne sie. Die Rufnamen sind andere als die der
  * Demo-Fahrzeuge („Musterstadt 83-1“), sonst lehnte der Server die Übernahme ab. Steht sie schon
  * (dieselbe Aufnahme noch einmal in derselben Datenbank, LLH-1983), nimmt sie die vorhandene:
- * eine zweite Übernahme derselben Rufnamen lehnte der Server ab.
+ * eine zweite Übernahme derselben Rufnamen lehnte der Server ab. Mit `bis: 'unterwegs'` bleibt sie
+ * vor dem Eintreffen stehen (Dialog „Eintreffen“, LLH-2296).
  */
 async function einheitNachforderung(
   art: 'RTW' | 'KTW',
   bezeichnung: string,
   rufnamen: string[],
   uebernommen = 0,
+  bis: 'unterwegs' | 'eingetroffen' = 'eingetroffen',
 ): Promise<number> {
   const api = await apiAlsAdmin();
   const demo = await demoEinsatz(api);
@@ -225,7 +227,7 @@ async function einheitNachforderung(
     prioritaet: 'dringend',
   });
   await fuelle(api, 'post', `${basis}/resource-requests/${nf.id}/commitment`, { rufnamen });
-  for (const status of ['unterwegs', 'eingetroffen']) {
+  for (const status of bis === 'unterwegs' ? ['unterwegs'] : ['unterwegs', 'eingetroffen']) {
     await fuelle(api, 'post', `${basis}/resource-requests/${nf.id}/status`, { status });
   }
   if (uebernommen > 0) {
@@ -233,7 +235,7 @@ async function einheitNachforderung(
       nachforderung_id: nf.id,
       einheiten: rufnamen.slice(0, uebernommen).map((name) => ({ name })),
       typ_id: typ.id,
-      in_bereitstellungsraum: true,
+      br_id: raum!.id,
     });
   }
   await api.dispose();
@@ -333,7 +335,7 @@ test.describe(KAPITEL, () => {
 
   test('Board der Nachforderungen nach Stufe', async ({ page }) => {
     await nachforderungenOeffnen(page);
-    await expect(page.getByRole('button', { name: 'Eintreffen melden' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Eintreffen melden' }).first()).toBeVisible();
     await expect(page.locator('[data-lfh="board-ueberfaellig"]')).toContainText('1');
     await expect(karteZu(page, gesaet.rtw)).toContainText('überfällig');
     const eingetroffen = page.locator('[data-lfh="board-spalte"][data-stufe="eingetroffen"]');
@@ -421,15 +423,37 @@ test.describe(KAPITEL, () => {
       karteZu(page, id).getByRole('button', { name: 'Als Einheit übernehmen' }),
       dialog,
     );
-    // Vorbelegt: die Rufnamen der Zusage, der Typ aus der Art und der Haken für den Raum.
+    // Vorbelegt: die Rufnamen der Zusage, der Typ aus der Art und der Ziel-Raum als Verbleib.
     await expect(dialog).toContainText('Nachbarstadt 83-1');
     await expect(dialog).toContainText('Nachbarstadt 83-2');
     await expect(dialog.getByText('RTW', { exact: true })).toBeVisible();
-    await expect(
-      dialog.getByRole('checkbox', { name: 'In BR Parkplatz Stadion Nord eintragen' }),
-    ).toBeChecked();
+    await expect(dialog.getByText('Parkplatz Stadion Nord', { exact: true })).toBeVisible();
     await fokusWeg(page);
     await fotografiere(dialog, KAPITEL, 'nachforderung-einheit-uebernehmen');
+  });
+
+  test('Dialog „Eintreffen“ (LLH-2296)', async ({ page }) => {
+    const id = await einheitNachforderung(
+      'RTW',
+      'Zwei RTW für die Patientenablage Süd',
+      ['Nachbarstadt 84-1', 'Nachbarstadt 84-2'],
+      0,
+      'unterwegs',
+    );
+    await nachforderungenOeffnen(page);
+    const dialog = page.getByRole('dialog', { name: 'Eintreffen: 2× RTW' });
+    await dialogOeffnen(
+      page,
+      karteZu(page, id).getByRole('button', { name: 'Eintreffen melden' }),
+      dialog,
+    );
+    // Vorbelegt: „Einheiten“, die Rufnamen der Zusage, der Typ und der Ziel-Raum als Verbleib.
+    await expect(dialog.getByRole('radio', { name: 'Einheiten' })).toBeChecked();
+    await expect(dialog).toContainText('Nachbarstadt 84-1');
+    await expect(dialog.getByText('RTW', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Parkplatz Stadion Nord', { exact: true })).toBeVisible();
+    await fokusWeg(page);
+    await fotografiere(dialog, KAPITEL, 'nachforderung-eintreffen');
   });
 
   test('Karte mit übernommenen Einheiten', async ({ page }) => {
