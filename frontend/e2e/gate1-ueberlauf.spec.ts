@@ -818,8 +818,8 @@ function gate1RoutenKraefte(einsatzId: string): Gate1Route[] {
           ),
         vorbedingung: (p: Page) =>
           expect(
-            p.getByRole('button', { name: 'In Lagebericht übernehmen' }),
-            'Vorbedingung: ohne Schreibrecht keine Übernahme',
+            p.getByRole('button', { name: 'Lagevortrag anlegen' }),
+            'Vorbedingung: ohne Schreibrecht kein „Lagevortrag anlegen“',
           ).toHaveCount(0),
       },
     },
