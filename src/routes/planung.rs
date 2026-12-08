@@ -28,7 +28,7 @@ use crate::planung::repo::{
     self, BlockEingabe, Herkunft, KopfEingabe, KopfPatch, PostenEingabe, PostenPatch, Vorplanung,
 };
 use crate::planung::zugriff::{Planer, PlanungsZugriff};
-use crate::planung::{programm, uebernahme};
+use crate::planung::{kopie, programm, uebernahme};
 use crate::planung::{
     PlanungAnzeige, PlanungListeneintrag, PlanungPostenArt, PlanungUebernahmeErgebnis,
     PlanungUebernahmeVorschau, ABSCHNITT_MAX, BEZEICHNUNG_MAX, ORT_MAX, POSTEN_MAX,
@@ -749,6 +749,55 @@ pub async fn delete_programmpunkt(
     programm::loeschen(&state.pool, z.benutzer.org_id, z.planung_id, pid).await?;
     melde(&state, z.benutzer.org_id, z.planung_id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kopie (LLH-2299)
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanungKopieren {
+    bezeichnung: String,
+    /// Erster Tag der Kopie (`YYYY-MM-DD`, Zone der Organisation); fehlt = dieselben Zeiten.
+    #[serde(default)]
+    erster_tag: Option<String>,
+}
+
+/// POST /api/plans/{id}/copy — legt die Planung, auch eine übernommene, als neue Planung an
+/// (201, ganze Kopie): alles außer der Übernahme, wahlweise um ganze Tage verschoben
+/// (`planung::kopie`). Bezeichnung doppelt 409, ungültiger Tag oder Zeitraum außerhalb des
+/// Jahresbereichs 400.
+pub async fn kopieren(
+    State(state): State<AppState>,
+    z: PlanungsZugriff,
+    JsonBody(req): JsonBody<PlanungKopieren>,
+) -> Result<(StatusCode, Json<PlanungAnzeige>), AppError> {
+    let erster_tag = req
+        .erster_tag
+        .as_deref()
+        .map(|t| {
+            chrono::NaiveDate::parse_from_str(t.trim(), "%Y-%m-%d")
+                .map_err(|_| AppError::Validation("erster_tag: ungültiges Datum".into()))
+        })
+        .transpose()?;
+    let eingabe = kopie::KopieEingabe {
+        bezeichnung: support::pflicht_max(&req.bezeichnung, "bezeichnung", BEZEICHNUNG_MAX)?,
+        erster_tag,
+    };
+    let id = kopie::kopieren(
+        &state.pool,
+        z.benutzer.org_id,
+        z.benutzer.id,
+        z.planung_id,
+        &eingabe,
+    )
+    .await?;
+    melde(&state, z.benutzer.org_id, id);
+    Ok((
+        StatusCode::CREATED,
+        Json(repo::load(&state.pool, z.benutzer.org_id, id, chrono::Utc::now()).await?),
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------

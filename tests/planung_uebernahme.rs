@@ -1135,3 +1135,139 @@ async fn ohne_modul_abschnitte_bleibt_der_hinweis() {
         [("Streife 1".to_string(), None)]
     );
 }
+
+/// LLH-2299: „Als Kopie anlegen“. Eine übernommene Planung wird als offene Kopie angelegt, um
+/// ganze Tage verschoben (Uhrzeit in der Zone der Organisation bleibt) und mit allem, was sie
+/// trägt; die Kopie lässt sich wieder übernehmen, mit neuen Helfern.
+#[tokio::test]
+async fn kopie_einer_uebernommenen_planung_ist_offen_verschoben_und_wieder_uebernehmbar() {
+    let app = setup().await;
+    let admin = admin(&app).await;
+    let (p, mia) = kleine_planung(&app, &admin, "Konzert").await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}/agenda-items"),
+        json!({"bezeichnung": "Einlass", "zeitpunkt_at": "2027-03-13 17:00:00"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, ergebnis) = uebernehmen(&app, &admin, p, json!({"ziel": {"art": "neu"}})).await;
+    assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    let quelle = get(&app, &admin, &format!("{PFAD}/{p}")).await;
+
+    // Sa 13.03.2027 → Sa 11.03.2028, beide Winterzeit: dieselbe UTC-Uhrzeit.
+    let (s, kopie) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/{p}/copy"),
+        json!({"bezeichnung": "Konzert 2028", "erster_tag": "2028-03-11"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{kopie}");
+    let k = kopie["kopf"]["id"].as_i64().unwrap();
+    assert_ne!(k, p);
+    assert!(
+        kopie["kopf"].get("uebernahme").is_none(),
+        "Kopie ist offen: {kopie}"
+    );
+    assert_eq!(kopie["kopf"]["bezeichnung"], "Konzert 2028");
+    assert_eq!(kopie["kopf"]["von"], "2028-03-11 08:00:00");
+    assert_eq!(kopie["kopf"]["bis"], "2028-03-11 23:00:00");
+    assert_eq!(kopie["posten"][0]["bezeichnung"], "Streife 2", "{kopie}");
+    assert_eq!(kopie["posten"][0]["soll_anzahl"], 2, "{kopie}");
+    let block = &kopie["bloecke"][0];
+    assert_eq!(block["von"], "2028-03-11 14:00:00", "{block}");
+    assert_eq!(block["bis"], "2028-03-11 17:00:00", "{block}");
+    let personen = block["personen"].as_array().unwrap();
+    assert_eq!(personen.len(), 2, "{block}");
+    let nora = &kopie["helfer"][0];
+    assert_eq!(nora["name"], "Nora Exempel");
+    assert_ne!(nora["id"], quelle["helfer"][0]["id"], "neuer Helfer");
+    assert!(personen.iter().any(|x| x["personal_id"] == mia), "{block}");
+    assert!(
+        personen.iter().any(|x| x["helfer_id"] == nora["id"]),
+        "eingeteilt ist der neue Helfer: {block}"
+    );
+    assert_eq!(kopie["programmpunkte"][0]["bezeichnung"], "Einlass");
+    assert_eq!(
+        kopie["programmpunkte"][0]["zeitpunkt_at"],
+        "2028-03-11 17:00:00"
+    );
+    // Die Quelle bleibt, wie sie ist.
+    assert_eq!(get(&app, &admin, &format!("{PFAD}/{p}")).await, quelle);
+
+    let (s, ergebnis) = uebernehmen(&app, &admin, k, json!({"ziel": {"art": "neu"}})).await;
+    assert_eq!(s, StatusCode::OK, "{ergebnis}");
+    assert_eq!(ergebnis["zaehlung"]["helfer_neu"], 1, "{ergebnis}");
+    assert_eq!(ergebnis["zaehlung"]["bloecke_neu"], 1, "{ergebnis}");
+}
+
+/// Ohne ersten Tag behält die Kopie die Zeiten. Bezeichnung doppelt 409, ein ungültiger Tag 400,
+/// ohne Recht 403, eine fremde oder unbekannte Planung 404.
+#[tokio::test]
+async fn kopie_ohne_tag_grenzen_und_rechte() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = admin(&app).await;
+    let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
+    let pfad = format!("{PFAD}/{p}/copy");
+
+    let (s, kopie) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "Konzert (Kopie)"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{kopie}");
+    assert_eq!(kopie["kopf"]["von"], "2027-03-13 08:00:00");
+    assert_eq!(kopie["bloecke"][0]["von"], "2027-03-13 14:00:00");
+
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "konzert (kopie)"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "Konzert X", "erster_tag": "13.03.2028"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let (s, v) = post(&app, &admin, &pfad, json!({"bezeichnung": "  "})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "Konzert 2300", "erster_tag": "2300-03-13"}),
+    )
+    .await;
+    assert_eq!(
+        s,
+        StatusCode::BAD_REQUEST,
+        "außerhalb des Jahresbereichs: {v}"
+    );
+
+    benutzer_anlegen(&app, &admin, "beobachter", "keine").await;
+    let beob = login_cookie(&app, "beobachter", "beobachterpw1").await;
+    let (s, _) = post(&app, &beob, &pfad, json!({"bezeichnung": "Konzert Y"})).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    fremde_org_anlegen(&pool, "Andere", "fremd", "fremdpw12", "fuehrungskraft").await;
+    let fremd = login_cookie(&app, "fremd", "fremdpw12").await;
+    let (s, _) = post(&app, &fremd, &pfad, json!({"bezeichnung": "Konzert Z"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = post(
+        &app,
+        &admin,
+        &format!("{PFAD}/999999/copy"),
+        json!({"bezeichnung": "Konzert Z"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}
