@@ -2793,6 +2793,34 @@ describe('UeberblickPage Startliste „Einsatz starten“ (LLH-1815)', () => {
     );
   });
 
+  // Jeder Sprung führt in eine Erfassung, die der Server nur mit dem Recht dort annimmt
+  // (LLH-2525): eine eigene Rolle sieht den Punkt dann gesperrt mit Grund statt eines Sprungs.
+  it('eigene Rolle nur mit Schreibrecht in Einsatzabschnitte: die übrigen Punkte gesperrt mit Grund', async () => {
+    stelleBereit(leer, [
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json({
+          ...einsatz,
+          meine_rolle: 'beobachter',
+          meine_rechte: ['module:einsatzabschnitte:write'],
+        }),
+      ),
+    ]);
+    rendern();
+    const p = await screen.findByRole('region', { name: 'Einsatz starten' });
+    expect(
+      within(p)
+        .getAllByRole('link')
+        .map((x) => x.getAttribute('href')),
+    ).toEqual(['/einsaetze/1/einsatzabschnitte?neu=1']);
+    for (const s of ['einsatzort', 'einsatzleiter', 'kraefte', 'lage']) {
+      expect(punkt(s), s).toHaveAttribute('data-zustand', 'gesperrt');
+    }
+    expect(punkt('einsatzort')).toHaveTextContent('ohne Recht „Kopfdaten und Einstellungen“');
+    expect(punkt('einsatzleiter')).toHaveTextContent('ohne Recht „Kopfdaten und Einstellungen“');
+    expect(punkt('kraefte')).toHaveTextContent('ohne Schreibrecht in Einheiten');
+    expect(punkt('lage')).toHaveTextContent(/ohne Erfassungsrecht in /);
+  });
+
   it('erledigte Punkte tragen Haken und Wert, ohne Sprung; der Ort ohne Koordinate „nicht verortet“', async () => {
     stelleBereit({ ...volleDaten }, [
       http.get('/api/incidents/1', () =>
