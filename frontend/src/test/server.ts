@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { SitzungsBenutzer } from '../auth/identitaet';
 import { freigabenFixture } from './fixtures';
+import { mitgelieferteRollen } from './rechte';
 
 /** `/api/auth/me` mit einem angemeldeten Benutzer — für `server.use(...)`. */
 export function meHandler(benutzer: SitzungsBenutzer) {
@@ -269,6 +270,12 @@ export const server = setupServer(
    * beim Mount ab. Tests mit Katalog überschreiben per `server.use()` oder ersetzen den Hook.
    */
   http.get('/api/command-roles', () => HttpResponse.json([])),
+  /**
+   * Einsatzrollen der Organisation (LLH-2282) — die vier mitgelieferten als Default; die
+   * Rollenauswahl im Reiter „Zugriff“ liest sie. Tests mit eigenen Rollen überschreiben per
+   * `server.use()`.
+   */
+  http.get('/api/incident-roles', () => HttpResponse.json(mitgelieferteRollen())),
   /**
    * Mitglieder eines Einsatzes — leer als Default. Die Erwähnungsvorschläge im Chat-Eingabefeld
    * fragen sie beim Mount ab; ohne Handler scheitert der Abruf an der Leitung, und die Seite

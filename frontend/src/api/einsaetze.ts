@@ -96,14 +96,25 @@ export interface FuehrungsstelleUpdate {
   fuehrungsstelle: string | null;
 }
 
+/**
+ * Die Rolle, die ein Mitglied bekommt (LLH-2282): eine mitgelieferte über ihren Schlüssel oder
+ * eine eigene über ihre ID. Der Server nimmt `rolle_id` vor `einsatz_rolle`.
+ */
+export type RollenWahl = { einsatz_rolle: EinsatzRolle } | { rolle_id: number };
+
+/**
+ * Rolle und Führungsstelle eines Mitglieds setzen. Auch wer nur die Führungsstelle ändert, schickt
+ * die Rolle mit, die das Mitglied hat: bei einer eigenen Rolle deren ID, sonst ersetzte die
+ * Grundstufe sie.
+ */
 export function setzeMitglied(
   id: number,
   benutzerId: number,
-  rolle: EinsatzRolle,
+  wahl: RollenWahl,
   stelle?: FuehrungsstelleUpdate,
 ): Promise<MitgliedAnzeige[]> {
   return apiSend<MitgliedAnzeige[]>(`/api/incidents/${id}/members/${benutzerId}`, 'PUT', {
-    einsatz_rolle: rolle,
+    ...wahl,
     ...(stelle ?? {}),
   });
 }

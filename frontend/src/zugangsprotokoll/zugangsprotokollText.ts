@@ -1,6 +1,7 @@
 import type { AdminAktion, AnmeldeEreignis, Anmeldeweg, ZugangsAngaben } from '../api/types';
 import { scopeText } from '../api/anbindungen';
 import {
+  EINSATZ_RECHT,
   ORG_ROLLE,
   ROLLE_IN_ORG_FELD,
   ROLLE_IN_VERWALTUNG_FELD,
@@ -236,12 +237,14 @@ export function instanzText(a: ZugangsAngaben): string | undefined {
 }
 
 /**
- * Bestätigtes Deaktivieren der letzten aktiven Einsatzleitung (LLH-2247): die Einsätze im Stand
- * dieses Moments, „Letzte Einsatzleitung in: #12 Hochwasser“. `undefined` ohne Einsatz.
+ * Bestätigtes Deaktivieren der letzten aktiven Person, die den Zugriff verwalten darf (LLH-2247;
+ * seit LLH-2282 nach dem Recht): die Einsätze im Stand dieses Moments, „Letzte Person mit „Zugriff
+ * verwalten“ in: #12 Hochwasser“. `undefined` ohne Einsatz.
  */
 export function einsatzleitungText(a: ZugangsAngaben): string | undefined {
   if (!a.einsaetze?.length) return undefined;
-  return `Letzte Einsatzleitung in: ${a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ')}`;
+  const einsaetze = a.einsaetze.map((e) => `#${e.id} ${e.name}`).join(', ');
+  return `Letzte Person mit „${EINSATZ_RECHT['incident:members']}“ in: ${einsaetze}`;
 }
 
 /**

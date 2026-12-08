@@ -1,4 +1,4 @@
-import type { EinsatzRolle } from '../api/types';
+import type { EinsatzRolle, IncidentRole, PermissionCatalog } from '../api/types';
 import { MODUL_KEYS, istModulAusblendbar } from '../einsatz/modulRegistry';
 import { EINSATZ_RECHTE, ERFASSBARE_MODULE, modulRecht } from '../einsatz/rechte';
 
@@ -31,4 +31,56 @@ export function rechteFuer(rolle: EinsatzRolle | string | null | undefined): str
 /** Ein gekoppeltes Gerät: die Rechte der geliehenen Rolle ohne `incident:leadership`. */
 export function geraeteRechteFuer(rolle: EinsatzRolle): string[] {
   return rechteFuer(rolle).filter((r) => r !== 'incident:leadership');
+}
+
+/** Namen der mitgelieferten Rollen wie am Server (`name_mitgeliefert`, `routes/einsatzrolle.rs`). */
+const NAMEN: Record<EinsatzRolle, string> = {
+  einsatzleitung: 'Einsatzleitung',
+  fuehrungspersonal: 'Führungspersonal',
+  mitarbeit: 'Mitarbeit',
+  beobachter: 'Beobachter',
+};
+
+/** Die vier mitgelieferten Rollen, wie `GET /api/incident-roles` sie zuerst liefert. */
+export function mitgelieferteRollen(): IncidentRole[] {
+  return (Object.keys(NAMEN) as EinsatzRolle[]).map((rolle) => ({
+    builtin: rolle,
+    name: NAMEN[rolle],
+    permissions: rechteFuer(rolle),
+    catalog_outdated: false,
+    summary: rolle === 'beobachter' ? 'liest nur' : `Zusammenfassung ${NAMEN[rolle]}`,
+  }));
+}
+
+/** Eine eigene Rolle der Organisation. */
+export function eigeneRolle(over: Partial<IncidentRole> = {}): IncidentRole {
+  return {
+    id: 5,
+    name: 'S2 Lage',
+    description: 'Lage führen, Rest lesen',
+    permissions: ['module:lagekarte:write'],
+    catalog_outdated: false,
+    summary: 'schreibt in 1 Modul',
+    ...over,
+  };
+}
+
+/** Der Rechtekatalog wie `GET /api/incident-roles/catalog` (Spiegel von `katalog()`). */
+export function rechteKatalog(): PermissionCatalog {
+  const module = MODUL_KEYS.filter(istModulAusblendbar).flatMap((m) => [
+    ...((ERFASSBARE_MODULE as readonly string[]).includes(m)
+      ? [{ key: modulRecht(m, 'record'), module: m, level: 'record' }]
+      : []),
+    { key: modulRecht(m, 'write'), module: m, level: 'write' },
+  ]);
+  const einsatz = (keys: readonly string[]) => keys.map((key) => ({ key }));
+  return {
+    version: 1,
+    groups: [
+      { key: 'module', permissions: module },
+      { key: 'incident_admin', permissions: einsatz(EINSATZ_RECHTE.slice(0, 6)) },
+      { key: 'closing_privacy', permissions: einsatz(EINSATZ_RECHTE.slice(6, 10)) },
+      { key: 'leadership', permissions: einsatz(EINSATZ_RECHTE.slice(10)) },
+    ],
+  };
 }

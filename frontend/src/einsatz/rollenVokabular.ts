@@ -57,6 +57,30 @@ export const EINSATZ_RECHT: Record<EinsatzRecht, string> = {
   'incident:command': 'Führung übergeben und übernehmen',
 };
 
+/**
+ * Gruppen des Rechtekatalogs (Schlüssel `PermissionGroup.key`, `katalog()` in
+ * `src/einsatz/recht.rs`): Kopf der Matrix bzw. Knoten im Rechtebaum der Seite „Einsatzrollen“.
+ */
+export const RECHTE_GRUPPE: Record<string, string> = {
+  module: 'Module',
+  incident_admin: 'Einsatz verwalten',
+  closing_privacy: 'Abschluss und Datenschutz',
+  leadership: 'Führung',
+};
+
+/** Spalten der Matrix: Lesen ist vorerst kein Recht (immer an), dann die beiden Stufen. */
+export const MODUL_STUFE_NAME: Record<ModulStufe | 'read', string> = {
+  read: 'Lesen',
+  record: 'Erfassen',
+  write: 'Schreiben',
+};
+
+/** Wer ein Recht auf den Einsatz trägt, als Satzteil: „wer „Zugriff verwalten“ darf“. Für Texte,
+ *  die früher eine Rolle nannten (LLH-2282): eine eigene Rolle kann jedes Recht tragen. */
+export function werDarf(recht: EinsatzRecht): string {
+  return `wer „${EINSATZ_RECHT[recht]}“ darf`;
+}
+
 /** Grund „Nur Ansicht“, wenn ein Recht auf den Einsatz fehlt: „ohne Recht „Geräte koppeln““. */
 export function ohneRecht(recht: EinsatzRecht): string {
   return `ohne Recht „${EINSATZ_RECHT[recht]}“`;

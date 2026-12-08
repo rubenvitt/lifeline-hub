@@ -177,24 +177,6 @@ export function mitgliedFuehrt(mitglied: MitgliedRechte): boolean {
   return mitglied.rechte.includes('incident:leadership');
 }
 
-/**
- * Was eine MITGELIEFERTE Rolle trägt, solange die Rollenauswahl nur diese vier anbietet (bis
- * Task 9 von LLH-2282 die Rechte jeder wählbaren Rolle aus `/api/incident-roles` liefert): ob die
- * gewählte Rolle zur Führung gehört bzw. den Zugriff verwaltet. Spiegel von `mitgeliefert` in
- * `src/einsatz/recht.rs`, nur für die Auswahl vor dem Speichern; danach zählen die Rechte, die der
- * Server am Mitglied zurückgibt.
- */
-export function mitgelieferteRolleFuehrt(rolle: EinsatzRolleSchluessel): boolean {
-  return rolle === 'einsatzleitung' || rolle === 'fuehrungspersonal';
-}
-
-/** Siehe {@link mitgelieferteRolleFuehrt}: nur die Einsatzleitung verwaltet den Zugriff. */
-export function mitgelieferteRolleVerwaltetZugriff(rolle: EinsatzRolleSchluessel): boolean {
-  return rolle === 'einsatzleitung';
-}
-
-type EinsatzRolleSchluessel = NonNullable<EinsatzAnzeige['meine_rolle']>;
-
 /** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
     nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob den Zugriff wirklich
     niemand Aktives mehr verwaltet, prüft der Aufrufer an der Mitgliederliste

@@ -18,6 +18,7 @@ import HelferGeraeteTab from '../stammdaten/HelferGeraeteTab';
 import { useBeantragtZahl } from '../stammdaten/useHelferGeraete';
 import SprechgruppenTab from '../stammdaten/SprechgruppenTab';
 import FuehrungsfunktionenTab from '../stammdaten/FuehrungsfunktionenTab';
+import EinsatzrollenTab from './einsatzrollen/EinsatzrollenTab';
 import UnterkunftRichtwerteTab from '../stammdaten/UnterkunftRichtwerteTab';
 import AnzeigeEinstellungen from '../pages/einstellungen/AnzeigeEinstellungen';
 import EinsatzDefaults from '../pages/einstellungen/EinsatzDefaults';
@@ -101,6 +102,8 @@ export const adminGruppen: AdminGruppe[] = [
         label: 'Führungsfunktionen',
         element: <FuehrungsfunktionenTab />,
       },
+      // LLH-2282: Einsatzrollen mit Rechtematrix; die eigenen stehen im Reiter „Zugriff“ zur Wahl.
+      { key: 'einsatzrollen', label: 'Einsatzrollen', element: <EinsatzrollenTab /> },
       // LLH-1520: Richtwerte des Unterkunftsrechners; ein Einsatz überschreibt sie einzeln.
       { key: 'unterkunft', label: 'Unterkunft', element: <UnterkunftRichtwerteTab /> },
     ],

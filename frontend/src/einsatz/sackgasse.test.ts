@@ -4,13 +4,13 @@ import { sackgasseBeiFehler } from './sackgasse';
 
 const KEIN_ZUGRIFF = {
   titel: 'Kein Zugriff auf diesen Einsatz',
-  hinweis: 'Zugriff vergibt die Einsatzleitung dieses Einsatzes.',
+  hinweis: 'Zugriff vergibt, wer in diesem Einsatz „Zugriff verwalten“ darf.',
   wiederholbar: false,
   gesperrt: true,
 };
 
 describe('sackgasseBeiFehler (LLH-1819)', () => {
-  it('403 kein_mitglied nennt die Einsatzleitung und bietet keinen Neuversuch', () => {
+  it('403 kein_mitglied nennt, wer Zugriff vergibt, und bietet keinen Neuversuch', () => {
     const e = new ApiError(403, 'Keine Berechtigung', { grund: 'kein_mitglied' });
     expect(sackgasseBeiFehler(e)).toEqual(KEIN_ZUGRIFF);
   });

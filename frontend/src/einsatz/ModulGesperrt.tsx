@@ -8,6 +8,7 @@ import Textstufe from '../components/instrument/Textstufe';
 import type { PlatzhalterRueckweg } from '../components/Platzhalter';
 import { flaeche } from '../theme/tokens';
 import { KEINE_BERECHTIGUNG, type ModulEintrag } from './modulRegistry';
+import { werDarf } from './rollenVokabular';
 
 interface Props {
   modul: ModulEintrag;
@@ -27,11 +28,15 @@ interface Props {
   einsatzleitung?: string[];
 }
 
-/** Wer die Freigabe erteilt (LLH-1819); ohne Namen ein Satz statt einer leeren Aufzählung. */
+/**
+ * Wer die Freigabe erteilt (LLH-1819); ohne Namen ein Satz statt einer leeren Aufzählung. Nach dem
+ * Recht, nicht nach einer Rolle (LLH-2282): eine eigene Rolle kann es tragen.
+ */
 function ansprechpartnerZeile(einsatzleitung: string[] | undefined): string {
+  const wer = `Freigabe erteilt, ${werDarf('incident:modules')}`;
   return einsatzleitung && einsatzleitung.length > 0
-    ? `Freigabe erteilt die Einsatzleitung: ${einsatzleitung.join(', ')}`
-    : 'Freigabe erteilt die Einsatzleitung.';
+    ? `${wer}: ${einsatzleitung.join(', ')}`
+    : `${wer}.`;
 }
 
 /**

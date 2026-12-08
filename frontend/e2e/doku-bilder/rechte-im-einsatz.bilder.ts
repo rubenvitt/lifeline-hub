@@ -44,7 +44,9 @@ test.describe(KAPITEL, () => {
     const rolle = zugriff.getByRole('combobox', { name: 'Rolle von Lea Probe' });
     await expect(rolle).toBeVisible();
     await zeigtWahl(rolle, 'Führungspersonal');
-    await expect(zugriff.getByText('Gesperrt: letzte Einsatzleitung')).toBeVisible();
+    await expect(
+      zugriff.getByText('Gesperrt: letzte Person mit „Zugriff verwalten“'),
+    ).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(0, 0);
     await fotografiere(zugriff, KAPITEL, 'zugriff');

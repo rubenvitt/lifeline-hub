@@ -47,6 +47,7 @@ import {
 import { EIGENES_KONTO, LETZTER_ADMIN } from '../stammdaten/rechteText';
 import { rollenOptionen, rollenOptionRender } from '../einsatz/rollenOption';
 import {
+  EINSATZ_RECHT,
   kontoRollenNamen,
   ORG_ROLLE,
   ROLLE_IN_ORG_FELD,
@@ -119,7 +120,8 @@ export default function BenutzerPage() {
   const [zweitfaktorVon, setZweitfaktorVon] = useState<BenutzerAnzeige | null>(null);
   // Die Rückfrage vor dem Deaktivieren des letzten Schlüsselhalters (LLH-1605).
   const [deaktivierenVon, setDeaktivierenVon] = useState<BenutzerAnzeige | null>(null);
-  // Rückfrage, wenn das Konto die letzte aktive Einsatzleitung laufender Einsätze ist (LLH-2198):
+  // Rückfrage, wenn das Konto als letzte aktive Person laufender Einsätze den Zugriff verwalten darf
+  // (LLH-2198, seit LLH-2282 nach dem Recht):
   // der Server nennt die Einsätze im 409, bestätigt wird mit einem zweiten Aufruf.
   const [leitungRueckfrage, setLeitungRueckfrage] = useState<{
     id: number;
@@ -783,14 +785,15 @@ export default function BenutzerPage() {
         <SpeicherFehler fehler={deaktivieren.error} titel="Nicht deaktiviert" />
       </Modal>
 
-      {/* Letzte aktive Einsatzleitung (LLH-2198): der Server hat abgelehnt und die Einsätze
-          genannt; „Trotzdem deaktivieren“ sendet mit Bestätigung. Danach kann ein Admin dort eine
-          neue Einsatzleitung bestimmen (Einsatz → Einstellungen → Zugriff). */}
+      {/* Letzte aktive Person mit „Zugriff verwalten“ (LLH-2198, LLH-2282): der Server hat
+          abgelehnt und die Einsätze genannt; „Trotzdem deaktivieren“ sendet mit Bestätigung.
+          Danach kann ein Admin dort eine neue Einsatzleitung bestimmen (Einsatz → Einstellungen →
+          Zugriff). */}
       <Modal
         open={leitungRueckfrage !== null}
         title={
           leitungRueckfrage
-            ? `${nameVon(leitungRueckfrage.id)} ist die letzte aktive Einsatzleitung`
+            ? `${nameVon(leitungRueckfrage.id)} ist die letzte Person mit „${EINSATZ_RECHT['incident:members']}“`
             : ''
         }
         okText="Trotzdem deaktivieren"
@@ -812,12 +815,12 @@ export default function BenutzerPage() {
         {leitungRueckfrage && (
           <>
             <p>
-              Laufende Einsätze ohne weitere aktive Einsatzleitung:{' '}
+              Laufende Einsätze ohne weitere aktive Person, die den Zugriff verwalten darf:{' '}
               {leitungRueckfrage.einsaetze.map((e) => e.name).join(', ')}.
             </p>
             <p>
-              Danach hat dort niemand die Einsatzleitung. Ein Admin kann sie im Einsatz unter
-              Einstellungen → Zugriff neu bestimmen.
+              Danach verwaltet dort niemand den Zugriff. Ein Admin kann im Einsatz unter
+              Einstellungen → Zugriff eine Einsatzleitung bestimmen.
             </p>
           </>
         )}

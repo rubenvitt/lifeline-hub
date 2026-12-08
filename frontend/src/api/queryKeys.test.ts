@@ -908,6 +908,8 @@ describe('ORG_STREAM_EVENTS (LFH-734)', () => {
         'bereitschaft',
         'externe-stellen',
         'fuehrungsfunktionen',
+        // Einsatzrollen mit ihren Rechten (LLH-2282).
+        'einsatzrollen',
         'schichtmodelle',
         // Richtwerte des Unterkunftsrechners (LLH-1520).
         'unterkunft-richtwerte',

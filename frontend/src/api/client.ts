@@ -245,8 +245,9 @@ export const GRUND_NICHT_MEHR_LESBAR = 'nicht_mehr_lesbar';
 export const GRUND_VERALTET = 'veraltet';
 
 /**
- * `grund` des 409 beim Deaktivieren eines Kontos, das letzte aktive Einsatzleitung laufender
- * Einsätze ist (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198).
+ * `grund` des 409 beim Deaktivieren eines Kontos, das als letzte aktive Person laufender Einsätze
+ * den Zugriff verwalten darf (`src/error.rs`, `GRUND_LETZTE_EINSATZLEITUNG`, LLH-2198; seit LLH-2282
+ * nach dem Recht `incident:members`, der Wire-Name bleibt).
  */
 export const GRUND_LETZTE_EINSATZLEITUNG = 'letzte_einsatzleitung';
 

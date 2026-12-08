@@ -9,11 +9,13 @@ import {
   ladeMitglieder,
   setzeMitglied,
   type FuehrungsstelleUpdate,
+  type RollenWahl,
 } from '../api/einsaetze';
+import { loadEinsatzrollen } from '../api/einsatzrollen';
 import { EinWertAuswahl, letzterWert } from '../fuehrung/EinWertAuswahl';
 import { dekodiere, kodiere } from '../fuehrung/funktionsOptionenKern';
 import { useFunktionsVorschlaege } from '../fuehrung/useFunktionsVorschlaege';
-import { einsatzKeys } from '../api/queryKeys';
+import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import KatalogTabelle, { type KatalogSpalte } from '../components/KatalogTabelle';
 import { useViewport } from '../components/useViewport';
 import { nachText, nachZahl } from '../components/katalogVergleich';
@@ -35,15 +37,16 @@ import { SeitenFehler } from '../components/SeitenZustand';
 import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
 import { useAuth } from '../auth/AuthContext';
 import { LETZTE_EINSATZLEITUNG_TEXT } from '../stammdaten/rechteText';
-import { EINSATZ_ROLLE_OPTIONEN } from '../einsatz/einsatzRolle';
-import { ROLLEN_LISTE_SCHMAL, rollenOptionRender } from '../einsatz/rollenOption';
-import { ROLLE_IM_EINSATZ_FELD } from '../einsatz/rollenVokabular';
+import { EINSATZ_ROLLE_LABELS, EINSATZ_ROLLE_OPTIONEN } from '../einsatz/einsatzRolle';
 import {
-  mitgelieferteRolleFuehrt,
-  mitgelieferteRolleVerwaltetZugriff,
-  mitgliedFuehrt,
-  mitgliedVerwaltetZugriff,
-} from '../einsatz/schreibrecht';
+  ROLLEN_LISTE_SCHMAL,
+  einsatzRollenOptionen,
+  einsatzRollenWert,
+  rollenOptionRender,
+  type EinsatzRollenOption,
+} from '../einsatz/rollenOption';
+import { EINSATZ_RECHT, ROLLE_IM_EINSATZ_FELD } from '../einsatz/rollenVokabular';
+import { mitgliedFuehrt, mitgliedVerwaltetZugriff } from '../einsatz/schreibrecht';
 import { anzahl } from '../anzeige/anzahl';
 
 /** Rang einer Einsatzrolle: kleiner ist stärker. Herabstufen heißt, der Rang wächst. */
@@ -56,19 +59,25 @@ const RANG: Record<EinsatzRolle, number> = {
 
 /**
  * Ein gewählter, noch nicht bestätigter Rollenwechsel: die eigene Herabstufung (LFH-966) und/oder
- * das Ende einer Führungsfunktion (LLH-2064). `funktion` trägt deren Anzeige, `name` die Person.
+ * das Ende einer Führungsfunktion (LLH-2064). `rolle` ist der Name der gewählten Rolle für die
+ * Texte, `funktion` die Anzeige der Funktion, `name` die Person.
  */
 type Herabstufung = {
   benutzerId: number;
-  rolle: EinsatzRolle;
+  wahl: RollenWahl;
+  rolle: string;
   eigene: boolean;
   funktion?: string;
   name: string;
 };
 
-/** Die Anzeige einer Rolle in Texten, etwa „Mitarbeit“. */
-const rollenLabel = (rolle: EinsatzRolle) =>
-  EINSATZ_ROLLE_OPTIONEN.find((r) => r.value === rolle)?.label ?? rolle;
+/** Der Name der Rolle eines Mitglieds: eine eigene mit ihrem Namen, sonst die mitgelieferte. */
+const rollenName = (m: MitgliedAnzeige): string =>
+  m.rolle_name ?? EINSATZ_ROLLE_LABELS[m.einsatz_rolle];
+
+/** Die Rolle, die ein Mitglied hat, als Wahl für den Server (Führungsstelle ändern, LLH-2282). */
+const bisherigeWahl = (m: MitgliedAnzeige): RollenWahl =>
+  m.rolle_id != null ? { rolle_id: m.rolle_id } : { einsatz_rolle: m.einsatz_rolle };
 
 /** Der Filterwert der Rolle eines Mitglieds: eine eigene Rolle mit ihrem Namen (LLH-2282), sonst
  *  der Schlüssel der mitgelieferten. */
@@ -151,7 +160,7 @@ function FuehrungsstelleModal({
         extra={
           fuehrt
             ? 'Führungsfunktion im Einsatz und erster Vorschlag für den ETB-Rufnamen'
-            : 'Mitarbeit und Beobachter tragen keine Führungsfunktion. Die Angabe ist nur der erste Vorschlag für den ETB-Rufnamen.'
+            : `Ohne das Recht „${EINSATZ_RECHT['incident:leadership']}“ keine Führungsfunktion. Die Angabe ist nur der erste Vorschlag für den ETB-Rufnamen.`
         }
       >
         <EinWertAuswahl
@@ -194,12 +203,12 @@ export default function MitgliederAbschnitt({
   const grundPraefix = useId();
   const [herabstufung, setHerabstufung] = useState<Herabstufung | null>(null);
   const [neuerBenutzer, setNeuerBenutzer] = useState<number | undefined>();
-  const [neueRolle, setNeueRolle] = useState<EinsatzRolle>('fuehrungspersonal');
+  const [neueRolle, setNeueRolle] = useState<string>('fuehrungspersonal');
   const [stelleZiel, setStelleZiel] = useState<StellenZiel | null>(null);
 
   const stelleSetzen = useMutation({
     mutationFn: ({ mitglied, wert }: { mitglied: StellenZiel; wert: FuehrungsstelleUpdate }) =>
-      setzeMitglied(mitglied.einsatzId, mitglied.benutzer_id, mitglied.einsatz_rolle, wert),
+      setzeMitglied(mitglied.einsatzId, mitglied.benutzer_id, bisherigeWahl(mitglied), wert),
     onSuccess: (liste, { mitglied }) => {
       qc.setQueryData(einsatzKeys.mitglieder(mitglied.einsatzId), liste);
       void qc.invalidateQueries({ queryKey: einsatzKeys.einsatz(mitglied.einsatzId) });
@@ -254,9 +263,22 @@ export default function MitgliederAbschnitt({
   const auswahlNeuLaden = () =>
     void qc.invalidateQueries({ queryKey: einsatzKeys.mitgliedAuswahl(einsatzId) });
 
+  /*
+   * Die wählbaren Rollen (LLH-2282): mitgelieferte und eigene der Organisation, mit ihren Rechten.
+   * Nur wer den Zugriff verwaltet, wählt; sonst steht die Rolle des Mitglieds als Name da.
+   */
+  const rollenQuery = useQuery({
+    queryKey: globalKeys.einsatzrollen(),
+    queryFn: loadEinsatzrollen,
+    enabled: darfVerwalten,
+  });
+  const rollenOptionen = einsatzRollenOptionen(rollenQuery.data);
+  const optionZu = (wert: string): EinsatzRollenOption | undefined =>
+    rollenOptionen.find((o) => o.value === wert);
+
   const setzen = useMutation({
-    mutationFn: (v: { benutzerId: number; rolle: EinsatzRolle }) =>
-      setzeMitglied(einsatzId, v.benutzerId, v.rolle),
+    mutationFn: (v: { benutzerId: number; wahl: RollenWahl }) =>
+      setzeMitglied(einsatzId, v.benutzerId, v.wahl),
     onSuccess: (liste, v) => {
       const warMitglied = qc
         .getQueryData<MitgliedAnzeige[]>(einsatzKeys.mitglieder(einsatzId))
@@ -278,7 +300,7 @@ export default function MitgliederAbschnitt({
    * Grund steht im Paneel über der Tabelle, bis zum nächsten Absenden. Beide Mutationen teilen
    * diesen einen Hinweis, deshalb räumt jede beim Absenden den Fehler der anderen.
    */
-  const rolleSetzen = (v: { benutzerId: number; rolle: EinsatzRolle }) => {
+  const rolleSetzen = (v: { benutzerId: number; wahl: RollenWahl }) => {
     entfernen.reset();
     setzen.mutate(v);
   };
@@ -304,27 +326,31 @@ export default function MitgliederAbschnitt({
    * Die eigene Herabstufung fragt nach (LFH-966, Linie aus LFH-343): verliert man mit der neuen
    * Rolle das Recht, den Zugriff zu verwalten (`incident:members`, LLH-2282), kann man sie nicht
    * selbst zurückholen, auch kein System-Admin (der Server fragt allein die Mitgliedschaft,
-   * LFH-1118). Kein Rückfragebedarf, wenn das Recht bleibt, oder in fremden Zeilen.
+   * LFH-1118). Kein Rückfragebedarf, wenn das Recht bleibt, oder in fremden Zeilen. Was die
+   * gewählte Rolle trägt, sagen ihre Rechte aus `GET /api/incident-roles`; sind sie (noch) nicht
+   * geladen, fragt die Auswahl vorsichtshalber nach.
    */
-  const rolleWaehlen = (m: MitgliedAnzeige, rolle: EinsatzRolle) => {
+  const rolleWaehlen = (m: MitgliedAnzeige, wert: string) => {
+    const option = optionZu(wert);
+    if (!option) return;
+    const rechte = { rechte: option.rechte ?? [] };
     const eigene =
-      m.benutzer_id === ich?.id &&
-      mitgliedVerwaltetZugriff(m) &&
-      !mitgelieferteRolleVerwaltetZugriff(rolle);
+      m.benutzer_id === ich?.id && mitgliedVerwaltetZugriff(m) && !mitgliedVerwaltetZugriff(rechte);
     // Verlässt ein Mitglied mit Funktion die Führung, wird sie zur Bezeichnung (LLH-2064): vorher
     // fragen, in EINER Bestätigung mit der eigenen Herabstufung.
-    const funktionEndet = m.fuehrungsfunktion != null && !mitgelieferteRolleFuehrt(rolle);
+    const funktionEndet = m.fuehrungsfunktion != null && !mitgliedFuehrt(rechte);
     if (eigene || funktionEndet)
       setHerabstufung({
         benutzerId: m.benutzer_id,
-        rolle,
+        wahl: option.wahl,
+        rolle: option.label,
         eigene,
         funktion: funktionEndet
           ? (m.fuehrungsstelle_anzeige ?? m.fuehrungsfunktion ?? undefined)
           : undefined,
         name: m.anzeigename,
       });
-    else rolleSetzen({ benutzerId: m.benutzer_id, rolle });
+    else rolleSetzen({ benutzerId: m.benutzer_id, wahl: option.wahl });
   };
   // Der Server lässt Mitglieder schon weg; der Filter deckt den Moment bis zum Neuladen.
   const mitgliedIds = new Set(mitglieder.map((m) => m.benutzer_id));
@@ -358,6 +384,33 @@ export default function MitgliederAbschnitt({
       m.fuehrungsstelle_anzeige || m.fuehrungsstelle || '—'
     );
 
+  /**
+   * Die Optionen der Rollenauswahl eines Mitglieds. Seine Rolle steht immer darin, auch wenn sie
+   * (noch) nicht in der Liste ist: geschlossen zeigt das Feld so ihren Namen, nie ihren Wert. An der
+   * letzten Person, die den Zugriff verwaltet, ist jede Rolle ohne dieses Recht gesperrt (Grund
+   * unter der Aktion); ohne geladene Rechte jede andere.
+   */
+  const optionenFuer = (m: MitgliedAnzeige) => {
+    const wert = einsatzRollenWert(m);
+    const liste: EinsatzRollenOption[] = optionZu(wert)
+      ? rollenOptionen
+      : [
+          ...rollenOptionen,
+          {
+            value: wert,
+            label: rollenName(m),
+            darf: '',
+            wahl: bisherigeWahl(m),
+            rechte: m.rechte,
+          },
+        ];
+    if (!istLetzteLeitung(m)) return liste;
+    return liste.map((o) => ({
+      ...o,
+      disabled: o.value !== wert && !mitgliedVerwaltetZugriff({ rechte: o.rechte ?? [] }),
+    }));
+  };
+
   const rolleFeld = (m: MitgliedAnzeige) => (
     // Untergrenze statt fester Breite: eine feste Breite drückt die Zelle am schmalen Schirm auf.
     // Der Boden (Feldbreite `schmal`) bleibt, damit „Führungspersonal" nicht abgeschnitten wird;
@@ -369,23 +422,14 @@ export default function MitgliederAbschnitt({
       }
     >
       <Select
-        value={m.einsatz_rolle}
+        value={einsatzRollenWert(m)}
         disabled={!darfVerwalten}
         aria-label={`Rolle von ${m.anzeigename}`}
         aria-describedby={darfVerwalten && istLetzteLeitung(m) ? grundId(m) : undefined}
-        // An der letzten Person, die den Zugriff verwaltet, ist jede Rolle ohne dieses Recht
-        // gesperrt (Grund unter der Aktion).
-        options={
-          istLetzteLeitung(m)
-            ? EINSATZ_ROLLE_OPTIONEN.map((r) => ({
-                ...r,
-                disabled: !mitgelieferteRolleVerwaltetZugriff(r.value),
-              }))
-            : EINSATZ_ROLLE_OPTIONEN
-        }
+        options={optionenFuer(m)}
         optionRender={rollenOptionRender}
         {...ROLLEN_LISTE_SCHMAL}
-        onChange={(rolle) => rolleWaehlen(m, rolle)}
+        onChange={(wert: string) => rolleWaehlen(m, wert)}
       />
     </div>
   );
@@ -434,8 +478,13 @@ export default function MitgliederAbschnitt({
   const eigeneRollen = [
     ...new Set(mitglieder.flatMap((m) => (m.rolle_name ? [m.rolle_name] : []))),
   ];
+  const nachRang = nachZahl((m: MitgliedAnzeige) => RANG[m.einsatz_rolle]);
+  const nachRollenName = nachText(rollenName);
   const rolleOrdnung = {
-    sorter: nachZahl((m: MitgliedAnzeige) => RANG[m.einsatz_rolle]),
+    // Erst der Rang der Grundstufe, darin nach Namen: eigene Rollen derselben Stufe stehen
+    // alphabetisch.
+    sorter: (a: MitgliedAnzeige, b: MitgliedAnzeige, richtung?: Parameters<typeof nachRang>[2]) =>
+      nachRang(a, b, richtung) || nachRollenName(a, b, richtung),
     filters: [
       ...EINSATZ_ROLLE_OPTIONEN.map((r) => ({ text: r.label, value: r.value as string })),
       ...eigeneRollen.map((n) => ({ text: n, value: n })),
@@ -569,19 +618,20 @@ export default function MitgliederAbschnitt({
             <Select
               value={neueRolle}
               aria-label={ROLLE_IM_EINSATZ_FELD}
-              options={EINSATZ_ROLLE_OPTIONEN}
+              options={rollenOptionen}
               optionRender={rollenOptionRender}
               {...ROLLEN_LISTE_SCHMAL}
-              onChange={setNeueRolle}
+              onChange={(wert: string) => setNeueRolle(wert)}
             />
           </div>
           <Button
             type="primary"
             disabled={neuerBenutzer == null}
             loading={setzen.isPending}
-            onClick={() =>
-              neuerBenutzer != null && rolleSetzen({ benutzerId: neuerBenutzer, rolle: neueRolle })
-            }
+            onClick={() => {
+              const wahl = optionZu(neueRolle)?.wahl;
+              if (neuerBenutzer != null && wahl) rolleSetzen({ benutzerId: neuerBenutzer, wahl });
+            }}
           >
             Hinzufügen
           </Button>
@@ -639,16 +689,16 @@ export default function MitgliederAbschnitt({
           cancelText="Abbrechen"
           okButtonProps={{ danger: true }}
           onOk={() => {
-            rolleSetzen({ benutzerId: herabstufung.benutzerId, rolle: herabstufung.rolle });
+            rolleSetzen({ benutzerId: herabstufung.benutzerId, wahl: herabstufung.wahl });
             setHerabstufung(null);
           }}
           onCancel={() => setHerabstufung(null)}
         >
           {herabstufung.eigene && (
-            <p>{`Mit „${rollenLabel(herabstufung.rolle)}“ endet das Recht, den Zugriff dieses Einsatzes zu verwalten.`}</p>
+            <p>{`Mit „${herabstufung.rolle}“ endet das Recht, den Zugriff dieses Einsatzes zu verwalten.`}</p>
           )}
           {herabstufung.funktion && (
-            <p>{`Mit „${rollenLabel(herabstufung.rolle)}“ endet die Führungsfunktion „${herabstufung.funktion}“ von ${herabstufung.name}. Die Angabe bleibt als Bezeichnung stehen; Hinweise an die Funktion erreichen ${herabstufung.name} nicht mehr.`}</p>
+            <p>{`Mit „${herabstufung.rolle}“ endet die Führungsfunktion „${herabstufung.funktion}“ von ${herabstufung.name}. Die Angabe bleibt als Bezeichnung stehen; Hinweise an die Funktion erreichen ${herabstufung.name} nicht mehr.`}</p>
           )}
         </Modal>
       )}

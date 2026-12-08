@@ -18,8 +18,8 @@ export function legeBenutzerAn(b: NeuerBenutzer): Promise<BenutzerAnzeige> {
 }
 
 /**
- * Deaktivieren. Ist das Konto die letzte aktive Einsatzleitung laufender Einsätze, antwortet der
- * Server 409 `letzte_einsatzleitung` mit den Einsätzen; `bestaetigt` sendet erneut mit
+ * Deaktivieren. Darf das Konto als letzte aktive Person laufender Einsätze den Zugriff verwalten,
+ * antwortet der Server 409 `letzte_einsatzleitung` mit den Einsätzen; `bestaetigt` sendet erneut mit
  * `confirmed: true` (LLH-2198).
  */
 export function deaktiviereBenutzer(id: number, bestaetigt = false): Promise<BenutzerAnzeige> {

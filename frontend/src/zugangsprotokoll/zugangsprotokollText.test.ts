@@ -105,7 +105,7 @@ describe('Deaktivieren der letzten Einsatzleitung (LLH-2247)', () => {
           { id: 13, name: 'Sturm' },
         ],
       }),
-    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser, #13 Sturm');
+    ).toBe('Letzte Person mit „Zugriff verwalten“ in: #12 Hochwasser, #13 Sturm');
     expect(aenderungText({ einsaetze: [] })).toBeUndefined();
   });
 });

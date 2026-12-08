@@ -360,6 +360,15 @@ fn backend() -> BTreeMap<&'static str, usize> {
             "PASSKEY_LABEL_MAX",
             lifeline_hub::routes::auth::PASSKEY_LABEL_MAX,
         ),
+        // Name und Kurzbeschreibung einer Einsatzrolle (LLH-2282).
+        (
+            "EINSATZROLLE_NAME_MAX",
+            lifeline_hub::einsatzrolle::NAME_MAX,
+        ),
+        (
+            "EINSATZROLLE_BESCHREIBUNG_MAX",
+            lifeline_hub::einsatzrolle::BESCHREIBUNG_MAX,
+        ),
     ])
 }
 
