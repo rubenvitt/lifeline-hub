@@ -536,6 +536,27 @@ pub struct Storniert {
     pub aufgeloest: Option<super::repo::Aufgeloest>,
 }
 
+/// Ob der Storno der Übernahme von `einheit_id` die Einheit aus einem Bereitstellungsraum
+/// austragen kann (LLH-2282): die Übernahme hat sie in einen Raum gebucht, oder sie stammt aus
+/// dem Eintreffen am Raum. Dann braucht der Storno das Schreibrecht der Bereitstellungsräume,
+/// wie die Übernahme mit Buchung. Gelesen vor der Transaktion; eine unbekannte Einheit ist hier
+/// `false`, ihr 404 kommt aus [`stornieren_tx`].
+pub async fn storno_bucht_aus_raum(
+    pool: &sqlx::SqlitePool,
+    einsatz_id: i64,
+    einheit_id: i64,
+) -> Result<bool, AppError> {
+    let bucht: Option<bool> = sqlx::query_scalar(
+        "SELECT nachforderung_belegung_id IS NOT NULL OR nachforderung_am_raum = 1 \
+         FROM einsatz_einheit WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(einheit_id)
+    .bind(einsatz_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(bucht.unwrap_or(false))
+}
+
 /// Storno einer Fehlübernahme in der Transaktion des Aufrufers (LLH-1388, design.md D3): fremd
 /// 404, aufgelöst 409, ohne Herkunft 422, gleichzeitig storniert 409. Verweis und Herkunft weg
 /// (auch die Herkunft „am Raum“, LLH-1445);

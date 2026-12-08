@@ -799,3 +799,85 @@ fn kein_alias_oder_wrapper_eines_gate_typs() {
         verstoesse.join("\n")
     );
 }
+
+/// Aufrufe, die im Zielmodul nur die Freigabe prüfen, kein Recht (LLH-2282).
+const NUR_FREIGABE: &[&str] = &[
+    ".fordere_modul_zugriff(",
+    ".darf_modul(",
+    ".fordere_zielmodul::<",
+];
+
+/// Zeilennummern (ab 1) in `quelle`, an denen ein Aufruf aus [`NUR_FREIGABE`] im Code steht, ohne
+/// dass dieselbe Zeile oder eine der vier darüber einen Kommentar `// Leseweg` trägt.
+fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
+    let zeilen: Vec<&str> = quelle.lines().collect();
+    let mut treffer = Vec::new();
+    for (i, zeile) in zeilen.iter().enumerate() {
+        let code = zeile.split("//").next().unwrap_or("");
+        if !NUR_FREIGABE.iter().any(|n| code.contains(n)) {
+            continue;
+        }
+        let von = i.saturating_sub(4);
+        if !zeilen[von..=i].iter().any(|z| z.contains("// Leseweg")) {
+            treffer.push(i + 1);
+        }
+    }
+    treffer
+}
+
+/// LLH-2282: Ein Querweg, der in einem anderen Modul schreibt oder erfasst, verlangt dort das
+/// Recht seines Wegs (`fordere_schreibzugriff`, `fordere_erfassungszugriff`,
+/// `fordere_zielmodul_schreiben`, `fordere_zielmodul_erfassen`). Die Aufrufe, die nur die
+/// Freigabe prüfen, stehen außerhalb von `src/einsatz/kontext.rs` (dort bauen sie die Gates)
+/// und `src/einsatz/berechtigung.rs` nur auf Lesewegen und sagen das mit `// Leseweg: …` direkt
+/// darüber. Ein neuer Aufruf ohne den Kommentar bricht den Test: erst entscheiden, ob der Weg
+/// liest, erfasst oder schreibt.
+#[test]
+fn freigabe_ohne_recht_nur_auf_lesewegen() {
+    let mut pfade = Vec::new();
+    rs_dateien(std::path::Path::new("src"), &mut pfade);
+    let mut ohne = Vec::new();
+    for pfad in pfade {
+        let rel = pfad.to_string_lossy().replace('\\', "/");
+        if rel == "src/einsatz/kontext.rs" || rel == "src/einsatz/berechtigung.rs" {
+            continue;
+        }
+        let quelle = fs::read_to_string(&pfad).expect("Quelle lesbar");
+        for n in freigabe_ohne_leseweg(&quelle) {
+            ohne.push(format!("{rel}:{n}"));
+        }
+    }
+    ohne.sort();
+    assert!(
+        ohne.is_empty(),
+        "Freigabe-Prüfung ohne `// Leseweg` (LLH-2282). Schreibt oder erfasst der Weg im \
+         Zielmodul, nimmt er fordere_schreibzugriff/fordere_erfassungszugriff bzw. \
+         fordere_zielmodul_schreiben/_erfassen; liest er nur, steht `// Leseweg: <Grund>.` \
+         direkt darüber:\n{ohne:#?}"
+    );
+}
+
+#[test]
+fn leseweg_kommentar_wird_erkannt() {
+    let quelle = "\
+fn a() {
+    // Leseweg: Namen in der Antwort.
+    ctx.fordere_modul_zugriff(pool, \"personen\").await?;
+    ctx.fordere_schreibzugriff(pool, \"personen\").await?;
+}
+fn b() {
+    let x = 1;
+    let y = 2;
+    let z = 3;
+    let w = 4;
+    let v = 5;
+    if ctx
+        .darf_modul(pool, \"personen\")
+        .await?
+    {}
+    // ctx.fordere_zielmodul::<Personal>(pool) im Kommentar zählt nicht
+    ctx.fordere_zielmodul::<Personal>(pool).await?; // Leseweg: Vorschau.
+}
+";
+    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13]);
+}

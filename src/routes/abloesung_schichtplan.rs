@@ -59,6 +59,7 @@ fn einsatzplan(ctx: &EinsatzKontext) -> Einsatzplan {
 
 /// Ob der Benutzer die Personen des Plans sehen darf (Freigabe Personal).
 async fn mit_personen(state: &AppState, ctx: &EinsatzKontext) -> Result<bool, AppError> {
+    // Leseweg: Namen im Plan.
     match ctx.fordere_zielmodul::<Personal>(&state.pool).await {
         Ok(()) => Ok(true),
         Err(AppError::Forbidden) => Ok(false),
@@ -789,6 +790,7 @@ impl Weg {
         ctx: &EinsatzKontext,
     ) -> Result<(), AppError> {
         match self {
+            // Leseweg: `Weg::Schreiben` prüft das Schreibrecht.
             Weg::Lesen => ctx.fordere_zielmodul::<M>(&state.pool).await,
             Weg::Schreiben => ctx.fordere_zielmodul_schreiben::<M>(&state.pool).await,
         }
@@ -864,6 +866,7 @@ pub async fn export(
     Query(q): Query<crate::routes::support::SchreibweiseQuery>,
 ) -> Result<axum::response::Response, AppError> {
     let schreibweise = q.darstellung()?;
+    // Leseweg: die Mappe nennt Personen.
     ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
     let sicht = crate::abloesung::schichtplan::ausgabe::repo::Sicht {
         einheiten: darf::<Einheiten>(&state, &ctx, Weg::Lesen).await?,

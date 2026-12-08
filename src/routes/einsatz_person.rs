@@ -497,8 +497,9 @@ pub async fn anlegen(
         // „Zur UHS“ bucht den Kontakt bei der Anlage in den Eingang einer aktiven UHS.
         return Err(AppError::Forbidden);
     }
+    // Der Eintritt in den Eingang belegt die UHS: Schreibrecht dort (LLH-2282).
     if body.uhs_id.is_some() {
-        ctx.fordere_modul_zugriff(&state.pool, "unfallhilfsstellen")
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Unfallhilfsstellen>(&state.pool)
             .await?;
     }
     // Aufnahme an der Betreuungsstelle (LFH-1041, Spec `funktionsansichten`): im selben Schritt
@@ -824,6 +825,7 @@ pub async fn anlegen(
         repo::pruefe_versorgende_einheit(&state.pool, einsatz_id, einheit_id).await?;
     }
     if let Some(meldung_id) = body.meldung_id {
+        // Leseweg: Verweis auf die Meldung.
         ctx.fordere_zielmodul::<crate::einsatz::modul::Meldungen>(&state.pool)
             .await?;
         // Ein Gerät verknüpft nur, was es lesen darf: Meldungen in seiner Ansicht und davon nur
@@ -2320,8 +2322,9 @@ pub struct VerbleibBody {
 /// Schreibberechtigt + aktiv. Cache-Kurzform via `VerbleibArt::kurzform`. Pseudonyme ETB-Spur + SSE.
 ///
 /// LFH-674 (design.md D2): ein Verweis auf eine Betreuungsstelle wird in fester Reihenfolge
-/// geprüft — 422 bei anderer Art als `notunterkunft`, 403 ohne Lesezugriff auf das Modul
-/// Betreuung (VOR jedem Lesen der Stelle, sonst verrieten 404/409 ihre Existenz), 404 bei
+/// geprüft — 422 bei anderer Art als `notunterkunft`, 403 ohne Freigabe oder Schreibrecht des
+/// Moduls Betreuung (LLH-2282; VOR jedem Lesen der Stelle, sonst verrieten 404/409 ihre
+/// Existenz), 404 bei
 /// fremder/unbekannter Stelle, 409 bei stornierter. Eine geschlossene Stelle ist erlaubt
 /// (Entscheidung 24.09.2026: ein Verbleib wird oft nachgetragen). Der Server setzt keinen
 /// Stellennamen in Ziel, Kurzform oder ETB.
@@ -2404,12 +2407,9 @@ pub async fn verbleib(
                 "Eine Betreuungsstelle gibt es nur beim Verbleib Notunterkunft".into(),
             ));
         }
-        ctx.fordere_modul_zugriff(
-            &state.pool,
-            <crate::einsatz::modul::Betreuung as crate::einsatz::modul::ModulMarker>::KEY
-                .expect("Betreuung ist an ein Modul gebunden"),
-        )
-        .await?;
+        // Die Aufnahme belegt die Stelle (Belegung der Betreuung): Schreibrecht dort (LLH-2282).
+        ctx.fordere_zielmodul_schreiben::<crate::einsatz::modul::Betreuung>(&state.pool)
+            .await?;
         let stelle =
             crate::betreuung::repo::stelle_laden(&state.pool, einsatz_id, stelle_id).await?;
         if stelle.storniert_at.is_some() {

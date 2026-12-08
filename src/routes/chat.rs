@@ -316,6 +316,7 @@ pub async fn bezug_setzen(
         .ok_or_else(|| AppError::Validation("Ungültiger Bezug-Typ".into()))?;
     // Lesefreigabe des Zielmoduls vor der Existenzprüfung (LLH-2195, GER-07): sonst zählte, wer
     // das Modul nicht sehen darf, über 200 und 400 dessen Objekte ab.
+    // Leseweg: der Bezug liest das Ziel, geschrieben wird im Chat.
     ctx.fordere_modul_zugriff(&state.pool, typ.modul_key())
         .await?;
     let nachricht =

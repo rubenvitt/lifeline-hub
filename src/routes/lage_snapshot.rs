@@ -93,6 +93,7 @@ async fn redigiere_nach_modulrechten(
         return Ok(());
     };
     for (feld, modul) in REDIGIERBARE_MODUL_FELDER {
+        // Leseweg: Felder der Antwort nach Freigabe leeren.
         match ctx.fordere_modul_zugriff(&state.pool, modul).await {
             Ok(()) => {}
             Err(AppError::Forbidden) => {

@@ -349,6 +349,7 @@ pub async fn erwartet(
     PfadParam((_eid, br_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<Vec<crate::nachforderung::erwartet::ErwarteteKraft>>, AppError> {
     stelle::fordere_stelle(ctx.geraet.as_ref(), Bindungsart::Bereitstellungsraum, br_id)?;
+    // Leseweg: erwartete Kräfte.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let einsatz_id = ctx.einsatz.id;
@@ -911,6 +912,7 @@ pub async fn eintreffen(
     // (LLH-1387 D4): beide Rechte, 403 vor jedem Lesen. Ein Fahrzeug wird dabei zur Einheit
     // (LLH-1444); das Recht dafür ist wie bei „Als eigene Einheit führen“ das an den Einheiten.
     if body.nachforderung_id.is_some() {
+        // Leseweg: der Bezug liest die Nachforderung.
         ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
             .await?;
         ctx.fordere_zielmodul_schreiben::<Einheiten>(&state.pool)

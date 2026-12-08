@@ -52,6 +52,7 @@ async fn platz_antwort(
     ctx: &crate::einsatz::kontext::EinsatzKontext,
     platz: PlatzAnzeige,
 ) -> Result<PlatzAnzeige, AppError> {
+    // Leseweg: Personenbezug in der Antwort.
     Ok(if ctx.darf_modul(&state.pool, "personen").await? {
         platz
     } else {
@@ -161,6 +162,7 @@ pub async fn detail(
     let mut belegungen = belegung_repo::liste_je_uhs(&state.pool, uhs_id).await?;
     // Personenbezug nur mit Freigabe `personen` (LLH-2198, wie die Betreuungsübersicht); ein
     // Gerät zusätzlich nur, wenn seine Ansicht das Modul führt.
+    // Leseweg: Personenbezug in der Antwort.
     if !ctx.darf_modul(&state.pool, "personen").await? {
         plaetze = plaetze
             .into_iter()
@@ -522,6 +524,7 @@ pub async fn plaetze_bulk_anlegen(
     )
     .await?;
     sse_uhs(&state, einsatz_id, uhs_id);
+    // Leseweg: Personenbezug in der Antwort.
     let plaetze = if ctx.darf_modul(&state.pool, "personen").await? {
         plaetze
     } else {
@@ -599,6 +602,7 @@ pub async fn platz_verfuegbarkeit(
         let pid_ziel = body.reserviert_fuer_person_id.ok_or_else(|| {
             AppError::Validation("Reservierung erfordert eine Ziel-Person".into())
         })?;
+        // Leseweg: die Reservierung ändert nur den Platz.
         ctx.fordere_zielmodul::<Personen>(&state.pool).await?;
         stelle::fordere_person(&state.pool, ctx.geraet.as_ref(), pid_ziel).await?;
         person_repo::laden(&state.pool, einsatz_id, pid_ziel).await?;

@@ -477,3 +477,190 @@ async fn querweg_schreibt_nicht_in_fremdes_modul() {
         assert_eq!(s, erwartet, "Auftrag aus dem ETB: {v:?}");
     }
 }
+
+/// Legt einen aktiven Bereitstellungsraum an und liefert seine id.
+async fn aktiver_raum(app: &axum::Router, admin: &str, einsatz: i64) -> i64 {
+    let (s, j) = anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/staging-areas"),
+        admin,
+        Some(&json!({ "bezeichnung": "Nord" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Raum: {j:?}");
+    let br = j["id"].as_i64().unwrap();
+    let (s, j) = anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/staging-areas/{br}/status"),
+        admin,
+        Some(&json!({ "status": "aktiv" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "aktiv: {j:?}");
+    br
+}
+
+/// Eine eingetroffene Nachforderung „2× RTW“ mit Ziel `br`, als zwei Einheiten übernommen und in
+/// den Raum gebucht; liefert die ids der Einheiten.
+async fn uebernommen_in_raum(app: &axum::Router, admin: &str, einsatz: i64, br: i64) -> Vec<i64> {
+    let (s, n) = anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/resource-requests"),
+        admin,
+        Some(
+            &json!({ "art": "RTW", "anzahl": 2, "adressat_kategorie": "leitstelle",
+                      "ziel_br_id": br }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Nachforderung: {n:?}");
+    let id = n["id"].as_i64().unwrap();
+    let basis = format!("/api/incidents/{einsatz}/resource-requests/{id}");
+    let (s, v) = anfrage_json(
+        app,
+        "POST",
+        &format!("{basis}/commitment"),
+        admin,
+        Some(&json!({ "rufnamen": ["83-1", "83-2"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "Zusage: {v:?}");
+    for stufe in ["unterwegs", "eingetroffen"] {
+        let (s, v) = anfrage_json(
+            app,
+            "POST",
+            &format!("{basis}/status"),
+            admin,
+            Some(&json!({ "status": stufe })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{stufe}: {v:?}");
+    }
+    let (s, j) = anfrage_json(
+        app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/units/from-resource-request"),
+        admin,
+        Some(&json!({ "nachforderung_id": id,
+                      "einheiten": [{ "name": "83-1" }, { "name": "83-2" }],
+                      "in_bereitstellungsraum": true })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Übernahme: {j:?}");
+    j["einheit_ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .collect()
+}
+
+/// LLH-2282: Der Storno einer Übernahme bucht die Einheit aus dem Bereitstellungsraum aus, in den
+/// die Übernahme sie gebucht hat. Wer nur Einheiten schreibt, darf das nicht; mit dem Recht des
+/// Raums geht es.
+#[tokio::test]
+async fn storno_der_uebernahme_bucht_nur_mit_raumrecht_aus() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let br = aktiver_raum(&app, &admin, einsatz).await;
+    let einheiten = uebernommen_in_raum(&app, &admin, einsatz, br).await;
+    let (_, nur_einheiten) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "einheitenfuehrer",
+        &["module:einheiten:write"],
+    )
+    .await;
+    let (_, mit_raum) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "raumfuehrer",
+        &[
+            "module:einheiten:write",
+            "module:bereitstellungsraeume:write",
+        ],
+    )
+    .await;
+
+    for (cookie, erwartet) in [
+        (&nur_einheiten, StatusCode::FORBIDDEN),
+        (&mit_raum, StatusCode::OK),
+    ] {
+        let (s, v) = anfrage(
+            &app,
+            "POST",
+            &format!(
+                "/api/incidents/{einsatz}/units/{}/annul-takeover",
+                einheiten[0]
+            ),
+            cookie,
+            None,
+        )
+        .await;
+        assert_eq!(s, erwartet, "Storno der Übernahme: {v:?}");
+    }
+}
+
+/// LLH-2282: Die Registrierung an einer Betreuungsstelle legt Personen an (direkter Querweg über
+/// `fordere_modul_zugriff`). Wer nur Betreuung schreibt, darf das nicht; mit dem Recht des Moduls
+/// Personen geht es.
+#[tokio::test]
+async fn registrierung_legt_personen_nur_mit_personenrecht_an() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, stelle) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/care/positions"),
+        &admin,
+        Some(
+            &json!({ "bezeichnung": "Turnhalle Ost", "art": "notunterkunft",
+                      "kapazitaet_personen": 150, "belegungsart": "namentlich" }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "Stelle: {stelle:?}");
+    let sid = stelle["id"].as_i64().unwrap();
+    let (_, nur_betreuung) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "betreuer",
+        &["module:betreuung:write"],
+    )
+    .await;
+    let (_, mit_personen) = mit_eigener_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "registrierer",
+        &["module:betreuung:write", "module:personen:write"],
+    )
+    .await;
+
+    for (cookie, erwartet) in [
+        (&nur_betreuung, StatusCode::FORBIDDEN),
+        (&mit_personen, StatusCode::CREATED),
+    ] {
+        let (s, v) = anfrage_json(
+            &app,
+            "POST",
+            &format!("/api/incidents/{einsatz}/care/positions/{sid}/registrations"),
+            cookie,
+            Some(&json!({ "personen": [{ "name": "Weber", "vorname": "Anna", "kostform": "normal" }] })),
+        )
+        .await;
+        assert_eq!(s, erwartet, "Registrierung: {v:?}");
+    }
+}

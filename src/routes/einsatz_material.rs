@@ -202,6 +202,7 @@ pub async fn disponieren(
     // 404 gegen 201 ihre Existenz (design.md D1, wie `routes/verpflegung.rs`).
     let nachforderung_id = body.nachforderung_id;
     if nachforderung_id.is_some() {
+        // Leseweg: der Bezug liest die Nachforderung.
         ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
             .await?;
     }
@@ -800,6 +801,7 @@ pub async fn verknuepfen(
     let nachforderung_id = body.nachforderung_id;
     let ergaenzen = body.ergaenzen.unwrap_or(false);
     // Erst die Freigabe (403), sonst verriete 404 gegen 200 die Nachforderung (LLH-1226 D1).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
@@ -847,6 +849,7 @@ pub async fn loesen(
 ) -> Result<Json<EinsatzMaterialAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     // Erst die Freigabe (403), sonst verriete 422 gegen 200 den Bezug (wie `verknuepfen`).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;

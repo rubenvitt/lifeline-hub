@@ -612,6 +612,7 @@ pub async fn plan_vorlage(
     ctx: EinsatzLesezugriff<Abloesung>,
     PfadParam((_eid, aid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<AbloesungPlanVorlage>, AppError> {
+    // Leseweg: die Vorlage nennt Personen.
     ctx.fordere_zielmodul::<Personal>(&state.pool).await?;
     Ok(Json(
         repo::plan_vorlage(&state.pool, ctx.einsatz.id, aid).await?,

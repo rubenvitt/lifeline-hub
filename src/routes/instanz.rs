@@ -1227,8 +1227,9 @@ pub async fn bruchstelle_stellen(
         if e.verborgen {
             return Err(AppError::Forbidden);
         }
+        // Der Antrag ist eine Erfassung im Modul seiner Art: dessen Erfassungsrecht (LLH-2282).
         if let Some(art) = &e.antrag_art {
-            ctx.fordere_modul_zugriff(
+            ctx.fordere_erfassungszugriff(
                 &state.pool,
                 crate::instanz::spiegel::bruchstelle::modul_des_antrags(art),
             )

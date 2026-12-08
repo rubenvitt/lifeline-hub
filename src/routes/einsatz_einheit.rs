@@ -301,6 +301,7 @@ pub async fn aus_nachforderung(
     let zeilen = aus_nachforderung::check_zeilen(&body.einheiten)?;
     // Der Bezug liest die Nachforderung: erst die Freigabe ihres Moduls, sonst verriete 404 gegen
     // 201 ihre Existenz (Muster `routes/einsatz_material.rs::disponieren`).
+    // Leseweg: der Bezug liest die Nachforderung.
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
     if body.in_bereitstellungsraum {
@@ -347,17 +348,24 @@ pub async fn aus_nachforderung(
 /// Nachforderung rückgängig machen (LLH-1388, design.md D1–D5, Spec `nachforderung-einheit`): den
 /// Verweis lösen, eine angelegte Einheit auflösen (samt Austritt aus dem Raum), eine verknüpfte
 /// aus dem gebuchten Raum austreten lassen, ein ETB-Eintrag. Reihenfolge: Gate Einheiten → 403
-/// ohne Freigabe Nachforderungen vor jedem Lesen → in der Transaktion 404/409/422. Antwort 200 mit
-/// der Nachforderung.
+/// ohne Freigabe Nachforderungen vor jedem Lesen → 403 ohne Schreibrecht der Bereitstellungsräume,
+/// wenn der Storno aus einem Raum austrägt (LLH-2282) → in der Transaktion 404/409/422. Antwort
+/// 200 mit der Nachforderung.
 pub async fn uebernahme_stornieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Einheiten>,
     PfadParam((_eid, eid)): PfadParam<(i64, i64)>,
 ) -> Result<Json<crate::nachforderung::NachforderungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    // Die Herkunft ist eine Nachforderung: erst die Freigabe ihres Moduls (D5).
+    // Leseweg: die Herkunft ist eine Nachforderung, erst die Freigabe ihres Moduls (D5).
     ctx.fordere_zielmodul::<Nachforderungen>(&state.pool)
         .await?;
+    // Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht wie die Übernahme mit
+    // Buchung (LLH-2282).
+    if aus_nachforderung::storno_bucht_aus_raum(&state.pool, einsatz_id, eid).await? {
+        ctx.fordere_zielmodul_schreiben::<Bereitstellungsraeume>(&state.pool)
+            .await?;
+    }
     let jetzt = crate::zeit::jetzt();
     let benutzer_id = ctx.benutzer.id;
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
@@ -397,6 +405,7 @@ pub async fn aus_vorlage_vorschau(
     PfadParam((_id, vorlage_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<aus_vorlage::VorlageVorschau>, AppError> {
     let gesperrt = aus_vorlage::Lesen {
+        // Leseweg: die Vorschau schreibt nichts.
         fahrzeuge: is_gesperrt(ctx.fordere_zielmodul::<Fahrzeuge>(&state.pool).await)?,
         personal: is_gesperrt(ctx.fordere_zielmodul::<Personal>(&state.pool).await)?,
         material: is_gesperrt(ctx.fordere_zielmodul::<Material>(&state.pool).await)?,

@@ -757,6 +757,7 @@ pub async fn auftrag_verknuepfen(
     PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
     JsonBody(req): JsonBody<AuftragVerknuepfung>,
 ) -> Result<Json<MeldungAnzeige>, AppError> {
+    // Leseweg: Verweis an der Meldung, kein Fachvorgang im Auftrag.
     ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     repo::verknuepfe_auftrag_tx(&state.pool, einsatz_id, meldung_id, req.task_id).await?;
@@ -771,6 +772,7 @@ pub async fn auftrag_loesen(
     ctx: EinsatzSchreibzugriff<Meldungen>,
     PfadParam((einsatz_id, meldung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<MeldungAnzeige>, AppError> {
+    // Leseweg: Verweis an der Meldung, kein Fachvorgang im Auftrag.
     ctx.fordere_zielmodul::<Auftraege>(&state.pool).await?;
     gehoert_pruefen(&state, &ctx, meldung_id).await?;
     repo::loese_auftrag_tx(&state.pool, meldung_id).await?;

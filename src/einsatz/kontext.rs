@@ -168,7 +168,11 @@ impl EinsatzKontext {
             && self.rechte.hat_einsatzrecht(EinsatzRecht::Leadership)
     }
 
-    /// Modul-Sichtbarkeit/-Rolle (LFH-132) für `modul_key` prüfen (lädt Override-Maps).
+    /// Modul-Sichtbarkeit/-Rolle (LFH-132) für `modul_key` prüfen (lädt Override-Maps). Prüft
+    /// nur die Freigabe, kein Recht: außerhalb dieser Datei nur auf Lesewegen, mit einem
+    /// Kommentar `Leseweg` darüber (Wächter in `tests/einsatz_kontext_guard.rs`). Wer im Modul
+    /// schreibt oder erfasst, nimmt [`Self::fordere_schreibzugriff`] bzw.
+    /// [`Self::fordere_erfassungszugriff`] (LLH-2282).
     pub async fn fordere_modul_zugriff(
         &self,
         pool: &SqlitePool,
@@ -227,8 +231,7 @@ impl EinsatzKontext {
         pool: &SqlitePool,
     ) -> Result<(), AppError> {
         let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
-        self.fordere_modul_schreiben(Some(key))?;
-        self.fordere_modul_zugriff(pool, key).await
+        self.fordere_schreibzugriff(pool, key).await
     }
 
     /// Wie [`Self::fordere_zielmodul_schreiben`], als Antwort statt Fehler: für die Rücknahme
@@ -250,8 +253,30 @@ impl EinsatzKontext {
         pool: &SqlitePool,
     ) -> Result<(), AppError> {
         let key = Z::KEY.expect("Zielmodul ist an ein Modul gebunden");
-        self.fordere_modul_erfassen(Some(key))?;
-        self.fordere_modul_zugriff(pool, key).await
+        self.fordere_erfassungszugriff(pool, key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_schreiben`] für ein Modul, das erst zur Laufzeit feststeht
+    /// (Quelle eines Versands, Art eines Antrags) oder als Key vorliegt (LLH-2282):
+    /// `module:<modul_key>:write`, dann die Freigabe wie [`Self::fordere_modul_zugriff`].
+    pub async fn fordere_schreibzugriff(
+        &self,
+        pool: &SqlitePool,
+        modul_key: &str,
+    ) -> Result<(), AppError> {
+        self.fordere_modul_schreiben(Some(modul_key))?;
+        self.fordere_modul_zugriff(pool, modul_key).await
+    }
+
+    /// Wie [`Self::fordere_zielmodul_erfassen`] für ein Modul als Key (LLH-2282):
+    /// `module:<modul_key>:record` (oder `write`), dann die Freigabe.
+    pub async fn fordere_erfassungszugriff(
+        &self,
+        pool: &SqlitePool,
+        modul_key: &str,
+    ) -> Result<(), AppError> {
+        self.fordere_modul_erfassen(Some(modul_key))?;
+        self.fordere_modul_zugriff(pool, modul_key).await
     }
 }
 

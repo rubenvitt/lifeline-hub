@@ -25,6 +25,7 @@ async fn fordere_chat_bei_chat_datei(
         if loeschen {
             ctx.fordere_zielmodul_erfassen::<Chat>(&state.pool).await?;
         } else {
+            // Leseweg: Herunterladen.
             ctx.fordere_zielmodul::<Chat>(&state.pool).await?;
         }
     }
