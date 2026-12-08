@@ -24,6 +24,7 @@ import { Spannenbalken } from './Formen';
 import {
   abbruchStrecke,
   phasenAblesung,
+  stundenSchritt,
   wasserfallFenster,
   zeilenStand,
   zeilenWert,
@@ -64,13 +65,6 @@ const OBEN = 20;
 const UNTEN = 16;
 const ERSATZ_BREITE = 640;
 
-/** Stundenschritt der Achse: höchstens etwa acht Beschriftungen. */
-function stundenSchritt(spanneMs: number): number {
-  const stunden = spanneMs / 3_600_000;
-  for (const s of [1, 2, 3, 4, 6, 12]) if (stunden / s <= 8) return s;
-  return 24;
-}
-
 export default function Wasserfall<T extends string>({
   zeilen,
   reihe,
@@ -87,7 +81,8 @@ export default function Wasserfall<T extends string>({
   const n = zeilen.length;
   const feldHoehe = n * ZEILE;
   const uhr = (ms: number) => zeitKurz(dayjs(ms), konv, jetzt);
-  const ticks = stundenTicks(fenster, konv, stundenSchritt(fenster.bis - fenster.von));
+  const ticksFuer = (breite: number) =>
+    stundenTicks(fenster, konv, stundenSchritt(fenster.bis - fenster.von, breite));
   const geometrie = (breite: number) =>
     spannenGeometrie(
       zeilen.map((z) => z.phasen),
@@ -97,7 +92,15 @@ export default function Wasserfall<T extends string>({
       { zeilenHoehe: ZEILE, balkenHoehe: BALKEN },
     );
 
-  const spalte = { display: 'grid', gridAutoRows: ZEILE, paddingTop: OBEN } as const;
+  // Die Spalten neben dem Bild beginnen unter der Zeitachse; `padding` als ein Wert, weil React
+  // ein später gesetztes `padding: 0` über ein früheres `paddingTop` legt.
+  const spalte = {
+    display: 'grid',
+    gridAutoRows: ZEILE,
+    listStyle: 'none',
+    margin: 0,
+    padding: `${OBEN}px 0 0`,
+  } as const;
 
   return (
     <div data-lfh={kennung} style={{ display: 'grid', gap: token.paddingXS }}>
@@ -147,11 +150,13 @@ export default function Wasserfall<T extends string>({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(7rem, 15rem) minmax(0, 1fr) auto',
+          // Die Namen wachsen höchstens auf ein Viertel: eine feste Obergrenze füllte das Raster
+          // vor dem Bild auf, und am Handy bliebe dem Bild keine Breite.
+          gridTemplateColumns: 'minmax(6rem, min(15rem, 25%)) minmax(0, 1fr) auto',
           columnGap: token.paddingSM,
         }}
       >
-        <ul style={{ ...spalte, listStyle: 'none', margin: 0, padding: 0, paddingTop: OBEN }}>
+        <ul style={spalte}>
           {zeilen.map((z) => (
             <li
               key={z.id}
@@ -229,6 +234,7 @@ export default function Wasserfall<T extends string>({
           {({ breite, aktiv }) => {
             const g = geometrie(breite);
             const jx = jetztX(fenster, jetzt, breite);
+            const ticks = ticksFuer(breite);
             return (
               <>
                 {ticks.map((t) => {
@@ -292,7 +298,7 @@ export default function Wasserfall<T extends string>({
             );
           }}
         </Diagramm>
-        <ul style={{ ...spalte, listStyle: 'none', margin: 0, padding: 0, paddingTop: OBEN }}>
+        <ul style={spalte}>
           {zeilen.map((z) => {
             const w = zeilenWert(z, jetzt);
             const stand = zeilenStand(z);

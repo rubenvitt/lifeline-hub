@@ -77,6 +77,15 @@ describe('<Wasserfall>', () => {
     expect(legende).toHaveTextContent('offen, bis jetzt');
   });
 
+  it('Namen und Dauern beginnen unter der Zeitachse, auf Höhe ihrer Balken', () => {
+    zeige();
+    const spalten = [
+      document.querySelector('[data-lfh="wasserfall-name"]')!.parentElement!,
+      document.querySelector('[data-lfh="wasserfall-dauer"]')!.parentElement!,
+    ];
+    for (const spalte of spalten) expect(spalte.style.paddingTop).toBe('20px');
+  });
+
   it('rechts die Dauer; offen mit dem Wort „offen“, ein Abbruch mit seinem Wort', () => {
     zeige();
     const dauern = [...document.querySelectorAll('[data-lfh="wasserfall-dauer"]')];

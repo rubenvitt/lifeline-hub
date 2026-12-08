@@ -183,3 +183,17 @@ export function phasenAblesung<T extends string>(
   if (z.abbruch) zeilen.push({ wort: z.abbruch.wort, wert: uhr(z.abbruch.zeit) });
   return zeilen;
 }
+
+/** Platz einer Beschriftung der Achse („2000“ in Mono mit Abstand). */
+const BESCHRIFTUNG_PX = 56;
+
+/**
+ * Stundenschritt der Achse: höchstens acht Beschriftungen, und nur so viele, wie nebeneinander
+ * Platz haben (am Handy liefen sie sonst ineinander).
+ */
+export function stundenSchritt(spanneMs: number, breite: number): number {
+  const stunden = spanneMs / 3_600_000;
+  const hoechstens = Math.max(1, Math.min(8, Math.floor(breite / BESCHRIFTUNG_PX)));
+  for (const s of [1, 2, 3, 4, 6, 12]) if (stunden / s <= hoechstens) return s;
+  return 24;
+}

@@ -4,6 +4,7 @@ import {
   phasenAblesung,
   phasenAusStempeln,
   phasenNachStand,
+  stundenSchritt,
   wasserfallFenster,
   zeilenDauerMs,
   zeilenStand,
@@ -208,5 +209,18 @@ describe('phasenAblesung', () => {
       { ton: 'c', wort: 'bis C', wert: '—' },
       { wort: 'aufgehoben', wert: '30' },
     ]);
+  });
+});
+
+describe('stundenSchritt', () => {
+  const H = 3_600_000;
+  it('höchstens acht Beschriftungen bei genug Breite', () => {
+    expect(stundenSchritt(5 * H, 800)).toBe(1);
+    expect(stundenSchritt(12 * H, 800)).toBe(2);
+  });
+
+  it('schmal nur so viele, wie nebeneinander Platz haben', () => {
+    // 130 px tragen zwei Beschriftungen: fünf Stunden brauchen den Dreistundenschritt.
+    expect(stundenSchritt(5 * H, 130)).toBe(3);
   });
 });
