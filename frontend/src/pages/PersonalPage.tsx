@@ -1,5 +1,5 @@
 import { dauer } from '../anzeige/dauer';
-import { Breadcrumb, Button, Space, theme } from 'antd';
+import { Alert, App, Breadcrumb, Button, Space, theme } from 'antd';
 import { BemerkungZelle } from '../components/BemerkungZelle';
 import { useBemerkungMitAltwert } from '../components/useBemerkungMitAltwert';
 import { Link, useParams } from 'react-router';
@@ -18,8 +18,12 @@ import {
   updateDisposition,
   listeEinsatzPersonal,
   listEntlassenesPersonal,
+  nimmEntlassungZurueck,
   reaktiviereDisposition,
 } from '../api/einsatzPersonal';
+import { useEigeneRuecknahme } from '../kraefte/useEigeneRuecknahme';
+import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
+import { schliesseRueckgaengig } from '../kommunikation/rueckgaengig';
 import { listeEinheiten } from '../api/einheiten';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
@@ -280,6 +284,38 @@ export default function PersonalPage() {
     onMutate: (epId) => zeilen.beginne(epId),
     onSuccess: invalidate,
     onError: (e, epId) => zeilen.melde(epId, e, 'Nicht erneut disponiert'),
+  });
+  // „Rückgängig“ an der Zeile des Blocks „Entlassen“ (LLH-2325): die ganze Frist, die der Server
+  // zurücknimmt, nicht nur solange der Hinweis nach dem Entlassen steht. Ein noch stehender Hinweis
+  // schließt sich, sonst schriebe sein Knopf die Rücknahme ein zweites Mal. Die Ablehnung steht am
+  // Eintrag, was ausgelassen wurde über der Seite.
+  const { message } = App.useApp();
+  const ruecknahmeVon = useEigeneRuecknahme(entlasseneQuery.data ?? []);
+  const [ausgelassenText, setAusgelassenText] = useState<string | null>(null);
+  const ruecknahmeMutation = useMutation({
+    mutationFn: (ep: { id: number; name: string }) => nimmEntlassungZurueck(einsatzId, ep.id),
+    onMutate: (ep) => {
+      schliesseRueckgaengig(message);
+      zeilen.beginne(ep.id);
+      setAusgelassenText(null);
+    },
+    onSuccess: (antwort, ep) => {
+      invalidate();
+      for (const key of [
+        einsatzKeys.kraefteZeitachse(einsatzId),
+        einsatzKeys.einheiten(einsatzId),
+        einsatzKeys.abschnitte(einsatzId),
+        einsatzKeys.fahrzeuge(einsatzId),
+        einsatzKeys.uhs(einsatzId),
+      ]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
+      if (antwort.ausgelassen.length > 0) setAusgelassenText(ausgelassenSatz(ep.name, antwort));
+    },
+    onError: (e, ep) => {
+      zeilen.melde(ep.id, e, 'Nicht zurückgenommen');
+      invalidate();
+    },
   });
 
   if (einsatzQuery.isLoading) {
@@ -711,7 +747,22 @@ export default function PersonalPage() {
           </>
         )
       }
-      hinweis={nurAnsicht ? <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} /> : null}
+      hinweis={
+        nurAnsicht || ausgelassenText != null ? (
+          <>
+            {nurAnsicht && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />}
+            {ausgelassenText != null && (
+              <Alert
+                type="warning"
+                showIcon
+                closable
+                message={ausgelassenText}
+                onClose={() => setAusgelassenText(null)}
+              />
+            )}
+          </>
+        ) : null
+      }
     >
       {/* Der Statuskatalog trägt die Auswahlliste jeder Statuszelle. Fällt er aus, wäre der
           Statuswechsel lautlos unmöglich; die Meldung steht deshalb über der Tabelle.
@@ -788,8 +839,17 @@ export default function PersonalPage() {
               name: ep.name,
               zusatz: funktionText(ep),
               beendetAt: ep.beendet_at,
+              ruecknahmeBis: darfSchreiben ? ruecknahmeVon(ep) : null,
             }))}
             ziel={(epId) => einsatzkraftPfad(einsatzId, epId)}
+            ruecknahme={{
+              onKlick: (epId) => {
+                const ep = entlassene.find((x) => x.id === epId);
+                if (ep) ruecknahmeMutation.mutate({ id: ep.id, name: ep.name });
+              },
+              laeuft: (epId) =>
+                ruecknahmeMutation.isPending && ruecknahmeMutation.variables?.id === epId,
+            }}
             aktion={
               darfSchreiben
                 ? {

@@ -5,7 +5,6 @@ import type {
   PersonalPatchAntwort,
   PersonalEntlassungAntwort,
   PersonalEntlassungRuecknahmeAntwort,
-  PersonalEntlassungVorzustand,
   StaerkePosition,
 } from './types';
 import { apiGet, apiSend } from './client';
@@ -115,8 +114,8 @@ export function listEntlassenesPersonal(einsatzId: number): Promise<EinsatzPerso
 
 /**
  * Aus dem Einsatz entlassen (LLH-1079): die Zeile bleibt mit ihrer Zeitachse, Bindungen gehen.
- * Die Antwort trägt den Vorzustand, mit dem {@link nimmEntlassungZurueck} alles zurücknimmt
- * (LLH-1922); deshalb ohne Rückfrage.
+ * Den Vorzustand hält der Server an der Zeile (LLH-2325), {@link nimmEntlassungZurueck} nimmt mit
+ * ihm alles zurück (LLH-1922); deshalb ohne Rückfrage.
  */
 export function entlasseDisposition(
   einsatzId: number,
@@ -131,18 +130,17 @@ export function entlasseDisposition(
 /**
  * „Rückgängig“ nach dem Entlassen (LLH-1922, Spec `kraefte-entlassung`): stellt den Zustand davor
  * her, ohne neue Periode in der Zeitachse; was inzwischen anders gebunden ist, steht in
- * `ausgelassen`. Nur direkt danach, nur für die entlassende Person und nur bei unberichtigter
+ * `ausgelassen`. Ohne Body: den Vorzustand hält die Zeile (LLH-2325), solange `ruecknahme_bis`
+ * steht. Nur für die entlassende Person, nur bis `ruecknahme_bis` und nur bei unberichtigter
  * Zeitachse, sonst 409; danach bleibt {@link reaktiviereDisposition}.
  */
 export function nimmEntlassungZurueck(
   einsatzId: number,
   epId: number,
-  vorzustand: PersonalEntlassungVorzustand,
 ): Promise<PersonalEntlassungRuecknahmeAntwort> {
   return apiSend<PersonalEntlassungRuecknahmeAntwort>(
     `/api/incidents/${einsatzId}/personnel/${epId}/stand-down/undo`,
     'POST',
-    vorzustand,
   );
 }
 

@@ -7975,6 +7975,13 @@
               }
             ]
           },
+          "ruecknahme_bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,\nSpec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server\nhält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus\n`beendet_von`. Fehlt sonst."
+          },
           "soll_besatzung": {
             "oneOf": [
               {
@@ -8219,6 +8226,13 @@
             "format": "int64",
             "description": "Nachforderung, aus der der Posten übernommen wurde (LLH-1226, Spec\n`nachforderung-material`); nur die Kennung, den Inhalt liest die Oberfläche aus dem Modul\nNachforderungen. Fehlt ohne Bezug."
           },
+          "ruecknahme_bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,\nSpec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server\nhält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus\n`beendet_von`. Fehlt sonst."
+          },
           "status": {
             "$ref": "#/components/schemas/MaterialStatus"
           },
@@ -8387,6 +8401,13 @@
             ],
             "format": "int64",
             "description": "`None` = Ad-hoc-externe Person (kein Stamm-Bezug)."
+          },
+          "ruecknahme_bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,\nSpec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server\nhält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus\n`beendet_von`. Fehlt sonst."
           },
           "staerke_position": {
             "oneOf": [

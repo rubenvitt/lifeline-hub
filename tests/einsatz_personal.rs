@@ -977,6 +977,122 @@ async fn aktion(
     .await
 }
 
+/// LLH-2325: Den Vorzustand hält die Zeile. Die Liste der Entlassenen nennt `ruecknahme_bis`,
+/// „Rückgängig“ an der Zeile gelingt ohne Body und bringt die Einheit samt Führung zurück. Ein
+/// Entlassen über einen anderen Weg als `…/stand-down` hat keinen gemerkten Vorzustand.
+#[tokio::test]
+async fn personal_zuruecknehmen_ohne_body_aus_dem_gemerkten_vorzustand() {
+    let (app, pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let einheit = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let anna = stammpersonal_disponieren(&app, &admin, einsatz, "Anna Müller").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/units/{einheit}/personnel/{anna}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "zuordnen");
+    let (s, _) = anfrage(
+        &app,
+        "PATCH",
+        &format!("/api/incidents/{einsatz}/units/{einheit}"),
+        &admin,
+        Some(&format!(r#"{{"fuehrer_id":{anna}}}"#)),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "Führer setzen");
+
+    let (s, entlassen) = aktion(&app, &admin, einsatz, anna, "stand-down").await;
+    assert_eq!(s, StatusCode::OK, "{entlassen}");
+    let beendet_at = entlassen["personal"]["beendet_at"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let bis = lifeline_hub::zeit::plus_minuten(&beendet_at, 10).unwrap();
+    assert_eq!(entlassen["personal"]["ruecknahme_bis"], bis.as_str());
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/personnel?entlassene=1"),
+        &admin,
+        None,
+    )
+    .await;
+    let zeile = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == anna)
+        .unwrap();
+    assert_eq!(zeile["ruecknahme_bis"], bis.as_str());
+
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/{anna}/stand-down/undo"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(json["ausgelassen"], serde_json::json!([]));
+    assert_eq!(json["personal"]["einheit_id"], einheit);
+    assert!(json["personal"].get("ruecknahme_bis").is_none());
+    let (_, einheiten_json) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/units"),
+        &admin,
+        None,
+    )
+    .await;
+    let zug = einheiten_json
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == einheit)
+        .unwrap();
+    assert_eq!(zug["fuehrer_id"], anna, "{zug}");
+
+    // Ohne gemerkten Vorzustand (etwa Bestand vor LLH-2325) nennt die Liste keine Frist, und
+    // „Rückgängig“ ohne Body ist 409.
+    let (s, _) = aktion(&app, &admin, einsatz, anna, "stand-down").await;
+    assert_eq!(s, StatusCode::OK);
+    sqlx::query("UPDATE einsatz_personal SET entlassung_vorzustand = NULL WHERE id = ?")
+        .bind(anna)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/personnel?entlassene=1"),
+        &admin,
+        None,
+    )
+    .await;
+    let zeile = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == anna)
+        .unwrap();
+    assert!(zeile.get("ruecknahme_bis").is_none(), "{zeile}");
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/personnel/{anna}/stand-down/undo"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+}
+
 /// LLH-1922 (Spec `kraefte-entlassung`, „Entlassung einer Person zurücknehmen“): Nach „Entlassen“
 /// und „Rückgängig“ steht die Person wie vorher da — Status, Einheit samt Führung, UHS,
 /// Abschnittsleitung; ETB und Live wie beim Entlassen. Ein zweites Rücknehmen ist 409, eine zu

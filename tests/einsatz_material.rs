@@ -1090,6 +1090,75 @@ async fn material_aus_dem_einsatz_nehmen_stornieren_reaktivieren() {
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{json}");
 }
 
+/// LLH-2325: Den Vorzustand hält die Zeile. Die Liste nennt `ruecknahme_bis`, „Rückgängig“ an
+/// der Zeile gelingt ohne Body, und ein mitgeschickter Body ändert nichts am gemerkten Ort.
+#[tokio::test]
+async fn herausnahme_zuruecknehmen_aus_dem_gemerkten_vorzustand() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let em = adhoc_disponieren(&app, &admin, einsatz, "Wolldecke", 20).await;
+    let einheit = einheit_bilden(&app, &admin, einsatz, "Staffel A").await;
+    let (s, json) = material_patch(
+        &app,
+        &admin,
+        einsatz,
+        em,
+        &format!(r#"{{"einheit_id":{einheit}}}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+
+    let (s, json) = aktion(&app, &admin, einsatz, em, "stand-down").await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    let beendet_at = json["material"]["beendet_at"].as_str().unwrap().to_string();
+    let bis = lifeline_hub::zeit::plus_minuten(&beendet_at, 10).unwrap();
+    assert_eq!(json["material"]["ruecknahme_bis"], bis.as_str());
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/material?entlassene=1"),
+        &admin,
+        None,
+    )
+    .await;
+    let zeile = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == em)
+        .unwrap();
+    assert_eq!(zeile["ruecknahme_bis"], bis.as_str());
+
+    // Der Body nennt einen anderen Ort: es gilt der gemerkte.
+    let fremd = serde_json::json!({ "entlassen_at": beendet_at, "uhs_id": 999 });
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/material/{em}/stand-down/undo"),
+        &admin,
+        Some(&fremd.to_string()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(json["material"]["einheit_id"], einheit);
+    assert_eq!(json["material"]["uhs_id"], Value::Null);
+    assert!(json["material"].get("ruecknahme_bis").is_none());
+
+    let (s, _) = aktion(&app, &admin, einsatz, em, "stand-down").await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/material/{em}/stand-down/undo"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "ohne Body: {json}");
+    assert_eq!(json["material"]["einheit_id"], einheit);
+}
+
 /// Spec `kraefte-entlassung`, „Herausnahme von Material zurücknehmen“ (LLH-1923): die Antwort
 /// des Herausnehmens trägt den Vorzustand; mit ihm kommt der Posten an seinen Ort zurück, mit
 /// Menge, Status und Dispositionszeit von vorher, und das ETB nennt die Rücknahme.

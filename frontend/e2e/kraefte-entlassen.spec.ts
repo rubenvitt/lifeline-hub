@@ -51,9 +51,11 @@ test('Entlassen aus der Ansicht legt die Kraft in den Block „Entlassen“, Rü
   await main.getByRole('button', { name: `${NAME} entlassen` }).click();
   const hinweis = page.locator('.ant-message-notice').filter({ hasText: `${NAME} entlassen` });
   await expect(hinweis).toBeVisible();
-  // Die Ansicht bleibt lesbar: Marke „entlassen“, „Erneut disponieren“ statt „Entlassen“.
+  // Die Ansicht bleibt lesbar: Marke „entlassen“. Solange die Frist läuft, steht im Paneel „Aus
+  // dem Einsatz“ „Rückgängig“ statt „Erneut disponieren“ (LLH-2325).
   await expect(titel).toContainText('entlassen');
-  await expect(main.getByRole('button', { name: 'Erneut disponieren' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Erneut disponieren' })).toHaveCount(0);
 
   // Die Zeitachse trägt die Entlassung aus der Disposition.
   const ereignisse = main.locator('[data-lfh="zeitachse-ereignis"]');
@@ -77,8 +79,9 @@ test('Entlassen aus der Ansicht legt die Kraft in den Block „Entlassen“, Rü
     .getByRole('link', { name: 'Personal', exact: true })
     .click();
   await expect(region.getByRole('link', { name: NAME })).toHaveCount(0);
+  // Der Block klappt von selbst auf: die eigene Entlassung ist noch zurücknehmbar (LLH-2325).
   const block = page.locator('[data-lfh="entlassen-block"]');
-  await block.getByText('Entlassen (1)').click();
+  await expect(block.getByRole('button', { name: `Rückgängig: ${NAME}` })).toBeVisible();
   const eintrag = block.getByRole('list', { name: 'Entlassen' }).getByRole('link', { name: NAME });
   await expect(eintrag).toHaveAttribute(
     'href',
