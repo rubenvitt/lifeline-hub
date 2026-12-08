@@ -5,6 +5,7 @@
  */
 export { default as Diagramm, ablesungsText, type AblesungInhalt, type Feld } from './Diagramm';
 export { Saeulen, Spannenbalken, Verlaufspfad } from './Formen';
+export { default as Wasserfall, type WasserfallProps, type WasserfallZeile } from './Wasserfall';
 export {
   Ablesungsband,
   Ablesungslinie,
@@ -19,6 +20,20 @@ export { bandAn, naechsterPunkt, tastenSchritt, zeileAn, type Ableserichtung } f
 export { linienPfad, obenRundRechteck, runde, stufenPfad, type Punkt } from './pfade';
 export { MINDEST_TEIL, saeulenGeometrie, type Saeule, type Saeulenteil } from './saeulen';
 export { spannenGeometrie, type Phase, type Phasenbalken, type Spannenzeile } from './spannen';
+export {
+  abbruchStrecke,
+  phasenAblesung,
+  phasenAusStempeln,
+  phasenNachStand,
+  wasserfallFenster,
+  zeilenDauerMs,
+  zeilenStand,
+  zeilenWert,
+  type Abbruch,
+  type Stempel,
+  type Vorgangszeile,
+  type Zeilenstand,
+} from './wasserfallKern';
 export { wertskala, type Wertskala, type WertskalaOptionen } from './wertskala';
 export {
   bandVon,

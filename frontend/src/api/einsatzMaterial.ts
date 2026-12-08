@@ -2,7 +2,6 @@ import type {
   EinsatzMaterial,
   MaterialArt,
   MaterialEntlassungAntwort,
-  MaterialEntlassungVorzustand,
   MaterialPatchAntwort,
   MaterialRuecknahmeAntwort,
   MaterialStatus,
@@ -221,9 +220,9 @@ export function listEntlassenesMaterial(einsatzId: number): Promise<EinsatzMater
 }
 
 /**
- * Aus dem Einsatz nehmen (LLH-1079, Wortlaut LLH-1093): die Zeile bleibt, der Ort geht. Die
- * Antwort trägt den Vorzustand, mit dem {@link nimmHerausnahmeZurueck} den Posten an seinen Ort
- * zurückbringt (LLH-1923); deshalb ohne Rückfrage.
+ * Aus dem Einsatz nehmen (LLH-1079, Wortlaut LLH-1093): die Zeile bleibt, der Ort geht. Der
+ * Server hält den Vorzustand an der Zeile (LLH-2325), {@link nimmHerausnahmeZurueck} bringt mit
+ * ihm den Posten an seinen Ort zurück (LLH-1923); deshalb ohne Rückfrage.
  */
 export function nimmAusDemEinsatz(
   einsatzId: number,
@@ -238,18 +237,16 @@ export function nimmAusDemEinsatz(
 /**
  * „Rückgängig“ nach dem Herausnehmen (LLH-1923, Spec `kraefte-entlassung`): stellt Ort, Menge,
  * Status und Dispositionszeit wieder her; ein Ort, der den Posten nicht mehr aufnimmt, steht in
- * `ausgelassen`. Nur direkt danach und nur für die herausnehmende Person, sonst 409; danach bleibt
- * {@link reaktiviereDisposition}.
+ * `ausgelassen`. Ohne Body: den Vorzustand hält die Zeile (LLH-2325). Nur bis `ruecknahme_bis`
+ * und nur für die herausnehmende Person, sonst 409; danach bleibt {@link reaktiviereDisposition}.
  */
 export function nimmHerausnahmeZurueck(
   einsatzId: number,
   emId: number,
-  vorzustand: MaterialEntlassungVorzustand,
 ): Promise<MaterialRuecknahmeAntwort> {
   return apiSend<MaterialRuecknahmeAntwort>(
     `/api/incidents/${einsatzId}/material/${emId}/stand-down/undo`,
     'POST',
-    vorzustand,
   );
 }
 

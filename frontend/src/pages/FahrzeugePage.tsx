@@ -40,7 +40,7 @@ import { AnlegenFehler, useAnlegenInAuswahl } from '../components/anlegenInAuswa
 import { KennungsLink } from '../components/kennungsLink';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { useFehlerOhneDaten } from '../api/useFehlerOhneDaten';
-import type { EinsatzFahrzeug, EinsatzPersonal, EntlassungVorzustand, Staerke } from '../api/types';
+import type { EinsatzFahrzeug, EinsatzPersonal, Staerke } from '../api/types';
 import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
 import StatusWahl from '../components/StatusWahl';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -121,6 +121,7 @@ import {
 } from '../kraefte/kraeftebaumKern';
 import { MenueAusloeser, type MenueEintrag } from '../components/MenueAusloeser';
 import { schliesseRueckgaengig, zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
+import { useEigeneRuecknahme } from '../kraefte/useEigeneRuecknahme';
 import { ausgelassenSatz } from '../kraefte/ruecknahmeSatz';
 import EntlassenBlock from '../kraefte/EntlassenBlock';
 import EigeneEinheitDialog from '../kraefte/EigeneEinheitDialog';
@@ -801,21 +802,30 @@ function FahrzeugeInhalt() {
   const [rueckgaengigFehler, setRueckgaengigFehler] = useState<unknown>(null);
   // Was die Rücknahme ausgelassen hat (LLH-1722): ein Teilerfolg, den niemand im Toast überliest.
   const [ausgelassenText, setAusgelassenText] = useState<string | null>(null);
-  // Die nächste Rücknahme aus dem Toast räumt den Grund der vorigen. Sie nimmt mit dem Vorzustand
-  // aus der Antwort des Entlassens alles zurück (Spec `kraefte-entlassung`, design.md D5).
+  // Die nächste Rücknahme räumt den Grund der vorigen. Sie nimmt mit dem Vorzustand, den der Server
+  // an der Zeile hält (LLH-2325), alles zurück (Spec `kraefte-entlassung`, design.md D5). Zwei
+  // Wege: der Hinweis nach dem Entlassen (Ablehnung im Seitenhinweis) und die Zeile im Block
+  // „Entlassen“ die ganze Frist lang (Ablehnung an ihrem Eintrag; ein noch stehender Hinweis
+  // schließt sich, sonst schriebe sein Knopf ein zweites Mal).
+  const ruecknahmeVon = useEigeneRuecknahme(entlasseneQuery.data ?? []);
   const rueckgaengigMutation = useMutation({
-    mutationFn: (v: { efId: number; name: string; vorzustand: EntlassungVorzustand }) =>
-      nimmEntlassungZurueck(einsatzId, v.efId, v.vorzustand),
-    onMutate: () => {
+    mutationFn: (v: { efId: number; name: string; ausZeile?: boolean }) =>
+      nimmEntlassungZurueck(einsatzId, v.efId),
+    onMutate: (v) => {
       setRueckgaengigFehler(null);
       setAusgelassenText(null);
+      if (v.ausZeile) {
+        schliesseRueckgaengig(message);
+        zeilen.beginne(v.efId);
+      }
     },
     onSuccess: (antwort, v) => {
       invalidateNachEntlassen();
       if (antwort.ausgelassen.length > 0) setAusgelassenText(ausgelassenSatz(v.name, antwort));
     },
-    onError: (e) => {
-      setRueckgaengigFehler(e);
+    onError: (e, v) => {
+      if (v.ausZeile) zeilen.melde(v.efId, e, 'Nicht zurückgenommen');
+      else setRueckgaengigFehler(e);
       invalidate();
     },
   });
@@ -825,11 +835,9 @@ function FahrzeugeInhalt() {
   const entlassenMutation = useMutation({
     mutationFn: (v: { efId: number; name: string }) => entlasseDisposition(einsatzId, v.efId),
     onMutate: (v) => zeilen.beginne(v.efId),
-    onSuccess: (antwort, v) => {
+    onSuccess: (_antwort, v) => {
       invalidateNachEntlassen();
-      zeigeRueckgaengig(message, `${v.name} entlassen`, () =>
-        rueckgaengigMutation.mutate({ ...v, vorzustand: antwort.vorzustand }),
-      );
+      zeigeRueckgaengig(message, `${v.name} entlassen`, () => rueckgaengigMutation.mutate(v));
     },
     onError: (e, v) => zeilen.melde(v.efId, e, 'Nicht entlassen'),
   });
@@ -1703,7 +1711,16 @@ function FahrzeugeInhalt() {
               name: ef.funkrufname,
               zusatz: ef.fahrzeugtyp,
               beendetAt: ef.beendet_at,
+              ruecknahmeBis: darfSchreiben ? ruecknahmeVon(ef) : null,
             }))}
+            ruecknahme={{
+              onKlick: (efId) => {
+                const ef = entlassene.find((x) => x.id === efId);
+                if (ef) rueckgaengigMutation.mutate({ efId, name: ef.funkrufname, ausZeile: true });
+              },
+              laeuft: (efId) =>
+                rueckgaengigMutation.isPending && rueckgaengigMutation.variables?.efId === efId,
+            }}
             aktion={
               darfSchreiben
                 ? {

@@ -20,6 +20,9 @@ import {
  *   nachforderungen-board.png    frontend/src/pages/NachforderungenPage.tsx,
  *                                frontend/src/nachforderungen/NachforderungBoard.tsx,
  *                                frontend/src/nachforderungen/NachforderungKarte.tsx
+ *   nachforderungen-verlauf.png  frontend/src/nachforderungen/NachforderungVerlauf.tsx,
+ *                                frontend/src/nachforderungen/nachforderungVerlaufKern.ts,
+ *                                frontend/src/components/instrument/diagramm/Wasserfall.tsx
  *   nachforderung-absetzen.png   frontend/src/nachforderungen/NachforderungFormular.tsx
  *                                (Zusage mit Wer, Teilzusage, „überfällig“, LLH-1097)
  *   nachforderung-zusage.png     frontend/src/nachforderungen/ZusageFormular.tsx
@@ -343,6 +346,18 @@ test.describe(KAPITEL, () => {
       await expect(eingetroffen.locator(`[data-nachforderung-id="${id}"]`)).toBeVisible();
     }
     await fotografiere(page, KAPITEL, 'nachforderungen-board');
+  });
+
+  test('Ansicht „Verlauf“ der Nachforderungen', async ({ page }) => {
+    await nachforderungenOeffnen(page);
+    await page.getByRole('radio', { name: 'Verlauf' }).click();
+    const verlauf = page.locator('[data-lfh="nachforderung-verlauf"]');
+    await expect(
+      verlauf.getByRole('img', { name: /^Verlauf: \d+ Nachforderungen?, davon \d+ offen$/ }),
+    ).toBeVisible();
+    await expect(verlauf.getByRole('link', { name: /RTW/ }).first()).toBeVisible();
+    await fokusWeg(page);
+    await fotografiere(page, KAPITEL, 'nachforderungen-verlauf');
   });
 
   test('Formular „Neue Nachforderung“', async ({ page }) => {

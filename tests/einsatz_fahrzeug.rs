@@ -1207,6 +1207,102 @@ async fn fahrzeug_entlassen_und_zuruecknehmen_ergibt_denselben_zustand() {
     assert_eq!(s, StatusCode::CONFLICT, "nach „Erneut disponieren“");
 }
 
+/// LLH-2325: Den Vorzustand hält die Zeile. Die Liste der Entlassenen nennt `ruecknahme_bis`
+/// (zehn Minuten nach dem Entlassen), und „Rückgängig“ an der Zeile gelingt ohne Body, mit
+/// Einheit und Besatzung. Nach „Erneut disponieren“ ist der Vorzustand weg.
+#[tokio::test]
+async fn fahrzeug_zuruecknehmen_ohne_body_aus_dem_gemerkten_vorzustand() {
+    let app = setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let ef = fahrzeug_disponieren(&app, &admin, einsatz, "83-1").await;
+    let einheit = einheit_bilden(&app, &admin, einsatz, "Zug 1").await;
+    let ep = stammpersonal_disponieren(&app, &admin, einsatz, "Anna Müller").await;
+    for pfad in [
+        format!("units/{einheit}/vehicles/{ef}"),
+        format!("vehicles/{ef}/crew/{ep}"),
+    ] {
+        let (s, j) = anfrage(
+            &app,
+            "PUT",
+            &format!("/api/incidents/{einsatz}/{pfad}"),
+            &admin,
+            None,
+        )
+        .await;
+        assert!(s.is_success(), "{pfad}: {j}");
+    }
+
+    let (s, entlassen) = aktion(&app, &admin, einsatz, ef, "stand-down").await;
+    assert_eq!(s, StatusCode::OK, "{entlassen}");
+    let beendet_at = entlassen["fahrzeug"]["beendet_at"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let bis = lifeline_hub::zeit::plus_minuten(&beendet_at, 10).unwrap();
+    assert_eq!(entlassen["fahrzeug"]["ruecknahme_bis"], bis.as_str());
+    let (_, liste) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/vehicles?entlassene=1"),
+        &admin,
+        None,
+    )
+    .await;
+    let zeile = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == ef)
+        .unwrap();
+    assert_eq!(zeile["ruecknahme_bis"], bis.as_str());
+
+    let (s, json) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/vehicles/{ef}/stand-down/undo"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{json}");
+    assert_eq!(json["ausgelassen"], serde_json::json!([]));
+    assert_eq!(json["fahrzeug"]["einheit_id"], einheit);
+    assert!(json["fahrzeug"].get("ruecknahme_bis").is_none());
+    let (_, personal) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/personnel"),
+        &admin,
+        None,
+    )
+    .await;
+    let anna = personal
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == ep)
+        .unwrap();
+    assert_eq!(anna["fahrzeug_id"], ef);
+
+    // „Erneut disponieren“ leert den Vorzustand: danach kein Rückweg ohne Body.
+    let (s, _) = aktion(&app, &admin, einsatz, ef, "stand-down").await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        aktion(&app, &admin, einsatz, ef, "reactivate").await.0,
+        StatusCode::OK
+    );
+    let (s, _) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/vehicles/{ef}/stand-down/undo"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "nach „Erneut disponieren“");
+}
+
 /// design.md D3: Storno direkt nach der Disposition (204, in keiner Liste); nach einem
 /// Statuswechsel 422 mit dem Grund. Ein Ad-hoc-Fahrzeug kehrt über `…/reaktivieren` zurück.
 #[tokio::test]
