@@ -1,7 +1,7 @@
 ---
 id: ADR-0169
 titel: Traces gehen nur mit gesetztem OTLP-Endpunkt hinaus, über eine gemeinsame Crate
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-08
 gilt_fuer:
   - crates/lifeline-telemetry/**
