@@ -107,12 +107,12 @@ Sortierung und Filter stehen in der Adresse: ein geteilter Link öffnet die List
 ### Was die Rollen dürfen
 
 Lesen darf jedes Mitglied; das ist kein Recht einer Rolle. Alles andere sind Rechte: je Modul
-„Schreiben“, in Meldungen, Chat und ETB auch „Erfassen“, dazu Rechte auf den Einsatz wie „Zugriff
+„Schreiben“, in Meldungen, Chat, ETB und Dokumente auch „Erfassen“, dazu Rechte auf den Einsatz wie „Zugriff
 verwalten“ oder „Geräte koppeln“. Die ganze Liste steht in [Einsatzrollen](einsatzrollen.md).
 
 Die Auswahl der Rolle nennt aufgeklappt unter jedem Namen in einer Zeile, was die Rolle darf:
 „Einsatzverwaltung“ schreibt überall, verwaltet Zugriff und Geräte; „Führungspersonal“ schreibt in
-Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat und ETB-Einträge,
+Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat, ETB-Einträge und Dateien im Eingang,
 ändert sonst nichts; „Beobachter“ liest nur. Bei einer eigenen Rolle steht dort eine
 Zusammenfassung ihrer Rechte. Die mitgelieferten Rollen im Einzelnen:
 

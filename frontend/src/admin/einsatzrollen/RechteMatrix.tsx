@@ -8,7 +8,7 @@ import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './r
 /**
  * Matrix der Modulrechte einer Einsatzrolle (LLH-2282, Entwurf §10): Zeilen sind die Module nach
  * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist vorerst kein Recht und
- * steht gesperrt und gesetzt; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer
+ * steht gesperrt und gesetzt; Erfassen gibt es nur in Meldungen, Chat, ETB und Dokumente. Die Kopfzeile einer
  * Kategorie schaltet ihre Module je Spalte und zeigt den Teilzustand.
  *
  * Eine echte Tabelle: Zeilen- und Spaltenkopf benennen jedes Kästchen für den Vorleser, und jedes

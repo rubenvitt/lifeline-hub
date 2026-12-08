@@ -85,8 +85,8 @@ Die Rechte stehen in einem festen Katalog. Eine Rolle ist eine Auswahl daraus.
 - **Lesen** ist kein Recht: Jedes Mitglied liest jedes Modul, das im Einsatz freigegeben ist.
   Die Spalte „Lesen“ ist darum immer angekreuzt und nicht bedienbar.
 - **Schreiben** in einem Modul heißt: dort alles ändern, wie Führungspersonal.
-- **Erfassen** gibt es nur in Meldungen, Chat und ETB. Es heißt: neu erfassen und Eigenes
-  berichtigen, wie die Mitarbeit (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Schreiben
+- **Erfassen** gibt es nur in Meldungen, Chat, ETB und Dokumente. Es heißt: neu erfassen und
+  Eigenes berichtigen, in den Dokumenten Dateien in den Eingang legen, wie die Mitarbeit (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Schreiben
   schließt Erfassen ein: Ein Kreuz bei „Schreiben“ setzt „Erfassen“ mit, ohne „Erfassen“ fällt
   auch „Schreiben“ weg.
 - „Einsatzdaten“ und „Einstellungen“ stehen nicht in der Tabelle. Dort schreibt, wer
@@ -115,7 +115,7 @@ Die Rechte auf den Einsatz:
 | --- | --- |
 | Einsatzverwaltung | alle |
 | Führungspersonal | Schreiben in allen Modulen, „Kopfdaten und Einstellungen“, „Zur Führung gehören“ |
-| Mitarbeit | Erfassen in Meldungen, Chat und ETB |
+| Mitarbeit | Erfassen in Meldungen, Chat, ETB und Dokumente |
 | Beobachter | keine, liest nur |
 
 Kommt mit einer neuen Version ein Modul oder Recht hinzu, bekommen es die mitgelieferten Rollen
