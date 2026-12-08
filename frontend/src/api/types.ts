@@ -1182,9 +1182,8 @@ export type PlanungUebernahme = S['PlanungUebernahme'];
 export type PlanungUebernahmeErgebnis = S['PlanungUebernahmeErgebnis'];
 /** Vorschau der Übernahme mit dem Stand der Planung, auf dem sie beruht (LLH-1610). */
 export type PlanungUebernahmeVorschau = S['PlanungUebernahmeVorschau'];
-/** Kein Backend-Schema: Ziel der Übernahme, ein neuer oder ein laufender Einsatz. */
-export type PlanungUebernahmeZiel =
-  { art: 'neu'; vorlage_id?: number } | { art: 'einsatz'; einsatz_id: number };
+/** Kein Backend-Schema: Ziel der Übernahme, immer ein neuer Einsatz (LLH-2299). */
+export type PlanungUebernahmeZiel = { art: 'neu'; vorlage_id?: number };
 /** Kein Backend-Schema: Vorschau und Übernahme einer Planung, Wahl wie beim Einlesen. */
 export interface PlanungUebernahmeBody {
   ziel: PlanungUebernahmeZiel;
@@ -2029,6 +2028,33 @@ export interface EinheitenAusNachforderungEingabe {
   typ_id?: number;
   /** In den Bereitstellungsraum des Ziels buchen (D5). */
   in_bereitstellungsraum?: boolean;
+  /** Verbleib frei gewählt (LLH-2296): ein aktiver Bereitstellungsraum … */
+  br_id?: number;
+  /** … oder ein Einsatzabschnitt; höchstens eines der drei Verbleib-Felder. */
+  abschnitt_id?: number;
+}
+
+/**
+ * Body von `POST …/resource-requests/{nid}/arrival` (LLH-2296, kein Backend-Schema): Eintreffen
+ * melden und das Eingetroffene in einem Schritt übernehmen.
+ */
+export interface NachforderungEintreffenEingabe {
+  als: 'melden' | 'einheiten' | 'material';
+  /** Nur `einheiten`: je Zeile eine neue (`name`) oder bestehende Einheit (`einheit_id`). */
+  einheiten?: ({ name: string } | { einheit_id: number })[];
+  typ_id?: number;
+  /** Nur `einheiten`: Verbleib im Raum oder Abschnitt; ohne beides nur im Einsatz. */
+  br_id?: number;
+  abschnitt_id?: number;
+  /** Nur `material`: Art, Menge und höchstens ein Ort. */
+  material?: {
+    art: MaterialArt;
+    menge: number;
+    einheit_id?: number | null;
+    einsatz_fahrzeug_id?: number | null;
+    uhs_id?: number | null;
+    br_id?: number | null;
+  };
 }
 
 // ============================== Zugangsprotokoll (LFH-1097) ==============================

@@ -21,12 +21,13 @@ import java.io.File
 
 /**
  * Bilder der Helfer-App für die Anwenderdoku (LLH-2273, `docs/anwender/AGENTS.md`, „Bilder der
- * Helfer-App“): nur die Seiten, die das Kapitel `helfer-anmelden` zeigt, im Handy-Format der Doku
+ * Helfer-App“): nur die Seiten, die die Kapitel `helfer-anmelden` und `sichtung-helfer-app`
+ * (LLH-2448) zeigen, je in den Ordner ihres Kapitels unter `docs/anwender/bilder/`, im Handy-Format der Doku
  * (390 breit wie das Handy der Web-Bilder, 920 hoch, damit Einwilligung und „Anmelden“ ganz im
  * Bild stehen; Faktor 1), hell als `<name>.png`, dunkel als `<name>.dunkel.png`. Die
  * Android-Ansicht steht im Kapitel für beide Plattformen.
  *
- * Läuft nur über `scripts/helfer/doku-bilder.sh`, das den Zielordner als Gradle-Eigenschaft
+ * Läuft nur über `scripts/helfer/doku-bilder.sh`, das `docs/anwender/bilder/` als Gradle-Eigenschaft
  * `dokuBilder` übergibt; im gewöhnlichen Testlauf überspringt er sich, damit kein Lauf die Doku
  * umschreibt.
  *
@@ -37,20 +38,37 @@ import java.io.File
  *   raus.png          Testzustand RAUS (seiten/AngemeldetSeite.kt, Rückfrage „Ich bin raus?“)
  *   dabei-geteilt.png Testzustand DABEI_GETEILT (seiten/DabeiBlatt.kt, seiten/AnmeldenSeite.kt)
  *   auftrag-offen.png Testzustand AUFTRAG_OFFEN (seiten/AuftragSeite.kt)
+ * Kapitel `sichtung-helfer-app` (alle aus seiten/SichtungSeiten.kt):
+ *   sichten-kategorie.png   Testzustand SICHTEN_KATEGORIE
+ *   sichtung-uebersicht.png Testzustand SICHTUNG_UEBERSICHT
+ *   sichtung-senden.png     Testzustand SICHTUNG_SENDEN
+ *   sichtung-verbunden.png  Testzustand SICHTUNG_VERBUNDEN
  */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
-    /** [mitRueckfrage]: die Rückfrage liegt in einem eigenen Fenster über der Seite (wie in `BilderTest`). */
-    enum class Bild(val zustand: Testzustand, val datei: String, val mitRueckfrage: Boolean = false) {
+    /**
+     * [kapitel]: Ordner unter `docs/anwender/bilder/`. [mitRueckfrage]: die Rückfrage liegt in einem
+     * eigenen Fenster über der Seite (wie in `BilderTest`).
+     */
+    enum class Bild(
+        val zustand: Testzustand,
+        val datei: String,
+        val kapitel: String = HELFER_ANMELDEN,
+        val mitRueckfrage: Boolean = false,
+    ) {
         PROFIL(Testzustand.PROFIL, "profil"),
         ZUHAUSE(Testzustand.ZUHAUSE, "zuhause"),
         ANMELDEN(Testzustand.ANMELDEN, "anmelden"),
         RAUS(Testzustand.RAUS, "raus", mitRueckfrage = true),
         DABEI_GETEILT(Testzustand.DABEI_GETEILT, "dabei-geteilt"),
         AUFTRAG_OFFEN(Testzustand.AUFTRAG_OFFEN, "auftrag-offen"),
+        SICHTEN_KATEGORIE(Testzustand.SICHTEN_KATEGORIE, "sichten-kategorie", SICHTUNG),
+        SICHTUNG_UEBERSICHT(Testzustand.SICHTUNG_UEBERSICHT, "sichtung-uebersicht", SICHTUNG),
+        SICHTUNG_SENDEN(Testzustand.SICHTUNG_SENDEN, "sichtung-senden", SICHTUNG),
+        SICHTUNG_VERBUNDEN(Testzustand.SICHTUNG_VERBUNDEN, "sichtung-verbunden", SICHTUNG),
     }
 
     enum class Modus(val endung: String, val qualifiers: String) {
@@ -69,7 +87,7 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(Testzustand.EXTRA, bild.zustand.wert)
         ActivityScenario.launch<MainActivity>(intent).use {
-            val datei = File(ziel, "${bild.datei}${modus.endung}.png")
+            val datei = File(File(ziel, bild.kapitel), "${bild.datei}${modus.endung}.png")
             if (bild.mitRueckfrage) {
                 // Mit Dialog über der randlosen Activity wird Compose unter Robolectric nie „idle“;
                 // die Uhr läuft von Hand, das Bild nimmt alle Fenster auf (wie `BilderTest`).
@@ -87,6 +105,9 @@ class DokuBilderTest(private val bild: Bild, private val modus: Modus) {
     }
 
     companion object {
+        private const val HELFER_ANMELDEN = "helfer-anmelden"
+        private const val SICHTUNG = "sichtung-helfer-app"
+
         /** Größte erlaubte Bilddatei, wie im Wächter `frontend/src/hilfe/anwenderdoku.guard.test.ts`. */
         private const val BILD_GRENZE = 300L * 1024
 

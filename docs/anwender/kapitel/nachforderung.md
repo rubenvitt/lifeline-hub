@@ -2,7 +2,7 @@
 titel: Nachforderungen
 gruppen: [fuehrung]
 reihenfolge: 270
-quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/NachforderungVerlauf.tsx, frontend/src/nachforderungen/nachforderungVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/WohinFeld.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
+quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/NachforderungVerlauf.tsx, frontend/src/nachforderungen/nachforderungVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/WohinFeld.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/EintreffenModal.tsx, frontend/src/nachforderungen/eintreffen.ts, frontend/src/nachforderungen/verbleib.ts, frontend/src/nachforderungen/VerbleibFeld.tsx, frontend/src/nachforderungen/MaterialFelder.tsx, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
 ---
 
 ## Überblick
@@ -79,12 +79,44 @@ Für Einsatzverwaltung und Führungspersonal:
    ![Board mit „1 überfällig“ über den Spalten Angefordert, Zugesagt, Unterwegs und Eingetroffen, je mit Zahl im Kopf, daneben eingeklappt untereinander „Abgelehnt“ und „Zurückgezogen“; an den offenen Karten der nächste Schritt und das Menü ⋮](../bilder/nachforderung/nachforderungen-board.png)
 
 2. Den nächsten Schritt wählen: „Zusage erfassen“, sobald die Stelle zusagt (siehe unten),
-   „Abfahrt melden“, sobald die Kräfte unterwegs sind, „Eintreffen melden“, sobald sie da sind.
+   „Abfahrt melden“, sobald die Kräfte unterwegs sind, „Eintreffen melden“, sobald sie da sind
+   (siehe „Eintreffen melden und übernehmen“). In „Zugesagt“ steht „Eintreffen melden“ zusätzlich
+   neben „Abfahrt melden“, für Kräfte, die keine Abfahrt melden.
 
 Die Karte wandert in die Spalte der neuen Stufe, die übrigen Karten bleiben stehen. Ein Hinweis
-bietet nach jedem Schritt sechs Sekunden lang „Rückgängig“. Ist schon eine Einheit mit der
-Nachforderung verknüpft, nennt der Hinweis nur die neue Stufe, etwa „Status: Eingetroffen ·
+bietet nach „Abfahrt melden“ sechs Sekunden lang „Rückgängig“. Ist schon eine Einheit mit der
+Nachforderung verknüpft, nennt der Hinweis nur die neue Stufe, etwa „Status: Unterwegs ·
 Einheiten verknüpft, kein Rückgängig“.
+
+### Eintreffen melden und übernehmen
+
+Für Einsatzverwaltung und Führungspersonal, wenn die angeforderten Kräfte oder das Material da
+sind. Eintreffen, Übernahme und Verbleib sind ein Schritt:
+
+1. An der Karte in „Unterwegs“ oder „Zugesagt“ „Eintreffen melden“ wählen. Der Dialog heißt etwa
+   „Eintreffen: 2× RTW“.
+
+   ![Dialog „Eintreffen: 2× RTW“ mit „Als“ auf „Einheiten“, unter „Einheiten“ „Nachbarstadt 83-1“ und „Nachbarstadt 83-2“, Typ „RTW“ und Verbleib „Parkplatz Stadion Nord“](../bilder/nachforderung/nachforderung-eintreffen.png)
+
+2. Unter „Als“ wählen, was eingetroffen ist: „Einheiten“, „Material“ oder „Nur melden“.
+   Vorgewählt ist „Einheiten“, wenn die Zusage Rufnamen nennt oder die Art so heißt wie ein
+   Einheitstyp, sonst „Material“.
+3. Bei „Einheiten“ unter „Einheiten“ und „Typ“ dasselbe wie unter „Eingetroffene Kräfte als
+   Einheit übernehmen“ prüfen. Unter „Verbleib“ einen Bereitstellungsraum, einen
+   Einsatzabschnitt oder „Nur im Einsatz“ wählen. Vorbelegt ist das Ziel der Nachforderung; ein
+   frei getipptes Ziel steht als „Nur im Einsatz“.
+4. Bei „Material“ Art, Menge und Ort wie unter „Eingetroffenes Material übernehmen“ setzen. Der
+   Ort ist mit dem Bereitstellungsraum des Ziels vorbelegt.
+5. „Eintreffen melden“ wählen.
+
+Die Karte steht danach unter „Eingetroffen“ und zeigt die übernommenen Einheiten bzw. Posten; im
+Einsatztagebuch steht ein Eintrag für alles. Aus „Zugesagt“ bleibt der Zeitpunkt der Abfahrt
+leer. „Nur melden“ setzt nur die Stufe; übernommen wird dann an der eingetroffenen Karte.
+Einen Bereitstellungsraum bietet „Verbleib“ nur mit dem Modul Bereitstellungsräume an, einen
+Abschnitt nur mit dem Modul Einsatzabschnitte; sonst steht dort „Keine Berechtigung“. Ebenso
+steht „Einheiten“ bzw. „Material“ gesperrt mit dem Grund, wenn das Modul fehlt oder schon das
+andere übernommen ist. Lehnt die App ab, etwa weil ein anderer Platz das Eintreffen schon gemeldet
+hat, steht der Grund im Dialog, und nichts ist geschrieben.
 
 ### „Eingetroffen“ später zurücknehmen
 
@@ -172,7 +204,7 @@ Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegebe
 
 3. Unter „Menge“ die Menge prüfen. Bei einem Gerät steht sie fest auf 1.
 4. Unter „Ort“ eine Einheit, ein Fahrzeug, eine UHS oder einen Bereitstellungsraum wählen, oder
-   „ohne Ort“ stehen lassen.
+   „ohne Ort“. Vorbelegt ist der Bereitstellungsraum des Ziels, sonst „ohne Ort“.
 5. „Übernehmen“ wählen.
 
 Die Karte zeigt danach je übernommenem Posten Bezeichnung, Menge und Ort, bei einer
@@ -230,19 +262,19 @@ Einsatz genommener Posten erst nach „Erneut disponieren“.
 
 ### Eingetroffene Kräfte als Einheit übernehmen
 
-Für Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist, etwa für zwei
-eingetroffene RTW:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist und beim
+Eintreffen nur gemeldet wurde, etwa für zwei eingetroffene RTW:
 
 1. In der Spalte „Eingetroffen“ an der Karte der Nachforderung „Als Einheit übernehmen“ wählen.
 2. Der Dialog nennt im Titel die Art, etwa „„RTW“ als Einheit übernehmen“. Unter „Einheiten“ steht
    je Rufname der Zusage ein Eintrag, etwa „83-1“ und „83-2“. Fehlende Rufnamen eintragen, Enter
    oder ein Komma schließt einen Eintrag ab. Je Eintrag entsteht eine Einheit.
 
-   ![Dialog „„RTW“ als Einheit übernehmen“ mit dem Bedarf, unter „Einheiten“ „Nachbarstadt 83-1“ und „Nachbarstadt 83-2“, Typ „RTW“ und dem gesetzten Haken „In BR Parkplatz Stadion Nord eintragen“](../bilder/nachforderung/nachforderung-einheit-uebernehmen.png)
+   ![Dialog „„RTW“ als Einheit übernehmen“ mit dem Bedarf, unter „Einheiten“ „Nachbarstadt 83-1“ und „Nachbarstadt 83-2“, Typ „RTW“ und Verbleib „Parkplatz Stadion Nord“](../bilder/nachforderung/nachforderung-einheit-uebernehmen.png)
 
 3. Unter „Typ“ den Einheitstyp prüfen. Vorbelegt ist der Typ, der wie die Art heißt.
-4. Hat die Nachforderung einen Bereitstellungsraum als Ziel, steht der Haken „In BR Nord
-   eintragen“. Ohne Haken stehen die Einheiten nur im Einsatz, nicht im Raum.
+4. Unter „Verbleib“ einen Bereitstellungsraum, einen Einsatzabschnitt oder „Nur im Einsatz“
+   wählen. Vorbelegt ist das Ziel der Nachforderung.
 5. „Übernehmen“ wählen.
 
 Steht ein Eintrag schon als Einheit im Einsatz, nennt der Dialog ihn unter „Schon im Einsatz, wird
@@ -375,7 +407,10 @@ mehr benötigt)“. Eine Zusage nennt ihre Angaben, etwa „Nachforderung 2× RT
 83-2), Eintreffen erwartet 22.10. 15:30“, eine Teilzusage auch den Rest: „…: 1 zugesagt (83-1);
 1× RTW weiter angefordert“. Eine Änderung schreibt „Nachforderung 2× RTW geändert: Anzahl 3;
 Priorität sofort“. Eine Übernahme als Einheit schreibt einen Eintrag wie „Nachforderung 2× RTW:
-als Einheiten übernommen (83-1, 83-2), im BR Nord eingetroffen“. Ein „Rückgängig“ löscht
+als Einheiten übernommen (83-1, 83-2), im BR Nord eingetroffen“; mit „Eintreffen melden“ in einem
+Schritt etwa „Nachforderung 2× RTW: eingetroffen, als Einheiten übernommen (83-1, 83-2),
+Abschnitt Deich“. Setzt eine Buchung am Raum die Nachforderung auf „Eingetroffen“, endet ihr
+Eintrag mit „; Nachforderung eingetroffen“. Ein „Rückgängig“ löscht
 nichts, sondern schreibt einen weiteren Eintrag, etwa „Nachforderung 2× RTW: zurückgesetzt auf
 angefordert“. Alle diese Einträge entstehen immer, unabhängig von „Automatische ETB-Einträge“
 (siehe [Einsatztagebuch](einsatztagebuch.md)). Jeder trägt den Verweis „Nachforderung ›“; er
@@ -470,6 +505,9 @@ inzwischen weiter ist, trägt bis dahin ihre neue Stufe an sich.
 ### Ablauf der Stufen
 
 Die Stufen laufen vorwärts, jeweils um eine: Angefordert, Zugesagt, Unterwegs, Eingetroffen.
+„Eintreffen melden“ geht auch direkt aus „Zugesagt“; der Zeitpunkt der Abfahrt bleibt dann leer.
+Eine Buchung am Bereitstellungsraum setzt „Eingetroffen“, sobald so viele Kräfte gebucht sind wie
+angefordert.
 „Rückgängig“ nimmt den letzten Schritt um genau eine Stufe zurück, solange der Hinweis steht, auch
 die Zusage zurück auf „Angefordert“. Der Zeitpunkt der zurückgenommenen Stufe entfällt; wer sie
 erneut meldet, setzt einen neuen.
@@ -493,7 +531,7 @@ verweist. Seine Bezeichnung ist die Art der Nachforderung, etwa „Tauchpumpe“
 Trägerorganisation und Bestandsnummer bleiben leer und lassen sich an der Materialzeile über
 „Angaben ändern …“ nachtragen. Vorbelegt sind als Menge die Anzahl der Nachforderung abzüglich
 dessen, was schon übernommen ist (mindestens 1, ohne Anzahl 1), als Art „Verbrauchsgut“ bei einer
-Menge über 1, sonst „Gerät“, und als Ort „ohne Ort“; die Nachforderung selbst kennt keinen Ort.
+Menge über 1, sonst „Gerät“, und als Ort der Bereitstellungsraum des Ziels, sonst „ohne Ort“.
 
 Ein Gerät steht je Stück im Einsatz: Drei Tauchpumpen sind drei Übernahmen. Auch Verbrauchsgut,
 das in mehreren Fuhren kommt, wird je Fuhre übernommen. Einen weiteren Posten legt die App nur
@@ -525,8 +563,9 @@ Nachforderung schreibt dafür keinen eigenen Eintrag.
 ### Übernommene Einheiten
 
 Jeder Eintrag unter „Einheiten“ legt eine Einheit an, deren Name und Funkrufname der Eintrag ist,
-mit dem gewählten Typ und damit dessen Soll-Stärke; Abschnitt, Unterstellung und Besatzung
-bleiben leer und lassen sich in der Ansicht der Einheit nachtragen. Ein Eintrag, der einer
+mit dem gewählten Typ und damit dessen Soll-Stärke; Unterstellung und Besatzung bleiben leer und
+lassen sich in der Ansicht der Einheit nachtragen, der Abschnitt ebenso, wenn der Verbleib keiner
+ist. Ein Eintrag, der einer
 Einheit im Einsatz gleicht (Name oder Funkrufname, ohne Groß/Klein), verknüpft sie stattdessen.
 Heißt ein Fahrzeug ohne Einheit so, wird es zur Einheit: Sie trägt den Funkrufnamen, das Soll des
 Fahrzeugs und den gewählten Typ, das Fahrzeug und seine Besatzung ohne Einheit kommen mit. Steht
@@ -541,18 +580,23 @@ bucht der Raum über „Eintreffen buchen“ eine Kraft unter „Aus Nachforderu
 die Nachforderung, und die Karte nennt sie als „Am Raum eingetroffen: 83-1 ›“ statt „Als Einheit
 übernommen“, auch nach „Eintreffen melden“ (Kapitel
 [Bereitstellungsräume](bereitstellungsraeume.md)). Tragen beide Wege Einheiten, zeigt die Karte
-zwei Zeilen, zuerst „Am Raum eingetroffen“, dann „Als Einheit übernommen“. Die Stufe bleibt; „Eintreffen melden“
-setzen Einsatzverwaltung und Führungspersonal. „Als Einheit übernehmen“ bietet danach nur die
-Rufnamen an, die noch keine Einheit tragen, und zählt die verknüpften mit.
+zwei Zeilen, zuerst „Am Raum eingetroffen“, dann „Als Einheit übernommen“. Sind so viele Kräfte
+gebucht wie angefordert (ohne Anzahl: die erste), steht die Nachforderung ohne zweiten Schritt
+auf „Eingetroffen“, auch direkt aus „Zugesagt“ und auch bei einer Buchung am Gerät des Raums;
+bis dahin bleibt ihre Stufe. „Eintreffen melden“ und „Als Einheit übernehmen“ bieten danach nur
+die Rufnamen an, die noch keine Einheit tragen, und zählen die verknüpften mit.
 
-Mit dem Haken „In BR … eintragen“ stehen die neuen Einheiten in der Belegung des
-[Bereitstellungsraums](bereitstellungsraeume.md), als eingetroffen zum Zeitpunkt von „Eintreffen
-melden“. Eine verknüpfte Einheit, die schon in einem Raum steht, bleibt dort. Material und
+Mit einem Bereitstellungsraum als Verbleib stehen die neuen Einheiten in seiner Belegung
+([Bereitstellungsräume](bereitstellungsraeume.md)), als eingetroffen zum Zeitpunkt von
+„Eintreffen melden“. Mit einem Einsatzabschnitt tragen sie ihn; eine verknüpfte Einheit nur,
+wenn sie noch keinen hat. Eine verknüpfte Einheit, die schon in einem Raum steht, bleibt dort.
+Das Ziel der Nachforderung ändert sich durch den Verbleib nicht. Material und
 Einheit schließen sich an einer Karte aus: Ist eines übernommen, bietet die Karte das andere
 nicht mehr an.
 
 Übernehmen dürfen Einsatzverwaltung und Führungspersonal, wenn das Modul Einheiten freigegeben ist,
-für den Haken zusätzlich das Modul Bereitstellungsräume. Ist Einheiten gesperrt, steht der Knopf
+für einen Raum als Verbleib zusätzlich das Modul Bereitstellungsräume, für einen Abschnitt das
+Modul Einsatzabschnitte. Ist Einheiten gesperrt, steht der Knopf
 gesperrt mit „Keine Berechtigung“, und die Karte zeigt nur die Zahl, etwa „2 Einheiten
 übernommen“. Eine aufgelöste Einheit zählt weiter als übernommen, außer sie wird beim Auflösen
 ganz gelöscht, weil sie im Einsatz keine Spur hinterlassen hat (siehe „Auflösen“ unter

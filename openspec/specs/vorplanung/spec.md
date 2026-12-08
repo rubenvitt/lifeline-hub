@@ -4,7 +4,7 @@
 Eine Organisation plant einen Dienst, bevor es einen Einsatz gibt: Posten, Schichten und Helfer
 einer Planung mit denselben Regeln und Prüfbefunden wie der Schichtplan im Einsatz
 (`kraefte-schichtplan`), ohne dass die Planung als Einsatz zählt (LLH-1585), mit Oberfläche
-(LLH-1586) und Übernahme in einen neuen oder laufenden Einsatz (LLH-1587).
+(LLH-1586) und Übernahme in einen neuen Einsatz (LLH-1587, LLH-2299).
 
 ## Requirements
 
@@ -116,28 +116,25 @@ Das Entfernen der Lage MUST die markierte Planung löschen, bevor es das Demo-Pe
 - **THEN** steht die Planung „Stadtfest Musterstadt“ in der Liste mit Soll 26, Ist 24, Offen 2 und Konflikte 2
 
 ### Requirement: Übernahme in einen Einsatz
-Eine Planung SHALL sich mit Vorschau in einen neuen oder einen laufenden Einsatz übernehmen lassen,
-über denselben Abgleich wie das Einlesen einer Schichtplan-Datei (Spec `kraefte-schichtplan`,
+Eine Planung SHALL sich mit Vorschau in einen neuen Einsatz übernehmen lassen, nie in einen
+laufenden: ein anderes Ziel als `neu` MUST 400 ergeben, ohne etwas zu schreiben (LLH-2299). In einen
+laufenden Einsatz kommt eine Planung nur aus dem Einsatz heraus, über das Blatt „Austausch“ ihrer
+Mappe und „Schichtplan einlesen“. Die Übernahme läuft über denselben Abgleich wie das Einlesen einer Schichtplan-Datei (Spec `kraefte-schichtplan`,
 „Schichtplan einlesen“): ein Posten wird eine Einheit (frei, aus seiner Einheitenvorlage, mit
 seinem Stamm-Fahrzeug ohne Disposition) oder eine UHS seines Typs, Stamm-Personal kommt mit festem
 Bezug, ein Helfer der Planung als Helfer des Plans mit der Herkunft `vorplanung` und einer Kennung
-je Helfer. Die Vorschau MUST nichts schreiben; für einen neuen Einsatz MUST sie dieselbe Rechnung
-sehen wie das Übernehmen. Das Übernehmen MUST in EINER Transaktion laufen, ein neuer Einsatz
+je Helfer. Die Vorschau MUST nichts schreiben und MUST dieselbe Rechnung sehen wie das Übernehmen. Das Übernehmen MUST in EINER Transaktion laufen, der neue Einsatz
 (Bezeichnung, Einsatzart und Ort der Planung, wahlweise mit Einsatz-Vorlage, Ersteller als
 Einsatzleitung) eingeschlossen. Die Programmpunkte der Planung MUST als Programmpunkte des Einsatzes
-kommen, auch vergangene; einen Punkt mit gleicher Bezeichnung (ohne Groß- und Kleinschreibung) und
-gleichem Zeitpunkt, den der Einsatz schon hat, MUST die Übernahme auslassen. Hätte der Einsatz
-danach mehr als 50 Programmpunkte, MUST die Vorschau das als Fehler nennen, ohne zu kürzen. Fehler des Abgleichs MUST es mit 422 ablehnen, ohne etwas zu
-schreiben, ebenso eine Übernahme in einen laufenden Einsatz ohne jede Änderung. Jeder Posten MUST
-eine Einheit oder UHS werden oder einer vorhandenen zugeordnet sein, auch ohne Block. Fehlt dem
+kommen, auch vergangene. Fehler des Abgleichs MUST es mit 422 ablehnen, ohne etwas zu
+schreiben. Jeder Posten MUST eine Einheit oder UHS werden, auch ohne Block. Fehlt dem
 Einsatz der Abschnitt eines Postens, der eine neue Einheit oder UHS wird (kein Abschnitt trägt den
 Text als Name oder Kurzbezeichnung, ohne Groß- und Kleinschreibung), MUST die Übernahme ihn in
-derselben Transaktion anlegen und den Posten hineinstellen, im neuen wie im laufenden Einsatz;
+derselben Transaktion anlegen und den Posten hineinstellen;
 gleiche Texte MUST einen Abschnitt ergeben. Die Vorschau MUST die neuen Abschnitte nennen. Ohne
 Freigabe des Moduls Einsatzabschnitte oder bei mehreren passenden Abschnitten MUST kein Abschnitt
-entstehen; der Posten kommt ohne, mit einem Hinweis. Ein Posten, der eine vorhandene Einheit oder
-UHS trifft, MUST keinen Abschnitt anlegen. Ein laufender Einsatz MUST zur eigenen Organisation gehören (404 sonst) und verlangt
-Schreibrecht und die Module Ablösung und Personal (403), aktiv (409). Niemand wird alarmiert oder
+entstehen; der Posten kommt ohne, mit einem Hinweis. Sind Ablösung oder Personal im neuen Einsatz
+nicht freigegeben, MUST das Übernehmen mit 422 ablehnen. Niemand wird alarmiert oder
 disponiert. Danach MUST die Planung schreibgeschützt sein: jeder Schreibweg und eine zweite
 Übernahme antworten mit 409, Lesen und Löschen bleiben. Kopf und Liste MUST Zeitpunkt, Einsatz und
 Einsatznummer der Übernahme nennen und die Kennzahlen vom Zeitpunkt der Übernahme zeigen.
@@ -156,9 +153,9 @@ und sagen, dass sich die Planung geändert hat (LLH-1610).
 - **WHEN** die Demo-Planung „Stadtfest Musterstadt“ in einen neuen Einsatz übernommen wird
 - **THEN** nennt die Vorschau „3 Abschnitte neu“ (Marktplatz, Festmeile, Bühne), der Einsatz hat danach diese Abschnitte, jede Einheit und UHS steht im Abschnitt ihres Postens, und der KTW ohne Abschnitt bleibt ohne
 
-#### Scenario: Fehlender Abschnitt im laufenden Einsatz
-- **WHEN** eine Planung mit dem neuen Posten „Streife 1“ im Abschnitt „Festmeile“ in einen laufenden Einsatz ohne diesen Abschnitt übernommen wird
-- **THEN** entsteht dort der Abschnitt „Festmeile“ mit der Einheit „Streife 1“; ein vorhandener Abschnitt „Nord“ nimmt Posten mit „nord“ auf, ohne dass ein zweiter entsteht
+#### Scenario: Kein laufender Einsatz als Ziel
+- **WHEN** jemand eine Planung mit dem Ziel eines laufenden Einsatzes übernehmen will
+- **THEN** antwortet das System mit 400, und weder Planung noch Einsatz ändern sich
 
 #### Scenario: Zweiter Aufruf
 - **WHEN** jemand dieselbe Planung danach noch einmal übernimmt oder einen Posten anlegt
@@ -168,17 +165,9 @@ und sagen, dass sich die Planung geändert hat (LLH-1610).
 - **WHEN** jemand einen Block der Planung ändert, nachdem die Vorschau geholt ist, und dann „Übernehmen“ gewählt wird
 - **THEN** antwortet das System mit 409, legt keinen Einsatz an, die Planung bleibt beschreibbar, und der Dialog zeigt die neu geholte Vorschau mit „Planung geändert, Vorschau neu geladen“
 
-#### Scenario: Laufender Einsatz
-- **WHEN** eine Planung mit dem Posten „Streife 2“ in einen laufenden Einsatz mit der Einheit „Streife 2“ übernommen wird
-- **THEN** schlägt die Vorschau diese Einheit vor, und ihre Blöcke kommen an sie, ohne neue Einheit
-
 #### Scenario: Programm der Planung
 - **WHEN** die Demo-Planung „Stadtfest Musterstadt“ in einen neuen Einsatz übernommen wird
 - **THEN** nennt die Vorschau „4 Programmpunkte neu“, und der Ablauf des Einsatzes zeigt Festbeginn, Einlass Bühne, Bühnenprogramm und Feuerwerk
-
-#### Scenario: Programmpunkt schon im Einsatz
-- **WHEN** ein laufender Einsatz schon „feuerwerk“ zur selben Zeit wie der Punkt „Feuerwerk“ der Planung hat
-- **THEN** nennt die Vorschau ihn als vorhanden, und die Übernahme legt ihn nicht ein zweites Mal an
 
 ### Requirement: Planung als Excel-Mappe
 Eine Planung SHALL dieselbe Excel-Mappe wie der Schichtplan eines Einsatzes ausgeben

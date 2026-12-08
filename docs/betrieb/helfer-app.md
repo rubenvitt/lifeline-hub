@@ -50,11 +50,19 @@ LLH-2391, LLH-2393, ADR-0153. Die App hat eine **Heimat**: den Server ihrer Orga
 Hub. Sie wird bei der Ersteinrichtung gesetzt, mit dem **Org-QR** oder nur als Adresse, und
 bleibt nach „Ich bin raus“ und nach dem Ende einer Anmeldung; erst „Heimat ändern“ ersetzt sie.
 
+Der Org-QR kommt auf drei Wegen in die App (LLH-2530): mit der Kamera, mit „Bild wählen“ aus einem
+Bild (Bildauswahl des Systems ohne Fotorecht; erkannt auf dem Handy mit ML Kit bzw. Vision, das
+Bild geht an keinen Server und wird nicht gespeichert) oder von Hand mit „Adresse eingeben“ und
+„Org-Code“ (die App baut daraus `https://<adresse>/helfer-org#<CODE>`). Der Scanner des Einsatz-QR
+hat ebenso „Bild wählen“. Welcher QR-Code eines Bilds gilt und wie die Eingabe von Hand gelesen
+wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
+`src-tauri/faelle/helfer-einrichtung.json` fest.
+
 - **Org-QR:** `https://<server>/helfer-org#<CODE>`, angelegt in der Verwaltung unter „Stammdaten“ →
   „Helfergeräte“ (nur System-Admins). Code wie bei der Helfer-Einladung (8 Zeichen, nur als
   SHA-256 gespeichert), ohne Ablauf; je Organisation gilt einer, „Ersetzen …“ widerruft den alten.
-  Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen; das Blatt „Drucken …“
-  danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
+  Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen, zusammen mit der Adresse
+  zum Eintippen (Host ohne `https://`); das Blatt „Drucken …“ danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
   den Scanner der App.
 - **Antrag:** `POST /api/helper-devices/enroll` mit Code, Name aus dem Profil (bzw. „Geteiltes
   Gerät“), Gerätename (Android `MANUFACTURER MODEL`, iOS das Gerätemodell) und ob es ein
@@ -62,7 +70,8 @@ bleibt nach „Ich bin raus“ und nach dem Ende einer Anmeldung; erst „Heimat
   Öffentlich, gedrosselt wie das Einlösen einer Helfer-Einladung. Die App erhält einmal den
   **Geräteschlüssel** `llh_hg_…` (Bearer); der Server speichert nur den Hash. Der Schlüssel öffnet
   nur die Routen aus `HELFERGERAET_ROUTEN` (`src/helfer/geraet.rs`): eigener Stand, Liste der
-  Einsätze, Ziele, „Ich bin dabei“. Er ist kein Konto und keine Sitzung.
+  Einsätze, Ziele, „Ich bin dabei“ und das Senden einer Sichtung (siehe „Sichtung am Handy“). Er
+  ist kein Konto und keine Sitzung.
 - **Freischalten:** der Admin unter „Helfergeräte“ („Freischalten“, „Ablehnen“, „Sperren“,
   „Entfernen“); jede Aktion steht in der Admin-Spur als „Helfergerät #<id>“, ohne Namen. Ein
   abgelehnter Antrag wird gelöscht. Beide Tabellen (`helfer_geraet`, `helfer_org_einladung`) sind
@@ -105,6 +114,52 @@ nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
 - **Führungswechsel:** Wechselt die Führung des Einsatzes, enden alle Helfer-Kopplungen des
   Einsatzes an beiden Seiten (Grund `lead_changed`); Helfende melden sich neu an.
 - **Am Spiegel** gibt es keinen Einsatz-QR; Einladungen legt die Einsatzverwaltung am ELW an.
+
+## Sichtung am Handy
+
+LLH-2445 bis LLH-2447, ADR-0156; für Anwender: Kapitel „Sichtung mit der Helfer-App“. Sichten geht
+ohne Einrichtung, ohne Server und ohne Einsatz. Was gilt (Nummer der Tasche aufbereiten,
+vorläufige Nummer, Fristen, Body und Antworten beim Senden), entscheiden die Kerne `HelferKern`
+und `helferkern` gegen die gemeinsamen Fälle `src-tauri/faelle/helfer-sichtung.json`; der Server
+liest dieselbe Datei.
+
+- **Ablage:** genau eine Sichtung je Handy, als `sichtung.bin`, verschlüsselt mit AES-GCM und einem
+  eigenen Schlüssel, nicht in der Gerätesicherung.
+  - iOS: im Verzeichnis der `Profilablage`, Schlüssel im Schlüsselbund mit
+    `…WhenUnlockedThisDeviceOnly`, Dateischutz `.complete`
+    (`ios/Helfer/App/Dienste/Sichtungsablage.swift`).
+  - Android: in `noBackupFilesDir` (`allowBackup="false"`), Schlüssel `helfer-sichtung` im Android
+    Keystore (`android/helfer/.../dienste/Sichtungsablage.kt`).
+  - Gibt der Schlüsselspeicher den Schlüssel einer vorhandenen Ablage nicht her (vor dem ersten
+    Entsperren, Fehler des Keystore), überschreibt die App die Datei nie und ersetzt den Schlüssel
+    nie; die Sichtung bleibt gesperrt, bis jemand „Sichtung beenden“ wählt.
+- **Keine Namen von Patienten:** Am Handy stehen Nummer (PAT-Nummer oder vorläufig), Kategorien mit
+  Uhrzeit, Notiz (höchstens 200 Zeichen), je Patient ein Fundort und „gesichtet von“ (Name aus dem
+  Profil, am geteilten Gerät leer).
+- **Löschen:** „Sichtung beenden“ und die Frist nehmen Datei und Schlüssel. Die Frist löscht
+  72 Stunden nach der letzten Änderung, nicht aber, solange die Sichtung mit einem Einsatz
+  verbunden oder dort vorgemerkt ist und noch Patienten offen sind (Fälle `frist`,
+  `frist_verbunden`).
+- **PDF:** „Als PDF teilen“ schreibt die Datei nur für das Teilen-Menü: iOS nach `tmp/Sichtung/`,
+  solange das Teilen-Blatt offen ist; Android nach `cacheDir/sichtung/` über den `FileProvider`
+  `…sichtung`, gelöscht beim nächsten Teilen, bei „Sichtung beenden“ und beim Start der App. Was die gewählte App
+  damit tut, liegt außerhalb der Helfer-App.
+- **Fundort:** die einzige Ortung ohne Anmeldung an einem Einsatz. Eine Messung je neu erfasstem
+  Patienten, nur aus der geöffneten App, höchstens 6 Sekunden, gespeichert nur am Patienten, ohne
+  Verlauf und ohne Dienst; ohne Standortfreigabe kein Fundort.
+- **Senden:** an die Heimat mit dem Geräteschlüssel (`GET /api/helper-devices/me/triage/incidents`
+  für die Liste, `POST /api/helper-devices/me/incidents/{id}/triage`) oder über eine bestätigte
+  Helfer-Kopplung (`POST /api/devices/me/triage`, Routenliste `HELFER` in `src/geraet/mod.rs`).
+  Ziel ist nur ein aktiver Einsatz der Organisation mit Modul „Personen“, den der Server selbst
+  führt; ein Spiegel antwortet 409 `relayed_incident` (Vermittlung an das ELW: LLH-2450). Einen
+  eigenen Schalter gibt es nicht. Nach dem ersten Senden schickt die App jede Änderung von selbst,
+  gebündelt nach 2 Sekunden, nur bei geöffneter App.
+- **Am Server** (`src/helfer/sichtung.rs`, Migration `0422_helfer_sichtung.sql`): Abgleich über
+  `client_id`, dann über die aufbereitete PAT-Nummer; Uhr des Handys über `sent_at` umgerechnet;
+  je Sendung ein ETB-Eintrag und höchstens ein Hinweis „Sichtung I“. Erfasser ist ein
+  Gerätekonto ohne Rolle, nie die Person, die das Gerät freigeschaltet hat. Der Name „gesichtet
+  von“ steht als `herkunft_name` an der Sichtung und wird mit dem Einsatz geschwärzt
+  (`src/einsatz/schwaerzung_registry.rs`). Kein Log mit Nummer, Notiz, Name oder Koordinate.
 
 ## Bezug und Installation
 
@@ -374,18 +429,19 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 
 ## Berechtigungen am Gerät
 
-Den Standort fragt die App erst, wenn jemand „Mich orten lassen“ wählt; ohne Ortung braucht sie
-keine Standortfreigabe.
+Den Standort fragt die App erst, wenn jemand „Mich orten lassen“ wählt oder zum ersten Mal einen
+Patienten sichtet (Fundort); ohne Ortung und ohne Fundort braucht sie keine Standortfreigabe.
 
 - **iOS:** „Beim Verwenden der App“ für den Standort (nie „Immer“), dazu die Kamera für den
-  QR-Scanner. Die Ortung im Hintergrund läuft über `UIBackgroundModes location` mit
-  Standortanzeige und Live-Aktivität.
-- **Android:** Standort „Nur während der Nutzung der App“ und Benachrichtigungen (ab Android 13);
-  die Ortung läuft als Vordergrund-Dienst vom Typ `location` mit dauerhafter Benachrichtigung
-  („Pausieren“). `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
+  Scanner (QR-Codes, Barcodes der Patiententaschen). Die Ortung im Hintergrund läuft über
+  `UIBackgroundModes location` mit Standortanzeige und Live-Aktivität.
+- **Android:** Standort „Nur während der Nutzung der App“ (für den Fundort genügt „ungefähr“),
+  die Kamera für den Scanner und Benachrichtigungen (ab Android 13); die Ortung läuft als
+  Vordergrund-Dienst vom Typ `location` mit dauerhafter Benachrichtigung („Pausieren“), der
+  Fundort ohne Dienst. `ACCESS_BACKGROUND_LOCATION` fordert die App nie an.
 
 Wo die App sendet: an ihre Heimat mit dem Geräteschlüssel (Antrag, Stand, Liste, „Ich bin
-dabei“) und an den Server ihrer Kopplung mit deren Sitzung; beides ist der Server der eigenen
+dabei“, Sichtungen) und an den Server ihrer Kopplung mit deren Sitzung; beides ist der Server der eigenen
 Organisation (bei einem Einsatz-QR eines anderen Servers dieser). Auf Android liest dazu der
 Updater `helfer.json` und die APK von GitHub, ohne Sitzung und ohne Daten der Kopplung. Das Gerät
 hält nur die letzte Position im Speicher, nie auf der Platte; ein Verlauf entsteht nirgends.
