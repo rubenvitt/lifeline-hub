@@ -1182,9 +1182,8 @@ export type PlanungUebernahme = S['PlanungUebernahme'];
 export type PlanungUebernahmeErgebnis = S['PlanungUebernahmeErgebnis'];
 /** Vorschau der Übernahme mit dem Stand der Planung, auf dem sie beruht (LLH-1610). */
 export type PlanungUebernahmeVorschau = S['PlanungUebernahmeVorschau'];
-/** Kein Backend-Schema: Ziel der Übernahme, ein neuer oder ein laufender Einsatz. */
-export type PlanungUebernahmeZiel =
-  { art: 'neu'; vorlage_id?: number } | { art: 'einsatz'; einsatz_id: number };
+/** Kein Backend-Schema: Ziel der Übernahme, immer ein neuer Einsatz (LLH-2299). */
+export type PlanungUebernahmeZiel = { art: 'neu'; vorlage_id?: number };
 /** Kein Backend-Schema: Vorschau und Übernahme einer Planung, Wahl wie beim Einlesen. */
 export interface PlanungUebernahmeBody {
   ziel: PlanungUebernahmeZiel;

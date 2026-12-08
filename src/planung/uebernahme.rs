@@ -10,15 +10,15 @@
 //! Personalnummer). Jeder Block trägt sein Soll fertig (`ohne_vorgabe`): leer bleibt leer.
 //! Programmpunkte der Planung werden Programmpunkte des Einsatzes (LLH-1583); einen gleichen
 //! Punkt, den der Einsatz schon hat, lässt der Kern aus. Fehlt dem Einsatz der Abschnitt eines
-//! neuen Postens, legt der Kern ihn an (LLH-1609, neuer wie laufender Einsatz), sofern das Modul
+//! neuen Postens, legt der Kern ihn an (LLH-1609), sofern das Modul
 //! Einsatzabschnitte freigegeben ist; sonst bleibt der Posten ohne Abschnitt mit einem Hinweis.
 //!
-//! **Zwei Ziele.** Ein **neuer Einsatz** entsteht in derselben Transaktion wie Abgleich und
-//! Schreiben (`einsatz::repo::anlegen_tx`): alles oder nichts. Seine Vorschau legt ihn in einer
-//! Transaktion probehalber an und rollt sie zurück, damit sie dieselbe Rechnung sieht wie das
-//! Übernehmen (Freigabe Ruben 08.11.2026). Ein **laufender Einsatz** der eigenen Organisation
-//! verlangt dieselben Rechte wie das Einlesen einer Datei: Schreibrecht, Ablösung und Personal,
-//! aktiv; Einheiten und UHS je nach Posten.
+//! **Nur ein neuer Einsatz** (LLH-2299, Entscheidung Ruben 08.12.2026). Er entsteht in derselben
+//! Transaktion wie Abgleich und Schreiben (`einsatz::repo::anlegen_tx`): alles oder nichts. Seine
+//! Vorschau legt ihn in einer Transaktion probehalber an und rollt sie zurück, damit sie dieselbe
+//! Rechnung sieht wie das Übernehmen (Freigabe Ruben 08.11.2026). In einen laufenden Einsatz geht
+//! eine Planung nicht mehr: dort kommt sie nur bewusst aus dem Einsatz heraus an, über das Blatt
+//! „Austausch“ der Mappe und „Schichtplan einlesen“ (LLH-1556).
 //!
 //! **Danach schreibgeschützt.** Das Übernehmen vermerkt Einsatz, Einsatznummer und die Kennzahlen
 //! dieses Zeitpunkts an der Planung; jeder weitere Schreibweg und eine zweite Übernahme sind 409
@@ -50,7 +50,8 @@ use crate::zeit;
 /// Herkunft der Helfer einer Planung im Plan des Einsatzes.
 pub const HERKUNFT: &str = "vorplanung";
 
-/// Wohin eine Planung geht.
+/// Wohin eine Planung geht: immer in einen neuen Einsatz. Die Art bleibt im Draht, damit eine
+/// Anfrage mit dem früheren Ziel `einsatz` (LLH-2299 gestrichen) eindeutig 400 ist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "art", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Ziel {
@@ -60,23 +61,12 @@ pub enum Ziel {
         #[serde(default)]
         vorlage_id: Option<i64>,
     },
-    /// Ein laufender Einsatz der eigenen Organisation.
-    Einsatz { einsatz_id: i64 },
-}
-
-/// Ein [`Ziel`], dessen Rechte außerhalb der Transaktion geprüft sind.
-#[derive(Debug, Clone, Copy)]
-enum CheckedZiel {
-    Neu { vorlage_id: Option<i64> },
-    Einsatz { einsatz_id: i64, rechte: Rechte },
 }
 
 /// Ergebnis des Übernehmens.
 #[derive(Debug)]
 pub struct Uebernommen {
     pub einsatz_id: i64,
-    /// Der Einsatz ist mit der Übernahme entstanden.
-    pub neu: bool,
     pub geschrieben: Geschrieben,
 }
 
@@ -352,54 +342,6 @@ fn key<M: ModulMarker>() -> &'static str {
     M::KEY.expect("Modul mit Schlüssel")
 }
 
-/// Prüft ein Ziel vor der Transaktion. Ein laufender Einsatz: fremd oder unbekannt 404, ohne
-/// Schreibrecht, Ablösung oder Personal 403, nicht aktiv 409 (Reihenfolge wie
-/// `EinsatzSchreibzugriff<Abloesung>` des Einlesens).
-async fn check_ziel(
-    pool: &SqlitePool,
-    benutzer: &Benutzer,
-    ziel: Ziel,
-) -> Result<CheckedZiel, AppError> {
-    let einsatz_id = match ziel {
-        Ziel::Neu { vorlage_id } => return Ok(CheckedZiel::Neu { vorlage_id }),
-        Ziel::Einsatz { einsatz_id } => einsatz_id,
-    };
-    let einsatz = einsatz_repo::laden(pool, einsatz_id).await?;
-    if einsatz.org_id != benutzer.org_id {
-        return Err(AppError::NotFound);
-    }
-    let rolle = einsatz_repo::rolle_von(pool, einsatz_id, benutzer.id).await?;
-    berechtigung::fordere_schreibrecht(rolle)?;
-    let can_use = |k: &'static str| async move {
-        match berechtigung::fordere_modul_zugriff_laden(
-            pool,
-            einsatz_id,
-            einsatz.org_id,
-            k,
-            benutzer,
-            rolle,
-        )
-        .await
-        {
-            Ok(()) => Ok(true),
-            Err(AppError::Forbidden) => Ok(false),
-            Err(e) => Err(e),
-        }
-    };
-    if !can_use(key::<Abloesung>()).await? || !can_use(key::<Personal>()).await? {
-        return Err(AppError::Forbidden);
-    }
-    berechtigung::fordere_aktiv(&einsatz)?;
-    Ok(CheckedZiel::Einsatz {
-        einsatz_id,
-        rechte: Rechte {
-            einheiten: can_use(key::<Einheiten>()).await?,
-            uhs: can_use(key::<Unfallhilfsstellen>()).await?,
-            abschnitte: can_use(key::<Einsatzabschnitte>()).await?,
-        },
-    })
-}
-
 /// Rechte im eben angelegten Einsatz: die Einsatzleitung, samt der Module, die eine Vorlage oder
 /// die Organisation ausblendet oder einer Rolle vorbehält. Fehlt Ablösung oder Personal, nimmt der
 /// Einsatz keinen Plan an (422).
@@ -465,40 +407,36 @@ struct Prepared {
     planung: kern::Planung,
 }
 
-/// Paket lesen, einen neuen Einsatz anlegen (auf der Verbindung des Aufrufers), Bestand lesen und
+/// Paket lesen, den neuen Einsatz anlegen (auf der Verbindung des Aufrufers), Bestand lesen und
 /// abgleichen. Schreibt nur den neuen Einsatz.
 async fn prepare_tx(
     conn: &mut SqliteConnection,
     benutzer: &Benutzer,
     planung_id: i64,
-    ziel: CheckedZiel,
+    ziel: Ziel,
     entscheidungen: &Entscheidungen,
     jetzt: DateTime<Utc>,
 ) -> Result<Prepared, AppError> {
+    let Ziel::Neu { vorlage_id } = ziel;
     let (stand, quelle, paket) = build_paket_tx(conn, benutzer.org_id, planung_id).await?;
-    let (einsatz_id, rechte) = match ziel {
-        CheckedZiel::Einsatz { einsatz_id, rechte } => (einsatz_id, rechte),
-        CheckedZiel::Neu { vorlage_id } => {
-            let id = einsatz_repo::anlegen_tx(
-                conn,
-                &einsatz_repo::NeuerEinsatzDaten {
-                    bezeichnung: &quelle.bezeichnung,
-                    stichwort: None,
-                    einsatzart: Some(&quelle.einsatzart),
-                    begonnen_at: None,
-                    ort: einsatz_repo::NeuerEinsatzort {
-                        adresse: quelle.ort.as_deref(),
-                        koordinate: quelle.ort_lat.zip(quelle.ort_lon),
-                    },
-                    vorlage_id,
-                },
-                benutzer.id,
-                jetzt,
-            )
-            .await?;
-            (id, load_rechte_neu_tx(conn, id, benutzer).await?)
-        }
-    };
+    let einsatz_id = einsatz_repo::anlegen_tx(
+        conn,
+        &einsatz_repo::NeuerEinsatzDaten {
+            bezeichnung: &quelle.bezeichnung,
+            stichwort: None,
+            einsatzart: Some(&quelle.einsatzart),
+            begonnen_at: None,
+            ort: einsatz_repo::NeuerEinsatzort {
+                adresse: quelle.ort.as_deref(),
+                koordinate: quelle.ort_lat.zip(quelle.ort_lon),
+            },
+            vorlage_id,
+        },
+        benutzer.id,
+        jetzt,
+    )
+    .await?;
+    let rechte = load_rechte_neu_tx(conn, einsatz_id, benutzer).await?;
     let bestand = bestand_tx(conn, einsatz_id, benutzer.org_id).await?;
     let planung = planen(&bestand, &paket, Vec::new(), entscheidungen, rechte)?;
     Ok(Prepared {
@@ -526,7 +464,7 @@ impl From<Prepared> for Vorschau {
     }
 }
 
-/// Die Vorschau: gleicht ab und schreibt nichts. Ein neuer Einsatz wird in einer Transaktion
+/// Die Vorschau: gleicht ab und schreibt nichts. Der neue Einsatz wird in einer Transaktion
 /// probehalber angelegt, die danach zurückrollt.
 pub async fn vorschau(
     pool: &SqlitePool,
@@ -535,16 +473,7 @@ pub async fn vorschau(
     ziel: Ziel,
     entscheidungen: &Entscheidungen,
 ) -> Result<Vorschau, AppError> {
-    let ziel = check_ziel(pool, benutzer, ziel).await?;
     let jetzt = Utc::now();
-    if let CheckedZiel::Einsatz { .. } = ziel {
-        let mut conn = pool.acquire().await?;
-        return Ok(
-            prepare_tx(&mut conn, benutzer, planung_id, ziel, entscheidungen, jetzt)
-                .await?
-                .into(),
-        );
-    }
     let mut versuch: u32 = 0;
     loop {
         versuch += 1;
@@ -569,9 +498,9 @@ pub async fn vorschau(
 }
 
 /// Übernimmt in EINER Transaktion: neuer Einsatz, Abgleich, Schreiben und der Vermerk an der
-/// Planung. Fehler des Abgleichs 422 (Zeilen), fehlende Freigabe eines Moduls 403, schon
-/// übernommen 409, in einen laufenden Einsatz ohne jede Änderung 422. `stand` ist der Stand aus
-/// der Vorschau; hat sich die Planung seitdem geändert, 409 vor allem anderen (LLH-1610).
+/// Planung. Fehler des Abgleichs 422 (Zeilen), Ablösung oder Personal im neuen Einsatz nicht
+/// freigegeben 422, schon übernommen 409. `stand` ist der Stand aus der Vorschau; hat sich die
+/// Planung seitdem geändert, 409 vor allem anderen (LLH-1610).
 pub async fn uebernehmen(
     pool: &SqlitePool,
     benutzer: &Benutzer,
@@ -580,7 +509,6 @@ pub async fn uebernehmen(
     entscheidungen: &Entscheidungen,
     stand: i64,
 ) -> Result<Uebernommen, AppError> {
-    let ziel = check_ziel(pool, benutzer, ziel).await?;
     let jetzt = Utc::now();
     let jetzt_text = zeit::formatiere_utc(jetzt);
     crate::write_retry!(pool, |conn| {
@@ -604,17 +532,9 @@ pub async fn uebernehmen(
             &anlass,
         )
         .await?;
-        // In einen laufenden Einsatz nur mit Wirkung: sonst wäre die Planung gesperrt, ohne dass
-        // etwas übernommen ist (der Dialog sperrt „Übernehmen“ dann mit „Keine Änderungen“).
-        if matches!(ziel, CheckedZiel::Einsatz { .. }) && geschrieben.zaehlung.aenderungen == 0 {
-            return Err(AppError::UnprocessableEntity(
-                "Die Planung bringt in diesen Einsatz keine Änderungen".into(),
-            ));
-        }
         mark_uebernommen_tx(conn, benutzer, planung_id, v.einsatz_id, &jetzt_text).await?;
         Ok(Uebernommen {
             einsatz_id: v.einsatz_id,
-            neu: matches!(ziel, CheckedZiel::Neu { .. }),
             geschrieben,
         })
     })
@@ -728,8 +648,10 @@ mod tests {
     fn ziel_wire() {
         let neu: Ziel = serde_json::from_str(r#"{"art":"neu"}"#).unwrap();
         assert_eq!(neu, Ziel::Neu { vorlage_id: None });
-        let e: Ziel = serde_json::from_str(r#"{"art":"einsatz","einsatz_id":4}"#).unwrap();
-        assert_eq!(e, Ziel::Einsatz { einsatz_id: 4 });
+        let v: Ziel = serde_json::from_str(r#"{"art":"neu","vorlage_id":3}"#).unwrap();
+        assert_eq!(v, Ziel::Neu { vorlage_id: Some(3) });
+        // LLH-2299: ein laufender Einsatz ist kein Ziel mehr.
+        assert!(serde_json::from_str::<Ziel>(r#"{"art":"einsatz","einsatz_id":4}"#).is_err());
         assert!(serde_json::from_str::<Ziel>(r#"{"art":"irgendwo"}"#).is_err());
         assert!(serde_json::from_str::<Ziel>(r#"{"art":"neu","x":1}"#).is_err());
     }
