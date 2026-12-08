@@ -53,6 +53,8 @@ import dev.rubeen.lifeline.helferkern.Zustand
 import dev.rubeen.lifeline.helferkern.deuteHelferLink
 import dev.rubeen.lifeline.helferkern.deuteOrgLink
 import dev.rubeen.lifeline.helferkern.empfaengt
+import dev.rubeen.lifeline.helferkern.orgEingabeLink
+import dev.rubeen.lifeline.helferkern.qrAusBild
 import dev.rubeen.lifeline.kern.ServerAdresse
 import dev.rubeen.lifeline.kern.Updatestand
 import java.time.Instant
@@ -470,6 +472,33 @@ class HelferModell(
     }
 
     /**
+     * „Bild wählen“ auf der Seite „Heimat“ (LLH-2530): die Texte der QR-Codes im Bild; der passende
+     * gilt wie gescannt ([heimatGescannt]), ohne QR-Code [Anzeige.KEIN_QR_IM_BILD].
+     */
+    fun heimatAusBild(texte: List<String>): Boolean {
+        val text = qrAusBild(texte)
+        if (text == null) {
+            meldung = Anzeige.KEIN_QR_IM_BILD
+            return false
+        }
+        return heimatGescannt(text)
+    }
+
+    /**
+     * „Adresse eingeben“ mit Org-Code (LLH-2530): gilt wie der Org-QR `https://<adresse>/helfer-org#<CODE>`
+     * ([heimatGescannt]); `false` mit [Anzeige.ADRESSE_UNGUELTIG], wenn daraus kein Org-QR wird.
+     */
+    fun orgEingegeben(adresse: String, code: String): Boolean {
+        if (phase !is Phase.HeimatWaehlen) return false
+        val link = orgEingabeLink(adresse, code)
+        if (link == null || deuteOrgLink(link) == null) {
+            meldung = Anzeige.ADRESSE_UNGUELTIG
+            return false
+        }
+        return heimatGescannt(link)
+    }
+
+    /**
      * „Adresse eingeben“: die App merkt sich nur die Heimat, ohne Freischaltung ([Freischaltung.KEINE]);
      * dann bleibt der Einsatz-QR. Geprüft wird die Adresse wie die eines Einsatz-QR.
      */
@@ -884,6 +913,19 @@ class HelferModell(
         }
         uebernimm(ziel)
         return true
+    }
+
+    /**
+     * „Bild wählen“ am Scanner (LLH-2530): die Texte der QR-Codes im Bild; der passende gilt wie
+     * gescannt ([gescannt]), ohne QR-Code [Anzeige.KEIN_QR_IM_BILD].
+     */
+    fun ausBild(texte: List<String>): Boolean {
+        val text = qrAusBild(texte)
+        if (text == null) {
+            meldung = Anzeige.KEIN_QR_IM_BILD
+            return false
+        }
+        return gescannt(text)
     }
 
     /** Server und Code aus „Code eingeben“; der Server ohne `https://` ist erlaubt. */

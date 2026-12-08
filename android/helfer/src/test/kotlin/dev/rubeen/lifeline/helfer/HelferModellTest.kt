@@ -310,6 +310,49 @@ class HelferModellTest {
     }
 
     @Test
+    fun `Adresse mit Org-Code beantragt wie der Org-QR (LLH-2530)`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertFalse(m.orgEingegeben("http://hub.musterstadt.example", "ORG12345"))
+        assertEquals(Anzeige.ADRESSE_UNGUELTIG, m.meldung)
+        assertTrue(dienste.protokoll.isEmpty())
+        assertTrue(m.orgEingegeben(" hub.musterstadt.example/ ", "org1 2345"))
+        warte()
+        val anfrage = dienste.anfragen("beantragen").single()
+        assertEquals(Antrag("ORG12345", "Max Mustermann", "Pixel 9", shared = false), anfrage.body)
+        assertEquals(heimatServer, anfrage.server)
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals(Freischaltung.BEANTRAGT, m.freischaltung)
+    }
+
+    @Test
+    fun `ein Bild auf der Heimat gilt wie gescannt, ohne QR-Code mit eigener Meldung (LLH-2530)`() {
+        val dienste = Probedienste(profil = Profil("Max Mustermann"))
+        dienste.antworten["beantragen"] = Rueckmeldung(201, """{"key":"llh_hg_neu","state":"pending"}""")
+        val m = mit(dienste)
+        m.einrichten(Nutzung.EIGEN)
+        assertFalse(m.heimatAusBild(emptyList()))
+        assertEquals(Anzeige.KEIN_QR_IM_BILD, m.meldung)
+        assertFalse(m.heimatAusBild(listOf("https://example.org/")))
+        assertEquals(Anzeige.KEIN_ORG_QR, m.meldung)
+        assertTrue(m.heimatAusBild(listOf("https://example.org/", orgQr)))
+        warte()
+        assertEquals(Phase.Zuhause, m.phase)
+        assertEquals("ORG12345", (dienste.anfragen("beantragen").single().body as Antrag).code)
+    }
+
+    @Test
+    fun `ein Bild am Scanner gilt wie der Einsatz-QR, ohne QR-Code mit eigener Meldung (LLH-2530)`() {
+        val m = mit(Probedienste())
+        assertFalse(m.ausBild(listOf("", " ")))
+        assertEquals(Anzeige.KEIN_QR_IM_BILD, m.meldung)
+        assertTrue(m.ausBild(listOf("WIFI:S:Gast;;", link)))
+        assertTrue(m.phase is Phase.Anmelden)
+    }
+
+    @Test
     fun `ein Einsatz-QR auf der Heimat fuehrt zum Anmelden, ohne Heimat zu speichern`() {
         val dienste = Probedienste()
         val m = mit(dienste)

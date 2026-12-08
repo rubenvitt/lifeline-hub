@@ -403,6 +403,30 @@ final class HelferModell {
         anmeldung.verarbeite(.heimatGesetzt(profilNoetig: false))
     }
 
+    /// „Bild wählen“ auf der Seite „Heimat“ (LLH-2530): die Texte der QR-Codes im Bild; der passende
+    /// gilt wie gescannt (`heimatGescannt`), ohne QR-Code `Anzeige.keinQrImBild`.
+    func heimatAusBild(_ texte: [String]) async {
+        guard let text = qrAusBild(texte) else {
+            meldung = Anzeige.keinQrImBild
+            return
+        }
+        await heimatGescannt(text)
+    }
+
+    /// „Adresse eingeben“ mit Org-Code (LLH-2530): der Link des Org-QR
+    /// `https://<adresse>/helfer-org#<CODE>`, der dann wie gescannt gilt (`heimatGescannt`); `nil`
+    /// mit `Anzeige.adresseUngueltig`, wenn daraus kein Org-QR wird.
+    func orgLinkEingegeben(_ adresse: String, code: String) -> String? {
+        guard case .heimatWaehlen = phase,
+            let link = orgEingabeLink(adresse: adresse, code: code), deuteOrgLink(link) != nil
+        else {
+            meldung = Anzeige.adresseUngueltig
+            return nil
+        }
+        meldung = nil
+        return link
+    }
+
     /// „Adresse eingeben“: speichert nur die Heimat, ohne Freischaltung (dann bleibt der
     /// Einsatz-QR). Ohne `https://` ist erlaubt; geprüft wie die Adresse eines Org-QR.
     @discardableResult
@@ -751,6 +775,16 @@ final class HelferModell {
         guard phase == .anmelden(ziel) else { return false }
         uebernimm(ziel)
         return true
+    }
+
+    /// „Bild wählen“ am Scanner (LLH-2530): die Texte der QR-Codes im Bild; der passende gilt wie
+    /// gescannt (`gescannt`), ohne QR-Code `Anzeige.keinQrImBild`.
+    func ausBild(_ texte: [String]) {
+        guard let text = qrAusBild(texte) else {
+            meldung = Anzeige.keinQrImBild
+            return
+        }
+        gescannt(text)
     }
 
     /// Server und Code aus „Code eingeben“; der Server ohne `https://` ist erlaubt.

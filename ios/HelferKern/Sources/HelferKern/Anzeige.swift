@@ -12,7 +12,7 @@ public enum Anzeige {
         case (0, _):
             return "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
         case (401, _):
-            return "Der Code ist ungültig oder abgelaufen. Bitte den QR-Code neu scannen."
+            return "Der Code ist ungültig oder abgelaufen. Bitte den Code prüfen oder neu scannen."
         case (403, "tracking_off"?):
             return "Die Ortung ist für diese Organisation ausgeschaltet."
         case (403, "no_role"?):
@@ -53,6 +53,8 @@ public enum Anzeige {
     /// Hinweis im Sucher beim Scannen des Org-QR.
     public static let orgQr = "QR-Code deiner Organisation"
     public static let adresseEingeben = "Adresse eingeben"
+    /// Nebenknopf unter dem Sucher (Seite „Heimat“, Scanner): QR-Code aus einem Bild (LLH-2530).
+    public static let bildWaehlen = "Bild wählen"
     /// Überschrift der Seite „Profil“.
     public static let profilFrage = "Wer bist du?"
     /// Satz unter dem Feld Telefon.
@@ -121,9 +123,11 @@ public enum Anzeige {
     public static let freischaltungWirdBeantragt = "Freischaltung wird beantragt …"
     /// Feld im Dialog „Adresse eingeben“.
     public static let adresse = "Adresse"
+    /// Zweites Feld im Dialog „Adresse eingeben“: mit Code wie der Org-QR (LLH-2530).
+    public static let orgCode = "Org-Code · freiwillig"
     /// Satz im Dialog „Adresse eingeben“.
     public static let adresseText =
-        "Ohne Org-QR merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR."
+        "Adresse und Org-Code stehen unter dem Org-QR. Ohne Org-Code merkt sich die App nur die Adresse; anmelden geht dann mit dem Einsatz-QR."
     public static let profil = "Profil"
     public static let name = "Name"
     public static let qualifikationen = "Qualifikationen"
@@ -210,6 +214,8 @@ public enum Anzeige {
         "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen."
     /// Auf „Heimat“: weder Org-QR noch Einsatz-QR.
     public static let keinOrgQr = "Das ist kein QR-Code deiner Organisation."
+    /// Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530).
+    public static let keinQrImBild = "Im Bild ist kein QR-Code."
     /// Aus „Adresse eingeben“.
     public static let adresseUngueltig = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     public static let profilNichtGespeichert = "Das Profil ließ sich auf diesem Handy nicht speichern."

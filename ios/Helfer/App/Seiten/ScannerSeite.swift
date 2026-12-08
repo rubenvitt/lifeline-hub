@@ -17,6 +17,9 @@ struct ScannerSeite: View {
     var symbologien: Scanart = .qr
     /// Eigener Schließknopf oben rechts (Vollbild); eingebettet schließt die Seite darum.
     var mitSchliessen = true
+    /// Mit Angabe steht unten „Bild wählen“ (QR-Code aus einem Bild, LLH-2530), auch wenn die
+    /// Kamera nicht geht; gemeldet werden die Texte der QR-Codes im Bild.
+    var bild: (@MainActor ([String]) -> Void)?
 
     @State private var kamera: Kamerastand = .pruefen
 
@@ -41,7 +44,11 @@ struct ScannerSeite: View {
                         .schrift(Stil.kartentitel, relativeTo: .headline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Text("Einstellungen → Lifeline Helfer → Kamera. Oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü.")
+                    Text(
+                        bild == nil
+                            ? "Einstellungen → Lifeline Helfer → Kamera. Oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
+                            : "Einstellungen → Lifeline Helfer → Kamera. Oder „\(Anzeige.bildWaehlen)“, oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
+                    )
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)
                         .multilineTextAlignment(.center)
@@ -73,6 +80,12 @@ struct ScannerSeite: View {
                         .multilineTextAlignment(.center)
                         .padding(LifelineAbstand.abstandKomfortabelSm)
                         .background(.black.opacity(0.55), in: eckig)
+                }
+                if let bild {
+                    BildWaehlen(gelesen: bild)
+                        .buttonStyle(Nebenknopfstil(farbe: .white))
+                        .background(.black.opacity(0.55), in: eckig)
+                        .accessibilityIdentifier("bild-waehlen")
                 }
             }
             .padding(LifelineAbstand.seitenrinneBreit)
