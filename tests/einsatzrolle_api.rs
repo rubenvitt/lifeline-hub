@@ -766,3 +766,38 @@ async fn rueckweg_vergibt_die_mitgelieferte_einsatzleitung() {
     assert_eq!(m["einsatz_rolle"], "einsatzleitung");
     assert_eq!(abzug(&pool, einsatz, moritz_id).await, (None, None, None));
 }
+
+/// Eine eigene Rolle darf nicht wie eine mitgelieferte heißen, auch nicht in anderer
+/// Schreibweise: sonst hieße in Mitgliederliste und ETB eine Rolle mit wenigen Rechten
+/// „Einsatzleitung“.
+#[tokio::test]
+async fn eigene_rolle_heisst_nicht_wie_eine_mitgelieferte() {
+    let app = common::setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    for name in [
+        "Einsatzleitung",
+        "führungspersonal",
+        "MITARBEIT",
+        "beobachter",
+    ] {
+        let (s, v) = anfrage_json(
+            &app,
+            "POST",
+            "/api/incident-roles",
+            &admin,
+            Some(&json!({ "name": name, "permissions": [] })),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CONFLICT, "{name}: {v}");
+    }
+    let rolle = rolle_anlegen(&app, &admin, "Lagedienst", &[]).await;
+    let (s, v) = rolle_aendern(
+        &app,
+        &admin,
+        rolle["id"].as_i64().unwrap(),
+        "Einsatzleitung",
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT, "ändern: {v}");
+}

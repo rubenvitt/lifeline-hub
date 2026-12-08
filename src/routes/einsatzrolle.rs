@@ -122,9 +122,22 @@ fn anzeige(rolle: Einsatzrolle) -> IncidentRole {
     }
 }
 
-/// Prüft den Body: Freitext zuerst (400), dann die Rechte (422, `einsatzrolle::pruefe_rechte`).
+/// Prüft den Body: Freitext zuerst (400), dann der Name gegen die mitgelieferten Rollen (409),
+/// dann die Rechte (400 unbekannt, 422 Zusammenhang, `einsatzrolle::pruefe_rechte`).
 fn eingabe(body: IncidentRoleInput) -> Result<EinsatzrolleEingabe, AppError> {
     let name = pflicht_max(&body.name, "Name", einsatzrolle::NAME_MAX)?;
+    // Eine eigene Rolle heißt nie wie eine mitgelieferte (LLH-2282): Auswahl und ETB nennten
+    // sonst zwei Rollen gleich. Groß/Klein zählt nicht, der Wire-Schlüssel auch nicht.
+    let klein = name.to_lowercase();
+    if let Some(rolle) = EinsatzRolle::ALLE
+        .iter()
+        .find(|r| name_mitgeliefert(**r).to_lowercase() == klein || r.as_str() == klein)
+    {
+        return Err(AppError::Conflict(format!(
+            "„{}“ ist eine mitgelieferte Rolle; bitte einen anderen Namen wählen",
+            name_mitgeliefert(*rolle)
+        )));
+    }
     let beschreibung = optional_max(
         body.description,
         "Beschreibung",
