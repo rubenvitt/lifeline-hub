@@ -117,6 +117,23 @@ async function stellePegel(page: Page, einsatzId: string, liste: unknown[]) {
   );
 }
 
+/**
+ * Stellt das Wetter des Einsatzes auf „keine Warnung“. Ohne das fragt das Backend für den
+ * verorteten Einsatzort Bright Sky: an einem Tag mit amtlicher Unwetterwarnung steht dann ein Alarm
+ * in der Handy-Leiste, und die deckt bei 390 × 420 den Klappkopf, den der Test antippt.
+ */
+async function stelleWetterOhneWarnung(page: Page, einsatzId: string) {
+  await page.route(`**/api/incidents/${einsatzId}/weather`, (route) =>
+    route.fulfill({
+      json: {
+        warnungen: { zustand: 'ok', abgerufen_at: new Date().toISOString(), daten: [] },
+        vorhersage: { zustand: 'ausfall' },
+        aktuell: { zustand: 'ausfall' },
+      },
+    }),
+  );
+}
+
 async function haeltStufe(ziel: Locator, soll: number, name: string): Promise<number> {
   await expect(ziel, `${name}: genau ein Knoten`).toHaveCount(1);
   const k = await ziel.boundingBox();
@@ -730,6 +747,7 @@ test('Fachebenen-Inspector: Tabulaturdurchlauf ohne verdecktes Fokusziel (390 ×
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Pegel Inspector Fokus ${Date.now()}`);
   await stellePegel(page, einsatzId, pegelListe(10));
+  await stelleWetterOhneWarnung(page, einsatzId);
   await page.setViewportSize({ width: 390, height: 420 });
   await ladeInDichte(page, `/einsaetze/${einsatzId}/lagekarte`, 'handschuh');
   const auswahl = await inspectorOeffnen(page, einsatzId, 'KASSEL');

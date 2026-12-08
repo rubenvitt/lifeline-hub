@@ -9,14 +9,18 @@ import { anmeldenPerApi } from './anmelde-kern';
  * Neuigkeiten nach einem Update (Spec `neuigkeiten`, Change neuigkeiten-versionshinweise).
  *
  * Ein echtes Update lässt sich im e2e-Lauf nicht fahren: der Server trägt seine Version aus dem
- * Build. Der Test setzt deshalb den Lesestand in der Lauf-Datenbank auf die Version davor, so wie
- * ein Start nach einem Update ihn hinterließe. Die Version selbst liefert `/api/health`, die
- * Vorgänger liest der Test aus der `CHANGELOG.md` des Repos.
+ * Build. Der Test setzt deshalb den Stand in der Lauf-Datenbank auf die Version davor, so wie
+ * ein Start nach einem Update ihn hinterließe: die zuletzt gestartete Version an der Instanz, den
+ * Lesestand am Admin (seit LLH-2286 je Person im Benutzer-Einstellungsfach, Schlüssel
+ * `neuigkeiten_gelesen_bis`). Die Version selbst liefert `/api/health`, die Vorgänger liest der
+ * Test aus der `CHANGELOG.md` des Repos.
  *
  * Jeder Schritt ist ein Klick oder eine Anzeige, kein direkter Aufruf der Funktionen.
  */
 
+const ADMIN = 'admin';
 const PW = process.env.E2E_ADMIN_PW ?? 'e2e-admin-pw';
+const SCHLUESSEL_GELESEN_BIS = 'neuigkeiten_gelesen_bis';
 
 function datenbank(): string {
   const lauf = process.env.LIFELINE_E2E_LAUF;
@@ -31,6 +35,12 @@ function setzeLesestand(version: string) {
     db.prepare(
       'UPDATE instanz_versionsstand SET gelesen_bis = ?, zuletzt_gestartet = ? WHERE id = 1',
     ).run(version, version);
+    db.prepare(
+      `INSERT INTO benutzer_einstellungen (benutzer_id, schluessel, wert, geaendert_at)
+       SELECT id, ?, ?, datetime('now') FROM benutzer WHERE benutzername = ?
+       ON CONFLICT(benutzer_id, schluessel) DO UPDATE SET
+         wert = excluded.wert, geaendert_at = excluded.geaendert_at`,
+    ).run(SCHLUESSEL_GELESEN_BIS, version, ADMIN);
   } finally {
     db.close();
   }
@@ -39,9 +49,14 @@ function setzeLesestand(version: string) {
 function lesestand(): string | null {
   const db = new DatabaseSync(datenbank());
   try {
-    const zeile = db.prepare('SELECT gelesen_bis FROM instanz_versionsstand WHERE id = 1').get() as
-      { gelesen_bis: string | null } | undefined;
-    return zeile?.gelesen_bis ?? null;
+    const zeile = db
+      .prepare(
+        `SELECT e.wert FROM benutzer_einstellungen e
+         JOIN benutzer b ON b.id = e.benutzer_id
+         WHERE b.benutzername = ? AND e.schluessel = ?`,
+      )
+      .get(ADMIN, SCHLUESSEL_GELESEN_BIS) as { wert: string } | undefined;
+    return zeile?.wert ?? null;
   } finally {
     db.close();
   }
@@ -51,7 +66,7 @@ async function anmelden(
   page: import('@playwright/test').Page,
   optionen?: { startseite?: boolean },
 ) {
-  await anmeldenPerApi(page, 'admin', PW, optionen);
+  await anmeldenPerApi(page, ADMIN, PW, optionen);
 }
 
 test('nach einem Update: Karte, Punkt und Seite führen zum Lesestand', async ({
