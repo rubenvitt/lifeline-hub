@@ -374,6 +374,8 @@ class GemeinsameFaelleTest {
     @Serializable
     private class EinrichtungsDatei(
         val deute_org: List<OrgFall>,
+        val eingabe_org: List<OrgEingabeFall>,
+        val aus_bild: List<BildFall>,
         val freischaltung: List<FreischaltungFall>,
         val antwort_heimat: List<HeimatFall>,
         val automat: List<AutomatFall>,
@@ -382,6 +384,12 @@ class GemeinsameFaelleTest {
 
     @Serializable
     private class OrgFall(val text: String, val server: String? = null, val code: String? = null)
+
+    @Serializable
+    private class OrgEingabeFall(val adresse: String, val code: String, val server: String? = null, val ergebnis_code: String? = null)
+
+    @Serializable
+    private class BildFall(val texte: List<String>, val text: String? = null)
 
     @Serializable
     private class FreischaltungFall(val state: String? = null, val wert: String? = null)
@@ -454,6 +462,26 @@ class GemeinsameFaelleTest {
             val einladung = deuteOrgLink(fall.text)
             assertEquals(fall.server, einladung?.server?.text, fall.text)
             assertEquals(fall.code, einladung?.code, fall.text)
+        }
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von eingabe_org gilt`() {
+        val faelle = einrichtung().eingabe_org
+        assertTrue(faelle.size >= 8)
+        for (fall in faelle) {
+            val einladung = orgEingabeLink(fall.adresse, fall.code)?.let(::deuteOrgLink)
+            assertEquals(fall.server, einladung?.server?.text, "${fall.adresse} ${fall.code}")
+            assertEquals(fall.ergebnis_code, einladung?.code, "${fall.adresse} ${fall.code}")
+        }
+    }
+
+    @Test
+    fun `jeder gemeinsame Fall von aus_bild gilt`() {
+        val faelle = einrichtung().aus_bild
+        assertTrue(faelle.size >= 5)
+        for (fall in faelle) {
+            assertEquals(fall.text, qrAusBild(fall.texte), "${fall.texte}")
         }
     }
 

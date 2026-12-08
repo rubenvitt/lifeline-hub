@@ -53,6 +53,10 @@ const AUSNAHMEN: Record<string, string> = {
     '`stab/luecken.ts` umgezogen) — kein Wire-Typ, die Liste selbst ist ein generierter Typ.',
 
   // ── Request-/Eingabe-DTOs, die die Namenskonvention nicht treffen. ──
+  'types.ts#PlanungUebernahmeZiel':
+    'Feld `ziel` im Request-Körper `PlanungUebernahmeBody` (LLH-1587); seit LLH-2299 nur noch ' +
+    '`{ art: "neu" }` und damit kein Union mehr. Der Server liest es als `uebernahme::Ziel` ' +
+    'ohne `ToSchema`-Gegenstück.',
   'meldungen.ts#AbschlussCursor':
     'Blätter-Position der abgeschlossenen Meldungen und Erinnerungen (LFH-940); geht als ' +
     'Query-Parameter `vor_zeit`/`vor_id` hinaus, kein Body und keine Antwort.',

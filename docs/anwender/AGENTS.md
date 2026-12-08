@@ -120,8 +120,9 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
 - **Bilder der Helfer-App** (LLH-2273): die native App fotografiert der Bildlauf nicht. Ihre
   Bilder macht `DokuBilderTest` der Android-Helfer-App (Robolectric und Roborazzi, ohne Gerät,
   ein Testzustand je Bild, 390 dp breit, Faktor 1, hell und dunkel über die Nachtqualifikation);
-  er schreibt nach `bilder/helfer-anmelden/` und läuft nur über
-  `scripts/helfer/doku-bilder.sh` (braucht das Android-SDK). Die Android-Ansicht steht für beide
+  er schreibt in den Ordner des Kapitels (`bilder/helfer-anmelden/`,
+  `bilder/sichtung-helfer-app/`) und läuft nur über `scripts/helfer/doku-bilder.sh` (braucht das
+  Android-SDK). Die Android-Ansicht steht für beide
   Plattformen. Wer eine gezeigte Seite umbaut, fährt das Skript (Mitänderungsregel, Punkt 4).
 - **Kein Bildvergleich, kein Gate auf Pixel:** die Bilder sind Doku. Ihre Frische trägt die
   Mitänderungsregel.

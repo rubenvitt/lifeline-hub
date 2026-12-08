@@ -9,6 +9,7 @@ import {
   loadHelferGeraete,
   loadOrgQrStand,
   orgQrAdresse,
+  orgQrHost,
   reactivateHelferGeraet,
   rejectHelferGeraet,
   revokeOrgQr,
@@ -24,6 +25,16 @@ describe('orgQrAdresse', () => {
     expect(orgQrAdresse('K7RM4QX2', 'https://x.example/helfer-org#K7RM4QX2', 'https://hub')).toBe(
       'https://x.example/helfer-org#K7RM4QX2',
     );
+  });
+});
+
+describe('orgQrHost', () => {
+  it('nimmt Host und Port ohne Schema und Pfad', () => {
+    expect(orgQrHost('https://hub.example/helfer-org#K7RM4QX2')).toBe('hub.example');
+    expect(orgQrHost('https://elw.local:8443/helfer-org#K7RM4QX2')).toBe('elw.local:8443');
+  });
+  it('lässt eine unlesbare Adresse stehen', () => {
+    expect(orgQrHost('kein link')).toBe('kein link');
   });
 });
 

@@ -71,6 +71,9 @@ const ERLAUBT: readonly string[] = [
   'Übernehmen',
   'Weiteren Posten übernehmen',
   'Eintreffen buchen',
+  // Nachforderung (LLH-2296): meldet das Eintreffen und übernimmt in einem Schritt, wie der
+  // gleichnamige Knopf der Karte.
+  'Eintreffen melden',
   'Unangemeldet buchen',
   'Aufnehmen',
   'Zählen',

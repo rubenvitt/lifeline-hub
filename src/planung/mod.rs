@@ -272,9 +272,8 @@ pub struct PlanungUebernahmeVorschau {
 /// nun schreibgeschützte Planung.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct PlanungUebernahmeErgebnis {
+    /// Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer).
     pub einsatz_id: i64,
-    /// Der Einsatz ist mit der Übernahme entstanden.
-    pub einsatz_neu: bool,
     pub zaehlung: crate::abloesung::schichtplan::uebernahme::ImportZaehlung,
     pub planung: PlanungAnzeige,
 }

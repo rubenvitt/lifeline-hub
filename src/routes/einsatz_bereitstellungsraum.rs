@@ -946,6 +946,10 @@ pub async fn eintreffen(
         }
     };
     notify_eintreffen(&state, einsatz_id, br_id, &gebucht).await?;
+    // Alle angeforderten Kräfte da: die Nachforderung ist eingetroffen (LLH-2296).
+    if let (true, Some(nid)) = (gebucht.nachforderung_eingetroffen, gebucht.nachforderung_id) {
+        super::nachforderung::nach_eintreffen_am_raum(&state, nid, ctx.benutzer.id).await?;
+    }
     let ergebnis = gebucht
         .ergebnis(&state.pool, einsatz_id, erfassung.is_unangemeldet())
         .await?;

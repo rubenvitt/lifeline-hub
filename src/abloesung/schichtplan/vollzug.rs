@@ -10,8 +10,12 @@
 //! - **Pause beginnt** (`pause_beginn`): die Kräfte des Blocks, die im Einsatz sind, bekommen den
 //!   Status, den der Katalog als Pause kennzeichnet, über denselben Weg wie ein Statuswechsel von
 //!   Hand; der Status davor ist gemerkt. Wer nicht im Einsatz ist, wird übersprungen und genannt.
+//!   Wer schon „Pause“ trägt, kommt ohne neuen Status mit (Zeile `rolle = 'alt'`, LLH-2327); als
+//!   Status zum Zurückgeben gilt der vor seiner eigenen Pause (`einsatz_personal.status_vorher_id`).
+//!   Hält ein anderer, noch nicht beendeter Pausenblock seine Pause, bleibt er bei diesem.
 //! - **Pause endet** (`pause_ende`): wer dann noch den Pausenstatus trägt, bekommt den gemerkten
-//!   Status zurück.
+//!   Status zurück. Ein Mitgenommener ohne bekannten Status davor bleibt in Pause und wird als
+//!   „von Hand prüfen“ genannt.
 //!
 //! Je Block und Art höchstens ein Wechsel, der nicht zurückgenommen ist (409). Ein ETB-Eintrag je
 //! Wechsel. Die Rücknahme legt nur zurück, was noch den Stand des Wechsels trägt, und streicht die
@@ -113,9 +117,13 @@ pub struct WechselVorlagePerson {
     /// Ihr Status jetzt (Pause).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    /// Beim Pausenende: der gemerkte Status, den sie zurückbekommt.
+    /// Beim Pausenende: der gemerkte Status, den sie zurückbekommt. Beim Pausenbeginn an einer
+    /// Kraft, die schon „Pause“ trägt: der Status vor ihrer Pause (fehlt = unbekannt).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_zurueck: Option<String>,
+    /// Beim Pausenbeginn: Ende des anderen Pausenblocks, der ihre Pause hält (LLH-2327).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pause_bis: Option<String>,
 }
 
 /// Der nächste Wechsel eines Blocks zum Vorbelegen des Dialogs.
@@ -140,6 +148,11 @@ pub struct WechselVorlage {
     /// Pause: Personen des Blocks, die nicht im Einsatz sind (beim Ende: die nicht mehr in Pause
     /// sind).
     pub uebersprungen: Vec<WechselVorlagePerson>,
+    /// Pausenbeginn: Kräfte des Blocks, die schon „Pause“ tragen (LLH-2327). Sie kommen mit, außer
+    /// ein anderer Pausenblock hält ihre Pause (`pause_bis`).
+    pub schon_in_pause: Vec<WechselVorlagePerson>,
+    /// Pausenende: Mitgenommene ohne bekannten Status davor; sie bleiben in Pause.
+    pub pruefen: Vec<WechselVorlagePerson>,
     /// Pause: das Label des gekennzeichneten Status.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pause_status: Option<String>,
@@ -300,6 +313,7 @@ fn vorlage_person(p: &BlockPerson) -> WechselVorlagePerson {
         andere_uhs: None,
         status: p.status.clone(),
         status_zurueck: None,
+        pause_bis: None,
     }
 }
 
@@ -313,6 +327,7 @@ fn kraft_person(id: i64, name: String) -> WechselVorlagePerson {
         andere_uhs: None,
         status: None,
         status_zurueck: None,
+        pause_bis: None,
     }
 }
 
@@ -383,20 +398,86 @@ async fn org_tx(conn: &mut SqliteConnection, einsatz_id: i64) -> Result<i64, App
     )
 }
 
-/// Die Kräfte, deren Status ein Wechsel gesetzt hat: (Kraft, Name, Status davor, danach).
+/// Eine Kraft eines Pausenwechsels.
+struct StatusPerson {
+    ep: i64,
+    name: String,
+    vorher: Option<i64>,
+    nachher: Option<i64>,
+    /// Beim Beginn: trug schon „Pause“ und kam ohne neuen Status mit (`rolle = 'alt'`, LLH-2327).
+    mitgenommen: bool,
+}
+
+/// Die Kräfte eines Pausenwechsels: wessen Status er gesetzt hat, beim Beginn auch, wen er
+/// mitgenommen hat.
 async fn status_personen_tx(
     conn: &mut SqliteConnection,
     wid: i64,
-) -> Result<Vec<(i64, String, Option<i64>, Option<i64>)>, AppError> {
-    Ok(sqlx::query_as(
-        "SELECT w.einsatz_personal_id, ep.snap_name, w.status_vorher_id, w.status_nachher_id \
+) -> Result<Vec<StatusPerson>, AppError> {
+    let zeilen: Vec<(i64, String, Option<i64>, Option<i64>, bool)> = sqlx::query_as(
+        "SELECT w.einsatz_personal_id, ep.snap_name, w.status_vorher_id, w.status_nachher_id, \
+                w.rolle = 'alt' \
          FROM einsatz_plan_wechsel_person w \
          JOIN einsatz_personal ep ON ep.id = w.einsatz_personal_id \
          WHERE w.wechsel_id = ? ORDER BY w.rowid",
     )
     .bind(wid)
     .fetch_all(&mut *conn)
+    .await?;
+    Ok(zeilen
+        .into_iter()
+        .map(|(ep, name, vorher, nachher, mitgenommen)| StatusPerson {
+            ep,
+            name,
+            vorher,
+            nachher,
+            mitgenommen,
+        })
+        .collect())
+}
+
+/// Ein Mitgenommener ohne bekannten Status vor seiner Pause: das Ende lässt ihn in Pause.
+fn ohne_status_davor(p: &StatusPerson) -> bool {
+    p.mitgenommen && p.vorher.is_none()
+}
+
+/// Hält ein anderer Pausenblock als `bid` die Pause dieser Kraft (begonnen, nicht beendet, nicht
+/// zurückgenommen)? Dann dessen Ende laut Plan.
+async fn andere_pause_bis_tx(
+    conn: &mut SqliteConnection,
+    ep: i64,
+    bid: i64,
+) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT b.bis FROM einsatz_plan_wechsel_person wp \
+         JOIN einsatz_plan_wechsel w ON w.id = wp.wechsel_id \
+         JOIN einsatz_planschicht b ON b.id = w.planschicht_id \
+         WHERE wp.einsatz_personal_id = ?1 AND w.art = 'pause_beginn' \
+           AND w.zurueckgenommen_at IS NULL AND w.planschicht_id <> ?2 \
+           AND NOT EXISTS (SELECT 1 FROM einsatz_plan_wechsel e \
+                           WHERE e.planschicht_id = w.planschicht_id AND e.art = 'pause_ende' \
+                             AND e.zurueckgenommen_at IS NULL) \
+         ORDER BY b.bis LIMIT 1",
+    )
+    .bind(ep)
+    .bind(bid)
+    .fetch_optional(&mut *conn)
     .await?)
+}
+
+/// Der Status einer Kraft vor ihrer jetzigen Pause (gemerkt für die Rücknahme, LLH-1986); `None`,
+/// wenn er unbekannt ist.
+async fn status_vor_pause_tx(
+    conn: &mut SqliteConnection,
+    ep: i64,
+    pause_id: i64,
+) -> Result<Option<i64>, AppError> {
+    let vorher: Option<i64> =
+        sqlx::query_scalar("SELECT status_vorher_id FROM einsatz_personal WHERE id = ?")
+            .bind(ep)
+            .fetch_one(&mut *conn)
+            .await?;
+    Ok(vorher.filter(|v| *v != pause_id))
 }
 
 /// Der Status und Lebensstand einer Kraft jetzt: (Status, aktiv).
@@ -478,6 +559,8 @@ pub async fn vorlage(
         gehen: Vec::new(),
         bleiben: Vec::new(),
         uebersprungen: Vec::new(),
+        schon_in_pause: Vec::new(),
+        pruefen: Vec::new(),
         pause_status: None,
         gesperrt: None,
         wechsel: Vec::new(),
@@ -535,10 +618,25 @@ pub async fn vorlage(
                     }
                     let pause_id = pause.map(|(id, _)| id);
                     for p in &personen {
-                        if p.kraft.is_none() {
+                        let Some(ep) = p.kraft else {
                             v.uebersprungen.push(vorlage_person(p));
-                        } else if p.status_id.is_none() || p.status_id != pause_id {
-                            v.kommen.push(vorlage_person(p));
+                            continue;
+                        };
+                        match pause_id.filter(|id| p.status_id == Some(*id)) {
+                            None => v.kommen.push(vorlage_person(p)),
+                            Some(pause_id) => {
+                                let mut vp = vorlage_person(p);
+                                vp.pause_bis = andere_pause_bis_tx(conn, ep, bid).await?;
+                                if vp.pause_bis.is_none() {
+                                    if let Some(vorher) =
+                                        status_vor_pause_tx(conn, ep, pause_id).await?
+                                    {
+                                        vp.status_zurueck =
+                                            Some(status_label_tx(conn, Some(vorher)).await?);
+                                    }
+                                }
+                                v.schon_in_pause.push(vp);
+                            }
                         }
                     }
                 }
@@ -547,15 +645,18 @@ pub async fn vorlage(
                     if offen_von(&wechsel, WechselArt::PauseEnde).is_none() {
                         v.art = Some(WechselArt::PauseEnde);
                     }
-                    for (ep, name, vorher, nachher) in status_personen_tx(conn, beginn.id).await? {
-                        let (jetzt, aktiv) = kraft_status_tx(conn, ep).await?;
-                        let mut vp = kraft_person(ep, name);
+                    for sp in status_personen_tx(conn, beginn.id).await? {
+                        let (jetzt, aktiv) = kraft_status_tx(conn, sp.ep).await?;
+                        let ohne_davor = ohne_status_davor(&sp);
+                        let mut vp = kraft_person(sp.ep, sp.name);
                         vp.status = Some(status_label_tx(conn, jetzt).await?);
-                        if aktiv && jetzt == nachher {
-                            vp.status_zurueck = Some(status_label_tx(conn, vorher).await?);
-                            v.kommen.push(vp);
-                        } else {
+                        if !aktiv || jetzt != sp.nachher {
                             v.uebersprungen.push(vp);
+                        } else if ohne_davor {
+                            v.pruefen.push(vp);
+                        } else {
+                            vp.status_zurueck = Some(status_label_tx(conn, sp.vorher).await?);
+                            v.kommen.push(vp);
                         }
                     }
                 }
@@ -998,14 +1099,37 @@ async fn pause_beginn_tx(
     )
     .await?;
     let mut wirkung = WechselWirkung::default();
+    let mut gesehen: Vec<i64> = Vec::new();
     let mut gesetzt: Vec<&str> = Vec::new();
+    let mut schon: Vec<&str> = Vec::new();
     let mut nicht_da: Vec<&str> = Vec::new();
     for p in &personen {
         let Some(ep) = p.kraft else {
             nicht_da.push(&p.name);
             continue;
         };
-        if p.status_id == Some(pause_id) || wirkung.personen.contains(&ep) {
+        if gesehen.contains(&ep) {
+            continue;
+        }
+        gesehen.push(ep);
+        if p.status_id == Some(pause_id) {
+            // Schon in Pause (LLH-2327): ohne neuen Status mitnehmen, damit das Ende ihn kennt;
+            // hält ein anderer Pausenblock seine Pause, endet sie mit diesem.
+            schon.push(&p.name);
+            if andere_pause_bis_tx(conn, ep, bid).await?.is_none() {
+                let vorher = status_vor_pause_tx(conn, ep, pause_id).await?;
+                person_einfuegen_tx(
+                    conn,
+                    wid,
+                    ep,
+                    "alt",
+                    None,
+                    (vorher, Some(pause_id)),
+                    None,
+                    false,
+                )
+                .await?;
+            }
             continue;
         }
         let z = status_setzen_tx(
@@ -1038,6 +1162,7 @@ async fn pause_beginn_tx(
         &stil.zeitpunkt_text(&block.von),
         &pause,
         &gesetzt,
+        &schon,
         &nicht_da,
     );
     wirkung.etb_id = etb_tx(conn, einsatz_id, benutzer_id, wid, &text).await?;
@@ -1045,13 +1170,25 @@ async fn pause_beginn_tx(
 }
 
 /// ETB-Text zum Beginn einer Pause; ohne gesetzte Kraft „niemand“.
-fn etb_text_pause_beginn(zeit: &str, pause: &str, gesetzt: &[&str], nicht_da: &[&str]) -> String {
+fn etb_text_pause_beginn(
+    zeit: &str,
+    pause: &str,
+    gesetzt: &[&str],
+    schon: &[&str],
+    nicht_da: &[&str],
+) -> String {
     let wer = if gesetzt.is_empty() {
         "niemand".to_string()
     } else {
         personen_text(gesetzt.iter().copied())
     };
     let mut text = format!("Pause laut Plan ab {zeit}: {wer} auf «{pause}».");
+    if !schon.is_empty() {
+        text.push_str(&format!(
+            " Schon in Pause: {}.",
+            personen_text(schon.iter().copied())
+        ));
+    }
     if !nicht_da.is_empty() {
         text.push_str(&format!(
             " Nicht im Einsatz: {}.",
@@ -1084,30 +1221,48 @@ async fn pause_ende_tx(
     .await?;
     let mut wirkung = WechselWirkung::default();
     let mut zurueck: Vec<String> = Vec::new();
-    for (ep, name, vorher, nachher) in status_personen_tx(conn, beginn).await? {
-        let (status, aktiv) = kraft_status_tx(conn, ep).await?;
-        if !aktiv || status != nachher {
+    let mut pruefen: Vec<String> = Vec::new();
+    for sp in status_personen_tx(conn, beginn).await? {
+        let (status, aktiv) = kraft_status_tx(conn, sp.ep).await?;
+        if !aktiv || status != sp.nachher {
             continue;
         }
+        if ohne_status_davor(&sp) {
+            pruefen.push(sp.name);
+            continue;
+        }
+        let (ep, vorher) = (sp.ep, sp.vorher);
         let z = status_setzen_tx(conn, einsatz_id, benutzer_id, ep, vorher, jetzt, true).await?;
         person_einfuegen_tx(conn, wid, ep, "neu", None, (status, vorher), z, false).await?;
         wirkung.personen.push(ep);
         let label = status_label_tx(conn, vorher).await?;
-        zurueck.push(format!("«{name}» wieder «{label}»"));
+        zurueck.push(format!("«{}» wieder «{label}»", sp.name));
     }
     // Nur für den ETB-Text: mit Zeitstellen-Beilage (LLH-2434).
     let stil = zeitstil_laden(&mut *conn, einsatz_id).await?.mit_stellen();
-    let text = format!(
-        "Pause laut Plan bis {} beendet: {}.",
-        stil.zeitpunkt_text(&block.bis),
+    let text = etb_text_pause_ende(&stil.zeitpunkt_text(&block.bis), &zurueck, &pruefen);
+    wirkung.etb_id = etb_tx(conn, einsatz_id, benutzer_id, wid, &text).await?;
+    Ok((wid, wirkung))
+}
+
+/// ETB-Text zum Ende einer Pause; Mitgenommene ohne bekannten Status davor stehen unter „Status
+/// von Hand prüfen“ (LLH-2327).
+fn etb_text_pause_ende(zeit: &str, zurueck: &[String], pruefen: &[String]) -> String {
+    let mut text = format!(
+        "Pause laut Plan bis {zeit} beendet: {}.",
         if zurueck.is_empty() {
             "keine".to_string()
         } else {
             zurueck.join(", ")
         }
     );
-    wirkung.etb_id = etb_tx(conn, einsatz_id, benutzer_id, wid, &text).await?;
-    Ok((wid, wirkung))
+    if !pruefen.is_empty() {
+        text.push_str(&format!(
+            " Status von Hand prüfen: {}.",
+            personen_text(pruefen.iter().map(String::as_str))
+        ));
+    }
+    text
 }
 
 /// Nimmt einen Wechsel zurück (409, wenn er schon zurückgenommen ist; den Beginn einer Pause erst
@@ -1191,7 +1346,18 @@ pub async fn zuruecknehmen(
             }
             WechselArt::PauseBeginn | WechselArt::PauseEnde => {
                 let mut namen: Vec<String> = Vec::new();
-                for (ep, name, vorher, nachher) in status_personen_tx(conn, wid).await? {
+                for sp in status_personen_tx(conn, wid).await? {
+                    // Mitgenommene trugen schon vorher „Pause“: die Rücknahme lässt sie so.
+                    if sp.mitgenommen {
+                        continue;
+                    }
+                    let StatusPerson {
+                        ep,
+                        name,
+                        vorher,
+                        nachher,
+                        ..
+                    } = sp;
                     let (status, aktiv) = kraft_status_tx(conn, ep).await?;
                     if !aktiv || status != nachher {
                         continue;
@@ -1373,12 +1539,29 @@ mod tests {
     #[test]
     fn etb_pause_beginn_ohne_gesetzte_nennt_niemand() {
         assert_eq!(
-            etb_text_pause_beginn("18:00", "Pause", &[], &["Cora"]),
+            etb_text_pause_beginn("18:00", "Pause", &[], &[], &["Cora"]),
             "Pause laut Plan ab 18:00: niemand auf «Pause». Nicht im Einsatz: «Cora»."
         );
         assert_eq!(
-            etb_text_pause_beginn("18:00", "Pause", &["Anna"], &[]),
+            etb_text_pause_beginn("18:00", "Pause", &["Anna"], &[], &[]),
             "Pause laut Plan ab 18:00: «Anna» auf «Pause»."
+        );
+    }
+
+    #[test]
+    fn etb_pause_nennt_mitgenommene_und_pruefen() {
+        assert_eq!(
+            etb_text_pause_beginn("18:00", "Pause", &["Anna"], &["Cora"], &["Dora"]),
+            "Pause laut Plan ab 18:00: «Anna» auf «Pause». Schon in Pause: «Cora». \
+             Nicht im Einsatz: «Dora»."
+        );
+        assert_eq!(
+            etb_text_pause_ende("22:00", &[], &["Cora".into()]),
+            "Pause laut Plan bis 22:00 beendet: keine. Status von Hand prüfen: «Cora»."
+        );
+        assert_eq!(
+            etb_text_pause_ende("22:00", &["«Anna» wieder «im Einsatz»".into()], &[]),
+            "Pause laut Plan bis 22:00 beendet: «Anna» wieder «im Einsatz»."
         );
     }
 

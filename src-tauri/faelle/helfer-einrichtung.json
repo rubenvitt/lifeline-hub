@@ -1,5 +1,5 @@
 {
-  "zweck": "Gemeinsame Fälle der Einrichtung der Helfer-App (ios/HelferKern, android/helferkern; Spec docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy-design.md, „Die Helfer-App“). „deute_org“ liest den Org-QR https://<heimat>/helfer-org#CODE (auch /helfer-org/; Code groß, Adresse geprüft und normalisiert wie in adresse.json; server und code null: kein Org-QR). „freischaltung“ übersetzt state von GET /api/helper-devices/me (pending, approved, blocked; sonst null). „antwort_heimat“ legt fest, was die App auf eine Antwort einer Route mit Geräteschlüssel (/api/helper-devices/…) tut (Status 0: Netzfehler): 2xx weiter, 401 entzogen (nur die Freischaltung, keine Kopplung), 409 relay_unsupported nur_vor_ort, 409 enrollment_closed geschlossen, 503 relay_backlog voll, 0/408/429/5xx wiederholen, sonst meldung. „automat“ spielt Ereignisse ab einer Startphase durch und nennt die Phase am Ende (nur der Name der Phase zählt). Startphasen: einrichten heißt noch nicht eingerichtet (ohne Heimat), jede andere eingerichtet; heimat_waehlen und profil_bearbeiten als Start sind die Fassungen aus Zuhause, dabei gilt Einsatz 1, anmelden ein Einsatz-QR, beendet der Grund abgemeldet. Ereignisse: eingerichtet_eigen und eingerichtet_geteilt (Nutzung gewählt), heimat_gesetzt (Heimat gespeichert, kein Profil nötig), heimat_gesetzt_profil (Heimat gespeichert, Profil nötig), profil_gespeichert, profil_oeffnen, heimat_aendern, dabei (Ich bin dabei an Einsatz 1), gescannt (Einsatz-QR https://elw.local:8443/helfer#AB12CD34), eingeloest (mit Ortungswunsch), abgemeldet, zurueck, weiter. „startphase“ nennt die Phase beim Start der App: mit gespeicherter Kopplung unbestaetigt (der Zustand des Servers stellt sie dann her), sonst ohne Heimat einrichten, mit Heimat zuhause; antrag_offen (fehlt: false) heißt, ein Org-QR der Ersteinrichtung wartet mit der Heimat gespeichert auf das Profil, dann profil_bearbeiten der Ersteinrichtung. „texte“ sind die festen Texte und Meldungen der Helfer-App, die beide Apps gleich zeigen (Name in snake_case = Konstante `Anzeige.NAME` in android/helferkern und `Anzeige.name` in ios/HelferKern, Wortlaut verbindlich; Texte mit Werten stehen als Anfang, die App hängt den Wert an); beide Kerne prüfen jede Konstante gegen diese Liste und die Liste gegen ihre Konstanten.",
+  "zweck": "Gemeinsame Fälle der Einrichtung der Helfer-App (ios/HelferKern, android/helferkern; Spec docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy-design.md, „Die Helfer-App“). „deute_org“ liest den Org-QR https://<heimat>/helfer-org#CODE (auch /helfer-org/; Code groß, Adresse geprüft und normalisiert wie in adresse.json; server und code null: kein Org-QR). „eingabe_org“ baut aus „Adresse eingeben“ mit Org-Code den Org-QR (Adresse auch ohne https:// und mit / am Ende, Code ohne Leerzeichen, sonst unverändert) und liest ihn wie „deute_org“ (server und ergebnis_code null: kein gültiger Org-QR, auch ohne Code). „aus_bild“ wählt unter den QR-Texten eines Bilds (LLH-2530) den ersten, der ein Org-QR oder eine Helfer-Einladung ist, sonst den ersten nicht leeren; text null: kein QR-Code im Bild. „freischaltung“ übersetzt state von GET /api/helper-devices/me (pending, approved, blocked; sonst null). „antwort_heimat“ legt fest, was die App auf eine Antwort einer Route mit Geräteschlüssel (/api/helper-devices/…) tut (Status 0: Netzfehler): 2xx weiter, 401 entzogen (nur die Freischaltung, keine Kopplung), 409 relay_unsupported nur_vor_ort, 409 enrollment_closed geschlossen, 503 relay_backlog voll, 0/408/429/5xx wiederholen, sonst meldung. „automat“ spielt Ereignisse ab einer Startphase durch und nennt die Phase am Ende (nur der Name der Phase zählt). Startphasen: einrichten heißt noch nicht eingerichtet (ohne Heimat), jede andere eingerichtet; heimat_waehlen und profil_bearbeiten als Start sind die Fassungen aus Zuhause, dabei gilt Einsatz 1, anmelden ein Einsatz-QR, beendet der Grund abgemeldet. Ereignisse: eingerichtet_eigen und eingerichtet_geteilt (Nutzung gewählt), heimat_gesetzt (Heimat gespeichert, kein Profil nötig), heimat_gesetzt_profil (Heimat gespeichert, Profil nötig), profil_gespeichert, profil_oeffnen, heimat_aendern, dabei (Ich bin dabei an Einsatz 1), gescannt (Einsatz-QR https://elw.local:8443/helfer#AB12CD34), eingeloest (mit Ortungswunsch), abgemeldet, zurueck, weiter. „startphase“ nennt die Phase beim Start der App: mit gespeicherter Kopplung unbestaetigt (der Zustand des Servers stellt sie dann her), sonst ohne Heimat einrichten, mit Heimat zuhause; antrag_offen (fehlt: false) heißt, ein Org-QR der Ersteinrichtung wartet mit der Heimat gespeichert auf das Profil, dann profil_bearbeiten der Ersteinrichtung. „texte“ sind die festen Texte und Meldungen der Helfer-App, die beide Apps gleich zeigen (Name in snake_case = Konstante `Anzeige.NAME` in android/helferkern und `Anzeige.name` in ios/HelferKern, Wortlaut verbindlich; Texte mit Werten stehen als Anfang, die App hängt den Wert an); beide Kerne prüfen jede Konstante gegen diese Liste und die Liste gegen ihre Konstanten.",
   "texte": {
     "keine_einladung": "Das ist kein QR-Code einer Helfer-Einladung.",
     "eingabe_ungueltig": "Server oder Code passen nicht. Der Server braucht eine https-Adresse.",
@@ -9,6 +9,7 @@
     "org_qr_scannen": "Org-QR scannen",
     "org_qr": "QR-Code deiner Organisation",
     "adresse_eingeben": "Adresse eingeben",
+    "bild_waehlen": "Bild wählen",
     "profil_frage": "Wer bist du?",
     "telefon_hinweis": "Nur für die Einsatzleitung, wenn die App nicht erreichbar ist.",
     "profil_hinweis": "Dein Name geht an deine Organisation, damit sie dein Handy freischaltet. Qualifikationen und Telefon bleiben auf diesem Handy, bis du dich an einem Einsatz anmeldest.",
@@ -42,7 +43,8 @@
     "heimat": "Heimat",
     "freischaltung_wird_beantragt": "Freischaltung wird beantragt …",
     "adresse": "Adresse",
-    "adresse_text": "Ohne Org-QR merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR.",
+    "org_code": "Org-Code · freiwillig",
+    "adresse_text": "Adresse und Org-Code stehen unter dem Org-QR. Ohne Org-Code merkt sich die App nur die Adresse; anmelden geht dann mit dem Einsatz-QR.",
     "profil": "Profil",
     "name": "Name",
     "qualifikationen": "Qualifikationen",
@@ -99,6 +101,7 @@
     "selbstanmeldung_geschlossen": "Die Selbstanmeldung ist für diesen Einsatz geschlossen.",
     "elw_voll": "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.",
     "kein_org_qr": "Das ist kein QR-Code deiner Organisation.",
+    "kein_qr_im_bild": "Im Bild ist kein QR-Code.",
     "adresse_ungueltig": "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse.",
     "profil_nicht_gespeichert": "Das Profil ließ sich auf diesem Handy nicht speichern.",
     "ortung_nicht_gestartet": "Die Ortung ließ sich nicht starten. Öffne die App und versuche es erneut.",
@@ -209,6 +212,27 @@
     { "text": "lifeline-helfer://anmelden?server=https://hub.example#K7RM4QX2", "server": null, "code": null },
     { "text": "K7RM4QX2", "server": null, "code": null },
     { "text": "", "server": null, "code": null }
+  ],
+  "eingabe_org": [
+    { "adresse": "hub.example", "code": "K7RM4QX2", "server": "https://hub.example/", "ergebnis_code": "K7RM4QX2" },
+    { "adresse": " https://hub.example/ ", "code": " k7rm 4qx2 ", "server": "https://hub.example/", "ergebnis_code": "K7RM4QX2" },
+    { "adresse": "HUB.Example:8443//", "code": "K7RM-4QX2", "server": "https://hub.example:8443/", "ergebnis_code": "K7RM-4QX2" },
+    { "adresse": "hub.example:443", "code": "K7RM4QX2", "server": "https://hub.example/", "ergebnis_code": "K7RM4QX2" },
+    { "adresse": "elw.local:8443", "code": "K7RM4QX2", "server": "https://elw.local:8443/", "ergebnis_code": "K7RM4QX2" },
+    { "adresse": "http://hub.example", "code": "K7RM4QX2", "server": null, "ergebnis_code": null },
+    { "adresse": "hub.example", "code": "   ", "server": null, "ergebnis_code": null },
+    { "adresse": "hub.example/pfad", "code": "K7RM4QX2", "server": null, "ergebnis_code": null },
+    { "adresse": "nutzer@hub.example", "code": "K7RM4QX2", "server": null, "ergebnis_code": null },
+    { "adresse": "", "code": "K7RM4QX2", "server": null, "ergebnis_code": null }
+  ],
+  "aus_bild": [
+    { "texte": [], "text": null },
+    { "texte": ["", " "], "text": null },
+    { "texte": ["WIFI:S:Gast;T:WPA;P:geheim;;"], "text": "WIFI:S:Gast;T:WPA;P:geheim;;" },
+    { "texte": ["https://example.org/", "https://hub.example/helfer-org#K7RM4QX2"], "text": "https://hub.example/helfer-org#K7RM4QX2" },
+    { "texte": ["https://elw.local:8443/helfer#AB12CD34", "https://hub.example/helfer-org#K7RM4QX2"], "text": "https://elw.local:8443/helfer#AB12CD34" },
+    { "texte": ["", "lifeline-helfer://anmelden?server=https%3A%2F%2Felw.local%3A8443#AB12CD34"], "text": "lifeline-helfer://anmelden?server=https%3A%2F%2Felw.local%3A8443#AB12CD34" },
+    { "texte": ["http://hub.example/helfer-org#K7RM4QX2", "https://example.org/"], "text": "http://hub.example/helfer-org#K7RM4QX2" }
   ],
   "freischaltung": [
     { "state": "pending", "wert": "beantragt" },

@@ -20,6 +20,8 @@ Das Kapitel richtet sich an System-Admins (Freischalten), an die Einsatzverwaltu
 Bestätigen, Aufträge), an das Führungspersonal (Aufträge) und an die Helfenden (Einrichten,
 Anmelden, „Ich bin raus“). Die Ortung schaltet die Organisation getrennt davon ein (siehe
 Hintergrund). Die Gerätekopplung für Tablets und Monitore ist ein anderer Weg ([Geräte koppeln](geraete-koppeln.md)).
+Patienten sichten geht mit der App auch ohne Einrichtung und ohne Einsatz
+([Sichtung mit der Helfer-App](sichtung-helfer-app.md)).
 
 ## Abläufe
 
@@ -41,9 +43,12 @@ Für Helfende, einmal je Handy:
 2. Die App öffnen. Die Seite „Lifeline Helfer auf deinem Handy“ mit „Los geht's“ bestätigen. Wer
    das Gerät mit anderen teilt, wählt stattdessen „Das ist ein geteiltes Gerät“ (siehe
    „Geteiltes Gerät einrichten und nutzen“).
-3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Ohne
-   Org-QR „Adresse eingeben“ wählen und die Adresse des Servers eintragen: Die App merkt sich dann
-   nur den Server, und angemeldet wird mit dem Einsatz-QR.
+3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Liegt der
+   Org-QR als Bild vor, etwa als Bildschirmfoto oder aus einem Chat, „Bild wählen“ antippen und
+   das Bild aussuchen; die App liest den Code auf dem Handy und lädt das Bild nirgends hoch. Ohne
+   Kamera und Bild „Adresse eingeben“ wählen und „Adresse“ und „Org-Code · freiwillig“ eintragen,
+   wie sie unter dem Org-QR stehen. Mit Org-Code geht es weiter wie nach dem Scan. Ohne Org-Code
+   merkt sich die App nur den Server, und angemeldet wird mit dem Einsatz-QR.
 4. Auf der Seite „Wer bist du?“ den „Name“ eintragen, die „Qualifikationen“ wählen und das
    „Telefon · freiwillig“ angeben. Ist das Handy noch nicht freigeschaltet, stehen die
    Qualifikationen als Text da, mehrere durch Komma getrennt.
@@ -64,13 +69,13 @@ Für System-Admins:
 
 1. In der Verwaltung unter „Stammdaten“ „Helfergeräte“ öffnen. Neben dem Eintrag steht die Zahl
    der beantragten Geräte.
-2. Unter „Org-QR“ „Org-QR erstellen“ wählen. QR-Code und Code stehen nur jetzt auf der Seite;
-   „Drucken …“ öffnet das Blatt „Helfergeräte anmelden“ mit QR-Code, Code und Adresse, „Drucken /
-   als PDF“ druckt es. Das Blatt geht an die Helfenden, etwa als Aushang in der Wache.
+2. Unter „Org-QR“ „Org-QR erstellen“ wählen. QR-Code, „Adresse“ und „Org-Code“ stehen nur jetzt
+   auf der Seite; „Drucken …“ öffnet das Blatt „Helfergeräte anmelden“ mit denselben Angaben,
+   „Drucken / als PDF“ druckt es. Das Blatt geht an die Helfenden, etwa als Aushang in der Wache.
 3. Hat jemand den Org-QR gescannt, steht das Gerät unter „Beantragt“, mit dem Namen aus dem
    Profil, dem Gerät und „beantragt …“. Ein geteiltes Gerät trägt „geteilt“.
 
-   ![Seite „Helfergeräte“: links der Org-QR mit Code, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
+   ![Seite „Helfergeräte“: links der Org-QR mit „Adresse“ und „Org-Code“, „gültig seit …“, „Drucken …“, „Ersetzen …“ und „Widerrufen …“; rechts „Beantragt“ mit zwei Geräten, je „Freischalten“ und „Ablehnen“, darunter „Freigeschaltet“ mit Name, Gerät und „Zuletzt gesehen“](../bilder/helfer-anmelden/helfergeraete.png)
 
 4. Ein bekanntes Gerät mit „Freischalten“ zulassen, ein fremdes mit „Ablehnen“ verwerfen.
 5. Unter „Freigeschaltet“ steht jedes Gerät mit „Zuletzt gesehen“. Im Aktionsmenü sperrt
@@ -130,7 +135,8 @@ an; dann den Einsatz-QR der Einsatzleitung scannen.
 Für Helfende, ohne Freischaltung oder an einem fremden Server:
 
 1. Den QR-Code der Einsatzleitung scannen: in der App mit „Einsatz-QR scannen“ oder mit der
-   Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Ohne QR-Code im
+   Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Liegt der
+   QR-Code als Bild vor, im Scanner „Bild wählen“ antippen und das Bild aussuchen. Ohne QR-Code im
    „Menü“ „Code eingeben“ wählen und Server und Code eintragen. Wer den QR-Code ohne die App
    scannt, landet auf einer Seite mit den Wegen unter „Noch keine App?“ und dem Verweis
    „Installationsanleitung“.
@@ -294,26 +300,6 @@ Für Helfende:
 6. Scheitert ein Schritt, steht „Bitte über Funk bestätigen“ da: dann über Funk melden. Einen
    Fehlgriff korrigiert die Einsatzleitung; in der App gibt es kein „Rückgängig“.
 
-### Patienten sichten, ohne Hub
-
-Für Ersteintreffende. Sichten geht ohne Einrichtung, ohne Server und ohne Einsatz, auch gleich
-auf „Willkommen“; alles bleibt nur auf diesem Handy.
-
-1. „Patient sichten“ wählen. Die Kamera liest die PAT-Nummer der Patiententasche, oder sie wird
-   eingetippt; ohne Tasche gibt „Ohne Tasche“ eine vorläufige Nummer wie `S7-001`.
-2. Die Kategorie antippen: „SK I“ bis „SK IV“, „tot“, „unverletzt“ oder, nur bei der ersten
-   Sichtung, „Betroffen, nicht gesichtet“. Die Sichtung ist damit gespeichert, mit Uhrzeit und, wenn
-   die Ortung freigegeben ist, dem Standort als Fundort.
-3. Unter „Gespeichert“ lässt sich eine kurze Notiz anfügen (höchstens 200 Zeichen, keine Namen).
-   Die Kamera ist sofort für den nächsten Patienten bereit; „Fertig“ führt zur Übersicht.
-
-Die Übersicht zeigt die Zähler je Kategorie und die Liste, zuletzt geänderte zuerst. Ein Patient
-zeigt Verlauf, Notiz, Fundort und „gesichtet von“ (das Profil am eigenen Handy). „Nachsichten“
-setzt eine neue Kategorie; eine schon gesichtete Nummer zu scannen öffnet ebenfalls den Patienten.
-Im Menü der Übersicht erzeugt „Als PDF teilen“ eine A4-Liste mit Zählern und allen Patienten für
-die Übergabe, und „Sichtung beenden“ löscht nach Rückfrage alles vom Handy. Auf „Zuhause“ steht die
-laufende Sichtung als Karte.
-
 ## Hintergrund
 
 ### Wer das darf und was vorher nötig ist
@@ -409,7 +395,6 @@ erreicht das ELW mit dem nächsten Abgleich.
   Bestätigung; 30 Minuten vor dem Ablauf warnt die App.
 - Die App sendet höchstens alle 30 Sekunden und nur nach über 25 Metern Bewegung, im Stand alle
   5 Minuten ein Lebenszeichen. Ab 5 Minuten Alter gilt eine Position als „veraltet“.
-- Eine **Sichtung** am Handy löscht die App 72 Stunden nach der letzten Änderung von selbst.
 
 ### Was gespeichert wird
 
@@ -417,13 +402,6 @@ Auf dem Handy liegen die Heimat (Adresse des Servers), die Gerätenutzung, der G
 nur auf dem eigenen Handy, das Profil. Geräteschlüssel und Sitzung liegen verschlüsselt im
 Schlüsselspeicher des Geräts, Profil und Schlüssel gehen nicht in die Gerätesicherung. „Ich bin
 raus“ lässt Heimat, Schlüssel und Profil stehen. Ein geteiltes Gerät speichert kein Profil.
-
-Eine **Sichtung** liegt nur auf dem Handy, verschlüsselt mit einem eigenen Schlüssel, der nur bei
-entsperrtem Gerät lesbar ist und nicht in die Gerätesicherung geht: PAT-Nummern oder vorläufige
-Nummern, Kategorien mit Uhrzeit, Notizen, je Patient ein Fundort und, am eigenen Handy, der Name
-aus dem Profil. Namen von Patienten speichert die App nicht. Für den Fundort misst die App einmal
-beim Erfassen, nur solange sie offen ist. „Sichtung beenden“ und die Frist löschen alles; das PDF
-liegt nur, solange das Teilen-Blatt offen ist.
 
 Am Server der Heimat steht zum Helfergerät der Name beim Antrag, der Gerätename, ob es geteilt
 ist, sein Zustand und die Zeitpunkte von Antrag, Freischaltung und letztem Kontakt, kein Profil.

@@ -21189,18 +21189,14 @@
         "description": "Antwort der Übernahme einer Planung (LLH-1587): der Einsatz, die Zählung des Kerns und die\nnun schreibgeschützte Planung.",
         "required": [
           "einsatz_id",
-          "einsatz_neu",
           "zaehlung",
           "planung"
         ],
         "properties": {
           "einsatz_id": {
             "type": "integer",
-            "format": "int64"
-          },
-          "einsatz_neu": {
-            "type": "boolean",
-            "description": "Der Einsatz ist mit der Übernahme entstanden."
+            "format": "int64",
+            "description": "Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer)."
           },
           "planung": {
             "$ref": "#/components/schemas/PlanungAnzeige"
@@ -27819,6 +27815,8 @@
           "gehen",
           "bleiben",
           "uebersprungen",
+          "schon_in_pause",
+          "pruefen",
           "wechsel"
         ],
         "properties": {
@@ -27871,6 +27869,20 @@
               "null"
             ],
             "description": "Pause: das Label des gekennzeichneten Status."
+          },
+          "pruefen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WechselVorlagePerson"
+            },
+            "description": "Pausenende: Mitgenommene ohne bekannten Status davor; sie bleiben in Pause."
+          },
+          "schon_in_pause": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WechselVorlagePerson"
+            },
+            "description": "Pausenbeginn: Kräfte des Blocks, die schon „Pause“ tragen (LLH-2327). Sie kommen mit, außer\nein anderer Pausenblock hält ihre Pause (`pause_bis`)."
           },
           "uebersprungen": {
             "type": "array",
@@ -27950,6 +27962,13 @@
           "name": {
             "type": "string"
           },
+          "pause_bis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Beim Pausenbeginn: Ende des anderen Pausenblocks, der ihre Pause hält (LLH-2327)."
+          },
           "personal_id": {
             "type": [
               "integer",
@@ -27969,7 +27988,7 @@
               "string",
               "null"
             ],
-            "description": "Beim Pausenende: der gemerkte Status, den sie zurückbekommt."
+            "description": "Beim Pausenende: der gemerkte Status, den sie zurückbekommt. Beim Pausenbeginn an einer\nKraft, die schon „Pause“ trägt: der Status vor ihrer Pause (fehlt = unbekannt)."
           }
         }
       },
