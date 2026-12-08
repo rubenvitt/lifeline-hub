@@ -1229,7 +1229,7 @@ Herleitung in
   einmal nach (`spiegel::nachtrag`, Tabelle `mitarbeit_nachtrag`); der Führer hebt nur unter den
   Bedingungen aus ADR-0088 an.
 - **Fähigkeit `rollen_rechte` (LLH-2282)** steht ebenso im Melden beider Seiten und in
-  `instanz_kopplung.gegenueber_rollen_rechte` (Migration 0439). Ein Gegenüber ohne sie bekommt die
+  `instanz_kopplung.gegenueber_rollen_rechte` (Migration 0440). Ein Gegenüber ohne sie bekommt die
   Mitgliedschaft ohne `rolle_id`, `rolle_name` und `rechte` (`liefern::ohne_rollen_rechte_fuer`);
   dort gilt die Grundstufe in `einsatz_rolle`, die nie mehr darf als die eigene Rolle. Beim
   Empfang setzt `uebernehmen::rollen_rechte_annehmen` die drei Spalten auf NULL, wenn das
@@ -1438,7 +1438,7 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   LLH-2282; mitgeliefert Einsatzleitung und Führungspersonal): 422 in `mitglied_setzen`
   (`RollenZuweisung::traegt_funktion`), Normalisieren beim Übernehmen aus dem Spiegel
   (`spiegel::uebernehmen::strip_funktion`, nach den Rechten der gelieferten Zeile). Den CHECK aus
-  Migration 0363 hat 0437 entfernt; die Regel prüft nur noch der Code. Muss eine Funktion weichen
+  Migration 0363 hat 0438 entfernt; die Regel prüft nur noch der Code. Muss eine Funktion weichen
   (Rollenwechsel, älteres Gegenüber), bleibt ihre Angabe als Freitext, nur über
   `Funktionsangabe::as_freitext` (in einem geschwärzten Einsatz nur der Code weg). Anzeige und
   Hinweise nennen dadurch für die Mitgliedschaft dieselben Personen; der Filter aus LLH-2008

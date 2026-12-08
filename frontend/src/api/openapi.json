@@ -1464,7 +1464,7 @@
       },
       "AdminAktion": {
         "type": "string",
-        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in\n`0440_admin_audit_einsatzrolle_bestaetigt.sql`) — beide Seiten müssen zusammenpassen\n(Test `jede_aktion_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`ZugangsaenderungAnzeige`] (LFH-120).",
+        "description": "Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in\n`migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,\n`0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und\n`0301_admin_audit_instanz.sql` (zuletzt neu gefasst in\n`0441_admin_audit_einsatzrolle_bestaetigt.sql`) — beide Seiten müssen zusammenpassen\n(Test `jede_aktion_passiert_den_db_check`). Zugleich Schema-Anker der Union in\n[`ZugangsaenderungAnzeige`] (LFH-120).",
         "enum": [
           "benutzer_angelegt",
           "benutzer_deaktiviert",
