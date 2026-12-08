@@ -14,6 +14,11 @@ interface Props {
   modul: ModulEintrag;
   /** Der Server meldet `sichtbar: false` — das Modul ist im Einsatz ausgeblendet. */
   ausgeblendet: boolean;
+  /**
+   * Die eigene Rolle liest das Modul nicht (LLH-2526, `liestModul`). Geht vor `ausgeblendet`: der
+   * Server meldet dann ebenfalls `sichtbar: false`, helfen kann aber nur eine andere Rolle.
+   */
+  liestNicht?: boolean;
   /** Weg in ein freies Modul (`freiesRueckwegModul`); fehlt er, steht keine Aktion da. */
   rueckweg?: PlatzhalterRueckweg;
   /**
@@ -26,6 +31,14 @@ interface Props {
    * `incident:modules`, nicht nach der Rolle): sie erteilen die Freigabe. `undefined` oder leer = unbekannt, dann steht der Satz ohne Namen.
    */
   einsatzleitung?: string[];
+  /** Anzeigenamen der Mitglieder mit `incident:members` (LLH-2526), nur bei `liestNicht`. */
+  zugriffVerwalter?: string[];
+}
+
+/** Wer eine andere Rolle gibt (LLH-2526), wie {@link ansprechpartnerZeile}. */
+function rollenZeile(namen: string[] | undefined): string {
+  const wer = `Rolle ändert, ${werDarf('incident:members')}`;
+  return namen && namen.length > 0 ? `${wer}: ${namen.join(', ')}` : `${wer}.`;
 }
 
 /**
@@ -53,10 +66,14 @@ function ansprechpartnerZeile(einsatzleitung: string[] | undefined): string {
 export default function ModulGesperrt({
   modul,
   ausgeblendet,
+  liestNicht = false,
   rueckweg,
-  freigabenPfad,
+  freigabenPfad: freigabenPfadRoh,
   einsatzleitung,
+  zugriffVerwalter,
 }: Props) {
+  // Ohne Lesen hilft keine Modulfreigabe: der Knopf dorthin entfällt.
+  const freigabenPfad = liestNicht ? undefined : freigabenPfadRoh;
   const navigate = useNavigate();
   const { token, rollen } = useRollen();
   return (
@@ -89,15 +106,17 @@ export default function ModulGesperrt({
           {/* Eine Sperrzeile (LFH-1078, Spec `modul-freigabe`): Modul und Grund stehen schon in h1 und
              Paneeltitel. Wo die Freigaben liegen, zeigt der Knopf statt eines Satzes. */}
           <Textstufe als="p" stufe="textKlein" ton="text2">
-            {ausgeblendet
-              ? 'In diesem Einsatz ausgeblendet'
-              : 'Für die eigene Rolle nicht freigegeben'}
+            {liestNicht
+              ? 'Die eigene Rolle liest dieses Modul nicht'
+              : ausgeblendet
+                ? 'In diesem Einsatz ausgeblendet'
+                : 'Für die eigene Rolle nicht freigegeben'}
           </Textstufe>
           {/* Wen man fragt (LLH-1819). Wer die Freigaben selbst verwaltet, hat den Knopf statt
              eines Namens. */}
           {!freigabenPfad && (
             <Textstufe als="p" stufe="textKlein" ton="text2">
-              {ansprechpartnerZeile(einsatzleitung)}
+              {liestNicht ? rollenZeile(zugriffVerwalter) : ansprechpartnerZeile(einsatzleitung)}
             </Textstufe>
           )}
           {(rueckweg || freigabenPfad) && (

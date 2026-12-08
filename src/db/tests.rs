@@ -7829,6 +7829,157 @@ async fn konto_0438(pool: &SqlitePool, name: &str) -> i64 {
     .unwrap()
 }
 
+// --- LLH-2526: Lesen je Modul (0443, 0444) ---
+
+/// Die 32 Leserechte, die 0443 ergänzt: jedes ausblendbare Modul des Katalogs.
+fn lesen_0443() -> Vec<String> {
+    crate::einsatz::recht::Rechte::default()
+        .mit_lesen_aller_module()
+        .keys()
+}
+
+/// `rechte` als sortierte Schlüsselmenge.
+fn menge_0443(json: &str) -> std::collections::BTreeSet<String> {
+    serde_json::from_str::<Vec<String>>(json)
+        .expect("JSON-Liste")
+        .into_iter()
+        .collect()
+}
+
+/// 0443 ergänzt Lesen in allen Modulen: in jeder eigenen Rolle (ohne ihren `katalog_stand` zu
+/// heben), in jedem Abzug einer Mitgliedschaft, auch am Spiegel, und lässt mitgelieferte Rollen
+/// (`rechte` NULL) stehen. Am Führer geht der geänderte Abzug ins Log, am Spiegel nicht; der
+/// Merker der Übernahme ist danach wieder leer.
+#[tokio::test]
+async fn migration_0443_ergaenzt_lesen_in_rollen_und_abzuegen() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 442).await;
+    let (e, b) = bild_grundlage(&pool).await;
+    sqlx::query(
+        "INSERT INTO einsatzrolle (org_id, name, rechte, katalog_stand) \
+             VALUES (1, 'Lagedienst', '[\"module:etb:write\",\"module:etb:record\",\"incident:edit\"]', 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, \
+                rolle_name, rechte) VALUES (?, ?, 'beobachter', 1, 'Lagedienst', '[\"module:chat:record\"]')",
+    )
+    .bind(e)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mitgeliefert = konto_0438(&pool, "mit").await;
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
+             VALUES (?, ?, 'mitarbeit')",
+    )
+    .bind(e)
+    .bind(mitgeliefert)
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Ein Spiegel-Einsatz mit eigener Rolle am Abzug.
+    let spiegel: i64 = sqlx::query_scalar(
+        "INSERT INTO einsatz (org_id, bezeichnung) VALUES (1, 'Spiegel') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, \
+                rolle_name, rechte) VALUES (?, ?, 'beobachter', 9, 'Presse', '[]')",
+    )
+    .bind(spiegel)
+    .bind(b)
+    .execute(&pool)
+    .await
+    .unwrap();
+    crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, spiegel).await;
+    sqlx::query("DELETE FROM einsatz_aenderung")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    migriere_bis(&pool, 443).await;
+
+    let lesen = lesen_0443();
+    assert_eq!(lesen.len(), 32);
+    let (rolle, stand): (String, i64) =
+        sqlx::query_as("SELECT rechte, katalog_stand FROM einsatzrolle")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let mut erwartet: std::collections::BTreeSet<String> = lesen.iter().cloned().collect();
+    erwartet.extend(["module:etb:write", "module:etb:record", "incident:edit"].map(String::from));
+    assert_eq!(menge_0443(&rolle), erwartet, "Rolle liest alle Module");
+    assert_eq!(
+        stand, 1,
+        "katalog_stand bleibt: die Rolle zeigt „Neue Rechte“"
+    );
+    let mut sortiert: Vec<String> = serde_json::from_str(&rolle).unwrap();
+    let vorher = sortiert.clone();
+    sortiert.sort();
+    assert_eq!(vorher, sortiert, "sortiert gespeichert");
+
+    let abzuege: Vec<(i64, Option<String>)> = sqlx::query_as(
+        "SELECT einsatz_id, rechte FROM einsatz_mitgliedschaft ORDER BY einsatz_id, benutzer_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let mut chat: std::collections::BTreeSet<String> = lesen.iter().cloned().collect();
+    chat.insert("module:chat:record".into());
+    let alle: std::collections::BTreeSet<String> = lesen.iter().cloned().collect();
+    assert_eq!(abzuege.len(), 3);
+    assert_eq!(
+        menge_0443(abzuege[0].1.as_deref().unwrap()),
+        chat,
+        "Abzug am Führer"
+    );
+    assert_eq!(abzuege[1].1, None, "mitgeliefert bleibt NULL");
+    assert_eq!(abzuege[2].0, spiegel);
+    assert_eq!(
+        menge_0443(abzuege[2].1.as_deref().unwrap()),
+        alle,
+        "Abzug am Spiegel"
+    );
+
+    let geloggt: Vec<i64> = sqlx::query_scalar(
+        "SELECT einsatz_id FROM einsatz_aenderung WHERE art = 'einsatz_mitgliedschaft'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    // Wie jede Übernahme am Spiegel loggt auch die Zeile des Spiegels (für einen späteren
+    // Führungswechsel); geliefert wird nur, was die Instanz führt.
+    assert_eq!(geloggt, vec![e, spiegel], "beide Abzüge gehen ins Log");
+    let merker: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spiegel_uebernahme")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(merker, 0, "Merker wieder leer");
+}
+
+/// 0444: Die Fähigkeit `rollen_lesen` des Gegenübers ist für bestehende Kopplungen 0 und nimmt
+/// nur 0 oder 1.
+#[tokio::test]
+async fn migration_0444_rollen_lesen_vorgabe_null() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 444).await;
+    let spalte: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT name, dflt_value, \"notnull\" FROM pragma_table_info('instanz_kopplung') \
+             WHERE name = 'gegenueber_rollen_lesen'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        spalte,
+        vec![("gegenueber_rollen_lesen".into(), "0".into(), 1)]
+    );
+}
+
 // --- LLH-1042: Einheiten-Vorlagen (0190) ---
 
 /// Org, Einheitstyp, zwei Fahrzeuge, eine Person und ein Demo-Kopf mit zwei Marken auf dem

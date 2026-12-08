@@ -20,7 +20,10 @@ use lifeline_hub::einsatzrolle::{repo as rollen_repo, EinsatzrolleEingabe};
 /// Der Admin des Testaufbaus (id 1) ist nach dem Anlegen Einsatzleitung jedes Einsatzes.
 const ADMIN_ID: i64 = 1;
 
+use common::mit_lesen;
+
 async fn rolle_anlegen(app: &axum::Router, admin: &str, name: &str, rechte: &[&str]) -> Value {
+    let rechte = mit_lesen(rechte);
     let (s, v) = anfrage_json(
         app,
         "POST",
@@ -44,6 +47,7 @@ async fn rolle_aendern(
     name: &str,
     rechte: &[&str],
 ) -> (StatusCode, Value) {
+    let rechte = mit_lesen(rechte);
     anfrage_json(
         app,
         "PUT",
@@ -206,7 +210,10 @@ async fn admin_legt_rolle_an_und_einsatzleitung_weist_sie_zu() {
     let rolle_id = rolle["id"].as_i64().expect("id");
     assert_eq!(rolle["name"], "S2 Lage");
     assert_eq!(rolle["description"], "S2 Lage im Einsatz");
-    assert_eq!(rolle["permissions"], json!(["module:lagekarte:write"]));
+    assert_eq!(
+        rolle["permissions"],
+        json!(mit_lesen(&["module:lagekarte:write"]))
+    );
     assert_eq!(rolle["catalog_outdated"], false);
     assert!(rolle.get("builtin").is_none_or(Value::is_null), "{rolle}");
     assert!(!rolle["summary"].as_str().unwrap().is_empty());
@@ -387,7 +394,10 @@ async fn rollenaenderung_wirkt_bei_der_naechsten_anfrage() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "ändern: {v}");
-    assert_eq!(v["permissions"], json!(["module:einheiten:write"]));
+    assert_eq!(
+        v["permissions"],
+        json!(mit_lesen(&["module:einheiten:write"]))
+    );
 
     assert_eq!(
         karte_schreiben(&app, &erika, einsatz, "Lage Süd").await,
@@ -464,7 +474,10 @@ async fn rolle_ohne_zugriff_verwalten_scheitert_mit_allen_betroffenen_einsaetzen
         .into_iter()
         .find(|r| r["id"] == rolle_id)
         .unwrap();
-    assert_eq!(gespeichert["permissions"], json!(["incident:members"]));
+    assert_eq!(
+        gespeichert["permissions"],
+        json!(mit_lesen(&["incident:members"]))
+    );
     assert_eq!(abzug(&pool, erster, erika_id).await, vorher);
     assert!(!system_etb_inhalte(&app, &admin, erster)
         .await
@@ -632,7 +645,7 @@ async fn abgeschlossene_einsaetze_behalten_ihren_abzug() {
         (
             Some(rolle_id),
             Some("Funkdienst".to_string()),
-            Some(r#"["module:etb:record"]"#.to_string())
+            Some(common::mit_lesen_spalte(&["module:etb:record"]))
         ),
         "laufend"
     );
@@ -655,7 +668,9 @@ async fn rolle_einer_fremden_org_ist_nicht_zuweisbar() {
         &EinsatzrolleEingabe {
             name: "Fremdrolle".into(),
             beschreibung: None,
-            rechte: Rechte::aus_keys(&["incident:members".to_string()]).unwrap(),
+            rechte: Rechte::aus_keys(&["incident:members".to_string()])
+                .unwrap()
+                .mit_lesen_aller_module(),
         },
         fremder,
     )

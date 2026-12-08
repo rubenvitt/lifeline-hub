@@ -59,12 +59,17 @@ async fn mitglieder_geaendert(state: &AppState, einsatz_id: i64, betroffen: i64)
 
 /// [`mitglieder_geaendert`] für mehrere Personen auf einmal, etwa nach dem Nachführen einer
 /// geänderten Einsatzrolle (LLH-2282).
+///
+/// Die Live-Ströme der Betroffenen in diesem Einsatz enden (LLH-2526): ihr Filter stammt aus
+/// dem Aufbau, und ein abgewähltes Lesen soll nicht im offenen Strom weiterlaufen. Der
+/// Neuaufbau holt das Verpasste über `Last-Event-ID` nach, gefiltert nach den neuen Rechten.
 pub(crate) async fn mitglieder_geaendert_fuer(
     state: &AppState,
     einsatz_id: i64,
     betroffene: &[i64],
 ) {
     kopf_geaendert_fuer(state, einsatz_id, betroffene).await;
+    state.live.melde_rechte_geaendert(einsatz_id, betroffene);
     state
         .live
         .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::Mitglieder);
@@ -424,7 +429,7 @@ pub async fn abschluss_pruefung(
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_fuehrung(),
+        ctx.modul_person(),
     )
     .await?;
     Ok(Json(
@@ -1124,7 +1129,7 @@ pub async fn modul_freigaben_laden(
         ctx.einsatz.id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_fuehrung(),
+        ctx.modul_person(),
     )
     .await?;
     crate::geraet::verenge_freigaben(ctx.geraet.as_ref(), &mut freigaben);

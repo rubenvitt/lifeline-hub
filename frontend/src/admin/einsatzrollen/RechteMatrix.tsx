@@ -7,9 +7,9 @@ import { umschalten, zustand, type MatrixKategorie, type Rechtemenge } from './r
 
 /**
  * Matrix der Modulrechte einer Einsatzrolle (LLH-2282, Entwurf §10): Zeilen sind die Module nach
- * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist vorerst kein Recht und
- * steht gesperrt und gesetzt; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer
- * Kategorie schaltet ihre Module je Spalte und zeigt den Teilzustand.
+ * Kategorie der Navigation, Spalten Lesen, Erfassen, Schreiben. Lesen ist seit LLH-2526 ein Recht
+ * und abwählbar; Erfassen gibt es nur in Meldungen, Chat und ETB. Die Kopfzeile einer Kategorie
+ * schaltet ihre Module je Spalte und zeigt den Teilzustand.
  *
  * Eine echte Tabelle: Zeilen- und Spaltenkopf benennen jedes Kästchen für den Vorleser, und jedes
  * Kästchen trägt zusätzlich seinen Namen („Lagekarte · Schreiben“). Das Kästchen hat keinen Text
@@ -23,7 +23,7 @@ export interface RechteMatrixProps {
   gesperrt: boolean;
 }
 
-type Spalte = 'record' | 'write';
+type Spalte = 'read' | 'record' | 'write';
 
 export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: RechteMatrixProps) {
   const { token, rollen } = useRollen();
@@ -59,7 +59,7 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
 
   const rechteDerSpalte = (k: MatrixKategorie, spalte: Spalte) =>
     k.module.flatMap((m) => {
-      const recht = spalte === 'write' ? m.schreiben : m.erfassen;
+      const recht = spalte === 'write' ? m.schreiben : spalte === 'read' ? m.lesen : m.erfassen;
       return recht ? [recht] : [];
     });
 
@@ -123,14 +123,7 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
                   {k.label}
                 </Button>
               </th>
-              <td style={zelle}>
-                <Checkbox
-                  aria-label={`Alle in ${k.label} · ${MODUL_STUFE_NAME.read}`}
-                  checked
-                  disabled
-                  style={ziel}
-                />
-              </td>
+              <td style={zelle}>{gruppenKaestchen('read')}</td>
               <td style={zelle}>{gruppenKaestchen('record')}</td>
               <td style={zelle}>{gruppenKaestchen('write')}</td>
             </tr>
@@ -143,9 +136,10 @@ export default function RechteMatrix({ kategorien, menge, onChange, gesperrt }: 
                   <td style={zelle}>
                     <Checkbox
                       aria-label={`${m.label} · ${MODUL_STUFE_NAME.read}`}
-                      checked
-                      disabled
+                      checked={menge.has(m.lesen)}
+                      disabled={gesperrt}
                       style={ziel}
+                      onChange={() => onChange(umschalten(m.lesen, menge))}
                     />
                   </td>
                   <td style={zelle}>

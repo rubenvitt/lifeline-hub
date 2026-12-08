@@ -28,6 +28,8 @@ import AbschnittsText from '../entwurf/AbschnittsText';
 import { DokumentAnlagenBlaetter } from '../entwurf/DokumentAnlagen';
 import { verteilerNames } from '../entwurf/verteilerKern';
 import { isUebung } from '../einsatz/einsatzart';
+import { liestModul } from '../einsatz/schreibrecht';
+import { useAuth } from '../auth/AuthContext';
 import EtbDruckTabelle from '../etb/EtbDruckTabelle';
 import LageberichtText from '../lageberichte/LageberichtText';
 import PersonenDruckTabelle from '../personen/PersonenDruckTabelle';
@@ -65,7 +67,17 @@ export default function EinsatzakteDruckPage() {
     queryFn: () => ladeModulFreigaben(einsatzId),
   });
   const freigaben = freigabenQuery.data;
-  const freigabe = useMemo(() => (freigaben ? akteFreigabe(freigaben) : null), [freigaben]);
+  const { benutzer } = useAuth();
+  const einsatzDaten = einsatzQuery.data;
+  // Ein Modul, das die Rolle nicht liest, sperrt die Akte (LLH-2526); erst mit dem Einsatzkopf
+  // bekannt.
+  const freigabe = useMemo(
+    () =>
+      freigaben && einsatzDaten
+        ? akteFreigabe(freigaben, (m) => liestModul(einsatzDaten, benutzer, m))
+        : null,
+    [freigaben, einsatzDaten, benutzer],
+  );
   const gesperrt = freigabe != null && freigabe.gesperrteModule.length > 0;
 
   const akteQuery = useQuery({

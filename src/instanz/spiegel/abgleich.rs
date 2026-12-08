@@ -38,6 +38,9 @@ pub struct Uebernommen {
     pub geaenderte_empfaenger: Vec<(i64, i64, i64)>,
     /// Geänderte Aufträge (`Ergebnis::geaenderte_auftraege`), nur live gemeldet.
     pub geaenderte_auftraege: Vec<(i64, i64)>,
+    /// Geschriebene oder gelöschte Mitgliedschaften (`Ergebnis::geaenderte_mitglieder`): Der
+    /// Live-Strom der Person endet (LLH-2526).
+    pub geaenderte_mitglieder: Vec<(i64, i64)>,
 }
 
 /// Die Org-Kennung, unter der eine Lieferung reist: immer die Kennung der erreichten Seite, wie in
@@ -221,6 +224,8 @@ pub(super) async fn liefere_alle(
     // Nachlieferung der eigenen Rollen (`repo::save_rollen_rechte`).
     let gegenueber_rollen_rechte =
         crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung.id).await?;
+    let gegenueber_rollen_lesen =
+        crate::instanz::repo::load_gegenueber_rollen_lesen(conn, kopplung.id).await?;
     let mut lieferungen = Vec::new();
     let mut alle = Vec::new();
     for o in orgs {
@@ -241,6 +246,7 @@ pub(super) async fn liefere_alle(
             meldend,
             gegenueber_mitarbeit,
             gegenueber_rollen_rechte,
+            gegenueber_rollen_lesen,
         };
         let wire = org_wire(eigen, kopplung, o);
         let kennung = liefern::ensure_kennung(conn, &eigen.kennung, &e).await?;
@@ -285,6 +291,8 @@ async fn uebernehme_alle(
         crate::instanz::repo::load_gegenueber_rolle_mitarbeit(conn, kopplung.id).await?;
     let gegenueber_rollen_rechte =
         crate::instanz::repo::load_gegenueber_rollen_rechte(conn, kopplung.id).await?;
+    let gegenueber_rollen_lesen =
+        crate::instanz::repo::load_gegenueber_rollen_lesen(conn, kopplung.id).await?;
     let mut staende = Vec::new();
     // Ein Gegenüber liefert nur Einsätze, die es selbst führt: ihre Kennung beginnt mit seiner.
     let praefix = format!("{}/", kopplung.gegenueber_kennung);
@@ -309,6 +317,7 @@ async fn uebernehme_alle(
             vor_ort: kopplung.art() == crate::instanz::InstanzKopplungArt::VorOrt,
             gegenueber_mitarbeit,
             gegenueber_rollen_rechte,
+            gegenueber_rollen_lesen,
             kontingent: super::kontingent::aktuell(),
         };
         let vorher: Option<i64> =
@@ -351,6 +360,9 @@ async fn uebernehme_alle(
         uebernommen
             .geaenderte_auftraege
             .extend(erg.geaenderte_auftraege.iter().copied());
+        uebernommen
+            .geaenderte_mitglieder
+            .extend(erg.geaenderte_mitglieder.iter().copied());
         if let Some(id) = erg.einsatz_id {
             if !erg.kategorien.is_empty() {
                 uebernommen.einsaetze.push(id);
@@ -489,6 +501,11 @@ pub async fn melde_live(pool: &SqlitePool, u: &Uebernommen) {
     }
     for id in &u.neu {
         crate::live::org::einsatzliste_melden(pool, live, *id, &[]).await;
+    }
+    // Rechte am Spiegel geändert (LLH-2526): Der Strom der Person endet, der Neuaufbau filtert
+    // mit den neuen Rechten.
+    for (einsatz_id, benutzer_id) in &u.geaenderte_mitglieder {
+        live.melde_rechte_geaendert(*einsatz_id, &[*benutzer_id]);
     }
 }
 

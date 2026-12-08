@@ -830,6 +830,47 @@ pub async fn save_rollen_rechte(
     Ok(())
 }
 
+/// Die Fähigkeit `rollen_lesen` des Gegenübers (Spalte `gegenueber_rollen_lesen`, Migration
+/// 0444; LLH-2526, Entwurf §5), frisch aus der DB wie [`load_gegenueber_rollen_rechte`].
+pub async fn load_gegenueber_rollen_lesen(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+) -> Result<bool, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT gegenueber_rollen_lesen FROM instanz_kopplung WHERE id = ?")
+            .bind(kopplung_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .unwrap_or(false),
+    )
+}
+
+/// Ob das Gegenüber abwählbares Lesen je Modul kennt (LLH-2526, Entwurf §5); aufgerufen wie
+/// [`save_rollen_rechte`]. Ändert sich die Fähigkeit, in **beide** Richtungen, gehen die
+/// Mitgliedschaften mit eigener Rolle einmal neu hinaus
+/// (`spiegel::liefern::resend_rollen_rechte`): Eine, die nicht alle Module liest, geht einem
+/// Gegenüber ohne die Fähigkeit als Löschung zu und einem mit ihr wieder als Zeile.
+pub async fn save_rollen_lesen(
+    conn: &mut SqliteConnection,
+    kopplung_id: i64,
+    rollen_lesen: bool,
+) -> Result<(), AppError> {
+    let geaendert = sqlx::query(
+        "UPDATE instanz_kopplung SET gegenueber_rollen_lesen = ? \
+         WHERE id = ? AND gegenueber_rollen_lesen IS NOT ?",
+    )
+    .bind(rollen_lesen)
+    .bind(kopplung_id)
+    .bind(rollen_lesen)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if geaendert > 0 {
+        super::spiegel::liefern::resend_rollen_rechte(conn, kopplung_id).await?;
+    }
+    Ok(())
+}
+
 /// Erreichte Seite: ob das ELW die Fähigkeit `helfer_vermittlung` nennt (LLH-2392). Eine
 /// Änderung zieht nichts nach; die Vermittlung liest den Wert, wenn sie ihn braucht.
 pub async fn save_helfer_vermittlung(

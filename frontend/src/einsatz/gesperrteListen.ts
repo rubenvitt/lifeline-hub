@@ -6,21 +6,77 @@ import { lagebildSperren } from '../offline/lagebildFilter';
 import { istKeyFreigegeben } from './modulRegistry';
 
 /**
- * Die Listen eines Nachbarmoduls im Cache, je Modul-Key (LLH-1462). Seit die Kräfte-Seiten eine
- * gesperrte Liste nicht mehr abfragen, kommt bei einem Rechteentzug kein 403 mehr, das
- * `raeumeNachRechteentzug` (`api/queryClient.ts`) auslösen würde. Ohne diese Räumung stünde der
- * zuletzt geladene Stand weiter da. `zeitachse` nennt den Anteil des Moduls an der geteilten
- * Kräfte-Zeitachse (dritte Stelle des Keys).
+ * Die Daten eines Moduls im Cache, je Modul-Key (LLH-1462, seit LLH-2526 jedes Modul mit Daten im
+ * Ohne-Netz-Vorrat `LAGEBILD_OFFLINE`). Seit die Kräfte-Seiten eine gesperrte Liste nicht mehr
+ * abfragen, kommt bei einem Rechteentzug kein 403 mehr, das `raeumeNachRechteentzug`
+ * (`api/queryClient.ts`) auslösen würde; ebenso fragt nach abgewähltem Lesen (LLH-2526) keine
+ * Seite das Modul mehr ab, weil es in keiner Navigation steht. Ohne diese Räumung stünde der
+ * zuletzt geladene Stand weiter da und ginge ohne Netz wieder auf. `zeitachse` nennt den Anteil des
+ * Moduls an der geteilten Kräfte-Zeitachse (dritte Stelle des Keys). Der Wächter
+ * `gesperrteListen.test.ts` hält jeden Einsatz-Prefix von `LAGEBILD_OFFLINE` hier oder im
+ * {@link RAHMEN}.
  */
-const LISTEN: Readonly<Record<string, { praefix: string; zeitachse?: string }>> = {
-  personal: { praefix: EINSATZ_KEYS.personal, zeitachse: 'personal' },
-  einheiten: { praefix: EINSATZ_KEYS.einheiten, zeitachse: 'einheiten' },
-  fahrzeuge: { praefix: EINSATZ_KEYS.fahrzeuge },
-  material: { praefix: EINSATZ_KEYS.material },
-  einsatzabschnitte: { praefix: EINSATZ_KEYS.abschnitte },
-  auftraege: { praefix: EINSATZ_KEYS.auftraege },
-  meldungen: { praefix: EINSATZ_KEYS.meldungen },
-};
+export const LISTEN: Readonly<Record<string, { praefixe: readonly string[]; zeitachse?: string }>> =
+  {
+    personal: { praefixe: [EINSATZ_KEYS.personal], zeitachse: 'personal' },
+    einheiten: { praefixe: [EINSATZ_KEYS.einheiten], zeitachse: 'einheiten' },
+    fahrzeuge: { praefixe: [EINSATZ_KEYS.fahrzeuge] },
+    material: { praefixe: [EINSATZ_KEYS.material] },
+    einsatzabschnitte: { praefixe: [EINSATZ_KEYS.abschnitte] },
+    auftraege: { praefixe: [EINSATZ_KEYS.auftraege, EINSATZ_KEYS.befehle] },
+    meldungen: { praefixe: [EINSATZ_KEYS.meldungen] },
+    etb: { praefixe: [EINSATZ_KEYS.etb] },
+    personen: {
+      praefixe: [
+        EINSATZ_KEYS.personen,
+        EINSATZ_KEYS.personenAuswahl,
+        EINSATZ_KEYS.personenTransportmittel,
+      ],
+    },
+    unfallhilfsstellen: { praefixe: [EINSATZ_KEYS.uhs] },
+    lagekarte: {
+      praefixe: [
+        EINSATZ_KEYS.zonen,
+        EINSATZ_KEYS.freieZeichen,
+        EINSATZ_KEYS.fuehrungskraefte,
+        EINSATZ_KEYS.kartenAnsicht,
+        EINSATZ_KEYS.kartenbilder,
+        EINSATZ_KEYS.fremdebenen,
+        EINSATZ_KEYS.fremdebeneDaten,
+        EINSATZ_KEYS.lageSnapshot,
+      ],
+    },
+    gefahrenzonen: { praefixe: [EINSATZ_KEYS.gefahrengebiete, EINSATZ_KEYS.gefahrenmatrix] },
+    schaeden: { praefixe: [EINSATZ_KEYS.schaeden, EINSATZ_KEYS.schadenMarker] },
+    tiere: { praefixe: [EINSATZ_KEYS.tierMarker] },
+    lagemeldungen: { praefixe: [EINSATZ_KEYS.lagemeldungen] },
+    betreuung: { praefixe: [EINSATZ_KEYS.betreuung] },
+    evakuierung: { praefixe: [EINSATZ_KEYS.evakuierung] },
+    bereitstellungsraeume: { praefixe: [EINSATZ_KEYS.br, EINSATZ_KEYS.brDetail] },
+    'wetter-pegel': { praefixe: [EINSATZ_KEYS.pegel, EINSATZ_KEYS.wetter] },
+    abloesung: { praefixe: [EINSATZ_KEYS.abloesungen] },
+    verpflegung: { praefixe: [EINSATZ_KEYS.verpflegung] },
+    fernmeldewesen: { praefixe: [EINSATZ_KEYS.fernmeldewesen] },
+    lagebesprechung: { praefixe: [EINSATZ_KEYS.lagebesprechung] },
+    erinnerungen: { praefixe: [EINSATZ_KEYS.erinnerungen] },
+    infotelefon: { praefixe: [EINSATZ_KEYS.infotelefon] },
+  };
+
+/** Einsatz-Prefixe des Ohne-Netz-Vorrats, die keinem Modul gehören: Rahmen, Mitglieder,
+ *  Benachrichtigungen, Sprechgruppen und die geteilte Kräfte-Zeitachse (ihre Anteile räumt
+ *  `zeitachse`). */
+export const RAHMEN: readonly string[] = [
+  EINSATZ_KEYS.einsatz,
+  EINSATZ_KEYS.modulFreigaben,
+  EINSATZ_KEYS.einstellungen,
+  EINSATZ_KEYS.modulZaehler,
+  EINSATZ_KEYS.fuehrungsstelle,
+  EINSATZ_KEYS.mitglieder,
+  EINSATZ_KEYS.benachrichtigungVerlauf,
+  EINSATZ_KEYS.kraefteZeitachse,
+  // Sprechgruppen hängen am Einsatz, nicht am Fernmeldewesen (`routes/sprechgruppe.rs`).
+  EINSATZ_KEYS.sprechgruppen,
+];
 
 /**
  * Räumt die Listen der gesperrten Nachbarmodule eines Einsatzes, wie `raeumeNachRechteentzug`:
@@ -32,18 +88,18 @@ export function raeumeGesperrteListen(
   einsatzId: number,
   freigaben: ModulFreigaben,
 ): void {
-  for (const [modul, { praefix, zeitachse }] of Object.entries(LISTEN)) {
+  for (const [modul, { praefixe, zeitachse }] of Object.entries(LISTEN)) {
     if (istKeyFreigegeben(modul, freigaben)) continue;
     // Die Marken auch ohne Query im Cache: ein Stand, der nur im Vorrat der Sitzung liegt
     // (`offline/lagebildSitzung.ts`), ginge sonst bei der nächsten Speicherung wieder auf die
     // Platte und käme ohne Netz zurück.
-    lagebildSperren(qc, [praefix, einsatzId], 'prefix');
+    for (const praefix of praefixe) lagebildSperren(qc, [praefix, einsatzId], 'prefix');
     if (zeitachse) {
       lagebildSperren(qc, [EINSATZ_KEYS.kraefteZeitachse, einsatzId, zeitachse], 'unterbereich');
     }
     const imBereich = (k: readonly unknown[]) =>
       k[1] === einsatzId &&
-      (k[0] === praefix ||
+      (praefixe.includes(k[0] as string) ||
         (zeitachse !== undefined && k[0] === EINSATZ_KEYS.kraefteZeitachse && k[2] === zeitachse));
     const betroffen = qc.getQueryCache().findAll({ predicate: (q) => imBereich(q.queryKey) });
     if (betroffen.length === 0) continue;

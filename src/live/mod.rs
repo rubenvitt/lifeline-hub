@@ -536,6 +536,10 @@ pub struct LiveHub {
     /// Sitzungsliste, Logout, Passwortwechsel, Deaktivieren, Zweitfaktor-Reset. Ein Live-Strom
     /// endet, sobald seine Sitzung hier erscheint.
     sitzung_ende: broadcast::Sender<String>,
+    /// Geänderte Mitgliedschaften als `(Einsatz, Benutzer)` (LLH-2526): Aufnahme, Rolle,
+    /// Führungsfunktion, Entfernen, nachgeführte Einsatzrolle. Der Live-Strom dieser Person in
+    /// diesem Einsatz endet; der Neuaufbau prüft Mitgliedschaft und Lesen je Modul frisch.
+    rechte_geaendert: broadcast::Sender<(i64, i64)>,
     /// Zulassung und Lebensdauer der Live-Ströme (LFH-920): je Benutzer und insgesamt
     /// gedeckelt, jeder Strom endet nach seiner Lebensdauer.
     pub stroeme: strom::StromZulassung,
@@ -635,6 +639,7 @@ impl LiveHub {
             kopplung_ende: broadcast::channel(256).0,
             helfer_auftrag: broadcast::channel(256).0,
             sitzung_ende: broadcast::channel(256).0,
+            rechte_geaendert: broadcast::channel(256).0,
             stroeme: strom::StromZulassung::neu(grenzen),
             web_push: Arc::default(),
             ios_push: Arc::default(),
@@ -753,6 +758,20 @@ impl LiveHub {
     /// Abonniert die beendeten Sitzungen.
     pub fn abonniere_sitzung_ende(&self) -> broadcast::Receiver<String> {
         self.sitzung_ende.subscribe()
+    }
+
+    /// Meldet geänderte Mitgliedschaften (LLH-2526): offene Live-Ströme dieser Personen in
+    /// `einsatz_id` enden, damit ein abgewähltes Lesen nicht im offenen Strom weiterläuft.
+    pub fn melde_rechte_geaendert(&self, einsatz_id: i64, benutzer_ids: &[i64]) {
+        for &benutzer_id in benutzer_ids {
+            // Ohne Abonnenten ist `send` ein Fehler ohne Folgen: dann ist kein Strom offen.
+            let _ = self.rechte_geaendert.send((einsatz_id, benutzer_id));
+        }
+    }
+
+    /// Abonniert die geänderten Mitgliedschaften.
+    pub fn abonniere_rechte_geaendert(&self) -> broadcast::Receiver<(i64, i64)> {
+        self.rechte_geaendert.subscribe()
     }
 
     /// Abonniert den Org-Kanal (LFH-734). Gefiltert wird beim Abonnenten, nicht hier.

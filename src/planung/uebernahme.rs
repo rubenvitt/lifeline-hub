@@ -376,8 +376,8 @@ async fn check_ziel(
         .map(|(_, rechte)| rechte)
         .unwrap_or_default();
     berechtigung::fordere_schreibrecht(&rechte, Some(key::<Abloesung>()))?;
-    let fuehrung = rechte.hat_einsatzrecht(crate::einsatz::recht::EinsatzRecht::Leadership);
     let rechte = &rechte;
+    let person = berechtigung::ModulPerson::mitglied(rechte);
     let can_use = |k: &'static str| async move {
         if !rechte.darf_schreiben(k) {
             return Ok(false);
@@ -389,7 +389,7 @@ async fn check_ziel(
             einsatz.org_id,
             k,
             benutzer,
-            fuehrung,
+            person,
         )
         .await
         {
@@ -420,8 +420,11 @@ async fn load_rechte_neu_tx(
     einsatz_id: i64,
     benutzer: &Benutzer,
 ) -> Result<Rechte, AppError> {
-    // Die Einsatzleitung gehört zur Führung (`incident:leadership`).
-    let fuehrung = true;
+    // Die Einsatzleitung gehört zur Führung (`incident:leadership`) und liest alle Module.
+    let fuehrung = berechtigung::ModulPerson {
+        fuehrung: true,
+        lesen: None,
+    };
     for (k, name) in [
         (key::<Abloesung>(), "Ablösung"),
         (key::<Personal>(), "Personal"),

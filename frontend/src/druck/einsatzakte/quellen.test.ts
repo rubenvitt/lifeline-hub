@@ -57,3 +57,18 @@ describe('akteFreigabe', () => {
     expect(akteFreigabe(freigaben).gesperrteModule).toEqual(['ETB']);
   });
 });
+
+describe('akteFreigabe mit Lesen je Modul (LLH-2526)', () => {
+  it('ein Modul, das die Rolle nicht liest, sperrt die Akte, auch wenn es wie ausgeblendet aussieht', () => {
+    const f = akteFreigabe(
+      freigabenFixture({ personal: { sichtbar: false, zugriff: false } }),
+      (m) => m !== 'personal',
+    );
+    expect(f.gesperrteModule).toEqual(['Personal']);
+  });
+
+  it('ohne Einschränkung bleibt ein ausgeblendetes Modul „nicht genutzt“', () => {
+    const f = akteFreigabe(freigabenFixture({ personal: { sichtbar: false, zugriff: false } }));
+    expect(f.gesperrteModule).toEqual([]);
+  });
+});

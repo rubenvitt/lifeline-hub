@@ -4,7 +4,7 @@
  * entscheidet `einsatz/schreibrecht.ts`, wie ein Recht heißt, `einsatz/rollenVokabular.ts`. Ohne
  * Importe, damit das Rollen-Vokabular (das die e2e-Specs in Node laden) die Typen ziehen kann.
  *
- * Lesen ist kein Recht: jedes Mitglied liest jedes Modul, das seine Freigabe zeigt.
+ * Lesen ist je Modul ein Recht (`read`, LLH-2526) unter Erfassen und Schreiben.
  */
 
 /** Rechte auf den Einsatz selbst, in der Reihenfolge des Katalogs. */
@@ -29,8 +29,9 @@ export type EinsatzRecht = (typeof EINSATZ_RECHTE)[number];
 /** Module, in denen es neben „schreiben“ die Stufe „erfassen“ gibt. */
 export const ERFASSBARE_MODULE = ['meldungen', 'chat', 'etb'] as const;
 
-/** Stufe eines Modulrechts: erfassen (`record`) oder schreiben (`write`, schließt erfassen ein). */
-export type ModulStufe = 'record' | 'write';
+/** Stufe eines Modulrechts: lesen (`read`, LLH-2526), erfassen (`record`, schließt lesen ein) oder
+ *  schreiben (`write`, schließt beide ein). */
+export type ModulStufe = 'read' | 'record' | 'write';
 
 /** Wire-Schlüssel eines Modulrechts, etwa `module:lagekarte:write`. */
 export function modulRecht(modul: string, stufe: ModulStufe): string {

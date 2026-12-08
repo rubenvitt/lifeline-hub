@@ -20,6 +20,19 @@ function zeige(route = '/admin/stammdaten/einsatzrollen') {
   return renderMitProviders(<EinsatzrollenTab />, { datenRouter: true, route });
 }
 
+/** Die Rechte der Menge in der Folge des Katalogs, so wie die Seite sie sendet. */
+function inFolge(rechte: Iterable<string>): string[] {
+  const menge = new Set(rechte);
+  return rechteKatalog()
+    .groups.flatMap((g) => g.permissions.map((p) => p.key))
+    .filter((k) => menge.has(k));
+}
+
+/** Lesen in allen Modulen (LLH-2526). */
+const ALLES_LESEN = rechteKatalog()
+  .groups[0].permissions.filter((p) => p.level === 'read')
+  .map((p) => p.key);
+
 /** Das Auswahlziel einer Rolle in der Liste. */
 const eintrag = (name: string) =>
   screen.findByRole('button', { name: new RegExp(`^${name}( ·|$)`) });
@@ -82,7 +95,12 @@ describe('EinsatzrollenTab', () => {
     expect(gesendet[0]).toEqual({
       name: 'Mitarbeit (Kopie)',
       description: null,
-      permissions: ['module:etb:record', 'module:chat:record', 'module:meldungen:record'],
+      permissions: inFolge([
+        ...ALLES_LESEN,
+        'module:etb:record',
+        'module:chat:record',
+        'module:meldungen:record',
+      ]),
     });
   });
 
@@ -110,12 +128,45 @@ describe('EinsatzrollenTab', () => {
     expect(gesendet[0]).toEqual({
       name: 'S3 Einsatz',
       description: null,
-      permissions: [
+      // Eine neue Rolle liest alle Module (LLH-2526).
+      permissions: inFolge([
+        ...ALLES_LESEN,
         'module:etb:record',
         'module:etb:write',
         'module:lagekarte:write',
         'incident:leadership',
-      ],
+      ]),
+    });
+  });
+
+  it('Lesen abwählen nimmt das Modul aus der Rolle, mit Erfassen und Schreiben (LLH-2526)', async () => {
+    server.use(meHandler(adminFixture()));
+    rollenHandler();
+    const gesendet: unknown[] = [];
+    server.use(
+      http.post('/api/incident-roles', async ({ request }) => {
+        gesendet.push(await request.json());
+        return HttpResponse.json(eigeneRolle({ id: 9, name: 'Presse' }), { status: 201 });
+      }),
+    );
+    zeige();
+    await userEvent.click(await screen.findByRole('button', { name: 'Neue Rolle' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Presse');
+    expect(screen.getByRole('checkbox', { name: 'Betroffene · Lesen' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ETB · Schreiben' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Betroffene · Lesen' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ETB · Lesen' }));
+    expect(screen.getByRole('checkbox', { name: 'ETB · Erfassen' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'ETB · Schreiben' })).not.toBeChecked();
+    expect(screen.getByText(/liest 30 von 32 Modulen/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toEqual({
+      name: 'Presse',
+      description: null,
+      permissions: inFolge(
+        ALLES_LESEN.filter((k) => k !== 'module:personen:read' && k !== 'module:etb:read'),
+      ),
     });
   });
 

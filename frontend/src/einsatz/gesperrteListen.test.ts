@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver, dehydrate, hydrate } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { EINSATZ_KEYS, einsatzKeys } from '../api/queryKeys';
+import { EINSATZ_KEYS, LAGEBILD_OFFLINE, einsatzKeys } from '../api/queryKeys';
 import {
   istLagebildGesperrt,
   lagebildDehydrierOptionen,
@@ -8,7 +8,8 @@ import {
   lagebildStandZulaessig,
 } from '../offline/lagebildFilter';
 import { freigabenFixture } from '../test/fixtures';
-import { raeumeGesperrteListen } from './gesperrteListen';
+import { LISTEN, RAHMEN, raeumeGesperrteListen } from './gesperrteListen';
+import { istModulAusblendbar, modulRegistry } from './modulRegistry';
 
 const EINSATZ = 7;
 const GESPERRT = { zugriff: false };
@@ -176,5 +177,42 @@ describe('raeumeGesperrteListen (LLH-1462)', () => {
     raeumeGesperrteListen(qc, EINSATZ, freigabenFixture());
     expect(qc.getQueryData(einsatzKeys.personal(EINSATZ))).toEqual([{ id: 1 }]);
     expect(istLagebildGesperrt(qc, einsatzKeys.personal(EINSATZ))).toBe(false);
+  });
+});
+
+describe('Wächter: jeder Einsatz-Prefix des Ohne-Netz-Vorrats hat ein Modul (LLH-2526)', () => {
+  it('jeder Prefix steht in LISTEN oder im RAHMEN', () => {
+    const zugeordnet = new Set<string>([
+      ...RAHMEN,
+      ...Object.values(LISTEN).flatMap((l) => l.praefixe),
+    ]);
+    const vorrat = [
+      ...LAGEBILD_OFFLINE.einsatz,
+      ...LAGEBILD_OFFLINE.einsatzUnterKeys.map(([praefix]) => praefix),
+    ];
+    // Ein neuer Prefix im Vorrat braucht hier sein Modul: sonst bliebe er nach abgewähltem Lesen
+    // auf der Platte.
+    expect(vorrat.filter((p) => !zugeordnet.has(p))).toEqual([]);
+  });
+
+  it('jedes Modul in LISTEN ist ein ausblendbares Modul der Registry', () => {
+    const module = new Set(modulRegistry.map((m) => m.key).filter(istModulAusblendbar));
+    expect(Object.keys(LISTEN).filter((m) => !module.has(m))).toEqual([]);
+  });
+
+  it('räumt nach abgewähltem Lesen auch die Lagekarte samt Kartenbildern', () => {
+    const qc = client();
+    qc.setQueryData(einsatzKeys.zonen(EINSATZ), [{ id: 1 }]);
+    qc.setQueryData(einsatzKeys.kartenbilder(EINSATZ), [{ id: 2 }]);
+    qc.setQueryData(einsatzKeys.etb(EINSATZ), [{ id: 3 }]);
+    // Abgewähltes Lesen meldet der Server wie ein ausgeblendetes Modul.
+    raeumeGesperrteListen(
+      qc,
+      EINSATZ,
+      freigabenFixture({ lagekarte: { sichtbar: false, zugriff: false } }),
+    );
+    expect(qc.getQueryData(einsatzKeys.zonen(EINSATZ))).toBeUndefined();
+    expect(qc.getQueryData(einsatzKeys.kartenbilder(EINSATZ))).toBeUndefined();
+    expect(qc.getQueryData(einsatzKeys.etb(EINSATZ))).toEqual([{ id: 3 }]);
   });
 });

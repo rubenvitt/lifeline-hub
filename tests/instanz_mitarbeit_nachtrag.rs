@@ -350,7 +350,7 @@ async fn anfrage_einer_instanz_ohne_eigene_rollen_wartet() {
     let (s, v) = post(
         &hub,
         "/api/incident-roles",
-        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+        json!({ "name": "S2 Lage", "permissions": common::mit_lesen(&["module:lagekarte:write"]) }),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");

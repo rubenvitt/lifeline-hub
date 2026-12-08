@@ -22,11 +22,18 @@ use std::collections::HashMap;
 /// Welche Module die Akte dieser Person aufnimmt: jedes Modul der Akte muss lesbar sein (sonst
 /// 403, Spec `einsatzakte`, „Vollständig oder gar nicht“); ein im Einsatz ausgeblendetes fällt
 /// weg, auch für den System-Admin, der es erreichen könnte — wie „nicht genutzt“ im Druck.
+/// Liest die Rolle der Person ein Modul der Akte nicht (`liest`, LLH-2526), sperrt das die Akte
+/// wie ein gesperrtes Modul: eine Akte ohne die Teile, die die Rolle nicht liest, sähe vollständig
+/// aus.
 fn sichtbare_module(
     freigaben: &HashMap<&'static str, crate::einsatz::berechtigung::ModulFreigabe>,
+    liest: impl Fn(&str) -> bool,
 ) -> Result<Vec<&'static str>, AppError> {
     let mut sichtbar = Vec::new();
     for modul in einsatzakte::AKTE_MODULE {
+        if !liest(modul) {
+            return Err(AppError::Forbidden);
+        }
         // Ein Modul ohne Eintrag ist ein Programmierfehler (Test `akte_module_sind_modul_keys`);
         // im Betrieb fail-closed.
         let freigabe = freigaben.get(modul).ok_or(AppError::Forbidden)?;
@@ -68,10 +75,10 @@ pub async fn anlagen_zip(
         einsatz_id,
         ctx.einsatz.org_id,
         &ctx.benutzer,
-        ctx.modul_fuehrung(),
+        ctx.modul_person(),
     )
     .await?;
-    let module = sichtbare_module(&freigaben)?;
+    let module = sichtbare_module(&freigaben, |m| ctx.liest_modul(m))?;
     let platz = state.einsatzakte_bau.belegen(einsatz_id)?;
 
     let dateien =
@@ -309,7 +316,19 @@ mod tests {
                 zugriff: false,
             },
         );
-        assert!(matches!(sichtbare_module(&f), Err(AppError::Forbidden)));
+        assert!(matches!(
+            sichtbare_module(&f, |_| true),
+            Err(AppError::Forbidden)
+        ));
+    }
+
+    #[test]
+    fn nicht_lesbares_modul_sperrt_die_akte() {
+        let f = alle(true, true);
+        assert!(matches!(
+            sichtbare_module(&f, |m| m != "schaeden"),
+            Err(AppError::Forbidden)
+        ));
     }
 
     #[test]
@@ -322,7 +341,7 @@ mod tests {
                 zugriff: false,
             },
         );
-        let module = sichtbare_module(&f).unwrap();
+        let module = sichtbare_module(&f, |_| true).unwrap();
         assert!(!module.contains(&"tiere"));
         assert!(module.contains(&"personen"));
     }

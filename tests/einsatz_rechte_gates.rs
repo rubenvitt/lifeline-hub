@@ -39,7 +39,26 @@ async fn mit_eigener_rolle_und_funktion(
     rechte: &[&str],
     funktion: Option<Fuehrungsfunktion>,
 ) -> (i64, String) {
-    let id = benutzer_anlegen(app, admin, name, "keine").await;
+    let keys: Vec<String> = rechte.iter().map(|r| r.to_string()).collect();
+    // Wie eine Rolle vor LLH-2526 nach der Migration: liest alle Module.
+    let rechte = Rechte::aus_keys(&keys).unwrap().mit_lesen_aller_module();
+    mit_rolle(app, pool, admin, einsatz, name, rechte, funktion, "keine").await
+}
+
+/// Legt eine eigene Rolle mit genau `rechte` an und nimmt ein neues Konto `name` mit der Org-Rolle
+/// `org_rolle` mit ihr in den Einsatz auf; liefert (Benutzer-id, Cookie).
+#[allow(clippy::too_many_arguments)]
+async fn mit_rolle(
+    app: &axum::Router,
+    pool: &SqlitePool,
+    admin: &str,
+    einsatz: i64,
+    name: &str,
+    rechte: Rechte,
+    funktion: Option<Fuehrungsfunktion>,
+    org_rolle: &str,
+) -> (i64, String) {
+    let id = benutzer_anlegen(app, admin, name, org_rolle).await;
     let (org_id, admin_id): (i64, i64) = sqlx::query_as(
         "SELECT e.org_id, b.id FROM einsatz e, benutzer b \
          WHERE e.id = ? AND b.benutzername = 'admin'",
@@ -48,11 +67,10 @@ async fn mit_eigener_rolle_und_funktion(
     .fetch_one(pool)
     .await
     .unwrap();
-    let keys: Vec<String> = rechte.iter().map(|r| r.to_string()).collect();
     let eingabe = EinsatzrolleEingabe {
         name: format!("Rolle {name}"),
         beschreibung: None,
-        rechte: Rechte::aus_keys(&keys).unwrap(),
+        rechte,
     };
     let mut conn = pool.acquire().await.unwrap();
     let rolle_id = rollen_repo::create(&mut conn, org_id, &eingabe, admin_id)
@@ -675,9 +693,13 @@ fn schluessel(v: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
+/// `keys` samt Lesen in allen Modulen (LLH-2526), in der Folge des Servers.
 fn sortiert(keys: &[&str]) -> Vec<String> {
     let k: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
-    Rechte::aus_keys(&k).unwrap().keys()
+    Rechte::aus_keys(&k)
+        .unwrap()
+        .mit_lesen_aller_module()
+        .keys()
 }
 
 #[tokio::test]
@@ -783,8 +805,8 @@ async fn mitgliederliste_nennt_die_wirksamen_rechte_je_mitglied() {
     };
     assert_eq!(schluessel(&je(eigene_id)["rechte"]), sortiert(&rechte));
     assert_eq!(je(eigene_id)["rolle_name"], "Rolle schreiber");
-    // Beobachter: leere Liste, nie ein fehlendes Feld.
-    assert_eq!(je(beob)["rechte"], json!([]));
+    // Beobachter: nur Lesen in allen Modulen (LLH-2526), nie ein fehlendes Feld.
+    assert_eq!(je(beob)["rechte"], json!(common::mit_lesen(&[])));
     // Eine mitgelieferte Rolle ist befüllt, nicht leer: die Leitung trägt alles.
     let leitung = v
         .as_array()
@@ -880,4 +902,124 @@ async fn fremdleser_ohne_mitgliedschaft_hat_leere_rechte() {
     assert_eq!(s, StatusCode::OK, "{v:?}");
     assert_eq!(v["meine_rechte"], json!([]));
     assert!(v["meine_rolle"].is_null() || v.get("meine_rolle").is_none());
+}
+
+// ---------- Lesen je Modul (LLH-2526) ----------
+
+/// Lesen in allen Modulen außer `ohne`.
+fn liest_ohne(ohne: &str) -> Rechte {
+    let keys: Vec<String> = Rechte::default()
+        .mit_lesen_aller_module()
+        .keys()
+        .into_iter()
+        .filter(|k| k != &format!("module:{ohne}:read"))
+        .collect();
+    Rechte::aus_keys(&keys).unwrap()
+}
+
+/// Eine Rolle ohne Lesen in Personal sieht das Modul nirgends: Freigabe (Navigation, Palette,
+/// Bericht), Liste, Modulzähler, Einsatzakte. Die anderen Module bleiben lesbar.
+#[tokio::test]
+async fn rolle_ohne_lesen_sieht_das_modul_nirgends() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, presse) = mit_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "presse",
+        liest_ohne("personal"),
+        None,
+        "keine",
+    )
+    .await;
+
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/module-access"),
+        &presse,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["personal"],
+        json!({ "sichtbar": false, "zugriff": false })
+    );
+    assert_eq!(v["etb"], json!({ "sichtbar": true, "zugriff": true }));
+
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/personnel"),
+        &presse,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Liste");
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/etb"),
+        &presse,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "ETB bleibt lesbar");
+
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/module-counts"),
+        &presse,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(
+        v.get("personal").is_none_or(|p| p.is_null()),
+        "kein Zähler: {v}"
+    );
+
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/case-file/attachments.zip"),
+        &presse,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Akte vollständig oder gar nicht");
+}
+
+/// Die Org-Achse geht vor (Entscheidung 08.12.2026): Eine Führungskraft der Einsatz-Org liest auch
+/// mit eingeschränkter Rolle jedes Modul.
+#[tokio::test]
+async fn fuehrungskraft_der_org_liest_trotz_eingeschraenkter_rolle() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, fk) = mit_rolle(
+        &app,
+        &pool,
+        &admin,
+        einsatz,
+        "zugfuehrer",
+        liest_ohne("personal"),
+        None,
+        "fuehrungskraft",
+    )
+    .await;
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/personnel"),
+        &fk,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
 }

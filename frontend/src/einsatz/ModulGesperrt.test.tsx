@@ -115,4 +115,23 @@ describe('ModulGesperrt (LFH-888)', () => {
       screen.getByText('Freigabe erteilt, wer „Module ein- und ausblenden“ darf: Anna Muster'),
     ).toBeInTheDocument();
   });
+
+  it('ohne Lesen nennt es die eigene Rolle und wer sie ändert, ohne Weg zu den Freigaben (LLH-2526)', () => {
+    renderMitProviders(
+      <ModulGesperrt
+        modul={lagemeldungen}
+        ausgeblendet
+        liestNicht
+        freigabenPfad="/einsaetze/7/einstellungen/module"
+        zugriffVerwalter={['Erika Muster']}
+      />,
+      { route: '/einsaetze/7/lagemeldungen' },
+    );
+    expect(screen.getByText('Die eigene Rolle liest dieses Modul nicht')).toBeInTheDocument();
+    expect(screen.queryByText(/ausgeblendet/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Rolle ändert, wer „Zugriff verwalten“ darf: Erika Muster'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modulfreigaben öffnen' })).not.toBeInTheDocument();
+  });
 });
