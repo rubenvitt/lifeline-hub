@@ -195,8 +195,8 @@ mod tests {
         ),
         (
             "src/nachforderung/repo.rs",
-            10,
-            "Verweis auf übernommene und am Raum verknüpfte Einheiten, Rücknahme-, Ablehnungs- und Rückzugssperre sowie Mengenuntergrenze der Nachforderung zählen jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383, LLH-1387, LLH-1445)",
+            11,
+            "Verweis auf übernommene und am Raum verknüpfte Einheiten, Rücknahme-, Ablehnungs- und Rückzugssperre sowie Mengenuntergrenze der Nachforderung und das Eintreffen, sobald alle angeforderten Einheiten verknüpft sind, zählen jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383, LLH-1387, LLH-1445, LLH-2296)",
         ),
         (
             "src/ortung/kopplung.rs",
