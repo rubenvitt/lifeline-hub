@@ -135,13 +135,17 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
    * „Alle bestätigen“ nimmt jede Person als Kraft auf: der Server fordert dazu das Schreibrecht
    * in Personal und für den Platz am Ziel das in Einheiten bzw. Fahrzeugen (LLH-2525, `helfer.rs`
    * `bestaetigen`). Ohne Personal fehlt der Knopf; wessen Ziel das Recht fehlt, wartet weiter
-   * und geht durch den Dialog.
+   * und geht durch den Dialog. Ein Fahrzeug kann zu einer Einheit gehören, dann fordert der
+   * Server auch Einheiten; die Liste kennt die Einheit nicht, also verlangt sie hier beides, und
+   * nur der Dialog (der das Fahrzeug lädt) lässt es ohne Einheiten zu.
    */
   const freigaben = useModulFreigaben(einsatzId);
   const darfAlleBestaetigen = darf && darfZielmodulSchreiben(einsatz, 'personal', freigaben);
   const zielErlaubt = (h: HelferAnzeige) => {
     const platz = zielModul(h.target);
-    return platz == null || darfZielmodulSchreiben(einsatz, platz, freigaben);
+    if (platz == null) return true;
+    if (!darfZielmodulSchreiben(einsatz, platz, freigaben)) return false;
+    return platz !== 'fahrzeuge' || darfZielmodulSchreiben(einsatz, 'einheiten', freigaben);
   };
   const qc = useQueryClient();
   const { message, modal } = App.useApp();

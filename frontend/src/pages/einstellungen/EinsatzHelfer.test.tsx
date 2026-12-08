@@ -889,6 +889,26 @@ describe('EinsatzHelfer (Helfer-App)', () => {
     expect(aufrufe.map((a) => a.pfad)).toEqual(['bestaetigen/3']);
   });
 
+  // Ein Fahrzeug kann zu einer Einheit gehören (Server fordert dann auch Einheiten); die Liste
+  // kennt die Einheit nicht, also wartet es ohne Einheiten auf den Dialog.
+  it('„Alle bestätigen“ lässt Wartende mit Fahrzeug ohne Schreibrecht in Einheiten warten', async () => {
+    const aufbau: Aufbau = {
+      helpers: [helfer(2, 'unbestaetigt'), helfer(3, 'unbestaetigt', { target: null })],
+      kraefte: [],
+    };
+    const { aufrufe } = stelleBereit(aufbau);
+    rendern(
+      true,
+      einsatzFixture({
+        meine_rechte: ['incident:helpers', 'module:personal:write', 'module:fahrzeuge:write'],
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Alle bestätigen' }));
+    const meldung = await screen.findByTestId('helfer-nicht-bestaetigt');
+    expect(meldung.textContent).toBe('1 nicht bestätigt');
+    expect(aufrufe.map((a) => a.pfad)).toEqual(['bestaetigen/3']);
+  });
+
   it('„Alle bestätigen“ lässt Wartende mit gleichnamiger Kraft im Einsatz warten', async () => {
     const aufbau: Aufbau = {
       helpers: [
