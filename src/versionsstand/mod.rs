@@ -28,7 +28,7 @@ pub struct VersionsstandAnzeige {
 /// Ohne eigenen Lesestand gilt die zuletzt gestartete Version als gelesen: wer nach einem Update
 /// dazukommt, sieht die letzte Aktualisierung einmal; auf einer Instanz ohne Versionswechsel gibt
 /// es nichts zu lesen. Die Instanzspalte `gelesen_bis` zählt dabei nicht mehr; den Stand, den sie
-/// trug, hat Migration 0433 jeder bestehenden Person als eigenen übernommen.
+/// trug, hat Migration 0435 jeder bestehenden Person als eigenen übernommen.
 pub fn anzeige_fuer_person(stand: Versionsstand, eigener: Option<String>) -> VersionsstandAnzeige {
     let gelesen_bis = eigener
         .or_else(|| stand.zuletzt_gestartet.clone())
@@ -48,7 +48,7 @@ pub struct Versionsstand {
     /// Die Version davor, sobald ein Wechsel stattfand.
     pub zuletzt_gestartet: Option<String>,
     /// Bis LLH-2286 der Lesestand aller Personen; heute nur noch vom Start mitgeführt und nicht
-    /// mehr gelesen (Quelle der Übernahme in Migration 0433).
+    /// mehr gelesen (Quelle der Übernahme in Migration 0435).
     pub gelesen_bis: Option<String>,
 }
 
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn ohne_eigenen_lesestand_gilt_die_vorversion_gelesen() {
         // Die Instanzspalte `gelesen_bis` zählt nicht mehr: sie ist nur noch die Quelle der
-        // Übernahme (Migration 0433).
+        // Übernahme (Migration 0435).
         let instanz = stand(
             "1.0.0-alpha.106",
             Some("1.0.0-alpha.100"),

@@ -219,7 +219,7 @@ Ableitungen in `etb/zeitachseModell.ts`)
   nach Zeit die Eintrags-ID (`before_eintrag`/`after_eintrag`, Sprung `bis_eintrag`/`ab_eintrag`),
   nie eine nackte Zahl. Ein Sprung (`?eintrag=`, „Zur Marke springen“) lädt in der Zeit-Ordnung eine
   Ankerseite um den Zieleintrag (`etb/ordnungSprung.ts`); der Schlüssel des Fensters trägt die
-  Ordnung (Migration 0433 stützt den Index).
+  Ordnung (Migration 0434 stützt den Index).
   Eine nicht volle `neuer`-Seite vorn wird zum Kopf (`useKopfAnnehmen`).
   „Ältere laden“ steht über der Zeitachse; fällt der Kopf heraus, steht „Neuere laden“ darunter. Ein `?eintrag=` wählt die
   Richtung aus der Kennung (`sprungRichtung`); kein `resetQueries`, das räumte das Lagebild ohne

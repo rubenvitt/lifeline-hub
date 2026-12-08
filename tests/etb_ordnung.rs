@@ -563,7 +563,7 @@ async fn plan(pool: &sqlx::SqlitePool, sql: &'static str) -> Vec<String> {
 
 #[tokio::test]
 async fn ein_index_traegt_zeit_ordnung_und_zeitraumfilter() {
-    // Migration 0433: `(einsatz_id, ereigniszeit, lfd_nr)` ersetzt `(einsatz_id, ereigniszeit)`
+    // Migration 0434: `(einsatz_id, ereigniszeit, lfd_nr)` ersetzt `(einsatz_id, ereigniszeit)`
     // aus 0004; jede Abfrage auf `ereigniszeit` nimmt den neuen als Präfix.
     let (_app, pool) = common::setup_mit_pool().await;
     let indizes: Vec<String> = sqlx::query_scalar(

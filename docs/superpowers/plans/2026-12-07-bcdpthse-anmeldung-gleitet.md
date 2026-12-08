@@ -35,7 +35,7 @@
 ### Task 1: Schema, Anlegen mit Höchstdauer, Gleiten
 
 **Files:**
-- Create: `migrations/0433_session_hoechstens_bis.sql`
+- Create: `migrations/0436_session_hoechstens_bis.sql`
 - Modify: `src/auth/session.rs` (Konstanten Z. 87–95, `anlegen_mit`, `einfuegen`, `sitzung_aus_token`, Tests ab Z. 1005)
 
 **Interfaces:**

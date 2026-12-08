@@ -3,7 +3,7 @@
 //!
 //! Die Tabelle hält genau eine Zeile mit `id = 1`. Nur diese Datei schreibt sie. Ihre Spalte
 //! `gelesen_bis` setzt seit LLH-2286 nur noch der erste Start; gelesen wird sie nicht mehr. Sie
-//! war die Quelle, aus der Migration 0433 den Lesestand jeder Person übernommen hat.
+//! war die Quelle, aus der Migration 0435 den Lesestand jeder Person übernommen hat.
 
 use super::{nach_start, Versionsstand};
 use crate::benutzer_einstellungen::SCHLUESSEL_NEUIGKEITEN_GELESEN_BIS;
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(anzahl, 1);
     }
 
-    /// Spielt die Migrationen vor 0433 ein, legt Bestand an und danach den Rest.
+    /// Spielt die Migrationen vor 0435 ein, legt Bestand an und danach den Rest.
     async fn pool_mit_bestand(gelesen_bis: Option<&str>) -> SqlitePool {
         use sqlx::migrate::Migrator;
         use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -138,7 +138,7 @@ mod tests {
             .unwrap();
         let alle = sqlx::migrate!("./migrations");
         let vorher = Migrator {
-            migrations: Cow::Owned(alle.iter().filter(|m| m.version < 433).cloned().collect()),
+            migrations: Cow::Owned(alle.iter().filter(|m| m.version < 435).cloned().collect()),
             ..Migrator::DEFAULT
         };
         vorher.run(&pool).await.unwrap();

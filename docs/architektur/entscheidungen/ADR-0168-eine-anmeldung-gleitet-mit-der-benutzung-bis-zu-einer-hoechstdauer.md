@@ -6,7 +6,7 @@ datum: 2026-12-07
 gilt_fuer:
   - src/auth/session.rs
   - src/routes/auth.rs
-  - migrations/0433_session_hoechstens_bis.sql
+  - migrations/0436_session_hoechstens_bis.sql
   - frontend/src/auth/anmeldungEndet.ts
   - frontend/src/auth/SitzungErneuernDialog.tsx
 herleitung:
@@ -38,7 +38,7 @@ herleitung:
 verbiete 'SITZUNG_TAGE' 'src/**/*.rs'
 verlange '^pub const LEERLAUF_TAGE' 'src/auth/session.rs'
 verlange '^pub const HOECHSTDAUER_TAGE' 'src/auth/session.rs'
-verlange 'hoechstens_bis' 'migrations/0433_session_hoechstens_bis.sql'
+verlange 'hoechstens_bis' 'migrations/0436_session_hoechstens_bis.sql'
 verbiete 'let jar = jar\.add\(session_cookie\(' 'src/routes/auth.rs'
 ```
 
