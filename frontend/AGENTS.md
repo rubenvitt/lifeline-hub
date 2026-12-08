@@ -353,6 +353,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+  Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall` (LLH-2360):
+  Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
+  `vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
 - **Dashboard-Baukasten** (LLH-1140, Vorbild Lagebild): jede Fläche, die eine Lage in Zahlen
   zeigt (Lagebild, Führung · Überblick, Kopf der Kräfteübersicht), baut sich aus denselben Bausteinen in
   `components/instrument/`.
@@ -492,6 +495,7 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
 | Sichtungskategorie                                                                              | `SichtungsTag`                                                                                                                                   | `Sichtung`                         |
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
 | Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
+| Wo ein Vorgang hängt (Phasen je Vorgang bis jetzt)                                              | `Wasserfall` aus dem Diagramm-Baukasten („Diagramm-Baukasten“)                                                                                   | `Wasserfall`                       |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |

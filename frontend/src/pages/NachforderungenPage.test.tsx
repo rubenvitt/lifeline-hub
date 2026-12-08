@@ -695,6 +695,44 @@ describe('NachforderungenPage', () => {
     expect(screen.queryByRole('button', { name: /^Aktionen zu Nachforderung/ })).toBeNull();
   });
 
+  describe('Ansicht „Verlauf“ (LLH-2360)', () => {
+    it('zeigt je Nachforderung eine Zeile, der Name springt auf die Karte im Board', async () => {
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '2× RTW' })).toHaveAttribute(
+        'href',
+        nachforderungenPfad(1, { nachforderung: 1 }),
+      );
+      expect(document.querySelector('[data-lfh="board-spalte"]')).toBeNull();
+      expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
+    });
+
+    it('der Wechsel zurück aufs Board räumt die Ansicht aus der Adresse', async () => {
+      const nutzer = userEvent.setup({ delay: null });
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      await screen.findByRole('img', { name: /^Verlauf:/ });
+      await nutzer.click(screen.getByRole('radio', { name: 'Board' }));
+      expect(await screen.findByText('2 RTW zur Verstärkung')).toBeInTheDocument();
+      expect(stufeVon('2 RTW zur Verstärkung')).toBe('angefordert');
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/nachforderungen$/);
+    });
+
+    it('eine vor mehr als 12 h eingetroffene fehlt im Verlauf', async () => {
+      listeNachforderungen.mockResolvedValue([
+        nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-11 20:00:00' }),
+        nf({ id: 2, art: 'KTW', anzahl: 1 }),
+      ]);
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '2× RTW' })).toBeNull();
+      expect(screen.getByRole('link', { name: '1× KTW' })).toBeInTheDocument();
+    });
+  });
+
   describe('Vorbelegung per Deeplink (LFH-634)', () => {
     const vorbelegung = {
       art: 'Verpflegung',
