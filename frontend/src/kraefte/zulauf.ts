@@ -49,7 +49,11 @@ export interface ZulaufZelle {
 
 const STUFEN: ReadonlySet<string> = new Set<ZulaufStufe>(['angefordert', 'zugesagt', 'unterwegs']);
 
-function menge(n: ZulaufQuelle): number {
+/**
+ * Was von einer Nachforderung noch kommt (D4): `anzahl`, ohne Anzahl 1, abzüglich der schon als
+ * Einheit übernommenen, nie unter 0. Teilt sich der Block „Erwartet“ (`erwartet.ts`, LLH-2295).
+ */
+export function restMenge(n: Pick<Nachforderung, 'anzahl' | 'einheit_ids'>): number {
   return Math.max(0, (n.anzahl ?? 1) - n.einheit_ids.length);
 }
 
@@ -89,7 +93,7 @@ export function zulaufBand(
   const gruppen = new Map<string, ZulaufEintrag>();
   for (const n of liste) {
     if (!STUFEN.has(n.status)) continue;
-    const m = menge(n);
+    const m = restMenge(n);
     if (m === 0) continue;
     const stufe = n.status as ZulaufStufe;
     const art = n.art.trim();
