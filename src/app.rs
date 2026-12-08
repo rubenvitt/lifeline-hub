@@ -2831,6 +2831,8 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             patch(routes::planung::update_programmpunkt)
                 .delete(routes::planung::delete_programmpunkt),
         )
+        // LLH-2299: Kopie einer Planung, auch einer übernommenen.
+        .route("/api/plans/{id}/copy", post(routes::planung::kopieren))
         // LLH-1587: Übernahme in einen neuen Einsatz (LLH-2299); `preview` schreibt nichts.
         .route(
             "/api/plans/{id}/transfer/preview",

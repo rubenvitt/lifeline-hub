@@ -36,6 +36,7 @@ import PlanungSchichtplan from './PlanungSchichtplan';
 import { useAusgabeNebenwege } from '../abloesung/schichtplan/ausgabe/useSchichtplanAusgabe';
 import { mappeDateiname } from '../abloesung/schichtplan/ausgabe/mappeDateiname';
 import { NebenwegeImKopf, useNebenwegeImMenue } from '../components/EinsatzSeite';
+import PlanungKopieDialog from './PlanungKopieDialog';
 import PlanungUebernahmeDialog from './PlanungUebernahmeDialog';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 
@@ -67,6 +68,7 @@ export default function PlanungPage() {
   const { konventionen } = useAnzeigeKonventionen();
   const [loeschenOffen, setLoeschenOffen] = useState(false);
   const [isUebernahmeOpen, setUebernahmeOpen] = useState(false);
+  const [isKopieOpen, setKopieOpen] = useState(false);
   const reiterflaecheId = useId();
   // Unter md und in den Stufen 48 / 72 stehen die Ausgabewege im Menü der Planung (LLH-1786).
   const nebenwegeImMenue = useNebenwegeImMenue();
@@ -192,11 +194,17 @@ export default function PlanungPage() {
                         },
                   )
                 : []),
+              // Auch nach der Übernahme (LLH-2299): Rückweg nach der Übernahme in den falschen Einsatz.
+              { key: 'kopieren', label: 'Als Kopie anlegen' },
               { key: 'loeschen', label: 'Planung löschen', gefahr: true },
             ]}
             zugaenglicherName={`Aktionen zu ${planung.kopf.bezeichnung}`}
             laeuft={loeschenMut.isPending}
             onWahl={(key) => {
+              if (key === 'kopieren') {
+                setKopieOpen(true);
+                return;
+              }
               if (key !== 'loeschen') {
                 ausgabeWege.find((w) => w.key === key)?.onWahl();
                 return;
@@ -270,6 +278,7 @@ export default function PlanungPage() {
       {isUebernahmeOpen && (
         <PlanungUebernahmeDialog planung={planung} onClose={() => setUebernahmeOpen(false)} />
       )}
+      {isKopieOpen && <PlanungKopieDialog planung={planung} onClose={() => setKopieOpen(false)} />}
       <Modal
         open={loeschenOffen}
         title={`${planung.kopf.bezeichnung} löschen?`}
