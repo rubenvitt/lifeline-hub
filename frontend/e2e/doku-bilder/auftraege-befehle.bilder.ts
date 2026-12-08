@@ -12,6 +12,8 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *                          frontend/src/auftraege/AuftragListenKarte.tsx,
  *                          frontend/src/auftraege/AuftragDetail.tsx,
  *                          frontend/src/auftraege/EmpfaengerQuittung.tsx
+ *   auftraege-verlauf.png  frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlaufKern.ts,
+ *                          frontend/src/components/instrument/diagramm/Wasserfall.tsx
  *   auftrag-erteilen.png   frontend/src/auftraege/AuftragErteilenDialog.tsx,
  *                          frontend/src/auftraege/AuftragFormular.tsx,
  *                          frontend/src/auftraege/auftragsschemaKern.ts
@@ -36,6 +38,20 @@ async function fokusWeg(page: Page) {
 }
 
 test.describe(KAPITEL, () => {
+  test('Einzelaufträge: Ansicht „Verlauf“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/auftraege?sicht=verlauf`);
+    const verlauf = page.locator('[data-lfh="auftrag-verlauf"]');
+    await expect(
+      verlauf.getByRole('img', { name: /^Verlauf: \d+ Aufträge?, davon \d+ offen$/ }),
+    ).toBeVisible();
+    await expect(verlauf.locator('[data-lfh="wasserfall-dauer"]').first()).toBeVisible();
+    await fokusWeg(page);
+    await fotografiere(page, KAPITEL, 'auftraege-verlauf');
+  });
+
   test('Einzelaufträge: Liste und gewählter Auftrag', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);

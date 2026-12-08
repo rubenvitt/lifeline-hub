@@ -683,6 +683,36 @@ export const anlassVerlaufFarbenDunkel: Record<AnlassVerlaufTon, string> = {
 };
 
 /**
+ * Phasen des Vorgangs-Wasserfalls (LLH-2360, Nachforderungen und Aufträge): Stufe 1 bis 4 in der
+ * Folge des Vorgangs. Die Phasen sind geordnet, also eine Reihe EINES Tons (Blau), hell → dunkel;
+ * im Nachtbetrieb umgekehrt, damit die erste Stufe auch dort am nächsten an der Fläche liegt.
+ * Geprüft mit dem Paletten-Validator der dataviz-Skill (`--ordinal`): Helligkeit monoton,
+ * Abstand ΔL ≥ 0,06, hellste Füllung ≥ 2 : 1 auf `flaeche`; die Kante je Stufe hält ≥ 3 : 1
+ * gegen `flaeche` und `paneel` (WCAG 1.4.11, `statusFarben.test.ts`). Kein Rot, Gelb oder Grün
+ * (Statusrollen). Der zweite Kanal ist das Wort in Legende und Ablesung.
+ */
+export type VorgangsPhaseStufe = 1 | 2 | 3 | 4;
+
+export interface VorgangsPhaseFarbe {
+  fuellung: string;
+  kante: string;
+}
+
+export const vorgangsPhaseFarbenHell: Record<VorgangsPhaseStufe, VorgangsPhaseFarbe> = {
+  1: { fuellung: '#84b9f3', kante: '#2370cd' },
+  2: { fuellung: '#338ced', kante: '#1757ac' },
+  3: { fuellung: '#1b64be', kante: '#0f4a96' },
+  4: { fuellung: '#0e3d7e', kante: '#0e3d7e' },
+};
+
+export const vorgangsPhaseFarbenDunkel: Record<VorgangsPhaseStufe, VorgangsPhaseFarbe> = {
+  1: { fuellung: '#1757ac', kante: '#338ced' },
+  2: { fuellung: '#257de0', kante: '#519ced' },
+  3: { fuellung: '#6aabf1', kante: '#9dc8f7' },
+  4: { fuellung: '#b6d5f8', kante: '#cce3fd' },
+};
+
+/**
  * Ausmaß eines Schadens (LLH-1141), gespiegelt aus `Ausmass` der API plus `unbekannt` für einen
  * Schaden ohne Ausmaß, damit diese Datei keine API-Typen zieht (wie {@link FachebeneTon}). Die
  * Abbildung steht exhaustiv in `pages/lagekarte/taktischesZeichen.ts` (`AUSMASS_FARBE`).

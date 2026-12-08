@@ -251,11 +251,13 @@ Für Einsatzverwaltung und Führungspersonal, wenn ein Fahrzeug den Einsatz verl
 2. Das Fahrzeug verlässt die Liste und das FMS-Tableau. Der Hinweis unten bietet einige Sekunden
    lang „Rückgängig“: Es holt das Fahrzeug mit Status, Einheit, Besatzung, Bereitstellungsraum,
    Führungsstelle und Beladung zurück. Was inzwischen anders gebunden ist, nennt ein Hinweis über
-   der Liste.
+   der Liste. Danach steht „Rückgängig“ zehn Minuten lang im Block „Entlassen“ am Fahrzeug,
+   daneben die Uhrzeit, bis zu der es geht; der Block klappt dafür auf. Das gilt nur für die
+   Person, die entlassen hat.
 3. Unter der Liste „Entlassen“ aufklappen. Dort stehen alle entlassenen Fahrzeuge mit Typ und
    Zeitpunkt.
 
-   ![Aufgeklappter Block „Entlassen (1)“ unter der Fahrzeugliste mit einem Fahrzeug, seinem Typ, dem Zeitpunkt und dem Knopf „Erneut disponieren“](../bilder/fahrzeuge/entlassen.png)
+   ![Aufgeklappter Block „Entlassen (1)“ unter der Fahrzeugliste mit einem eben entlassenen Fahrzeug, seinem Typ, dem Zeitpunkt und dem Knopf „Rückgängig“ samt der Uhrzeit, bis zu der es geht](../bilder/fahrzeuge/entlassen.png)
 
 4. Kommt das Fahrzeug zurück, „Erneut disponieren“ wählen.
 

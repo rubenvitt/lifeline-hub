@@ -22,6 +22,7 @@ const SELECT_AUFGELOEST: &str = "\
            ef.aktueller_br_id, ef.status_seit, \
            ef.disponiert_at, ef.disponiert_von, \
            ef.beendet_at, ef.beendet_von, ef.beendet_als, \
+           (ef.entlassung_vorzustand IS NOT NULL) AS hat_entlassung_vorzustand, \
            f.funkrufname AS live_funkrufname, f.kennzeichen AS live_kennzeichen, \
            f.fahrzeugtyp AS live_fahrzeugtyp, f.opta AS live_opta, \
            f.traegerorganisation AS live_traegerorganisation, f.dienststatus AS live_dienststatus, \
@@ -61,6 +62,7 @@ struct Row {
     beendet_at: Option<String>,
     beendet_von: Option<i64>,
     beendet_als: Option<String>,
+    hat_entlassung_vorzustand: bool,
     live_funkrufname: Option<String>,
     live_kennzeichen: Option<String>,
     live_fahrzeugtyp: Option<String>,
@@ -138,6 +140,11 @@ fn zu_anzeige(row: Row, einsatz_aktiv: bool) -> EinsatzFahrzeugAnzeige {
         disponiert_at: row.disponiert_at,
         disponiert_von: row.disponiert_von,
         ist_demo: row.ist_demo,
+        ruecknahme_bis: crate::entlassung::ruecknahme_bis(
+            row.hat_entlassung_vorzustand,
+            row.beendet_at.as_deref(),
+            row.beendet_als.as_deref(),
+        ),
         beendet_at: row.beendet_at,
         beendet_von: row.beendet_von,
         beendet_als: row.beendet_als,
@@ -908,6 +915,7 @@ async fn set_beendet_tx(
     // `zuletzt_entlassen_at` überdauert das erneute Disponieren (Storno-Sperre, design.md D3).
     let r = sqlx::query(
         "UPDATE einsatz_fahrzeug SET beendet_at = ?1, beendet_von = ?2, beendet_als = ?3, \
+             entlassung_vorzustand = NULL, \
              zuletzt_entlassen_at = CASE WHEN ?3 = 'entlassen' THEN ?1 \
                                          ELSE zuletzt_entlassen_at END \
          WHERE id = ?4 AND einsatz_id = ?5 AND beendet_at IS NULL",
@@ -1112,7 +1120,7 @@ pub async fn reaktivieren_tx(
     // unveränderten Status (design.md D3).
     sqlx::query(
         "UPDATE einsatz_fahrzeug SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
-             status_id = ?1, \
+             entlassung_vorzustand = NULL, status_id = ?1, \
              status_seit = CASE WHEN ?1 IS NULL THEN NULL ELSE datetime('now') END, \
              disponiert_at = datetime('now'), disponiert_von = ?2 \
          WHERE id = ?3 AND einsatz_id = ?4",
@@ -1203,7 +1211,8 @@ pub async fn zuruecknehmen_tx(
         return Err(ruecknahme_conflict());
     }
     let r = sqlx::query(
-        "UPDATE einsatz_fahrzeug SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL \
+        "UPDATE einsatz_fahrzeug SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
+             entlassung_vorzustand = NULL \
          WHERE id = ? AND einsatz_id = ? AND beendet_at = ?",
     )
     .bind(ef_id)

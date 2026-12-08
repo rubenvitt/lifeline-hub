@@ -2,7 +2,7 @@
 titel: Nachforderungen
 gruppen: [fuehrung]
 reihenfolge: 270
-quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/WohinFeld.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/EintreffenModal.tsx, frontend/src/nachforderungen/eintreffen.ts, frontend/src/nachforderungen/verbleib.ts, frontend/src/nachforderungen/VerbleibFeld.tsx, frontend/src/nachforderungen/MaterialFelder.tsx, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
+quellen: [src/einsatz/fuehrungsstelle.rs, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/NachforderungenPage.tsx, frontend/src/nachforderungen/NachforderungBoard.tsx, frontend/src/nachforderungen/NachforderungVerlauf.tsx, frontend/src/nachforderungen/nachforderungVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/nachforderungen/nachforderungStufen.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, src/einsatz/zaehler.rs, frontend/src/nachforderungen/NachforderungFormular.tsx, frontend/src/nachforderungen/WohinFeld.tsx, frontend/src/nachforderungen/NachforderungKarte.tsx, frontend/src/nachforderungen/ZusageFormular.tsx, frontend/src/nachforderungen/BearbeitenFormular.tsx, frontend/src/nachforderungen/zusage.ts, migrations/0237_nachforderung_zusage.sql, frontend/src/nachforderungen/MaterialUebernahmeModal.tsx, frontend/src/nachforderungen/materialUebernahme.ts, src/routes/einsatz_material.rs, src/material/mod.rs, migrations/0198_material_nachforderung.sql, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/pages/VerpflegungPage.tsx, frontend/src/pages/uhs/MaterialTab.tsx, frontend/src/routing/deeplinks.ts, frontend/src/betreuung/StelleBedarf.tsx, migrations/0231_nachforderung_betreuungsstelle.sql, src/routes/nachforderung.rs, src/nachforderung/repo.rs, src/nachforderung/mod.rs, frontend/src/stammdaten/externeStellenVorschlaege.ts, src/nachforderung/benachrichtigung.rs, src/benachrichtigung/text.rs, frontend/src/nachforderungen/EinheitUebernahmeModal.tsx, frontend/src/nachforderungen/einheitUebernahme.ts, frontend/src/nachforderungen/EintreffenModal.tsx, frontend/src/nachforderungen/eintreffen.ts, frontend/src/nachforderungen/verbleib.ts, frontend/src/nachforderungen/VerbleibFeld.tsx, frontend/src/nachforderungen/MaterialFelder.tsx, frontend/src/nachforderungen/artVorschlaege.ts, src/nachforderung/arten.rs, src/einheit/aus_nachforderung.rs, migrations/0239_einheit_nachforderung.sql, frontend/src/kraefte/zulauf.ts, frontend/src/pages/einheit/EinheitUebernahmeStorno.tsx, migrations/0246_einheit_nachforderung_herkunft.sql, migrations/0250_einheit_nachforderung_am_raum.sql, src/nachforderung/erwartet.rs, src/bereitstellungsraum/eintreffen.rs, frontend/src/nachforderungen/PostenZuordnenModal.tsx, frontend/src/pages/MaterialPage.tsx, src/material/disposition_repo.rs, frontend/src/nachforderungen/nurVorwaerts.ts, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, src/ausgang/nachricht.rs]
 ---
 
 ## Überblick
@@ -169,6 +169,27 @@ Für alle mit Zugang zum Einsatz:
 
 Am Handy steht statt der Spalten eine Leiste der sechs Stufen mit ihrer Zahl, darunter die Karten
 der gewählten Stufe. Vorgewählt ist die erste offene Stufe, in der etwas steht.
+
+### Sehen, wo eine Nachforderung hängt
+
+Für alle mit Zugang zum Einsatz:
+
+1. Über dem Board „Verlauf“ statt „Board“ wählen.
+2. Je Nachforderung steht eine Zeile auf der Zeitachse: „bis Zusage“, „bis Abmarsch“ und
+   „unterwegs“ als Balken, die laufende Phase gestrichelt bis zur Linie „jetzt“. Rechts steht die
+   Dauer seit der Anforderung, bei offenen mit „offen“ davor, bei abgelehnten und zurückgezogenen
+   das Wort statt der Dauer.
+
+   ![Ansicht „Verlauf“ mit einer Zeile je Nachforderung, den Phasen „bis Zusage“, „bis Abmarsch“ und „unterwegs“ in Blau, der gestrichelten offenen Phase bis zur Linie „jetzt“ und rechts der Dauer](../bilder/nachforderung/nachforderungen-verlauf.png)
+
+3. Den Namen einer Zeile wählen, um ihre Karte im Board zu sehen.
+
+Der Verlauf zeigt die offenen Nachforderungen und die in den letzten 12 Stunden abgeschlossenen,
+in der Folge der Anforderung; der Filter „Für Stelle“ gilt weiter. Mit dem Zeiger, dem Finger
+oder, wenn das Bild den Fokus hat, mit den Pfeiltasten hoch und runter liest jede Zeile je Phase Beginn, Ende
+und Dauer ab. Fehlt ein Zwischenschritt, etwa „unterwegs“ ohne vorherige Zusage, geht seine
+Phase in der nächsten auf; die Ablesung nennt ihn „ohne“. Wird „Eingetroffen“ zurückgenommen, ist
+„unterwegs“ wieder offen.
 
 ### Eingetroffenes Material übernehmen
 

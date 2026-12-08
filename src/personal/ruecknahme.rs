@@ -101,7 +101,8 @@ pub async fn zuruecknehmen_tx(
     let entlassung = find_entlassung_tx(conn, einsatz_id, ep_id, &vorzustand.entlassen_at).await?;
 
     let r = sqlx::query(
-        "UPDATE einsatz_personal SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL \
+        "UPDATE einsatz_personal SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
+             entlassung_vorzustand = NULL \
          WHERE id = ? AND einsatz_id = ? AND beendet_at = ?",
     )
     .bind(ep_id)

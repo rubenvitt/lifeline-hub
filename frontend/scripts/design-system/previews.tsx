@@ -149,6 +149,7 @@ import {
   Saeulen,
   Spannenbalken,
   Verlaufspfad,
+  Wasserfall,
   Zeitachse,
   bandAn,
   naechsterPunkt,
@@ -158,7 +159,8 @@ import {
   wertskala,
   zeileAn,
 } from '../../src/components/instrument/diagramm';
-import { anlassVerlaufFarbe } from '../../src/theme/statusFarben';
+import type { WasserfallZeile } from '../../src/components/instrument/diagramm';
+import { anlassVerlaufFarbe, vorgangsPhaseFarbe } from '../../src/theme/statusFarben';
 import type { AdapterGeheimnisAnzeige } from '../../src/api/types';
 
 /** Die Vorschauen zeigen die Stufe des Fükw, des primären Kontexts. */
@@ -794,6 +796,75 @@ function DiagrammBeispiel() {
         }}
       </Diagramm>
     </Stapel>
+  );
+}
+
+/** Vorgangs-Wasserfall (LLH-2360) mit Nachforderungen der Übungslage: fertig, offen, abgelehnt. */
+const DS_WF_TON = ['zusage', 'abmarsch', 'unterwegs'] as const;
+const DS_WF_WORT = { zusage: 'bis Zusage', abmarsch: 'bis Abmarsch', unterwegs: 'unterwegs' };
+const DS_WF_STUFE = { zusage: 1, abmarsch: 2, unterwegs: 3 } as const;
+const dsUhr = (hhmm: string) => new Date(`2026-12-08T${hhmm}:00+01:00`).getTime();
+const DS_WF_JETZT = dsUhr('13:20');
+const DS_WF_ZEILEN: WasserfallZeile<(typeof DS_WF_TON)[number]>[] = [
+  {
+    id: 1,
+    name: '2× RTW',
+    zusatz: 'Leitstelle Musterstadt',
+    pfad: '#',
+    beginn: dsUhr('08:40'),
+    phasen: [
+      { von: dsUhr('08:40'), bis: dsUhr('08:55'), ton: 'zusage' },
+      { von: dsUhr('08:55'), bis: dsUhr('09:05'), ton: 'abmarsch' },
+      { von: dsUhr('09:05'), bis: dsUhr('09:50'), ton: 'unterwegs' },
+    ],
+  },
+  {
+    id: 2,
+    name: '1× Betreuungsgruppe',
+    zusatz: 'Kreisverband',
+    pfad: '#',
+    beginn: dsUhr('09:30'),
+    phasen: [
+      { von: dsUhr('09:30'), bis: dsUhr('09:45'), ton: 'zusage' },
+      { von: dsUhr('09:45'), bis: null, ton: 'abmarsch' },
+    ],
+  },
+  {
+    id: 3,
+    name: '3× Tauchpumpe',
+    zusatz: 'THW OV Musterstadt',
+    pfad: '#',
+    beginn: dsUhr('10:10'),
+    phasen: [
+      { von: dsUhr('10:10'), bis: dsUhr('10:30'), ton: 'zusage' },
+      { von: dsUhr('10:30'), bis: dsUhr('11:00'), ton: 'abmarsch' },
+      { von: dsUhr('11:00'), bis: null, ton: 'unterwegs' },
+    ],
+  },
+  {
+    id: 4,
+    name: '80× Feldbetten',
+    zusatz: 'Leitstelle Musterstadt',
+    beginn: dsUhr('11:00'),
+    phasen: [],
+    abbruch: { zeit: dsUhr('11:45'), wort: 'abgelehnt' },
+  },
+];
+
+function WasserfallBeispiel() {
+  const { token } = useRollen();
+  return (
+    <MemoryRouter>
+      <Wasserfall
+        kennung="ds-wasserfall"
+        zeilen={DS_WF_ZEILEN}
+        reihe={DS_WF_TON}
+        worte={DS_WF_WORT}
+        farbe={(ton) => vorgangsPhaseFarbe(DS_WF_STUFE[ton], token)}
+        jetzt={DS_WF_JETZT}
+        aussage="Verlauf: 4 Nachforderungen, davon 2 offen"
+      />
+    </MemoryRouter>
   );
 }
 
@@ -2613,6 +2684,15 @@ export const PREVIEWS: readonly PreviewSpec[] = [
         });
       }
     },
+  },
+  {
+    name: 'Wasserfall',
+    title: 'Vorgangs-Wasserfall (wo ein Vorgang hängt)',
+    group: 'Daten',
+    height: 260,
+    source: 'components/instrument/diagramm/Wasserfall.tsx',
+    ruleHead: 'Diagramm-Baukasten',
+    content: () => <WasserfallBeispiel />,
   },
   {
     name: 'Zeitdarstellung',

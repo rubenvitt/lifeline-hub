@@ -3191,6 +3191,13 @@ export interface components {
              */
             position_aktualisiert_at?: string | null;
             position_quelle?: components["schemas"]["Positionsquelle"] | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             soll_besatzung?: components["schemas"]["Staerke"] | null;
             status_farbe?: string | null;
             /** Format: int64 */
@@ -3299,6 +3306,13 @@ export interface components {
              *     Nachforderungen. Fehlt ohne Bezug.
              */
             nachforderung_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             status: components["schemas"]["MaterialStatus"];
             traegerorganisation?: string | null;
             /**
@@ -3377,6 +3391,13 @@ export interface components {
              * @description `None` = Ad-hoc-externe Person (kein Stamm-Bezug).
              */
             personal_id?: number | null;
+            /**
+             * @description Bis wann die Person, die entlassen hat, das Entlassen noch zurücknehmen kann (LLH-2325,
+             *     Spec `kraefte-entlassung`): nur an einer entlassenen Zeile, deren Vorzustand der Server
+             *     hält, und unabhängig davon, wer fragt. Ob „ich“ entlassen habe, liest die Oberfläche aus
+             *     `beendet_von`. Fehlt sonst.
+             */
+            ruecknahme_bis?: string | null;
             staerke_position?: components["schemas"]["StaerkePosition"] | null;
             status_farbe?: string | null;
             /** Format: int64 */

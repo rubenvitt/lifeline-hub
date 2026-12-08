@@ -1350,7 +1350,16 @@ export default function KraefteuebersichtPage() {
                   onChange={(e) => setFilter((f) => ({ ...f, suche: e.target.value }))}
                 />
               </div>
-              <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+              {/* Gibt nach, bevor die Zeile umbricht: mit drei Darstellungen und vier Sichten passt
+                  die Zeile am Tablet quer im Handschuh-Betrieb sonst nicht in eine Reihe (LLH-2297). */}
+              <div
+                style={{
+                  display: 'grid',
+                  flex: '1 1 var(--lfh-feld-kurz)',
+                  minWidth: 'var(--lfh-feld-kurz)',
+                  maxWidth: 'var(--lfh-feld-schmal)',
+                }}
+              >
                 <Select
                   aria-label="Abschnitt filtern"
                   placeholder="Abschnitt"
