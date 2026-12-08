@@ -802,6 +802,170 @@ async fn eigene_rolle_heisst_nicht_wie_eine_mitgelieferte() {
     assert_eq!(s, StatusCode::CONFLICT, "ändern: {v}");
 }
 
+/// Wer nur „Zugriff verwalten“ trägt, vergibt keine Rolle mit mehr Rechten, als er selbst hat:
+/// weder sich noch anderen die Einsatzleitung, noch eine breitere eigene Rolle (ADR-0168).
+/// Eine Rolle innerhalb der eigenen Rechte geht; die Einsatzleitung vergibt alles.
+#[tokio::test]
+async fn zuweisen_gibt_nie_mehr_rechte_als_der_vergebende_hat() {
+    let app = common::setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let personal = rolle_anlegen(
+        &app,
+        &admin,
+        "Personalstelle",
+        &["incident:members", "module:personal:write"],
+    )
+    .await["id"]
+        .as_i64()
+        .unwrap();
+    let schmal = rolle_anlegen(&app, &admin, "Personal lesen", &["module:personal:write"]).await
+        ["id"]
+        .as_i64()
+        .unwrap();
+    let breit = rolle_anlegen(&app, &admin, "S2 Lage", &["module:lagekarte:write"]).await["id"]
+        .as_i64()
+        .unwrap();
+    let (erika_id, erika) = konto(&app, &admin, "erika").await;
+    let (max_id, _) = konto(&app, &admin, "maxim").await;
+    let (s, v) = zuweisen(&app, &admin, einsatz, erika_id, personal).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let setzen = |ziel: i64, body: Value| {
+        let app = app.clone();
+        let erika = erika.clone();
+        async move {
+            anfrage_json(
+                &app,
+                "PUT",
+                &format!("/api/incidents/{einsatz}/members/{ziel}"),
+                &erika,
+                Some(&body),
+            )
+            .await
+        }
+    };
+    for (ziel, body) in [
+        (erika_id, json!({ "einsatz_rolle": "einsatzleitung" })),
+        (max_id, json!({ "einsatz_rolle": "einsatzleitung" })),
+        (max_id, json!({ "einsatz_rolle": "mitarbeit" })),
+        (max_id, json!({ "rolle_id": breit })),
+    ] {
+        let (s, v) = setzen(ziel, body.clone()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}: {v}");
+        assert!(
+            v["error"]
+                .as_str()
+                .is_some_and(|t| t.contains("mehr Rechte")),
+            "Grund: {v}"
+        );
+    }
+    let m = mitglied(&app, &admin, einsatz, erika_id).await;
+    assert_eq!(m["rolle_id"], personal, "Erika bleibt, was sie war");
+
+    for body in [
+        json!({ "rolle_id": schmal }),
+        json!({ "rolle_id": personal }),
+        json!({ "einsatz_rolle": "beobachter" }),
+    ] {
+        let (s, v) = setzen(max_id, body.clone()).await;
+        assert_eq!(s, StatusCode::OK, "{body}: {v}");
+    }
+
+    // Die Einsatzleitung (ohne Systemrolle) vergibt alles.
+    let (leiter_id, leiter) = konto(&app, &admin, "leiter").await;
+    rolle_setzen(&app, &admin, einsatz, leiter_id, "einsatzleitung").await;
+    for body in [
+        json!({ "einsatz_rolle": "einsatzleitung" }),
+        json!({ "rolle_id": breit }),
+    ] {
+        let (s, v) = anfrage_json(
+            &app,
+            "PUT",
+            &format!("/api/incidents/{einsatz}/members/{max_id}"),
+            &leiter,
+            Some(&body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "Einsatzleitung {body}: {v}");
+    }
+}
+
+/// Der System-Admin der Einsatz-Org vergibt auch mit einer schmalen eigenen Rolle jede Rolle
+/// (Admin-Schreibwege am Einsatz).
+#[tokio::test]
+async fn org_admin_vergibt_jede_rolle() {
+    let app = common::setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let personal = rolle_anlegen(&app, &admin, "Personalstelle", &["incident:members"]).await["id"]
+        .as_i64()
+        .unwrap();
+    let (s, v) = zuweisen(&app, &admin, einsatz, ADMIN_ID, personal).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (max_id, _) = konto(&app, &admin, "maxim").await;
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{max_id}"),
+        &admin,
+        Some(&json!({ "einsatz_rolle": "einsatzleitung" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+/// Wer Geräte koppelt, gibt einem Gerät keine Ansicht mit mehr Rechten, als er selbst hat:
+/// weder beim Anlegen noch über einen neuen Code für ein bestehendes Gerät.
+#[tokio::test]
+async fn geraet_koppeln_gibt_nie_mehr_rechte_als_der_koppelnde_hat() {
+    let app = common::setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let geraete = rolle_anlegen(&app, &admin, "Gerätewart", &["incident:devices"]).await["id"]
+        .as_i64()
+        .unwrap();
+    let (erika_id, erika) = konto(&app, &admin, "erika").await;
+    let (s, v) = zuweisen(&app, &admin, einsatz, erika_id, geraete).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let anlegen = |cookie: String, ansicht: &'static str| {
+        let app = app.clone();
+        async move {
+            anfrage_json(
+                &app,
+                "POST",
+                &format!("/api/incidents/{einsatz}/devices"),
+                &cookie,
+                Some(&json!({ "ansicht": ansicht, "bezeichnung": format!("{ansicht} 1") })),
+            )
+            .await
+        }
+    };
+    let (s, v) = anlegen(erika.clone(), "verpflegung").await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Verpflegung schreibt: {v}");
+    assert!(
+        v["error"]
+            .as_str()
+            .is_some_and(|t| t.contains("mehr Rechte")),
+        "Grund: {v}"
+    );
+    let (s, v) = anlegen(erika.clone(), "lagemonitor").await;
+    assert_eq!(s, StatusCode::CREATED, "Lagemonitor liest nur: {v}");
+
+    let (s, v) = anlegen(admin.clone(), "verpflegung").await;
+    assert_eq!(s, StatusCode::CREATED, "Einsatzleitung: {v}");
+    let gid = v["kopplung"]["id"].as_i64().unwrap();
+    let (s, v) = anfrage(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/devices/{gid}/code"),
+        &erika,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "neuer Code: {v}");
+}
+
 /// Wege ohne Modul im Pfad fordern das Schreibrecht ihres Fachmoduls: Sprechgruppen
 /// (Fernmeldewesen), Pegel (Wetter & Pegel) und die Wahl der Lagekennzahlen (Lage-Dashboard).
 /// Eine Rolle, die nur in der Verpflegung schreibt, ändert dort nichts.

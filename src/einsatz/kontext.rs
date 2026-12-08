@@ -82,6 +82,35 @@ impl FromRequestParts<AppState> for EinsatzKontext {
 }
 
 impl EinsatzKontext {
+    /// Grenze beim Vergeben von Rechten (LLH-2282, ADR-0168): wer eine Rolle zuweist oder ein
+    /// Gerät koppelt, gibt nie mehr, als er selbst hat. `None` nur für den Org-Admin des Einsatzes
+    /// (Admin-Schreibwege, `src/AGENTS.md`).
+    pub fn rechtegrenze(&self) -> Option<&Rechte> {
+        if self.geraet.is_none()
+            && self.benutzer.ist_admin()
+            && self.benutzer.org_id == self.einsatz.org_id
+        {
+            None
+        } else {
+            Some(&self.rechte)
+        }
+    }
+
+    /// 403 mit Grund, wenn `vergeben` über [`Self::rechtegrenze`] hinausgeht; `was` nennt, was
+    /// vergeben wird („Die Ansicht Verpflegung“).
+    pub fn fordere_innerhalb_rechtegrenze(
+        &self,
+        vergeben: &Rechte,
+        was: &str,
+    ) -> Result<(), AppError> {
+        match self.rechtegrenze() {
+            Some(grenze) if !vergeben.ist_teilmenge_von(grenze) => Err(AppError::ForbiddenMit(
+                format!("{was} hat mehr Rechte, als Sie im Einsatz haben."),
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// Baut den Kontext wie der Extractor, ohne Anfrage: Einsatz laden, Rolle bestimmen,
     /// Org-Floor. Für Wege, die für einen bestimmten Benutzer prüfen, was eine Route ihm
     /// antworten würde (iOS-Push, LLH-2040: Absender und Wortlaut nur mit Leserecht).

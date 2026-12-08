@@ -248,6 +248,11 @@ pub async fn anlegen(
             ansicht.label()
         )));
     }
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &ansicht.rechte(),
+        &format!("Die Ansicht {}", ansicht.label()),
+    )?;
     let einsatz_id = ctx.einsatz.id;
     let (stelle, stelle_name) = match (ansicht.stellenart(), body.stelle_id) {
         // Wahlweise Stelle (Verpflegung, LLH-1048): ohne sie einsatzweit.
@@ -361,7 +366,12 @@ pub async fn code_ausstellen(
     PfadParam((_eid, kopplung_id)): PfadParam<(i64, i64)>,
 ) -> Result<Json<KopplungMitCode>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+    let k = lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+                                                                 // Ein neuer Code gibt die Ansicht neu aus: dieselbe Grenze wie beim Anlegen (LLH-2282).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &k.ansicht.rechte(),
+        &format!("Die Ansicht {}", k.ansicht.label()),
+    )?;
     let von = ctx.benutzer.id;
     let (code, laeuft_ab_at) = crate::write_retry!(&state.pool, |conn| {
         repo::code_ausstellen(conn, kopplung_id, von).await

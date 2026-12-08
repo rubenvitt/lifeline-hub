@@ -2473,10 +2473,29 @@ pub async fn setze_mitgliedschaft(
     // Angabe leert beide.
     fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
 ) -> Result<bool, AppError> {
-    // Seit 0433 ohne Tabellen-CHECK: die Funktion nur bei einer Rolle mit Führungsrecht.
-    zuweisung.pruefe_funktion(fuehrungsstelle)?;
-    let rolle = zuweisung.grundstufe();
-    let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
+    setze_mitgliedschaft_begrenzt(
+        pool,
+        einsatz_id,
+        benutzer_id,
+        zuweisung,
+        fuehrungsstelle,
+        None,
+    )
+    .await
+}
+
+/// Wie [`setze_mitgliedschaft`], aber nie mit mehr Rechten als `grenze` (LLH-2282, ADR-0168): Wer
+/// zuweist, vergibt nur, was er selbst hat; sonst 403 mit Grund. `None` = ohne Grenze (Org-Admin,
+/// Demo, interne Wege). Eine eigene Rolle liest der Zug unter dem Schreib-Lock neu: eine eben
+/// geänderte Rolle landet mit ihrem neuen Stand an der Zeile, eine gelöschte ergibt 404.
+pub async fn setze_mitgliedschaft_begrenzt(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+    zuweisung: RollenZuweisung,
+    fuehrungsstelle: Option<&crate::fuehrung::Funktionsangabe>,
+    grenze: Option<&super::recht::Rechte>,
+) -> Result<bool, AppError> {
     // Org-Guard IM SQL (F05/LFH-232), nicht im Handler: dies ist einer der wenigen
     // produktiven INSERTs in `einsatz_mitgliedschaft` (neben `bestimme_einsatzleitung`, das
     // denselben Guard trägt, LLH-2247) und damit ein Chokepoint der
@@ -2498,6 +2517,23 @@ pub async fn setze_mitgliedschaft(
         // Nur am aktiven Einsatz, geprüft unter dem Schreib-Lock (LLH-2247): das Route-Gate liest
         // den Stand von vor der Transaktion.
         fordere_aktiv_in_tx(&mut *conn, einsatz_id).await?;
+        let zuweisung = match &zuweisung {
+            RollenZuweisung::Eigene(r) => RollenZuweisung::Eigene(
+                crate::einsatzrolle::repo::load(&mut *conn, r.org_id, r.id)
+                    .await?
+                    .ok_or(AppError::NotFound)?,
+            ),
+            mitgeliefert => mitgeliefert.clone(),
+        };
+        if grenze.is_some_and(|g| !zuweisung.rechte().ist_teilmenge_von(g)) {
+            return Err(AppError::ForbiddenMit(
+                "Die Rolle hat mehr Rechte, als Sie im Einsatz haben.".into(),
+            ));
+        }
+        // Seit 0433 ohne Tabellen-CHECK: die Funktion nur bei einer Rolle mit Führungsrecht.
+        zuweisung.pruefe_funktion(fuehrungsstelle)?;
+        let rolle = zuweisung.grundstufe();
+        let (rolle_id, rolle_name, rechte) = zuweisung.abzug();
         // Zugriff verwalten bleibt (LLH-2282, Entwurf §6; vorher „letzte Einsatzleitung“,
         // LLH-2198): verwaltet die Person den Zugriff, prüft der Zug nach dem Schreiben unter
         // demselben Schreib-Lock, dass noch jemand verwaltet. So sehen zwei gleichzeitige

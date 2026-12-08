@@ -347,6 +347,62 @@ mod tests {
         assert_eq!(stelle.as_deref(), Some("S2"), "als Bezeichnung");
     }
 
+    /// Die Zuweisung liest die eigene Rolle in ihrer Schreibtransaktion neu: Eine inzwischen
+    /// geänderte Rolle schreibt ihren neuen Abzug, eine gelöschte ist 404, und die Grenze des
+    /// Vergebenden gilt gegen die neuen Rechte, nicht gegen die beim Aufruf gelesenen.
+    #[tokio::test]
+    async fn zuweisen_liest_die_rolle_in_der_transaktion_neu() {
+        let pool = crate::db::test_pool().await;
+        let leitung = konto(&pool, 1, "leit").await;
+        let erika = konto(&pool, 1, "erika").await;
+        let admin = konto(&pool, 1, "admin").await;
+        let e = einsatz(&pool, leitung).await;
+        let alt = rolle_anlegen(&pool, 1, &eingabe("Funk", &["module:etb:write"])).await;
+        let mut conn = pool.acquire().await.unwrap();
+        update(
+            &mut conn,
+            1,
+            alt.id,
+            &eingabe("Funk", &["module:chat:write"]),
+            admin,
+        )
+        .await
+        .unwrap();
+        drop(conn);
+
+        let nur_etb = rechte(&["module:etb:record", "module:etb:write"]);
+        let fehler = einsatz_repo::setze_mitgliedschaft_begrenzt(
+            &pool,
+            e,
+            erika,
+            RollenZuweisung::Eigene(alt.clone()),
+            None,
+            Some(&nur_etb),
+        )
+        .await
+        .expect_err("die Rolle schreibt inzwischen im Chat");
+        assert!(matches!(fehler, AppError::ForbiddenMit(_)), "{fehler:?}");
+
+        einsatz_repo::setze_mitgliedschaft(&pool, e, erika, RollenZuweisung::Eigene(alt), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            abzug(&pool, e, erika).await.3.as_deref(),
+            Some(r#"["module:chat:record","module:chat:write"]"#),
+            "der Abzug der geänderten Rolle"
+        );
+
+        let weg = rolle_anlegen(&pool, 1, &eingabe("Weg", &[])).await;
+        let mut conn = pool.acquire().await.unwrap();
+        delete(&mut conn, 1, weg.id).await.unwrap();
+        drop(conn);
+        let fehler =
+            einsatz_repo::setze_mitgliedschaft(&pool, e, erika, RollenZuweisung::Eigene(weg), None)
+                .await
+                .expect_err("gelöscht");
+        assert!(matches!(fehler, AppError::NotFound), "{fehler:?}");
+    }
+
     /// Beim Anlegen mit Mitgliedern landet der Abzug einer eigenen Rolle in derselben
     /// Transaktion an der Zeile (LLH-1820).
     #[tokio::test]

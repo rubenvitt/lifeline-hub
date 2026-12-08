@@ -40,6 +40,8 @@ herleitung:
 - MUST: Übergabe, Anfrage und Notübernahme der Führung zu oder von einem Gegenüber ohne die
   Fähigkeit `rollen_rechte` scheitern mit 409, solange im Einsatz eine eigene Rolle vergeben ist
   (`instanz::fuehrung::dienst`, `fordere_rollen_rechte`).
+- MUST: Wer eine Rolle zuweist oder ein Gerät koppelt, vergibt nie mehr Rechte, als er selbst
+  hat (403 mit Grund, `setze_mitgliedschaft_begrenzt`); ausgenommen ist nur der Org-Admin.
 - SHOULD: Die Oberfläche fragt `meine_rechte` bzw. `rechte` nur über
   `frontend/src/einsatz/schreibrecht.ts` (`hatRecht`, Modulschlüssel); `meine_rolle` und
   `einsatz_rolle` zeigt sie nur an.
@@ -58,21 +60,20 @@ rest="$(git grep --untracked -nE 'EinsatzRolle::(Einsatzleitung|Fuehrungspersona
   | grep -vE 'recht::mitgeliefert\(EinsatzRolle::[A-Za-z]+\)|^[^:]+:[0-9]+: *EinsatzRolle::[A-Za-z]+ => "[^"]*",$' || true)"
 if [ -n "$rest" ]; then echo "Rollen-Literal entscheidet in src/routes: $rest" >&2; exit 1; fi
 verlange 'fordere_rollen_rechte\(' src/instanz/fuehrung/dienst.rs
+verlange 'pub async fn setze_mitgliedschaft_begrenzt' src/einsatz/repo.rs
 verlange 'pub async fn fordere_zugriff_verwalten_bleibt_tx' src/einsatz/repo.rs
 verlange 'ROLLENFELD' frontend/src/einsatz/schreibrecht.guard.test.ts
 ```
 
 ## Kontext
 
-Vier feste Einsatzrollen trugen ihre Rechte als Methoden im Code; eine Organisation konnte keine
-Rolle nach ihrer Aufbauorganisation schneiden. Jetzt legt der System-Admin eigene Rollen als
-Rechtemenge an, die Mitgliedschaft trägt einen Abzug davon. Ein Gate, das weiter am Rollennamen
-entschiede, wirkte bei einer eigenen Rolle falsch.
+Vier feste Einsatzrollen trugen ihre Rechte als Methoden im Code. Jetzt legt der System-Admin
+eigene Rollen als Rechtemenge an, die Mitgliedschaft trägt einen Abzug davon; ein Gate, das am
+Rollennamen entschiede, wirkte bei einer eigenen Rolle falsch.
 
 ## Konsequenzen
 
-Die ~510 Handler behalten ihre Gate-Typen (ADR-0005), nur deren Prüfung fragt Rechte; die
-Erfassungs-Gates aus ADR-0072 prüfen `record`, das „ohne die Einsatzleitung“ aus ADR-0044 heißt
-`incident:command`. Ein Äquivalenztest hält die vier mitgelieferten Rollen auf ihrem alten
-Verhalten. Präzisiert ADR-0005, ADR-0044 und ADR-0072; ältere Gegenüber bekommen die Grundstufe
-(Muster von ADR-0088, Regeln in `src/AGENTS.md`, Instanzkopplung).
+Die ~510 Handler behalten ihre Gate-Typen (ADR-0005), nur deren Prüfung fragt Rechte; ADR-0072
+prüft `record`, das „ohne die Einsatzleitung“ aus ADR-0044 heißt `incident:command`. Ein
+Äquivalenztest hält die mitgelieferten Rollen auf altem Verhalten. Ältere Gegenüber bekommen die
+Grundstufe (Muster von ADR-0088, `src/AGENTS.md`, Instanzkopplung).

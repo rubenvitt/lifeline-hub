@@ -1329,12 +1329,15 @@ pub async fn mitglied_setzen(
 
     // Die letzte Person mit „Zugriff verwalten“ schützt `setze_mitgliedschaft` in seiner
     // Transaktion (LLH-2198, LLH-2282).
-    let aufgenommen = repo::setze_mitgliedschaft(
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168); geprüft unter dem
+    // Schreib-Lock gegen die frisch gelesene Rolle.
+    let aufgenommen = repo::setze_mitgliedschaft_begrenzt(
         &state.pool,
         id,
         ziel_id,
         zuweisung,
         fuehrungsstelle.as_ref(),
+        ctx.rechtegrenze(),
     )
     .await?;
     // Die Liste des neuen Mitglieds bekommt den Einsatz, die der übrigen eine neue `meine_*`-Lage;

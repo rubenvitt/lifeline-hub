@@ -202,7 +202,8 @@ impl Rechte {
         self
     }
 
-    fn ist_teilmenge_von(&self, andere: &Rechte) -> bool {
+    /// Ob jedes Recht dieser Menge auch in `andere` steht (Grenze beim Zuweisen, LLH-2282).
+    pub fn ist_teilmenge_von(&self, andere: &Rechte) -> bool {
         self.0.is_subset(&andere.0)
     }
 }
