@@ -278,6 +278,10 @@ export default function SchichtplanEditor<P>({
   };
 
   const blockVon = (id: number) => bloecke.find((b) => b.id === id) ?? null;
+  // Zeilen ohne Schreibrecht im Modul ihres Postens (LLH-2525, `RasterZeile.gesperrt`): ihre
+  // Blöcke bleiben lesbar, kein Schreibweg an ihnen geht hinaus.
+  const zeileGesperrt = (b: SchichtplanBlock) =>
+    zeilen.find((z) => z.schluessel === postenSchluessel(b.posten))?.gesperrt != null;
   const zeitText = (ms: number) => uhrzeit(dayjs(ms), konventionen);
   const zeitraumText = (von: number, bis: number) => blockZeitraum(von, bis, konventionen);
   // Über 24 h (LLH-2424, `frontend/AGENTS.md`, „Drei Sorten Grenze“): ein Zug mit einer solchen
@@ -409,7 +413,7 @@ export default function SchichtplanEditor<P>({
     const ziel = e.over?.data.current as BlockZielDaten | undefined;
     if (!person || !ziel) return;
     const block = blockVon(ziel.blockId);
-    if (!block) return;
+    if (!block || zeileGesperrt(block)) return;
     const personenNeu = mitPerson(block, person.option.eingabe);
     if (!personenNeu) return;
     zugSchreiben(
@@ -480,6 +484,9 @@ export default function SchichtplanEditor<P>({
     onKopieren: kopiereStill,
     onLoeschen: (b) => zugSchreiben(menueLoeschenMut.mutateAsync(b)),
     ...(wechsel ? { onWechsel: openWechsel, wechselMoeglich: wechsel.canWechsel } : {}),
+    schreibbar: (b) => !zeileGesperrt(b),
+    // Ein belegter Block verlangt zum Löschen Personal (Server `delete_block`, LLH-2525).
+    loeschbar: (b) => !(personenGesperrt != null && b.personen_anzahl > 0),
     laeuft: menueKopierenMut.isPending || menueLoeschenMut.isPending,
   });
   const mitSeitenleiste = !istSchmal && canWrite;

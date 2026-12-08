@@ -1022,6 +1022,7 @@ export default function AbloesungPage() {
         <SchichtplanAnsicht
           einsatzId={einsatzId}
           einsatzBeginn={einsatz.begonnen_at}
+          einsatz={einsatz}
           darfSchreiben={darfSchreiben}
           abschnitte={vorgaben}
           wechselSprung={parseAbloesungWechsel(searchParams)}
@@ -1039,7 +1040,12 @@ export default function AbloesungPage() {
             setVollzugSchicht(x);
           }}
           abschnitteBereit={!vorgabenQuery.isPending}
-          einlesen={darfSchreiben && personalFrei === true}
+          // Einlesen teilt Personal ein: Freigabe und Schreibrecht dort (LLH-2525).
+          einlesen={
+            darfSchreiben &&
+            personalFrei &&
+            darfZielmodulSchreiben(einsatz, 'personal', freigabenQuery.data)
+          }
           werkzeuge={
             <>
               {/* „Druckansicht“ und „Excel“ stehen im Seitenkopf (LLH-1836); ihr Fehler hier. */}
