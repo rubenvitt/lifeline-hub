@@ -250,6 +250,7 @@ mod tests {
                     "module:meldungen:record",
                     "module:chat:record",
                     "module:etb:record",
+                    "module:dokumente:record",
                 ],
             ),
         )

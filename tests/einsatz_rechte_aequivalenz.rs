@@ -28,8 +28,8 @@ fn eingefrorene_tabelle_der_alten_antworten() {
         }
     }
     assert_eq!(geprueft, ERWARTET.len());
-    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 3 record + 12 Einsatzrechte.
-    assert_eq!(ERWARTET.len(), 4 * 47);
+    // Jede Rolle deckt den ganzen Katalog ab: 32 write + 4 record + 12 Einsatzrechte.
+    assert_eq!(ERWARTET.len(), 4 * 48);
 }
 
 const ERWARTET: &[(&str, &str, bool)] = &[
@@ -40,6 +40,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("einsatzleitung", "module:auftraege:write", true),
     ("einsatzleitung", "module:lagebesprechung:write", true),
     ("einsatzleitung", "module:dokumente:write", true),
+    ("einsatzleitung", "module:dokumente:record", true),
     ("einsatzleitung", "module:kraefteuebersicht:write", true),
     ("einsatzleitung", "module:einheiten:write", true),
     ("einsatzleitung", "module:personal:write", true),
@@ -87,6 +88,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("fuehrungspersonal", "module:auftraege:write", true),
     ("fuehrungspersonal", "module:lagebesprechung:write", true),
     ("fuehrungspersonal", "module:dokumente:write", true),
+    ("fuehrungspersonal", "module:dokumente:record", true),
     ("fuehrungspersonal", "module:kraefteuebersicht:write", true),
     ("fuehrungspersonal", "module:einheiten:write", true),
     ("fuehrungspersonal", "module:personal:write", true),
@@ -138,6 +140,8 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("mitarbeit", "module:auftraege:write", false),
     ("mitarbeit", "module:lagebesprechung:write", false),
     ("mitarbeit", "module:dokumente:write", false),
+    // Dokumenten-Eingang (LLH-2292): die Mitarbeit legte schon vor LLH-2282 Dateien hinein.
+    ("mitarbeit", "module:dokumente:record", true),
     ("mitarbeit", "module:kraefteuebersicht:write", false),
     ("mitarbeit", "module:einheiten:write", false),
     ("mitarbeit", "module:personal:write", false),
@@ -185,6 +189,7 @@ const ERWARTET: &[(&str, &str, bool)] = &[
     ("beobachter", "module:auftraege:write", false),
     ("beobachter", "module:lagebesprechung:write", false),
     ("beobachter", "module:dokumente:write", false),
+    ("beobachter", "module:dokumente:record", false),
     ("beobachter", "module:kraefteuebersicht:write", false),
     ("beobachter", "module:einheiten:write", false),
     ("beobachter", "module:personal:write", false),

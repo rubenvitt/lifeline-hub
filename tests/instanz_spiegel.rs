@@ -2861,6 +2861,7 @@ async fn aelteres_gegenueber_bekommt_die_grundstufe_ohne_rechtespalten() {
             "module:meldungen:record",
             "module:chat:record",
             "module:etb:record",
+            "module:dokumente:record",
             "module:lagekarte:write",
         ],
     )
@@ -2877,6 +2878,7 @@ async fn aelteres_gegenueber_bekommt_die_grundstufe_ohne_rechtespalten() {
         "module:chat:record".to_string(),
         "module:etb:record".to_string(),
         "module:meldungen:record".to_string(),
+        "module:dokumente:record".to_string(),
     ];
     erwartet.sort();
     let mut gelesen = meine_rechte(&hub, s, &erika).await;

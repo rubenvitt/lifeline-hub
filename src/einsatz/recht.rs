@@ -332,22 +332,23 @@ mod tests {
     fn mitgelieferte_rollen_entsprechen_der_tabelle() {
         // Einsatzleitung: alles.
         let el = mitgeliefert(EinsatzRolle::Einsatzleitung);
-        assert_eq!(zaehle(&el), (32, 3, 12));
+        assert_eq!(zaehle(&el), (32, 4, 12));
 
         // Führungspersonal: alle Modul-write (+ record), Bearbeiten, Führung.
         let fp = mitgeliefert(EinsatzRolle::Fuehrungspersonal);
-        assert_eq!(zaehle(&fp), (32, 3, 2));
+        assert_eq!(zaehle(&fp), (32, 4, 2));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Edit));
         assert!(fp.hat_einsatzrecht(EinsatzRecht::Leadership));
         assert!(!fp.hat_einsatzrecht(EinsatzRecht::Members));
 
-        // Mitarbeit: nur erfassen in Meldungen, Chat, ETB.
+        // Mitarbeit: nur erfassen in Meldungen, Chat, ETB und Dokumente (Eingang, LLH-2292).
         let ma = mitgeliefert(EinsatzRolle::Mitarbeit);
         assert_eq!(ma.keys(), {
             let mut k = keys(&[
                 "module:meldungen:record",
                 "module:chat:record",
                 "module:etb:record",
+                "module:dokumente:record",
             ]);
             k.sort_by_key(|s| Recht::parse(s));
             k
