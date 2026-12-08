@@ -56,6 +56,7 @@ use crate::live::{LiveEvent, LiveHub};
 use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use std::time::Duration;
+use tracing::Instrument as _;
 
 /// Pollintervall des Purge-Schedulers (10 Minuten — Aufbewahrung ist tagesgenau,
 /// kein Sekunden-Druck wie bei Erinnerungen).
@@ -540,17 +541,22 @@ pub fn starte_purge_scheduler(pool: SqlitePool, live: LiveHub) {
         let mut rueckschrieb_ausstehend = true;
         loop {
             ticker.tick().await;
-            let durchgelaufen = takt(async {
-                // Klartext-Zwischendateien eines abgebrochenen Archivbaus (LLH-1494): außer
-                // diesem Task baut niemand Archive, also gehört zwischen zwei Läufen jede
-                // vorhandene zu einem toten Bau; die eines Einspielens erst nach einigen Stunden.
-                super::archiv::zwischendateien_aufraeumen(&pool).await;
-                let (_, luecken) =
-                    tick_mit_luecken(&pool, &live, Utc::now(), &mut rueckschrieb_ausstehend).await;
-                if !luecken.is_empty() {
-                    tracing::error!("{}", crate::etb::nachlauf::melde(&luecken));
+            let durchgelaufen = takt(
+                async {
+                    // Klartext-Zwischendateien eines abgebrochenen Archivbaus (LLH-1494): außer
+                    // diesem Task baut niemand Archive, also gehört zwischen zwei Läufen jede
+                    // vorhandene zu einem toten Bau; die eines Einspielens erst nach einigen Stunden.
+                    super::archiv::zwischendateien_aufraeumen(&pool).await;
+                    let (_, luecken) =
+                        tick_mit_luecken(&pool, &live, Utc::now(), &mut rueckschrieb_ausstehend)
+                            .await;
+                    if !luecken.is_empty() {
+                        tracing::error!("{}", crate::etb::nachlauf::melde(&luecken));
+                    }
                 }
-            })
+                // Je Lauf ein eigener Trace (LLH-2522).
+                .instrument(tracing::info_span!(parent: None, "lauf", otel.name = "Aufbewahrung")),
+            )
             .await;
             // Die Panik kann zwischen einer Schwärzung und ihrem Rückschrieb gelegen haben.
             if !durchgelaufen {

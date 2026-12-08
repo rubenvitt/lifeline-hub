@@ -1,0 +1,28 @@
+[package]
+name = "lifeline-telemetry"
+version = "0.1.0"
+edition = "2021"
+description = "Logs und Traces (OpenTelemetry) für lifeline-hub und karten-service (LLH-2522)"
+publish = false
+
+# Ohne `OTEL_EXPORTER_OTLP_ENDPOINT` baut `init` nur das Log wie bisher: kein Exporter, kein
+# Thread, kein Netz (Installationen ohne Collector). Alle Crates ohne Vorgabe-Features: keine
+# Metriken und Logs über OTLP, kein gRPC, keine internen Logs des SDK (die meldeten einen
+# ausgefallenen Collector alle paar Sekunden ins Journal).
+[dependencies]
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+# OTLP über HTTP/protobuf (`/v1/traces`). Der blockierende reqwest-Client läuft im eigenen Thread
+# des Batch-Prozessors, nicht auf den Tokio-Workern; dasselbe reqwest 0.13 wie der Hub.
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
+# `HeaderInjector`/`HeaderExtractor` für `traceparent`; kommt über opentelemetry-otlp ohnehin mit.
+opentelemetry-http = { version = "0.33", default-features = false }
+tracing-opentelemetry = { version = "0.34", default-features = false }
+tracing = "0.1"
+tracing-core = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+http = "1"
+serde_json = "1"
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "testing"] }

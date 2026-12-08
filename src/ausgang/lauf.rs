@@ -18,6 +18,7 @@ use std::collections::HashSet;
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tracing::Instrument as _;
 
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
@@ -284,31 +285,39 @@ async fn takt(
         let (pool, rahmen, live) = (pool.clone(), rahmen.clone(), live.clone());
         let (zusteller, laufend, plaetze) = (zusteller.clone(), laufend.clone(), plaetze.clone());
         let gestartet = Instant::now();
-        handles.push(tokio::spawn(async move {
-            let id = zeile.id.clone();
-            let mut luecken = Vec::new();
-            if let Ok(_platz) = plaetze.acquire_owned().await {
-                let beginn =
-                    jetzt + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default();
-                let lauf = async {
-                    if abfrage {
-                        abfragen_one(&pool, &rahmen, &live, &zusteller, zeile, beginn).await
-                    } else {
-                        run_one(&pool, &rahmen, &live, &zusteller, zeile, beginn).await
+        handles.push(tokio::spawn(
+            async move {
+                let id = zeile.id.clone();
+                let mut luecken = Vec::new();
+                if let Ok(_platz) = plaetze.acquire_owned().await {
+                    let beginn =
+                        jetzt + chrono::Duration::from_std(gestartet.elapsed()).unwrap_or_default();
+                    let lauf = async {
+                        if abfrage {
+                            abfragen_one(&pool, &rahmen, &live, &zusteller, zeile, beginn).await
+                        } else {
+                            run_one(&pool, &rahmen, &live, &zusteller, zeile, beginn).await
+                        }
+                    };
+                    let (ergebnis, l) =
+                        nachlauf::klammer(&pool, AssertUnwindSafe(lauf).catch_unwind()).await;
+                    luecken = l;
+                    match ergebnis {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            tracing::error!(versand = %id, "Zustellung fehlgeschlagen: {e}")
+                        }
+                        Err(_) => tracing::error!(versand = %id, "Zustellung abgestürzt"),
                     }
-                };
-                let (ergebnis, l) =
-                    nachlauf::klammer(&pool, AssertUnwindSafe(lauf).catch_unwind()).await;
-                luecken = l;
-                match ergebnis {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => tracing::error!(versand = %id, "Zustellung fehlgeschlagen: {e}"),
-                    Err(_) => tracing::error!(versand = %id, "Zustellung abgestürzt"),
                 }
+                laufend.lock().expect("Merker nicht vergiftet").remove(&id);
+                luecken
             }
-            laufend.lock().expect("Merker nicht vergiftet").remove(&id);
-            luecken
-        }));
+            // Je Zustellung ein eigener Trace (LLH-2522).
+            .instrument(
+                tracing::info_span!(parent: None, "lauf", otel.name = "Ausgang-Zustellung"),
+            ),
+        ));
     }
     Ok(handles)
 }

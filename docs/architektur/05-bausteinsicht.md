@@ -1,6 +1,6 @@
 # 5. Bausteinsicht
 
-Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App in `src/helfer/review_zugang.rs`, LLH-2405; Heimat, Selbstanmeldung und Vermittlung Hub → ELW der Helfer-App in `src/helfer/geraet.rs` und `src/helfer/vermittlung`, LLH-2391 bis LLH-2396; Herkunftsprüfung schreibender Browseranfragen in `src/origin_check.rs`, LLH-2190; Push-Relais sieht Geräte-Token, LLH-2272; Ausgang per Threema Gateway, `adapter::threema` und `zusteller::threema`, LLH-2096; Ortung über eine Direktkopplung zweier ELW in `src/ortung/fern.rs`, LLH-2144; Meldungsvorschläge in `src/meldung`, LLH-2112; Ortung über den Hub in `src/ortung/fern.rs`, LLH-2119; Fax über sipgate und PDF des Ausgangs, LLH-2095; Aufträge an die Helfer-App, LLH-2111; Ausgang per Matrix, `adapter::matrix` und kanalneutraler Zusteller, LLH-2094; Ausgangskorb `src/ausgang` und Anbindung E-Mail, LLH-2093; Fahrzeugortung über den Positionsbaustein `src/ortung`, LLH-2091; Fremdebenen `src/karte_fremdebene`, LLH-2099; iOS-Helfer-App `ios/Helfer` mit Live-Aktivität, ADR-0101; Veranstaltungen-Abruf `src/veranstaltung_extern`, LLH-2097; iOS-Push `src/ios_push` und Push-Relais `push-relais`, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle `android`, LLH-1989; Adapter-Rahmen `src/adapter`, LLH-2017; iOS-Hülle `ios`, LLH-1978; Absturzbericht des Clients, LLH-1822; Einwurf-Zugang, LLH-1654; Lage für Maschinenzugänge, LLH-1638, mit dem entfallenen Lesezugang der Lagemonitore).
+Stand: 08.12.2026 (Log und Traces über `crates/lifeline-telemetry`, LLH-2522; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App in `src/helfer/review_zugang.rs`, LLH-2405; Heimat, Selbstanmeldung und Vermittlung Hub → ELW der Helfer-App in `src/helfer/geraet.rs` und `src/helfer/vermittlung`, LLH-2391 bis LLH-2396; Herkunftsprüfung schreibender Browseranfragen in `src/origin_check.rs`, LLH-2190; Push-Relais sieht Geräte-Token, LLH-2272; Ausgang per Threema Gateway, `adapter::threema` und `zusteller::threema`, LLH-2096; Ortung über eine Direktkopplung zweier ELW in `src/ortung/fern.rs`, LLH-2144; Meldungsvorschläge in `src/meldung`, LLH-2112; Ortung über den Hub in `src/ortung/fern.rs`, LLH-2119; Fax über sipgate und PDF des Ausgangs, LLH-2095; Aufträge an die Helfer-App, LLH-2111; Ausgang per Matrix, `adapter::matrix` und kanalneutraler Zusteller, LLH-2094; Ausgangskorb `src/ausgang` und Anbindung E-Mail, LLH-2093; Fahrzeugortung über den Positionsbaustein `src/ortung`, LLH-2091; Fremdebenen `src/karte_fremdebene`, LLH-2099; iOS-Helfer-App `ios/Helfer` mit Live-Aktivität, ADR-0101; Veranstaltungen-Abruf `src/veranstaltung_extern`, LLH-2097; iOS-Push `src/ios_push` und Push-Relais `push-relais`, LLH-1981; Schlüsselwechsel des Geheimnisspeichers, LLH-2025; Android-Hülle `android`, LLH-1989; Adapter-Rahmen `src/adapter`, LLH-2017; iOS-Hülle `ios`, LLH-1978; Absturzbericht des Clients, LLH-1822; Einwurf-Zugang, LLH-1654; Lage für Maschinenzugänge, LLH-1638, mit dem entfallenen Lesezugang der Lagemonitore).
 
 Dieses Kapitel nennt jeden Baustein des Repos mit einem Satz Zweck und seinen Schnittstellen.
 Der Wächter `scripts/check-architektur.sh` verlangt, dass jedes Modul unter `src/`, jedes
@@ -25,6 +25,7 @@ flowchart LR
   end
   katalog["crates/karten-katalog"]
   mclient["crates/lifeline-machine-client"]
+  telemetrie["crates/lifeline-telemetry"]
   fremd([Fremdsystem])
   ks["karten-service"]
   kb["karten-build"]
@@ -49,6 +50,8 @@ flowchart LR
   fremd -- "HTTPS /api/v1, signiert" --> hub
   fremd -.-|Referenz-Client| mclient
   hub -.-|Kommando zugang| mclient
+  hub -.-|Log und Traces| telemetrie
+  ks -.-|Log und Traces| telemetrie
 ```
 
 | Baustein | Verantwortung | Schnittstellen | Code |
@@ -63,13 +66,14 @@ flowchart LR
 | `karten-build` | Bau-zeitiges Erzeugen der Shortbread-MBTiles mit Planetiler, nie zur Laufzeit der App | `make tiles AREA=…`, `make validate` (`karten-build/README.md`) | `karten-build/` |
 | `crates/karten-katalog` | Geteilte Wire-Typen des Offline-Kartenkatalogs und der Bau-Jobs | Lib-Crate, Feature `schema` für den Typ-Codegen (`crates/karten-katalog/Cargo.toml`) | `crates/karten-katalog/src/lib.rs` |
 | `crates/lifeline-machine-client` | Referenz-Client des Maschinenzugangs: Code einlösen, Anfragen signieren, Antworten prüfen; absichtlich unabhängig vom Server | Lib-Crate, Feature `http` (`crates/lifeline-machine-client/Cargo.toml`); genutzt vom Kommando `lifeline-hub zugang` | `crates/lifeline-machine-client/src/lib.rs` |
+| `crates/lifeline-telemetry` | Log (Text oder JSON) und, nur mit `OTEL_EXPORTER_OTLP_ENDPOINT`, Traces per OTLP für `lifeline-hub` und `karten-service` | Lib-Crate: `init`, `set_parent_from_headers`, `propagation_headers`, `record_http_status` (`crates/lifeline-telemetry/src/lib.rs`) | `crates/lifeline-telemetry/src/lib.rs` |
 | `website` | Marketing-Seite und Anwenderdoku, eigenständig, nicht im Binary | Cloudflare Pages, liest `docs/anwender/kapitel/` | `website/` ([AGENTS.md](../../website/AGENTS.md)) |
 
 Belege: Der Release-Build bettet `frontend/dist` per `rust-embed` ein, der Debug-Build liest vom
 Dateisystem (`src/static_files.rs`); unbekannte Pfade ohne Dateiendung fallen auf `index.html`
 zurück, eingehängt als Router-Fallback in `src/app.rs`. Der Workspace umfasst `.`,
-`crates/karten-katalog`, `crates/lifeline-machine-client`, `karten-service`, `push-relais` und
-`src-tauri` (`Cargo.toml`). Die Kopplung an den
+`crates/karten-katalog`, `crates/lifeline-machine-client`, `crates/lifeline-telemetry`,
+`karten-service`, `push-relais` und `src-tauri` (`Cargo.toml`). Die Kopplung an den
 `karten-service` ist optional: ohne `LIFELINE_KARTEN_SERVICE_URL` und
 `LIFELINE_KARTEN_SERVICE_TOKEN` ist der Region-Bau aus (`src/config.rs`); die Proxy-Routen
 `/api/map/offline-maps/build|buildable-regions|build-status` stehen in `src/app.rs`. Der
@@ -534,6 +538,15 @@ dient Garage als S3-Speicher (`compose.yml`).
 Lib-Crate mit `OfflineKatalogEintrag` und den Job-Typen des Kartenbaus
 (`crates/karten-katalog/src/lib.rs`); `lifeline-hub` bindet es mit Feature `schema` für den
 Typ-Codegen ein, `karten-service` ohne (`Cargo.toml`, `karten-service/Cargo.toml`).
+
+### `crates/lifeline-telemetry`
+
+Lib-Crate für Log und Traces (`crates/lifeline-telemetry/src/lib.rs`, LLH-2522,
+[ADR-0169](entscheidungen/ADR-0169-traces-gehen-nur-mit-gesetztem-otlp-endpunkt-hinaus.md)):
+`init` richtet das Log ein und, nur mit Endpunkt, den OTLP-Export samt Fehler- und
+Datenbank-Spans; `set_parent_from_headers` und `propagation_headers` tragen `traceparent`.
+`lifeline-hub` (`src/main.rs`, `src/app.rs`, `src/routes/karte.rs`) und `karten-service`
+(`karten-service/src/main.rs`, `karten-service/src/api.rs`) binden es ein.
 
 ### `crates/lifeline-machine-client`
 

@@ -18,6 +18,7 @@ use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+use tracing::Instrument as _;
 
 /// Wartezeit nach dem Start, damit Start und erste Anfragen nicht mit dem Multi-GB-Download
 /// konkurrieren.
@@ -269,6 +270,8 @@ pub fn starte(karten_dir: PathBuf, config: KritisExtraktConfig) {
                 jetzt,
                 &mut fehlversuch,
             )
+            // Je Lauf ein eigener Trace (LLH-2522).
+            .instrument(tracing::info_span!(parent: None, "lauf", otel.name = "KRITIS-Import"))
             .await
             {
                 Ok(TickErgebnis::NichtFaellig) | Ok(TickErgebnis::Zurueckgestellt) => {}
