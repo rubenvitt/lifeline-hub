@@ -45,6 +45,7 @@ die Karten deckungsgleich.
 | Sichtungskategorie                                                                              | `SichtungsTag`                                                                                                                                   | `Sichtung`                         |
 | Zeitpunkt oder Dauer                                                                            | `anzeige/zeitDarstellung.ts`, Dauer `anzeige/dauer.ts` („Zeitdarstellung“, „Uhr, Dauer und Datenstand“)                                          | `Zeitdarstellung`                  |
 | Verlauf über die Zeit, Aufkommen je Stunde, Spannen bis jetzt                                   | Diagramm-Baukasten (`instrument/diagramm/`, „Diagramm-Baukasten“)                                                                                | `Diagramm`                         |
+| Wo ein Vorgang hängt (Phasen je Vorgang bis jetzt)                                              | `Wasserfall` aus dem Diagramm-Baukasten („Diagramm-Baukasten“)                                                                                   | `Wasserfall`                       |
 | Funk- und Telefonverbindungen                                                                   | `VerbindungenAngabe`, `FunkUndTelefon`                                                                                                           | `Verbindungen`                     |
 | Taktisches Zeichen                                                                              | `EinsatzZeichen`                                                                                                                                 | `TaktischeZeichen`                 |
 | Verletzungen am Körper                                                                          | `Koerperschema`                                                                                                                                  | `Koerperschema`                    |
@@ -126,6 +127,7 @@ die Karten deckungsgleich.
 - **Dashboard-Baukasten (Abschnitte, Gliederung, Strom)** (`components/DashboardListen/`, Gruppe Flächen)
 - **Tabelle: KatalogTabelle mit Suche, Spalten, Filtern und Zeilenmenü** (`components/Tabelle/`, Gruppe Daten)
 - **Diagramm-Baukasten (Säulen, Stufe, Spannenbalken, Ablesung)** (`components/Diagramm/`, Gruppe Daten)
+- **Vorgangs-Wasserfall (wo ein Vorgang hängt)** (`components/Wasserfall/`, Gruppe Daten)
 - **Zeitdarstellung (taktisch und Datum mit Uhrzeit)** (`components/Zeitdarstellung/`, Gruppe Daten)
 - **Zeiteingabe (Wert mit Schnellwahl, leer, unlesbar)** (`components/Zeiteingabe/`, Gruppe Formular)
 - **Ortsfeld (leer, verortet, nur Text; Kartenbild nur in der App)** (`components/Ortsfeld/`, Gruppe Formular)
@@ -366,6 +368,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Farben vom Aufrufer; eine Reihe ohne Legende trägt die Textfarbe, eine offene Spanne ist
   gestrichelt bis jetzt. Keine Bewegung beim Zeichnen (Entscheidung Ruben 02.12.2026); die
   Box druckt nicht. Ein Baustein, den zwei Diagramme brauchen, kommt hierher, nicht in die Seite.
+  Wo ein Vorgang hängt (eine Zeile je Vorgang, Spanne je Phase), zeigt `Wasserfall`:
+  Phasen aus Zeitstempeln über `phasenNachStand` (`wasserfallKern`), Farben je Phase aus
+  `vorgangsPhaseFarbe` (ordinal Blau, kein Rot), „offen“ als Wort ohne Statusfarbe.
 - **Rollen der Übersichten**: der Überblick sagt, was zu tun ist (Startliste eines neuen Einsatzes, nächste
   Marken, offene Vorgänge samt Aufträgen und Meldungen, Abschnitte, Entscheidungen; ohne
   Kennzahlenband), das Lagebild, was los ist (Betroffene, Kräfte, Vermisste, Gefahren,

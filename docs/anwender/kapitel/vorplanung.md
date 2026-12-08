@@ -121,22 +121,42 @@ Planung“ führt zur Planung zurück.
 
 ### Eine Planung in einen Einsatz übernehmen
 
+Eine Planung geht immer in einen neuen Einsatz; einen laufenden Einsatz bietet die Übernahme nicht
+an. Gehört der Plan doch in einen Einsatz, der schon läuft, kommt er von dort aus hinein: die
+Excel-Mappe der Planung herunterladen und ihr Blatt „Austausch“ in der Ablösung des Einsatzes
+einlesen (Kapitel [Ablösung](abloesung.md), „Einen Schichtplan einlesen“). Die Planung bleibt dabei
+beschreibbar.
+
 1. In der Planung oben rechts „In Einsatz übernehmen“ wählen.
-2. Das Ziel wählen: „Neuer Einsatz“, wahlweise mit einer Einsatz-Vorlage, oder „Laufender
-   Einsatz“ und darunter den Einsatz. Ein neuer Einsatz trägt Bezeichnung, Einsatzart und Ort der
-   Planung, beginnt mit der Übernahme und wird von der Person geleitet, die übernimmt. Zur Wahl
-   stehen nur laufende Einsätze, in denen man schreiben darf; eine Übung trägt dort die violette
-   Marke „ÜBUNG“.
+2. Unter „Neuer Einsatz“ steht, was der Einsatz von der Planung trägt: Bezeichnung, Einsatzart und
+   Ort. Wahlweise eine „Einsatz-Vorlage“ wählen. Der Einsatz beginnt mit der Übernahme und wird
+   von der Person geleitet, die übernimmt.
 3. Die Vorschau zeigt, was entsteht („1 Einheit neu“, „4 Schichten neu“ …), je Posten und Person
    das Ziel mit „Gefunden“, „Unsicher“ oder „Neu“ und darunter Fehler und Hinweise. Über die
-   Auswahl einer Zeile lässt sich ein Posten einer anderen Einheit oder UHS zuordnen oder neu
-   anlegen und eine Person einer anderen zuordnen; die Vorschau rechnet danach neu.
-4. „Übernehmen“ schreibt alles auf einmal. Bei Fehlern in der Vorschau, in einem laufenden Einsatz
-   auch ohne jede Änderung, bleibt der Knopf gesperrt und nennt den Grund. Hat jemand die Planung
-   geändert, seit die Vorschau steht, wird nichts übernommen: der Dialog meldet „Planung geändert,
-   Vorschau neu geladen“ und zeigt die Vorschau des neuen Stands, die man dann übernimmt.
+   Auswahl einer Zeile lässt sich ein Posten anders anlegen und eine Person einer anderen
+   zuordnen; die Vorschau rechnet danach neu.
+4. „Übernehmen“ legt den Einsatz an und schreibt alles auf einmal. Bei Fehlern in der Vorschau
+   bleibt der Knopf gesperrt und nennt den Grund. Hat jemand die Planung geändert, seit die Vorschau
+   steht, wird nichts übernommen: der Dialog meldet „Planung geändert, Vorschau neu geladen“ und
+   zeigt die Vorschau des neuen Stands, die man dann übernimmt.
 5. Nach der Übernahme führt „Zum Schichtplan des Einsatzes“ in die Ablösung des Einsatzes, Ansicht
    „Schichtplan“.
+
+### Eine Planung kopieren
+
+Für die nächste Veranstaltung gleicher Art oder nach einer Übernahme in den falschen Einsatz.
+
+1. In der Planung oben rechts das Menü ⋮ öffnen und „Als Kopie anlegen“ wählen. Das geht auch bei
+   einer übernommenen Planung.
+2. Die Bezeichnung steht schon da („Stadtfest (Kopie)“), bei Bedarf ändern.
+3. Unter „Erster Tag“ den Tag wählen, an dem die Kopie beginnt. Zeitraum, Blöcke und Ablauf rücken
+   um ganze Tage dorthin, die Uhrzeiten bleiben, auch über eine Zeitumstellung hinweg. Bleibt der Tag
+   stehen, behält die Kopie alle Zeiten.
+4. „Anlegen“ wählen. Die Kopie öffnet sich.
+
+Die Kopie bringt alles mit: Kopf mit Grenzwerten, Posten, Blöcke, Helfer mit ihren Einteilungen und
+den Ablauf. Sie ist nie übernommen, also wieder bearbeitbar und übernehmbar. Die Quelle bleibt
+unverändert.
 
 ### Eine Planung löschen
 
@@ -173,15 +193,12 @@ Einlesen derselben Mappe ändert dort nichts mehr.
 
 ### Was die Übernahme anlegt
 
-Jeder Posten wird eine Einheit oder eine UHS im Einsatz, auch einer ohne Block; in einem laufenden Einsatz schlägt die
-Vorschau eine vorhandene Einheit oder UHS gleichen Namens vor. Ein Posten aus einer
+Jeder Posten wird eine Einheit oder eine UHS im Einsatz, auch einer ohne Block. Ein Posten aus einer
 Einheitenvorlage wird eine Einheit nach dieser Vorlage, ein Posten mit Stamm-Fahrzeug eine Einheit
 ohne das Fahrzeug: disponiert wird es nicht, die Vorschau nennt es als Hinweis „Stamm-Fahrzeug
-nicht disponiert“. Fehlt dem Einsatz der Abschnitt eines Postens, der neu angelegt wird, entsteht
-er mit, im neuen wie im laufenden Einsatz; die Vorschau nennt ihn unter „Neue Abschnitte“ und
-markiert die Posten darin mit „neu“. Ein vorhandener Abschnitt wird über Name oder Kurzbezeichnung
-gefunden, ohne Groß- und Kleinschreibung. Trifft der Posten eine vorhandene Einheit oder UHS,
-bleibt sie, wo sie ist, und es entsteht kein Abschnitt. Ist das Modul Einsatzabschnitte für die
+nicht disponiert“. Der Abschnitt eines Postens entsteht im Einsatz mit; die Vorschau nennt ihn unter „Neue
+Abschnitte“ und markiert die Posten darin mit „neu“. Posten mit demselben Abschnitt, auch in
+anderer Groß- und Kleinschreibung, kommen in einen gemeinsamen. Ist das Modul Einsatzabschnitte für die
 übernehmende Person nicht freigegeben oder passt der Text auf mehrere Abschnitte, bleibt ein Hinweis
 stehen, und die Einheit kommt ohne Abschnitt.
 Stamm-Personal kommt als feste Zuordnung in den Plan; wer inzwischen außer Dienst ist, macht die
@@ -190,9 +207,7 @@ werden Helfer im Plan des Einsatzes mit der Herkunft „vorplanung“. Jeder Blo
 und Qualifikationssoll aus der Planung mit; ein Block ohne Soll bleibt auch im Einsatz ohne. Die
 Grenzwerte der Planung gelten im Einsatz, solange er keine eigenen
 hat. Die Programmpunkte der Planung kommen in den Ablauf des Einsatzes, auch solche, deren Zeit
-schon vorbei ist. Hat ein laufender Einsatz schon einen Punkt mit derselben Bezeichnung zur
-selben Zeit, zählt die Vorschau ihn als „vorhanden“ und legt ihn nicht noch einmal an. Hätte der
-Einsatz danach mehr als 50 Programmpunkte, nennt die Vorschau das als Fehler. Niemand wird alarmiert oder disponiert, und niemand ist damit schon im Einsatz: wer im Plan
+schon vorbei ist. Niemand wird alarmiert oder disponiert, und niemand ist damit schon im Einsatz: wer im Plan
 steht, kommt wie bei jeder Schicht erst mit dem Wechsel in den Einsatz (Kapitel
 [Ablösung](abloesung.md)). Das ETB des Einsatzes vermerkt „Planung „…“ übernommen“ mit der
 Zählung.
@@ -208,6 +223,10 @@ Einsatz später eine andere Nummer, etwa bei einem Führungswechsel, steht dort 
 weiter, und die Löschfrist bleibt dieselbe. Wird der Einsatz später endgültig gelöscht, führt der
 Link ins Leere, und es bleibt die Nummer, die er zuletzt trug.
 
+Ging die Übernahme in den falschen Einsatz, gibt es keinen Rückweg in der Planung selbst. Dann den
+falschen Einsatz abschließen oder löschen, die Planung mit „Als Kopie anlegen“ kopieren und die Kopie
+übernehmen (Abschnitt „Eine Planung kopieren“).
+
 ### Aufbewahrung
 
 Eine Planung wird 90 Tage nach ihrem Ende gelöscht. Ab 14 Tagen vorher nennt die Liste den Tag:
@@ -216,10 +235,8 @@ Eine Planung wird 90 Tage nach ihrem Ende gelöscht. Ab 14 Tagen vorher nennt di
 ### Rechte, Live-Stand und ohne Netz
 
 Lesen und schreiben dürfen nur der System-Admin und die Führungskräfte der Organisation; allen
-anderen fehlt „Planungen“ in der Kopfleiste, und der Server lehnt ab. Übernehmen in einen
-laufenden Einsatz verlangt dort zusätzlich das Schreibrecht (Einsatzverwaltung oder
-Führungspersonal) und die Module Ablösung und Personal; neue Einheiten und UHS verlangen ihre
-Module. Sind Ablösung oder Personal im neuen Einsatz nicht freigegeben, etwa weil die gewählte
+anderen fehlt „Planungen“ in der Kopfleiste, und der Server lehnt ab. Neue Einheiten und UHS
+verlangen im neuen Einsatz ihre Module. Sind Ablösung oder Personal dort nicht freigegeben, etwa weil die gewählte
 Einsatz-Vorlage oder die Organisation sie ausblendet, lehnt der Server die Übernahme ab. Planungen einer anderen
 Organisation gibt es für niemanden. Was jemand an einer Planung ändert, sehen alle, die sie offen
 haben, ohne neu zu laden. Blöcke stehen sofort in ihrer Zeile, sofern die Zeile schon zu sehen ist; neue, entfallene und umsortierte

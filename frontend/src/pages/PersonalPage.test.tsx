@@ -637,6 +637,48 @@ describe('PersonalPage', () => {
     await waitFor(() => expect(reaktiviert).toBe(20));
   });
 
+  /**
+   * LLH-2325: Solange die Frist läuft und ich selbst entlassen habe, steht an der Zeile
+   * „Rückgängig“ statt „Erneut disponieren“, der Block klappt dafür auf; was die Rücknahme
+   * ausgelassen hat, steht über der Seite.
+   */
+  it('bietet „Rückgängig“ an der eigenen Zeile im Block, solange die Frist läuft (LLH-2325)', async () => {
+    let body: string | null = null;
+    server.use(
+      http.post('/api/incidents/7/personnel/20/stand-down/undo', async ({ request }) => {
+        body = await request.text();
+        return HttpResponse.json({
+          personal: { ...disponiert[0], id: 20, name: 'Anna Alt' },
+          ausgelassen: [{ bezeichnung: 'Führung von «Zug 1»', grund: 'inzwischen anders besetzt' }],
+        });
+      }),
+    );
+    const bis = new Date(Date.now() + 5 * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+    render(einsatz(), disponiert, [
+      {
+        ...disponiert[0],
+        id: 20,
+        name: 'Anna Alt',
+        einheit_id: null,
+        fahrzeug_id: null,
+        beendet_at: '2026-05-26 12:00:00',
+        beendet_als: 'entlassen',
+        beendet_von: admin.id,
+        ruecknahme_bis: bis,
+      },
+    ]);
+    const kopf = await screen.findByRole('button', { name: /Entlassen \(1\)/ });
+    await waitFor(() => expect(kopf).toHaveAttribute('aria-expanded', 'true'));
+    expect(screen.queryByRole('button', { name: 'Erneut disponieren: Anna Alt' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig: Anna Alt' }));
+    await waitFor(() => expect(body).toBe(''));
+    expect(
+      await screen.findByText(
+        'Anna Alt zurück, ohne: Führung von «Zug 1» (inzwischen anders besetzt)',
+      ),
+    ).toBeVisible();
+  });
+
   // LLH-1675: Am Spiegel fehlten die Knöpfe ohne Grund auf der Seite.
   it('am Spiegel nennt die Seite die führende Instanz', async () => {
     const { container } = render(

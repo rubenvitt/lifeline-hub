@@ -11,7 +11,11 @@ import { legeBrAn, listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
-import { darfImEinsatzSchreiben, darfZielmodulSchreiben } from '../einsatz/schreibrecht';
+import {
+  darfImEinsatzSchreiben,
+  darfZielmodulSchreiben,
+  hatModulrecht,
+} from '../einsatz/schreibrecht';
 import {
   MODUL_EINHEITEN_GESPERRT,
   MODUL_MATERIAL_GESPERRT,
@@ -71,6 +75,8 @@ import type { KartenFormular, StellenVerweis } from '../nachforderungen/Nachford
 import MaterialUebernahmeModal from '../nachforderungen/MaterialUebernahmeModal';
 import PostenZuordnenModal from '../nachforderungen/PostenZuordnenModal';
 import EinheitUebernahmeModal from '../nachforderungen/EinheitUebernahmeModal';
+import EintreffenModal from '../nachforderungen/EintreffenModal';
+import { ortVorbelegung } from '../nachforderungen/verbleib';
 import {
   einheitenBody,
   einheitVorschlaege,
@@ -83,7 +89,7 @@ import {
 } from '../nachforderungen/materialUebernahme';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { useAdressAenderung, useLinkAuftrag } from '../routing/useLinkAuftrag';
-import { useAdressWahl } from '../routing/useAdressWert';
+import { useAdressWahl, useAdressWert } from '../routing/useAdressWert';
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import EinsatzSeite from '../components/EinsatzSeite';
@@ -102,6 +108,7 @@ import {
   NACHFORDERUNG_PERSON_PARAM,
   NACHFORDERUNG_ZIEL_BR_PARAM,
   NACHFORDERUNGEN_NUR_ERLAUBT,
+  NACHFORDERUNGEN_SICHT_ERLAUBT,
   NACHFORDERUNG_VORBELEGUNG_PARAMS,
   betreuungsstellePfad,
   parseNachforderungBezug,
@@ -112,13 +119,16 @@ import {
   parseNachforderungVorbelegung,
   type NachforderungVorbelegung,
 } from '../routing/deeplinks';
-import { Filterhinweis, Paneel, useRollen } from '../components/instrument';
+import { Filterhinweis, Paneel, Segmentleiste, useRollen } from '../components/instrument';
+import NachforderungVerlauf from '../nachforderungen/NachforderungVerlauf';
 import { Select } from '../components/Select';
 import { flaeche } from '../theme/tokens';
 
 /** Stabile Leerlisten für den Dialog (`memo`, Muster der Karten). */
 const KEINE_EINHEITEN: never[] = [];
 const KEINE_TYPEN: never[] = [];
+const KEINE_RAEUME: never[] = [];
+const KEINE_ABSCHNITTE: never[] = [];
 
 export default function NachforderungenPage() {
   const { id } = useParams();
@@ -169,6 +179,8 @@ export default function NachforderungenPage() {
   // (LLH-2428, ADR-0161): die Regel des Zählers (`istUeberfaellig`). Neben „für Stelle“ wirken
   // beide; das Zurücksetzen löscht beide in einem Zug.
   const [nur, setNur] = useAdressWahl('nur', NACHFORDERUNGEN_NUR_ERLAUBT);
+  // Board oder Vorgangs-Wasserfall (LLH-2360); Ansicht in der Adresse (LLH-1826).
+  const [sicht, setSicht] = useAdressWert('sicht', NACHFORDERUNGEN_SICHT_ERLAUBT, 'board');
   const aendereAdresse = useAdressAenderung();
   const filterZuruecksetzen = () =>
     aendereAdresse((naechste) => {
@@ -262,6 +274,8 @@ export default function NachforderungenPage() {
    * Schlüssel wie die Einheitenliste, live über `einheit`.
    */
   const [einheitUebernahme, setEinheitUebernahme] = useState<Nachforderung | null>(null);
+  /** Dialog „Eintreffen“ (LLH-2296): Kennung der Nachforderung, `null` = zu. */
+  const [eintreffenId, setEintreffenId] = useState<number | null>(null);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
   const needsEinheiten =
     einheitUebernahme != null ||
@@ -391,12 +405,17 @@ export default function NachforderungenPage() {
   const raeumeQuery = useQuery({
     queryKey: einsatzKeys.br(einsatzId),
     queryFn: () => listeBr(einsatzId),
-    enabled: raeumeFrei && (formOffen || bearbeitet || kartenMitRaum),
+    // Auch für den Verbleib bzw. Ort beim Übernehmen (LLH-2296).
+    enabled:
+      raeumeFrei &&
+      (formOffen || bearbeitet || kartenMitRaum || einheitUebernahme != null || uebernahme != null),
   });
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),
     queryFn: () => listeAbschnitte(einsatzId),
-    enabled: abschnitteFrei && (formOffen || bearbeitet || kartenMitAbschnitt),
+    enabled:
+      abschnitteFrei &&
+      (formOffen || bearbeitet || kartenMitAbschnitt || einheitUebernahme != null),
   });
   const raeume = raeumeFrei ? raeumeQuery.data : undefined;
   const abschnitte = abschnitteFrei ? abschnitteQuery.data : undefined;
@@ -792,6 +811,7 @@ export default function NachforderungenPage() {
     },
     [einsatzId, qc],
   );
+  const onEintreffen = useCallback((nfId: number) => setEintreffenId(nfId), []);
   const onStatus = useCallback((nfId: number, status: NachforderungStatus) => {
     const vorher = stand.current.alle?.find((n) => n.id === nfId)?.status;
     stand.current.statusMutation.mutate({ nfId, status, vorher });
@@ -999,6 +1019,7 @@ export default function NachforderungenPage() {
   const kartenProps = {
     darfSchreiben,
     onStatus,
+    onEintreffen,
     onAblehnen,
     onZurueckziehen,
     offenesFormular: wirksamesFormular,
@@ -1044,10 +1065,12 @@ export default function NachforderungenPage() {
   const einheitN = einheitUebernahme
     ? (nfQuery.data?.find((n) => n.id === einheitUebernahme.id) ?? einheitUebernahme)
     : null;
-  const einheitRaumName =
-    einheitN?.ziel_br_id != null
-      ? raeume?.find((r) => r.id === einheitN.ziel_br_id)?.bezeichnung
-      : undefined;
+  const eintreffenN =
+    eintreffenId != null ? (nfQuery.data?.find((n) => n.id === eintreffenId) ?? null) : null;
+  // Ort beim Übernehmen als Material: der Ziel-Raum, wenn er belegbar ist (LLH-2296).
+  const uebernahmeZielOrt = uebernahmeN
+    ? ortVorbelegung(uebernahmeN, { raeumeFrei, raeume: raeume ?? [] })
+    : undefined;
   /*
    * Nach einer Ablehnung lädt `onError` neu; die Karte kann dabei in die andere Ansicht wandern
    * (ein anderer Arbeitsplatz hat schon fortgeschaltet) oder in einer Stufe stehen, die gerade
@@ -1165,8 +1188,25 @@ export default function NachforderungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Nachforderung" />
-      {stellenOptionen.length > 0 && (
-        <div style={{ marginBottom: token.margin }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: token.marginSM,
+          marginBottom: token.margin,
+        }}
+      >
+        <Segmentleiste
+          beschriftung="Ansicht"
+          wert={sicht}
+          onWechsel={setSicht}
+          optionen={[
+            { wert: 'board', label: 'Board' },
+            { wert: 'verlauf', label: 'Verlauf' },
+          ]}
+        />
+        {stellenOptionen.length > 0 && (
           <div style={{ display: 'inline-grid', minWidth: 'var(--lfh-feld-schmal)' }}>
             <Select<number>
               aria-label="Für Stelle"
@@ -1177,8 +1217,8 @@ export default function NachforderungenPage() {
               onChange={(id) => setzeStelleFilter(id ?? null)}
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {(stelleFilter != null || nur != null) && (
         <div style={{ marginBottom: token.marginSM }}>
           <Filterhinweis
@@ -1193,7 +1233,10 @@ export default function NachforderungenPage() {
           />
         </div>
       )}
-      {nfQuery.isSuccess && (
+      {nfQuery.isSuccess && sicht === 'verlauf' && (
+        <NachforderungVerlauf einsatzId={einsatzId} liste={gefiltert} jetzt={jetzt} />
+      )}
+      {nfQuery.isSuccess && sicht === 'board' && (
         <NachforderungBoard
           stand={board}
           jetzt={jetzt}
@@ -1207,6 +1250,7 @@ export default function NachforderungenPage() {
             uebernahme != null ||
             zuordnen != null ||
             einheitUebernahme != null ||
+            eintreffenId != null ||
             wirksamesFormular != null
           }
           ansicht={ansicht}
@@ -1220,6 +1264,7 @@ export default function NachforderungenPage() {
         nachforderung={darfSchreiben ? uebernahmeN : null}
         ergaenzen={uebernahme?.ergaenzen ?? false}
         material={materialListe}
+        zielOrt={uebernahmeZielOrt}
         laeuft={uebernahmeMutation.isPending}
         speicherung={uebernahmeMutation}
         onUebernehmen={(werte) => {
@@ -1253,9 +1298,11 @@ export default function NachforderungenPage() {
         nachforderung={darfSchreiben && einheitenFrei && einheitGesperrt == null ? einheitN : null}
         einheiten={einheitenListe ?? KEINE_EINHEITEN}
         typen={typenQuery.data ?? KEINE_TYPEN}
-        raumName={einheitRaumName}
-        // Eintragen in den Raum schreibt dort (LLH-2525, `einsatz_einheit::aus_nachforderung`).
-        raumGesperrt={zielmodulGrund(einsatz, 'bereitstellungsraeume', freigaben)}
+        raeume={raeume ?? KEINE_RAEUME}
+        abschnitte={abschnitte ?? KEINE_ABSCHNITTE}
+        // Der Verbleib schreibt in Raum bzw. Abschnitt (LLH-2525, `einsatz_einheit::fordere_verbleib`).
+        raeumeFrei={raeumeFrei && hatModulrecht(einsatz, 'bereitstellungsraeume')}
+        abschnitteFrei={abschnitteFrei && hatModulrecht(einsatz, 'einsatzabschnitte')}
         laeuft={einheitMutation.isPending}
         speicherung={einheitMutation}
         onUebernehmen={(werte) => {
@@ -1263,6 +1310,15 @@ export default function NachforderungenPage() {
           return einheitMutation.mutateAsync({ n: einheitN, werte });
         }}
         onSchliessen={() => setEinheitUebernahme(null)}
+      />
+      <EintreffenModal
+        einsatzId={einsatzId}
+        nachforderung={darfSchreiben ? eintreffenN : null}
+        onSchliessen={() => setEintreffenId(null)}
+        onErledigt={(n) => {
+          zufluss.nachBenutzeraktion();
+          setFokusZiel(n.id);
+        }}
       />
       <Modal
         open={ablehnenId != null}

@@ -304,6 +304,11 @@ interface NachforderungKarteProps {
   jetzt?: number;
   darfSchreiben?: boolean;
   onStatus?: (id: number, status: NachforderungStatus) => void;
+  /**
+   * Öffnet den Dialog „Eintreffen“ der Seite (LLH-2296): „Eintreffen melden“ in „Unterwegs“ und
+   * als zweiter Knopf in „Zugesagt“. Ohne schaltet „Eintreffen melden“ direkt über `onStatus`.
+   */
+  onEintreffen?: (id: number) => void;
   onAblehnen?: (id: number) => void;
   /** Öffnet den Dialog „Zurückziehen“ der Seite (LLH-1097 D8). */
   onZurueckziehen?: (id: number) => void;
@@ -462,6 +467,7 @@ function NachforderungKarte({
   jetzt,
   darfSchreiben,
   onStatus,
+  onEintreffen,
   onAblehnen,
   onZurueckziehen,
   formular = null,
@@ -577,13 +583,31 @@ function NachforderungKarte({
           label: NACHFORDERUNG_HANDLUNG.zugesagt,
           onWahl: () => onFormular(n.id, 'zusage'),
         }
-      : next && onStatus
+      : next === 'eingetroffen' && onEintreffen
         ? {
             key: 'next',
-            label: NACHFORDERUNG_HANDLUNG[next],
-            onWahl: () => onStatus(n.id, next),
+            label: NACHFORDERUNG_HANDLUNG.eingetroffen,
+            onWahl: () => onEintreffen(n.id),
           }
-        : null;
+        : next && onStatus
+          ? {
+              key: 'next',
+              label: NACHFORDERUNG_HANDLUNG[next],
+              onWahl: () => onStatus(n.id, next),
+            }
+          : null;
+  /*
+   * „Eintreffen melden“ schon in „Zugesagt“ (LLH-2296, Frage 4): viele Kräfte melden keine Abfahrt.
+   * Zweiter Knopf neben „Abfahrt melden“; der Dialog schaltet direkt auf „Eingetroffen“.
+   */
+  const eintreffenAktion: KartenAktion | null =
+    offenSchreibbar && n.status === 'zugesagt' && onEintreffen
+      ? {
+          key: 'eintreffen',
+          label: NACHFORDERUNG_HANDLUNG.eingetroffen,
+          onWahl: () => onEintreffen(n.id),
+        }
+      : null;
   const menueAktionen: KartenAktion<MenueAktion>[] = offenSchreibbar
     ? menue.map((e) => ({ ...e, onWahl: () => waehle(e.key) }))
     : [];
@@ -647,6 +671,9 @@ function NachforderungKarte({
   const sendenAmEingetroffenen = eingetroffen && sendenEintrag ? sendenEintrag : null;
   const kartenAktionen: KartenAktion[] = [
     ...(fortschalten ? [{ ...fortschalten, ...(laeuft ? { gesperrt: true as const } : {}) }] : []),
+    ...(eintreffenAktion
+      ? [{ ...eintreffenAktion, ...(laeuft ? { gesperrt: true as const } : {}) }]
+      : []),
     ...[einheitAktion, materialAktion, zuordnenAktion].filter((a) => a != null),
     ...menueAktionen,
     ...(sendenAmEingetroffenen
@@ -679,6 +706,11 @@ function NachforderungKarte({
     fortschalten ? (
       <Button key="next" loading={laeuft} onClick={fortschalten.onWahl}>
         {fortschalten.label}
+      </Button>
+    ) : null,
+    eintreffenAktion ? (
+      <Button key="eintreffen" disabled={laeuft} onClick={eintreffenAktion.onWahl}>
+        {eintreffenAktion.label}
       </Button>
     ) : null,
     menueAktionen.length > 0 ? (

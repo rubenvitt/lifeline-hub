@@ -8,6 +8,7 @@ import type {
   PlanungBlockBody,
   PlanungBody,
   PlanungErzeugenBody,
+  PlanungKopierenBody,
   PlanungListeneintrag,
   PlanungPostenAendernBody,
   PlanungPostenBody,
@@ -41,6 +42,11 @@ export function loadPlanung(id: number): Promise<Planung> {
 /** Bezeichnung doppelt (ohne Groß und Klein) ist 409, Zeitraum über 366 Tage 400. */
 export function createPlanung(body: PlanungBody): Promise<Planung> {
   return apiSend<Planung>('/api/plans', 'POST', body);
+}
+
+/** „Als Kopie anlegen“ (LLH-2299): eine offene Planung mit allem, um ganze Tage verschoben. */
+export function copyPlanung(id: number, body: PlanungKopierenBody): Promise<Planung> {
+  return apiSend<Planung>(`${basis(id)}/copy`, 'POST', body);
 }
 
 export function updatePlanung(id: number, body: PlanungAendernBody): Promise<Planung> {

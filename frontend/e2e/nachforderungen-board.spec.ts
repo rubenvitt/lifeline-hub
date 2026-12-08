@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { dialogSteht } from './dialog-kern';
 import { anmeldenAlsAdmin } from './rollen-kern';
 
 /**
@@ -153,7 +154,12 @@ test('Eintreffen nach dem Neuladen über das Kartenmenü zurücknehmen (LLH-1539
   const unterwegs = () => spalte(page, 'unterwegs').locator(`[data-nachforderung-id="${pumpen}"]`);
   const eingetroffen = () =>
     spalte(page, 'eingetroffen').locator(`[data-nachforderung-id="${pumpen}"]`);
+  // „Eintreffen melden“ öffnet den Dialog (LLH-2296); „Nur melden“ setzt nur die Stufe.
   await unterwegs().getByRole('button', { name: 'Eintreffen melden' }).click();
+  const dialog = await dialogSteht(page, /^Eintreffen: /);
+  await dialog.getByRole('radio', { name: 'Nur melden' }).click();
+  await dialog.getByRole('button', { name: 'Eintreffen melden' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(eingetroffen()).toBeVisible();
 
   // Der Rückgängig-Hinweis ist nach dem Neuladen weg; der Weg an der Karte bleibt.

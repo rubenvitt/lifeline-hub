@@ -6,6 +6,7 @@ import type {
   Nachforderung,
 } from '../api/types';
 import { normalizeFunkrufname } from '../pages/bereitstellungsraum/eintreffenKern';
+import { verbleibFelder } from './verbleib';
 
 /**
  * Übernahme einer eingetroffenen Nachforderung als Einheiten (LLH-1383, design.md D3, D4, D9,
@@ -28,7 +29,8 @@ export interface EinheitUebernahmeWerte {
   /** Je Eintrag eine Einheit: ein Rufname, neu oder schon im Einsatz. */
   einheiten: string[];
   typ_id: number | null;
-  in_bereitstellungsraum: boolean;
+  /** Verbleib (LLH-2296): `einsatz`, `br:<id>` oder `abschnitt:<id>` (`eintreffen.ts`). */
+  verbleib: string;
 }
 
 /** Die Vergleichsform eines Namens wie am Server (`eintreffen::normalize`). */
@@ -175,6 +177,6 @@ export function einheitenBody(
       return e ? { einheit_id: e.id } : { name };
     }),
     ...(w.typ_id != null ? { typ_id: w.typ_id } : {}),
-    ...(w.in_bereitstellungsraum ? { in_bereitstellungsraum: true } : {}),
+    ...verbleibFelder(w.verbleib),
   };
 }

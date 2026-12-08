@@ -1,4 +1,4 @@
-import { Checkbox, Form, Typography } from 'antd';
+import { Form, Typography } from 'antd';
 import type { Rule } from 'antd/es/form';
 import { useEffect, useMemo, useRef } from 'react';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
@@ -16,6 +16,9 @@ import {
   type EinheitUebernahmeWerte,
 } from './einheitUebernahme';
 import { Feld } from '../components/instrument';
+import { verbleibVorbelegung } from './verbleib';
+import VerbleibFeld from './VerbleibFeld';
+import type { ZielAbschnitt, ZielRaum } from './zielVorschlaege';
 
 type NachforderungImDialog = Pick<
   Nachforderung,
@@ -28,6 +31,7 @@ type NachforderungImDialog = Pick<
   | 'material_ids'
   | 'zusage_rufnamen'
   | 'ziel_br_id'
+  | 'ziel_abschnitt_id'
 >;
 type EinheitImDialog = Pick<
   Einheit,
@@ -41,13 +45,12 @@ export interface EinheitUebernahmeModalProps {
   einheiten: readonly EinheitImDialog[];
   /** Der Katalog der Einheitstypen; leer, solange er lädt. */
   typen: readonly Pick<EinheitTyp, 'id' | 'label'>[];
-  /** Name des Bereitstellungsraums der Nachforderung, soweit bekannt. */
-  raumName?: string | null;
-  /**
-   * Grund, wenn der Haken gesperrt steht: Freigabe oder Schreibrecht Bereitstellungsräume fehlt
-   * (`zielmodulGrund`, LLH-2525). Fehlt = frei.
-   */
-  raumGesperrt?: string;
+  /** Räume und Abschnitte für „Verbleib“ (LLH-2296); leer, solange sie laden. */
+  raeume: readonly ZielRaum[];
+  abschnitte: readonly ZielAbschnitt[];
+  /** Module Bereitstellungsräume bzw. Einsatzabschnitte bedienbar; sonst gesperrt mit Grund. */
+  raeumeFrei: boolean;
+  abschnitteFrei: boolean;
   laeuft: boolean;
   speicherung: Speicherung;
   /** Lehnt bei Ablehnung ab (`mutateAsync`); der Dialog bleibt dann mit dem Grund offen. */
@@ -80,8 +83,8 @@ function einheitenRegeln(rest: number): Rule[] {
 
 /**
  * „Als Einheit übernehmen“ an einer eingetroffenen Nachforderung (LLH-1383, design.md D9) auf der
- * Erfassungs-Hülle. Drei Felder (Feldbudget Modal): Einheiten, Typ und, wenn das Ziel ein
- * Bereitstellungsraum ist, der Haken für die Buchung dort. Ein Eintrag, der einer Einheit im
+ * Erfassungs-Hülle. Drei Felder (Feldbudget Modal): Einheiten, Typ und der Verbleib (LLH-2296:
+ * Bereitstellungsraum, Abschnitt oder nur im Einsatz, vorbelegt mit dem Ziel). Ein Eintrag, der einer Einheit im
  * Einsatz gleicht, verknüpft sie; der Dialog nennt sie, bevor abgeschickt wird (D3).
  *
  * Vorbelegt wird beim Öffnen, nie bei einem Live-Abgleich: der überschriebe mitten im Tippen.
@@ -90,8 +93,10 @@ export default function EinheitUebernahmeModal({
   nachforderung,
   einheiten,
   typen,
-  raumName,
-  raumGesperrt,
+  raeume,
+  abschnitte,
+  raeumeFrei,
+  abschnitteFrei,
   laeuft,
   speicherung,
   onUebernehmen,
@@ -99,10 +104,14 @@ export default function EinheitUebernahmeModal({
 }: EinheitUebernahmeModalProps) {
   const [form] = Form.useForm<EinheitUebernahmeWerte>();
   // Stand in einer Ref: der Vorbeleg-Effekt hängt nur am Öffnen (Muster `MaterialUebernahmeModal`).
-  const stand = useRef({ nachforderung, einheiten, typen, raumGesperrt });
+  const verbleibKontext = useMemo(
+    () => ({ raeume, abschnitte, raeumeFrei, abschnitteFrei }),
+    [raeume, abschnitte, raeumeFrei, abschnitteFrei],
+  );
+  const stand = useRef({ nachforderung, einheiten, typen, verbleibKontext });
   useEffect(() => {
-    stand.current = { nachforderung, einheiten, typen, raumGesperrt };
-  }, [nachforderung, einheiten, typen, raumGesperrt]);
+    stand.current = { nachforderung, einheiten, typen, verbleibKontext };
+  }, [nachforderung, einheiten, typen, verbleibKontext]);
   const offenId = nachforderung?.id ?? null;
   useEffect(() => {
     const s = stand.current;
@@ -111,9 +120,15 @@ export default function EinheitUebernahmeModal({
     form.setFieldsValue({
       einheiten: einheitenVorbelegung(n, s.einheiten),
       typ_id: typVorbelegung(n, s.typen),
-      in_bereitstellungsraum: n.ziel_br_id != null && s.raumGesperrt == null,
+      verbleib: verbleibVorbelegung(n, s.verbleibKontext),
     });
   }, [offenId, form]);
+  // Räume und Abschnitte kommen evtl. erst nach dem Öffnen: nachtragen, solange unberührt.
+  useEffect(() => {
+    const n = stand.current.nachforderung;
+    if (offenId == null || !n || form.isFieldTouched('verbleib')) return;
+    form.setFieldValue('verbleib', verbleibVorbelegung(n, verbleibKontext));
+  }, [offenId, verbleibKontext, form]);
   // Der Typenkatalog kommt evtl. erst nach dem Öffnen: dann einmal nachtragen, solange leer.
   useEffect(() => {
     const n = stand.current.nachforderung;
@@ -141,11 +156,6 @@ export default function EinheitUebernahmeModal({
   const weitere = nachforderung ? isWeitereEinheit(nachforderung) : false;
   const rest = nachforderung ? restAnzahl(nachforderung) : 0;
   const art = nachforderung?.art.trim() ?? '';
-  // „In BR Nord eintragen“; ein Raum, der schon „BR …“ heißt, bekommt das Kürzel nicht doppelt.
-  const raum = raumName?.trim();
-  const raumEtikett = raum
-    ? `In ${/^br\b/i.test(raum) ? raum : `BR ${raum}`} eintragen`
-    : 'Im Bereitstellungsraum eintragen';
   return (
     <ErfassungsModal<EinheitUebernahmeWerte>
       offen={nachforderung != null}
@@ -190,11 +200,14 @@ export default function EinheitUebernahmeModal({
       <Feld label="Typ" name="typ_id">
         <Select<number | null> aria-label="Typ" allowClear options={typOptionen} />
       </Feld>
-      {nachforderung?.ziel_br_id != null && (
-        <Feld name="in_bereitstellungsraum" valuePropName="checked" extra={raumGesperrt}>
-          <Checkbox disabled={raumGesperrt != null}>{raumEtikett}</Checkbox>
-        </Feld>
-      )}
+      <Feld label="Verbleib" name="verbleib">
+        <VerbleibFeld
+          raeume={raeume}
+          abschnitte={abschnitte}
+          raeumeFrei={raeumeFrei}
+          abschnitteFrei={abschnitteFrei}
+        />
+      </Feld>
     </ErfassungsModal>
   );
 }

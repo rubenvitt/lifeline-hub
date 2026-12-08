@@ -95,6 +95,8 @@ const istEingeklappt = (stufe: NachforderungStatus): stufe is EingeklappteStufe 
 export interface BoardKartenProps {
   darfSchreiben?: boolean;
   onStatus?: (id: number, status: NachforderungStatus) => void;
+  /** Öffnet den Dialog „Eintreffen“ der Seite (LLH-2296). */
+  onEintreffen?: (id: number) => void;
   onAblehnen?: (id: number) => void;
   onZurueckziehen?: (id: number) => void;
   /** Das offene Formular der Seite (LLH-1097 D10): höchstens eines, an genau einer Karte. */
@@ -263,6 +265,7 @@ export default function NachforderungBoard({
             jetzt={jetzt}
             darfSchreiben={karten.darfSchreiben}
             onStatus={karten.onStatus}
+            onEintreffen={karten.onEintreffen}
             onAblehnen={karten.onAblehnen}
             onZurueckziehen={karten.onZurueckziehen}
             formular={formular}

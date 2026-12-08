@@ -113,7 +113,9 @@ vi.mock('../api/nachforderungen', () => ({
   legeNachforderungAn: (...a: unknown[]) => legeNachforderungAn(...a),
   setzeNachforderungStatus: (...a: unknown[]) => setzeNachforderungStatus(...a),
   lehneNachforderungAb: (...a: unknown[]) => lehneNachforderungAb(...a),
+  meldeEintreffen: (...a: unknown[]) => meldeEintreffen(...a),
 }));
+const meldeEintreffen = vi.fn();
 
 const nf = (over: Partial<Nachforderung> = {}): Nachforderung => ({
   id: 1,
@@ -323,9 +325,9 @@ describe('NachforderungenPage', () => {
   it.each([
     {
       fall: 'verknüpfte Einheit',
-      vorher: nf({ status: 'unterwegs', einheit_ids: [11] }),
-      knopf: 'Eintreffen melden',
-      nachher: nf({ status: 'eingetroffen', ist_offen: false, einheit_ids: [11] }),
+      vorher: nf({ status: 'zugesagt', einheit_ids: [11] }),
+      knopf: 'Abfahrt melden',
+      nachher: nf({ status: 'unterwegs', einheit_ids: [11] }),
     },
     {
       fall: 'am Raum gebucht, während die Karte stand',
@@ -700,6 +702,44 @@ describe('NachforderungenPage', () => {
     expect(screen.queryByRole('button', { name: /^Aktionen zu Nachforderung/ })).toBeNull();
   });
 
+  describe('Ansicht „Verlauf“ (LLH-2360)', () => {
+    it('zeigt je Nachforderung eine Zeile, der Name springt auf die Karte im Board', async () => {
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '2× RTW' })).toHaveAttribute(
+        'href',
+        nachforderungenPfad(1, { nachforderung: 1 }),
+      );
+      expect(document.querySelector('[data-lfh="board-spalte"]')).toBeNull();
+      expect(screen.getByRole('radio', { name: 'Verlauf' })).toBeChecked();
+    });
+
+    it('der Wechsel zurück aufs Board räumt die Ansicht aus der Adresse', async () => {
+      const nutzer = userEvent.setup({ delay: null });
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      await screen.findByRole('img', { name: /^Verlauf:/ });
+      await nutzer.click(screen.getByRole('radio', { name: 'Board' }));
+      expect(await screen.findByText('2 RTW zur Verstärkung')).toBeInTheDocument();
+      expect(stufeVon('2 RTW zur Verstärkung')).toBe('angefordert');
+      expect(screen.getByTestId('ort')).toHaveTextContent(/^\/einsaetze\/1\/nachforderungen$/);
+    });
+
+    it('eine vor mehr als 12 h eingetroffene fehlt im Verlauf', async () => {
+      listeNachforderungen.mockResolvedValue([
+        nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-11 20:00:00' }),
+        nf({ id: 2, art: 'KTW', anzahl: 1 }),
+      ]);
+      renderPage('/einsaetze/1/nachforderungen?sicht=verlauf');
+      expect(
+        await screen.findByRole('img', { name: 'Verlauf: 1 Nachforderung, davon 1 offen' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '2× RTW' })).toBeNull();
+      expect(screen.getByRole('link', { name: '1× KTW' })).toBeInTheDocument();
+    });
+  });
+
   describe('Vorbelegung per Deeplink (LFH-634)', () => {
     const vorbelegung = {
       art: 'Verpflegung',
@@ -1040,17 +1080,17 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
 
   /**
    * Nach der Ablehnung lädt die Seite neu (optimistische Sperre, 422): hat ein anderer Arbeitsplatz
-   * das Eintreffen schon gemeldet, ist die Karte weiter. Solange der Fokus im Board ist, hält die
+   * die Abfahrt schon gemeldet, ist die Karte weiter. „Eintreffen melden“ öffnet seit LLH-2296
+   * einen Dialog; der Fall steht darum an „Abfahrt melden“. Solange der Fokus im Board ist, hält die
    * Schleuse sie in ihrer Spalte, mit ihrer neuen Stufe und dem Grund an der Karte.
    */
-  const schonEingetroffen = () => {
-    const unterwegs = nf({ status: 'unterwegs', unterwegs_at: '2026-06-12 09:30:00' });
-    listeNachforderungen.mockResolvedValue([unterwegs]);
+  const schonUnterwegs = () => {
+    listeNachforderungen.mockResolvedValue([nf({ status: 'zugesagt' })]);
     setzeNachforderungStatus.mockImplementation(() => {
       listeNachforderungen.mockResolvedValue([
-        nf({ status: 'eingetroffen', ist_offen: false, eingetroffen_at: '2026-06-12 10:00:00' }),
+        nf({ status: 'unterwegs', unterwegs_at: '2026-06-12 09:30:00' }),
       ]);
-      return Promise.reject(new ApiError(422, 'Bereits eingetroffen gemeldet'));
+      return Promise.reject(new ApiError(422, 'Bereits unterwegs gemeldet'));
     });
   };
   const zeigeNeueOrdnung = async () => {
@@ -1063,22 +1103,20 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
   };
 
   it('Fortschalten abgelehnt, weil schon weiter: die gehaltene Karte nennt ihre Stufe und den Grund', async () => {
-    schonEingetroffen();
+    schonUnterwegs();
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen melden' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abfahrt melden' }));
 
     const k = karte('2 RTW zur Verstärkung');
-    expect(await within(k).findByText('Bereits eingetroffen gemeldet')).toHaveAttribute(
-      'data-fehler',
-    );
-    expect(stufeVon('2 RTW zur Verstärkung')).toBe('unterwegs');
-    expect(within(k).getByText('Eingetroffen', { selector: '[data-lfh="status"]' }));
+    expect(await within(k).findByText('Bereits unterwegs gemeldet')).toHaveAttribute('data-fehler');
+    expect(stufeVon('2 RTW zur Verstärkung')).toBe('zugesagt');
+    expect(within(k).getByText('Unterwegs', { selector: '[data-lfh="status"]' }));
     // Die neue Ordnung bietet der Sammelbanner an; danach steht die Karte mit ihrem Grund dort.
     await zeigeNeueOrdnung();
-    expect(stufeVon('2 RTW zur Verstärkung')).toBe('eingetroffen');
+    expect(stufeVon('2 RTW zur Verstärkung')).toBe('unterwegs');
     expect(
-      within(karte('2 RTW zur Verstärkung')).getByText('Bereits eingetroffen gemeldet'),
+      within(karte('2 RTW zur Verstärkung')).getByText('Bereits unterwegs gemeldet'),
     ).toHaveAttribute('data-fehler');
     expect(document.querySelector('[data-lfh="seiten-beschreibung"] [role="alert"]')).toBeNull();
   });
@@ -1086,24 +1124,24 @@ describe('NachforderungenPage — Speicherfehler am Ort (LFH-1077)', () => {
   /** Am Handy kann die Karte aus der gezeigten Stufe wandern: dann steht ihr Grund oben. */
   it('Fortschalten: steht die Karte in einer anderen Stufe als der gezeigten, steht ihr Grund im Seitenhinweis', async () => {
     setzeViewportBreite(390);
-    schonEingetroffen();
+    schonUnterwegs();
     renderPage();
     await screen.findByText('2 RTW zur Verstärkung');
-    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen melden' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abfahrt melden' }));
     await zeigeNeueOrdnung();
 
     await waitFor(() => expect(screen.queryByText('2 RTW zur Verstärkung')).toBeNull());
     const hinweis = await seitenHinweis();
     const grund = await within(hinweis).findByRole('alert');
-    expect(grund).toHaveTextContent('Bereits eingetroffen gemeldet');
+    expect(grund).toHaveTextContent('Bereits unterwegs gemeldet');
     // Der Titel nennt die Nachforderung: oben steht nicht mehr, welche Karte gemeint ist.
     expect(grund).toHaveTextContent('Status von „2× RTW — 2 RTW zur Verstärkung“ nicht geändert');
     expect(document.querySelectorAll('.ant-message-error')).toHaveLength(0);
 
     // In der Stufe, die die Karte zeigt, steht der Grund wieder an ihr, nicht doppelt oben.
-    await userEvent.click(screen.getByRole('tab', { name: 'Eingetroffen 1' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Unterwegs 1' }));
     expect(
-      await within(karte('2 RTW zur Verstärkung')).findByText('Bereits eingetroffen gemeldet'),
+      await within(karte('2 RTW zur Verstärkung')).findByText('Bereits unterwegs gemeldet'),
     ).toHaveAttribute('data-fehler');
     expect(document.querySelector('[data-lfh="seiten-beschreibung"] [role="alert"]')).toBeNull();
   });
@@ -1621,24 +1659,6 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
     expect(document.querySelector('[data-lfh="seiten-beschreibung"]')).toBeNull();
   });
-
-  it('Rücknahme nach Übernahme: der Grund steht im Seitenhinweis', async () => {
-    listeNachforderungen.mockResolvedValue([nf({ id: 4, status: 'unterwegs' })]);
-    setzeNachforderungStatus
-      .mockResolvedValueOnce(nf({ id: 4, status: 'eingetroffen' }))
-      .mockRejectedValueOnce(new ApiError(422, 'Aus der Nachforderung ist Material übernommen'));
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
-    const hinweis = await waitFor(() => {
-      const h = document.querySelector<HTMLElement>('[data-lfh="seiten-beschreibung"]');
-      expect(h).not.toBeNull();
-      return h as HTMLElement;
-    });
-    expect(await within(hinweis).findByRole('alert')).toHaveTextContent(
-      'Aus der Nachforderung ist Material übernommen',
-    );
-  });
 });
 
 describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
@@ -1677,7 +1697,10 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
         ]),
       ),
       http.get('/api/incidents/1/staging-areas', () =>
-        HttpResponse.json([{ id: 3, einsatz_id: 1, bezeichnung: 'Nord' }]),
+        HttpResponse.json([{ id: 3, einsatz_id: 1, bezeichnung: 'Nord', status: 'aktiv' }]),
+      ),
+      http.get('/api/incidents/1/sectors', () =>
+        HttpResponse.json([{ id: 8, einsatz_id: 1, name: 'Deich' }]),
       ),
       http.post('/api/incidents/1/units/from-resource-request', async ({ request }) => {
         koerper.push(await request.json());
@@ -1692,7 +1715,7 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
     ladeModulFreigaben.mockResolvedValue(freigabenFixture());
   });
 
-  it('übernimmt mit Ziel BR Nord: Rufnamen und Typ vorbelegt, Haken gesetzt, ein POST', async () => {
+  it('übernimmt mit Ziel BR Nord: Rufnamen, Typ und Verbleib vorbelegt, ein POST', async () => {
     listeNachforderungen.mockResolvedValue([rtw()]);
     const { koerper } = einheitServer(() => []);
     renderPage();
@@ -1702,8 +1725,8 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
     expect(within(dialog).getByText('83-1')).toBeInTheDocument();
     expect(within(dialog).getByText('83-2')).toBeInTheDocument();
     await within(dialog).findByText('RTW');
-    const haken = await within(dialog).findByRole('checkbox', { name: 'In BR Nord eintragen' });
-    expect(haken).toBeChecked();
+    // Verbleib vorbelegt mit dem Ziel-Raum (LLH-2296).
+    await within(dialog).findByText('Nord');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() =>
       expect(koerper).toEqual([
@@ -1711,7 +1734,7 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
           nachforderung_id: 4,
           einheiten: [{ name: '83-1' }, { name: '83-2' }],
           typ_id: 2,
-          in_bereitstellungsraum: true,
+          br_id: 3,
         },
       ]),
     );
@@ -1728,6 +1751,7 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
       await within(dialog).findByText('Schon im Einsatz, wird verknüpft: 83-1'),
     ).toBeInTheDocument();
     await within(dialog).findByText('RTW');
+    await within(dialog).findByText('Nord');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() =>
       expect(koerper).toEqual([
@@ -1735,7 +1759,7 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
           nachforderung_id: 4,
           einheiten: [{ einheit_id: 5 }],
           typ_id: 2,
-          in_bereitstellungsraum: true,
+          br_id: 3,
         },
       ]),
     );
@@ -1795,23 +1819,24 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
   });
 
   // Das Eintragen in den Raum schreibt dort (Server: Schreibrecht Bereitstellungsräume, LLH-2525).
-  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Haken gesperrt mit Grund, er geht nicht hinaus (LLH-2525)', async () => {
-    eigeneRolle(['module:nachforderungen:write', 'module:einheiten:write']);
+  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Verbleib ohne Raum, kein br_id (LLH-2525)', async () => {
+    eigeneRolle([
+      'module:nachforderungen:write',
+      'module:einheiten:write',
+      'module:einsatzabschnitte:write',
+    ]);
     listeNachforderungen.mockResolvedValue([rtw()]);
     const { koerper } = einheitServer(() => []);
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Als Einheit übernehmen' }));
     const dialog = await screen.findByRole('dialog');
-    const haken = await within(dialog).findByRole('checkbox', { name: /eintragen/ });
-    expect(haken).toBeDisabled();
-    expect(haken).not.toBeChecked();
-    expect(
-      within(dialog).getByText('ohne Schreibrecht in Bereitstellungsräume'),
-    ).toBeInTheDocument();
     await within(dialog).findByText('RTW');
+    // Nicht mit dem Ziel-Raum vorbelegt: der Raum ist ohne Recht nicht wählbar.
+    expect(within(dialog).queryByText('Nord')).toBeNull();
+    expect(within(dialog).getByText('Nur im Einsatz')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
     await waitFor(() => expect(koerper).toHaveLength(1));
-    expect(koerper[0]).not.toHaveProperty('in_bereitstellungsraum');
+    expect(koerper[0]).not.toHaveProperty('br_id');
   });
 });
 
@@ -2207,5 +2232,117 @@ describe('NachforderungenPage — Personenbezug (LLH-1573)', () => {
     await userEvent.click(within(bezug).getByRole('button', { name: 'Erneut laden' }));
     await waitFor(() => expect(bezug).toHaveTextContent(/^Für R-0*12 ›$/));
     expect(abrufe).toBe(2);
+  });
+});
+
+describe('NachforderungenPage — Eintreffen in einem Schritt (LLH-2296)', () => {
+  const rtw = (over: Partial<Nachforderung> = {}) =>
+    nf({
+      id: 4,
+      zusage_rufnamen: ['83-1', '83-2'],
+      ziel_br_id: 3,
+      zugesagt_at: '2026-06-12 09:10:00',
+      ...over,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ladeModulFreigaben.mockResolvedValue(freigabenFixture());
+    server.use(
+      http.get('/api/incidents/1/units', () => HttpResponse.json([])),
+      http.get('/api/unit-types', () =>
+        HttpResponse.json([
+          { id: 1, label: 'KTW', sortier: 1 },
+          { id: 2, label: 'RTW', sortier: 2 },
+        ]),
+      ),
+      http.get('/api/incidents/1/staging-areas', () =>
+        HttpResponse.json([{ id: 3, einsatz_id: 1, bezeichnung: 'Nord', status: 'aktiv' }]),
+      ),
+      http.get('/api/incidents/1/sectors', () =>
+        HttpResponse.json([{ id: 8, einsatz_id: 1, name: 'Deich' }]),
+      ),
+    );
+  });
+
+  it('„Eintreffen melden“ öffnet den Dialog: als Einheiten in den Ziel-Raum, ein Aufruf', async () => {
+    listeNachforderungen.mockResolvedValue([rtw({ status: 'unterwegs' })]);
+    meldeEintreffen.mockResolvedValue(
+      rtw({ status: 'eingetroffen', ist_offen: false, einheit_ids: [11, 12] }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Eintreffen: 2× RTW');
+    expect(within(dialog).getByText('83-1')).toBeInTheDocument();
+    await within(dialog).findByText('RTW');
+    await within(dialog).findByText('Nord');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() =>
+      expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, {
+        als: 'einheiten',
+        einheiten: [{ name: '83-1' }, { name: '83-2' }],
+        typ_id: 2,
+        br_id: 3,
+      }),
+    );
+    expect(setzeNachforderungStatus).not.toHaveBeenCalled();
+    expect(await screen.findByText('Eintreffen gemeldet')).toBeInTheDocument();
+  });
+
+  it('in „Zugesagt“ steht „Eintreffen melden“ neben „Abfahrt melden“; „Nur melden“ sendet nur die Stufe', async () => {
+    listeNachforderungen.mockResolvedValue([rtw({ status: 'zugesagt' })]);
+    meldeEintreffen.mockResolvedValue(rtw({ status: 'eingetroffen', ist_offen: false }));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Abfahrt melden' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Nord');
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Nur melden' }));
+    expect(within(dialog).queryByLabelText('Verbleib')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
+  });
+
+  it('eine Ablehnung steht im Dialog, der offen bleibt', async () => {
+    listeNachforderungen.mockResolvedValue([rtw({ status: 'unterwegs' })]);
+    meldeEintreffen.mockRejectedValue(new ApiError(422, 'Das Eintreffen ist schon gemeldet'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Nord');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    expect(
+      await within(dialog).findByText('Das Eintreffen ist schon gemeldet'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+  // Jede Handlung schreibt in ihr Zielmodul (Server `nachforderung::eintreffen`, LLH-2525).
+  it('eigene Rolle nur mit Nachforderungen: Einheiten und Material gesperrt, „Nur melden“ vorbelegt (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    listeNachforderungen.mockResolvedValue([rtw({ status: 'unterwegs' })]);
+    meldeEintreffen.mockResolvedValue(rtw({ status: 'eingetroffen', ist_offen: false }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('radio', { name: /Einheiten/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    expect(within(dialog).getByRole('radio', { name: /Material/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(dialog).getByRole('radio', { name: 'Nur melden' })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
   });
 });

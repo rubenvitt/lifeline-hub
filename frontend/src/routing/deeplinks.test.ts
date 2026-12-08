@@ -341,11 +341,23 @@ describe('deeplinks — Listen-Routes (NaN-Redirect-Ziele)', () => {
     expect(kraefteuebersichtPfad(E)).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
+  it('kraefteuebersichtPfad mit ?ansicht=verlauf öffnet den Kräfteverlauf (LLH-2297)', () => {
+    expect(kraefteuebersichtPfad(E, { ansicht: 'verlauf' })).toBe(
+      '/einsaetze/5/kraefteuebersicht?ansicht=verlauf',
+    );
+  });
   it('kraefteuebersichtPfad mit ?einheit= springt auf eine Einheit (LLH-1049)', () => {
     expect(kraefteuebersichtPfad(E, { einheit: 12 })).toBe(
       '/einsaetze/5/kraefteuebersicht?einheit=12',
     );
     expect(kraefteuebersichtPfad(E, {})).toBe('/einsaetze/5/kraefteuebersicht');
+  });
+
+  it('kraefteuebersichtPfad mit ?erwartet=1 rollt zum Block „Erwartet“ (LLH-2295)', () => {
+    expect(kraefteuebersichtPfad(E, { erwartet: true })).toBe(
+      '/einsaetze/5/kraefteuebersicht?erwartet=1',
+    );
+    expect(kraefteuebersichtPfad(E, { erwartet: false })).toBe('/einsaetze/5/kraefteuebersicht');
   });
 
   it('kraefteuebersichtPfad mit ?sicht= stellt die Sicht (LLH-2241)', () => {
