@@ -276,6 +276,7 @@ pub async fn vorlage_tx(
         abloesung,
         hinweise,
         nachforderung_id: None,
+        nachforderung_eingetroffen: false,
         als_einheit: false,
         gebildet: GebildetLive {
             untereinheiten: unter.iter().map(|u| u.id).collect(),

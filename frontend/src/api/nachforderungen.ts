@@ -2,6 +2,7 @@ import { apiGet, apiSend, mitParametern } from './client';
 import type {
   Nachforderung,
   NachforderungArtUeblich,
+  NachforderungEintreffenEingabe,
   NachforderungStatus,
   NachforderungZusageEingabe,
   NeueNachforderung,
@@ -98,5 +99,21 @@ export function patcheNachforderung(
     `/api/incidents/${einsatzId}/resource-requests/${nachforderungId}`,
     'PATCH',
     aenderung,
+  );
+}
+
+/**
+ * Eintreffen melden in einem Schritt (LLH-2296): Stufe „Eingetroffen“ aus „Zugesagt“ oder
+ * „Unterwegs“, je nach `als` mit Übernahme als Einheiten (Verbleib frei) oder Material (Ort).
+ */
+export function meldeEintreffen(
+  einsatzId: number,
+  nachforderungId: number,
+  eingabe: NachforderungEintreffenEingabe,
+): Promise<Nachforderung> {
+  return apiSend<Nachforderung>(
+    `/api/incidents/${einsatzId}/resource-requests/${nachforderungId}/arrival`,
+    'POST',
+    eingabe,
   );
 }
