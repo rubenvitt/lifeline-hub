@@ -2,7 +2,7 @@
 titel: Kräfteübersicht und Kräfte-Zeitachse
 gruppen: [fuehrung]
 reihenfolge: 200
-quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
+quellen: [frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/kraefte/KraeftebaumZelle.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/kraefte/meldebild/, frontend/src/kraefte/verlauf/, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, frontend/src/kraefte/kraeftebild.ts, frontend/src/kraefte/materialPosten.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/kraefte/zeitachse.ts, frontend/src/kraefte/DauerMitEinstufung.tsx, frontend/src/meldungen/rueckmeldung.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, frontend/src/pages/einstellungen/EinsatzDefaults.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, src/zeitachse/, src/routes/zeitachse.rs, src/meldung/mod.rs, src/einsatz/effektiv.rs, src/auth/bootstrap.rs, frontend/src/kraefte/entlassene.ts, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/materialVerdichtungKern.ts, src/personal/mod.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/zulauf.ts, frontend/src/kraefte/erwartet.ts, frontend/src/kraefte/ErwartetBlock.tsx, src/meldung/rueckmeldung.rs, src/abloesung/kopplung.rs, src/benachrichtigung/text.rs]
 ---
 
 ## Überblick
@@ -121,6 +121,32 @@ Material, je mit ihrer Zahl.
 Dieselben Zeilen stehen unter den Seiten „Einheiten“ und „Fahrzeuge“, dort je Rufname der
 Zusage (Kapitel [Einheiten](einheiten.md) und [Fahrzeuge](fahrzeuge.md)). Ist nichts zugesagt
 oder unterwegs, fehlt der Block.
+
+### Den Kräfteverlauf ansehen
+
+1. In der Werkzeugzeile vorn „Verlauf“ wählen. Die Adresse trägt die Wahl (`?ansicht=verlauf`),
+   ein Link führt also direkt hierher; „Liste“ oder „Abschnitte“ führt zurück. Sicht, Suche und
+   Filter stehen im Verlauf nicht: Sie meinen den Stand jetzt, der Verlauf zeigt den ganzen
+   Einsatz.
+2. Oben stehen „Stärke jetzt“ mit „davon vor Ort“, der „Höchststand“ mit Uhrzeit und „Einheiten im
+   Einsatz“ mit der Zahl der Einheiten, die bisher im Einsatz waren.
+3. Im Feld „Kräfteverlauf“ zeigt die Linie oben die Stärke vom ersten Beginn bis jetzt, hell
+   hinterlegt der Teil vor Ort. Darunter steht je Einheit eine Zeile: hell „alarmiert“ bis zum
+   Eintreffen, dunkel „vor Ort“, gestrichelt, solange sie im Einsatz ist; rechts „abgelöst …“,
+   „entlassen …“ oder „im Einsatz“. Mit dem Zeiger, einem Tippen oder den Pfeiltasten liest man
+   je volle Stunde, am Beginn und jetzt die Stärke, vor Ort, alarmiert und die Zahl der
+   Einheiten ab.
+
+   ![Feld „Kräfteverlauf“: oben die Stärkelinie mit hell hinterlegtem Teil vor Ort, darunter je Einheit eine Zeile, hell alarmiert und gestrichelt noch im Einsatz, rechts „im Einsatz“](../bilder/meldebild/kraefteverlauf.png)
+
+4. Unter „Ereignisse der Einheiten“ stehen Alarmierung, Eintreffen, Ablösung und Entlassung jeder
+   Einheit, das jüngste oben, mit dem Sprung der Stärke („+12“) und der Stärke danach. Den Namen
+   anklicken, um den Seitenblick der Einheit zu öffnen. Drucken druckt in dieser Ansicht den
+   Verlauf statt des Meldeblatts.
+
+Die Zahlen kommen aus der Zeitachse der Kräfte (unten „Wie die Zeitachse entsteht“): die Stärke aus
+den Perioden der Personen, die Zeilen aus denen der Einheiten. Ohne Freigabe des Moduls Personal
+stehen die Einheiten trotzdem da, die Stärke heißt dann „Personal nicht freigegeben“.
 
 ### Eine Einheit im Seitenblick ansehen
 

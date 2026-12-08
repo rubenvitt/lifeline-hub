@@ -26,7 +26,7 @@ object Anzeige {
      */
     fun meldung(status: Int, reason: String? = null, error: String? = null): String = when {
         status == 0 -> "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
-        status == 401 -> "Der Code ist ungültig oder abgelaufen. Bitte den QR-Code neu scannen."
+        status == 401 -> "Der Code ist ungültig oder abgelaufen. Bitte den Code prüfen oder neu scannen."
         status == 403 && reason == "tracking_off" -> "Die Ortung ist für diese Organisation ausgeschaltet."
         status == 403 && reason == "no_role" -> "Dieses Gerät ortet weder ein Ziel noch eine Person."
         status == 403 && reason == "target_removed" -> "Das Ziel gibt es nicht mehr."
@@ -73,6 +73,8 @@ object Anzeige {
     /** Hinweis im Sucher beim Scannen des Org-QR. */
     const val ORG_QR = "QR-Code deiner Organisation"
     const val ADRESSE_EINGEBEN = "Adresse eingeben"
+    /** Nebenknopf unter dem Sucher (Seite „Heimat“, Scanner): QR-Code aus einem Bild (LLH-2530). */
+    const val BILD_WAEHLEN = "Bild wählen"
     /** Überschrift der Seite „Profil“. */
     const val PROFIL_FRAGE = "Wer bist du?"
     /** Satz unter dem Feld Telefon. */
@@ -138,9 +140,11 @@ object Anzeige {
     const val FREISCHALTUNG_WIRD_BEANTRAGT = "Freischaltung wird beantragt …"
     /** Feld im Dialog „Adresse eingeben“. */
     const val ADRESSE = "Adresse"
+    /** Zweites Feld im Dialog „Adresse eingeben“: mit Code wie der Org-QR (LLH-2530). */
+    const val ORG_CODE = "Org-Code · freiwillig"
     /** Satz im Dialog „Adresse eingeben“. */
     const val ADRESSE_TEXT =
-        "Ohne Org-QR merkt sich die App nur die Adresse. Anmelden geht dann mit dem Einsatz-QR."
+        "Adresse und Org-Code stehen unter dem Org-QR. Ohne Org-Code merkt sich die App nur die Adresse; anmelden geht dann mit dem Einsatz-QR."
     const val PROFIL = "Profil"
     const val NAME = "Name"
     const val QUALIFIKATIONEN = "Qualifikationen"
@@ -229,6 +233,8 @@ object Anzeige {
         "Das ELW ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen."
     /** Auf „Heimat“: weder Org-QR noch Einsatz-QR. */
     const val KEIN_ORG_QR = "Das ist kein QR-Code deiner Organisation."
+    /** Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530). */
+    const val KEIN_QR_IM_BILD = "Im Bild ist kein QR-Code."
     /** Aus „Adresse eingeben“. */
     const val ADRESSE_UNGUELTIG = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     const val PROFIL_NICHT_GESPEICHERT = "Das Profil ließ sich auf diesem Handy nicht speichern."

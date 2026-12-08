@@ -318,9 +318,12 @@ export function kraefteuebersichtPfad(
     traeger?: string | null;
     /** AUFTRAG: den Block „Erwartet“ in Sicht rollen (LLH-2295 D5, Kachel „Zulauf“). */
     erwartet?: boolean;
+    /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Einheiten. */
+    ansicht?: 'verlauf';
   } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
+    ansicht: opts.ansicht,
     einheit: opts.einheit,
     erwartet: opts.erwartet ? 1 : undefined,
     filter_abschnitt: opts.abschnitt ?? undefined,

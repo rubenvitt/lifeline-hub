@@ -24,7 +24,7 @@ class AnzeigeTest {
             "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
             Anzeige.meldung(0),
         )
-        assertEquals("Der Code ist ungültig oder abgelaufen. Bitte den QR-Code neu scannen.", Anzeige.meldung(401))
+        assertEquals("Der Code ist ungültig oder abgelaufen. Bitte den Code prüfen oder neu scannen.", Anzeige.meldung(401))
         assertEquals("Die Ortung ist für diese Organisation ausgeschaltet.", Anzeige.meldung(403, reason = "tracking_off"))
         assertEquals("Das ist mit dieser Anmeldung nicht erlaubt.", Anzeige.meldung(403))
         assertEquals("Das Ziel gibt es nicht mehr.", Anzeige.meldung(403, reason = "target_removed"))

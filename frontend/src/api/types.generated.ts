@@ -8501,10 +8501,11 @@ export interface components {
          *     nun schreibgeschützte Planung.
          */
         PlanungUebernahmeErgebnis: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Der mit der Übernahme angelegte Einsatz (LLH-2299: immer ein neuer).
+             */
             einsatz_id: number;
-            /** @description Der Einsatz ist mit der Übernahme entstanden. */
-            einsatz_neu: boolean;
             planung: components["schemas"]["PlanungAnzeige"];
             zaehlung: components["schemas"]["ImportZaehlung"];
         };
@@ -11015,6 +11016,13 @@ export interface components {
             kommen: components["schemas"]["WechselVorlagePerson"][];
             /** @description Pause: das Label des gekennzeichneten Status. */
             pause_status?: string | null;
+            /** @description Pausenende: Mitgenommene ohne bekannten Status davor; sie bleiben in Pause. */
+            pruefen: components["schemas"]["WechselVorlagePerson"][];
+            /**
+             * @description Pausenbeginn: Kräfte des Blocks, die schon „Pause“ tragen (LLH-2327). Sie kommen mit, außer
+             *     ein anderer Pausenblock hält ihre Pause (`pause_bis`).
+             */
+            schon_in_pause: components["schemas"]["WechselVorlagePerson"][];
             /**
              * @description Pause: Personen des Blocks, die nicht im Einsatz sind (beim Ende: die nicht mehr in Pause
              *     sind).
@@ -11041,11 +11049,16 @@ export interface components {
             /** Format: int64 */
             helfer_id?: number | null;
             name: string;
+            /** @description Beim Pausenbeginn: Ende des anderen Pausenblocks, der ihre Pause hält (LLH-2327). */
+            pause_bis?: string | null;
             /** Format: int64 */
             personal_id?: number | null;
             /** @description Ihr Status jetzt (Pause). */
             status?: string | null;
-            /** @description Beim Pausenende: der gemerkte Status, den sie zurückbekommt. */
+            /**
+             * @description Beim Pausenende: der gemerkte Status, den sie zurückbekommt. Beim Pausenbeginn an einer
+             *     Kraft, die schon „Pause“ trägt: der Status vor ihrer Pause (fehlt = unbekannt).
+             */
             status_zurueck?: string | null;
         };
         /**

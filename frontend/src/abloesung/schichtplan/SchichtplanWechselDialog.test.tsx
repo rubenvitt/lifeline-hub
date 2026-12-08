@@ -27,6 +27,8 @@ const uhsVorlage: SchichtplanWechselVorlage = {
   gehen: [{ art: null, einsatz_personal_id: 21, name: 'Anna' }],
   bleiben: [{ art: 'einsatz', einsatz_personal_id: 23, name: 'Dana' }],
   uebersprungen: [],
+  schon_in_pause: [],
+  pruefen: [],
   wechsel: [],
 };
 
@@ -83,6 +85,53 @@ describe('SchichtplanWechselDialog', () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Cora')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Pause beginnen' })).toBeDisabled();
+  });
+
+  it('nennt beim Beginn, wer schon in Pause ist, und was das Ende ihm gibt', async () => {
+    render({
+      ...uhsVorlage,
+      art: 'pause_beginn',
+      uhs: null,
+      uhs_id: null,
+      pause_status: 'Pause',
+      kommen: [{ art: 'einsatz', einsatz_personal_id: 21, name: 'Anna' }],
+      gehen: [],
+      bleiben: [],
+      schon_in_pause: [
+        { art: 'einsatz', einsatz_personal_id: 22, name: 'Cora', status_zurueck: 'im Einsatz' },
+        { art: 'einsatz', einsatz_personal_id: 23, name: 'Dora' },
+        {
+          art: 'einsatz',
+          einsatz_personal_id: 24,
+          name: 'Emil',
+          pause_bis: '2026-11-14 19:00:00',
+        },
+      ],
+    });
+    const dialog = await screen.findByRole('dialog');
+    const schon = await within(dialog).findByText('Schon in Pause');
+    const liste = schon.parentElement as HTMLElement;
+    expect(liste).toHaveTextContent('Cora → im Einsatz');
+    expect(liste).toHaveTextContent('Dora → von Hand prüfen');
+    expect(liste).toHaveTextContent(/Emil · Pause bis 142000/);
+    expect(within(dialog).getByRole('button', { name: 'Pause beginnen' })).toBeEnabled();
+  });
+
+  it('nennt beim Ende, wessen Status von Hand zu prüfen ist', async () => {
+    render({
+      ...uhsVorlage,
+      art: 'pause_ende',
+      uhs: null,
+      uhs_id: null,
+      kommen: [{ art: null, einsatz_personal_id: 22, name: 'Cora', status_zurueck: 'im Einsatz' }],
+      gehen: [],
+      bleiben: [],
+      pruefen: [{ art: null, einsatz_personal_id: 23, name: 'Dora', status: 'Pause' }],
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Cora → im Einsatz')).toBeInTheDocument();
+    const pruefen = within(dialog).getByText('Von Hand prüfen').parentElement as HTMLElement;
+    expect(pruefen).toHaveTextContent('Dora');
   });
 
   it('nimmt einen vollzogenen Wechsel zurück', async () => {

@@ -22,6 +22,8 @@ import {
   nachforderungenPfad,
 } from '../routing/deeplinks';
 import { useQueryParamSelektion } from '../routing/useQueryParamSelektion';
+import { useAdressWert } from '../routing/useAdressWert';
+import Kraefteverlauf from '../kraefte/verlauf/Kraefteverlauf';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { ladeEinsatz } from '../api/einsaetze';
@@ -214,12 +216,20 @@ export const SICHT_WORT: Record<MeldebildSicht, string> = {
   frei: 'Frei',
 };
 
-/** Darstellung der Einheiten: Liste (D5) oder Spalten je Abschnitt (D8). */
-type Darstellung = 'liste' | 'abschnitte';
+/**
+ * Darstellung: Liste (D5) oder Spalten je Abschnitt (D8), je Gerät gemerkt; dazu der
+ * Kräfteverlauf (LLH-2297) als eigene Ansicht der Adresse (`?ansicht=verlauf`), damit er als
+ * eigenständiger Baustein mit umziehen kann (LLH-2294).
+ */
+type Darstellung = 'liste' | 'abschnitte' | 'verlauf';
+type Einheitendarstellung = Exclude<Darstellung, 'verlauf'>;
 const DARSTELLUNG_SCHLUESSEL = 'lfh:kraefte:darstellung';
-function gemerkteDarstellung(): Darstellung {
+function gemerkteDarstellung(): Einheitendarstellung {
   return sicherLesen(DARSTELLUNG_SCHLUESSEL) === 'abschnitte' ? 'abschnitte' : 'liste';
 }
+/** Ansicht der Seite in der Adresse; „einheiten“ steht nicht darin. */
+type KraefteAnsicht = 'einheiten' | 'verlauf';
+const ANSICHT_ERLAUBT: Record<KraefteAnsicht, true> = { einheiten: true, verlauf: true };
 
 /** Hinweise je Einheitenschlüssel über ein Raster; Einheiten ohne Hinweis fehlen. */
 function hinweiseJeEinheit(
@@ -348,7 +358,15 @@ export default function KraefteuebersichtPage() {
   /** Hervorgehobenes Mittel im Seitenblick (Suchtreffer oder Hinweis). */
   const [markiert, setMarkiert] = useState<string | null>(null);
   /** Liste oder Abschnitte (D4, D8), je Gerät gemerkt wie ein `KlappBand`. */
-  const [darstellung, setDarstellung] = useState<Darstellung>(gemerkteDarstellung);
+  const [einheitendarstellung, setEinheitendarstellung] =
+    useState<Einheitendarstellung>(gemerkteDarstellung);
+  const [ansicht, setzeAnsicht] = useAdressWert<KraefteAnsicht>(
+    'ansicht',
+    ANSICHT_ERLAUBT,
+    'einheiten',
+  );
+  const imVerlauf = ansicht === 'verlauf';
+  const darstellung: Darstellung = imVerlauf ? 'verlauf' : einheitendarstellung;
   /**
    * Hält die Einheitenliste ihren Zufluss, hält „Braucht Aufmerksamkeit“ darüber seine Höhe mit
    * (LLH-2246, `frontend/AGENTS.md`, „Zufluss der `Datensicht`“). Die Sicht „Abschnitte“ hält nicht.
@@ -1212,7 +1230,7 @@ export default function KraefteuebersichtPage() {
               wert: zeitpunkt(datenstandAufServeruhr(datenstand), konventionen),
             },
             { etikett: 'Umfang', wert: meta },
-            ...(gefiltert
+            ...(gefiltert && !imVerlauf
               ? [
                   {
                     etikett: 'Auswahl',
@@ -1228,8 +1246,9 @@ export default function KraefteuebersichtPage() {
 
         <div
           className="kraefte-no-print"
+          hidden={imVerlauf}
           style={{
-            display: 'flex',
+            display: imVerlauf ? 'none' : 'flex',
             flexDirection: 'column',
             gap: token.margin,
             marginBlock: token.marginLG,
@@ -1298,76 +1317,90 @@ export default function KraefteuebersichtPage() {
             beschriftung="Darstellung"
             wert={darstellung}
             onWechsel={(d) => {
-              setDarstellung(d);
+              if (d === 'verlauf') {
+                setzeAnsicht('verlauf');
+                return;
+              }
+              setzeAnsicht('einheiten');
+              setEinheitendarstellung(d);
               sicherSchreiben(DARSTELLUNG_SCHLUESSEL, d);
             }}
             optionen={[
               { wert: 'liste', label: 'Liste' },
               { wert: 'abschnitte', label: 'Abschnitte' },
+              { wert: 'verlauf', label: 'Verlauf' },
             ]}
           />
-          <Segmentleiste<MeldebildSicht>
-            beschriftung="Einheiten zeigen"
-            wert={filter.sicht}
-            onWechsel={(sicht) => setFilter((f) => ({ ...f, sicht }))}
-            optionen={sichtOptionen}
-          />
-          {/* Ein schlichtes Feld: die Suche wirkt bei jeder Eingabe. */}
-          <div style={{ flex: '1 1 140px', minWidth: 0, maxWidth: 'var(--lfh-feld-mittel)' }}>
-            <Input
-              placeholder="Suche..."
-              aria-label="Einheiten und Kräfte durchsuchen"
-              allowClear
-              value={filter.suche}
-              onChange={(e) => setFilter((f) => ({ ...f, suche: e.target.value }))}
-            />
-          </div>
-          <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
-            <Select
-              aria-label="Abschnitt filtern"
-              placeholder="Abschnitt"
-              allowClear
-              value={filter.abschnittId ?? undefined}
-              options={(abschnitteQuery.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-              onChange={(wert) => setFilter((f) => ({ ...f, abschnittId: wert ?? null }))}
-            />
-          </div>
-          {traeger.length > 1 && (
-            <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
-              <Select
-                placeholder="Trägerorganisation"
-                aria-label="Nach Trägerorganisation filtern"
-                allowClear
-                value={filter.traeger ?? undefined}
-                options={traeger.map((t) => ({ value: t, label: t }))}
-                onChange={(wert) => setFilter((f) => ({ ...f, traeger: wert ?? null }))}
+          {/* Sicht, Suche und Filter meinen den Stand jetzt; im Verlauf wirken sie nicht. */}
+          {!imVerlauf && (
+            <>
+              <Segmentleiste<MeldebildSicht>
+                beschriftung="Einheiten zeigen"
+                wert={filter.sicht}
+                onWechsel={(sicht) => setFilter((f) => ({ ...f, sicht }))}
+                optionen={sichtOptionen}
               />
-            </div>
-          )}
-          {mittelGesperrt && (
-            <span
-              id={sperreId}
-              data-lfh="meldebild-sperre"
-              style={{ color: token.colorTextSecondary }}
-            >
-              {mittelGesperrt}
-            </span>
-          )}
-          {chips.map((chip) => (
-            <Marke
-              key={chip.schluessel}
-              onEntfernen={() =>
-                setFilter((f) => ({ ...f, [chip.schluessel]: LEERER_FILTER[chip.schluessel] }))
-              }
-              entfernenLabel={`Filter ${chip.label} entfernen`}
-            >
-              {chip.label}
-            </Marke>
-          ))}
-          {gefiltert && (
-            <Button type="link" onClick={() => setFilter(LEERER_FILTER)}>
-              Filter zurücksetzen
-            </Button>
+              {/* Ein schlichtes Feld: die Suche wirkt bei jeder Eingabe. */}
+              <div style={{ flex: '1 1 140px', minWidth: 0, maxWidth: 'var(--lfh-feld-mittel)' }}>
+                <Input
+                  placeholder="Suche..."
+                  aria-label="Einheiten und Kräfte durchsuchen"
+                  allowClear
+                  value={filter.suche}
+                  onChange={(e) => setFilter((f) => ({ ...f, suche: e.target.value }))}
+                />
+              </div>
+              <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+                <Select
+                  aria-label="Abschnitt filtern"
+                  placeholder="Abschnitt"
+                  allowClear
+                  value={filter.abschnittId ?? undefined}
+                  options={(abschnitteQuery.data ?? []).map((a) => ({
+                    value: a.id,
+                    label: a.name,
+                  }))}
+                  onChange={(wert) => setFilter((f) => ({ ...f, abschnittId: wert ?? null }))}
+                />
+              </div>
+              {traeger.length > 1 && (
+                <div style={{ display: 'grid', minWidth: 'var(--lfh-feld-schmal)' }}>
+                  <Select
+                    placeholder="Trägerorganisation"
+                    aria-label="Nach Trägerorganisation filtern"
+                    allowClear
+                    value={filter.traeger ?? undefined}
+                    options={traeger.map((t) => ({ value: t, label: t }))}
+                    onChange={(wert) => setFilter((f) => ({ ...f, traeger: wert ?? null }))}
+                  />
+                </div>
+              )}
+              {mittelGesperrt && (
+                <span
+                  id={sperreId}
+                  data-lfh="meldebild-sperre"
+                  style={{ color: token.colorTextSecondary }}
+                >
+                  {mittelGesperrt}
+                </span>
+              )}
+              {chips.map((chip) => (
+                <Marke
+                  key={chip.schluessel}
+                  onEntfernen={() =>
+                    setFilter((f) => ({ ...f, [chip.schluessel]: LEERER_FILTER[chip.schluessel] }))
+                  }
+                  entfernenLabel={`Filter ${chip.label} entfernen`}
+                >
+                  {chip.label}
+                </Marke>
+              ))}
+              {gefiltert && (
+                <Button type="link" onClick={() => setFilter(LEERER_FILTER)}>
+                  Filter zurücksetzen
+                </Button>
+              )}
+            </>
           )}
         </div>
         {uebernehmen.error != null && (
@@ -1385,7 +1418,13 @@ export default function KraefteuebersichtPage() {
             Namen öffnet den Seitenblick (der Name ist das Tastaturziel, LLH-2249); „Ansehen“ ist
             das Ziel der Karte. Kein `suche`, kein Spaltenfilter im
             Primitiv (`VOLLMENGE_PFLICHT`). */}
-        {nachAbschnitten ? (
+        {imVerlauf ? (
+          <Kraefteverlauf
+            einsatzId={einsatzId}
+            abgeschlossenAt={einsatz.abgeschlossen_at}
+            onEinheit={(eid) => oeffne(`eh-${eid}`)}
+          />
+        ) : nachAbschnitten ? (
           <div className="kraefte-no-print">
             <AbschnittSicht
               spalten={abschnittsSpalten}
@@ -1432,25 +1471,27 @@ export default function KraefteuebersichtPage() {
           </div>
         )}
 
-        {/* Das Meldeblatt: der bisherige Baum, nur auf Papier (D9). */}
-        <MeldeblattDruck
-          raster={raster}
-          einsatzId={einsatzId}
-          auftraegeZustand={auftraegeZustand}
-          kontext={{
-            zeit: (utc) => zeitKurz(utc, konventionen),
-            handStatus: null,
-            handFehler: () => null,
-          }}
-          rueckmeldung={{ zustand: rueckmeldungZustand, jeZeile: rueckmeldungJeZeile }}
-          imEinsatz={{ zustand: periodenZustand, jeEinheit: imEinsatzJeEinheit, grenzwerte }}
-          sprungGesperrt={sprungGesperrt}
-          staerkeBekannt={personalBekannt}
-          ladend={ladend}
-          leerText={leerText}
-        />
+        {/* Das Meldeblatt: der bisherige Baum, nur auf Papier (D9); im Verlauf druckt der Verlauf. */}
+        {!imVerlauf && (
+          <MeldeblattDruck
+            raster={raster}
+            einsatzId={einsatzId}
+            auftraegeZustand={auftraegeZustand}
+            kontext={{
+              zeit: (utc) => zeitKurz(utc, konventionen),
+              handStatus: null,
+              handFehler: () => null,
+            }}
+            rueckmeldung={{ zustand: rueckmeldungZustand, jeZeile: rueckmeldungJeZeile }}
+            imEinsatz={{ zustand: periodenZustand, jeEinheit: imEinsatzJeEinheit, grenzwerte }}
+            sprungGesperrt={sprungGesperrt}
+            staerkeBekannt={personalBekannt}
+            ladend={ladend}
+            leerText={leerText}
+          />
+        )}
 
-        {!gefiltert && (
+        {!gefiltert && !imVerlauf && (
           <>
             {/* Was zugesagt oder unterwegs ist, getrennt von dem, was da ist (LLH-2295 D1). */}
             <ErwartetBlock einsatzId={einsatzId} lesart="nachforderung" />
