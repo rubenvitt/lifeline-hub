@@ -316,9 +316,12 @@ export function kraefteuebersichtPfad(
     abschnitt?: number | null;
     /** Filter „Trägerorganisation“ der Seite. */
     traeger?: string | null;
+    /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Einheiten. */
+    ansicht?: 'verlauf';
   } = {},
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
+    ansicht: opts.ansicht,
     einheit: opts.einheit,
     filter_abschnitt: opts.abschnitt ?? undefined,
     sicht: opts.sicht,
