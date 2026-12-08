@@ -1257,6 +1257,85 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
     expect(dialog).toHaveTextContent('Mit „S2 Lage“ endet die Führungsfunktion „S4 Versorgung“');
   });
 
+  it('bietet nur Rollen an, die nicht mehr dürfen als man selbst (LLH-2282)', async () => {
+    const personal = eigeneRolle({
+      id: 6,
+      name: 'Personal führen',
+      permissions: ['module:personal:record', 'module:personal:write'],
+    });
+    server.use(
+      http.get('/api/incident-roles', () =>
+        HttpResponse.json([...mitgelieferteRollen(), S2, personal]),
+      ),
+      http.get('/api/incidents/7/members', () => HttpResponse.json([mitglied()])),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt
+        einsatzId={7}
+        darfVerwalten
+        darfFuehrungsstelleVerwalten
+        rechtegrenze={['incident:members', 'module:personal:record', 'module:personal:write']}
+      />,
+    );
+    await zeile('Eva Einsatz');
+    expect(await rollenOption('Eva Einsatz', 'Personal führen')).not.toHaveClass(
+      'ant-select-item-option-disabled',
+    );
+    const liste = document.querySelector<HTMLElement>(
+      '.ant-select-dropdown:not(.ant-select-dropdown-hidden)',
+    )!;
+    expect(within(liste).queryByTitle('S2 Lage')).toBeNull();
+    expect(within(liste).queryByTitle('Einsatzleitung')).toBeNull();
+    expect(within(liste).getByTitle('Beobachter')).toBeInTheDocument();
+    // Die bisherige Rolle bleibt sichtbar, aber gesperrt.
+    expect(
+      within(liste).getByTitle('Führungspersonal').closest('.ant-select-item-option'),
+    ).toHaveClass('ant-select-item-option-disabled');
+  });
+
+  it('sperrt die Rollenauswahl, solange die Rollen laden: keine Frage aus falschen Rechten', async () => {
+    server.use(
+      http.get('/api/incident-roles', () => new Promise<never>(() => {})),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({ fuehrungsfunktion: 's4', fuehrungsstelle_anzeige: 'S4 Versorgung' }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeDisabled();
+  });
+
+  it('ohne geladene Rollen behauptet die Rückfrage nichts über die Rolle', async () => {
+    server.use(
+      http.get('/api/incident-roles', () =>
+        HttpResponse.json({ error: 'kaputt' }, { status: 500 }),
+      ),
+      http.get('/api/incidents/7/members', () =>
+        HttpResponse.json([
+          mitglied({ fuehrungsfunktion: 's4', fuehrungsstelle_anzeige: 'S4 Versorgung' }),
+        ]),
+      ),
+      http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
+    );
+    renderMitProviders(
+      <MitgliederAbschnitt einsatzId={7} darfVerwalten darfFuehrungsstelleVerwalten />,
+    );
+    await zeile('Eva Einsatz');
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeEnabled(),
+    );
+    await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzleitung'));
+    const dialog = await screen.findByRole('dialog', { name: 'Rolle ändern?' });
+    expect(dialog).not.toHaveTextContent('Mit „Einsatzleitung“ endet');
+    expect(dialog).toHaveTextContent('ließ sich nicht laden');
+  });
+
   it('sperrt an der letzten verwaltenden Person jede eigene Rolle ohne „Zugriff verwalten“', async () => {
     server.use(
       meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),

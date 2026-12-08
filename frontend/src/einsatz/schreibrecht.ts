@@ -238,6 +238,26 @@ export type EinsatzOrgKontext =
 export type BenutzerOrgKontext =
   Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> | null | undefined;
 
+/**
+ * Grenze beim Vergeben einer Rolle (LLH-2282, ADR-0168, wie `EinsatzKontext::rechtegrenze`): die
+ * eigenen Rechte im Einsatz; `null` für den System-Admin der Einsatz-Org, der ohne Grenze vergibt.
+ */
+export function rechtegrenze(
+  einsatz: EinsatzOrgKontext,
+  benutzer: BenutzerOrgKontext,
+): readonly string[] | null {
+  if (einsatz && istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id) return null;
+  return einsatz?.meine_rechte ?? [];
+}
+
+/** Ob eine Rolle mit `rechte` innerhalb der {@link rechtegrenze} liegt (`null`: keine Grenze). */
+export function liegtInRechtegrenze(
+  rechte: readonly string[],
+  grenze: readonly string[] | null,
+): boolean {
+  return grenze === null || rechte.every((r) => grenze.includes(r));
+}
+
 /** Modul-Overrides des Einsatzes verwalten (LFH-995): aktiver Einsatz UND (`incident:modules` ODER
     System-Admin der Einsatz-Org) — wie der Server (`modul_override_setzen`). Der Admin einer
     fremden Org bekäme dort 403; das Recht aus der Mitgliedschaft trägt auch über die Org-Grenze. */

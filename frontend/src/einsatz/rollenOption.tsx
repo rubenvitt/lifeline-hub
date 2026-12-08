@@ -35,6 +35,8 @@ const EIGENE = 'eigene:';
 export interface EinsatzRollenOption extends RollenOption<string> {
   wahl: RollenWahl;
   rechte: readonly string[] | null;
+  /** In dieser Auswahl nicht wählbar (etwa über der Grenze der eigenen Rechte, LLH-2282). */
+  disabled?: boolean;
 }
 
 /**

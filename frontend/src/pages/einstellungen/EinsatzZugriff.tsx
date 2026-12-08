@@ -11,6 +11,7 @@ import {
   darfEinsatzleitungBestimmen,
   darfZugriffVerwalten,
   mitgliedVerwaltetZugriff,
+  rechtegrenze,
 } from '../../einsatz/schreibrecht';
 import EinsatzleitungBestimmen from './EinsatzleitungBestimmen';
 import MitgliederAbschnitt from '../MitgliederAbschnitt';
@@ -80,6 +81,7 @@ export default function EinsatzZugriff() {
         einsatzId={einsatzId}
         darfVerwalten={darfVerwalten}
         darfFuehrungsstelleVerwalten={darfVerwalten}
+        rechtegrenze={rechtegrenze(daten.einsatz, benutzer)}
         openAuswahl={mitgliedAufnehmen}
       />
     </>

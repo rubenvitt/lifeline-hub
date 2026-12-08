@@ -46,7 +46,11 @@ import {
   type EinsatzRollenOption,
 } from '../einsatz/rollenOption';
 import { EINSATZ_RECHT, ROLLE_IM_EINSATZ_FELD } from '../einsatz/rollenVokabular';
-import { mitgliedFuehrt, mitgliedVerwaltetZugriff } from '../einsatz/schreibrecht';
+import {
+  liegtInRechtegrenze,
+  mitgliedFuehrt,
+  mitgliedVerwaltetZugriff,
+} from '../einsatz/schreibrecht';
 import { anzahl } from '../anzeige/anzahl';
 
 /** Rang einer Einsatzrolle: kleiner ist stärker. Herabstufen heißt, der Rang wächst. */
@@ -69,6 +73,8 @@ type Herabstufung = {
   eigene: boolean;
   funktion?: string;
   name: string;
+  /** Was die Rolle darf, ist nicht geladen (LLH-2282): die Frage behauptet dann nichts. */
+  ungewiss: boolean;
 };
 
 /** Der Name der Rolle eines Mitglieds: eine eigene mit ihrem Namen, sonst die mitgelieferte. */
@@ -87,6 +93,11 @@ interface Props {
   einsatzId: number;
   darfVerwalten: boolean;
   darfFuehrungsstelleVerwalten: boolean;
+  /**
+   * Grenze der wählbaren Rollen (LLH-2282, ADR-0168, `rechtegrenze` in `einsatz/schreibrecht.ts`):
+   * angeboten wird nur, was die Person selbst darf; `null` (Vorgabe) ohne Grenze.
+   */
+  rechtegrenze?: readonly string[] | null;
   /**
    * Personenauswahl beim Einhängen aufgeklappt und fokussiert (Schnellaktion „Mitglied aufnehmen“,
    * LFH-1170). Wirkt nur beim Einhängen der Auswahl; ein späterer Wechsel schließt sie nicht.
@@ -194,6 +205,7 @@ export default function MitgliederAbschnitt({
   einsatzId,
   darfVerwalten,
   darfFuehrungsstelleVerwalten,
+  rechtegrenze = null,
   openAuswahl = false,
 }: Props) {
   const qc = useQueryClient();
@@ -272,9 +284,17 @@ export default function MitgliederAbschnitt({
     queryFn: loadEinsatzrollen,
     enabled: darfVerwalten,
   });
-  const rollenOptionen = einsatzRollenOptionen(rollenQuery.data);
+  // Solange die Rollen laden, steht die Auswahl gesperrt: ohne ihre Rechte fragte sie sonst mit
+  // falschem Text nach (LLH-2282).
+  const rollenLaden = darfVerwalten && rollenQuery.isPending;
+  const alleRollen = einsatzRollenOptionen(rollenQuery.data);
+  // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168; der Server lehnt mit 403
+  // ab). Ohne geladene Rechte entscheidet der Server.
+  const rollenOptionen = alleRollen.filter(
+    (o) => o.rechte === null || liegtInRechtegrenze(o.rechte, rechtegrenze),
+  );
   const optionZu = (wert: string): EinsatzRollenOption | undefined =>
-    rollenOptionen.find((o) => o.value === wert);
+    alleRollen.find((o) => o.value === wert);
 
   const setzen = useMutation({
     mutationFn: (v: { benutzerId: number; wahl: RollenWahl }) =>
@@ -333,6 +353,8 @@ export default function MitgliederAbschnitt({
   const rolleWaehlen = (m: MitgliedAnzeige, wert: string) => {
     const option = optionZu(wert);
     if (!option) return;
+    // Nicht geladen (Abruf gescheitert): vorsichtshalber fragen, aber ohne Behauptung.
+    const ungewiss = option.rechte === null;
     const rechte = { rechte: option.rechte ?? [] };
     const eigene =
       m.benutzer_id === ich?.id && mitgliedVerwaltetZugriff(m) && !mitgliedVerwaltetZugriff(rechte);
@@ -349,6 +371,7 @@ export default function MitgliederAbschnitt({
           ? (m.fuehrungsstelle_anzeige ?? m.fuehrungsfunktion ?? undefined)
           : undefined,
         name: m.anzeigename,
+        ungewiss,
       });
     else rolleSetzen({ benutzerId: m.benutzer_id, wahl: option.wahl });
   };
@@ -392,22 +415,28 @@ export default function MitgliederAbschnitt({
    */
   const optionenFuer = (m: MitgliedAnzeige) => {
     const wert = einsatzRollenWert(m);
-    const liste: EinsatzRollenOption[] = optionZu(wert)
+    // Die eigene Rolle steht auch dann darin, wenn sie über der Grenze liegt (gesperrt): das Feld
+    // zeigt sonst ihren Wert statt ihres Namens.
+    const bisher = optionZu(wert);
+    const liste: EinsatzRollenOption[] = rollenOptionen.some((o) => o.value === wert)
       ? rollenOptionen
       : [
           ...rollenOptionen,
-          {
-            value: wert,
-            label: rollenName(m),
-            darf: '',
-            wahl: bisherigeWahl(m),
-            rechte: m.rechte,
-          },
+          bisher
+            ? { ...bisher, disabled: true }
+            : {
+                value: wert,
+                label: rollenName(m),
+                darf: '',
+                wahl: bisherigeWahl(m),
+                rechte: m.rechte,
+              },
         ];
     if (!istLetzteLeitung(m)) return liste;
     return liste.map((o) => ({
       ...o,
-      disabled: o.value !== wert && !mitgliedVerwaltetZugriff({ rechte: o.rechte ?? [] }),
+      disabled:
+        o.disabled || (o.value !== wert && !mitgliedVerwaltetZugriff({ rechte: o.rechte ?? [] })),
     }));
   };
 
@@ -423,7 +452,8 @@ export default function MitgliederAbschnitt({
     >
       <Select
         value={einsatzRollenWert(m)}
-        disabled={!darfVerwalten}
+        disabled={!darfVerwalten || rollenLaden}
+        loading={rollenLaden}
         aria-label={`Rolle von ${m.anzeigename}`}
         aria-describedby={darfVerwalten && istLetzteLeitung(m) ? grundId(m) : undefined}
         options={optionenFuer(m)}
@@ -684,7 +714,13 @@ export default function MitgliederAbschnitt({
       {herabstufung !== null && (
         <Modal
           open
-          title={herabstufung.eigene ? 'Eigene Rolle herabstufen?' : 'Führungsfunktion beenden?'}
+          title={
+            herabstufung.ungewiss
+              ? 'Rolle ändern?'
+              : herabstufung.eigene
+                ? 'Eigene Rolle herabstufen?'
+                : 'Führungsfunktion beenden?'
+          }
           okText={herabstufung.eigene ? 'Rolle herabstufen' : 'Rolle ändern'}
           cancelText="Abbrechen"
           okButtonProps={{ danger: true }}
@@ -694,11 +730,22 @@ export default function MitgliederAbschnitt({
           }}
           onCancel={() => setHerabstufung(null)}
         >
+          {herabstufung.ungewiss && (
+            <p>{`Was „${herabstufung.rolle}“ darf, ließ sich nicht laden.`}</p>
+          )}
           {herabstufung.eigene && (
-            <p>{`Mit „${herabstufung.rolle}“ endet das Recht, den Zugriff dieses Einsatzes zu verwalten.`}</p>
+            <p>
+              {herabstufung.ungewiss
+                ? 'Fehlt ihr das Recht, den Zugriff dieses Einsatzes zu verwalten, endet es für Sie.'
+                : `Mit „${herabstufung.rolle}“ endet das Recht, den Zugriff dieses Einsatzes zu verwalten.`}
+            </p>
           )}
           {herabstufung.funktion && (
-            <p>{`Mit „${herabstufung.rolle}“ endet die Führungsfunktion „${herabstufung.funktion}“ von ${herabstufung.name}. Die Angabe bleibt als Bezeichnung stehen; Hinweise an die Funktion erreichen ${herabstufung.name} nicht mehr.`}</p>
+            <p>
+              {herabstufung.ungewiss
+                ? `Gehört sie nicht zur Führung, endet die Führungsfunktion „${herabstufung.funktion}“ von ${herabstufung.name}; die Angabe bleibt als Bezeichnung stehen.`
+                : `Mit „${herabstufung.rolle}“ endet die Führungsfunktion „${herabstufung.funktion}“ von ${herabstufung.name}. Die Angabe bleibt als Bezeichnung stehen; Hinweise an die Funktion erreichen ${herabstufung.name} nicht mehr.`}
+            </p>
           )}
         </Modal>
       )}
