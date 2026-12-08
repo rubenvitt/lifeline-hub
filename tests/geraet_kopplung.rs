@@ -313,8 +313,13 @@ async fn uebersicht_bietet_alle_ansichten() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    // Die Rechte je Ansicht prüft `uebersicht_nennt_rechte_je_ansicht`.
+    let mut ansichten = v["ansichten"].clone();
+    for a in ansichten.as_array_mut().expect("Liste") {
+        a.as_object_mut().expect("Objekt").remove("rechte");
+    }
     assert_eq!(
-        v["ansichten"],
+        ansichten,
         json!([
             {"ansicht": "uhs-tablet", "stellenart": "uhs", "stelle_pflicht": true},
             {"ansicht": "uhs-laptop", "stellenart": "uhs", "stelle_pflicht": true},
@@ -327,6 +332,49 @@ async fn uebersicht_bietet_alle_ansichten() {
             // LLH-1579: das Handy einer Einheit.
             {"ansicht": "einheit", "stellenart": "einheit", "stelle_pflicht": true},
         ])
+    );
+}
+
+/// Die Übersicht nennt je Ansicht die Rechte ihres Geräts (LLH-2525), damit die Oberfläche eine
+/// Ansicht über den eigenen Rechten vorab sperrt: die geliehene Rolle ohne Führung.
+#[tokio::test]
+async fn uebersicht_nennt_rechte_je_ansicht() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+
+    let (s, v) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/devices"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let rechte = |ansicht: &str| -> Vec<String> {
+        let a = v["ansichten"]
+            .as_array()
+            .expect("Liste")
+            .iter()
+            .find(|a| a["ansicht"] == ansicht)
+            .unwrap_or_else(|| panic!("Ansicht {ansicht} fehlt"));
+        serde_json::from_value(a["rechte"].clone()).expect("Rechte als Liste")
+    };
+    for a in v["ansichten"].as_array().expect("Liste") {
+        let name = a["ansicht"].as_str().expect("Name");
+        assert!(
+            !rechte(name).iter().any(|r| r == "incident:leadership"),
+            "{name} trägt keine Führung"
+        );
+    }
+    assert!(
+        rechte("uhs-tablet").contains(&"module:unfallhilfsstellen:write".to_string()),
+        "{v}"
+    );
+    assert!(
+        !rechte("lagemonitor").iter().any(|r| r.ends_with(":write")),
+        "Der Lagemonitor schreibt nirgends: {v}"
     );
 }
 

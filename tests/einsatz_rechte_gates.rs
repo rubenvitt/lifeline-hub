@@ -568,6 +568,23 @@ async fn storno_der_uebernahme_bucht_nur_mit_raumrecht_aus() {
     let einsatz = einsatz_anlegen(&app, &admin).await;
     let br = aktiver_raum(&app, &admin, einsatz).await;
     let einheiten = uebernommen_in_raum(&app, &admin, einsatz, br).await;
+    // LLH-2525: Die Einheit sagt der Oberfläche, dass ihr Storno aus dem Raum bucht.
+    let (s, liste) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/units"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{liste:?}");
+    let einheit = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"].as_i64() == Some(einheiten[0]))
+        .expect("übernommene Einheit");
+    assert_eq!(einheit["storno_bucht_aus_raum"], json!(true), "{einheit:?}");
     let (_, nur_einheiten) = mit_eigener_rolle(
         &app,
         &pool,

@@ -45,6 +45,10 @@ pub struct AnsichtAuswahl {
     /// Ob die Kopplung die Stelle braucht. `false` mit `stellenart`: die Stelle ist wahlweise,
     /// ohne sie arbeitet das Gerät einsatzweit (Verpflegung, LLH-1048).
     pub stelle_pflicht: bool,
+    /// Die Rechte eines Geräts dieser Ansicht (Schlüssel wie `meine_rechte`). Koppeln geht nur
+    /// innerhalb der eigenen Rechte (`fordere_innerhalb_rechtegrenze`); die Oberfläche sperrt eine
+    /// Ansicht darüber vorab (LLH-2525).
+    pub rechte: Vec<String>,
 }
 
 /// Geräteübersicht der Einsatzleitung.
@@ -104,6 +108,7 @@ pub async fn liste(
             ansicht,
             stellenart: ansicht.stellenart(),
             stelle_pflicht: ansicht.ist_stellengebunden(),
+            rechte: ansicht.rechte().keys(),
         })
         .collect();
     Ok(Json(GeraeteUebersicht {
