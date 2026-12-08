@@ -382,6 +382,7 @@ async fn check_ziel(
         if !rechte.darf_schreiben(k) {
             return Ok(false);
         }
+        // Recht geprüft: `darf_schreiben` direkt davor; hier nur noch die Freigabe.
         match berechtigung::fordere_modul_zugriff_laden(
             pool,
             einsatz_id,
@@ -425,6 +426,7 @@ async fn load_rechte_neu_tx(
         (key::<Abloesung>(), "Ablösung"),
         (key::<Personal>(), "Personal"),
     ] {
+        // Recht geprüft: im neuen Einsatz leitet die Person (alle Rechte); hier die Freigabe.
         if !berechtigung::can_use_modul_tx(conn, einsatz_id, benutzer.org_id, k, benutzer, fuehrung)
             .await?
         {
@@ -434,6 +436,7 @@ async fn load_rechte_neu_tx(
         }
     }
     Ok(Rechte {
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         einheiten: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,
@@ -443,6 +446,7 @@ async fn load_rechte_neu_tx(
             fuehrung,
         )
         .await?,
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         uhs: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,
@@ -452,6 +456,7 @@ async fn load_rechte_neu_tx(
             fuehrung,
         )
         .await?,
+        // Recht geprüft: Einsatzleitung im neuen Einsatz.
         abschnitte: berechtigung::can_use_modul_tx(
             conn,
             einsatz_id,

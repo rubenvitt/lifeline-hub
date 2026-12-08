@@ -185,6 +185,7 @@ pub async fn uebliche_arten(
     let leer = HashMap::new();
     let freigegeben: Vec<i64> = lesbar
         .into_iter()
+        // Leseweg: nur Arten aus Einsätzen, deren Nachforderungen die Person sehen darf.
         .filter(|(id, fuehrung)| {
             modul_freigabe(
                 override_je.get(id).unwrap_or(&leer),

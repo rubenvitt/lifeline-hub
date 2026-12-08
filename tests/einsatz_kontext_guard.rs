@@ -800,15 +800,23 @@ fn kein_alias_oder_wrapper_eines_gate_typs() {
     );
 }
 
-/// Aufrufe, die im Zielmodul nur die Freigabe prüfen, kein Recht (LLH-2282).
+/// Aufrufe, die im Zielmodul nur die Freigabe prüfen, kein Recht (LLH-2282); auch die freien
+/// Funktionen aus `einsatz/berechtigung.rs`, die Wege ohne `EinsatzKontext` direkt rufen.
 const NUR_FREIGABE: &[&str] = &[
     ".fordere_modul_zugriff(",
     ".darf_modul(",
     ".fordere_zielmodul::<",
+    "modul_freigabe(",
+    "fordere_modul_zugriff_laden(",
+    "can_use_modul_tx(",
 ];
 
+/// Kommentare, die einen Aufruf aus [`NUR_FREIGABE`] begründen: ein Leseweg, oder das Recht steht
+/// schon fest (`// Recht geprüft: …`, etwa `darf_schreiben` direkt davor).
+const BEGRUENDET: &[&str] = &["// Leseweg", "// Recht geprüft"];
+
 /// Zeilennummern (ab 1) in `quelle`, an denen ein Aufruf aus [`NUR_FREIGABE`] im Code steht, ohne
-/// dass dieselbe Zeile oder eine der vier darüber einen Kommentar `// Leseweg` trägt.
+/// dass dieselbe Zeile oder eine der vier darüber einen Kommentar aus [`BEGRUENDET`] trägt.
 fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
     let zeilen: Vec<&str> = quelle.lines().collect();
     let mut treffer = Vec::new();
@@ -818,7 +826,10 @@ fn freigabe_ohne_leseweg(quelle: &str) -> Vec<usize> {
             continue;
         }
         let von = i.saturating_sub(4);
-        if !zeilen[von..=i].iter().any(|z| z.contains("// Leseweg")) {
+        if !zeilen[von..=i]
+            .iter()
+            .any(|z| BEGRUENDET.iter().any(|b| z.contains(b)))
+        {
             treffer.push(i + 1);
         }
     }
@@ -853,7 +864,7 @@ fn freigabe_ohne_recht_nur_auf_lesewegen() {
         "Freigabe-Prüfung ohne `// Leseweg` (LLH-2282). Schreibt oder erfasst der Weg im \
          Zielmodul, nimmt er fordere_schreibzugriff/fordere_erfassungszugriff bzw. \
          fordere_zielmodul_schreiben/_erfassen; liest er nur, steht `// Leseweg: <Grund>.` \
-         direkt darüber:\n{ohne:#?}"
+         direkt darüber, prüft er das Recht selbst, `// Recht geprüft: <wo>.`:\n{ohne:#?}"
     );
 }
 
@@ -877,7 +888,18 @@ fn b() {
     {}
     // ctx.fordere_zielmodul::<Personal>(pool) im Kommentar zählt nicht
     ctx.fordere_zielmodul::<Personal>(pool).await?; // Leseweg: Vorschau.
+    let a = 1;
+    let b = 2;
+    let c = 3;
+    let d = 4;
+    if !rechte.darf_schreiben(k) { return; } // Recht geprüft: hier.
+    berechtigung::can_use_modul_tx(conn, e, o, k, b, f).await?;
+    let e = 5;
+    let f = 6;
+    let g = 7;
+    let h = 8;
+    let ok = modul_freigabe(&ov, &od, k, b, o, f);
 }
 ";
-    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13]);
+    assert_eq!(freigabe_ohne_leseweg(quelle), vec![13, 28]);
 }

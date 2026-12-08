@@ -119,6 +119,7 @@ impl Leserecht {
         }
         // Benachrichtigungen erreichen nur Personen, nie ein Gerät: Führung = das Recht.
         let fuehrung = rechte.hat_einsatzrecht(EinsatzRecht::Leadership);
+        // Leseweg: ob die Person den Anlass im Modul sehen darf.
         modul.is_none_or(|m| {
             modul_freigabe(
                 &self.overrides,

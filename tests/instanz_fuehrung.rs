@@ -4093,6 +4093,60 @@ async fn etb_inhalte(i: &Instanz, einsatz: i64) -> Vec<String> {
         .unwrap()
 }
 
+/// „Alle stellen“ prüft je Antragsart das Erfassungsrecht wie das einzelne Stellen (LLH-2282):
+/// Wer nur in Meldungen erfasst, stellt die Meldung; der ETB-Eintrag bleibt offen, mit Grund.
+#[tokio::test]
+async fn alle_stellen_laesst_offen_was_die_person_nicht_erfassen_darf() {
+    let (_hub, elw, e, _h, erika) = bruch_nach_notuebernahme().await;
+    let liste = bruchstelle(&elw, &erika, e).await;
+    let etb_bruch = liste
+        .iter()
+        .find(|l| l["tabelle"] == "etb_eintrag")
+        .unwrap()["id"]
+        .clone();
+    // Erika trägt am Spiegel jetzt eine eigene Rolle: Personal schreiben, Meldungen erfassen.
+    let mut conn = elw.pool.acquire().await.unwrap();
+    sqlx::query("INSERT INTO spiegel_uebernahme (id) VALUES (1)")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE einsatz_mitgliedschaft SET einsatz_rolle = 'beobachter', rolle_id = 999, \
+         rolle_name = 'Meldestelle', \
+         rechte = '[\"module:meldungen:record\",\"module:personal:write\"]' \
+         WHERE einsatz_id = ? AND benutzer_id = (SELECT id FROM benutzer WHERE benutzername = 'erika')",
+    )
+    .bind(e)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM spiegel_uebernahme")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    drop(conn);
+
+    let (s, v) = common::anfrage_json(
+        &elw.app,
+        "POST",
+        &format!("/api/incidents/{e}/breaks/requests"),
+        &erika,
+        Some(&json!({})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["gestellt"], 1, "nur die Meldung: {v}");
+    let offen = v["offen"].as_array().unwrap();
+    assert_eq!(offen.len(), 1, "{v}");
+    assert_eq!(offen[0]["id"], etb_bruch);
+    assert!(
+        offen[0]["grund"]
+            .as_str()
+            .is_some_and(|g| g.contains("erfassen")),
+        "{v}"
+    );
+}
+
 #[tokio::test]
 async fn nach_der_notuebernahme_reicht_der_elw_genau_einmal_nach() {
     let (hub, elw, e, h, erika) = bruch_nach_notuebernahme().await;

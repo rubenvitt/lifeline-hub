@@ -1287,11 +1287,12 @@ Quellmodul.
   `fordere_zielmodul_erfassen::<Z>` / `fordere_erfassungszugriff(pool, key)` in
   `einsatz/kontext.rs`. Sonst schriebe eine eigene Rolle mit einem Modulrecht über die Querwege in
   jedes andere Modul.
-- **Nur die Freigabe** (`fordere_zielmodul`, `fordere_modul_zugriff`, `darf_modul`) gilt auf
-  Lesewegen: ein Bezug, eine Vorschau, Namen in einer Antwort. Jeder solche Aufruf außerhalb von
+- **Nur die Freigabe** (`fordere_zielmodul`, `fordere_modul_zugriff`, `darf_modul`, die freien
+  `modul_freigabe`, `fordere_modul_zugriff_laden`, `can_use_modul_tx`) gilt auf Lesewegen: ein
+  Bezug, eine Vorschau, Namen in einer Antwort. Jeder solche Aufruf außerhalb von
   `einsatz/kontext.rs` und `einsatz/berechtigung.rs` trägt `// Leseweg: <Grund>.` auf derselben
-  Zeile oder in den vier Zeilen darüber. Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in
-  `tests/einsatz_kontext_guard.rs`.
+  Zeile oder in den vier Zeilen darüber; steht das Recht schon fest, `// Recht geprüft: <wo>.`.
+  Wächter: `freigabe_ohne_recht_nur_auf_lesewegen` in `tests/einsatz_kontext_guard.rs`.
 
 ## Backend — Admin-Schreibwege am Einsatz (LFH-1066)
 
