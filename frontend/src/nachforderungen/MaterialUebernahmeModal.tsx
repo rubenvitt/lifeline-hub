@@ -1,13 +1,10 @@
 import { Form, Typography } from 'antd';
-import { useEffect, useMemo, useRef } from 'react';
-import type { EinsatzMaterial, MaterialArt, Nachforderung } from '../api/types';
+import { useEffect, useRef } from 'react';
+import type { EinsatzMaterial, Nachforderung } from '../api/types';
 import { ErfassungsModal, type Speicherung } from '../components/Erfassung';
 import { MengenFeld } from '../components/MengenFeld';
-import { Select } from '../components/Select';
-import { Feld, Segmentleiste } from '../components/instrument';
-import { useMaterialOrtKontext } from '../kraefte/MaterialOrtAngabe';
-import { buildOrtOptions } from '../kraefte/materialOrtWahl';
-import { ART_OPTIONEN, OHNE_ORT_WERT } from '../kraefte/materialPosten';
+import { Feld } from '../components/instrument';
+import { ArtFeld, OrtFeld } from './MaterialFelder';
 import {
   uebernahmeBezeichnung,
   uebernahmeVorbelegung,
@@ -31,57 +28,16 @@ export interface MaterialUebernahmeModalProps {
   ergaenzen: boolean;
   /** Bekannte Posten (aktive und aus dem Einsatz genommene) für den Rest der Anzahl. */
   material: readonly Pick<EinsatzMaterial, 'id' | 'menge'>[];
+  /**
+   * Vorbelegung „Ort“ (LLH-2296, Entscheidung 2): der Ziel-Raum der Nachforderung als
+   * Ort-Auswahlwert, wenn er belegbar ist; ohne „ohne Ort“.
+   */
+  zielOrt?: string;
   laeuft: boolean;
   speicherung: Speicherung;
   /** Lehnt bei Ablehnung ab (`mutateAsync`); der Dialog bleibt dann mit dem Grund offen. */
   onUebernehmen: (werte: UebernahmeWerte) => Promise<unknown>;
   onSchliessen: () => void;
-}
-
-/** Die Segmente „Art“; Gerät oder Verbrauchsgut, Wörter aus `ART_OPTIONEN` (LLH-1224 D1). */
-function ArtFeld({
-  value,
-  onChange,
-}: {
-  value?: MaterialArt;
-  onChange?: (a: MaterialArt) => void;
-}) {
-  return (
-    <Segmentleiste<MaterialArt>
-      beschriftung="Art"
-      wert={value ?? 'geraet'}
-      onWechsel={(art) => onChange?.(art)}
-      optionen={ART_OPTIONEN}
-    />
-  );
-}
-
-/**
- * Die Ort-Auswahl der Materialliste als Formularfeld (D11, LLH-1225 D7): dieselben Optionen
- * ({@link buildOrtOptions}) aus denselben Abrufen. Steht im Dialog, der beim Schließen abbaut
- * (`destroyOnHidden`): die Orte lädt die Seite nur, solange übernommen wird.
- */
-function OrtFeld({
-  einsatzId,
-  id,
-  value,
-  onChange,
-}: {
-  einsatzId: number;
-  id?: string;
-  value?: string;
-  onChange?: (wert: string) => void;
-}) {
-  const { kontext } = useMaterialOrtKontext(einsatzId, true);
-  const optionen = useMemo(() => buildOrtOptions(kontext.quellen), [kontext.quellen]);
-  return (
-    <Select<string>
-      id={id}
-      value={value}
-      onChange={(v) => onChange?.(v ?? OHNE_ORT_WERT)}
-      options={optionen}
-    />
-  );
 }
 
 /**
@@ -98,6 +54,7 @@ export default function MaterialUebernahmeModal({
   nachforderung,
   ergaenzen,
   material,
+  zielOrt,
   laeuft,
   speicherung,
   onUebernehmen,
@@ -106,16 +63,16 @@ export default function MaterialUebernahmeModal({
   const [form] = Form.useForm<UebernahmeWerte>();
   // Stand in einer Ref: der Vorbeleg-Effekt hängt nur an Öffnen und Absicht (Muster
   // `MaterialAngabenModal`).
-  const stand = useRef({ nachforderung, material });
+  const stand = useRef({ nachforderung, material, zielOrt });
   useEffect(() => {
-    stand.current = { nachforderung, material };
-  }, [nachforderung, material]);
+    stand.current = { nachforderung, material, zielOrt };
+  }, [nachforderung, material, zielOrt]);
   const offenId = nachforderung?.id ?? null;
   useEffect(() => {
     const n = stand.current.nachforderung;
     if (offenId == null || !n) return;
     const { art, menge, ort } = uebernahmeVorbelegung(n, stand.current.material);
-    form.setFieldsValue({ art, menge, ort });
+    form.setFieldsValue({ art, menge, ort: stand.current.zielOrt ?? ort });
   }, [offenId, ergaenzen, form]);
 
   // Ein Gerät steht je Stück im Einsatz (LLH-1224 D2): Menge fest 1, Feld gesperrt.

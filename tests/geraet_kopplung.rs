@@ -4482,6 +4482,11 @@ async fn br_geraet_sieht_keine_nachforderung_auch_mit_ziel_eigener_raum() {
                         "in_bereitstellungsraum": true}),
             ),
         ),
+        (
+            "POST",
+            format!("/api/incidents/{einsatz}/resource-requests/{nid}/arrival"),
+            Some(json!({"als": "melden"})),
+        ),
     ] {
         let (s, _) = anfrage_json(&app, m, &pfad, &geraet, body.as_ref()).await;
         assert_eq!(s, StatusCode::FORBIDDEN, "{m} {pfad}");
@@ -4504,7 +4509,9 @@ async fn br_geraet_sieht_keine_nachforderung_auch_mit_ziel_eigener_raum() {
 /// LLH-1387 (design.md D1–D4): das BR-Gerät liest die erwarteten Kräfte aus Nachforderungen mit
 /// Ziel = eigener Raum als schmale Projektion ohne Freitexte (Art und Rufnamen ausgenommen), die
 /// eines fremden Raums nicht (404); die Nachforderungsliste bleibt 403. Bucht es eine erwartete
-/// Kraft mit Verweis, steht der Verweis an Einheit und Nachforderung, der Status bleibt.
+/// Kraft mit Verweis, steht der Verweis an Einheit und Nachforderung; der Status bleibt, bis alle
+/// angeforderten Kräfte gebucht sind, dann meldet die Buchung das Eintreffen (LLH-2296, auch am
+/// Gerät des Raums).
 #[tokio::test]
 async fn br_geraet_sieht_erwartete_kraefte_des_eigenen_raums_und_bucht_mit_verweis() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;
@@ -4616,9 +4623,39 @@ async fn br_geraet_sieht_erwartete_kraefte_des_eigenen_raums_und_bucht_mit_verwe
         .find(|n| n["id"] == ids[0])
         .unwrap();
     assert_eq!(n["einheit_ids"], json!([neu]));
-    assert_eq!(n["status"], "zugesagt", "das Gerät meldet kein Eintreffen");
+    assert_eq!(n["status"], "zugesagt", "erst eine von zwei Kräften");
     let (_, v) = anfrage_json(&app, "GET", &pfad(nord), &geraet, None).await;
     assert_eq!(v[0]["rufnamen"], json!(["83-2"]), "{v}");
+
+    // Die zweite Kraft: die Buchung am Gerät meldet das Eintreffen, direkt aus „Zugesagt“.
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/staging-areas/{nord}/arrival"),
+        &geraet,
+        Some(
+            &json!({"unangemeldet": {"fahrzeuge": [{"funkrufname": "83-2"}]},
+                     "nachforderung_id": ids[0]}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (_, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/resource-requests"),
+        &admin,
+        None,
+    )
+    .await;
+    let n = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == ids[0])
+        .unwrap();
+    assert_eq!(n["status"], "eingetroffen", "{n}");
+    assert!(n["unterwegs_at"].is_null(), "keine Abfahrt gemeldet: {n}");
 }
 
 /// LLH-1300 (design.md D2/D3): das BR-Gerät findet Einheiten-Vorlagen über `…/stamm-treffer` am
