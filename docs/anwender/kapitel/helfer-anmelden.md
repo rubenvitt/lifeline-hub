@@ -20,6 +20,8 @@ Das Kapitel richtet sich an System-Admins (Freischalten), an die Einsatzverwaltu
 Bestätigen, Aufträge), an das Führungspersonal (Aufträge) und an die Helfenden (Einrichten,
 Anmelden, „Ich bin raus“). Die Ortung schaltet die Organisation getrennt davon ein (siehe
 Hintergrund). Die Gerätekopplung für Tablets und Monitore ist ein anderer Weg ([Geräte koppeln](geraete-koppeln.md)).
+Patienten sichten geht mit der App auch ohne Einrichtung und ohne Einsatz
+([Sichtung mit der Helfer-App](sichtung-helfer-app.md)).
 
 ## Abläufe
 
@@ -294,26 +296,6 @@ Für Helfende:
 6. Scheitert ein Schritt, steht „Bitte über Funk bestätigen“ da: dann über Funk melden. Einen
    Fehlgriff korrigiert die Einsatzleitung; in der App gibt es kein „Rückgängig“.
 
-### Patienten sichten, ohne Hub
-
-Für Ersteintreffende. Sichten geht ohne Einrichtung, ohne Server und ohne Einsatz, auch gleich
-auf „Willkommen“; alles bleibt nur auf diesem Handy.
-
-1. „Patient sichten“ wählen. Die Kamera liest die PAT-Nummer der Patiententasche, oder sie wird
-   eingetippt; ohne Tasche gibt „Ohne Tasche“ eine vorläufige Nummer wie `S7-001`.
-2. Die Kategorie antippen: „SK I“ bis „SK IV“, „tot“, „unverletzt“ oder, nur bei der ersten
-   Sichtung, „Betroffen, nicht gesichtet“. Die Sichtung ist damit gespeichert, mit Uhrzeit und, wenn
-   die Ortung freigegeben ist, dem Standort als Fundort.
-3. Unter „Gespeichert“ lässt sich eine kurze Notiz anfügen (höchstens 200 Zeichen, keine Namen).
-   Die Kamera ist sofort für den nächsten Patienten bereit; „Fertig“ führt zur Übersicht.
-
-Die Übersicht zeigt die Zähler je Kategorie und die Liste, zuletzt geänderte zuerst. Ein Patient
-zeigt Verlauf, Notiz, Fundort und „gesichtet von“ (das Profil am eigenen Handy). „Nachsichten“
-setzt eine neue Kategorie; eine schon gesichtete Nummer zu scannen öffnet ebenfalls den Patienten.
-Im Menü der Übersicht erzeugt „Als PDF teilen“ eine A4-Liste mit Zählern und allen Patienten für
-die Übergabe, und „Sichtung beenden“ löscht nach Rückfrage alles vom Handy. Auf „Zuhause“ steht die
-laufende Sichtung als Karte.
-
 ## Hintergrund
 
 ### Wer das darf und was vorher nötig ist
@@ -409,7 +391,6 @@ erreicht das ELW mit dem nächsten Abgleich.
   Bestätigung; 30 Minuten vor dem Ablauf warnt die App.
 - Die App sendet höchstens alle 30 Sekunden und nur nach über 25 Metern Bewegung, im Stand alle
   5 Minuten ein Lebenszeichen. Ab 5 Minuten Alter gilt eine Position als „veraltet“.
-- Eine **Sichtung** am Handy löscht die App 72 Stunden nach der letzten Änderung von selbst.
 
 ### Was gespeichert wird
 
@@ -417,13 +398,6 @@ Auf dem Handy liegen die Heimat (Adresse des Servers), die Gerätenutzung, der G
 nur auf dem eigenen Handy, das Profil. Geräteschlüssel und Sitzung liegen verschlüsselt im
 Schlüsselspeicher des Geräts, Profil und Schlüssel gehen nicht in die Gerätesicherung. „Ich bin
 raus“ lässt Heimat, Schlüssel und Profil stehen. Ein geteiltes Gerät speichert kein Profil.
-
-Eine **Sichtung** liegt nur auf dem Handy, verschlüsselt mit einem eigenen Schlüssel, der nur bei
-entsperrtem Gerät lesbar ist und nicht in die Gerätesicherung geht: PAT-Nummern oder vorläufige
-Nummern, Kategorien mit Uhrzeit, Notizen, je Patient ein Fundort und, am eigenen Handy, der Name
-aus dem Profil. Namen von Patienten speichert die App nicht. Für den Fundort misst die App einmal
-beim Erfassen, nur solange sie offen ist. „Sichtung beenden“ und die Frist löschen alles; das PDF
-liegt nur, solange das Teilen-Blatt offen ist.
 
 Am Server der Heimat steht zum Helfergerät der Name beim Antrag, der Gerätename, ob es geteilt
 ist, sein Zustand und die Zeitpunkte von Antrag, Freischaltung und letztem Kontakt, kein Profil.
