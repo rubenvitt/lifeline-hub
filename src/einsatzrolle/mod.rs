@@ -11,8 +11,17 @@
 
 pub mod repo;
 
-use crate::einsatz::recht::{mitgeliefert, Rechte};
+use crate::einsatz::modul::{ist_ausblendbar, MODUL_KEYS};
+use crate::einsatz::recht::{mitgeliefert, EinsatzRecht, Rechte};
 use crate::einsatz::EinsatzRolle;
+use crate::error::AppError;
+
+/// Höchstlänge des Namens einer Einsatzrolle (Zeichen nach dem Trimmen, LFH-937).
+pub const NAME_MAX: usize = 60;
+/// Höchstlänge der Kurzbeschreibung.
+pub const BESCHREIBUNG_MAX: usize = 200;
+/// Höchstzahl der Rechte in einer Anfrage (vor dem Entdoppeln); der Katalog hat weniger.
+pub const RECHTE_MAX: usize = 200;
 
 /// Eine eigene Einsatzrolle der Organisation, wie sie gespeichert ist.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,9 +87,150 @@ pub fn rechte_der_mitgliedschaft(einsatz_rolle: EinsatzRolle, spalte: Option<&st
     }
 }
 
+/// Prüft die Rechte einer Rolle beim Speichern (Entwurf §1): jeder Schlüssel aus dem Katalog,
+/// sonst 422 mit den unbekannten; Schreiben schließt Erfassen ein, ein `write` ohne sein `record`
+/// ist 422 mit den fehlenden. Eine zu lange Liste ist 400.
+pub fn pruefe_rechte(keys: &[String]) -> Result<Rechte, AppError> {
+    if keys.len() > RECHTE_MAX {
+        return Err(AppError::Validation(format!(
+            "Höchstens {RECHTE_MAX} Rechte je Rolle"
+        )));
+    }
+    let rechte = Rechte::aus_keys(keys).map_err(|unbekannt| {
+        AppError::UnprocessableEntity(format!("Unbekannte Rechte: {}", unbekannt.join(", ")))
+    })?;
+    let gesetzt = rechte.keys();
+    let fehlend: Vec<String> = rechte
+        .clone()
+        .vervollstaendigt()
+        .keys()
+        .into_iter()
+        .filter(|k| !gesetzt.contains(k))
+        .collect();
+    if !fehlend.is_empty() {
+        return Err(AppError::UnprocessableEntity(format!(
+            "Schreiben schließt Erfassen ein, es fehlt: {}",
+            fehlend.join(", ")
+        )));
+    }
+    Ok(rechte)
+}
+
+/// Was eine Rolle darf, in einer Zeile (Entwurf §10, „darf“). Module nur gezählt: ihre Namen
+/// führt die Oberfläche (`modul.rs`, Labels bleiben im Frontend).
+pub fn zusammenfassung(rechte: &Rechte) -> String {
+    let module: Vec<&str> = MODUL_KEYS
+        .iter()
+        .copied()
+        .filter(|m| ist_ausblendbar(m))
+        .collect();
+    let schreibt = module.iter().filter(|m| rechte.darf_schreiben(m)).count();
+    let erfasst = module
+        .iter()
+        .filter(|m| rechte.darf_erfassen(m) && !rechte.darf_schreiben(m))
+        .count();
+    let module_text = |n: usize| {
+        if n == 1 {
+            "1 Modul".to_string()
+        } else {
+            format!("{n} Modulen")
+        }
+    };
+    let mut teile = Vec::new();
+    if schreibt == module.len() {
+        teile.push("schreibt in allen Modulen".to_string());
+    } else if schreibt > 0 {
+        teile.push(format!("schreibt in {}", module_text(schreibt)));
+    }
+    if erfasst > 0 {
+        teile.push(format!("erfasst in {}", module_text(erfasst)));
+    }
+    let verwaltet: Vec<&str> = EinsatzRecht::ALLE
+        .iter()
+        .filter(|r| rechte.hat_einsatzrecht(**r))
+        .filter_map(|r| match r {
+            EinsatzRecht::Edit => Some("Kopfdaten"),
+            EinsatzRecht::Modules => Some("Module"),
+            EinsatzRecht::Members => Some("Zugriff"),
+            EinsatzRecht::Devices => Some("Geräte"),
+            EinsatzRecht::Helpers => Some("Helfer"),
+            EinsatzRecht::Sharing => Some("Freigaben"),
+            EinsatzRecht::Close => Some("Abschluss"),
+            EinsatzRecht::Retention => Some("Fristen"),
+            EinsatzRecht::Privacy => Some("Datenschutz"),
+            EinsatzRecht::Command => Some("Führungswechsel"),
+            EinsatzRecht::ArchiveRead | EinsatzRecht::Leadership => None,
+        })
+        .collect();
+    if !verwaltet.is_empty() {
+        teile.push(format!("verwaltet {}", verwaltet.join(", ")));
+    }
+    if rechte.hat_einsatzrecht(EinsatzRecht::Leadership) {
+        teile.push("gehört zur Führung".to_string());
+    }
+    if rechte.hat_einsatzrecht(EinsatzRecht::ArchiveRead) {
+        teile.push("liest nach der Lesefrist".to_string());
+    }
+    if teile.is_empty() {
+        "liest nur".to_string()
+    } else {
+        teile.join("; ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rechte_pruefen_nennt_unbekannte_und_fehlendes_erfassen() {
+        let keys = |k: &[&str]| k.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            pruefe_rechte(&keys(&["module:etb:record", "module:etb:write"])).unwrap(),
+            rechte(&["module:etb:record", "module:etb:write"])
+        );
+        let fehler = pruefe_rechte(&keys(&["incident:edit", "module:x:write", "nix"]))
+            .expect_err("unbekannt");
+        assert!(
+            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:x:write, nix")),
+            "{fehler:?}"
+        );
+        let fehler = pruefe_rechte(&keys(&["module:chat:write"])).expect_err("ohne record");
+        assert!(
+            matches!(&fehler, AppError::UnprocessableEntity(m) if m.ends_with("module:chat:record")),
+            "{fehler:?}"
+        );
+        let zu_viele = vec!["incident:edit".to_string(); RECHTE_MAX + 1];
+        assert!(matches!(
+            pruefe_rechte(&zu_viele),
+            Err(AppError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn zusammenfassung_der_mitgelieferten_und_eigener_rollen() {
+        assert_eq!(
+            zusammenfassung(&mitgeliefert(EinsatzRolle::Fuehrungspersonal)),
+            "schreibt in allen Modulen; verwaltet Kopfdaten; gehört zur Führung"
+        );
+        assert_eq!(
+            zusammenfassung(&mitgeliefert(EinsatzRolle::Mitarbeit)),
+            "erfasst in 3 Modulen"
+        );
+        assert_eq!(
+            zusammenfassung(&mitgeliefert(EinsatzRolle::Beobachter)),
+            "liest nur"
+        );
+        assert_eq!(
+            zusammenfassung(&rechte(&[
+                "module:lagekarte:write",
+                "module:etb:record",
+                "incident:members",
+                "incident:archive_read",
+            ])),
+            "schreibt in 1 Modul; erfasst in 1 Modul; verwaltet Zugriff; liest nach der Lesefrist"
+        );
+    }
 
     fn rechte(keys: &[&str]) -> Rechte {
         let keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();

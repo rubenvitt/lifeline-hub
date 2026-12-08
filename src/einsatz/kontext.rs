@@ -537,8 +537,9 @@ impl Deref for EinsatzFuehrungszugriff {
 
 /// Gate des Rückwegs „Einsatzleitung bestimmen“ (LLH-2198, Entwurf D3): Org-Floor → kein Gerät
 /// (403) → System-Admin der Einsatz-Org (sonst 403) → `fordere_aktiv`. Bewusst ohne
-/// Einsatzleitung: der Weg ist genau für den Einsatz da, der keine aktive mehr hat. Ob das so
-/// ist, prüft das Repo in seiner Schreibtransaktion (`repo::bestimme_einsatzleitung`).
+/// Einsatzrecht: der Weg ist genau für den Einsatz da, in dem niemand mehr aktiv den Zugriff
+/// verwaltet (LLH-2282). Ob das so ist, prüft das Repo in seiner Schreibtransaktion
+/// (`repo::bestimme_einsatzleitung`).
 pub struct EinsatzAdminzugriff(pub EinsatzKontext);
 
 impl FromRequestParts<AppState> for EinsatzAdminzugriff {

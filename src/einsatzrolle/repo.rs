@@ -47,9 +47,10 @@ pub async fn list(pool: &SqlitePool, org_id: i64) -> Result<Vec<Einsatzrolle>, A
     Ok(zeilen.into_iter().map(build).collect())
 }
 
-/// Eine Rolle der Organisation; `None` bei fremder oder unbekannter id.
+/// Eine Rolle der Organisation; `None` bei fremder oder unbekannter id. Nimmt den Pool oder eine
+/// offene Verbindung (Ändern liest den alten Stand in seiner Schreibtransaktion).
 pub async fn load(
-    pool: &SqlitePool,
+    executor: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     org_id: i64,
     id: i64,
 ) -> Result<Option<Einsatzrolle>, AppError> {
@@ -58,7 +59,7 @@ pub async fn load(
     )))
     .bind(id)
     .bind(org_id)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     Ok(zeile.map(build))
 }
@@ -119,9 +120,20 @@ pub async fn update(
     Ok(())
 }
 
-/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id. Ob sie noch
-/// vergeben ist, prüft der Aufrufer: die Mitgliedschaften behalten ihren Abzug.
+/// Löscht eine Rolle der Organisation; `NotFound` bei fremder oder unbekannter id, `Conflict` mit
+/// den Einsätzen, solange sie in einem laufenden Einsatz vergeben ist (Entwurf §3). Mitgliedschaften
+/// abgeschlossener Einsätze behalten ihren Abzug (`rolle_id`, `rolle_name`, `rechte`). Der
+/// Aufrufer legt Prüfen und Löschen in eine Schreibtransaktion.
 pub async fn delete(conn: &mut SqliteConnection, org_id: i64, id: i64) -> Result<(), AppError> {
+    let vergeben =
+        crate::einsatz::repo::laufende_einsaetze_mit_rolle_tx(&mut *conn, org_id, id).await?;
+    if !vergeben.is_empty() {
+        let namen: Vec<&str> = vergeben.iter().map(|e| e.name.as_str()).collect();
+        return Err(AppError::Conflict(format!(
+            "Die Rolle ist in laufenden Einsätzen vergeben: {}",
+            namen.join(", ")
+        )));
+    }
     let betroffen = sqlx::query("DELETE FROM einsatzrolle WHERE id = ? AND org_id = ?")
         .bind(id)
         .bind(org_id)

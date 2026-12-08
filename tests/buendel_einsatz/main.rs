@@ -88,6 +88,8 @@ mod einsatzabschnitt;
 mod einsatzabschnitt_lage;
 #[path = "../einsatzakte.rs"]
 mod einsatzakte;
+#[path = "../einsatzrolle_api.rs"]
+mod einsatzrolle_api;
 #[path = "../einsatzrolle_mitarbeit.rs"]
 mod einsatzrolle_mitarbeit;
 #[path = "../loeschersuchen.rs"]

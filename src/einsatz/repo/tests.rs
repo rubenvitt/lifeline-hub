@@ -2516,7 +2516,7 @@ async fn bestimmen_nimmt_kein_konto_einer_fremden_org_auf() {
 }
 
 #[tokio::test]
-async fn zaehle_aktive_einsatzleitung_zaehlt_nur_aktive_leitungen() {
+async fn zaehle_zugriff_verwalten_zaehlt_nur_aktive_konten_mit_dem_recht() {
     let pool = crate::db::test_pool().await;
     let leit = benutzer_anlegen(&pool, "leit").await;
     let erika = benutzer_anlegen(&pool, "erika").await;
@@ -2526,7 +2526,7 @@ async fn zaehle_aktive_einsatzleitung_zaehlt_nur_aktive_leitungen() {
         .unwrap();
     let zahl = || async {
         let mut conn = pool.acquire().await.unwrap();
-        zaehle_aktive_einsatzleitung_tx(&mut conn, einsatz.id)
+        zaehle_zugriff_verwalten_tx(&mut conn, einsatz.id)
             .await
             .unwrap()
     };
@@ -2544,6 +2544,41 @@ async fn zaehle_aktive_einsatzleitung_zaehlt_nur_aktive_leitungen() {
         .await
         .unwrap();
     assert_eq!(zahl().await, 1);
+
+    // LLH-2282: es zählt das Recht im Abzug, nicht die Grundstufe.
+    let max = benutzer_anlegen(&pool, "max").await;
+    setze_rolle(&pool, einsatz.id, max, EinsatzRolle::Beobachter)
+        .await
+        .unwrap();
+    let abzug = |rechte: &'static str| {
+        sqlx::query(
+            "UPDATE einsatz_mitgliedschaft SET rolle_id = 7, rolle_name = 'Eigen', rechte = ? \
+             WHERE einsatz_id = ? AND benutzer_id = ?",
+        )
+        .bind(rechte)
+        .bind(einsatz.id)
+        .bind(max)
+    };
+    abzug(r#"["incident:members"]"#)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(zahl().await, 2, "eigene Rolle mit incident:members");
+    abzug(r#"["incident:edit"]"#).execute(&pool).await.unwrap();
+    assert_eq!(zahl().await, 1, "eigene Rolle ohne");
+    sqlx::query(
+        "UPDATE einsatz_mitgliedschaft SET rechte = '[]' WHERE einsatz_id = ? AND benutzer_id = ?",
+    )
+    .bind(einsatz.id)
+    .bind(leit)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        zahl().await,
+        0,
+        "Grundstufe Einsatzleitung ohne das Recht im Abzug"
+    );
 }
 
 /// Lädt den vollständigen `Benutzer`-Datensatz per id (für die Lese-Policy).

@@ -10,6 +10,7 @@ use crate::einsatz::kontext::{
     EinsatzVerwaltungszugriff, EinsatzWiedereroeffnungszugriff,
 };
 use crate::einsatz::recht::{EinsatzAbschliessen, EinsatzRecht, ZugriffVerwalten};
+use crate::einsatz::repo::RollenZuweisung;
 use crate::einsatz::{
     einstellungen, modul, modul_override, repo, EinsatzAnzeige, EinsatzRolle, Einsatzart,
     MitgliedAnzeige, MitgliedAuswahl, EINSATZ_ROLLE_LEITUNG,
@@ -53,7 +54,17 @@ pub(crate) async fn kopf_geaendert_fuer(state: &AppState, einsatz_id: i64, betro
 /// Kopf (`meine_*`, Schreibrecht, Einsatzliste der betroffenen Person; LFH-854) und die
 /// Mitgliederliste, aus der S1–S6 auflösen (`mitglieder`, i6k6mzed D2).
 async fn mitglieder_geaendert(state: &AppState, einsatz_id: i64, betroffen: i64) {
-    kopf_geaendert_fuer(state, einsatz_id, &[betroffen]).await;
+    mitglieder_geaendert_fuer(state, einsatz_id, &[betroffen]).await;
+}
+
+/// [`mitglieder_geaendert`] für mehrere Personen auf einmal, etwa nach dem Nachführen einer
+/// geänderten Einsatzrolle (LLH-2282).
+pub(crate) async fn mitglieder_geaendert_fuer(
+    state: &AppState,
+    einsatz_id: i64,
+    betroffene: &[i64],
+) {
+    kopf_geaendert_fuer(state, einsatz_id, betroffene).await;
     state
         .live
         .publiziere_einsatz(einsatz_id, crate::live::LiveEvent::Mitglieder);
@@ -1178,8 +1189,14 @@ pub async fn modul_override_setzen(
 
 #[derive(Debug, Deserialize)]
 pub struct MitgliedRolle {
-    /// 'einsatzleitung' | 'fuehrungspersonal' | 'mitarbeit' | 'beobachter'.
-    pub einsatz_rolle: String,
+    /// Mitgelieferte Rolle: 'einsatzleitung' | 'fuehrungspersonal' | 'mitarbeit' | 'beobachter'.
+    /// Pflicht, wenn `rolle_id` fehlt.
+    #[serde(default)]
+    pub einsatz_rolle: Option<String>,
+    /// Eigene Einsatzrolle der Org des Einsatzes (LLH-2282); hat Vorrang vor `einsatz_rolle`.
+    /// Eine fremde oder unbekannte Rolle ist 404.
+    #[serde(default)]
+    pub rolle_id: Option<i64>,
     #[serde(default, deserialize_with = "support::deserialize_optional_field")]
     pub fuehrungsstelle: Option<Option<String>>,
     /// Katalogcode der Führungsstelle (LFH-549); tri-state wie `fuehrungsstelle`.
@@ -1225,8 +1242,9 @@ pub async fn mitglied_auswahl_anlage(
 }
 
 /// PUT /api/incidents/{id}/members/{benutzer_id} — Mitglied hinzufügen oder
-/// dessen Rolle ändern. Nur Einsatzleitung, nur bei aktivem Einsatz.
-/// Schützt die letzte Einsatzleitung vor Herabstufung.
+/// dessen Rolle ändern, mitgeliefert (`einsatz_rolle`) oder eigen (`rolle_id`, LLH-2282). Nur mit
+/// `incident:members`, nur bei aktivem Einsatz. Die letzte Person, die den Zugriff verwaltet, lässt
+/// sich nicht herabstufen (409, Entwurf §6).
 pub async fn mitglied_setzen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
@@ -1235,8 +1253,21 @@ pub async fn mitglied_setzen(
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
 
-    let neue_rolle = EinsatzRolle::parse(&req.einsatz_rolle)
-        .ok_or_else(|| AppError::Validation("Ungültige einsatz_rolle".into()))?;
+    // Eine eigene Rolle gehört zur Org des Einsatzes (Org-Isolation); fremd oder unbekannt ist sie
+    // aus Sicht dieses Einsatzes nicht da.
+    let zuweisung: RollenZuweisung = match req.rolle_id {
+        Some(rolle_id) => RollenZuweisung::Eigene(
+            crate::einsatzrolle::repo::load(&state.pool, ctx.einsatz.org_id, rolle_id)
+                .await?
+                .ok_or(AppError::NotFound)?,
+        ),
+        None => req
+            .einsatz_rolle
+            .as_deref()
+            .and_then(EinsatzRolle::parse)
+            .ok_or_else(|| AppError::Validation("Ungültige einsatz_rolle".into()))?
+            .into(),
+    };
     // Führungsstelle als Katalogwert oder Freitext (LFH-549): Code und Text werden als PAAR
     // gesetzt, sobald eines der beiden Felder im Body steht; fehlen beide, bleibt der Bestand.
     // Explizites null (oder leer) auf beiden leert die Stelle.
@@ -1253,13 +1284,19 @@ pub async fn mitglied_setzen(
     // Eine Führungsfunktion trägt nur die Führung (LLH-2064, Entwurf D2; seit LLH-2282 das Recht
     // `incident:leadership`; `src/AGENTS.md`, Benachrichtigungen). Freitext bleibt jeder Rolle;
     // ein Rollenwechsel ohne Angabe macht die bestehende Funktion im Repo zur Bezeichnung.
-    if !crate::einsatz::recht::mitgeliefert(neue_rolle).hat_einsatzrecht(EinsatzRecht::Leadership)
+    if !zuweisung.traegt_funktion()
         && fuehrungsstelle
             .as_ref()
             .is_some_and(|a| a.funktion.is_some())
     {
         return Err(AppError::UnprocessableEntity(
-            "Mitarbeit und Beobachter tragen keine Führungsfunktion".into(),
+            match zuweisung {
+                RollenZuweisung::Mitgeliefert(_) => {
+                    "Mitarbeit und Beobachter tragen keine Führungsfunktion"
+                }
+                RollenZuweisung::Eigene(_) => "Diese Rolle trägt keine Führungsfunktion",
+            }
+            .into(),
         ));
     }
 
@@ -1286,13 +1323,13 @@ pub async fn mitglied_setzen(
         Some(true) => {}
     }
 
-    // Die letzte aktive Einsatzleitung schützt `setze_mitgliedschaft` in seiner Transaktion
-    // (LLH-2198).
+    // Die letzte Person mit „Zugriff verwalten“ schützt `setze_mitgliedschaft` in seiner
+    // Transaktion (LLH-2198, LLH-2282).
     let aufgenommen = repo::setze_mitgliedschaft(
         &state.pool,
         id,
         ziel_id,
-        neue_rolle.into(),
+        zuweisung,
         fuehrungsstelle.as_ref(),
     )
     .await?;
@@ -1321,8 +1358,8 @@ pub async fn mitglied_setzen(
 }
 
 /// DELETE /api/incidents/{id}/members/{benutzer_id} — Mitglied entfernen.
-/// Nur Einsatzleitung, nur bei aktivem Einsatz.
-/// Schützt die letzte Einsatzleitung vor Entfernung.
+/// Nur mit `incident:members`, nur bei aktivem Einsatz.
+/// Die letzte Person, die den Zugriff verwaltet, bleibt (409, LLH-2282, Entwurf §6).
 pub async fn mitglied_entfernen(
     State(state): State<AppState>,
     ctx: EinsatzLeitungszugriff<ZugriffVerwalten>,
@@ -1330,7 +1367,7 @@ pub async fn mitglied_entfernen(
 ) -> Result<Json<Vec<MitgliedAnzeige>>, AppError> {
     let id = ctx.einsatz.id;
 
-    // 404 ohne Mitgliedschaft, 409 bei der letzten aktiven Einsatzleitung (LLH-2198).
+    // 404 ohne Mitgliedschaft, 409 bei der letzten Person mit „Zugriff verwalten“ (LLH-2282).
     repo::entferne(&state.pool, id, ziel_id).await?;
     // Die entfernte Person ist kein Mitglied mehr, ihre Liste verliert den Einsatz trotzdem;
     // ihr offener Kopf verliert das Schreibrecht (LFH-854).
@@ -1339,8 +1376,8 @@ pub async fn mitglied_entfernen(
 }
 
 /// POST /api/incidents/{id}/members/{benutzer_id}/appoint-lead — Rückweg (LLH-2198, Entwurf D3):
-/// der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung, wenn der Einsatz keine aktive
-/// mehr hat (sonst 409). Schreibt einen ETB-Systemeintrag; Folgen wie `mitglied_setzen`.
+/// der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung (mitgeliefert, LLH-2282), wenn im
+/// Einsatz niemand mehr aktiv den Zugriff verwaltet (sonst 409). Schreibt einen ETB-Systemeintrag; Folgen wie `mitglied_setzen`.
 pub async fn einsatzleitung_bestimmen(
     State(state): State<AppState>,
     ctx: EinsatzAdminzugriff,

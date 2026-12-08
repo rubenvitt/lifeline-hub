@@ -457,8 +457,18 @@ pub struct MitgliedAnzeige {
     pub benutzer_id: i64,
     pub anzeigename: String,
     pub benutzername: String,
+    /// Grundstufe der Mitgliedschaft (LLH-2282): die mitgelieferte Rolle selbst, bei einer
+    /// eigenen die höchste mitgelieferte, deren Rechte ganz in ihr liegen.
     #[sqlx(try_from = "String")]
     pub einsatz_rolle: EinsatzRolle,
+    /// Eigene Einsatzrolle der Org (LLH-2282); fehlt bei einer mitgelieferten. Am Spiegel nennt
+    /// sie eine Rolle der führenden Instanz und ist nur Auskunft.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rolle_id: Option<i64>,
+    /// Name der eigenen Rolle beim Zuweisen bzw. beim letzten Nachführen; bleibt am
+    /// abgeschlossenen Einsatz, auch wenn die Rolle später gelöscht oder umbenannt wird.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rolle_name: Option<String>,
     pub zugewiesen_at: String,
     /// Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines
     /// gespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung.

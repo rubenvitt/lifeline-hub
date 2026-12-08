@@ -109,6 +109,9 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   helfergeraet_gesperrt: 'Helfergerät gesperrt',
   helfergeraet_entsperrt: 'Helfergerät entsperrt',
   helfergeraet_entfernt: 'Helfergerät entfernt',
+  einsatzrolle_angelegt: 'Einsatzrolle angelegt',
+  einsatzrolle_geaendert: 'Einsatzrolle geändert',
+  einsatzrolle_geloescht: 'Einsatzrolle gelöscht',
 };
 
 /**
@@ -117,7 +120,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
  * Führung je Einsatz (LLH-1491, die Gegenstelle), Archiv (LLH-1494, Bezeichnung des Schlüssels
  * bzw. Einsatzkennung), Anbindung eines Fremdsystems (LLH-1652, ihr Name), Einwurf-Zugang
  * (LLH-1654, sein Name), Adapter (LLH-2017, sein Name), Sicherung (LLH-2187, Dateiname),
- * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“).
+ * Helfergerät (LLH-2391, „Helfergerät #<id>“ bzw. „Org-QR“), Einsatzrolle (LLH-2282, ihr Name).
  */
 export function hasNamensziel(aktion: AdminAktion): boolean {
   return (
@@ -131,7 +134,8 @@ export function hasNamensziel(aktion: AdminAktion): boolean {
     aktion.startsWith('einwurf_zugang_') ||
     aktion.startsWith('adapter_') ||
     aktion === 'sicherung_heruntergeladen' ||
-    aktion.startsWith('helfergeraet_')
+    aktion.startsWith('helfergeraet_') ||
+    aktion.startsWith('einsatzrolle_')
   );
 }
 

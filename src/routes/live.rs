@@ -367,6 +367,7 @@ pub const STAMMDATEN_PFADE: &[&str] = &[
     "/api/keyword-suggestions",
     "/api/external-agencies",
     "/api/org-command-roles",
+    "/api/incident-roles",
     "/api/org-accommodation-guidelines",
     "/api/organization",
 ];

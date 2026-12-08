@@ -35,7 +35,7 @@ wire_enum! {
     /// Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
     /// `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
     /// `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0405_passkey_bestaetigung.sql`) — beide Seiten
+    /// `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0434_admin_audit_einsatzrolle.sql`) — beide Seiten
     /// müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
     /// Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -224,6 +224,13 @@ wire_enum! {
         HelfergeraetEntsperrt => "helfergeraet_entsperrt",
         /// Helfergerät entfernt.
         HelfergeraetEntfernt => "helfergeraet_entfernt",
+        /// Eigene Einsatzrolle der Org angelegt (LLH-2282, Migration 0434); Ziel ist ihr Name.
+        EinsatzrolleAngelegt => "einsatzrolle_angelegt",
+        /// Name, Beschreibung oder Rechte einer eigenen Einsatzrolle geändert; Ziel ist der neue
+        /// Name. Welche laufenden Einsätze sie nachgeführt hat, nennen deren ETB-Systemeinträge.
+        EinsatzrolleGeaendert => "einsatzrolle_geaendert",
+        /// Eigene Einsatzrolle gelöscht; Ziel ist ihr Name.
+        EinsatzrolleGeloescht => "einsatzrolle_geloescht",
     }
 }
 
@@ -254,6 +261,8 @@ pub enum Ziel<'a> {
     /// Eingabe der Person und die Spur unveränderlich), oder der Org-QR der Helfergeräte
     /// (LLH-2391).
     Helfergeraet(&'a str),
+    /// Eine eigene Einsatzrolle der Org, mit ihrem Namen (LLH-2282).
+    Einsatzrolle(&'a str),
 }
 
 /// Was eine Zugangsänderung über Aktion und Ziel hinaus festhält (LFH-1152). Liegt als JSON in
@@ -409,7 +418,8 @@ pub async fn schreibe(pool: &SqlitePool, eintrag: AdminEintrag<'_>) {
         | Ziel::Adapter(id)
         | Ziel::Org(id)
         | Ziel::Sicherung(id)
-        | Ziel::Helfergeraet(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
+        | Ziel::Helfergeraet(id)
+        | Ziel::Einsatzrolle(id) => (None, crate::auth::benutzername::fuer_protokoll(id)),
     };
     let akteur_name = crate::auth::benutzername::fuer_protokoll(&eintrag.akteur.benutzername);
     let peer_ip = eintrag.peer_ip.map(|ip| ip.to_string());
@@ -536,7 +546,8 @@ fn ziel_teile(ziel: Ziel<'_>) -> (Option<i64>, &str) {
         | Ziel::Adapter(t)
         | Ziel::Org(t)
         | Ziel::Sicherung(t)
-        | Ziel::Helfergeraet(t) => (None, t),
+        | Ziel::Helfergeraet(t)
+        | Ziel::Einsatzrolle(t) => (None, t),
     }
 }
 
