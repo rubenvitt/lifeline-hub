@@ -131,8 +131,9 @@ async fn kopieren_tx(
         benutzer_id,
         &KopfEingabe {
             bezeichnung: e.bezeichnung.clone(),
-            einsatzart: Einsatzart::parse(&k.einsatzart)
-                .ok_or_else(|| AppError::Internal(format!("Planung {quelle_id} ohne Einsatzart")))?,
+            einsatzart: Einsatzart::parse(&k.einsatzart).ok_or_else(|| {
+                AppError::Internal(format!("Planung {quelle_id} ohne Einsatzart"))
+            })?,
             ort: k.ort.clone(),
             koordinate: k.ort_lat.zip(k.ort_lon),
             von,
@@ -275,8 +276,12 @@ mod tests {
     #[test]
     fn ein_jahr_spaeter_bleibt_die_uhrzeit() {
         // 26.06.2027 10:00 Berlin (Sommerzeit) → 24.06.2028 10:00 Berlin.
-        let tage = tage_bis("2027-06-26 08:00:00", Berlin, NaiveDate::from_ymd_opt(2028, 6, 24))
-            .unwrap();
+        let tage = tage_bis(
+            "2027-06-26 08:00:00",
+            Berlin,
+            NaiveDate::from_ymd_opt(2028, 6, 24),
+        )
+        .unwrap();
         assert_eq!(tage, 364);
         assert_eq!(
             verschiebe_text("2027-06-26 08:00:00", Berlin, tage).unwrap(),
@@ -296,8 +301,12 @@ mod tests {
     #[test]
     fn erster_tag_zaehlt_in_der_zone() {
         // 31.12.2027 23:30 UTC ist in Berlin schon der 01.01.2028.
-        let tage = tage_bis("2027-12-31 23:30:00", Berlin, NaiveDate::from_ymd_opt(2028, 1, 2))
-            .unwrap();
+        let tage = tage_bis(
+            "2027-12-31 23:30:00",
+            Berlin,
+            NaiveDate::from_ymd_opt(2028, 1, 2),
+        )
+        .unwrap();
         assert_eq!(tage, 1);
         assert_eq!(tage_bis("2027-12-31 23:30:00", Berlin, None).unwrap(), 0);
     }

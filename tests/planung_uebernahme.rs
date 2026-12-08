@@ -1167,7 +1167,10 @@ async fn kopie_einer_uebernommenen_planung_ist_offen_verschoben_und_wieder_ueber
     assert_eq!(s, StatusCode::CREATED, "{kopie}");
     let k = kopie["kopf"]["id"].as_i64().unwrap();
     assert_ne!(k, p);
-    assert!(kopie["kopf"].get("uebernahme").is_none(), "Kopie ist offen: {kopie}");
+    assert!(
+        kopie["kopf"].get("uebernahme").is_none(),
+        "Kopie ist offen: {kopie}"
+    );
     assert_eq!(kopie["kopf"]["bezeichnung"], "Konzert 2028");
     assert_eq!(kopie["kopf"]["von"], "2028-03-11 08:00:00");
     assert_eq!(kopie["kopf"]["bis"], "2028-03-11 23:00:00");
@@ -1187,7 +1190,10 @@ async fn kopie_einer_uebernommenen_planung_ist_offen_verschoben_und_wieder_ueber
         "eingeteilt ist der neue Helfer: {block}"
     );
     assert_eq!(kopie["programmpunkte"][0]["bezeichnung"], "Einlass");
-    assert_eq!(kopie["programmpunkte"][0]["zeitpunkt_at"], "2028-03-11 17:00:00");
+    assert_eq!(
+        kopie["programmpunkte"][0]["zeitpunkt_at"],
+        "2028-03-11 17:00:00"
+    );
     // Die Quelle bleibt, wie sie ist.
     assert_eq!(get(&app, &admin, &format!("{PFAD}/{p}")).await, quelle);
 
@@ -1206,12 +1212,24 @@ async fn kopie_ohne_tag_grenzen_und_rechte() {
     let (p, _) = kleine_planung(&app, &admin, "Konzert").await;
     let pfad = format!("{PFAD}/{p}/copy");
 
-    let (s, kopie) = post(&app, &admin, &pfad, json!({"bezeichnung": "Konzert (Kopie)"})).await;
+    let (s, kopie) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "Konzert (Kopie)"}),
+    )
+    .await;
     assert_eq!(s, StatusCode::CREATED, "{kopie}");
     assert_eq!(kopie["kopf"]["von"], "2027-03-13 08:00:00");
     assert_eq!(kopie["bloecke"][0]["von"], "2027-03-13 14:00:00");
 
-    let (s, v) = post(&app, &admin, &pfad, json!({"bezeichnung": "konzert (kopie)"})).await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad,
+        json!({"bezeichnung": "konzert (kopie)"}),
+    )
+    .await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
     let (s, v) = post(
         &app,
@@ -1230,7 +1248,11 @@ async fn kopie_ohne_tag_grenzen_und_rechte() {
         json!({"bezeichnung": "Konzert 2300", "erster_tag": "2300-03-13"}),
     )
     .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "außerhalb des Jahresbereichs: {v}");
+    assert_eq!(
+        s,
+        StatusCode::BAD_REQUEST,
+        "außerhalb des Jahresbereichs: {v}"
+    );
 
     benutzer_anlegen(&app, &admin, "beobachter", "keine").await;
     let beob = login_cookie(&app, "beobachter", "beobachterpw1").await;
