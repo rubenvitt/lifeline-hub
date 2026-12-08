@@ -8,7 +8,8 @@
 //! selbst liefert nur der Modulzähler, der ohne Modulrecht fehlt (design.md D5).
 //!
 //! Gate `EinsatzSchreibzugriff<OhneModul>` wie die Pegel-Festlegung (`routes::pegel`): eine
-//! Lageentscheidung, modul-los wie die Kopfdaten. **400** für eine nicht wählbare oder unbekannte
+//! Lageentscheidung, modul-los wie die Kopfdaten; schreiben fordert seit LLH-2282 im Handler
+//! `module:lage-dashboard:write`, ohne Freigabe. **400** für eine nicht wählbare oder unbekannte
 //! Kennzahl und eine Liste über [`WAHL_MAX`] (das Feld für sich). Schaltet die Wahl die aktiven
 //! Lagekennzahlen um, meldet die Route nach dem Commit den Einsatzkopf (LFH-855); ein
 //! gleichbleibender Stand meldet nichts. Kein ETB-Eintrag (wie die Pegel-Festlegung).
@@ -66,6 +67,7 @@ pub async fn setzen(
     ctx: EinsatzSchreibzugriff<OhneModul>,
     JsonBody(req): JsonBody<WahlEingabe>,
 ) -> Result<Json<LagekennzahlWahl>, AppError> {
+    ctx.fordere_modul_schreiben(Some("lage-dashboard"))?;
     let gewaehlt = pruefe(&req.gewaehlt)?;
     let ergebnis =
         lagekennzahl::waehlen(&state.pool, ctx.einsatz.id, ctx.benutzer.id, &gewaehlt).await?;

@@ -801,3 +801,65 @@ async fn eigene_rolle_heisst_nicht_wie_eine_mitgelieferte() {
     .await;
     assert_eq!(s, StatusCode::CONFLICT, "ändern: {v}");
 }
+
+/// Wege ohne Modul im Pfad fordern das Schreibrecht ihres Fachmoduls: Sprechgruppen
+/// (Fernmeldewesen), Pegel (Wetter & Pegel) und die Wahl der Lagekennzahlen (Lage-Dashboard).
+/// Eine Rolle, die nur in der Verpflegung schreibt, ändert dort nichts.
+#[tokio::test]
+async fn wege_ohne_modul_fordern_das_recht_ihres_fachmoduls() {
+    let app = common::setup().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let verpflegung = rolle_anlegen(&app, &admin, "Küche", &["module:verpflegung:write"]).await
+        ["id"]
+        .as_i64()
+        .unwrap();
+    let (erika_id, erika) = konto(&app, &admin, "erika").await;
+    let (s, v) = zuweisen(&app, &admin, einsatz, erika_id, verpflegung).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let e = format!("/api/incidents/{einsatz}");
+    let wege = [
+        (
+            "POST",
+            format!("{e}/talk-groups"),
+            Some(json!({ "bezeichnung": "Küche 1", "betriebsart": "TMO" })),
+        ),
+        ("PATCH", format!("{e}/talk-groups/999"), Some(json!({}))),
+        ("DELETE", format!("{e}/talk-groups/999"), None),
+        (
+            "PUT",
+            format!("{e}/gauges"),
+            Some(json!({ "stationen": [] })),
+        ),
+        (
+            "POST",
+            format!("{e}/gauges"),
+            Some(json!({ "station_uuid": "abc", "name": "Pegel" })),
+        ),
+        (
+            "PUT",
+            format!("{e}/gauges/999/forecast"),
+            Some(json!({ "hoechststand_cm": 300.0, "zeitpunkt": "2026-12-08T10:00:00Z" })),
+        ),
+        ("DELETE", format!("{e}/gauges/999/forecast"), None),
+        (
+            "PUT",
+            format!("{e}/situation-metric-selection"),
+            Some(json!({ "gewaehlt": [] })),
+        ),
+    ];
+    for (methode, pfad, body) in &wege {
+        let (s, v) = anfrage_json(&app, methode, pfad, &erika, body.as_ref()).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{methode} {pfad}: {v}");
+    }
+    // Die Einsatzleitung schreibt dort wie bisher.
+    let (s, v) = anfrage_json(
+        &app,
+        "PUT",
+        &format!("{e}/situation-metric-selection"),
+        &admin,
+        Some(&json!({ "gewaehlt": [] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
