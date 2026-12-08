@@ -1415,6 +1415,20 @@ fn dokument_kategorie_wire() {
     } in lifeline_hub::dokument::DokumentKategorie::ALLE);
 }
 
+/// LLH-2292: Dokumenten-Eingang. Wire englisch, Tabelle deutsch (`db_wert`).
+#[test]
+fn dokument_eingang_wire() {
+    enum_wire!(lifeline_hub::dokument::eingang::InboxOrigin {
+        Staff => "staff",
+        External => "external",
+    } in lifeline_hub::dokument::eingang::InboxOrigin::ALLE);
+    enum_wire!(lifeline_hub::dokument::eingang::InboxStatus {
+        Open => "open",
+        Accepted => "accepted",
+        Discarded => "discarded",
+    } in lifeline_hub::dokument::eingang::InboxStatus::ALLE);
+}
+
 /// LFH-633: Wetter am Einsatzort. `WetterWarnstufe` ist aus `severity` der Quelle abgebildet
 /// (Frontend-Vertragskarte `dwdWarnstufe`), `WetterTeilZustand` trägt den Zustand je Teil.
 #[test]
@@ -1877,6 +1891,7 @@ fn live_event_wire() {
         Lagebesprechung => "lagebesprechung",
         Fernmeldewesen => "fernmeldewesen",
         Dokument => "dokument",
+        DokumentEingang => "dokument_eingang",
         Abloesung => "abloesung",
         Betreuung => "betreuung",
         Evakuierung => "evakuierung",
@@ -2494,6 +2509,7 @@ fn zeitrolle_wire() {
 fn speicher_ablage_wire() {
     enum_wire!(lifeline_hub::speicher_belegung::StorageArea {
         Documents => "documents",
+        DocumentInbox => "document_inbox",
         Chat => "chat",
         Etb => "etb",
         Persons => "persons",

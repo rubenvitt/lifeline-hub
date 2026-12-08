@@ -141,6 +141,9 @@ pub struct Transport {
     pub tls: bool,
     /// Der Betreiber nimmt Einwürfe auch ohne TLS an (`--einwurf-allow-http`).
     pub einwurf_allow_http: bool,
+    /// Der Betreiber nimmt Uploads von Externen in den Dokumenten-Eingang auch ohne TLS an
+    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0170).
+    pub dokument_eingang_allow_http: bool,
 }
 
 impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Transport {
@@ -608,6 +611,7 @@ pub(crate) mod tests {
         let t = |tls, einwurf_allow_http| Transport {
             tls,
             einwurf_allow_http,
+            dokument_eingang_allow_http: false,
         };
         assert_eq!(t(true, false).lage(false), EinwurfTransport::Tls);
         assert_eq!(t(true, true).lage(true), EinwurfTransport::Tls);

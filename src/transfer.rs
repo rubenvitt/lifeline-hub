@@ -231,6 +231,93 @@ pub async fn upload_konto(
     antwort
 }
 
+/// Meldung zum 429, wenn über einen Code des Dokumenten-Eingangs schon zwei Dateien laufen.
+const CODE_VOLL: &str =
+    "Über diesen Code laufen schon zwei Uploads – bitte warten, bis einer fertig ist.";
+
+/// Zustand der Code-Schicht vor der Upload-Grenze (LLH-2292, ADR-0170): wie [`UploadWaechter`],
+/// nur zählen die Plätze je Code des Dokumenten-Eingangs statt je Konto, denn hinter dem Upload
+/// eines Externen steht kein Konto, das er selbst angemeldet hat.
+#[derive(Clone)]
+pub struct CodeWaechter {
+    app: crate::app::AppState,
+    je_code: Arc<Mutex<HashMap<i64, usize>>>,
+    max_je_code: usize,
+}
+
+impl CodeWaechter {
+    pub fn neu(app: crate::app::AppState) -> Self {
+        Self {
+            app,
+            je_code: Arc::default(),
+            max_je_code: crate::dokument::eingang::UPLOADS_JE_CODE,
+        }
+    }
+
+    fn platz_holen(&self, code_id: i64) -> Option<KontoPlatz> {
+        let mut belegt = self.je_code.lock().unwrap_or_else(|e| e.into_inner());
+        let zahl = belegt.entry(code_id).or_insert(0);
+        if *zahl >= self.max_je_code {
+            return None;
+        }
+        *zahl += 1;
+        Some(KontoPlatz {
+            je_konto: self.je_code.clone(),
+            konto: code_id,
+        })
+    }
+}
+
+/// Code-Schicht der Upload-Route für Externe (LLH-2292), außen vor [`upload_grenze`]: bestimmt den
+/// Code über denselben Extractor wie der Handler (`dokument::eingang::zugriff::EingangZugriff`;
+/// ohne gültigen Code dessen 401, ohne einen Platz zu belegen), prüft den Mindestplatz (503) und
+/// belegt einen der `UPLOADS_JE_CODE` Plätze des Codes, sonst sofort 429 mit `Retry-After`.
+/// Sonst wie [`upload_konto`] (ADR-0119, präzisiert durch ADR-0170).
+pub async fn upload_code(
+    State(waechter): State<CodeWaechter>,
+    req: Request,
+    next: Next,
+) -> Response {
+    use axum::extract::FromRequestParts;
+    let (mut parts, body) = req.into_parts();
+    let zugriff = match crate::dokument::eingang::zugriff::EingangZugriff::from_request_parts(
+        &mut parts,
+        &waechter.app,
+    )
+    .await
+    {
+        Ok(z) => z,
+        Err(fehler) => return fehler.into_response(),
+    };
+    if let Err(fehler) = crate::speicher::pruefe_platz(
+        &waechter.app.speicher,
+        crate::speicher::benoetigt(&parts.headers),
+    ) {
+        return fehler.into_response();
+    }
+    let Some(platz) = waechter.platz_holen(zugriff.code_id) else {
+        tracing::info!(
+            anzeige_id = zugriff.anzeige_id,
+            "Upload abgewiesen: über den Code laufen schon {} Uploads (429)",
+            waechter.max_je_code
+        );
+        let mut antwort = AppError::TooManyRequests(CODE_VOLL.to_string()).into_response();
+        antwort
+            .headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(RETRY_AFTER_SEKUNDEN));
+        return antwort;
+    };
+    // Der Handler nimmt denselben Zugriff, ohne den Code ein zweites Mal zu prüfen: geprüft wird
+    // zu Beginn der Anfrage.
+    parts.extensions.insert(zugriff);
+    let antwort = next.run(Request::from_parts(parts, body)).await;
+    drop(platz);
+    if antwort.status().is_success() {
+        crate::speicher::hinweis_pruefen(&waechter.app, zugriff.einsatz_id).await;
+    }
+    antwort
+}
+
 /// Kennung des Einsatzes einer Route unter `/api/incidents/{id}/…`; sonst `None` (Archiv
 /// einspielen hat keinen Einsatz im Pfad).
 async fn einsatz_im_pfad(parts: &mut axum::http::request::Parts) -> Option<i64> {

@@ -8,6 +8,7 @@ use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use utoipa::ToSchema;
 
+pub mod eingang;
 pub mod repo;
 
 /// Höchstlänge des Titels (Zeichen, nach `trim`).

@@ -217,6 +217,13 @@ pub const MODUL_LINKER: &[ModulLinker] = &[
         loesch_meldung: "Anhang gehört zur Dokumentenablage und wird dort entfernt",
         ort: "Dokumentenablage",
     },
+    // LLH-2292: eine Datei im Dokumenten-Eingang (offen oder verworfen). Ohne diesen Eintrag wäre
+    // sie generisch ladbar, auch für die Mitarbeit, die nur ihre eigenen Eingänge sieht.
+    ModulLinker {
+        tabelle: "dokument_eingang",
+        loesch_meldung: "Anhang liegt im Dokumenten-Eingang und wird dort übernommen oder verworfen",
+        ort: "Dokumenten-Eingang",
+    },
     ModulLinker {
         tabelle: "etb_eintrag_anhang",
         loesch_meldung: "Anhang gehört zu einem ETB-Eintrag und ist unveränderlich",

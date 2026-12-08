@@ -940,6 +940,8 @@ async fn beende_zugaenge(conn: &mut SqliteConnection, id: i64) -> Result<(), App
     // widerruft der Abgleich, nicht eine Person, und das ETB des Führers bleibt unberührt.
     crate::lagebild_extern::widerrufe_offene_tx(conn, id, None).await?;
     crate::helfer::einladung::widerrufe_offene(conn, id).await?;
+    // LLH-2292 (ADR-0170): QR-Anzeigen des Dokumenten-Eingangs gelten nur an dieser Instanz.
+    crate::dokument::eingang::anzeige::sperre_offene_tx(conn, id, None).await?;
     Ok(())
 }
 

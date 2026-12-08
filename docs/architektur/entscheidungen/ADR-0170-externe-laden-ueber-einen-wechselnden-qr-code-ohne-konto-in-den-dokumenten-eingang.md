@@ -1,7 +1,7 @@
 ---
 id: ADR-0170
 titel: Externe laden über einen wechselnden QR-Code ohne Konto in den Dokumenten-Eingang, der nur schreibt
-status: vorgeschlagen
+status: akzeptiert
 datum: 2026-12-07
 gilt_fuer:
   - src/dokument/**
@@ -51,8 +51,14 @@ herleitung:
 
 ## Prüfung
 
-manuell: vorgeschlagen; die Prüfung kommt mit der Umsetzung (Präfix, `upload_code`,
-`Weg::DokumentEingang`, TLS-Prüfung, kein `tracing::` mit Code) und wird vor `akzeptiert` ergänzt.
+```sh
+verlange 'CODE_PRAEFIX: &str = "llh_de_"' 'src/dokument/eingang/mod.rs'
+verlange 'transfer::upload_code' 'src/app.rs'
+verlange 'Weg::DokumentEingang' 'src/dokument/eingang/zugriff.rs'
+verlange 'is_tls_nachgewiesen' 'src/dokument/eingang/anzeige.rs'
+verlange 'qr_bereit\(parts\)' 'src/dokument/eingang/zugriff.rs'
+verbiete 'tracing::[a-z]+!\(.*(code|hash)' 'src/dokument/eingang/zugriff.rs' 'src/routes/dokument_eingang_extern.rs'
+```
 
 ## Kontext
 

@@ -141,6 +141,7 @@ pub const GESPIEGELT: &[Gespiegelt] = &[
     g("karte_fremdebene_stand", K::Anhaenge),
     g("uhs_plan", K::Anhaenge),
     g("einsatz_dokument", K::Anhaenge),
+    g("dokument_eingang", K::Anhaenge),
     g("einsatz_schaden_anhang", K::Anhaenge),
     g("einsatz_tier_anhang", K::Anhaenge),
     g("uhs_anhang", K::Anhaenge),
@@ -193,6 +194,14 @@ pub const AUSGENOMMEN: &[(&str, &str)] = &[
     (
         "lagebild_abruf",
         "Externe Links gelten an der Instanz, die sie ausgibt (LLH-1496)",
+    ),
+    (
+        "dokument_eingang_anzeige",
+        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0170)",
+    ),
+    (
+        "dokument_eingang_code",
+        "QR-Zugang gilt an der Instanz, die ihn zeigt (LLH-2292, ADR-0170)",
     ),
     (
         "benachrichtigung",

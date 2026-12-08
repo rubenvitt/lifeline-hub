@@ -76,6 +76,13 @@ pub enum ZielOhneFk {
 /// 10.11.2026; der Test `jede_id_spalte_ist_eingeordnet` hält die Liste vollständig.
 pub const VERWEISE_OHNE_FK: &[VerweisOhneFk] = &[
     v(
+        "dokument_eingang",
+        "eingang_anzeige_id",
+        ZielOhneFk::Kein(
+            "QR-Anzeige gilt nur an der Instanz, die sie zeigt (LLH-2292, ADR-0170); am Spiegel nur Nachweis",
+        ),
+    ),
+    v(
         "erinnerung",
         "bezug_id",
         ZielOhneFk::Polymorph {

@@ -38,6 +38,8 @@ mod chat;
 mod chat_meldungseingang;
 #[path = "../dokument.rs"]
 mod dokument;
+#[path = "../dokument_eingang.rs"]
+mod dokument_eingang;
 #[path = "../dokument_anlage.rs"]
 mod dokument_anlage;
 #[path = "../dokument_startinhalt.rs"]

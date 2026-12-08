@@ -326,6 +326,10 @@ name = "dev_present"
 path = "tests/dev_present.rs"
 
 [[test]]
+name = "dokument_eingang_extern"
+path = "tests/dokument_eingang_extern.rs"
+
+[[test]]
 name = "einsatz_anbindungen"
 path = "tests/einsatz_anbindungen.rs"
 

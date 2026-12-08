@@ -711,6 +711,16 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
         );
     }
 
+    // Dokumenten-Eingang ohne TLS (LLH-2292, ADR-0170): Externe senden Dateien und ihren Namen im
+    // Klartext; deshalb im Log.
+    if config.dokument_eingang_allow_http && !config.tls {
+        tracing::warn!(
+            "Uploads von Externen in den Dokumenten-Eingang werden auch ohne TLS angenommen: \
+             --dokument-eingang-allow-http (LIFELINE_DOKUMENT_EINGANG_ALLOW_HTTP). Nur in einem \
+             Netz setzen, das selbst verschlüsselt."
+        );
+    }
+
     // Demo-Daten: der Schalter reist als Router-Option. Er öffnet einen harten Löschweg und steht
     // deshalb im Log.
     if config.demo_daten {
@@ -834,6 +844,7 @@ async fn run_server(config: Config) -> anyhow::Result<()> {
             heic_decoder_verzeichnis: config.heic_decoder_verzeichnis.clone(),
             tls: config.tls,
             einwurf_allow_http: config.einwurf_allow_http,
+            dokument_eingang_allow_http: config.dokument_eingang_allow_http,
             upload_durchsatz: None,
             hsts: config.hsts_aktiv(),
             csp_mode: config.csp_mode(),
