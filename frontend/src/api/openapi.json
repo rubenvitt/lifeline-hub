@@ -7599,6 +7599,7 @@
           "begonnen_at",
           "einsatzart",
           "angelegt_at",
+          "meine_rechte",
           "meine_sachgebiete",
           "lagekennzahlen"
         ],
@@ -7746,6 +7747,13 @@
               }
             ]
           },
+          "meine_rechte": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wirksame Rechte des Abfragenden in diesem Einsatz als Wire-Schlüssel (LLH-2282), sortiert\nnach der Ordnung des Katalogs: bei einer Person die Rechte ihrer Mitgliedschaft (eigene\nRolle: der Abzug, mitgelieferte: ihre Menge), bei einem Gerät die seiner Ansicht ohne\n`incident:leadership`. Ohne Mitgliedschaft (Fremdleser) leer. `meine_rolle` bleibt die\nGrundstufe; die Oberfläche fragt dieses Feld, nicht die Rolle.\n\n**Leer ist `[]`, nie `absent`** — an mehreren Stellen gebaut (Detail, Liste, Snapshot),\ndaher `#[schema(required)]` und kein `skip_serializing_if`."
+          },
           "meine_rolle": {
             "oneOf": [
               {
@@ -7755,6 +7763,13 @@
                 "type": "null"
               }
             ]
+          },
+          "meine_rolle_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name der eigenen Einsatzrolle der Mitgliedschaft (LLH-2282); fehlt bei einer\nmitgelieferten Rolle, einem Gerät und ohne Mitgliedschaft."
           },
           "meine_sachgebiete": {
             "type": "array",
@@ -17373,6 +17388,7 @@
           "anzeigename",
           "benutzername",
           "einsatz_rolle",
+          "rechte",
           "zugewiesen_at",
           "aktiv"
         ],
@@ -17419,6 +17435,13 @@
               "null"
             ],
             "description": "Anzeige der Führungsstelle: „S2 Lage“, „Fachberater: THW“ oder der Freitext."
+          },
+          "rechte": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wirksame Rechte der Mitgliedschaft als Wire-Schlüssel (LLH-2282): bei einer eigenen Rolle\nihr Abzug, bei einer mitgelieferten deren Menge, nie leer allein wegen der Herkunft. Am\nSpiegel ist es, was die führende Instanz mitgab. Leer ist `[]`."
           },
           "rolle_id": {
             "type": [

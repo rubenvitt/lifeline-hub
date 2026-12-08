@@ -105,6 +105,7 @@ function mitglied(id: number, name: string, funktion?: Fuehrungsfunktion): Mitgl
     anzeigename: name,
     benutzername: `konto${id}`,
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: [],
     zugewiesen_at: '2026-10-01T08:00:00',
     aktiv: true,
     ...(funktion ? { fuehrungsfunktion: funktion } : {}),

@@ -662,6 +662,23 @@ pub async fn mitgliedschaft_von(
     }))
 }
 
+/// Name der eigenen Einsatzrolle der Mitgliedschaft (`meine_rolle_name`, LLH-2282); `None` bei
+/// einer mitgelieferten Rolle und ohne Mitgliedschaft.
+pub async fn rolle_name_von(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    benutzer_id: i64,
+) -> Result<Option<String>, AppError> {
+    let name: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT rolle_name FROM einsatz_mitgliedschaft WHERE einsatz_id = ? AND benutzer_id = ?",
+    )
+    .bind(einsatz_id)
+    .bind(benutzer_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(name.flatten())
+}
+
 /// Eigene Führungsstelle (Code und Text), ausdrücklich auf Benutzer UND Einsatz begrenzt —
 /// Quelle von `meine_fuehrungsstelle`, `meine_sachgebiete` und `meine_funktion`
 /// (`MeineFelder`, i6k6mzed D2). `None` ohne Mitgliedschaft.
@@ -746,6 +763,7 @@ pub async fn liste_fuer(
         meine_rolle: Option<String>,
         /// Abzug der Rechte der Mitgliedschaft (`einsatz_mitgliedschaft.rechte`, LLH-2282).
         meine_rechte_spalte: Option<String>,
+        meine_rolle_name: Option<String>,
         meine_fuehrungsstelle: Option<String>,
         meine_fuehrungsfunktion: Option<String>,
         pegel_festgelegt: bool,
@@ -784,6 +802,7 @@ pub async fn liste_fuer(
         abgeschlossen_von_name_spalte!(),
         ", \
                 m.einsatz_rolle AS meine_rolle, m.rechte AS meine_rechte_spalte, \
+                m.rolle_name AS meine_rolle_name, \
                 m.fuehrungsstelle AS meine_fuehrungsstelle, \
                 m.fuehrungsfunktion AS meine_fuehrungsfunktion, \
                 EXISTS (SELECT 1 FROM einsatz_pegel p WHERE p.einsatz_id = e.id) AS pegel_festgelegt, \
@@ -886,6 +905,18 @@ pub async fn liste_fuer(
                 funktion_code: meine_funktion_code,
                 funktion_bezeichnung: meine_funktion_bezeichnung,
             } = super::MeineFelder::ableiten(r.meine_rolle.as_deref(), stelle, &karte);
+            let meine_rechte = r
+                .meine_rolle
+                .as_deref()
+                .and_then(EinsatzRolle::parse)
+                .map(|rolle| {
+                    crate::einsatzrolle::rechte_der_mitgliedschaft(
+                        rolle,
+                        r.meine_rechte_spalte.as_deref(),
+                    )
+                })
+                .unwrap_or_default()
+                .keys();
             EinsatzAnzeige {
                 id: r.id,
                 org_id: r.org_id,
@@ -912,6 +943,8 @@ pub async fn liste_fuer(
                 nachbereitung_bis: r.nachbereitung_bis,
                 verwahrung: None,
                 meine_rolle: r.meine_rolle,
+                meine_rechte,
+                meine_rolle_name: r.meine_rolle_name,
                 meine_fuehrungsstelle,
                 meine_sachgebiete,
                 meine_funktion,
@@ -2368,9 +2401,17 @@ pub async fn mitglieder(
     pool: &SqlitePool,
     einsatz_id: i64,
 ) -> Result<Vec<MitgliedAnzeige>, AppError> {
-    let mut liste = sqlx::query_as::<_, MitgliedAnzeige>(
+    /// Die Zeile samt dem Abzug der Rechte, aus dem `rechte` wird (LLH-2282).
+    #[derive(sqlx::FromRow)]
+    struct Zeile {
+        #[sqlx(flatten)]
+        mitglied: MitgliedAnzeige,
+        rechte_spalte: Option<String>,
+    }
+    let zeilen = sqlx::query_as::<_, Zeile>(
         "SELECT m.benutzer_id, b.anzeigename, b.benutzername, m.einsatz_rolle, m.zugewiesen_at, \
-                b.aktiv, m.fuehrungsstelle, m.fuehrungsfunktion, m.rolle_id, m.rolle_name \
+                b.aktiv, m.fuehrungsstelle, m.fuehrungsfunktion, m.rolle_id, m.rolle_name, \
+                m.rechte AS rechte_spalte \
          FROM einsatz_mitgliedschaft m \
          JOIN benutzer b ON b.id = m.benutzer_id \
          WHERE m.einsatz_id = ? \
@@ -2379,6 +2420,18 @@ pub async fn mitglieder(
     .bind(einsatz_id)
     .fetch_all(pool)
     .await?;
+    let mut liste: Vec<MitgliedAnzeige> = zeilen
+        .into_iter()
+        .map(|z| {
+            let mut m = z.mitglied;
+            m.rechte = crate::einsatzrolle::rechte_der_mitgliedschaft(
+                m.einsatz_rolle,
+                z.rechte_spalte.as_deref(),
+            )
+            .keys();
+            m
+        })
+        .collect();
     // Anzeige der Führungsstelle mit wirksamem Label (LFH-549).
     let karte = labelkarte(pool, einsatz_id).await?;
     for m in liste.iter_mut() {

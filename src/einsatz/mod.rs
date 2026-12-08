@@ -189,6 +189,20 @@ pub struct Einsatz {
     pub ios_push_hub_gesperrt: sqlx::types::Json<Vec<IosPushHubSperre>>,
 }
 
+impl EinsatzAnzeige {
+    /// Setzt die wirksamen Rechte des Abfragenden und den Namen seiner eigenen Rolle
+    /// (`meine_rechte`, `meine_rolle_name`).
+    pub fn mit_rechten(
+        mut self,
+        rechte: &recht::Rechte,
+        rolle_name: Option<String>,
+    ) -> EinsatzAnzeige {
+        self.meine_rechte = rechte.keys();
+        self.meine_rolle_name = rolle_name;
+        self
+    }
+}
+
 impl Einsatz {
     /// Ob der Einsatz noch aktiv (beschreibbar) ist.
     pub fn ist_aktiv(&self) -> bool {
@@ -241,6 +255,9 @@ impl Einsatz {
                 }
             }),
             meine_rolle,
+            // Die Rechte kennt erst der Aufrufer (Kontext oder Mitgliedschaft): `mit_rechten`.
+            meine_rechte: Vec::new(),
+            meine_rolle_name: None,
             meine_fuehrungsstelle,
             meine_sachgebiete,
             meine_funktion,
@@ -312,6 +329,20 @@ pub struct EinsatzAnzeige {
     pub verwahrung: Option<EinsatzVerwahrungAnzeige>,
     #[schema(value_type = Option<EinsatzRolle>)]
     pub meine_rolle: Option<String>,
+    /// Wirksame Rechte des Abfragenden in diesem Einsatz als Wire-Schlüssel (LLH-2282), sortiert
+    /// nach der Ordnung des Katalogs: bei einer Person die Rechte ihrer Mitgliedschaft (eigene
+    /// Rolle: der Abzug, mitgelieferte: ihre Menge), bei einem Gerät die seiner Ansicht ohne
+    /// `incident:leadership`. Ohne Mitgliedschaft (Fremdleser) leer. `meine_rolle` bleibt die
+    /// Grundstufe; die Oberfläche fragt dieses Feld, nicht die Rolle.
+    ///
+    /// **Leer ist `[]`, nie `absent`** — an mehreren Stellen gebaut (Detail, Liste, Snapshot),
+    /// daher `#[schema(required)]` und kein `skip_serializing_if`.
+    #[schema(required)]
+    pub meine_rechte: Vec<String>,
+    /// Name der eigenen Einsatzrolle der Mitgliedschaft (LLH-2282); fehlt bei einer
+    /// mitgelieferten Rolle, einem Gerät und ohne Mitgliedschaft.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meine_rolle_name: Option<String>,
     /// Eigene Führungsstelle in diesem Einsatz als Vorbelegungstext der ETB-Erfassung
     /// (LFH-549): Kürzel eines Katalogwerts („S2“), „Fachberater: THW“ oder der Freitext.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -469,6 +500,12 @@ pub struct MitgliedAnzeige {
     /// abgeschlossenen Einsatz, auch wenn die Rolle später gelöscht oder umbenannt wird.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rolle_name: Option<String>,
+    /// Wirksame Rechte der Mitgliedschaft als Wire-Schlüssel (LLH-2282): bei einer eigenen Rolle
+    /// ihr Abzug, bei einer mitgelieferten deren Menge, nie leer allein wegen der Herkunft. Am
+    /// Spiegel ist es, was die führende Instanz mitgab. Leer ist `[]`.
+    #[sqlx(skip)]
+    #[schema(required)]
+    pub rechte: Vec<String>,
     pub zugewiesen_at: String,
     /// Ob das Konto aktiv ist (LLH-2198). Ein deaktiviertes Konto und der Stellvertreter eines
     /// gespiegelten Einsatzes sind `false`; eine inaktive Einsatzleitung zählt nicht als Leitung.

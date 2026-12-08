@@ -664,3 +664,220 @@ async fn registrierung_legt_personen_nur_mit_personenrecht_an() {
         assert_eq!(s, erwartet, "Registrierung: {v:?}");
     }
 }
+
+// ---------- Rechte auf dem Wire (Task 6) ----------
+
+fn schluessel(v: &serde_json::Value) -> Vec<String> {
+    v.as_array()
+        .expect("Rechteliste")
+        .iter()
+        .map(|k| k.as_str().unwrap().to_string())
+        .collect()
+}
+
+fn sortiert(keys: &[&str]) -> Vec<String> {
+    let k: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
+    Rechte::aus_keys(&k).unwrap().keys()
+}
+
+#[tokio::test]
+async fn einsatzkopf_nennt_die_wirksamen_rechte() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let rechte = ["incident:edit", "module:lagekarte:write"];
+    let (_, eigene) = mit_eigener_rolle(&app, &pool, &admin, einsatz, "kartenwart", &rechte).await;
+    let mitarbeit = benutzer_anlegen(&app, &admin, "helfer", "keine").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{mitarbeit}"),
+        &admin,
+        Some(r#"{"einsatz_rolle":"mitarbeit"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let mitarbeit_cookie = login_cookie(&app, "helfer", "helferpw1").await;
+
+    // Eigene Rolle: die gespeicherte Menge, die Grundstufe bleibt, der Name der Rolle kommt dazu.
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        &eigene,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    assert_eq!(schluessel(&v["meine_rechte"]), sortiert(&rechte));
+    assert!(v["meine_rolle"].is_string(), "Grundstufe bleibt: {v:?}");
+    assert_eq!(v["meine_rolle_name"], "Rolle kartenwart");
+
+    // Mitgelieferte Mitarbeit: die drei `record`, kein Rollenname.
+    let (_, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        &mitarbeit_cookie,
+        None,
+    )
+    .await;
+    assert_eq!(v["meine_rolle"], "mitarbeit");
+    assert_eq!(
+        schluessel(&v["meine_rechte"]),
+        sortiert(&[
+            "module:meldungen:record",
+            "module:chat:record",
+            "module:etb:record"
+        ])
+    );
+    assert!(v.get("meine_rolle_name").is_none(), "{v:?}");
+
+    // Die Liste trägt dieselbe Aussage.
+    let (_, liste) = anfrage_json(&app, "GET", "/api/incidents", &eigene, None).await;
+    let eintrag = liste
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == einsatz)
+        .unwrap();
+    assert_eq!(schluessel(&eintrag["meine_rechte"]), sortiert(&rechte));
+    assert_eq!(eintrag["meine_rolle_name"], "Rolle kartenwart");
+}
+
+#[tokio::test]
+async fn mitgliederliste_nennt_die_wirksamen_rechte_je_mitglied() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let rechte = ["module:etb:write", "module:etb:record"];
+    let (eigene_id, _) =
+        mit_eigener_rolle(&app, &pool, &admin, einsatz, "schreiber", &rechte).await;
+    let beob = benutzer_anlegen(&app, &admin, "zuschauer", "keine").await;
+    let (s, _) = anfrage(
+        &app,
+        "PUT",
+        &format!("/api/incidents/{einsatz}/members/{beob}"),
+        &admin,
+        Some(r#"{"einsatz_rolle":"beobachter"}"#),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/members"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    let je = |id: i64| {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["benutzer_id"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(schluessel(&je(eigene_id)["rechte"]), sortiert(&rechte));
+    assert_eq!(je(eigene_id)["rolle_name"], "Rolle schreiber");
+    // Beobachter: leere Liste, nie ein fehlendes Feld.
+    assert_eq!(je(beob)["rechte"], json!([]));
+    // Eine mitgelieferte Rolle ist befüllt, nicht leer: die Leitung trägt alles.
+    let leitung = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["einsatz_rolle"] == "einsatzleitung")
+        .unwrap();
+    assert!(schluessel(&leitung["rechte"]).contains(&"incident:members".to_string()));
+}
+
+#[tokio::test]
+async fn geraet_sieht_die_rechte_seiner_ansicht_ohne_leadership() {
+    use axum::body::{to_bytes, Body};
+    use axum::http::{header, Request};
+    use tower::ServiceExt;
+
+    let (app, _pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (s, v) = anfrage_json(
+        &app,
+        "POST",
+        &format!("/api/incidents/{einsatz}/devices"),
+        &admin,
+        Some(&json!({ "ansicht": "lagemonitor", "bezeichnung": "Monitor" })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v:?}");
+    let code = v["code"]["code"].as_str().unwrap().to_string();
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/devices/pair")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "code": code }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let _ = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+
+    let (s, kopf) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        &cookie,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{kopf:?}");
+    let erwartet = lifeline_hub::geraet::Funktionsansicht::Lagemonitor
+        .rechte()
+        .keys();
+    assert_eq!(schluessel(&kopf["meine_rechte"]), erwartet);
+    assert!(!erwartet.contains(&"incident:leadership".to_string()));
+    assert!(kopf.get("meine_rolle_name").is_none());
+}
+
+#[tokio::test]
+async fn fremdleser_ohne_mitgliedschaft_hat_leere_rechte() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    sqlx::query(
+        "DELETE FROM einsatz_mitgliedschaft WHERE einsatz_id = ? \
+         AND benutzer_id = (SELECT id FROM benutzer WHERE benutzername = 'admin')",
+    )
+    .bind(einsatz)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (s, v) = anfrage_json(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}"),
+        &admin,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v:?}");
+    assert_eq!(v["meine_rechte"], json!([]));
+    assert!(v["meine_rolle"].is_null() || v.get("meine_rolle").is_none());
+}

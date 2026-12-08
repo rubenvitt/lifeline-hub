@@ -264,13 +264,41 @@ pub async fn anlegen(
     }
     Ok((
         StatusCode::CREATED,
-        Json(einsatz.anzeige(
-            Some(EINSATZ_ROLLE_LEITUNG.to_string()),
-            // Ein frisch angelegter Einsatz hat keine Führungsstelle — Literal statt Abfrage.
-            None,
-            &repo::labelkarte(&state.pool, einsatz.id).await?,
-        )),
+        Json(
+            einsatz
+                .anzeige(
+                    Some(EINSATZ_ROLLE_LEITUNG.to_string()),
+                    // Ein frisch angelegter Einsatz hat keine Führungsstelle — Literal statt
+                    // Abfrage.
+                    None,
+                    &repo::labelkarte(&state.pool, einsatz.id).await?,
+                )
+                // Die Anlegende ist mitgelieferte Einsatzleitung, ohne eigene Rolle.
+                .mit_rechten(
+                    &crate::einsatz::recht::mitgeliefert(EinsatzRolle::Einsatzleitung),
+                    None,
+                ),
+        ),
     ))
+}
+
+/// Der Einsatzkopf aus Sicht des Anfragenden: Rolle, Führungsstelle und Rechte (`meine_rechte`,
+/// `meine_rolle_name`, LLH-2282). Die Rechte stammen aus dem Kontext, ein Gerät trägt seine
+/// Ansicht, ein Fremdleser keine.
+async fn kopf_anzeige(
+    state: &AppState,
+    ctx: &crate::einsatz::kontext::EinsatzKontext,
+    einsatz: &crate::einsatz::Einsatz,
+) -> Result<EinsatzAnzeige, AppError> {
+    let id = einsatz.id;
+    let rolle_name = repo::rolle_name_von(&state.pool, id, ctx.benutzer.id).await?;
+    Ok(einsatz
+        .anzeige(
+            ctx.rolle.map(|r| r.as_str().to_string()),
+            repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
+            &repo::labelkarte(&state.pool, id).await?,
+        )
+        .mit_rechten(&ctx.rechte, rolle_name))
 }
 
 /// GET /api/incidents — alle Einsätze mit der Rolle des Abfragenden (`meine_rolle`).
@@ -289,11 +317,7 @@ pub async fn detail(
     ctx: EinsatzLesezugriff,
 ) -> Result<Json<EinsatzAnzeige>, AppError> {
     let id = ctx.einsatz.id;
-    let mut anzeige = ctx.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let mut anzeige = kopf_anzeige(&state, &ctx, &ctx.einsatz).await?;
     // Lagemonitor und Verpflegung erhalten keine Freitexte, die Personen nennen können (LFH-892,
     // Spec `lagemonitor`, „Keine personenbezogenen Daten“; LFH-1044): Sachverhalt, meldende Stelle
     // und die Ortsangabe fehlen (eine Wohnanschrift ist personenbezogen). Die Karte braucht nur
@@ -370,11 +394,7 @@ pub async fn abschliessen(
     for ef_id in &ergebnis.ortung_ef_ids {
         crate::ortung::publiziere(&state, id, crate::ortung::Ortungsziel::Fahrzeug(*ef_id));
     }
-    Ok(Json(ergebnis.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    )))
+    Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
 
 /// Der Hinweis „Einsatz ohne Aufbewahrungsfrist“ (LLH-2277) ist für alle erledigt: die Frist steht
@@ -460,11 +480,7 @@ pub async fn wiedereroeffnen(
             .live
             .publiziere_einsatz(id, crate::live::LiveEvent::Verpflegung);
     }
-    Ok(Json(ergebnis.einsatz.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    )))
+    Ok(Json(kopf_anzeige(&state, &ctx, &ergebnis.einsatz).await?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -525,11 +541,7 @@ pub async fn aufbewahrungsfrist_setzen(
     let alt = ctx.einsatz.retention_bis.as_deref();
     // Unverändert → kein UPDATE, kein Audit-Eintrag (kein Rauschen im ETB).
     if alt == neue_frist.as_deref() {
-        let anzeige = ctx.einsatz.anzeige(
-            ctx.rolle.map(|r| r.as_str().to_string()),
-            repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-            &repo::labelkarte(&state.pool, id).await?,
-        );
+        let anzeige = kopf_anzeige(&state, &ctx, &ctx.einsatz).await?;
         return Ok(Json(ohne_kopf_pii_wenn_gesperrt(
             anzeige,
             &ctx.einsatz,
@@ -563,11 +575,7 @@ pub async fn aufbewahrungsfrist_setzen(
     if aktualisiert.retention_bis.is_some() {
         aufbewahrung_ohne_frist_erledigen(&state, id).await;
     }
-    let anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     Ok(Json(ohne_kopf_pii_wenn_gesperrt(
         anzeige,
         &aktualisiert,
@@ -623,11 +631,7 @@ pub async fn nachbereitung_setzen(
         etb_eintraege_melden(&state, id, &ergebnis.etb_eintrag_ids);
     }
     let aktualisiert = ergebnis.einsatz;
-    let anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     Ok(Json(ohne_kopf_pii_wenn_gesperrt(
         anzeige,
         &aktualisiert,
@@ -1718,11 +1722,7 @@ pub async fn aktualisieren(
     .await?;
     kopf_geaendert(&state, id).await;
 
-    let mut anzeige = aktualisiert.anzeige(
-        ctx.rolle.map(|r| r.as_str().to_string()),
-        repo::fuehrungsstelle_von(&state.pool, id, ctx.benutzer.id).await?,
-        &repo::labelkarte(&state.pool, id).await?,
-    );
+    let mut anzeige = kopf_anzeige(&state, &ctx, &aktualisiert).await?;
     anzeige.vermerke = crate::einsatz::feld_vermerk::load(
         &state.pool,
         id,

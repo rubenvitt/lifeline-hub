@@ -3093,7 +3093,23 @@ export interface components {
              */
             meine_funktion_bezeichnung?: string | null;
             meine_funktion_code?: components["schemas"]["Fuehrungsfunktion"] | null;
+            /**
+             * @description Wirksame Rechte des Abfragenden in diesem Einsatz als Wire-Schlüssel (LLH-2282), sortiert
+             *     nach der Ordnung des Katalogs: bei einer Person die Rechte ihrer Mitgliedschaft (eigene
+             *     Rolle: der Abzug, mitgelieferte: ihre Menge), bei einem Gerät die seiner Ansicht ohne
+             *     `incident:leadership`. Ohne Mitgliedschaft (Fremdleser) leer. `meine_rolle` bleibt die
+             *     Grundstufe; die Oberfläche fragt dieses Feld, nicht die Rolle.
+             *
+             *     **Leer ist `[]`, nie `absent`** — an mehreren Stellen gebaut (Detail, Liste, Snapshot),
+             *     daher `#[schema(required)]` und kein `skip_serializing_if`.
+             */
+            meine_rechte: string[];
             meine_rolle?: components["schemas"]["EinsatzRolle"] | null;
+            /**
+             * @description Name der eigenen Einsatzrolle der Mitgliedschaft (LLH-2282); fehlt bei einer
+             *     mitgelieferten Rolle, einem Gerät und ohne Mitgliedschaft.
+             */
+            meine_rolle_name?: string | null;
             /**
              * @description Sachgebiet der eigenen Führungsfunktion in diesem Einsatz, höchstens eines (LFH-46;
              *     seit i6k6mzed aus `einsatz_mitgliedschaft.fuehrungsfunktion`, design.md D2).
@@ -7079,6 +7095,12 @@ export interface components {
             fuehrungsstelle?: string | null;
             /** @description Anzeige der Führungsstelle: „S2 Lage“, „Fachberater: THW“ oder der Freitext. */
             fuehrungsstelle_anzeige?: string | null;
+            /**
+             * @description Wirksame Rechte der Mitgliedschaft als Wire-Schlüssel (LLH-2282): bei einer eigenen Rolle
+             *     ihr Abzug, bei einer mitgelieferten deren Menge, nie leer allein wegen der Herkunft. Am
+             *     Spiegel ist es, was die führende Instanz mitgab. Leer ist `[]`.
+             */
+            rechte: string[];
             /**
              * Format: int64
              * @description Eigene Einsatzrolle der Org (LLH-2282); fehlt bei einer mitgelieferten. Am Spiegel nennt

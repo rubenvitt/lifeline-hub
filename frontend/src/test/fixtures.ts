@@ -36,6 +36,8 @@ export function einsatzFixture(overrides: Partial<EinsatzAnzeige> = {}): Einsatz
     sachverhalt: null,
     anzahl_betroffene_initial: null,
     meine_rolle: 'einsatzleitung',
+    // Die Oberfläche fragt die Rechte noch nicht; ein Test, der sie braucht, setzt sie selbst.
+    meine_rechte: [],
     org_id: 1,
     org_name: 'Org',
     meine_sachgebiete: [],

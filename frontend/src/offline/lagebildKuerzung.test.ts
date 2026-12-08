@@ -449,6 +449,7 @@ const MITGLIED_VOLL: MitgliedAnzeige = {
   fuehrungsstelle_anzeige: 'S2 Lage',
   rolle_id: 12,
   rolle_name: 'S2 Lage',
+  rechte: ['module:etb:record'],
   zugewiesen_at: '2026-12-05T08:00:00Z',
 };
 
@@ -480,6 +481,7 @@ describe('lagebildKuerzen — Mitglieder (LLH-2492)', () => {
       fuehrungsstelle_anzeige: 'S2 Lage',
       rolle_id: 12,
       rolle_name: 'S2 Lage',
+      rechte: ['module:etb:record'],
       zugewiesen_at: '2026-12-05T08:00:00Z',
       nicht_geladen: ['benutzername'],
     });
