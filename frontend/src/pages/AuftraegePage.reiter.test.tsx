@@ -74,15 +74,16 @@ describe('AuftraegePage — beide Reiter gleich gebaut (Spec `auftraege-befehle`
   beforeEach(() => vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ as never));
 
   /** Die Filterleiste eines Reiters: Segmentleiste mit zwei Segmenten samt Zahl und Suchfeld. */
-  async function pruefeLeiste(leiste: HTMLElement) {
+  async function pruefeLeiste(leiste: HTMLElement, weitere: string[] = []) {
     const gruppe = within(leiste).getAllByRole('radiogroup')[0];
     // Die Zahl steht erst mit der ersten Lieferung da (vorher keine Aussage über die Menge).
+    // Die Einzelaufträge haben dahinter den Verlauf (LLH-2360), ohne Zahl.
     await waitFor(() =>
       expect(
         within(gruppe)
           .getAllByRole('radio')
           .map((s) => s.textContent),
-      ).toEqual([expect.stringMatching(/\(\d+\)$/), expect.stringMatching(/\(\d+\)$/)]),
+      ).toEqual([expect.stringMatching(/\(\d+\)$/), expect.stringMatching(/\(\d+\)$/), ...weitere]),
     );
     expect(within(leiste).getByRole('textbox', { name: /durchsuchen/ })).toBeInTheDocument();
   }
@@ -91,7 +92,7 @@ describe('AuftraegePage — beide Reiter gleich gebaut (Spec `auftraege-befehle`
     const { container } = renderPage();
     await screen.findByRole('textbox', { name: 'Aufträge durchsuchen' });
     const auftragsLeiste = container.querySelector<HTMLElement>('[data-lfh="auftraege-filter"]')!;
-    await pruefeLeiste(auftragsLeiste);
+    await pruefeLeiste(auftragsLeiste, ['Verlauf']);
     expect(within(auftragsLeiste).getByText('Empfänger filtern')).toBeInTheDocument();
     expect(within(auftragsLeiste).getByText('Alle Richtungen')).toBeInTheDocument();
 

@@ -520,6 +520,8 @@ export default function AuftraegeListe({
     abgeschlosseneQuery.hasNextPage &&
     !abgeschlosseneQuery.isFetchingNextPage &&
     !abgeschlosseneQuery.isError &&
+    // Im Seitenfenster: eine weitere Seite verwürfe sonst die neueste (LLH-1687).
+    (abgeschlosseneQuery.data?.pages.length ?? 0) < LISTEN_MAX_SEITEN &&
     letzteAbgeschlossene != null &&
     imVerlaufsFenster(letzteAbgeschlossene, jetzt);
   const { fetchNextPage: ladeAeltere } = abgeschlosseneQuery;
@@ -745,7 +747,8 @@ export default function AuftraegeListe({
       {imVerlauf ? (
         verlaufQuery.isPending && !verlaufAngehalten ? (
           <SeitenSkeleton />
-        ) : verlaufQuery.isError || verlaufAngehalten ? (
+        ) : // Scheitert nur eine weitere Seite, bleibt der Verlauf aus dem Geladenen stehen.
+        (verlaufQuery.isError && !verlaufQuery.data) || verlaufAngehalten ? (
           <SeitenFehler
             text="Aufträge konnten nicht geladen werden"
             ursache={verlaufQuery.error}
