@@ -1598,9 +1598,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
 
   it('bucht der Storno nicht aus einem Raum aus, genügt Einheiten (LLH-2525)', async () => {
     zeige(aus(4, false), mitRechten(['module:einheiten:write', 'module:nachforderungen:write']));
-    expect(
-      await screen.findByRole('region', { name: 'Übernahme stornieren' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Übernahme stornieren' })).toBeInTheDocument();
   });
 
   it('mit Schreibrecht im Raum steht der Storno aus dem Raum da (LLH-2525)', async () => {
@@ -1612,9 +1610,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
         'module:bereitstellungsraeume:write',
       ]),
     );
-    expect(
-      await screen.findByRole('region', { name: 'Übernahme stornieren' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Übernahme stornieren' })).toBeInTheDocument();
   });
 
   it('Beobachter: kein Paneel', async () => {

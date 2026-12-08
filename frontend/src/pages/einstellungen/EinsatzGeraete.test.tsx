@@ -321,9 +321,11 @@ describe('EinsatzGeraete (LFH-892)', () => {
       screen.getByRole('button', { name: 'Aktionen zu Gerät UHS Nord · Tablet 1' }),
     );
     const menue = await screen.findByRole('menu');
-    expect(within(menue).getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
-      'Widerrufen …',
-    ]);
+    expect(
+      within(menue)
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['Widerrufen …']);
   });
 
   it('fragt nach der Stelle der Art, die die Ansicht braucht', async () => {
