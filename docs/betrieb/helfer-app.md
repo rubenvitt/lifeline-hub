@@ -104,7 +104,7 @@ nur im Speicher und höchstens 2 Minuten (`POSITION_ALTER_MAX`).
   Nach 24 Stunden löscht der Takt eine unzugestellte Meldung, außer „Ich bin raus“ und Abmeldung.
 - **Führungswechsel:** Wechselt die Führung des Einsatzes, enden alle Helfer-Kopplungen des
   Einsatzes an beiden Seiten (Grund `lead_changed`); Helfende melden sich neu an.
-- **Am Spiegel** gibt es keinen Einsatz-QR; Einladungen legt die Einsatzleitung am ELW an.
+- **Am Spiegel** gibt es keinen Einsatz-QR; Einladungen legt die Einsatzverwaltung am ELW an.
 
 ## Bezug und Installation
 
@@ -248,7 +248,7 @@ Der Zugang ist ein Startschalter eines **Testservers**, nie eines Servers im Ech
 hält der Server einen Einsatz „App-Review (Testzugang)“ mit der Einheit „Review-Team“ und einer
 Einladung ohne Ablauf, bestätigt Geräte dieser Einladung nach wenigen Sekunden selbst und schickt
 ihnen rund eine halbe Minute später einen Beispielauftrag. Andere Einladungen und Einsätze
-desselben Servers bestätigt weiter nur die Einsatzleitung. Der Review-Einsatz wird nie an einen
+desselben Servers bestätigt weiter nur die Einsatzverwaltung. Der Review-Einsatz wird nie an einen
 Hub gespiegelt.
 
 1. Einen Code wählen: acht Zeichen aus dem Alphabet der Einladungscodes (Ziffern und

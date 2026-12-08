@@ -16,7 +16,7 @@ Meldungsart und eine Priorität. Sie durchläuft die Stufen **Neu**, **Gesichtet
 Eine **Sofortmeldung** verlangt eine Bestätigung. Bleibt sie über die Frist hinaus unbestätigt,
 schlägt die App Alarm.
 
-Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Bearbeiten dürfen Einsatzleitung und
+Lesen dürfen alle mit Zugang zum Einsatz. Erfassen und Bearbeiten dürfen Einsatzverwaltung und
 Führungspersonal, solange der Einsatz läuft. Die Mitarbeit erfasst Meldungen, nur keine
 Lagemeldung, und korrigiert eigene; alles andere an der Meldung bleibt ihr verschlossen (siehe
 [Rechte im Einsatz](rechte-im-einsatz.md)).
@@ -47,7 +47,7 @@ Unter „Abgeschlossen“ holt „Ältere laden“ die nächsten Einträge. Die 
 
 ### Eine Meldung erfassen
 
-Für Einsatzleitung, Führungspersonal und Mitarbeit. Der Mitarbeit fehlen „Lagemeldung an
+Für Einsatzverwaltung, Führungspersonal und Mitarbeit. Der Mitarbeit fehlen „Lagemeldung an
 übergeordnete Stelle“ und die Meldungsart „Lagemeldung“.
 
 1. „Meldung erfassen“ wählen, hier oder als Schnellaktion der Sprungpalette. Das Formular „Neue
@@ -95,7 +95,7 @@ Abschnitt“, Absender, Meldeweg, Empfängerfunktion und Empfänger stehen.
 
 ### Einen Vorschlag aus dem Maschinen-Eingang übernehmen oder verwerfen
 
-Für alle mit Schreibrecht für Meldungen (Einsatzleitung und Führungspersonal). Liefert ein
+Für alle mit Schreibrecht für Meldungen (Einsatzverwaltung und Führungspersonal). Liefert ein
 Fremdsystem Text ein, etwa ein Funk-Gateway im Mesh-Netz, steht er über der Liste im Abschnitt
 „Vorschläge · unverifiziert (n)“, mit Zeit, Herkunft und Wortlaut.
 
@@ -114,7 +114,7 @@ Rest.
 
 ### Eine Sofortmeldung bestätigen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Beim Eingang einer Sofortmeldung erscheint ein Alarm mit Absender und Anfang des Wortlauts,
    etwa „Sofortmeldung · Rettungsstaffel“ und darunter „Kellerabgang Mühlbachweg 34: eine schwer
@@ -132,7 +132,7 @@ Kommt die Meldung nicht schnell genug vom Server, steht der Alarm ohne Inhalt da
 
 ### Eine Meldung in die Lage übernehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte „In die Lage übernehmen“ wählen. Hat die Karte viele Aktionen, steht der Punkt in
    ihrem Menü.
@@ -148,7 +148,7 @@ Die Meldung trägt danach „In der Lage ✓“ und erscheint in den Lagemeldung
 
 ### Aus einer Meldung einen Auftrag erteilen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte „Auftrag erteilen“ wählen, bei vielen Aktionen im Menü der Karte.
 2. Den Auftrag wie im Kapitel [Aufträge und Befehle](auftraege-befehle.md) beschrieben ausfüllen
@@ -164,7 +164,7 @@ Einsatztagebuch nachlesbar.
 
 ### Eine Meldung mit einem bestehenden Auftrag verknüpfen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte „Mit Auftrag verknüpfen …“ wählen, bei vielen Aktionen im Menü der Karte. Der Punkt
    steht dort, wo auch „Auftrag erteilen“ steht.
@@ -183,7 +183,7 @@ stehen beide Punkte gesperrt mit „(Keine Berechtigung)“ da.
 
 ### Aus einer Meldung einen Patienten anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An der Karte „Patient anlegen“ wählen, bei vielen Aktionen im Menü der Karte.
 2. Die Maske „Betroffene erfassen“ nennt oben „Zu Meldung #…“. Ist die Meldung verortet, steht
@@ -201,7 +201,7 @@ auf die Meldung entsteht nur beim Anlegen und lässt sich danach nicht ändern.
 
 ### Eine Meldung korrigieren
 
-Für Einsatzleitung und Führungspersonal an jeder Meldung, für die Mitarbeit nur an einer
+Für Einsatzverwaltung und Führungspersonal an jeder Meldung, für die Mitarbeit nur an einer
 eigenen, die weder in der Lage steht noch eine Lagemeldung ist; sie kann die Art auch nicht auf
 „Lagemeldung“ setzen:
 
@@ -217,7 +217,7 @@ Meldung einging. Lehnt der Server ab, steht der Grund an der Karte, und das Form
 
 ### Den Wortlaut einer Meldung berichtigen
 
-Für Einsatzleitung und Führungspersonal, für die Mitarbeit unter denselben Bedingungen wie beim
+Für Einsatzverwaltung und Führungspersonal, für die Mitarbeit unter denselben Bedingungen wie beim
 Korrigieren:
 
 1. Im Einsatztagebuch den Eintrag der Meldung berichtigen, wie im Kapitel
@@ -231,7 +231,7 @@ Korrigieren:
 
 ### Eine Meldung aus der Lage nehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. An einer Karte mit „In der Lage ✓“ „Aus der Lage nehmen“ wählen, bei vielen Aktionen im Menü
    der Karte.
@@ -242,7 +242,7 @@ Lagekarte; ihr Wortlaut bleibt. Eine Meldung der Art „Lagemeldung“ bietet de
 
 ### Eine unangemeldet eingetroffene Einheit übernehmen
 
-Für Einsatzleitung und Führungspersonal. Bucht ein Bereitstellungsraum eine Kraft, die der Einsatz
+Für Einsatzverwaltung und Führungspersonal. Bucht ein Bereitstellungsraum eine Kraft, die der Einsatz
 noch nicht kannte, kommt die Meldung „… unangemeldet im BR … eingetroffen“.
 
 1. An ihrer Karte „Übernehmen“ wählen und wie im Kapitel [Einheiten](einheiten.md) beschrieben
@@ -301,7 +301,7 @@ Eine neue Meldung meldet sich in drei Stufen:
 
 Jeder Eingang zählt vorn im Tab-Titel, etwa „(3) Lagekarte · …“, und am Symbol der installierten
 App, in der Desktop-App unter macOS im Dock. „Funktion“ ist die Empfängerfunktion der Meldung. Meldungen bearbeiten dürfen im Einsatz
-Einsatzleitung und Führungspersonal; Beobachter und gekoppelte Geräte bekommen den Hinweis nie,
+Einsatzverwaltung und Führungspersonal; Beobachter und gekoppelte Geräte bekommen den Hinweis nie,
 die Person, die die Meldung erfasst hat, ebenfalls nicht. Wählt man im Formular die Meldungsart
 „Lagemeldung“, steht S2 als Empfängerfunktion schon da; sie lässt sich ändern oder leeren.
 
@@ -361,13 +361,13 @@ Empfängerfunktion einer Meldung; für sie bleibt der freie Empfänger.
   verworfen hat, lehnt der Server mit einem Hinweis ab; es entsteht keine zweite Meldung.
 - **Herkunft bleibt sichtbar:** Eine übernommene Meldung trägt an der Karte und in den
   Lagemeldungen das Etikett „unverifiziert übernommen · Mesh · Nord-1 · nicht signiert“.
-- **Freigabe:** Ein Fremdsystem reicht nur in den Einsatz ein, den die Einsatzleitung für seine
+- **Freigabe:** Ein Fremdsystem reicht nur in den Einsatz ein, den die Einsatzverwaltung für seine
   Anbindung freigegeben hat (Kapitel [Anbindungen](anbindungen.md)). Ohne Freigabe oder an einer
   Instanz, die den Einsatz nur spiegelt, nimmt der Server nichts an.
 - **Grenzen je Anbindung:** Eine Anbindung hält im Einsatz höchstens 200 offene Vorschläge und
-  liefert in 24 Stunden höchstens 1 000 neue. Darüber nimmt der Server nichts an, bis die
-  Einsatzleitung Vorschläge übernimmt oder verwirft oder sie verfallen; das Fremdsystem bekommt
-  eine Wartezeit genannt.
+  liefert in 24 Stunden höchstens 1 000 neue. Darüber nimmt der Server nichts an, bis
+  Einsatzverwaltung oder Führungspersonal Vorschläge übernehmen oder verwerfen oder sie
+  verfallen; das Fremdsystem bekommt eine Wartezeit genannt.
 
 ### Meldungen im Einsatztagebuch
 

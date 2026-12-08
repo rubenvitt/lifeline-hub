@@ -696,7 +696,7 @@ describe('Ohne Schreibrecht (LLH-1130, 2.5)', () => {
     await screen.findByText('R-007');
     const hinweis = await screen.findByRole('status');
     expect(hinweis).toHaveTextContent('Nur Ansicht');
-    expect(hinweis).toHaveTextContent('nur Einsatzleitung und Führungspersonal');
+    expect(hinweis).toHaveTextContent('nur Einsatzverwaltung und Führungspersonal');
     // Der Hinweis steht über der Liste.
     const liste = screen.getByRole('region', { name: 'Personen' });
     expect(hinweis.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -717,7 +717,9 @@ describe('Ohne Schreibrecht (LLH-1130, 2.5)', () => {
     setzeViewportBreite(390);
     render(() => [r007], { meine_rolle: 'beobachter' });
     await screen.findByText('R-007');
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(
+      await screen.findByText('nur Einsatzverwaltung und Führungspersonal'),
+    ).toBeInTheDocument();
     ohneBedienung();
   });
 });

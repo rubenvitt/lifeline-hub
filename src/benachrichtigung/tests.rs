@@ -59,6 +59,7 @@ fn org_arten_sind_aufnahme_und_neuer_einsatz_und_unwetter_nur_einstellung() {
             &BenachrichtigungArt::AdapterGestoert,
             &BenachrichtigungArt::AdapterWiederOk,
             &BenachrichtigungArt::AufbewahrungOhneFrist,
+            &BenachrichtigungArt::EinsatzleitungNotweg,
         ]
     );
     let nur: Vec<_> = BenachrichtigungArt::ALLE
@@ -1471,4 +1472,13 @@ async fn speicherhinweis_springt_in_die_sektion_speicher() {
     .await
     .unwrap();
     assert_eq!(t.pfad, format!("/einsaetze/{e}/einstellungen/speicher"));
+}
+
+/// LLH-2283 (D6): der Titel des Notwegs nennt weder Grund noch Namen.
+#[test]
+fn notweg_titel() {
+    assert_eq!(
+        text::titel(BenachrichtigungArt::EinsatzleitungNotweg),
+        "Weitere Einsatzverwaltung im Notweg bestimmt"
+    );
 }

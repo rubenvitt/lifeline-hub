@@ -7,10 +7,10 @@ quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdat
 
 ## Überblick
 
-Ist ein Einsatz vorbei, schließt die Einsatzleitung ihn in den Einsatzdaten ab. Vorher nennt ein
+Ist ein Einsatz vorbei, schließt die Einsatzverwaltung ihn in den Einsatzdaten ab. Vorher nennt ein
 Dialog, was noch offen ist, und verlangt die Einsatznummer oder die Bezeichnung des Einsatzes.
 Danach ist er schreibgeschützt: niemand legt mehr Einträge an oder berichtigt sie. War es der
-falsche Einsatz oder zu früh, öffnen Einsatzleitung und System-Admins der Organisation ihn binnen
+falsche Einsatz oder zu früh, öffnen Einsatzverwaltung und System-Admins der Organisation ihn binnen
 24 Stunden mit Grund wieder. Der Einsatzbericht fasst den Einsatz zum Drucken oder als PDF
 zusammen, aus Stammdaten, Zeiten, Führung, Kräften, Lage, Bilanz, Hilfeleistungen und einem
 Auszug des Einsatztagebuchs. Er lässt sich jederzeit erzeugen, auch während der Einsatz noch
@@ -57,7 +57,7 @@ holt den aktuellen Stand, „Zurück zu den Einsatzdaten“ verlässt die Drucka
 
 ### Einsatz abschließen
 
-Für die Einsatzleitung:
+Für die Einsatzverwaltung:
 
 1. Im Einsatz „Einsatzdaten“ öffnen.
 2. Ganz unten im Paneel „Einsatzabschluss“ „Einsatz abschließen…“ wählen. Der Dialog „Einsatz
@@ -85,7 +85,7 @@ durchsehen.
 
 ### Einsatz wieder öffnen
 
-Für die Einsatzleitung und System-Admins der Organisation des Einsatzes, binnen 24 Stunden nach
+Für die Einsatzverwaltung und System-Admins der Organisation des Einsatzes, binnen 24 Stunden nach
 dem Abschluss:
 
 1. Die „Einsatzdaten“ des abgeschlossenen Einsatzes öffnen. Das Paneel „Einsatzabschluss“ nennt
@@ -104,7 +104,7 @@ Die App meldet „Einsatz wieder geöffnet“. Der Einsatz ist wieder aktiv und 
 
 ### Was der Abschluss bewirkt
 
-- Der Einsatz ist eingefroren, auch für Einsatzleitung und System-Admins. Binnen 24 Stunden lässt
+- Der Einsatz ist eingefroren, auch für Einsatzverwaltung und System-Admins. Binnen 24 Stunden lässt
   er sich wieder öffnen (unten), danach nicht mehr.
 - Das Einsatztagebuch erhält den Systemeintrag „Einsatz abgeschlossen“ mit der Person, die
   abgeschlossen hat.
@@ -173,16 +173,16 @@ Nur Aufbewahrungsfrist und Nachbereitung lassen sich danach noch ändern; das Ka
 ### Wer einen abgeschlossenen Einsatz noch liest
 
 Mitglieder des Einsatzes lesen ihn noch 24 Stunden nach dem Abschluss. Danach lesen ihn nur noch
-die Einsatzleitung, Führungskräfte der Organisation und System-Admins, bis die
+die Einsatzverwaltung, Führungskräfte der Organisation und System-Admins, bis die
 Aufbewahrungsfrist abläuft. Danach liest ihn niemand mehr, auch den Einsatzbericht nicht: die
 Druckansicht zeigt dann „Einsatzbericht nicht verfügbar“ mit „Kein Zugriff oder
 Aufbewahrungsfrist abgelaufen“.
 
 ### Wer abschließen und drucken darf
 
-- **Abschließen** darf nur die Einsatzleitung eines laufenden Einsatzes. Ein System-Admin ohne
+- **Abschließen** darf nur die Einsatzverwaltung eines laufenden Einsatzes. Ein System-Admin ohne
   diese Rolle sieht das Paneel am laufenden Einsatz nicht.
-- **Wieder öffnen** dürfen binnen 24 Stunden die Einsatzleitung und System-Admins der
+- **Wieder öffnen** dürfen binnen 24 Stunden die Einsatzverwaltung und System-Admins der
   Organisation des Einsatzes, auch ohne Rolle im Einsatz. Führungspersonal, Beobachter,
   Führungskräfte der Organisation, gekoppelte Geräte und System-Admins anderer Organisationen
   dürfen es nicht; ihnen fehlt der Knopf. Wer den abgeschlossenen Einsatz liest, sieht im Paneel,
@@ -228,7 +228,7 @@ auf dem Server schon zwei ZIPs, kommt der Hinweis, es gleich noch einmal zu vers
 
 Der Block „Führung“ nennt unter „Einsatzleitung“ den Einsatzleiter mit „Seit“, wie er in
 „Einsatzdaten“ festgelegt ist (siehe [Einsatzdaten und Führungsstelle](einsatzdaten.md)), sonst
-„nicht erfasst“. Mitglieder mit der Rolle Einsatzleitung stehen dort nicht; die Rolle ist ein
+„nicht erfasst“. Mitglieder mit der Rolle Einsatzverwaltung stehen dort nicht; die Rolle ist ein
 Recht, keine Führungsfunktion.
 
 Darunter nennt der Block unter „Führungsfunktionen“ für EL und S1 bis S6 die Mitglieder, die die

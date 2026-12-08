@@ -61,7 +61,7 @@ Je nach Beschäftigungsverhältnis, von der Organisation zu wählen und zu beleg
 
 Die Organisation bestätigt beim Einschalten von „Ortung im Einsatz“ in den Einsatz-Vorgaben der
 Verwaltung, dass diese Grundlage vorliegt; der Server hält fest, wer es wann bestätigt hat. Die
-Selbstanmeldung ohne Ortung braucht diesen Schalter nicht; sie schaltet die Einsatzleitung je
+Selbstanmeldung ohne Ortung braucht diesen Schalter nicht; sie schaltet die Einsatzverwaltung je
 Einsatz mit „Selbstanmeldung aus der App“.
 
 ## 4. Verarbeitete Daten
@@ -70,12 +70,12 @@ Einsatz mit „Selbstanmeldung aus der App“.
 | --- | --- | --- |
 | Letzte Position (Breite, Länge, Genauigkeit) mit Zeitpunkt | solange die Kopplung besteht und nicht pausiert ist | nur die letzte, kein Verlauf |
 | Name der Helfenden | bei der Anmeldung | aus dem Profil auf dem Handy bzw. bei einem geteilten Gerät je Anmeldung eingegeben |
-| Qualifikationen und Telefon (freiwillig) | bei der Anmeldung | aus dem Profil; das Telefon sieht nur die Einsatzleitung |
-| Wunsch „Mich orten lassen“ und „… auch als Person“ | bei der Anmeldung | die Leitung sieht „möchte geortet werden“ |
+| Qualifikationen und Telefon (freiwillig) | bei der Anmeldung | aus dem Profil; das Telefon sieht nur die Einsatzverwaltung |
+| Wunsch „Mich orten lassen“ und „… auch als Person“ | bei der Anmeldung | die Einsatzverwaltung sieht „möchte geortet werden“ |
 | Kraft des Einsatzes (Name, Stärke, Funktion) | beim Bestätigen mit „Als Kraft aufnehmen“ | in der Kräfteübersicht, wie jede Kraft |
 | Helfergerät: Name beim Antrag, Gerätename (Hersteller und Modell), geteilt ja/nein, Zeitpunkte (beantragt, geschaltet, zuletzt gesehen) | mit dem Antrag über den Org-QR | an der Installation, die die Heimat ist; nicht gespiegelt |
-| Zielzuordnung (Einheit oder Fahrzeug) | bei der Anmeldung, von der Leitung bestätigt | |
-| Zuordnung zu einer Person des Einsatzes | nur mit Freigabe „Auch Personen orten“ und Bestätigung der Leitung | |
+| Zielzuordnung (Einheit oder Fahrzeug) | bei der Anmeldung, von der Einsatzverwaltung bestätigt | |
+| Zuordnung zu einer Person des Einsatzes | nur mit Freigabe „Auch Personen orten“ und Bestätigung der Einsatzverwaltung | |
 | Quelle der Position („Helfer-App“) | mit jeder Position | für die Anzeige auf der Lagekarte |
 | Aufträge an Einheit, Fahrzeug oder Person (Text, Ort, Frist) und ihre Quittung | im laufenden Einsatz, nur bestätigte Kopplungen (ADR-0111) | kann Personendaten Dritter tragen, etwa Angaben zu Verletzten |
 | Push-Anmeldung der iOS-App (Gerätetoken, Schlüssel) | solange die Kopplung besteht | mit der Kopplung gelöscht, nicht in Sicherungen |
@@ -90,7 +90,7 @@ das Profil; nichts davon in der Gerätesicherung.
 ## 5. Speicherdauer und Löschung
 
 - **Personenposition:** bis zum Ende der Kopplung; beim Pausieren, Abmelden, Entfernen durch die
-  Leitung, Ablauf der Kopplung (höchstens 72 Stunden nach der Bestätigung, spätestens mit dem
+  Einsatzverwaltung, Ablauf der Kopplung (höchstens 72 Stunden nach der Bestätigung, spätestens mit dem
   Einsatzende) und bei „Alle Helfer abmelden“ löscht der Server sie. Ebenso beim Abschalten von
   „Auch Personen orten“ oder „Ortung im Einsatz“; ein Spiegel (etwa ein ELW), der die
   Einstellungen vom Hub übernimmt, löscht sie mit dem nächsten Abgleich.
@@ -115,10 +115,10 @@ das Profil; nichts davon in der Gerätesicherung.
 
 ## 6. Empfänger
 
-- Die Einsatzleitung des Einsatzes (Liste „Helfer“, Lagekarte, Liste „Geortet“).
+- Die Einsatzverwaltung des Einsatzes (Liste „Helfer“, Lagekarte, Liste „Geortet“).
 - Wer die Lagekarte des Einsatzes lesen darf, sieht die Position von Einheit oder Fahrzeug mit
   Quelle und Alter, nach den Rechten des Einsatzes (`<Rollen der Organisation eintragen>`).
-- Das Live-Ereignis „helfer“ geht nur an die Einsatzleitung; ebenso Telefon und Qualifikationen
+- Das Live-Ereignis „helfer“ geht nur an die Einsatzverwaltung; ebenso Telefon und Qualifikationen
   der Helfenden.
 - Helfergeräte (Name beim Antrag, Gerätename) sehen nur System-Admins der Organisation unter
   „Helfergeräte“.
@@ -149,11 +149,11 @@ Mildere Mittel, die die Software bietet:
 | --- | --- |
 | Bewegungsprofil entsteht | kein Verlauf auf Server und Gerät, nur die letzte Position |
 | Ortung ohne Wissen der Person | sichtbare Anzeige durch das System, Einwilligungssatz vor dem Anmelden |
-| Ortung nach dem Einsatz | Kopplung endet mit dem Einsatz oder nach 72 Stunden; die Leitung kann alle abmelden |
-| Zugriff Unbefugter | Positionen nur über die Rechte des Einsatzes; Live-Ereignis nur an die Leitung; Einladung per Code mit Drosselung; Helfergerät erst nach Freischaltung durch einen Admin, Geräteschlüssel nur für Liste und Anmeldung |
+| Ortung nach dem Einsatz | Kopplung endet mit dem Einsatz oder nach 72 Stunden; die Einsatzverwaltung kann alle abmelden |
+| Zugriff Unbefugter | Positionen nur über die Rechte des Einsatzes; Live-Ereignis nur an die Einsatzverwaltung; Einladung per Code mit Drosselung; Helfergerät erst nach Freischaltung durch einen Admin, Geräteschlüssel nur für Liste und Anmeldung |
 | Org-QR gerät in falsche Hände | ein Antrag allein öffnet nichts; ein Admin schaltet frei; „Ersetzen …“ oder „Widerrufen …“ macht den Code ungültig |
-| Telefon und Qualifikationen werden weiter genutzt als nötig | nur die Einsatzleitung sieht sie; Schwärzung des Einsatzes bzw. einer Person erfasst sie |
-| Gerät geht verloren | die Leitung entfernt die Kopplung; die Sitzung endet sofort; ein Admin sperrt oder entfernt das Helfergerät |
+| Telefon und Qualifikationen werden weiter genutzt als nötig | nur die Einsatzverwaltung sieht sie; Schwärzung des Einsatzes bzw. einer Person erfasst sie |
+| Gerät geht verloren | die Einsatzverwaltung entfernt die Kopplung; die Sitzung endet sofort; ein Admin sperrt oder entfernt das Helfergerät |
 | Auftragstext auf dem Sperrbildschirm eines Privatgeräts | Android zeigt dort nur „Neuer Auftrag“; unter iOS gilt die Einstellung „Vorschauen“ des Geräts; Aufträge liegen nicht in Dateien |
 | Auftrag über Apple-Push | Inhalt Ende-zu-Ende verschlüsselt, Relais und Apple sehen nur Token und Chiffrat |
 | Druck zur Teilnahme (Beschäftigte) | Betriebsvereinbarung; Freiwilligkeit der Personenortung als eigenes Häkchen |

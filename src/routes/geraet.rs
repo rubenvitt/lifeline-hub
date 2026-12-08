@@ -528,7 +528,7 @@ pub async fn koppeln(
         let beendet = session::loeschen(&state.pool, alt.value()).await?;
         state.live.melde_sitzung_ende(beendet);
     }
-    let jar = jar.add(crate::routes::auth::session_cookie(token, secure));
+    let jar = jar.add(crate::routes::auth::geraet_session_cookie(token, secure));
     tracing::info!(kopplung_id = ein.kopplung_id, peer_ip = ?peer_ip, "Gerät gekoppelt");
     crate::auth::audit::schreibe(
         &state.pool,

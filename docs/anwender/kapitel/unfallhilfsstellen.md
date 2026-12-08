@@ -122,7 +122,7 @@ Einsatzleitung muss niemand abzählen. Am UHS-Laptop steht dieselbe Zeile im Ber
 
 ### Material an der Stelle führen
 
-Für Einsatzleitung und Führungspersonal, wenn das Modul Material freigegeben ist:
+Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegeben ist:
 
 1. Die Stelle öffnen und in der Leiste „Material“ wählen, oder im Kopf der Stelle die Zahl der
    Posten antippen, etwa „3 Posten · 1 Ausfall“. Die Zahl steht dort erst, wenn Posten an der
@@ -272,7 +272,7 @@ Material seiner Stelle nur lesend.
 
 ### Rechte
 
-Anlegen, Plätze einrichten, Patienten aufnehmen und bewegen dürfen Einsatzleitung und
+Anlegen, Plätze einrichten, Patienten aufnehmen und bewegen dürfen Einsatzverwaltung und
 Führungspersonal eines laufenden Einsatzes ([Rechte im Einsatz](rechte-im-einsatz.md)). Die
 Bedienung an gekoppelten Tablets und Laptops einer Unfallhilfsstelle beschreibt
 [UHS-Tablet und UHS-Laptop](geraet-uhs.md).

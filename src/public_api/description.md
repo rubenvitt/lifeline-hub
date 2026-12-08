@@ -30,7 +30,7 @@ Felder sind `snake_case`.
 ## Einsatzbezug
 
 Ein Scope mit Einsatzbezug (`lage:read`, `einsaetze:read`, `meldungen:write`) wirkt nur auf den
-Einsatz, den die Einsatzleitung für den Zugang freigegeben hat, und nur, solange dieser Einsatz
+Einsatz, den die Einsatzverwaltung für den Zugang freigegeben hat, und nur, solange dieser Einsatz
 läuft; die Lese-Scopes sehen ihn, `meldungen:write` reicht dafür Meldungen ein. Je Zugang ist
 das höchstens einer. Ohne Freigabe antwortet `GET /api/v1/situation` mit `einsatz: null` und
 `GET /api/v1/incidents` mit einer leeren Liste, nicht mit einem Fehler; `GET /api/v1/incidents/{id}`
@@ -42,7 +42,8 @@ ihn mit `einsatz_id` nennt; jeder andere Einsatz ergibt `404 not_found`. Geben o
 ## Meldungsvorschläge
 
 Mit `meldungen:write` reicht ein Zugang kurze Texte als unverifizierte Vorschläge für den
-freigegebenen Einsatz ein; die Einsatzleitung übernimmt sie oder verwirft sie. Die Route
+freigegebenen Einsatz ein; Einsatzverwaltung oder Führungspersonal übernehmen sie oder
+verwerfen sie. Die Route
 `POST /api/v1/report-suggestions` legt einen Vorschlag an (201), eine Wiederholung mit derselben
 `external_id` am selben Zugang antwortet 200 mit demselben Vorschlag. Ohne Freigabe antwortet sie
 409 `incident_not_released`, ebenso, wenn das Modul Meldungen im freigegebenen Einsatz

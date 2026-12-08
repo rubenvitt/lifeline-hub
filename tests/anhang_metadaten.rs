@@ -376,7 +376,7 @@ async fn beschaedigtes_bild_ist_422_ohne_dateibytes() {
     assert!(h.get(header::CONTENT_DISPOSITION).is_none());
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert!(
-        v["error"].as_str().unwrap().contains("Einsatzleitung"),
+        v["error"].as_str().unwrap().contains("Einsatzverwaltung"),
         "{v}"
     );
     assert!(!enthaelt(&bytes, b"MARKER"));

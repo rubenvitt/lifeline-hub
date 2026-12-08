@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { SchichtplanErzeugenBody } from '../../api/types';
 import { renderMitProviders } from '../../test/utils';
@@ -44,6 +44,19 @@ function zeige(schichtmodell: string | null, fehler: unknown = null) {
   );
   return { onErzeugen, dialog: screen.getByRole('dialog', { name: 'Blöcke erzeugen' }) };
 }
+
+/**
+ * Die Uhr steht früh am Tag: „1000“ und „1800“ liegen dann klar voraus. Liefe die Wanduhr, zeigte
+ * das Feld „Beginn“ in der Stunde nach 10:00 Uhr selbst den Achtung-Hinweis „morgen · in 23 h“
+ * (LLH-2469) und die Suche nach `[data-ungewoehnlich]` fände ihn statt den der Länge.
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-09-24T04:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function fuelleZeit(dialog: HTMLElement) {
   await userEvent.type(within(dialog).getByRole('textbox', { name: 'Beginn' }), '1000');

@@ -645,7 +645,7 @@ test('C8 · Kommunikation (Beobachter): Schreibaktionen fehlen, was bleibt, häl
       pfad: `${R}/chat`,
       anker: (page) => inMain(page).getByText('Funkprobe').first(),
       // Im Chat erfasst auch die Mitarbeit (LLH-1817).
-      hinweis: /nur Einsatzleitung, Führungspersonal und Mitarbeit$/,
+      hinweis: /nur Einsatzverwaltung, Führungspersonal und Mitarbeit$/,
       fehlt: knopf('Senden'),
       // Die Eingabe weicht dem Hinweis; der Zweig wird als Vorbedingung belegt, ein eigenes
       // Bedienziel bleibt im Nachrichtenbereich nicht.
@@ -870,7 +870,7 @@ test('C10 · Einstellungen und Einsatzdaten (Beobachter): Schreibaktionen fehlen
     {
       pfad: `${R}/einstellungen/allgemein`,
       anker: segment(/^Allgemein$/, 'tab'),
-      hinweis: /nur Einsatzleitung, Führungspersonal oder System-Admin der Organisation$/,
+      hinweis: /nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation$/,
       gesperrt: knopf('Speichern'),
       ziele: [
         {
@@ -890,7 +890,7 @@ test('C10 · Einstellungen und Einsatzdaten (Beobachter): Schreibaktionen fehlen
           weitereAusloeser(page, EINSATZDATEN_WEITERE),
         ),
       vorbereiten: weitereAufklappen(EINSATZDATEN_WEITERE),
-      hinweis: /nur Einsatzleitung, Führungspersonal oder System-Admin der Organisation$/,
+      hinweis: /nur Einsatzverwaltung, Führungspersonal oder System-Admin der Organisation$/,
       fehlt: knopf('Bezeichnung bearbeiten'),
       ziele: [
         {
@@ -1271,7 +1271,7 @@ test('C13 · Lagebericht und Berichtsliste (Beobachter): Schreibaktionen fehlen 
       anker: (page) =>
         inMain(page).getByRole('link', { name: 'Lagevortrag zur Entscheidung 1000' }),
       gesperrt: knopf('Neuer Lagevortrag'),
-      hinweis: /nur Einsatzleitung und Führungspersonal/,
+      hinweis: /nur Einsatzverwaltung und Führungspersonal/,
       ziele: [
         {
           sorte: 'Berichtsliste Entwurf',

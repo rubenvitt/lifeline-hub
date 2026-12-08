@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { FensterParam } from './fensterBeideRichtungen';
 
 /**
  * Seitenfenster für die Archiv-Listen, die nur nach unten (zu Älterem) blättern (LLH-1687): die
@@ -39,10 +40,25 @@ export async function zumKopf<T>(
   schluessel: QueryKey,
   ladeKopf: () => Promise<T[]>,
 ): Promise<boolean> {
+  return zuAnker(qc, schluessel, ladeKopf, undefined);
+}
+
+/**
+ * Wie {@link zumKopf}, nur dass das neue Fenster am Seitenparameter `param` beginnt statt am Kopf
+ * (ETB, Ordnung nach Ereigniszeit, LLH-2289: ein Sprung auf einen Eintrag öffnet das Fenster an
+ * ihm). `pageParams` merkt `param`, damit „Neuere laden“ von dort aus weiterführt. Dieselbe
+ * Vorsicht wie dort: erst holen, dann ersetzen; kam währenddessen ein Ereignis, noch einmal holen.
+ */
+export async function zuAnker<T, C>(
+  qc: QueryClient,
+  schluessel: QueryKey,
+  ladeSeite: () => Promise<T[]>,
+  param: FensterParam<C>,
+): Promise<boolean> {
   const standVorher = qc.getQueryState(schluessel)?.dataUpdateCount;
-  let kopf: T[];
+  let seite: T[];
   try {
-    kopf = await ladeKopf();
+    seite = await ladeSeite();
   } catch {
     return false;
   }
@@ -50,8 +66,8 @@ export async function zumKopf<T>(
   const zustand = qc.getQueryState(schluessel);
   const verpasst = zustand?.isInvalidated === true || zustand?.dataUpdateCount !== standVorher;
   qc.setQueryData<InfiniteData<T[], unknown>>(schluessel, {
-    pages: [kopf],
-    pageParams: [undefined],
+    pages: [seite],
+    pageParams: [param],
   });
   if (verpasst) void qc.invalidateQueries({ queryKey: schluessel, exact: true });
   return true;

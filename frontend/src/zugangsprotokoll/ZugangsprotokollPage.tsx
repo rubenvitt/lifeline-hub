@@ -165,9 +165,9 @@ const ANMELDE_KARTE: Kartenplan<AnmeldeEintrag, (typeof anmeldeSpalten)[number][
  * Anmeldezeit einer beendeten Sitzung wie die Spalte „Zeitpunkt“. Einträge von vorher tragen
  * statt Angaben ihren Text.
  */
-function AngabenAnzeige({ angaben }: { angaben: ZugangsAngaben }) {
+function AngabenAnzeige({ angaben, aktion }: { angaben: ZugangsAngaben; aktion?: string | null }) {
   const rollen = rollenText(angaben);
-  if (angaben.angemeldet_at == null) return <>{rollen ?? aenderungText(angaben) ?? leer}</>;
+  if (angaben.angemeldet_at == null) return <>{rollen ?? aenderungText(angaben, aktion) ?? leer}</>;
   return (
     <>
       {angaben.geraet ?? 'unbekanntes Gerät'}, angemeldet{' '}
@@ -212,7 +212,8 @@ const aenderungsSpalten = spaltenFuer<Zugangsaenderung>()([
     key: 'detail',
     title: 'Detail',
     mindestBreite: 200,
-    render: (_, e) => (e.angaben ? <AngabenAnzeige angaben={e.angaben} /> : (e.detail ?? leer)),
+    render: (_, e) =>
+      e.angaben ? <AngabenAnzeige angaben={e.angaben} aktion={e.aktion} /> : (e.detail ?? leer),
   },
   {
     key: 'quelle',

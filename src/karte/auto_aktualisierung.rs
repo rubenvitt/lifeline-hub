@@ -722,6 +722,7 @@ mod tests {
             speicher: Default::default(),
             geocoder: Default::default(),
             review_zugang: Default::default(),
+            passwort_leckpruefung: Default::default(),
             betreiber: Default::default(),
         }
     }

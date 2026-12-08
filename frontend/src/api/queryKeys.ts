@@ -153,6 +153,8 @@ export const EINSATZ_KEYS = {
   // Personen, die die Einsatzleitung aufnehmen kann (LFH-1141): eigener Prefix, damit die
   // Klassifizierung je Prefix eindeutig bleibt; Schreiben im Zugriff invalidiert beide.
   mitgliedAuswahl: 'einsatz-mitglieder-auswahl',
+  // Kandidaten des Notwegs zur Einsatzleitung (LLH-2283): eigener Prefix wie `mitgliedAuswahl`.
+  einsatzleitungKandidaten: 'einsatz-einsatzleitung-kandidaten',
   sprechgruppen: 'einsatz-sprechgruppen',
   modulOverrides: 'einsatz-modul-overrides',
   // Modul-Vorgaben der Einsatz-Org (LLH-1183), für den Editor „Module“.
@@ -597,6 +599,8 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  *   `einsatz` ist seit LFH-555 live, die Mitglieder sind es seit i6k6mzed (`mitglieder`).
  * - `mitgliedAuswahl` (LFH-1141): die eigene Aufnahme oder Entfernung invalidiert sie, eine neu
  *   angelegte Person erscheint beim nächsten Abruf.
+ * - `einsatzleitungKandidaten` (LLH-2283): geladen, wenn der Notweg sich öffnet; der eigene Notweg
+ *   invalidiert sie.
  * - `person`/`personAudit`: jeder Abruf schreibt eine Zeile ins Zugriffsprotokoll; die offene
  *   Detailseite gleicht stattdessen `personStand` ab (LLH-1832). Tier- und Schadendetail sind seit
  *   LLH-1832 live.
@@ -666,6 +670,7 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.einstellungen,
   EINSATZ_KEYS.speicherBelegung,
   EINSATZ_KEYS.mitgliedAuswahl,
+  EINSATZ_KEYS.einsatzleitungKandidaten,
   EINSATZ_KEYS.modulOverrides,
   EINSATZ_KEYS.modulVorgaben,
   EINSATZ_KEYS.abschlussPruefung,
@@ -765,6 +770,9 @@ export const einsatzKeys = {
   mitglieder: (einsatzId: number) => [EINSATZ_KEYS.mitglieder, einsatzId] as const,
   /** Aufnehmbare Personen der Einsatz-Org (LFH-1141), nur für die Einsatzleitung, nicht live. */
   mitgliedAuswahl: (einsatzId: number) => [EINSATZ_KEYS.mitgliedAuswahl, einsatzId] as const,
+  /** Kandidaten des Notwegs (LLH-2283), nur für Admin und Führungskraft, nicht live. */
+  einsatzleitungKandidaten: (einsatzId: number) =>
+    [EINSATZ_KEYS.einsatzleitungKandidaten, einsatzId] as const,
   sprechgruppen: (einsatzId: number) => [EINSATZ_KEYS.sprechgruppen, einsatzId] as const,
   // einsatzId nullbar aus demselben Grund wie bei `einsatz`.
   modulOverrides: (einsatzId: number | null) => [EINSATZ_KEYS.modulOverrides, einsatzId] as const,
@@ -1852,7 +1860,12 @@ const LAGEBILD_GLOBAL: ReadonlySet<unknown> = new Set<unknown>(LAGEBILD_OFFLINE.
  * still auf der Platte, es muss hier aufgenommen werden. `ohne_system` ist der Schalter der
  * Vorgabe-Ansicht (Systemeinträge aus, kwc2yszv D6), keine freie Eingabe.
  */
-const ETB_FESTE_FILTERFELDER: ReadonlySet<string> = new Set(['typ', 'limit', 'ohne_system']);
+const ETB_FESTE_FILTERFELDER: ReadonlySet<string> = new Set([
+  'typ',
+  'limit',
+  'ohne_system',
+  'ordnung',
+]);
 
 /**
  * Ist dieser ETB-Key eine feste Ansicht? Liste (`['etb', id, filter]`), Zähler

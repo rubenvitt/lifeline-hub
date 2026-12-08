@@ -673,7 +673,7 @@ pub async fn beitreten(
         },
     )
     .await;
-    let jar = jar.add(crate::routes::auth::session_cookie(token, secure));
+    let jar = jar.add(crate::routes::auth::geraet_session_cookie(token, secure));
     let zustand: HelferZustand = anmeldung::zustand(&state.pool, neu.kopplung_id).await?;
     Ok((StatusCode::CREATED, jar, Json(zustand)).into_response())
 }

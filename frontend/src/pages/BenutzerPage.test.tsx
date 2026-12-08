@@ -1403,7 +1403,7 @@ describe('BenutzerPage', () => {
     });
   });
 
-  // LLH-2198: Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze.
+  // LLH-2198: Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze.
   describe('LLH-2198: Rückfrage bei der letzten Einsatzleitung', () => {
     const seite = () =>
       renderMitProviders(
@@ -1430,7 +1430,7 @@ describe('BenutzerPage', () => {
           }
           return HttpResponse.json(
             {
-              error: 'Das Konto ist die letzte aktive Einsatzleitung laufender Einsätze',
+              error: 'Das Konto ist die letzte aktive Einsatzverwaltung laufender Einsätze',
               grund: 'letzte_einsatzleitung',
               incidents: [{ id: 5, name: 'Hochwasser Weser' }],
             },
@@ -1446,7 +1446,7 @@ describe('BenutzerPage', () => {
       seite();
       await waehle('Eva', 'Deaktivieren');
       const dialog = await screen.findByRole('dialog', {
-        name: 'Eva ist die letzte aktive Einsatzleitung',
+        name: 'Eva ist die letzte aktive Einsatzverwaltung',
       });
       expect(within(dialog).getByText(/Hochwasser Weser/)).toBeInTheDocument();
       // Kein zweiter Hinweis über der Tabelle: die Rückfrage ist der Ort.
@@ -1461,12 +1461,12 @@ describe('BenutzerPage', () => {
       seite();
       await waehle('Eva', 'Deaktivieren');
       const dialog = await screen.findByRole('dialog', {
-        name: 'Eva ist die letzte aktive Einsatzleitung',
+        name: 'Eva ist die letzte aktive Einsatzverwaltung',
       });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
       await waitFor(() =>
         expect(
-          screen.queryByRole('dialog', { name: 'Eva ist die letzte aktive Einsatzleitung' }),
+          screen.queryByRole('dialog', { name: 'Eva ist die letzte aktive Einsatzverwaltung' }),
         ).toBeNull(),
       );
       expect(gesendet).toEqual([null]);

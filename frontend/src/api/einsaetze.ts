@@ -79,6 +79,14 @@ export function ladeMitgliedAuswahl(id: number): Promise<MitgliedAuswahl[]> {
 }
 
 /**
+ * Personen, die im Notweg Einsatzleitung werden können (LLH-2283): aktive Personen der
+ * Einsatz-Org, die es noch nicht sind, auch die anfragende. Nur Kennung und Anzeigename.
+ */
+export function ladeEinsatzleitungKandidaten(id: number): Promise<MitgliedAuswahl[]> {
+  return apiGet<MitgliedAuswahl[]>(`/api/incidents/${id}/members/lead-candidates`);
+}
+
+/**
  * Personen, die sich schon beim Anlegen aufnehmen lassen (LLH-1820): dieselbe Grundmenge wie
  * unter „Zugriff“, ohne die anlegende Person. Nur Kennung und Anzeigename.
  */
@@ -109,13 +117,19 @@ export function setzeMitglied(
 }
 
 /**
- * Rückweg (LLH-2198): der System-Admin der Einsatz-Org bestimmt eine Einsatzleitung, wenn der
- * Einsatz keine aktive mehr hat (sonst 409). Liefert die neue Mitgliederliste.
+ * Notweg (LLH-2198, erweitert durch LLH-2283): System-Admin oder Führungskraft der Einsatz-Org
+ * bestimmt eine weitere Einsatzleitung, mit Pflicht-Grund; die bisherigen bleiben. Liefert die
+ * neue Mitgliederliste.
  */
-export function bestimmeEinsatzleitung(id: number, benutzerId: number): Promise<MitgliedAnzeige[]> {
+export function bestimmeEinsatzleitung(
+  id: number,
+  benutzerId: number,
+  grund: string,
+): Promise<MitgliedAnzeige[]> {
   return apiSend<MitgliedAnzeige[]>(
     `/api/incidents/${id}/members/${benutzerId}/appoint-lead`,
     'POST',
+    { reason: grund },
   );
 }
 

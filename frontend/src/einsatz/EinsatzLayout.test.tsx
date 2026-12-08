@@ -378,7 +378,7 @@ describe('EinsatzLayout', () => {
     setup({}, { einsatzVerweigert: true });
     expect(await screen.findByText('Kein Zugriff auf diesen Einsatz')).toBeInTheDocument();
     expect(
-      screen.getByText('Zugriff vergibt die Einsatzleitung dieses Einsatzes.'),
+      screen.getByText('Zugriff vergibt die Einsatzverwaltung dieses Einsatzes.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut abrufen' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zur Einsatzliste' })).toBeInTheDocument();
@@ -1395,7 +1395,7 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
     expect(screen.queryByRole('button', { name: 'Modulfreigaben öffnen' })).not.toBeInTheDocument();
   });
 
-  /** LLH-1819: wer nicht selbst freigibt, erfährt, wen er fragt — nur die Einsatzleitung. */
+  /** LLH-1819: wer nicht selbst freigibt, erfährt, wen er fragt — nur die Einsatzverwaltung. */
   it('ohne Verwaltungsrecht nennt der Hinweis die Einsatzleitung beim Namen', async () => {
     const mitglied = (anzeigename: string, einsatz_rolle: string, benutzer_id: number) => ({
       benutzer_id,
@@ -1419,7 +1419,7 @@ describe('EinsatzLayout · Modulwächter (LFH-888)', () => {
       { benutzer: benutzerFixture({ anzeigename: 'Helfer' }), rolle: 'fuehrungspersonal' },
     );
     expect(
-      await screen.findByText('Freigabe erteilt die Einsatzleitung: Anna Muster'),
+      await screen.findByText('Freigabe erteilt die Einsatzverwaltung: Anna Muster'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Fritz Fuehrung/)).not.toBeInTheDocument();
   });

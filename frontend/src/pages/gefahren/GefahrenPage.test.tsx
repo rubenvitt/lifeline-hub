@@ -354,7 +354,7 @@ describe('GefahrenPage', () => {
     server.use(...handlers([gebiet], [], einsatzFixture({ meine_rolle: 'beobachter' })));
     renderPage();
     expect(await screen.findByText('Nur Ansicht')).toBeInTheDocument();
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('nur Einsatzverwaltung und Führungspersonal')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Nord');
     expect(screen.queryByRole('button', { name: 'Umbenennen' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Auf Karte zeigen' })).toBeInTheDocument();

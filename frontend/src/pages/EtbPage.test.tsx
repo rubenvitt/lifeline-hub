@@ -921,7 +921,7 @@ describe('EtbPage – Datenzustände (LFH-331 · B3)', () => {
     // Statt „Sobald jemand mit Schreibrecht …“: „Nur Ansicht · Grund“ im Kopf (LFH-1078).
     expect(screen.queryByText(/Sobald jemand/)).toBeNull();
     expect(document.querySelector('[data-lfh="rechte-hinweis"]')).toHaveTextContent(
-      'Nur Ansicht nur Einsatzleitung, Führungspersonal und Mitarbeit',
+      'Nur Ansicht nur Einsatzverwaltung, Führungspersonal und Mitarbeit',
     );
   });
 
@@ -2144,7 +2144,7 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
     );
   });
 
-  it('auch die Einsatzleitung findet im Menü nur die Druckansicht (LFH-960)', async () => {
+  it('auch die Einsatzleitung findet im Menü keinen Abschluss, nur Druck und Ordnung (LFH-960)', async () => {
     setzeViewportBreite(390);
     setup();
     await kopf();
@@ -2162,7 +2162,7 @@ describe('EtbPage — Handschirm (LFH-955)', () => {
       within(menue)
         .getAllByRole('menuitem')
         .map((e) => e.textContent),
-    ).toEqual(['Druckansicht']);
+    ).toEqual(['Druckansicht', 'Nach Nr. ordnen', 'Nach Zeit ordnen']);
   });
 
   it('die Filter stehen hinter „Filter“ und klappen auf', async () => {

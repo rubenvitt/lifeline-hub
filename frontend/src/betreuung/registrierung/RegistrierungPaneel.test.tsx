@@ -180,7 +180,7 @@ describe('Sperrgrund am Handschirm (Gate 1)', () => {
 
   it('steht unter md über dem Inhalt statt im Kopf, neben „Registrieren“ und „Weitere“ hat er keinen Platz', async () => {
     setzeViewportBreite(390);
-    const grund = 'nur Einsatzleitung und Führungspersonal';
+    const grund = 'nur Einsatzverwaltung und Führungspersonal';
     rendere({ darfSchreiben: false, rechteGrund: grund });
     const knopf = await screen.findByRole('button', { name: 'Registrieren' });
     expect(knopf).toBeDisabled();
@@ -191,7 +191,7 @@ describe('Sperrgrund am Handschirm (Gate 1)', () => {
   });
 
   it('steht ab md im Kopf neben „Registrieren“', async () => {
-    const grund = 'nur Einsatzleitung und Führungspersonal';
+    const grund = 'nur Einsatzverwaltung und Führungspersonal';
     rendere({ darfSchreiben: false, rechteGrund: grund });
     await screen.findByRole('button', { name: 'Registrieren' });
     expect(screen.getByText(grund).closest('[data-lfh="paneel-kopf-rechts"]')).not.toBeNull();

@@ -5,7 +5,7 @@ import { quittiereNachNutzer, useBenachrichtigungen } from './useBenachrichtigun
 
 /**
  * Schlanke Zentrale im Org-Layout (design.md D5): Einträge der Org-Arten in der Alarmzone (`einsatz_aufnahme`,
- * `einsatz_neu`) im selben Budget wie im Einsatz, ohne Ton- und Benachrichtigungsknöpfe; die
+ * `einsatz_neu`, `einsatzleitung_notweg`) im selben Budget wie im Einsatz, ohne Ton- und Benachrichtigungsknöpfe; die
  * stehen im Einsatzkopf. Die Ereignisse trägt der Org-Kanal (`useOrgLiveStream`). Gekoppelte
  * Geräte erreichen das Org-Layout nicht (`routes/RequireAuth.tsx`).
  */

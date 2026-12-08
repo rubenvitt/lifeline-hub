@@ -677,7 +677,7 @@ describe('EinheitenPage', () => {
     );
     // Der Grund steht als Zeile „Nur Ansicht · Grund“, nicht stumm weggeschaltet (M16, LFH-1078).
     const hinweis = document.querySelector('[data-lfh="rechte-hinweis"]');
-    expect(hinweis?.textContent).toBe('Nur Ansicht nur Einsatzleitung und Führungspersonal');
+    expect(hinweis?.textContent).toBe('Nur Ansicht nur Einsatzverwaltung und Führungspersonal');
   });
 
   it('abgeschlossener Einsatz: „Nur Ansicht · Einsatz abgeschlossen“ statt Satz', async () => {

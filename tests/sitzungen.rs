@@ -159,6 +159,85 @@ async fn me_nennt_die_kennung_der_eigenen_sitzung() {
     }
 }
 
+/// Passwort-Anmeldung, die das Cookie einer bestehenden Sitzung mitschickt (LLH-2322: Erneuern im
+/// laufenden Tab); liefert das neue Cookie.
+async fn erneut_anmelden(app: &axum::Router, alt: &str, name: &str, passwort: &str) -> String {
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::USER_AGENT, FIREFOX)
+                .header(header::COOKIE, alt)
+                .body(Body::from(
+                    json!({"benutzername": name, "passwort": passwort}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    resp.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+/// LLH-2322 (D10): Wer sich im selben Browser erneut anmeldet, ersetzt seine alte Sitzung, statt
+/// eine zweite neben ihr stehen zu lassen.
+#[tokio::test]
+async fn neue_anmeldung_derselben_person_beendet_ihre_alte_sitzung() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin, "marlene", "keine").await;
+    let alt = anmelden(&app, "marlene", "marlenepw1", FIREFOX).await;
+    let neu = erneut_anmelden(&app, &alt, "marlene", "marlenepw1").await;
+
+    assert_ne!(neu, alt);
+    assert_eq!(liste(&app, &neu, "/api/auth/sessions").await.len(), 1);
+    assert_eq!(me(&app, &alt).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(me(&app, &neu).await, StatusCode::OK);
+}
+
+/// LLH-2322: Meldet sich im selben Browser eine andere Person an, bleibt die Sitzung der ersten
+/// bestehen; sie gehört nicht der neuen Person, und nur sie selbst beendet sie.
+#[tokio::test]
+async fn neue_anmeldung_einer_anderen_person_laesst_die_alte_stehen() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    benutzer_anlegen(&app, &admin, "marlene", "keine").await;
+    let marlene = anmelden(&app, "marlene", "marlenepw1", FIREFOX).await;
+    let admin_neu = erneut_anmelden(&app, &marlene, "admin", "startpw12").await;
+
+    let (s, v) = anfrage(&app, "GET", "/api/auth/me", &marlene, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["benutzername"], "marlene");
+    assert_eq!(me(&app, &admin_neu).await, StatusCode::OK);
+}
+
+/// LLH-2322 (D6): `/me` nennt die Höchstdauer der Sitzung, damit der Client vorher warnt.
+#[tokio::test]
+async fn me_nennt_die_hoechstdauer_der_sitzung() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let token = admin.strip_prefix("lifeline_sid=").unwrap();
+    let hoechstens: String =
+        sqlx::query_scalar("SELECT hoechstens_bis FROM session WHERE token_hash = ?")
+            .bind(lifeline_hub::auth::session::hash_token(token))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+    let (s, v) = anfrage(&app, "GET", "/api/auth/me", &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["sitzung_endet_spaetestens"], hoechstens.as_str(), "{v}");
+}
+
 /// Abmelden mit erwarteter Sitzung (LLH-1535); liefert den Status.
 async fn abmelden_erwartet(app: &axum::Router, cookie: &str, sitzung: &str) -> StatusCode {
     app.clone()
@@ -649,6 +728,19 @@ async fn geraetesitzungen_bleiben_aussen_vor() {
     let (s, _) = anfrage(&app, "POST", "/api/auth/sessions/end-others", &admin, None).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(me(&app, &geraet).await, StatusCode::OK);
+}
+
+/// LLH-2322: Ein gekoppeltes Gerät hängt an der Kopplung, nicht an einer Höchstdauer.
+#[tokio::test]
+async fn me_eines_geraets_nennt_keine_hoechstdauer() {
+    let (app, _pool, _live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    let (_, geraet) = geraet_koppeln(&app, &admin, einsatz).await;
+
+    let (s, v) = anfrage(&app, "GET", "/api/auth/me", &geraet, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v.get("sitzung_endet_spaetestens").is_none(), "{v}");
 }
 
 // ---------- Live-Strom ----------

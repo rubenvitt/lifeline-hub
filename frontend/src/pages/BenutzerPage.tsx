@@ -55,6 +55,7 @@ import {
 } from '../einsatz/rollenVokabular';
 import { pflicht } from '../components/pflichtRegel';
 import DemoMarke from '../components/DemoMarke';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 
 interface BearbeitenWerte {
   anzeigename: string;
@@ -790,7 +791,7 @@ export default function BenutzerPage() {
         open={leitungRueckfrage !== null}
         title={
           leitungRueckfrage
-            ? `${nameVon(leitungRueckfrage.id)} ist die letzte aktive Einsatzleitung`
+            ? `${nameVon(leitungRueckfrage.id)} ist die letzte aktive ${EINSATZ_ROLLE.einsatzleitung.name}`
             : ''
         }
         okText="Trotzdem deaktivieren"
@@ -812,12 +813,12 @@ export default function BenutzerPage() {
         {leitungRueckfrage && (
           <>
             <p>
-              Laufende Einsätze ohne weitere aktive Einsatzleitung:{' '}
+              Laufende Einsätze ohne weitere aktive {EINSATZ_ROLLE.einsatzleitung.name}:{' '}
               {leitungRueckfrage.einsaetze.map((e) => e.name).join(', ')}.
             </p>
             <p>
-              Danach hat dort niemand die Einsatzleitung. Ein Admin kann sie im Einsatz unter
-              Einstellungen → Zugriff neu bestimmen.
+              Danach hat dort niemand die Rolle {EINSATZ_ROLLE.einsatzleitung.name}. Ein Admin kann
+              sie im Einsatz unter Einstellungen → Zugriff neu vergeben.
             </p>
           </>
         )}
