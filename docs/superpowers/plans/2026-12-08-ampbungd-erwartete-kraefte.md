@@ -8,22 +8,22 @@ Aufgabe per TDD.
 
 ## Aufgaben
 
-- [ ] **1 Kern `kraefte/erwartet.ts`** (D2, D3): `restMenge` aus `zulauf.ts` exportieren und dort
+- [x] **1 Kern `kraefte/erwartet.ts`** (D2, D3): `restMenge` aus `zulauf.ts` exportieren und dort
   nutzen; `erwarteteNachforderungen(liste, jetzt)` (zugesagt/unterwegs, Restmenge > 0, Folge wie
   die Kachel, `ueberfaellig` über `istUeberfaellig`) und `erwarteteRufnamen(liste, einheiten | null,
   jetzt)` (nur mit Rufnamen, offene Rufnamen über `einheitenVorbelegung`, ohne Einheitenliste die
   ersten bis zur Restmenge). Tests `erwartet.test.ts`.
-- [ ] **2 Block `kraefte/ErwartetBlock.tsx`** (D1, D4, D6): lädt selbst (Freigaben, Nachforderungen,
+- [x] **2 Block `kraefte/ErwartetBlock.tsx`** (D1, D4, D6): lädt selbst (Freigaben, Nachforderungen,
   Räume/Abschnitte nur bei Zielen, Einheiten nur in Art `rufname`), Augenbraue „Erwartet“ mit
   Zahl, Zeilen mit Stufe, Eintreffen, „überfällig“ (Achtung), Ziel (`zielZeile`), Knopf
   „Eintreffen buchen“ (gesperrt mit Grund ohne Schreibrecht/Bedienbarkeit), ⋮ „Zur Nachforderung“;
   Fehlerzustand mit „Neu laden“; nichts ohne Zeilen oder ohne Freigabe. Tests.
-- [ ] **3 Seiten** (D1, D7): Block unter der Liste in Kräfteübersicht (beide Darstellungen),
+- [x] **3 Seiten** (D1, D7): Block unter der Liste in Kräfteübersicht (beide Darstellungen),
   Einheiten, Fahrzeuge, jeweils vor „Entlassen“; Test: Kennzahlen/Treffer unverändert.
-- [ ] **4 Kachel „Zulauf“** (D5): `kraefteuebersichtPfad(…, { erwartet: true })`, Link-Auftrag rollt
+- [x] **4 Kachel „Zulauf“** (D5): `kraefteuebersichtPfad(…, { erwartet: true })`, Link-Auftrag rollt
   zum Block. Tests (deeplinks, Seite).
-- [ ] **5 Dialog** (D4): `EintreffenModal` aus LLH-2296 anbinden, sobald verfügbar (Stapel auf
+- [x] **5 Dialog** (D4): `EintreffenModal` aus LLH-2296 anbinden, sobald verfügbar (Stapel auf
   dessen Branch, falls nicht in `alpha`).
-- [ ] **6 Doku** (D8): Kapitel `meldebild`, `einheiten`, `fahrzeuge`, `nachforderung`, Bilder neu.
-- [ ] **7 Abschluss**: `./scripts/check-all.sh --geaendert --ohne-e2e`, Guards, Bilder der Änderung,
+- [x] **6 Doku** (D8): Kapitel `meldebild`, `einheiten`, `fahrzeuge`, `nachforderung`, Bilder neu.
+- [x] **7 Abschluss**: `./scripts/check-all.sh --geaendert --ohne-e2e`, Guards, Bilder der Änderung,
   PR gegen `alpha`.
