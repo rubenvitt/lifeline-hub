@@ -110,6 +110,9 @@ Material, je mit ihrer Zahl.
    noch keine Einheit sind, die Stufe „Zugesagt“ oder „Unterwegs“, „Eintreffen“ mit der
    erwarteten Zeit, „überfällig“, wenn sie verstrichen ist, und das Ziel, etwa „→ BR Nord“.
    Zuerst steht, was am frühesten eintreffen soll.
+
+   ![Block „Erwartet“ mit der Zeile „1× Betreuungsgruppe“, darunter „Wer: Rotkreuz Kreisverband 2/20-1“, Stufe „Zugesagt“, Eintreffen und dem Knopf „Eintreffen buchen“](../bilder/meldebild/meldebild-erwartet.png)
+
 2. Den Titel der Zeile anklicken, um die Nachforderung im Modul Nachforderungen zu öffnen.
 3. Sind die Kräfte da, „Eintreffen buchen“ an ihrer Zeile wählen und im Dialog das Eintreffen
    bestätigen (Kapitel [Nachforderungen](nachforderung.md)). Danach verlässt die Zeile den Block,
