@@ -367,7 +367,8 @@ pub async fn code_ausstellen(
 ) -> Result<Json<KopplungMitCode>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let k = lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
-                                                                 // Ein neuer Code gibt die Ansicht neu aus: dieselbe Grenze wie beim Anlegen (LLH-2282).
+
+    // Ein neuer Code gibt die Ansicht neu aus: dieselbe Grenze wie beim Anlegen (LLH-2282).
     ctx.fordere_innerhalb_rechtegrenze(
         &k.ansicht.rechte(),
         &format!("Die Ansicht {}", k.ansicht.label()),
@@ -409,7 +410,13 @@ pub async fn verlaengern(
     JsonBody(body): JsonBody<VerlaengernBody>,
 ) -> Result<Json<KopplungAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
-    lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+    let k = lade_geraet(&state, einsatz_id, kopplung_id).await?; // 404 falls fremd oder Helfer
+
+    // Verlängern hält die Ansicht am Leben: dieselbe Grenze wie beim Anlegen (LLH-2282).
+    ctx.fordere_innerhalb_rechtegrenze(
+        &k.ansicht.rechte(),
+        &format!("Die Ansicht {}", k.ansicht.label()),
+    )?;
     let ende = ende_aus(Some(&body.laeuft_ab_at))?;
     let von = ctx.benutzer.id;
     crate::write_retry!(&state.pool, |conn| {

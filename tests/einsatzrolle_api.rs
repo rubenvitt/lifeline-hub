@@ -916,7 +916,8 @@ async fn org_admin_vergibt_jede_rolle() {
 }
 
 /// Wer Geräte koppelt, gibt einem Gerät keine Ansicht mit mehr Rechten, als er selbst hat:
-/// weder beim Anlegen noch über einen neuen Code für ein bestehendes Gerät.
+/// weder beim Anlegen noch über einen neuen Code für ein bestehendes Gerät, und er hält eine
+/// solche Kopplung auch nicht per Verlängerung am Leben.
 #[tokio::test]
 async fn geraet_koppeln_gibt_nie_mehr_rechte_als_der_koppelnde_hat() {
     let app = common::setup().await;
@@ -964,6 +965,34 @@ async fn geraet_koppeln_gibt_nie_mehr_rechte_als_der_koppelnde_hat() {
     )
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN, "neuer Code: {v}");
+
+    let ende = (chrono::Utc::now() + chrono::Duration::hours(48))
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string();
+    let verlaengern = |cookie: String| {
+        let app = app.clone();
+        let ende = ende.clone();
+        async move {
+            anfrage_json(
+                &app,
+                "POST",
+                &format!("/api/incidents/{einsatz}/devices/{gid}/extend"),
+                &cookie,
+                Some(&json!({ "laeuft_ab_at": ende })),
+            )
+            .await
+        }
+    };
+    let (s, v) = verlaengern(erika.clone()).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "Verlängerung: {v}");
+    assert!(
+        v["error"]
+            .as_str()
+            .is_some_and(|t| t.contains("mehr Rechte")),
+        "Grund: {v}"
+    );
+    let (s, v) = verlaengern(admin.clone()).await;
+    assert_eq!(s, StatusCode::OK, "Einsatzleitung verlängert: {v}");
 }
 
 /// Wege ohne Modul im Pfad fordern das Schreibrecht ihres Fachmoduls: Sprechgruppen
