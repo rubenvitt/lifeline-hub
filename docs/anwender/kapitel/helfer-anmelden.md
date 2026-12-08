@@ -41,9 +41,12 @@ Für Helfende, einmal je Handy:
 2. Die App öffnen. Die Seite „Lifeline Helfer auf deinem Handy“ mit „Los geht's“ bestätigen. Wer
    das Gerät mit anderen teilt, wählt stattdessen „Das ist ein geteiltes Gerät“ (siehe
    „Geteiltes Gerät einrichten und nutzen“).
-3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Ohne
-   Org-QR „Adresse eingeben“ wählen und die Adresse des Servers eintragen: Die App merkt sich dann
-   nur den Server, und angemeldet wird mit dem Einsatz-QR.
+3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Liegt der
+   Org-QR als Bild vor, etwa als Bildschirmfoto oder aus einem Chat, „Bild wählen“ antippen und
+   das Bild aussuchen; die App liest den Code auf dem Handy und lädt das Bild nirgends hoch. Ohne
+   Kamera und Bild „Adresse eingeben“ wählen und „Adresse“ und „Org-Code · freiwillig“ eintragen,
+   wie sie unter dem Org-QR stehen. Mit Org-Code geht es weiter wie nach dem Scan. Ohne Org-Code
+   merkt sich die App nur den Server, und angemeldet wird mit dem Einsatz-QR.
 4. Auf der Seite „Wer bist du?“ den „Name“ eintragen, die „Qualifikationen“ wählen und das
    „Telefon · freiwillig“ angeben. Ist das Handy noch nicht freigeschaltet, stehen die
    Qualifikationen als Text da, mehrere durch Komma getrennt.
@@ -64,9 +67,9 @@ Für System-Admins:
 
 1. In der Verwaltung unter „Stammdaten“ „Helfergeräte“ öffnen. Neben dem Eintrag steht die Zahl
    der beantragten Geräte.
-2. Unter „Org-QR“ „Org-QR erstellen“ wählen. QR-Code und Code stehen nur jetzt auf der Seite;
-   „Drucken …“ öffnet das Blatt „Helfergeräte anmelden“ mit QR-Code, Code und Adresse, „Drucken /
-   als PDF“ druckt es. Das Blatt geht an die Helfenden, etwa als Aushang in der Wache.
+2. Unter „Org-QR“ „Org-QR erstellen“ wählen. QR-Code, „Adresse“ und „Org-Code“ stehen nur jetzt
+   auf der Seite; „Drucken …“ öffnet das Blatt „Helfergeräte anmelden“ mit denselben Angaben,
+   „Drucken / als PDF“ druckt es. Das Blatt geht an die Helfenden, etwa als Aushang in der Wache.
 3. Hat jemand den Org-QR gescannt, steht das Gerät unter „Beantragt“, mit dem Namen aus dem
    Profil, dem Gerät und „beantragt …“. Ein geteiltes Gerät trägt „geteilt“.
 
@@ -130,7 +133,8 @@ an; dann den Einsatz-QR der Einsatzleitung scannen.
 Für Helfende, ohne Freischaltung oder an einem fremden Server:
 
 1. Den QR-Code der Einsatzleitung scannen: in der App mit „Einsatz-QR scannen“ oder mit der
-   Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Ohne QR-Code im
+   Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Liegt der
+   QR-Code als Bild vor, im Scanner „Bild wählen“ antippen und das Bild aussuchen. Ohne QR-Code im
    „Menü“ „Code eingeben“ wählen und Server und Code eintragen. Wer den QR-Code ohne die App
    scannt, landet auf einer Seite mit den Wegen unter „Noch keine App?“ und dem Verweis
    „Installationsanleitung“.

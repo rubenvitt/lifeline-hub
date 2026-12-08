@@ -50,11 +50,19 @@ LLH-2391, LLH-2393, ADR-0153. Die App hat eine **Heimat**: den Server ihrer Orga
 Hub. Sie wird bei der Ersteinrichtung gesetzt, mit dem **Org-QR** oder nur als Adresse, und
 bleibt nach „Ich bin raus“ und nach dem Ende einer Anmeldung; erst „Heimat ändern“ ersetzt sie.
 
+Der Org-QR kommt auf drei Wegen in die App (LLH-2530): mit der Kamera, mit „Bild wählen“ aus einem
+Bild (Bildauswahl des Systems ohne Fotorecht; erkannt auf dem Handy mit ML Kit bzw. Vision, das
+Bild geht an keinen Server und wird nicht gespeichert) oder von Hand mit „Adresse eingeben“ und
+„Org-Code“ (die App baut daraus `https://<adresse>/helfer-org#<CODE>`). Der Scanner des Einsatz-QR
+hat ebenso „Bild wählen“. Welcher QR-Code eines Bilds gilt und wie die Eingabe von Hand gelesen
+wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
+`src-tauri/faelle/helfer-einrichtung.json` fest.
+
 - **Org-QR:** `https://<server>/helfer-org#<CODE>`, angelegt in der Verwaltung unter „Stammdaten“ →
   „Helfergeräte“ (nur System-Admins). Code wie bei der Helfer-Einladung (8 Zeichen, nur als
   SHA-256 gespeichert), ohne Ablauf; je Organisation gilt einer, „Ersetzen …“ widerruft den alten.
-  Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen; das Blatt „Drucken …“
-  danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
+  Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen, zusammen mit der Adresse
+  zum Eintippen (Host ohne `https://`); das Blatt „Drucken …“ danach aufhängen oder weitergeben. Unter der Adresse liegt keine Webseite: der QR ist nur für
   den Scanner der App.
 - **Antrag:** `POST /api/helper-devices/enroll` mit Code, Name aus dem Profil (bzw. „Geteiltes
   Gerät“), Gerätename (Android `MANUFACTURER MODEL`, iOS das Gerätemodell) und ob es ein

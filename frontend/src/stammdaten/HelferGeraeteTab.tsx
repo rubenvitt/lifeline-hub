@@ -13,6 +13,8 @@ import { SeitenFehler, SeitenSkeleton } from '../components/SeitenZustand';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { useViewport } from '../components/useViewport';
 import {
+  Datenfeld,
+  Datenraster,
   Knopfreihe,
   Marke,
   MetaZeile,
@@ -30,6 +32,7 @@ import {
   deleteHelferGeraet,
   loadOrgQrStand,
   orgQrAdresse,
+  orgQrHost,
   reactivateHelferGeraet,
   rejectHelferGeraet,
   revokeOrgQr,
@@ -252,6 +255,23 @@ export default function HelferGeraeteTab() {
   const standBekannt = standQ.isSuccess || neuerQr != null;
   const hatQr = neuerQr != null || stand != null;
   const adresse = neuerQr ? orgQrAdresse(neuerQr.code, neuerQr.url) : null;
+  // Adresse und Org-Code zum Eintippen in der Helfer-App („Adresse eingeben“, LLH-2530).
+  const vonHand = neuerQr && adresse && (
+    <Datenraster spalten={2}>
+      <Datenfeld label="Adresse" mono>
+        <KopierbarerText text={orgQrHost(adresse)} bezeichnung="Adresse">
+          <span data-schrift="kennung">{orgQrHost(adresse)}</span>
+        </KopierbarerText>
+      </Datenfeld>
+      <Datenfeld label="Org-Code" mono>
+        <KopierbarerText text={neuerQr.code} bezeichnung="Org-Code">
+          <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>
+            {codeGruppiert(neuerQr.code)}
+          </span>
+        </KopierbarerText>
+      </Datenfeld>
+    </Datenraster>
+  );
   // Wie bei der Gerätekopplung: Grund und Ruhezone trägt das SVG selbst.
   const qrGrund = { background: rollen.flaeche, width: 'fit-content', lineHeight: 0 } as const;
   const qrFeld = (
@@ -262,11 +282,7 @@ export default function HelferGeraeteTab() {
             <div role="img" aria-label="QR-Code der Organisation" style={qrGrund}>
               <QRCodeSVG value={adresse} size={168} marginSize={4} aria-hidden="true" />
             </div>
-            <KopierbarerText text={neuerQr.code} bezeichnung="Org-Code">
-              <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>
-                {codeGruppiert(neuerQr.code)}
-              </span>
-            </KopierbarerText>
+            {vonHand}
           </Stapel>
         )}
         {stand && (
@@ -440,12 +456,7 @@ export default function HelferGeraeteTab() {
               <div style={qrGrund}>
                 <QRCodeSVG value={adresse} size={200} marginSize={4} />
               </div>
-              <span style={{ ...monoStil('datenwertKlein'), letterSpacing: '0.1em' }}>
-                {codeGruppiert(neuerQr.code)}
-              </span>
-              <Textstufe ton="gedaempft">
-                <span data-schrift="kennung">{adresse}</span>
-              </Textstufe>
+              {vonHand}
             </Stapel>
           </div>
         )}
