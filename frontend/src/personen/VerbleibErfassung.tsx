@@ -1,7 +1,7 @@
 import { Collapse, Form, Input, type FormInstance } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { ladeModulFreigaben } from '../api/einsaetze';
+import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeBetreuung } from '../api/betreuung';
 import { ApiError } from '../api/client';
 import { useAuthOptional } from '../auth/AuthContext';
@@ -11,6 +11,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { Betreuungsstelle, Person, VerbleibArt } from '../api/types';
 import { ErfassungsModal } from '../components/Erfassung';
 import { Select } from '../components/Select';
+import { zielmodulGrund } from '../components/nurAnsicht';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { modulRegistry } from '../einsatz/modulRegistry';
 import BestaetigtVonFeld from '../geraet/BestaetigtVonFeld';
@@ -99,6 +100,19 @@ export function useVerbleibFelder(
   });
   const stellen = betreuungQuery.data?.stellen ?? [];
   const felder = sichtbareVerbleibFelder(art, zugriff === 'frei');
+  // Die Aufnahme in eine Stelle belegt sie: dort fordert der Server das Schreibrecht in der
+  // Betreuung (LLH-2525, `einsatz_person.rs`). Ohne es steht die Wahl gesperrt mit Grund; der
+  // Verbleib geht ohne Stelle. Der Einsatz kommt aus dem Cache der Seite; fehlt er, entscheidet
+  // der Server.
+  const { data: einsatz } = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+    enabled: false,
+  });
+  const stelleGrund = einsatz
+    ? zielmodulGrund(einsatz, 'betreuung', freigabenQuery.data)
+    : undefined;
+  const stelleWaehlbar = felder.stelle && stelleGrund === undefined;
   // Angaben aus LLH-1568 (Spec `verbleib-angaben`, design.md D4).
   const angaben = sichtbareVerbleibAngaben(art, {
     einsatz_fahrzeug_id: Form.useWatch('einsatz_fahrzeug_id', form),
@@ -111,7 +125,7 @@ export function useVerbleibFelder(
 
   // `art` ist Pflicht (Regel am Feld) — ohne sie läuft `onFinish` nicht.
   const body = (werte: VerbleibFormWerte): VerbleibEingabe =>
-    verbleibBody({ ...werte, art: werte.art! }, felder.stelle);
+    verbleibBody({ ...werte, art: werte.art! }, stelleWaehlbar);
 
   const elemente = (
     <>
@@ -135,16 +149,18 @@ export function useVerbleibFelder(
         <Feld
           label={stellePflicht ? 'Betreuungsstelle' : 'Betreuungsstelle (optional)'}
           name="betreuungsstelle_id"
-          rules={stellePflicht ? [pflicht('Betreuungsstelle')] : undefined}
+          rules={stellePflicht && stelleWaehlbar ? [pflicht('Betreuungsstelle')] : undefined}
           // Nur ein 403 heißt „keine Auswahl" (dann fehlt das Feld). Jeder andere Fehler ist ein Ausfall
           // der Quelle und sagt sich.
           extra={
-            betreuungQuery.isError
+            stelleGrund ??
+            (betreuungQuery.isError
               ? 'Stellen konnten nicht geladen werden — Ziel als Freitext eintragen.'
-              : undefined
+              : undefined)
           }
         >
           <Select
+            disabled={!stelleWaehlbar}
             allowClear={!stellePflicht}
             placeholder={betreuungQuery.isPending ? 'Stellen werden geladen …' : 'Stelle wählen'}
             loading={betreuungQuery.isPending}

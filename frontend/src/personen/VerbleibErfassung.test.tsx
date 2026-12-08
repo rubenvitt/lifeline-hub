@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Betreuungsstelle, ModulFreigaben } from '../api/types';
 import { server } from '../test/server';
 import { einsatzKeys } from '../api/queryKeys';
-import { renderMitProviders } from '../test/utils';
+import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import VerbleibErfassung from './VerbleibErfassung';
-import { freigabenFixture } from '../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../test/fixtures';
 
 /**
  * Verbleib-Dialog auf der Hülle. Die reinen Kerne prüft `verbleibErfassungKern.test.ts`; hier
@@ -67,7 +67,7 @@ beforeEach(() => {
   );
 });
 
-function zeige() {
+function zeige(client?: ReturnType<typeof neuerQueryClient>) {
   const onErfasst = vi.fn();
   const onSchliessen = vi.fn();
   const r = renderMitProviders(
@@ -77,6 +77,7 @@ function zeige() {
       onErfasst={onErfasst}
       onSchliessen={onSchliessen}
     />,
+    client ? { client } : undefined,
   );
   return { ...r, onErfasst, onSchliessen };
 }
@@ -286,6 +287,26 @@ describe('VerbleibErfassung — Betreuungsstelle (LFH-674)', () => {
     );
     expect(screen.queryByText(/konnten nicht geladen werden/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // Eine eigene Rolle ohne Schreibrecht in der Betreuung (LLH-2525): die Aufnahme in eine Stelle
+  // belegte sie, der Server lehnte mit 403 ab. Die Wahl steht gesperrt mit Grund, der Verbleib
+  // geht ohne Stelle.
+  it('eigene Rolle ohne Schreibrecht in der Betreuung: Stelle gesperrt mit Grund', async () => {
+    const user = userEvent.setup();
+    const client = neuerQueryClient();
+    client.setQueryData(
+      einsatzKeys.einsatz(1),
+      einsatzFixture({ id: 1, meine_rechte: ['module:personen:write'] }),
+    );
+    zeige(client);
+    await waehle(user, 'Art', 'Notunterkunft');
+    expect(await screen.findByText('ohne Schreibrecht in Betreuung')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Betreuungsstelle (optional)' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Ziel'), 'Halle 2');
+    await user.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).not.toHaveProperty('betreuungsstelle_id');
   });
 
   it('ein anderer Fehler der Betreuung ist ein Ausfall und sagt sich am Feld', async () => {

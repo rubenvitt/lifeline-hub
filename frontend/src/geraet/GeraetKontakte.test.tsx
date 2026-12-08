@@ -81,6 +81,7 @@ function stelleBereit({
   personen = [] as Person[],
   meldungen = [] as Meldung[],
   uhs = [{ id: 3, bezeichnung: 'UHS Bühne' }],
+  rechte = rechteFuer('fuehrungspersonal'),
 } = {}) {
   const gesendet: Gesendet[] = [];
   server.use(
@@ -90,7 +91,7 @@ function stelleBereit({
         einsatzFixture({
           id: 7,
           meine_rolle: 'fuehrungspersonal',
-          meine_rechte: rechteFuer('fuehrungspersonal'),
+          meine_rechte: rechte,
         }),
       ),
     ),
@@ -353,6 +354,18 @@ describe('Einheitengerät — Kontakte', () => {
     renderApp('/geraet/7/kontakte');
     const { dialog } = await oeffneKontakt();
     expect(await within(dialog).findByRole('button', { name: 'RTW über Funk' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Entlassen' })).toBeEnabled();
+  });
+
+  // Eine eigene Rolle ohne Recht in den Zielmodulen (LLH-2525): „Zur UHS“ belegt die UHS
+  // (Schreibrecht dort), „RTW nötig“ erfasst eine Meldung (Erfassungsrecht); der Server lehnt
+  // beides sonst mit 403 ab.
+  it('eigene Rolle ohne Recht in UHS und Meldungen: kein „Zur UHS“, RTW über Funk', async () => {
+    stelleBereit({ rechte: ['module:personen:write'] });
+    renderApp('/geraet/7/kontakte');
+    const { dialog } = await oeffneKontakt();
+    expect(await within(dialog).findByRole('button', { name: 'RTW über Funk' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Zur UHS' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Entlassen' })).toBeEnabled();
   });
 

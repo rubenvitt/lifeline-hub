@@ -81,6 +81,11 @@ const NUR_VORLESER = {
 
 interface BetroffeneZeileProps {
   uhsListe: readonly Uhs[];
+  /**
+   * Warum `@UHS` nicht geht (LLH-2525, `zielmodulGrund`): die Anlage belegte die UHS, der Server
+   * fordert dort das Schreibrecht. Die Marke und der Fehler beim Erfassen nennen den Grund.
+   */
+  uhsGrund?: string;
   /** Anlegen. **Muss bei Ablehnung ablehnen** (`mutateAsync`). */
   onErfassen: (eingabe: PersonAnlegenEingabe) => Promise<unknown>;
   laeuft?: boolean;
@@ -129,7 +134,15 @@ const LEGENDE: readonly { zeichen: string; bedeutung: string }[] = [
   { zeichen: '@', bedeutung: 'Unfallhilfsstelle: @Weserstadion' },
 ];
 
-function Marke({ teil, uhsListe }: { teil: BefehlTeil; uhsListe: readonly Uhs[] }) {
+function Marke({
+  teil,
+  uhsListe,
+  uhsGrund,
+}: {
+  teil: BefehlTeil;
+  uhsListe: readonly Uhs[];
+  uhsGrund?: string;
+}) {
   const { rollen } = useRollen();
   switch (teil.art) {
     case 'name':
@@ -157,7 +170,7 @@ function Marke({ teil, uhsListe }: { teil: BefehlTeil; uhsListe: readonly Uhs[] 
         </span>
       );
     case 'uhs': {
-      const a = loeseUhsAuf(teil.suche, uhsListe);
+      const a = loeseUhsAuf(teil.suche, uhsListe, uhsGrund);
       return 'uhs' in a ? (
         <span style={{ ...schriftStil('textKlein'), color: rollen.bedien }}>
           → UHS {a.uhs.bezeichnung}
@@ -218,6 +231,7 @@ function Marke({ teil, uhsListe }: { teil: BefehlTeil; uhsListe: readonly Uhs[] 
 
 export default function BetroffeneZeile({
   uhsListe,
+  uhsGrund,
   onErfassen,
   laeuft = false,
   zuletzt,
@@ -243,7 +257,10 @@ export default function BetroffeneZeile({
   const [leerVersuch, setLeerVersuch] = useState(false);
 
   const befehl = useMemo(() => parsePersonBefehl(text), [text]);
-  const ergebnis = useMemo(() => loeseBefehl(befehl, uhsListe), [befehl, uhsListe]);
+  const ergebnis = useMemo(
+    () => loeseBefehl(befehl, uhsListe, uhsGrund),
+    [befehl, uhsListe, uhsGrund],
+  );
 
   const setzeFeld = (el: InputRef | null) => {
     eigenesFeld.current = el;
@@ -397,7 +414,7 @@ export default function BetroffeneZeile({
           >
             <span>erkannt:</span>
             {befehl.teile.map((t, i) => (
-              <Marke key={`${t.art}-${i}`} teil={t} uhsListe={uhsListe} />
+              <Marke key={`${t.art}-${i}`} teil={t} uhsListe={uhsListe} uhsGrund={uhsGrund} />
             ))}
           </span>
         )}
