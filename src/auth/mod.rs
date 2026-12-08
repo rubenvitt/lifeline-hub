@@ -12,6 +12,7 @@ pub(crate) mod konto;
 pub mod notfall;
 pub mod oidc;
 pub mod password;
+pub mod passwort_pruefung;
 pub mod passwort_wechsel;
 pub mod provider;
 pub mod rate_limit;

@@ -854,6 +854,11 @@ Spec `passwort-anmeldung`, Herleitung
   `spawn_blocking`). Synchrones `password::hash` bleibt `bootstrap.rs`, `dev/seed.rs` und Tests.
   Neue Passwörter höchstens 128 Zeichen (`pruefe_passwort_laenge`), sonst passen sie nicht in die
   4-KiB-Grenze des Logins.
+- **Ein selbst gewähltes neues Passwort geht durch `auth::passwort_pruefung`** (LLH-2284,
+  ADR-0167): `pruefe_sofort` (Länge, eingebettete Liste häufiger Passwörter) als erster Schritt,
+  `Leckpruefung::pruefe` (Leckdienst, nur mit `--passwort-leckpruefung`) erst nach der Prüfung
+  der Person, direkt vor `hash_gedrosselt`. Treffer → 422. Die Online-Stufe nimmt bei jedem
+  Fehler des Dienstes an. Admin-Anlage und `bootstrap_admin` prüfen nur die Länge.
 
 ## Backend — Admin-Spur (LFH-1005)
 

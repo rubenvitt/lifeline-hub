@@ -2,7 +2,7 @@
 titel: Profil und Sicherheit
 gruppen: [alle]
 reihenfolge: 60
-quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/auth/PasskeyListe.tsx, frontend/src/auth/PasskeyHinzufuegenDialog.tsx, frontend/src/api/auth.ts, frontend/src/api/passkeys.ts, frontend/src/api/bestaetigung.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/sitzung.rs, src/auth/bestaetigung.rs, src/routes/benutzer.rs, src/auth/session.rs, src/auth/totp/, src/auth/geraet_bezeichnung.rs]
+quellen: [frontend/src/pages/ProfilPage.tsx, frontend/src/components/AnzeigeLeisten.tsx, frontend/src/anzeige/ZeitdarstellungGeraetWahl.tsx, frontend/src/pages/BenutzerPage.tsx, frontend/src/auth/PasswortAendernDialog.tsx, frontend/src/auth/TotpPasswortDialog.tsx, frontend/src/auth/SitzungsListe.tsx, frontend/src/auth/PasskeyListe.tsx, frontend/src/auth/PasskeyHinzufuegenDialog.tsx, frontend/src/api/auth.ts, frontend/src/api/passkeys.ts, frontend/src/api/bestaetigung.ts, frontend/src/pages/LoginPage.tsx, src/routes/auth.rs, src/routes/bestaetigung.rs, src/routes/passkeys.rs, src/routes/sitzung.rs, src/auth/bestaetigung.rs, src/routes/benutzer.rs, src/auth/session.rs, src/auth/totp/, src/auth/geraet_bezeichnung.rs, src/auth/passwort_pruefung.rs]
 ---
 
 ## Überblick
@@ -49,7 +49,9 @@ nie dieser Wahl; beim Drucken lässt sich eine andere Schreibweise wählen (Kapi
 
 1. Im Profil unter „Sicherheit“ „Passwort ändern“ wählen.
 2. „Bisheriges Passwort“ eingeben, dann zweimal das neue Passwort („Neues Passwort“, „Neues
-   Passwort wiederholen“), mindestens 8 Zeichen.
+   Passwort wiederholen“), mindestens 8 Zeichen. Ein häufiges Passwort lehnt die App ab, mit
+   eingeschalteter Leckprüfung auch eines aus bekannten Datenlecks: „Dieses Passwort ist aus
+   bekannten Datenlecks bekannt und deshalb unsicher. Bitte ein anderes wählen.“
 3. „Passwort ändern“ wählen. Die App meldet „Passwort geändert. Andere Anmeldungen dieses Kontos
    sind beendet.“
 

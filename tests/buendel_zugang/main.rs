@@ -42,6 +42,8 @@ mod organisation_tz;
 mod passkeys;
 #[path = "../passwort_aendern.rs"]
 mod passwort_aendern;
+#[path = "../passwort_leckpruefung.rs"]
+mod passwort_leckpruefung;
 #[path = "../replay_lesesperre.rs"]
 mod replay_lesesperre;
 #[path = "../sitzung_benutzerwechsel.rs"]

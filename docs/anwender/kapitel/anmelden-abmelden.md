@@ -2,7 +2,7 @@
 titel: Anmelden und Abmelden
 gruppen: [alle, geraete]
 reihenfolge: 10
-quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts]
+quellen: [frontend/src/pages/LoginPage.tsx, src/auth/oidc/provisioning.rs, src/routes/auth.rs, src/auth/passwort_wechsel.rs, frontend/src/pages/AppAnmeldungPage.tsx, frontend/src/components/BenutzerMenu.tsx, frontend/src/auth/AbmeldenRueckfrage.tsx, src/auth/session.rs, frontend/src/offline/geraetRaeumung.ts, frontend/src/offline/queueZaehlerMerker.ts, frontend/src/stammdaten/zuletztVerwendet.ts, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/auth/BenutzerKonfliktDialog.tsx, frontend/src/auth/SitzungBeendetDialog.tsx, frontend/src/auth/AuthContext.tsx, frontend/src/pages/einstellungen/EinsatzGeraete.tsx, frontend/src/geraet/KoppelnPage.tsx, src/geraet/mod.rs, frontend/src/offline/lagebildStart.ts, src/auth/passwort_pruefung.rs]
 ---
 
 ## Überblick
@@ -36,7 +36,9 @@ Bei der ersten Anmeldung mit einem neuen Konto und nach einem Einmalpasswort der
 folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 
 1. Unter „Neues Passwort festlegen“ ein eigenes Passwort in „Neues Passwort“ und „Neues Passwort
-   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige.
+   wiederholen“ eingeben, mindestens acht Zeichen, anders als das bisherige. Häufige Passwörter
+   lehnt die App mit einem Hinweis ab; ist auf dem Server die Leckprüfung eingeschaltet, auch
+   solche aus bekannten Datenlecks.
 
    ![Anmeldeseite mit „Neues Passwort festlegen“, den Feldern „Neues Passwort“ und „Neues Passwort wiederholen“ und dem Knopf „Passwort festlegen“](../bilder/anmelden-abmelden/passwort-festlegen.png)
 
