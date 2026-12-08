@@ -152,7 +152,7 @@ alle nicht stornierten Tiere als Tabelle aus.
 
 ### Rechte
 
-Erfassen und ändern dürfen Einsatzleitung und Führungspersonal eines laufenden Einsatzes
+Erfassen und ändern dürfen Einsatzverwaltung und Führungspersonal eines laufenden Einsatzes
 ([Rechte im Einsatz](rechte-im-einsatz.md)). Lesen, drucken und exportieren dürfen alle, die das
 Modul sehen.
 

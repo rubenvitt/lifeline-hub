@@ -1,4 +1,4 @@
-import type { EtbLesemarke } from '../api/types';
+import type { EtbEintragAnzeige, EtbLesemarke } from '../api/types';
 import { inZone, type AnzeigeKonventionen } from '../anzeige/format';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { serverJetzt } from '../offline/serveruhr';
@@ -62,4 +62,27 @@ export function lesemarkeImFenster(
   const nr = marke?.gesichtet_lfd_nr;
   if (filterAktiv || nr == null || (marke?.neue_anzahl ?? 0) <= 0) return false;
   return geladeneNummern.includes(nr) && geladeneNummern.some((n) => n > nr);
+}
+
+/**
+ * Trägt der Eintrag in der Zeit-Ordnung die Marke „Neu“ (LLH-2289, design.md „Client: Zeitachse“,
+ * D4)? Genau, was die Zahl der Lesemarke zählt (`src/etb/lesemarke.rs:laden`), damit Banner und
+ * Marken nicht auseinanderlaufen: über der Marke, nicht vom eigenen Konto („wer ihn schrieb, hat
+ * ihn gesehen“), ohne Systemeinträge, wenn die Marke ohne sie geladen ist. Ohne gesetzte Marke
+ * trägt keine Zeile „Neu“: sonst stünde sie an jeder fremden. Ebenso ohne eigene Benutzer-ID
+ * (`/me` lädt, offline ohne Cache): sonst trüge jede eigene Zeile über der Marke kurz „Neu“.
+ */
+export function istUngelesen(
+  e: EtbEintragAnzeige,
+  marke: EtbLesemarke | undefined,
+  opt: { eigeneBenutzerId: number | null | undefined; ohneSystem: boolean },
+): boolean {
+  const grenze = marke?.gesichtet_lfd_nr;
+  return (
+    grenze != null &&
+    opt.eigeneBenutzerId != null &&
+    e.lfd_nr > grenze &&
+    e.erfasser_id !== opt.eigeneBenutzerId &&
+    !(opt.ohneSystem && e.typ === 'system')
+  );
 }

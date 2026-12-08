@@ -1,5 +1,6 @@
 import { OrgAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { IconSchloss } from '../icons';
+import AnmeldungEndetHinweis from '../auth/AnmeldungEndetHinweis';
 import { Layout, Typography, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -253,6 +254,7 @@ export default function AppLayout() {
           {/* Außerhalb eines Einsatzes läuft kein Live-Strom — die SYNC-Zelle erscheint hier
               nur bei Netzverlust oder offener Offline-Queue. */}
           <SyncAnzeige liveErwartet={false} kompakt={!mittel} />
+          <AnmeldungEndetHinweis kompakt={!mittel} />
           {/* Gerät vor Organisation vor Vorgabe (LLH-1750): dieselbe Darstellung wie die Einsatzliste. */}
           <OrgAnzeigeProvider>
             <Uhr zelle={zellToken} />

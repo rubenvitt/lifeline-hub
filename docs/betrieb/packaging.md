@@ -212,7 +212,7 @@ Konfiguration per CLI-Flag oder ENV (Auszug):
 | `--admin-password` | `LIFELINE_ADMIN_PASSWORD` | *(generiert)* | Startpasswort, 8–128 Zeichen; fehlt es, wird beim ersten Start ein Zufallspasswort ins Log geschrieben |
 | `--lizenz-akzeptiert` | `LIFELINE_LIZENZ_AKZEPTIERT` | `false` | Nimmt die Lizenz an; ohne bricht der erste Start ab (nur `true`/`false`) |
 | `--upload-mindestplatz-mib` | `LIFELINE_UPLOAD_MINDESTPLATZ_MIB` | `1024` | So viel muss nach einem Upload im Datenverzeichnis frei bleiben, sonst 503 ([Mindestplatz](#datenträger-mindestplatz-für-uploads-llh-2188)) |
-| `--einsatz-speicher-hinweis-mib` | `LIFELINE_EINSATZ_SPEICHER_HINWEIS_MIB` | `2048` | Ab so vielen MiB Dateien je Einsatz bekommt die Einsatzleitung einen Hinweis; Uploads gehen weiter |
+| `--einsatz-speicher-hinweis-mib` | `LIFELINE_EINSATZ_SPEICHER_HINWEIS_MIB` | `2048` | Ab so vielen MiB Dateien je Einsatz bekommt die Einsatzverwaltung einen Hinweis; Uploads gehen weiter |
 
 > **Erstes Admin-Passwort:** Wurde kein `--admin-password` gesetzt, schreibt die
 > Binary beim ersten Start ein Zufallspasswort als Warnung ins Log. Mit systemd:
@@ -440,7 +440,7 @@ geht der Upload durch, und das Log sagt es.
 - **Nach einem 503:** Platz schaffen (alte Einsätze nach der Aufbewahrung, alte Sicherungen,
   Logs) oder den Datenträger tauschen; der nächste Upload prüft neu.
 
-Unabhängig davon bekommt die Einsatzleitung einmal den Hinweis „Viel Speicher belegt“, sobald
+Unabhängig davon bekommt die Einsatzverwaltung einmal den Hinweis „Viel Speicher belegt“, sobald
 die Dateien eines Einsatzes (Anhänge, Kartenbilder, UHS-Pläne, Fremdebenen) die Grenze
 `--einsatz-speicher-hinweis-mib` erreichen, Vorgabe **2048 MiB**. Der Hinweis sperrt nichts. Liegt
 der Einsatz einen Tag später noch darüber, kommt er beim nächsten Upload wieder.

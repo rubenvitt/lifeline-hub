@@ -65,6 +65,9 @@ pub struct AppState {
     pub betreiber: crate::auth::betreiber::Betreiber,
     /// Review-Zugang der Helfer-App (`--review-zugang-code`, LLH-2405, ADR-0158). Vorgabe aus.
     pub review_zugang: crate::helfer::review_zugang::Schalter,
+    /// Online-Stufe der Leckprüfung neuer Passwörter (`--passwort-leckpruefung`, LLH-2284,
+    /// ADR-0167). Vorgabe aus.
+    pub passwort_leckpruefung: crate::auth::passwort_pruefung::Leckpruefung,
 }
 
 /// Schalter, die nur das Routing betreffen (LFH-690).
@@ -660,6 +663,11 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/members/selection",
             get(routes::einsatz::mitglied_auswahl),
+        )
+        // Notweg (LLH-2283): statisches Segment vor `{benutzer_id}` wie `selection`.
+        .route(
+            "/api/incidents/{id}/members/lead-candidates",
+            get(routes::einsatz::einsatzleitung_kandidaten),
         )
         .route(
             "/api/incidents/{id}/members/{benutzer_id}",
@@ -3378,6 +3386,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .layer(
             tower_http::trace::TraceLayer::new_for_http()
                 .make_span_with(MakeSpanMitRequestId)
+                .on_response(AntwortStatusImSpan)
                 .on_failure(OnFailureOhneUeberlastFlut),
         )
         // Request-ID ganz außen setzen, damit sie im Span schon steht, und in die Antwort spiegeln
@@ -3522,12 +3531,47 @@ impl<B> tower_http::trace::MakeSpan<B> for MakeSpanMitRequestId {
             .filter(|wert| request_id_zulaessig(wert.as_bytes()))
             .and_then(|wert| wert.to_str().ok())
             .unwrap_or("-");
-        tracing::info_span!(
+        // Für den Trace (LLH-2522): Name aus Methode und Route-Muster (`http.route`, ohne IDs),
+        // Status nach der Antwort (`AntwortStatusImSpan`). Die `otel.`/`http.`-Felder stehen
+        // nicht im Text-Log (`crates/lifeline-telemetry`).
+        let route = request
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .map(|p| p.as_str());
+        let span = tracing::info_span!(
             "http",
             methode = %request.method(),
             pfad = %pfad_fuer_protokoll(request.uri().path()),
             request_id = %request_id,
-        )
+            otel.name = %match route {
+                Some(r) => format!("{} {r}", request.method()),
+                None => request.method().to_string(),
+            },
+            otel.kind = "server",
+            http.request.method = %request.method(),
+            http.route = route,
+            http.response.status_code = tracing::field::Empty,
+            otel.status_code = tracing::field::Empty,
+        );
+        lifeline_telemetry::set_parent_from_headers(&span, request.headers());
+        span
+    }
+}
+
+/// `on_response` des `TraceLayer` (LLH-2522): wie die Vorgabe, dazu der Status im Span; ab 500
+/// gilt der Span im Trace als Fehler.
+#[derive(Clone, Copy, Default)]
+struct AntwortStatusImSpan;
+
+impl<B> tower_http::trace::OnResponse<B> for AntwortStatusImSpan {
+    fn on_response(
+        self,
+        response: &axum::http::Response<B>,
+        latenz: std::time::Duration,
+        span: &tracing::Span,
+    ) {
+        lifeline_telemetry::record_http_status(span, response.status().as_u16());
+        tower_http::trace::DefaultOnResponse::default().on_response(response, latenz, span);
     }
 }
 
@@ -3720,6 +3764,7 @@ mod tests {
             geocoder: Default::default(),
             betreiber: Default::default(),
             review_zugang: Default::default(),
+            passwort_leckpruefung: Default::default(),
         }
     }
 

@@ -248,7 +248,7 @@ pub async fn anlegen(
             ansicht.label()
         )));
     }
-    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0168).
+    // Nie mehr Rechte vergeben, als man selbst hat (LLH-2282, ADR-0170).
     ctx.fordere_innerhalb_rechtegrenze(
         &ansicht.rechte(),
         &format!("Die Ansicht {}", ansicht.label()),
@@ -547,7 +547,7 @@ pub async fn koppeln(
         let beendet = session::loeschen(&state.pool, alt.value()).await?;
         state.live.melde_sitzung_ende(beendet);
     }
-    let jar = jar.add(crate::routes::auth::session_cookie(token, secure));
+    let jar = jar.add(crate::routes::auth::geraet_session_cookie(token, secure));
     tracing::info!(kopplung_id = ein.kopplung_id, peer_ip = ?peer_ip, "Gerät gekoppelt");
     crate::auth::audit::schreibe(
         &state.pool,

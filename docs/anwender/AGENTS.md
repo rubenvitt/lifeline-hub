@@ -43,7 +43,7 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
 2. `## Abläufe`: je Ablauf ein `###` mit **nummerierten Schritten**. Bedienelemente stehen genau
    so in „…“, wie die App sie beschriftet. Höchstens **ein Bild je Ablauf**, an dem Schritt, den
    es zeigt (eingerückt unter dem Listenpunkt). Gilt ein Ablauf nur für eine Rolle, steht sie in
-   einem Satz vor den Schritten („Für die Einsatzleitung:“).
+   einem Satz vor den Schritten („Für die Einsatzverwaltung:“).
 3. `## Hintergrund`: was keine Oberfläche zeigt: Folgen, Zusammenhänge zu anderen Modulen,
    Sonderlagen, Rechte (nach `einsatz/schreibrecht.ts`), Fristen, Verhalten ohne Netz. Gliedern
    mit `###`.
@@ -51,7 +51,7 @@ Vier Abschnitte, genau diese `##`, in dieser Reihenfolge, keine weiteren:
    DV 810.3, DIN 13050 …), **nur** wenn Code, Specs oder Bereichsregeln sie schon nennen. Fehlt
    ein Beleg, fehlt der Abschnitt. Erfundene Quellen gibt es nicht.
 
-- Unpersönlich und kurz („Die Einsatzleitung legt …“, „Nach dem Speichern …“), kein Du, kein Sie;
+- Unpersönlich und kurz („Die Einsatzverwaltung legt …“, „Nach dem Speichern …“), kein Du, kein Sie;
   dieselbe Regel gilt für die App (`frontend/AGENTS.md`, „Anrede“).
 - Jede Aussage ist am Code belegt; der Pfad steht unter `quellen:`. Jeder Ablauf ist am laufenden
   System nachgeklickt. Was die App nicht kann, steht nicht drin, auch nicht als Ankündigung.

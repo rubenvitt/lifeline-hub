@@ -12,7 +12,7 @@ zeigt nur seine **Ansicht**: keine Modulleiste, kein Benutzermenü, keine Sprung
 die Kopfzeile mit Stelle, Gerät, Ende der Kopplung, Verbindung und Uhr, rechts daneben das
 **Gerätemenü**. Unten liegt die Navigation der Ansicht in Daumenreichweite.
 
-Den Code zum Koppeln stellt die Einsatzleitung aus (siehe [Geräte koppeln](geraete-koppeln.md)).
+Den Code zum Koppeln stellt die Einsatzverwaltung aus (siehe [Geräte koppeln](geraete-koppeln.md)).
 Was die einzelnen Ansichten können, steht in [UHS-Tablet und UHS-Laptop](geraet-uhs.md),
 [Betreuungsstelle](geraet-betreuungsstelle.md),
 [Bereitstellungsraum](geraet-bereitstellungsraum.md),
@@ -45,7 +45,7 @@ bei der Einsatzleitung holen.“
    ![Kopfzeile eines UHS-Tablets mit Stelle, Gerät, hervorgehobener Restzeit „Kopplung noch … min“, Verbindung, Uhr und Gerätemenü](../bilder/geraet-bedienen/kopfzeile.png)
 
 In der letzten Stunde vor dem Ende zählt die Restzeit in Minuten („Kopplung noch 40 min“) und ist
-hervorgehoben; verlängern kann nur die Einsatzleitung. Ohne Netz zeigt die Kopfzeile zusätzlich, von wann die angezeigten Daten sind
+hervorgehoben; verlängern kann sie nur die Einsatzverwaltung, nicht das Gerät. Ohne Netz zeigt die Kopfzeile zusätzlich, von wann die angezeigten Daten sind
 („Stand …“).
 
 Gehört das Gerät zu einer Übung, steht unter der Kopfzeile ein violettes Band „ÜBUNG“. Steht dort
@@ -117,8 +117,8 @@ eigenen Arbeitsplätzen. Der Lagemonitor zeigt neue Sofortmeldungen nur als herv
 ### Abmelden ist kein Widerruf
 
 „Gerät abmelden …“ beendet nur die Anmeldung dieses Geräts und löscht seinen Stand für die Arbeit
-ohne Netz. Die Kopplung selbst bleibt in der Liste der Einsatzleitung stehen, bis sie abläuft oder
-widerrufen wird. Hinein kommt das Gerät nur mit einem neuen Code; den stellt die Einsatzleitung
+ohne Netz. Die Kopplung selbst bleibt in der Liste der Einsatzverwaltung stehen, bis sie abläuft oder
+widerrufen wird. Hinein kommt das Gerät nur mit einem neuen Code; den stellt die Einsatzverwaltung
 über „Neuen Code ausstellen“ aus.
 
 ### Einstellungen am Gerät

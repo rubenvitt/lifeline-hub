@@ -43,7 +43,18 @@ describe('Katalog der Benachrichtigungsarten', () => {
       'adapter_gestoert',
       'adapter_wieder_ok',
       'aufbewahrung_ohne_frist',
+      'einsatzleitung_notweg',
     ]);
+  });
+
+  it('der Notweg erreicht die bisherige Einsatzverwaltung, nicht nur Admins (LLH-2283)', () => {
+    expect(BENACHRICHTIGUNG_ARTEN.einsatzleitung_notweg).toEqual({
+      name: 'Weitere Einsatzverwaltung im Notweg',
+      stufe: 'hinweis',
+      org: true,
+      einstellbar: true,
+    });
+    expect(NUR_ADMIN_ARTEN).not.toContain('einsatzleitung_notweg');
   });
 
   it('Einsatz ohne Aufbewahrungsfrist springt in seine Aufbewahrung (LLH-2277)', () => {

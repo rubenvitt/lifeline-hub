@@ -325,7 +325,7 @@ describe('MitgliederAbschnitt', () => {
       (o) => o.textContent,
     );
     expect(optionen).toEqual([
-      'Einsatzleitungschreibt überall, verwaltet Zugriff und Geräte',
+      'Einsatzverwaltungschreibt überall, verwaltet Zugriff und Geräte',
       'Führungspersonalschreibt in Modulen, Kopfdaten und Einstellungen',
       'Mitarbeiterfasst Meldungen, Chat und ETB-Einträge, ändert sonst nichts',
       'Beobachterliest nur',
@@ -417,7 +417,7 @@ describe('MitgliederAbschnitt', () => {
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).not.toBeInTheDocument();
   });
 
-  describe('LFH-966: Fehler im Paneel, letzte Einsatzleitung, eigene Herabstufung', () => {
+  describe('LFH-966: Fehler im Paneel, letzte Einsatzverwaltung, eigene Herabstufung', () => {
     const leitung = (id: number, name: string) =>
       mitglied({
         benutzer_id: id,
@@ -486,11 +486,11 @@ describe('MitgliederAbschnitt', () => {
       await userEvent.click(await rollenOption('Eva Einsatz', 'Beobachter'));
       expect(await screen.findByText('Rolle abgelehnt')).toBeInTheDocument();
       keinToast();
-      await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzleitung'));
+      await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzverwaltung'));
       await waitFor(() => expect(screen.queryByText('Rolle abgelehnt')).toBeNull());
     });
 
-    it('sperrt an der einzigen Einsatzleitung Entfernen und Herabstufen, mit Grund', async () => {
+    it('sperrt an der einzigen Einsatzverwaltung Entfernen und Herabstufen, mit Grund', async () => {
       server.use(
         meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
         http.get('/api/incidents/7/members', () =>
@@ -519,7 +519,7 @@ describe('MitgliederAbschnitt', () => {
     });
 
     // LLH-2198: eine inaktive Einsatzleitung zählt nicht, wie am Server.
-    it('sperrt die letzte aktive Einsatzleitung, auch neben einer inaktiven', async () => {
+    it('sperrt die letzte aktive Einsatzverwaltung, auch neben einer inaktiven', async () => {
       server.use(
         meHandler(benutzerFixture({ id: 9, system_rolle: 'admin' })),
         http.get('/api/incidents/7/members', () =>
@@ -925,7 +925,7 @@ describe('MitgliederAbschnitt · Sortieren und Filtern (LLH-1096)', () => {
     expect(menue).toHaveTextContent('Beobachter');
     expect(menue).not.toHaveTextContent('liest nur');
     await userEvent.keyboard('{Escape}');
-    await kopfFilterWaehlen('Rolle im Einsatz', ['Einsatzleitung (1)']);
+    await kopfFilterWaehlen('Rolle im Einsatz', ['Einsatzverwaltung (1)']);
     await waitFor(() => expect(folge()).toEqual(['3']));
     await waitFor(() =>
       expect(ort.aktuell).toBe(
@@ -1231,7 +1231,10 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
       name: 'Führungsstelle für Eva Einsatz bearbeiten',
     });
     expect(ueber).toBeDisabled();
-    expect(ueber).toHaveAttribute('title', 'Die Rolle hat mehr Rechte, als Sie im Einsatz haben.');
+    expect(ueber).toHaveAttribute(
+      'title',
+      'Die Rolle hat mehr Rechte als die eigene Rolle im Einsatz.',
+    );
     expect(
       screen.getByRole('button', { name: 'Führungsstelle für Bert Blick bearbeiten' }),
     ).toBeEnabled();
@@ -1440,9 +1443,9 @@ describe('MitgliederAbschnitt · eigene Einsatzrollen (LLH-2282)', () => {
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Rolle von Eva Einsatz' })).toBeEnabled(),
     );
-    await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzleitung'));
+    await userEvent.click(await rollenOption('Eva Einsatz', 'Einsatzverwaltung'));
     const dialog = await screen.findByRole('dialog', { name: 'Rolle ändern?' });
-    expect(dialog).not.toHaveTextContent('Mit „Einsatzleitung“ endet');
+    expect(dialog).not.toHaveTextContent('Mit „Einsatzverwaltung“ endet');
     expect(dialog).toHaveTextContent('ließ sich nicht laden');
   });
 

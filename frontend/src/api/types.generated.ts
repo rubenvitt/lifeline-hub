@@ -602,7 +602,7 @@ export interface components {
          * @description Protokollierte Admin-Aktion. Die Wire-Werte stehen als CHECK in
          *     `migrations/0156_admin_audit.sql`, erweitert in `0170_admin_audit_sitzung_beendet.sql`,
          *     `0174_admin_audit_einmalpasswort.sql`, `0269_admin_audit_lesezugang.sql` und
-         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0434_admin_audit_einsatzrolle.sql`) — beide Seiten
+         *     `0301_admin_audit_instanz.sql` (zuletzt neu gefasst in `0438_admin_audit_einsatzrolle.sql`) — beide Seiten
          *     müssen zusammenpassen (Test `jede_aktion_passiert_den_db_check`). Zugleich
          *     Schema-Anker der Union in [`ZugangsaenderungAnzeige`] (LFH-120).
          * @enum {string}
@@ -1697,11 +1697,11 @@ export interface components {
         /**
          * @description Der geschlossene Katalog der Benachrichtigungsarten (design.md D4). Die Stufe ist je Art
          *     fest ([`BenachrichtigungArt::stufe`]); wer sie ändern will, ändert die Spec. Die
-         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0418_stille_grenzen_hinweise.sql`)
+         *     CHECK-Liste der jüngsten Migration der Tabelle (`migrations/0433_benachrichtigung_einsatzleitung_notweg.sql`)
          *     spiegelt `ALLE`.
          * @enum {string}
          */
-        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist";
+        BenachrichtigungArt: "sofortmeldung" | "sofortmeldung_eskaliert" | "auftrag_ueberfaellig" | "abloesung_faellig" | "erinnerung_faellig" | "abloesung_vorwarnung" | "abloesung_planung" | "abloesung_abloeser" | "plan_wechsel_faellig" | "auftrag_erteilt" | "auftrag_quittiert" | "auftrag_erledigt" | "auftrag_abgelehnt" | "befehl" | "lagebericht" | "meldung" | "rueckmeldung_ueberfaellig" | "dienst_zu_lang" | "lagebesprechung_vorher" | "lagebesprechung_faellig" | "nachforderung_status" | "nachforderung_ueberfaellig" | "gefahr" | "sichtung_eins" | "vermisstenmeldung" | "wieder_verfuegbar" | "chat_erwaehnung" | "speicher_kontingent" | "kopplung_laeuft_ab" | "einsatz_aufnahme" | "einsatz_neu" | "unwetter" | "fuehrung_ungueltig" | "fuehrung_uebernommen" | "fuehrung_angefragt" | "adapter_eingriff" | "adapter_gestoert" | "adapter_wieder_ok" | "aufbewahrung_ohne_frist" | "einsatzleitung_notweg";
         /**
          * @description Wozu eine Benachrichtigung gehört. Der Bezug bestimmt das Modul, das ein Empfänger sehen
          *     muss ([`BenachrichtigungBezugTyp::modul`]), den Sprungpfad und die Detailzeile ([`text`]).
@@ -6855,6 +6855,12 @@ export interface components {
              */
             sitzung?: string | null;
             /**
+             * @description Spätestens dann endet die Sitzung dieser Anfrage, auch bei Benutzung (LLH-2322): die
+             *     Höchstdauer ab der Anmeldung, UTC im Format der Spalte. Der Client warnt davor und bietet
+             *     „Erneuern“ an. Fehlt bei einem gekoppelten Gerät und bei Altsitzungen ohne Höchstdauer.
+             */
+            sitzung_endet_spaetestens?: string | null;
+            /**
              * @description Speicherkennung dieser Instanz (LLH-2205, ADR-0128): der Client bindet jeden Satz im
              *     Browserspeicher daran und sendet sie im Kopf `X-Offline-Queue-Instanz`. Abgeleitet aus der
              *     Instanzidentität, bleibt über Neustarts und eine Wiederherstellung gleich.
@@ -10579,7 +10585,7 @@ export interface components {
         VersandZustand: "wartet" | "uebergeben" | "zugestellt" | "fehlgeschlagen";
         /** @description Die Antwort von `GET /api/release-notes` und `POST /api/release-notes/read`. */
         VersionsstandAnzeige: {
-            /** @description Die Version, bis zu der die Neuigkeiten als gelesen gelten. */
+            /** @description Die Version, bis zu der die angemeldete Person die Neuigkeiten gelesen hat. */
             gelesen_bis?: string | null;
             /** @description Die laufende Version des Servers. */
             laufend: string;
@@ -11569,6 +11575,8 @@ export interface components {
          *       „keine Frist“ (vorher keine gesetzt bzw. geleert).
          *     - `benutzer_deaktiviert` (LLH-2247): `einsaetze`, falls das Konto dabei die letzte aktive
          *       Einsatzleitung laufender Einsätze war (bestätigtes Deaktivieren); sonst keine Angaben.
+         *     - `einsatzleitung_bestimmt` (LLH-2283): `grund` und `einsaetze` (genau der Einsatz des
+         *       Notwegs); Ziel ist das bestimmte Konto.
          */
         ZugangsAngaben: {
             /** @description Adapter: Code seiner Art. */

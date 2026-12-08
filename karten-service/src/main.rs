@@ -12,12 +12,18 @@ use std::sync::{Arc, Mutex};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
     let cfg = ServiceConfig::parse();
+    // Log wie bisher; Traces nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (LLH-2522). Der Wächter
+    // schickt offene Spans beim Ende von `main`.
+    let _telemetrie = lifeline_telemetry::init(
+        &lifeline_telemetry::Settings {
+            otlp_endpoint: cfg.otel_exporter_otlp_endpoint.clone(),
+            service_name: cfg.otel_service_name.clone(),
+            log_format: cfg.log_format,
+            span_targets: &["karten_service"],
+        },
+        std::io::stdout,
+    );
     // Braucht weder Storage noch Manifest — vor deren Aufbau.
     if let Command::Adressindex { pbf, out } = &cfg.command {
         let n = karten_service::adressindex::baue_adressindex(pbf, out).await?;
@@ -67,7 +73,9 @@ async fn main() -> anyhow::Result<()> {
             // LFH-993: Scheduler + Job-ID wandern zusätzlich in den AppState (`GET /zeitplan`); die
             // Bindung hier hält ihn trotzdem über die ganze serve-Dauer.
             let (cron_scheduler, cron_job) = scheduler::starte(&cfg.schedule, move || {
-                scheduler::cron_lauf(&reg_for_cron);
+                // Je Cron-Lauf ein eigener Trace (LLH-2522).
+                tracing::info_span!(parent: None, "lauf", otel.name = "Cron-Lauf")
+                    .in_scope(|| scheduler::cron_lauf(&reg_for_cron));
             })
             .await?;
 

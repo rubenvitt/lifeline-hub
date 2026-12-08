@@ -98,7 +98,7 @@ Systems; die Felder zeigen sie mit dem Zusatz „(Vorgabe)“. Im Einsatz ersche
 Organisation als „Vorgabe der Organisation: …“.
 
 Für die Module heißt das: Ein ausgeblendetes Modul verschwindet aus jedem Einsatz, der dafür keinen
-eigenen Wert hat, auch aus einem laufenden. Die Einsatzleitung kann es in ihrem Einsatz wieder
+eigenen Wert hat, auch aus einem laufenden. Die Einsatzverwaltung kann es in ihrem Einsatz wieder
 einblenden, und System-Admins erreichen es weiter über seine Adresse. „Einsatzdaten“ und
 „Einstellungen“ lassen sich nicht ausblenden.
 
@@ -107,11 +107,11 @@ Das „Präfix Einsatznummer“ gilt nur für neue Einsätze; vergebene Einsatzn
 ### Rollen-Vorgabe
 
 Die Rolle wirkt wie die „Benötigte Rolle“ im Einsatz: „Führung im Einsatz“ lässt alle mit dem Recht
-„Zur Führung gehören“ jedes Einsatzes (mitgeliefert: Einsatzleitung und Führungspersonal) sowie
+„Zur Führung gehören“ jedes Einsatzes (mitgeliefert: Einsatzverwaltung und Führungspersonal) sowie
 Führungskräfte der Organisation hinein, „Führungskraft der Organisation“ nur Führungskräfte der Organisation, „System-Admin“ nur System-Admins; System-Admins
 kommen immer hinein. Was die Stufen im Einzelnen bedeuten, beschreibt das Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md) unter „Was ‚Sichtbar‘ und
-‚Benötigte Rolle‘ bewirken“. Die Einsatzleitung eines Einsatzes kann die Vorgabe für ihren Einsatz
+‚Benötigte Rolle‘ bewirken“. Die Einsatzverwaltung eines Einsatzes kann die Vorgabe für ihren Einsatz
 mit einem eigenen Wert ersetzen.
 
 ### Ortung

@@ -191,8 +191,8 @@ fn pruefen(body: &[u8]) -> Result<Geprueft, ApiError> {
 
 /// Einen Vorschlag für den Meldungseingang des freigegebenen Einsatzes einreichen.
 ///
-/// Der Vorschlag ist unbestätigt: weder Meldung noch ETB-Eintrag, kein Alarm. Die Einsatzleitung
-/// übernimmt ihn oder verwirft ihn; offen bleibt er höchstens 12 Stunden. Eine Wiederholung mit
+/// Der Vorschlag ist unbestätigt: weder Meldung noch ETB-Eintrag, kein Alarm. Einsatzverwaltung
+/// oder Führungspersonal übernehmen ihn oder verwerfen ihn; offen bleibt er höchstens 12 Stunden. Eine Wiederholung mit
 /// derselben `external_id` am selben Zugang antwortet 200 mit demselben Vorschlag.
 #[utoipa::path(
     post,
@@ -318,7 +318,7 @@ pub async fn einreichen(
             return Err(ApiError {
                 message: format!(
                     "Dieser Zugang hat im Einsatz schon {} offene Vorschläge; erst wenn die \
-                     Einsatzleitung welche übernimmt oder verwirft oder sie ablaufen, geht es \
+                     Einsatzverwaltung welche übernimmt oder verwirft oder sie ablaufen, geht es \
                      weiter.",
                     vorschlag::OFFENE_JE_ZUGANG
                 ),

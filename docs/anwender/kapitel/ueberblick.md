@@ -58,7 +58,7 @@ sind; erfasst wird in den Modulen selbst.
 
 ### Einen neuen Einsatz arbeitsfähig machen
 
-Für die Einsatzleitung und das Führungspersonal:
+Für die Einsatzverwaltung und das Führungspersonal:
 
 1. Den Überblick des neuen Einsatzes öffnen: Unter „Handlungsbedarf“ steht das Paneel „Einsatz
    starten“ mit fünf Punkten: „Einsatzort“, „Einsatzleiter“, „Einsatzabschnitte“, „Kräfte“ und
@@ -137,7 +137,7 @@ Ein Punkt gilt als erledigt:
 - **Erste Lagefeststellung**, sobald das Einsatztagebuch einen Eintrag vom Typ „Lage“ hat. Eine
   Entscheidung oder Meldung zählt nicht.
 
-Die Liste zeigt Haken, keine Zahlen. Sie steht nur für die Einsatzleitung und das
+Die Liste zeigt Haken, keine Zahlen. Sie steht nur für die Einsatzverwaltung und das
 Führungspersonal eines laufenden Einsatzes, bei jeder Einsatzart gleich, nicht für Leser und
 nicht an einem Einsatz, den eine andere Instanz führt. Ist ein Modul für die Person nicht
 freigegeben, steht sein Punkt als „—“ mit „nicht freigegeben“ und ohne Sprung; er gilt nicht als
@@ -177,7 +177,7 @@ die Liste ohne Verbindung noch nie geladen; das heißt nicht, dass nichts offen 
 „meine Stelle“ zeigt die Vorgänge, die an die eigene Funktion gehen oder selbst angelegt wurden;
 bei Nachforderungen nur die selbst angelegten. Die eigene Funktion ist die Funktion der
 Mitgliedschaft im Einsatz (gepflegt im Reiter „Zugriff“, Spalte „Führungsstelle“: EL, S1 bis S7,
-Führungshilfspersonal oder Fachberater); ohne Funktion gilt „EL“, wenn die Person die Rolle Einsatzleitung trägt. Bei
+Führungshilfspersonal oder Fachberater); ohne Funktion gilt „EL“, wenn die Person die Rolle Einsatzverwaltung trägt. Bei
 Fachberater und Führungshilfspersonal muss auch die Bezeichnung passen: Der Fachberater THW sieht
 den Auftrag an „Fachberater: THW“, nicht den an „Fachberater: Polizei“. Ablösungen gehören zu
 keiner Stelle und bleiben vollständig stehen („alle Stellen“).
@@ -206,6 +206,6 @@ Klick öffnet die Meldung.
 ### Rechte und gesperrte Module
 
 Den Überblick lesen alle, die den Einsatz sehen. „Eintrag“ ist für alle wählbar, die im
-Einsatztagebuch erfassen: Einsatzleitung, Führungspersonal und Mitarbeit eines laufenden Einsatzes
+Einsatztagebuch erfassen: Einsatzverwaltung, Führungspersonal und Mitarbeit eines laufenden Einsatzes
 (Kapitel [Rechte im Einsatz](rechte-im-einsatz.md)). Ist ein Modul für die Person nicht
 freigegeben, steht seine Zahl als „—“ mit „nicht freigegeben“, nie als 0.

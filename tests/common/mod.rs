@@ -172,6 +172,7 @@ pub fn test_state(pool: &sqlx::SqlitePool, live: &LiveHub) -> AppState {
         speicher: Default::default(),
         geocoder: Default::default(),
         review_zugang: Default::default(),
+        passwort_leckpruefung: Default::default(),
         betreiber: Default::default(),
     }
 }

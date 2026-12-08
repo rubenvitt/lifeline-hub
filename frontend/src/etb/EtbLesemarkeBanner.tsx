@@ -43,19 +43,33 @@ import { lesemarkeLinie, lesemarkeText } from './lesemarkeModell';
  * Fenster steht (`lesemarkeImFenster`). `banner` (Vorgabe): der Rückfall, wenn die Marke
  * außerhalb des Fensters oder unter einem Filter liegt; dann führt „Zur Marke springen“ hin.
  * Die Seite öffnet in beiden Fällen am Ende (Entscheidung Ruben, 17.10.2026).
+ *
+ * Nach Ereigniszeit (LLH-2289) gibt es nur das Banner; „Zur Marke springen“ führt dort zur ersten
+ * ungelesenen Zeile im Fenster (`onZurMarke`, die Seite kennt das Fenster), sonst wie hier.
  */
 export default function EtbLesemarkeBanner({
   einsatzId,
   form = 'banner',
   ohneSystem = false,
+  onZurMarke,
 }: {
   einsatzId: number;
   form?: 'banner' | 'linie';
   /** Zählt ohne Systemeinträge, solange die Achse sie ausblendet (Review S4). */
   ohneSystem?: boolean;
+  /**
+   * Eigener Sprung der Seite vor dem zum Eintrag der Marke (LLH-2289); `true` heißt: gesprungen.
+   */
+  onZurMarke?: () => boolean;
 }) {
   return (
-    <LesemarkeBanner key={einsatzId} einsatzId={einsatzId} form={form} ohneSystem={ohneSystem} />
+    <LesemarkeBanner
+      key={einsatzId}
+      einsatzId={einsatzId}
+      form={form}
+      ohneSystem={ohneSystem}
+      onZurMarke={onZurMarke}
+    />
   );
 }
 
@@ -71,10 +85,12 @@ function LesemarkeBanner({
   einsatzId,
   form,
   ohneSystem,
+  onZurMarke,
 }: {
   einsatzId: number;
   form: 'banner' | 'linie';
   ohneSystem: boolean;
+  onZurMarke?: () => boolean;
 }) {
   const { konventionen } = useAnzeigeKonventionen();
   const { token, rollen } = useRollen();
@@ -146,7 +162,13 @@ function LesemarkeBanner({
       {form === 'banner' && markeNr != null && (
         <>
           {' · '}
-          <Button type="link" onClick={() => void zurMarke(markeNr)} style={{ paddingInline: 0 }}>
+          <Button
+            type="link"
+            onClick={() => {
+              if (!onZurMarke?.()) void zurMarke(markeNr);
+            }}
+            style={{ paddingInline: 0 }}
+          >
             Zur Marke springen
           </Button>
         </>

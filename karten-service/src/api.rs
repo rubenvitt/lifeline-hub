@@ -59,7 +59,38 @@ pub fn router(state: AppState) -> Router {
         .route("/builds", post(trigger).get(liste))
         .route("/builds/{id}", get(einzeln))
         .route("/zeitplan", get(zeitplan))
+        .layer(axum::middleware::from_fn(http_span))
         .with_state(state)
+}
+
+/// Ein Span je Anfrage (LLH-2522): Elternkontext aus `traceparent` (der Aufruf des Hubs), Name
+/// aus Methode und Route-Muster, Status der Antwort; ab 500 ein Fehler. Ohne Telemetrie nur ein
+/// Log-Span ohne sichtbare Felder.
+async fn http_span(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use tracing::Instrument as _;
+    let route = request
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str().to_owned());
+    let span = tracing::info_span!(
+        "http",
+        otel.name = %match &route {
+            Some(r) => format!("{} {r}", request.method()),
+            None => request.method().to_string(),
+        },
+        otel.kind = "server",
+        http.request.method = %request.method(),
+        http.route = route.as_deref(),
+        http.response.status_code = tracing::field::Empty,
+        otel.status_code = tracing::field::Empty,
+    );
+    lifeline_telemetry::set_parent_from_headers(&span, request.headers());
+    let antwort = next.run(request).instrument(span.clone()).await;
+    lifeline_telemetry::record_http_status(&span, antwort.status().as_u16());
+    antwort
 }
 
 async fn trigger(

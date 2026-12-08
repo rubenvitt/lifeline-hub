@@ -420,6 +420,11 @@ final class HelferModellTests: XCTestCase {
             .sichtungUebersicht: .zuhause,
             .sichtungPatient: .zuhause,
             .sichtungBeenden: .zuhause,
+            // An Hub senden (LLH-2447): ebenfalls über Zuhause.
+            .sichtungSenden: .zuhause,
+            .sichtungVerbunden: .zuhause,
+            .sichtungVorgemerkt: .zuhause,
+            .sichtungNichtZustellbar: .zuhause,
         ]
         for zustand in HelferKern.Testzustand.allCases {
             let modell = HelferModell.start(argumente: ["-HelferTestzustand", zustand.rawValue])

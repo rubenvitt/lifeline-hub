@@ -2479,7 +2479,7 @@ describe('PersonenPage · Sortieren und Filtern (LLH-1096)', () => {
 });
 
 /**
- * PASS-Liste (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): nur die Einsatzleitung sieht den
+ * PASS-Liste (LLH-1198, Entwurf `2026-11-24-sco62ku3-pass-liste`): nur die Einsatzverwaltung sieht den
  * einen Einstieg „PASS-Liste“; sein Dialog nennt die Zweckbindung und bietet Druckansicht und CSV.
  * Das CSV lädt erst auf „Als CSV exportieren“, genau einmal.
  */

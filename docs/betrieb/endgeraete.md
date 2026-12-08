@@ -97,7 +97,7 @@ bestätigt.
 
 ## Gerät verloren oder gestohlen
 
-1. **Sofort melden** an die Einsatzleitung bzw. eine Person mit Admin-Rechten.
+1. **Sofort melden** an die Einsatzverwaltung bzw. eine Person mit Admin-Rechten.
 2. **Sitzung beenden** (LFH-1092). Konto, Passwort und zweiter Faktor bleiben dabei
    unverändert:
    - **Selbst:** Hat die Person noch ein Gerät in der Hand, beendet sie unter Profil →

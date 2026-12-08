@@ -48,6 +48,7 @@ import { EIGENES_KONTO, LETZTER_ADMIN } from '../stammdaten/rechteText';
 import { rollenOptionen, rollenOptionRender } from '../einsatz/rollenOption';
 import {
   EINSATZ_RECHT,
+  EINSATZ_ROLLE,
   kontoRollenNamen,
   ORG_ROLLE,
   ROLLE_IN_ORG_FELD,
@@ -820,7 +821,7 @@ export default function BenutzerPage() {
             </p>
             <p>
               Danach verwaltet dort niemand den Zugriff. Ein Admin kann im Einsatz unter
-              Einstellungen → Zugriff eine Einsatzleitung bestimmen.
+              Einstellungen → Zugriff eine {EINSATZ_ROLLE.einsatzleitung.name} bestimmen.
             </p>
           </>
         )}

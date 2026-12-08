@@ -7646,14 +7646,14 @@ async fn migration_0363_check_lehnt_funktion_bei_mitarbeit_ab() {
     .expect("Führungspersonal trägt S4");
 }
 
-// --- LLH-2282: Einsatzrollen und Rechte an der Mitgliedschaft (0433) ---
+// --- LLH-2282: Einsatzrollen und Rechte an der Mitgliedschaft (0437) ---
 
 /// Bestehende Mitgliedschaften behalten nach dem Neubau Rolle, Funktion und Zeit und bleiben
 /// mitgeliefert (`rolle_id`, `rolle_name`, `rechte` leer); Index und die sechs Spiegel-Trigger
 /// stehen wieder, und der Neubau meldet dem Spiegel nichts.
 #[tokio::test]
-async fn migration_0433_bestehende_mitgliedschaften_bleiben_mitgeliefert() {
-    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 432).await;
+async fn migration_0437_bestehende_mitgliedschaften_bleiben_mitgeliefert() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 436).await;
     let (e, b) = bild_grundlage(&pool).await;
     sqlx::query(
         "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, \
@@ -7674,7 +7674,7 @@ async fn migration_0433_bestehende_mitgliedschaften_bleiben_mitgeliefert() {
         .await
         .unwrap();
 
-    migriere_bis(&pool, 433).await;
+    migriere_bis(&pool, 437).await;
 
     assert_eq!(zeilen_0363(&pool).await, vorher, "Bestand unverändert");
     let abzug: Vec<(Option<i64>, Option<String>, Option<String>)> = sqlx::query_as(
@@ -7731,8 +7731,8 @@ async fn migration_0433_bestehende_mitgliedschaften_bleiben_mitgeliefert() {
 /// Spiegels scheitert ohne den Merker der Übernahme, und am eigenen Einsatz schreibt der
 /// Log-Trigger ins Änderungsprotokoll.
 #[tokio::test]
-async fn migration_0433_spiegelschutz_trigger_greift_nach_dem_umbau() {
-    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 433).await;
+async fn migration_0437_spiegelschutz_trigger_greift_nach_dem_umbau() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 437).await;
     let (e, b) = bild_grundlage(&pool).await;
     sqlx::query(
         "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, rolle_id, \
@@ -7752,7 +7752,7 @@ async fn migration_0433_spiegelschutz_trigger_greift_nach_dem_umbau() {
     assert_eq!(protokoll, 1, "eigener Einsatz: Log-Trigger schreibt");
 
     crate::einsatz::spiegel_filter::als_spiegel_markieren(&pool, e).await;
-    let zweiter = konto_0433(&pool, "zweit").await;
+    let zweiter = konto_0437(&pool, "zweit").await;
     for (was, sql) in [
         (
             "INSERT",
@@ -7788,8 +7788,8 @@ async fn migration_0433_spiegelschutz_trigger_greift_nach_dem_umbau() {
 /// `incident:leadership` trägt eine Funktion auch unter der Grundstufe Führungspersonal. Der
 /// CHECK auf `einsatz_rolle` bleibt.
 #[tokio::test]
-async fn migration_0433_funktion_bei_eigener_fuehrungsrolle_unter_grundstufe_erlaubt() {
-    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 433).await;
+async fn migration_0437_funktion_bei_eigener_fuehrungsrolle_unter_grundstufe_erlaubt() {
+    let pool = pool_bis(SqliteConnectOptions::new().filename(":memory:"), 437).await;
     let (e, b) = bild_grundlage(&pool).await;
     sqlx::query(
         "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle, \
@@ -7801,7 +7801,7 @@ async fn migration_0433_funktion_bei_eigener_fuehrungsrolle_unter_grundstufe_erl
     .execute(&pool)
     .await
     .expect("Funktion unter der Grundstufe");
-    let zweiter = konto_0433(&pool, "zweit").await;
+    let zweiter = konto_0437(&pool, "zweit").await;
     let fehler = sqlx::query(
         "INSERT INTO einsatz_mitgliedschaft (einsatz_id, benutzer_id, einsatz_rolle) \
              VALUES (?, ?, 'unsinn')",
@@ -7818,7 +7818,7 @@ async fn migration_0433_funktion_bei_eigener_fuehrungsrolle_unter_grundstufe_erl
 }
 
 /// Ein Konto der Org 1 ohne Mitgliedschaft.
-async fn konto_0433(pool: &SqlitePool, name: &str) -> i64 {
+async fn konto_0437(pool: &SqlitePool, name: &str) -> i64 {
     sqlx::query_scalar(
         "INSERT INTO benutzer (org_id, anzeigename, benutzername, passwort_hash) \
              VALUES (1, ?1, ?1, 'h') RETURNING id",

@@ -107,30 +107,35 @@ async fn me_status(app: &axum::Router, cookie: &str) -> (StatusCode, Value) {
     anfrage(app, "GET", "/api/auth/me", cookie, None).await
 }
 
-/// Ablauf der Sitzung hinter einem Cookie `lifeline_sid=<token>`, wie die DB ihn speichert.
-async fn sitzung_ende(pool: &sqlx::SqlitePool, cookie: &str) -> String {
-    let token = cookie
-        .strip_prefix("lifeline_sid=")
-        .expect("Sitzungs-Cookie");
-    sqlx::query_scalar("SELECT expires_at FROM session WHERE token_hash = ?")
-        .bind(hash_token(token))
+fn token_hash(cookie: &str) -> String {
+    hash_token(
+        cookie
+            .strip_prefix("lifeline_sid=")
+            .expect("Sitzungs-Cookie"),
+    )
+}
+
+/// Höchstdauer und Ende der Sitzung hinter `cookie`, wie die DB sie speichert (LLH-2322).
+async fn sitzung_grenzen(pool: &sqlx::SqlitePool, cookie: &str) -> (String, String) {
+    sqlx::query_as("SELECT hoechstens_bis, expires_at FROM session WHERE token_hash = ?")
+        .bind(token_hash(cookie))
         .fetch_one(pool)
         .await
         .unwrap()
 }
 
-/// Zieht das Ende der Sitzung hinter `cookie` auf „in einem Tag“ vor: eine Browsersitzung, die
-/// schon sechs Tage läuft.
-async fn sitzung_endet_morgen(pool: &sqlx::SqlitePool, cookie: &str) -> String {
-    let token = cookie
-        .strip_prefix("lifeline_sid=")
-        .expect("Sitzungs-Cookie");
-    sqlx::query("UPDATE session SET expires_at = datetime('now', '+1 day') WHERE token_hash = ?")
-        .bind(hash_token(token))
-        .execute(pool)
-        .await
-        .unwrap();
-    sitzung_ende(pool, cookie).await
+/// Eine Browsersitzung, deren Höchstdauer in drei Tagen erreicht ist und die ohne Benutzung in
+/// zwei Tagen endet; liefert die Höchstdauer.
+async fn hoechstdauer_in_drei_tagen(pool: &sqlx::SqlitePool, cookie: &str) -> String {
+    sqlx::query(
+        "UPDATE session SET hoechstens_bis = datetime('now', '+3 days'), \
+                            expires_at = datetime('now', '+2 days') WHERE token_hash = ?",
+    )
+    .bind(token_hash(cookie))
+    .execute(pool)
+    .await
+    .unwrap();
+    sitzung_grenzen(pool, cookie).await.0
 }
 
 async fn audit(pool: &sqlx::SqlitePool) -> Vec<(String, Option<i64>, String)> {
@@ -209,21 +214,26 @@ async fn passender_verifier_ergibt_eigene_sitzung_und_browsersitzung_bleibt() {
     );
 }
 
-/// LLH-2176: Die App erbt das Ende der Browsersitzung, aus der der Code kam. Sonst prägte sich
-/// jede Sitzung ohne Anmeldung einen Nachfolger mit vollen sieben Tagen.
+/// LLH-2176, LLH-2322: Die App erbt die Höchstdauer der Browsersitzung, aus der der Code kam,
+/// und gleitet bis dorthin selbst. Sonst prägte sich jede Sitzung ohne Anmeldung einen Nachfolger
+/// mit voller Höchstdauer.
 #[tokio::test]
-async fn eingeloeste_sitzung_endet_mit_der_ausstellenden() {
+async fn eingeloeste_sitzung_erbt_hoechstdauer_und_gleitet_selbst() {
     let (_reihe, app, pool) = aufbau().await;
     let browser = login_cookie(&app, "admin", "startpw12").await;
-    let ende = sitzung_endet_morgen(&pool, &browser).await;
+    let hoechstens = hoechstdauer_in_drei_tagen(&pool, &browser).await;
     let code = code_ausstellen(&app, &browser, CHALLENGE).await;
 
     let a = einloesen(&app, &code, VERIFIER).await;
     assert_eq!(a.status, StatusCode::NO_CONTENT);
     let app_cookie = a.set_cookie.expect("Sitzungs-Cookie");
-    assert_eq!(sitzung_ende(&pool, &app_cookie).await, ende);
+    // Ende = min(jetzt + Leerlauf, Höchstdauer) = die Höchstdauer, nicht das Ende der Browsersitzung.
+    assert_eq!(
+        sitzung_grenzen(&pool, &app_cookie).await,
+        (hoechstens.clone(), hoechstens)
+    );
 
-    // Das Cookie lebt nicht länger als die Sitzung dahinter (LFH-779): Restlaufzeit, ein Tag.
+    // Das Cookie lebt nicht länger als die Höchstdauer der Sitzung (LFH-779): drei Tage.
     let voll = a.set_cookie_voll.unwrap();
     let max_age: i64 = voll
         .split(';')
@@ -232,25 +242,25 @@ async fn eingeloeste_sitzung_endet_mit_der_ausstellenden() {
         .parse()
         .unwrap();
     assert!(
-        (86_390..=86_400).contains(&max_age),
-        "Max-Age {max_age} statt Restlaufzeit"
+        (259_190..=259_200).contains(&max_age),
+        "Max-Age {max_age} statt Rest bis zur Höchstdauer"
     );
 }
 
-/// LLH-2176: Code → Sitzung → Code verlängert nicht; am Ende der Kette steht das Ende der ersten
-/// Anmeldung.
+/// LLH-2176, LLH-2322: Code → Sitzung → Code verlängert die Höchstdauer nicht; am Ende der Kette
+/// steht die Höchstdauer der ersten Anmeldung.
 #[tokio::test]
-async fn kette_aus_codes_verlaengert_nicht() {
+async fn kette_verlaengert_die_hoechstdauer_nicht() {
     let (_reihe, app, pool) = aufbau().await;
     let browser = login_cookie(&app, "admin", "startpw12").await;
-    let ende = sitzung_endet_morgen(&pool, &browser).await;
+    let hoechstens = hoechstdauer_in_drei_tagen(&pool, &browser).await;
 
     let code = code_ausstellen(&app, &browser, CHALLENGE).await;
     let erste = einloesen(&app, &code, VERIFIER).await.set_cookie.unwrap();
     let code = code_ausstellen(&app, &erste, CHALLENGE).await;
     let zweite = einloesen(&app, &code, VERIFIER).await.set_cookie.unwrap();
 
-    assert_eq!(sitzung_ende(&pool, &zweite).await, ende);
+    assert_eq!(sitzung_grenzen(&pool, &zweite).await.0, hoechstens);
 }
 
 /// LLH-2176: Endet die ausstellende Sitzung vor dem Einlösen, ergibt der Code keine Sitzung, und

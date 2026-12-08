@@ -35,10 +35,24 @@ export interface EtbFilterWerte {
   ohne_system?: true;
 }
 
+/**
+ * Ordnung der Zeitachse (LLH-2289): `nr` nach laufender Nummer (Vorgabe), `zeit` nach Ereigniszeit.
+ * Eine Wahl der Anzeige, kein Filter: Zählung und Druck kennen sie nicht.
+ */
+export type EtbOrdnung = 'nr' | 'zeit';
+
 export interface EtbAbfrage extends EtbFilterWerte {
   before_lfd_nr?: number;
   /** Seite direkt über dieser Nummer, absteigend geliefert (LFH-947, `etb/seitenfenster.ts`). */
   after_lfd_nr?: number;
+  /** Nur `zeit` geht auf die Leitung; `nr` ist die Vorgabe des Servers. */
+  ordnung?: EtbOrdnung;
+  /** Zeit-Ordnung: Seite unter diesem Eintrag (ausschließend) bzw. ab ihm abwärts (`bis_`). */
+  before_eintrag?: number;
+  bis_eintrag?: number;
+  /** Zeit-Ordnung: Seite direkt über diesem Eintrag (ausschließend) bzw. ab ihm aufwärts (`ab_`). */
+  after_eintrag?: number;
+  ab_eintrag?: number;
   limit?: number;
 }
 
@@ -62,6 +76,11 @@ export function listeEtb(einsatzId: number, params: EtbAbfrage = {}): Promise<Et
   const qs = filterParameter(params);
   if (params.before_lfd_nr != null) qs.set('before_lfd_nr', String(params.before_lfd_nr));
   if (params.after_lfd_nr != null) qs.set('after_lfd_nr', String(params.after_lfd_nr));
+  if (params.ordnung === 'zeit') qs.set('ordnung', 'zeit');
+  if (params.before_eintrag != null) qs.set('before_eintrag', String(params.before_eintrag));
+  if (params.bis_eintrag != null) qs.set('bis_eintrag', String(params.bis_eintrag));
+  if (params.after_eintrag != null) qs.set('after_eintrag', String(params.after_eintrag));
+  if (params.ab_eintrag != null) qs.set('ab_eintrag', String(params.ab_eintrag));
   qs.set('limit', String(params.limit ?? SEITENGROESSE));
   return apiGet<EtbEintragAnzeige[]>(`/api/incidents/${einsatzId}/etb?${qs.toString()}`);
 }

@@ -1,13 +1,14 @@
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { server } from '../test/server';
 import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys } from '../api/queryKeys';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
+import { setzeEtbOrdnung } from '../etb/ordnungStore';
 import EtbDruckPage from './EtbDruckPage';
 import { rechteFuer } from '../test/rechte';
 
@@ -454,5 +455,28 @@ describe('EtbDruckPage', () => {
     expect(await screen.findByText(/Kein Zugriff auf das Einsatztagebuch/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Drucken / als PDF' })).toBeNull();
     expect(nummern()).toEqual([]);
+  });
+});
+
+describe('EtbDruckPage — Ordnung der Zeitachse (LLH-2289)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    setzeEtbOrdnung('nr');
+  });
+
+  it('liest die Gerätewahl nicht: der Abruf trägt kein `ordnung`', async () => {
+    setzeEtbOrdnung('zeit');
+    const abfragen: string[] = [];
+    server.use(
+      http.get('/api/incidents/7/etb', ({ request }) => {
+        abfragen.push(request.url);
+        return HttpResponse.json([eintrag(2), eintrag(1)]);
+      }),
+    );
+    rendere();
+    await fertig();
+    expect(nummern()).toEqual([1, 2]);
+    expect(abfragen.length).toBeGreaterThan(0);
+    for (const url of abfragen) expect(new URL(url).searchParams.has('ordnung')).toBe(false);
   });
 });

@@ -221,7 +221,7 @@ fest und hängen an keinem Einsatz; die Fristen der Einsätze beschreibt
   des System-Admins, der geschaltet hat.
 - Das Lesen selbst hinterlässt keinen Eintrag.
 - Wer Personendaten im Einsatz gelesen, gedruckt oder exportiert hat, steht nicht hier, sondern
-  im Zugriffsprotokoll der Betroffenen, das die Einsatzleitung unter „Listenzugriffe“ und
+  im Zugriffsprotokoll der Betroffenen, das die Einsatzverwaltung unter „Listenzugriffe“ und
   „Zugriffs-Audit“ einsieht ([Betroffene und Sichtung](betroffene.md)).
 
 ### Lücken

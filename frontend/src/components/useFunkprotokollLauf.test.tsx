@@ -72,6 +72,10 @@ function Liste(props: {
   kopfImFenster?: boolean;
   /** Noch keine Liste im DOM (die Seite zeigt ihr Skelett). */
   ohneWurzel?: boolean;
+  /** Kennung des gezeigten Bestands (Zeit-Ordnung des ETB). */
+  bestand?: number;
+  /** Kennung der Ansicht; wechselt sie, beginnt der Lauf neu wie beim Öffnen. */
+  start?: string;
   onLauf?: (l: ReturnType<typeof useFunkprotokollLauf>) => void;
 }) {
   const wurzel = useRef<HTMLOListElement>(null);
@@ -83,6 +87,8 @@ function Liste(props: {
     aelteste: props.zeilen[0],
     ohneStartlauf: props.ohneStartlauf,
     kopfImFenster: props.kopfImFenster,
+    bestand: props.bestand,
+    start: props.start,
     ende: props.mitSpalte ? { spalte, fussVariable: '--test-fuss' } : undefined,
   });
   props.onLauf?.(lauf);
@@ -206,6 +212,63 @@ describe('useFunkprotokollLauf (LLH-1149)', () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
     rerender(<Liste zeilen={['a', 'b']} />);
     expect(y).toBe(2000);
+  });
+
+  /*
+   * ETB nach Ereigniszeit (LLH-2289, I1): ein Nachtrag landet mitten in der Liste, jüngste und
+   * älteste Zeile bleiben. Am Ende hält die Seite die Unterkante, statt dass die neue Zeile alles
+   * Sichtbare um ihre Höhe nach unten schiebt. Ohne Bestandskennung (nach Nummer) wie bisher.
+   */
+  it('hält am Ende die Unterkante, wenn sich der Bestand ändert', () => {
+    const { rerender } = render(<Liste zeilen={['a', 'c']} bestand={2} />);
+    expect(y).toBe(2000);
+    hoehe = 2050;
+    rerender(<Liste zeilen={['a', 'b', 'c']} bestand={3} />);
+    expect(y).toBe(2050);
+  });
+
+  it('bleibt ohne Bestandskennung bei einer Zeile mitten in der Liste, wo er war', () => {
+    const { rerender } = render(<Liste zeilen={['a', 'c']} />);
+    expect(y).toBe(2000);
+    hoehe = 2050;
+    rerender(<Liste zeilen={['a', 'b', 'c']} />);
+    expect(y).toBe(2000);
+  });
+
+  it('hält hochgerollt die Lesestelle, auch wenn sich der Bestand ändert', async () => {
+    const { rerender } = render(<Liste zeilen={['a', 'c']} bestand={2} />);
+    await naechsterRahmen();
+    bildlauf(300);
+    await naechsterRahmen();
+    hoehe = 2050;
+    rerender(<Liste zeilen={['a', 'b', 'c']} bestand={3} />);
+    expect(y).toBe(300);
+  });
+
+  /*
+   * I3: Umschalten der Ordnung lädt die Liste neu und öffnet sie wie beim ersten Mal am Ende, auch
+   * wenn die Seite vorher hochgerollt war.
+   */
+  it('beginnt mit einer neuen Startkennung wieder am Ende', async () => {
+    const { rerender } = render(<Liste zeilen={['a', 'b']} start="nr" />);
+    await naechsterRahmen();
+    bildlauf(300);
+    await naechsterRahmen();
+    hoehe = 2400;
+    rerender(<Liste zeilen={['x', 'y', 'z']} start="zeit" />);
+    expect(y).toBe(2400);
+  });
+
+  it('beginnt neu erst, wenn die neue Liste steht', async () => {
+    const { rerender } = render(<Liste zeilen={['a', 'b']} start="nr" />);
+    await naechsterRahmen();
+    bildlauf(300);
+    await naechsterRahmen();
+    rerender(<Liste zeilen={[]} start="zeit" bereit={false} />);
+    expect(y).toBe(300);
+    hoehe = 2400;
+    rerender(<Liste zeilen={['x', 'y']} start="zeit" />);
+    expect(y).toBe(2400);
   });
 
   it('schaltet die Ankerung des Browsers ab und gibt sie beim Aushängen zurück', () => {

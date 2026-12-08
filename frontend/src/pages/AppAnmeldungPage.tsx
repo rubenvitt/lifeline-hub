@@ -3,7 +3,10 @@ import { useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { appCodeAusstellen } from '../api/auth';
 import { fehlerText } from '../api/client';
+import AnmeldeFormular from '../auth/AnmeldeFormular';
 import { useAuth } from '../auth/AuthContext';
+import { anmeldungEndetStufe } from '../auth/anmeldungEndet';
+import { useMinutenTakt } from '../components/useMinutenTakt';
 import { Stapel, Textstufe } from '../components/instrument';
 import { Bildmarke } from '../marke/Bildmarke';
 import './LoginPage.css';
@@ -18,6 +21,10 @@ import './LoginPage.css';
  * vollen Adresse zurück — jeder Anmeldeweg des Browsers trägt so auch in die App. Den Code gibt es
  * erst nach dem Klick; er geht nur als `lifeline://anmeldung?code=…` zurück in die App und steht
  * nie auf der Seite.
+ *
+ * Die App erbt die Höchstdauer der Browsersitzung (LLH-2322, D9). Endet sie in weniger als 24 h,
+ * verlangt die Seite zuerst eine frische Anmeldung im Browser; sonst stünde die App kurz nach der
+ * Anmeldung wieder vor der Anmeldung.
  */
 
 const CHALLENGE_FORM = /^[A-Za-z0-9_-]{43}$/;
@@ -37,6 +44,10 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
   const [zurueck, setZurueck] = useState(false);
   /** Riegel gegen zwei Codes bei schnellem Doppelklick (State greift erst nach dem Rendern). */
   const sendetRef = useRef(false);
+  const jetzt = useMinutenTakt();
+  const endetBald =
+    benutzer?.geraet == null &&
+    anmeldungEndetStufe(benutzer?.sitzung_endet_spaetestens, jetzt) !== 'keine';
 
   async function inDerAppAnmelden() {
     if (sendetRef.current) return;
@@ -63,6 +74,20 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
         showIcon
         title="Dieser Link ist unvollständig. Starte die Anmeldung in der Lifeline-App erneut."
       />
+    );
+  } else if (endetBald && !zurueck) {
+    inhalt = (
+      <Stapel abstand="sm">
+        <Typography.Paragraph>
+          Die Anmeldung in diesem Browser endet bald. Zuerst hier neu anmelden, dann bleibt die
+          Lifeline-App länger angemeldet.
+        </Typography.Paragraph>
+        <AnmeldeFormular
+          zielPfad={`${location.pathname}${location.search}`}
+          onAngemeldet={() => {}}
+          benutzernameVorgabe={benutzer?.benutzername}
+        />
+      </Stapel>
     );
   } else if (zurueck) {
     inhalt = (

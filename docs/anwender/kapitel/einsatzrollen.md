@@ -8,7 +8,7 @@ quellen: [frontend/src/admin/einsatzrollen/EinsatzrollenTab.tsx, frontend/src/ad
 ## Überblick
 
 Eine Einsatzrolle sagt, was eine Person in einem Einsatz darf. Vier Rollen sind mitgeliefert:
-Einsatzleitung, Führungspersonal, Mitarbeit und Beobachter. Sie lassen sich nicht ändern, aber
+Einsatzverwaltung, Führungspersonal, Mitarbeit und Beobachter. Sie lassen sich nicht ändern, aber
 kopieren. Eigene Rollen legen System-Admins der Organisation an, mit Name, Kurzbeschreibung und
 den Rechten aus einer Matrix, etwa „S2 Lage“, die die Lagekarte schreibt und den Rest liest.
 Zugewiesen wird eine Rolle im Einsatz, im Reiter „Zugriff“ (siehe
@@ -72,7 +72,7 @@ Für alle, die im Einsatz „Zugriff verwalten“ dürfen:
 2. Beim Aufnehmen neben „Benutzer …“ oder bei einem Mitglied die Auswahl der Rolle aufklappen.
    Sie nennt die mitgelieferten und die eigenen Rollen, unter jedem Namen, was die Rolle darf.
 
-   ![Aufgeklappte Rollenauswahl im Reiter „Zugriff“: Einsatzleitung, Führungspersonal, Mitarbeit, Beobachter und die eigene Rolle „S2 Lage“, je mit einer Zeile, was sie darf](../bilder/einsatzrollen/rolle-zuweisen.png)
+   ![Aufgeklappte Rollenauswahl im Reiter „Zugriff“: Einsatzverwaltung, Führungspersonal, Mitarbeit, Beobachter und die eigene Rolle „S2 Lage“, je mit einer Zeile, was sie darf](../bilder/einsatzrollen/rolle-zuweisen.png)
 
 3. Die Rolle wählen. Beim Aufnehmen danach „Hinzufügen“ wählen.
 
@@ -113,7 +113,7 @@ Die Rechte auf den Einsatz:
 
 | Rolle | Rechte |
 | --- | --- |
-| Einsatzleitung | alle |
+| Einsatzverwaltung | alle |
 | Führungspersonal | Schreiben in allen Modulen, „Kopfdaten und Einstellungen“, „Zur Führung gehören“ |
 | Mitarbeit | Erfassen in Meldungen, Chat und ETB |
 | Beobachter | keine, liest nur |

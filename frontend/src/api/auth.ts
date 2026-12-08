@@ -84,8 +84,9 @@ export function providerSchalten(id: string, aktiviert: boolean): Promise<AuthPr
 export const PASSWORT_MIN_LAENGE = 8;
 
 /** Wechselt das Passwort des angemeldeten Benutzers (LFH-471). `422` bei falschem bisherigem
- *  Passwort, `400` bei zu kurzem neuen, beides als {@link ApiError}. Die eigene Sitzung bleibt,
- *  alle anderen Sitzungen des Kontos beendet der Server. */
+ *  Passwort oder einem neuen aus bekannten Datenlecks (LLH-2284), `400` bei zu kurzem neuen, alles
+ *  als {@link ApiError}. Die eigene Sitzung bleibt, alle anderen Sitzungen des Kontos beendet der
+ *  Server. */
 export function passwortAendern(altesPasswort: string, neuesPasswort: string): Promise<void> {
   return apiSend<void>('/api/auth/password', 'POST', {
     altes_passwort: altesPasswort,

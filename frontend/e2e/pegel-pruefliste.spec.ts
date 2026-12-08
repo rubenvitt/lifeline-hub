@@ -6,6 +6,7 @@ import { ueberstaende } from './ueberstand-kern';
 import { oeffneEbenenGruppe } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
 import { ladeInDichte } from './trefflaeche-kern';
+import { stelleWetterOhneWarnung } from './wetter-kern';
 
 /**
  * Browser-Nachweise der Prüfliste für den Pegel (LFH-606): Trefflächen über die
@@ -730,6 +731,7 @@ test('Fachebenen-Inspector: Tabulaturdurchlauf ohne verdecktes Fokusziel (390 ×
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Pegel Inspector Fokus ${Date.now()}`);
   await stellePegel(page, einsatzId, pegelListe(10));
+  await stelleWetterOhneWarnung(page, einsatzId);
   await page.setViewportSize({ width: 390, height: 420 });
   await ladeInDichte(page, `/einsaetze/${einsatzId}/lagekarte`, 'handschuh');
   const auswahl = await inspectorOeffnen(page, einsatzId, 'KASSEL');

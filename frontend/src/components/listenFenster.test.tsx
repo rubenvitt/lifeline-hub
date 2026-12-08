@@ -8,7 +8,13 @@ import {
   useInfiniteQuery,
 } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { LISTEN_MAX_SEITEN, kopfVerlassen, useKopfBeimVerlassen, zumKopf } from './listenFenster';
+import {
+  LISTEN_MAX_SEITEN,
+  kopfVerlassen,
+  useKopfBeimVerlassen,
+  zuAnker,
+  zumKopf,
+} from './listenFenster';
 
 /**
  * Seitenfenster der Listen ohne Cursor nach vorn (LLH-1687): ein Live-Ereignis nach tiefem
@@ -88,6 +94,18 @@ describe('listenFenster (LLH-1687)', () => {
     expect(ersetzt).toBe(true);
     await waitFor(() => expect(result.current.data?.pages).toEqual([[0]]));
     expect(kopfVerlassen(result.current.data)).toBe(false);
+  });
+
+  it('zuAnker ersetzt das Fenster durch die Seite am Parameter und merkt ihn', async () => {
+    const { client, result } = aufbau();
+    await blaettere(result, 3);
+    let ersetzt = false;
+    await act(async () => {
+      ersetzt = await zuAnker(client, SCHLUESSEL, async () => [42], { aelter: 41 });
+    });
+    expect(ersetzt).toBe(true);
+    await waitFor(() => expect(result.current.data?.pages).toEqual([[42]]));
+    expect(result.current.data?.pageParams).toEqual([{ aelter: 41 }]);
   });
 
   it('zumKopf lässt das Fenster stehen, wenn der Abruf scheitert', async () => {

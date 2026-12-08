@@ -29,6 +29,24 @@ pub struct ServiceConfig {
     )]
     pub manifest_schluessel: String,
 
+    /// Basisadresse eines OpenTelemetry-Collectors, OTLP über HTTP (LLH-2522, z. B.
+    /// `http://otel-gateway:4318`). Gesetzt, gehen Traces an `<adresse>/v1/traces`; ohne Angabe
+    /// sendet der Dienst nichts.
+    #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT")]
+    pub otel_exporter_otlp_endpoint: Option<String>,
+
+    /// Name des Dienstes in den Traces (LLH-2522).
+    #[arg(
+        long,
+        env = "OTEL_SERVICE_NAME",
+        default_value = "lifeline-karten-service"
+    )]
+    pub otel_service_name: String,
+
+    /// Form der Logzeilen: `text` (Vorgabe) oder `json` mit `trace_id` (LLH-2522).
+    #[arg(long, env = "KS_LOG_FORMAT", default_value = "text")]
+    pub log_format: lifeline_telemetry::LogFormat,
+
     /// Subkommando: `serve` (Dauerbetrieb) oder `build` (einmaliger lokaler Bau ohne HTTP).
     #[command(subcommand)]
     pub command: Command,

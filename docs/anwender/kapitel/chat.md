@@ -44,7 +44,7 @@ Chat schreiben darf. Welche Rolle welches Recht trägt, steht in
 
 ### Einen Kanal anlegen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Über der Kanalliste „Kanal anlegen“ wählen. Auf schmalen Bildschirmen steht dafür „+ Kanal“
    neben der Kanalleiste.
@@ -54,7 +54,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Nachricht ins ETB übernehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Rechts an der Nachricht das Aktionsmenü öffnen und „Zu ETB“ wählen.
 2. Im Dialog „Zu ETB heraufstufen“ den „ETB-Typ“ wählen: „Meldung“ (vorgewählt), „Anordnung“,
@@ -71,7 +71,7 @@ Für Einsatzleitung und Führungspersonal:
 
 ### Eine Nachricht als Auftrag übernehmen
 
-Für Einsatzleitung und Führungspersonal:
+Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Aktionsmenü der Nachricht „Zu Auftrag“ wählen.
 2. Im Dialog „Zu Auftrag heraufstufen“ steht die Nachricht als Zitat über dem Auftragsformular;
@@ -83,7 +83,7 @@ Die Nachricht trägt danach „heraufgestuft zu Auftrag“.
 ### Einen Bezug setzen
 
 Ein Bezug verknüpft eine Nachricht mit einem Objekt des Einsatzes, etwa einer UHS oder einer
-Person. Für Einsatzleitung und Führungspersonal:
+Person. Für Einsatzverwaltung und Führungspersonal:
 
 1. Im Aktionsmenü der Nachricht „Bezug“ wählen.
 2. Im Dialog „Bezug setzen“ den „Typ“ wählen: Schaden, UHS, Person, Lagebericht, Meldung oder
@@ -108,7 +108,7 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 - **Lesen** kann jedes Mitglied des Einsatzes, auch als Beobachter. Fehlt das Erfassungsrecht,
   steht statt des Eingabefelds „Nur Ansicht“ mit dem Grund „ohne Erfassungsrecht in Chat“.
 - **Nachrichten schreiben**, bearbeiten und löschen braucht das Erfassungsrecht im Chat; die
-  mitgelieferten Rollen Einsatzleitung, Führungspersonal und Mitarbeit tragen es. **Kanäle
+  mitgelieferten Rollen Einsatzverwaltung, Führungspersonal und Mitarbeit tragen es. **Kanäle
   anlegen, Bezüge setzen und Übernehmen** (auch Heraufstufen) braucht das Schreibrecht im Chat;
   die mitgelieferte Mitarbeit trägt es nicht. Nach dem Abschluss des Einsatzes ist der Chat nur
   noch lesbar („Einsatz abgeschlossen“).
@@ -139,7 +139,7 @@ zum Objekt, das Kreuz an der Marke entfernt ihn. Ein vorhandener Bezug lässt si
 
 ### Kanäle und Ungelesenes
 
-- Jeder Einsatz hat den Kanal **„Allgemein“**; weitere Kanäle legen Einsatzleitung und
+- Jeder Einsatz hat den Kanal **„Allgemein“**; weitere Kanäle legen Einsatzverwaltung und
   Führungspersonal an.
 - Kanäle mit ungelesenen Nachrichten stehen oben und tragen ihre Zahl; danach ordnet die jüngste
   Nachricht. Wer einen Kanal öffnet, hat ihn gelesen. Gelesen wird je Person, nicht je Gerät. Wer

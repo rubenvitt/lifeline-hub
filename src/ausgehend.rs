@@ -1,7 +1,7 @@
 //! Kennung der ausgehenden HTTP-Abrufe (LLH-1547, Risiko R14).
 //!
 //! Jeder Abruf des Servers nach draußen (Geocoder, Fachebenen, Kartenproxy, Kartendownload,
-//! karten-service, OIDC, Web Push, Instanzkopplung) nennt sich im `User-Agent` mit Zweck, Softwarestand und
+//! karten-service, OIDC, Web Push, Instanzkopplung, Leckprüfung) nennt sich im `User-Agent` mit Zweck, Softwarestand und
 //! Projektadresse, auf Wunsch mit dem Kontakt des Betreibers:
 //!
 //! `LifelineHub-Geocoder/1.0.0-alpha.182 (+https://github.com/rubenvitt/lifeline-hub; betrieb@example.org)`
@@ -52,6 +52,8 @@ pub enum Zweck {
     Webhook,
     /// Abrufe der Adapter (Divera, HiOrg …) über den Adapter-Rahmen (LLH-2017).
     Adapter,
+    /// Abgleich neuer Passwörter mit bekannten Datenlecks (LLH-2284).
+    Leckpruefung,
 }
 
 impl Zweck {
@@ -70,6 +72,7 @@ impl Zweck {
             Zweck::Anbindung => "Anbindung",
             Zweck::Webhook => "Webhook",
             Zweck::Adapter => "Adapter",
+            Zweck::Leckpruefung => "Leckpruefung",
         }
     }
 }
@@ -174,6 +177,7 @@ mod tests {
             Zweck::Anbindung,
             Zweck::Webhook,
             Zweck::Adapter,
+            Zweck::Leckpruefung,
         ] {
             for kontakt in [None, Some("https://drk.example.org/kontakt")] {
                 let ua = kennung(zweck, kontakt);

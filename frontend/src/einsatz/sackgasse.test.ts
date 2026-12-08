@@ -19,7 +19,7 @@ describe('sackgasseBeiFehler (LLH-1819)', () => {
     expect(sackgasseBeiFehler(new ApiError(403, 'Keine Berechtigung'))).toEqual(KEIN_ZUGRIFF);
   });
 
-  it('403 nachlauf_abgelaufen sagt, dass nur noch die Einsatzleitung einsieht', () => {
+  it('403 nachlauf_abgelaufen sagt, dass nur noch die Einsatzverwaltung einsieht', () => {
     const e = new ApiError(403, 'Keine Berechtigung', { grund: 'nachlauf_abgelaufen' });
     expect(sackgasseBeiFehler(e)).toEqual({
       titel: 'Einsatz nicht mehr einsehbar',

@@ -26,7 +26,7 @@ describe('kapazitaetGesperrt', () => {
     plaetze: 50,
     kapazitaet: 40,
     darfSchreiben: true,
-    rechteGrund: 'nur Einsatzleitung',
+    rechteGrund: 'nur Einsatzverwaltung',
     ohneNetz: false,
   };
   it('frei, wenn Plätze aus Räumen, Fläche oder Zelten von der Kapazität abweichen', () => {
@@ -35,7 +35,7 @@ describe('kapazitaetGesperrt', () => {
   });
   it('nennt den Grund in wenigen Wörtern', () => {
     expect(kapazitaetGesperrt({ ...frei, weg: 'personen' })).toBe(NUR_AUS_FLAECHE);
-    expect(kapazitaetGesperrt({ ...frei, darfSchreiben: false })).toBe('nur Einsatzleitung');
+    expect(kapazitaetGesperrt({ ...frei, darfSchreiben: false })).toBe('nur Einsatzverwaltung');
     expect(kapazitaetGesperrt({ ...frei, ohneNetz: true })).toBe(OHNE_NETZ);
     expect(kapazitaetGesperrt({ ...frei, plaetze: 0 })).toBe(KEINE_PLAETZE);
     expect(kapazitaetGesperrt({ ...frei, kapazitaet: 50 })).toBe(ENTSPRICHT_KAPAZITAET);

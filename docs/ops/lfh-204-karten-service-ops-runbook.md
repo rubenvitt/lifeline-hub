@@ -206,6 +206,9 @@ Flag und Env-Var sind austauschbar.
 | `--schedule` | `KS_SCHEDULE` | `"0 0 3 1 1,4,7,10 *"` | 6-Feld-Cron (inkl. Sekunden): quartalsweise, 03:00 am 1. Jan/Apr/Jul/Okt, **in UTC** (`Job::new_async` in `scheduler.rs`, die `TZ`-Env wirkt nicht; in Deutschland also 04:00 bzw. 05:00) |
 | `--storage-bucket` | `KS_STORAGE_BUCKET` | `""` | Bucket-Name (S3/R2) |
 | `--manifest-schluessel` | `KS_MANIFEST_SCHLUESSEL` | `""` (leer) | Privater Schlüssel, mit dem der Dienst das Manifest signiert (LLH-2203, [ADR-0121](../architektur/entscheidungen/ADR-0121-das-manifest-des-offline-katalogs-ist-mit-ed25519-signiert.md), Abschnitt 3.3). Leer = nur das alte, unsignierte Manifest, mit Warnung beim Start; unlesbar = Start bricht ab |
+| `--otel-exporter-otlp-endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | — | Collector für Traces, OTLP über HTTP (LLH-2522, `docs/betrieb/observability.md`, „Traces und JSON-Log“). Fehlt er, sendet der Dienst nichts |
+| `--otel-service-name` | `OTEL_SERVICE_NAME` | `lifeline-karten-service` | Name des Dienstes im Trace |
+| `--log-format` | `KS_LOG_FORMAT` | `text` | `json`: eine JSON-Zeile je Ereignis mit `trace_id` |
 | Subkommando | — | — | `serve` (Dauerbetrieb: API+Worker+Scheduler) oder `build --slug <x>` / `build --all` (einmaliger Lauf ohne HTTP); ohne Storage: `schluessel-erzeugen`, `manifest-pruefen`, `adressindex` |
 
 **Wichtig zur Storage-URL-Verdrahtung:** Der Service legt sowohl die `.mbtiles`-Dateien als

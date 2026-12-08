@@ -1562,12 +1562,14 @@ test('Lagebesprechung: ETB-Links, Schnellwahl, Kopfaktion und Übernahme folgen 
     await expect(kopfaktion).toBeEnabled();
     const kopf = await haeltStufe(kopfaktion, soll, `Kopfaktion (${dichte})`);
 
-    // (4) Die Übernahme der Vorbereitung (LFH-550): erst freigegeben (alle Quellen geladen).
+    // (4) „Lagevortrag anlegen“ im Paneel „Vorbereitung“ (LFH-550, seit LLH-2293 unter diesem
+    // Namen): steht nur mit Schreibrecht und freiem Modul Lageberichte, auf die Quellen der
+    // Vorbereitung wartet der Knopf nicht mehr.
     const uebernahme = page
       .getByRole('region', { name: 'Vorbereitung', exact: true })
-      .getByRole('button', { name: 'In Lagebericht übernehmen', exact: true });
+      .getByRole('button', { name: 'Lagevortrag anlegen', exact: true });
     await expect(uebernahme).toBeEnabled();
-    const vorbereitung = await haeltStufe(uebernahme, soll, `Übernahme (${dichte})`);
+    const vorbereitung = await haeltStufe(uebernahme, soll, `Lagevortrag anlegen (${dichte})`);
 
     gemessen.push(
       `${dichte} (Soll ≥ ${soll}): ETB-Link ${etb}, Schnellwahl ${termin}, ` +
@@ -1607,8 +1609,8 @@ test('Lagebesprechung (Beobachter): ETB-Links, gesperrte Schnellwahl und gesperr
       ).toBeDisabled();
     }
     await expect(
-      page.getByRole('button', { name: 'In Lagebericht übernehmen' }),
-      'Vorbedingung: ohne Schreibrecht keine Übernahme',
+      page.getByRole('button', { name: 'Lagevortrag anlegen' }),
+      'Vorbedingung: ohne Schreibrecht kein „Lagevortrag anlegen“',
     ).toHaveCount(0);
 
     // ── Was bleibt.

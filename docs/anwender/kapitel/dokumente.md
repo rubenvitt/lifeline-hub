@@ -10,7 +10,7 @@ quellen: [frontend/src/pages/DokumentePage.tsx, frontend/src/dokumente/DokumentA
 „Dokumente“ ist die Ablage des Einsatzes für Lagepläne, Befehle, Formulare, Fotos und andere
 Dateien. Jedes Dokument hat einen Titel, eine Kategorie und auf Wunsch einen Bezug auf einen
 Abschnitt, eine Einheit oder einen Eintrag im Einsatztagebuch. Lesen und herunterladen können alle
-Mitglieder des Einsatzes, ablegen, ändern und entfernen dürfen Einsatzleitung und
+Mitglieder des Einsatzes, ablegen, ändern und entfernen dürfen Einsatzverwaltung und
 Führungspersonal.
 
 ## Abläufe
@@ -50,8 +50,8 @@ Führungspersonal.
 
 ### Wer was darf
 
-Ablegen, Ändern und Entfernen dürfen Einsatzleitung und Führungspersonal, solange der Einsatz
-läuft. Bei Bildern bietet die Liste der Einsatzleitung und der Administration zusätzlich
+Ablegen, Ändern und Entfernen dürfen Einsatzverwaltung und Führungspersonal, solange der Einsatz
+läuft. Bei Bildern bietet die Liste der Einsatzverwaltung und der Administration zusätzlich
 „Original (mit Standort)“ an; die übliche Fassung ist um Standort- und Gerätedaten bereinigt. Jeder
 Abruf eines Originals wird im Einsatztagebuch vermerkt. Einzelheiten stehen in
 [Rechte im Einsatz](rechte-im-einsatz.md).

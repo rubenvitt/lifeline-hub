@@ -150,7 +150,7 @@ describe('Rechte am Element (D8, Spec â€žBearbeiten nur mit Recht am Datensatzâ€
       'Abschnitte: kein Schreibrecht',
     );
     expect(griffGrund(n, 'fs', { aktionen: true, mobil: false })).toBe(
-      'Einsatzverwaltung: kein Schreibrecht',
+      'Einsatzdaten: kein Schreibrecht',
     );
   });
 

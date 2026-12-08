@@ -71,7 +71,7 @@ Hat eine Person ihr Passwort vergessen:
 
 2. Ist die Person in einem laufenden Einsatz die letzte aktive Person mit „Zugriff verwalten“,
    fragt die App „… ist die letzte Person mit „Zugriff verwalten““ und nennt die Einsätze.
-   „Trotzdem deaktivieren“ deaktiviert; danach eine neue Einsatzleitung bestimmen (siehe
+   „Trotzdem deaktivieren“ deaktiviert; danach eine neue Einsatzverwaltung bestimmen (siehe
    [Rechte im Einsatz](rechte-im-einsatz.md)).
 3. Soll die Person wieder arbeiten, im selben Menü „Reaktivieren“ wählen.
 
@@ -88,7 +88,7 @@ Danach meldet sich die Person über SSO an. Ohne Rolle erreicht sie die Verwaltu
 arbeitet nur in Einsätzen, in die sie jemand mit „Zugriff verwalten“ aufnimmt. Die Stammdaten der
 Organisation liest sie erst mit einer Rolle: Fahrzeuge, Material und externe Stellen als Mitglied
 eines Einsatzes, die Personalliste mit Telefonnummern nur mit dem Recht, im Modul Personal eines
-laufenden Einsatzes zu schreiben (mitgeliefert Einsatzleitung und Führungspersonal). Admin und Führungskraft lesen alles. Wer nicht freigeschaltet werden
+laufenden Einsatzes zu schreiben (mitgeliefert Einsatzverwaltung und Führungspersonal). Admin und Führungskraft lesen alles. Wer nicht freigeschaltet werden
 soll, bleibt einfach deaktiviert.
 
 ### Den zweiten Faktor zurücksetzen
@@ -165,7 +165,7 @@ Benutzerverwaltung weder herabstufen noch deaktivieren.
 
 „Deaktivieren“ fragt nur nach, wenn die Person in einem laufenden Einsatz die letzte aktive
 Person mit „Zugriff verwalten“ ist: ohne sie dürfte dort niemand mehr Mitglieder aufnehmen oder
-Rollen vergeben, bis ein System-Admin eine neue Einsatzleitung bestimmt. Sonst wirkt es sofort und beendet
+Rollen vergeben, bis ein System-Admin oder eine Führungskraft der Organisation eine neue Einsatzverwaltung bestimmt. Sonst wirkt es sofort und beendet
 jede Anmeldung der Person. Das Konto bleibt
 mit allen Einträgen erhalten; „Reaktivieren“ lässt Passwort und zweiten Faktor unverändert. Wie
 das bei einem verlorenen Gerät hilft, beschreibt [Gerät verloren](geraet-verloren.md).
