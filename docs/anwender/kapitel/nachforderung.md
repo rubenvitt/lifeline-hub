@@ -436,7 +436,10 @@ innerhalb eines Filters „Für Stelle“.
 
 Die [Kräfteübersicht](meldebild.md) zeigt in den Kennzahlen unter „Zulauf“, was zugesagt oder unterwegs ist,
 je Art mit dem erwarteten Eintreffen, und die angeforderten Arten ohne Beitrag zur Zahl. Der Zulauf
-zählt dort nicht in die Stärke.
+zählt dort nicht in die Stärke. Unter der Liste steht dort der Block „Erwartet“ mit je einer Zeile
+für jede zugesagte oder unterwegs gemeldete Nachforderung; Einheiten und Fahrzeuge zeigen ihn je
+Rufname der Zusage. Von jeder Zeile führt „Eintreffen buchen“ zum Eintreffen, ohne erst das Board
+zu öffnen.
 
 ### Das Board hält still
 
