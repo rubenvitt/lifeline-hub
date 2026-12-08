@@ -327,11 +327,15 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
     expect(screen.queryByRole('button', { name: /Einheit/ })).toBeNull();
   });
 
-  it('gesperrt mit „Keine Berechtigung“ daneben', () => {
-    zeige({ darfSchreiben: true, einheitGesperrt: true, onEinheitUebernehmen: vi.fn() });
+  it('gesperrt mit dem Grund daneben (LLH-2525)', () => {
+    zeige({
+      darfSchreiben: true,
+      einheitGesperrt: 'ohne Schreibrecht in Einheiten',
+      onEinheitUebernehmen: vi.fn(),
+    });
     const knopf = screen.getByRole('button', { name: 'Als Einheit übernehmen' });
     expect(knopf).toBeDisabled();
-    expect(knopf).toHaveAccessibleDescription('Keine Berechtigung');
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
   });
 
   it('nennt die übernommenen Einheiten mit Sprung, unbekannte zählen als „weitere“', () => {

@@ -3,6 +3,8 @@ import { SAMMEL_MAX } from '../api/eingabegrenzen';
 import type {
   AusVorlageEingabe,
   Einheit,
+  EinsatzAnzeige,
+  ModulFreigaben,
   VorlageVorschau,
   VorschauFahrzeug,
   VorschauMaterial,
@@ -11,6 +13,12 @@ import type {
   VorschauZustand,
   ZeilenArt,
 } from '../api/types';
+import {
+  MODUL_FAHRZEUGE_GESPERRT,
+  MODUL_MATERIAL_GESPERRT,
+  MODUL_PERSONAL_GESPERRT,
+  zielmodulGrund,
+} from '../components/nurAnsicht';
 
 /**
  * Reiner Kern der Seite „Einheit aus Vorlage bilden“ (LLH-1049, Spec `einheit-vorlagen`, „Seite
@@ -325,4 +333,93 @@ export function zeilenSchluessel(art: ZeilenArt, id: number): string {
 export function gruendeJeZeile(fehler: unknown): Map<string, string> {
   if (!(fehler instanceof ApiError)) return new Map();
   return new Map(fehler.zeilen.map((z) => [zeilenSchluessel(z.art, z.id), z.grund]));
+}
+
+/**
+ * Gesperrte Teile der Vorlage je mit Grund; ein fehlender Schlüssel heißt frei (LLH-2525). Der
+ * Server lehnt Fahrzeuge, Personen und Material ohne Schreibrecht in deren Modul mit 403 ab
+ * (`einsatz_einheit::aus_vorlage`, nur wenn welche mitkommen); die Vorschau meldet nur die
+ * gesperrte Freigabe (`*_gesperrt`, dann ohne Zeilen).
+ */
+export interface VorlageSperren {
+  fahrzeuge?: string;
+  personal?: string;
+  material?: string;
+}
+
+/**
+ * Die Sperren aus Vorschau, Rechten und Freigaben: die Freigabe der Vorschau zuerst, sonst
+ * `zielmodulGrund` für einen Teil, der Zeilen hat. Status und Spiegel prüft der Aufrufer (das
+ * Schreibrecht Einheiten trägt die ganze Seite); `einsatz` `null` heißt: nur die Freigabe der
+ * Vorschau, denn wer die Seite nur liest, sieht alle Zeilen.
+ */
+export function vorlageSperren(
+  v: VorlageVorschau,
+  einsatz: Partial<Pick<EinsatzAnzeige, 'meine_rechte'>> | null,
+  freigaben: ModulFreigaben | undefined,
+): VorlageSperren {
+  const teil = (
+    gesperrt: boolean,
+    freigabeGrund: string,
+    ziel: 'fahrzeuge' | 'personal' | 'material',
+    zeilen: number,
+  ) =>
+    gesperrt
+      ? freigabeGrund
+      : einsatz != null && zeilen > 0
+        ? zielmodulGrund(einsatz, ziel, freigaben)
+        : undefined;
+  const fahrzeuge = teil(
+    v.fahrzeuge_gesperrt,
+    MODUL_FAHRZEUGE_GESPERRT,
+    'fahrzeuge',
+    alleFahrzeuge(v).length,
+  );
+  const personal = teil(
+    v.personal_gesperrt,
+    MODUL_PERSONAL_GESPERRT,
+    'personal',
+    allePersonen(v).length,
+  );
+  const material = teil(
+    v.material_gesperrt,
+    MODUL_MATERIAL_GESPERRT,
+    'material',
+    alleMaterial(v).length,
+  );
+  return {
+    ...(fahrzeuge != null ? { fahrzeuge } : {}),
+    ...(personal != null ? { personal } : {}),
+    ...(material != null ? { material } : {}),
+  };
+}
+
+/**
+ * Die Vorschau, wie die Seite sie zeigt: ein gesperrter Teil steht wie eine gesperrte Freigabe
+ * (`*_gesperrt`, ohne Zeilen), zählt nicht und geht nicht hinaus (LLH-2525). Ohne Sperre dieselbe
+ * Vorschau.
+ */
+export function ohneGesperrteTeile(v: VorlageVorschau, sperren: VorlageSperren): VorlageVorschau {
+  const fahrzeuge = sperren.fahrzeuge != null;
+  const personal = sperren.personal != null;
+  const material = sperren.material != null;
+  if (
+    fahrzeuge === v.fahrzeuge_gesperrt &&
+    personal === v.personal_gesperrt &&
+    material === v.material_gesperrt
+  ) {
+    return v;
+  }
+  return {
+    ...v,
+    fahrzeuge_gesperrt: fahrzeuge,
+    personal_gesperrt: personal,
+    material_gesperrt: material,
+    knoten: v.knoten.map((k) => ({
+      ...k,
+      fahrzeuge: fahrzeuge ? [] : k.fahrzeuge,
+      personal: personal ? [] : k.personal,
+      material: material ? [] : k.material,
+    })),
+  };
 }
