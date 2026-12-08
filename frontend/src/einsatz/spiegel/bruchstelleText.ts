@@ -1,6 +1,7 @@
 // Wörter der Liste „Nicht übernommen“ (LLH-1646). Eigene Datei, damit sie mit der Liste
 // nachgeladen werden und nicht im Haupt-Chunk stehen (Precache-Grenze, vite.config.ts).
 import type { BruchErfassung } from '../../api/types';
+import type { ModulKey } from '../modulRegistry';
 import { antragArtWort } from './spiegelText';
 
 /** Zeilen ohne Antragsart nach Tabelle, sonst nach Bereich (LLH-1646). */
@@ -53,6 +54,17 @@ export function bruchStellbar(
   e: Pick<BruchErfassung, 'antrag_art' | 'verborgen' | 'nachgereicht'>,
 ): boolean {
   return e.antrag_art != null && !e.verborgen && !e.nachgereicht;
+}
+
+/**
+ * Das Modul, in dem ein gestellter Antrag erfasst (LLH-2525): wie `modul_des_antrags` des Servers
+ * (`instanz/spiegel/bruchstelle.rs`) Meldung → Meldungen, ETB → ETB, sonst Personen. Dort fordert
+ * „Als Antrag stellen“ das Erfassungsrecht.
+ */
+export function bruchModul(antragArt: string): ModulKey {
+  if (antragArt === 'meldung') return 'meldungen';
+  if (antragArt === 'etb') return 'etb';
+  return 'personen';
 }
 
 /** Ergebnis von „Alle stellen“, wenn etwas offen blieb: „2 nicht gestellt: Bezug …“. */
