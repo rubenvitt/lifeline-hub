@@ -41,6 +41,7 @@ import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { modulName } from '../einsatz/modulRegistry';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import Knopfreihe from '../components/instrument/Knopfreihe';
+import Textstufe from '../components/instrument/Textstufe';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 
 /**
@@ -89,6 +90,9 @@ const rechteText = einsatzRechteGrund;
 /** Grund, warum „QR-Code für Externe“ gesperrt ist (Spec LLH-2292, „TLS-Bereitschaft“). */
 export const OHNE_HTTPS =
   'Dieser Server ist nicht über HTTPS erreichbar; Externe könnten ihre Dateien unverschlüsselt senden.';
+
+/** Derselbe Grund in wenigen Wörtern, sichtbar neben dem gesperrten Knopf. */
+export const OHNE_HTTPS_KURZ = 'nur über HTTPS';
 
 /** EIN Folgesatz vor dem unumkehrbaren Schritt (LFH-1078). */
 const ENTFERNEN_TEXT = 'ETB-Nachweis bleibt.';
@@ -428,6 +432,12 @@ export default function DokumentePage() {
           </Button>
         ) : (
           <>
+            {darfSchreiben && eingangQuery.isSuccess && !qrBereit && (
+              // Der Grund steht sichtbar am Knopf, nicht nur im Tooltip (Touch, LFH-1078).
+              <Textstufe stufe="meta" ton="gedaempft" title={OHNE_HTTPS}>
+                {OHNE_HTTPS_KURZ}
+              </Textstufe>
+            )}
             {darfSchreiben && (
               <Button
                 disabled={!qrBereit}

@@ -33,7 +33,9 @@ export default function MeineEingaenge({ eingaenge }: { eingaenge: readonly Docu
                 </MetaZeile.Teil>
                 <MetaZeile.Teil mono>{e.file_name ?? 'Datei'}</MetaZeile.Teil>
               </MetaZeile>
-              <Status groesse="klein" ton={stand.ton} wort={stand.wort} />
+              <div style={{ alignSelf: 'flex-start' }}>
+                <Status groesse="klein" ton={stand.ton} wort={stand.wort} />
+              </div>
               {e.note && <Textstufe als="div">{e.note}</Textstufe>}
             </Stapel>
           </PaneelZeile>

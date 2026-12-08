@@ -8,7 +8,7 @@ import { renderMitProviders } from '../../test/utils';
 import { benutzerFixture } from '../../test/fixtures';
 import { FakeEventSource } from '../../test/eventSource';
 import { waehle } from '../../test/auswahlListe';
-import DokumentePage, { OHNE_HTTPS } from '../../pages/DokumentePage';
+import DokumentePage, { OHNE_HTTPS, OHNE_HTTPS_KURZ } from '../../pages/DokumentePage';
 import { eingangHerkunft, titelAusDateiname } from './herkunft';
 
 beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
@@ -129,6 +129,8 @@ describe('Dokumenten-Eingang auf der Dokumente-Seite', () => {
     rendere('einsatzleitung', []);
     const knopf = await screen.findByRole('button', { name: 'QR-Code für Externe' });
     await waitFor(() => expect(knopf.getAttribute('title')).toBe(OHNE_HTTPS));
+    // Der Grund steht auch sichtbar daneben, nicht nur im Tooltip.
+    expect(screen.getByText(OHNE_HTTPS_KURZ)).toBeTruthy();
     expect((knopf as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText(/^Eingang \(/)).toBeNull();
   });

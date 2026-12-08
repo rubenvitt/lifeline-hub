@@ -227,7 +227,7 @@ export default function DokumentEingangPage() {
         type="file"
         accept="image/*"
         capture="environment"
-        hidden
+        style={{ display: 'none' }}
         onChange={(e) => {
           dazu(e.target.files);
           e.target.value = '';
@@ -238,7 +238,7 @@ export default function DokumentEingangPage() {
         type="file"
         accept={DOKUMENT_ACCEPT}
         multiple
-        hidden
+        style={{ display: 'none' }}
         onChange={(e) => {
           dazu(e.target.files);
           e.target.value = '';

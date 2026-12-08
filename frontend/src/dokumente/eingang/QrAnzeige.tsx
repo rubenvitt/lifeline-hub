@@ -69,13 +69,16 @@ export default function QrAnzeige({
       open
       title={<Augenbraue>QR-Eingang für Externe</Augenbraue>}
       width="100vw"
-      style={{ top: 0, maxWidth: '100vw', paddingBottom: 0 }}
-      styles={{ body: { minHeight: 'calc(100vh - 140px)' } }}
+      style={{ top: 0, maxWidth: '100vw', margin: 0, paddingBottom: 0 }}
+      styles={{
+        container: { minHeight: '100vh', display: 'flex', flexDirection: 'column' },
+        body: { flex: 1 },
+      }}
       closable={false}
-      maskClosable={false}
+      mask={{ closable: false }}
       onCancel={() => void beenden('schliessen')}
       footer={
-        <Knopfreihe aria-label="QR-Anzeige">
+        <Knopfreihe fuss aria-label="QR-Anzeige">
           {takt.phase === 'zeigt' && (
             <Button danger loading={beendet === 'sperren'} onClick={() => void beenden('sperren')}>
               Sperren
