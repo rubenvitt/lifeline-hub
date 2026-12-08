@@ -14,7 +14,7 @@ import { istKeyFreigegeben, istSprungGesperrt, modulName } from '../einsatz/modu
 import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
-  istMitarbeit,
+  nurErfassen,
 } from '../einsatz/schreibrecht';
 import { useAntraegeAusCache } from '../einsatz/spiegel/useSpiegelAntraege';
 import { etbAntraegeAlsAusstehend } from '../etb/etbZeile';
@@ -45,7 +45,7 @@ import { SeitenFehler, SeitenLeer } from '../components/SeitenZustand';
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { useZeilenFehler } from '../components/useZeilenFehler';
 import type { Speicherung } from '../components/Erfassung';
-import { NUR_LEITUNG_FUEHRUNG_MITARBEIT, einsatzRechteGrund } from '../components/nurAnsicht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import {
   useCallback,
   useEffect,
@@ -820,10 +820,10 @@ export default function EtbPage() {
   }
   const einsatz = einsatzQuery.data;
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'etb');
   // Erfassen und Berichtigen sind am Spiegel ein Antrag (LLH-1492, D13); Wiedervorlage und Auftrag
   // bleiben gesperrt. Mitarbeit erfasst auch (LLH-1817), berichtigt aber nur Eigenes.
-  const darfErfassen = darfErfassungBeantragen(einsatz);
+  const darfErfassen = darfErfassungBeantragen(einsatz, 'etb');
 
   /**
    * Der Zustandsraum des Tagebuchs, dritter und vierter Teil: leer mit und ohne Filter. Laden und
@@ -1155,10 +1155,7 @@ export default function EtbPage() {
       // Nur mit Inhalt gesetzt: ein leerer Slot hielte Abstand (LFH-1078, Erfahrung aus P1).
       hinweis={
         darfErfassen ? undefined : (
-          <RechteHinweis
-            sichtbar
-            text={einsatzRechteGrund(einsatz, NUR_LEITUNG_FUEHRUNG_MITARBEIT)}
-          />
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'etb', 'record')} />
         )
       }
       fuss={erfassung}
@@ -1314,7 +1311,7 @@ export default function EtbPage() {
               dokumente={dokumenteZuEintrag}
               onBerichtigen={darfErfassen ? (e) => setBerichtigungZu(e) : undefined}
               berichtigenGesperrt={entwurfSendet ? 'erst nach dem Senden' : undefined}
-              berichtigenNurEigene={istMitarbeit(einsatz)}
+              berichtigenNurEigene={nurErfassen(einsatz, 'etb')}
               onWiedervorlage={darfSchreiben ? oeffneWiedervorlage : undefined}
               onAuftragErteilen={darfSchreiben ? (e) => setAuftragZu(e) : undefined}
               auftragGesperrt={auftragGesperrt}

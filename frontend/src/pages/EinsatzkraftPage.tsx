@@ -379,13 +379,13 @@ export default function EinsatzkraftPage() {
   // Gescheitert ist ein Neuabruf, der Stand im Zwischenspeicher trägt die Seite weiter (LLH-1975).
   const listeQuery = isEntlassen ? entlasseneQuery : epQuery;
   const veraltet = einsatzQuery.isError || listeQuery.isError;
-  const imEinsatzSchreiben = darfImEinsatzSchreiben(einsatz);
+  const imEinsatzSchreiben = darfImEinsatzSchreiben(einsatz, 'personal');
   /**
    * Eine entlassene Kraft lehnt der Server bei jedem Schreibweg ab (409, D12), außer an ihrer
    * Zeitachse (LLH-1263, Spec `kraefte-entlassung`): die bekommt `imEinsatzSchreiben`.
    */
   const darfSchreiben = imEinsatzSchreiben && !isEntlassen;
-  const rechteText = isEntlassen ? 'entlassen' : einsatzRechteGrund(einsatz);
+  const rechteText = isEntlassen ? 'entlassen' : einsatzRechteGrund(einsatz, 'personal');
 
   const einheiten = einheitenQuery.data ?? [];
   const einheitOptionen = buildEinheitOptions(einheiten, abschnitteQuery.data ?? []);
@@ -765,7 +765,7 @@ export default function EinsatzkraftPage() {
             id={ep.id}
             kennung={ep.name}
             darfSchreiben={imEinsatzSchreiben}
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'personal')}
             isBeendet={isEntlassen}
           />
         </Paneel>

@@ -11,6 +11,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { schaedenAttrappe } from '../test/schaedenAttrappe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import SchaedenPage from './SchaedenPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Modulseite Schäden mit großem Bestand (LFH-1075, Spec `schaden-liste-blaettern`): eine Seite,
@@ -29,6 +30,7 @@ const einsatz = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   org_id: 5,
   org_name: 'DRK Musterstadt',
 };

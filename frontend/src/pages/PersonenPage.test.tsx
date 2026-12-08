@@ -33,6 +33,7 @@ import { FakeEventSource } from '../test/eventSource';
 import * as dateiSpeichern from '../components/dateiSpeichern';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Die echte Karte braucht WebGL, jsdom hat keins — Stub nach dem Muster von
@@ -102,7 +103,10 @@ afterEach(() => {
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
 const nutzer = benutzerFixture();
 const einsatzAktiv = einsatzFixture();
-const einsatzBeobachter = einsatzFixture({ meine_rolle: 'beobachter' });
+const einsatzBeobachter = einsatzFixture({
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+});
 
 const person: Person = {
   id: 10,
@@ -2247,7 +2251,7 @@ describe('PersonenPage — Listenzugriffe (LFH-916)', () => {
     ['Führungspersonal', 'fuehrungspersonal'],
     ['Beobachter', 'beobachter'],
   ] as const)('zeigt %s keinen Zugang', async (_name, rolle) => {
-    render(einsatzFixture({ meine_rolle: rolle }), [person]);
+    render(einsatzFixture({ meine_rolle: rolle, meine_rechte: rechteFuer(rolle) }), [person]);
     const menue = await oeffneNebenwege();
     expect(within(menue).getByRole('menuitem', { name: 'CSV exportieren' })).toBeInTheDocument();
     expect(within(menue).queryByRole('menuitem', { name: 'Listenzugriffe' })).toBeNull();
@@ -2512,7 +2516,7 @@ describe('PersonenPage — PASS-Liste (LLH-1198)', () => {
     ['Führungspersonal', 'fuehrungspersonal'],
     ['Beobachter', 'beobachter'],
   ] as const)('%s sieht keinen PASS-Eintrag', async (_name, rolle) => {
-    render(einsatzFixture({ meine_rolle: rolle }), [person]);
+    render(einsatzFixture({ meine_rolle: rolle, meine_rechte: rechteFuer(rolle) }), [person]);
     const menue = await oeffneNebenwege();
     expect(within(menue).getByRole('menuitem', { name: 'CSV exportieren' })).toBeInTheDocument();
     expect(within(menue).queryByRole('menuitem', { name: 'PASS-Liste' })).toBeNull();

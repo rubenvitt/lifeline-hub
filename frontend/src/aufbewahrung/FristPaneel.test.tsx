@@ -11,6 +11,7 @@ import { bestaetigeVerwerfen } from '../test/verwerfen';
 import FristPaneel from './FristPaneel';
 import { adminFixture, benutzerFixture } from '../test/fixtures';
 import type { BenutzerAnzeige } from '../api/types';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Frist-Paneel: Verlängern ohne Rückfrage, Verkürzen erst nach Rückfrage mit
@@ -39,6 +40,7 @@ function zeige(
   einsatz: {
     status: 'aktiv' | 'abgeschlossen';
     meine_rolle?: string | null;
+    meine_rechte?: string[];
     retention_bis?: string | null;
     org_id?: number;
   },
@@ -47,7 +49,9 @@ function zeige(
   return renderMitProviders(
     <FristPaneel
       einsatzId={1}
-      einsatz={{ meine_rolle: null, retention_bis: null, org_id: 1, ...einsatz } as never}
+      einsatz={
+        { meine_rolle: null, meine_rechte: [], retention_bis: null, org_id: 1, ...einsatz } as never
+      }
     />,
   );
 }
@@ -199,6 +203,7 @@ describe('FristPaneel', () => {
     zeige(ME_HELFER, {
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       retention_bis: '2030-10-01 10:00:00',
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Frist ändern' })).toBeEnabled());
@@ -208,11 +213,10 @@ describe('FristPaneel', () => {
     zeige(ME_HELFER, {
       status: 'abgeschlossen',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
       retention_bis: '2030-10-01 10:00:00',
     });
-    expect(
-      await screen.findByText('nur Einsatzleitung oder System-Admin der Organisation'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Fristen“')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Frist ändern' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Frist aufheben' })).toBeDisabled();
   });
@@ -221,12 +225,11 @@ describe('FristPaneel', () => {
     zeige(ME_ADMIN, {
       status: 'abgeschlossen',
       meine_rolle: null,
+      meine_rechte: [],
       retention_bis: '2030-10-01 10:00:00',
       org_id: 2,
     });
-    expect(
-      await screen.findByText('nur Einsatzleitung oder System-Admin der Organisation'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('ohne Recht „Fristen“')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Frist ändern' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Frist aufheben' })).toBeDisabled();
   });
@@ -236,7 +239,13 @@ describe('FristPaneel', () => {
     // ein Absenden eine bestätigte Verkürzung still zurück.
     server.use(meHandler(ME_ADMIN));
     const einsatz = (retention_bis: string) =>
-      ({ status: 'abgeschlossen', meine_rolle: null, retention_bis, org_id: 1 }) as never;
+      ({
+        status: 'abgeschlossen',
+        meine_rolle: null,
+        meine_rechte: [],
+        retention_bis,
+        org_id: 1,
+      }) as never;
     const { rerender } = renderMitProviders(
       <FristPaneel einsatzId={1} einsatz={einsatz('2030-10-01 10:00:00')} />,
     );

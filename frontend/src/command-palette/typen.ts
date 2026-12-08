@@ -12,6 +12,7 @@ import type { Helligkeit } from '../theme/helligkeit';
 // Nur-Typ-Import, deshalb kein Laufzeit-Zyklus, obwohl `datensaetze.ts` von hier zurück
 // importiert. Die Quellenmenge einer Abfrage ist dort zuhause, wo die Listen beschrieben sind.
 import type { DatensatzQuellen } from './datensaetze';
+import type { ModulKey } from '../einsatz/modulRegistry';
 
 /**
  * Die Aktionen, die eine Maske oder Seite an die Palette meldet.
@@ -175,18 +176,22 @@ export interface BefehlKontext {
    * Fehlen sie (laden, Fehler, kein Einsatz), ist kein Modul freigegeben (`istModulFreigegeben`).
    */
   freigaben?: ModulFreigaben;
-  darfSchreibenImEinsatz: boolean;
   /**
-   * Einsatzleitung eines laufenden Einsatzes (`darfEinsatzLeiten`): Schnellaktionen mit
-   * `recht: 'leitung'` (LFH-1170). Fehlt es, gilt es als nicht gegeben.
+   * Schreibrecht im Modul `modul` des aktuellen Einsatzes (`darfImEinsatzSchreiben`, LLH-2282):
+   * jede Schnellaktion fragt ihr eigenes Modul. Fehlt es, gilt kein Schreibrecht.
    */
-  darfEinsatzLeiten?: boolean;
+  darfSchreibenIn?: (modul: ModulKey) => boolean;
   /**
-   * Erfassen oder am Spiegel beantragen (`darfErfassungBeantragen`, LLH-2006): Schnellaktionen mit
-   * `recht: 'erfassen'` erscheinen auch ohne Schreibrecht, etwa für die Mitarbeit. Fehlt es, gilt
-   * es als nicht gegeben; das Schreibrecht schließt es ein.
+   * Erfassen oder am Spiegel beantragen im Modul `modul` (`darfErfassungBeantragen`, LLH-2006):
+   * Schnellaktionen mit `recht: 'erfassen'` erscheinen auch ohne Schreibrecht, etwa mit einer
+   * Rolle, die nur erfasst. Fehlt es, gilt es als nicht gegeben; das Schreibrecht schließt es ein.
    */
-  darfErfassen?: boolean;
+  darfErfassenIn?: (modul: ModulKey) => boolean;
+  /**
+   * Zugriff verwalten in einem laufenden Einsatz (`darfZugriffVerwalten`, `incident:members`):
+   * Schnellaktionen mit `recht: 'zugriff'` (LFH-1170). Fehlt es, gilt es als nicht gegeben.
+   */
+  darfZugriffVerwalten?: boolean;
   /** Zuletzt besuchte Modulschlüssel des aktuellen Einsatzes, jüngstes zuerst
    *  (`einsatz/zuletztModule.ts`). */
   zuletztModulKeys?: string[];

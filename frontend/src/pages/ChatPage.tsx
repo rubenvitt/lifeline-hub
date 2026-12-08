@@ -74,7 +74,7 @@ import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { fensterOptionen, useKopfAnnehmen } from '../components/fensterBeideRichtungen';
 import { useKopfBeimVerlassen, zumKopf } from '../components/listenFenster';
 import EinsatzSeite from '../components/EinsatzSeite';
-import { NUR_LEITUNG_FUEHRUNG_MITARBEIT, einsatzRechteGrund } from '../components/nurAnsicht';
+import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { RechteHinweis } from '../components/SpeicherHinweis';
 import { Segmentleiste, useRollen } from '../components/instrument';
 
@@ -477,10 +477,10 @@ export default function ChatPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'chat');
   // Mitarbeit (LLH-1817) schreibt und ändert eigene Nachrichten, legt aber keinen Kanal an und
   // setzt weder Bezug noch Heraufstufung.
-  const darfErfassen = darfImEinsatzErfassen(einsatz);
+  const darfErfassen = darfImEinsatzErfassen(einsatz, 'chat');
 
   const nachrichten = [...(nachrichtenQuery.data?.pages.flat() ?? [])].sort((a, b) => a.id - b.id);
   // Nicht geladen ist nicht leer (LLH-2376): ohne Netz angehalten zählt wie gescheitert. Ohne
@@ -692,10 +692,7 @@ export default function ChatPage() {
           {/* Statt der Eingabe: „Nur Ansicht · Grund“, kein Satz (LFH-1078). */}
           {!darfErfassen && (
             <div style={{ marginTop: token.marginSM }}>
-              <RechteHinweis
-                sichtbar
-                text={einsatzRechteGrund(einsatz, NUR_LEITUNG_FUEHRUNG_MITARBEIT)}
-              />
+              <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'chat', 'record')} />
             </div>
           )}
         </Col>

@@ -368,7 +368,7 @@ export default function TiereDetailPage() {
     />
   );
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'tiere');
   const kennung = tierRegistrierAnzeige(t.registrier_nr);
 
   // Kein Kopf am stornierten Tier, ohne Schreibrecht und während der Bearbeiten-Sitzung (deren

@@ -6,6 +6,7 @@ import { Route, Routes } from 'react-router';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import EinsatzKennzahlen from './EinsatzKennzahlen';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Sektion „Kennzahlen" (LLH-1371): die Wahl von „Nachforderungen offen" auf Platz 3 des
@@ -40,6 +41,7 @@ function stelleBereit(a: Aufbau = {}) {
         bezeichnung: 'Hochwasser Weser',
         status: a.status ?? 'aktiv',
         meine_rolle: a.rolle ?? 'einsatzleitung',
+        meine_rechte: rechteFuer(a.rolle ?? 'einsatzleitung'),
         lagekennzahlen,
         spiegel: a.spiegel ?? null,
       });
@@ -121,7 +123,7 @@ describe('EinsatzKennzahlen (LLH-1371)', () => {
     const s = await schalter();
     await waitFor(() => expect(s).toBeChecked());
     expect(s).toBeDisabled();
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
   });
 
   it('abgeschlossener Einsatz: Schalter gesperrt', async () => {

@@ -52,6 +52,7 @@ import type {
   Rueckmeldungen,
 } from '../api/types';
 import { fahrzeugePfad } from '../routing/deeplinks';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
@@ -96,6 +97,7 @@ const EINSATZ = {
   bezeichnung: 'Testeinsatz',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 const PERSON_P1 = {
@@ -501,6 +503,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     await screen.findByRole('button', { name: /Drucken/i });
@@ -1279,6 +1282,7 @@ describe('KraefteuebersichtPage — Seitenblick (LLH-2241 D6)', () => {
       vi.mocked(ladeEinsatz).mockResolvedValue({
         ...EINSATZ,
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as EinsatzAnzeige);
       setup();
       const sb = await oeffneZeile('eh-20');
@@ -1424,11 +1428,12 @@ describe('KraefteuebersichtPage — Material im Seitenblick (LLH-2431)', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     const sb = await oeffneZeile('eh-20');
     expect(await desinfektion(sb)).toBeDisabled();
-    expect(within(sb).getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(within(sb).getByText('ohne Schreibrecht in Material')).toBeInTheDocument();
     expect(blickMittel('em-40')).toHaveTextContent('Desinfektion nötig');
     expect(within(sb).queryByRole('button', { name: /Status von Sanitätsrucksack/ })).toBeNull();
   });
@@ -1465,6 +1470,7 @@ describe('KraefteuebersichtPage — „Besatzung nicht erfasst“ im Seitenblick
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     const sb = await oeffneZeile('eh-20');

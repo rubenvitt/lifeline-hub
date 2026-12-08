@@ -12,6 +12,7 @@ import { adminFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
 import { defaultAdminPfad } from '../admin/adminNav';
 import { SPRUNGZIEL_INHALT } from './SprungZumInhalt';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Sprunglink in den Rahmen (nufmon70 1.2, Spec `einsatztauglichkeit-layout`, „Ein Sprunglink führt
@@ -30,6 +31,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   // Pflichtfeld der API; der Überblick liest es für den Pegel-Platzhalter (LLH-2085).
   lagekennzahlen: [],
 };

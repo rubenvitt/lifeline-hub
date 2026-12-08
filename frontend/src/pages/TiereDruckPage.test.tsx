@@ -7,6 +7,7 @@ import { neuerQueryClient, renderMitProviders } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Tier } from '../api/types';
 import TiereDruckPage from './TiereDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /** Tiere-Druckansicht (LFH-727, design.md D4/D5): Auswahl aus der Adresse, Schnappschuss. */
 
@@ -16,6 +17,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 function tier(nr: number, over: Partial<Tier> = {}): Tier {

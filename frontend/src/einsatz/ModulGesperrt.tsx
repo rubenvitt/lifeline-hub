@@ -21,8 +21,8 @@ interface Props {
    */
   freigabenPfad?: string;
   /**
-   * Anzeigenamen der Mitglieder mit Einsatzrolle Einsatzleitung (LLH-1819): sie erteilen die
-   * Freigabe. `undefined` oder leer = unbekannt, dann steht der Satz ohne Namen.
+   * Anzeigenamen der Mitglieder, die Module freigeben (LLH-1819; seit LLH-2282 nach dem Recht
+   * `incident:modules`, nicht nach der Rolle): sie erteilen die Freigabe. `undefined` oder leer = unbekannt, dann steht der Satz ohne Namen.
    */
   einsatzleitung?: string[];
 }

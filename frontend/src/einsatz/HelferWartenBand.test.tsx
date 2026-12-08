@@ -5,8 +5,10 @@ import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import type { EinsatzAnzeige } from '../api/types';
 import HelferWartenBand, { helferWartenText } from './HelferWartenBand';
+import { rechteFuer } from '../test/rechte';
 
-const einsatz = (meine_rolle: string) => ({ id: 1, meine_rolle }) as EinsatzAnzeige;
+const einsatz = (meine_rolle: string) =>
+  ({ id: 1, meine_rolle, meine_rechte: rechteFuer(meine_rolle) }) as EinsatzAnzeige;
 
 const helfer = (id: number, state: string) => ({
   id,

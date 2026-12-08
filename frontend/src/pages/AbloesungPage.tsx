@@ -102,7 +102,8 @@ import { useAdressWert } from '../routing/useAdressWert';
 import { useAdressAenderung } from '../routing/useLinkAuftrag';
 
 /** Grund der fehlenden Schreibberechtigung (`components/nurAnsicht.ts`). */
-const abloesungRechteText = einsatzRechteGrund;
+const abloesungRechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
+  einsatzRechteGrund(einsatz, 'abloesung');
 
 /**
  * Die Ansichten der Seite (LLH-1128): laufende Schichten, Einheiten im Einsatz ohne Schicht und
@@ -307,7 +308,9 @@ export default function AbloesungPage() {
     : undefined;
   const einsatzVorgabePfad = einsatzEinstellungenPfad(einsatzId, 'abloesung');
   const navigate = useNavigate();
-  const darfSchreiben = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
+  const darfSchreiben = einsatzQuery.data
+    ? darfImEinsatzSchreiben(einsatzQuery.data, 'abloesung')
+    : false;
 
   // Einheiten und ihre Zeitachse gehören dem Modul Einheiten: ohne dessen Freigabe keine Anfrage
   // (Spec `modul-freigabe`). Sie tragen „Ohne Schicht“ (LLH-1128) und den Platzhalter „Im Einsatz

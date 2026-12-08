@@ -418,7 +418,7 @@ function MaterialInhalt() {
   // Schreibrecht hängt am Einsatz, der hier noch laden kann: bis dahin bedient keine Angabe.
   const { kontext: ortKontext, einheitFolge } = useMaterialOrtKontext(
     einsatzId,
-    einsatzQuery.data != null && darfImEinsatzSchreiben(einsatzQuery.data),
+    einsatzQuery.data != null && darfImEinsatzSchreiben(einsatzQuery.data, 'material'),
     emQuery.data,
   );
   // Der eine Schreibweg eines Orts (D2): derselbe PATCH aus jeder Ansicht.
@@ -661,7 +661,7 @@ function MaterialInhalt() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'material');
   // Abgeschlossen oder Spiegel: der Grund steht auf der Seite (LLH-1675).
   const nurAnsicht = isEinsatzGesperrt(einsatz);
 
@@ -1101,7 +1101,7 @@ function MaterialInhalt() {
         nurAnsicht || rueckgaengigFehler != null || ausgelassenText != null ? (
           <>
             <SeitenHinweise
-              rechteText={einsatzRechteGrund(einsatz)}
+              rechteText={einsatzRechteGrund(einsatz, 'material')}
               rechteFehlt={nurAnsicht}
               fehler={rueckgaengigFehler?.fehler ?? null}
               fehlerTitel={rueckgaengigFehler?.titel ?? 'Nicht erneut disponiert'}

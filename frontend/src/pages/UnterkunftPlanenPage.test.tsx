@@ -16,6 +16,7 @@ import UnterkunftPlanenPage, {
   OHNE_NETZ,
   kapazitaetGesperrt,
 } from './UnterkunftPlanenPage';
+import { rechteFuer } from '../test/rechte';
 
 /** „Unterkunft planen“ an der Betreuungsstelle (LLH-1520, Spec `unterkunftsrechner`). */
 
@@ -69,6 +70,7 @@ function stelleBereit(a: Aufbau = {}) {
         bezeichnung: 'Hochwasser Weser',
         status: 'aktiv',
         meine_rolle: a.rolle ?? 'einsatzleitung',
+        meine_rechte: rechteFuer(a.rolle ?? 'einsatzleitung'),
         org_id: 1,
       }),
     ),

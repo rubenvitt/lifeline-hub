@@ -241,10 +241,10 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
     queryFn: () => ladeBetreuung(einsatzId),
   });
   const darfSchreibenImEinsatz = einsatzQuery.data
-    ? darfImEinsatzSchreiben(einsatzQuery.data)
+    ? darfImEinsatzSchreiben(einsatzQuery.data, 'betreuung')
     : false;
   // Belegung melden, Registrieren und Abmelden: am Spiegel ein Antrag (LLH-1492, D13).
-  const darfErfassenImEinsatz = darfBeantragen(einsatzQuery.data);
+  const darfErfassenImEinsatz = darfBeantragen(einsatzQuery.data, 'betreuung');
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),
     queryFn: () => listeAbschnitte(einsatzId),
@@ -722,7 +722,7 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
         ) : (
           <SeitenHinweise
             rechteFehlt={!darfSchreibenImEinsatz}
-            rechteText={einsatzRechteGrund(einsatz)}
+            rechteText={einsatzRechteGrund(einsatz, 'betreuung')}
             fehler={fehlerHinweis.fehler}
             fehlerTitel={fehlerHinweis.titel}
           />
@@ -751,7 +751,7 @@ function StelleInhalt({ einsatzId, stelleId }: { einsatzId: number; stelleId: nu
           stelle={s}
           personenFrei={personenFrei}
           darfSchreiben={darfErfassen}
-          rechteGrund={storniert ? 'Stelle storniert' : einsatzRechteGrund(einsatz)}
+          rechteGrund={storniert ? 'Stelle storniert' : einsatzRechteGrund(einsatz, 'betreuung')}
         />
 
         <Paneel

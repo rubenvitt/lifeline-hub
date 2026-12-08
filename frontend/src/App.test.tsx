@@ -14,6 +14,7 @@ import { adminFixture, freigabenFixture } from './test/fixtures';
 import { freiesRueckwegModul, modulZielRoute } from './einsatz/modulRegistry';
 import { leseLetztenOrt } from './einsatz/letzterOrt';
 import { setzeViewportBreite } from './test/viewport';
+import { rechteFuer } from './test/rechte';
 
 /**
  * Synthetisches WIP-Modul ohne `MODUL_ELEMENTE`-Eintrag: `App.tsx` wählt den Stub über die
@@ -52,6 +53,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   // Pflichtfeld der API; der Überblick liest es für den Pegel-Platzhalter (LLH-2085).
   lagekennzahlen: [],
 };

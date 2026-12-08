@@ -22,9 +22,19 @@ import {
   BETREUUNG_STELLE_NOTIZ_MAX,
   BETREUUNG_STELLE_STANDORT_MAX,
 } from '../api/eingabegrenzen';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as unknown }));
 vi.mock('../api/einsaetze', () => ({
@@ -178,7 +188,11 @@ const kopf = () => screen.getByRole('heading', { level: 1 });
 describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
   beforeEach(() => {
     personenAnfragen = [];
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'einsatzleitung' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
     freigaben.wert = undefined;
     api.ladeBetreuung.mockResolvedValue(MIT_DATEN);
     api.ladeBelegungVerlauf.mockResolvedValue([]);
@@ -807,7 +821,11 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
   });
 
   it('Beobachter: keine Kopf-Handlungen und kein Bearbeiten, Hinweis mit Grund', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findByRole('group', { name: 'Belegung in Zahlen' });
     expect(screen.queryByRole('button', { name: 'Belegung melden' })).toBeNull();
@@ -894,7 +912,11 @@ describe('BetreuungsstelleDetailPage (LLH-1044)', () => {
 describe('BetreuungsstelleDetailPage — Storno-Sperre (LLH-1832, Spec storno-sperre)', () => {
   beforeEach(() => {
     personenAnfragen = [];
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'einsatzleitung' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
+    };
     freigaben.wert = undefined;
     api.ladeBetreuung.mockResolvedValue(MIT_DATEN);
     api.ladeBelegungVerlauf.mockResolvedValue([]);

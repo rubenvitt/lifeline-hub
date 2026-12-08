@@ -8,6 +8,7 @@ import {
   istFristverkuerzung,
   liegtInDerVergangenheit,
 } from './fristModell';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
@@ -33,53 +34,71 @@ describe('istFristverkuerzung (Spiegel des Servers)', () => {
   });
 });
 
-describe('darfFristSetzen (Einsatzleitung oder System-Admin der Einsatz-Org, unabhängig vom Status)', () => {
+describe('darfFristSetzen (Recht „Fristen“ oder System-Admin der Einsatz-Org, unabhängig vom Status)', () => {
   const admin = { system_rolle: 'admin' as const, org_id: 1 };
   const fremderAdmin = { system_rolle: 'admin' as const, org_id: 2 };
   const keiner = { system_rolle: 'keiner' as const, org_id: 1 };
 
   it('Einsatzleitung darf — auch am abgeschlossenen Einsatz', () => {
     expect(
-      darfFristSetzen({ status: 'aktiv', meine_rolle: 'einsatzleitung', org_id: 1 }, keiner),
+      darfFristSetzen(
+        { status: 'aktiv', meine_rechte: rechteFuer('einsatzleitung'), org_id: 1 },
+        keiner,
+      ),
     ).toBe(true);
     expect(
       darfFristSetzen(
-        { status: 'abgeschlossen', meine_rolle: 'einsatzleitung', org_id: 1 },
+        { status: 'abgeschlossen', meine_rechte: rechteFuer('einsatzleitung'), org_id: 1 },
         keiner,
       ),
     ).toBe(true);
   });
 
   it('System-Admin der Einsatz-Org darf, auch ohne Mitgliedschaft', () => {
-    expect(darfFristSetzen({ status: 'abgeschlossen', meine_rolle: null, org_id: 1 }, admin)).toBe(
+    expect(darfFristSetzen({ status: 'abgeschlossen', meine_rechte: [], org_id: 1 }, admin)).toBe(
       true,
     );
   });
 
   // LFH-753: Spiegel der Org-Prüfung am Frist-PUT — der Server antwortet dort 403.
   it('System-Admin einer fremden Org darf ohne Mitgliedschaft nicht', () => {
-    expect(darfFristSetzen({ status: 'aktiv', meine_rolle: null, org_id: 1 }, fremderAdmin)).toBe(
+    expect(darfFristSetzen({ status: 'aktiv', meine_rechte: [], org_id: 1 }, fremderAdmin)).toBe(
       false,
     );
     expect(
-      darfFristSetzen({ status: 'abgeschlossen', meine_rolle: null, org_id: 1 }, fremderAdmin),
+      darfFristSetzen({ status: 'abgeschlossen', meine_rechte: [], org_id: 1 }, fremderAdmin),
     ).toBe(false);
     expect(darfFristSetzen(null, admin)).toBe(false);
   });
 
   it('Einsatzleitung einer fremden Org darf weiter', () => {
     expect(
-      darfFristSetzen({ status: 'aktiv', meine_rolle: 'einsatzleitung', org_id: 1 }, fremderAdmin),
+      darfFristSetzen(
+        { status: 'aktiv', meine_rechte: rechteFuer('einsatzleitung'), org_id: 1 },
+        fremderAdmin,
+      ),
+    ).toBe(true);
+  });
+
+  it('eine eigene Rolle mit dem Recht `incident:retention` darf, ohne weitere Rechte (LLH-2282)', () => {
+    expect(
+      darfFristSetzen(
+        { status: 'abgeschlossen', meine_rechte: ['incident:retention'], org_id: 1 },
+        keiner,
+      ),
     ).toBe(true);
   });
 
   it('Führungspersonal und Beobachter dürfen nicht', () => {
     for (const rolle of ['fuehrungspersonal', 'beobachter'] as const) {
-      expect(darfFristSetzen({ status: 'aktiv', meine_rolle: rolle, org_id: 1 }, keiner)).toBe(
-        false,
-      );
       expect(
-        darfFristSetzen({ status: 'abgeschlossen', meine_rolle: rolle, org_id: 1 }, keiner),
+        darfFristSetzen({ status: 'aktiv', meine_rechte: rechteFuer(rolle), org_id: 1 }, keiner),
+      ).toBe(false);
+      expect(
+        darfFristSetzen(
+          { status: 'abgeschlossen', meine_rechte: rechteFuer(rolle), org_id: 1 },
+          keiner,
+        ),
       ).toBe(false);
     }
     expect(darfFristSetzen(undefined, undefined)).toBe(false);
@@ -122,21 +141,21 @@ describe('Frist am Spiegel (LLH-1492)', () => {
   it('ist gesperrt, auch für Einsatzleitung und Org-Admin: der Server antwortet 409', () => {
     expect(
       darfFristSetzen(
-        { status: 'aktiv', meine_rolle: 'einsatzleitung', org_id: 1, spiegel },
+        { status: 'aktiv', meine_rechte: rechteFuer('einsatzleitung'), org_id: 1, spiegel },
         admin,
       ),
     ).toBe(false);
-    expect(darfFristSetzen({ status: 'aktiv', meine_rolle: null, org_id: 1, spiegel }, admin)).toBe(
+    expect(darfFristSetzen({ status: 'aktiv', meine_rechte: [], org_id: 1, spiegel }, admin)).toBe(
       false,
     );
   });
 
-  it('nennt am Spiegel die führende Instanz, sonst die Rollen', () => {
-    expect(fristSperrGrund({ status: 'aktiv', meine_rolle: null, org_id: 1, spiegel })).toBe(
+  it('nennt am Spiegel die führende Instanz, sonst das fehlende Recht', () => {
+    expect(fristSperrGrund({ status: 'aktiv', meine_rechte: [], org_id: 1, spiegel })).toBe(
       'Spiegel von ELW 1',
     );
-    expect(fristSperrGrund({ status: 'aktiv', meine_rolle: null, org_id: 1 })).toBe(
-      'nur Einsatzleitung oder System-Admin der Organisation',
+    expect(fristSperrGrund({ status: 'aktiv', meine_rechte: [], org_id: 1 })).toBe(
+      'ohne Recht „Fristen“',
     );
   });
 });

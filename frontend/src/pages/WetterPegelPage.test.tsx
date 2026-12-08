@@ -13,6 +13,7 @@ import type { PegelAnzeige, PegelVerlauf, WetterAnzeige } from '../api/types';
 import { ladeEinsatz } from '../api/einsaetze';
 import type { EinsatzAnzeige, Lagekennzahl } from '../api/types';
 import WetterPegelPage, { verlaufLuecke, warnungenMeta } from './WetterPegelPage';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsaetze', () => ({ ladeEinsatz: vi.fn() }));
 
@@ -23,6 +24,7 @@ const einsatz = (lagekennzahlen: Lagekennzahl[]) =>
     bezeichnung: 'Hochwasser',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
     lagekennzahlen,
   }) as unknown as EinsatzAnzeige;
 

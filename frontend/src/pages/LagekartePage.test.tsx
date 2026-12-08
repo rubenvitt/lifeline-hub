@@ -16,6 +16,7 @@ import type { KartenflaecheProps } from './lagekarte/Kartenflaeche';
 import { OBJEKT_GRUPPEN } from './lagekarte/objektsuche';
 import LagekartePage, { kopfMeta, quellenMeldung } from './LagekartePage';
 import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 // URL.createObjectURL / revokeObjectURL fehlen in jsdom → Stubs direkt auf URL setzen (spyOn geht
 // nicht, die Methoden existieren nicht).
@@ -1657,7 +1658,11 @@ describe('LagekartePage', () => {
   it('Deeplink ?zentrum= fliegt die Stelle an und räumt den Param (LFH-619)', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zentrum=52.52,13.405');
@@ -1789,7 +1794,11 @@ describe('LagekartePage', () => {
     // Der Param wird trotzdem geräumt, damit ein Neuladen ihn nicht wieder aufgreift.
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?platzieren=schaden:10');
@@ -1812,7 +1821,11 @@ describe('LagekartePage', () => {
   it('Deeplink ?platzieren=betreuungsstelle: ein Beobachter kommt nicht in den Modus (LFH-673)', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?platzieren=betreuungsstelle:4');
@@ -2671,7 +2684,11 @@ describe('LagekartePage · Neuentwurf S5', () => {
   it('ohne Schreibrecht: kein Knopf „Zeichenwerkzeuge“, „Messen“ steht da', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeite();
@@ -3488,7 +3505,11 @@ describe('LFH-825: Zeichnen per Link', () => {
   it('ein Beobachter kommt nicht in den Zeichenmodus, der Param wird trotzdem geräumt', async () => {
     basisHandler([
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zeichnen=gefahrengebiet');
@@ -3843,7 +3864,11 @@ describe('LLH-1069: Gebiet eines Bezirks per Link zeichnen', () => {
     basisHandler([
       mitBezirken(),
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...EINSATZ, meine_rolle: 'beobachter' }),
+        HttpResponse.json({
+          ...EINSATZ,
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ]);
     renderSeiteMitSonde('/einsaetze/1/lagekarte?zeichnen=evakuierungsbezirk&bezirk=5');

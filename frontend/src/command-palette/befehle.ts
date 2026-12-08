@@ -22,6 +22,7 @@ import {
   istModulFreigegeben,
   modulZielRoute,
   type KategorieKey,
+  type ModulKey,
 } from '../einsatz/modulRegistry';
 import { druckansichtVon } from '../components/druck/useDruckNebenwege';
 import { darfPlanen, darfVerwaltung } from '../einsatz/schreibrecht';
@@ -95,7 +96,7 @@ export type SchnellaktionParameter = 'neu' | 'zeichnen' | 'ansicht';
  * Router-/Deeplink-Bezügen ist.
  */
 export const SCHNELLAKTIONEN: {
-  modulKey: string;
+  modulKey: ModulKey;
   /**
    * Der Suchparameter, den die Zielseite liest: `neu` (Erfassung, `?neu=1`) oder `zeichnen`
    * (Zeichenmodus der Lagekarte, LFH-825). Der Guard prüft Ziel und Deckung je Parameter.
@@ -111,18 +112,24 @@ export const SCHNELLAKTIONEN: {
   label: string;
   schlagworte: string[];
   /**
-   * Abweichendes Recht der Zeile. `leitung` (LFH-1170) ist enger als das Schreibrecht: nur die
-   * Einsatzleitung eines laufenden Einsatzes (`darfEinsatzLeiten`). `erfassen` (LLH-2006) ist
-   * weiter: wer im Einsatz erfassen oder am Spiegel beantragen darf (`darfErfassungBeantragen`),
-   * also auch die Mitarbeit; nur für ETB und Meldung, die das Erfassungs-Gate des Servers trägt.
-   * Ohne Angabe genügt das Schreibrecht im Einsatz.
+   * Abweichendes Recht der Zeile. Ohne Angabe braucht sie das Schreibrecht im Modul `rechtIn`
+   * (sonst `modulKey`, LLH-2282). `zugriff` (LFH-1170) fragt statt des Moduls das Recht, den
+   * Zugriff eines laufenden Einsatzes zu verwalten (`darfZugriffVerwalten`). `erfassen`
+   * (LLH-2006) ist weiter: wer im Modul erfassen oder am Spiegel beantragen darf
+   * (`darfErfassungBeantragen`); nur für ETB und Meldung, die das Erfassungs-Gate des Servers
+   * trägt.
    */
-  recht?: 'leitung' | 'erfassen';
+  recht?: 'zugriff' | 'erfassen';
+  /**
+   * Das Modul, dessen Recht die Zeile braucht, wenn es nicht das Trägermodul ist: „Lagemeldung
+   * erfassen“ schreibt eine Meldung (LLH-1031), also zählt das Schreibrecht in den Meldungen.
+   */
+  rechtIn?: ModulKey;
   /**
    * Ein weiteres Modul, dessen Freigabe die Zeile braucht (y3zh5ymv D4): „Lagemeldung erfassen“
    * schreibt eine Meldung, die Seite Lagemeldungen zeigt ohne die Meldungen nur „Nur Ansicht“.
    */
-  braucht?: string;
+  braucht?: ModulKey;
 }[] = [
   {
     modulKey: 'personen',
@@ -158,6 +165,7 @@ export const SCHNELLAKTIONEN: {
     pfad: (id) => lagemeldungenPfad(id, { neu: true }),
     label: 'Lagemeldung erfassen',
     schlagworte: ['lage', 'lagerelevant', 'Neue Lagemeldung'],
+    rechtIn: 'meldungen',
     braucht: 'meldungen',
   },
   {
@@ -277,7 +285,7 @@ export const SCHNELLAKTIONEN: {
     // Nicht „Person aufnehmen“, auch nicht als Schlagwort: so heißt im Lage-Überblick die
     // Erfassung von Betroffenen (dort führt die Palette „Person erfassen“).
     schlagworte: ['zugriff', 'hinzufügen', 'rolle', 'benutzer', 'einsatzkraft'],
-    recht: 'leitung',
+    recht: 'zugriff',
   },
   {
     // LLH-1127: ein Bürgeranruf geht ein, die Erfassung soll in einem Griff offen sein.
@@ -291,6 +299,18 @@ export const SCHNELLAKTIONEN: {
     schlagworte: ['anruf', 'bürgertelefon', 'hotline', 'infotelefon', 'informationstelefon'],
   },
 ];
+
+/** Darf die Schnellaktion `a` mit den Rechten aus `k` erscheinen (LLH-2282)? Jede Zeile fragt das
+ *  Recht ihres eigenen Moduls; die Freigabe (Leseachse) prüft der Aufrufer. */
+function schnellaktionErlaubt(
+  a: (typeof SCHNELLAKTIONEN)[number],
+  k: Pick<BefehlKontext, 'darfSchreibenIn' | 'darfErfassenIn' | 'darfZugriffVerwalten'>,
+): boolean {
+  if (a.recht === 'zugriff') return k.darfZugriffVerwalten ?? false;
+  const modul = a.rechtIn ?? a.modulKey;
+  if (k.darfSchreibenIn?.(modul)) return true;
+  return a.recht === 'erfassen' && (k.darfErfassenIn?.(modul) ?? false);
+}
 
 /** Befehls-Id einer Schnellaktion: `aktion:<kennung>`, ohne Kennung `aktion:<modulKey>`. */
 export function schnellaktionId(a: { kennung?: string; modulKey: string }): string {
@@ -544,47 +564,43 @@ export function baueBefehle(k: BefehlKontext): Befehl[] {
       });
     }
 
-    // 4. Schnellaktionen, nur mit Schreibrecht (kein Beobachter, aktiver Einsatz); Zeilen mit
-    //    `recht: 'erfassen'` schon mit Erfassungsrecht (Mitarbeit, Antrag am Spiegel, LLH-2006).
-    //    Wer schreiben darf, darf auch erfassen. Modulfilter ist die LESEACHSE
-    //    `istModulFreigegeben` wie in 2. und 3., sonst zeigte eine Schnellaktion auf ein
-    //    unfertiges Modul.
-    const darfErfassen = k.darfSchreibenImEinsatz || (k.darfErfassen ?? false);
-    if (darfErfassen) {
-      // Nach Nutzung geordnet, bei Gleichstand die feste Folge der Tabelle (y3zh5ymv D5). Die
-      // Folge gilt in der Startansicht und als Gleichstandsachse der Suche (Eingabeindex).
-      const geordnet = ordneNachNutzung(
-        SCHNELLAKTIONEN,
-        schnellaktionId,
-        k.schnellaktionZaehlung ?? {},
-      );
-      for (const a of geordnet) {
-        if (a.recht !== 'erfassen' && !k.darfSchreibenImEinsatz) continue;
-        if (a.recht === 'leitung' && !k.darfEinsatzLeiten) continue;
-        const m = modulRegistry.find((x) => x.key === a.modulKey);
-        if (!m || !istModulFreigegeben(m, k.freigaben)) continue;
-        if (a.braucht) {
-          const zusatz = modulRegistry.find((x) => x.key === a.braucht);
-          if (!zusatz || !istModulFreigegeben(zusatz, k.freigaben)) continue;
-        }
-        const ziel = a.pfad(k.einsatzId);
-        const id = schnellaktionId(a);
-        befehle.push({
-          id,
-          gruppe: 'schnellaktionen',
-          label: a.label,
-          // Das Icon und der Name des Trägermoduls: die Zeile sagt ohne Lesen, WO sie landet.
-          kontext: m.label,
-          icon: m.icon,
-          schlagworte: a.schlagworte,
-          // Gemerkt wird das MODUL der Aktion (LFH-436): ein Griff, ein Modul. Gezählt wird die
-          // Aktion selbst; die Kopie in „Zuletzt ausgeführt“ ruft dieses `ausfuehren` mit.
-          ...sprungZu(ziel, k.navigate, () => {
-            k.merkeModulBesuch?.(a.modulKey);
-            k.zaehleSchnellaktion?.(id);
-          }),
-        });
+    // 4. Schnellaktionen, jede mit dem Recht ihres Moduls (LLH-2282): Schreibrecht, Zeilen mit
+    //    `recht: 'erfassen'` schon mit Erfassungsrecht (Antrag am Spiegel, LLH-2006), Zeilen mit
+    //    `recht: 'zugriff'` mit dem Recht, den Zugriff zu verwalten. Wer schreiben darf, darf auch
+    //    erfassen. Modulfilter ist die LESEACHSE `istModulFreigegeben` wie in 2. und 3., sonst
+    //    zeigte eine Schnellaktion auf ein unfertiges Modul.
+    // Nach Nutzung geordnet, bei Gleichstand die feste Folge der Tabelle (y3zh5ymv D5). Die
+    // Folge gilt in der Startansicht und als Gleichstandsachse der Suche (Eingabeindex).
+    const geordnet = ordneNachNutzung(
+      SCHNELLAKTIONEN,
+      schnellaktionId,
+      k.schnellaktionZaehlung ?? {},
+    );
+    for (const a of geordnet) {
+      if (!schnellaktionErlaubt(a, k)) continue;
+      const m = modulRegistry.find((x) => x.key === a.modulKey);
+      if (!m || !istModulFreigegeben(m, k.freigaben)) continue;
+      if (a.braucht) {
+        const zusatz = modulRegistry.find((x) => x.key === a.braucht);
+        if (!zusatz || !istModulFreigegeben(zusatz, k.freigaben)) continue;
       }
+      const ziel = a.pfad(k.einsatzId);
+      const id = schnellaktionId(a);
+      befehle.push({
+        id,
+        gruppe: 'schnellaktionen',
+        label: a.label,
+        // Das Icon und der Name des Trägermoduls: die Zeile sagt ohne Lesen, WO sie landet.
+        kontext: m.label,
+        icon: m.icon,
+        schlagworte: a.schlagworte,
+        // Gemerkt wird das MODUL der Aktion (LFH-436): ein Griff, ein Modul. Gezählt wird die
+        // Aktion selbst; die Kopie in „Zuletzt ausgeführt“ ruft dieses `ausfuehren` mit.
+        ...sprungZu(ziel, k.navigate, () => {
+          k.merkeModulBesuch?.(a.modulKey);
+          k.zaehleSchnellaktion?.(id);
+        }),
+      });
     }
   }
 

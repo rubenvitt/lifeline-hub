@@ -22,6 +22,7 @@ import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvide
 import { SERVER_SUCHE_ENTPRELLUNG_MS } from '../components/Datensicht';
 import { warteAufMenueFokus } from '../test/menue';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({
@@ -34,6 +35,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
 }));
 vi.mock('../api/befehle', () => ({
@@ -263,6 +268,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage('/einsaetze/1/auftraege?neu=1');
     await geladen();
@@ -604,6 +610,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     await geladen();
@@ -621,6 +628,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     listeAuftraege.mockResolvedValue([
       auftrag({ quell_etb_eintrag_id: 9 }),
@@ -808,6 +816,7 @@ describe('AuftraegePage', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     renderPage();
     expect(await geladen()).toBeInTheDocument();
@@ -1536,6 +1545,7 @@ describe('AuftraegePage', () => {
         bezeichnung: 'Lage',
         status: 'aktiv',
         meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
       } as Awaited<ReturnType<typeof ladeEinsatz>>);
       listeAuftraege.mockResolvedValue([auftrag({ lfd_nr: 4 })]);
       renderPage();

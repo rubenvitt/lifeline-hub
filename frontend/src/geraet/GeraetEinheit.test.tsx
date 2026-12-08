@@ -27,6 +27,7 @@ import {
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { queueLeerenFuerTests } from '../offline/queue';
 import { AUFTRAG_VIBRATION_MS, neueAuftraege } from './auftragsVibration';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../alarm/alarmTon', async (original) => ({
   ...(await original<typeof import('../alarm/alarmTon')>()),
@@ -126,7 +127,13 @@ function stelleBereit({
   server.use(
     meHandler({ ...benutzerFixture({ id: 60, anzeigename: '2. Zug · Handy' }), geraet: g }),
     http.get('/api/incidents/7', () =>
-      HttpResponse.json(einsatzFixture({ id: 7, meine_rolle: 'fuehrungspersonal' })),
+      HttpResponse.json(
+        einsatzFixture({
+          id: 7,
+          meine_rolle: 'fuehrungspersonal',
+          meine_rechte: rechteFuer('fuehrungspersonal'),
+        }),
+      ),
     ),
     http.get('/api/incidents/7/units', () => HttpResponse.json([e])),
     http.get('/api/incidents/7/sectors', () => {

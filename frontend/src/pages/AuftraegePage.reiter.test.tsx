@@ -6,6 +6,7 @@ import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import AuftraegePage from './AuftraegePage';
 import { ladeEinsatz } from '../api/einsaetze';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({
@@ -28,7 +29,13 @@ vi.mock('../api/auftraege', async () => ({
   nimmAb: vi.fn(),
 }));
 
-const EINSATZ = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+const EINSATZ = {
+  id: 1,
+  bezeichnung: 'Lage',
+  status: 'aktiv',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+};
 
 function renderPage(route = '/einsaetze/1/auftraege') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

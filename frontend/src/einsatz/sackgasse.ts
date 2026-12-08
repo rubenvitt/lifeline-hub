@@ -1,5 +1,6 @@
 import { ApiError, GRUND_NACHLAUF_ABGELAUFEN, GRUND_NICHT_MEHR_LESBAR } from '../api/client';
 import { ursacheText } from '../components/SeitenZustand';
+import { EINSATZ_RECHT } from './rollenVokabular';
 
 /**
  * Was die Sackgasse des Einsatzrahmens zeigt, wenn der Einsatz-Abruf scheitert (LLH-1819, Entwurf
@@ -20,8 +21,8 @@ const TITEL_NICHT_GEFUNDEN = 'Einsatz nicht gefunden';
 const TITEL_FEHLER = 'Einsatz konnte nicht geladen werden';
 /** Am Direktlink nie ein Name (Entscheidung 19.11.2026): ein Fremder erfährt nicht, wer leitet. */
 const HINWEIS_KEIN_ZUGRIFF = 'Zugriff vergibt die Einsatzleitung dieses Einsatzes.';
-const HINWEIS_NACHLAUF =
-  'Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch die Einsatzleitung.';
+/** Nach der Lesefrist liest nur, wer `incident:archive_read` trägt (LLH-2282), nicht eine Rolle. */
+const HINWEIS_NACHLAUF = `Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch, wer das Recht „${EINSATZ_RECHT['incident:archive_read']}“ hat.`;
 const HINWEIS_AUFBEWAHRUNG = 'Die Aufbewahrungsfrist ist abgelaufen.';
 
 /** Ordnet den Fehler des Einsatz-Abrufs einer Sackgasse zu. Grundwerte: `api/client.ts`. */

@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * Guard (LFH-234): `einsatz/schreibrecht.ts` bleibt die EINE Quelle für die
- * Einsatz-Schreibrecht-/Rollen-Regel.
+ * Guard (LFH-234, LLH-2282): `einsatz/schreibrecht.ts` bleibt die EINE Quelle für die
+ * Einsatz-Schreibrecht-Regel. Seit LLH-2282 entscheiden die Rechte des Einsatzkopfs
+ * (`meine_rechte`) und eines Mitglieds (`rechte`), nie der Rollenschlüssel.
  *
- * Verbietet rohe `meine_rolle`-VERGLEICHE (`=== '…'` / `!== '…'`) außerhalb der Wahrheitsquelle;
- * Rollen-Logik läuft durch `darfImEinsatzSchreiben` / `darfEinsatzLeiten` / `istEinsatzLeitung` /
- * `istBeobachter`, damit eine neue Rolle die UI nicht inkonsistent kippt.
+ * Verbietet außerhalb der Wahrheitsquelle jeden Vergleich auf `meine_rolle` oder `einsatz_rolle`:
+ * `=== '…'` / `!== '…'` in beiden Richtungen, `switch (….meine_rolle)` und `includes(….meine_rolle)`
+ * bzw. `.has(….einsatz_rolle)`. Eine eigene Rolle trägt die Grundstufe nur als Anzeige; wer daran
+ * Rechte festmacht, kippt die Oberfläche für jede eigene Rolle. Rechte laufen durch `hatRecht`,
+ * `darfImEinsatzSchreiben(einsatz, modul)` & Co.
  *
- * Bewusst NICHT gescannt: `system_rolle`-Vergleiche (einsatzfremde Admin-Gates) und reine
- * Anzeigen ohne Vergleich (`{einsatz.meine_rolle && <Tag>}`). Bekannte Grenze: ein aliasierter
- * Vergleich (`const r = einsatz.meine_rolle; if (r === 'einsatzleitung')`) entgeht dem
- * zeilenbasierten Scan — neue Rollen-Logik muss bewusst durch den Helfer geführt werden.
+ * Bewusst NICHT gescannt: `system_rolle`-Vergleiche (einsatzfremde Admin-Gates), reine Anzeigen
+ * ohne Vergleich (`{einsatz.meine_rolle && <Tag>}`) und das Weiterreichen des Werts an den Server.
+ * Bekannte Grenze: ein aliasierter Vergleich (`const r = einsatz.meine_rolle; if (r === '…')`)
+ * entgeht dem zeilenbasierten Scan — neue Rechte-Logik muss bewusst durch den Helfer geführt werden.
  */
 
 // Alle Quelldateien als Rohtext (Vite): zeilenweiser Scan der Vergleichs-Stellen.
@@ -26,27 +29,72 @@ function istKommentarzeile(zeile: string): boolean {
   return t.startsWith('//') || t.startsWith('*') || t.startsWith('/*');
 }
 
-// Fängt `meine_rolle === '…'`, `meine_rolle !== '…'` (mit optionalem `?.`/Whitespace davor egal).
-const ROHER_VERGLEICH = /meine_rolle\s*[=!]==/;
+const ROLLENFELD = '(?:meine_rolle|einsatz_rolle)';
 
-describe('schreibrecht-Guard (LFH-234): keine rohen meine_rolle-Vergleiche außerhalb schreibrecht.ts', () => {
-  it('findet keinen Inline-Vergleich von meine_rolle', () => {
+/** Die Vergleichsformen, die der Guard fängt. */
+export const ROLLEN_VERGLEICHE: readonly RegExp[] = [
+  // `….meine_rolle === '…'`, `….einsatz_rolle !== x`
+  new RegExp(`${ROLLENFELD}\\s*[=!]==?`),
+  // `'…' === ….meine_rolle`
+  new RegExp(`[=!]==?\\s*[\\w.?]*${ROLLENFELD}\\b`),
+  // `switch (….meine_rolle)`
+  new RegExp(`switch\\s*\\([^)]*${ROLLENFELD}`),
+  // `[…].includes(….meine_rolle)`, `SET.has(m.einsatz_rolle)`
+  new RegExp(`\\.(?:includes|has|indexOf)\\([^)]*${ROLLENFELD}`),
+];
+
+/** Fundstellen einer Datei: `pfad:zeile  text`. */
+export function rollenVergleicheIn(pfad: string, inhalt: string): string[] {
+  const funde: string[] = [];
+  inhalt.split('\n').forEach((zeile, i) => {
+    if (istKommentarzeile(zeile)) return;
+    if (ROLLEN_VERGLEICHE.some((muster) => muster.test(zeile))) {
+      funde.push(`${pfad}:${i + 1}  ${zeile.trim()}`);
+    }
+  });
+  return funde;
+}
+
+describe('schreibrecht-Guard (LFH-234, LLH-2282): keine Rollenvergleiche außerhalb schreibrecht.ts', () => {
+  it('findet keinen Vergleich auf meine_rolle oder einsatz_rolle', () => {
     const verstoesse: string[] = [];
     for (const [pfad, inhalt] of Object.entries(dateien)) {
       if (pfad.endsWith('/einsatz/schreibrecht.ts')) continue; // Home der Wahrheitsquelle
       if (/\.test\.tsx?$/.test(pfad)) continue; // Tests pinnen Werte bewusst
       if (/\.generated\.tsx?$/.test(pfad)) continue; // Codegen
-      inhalt.split('\n').forEach((zeile, i) => {
-        if (istKommentarzeile(zeile)) return;
-        if (ROHER_VERGLEICH.test(zeile)) {
-          verstoesse.push(`${pfad}:${i + 1}  ${zeile.trim()}`);
-        }
-      });
+      verstoesse.push(...rollenVergleicheIn(pfad, inhalt));
     }
     expect(
       verstoesse,
-      `Rohe meine_rolle-Vergleiche gefunden — bitte schreibrecht.ts-Helfer nutzen ` +
-        `(darfImEinsatzSchreiben / darfEinsatzLeiten / istEinsatzLeitung / istBeobachter):\n${verstoesse.join('\n')}`,
+      `Rollenvergleiche gefunden — bitte die Rechte über schreibrecht.ts fragen ` +
+        `(hatRecht / darfImEinsatzSchreiben / darfZugriffVerwalten / …):\n${verstoesse.join('\n')}`,
     ).toEqual([]);
+  });
+
+  it('fängt jede Vergleichsform', () => {
+    const faelle = [
+      "if (einsatz.meine_rolle === 'einsatzleitung') {",
+      "const x = e?.meine_rolle !== 'beobachter';",
+      "return 'mitarbeit' === einsatz?.meine_rolle;",
+      'switch (einsatz.meine_rolle) {',
+      "['einsatzleitung', 'fuehrungspersonal'].includes(e.meine_rolle)",
+      'FUEHRUNG.has(mitglied.einsatz_rolle)',
+      "liste.some((m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv)",
+    ];
+    for (const zeile of faelle) {
+      expect(rollenVergleicheIn('/src/x.ts', zeile), zeile).toHaveLength(1);
+    }
+  });
+
+  it('lässt Anzeige und Weiterreichen durch', () => {
+    const faelle = [
+      '{e.meine_rolle && <Marke>{EINSATZ_ROLLE_LABELS[e.meine_rolle]}</Marke>}',
+      'setzeMitglied(mitglied.einsatzId, mitglied.benutzer_id, mitglied.einsatz_rolle, wert)',
+      'value={m.einsatz_rolle}',
+      '// meine_rolle === "einsatzleitung" im Kommentar',
+    ];
+    for (const zeile of faelle) {
+      expect(rollenVergleicheIn('/src/x.ts', zeile), zeile).toEqual([]);
+    }
   });
 });

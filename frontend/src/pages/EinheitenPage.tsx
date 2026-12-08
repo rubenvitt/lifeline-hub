@@ -356,7 +356,7 @@ export default function EinheitenPage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
 
   // Erst nach dem Laden weiterleiten: vorher ist „gibt es die Einheit?" nicht beantwortbar.
   if (deeplinkZiel != null && einheiten.some((e) => e.id === deeplinkZiel)) {
@@ -407,7 +407,9 @@ export default function EinheitenPage() {
       }
       hinweis={
         // Nur gesetzt, wenn er Inhalt hat: ein leerer Slot hielte Abstand frei.
-        darfSchreiben ? undefined : <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+        darfSchreiben ? undefined : (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'einheiten')} />
+        )
       }
     >
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Einheit" />

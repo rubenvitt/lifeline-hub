@@ -429,10 +429,11 @@ export default function UeberblickPage() {
 
   const einsatz = einsatzQ.data;
   /*
-   * Schreibwege hängen am Einsatz-Schreibrecht. Solange der Einsatz lädt: gesperrt, aber ohne
-   * Hinweis — ein beim Laden aufblitzender Grund wäre falsch.
+   * Schreibwege hängen am Einsatz-Schreibrecht, der Überblick als Ganzes am Schreibrecht in
+   * irgendeinem Modul (LLH-2282), jeder Weg dazu an seinem Zielmodul. Solange der Einsatz lädt:
+   * gesperrt, aber ohne Hinweis — ein beim Laden aufblitzender Grund wäre falsch.
    */
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, null);
   // Startliste (LLH-1815, Spec `ueberblick-startliste`): nur mit Schreibrecht am aktiven Einsatz
   // (nicht am Spiegel, `darfImEinsatzSchreiben`) und solange nicht ausgeblendet. Nur dann fragt die
   // Seite die jüngste Lagefeststellung ab (design.md, Risiken).
@@ -443,7 +444,7 @@ export default function UeberblickPage() {
     enabled: startlisteMoeglich && etbFrei,
   });
   // Ein ETB-Eintrag ist am Spiegel ein Antrag (LLH-1492, D13); Mitarbeit erfasst auch (LLH-1817).
-  const darfEtbErfassen = darfErfassungBeantragen(einsatz);
+  const darfEtbErfassen = darfErfassungBeantragen(einsatz, 'etb');
   // Daten nur aus freien Quellen: der Cache eines gesperrten Moduls kann einen Altstand tragen.
   const personal = personalFrei ? personalQ.data : undefined;
   const fahrzeuge = fahrzeugeFrei ? fahrzeugeQ.data : undefined;
@@ -838,7 +839,7 @@ export default function UeberblickPage() {
         }
       >
         {/* Der Körper wartet auf den Einsatz (LFH-629): ob über ihm der Rechtehinweis steht und ob
-            die Paneele eine Leeraktion tragen, hängt an `meine_rolle` und `status`. Davor
+            die Paneele eine Leeraktion tragen, hängt an `meine_rechte` und `status`. Davor
             aufgebaut, rückte der Hinweis für Beobachter alles um 79 px (CLS 0,156 auf 390 px).
             Ein erscheinender Körper verschiebt nichts; ein verschobener schon. Bis dahin steht
             NICHTS im Inhalt, auch kein „wird abgerufen“: jeder sichtbare Platzhalter rückte mit dem
@@ -1002,7 +1003,7 @@ export default function UeberblickPage() {
                           }
                           gesperrtText={GESPERRT}
                           leerAktion={
-                            darfSchreiben
+                            darfImEinsatzSchreiben(einsatz, 'einsatzabschnitte')
                               ? {
                                   label: 'Abschnitt anlegen',
                                   // Öffnet die Erfassung direkt (LLH-1815), nicht nur die Seite.

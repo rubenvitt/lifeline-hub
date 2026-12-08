@@ -16,6 +16,7 @@ import * as dateiSpeichern from '../components/dateiSpeichern';
 import { planungPfad } from '../routing/deeplinks';
 import { dichten } from '../theme/tokens';
 import PlanungPage from './PlanungPage';
+import { rechteFuer } from '../test/rechte';
 
 /** Planungsseite der Vorplanung (LLH-1586, Spec `vorplanung`). */
 
@@ -685,6 +686,7 @@ describe('PlanungPage (LLH-1586)', () => {
               einsatzart: 'uebung',
               status: 'aktiv',
               meine_rolle: 'einsatzleitung',
+              meine_rechte: rechteFuer('einsatzleitung'),
             },
             {
               id: 8,
@@ -692,6 +694,7 @@ describe('PlanungPage (LLH-1586)', () => {
               bezeichnung: 'Nur lesen',
               status: 'aktiv',
               meine_rolle: 'beobachter',
+              meine_rechte: rechteFuer('beobachter'),
             },
             {
               id: 9,
@@ -699,6 +702,7 @@ describe('PlanungPage (LLH-1586)', () => {
               bezeichnung: 'Vorbei',
               status: 'abgeschlossen',
               meine_rolle: 'einsatzleitung',
+              meine_rechte: rechteFuer('einsatzleitung'),
             },
             {
               id: 10,
@@ -706,6 +710,7 @@ describe('PlanungPage (LLH-1586)', () => {
               bezeichnung: 'Fremde Organisation',
               status: 'aktiv',
               meine_rolle: 'fuehrungspersonal',
+              meine_rechte: rechteFuer('fuehrungspersonal'),
             },
           ]),
         ),

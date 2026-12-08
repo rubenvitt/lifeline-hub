@@ -23,6 +23,7 @@ import { spieleAlarmTon } from '../alarm/alarmTon';
 import { EINSATZKOPF_REFETCH_MS } from '../components/instrument';
 import { GROSS_BEZUG, grossMass } from '../components/grossbild';
 import { pruefeKachelGrenzen } from '../test/kachelWaechter';
+import { rechteFuer } from '../test/rechte';
 
 // Ob der Monitor einen Ton spielt, zeigt der Aufruf; jsdom hat kein Web-Audio.
 vi.mock('../alarm/alarmTon', async (original) => ({
@@ -99,7 +100,12 @@ function bereit(g: GeraetAnzeige = monitor) {
     meHandler({ ...benutzerFixture({ id: 51, anzeigename: 'Monitor Stab' }), geraet: g }),
     http.get('/api/incidents/7', () =>
       HttpResponse.json(
-        einsatzFixture({ id: 7, bezeichnung: 'Stadtfest', meine_rolle: 'beobachter' }),
+        einsatzFixture({
+          id: 7,
+          bezeichnung: 'Stadtfest',
+          meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
+        }),
       ),
     ),
     http.get('/api/incidents/7/situation-monitor', () => lagebildAntwort()),
@@ -227,6 +233,7 @@ describe('Lagemonitor — Großbild', () => {
             id: 7,
             bezeichnung: 'Stadtfest',
             meine_rolle: 'beobachter',
+            meine_rechte: rechteFuer('beobachter'),
             einsatzart: 'uebung',
           }),
         ),
@@ -269,6 +276,7 @@ describe('Lagemonitor — Großbild', () => {
                 id: 7,
                 bezeichnung: 'Stadtfest',
                 meine_rolle: 'beobachter',
+                meine_rechte: rechteFuer('beobachter'),
                 einsatzart: 'uebung',
               }),
             );

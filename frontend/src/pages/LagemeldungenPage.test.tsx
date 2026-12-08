@@ -12,6 +12,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { freigabenFixture } from '../test/fixtures';
 import { waehle } from '../test/auswahlListe';
 import { queueLeerenFuerTests, schreibaktionEinreihen } from '../offline/queue';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 // `useAuthOptional`: die Marke „berichtigt“ fragt, ob ein Gerät angemeldet ist (LLH-1382).
@@ -54,6 +55,7 @@ const einsatz = (meine_rolle: string) => ({
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
 });
 
 const lage = (over: Partial<LageMeldung> = {}): LageMeldung => ({
@@ -722,7 +724,7 @@ describe('LagemeldungenPage', () => {
       renderPage();
       await screen.findByText('Brücke gesperrt');
       expect(screen.getByText('Nur Ansicht')).toBeInTheDocument();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('ohne Schreibrecht in Meldungen')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Lagemeldung erfassen' })).toBeNull();
     });
 

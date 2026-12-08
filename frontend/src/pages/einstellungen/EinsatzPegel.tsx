@@ -36,7 +36,6 @@ import {
   wasserstandMeter,
 } from '../../pegel/pegelKennzahl';
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import PegelPrognoseModal from './PegelPrognoseModal';
 import { wiederherstellBody } from './pegelPrognoseKern';
@@ -234,6 +233,7 @@ export default function EinsatzPegel() {
     aendern.isPending || prognoseLoeschen.isPending || prognoseWiederherstellen.isPending;
   const pegelMenue: WeitereAktionen<PegelAnzeige> | undefined = darfImEinsatzSchreiben(
     daten.einsatz,
+    null,
   )
     ? {
         eintraege: (p) => {
@@ -304,7 +304,7 @@ export default function EinsatzPegel() {
   }
 
   const liste = pegelQ.data;
-  const darf = darfImEinsatzSchreiben(daten.einsatz);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, null);
   const laeuft =
     aendern.isPending || prognoseLoeschen.isPending || prognoseWiederherstellen.isPending;
   const voll = liste.length >= PEGEL_MAX;
@@ -331,7 +331,7 @@ export default function EinsatzPegel() {
       <SeitenHinweise
         fehler={aendern.error ?? prognoseLoeschen.error ?? prognoseWiederherstellen.error}
         rechteFehlt={daten.istAktiv && !darf}
-        rechteText={daten.rechteGrund(NUR_LEITUNG_FUEHRUNG)}
+        rechteText={daten.rechteGrund(null)}
       />
       <Formularpaneel
         titel="Maßgebliche Pegel"

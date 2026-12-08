@@ -16,6 +16,7 @@ import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { warteAufMenueFokus } from '../test/menue';
 import { AdresseSteht } from '../test/adresseSteht';
 import { einsatzKeys } from '../api/queryKeys';
+import { rechteFuer } from '../test/rechte';
 
 // Gewartet wird mit RTLs `waitFor` (5 s, `test/setup.ts`), nicht mit `vi.waitFor`: dessen Budget
 // steht fest auf 1 s, und unter Last kam der Einsatz später — „?neu=1 … NICHT für Beobachter“
@@ -29,9 +30,14 @@ const einsatzAktiv = {
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   org_id: 5,
 };
-const einsatzBeobachter = { ...einsatzAktiv, meine_rolle: 'beobachter' };
+const einsatzBeobachter = {
+  ...einsatzAktiv,
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+};
 
 function dokument(overrides: Record<string, unknown> = {}) {
   return {
@@ -307,7 +313,7 @@ describe('DokumentePage', () => {
     rendere(einsatzBeobachter, [dokument()]);
     await screen.findByRole('link', { name: 'Lageplan Nord' });
     expect(within(kopfAktionen()).getByRole('button', { name: 'Dokument ablegen' })).toBeDisabled();
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Dokumente')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Dokument Lageplan Nord entfernen' }),
     ).not.toBeInTheDocument();

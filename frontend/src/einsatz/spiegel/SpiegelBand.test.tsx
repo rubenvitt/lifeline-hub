@@ -9,6 +9,7 @@ import { benutzerFixture, einsatzFixture } from '../../test/fixtures';
 import { meHandler, server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
 import SpiegelBand from './SpiegelBand';
+import { rechteFuer } from '../../test/rechte';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -164,6 +165,7 @@ describe('SpiegelBand (LLH-1492, design.md D13)', () => {
       <SpiegelBand
         einsatz={einsatzFixture({
           meine_rolle: 'beobachter',
+          meine_rechte: rechteFuer('beobachter'),
           spiegel: spiegel({ beendet: true, antraege_ausstehend: 0, antraege_abgelehnt: 0 }),
           fuehrung: { fuehrend: false, bei: 'Hub Nord', epoche: 3, offen: false, beendet: true },
         })}
@@ -479,7 +481,11 @@ describe('SpiegelBand: nicht übernommene Erfassungen nachreichen (LLH-1646)', (
   it('als Beobachter nur lesen', async () => {
     mitBruchServer();
     const { liste } = await bruchAufklappen(
-      einsatzFixture({ meine_rolle: 'beobachter', spiegel: spiegel({ bruchstelle: 4 }) }),
+      einsatzFixture({
+        meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
+        spiegel: spiegel({ bruchstelle: 4 }),
+      }),
     );
     expect(within(liste).queryAllByRole('button')).toHaveLength(0);
   });

@@ -47,7 +47,9 @@ export default function EvakuierungPage() {
     queryFn: () => ladeEvakuierung(einsatzId),
     enabled: altBezirk == null,
   });
-  const darfSchreiben = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
+  const darfSchreiben = einsatzQuery.data
+    ? darfImEinsatzSchreiben(einsatzQuery.data, 'evakuierung')
+    : false;
   const bezirke = useMemo(() => evakuierungQuery.data?.bezirke ?? [], [evakuierungQuery.data]);
 
   const handlungen = useBezirkHandlungen({ einsatzId, bezirke, darfSchreiben });
@@ -106,7 +108,7 @@ export default function EvakuierungPage() {
       hinweis={
         <SeitenHinweise
           rechteFehlt={!darfSchreiben}
-          rechteText={einsatzRechteGrund(einsatz)}
+          rechteText={einsatzRechteGrund(einsatz, 'evakuierung')}
           fehler={handlungen.ruecknahmeFehler}
           fehlerTitel="Meldung konnte nicht zurückgenommen werden"
         />
@@ -130,7 +132,7 @@ export default function EvakuierungPage() {
             ladend={ladend}
             darfSchreiben={darfSchreiben}
             // „Stand melden“ am Spiegel als Antrag (LLH-1492, D13).
-            darfMelden={darfBeantragen(einsatz)}
+            darfMelden={darfBeantragen(einsatz, 'evakuierung')}
             onStandMelden={handlungen.oeffneStand}
             onAktion={handlungen.bezirkAktion}
           />

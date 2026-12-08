@@ -312,7 +312,7 @@ export default function SchaedenDetailPage() {
   );
   const orgId = einsatz.org_id ?? 0;
 
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'schaeden');
   const kennung = schadenRegistrierAnzeige(s.registrier_nr);
 
   // Ohne Schreibrecht, am stornierten Schaden und während der Bearbeitung trägt der Kopf nichts.

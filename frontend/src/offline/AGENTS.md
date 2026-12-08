@@ -471,10 +471,11 @@ Gilt für `einsatz/spiegel/`, `api/antragEreignis.ts`, `api/spiegelAntraege.ts`,
   trägt die Warteschlange, und ein alter Stand von der Platte zeigte „ausstehend“, was längst
   übernommen oder abgelehnt ist. Live hängt er am Ereignis `einsatz` und damit am Vollabgleich nach
   `lagged`, den der Spiegel je übernommener Lieferung meldet.
-- **Schreibrecht:** am Spiegel liefern `darfImEinsatzSchreiben`, `darfEinsatzLeiten`,
-  `darfEinsatzVerwalten` und `darfModuleVerwalten` `false` (`einsatz/schreibrecht.ts`); die
-  Erfassungsorte fragen `darfBeantragen`, Bearbeiten und Löschen bleiben gesperrt. Den Grund nennt
-  `einsatzRechteGrund(einsatz)` („Spiegel von …“). Anhänge am ETB-Eintrag gehen am Spiegel nicht
+- **Schreibrecht:** am Spiegel liefern `darfImEinsatzSchreiben`, `darfLeitungsaktion`,
+  `darfZugriffVerwalten`, `darfEinsatzVerwalten` und `darfModuleVerwalten` `false`
+  (`einsatz/schreibrecht.ts`); die Erfassungsorte fragen `darfBeantragen(einsatz, modul)`,
+  Bearbeiten und Löschen bleiben gesperrt. Den Grund nennt `einsatzRechteGrund(einsatz, modul)`
+  („Spiegel von …“). Anhänge am ETB-Eintrag gehen am Spiegel nicht
   (400), der Knopf fehlt dort.
 - **Inhalte auf Abruf:** fehlt am Spiegel der Inhalt eines Anhangs, Kartenhintergrunds oder
   UHS-Plans, antwortet der Server 409 mit `ANHANG_WIRD_GEHOLT_TEXT` (`api/anhangAbruf.ts`, kein

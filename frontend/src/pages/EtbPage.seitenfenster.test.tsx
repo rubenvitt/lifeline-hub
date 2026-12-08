@@ -13,6 +13,7 @@ import { queueLeerenFuerTests } from '../offline/queue';
 import { SCHLUESSEL_ETB_STANDARD_RUFNAME } from '../etb/standardRufname';
 import type { EtbEintragAnzeige } from '../api/types';
 import EtbPage from './EtbPage';
+import { rechteFuer } from '../test/rechte';
 
 // Geprüft wird das Blättern, nicht der Satz: ein Klartext-Ersatz hält tausende gerenderte Zeilen
 // in jsdom unter der Testzeit. Das echte `Markdown` deckt `EtbPage.test.tsx` ab.
@@ -117,6 +118,7 @@ function setup(route: string) {
         abgeschlossen_at: null,
         abgeschlossen_von: null,
         meine_rolle: 'einsatzleitung',
+        meine_rechte: rechteFuer('einsatzleitung'),
       }),
     ),
     tagebuch(),

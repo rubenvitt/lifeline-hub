@@ -1623,7 +1623,7 @@ export default function LagekartePage() {
   const anlageGrund = rahmenEinsatz
     ? anlageSperrGrund({
         einsatz: rahmenEinsatz,
-        darfSchreiben: darfImEinsatzSchreiben(rahmenEinsatz),
+        darfSchreiben: darfImEinsatzSchreiben(rahmenEinsatz, 'lagekarte'),
         ohneVerbindung,
         lageberichte: freigabeStand(lageberichteFreigabe),
         befehle: freigabeStand(befehleFreigabe),

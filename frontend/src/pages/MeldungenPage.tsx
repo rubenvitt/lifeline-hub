@@ -12,7 +12,7 @@ import {
   darfErfassungBeantragen,
   darfImEinsatzSchreiben,
   darfMeldungKorrigieren,
-  istMitarbeit,
+  nurErfassen,
 } from '../einsatz/schreibrecht';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
@@ -265,7 +265,8 @@ export default function MeldungenPage() {
   // (`useLinkAuftrag`, LLH-1558). Das Recht ist das des Kopf-Knopfs (`darfErfassungBeantragen`).
   const [searchParams] = useSearchParams();
   const neuAuftrag = useLinkAuftrag();
-  const darfMeldenRoh = einsatzQuery.data != null && darfErfassungBeantragen(einsatzQuery.data);
+  const darfMeldenRoh =
+    einsatzQuery.data != null && darfErfassungBeantragen(einsatzQuery.data, 'meldungen');
   useEffect(() => {
     if (searchParams.get('neu') !== '1') return;
     if (neuAuftrag.verbraucht()) return;
@@ -864,7 +865,7 @@ export default function MeldungenPage() {
   );
   const einheitenSchreiben =
     einsatzQuery.data != null &&
-    darfImEinsatzSchreiben(einsatzQuery.data) &&
+    darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten') &&
     !sprungGesperrt('einheiten');
   const einheitenSprung = !sprungGesperrt('einheiten');
   const fahrzeugeOffen = !sprungGesperrt('fahrzeuge');
@@ -910,9 +911,9 @@ export default function MeldungenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'meldungen');
   // „Meldung erfassen“ am Spiegel als Antrag (LLH-1492, D13); die Karten bleiben gesperrt.
-  const darfMelden = darfErfassungBeantragen(einsatz);
+  const darfMelden = darfErfassungBeantragen(einsatz, 'meldungen');
 
   const lageSpeicherung = imEinsatz(lageMutation);
   const auftragSpeicherung = imEinsatz(auftragMutation);
@@ -921,7 +922,7 @@ export default function MeldungenPage() {
 
   // Mitarbeit (LLH-1817) erfasst Meldungen ohne Lagemeldung und korrigiert nur eigene, die nicht in
   // der Lage stehen; alles andere an der Karte bleibt bei `darfSchreiben`.
-  const ohneLagemeldungsart = istMitarbeit(einsatz);
+  const ohneLagemeldungsart = nurErfassen(einsatz, 'meldungen');
   const listenProps = {
     einsatzId,
     darfSchreiben,

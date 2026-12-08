@@ -19,11 +19,21 @@ import { einsatzKeys } from '../api/queryKeys';
 import { gewaehlteOptionen, waehle } from '../test/auswahlListe';
 import { listeQualifikationen } from '../api/qualifikationen';
 import { offenesMenue, waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as ModulFreigaben | undefined }));
 vi.mock('../api/einsaetze', () => ({
@@ -191,6 +201,7 @@ describe('AbloesungPage (LFH-635)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     // Server-Ordnung: nach Fälligkeit — die Seite zeigt sie unverändert.
     listeAbloesungen.mockImplementation((_e: number, status: string) =>
@@ -405,10 +416,14 @@ describe('AbloesungPage (LFH-635)', () => {
   });
 
   it('ohne Schreibrecht: Grund im Kopf, Primäraktion gesperrt, keine Kartenaktionen', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findAllByRole('article');
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Ablösung')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Schicht beginnen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Ablösung vollziehen' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Aktionen zu/ })).toBeNull();
@@ -1189,6 +1204,7 @@ describe('AbloesungPage — Rücknahme abgelehnt (LFH-1077)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     listeEinheitenPerioden.mockResolvedValue([]);
     listeAbloesungVorgaben.mockResolvedValue([]);
@@ -1348,6 +1364,7 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     laufendLiefert([traeger()]);
     listeEinheitenPerioden.mockResolvedValue([offen(11, 300), offen(12, 90, 60), offen(13, 300)]);
@@ -1448,7 +1465,11 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
   });
 
   it('ohne Schreibrecht: die Zeilen tragen keinen Knopf', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await waitFor(() => expect(segment(/^Ohne Schicht/)).toHaveTextContent('(1)'));
     await userEvent.click(segment(/^Ohne Schicht/));
@@ -1473,7 +1494,11 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
   });
 
   it('Beobachter ohne Freigabe der Einheiten: der Grund steht sichtbar, ohne Abruf (LLH-1462)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     freigaben.wert = freigabenFixture({ einheiten: { zugriff: false } });
     vi.mocked(listeEinheiten).mockClear();
     renderPage();
@@ -1615,6 +1640,7 @@ describe('AbloesungPage — Hinweise an der Karte und Sprung zur Schicht (LLH-11
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     einheiten.wert = undefined;
     laufendLiefert([geplant(), schicht({ id: 2, faellig_at: inMinuten(120) })]);
@@ -1925,6 +1951,7 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
       bezeichnung: 'Stadtfest',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       einsatzart: 'sanitaetsdienst',
       begonnen_at: inMinuten(-120),
     } as typeof einsatz.wert;
@@ -1991,6 +2018,7 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
       bezeichnung: 'ÜBUNG – Stadtfest',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       einsatzart: 'uebung',
       begonnen_at: inMinuten(-120),
     } as typeof einsatz.wert;
@@ -2058,6 +2086,7 @@ describe('AbloesungPage — Schichtplan (LLH-1554)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     renderPage('/einsaetze/1/abloesung?ansicht=plan');
     expect(await screen.findByRole('region', { name: 'Schichtplan' })).toBeInTheDocument();
@@ -2209,6 +2238,7 @@ describe('AbloesungPage — Helfer im Schichtplan (Change y106s29r, Spec kraefte
       bezeichnung: 'Stadtfest',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       einsatzart: 'sanitaetsdienst',
       begonnen_at: inMinuten(-120),
     } as typeof einsatz.wert;
@@ -2313,7 +2343,11 @@ describe('AbloesungPage — Helfer im Schichtplan (Change y106s29r, Spec kraefte
   });
 
   it('ohne Schreibrecht am Einsatz lässt die Helferliste nur lesen', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     fetchSchichtplan.mockResolvedValue({
       ...PLAN,
       helfer: [{ id: 33, name: 'Ole Lesend', qualifikationen: [] }],

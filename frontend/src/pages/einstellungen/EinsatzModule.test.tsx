@@ -44,6 +44,7 @@ import {
 } from '../../api/einsaetze';
 import { ladeOrgModulEinstellungen } from '../../api/orgEinstellungen';
 import { ApiError } from '../../api/client';
+import { rechteFuer } from '../../test/rechte';
 
 const EINSTELLUNGEN = { einsatz_id: 1, org_defaults: { org_id: 1 } };
 
@@ -63,6 +64,7 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(EINSTELLUNGEN as never);
     vi.mocked(ladeModulOverrides).mockResolvedValue({});
@@ -192,13 +194,14 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'fuehrungspersonal',
+      meine_rechte: rechteFuer('fuehrungspersonal'),
     } as never);
 
     rendern();
 
     await waitFor(() =>
       expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
-        'Nur Ansicht nur Einsatzleitung oder System-Admin der Organisation',
+        'Nur Ansicht ohne Recht „Module ein- und ausblenden“',
       ),
     );
     expect(screen.getByRole('switch', { name: 'Sichtbar: ETB' })).toBeDisabled();
@@ -211,6 +214,7 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       spiegel: {
         gegenstelle: 'ELW 1',
         beendet: false,
@@ -238,12 +242,13 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: null,
+      meine_rechte: [],
     } as never);
 
     rendern();
 
     expect(await screen.findByRole('switch', { name: 'Sichtbar: ETB' })).toBeEnabled();
-    expect(screen.queryByText('nur Einsatzleitung oder System-Admin der Organisation')).toBeNull();
+    expect(screen.queryByText('ohne Recht „Module ein- und ausblenden“')).toBeNull();
   });
 
   it('sperrt den Admin einer fremden Org ohne Mitgliedschaft', async () => {
@@ -254,13 +259,14 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: null,
+      meine_rechte: [],
     } as never);
 
     rendern();
 
     await waitFor(() =>
       expect(document.querySelector('[data-lfh="rechte-hinweis"]')?.textContent).toBe(
-        'Nur Ansicht nur Einsatzleitung oder System-Admin der Organisation',
+        'Nur Ansicht ohne Recht „Module ein- und ausblenden“',
       ),
     );
     expect(screen.getByRole('switch', { name: 'Sichtbar: ETB' })).toBeDisabled();
@@ -274,14 +280,13 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'fuehrungspersonal',
+      meine_rechte: rechteFuer('fuehrungspersonal'),
     } as never);
 
     rendern();
 
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
-    expect(
-      within(zeile).getByText('nur Einsatzleitung oder System-Admin der Organisation'),
-    ).toBeInTheDocument();
+    expect(within(zeile).getByText('ohne Recht „Module ein- und ausblenden“')).toBeInTheDocument();
   });
 
   // LLH-1675: Am Spiegel trägt auch jede gesperrte Zeile die führende Instanz.
@@ -291,6 +296,7 @@ describe('EinsatzModule', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
       spiegel: {
         gegenstelle: 'ELW 1',
         beendet: false,
@@ -304,28 +310,25 @@ describe('EinsatzModule', () => {
 
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
     expect(within(zeile).getByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(
-      within(zeile).queryByText('nur Einsatzleitung oder System-Admin der Organisation'),
-    ).toBeNull();
+    expect(within(zeile).queryByText('ohne Recht „Module ein- und ausblenden“')).toBeNull();
   });
 
-  // `darfEinsatzLeiten` verlangt einen aktiven Einsatz; ein abgeschlossener sperrt auch die
-  // Einsatzleitung. Ein Rollenwort widerspräche dort dem Seitenkopf.
+  // `darfModuleVerwalten` verlangt einen aktiven Einsatz; ein abgeschlossener sperrt auch die
+  // Einsatzleitung. Ein Rechte-Grund widerspräche dort dem Seitenkopf.
   it('nennt im abgeschlossenen Einsatz den Abschluss, nicht die Rolle', async () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       id: 1,
       bezeichnung: 'Lage',
       status: 'abgeschlossen',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
 
     rendern();
 
     const zeile = (await screen.findByText('ETB')).closest('[data-modul-zeile]') as HTMLElement;
     expect(within(zeile).getByText('Einsatz abgeschlossen')).toBeInTheDocument();
-    expect(
-      within(zeile).queryByText('nur Einsatzleitung oder System-Admin der Organisation'),
-    ).toBeNull();
+    expect(within(zeile).queryByText('ohne Recht „Module ein- und ausblenden“')).toBeNull();
   });
 
   it('zeigt bei nicht ladbaren Overrides KEINE Liste — sonst loegen die Bestandswerte', async () => {
@@ -378,6 +381,7 @@ describe('EinsatzModule · Gruppierung und Filter (LFH-346)', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(EINSTELLUNGEN as never);
     vi.mocked(ladeModulOverrides).mockResolvedValue({});
@@ -420,6 +424,7 @@ describe('EinsatzModule · Herkunft der Sichtbarkeit (LLH-1179)', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(EINSTELLUNGEN as never);
     vi.mocked(ladeModulOverrides).mockResolvedValue({});
@@ -608,6 +613,7 @@ describe('EinsatzModule · Einsatzleitung ohne Org-Rolle (LLH-1183)', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as never);
     vi.mocked(ladeEinstellungen).mockResolvedValue(EINSTELLUNGEN as never);
     vi.mocked(setzeModulOverride).mockResolvedValue({} as never);

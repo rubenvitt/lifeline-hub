@@ -11,6 +11,7 @@ import type { Nachforderung } from '../api/types';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Gemerktes Rendern der Nachforderungen (LFH-949, D7): ein Live-Ereignis mit einer geänderten
@@ -35,6 +36,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeModulFreigaben: () => Promise.resolve(freigabenFixture()),
 }));

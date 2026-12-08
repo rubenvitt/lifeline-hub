@@ -46,6 +46,7 @@ import type {
   MitgliedAnzeige,
   Sprechgruppe,
 } from '../api/types';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -74,6 +75,7 @@ const EINSATZ = {
   bezeichnung: 'Hochwasser Nord',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 const S2: KommunikationsStelle = {
@@ -181,7 +183,7 @@ const MITGLIEDER: MitgliedAnzeige[] = [
     anzeigename: 'Erika Muster',
     benutzername: 'erika',
     einsatz_rolle: 'fuehrungspersonal',
-    rechte: [],
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-10-01T10:00:00',
     aktiv: true,
     fuehrungsfunktion: 's2',
@@ -574,7 +576,11 @@ describe('KommunikationsplanPage — Sperre des Fernmeldewesens', () => {
 
 describe('KommunikationsplanPage — Schreibrecht und Netz', () => {
   it('Beobachter: keine Aktionsspalte, kein „Stelle hinzufügen“', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     const { container } = setup();
     await screen.findByText('Polizei PI Nord');
     expect(screen.queryByRole('button', { name: 'Stelle hinzufügen' })).toBeNull();
@@ -925,7 +931,11 @@ describe('KommunikationsplanPage — Katalog „Externe Stellen“ (LLH-1165)', 
   });
 
   it('Beobachter: kein Vorschlag in der Lücke', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     setup();
     await screen.findByText('Leitstelle: keine Verbindung erfasst');
     await waitFor(() => expect(fetchExterneStellen).toHaveBeenCalled());

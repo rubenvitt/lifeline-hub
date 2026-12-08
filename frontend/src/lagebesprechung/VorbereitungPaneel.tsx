@@ -61,7 +61,7 @@ export default function VorbereitungPaneel({
   // (Freigabe vom Server; solange sie fehlt, gilt das Modul als nicht frei).
   // Solange eine Quelle lädt, stünde „lädt" im Bericht — der Knopf ist dann gesperrt.
   const darfUebernehmen =
-    darfImEinsatzSchreiben(einsatz) && istKeyFreigegeben('lageberichte', freigaben);
+    darfImEinsatzSchreiben(einsatz, 'lageberichte') && istKeyFreigegeben('lageberichte', freigaben);
 
   const uebernehmen = useMutation({
     mutationFn: async () => {

@@ -8,6 +8,7 @@ import { EINSATZ_KEYS } from '../api/queryKeys';
 import type { PersonDetail } from '../api/types';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
 import PersonDruckPage from './PersonDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Druckansicht einer Person (LLH-1120, Spec `druck-dokumente`, „Druckansicht einer Person“):
@@ -20,6 +21,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0005',
   status: 'aktiv',
   meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
 };
 
 function person(teil: Partial<PersonDetail> = {}): PersonDetail {

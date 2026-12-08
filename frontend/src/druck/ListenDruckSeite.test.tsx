@@ -7,6 +7,7 @@ import { server } from '../test/server';
 import { renderMitProviders } from '../test/utils';
 import { ApiError } from '../api/client';
 import ListenDruckSeite, { type ListenDruckAbfrage } from './ListenDruckSeite';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Seitenrahmen der Modul-Listen-Druckansichten (LFH-727, design.md D3): eine Druckwurzel, Drucken
@@ -19,6 +20,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 function abfrage(over: Partial<ListenDruckAbfrage> = {}): ListenDruckAbfrage {

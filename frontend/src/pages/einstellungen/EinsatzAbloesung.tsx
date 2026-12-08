@@ -13,7 +13,6 @@ import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext
 import SchichtmodellModal from '../../abloesung/SchichtmodellModal';
 import { formatRegel } from '../../abloesung/schichtmodellText';
 import { Datenfeld, Datenraster, Formularpaneel, useRollen } from '../../components/instrument';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { Select } from '../../components/Select';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
@@ -55,7 +54,7 @@ export default function EinsatzAbloesung() {
   const { token } = useRollen();
   const { konventionen } = useAnzeigeKonventionen();
   const daten = useEinstellungenDaten(einsatzId);
-  const darf = darfImEinsatzSchreiben(daten.einsatz);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, 'abloesung');
   const auswahlId = useId();
   const [auswahl, setAuswahl] = useState<number | null>(null);
   const [eigeneOffen, setEigeneOffen] = useState(false);
@@ -153,7 +152,7 @@ export default function EinsatzAbloesung() {
         fehlerTitel="Vorgabe nicht geändert"
         fehlerFallback="Ändern fehlgeschlagen"
         rechteFehlt={daten.istAktiv && !darf}
-        rechteText={daten.rechteGrund(NUR_LEITUNG_FUEHRUNG)}
+        rechteText={daten.rechteGrund('abloesung')}
       />
       <Formularpaneel
         titel="Schichtmodell des Einsatzes"

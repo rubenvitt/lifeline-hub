@@ -174,6 +174,52 @@ export const kategorien: Kategorie[] = [
   },
 ];
 
+/**
+ * Schlüssel aller Module in Registry-Reihenfolge, Spiegel von `MODUL_KEYS` im Backend
+ * (`src/einsatz/modul.rs`; beide gepinnt in `modulRegistry.test.ts`). Nur für den Typ
+ * {@link ModulKey}: wer ein Modulrecht fragt (`einsatz/schreibrecht.ts`), nennt das Modul so, dass
+ * der Compiler einen Tippfehler findet.
+ */
+export const MODUL_KEYS = [
+  'ueberblick',
+  'etb',
+  'einsatzdaten',
+  'einsatzabschnitte',
+  'auftraege',
+  'lagebesprechung',
+  'dokumente',
+  'kraefteuebersicht',
+  'einheiten',
+  'personal',
+  'fahrzeuge',
+  'material',
+  'verpflegung',
+  'bereitstellungsraeume',
+  'nachforderungen',
+  'abloesung',
+  'personen',
+  'unfallhilfsstellen',
+  'evakuierung',
+  'betreuung',
+  'tiere',
+  'schaeden',
+  'lage-dashboard',
+  'lagekarte',
+  'lageberichte',
+  'gefahrenzonen',
+  'wetter-pegel',
+  'lagemeldungen',
+  'chat',
+  'erinnerungen',
+  'meldungen',
+  'fernmeldewesen',
+  'infotelefon',
+  'einsatz-einstellungen',
+] as const;
+
+/** Schlüssel eines Moduls der Registry. */
+export type ModulKey = (typeof MODUL_KEYS)[number];
+
 export const modulRegistry: ModulEintrag[] = [
   // Führung — der Überblick ist die Startseite eines Einsatzes; Aufträge/Befehle stehen hier,
   // weil Anordnungen ein Führungsmittel sind, kein Nachrichtenkanal.

@@ -17,6 +17,7 @@ import { FakeEventSource } from '../test/eventSource';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
 import { cssForm } from '../test/cssForm';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Seite „Lagebesprechung“ (LLH-1111): Termin, Vorbereitung (LFH-550), Abschluss und Verlauf — aus
@@ -35,6 +36,7 @@ const einsatz = (over: object = {}) => ({
   bezeichnung: 'Lage',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
   meine_sachgebiete: [],
   org_id: 5,
   begonnen_at: '2026-06-11 05:00:00',
@@ -329,7 +331,7 @@ describe('LagebesprechungPage · ohne Netz nicht geladen ist nicht leer (LLH-237
 describe('LagebesprechungPage · Rechte', () => {
   it('Beobachter sieht Termin, Vorbereitung und Verlauf; Primäraktion und Schnellwahl gesperrt', async () => {
     rendere({
-      einsatzObj: einsatz({ meine_rolle: 'beobachter' }),
+      einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
       stand: zweiStand,
       verlauf: ZWEI_VERLAUF,
     });
@@ -386,7 +388,9 @@ describe('LagebesprechungPage · Kopfaktion „Lagebesprechung abschließen"', (
   });
 
   it('ist als Beobachter gesperrt statt versteckt, der Hinweis nennt den Grund', async () => {
-    rendere({ einsatzObj: einsatz({ meine_rolle: 'beobachter' }) });
+    rendere({
+      einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+    });
     expect(await screen.findByText('Nur Ansicht')).toBeInTheDocument();
     expect(await kopfaktion()).toBeDisabled();
     expect(primaerImKopf()).toBe(1);
@@ -489,7 +493,7 @@ describe('LagebesprechungPage · ?neu=1 (Schnellaktion)', () => {
 
   it('öffnet als Beobachter keine Maske, räumt den Parameter aber trotzdem', async () => {
     rendere({
-      einsatzObj: einsatz({ meine_rolle: 'beobachter' }),
+      einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
       route: '/einsaetze/1/lagebesprechung?neu=1',
     });
     // Positiv zuerst: der Leser ist gelaufen. Sonst wäre das `null` unten trivial.
@@ -511,7 +515,11 @@ describe('LagebesprechungPage · ?neu=1 (Schnellaktion)', () => {
     await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
 
     server.use(
-      http.get('/api/incidents/1', () => HttpResponse.json(einsatz({ meine_rolle: 'beobachter' }))),
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(
+          einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+        ),
+      ),
     );
     await act(() => client.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) }));
     expect(await screen.findByText('Nur Ansicht')).toBeInTheDocument();
@@ -770,7 +778,9 @@ describe('LagebesprechungPage · Vorbereitung der Lagebesprechung (LFH-550)', ()
   });
 
   it('ohne Schreibrecht: Lagestand ja, Übernahme nein', async () => {
-    rendere({ einsatzObj: einsatz({ meine_rolle: 'beobachter' }) });
+    rendere({
+      einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+    });
     const p = await paneel();
     await waitFor(() => expect(zeile(p, 'auftraege')).toHaveTextContent('5'));
     expect(within(p).queryByRole('button', { name: /In Lagebericht übernehmen/ })).toBeNull();
@@ -808,7 +818,7 @@ describe('LagebesprechungPage · Großbild (LLH-1747, Spec `grossbild-ansicht`)'
 
   it('bietet „Großbild“ auch ohne Schreibrecht an, öffnet und schließt es', async () => {
     rendere({
-      einsatzObj: einsatz({ meine_rolle: 'beobachter' }),
+      einsatzObj: einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
       stand: zweiStand,
       verlauf: ZWEI_VERLAUF,
     });

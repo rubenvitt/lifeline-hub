@@ -13,6 +13,7 @@ import { AnzeigeKonventionenProvider } from '../../anzeige/AnzeigeKonventionenCo
 import { QueryClient } from '@tanstack/react-query';
 import { einsatzKeys } from '../../api/queryKeys';
 import EinsatzPegel, { stationenAus, stationsLabel, verschiebe, wendeAn } from './EinsatzPegel';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Sektion „Pegel": Sofort-Speichern wie die Modul-Liste, keine Speicher-Leiste — Begründung im
@@ -36,6 +37,7 @@ const einsatz = (meine_rolle = 'einsatzleitung', spiegel: unknown = null) => ({
   bezeichnung: 'Hochwasser Weser',
   status: 'aktiv',
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   spiegel,
 });
 
@@ -452,7 +454,7 @@ describe('EinsatzPegel', () => {
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
     aufbau.rolle = 'beobachter';
     await client.invalidateQueries({ queryKey: einsatzKeys.einsatz(1) });
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -521,7 +523,7 @@ describe('EinsatzPegel', () => {
     stelleBereit({ rolle: 'beobachter' });
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Station wählen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
@@ -533,7 +535,7 @@ describe('EinsatzPegel', () => {
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
     expect(await screen.findByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   });
 
@@ -542,12 +544,12 @@ describe('EinsatzPegel', () => {
     server.use(
       meHandler(adminFixture({ org_id: 1 })),
       http.get('/api/incidents/1', () =>
-        HttpResponse.json({ ...einsatz(), org_id: 1, meine_rolle: null }),
+        HttpResponse.json({ ...einsatz(), org_id: 1, meine_rolle: null, meine_rechte: [] }),
       ),
     );
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(await screen.findByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(await screen.findByText('ohne Schreibrecht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Aktionen zu Pegel/ })).toBeNull();
   });
@@ -556,7 +558,7 @@ describe('EinsatzPegel', () => {
     stelleBereit();
     rendern();
     await waitFor(() => expect(zeilentitel()).toHaveLength(2));
-    expect(screen.queryByText('nur Einsatzleitung und Führungspersonal')).toBeNull();
+    expect(screen.queryByText('ohne Schreibrecht')).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Aktionen zu Pegel/ })).toHaveLength(2);
   });
 

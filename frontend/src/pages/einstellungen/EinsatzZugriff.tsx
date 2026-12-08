@@ -6,9 +6,12 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { useAuth } from '../../auth/AuthContext';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
-import { NUR_LEITUNG } from '../../components/nurAnsicht';
 import { useRollen } from '../../components/instrument';
-import { darfEinsatzLeiten, darfEinsatzleitungBestimmen } from '../../einsatz/schreibrecht';
+import {
+  darfEinsatzleitungBestimmen,
+  darfZugriffVerwalten,
+  mitgliedVerwaltetZugriff,
+} from '../../einsatz/schreibrecht';
 import EinsatzleitungBestimmen from './EinsatzleitungBestimmen';
 import MitgliederAbschnitt from '../MitgliederAbschnitt';
 import { useEinstellungenAuftrag, useEinstellungenDaten } from '../EinsatzEinstellungenPage';
@@ -18,14 +21,14 @@ import { useEinstellungenAuftrag, useEinstellungenDaten } from '../EinsatzEinste
  * Spec `einsatz-zugriff`). Bis dahin ein Paneel der Einsatzdaten; wer in den Einsatz darf, ist
  * Verwaltung wie die Gerätekopplung und hat dieselbe Rechtegrenze.
  *
- * Die Rechte sind die des Paneels: bedienen darf die Einsatzleitung eines laufenden Einsatzes
- * (`darfEinsatzLeiten`, ohne Admin-Zweig wie der Server); das deckt auch die Führungsstelle je
- * Person, denn `mitglied_setzen` fordert dieselbe Einsatzrolle. Alle anderen lesen die Liste mit
+ * Die Rechte sind die des Paneels: bedienen darf, wer den Zugriff eines laufenden Einsatzes
+ * verwaltet (`darfZugriffVerwalten`, `incident:members`, ohne Admin-Zweig wie der Server); das
+ * deckt auch die Führungsstelle je Person, denn `mitglied_setzen` fordert dasselbe Recht. Alle anderen lesen die Liste mit
  * dem Grund. Am abgeschlossenen Einsatz steht „Einsatz abgeschlossen“ schon über den Reitern.
  *
  * Der Auftrag der Schnellaktion „Mitglied aufnehmen“ (`?neu=1`, LFH-1170) öffnet die
  * Personenauswahl einmal, beim Einhängen; danach räumt die Sektion ihn aus der Adresse. Ohne
- * Leitungsrecht gibt es keine Auswahl, der Auftrag verfällt ebenso.
+ * dieses Recht gibt es keine Auswahl, der Auftrag verfällt ebenso.
  */
 export default function EinsatzZugriff() {
   const { id } = useParams();
@@ -40,10 +43,11 @@ export default function EinsatzZugriff() {
     queryKey: einsatzKeys.mitglieder(einsatzId),
     queryFn: () => ladeMitglieder(einsatzId),
   });
-  // LLH-2198: ohne aktive Einsatzleitung bestimmt der Admin der Einsatz-Org eine (Rückweg).
+  // LLH-2198: verwaltet keine aktive Person den Zugriff (`incident:members`, LLH-2282), bestimmt
+  // der Admin der Einsatz-Org eine Einsatzleitung (Rückweg).
   const ohneAktiveLeitung =
     mitgliederQuery.isSuccess &&
-    !mitgliederQuery.data.some((m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv);
+    !mitgliederQuery.data.some((m) => mitgliedVerwaltetZugriff(m) && m.aktiv);
 
   // Erst räumen, wenn die Auswahl mit dem Auftrag eingehängt ist: vorher stünde die Sektion noch
   // im Laden, und der Auftrag wäre weg, bevor er wirkt.
@@ -55,7 +59,7 @@ export default function EinsatzZugriff() {
   if (!daten.einsatz) {
     return <SeitenFehler text="Zugriff nicht ladbar" onWiederholen={daten.neuLaden} />;
   }
-  const darfVerwalten = darfEinsatzLeiten(daten.einsatz);
+  const darfVerwalten = darfZugriffVerwalten(daten.einsatz);
   const zeigeBestimmen =
     ohneAktiveLeitung && darfEinsatzleitungBestimmen(daten.einsatz, benutzer ?? null);
 
@@ -68,7 +72,7 @@ export default function EinsatzZugriff() {
       )}
       {daten.istAktiv && !darfVerwalten && (
         <div style={{ marginBottom: token.margin }}>
-          <RechteHinweis sichtbar text={daten.rechteGrund(NUR_LEITUNG)} />
+          <RechteHinweis sichtbar text={daten.rechteGrund('incident:members')} />
         </div>
       )}
       <MitgliederAbschnitt

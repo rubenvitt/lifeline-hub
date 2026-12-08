@@ -15,9 +15,19 @@ import {
   EVAKUIERUNG_BEZIRK_NOTIZ_MAX,
   EVAKUIERUNG_BEZIRK_SAMMELSTELLE_MAX,
 } from '../api/eingabegrenzen';
+import { rechteFuer } from '../test/rechte';
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
 }));
 const freigaben = vi.hoisted(() => ({ wert: undefined as unknown }));
 vi.mock('../api/einsaetze', () => ({
@@ -167,6 +177,7 @@ describe('EvakuierungsbezirkPage (LLH-1076)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     freigaben.wert = freigabenFixture();
     api.ladeEvakuierung.mockResolvedValue({
@@ -590,11 +601,15 @@ describe('EvakuierungsbezirkPage (LLH-1076)', () => {
 
   describe('Rechte und Kennung', () => {
     it('Beobachter: alles lesbar, kein Kopf-Plan, Grund im Hinweis, der Sprung bleibt', async () => {
-      einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+      einsatz.wert = {
+        ...einsatz.wert,
+        meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
+      };
       api.ladeEvakuierung.mockResolvedValue({ bezirke: [{ ...UFER, flaechen: 1 }] });
       renderSeite();
       await titel();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('ohne Schreibrecht in Evakuierung')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Stand melden' })).toBeNull();
       expect(screen.queryByRole('button', { name: kopfAusloeser })).toBeNull();
       expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();

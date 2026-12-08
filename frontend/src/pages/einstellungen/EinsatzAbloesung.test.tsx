@@ -9,6 +9,7 @@ import { renderMitProviders } from '../../test/utils';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { ModulFreigaben } from '../../api/types';
 import EinsatzAbloesung from './EinsatzAbloesung';
+import { rechteFuer } from '../../test/rechte';
 
 /**
  * Sektion „Ablösung“ der Einsatz-Einstellungen (LLH-1122): Vorgabe des Einsatzes. Dazu die
@@ -28,6 +29,7 @@ const einsatz = (meine_rolle = 'einsatzleitung', spiegel: unknown = null) => ({
   bezeichnung: 'Hochwasser Weser',
   status: 'aktiv',
   meine_rolle,
+  meine_rechte: rechteFuer(meine_rolle),
   spiegel,
   org_id: 1,
 });
@@ -304,7 +306,7 @@ describe('EinsatzAbloesung (LLH-1122)', () => {
     rendern();
     const p = await paneel();
     await within(p).findByText('Wechsel 0600/1800 · Mindestdauer 4 h');
-    expect(screen.getByText(/nur Einsatzleitung und Führungspersonal/)).toBeInTheDocument();
+    expect(screen.getByText(/ohne Schreibrecht in Ablösung/)).toBeInTheDocument();
     expect(within(p).queryByRole('button', { name: 'Werte ändern' })).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Vorgabe entfernen' })).toBeNull();
@@ -317,7 +319,7 @@ describe('EinsatzAbloesung (LLH-1122)', () => {
     const p = await paneel();
     await within(p).findByText('Wechsel 0600/1800 · Mindestdauer 4 h');
     expect(screen.getByText('Spiegel von ELW 1')).toBeInTheDocument();
-    expect(screen.queryByText(/nur Einsatzleitung und Führungspersonal/)).toBeNull();
+    expect(screen.queryByText(/ohne Schreibrecht in Ablösung/)).toBeNull();
     expect(within(p).queryByRole('button', { name: 'Werte ändern' })).toBeNull();
   });
 

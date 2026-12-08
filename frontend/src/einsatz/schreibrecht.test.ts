@@ -2,86 +2,211 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { EinsatzAnzeige, EinsatzRolle } from '../api/types';
+import { geraeteRechteFuer, rechteFuer } from '../test/rechte';
+import { EINSATZ_RECHTE, ERFASSBARE_MODULE } from './rechte';
 import {
   WIEDEREROEFFNEN_STUNDEN,
   darfBeantragen,
-  darfErfassungBeantragen,
-  darfImEinsatzErfassen,
-  darfMeldungKorrigieren,
-  darfNachreichenVerwerfen,
-  istMitarbeit,
-  darfEinsatzWiedereroeffnen,
-  darfEinsatzLeiten,
-  darfImEinsatzSchreiben,
   darfEinsatzVerwalten,
+  darfEinsatzWiedereroeffnen,
+  darfErfassungBeantragen,
   darfFuehrungBedienen,
   darfFuehrungUnterschreiben,
+  darfImEinsatzErfassen,
+  darfImEinsatzSchreiben,
+  darfLeitungsaktion,
+  darfMeldungKorrigieren,
   darfModuleVerwalten,
+  darfNachreichenVerwerfen,
   darfOriginalLaden,
   darfVerwaltung,
-  istAdmin,
-  istBeobachter,
-  istEinsatzLeitung,
+  darfZugriffVerwalten,
   fuehrtHier,
-  istSpiegel,
+  hatRecht,
   isEinsatzGesperrt,
+  istAdmin,
+  istSpiegel,
+  nurErfassen,
   wiedereroeffnenBis,
 } from './schreibrecht';
 
-// Wahrheitstabelle für die zentrale Schreibrecht-Regel (LFH-234). Pinnt die beiden bewussten
-// Verhaltensentscheidungen: (a) Modul-Schreibwege nur mit Einsatzrolle, die System-Rolle Admin
-// zählt dort nicht (LFH-1118, wie der Server), (b) Null-Rolle ohne Schreibrecht.
+// Wahrheitstabelle für die zentrale Schreibrecht-Regel (LFH-234, seit LLH-2282 über die Rechte
+// des Einsatzkopfs). Pinnt die bewussten Verhaltensentscheidungen: (a) Modul-Schreibwege nur mit
+// Recht aus der Mitgliedschaft, die System-Rolle Admin zählt dort nicht (LFH-1118, wie der
+// Server), (b) ohne Rechte kein Schreibrecht, (c) die Rolle entscheidet nichts, nur die Rechte.
 
-const aktiv = { status: 'aktiv' as const };
-const zu = { status: 'abgeschlossen' as const };
 const admin = { system_rolle: 'admin' as const };
 const keiner = { system_rolle: 'keiner' as const };
+/** Ein aktiver Einsatz mit den Rechten der mitgelieferten Rolle. */
+const mit = (rolle: EinsatzRolle | null, status: 'aktiv' | 'abgeschlossen' = 'aktiv') => ({
+  status,
+  meine_rechte: rechteFuer(rolle),
+});
+const spiegel = {
+  gegenstelle: 'ELW 1',
+  beendet: false,
+  antraege_ausstehend: 0,
+  antraege_abgelehnt: 0,
+  bruchstelle: 0,
+};
+const spiegelBeendet = { ...spiegel, beendet: true };
 
-describe('darfImEinsatzSchreiben', () => {
-  it('erlaubt Einsatzleitung im aktiven Einsatz', () => {
-    expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(true);
+describe('Rechte des Einsatzkopfs (LLH-2282)', () => {
+  it('hatRecht fragt nur die Menge, nie die Rolle', () => {
+    const e = { meine_rolle: 'beobachter' as const, meine_rechte: ['incident:members'] };
+    expect(hatRecht(e, 'incident:members')).toBe(true);
+    expect(hatRecht(e, 'incident:edit')).toBe(false);
+    expect(hatRecht(mit('einsatzleitung'), 'incident:command')).toBe(true);
+    expect(hatRecht(undefined, 'incident:edit')).toBe(false);
+    expect(hatRecht(null, 'incident:edit')).toBe(false);
   });
 
-  it('erlaubt Führungspersonal im aktiven Einsatz', () => {
-    expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: 'fuehrungspersonal' })).toBe(true);
+  it('eigene Rolle schreibt nur in ihren Modulen', () => {
+    // Die Grundstufe einer eigenen Rolle mit nur einem Modul ist Beobachter (`grundstufe`).
+    const s2 = {
+      status: 'aktiv' as const,
+      meine_rolle: 'beobachter' as const,
+      meine_rechte: ['module:lagekarte:write', 'module:etb:record'],
+    };
+    expect(darfImEinsatzSchreiben(s2, 'lagekarte')).toBe(true);
+    expect(darfImEinsatzSchreiben(s2, 'einheiten')).toBe(false);
+    expect(darfImEinsatzSchreiben(s2, 'etb')).toBe(false);
+    expect(darfImEinsatzErfassen(s2, 'lagekarte')).toBe(true);
+    expect(darfImEinsatzErfassen(s2, 'etb')).toBe(true);
+    expect(darfImEinsatzErfassen(s2, 'chat')).toBe(false);
+    // `null` = in irgendeinem Modul, wie das Gate ohne Modul (Kopfdaten, Anhänge).
+    expect(darfImEinsatzSchreiben(s2, null)).toBe(true);
+    expect(darfImEinsatzErfassen(s2, null)).toBe(true);
+    expect(darfBeantragen(s2, 'lagekarte')).toBe(true);
+    expect(darfBeantragen(s2, 'personen')).toBe(false);
+    expect(darfErfassungBeantragen(s2, 'etb')).toBe(true);
+    expect(darfErfassungBeantragen(s2, 'meldungen')).toBe(false);
+    // Die nicht ausblendbaren Module tragen keine Modulrechte; dort schreibt `incident:edit`.
+    expect(darfImEinsatzSchreiben(s2, 'einsatz-einstellungen')).toBe(false);
+    expect(
+      darfImEinsatzSchreiben({ ...s2, meine_rechte: ['incident:edit'] }, 'einsatz-einstellungen'),
+    ).toBe(true);
+    expect(darfImEinsatzSchreiben({ ...s2, meine_rechte: ['incident:edit'] }, null)).toBe(false);
+    // Kein Recht auf den Einsatz folgt aus einem Modulrecht.
+    expect(darfZugriffVerwalten(s2)).toBe(false);
   });
 
-  it('verweigert Beobachter', () => {
-    expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: 'beobachter' })).toBe(false);
+  it('schreiben schließt erfassen ein, auch bei unvollständiger Menge', () => {
+    const nurWrite = { status: 'aktiv' as const, meine_rechte: ['module:chat:write'] };
+    expect(darfImEinsatzErfassen(nurWrite, 'chat')).toBe(true);
+    expect(darfErfassungBeantragen(nurWrite, 'chat')).toBe(true);
+    expect(nurErfassen(nurWrite, 'chat')).toBe(false);
   });
 
-  it('verweigert fehlende Einsatz-Rolle (Null-Leak-Tightening ggü. alter B/C-Semantik)', () => {
-    expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: null })).toBe(false);
+  it('nurErfassen gilt je Modul', () => {
+    const e = {
+      status: 'aktiv' as const,
+      meine_rechte: ['module:etb:record', 'module:chat:write', 'module:chat:record'],
+    };
+    expect(nurErfassen(e, 'etb')).toBe(true);
+    expect(nurErfassen(e, 'chat')).toBe(false);
+    expect(nurErfassen(e, 'meldungen')).toBe(false);
+    // Über alle Module: erfasst irgendwo, schreibt nirgends — wie `erfasst_nur(None)`.
+    expect(nurErfassen(e, null)).toBe(false);
+    expect(nurErfassen({ meine_rechte: ['module:etb:record'] }, null)).toBe(true);
+    expect(nurErfassen(mit('mitarbeit'), 'meldungen')).toBe(true);
+    expect(nurErfassen(mit('fuehrungspersonal'), 'meldungen')).toBe(false);
+    expect(nurErfassen(mit('beobachter'), 'meldungen')).toBe(false);
+    expect(nurErfassen(undefined, 'etb')).toBe(false);
   });
 
-  it('kennt keinen Admin-Zweig: der Server lehnt den Admin ohne Schreibrolle mit 403 ab (LFH-1118)', () => {
-    // Die Regel nimmt nur den Einsatz; ein Benutzer-Argument (und damit ein Admin-Zweig) passt
-    // nicht in die Signatur.
-    expect(darfImEinsatzSchreiben).toHaveLength(1);
-    // @ts-expect-error — kein Benutzer-Parameter
-    expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: null }, admin)).toBe(false);
+  it('Gerät mit Rechten seiner Ansicht', () => {
+    // Ein Gerät ist nie Mitglied: der Server schickt die Rechte seiner Ansicht ohne Führung.
+    const tablet = {
+      status: 'aktiv' as const,
+      meine_rolle: 'fuehrungspersonal' as const,
+      meine_rechte: geraeteRechteFuer('fuehrungspersonal'),
+    };
+    expect(darfImEinsatzSchreiben(tablet, 'unfallhilfsstellen')).toBe(true);
+    expect(darfImEinsatzSchreiben(tablet, 'personen')).toBe(true);
+    expect(darfBeantragen(tablet, 'meldungen')).toBe(true);
+    expect(hatRecht(tablet, 'incident:leadership')).toBe(false);
+    expect(darfZugriffVerwalten(tablet)).toBe(false);
+    const lagemonitor = {
+      status: 'aktiv' as const,
+      meine_rolle: 'beobachter' as const,
+      meine_rechte: geraeteRechteFuer('beobachter'),
+    };
+    expect(darfImEinsatzSchreiben(lagemonitor, null)).toBe(false);
+    expect(darfImEinsatzErfassen(lagemonitor, null)).toBe(false);
   });
 
-  it('verweigert im abgeschlossenen Einsatz auch der Einsatzleitung (aktiv bleibt vorausgesetzt)', () => {
-    expect(darfImEinsatzSchreiben({ ...zu, meine_rolle: 'einsatzleitung' })).toBe(false);
+  it('Spiegel sperrt weiter', () => {
+    const el = { ...mit('einsatzleitung'), spiegel };
+    expect(darfImEinsatzSchreiben(el, 'lagekarte')).toBe(false);
+    expect(darfImEinsatzErfassen(el, 'etb')).toBe(false);
+    expect(darfZugriffVerwalten(el)).toBe(false);
+    expect(darfLeitungsaktion(el, 'incident:devices')).toBe(false);
+    expect(darfModuleVerwalten({ ...el, org_id: 1 }, { ...admin, org_id: 1 })).toBe(false);
+    expect(darfEinsatzVerwalten({ ...el, org_id: 1 }, { ...admin, org_id: 1 })).toBe(false);
+    // Offen bleiben die beantragbaren Erfassungen, solange der Abgleich läuft.
+    expect(darfBeantragen(el, 'personen')).toBe(true);
+    expect(darfErfassungBeantragen(el, 'etb')).toBe(true);
+    expect(darfBeantragen({ ...el, spiegel: spiegelBeendet }, 'personen')).toBe(false);
+    expect(darfErfassungBeantragen({ ...el, spiegel: spiegelBeendet }, 'etb')).toBe(false);
+    expect(isEinsatzGesperrt(el)).toBe(true);
   });
 
-  it('ist fail-closed bei fehlendem Einsatz', () => {
-    expect(darfImEinsatzSchreiben(undefined)).toBe(false);
-    expect(darfImEinsatzSchreiben(null)).toBe(false);
+  it('spiegelt die Schlüssel des Backend-Katalogs (`src/einsatz/recht.rs`)', () => {
+    const quelle = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../src/einsatz/recht.rs'),
+      'utf8',
+    );
+    const einsatzRechte = [...quelle.matchAll(/=> "(incident:[a-z_]+)",/g)].map((m) => m[1]);
+    expect(einsatzRechte).toEqual([...EINSATZ_RECHTE]);
+    const erfassbar = /const ERFASSBARE_MODULE: \[&str; \d+\] = \[([^\]]*)\];/.exec(quelle);
+    expect(erfassbar).not.toBeNull();
+    expect([...erfassbar![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])).toEqual([
+      ...ERFASSBARE_MODULE,
+    ]);
   });
 });
 
-// Einsatzrolle Mitarbeit (LLH-1817): erfasst, ändert sonst nichts.
-describe('Mitarbeit (LLH-1817)', () => {
-  const spiegel = {
-    gegenstelle: 'ELW 1',
-    beendet: false,
-    antraege_ausstehend: 0,
-    antraege_abgelehnt: 0,
-    bruchstelle: 0,
-  };
-  const spiegelBeendet = { ...spiegel, beendet: true };
+describe('darfImEinsatzSchreiben', () => {
+  it('erlaubt Einsatzleitung und Führungspersonal im aktiven Einsatz', () => {
+    expect(darfImEinsatzSchreiben(mit('einsatzleitung'), 'lagekarte')).toBe(true);
+    expect(darfImEinsatzSchreiben(mit('fuehrungspersonal'), 'lagekarte')).toBe(true);
+  });
+
+  it('verweigert Beobachter, Mitarbeit und fehlende Rechte', () => {
+    expect(darfImEinsatzSchreiben(mit('beobachter'), 'lagekarte')).toBe(false);
+    expect(darfImEinsatzSchreiben(mit('mitarbeit'), 'etb')).toBe(false);
+    expect(darfImEinsatzSchreiben(mit(null), null)).toBe(false);
+    // Ein älterer Einsatzkopf ohne Rechte schreibt nicht (fail-closed).
+    const alt = {
+      status: 'aktiv',
+      meine_rolle: 'einsatzleitung',
+    } as unknown as EinsatzAnzeige;
+    expect(darfImEinsatzSchreiben(alt, null)).toBe(false);
+    expect(darfImEinsatzErfassen(alt, null)).toBe(false);
+  });
+
+  it('kennt keinen Admin-Zweig: der Server lehnt den Admin ohne Schreibrecht mit 403 ab (LFH-1118)', () => {
+    // Die Regel nimmt nur Einsatz und Modul; ein Benutzer-Argument passt nicht in die Signatur.
+    expect(darfImEinsatzSchreiben).toHaveLength(2);
+    // @ts-expect-error — kein Benutzer-Parameter
+    expect(darfImEinsatzSchreiben(mit(null), null, admin)).toBe(false);
+  });
+
+  it('verweigert im abgeschlossenen Einsatz auch der Einsatzleitung (aktiv bleibt vorausgesetzt)', () => {
+    expect(darfImEinsatzSchreiben(mit('einsatzleitung', 'abgeschlossen'), 'lagekarte')).toBe(false);
+  });
+
+  it('ist fail-closed bei fehlendem Einsatz', () => {
+    expect(darfImEinsatzSchreiben(undefined, null)).toBe(false);
+    expect(darfImEinsatzSchreiben(null, 'etb')).toBe(false);
+  });
+});
+
+// Erfassen (LLH-1817; seit LLH-2282 die Stufe `record` je Modul): die mitgelieferte Mitarbeit
+// erfasst in Meldungen, Chat und ETB, ändert sonst nichts.
+describe('Erfassen (LLH-1817)', () => {
   const rollen = ['einsatzleitung', 'fuehrungspersonal', 'mitarbeit', 'beobachter', null] as const;
   const erfasst = (r: (typeof rollen)[number]) =>
     r === 'einsatzleitung' || r === 'fuehrungspersonal' || r === 'mitarbeit';
@@ -91,192 +216,157 @@ describe('Mitarbeit (LLH-1817)', () => {
   it.each(rollen)(
     'Rolle %s: Wahrheitstabelle für aktiv, abgeschlossen, Spiegel, Spiegel beendet',
     (r) => {
-      expect(darfImEinsatzErfassen({ ...aktiv, meine_rolle: r })).toBe(erfasst(r));
-      expect(darfImEinsatzErfassen({ ...zu, meine_rolle: r })).toBe(false);
-      expect(darfImEinsatzErfassen({ ...aktiv, meine_rolle: r, spiegel })).toBe(false);
-      expect(darfImEinsatzErfassen({ ...aktiv, meine_rolle: r, spiegel: spiegelBeendet })).toBe(
-        false,
-      );
+      const a = mit(r);
+      const z = mit(r, 'abgeschlossen');
+      expect(darfImEinsatzErfassen(a, 'etb')).toBe(erfasst(r));
+      expect(darfImEinsatzErfassen(z, 'etb')).toBe(false);
+      expect(darfImEinsatzErfassen({ ...a, spiegel }, 'etb')).toBe(false);
+      expect(darfImEinsatzErfassen({ ...a, spiegel: spiegelBeendet }, 'etb')).toBe(false);
 
-      expect(darfErfassungBeantragen({ ...aktiv, meine_rolle: r })).toBe(erfasst(r));
-      expect(darfErfassungBeantragen({ ...zu, meine_rolle: r })).toBe(false);
-      expect(darfErfassungBeantragen({ ...aktiv, meine_rolle: r, spiegel })).toBe(erfasst(r));
-      expect(darfErfassungBeantragen({ ...aktiv, meine_rolle: r, spiegel: spiegelBeendet })).toBe(
-        false,
-      );
+      expect(darfErfassungBeantragen(a, 'meldungen')).toBe(erfasst(r));
+      expect(darfErfassungBeantragen(z, 'meldungen')).toBe(false);
+      expect(darfErfassungBeantragen({ ...a, spiegel }, 'meldungen')).toBe(erfasst(r));
+      expect(darfErfassungBeantragen({ ...a, spiegel: spiegelBeendet }, 'meldungen')).toBe(false);
 
       // Die engeren Gates bleiben für Mitarbeit zu.
-      expect(darfImEinsatzSchreiben({ ...aktiv, meine_rolle: r })).toBe(schreibt(r));
-      expect(darfBeantragen({ ...aktiv, meine_rolle: r, spiegel })).toBe(schreibt(r));
-      expect(darfNachreichenVerwerfen({ ...aktiv, meine_rolle: r })).toBe(schreibt(r));
+      expect(darfImEinsatzSchreiben(a, 'etb')).toBe(schreibt(r));
+      expect(darfBeantragen({ ...a, spiegel }, 'personen')).toBe(schreibt(r));
+      expect(darfNachreichenVerwerfen(a)).toBe(schreibt(r));
+      // Erfassen gibt es nur in Meldungen, Chat und ETB.
+      expect(darfImEinsatzErfassen(a, 'lagekarte')).toBe(schreibt(r));
     },
   );
 
-  it('erkennt Mitarbeit nur an der Rolle', () => {
-    expect(istMitarbeit({ ...aktiv, meine_rolle: 'mitarbeit' })).toBe(true);
-    expect(istMitarbeit({ ...aktiv, meine_rolle: 'fuehrungspersonal' })).toBe(false);
-    expect(istMitarbeit(undefined)).toBe(false);
-  });
-
   it('korrigiert eine Meldung nur an der eigenen, die weder in der Lage steht noch Lagemeldung ist', () => {
-    const e = { ...aktiv, meine_rolle: 'mitarbeit' as const };
+    const e = mit('mitarbeit');
     const eigene = { erfasst_von_id: 5, lagerelevant: false, meldungsart: 'anfrage' as const };
     expect(darfMeldungKorrigieren(e, eigene, 5)).toBe(true);
     expect(darfMeldungKorrigieren(e, eigene, 6)).toBe(false);
     expect(darfMeldungKorrigieren(e, eigene, undefined)).toBe(false);
     expect(darfMeldungKorrigieren(e, { ...eigene, lagerelevant: true }, 5)).toBe(false);
     expect(darfMeldungKorrigieren(e, { ...eigene, meldungsart: 'lagemeldung' }, 5)).toBe(false);
-    expect(darfMeldungKorrigieren({ ...zu, meine_rolle: 'mitarbeit' }, eigene, 5)).toBe(false);
+    expect(darfMeldungKorrigieren(mit('mitarbeit', 'abgeschlossen'), eigene, 5)).toBe(false);
     expect(darfMeldungKorrigieren({ ...e, spiegel }, eigene, 5)).toBe(false);
-    expect(darfMeldungKorrigieren({ ...aktiv, meine_rolle: 'beobachter' }, eigene, 5)).toBe(false);
-    // Wer schreiben darf, korrigiert jede.
-    const el = { ...aktiv, meine_rolle: 'einsatzleitung' as const };
-    expect(darfMeldungKorrigieren(el, { ...eigene, lagerelevant: true }, 6)).toBe(true);
+    expect(darfMeldungKorrigieren(mit('beobachter'), eigene, 5)).toBe(false);
+    // Wer in Meldungen schreiben darf, korrigiert jede; Schreiben in einem anderen Modul genügt nicht.
+    expect(
+      darfMeldungKorrigieren(mit('einsatzleitung'), { ...eigene, lagerelevant: true }, 6),
+    ).toBe(true);
+    const andersWo = {
+      status: 'aktiv' as const,
+      meine_rechte: ['module:meldungen:record', 'module:lagekarte:write'],
+    };
+    expect(darfMeldungKorrigieren(andersWo, eigene, 5)).toBe(true);
+    expect(darfMeldungKorrigieren(andersWo, eigene, 6)).toBe(false);
   });
 
   it('ist fail-closed bei fehlendem Einsatz', () => {
-    expect(darfImEinsatzErfassen(undefined)).toBe(false);
-    expect(darfErfassungBeantragen(null)).toBe(false);
+    expect(darfImEinsatzErfassen(undefined, 'etb')).toBe(false);
+    expect(darfErfassungBeantragen(null, 'etb')).toBe(false);
   });
 });
 
-// LLH-1675: Wann eine Seite „Nur Ansicht“ mit Grund zeigt, ohne dass die Rolle ihn trägt.
+// LLH-1675: Wann eine Seite „Nur Ansicht“ mit Grund zeigt, ohne dass die Rechte ihn tragen.
 describe('isEinsatzGesperrt', () => {
-  const spiegel = {
-    gegenstelle: 'ELW 1',
-    beendet: false,
-    antraege_ausstehend: 0,
-    antraege_abgelehnt: 0,
-    bruchstelle: 0,
-  };
   it('sperrt den abgeschlossenen Einsatz und den Spiegel, auch für die Einsatzleitung', () => {
-    expect(isEinsatzGesperrt({ ...zu, meine_rolle: 'einsatzleitung' })).toBe(true);
-    expect(isEinsatzGesperrt({ ...aktiv, meine_rolle: 'einsatzleitung', spiegel })).toBe(true);
+    expect(isEinsatzGesperrt(mit('einsatzleitung', 'abgeschlossen'))).toBe(true);
+    expect(isEinsatzGesperrt({ ...mit('einsatzleitung'), spiegel })).toBe(true);
   });
-  it('nicht den aktiven eigenen Einsatz, auch ohne Rolle', () => {
-    expect(isEinsatzGesperrt({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(false);
-    expect(isEinsatzGesperrt({ ...aktiv, meine_rolle: null, spiegel: null })).toBe(false);
+  it('nicht den aktiven eigenen Einsatz, auch ohne Rechte', () => {
+    expect(isEinsatzGesperrt(mit('einsatzleitung'))).toBe(false);
+    expect(isEinsatzGesperrt({ ...mit(null), spiegel: null })).toBe(false);
   });
 });
 
-describe('darfEinsatzLeiten', () => {
-  it('erlaubt die Einsatzleitung im aktiven Einsatz', () => {
-    expect(darfEinsatzLeiten({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(true);
+describe('darfZugriffVerwalten und darfLeitungsaktion', () => {
+  it('erlaubt mit `incident:members` im aktiven Einsatz', () => {
+    expect(darfZugriffVerwalten(mit('einsatzleitung'))).toBe(true);
+    expect(darfZugriffVerwalten({ status: 'aktiv', meine_rechte: ['incident:members'] })).toBe(
+      true,
+    );
   });
 
-  it('kennt keinen Admin-Zweig: der Server lehnt den Admin ohne Einsatzleitung mit 403 ab (LFH-1118)', () => {
-    expect(darfEinsatzLeiten).toHaveLength(1);
+  it('kennt keinen Admin-Zweig: der Server lehnt den Admin ohne Recht mit 403 ab (LFH-1118)', () => {
+    expect(darfZugriffVerwalten).toHaveLength(1);
     // @ts-expect-error — kein Benutzer-Parameter
-    expect(darfEinsatzLeiten({ ...aktiv, meine_rolle: 'fuehrungspersonal' }, admin)).toBe(false);
+    expect(darfZugriffVerwalten(mit('fuehrungspersonal'), admin)).toBe(false);
   });
 
   it('verweigert Führungspersonal und Beobachter', () => {
-    expect(darfEinsatzLeiten({ ...aktiv, meine_rolle: 'fuehrungspersonal' })).toBe(false);
-    expect(darfEinsatzLeiten({ ...aktiv, meine_rolle: 'beobachter' })).toBe(false);
+    expect(darfZugriffVerwalten(mit('fuehrungspersonal'))).toBe(false);
+    expect(darfZugriffVerwalten(mit('beobachter'))).toBe(false);
   });
 
-  it('verweigert im abgeschlossenen Einsatz', () => {
-    expect(darfEinsatzLeiten({ ...zu, meine_rolle: 'einsatzleitung' })).toBe(false);
+  it('verweigert im abgeschlossenen Einsatz und ohne Einsatz', () => {
+    expect(darfZugriffVerwalten(mit('einsatzleitung', 'abgeschlossen'))).toBe(false);
+    expect(darfZugriffVerwalten(undefined)).toBe(false);
   });
 
-  it('ist fail-closed bei fehlendem Einsatz', () => {
-    expect(darfEinsatzLeiten(undefined)).toBe(false);
+  it('darfLeitungsaktion fragt genau das eine Recht', () => {
+    const geraete = { status: 'aktiv' as const, meine_rechte: ['incident:devices'] };
+    expect(darfLeitungsaktion(geraete, 'incident:devices')).toBe(true);
+    expect(darfLeitungsaktion(geraete, 'incident:helpers')).toBe(false);
+    expect(darfLeitungsaktion({ ...geraete, status: 'abgeschlossen' }, 'incident:devices')).toBe(
+      false,
+    );
   });
 });
 
 describe('darfModuleVerwalten (LFH-995)', () => {
-  const eigeneOrg = { ...aktiv, org_id: 1 };
+  const eigeneOrg = (rolle: EinsatzRolle | null) => ({ ...mit(rolle), org_id: 1 });
   const adminOrg1 = { system_rolle: 'admin' as const, org_id: 1 };
   const adminOrg2 = { system_rolle: 'admin' as const, org_id: 2 };
 
-  it('erlaubt die Einsatzleitung, auch als Admin einer fremden Org', () => {
-    expect(darfModuleVerwalten({ ...eigeneOrg, meine_rolle: 'einsatzleitung' }, undefined)).toBe(
-      true,
-    );
-    expect(darfModuleVerwalten({ ...eigeneOrg, meine_rolle: 'einsatzleitung' }, adminOrg2)).toBe(
-      true,
-    );
+  it('erlaubt `incident:modules`, auch als Admin einer fremden Org', () => {
+    expect(darfModuleVerwalten(eigeneOrg('einsatzleitung'), undefined)).toBe(true);
+    expect(darfModuleVerwalten(eigeneOrg('einsatzleitung'), adminOrg2)).toBe(true);
+    expect(
+      darfModuleVerwalten({ ...eigeneOrg(null), meine_rechte: ['incident:modules'] }, undefined),
+    ).toBe(true);
   });
 
   it('erlaubt den Admin nur in der Org des Einsatzes', () => {
-    expect(darfModuleVerwalten({ ...eigeneOrg, meine_rolle: null }, adminOrg1)).toBe(true);
-    expect(darfModuleVerwalten({ ...eigeneOrg, meine_rolle: null }, adminOrg2)).toBe(false);
-    expect(darfModuleVerwalten({ ...eigeneOrg, meine_rolle: 'fuehrungspersonal' }, adminOrg2)).toBe(
-      false,
-    );
+    expect(darfModuleVerwalten(eigeneOrg(null), adminOrg1)).toBe(true);
+    expect(darfModuleVerwalten(eigeneOrg(null), adminOrg2)).toBe(false);
+    expect(darfModuleVerwalten(eigeneOrg('fuehrungspersonal'), adminOrg2)).toBe(false);
   });
 
   it('verweigert im abgeschlossenen Einsatz und ohne Einsatz', () => {
     expect(
-      darfModuleVerwalten(
-        { status: 'abgeschlossen', org_id: 1, meine_rolle: 'einsatzleitung' },
-        adminOrg1,
-      ),
+      darfModuleVerwalten({ ...mit('einsatzleitung', 'abgeschlossen'), org_id: 1 }, adminOrg1),
     ).toBe(false);
     expect(darfModuleVerwalten(undefined, adminOrg1)).toBe(false);
   });
 });
 
 describe('darfEinsatzVerwalten (LFH-1066)', () => {
-  const eigeneOrg = { ...aktiv, org_id: 1 };
+  const eigeneOrg = (rolle: EinsatzRolle | null) => ({ ...mit(rolle), org_id: 1 });
   const adminOrg1 = { system_rolle: 'admin' as const, org_id: 1 };
   const adminOrg2 = { system_rolle: 'admin' as const, org_id: 2 };
   const keinerOrg2 = { system_rolle: 'keiner' as const, org_id: 2 };
 
-  it('erlaubt Einsatzleitung und Führungspersonal, auch über die Org-Grenze', () => {
-    for (const meine_rolle of ['einsatzleitung', 'fuehrungspersonal'] as const) {
-      expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, keinerOrg2)).toBe(true);
-      expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle }, adminOrg2)).toBe(true);
+  it('erlaubt `incident:edit` (Einsatzleitung, Führungspersonal), auch über die Org-Grenze', () => {
+    for (const rolle of ['einsatzleitung', 'fuehrungspersonal'] as const) {
+      expect(darfEinsatzVerwalten(eigeneOrg(rolle), keinerOrg2)).toBe(true);
+      expect(darfEinsatzVerwalten(eigeneOrg(rolle), adminOrg2)).toBe(true);
     }
   });
 
-  it('erlaubt den Admin ohne Schreibrolle nur in der Org des Einsatzes', () => {
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: null }, adminOrg1)).toBe(true);
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: 'beobachter' }, adminOrg1)).toBe(true);
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: null }, adminOrg2)).toBe(false);
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: 'beobachter' }, adminOrg2)).toBe(
-      false,
-    );
+  it('erlaubt den Admin ohne Recht nur in der Org des Einsatzes', () => {
+    expect(darfEinsatzVerwalten(eigeneOrg(null), adminOrg1)).toBe(true);
+    expect(darfEinsatzVerwalten(eigeneOrg('beobachter'), adminOrg1)).toBe(true);
+    expect(darfEinsatzVerwalten(eigeneOrg(null), adminOrg2)).toBe(false);
+    expect(darfEinsatzVerwalten(eigeneOrg('beobachter'), adminOrg2)).toBe(false);
   });
 
-  it('verweigert Beobachter ohne Admin, den abgeschlossenen Einsatz und fehlende Daten', () => {
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: 'beobachter' }, keinerOrg2)).toBe(
-      false,
-    );
+  it('verweigert ohne Recht und Admin, den abgeschlossenen Einsatz und fehlende Daten', () => {
+    expect(darfEinsatzVerwalten(eigeneOrg('beobachter'), keinerOrg2)).toBe(false);
+    expect(darfEinsatzVerwalten(eigeneOrg('mitarbeit'), keinerOrg2)).toBe(false);
     expect(
-      darfEinsatzVerwalten(
-        { status: 'abgeschlossen', org_id: 1, meine_rolle: 'einsatzleitung' },
-        adminOrg1,
-      ),
+      darfEinsatzVerwalten({ ...mit('einsatzleitung', 'abgeschlossen'), org_id: 1 }, adminOrg1),
     ).toBe(false);
     expect(darfEinsatzVerwalten(undefined, adminOrg1)).toBe(false);
-    expect(darfEinsatzVerwalten({ ...eigeneOrg, meine_rolle: null }, undefined)).toBe(false);
-  });
-});
-
-describe('istEinsatzLeitung (strikt EL, aktiv-frei, ohne Admin)', () => {
-  it('ist wahr für die Einsatzleitung – unabhängig vom Status', () => {
-    expect(istEinsatzLeitung({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(true);
-    expect(istEinsatzLeitung({ ...zu, meine_rolle: 'einsatzleitung' })).toBe(true);
-  });
-
-  it('schließt Admin und Führungspersonal/Beobachter aus (EL-Read-Gate ohne Admin-Delta)', () => {
-    expect(istEinsatzLeitung({ ...aktiv, meine_rolle: 'fuehrungspersonal' })).toBe(false);
-    expect(istEinsatzLeitung({ ...aktiv, meine_rolle: 'beobachter' })).toBe(false);
-    expect(istEinsatzLeitung({ ...aktiv, meine_rolle: null })).toBe(false);
-  });
-
-  it('ist fail-closed bei fehlendem Einsatz', () => {
-    expect(istEinsatzLeitung(undefined)).toBe(false);
-  });
-});
-
-describe('istBeobachter', () => {
-  it('unterscheidet Beobachter von anderen Rollen', () => {
-    expect(istBeobachter({ ...aktiv, meine_rolle: 'beobachter' })).toBe(true);
-    expect(istBeobachter({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(false);
-    expect(istBeobachter({ ...aktiv, meine_rolle: null })).toBe(false);
-    expect(istBeobachter(undefined)).toBe(false);
+    expect(darfEinsatzVerwalten(eigeneOrg(null), undefined)).toBe(false);
   });
 });
 
@@ -305,29 +395,29 @@ describe('darfVerwaltung', () => {
 });
 
 describe('darfOriginalLaden (LFH-747)', () => {
-  it('erlaubt die Einsatzleitung, auch im abgeschlossenen Einsatz', () => {
-    expect(darfOriginalLaden({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(true);
-    expect(darfOriginalLaden({ ...zu, meine_rolle: 'einsatzleitung' })).toBe(true);
+  it('erlaubt `incident:sharing` (Einsatzleitung), auch im abgeschlossenen Einsatz', () => {
+    expect(darfOriginalLaden(mit('einsatzleitung'))).toBe(true);
+    expect(darfOriginalLaden(mit('einsatzleitung', 'abgeschlossen'))).toBe(true);
   });
 
   it('erlaubt den System-Admin ohne Einsatz-Rolle', () => {
-    expect(darfOriginalLaden({ ...zu, meine_rolle: null }, admin)).toBe(true);
+    expect(darfOriginalLaden(mit(null, 'abgeschlossen'), admin)).toBe(true);
   });
 
   it('verweigert Führungspersonal, Beobachter und Unbekannte', () => {
-    expect(darfOriginalLaden({ ...aktiv, meine_rolle: 'fuehrungspersonal' }, keiner)).toBe(false);
-    expect(darfOriginalLaden({ ...aktiv, meine_rolle: 'beobachter' }, keiner)).toBe(false);
+    expect(darfOriginalLaden(mit('fuehrungspersonal'), keiner)).toBe(false);
+    expect(darfOriginalLaden(mit('beobachter'), keiner)).toBe(false);
     expect(darfOriginalLaden(undefined, undefined)).toBe(false);
   });
 });
 
 // Führung je Einsatz (LLH-1491, Spec `instanz-fuehrung`): führt eine gekoppelte Instanz, ist der
-// Einsatz hier ein Spiegel, und nur der Spiegel sperrt (LLH-1641). Bedienen darf die Führung die
-// Einsatzleitung oder der Admin der Einsatz-Org, auch am abgeschlossenen Einsatz.
+// Einsatz hier ein Spiegel, und nur der Spiegel sperrt (LLH-1641). Bedienen darf die Führung, wer
+// `incident:command` trägt, oder der Admin der Einsatz-Org, auch am abgeschlossenen Einsatz.
 describe('Führung je Einsatz (LLH-1491)', () => {
   const hier = { fuehrend: true, bei: 'ELW 1', epoche: 1, offen: false, beendet: false };
   const hub = { fuehrend: false, bei: 'Hub Nord', epoche: 3, offen: false, beendet: false };
-  const el = { ...aktiv, meine_rolle: 'einsatzleitung' as const };
+  const el = mit('einsatzleitung');
   const orgAdmin = { ...admin, org_id: 1 };
   const orgKeiner = { ...keiner, org_id: 1 };
 
@@ -335,48 +425,37 @@ describe('Führung je Einsatz (LLH-1491)', () => {
     expect(fuehrtHier(undefined)).toBe(true);
     expect(fuehrtHier({})).toBe(true);
     expect(fuehrtHier({ fuehrung: hier })).toBe(true);
-    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hier })).toBe(true);
+    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hier }, 'lagekarte')).toBe(true);
   });
 
   it('führt eine andere Instanz, sperrt der Spiegel Schreiben, Leiten und Verwalten (LLH-1641)', () => {
-    const spiegel = {
-      gegenstelle: 'Hub Nord',
-      beendet: false,
-      antraege_ausstehend: 0,
-      antraege_abgelehnt: 0,
-      bruchstelle: 0,
-    };
+    const spiegelHub = { ...spiegel, gegenstelle: 'Hub Nord' };
     expect(fuehrtHier({ fuehrung: hub })).toBe(false);
-    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hub, spiegel })).toBe(false);
-    expect(darfEinsatzLeiten({ ...el, fuehrung: hub, spiegel })).toBe(false);
-    expect(darfEinsatzVerwalten({ ...el, org_id: 1, fuehrung: hub, spiegel }, orgAdmin)).toBe(
-      false,
-    );
-    expect(darfModuleVerwalten({ ...el, org_id: 1, fuehrung: hub, spiegel }, orgAdmin)).toBe(false);
-    expect(darfBeantragen({ ...el, fuehrung: hub, spiegel })).toBe(true);
+    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hub, spiegel: spiegelHub }, null)).toBe(false);
+    expect(darfZugriffVerwalten({ ...el, fuehrung: hub, spiegel: spiegelHub })).toBe(false);
+    expect(
+      darfEinsatzVerwalten({ ...el, org_id: 1, fuehrung: hub, spiegel: spiegelHub }, orgAdmin),
+    ).toBe(false);
+    expect(
+      darfModuleVerwalten({ ...el, org_id: 1, fuehrung: hub, spiegel: spiegelHub }, orgAdmin),
+    ).toBe(false);
+    expect(darfBeantragen({ ...el, fuehrung: hub, spiegel: spiegelHub }, 'personen')).toBe(true);
   });
 
   it('die Akte allein sperrt nicht: eine Schranke, der Spiegel (LLH-1641)', () => {
-    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hub })).toBe(true);
-    expect(darfBeantragen({ ...el, fuehrung: hub })).toBe(true);
+    expect(darfImEinsatzSchreiben({ ...el, fuehrung: hub }, 'lagekarte')).toBe(true);
+    expect(darfBeantragen({ ...el, fuehrung: hub }, 'personen')).toBe(true);
   });
 
-  it('die Führung bedienen Einsatzleitung und Admin der Einsatz-Org, unabhängig von Status und Führung', () => {
+  it('die Führung bedienen `incident:command` und Admin der Einsatz-Org, unabhängig von Status und Führung', () => {
     expect(darfFuehrungBedienen({ ...el, org_id: 1, fuehrung: hub }, orgKeiner)).toBe(true);
     expect(
-      darfFuehrungBedienen({ ...zu, meine_rolle: 'einsatzleitung', org_id: 1 }, orgKeiner),
+      darfFuehrungBedienen({ ...mit('einsatzleitung', 'abgeschlossen'), org_id: 1 }, orgKeiner),
     ).toBe(true);
+    expect(darfFuehrungBedienen({ ...mit(null), org_id: 1 }, { ...admin, org_id: 1 })).toBe(true);
+    expect(darfFuehrungBedienen({ ...mit(null), org_id: 1 }, { ...admin, org_id: 2 })).toBe(false);
     expect(
-      darfFuehrungBedienen({ ...aktiv, meine_rolle: null, org_id: 1 }, { ...admin, org_id: 1 }),
-    ).toBe(true);
-    expect(
-      darfFuehrungBedienen({ ...aktiv, meine_rolle: null, org_id: 1 }, { ...admin, org_id: 2 }),
-    ).toBe(false);
-    expect(
-      darfFuehrungBedienen(
-        { ...aktiv, meine_rolle: 'fuehrungspersonal', org_id: 1 },
-        { ...keiner, org_id: 1 },
-      ),
+      darfFuehrungBedienen({ ...mit('fuehrungspersonal'), org_id: 1 }, { ...keiner, org_id: 1 }),
     ).toBe(false);
     expect(darfFuehrungBedienen(undefined, orgAdmin)).toBe(false);
   });
@@ -391,62 +470,54 @@ describe('Führung je Einsatz (LLH-1491)', () => {
 });
 
 // Spiegel (LLH-1492, design.md D13): eine andere Instanz führt den Einsatz. Die Bedienung ist wie
-// beim Beobachter, nur die beantragbaren Erfassungen bleiben offen (`darfBeantragen`).
+// ohne Rechte, nur die beantragbaren Erfassungen bleiben offen (`darfBeantragen`).
 describe('Spiegel (LLH-1492, D13)', () => {
-  const spiegel = {
-    gegenstelle: 'ELW 1',
-    letzter_abgleich_at: '2026-11-10 08:00:00',
-    beendet: false,
-    antraege_ausstehend: 0,
-    antraege_abgelehnt: 0,
-    bruchstelle: 0,
-  };
-  const el = { ...aktiv, meine_rolle: 'einsatzleitung' as const, spiegel };
-  const fuePers = { ...aktiv, meine_rolle: 'fuehrungspersonal' as const, spiegel };
+  const spiegelMitAbgleich = { ...spiegel, letzter_abgleich_at: '2026-11-10 08:00:00' };
+  const el = { ...mit('einsatzleitung'), spiegel: spiegelMitAbgleich };
+  const fuePers = { ...mit('fuehrungspersonal'), spiegel: spiegelMitAbgleich };
 
   it('erkennt den Spiegel am Feld spiegel', () => {
     expect(istSpiegel(el)).toBe(true);
-    expect(istSpiegel({ ...aktiv, meine_rolle: 'einsatzleitung', spiegel: null })).toBe(false);
-    expect(istSpiegel({ ...aktiv, meine_rolle: 'einsatzleitung' })).toBe(false);
+    expect(istSpiegel({ ...mit('einsatzleitung'), spiegel: null })).toBe(false);
+    expect(istSpiegel(mit('einsatzleitung') as Pick<EinsatzAnzeige, 'spiegel'>)).toBe(false);
     expect(istSpiegel(undefined)).toBe(false);
   });
 
-  it('sperrt Schreiben und Leiten wie beim Beobachter', () => {
-    expect(darfImEinsatzSchreiben(el)).toBe(false);
-    expect(darfImEinsatzSchreiben(fuePers)).toBe(false);
-    expect(darfEinsatzLeiten(el)).toBe(false);
+  it('sperrt Schreiben und Leiten wie ohne Rechte', () => {
+    expect(darfImEinsatzSchreiben(el, 'lagekarte')).toBe(false);
+    expect(darfImEinsatzSchreiben(fuePers, 'lagekarte')).toBe(false);
+    expect(darfZugriffVerwalten(el)).toBe(false);
   });
 
   it('sperrt Verwaltung und Module, auch für den Admin der Org', () => {
     const adminOrg1 = { system_rolle: 'admin' as const, org_id: 1 };
     expect(darfEinsatzVerwalten({ ...el, org_id: 1 }, adminOrg1)).toBe(false);
     expect(darfModuleVerwalten({ ...el, org_id: 1 }, adminOrg1)).toBe(false);
-    expect(darfEinsatzVerwalten({ ...el, meine_rolle: null, org_id: 1 }, adminOrg1)).toBe(false);
+    expect(darfEinsatzVerwalten({ ...el, meine_rechte: [], org_id: 1 }, adminOrg1)).toBe(false);
   });
 
-  it('darfBeantragen: Schreibrollen im aktiven Spiegel', () => {
-    expect(darfBeantragen(el)).toBe(true);
-    expect(darfBeantragen(fuePers)).toBe(true);
+  it('darfBeantragen: mit Schreibrecht im Modul am aktiven Spiegel', () => {
+    expect(darfBeantragen(el, 'personen')).toBe(true);
+    expect(darfBeantragen(fuePers, 'personen')).toBe(true);
   });
 
-  it('darfBeantragen: nicht für Beobachter, ohne Rolle, abgeschlossen oder nach beendetem Abgleich', () => {
-    expect(darfBeantragen({ ...el, meine_rolle: 'beobachter' })).toBe(false);
-    expect(darfBeantragen({ ...el, meine_rolle: null })).toBe(false);
-    expect(darfBeantragen({ ...el, status: 'abgeschlossen' })).toBe(false);
-    expect(darfBeantragen({ ...el, spiegel: { ...spiegel, beendet: true } })).toBe(false);
-    expect(darfBeantragen(undefined)).toBe(false);
+  it('darfBeantragen: nicht ohne Schreibrecht, abgeschlossen oder nach beendetem Abgleich', () => {
+    expect(darfBeantragen({ ...el, meine_rechte: rechteFuer('beobachter') }, 'personen')).toBe(
+      false,
+    );
+    expect(darfBeantragen({ ...el, meine_rechte: [] }, 'personen')).toBe(false);
+    expect(darfBeantragen({ ...el, status: 'abgeschlossen' }, 'personen')).toBe(false);
+    expect(darfBeantragen({ ...el, spiegel: { ...spiegel, beendet: true } }, 'personen')).toBe(
+      false,
+    );
+    expect(darfBeantragen(undefined, 'personen')).toBe(false);
   });
 
   it('darfBeantragen gleicht ohne Spiegel dem Schreibrecht', () => {
-    for (const meine_rolle of [
-      'einsatzleitung',
-      'fuehrungspersonal',
-      'beobachter',
-      null,
-    ] as const) {
+    for (const rolle of ['einsatzleitung', 'fuehrungspersonal', 'beobachter', null] as const) {
       for (const status of ['aktiv', 'abgeschlossen'] as const) {
-        const e = { status, meine_rolle };
-        expect(darfBeantragen(e)).toBe(darfImEinsatzSchreiben(e));
+        const e = mit(rolle, status);
+        expect(darfBeantragen(e, 'personen')).toBe(darfImEinsatzSchreiben(e, 'personen'));
       }
     }
   });
@@ -464,10 +535,10 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
   const adminFremd = { system_rolle: 'admin' as const, org_id: 2 };
   const ohneSystemrolle = { system_rolle: 'keiner' as const, org_id: 1 };
 
-  it('erlaubt der Einsatzleitung binnen der Frist', () => {
+  it('erlaubt mit `incident:close` (Einsatzleitung) binnen der Frist', () => {
     expect(
       darfEinsatzWiedereroeffnen(
-        { ...abgeschlossen, meine_rolle: 'einsatzleitung' },
+        { ...abgeschlossen, meine_rechte: rechteFuer('einsatzleitung') },
         ohneSystemrolle,
         zweiStundenDanach,
       ),
@@ -477,7 +548,7 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
   it('erlaubt dem System-Admin der Einsatz-Org auch ohne Einsatzrolle', () => {
     expect(
       darfEinsatzWiedereroeffnen(
-        { ...abgeschlossen, meine_rolle: null },
+        { ...abgeschlossen, meine_rechte: [] },
         adminDerOrg,
         zweiStundenDanach,
       ),
@@ -487,17 +558,17 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
   it('verweigert dem System-Admin einer fremden Org', () => {
     expect(
       darfEinsatzWiedereroeffnen(
-        { ...abgeschlossen, meine_rolle: null },
+        { ...abgeschlossen, meine_rechte: [] },
         adminFremd,
         zweiStundenDanach,
       ),
     ).toBe(false);
   });
 
-  it.each(['fuehrungspersonal', 'beobachter', null] as const)('verweigert %s', (meine_rolle) => {
+  it.each(['fuehrungspersonal', 'beobachter', null] as const)('verweigert %s', (rolle) => {
     expect(
       darfEinsatzWiedereroeffnen(
-        { ...abgeschlossen, meine_rolle },
+        { ...abgeschlossen, meine_rechte: rechteFuer(rolle) },
         ohneSystemrolle,
         zweiStundenDanach,
       ),
@@ -509,7 +580,7 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
       darfEinsatzWiedereroeffnen(
         {
           ...abgeschlossen,
-          meine_rolle: 'einsatzleitung',
+          meine_rechte: rechteFuer('einsatzleitung'),
           spiegel: {
             gegenstelle: 'Hub Nord',
             beendet: false,
@@ -527,7 +598,12 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
   it('verweigert an einem aktiven Einsatz', () => {
     expect(
       darfEinsatzWiedereroeffnen(
-        { status: 'aktiv', abgeschlossen_at: null, org_id: 1, meine_rolle: 'einsatzleitung' },
+        {
+          status: 'aktiv',
+          abgeschlossen_at: null,
+          org_id: 1,
+          meine_rechte: rechteFuer('einsatzleitung'),
+        },
         adminDerOrg,
         zweiStundenDanach,
       ),
@@ -535,14 +611,14 @@ describe('darfEinsatzWiedereroeffnen (LLH-1814)', () => {
   });
 
   it('endet an der Fristgrenze: eine Sekunde davor ja, auf der Grenze nein', () => {
-    const el = { ...abgeschlossen, meine_rolle: 'einsatzleitung' as const };
+    const el = { ...abgeschlossen, meine_rechte: rechteFuer('einsatzleitung') };
     expect(darfEinsatzWiedereroeffnen(el, null, Date.parse('2026-11-17T09:59:59Z'))).toBe(true);
     expect(darfEinsatzWiedereroeffnen(el, null, Date.parse('2026-11-17T10:00:00Z'))).toBe(false);
     expect(darfEinsatzWiedereroeffnen(el, null, Date.parse('2026-11-17T11:00:00Z'))).toBe(false);
   });
 
   it('verweigert ohne lesbaren Abschlusszeitpunkt (fail-closed)', () => {
-    const el = { ...abgeschlossen, meine_rolle: 'einsatzleitung' as const };
+    const el = { ...abgeschlossen, meine_rechte: rechteFuer('einsatzleitung') };
     expect(
       darfEinsatzWiedereroeffnen({ ...el, abgeschlossen_at: null }, null, zweiStundenDanach),
     ).toBe(false);

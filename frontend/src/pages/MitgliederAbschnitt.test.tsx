@@ -13,6 +13,7 @@ import { kopfFilterWaehlen, openKopfFilter } from '../test/kopfFilter';
 import { ort, Ortsfuehler } from '../test/ortsfuehler';
 import { setzeViewportBreite } from '../test/viewport';
 import { bestaetigeVerwerfen, dialogOhneRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 // Katalog und Besetzung stehen fest, statt über das Netz zu kommen (LFH-549).
 vi.mock('../fuehrung/useFunktionsVorschlaege', async () => ({
@@ -38,6 +39,7 @@ function mitglied(over: Partial<Record<string, unknown>> = {}) {
     anzeigename: 'Eva Einsatz',
     benutzername: 'eva',
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-05-23 10:00:00',
     aktiv: true,
     ...over,
@@ -197,6 +199,7 @@ describe('MitgliederAbschnitt', () => {
     expect(gespeichert).toEqual([
       {
         einsatz_rolle: 'fuehrungspersonal',
+
         fuehrungsfunktion: null,
         fuehrungsstelle: 'Florian Leitung',
       },
@@ -210,6 +213,7 @@ describe('MitgliederAbschnitt', () => {
     await waitFor(() => expect(gespeichert).toHaveLength(2));
     expect(gespeichert[1]).toEqual({
       einsatz_rolle: 'fuehrungspersonal',
+
       fuehrungsfunktion: null,
       fuehrungsstelle: null,
     });
@@ -284,7 +288,12 @@ describe('MitgliederAbschnitt', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(gespeichert).toEqual([
-      { einsatz_rolle: 'fuehrungspersonal', fuehrungsfunktion: 's2', fuehrungsstelle: null },
+      {
+        einsatz_rolle: 'fuehrungspersonal',
+
+        fuehrungsfunktion: 's2',
+        fuehrungsstelle: null,
+      },
     ]);
     expect(
       screen.getByRole('button', { name: 'Führungsstelle für Eva Einsatz bearbeiten' }),
@@ -415,6 +424,7 @@ describe('MitgliederAbschnitt', () => {
         anzeigename: name,
         benutzername: name.toLowerCase(),
         einsatz_rolle: 'einsatzleitung',
+        rechte: rechteFuer('einsatzleitung'),
       });
     const keinToast = () =>
       expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
@@ -554,7 +564,12 @@ describe('MitgliederAbschnitt', () => {
         http.put('/api/incidents/7/members/1', async ({ request }) => {
           gesendet.push(await request.json());
           return HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'beobachter' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'beobachter',
+              rechte: rechteFuer('beobachter'),
+            }),
             leitung(3, 'Leo'),
           ]);
         }),
@@ -745,8 +760,18 @@ describe('MitgliederAbschnitt', () => {
         meHandler(benutzerFixture({ id: 1, anzeigename: 'Lea' })),
         http.get('/api/incidents/7/members', () =>
           HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'einsatzleitung' }),
-            mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
+            mitglied({
+              benutzer_id: 3,
+              anzeigename: 'Leo',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
           ]),
         ),
         http.get('/api/incidents/7/members/selection', () => {
@@ -755,8 +780,18 @@ describe('MitgliederAbschnitt', () => {
         }),
         http.put('/api/incidents/7/members/1', () =>
           HttpResponse.json([
-            mitglied({ benutzer_id: 1, anzeigename: 'Lea', einsatz_rolle: 'beobachter' }),
-            mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+            mitglied({
+              benutzer_id: 1,
+              anzeigename: 'Lea',
+              einsatz_rolle: 'beobachter',
+              rechte: rechteFuer('beobachter'),
+            }),
+            mitglied({
+              benutzer_id: 3,
+              anzeigename: 'Leo',
+              einsatz_rolle: 'einsatzleitung',
+              rechte: rechteFuer('einsatzleitung'),
+            }),
           ]),
         ),
       );
@@ -850,6 +885,7 @@ describe('MitgliederAbschnitt · Sortieren und Filtern (LLH-1096)', () => {
       benutzer_id: 3,
       anzeigename: 'Anna Leitung',
       einsatz_rolle: 'einsatzleitung',
+      rechte: rechteFuer('einsatzleitung'),
       fuehrungsstelle: 'EL',
     }),
   ];
@@ -918,13 +954,19 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     const gespeichert: unknown[] = [];
     server.use(
       http.get('/api/incidents/7/members', () =>
-        HttpResponse.json([mitglied({ einsatz_rolle: 'mitarbeit' })]),
+        HttpResponse.json([
+          mitglied({ einsatz_rolle: 'mitarbeit', rechte: rechteFuer('mitarbeit') }),
+        ]),
       ),
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
       http.put('/api/incidents/7/members/2', async ({ request }) => {
         gespeichert.push(await request.json());
         return HttpResponse.json([
-          mitglied({ einsatz_rolle: 'mitarbeit', fuehrungsstelle: 'Funk ELW 2' }),
+          mitglied({
+            einsatz_rolle: 'mitarbeit',
+            rechte: rechteFuer('mitarbeit'),
+            fuehrungsstelle: 'Funk ELW 2',
+          }),
         ]);
       }),
     );
@@ -947,7 +989,12 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(gespeichert).toEqual([
-      { einsatz_rolle: 'mitarbeit', fuehrungsfunktion: null, fuehrungsstelle: 'Funk ELW 2' },
+      {
+        einsatz_rolle: 'mitarbeit',
+
+        fuehrungsfunktion: null,
+        fuehrungsstelle: 'Funk ELW 2',
+      },
     ]);
   });
 
@@ -959,7 +1006,13 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),
       http.put('/api/incidents/7/members/2', async ({ request }) => {
         gesendet.push(await request.json());
-        return HttpResponse.json([mitglied({ einsatz_rolle: 'mitarbeit', fuehrungsstelle: 'S4' })]);
+        return HttpResponse.json([
+          mitglied({
+            einsatz_rolle: 'mitarbeit',
+            rechte: rechteFuer('mitarbeit'),
+            fuehrungsstelle: 'S4',
+          }),
+        ]);
       }),
     );
     renderMitProviders(
@@ -1010,10 +1063,16 @@ describe('MitgliederAbschnitt · Funktion nur für die Führung (LLH-2064)', () 
             anzeigename: 'Lea',
             benutzername: 'lea',
             einsatz_rolle: 'einsatzleitung',
+            rechte: rechteFuer('einsatzleitung'),
             fuehrungsfunktion: 'el',
             fuehrungsstelle_anzeige: 'Einsatzleitung',
           }),
-          mitglied({ benutzer_id: 3, anzeigename: 'Leo', einsatz_rolle: 'einsatzleitung' }),
+          mitglied({
+            benutzer_id: 3,
+            anzeigename: 'Leo',
+            einsatz_rolle: 'einsatzleitung',
+            rechte: rechteFuer('einsatzleitung'),
+          }),
         ]),
       ),
       http.get('/api/incidents/:id/members/selection', () => HttpResponse.json([])),

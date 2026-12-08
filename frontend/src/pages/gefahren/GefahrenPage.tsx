@@ -206,7 +206,7 @@ export default function GefahrenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
 
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'gefahrenzonen');
 
   // Seitenkopf für alle Zweige unterhalb des Einsatzes (Laden, Fehler, leer, Matrix).
   const seite = (inhalt: ReactNode, dataUpdatedAt?: number, weitere?: SeitenNebenwege) => (
@@ -448,7 +448,7 @@ export default function GefahrenPage() {
         )}
         {!darfSchreiben && (
           <div className="gefahren-no-print" style={{ marginBottom: token.margin }}>
-            <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+            <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'gefahrenzonen')} />
           </div>
         )}
         {setzen.isError && (

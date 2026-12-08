@@ -23,6 +23,7 @@ import { listeOffeneMeldungen } from '../api/meldungen';
 import { listeOffeneAuftraege } from '../api/auftraege';
 import { setzeOnline } from '../test/utils';
 import { queueLeerenFuerTests, schreibaktionenLaden } from '../offline/queue';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../live/useEinsatzLiveStream', () => ({ useEinsatzLiveStream: () => {} }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ benutzer: { id: 1 } }) }));
@@ -32,6 +33,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Hochwasser',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeModulFreigaben: vi.fn(),
 }));
@@ -750,6 +755,7 @@ describe('ErinnerungenPage · Sprung ?erinnerung= (LLH-1429)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     });
     renderPage(qc, erinnerungenPfad(1, { erinnerung: 7 }));
     const karte = await karteVon(7);

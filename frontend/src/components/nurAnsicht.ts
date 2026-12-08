@@ -1,10 +1,8 @@
 import type { EinsatzAnzeige, EinsatzSpiegelAnzeige, EinsatzStatus } from '../api/types';
-import { istMitarbeit } from '../einsatz/schreibrecht';
-import { EINSATZ_ROLLE, SYSTEM_ADMIN_DER_ORG } from '../einsatz/rollenVokabular';
-
-const LEITUNG = EINSATZ_ROLLE.einsatzleitung.name;
-const FUEHRUNG = EINSATZ_ROLLE.fuehrungspersonal.name;
-const MITARBEIT = EINSATZ_ROLLE.mitarbeit.name;
+import { modulName, type ModulKey } from '../einsatz/modulRegistry';
+import { EINSATZ_RECHTE, type EinsatzRecht } from '../einsatz/rechte';
+import { NUR_ERFASSEN, ohneModulRecht, ohneRecht } from '../einsatz/rollenVokabular';
+import { nurErfassen } from '../einsatz/schreibrecht';
 
 /**
  * Gründe der Zeile „Nur Ansicht · Grund“ (`RechteHinweis`, LFH-1078; `frontend/AGENTS.md`,
@@ -13,26 +11,15 @@ const MITARBEIT = EINSATZ_ROLLE.mitarbeit.name;
  * Wenige Wörter, kein Satz: was fehlt, sieht man an den gesperrten Knöpfen; der Grund muss nur
  * ohne Hover lesbar sein. Kein „die Werte stehen hier zum Nachlesen“ — das zeigt die Seite selbst.
  *
- * Rollen heißen wie im Rollen-Vokabular (LLH-1818, `einsatz/rollenVokabular.ts`; „Führungspersonal“,
- * nicht „Führung“): wer etwa Führungskraft der Organisation und im Einsatz Beobachter ist, darf
- * sich nicht gemeint fühlen.
+ * Seit LLH-2282 nennt der Grund das fehlende Recht, nicht eine Rolle: eine eigene Rolle kann jede
+ * Mischung tragen, „nur Einsatzleitung“ stimmte für sie nicht mehr. Die Wörter stehen im
+ * Rollen-Vokabular (`einsatz/rollenVokabular.ts`: `ohneRecht`, `ohneModulRecht`).
  */
 // `NUR_ADMIN` steht beim Rollen-Vokabular, weil `stammdaten/rechteText.ts` ihn braucht und die
 // e2e-Specs jenes Modul in Node laden: über dieses hier (`einsatz/schreibrecht`) kämen dayjs-Plugins
 // ohne `.js` mit, die Node nicht auflöst (alpha rot am 20.11.2026, die e2e-Suite lud keine Spec).
-export { NUR_ADMIN, NUR_BETREIBER } from '../einsatz/rollenVokabular';
-/** Aktionen, die nur die Einsatzleitung ausführt. */
-export const NUR_LEITUNG = `nur ${LEITUNG}`;
-export const NUR_LEITUNG_FUEHRUNG = `nur ${LEITUNG} und ${FUEHRUNG}`;
-/** Erfassen in Chat und ETB (LLH-1817): dort erfasst auch die Mitarbeit. */
-export const NUR_LEITUNG_FUEHRUNG_MITARBEIT = `nur ${LEITUNG}, ${FUEHRUNG} und ${MITARBEIT}`;
-/** Kopfdaten, Einstellungen und Führungsstelle (LFH-1066): der Admin nur der Org des Einsatzes. */
-export const NUR_LEITUNG_FUEHRUNG_ORG_ADMIN = `nur ${LEITUNG}, ${FUEHRUNG} oder ${SYSTEM_ADMIN_DER_ORG}`;
-/** Fristen ändert nur der Admin der Org, der der Einsatz gehört (LFH-753) — nicht jeder Admin. */
-export const NUR_LEITUNG_ORG_ADMIN = `nur ${LEITUNG} oder ${SYSTEM_ADMIN_DER_ORG}`;
+export { NUR_ADMIN, NUR_BETREIBER, NUR_ERFASSEN } from '../einsatz/rollenVokabular';
 export const EINSATZ_ABGESCHLOSSEN = 'Einsatz abgeschlossen';
-/** Mitarbeit (LLH-1817) erfasst, ändert sonst nichts: der Grund an jeder Fläche, die sie sperrt. */
-export const NUR_ERFASSEN = `als ${MITARBEIT} nur erfassen`;
 /**
  * Ein Modul, dessen Freigabe der Person fehlt, an dem Ort, der es braucht (LLH-1036, Einheit-Ansicht
  * D5/D11): die Besatzung braucht Personal und Fahrzeuge, die Zuordnung ihr Zielmodul.
@@ -74,23 +61,50 @@ export function spiegelGrund(
   return spiegel.archiv_bis ? 'Aus dem Archiv' : `Spiegel von ${spiegel.gegenstelle}`;
 }
 
+/** Was einer Fläche fehlt: ein Modul (sein Recht, `null` = in irgendeinem Modul) oder ein Recht
+ *  auf den Einsatz. */
+export type FehlendesRecht = ModulKey | EinsatzRecht | null;
+
+function istEinsatzRecht(fehlt: FehlendesRecht): fehlt is EinsatzRecht {
+  return (EINSATZ_RECHTE as readonly string[]).includes(fehlt ?? '');
+}
+
+/** Der Grund für das fehlende Recht allein, ohne Status und Spiegel. Die nicht ausblendbaren
+ *  Module tragen keine Modulrechte; dort fehlt `incident:edit` (wie `fordere_schreibrecht`). */
+export function fehlendesRechtGrund(fehlt: FehlendesRecht, stufe: 'record' | 'write' = 'write') {
+  if (istEinsatzRecht(fehlt)) return ohneRecht(fehlt);
+  if (fehlt === 'einsatzdaten' || fehlt === 'einsatz-einstellungen') {
+    return ohneRecht('incident:edit');
+  }
+  return ohneModulRecht(fehlt == null ? null : modulName(fehlt), stufe);
+}
+
 /**
- * Grund für Module, in denen Einsatzleitung und Führungspersonal schreiben. Mit dem Einsatz statt
- * nur seinem Status nennt er am Spiegel die führende Instanz (LLH-1492; führt eine gekoppelte
- * Instanz, ist der Einsatz hier ein Spiegel, LLH-1641); sonst abgeschlossen, sonst die Rollen.
- * `rollen` nennt sie für Flächen mit anderem Recht, etwa die Einsatz-Einstellungen (LLH-1675).
+ * Grund „Nur Ansicht“ einer Fläche. Mit dem Einsatz statt nur seinem Status nennt er am Spiegel die
+ * führende Instanz (LLH-1492; führt eine gekoppelte Instanz, ist der Einsatz hier ein Spiegel,
+ * LLH-1641); sonst abgeschlossen; sonst, wer im Modul nur erfasst, „nur erfassen“; sonst das
+ * fehlende Recht (`fehlt`, LLH-2282). `stufe` sagt, ob der Fläche Schreiben (Vorgabe) oder schon
+ * Erfassen fehlt (Chat, ETB, Meldungen).
  */
 export function einsatzRechteGrund(
   einsatz:
     | EinsatzStatus
-    | (Pick<EinsatzAnzeige, 'status' | 'spiegel'> & Partial<Pick<EinsatzAnzeige, 'meine_rolle'>>),
-  rollen: string = NUR_LEITUNG_FUEHRUNG,
+    | (Pick<EinsatzAnzeige, 'status' | 'spiegel'> & Partial<Pick<EinsatzAnzeige, 'meine_rechte'>>),
+  fehlt: FehlendesRecht,
+  stufe: 'record' | 'write' = 'write',
 ): string {
   if (typeof einsatz !== 'string' && einsatz.spiegel != null) {
     return spiegelGrund(einsatz.spiegel);
   }
   const status = typeof einsatz === 'string' ? einsatz : einsatz.status;
   if (status !== 'aktiv') return EINSATZ_ABGESCHLOSSEN;
-  if (typeof einsatz !== 'string' && istMitarbeit(einsatz)) return NUR_ERFASSEN;
-  return rollen;
+  if (
+    stufe === 'write' &&
+    !istEinsatzRecht(fehlt) &&
+    typeof einsatz !== 'string' &&
+    nurErfassen(einsatz, fehlt)
+  ) {
+    return NUR_ERFASSEN;
+  }
+  return fehlendesRechtGrund(fehlt, stufe);
 }

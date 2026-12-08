@@ -1289,8 +1289,8 @@ Quellmodul.
   `tests/einsatz_verwaltungsrecht.rs`.
 - **Modul-Schreibwege nur mit Einsatzrolle, auch für den Admin** (LFH-1118):
   `EinsatzSchreibzugriff`, `EinsatzLeitungszugriff` und `fordere_schreibrecht` fragen allein die
-  Rolle. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfEinsatzLeiten` nimmt darum keinen
-  Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
+  Rechte der Mitgliedschaft. Ihr Client-Spiegel `darfImEinsatzSchreiben`/`darfLeitungsaktion`
+  nimmt darum keinen Benutzer; eine Admin-Ausnahme gehört in eine Verwaltungsprüfung, nie in diese beiden.
 
 ## Backend — Stammdaten lesen (LLH-2380)
 

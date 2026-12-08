@@ -2,7 +2,6 @@ import { Switch, Typography } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { Formularpaneel, Stapel } from '../../components/instrument';
-import { NUR_LEITUNG_FUEHRUNG } from '../../components/nurAnsicht';
 import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { setzeLagekennzahlWahl } from '../../api/lagekennzahlWahl';
@@ -61,7 +60,7 @@ export default function EinsatzKennzahlen() {
   const gewaehlt = aktiv.filter((k) => WAEHLBAR.includes(k));
   const nachforderungen = gewaehlt.includes('nachforderungen');
   const sanitaetsdienst = gewaehlt.includes('sanitaetsdienst');
-  const darf = darfImEinsatzSchreiben(daten.einsatz);
+  const darf = darfImEinsatzSchreiben(daten.einsatz, null);
   const feldId = 'lagekennzahl-nachforderungen';
   const sanFeldId = 'lagekennzahl-sanitaetsdienst';
 
@@ -70,7 +69,7 @@ export default function EinsatzKennzahlen() {
       <SeitenHinweise
         fehler={waehlen.error}
         rechteFehlt={daten.istAktiv && !darf}
-        rechteText={daten.rechteGrund(NUR_LEITUNG_FUEHRUNG)}
+        rechteText={daten.rechteGrund(null)}
       />
       <Formularpaneel titel="Lage in Zahlen">
         <Stapel abstand="xs">

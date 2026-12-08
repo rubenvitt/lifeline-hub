@@ -69,7 +69,9 @@ export default function EvakuierungsbezirkPage() {
     queryFn: () => ladeEvakuierung(einsatzId),
     enabled: bezirkId != null,
   });
-  const darfSchreiben = einsatzQuery.data ? darfImEinsatzSchreiben(einsatzQuery.data) : false;
+  const darfSchreiben = einsatzQuery.data
+    ? darfImEinsatzSchreiben(einsatzQuery.data, 'evakuierung')
+    : false;
   const bezirke = useMemo(() => evakuierungQuery.data?.bezirke ?? [], [evakuierungQuery.data]);
   const bezirk = bezirke.find((b) => b.id === bezirkId) ?? null;
   const handlungen = useBezirkHandlungen({
@@ -130,7 +132,7 @@ export default function EvakuierungsbezirkPage() {
   const plan = raeumungPlan(bezirk.raeumung);
   const zeigeKopf = darfSchreiben && !bearbeiten;
   // „Stand melden“ am Spiegel als Antrag (LLH-1492, D13); alles Übrige bleibt gesperrt.
-  const zeigeMelden = darfBeantragen(einsatz) && !bearbeiten;
+  const zeigeMelden = darfBeantragen(einsatz, 'evakuierung') && !bearbeiten;
 
   // „Bearbeiten“ steht im ⋮ (LLH-1722, `frontend/AGENTS.md`, „Genau eine Primäraktion“): der Kopf
   // trägt höchstens zwei Knöpfe, „Stand melden“ und den Räumungsschritt.
@@ -222,7 +224,7 @@ export default function EvakuierungsbezirkPage() {
           <>
             <SeitenHinweise
               rechteFehlt={!darfSchreiben}
-              rechteText={einsatzRechteGrund(einsatz)}
+              rechteText={einsatzRechteGrund(einsatz, 'evakuierung')}
               fehler={fehlerOben}
               fehlerTitel="Räumung nicht geändert"
             />

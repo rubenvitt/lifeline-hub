@@ -18,6 +18,7 @@ import { benutzerFixture, einsatzFixture, freigabenFixture } from '../test/fixtu
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 // Normaler Benutzer (kein System-Admin): geprüft wird die Einsatz-Rolle; dass die Systemrolle
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
@@ -401,7 +402,7 @@ describe('FahrzeugePage', () => {
     });
 
     it('ohne Schreibrecht bleibt das Etikett Text', async () => {
-      render(einsatz({ meine_rolle: 'beobachter' }), []);
+      render(einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }), []);
       await screen.findByText('Florian 1');
       expect(await screen.findByText('Besatzung nicht erfasst')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Besatzung von Florian 1 erfassen/ })).toBeNull();
@@ -634,7 +635,7 @@ describe('FahrzeugePage', () => {
   });
 
   it('Beobachter sieht reine Anzeige (Status-Badge statt Select)', async () => {
-    render(einsatz({ meine_rolle: 'beobachter' }));
+    render(einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }));
     await screen.findByText('Florian 1');
     expect(screen.queryByRole('button', { name: 'Ad-hoc-Fahrzeug' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fahrzeuge disponieren' })).not.toBeInTheDocument();
@@ -1607,7 +1608,7 @@ describe('FahrzeugePage · Einheit, Abschnitt und Seit (LLH-1073)', () => {
 
   it('Beobachter sieht die Einheit als Text', async () => {
     const { container } = render(
-      einsatz({ meine_rolle: 'beobachter' }),
+      einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
       [],
       { ...mitSeit, einheit_id: 1 },
       [],
@@ -1773,7 +1774,11 @@ describe('FahrzeugePage · Zeilenmenü (LLH-1073)', () => {
   });
 
   it('ohne Schreibrecht kein Auslöser', async () => {
-    render(einsatz({ meine_rolle: 'beobachter' }), [], adhoc);
+    render(
+      einsatz({ meine_rolle: 'beobachter', meine_rechte: rechteFuer('beobachter') }),
+      [],
+      adhoc,
+    );
     await screen.findByText('Florian Nachbarstadt 44/1');
     expect(
       screen.queryByRole('button', { name: 'Weitere Aktionen zu Florian Nachbarstadt 44/1' }),

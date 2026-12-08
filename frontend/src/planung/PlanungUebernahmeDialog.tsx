@@ -104,7 +104,7 @@ export default function PlanungUebernahmeDialog({
   });
   // Nur Einsätze der eigenen Organisation nehmen eine Planung an (Server 404 sonst).
   const laufende = einsaetze.filter(
-    (e) => e.org_id === benutzer?.org_id && darfImEinsatzSchreiben(e),
+    (e) => e.org_id === benutzer?.org_id && darfImEinsatzSchreiben(e, 'abloesung'),
   );
 
   const vorschauMut = useMutation({

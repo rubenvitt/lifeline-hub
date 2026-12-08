@@ -1,4 +1,5 @@
 import type { BenoetigteRolle, EinsatzRolle, OrgRolle, SystemRolle } from '../api/types';
+import type { EinsatzRecht, ModulStufe } from './rechte';
 
 /**
  * Das Rollen-Vokabular (LLH-1818, `frontend/AGENTS.md`, „Begriffe“): EINE Quelle für den Namen
@@ -35,6 +36,43 @@ export const EINSATZ_ROLLE: Record<EinsatzRolle, RollenBegriff> = {
   },
   beobachter: { name: 'Beobachter', darf: 'liest nur' },
 };
+
+/**
+ * Namen der Rechte auf den Einsatz (LLH-2282, Entwurf §1, Katalog in `src/einsatz/recht.rs`):
+ * Gründe „Nur Ansicht“ nennen das fehlende Recht statt einer Rolle, weil eine eigene Rolle jede
+ * Mischung tragen kann. Der `Record` bricht den Build, sobald `einsatz/rechte.ts` ein Recht ergänzt.
+ */
+export const EINSATZ_RECHT: Record<EinsatzRecht, string> = {
+  'incident:edit': 'Kopfdaten und Einstellungen',
+  'incident:modules': 'Module ein- und ausblenden',
+  'incident:members': 'Zugriff verwalten',
+  'incident:devices': 'Geräte koppeln',
+  'incident:helpers': 'Helfer einladen und bestätigen',
+  'incident:sharing': 'Freigaben nach außen',
+  'incident:close': 'Einsatz abschließen und wieder öffnen',
+  'incident:retention': 'Fristen',
+  'incident:archive_read': 'Nach Ablauf der Lesefrist lesen',
+  'incident:privacy': 'Personendaten-Protokolle und Exporte',
+  'incident:leadership': 'Zur Führung gehören',
+  'incident:command': 'Führung übergeben und übernehmen',
+};
+
+/** Grund „Nur Ansicht“, wenn ein Recht auf den Einsatz fehlt: „ohne Recht „Geräte koppeln““. */
+export function ohneRecht(recht: EinsatzRecht): string {
+  return `ohne Recht „${EINSATZ_RECHT[recht]}“`;
+}
+
+/**
+ * Grund „Nur Ansicht“, wenn das Modulrecht fehlt: „ohne Schreibrecht in Lagekarte“; ohne Modul
+ * (Gate über alle Module) „ohne Schreibrecht“. `modulName` kommt aus der Modul-Registry.
+ */
+export function ohneModulRecht(modulName: string | null, stufe: ModulStufe = 'write'): string {
+  const wort = stufe === 'write' ? 'Schreibrecht' : 'Erfassungsrecht';
+  return modulName ? `ohne ${wort} in ${modulName}` : `ohne ${wort}`;
+}
+
+/** Grund „Nur Ansicht“ für wer im Modul erfasst, aber nicht schreibt (LLH-1817, LLH-2282). */
+export const NUR_ERFASSEN = 'nur erfassen';
 
 /** Rolle in der Organisation (Benutzerverwaltung). */
 export const ORG_ROLLE: Record<OrgRolle, RollenBegriff> = {

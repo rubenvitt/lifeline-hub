@@ -7,6 +7,7 @@ import { MemoryRouter, Routes, Route } from 'react-router';
 import AuftraegePage from './AuftraegePage';
 import type { Auftrag } from '../api/types';
 import { einsatzKeys } from '../api/queryKeys';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Große Auftragsmengen (LFH-949, D6): ein Live-Ereignis mit einem geänderten Auftrag rendert eine
@@ -46,6 +47,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
 }));
 vi.mock('../api/befehle', () => ({

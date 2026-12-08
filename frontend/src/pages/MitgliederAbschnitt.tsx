@@ -38,6 +38,12 @@ import { LETZTE_EINSATZLEITUNG_TEXT } from '../stammdaten/rechteText';
 import { EINSATZ_ROLLE_OPTIONEN } from '../einsatz/einsatzRolle';
 import { ROLLEN_LISTE_SCHMAL, rollenOptionRender } from '../einsatz/rollenOption';
 import { ROLLE_IM_EINSATZ_FELD } from '../einsatz/rollenVokabular';
+import {
+  mitgelieferteRolleFuehrt,
+  mitgelieferteRolleVerwaltetZugriff,
+  mitgliedFuehrt,
+  mitgliedVerwaltetZugriff,
+} from '../einsatz/schreibrecht';
 import { anzahl } from '../anzeige/anzahl';
 
 /** Rang einer Einsatzrolle: kleiner ist stärker. Herabstufen heißt, der Rang wächst. */
@@ -47,12 +53,6 @@ const RANG: Record<EinsatzRolle, number> = {
   mitarbeit: 2,
   beobachter: 3,
 };
-
-/**
- * Rollen, die eine Führungsfunktion tragen (LLH-2064; Regel in `src/AGENTS.md`, Benachrichtigungen):
- * Mitarbeit und Beobachter tragen keine, der Server lehnt sie ab (422).
- */
-const FUEHRUNG: ReadonlySet<EinsatzRolle> = new Set(['einsatzleitung', 'fuehrungspersonal']);
 
 /**
  * Ein gewählter, noch nicht bestätigter Rollenwechsel: die eigene Herabstufung (LFH-966) und/oder
@@ -69,6 +69,10 @@ type Herabstufung = {
 /** Die Anzeige einer Rolle in Texten, etwa „Mitarbeit“. */
 const rollenLabel = (rolle: EinsatzRolle) =>
   EINSATZ_ROLLE_OPTIONEN.find((r) => r.value === rolle)?.label ?? rolle;
+
+/** Der Filterwert der Rolle eines Mitglieds: eine eigene Rolle mit ihrem Namen (LLH-2282), sonst
+ *  der Schlüssel der mitgelieferten. */
+const rolleFilterwert = (m: MitgliedAnzeige): string => m.rolle_name ?? m.einsatz_rolle;
 
 interface Props {
   einsatzId: number;
@@ -115,8 +119,10 @@ function FuehrungsstelleModal({
 }) {
   const [form] = Form.useForm<StellenWerte>();
   const alleFunktionen = useFunktionsVorschlaege(mitglied.einsatzId);
-  // Außerhalb der Führung nur Freitext (LLH-2064): der Katalog fehlt in der Auswahl.
-  const fuehrt = FUEHRUNG.has(mitglied.einsatz_rolle);
+  // Außerhalb der Führung nur Freitext (LLH-2064): der Katalog fehlt in der Auswahl. Zur Führung
+  // gehört, wer `incident:leadership` trägt (LLH-2282; Regel in `src/AGENTS.md`,
+  // Benachrichtigungen), sonst lehnt der Server die Funktion ab (422).
+  const fuehrt = mitgliedFuehrt(mitglied);
   const funktionen = fuehrt ? alleFunktionen : { ...alleFunktionen, katalog: [] };
   const bisher = stellenWert(mitglied);
   // Der gespeicherte Wert trägt seine Anzeige selbst — auch bevor der Katalog geladen ist.
@@ -283,28 +289,31 @@ export default function MitgliederAbschnitt({
 
   const mitglieder = mitgliederQuery.data ?? [];
   /**
-   * Die einzige Einsatzleitung (LFH-966): Entfernen und Herabstufen lehnte der Server mit 409 ab
-   * (`routes/einsatz.rs`). Statt einer Aktion, die nie gelingt, steht sie gesperrt mit Grund da.
+   * Die einzige Person, die den Zugriff verwaltet (LFH-966; seit LLH-2282 nach dem Recht
+   * `incident:members`, nicht nach der Rolle): Entfernen und Herabstufen lehnte der Server mit 409
+   * ab (`routes/einsatz.rs`). Statt einer Aktion, die nie gelingt, steht sie gesperrt mit Grund da.
    * Abgeleitet aus der Liste, die die Tabelle zeigt.
    */
-  // Nur aktive Konten zählen (LLH-2198, wie der Server): eine deaktivierte Einsatzleitung und
-  // ein Stellvertreter halten den Einsatz nicht.
-  const leitungen = mitglieder.filter(
-    (m) => m.einsatz_rolle === 'einsatzleitung' && m.aktiv,
-  ).length;
+  // Nur aktive Konten zählen (LLH-2198, wie der Server): ein deaktiviertes Konto und ein
+  // Stellvertreter halten den Einsatz nicht.
+  const leitungen = mitglieder.filter((m) => mitgliedVerwaltetZugriff(m) && m.aktiv).length;
   const istLetzteLeitung = (m: MitgliedAnzeige) =>
-    m.einsatz_rolle === 'einsatzleitung' && m.aktiv && leitungen <= 1;
+    mitgliedVerwaltetZugriff(m) && m.aktiv && leitungen <= 1;
   const grundId = (m: MitgliedAnzeige) => `${grundPraefix}-leitung-${m.benutzer_id}`;
   /**
-   * Die eigene Herabstufung fragt nach (LFH-966, Linie aus LFH-343): danach fehlt das Recht, die
-   * Rolle selbst zurückzuholen, auch einem System-Admin (der Server fragt allein die Einsatzrolle,
-   * LFH-1118). Kein Rückfragebedarf beim Hochstufen oder in fremden Zeilen.
+   * Die eigene Herabstufung fragt nach (LFH-966, Linie aus LFH-343): verliert man mit der neuen
+   * Rolle das Recht, den Zugriff zu verwalten (`incident:members`, LLH-2282), kann man sie nicht
+   * selbst zurückholen, auch kein System-Admin (der Server fragt allein die Mitgliedschaft,
+   * LFH-1118). Kein Rückfragebedarf, wenn das Recht bleibt, oder in fremden Zeilen.
    */
   const rolleWaehlen = (m: MitgliedAnzeige, rolle: EinsatzRolle) => {
-    const eigene = m.benutzer_id === ich?.id && RANG[rolle] > RANG[m.einsatz_rolle];
+    const eigene =
+      m.benutzer_id === ich?.id &&
+      mitgliedVerwaltetZugriff(m) &&
+      !mitgelieferteRolleVerwaltetZugriff(rolle);
     // Verlässt ein Mitglied mit Funktion die Führung, wird sie zur Bezeichnung (LLH-2064): vorher
     // fragen, in EINER Bestätigung mit der eigenen Herabstufung.
-    const funktionEndet = m.fuehrungsfunktion != null && !FUEHRUNG.has(rolle);
+    const funktionEndet = m.fuehrungsfunktion != null && !mitgelieferteRolleFuehrt(rolle);
     if (eigene || funktionEndet)
       setHerabstufung({
         benutzerId: m.benutzer_id,
@@ -364,10 +373,14 @@ export default function MitgliederAbschnitt({
         disabled={!darfVerwalten}
         aria-label={`Rolle von ${m.anzeigename}`}
         aria-describedby={darfVerwalten && istLetzteLeitung(m) ? grundId(m) : undefined}
-        // An der letzten Einsatzleitung ist jede schwächere Rolle gesperrt (Grund unter der Aktion).
+        // An der letzten Person, die den Zugriff verwaltet, ist jede Rolle ohne dieses Recht
+        // gesperrt (Grund unter der Aktion).
         options={
           istLetzteLeitung(m)
-            ? EINSATZ_ROLLE_OPTIONEN.map((r) => ({ ...r, disabled: r.value !== 'einsatzleitung' }))
+            ? EINSATZ_ROLLE_OPTIONEN.map((r) => ({
+                ...r,
+                disabled: !mitgelieferteRolleVerwaltetZugriff(r.value),
+              }))
             : EINSATZ_ROLLE_OPTIONEN
         }
         optionRender={rollenOptionRender}
@@ -407,18 +420,27 @@ export default function MitgliederAbschnitt({
   };
 
   /**
-   * Sortieren und Filtern im Kopf (LLH-1096): Name und Führungsstelle sortieren, die Rolle nach ihrem
-   * Rang (Einsatzleitung zuerst) und filtert nach ihren drei Werten. Beide Bauformen tragen dieselben
-   * Schlüssel, damit der Stand beim Wechsel der Breite bleibt.
+   * Sortieren und Filtern im Kopf (LLH-1096): Name und Führungsstelle sortieren, die Rolle nach dem
+   * Rang ihrer Grundstufe (Einsatzleitung zuerst) und filtert nach ihrem Namen, auch dem einer
+   * eigenen Rolle (LLH-2282). Beide Bauformen tragen dieselben Schlüssel, damit der Stand beim
+   * Wechsel der Breite bleibt.
    */
   const nameSortierung = nachText((m: MitgliedAnzeige) => m.anzeigename);
   const stelleSortierung = nachText(
     (m: MitgliedAnzeige) => m.fuehrungsstelle_anzeige || m.fuehrungsstelle,
   );
+  // Die vergebenen Rollen: erst die mitgelieferten in ihrer Folge (Wert der Schlüssel, wie bisher in
+  // der Adresse), dann die eigenen (Wert der Name).
+  const eigeneRollen = [
+    ...new Set(mitglieder.flatMap((m) => (m.rolle_name ? [m.rolle_name] : []))),
+  ];
   const rolleOrdnung = {
     sorter: nachZahl((m: MitgliedAnzeige) => RANG[m.einsatz_rolle]),
-    filters: EINSATZ_ROLLE_OPTIONEN.map((r) => ({ text: r.label, value: r.value })),
-    onFilter: (wert: Key | boolean, m: MitgliedAnzeige) => m.einsatz_rolle === wert,
+    filters: [
+      ...EINSATZ_ROLLE_OPTIONEN.map((r) => ({ text: r.label, value: r.value as string })),
+      ...eigeneRollen.map((n) => ({ text: n, value: n })),
+    ],
+    onFilter: (wert: Key | boolean, m: MitgliedAnzeige) => rolleFilterwert(m) === wert,
   };
 
   /**

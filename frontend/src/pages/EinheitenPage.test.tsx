@@ -15,6 +15,7 @@ import { einsatzFixture } from '../test/fixtures';
 import { oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import { useLocation } from 'react-router';
 import { bestaetigeVerwerfen, findeDialogOhneRueckfrage } from '../test/verwerfen';
+import { rechteFuer } from '../test/rechte';
 
 const tmoSprechgruppe = {
   id: 7,
@@ -69,7 +70,12 @@ function handlers(
 ) {
   return [
     http.get('/api/incidents/1', () =>
-      HttpResponse.json({ ...einsatz, meine_rolle: rolle, status }),
+      HttpResponse.json({
+        ...einsatz,
+        meine_rolle: rolle,
+        meine_rechte: rechteFuer(rolle),
+        status,
+      }),
     ),
     // `?aufgeloeste=1` (LLH-1079) liefert getrennt; ohne eigenen Fall gibt es keine aufgelöste.
     http.get('/api/incidents/1/units', ({ request }) =>
@@ -677,7 +683,7 @@ describe('EinheitenPage', () => {
     );
     // Der Grund steht als Zeile „Nur Ansicht · Grund“, nicht stumm weggeschaltet (M16, LFH-1078).
     const hinweis = document.querySelector('[data-lfh="rechte-hinweis"]');
-    expect(hinweis?.textContent).toBe('Nur Ansicht nur Einsatzleitung und Führungspersonal');
+    expect(hinweis?.textContent).toBe('Nur Ansicht ohne Schreibrecht in Einheiten');
   });
 
   it('abgeschlossener Einsatz: „Nur Ansicht · Einsatz abgeschlossen“ statt Satz', async () => {

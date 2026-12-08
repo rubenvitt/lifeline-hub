@@ -9,6 +9,7 @@ import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys } from '../api/queryKeys';
 import type { Person } from '../api/types';
 import PersonenDruckPage from './PersonenDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Personen-Druckansicht (LFH-727, design.md D1/D4): Daten nur über den protokollierenden Abruf,
@@ -21,6 +22,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 function person(nr: number, over: Partial<Person> = {}): Person {

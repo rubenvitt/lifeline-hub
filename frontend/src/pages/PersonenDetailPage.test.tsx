@@ -16,6 +16,7 @@ import { STATUS_META } from '../personen/personMeta';
 import { alsSchadenAuswahl } from '../api/einsatzSchaden';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 import { erwarteNichtGefunden, NICHT_GEFUNDEN_BODY } from '../test/nichtGefunden';
+import { rechteFuer } from '../test/rechte';
 
 /** Die Schadenauswahl, wie der Server sie aus den Vollzeilen ableitet (LFH-1075). */
 const auswahlAus = (liste: readonly object[]) =>
@@ -28,7 +29,10 @@ afterEach(() => vi.unstubAllGlobals());
 // fürs Schreiben nicht zählt, deckt schreibrecht.test.ts ab.
 const nutzer = benutzerFixture();
 const einsatzAktiv = einsatzFixture();
-const einsatzBeobachter = einsatzFixture({ meine_rolle: 'beobachter' });
+const einsatzBeobachter = einsatzFixture({
+  meine_rolle: 'beobachter',
+  meine_rechte: rechteFuer('beobachter'),
+});
 
 const detail = {
   id: 10,
@@ -2628,20 +2632,24 @@ describe('PersonenDetailPage — Fotos und Dateien (LFH-757)', () => {
   });
 
   it('das Zugriffs-Audit nennt den Datei-Download im Klartext', async () => {
-    render(einsatzFixture({ meine_rolle: 'einsatzleitung' }), detail, [
-      http.get('/api/incidents/1/persons/10/audit', () =>
-        HttpResponse.json([
-          {
-            id: 1,
-            person_id: 10,
-            benutzer_id: 1,
-            benutzer_name: 'Leitung',
-            art: 'anhang',
-            zugriff_at: '2026-10-02 10:31:00',
-          },
-        ]),
-      ),
-    ]);
+    render(
+      einsatzFixture({ meine_rolle: 'einsatzleitung', meine_rechte: rechteFuer('einsatzleitung') }),
+      detail,
+      [
+        http.get('/api/incidents/1/persons/10/audit', () =>
+          HttpResponse.json([
+            {
+              id: 1,
+              person_id: 10,
+              benutzer_id: 1,
+              benutzer_name: 'Leitung',
+              art: 'anhang',
+              zugriff_at: '2026-10-02 10:31:00',
+            },
+          ]),
+        ),
+      ],
+    );
     await screen.findByRole('heading', { name: /R-001/ });
     await userEvent.click(screen.getByRole('button', { name: /Zugriffs-Audit/ }));
     expect(await screen.findByText('Datei geladen')).toBeInTheDocument();
@@ -2652,20 +2660,24 @@ describe('PersonenDetailPage — Fotos und Dateien (LFH-757)', () => {
   // Liste stand. Ein Erklärsatz darüber entfällt (LFH-1078): die Art „Liste exportiert“ spricht
   // für sich.
   it('das Zugriffs-Audit zeigt Listenzugriffe ohne Erklärsatz', async () => {
-    render(einsatzFixture({ meine_rolle: 'einsatzleitung' }), detail, [
-      http.get('/api/incidents/1/persons/10/audit', () =>
-        HttpResponse.json([
-          {
-            id: 2,
-            person_id: null,
-            benutzer_id: 1,
-            benutzer_name: 'Leitung',
-            art: 'export',
-            zugriff_at: '2026-10-02 10:35:00',
-          },
-        ]),
-      ),
-    ]);
+    render(
+      einsatzFixture({ meine_rolle: 'einsatzleitung', meine_rechte: rechteFuer('einsatzleitung') }),
+      detail,
+      [
+        http.get('/api/incidents/1/persons/10/audit', () =>
+          HttpResponse.json([
+            {
+              id: 2,
+              person_id: null,
+              benutzer_id: 1,
+              benutzer_name: 'Leitung',
+              art: 'export',
+              zugriff_at: '2026-10-02 10:35:00',
+            },
+          ]),
+        ),
+      ],
+    );
     await screen.findByRole('heading', { name: /R-001/ });
     await userEvent.click(screen.getByRole('button', { name: /Zugriffs-Audit/ }));
     expect(await screen.findByText('Liste exportiert')).toBeInTheDocument();

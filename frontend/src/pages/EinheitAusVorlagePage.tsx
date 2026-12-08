@@ -234,7 +234,7 @@ function EinheitAusVorlage({
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const titel = 'Einheit aus Vorlage bilden';
   const breadcrumb = (
     <Breadcrumb
@@ -305,7 +305,9 @@ function EinheitAusVorlage({
       meta={wurzelName}
       breite="schmal"
       hinweis={
-        darfSchreiben ? undefined : <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz)} />
+        darfSchreiben ? undefined : (
+          <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'einheiten')} />
+        )
       }
     >
       <ErfassungsFormular<KopfWerte>

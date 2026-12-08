@@ -41,6 +41,7 @@ import type { SkizzenAktionen } from '../fernmeldewesen/skizzenAktionen';
 import type { SprechgruppenZeile } from '../fernmeldewesen/sprechgruppenplan';
 import { einsatzKeys } from '../api/queryKeys';
 import { lagebildKuerzen } from '../offline/lagebildKuerzung';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsaetze', () => ({
   ladeEinsatz: vi.fn(),
@@ -104,6 +105,7 @@ const EINSATZ = {
   bezeichnung: 'Hochwasser Nord',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 } as EinsatzAnzeige;
 
 function sg(
@@ -449,6 +451,7 @@ describe('FunkplanPage — Übernahme in den Lagebericht', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     await screen.findByText('Florian 1/42-1');
@@ -521,6 +524,7 @@ describe('FunkplanPage — Übernahme in den Befehl (LFH-1027)', () => {
     vi.mocked(ladeEinsatz).mockResolvedValue({
       ...EINSATZ,
       meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
     } as EinsatzAnzeige);
     setup();
     await screen.findByText('Florian 1/42-1');
@@ -773,7 +777,11 @@ describe('FunkplanPage — Darstellung Skizze (LFH-625)', () => {
     c.querySelector('[data-lfh="druckwurzel"] [data-lfh="druckkopf"]') as HTMLElement;
 
   it('schaltet auch ohne Schreibrecht auf die Skizze um; die Lücken bleiben stehen', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     const { container } = rendereMit();
     await screen.findByText('Florian 1/42-1');
     const umschalter = screen.getByRole('tablist');
@@ -992,7 +1000,11 @@ describe('FunkplanPage — Darstellung Sprechgruppen (LFH-848)', () => {
   });
 
   it('schaltet dreistellig um, auch ohne Schreibrecht; Spalten fest, Lücken bleiben', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     rendereMit();
     await screen.findByText('Florian 1/42-1');
     const umschalter = screen.getByRole('tablist');
@@ -1550,7 +1562,11 @@ describe('FunkplanPage — Fernmeldenetz (LFH-893)', () => {
   });
 
   it('Beobachter: die Skizze ist schreibgeschützt', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     rendereMit('/einsaetze/1/fernmeldewesen?ansicht=skizze');
     await screen.findByRole('region', { name: 'Fernmeldeskizze' });
     await waitFor(() => expect(bild.props?.netz.darstellbar).toBe(true));
@@ -1691,7 +1707,7 @@ describe('FunkplanPage — Ausstattung der Kästen (LFH-1029)', () => {
         anzeigename: 'Clara Führerin',
         benutzername: 'clara',
         einsatz_rolle: 'fuehrungspersonal',
-        rechte: [],
+        rechte: rechteFuer('fuehrungspersonal'),
         zugewiesen_at: '2026-09-30T10:00:00',
         aktiv: true,
         fuehrungsfunktion: 's2',
@@ -1761,7 +1777,11 @@ describe('FunkplanPage — Sprechgruppen-Lücken mit Dialog „zuordnen“ (LLH-
   });
 
   it('ohne Schreibrecht stehen die Treffer gesperrt da und die Zeile nennt den Grund einmal', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     setup();
     await screen.findByText('Florian 1/42-1');
     const zeile = await waitFor(() => {
@@ -2001,7 +2021,11 @@ describe('FunkplanPage — Kanalbelegung als Ende der Sprechgruppe (LLH-2413)', 
   });
 
   it('ohne Schreibrecht: gesperrt mit dem Grund, nichts ausgeblendet', async () => {
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...EINSATZ, meine_rolle: 'beobachter' });
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...EINSATZ,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    });
     const { container } = rendereKanal();
     await waitFor(() => expect(within(zeile(container, 9)).getByText('keine')).toBeInTheDocument());
     await userEvent.click(

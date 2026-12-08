@@ -11,6 +11,7 @@ import { meHandler, server } from '../test/server';
 import { benutzerFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehle } from '../test/auswahlListe';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * Meldungsseite mit getrennten Abrufen (LFH-940, Spec `meldungen-blaettern`): offene, Kennzahlen
@@ -25,6 +26,10 @@ vi.mock('../api/einsaetze', () => ({
     bezeichnung: 'Lage',
     status: 'aktiv',
     meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.mock`/`vi.hoisted` laufen vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
   }),
   ladeMitglieder: vi.fn().mockResolvedValue([]),
 }));

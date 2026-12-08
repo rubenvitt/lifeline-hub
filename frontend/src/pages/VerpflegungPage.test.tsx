@@ -43,11 +43,21 @@ import { setzeOnline } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import { waehle } from '../test/auswahlListe';
 import { warteAufMenueFokus } from '../test/menue';
+import { rechteFuer } from '../test/rechte';
 
 dayjs.extend(utc);
 
 const einsatz = vi.hoisted(() => ({
-  wert: { id: 1, bezeichnung: 'Hochwasser', status: 'aktiv', meine_rolle: 'einsatzleitung' },
+  wert: {
+    id: 1,
+    bezeichnung: 'Hochwasser',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    // Erst beim Zugriff: `vi.hoisted` läuft vor den Importen.
+    get meine_rechte() {
+      return rechteFuer('einsatzleitung');
+    },
+  },
   /** Modul-Freigaben des Servers; `beforeEach` setzt „alles frei“. */
   freigaben: {} as ModulFreigaben,
 }));
@@ -222,6 +232,7 @@ describe('VerpflegungPage (LFH-634)', () => {
       bezeichnung: 'Hochwasser',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     };
     einsatz.freigaben = freigabenFixture();
     liefert([fruehstueck(), mittag(), abend()]);
@@ -321,10 +332,14 @@ describe('VerpflegungPage (LFH-634)', () => {
   });
 
   it('ohne Schreibrecht: Grund im Kopf, Primäraktion gesperrt, keine Kartenaktionen', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findAllByRole('article');
-    expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+    expect(screen.getByText('ohne Schreibrecht in Verpflegung')).toBeInTheDocument();
     expect(within(kopf()).getByRole('button', { name: 'Zeitfenster anlegen' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /^Ausgabe nachtragen/ })).toBeNull();
     // Kein Sprung zur Ausgabeansicht: dem Leser zeigt die Karte schon alles (LLH-1032, D1).
@@ -345,18 +360,26 @@ describe('VerpflegungPage (LFH-634)', () => {
   });
 
   it('ohne Schreibrecht steht „Tag aus Vorlage anlegen“ gesperrt mit Grund (LLH-1058)', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     renderPage();
     await screen.findAllByRole('article');
     expect(
       within(kopf()).getByRole('button', {
-        name: 'Tag aus Vorlage anlegen (nur Einsatzleitung und Führungspersonal)',
+        name: 'Tag aus Vorlage anlegen (ohne Schreibrecht in Verpflegung)',
       }),
     ).toBeDisabled();
   });
 
   it('ohne Schreibrecht im leeren Modul: Leerzustand ohne Aktion', async () => {
-    einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+    einsatz.wert = {
+      ...einsatz.wert,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    };
     liefert([]);
     renderPage();
     await screen.findByText('Noch kein Zeitfenster');
@@ -1041,14 +1064,18 @@ describe('VerpflegungPage (LFH-634)', () => {
     });
 
     it('ohne Schreibrecht: „Stelle anlegen“ gesperrt mit Grund, keine Zeilenaktionen', async () => {
-      einsatz.wert = { ...einsatz.wert, meine_rolle: 'beobachter' };
+      einsatz.wert = {
+        ...einsatz.wert,
+        meine_rolle: 'beobachter',
+        meine_rechte: rechteFuer('beobachter'),
+      };
       liefert([mittag()], stellen());
       renderPage();
       await screen.findAllByRole('article');
       await userEvent.click(screen.getByRole('radio', { name: /^Stellen/ }));
       await screen.findByRole('region', { name: 'Verpflegungsstellen' });
       expect(within(kopf()).getByRole('button', { name: 'Stelle anlegen' })).toBeDisabled();
-      expect(screen.getByText('nur Einsatzleitung und Führungspersonal')).toBeInTheDocument();
+      expect(screen.getByText('ohne Schreibrecht in Verpflegung')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Aktionen zu Stelle/ })).toBeNull();
       expect(screen.queryByRole('button', { name: /zu Stelle/ })).toBeNull();
     });

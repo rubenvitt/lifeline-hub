@@ -91,7 +91,7 @@ export default function GeraetAuftraegePage() {
     queryFn: () => listeEinheiten(einsatzId),
     enabled: geraet != null,
   });
-  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data) && !ohneVerbindung;
+  const darfSchreiben = darfImEinsatzSchreiben(einsatzQuery.data, 'auftraege') && !ohneVerbindung;
 
   const eigeneAbschnitte = useMemo(
     () => new Set((abschnitteQuery.data ?? []).map((a) => a.id)),

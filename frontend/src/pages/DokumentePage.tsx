@@ -75,7 +75,8 @@ import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
  * stünde die Zeile kurz ohne Zusatz da.
  */
 
-const rechteText = einsatzRechteGrund;
+const rechteText = (einsatz: Parameters<typeof einsatzRechteGrund>[0]) =>
+  einsatzRechteGrund(einsatz, 'dokumente');
 
 /** EIN Folgesatz vor dem unumkehrbaren Schritt (LFH-1078). */
 const ENTFERNEN_TEXT = 'ETB-Nachweis bleibt.';
@@ -321,7 +322,7 @@ export default function DokumentePage() {
   });
   const { mutate: entfernen } = entfernenMutation;
 
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'dokumente');
   const darfOriginal = darfOriginalLaden(einsatzQuery.data, benutzer);
   const spalten = useMemo(
     () =>
@@ -365,7 +366,7 @@ export default function DokumentePage() {
     );
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'dokumente');
 
   // Listenzustand — an der Stelle der Liste, gemessen an der Vollmenge.
   const alle = dokumenteQuery.data ?? [];

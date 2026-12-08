@@ -22,6 +22,7 @@ import {
 } from '../pages/einsatzabschnitte/fuehrungsorganisation';
 import { freigabenFixture } from '../test/fixtures';
 import { EIGENE_LAGE_QUELLE } from './eigeneLageUebernahme';
+import { rechteFuer } from '../test/rechte';
 
 vi.mock('../api/einsatzabschnitte', () => ({ listeAbschnitte: vi.fn() }));
 vi.mock('../api/einheiten', () => ({ listeEinheiten: vi.fn() }));
@@ -103,6 +104,7 @@ const MITGLIEDER = [
     anzeigename: 'Lea Leitung',
     benutzername: 'lea',
     einsatz_rolle: 'einsatzleitung',
+    rechte: rechteFuer('einsatzleitung'),
     zugewiesen_at: '2026-10-01 10:00:00',
     fuehrungsfunktion: 'el',
   },
@@ -111,6 +113,7 @@ const MITGLIEDER = [
     anzeigename: 'Bert Personal',
     benutzername: 'bert',
     einsatz_rolle: 'fuehrungspersonal',
+    rechte: rechteFuer('fuehrungspersonal'),
     zugewiesen_at: '2026-10-01 10:00:00',
     fuehrungsfunktion: 's1',
   },

@@ -14,6 +14,7 @@ import { setzeViewportBreite } from './test/viewport';
 import { merkeRouten } from './rueckmeldung/adresse';
 import { CLIENT_FEHLER_PFAD } from './api/clientFehler';
 import { FEHLERGRENZE_TITEL } from './components/Fehlergrenze';
+import { rechteFuer } from './test/rechte';
 
 /**
  * Fehlergrenze je Rahmen über die echte Routenquelle (LLH-1822, Change `a12ms7g9-seitenzustaende`
@@ -71,6 +72,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 let berichte: { route: string; meldung: string }[] = [];

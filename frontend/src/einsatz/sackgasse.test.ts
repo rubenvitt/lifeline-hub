@@ -24,7 +24,7 @@ describe('sackgasseBeiFehler (LLH-1819)', () => {
     expect(sackgasseBeiFehler(e)).toEqual({
       titel: 'Einsatz nicht mehr einsehbar',
       hinweis:
-        'Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch die Einsatzleitung.',
+        'Die Lesefrist nach Abschluss ist abgelaufen. Einsehen kann ihn nur noch, wer das Recht „Nach Ablauf der Lesefrist lesen“ hat.',
       wiederholbar: false,
       gesperrt: true,
     });

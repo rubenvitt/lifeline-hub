@@ -1,35 +1,54 @@
 import type { BenutzerAnzeige, EinsatzAnzeige, MeAntwort, Meldung } from '../api/types';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
+import { istModulAusblendbar, type ModulKey } from './modulRegistry';
+import { modulRecht, type EinsatzRecht } from './rechte';
 
 /**
  * Zentrale Quelle für die Einsatz-Schreibrecht-Regel „darf der aktuelle Benutzer in diesem
- * Einsatz schreiben?". Reine Funktionen; `schreibrecht.guard.test.ts` verbietet rohe
- * `meine_rolle`-Vergleiche außerhalb dieser Datei.
+ * Einsatz schreiben?". Reine Funktionen; `schreibrecht.guard.test.ts` verbietet Vergleiche auf
+ * `meine_rolle` und `einsatz_rolle` außerhalb dieser Datei.
  *
- * Zwei Achsen, strikt getrennt: die Einsatz-Funktionen kennen NUR `status`, `meine_rolle` und
+ * Rechte statt Rollen (LLH-2282, Entwurf
+ * `docs/superpowers/specs/2026-12-07-ryz4tkb6-rechtematrix-einsatzrollen-design.md`, §10): jede
+ * Regel fragt `meine_rechte` des Einsatzkopfs, die der Server vervollständigt schickt (bei einer
+ * Person die Rechte der Mitgliedschaft, bei einem Gerät die seiner Ansicht). `meine_rolle` ist nur
+ * noch die Grundstufe für die Anzeige. Modulrechte haben zwei Stufen (`record` erfassen, `write`
+ * schreiben); Schreiben schließt Erfassen ein, auch wenn die Menge es nicht nennt. Lesen ist kein
+ * Recht. Die Modul-Regeln nehmen das Modul als Pflichtparameter (der Compiler findet jede
+ * Aufrufstelle); `null` heißt „in irgendeinem Modul“ wie das Gate ohne Modul des Servers
+ * (Kopfdaten, Anhänge).
+ *
+ * Zwei Achsen, strikt getrennt: die Einsatz-Funktionen kennen NUR `status`, `meine_rechte` und
  * System-`admin`. Objekt-Gates (`br.status`, `istEntwurf`, `quittiert_at` …) bleiben am
  * Aufrufort und werden dort mit `lokal && darfImEinsatzSchreiben(...)` verknüpft. Die ORG-Achse
  * (`darfVerwaltung`) steht am Dateiende mit eigenem Kontext-Typ.
  *
  * Spiegel (LLH-1492, design.md D13): führt eine andere Instanz den Einsatz (`spiegel` gesetzt),
- * sperren alle Schreib- und Leitungsregeln wie beim Beobachter, damit jede Seite ohne eigene
- * Prüfung lesend wird. Offen bleiben nur die 16 beantragbaren Erfassungen über
+ * sperren alle Schreib- und Leitungsregeln wie ohne Rechte, damit jede Seite ohne eigene
+ * Prüfung lesend wird. Offen bleiben nur die beantragbaren Erfassungen über
  * {@link darfBeantragen}; der Server macht daraus einen Antrag an die führende Instanz.
  *
  * Führung je Einsatz (LLH-1491, LLH-1641): Führt eine gekoppelte Instanz, ist der Einsatz hier ein
  * Spiegel; die Akte selbst sperrt nichts. `istSpiegel` ist darum die einzige Schranke für fremde
  * Führung, `fuehrtHier` nur Anzeige.
  *
- * Norm: `aktiv && !spiegel && (EL || FüPers)`. Die System-Rolle Admin schreibt in Modulen nur mit
- * Einsatzrolle, wie der Server (`EinsatzSchreibzugriff`, LFH-1118); ohne Rolle bleiben ihm nur die
- * Verwaltungswege der eigenen Org (`darfEinsatzVerwalten`, `darfModuleVerwalten`). Reine
- * UI-Schranke; die verbindliche Autorisierung erzwingt das Backend.
+ * Norm: `aktiv && !spiegel && Recht`. Die System-Rolle Admin schreibt in Modulen nur mit Recht aus
+ * einer Mitgliedschaft, wie der Server (`EinsatzSchreibzugriff`, LFH-1118); ohne sie bleiben ihm
+ * nur die Verwaltungswege der eigenen Org (`darfEinsatzVerwalten`, `darfModuleVerwalten`). Reine
+ * UI-Schranke; die verbindliche Autorisierung erzwingt das Backend (`src/einsatz/kontext.rs`).
  */
+
+/** Nur die Rechte des Einsatzkopfs. `meine_rechte` darf fehlen (ein älterer Einsatzkopf aus dem
+ *  Speicher ohne Netz): dann gilt kein Recht. */
+export type EinsatzRechtekontext = Partial<Pick<EinsatzAnzeige, 'meine_rechte'>> | null | undefined;
 
 /** Nur die Einsatz-Felder, die die Regel braucht — `Pick` + nullable, damit Partial-Fixtures und
  *  `einsatzQuery.data?.`-Aufrufstellen ohne Cast durchlaufen. `spiegel` ist optional wie am Wire. */
 export type EinsatzSchreibkontext =
-  Pick<EinsatzAnzeige, 'status' | 'meine_rolle' | 'fuehrung' | 'spiegel'> | null | undefined;
+  | (Pick<EinsatzAnzeige, 'status' | 'fuehrung' | 'spiegel'> &
+      Partial<Pick<EinsatzAnzeige, 'meine_rechte'>>)
+  | null
+  | undefined;
 
 /** Nur die System-Rolle des Benutzers (für den Admin-Zweig). */
 export type BenutzerSchreibkontext = Pick<BenutzerAnzeige, 'system_rolle'> | null | undefined;
@@ -49,28 +68,68 @@ export function istBetreiber(benutzer?: Pick<MeAntwort, 'betreiber'> | null): bo
 }
 
 /** Der Einsatz ist ein Spiegel: eine andere Instanz führt ihn (LLH-1492, Spec `einsatz-spiegel`). */
-export function istSpiegel(einsatz?: EinsatzSchreibkontext): boolean {
+export function istSpiegel(einsatz?: Pick<EinsatzAnzeige, 'spiegel'> | null): boolean {
   return einsatz?.spiegel != null;
 }
 
 /**
- * Der Einsatz ist hier für jede Rolle gesperrt: abgeschlossen oder ein Spiegel (LLH-1675). Eine
- * Seite zeigt dann „Nur Ansicht“ mit {@link einsatzRechteGrund}; fehlt nur die Schreibrolle im
- * aktiven eigenen Einsatz, sagen es die fehlenden Knöpfe.
+ * Der Einsatz ist hier für jedes Recht gesperrt: abgeschlossen oder ein Spiegel (LLH-1675). Eine
+ * Seite zeigt dann „Nur Ansicht“ mit {@link einsatzRechteGrund}; fehlt nur das Recht im aktiven
+ * eigenen Einsatz, sagen es die fehlenden Knöpfe.
  */
 export function isEinsatzGesperrt(einsatz?: EinsatzSchreibkontext): boolean {
   return einsatz?.status !== 'aktiv' || istSpiegel(einsatz);
 }
 
-/** Beobachter-Rolle im Einsatz (rein lesend). */
-export function istBeobachter(einsatz?: EinsatzSchreibkontext): boolean {
-  return einsatz?.meine_rolle === 'beobachter';
+/** Aktiv und kein Spiegel: hier wird geschrieben. */
+function istHierAktiv(einsatz?: EinsatzSchreibkontext): boolean {
+  return einsatz?.status === 'aktiv' && !istSpiegel(einsatz);
 }
 
-/** Mitarbeit im Einsatz (LLH-1817): erfasst, ändert sonst nichts. Nur für die Auswahl innerhalb der
-    Erfassung (ETB-Typen, Meldungsart); ob erfasst werden darf, sagt {@link darfImEinsatzErfassen}. */
-export function istMitarbeit(einsatz?: Pick<EinsatzAnzeige, 'meine_rolle'> | null): boolean {
-  return einsatz?.meine_rolle === 'mitarbeit';
+/** Die Rechte des Einsatzkopfs; ohne Einsatz oder Feld keine. */
+function rechteVon(einsatz: EinsatzRechtekontext): readonly string[] {
+  return einsatz?.meine_rechte ?? [];
+}
+
+/** Trägt der Einsatzkopf das Recht `recht`? Reine Mitgliedschaft in `meine_rechte`, ohne Status
+ *  und Spiegel; für Modulrechte nimmt man {@link darfImEinsatzSchreiben} & Co. */
+export function hatRecht(einsatz: EinsatzRechtekontext, recht: EinsatzRecht | string): boolean {
+  return rechteVon(einsatz).includes(recht);
+}
+
+/** Ist `recht` ein Modulrecht der Stufe `stufe` (in irgendeinem Modul)? */
+function istModulrechtDerStufe(recht: string, stufe: 'record' | 'write'): boolean {
+  return recht.startsWith('module:') && recht.endsWith(`:${stufe}`);
+}
+
+/**
+ * Schreibrecht im Modul `modul` wie `berechtigung::fordere_schreibrecht`: `module:<modul>:write`;
+ * `null` = in irgendeinem Modul. Die nicht ausblendbaren Module tragen keine Modulrechte, dort
+ * schreibt `incident:edit`.
+ */
+function schreibtIn(rechte: readonly string[], modul: ModulKey | null): boolean {
+  if (modul === null) return rechte.some((r) => istModulrechtDerStufe(r, 'write'));
+  if (!istModulAusblendbar(modul)) return rechte.includes('incident:edit');
+  return rechte.includes(modulRecht(modul, 'write'));
+}
+
+/** Erfassungsrecht wie `berechtigung::fordere_erfassungsrecht`: `record` oder `write`. */
+function erfasstIn(rechte: readonly string[], modul: ModulKey | null): boolean {
+  if (schreibtIn(rechte, modul)) return true;
+  if (modul === null) return rechte.some((r) => istModulrechtDerStufe(r, 'record'));
+  return istModulAusblendbar(modul) && rechte.includes(modulRecht(modul, 'record'));
+}
+
+/**
+ * Nur erfassen, nicht schreiben (bis LLH-2282 „Rolle Mitarbeit“, LLH-1817): erfassen im Modul ja,
+ * schreiben nein — wie `EinsatzKontext::erfasst_nur`. Dann gelten die Eigen-Regeln der Erfassung
+ * (nur eigene Einträge berichtigen, keine Lagemeldung). `null` = über alle Module: erfasst
+ * irgendwo, schreibt nirgends. Ohne Status; ob erfasst werden darf, sagt
+ * {@link darfImEinsatzErfassen}.
+ */
+export function nurErfassen(einsatz: EinsatzRechtekontext, modul: ModulKey | null): boolean {
+  const rechte = rechteVon(einsatz);
+  return erfasstIn(rechte, modul) && !schreibtIn(rechte, modul);
 }
 
 /** Führung je Einsatz (LLH-1491, Spec `instanz-fuehrung`): führt diese Instanz den Einsatz? Ohne
@@ -80,24 +139,66 @@ export function fuehrtHier(einsatz?: Pick<EinsatzAnzeige, 'fuehrung'> | null): b
   return !einsatz?.fuehrung || einsatz.fuehrung.fuehrend;
 }
 
-/** Strikte Einsatzleitungs-Rolle — ohne aktiv-Status und OHNE Admin; für EL-Lese-Gates wie die
-    Audit-Trail-Sichtbarkeit. */
-export function istEinsatzLeitung(einsatz?: EinsatzSchreibkontext): boolean {
-  return einsatz?.meine_rolle === 'einsatzleitung';
+/**
+ * Eine Aktion mit einem Recht auf den Einsatz: aktiver Einsatz, kein Spiegel UND `recht` — wie der
+ * Server (`EinsatzLeitungszugriff<R>`: Recht, dann `fordere_aktiv`). Kein Admin-Zweig und darum
+ * kein Benutzer-Parameter (LFH-1118). Etwa Geräte koppeln (`incident:devices`), Helfer verwalten
+ * (`incident:helpers`), Einsatz abschließen (`incident:close`).
+ */
+export function darfLeitungsaktion(einsatz: EinsatzSchreibkontext, recht: EinsatzRecht): boolean {
+  return istHierAktiv(einsatz) && hatRecht(einsatz, recht);
 }
 
-/** Leitungs-Schreibrecht: aktiver Einsatz UND Einsatzleitung — für Leitungsaktionen (Mitglieder
-    verwalten, Einsatz abschließen, Abgleich entscheiden). Kein
-    Admin-Zweig und darum kein Benutzer-Parameter: der Server (`EinsatzLeitungszugriff`) fragt
-    allein die Einsatzrolle (LFH-1118). */
-export function darfEinsatzLeiten(einsatz?: EinsatzSchreibkontext): boolean {
-  return einsatz?.status === 'aktiv' && !istSpiegel(einsatz) && istEinsatzLeitung(einsatz);
+/** Zugriff verwalten (Mitglieder aufnehmen, Rolle setzen, entfernen, Führungsstelle je Person):
+    aktiver Einsatz UND `incident:members` — wie der Server
+    (`EinsatzLeitungszugriff<ZugriffVerwalten>`). Kein Admin-Zweig (LFH-1118). */
+export function darfZugriffVerwalten(einsatz?: EinsatzSchreibkontext): boolean {
+  return darfLeitungsaktion(einsatz, 'incident:members');
 }
+
+/** Ein Mitglied, wie die Mitgliederliste es zeigt: seine Rechte. */
+type MitgliedRechte = { rechte: readonly string[] };
+
+/** Verwaltet dieses Mitglied den Zugriff (`incident:members`)? Für die Invariante „mindestens eine
+    aktive Person verwaltet den Zugriff“ (LLH-2282, Entwurf §6; vorher „letzte Einsatzleitung“,
+    LFH-966) und für „Wen fragen?“ an einer Sperre (LLH-1819). */
+export function mitgliedVerwaltetZugriff(mitglied: MitgliedRechte): boolean {
+  return mitglied.rechte.includes('incident:members');
+}
+
+/** Gibt dieses Mitglied Module frei (`incident:modules`)? Für „Wen fragen?“ an einer Modulsperre. */
+export function mitgliedVerwaltetModule(mitglied: MitgliedRechte): boolean {
+  return mitglied.rechte.includes('incident:modules');
+}
+
+/** Gehört dieses Mitglied zur Führung (`incident:leadership`) und trägt darum eine
+    Führungsfunktion (LLH-2064)? */
+export function mitgliedFuehrt(mitglied: MitgliedRechte): boolean {
+  return mitglied.rechte.includes('incident:leadership');
+}
+
+/**
+ * Was eine MITGELIEFERTE Rolle trägt, solange die Rollenauswahl nur diese vier anbietet (bis
+ * Task 9 von LLH-2282 die Rechte jeder wählbaren Rolle aus `/api/incident-roles` liefert): ob die
+ * gewählte Rolle zur Führung gehört bzw. den Zugriff verwaltet. Spiegel von `mitgeliefert` in
+ * `src/einsatz/recht.rs`, nur für die Auswahl vor dem Speichern; danach zählen die Rechte, die der
+ * Server am Mitglied zurückgibt.
+ */
+export function mitgelieferteRolleFuehrt(rolle: EinsatzRolleSchluessel): boolean {
+  return rolle === 'einsatzleitung' || rolle === 'fuehrungspersonal';
+}
+
+/** Siehe {@link mitgelieferteRolleFuehrt}: nur die Einsatzleitung verwaltet den Zugriff. */
+export function mitgelieferteRolleVerwaltetZugriff(rolle: EinsatzRolleSchluessel): boolean {
+  return rolle === 'einsatzleitung';
+}
+
+type EinsatzRolleSchluessel = NonNullable<EinsatzAnzeige['meine_rolle']>;
 
 /** Einsatzleitung bestimmen (LLH-2198): System-Admin der Einsatz-Org an einem aktiven,
-    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob der Einsatz wirklich
-    keine aktive Einsatzleitung hat, prüft der Aufrufer an der Mitgliederliste; der Server prüft es
-    in seiner Transaktion noch einmal. */
+    nicht gespiegelten Einsatz — wie der Server (`EinsatzAdminzugriff`). Ob den Zugriff wirklich
+    niemand Aktives mehr verwaltet, prüft der Aufrufer an der Mitgliederliste
+    ({@link mitgliedVerwaltetZugriff}); der Server prüft es in seiner Transaktion noch einmal. */
 export function darfEinsatzleitungBestimmen(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
@@ -106,7 +207,16 @@ export function darfEinsatzleitungBestimmen(
   return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
 }
 
-/** Führung je Einsatz bedienen (LLH-1491): Einsatzleitung ODER System-Admin der Einsatz-Org,
+/** Recht `recht` ODER System-Admin der Einsatz-Org — wie `fordere_recht_oder_admin`. */
+function hatRechtOderOrgAdmin(
+  einsatz: NonNullable<EinsatzOrgKontext>,
+  benutzer: BenutzerOrgKontext,
+  recht: EinsatzRecht,
+): boolean {
+  return hatRecht(einsatz, recht) || (istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id);
+}
+
+/** Führung je Einsatz bedienen (LLH-1491): `incident:command` ODER System-Admin der Einsatz-Org,
     unabhängig von Status und Führung — wie der Server (`EinsatzFuehrungszugriff`): übergeben wird
     auch ein abgeschlossener Einsatz, bestätigt oder widersprochen, wenn eine andere Instanz führt. */
 export function darfFuehrungBedienen(
@@ -114,13 +224,12 @@ export function darfFuehrungBedienen(
   benutzer: BenutzerOrgKontext,
 ): boolean {
   if (!einsatz) return false;
-  if (istEinsatzLeitung(einsatz)) return true;
-  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+  return hatRechtOderOrgAdmin(einsatz, benutzer, 'incident:command');
 }
 
 /** Notübernahme mit eigener Unterschrift (LLH-1676, Spec `instanz-fuehrung`): nur ein System-Admin
     der Einsatz-Org. Unterschriftsschlüssel haben nur Admins, und das Gegenüber prüft die
-    Unterschrift gegen die Schlüssel der Einsatz-Org; die Einsatzleitung übernimmt mit dem Code. */
+    Unterschrift gegen die Schlüssel der Einsatz-Org; wer die Führung bedient, übernimmt mit dem Code. */
 export function darfFuehrungUnterschreiben(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
@@ -132,7 +241,8 @@ export function darfFuehrungUnterschreiben(
 /** Einsatz-Kontext mit Org — nur für Rechte, deren Admin-Zweig an der Einsatz-Org hängt. Eigener
     Typ, damit die geteilten `…Schreibkontext`-Typen und ihre Fixtures unberührt bleiben. */
 export type EinsatzOrgKontext =
-  | Pick<EinsatzAnzeige, 'status' | 'meine_rolle' | 'org_id' | 'fuehrung' | 'spiegel'>
+  | (Pick<EinsatzAnzeige, 'status' | 'org_id' | 'fuehrung' | 'spiegel'> &
+      Partial<Pick<EinsatzAnzeige, 'meine_rechte'>>)
   | null
   | undefined;
 
@@ -140,16 +250,15 @@ export type EinsatzOrgKontext =
 export type BenutzerOrgKontext =
   Pick<BenutzerAnzeige, 'system_rolle' | 'org_id'> | null | undefined;
 
-/** Modul-Overrides des Einsatzes verwalten (LFH-995): aktiver Einsatz UND (Einsatzleitung ODER
+/** Modul-Overrides des Einsatzes verwalten (LFH-995): aktiver Einsatz UND (`incident:modules` ODER
     System-Admin der Einsatz-Org) — wie der Server (`modul_override_setzen`). Der Admin einer
-    fremden Org bekäme dort 403; die Einsatzleitung trägt auch über die Org-Grenze. */
+    fremden Org bekäme dort 403; das Recht aus der Mitgliedschaft trägt auch über die Org-Grenze. */
 export function darfModuleVerwalten(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
 ): boolean {
-  if (einsatz?.status !== 'aktiv' || istSpiegel(einsatz)) return false;
-  if (istEinsatzLeitung(einsatz)) return true;
-  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+  if (!einsatz || !istHierAktiv(einsatz)) return false;
+  return hatRechtOderOrgAdmin(einsatz, benutzer, 'incident:modules');
 }
 
 /**
@@ -162,8 +271,8 @@ export const WIEDEREROEFFNEN_STUNDEN = 24;
 
 /** Was {@link darfEinsatzWiedereroeffnen} vom Einsatz braucht. */
 export type EinsatzWiedereroeffnenKontext =
-  | (Pick<EinsatzAnzeige, 'status' | 'meine_rolle' | 'org_id' | 'abgeschlossen_at'> &
-      Partial<Pick<EinsatzAnzeige, 'fuehrung' | 'spiegel'>>)
+  | (Pick<EinsatzAnzeige, 'status' | 'org_id' | 'abgeschlossen_at'> &
+      Partial<Pick<EinsatzAnzeige, 'fuehrung' | 'spiegel' | 'meine_rechte'>>)
   | null
   | undefined;
 
@@ -177,10 +286,10 @@ export function wiedereroeffnenBis(
 
 /**
  * Einen abgeschlossenen Einsatz wieder öffnen (LLH-1814, Spec `einsatz-abschluss`): abgeschlossen,
- * kein Spiegel, Einsatzleitung ODER System-Admin der Einsatz-Org, und `jetzt` vor dem Ende der Frist
- * ({@link WIEDEREROEFFNEN_STUNDEN}) — wie der Server (`EinsatzWiedereroeffnungszugriff`). Ohne
- * lesbaren Abschlusszeitpunkt nie. Sperren der Aufbewahrung (Schwärzung, Archiv, Vormerkung) kennt
- * nur der Server; er lehnt dann ab, und der Dialog nennt den Grund.
+ * kein Spiegel, `incident:close` ODER System-Admin der Einsatz-Org, und `jetzt` vor dem Ende der
+ * Frist ({@link WIEDEREROEFFNEN_STUNDEN}) — wie der Server (`EinsatzWiedereroeffnungszugriff`).
+ * Ohne lesbaren Abschlusszeitpunkt nie. Sperren der Aufbewahrung (Schwärzung, Archiv, Vormerkung)
+ * kennt nur der Server; er lehnt dann ab, und der Dialog nennt den Grund.
  */
 export function darfEinsatzWiedereroeffnen(
   einsatz: EinsatzWiedereroeffnenKontext,
@@ -189,7 +298,8 @@ export function darfEinsatzWiedereroeffnen(
 ): boolean {
   if (einsatz?.status !== 'abgeschlossen' || istSpiegel(einsatz)) return false;
   const istBerechtigt =
-    istEinsatzLeitung(einsatz) || (istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id);
+    hatRecht(einsatz, 'incident:close') ||
+    (istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id);
   if (!istBerechtigt) return false;
   const abgeschlossen = alsZeitpunkt(einsatz.abgeschlossen_at);
   if (!abgeschlossen) return false;
@@ -197,84 +307,71 @@ export function darfEinsatzWiedereroeffnen(
 }
 
 /** Verwaltungsangaben des Einsatzes ändern (LFH-1066): Kopfdaten, Einstellungen und
-    Führungsstelle. Aktiver Einsatz UND (Einsatzleitung ODER Führungspersonal ODER System-Admin der
-    Einsatz-Org) — wie der Server (`EinsatzVerwaltungszugriff`). Der Admin einer fremden Org liest
-    nur; eine Mitgliedschaft trägt auch über die Org-Grenze. */
+    Führungsstelle. Aktiver Einsatz UND (`incident:edit` ODER System-Admin der Einsatz-Org) — wie
+    der Server (`EinsatzVerwaltungszugriff`). Der Admin einer fremden Org liest nur; das Recht aus
+    der Mitgliedschaft trägt auch über die Org-Grenze. */
 export function darfEinsatzVerwalten(
   einsatz: EinsatzOrgKontext,
   benutzer: BenutzerOrgKontext,
 ): boolean {
-  if (einsatz?.status !== 'aktiv' || istSpiegel(einsatz)) return false;
-  if (einsatz.meine_rolle === 'einsatzleitung' || einsatz.meine_rolle === 'fuehrungspersonal') {
-    return true;
-  }
-  return istAdmin(benutzer) && benutzer?.org_id === einsatz.org_id;
+  if (!einsatz || !istHierAktiv(einsatz)) return false;
+  return hatRechtOderOrgAdmin(einsatz, benutzer, 'incident:edit');
 }
 
-/** Allgemeines Einsatz-Schreibrecht: aktiver Einsatz UND (Einsatzleitung ODER Führungspersonal)
-    — die Norm für die Schreib-UI aller Einsatz-Module. Kein Admin-Zweig und darum kein
-    Benutzer-Parameter: der Server (`EinsatzSchreibzugriff`) lehnt den Admin ohne Schreibrolle mit
-    403 ab (LFH-1118). */
-export function darfImEinsatzSchreiben(einsatz?: EinsatzSchreibkontext): boolean {
-  return !istSpiegel(einsatz) && hasSchreibrolleImAktivenEinsatz(einsatz);
+/** Schreiben im Modul `modul` (`null` = in irgendeinem): aktiver Einsatz, kein Spiegel UND
+    `module:<modul>:write` — die Norm für die Schreib-UI der Einsatz-Module. Kein Admin-Zweig und
+    darum kein Benutzer-Parameter: der Server (`EinsatzSchreibzugriff<M>`) lehnt den Admin ohne
+    Schreibrecht mit 403 ab (LFH-1118). */
+export function darfImEinsatzSchreiben(
+  einsatz: EinsatzSchreibkontext,
+  modul: ModulKey | null,
+): boolean {
+  return istHierAktiv(einsatz) && schreibtIn(rechteVon(einsatz), modul);
 }
 
 /**
- * Erfassen im Einsatz (LLH-1817, design.md D9): aktiver Einsatz, kein Spiegel UND (Einsatzleitung
- * ODER Führungspersonal ODER Mitarbeit). Nur an den Erfassungsorten (Chat-Eingabe und eigene
- * Nachricht, Meldung, ETB-Eintrag, Erfassungs-Anhänge); Ändern, Kanal, Bezug, Heraufstufen und alle
- * anderen Module bleiben bei {@link darfImEinsatzSchreiben}. Der Server prüft dieselbe Menge
- * (Erfassungs-Gate), und was Mitarbeit je Eintrag darf, bleibt Sache des Aufrufers (nur Eigenes).
+ * Erfassen im Modul `modul` (LLH-1817, design.md D9; seit LLH-2282 die Stufe `record`): aktiver
+ * Einsatz, kein Spiegel UND `module:<modul>:record` oder `write`. Nur an den Erfassungsorten
+ * (Chat-Eingabe und eigene Nachricht, Meldung, ETB-Eintrag, Erfassungs-Anhänge); Ändern, Kanal,
+ * Bezug, Heraufstufen und alle anderen Module bleiben bei {@link darfImEinsatzSchreiben}. Der
+ * Server prüft dieselbe Menge (Erfassungs-Gate), und was ein bloßes Erfassen je Eintrag darf,
+ * bleibt Sache des Aufrufers ({@link nurErfassen}: nur Eigenes).
  */
-export function darfImEinsatzErfassen(einsatz?: EinsatzSchreibkontext): boolean {
-  return !istSpiegel(einsatz) && hasErfassungsrolleImAktivenEinsatz(einsatz);
-}
-
-/** Aktiver Einsatz UND Erfassungsrolle (Schreibrolle oder Mitarbeit). */
-function hasErfassungsrolleImAktivenEinsatz(einsatz?: EinsatzSchreibkontext): boolean {
-  return (
-    hasSchreibrolleImAktivenEinsatz(einsatz) ||
-    (einsatz?.status === 'aktiv' && istMitarbeit(einsatz))
-  );
-}
-
-/** Aktiver Einsatz UND Schreibrolle — der gemeinsame Kern von Schreiben und Beantragen. */
-function hasSchreibrolleImAktivenEinsatz(einsatz?: EinsatzSchreibkontext): boolean {
-  return (
-    einsatz?.status === 'aktiv' &&
-    (einsatz?.meine_rolle === 'einsatzleitung' || einsatz?.meine_rolle === 'fuehrungspersonal')
-  );
+export function darfImEinsatzErfassen(
+  einsatz: EinsatzSchreibkontext,
+  modul: ModulKey | null,
+): boolean {
+  return istHierAktiv(einsatz) && erfasstIn(rechteVon(einsatz), modul);
 }
 
 /**
  * Eine beantragbare Erfassung starten (LLH-1492, design.md D13, Spec `spiegel-antraege`): ETB-Eintrag,
  * Meldung, Person, Einträge an einer Person, Stand- und Belegungsmeldung, Registrierung und
- * Abmeldung, Eintreffen, Verpflegungsausgabe, Schaden (LLH-2495) — genau die Erfassungen, die ohne Netz vormerkbar
- * sind. Ohne Spiegel gilt {@link darfImEinsatzSchreiben}. Am Spiegel dieselbe Schranke ohne den
- * Spiegel-Ausschluss (der Server prüft die gespiegelte Mitgliedschaft wie die Route); nach dem
- * Widerruf (`spiegel.beendet`) nimmt der Server keinen Antrag mehr an. Nur an den Erfassungsorten,
- * nie für Bearbeiten oder Löschen.
+ * Abmeldung, Eintreffen, Verpflegungsausgabe, Schaden (LLH-2495) — genau die Erfassungen, die ohne
+ * Netz vormerkbar sind. Ohne Spiegel gilt {@link darfImEinsatzSchreiben}. Am Spiegel dieselbe
+ * Schranke ohne den Spiegel-Ausschluss (der Server prüft die gespiegelte Mitgliedschaft wie die
+ * Route); nach dem Widerruf (`spiegel.beendet`) nimmt der Server keinen Antrag mehr an. Nur an den
+ * Erfassungsorten, nie für Bearbeiten oder Löschen.
  */
-export function darfBeantragen(einsatz?: EinsatzSchreibkontext): boolean {
+export function darfBeantragen(einsatz: EinsatzSchreibkontext, modul: ModulKey | null): boolean {
   if (einsatz?.spiegel?.beendet) return false;
-  return hasSchreibrolleImAktivenEinsatz(einsatz);
+  return einsatz?.status === 'aktiv' && schreibtIn(rechteVon(einsatz), modul);
 }
 
 /**
- * Eine Meldung korrigieren (LLH-1817): Wer schreiben darf, an jeder; Mitarbeit nur an einer eigenen
- * (`erfasst_von_id`) und nur, solange sie weder in der Lage steht noch eine Lagemeldung ist — wie
- * der Server (`meldung_korrektur`), der sonst mit 404 bzw. 403 ablehnt. Die übrigen Objekt-Gates
- * (Status, Modul) bleiben am Aufrufort.
+ * Eine Meldung korrigieren (LLH-1817): Wer in Meldungen schreiben darf, an jeder; wer dort nur
+ * erfasst, nur an einer eigenen (`erfasst_von_id`) und nur, solange sie weder in der Lage steht
+ * noch eine Lagemeldung ist — wie der Server (`meldung_korrektur`), der sonst mit 404 bzw. 403
+ * ablehnt. Die übrigen Objekt-Gates (Status, Modul) bleiben am Aufrufort.
  */
 export function darfMeldungKorrigieren(
   einsatz: EinsatzSchreibkontext,
   meldung: Pick<Meldung, 'erfasst_von_id' | 'lagerelevant' | 'meldungsart'>,
   benutzerId: number | null | undefined,
 ): boolean {
-  if (darfImEinsatzSchreiben(einsatz)) return true;
+  if (darfImEinsatzSchreiben(einsatz, 'meldungen')) return true;
   return (
-    darfImEinsatzErfassen(einsatz) &&
-    istMitarbeit(einsatz) &&
+    darfImEinsatzErfassen(einsatz, 'meldungen') &&
     benutzerId != null &&
     meldung.erfasst_von_id === benutzerId &&
     !meldung.lagerelevant &&
@@ -284,30 +381,34 @@ export function darfMeldungKorrigieren(
 
 /**
  * ETB-Eintrag oder Meldung erfassen bzw. am Spiegel beantragen (LLH-1817, design.md D9): wie
- * {@link darfBeantragen}, aber mit Mitarbeit. Nur an der ETB- und Meldungserfassung; alle anderen
- * beantragbaren Erfassungen (Personen, Sichtung, Verpflegung …) bleiben bei {@link darfBeantragen}.
+ * {@link darfBeantragen}, aber mit der Stufe Erfassen. Nur an der ETB- und Meldungserfassung; alle
+ * anderen beantragbaren Erfassungen (Personen, Sichtung, Verpflegung …) bleiben bei
+ * {@link darfBeantragen}.
  */
-export function darfErfassungBeantragen(einsatz?: EinsatzSchreibkontext): boolean {
+export function darfErfassungBeantragen(
+  einsatz: EinsatzSchreibkontext,
+  modul: ModulKey | null,
+): boolean {
   if (einsatz?.spiegel?.beendet) return false;
-  return hasErfassungsrolleImAktivenEinsatz(einsatz);
+  return einsatz?.status === 'aktiv' && erfasstIn(rechteVon(einsatz), modul);
 }
 
-/** Nicht übernommene Erfassungen nach einer Notübernahme ablegen (LLH-1646, N6): Schreibrolle,
-    auch am abgeschlossenen Einsatz und nach beendetem Abgleich (der Server prüft wie
-    `EinsatzSchreibfreigabe`). */
-export function darfNachreichenVerwerfen(einsatz?: EinsatzSchreibkontext): boolean {
-  return einsatz?.meine_rolle === 'einsatzleitung' || einsatz?.meine_rolle === 'fuehrungspersonal';
+/** Nicht übernommene Erfassungen nach einer Notübernahme ablegen (LLH-1646, N6): Schreibrecht in
+    irgendeinem Modul, auch am abgeschlossenen Einsatz und nach beendetem Abgleich (der Server
+    prüft wie `EinsatzSchreibfreigabe` ohne Modul, das Modul der Zeile dazu). */
+export function darfNachreichenVerwerfen(einsatz?: EinsatzRechtekontext): boolean {
+  return schreibtIn(rechteVon(einsatz), null);
 }
 
 /** Original eines Bild-Anhangs mit Standort- und Gerätedaten laden (LFH-747, Spec
-    `anhang-metadaten`): Einsatzleitung ODER System-Admin, unabhängig vom Einsatzstatus (auch im
-    abgeschlossenen Einsatz). Reine UI-Schranke: das Backend verlangt beim Admin zusätzlich die
-    Org des Einsatzes und vermerkt jeden Abruf im ETB. */
+    `anhang-metadaten`): `incident:sharing` ODER System-Admin, unabhängig vom Einsatzstatus (auch
+    im abgeschlossenen Einsatz). Reine UI-Schranke: das Backend verlangt beim Admin zusätzlich die
+    Org des Einsatzes und vermerkt jeden Abruf im ETB (`support::original_freigeben`). */
 export function darfOriginalLaden(
-  einsatz?: EinsatzSchreibkontext,
+  einsatz?: EinsatzRechtekontext,
   benutzer?: BenutzerSchreibkontext,
 ): boolean {
-  return istEinsatzLeitung(einsatz) || istAdmin(benutzer);
+  return hatRecht(einsatz, 'incident:sharing') || istAdmin(benutzer);
 }
 
 // ─── ORG-Achse ─────────────────────────────────────────────────────────────────────────────

@@ -567,7 +567,7 @@ export default function NachforderungenPage() {
     },
     onError: invalidiere,
   });
-  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data);
+  const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'nachforderungen');
   // Übliche Arten der Organisation (LLH-1379): nur, solange das Formular offen ist und angelegt
   // werden darf. Ein Fehler lässt die Schnellwahl still auf der festen Liste.
   const orgArtenQuery = useQuery({
@@ -961,7 +961,7 @@ export default function NachforderungenPage() {
     return <Alert type="error" title="Einsatz nicht gefunden oder kein Zugriff" showIcon />;
   }
   const einsatz = einsatzQuery.data;
-  const darfSchreiben = darfImEinsatzSchreiben(einsatz);
+  const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'nachforderungen');
   // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
   const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
   /*

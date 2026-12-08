@@ -11,6 +11,7 @@ import { meHandler, server } from '../test/server';
 import { adminFixture } from '../test/fixtures';
 import { setzeViewportBreite } from '../test/viewport';
 import { defaultAdminPfad } from '../admin/adminNav';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * „?“ im Kopf jedes Rahmens (LLH-1824) über die echte Routenquelle: der Provider in `App.tsx` und
@@ -27,6 +28,7 @@ const einsatz = {
   abgeschlossen_at: null,
   abgeschlossen_von: null,
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 afterEach(() => vi.restoreAllMocks());

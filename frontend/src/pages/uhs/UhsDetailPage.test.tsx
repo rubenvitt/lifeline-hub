@@ -23,6 +23,7 @@ import { ApiError } from '../../api/client';
 import { erwarteNichtGefunden } from '../../test/nichtGefunden';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
+import { rechteFuer } from '../../test/rechte';
 
 // Auto-Mocks: bei ungültiger ID wird ohnehin vor jedem Laden auf die Liste umgeleitet.
 vi.mock('../../api/einsaetze');
@@ -161,7 +162,13 @@ function renderBei(route: string) {
 }
 
 describe('UhsDetailPage — Deeplink-Robustheit (LFH-25)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const muster = {
     titel: 'Diese Unfallhilfsstelle gibt es nicht (mehr)',
     knopf: 'Zu den Unfallhilfsstellen',
@@ -194,7 +201,13 @@ describe('UhsDetailPage — Deeplink-Robustheit (LFH-25)', () => {
 });
 
 describe('UhsDetailPage — Bereiche über dem Grundriss (LLH-1133)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhs = {
     id: 9,
     einsatz_id: 1,
@@ -303,7 +316,13 @@ describe('UhsDetailPage — Bereiche über dem Grundriss (LLH-1133)', () => {
 });
 
 describe('UhsDetailPage — Materialzahl im Kopf (LLH-1133)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const posten = (id: number, status: string) => ({
     id,
     bezeichnung: `Posten ${id}`,
@@ -424,6 +443,7 @@ describe('UhsDetailPage — Reiter „Dateien“ (LFH-758)', () => {
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: rolle,
+      meine_rechte: rechteFuer(rolle),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     vi.mocked(ladeUhs).mockResolvedValue(uhs as unknown as Awaited<ReturnType<typeof ladeUhs>>);
     renderBei('/einsaetze/1/unfallhilfsstellen/9');
@@ -442,7 +462,13 @@ describe('UhsDetailPage — Reiter „Dateien“ (LFH-758)', () => {
 describe('UhsDetailPage — gemeinsamer Modul-Seitenkopf (LFH-341 · C6)', () => {
   // Schreibberechtigt (aktiv + Einsatzleitung) — sonst rendert kein Statuswechsel-Knopf, und die
   // Primäraktions-Zählung hätte keinen Fall.
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhsBasis = {
     id: 9,
     einsatz_id: 1,
@@ -522,7 +548,13 @@ describe('UhsDetailPage — gemeinsamer Modul-Seitenkopf (LFH-341 · C6)', () =>
 });
 
 describe('UhsDetailPage — Patientenaufnahme ohne Modulwechsel (LFH-341 · H38)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhsBasis = {
     id: 9,
     einsatz_id: 1,
@@ -590,9 +622,11 @@ describe('UhsDetailPage — Patientenaufnahme ohne Modulwechsel (LFH-341 · H38)
 
   it('bietet die Aufnahme ohne Schreibrecht gar nicht erst an', async () => {
     // Der Weg endet in einem POST; ein 403 nach dem Ausfüllen wäre die späteste denkbare Absage.
-    vi.mocked(ladeEinsatz).mockResolvedValue({ ...einsatz, meine_rolle: 'beobachter' } as Awaited<
-      ReturnType<typeof ladeEinsatz>
-    >);
+    vi.mocked(ladeEinsatz).mockResolvedValue({
+      ...einsatz,
+      meine_rolle: 'beobachter',
+      meine_rechte: rechteFuer('beobachter'),
+    } as Awaited<ReturnType<typeof ladeEinsatz>>);
     vi.mocked(ladeUhs).mockResolvedValue({
       ...uhsBasis,
       id: 7,
@@ -608,7 +642,13 @@ describe('UhsDetailPage — Patientenaufnahme ohne Modulwechsel (LFH-341 · H38)
 });
 
 describe('UhsDetailPage — „Auflösen“ gesperrt, solange belegt (LFH-1078)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhs = {
     id: 9,
     einsatz_id: 1,
@@ -728,6 +768,7 @@ describe('UhsDetailPage — Stammdaten im Bereich „Angaben“ (LLH-1407, LLH-1
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle,
+      meine_rechte: rechteFuer(meine_rolle),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     vi.mocked(ladeUhs).mockResolvedValue({ ...uhsBasis, status } as unknown as Awaited<
       ReturnType<typeof ladeUhs>
@@ -811,6 +852,7 @@ describe('UhsDetailPage — Stammdaten im Bereich „Angaben“ (LLH-1407, LLH-1
       bezeichnung: 'Lage',
       status: 'aktiv',
       meine_rolle: 'einsatzleitung',
+      meine_rechte: rechteFuer('einsatzleitung'),
     } as Awaited<ReturnType<typeof ladeEinsatz>>);
     vi.mocked(ladeUhs).mockResolvedValue({
       ...uhsBasis,
@@ -875,7 +917,13 @@ describe('UhsDetailPage — Stammdaten im Bereich „Angaben“ (LLH-1407, LLH-1
 });
 
 describe('UhsDetailPage — Rückfragen nennen die Handlung (LFH-960)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhsBasis = {
     id: 9,
     einsatz_id: 1,
@@ -925,7 +973,13 @@ describe('UhsDetailPage — Rückfragen nennen die Handlung (LFH-960)', () => {
 });
 
 describe('UhsDetailPage — Ablehnung im Seitenhinweis (LFH-1077)', () => {
-  const einsatz = { id: 1, bezeichnung: 'Lage', status: 'aktiv', meine_rolle: 'einsatzleitung' };
+  const einsatz = {
+    id: 1,
+    bezeichnung: 'Lage',
+    status: 'aktiv',
+    meine_rolle: 'einsatzleitung',
+    meine_rechte: rechteFuer('einsatzleitung'),
+  };
   const uhsBasis = {
     id: 9,
     einsatz_id: 1,

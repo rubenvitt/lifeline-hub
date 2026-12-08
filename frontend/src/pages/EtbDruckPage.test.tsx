@@ -9,6 +9,7 @@ import { erzeugeQueryClient } from '../api/queryClient';
 import { einsatzKeys } from '../api/queryKeys';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
 import EtbDruckPage from './EtbDruckPage';
+import { rechteFuer } from '../test/rechte';
 
 /**
  * ETB-Druckansicht (LFH-22, design.md D5): die Zusicherungen einer Beweisunterlage —
@@ -22,6 +23,7 @@ const EINSATZ = {
   einsatznummer_intern: 'E-2026-0007',
   status: 'aktiv',
   meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
 };
 
 function eintrag(lfd_nr: number, over: Record<string, unknown> = {}) {
