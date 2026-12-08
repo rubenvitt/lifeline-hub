@@ -142,6 +142,22 @@ beschreibbar.
 5. Nach der Übernahme führt „Zum Schichtplan des Einsatzes“ in die Ablösung des Einsatzes, Ansicht
    „Schichtplan“.
 
+### Eine Planung kopieren
+
+Für die nächste Veranstaltung gleicher Art oder nach einer Übernahme in den falschen Einsatz.
+
+1. In der Planung oben rechts das Menü ⋮ öffnen und „Als Kopie anlegen“ wählen. Das geht auch bei
+   einer übernommenen Planung.
+2. Die Bezeichnung steht schon da („Stadtfest (Kopie)“), bei Bedarf ändern.
+3. Unter „Erster Tag“ den Tag wählen, an dem die Kopie beginnt. Zeitraum, Blöcke und Ablauf rücken
+   um ganze Tage dorthin, die Uhrzeiten bleiben, auch über eine Zeitumstellung hinweg. Bleibt der Tag
+   stehen, behält die Kopie alle Zeiten.
+4. „Anlegen“ wählen. Die Kopie öffnet sich.
+
+Die Kopie bringt alles mit: Kopf mit Grenzwerten, Posten, Blöcke, Helfer mit ihren Einteilungen und
+den Ablauf. Sie ist nie übernommen, also wieder bearbeitbar und übernehmbar. Die Quelle bleibt
+unverändert.
+
 ### Eine Planung löschen
 
 1. In der Planung oben rechts das Menü ⋮ öffnen und „Planung löschen“ wählen.
@@ -206,6 +222,10 @@ der Lage Stadtfest zurück (Kapitel [Demo-Daten](demo-daten.md)). „Soll“, �
 Einsatz später eine andere Nummer, etwa bei einem Führungswechsel, steht dort die neue. Löschen geht
 weiter, und die Löschfrist bleibt dieselbe. Wird der Einsatz später endgültig gelöscht, führt der
 Link ins Leere, und es bleibt die Nummer, die er zuletzt trug.
+
+Ging die Übernahme in den falschen Einsatz, gibt es keinen Rückweg in der Planung selbst. Dann den
+falschen Einsatz abschließen oder löschen, die Planung mit „Als Kopie anlegen“ kopieren und die Kopie
+übernehmen (Abschnitt „Eine Planung kopieren“).
 
 ### Aufbewahrung
 

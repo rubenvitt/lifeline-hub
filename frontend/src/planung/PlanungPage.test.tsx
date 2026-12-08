@@ -720,3 +720,69 @@ describe('PlanungPage (LLH-1586)', () => {
     });
   });
 });
+
+describe('Als Kopie anlegen (LLH-2299)', () => {
+  const liste = (namen: string[]) =>
+    http.get('/api/plans', () =>
+      HttpResponse.json(
+        namen.map((bezeichnung, i) => ({
+          id: 100 + i,
+          bezeichnung,
+          einsatzart: 'sanitaetsdienst',
+          von: '2027-06-12 06:00:00',
+          bis: '2027-06-12 20:00:00',
+          loeschung_at: '2027-09-10 20:00:00',
+          posten_anzahl: 0,
+          bloecke_anzahl: 0,
+        })),
+      ),
+    );
+
+  it('schlägt einen freien Namen vor, schickt den ersten Tag und öffnet die Kopie', async () => {
+    let body: unknown;
+    const kopie = planung({
+      kopf: { ...planung().kopf, id: 6, bezeichnung: 'Stadtfest (Kopie 2)' },
+    });
+    setup();
+    server.use(
+      liste(['Stadtfest', 'stadtfest (kopie)']),
+      http.post('/api/plans/5/copy', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(kopie, { status: 201 });
+      }),
+      http.get('/api/plans/6', () => HttpResponse.json(kopie)),
+    );
+    const user = userEvent.setup();
+    await waehleMenueEintrag(
+      await screen.findByRole('button', { name: 'Aktionen zu Stadtfest' }),
+      'Als Kopie anlegen',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Stadtfest als Kopie anlegen' });
+    const name = within(dialog).getByLabelText('Bezeichnung');
+    await waitFor(() => expect(name).toHaveValue('Stadtfest (Kopie 2)'));
+    const tag = within(dialog).getByRole('textbox', { name: 'Erster Tag' });
+    expect(tag).toHaveValue('12jun27');
+    await tippeZeit(user, tag, '2028-06-10');
+    await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(screen.getByTestId('adresse')).toHaveTextContent('/planungen/6'));
+    expect(body).toEqual({ bezeichnung: 'Stadtfest (Kopie 2)', erster_tag: '2028-06-10' });
+  });
+
+  it('steht auch im Menü einer übernommenen Planung', async () => {
+    setup(
+      planung({
+        kopf: {
+          ...planung().kopf,
+          uebernahme: { at: '2027-06-12 05:30:00', einsatz_id: 42, einsatznummer: 'E-2027-0042' },
+        },
+      }),
+    );
+    server.use(liste([]));
+    await waehleMenueEintrag(
+      await screen.findByRole('button', { name: 'Aktionen zu Stadtfest' }),
+      'Als Kopie anlegen',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Stadtfest als Kopie anlegen' });
+    expect(within(dialog).getByLabelText('Bezeichnung')).toHaveValue('Stadtfest (Kopie)');
+  });
+});

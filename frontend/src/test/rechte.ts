@@ -49,6 +49,7 @@ export function mitgelieferteRollen(): IncidentRole[] {
     name: NAMEN[rolle],
     permissions: rechteFuer(rolle),
     catalog_outdated: false,
+    new_permissions: [],
     summary: rolle === 'beobachter' ? 'liest nur' : `Zusammenfassung ${NAMEN[rolle]}`,
   }));
 }
@@ -61,6 +62,7 @@ export function eigeneRolle(over: Partial<IncidentRole> = {}): IncidentRole {
     description: 'Lage führen, Rest lesen',
     permissions: [...LESEN, 'module:lagekarte:write'],
     catalog_outdated: false,
+    new_permissions: [],
     summary: 'schreibt in 1 Modul',
     ...over,
   };
@@ -71,11 +73,11 @@ export function rechteKatalog(): PermissionCatalog {
   const module = MODUL_KEYS.filter(istModulAusblendbar).flatMap((m) => [
     { key: modulRecht(m, 'read'), module: m, level: 'read' },
     ...((ERFASSBARE_MODULE as readonly string[]).includes(m)
-      ? [{ key: modulRecht(m, 'record'), module: m, level: 'record' }]
+      ? [{ key: modulRecht(m, 'record'), module: m, level: 'record', since: 1 }]
       : []),
-    { key: modulRecht(m, 'write'), module: m, level: 'write' },
+    { key: modulRecht(m, 'write'), module: m, level: 'write', since: 1 },
   ]);
-  const einsatz = (keys: readonly string[]) => keys.map((key) => ({ key }));
+  const einsatz = (keys: readonly string[]) => keys.map((key) => ({ key, since: 1 }));
   return {
     version: 2,
     groups: [

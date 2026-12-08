@@ -114,6 +114,7 @@ export const AKTION_TEXT: Record<AdminAktion, string> = {
   einsatzrolle_angelegt: 'Einsatzrolle angelegt',
   einsatzrolle_geaendert: 'Einsatzrolle geändert',
   einsatzrolle_geloescht: 'Einsatzrolle gelöscht',
+  einsatzrolle_bestaetigt: 'Neue Rechte der Einsatzrolle bestätigt',
 };
 
 /**

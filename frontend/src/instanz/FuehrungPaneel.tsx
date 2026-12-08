@@ -459,6 +459,15 @@ export default function FuehrungPaneel({
           <Typography.Text strong style={{ color: rollen.achtungText }}>
             {anfrageEingangTitel(moeglich.anfrageEingang.name)}
           </Typography.Text>
+          {moeglich.anfrageEingang.grund && (
+            <Typography.Paragraph
+              id={`${grundId}-anfrage`}
+              data-lfh="fuehrung-anfrage-grund"
+              style={{ margin: 0, marginBlockStart: token.marginXXS }}
+            >
+              {moeglich.anfrageEingang.grund}
+            </Typography.Paragraph>
+          )}
           {darfBedienen && (
             <Space wrap style={{ display: 'flex', marginBlockStart: token.marginSM }}>
               <Popconfirm
@@ -477,11 +486,16 @@ export default function FuehrungPaneel({
                   loading={
                     uebergeben.isPending && uebergeben.variables === moeglich.anfrageEingang.kennung
                   }
-                  disabled={sperre(
-                    uebergeben.isPending &&
-                      uebergeben.variables === moeglich.anfrageEingang.kennung,
-                  )}
-                  aria-describedby={beschrieben}
+                  disabled={
+                    moeglich.anfrageEingang.grund != null ||
+                    sperre(
+                      uebergeben.isPending &&
+                        uebergeben.variables === moeglich.anfrageEingang.kennung,
+                    )
+                  }
+                  aria-describedby={
+                    moeglich.anfrageEingang.grund ? `${grundId}-anfrage` : beschrieben
+                  }
                   data-lfh="fuehrung-anfrage-uebergeben"
                 >
                   Übergeben

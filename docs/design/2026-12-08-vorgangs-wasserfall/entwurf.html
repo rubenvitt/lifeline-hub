@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vorgangs-Wasserfall</title>
+<meta name="claude:search" content="UI-Entwurf eines Vorgangs-Wasserfalls für eine Führungssoftware: je Nachforderung bzw. Auftrag eine Zeile mit farbigen Spannen je Phase auf einer Zeitachse, offene Phasen gestrichelt bis zur Jetzt-Linie, Dauer rechts. Gezeigt in Nacht- und Tagmodus, mit Ablesebox. Ähnlich einem Gantt- oder Tracing-Diagramm.">
+
+<style>
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-500.woff2') format('woff2');font-weight:500}
+@font-face{font-family:'LFH Archivo';src:url('fonts/lfh-archivo-600.woff2') format('woff2');font-weight:600}
+@font-face{font-family:'LFH JetBrains Mono';src:url('fonts/lfh-jetbrains-mono-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'LFH JetBrains Mono';src:url('fonts/lfh-jetbrains-mono-500.woff2') format('woff2');font-weight:500}
+
+/* Rollen 1:1 aus frontend/src/theme/rollen.css (Stand alpha 08.12.2026) */
+.tag{--grund:#e6e7e9;--flaeche:#fff;--flaeche2:#f2f3f5;--flaeche3:#dbdcde;--linie:#d4d8dd;--linieStark:#b9bfc6;--text:#111418;--text2:#272d34;--gedaempft:#323941;--schwach:#3d454e;--bedien:#154e84;--bedienText:#114577;--auswahl:#dbe7f5;--steuerRahmen:#747c85;--achtungText:#604200;--achtungFlaeche:#f7efd5;
+  --p1:#84b9f3;--p2:#338ced;--p3:#1b64be;--p4:#0e3d7e;--k1:#2370cd;--k2:#1757ac;--k3:#0f4a96;--k4:#0e3d7e}
+.nacht{--grund:#08090b;--flaeche:#151719;--flaeche2:#1f2123;--flaeche3:#27292b;--linie:#22262b;--linieStark:#2e343a;--text:#e8ebee;--text2:#c6ccd2;--gedaempft:#9fa7b0;--schwach:#9199a2;--bedien:#4d94d6;--bedienText:#8ec2f0;--auswahl:#08172b;--steuerRahmen:#6c747d;--achtungText:#e8cc3a;--achtungFlaeche:#1c1705;
+  --p1:#1757ac;--p2:#257de0;--p3:#6aabf1;--p4:#b6d5f8;--k1:#338ced;--k2:#519ced;--k3:#9dc8f7;--k4:#cce3fd}
+
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:'LFH Archivo',sans-serif;background:#2a2d31;color:#e8ebee;-webkit-font-smoothing:antialiased}
+.mono{font-family:'LFH JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+header.doc{padding:32px 32px 8px;max-width:1200px}
+header.doc h1{font:600 22px/1.25 'LFH Archivo';margin:0 0 6px}
+header.doc p{font:400 14px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 6px;max-width:960px}
+section.stelle{padding:28px max(16px,2vw);border-top:1px solid #3a3f45}
+section.stelle > h2{font:600 17px/1.3 'LFH Archivo';margin:0 0 4px}
+section.stelle > p{font:400 13px/1.5 'LFH Archivo';color:#c6ccd2;margin:0 0 16px;max-width:980px}
+figure{margin:0 0 24px}
+figcaption{font:600 11px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase;color:#a0a8b1;margin:0 0 8px}
+.rollen{overflow-x:auto;max-width:100%}
+.notiz{font:400 12px/1.5 'LFH Archivo';color:#c6ccd2;max-width:980px}
+.notiz ul{margin:6px 0 0;padding-left:18px}
+.notiz li{margin:0 0 4px}
+
+/* ── Inhaltsfläche der App ── */
+.inhalt{background:var(--grund);color:var(--text);padding:14px 24px 18px;display:grid;gap:12px;border:1px solid #3a3f45;font:400 14px/1.35 'LFH Archivo';width:1150px}
+.skopf{display:flex;align-items:baseline;gap:14px}
+.skopf .krume{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.skopf h1{font:600 19px 'LFH Archivo';margin:0}
+.skopf .meta{font:400 12px 'LFH Archivo';color:var(--gedaempft)}
+.skopf .los{margin-left:auto;background:var(--bedien);color:#fff;font:600 13px 'LFH Archivo';padding:7px 14px}
+.leiste{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seg{display:inline-flex;padding:2px;gap:2px;background:var(--flaeche2);box-shadow:inset 0 0 0 1px var(--linie)}
+.seg b{display:inline-flex;align-items:center;height:28px;padding:0 14px;font:500 13px 'LFH Archivo';color:var(--gedaempft);white-space:nowrap}
+.seg b.an{background:var(--auswahl);color:var(--bedienText);box-shadow:inset 0 0 0 1px var(--bedien)}
+.seg b .n{font:500 12px 'LFH JetBrains Mono';color:var(--gedaempft);margin-left:6px}
+.feld{height:32px;display:inline-flex;align-items:center;padding:0 10px;background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--steuerRahmen);font:400 13px 'LFH Archivo';color:var(--schwach)}
+.pan{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie)}
+.pk{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--linie);background:var(--flaeche2)}
+.pk b{font:600 12px/1 'LFH Archivo';letter-spacing:.14em;text-transform:uppercase}
+.legende{display:flex;gap:16px;font:400 12px 'LFH Archivo';color:var(--text2);flex-wrap:wrap}
+.legende span{display:inline-flex;align-items:center;gap:6px}
+.legende i{display:inline-block;width:12px;height:10px;border-radius:2px}
+.legende i.offen{background:var(--flaeche);outline:1px dashed var(--text2);outline-offset:-1px}
+.wf{display:grid;grid-template-columns:260px minmax(0,1fr) 150px;column-gap:14px;padding:10px 12px 12px;position:relative}
+.wf .nam,.wf .dau{display:grid;grid-auto-rows:30px;padding-top:24px}
+.wf .nam a{display:flex;flex-direction:column;justify-content:center;min-width:0;color:var(--text);text-decoration:none}
+.wf .nam a b{font:500 13px/1.2 'LFH Archivo';color:var(--bedienText);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf .nam a small{font:400 11px/1.2 'LFH Archivo';color:var(--gedaempft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf .dau span{display:flex;align-items:center;justify-content:flex-end;font:400 13px 'LFH JetBrains Mono';font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.wf .dau span.offen{color:var(--text)}
+.wf .dau span.offen em{font:500 12px 'LFH Archivo';font-style:normal;color:var(--achtungText);background:var(--achtungFlaeche);padding:0 6px;margin-right:8px}
+.wf .dau span.ende{font-family:'LFH Archivo';color:var(--gedaempft)}
+.wf svg{display:block;overflow:visible}
+.wf svg text{font:400 11px 'LFH JetBrains Mono';fill:var(--schwach)}
+.ablesung{position:absolute;background:var(--flaeche2);box-shadow:0 0 0 1px var(--linie),0 6px 16px rgba(0,0,0,.25);padding:6px 10px;display:grid;gap:3px;font:400 12px 'LFH Archivo';color:var(--text2);min-width:290px}
+.ablesung div{display:flex;justify-content:space-between;gap:16px;align-items:center}
+.ablesung div:first-child{color:var(--text);font-weight:600}
+.ablesung .w{font:400 12px 'LFH JetBrains Mono';color:var(--text)}
+.ablesung i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.leer{padding:18px 12px;font:400 13px 'LFH Archivo';color:var(--gedaempft)}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>LLH-2360 · Vorgangs-Wasserfall: zeigen, wo Nachforderungen und Aufträge hängen</h1>
+  <p>Freigegeben am 08.12.2026: zweite Ansicht im Modul, offene Vorgänge und die in den letzten 12 h abgeschlossenen, Aufträge als eine Zeile mit vier Phasen. Gezeigt ist die Inhaltsfläche am Fükw in Nacht und Tag, mit erfundenen Zeiten der Übungslage „Starkregen Musterstadt“, jetzt = 1320.</p>
+  <p>Gebaut aus dem Diagramm-Baukasten (Spannenbalken, Jetzt-Linie, Zeitachse, Ablesung). Phasenfarben: eine Reihe Blau, hell → dunkel nach Phase, im Nachtbetrieb umgekehrt (geprüft mit dem Paletten-Validator, Stufen mit ΔL ≥ 0,06, hellste ≥ 2 : 1 zur Fläche). Das Wort steht in Legende und Ablesung; die offene Phase ist ungefüllt und gestrichelt.</p>
+</header>
+
+<section class="stelle">
+  <h2>Nachforderungen · Ansicht „Verlauf“</h2>
+  <p>Umschalter „Board | Verlauf“ links in der Leiste über dem Board. Je Nachforderung eine Zeile in der Folge der Anforderung. Der Name links führt auf die Karte im Board (Deeplink mit Hervorhebung). Rechts die Gesamtdauer; offene Vorgänge tragen das Wort „offen“, abgelehnte und zurückgezogene das Wort statt einer Dauer. Ablesung per Zeiger oder Tastatur (ein Tab-Stopp, Pfeil hoch/runter): je Phase Beginn, Ende und Dauer.</p>
+  <figure><figcaption>Fükw · Nacht · Zeiger auf „1× Betreuungsgruppe“</figcaption><div class="rollen"><div id="nf-nacht"></div></div></figure>
+  <figure><figcaption>Fükw · Tag</figcaption><div class="rollen"><div id="nf-tag"></div></div></figure>
+</section>
+
+<section class="stelle">
+  <h2>Einzelaufträge · Ansicht „Verlauf“</h2>
+  <p>Dritte Ansicht neben „Offen“ und „Abgeschlossen“. Suche, Richtung und Empfängerfilter gelten weiter. Vier Phasen am Auftrag: bis Quittung (bis alle Empfänger quittiert haben), bis Beginn, in Bearbeitung, bis Abnahme. Fehlt ein Zwischenschritt (Vollzug ohne „Bearbeitung beginnen“), geht seine Phase in der nächsten auf; die Ablesung nennt, was fehlt. Aufgehobene enden mit dem Wort.</p>
+  <figure><figcaption>Fükw · Tag · Zeiger auf „#4“</figcaption><div class="rollen"><div id="au-tag"></div></div></figure>
+  <figure><figcaption>Fükw · Nacht</figcaption><div class="rollen"><div id="au-nacht"></div></div></figure>
+  <div class="notiz"><b>Nicht im Entwurf:</b> Handy. Unter <span class="mono">md</span> bleibt die Ansicht wählbar, die Namen stehen dann über dem Balken statt links daneben (eine Zeile wird 44 px hoch).</div>
+</section>
+
+<script>
+const h = (s) => { const [a, b] = s.split(':').map(Number); return a * 60 + b; };
+const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + String(m % 60).padStart(2, '0');
+const dauer = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+const JETZT = h('13:20');
+
+const NF = {
+  phasen: ['bis Zusage', 'bis Abmarsch', 'unterwegs'],
+  zeilen: [
+    { name: '3× Tauchpumpe', zu: 'Andere BOS (THW OV Musterstadt)', t: ['07:46', '07:50', '08:14', '08:52'] },
+    { name: '1× RTW', zu: 'Leitstelle', t: ['08:40', '08:55', '09:05', '09:50'] },
+    { name: '1× Betreuungsgruppe', zu: 'Übergeordnete Führung', t: ['08:48', '08:57', null] },
+    { name: '80× Feldbetten', zu: 'Übergeordnete Führung', t: ['10:00'], ende: ['11:30', 'abgelehnt'] },
+    { name: '2000× Sandsäcke', zu: 'Übergeordnete Führung', t: ['10:20', '10:28', '10:46', '11:46'] },
+    { name: '1× SEG Verpflegung', zu: 'Übergeordnete Führung', t: ['10:45', '10:46', '10:46', null] },
+    { name: '1× RTW', zu: 'Leitstelle · Rest einer Teilzusage', t: ['12:21', null] },
+    { name: '500× Sandsäcke', zu: 'Leitstelle', t: ['12:45', null] },
+  ],
+};
+const AU = {
+  phasen: ['bis Quittung', 'bis Beginn', 'in Bearbeitung', 'bis Abnahme'],
+  zeilen: [
+    { name: '#1 · Abschnitt Nord', zu: 'Deichkrone sichern', t: ['07:52', '07:55', '08:10', '10:30', '10:45'] },
+    { name: '#2 · S4 Versorgung', zu: 'Verpflegung UHS Turnhalle', t: ['08:05', '08:20', '—', '09:40', null], fehlt: 'ohne „Bearbeitung beginnen“' },
+    { name: '#3 · Sanitätszug', zu: 'Sanitätsstation Stadtpark', t: ['08:30', '08:31', '08:45', null] },
+    { name: '#4 · Logistiktrupp', zu: 'Stromerzeuger 8 kVA zur UHS', t: ['08:48', null], fehlt: 'Quittung 0 von 1' },
+    { name: '#5 · Sanitätszug Musterstadt', zu: 'Erkundung Kirchberg', t: ['09:18', '09:30', null] },
+    { name: '#6 · Abschnitt Süd', zu: 'Pumpen Unterführung', t: ['11:00', '11:05'], ende: ['11:40', 'aufgehoben'] },
+  ],
+};
+
+function phasenVon(z) {
+  // Zeitpunkte in Folge; „—“ = Schritt fehlt (Phase geht in der nächsten auf), null = offen.
+  const p = []; let start = h(z.t[0]); let idx = 0;
+  for (let i = 1; i < z.t.length; i++) {
+    const v = z.t[i];
+    if (v === '—') { continue; }
+    if (v === null) { p.push({ von: start, bis: null, ton: i - 1 }); break; }
+    p.push({ von: start, bis: h(v), ton: i - 1 }); start = h(v);
+  }
+  if (z.ende) p.push({ von: start, bis: h(z.ende[0]), ton: p.length, abbruch: true });
+  return p;
+}
+
+function wasserfall(ziel, modus, art, opts) {
+  const D = art === 'nf' ? NF : AU;
+  const W = 640, ZH = 30, BH = 14, OBEN = 24;
+  const von = h('07:30'), bis = JETZT + 10;
+  const x = (m) => ((m - von) / (bis - von)) * W;
+  const Hh = D.zeilen.length * ZH;
+  let svg = `<svg width="${W}" height="${OBEN + Hh + 18}" viewBox="0 0 ${W} ${OBEN + Hh + 18}">`;
+  for (let s = 8; s <= 13; s++) {
+    const xx = x(s * 60);
+    svg += `<line x1="${xx}" x2="${xx}" y1="${OBEN - 4}" y2="${OBEN + Hh}" stroke="var(--linie)"/>`;
+    svg += `<text x="${xx}" y="${OBEN - 9}" text-anchor="middle">${String(s).padStart(2, '0')}00</text>`;
+  }
+  D.zeilen.forEach((z, i) => {
+    const y = OBEN + i * ZH;
+    if (opts.aktiv === i) svg += `<rect x="0" y="${y + 2}" width="${W}" height="${ZH - 4}" fill="var(--flaeche3)" rx="2"/>`;
+    for (const p of phasenVon(z)) {
+      const x0 = x(p.von), x1 = Math.max(x0 + 2, x(p.bis ?? JETZT));
+      if (p.abbruch) {
+        svg += `<line x1="${x0}" x2="${x1}" y1="${y + ZH / 2}" y2="${y + ZH / 2}" stroke="var(--gedaempft)" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+        svg += `<line x1="${x1}" x2="${x1}" y1="${y + 8}" y2="${y + ZH - 8}" stroke="var(--gedaempft)" stroke-width="2"/>`;
+        continue;
+      }
+      const n = p.ton + 1;
+      if (p.bis === null) {
+        svg += `<rect x="${x0 + .5}" y="${y + (ZH - BH) / 2 + .5}" width="${x1 - x0 - 1}" height="${BH - 1}" rx="3" fill="var(--flaeche)" stroke="var(--k${n})" stroke-dasharray="4 3"/>`;
+      } else {
+        svg += `<rect x="${x0}" y="${y + (ZH - BH) / 2}" width="${Math.max(2, x1 - x0 - 2)}" height="${BH}" rx="3" fill="var(--p${n})" stroke="var(--k${n})"/>`;
+      }
+    }
+  });
+  const jx = x(JETZT);
+  svg += `<line x1="${jx}" x2="${jx}" y1="${OBEN - 4}" y2="${OBEN + Hh}" stroke="var(--text)" stroke-width="1.5"/>`;
+  svg += `<text x="${jx}" y="${OBEN + Hh + 13}" text-anchor="middle" style="fill:var(--text)">jetzt</text>`;
+  svg += `</svg>`;
+
+  const namen = D.zeilen.map((z) => `<a href="#"><b>${z.name}</b><small>${z.zu}</small></a>`).join('');
+  const dauern = D.zeilen.map((z) => {
+    if (z.ende) return `<span class="ende">${z.ende[1]}</span>`;
+    const p = phasenVon(z); const letzte = p[p.length - 1];
+    const m = (letzte.bis ?? JETZT) - h(z.t[0]);
+    return letzte.bis === null ? `<span class="offen"><em>offen</em>${dauer(m)}</span>` : `<span>${dauer(m)}</span>`;
+  }).join('');
+  const legende = D.phasen.map((w, i) => `<span><i style="background:var(--p${i + 1});box-shadow:inset 0 0 0 1px var(--k${i + 1})"></i>${w}</span>`).join('') + `<span><i class="offen"></i>offen, bis jetzt</span>`;
+
+  let ablesung = '';
+  if (opts.aktiv != null) {
+    const z = D.zeilen[opts.aktiv]; const p = phasenVon(z);
+    const zeilen = p.map((q) => {
+      const ende = q.bis === null ? `seit ${hhmm(q.von)}` : `${hhmm(q.von)}–${hhmm(q.bis)}`;
+      const d = (q.bis ?? JETZT) - q.von;
+      return `<div><span><i style="background:var(--p${q.ton + 1})"></i>${D.phasen[q.ton]}</span><span class="w">${ende} · ${q.bis === null ? 'offen ' : ''}${dauer(d)}</span></div>`;
+    }).join('');
+    const offen = D.phasen.slice(p.length).map((w) => `<div><span style="padding-left:14px">${w}</span><span class="w">—</span></div>`).join('');
+    const fehlt = z.fehlt ? `<div><span>${z.fehlt}</span></div>` : '';
+    const top = 10 + 24 + opts.aktiv * 30 - 6;
+    ablesung = `<div class="ablesung" style="left:${260 + 14 + 12 + opts.ax}px;bottom:calc(100% - ${top}px)"><div><span>${z.name}</span><span class="w">${p[p.length - 1].bis === null ? 'offen ' : ''}${dauer((p[p.length - 1].bis ?? JETZT) - h(z.t[0]))}</span></div>${zeilen}${offen}${fehlt}</div>`;
+  }
+
+  const kopf = art === 'nf'
+    ? `<div class="skopf"><span class="krume">Einsätze › ÜBUNG – Starkregen Musterstadt ›</span><h1>Nachforderungen</h1><span class="meta">5 offen · 1 unterwegs</span><span class="los">+ Nachforderung anlegen</span></div>
+       <div class="leiste"><span class="seg"><b>Board</b><b class="an">Verlauf</b></span><span class="feld" style="width:240px">Suchen</span></div>`
+    : `<div class="skopf"><span class="krume">Einsätze › ÜBUNG – Starkregen Musterstadt ›</span><h1>Aufträge/Befehle</h1><span class="los">+ Auftrag erteilen</span></div>
+       <div class="leiste"><span class="seg"><b class="an">Einzelaufträge</b><b>Einsatzbefehle</b></span></div>
+       <div class="leiste"><span class="seg"><b>Offen<span class="n">4</span></b><b>Abgeschlossen<span class="n">2</span></b><b class="an">Verlauf</b></span><span class="feld" style="width:260px">Kennung, Text oder Empfänger</span><span class="feld" style="width:120px">Richtung</span><span class="feld">Empfänger filtern</span></div>`;
+
+  document.getElementById(ziel).innerHTML = `<div class="inhalt ${modus}">${kopf}
+    <div class="pan"><div class="pk"><b>Verlauf · seit 0730</b><span class="legende">${legende}</span></div>
+    <div class="wf"><div class="nam">${namen}</div><div>${svg}</div><div class="dau">${dauern}</div>${ablesung}</div></div></div>`;
+}
+
+wasserfall('nf-nacht', 'nacht', 'nf', { aktiv: 2, ax: 250 });
+wasserfall('nf-tag', 'tag', 'nf', {});
+wasserfall('au-tag', 'tag', 'au', { aktiv: 3, ax: 220 });
+wasserfall('au-nacht', 'nacht', 'au', {});
+</script>
+</body>
+</html>

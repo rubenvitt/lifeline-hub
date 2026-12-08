@@ -215,6 +215,7 @@ async fn admin_legt_rolle_an_und_einsatzleitung_weist_sie_zu() {
         json!(mit_lesen(&["module:lagekarte:write"]))
     );
     assert_eq!(rolle["catalog_outdated"], false);
+    assert_eq!(rolle["new_permissions"], json!([]));
     assert!(rolle.get("builtin").is_none_or(Value::is_null), "{rolle}");
     assert!(!rolle["summary"].as_str().unwrap().is_empty());
 
@@ -369,6 +370,104 @@ async fn katalog_nennt_gruppen_und_stand() {
         .any(|r| r["key"] == "module:etb:record"
             && r["module"] == "etb"
             && r["level"] == "record"));
+    // Jedes Recht nennt den Stand, seit dem es es gibt (LLH-2528).
+    for g in v["groups"].as_array().unwrap() {
+        for r in g["permissions"].as_array().unwrap() {
+            let seit = r["since"]
+                .as_i64()
+                .unwrap_or_else(|| panic!("since fehlt: {r}"));
+            assert_eq!(
+                seit,
+                lifeline_hub::einsatz::recht::seit(r["key"].as_str().unwrap())
+            );
+        }
+    }
+}
+
+async fn rolle_bestaetigen(app: &axum::Router, cookie: &str, id: i64) -> (StatusCode, Value) {
+    anfrage(
+        app,
+        "POST",
+        &format!("/api/incident-roles/{id}/acknowledge"),
+        cookie,
+        None,
+    )
+    .await
+}
+
+/// LLH-2528: Eine Rolle auf einem älteren Katalogstand nennt die seitdem neuen Rechte;
+/// „Bestätigen“ hebt nur den Stand, die Rechte und die Mitgliedschaften bleiben, das ETB bleibt
+/// still, die Admin-Spur hält es fest.
+#[tokio::test]
+async fn neue_rechte_werden_genannt_und_lassen_sich_bestaetigen() {
+    let (app, pool) = common::setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let rolle = rolle_anlegen(&app, &admin, "Funk", &["module:chat:record"]).await;
+    let id = rolle["id"].as_i64().unwrap();
+    let (erika_id, _) = konto(&app, &admin, "erika").await;
+    let einsatz = einsatz_anlegen(&app, &admin).await;
+    zuweisen(&app, &admin, einsatz, erika_id, id).await;
+    let etb_vorher = system_etb_inhalte(&app, &admin, einsatz).await;
+    let abzug_vorher = abzug(&pool, einsatz, erika_id).await;
+
+    // Ein Stand vor jedem Katalog: alles ist neu.
+    sqlx::query("UPDATE einsatzrolle SET katalog_stand = 0 WHERE id = ?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let alt = rollen(&app, &admin)
+        .await
+        .into_iter()
+        .find(|r| r["id"] == id)
+        .unwrap();
+    assert_eq!(alt["catalog_outdated"], true);
+    assert_eq!(
+        alt["new_permissions"],
+        json!(lifeline_hub::einsatz::recht::neu_seit(0)),
+        "{alt}"
+    );
+    assert_eq!(
+        alt["permissions"],
+        json!(["module:chat:record"]),
+        "nicht gesetzt"
+    );
+
+    // Bestätigen: nur ein System-Admin der Org.
+    let (_, leiter) = konto(&app, &admin, "leiter").await;
+    assert_eq!(
+        rolle_bestaetigen(&app, &leiter, id).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (s, v) = rolle_bestaetigen(&app, &admin, id).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["catalog_outdated"], false);
+    assert_eq!(v["new_permissions"], json!([]));
+    assert_eq!(v["permissions"], json!(["module:chat:record"]));
+    assert_eq!(v["name"], "Funk");
+    assert_eq!(v["description"], "Funk im Einsatz");
+    assert_eq!(abzug(&pool, einsatz, erika_id).await, abzug_vorher);
+    assert_eq!(
+        system_etb_inhalte(&app, &admin, einsatz).await,
+        etb_vorher,
+        "ETB still"
+    );
+    let spur: Vec<(String, String)> = sqlx::query_as(
+        "SELECT aktion, ziel FROM admin_audit WHERE aktion = 'einsatzrolle_bestaetigt'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        spur,
+        [("einsatzrolle_bestaetigt".to_string(), "Funk".to_string())]
+    );
+
+    // Unbekannte Rolle: 404.
+    assert_eq!(
+        rolle_bestaetigen(&app, &admin, id + 1000).await.0,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
@@ -506,7 +605,13 @@ async fn vergebene_rolle_ist_nicht_loeschbar() {
 
     let (s, v) = rolle_loeschen(&app, &admin, rolle_id).await;
     assert_eq!(s, StatusCode::CONFLICT, "{v}");
-    assert!(v["error"].as_str().unwrap().contains("Hochwasser"), "{v}");
+    // LLH-2528: die Einsätze strukturiert, wie bei der letzten Person mit „Zugriff verwalten“.
+    assert_eq!(v["grund"], "rolle_vergeben", "{v}");
+    assert_eq!(
+        v["incidents"],
+        json!([{ "id": einsatz, "name": "Hochwasser" }]),
+        "{v}"
+    );
     assert!(rollen(&app, &admin)
         .await
         .iter()
@@ -694,6 +799,10 @@ async fn rolle_einer_fremden_org_ist_nicht_zuweisbar() {
     );
     assert_eq!(
         rolle_loeschen(&app, &admin, fremde_rolle).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        rolle_bestaetigen(&app, &admin, fremde_rolle).await.0,
         StatusCode::NOT_FOUND
     );
 }

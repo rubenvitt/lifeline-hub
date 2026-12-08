@@ -966,6 +966,11 @@ pub struct FuehrungOffen {
 pub struct FuehrungAnfrageEingang {
     pub kennung: String,
     pub name: String,
+    /// Warum die Führung gerade nicht an die Gegenstelle gehen kann (LLH-2528): heute nur
+    /// [`EIGENE_ROLLEN_GESPERRT`], wenn sie eigene Einsatzrollen nicht kennt und hier eine
+    /// vergeben ist. Die Anfrage wartet dann, bis nur mitgelieferte Rollen vergeben sind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grund: Option<String>,
 }
 
 /// Die Führung einer Akte samt Verlauf (Paneel „Führung“, Seite „Instanzkopplung“).
@@ -1012,6 +1017,38 @@ pub struct FuehrungAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fuehrer_beendet_at: Option<String>,
     pub verlauf: Vec<FuehrungVerlaufEintrag>,
+}
+
+/// Die Gegenstelle vor Ort, die um die Führung bittet, solange diese Instanz führt (LLH-1678),
+/// mit dem Grund, aus dem ihre Anfrage wartet (LLH-2528).
+async fn anfrage_eingang(
+    conn: &mut SqliteConnection,
+    a: &AkteZeile,
+    ich: &Ich,
+    gegenueber: &[FuehrungGegenueber],
+) -> Result<Option<FuehrungAnfrageEingang>, AppError> {
+    if a.fuehrer_kennung != ich.kennung {
+        return Ok(None);
+    }
+    let Some(von) = repo::load_anfrage_von(conn, a.id).await?.0 else {
+        return Ok(None);
+    };
+    let Some(g) = gegenueber
+        .iter()
+        .find(|g| g.kennung == von && g.wechsel == Wechselregel::Gleichrangig)
+    else {
+        return Ok(None);
+    };
+    let grund = if is_rollenwechsel_erlaubt(conn, a.einsatz_id, g.kopplung_id).await? {
+        None
+    } else {
+        Some(EIGENE_ROLLEN_GESPERRT.to_owned())
+    };
+    Ok(Some(FuehrungAnfrageEingang {
+        kennung: g.kennung.clone(),
+        name: g.name.clone(),
+        grund,
+    }))
 }
 
 pub async fn anzeige(
@@ -1064,16 +1101,7 @@ pub async fn anzeige(
         offen,
         anfrage_offen: a.anfrage_at.is_some(),
         anfrage_abgelehnt: a.anfrage_abgelehnt.as_deref() == Some(ich.kennung.as_str()),
-        anfrage_eingang: match repo::load_anfrage_von(conn, a.id).await?.0 {
-            Some(von) if a.fuehrer_kennung == ich.kennung => gegenueber
-                .iter()
-                .find(|g| g.kennung == von && g.wechsel == Wechselregel::Gleichrangig)
-                .map(|g| FuehrungAnfrageEingang {
-                    kennung: g.kennung.clone(),
-                    name: g.name.clone(),
-                }),
-            _ => None,
-        },
+        anfrage_eingang: anfrage_eingang(conn, a, &ich, &gegenueber).await?,
         verwahrt: ist_verwahrt(conn, a).await?,
         fuehrer_richtung: gegenueber
             .iter()

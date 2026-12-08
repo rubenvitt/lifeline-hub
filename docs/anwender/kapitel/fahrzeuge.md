@@ -2,7 +2,7 @@
 titel: Fahrzeuge und FMS
 gruppen: [fuehrung]
 reihenfolge: 230
-quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
+quellen: [frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/pages/FahrzeugePage.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/components/Datensicht.tsx, frontend/src/components/listenGedaechtnis.ts, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EinheitAngabe.tsx, frontend/src/kraefte/FahrzeugAngabenDialog.tsx, frontend/src/kraefte/EigeneEinheitDialog.tsx, frontend/src/kraefte/eigeneEinheit.ts, frontend/src/kraefte/BesatzungUebernehmenDialog.tsx, frontend/src/kraefte/besatzungVorschlag.ts, frontend/src/kraefte/AdhocFahrzeugFelder.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/api/eingabegrenzen.ts, src/einheit/mitglied_repo.rs, src/routes/einsatz_einheit.rs, src/fahrzeug/mod.rs, frontend/src/kraefte/FahrzeugeDisponierenModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/FmsTableau.tsx, frontend/src/kraefte/fmsTableauKern.ts, frontend/src/kraefte/meldebildRaster.ts, frontend/src/einsatz/sprungmarken.ts, frontend/src/components/Erfassung.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/stammdaten/StatusKatalogTab.tsx, src/zeitachse/repo.rs, src/routes/einsatz_fahrzeug.rs, src/fahrzeug/disposition_repo.rs, src/fahrzeug/besatzung_repo.rs, src/kraefte_disposition.rs, src/entlassung.rs, src/bereitstellungsraum/belegung_repo.rs, src/katalog.rs, frontend/src/components/SpaltenSchalter.tsx, frontend/src/components/InlineAngabe.tsx, frontend/src/components/KennungMitZusatz.tsx, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/useBemerkungMitAltwert.ts, frontend/src/components/FilterKnopf.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/components/StatusWahl.tsx, frontend/src/kraefte/OrtungKoppelnDialog.tsx, frontend/src/api/ortung.ts, src/routes/ortung.rs, src/ortung/kopplung.rs, src/ortung/uebernahme.rs, src/ortung/fern.rs, src/instanz/spiegel/fuehrung.rs, src/instanz/spiegel/abgleich.rs]
 ---
 
 ## Überblick
@@ -46,6 +46,12 @@ entlassen dürfen Einsatzverwaltung und Führungspersonal.
    „Sortieren“ hinter dem Knopf „Filter“ im Kopf der Seite; er nennt die Zahl gewählter Filter,
    etwa „Filter (1)“; „wie geliefert“ in „Sortieren“ stellt die Reihenfolge ohne Sortierung wieder
    her. „Ad-hoc-Fahrzeug“ steht dort im Menü „Weitere Aktionen zu den Fahrzeugen“.
+4. Unter der Liste, in beiden Ansichten, steht der Block „Erwartet“, solange eine Nachforderung
+   zugesagt oder unterwegs ist und ihre Zusage Rufnamen nennt: je Rufname eine Zeile mit Art,
+   Stufe, erwartetem Eintreffen und Ziel, getrennt von den disponierten Fahrzeugen. Ein Klick auf
+   den Rufnamen öffnet die Nachforderung; „Eintreffen buchen“ bucht das Eintreffen (Kapitel
+   [Kräfteübersicht](meldebild.md), „Erwartete Kräfte sehen und ihr Eintreffen buchen“). Was dort
+   steht, zählt nicht in Liste, Filter oder Stärke.
 
 ### Fahrzeuge aus dem Stamm disponieren
 
@@ -245,11 +251,13 @@ Für Einsatzverwaltung und Führungspersonal, wenn ein Fahrzeug den Einsatz verl
 2. Das Fahrzeug verlässt die Liste und das FMS-Tableau. Der Hinweis unten bietet einige Sekunden
    lang „Rückgängig“: Es holt das Fahrzeug mit Status, Einheit, Besatzung, Bereitstellungsraum,
    Führungsstelle und Beladung zurück. Was inzwischen anders gebunden ist, nennt ein Hinweis über
-   der Liste.
+   der Liste. Danach steht „Rückgängig“ zehn Minuten lang im Block „Entlassen“ am Fahrzeug,
+   daneben die Uhrzeit, bis zu der es geht; der Block klappt dafür auf. Das gilt nur für die
+   Person, die entlassen hat.
 3. Unter der Liste „Entlassen“ aufklappen. Dort stehen alle entlassenen Fahrzeuge mit Typ und
    Zeitpunkt.
 
-   ![Aufgeklappter Block „Entlassen (1)“ unter der Fahrzeugliste mit einem Fahrzeug, seinem Typ, dem Zeitpunkt und dem Knopf „Erneut disponieren“](../bilder/fahrzeuge/entlassen.png)
+   ![Aufgeklappter Block „Entlassen (1)“ unter der Fahrzeugliste mit einem eben entlassenen Fahrzeug, seinem Typ, dem Zeitpunkt und dem Knopf „Rückgängig“ samt der Uhrzeit, bis zu der es geht](../bilder/fahrzeuge/entlassen.png)
 
 4. Kommt das Fahrzeug zurück, „Erneut disponieren“ wählen.
 

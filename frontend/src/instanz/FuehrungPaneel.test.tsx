@@ -441,6 +441,29 @@ describe('FuehrungPaneel (LLH-1491)', () => {
       expect(screen.queryByRole('button', { name: 'Ablehnen' })).toBeNull();
     });
 
+    it('nennt an der wartenden Anfrage den Grund und lässt nur Ablehnen zu', () => {
+      renderMitProviders(
+        <FuehrungPaneel
+          fuehrung={akte({
+            gegenueber: [vorOrt],
+            anfrage_eingang: {
+              kennung: 'k-elw2',
+              name: 'ELW 2',
+              grund: 'Eigene Rollen vergeben; die andere Installation kennt sie nicht',
+            },
+          })}
+          darfBedienen
+        />,
+      );
+      const grund = screen.getByText(
+        'Eigene Rollen vergeben; die andere Installation kennt sie nicht',
+      );
+      const uebergeben = screen.getByRole('button', { name: 'Übergeben' });
+      expect(uebergeben).toBeDisabled();
+      expect(uebergeben).toHaveAttribute('aria-describedby', grund.id);
+      expect(screen.getByRole('button', { name: 'Ablehnen' })).toBeEnabled();
+    });
+
     it('nennt eine abgelehnte Anfrage im Stand', () => {
       renderMitProviders(
         <FuehrungPaneel

@@ -124,15 +124,27 @@ Die Rechte auf den Einsatz:
 | Einsatzverwaltung | alle |
 | Führungspersonal | Schreiben in allen Modulen, „Kopfdaten und Einstellungen“, „Zur Führung gehören“ |
 | Mitarbeit | Erfassen in Meldungen, Chat und ETB |
+| Beobachter | Lesen in allen Modulen, sonst keine |
 
 Jede mitgelieferte Rolle liest alle Module.
-| Beobachter | Lesen in allen Modulen, sonst keine |
 
 Kommt mit einer neuen Version ein Modul oder Recht hinzu, bekommen es die mitgelieferten Rollen
 nach dieser Tabelle mit. Eine eigene Rolle bekommt es nicht von selbst, auch ein neues Modul nicht
-zum Lesen: Die Liste zeigt bei ihr „Neue Rechte“, der Editor „Neue Rechte seit der letzten
-Bearbeitung“. Nach dem nächsten Speichern verschwindet der Hinweis. Mit der Einführung von „Lesen“
-als Recht lesen bestehende eigene Rollen weiter alle Module; sie zeigen einmal „Neue Rechte“.
+zum Lesen; die neuen Rechte bleiben leer:
+
+- Die Liste zeigt bei ihr „Neue Rechte“, der Editor den Hinweis „Neue Rechte seit der letzten
+  Bearbeitung“ mit ihrer Zahl.
+- Jedes neue Recht trägt die Marke „neu“, ebenso seine Kategorie oder Gruppe. Ist eine ganze
+  Spalte der Module neu, etwa eine neue Stufe, trägt nur ihr Kopf die Marke.
+- Wer ein neues Recht will, hakt es an und wählt „Speichern“.
+- „Bestätigen“ im Hinweis nimmt die neuen Rechte zur Kenntnis, ohne etwas an der Rolle zu
+  ändern: Hinweis und Marken verschwinden, laufende Einsätze bleiben unberührt. Noch nicht
+  gespeicherte Änderungen im Editor bleiben stehen. Das Zugangsprotokoll hält es fest („Neue
+  Rechte der Einsatzrolle bestätigt“).
+- Nach dem nächsten Speichern verschwindet der Hinweis ebenso.
+
+Mit der Einführung von „Lesen“ als Recht lesen bestehende eigene Rollen weiter alle Module. Sie
+zeigen einmal „Neue Rechte“, die Spalte „Lesen“ trägt die Marke „neu“ und ist schon angehakt.
 
 ### Ändern und Löschen
 
@@ -142,9 +154,11 @@ als Recht lesen bestehende eigene Rollen weiter alle Module; sie zeigen einmal �
 - Jeder laufende Einsatz behält mindestens eine aktive Person, die „Zugriff verwalten“ darf.
   Nähme eine Änderung das Recht der letzten solchen Person, lehnt der Server sie ab („Danach
   verwaltet in laufenden Einsätzen niemand mehr den Zugriff“) und ändert nichts.
-- Gelöscht wird eine Rolle nur, wenn sie in keinem laufenden Einsatz vergeben ist.
-  Abgeschlossene Einsätze behalten Name und Rechte der gelöschten Rolle.
-- Anlegen, Ändern und Löschen stehen im [Zugangsprotokoll](zugangsprotokoll.md).
+- Gelöscht wird eine Rolle nur, wenn sie in keinem laufenden Einsatz vergeben ist. Sonst nennt
+  der Dialog „Nicht gelöscht: vergeben in laufenden Einsätzen“ mit der Liste dieser Einsätze;
+  jeder führt zu seinem Reiter „Zugriff“, wo die Rolle ersetzt wird. Abgeschlossene Einsätze
+  behalten Name und Rechte der gelöschten Rolle.
+- Anlegen, Ändern, Bestätigen und Löschen stehen im [Zugangsprotokoll](zugangsprotokoll.md).
 - Alle anderen sehen die Seite als „Nur Ansicht · nur System-Admin“.
 
 ### Gekoppelte Instanzen

@@ -16,6 +16,7 @@ const SELECT_AUFGELOEST: &str = "\
            em.snap_bezeichnung, em.snap_kategorie, em.snap_bestandsnummer, \
            em.snap_traegerorganisation, em.bemerkung, em.disponiert_at, em.disponiert_von, \
            em.beendet_at, em.beendet_von, em.beendet_als, \
+           (em.entlassung_vorzustand IS NOT NULL) AS hat_entlassung_vorzustand, \
            em.art, em.ausgegeben, em.einsatz_fahrzeug_id, em.br_id, em.nachforderung_id, \
            m.bezeichnung AS live_bezeichnung, m.kategorie AS live_kategorie, \
            m.bestandsnummer AS live_bestandsnummer, m.traegerorganisation AS live_traegerorganisation, \
@@ -49,6 +50,7 @@ struct Row {
     beendet_at: Option<String>,
     beendet_von: Option<i64>,
     beendet_als: Option<String>,
+    hat_entlassung_vorzustand: bool,
     #[sqlx(try_from = "String")]
     art: MaterialArt,
     ausgegeben: i64,
@@ -113,6 +115,11 @@ fn zu_anzeige(row: Row, einsatz_aktiv: bool) -> EinsatzMaterialAnzeige {
         disponiert_von: row.disponiert_von,
         ist_demo: row.ist_demo,
         is_bestandsdoppel: row.is_bestandsdoppel,
+        ruecknahme_bis: crate::entlassung::ruecknahme_bis(
+            row.hat_entlassung_vorzustand,
+            row.beendet_at.as_deref(),
+            row.beendet_als.as_deref(),
+        ),
         beendet_at: row.beendet_at,
         beendet_von: row.beendet_von,
         beendet_als: row.beendet_als,
@@ -1037,7 +1044,7 @@ async fn set_beendet_tx(
     // `zuletzt_entlassen_at` überdauert das erneute Disponieren (Storno-Sperre, design.md D3).
     let r = sqlx::query(
         "UPDATE einsatz_material SET beendet_at = ?1, beendet_von = ?2, beendet_als = ?3, \
-             status_gesetzt_von = NULL, status_gesetzt_at = NULL, status_vorher = NULL, \
+             entlassung_vorzustand = NULL, status_gesetzt_von = NULL, status_gesetzt_at = NULL, status_vorher = NULL, \
              zuletzt_entlassen_at = CASE WHEN ?3 = 'entlassen' THEN ?1 \
                                          ELSE zuletzt_entlassen_at END \
          WHERE id = ?4 AND einsatz_id = ?5 AND beendet_at IS NULL",
@@ -1197,7 +1204,8 @@ pub async fn zuruecknehmen_tx(
         }
     }
     let r = sqlx::query(
-        "UPDATE einsatz_material SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL \
+        "UPDATE einsatz_material SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
+             entlassung_vorzustand = NULL \
          WHERE id = ? AND einsatz_id = ? AND beendet_at = ?",
     )
     .bind(em_id)
@@ -1321,7 +1329,7 @@ pub async fn reaktivieren_tx(
     }
     sqlx::query(
         "UPDATE einsatz_material SET beendet_at = NULL, beendet_von = NULL, beendet_als = NULL, \
-             disponiert_at = datetime('now'), disponiert_von = ? \
+             entlassung_vorzustand = NULL, disponiert_at = datetime('now'), disponiert_von = ? \
          WHERE id = ? AND einsatz_id = ?",
     )
     .bind(benutzer_id)

@@ -23,7 +23,18 @@ export function updateEinsatzrolle(id: number, daten: IncidentRoleBody): Promise
   return apiSend<IncidentRole>(`/api/incident-roles/${id}`, 'PUT', daten);
 }
 
-/** 409, solange die Rolle in einem laufenden Einsatz vergeben ist (Text nennt die Einsätze). */
+/**
+ * Bestätigt die neuen Rechte des Katalogs (LLH-2528): hebt den Katalogstand der Rolle, ohne ihre
+ * Rechte zu ändern. Die Antwort ist die Rolle ohne neue Rechte.
+ */
+export function acknowledgeEinsatzrolle(id: number): Promise<IncidentRole> {
+  return apiSend<IncidentRole>(`/api/incident-roles/${id}/acknowledge`, 'POST');
+}
+
+/**
+ * 409 `rolle_vergeben` mit den Einsätzen (`rolleVergebenVon`), solange die Rolle in einem
+ * laufenden Einsatz vergeben ist.
+ */
 export function deleteEinsatzrolle(id: number): Promise<void> {
   return apiSend<void>(`/api/incident-roles/${id}`, 'DELETE');
 }

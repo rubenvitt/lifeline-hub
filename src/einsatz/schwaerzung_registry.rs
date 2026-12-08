@@ -713,6 +713,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("einheit_id", G_FK),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
@@ -1337,6 +1340,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("einheit_id", G_FK),
             retain("lat", G_GEO),
             retain("lon", G_GEO),
@@ -1377,6 +1383,9 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("beendet_als", G_ENUM),
             // Letzte Entlassung, überdauert das erneute Disponieren (Storno-Sperre, LLH-1079).
             retain("zuletzt_entlassen_at", G_ZEIT),
+            // Vorzustand des letzten Entlassens für die Rücknahme (LLH-2325, JSON): nach der Frist
+            // wertlos; trägt beim Personal den eingefrorenen Namen des Einsatzleiters.
+            scrub("entlassung_vorzustand", Strategie::NullSetzen, Z_EINSATZ),
             retain("uhs_id", G_FK),
             // Material-Modell (LLH-1224): Art der Zeile, ausgegebene Menge, zwei weitere Orte.
             retain("art", G_ENUM),

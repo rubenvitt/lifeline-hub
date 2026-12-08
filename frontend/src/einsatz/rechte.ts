@@ -34,6 +34,15 @@ export const ERFASSBARE_MODULE = ['meldungen', 'chat', 'etb'] as const;
 export type ModulStufe = 'read' | 'record' | 'write';
 
 /** Wire-Schlüssel eines Modulrechts, etwa `module:lagekarte:write`. */
-export function modulRecht(modul: string, stufe: ModulStufe): string {
+export type ModulRecht = `module:${string}:${ModulStufe}`;
+
+/**
+ * Ein Rechte-Schlüssel des Einsatzes (LLH-2528): ein Recht auf den Einsatz oder ein Modulrecht.
+ * Statt `string`, damit ein vertippter Schlüssel schon im Typcheck auffällt.
+ */
+export type RechtSchluessel = EinsatzRecht | ModulRecht;
+
+/** Wire-Schlüssel eines Modulrechts, etwa `module:lagekarte:write`. */
+export function modulRecht(modul: string, stufe: ModulStufe): ModulRecht {
   return `module:${modul}:${stufe}`;
 }
