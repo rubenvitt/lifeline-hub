@@ -1921,6 +1921,29 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
     expect(legeNachforderungAn.mock.calls[0][1].ziel_text).toBeUndefined();
   });
 
+  // Anlegen schreibt in Bereitstellungsräume (Server: Schreibrecht dort, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Wohin bietet keinen neuen Raum an (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    server.use(
+      http.get('/api/incidents/1/staging-areas', () =>
+        HttpResponse.json([{ id: 3, einsatz_id: 1, bezeichnung: 'BR Nord', status: 'aktiv' }]),
+      ),
+    );
+    renderPage('/einsaetze/1/nachforderungen?neu=1');
+    await screen.findByLabelText('Was');
+    const wohin = screen.getByRole('combobox', { name: 'Wohin' });
+    await waitFor(() => expect(wohin).toHaveValue('BR Nord'));
+    await userEvent.clear(wohin);
+    await userEvent.type(wohin, 'BR Ost');
+    expect(screen.queryByText(/als Bereitstellungsraum anlegen/)).toBeNull();
+  });
+
   it('Schließen räumt den Bezug: die nächste Erfassung ist ohne Stelle', async () => {
     legeNachforderungAn.mockResolvedValue(RTW);
     renderPage('/einsaetze/1/nachforderungen?neu=1&betreuungsstelle=8');

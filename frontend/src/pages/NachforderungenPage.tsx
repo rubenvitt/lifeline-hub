@@ -11,7 +11,7 @@ import { legeBrAn, listeBr } from '../api/einsatzBereitstellungsraum';
 import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { ladeModulZaehler } from '../api/modulZaehler';
-import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
+import { darfImEinsatzSchreiben, darfZielmodulSchreiben } from '../einsatz/schreibrecht';
 import { MODUL_EINHEITEN_GESPERRT, zielmodulGrund } from '../components/nurAnsicht';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import { istKonflikt } from '../api/client';
@@ -969,8 +969,12 @@ export default function NachforderungenPage() {
     : einheitenFrei
       ? zielmodulGrund(einsatz, 'einheiten', freigaben)
       : MODUL_EINHEITEN_GESPERRT;
-  // Einen Raum anlegen darf, wer im Einsatz schreibt und das Modul Bereitstellungsräume hat.
-  const onRaumAnlegen = darfSchreiben && raeumeFrei ? raumAnlegen : null;
+  // Einen Raum anlegen darf, wer im Einsatz schreibt und in Bereitstellungsräumen schreiben darf
+  // (Freigabe und Recht, LLH-2525).
+  const onRaumAnlegen =
+    darfSchreiben && darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)
+      ? raumAnlegen
+      : null;
   /*
    * Das Formular gilt nur, solange seine Karte es tragen kann: offen und bei der Zusage noch
    * angefordert. Wandert sie durch einen anderen Arbeitsplatz weiter, ist es weg — sonst hielte
