@@ -427,11 +427,8 @@ async fn neue_rechte_werden_genannt_und_lassen_sich_bestaetigen() {
         json!(lifeline_hub::einsatz::recht::neu_seit(0)),
         "{alt}"
     );
-    assert_eq!(
-        alt["permissions"],
-        json!(["module:chat:record"]),
-        "nicht gesetzt"
-    );
+    // Die neuen Rechte setzt das nicht (gesetzt bleibt, was die Rolle hatte, samt Lesen).
+    assert_eq!(alt["permissions"], rolle["permissions"], "nicht gesetzt");
 
     // Bestätigen: nur ein System-Admin der Org.
     let (_, leiter) = konto(&app, &admin, "leiter").await;
@@ -443,7 +440,7 @@ async fn neue_rechte_werden_genannt_und_lassen_sich_bestaetigen() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["catalog_outdated"], false);
     assert_eq!(v["new_permissions"], json!([]));
-    assert_eq!(v["permissions"], json!(["module:chat:record"]));
+    assert_eq!(v["permissions"], rolle["permissions"]);
     assert_eq!(v["name"], "Funk");
     assert_eq!(v["description"], "Funk im Einsatz");
     assert_eq!(abzug(&pool, einsatz, erika_id).await, abzug_vorher);

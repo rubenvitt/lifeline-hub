@@ -253,6 +253,23 @@ describe('EinsatzrollenTab', () => {
     expect(within(matrix).getAllByText('neu')).toHaveLength(1);
   });
 
+  it('„Lesen“ als neue Stufe markiert nur den Spaltenkopf (LLH-2526)', async () => {
+    server.use(meHandler(adminFixture()));
+    const lesen = rechteKatalog()
+      .groups.flatMap((g) => g.permissions)
+      .filter((p) => p.key.endsWith(':read'))
+      .map((p) => p.key);
+    rollenHandler([
+      ...mitgelieferteRollen(),
+      eigeneRolle({ permissions: lesen, catalog_outdated: true, new_permissions: lesen }),
+    ]);
+    zeige('/admin/stammdaten/einsatzrollen?rolle=5');
+    const matrix = await screen.findByRole('table', { name: 'Rechte in Modulen' });
+    const kopf = within(matrix).getByRole('columnheader', { name: /^Lesen/ });
+    expect(within(kopf).getByText('neu')).toBeInTheDocument();
+    expect(within(matrix).getAllByText('neu')).toHaveLength(1);
+  });
+
   it('„Bestätigen“ hebt nur den Stand und lässt das Formular stehen', async () => {
     server.use(meHandler(adminFixture()));
     let rolle = eigeneRolle({ catalog_outdated: true, new_permissions: ['module:etb:write'] });

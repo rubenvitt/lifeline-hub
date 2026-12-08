@@ -71,7 +71,7 @@ export function eigeneRolle(over: Partial<IncidentRole> = {}): IncidentRole {
 /** Der Rechtekatalog wie `GET /api/incident-roles/catalog` (Spiegel von `katalog()`). */
 export function rechteKatalog(): PermissionCatalog {
   const module = MODUL_KEYS.filter(istModulAusblendbar).flatMap((m) => [
-    { key: modulRecht(m, 'read'), module: m, level: 'read' },
+    { key: modulRecht(m, 'read'), module: m, level: 'read', since: 2 },
     ...((ERFASSBARE_MODULE as readonly string[]).includes(m)
       ? [{ key: modulRecht(m, 'record'), module: m, level: 'record', since: 1 }]
       : []),
