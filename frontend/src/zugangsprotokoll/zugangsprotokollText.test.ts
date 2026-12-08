@@ -300,12 +300,12 @@ describe('Notweg zur Einsatzleitung (LLH-2283)', () => {
     );
     expect(text).toContain('Einsatz: #12 Hochwasser');
     expect(text).toContain('Grund: nicht erreichbar');
-    expect(text).not.toContain('Letzte Einsatzleitung');
+    expect(text).not.toContain('Letzte Einsatzverwaltung');
   });
 
-  it('das Deaktivieren nennt weiter die letzte Einsatzleitung', () => {
+  it('das Deaktivieren nennt weiter die letzte Einsatzverwaltung', () => {
     expect(
       aenderungText({ einsaetze: [{ id: 12, name: 'Hochwasser' }] }, 'benutzer_deaktiviert'),
-    ).toBe('Letzte Einsatzleitung in: #12 Hochwasser');
+    ).toBe('Letzte Einsatzverwaltung in: #12 Hochwasser');
   });
 });

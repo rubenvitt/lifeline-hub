@@ -314,7 +314,7 @@ solange nur S2 still steht. Wer eine Art unter „Benachrichtigungen“ im
 Benutzermenü selbst abgeschaltet hat, bekommt sie weiter still, gleich was hier steht.
 
 Ohne Einstellung ist „Neuer Lagebericht“ still, alle anderen Eingänge sind laut. Alarme, die
-Unwetterwarnung, „Neuer Einsatz“, „Aufnahme in einen Einsatz“ und „Weitere Einsatzleitung im
+Unwetterwarnung, „Neuer Einsatz“, „Aufnahme in einen Einsatz“ und „Weitere Einsatzverwaltung im
 Notweg“ stehen nicht in der Liste; sie
 lassen sich hier nicht still stellen. Die Einstellung gilt für Benachrichtigungen, die danach
 entstehen; was schon im Verlauf steht, bleibt, wie es ist. Welche Namen die Funktionen tragen,

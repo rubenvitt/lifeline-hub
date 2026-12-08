@@ -432,10 +432,10 @@ Drei Hinweise erreichen eine Person auch dann, wenn sie keinen Einsatz geöffnet
 - **„Neuer Einsatz“** mit dem Namen des Einsatzes geht beim Anlegen an die Führungskräfte und
   System-Admins der Organisation, die ihn lesen dürfen. Wer ihn nicht lesen darf, etwa ein
   Konto ohne Rolle in der Organisation, erfährt von ihm nichts.
-- **„Weitere Einsatzleitung im Notweg bestimmt“** geht an die bisherige aktive Einsatzleitung,
-  wenn ein System-Admin oder eine Führungskraft im Notweg eine weitere bestimmt (siehe
-  [Rechte im Einsatz](rechte-im-einsatz.md)). Der Hinweis nennt, wer sie bestimmt hat; wen und
-  warum, steht im Einsatztagebuch.
+- **„Weitere Einsatzverwaltung im Notweg bestimmt“** geht an die bisherige aktive
+  Einsatzverwaltung, wenn ein System-Admin oder eine Führungskraft im Notweg eine weitere bestimmt
+  (siehe [Rechte im Einsatz](rechte-im-einsatz.md)). Der Hinweis nennt, wer sie bestimmt hat; wen
+  und warum, steht im Einsatztagebuch.
 
 Alle drei Hinweise führen in den Einsatz. Eigene Aktionen bleiben still: Wer den Einsatz anlegt,
 bekommt keinen Hinweis dazu. Auch das Einspielen der Demo-Daten meldet nichts.

@@ -1,4 +1,5 @@
 import { anbindungenPfad } from '../admin/adminPfade';
+import { EINSATZ_ROLLE } from '../einsatz/rollenVokabular';
 import type {
   BenachrichtigungArt,
   BenachrichtigungBezugTyp,
@@ -225,7 +226,7 @@ export const BENACHRICHTIGUNG_ARTEN: Record<
   },
   // Notweg (LLH-2283): eine weitere Einsatzleitung wurde bestimmt; an die bisherige, ohne Grund.
   einsatzleitung_notweg: {
-    name: 'Weitere Einsatzleitung im Notweg',
+    name: `Weitere ${EINSATZ_ROLLE.einsatzleitung.name} im Notweg`,
     stufe: 'hinweis',
     org: true,
     einstellbar: true,

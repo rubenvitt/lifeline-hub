@@ -9,6 +9,7 @@ import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import { NUR_LEITUNG } from '../../components/nurAnsicht';
 import { useRollen } from '../../components/instrument';
+import { EINSATZ_ROLLE } from '../../einsatz/rollenVokabular';
 import { darfEinsatzLeiten, darfEinsatzleitungBestimmen } from '../../einsatz/schreibrecht';
 import EinsatzleitungBestimmen, { WeitereEinsatzleitungDialog } from './EinsatzleitungBestimmen';
 import MitgliederAbschnitt from '../MitgliederAbschnitt';
@@ -79,7 +80,9 @@ export default function EinsatzZugriff() {
       )}
       {zeigeNotweg && (
         <div style={{ marginBottom: token.margin }}>
-          <Button onClick={() => setNotwegOffen(true)}>Weitere Einsatzleitung bestimmen …</Button>
+          <Button onClick={() => setNotwegOffen(true)}>
+            Weitere {EINSATZ_ROLLE.einsatzleitung.name} bestimmen …
+          </Button>
         </div>
       )}
       {zeigeNotweg && notwegOffen && (

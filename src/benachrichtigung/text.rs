@@ -65,7 +65,7 @@ pub const fn titel(art: BenachrichtigungArt) -> &'static str {
         BenachrichtigungArt::AdapterGestoert => "Anbindung gestört",
         BenachrichtigungArt::AdapterWiederOk => "Anbindung läuft wieder",
         BenachrichtigungArt::AufbewahrungOhneFrist => "Einsatz ohne Aufbewahrungsfrist",
-        BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzleitung im Notweg bestimmt",
+        BenachrichtigungArt::EinsatzleitungNotweg => "Weitere Einsatzverwaltung im Notweg bestimmt",
     }
 }
 
@@ -461,9 +461,9 @@ pub async fn notweg_detail(
         .await?;
     Ok(match name.filter(|n| !n.trim().is_empty()) {
         Some(n) => format!(
-            "{n} hat im Notweg eine weitere Einsatzleitung bestimmt. Einzelheiten im Einsatztagebuch."
+            "{n} hat im Notweg eine weitere Einsatzverwaltung bestimmt. Einzelheiten im Einsatztagebuch."
         ),
-        None => "Im Notweg wurde eine weitere Einsatzleitung bestimmt. Einzelheiten im \
+        None => "Im Notweg wurde eine weitere Einsatzverwaltung bestimmt. Einzelheiten im \
                  Einsatztagebuch."
             .to_string(),
     })

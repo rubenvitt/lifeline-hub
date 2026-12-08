@@ -11,7 +11,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   zugriff.png          frontend/src/pages/MitgliederAbschnitt.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx
  *   mitglied-stelle.png  frontend/src/pages/MitgliederAbschnitt.tsx (FuehrungsstelleModal)
- *   einsatzleitung-bestimmen.png
+ *   einsatzverwaltung-bestimmen.png
  *                        frontend/src/pages/einstellungen/EinsatzleitungBestimmen.tsx,
  *                        frontend/src/pages/einstellungen/EinsatzZugriff.tsx,
  *                        frontend/src/pages/MitgliederAbschnitt.tsx (Etikett „inaktiv“)
@@ -20,7 +20,7 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *
  * Die aufgenommene Person wird am Ende wieder entfernt (über die Oberfläche, das ist der zweite
  * Ablauf des Kapitels): Spätere Bilder zeigen den Zugriff des Demo-Einsatzes unverändert. Ebenso
- * stellt das Bild „Einsatzleitung bestimmen“ die bisherigen Einsatzleitungen wieder her.
+ * stellt das Bild „Einsatzverwaltung bestimmen“ die bisherige Einsatzverwaltung wieder her.
  */
 
 const KAPITEL = 'rechte-im-einsatz';
@@ -131,7 +131,7 @@ test.describe(KAPITEL, () => {
     await fuelle(page, 'delete', `${basis}/${kim.id}`);
   });
 
-  test('Notweg: Dialog „Weitere Einsatzleitung bestimmen“', async ({ page }) => {
+  test('Notweg: Dialog „Weitere Einsatzverwaltung bestimmen“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
     // Anlage mit Erstwechsel (Änderungszwang LFH-1121); ein zweiter Lauf auf derselben
@@ -152,9 +152,12 @@ test.describe(KAPITEL, () => {
     await anmelden(page, { benutzername: 'f.fuehrung', passwort: 'doku-passwort-123' });
     await uhrAnhalten(page);
     await page.goto(`/einsaetze/${demo.id}/einstellungen/zugriff`);
-    await page.getByRole('button', { name: 'Weitere Einsatzleitung bestimmen …' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Weitere Einsatzleitung bestimmen' });
-    await waehleIn(dialog.getByRole('combobox', { name: 'Neue Einsatzleitung' }), 'Frida Führung');
+    await page.getByRole('button', { name: 'Weitere Einsatzverwaltung bestimmen …' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Weitere Einsatzverwaltung bestimmen' });
+    await waehleIn(
+      dialog.getByRole('combobox', { name: 'Neue Einsatzverwaltung' }),
+      'Frida Führung',
+    );
     const grund = dialog.getByRole('textbox', { name: 'Grund' });
     await grund.fill('nicht erreichbar seit 14:20');
     // Der Fokus stünde sonst im Feld (Fokusring und Cursor im Bild). Gesendet wird nichts.

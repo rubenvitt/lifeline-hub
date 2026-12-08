@@ -456,7 +456,7 @@ pub struct EinsatzNotwegzugriff(pub EinsatzKontext);
 
 /// Meldung des 409 am Spiegel (D1).
 pub const SPIEGEL_NOTWEG: &str =
-    "Dieser Einsatz ist ein Spiegel; eine Einsatzleitung bestimmt nur die führende Instanz.";
+    "Dieser Einsatz ist ein Spiegel; eine Einsatzverwaltung bestimmt nur die führende Instanz.";
 
 impl FromRequestParts<AppState> for EinsatzNotwegzugriff {
     type Rejection = AppError;

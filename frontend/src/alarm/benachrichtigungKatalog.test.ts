@@ -47,9 +47,9 @@ describe('Katalog der Benachrichtigungsarten', () => {
     ]);
   });
 
-  it('der Notweg erreicht die bisherige Einsatzleitung, nicht nur Admins (LLH-2283)', () => {
+  it('der Notweg erreicht die bisherige Einsatzverwaltung, nicht nur Admins (LLH-2283)', () => {
     expect(BENACHRICHTIGUNG_ARTEN.einsatzleitung_notweg).toEqual({
-      name: 'Weitere Einsatzleitung im Notweg',
+      name: 'Weitere Einsatzverwaltung im Notweg',
       stufe: 'hinweis',
       org: true,
       einstellbar: true,

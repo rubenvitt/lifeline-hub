@@ -1479,6 +1479,6 @@ async fn speicherhinweis_springt_in_die_sektion_speicher() {
 fn notweg_titel() {
     assert_eq!(
         text::titel(BenachrichtigungArt::EinsatzleitungNotweg),
-        "Weitere Einsatzleitung im Notweg bestimmt"
+        "Weitere Einsatzverwaltung im Notweg bestimmt"
     );
 }

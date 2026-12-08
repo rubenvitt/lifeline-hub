@@ -117,7 +117,7 @@ describe('Benachrichtigungen einstellen (tasks.md 2.6)', () => {
     ).toBeInTheDocument();
     // Die bisherige Leitung erfährt vom Notweg (LLH-2283), abschaltbar.
     expect(
-      within(hinweise).getByRole('switch', { name: 'Weitere Einsatzleitung im Notweg' }),
+      within(hinweise).getByRole('switch', { name: 'Weitere Einsatzverwaltung im Notweg' }),
     ).toBeInTheDocument();
     // Rückmeldung überfällig ist ein Eingang (LLH-1425); Unwetter ist seither ein Alarm.
     expect(

@@ -88,8 +88,6 @@ const ERLAUBT: readonly string[] = [
   'Einsatz abschließen',
   'Einsatz schwärzen lassen',
   'Einsatz wieder öffnen',
-  // Notweg zur Einsatzleitung (LLH-2283): der Knopf nennt die Folge, wie im Warnkasten.
-  'Einsatzleitung bestimmen',
   'Einspielen',
   'Frist aufheben',
   'Frist setzen',
