@@ -1,0 +1,21 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-08T19:40:00Z"},"title":"Dokumenten-Eingang (LLH-2292)","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1280,"h":820,"title":"Dokumente – Führung mit Eingang"},
+"Uebernehmen.dc.html":{"x":1360,"y":0,"w":640,"h":620,"title":"Übernehmen: Ablege-Dialog vorbefüllt"},
+"Mitarbeit.dc.html":{"x":0,"y":1220,"w":1280,"h":820,"title":"Dokumente – Mitarbeit"},
+"InDenEingang.dc.html":{"x":1360,"y":1220,"w":640,"h":520,"title":"In den Eingang legen"},
+"QrAnzeige.dc.html":{"x":0,"y":2440,"w":1280,"h":800,"title":"QR-Anzeige für Externe"},
+"QrBeendet.dc.html":{"x":1360,"y":2440,"w":640,"h":440,"title":"QR-Anzeige von selbst beendet"},
+"ExternFormular.dc.html":{"x":0,"y":3640,"w":390,"h":844,"title":"Externe: Formular"},
+"ExternSenden.dc.html":{"x":470,"y":3640,"w":390,"h":844,"title":"Externe: Senden läuft"},
+"ExternDanke.dc.html":{"x":940,"y":3640,"w":390,"h":844,"title":"Externe: Angekommen"},
+"ExternAbgelaufen.dc.html":{"x":1410,"y":3640,"w":390,"h":844,"title":"Externe: Code abgelaufen"}
+},
+"order":["Main.dc.html","Uebernehmen.dc.html","Mitarbeit.dc.html","InDenEingang.dc.html","QrAnzeige.dc.html","QrBeendet.dc.html","ExternFormular.dc.html","ExternSenden.dc.html","ExternDanke.dc.html","ExternAbgelaufen.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Führung sichtet den Eingang","kind":"title1","maxW":2000},
+"t2":{"x":0,"y":920,"text":"Mitarbeit legt in den Eingang","kind":"title1","maxW":2000},
+"t3":{"x":0,"y":2140,"text":"QR-Anzeige auf einem Bildschirm, den Externe sehen","kind":"title1","maxW":2000},
+"t4":{"x":0,"y":3340,"text":"Externe am Handy, ohne Konto (/eingang)","kind":"title1","maxW":1800}
+},
+"designSystems":[{"title":"Lifeline Hub","namespace":"lifeline-hub","artifact":"63bbdf25-aa5c-4d1e-adbf-5883b0908930","version":null,"copiedAt":"2026-12-08T19:33:20Z"}]}

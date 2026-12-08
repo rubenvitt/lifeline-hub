@@ -119,9 +119,12 @@ Modulen, Kopfdaten und Einstellungen; „Mitarbeit“ erfasst Meldungen, Chat un
     steht und keine Lagemeldung ist. Das gilt auch für die Berichtigung einer Berichtigung; an
     solchen Einträgen bietet das Menü „Berichtigen“ gar nicht an.
   - Fotos und Anhänge hochladen, nur eigene anhängen und nur eigene Uploads löschen.
+  - Dateien in den Eingang der Dokumente legen; Einsatzverwaltung oder Führungspersonal übernimmt
+    sie in die Dokumente (siehe [Dokumente](dokumente.md)).
 
   Alles andere bleibt zu: Meldungen bestätigen, zuweisen oder im Status ändern, Vorschläge aus dem
-  Maschinen-Eingang übernehmen oder verwerfen, Aufträge, Kräfte,
+  Maschinen-Eingang übernehmen oder verwerfen, Dokumente ablegen und den Eingang der Dokumente
+  sichten, Aufträge, Kräfte,
   Abschnitte und Einstellungen. Ein Modul, das auf „Führung im Einsatz“ steht, bleibt der Mitarbeit
   verschlossen. Ohne Netz laufen die erlaubten Eingaben nach (siehe [Ohne Netz](ohne-netz.md)); am
   Spiegel einer gekoppelten Instanz beantragt Mitarbeit nur Einträge des Einsatztagebuchs und

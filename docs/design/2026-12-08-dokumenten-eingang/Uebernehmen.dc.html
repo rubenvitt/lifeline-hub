@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Übernehmen: Ablege-Dialog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Archivo";font-weight:400;src:url(/_blob/dfe16f1c3907be7132b83be7c79b1a64) format("woff2")}
+@font-face{font-family:"Archivo";font-weight:600;src:url(/_blob/41fc87633cf25143c54536c6a2dbd0dc) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(/_blob/919c84d848ff2015ef0a8b2420993730) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:600;src:url(/_blob/2faeb05dde9bb6b1b538faab12f74336) format("woff2")}
+body{margin:0}
+a{color:#4d94d6}a:hover{color:#7db3e8}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 640px; height: 620px; box-sizing: border-box; background: rgba(5,6,8,0.72); font-family: Archivo, system-ui, sans-serif; color: #e8ebee; display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="Dokument ablegen" style="width: 560px; background: #1f2123; border: 1px solid #2e343a; display: flex; flex-direction: column">
+<div style="padding: 16px 20px; border-bottom: 1px solid #22262b; display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Dokument ablegen</h2><span aria-hidden="true" style="color: #9fa7b0">✕</span></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 12px; align-items: center; background: #0d1620; border: 1px solid #1d3a5c; padding: 10px 12px">
+<div style="width: 64px; height: 64px; flex: none; background: #27292b; border: 1px solid #2e343a; display: flex; align-items: center; justify-content: center; color: #9fa7b0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6h4l1.5-2.5h5L14 6h4v10.5H2z"></path><circle cx="10" cy="11" r="3.2"></circle></svg></div>
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-size: 11px; letter-spacing: 0.08em; color: #8ec2f0; font-weight: 600">AUS DEM EINGANG</span>
+<span style="font-family: &quot;JetBrains Mono&quot;, monospace; font-size: 13px">IMG_4021.jpg</span>
+<span style="font-size: 13px; color: #c6ccd2">Extern: Max Polizist, PI Musterstadt · <span style="font-family: &quot;JetBrains Mono&quot;, monospace">14:32</span></span>
+<span style="font-size: 13px; color: #e8ebee">Wasserstand Unterführung Nord, 14:25</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label style="font-size: 13px; color: #e8ebee"><span style="color: #ff6b6b" aria-hidden="true">* </span>Kategorie</label><div style="height: 36px; box-sizing: border-box; border: 1px solid #6c747d; background: #151719; padding: 8px 10px; font-size: 14px; color: #e8ebee; display: flex; justify-content: space-between"><span>Foto</span><span aria-hidden="true" style="color: #9fa7b0">▾</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label style="font-size: 13px; color: #e8ebee"><span style="color: #ff6b6b" aria-hidden="true">* </span>Titel</label><div style="height: 36px; box-sizing: border-box; border: 1px solid #6c747d; background: #151719; padding: 8px 10px; font-size: 14px; color: #e8ebee; font-family: Archivo, system-ui, sans-serif">IMG_4021</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label style="font-size: 13px; color: #e8ebee">Bezug</label><div style="height: 36px; box-sizing: border-box; border: 1px solid #6c747d; background: #151719; padding: 8px 10px; font-size: 14px; color: #9199a2; display: flex; justify-content: space-between"><span>Kein Bezug</span><span aria-hidden="true" style="color: #9fa7b0">▾</span></div></div>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid #22262b; display: flex; justify-content: flex-end; gap: 8px"><button type="button" style="background: #151719; color: #e8ebee; border: 1px solid #6c747d; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap">Abbrechen</button><button type="button" style="background: #4d94d6; color: #08090b; border: 1px solid #4d94d6; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 0; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap">Ablegen</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":620}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

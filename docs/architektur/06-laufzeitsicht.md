@@ -1,6 +1,6 @@
 # 6. Laufzeitsicht
 
-Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
+Stand: 08.12.2026 (Dokumenten-Eingang in `src/dokument/eingang`, LLH-2292; Rechtestufe „Einsatzverwaltung“, LLH-2281; Review-Zugang der Helfer-App, LLH-2405; Selbstanmeldung der Helfer-App an der Heimat und Vermittlung Hub → ELW, LLH-2391 bis LLH-2396; Herkunftsprüfung vor der Anmeldung, LLH-2190; Übersicht nennt alle Abschnitte, LLH-2272; Herkunft je Einsatz eindeutig, LLH-2228; Meldungsvorschläge gedeckelt, LLH-2180; Versand an Threema-IDs, LLH-2096; Ortung über eine Direktkopplung zweier ELW, LLH-2144; Meldungsvorschlag, LLH-2112; Ortung über den Hub im Spiegelabgleich, LLH-2119; Fax mit Abfrage bis „zugestellt“, LLH-2095; Auftrag an die Helfer-App, LLH-2111; Versand in Matrix-Räume, LLH-2094; Versand an Menschen, LLH-2093; Fahrzeugortung über den Positionsbaustein, LLH-2091; Fremdebene aus URL beim Lesen nachholen, LLH-2099; Live-Ereignis der Helfer-App nur für die Einsatzverwaltung, ADR-0101; Sperre des Push-Relais am ELW, LLH-2074; iOS-Push über das Push-Relais, LLH-1981; Neu vergebene IDs am Spiegel, LLH-1893; Abruf eines Adapters, LLH-2017).
 
 Dieses Kapitel zeigt Abläufe über mehrere Bausteine; die Übersicht nennt jeden Abschnitt. Die
 Bausteine heißen wie in der [Bausteinsicht](05-bausteinsicht.md). Die Diagramme zeigen den
@@ -25,6 +25,7 @@ werden hier nicht wiederholt.
 | 6.6e2 | Fahrzeugortung über den Hub: Positionen im Spiegelabgleich | `src/ortung` (`fern.rs`), `src/instanz` (`spiegel`) |
 | 6.6f | Ausgangsereignis: vom Schreiben bis zum Abruf | `src/public_api` (`events.rs`), SQLite-Trigger |
 | 6.6f1 | Meldungsvorschlag: vom Fremdsystem in den Meldungseingang | `src/public_api`, `src/meldung` |
+| 6.6f2 | Dokumenten-Eingang: vom QR-Code bis zur Übernahme | `src/dokument` (`eingang`), `src/routes` (`dokument_eingang*.rs`), `src/transfer.rs`, `frontend/src/dokumente/eingang`, `frontend/src/extern` |
 | 6.6g | Adapter ruft ab | `src/adapter`, `src/routes` (`adapter.rs`) |
 | 6.6h | Fremdebene aus URL beim Lesen nachholen | `src/karte_fremdebene`, `src/adapter` (`ziel.rs`), `frontend/src/pages/lagekarte` |
 | 6.6i | Versand an eine Externe Stelle | `src/ausgang`, `src/adapter`, `src/routes` (`ausgang.rs`) |
@@ -865,6 +866,41 @@ sequenceDiagram
   für einen Vorschlag nicht.
 - An einer Instanz, die bei einem Hub meldet, gilt dieser Weg als einziger Fremdsystem-Zugang,
   nur mit genau diesem Scope.
+
+## 6.6f2 Dokumenten-Eingang: vom QR-Code bis zur Übernahme
+
+Mitarbeit und Externe ohne Konto legen Dateien in einen Eingang vor den Dokumenten; Einsatzleitung
+und Führungspersonal übernehmen oder verwerfen (LLH-2292,
+[ADR-0170](entscheidungen/ADR-0170-externe-laden-ueber-einen-wechselnden-qr-code-ohne-konto-in-den-dokumenten-eingang.md)).
+
+```mermaid
+sequenceDiagram
+  participant F as frontend QR-Anzeige (dokumente/eingang)
+  participant Hub as lifeline-hub (src/routes/dokument_eingang*.rs, src/dokument/eingang/)
+  participant X as Handy eines Externen (/eingang)
+  F->>Hub: POST …/document-inbox/displays (Schreib-Gate, TLS-Bereitschaft)
+  Hub-->>F: Code llh_de_… (gespeichert nur als SHA-256), gültig 15 min
+  loop alle 10 min, solange offen
+    F->>Hub: POST …/displays/{aid}/codes
+  end
+  X->>Hub: GET /api/external/v1/document-inbox (Bearer)
+  Hub-->>X: 204 no-store
+  X->>Hub: POST /api/external/v1/document-inbox (Bearer, multipart)
+  Hub->>Hub: TLS-Nachweis, Drossel, Code, Plätze je Code, Upload-Grenze, Prüfung der Datei
+  Hub-->>X: 204 no-store; Live dokument_eingang an die Dokumente-Seite
+  F->>Hub: POST …/document-inbox/{eid}/accept (Titel, Kategorie, Bezug)
+  Hub->>Hub: Anhang zieht in einer Transaktion vom Eingang an das Dokument
+```
+
+- Die Prüfreihenfolge der externen Route steht im Extractor `EingangZugriff`
+  (`src/dokument/eingang/zugriff.rs`): TLS vor der Suche, ein unbekannter Code zählt als
+  Fehlversuch (`rate_limit::code::Weg::DokumentEingang`), ein bekannter nicht.
+- Die Upload-Stapel: `transfer::upload_code` belegt einen von zwei Plätzen je Code (sonst 429),
+  innen die gemeinsame `upload_grenze`. Ein Upload, der vor dem Ablauf des Codes begann, wird
+  fertig angenommen.
+- Abschluss, Wiederöffnen und die Übernahme eines Spiegels sperren offene Anzeigen
+  (`anzeige::sperre_offene_tx`). Anzeige und Codes sind instanzlokal und aus dem Spiegel
+  ausgenommen; der Eingang selbst wird gespiegelt.
 
 ## 6.6g Adapter ruft ab
 

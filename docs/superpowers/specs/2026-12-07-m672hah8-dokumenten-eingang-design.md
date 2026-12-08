@@ -269,8 +269,8 @@ der Inhalt, nicht die Form.
 - **Seite für Externe** `/eingang` (ohne Anmeldung, eigener Rahmen wie `/extern`): prüft beim
   Öffnen den Code (`GET`), zeigt dann Name, Stelle (Pflicht), Hinweis, „Foto aufnehmen“ /
   „Datei wählen“ (mehrere; je Datei eine Anfrage mit Fortschritt), „Senden“. Danach „Danke,
-  angekommen. Weitere Datei senden?“. Abgelaufen: „Dieser Code gilt nicht mehr. Lassen Sie sich
-  den aktuellen Code zeigen.“ Name und Stelle merkt sich die Seite nicht über das Neuladen hinaus
+  angekommen. Weitere Datei senden?“. Abgelaufen: „Dieser Code gilt nicht mehr. Den aktuellen Code
+  am Bildschirm zeigen lassen.“ Name und Stelle merkt sich die Seite nicht über das Neuladen hinaus
   (kein Browserspeicher).
 
 ### Anwenderdoku und Architektur
