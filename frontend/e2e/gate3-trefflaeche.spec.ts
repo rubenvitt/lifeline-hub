@@ -10,6 +10,8 @@ import {
   zeilenAusloeser,
   zuordnungsKarte,
   zuordnungsZiele,
+  reiterWechsler,
+  type EinheitReiter,
 } from './einheit-fixture';
 import { SPERR_SZENARIEN, seedKraefteGesperrt, sperrzweigSteht } from './kraefte-sperre-fixture';
 import { baumLage, pruefeHaengendenEinzug } from './baum-einzug-kern';
@@ -514,23 +516,30 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, pfad, dichte);
     await detailBereit(page);
+    // Je Reiter gemessen (LLH-2542): nur der gezeigte Reiter hat Flächen.
+    const zeige = reiterWechsler(page, 'Angaben');
     const main = page.getByRole('main');
-    const ziele = kopfFelder(page).map(({ name, huelle }) => ({ name, ziel: huelle }));
+    const ziele: { name: string; ziel: Locator; reiter: EinheitReiter }[] = kopfFelder(page).map(
+      ({ name, huelle }) => ({ name, ziel: huelle, reiter: 'Angaben' as const }),
+    );
     const zuordnung = zuordnungsZiele(page, namen);
-    // Nachbarn auf einer Zeile: FMS-Wahl, „Personal der Einheit übernehmen“ und rotes „Aus
-    // Einheit lösen“, die beiden Auswahlfelder.
-    const aktionsreihen: Locator[][] = [...zuordnung.reihen];
     let kleinsteZeile = Infinity;
     let kleinsterAbstand = Infinity;
-    for (const { name, zeile } of zuordnung.zeilen) {
+    for (const { name, zeile, reiter } of zuordnung.zeilen) {
+      await zeige(reiter);
       // Die Zeile trägt minHeight; die Schaltflächen darin sind eigene Bedienziele.
       kleinsteZeile = Math.min(kleinsteZeile, await haeltStufe(zeile, soll, `${name} (${dichte})`));
     }
-    for (const { name, ziel } of zuordnung.ziele) ziele.push({ name, ziel });
+    for (const { name, ziel, reiter } of zuordnung.ziele) ziele.push({ name, ziel, reiter });
     // Gesperrt (die Kraft sitzt schon) hält er dieselbe Stufe (LLH-1267).
-    ziele.push({ name: 'Personal der Einheit übernehmen', ziel: zuordnung.uebernehmen });
+    ziele.push({
+      name: 'Personal der Einheit übernehmen',
+      ziel: zuordnung.uebernehmen,
+      reiter: 'Besatzung',
+    });
     if (dichte !== 'kompakt') {
-      for (const { name, aktion, auswahl } of zuordnung.stapel) {
+      for (const { name, aktion, auswahl, reiter } of zuordnung.stapel) {
+        await zeige(reiter);
         // Abstand ab letzter wirklicher Trefffläche, nicht ab der gepolsterten Zeilenhülle.
         const knopf = (await aktion.boundingBox())!;
         const feld = (await auswahl.boundingBox())!;
@@ -548,6 +557,7 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
           name: knopf,
           exact: true,
         }),
+        reiter: 'Angaben',
       });
     }
     // 12 Angaben (LLH-1134: „Telefon und weitere Verbindungen“ statt Kommunikationsmittel und
@@ -561,7 +571,10 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
       expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
       minimum = Math.min(minimum, hoehe, breite);
     };
-    for (const { name, ziel } of ziele) await miss(name, ziel);
+    for (const { name, ziel, reiter } of ziele) {
+      await zeige(reiter);
+      await miss(name, ziel);
+    }
     const checkReihen = async (reihen: Locator[][], stufe: string) => {
       for (const [links, rechts] of reihen) {
         const a = (await links.boundingBox())!;
@@ -573,7 +586,14 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
           .toBeGreaterThanOrEqual((stufe === 'handschuh' ? 16 : 8) - SUBPIXEL);
       }
     };
+    // Nachbarn auf einer Zeile: FMS-Wahl, „Personal der Einheit übernehmen“ und das ⋮, die beiden
+    // Auswahlfelder, alle im Reiter Besatzung.
+    if (dichte !== 'kompakt') {
+      await zeige('Besatzung');
+      await checkReihen(zuordnung.reihen, dichte);
+    }
 
+    await zeige('Angaben');
     // Geöffnete Zeilen: die drei Zahlenfelder der Soll-Stärke, Sprechgruppen samt Schnellerfassung.
     await zeilenAusloeser(page, 'Soll-Stärke').click();
     const staerke = ['Führer', 'Unterführer', 'Mannschaft'].map((name) =>
@@ -582,8 +602,15 @@ test('Einheit: Zeilenauslöser und Zuordnungszeilen halten 30 / 48 / 72 px und d
         .filter({ has: page.getByRole('spinbutton', { name, exact: true }) }),
     );
     for (const [i, feld] of staerke.entries()) await miss(`Soll-Stärke Feld ${i + 1}`, feld);
-    aktionsreihen.push([staerke[0], staerke[1]], [staerke[1], staerke[2]]);
-    if (dichte !== 'kompakt') await checkReihen(aktionsreihen.splice(0), dichte);
+    if (dichte !== 'kompakt') {
+      await checkReihen(
+        [
+          [staerke[0], staerke[1]],
+          [staerke[1], staerke[2]],
+        ],
+        dichte,
+      );
+    }
     await main.getByRole('button', { name: 'Bearbeitung von Soll-Stärke abbrechen' }).click();
 
     await zeilenAusloeser(page, 'Sprechgruppen').click();
@@ -650,6 +677,56 @@ test('Einheit Selbstbeweis: feste Kompaktgröße fällt trotz aktiver Handschuhs
   await haeltStufe(name, 72, 'Handschuhauslöser nach Wiederherstellung');
 });
 
+// Arbeitsplatz der Einheit (LLH-2542): was um die Reiter herum steht. Die Gliederung links, die
+// Reiter, die Personen rechts mit Suche, Filter und „→ Einheit“, der Fuß. Bei 1440 px stehen alle
+// drei Spalten nebeneinander.
+
+test('Arbeitsplatz der Einheit: Gliederung, Reiter, Personen und Fuß halten 30 / 48 / 72 px', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await anmelden(page, { startseite: false });
+  const { pfad, namen } = await einheitMitZuordnungen(page);
+  const messwerte: string[] = [];
+  for (const { dichte, soll } of STAFFEL) {
+    await ladeInDichte(page, pfad, dichte);
+    await detailBereit(page);
+    const main = page.getByRole('main');
+    const personen = main.getByRole('complementary', { name: 'Personen' });
+    const fuss = main.locator('[data-lfh="einheit-fuss"]');
+    const ziele: { name: string; ziel: Locator }[] = [
+      {
+        name: 'Gliederung: Einheit',
+        ziel: main.locator('[data-lfh="gliederung-einheit"]').filter({ hasText: 'Messzug 446' }),
+      },
+      ...(['Besatzung', 'Angaben', 'Material', 'Zeitachse'] as const).map((reiter) => ({
+        name: `Reiter ${reiter}`,
+        ziel: main.getByRole('tab', { name: reiter, exact: true }),
+      })),
+      { name: 'Personen suchen', ziel: personen.locator('.ant-input-affix-wrapper') },
+      { name: 'Filter Frei', ziel: personen.getByRole('radio', { name: /^Frei/ }) },
+      {
+        name: '→ Einheit',
+        ziel: personen.getByRole('button', { name: `${namen.personal} frei nach Messzug 446` }),
+      },
+      ...['Untereinheit bilden', 'Ablösen', 'Auflösen', 'Zur Tafel'].map((knopf) => ({
+        name: `Fuß: ${knopf}`,
+        ziel: fuss.getByRole('button', { name: knopf, exact: true }),
+      })),
+    ];
+    let minimum = Infinity;
+    for (const { name, ziel } of ziele) {
+      const hoehe = await haeltStufe(ziel, soll, `${name} (${dichte})`);
+      const breite = (await ziel.boundingBox())!.width;
+      expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
+      minimum = Math.min(minimum, hoehe, breite);
+    }
+    messwerte.push(`${dichte}: ${ziele.length} Ziele, kleinste Achse ${minimum.toFixed(2)}px`);
+  }
+  test.info().annotations.push({ type: 'messwert', description: messwerte.join(' | ') });
+});
+
 // Modulsperre per Override als eigene Achse (`e2e/AGENTS.md`, LFH-820; LLH-1270): ohne Freigabe
 // Personal fehlt die Besatzung, Fahrzeug und Person stehen flach, darüber „Ohne Besatzung · Modul
 // Personal gesperrt“ (LLH-1036 D5). Der Admin ist nie gesperrt und sieht diesen Zweig nie; er sät,
@@ -670,9 +747,13 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         await ladeInDichte(page, pfad, dichte);
         await checkGesperrtReady(page, rolle);
         const gesperrt = zuordnungTargetsGesperrt(page, namen, rolle);
-        const ziele: { name: string; ziel: Locator }[] = [];
+        // Je Reiter gemessen (LLH-2542); checkGesperrtReady endet auf „Angaben“.
+        const zeige = reiterWechsler(page, 'Angaben');
+        const ziele: { name: string; ziel: Locator; reiter: EinheitReiter }[] = [];
         if (rolle === 'fuehrungspersonal') {
-          for (const { name, huelle } of kopfFelder(page)) ziele.push({ name, ziel: huelle });
+          for (const { name, huelle } of kopfFelder(page)) {
+            ziele.push({ name, ziel: huelle, reiter: 'Angaben' });
+          }
           for (const knopf of ['Einheit auflösen', 'Einheit stornieren']) {
             ziele.push({
               name: knopf,
@@ -680,17 +761,19 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
                 name: knopf,
                 exact: true,
               }),
+              reiter: 'Angaben',
             });
           }
         }
-        for (const { name, ziel } of gesperrt.ziele) ziele.push({ name, ziel });
+        for (const { name, ziel, reiter } of gesperrt.ziele) ziele.push({ name, ziel, reiter });
         // Beobachter: nur der Funkrufname. Führungspersonal: 12 Angaben, „Einheit auflösen“,
         // „Einheit stornieren“ (LLH-1881) und sieben Zuordnungsziele (Material: „Ausgeben“ und ⋮,
         // LLH-1924); „Person zuordnen …“ zählt als gesperrtes Ziel extra.
         expect(ziele).toHaveLength(rolle === 'beobachter' ? 1 : 21);
 
         let kleinsteZeile = Infinity;
-        for (const { name, zeile } of gesperrt.zeilen) {
+        for (const { name, zeile, reiter } of gesperrt.zeilen) {
+          await zeige(reiter);
           kleinsteZeile = Math.min(
             kleinsteZeile,
             await haeltStufe(zeile, soll, `${name} (${dichte})`),
@@ -698,14 +781,16 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         }
         je.set(`${dichte} Zeile`, kleinsteZeile);
         let minimum = Infinity;
-        for (const { name, ziel } of ziele) {
+        for (const { name, ziel, reiter } of ziele) {
+          await zeige(reiter);
           const hoehe = await haeltStufe(ziel, soll, `${name} (${dichte})`);
           const breite = (await ziel.boundingBox())!.width;
           expect(breite, `${name} (${dichte}): Breite`).toBeGreaterThanOrEqual(soll - SUBPIXEL);
           minimum = Math.min(minimum, hoehe, breite);
           if (name === 'Funkrufname (Link)') je.set(`${dichte} Funkrufname`, hoehe);
         }
-        for (const { name, ziel, feld } of gesperrt.gesperrt) {
+        for (const { name, ziel, feld, reiter } of gesperrt.gesperrt) {
+          await zeige(reiter);
           // Gesperrt statt versteckt: ein gesperrtes Ziel ist ein sichtbares Ziel.
           await expect(feld, `Vorbedingung: ${name}`).toBeDisabled();
           minimum = Math.min(minimum, await haeltStufe(ziel, soll, `${name} (${dichte})`));
@@ -714,6 +799,7 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
         let kleinsterAbstand = Infinity;
         if (dichte !== 'kompakt') {
           const boden = dichte === 'handschuh' ? 16 : 8;
+          await zeige('Besatzung');
           for (const [links, rechts] of gesperrt.reihen) {
             const a = (await links.boundingBox())!;
             const b = (await rechts.boundingBox())!;
@@ -723,7 +809,8 @@ for (const rolle of ['beobachter', 'fuehrungspersonal'] as const) {
               .soft(abstand, `Aktionsabstand ${dichte}: ${links} → ${rechts}`)
               .toBeGreaterThanOrEqual(boden - SUBPIXEL);
           }
-          for (const { name, aktion, auswahl } of gesperrt.stapel) {
+          for (const { name, aktion, auswahl, reiter } of gesperrt.stapel) {
+            await zeige(reiter);
             const knopf = (await aktion.boundingBox())!;
             const feld = (await auswahl.boundingBox())!;
             const abstand = feld.y - (knopf.y + knopf.height);

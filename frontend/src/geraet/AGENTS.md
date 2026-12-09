@@ -216,11 +216,17 @@ einheit })` in die vorbelegte Kopplungsmaske (`?einheit=` verfällt nach dem Öf
   des eigenen Raums liest das Gerät mit (`…/staging-areas/{bid}/history`, Spec
   `funktionsansichten`, LLH-1095), erst beim Aufklappen (`pages/bereitstellungsraum/BrVerlauf.tsx`);
   ein Wechsel nennt den anderen Raum mit Bezeichnung, dessen Detail und Verlauf bleiben 404.
-  Material des eigenen Raums liest es nur (LLH-1252, Entscheidung 22.10.2026, `br-material`):
-  `GET …/material` steht in der Routenliste, der Handler schneidet für jedes Gerät auf `br_id` =
-  eigener Raum (`stelle::sicht`), die Sektion „Material“ steht ohne Bedienung. Zuordnen, Lösen,
-  Status, Ausgeben und Erfassen bleiben der Führungsstelle; ein Schreibweg käme als eigener
-  Listeneintrag mit Stellenprüfung auf Quelle und Ziel.
+  Material des eigenen Raums (LLH-1252, `br-material`): `GET …/material` steht in der
+  Routenliste, der Handler schneidet für jedes Gerät auf `br_id` = eigener Raum (`stelle::sicht`);
+  die Sektion „Material“ der Raumseite steht ohne Bedienung. **Weitergeben** (LLH-2537, Entwurf
+  LLH-2298, `br-material-weitergeben`) an eine Einheit, die gerade im eigenen Raum steht
+  (`einsatz_einheit.aktueller_br_id`, auch abgerufen): eigene Route `POST …/material/{em_id}/pass-on`
+  (`material/weitergabe.rs`), fachlich Aufteilen mit Ort = Einheit, die ganze Menge ohne Ausgabe
+  wechselt nur den Ort, ein Gerät nur ganz. Quelle außerhalb des eigenen Raums 404, Ziel außerhalb
+  403 (für eine Person 422 mit Grund). Seite `geraet/material/MaterialWeitergebenSeite.tsx` unter
+  `/geraet/:id/material/:emId/weitergeben`; ohne Verbindung gesperrt, nicht vorgemerkt (ein
+  Ortswechsel von gestern wäre falsch). Zuordnen, Lösen, Aufteilen ohne Ziel und Erfassen bleiben
+  der Führungsstelle.
   `br-eintreffen` (LLH-1075, design.md D14, nur Ansicht `bereitstellungsraum`) öffnet
   „Eintreffen buchen“ (`pages/bereitstellungsraum/EintreffenDialog.tsx`, am Gerät vollflächig) und
   ist die einzige Stelle, an der ein Gerät Einheiten und Fahrzeuge anlegt („Unangemeldet buchen“, „Aus den Stammdaten“);

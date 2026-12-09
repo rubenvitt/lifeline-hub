@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { einsatzPerApi } from './einsatz-kern';
 import { pruefeFokusVerdeckung } from './fokus-kern';
-import { anmelden, seitenblick, tafelKarte } from './meldebild-kern';
+import { anmelden, oeffneSeitenblick, seitenblick, tafelKarte } from './meldebild-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
 /**
@@ -56,7 +56,8 @@ test('Tafel: Spalte je Abschnitt, „Ohne Abschnitt“ vorn, Untereinheit in der
   await expect(gruppe).toHaveAttribute('data-tiefe', '1');
   await expect(zug.locator(`[data-key="eh-${s.gruppe}"]`)).toHaveCount(1);
 
-  await gruppe.getByRole('button', { name: '1. Gruppe Nordwest', exact: true }).click();
+  // Der Name öffnet den Arbeitsplatz (LLH-2542); der Seitenblick steht im ⋮ unter „Ansehen“.
+  await oeffneSeitenblick(page, `eh-${s.gruppe}`);
   await expect(seitenblick(page)).toBeVisible();
   await expect(page.locator('.ant-drawer-open .ant-drawer-title')).toHaveText('1. Gruppe Nordwest');
 });

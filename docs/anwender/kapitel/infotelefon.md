@@ -79,7 +79,8 @@ Informationstelefon, auch ohne Modul Presse.
 
 Ein Anruf mit dem Anliegen „Vermisstensuche“ trägt im Protokoll den Verweis „Vermisste ›“, wenn
 das Modul Betroffene freigegeben ist. Er führt zur Liste der Vermissten; der Anruf selbst legt dort
-niemanden an.
+niemanden an. Die Meldung legt man dort mit „Vermisst melden“ oder in der Kurzeingabe mit „>verm“
+an, etwa „Kowalski, Anna w 34 >verm“ ([Betroffene](betroffene.md)).
 
 ### Ohne Netz
 

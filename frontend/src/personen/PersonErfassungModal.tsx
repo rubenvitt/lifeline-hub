@@ -186,7 +186,14 @@ export default function PersonErfassungModal({
       <AufnahmeFelder
         modus={modus ?? 'erfassen'}
         einsatzId={einsatzId}
-        weitereOffen={ausMeldung?.einheit_id != null}
+        // Ein Wert entsteht nur aufgeklappt: das Alter aus der Kurzeingabe liegt in „Vermisst
+        // melden“ unter „Weitere Angaben“ (LLH-2302), der Name in „Betroffene erfassen“.
+        weitereOffen={
+          ausMeldung?.einheit_id != null ||
+          (modus === 'vermisst'
+            ? vorbelegung?.alter_geschaetzt != null
+            : vorbelegung?.name != null || vorbelegung?.vorname != null)
+        }
       />
     </ErfassungsModal>
   );

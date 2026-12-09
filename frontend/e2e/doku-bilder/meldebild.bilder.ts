@@ -1,5 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
+import { kartenMenue } from '../meldebild-kern';
+import { waehleImMenue } from '../menue-kern';
 import {
   anmelden,
   apiAlsAdmin,
@@ -119,13 +121,14 @@ test.describe(KAPITEL, () => {
     await page.mouse.move(0, 0);
     await fotografiere(page, KAPITEL, 'meldebild');
 
-    // Der Name des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung.
-    await tafel
-      .locator('[data-lfh="tafel-karte"]', { hasText: 'Sanitätszug Musterstadt' })
-      .first()
-      .locator('[data-lfh="tafel-karte-name"]')
-      .first()
-      .click();
+    // „Ansehen“ im ⋮ des Zugs öffnet den Seitenblick mit Fahrzeug und Besatzung (LLH-2542).
+    await waehleImMenue(
+      page,
+      kartenMenue(
+        tafel.locator('[data-lfh="tafel-karte"]', { hasText: 'Sanitätszug Musterstadt' }),
+      ),
+      'Ansehen',
+    );
     const blick = page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
     await expect(blick.locator('[data-lfh="seitenblick-mittel"]').first()).toBeVisible();
     await expect(blick.locator('[data-lfh="im-einsatz"]')).toBeVisible();

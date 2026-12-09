@@ -13,6 +13,9 @@ eine Registriernummer (T-001, T-002 …), eine Spezies und einen Status: „akti
 Einsatzes), „vermisst“ oder „abgeschlossen“. Ein Tier lässt sich einer betroffenen Person als
 Halter zuordnen.
 
+Rettungshunde stehen nicht hier: Ein Rettungshundeteam ist eine Kraft und wird mit seinem
+Hundeführer als Trupp geführt (Kapitel [Einheiten](einheiten.md)).
+
 ## Abläufe
 
 ### Die Tiere im Einsatz ablesen

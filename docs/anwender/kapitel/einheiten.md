@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenPage.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/einheitenGliederung.ts, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx]
+quellen: [frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenPage.tsx, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/einheitenGliederung.ts, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, src/einheit/mod.rs, src/einheit/repo.rs, src/einheit/mitglied_repo.rs, src/einheit/aus_vorlage.rs, src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, src/einheit/handstatus.rs, src/fahrzeug/mod.rs]
 ---
 
 ## Überblick
@@ -195,6 +195,30 @@ Für Einsatzverwaltung und Führungspersonal, wenn das Modul Material freigegebe
 4. Mit „Aus Einheit lösen“ einen Posten wieder lösen. Er bleibt ohne Ort im Einsatz. Die Zeile
    bleibt als „Gelöst“ an ihrer Stelle, bis Zeiger und Fokus den Bereich verlassen haben, damit kein
    anderer Knopf unter den Finger rückt. „Rückgängig“ in der Zeile oder im Hinweis oben holt den Posten zurück.
+
+### Ein Rettungshundeteam führen
+
+Für Einsatzverwaltung und Führungspersonal. Ein Rettungshundeteam ist ein Hundeführer mit seinem
+Hund. Es steht als eigener Trupp in der Gliederung, darüber bei Bedarf eine Gruppe oder Staffel.
+
+1. In „Einheiten“ „Einheit bilden“ wählen, als „Name“ die Sparte mit einer Nummer eintragen, etwa
+   „RH-Trupp Fläche 1“, als „Typ“ „Trupp“ wählen und „Bilden“ wählen.
+2. Im Paneel „Kopfdaten“ unter „Über-Einheit“ bei Bedarf die Rettungshundegruppe oder -staffel
+   wählen.
+3. Im Paneel „Taktisches Zeichen“ „Fachaufgabe eintragen“ wählen, „Rettungshunde“ wählen und
+   „Speichern“ wählen.
+4. Im Paneel „Fahrzeuge und Besatzung“ unter „Person zuordnen …“ den Hundeführer wählen, bei
+   Bedarf auch einen Helfer.
+5. Im Paneel „Kopfdaten“ unter „Qualifikationssoll“ mit „Qualifikation fordern“ die Sparte
+   fordern, etwa 1 „Rettungshundeführer Fläche“. In einer neuen Organisation bringt der Typ „Trupp“
+   die Soll-Stärke 0/0/2//2 mit; sucht der Hundeführer allein, unter „Soll-Stärke (F/UF/M//Σ)“ 0/0/1//1 eintragen, sonst
+   steht der Trupp als „unterbesetzt“ da.
+6. Unter „Status“ festhalten, was der Hund tut, solange der Trupp kein Fahrzeug führt: „Suche“,
+   wenn er sucht, „Pause“, wenn er ruht. Neben dem Status steht „seit“ mit der Uhrzeit des
+   Wechsels. Fällt der Hund aus, etwa verletzt oder erschöpft, „S6 · Nicht einsatzbereit“ wählen
+   und unter „Bemerkung“ den Grund eintragen.
+7. Das Suchgebiet als Auftrag an den Trupp geben: Empfänger ist der Trupp, das Gebiet steht unter
+   „Ziel / Ort“ (Kapitel [Aufträge und Befehle](auftraege-befehle.md)).
 
 ### Eine Einheit auflösen
 
@@ -488,6 +512,38 @@ je Einheit. Solange eine Einheit auf die Nachforderung verweist, lässt sich der
 steht: der Verweis entfällt, eine bei der Übernahme angelegte Einheit verlässt den Raum und wird
 aufgelöst, eine verknüpfte bleibt. Danach lässt sich die Rücknahme wieder wählen (Kapitel
 [Nachforderungen](nachforderung.md)).
+
+### Rettungshundeteams
+
+Ein Rettungshundeteam ist in der App eine Einheit mit Personal, kein eigener Datensatz für den
+Hund. Der Hundeführer ist Personal; seine Qualifikation nennt die Sparte („Rettungshundeführer
+Fläche“, „Rettungshundeführer Trümmer“ …). Die Qualifikationen pflegt die Organisation im
+Personalstamm, die Kette auf „Rettungshundeführer“ unter „Stammdaten“ (Kapitel
+[Stammdaten](stammdaten.md)). In der Kräfteübersicht steht beim Hundeführer diese Qualifikation,
+solange er keine Einsatzfunktion hat (Kapitel [Personal](personal.md)).
+
+- **Zählen:** Hunde zählen nicht in die Stärke; sie zählt nur das Personal. Wie viele Teams im
+  Einsatz sind, zeigt die Zahl der Trupps mit der Fachaufgabe „Rettungshunde“ in der Gliederung,
+  ihre Sparte steht im Namen. Das Qualifikationssoll des Trupps nennt die geforderte Sparte; ob
+  sie gedeckt ist, zeigt die Seite der Einheit nicht, nur ein Block im Schichtplan, der das
+  Qualifikationssoll übernimmt (Kapitel [Ablösung](abloesung.md)).
+- **Zeichen:** Die Fachaufgabe „Rettungshunde“ zeichnet das Zeichen der biologischen Ortung,
+  im Kopf der Einheit, in der Kräfteübersicht und auf der Lagekarte. Die Größe „Trupp“ zeichnet
+  die App nur, wenn der Typ genau „Trupp“ heißt; ein Typ „Rettungshundetrupp“ zeichnete keine
+  Größe. Die Sparte steht nicht im Zeichen.
+- **Such- und Ruhephasen:** Die kurzen Suchgänge und Pausen eines Hundes sind keine
+  Einsatzperioden der Kräfte-Zeitachse; die Zeitachse gilt für Hundeführer und Hund gemeinsam.
+  Sie stehen als Status des Trupps mit „seit“ da. Eine Grenze für die Suchzeit eines Hundes kennt
+  die App nicht; über die Pausen entscheiden der Hundeführer und seine Führung.
+- **Status:** Ein Trupp ohne Fahrzeug nimmt seinen Status aus dem Katalog „Fahrzeug-Status“.
+  „Suche“ und „Pause“ bringt eine neue Organisation dort nicht mit; die Verwaltung legt sie unter
+  „Stammdaten“ an (Kapitel [Stammdaten](stammdaten.md)). Mit der Kategorie „gebunden“ zählt das
+  Team währenddessen als gebunden; mit „nicht verfügbar“ zählte jede Pause in der
+  Kräfteübersicht als Ausfall. „S6 · Nicht einsatzbereit“ ist „nicht verfügbar“: der Trupp zählt
+  als Ausfall, und der Wechsel zurück in einen verfügbaren Status meldet „Wieder verfügbar“.
+  Jeder Wechsel steht im Einsatztagebuch.
+- **Suchgebiete:** Sektoren und ihre Abdeckung führt die App nicht. Das Gebiet steht im Auftrag
+  an den Trupp; eine freie Skizze auf der [Lagekarte](lagekarte.md) kann es zeigen.
 
 ### Rechte und ohne Netz
 

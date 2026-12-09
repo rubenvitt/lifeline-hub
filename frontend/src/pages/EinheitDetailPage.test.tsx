@@ -2,7 +2,7 @@ import { ganzerText } from '../test/kuerzel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EINHEIT_NAME_MAX } from '../api/eingabegrenzen';
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { server } from '../test/server';
@@ -104,6 +104,12 @@ function handlers(rolle = 'einsatzleitung', status = 'aktiv') {
     http.get('/api/incidents/1/talk-groups', () =>
       HttpResponse.json([tmoSprechgruppe, dmoSprechgruppe]),
     ),
+    // Arbeitsplatz (LLH-2542): Kataloge der Personen rechts, Schichten für „Ablösen“, Rückmeldungen
+    // der Gliederung.
+    http.get('/api/personnel-statuses', () => HttpResponse.json([])),
+    http.get('/api/qualifications', () => HttpResponse.json([])),
+    http.get('/api/incidents/1/reliefs', () => HttpResponse.json([])),
+    http.get('/api/incidents/1/reports/check-ins', () => HttpResponse.json([])),
     http.get('/api/vehicle-statuses', () =>
       HttpResponse.json([
         {
@@ -125,6 +131,7 @@ function rendere(route = '/einsaetze/1/einheiten/10', marke = { current: false }
       <Routes>
         <Route path="/einsaetze/:id/einheiten/:einheitId" element={<EinheitDetailPage />} />
         <Route path="/einsaetze/:id/einheiten" element={<div>Gliederung</div>} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<div>Tafel</div>} />
       </Routes>
     </MarkenRahmen>,
     { route },
@@ -296,17 +303,23 @@ async function waehleImMenue(name: string, eintrag: string) {
   await userEvent.click(within(menue).getByText(eintrag));
 }
 
-const PANEELE = [
-  'Fahrzeuge und Besatzung',
+/** Paneele je Reiter des Arbeitsplatzes (LLH-2542), in ihrer Folge. */
+const PANEELE_ANGABEN = [
   'Kopfdaten',
   'Aufträge',
-  'Zeitachse',
-  'Material',
   'Funk',
   'Telefon und weitere Verbindungen',
   'Taktisches Zeichen',
   'Einheit auflösen oder stornieren',
 ];
+
+/** Wechselt im Arbeitsplatz auf einen Reiter (LLH-2542). */
+async function reiter(name: 'Besatzung' | 'Angaben' | 'Material' | 'Zeitachse') {
+  fireEvent.click(await screen.findByRole('tab', { name }));
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'),
+  );
+}
 
 describe('EinheitDetailPage · die Route selbst', () => {
   it('nennt die Stärke-Position als Marke, ohne den Satz „als Führer gezählt“ (D9)', async () => {
@@ -316,6 +329,7 @@ describe('EinheitDetailPage · die Route selbst', () => {
       { ep_id: 3, name: 'Nora Platzhalter', staerke_position: 'mannschaft', ist_fuehrer: false },
     ]);
     zeige(...handler);
+    await reiter('Angaben');
     await screen.findByText('Max Mustermann');
     expect(zeileVon('Max Mustermann')).toHaveTextContent(/^FMax Mustermann/);
     expect(zeileVon('Uwe Unter')).toHaveTextContent(/^UFUwe Unter/);
@@ -328,6 +342,7 @@ describe('EinheitDetailPage · die Route selbst', () => {
   it('zeigt die Kopfdaten der adressierten Einheit, ohne Formular und ohne Speichern-Leiste', async () => {
     server.use(...handlers());
     const { container } = rendere();
+    await reiter('Angaben');
     expect(await screen.findByRole('heading', { name: '1. Zug', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Name bearbeiten' })).toHaveAccessibleDescription(
       '1. Zug',
@@ -339,53 +354,56 @@ describe('EinheitDetailPage · die Route selbst', () => {
   it('der Name nimmt nicht mehr Zeichen an als der Server (Spec eingabegrenzen)', async () => {
     server.use(...handlers());
     rendere();
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Name bearbeiten' }));
     const feld = screen.getByRole('textbox', { name: 'Name' });
     expect(feld).toHaveValue('1. Zug');
     expect(feld).toHaveAttribute('maxLength', String(EINHEIT_NAME_MAX));
   });
 
-  // LLH-1797: Fahrzeuge und Besatzung vor den Kopfdaten (Übernahme, wenn offen, bleibt darüber).
-  it('die Paneele stehen in der Folge aus D2, Besatzung vor den Kopfdaten (LLH-1797)', async () => {
+  // LLH-2542: vier Reiter; Besatzung zuerst, die Angaben (Kopfdaten bis Auflösen) gesammelt.
+  it('die Reiter stehen als Besatzung · Angaben · Material · Zeitachse, Besatzung zuerst', async () => {
     server.use(...handlers());
     rendere();
+    const leiste = await screen.findByRole('tablist', { name: 'Bereich der Einheit' });
+    expect(
+      within(leiste)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Besatzung', 'Angaben', 'Material', 'Zeitachse']);
+    expect(within(leiste).getByRole('tab', { name: 'Besatzung' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByRole('heading', { name: BESATZUNG, level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Kopfdaten' })).toBeNull();
+  });
+
+  it('der Reiter „Angaben“ trägt alle bisherigen Angaben in der Folge aus D2', async () => {
+    server.use(...handlers());
+    rendere();
+    await reiter('Angaben');
     await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     const titel = screen
       .getAllByRole('region')
       .map((r) => r.querySelector('h2')?.textContent ?? '')
-      .filter((t) => PANEELE.includes(t));
-    expect(titel).toEqual(PANEELE);
+      .filter((t) => PANEELE_ANGABEN.includes(t));
+    expect(titel).toEqual(PANEELE_ANGABEN);
   });
 
-  it('die Gliederung springt zu jedem Paneel und setzt den Fokus dorthin (LLH-1797)', async () => {
-    const gerollt: Element[] = [];
-    const vorher = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      gerollt.push(this);
-    };
-    try {
-      server.use(...handlers());
-      rendere();
-      const gliederung = await screen.findByRole('navigation', { name: 'Gliederung' });
-      const spruenge = within(gliederung)
-        .getAllByRole('button')
-        .map((b) => b.textContent);
-      expect(spruenge).toEqual([
-        'Fahrzeuge und Besatzung',
-        'Kopfdaten',
-        'Aufträge',
-        'Zeitachse',
-        'Material',
-        'Funk',
-        'Taktisches Zeichen',
-      ]);
-      await userEvent.click(within(gliederung).getByRole('button', { name: 'Material' }));
-      const ziel = document.activeElement as HTMLElement;
-      expect(ziel).toContainElement(screen.getByRole('region', { name: 'Material' }));
-      expect(gerollt).toEqual([ziel]);
-    } finally {
-      Element.prototype.scrollIntoView = vorher;
-    }
+  it('der Reiter steht in der Adresse, eine offene Angabe bleibt beim Wechsel eingehängt', async () => {
+    server.use(...handlers());
+    rendere('/einsaetze/1/einheiten/10?reiter=zeitachse');
+    expect(await screen.findByRole('tab', { name: 'Zeitachse' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await reiter('Angaben');
+    const kopf = await screen.findByRole('region', { name: 'Kopfdaten' });
+    await reiter('Besatzung');
+    // Ausgeblendet, nicht ausgehängt: der Knoten bleibt im Dokument.
+    expect(kopf).toBeInTheDocument();
+    expect(kopf.closest('[role="tabpanel"]')).toHaveAttribute('hidden');
   });
 
   it('eine unbekannte Einheiten-Kennung meldet das und führt zurück, statt einen Ausfall zu behaupten', async () => {
@@ -394,7 +412,7 @@ describe('EinheitDetailPage · die Route selbst', () => {
     server.use(...handlers());
     rendere('/einsaetze/1/einheiten/999');
     expect(await screen.findByText(/gibt es nicht \(mehr\)/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zur Gliederung' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zur Tafel' })).toBeInTheDocument();
     // Titel und Rückweg genügen; keine Vermutung über die Ursache als Satz (LFH-1078).
     expect(screen.queryByText(/aufgelöst worden/)).not.toBeInTheDocument();
   });
@@ -416,19 +434,20 @@ describe('EinheitDetailPage · die Route selbst', () => {
     expect(marke.current).toBe(false);
   });
 
-  it('eine ungültige Kennung zeigt das Muster, statt still zur Gliederung umzuleiten', async () => {
+  it('eine ungültige Kennung zeigt das Muster, statt still zur Tafel umzuleiten', async () => {
     server.use(...handlers());
     rendere('/einsaetze/1/einheiten/abc');
     await erwarteNichtGefunden({
       titel: 'Diese Einheit gibt es nicht (mehr)',
-      knopf: 'Zur Gliederung',
-      liste: 'Gliederung',
+      knopf: 'Zur Tafel',
+      liste: 'Tafel',
     });
   });
 
   it('trägt das Stärke-Etikett in BOS-Fachsprache', async () => {
     server.use(...handlers());
     rendere();
+    await reiter('Angaben');
     expect(await screen.findByText(ganzerText('Soll-Stärke (F/UF/M//Σ)'))).toBeInTheDocument();
     // Keine Eingaberegel als Satz: die Summe zeigt `StaerkeEingabe` live (LFH-1078).
     expect(screen.queryByText(/alle drei Werte/)).not.toBeInTheDocument();
@@ -439,9 +458,8 @@ describe('EinheitDetailPage · die Route selbst', () => {
     rendere();
     await screen.findByRole('heading', { name: BESATZUNG, level: 2 });
     expect(screen.queryByRole('heading', { name: 'Personal', level: 2 })).toBeNull();
-    for (const titel of [BESATZUNG, 'Material']) {
-      expect(screen.getByRole('heading', { name: titel, level: 2 })).toBeInTheDocument();
-    }
+    await reiter('Material');
+    expect(await screen.findByRole('heading', { name: 'Material', level: 2 })).toBeInTheDocument();
     expect(screen.queryByText(/wirken sofort|nichts zu speichern/)).not.toBeInTheDocument();
   });
 });
@@ -604,12 +622,12 @@ describe('EinheitDetailPage · aufgelöste Einheit lesend (LLH-1266)', () => {
     expect(abrufe.anzahl).toBe(0);
   });
 
-  it('weder aktiv noch aufgelöst: „gibt es nicht (mehr)“ mit Weg zur Gliederung', async () => {
+  it('weder aktiv noch aufgelöst: „gibt es nicht (mehr)“ mit Weg zur Tafel', async () => {
     const { handler, abrufe } = mitAufgeloesten([aufgeloest]);
     server.use(handler, ...handlers());
     rendere('/einsaetze/1/einheiten/999');
     expect(await screen.findByText(/gibt es nicht \(mehr\)/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zur Gliederung' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zur Tafel' })).toBeInTheDocument();
     expect(abrufe.anzahl).toBe(1);
   });
 });
@@ -622,6 +640,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
       einheiten[0],
     );
     zeige(liste, handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Name bearbeiten' }));
     const feld = screen.getByRole('textbox', { name: 'Name' });
     await userEvent.clear(feld);
@@ -642,6 +661,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
       http.get('/api/incidents/1/units', () => HttpResponse.json([mitRufname])),
       handler,
     );
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Funkrufname bearbeiten' }));
     await userEvent.clear(screen.getByRole('textbox', { name: 'Funkrufname' }));
     await userEvent.click(screen.getByRole('button', { name: 'Funkrufname speichern' }));
@@ -662,6 +682,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
       einheiten[0],
     );
     zeige(liste, handler);
+    await reiter('Angaben');
     expect(await screen.findByRole('button', { name: 'Abschnitt eintragen' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Name bearbeiten' }));
     const name = screen.getByRole('textbox', { name: 'Name' });
@@ -736,6 +757,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
   it('Sprechgruppe hinzugefügt: genau eine Zuordnung über den Einzelweg, kein PATCH', async () => {
     const sg = sprechgruppenServer([7]);
     zeige(...sg.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Sprechgruppen bearbeiten' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Sprechgruppen' }));
     await userEvent.click(await screen.findByTitle('DMO 31'));
@@ -750,6 +772,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
   it('Sprechgruppen teilweise abgelehnt: Grund an der Zeile, gespeichert bleibt die erste Änderung', async () => {
     const sg = sprechgruppenServer([7], 8);
     zeige(...sg.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Sprechgruppen bearbeiten' }));
     const feld = screen.getByRole('combobox', { name: 'Sprechgruppen' }).closest('.ant-select')!;
     await waitFor(() =>
@@ -783,6 +806,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
   it('nach Teilablehnung: erneutes Speichern schickt, was gegenüber dem Gespeicherten fehlt', async () => {
     const sg = sprechgruppenServer([7], 8);
     zeige(...sg.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Sprechgruppen bearbeiten' }));
     const feld = screen.getByRole('combobox', { name: 'Sprechgruppen' }).closest('.ant-select')!;
     await waitFor(() =>
@@ -810,6 +834,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
     const zeichen = zeichneAuf('patch', '/api/incidents/1/units/10/position', einheiten[0]);
     const angaben = zeichneAuf('patch', '/api/incidents/1/units/10', einheiten[0]);
     zeige(zeichen.liste, zeichen.handler, angaben.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Organisation eintragen' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Organisation' }));
     await userEvent.click(await screen.findByTitle('THW'));
@@ -846,6 +871,7 @@ describe('EinheitDetailPage · eine Zeile, ein Feld (D1)', () => {
       http.get('/api/incidents/1/units', () => HttpResponse.json([mitHand])),
       handler,
     );
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Status von 1. Zug ändern' }));
     await userEvent.click(await screen.findByText('kein Status'));
     await waitFor(() => expect(bodies).toHaveLength(1));
@@ -888,6 +914,7 @@ describe('EinheitDetailPage · Datenzustände', () => {
 
   it('gescheiterter Typkatalog: das Auswahlfeld nennt den Ausfall', async () => {
     zeige(http.get('/api/unit-types', () => new HttpResponse(null, { status: 500 })));
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Typ bearbeiten' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Typ' }));
     expect(
@@ -899,6 +926,7 @@ describe('EinheitDetailPage · Datenzustände', () => {
     // Ohne die Gegenprobe belegt der Test darüber nichts — ein Feld, das immer meldet, wäre dort
     // ebenfalls grün.
     zeige();
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Typ bearbeiten' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Typ' }));
     expect((await screen.findAllByTitle('Zug')).length).toBeGreaterThanOrEqual(1);
@@ -951,12 +979,20 @@ describe('EinheitDetailPage · ohne Schreibrecht nur die Ansicht (D14)', () => {
     expect(screen.queryByText('Material zuordnen …')).toBeNull();
     // Die Besatzung steht trotzdem (Leser mit Freigabe), die Namen bleiben Links.
     expect(await screen.findByRole('link', { name: 'Max Mustermann' })).toBeInTheDocument();
+    // Arbeitsplatz (LLH-2542): keine Knöpfe der Knopfzeile, kein „+ Einheit“.
+    expect(screen.queryByRole('button', { name: 'Untereinheit bilden' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Auflösen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Einheit$/ })).toBeNull();
+    await reiter('Angaben');
+    await screen.findByRole('region', { name: 'Kopfdaten' });
+    expect(screen.queryAllByRole('button', { name: /bearbeiten$/ })).toHaveLength(0);
+    expect(screen.queryByText(/eintragen$/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Einheit auflösen oder stornieren' })).toBeNull();
   });
 
   it('Gegenprobe: mit Schreibrecht stehen Stift, Statuswahl, Menü, Lösen und Auflösen da', async () => {
     zeige(...max());
     await screen.findByRole('heading', { name: '1. Zug', level: 1 });
-    expect(screen.getByRole('button', { name: 'Name bearbeiten' })).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Status von FW 1/44-1 ändern' }),
     ).toBeInTheDocument();
@@ -964,6 +1000,10 @@ describe('EinheitDetailPage · ohne Schreibrecht nur die Ansicht (D14)', () => {
     // „Aus Einheit lösen“ steht seit LLH-1722 im ⋮ des Fahrzeugs.
     expect(screen.getByRole('button', { name: 'Aktionen zu Fahrzeug FW 1/44-1' })).toBeVisible();
     expect(screen.getByText('Person zuordnen …')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Untereinheit bilden' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Auflösen' })).toBeInTheDocument();
+    await reiter('Angaben');
+    expect(await screen.findByRole('button', { name: 'Name bearbeiten' })).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Einheit auflösen oder stornieren' }),
     ).toBeInTheDocument();
@@ -976,9 +1016,12 @@ describe('EinheitDetailPage · ohne Schreibrecht nur die Ansicht (D14)', () => {
       ),
     );
     await screen.findByRole('heading', { name: '1. Zug', level: 1 });
+    await reiter('Angaben');
+    await screen.findByRole('region', { name: 'Kopfdaten' });
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Einheit auflösen oder stornieren' })).toBeNull(),
     );
+    expect(screen.queryByRole('button', { name: 'Auflösen' })).toBeNull();
     expect(screen.queryAllByRole('button', { name: /bearbeiten$/ })).toHaveLength(0);
   });
 });
@@ -1036,7 +1079,7 @@ describe('EinheitDetailPage · Listen nur mit Freigabe (D5)', () => {
 });
 
 describe('EinheitDetailPage · Auflösen (D12)', () => {
-  it('führt nach dem Auflösen zurück zur Gliederung', async () => {
+  it('führt nach dem Auflösen zurück zur Tafel', async () => {
     // Die Route zeigt danach auf eine Einheit, die es nicht mehr gibt — dort zu bleiben hieße, den
     // Leerzustand als Ergebnis einer erfolgreichen Handlung zu zeigen.
     let geloest = false;
@@ -1046,6 +1089,7 @@ describe('EinheitDetailPage · Auflösen (D12)', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
+    await reiter('Angaben');
     const aufloesen = await screen.findByRole('region', {
       name: 'Einheit auflösen oder stornieren',
     });
@@ -1054,7 +1098,7 @@ describe('EinheitDetailPage · Auflösen (D12)', () => {
     await userEvent.click(within(blase).getByRole('button', { name: 'Einheit auflösen' }));
 
     await waitFor(() => expect(geloest).toBe(true));
-    expect(await screen.findByText('Gliederung')).toBeInTheDocument();
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
   });
 
   it('abgelehnt: der Grund steht im Paneel „Einheit auflösen oder stornieren“, kein Toast', async () => {
@@ -1063,6 +1107,7 @@ describe('EinheitDetailPage · Auflösen (D12)', () => {
         HttpResponse.json({ error: 'Einheit ist disponiert' }, { status: 409 }),
       ),
     );
+    await reiter('Angaben');
     const aufloesen = await screen.findByRole('region', {
       name: 'Einheit auflösen oder stornieren',
     });
@@ -1079,6 +1124,7 @@ describe('EinheitDetailPage · Auflösen (D12)', () => {
 /** Stornieren einer Fehlanlage (LLH-1881): derselbe Ort und Rückweg wie das Auflösen. */
 describe('EinheitDetailPage · Stornieren (LLH-1881)', () => {
   async function storniere() {
+    await reiter('Angaben');
     const p = await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     await userEvent.click(within(p).getByRole('button', { name: 'Einheit stornieren' }));
     const blase = await screen.findByRole('tooltip');
@@ -1086,7 +1132,7 @@ describe('EinheitDetailPage · Stornieren (LLH-1881)', () => {
     return p;
   }
 
-  it('storniert über den eigenen Weg und führt zurück zur Gliederung', async () => {
+  it('storniert über den eigenen Weg und führt zurück zur Tafel', async () => {
     let storniert = false;
     let geloescht = false;
     zeige(
@@ -1103,7 +1149,7 @@ describe('EinheitDetailPage · Stornieren (LLH-1881)', () => {
 
     await waitFor(() => expect(storniert).toBe(true));
     expect(geloescht).toBe(false);
-    expect(await screen.findByText('Gliederung')).toBeInTheDocument();
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
   });
 
   it('abgelehnt: der Grund des Servers steht im Paneel, die Seite bleibt, kein Toast', async () => {
@@ -1157,6 +1203,7 @@ describe('EinheitDetailPage · Fehler am Ort (D13)', () => {
 
   it('Kopfzeile abgelehnt: der Grund steht an der Zeile, die Eingabe bleibt, kein Toast', async () => {
     zeige(http.patch('/api/incidents/1/units/10', abgelehnt('Name bereits vergeben', 422)));
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Name bearbeiten' }));
     const feld = screen.getByRole('textbox', { name: 'Name' });
     await userEvent.clear(feld);
@@ -1188,7 +1235,10 @@ describe('EinheitDetailPage · Fehler am Ort (D13)', () => {
     expect(await within(paneel(BESATZUNG)).findByRole('alert')).toHaveTextContent(
       'Person ist einer anderen Einheit zugeordnet',
     );
-    expect(within(paneel('Material')).queryByRole('alert')).toBeNull();
+    // Der Grund steht nur am Paneel, nicht bei den Personen rechts (LLH-2542).
+    expect(
+      within(screen.getByRole('complementary', { name: 'Personen' })).queryByRole('alert'),
+    ).toBeNull();
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
 
     await waehleAus(container, 'Person zuordnen …', 'Otto Frei');
@@ -1266,17 +1316,22 @@ describe('EinheitDetailPage · Fehler am Ort (D13)', () => {
       { route: '/einsaetze/1/einheiten/10' },
     );
     await screen.findByRole('heading', { name: '1. Zug', level: 1 });
-    await userEvent.click(screen.getByRole('button', { name: 'Funkrufname eintragen' }));
+    await reiter('Angaben');
+    await userEvent.click(await screen.findByRole('button', { name: 'Funkrufname eintragen' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Funkrufname' }), 'Heros{Enter}');
-    await waehleAus(container, 'Person zuordnen …', 'Erika Frei');
     await within(paneel('Kopfdaten')).findByRole('alert');
+    await reiter('Besatzung');
+    await waehleAus(container, 'Person zuordnen …', 'Erika Frei');
     await within(paneel(BESATZUNG)).findByRole('alert');
 
     await userEvent.click(screen.getByRole('button', { name: 'Zur zweiten Einheit' }));
     await screen.findByRole('heading', { name: '2. Zug', level: 1 });
-    expect(within(paneel('Kopfdaten')).queryByRole('alert')).toBeNull();
-    expect(within(paneel('Kopfdaten')).queryByRole('textbox')).toBeNull();
     expect(within(paneel(BESATZUNG)).queryByRole('alert')).toBeNull();
+    await reiter('Angaben');
+    expect(
+      within(await screen.findByRole('region', { name: 'Kopfdaten' })).queryByRole('alert'),
+    ).toBeNull();
+    expect(within(paneel('Kopfdaten')).queryByRole('textbox')).toBeNull();
   });
 
   /**
@@ -1325,8 +1380,12 @@ describe('EinheitDetailPage · Fehler am Ort (D13)', () => {
       await within(zeileVon('Max Mustermann')).findByText('Person ist nicht disponiert'),
     ).toHaveAttribute('data-fehler');
     expect(zeileVon('Uwe Unter').querySelector('[data-fehler]')).toBeNull();
-    expect(within(paneel('Kopfdaten')).queryByRole('alert')).toBeNull();
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
+    await reiter('Angaben');
+    expect(
+      within(await screen.findByRole('region', { name: 'Kopfdaten' })).queryByRole('alert'),
+    ).toBeNull();
+    await reiter('Besatzung');
 
     await waehleImMenue('Max Mustermann', 'Als Einheitsführer');
     await waitFor(() =>
@@ -1346,15 +1405,16 @@ describe('EinheitDetailPage · Fehler am Ort (D13)', () => {
     );
     await screen.findByText('FW 1/44-1');
     await waehleImFahrzeugMenue('FW 1/44-1', 'Aus Einheit lösen');
-    await userEvent.click(
-      within(zeileVon('Tragkraftspritze')).getByRole('button', {
-        name: 'Tragkraftspritze aus Einheit lösen',
-      }),
-    );
-
     expect(
       await within(zeileVon('FW 1/44-1')).findByText('Fahrzeug ist im Einsatz gebunden'),
     ).toHaveAttribute('data-fehler');
+
+    await reiter('Material');
+    await userEvent.click(
+      within(await waitFor(() => zeileVon('Tragkraftspritze'))).getByRole('button', {
+        name: 'Tragkraftspritze aus Einheit lösen',
+      }),
+    );
     expect(
       await within(zeileVon('Tragkraftspritze')).findByText('Material ist verliehen'),
     ).toHaveAttribute('data-fehler');
@@ -1427,6 +1487,7 @@ describe('EinheitDetailPage — Zeitachse (LFH-552)', () => {
         }),
       ),
     );
+    await reiter('Zeitachse');
     const zeitachse = await screen.findByRole('region', { name: 'Zeitachse' });
     await waitFor(() =>
       expect(zeitachse.querySelectorAll('[data-lfh="zeitachse-ereignis"]')).toHaveLength(1),
@@ -1438,6 +1499,7 @@ describe('EinheitDetailPage — Zeitachse (LFH-552)', () => {
   it('Leserolle: Grund genannt, Nachtragen gesperrt sichtbar', async () => {
     server.use(...handlers('beobachter'));
     rendere();
+    await reiter('Zeitachse');
     const zeitachse = await screen.findByRole('region', { name: 'Zeitachse' });
     expect(within(zeitachse).getByRole('button', { name: 'Nachtragen' })).toBeDisabled();
     expect(zeitachse).toHaveTextContent(/Schreibrecht/);
@@ -1462,6 +1524,7 @@ describe('EinheitDetailPage · Übernahme einer unangemeldeten Einheit (LLH-1075
   it('Beobachter: nur das Kennzeichen, keine Knöpfe', async () => {
     server.use(offen(), ...handlers('beobachter'));
     rendere();
+    await reiter('Angaben');
     await screen.findByRole('heading', { name: '1. Zug', level: 1 });
     expect(screen.getByText('nicht übernommen')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Übernahme' })).toBeNull();
@@ -1501,7 +1564,7 @@ describe('EinheitDetailPage · Übernahme einer unangemeldeten Einheit (LLH-1075
     expect(within(paneel).queryByRole('button', { name: 'Abweisen' })).toBeNull();
   });
 
-  it('nach dem Abweisen die Gliederung', async () => {
+  it('nach dem Abweisen die Tafel', async () => {
     let abgewiesen = false;
     zeige(
       offen(),
@@ -1515,7 +1578,7 @@ describe('EinheitDetailPage · Übernahme einer unangemeldeten Einheit (LLH-1075
     const blase = await screen.findByRole('tooltip');
     await userEvent.click(within(blase).getByRole('button', { name: 'Abweisen' }));
     await waitFor(() => expect(abgewiesen).toBe(true));
-    expect(await screen.findByText('Gliederung')).toBeInTheDocument();
+    expect(await screen.findByText('Tafel')).toBeInTheDocument();
   });
 
   it('eine übernommene Einheit trägt kein Paneel', async () => {
@@ -1564,6 +1627,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
       ...handlers(),
     );
     rendereMitBoard();
+    await reiter('Angaben');
     const paneel = await screen.findByRole('region', { name: 'Übernahme stornieren' });
     await userEvent.click(within(paneel).getByRole('button', { name: 'Übernahme stornieren' }));
     const blase = await screen.findByRole('tooltip');
@@ -1574,6 +1638,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
 
   it('ohne Herkunft kein Paneel', async () => {
     zeige(aus(null));
+    await reiter('Angaben');
     await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     expect(screen.queryByRole('region', { name: 'Übernahme stornieren' })).toBeNull();
   });
@@ -1585,6 +1650,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
         HttpResponse.json(freigabenFixture({ nachforderungen: { zugriff: false } })),
       ),
     );
+    await reiter('Angaben');
     await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     expect(screen.queryByRole('region', { name: 'Übernahme stornieren' })).toBeNull();
   });
@@ -1592,12 +1658,14 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
   it('bucht der Storno aus einem Raum aus, nur mit Schreibrecht dort (LLH-2525)', async () => {
     const ohneRaum = ['module:einheiten:write', 'module:nachforderungen:write'];
     zeige(aus(4, true), mitRechten(ohneRaum));
+    await reiter('Angaben');
     await screen.findByRole('region', { name: 'Einheit auflösen oder stornieren' });
     expect(screen.queryByRole('region', { name: 'Übernahme stornieren' })).toBeNull();
   });
 
   it('bucht der Storno nicht aus einem Raum aus, genügt Einheiten (LLH-2525)', async () => {
     zeige(aus(4, false), mitRechten(['module:einheiten:write', 'module:nachforderungen:write']));
+    await reiter('Angaben');
     expect(await screen.findByRole('region', { name: 'Übernahme stornieren' })).toBeInTheDocument();
   });
 
@@ -1610,6 +1678,7 @@ describe('EinheitDetailPage · Übernahme stornieren (LLH-1388)', () => {
         'module:bereitstellungsraeume:write',
       ]),
     );
+    await reiter('Angaben');
     expect(await screen.findByRole('region', { name: 'Übernahme stornieren' })).toBeInTheDocument();
   });
 
@@ -1661,6 +1730,7 @@ describe('EinheitDetailPage · Feld-CAS und Vermerk (LLH-1831, LLH-1834)', () =>
   it('Bemerkung: Altwert geht mit; veraltet fragt die Seite mit Wert und Wer', async () => {
     const cas = casServer({ ...einheiten[0], bemerkung: 'Tor 3' });
     zeige(cas.liste, cas.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Bemerkung bearbeiten' }));
     cas.fremdAendern({
       bemerkung: 'Tor 5',
@@ -1684,6 +1754,7 @@ describe('EinheitDetailPage · Feld-CAS und Vermerk (LLH-1831, LLH-1834)', () =>
       '/api/incidents/1/units/10/position',
     );
     zeige(cas.liste, cas.handler);
+    await reiter('Angaben');
     await userEvent.click(await screen.findByRole('button', { name: 'Organisation eintragen' }));
     cas.fremdAendern({ tz_organisation: 'feuerwehr' });
     await userEvent.click(screen.getByRole('combobox', { name: 'Organisation' }));
@@ -1712,6 +1783,7 @@ describe('EinheitDetailPage · Feld-CAS und Vermerk (LLH-1831, LLH-1834)', () =>
       },
     });
     zeige(cas.liste, cas.handler);
+    await reiter('Angaben');
     const kopf = within(await screen.findByRole('region', { name: 'Kopfdaten' }));
     expect(await kopf.findByText(/^Zuletzt geändert von Anna, /)).toBeInTheDocument();
     expect(kopf.getByText(/^Geändert von Bert, /)).toBeInTheDocument();

@@ -29,6 +29,7 @@ import GeraeteLayout, {
   GeraetNachschub,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
+  GeraetMaterialWeitergeben,
   GeraetStart,
   GeraetMonitor,
   GeraetStelle,
@@ -381,6 +382,8 @@ export const appRouten = createRoutesFromElements(
               <Route path="meldungen" element={<GeraetMeldungen />} />
               {/* Nachschub und Ausfall an die Einsatzleitung (LLH-2538), neben den Postenseiten. */}
               <Route path="material/nachschub" element={<GeraetNachschub />} />
+              {/* Weitergeben an eine Einheit im Raum (LLH-2537), nur am BR-Gerät. */}
+              <Route path="material/:emId/weitergeben" element={<GeraetMaterialWeitergeben />} />
               <Route path="verpflegung" element={<GeraetVerpflegung />} />
               {/* Ausgabeansicht je Zeitfenster (LLH-1032); die Startseite bleibt die Liste. */}
               <Route

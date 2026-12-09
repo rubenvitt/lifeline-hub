@@ -56,6 +56,11 @@ export type GeraetFaehigkeit =
    */
   | 'br-material'
   /**
+   * Material des eigenen Raums an eine Einheit im Raum weitergeben (LLH-2537): eigener Eintrag
+   * `…/material/{em_id}/pass-on` in der Routenliste, Quelle fremd 404, Ziel außerhalb 403.
+   */
+  | 'br-material-weitergeben'
+  /**
    * Kräfte aus dem Raum abrufen und einen Abruf zurücknehmen (LLH-1085): eine Entscheidung der
    * Führung, kein Gerät (Routenliste ohne `…/abruf`). Das Ausrücken bucht das Gerät als Austritt.
    */
@@ -92,6 +97,7 @@ export function geraetDarf(geraet: GeraetAnzeige | null, faehigkeit: GeraetFaehi
       return geraet.ansicht === 'uhs-tablet' || geraet.ansicht === 'uhs-laptop';
     case 'br-eintreffen':
     case 'br-material':
+    case 'br-material-weitergeben':
       return geraet.ansicht === 'bereitstellungsraum';
     case 'nachschub-melden':
       return (

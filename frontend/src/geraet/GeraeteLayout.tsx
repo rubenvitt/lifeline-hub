@@ -55,6 +55,7 @@ import { rahmenFarben } from '../theme/tokens';
 import { SeitenLeer } from '../components/SeitenZustand';
 import AufnahmePage from '../pages/personen/AufnahmePage';
 import BrDetailPage from '../pages/bereitstellungsraum/BrDetailPage';
+import MaterialWeitergebenSeite from './material/MaterialWeitergebenSeite';
 import UhsDetailPage from '../pages/uhs/UhsDetailPage';
 import VerpflegungPage from '../pages/VerpflegungPage';
 import AusgabeAnsicht from '../verpflegung/AusgabeAnsicht';
@@ -253,6 +254,13 @@ export function GeraetVerpflegungAusgabe() {
   const { geraet } = useAuth();
   if (!geraet || geraet.ansicht !== 'verpflegung') return <GeraetStart />;
   return <AusgabeAnsicht />;
+}
+
+/** „Weitergeben“ eines Postens an eine Einheit im Raum (LLH-2537): nur am BR-Gerät. */
+export function GeraetMaterialWeitergeben() {
+  const { geraet } = useAuth();
+  if (!geraet || !geraetDarf(geraet, 'br-material-weitergeben')) return <GeraetStart />;
+  return <MaterialWeitergebenSeite />;
 }
 
 /** Bereich „UHS“ nur für die Ansicht, die Material und Dateien ihrer UHS führt (UHS-Laptop). */

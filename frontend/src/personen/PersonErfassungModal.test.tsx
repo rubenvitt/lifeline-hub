@@ -11,6 +11,7 @@ import PersonErfassungModal, {
   type ErfassungsModus,
 } from './PersonErfassungModal';
 import { bestaetigeVerwerfen } from '../test/verwerfen';
+import type { MaskenVorbelegung } from './personBefehl';
 
 /**
  * Unit-Netz für die Erfassungsmaske der Betroffenen: was die Hülle zusichert (Fokus, Enter,
@@ -24,6 +25,7 @@ function zeige(
     onErfassen?: Mock;
     einsatzId?: number;
     ausMeldung?: AusMeldung;
+    vorbelegung?: MaskenVorbelegung;
   } = {},
 ) {
   const onErfassen: Mock = opts.onErfassen ?? vi.fn().mockResolvedValue(undefined);
@@ -38,6 +40,7 @@ function zeige(
       onFertig={onFertig}
       onCancel={onCancel}
       ausMeldung={opts.ausMeldung}
+      vorbelegung={opts.vorbelegung}
     />,
   );
   return { ...ansicht, onErfassen, onFertig, onCancel };
@@ -338,6 +341,40 @@ describe('PersonErfassungModal — Zustand, Koordinate, vermisst seit (LFH-613)'
     // Ortszeit 08:00 → UTC; gegen den absoluten Zeitpunkt geprüft, nicht gegen sich selbst.
     const erwartet = new Date(2026, 8, 22, 8, 0, 0).toISOString().slice(0, 19).replace('T', ' ');
     expect(onErfassen.mock.calls[0][0]).toMatchObject({ name: 'Müller', vermisst_seit: erwartet });
+  });
+});
+
+/**
+ * „Maske“ aus der Kurzeingabe (LLH-2420 B5, LLH-2302): ein vorbelegter Wert unter „Weitere
+ * Angaben“ geht nur mit, wenn das Feld eingehängt ist (antd sendet nur eingehängte Felder). Die
+ * Maske öffnet den Bereich deshalb, wenn dort etwas vorbelegt ist.
+ */
+describe('PersonErfassungModal — Vorbelegung aus der Kurzeingabe', () => {
+  it('„Vermisst melden“ schickt das vorbelegte Alter mit', async () => {
+    const { onErfassen } = zeige({
+      modus: 'vermisst',
+      vorbelegung: { name: 'Bauer', geschlecht: 'maennlich', alter_geschaetzt: 50 },
+    });
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Bauer'));
+    expect(screen.getByRole('button', { name: /Weitere Angaben/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+    expect(onErfassen.mock.calls[0][0]).toEqual({
+      name: 'Bauer',
+      geschlecht: 'maennlich',
+      alter_geschaetzt: 50,
+    });
+  });
+
+  it('„Betroffene erfassen“ schickt den vorbelegten Namen mit', async () => {
+    const { onErfassen } = zeige({ vorbelegung: { name: 'Kowalski', vorname: 'Anna' } });
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Kowalski'));
+    await userEvent.click(screen.getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() => expect(onErfassen).toHaveBeenCalledTimes(1));
+    expect(onErfassen.mock.calls[0][0]).toEqual({ name: 'Kowalski', vorname: 'Anna' });
   });
 });
 

@@ -307,7 +307,7 @@ test('Ziehen: Einheit auf die Schiene, Tabelle und Detailseite im zweiten Kontex
     const strom2 = detail.waitForResponse(
       (r) => r.url().endsWith(`/api/incidents/${einsatzId}/live`) && r.status() === 200,
     );
-    await detail.goto(`/einsaetze/${einsatzId}/einheiten/${n.zug}`);
+    await detail.goto(`/einsaetze/${einsatzId}/einheiten/${n.zug}?reiter=angaben`);
     await strom2;
     // Seit LLH-1036 stehen die Sprechgruppen an ihrer Zeile im Paneel „Funk“ (LLH-1134: Telefon
     // getrennt), je Betriebsart wie im Abschnittsdetail („TMO BN_BOS · DMO …“).
