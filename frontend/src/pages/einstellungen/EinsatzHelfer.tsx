@@ -55,7 +55,8 @@ import type {
 } from '../../api/types';
 import { helferAdresse } from '../../routing/deeplinks';
 import { verbindungsVerweis } from '../../components/verbindungen';
-import { istSpiegel } from '../../einsatz/schreibrecht';
+import { darfZielmodulSchreiben, istSpiegel } from '../../einsatz/schreibrecht';
+import { useModulFreigaben } from '../../einsatz/useSprungSperre';
 import { positionsAlter } from '../lagekarte/positionsAlter';
 import { codeGruppiert, endeFehler, verlaengernVorbelegung } from './geraeteKern';
 import {
@@ -67,6 +68,7 @@ import {
   helferGruppe,
   sortHelfer,
   teileAlleBestaetigen,
+  zielModul,
   zielText,
   type HelferGruppe,
 } from './helferKern';
@@ -130,6 +132,22 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
   // (`darfLeitungsaktion`), die Prüfung hier hält es für die Zeilen fest.
   const spiegel = istSpiegel(einsatz);
   const darf = darfRecht && !spiegel;
+  /*
+   * „Alle bestätigen“ nimmt jede Person als Kraft auf: der Server fordert dazu das Schreibrecht
+   * in Personal und für den Platz am Ziel das in Einheiten bzw. Fahrzeugen (LLH-2525, `helfer.rs`
+   * `bestaetigen`). Ohne Personal fehlt der Knopf; wessen Ziel das Recht fehlt, wartet weiter
+   * und geht durch den Dialog. Ein Fahrzeug kann zu einer Einheit gehören, dann fordert der
+   * Server auch Einheiten; die Liste kennt die Einheit nicht, also verlangt sie hier beides, und
+   * nur der Dialog (der das Fahrzeug lädt) lässt es ohne Einheiten zu.
+   */
+  const freigaben = useModulFreigaben(einsatzId);
+  const darfAlleBestaetigen = darf && darfZielmodulSchreiben(einsatz, 'personal', freigaben);
+  const zielErlaubt = (h: HelferAnzeige) => {
+    const platz = zielModul(h.target);
+    if (platz == null) return true;
+    if (!darfZielmodulSchreiben(einsatz, platz, freigaben)) return false;
+    return platz !== 'fahrzeuge' || darfZielmodulSchreiben(einsatz, 'einheiten', freigaben);
+  };
   const qc = useQueryClient();
   const { message, modal } = App.useApp();
   const { token, rollen } = useRollen();
@@ -228,7 +246,11 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
         queryFn: () => listeEinsatzPersonal(einsatzId),
         staleTime: 0,
       });
-      const { senden, namensgleich } = teileAlleBestaetigen(v.wartende, kraefte);
+      const ohneZielrecht = v.wartende.filter((h) => !zielErlaubt(h));
+      const { senden, namensgleich } = teileAlleBestaetigen(
+        v.wartende.filter(zielErlaubt),
+        kraefte,
+      );
       return senden.reduce<Promise<AlleBestaetigt>>(
         (bisher, h) =>
           bisher.then((stand) =>
@@ -237,7 +259,10 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
               () => ({ ...stand, nicht: [...stand.nicht, h.id] }),
             ),
           ),
-        Promise.resolve({ bestaetigt: 0, nicht: namensgleich.map((h) => h.id) }),
+        Promise.resolve({
+          bestaetigt: 0,
+          nicht: [...ohneZielrecht, ...namensgleich].map((h) => h.id),
+        }),
       );
     },
     onSuccess: (e) => {
@@ -450,7 +475,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
           <Textstufe stufe="monoFein" ton="schwach">
             {eintraege.length}
           </Textstufe>
-          {g === 'wartet' && darf && eintraege.length >= 2 && uebersicht && (
+          {g === 'wartet' && darfAlleBestaetigen && eintraege.length >= 2 && uebersicht && (
             <Button
               style={{ marginInlineStart: 'auto' }}
               loading={alleBestaetigen.isPending}
@@ -736,6 +761,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
 
       <HelferBestaetigenDialog
         einsatzId={einsatzId}
+        einsatz={einsatz}
         helfer={bestaetigenFuer}
         onSchliessen={() => setBestaetigenFuer(null)}
       />

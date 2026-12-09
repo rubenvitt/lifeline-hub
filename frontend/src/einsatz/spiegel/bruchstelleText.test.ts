@@ -3,6 +3,7 @@ import {
   bruchArtWort,
   bruchFolgenText,
   bruchKetteText,
+  bruchModul,
   bruchOffenText,
   bruchStellbar,
 } from './bruchstelleText';
@@ -56,5 +57,14 @@ describe('Nicht übernommene Erfassungen (LLH-1646)', () => {
         { grund: 'Bezug noch nicht beim Führer.' },
       ]),
     ).toBe('2 nicht gestellt: Bezug noch nicht beim Führer.');
+  });
+});
+
+describe('bruchModul (LLH-2525)', () => {
+  it('folgt `modul_des_antrags` des Servers: Meldung, ETB, sonst Personen', () => {
+    expect(bruchModul('meldung')).toBe('meldungen');
+    expect(bruchModul('etb')).toBe('etb');
+    expect(bruchModul('person')).toBe('personen');
+    expect(bruchModul('sichtung')).toBe('personen');
   });
 });

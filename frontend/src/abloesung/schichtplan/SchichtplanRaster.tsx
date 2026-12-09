@@ -157,7 +157,8 @@ const AMPEL_TON: Record<Ampel, StatusTon> = {
   'ohne-soll': 'neutral',
 };
 
-const PRUEFUNG_TEXT: Record<Exclude<ZugPruefung, 'ok' | 'unveraendert'>, string> = {
+// „gesperrt“ nennt den Grund der Zielzeile (`RasterZeile.gesperrt`, LLH-2525).
+const PRUEFUNG_TEXT: Record<Exclude<ZugPruefung, 'ok' | 'unveraendert' | 'gesperrt'>, string> = {
   'zu-kurz': 'unter 10 min',
   ueberschneidung: 'überschneidet',
   'keine-zeile': 'kein Posten',
@@ -471,6 +472,8 @@ export default function SchichtplanRaster({
             const eigene = bloecke.filter(
               (b) => b.zeile === z.schluessel && b.bis > spanne.von && b.von < spanne.bis,
             );
+            // Ohne Schreibrecht im Modul des Postens nur Antippen (LLH-2525).
+            const zeileSchreibbar = darfSchreiben && z.gesperrt == null;
             return (
               <Fragment key={z.schluessel}>
                 {kopf && (
@@ -516,7 +519,8 @@ export default function SchichtplanRaster({
                     onPointerDown={(e) => {
                       if (e.target !== e.currentTarget) return;
                       // Den Posten gibt es nicht mehr; die Schleuse hält nur seine Zeile (LLH-1604).
-                      if (z.entfallen) return;
+                      // In einer gesperrten Zeile wird nichts angelegt (LLH-2525).
+                      if (z.entfallen || z.gesperrt != null) return;
                       starte(
                         e,
                         { art: 'anlegen', zeile: z.schluessel, start: zeitAmZeiger(e.clientX) },
@@ -527,7 +531,7 @@ export default function SchichtplanRaster({
                       position: 'relative',
                       width: zeitBreite,
                       height: zeilenHoehe,
-                      cursor: darfSchreiben && !z.entfallen ? 'crosshair' : undefined,
+                      cursor: zeileSchreibbar && !z.entfallen ? 'crosshair' : undefined,
                       backgroundImage: marken.length
                         ? `linear-gradient(to right, ${rollen.rasterLinie} 1px, transparent 1px)`
                         : undefined,
@@ -547,18 +551,20 @@ export default function SchichtplanRaster({
                           zeileTitel={z.titel}
                           links={x(Math.max(b.von, spanne.von))}
                           breite={breite}
-                          kanten={darfSchreiben ? griffKanten(b, spanne, breite) : KEINE_KANTEN}
+                          kanten={zeileSchreibbar ? griffKanten(b, spanne, breite) : KEINE_KANTEN}
                           hoehe={zeilenHoehe}
                           laeuft={jetzt != null && b.von <= jetzt && jetzt < b.bis}
                           gezogen={gezogenerBlock === b.id}
-                          darfSchreiben={darfSchreiben}
-                          personenZiel={personenZiel}
+                          darfSchreiben={zeileSchreibbar}
+                          personenZiel={personenZiel && z.gesperrt == null}
                           formatZeit={formatZeit}
                           formatZeitraum={formatZeitraum}
                           kontext={
                             blockMenue ? kontextAusloeser<HTMLButtonElement>(b.id) : undefined
                           }
                           onDruck={(e, art) => {
+                            // Ein Block einer gesperrten Zeile wird nur geöffnet (LLH-2525).
+                            if (z.gesperrt != null) return;
                             const zeit = zeitAmZeiger(e.clientX);
                             const zug: Zug =
                               art === 'verschieben'
@@ -606,9 +612,11 @@ export default function SchichtplanRaster({
                       >
                         {formatZeitraum(schatten.stand.von, schatten.stand.bis)}
                         {schatten.kopie ? ' · Kopie' : ''}
-                        {schatten.pruefung !== 'ok' && schatten.pruefung !== 'unveraendert'
-                          ? ` · ${PRUEFUNG_TEXT[schatten.pruefung]}`
-                          : ''}
+                        {schatten.pruefung === 'gesperrt'
+                          ? ` · ${z.gesperrt ?? ''}`
+                          : schatten.pruefung !== 'ok' && schatten.pruefung !== 'unveraendert'
+                            ? ` · ${PRUEFUNG_TEXT[schatten.pruefung]}`
+                            : ''}
                       </div>
                     )}
                   </div>

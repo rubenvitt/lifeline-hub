@@ -330,21 +330,24 @@ pub mod code {
         LagebildLink,
         /// Antrag eines Helfergeräts mit dem Org-QR (`POST /api/helper-devices/enroll`).
         HelferGeraet,
+        /// Upload eines Externen über den QR-Code des Dokumenten-Eingangs (LLH-2292, ADR-0173).
+        DokumentEingang,
     }
 
     impl Weg {
         /// Alle Wege, in der Reihenfolge ihrer Tabellen.
-        pub const ALLE: [Weg; 6] = [
+        pub const ALLE: [Weg; 7] = [
             Weg::GeraetKoppeln,
             Weg::HelferEinladung,
             Weg::InstanzKoppeln,
             Weg::AppCode,
             Weg::LagebildLink,
             Weg::HelferGeraet,
+            Weg::DokumentEingang,
         ];
     }
 
-    static FEHLVERSUCHE: LazyLock<[Mutex<Tabelle>; 6]> =
+    static FEHLVERSUCHE: LazyLock<[Mutex<Tabelle>; 7]> =
         LazyLock::new(|| std::array::from_fn(|_| Mutex::new(Tabelle::default())));
 
     fn tabelle(weg: Weg) -> std::sync::MutexGuard<'static, Tabelle> {

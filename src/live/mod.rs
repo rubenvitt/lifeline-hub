@@ -53,6 +53,9 @@ wire_enum! {
         /// Kommunikationsplan und Fernmeldeskizze des Moduls Fernmeldewesen (LLH-1180).
         Fernmeldewesen => "fernmeldewesen",
         Dokument => "dokument",
+        /// Eingang, Übernahme und Verwerfen im Dokumenten-Eingang (LLH-2292). Nutzlast nur die
+        /// Einsatzkennung; eine Übernahme meldet zusätzlich `dokument`.
+        DokumentEingang => "dokument_eingang",
         Abloesung => "abloesung",
         Betreuung => "betreuung",
         /// Evakuierungsbezirke und ihre Standmeldungen (LLH-1034).
@@ -186,6 +189,8 @@ impl LiveEvent {
             // frischt für Leser ohne Abschnittsrecht dieses Ereignis auf (LLH-1501,
             // `routes::einsatzabschnitt::sse_namens_traeger`), nicht ein zweiter Key hier.
             LiveEvent::Dokument => &["dokumente"],
+            // Nur `dokumente`: der Eingang liegt hinter `EinsatzErfassungsfreigabe<Dokumente>`.
+            LiveEvent::DokumentEingang => &["dokumente"],
             // Nur `abloesung`: Schichten sind Datenobjekte des Ablösungsmoduls. Der
             // Scheduler-Hinweis zu einer Ablösungsfrist geht über DIESES Event statt über
             // `erinnerung` — so erreicht er Ablösungs-Leser, ohne dass sie alle Erinnerungen
@@ -1700,6 +1705,7 @@ mod tests {
             (LiveEvent::Lagebesprechung, &["lagebesprechung"]),
             (LiveEvent::Fernmeldewesen, &["fernmeldewesen"]),
             (LiveEvent::Dokument, &["dokumente"]),
+            (LiveEvent::DokumentEingang, &["dokumente"]),
             (LiveEvent::Abloesung, &["abloesung"]),
             // Empfängerliste der Verpflegung (LLH-1295, design.md D4).
             (LiveEvent::Betreuung, &["betreuung", "verpflegung"]),

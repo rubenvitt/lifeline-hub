@@ -28,6 +28,9 @@ import { listePersonal, POSITION_LABELS } from '../../api/personal';
 import { listeQualifikationen } from '../../api/qualifikationen';
 import { PERSONAL_ADHOC_TEXT_MAX } from '../../api/eingabegrenzen';
 import { einsatzKeys, globalKeys } from '../../api/queryKeys';
+import { zielmodulGrund } from '../../components/nurAnsicht';
+import type { EinsatzSchreibkontext } from '../../einsatz/schreibrecht';
+import { useModulFreigaben } from '../../einsatz/useSprungSperre';
 import type {
   EinsatzPersonal,
   HelferAnzeige,
@@ -43,6 +46,7 @@ import {
   kraftVorgabe,
   namensTreffer,
   suggestPerson,
+  zielModul,
   zielSchluessel,
   zielText,
   type KraftWahl,
@@ -94,8 +98,16 @@ const STAERKE_OPTIONEN: readonly SegmentOption<StaerkePosition>[] = (
   ['fuehrer', 'unterfuehrer', 'mannschaft'] as const
 ).map((p) => ({ wert: p, label: POSITION_LABELS[p] }));
 
+/** Ein Ziel der Wahl; ein Fahrzeug nennt seine Einheit (sie bekommt die neue Kraft mit). */
+type ZielEintrag = HelferZiel & { einheit_id?: number | null };
+
+/** Die Wahlen, die eine neue Kraft anlegen: Personal schreiben, dazu der Platz am Ziel. */
+const NEUE_KRAFT: readonly KraftWahl[] = ['aufnehmen', 'stammdaten'];
+
 interface Props {
   einsatzId: number;
+  /** Rechte und Status: eine neue Kraft fordert am Server Rechte in den Zielmodulen (LLH-2525). */
+  einsatz: EinsatzSchreibkontext;
   /** Der Helfer, für den der Dialog offen ist; `null` = zu. */
   helfer: HelferAnzeige | null;
   onSchliessen: () => void;
@@ -126,7 +138,12 @@ interface Sitzung {
  * des zuletzt gezeigten Helfers gegen neue `initialValues`. Nach dem Schließen bleibt der letzte
  * Helfer stehen, damit der Dialog ausblenden kann.
  */
-export default function HelferBestaetigenDialog({ einsatzId, helfer, onSchliessen }: Props) {
+export default function HelferBestaetigenDialog({
+  einsatzId,
+  einsatz,
+  helfer,
+  onSchliessen,
+}: Props) {
   const [sitzung, setSitzung] = useState<Sitzung | null>(null);
   if (helfer && (!sitzung || !sitzung.offen || sitzung.helfer.id !== helfer.id)) {
     setSitzung({ nr: (sitzung?.nr ?? 0) + 1, helfer, offen: true });
@@ -140,6 +157,7 @@ export default function HelferBestaetigenDialog({ einsatzId, helfer, onSchliesse
     <BestaetigenDialog
       key={sitzung.nr}
       einsatzId={einsatzId}
+      einsatz={einsatz}
       helfer={sitzung.helfer}
       offen={sitzung.offen && helfer != null}
       onSchliessen={onSchliessen}
@@ -149,11 +167,13 @@ export default function HelferBestaetigenDialog({ einsatzId, helfer, onSchliesse
 
 function BestaetigenDialog({
   einsatzId,
+  einsatz,
   helfer,
   offen,
   onSchliessen,
 }: {
   einsatzId: number;
+  einsatz: EinsatzSchreibkontext;
   helfer: HelferAnzeige;
   offen: boolean;
   onSchliessen: () => void;
@@ -175,7 +195,25 @@ function BestaetigenDialog({
   const kraftFeld = Form.useWatch('kraft', form);
   const gewaehlt = Form.useWatch('ziel', form);
   const ortungsgeraet = Form.useWatch('is_tracker', form) === true;
-  const kraft = kraftFeld ?? kraftVorgabe(h);
+  /*
+   * Eine neue Kraft („Als Kraft aufnehmen“, „Aus Stammdaten“) fordert am Server das Schreibrecht
+   * in Personal und für ihren Platz am Ziel das in Einheiten bzw. Fahrzeugen, beim Fahrzeug mit
+   * Einheit auch dort (LLH-2525, `helfer.rs` `bestaetigen`). Ohne es stehen beide Wahlen gesperrt
+   * mit Grund; „Vorhandene Kraft“ und „Keine“ bleiben, und die Vorwahl ist „Keine“.
+   */
+  const freigaben = useModulFreigaben(einsatzId);
+  const neueKraftGrundFuer = (z: ZielEintrag | null | undefined): string | undefined => {
+    const platz = zielModul(z);
+    return (
+      zielmodulGrund(einsatz, 'personal', freigaben) ??
+      (platz ? zielmodulGrund(einsatz, platz, freigaben) : undefined) ??
+      (z?.einheit_id != null ? zielmodulGrund(einsatz, 'einheiten', freigaben) : undefined)
+    );
+  };
+  const vorgabe = kraftVorgabe(h);
+  const kraftStart: KraftWahl =
+    NEUE_KRAFT.includes(vorgabe) && neueKraftGrundFuer(h.target) ? 'keine' : vorgabe;
+  const kraft = kraftFeld ?? kraftStart;
 
   // Dieselbe Übersicht wie die Liste (Cache): Ortung der Organisation, Halter der Ortungsgeräte.
   const helferQ = useQuery({
@@ -190,11 +228,16 @@ function BestaetigenDialog({
         listeEinheiten(einsatzId),
         listeEinsatzFahrzeuge(einsatzId),
       ]);
-      const ziele: HelferZiel[] = [
+      const ziele: ZielEintrag[] = [
         ...einheiten.map((e) => ({ kind: 'unit' as const, id: e.id, name: e.name })),
         ...fahrzeuge
           .filter((f) => f.beendet_als == null)
-          .map((f) => ({ kind: 'vehicle' as const, id: f.id, name: f.funkrufname })),
+          .map((f) => ({
+            kind: 'vehicle' as const,
+            id: f.id,
+            name: f.funkrufname,
+            einheit_id: f.einheit_id ?? null,
+          })),
       ];
       return ziele;
     },
@@ -228,14 +271,20 @@ function BestaetigenDialog({
 
   // Wählbare Ziele; das Ziel des Helfers steht immer darin, auch wenn es nicht mehr geladen ist.
   const zielOptionen = (() => {
-    const ziele = [...(zielQ.data ?? [])];
+    const ziele: ZielEintrag[] = [...(zielQ.data ?? [])];
     const eigenes = h.target;
     if (eigenes && !ziele.some((z) => zielSchluessel(z) === zielSchluessel(eigenes))) {
       ziele.unshift(eigenes);
     }
     return ziele;
   })();
-  const ziel = zielOptionen.find((z) => zielSchluessel(z) === gewaehlt) ?? h.target ?? null;
+  const ziel: ZielEintrag | null =
+    zielOptionen.find((z) => zielSchluessel(z) === gewaehlt) ?? h.target ?? null;
+  // Für das Ziel, das jetzt gilt (gewählt oder das des Helfers), wie der Server.
+  const neueKraftGrund = neueKraftGrundFuer(ziel);
+  const kraftOptionen = KRAFT_OPTIONEN.map((o) =>
+    neueKraftGrund && NEUE_KRAFT.includes(o.wert) ? { ...o, gesperrt: neueKraftGrund } : o,
+  );
   const zielFrei = findTracker(liste, ziel, h.id) == null;
   // Ortungsgerät nur mit Wunsch der Kraft, Ortung der Organisation und Ziel (sonst 422).
   const ortungsgeraetWaehlbar =
@@ -391,7 +440,7 @@ function BestaetigenDialog({
       breite={600}
       form={form}
       initialValues={{
-        kraft: kraftVorgabe(h),
+        kraft: kraftStart,
         staerke_position: 'mannschaft',
         person_id: h.person?.id,
         ziel: zielSchluessel(h.target),
@@ -431,10 +480,22 @@ function BestaetigenDialog({
 
         <Stapel abstand="sm">
           <Augenbraue als="h3">Kraft</Augenbraue>
-          <Feld name="kraft" abstand="ohne">
+          <Feld
+            name="kraft"
+            abstand="ohne"
+            // Das Ziel kann sich nach der Wahl ändern: dann sagt das Senden den Grund.
+            rules={[
+              {
+                validator: (_, wahl: KraftWahl) =>
+                  neueKraftGrund && NEUE_KRAFT.includes(wahl)
+                    ? Promise.reject(new Error(neueKraftGrund))
+                    : Promise.resolve(),
+              },
+            ]}
+          >
             <SegmentFeld<KraftWahl>
               beschriftung="Kraft"
-              optionen={KRAFT_OPTIONEN}
+              optionen={kraftOptionen}
               onWahl={(wahl) => {
                 if (wahl !== 'vorhanden' || form.getFieldValue('person_id') != null) return;
                 const vorschlag = suggestPerson(h.display_name, vorhandene);

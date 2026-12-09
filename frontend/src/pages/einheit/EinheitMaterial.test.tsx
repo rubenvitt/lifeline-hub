@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import { freigabenFixture } from '../../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import type { Einheit, EinsatzMaterial, ModulFreigaben } from '../../api/types';
 import { buildEinheitRechte } from './einheitAnsichtKern';
 import EinheitMaterial from './EinheitMaterial';
@@ -84,7 +84,7 @@ function zeige({
     http.get('/api/incidents/1/sectors', () => HttpResponse.json([])),
     http.get('/api/incidents/1/uhs', () => HttpResponse.json([])),
   );
-  const rechte = buildEinheitRechte(darfSchreiben, freigaben);
+  const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatzFixture());
   return renderMitProviders(
     <EinheitMaterial
       einsatzId={1}

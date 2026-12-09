@@ -25,6 +25,8 @@ pub mod demo_daten;
 #[cfg(feature = "dev-seeds")]
 pub mod dev;
 pub mod dokument;
+pub mod dokument_eingang;
+pub mod dokument_eingang_extern;
 pub mod drohne;
 pub mod einheit_typ;
 pub mod einheit_vorlage;

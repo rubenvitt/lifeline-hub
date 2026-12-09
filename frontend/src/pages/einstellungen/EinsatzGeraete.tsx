@@ -42,7 +42,15 @@ import type {
   KopplungAnzeige,
   KopplungMitCode,
 } from '../../api/types';
-import { darfLeitungsaktion, fuehrtHier, hatRecht, istSpiegel } from '../../einsatz/schreibrecht';
+import {
+  darfLeitungsaktion,
+  fuehrtHier,
+  hatRecht,
+  istSpiegel,
+  liegtInRechtegrenze,
+  rechtegrenze,
+} from '../../einsatz/schreibrecht';
+import { useAuth } from '../../auth/AuthContext';
 import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { modulRegistry } from '../../einsatz/modulRegistry';
 import { koppelnAdresse, parseRouteId } from '../../routing/deeplinks';
@@ -81,6 +89,8 @@ export const RECHTE_TEXT = fehlendesRechtGrund('incident:devices');
 
 /** Ohne das Recht auf die Geräte: keine Liste, keine Ansichten. */
 const OHNE_GERAETE: GeraeteUebersicht = { kopplungen: [], sperren: [], ansichten: [] };
+/** Grund an einer Ansicht über der eigenen Rechtegrenze (LLH-2525). */
+export const ANSICHT_UEBER_GRENZE = 'mehr Rechte als die eigenen';
 
 interface AnlegenWerte {
   ansicht?: Funktionsansicht;
@@ -134,6 +144,10 @@ export default function EinsatzGeraete() {
   // Koppeln und Widerrufen schreiben einen ETB-Eintrag; am Spiegel sperrt das die Datenbank
   // (LLH-1492).
   const darfKoppeln = darfLeitungsaktion(daten.einsatz, 'incident:devices');
+  // Eine Ansicht mit mehr Rechten, als man selbst im Einsatz hat, koppelt der Server nicht
+  // (`fordere_innerhalb_rechtegrenze`, LLH-2282); die Oberfläche bietet sie nicht an (LLH-2525).
+  const { benutzer } = useAuth();
+  const grenze = rechtegrenze(daten.einsatz, benutzer);
   const darfHelfer = darfLeitungsaktion(daten.einsatz, 'incident:helpers');
   // Lagebild für Externe (LLH-1496) und Anbindungen (LLH-1638): die Freigabe gilt an dieser
   // Instanz, auch am Spiegel (der ETB-Eintrag geht dort als Antrag); führt eine andere Instanz
@@ -267,6 +281,13 @@ export default function EinsatzGeraete() {
     },
   });
 
+  /** Liegt die Ansicht über der eigenen Rechtegrenze? Eine Ansicht, die die Übersicht nicht
+   *  anbietet (Helfer per Einladung), entscheidet der Server. */
+  const ueberGrenze = (ansicht: Funktionsansicht) => {
+    const auswahl = geraeteQ.data?.ansichten.find((a) => a.ansicht === ansicht);
+    return auswahl != null && !liegtInRechtegrenze(auswahl.rechte, grenze);
+  };
+
   // Auftrag aus „Kopplung läuft ab“: einmal anwenden, dann räumt der Hook den Parameter. Ohne
   // das Recht auf die Geräte gibt es keine Liste: der Auftrag verfällt still, die Sektion nennt ihren Grund.
   const [hervorgehobenId, setHervorgehobenId] = useState<number | null>(null);
@@ -280,7 +301,7 @@ export default function EinsatzGeraete() {
       if (!k) return false;
       setHervorgehobenId(kid);
       setScrollZiel(kid);
-      if (darfKoppeln && !istBeendet(k)) {
+      if (darfKoppeln && !istBeendet(k) && !ueberGrenze(k.ansicht)) {
         verlaengern.reset();
         setVerlaengernFuer(k);
       }
@@ -306,8 +327,13 @@ export default function EinsatzGeraete() {
           istBeendet(k)
             ? []
             : [
-                { key: 'code', icon: <IconSchluessel />, label: 'Neuen Code ausstellen' },
-                { key: 'verlaengern', icon: <IconUhr />, label: 'Verlängern …' },
+                // Neuer Code und Verlängern prüfen die Rechtegrenze wie das Koppeln (LLH-2525).
+                ...(ueberGrenze(k.ansicht)
+                  ? []
+                  : [
+                      { key: 'code', icon: <IconSchluessel />, label: 'Neuen Code ausstellen' },
+                      { key: 'verlaengern', icon: <IconUhr />, label: 'Verlängern …' },
+                    ]),
                 { key: 'widerrufen', icon: <IconKreuz />, label: 'Widerrufen …', gefahr: true },
               ],
         zugaenglicherName: (k) => `Aktionen zu Gerät ${k.anzeigename}`,
@@ -501,10 +527,16 @@ export default function EinsatzGeraete() {
         >
           <Select<Funktionsansicht>
             placeholder="Ansicht wählen"
-            options={ansichten.map(({ ansicht }) => ({
-              value: ansicht,
-              label: ANSICHT_LABEL[ansicht],
-            }))}
+            options={ansichten.map(({ ansicht }) => {
+              const gesperrt = ueberGrenze(ansicht);
+              return {
+                value: ansicht,
+                label: gesperrt
+                  ? `${ANSICHT_LABEL[ansicht]} · ${ANSICHT_UEBER_GRENZE}`
+                  : ANSICHT_LABEL[ansicht],
+                disabled: gesperrt,
+              };
+            })}
           />
         </Feld>
         {stellenFeld && (

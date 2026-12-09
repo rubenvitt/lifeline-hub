@@ -75,6 +75,7 @@ struct Row {
     nicht_uebernommen_seit: Option<String>,
     unangemeldet: bool,
     nachforderung_id: Option<i64>,
+    storno_bucht_aus_raum: bool,
 }
 
 impl Row {
@@ -225,7 +226,9 @@ const SELECT_AUFGELOEST: &str = "\
               AND e.aufgeloest_at IS NULL THEN e.uebernahme_offen_seit END \
              AS nicht_uebernommen_seit, \
            (e.uebernahme_offen_seit IS NOT NULL) AS unangemeldet, \
-           e.nachforderung_id \
+           e.nachforderung_id, \
+           (e.nachforderung_belegung_id IS NOT NULL OR e.nachforderung_am_raum = 1) \
+             AS storno_bucht_aus_raum \
     FROM einsatz_einheit e \
     LEFT JOIN einheit_typ t ON t.id = e.typ_id \
     LEFT JOIN fahrzeug_status hs ON hs.id = e.status_id \
@@ -435,6 +438,7 @@ async fn zu_anzeige_batch(
             nicht_uebernommen_seit: row.nicht_uebernommen_seit,
             unangemeldet: row.unangemeldet,
             nachforderung_id: row.nachforderung_id,
+            storno_bucht_aus_raum: row.storno_bucht_aus_raum,
             letzte_besetzung: None,
             vermerke: vermerke.remove(&row.id).unwrap_or_default(),
         });

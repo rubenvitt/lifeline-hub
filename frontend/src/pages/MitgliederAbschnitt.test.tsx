@@ -327,7 +327,7 @@ describe('MitgliederAbschnitt', () => {
     expect(optionen).toEqual([
       'Einsatzverwaltungschreibt überall, verwaltet Zugriff und Geräte',
       'Führungspersonalschreibt in Modulen, Kopfdaten und Einstellungen',
-      'Mitarbeiterfasst Meldungen, Chat und ETB-Einträge, ändert sonst nichts',
+      'Mitarbeiterfasst Meldungen, Chat, ETB-Einträge und Dateien im Eingang, ändert sonst nichts',
       'Beobachterliest nur',
     ]);
   });

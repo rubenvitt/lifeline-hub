@@ -183,6 +183,13 @@ export const server = setupServer(
    */
   http.get('/api/incidents/:einsatzId/documents', () => HttpResponse.json([])),
   /**
+   * Dokumenten-Eingang — leer, Instanz ohne HTTPS als Default (LLH-2292). Die Dokumente-Seite
+   * fragt ihn für Führung und Mitarbeit ab. Tests mit Eingängen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:einsatzId/document-inbox', () =>
+    HttpResponse.json({ items: [], qr_ready: false }),
+  ),
+  /**
    * Wetter — „kein Ort" als Default (LFH-663). Der Rahmen fragt es für Modulzähler und
    * Unwetterhinweis ab (`einsatz/useModulZaehler.ts`, `wetter/useUnwetterHinweis.ts`); „kein
    * Ort" ist ein echter Serverzustand ohne Zahl und ohne Hinweis. Tests mit Warnungen

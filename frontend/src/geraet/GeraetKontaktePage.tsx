@@ -22,7 +22,7 @@ import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenLeer } from '../components/SeitenZustand';
 import { Paneel, Stapel, Status, monoStil, useRollen } from '../components/instrument';
 import type { StatusTon } from '../components/instrument/statusFlaeche';
-import { darfBeantragen } from '../einsatz/schreibrecht';
+import { darfBeantragen, darfZielmodulBeantragen, hatModulrecht } from '../einsatz/schreibrecht';
 import { IconPersonPlus } from '../icons';
 import { navigationZeigt } from './GeraeteLayout';
 import { neueClientId } from '../offline/clientId';
@@ -127,7 +127,11 @@ export default function GeraetKontaktePage() {
     queryFn: () => ladeModulFreigaben(einsatzId),
     enabled: geraet != null,
   });
-  const ohneMeldungen = !navigationZeigt('meldungen', freigabenQuery.data);
+  // Ohne Freigabe oder ohne Erfassungsrecht in Meldungen nimmt der Server keine RTW-Anforderung
+  // an (LLH-2525, `fordere_zielmodul_erfassen`): es bleibt Funk.
+  const ohneMeldungen =
+    !navigationZeigt('meldungen', freigabenQuery.data) ||
+    !hatModulrecht(einsatzQuery.data, 'meldungen', 'record');
   const meldungenQuery = useQuery({
     queryKey: einsatzKeys.meldungen(einsatzId),
     queryFn: () => listeMeldungen(einsatzId),
@@ -157,6 +161,13 @@ export default function GeraetKontaktePage() {
     [einheitenListe, einheitId, bindungName],
   );
   const uhsZiele: readonly UhsZielAuswahl[] = useMemo(() => uhsQuery.data ?? [], [uhsQuery.data]);
+  // „Zur UHS“ belegt die UHS: ohne Schreibrecht dort fehlt der Ausgang (LLH-2525, Server
+  // `einsatz_person.rs`, Anlage mit `uhs_id`). Die Namen in der Liste bleiben.
+  const zurUhs = darfZielmodulBeantragen(
+    einsatzQuery.data,
+    'unfallhilfsstellen',
+    freigabenQuery.data,
+  );
   const stelle: LeichterFallStelle | null = useMemo(
     () =>
       einheit
@@ -167,11 +178,11 @@ export default function GeraetKontaktePage() {
               name: einheit.name,
               abschnitt_name: einheit.abschnitt_name ?? undefined,
             },
-            uhsZiele,
+            uhsZiele: zurUhs ? uhsZiele : [],
             ohneMeldungen,
           }
         : null,
-    [einheit, uhsZiele, ohneMeldungen],
+    [einheit, uhsZiele, zurUhs, ohneMeldungen],
   );
 
   const anlegen = useMutation({

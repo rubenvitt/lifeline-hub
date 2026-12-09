@@ -23,7 +23,7 @@ export interface EinheitUebernahmeProps {
   /** Alle Einheiten des Einsatzes: Angebot der Über-Einheit. */
   einheiten: readonly Einheit[];
   abschnitte: readonly Einsatzabschnitt[] | undefined;
-  /** Abweisen entlässt die Fahrzeuge: zusätzlich Freigabe Fahrzeuge. */
+  /** Abweisen entlässt die Fahrzeuge: zusätzlich Freigabe und Schreibrecht Fahrzeuge (LLH-2525). */
   canAbweisen: boolean;
   /** Nach dem Abweisen; die Einheit-Ansicht führt zur Gliederung. */
   onAbgewiesen?: () => void;

@@ -150,7 +150,11 @@ describe('NachforderungKarte — Material übernehmen (LLH-1226 D10)', () => {
 
   it('Material gesperrt: der Knopf steht gesperrt mit „Keine Berechtigung“, ein Klick öffnet nichts', async () => {
     const onMaterialUebernehmen = vi.fn();
-    zeigeKarte({ darfSchreiben: true, materialGesperrt: true, onMaterialUebernehmen });
+    zeigeKarte({
+      darfSchreiben: true,
+      materialGesperrt: KEINE_BERECHTIGUNG,
+      onMaterialUebernehmen,
+    });
     const knopf = screen.getByRole('button', { name: 'Als Material übernehmen' });
     expect(knopf).toBeDisabled();
     expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
@@ -182,7 +186,11 @@ describe('NachforderungKarte — Material übernehmen (LLH-1226 D10)', () => {
     const dritte = zeigeKarte({ onPostenZuordnen: vi.fn() });
     expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
     dritte.unmount();
-    zeigeKarte({ darfSchreiben: true, materialGesperrt: true, onPostenZuordnen: vi.fn() });
+    zeigeKarte({
+      darfSchreiben: true,
+      materialGesperrt: KEINE_BERECHTIGUNG,
+      onPostenZuordnen: vi.fn(),
+    });
     expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
   });
 
@@ -327,11 +335,15 @@ describe('NachforderungKarte — Als Einheit übernehmen (LLH-1383 D9)', () => {
     expect(screen.queryByRole('button', { name: /Einheit/ })).toBeNull();
   });
 
-  it('gesperrt mit „Keine Berechtigung“ daneben', () => {
-    zeige({ darfSchreiben: true, einheitGesperrt: true, onEinheitUebernehmen: vi.fn() });
+  it('gesperrt mit dem Grund daneben (LLH-2525)', () => {
+    zeige({
+      darfSchreiben: true,
+      einheitGesperrt: 'ohne Schreibrecht in Einheiten',
+      onEinheitUebernehmen: vi.fn(),
+    });
     const knopf = screen.getByRole('button', { name: 'Als Einheit übernehmen' });
     expect(knopf).toBeDisabled();
-    expect(knopf).toHaveAccessibleDescription('Keine Berechtigung');
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
   });
 
   it('nennt die übernommenen Einheiten mit Sprung, unbekannte zählen als „weitere“', () => {
@@ -1031,7 +1043,7 @@ describe('NachforderungKarte — Kontextmenü (LLH-1598)', () => {
           eingetroffen_at: '2026-06-12 09:30:00',
         })}
         darfSchreiben
-        materialGesperrt
+        materialGesperrt={KEINE_BERECHTIGUNG}
         onMaterialUebernehmen={vi.fn()}
         onStatus={vi.fn()}
       />,

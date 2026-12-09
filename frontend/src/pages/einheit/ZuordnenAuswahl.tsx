@@ -138,7 +138,9 @@ export default function ZuordnenAuswahl(props: ZuordnenAuswahlProps) {
   const anlegen = useAnlegenInAuswahl<string, unknown>({
     sache: isPerson ? 'Person' : 'Fahrzeug',
     wert: ANLEGEN,
-    darfAnlegen: rechte.canEditEinheit && canEinsatz,
+    // Ad hoc disponieren schreibt im Modul der Kraft wie der Stamm-Weg, dann in die Einheit
+    // (LLH-2525).
+    darfAnlegen: rechte.canEditEinheit && canEinsatz && canStamm,
     vorhandene: isPerson
       ? [
           ...(props.art === 'personal' ? (props.einsatzList.data ?? []) : []).map((p) => p.name),

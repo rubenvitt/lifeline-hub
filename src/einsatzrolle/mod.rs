@@ -236,7 +236,7 @@ mod tests {
         );
         assert_eq!(
             zusammenfassung(&mitgeliefert(EinsatzRolle::Mitarbeit)),
-            "erfasst in 3 Modulen"
+            "erfasst in 4 Modulen"
         );
         assert_eq!(
             zusammenfassung(&mitgeliefert(EinsatzRolle::Beobachter)),

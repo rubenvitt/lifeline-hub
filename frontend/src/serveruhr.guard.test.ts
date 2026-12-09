@@ -47,6 +47,10 @@ const GERAETEUHR: Record<string, { anzahl: number; grund: string }> = {
     grund: 'Takt-Hook: Geräteuhr plus Versatz',
   },
   'components/useHoldGeloest.ts': { anzahl: 3, grund: 'Haltegeste' },
+  'dokumente/eingang/useQrTakt.ts': {
+    anzahl: 3,
+    grund: 'Frist bis zum nächsten QR-Code, ab dem Empfang auf diesem Gerät gezählt',
+  },
   'einsatz/AlarmZentrale.tsx': { anzahl: 4, grund: 'Geste und Doppelklick' },
   'pages/lagekarte/zonenBearbeitungKarte.ts': { anzahl: 2, grund: 'Nachklick nach dem Ziehen' },
   'verpflegung/useAusgabeSammlung.ts': { anzahl: 2, grund: 'Tippfolge an der Ausgabe' },

@@ -94,6 +94,10 @@ pub struct RouterOptionen {
     /// Einwürfe auch ohne TLS annehmen (`--einwurf-allow-http`), für ein Netz, das selbst
     /// verschlüsselt. Die Seite „Anbindungen“ warnt dann.
     pub einwurf_allow_http: bool,
+    /// Uploads von Externen in den Dokumenten-Eingang auch ohne TLS annehmen
+    /// (`--dokument-eingang-allow-http`, LLH-2292, ADR-0173), für ein Netz, das selbst
+    /// verschlüsselt.
+    pub dokument_eingang_allow_http: bool,
     /// Fenster und Mindestbytes des Upload-Durchsatzes (LLH-2188). `None` = Vorgabe
     /// [`crate::transfer::DURCHSATZ_FENSTER`] und [`crate::transfer::MINDEST_BYTES_JE_FENSTER`];
     /// Tests setzen ein kurzes Fenster, statt eine Minute zu warten.
@@ -191,6 +195,22 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             crate::transfer::UploadWaechter::neu(state.clone()),
             crate::transfer::upload_konto,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::UploadGrenze::neu(
+                crate::transfer::MAX_GLEICHZEITIGE_UPLOADS,
+                fenster,
+                mindest_bytes,
+            ),
+            crate::transfer::upload_grenze,
+        ));
+    // Upload von Externen in den Dokumenten-Eingang (LLH-2292, ADR-0173): außen die Code-Schicht
+    // (Code statt Konto, zwei Plätze je Code), innen dieselbe gemeinsame Grenze wie oben.
+    // `tests/zulassung_guard.rs` nimmt `upload_code_grenze` wie `upload_grenze`.
+    let upload_code_grenze = tower::ServiceBuilder::new()
+        .layer(axum::middleware::from_fn_with_state(
+            crate::transfer::CodeWaechter::neu(state.clone()),
+            crate::transfer::upload_code,
         ))
         .layer(axum::middleware::from_fn_with_state(
             crate::transfer::UploadGrenze::neu(
@@ -800,6 +820,46 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .route(
             "/api/incidents/{id}/documents/{did}/file",
             get(routes::dokument::datei).route_layer(download_grenze()),
+        )
+        // LLH-2292: Dokumenten-Eingang vor der Ablage. Liste, Ablegen und Datei auch für die
+        // Mitarbeit; Übernehmen, Verwerfen und die QR-Anzeige für Externe nur mit Schreibrecht.
+        .route(
+            "/api/incidents/{id}/document-inbox",
+            get(routes::dokument_eingang::liste),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox",
+            post(routes::dokument_eingang::ablegen)
+                .layer(DefaultBodyLimit::max(UPLOAD_BODY_MAX))
+                .route_layer(upload_grenze.clone()),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/{eid}/file",
+            get(routes::dokument_eingang::datei).route_layer(download_grenze()),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/{eid}/accept",
+            post(routes::dokument_eingang::accept),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/{eid}/discard",
+            post(routes::dokument_eingang::discard),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/displays",
+            post(routes::dokument_eingang::anzeige_oeffnen),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/displays/{aid}/codes",
+            post(routes::dokument_eingang::code_erneuern),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/displays/{aid}/close",
+            post(routes::dokument_eingang::anzeige_schliessen),
+        )
+        .route(
+            "/api/incidents/{id}/document-inbox/displays/{aid}/lock",
+            post(routes::dokument_eingang::anzeige_sperren),
         )
         .route(
             "/api/incidents/{id}/reminders",
@@ -2489,6 +2549,17 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/external/v1/situation-picture",
             get(routes::lagebild_extern::abruf),
         )
+        // LLH-2292: Externe laden ohne Konto in den Dokumenten-Eingang; der Code der QR-Anzeige
+        // (`dokument::eingang::zugriff::EingangZugriff`) öffnet nur diese Route, TLS-Pflicht,
+        // IP-Sperre bei unbekannten Codes. Der Code steht nie im Pfad.
+        .route(
+            "/api/external/v1/document-inbox",
+            post(routes::dokument_eingang_extern::hochladen)
+                .layer(DefaultBodyLimit::max(UPLOAD_BODY_MAX))
+                .route_layer(upload_code_grenze)
+                // Erst danach: die Prüfung trägt weder Body- noch Upload-Grenze.
+                .get(routes::dokument_eingang_extern::pruefen),
+        )
         // LLH-1490: Instanzkopplung. Verwaltung nur für den Admin der Org; Einlösen öffentlich
         // (IP-Sperre wie die Gerätekopplung), Melden signiert (`instanz::extractor`).
         // LLH-1711: Archivblock in der Verwaltung einspielen. Eigene Body-Grenze für Blöcke bis
@@ -3371,6 +3442,7 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
         .layer(axum::Extension(crate::public_api::einwurf::Transport {
             tls: opt.tls,
             einwurf_allow_http: opt.einwurf_allow_http,
+            dokument_eingang_allow_http: opt.dokument_eingang_allow_http,
         }))
         // Öffentliche API v1 (LLH-1653, `public_api::contract_layer`): `code` an jeder Fehlerantwort
         // unter `/api/v1/` und `Cache-Control: no-store`. Außerhalb der Zulassung und von

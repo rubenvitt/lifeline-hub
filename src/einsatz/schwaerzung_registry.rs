@@ -951,6 +951,35 @@ pub const TABELLEN: &[TabellenRegel] = &[
         ],
     },
     TabellenRegel {
+        // Dokumenten-Eingang (LLH-2292, migrations/0445): ganze Zeile löschen wie
+        // `einsatz_dokument`. Name, Stelle und Hinweis eines Externen sind Freitext mit
+        // Personenbezug; die Datei eines offenen oder verworfenen Eingangs löscht schon die
+        // `anhang`-Regel davor mit (FK `ON DELETE CASCADE`), übernommene Zeilen tragen keine Datei
+        // mehr. Kein ETB-Text des Eingangs nennt Dateiname, Name, Stelle oder Hinweis.
+        tabelle: "dokument_eingang",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            scrub("id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("einsatz_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("anhang_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("herkunft", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("abgelegt_von_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("absender_name", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("absender_stelle", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("eingang_anzeige_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("hinweis", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("eingegangen_at", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("etb_eintrag_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("status", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("erledigt_at", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("erledigt_von_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("dokument_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+            scrub("erledigt_etb_eintrag_id", Strategie::ZeileLoeschen, Z_ANHAENGE),
+        ],
+    },
+    TabellenRegel {
         // Ganze Zeile löschen wie `anhang`: die Datei ist weg (die `anhang`-Regel davor löscht den
         // Linker schon mit, die Datei der Nachlauf, LFH-905), und ein Linker ohne Datei trägt
         // nichts. Die System-ETB-Einträge nennen nur
@@ -3342,6 +3371,43 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("abrufe", G_ZAEHLER),
         ],
     },
+    // ---------- QR-Anzeige des Dokumenten-Eingangs (LLH-2292, migrations/0445) ----------
+    TabellenRegel {
+        tabelle: "dokument_eingang_anzeige",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("geoeffnet_von_id", G_FK),
+            retain("geoeffnet_at", G_ZEIT),
+            retain("etb_eintrag_id", G_FK),
+            retain("beendet_at", G_ZEIT),
+            retain("beendet_von_id", G_FK),
+            retain("gesperrt", G_ENUM),
+        ],
+    },
+    TabellenRegel {
+        tabelle: "dokument_eingang_code",
+        scoping: Scoping::UeberParent {
+            fk: "anzeige_id",
+            parent: "dokument_eingang_anzeige",
+        },
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("anzeige_id", G_FK),
+            retain(
+                "hash",
+                "SHA-256 eines Zufallscodes (Struktur, kein Personenbezug)",
+            ),
+            retain("erzeugt_at", G_ZEIT),
+            retain("gueltig_bis", G_ZEIT),
+            retain("uploads", G_ZAEHLER),
+        ],
+    },
     // ---------- Gerätekopplung (LFH-892, migrations/0147; Stellen LFH-1040, 0158;
     // Verpflegungsstelle LLH-1048, 0213; Einheit LLH-1579, 0286) ----------
     TabellenRegel {
@@ -4936,6 +5002,7 @@ mod tests {
         for t in [
             "anhang",
             "einsatz_dokument",
+            "dokument_eingang",
             "einsatz_schaden_anhang",
             "einsatz_tier_anhang",
             "uhs_anhang",

@@ -39,6 +39,7 @@ import { dauerFeldText, dauerMinuten, dauerRegel } from './dauer';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import {
   folgtPlan,
+  planUebernimmt,
   planVollzugBody,
   postenEndet,
   vorlageWechselt,
@@ -245,6 +246,7 @@ function useVorlageVorbelegung(
   form: FormInstance<VollzugWerte>,
   vorlage: AbloesungPlanVorlage | null | undefined,
   geplant: boolean,
+  planGesperrt: boolean,
 ) {
   const erledigt = useRef(false);
   useEffect(() => {
@@ -252,9 +254,11 @@ function useVorlageVorbelegung(
     erledigt.current = true;
     if (geplant) return;
     if (form.isFieldTouched('art') || form.isFieldTouched('abloeser_ids')) return;
-    if (vorlageWechselt(vorlage)) form.setFieldsValue({ art: 'plan' });
-    else if (postenEndet(vorlage)) form.setFieldsValue({ art: 'einheit', abloeser_ids: [] });
-  }, [form, vorlage, geplant]);
+    // Gesperrt (LLH-2525) bleibt die Art, wie sie ist: „Laut Plan“ wäre nicht wählbar.
+    if (vorlageWechselt(vorlage)) {
+      if (!planGesperrt) form.setFieldsValue({ art: 'plan' });
+    } else if (postenEndet(vorlage)) form.setFieldsValue({ art: 'einheit', abloeser_ids: [] });
+  }, [form, vorlage, geplant, planGesperrt]);
 }
 
 /** Die Vorlage als Zeilen „Kommt: …“, „Bleibt: …“, „Geht: …“ (dazu „Fehlt: …“), einzeilig. */
@@ -482,6 +486,12 @@ interface VollzugProps {
   verteilung?: VerteilungZiele | null;
   /** Grund in wenigen Wörtern, warum der Besatzungswechsel gesperrt ist (Module Einheiten, Personal). */
   besatzungGesperrt?: string;
+  /**
+   * Grund in wenigen Wörtern, warum keine Personen aus dem Plan übernommen werden können (ohne
+   * Schreibrecht in Personal, LLH-2525): „Laut Plan“ ist dann gesperrt, sobald die Vorlage
+   * Personen übernimmt (`uebernahme`).
+   */
+  uebernahmeGesperrt?: string;
   /** Aktive Bereitstellungsräume für „Danach“ (LLH-1308, `abloesung/verbleib.ts:verbleibRaeume`). */
   raeume?: VerbleibRaum[];
   /** Grund in wenigen Wörtern, warum kein Raum wählbar ist (Modul Bereitstellungsräume). */
@@ -538,6 +548,7 @@ export function VollzugDialog({
   personen = null,
   verteilung,
   besatzungGesperrt,
+  uebernahmeGesperrt,
   raeume = [],
   raumGesperrt,
   planVorlage,
@@ -558,13 +569,20 @@ export function VollzugDialog({
   // Sperrt dasselbe Modul Art und Ablöser, steht der Grund einmal, unter den Ablösern. Steht die
   // Art schon auf dem Besatzungswechsel (Freigaben kamen erst nach dem Öffnen), fehlen die
   // Ablöser, und der Grund bleibt an der Art.
+  // „Laut Plan“ übernimmt Personen aus dem Plan in Personal (LLH-2525): ohne Schreibrecht dort
+  // gesperrt mit Grund. Die Vorlage gibt es nur ohne `besatzungGesperrt` (Seite), beide Gründe
+  // stehen also nie zugleich.
+  const planGrund =
+    planVorlage != null && planUebernimmt(planVorlage) ? uebernahmeGesperrt : undefined;
   const artGrund =
-    besatzungGesperrt !== einheitenGesperrt || art === 'besatzung' ? besatzungGesperrt : undefined;
+    (besatzungGesperrt !== einheitenGesperrt || art === 'besatzung'
+      ? besatzungGesperrt
+      : undefined) ?? planGrund;
   // Kein `useArtBeiSperre` hier: ein still umgestellter Vollzug beendete die ganze Einheit statt
   // die Besatzung zu wechseln. Die Art bleibt, der Grund steht an ihr, der Server lehnt ab (403).
   usePlanVorbelegung(form, schicht, personen, verteilung, gesperrt);
   const geplant = schicht != null && ausdruecklichGeplant(schicht);
-  useVorlageVorbelegung(form, planVorlage, geplant);
+  useVorlageVorbelegung(form, planVorlage, geplant, planGrund != null);
   const mitPlan = planVorlage != null && vorlageWechselt(planVorlage);
   // Endet der Posten laut Plan? Die Vorlage weiß es genauer; ohne sie (Freigabe Personal fehlt,
   // lädt noch) sagt es die Schicht selbst (kein Folgeblock).
@@ -593,7 +611,7 @@ export function VollzugDialog({
       }}
       gesperrt={sperre}
       initialValues={{
-        art: mitPlan && !geplant ? 'plan' : artVorgabe(schicht, gesperrt),
+        art: mitPlan && !geplant && planGrund == null ? 'plan' : artVorgabe(schicht, gesperrt),
         abloeser_ids: schicht && (!endet || geplant) ? abloeserIds(schicht) : [],
         abschnitt_uebergeben: uebergabeMoeglich,
         besatzung_ids: [],
@@ -631,7 +649,12 @@ export function VollzugDialog({
           optionen={[...(mitPlan ? [PLAN_OPTION] : []), ...ART_OPTIONEN].map((o) => ({
             wert: o.value,
             label: o.label,
-            gesperrt: o.value === 'besatzung' ? besatzungGesperrt : undefined,
+            gesperrt:
+              o.value === 'besatzung'
+                ? besatzungGesperrt
+                : o.value === 'plan'
+                  ? planGrund
+                  : undefined,
           }))}
         />
       </Feld>

@@ -128,6 +128,7 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
   }, [searchParams, sprung, entschieden]);
 
   // Ohne geladenen Einsatz wartet der Knopf ohne Grund; ohne Schreibrecht nennt er ihn (M16).
+  // Das Eintreffen schreibt die Nachforderung (Server `nachforderung::eintreffen`, LLH-2282).
   const einsatz = einsatzQuery.data;
   const sperre: string | null =
     einsatz && !darfImEinsatzSchreiben(einsatz, 'nachforderungen')

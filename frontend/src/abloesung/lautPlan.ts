@@ -63,6 +63,14 @@ export function vorlageWechselt(v: AbloesungPlanVorlage): boolean {
 }
 
 /**
+ * Übernimmt der Vollzug laut Plan Personen aus dem Plan (`uebernahme` in {@link planVollzugBody})?
+ * Dann schreibt er in Personal, und der Server verlangt dort das Schreibrecht (LLH-1555, LLH-2525).
+ */
+export function planUebernimmt(v: AbloesungPlanVorlage): boolean {
+  return v.kommen.some((k) => k.personal_id == null);
+}
+
+/**
  * Der Vollzug aus der Vorlage: Kräfte des Einsatzes in `besatzung`, Personen aus dem Plan in
  * `uebernahme`, die Bleibenden und der Folgeblock. Die Einheit des Blocks ist das Ziel; die Einheit
  * der Schicht lässt der Body weg (der Server nimmt sie dann).

@@ -407,9 +407,44 @@ describe('EinheitAusVorlagePage · Baum', () => {
       http.get('/api/incidents/1/units/from-template/5', () => HttpResponse.json(ohnePersonal)),
     );
     await warteAufBaum();
-    expect(screen.getByText('Personal gesperrt')).toBeInTheDocument();
+    expect(screen.getByText('Modul Personal gesperrt')).toBeInTheDocument();
     expect(screen.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge')).toBeInTheDocument();
     expect(document.querySelector('[data-zeile^="personal-"]')).toBeNull();
+  });
+
+  // Eine eigene Rolle, die Einheiten schreibt, aber nicht Fahrzeuge und Personal (LLH-2525): der
+  // Server lehnt Fahrzeuge und Personen ohne Schreibrecht dort mit 403 ab. Die Teile stehen wie
+  // ein gesperrtes Modul als Wort, ohne Zeilen und ohne Zählung, und gehen nicht hinaus.
+  it('eigene Rolle ohne Schreibrecht in Fahrzeugen und Personal: beide Teile gesperrt mit Grund, nur die Einheiten gehen hinaus (LLH-2525)', async () => {
+    let body: AusVorlageEingabe | null = null;
+    zeige(
+      http.get('/api/incidents/1', () =>
+        HttpResponse.json(
+          einsatzFixture({
+            bezeichnung: 'Lage',
+            meine_rolle: null,
+            meine_rechte: ['module:einheiten:write'],
+          }),
+        ),
+      ),
+      http.post('/api/incidents/1/units/from-template', async ({ request }) => {
+        body = (await request.json()) as AusVorlageEingabe;
+        return HttpResponse.json(
+          { einheit_id: 50, einheit_ids: [50, 51], fahrzeuge: [], personal: [] },
+          { status: 201 },
+        );
+      }),
+    );
+    await warteAufBaum();
+    expect(
+      await screen.findByText('ohne Schreibrecht in Fahrzeuge · ohne Schreibrecht in Personal'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 Zug, 1 Staffel')).toBeInTheDocument();
+    expect(document.querySelector('[data-zeile^="personal-"]')).toBeNull();
+    expect(document.querySelector('[data-zeile^="fahrzeug-"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Einheit bilden' }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body).toMatchObject({ fahrzeuge: [], personal: [], material: [] });
   });
 
   it('ohne Schreibrecht ist nichts wählbar und der Grund steht oben', async () => {
@@ -719,7 +754,7 @@ describe('EinheitAusVorlagePage · Material (LLH-1261)', () => {
     const ohne = sanitaetszug({}, {}, { material_gesperrt: true });
     zeige(http.get('/api/incidents/1/units/from-template/5', () => HttpResponse.json(ohne)));
     await warteAufBaum();
-    expect(screen.getByText('Material gesperrt')).toBeInTheDocument();
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
     expect(screen.getByText('1 Zug, 1 Staffel, 3 Fahrzeuge, 0 Kräfte')).toBeInTheDocument();
     expect(document.querySelector('[data-zeile^="material-"]')).toBeNull();
   });

@@ -16,8 +16,9 @@ import {
  *
  * - `erledigt`: die Regel der Spec ist erfüllt; Einsatzort und Einsatzleiter tragen ihren Wert.
  * - `offen`: noch nicht erfasst; der Punkt springt in seine Erfassung (`ziel`).
- * - `gesperrt`: das Modul des Punkts ist für die Person nicht frei (gesperrt oder ausgeblendet);
- *   „—“ mit Grund, ohne Sprung, und zählt beim Verschwinden nicht als offen.
+ * - `gesperrt`: das Modul des Punkts ist für die Person nicht frei (gesperrt oder ausgeblendet),
+ *   oder ein offener Punkt führte in eine Erfassung, für die ihr das Recht fehlt (eigene Rolle,
+ *   LLH-2525); „—“ mit Grund, ohne Sprung, und zählt beim Verschwinden nicht als offen.
  * - `unbekannt`: eine Quelle hat noch nie geladen (Fehler, lädt); nie offen oder erledigt, die
  *   Liste bleibt.
  *
@@ -83,6 +84,11 @@ export interface StartlisteQuellen {
   lage: StartQuelle<readonly unknown[]>;
   /** Modulfreigaben des Servers; `undefined`, solange sie unbekannt sind (dann sperrt nichts). */
   freigaben: ModulFreigaben | undefined;
+  /**
+   * Grund je Punkt, dem das Recht am Ziel seines Sprungs fehlt (LLH-2525). Sperrt nur den offenen
+   * Punkt: ein erledigter trägt keinen Sprung und zeigt seinen Wert weiter.
+   */
+  ohneRecht?: Partial<Record<StartPunktSchluessel, string>>;
 }
 
 /**
@@ -194,8 +200,12 @@ export function startliste(q: StartlisteQuellen): StartPunkt[] {
     switch (befund.zustand) {
       case 'erledigt':
         return { schluessel, titel, ...befund };
-      case 'offen':
-        return { schluessel, titel, zustand: 'offen', ziel: ziel(schluessel, q.einsatzId) };
+      case 'offen': {
+        const grund = q.ohneRecht?.[schluessel];
+        return grund
+          ? { schluessel, titel, zustand: 'gesperrt', grund }
+          : { schluessel, titel, zustand: 'offen', ziel: ziel(schluessel, q.einsatzId) };
+      }
       case 'unbekannt':
         return { schluessel, titel, zustand: 'unbekannt', grund: ZUSTAND_GRUND.fehler };
     }

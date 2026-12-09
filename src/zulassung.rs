@@ -105,6 +105,11 @@ pub const OHNE_ZULASSUNGSGRENZE: &[(&str, &str)] = &[
     // die Liste und das DELETE bleiben geregelt.
     ("POST", "/api/incidents/{id}/documents"),
     ("GET", "/api/incidents/{id}/documents/{did}/file"),
+    // Dokumenten-Eingang (LLH-2292): Upload wie die Ablage, auch von Externen ohne Konto (eigene
+    // Code-Schicht vor derselben Upload-Grenze); Voll-BLOB-Download einer Datei im Eingang.
+    ("POST", "/api/incidents/{id}/document-inbox"),
+    ("GET", "/api/incidents/{id}/document-inbox/{eid}/file"),
+    ("POST", "/api/external/v1/document-inbox"),
     // Zweiter Multipart-Upload, ebenfalls mit clamd-Scan. NUR POST — das GET auf demselben
     // Pfad ist die kurze Liste.
     ("POST", "/api/incidents/{id}/map/background-images"),

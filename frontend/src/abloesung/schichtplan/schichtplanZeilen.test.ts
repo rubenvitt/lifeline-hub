@@ -18,6 +18,7 @@ import {
   naechsterBlockBody,
   personenOptionen,
   personenText,
+  postenAuswahl,
   postenEingabe,
   postenSchluessel,
 } from './schichtplanZeilen';
@@ -107,6 +108,30 @@ describe('schichtplanZeilen (LLH-1554)', () => {
       ['einheit:5', 'RTW 5 (aufgelöst)'],
       ['pause', 'Pause'],
     ]);
+  });
+
+  it('die Posten zur Wahl lassen gesperrte Zeilen aus und nennen den Grund einmal (LLH-2525)', () => {
+    const E = 'ohne Schreibrecht in Einheiten';
+    const U = 'Modul Unfallhilfsstellen gesperrt';
+    const zeilen = [
+      { schluessel: 'einheit:1', titel: 'RTW 1', gruppe: 'Nord', gesperrt: E },
+      { schluessel: 'einheit:2', titel: 'RTW 2', gruppe: 'Nord', gesperrt: E },
+      { schluessel: 'uhs:3', titel: 'UHS 3', gruppe: null, gesperrt: U },
+      { schluessel: 'pause', titel: 'Pause', gruppe: null },
+    ];
+    expect(postenAuswahl(zeilen)).toEqual({
+      optionen: [{ value: 'pause', label: 'Pause' }],
+      grund: `${E} · ${U}`,
+    });
+    // Der gewählte Posten bleibt stehen, damit sein Name nicht als Kennung erscheint.
+    expect(postenAuswahl(zeilen.slice(0, 2), 'einheit:1')).toEqual({
+      optionen: [{ value: 'einheit:1', label: 'RTW 1 · Nord' }],
+      grund: E,
+    });
+    expect(postenAuswahl([zeilen[3]])).toEqual({
+      optionen: [{ value: 'pause', label: 'Pause' }],
+      grund: undefined,
+    });
   });
 
   describe('Ampel mit Wort', () => {

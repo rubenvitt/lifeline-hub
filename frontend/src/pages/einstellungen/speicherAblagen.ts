@@ -47,6 +47,15 @@ export const SPEICHER_ABLAGEN: Record<StorageArea, SpeicherAblage> = {
     modul: 'dokumente',
     ziel: (e, id) => dokumentePfad(e, id != null ? { dokument: id } : {}),
   },
+  // Dokumenten-Eingang (LLH-2292): zählt nur offene Eingänge; der Sprung führt zur Fläche
+  // „Eingang“ über der Dokumentenliste.
+  document_inbox: {
+    label: 'Dokumenten-Eingang',
+    entfernen: 'übernehmen oder verwerfen',
+    modul: 'dokumente',
+    ziel: (e) => dokumentePfad(e, {}),
+    sprungOhneBesitzer: true,
+  },
   chat: {
     label: 'Chat',
     entfernen: 'bleibt gespeichert',

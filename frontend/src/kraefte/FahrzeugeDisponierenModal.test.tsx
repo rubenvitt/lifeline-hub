@@ -5,7 +5,8 @@ import { Button } from 'antd';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../test/server';
-import { freigabenFixture } from '../test/fixtures';
+import { einsatzFixture, freigabenFixture } from '../test/fixtures';
+import { rechteFuer } from '../test/rechte';
 import { renderMitProviders } from '../test/utils';
 import { gewaehlteOptionen, oeffne, optionenVon, waehle } from '../test/auswahlListe';
 import type { Einheit, EinsatzFahrzeug, Fahrzeug } from '../api/types';
@@ -67,7 +68,15 @@ beforeEach(() => {
   bodies = [];
 });
 
-function Harness({ serie = false }: { serie?: boolean }) {
+const LEITUNG = einsatzFixture({ meine_rechte: rechteFuer('einsatzleitung') });
+
+function Harness({
+  serie = false,
+  einsatz = LEITUNG,
+}: {
+  serie?: boolean;
+  einsatz?: ReturnType<typeof einsatzFixture>;
+}) {
   const [offen, setOffen] = useState(true);
   return (
     <>
@@ -75,6 +84,7 @@ function Harness({ serie = false }: { serie?: boolean }) {
       <FahrzeugeDisponierenModal
         offen={offen}
         einsatzId={1}
+        einsatz={einsatz}
         serie={serie}
         onSchliessen={() => setOffen(false)}
       />
@@ -107,6 +117,26 @@ describe('FahrzeugeDisponierenModal', () => {
     await within(gesperrt).findByRole('combobox', { name: 'Fahrzeuge' });
     await new Promise((r) => setTimeout(r, 50));
     expect(gesperrt.querySelectorAll('.ant-form-item')).toHaveLength(1);
+  });
+
+  // Eine eigene Rolle, die nur Fahrzeuge schreibt (LLH-2525): die Ziel-Einheit schreibt in
+  // Einheiten, der Server lehnt sie ohne Schreibrecht dort mit 403 ab.
+  it('eigene Rolle ohne Schreibrecht in Einheiten: Ziel-Einheit gesperrt mit Grund, nur die Fahrzeuge gehen hinaus (LLH-2525)', async () => {
+    standardHandler();
+    renderMitProviders(
+      <Harness
+        serie
+        einsatz={einsatzFixture({ meine_rolle: null, meine_rechte: ['module:fahrzeuge:write'] })}
+      />,
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('combobox', { name: 'In Einheit' })).toBeDisabled();
+    expect(within(dialog).getByText('ohne Schreibrecht in Einheiten')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Werte behalten' })).toBeNull();
+    await waehle('Fahrzeuge', '83-1 (RTW)');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disponieren' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ fahrzeug_ids: [1], einheit_id: null });
   });
 
   it('bietet weder disponierte noch entlassene Fahrzeuge an und sucht über das Kennzeichen', async () => {

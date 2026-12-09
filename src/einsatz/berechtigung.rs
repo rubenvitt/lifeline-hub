@@ -1300,7 +1300,7 @@ mod tests {
                 }
             }
         }
-        // Erfassen gibt es nur bei Meldungen, Chat und ETB; die Mitarbeit schreibt nirgends.
+        // Erfassen gibt es nur bei Meldungen, Chat, ETB und Dokumente; die Mitarbeit schreibt nirgends.
         assert!(fordere_erfassungsrecht(
             &rechte_von(Some(EinsatzRolle::Mitarbeit)),
             Some("lagekarte")

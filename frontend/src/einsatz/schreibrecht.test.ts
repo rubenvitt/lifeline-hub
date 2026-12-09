@@ -23,6 +23,7 @@ import {
   darfOriginalLaden,
   darfVerwaltung,
   darfZielmodulBeantragen,
+  darfZielmodulErfassen,
   darfZielmodulSchreiben,
   darfZugriffVerwalten,
   fuehrtHier,
@@ -215,6 +216,31 @@ describe('darfZielmodulSchreiben (Querwege, LLH-2282)', () => {
   });
 });
 
+describe('darfZielmodulErfassen (RTW anfordern, LLH-2525)', () => {
+  // Ein Handy der Einheit erfasst nur in Meldungen, schreibt dort aber nicht.
+  const erfasstMeldungen = { status: 'aktiv' as const, meine_rechte: ['module:meldungen:record'] };
+
+  it('genügt das Erfassungsrecht im Ziel', () => {
+    expect(darfZielmodulErfassen(erfasstMeldungen, 'meldungen', undefined)).toBe(true);
+    expect(darfZielmodulErfassen(mit('fuehrungspersonal'), 'meldungen', undefined)).toBe(true);
+  });
+
+  it('verlangt ein Recht im Ziel, nicht in irgendeinem Modul', () => {
+    const nurPersonen = { status: 'aktiv' as const, meine_rechte: ['module:personen:write'] };
+    expect(darfZielmodulErfassen(nurPersonen, 'meldungen', undefined)).toBe(false);
+  });
+
+  it('verlangt die Freigabe des Ziels und sperrt am Spiegel', () => {
+    const gesperrt = { meldungen: { zugriff: false } } as unknown as Parameters<
+      typeof darfZielmodulErfassen
+    >[2];
+    expect(darfZielmodulErfassen(erfasstMeldungen, 'meldungen', gesperrt)).toBe(false);
+    expect(darfZielmodulErfassen({ ...erfasstMeldungen, spiegel }, 'meldungen', undefined)).toBe(
+      false,
+    );
+  });
+});
+
 describe('darfZielmodulBeantragen (Registrieren an der Betreuungsstelle, LLH-2282)', () => {
   // „Betreuungsstelle“ aus dem Entwurf: schreibt Betreuung und Verpflegung, nicht Personen.
   const betreuungsstelle = {
@@ -278,7 +304,7 @@ describe('darfImEinsatzSchreiben', () => {
 });
 
 // Erfassen (LLH-1817; seit LLH-2282 die Stufe `record` je Modul): die mitgelieferte Mitarbeit
-// erfasst in Meldungen, Chat und ETB, ändert sonst nichts.
+// erfasst in Meldungen, Chat, ETB und Dokumente (Eingang, LLH-2292), ändert sonst nichts.
 describe('Erfassen (LLH-1817)', () => {
   const rollen = ['einsatzleitung', 'fuehrungspersonal', 'mitarbeit', 'beobachter', null] as const;
   const erfasst = (r: (typeof rollen)[number]) =>
@@ -305,7 +331,8 @@ describe('Erfassen (LLH-1817)', () => {
       expect(darfImEinsatzSchreiben(a, 'etb')).toBe(schreibt(r));
       expect(darfBeantragen({ ...a, spiegel }, 'personen')).toBe(schreibt(r));
       expect(darfNachreichenVerwerfen(a)).toBe(schreibt(r));
-      // Erfassen gibt es nur in Meldungen, Chat und ETB.
+      // Erfassen gibt es nur in Meldungen, Chat, ETB und Dokumente.
+      expect(darfImEinsatzErfassen(a, 'dokumente')).toBe(erfasst(r));
       expect(darfImEinsatzErfassen(a, 'lagekarte')).toBe(schreibt(r));
     },
   );

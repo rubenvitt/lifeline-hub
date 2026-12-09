@@ -121,6 +121,28 @@ describe('raster (LLH-1554)', () => {
       ).toBe('keine-zeile');
     });
 
+    it('eine gesperrte Zeile nimmt nichts an, auch keine Kopie (LLH-2525)', () => {
+      const zeilen = [
+        { ...ZEILEN[0], gesperrt: 'ohne Schreibrecht in Einheiten' },
+        ...ZEILEN.slice(1),
+      ];
+      const bloecke = [block(2, 'einheit:2', 0, 60)];
+      const anlegen = { art: 'anlegen', zeile: 'einheit:1', start: min(60) } as const;
+      expect(
+        pruefeZug(anlegen, { zeile: 'einheit:1', von: min(60), bis: min(90) }, zeilen, bloecke),
+      ).toBe('gesperrt');
+      const schieben = {
+        art: 'verschieben',
+        blockId: 2,
+        von: min(0),
+        bis: min(60),
+        griff: 0,
+      } as const;
+      const stand = { zeile: 'einheit:1', von: min(0), bis: min(60) };
+      expect(pruefeZug(schieben, stand, zeilen, bloecke)).toBe('gesperrt');
+      expect(pruefeZug(schieben, stand, zeilen, bloecke, true)).toBe('gesperrt');
+    });
+
     it('prüft Zeile, Mindestdauer, Überschneidung und Unverändertes', () => {
       const bloecke = [block(1, 'einheit:1', 0, 60), block(2, 'einheit:2', 0, 60)];
       const anlegen = { art: 'anlegen', zeile: 'einheit:1', start: min(60) } as const;

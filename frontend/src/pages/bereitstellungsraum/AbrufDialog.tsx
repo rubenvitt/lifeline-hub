@@ -9,6 +9,7 @@ import type {
   BrAbrufErgebnis,
   BrDetail,
   Einheit,
+  EinsatzAnzeige,
   Einsatzabschnitt,
   ModulFreigaben,
   ObjektTyp,
@@ -43,6 +44,8 @@ export interface AbrufDialogProps {
   /** Abschnitte des Einsatzes; ohne Freigabe Einsatzabschnitte leer. */
   abschnitte: readonly Einsatzabschnitt[];
   freigaben: ModulFreigaben | undefined;
+  /** Die Rechte des Einsatzkopfs: Abschnitt und Auftrag schreiben in andere Module (LLH-2525). */
+  einsatz: Pick<EinsatzAnzeige, 'meine_rechte'> | undefined;
   /** Nach dem Abruf; die Seite zeigt die eigene Zeile sofort, auch hinter gehaltener Schleuse. */
   onAbgerufen: (ziel: AbrufZiel, ergebnis: BrAbrufErgebnis) => void;
 }
@@ -54,8 +57,8 @@ export interface AbrufDialogProps {
  * Einheit hat keine Unterstellung, der Server lehnt sie mit 422 ab), und der Auftrag. Beide
  * optional; leer lässt die Unterstellung unverändert bzw. erteilt keinen Auftrag.
  *
- * - Ein Feld, dessen Modul der Person fehlt, steht gesperrt mit Grund daneben, und sein Wert geht
- *   nicht hinaus (`abrufFelderRechte`); eine Ablehnung des Servers (403, 422) steht im Dialog.
+ * - Ein Feld, dessen Modul (Freigabe oder Schreibrecht, LLH-2525) der Person fehlt, steht gesperrt
+ *   mit Grund daneben, und sein Wert geht nicht hinaus (`abrufFelderRechte`); eine Ablehnung des Servers (403, 422) steht im Dialog.
  * - Eine Einheit nimmt ihre Untereinheiten im Raum mit; der Dialog nennt sie am Knopf. Eine
  *   Mehrfachauswahl gibt es nicht: der Server ruft je Aufruf eine Kraft ab, der Verband geht mit.
  * - `austragen` (Lage ohne Einweiser) schickt `ausgerueckt: true`: Abruf und Austritt in einer
@@ -69,12 +72,13 @@ export default function AbrufDialog({
   einheiten,
   abschnitte,
   freigaben,
+  einsatz,
   onAbgerufen,
 }: AbrufDialogProps) {
   const [form] = Form.useForm<AbrufWerte>();
   const qc = useQueryClient();
   const { message } = App.useApp();
-  const sperre = abrufFelderRechte(freigaben);
+  const sperre = abrufFelderRechte(einsatz, freigaben);
   const isEinheit = ziel?.objekt_typ === 'einheit';
   const canSetAbschnitt = isEinheit && sperre.abschnitt == null;
   const raumAbschnitt = br.abschnitt_id ?? null;

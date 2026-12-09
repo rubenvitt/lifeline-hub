@@ -36,7 +36,7 @@ function nachricht(anhaenge: Anhang[] = []): ChatNachricht {
   };
 }
 
-function oeffne(n: ChatNachricht, { meldungenFrei = true } = {}) {
+function oeffne(n: ChatNachricht, { meldungenFrei = true, lageInMeldungen = true } = {}) {
   const onHeraufstufen = vi.fn().mockResolvedValue(undefined);
   renderMitProviders(
     <HeraufstufenModal
@@ -44,6 +44,7 @@ function oeffne(n: ChatNachricht, { meldungenFrei = true } = {}) {
       nachricht={n}
       senden={false}
       meldungenFrei={meldungenFrei}
+      lageInMeldungen={lageInMeldungen}
       onAbbrechen={vi.fn()}
       onHeraufstufen={onHeraufstufen}
     />,
@@ -88,6 +89,17 @@ describe('HeraufstufenModal', () => {
       expect(screen.getByText(/Nur ins ETB/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Heraufstufen' }));
       expect(onHeraufstufen).toHaveBeenCalledWith('meldung', 'Deich instabil', [], false);
+    });
+
+    // Eine Lagemeldung entsteht nur mit Schreibrecht in den Meldungen (Server 403, LLH-2525).
+    it('Lage ohne Schreibrecht in Meldungen: nur ins ETB, mit Grund', async () => {
+      const onHeraufstufen = oeffne(nachricht(), { lageInMeldungen: false });
+      await userEvent.click(screen.getByRole('combobox', { name: 'ETB-Typ' }));
+      await userEvent.click(await screen.findByTitle('Lage'));
+      expect(screen.queryByRole('checkbox', { name: 'Auch in den Meldungseingang' })).toBeNull();
+      expect(screen.getByText('Nur ins ETB: ohne Schreibrecht in Meldungen')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Heraufstufen' }));
+      expect(onHeraufstufen).toHaveBeenCalledWith('lage', 'Deich instabil', [], false);
     });
   });
 

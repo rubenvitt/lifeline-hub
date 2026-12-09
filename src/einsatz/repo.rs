@@ -1070,6 +1070,14 @@ pub async fn abschliessen(
         // LLH-1638: Maschinenzugänge lesen nur laufende Einsätze; der Abschluss beendet ihre
         // Freigabe in derselben Transaktion (ADR-0113).
         crate::public_api::freigabe::delete_fuer_einsatz_tx(&mut tx, einsatz_id).await?;
+        // LLH-2292 (ADR-0173): offene QR-Anzeigen des Dokumenten-Eingangs enden gesperrt; ihr
+        // Code nimmt nach dem Abschluss nichts mehr an. Kein eigener ETB-Eintrag.
+        crate::dokument::eingang::anzeige::sperre_offene_tx(
+            &mut tx,
+            einsatz_id,
+            Some(von_benutzer_id),
+        )
+        .await?;
         // Helfer-App: mit dem Einsatz endet jede Helfer-Kopplung (über den Status); die Position
         // der georteten Personen geht nicht ins Archiv (Spec Helfer-App, „Personenposition“).
         crate::helfer::ende::beende_ortung_im_einsatz(&mut tx, einsatz_id).await?;
@@ -1385,6 +1393,13 @@ pub async fn wiedereroeffnen(
         // Ebenso Lagebild-Links und Helfer-Einladung (LLH-2197, GER-04): beide gelten nur über
         // den Status als beendet. Jeder widerrufene Link steht im ETB wie ein Widerruf von Hand.
         crate::helfer::einladung::widerrufe_offene(&mut *conn, einsatz_id).await?;
+        // LLH-2292: eine QR-Anzeige aus der Zeit vor dem Abschluss lebt nicht wieder auf.
+        crate::dokument::eingang::anzeige::sperre_offene_tx(
+            &mut *conn,
+            einsatz_id,
+            Some(von_benutzer_id),
+        )
+        .await?;
         let empfaenger = crate::lagebild_extern::widerrufe_offene_tx(
             &mut *conn,
             einsatz_id,

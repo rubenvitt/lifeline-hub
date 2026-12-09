@@ -76,7 +76,10 @@ export type LeichterFallStelle =
       art: 'einheit';
       einheit: Pick<VersorgendeEinheitAuswahl, 'id' | 'name' | 'abschnitt_name'>;
       uhsZiele: readonly UhsZielAuswahl[];
-      /** Meldungen ist gesperrt: der Server nimmt keine RTW-Anforderung an, es bleibt Funk. */
+      /**
+       * Meldungen ist gesperrt oder ohne Erfassungsrecht (LLH-2525): der Server nimmt keine
+       * RTW-Anforderung an, es bleibt Funk.
+       */
       ohneMeldungen?: boolean;
     };
 
@@ -184,6 +187,12 @@ interface Props {
   stelle?: LeichterFallStelle | null;
   /** Die UHS des Einsatzes für „Versorgt von“; nur aktive stehen zur Wahl. */
   uhsListe?: readonly Uhs[];
+  /**
+   * Warum keine UHS gewählt werden kann (LLH-2525, `zielmodulGrund`): die Anlage mit `uhs_id`
+   * belegt die UHS, der Server fordert dort das Schreibrecht. Dann stehen die UHS in „Versorgt
+   * von“ gesperrt da und der Grund unter dem Feld; die Einheiten bleiben wählbar.
+   */
+  uhsGrund?: string;
   laeuft: boolean;
   /** Anlegen. **Muss bei Ablehnung ablehnen** (`mutateAsync`). */
   onErfassen: (daten: PersonAnlegenEingabe) => Promise<unknown>;
@@ -205,6 +214,7 @@ export default function LeichterFallModal({
   offen,
   stelle = null,
   uhsListe = [],
+  uhsGrund,
   laeuft,
   onErfassen,
   onFertig,
@@ -230,7 +240,11 @@ export default function LeichterFallModal({
       [
         aktiveUhs.length > 0 && {
           label: 'Unfallhilfsstellen',
-          options: aktiveUhs.map((u) => ({ value: `uhs:${u.id}`, label: u.bezeichnung })),
+          options: aktiveUhs.map((u) => ({
+            value: `uhs:${u.id}`,
+            label: u.bezeichnung,
+            disabled: uhsGrund != null,
+          })),
         },
         einheiten.length > 0 && {
           label: 'Einheiten',
@@ -240,7 +254,7 @@ export default function LeichterFallModal({
           })),
         },
       ].filter(Boolean) as { label: string; options: { value: string; label: string }[] }[],
-    [aktiveUhs, einheiten],
+    [aktiveUhs, einheiten, uhsGrund],
   );
 
   const fundortVon = useCallback(
@@ -277,7 +291,9 @@ export default function LeichterFallModal({
         form.setFieldValue('antreff_ort', fundortDerStelle(stelle));
       return;
     }
-    if (schluessel == null || form.getFieldValue('versorgt_von') != null) {
+    // Eine gesperrte UHS (LLH-2525) wird nicht vorbelegt: der Server lehnte die Anlage ab.
+    const gesperrt = uhsGrund != null && liesSchluessel(schluessel)?.art === 'uhs';
+    if (schluessel == null || gesperrt || form.getFieldValue('versorgt_von') != null) {
       geladen.current = kennung;
       return;
     }
@@ -291,7 +307,17 @@ export default function LeichterFallModal({
       versorgt_von: schluessel as VersorgtVonSchluessel,
       ...(ortsText(form.getFieldValue('antreff_ort')) ? {} : { antreff_ort: ort }),
     });
-  }, [offen, formular.da, einsatzId, stelle, einheiten.length, aktiveUhs.length, fundortVon, form]);
+  }, [
+    offen,
+    formular.da,
+    einsatzId,
+    stelle,
+    einheiten.length,
+    aktiveUhs.length,
+    fundortVon,
+    form,
+    uhsGrund,
+  ]);
 
   // „Zur UHS“: die letzte Wahl, solange die UHS aktiv ist, sonst die erste aktive (K3). Die Ziele
   // kommen beim Öffnen frisch; fällt die gewählte dabei weg, gilt dasselbe. Ohne Netz bleiben die zuletzt geladenen Ziele stehen.
@@ -373,7 +399,11 @@ export default function LeichterFallModal({
         </Feld>
       )}
       {mitWahl && (
-        <Feld label="Versorgt von" name="versorgt_von">
+        <Feld
+          label="Versorgt von"
+          name="versorgt_von"
+          extra={aktiveUhs.length > 0 ? uhsGrund : undefined}
+        >
           <Select
             allowClear
             showSearch

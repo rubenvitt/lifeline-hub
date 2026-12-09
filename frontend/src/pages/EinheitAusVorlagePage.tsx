@@ -60,11 +60,14 @@ import {
   zeilenSchluessel,
   zusammenfassung,
   zustandWort,
+  ohneGesperrteTeile,
+  vorlageSperren,
+  type VorlageSperren,
   type Wahl,
 } from '../einheit/ausVorlageKern';
 import { modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
-import { useSprungSperre } from '../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
 import {
   einheitDetailPfad,
   einheitenPfad,
@@ -127,6 +130,7 @@ function EinheitAusVorlage({
   const { message } = App.useApp();
   const [form] = Form.useForm<KopfWerte>();
   const sprungGesperrt = useSprungSperre(einsatzId);
+  const freigaben = useModulFreigaben(einsatzId);
   const zeilen = useZeilenFehler<string>();
   /** Namen der zuletzt abgesendeten Zeilen: ein Grund nennt sie, auch wenn die Zeile wegfiel. */
   const [namen, setNamen] = useState<ReadonlyMap<string, string>>(new Map());
@@ -160,7 +164,23 @@ function EinheitAusVorlage({
     queryFn: () => listeAbschnitte(einsatzId),
   });
 
-  const vorschau = vorschauQuery.data;
+  /*
+   * Teile ohne Schreibrecht in ihrem Modul (LLH-2525) stehen wie eine gesperrte Freigabe: ohne
+   * Zeilen, ohne Zählung, nicht im Absenden. Nur für wen die Seite schreibt; wer nur liest, sieht
+   * alle Zeilen (gesperrt) wie bisher.
+   */
+  const rohVorschau = vorschauQuery.data;
+  const schreiber = darfImEinsatzSchreiben(einsatzQuery.data, 'einheiten')
+    ? (einsatzQuery.data ?? null)
+    : null;
+  const sperren = useMemo<VorlageSperren>(
+    () => (rohVorschau ? vorlageSperren(rohVorschau, schreiber, freigaben) : {}),
+    [rohVorschau, schreiber, freigaben],
+  );
+  const vorschau = useMemo(
+    () => (rohVorschau ? ohneGesperrteTeile(rohVorschau, sperren) : undefined),
+    [rohVorschau, sperren],
+  );
   /*
    * Den mitgegebenen Abschnitt einmal ins Feld, sobald Formular und Abschnitte stehen (LLH-2410).
    * Nur einen, den es gibt: eine fremde Kennung stünde sonst als Zahl im Feld.
@@ -351,6 +371,7 @@ function EinheitAusVorlage({
           wahl={wahl}
           wurzelName={nameWert ?? wurzelName}
           einheiten={einheiten}
+          sperren={sperren}
           gesperrt={!darfSchreiben}
           grund={(k) => zeilen.grund(k)?.fehler ?? null}
           onWahl={(art, zeile, an) =>
@@ -430,6 +451,8 @@ interface BaumProps {
   wahl: Wahl;
   wurzelName: string;
   einheiten: Parameters<typeof isNameVergeben>[1];
+  /** Gesperrte Teile mit Grund (`vorlageSperren`, LLH-2525). */
+  sperren: VorlageSperren;
   gesperrt: boolean;
   grund: (schluessel: string) => unknown;
   onWahl: (art: ZeilenArt, zeile: VorschauFahrzeug | VorschauPersonal, an: boolean) => void;
@@ -453,6 +476,7 @@ function Baum({
   wahl,
   wurzelName,
   einheiten,
+  sperren,
   gesperrt,
   grund,
   onWahl,
@@ -460,19 +484,14 @@ function Baum({
 }: BaumProps) {
   const { token } = useRollen();
   const tiefe = tiefen(vorschau.knoten);
+  const gruende = [sperren.fahrzeuge, sperren.personal, sperren.material].filter(
+    (g): g is string => g != null,
+  );
   return (
     <Stapel abstand="sm">
-      {(vorschau.fahrzeuge_gesperrt ||
-        vorschau.personal_gesperrt ||
-        vorschau.material_gesperrt) && (
+      {gruende.length > 0 && (
         <Typography.Text type="secondary" data-lfh="vorlage-gesperrt">
-          {[
-            vorschau.fahrzeuge_gesperrt ? 'Fahrzeuge gesperrt' : null,
-            vorschau.personal_gesperrt ? 'Personal gesperrt' : null,
-            vorschau.material_gesperrt ? 'Material gesperrt' : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {gruende.join(' · ')}
         </Typography.Text>
       )}
       {vorschau.knoten.map((k, i) => {

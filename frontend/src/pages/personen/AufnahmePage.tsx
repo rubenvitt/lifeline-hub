@@ -16,7 +16,8 @@ import {
 import EinsatzSeite from '../../components/EinsatzSeite';
 import { SeitenFehler } from '../../components/SeitenZustand';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
-import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { einsatzRechteGrund, zielmodulGrund } from '../../components/nurAnsicht';
+import { useModulFreigaben } from '../../einsatz/useSprungSperre';
 import { SK_META } from '../../personen/personMeta';
 import AufnahmeFelder, {
   aufnahmeZuEingabe,
@@ -109,6 +110,7 @@ export default function AufnahmePage() {
    * `parsePlatzierenAuftrag`): ein halb gelesener Auftrag buchte auf eine UHS, die es nicht gibt.
    */
   const uhsAuftrag = parseRouteId(searchParams.get('uhs') ?? undefined);
+  const freigaben = useModulFreigaben(einsatzId);
 
   /**
    * Der sitzungsweite Fundort gilt wie im Modal auch hier; `uebernahme={['antreff_ort']}` deckt
@@ -223,7 +225,12 @@ export default function AufnahmePage() {
   }
   const einsatz = einsatzQuery.data;
   // Die Aufnahme ist eine Erfassung: am Spiegel ein Antrag (LLH-1492, D13).
-  const darfSchreiben = darfBeantragen(einsatz, 'personen');
+  const darfPersonen = darfBeantragen(einsatz, 'personen');
+  // Mit UHS-Auftrag belegt die Aufnahme die UHS: dort fordert der Server das Schreibrecht
+  // (LLH-2525, `einsatz_person.rs`). Ohne es steht der Grund statt der Maske.
+  const uhsGrund =
+    uhsAuftrag !== null ? zielmodulGrund(einsatz, 'unfallhilfsstellen', freigaben) : undefined;
+  const darfSchreiben = darfPersonen && uhsGrund === undefined;
 
   return (
     <EinsatzSeite
@@ -254,7 +261,12 @@ export default function AufnahmePage() {
         )
       }
       hinweis={
-        !darfSchreiben && <RechteHinweis sichtbar text={einsatzRechteGrund(einsatz, 'personen')} />
+        !darfSchreiben && (
+          <RechteHinweis
+            sichtbar
+            text={(darfPersonen && uhsGrund) || einsatzRechteGrund(einsatz, 'personen')}
+          />
+        )
       }
     >
       {quittung?.einsatzId === einsatzId && (

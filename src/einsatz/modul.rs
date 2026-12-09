@@ -195,6 +195,8 @@ pub const PFAD_KEY: &[(&str, Option<&str>)] = &[
     // D3).
     ("/api/incidents/{id}/staff/info-line", Some("infotelefon")),
     ("/api/incidents/{id}/documents", Some("dokumente")),
+    // LLH-2292: Dokumenten-Eingang, Teil des Moduls Dokumente.
+    ("/api/incidents/{id}/document-inbox", Some("dokumente")),
     ("/api/incidents/{id}/reliefs", Some("abloesung")),
     ("/api/incidents/{id}/care", Some("betreuung")),
     // LLH-1034: Evakuierungsbezirke und ihre Standmeldungen gehören dem eigenen Modul.

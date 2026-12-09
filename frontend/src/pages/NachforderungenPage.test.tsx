@@ -1430,7 +1430,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     renderPage();
     const knopf = await screen.findByRole('button', { name: 'Weiteren Posten übernehmen' });
     await waitFor(() => expect(knopf).toBeDisabled());
-    expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
     expect(screen.getByText('1 Posten übernommen')).toBeInTheDocument();
     await userEvent.click(knopf);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1477,7 +1477,7 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     const knopf = await screen.findByRole('button', { name: 'Weiteren Posten übernehmen' });
     await freigabenAufgeloest();
     expect(knopf).toBeDisabled();
-    expect(screen.getByText('Keine Berechtigung')).toBeInTheDocument();
+    expect(screen.getByText('Modul Material gesperrt')).toBeInTheDocument();
     await userEvent.click(knopf);
     expect(screen.queryByRole('dialog')).toBeNull();
     keinMaterialAbruf(abrufe);
@@ -1490,7 +1490,27 @@ describe('NachforderungenPage — Material übernehmen (LLH-1226 Teil II)', () =
     renderPage();
     await screen.findByText('Sandsäcke Deich Nord');
     expect(screen.queryByRole('button', { name: 'Als Material übernehmen' })).toBeNull();
-    expect(screen.queryByText('Keine Berechtigung')).toBeNull();
+    expect(screen.queryByText('Modul Material gesperrt')).toBeNull();
+  });
+
+  // Die Übernahme schreibt Material (Server: Schreibrecht Material, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Material: Knopf gesperrt mit Grund, kein Zuordnen (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    listeNachforderungen.mockResolvedValue([sandsaecke()]);
+    materialServer(() => []);
+    renderPage();
+    const knopf = await screen.findByRole('button', { name: 'Als Material übernehmen' });
+    await waitFor(() => expect(knopf).toBeDisabled());
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Material');
+    expect(screen.queryByRole('button', { name: /zuordnen/ })).toBeNull();
+    await userEvent.click(knopf);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('422 „erst nach dem Eintreffen“: der Dialog bleibt offen auf „Übernehmen“ und nennt den Grund', async () => {
@@ -1774,6 +1794,50 @@ describe('NachforderungenPage — Als Einheit übernehmen (LLH-1383)', () => {
     ).toBeDisabled();
     expect(screen.getByText('1 Einheit übernommen')).toBeInTheDocument();
   });
+  /** Eine eigene Rolle (LLH-2525): `meine_rechte` ohne das Recht im Zielmodul. */
+  function eigeneRolle(rechte: string[]) {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: rechte,
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+  }
+
+  // Die Übernahme schreibt Einheiten (Server: Schreibrecht Einheiten, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Einheiten: Knopf gesperrt mit Grund (LLH-2525)', async () => {
+    eigeneRolle(['module:nachforderungen:write']);
+    listeNachforderungen.mockResolvedValue([rtw()]);
+    einheitServer(() => []);
+    renderPage();
+    const knopf = await screen.findByRole('button', { name: 'Als Einheit übernehmen' });
+    await waitFor(() => expect(knopf).toBeDisabled());
+    expect(knopf).toHaveAccessibleDescription('ohne Schreibrecht in Einheiten');
+    await userEvent.click(knopf);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Das Eintragen in den Raum schreibt dort (Server: Schreibrecht Bereitstellungsräume, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Verbleib ohne Raum, kein br_id (LLH-2525)', async () => {
+    eigeneRolle([
+      'module:nachforderungen:write',
+      'module:einheiten:write',
+      'module:einsatzabschnitte:write',
+    ]);
+    listeNachforderungen.mockResolvedValue([rtw()]);
+    const { koerper } = einheitServer(() => []);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Einheit übernehmen' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('RTW');
+    // Nicht mit dem Ziel-Raum vorbelegt: der Raum ist ohne Recht nicht wählbar.
+    expect(within(dialog).queryByText('Nord')).toBeNull();
+    expect(within(dialog).getByText('Nur im Einsatz')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(koerper).toHaveLength(1));
+    expect(koerper[0]).not.toHaveProperty('br_id');
+  });
 });
 
 /** LLH-1082 (design.md D7): Bedarf einer Betreuungsstelle — Bezug per Deeplink, Filter „für Stelle“. */
@@ -1900,6 +1964,29 @@ describe('NachforderungenPage — Betreuungsstelle (LLH-1082)', () => {
       ),
     );
     expect(legeNachforderungAn.mock.calls[0][1].ziel_text).toBeUndefined();
+  });
+
+  // Anlegen schreibt in Bereitstellungsräume (Server: Schreibrecht dort, LLH-2525).
+  it('eigene Rolle ohne Schreibrecht in Bereitstellungsräumen: Wohin bietet keinen neuen Raum an (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    server.use(
+      http.get('/api/incidents/1/staging-areas', () =>
+        HttpResponse.json([{ id: 3, einsatz_id: 1, bezeichnung: 'BR Nord', status: 'aktiv' }]),
+      ),
+    );
+    renderPage('/einsaetze/1/nachforderungen?neu=1');
+    await screen.findByLabelText('Was');
+    const wohin = screen.getByRole('combobox', { name: 'Wohin' });
+    await waitFor(() => expect(wohin).toHaveValue('BR Nord'));
+    await userEvent.clear(wohin);
+    await userEvent.type(wohin, 'BR Ost');
+    expect(screen.queryByText(/als Bereitstellungsraum anlegen/)).toBeNull();
   });
 
   it('Schließen räumt den Bezug: die nächste Erfassung ist ohne Stelle', async () => {
@@ -2229,5 +2316,33 @@ describe('NachforderungenPage — Eintreffen in einem Schritt (LLH-2296)', () =>
       await within(dialog).findByText('Das Eintreffen ist schon gemeldet'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+  // Jede Handlung schreibt in ihr Zielmodul (Server `nachforderung::eintreffen`, LLH-2525).
+  it('eigene Rolle nur mit Nachforderungen: Einheiten und Material gesperrt, „Nur melden“ vorbelegt (LLH-2525)', async () => {
+    vi.mocked(ladeEinsatz).mockResolvedValueOnce({
+      id: 1,
+      bezeichnung: 'Lage',
+      status: 'aktiv',
+      meine_rolle: null,
+      meine_rechte: ['module:nachforderungen:write'],
+    } as unknown as Awaited<ReturnType<typeof ladeEinsatz>>);
+    listeNachforderungen.mockResolvedValue([rtw({ status: 'unterwegs' })]);
+    meldeEintreffen.mockResolvedValue(rtw({ status: 'eingetroffen', ist_offen: false }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintreffen melden' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('radio', { name: /Einheiten/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    expect(within(dialog).getByRole('radio', { name: /Material/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(dialog).getByRole('radio', { name: 'Nur melden' })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Eintreffen melden' }));
+    await waitFor(() => expect(meldeEintreffen).toHaveBeenCalledWith(1, 4, { als: 'melden' }));
   });
 });
