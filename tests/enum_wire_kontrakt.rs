@@ -356,6 +356,7 @@ fn serde_wire_gleich_as_str() {
         Verbraucht,
         DesinfektionNoetig,
     });
+    enum_wire_as_str!(lifeline_hub::material::bewegung::MaterialMovementKind { Issue, Return });
 
     // katalog
     enum_wire_as_str!(lifeline_hub::katalog::Betriebsart { Tmo, Dmo });

@@ -101,8 +101,8 @@ test.describe(KAPITEL, () => {
         bemerkung: 'Zündung defekt',
       });
       await fuelle(api, 'patch', `${pfad}/${rucksack!.id}`, { status: 'im_einsatz' });
-      // Ausgabe (LLH-1224 D4): 20 von 50 Decken sind ausgegeben, die Menge zeigt den Rest.
-      await fuelle(api, 'patch', `${pfad}/${decken.id}`, { ausgegeben: 20 });
+      // Ausgabe als Bewegung (LLH-2535): 20 von 50 Decken sind ausgegeben, die Menge zeigt den Rest.
+      await fuelle(api, 'post', `${pfad}/${decken.id}/movements`, { kind: 'issue', quantity: 20 });
       // Ein Ort je Posten (LLH-1224 D6), gesetzt über den einen Weg (LLH-1225 D2).
       const einheiten = (await (
         await api.get(`/api/incidents/${demo.id}/units`)
