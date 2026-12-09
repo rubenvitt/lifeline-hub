@@ -2,9 +2,10 @@
 //! design.md D2/D6, Spec `personen-transport`).
 //!
 //! `person_transport` ist anhängend. Jede Zeile ist ein voller Stand aus Priorität, Art,
-//! benötigter Fachrichtung und dem Patientenzuweisungscode (LLH-2550: Indikation, Dringlichkeit,
-//! Liste), jedes Feld einzeln leer; alle leer heben den Transport auf. Der Cache an
-//! `einsatz_person` folgt dem Stand mit der jüngsten Erfassungszeit, nicht der Einfügung.
+//! benötigter Fachrichtung, dem Patientenzuweisungscode (LLH-2550: Indikation, Dringlichkeit,
+//! Liste) und der Zielklinik (LLH-2552), jedes Feld einzeln leer; alle leer heben den Transport
+//! auf. Der Cache an `einsatz_person` folgt dem Stand mit der jüngsten Erfassungszeit, nicht der
+//! Einfügung.
 
 use crate::error::AppError;
 use crate::geraet::bestaetigung::Bestaetigung;
@@ -85,6 +86,10 @@ pub struct TransportAnzeige {
     /// SK III → 3); fehlt ohne Dringlichkeit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pzc_dringlichkeit_aus_sk: Option<bool>,
+    /// Zuweisung der Leitstelle (LLH-2552): das Krankenhaus, das den Patienten nimmt, als Text.
+    /// Noch kein Verbleib; der Verbleib „Transport“ übernimmt sie als Ziel. Nie im ETB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zielklinik: Option<String>,
     /// Erfassungszeit; ohne Netz vorgemerkt die Zeit am Gerät, gekappt.
     pub zeitpunkt_at: String,
     /// Wann der Stand beim Server ankam.
@@ -97,8 +102,8 @@ pub struct TransportAnzeige {
 
 const SELECT_TRANSPORT: &str = "\
     SELECT id, einsatz_id, person_id, prioritaet, art, fachrichtung, pzc_indikation, \
-           pzc_dringlichkeit, pzc_liste, pzc_dringlichkeit_aus_sk, zeitpunkt_at, erfasst_at, \
-           erfasst_von, bestaetigt_name \
+           pzc_dringlichkeit, pzc_liste, pzc_dringlichkeit_aus_sk, zielklinik, zeitpunkt_at, \
+           erfasst_at, erfasst_von, bestaetigt_name \
     FROM person_transport";
 
 /// „Aktuell“ (Spec `personen-verlauf`, design.md D6): der Stand mit der jüngsten Erfassungszeit,
@@ -118,6 +123,8 @@ pub struct NeuerTransport<'a> {
     pub fachrichtung: Option<Fachrichtung>,
     /// Patientenzuweisungscode (LLH-2550), gegen die Liste geprüft ([`Pzc::pruefen`]).
     pub pzc: Pzc,
+    /// Zielklinik (LLH-2552), getrimmt und höchstens [`crate::person::ZIELKLINIK_MAX`] Zeichen.
+    pub zielklinik: Option<&'a str>,
     /// Erfassungszeit, bereits über `support::erfassungszeitpunkt` gekappt.
     pub zeitpunkt_at: &'a str,
     /// Idempotenzschlüssel der Offline-Queue.
@@ -243,10 +250,11 @@ pub async fn erfassen_tx(
 ) -> Result<ErfassterTransport, AppError> {
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO person_transport (einsatz_id, person_id, prioritaet, art, fachrichtung, \
-            pzc_indikation, pzc_dringlichkeit, pzc_liste, pzc_dringlichkeit_aus_sk, \
+            pzc_indikation, pzc_dringlichkeit, pzc_liste, pzc_dringlichkeit_aus_sk, zielklinik, \
             zeitpunkt_at, erfasst_at, erfasst_von, bestaetigt_personal_id, bestaetigt_name, \
             client_id) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S','now'), ?, ?, ?, ?) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S','now'), ?, ?, ?, \
+                 ?) \
          RETURNING id",
     )
     .bind(einsatz_id)
@@ -258,6 +266,7 @@ pub async fn erfassen_tx(
     .bind(neu.pzc.dringlichkeit.map(i64::from))
     .bind(neu.pzc.liste)
     .bind(neu.pzc.dringlichkeit.map(|_| neu.pzc.dringlichkeit_aus_sk))
+    .bind(neu.zielklinik)
     .bind(neu.zeitpunkt_at)
     .bind(erfasst_von)
     .bind(neu.bestaetigung.map(|b| b.personal_id))
@@ -305,9 +314,13 @@ pub async fn erfassen_tx(
             transport_pzc_dringlichkeit = (SELECT pzc_dringlichkeit FROM person_transport \
                                            WHERE id = ?1), \
             transport_pzc_liste = (SELECT pzc_liste FROM person_transport WHERE id = ?1), \
+            transport_pzc_dringlichkeit_aus_sk = (SELECT pzc_dringlichkeit_aus_sk \
+                                                  FROM person_transport WHERE id = ?1), \
+            transport_zielklinik = (SELECT zielklinik FROM person_transport WHERE id = ?1), \
             transport_at = (SELECT CASE WHEN prioritaet IS NULL AND art IS NULL \
                                          AND fachrichtung IS NULL AND pzc_indikation IS NULL \
-                                         AND pzc_dringlichkeit IS NULL THEN NULL \
+                                         AND pzc_dringlichkeit IS NULL AND zielklinik IS NULL \
+                                    THEN NULL \
                                     ELSE zeitpunkt_at END \
                             FROM person_transport WHERE id = ?1) \
          WHERE id = ?2 AND einsatz_id = ?3",

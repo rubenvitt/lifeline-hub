@@ -129,11 +129,13 @@ const FACHRICHTUNG_OPTIONEN = (Object.keys(FACHRICHTUNG_WORT) as Fachrichtung[])
  * Formularwerte → voller Stand (Spec: jedes Feld einzeln leer, alle leer heben auf). Den PZC
  * (LLH-2550) schickt das Paneel mit seiner Liste, damit ein vorgemerkter Stand nicht in eine
  * inzwischen andere Wahl der Organisation rutscht; `ausSichtung` heißt, die Dringlichkeit ist der
- * unveränderte Vorschlag.
+ * unveränderte Vorschlag. Die Zielklinik (LLH-2552) zeigt das Paneel nicht; `zielklinik` trägt sie
+ * unverändert weiter, sonst höbe jeder Stand die Zuweisung der Leitstelle auf.
  */
 export function transportEingabe(
   v: TransportWerte,
   pzc: { liste?: string | null; ausSichtung?: boolean } = {},
+  zielklinik?: string | null,
 ): TransportEingabe {
   const bestaetigt = v[BESTAETIGT_FELD];
   const indikation = v.pzc_indikation ?? null;
@@ -154,6 +156,8 @@ export function transportEingabe(
           pzc_dringlichkeit_aus_sk: dringlichkeit != null && (pzc.ausSichtung ?? false),
         }
       : {}),
+    // Ohne Zielklinik bleibt der Body, wie er vor LLH-2552 war.
+    ...(zielklinik ? { zielklinik } : {}),
     ...(bestaetigt != null ? { bestaetigt_personal_id: bestaetigt } : {}),
   };
 }
@@ -235,7 +239,9 @@ export function TransportPaneel({
             vorbelegung.wert != null ? (String(vorbelegung.wert) as DringlichkeitWert) : OHNE,
         }}
         onErfassen={(v) =>
-          mutation.mutateAsync(transportEingabe(v, { liste: listenKennung, ausSichtung }))
+          mutation.mutateAsync(
+            transportEingabe(v, { liste: listenKennung, ausSichtung }, person.transport_zielklinik),
+          )
         }
         onFertig={onSchliessen}
         onAbbrechen={onSchliessen}

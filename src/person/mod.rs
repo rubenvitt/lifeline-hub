@@ -516,6 +516,13 @@ pub struct PersonAnzeige {
     pub transport_pzc_dringlichkeit: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_pzc_liste: Option<String>,
+    /// Die Dringlichkeit ist der Vorschlag aus der Sichtung (LLH-2552, aus dem Verlauf in den Cache
+    /// geholt): wer einen vollen Stand aus der Liste sendet, trägt die Marke unverändert weiter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_pzc_dringlichkeit_aus_sk: Option<bool>,
+    /// Zielklinik des aktuellen Transportstands (LLH-2552): die Zuweisung der Leitstelle als Text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_zielklinik: Option<String>,
     /// Erfassungszeit des aktuellen Transportstands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_at: Option<String>,
@@ -625,6 +632,8 @@ impl PersonAnzeige {
         self.transport_pzc_indikation = None;
         self.transport_pzc_dringlichkeit = None;
         self.transport_pzc_liste = None;
+        self.transport_pzc_dringlichkeit_aus_sk = None;
+        self.transport_zielklinik = None;
         self.transport_at = None;
         // LLH-1612: Kostform und Haushalt sind Angaben zur Person (eine Kostform kann auf Religion
         // oder Gesundheit schließen lassen); das Einheitengerät braucht sie nicht.
@@ -901,6 +910,10 @@ pub const VERLAUFSNOTIZ_MAX: usize = 2_000;
 /// Höchstlänge der Einsatznummer der Leitstelle an einem Transport (LLH-1568, Spec
 /// `verbleib-angaben`). Spiegel: `frontend/src/api/eingabegrenzen.ts`.
 pub const EINSATZNUMMER_MAX: usize = 50;
+
+/// Höchstlänge der Zielklinik am Transportstand (LLH-2552), ein Krankenhausname wie das Ziel des
+/// Verbleibs, das sie vorbelegt. Spiegel: `frontend/src/api/eingabegrenzen.ts`.
+pub const ZIELKLINIK_MAX: usize = 200;
 
 /// Höchstlänge der Notiz einer Verletzung (LLH-1113, Spec `personen-verletzungen`): ein kurzer
 /// Zusatz zur Markierung am Körperschema, kein Befundtext. Spiegel:

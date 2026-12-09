@@ -2335,3 +2335,68 @@ describe('Patientenkopf — PZC (LLH-2550)', () => {
     expect(within(kopf).getByRole('button', { name: 'Transport bearbeiten' })).toBeEnabled();
   });
 });
+
+describe('Patientenkopf — Zielklinik (LLH-2552)', () => {
+  const mitZiel: Partial<PersonDetail> = {
+    transport_prioritaet: 'dringlich',
+    transport_at: '2026-10-18 09:50:00',
+    transport_zielklinik: 'Klinikum Musterstadt',
+  };
+
+  it('nennt die Zielklinik am Transport, nur lesend', () => {
+    const { kopf } = zeige(mitZiel);
+    expect(kopf.querySelector('[data-lfh="transport-zielklinik"]')?.textContent).toBe(
+      'Zielklinik Klinikum Musterstadt',
+    );
+  });
+
+  it('ein Stand nur mit Zielklinik ist ein Transport, kein „+ Transport“', () => {
+    const { kopf } = zeige({
+      transport_at: '2026-10-18 09:50:00',
+      transport_zielklinik: 'Klinikum Musterstadt',
+    });
+    expect(within(kopf).queryByRole('button', { name: 'Transport festlegen' })).toBeNull();
+    expect(within(kopf).getByRole('button', { name: 'Transport bearbeiten' })).toBeEnabled();
+  });
+
+  it('das Paneel trägt die Zielklinik unverändert weiter', async () => {
+    const { kopf } = zeige(mitZiel);
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Transport bearbeiten' }));
+    const paneel = screen.getByRole('region', { name: 'Transport festlegen' });
+    await userEvent.click(
+      within(within(paneel).getByRole('radiogroup', { name: 'Priorität' })).getByRole('radio', {
+        name: 'sofort',
+      }),
+    );
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({
+      pfad: 'transport',
+      body: { prioritaet: 'sofort', zielklinik: 'Klinikum Musterstadt' },
+    });
+  });
+
+  it('belegt im Verbleib „Transport“ das Ziel mit der Zielklinik vor und nimmt sie beim Artwechsel zurück', async () => {
+    const { kopf, onGeschrieben } = zeige(mitZiel);
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Verbleib erfassen' }));
+    const paneel = screen.getByRole('region', { name: 'Verbleib erfassen' });
+    await userEvent.click(within(paneel).getByRole('combobox', { name: 'Art' }));
+    await userEvent.click(await screen.findByTitle('Transport'));
+    expect(within(paneel).getByLabelText('Ziel')).toHaveValue('Klinikum Musterstadt');
+    await userEvent.click(within(paneel).getByRole('combobox', { name: 'Art' }));
+    await userEvent.click(await screen.findByTitle('verbleibt vor Ort'));
+    expect(within(paneel).getByLabelText('Ziel')).toHaveValue('');
+    await userEvent.click(within(paneel).getByRole('combobox', { name: 'Art' }));
+    await userEvent.click(await screen.findByTitle('Transport'));
+    await userEvent.type(
+      within(paneel).getByRole('combobox', { name: /Rettungsmittel/ }),
+      'RTW 3/83-2',
+    );
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Erfassen' }));
+    await waitFor(() => expect(onGeschrieben).toHaveBeenCalledTimes(1));
+    expect(gesendet[0]).toMatchObject({
+      pfad: 'whereabouts',
+      body: { art: 'transport', ziel: 'Klinikum Musterstadt' },
+    });
+  });
+});

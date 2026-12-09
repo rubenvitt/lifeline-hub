@@ -16778,3 +16778,64 @@ async fn migration_0451_baut_externe_stelle_mit_krankenhaus_neu() {
         .unwrap();
     assert_eq!(kanaele, 0, "ON DELETE CASCADE nach dem Neubau");
 }
+
+/// LLH-2552: die Marke „aus Sichtung“ kommt aus dem jüngsten Stand (Erfassungszeit, dann id) in
+/// den Cache der Person; ohne Dringlichkeit im Cache bleibt sie leer.
+#[tokio::test]
+async fn migration_0452_holt_die_marke_aus_sichtung_in_den_cache() {
+    // Die Nummer steht nur hier und im Dateinamen (Umlegen: `check-migrationen.sh`).
+    const VERSION: i64 = 452;
+    let pool = pool_bis(
+        SqliteConnectOptions::new().filename(":memory:"),
+        VERSION - 1,
+    )
+    .await;
+    let (e, b) = bild_grundlage(&pool).await;
+    let mut personen = Vec::new();
+    for (nr, dringlichkeit) in [(1, Some(1)), (2, None)] {
+        let p: i64 = sqlx::query_scalar(
+            "INSERT INTO einsatz_person (einsatz_id, registrier_nr, erfasst_von, geaendert_von, \
+                 transport_pzc_dringlichkeit) VALUES (?, ?, ?, ?, ?) RETURNING id",
+        )
+        .bind(e)
+        .bind(nr)
+        .bind(b)
+        .bind(b)
+        .bind(dringlichkeit)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        personen.push(p);
+    }
+    // Person 1: der jüngere Stand (später erfasst, früher gespeichert) trägt die Marke.
+    for (person, zeit, marke) in [
+        (personen[0], "2026-12-09 10:05:00", Some(1)),
+        (personen[0], "2026-12-09 10:00:00", Some(0)),
+        (personen[1], "2026-12-09 10:00:00", Some(1)),
+    ] {
+        sqlx::query(
+            "INSERT INTO person_transport (einsatz_id, person_id, pzc_dringlichkeit, \
+                 pzc_dringlichkeit_aus_sk, zeitpunkt_at, erfasst_at, erfasst_von) \
+             VALUES (?, ?, 1, ?, ?, ?, ?)",
+        )
+        .bind(e)
+        .bind(person)
+        .bind(marke)
+        .bind(zeit)
+        .bind(zeit)
+        .bind(b)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    migriere_bis(&pool, VERSION).await;
+
+    let marken: Vec<(Option<i64>, Option<String>)> = sqlx::query_as(
+        "SELECT transport_pzc_dringlichkeit_aus_sk, transport_zielklinik FROM einsatz_person \
+         ORDER BY registrier_nr",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(marken, [(Some(1), None), (None, None)]);
+}

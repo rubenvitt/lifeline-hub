@@ -337,6 +337,14 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("transport_pzc_indikation", Strategie::NullSetzen, Z_BEHANDLUNG),
             scrub("transport_pzc_dringlichkeit", Strategie::NullSetzen, Z_BEHANDLUNG),
             retain("transport_pzc_liste", G_ENUM),
+            // LLH-2552: die Marke „aus Sichtung“ wie im Verlauf; die Zielklinik ist ein
+            // Klartext-Verbringungsort wie das Ziel des Verbleibs, das sie vorbelegt.
+            scrub(
+                "transport_pzc_dringlichkeit_aus_sk",
+                Strategie::NullSetzen,
+                Z_BEHANDLUNG,
+            ),
+            scrub("transport_zielklinik", Strategie::NullSetzen, Z_STAMM),
             retain("transport_at", G_ZEIT),
             // LLH-1567 (design.md D1/D9): versorgende Einheit und Herkunftsmeldung sind Verweise
             // ohne Personenbezug; der Bericht zählt Kontakte je Einheit auch nach der Schwärzung.
@@ -378,7 +386,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
         tabelle: "person_transport",
         scoping: Scoping::EinsatzId,
         zeilenfilter: None,
-        person_bezug: None,
+        // LLH-2552: die Zielklinik ist Personenstamm wie `person_verbleib.ziel`.
+        person_bezug: Some("person_id"),
         spalten: &[
             retain("id", G_PK),
             retain("einsatz_id", G_SCOPE),
@@ -393,6 +402,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("pzc_dringlichkeit", Strategie::NullSetzen, Z_BEHANDLUNG),
             retain("pzc_liste", G_ENUM),
             scrub("pzc_dringlichkeit_aus_sk", Strategie::NullSetzen, Z_BEHANDLUNG),
+            // LLH-2552: wie der Cache an der Person und wie `person_verbleib.ziel`.
+            scrub("zielklinik", Strategie::NullSetzen, Z_STAMM),
             retain("zeitpunkt_at", G_ZEIT),
             retain("erfasst_at", G_ZEIT),
             retain("erfasst_von", G_FK),
@@ -5061,6 +5072,7 @@ mod tests {
                     "einsatz_person.pat_nummer",
                     "einsatz_person.transport_fachrichtung",
                     "einsatz_person.transport_pzc_dringlichkeit",
+                    "einsatz_person.transport_pzc_dringlichkeit_aus_sk",
                     "einsatz_person.transport_pzc_indikation",
                     "einsatz_person.unvertraeglichkeiten",
                     "einsatz_person.zustand",
@@ -5099,7 +5111,9 @@ mod tests {
                     "einsatz_person.geschlecht",
                     "einsatz_person.name",
                     "einsatz_person.notiz",
+                    "einsatz_person.transport_zielklinik",
                     "einsatz_person.vorname",
+                    "person_transport.zielklinik",
                     "person_verbleib.notiz",
                     "person_verbleib.transportmittel",
                     "person_verbleib.ziel",

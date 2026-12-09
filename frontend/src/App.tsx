@@ -65,6 +65,7 @@ import EtbDruckPage from './pages/EtbDruckPage';
 import DruckVorschau from './components/druck/DruckVorschau';
 import PersonenDruckPage from './pages/PersonenDruckPage';
 import PassListeDruckPage from './pages/PassListeDruckPage';
+import AnmeldelisteDruckPage from './pages/AnmeldelisteDruckPage';
 import PersonDruckPage from './pages/PersonDruckPage';
 import TiereDruckPage from './pages/TiereDruckPage';
 import SchaedenDruckPage from './pages/SchaedenDruckPage';
@@ -623,6 +624,15 @@ export const appRouten = createRoutesFromElements(
               element={
                 <DruckVorschau>
                   <PassListeDruckPage />
+                </DruckVorschau>
+              }
+            />
+            {/* Anmeldeliste für die Leitstelle (LLH-2552), ohne Auswahl. */}
+            <Route
+              path="personen/anmeldung-druck"
+              element={
+                <DruckVorschau>
+                  <AnmeldelisteDruckPage />
                 </DruckVorschau>
               }
             />

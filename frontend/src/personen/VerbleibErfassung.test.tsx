@@ -447,3 +447,21 @@ describe('VerbleibErfassung — Angaben am Verbleib (LLH-1568)', () => {
     expect(gesendet[0]).not.toHaveProperty('entlassen_an');
   });
 });
+
+describe('VerbleibErfassung — Zielklinik des Transportstands (LLH-2552)', () => {
+  it('belegt das Ziel bei Transport mit der Zielklinik vor und nimmt sie beim Artwechsel zurück', async () => {
+    const user = userEvent.setup();
+    renderMitProviders(
+      <VerbleibErfassung
+        einsatzId={1}
+        person={{ id: 2, registrier_nr: 2, transport_zielklinik: 'Klinikum Nord' }}
+        onErfasst={vi.fn()}
+        onSchliessen={vi.fn()}
+      />,
+    );
+    await waehle(user, 'Art', 'Transport');
+    expect(screen.getByLabelText('Ziel')).toHaveValue('Klinikum Nord');
+    await waehle(user, 'Art', 'verbleibt vor Ort');
+    expect(screen.getByLabelText('Ziel')).toHaveValue('');
+  });
+});

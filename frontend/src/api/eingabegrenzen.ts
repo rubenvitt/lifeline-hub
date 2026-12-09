@@ -46,6 +46,8 @@ export const PAT_NUMMER_MAX = 32;
  * an der Zusage eines Rettungsmittels für einen Patienten (LLH-1573).
  */
 export const EINSATZNUMMER_MAX = 50;
+/** Zielklinik am Transportstand (LLH-2552), die Zuweisung der Leitstelle. */
+export const ZIELKLINIK_MAX = 200;
 /** Kurze Notiz einer Verletzung am Körperschema (LLH-1113). */
 export const VERLETZUNG_NOTIZ_MAX = 200;
 /** Name und Vorname einer Person (LLH-1329). */

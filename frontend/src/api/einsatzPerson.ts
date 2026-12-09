@@ -559,6 +559,11 @@ export interface TransportEingabe extends OfflineEintragEingabe {
   pzc_liste?: string | null;
   /** Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung. */
   pzc_dringlichkeit_aus_sk?: boolean;
+  /**
+   * Zuweisung der Leitstelle (LLH-2552), Text. Teil des vollen Stands: wer einen Stand sendet,
+   * trägt sie mit, sonst hebt er sie auf.
+   */
+  zielklinik?: string | null;
   bestaetigt_personal_id?: number | null;
 }
 

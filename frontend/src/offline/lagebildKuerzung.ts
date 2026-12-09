@@ -71,6 +71,10 @@ export const PERSON_AUF_DER_PLATTE = {
   transport_pzc_indikation: 'auslassen',
   transport_pzc_dringlichkeit: 'auslassen',
   transport_pzc_liste: 'auslassen',
+  // LLH-2552: die Marke „aus Sichtung“ fällt mit der Dringlichkeit. Die Zielklinik ist ein
+  // Krankenhausname wie das Ziel des Verbleibs (oben behalten), das sie vorbelegt.
+  transport_pzc_dringlichkeit_aus_sk: 'auslassen',
+  transport_zielklinik: 'behalten',
   transport_at: 'auslassen',
   // LLH-1332: wer fährt, das Fahrzeug und der Versorgungszustand halten „Unterwegs“ und das
   // Ausblenden der Abgeschlossenen auch ohne Netz.

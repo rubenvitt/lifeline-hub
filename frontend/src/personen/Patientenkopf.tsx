@@ -27,6 +27,7 @@ import {
   Feld,
   Schnellerfassungszeile,
   Stapel,
+  Textstufe,
   monoStil,
   useRollen,
 } from '../components/instrument';
@@ -66,7 +67,11 @@ import { useVerbleibFelder } from './VerbleibErfassung';
 import { UebergabePaneel } from './UebergabeQuittieren';
 import VerbleibText from './VerbleibText';
 import VersorgtVon, { hatVersorgtVon } from './VersorgtVon';
-import { verbleibAusRettungsmittel, type VerbleibFormWerte } from './verbleibErfassungKern';
+import {
+  verbleibAusRettungsmittel,
+  verbleibStartwerte,
+  type VerbleibFormWerte,
+} from './verbleibErfassungKern';
 import RettungsmittelZeile, { hatRettungsmittel } from './RettungsmittelZeile';
 import { pflicht } from '../components/pflichtRegel';
 
@@ -216,9 +221,10 @@ export default function Patientenkopf({
   const letzterVerbleib = person.verbleib?.[0];
   const letzterTransport = person.transporte?.[0];
   const transport = transportText(person);
-  // Der PZC (LLH-2550) gehört zum Transportstand; ein Stand nur mit PZC ist ein Transport.
+  // Der PZC (LLH-2550) und die Zielklinik (LLH-2552) gehören zum Transportstand; ein Stand nur
+  // mit einem von beiden ist ein Transport.
   const pzc = usePersonPzc(person);
-  const hatTransport = transport != null || pzc != null;
+  const hatTransport = transport != null || pzc != null || person.transport_zielklinik != null;
   const massnahmen = gueltig(person.massnahmen ?? []);
   const verletzungen = nummeriere(person.verletzungen ?? []).filter(
     (n) => n.verletzung.aufgehoben_at == null,
@@ -502,6 +508,15 @@ export default function Patientenkopf({
                     </>
                   }
                 />
+                {/* Die Zuweisung der Leitstelle (LLH-2552), nur lesend: eingetragen wird sie in
+                    der Anmeldung der Betroffenenliste, das Paneel trägt sie unverändert weiter. */}
+                {person.transport_zielklinik && (
+                  <span data-lfh="transport-zielklinik">
+                    <Textstufe stufe="textKlein" ton="text2">
+                      Zielklinik {person.transport_zielklinik}
+                    </Textstufe>
+                  </span>
+                )}
                 {pzc?.fehlt.includes('Alter') && onAlterAngeben && (
                   <div>
                     <OhneAngabeKnopf
@@ -693,6 +708,7 @@ export default function Patientenkopf({
           einsatzId={einsatzId}
           vorbelegung={verbleibAusRettungsmittel(person)}
           fachrichtung={person.transport_fachrichtung}
+          zielklinik={person.transport_zielklinik}
           mutation={verbleibMutation}
           onSchliessen={close('verbleib')}
         />
@@ -1056,6 +1072,7 @@ function VerbleibPaneel({
   einsatzId,
   vorbelegung,
   fachrichtung,
+  zielklinik,
   mutation,
   onSchliessen,
 }: {
@@ -1064,6 +1081,8 @@ function VerbleibPaneel({
   vorbelegung?: Partial<VerbleibFormWerte>;
   /** Fachrichtung des Transports: passende Krankenhäuser oben (LLH-2551). */
   fachrichtung?: Fachrichtung | null;
+  /** Zielklinik des Transportstands: belegt das Ziel eines Transports vor (LLH-2552). */
+  zielklinik?: string | null;
   mutation: UseMutationResult<unknown, Error, VerbleibEingabe>;
   onSchliessen: () => void;
 }) {
@@ -1074,12 +1093,14 @@ function VerbleibPaneel({
     vorbelegung?.art,
     vorbelegung?.leitstelle_einsatznummer != null,
     fachrichtung,
+    zielklinik,
   );
+  const [startwerte] = useState(() => verbleibStartwerte(vorbelegung, zielklinik));
   return (
     <section aria-label="Verbleib erfassen" data-lfh="verbleib-paneel">
       <ErfassungsFormular<VerbleibFormWerte>
         form={form}
-        initialValues={vorbelegung}
+        initialValues={startwerte}
         erfassenText="Erfassen"
         laeuft={mutation.isPending}
         speicherung={mutation}

@@ -64,6 +64,8 @@ const ERWARTET_BEHALTEN = [
   'haushalt_nummer',
   'haushalt_bezugsperson',
   'kostform',
+  // LLH-2552: die Zielklinik ist ein Ort wie das Verbleibziel; die Anmeldeliste trägt ohne Netz.
+  'transport_zielklinik',
 ].sort();
 const ERWARTET_AUSGELASSEN = [
   'herkunft_adresse',
@@ -79,6 +81,8 @@ const ERWARTET_AUSGELASSEN = [
   'transport_pzc_indikation',
   'transport_pzc_dringlichkeit',
   'transport_pzc_liste',
+  // LLH-2552: die Marke gehört zum PZC und fällt mit ihm.
+  'transport_pzc_dringlichkeit_aus_sk',
   'anlass_at',
   // LLH-1612: Freitext und Gesundheitsangabe.
   'unvertraeglichkeiten',
@@ -134,6 +138,8 @@ const VOLL: Person = {
   transport_pzc_indikation: '332',
   transport_pzc_dringlichkeit: 1,
   transport_pzc_liste: 'ost-1.1',
+  transport_pzc_dringlichkeit_aus_sk: true,
+  transport_zielklinik: 'Klinikum Nord',
   versorgende_einheit_id: 4,
   versorgende_einheit_name: 'Streife 2',
   versorgende_einheit_abschnitt_id: 1,

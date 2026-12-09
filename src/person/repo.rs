@@ -17,7 +17,7 @@ const SELECT_ALLE: &str = "\
            aktuelle_verbleib_betreuungsstelle_id, pat_nummer, kontamination, \
            transport_prioritaet, transport_art, transport_fachrichtung, \
            transport_pzc_indikation, transport_pzc_dringlichkeit, transport_pzc_liste, \
-           transport_at, \
+           transport_pzc_dringlichkeit_aus_sk, transport_zielklinik, transport_at, \
            aktueller_transport_durch, aktuelles_einsatz_fahrzeug_id, anlass, anlass_at, \
            versorgende_einheit_id, meldung_id, rtw_angefordert, \
            (SELECT e.name FROM einsatz_einheit e \

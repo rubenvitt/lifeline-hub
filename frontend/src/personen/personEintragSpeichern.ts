@@ -98,6 +98,7 @@ export function vormerkungText(aktion: PersonEintragAktion): string {
             indikation: aktion.daten.pzc_indikation,
             dringlichkeit: aktion.daten.pzc_dringlichkeit,
           }),
+          aktion.daten.zielklinik ? `Zielklinik ${aktion.daten.zielklinik}` : null,
         ]
           .filter(Boolean)
           .join(' · ') || 'aufgehoben'

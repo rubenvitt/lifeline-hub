@@ -40,6 +40,9 @@ pub struct TransportBody {
     /// Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung.
     #[serde(default)]
     pub pzc_dringlichkeit_aus_sk: Option<bool>,
+    /// Zielklinik (LLH-2552), die Zuweisung der Leitstelle als Text; leer heißt keine.
+    #[serde(default)]
+    pub zielklinik: Option<String>,
     /// Namentliche Bestätigung am Gerät (LFH-1046): Kennung in `einsatz_personal`.
     #[serde(default)]
     pub bestaetigt_personal_id: Option<i64>,
@@ -52,8 +55,8 @@ pub struct TransportBody {
 }
 
 /// ETB-Wortlaut eines Prioritätswechsels (Spec `personen-transport`, „Nur die Priorität steht im
-/// ETB“): pseudonym, nur Registriernummer und Priorität. Art, Fachrichtung und PZC (LLH-2550,
-/// diagnosenah) kennt er nicht.
+/// ETB“): pseudonym, nur Registriernummer und Priorität. Art, Fachrichtung, PZC (LLH-2550,
+/// diagnosenah) und Zielklinik (LLH-2552) kennt er nicht.
 /// `nachgetragen` trägt bei einem nachgereichten älteren Stand die weiter geltende Priorität
 /// (`Some(None)` = keine), wie die Sichtung („…, nachgetragen, aktuelle Sichtung bleibt …“).
 pub fn etb_text(
@@ -90,7 +93,7 @@ enum Festgelegt {
 /// vormerkbar: ein Replay derselben `client_id` kommt vor dem Aktiv-Gate zurück (Muster
 /// `einsatz_person::sichten`). Der Cache folgt der jüngsten Erfassungszeit. Ein ETB-Eintrag
 /// entsteht nur, wenn sich die Priorität gegenüber dem zeitlich vorigen Stand ändert, nie mit dem
-/// PZC (LLH-2550); ein
+/// PZC (LLH-2550) oder der Zielklinik (LLH-2552); ein
 /// nachgereichter älterer Stand schreibt ihn zu seiner Erfassungszeit mit „nachgetragen“ und
 /// behauptet nie den aktuellen Stand.
 pub async fn festlegen(
@@ -137,6 +140,11 @@ pub async fn festlegen(
         body.pzc_dringlichkeit_aus_sk.unwrap_or(false),
         transport_repo::gueltige_pzc_liste(&state.pool, einsatz_id).await?,
     )?;
+    let zielklinik = crate::routes::support::optional_max(
+        body.zielklinik,
+        "Zielklinik",
+        crate::person::ZIELKLINIK_MAX,
+    )?;
     let person = repo::laden(&state.pool, einsatz_id, person_id).await?;
     let zeitpunkt_at = crate::routes::support::erfassungszeitpunkt(
         body.zeitpunkt_at.as_deref(),
@@ -160,6 +168,7 @@ pub async fn festlegen(
         art,
         fachrichtung,
         pzc,
+        zielklinik: zielklinik.as_deref(),
         zeitpunkt_at: &zeitpunkt_at,
         client_id: client_id.as_deref(),
         bestaetigung: bestaetigung.as_ref(),
