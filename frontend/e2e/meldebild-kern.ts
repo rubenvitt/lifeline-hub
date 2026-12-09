@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { anmeldenPerApi } from './anmelde-kern';
+import { waehleImMenue } from './menue-kern';
 
 /**
  * Hilfen der Meldebild-Specs, geteilt von `meldebild-tabelle.spec.ts` und
@@ -18,6 +19,15 @@ export async function anmelden(page: Page, optionen?: { startseite?: boolean }) 
 }
 
 export { einsatzAnlegen } from './einsatz-kern';
+
+/** Das ⋮ einer Karte selbst, nicht das einer Untereinheit darin. */
+export function kartenMenue(karte: Locator): Locator {
+  return karte
+    .first()
+    .locator(':scope > div')
+    .first()
+    .getByRole('button', { name: /^Aktionen zu / });
+}
 
 /** Der offene Seitenblick der Seite „Kräfte“ (LLH-2241 D6). */
 export function seitenblick(page: Page): Locator {
@@ -40,7 +50,8 @@ export async function oeffneSeitenblick(page: Page, einheitKey: string): Promise
   if (einheitKey === 'eh-ohne') {
     await page.locator('[data-lfh="tafel-person-frei"]').first().click();
   } else {
-    await tafelKarte(page, einheitKey).locator('[data-lfh="tafel-karte-name"]').first().click();
+    // Der Name öffnet seit LLH-2542 den Arbeitsplatz; der Seitenblick steht im ⋮ unter „Ansehen“.
+    await waehleImMenue(page, kartenMenue(tafelKarte(page, einheitKey)), 'Ansehen');
   }
   const blick = seitenblick(page);
   await expect(blick).toBeVisible();

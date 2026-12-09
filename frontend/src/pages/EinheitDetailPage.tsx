@@ -1,12 +1,16 @@
-import { App, Breadcrumb, Button, Space } from 'antd';
+import { App, Breadcrumb, Button, Popconfirm, Space } from 'antd';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { Paneel, Stapel } from '../components/instrument';
-import { Link, useNavigate, useParams } from 'react-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz } from '../api/einsaetze';
 import { darfImEinsatzSchreiben, darfZielmodulSchreiben, hatRecht } from '../einsatz/schreibrecht';
-import { useModulFreigaben } from '../einsatz/useSprungSperre';
+import {
+  useModulFreigaben,
+  useModulFreigabenStand,
+  useSprungSperre,
+} from '../einsatz/useSprungSperre';
 import AuftraegeDesEmpfaengers from '../auftraege/AuftraegeDesEmpfaengers';
 import KraftZeitachse from '../kraefte/KraftZeitachse';
 import { useEinheitStatusQuittung } from '../kraefte/useStatusQuittung';
@@ -33,19 +37,24 @@ import {
 import { ladeOrganisation } from '../api/organisation';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { Einheit, EinsatzAnzeige } from '../api/types';
-import StaerkeAnzeige from '../anzeige/StaerkeAnzeige';
 import { gemeinsamerDatenstand } from '../components/Datenstand';
 import { GewanderteGruende } from '../components/GewanderteGruende';
+import { ZeilenFehler } from '../components/SpeicherHinweis';
 import {
-  einheitenPfad,
   einsatzEinstellungenPfad,
+  kraefteuebersichtPfad,
   nachforderungenPfad,
   parseEinheitFeld,
   parseRouteId,
   type EinheitFeld,
 } from '../routing/deeplinks';
 import { useFeldmarke } from '../routing/useFeldmarke';
-import { istKeyFreigegeben } from '../einsatz/modulRegistry';
+import {
+  freigabeVon,
+  istKeyFreigegeben,
+  KEINE_BERECHTIGUNG,
+  modulName,
+} from '../einsatz/modulRegistry';
 import {
   SeitenFehler,
   SeitenNichtGefunden,
@@ -86,9 +95,23 @@ import EinheitMaterial from './einheit/EinheitMaterial';
 import FahrzeugeBesatzung from './einheit/FahrzeugeBesatzung';
 import { useBesatzungErrors } from './einheit/useBesatzungErrors';
 import ZuordnenAuswahl from './einheit/ZuordnenAuswahl';
-import EinheitGliederung, { Sprungziel, useEinheitGliederung } from './einheit/EinheitGliederung';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
+import Segmentleiste from '../components/instrument/Segmentleiste';
+import { useAdressWert } from '../routing/useAdressWert';
+import { zustandNachFreigabe } from '../api/abrufZustand';
+import { listeAbloesungen } from '../api/abloesungen';
+import { abloesungZiel, type AbloesungPlanen } from '../kraefte/meldebild/abloesungAusweg';
+import { lagewort } from '../kraefte/meldebild/lagewort';
+import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
+import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
+import ArbeitsplatzGliederung from '../kraefte/arbeitsplatz/ArbeitsplatzGliederung';
+import EinheitFelder from '../kraefte/arbeitsplatz/EinheitFelder';
+import PersonenPool, { PERSON_ZIEHEN_TYP } from '../kraefte/arbeitsplatz/PersonenPool';
+import QualiZeile from '../kraefte/arbeitsplatz/QualiZeile';
+import { useArbeitsplatzLage } from '../kraefte/arbeitsplatz/useArbeitsplatzLage';
+import { useArbeitsplatzPersonen } from '../kraefte/arbeitsplatz/useArbeitsplatzPersonen';
+import '../kraefte/arbeitsplatz/arbeitsplatz.css';
 
 /**
  * Vollseiten-Ansicht einer Einheit (LFH-339, seit LLH-1036 Spec `einheit-ansicht`): eigene Route,
@@ -195,7 +218,7 @@ export default function EinheitDetailPage() {
   const nichtGefunden = (
     <SeitenNichtGefunden
       titel="Diese Einheit gibt es nicht (mehr)"
-      rueckweg={{ label: 'Zur Gliederung', pfad: einheitenPfad(einsatzId) }}
+      rueckweg={{ label: 'Zur Tafel', pfad: kraefteuebersichtPfad(einsatzId) }}
     />
   );
   if (!idGueltig) return nichtGefunden;
@@ -319,7 +342,6 @@ function EinheitAnsicht({
   const darfSchreiben = darfImEinsatzSchreiben(einsatz, 'einheiten');
   const freigaben = useModulFreigaben(einsatzId);
   const rechte = buildEinheitRechte(darfSchreiben, freigaben, einsatz);
-  const gliederung = useEinheitGliederung();
 
   const typenQuery = useQuery({ queryKey: globalKeys.einheitTypen(), queryFn: listeEinheitTypen });
   const abschnitteQuery = useQuery({
@@ -464,11 +486,11 @@ function EinheitAnsicht({
     // Stand, der die Ablehnung erklärt.
     onError: () => qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) }),
   });
-  // Zurück zur Gliederung: die Einheit ist aufgelöst und steht nur noch im Block „Aufgelöst“
-  // (LLH-1079), oder sie ist gelöscht (ohne Spur aufgelöst oder storniert, LLH-1881). Aus dem Cache
-  // fällt sie sofort, sonst zeigte die Gliederung sie bis zum Neuladen noch als aktiv.
-  const zurGliederung = () => {
-    void navigate(einheitenPfad(einsatzId));
+  // Zurück zur Tafel (LLH-2542; vorher die Gliederung): die Einheit ist aufgelöst und steht nur
+  // noch im Block „Aufgelöst“ (LLH-1079), oder sie ist gelöscht (ohne Spur aufgelöst oder storniert,
+  // LLH-1881). Aus dem Cache fällt sie sofort, sonst zeigte die Tafel sie bis zum Neuladen noch.
+  const zurTafelOhneEinheit = () => {
+    void navigate(kraefteuebersichtPfad(einsatzId));
     qc.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
       alt?.filter((x) => x.id !== einheitId),
     );
@@ -476,13 +498,19 @@ function EinheitAnsicht({
   };
   const aufloesen = useMutation({
     mutationFn: () => loeseEinheitAuf(einsatzId, einheitId),
-    onSuccess: zurGliederung,
+    onSuccess: zurTafelOhneEinheit,
+  });
+  // Derselbe Weg aus der Knopfzeile unter den Reitern (LLH-2542): eigener Zustand, damit eine
+  // Ablehnung an ihrem Knopf steht und nicht zugleich im Paneel der Angaben.
+  const aufloesenFuss = useMutation({
+    mutationFn: () => loeseEinheitAuf(einsatzId, einheitId),
+    onSuccess: zurTafelOhneEinheit,
   });
   // Storno einer Fehlanlage (LLH-1881): nur ohne Spur, sonst nennt der Server den Grund (422), der
   // im Paneel steht.
   const stornieren = useMutation({
     mutationFn: () => storniereEinheit(einsatzId, einheitId),
-    onSuccess: zurGliederung,
+    onSuccess: zurTafelOhneEinheit,
   });
 
   // Storno einer Fehlübernahme (LLH-1388, D7): danach ins Board mit der hervorgehobenen Karte, wo
@@ -562,6 +590,109 @@ function EinheitAnsicht({
   const setFuehrer = (epId: number) =>
     onPatch('Einheitsführer', { fuehrer_id: epId }, { fuehrer_id: aktuell?.fuehrer_id ?? null });
 
+  /* ── Arbeitsplatz (LLH-2542) ─────────────────────────────────────────────────────────────── */
+  const { gescheitert: freigabenGescheitert } = useModulFreigabenStand(einsatzId);
+  const sprungGesperrt = useSprungSperre(einsatzId);
+  const lage = useArbeitsplatzLage(einsatzId);
+  const personen = useArbeitsplatzPersonen({
+    einsatzId,
+    einheit: aktuell,
+    einheiten,
+    personalQuery,
+    personalZustand: zustandNachFreigabe(
+      personalQuery,
+      freigabeVon('personal', freigaben),
+      freigabenGescheitert,
+    ),
+    darfZuordnen: freigabenDa && rechte.canZuordnenPersonalEinsatz,
+    darfStamm: freigabenDa && rechte.canZuordnenPersonalStamm,
+  });
+  const andereEinheiten = useMemo(
+    () =>
+      einheiten
+        .filter((e) => e.id !== einheitId)
+        .map((e) => ({ key: String(e.id), label: e.name })),
+    [einheiten, einheitId],
+  );
+  const [bilden, setBilden] = useState<'neu' | 'unter' | null>(null);
+  const [disponieren, setDisponieren] = useState(false);
+
+  // „Ablösen“ und der Ausweg der Dienstzeit (LLH-2501): die laufenden Schichten aus demselben
+  // Cache wie Seite Ablösung und Tafel.
+  const abloesungFrei = freigabeVon('abloesung', freigaben);
+  const abloesungenQuery = useQuery({
+    queryKey: einsatzKeys.abloesungListe(einsatzId, 'laufend'),
+    queryFn: () => listeAbloesungen(einsatzId, 'laufend'),
+    enabled: abloesungFrei === true,
+  });
+  const abloesungZustand = zustandNachFreigabe(
+    abloesungenQuery,
+    abloesungFrei,
+    freigabenGescheitert,
+  );
+  const abloesen: AbloesungPlanen =
+    abloesungZustand === 'gesperrt'
+      ? { gesperrt: KEINE_BERECHTIGUNG }
+      : abloesungZustand === 'fehler'
+        ? { gesperrt: 'Ablösungen nicht abrufbar' }
+        : abloesungenQuery.data
+          ? { ziel: abloesungZiel(einsatzId, einheitId, abloesungenQuery.data) }
+          : { wartet: true };
+  const dienstHinweis = (lage.hinweise.get(`eh-${einheitId}`) ?? []).some(
+    (h) => h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz',
+  );
+
+  // Reiter: in der Adresse (`?reiter=`), Vorgabe Besatzung. Eine Feldmarke (LLH-2432) zeigt auf
+  // eine Angabe, also gilt dann „Angaben“, bis die Person selbst einen Reiter wählt. Ein einmal
+  // gezeigter Reiter bleibt eingehängt: eine offene Angabe überlebt den Wechsel (Muster
+  // `useWechselNachRueckfrage` nicht nötig).
+  const [searchParams] = useSearchParams();
+  const [reiterAdresse, setReiterAdresse] = useAdressWert<Reiter>('reiter', REITER, 'besatzung');
+  const [eigeneWahl, setEigeneWahl] = useState(false);
+  const reiter: Reiter =
+    !eigeneWahl && (feldmarke != null || searchParams.has('feld')) ? 'angaben' : reiterAdresse;
+  const [besucht, setBesucht] = useState<ReadonlySet<Reiter>>(() => new Set([reiter]));
+  if (!besucht.has(reiter)) setBesucht(new Set(besucht).add(reiter));
+  const reiterBasis = useId();
+  const reiterId = (r: Reiter) => `${reiterBasis}-${r}`;
+  const panel = (r: Reiter, inhalt: ReactNode) =>
+    besucht.has(r) ? (
+      <div
+        id={reiterId(r)}
+        role="tabpanel"
+        aria-label={REITER_LABEL[r]}
+        data-lfh={`einheit-reiter-${r}`}
+        hidden={reiter !== r}
+      >
+        {inhalt}
+      </div>
+    ) : null;
+
+  // Ablage für eine gezogene Person (Zusatzweg neben „→ <Einheit>“).
+  const [ablageZiel, setAblageZiel] = useState(false);
+  const zuordnen = personen.zuordnen;
+  const ablage = zuordnen
+    ? {
+        onDragOver: (e: DragEvent<HTMLDivElement>) => {
+          if (!e.dataTransfer.types.includes(PERSON_ZIEHEN_TYP)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (!ablageZiel) setAblageZiel(true);
+        },
+        onDragLeave: () => setAblageZiel(false),
+        onDrop: (e: DragEvent<HTMLDivElement>) => {
+          setAblageZiel(false);
+          const epId = Number(e.dataTransfer.getData(PERSON_ZIEHEN_TYP));
+          if (!Number.isInteger(epId) || epId <= 0) return;
+          e.preventDefault();
+          zuordnen(epId);
+        },
+      }
+    : {};
+
+  const kraefteGesperrt = sprungGesperrt('kraefteuebersicht');
+  const zurTafel = kraefteuebersichtPfad(einsatzId);
+
   return (
     <EinsatzSeite
       breadcrumb={
@@ -569,7 +700,13 @@ function EinheitAnsicht({
           items={[
             { title: <Link to="/einsaetze">Einsätze</Link> },
             { title: einsatz.bezeichnung },
-            { title: <ListenRueckweg to={einheitenPfad(einsatzId)}>Einheiten</ListenRueckweg> },
+            {
+              title: kraefteGesperrt ? (
+                modulName('kraefteuebersicht')
+              ) : (
+                <ListenRueckweg to={zurTafel}>{modulName('kraefteuebersicht')}</ListenRueckweg>
+              ),
+            },
             { title: aktuell.name },
           ]}
         />
@@ -589,18 +726,11 @@ function EinheitAnsicht({
           </Space>
         )
       }
-      // Typ und Stärke im Mono-Meta des Seitenkopfs. Soll nur, wenn gesetzt — eine erfundene
-      // Soll-Stärke wäre eine Behauptung.
+      // Typ und Lage im Mono-Meta des Seitenkopfs; die Stärke steht im Feld darunter.
       meta={
         <>
           {aktuell.typ_label && <>{aktuell.typ_label} · </>}
-          Ist <StaerkeAnzeige wert={aktuell.ist} />
-          {aktuell.soll ? (
-            <>
-              {' '}
-              · Soll <StaerkeAnzeige wert={aktuell.soll} />
-            </>
-          ) : null}
+          {lagewort(aktuell.status).wort}
         </>
       }
       /* Der älteste erfolgreiche Stand über alle dargestellten Bestände, nicht der jüngste:
@@ -613,179 +743,311 @@ function EinheitAnsicht({
         materialQuery.dataUpdatedAt,
       )}
     >
-      <Stapel abstand="md">
-        <EinheitGliederung onSprung={gliederung.springe} />
-
-        {/* Offene Übernahme (LLH-1075, D14): zuoberst, vor der Besatzung (LLH-1797), nur mit
-            Recht Einheiten; Abweisen entlässt die Fahrzeuge und braucht deren Freigabe und
-            Schreibrecht (LLH-2525). Ohne Recht bleibt das Kennzeichen im Kopf. */}
-        {aktuell.nicht_uebernommen_seit != null && rechte.canEditEinheit && (
-          <EinheitUebernahme
-            key={aktuell.id}
+      <div className="arbeitsplatz" data-lfh="einheit-arbeitsplatz">
+        <div data-bereich="gliederung">
+          <ArbeitsplatzGliederung
             einsatzId={einsatzId}
-            einheit={aktuell}
-            einheiten={einheiten}
-            abschnitte={abschnitteQuery.data}
-            canAbweisen={darfZielmodulSchreiben(einsatz, 'fahrzeuge', freigaben)}
-            onAbgewiesen={() => {
-              // Wie nach dem Auflösen: die Einheit ist aufgelöst, zurück zur Gliederung.
-              void navigate(einheitenPfad(einsatzId));
-              qc.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
-                alt?.filter((x) => x.id !== einheitId),
-              );
-              invalidate();
-            }}
+            einheitId={einheitId}
+            gruppen={lage.gliederung}
+            zustand={lage.gliederungZustand}
+            erwartet={lage.erwartet}
+            onBilden={rechte.canEditEinheit ? () => setBilden('neu') : undefined}
           />
-        )}
+        </div>
 
-        <Sprungziel id={gliederung.anker('besatzung')}>
-          {/* Jede Handlung hier wirkt mit dem Klick: die Zeile erscheint, wandert oder
-              verschwindet, das quittiert ohne Satz (LFH-1078). */}
-          <FahrzeugeBesatzung
-            einsatzId={einsatzId}
-            einheit={aktuell}
-            mittel={besatzungMittel}
-            personal={besatzungPersonal}
-            rechte={rechte}
-            listState={besatzungListState}
-            onReload={() => {
-              void personalQuery.refetch();
-              void fahrzeugeQuery.refetch();
-            }}
-            onSetFuehrer={setFuehrer}
-            errors={besatzungErrors}
-            onGehalten={setGehalteneFahrzeuge}
-          >
-            {/* Erst mit den Freigaben: die Auswahl fragt den Stamm nur mit Freigabe ab, und ein
-                Feld, das kurz offen und dann gesperrt stünde, spränge unter dem Zeiger. */}
-            {freigabenDa && (
-              <>
-                <ZuordnenAuswahl
-                  art="personal"
-                  einsatzId={einsatzId}
-                  einheitId={einheitId}
-                  rechte={rechte}
-                  einsatzList={personalQuery}
-                />
-                <ZuordnenAuswahl
-                  art="fahrzeug"
-                  einsatzId={einsatzId}
-                  einheitId={einheitId}
-                  rechte={rechte}
-                  einsatzList={fahrzeugeQuery}
-                />
-              </>
+        <div data-bereich="mitte">
+          <Stapel abstand="md">
+            <EinheitFelder
+              einheit={aktuell}
+              einheiten={einheiten}
+              abschnitte={abschnitteQuery.data}
+              canEdit={rechte.canEditEinheit}
+              onPatch={onPatch}
+              dienst={lage.dienst.get(einheitId) ?? null}
+              grenzwerte={lage.grenzwerte}
+              abloesung={dienstHinweis ? abloesen : null}
+            />
+
+            {/* Offene Übernahme (LLH-1075, D14): über den Reitern, nur mit Recht Einheiten;
+                Abweisen entlässt die Fahrzeuge und braucht deren Freigabe und Schreibrecht
+                (LLH-2525). Ohne Recht bleibt das Kennzeichen in den Angaben. */}
+            {aktuell.nicht_uebernommen_seit != null && rechte.canEditEinheit && (
+              <EinheitUebernahme
+                key={aktuell.id}
+                einsatzId={einsatzId}
+                einheit={aktuell}
+                einheiten={einheiten}
+                abschnitte={abschnitteQuery.data}
+                canAbweisen={darfZielmodulSchreiben(einsatz, 'fahrzeuge', freigaben)}
+                onAbgewiesen={zurTafelOhneEinheit}
+              />
             )}
-          </FahrzeugeBesatzung>
-        </Sprungziel>
 
-        <Sprungziel id={gliederung.anker('kopfdaten')}>
-          <EinheitKopf
-            einheit={aktuell}
-            einheiten={einheiten}
-            typen={typenQuery}
-            abschnitte={abschnitteQuery}
-            canEdit={rechte.canEditEinheit}
-            canAnlegenAbschnitt={rechte.canAnlegenAbschnitt}
-            orgDefault={orgDefault}
-            onPatch={onPatch}
-            feldmarke={feldmarke}
-            onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
-            nachforderungPfad={
-              aktuell.nachforderung_id != null && istKeyFreigegeben('nachforderungen', freigaben)
-                ? nachforderungenPfad(einsatzId, { nachforderung: aktuell.nachforderung_id })
-                : null
+            <Segmentleiste<Reiter>
+              rolle="tablist"
+              beschriftung="Bereich der Einheit"
+              optionen={REITER_FOLGE.map((r) => ({
+                wert: r,
+                label: REITER_LABEL[r],
+                steuert: reiterId(r),
+              }))}
+              wert={reiter}
+              onWechsel={(r) => {
+                setEigeneWahl(true);
+                setReiterAdresse(r);
+              }}
+            />
+
+            {panel(
+              'besatzung',
+              <div
+                data-lfh="besatzung-ablage"
+                data-ziel={ablageZiel ? 'ja' : undefined}
+                {...ablage}
+              >
+                {/* Jede Handlung hier wirkt mit dem Klick: die Zeile erscheint, wandert oder
+                    verschwindet, das quittiert ohne Satz (LFH-1078). */}
+                <FahrzeugeBesatzung
+                  einsatzId={einsatzId}
+                  einheit={aktuell}
+                  mittel={besatzungMittel}
+                  personal={besatzungPersonal}
+                  rechte={rechte}
+                  listState={besatzungListState}
+                  onReload={() => {
+                    void personalQuery.refetch();
+                    void fahrzeugeQuery.refetch();
+                  }}
+                  onSetFuehrer={setFuehrer}
+                  errors={besatzungErrors}
+                  onGehalten={setGehalteneFahrzeuge}
+                >
+                  {/* Erst mit den Freigaben: die Auswahl fragt den Stamm nur mit Freigabe ab,
+                      und ein Feld, das kurz offen und dann gesperrt stünde, spränge unter dem
+                      Zeiger. */}
+                  {freigabenDa && (
+                    <>
+                      <ZuordnenAuswahl
+                        art="personal"
+                        einsatzId={einsatzId}
+                        einheitId={einheitId}
+                        rechte={rechte}
+                        einsatzList={personalQuery}
+                      />
+                      <ZuordnenAuswahl
+                        art="fahrzeug"
+                        einsatzId={einsatzId}
+                        einheitId={einheitId}
+                        rechte={rechte}
+                        einsatzList={fahrzeugeQuery}
+                      />
+                    </>
+                  )}
+                </FahrzeugeBesatzung>
+                <QualiZeile quali={personen.quali} />
+              </div>,
+            )}
+
+            {panel(
+              'angaben',
+              <Stapel abstand="md">
+                <EinheitKopf
+                  einheit={aktuell}
+                  einheiten={einheiten}
+                  typen={typenQuery}
+                  abschnitte={abschnitteQuery}
+                  canEdit={rechte.canEditEinheit}
+                  canAnlegenAbschnitt={rechte.canAnlegenAbschnitt}
+                  orgDefault={orgDefault}
+                  onPatch={onPatch}
+                  feldmarke={feldmarke}
+                  onSetHandStatus={(statusId) => handStatus.mutateAsync(statusId)}
+                  nachforderungPfad={
+                    aktuell.nachforderung_id != null &&
+                    istKeyFreigegeben('nachforderungen', freigaben)
+                      ? nachforderungenPfad(einsatzId, { nachforderung: aktuell.nachforderung_id })
+                      : null
+                  }
+                />
+                {/* Aufträge an die Einheit (LLH-2411): das andere Ende von „Empfänger“. */}
+                <AuftraegeDesEmpfaengers
+                  einsatzId={einsatzId}
+                  empf={`einheit:${einheitId}`}
+                  name="Einheit"
+                  freigaben={freigaben}
+                />
+                <EinheitFunk
+                  einheit={aktuell}
+                  einsatzId={einsatzId}
+                  canEdit={rechte.canEditEinheit}
+                  onPatch={onPatch}
+                  feldmarke={feldmarke}
+                  onSprechgruppen={(aenderung, onSchritt) =>
+                    sprechgruppen.mutateAsync({ aenderung, onSchritt })
+                  }
+                />
+                <EinheitZeichenPaneel
+                  einheit={aktuell}
+                  canEdit={rechte.canEditEinheit}
+                  orgDefault={orgDefault}
+                  onPatchZeichen={onPatchZeichen}
+                />
+                {/* Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht
+                    (LLH-2525). */}
+                {rechte.canEditEinheit &&
+                  aktuell.nachforderung_id != null &&
+                  istKeyFreigegeben('nachforderungen', freigaben) &&
+                  (!aktuell.storno_bucht_aus_raum ||
+                    darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)) && (
+                    <EinheitUebernahmeStorno
+                      nachforderungId={aktuell.nachforderung_id}
+                      onStornieren={() => uebernahmeStorno.mutateAsync()}
+                    />
+                  )}
+                {/* Koppeln nur mit `incident:devices` (`EinsatzLeitungszugriff`), LLH-1579,
+                    LLH-2282. */}
+                {darfSchreiben && hatRecht(einsatz, 'incident:devices') && (
+                  <Paneel titel="Gerät" koerperPolster>
+                    <Button
+                      onClick={() =>
+                        void navigate(
+                          einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: einheitId }),
+                        )
+                      }
+                    >
+                      Gerät koppeln
+                    </Button>
+                  </Paneel>
+                )}
+                {rechte.canEditEinheit && (
+                  <EinheitAufloesen
+                    onAufloesen={() => aufloesen.mutateAsync()}
+                    onStornieren={() => stornieren.mutateAsync()}
+                  />
+                )}
+              </Stapel>,
+            )}
+
+            {panel(
+              'material',
+              <EinheitMaterial
+                einsatzId={einsatzId}
+                einheit={aktuell}
+                rechte={rechte}
+                materialList={materialQuery}
+              />,
+            )}
+
+            {panel(
+              'zeitachse',
+              // Kräfte-Zeitachse (LFH-552): Einsatzdauer und Ereignisse der Einheit; ein Nachtrag
+              // gilt per Fan-out auch für ihre Personen.
+              <Paneel titel="Zeitachse" koerperPolster>
+                <KraftZeitachse
+                  einsatzId={einsatzId}
+                  art="einheit"
+                  id={einheitId}
+                  kennung={aktuell.name}
+                  darfSchreiben={darfSchreiben}
+                />
+              </Paneel>,
+            )}
+
+            <div className="arbeitsplatz-fuss" data-lfh="einheit-fuss">
+              {rechte.canEditEinheit && (
+                <Button onClick={() => setBilden('unter')}>Untereinheit bilden</Button>
+              )}
+              <AbloesenKnopf abloesen={abloesen} />
+              {rechte.canEditEinheit && (
+                <Popconfirm
+                  title="Einheit auflösen?"
+                  description="Mitglieder werden frei, Unter-Einheiten rücken eine Ebene hoch, gekoppelte Geräte enden."
+                  okText="Einheit auflösen"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => aufloesenFuss.mutate()}
+                >
+                  <Button danger loading={aufloesenFuss.isPending}>
+                    Auflösen
+                  </Button>
+                </Popconfirm>
+              )}
+              {!kraefteGesperrt && (
+                <Button onClick={() => void navigate(zurTafel)}>Zur Tafel</Button>
+              )}
+            </div>
+            {aufloesenFuss.isError && (
+              <ZeilenFehler fehler={aufloesenFuss.error} fallback="Auflösen fehlgeschlagen" />
+            )}
+          </Stapel>
+        </div>
+
+        <div data-bereich="personen">
+          <PersonenPool
+            pool={personen.pool}
+            zustand={personen.zustand}
+            filter={personen.filter}
+            onFilter={personen.setFilter}
+            suche={personen.suche}
+            onSuche={personen.setSuche}
+            einheitName={aktuell.name}
+            onZuordnen={zuordnen ? (epId) => zuordnen(epId) : null}
+            andere={andereEinheiten}
+            onZuordnenAndere={zuordnen}
+            laeuft={personen.laeuft}
+            fehler={personen.fehler}
+            onDisponieren={
+              freigabenDa && rechte.canZuordnenPersonalStamm ? () => setDisponieren(true) : null
             }
           />
-        </Sprungziel>
+        </div>
+      </div>
 
-        <Sprungziel id={gliederung.anker('auftraege')}>
-          {/* Aufträge an die Einheit (LLH-2411): das andere Ende von „Empfänger“ am Auftrag. */}
-          <AuftraegeDesEmpfaengers
-            einsatzId={einsatzId}
-            empf={`einheit:${einheitId}`}
-            name="Einheit"
-            freigaben={freigaben}
-          />
-        </Sprungziel>
-
-        <Sprungziel id={gliederung.anker('zeitachse')}>
-          {/* Kräfte-Zeitachse (LFH-552): Einsatzdauer und Ereignisse der Einheit; ein Nachtrag
-              gilt per Fan-out auch für ihre Personen. */}
-          <Paneel titel="Zeitachse" koerperPolster>
-            <KraftZeitachse
-              einsatzId={einsatzId}
-              art="einheit"
-              id={einheitId}
-              kennung={aktuell.name}
-              darfSchreiben={darfSchreiben}
-            />
-          </Paneel>
-        </Sprungziel>
-
-        <Sprungziel id={gliederung.anker('material')}>
-          <EinheitMaterial
-            einsatzId={einsatzId}
-            einheit={aktuell}
-            rechte={rechte}
-            materialList={materialQuery}
-          />
-        </Sprungziel>
-
-        <Sprungziel id={gliederung.anker('funk')}>
-          <EinheitFunk
-            einheit={aktuell}
-            einsatzId={einsatzId}
-            canEdit={rechte.canEditEinheit}
-            onPatch={onPatch}
-            feldmarke={feldmarke}
-            onSprechgruppen={(aenderung, onSchritt) =>
-              sprechgruppen.mutateAsync({ aenderung, onSchritt })
-            }
-          />
-        </Sprungziel>
-
-        <Sprungziel id={gliederung.anker('zeichen')}>
-          <EinheitZeichenPaneel
-            einheit={aktuell}
-            canEdit={rechte.canEditEinheit}
-            orgDefault={orgDefault}
-            onPatchZeichen={onPatchZeichen}
-          />
-        </Sprungziel>
-
-        {/* Bucht der Storno aus einem Raum aus, braucht er dessen Schreibrecht (LLH-2525). */}
-        {rechte.canEditEinheit &&
-          aktuell.nachforderung_id != null &&
-          istKeyFreigegeben('nachforderungen', freigaben) &&
-          (!aktuell.storno_bucht_aus_raum ||
-            darfZielmodulSchreiben(einsatz, 'bereitstellungsraeume', freigaben)) && (
-            <EinheitUebernahmeStorno
-              nachforderungId={aktuell.nachforderung_id}
-              onStornieren={() => uebernahmeStorno.mutateAsync()}
-            />
-          )}
-        {/* Koppeln nur mit `incident:devices` (`EinsatzLeitungszugriff`), LLH-1579, LLH-2282. */}
-        {darfSchreiben && hatRecht(einsatz, 'incident:devices') && (
-          <Paneel titel="Gerät" koerperPolster>
-            <Button
-              onClick={() =>
-                void navigate(
-                  einsatzEinstellungenPfad(einsatzId, 'geraete', { einheit: einheitId }),
-                )
-              }
-            >
-              Gerät koppeln
-            </Button>
-          </Paneel>
-        )}
-        {rechte.canEditEinheit && (
-          <EinheitAufloesen
-            onAufloesen={() => aufloesen.mutateAsync()}
-            onStornieren={() => stornieren.mutateAsync()}
-          />
-        )}
-      </Stapel>
+      <EinheitBildenDialog
+        einsatzId={einsatzId}
+        einsatz={einsatz}
+        offen={bilden != null}
+        onSchliessen={() => setBilden(null)}
+        unter={
+          bilden === 'unter'
+            ? { einheitId, name: aktuell.name, abschnittId: aktuell.abschnitt_id ?? null }
+            : null
+        }
+      />
+      <PersonalDisponierenModal
+        offen={disponieren}
+        einsatzId={einsatzId}
+        einsatz={einsatz}
+        onSchliessen={() => setDisponieren(false)}
+      />
     </EinsatzSeite>
   );
+}
+
+const REITER = { besatzung: true, angaben: true, material: true, zeitachse: true } as const;
+type Reiter = keyof typeof REITER;
+const REITER_FOLGE: readonly Reiter[] = ['besatzung', 'angaben', 'material', 'zeitachse'];
+const REITER_LABEL: Record<Reiter, string> = {
+  besatzung: 'Besatzung',
+  angaben: 'Angaben',
+  material: 'Material',
+  zeitachse: 'Zeitachse',
+};
+
+/**
+ * „Ablösen“: springt auf die Schicht der Einheit (oder „Ohne Schicht“, wo „Schicht beginnen“
+ * steht). Gesperrt mit Kurzgrund, wartend, solange die Schichten laden.
+ */
+function AbloesenKnopf({ abloesen }: { abloesen: AbloesungPlanen }) {
+  const navigate = useNavigate();
+  if ('ziel' in abloesen) {
+    return <Button onClick={() => void navigate(abloesen.ziel)}>Ablösen</Button>;
+  }
+  if ('gesperrt' in abloesen) {
+    return (
+      <Button disabled title={abloesen.gesperrt}>
+        Ablösen
+      </Button>
+    );
+  }
+  return <Button loading>Ablösen</Button>;
 }
