@@ -86,6 +86,34 @@ Zeiger die Tafel verlässt, steht alles da.
 Die gewählte Frage steht in der Adresse der Seite; ein Lesezeichen oder ein Sprung aus einem Eingang,
 etwa „Rückmeldung überfällig“, öffnet die Tafel mit dieser Frage.
 
+### Kräfte auf der Tafel umgliedern
+
+1. Eine Person in eine andere Einheit setzen: ihren Namen auf der Karte anklicken (oder mit der
+   Tastatur darauf gehen und Enter drücken), „In Einheit …“ wählen und das Ziel anklicken: eine
+   Einheit oder eines ihrer Fahrzeuge. Die Liste ist nach Abschnitten gegliedert, „Suchen“ grenzt
+   sie ein. „Aus Einheit lösen“ stellt die Person unter „Nicht eingeteilt“, „Ansehen“ öffnet den
+   Seitenblick ihrer Karte.
+2. Einer Einheit einen Abschnitt geben: an ihrer Karte „⋮“ › „Abschnitt“ und den Abschnitt wählen;
+   der jetzige trägt einen Haken, „Ohne Abschnitt“ steht zuletzt. Die Karte wandert in die Spalte
+   des Abschnitts.
+3. Eine Einheit einer anderen unterstellen: „⋮“ › „Unterstellen unter …“ und die Obereinheit
+   wählen; „Keiner Einheit unterstellen“ hebt die Unterstellung auf.
+4. Mit der Maus geht dasselbe per Ziehen: den Namen einer Person auf eine Karte, ein Fahrzeug oder
+   „Nicht eingeteilt“ ziehen, den Kopf einer Karte in die Spalte eines Abschnitts. Gültige Ziele
+   sind während des Ziehens gestrichelt umrandet.
+5. Am Fuß der Tafel steht danach, was geschehen ist, etwa „Tim Exempel → Betreuungsgruppe“, mit
+   „Rückgängig“. Die Zeile bleibt zehn Minuten stehen; „Rückgängig“ stellt den Stand davor wieder
+   her. Hat inzwischen jemand anderes dieselbe Kraft umgesetzt, steht dort „Zwischenzeitlich
+   geändert“ und nichts wird überschrieben.
+6. „⋮“ › „Auflösen …“ fragt vorher, was frei wird: Personen und Fahrzeuge der Einheit stehen danach
+   ohne Einheit, Untereinheiten rücken eine Ebene hoch.
+
+Jeder Schritt steht als eine Zeile im Einsatztagebuch. Verlässt eine Person die Einheit, die sie
+führt, endet ihre Führung; „Rückgängig“ setzt sie nicht wieder als Einheitsführer ein, die Zeile am
+Fuß der Tafel sagt es vorher. Wer eine Person von einem Fahrzeug nimmt oder auf eines setzt,
+braucht das Schreibrecht für Fahrzeuge; ohne dieses Recht stehen solche Ziele gesperrt mit Grund
+da.
+
 ### Erwartete Kräfte sehen und ihr Eintreffen buchen
 
 1. In der Spalte „Ohne Abschnitt“ unter „Erwartet“ lesen, oder die Frage „Erwartet“ wählen. Je
