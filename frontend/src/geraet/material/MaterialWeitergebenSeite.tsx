@@ -142,7 +142,7 @@ export default function MaterialWeitergebenSeite() {
               onChange={(w) => setMenge(w ?? null)}
               placeholder="0"
               disabled={gesperrt}
-              style={{ ...monoStil('mono'), width: 120, minHeight: taste.minHeight }}
+              style={{ ...monoStil('mono'), minHeight: taste.minHeight }}
             />
             <Button style={taste} disabled={gesperrt} onClick={() => stufe(1)}>
               +1
