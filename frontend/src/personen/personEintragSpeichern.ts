@@ -20,6 +20,7 @@ import {
   transportText,
 } from './personMeta';
 import { regionName } from './koerperschema/koerperschemaKern';
+import { pzcStandText } from './pzc';
 
 /** Die Person, an der ein Eintrag entsteht; die Registriernummer nennt sie in der Queue. */
 export type PersonZiel = Pick<Person, 'id' | 'registrier_nr'>;
@@ -87,11 +88,19 @@ export function vormerkungText(aktion: PersonEintragAktion): string {
       })}`;
     case 'transport':
       return `Transport ${
-        transportText({
-          transport_prioritaet: aktion.daten.prioritaet,
-          transport_art: aktion.daten.art,
-          transport_fachrichtung: aktion.daten.fachrichtung,
-        }) ?? 'aufgehoben'
+        [
+          transportText({
+            transport_prioritaet: aktion.daten.prioritaet,
+            transport_art: aktion.daten.art,
+            transport_fachrichtung: aktion.daten.fachrichtung,
+          }),
+          pzcStandText({
+            indikation: aktion.daten.pzc_indikation,
+            dringlichkeit: aktion.daten.pzc_dringlichkeit,
+          }),
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'aufgehoben'
       }`;
     case 'anlass':
       return `Anlass ${aktion.daten.anlass ? ANLASS_WORT[aktion.daten.anlass] : 'aufgehoben'}`;

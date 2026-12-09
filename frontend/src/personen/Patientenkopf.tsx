@@ -57,6 +57,7 @@ import PatKennzeichen, {
 } from './PatKennzeichen';
 import { ANGABE_FELD_ATTR, OhneAngabeKnopf, OhneAngabeZeile, useAngabeOrte } from './ohneAngabe';
 import { AnlassPaneel, MassnahmePaneel, TransportPaneel } from './PatientenkopfPaneele';
+import { PzcZeile, usePersonPzc } from './PzcAnzeige';
 import { istAngetroffen } from './personenBilanz';
 import { UhsVerweis, ZustandSchreiben } from './personenSpalten';
 import { SichtungFelder, useSaveSichtung, type SichtungWerte } from './SichtungDialog';
@@ -94,6 +95,11 @@ export interface PatientenkopfProps {
   /** Nach jedem erfolgreichen Schreiben (die Seite invalidiert Person, Liste und ETB). */
   onGeschrieben?: () => void;
   /**
+   * Fehlt dem PZC das Alter (LLH-2550), öffnet „+ Alter“ die Angabe in den Personendaten. Ohne
+   * ihn steht nur „Alter fehlt“ (Schnellansicht, ohne Schreibrecht an den Personendaten).
+   */
+  onAlterAngeben?: () => void;
+  /**
    * Meldet, ob „Verletzung markieren“ offen ist. Die Seite lässt den Seitenkopf dann nicht kleben:
    * die Wahl der Art klebt neben der Figur unter dem Rahmen und muss samt allen Arten ins Bild
    * passen (Spec `koerperschema`, „Markieren mit höchstens zwei Tipps“), bei 1024 × 768 im
@@ -126,6 +132,7 @@ export default function Patientenkopf({
   darfBehandeln = true,
   aufenthaltAktionen,
   onGeschrieben,
+  onAlterAngeben,
   onMarkierenOffen,
 }: PatientenkopfProps) {
   const { token } = useRollen();
@@ -209,6 +216,9 @@ export default function Patientenkopf({
   const letzterVerbleib = person.verbleib?.[0];
   const letzterTransport = person.transporte?.[0];
   const transport = transportText(person);
+  // Der PZC (LLH-2550) gehört zum Transportstand; ein Stand nur mit PZC ist ein Transport.
+  const pzc = usePersonPzc(person);
+  const hatTransport = transport != null || pzc != null;
   const massnahmen = gueltig(person.massnahmen ?? []);
   const verletzungen = nummeriere(person.verletzungen ?? []).filter(
     (n) => n.verletzung.aufgehoben_at == null,
@@ -283,7 +293,7 @@ export default function Patientenkopf({
       ),
     });
   }
-  if (behandelbar && !transport) {
+  if (behandelbar && !hatTransport) {
     ohneAngabe.push({
       key: 'transport',
       inhalt: (
@@ -364,7 +374,7 @@ export default function Patientenkopf({
     ? []
     : [
         !person.anlass && 'Anlass',
-        !transport && 'Transport',
+        !hatTransport && 'Transport',
         massnahmen.length === 0 && 'Maßnahmen',
         verletzungen.length === 0 && 'Verletzungen',
       ].filter((t): t is string => typeof t === 'string');
@@ -466,29 +476,42 @@ export default function Patientenkopf({
             </Datenfeld>
           )}
 
-          {transport && (
+          {hatTransport && (
             <Datenfeld label="Transport">
-              <StandAngabe
-                etikett="Transport"
-                lfh="transport"
-                bedienbar={behandelbar}
-                offen={offen === 'transport'}
-                gesperrt={isSpeichernd}
-                onClick={() => toggle('transport')}
-                wert={
-                  <>
-                    {transport}
-                    {person.transport_at && (
-                      <Typography.Text type="secondary">
-                        {' '}
-                        · <ZeitAnzeige wert={person.transport_at} rolle="kurz" />
-                        {letzterTransport?.bestaetigt_name &&
-                          ` · bestätigt: ${letzterTransport.bestaetigt_name}`}
-                      </Typography.Text>
-                    )}
-                  </>
-                }
-              />
+              <Stapel abstand="xxs">
+                {/* Vor der Transportzeile der PZC in Mono, gruppiert zum Vorlesen (LLH-2550). */}
+                {pzc && <PzcZeile anzeige={pzc} />}
+                <StandAngabe
+                  etikett="Transport"
+                  lfh="transport"
+                  bedienbar={behandelbar}
+                  offen={offen === 'transport'}
+                  gesperrt={isSpeichernd}
+                  onClick={() => toggle('transport')}
+                  wert={
+                    <>
+                      {transport}
+                      {person.transport_at && (
+                        <Typography.Text type="secondary">
+                          {transport ? ' · ' : ''}
+                          <ZeitAnzeige wert={person.transport_at} rolle="kurz" />
+                          {letzterTransport?.bestaetigt_name &&
+                            ` · bestätigt: ${letzterTransport.bestaetigt_name}`}
+                        </Typography.Text>
+                      )}
+                    </>
+                  }
+                />
+                {pzc?.fehlt.includes('Alter') && onAlterAngeben && (
+                  <div>
+                    <OhneAngabeKnopf
+                      etikett="Alter"
+                      name="Alter eintragen"
+                      onClick={onAlterAngeben}
+                    />
+                  </div>
+                )}
+              </Stapel>
             </Datenfeld>
           )}
 

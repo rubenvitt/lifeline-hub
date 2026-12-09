@@ -63,6 +63,10 @@ pub struct PersonDetail {
     pub massnahmen: Vec<MassnahmeAnzeige>,
     /// Verletzungen (LLH-1113) in Erfassungsfolge, aufgehobene mit `aufgehoben_at`.
     pub verletzungen: Vec<VerletzungAnzeige>,
+    /// Kennung der PZC-Liste, die im Einsatz gilt (LLH-2550; Einsatz ?? Organisation ?? Vorgabe):
+    /// das Paneel „Transport festlegen“ bietet ihre Indikationen an, auch am Gerät, das die
+    /// Einstellungen des Einsatzes nicht liest.
+    pub gueltige_pzc_liste: String,
 }
 
 /// Mehr Personen meldet ein Schreibweg nicht einzeln (LLH-1682, design.md D5): darüber geht ein
@@ -1299,6 +1303,10 @@ async fn detail_mit_audit(
     let anlaesse = anlass_repo::liste_je_person(&state.pool, einsatz_id, person_id).await?;
     let massnahmen = massnahme_repo::liste_je_person(&state.pool, einsatz_id, person_id).await?;
     let verletzungen = verletzung_repo::liste_je_person(&state.pool, einsatz_id, person_id).await?;
+    let gueltige_pzc_liste = transport_repo::gueltige_pzc_liste(&state.pool, einsatz_id)
+        .await?
+        .kennung
+        .clone();
     // Den Abgleich mit Vermisstenmeldungen führt kein Gerät (Scope-Matrix): er nennt andere
     // Personen des Einsatzes.
     let abgleiche = if ctx.geraet.is_some() {
@@ -1318,6 +1326,7 @@ async fn detail_mit_audit(
         anlaesse,
         massnahmen,
         verletzungen,
+        gueltige_pzc_liste,
     }))
 }
 

@@ -332,6 +332,11 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("transport_prioritaet", G_TRIAGE),
             retain("transport_art", G_TRIAGE),
             scrub("transport_fachrichtung", Strategie::NullSetzen, Z_BEHANDLUNG),
+            // LLH-2550: der PZC ist diagnosenah wie die Fachrichtung (Indikation „STEMI“,
+            // Dringlichkeit); welche Liste galt, ist ein Katalogwert ohne Personenbezug.
+            scrub("transport_pzc_indikation", Strategie::NullSetzen, Z_BEHANDLUNG),
+            scrub("transport_pzc_dringlichkeit", Strategie::NullSetzen, Z_BEHANDLUNG),
+            retain("transport_pzc_liste", G_ENUM),
             retain("transport_at", G_ZEIT),
             // LLH-1567 (design.md D1/D9): versorgende Einheit und Herkunftsmeldung sind Verweise
             // ohne Personenbezug; der Bericht zählt Kontakte je Einheit auch nach der Schwärzung.
@@ -382,6 +387,12 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("prioritaet", G_TRIAGE),
             retain("art", G_TRIAGE),
             scrub("fachrichtung", Strategie::NullSetzen, Z_BEHANDLUNG),
+            // LLH-2550: wie der Cache an der Person. Die Marke „aus Sichtung“ fällt mit: neben der
+            // behaltenen Sichtung verriete sie die Dringlichkeit.
+            scrub("pzc_indikation", Strategie::NullSetzen, Z_BEHANDLUNG),
+            scrub("pzc_dringlichkeit", Strategie::NullSetzen, Z_BEHANDLUNG),
+            retain("pzc_liste", G_ENUM),
+            scrub("pzc_dringlichkeit_aus_sk", Strategie::NullSetzen, Z_BEHANDLUNG),
             retain("zeitpunkt_at", G_ZEIT),
             retain("erfasst_at", G_ZEIT),
             retain("erfasst_von", G_FK),
@@ -5046,11 +5057,16 @@ mod tests {
                     "einsatz_person.anlass",
                     "einsatz_person.pat_nummer",
                     "einsatz_person.transport_fachrichtung",
+                    "einsatz_person.transport_pzc_dringlichkeit",
+                    "einsatz_person.transport_pzc_indikation",
                     "einsatz_person.unvertraeglichkeiten",
                     "einsatz_person.zustand",
                     "person_anlass.anlass",
                     "person_sichtung.notiz",
                     "person_transport.fachrichtung",
+                    "person_transport.pzc_dringlichkeit",
+                    "person_transport.pzc_dringlichkeit_aus_sk",
+                    "person_transport.pzc_indikation",
                     "person_uhs_belegung.notiz",
                     "person_verbleib.leitstelle_einsatznummer",
                     "person_verlaufsnotiz.text",

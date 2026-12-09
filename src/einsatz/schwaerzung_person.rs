@@ -154,6 +154,9 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
             ("aktuelles_verbleib_ziel", Mit),
             ("pat_nummer", Mit),
             ("transport_fachrichtung", Mit),
+            // LLH-2550: der PZC des aktuellen Transportstands.
+            ("transport_pzc_indikation", Mit),
+            ("transport_pzc_dringlichkeit", Mit),
             ("anlass", Mit),
             // LLH-1612: Gesundheitsangabe der Registrierung.
             ("unvertraeglichkeiten", Mit),
@@ -181,6 +184,9 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         bezug: Bezug::Spalte("person_id"),
         spalten: &[
             ("fachrichtung", Mit),
+            ("pzc_indikation", Mit),
+            ("pzc_dringlichkeit", Mit),
+            ("pzc_dringlichkeit_aus_sk", Mit),
             ("bestaetigt_name", Ohne(O_BESTAETIGT)),
         ],
     },
@@ -360,6 +366,9 @@ pub const PERSONENBEZUEGE: &[PersonenBezug] = &[
         spalten: &[
             ("bestaetigt_name", Mit),
             ("fachrichtung", Ohne(O_BEHANDELT)),
+            ("pzc_indikation", Ohne(O_BEHANDELT)),
+            ("pzc_dringlichkeit", Ohne(O_BEHANDELT)),
+            ("pzc_dringlichkeit_aus_sk", Ohne(O_BEHANDELT)),
         ],
     },
     PersonenBezug {

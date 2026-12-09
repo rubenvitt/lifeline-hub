@@ -1725,7 +1725,7 @@ export const NICHT_LIVE_GLOBAL_KEYS = [
  * und ohne Benutzerbindung. Gelistet sind die fünf Ansichten ETB, Meldebild, Betroffene,
  * Aufträge und Lagekarte sowie die Rahmendaten, ohne die sie nicht rendern (Einsatzkopf,
  * Freigaben, Einstellungen, Zähler, Einsatzliste, Kartenkonfiguration, Organisation,
- * Fahrzeugstatus-Katalog), die Präferenzen der Person (Standard-Rufname, LFH-894), der
+ * Fahrzeugstatus-Katalog, PZC-Listen), die Präferenzen der Person (Standard-Rufname, LFH-894), der
  * Verlauf ihrer Benachrichtigungen (LLH-1422) und die Liste samt Seite der Bereitstellungsräume (LLH-1318, LLH-2492). Von den Meldungen die Rückmeldungen und die festen Ansichten
  * des Eingangs (offen, Kennzahlen, überfällige Bestätigungen; LLH-2492), nicht die Liste, die Seiten
  * der abgeschlossenen und den Einzelabruf. Die eigene Führungsstelle und die Mitglieder liegen gekürzt darin (LLH-2492, Entscheidung
@@ -1876,6 +1876,10 @@ export const LAGEBILD_OFFLINE = {
     // jede Erfassung nach einem Kaltstart ohne Server auf. Das Fach trägt sonst nur das
     // Palettengedächtnis; der Datensatz ist an die Person gebunden und geht beim Abmelden.
     GLOBAL_KEYS.benutzerEinstellungen,
+    // PZC-Listen (LLH-2550): Fachdaten aus dem Binary ohne Personenbezug. Ohne sie bliebe die
+    // Indikation im Paneel „Transport festlegen“ ohne Netz leer, und ein vorgemerkter Transport
+    // trüge keinen Code.
+    GLOBAL_KEYS.pzcListen,
   ],
 } as const satisfies {
   einsatz: readonly EinsatzKey[];

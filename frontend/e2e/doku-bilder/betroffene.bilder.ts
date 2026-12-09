@@ -17,9 +17,12 @@ import { anmelden, demoEinsatz, expect, fotografiere, fuelle, test, uhrAnhalten 
  *   personendaten.png frontend/src/personen/Personendaten.tsx, frontend/src/components/InlineAngabe.tsx
  *   koerperschema.png frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatKennzeichen.tsx,
  *                    frontend/src/personen/koerperschema/Koerperschema.tsx, frontend/src/personen/koerperschema/KoerperFigur.tsx
+ *   transport-pzc.png frontend/src/personen/Patientenkopf.tsx, frontend/src/personen/PatientenkopfPaneele.tsx,
+ *                    frontend/src/personen/PzcAnzeige.tsx, frontend/src/personen/pzc.ts
  *
  * Daten: die Betroffenen des Demo-Einsatzes reichen; nur für den vollen PAT-Kern füllt die Spec
- * eine eigene Person (Transport, PAT-Nummer, Kontamination, Maßnahmen, Verletzungen) über die API.
+ * eine eigene Person (Transport, PAT-Nummer, Kontamination, Maßnahmen, Verletzungen) über die API,
+ * für den PZC eine weitere mit Geburtsdatum, Sichtung SK I und Transport mit Code.
  */
 
 const KAPITEL = 'betroffene';
@@ -164,5 +167,39 @@ test.describe(KAPITEL, () => {
     await expect(paneel.getByRole('list', { name: 'Verletzungen' })).toContainText(
       'Unterarm links, vorn · Fraktur-Verdacht',
     );
+  });
+
+  test('Patientenkopf mit PZC und Paneel „Transport festlegen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    const basis = `/api/incidents/${demo.id}/persons`;
+    const person = await fuelle<{ id: number }>(page, 'post', basis, {
+      name: 'Kaiser',
+      vorname: 'Helga',
+      geschlecht: 'weiblich',
+      geburtsdatum: '1959-03-14',
+      sichtung: 'sk1',
+      zustand: 'Brustschmerz seit 30 min, kaltschweißig',
+    });
+    // Die Liste nennt der Body nicht: es gilt die des Einsatzes (Vorgabe, LLH-2549).
+    await fuelle(page, 'post', `${basis}/${person.id}/transport`, {
+      prioritaet: 'sofort',
+      art: 'liegend',
+      fachrichtung: 'innere',
+      pzc_indikation: '332',
+      pzc_dringlichkeit: 1,
+      pzc_dringlichkeit_aus_sk: true,
+    });
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/personen/${person.id}`);
+    const kopf = page.getByRole('region', { name: 'Patientenkopf' });
+    await expect(kopf.locator('[data-lfh="pzc-code"]')).toContainText('332');
+    await kopf.getByRole('button', { name: 'Transport bearbeiten' }).click();
+    const paneel = page.getByRole('region', { name: 'Transport festlegen' });
+    await expect(paneel.locator('[data-lfh="pzc-liste"]')).toBeVisible();
+    await expect(paneel.locator('[data-lfh="pzc-aus-sichtung"]')).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(kopf, KAPITEL, 'transport-pzc');
   });
 });

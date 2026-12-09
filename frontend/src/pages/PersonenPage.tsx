@@ -156,15 +156,16 @@ const KEINE_GEFUNDENEN: readonly Person[] = [];
 
 /**
  * Spaltenvorgabe je Statusreiter (LLH-2420, B3): was ein Reiter zeigt, ohne Querrollen am Fükw.
+ * Die Spalte „PZC“ (LLH-2550) ist überall aus; einen Reiter „transportbereit“ gibt es nicht.
  * „Spalten“ ändert sie je Reiter und merkt sich die Wahl (`mitSpaltenJeKontext`). Den Status
  * nennt die Personenzelle als Marke, sobald er nicht „betroffen“ ist.
  */
 const SPALTEN_AUS_JE_REITER: Record<PersonenFilter, readonly PersonenSpaltenKey[]> = {
-  alle: ['status', 'fundort', 'transport', 'vermerk', 'abschnitt'],
-  betroffen: ['status', 'fundort', 'transport', 'vermerk', 'abschnitt'],
-  erfasst: ['zustand', 'status', 'verbleib', 'transport', 'vermerk', 'abschnitt'],
-  vermisst: ['sk', 'zustand', 'status', 'verbleib', 'transport', 'abschnitt'],
-  verstorben: ['sk', 'zustand', 'status', 'transport', 'vermerk', 'abschnitt'],
+  alle: ['status', 'fundort', 'transport', 'pzc', 'vermerk', 'abschnitt'],
+  betroffen: ['status', 'fundort', 'transport', 'pzc', 'vermerk', 'abschnitt'],
+  erfasst: ['zustand', 'status', 'verbleib', 'transport', 'pzc', 'vermerk', 'abschnitt'],
+  vermisst: ['sk', 'zustand', 'status', 'verbleib', 'transport', 'pzc', 'abschnitt'],
+  verstorben: ['sk', 'zustand', 'status', 'transport', 'pzc', 'vermerk', 'abschnitt'],
 };
 /** Die Schlüssel, die eine gemerkte Spaltenwahl je Reiter tragen darf. */
 const BEKANNTE_SPALTEN: ReadonlySet<string> = new Set([

@@ -88,6 +88,7 @@ const basis = {
   transporte: [],
   massnahmen: [],
   verletzungen: [],
+  gueltige_pzc_liste: 'ost-1.1',
   anlaesse: [],
   aufenthalt: {
     uhs_id: 3,
@@ -760,6 +761,11 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
           prioritaet: 'sofort',
           art: 'liegend',
           fachrichtung: 'unfallchirurgie',
+          // SK II schlägt „2 stationär“ vor (LLH-2550), unverändert gesendet mit der Marke.
+          pzc_indikation: null,
+          pzc_dringlichkeit: 2,
+          pzc_liste: null,
+          pzc_dringlichkeit_aus_sk: true,
           client_id: expect.any(String),
         },
       },
@@ -782,8 +788,77 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
       prioritaet: null,
       art: 'liegend',
       fachrichtung: 'unfallchirurgie',
+      pzc_indikation: null,
+      pzc_dringlichkeit: 2,
+      pzc_liste: null,
+      pzc_dringlichkeit_aus_sk: true,
       client_id: expect.any(String),
     });
+  });
+
+  it('bildet den PZC im Paneel: Indikation aus der Liste, gesperrte Dringlichkeiten (LLH-2550)', async () => {
+    const { kopf } = zeige();
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Transport festlegen' }));
+    const paneel = screen.getByRole('region', { name: 'Transport festlegen' });
+    // Über der Auswahl Bereich · Fassung der Liste, die im Einsatz gilt.
+    expect(
+      await within(paneel).findByText(
+        /Berlin, Brandenburg, Sachsen, Sachsen-Anhalt · Version 1\.1/,
+      ),
+    ).toBeInTheDocument();
+    // SK II schlägt „2 stationär“ vor, mit der Marke.
+    const dringlichkeit = within(paneel).getByRole('radiogroup', { name: 'Dringlichkeit' });
+    expect(within(dringlichkeit).getByRole('radio', { name: '2 stationär' })).toBeChecked();
+    expect(within(paneel).getByText('aus Sichtung')).toBeInTheDocument();
+    // 332 erlaubt in dieser Liste nur „1 Notfall“: die übrigen sind gesperrt, die Wahl springt.
+    await waehle('Indikation', '332 STEMI / „OMI“');
+    await waitFor(() =>
+      expect(within(dringlichkeit).getByRole('radio', { name: '1 Notfall' })).toBeChecked(),
+    );
+    expect(within(dringlichkeit).getByRole('radio', { name: '2 stationär' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(paneel).queryByText('aus Sichtung')).toBeNull();
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0].body).toMatchObject({
+      pzc_indikation: '332',
+      pzc_dringlichkeit: 1,
+      pzc_liste: 'ost-1.1',
+      pzc_dringlichkeit_aus_sk: false,
+    });
+  });
+
+  it('nimmt die Marke „aus Sichtung“, sobald jemand selbst wählt', async () => {
+    const { kopf } = zeige({ aktuelle_sichtung: 'sk1' });
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Transport festlegen' }));
+    const paneel = screen.getByRole('region', { name: 'Transport festlegen' });
+    const dringlichkeit = within(paneel).getByRole('radiogroup', { name: 'Dringlichkeit' });
+    expect(within(dringlichkeit).getByRole('radio', { name: '1 Notfall' })).toBeChecked();
+    expect(within(paneel).getByText('aus Sichtung')).toBeInTheDocument();
+    await userEvent.click(within(dringlichkeit).getByRole('radio', { name: '3 ambulant' }));
+    expect(within(paneel).queryByText('aus Sichtung')).toBeNull();
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0].body).toMatchObject({
+      pzc_indikation: null,
+      pzc_dringlichkeit: 3,
+      pzc_dringlichkeit_aus_sk: false,
+    });
+  });
+
+  it('schlägt bei SK IV nichts vor und sendet ohne PZC den Body wie bisher', async () => {
+    const { kopf } = zeige({ aktuelle_sichtung: 'sk4' });
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Transport festlegen' }));
+    const paneel = screen.getByRole('region', { name: 'Transport festlegen' });
+    const dringlichkeit = within(paneel).getByRole('radiogroup', { name: 'Dringlichkeit' });
+    expect(within(dringlichkeit).getByRole('radio', { name: 'ohne' })).toBeChecked();
+    expect(within(paneel).queryByText('aus Sichtung')).toBeNull();
+    await userEvent.click(within(paneel).getByRole('radio', { name: 'normal' }));
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0].body).not.toHaveProperty('pzc_dringlichkeit');
   });
 
   it('lässt eine Ablehnung des Transports im Paneel stehen, die übrigen bleiben bedienbar', async () => {
@@ -2210,5 +2285,52 @@ describe('Patientenkopf — Maßnahme vor dem Einsatzbeginn (LLH-2423)', () => {
     await waitFor(() => expect(gesendet).toHaveLength(1));
     expect(hinweis()).toBeNull();
     expect(gesendet[0].body).toMatchObject({ zeitpunkt_at: alsBackendZeit(zeit) });
+  });
+});
+
+describe('Patientenkopf — PZC (LLH-2550)', () => {
+  const mitPzc: Partial<PersonDetail> = {
+    alter_geschaetzt: 67,
+    transport_prioritaet: 'sofort',
+    transport_at: '2026-10-18 09:50:00',
+    transport_pzc_indikation: '332',
+    transport_pzc_dringlichkeit: 1,
+    transport_pzc_liste: 'ost-1.1',
+  };
+
+  it('nennt den Code vor der Transportzeile, gruppiert, mit Klartext', async () => {
+    const { kopf } = zeige(mitPzc, { darfSchreiben: false });
+    const code = kopf.querySelector<HTMLElement>('[data-lfh="pzc-code"]');
+    expect(code?.textContent).toBe('PZC332671');
+    expect([...code!.querySelectorAll('span')].map((g) => g.textContent)).toEqual([
+      'PZC',
+      '332',
+      '67',
+      '1',
+    ]);
+    await waitFor(() =>
+      expect(kopf.querySelector('[data-lfh="pzc-klartext"]')?.textContent).toBe(
+        'STEMI / „OMI“ · 67 J · Notfall',
+      ),
+    );
+  });
+
+  it('fehlt das Alter, steht „Alter fehlt“ und „+ Alter“ öffnet die Angabe', async () => {
+    const onAlterAngeben = vi.fn();
+    const { kopf } = zeige({ ...mitPzc, alter_geschaetzt: null }, { onAlterAngeben });
+    expect(kopf.querySelector('[data-lfh="pzc-code"]')?.textContent).toBe('PZC332––1');
+    expect(kopf.querySelector('[data-lfh="pzc-klartext"]')?.textContent).toMatch(/Alter fehlt/);
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Alter eintragen' }));
+    expect(onAlterAngeben).toHaveBeenCalledTimes(1);
+  });
+
+  it('ein Stand nur mit PZC ist ein Transport, kein „+ Transport“', () => {
+    const { kopf } = zeige({
+      transport_at: '2026-10-18 09:50:00',
+      transport_pzc_dringlichkeit: 2,
+    });
+    expect(kopf.querySelector('[data-lfh="pzc-code"]')?.textContent).toBe('PZC–––452');
+    expect(within(kopf).queryByRole('button', { name: 'Transport festlegen' })).toBeNull();
+    expect(within(kopf).getByRole('button', { name: 'Transport bearbeiten' })).toBeEnabled();
   });
 });

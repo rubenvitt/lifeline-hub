@@ -517,3 +517,161 @@ async fn eingeschobener_aelterer_stand_nennt_die_aktuelle_prioritaet() {
         );
     }
 }
+
+/// LLH-2550: der PZC geht als Teil des Stands mit. Ohne Liste gilt die des Einsatzes (Vorgabe
+/// `ost-1.1`), der Cache an der Person trägt Indikation, Dringlichkeit und Liste, der Verlauf
+/// dazu die Marke „aus Sichtung“. Ein Stand nur mit PZC ist ein Transport, kein Aufheben.
+#[tokio::test]
+async fn pzc_steht_im_stand_im_cache_und_im_verlauf() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "332", "pzc_dringlichkeit": 1,
+               "pzc_dringlichkeit_aus_sk": true}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["pzc_indikation"], "332");
+    assert_eq!(v["pzc_dringlichkeit"], 1);
+    assert_eq!(
+        v["pzc_liste"], "ost-1.1",
+        "ohne Angabe die Liste des Einsatzes"
+    );
+    assert_eq!(v["pzc_dringlichkeit_aus_sk"], true);
+
+    let d = detail(&app, &admin, e, p).await;
+    assert_eq!(d["transport_pzc_indikation"], "332");
+    assert_eq!(d["transport_pzc_dringlichkeit"], 1);
+    assert_eq!(d["transport_pzc_liste"], "ost-1.1");
+    assert_eq!(
+        d["transport_at"], v["zeitpunkt_at"],
+        "ein Stand nur mit PZC hebt nicht auf"
+    );
+    assert_eq!(d["gueltige_pzc_liste"], "ost-1.1");
+    assert_eq!(d["transporte"][0]["pzc_dringlichkeit_aus_sk"], true);
+
+    // Eine genannte Liste gilt; ohne Dringlichkeit keine Marke, ohne Indikation keine Liste.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "dringlich", "pzc_indikation": "332", "pzc_liste": "by-2023-12",
+               "pzc_dringlichkeit_aus_sk": true}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["pzc_liste"], "by-2023-12");
+    assert!(v.get("pzc_dringlichkeit_aus_sk").is_none(), "{v}");
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_dringlichkeit": 3, "pzc_liste": "by-2023-12"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert!(v.get("pzc_liste").is_none(), "{v}");
+    assert_eq!(v["pzc_dringlichkeit_aus_sk"], false);
+
+    let (s, _) = post(&app, &admin, &pfad(e, p), json!({})).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let d = detail(&app, &admin, e, p).await;
+    for feld in [
+        "transport_pzc_indikation",
+        "transport_pzc_dringlichkeit",
+        "transport_pzc_liste",
+        "transport_at",
+    ] {
+        assert!(d.get(feld).is_none(), "{feld} fehlt nach dem Aufheben: {d}");
+    }
+}
+
+/// LLH-2550: unbekannte Liste, Indikation oder Dringlichkeit sind 400 (Katalogwert); eine
+/// Dringlichkeit, die die Liste für die Indikation nicht vorsieht (Ost: 332 nur Notfall), ist 422.
+#[tokio::test]
+async fn pzc_wird_gegen_die_liste_geprueft() {
+    let (app, _pool) = setup_mit_pool().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    for body in [
+        json!({"pzc_indikation": "999"}),
+        json!({"pzc_indikation": "33"}),
+        json!({"pzc_dringlichkeit": 0}),
+        json!({"pzc_dringlichkeit": 4}),
+        json!({"pzc_indikation": "332", "pzc_liste": "bund-9"}),
+    ] {
+        let (s, v) = post(&app, &admin, &pfad(e, p), body.clone()).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{body}: {v}");
+    }
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "332", "pzc_dringlichkeit": 2}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(detail(&app, &admin, e, p).await["transporte"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    // In Bayern ist 332 nicht eingeschränkt.
+    let (s, v) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"pzc_indikation": "332", "pzc_dringlichkeit": 2, "pzc_liste": "by-2023-12"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+/// LLH-2550 (Entwurf Teil 1, „Datenschutz“): Indikation und Dringlichkeit sind diagnosenah. Weder
+/// das ETB noch der Live-Kanal nennen sie; ein reiner PZC-Wechsel schreibt kein ETB.
+#[tokio::test]
+async fn pzc_steht_nie_im_etb_oder_live_kanal() {
+    let (app, _pool, live) = setup_mit_pool_und_live().await;
+    let admin = login_cookie(&app, "admin", "startpw12").await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let p = person_anlegen(&app, &admin, e, "{}").await;
+    let mut rx = live.abonniere(e);
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "pzc_indikation": "421", "pzc_dringlichkeit": 1}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let etb = recv_until_tag(&mut rx, "etb", Duration::from_secs(2)).await;
+    let person = recv_until_tag(&mut rx, "person", Duration::from_secs(2)).await;
+    for n in [&etb, &person] {
+        for wort in ["421", "Schlaganfall", "pzc", "Notfall", "ost-1.1"] {
+            assert!(!n.data.contains(wort), "Live-Leak ({wort}): {}", n.data);
+        }
+    }
+    // Nur der PZC wechselt: kein weiterer Eintrag.
+    let (s, _) = post(
+        &app,
+        &admin,
+        &pfad(e, p),
+        json!({"prioritaet": "sofort", "pzc_indikation": "332", "pzc_dringlichkeit": 1}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    assert_eq!(
+        transport_etb(&app, &admin, e).await,
+        ["Person R-001: Transportpriorität sofort"]
+    );
+    for i in system_etb_inhalte(&app, &admin, e).await {
+        for wort in ["421", "332", "Schlaganfall", "STEMI", "PZC", "Notfall"] {
+            assert!(!i.contains(wort), "ETB-Leak ({wort}): {i}");
+        }
+    }
+}

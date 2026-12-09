@@ -14,6 +14,7 @@ import {
 } from './personMeta';
 import VerbleibText from './VerbleibText';
 import { Marke } from '../components/instrument/Marke';
+import { pzcStandText } from './pzc';
 
 const { useToken } = theme;
 
@@ -115,11 +116,16 @@ export default function PersonVerlauf({ person }: { person: PersonDetail }) {
       node: (
         <span>
           <Marke>Transport</Marke>{' '}
-          {transportText({
-            transport_prioritaet: t.prioritaet,
-            transport_art: t.art,
-            transport_fachrichtung: t.fachrichtung,
-          }) ?? 'aufgehoben'}
+          {[
+            transportText({
+              transport_prioritaet: t.prioritaet,
+              transport_art: t.art,
+              transport_fachrichtung: t.fachrichtung,
+            }),
+            pzcStandText({ indikation: t.pzc_indikation, dringlichkeit: t.pzc_dringlichkeit }),
+          ]
+            .filter(Boolean)
+            .join(' · ') || 'aufgehoben'}
           <Bestaetigt name={t.bestaetigt_name} />
           <Nachgetragen erfassung={t.zeitpunkt_at} eingang={t.erfasst_at} />
         </span>

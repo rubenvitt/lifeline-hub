@@ -497,7 +497,7 @@ pub struct PersonAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kontamination: Option<bool>,
     /// Aktueller Transportstand (LLH-1325, Cache des jüngsten Eintrags in `person_transport`);
-    /// alle vier fehlen ohne Stand oder nach dem Aufheben.
+    /// alle fehlen ohne Stand oder nach dem Aufheben.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<transport_repo::TransportPrioritaet>)]
     pub transport_prioritaet: Option<String>,
@@ -507,6 +507,15 @@ pub struct PersonAnzeige {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<transport_repo::Fachrichtung>)]
     pub transport_fachrichtung: Option<String>,
+    /// PZC des aktuellen Transportstands (LLH-2550): Rückmeldeindikation, Dringlichkeit (1–3) und
+    /// die Liste der Indikation. Diagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_pzc_indikation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 1)]
+    pub transport_pzc_dringlichkeit: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_pzc_liste: Option<String>,
     /// Erfassungszeit des aktuellen Transportstands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_at: Option<String>,
@@ -613,6 +622,9 @@ impl PersonAnzeige {
         self.transport_prioritaet = None;
         self.transport_art = None;
         self.transport_fachrichtung = None;
+        self.transport_pzc_indikation = None;
+        self.transport_pzc_dringlichkeit = None;
+        self.transport_pzc_liste = None;
         self.transport_at = None;
         // LLH-1612: Kostform und Haushalt sind Angaben zur Person (eine Kostform kann auf Religion
         // oder Gesundheit schließen lassen); das Einheitengerät braucht sie nicht.

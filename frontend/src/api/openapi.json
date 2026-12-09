@@ -20032,11 +20032,32 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TransportPrioritaet",
-                "description": "Aktueller Transportstand (LLH-1325, Cache des jüngsten Eintrags in `person_transport`);\nalle vier fehlen ohne Stand oder nach dem Aufheben."
+                "description": "Aktueller Transportstand (LLH-1325, Cache des jüngsten Eintrags in `person_transport`);\nalle fehlen ohne Stand oder nach dem Aufheben."
               },
               {
                 "type": "null"
               }
+            ]
+          },
+          "transport_pzc_dringlichkeit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 1
+          },
+          "transport_pzc_indikation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "PZC des aktuellen Transportstands (LLH-2550): Rückmeldeindikation, Dringlichkeit (1–3) und\ndie Liste der Indikation. Diagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal."
+          },
+          "transport_pzc_liste": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "unvertraeglichkeiten": {
@@ -20157,7 +20178,8 @@
               "transporte",
               "anlaesse",
               "massnahmen",
-              "verletzungen"
+              "verletzungen",
+              "gueltige_pzc_liste"
             ],
             "properties": {
               "abgleiche": {
@@ -20183,6 +20205,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "gueltige_pzc_liste": {
+                "type": "string",
+                "description": "Kennung der PZC-Liste, die im Einsatz gilt (LLH-2550; Einsatz ?? Organisation ?? Vorgabe):\ndas Paneel „Transport festlegen“ bietet ihre Indikationen an, auch am Gerät, das die\nEinstellungen des Einsatzes nicht liest."
               },
               "massnahmen": {
                 "type": "array",
@@ -25154,7 +25180,7 @@
       },
       "TransportAnzeige": {
         "type": "object",
-        "description": "Ein Transportstand (1:1 zu `person_transport`). Drei leere Felder heißen „aufgehoben“.",
+        "description": "Ein Transportstand (1:1 zu `person_transport`). Alle Felder leer heißt „aufgehoben“.",
         "required": [
           "id",
           "einsatz_id",
@@ -25220,6 +25246,36 @@
                 "type": "null"
               }
             ]
+          },
+          "pzc_dringlichkeit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Behandlungsdringlichkeit des PZC: 1 Notfall, 2 stationär, 3 ambulant. Diagnosenah wie die\nIndikation.",
+            "minimum": 1
+          },
+          "pzc_dringlichkeit_aus_sk": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung (SK I → 1, SK II → 2,\nSK III → 3); fehlt ohne Dringlichkeit."
+          },
+          "pzc_indikation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rückmeldeindikation des PZC (LLH-2550), drei Ziffern aus der Liste `pzc_liste`.\nDiagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal."
+          },
+          "pzc_liste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der PZC-Liste, aus der die Indikation stammt (`GET /api/pzc-lists`); nur mit\nIndikation."
           },
           "zeitpunkt_at": {
             "type": "string",

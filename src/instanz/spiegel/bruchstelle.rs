@@ -771,6 +771,11 @@ const TRANSPORT_FELDER: &[(&str, &str)] = &[
     ("prioritaet", "prioritaet"),
     ("art", "art"),
     ("fachrichtung", "fachrichtung"),
+    // PZC (LLH-2550): die Liste steht mit, damit der Nachtrag den Code der damaligen Liste prüft.
+    ("pzc_indikation", "pzc_indikation"),
+    ("pzc_dringlichkeit", "pzc_dringlichkeit"),
+    ("pzc_liste", "pzc_liste"),
+    ("pzc_dringlichkeit_aus_sk", "pzc_dringlichkeit_aus_sk"),
     ("zeitpunkt_at", "zeitpunkt_at"),
     ("client_id", "client_id"),
 ];
@@ -969,9 +974,10 @@ async fn body_der_zeile(
             continue;
         };
         let w = match (*feld, w) {
-            ("bestaetigung_pflicht" | "kontamination", Value::Number(n)) => {
-                Value::Bool(n.as_i64() != Some(0))
-            }
+            (
+                "bestaetigung_pflicht" | "kontamination" | "pzc_dringlichkeit_aus_sk",
+                Value::Number(n),
+            ) => Value::Bool(n.as_i64() != Some(0)),
             _ => w.clone(),
         };
         body.insert((*feld).to_string(), w);

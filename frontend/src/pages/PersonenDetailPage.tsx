@@ -163,6 +163,8 @@ export default function PersonenDetailPage() {
    */
   const personSchluessel = statusSchluessel(einsatzId, personId);
   const personJetzt = useRef(personSchluessel);
+  // „+ Alter“ am PZC (LLH-2550) öffnet die Angabe in den Personendaten, wo das Alter steht.
+  const personendatenRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     personJetzt.current = personSchluessel;
   });
@@ -600,6 +602,19 @@ export default function PersonenDetailPage() {
   }
 
   /**
+   * Öffnet die Angabe „Alter (geschätzt)“ der Personendaten (LLH-2550, „+ Alter“ am PZC). Ohne
+   * Alter steht sie als „+ Alter (geschätzt)“ in der Zeile „Ohne Angabe“; ist sie schon offen oder
+   * gesperrt, rollt sie nur ins Bild.
+   */
+  function alterAngeben() {
+    const knopf = Array.from(
+      personendatenRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    ).find((b) => b.getAttribute('aria-label') === 'Alter (geschätzt) eintragen');
+    knopf?.scrollIntoView?.({ block: 'center' });
+    if (knopf && !knopf.disabled) knopf.click();
+  }
+
+  /**
    * „Auf Lagekarte verorten“ neben der Koordinate (LFH-613): nur an einer angetroffenen, nicht
    * stornierten Person, mit Schreibrecht und nicht am Gerät.
    */
@@ -961,10 +976,11 @@ export default function PersonenDetailPage() {
           darfBehandeln={darf('person-behandlung')}
           aufenthaltAktionen={aufenthaltAktionen}
           onGeschrieben={invalidateDetail}
+          onAlterAngeben={darfSchreiben && !p.storniert_at ? alterAngeben : undefined}
           onMarkierenOffen={setMarkierenOffen}
         />
         {verlaufBlock(p)}
-        <div>
+        <div ref={personendatenRef}>
           <Typography.Text
             type="secondary"
             style={{ fontSize: token.fontSizeSM, textTransform: 'uppercase' }}

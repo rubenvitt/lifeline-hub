@@ -384,6 +384,8 @@ const UHS_TABLET: &[(&str, &str)] = &[
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
     // PAT-Kern (Change y18v58dt-pat-kern, Spec `funktionsansichten`).
     ("POST", "/api/incidents/{id}/persons/{pid}/transport"),
+    // PZC-Listen (LLH-2550): das Paneel „Transport festlegen“ und der Code im Patientenkopf.
+    ("GET", "/api/pzc-lists"),
     // Anlass der Hilfeleistung (LLH-1566), wie die Sichtung nur an der UHS.
     ("POST", "/api/incidents/{id}/persons/{pid}/reason"),
     ("POST", "/api/incidents/{id}/persons/{pid}/interventions"),
@@ -466,6 +468,8 @@ const UHS_LAPTOP: &[(&str, &str)] = &[
     ("POST", "/api/incidents/{id}/persons/{pid}/whereabouts"),
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
     ("POST", "/api/incidents/{id}/persons/{pid}/transport"),
+    // PZC-Listen (LLH-2550), wie das Tablet.
+    ("GET", "/api/pzc-lists"),
     // Anlass der Hilfeleistung (LLH-1566), wie die Sichtung nur an der UHS.
     ("POST", "/api/incidents/{id}/persons/{pid}/reason"),
     ("POST", "/api/incidents/{id}/persons/{pid}/interventions"),
@@ -606,6 +610,8 @@ const BETREUUNGSSTELLE: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/persons/transport-means"),
     ("POST", "/api/incidents/{id}/persons/{pid}/whereabouts"),
     ("POST", "/api/incidents/{id}/persons/{pid}/notes"),
+    // PZC-Listen (LLH-2550): der Patientenkopf nennt den Code einer Person mit Wortlaut.
+    ("GET", "/api/pzc-lists"),
     ("GET", "/api/incidents/{id}/reports"),
     ("POST", "/api/incidents/{id}/reports"),
     // Registrierstelle (LLH-1612): Haushalte an der eigenen Stelle registrieren, ihre Liste

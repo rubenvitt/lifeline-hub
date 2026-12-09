@@ -75,6 +75,10 @@ const ERWARTET_AUSGELASSEN = [
   'antreff_lon',
   'transport_fachrichtung',
   'transport_at',
+  // LLH-2550: der PZC ist eine Gesundheitsangabe, die Liste allein sagt ohne Code nichts.
+  'transport_pzc_indikation',
+  'transport_pzc_dringlichkeit',
+  'transport_pzc_liste',
   'anlass_at',
   // LLH-1612: Freitext und Gesundheitsangabe.
   'unvertraeglichkeiten',
@@ -127,6 +131,9 @@ const VOLL: Person = {
   transport_art: 'liegend',
   transport_fachrichtung: 'psychiatrie',
   transport_at: '2026-10-18 09:00:00',
+  transport_pzc_indikation: '332',
+  transport_pzc_dringlichkeit: 1,
+  transport_pzc_liste: 'ost-1.1',
   versorgende_einheit_id: 4,
   versorgende_einheit_name: 'Streife 2',
   versorgende_einheit_abschnitt_id: 1,

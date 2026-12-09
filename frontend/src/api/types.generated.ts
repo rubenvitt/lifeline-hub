@@ -8218,6 +8218,14 @@ export interface components {
             transport_at?: string | null;
             transport_fachrichtung?: components["schemas"]["Fachrichtung"] | null;
             transport_prioritaet?: components["schemas"]["TransportPrioritaet"] | null;
+            /** Format: int64 */
+            transport_pzc_dringlichkeit?: number | null;
+            /**
+             * @description PZC des aktuellen Transportstands (LLH-2550): Rückmeldeindikation, Dringlichkeit (1–3) und
+             *     die Liste der Indikation. Diagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal.
+             */
+            transport_pzc_indikation?: string | null;
+            transport_pzc_liste?: string | null;
             /**
              * @description Unverträglichkeiten, Freitext bis [`PERSON_UNVERTRAEGLICHKEITEN_MAX`]. Gesundheitsangabe:
              *     Kategorie Behandlung, nie im ETB.
@@ -8278,6 +8286,12 @@ export interface components {
             /** @description Anlass-Verlauf (LLH-1566), der aktuelle Stand zuerst; ein Stand ohne Anlass hebt auf. */
             anlaesse: components["schemas"]["AnlassAnzeige"][];
             aufenthalt?: components["schemas"]["AufenthaltAnzeige"] | null;
+            /**
+             * @description Kennung der PZC-Liste, die im Einsatz gilt (LLH-2550; Einsatz ?? Organisation ?? Vorgabe):
+             *     das Paneel „Transport festlegen“ bietet ihre Indikationen an, auch am Gerät, das die
+             *     Einstellungen des Einsatzes nicht liest.
+             */
+            gueltige_pzc_liste: string;
             /** @description Maßnahmen (LLH-1324), die jüngste Durchführung zuerst, aufgehobene mit `aufgehoben_at`. */
             massnahmen: components["schemas"]["MassnahmeAnzeige"][];
             notizen: components["schemas"]["NotizAnzeige"][];
@@ -10167,7 +10181,7 @@ export interface components {
             /** @description Der Hub der Org (sonst ein direkt gekoppeltes ELW). */
             via_hub: boolean;
         };
-        /** @description Ein Transportstand (1:1 zu `person_transport`). Drei leere Felder heißen „aufgehoben“. */
+        /** @description Ein Transportstand (1:1 zu `person_transport`). Alle Felder leer heißt „aufgehoben“. */
         TransportAnzeige: {
             art?: components["schemas"]["TransportArt"] | null;
             /** @description Namentliche Bestätigung am Gerät (LFH-1046). */
@@ -10184,6 +10198,27 @@ export interface components {
             /** Format: int64 */
             person_id: number;
             prioritaet?: components["schemas"]["TransportPrioritaet"] | null;
+            /**
+             * Format: int64
+             * @description Behandlungsdringlichkeit des PZC: 1 Notfall, 2 stationär, 3 ambulant. Diagnosenah wie die
+             *     Indikation.
+             */
+            pzc_dringlichkeit?: number | null;
+            /**
+             * @description Die Dringlichkeit ist der unveränderte Vorschlag aus der Sichtung (SK I → 1, SK II → 2,
+             *     SK III → 3); fehlt ohne Dringlichkeit.
+             */
+            pzc_dringlichkeit_aus_sk?: boolean | null;
+            /**
+             * @description Rückmeldeindikation des PZC (LLH-2550), drei Ziffern aus der Liste `pzc_liste`.
+             *     Diagnosenah: Kategorie Behandlung, nie im ETB oder Live-Kanal.
+             */
+            pzc_indikation?: string | null;
+            /**
+             * @description Kennung der PZC-Liste, aus der die Indikation stammt (`GET /api/pzc-lists`); nur mit
+             *     Indikation.
+             */
+            pzc_liste?: string | null;
             /** @description Erfassungszeit; ohne Netz vorgemerkt die Zeit am Gerät, gekappt. */
             zeitpunkt_at: string;
         };

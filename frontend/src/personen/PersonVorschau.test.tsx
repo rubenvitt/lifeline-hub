@@ -47,6 +47,7 @@ const detail = {
   transporte: [],
   massnahmen: [],
   verletzungen: [],
+  gueltige_pzc_liste: 'ost-1.1',
 } as unknown as PersonDetail;
 
 /**
