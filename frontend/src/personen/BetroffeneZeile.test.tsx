@@ -64,6 +64,7 @@ describe('BetroffeneZeile — Kürzel-Legende (LLH-1767)', () => {
       '!',
       '+',
       '>entl',
+      '>verm',
       '#',
       '@',
     ]);
@@ -74,6 +75,7 @@ describe('BetroffeneZeile — Kürzel-Legende (LLH-1767)', () => {
     expect(bedeutung['!']).toMatch(/^Anlass: verl · /);
     expect(bedeutung['@']).toMatch(/^Unfallhilfsstelle/);
     expect(bedeutung['#']).toContain('52.2691/9.1342');
+    expect(bedeutung['>verm']).toMatch(/^vermisst melden/);
   });
 
   it('klappt unter md ein und auf Wunsch im Fluss wieder auf — derselbe Knopf, der Fokus bleibt', async () => {
@@ -119,6 +121,53 @@ describe('BetroffeneZeile — stille Fehlwege (LLH-1767)', () => {
     );
     expect(onErfassen).not.toHaveBeenCalled();
     expect(feld).toHaveValue('Mann ca 40 rot verwirrt');
+  });
+});
+
+describe('BetroffeneZeile — vermisst melden (LLH-2302)', () => {
+  it('zeigt „→ vermisst“ und sendet den Status vermisst', async () => {
+    const onErfassen = vi.fn().mockResolvedValue(undefined);
+    const { feld } = zeige(onErfassen);
+    await userEvent.type(feld, 'Kowalski, Anna w 34 >verm');
+    expect(document.querySelector('[data-lfh="erkannt"]')).toHaveTextContent('→ vermisst');
+    await userEvent.type(feld, '{Enter}');
+    expect(onErfassen).toHaveBeenCalledWith({
+      name: 'Kowalski',
+      vorname: 'Anna',
+      geschlecht: 'weiblich',
+      alter_geschaetzt: 34,
+      status: 'vermisst',
+    });
+  });
+
+  it('nennt eine Sichtung zu „>verm“ und sendet nicht', async () => {
+    const { feld, onErfassen } = zeige();
+    await userEvent.type(feld, 'Bauer sk3 >verm{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nicht erfasst: „sk3“ geht nicht mit vermisst',
+    );
+    expect(onErfassen).not.toHaveBeenCalled();
+  });
+
+  it('„Maske“ öffnet mit „>verm“ die Maske „Vermisst melden“', async () => {
+    setzeViewportBreite(1180);
+    const onMaske = vi.fn();
+    renderMitProviders(<BetroffeneZeile uhsListe={[]} onErfassen={vi.fn()} onMaske={onMaske} />);
+    const feld = screen.getByRole('textbox', { name: 'Kurzeingabe Person' });
+    await userEvent.type(feld, 'Bauer m ~50 >verm');
+    await userEvent.click(screen.getByRole('button', { name: 'Maske' }));
+    expect(onMaske).toHaveBeenLastCalledWith(
+      { name: 'Bauer', geschlecht: 'maennlich', alter_geschaetzt: 50 },
+      'vermisst',
+    );
+    // Gegenhälfte: ohne Kürzel die allgemeine Maske.
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Bauer m ~50');
+    await userEvent.click(screen.getByRole('button', { name: 'Maske' }));
+    expect(onMaske).toHaveBeenLastCalledWith(
+      { name: 'Bauer', geschlecht: 'maennlich', alter_geschaetzt: 50 },
+      'erfassen',
+    );
   });
 });
 
