@@ -10480,10 +10480,11 @@ async fn geraet_darf_keine_praesenz_melden() {
 }
 
 /// LLH-2550: das UHS-Tablet liest die PZC-Listen (Paneel „Transport festlegen“) und im Detail die
-/// Liste, die im Einsatz gilt, denn die Einstellungen des Einsatzes liest es nicht. Ein Lagemonitor
-/// behandelt niemanden und bekommt sie nicht.
+/// Liste, die im Einsatz gilt, denn die Einstellungen des Einsatzes liest es nicht. Die Listen
+/// stehen in `ALLE_GERAETE` (gleiche Daten für alle, kein Personenbezug), also liest sie auch ein
+/// Lagemonitor; die Liste des Einsatzes nennt ihm nur das Personendetail, das er nicht liest.
 #[tokio::test]
-async fn tablet_liest_die_pzc_listen_und_der_lagemonitor_nicht() {
+async fn tablet_liest_die_pzc_listen_und_die_liste_des_einsatzes() {
     let (app, _pool, _live) = setup_mit_pool_und_live().await;
     let admin = login_cookie(&app, "admin", "startpw12").await;
     let (einsatz, nord, _sued, geraet) = zwei_uhs_mit_tablet(&app, &admin).await;
@@ -10511,5 +10512,14 @@ async fn tablet_liest_die_pzc_listen_und_der_lagemonitor_nicht() {
     .await;
     let monitor = koppeln(&app, &monitor, None).await.cookie.unwrap();
     let (s, _) = anfrage(&app, "GET", "/api/pzc-lists", &monitor, None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anfrage(
+        &app,
+        "GET",
+        &format!("/api/incidents/{einsatz}/persons/{}", p["id"]),
+        &monitor,
+        None,
+    )
+    .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
 }
