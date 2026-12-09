@@ -67,7 +67,8 @@ test('Einheit · Bemerkung: der Hinweis steht an der Zeile und weicht beim Abbre
   });
   expect(antwort.ok()).toBe(true);
   const { id: eid } = (await antwort.json()) as { id: number };
-  const pfad = `/einsaetze/${einsatzId}/einheiten/${eid}`;
+  // Die Bemerkung steht im Reiter „Angaben“ (LLH-2542).
+  const pfad = `/einsaetze/${einsatzId}/einheiten/${eid}?reiter=angaben`;
   const { b, schliessen } = await zweiterKontext(browser);
   try {
     await b.goto(pfad);

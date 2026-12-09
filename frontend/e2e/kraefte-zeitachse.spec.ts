@@ -46,7 +46,7 @@ test('Nachtrag an der Einheit wird zur Einsatzdauer im Meldebild — Schreib- un
 
   // ── Schreibzweig: Führungspersonal trägt das Eintreffen nach ──
   await wechsleZu(page, schreiber);
-  await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheitId}`);
+  await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheitId}?reiter=zeitachse`);
   const paneel = zeitachsePaneel(page);
   await expect(paneel.getByText(/Noch keine Ereignisse/)).toBeVisible();
   await paneel.getByRole('button', { name: 'Nachtragen', exact: true }).click();
@@ -69,7 +69,7 @@ test('Nachtrag an der Einheit wird zur Einsatzdauer im Meldebild — Schreib- un
   await expect(zelle).toHaveText(/^\d+ min, seit Eintreffen/);
   await expect(zelle).toHaveAttribute('title', /^seit Eintreffen /);
 
-  await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheitId}`);
+  await page.goto(`/einsaetze/${einsatzId}/einheiten/${einheitId}?reiter=zeitachse`);
   const lesePaneel = zeitachsePaneel(page);
   await expect(lesePaneel.locator('[data-lfh="zeitachse-ereignis"]')).toHaveCount(1);
   const knopf = lesePaneel.getByRole('button', { name: 'Nachtragen', exact: true });

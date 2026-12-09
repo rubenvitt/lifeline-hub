@@ -124,7 +124,8 @@ test('Einheit · Bemerkung: B wird gefragt, „Meine Änderung übernehmen“ sc
   });
   expect(antwort.ok(), await antwort.text()).toBe(true);
   const eid = ((await antwort.json()) as { id: number }).id;
-  const pfad = `/einsaetze/${einsatzId}/einheiten/${eid}`;
+  // Die Bemerkung steht im Reiter „Angaben“ (LLH-2542).
+  const pfad = `/einsaetze/${einsatzId}/einheiten/${eid}?reiter=angaben`;
   const { b, schliessen } = await zweiterKontext(browser);
   try {
     await b.goto(pfad);
