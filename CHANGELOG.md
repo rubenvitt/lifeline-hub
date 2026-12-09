@@ -1,3 +1,77 @@
+## [1.0.0-alpha.221](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.220...v1.0.0-alpha.221) (2026-12-09)
+
+### Wichtige Änderungen
+
+- **Neuer Aufrufparameter `--dokument-eingang-allow-http`:** Der Dokumenten-Eingang für Externe ist standardmäßig nur über HTTPS nutzbar. Ohne HTTPS bleibt der „QR-Code für Externe“ gesperrt, bis dieser Parameter gesetzt wird.
+- **Rechtekatalog erweitert:** Lesen ist jetzt je Modul ein eigenes Recht, und im Modul Dokumente gibt es zusätzlich das Recht „Erfassen“. Bestehende Rollen und Abzüge werden beim Update um das Lesen ergänzt. In der Rechtematrix trägt die Spalte „Lesen“ bei Rollen auf dem alten Katalogstand die Marke „neu“. Neue Module bekommen eigene Rollen erst nach Bestätigung.
+- **Datenbank:** Das Update bringt neue Migrationen für den Dokumenten-Eingang und die Leserechte mit.
+- **Instanzkopplung:** Eine ältere Gegenstelle erhält Mitglieder mit eingeschränktem Lesen nicht. Beide Seiten sollten daher auf demselben Stand sein.
+
+### Dokumente
+
+- **Dokumenten-Eingang:** Die Mitarbeit legt Dateien über „In den Eingang legen“ vor der Dokumentenablage ab und sieht den Stand unter „Meine Eingänge“. Die Führung findet sie in der Fläche „Eingang (n)“ und übernimmt oder verwirft sie. Beim Übernehmen öffnet sich der Ablege-Dialog, vorbefüllt mit Herkunft und Hinweis.
+- **Dateien von Externen annehmen:**
+  - Über „QR-Code für Externe“ zeigt die Anzeige im Vollbild einen wechselnden Code mit Restzeit und der Liste des bisher Eingegangenen. Die Anzeige lässt sich schließen oder sperren.
+  - Externe brauchen kein Konto. Sie scannen den Code und öffnen eine Seite, auf der sie Name, Stelle und Hinweis angeben und ein Foto aufnehmen oder Dateien wählen. Der Upload zeigt den Fortschritt je Datei.
+  - Je Code sind höchstens 20 Dateien möglich.
+  - Ein gültiger Code funktioniert auch von einer gesperrten Adresse aus. So werden nicht alle Handys hinter demselben Netzzugang ausgeschlossen, wenn einer Unfug treibt.
+  - „Sperren“ der Anzeige und der Abschluss des Einsatzes treffen auch Uploads, die schon liefen.
+  - Ist der Code gesperrt, weil HTTPS fehlt, steht der Grund sichtbar am Knopf.
+- **ETB, Spiegel, Schwärzung und Speicherbelegung** berücksichtigen den Eingang.
+- **Mitarbeit im Dokumenten-Eingang:** Die Mitarbeit kann im Modul Dokumente erfassen. Ihre Eigen-Sicht folgt dem Schreibrecht im Modul.
+- Die Anwenderdokumentation enthält ein neues Kapitel „Dateien von Externen annehmen“.
+
+### Rechte und Rollen
+
+- **Lesen je Modul:** In eigenen Einsatzrollen lässt sich das Lesen je Modul abwählen. Eine Rolle ohne Lesen sieht das Modul weder in der Navigation noch auf Seiten, in Listen, im Live-Strom, im Druck oder in der Suche. Das ETB bleibt vollständig sichtbar. Die mitgelieferten Rollen behalten alle Rechte.
+- Eine gesperrte Seite nennt: „Die eigene Rolle liest dieses Modul nicht“, und sagt, wer die Rolle ändern darf.
+- Ändert sich ein Recht, werden laufende Live-Verbindungen beim Führer und am Spiegel geschlossen.
+- **Gesperrte Knöpfe und Felder:** Wo ein Weg in ein anderes Modul schreibt, sind Knöpfe und Felder jetzt gesperrt, wenn der eigenen Rolle dort das Schreibrecht fehlt. Der Grund steht dabei. Bisher endeten solche Wege mit „403“ (keine Berechtigung). Die mitgelieferten Rollen bleiben unverändert. Das betrifft:
+  - die Startliste der Einsatzvorbereitung: Offene Punkte ohne Recht am Ziel springen nicht mehr in die Erfassung.
+  - Antrag stellen aus Bruchstellen: Jede Zeile prüft das Erfassungsrecht im Modul ihrer Antragsart. „Alle stellen“ erscheint nur, wenn mindestens zwei Zeilen stellbar sind.
+  - die Kopplung von Geräten: Eine Ansicht mit mehr Rechten, als man selbst hat, ist in der Auswahl gesperrt. „Neuen Code ausstellen“ und „Verlängern“ fehlen an solchen Kopplungen.
+
+### Kräfte und Mittel
+
+- **Nachforderungen:** „Als Einheit übernehmen“, „In BR … eintragen“, „Als Material übernehmen“ und das Anlegen eines Raums setzen das Schreibrecht im jeweiligen Zielmodul voraus. Der Storno einer Übernahme, die aus einem Bereitstellungsraum bucht, braucht das Schreibrecht in Bereitstellungsräumen.
+- **Disponieren und Einheit-Ansicht:** Ziel-Einheit und Ziel-Fahrzeug der Sammel-Disposition sind ohne Recht gesperrt. „Aus dem Stamm“, die Besatzungswege und neue Abschnitte in der Einheit-Ansicht prüfen das Recht im Modul der Kraft. „Abweisen“ einer unangemeldeten Einheit braucht das Schreibrecht in Fahrzeugen.
+- **Einheit aus Vorlage:** Fahrzeuge, Personal und Material ohne Schreibrecht im jeweiligen Modul erscheinen wie eine gesperrte Freigabe. Wer die Seite nur liest, sieht weiter alle Zeilen.
+- **Abruf aus dem Bereitstellungsraum:** Ziel-Abschnitt und Auftrag sind ohne Schreibrecht in Einheiten bzw. Aufträgen gesperrt.
+- **Eintreffen buchen:** Neuanlagen brauchen Einheiten und Fahrzeuge. Bekannte Kräfte lassen sich weiter buchen.
+- **Helfer bestätigen:**
+  - „Als Kraft aufnehmen“ und „Aus Stammdaten“ sind gesperrt, wenn das Schreibrecht in Personal oder am Ziel fehlt. „Vorhandene Kraft“ und „Keine“ bleiben möglich.
+  - „Alle bestätigen“ fehlt ohne Schreibrecht in Personal. Wartende Helfer, deren Ziel das Recht fehlt, warten weiter.
+- **Unfallhilfsstelle (UHS):**
+  - Bedarf anfordern an der Betreuungsstelle sowie Fehlmenge melden an der UHS erscheinen nur mit dem Zielrecht.
+  - Zuordnen und Lösen im Materialreiter der UHS setzen das Schreibrecht in Material voraus.
+  - Die Posten bleiben lesbar.
+
+### Betroffene
+
+- **Aufnehmen, Verlegen und Austragen:** Die Wege in die UHS erscheinen nur mit Schreibrecht in Unfallhilfsstellen. Das gilt für Liste, Patientenkopf und „UHS anlegen“.
+- **Erfassung von Personen:**
+  - „Versorgt von“ sperrt UHS ohne Recht, die Einheiten bleiben wählbar. `@UHS` in der Kurzeingabe und ein UHS-Auftrag nennen den Grund.
+  - Auf dem Einheiten-Handy fehlt „Zur UHS“ ohne Recht. „RTW nötig“ wird ohne Erfassungsrecht in Meldungen zu „RTW über Funk“.
+  - Beim Verbleib Notunterkunft ist die Betreuungsstelle ohne Schreibrecht in der Betreuung gesperrt, der Verbleib geht dann ohne Stelle.
+
+### Führung
+
+- **Ablösung (Vollzug):** Besatzungswechsel, „Abschnitt übergeben“, „Laut Plan“ (sobald die Vorlage Personen übernimmt) und die Räume unter „Danach“ sind ohne das Schreibrecht im Zielmodul gesperrt. Die Planung einer Ablösung bleibt an die Freigabe gebunden.
+- **Schichtplan:**
+  - Zeilen ohne Recht im Modul ihres Postens sind gesperrt. Ihre Blöcke bleiben lesbar, öffnen den Blockdialog aber nur lesend, mit Grund.
+  - Das Personenfeld, die Seitenleiste und die Helferliste sperren auch ohne Schreibrecht in Personal.
+  - Ohne dieses Recht fehlen „Block löschen“ an belegten Blöcken, der Wechsel aus dem Plan und „Schichtplan einlesen“.
+  - Der Wechsel an einer UHS braucht zusätzlich das Schreibrecht in Unfallhilfsstellen.
+
+### Meldungen und Einsatztagebuch
+
+- Die Option „Lage in den Meldungseingang“ gibt es nur mit Schreibrecht in Meldungen, bei der ETB-Schnellerfassung und bei der Heraufstufung aus dem Chat. Bisher wurde das Recht im ETB geprüft, und der Server lehnte die Aktion ab.
+
+### Bedienung
+
+- **Lade-Zustand:** Das Zielrecht gilt als offen, solange der Einsatz noch lädt. Knöpfe sind dann nicht vorschnell gesperrt.
+- **Wortlaut:** Die Grenze beim Koppeln heißt jetzt „mehr Rechte als die eigenen“ statt „mehr Rechte als Sie“.
+
 ## [1.0.0-alpha.220](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.219...v1.0.0-alpha.220) (2026-12-08)
 
 ### Wichtige Änderungen
