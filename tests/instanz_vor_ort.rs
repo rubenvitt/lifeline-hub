@@ -1057,7 +1057,7 @@ async fn wartende_anfrage_nennt_die_sperre_durch_eigene_rollen() {
     let (s, r) = post(
         &v.elw1,
         "/api/incident-roles",
-        json!({ "name": "S2 Lage", "permissions": ["module:lagekarte:write"] }),
+        json!({ "name": "S2 Lage", "permissions": common::mit_lesen(&["module:lagekarte:write"]) }),
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{r}");
