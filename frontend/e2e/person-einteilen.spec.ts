@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { anmeldenAlsAdmin } from './rollen-kern';
 import { waehleStehend } from './auswahl-kern';
 import { oeffneSeitenblick } from './meldebild-kern';
+import { personenMitEinteilung } from './personen-kern';
 
 /**
  * Eine Person einteilen (LLH-1060, Spec `personal-ansicht`), Durchstich im Browser: in der Zeile
@@ -53,8 +54,9 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await anmeldenAlsAdmin(page, { startseite: false });
   const s = await seed(page);
 
+  await personenMitEinteilung(page);
   await page.goto(`/einsaetze/${s.einsatzId}/personal`);
-  const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+  const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
   const zeile = region.locator('tr.ant-table-row').filter({ hasText: NAME });
   await expect(region.getByText(/1 nicht eingeteilt/)).toBeVisible();
 

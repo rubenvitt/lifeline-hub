@@ -123,7 +123,7 @@ test('LFH-464: Personal behält md auch im Bereich des neuen ETB-Umbruchs', asyn
   for (const breite of [767, 768, 991, 992, 1024, 1199, 1200, 1280]) {
     await page.setViewportSize({ width: breite, height: 900 });
     await page.goto(`/einsaetze/${einsatzId}/personal`);
-    const sicht = page.getByRole('region', { name: 'Personal im Einsatz' });
+    const sicht = page.getByRole('region', { name: 'Personen im Einsatz' });
     await expect(sicht.getByText(KRAFT, { exact: true })).toHaveCount(1);
     await expect(sicht.locator('.ant-table')).toHaveCount(breite >= 768 ? 1 : 0);
     await expect(sicht.locator('[data-lfh="datensicht-karte"]')).toHaveCount(breite >= 768 ? 0 : 1);
@@ -141,7 +141,7 @@ test('Personalseite: bei 390 px Karten und kein Tabellenelement, bei 1366 px Tab
   await page.setViewportSize(HANDSCHIRM);
   await page.goto(`/einsaetze/${einsatzId}/personal`);
 
-  const bereich = page.getByRole('region', { name: 'Personal im Einsatz' });
+  const bereich = page.getByRole('region', { name: 'Personen im Einsatz' });
   await expect(bereich).toHaveCount(1);
   // Der gesäte Datensatz ist der Anker — sonst wäre „kein Tabellenelement" auch bei einer
   // leeren oder weggeleiteten Seite wahr.
@@ -213,7 +213,7 @@ test('Personalseite: Weiche und kein Querlauf auch im Nur-Lese-Zweig (Beobachter
   );
   await wechsleZuRolle(page, 'beobachter', einsatzId);
 
-  const bereich = page.getByRole('region', { name: 'Personal im Einsatz' });
+  const bereich = page.getByRole('region', { name: 'Personen im Einsatz' });
   const statusAusloeser = page.getByRole('button', { name: `Status von ${KRAFT} ändern` });
   const querlauf = () =>
     page.evaluate(
@@ -400,7 +400,7 @@ test('Spaltenschalter ist mit der Tastatur bedienbar — Eingabetaste schaltet d
   // Anker: die gesäte Zeile. Erst mit ihr steht die Tabelle, und der Zähler unten liest den
   // Endstand.
   await expect(
-    page.getByRole('region', { name: 'Personal im Einsatz' }).locator('tr.ant-table-row'),
+    page.getByRole('region', { name: 'Personen im Einsatz' }).locator('tr.ant-table-row'),
   ).toHaveCount(1);
 
   const werkzeuge = page.locator('[data-lfh="datensicht-werkzeuge"]');

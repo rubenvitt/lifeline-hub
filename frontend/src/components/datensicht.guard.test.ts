@@ -196,7 +196,8 @@ const KONSUMENTEN = [
   '/src/pages/KommunikationsplanPage.tsx',
   '/src/pages/KraefteuebersichtPage.tsx',
   '/src/pages/MaterialPage.tsx',
-  '/src/pages/PersonalPage.tsx',
+  // Die Ansicht „Personen“ der Kräfte (LLH-2543, vorher die Seite Personal).
+  '/src/kraefte/personen/PersonenAnsicht.tsx',
   '/src/pages/PersonenPage.tsx',
   '/src/pages/SchaedenPage.tsx',
   '/src/pages/TierePage.tsx',

@@ -72,7 +72,7 @@ test('Personal disponieren: drei Personen in einem Absenden in Einheit und auf F
     page.locator('.ant-message-notice').filter({ hasText: '3 Kräfte disponiert' }),
   ).toBeVisible();
   await expect(dialog).toBeHidden();
-  const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+  const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
   for (const name of namen) await expect(region.getByText(name)).toBeVisible();
 
   // Im Seitenblick der Einheit sitzen alle drei auf dem Fahrzeug, keiner „Ohne Fahrzeug“.

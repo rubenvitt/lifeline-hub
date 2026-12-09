@@ -15,6 +15,7 @@ import { oeffneObjektGruppe } from './leisten-kern';
 import { benutzermenueAusloeser, oeffneSucheUeberOberflaeche } from './menue-kern';
 import { FOTO_JPEG } from './bildFixture';
 import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
+import { personenMitEinteilung } from './personen-kern';
 
 // Beide Kopfzeilen teilen Auslöser, aber nicht ihren Layout-Rahmen. Die gespeicherte Wahl
 // muss auch bei Touch gelten; Pixel prüft nur der Browser.
@@ -1794,10 +1795,12 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
         const einsatzId = await seedeKraefte(page);
         if (rolle === 'beobachter') await wechsleZuRolle(page, 'beobachter', einsatzId);
         await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
+        // Die Einteilung im Bild wie auf der früheren Seite Personal (LLH-2543).
+        await personenMitEinteilung(page);
         await page.setViewportSize({ width: breite, height: hoehe });
         await page.goto(`/einsaetze/${einsatzId}/personal`);
         await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
-        const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+        const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
         // Inhaltsanker, nie `networkidle` (LFH-385): die Einheit steht aufgelöst in der Zeile.
         await expect(region.getByText(KRAFT)).toBeVisible();
         await expect(
@@ -1819,12 +1822,13 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
           region.getByRole('button', { name: / entlassen$|^Zeitachse zu / }),
         ).toHaveCount(0);
 
-        // Was weicht (Träger, Ruhe, Bemerkung als Voreinstellung, unter `xxl` der Abschnitt, unter
-        // `xl` die Funktion), ist Vorgabe: der Schalter heißt „Spalten“ ohne Zähler (LLH-1790).
-        await expect(region.getByRole('button', { name: /^Spalten — / })).toBeVisible();
+        // Abschnitt, Träger, Ruhe und Bemerkung sind ausgeblendet (gemerkte Wahl, LLH-2543).
+        await expect(
+          region.getByRole('button', { name: /^Spalten · 4 ausgeblendet/ }),
+        ).toBeVisible();
         const ueber = await tabellenUeberlauf(region);
         expect(ueber, 'Personaltabelle läuft nicht über').toBeLessThanOrEqual(1);
-        for (const kopf of ['Einheit', 'Fahrzeug', 'Position', 'Einsatzdauer']) {
+        for (const kopf of ['Einheit', 'Fahrzeug', 'Position', 'Im Einsatz']) {
           await expect(
             region.getByRole('columnheader', { name: kopf, exact: true }),
             `„${kopf}“ ohne Querscrollen`,
@@ -1873,7 +1877,7 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
       await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
       await page.setViewportSize({ width: breite, height: hoehe });
       for (const [pfad, region, anker] of [
-        ['personal', 'Personal im Einsatz', KRAFT],
+        ['personal', 'Personen im Einsatz', KRAFT],
         ['fahrzeuge', 'Fahrzeuge im Einsatz', KRAFT_FAHRZEUG],
       ] as const) {
         await page.goto(`/einsaetze/${einsatzId}/${pfad}`);
@@ -1924,8 +1928,9 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
 
       // ── Personal: Name mit Marke „ad-hoc“ und, mit Schreibrecht, die Auslöser der Einteilung in
       //    EINER Zeile — „Fahrzeug eintragen“ ist die längste Aufforderung (LLH-1060 D7).
+      await personenMitEinteilung(page);
       await page.goto(`/einsaetze/${einsatzId}/personal`);
-      const personal = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+      const personal = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
       const pZeile = personal.locator('tr.ant-table-row').filter({ hasText: KRAFT_KURZ });
       await expect(pZeile).toHaveCount(1);
       const pName = pZeile.getByRole('link', { name: KRAFT_KURZ });

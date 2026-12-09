@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { anmelden, einsatzAnlegen } from './trefflaeche-kern';
+import { personenMitEinteilung } from './personen-kern';
 
 /**
  * Abstände der `InlineAngabe` je Dichtestufe (LLH-1271, Bedien-Leitlinie Kriterium 2, „Abstand
@@ -183,6 +184,7 @@ test('InlineAngabe hält die Dichte-Staffel: Kartenfelder, Speichern ↔ Abbrech
   });
   expect(position.ok(), await position.text()).toBeTruthy();
 
+  await personenMitEinteilung(page);
   const gemessen: string[] = [];
   for (const { dichte, soll, ziel } of STAFFEL) {
     // ── Kartenzweig: Felder bei 720 und 390 px, Knöpfe und Querlauf bei 390 px

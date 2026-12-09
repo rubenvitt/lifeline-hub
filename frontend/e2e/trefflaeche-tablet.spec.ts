@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wechsleZuRolle } from './rollen-kern';
 import { einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { personenMitEinteilung } from './personen-kern';
 import { NUR_BETREIBER } from '../src/einsatz/rollenVokabular';
 
 /**
@@ -266,6 +267,7 @@ for (const { dichte, soll } of STAFFEL) {
     expect(kraft.ok(), `Seeding Personal: ${await kraft.text()}`).toBeTruthy();
 
     await page.setViewportSize(TABLET);
+    await personenMitEinteilung(page);
     await page.goto(`/einsaetze/${einsatzId}/personal`);
     if (dichte === 'handschuh') {
       await page.evaluate(([schluessel, wert]) => window.localStorage.setItem(schluessel, wert), [
@@ -275,7 +277,7 @@ for (const { dichte, soll } of STAFFEL) {
       await page.reload();
     }
     await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
-    const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+    const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
     // Wache: der Tabellenzweig steht, nicht die Karte.
     const zeile = region.locator('tr.ant-table-row').filter({ hasText: KRAFT });
     await expect(zeile).toHaveCount(1);

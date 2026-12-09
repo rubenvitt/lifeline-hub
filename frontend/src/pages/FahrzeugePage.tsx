@@ -1194,7 +1194,7 @@ function FahrzeugeInhalt() {
       sortWert: (ef) => ef.funkrufname,
       suchText: (ef) => ef.funkrufname,
       // `wrap`: die Marken dürfen unter den Funkrufnamen rutschen, statt die Fließspalte über ihr
-      // Maß zu drücken (wie `PersonalPage`, LFH-975).
+      // Maß zu drücken (wie `PersonenAnsicht`, LFH-975).
       // Steht die Spalte „Typ“ nicht (unter `xxl` oder per Hand verborgen), steht der Typ als zweite
       // Zeile darunter (LLH-1790, Spec `fahrzeug-bearbeitung`, „Typ eines Fahrzeugs in der Liste“);
       // steht sie, nur dort. Der Kartentitel nimmt dasselbe `render`: am Handy steht er in der Karte.

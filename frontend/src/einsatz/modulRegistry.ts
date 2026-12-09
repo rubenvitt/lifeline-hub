@@ -114,6 +114,13 @@ export interface ModulEintrag {
    * genutzt, als Infrastruktur erhalten.
    */
   verweistAuf?: string;
+  /**
+   * Kein eigener Eintrag in der Modulnavigation (Rail-Panel, Akkordeon): das Modul ist eine Ansicht
+   * eines anderen und trägt nur noch Freigabe und Rechte seiner Daten. Bisher nur „Personal“
+   * (LLH-2543): die Liste ist die Ansicht „Personen“ der Kräfte, die Adresse `personal` leitet
+   * dorthin.
+   */
+  ohneNavigation?: true;
   /** Optionale, berechtigungsgesteuerte Quelle für den neutralen Navigationszähler. */
   zaehlerQuelle?: ModulZaehlerQuelle;
   /**
@@ -335,6 +342,8 @@ export const modulRegistry: ModulEintrag[] = [
     hilfeKapitel: 'personal',
     status: 'fertig',
     beschreibung: 'Einsatzkräfte, Ad-hoc-Kräfte',
+    // Die Liste ist die Ansicht „Personen“ der Kräfte (LLH-2543); Freigabe und Rechte bleiben.
+    ohneNavigation: true,
   },
   {
     key: 'fahrzeuge',
@@ -629,6 +638,11 @@ export function moduleNachKategorie(kategorie: KategorieKey): ModulEintrag[] {
   return modulRegistry.filter((m) => m.kategorie === kategorie);
 }
 
+/** Die Module einer Kategorie, die die Navigation zeigt: ohne {@link ModulEintrag.ohneNavigation}. */
+export function navigationsModule(kategorie: KategorieKey): ModulEintrag[] {
+  return moduleNachKategorie(kategorie).filter((m) => !m.ohneNavigation);
+}
+
 /** Ziel-Route beim Anwählen eines Moduls: Deep-Link-Ziel, sonst die eigene Route. */
 export function modulZielRoute(modul: ModulEintrag): string {
   return modul.verweistAuf ?? modul.route;
@@ -662,7 +676,7 @@ export function modulAusPfad(
   const teile = pathname.split('/').filter(Boolean); // z. B. ['einsaetze','5','etb']
   // Der Präfix wird mitgeprüft: sonst gälte `/admin/stammdaten/personal` als Modul „Personal".
   if (teile[0] !== 'einsaetze') return null;
-  const altpfad = ALTPFAD_MODUL[`${teile[2]}/${teile[3]}`];
+  const altpfad = ALTPFAD_MODUL[`${teile[2]}/${teile[3] ?? ''}`];
   if (altpfad) return modulZuRoute(altpfad, register);
   return modulZuRoute(teile[2], register);
 }
@@ -674,6 +688,9 @@ export function modulAusPfad(
  * `fernmeldewesen` bzw. `infotelefon` gehören (i6k6mzed, design.md D3).
  */
 const ALTPFAD_MODUL: Readonly<Record<string, string>> = {
+  // Die Liste „Personal“ ist die Ansicht „Personen“ der Kräfte (LLH-2543); nur die Liste selbst,
+  // `personal/<id>` (Personenansicht einer Kraft) bleibt beim Modul Personal.
+  'personal/': 'kraefteuebersicht',
   'stab/funkplan': 'fernmeldewesen',
   'stab/kommunikationsplan': 'fernmeldewesen',
   'stab/infotelefon': 'infotelefon',
@@ -831,6 +848,8 @@ export function erstesFreigegebenesModul(
   register: ModulEintrag[] = modulRegistry,
 ): ModulEintrag | null {
   return (
-    register.find((m) => m.kategorie === kategorie && istModulFreigegeben(m, freigaben)) ?? null
+    register.find(
+      (m) => m.kategorie === kategorie && !m.ohneNavigation && istModulFreigegeben(m, freigaben),
+    ) ?? null
   );
 }

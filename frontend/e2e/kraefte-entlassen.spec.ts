@@ -38,7 +38,7 @@ test('Entlassen aus der Ansicht legt die Kraft in den Block „Entlassen“, Rü
   await anmeldenAlsAdmin(page, { startseite: false });
   const einsatzId = await seedePerson(page);
   await page.goto(`/einsaetze/${einsatzId}/personal`);
-  const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+  const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
   // Die Liste trägt keine Löschbedienung; der Name öffnet die Ansicht.
   await expect(region.getByRole('link', { name: NAME })).toBeVisible();
   await expect(region.getByRole('button', { name: `${NAME} entlassen` })).toHaveCount(0);
@@ -76,7 +76,7 @@ test('Entlassen aus der Ansicht legt die Kraft in den Block „Entlassen“, Rü
   await expect(titel).toContainText('entlassen');
   await page
     .locator('.ant-breadcrumb')
-    .getByRole('link', { name: 'Personal', exact: true })
+    .getByRole('link', { name: 'Personen', exact: true })
     .click();
   await expect(region.getByRole('link', { name: NAME })).toHaveCount(0);
   // Der Block klappt von selbst auf: die eigene Entlassung ist noch zurücknehmbar (LLH-2325).

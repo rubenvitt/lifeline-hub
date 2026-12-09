@@ -1106,12 +1106,16 @@ export function parseSchaedenDruckAuswahl(params: URLSearchParams): SchaedenDruc
 }
 
 /**
- * Personalliste; `?personal=<id>` ist die ZEILENMARKE (hebt die Zeile hervor, LLH-1060 D2): Lagekarte,
- * Schaden und die Brotkrume der Personenansicht springen hierher. Die Ansicht selbst öffnet
- * {@link einsatzkraftPfad}.
+ * Personenliste: die Ansicht „Personen“ der Kräfte (LLH-2543, bis dahin die Seite `personal`).
+ * `?personal=<id>` ist die ZEILENMARKE (hebt die Zeile hervor, LLH-1060 D2): Lagekarte, Schaden
+ * und die Brotkrume der Personenansicht springen hierher. Die Ansicht einer Kraft öffnet
+ * {@link einsatzkraftPfad}. Die alte Adresse `personal` leitet hierher (`PersonalWeiterleitung`).
  */
 export function personalPfad(einsatzId: number, opts: { personal?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'personal'), { personal: opts.personal });
+  return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
+    ansicht: 'personen',
+    personal: opts.personal,
+  });
 }
 
 /**

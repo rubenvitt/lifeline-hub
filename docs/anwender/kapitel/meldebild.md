@@ -122,6 +122,12 @@ Dieselben Zeilen stehen unter den Seiten „Einheiten“ und „Fahrzeuge“, do
 Zusage (Kapitel [Einheiten](einheiten.md) und [Fahrzeuge](fahrzeuge.md)). Ist nichts zugesagt
 oder unterwegs, fehlt der Block.
 
+### Die Personen ansehen
+
+1. In der Werkzeugzeile „Personen“ wählen: die Liste aller Kräfte im Einsatz, gruppiert nach
+   Einheit (Kapitel [Personal](personal.md)). Ohne Freigabe des Moduls Personal ist die Wahl
+   gesperrt und nennt den Grund.
+
 ### Den Kräfteverlauf ansehen
 
 1. In der Werkzeugzeile vorn „Verlauf“ wählen. Die Adresse trägt die Wahl (`?ansicht=verlauf`),
@@ -246,8 +252,8 @@ Für Einsatzverwaltung und Führungspersonal:
 
 ### Die Zeitachse einer Kraft ansehen
 
-1. Unter „Einheiten“ eine Einheit öffnen und zum Paneel „Zeitachse“ gehen. Für eine Person unter
-   „Personal“ ihren Namen wählen; ihre Ansicht trägt dasselbe Paneel.
+1. Unter „Einheiten“ eine Einheit öffnen und zum Paneel „Zeitachse“ gehen. Für eine Person in der
+   Ansicht „Personen“ ihren Namen wählen; ihre Ansicht trägt dasselbe Paneel.
 2. Die Dauerzeile lesen, etwa „Im Einsatz 4 h 47 min · seit Alarmierung 07:24 · gesamt 4 h 47 min“. Nach
    einer Entlassung oder Ablösung steht dort die Ruhezeit.
 
@@ -456,10 +462,10 @@ Die Einsatzdauer zählt ab der Alarmierung, fehlt sie, ab dem Eintreffen. „ges
 Einsatzabschnitte der Kraft, „Ruhe“ zählt seit dem Ende des letzten. Ohne Ereignis steht keine Zahl,
 sondern „—“. Die Dauer erscheint im Seitenblick der Kräfteübersicht und im Druck unter
 „Im Einsatz“, bei Einheiten und Personen im
-Paneel „Zeitachse“ ihrer Ansicht und in der Personalliste in den Spalten „Einsatzdauer“ und „Ruhe“
+Paneel „Zeitachse“ ihrer Ansicht und in der Ansicht „Personen“ in den Spalten „Im Einsatz“ und „Ruhe“
 (diese unter „Spalten“).
 
-Unter „Im Einsatz“ und in der Personalliste unter „Einsatzdauer“ steht neben der Zahl
+Unter „Im Einsatz“, auch in der Ansicht „Personen“, steht neben der Zahl
 ein Wort, wenn eine Kraft die Grenzwerte des Schichtplans reißt (Kapitel [Ablösung](abloesung.md)):
 Höchstdienst und Mindestruhe des Einsatzes, ohne eigenen Wert 12 h und 8 h. Der Plan prüft mit
 denselben Werten. Einsatzverwaltung und Führungspersonal legen sie in den Einstellungen des Einsatzes
