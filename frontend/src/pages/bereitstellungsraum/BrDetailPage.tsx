@@ -2,7 +2,7 @@ import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { dauer } from '../../anzeige/dauer';
 import { Alert, App, Breadcrumb, Button, Space, Spin, Typography } from 'antd';
 import { Liste, ListenEintrag } from '../../components/Liste';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ladeEinsatz, ladeModulFreigaben } from '../../api/einsaetze';
@@ -13,6 +13,7 @@ import {
   bereitstellungsraeumeListePfad,
   einsaetzePfad,
   einsatzPfad,
+  geraetMaterialWeitergebenPfad,
 } from '../../routing/deeplinks';
 import {
   ladeBr,
@@ -185,6 +186,7 @@ export default function BrDetailPage() {
   // Ein BR-Gerät (LFH-1042) führt nur seinen Raum: kein Umschalter, kein Bearbeiten, kein Auflösen
   // und Stornieren, keine Brotkrumen in fremde Module. In Betrieb nehmen und Belegen bleiben.
   const darf = useGeraetDarf();
+  const navigate = useNavigate();
   const verwalten = darf('br-verwalten');
   // Abrufen und Zurücknehmen (LLH-1085) sind Führungsentscheidungen; das Gerät bucht nur das
   // Ausrücken (`frontend/src/geraet/AGENTS.md`, „Bereitstellungsraum“).
@@ -1163,6 +1165,26 @@ export default function BrDetailPage() {
                       : null
                 }
                 kopfzahl={false}
+                // Am BR-Gerät eine Handlung je Zeile: an eine Einheit im Raum weitergeben
+                // (LLH-2537); die Seite dafür sperrt ohne Verbindung selbst.
+                zeilenAktion={
+                  geraet != null &&
+                  darf('br-material-weitergeben') &&
+                  !br.storniert_at &&
+                  br.status !== 'aufgeloest'
+                    ? (p) =>
+                        p.menge - p.ausgegeben > 0 ? (
+                          <Button
+                            aria-label={`${p.bezeichnung} weitergeben`}
+                            onClick={() =>
+                              void navigate(geraetMaterialWeitergebenPfad(einsatzId, p.id))
+                            }
+                          >
+                            Weitergeben
+                          </Button>
+                        ) : null
+                    : undefined
+                }
               />
             </div>
           )}

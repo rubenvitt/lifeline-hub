@@ -28,6 +28,7 @@ import GeraeteLayout, {
   GeraetMeldungen,
   GeraetVerpflegung,
   GeraetVerpflegungAusgabe,
+  GeraetMaterialWeitergeben,
   GeraetStart,
   GeraetMonitor,
   GeraetStelle,
@@ -378,6 +379,8 @@ export const appRouten = createRoutesFromElements(
               {/* Bereitstellungsraum (LFH-1042): der eigene Raum und die Meldungen. */}
               <Route path="br/:brId" element={<GeraetBr />} />
               <Route path="meldungen" element={<GeraetMeldungen />} />
+              {/* Weitergeben an eine Einheit im Raum (LLH-2537), nur am BR-Gerät. */}
+              <Route path="material/:emId/weitergeben" element={<GeraetMaterialWeitergeben />} />
               <Route path="verpflegung" element={<GeraetVerpflegung />} />
               {/* Ausgabeansicht je Zeitfenster (LLH-1032); die Startseite bleibt die Liste. */}
               <Route
