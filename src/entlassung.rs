@@ -252,6 +252,11 @@ mod tests {
             "Mengenprüfung beim Verknüpfen einer am Raum eintreffenden Einheit mit ihrer Nachforderung zählt jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1387)",
         ),
         (
+            "src/demo/entfernen.rs",
+            1,
+            "Löschsperre einer Demo-Qualifikation: auch das Soll einer aufgelösten Einheit nennt sie noch (LLH-2532)",
+        ),
+        (
             "src/einheit/aus_nachforderung.rs",
             1,
             "Mengenprüfung der Übernahme aus einer Nachforderung zählt jede verknüpfte Einheit, auch aufgelöste (sie war da, LLH-1383)",
