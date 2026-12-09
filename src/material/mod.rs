@@ -2,6 +2,7 @@ pub mod bewegung;
 pub mod disposition_repo;
 pub mod ort;
 pub mod repo;
+pub mod weitergabe;
 
 use crate::wire_enum::wire_enum;
 use serde::Serialize;

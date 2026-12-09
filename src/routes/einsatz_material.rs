@@ -1039,6 +1039,117 @@ pub async fn aufteilen(
     Ok((StatusCode::CREATED, Json(vec![ausgang, neu])))
 }
 
+/// Body von `POST …/material/{em_id}/pass-on` (LLH-2537).
+#[derive(Debug, Deserialize)]
+pub struct MaterialHandoverBody {
+    /// Wie viel, ab 1; höchstens der Rest.
+    pub quantity: i64,
+    /// Die Einheit, die das Material bekommt; sie steht im Raum des Postens.
+    pub einheit_id: i64,
+}
+
+/// POST /api/incidents/{id}/material/{em_id}/pass-on — Material aus einem Bereitstellungsraum an
+/// eine Einheit im selben Raum weitergeben (LLH-2537, Entwurf LLH-2298 „Weitergeben am BR“).
+/// Fachlich Aufteilen mit Ort = Einheit; die ganze Menge wechselt nur den Ort. Ein ETB-Eintrag wie
+/// beim Aufteilen bzw. beim Ortswechsel, Erfasser ist das Konto (am Gerät das Gerät).
+///
+/// Reihenfolge: 400 (`quantity` < 1) → in der Transaktion 404 (Posten fremd; am Gerät auch ein
+/// Posten außerhalb des eigenen Raums) → 422 (Posten an keinem Raum) → 404/409 (Einheit fremd,
+/// aufgelöst) → 403 am Gerät bzw. 422 für eine Person (Einheit nicht im Raum) → 409 (beendet, mehr
+/// als der Rest) → 422 (Gerät nicht ganz). Liefert 201 mit den geänderten Zeilen: `[im Raum, bei
+/// der Einheit]`, bei der ganzen Menge nur `[bei der Einheit]`.
+pub async fn weitergeben(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Material>,
+    PfadParam((_eid, em_id)): PfadParam<(i64, i64)>,
+    JsonBody(body): JsonBody<MaterialHandoverBody>,
+) -> Result<(StatusCode, Json<Vec<EinsatzMaterialAnzeige>>), AppError> {
+    use crate::material::weitergabe;
+    let einsatz_id = ctx.einsatz.id;
+    if body.quantity < 1 {
+        return Err(AppError::Validation("Menge muss mindestens 1 sein".into()));
+    }
+    let geraet = ctx.geraet.as_ref();
+    let startwert = etb_startwert(&state.pool, einsatz_id).await?;
+    let (ergebnis, etb_id) = crate::write_retry!(&state.pool, |conn| {
+        // Quelle: am Gerät nur der eigene Raum, ein fremder Posten ist nicht vorhanden (404).
+        let br_id = match weitergabe::raum_des_postens_tx(conn, einsatz_id, em_id).await {
+            Err(AppError::UnprocessableEntity(_)) if geraet.is_some() => {
+                return Err(AppError::NotFound)
+            }
+            r => r?,
+        };
+        stelle::fordere_stelle(geraet, Bindungsart::Bereitstellungsraum, br_id)?;
+        // Ziel: eine Einheit im selben Raum; sonst Buchung in eine fremde Stelle (403) am Gerät.
+        if !weitergabe::einheit_im_raum_tx(conn, einsatz_id, body.einheit_id, br_id).await? {
+            return Err(if geraet.is_some() {
+                AppError::Forbidden
+            } else {
+                AppError::UnprocessableEntity(weitergabe::NICHT_IM_RAUM.into())
+            });
+        }
+        let w = weitergabe::weitergeben_tx(
+            conn,
+            einsatz_id,
+            em_id,
+            body.quantity,
+            br_id,
+            body.einheit_id,
+        )
+        .await?;
+        let raum = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Bereitstellungsraum(br_id)),
+        )
+        .await?;
+        let einheit = ort::ort_text_tx(
+            conn,
+            einsatz_id,
+            Some(MaterialOrt::Einheit(body.einheit_id)),
+        )
+        .await?;
+        let text = match w.im_raum {
+            Some(_) => crate::material::etb_text_aufgeteilt(
+                &w.bei_einheit.bezeichnung,
+                w.menge_vorher,
+                body.quantity,
+                Some((&raum, &einheit)),
+            ),
+            None => crate::material::etb_text_ort_gewechselt(
+                &w.bei_einheit.bezeichnung,
+                w.menge_vorher,
+                &raum,
+                &einheit,
+            ),
+        };
+        let etb_id =
+            crate::etb::system_audit_tx(conn, einsatz_id, ctx.benutzer.id, startwert, &text)
+                .await?;
+        Ok((w, etb_id))
+    })?;
+    super::etb_verteilen(&state, einsatz_id, [etb_id]);
+    let mut zeilen = Vec::with_capacity(2);
+    if let Some(im_raum) = ergebnis.im_raum {
+        sse_material(&state, einsatz_id, im_raum.id);
+        notify_nachforderung(&state, &im_raum);
+        zeilen.push(im_raum);
+    }
+    sse_material(&state, einsatz_id, ergebnis.bei_einheit.id);
+    sse_ort(
+        &state,
+        einsatz_id,
+        MaterialOrt::Bereitstellungsraum(ergebnis.br_id),
+    );
+    sse_ort(
+        &state,
+        einsatz_id,
+        MaterialOrt::Einheit(ergebnis.einheit_id),
+    );
+    zeilen.push(ergebnis.bei_einheit);
+    Ok((StatusCode::CREATED, Json(zeilen)))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct VerknuepfenBody {
     pub nachforderung_id: i64,

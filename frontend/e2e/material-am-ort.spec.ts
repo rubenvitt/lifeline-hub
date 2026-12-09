@@ -105,7 +105,7 @@ test('UHS-Reiter: Posten der Einheit zuordnen und Decken ausgeben; Einheit und E
   await expect(ausgeben).toHaveCount(0);
   await expect(zeile(page, 'Wolldecke')).toContainText('15 von 20 übrig');
 
-  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}`);
+  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}?reiter=material`);
   const paneel = page.getByRole('region', { name: 'Material' });
   await expect(paneel.getByText('Kein Material', { exact: true })).toBeVisible();
   await expect(zeile(page, 'Trage')).toHaveCount(0);
@@ -176,7 +176,7 @@ test('UHS: Teilmenge hierher – 20 von 50 Rettungsdecken, der Rest bleibt an de
   await expect(dialog).toHaveCount(0);
   await expect(zeile(page, 'Rettungsdecke')).toContainText('20');
 
-  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}`);
+  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}?reiter=material`);
   await expect(zeile(page, 'Rettungsdecke')).toContainText('30');
   await expect
     .poll(() => etbInhalte(page, s.einsatzId))
@@ -198,7 +198,7 @@ test('Einheit: zwei Klicks auf dieselbe Stelle lösen nur einen Posten (LLH-1254
   page.on('request', (r) => {
     if (r.method() === 'PATCH' && r.url().includes('/material/')) patches.push(r.url());
   });
-  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}`);
+  await page.goto(`/einsaetze/${s.einsatzId}/einheiten/${s.einheitId}?reiter=material`);
   const paneel = page.getByRole('region', { name: 'Material' });
   const zeilen = paneel.locator('[data-lfh="material-am-ort-zeile"]');
   await expect(zeilen).toHaveCount(2);

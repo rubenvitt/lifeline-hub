@@ -560,10 +560,12 @@ const BEREITSTELLUNGSRAUM: &[(&str, &str)] = &[
     ("GET", "/api/incidents/{id}/vehicles"),
     ("GET", "/api/incidents/{id}/reports"),
     ("POST", "/api/incidents/{id}/reports"),
-    // Material des eigenen Raums nur lesen (LLH-1252, Entscheidung 22.10.2026): der Handler
-    // schneidet auf `br_id` = eigener Raum. Zuordnen, Lösen, Status, Aufteilen und Erfassen
-    // bleiben der Führungsstelle; ein Schreibweg käme als eigener Eintrag mit Stellenprüfung.
+    // Material des eigenen Raums (LLH-1252): der Handler schneidet auf `br_id` = eigener Raum.
+    // Zuordnen, Lösen, Aufteilen ohne Ziel und Erfassen bleiben der Führungsstelle.
     ("GET", "/api/incidents/{id}/material"),
+    // Weitergeben an eine Einheit im eigenen Raum (LLH-2537): Quelle fremd 404, Ziel außerhalb
+    // des Raums 403 (`routes/einsatz_material.rs::weitergeben`).
+    ("POST", "/api/incidents/{id}/material/{em_id}/pass-on"),
 ];
 
 /// Zusätzliche Einsatzrouten der Betreuungsstelle (LFH-1041): die eigene Stelle in der

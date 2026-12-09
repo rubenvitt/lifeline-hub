@@ -3,6 +3,10 @@
 Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` und
 `pages/PersonenDetailPage.tsx`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `frontend/src/`.
 
+- **Registriernummer nie aus einer ID** (LLH-2303): `R-…` kommt aus `registrier_nr`, je Einsatz
+  gezählt; die ID zählt über alle Einsätze und fällt in einem frischen Einsatz nicht auf. Braucht
+  eine Seite die Nummer einer anderen Person, liefert der Server sie mit (wie
+  `gefunden_registrier_nr` am Abgleich). Wächter: `anzeige/registrierNummer.guard.test.ts`.
 - **Sichtung geht mit dem Anlegen mit** (`POST …/persons` mit `sichtung`, eine Transaktion,
   unter `war_neu`) — kein nachgeschobener Request (Offline-Idempotenz). Mit `vermisst` 422,
   unbekannte Kategorie 400.

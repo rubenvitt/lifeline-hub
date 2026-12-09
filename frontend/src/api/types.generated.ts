@@ -30,7 +30,11 @@ export interface components {
             id: number;
             stichwort?: string | null;
         };
-        /** @description Ein Vermisstenabgleich (1:1 zu `person_abgleich`). */
+        /**
+         * @description Ein Vermisstenabgleich (1:1 zu `person_abgleich`), dazu die Registriernummern beider
+         *     Personen (LLH-2303): die IDs zählen über alle Einsätze und sind nie die Nummer, die die Seite
+         *     zeigt.
+         */
         AbgleichAnzeige: {
             /** Format: int64 */
             einsatz_id: number;
@@ -42,11 +46,21 @@ export interface components {
             erstellt_von: number;
             /** Format: int64 */
             gefunden_person_id: number;
+            /**
+             * Format: int64
+             * @description Registriernummer der gefundenen Person, je Einsatz gezählt.
+             */
+            gefunden_registrier_nr: number;
             /** Format: int64 */
             id: number;
             status: components["schemas"]["AbgleichStatus"];
             /** Format: int64 */
             vermisst_person_id: number;
+            /**
+             * Format: int64
+             * @description Registriernummer der vermissten Person (`R-042` in der Anzeige), je Einsatz gezählt.
+             */
+            vermisst_registrier_nr: number;
         };
         /**
          * @description Abgleich-Status (Schema-Anker für die OpenAPI-Union, LFH-120). Wire == `status`.

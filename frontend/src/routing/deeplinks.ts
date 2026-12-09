@@ -2141,6 +2141,11 @@ export function geraetBrPfad(einsatzId: number, brId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/br/${brId}`;
 }
 
+/** „Weitergeben“ eines Postens am BR-Gerät an eine Einheit im Raum (LLH-2537). */
+export function geraetMaterialWeitergebenPfad(einsatzId: number, emId: number): string {
+  return `${GERAET_START_PFAD}/${einsatzId}/material/${emId}/weitergeben`;
+}
+
 /**
  * Meldungen an die Einsatzleitung eines Geräts ohne eigenen Stellenbereich (Bereitstellungsraum,
  * Verpflegung). `inhalt` belegt das Formular vor; die Seite nimmt ihn danach aus der Adresse.

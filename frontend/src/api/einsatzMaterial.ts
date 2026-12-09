@@ -226,6 +226,25 @@ export function teileAuf(
 }
 
 /**
+ * Material aus einem Bereitstellungsraum an eine Einheit im selben Raum weitergeben (LLH-2537):
+ * fachlich Aufteilen mit Ort = Einheit, die ganze Menge wechselt nur den Ort. Antwort sind die
+ * geänderten Zeilen: `[im Raum, bei der Einheit]`, bei der ganzen Menge nur `[bei der Einheit]`.
+ * Eine Einheit außerhalb des Raums lehnt der Server ab (am Gerät 403, sonst 422).
+ */
+export function gibMaterialWeiter(
+  einsatzId: number,
+  emId: number,
+  menge: number,
+  einheitId: number,
+): Promise<EinsatzMaterial[]> {
+  return apiSend<EinsatzMaterial[]>(
+    `/api/incidents/${einsatzId}/material/${emId}/pass-on`,
+    'POST',
+    { quantity: menge, einheit_id: einheitId },
+  );
+}
+
+/**
  * Einen vorhandenen Posten nachträglich mit einer eingetroffenen Nachforderung verknüpfen
  * (LLH-1259, design.md D1): eigener Schreibweg, der PATCH nimmt den Bezug nicht an. Trägt die
  * Nachforderung schon einen Posten, lehnt der Server ohne `ergaenzen` mit 409 ab; `ergaenzen` geht
