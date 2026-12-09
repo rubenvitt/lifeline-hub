@@ -154,7 +154,7 @@ function renderAnsicht(route = '/einsaetze/7/personal/10', a: Aufbau = {}) {
     <MarkenRahmen marke={a.marke ?? { current: false }}>
       <Routes>
         <Route path="/einsaetze/:id/personal/:epId" element={<EinsatzkraftPage />} />
-        <Route path="/einsaetze/:id/personal" element={<Ort />} />
+        <Route path="/einsaetze/:id/kraefteuebersicht" element={<Ort />} />
       </Routes>
       {a.sprung?.map((ziel) => (
         <Link key={ziel} to={ziel}>
@@ -222,28 +222,30 @@ describe('EinsatzkraftPage – Gerüst (3.1)', () => {
     expect(within(kopf).getByText('ad-hoc')).toBeVisible();
   });
 
-  it('führt mit der Brotkrume „Personal“ zur hervorgehobenen Zeile der Person', async () => {
+  it('führt mit der Brotkrume „Personen“ zur hervorgehobenen Zeile der Person', async () => {
     renderAnsicht();
-    const link = await screen.findByRole('link', { name: 'Personal' });
+    const link = await screen.findByRole('link', { name: 'Personen' });
     await userEvent.click(link);
     expect(await screen.findByTestId('liste')).toHaveTextContent(
-      '/einsaetze/7/personal?personal=10',
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen&personal=10',
     );
   });
 
   // Spec `seiten-zustaende`, „Ein Muster für ein Objekt, das es nicht gibt“ (LLH-1827, D4): keine
   // stille Weiterleitung, dasselbe Muster wie bei einer unbekannten Person.
-  it('meldet eine ungültige ID wie eine unbekannte, statt still zur Personalliste umzuleiten', async () => {
+  it('meldet eine ungültige ID wie eine unbekannte, statt still zu den Personen umzuleiten', async () => {
     renderAnsicht('/einsaetze/7/personal/abc');
-    await erwarteNichtGefunden({ titel: 'Nicht (mehr) im Einsatz', knopf: 'Zur Personalliste' });
+    await erwarteNichtGefunden({ titel: 'Nicht (mehr) im Einsatz', knopf: 'Zu den Personen' });
     expect(screen.queryByTestId('liste')).toBeNull();
   });
 
-  it('meldet eine unbekannte oder stornierte Person mit dem Weg zur Personalliste', async () => {
+  it('meldet eine unbekannte oder stornierte Person mit dem Weg zu den Personen', async () => {
     renderAnsicht('/einsaetze/7/personal/99');
     expect(await screen.findByText('Nicht (mehr) im Einsatz')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Zur Personalliste' }));
-    expect(await screen.findByTestId('liste')).toHaveTextContent('/einsaetze/7/personal');
+    await userEvent.click(screen.getByRole('button', { name: 'Zu den Personen' }));
+    expect(await screen.findByTestId('liste')).toHaveTextContent(
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen',
+    );
   });
 
   it('eine unbekannte Person setzt die Marke: der Rahmen merkt die Adresse nicht als letzten Ort', async () => {
@@ -795,7 +797,9 @@ describe('EinsatzkraftPage – Aus dem Einsatz (3.4)', () => {
     const rueckfrage = await screen.findByRole('tooltip');
     expect(within(rueckfrage).getByText('Lena Beispiel stornieren?')).toBeInTheDocument();
     await userEvent.click(within(rueckfrage).getByRole('button', { name: 'Stornieren' }));
-    expect(await screen.findByTestId('liste')).toHaveTextContent('/einsaetze/7/personal');
+    expect(await screen.findByTestId('liste')).toHaveTextContent(
+      '/einsaetze/7/kraefteuebersicht?ansicht=personen',
+    );
     expect(storniert).toBe(true);
   });
 

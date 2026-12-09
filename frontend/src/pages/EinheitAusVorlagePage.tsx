@@ -68,12 +68,7 @@ import {
 import { modulName } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useModulFreigaben, useSprungSperre } from '../einsatz/useSprungSperre';
-import {
-  einheitDetailPfad,
-  einheitenPfad,
-  kraefteuebersichtPfad,
-  parseRouteId,
-} from '../routing/deeplinks';
+import { einheitDetailPfad, kraefteuebersichtPfad, parseRouteId } from '../routing/deeplinks';
 import { Marke } from '../components/instrument/Marke';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
@@ -263,7 +258,9 @@ function EinheitAusVorlage({
         { title: einsatz.bezeichnung },
         {
           title: (
-            <ListenRueckweg to={einheitenPfad(einsatzId)}>{modulName('einheiten')}</ListenRueckweg>
+            <ListenRueckweg to={kraefteuebersichtPfad(einsatzId)}>
+              {modulName('kraefteuebersicht')}
+            </ListenRueckweg>
           ),
         },
         { title: 'Aus Vorlage' },
@@ -271,12 +268,13 @@ function EinheitAusVorlage({
     />
   );
   // Eine Vorlage, die es nicht (mehr) gibt: unlesbare Kennung oder 404 (LLH-1960). Das Muster aus
-  // `SeitenNichtGefunden`, ohne „Erneut abrufen“; der Weg zu „Aus Vorlage“ beginnt in der Gliederung.
+  // `SeitenNichtGefunden`, ohne „Erneut abrufen“; der Weg zu „Aus Vorlage“ beginnt auf der Tafel
+  // („Einheit bilden“, LLH-2542).
   if (vorlageId == null || istNichtGefunden(vorschauQuery.error)) {
     return (
       <SeitenNichtGefunden
         titel="Diese Vorlage gibt es nicht (mehr)"
-        rueckweg={{ label: 'Zur Gliederung', pfad: einheitenPfad(einsatzId) }}
+        rueckweg={{ label: 'Zur Tafel', pfad: kraefteuebersichtPfad(einsatzId) }}
       />
     );
   }
@@ -342,7 +340,7 @@ function EinheitAusVorlage({
         onErfassen={absenden}
         // Der Sprung ins Meldebild hängt am Ergebnis und steht deshalb in `onSuccess`.
         onFertig={() => {}}
-        onAbbrechen={() => void navigate(einheitenPfad(einsatzId))}
+        onAbbrechen={() => void navigate(kraefteuebersichtPfad(einsatzId))}
         zusammenfassung={
           <>
             {zusammenfassung(vorschau, wahl)}

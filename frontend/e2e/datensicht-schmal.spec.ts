@@ -2,6 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wechsleZuRolle } from './rollen-kern';
 import { einsatzAnlegen, einsatzPerApi } from './einsatz-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { personenMitEinteilung } from './personen-kern';
+
+/** Ansicht „Personen“ der Kräfteübersicht, früher die Seite Personal (LLH-2543). */
+const personenPfad = (einsatzId: string) =>
+  `/einsaetze/${einsatzId}/kraefteuebersicht?ansicht=personen`;
 
 /**
  * Das `Datensicht`-Primitiv am schmalen Schirm — gemessene Wirkung der Weiche (dass sie
@@ -19,10 +24,10 @@ import { anmeldenPerApi } from './anmelde-kern';
  * hier durch. Auf der Vorgabestufe gilt zusätzlich der 24-px-Boden aus Kriterium 1.
  *
  * WO WELCHES ZIEL GEMESSEN WIRD:
- *  - Auslöser der Einheitsangabe auf `/personal` bei 390 px: seit LLH-1060 trägt die
+ *  - Auslöser der Einheitsangabe in der Ansicht „Personen“ bei 390 px: seit LLH-1060 trägt die
  *    Personalkarte keinen Aktionsknopf mehr, ihre Bedienziele sind die Inline-Angaben.
- *  - Spaltenschalter auf `/personal` bei 1366 px — im Kartenzweig gibt es ihn nicht.
- *  - Titel-Link auf `/tiere` und `/personal` bei 390 px: beide führen in ihre Detailroute.
+ *  - Spaltenschalter in der Ansicht „Personen“ bei 1366 px — im Kartenzweig gibt es ihn nicht.
+ *  - Titel-Link auf `/tiere` und in der Ansicht „Personen“ bei 390 px: beide führen in ihre Detailroute.
  *
  * `toHaveCount(1)` VOR JEDER ZUSICHERUNG: `boundingBox()` auf einem mehrdeutigen Locator misst
  * still den ersten Treffer.
@@ -117,13 +122,16 @@ async function seedeKraft(page: Page, einsatzId: string) {
 }
 
 test('LFH-464: Personal behält md auch im Bereich des neuen ETB-Umbruchs', async ({ page }) => {
+  // Acht volle Seitenaufrufe: unter Volllast (drei Worker) reichte das Vorgabebudget zweimal nicht,
+  // der Abbruch fiel mitten in ein `goto` (LLH-2543).
+  test.setTimeout(60_000);
   await anmelden(page, { startseite: false });
   const einsatzId = await einsatzPerApi(page, `E2E Default-Umbruch ${Date.now()}`);
   await seedeKraft(page, einsatzId);
   for (const breite of [767, 768, 991, 992, 1024, 1199, 1200, 1280]) {
     await page.setViewportSize({ width: breite, height: 900 });
-    await page.goto(`/einsaetze/${einsatzId}/personal`);
-    const sicht = page.getByRole('region', { name: 'Personal im Einsatz' });
+    await page.goto(personenPfad(einsatzId));
+    const sicht = page.getByRole('region', { name: 'Personen im Einsatz' });
     await expect(sicht.getByText(KRAFT, { exact: true })).toHaveCount(1);
     await expect(sicht.locator('.ant-table')).toHaveCount(breite >= 768 ? 1 : 0);
     await expect(sicht.locator('[data-lfh="datensicht-karte"]')).toHaveCount(breite >= 768 ? 0 : 1);
@@ -139,9 +147,9 @@ test('Personalseite: bei 390 px Karten und kein Tabellenelement, bei 1366 px Tab
 
   // ── 390 px: KARTENZWEIG
   await page.setViewportSize(HANDSCHIRM);
-  await page.goto(`/einsaetze/${einsatzId}/personal`);
+  await page.goto(personenPfad(einsatzId));
 
-  const bereich = page.getByRole('region', { name: 'Personal im Einsatz' });
+  const bereich = page.getByRole('region', { name: 'Personen im Einsatz' });
   await expect(bereich).toHaveCount(1);
   // Der gesäte Datensatz ist der Anker — sonst wäre „kein Tabellenelement" auch bei einer
   // leeren oder weggeleiteten Seite wahr.
@@ -165,7 +173,7 @@ test('Personalseite: bei 390 px Karten und kein Tabellenelement, bei 1366 px Tab
 
   // ── 1366 px: GEGENPROBE, TABELLENZWEIG
   await page.setViewportSize(FUEKW);
-  await page.goto(`/einsaetze/${einsatzId}/personal`);
+  await page.goto(personenPfad(einsatzId));
   await expect(bereich).toHaveCount(1);
   await expect(bereich.getByText(KRAFT).first()).toBeVisible();
 
@@ -211,9 +219,11 @@ test('Personalseite: Weiche und kein Querlauf auch im Nur-Lese-Zweig (Beobachter
     },
     'Personal mit Position',
   );
+  // Position ist in der Ansicht „Personen“ vorab ausgeblendet (LLH-2543).
+  await personenMitEinteilung(page);
   await wechsleZuRolle(page, 'beobachter', einsatzId);
 
-  const bereich = page.getByRole('region', { name: 'Personal im Einsatz' });
+  const bereich = page.getByRole('region', { name: 'Personen im Einsatz' });
   const statusAusloeser = page.getByRole('button', { name: `Status von ${KRAFT} ändern` });
   const querlauf = () =>
     page.evaluate(
@@ -222,7 +232,7 @@ test('Personalseite: Weiche und kein Querlauf auch im Nur-Lese-Zweig (Beobachter
 
   // ── 390 px: KARTENZWEIG
   await page.setViewportSize(HANDSCHIRM);
-  await page.goto(`/einsaetze/${einsatzId}/personal`);
+  await page.goto(personenPfad(einsatzId));
   await expect(bereich.getByText(KRAFT)).toHaveCount(1);
   const karte = page.locator('[data-lfh="datensicht-karte"]');
   await expect(karte, 'bei 390 px steht genau eine Karte je Datensatz').toHaveCount(1);
@@ -248,7 +258,7 @@ test('Personalseite: Weiche und kein Querlauf auch im Nur-Lese-Zweig (Beobachter
 
   // ── 1366 px: GEGENPROBE, TABELLENZWEIG
   await page.setViewportSize(FUEKW);
-  await page.goto(`/einsaetze/${einsatzId}/personal`);
+  await page.goto(personenPfad(einsatzId));
   const zeile = page.locator('tr.ant-table-row');
   await expect(zeile, 'bei 1366 px steht genau eine Tabellenzeile').toHaveCount(1);
   await expect(zeile.getByText(KRAFT)).toBeVisible();
@@ -301,7 +311,7 @@ test('Trefflächen des Primitivs folgen der Dichte-Staffel 30 / 48 / 72 px — I
   for (const { dichte, soll } of STAFFEL) {
     // ── Inline-Angabe und Titel-Link im Kartenzweig (390 px, Personalliste)
     await page.setViewportSize(HANDSCHIRM);
-    await page.goto(`/einsaetze/${einsatzId}/personal`);
+    await page.goto(personenPfad(einsatzId));
     await stelleDichte(page, dichte);
     const karte = page.locator('[data-lfh="datensicht-karte"]');
     await expect(karte).toHaveCount(1);
@@ -351,7 +361,7 @@ test('Trefflächen des Primitivs folgen der Dichte-Staffel 30 / 48 / 72 px — I
 
     // ── Spaltenschalter im Tabellenzweig (1366 px)
     await page.setViewportSize(FUEKW);
-    await page.goto(`/einsaetze/${einsatzId}/personal`);
+    await page.goto(personenPfad(einsatzId));
     await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
     // Das `aria-label` wechselt mit dem Zähler („Spalten" bzw. „Spalten · n ausgeblendet"),
     // deshalb ein Präfix-Muster.
@@ -396,19 +406,20 @@ test('Spaltenschalter ist mit der Tastatur bedienbar — Eingabetaste schaltet d
   const einsatzId = await einsatzPerApi(page, `E2E Schalter Tastatur ${Date.now()}`);
   await seedeKraft(page, einsatzId);
 
-  await page.goto(`/einsaetze/${einsatzId}/personal`);
+  await page.goto(personenPfad(einsatzId));
   // Anker: die gesäte Zeile. Erst mit ihr steht die Tabelle, und der Zähler unten liest den
   // Endstand.
   await expect(
-    page.getByRole('region', { name: 'Personal im Einsatz' }).locator('tr.ant-table-row'),
+    page.getByRole('region', { name: 'Personen im Einsatz' }).locator('tr.ant-table-row'),
   ).toHaveCount(1);
 
   const werkzeuge = page.locator('[data-lfh="datensicht-werkzeuge"]');
   const schalter = werkzeuge.getByRole('button', { name: /^Spalten/ });
   await expect(schalter).toHaveCount(1);
-  // Namentlich: „Funktion" ist bei 1366 px sichtbar UND wählbar — beides braucht der Test.
-  // „Träger" weicht seit LFH-975 unterhalb von `xxl` und stünde hier schon im Zähler.
-  const ZIELSPALTE = 'Funktion';
+  // Namentlich: „Qualifikation" ist bei 1366 px sichtbar UND wählbar — beides braucht der Test.
+  // „Träger" ist in der Ansicht „Personen“ vorab ausgeblendet, „Einsatzfunktion" weicht unter
+  // `xxl` (LLH-2543).
+  const ZIELSPALTE = 'Qualifikation';
 
   // Der Zähler steht als Text im Namen des Knopfes und zählt Handauswahl und `abBreite`; ohne
   // eigene Wahl steht er nicht da (LLH-1790), dann liest der Test 0.

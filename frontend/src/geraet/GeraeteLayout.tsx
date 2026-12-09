@@ -55,10 +55,12 @@ import { rahmenFarben } from '../theme/tokens';
 import { SeitenLeer } from '../components/SeitenZustand';
 import AufnahmePage from '../pages/personen/AufnahmePage';
 import BrDetailPage from '../pages/bereitstellungsraum/BrDetailPage';
+import MaterialWeitergebenSeite from './material/MaterialWeitergebenSeite';
 import UhsDetailPage from '../pages/uhs/UhsDetailPage';
 import VerpflegungPage from '../pages/VerpflegungPage';
 import AusgabeAnsicht from '../verpflegung/AusgabeAnsicht';
 import GeraetMeldungenPage from './GeraetMeldungenPage';
+import NachschubMeldenPage from './material/NachschubMeldenPage';
 import GeraetStellePage from './GeraetStellePage';
 import LagemonitorPage from './LagemonitorPage';
 import { useKeepBestaetigerLoaded } from './BestaetigtVonFeld';
@@ -226,6 +228,16 @@ export function GeraetMeldungen() {
   return <GeraetMeldungenPage />;
 }
 
+/**
+ * „Nachschub melden“ und „Ausfall melden“ (LLH-2538) nur an den Material-Geräten (UHS-Tablet,
+ * UHS-Laptop, Bereitstellungsraum); jede andere Ansicht landet auf ihrer Startseite.
+ */
+export function GeraetNachschub() {
+  const { geraet } = useAuth();
+  if (!geraet || !geraetDarf(geraet, 'nachschub-melden')) return <GeraetStart />;
+  return <NachschubMeldenPage />;
+}
+
 /** Die Zeitfenster der Verpflegungsansicht (LFH-1044), einsatzweit ohne Stelle. */
 export function GeraetVerpflegung() {
   const { geraet } = useAuth();
@@ -242,6 +254,13 @@ export function GeraetVerpflegungAusgabe() {
   const { geraet } = useAuth();
   if (!geraet || geraet.ansicht !== 'verpflegung') return <GeraetStart />;
   return <AusgabeAnsicht />;
+}
+
+/** „Weitergeben“ eines Postens an eine Einheit im Raum (LLH-2537): nur am BR-Gerät. */
+export function GeraetMaterialWeitergeben() {
+  const { geraet } = useAuth();
+  if (!geraet || !geraetDarf(geraet, 'br-material-weitergeben')) return <GeraetStart />;
+  return <MaterialWeitergebenSeite />;
 }
 
 /** Bereich „UHS“ nur für die Ansicht, die Material und Dateien ihrer UHS führt (UHS-Laptop). */

@@ -15,6 +15,7 @@ import { oeffneObjektGruppe } from './leisten-kern';
 import { benutzermenueAusloeser, oeffneSucheUeberOberflaeche } from './menue-kern';
 import { FOTO_JPEG } from './bildFixture';
 import { seedeVorlage, type GesaeteVorlage } from './vorlage-kern';
+import { personenMitEinteilung } from './personen-kern';
 
 // Beide Kopfzeilen teilen Auslöser, aber nicht ihren Layout-Rahmen. Die gespeicherte Wahl
 // muss auch bei Touch gelten; Pixel prüft nur der Browser.
@@ -1794,10 +1795,12 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
         const einsatzId = await seedeKraefte(page);
         if (rolle === 'beobachter') await wechsleZuRolle(page, 'beobachter', einsatzId);
         await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
+        // Die Einteilung im Bild wie auf der früheren Seite Personal (LLH-2543).
+        await personenMitEinteilung(page);
         await page.setViewportSize({ width: breite, height: hoehe });
         await page.goto(`/einsaetze/${einsatzId}/personal`);
         await expect(page.locator('html')).toHaveAttribute('data-dichte', dichte);
-        const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+        const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
         // Inhaltsanker, nie `networkidle` (LFH-385): die Einheit steht aufgelöst in der Zeile.
         await expect(region.getByText(KRAFT)).toBeVisible();
         await expect(
@@ -1819,12 +1822,17 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
           region.getByRole('button', { name: / entlassen$|^Zeitachse zu / }),
         ).toHaveCount(0);
 
-        // Was weicht (Träger, Ruhe, Bemerkung als Voreinstellung, unter `xxl` der Abschnitt, unter
-        // `xl` die Funktion), ist Vorgabe: der Schalter heißt „Spalten“ ohne Zähler (LLH-1790).
-        await expect(region.getByRole('button', { name: /^Spalten — / })).toBeVisible();
+        // Abschnitt, Träger, Ruhe und Bemerkung sind ausgeblendet (gemerkte Wahl, LLH-2543); dazu
+        // weichen unter `xxl` die Einsatzfunktion und unter `xl` die Qualifikation.
+        const ausgeblendet = breite >= 1200 ? 5 : 6;
+        await expect(
+          region.getByRole('button', {
+            name: new RegExp(`^Spalten · ${ausgeblendet} ausgeblendet`),
+          }),
+        ).toBeVisible();
         const ueber = await tabellenUeberlauf(region);
         expect(ueber, 'Personaltabelle läuft nicht über').toBeLessThanOrEqual(1);
-        for (const kopf of ['Einheit', 'Fahrzeug', 'Position', 'Einsatzdauer']) {
+        for (const kopf of ['Einheit', 'Fahrzeug', 'Position', 'Im Einsatz']) {
           await expect(
             region.getByRole('columnheader', { name: kopf, exact: true }),
             `„${kopf}“ ohne Querscrollen`,
@@ -1873,7 +1881,7 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
       await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
       await page.setViewportSize({ width: breite, height: hoehe });
       for (const [pfad, region, anker] of [
-        ['personal', 'Personal im Einsatz', KRAFT],
+        ['personal', 'Personen im Einsatz', KRAFT],
         ['fahrzeuge', 'Fahrzeuge im Einsatz', KRAFT_FAHRZEUG],
       ] as const) {
         await page.goto(`/einsaetze/${einsatzId}/${pfad}`);
@@ -1924,8 +1932,9 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
 
       // ── Personal: Name mit Marke „ad-hoc“ und, mit Schreibrecht, die Auslöser der Einteilung in
       //    EINER Zeile — „Fahrzeug eintragen“ ist die längste Aufforderung (LLH-1060 D7).
+      await personenMitEinteilung(page);
       await page.goto(`/einsaetze/${einsatzId}/personal`);
-      const personal = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+      const personal = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
       const pZeile = personal.locator('tr.ant-table-row').filter({ hasText: KRAFT_KURZ });
       await expect(pZeile).toHaveCount(1);
       const pName = pZeile.getByRole('link', { name: KRAFT_KURZ });
@@ -1989,107 +1998,6 @@ test.describe('Gate 1 · Kräfte-Listen (LFH-975)', () => {
       await page.keyboard.press('Enter');
       await expect(ausloeser).toHaveAttribute('aria-expanded', 'true');
       test.info().annotations.push({ type: 'messwert', description: messwerte.join(' · ') });
-    });
-  }
-
-  /*
-   * EINHEITEN-GLIEDERUNG (LLH-1029, LLH-1787): ab `md` eine Tabelle mit Baum aus dem
-   * Kräftebaum-Kern, am Fükw (1366) ohne Überlauf der vollen Spaltenreihe. Am Handy steht der
-   * Baum als Karten (Spec `einsatztauglichkeit-layout`, „Die Einheitenliste steht am Handschirm als
-   * Karten“): vorher setzte die enge Namensspalte Namen Buchstabe für Buchstabe senkrecht. Jede
-   * Karte trägt Name, Ist und Soll, die Untereinheit steht eingerückt und offen, kein Name bricht
-   * innerhalb eines Worts, und die Seite läuft nicht quer.
-   * Zwei Ebenen (Zug → Gruppe), damit der Einzug messbar ist; die Gruppe ist gegen ihr Soll aus
-   * dem Typ unterbesetzt, damit das Urteil mitgemessen wird.
-   */
-  for (const rolle of ['admin', 'beobachter'] as const) {
-    test(`mobil (390 px) · ${rolle}: Einheiten-Gliederung als Karten ohne Querlauf, Gruppe eingerückt`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1366, height: 768 });
-      await anmelden(page, { startseite: false });
-      const neu = await page.request.post('/api/incidents', {
-        data: { bezeichnung: `E2E Gliederung ${Date.now()}` },
-      });
-      expect(neu.ok(), `Seeding Einsatz: ${neu.status()}`).toBeTruthy();
-      const einsatzId = String(((await neu.json()) as { id: number }).id);
-      const typen = (await (await page.request.get('/api/unit-types')).json()) as {
-        id: number;
-        label: string;
-      }[];
-      const typ = (label: string) => typen.find((t) => t.label === label)!.id;
-      const post = async (data: unknown) => {
-        const antwort = await page.request.post(`/api/incidents/${einsatzId}/units`, { data });
-        expect(antwort.ok(), `Seeding Einheit: ${await antwort.text()}`).toBeTruthy();
-        return ((await antwort.json()) as { id: number }).id;
-      };
-      const zugId = await post({ name: 'Sanitätszug Musterstadt', typ_id: typ('Zug') });
-      await post({
-        name: 'Behandlungsgruppe Musterstadt-Nordwest',
-        typ_id: typ('Gruppe'),
-        ueber_einheit_id: zugId,
-      });
-      if (rolle === 'beobachter') await wechsleZuRolle(page, 'beobachter', einsatzId);
-
-      await page.goto(`/einsaetze/${einsatzId}/einheiten`);
-      const gliederung = page.getByRole('region', { name: 'Gliederung' });
-      // Der Link ohne äußeren Bezug: als `has` einer Zeile wird er relativ zur Zeile gesucht.
-      const zug = page.getByRole('link', { name: 'Sanitätszug Musterstadt' });
-      const gruppe = page.getByRole('link', { name: 'Behandlungsgruppe Musterstadt-Nordwest' });
-      await expect(gruppe).toBeVisible();
-      // Vorbedingung: der Rollenzweig steht.
-      await expect(page.getByRole('button', { name: 'Einheit bilden' })).toHaveCount(
-        rolle === 'admin' ? 1 : 0,
-      );
-      // Vorbedingung: das Urteil steht als Wort (die Gruppe hat ihr Soll aus dem Typ).
-      await expect(gliederung.getByText('unterbesetzt').first()).toBeVisible();
-      const breit = await tabellenUeberlauf(gliederung);
-
-      await page.setViewportSize({ width: 390, height: 844 });
-      await expect(gliederung.locator('.ant-table')).toHaveCount(0);
-      const karte = (link: Locator) =>
-        gliederung.locator('[data-lfh="datensicht-karte"]').filter({ has: link });
-      await expect(karte(zug)).toHaveCount(1);
-      await expect(karte(gruppe), 'die Gruppe steht offen, ohne Aufklappen').toHaveCount(1);
-      const mass = async (link: Locator) => {
-        const k = (await karte(link).boundingBox())!;
-        // Zeilen des Namens: ein Wort bricht nie in Buchstaben (höchstens drei Zeilen).
-        const zeilen = await link.evaluate((el) => {
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size;
-        });
-        // Eingerückt ist der Inhalt (Polsterung der Karte nach Tiefe), also misst der Name.
-        const l = (await link.boundingBox())!;
-        return { links: l.x, rechts: k.x + k.width, zeilen };
-      };
-      const [m1, m2] = [await mass(zug), await mass(gruppe)];
-      const seite = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      test.info().annotations.push({
-        type: 'messwert',
-        description: `Einzug ${Math.round(m2.links - m1.links)}px · Tabelle 1366 ${breit}px · Seite 390 ${seite}px · Namenszeilen ${m1.zeilen}/${m2.zeilen}`,
-      });
-      for (const [m, name, link] of [
-        [m1, 'Zug', zug],
-        [m2, 'Gruppe', gruppe],
-      ] as const) {
-        expect(m.rechts, `${name}: die Karte steht im Bild`).toBeLessThanOrEqual(390);
-        expect(
-          m.zeilen,
-          `${name}: der Name bricht nicht Buchstabe für Buchstabe`,
-        ).toBeLessThanOrEqual(3);
-        await expect(
-          karte(link)
-            .getByText(/\d+\/\d+\/\d+\/\/\d+/)
-            .first(),
-        ).toBeVisible();
-      }
-      await expect(karte(gruppe).getByText('unterbesetzt')).toBeVisible();
-      expect(m2.links - m1.links, 'die Gruppe steht eingerückt').toBeGreaterThan(0);
-      expect(seite, 'Seite läuft bei 390 px nicht quer').toBeLessThanOrEqual(1);
-      expect(breit, 'Tabelle läuft bei 1366 px nicht quer').toBeLessThanOrEqual(1);
     });
   }
 });

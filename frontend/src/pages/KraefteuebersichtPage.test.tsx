@@ -15,6 +15,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { freigabenFixture } from '../test/fixtures';
 import {
+  listAufgeloesteEinheiten,
   listeEinheiten,
   loeseEinheitAuf,
   patcheEinheit,
@@ -72,9 +73,16 @@ dayjs.extend(utc);
 vi.mock('../api/einsaetze', () => ({ ladeEinsatz: vi.fn(), ladeModulFreigaben: vi.fn() }));
 vi.mock('../api/einheiten', () => ({
   listeEinheiten: vi.fn(),
+  listAufgeloesteEinheiten: vi.fn(),
   setzeEinheitStatus: vi.fn(),
   patcheEinheit: vi.fn(() => Promise.resolve({})),
   loeseEinheitAuf: vi.fn(() => Promise.resolve()),
+}));
+// Der Dialog „Einheit bilden“ hat eigene Tests (`kraefte/EinheitBildenDialog.test.tsx`); hier
+// zählt nur, dass der Kopfknopf ihn öffnet statt wegzuführen (LLH-2542).
+vi.mock('../kraefte/EinheitBildenDialog', () => ({
+  default: ({ offen }: { offen: boolean }) =>
+    offen ? <div role="dialog" aria-label="Einheit bilden" /> : null,
 }));
 vi.mock('../api/einsatzPersonal', () => ({
   listeEinsatzPersonal: vi.fn(),
@@ -274,6 +282,7 @@ beforeEach(() => {
   vi.mocked(ladeEinsatz).mockResolvedValue(EINSATZ);
   vi.mocked(ladeModulFreigaben).mockResolvedValue(freigabenFixture());
   vi.mocked(listeEinheiten).mockResolvedValue([]);
+  vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([]);
   vi.mocked(listeEinsatzPersonal).mockResolvedValue([]);
   vi.mocked(listEntlassenesPersonal).mockResolvedValue([]);
   vi.mocked(listeEinsatzFahrzeuge).mockResolvedValue([]);
@@ -478,7 +487,7 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     expect(kopf.getByText('1 Einheit · 1 Fahrzeug')).toBeInTheDocument();
   });
 
-  it('der Umschalter Tafel · Personen · Verlauf steht im Kopf; Personen führt zur Seite Personal', async () => {
+  it('der Umschalter Tafel · Personen · Verlauf steht im Kopf; Personen führt zur Ansicht Personen', async () => {
     setup();
     const ansicht = await screen.findByRole('radiogroup', { name: 'Ansicht' });
     expect(
@@ -487,10 +496,10 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
         .map((r) => r.textContent),
     ).toEqual(['Tafel', 'Personen', 'Verlauf']);
     fireEvent.click(within(ansicht).getByRole('radio', { name: 'Personen' }));
-    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/personal');
+    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/kraefteuebersicht?ansicht=personen');
   });
 
-  it('„Einheit bilden“ ist die eine Primäraktion und führt auf die Einheiten-Seite', async () => {
+  it('„Einheit bilden“ ist die eine Primäraktion und öffnet den Dialog hier (LLH-2542)', async () => {
     setup();
     const kopf = await waitFor(() => {
       const k = document.querySelector('[data-lfh="seitenkopf-aktionen"]') as HTMLElement;
@@ -502,8 +511,10 @@ describe('KraefteuebersichtPage — Seitenkopf', () => {
     expect(knopf).toHaveClass('ant-btn-primary');
     // Kein erklärender Tooltip (LFH-1078); ein `title` nur als Sperrgrund.
     expect(knopf).not.toHaveAttribute('title');
+    navigiere.mockClear();
     fireEvent.click(knopf);
-    expect(navigiere).toHaveBeenCalledWith('/einsaetze/1/einheiten');
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    expect(navigiere).not.toHaveBeenCalled();
   });
 
   it('ohne Schreibrecht kein „Einheit bilden“, kein „Personal disponieren“ und keine Lagebericht-Übernahme', async () => {
@@ -1053,6 +1064,30 @@ describe('KraefteuebersichtPage — Lagebericht und Entlassene', () => {
         }),
       ),
     );
+  });
+
+  it('führt aufgelöste Einheiten eingeklappt unter der Tafel, der Name öffnet ihre Ansicht (LLH-2542)', async () => {
+    vi.mocked(listAufgeloesteEinheiten).mockResolvedValue([
+      {
+        ...EINHEIT_E10,
+        id: 99,
+        name: 'Alter Zug',
+        typ_label: 'Zug',
+        aufgeloest_at: '2026-05-26 15:00:00',
+        aufgeloest_von: 1,
+      },
+    ]);
+    setup();
+    const kopf = await screen.findByRole('button', { name: /Aufgelöst \(1\)/ });
+    expect(kopf).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(kopf);
+    const liste = await screen.findByRole('list', { name: 'Aufgelöst' });
+    // Die lesende Ansicht der aufgelösten Einheit (LLH-1266) liegt auf ihrem Arbeitsplatz.
+    expect(within(liste).getByRole('link', { name: 'Alter Zug' })).toHaveAttribute(
+      'href',
+      '/einsaetze/1/einheiten/99',
+    );
+    expect(within(liste).queryByRole('button')).toBeNull();
   });
 
   it('führt entlassene Fahrzeuge und herausgenommenes Material unter der Liste und im Lagebericht (LLH-1235)', async () => {
@@ -1830,6 +1865,12 @@ describe('KraefteuebersichtPage — Tafel nach Abschnitten (LLH-2540)', () => {
       2,
     );
     expect(screen.queryByText('Daten nicht abrufbar')).toBeNull();
+    // Die Leeraktion öffnet denselben Dialog wie der Kopfknopf (LLH-2542).
+    const [, leeraktion] = screen.getAllByRole('button', { name: 'Einheit bilden' });
+    navigiere.mockClear();
+    fireEvent.click(leeraktion);
+    expect(await screen.findByRole('dialog', { name: 'Einheit bilden' })).toBeInTheDocument();
+    expect(navigiere).not.toHaveBeenCalled();
   });
 
   it('Zugesagtes steht als „Erwartet“ vorn unter „Ohne Abschnitt“ mit „Eintreffen buchen“', async () => {

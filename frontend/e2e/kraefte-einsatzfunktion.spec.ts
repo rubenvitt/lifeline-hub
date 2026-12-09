@@ -31,8 +31,10 @@ test('Einsatzfunktion setzen: Meldebild nennt sie vor der Qualifikation, das ETB
   const zuordnung = await page.request.put(`${basis}/units/${einheitId}/personnel/${epId}`);
   expect(zuordnung.ok(), await zuordnung.text()).toBe(true);
 
+  // Die Einsatzfunktion steht in der Ansicht „Personen“ ab `xxl` (LLH-2543).
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`/einsaetze/${einsatzId}/personal`);
-  const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+  const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
   await expect(region.getByText(NAME)).toBeVisible();
   await region.getByRole('button', { name: `Funktion zu ${NAME} eintragen` }).click();
   // Die Bearbeitung schwebt an der Zelle, außerhalb der Region (LLH-1795).
@@ -94,9 +96,10 @@ for (const { dichte, soll } of [
       adhoc: { name, funktion: 'Zugführer, Sprechfunker' },
     });
     await page.addInitScript((d) => localStorage.setItem('lifeline-hub.dichte', d), dichte);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // Die Einsatzfunktion steht in der Ansicht „Personen“ ab `xxl` (LLH-2543).
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto(`/einsaetze/${einsatzId}/personal`);
-    const region = page.getByRole('region', { name: 'Personal im Einsatz', exact: true });
+    const region = page.getByRole('region', { name: 'Personen im Einsatz', exact: true });
     const zeile = region.locator('tr.ant-table-row').filter({ hasText: name });
     await expect(zeile.getByText('Zugführer, Sprechfunker')).toBeVisible();
     await expect(zeile.getByText('Funktion eintragen', { exact: true })).toHaveCount(0);

@@ -20,8 +20,9 @@ test('Einheit aus Vorlage bilden: Dialog → Vorschau → Meldebild (LLH-1049)',
   const einsatzId = ((await neu.json()) as { id: number }).id;
   const v = await seedeVorlage(page);
 
-  await page.goto(`/einsaetze/${einsatzId}/einheiten`);
-  await page.getByRole('button', { name: 'Einheit bilden' }).click();
+  // „Einheit bilden“ im Kopf der Seite „Kräfte“ (LLH-2542); die Leeraktion trägt denselben Namen.
+  await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
+  await page.getByRole('main').getByRole('button', { name: 'Einheit bilden' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Einheit bilden' });
   // Suchen statt Scrollen: die Liste ist virtuell, und andere Specs säen org-weit Vorlagen, deren
   // Namen davor sortieren; ohne Suche stünde die Option unterhalb des gerenderten Ausschnitts.

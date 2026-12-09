@@ -240,8 +240,10 @@ describe('Kommandopalette · Rangvorteil des Moduls, in dem man steht (LFH-391 �
     ]);
   });
 
+  // Die Liste ist seit LLH-2543 die Ansicht „Personen“ der Kräfte; im Modul Personal liegt noch die
+  // Ansicht einer Kraft.
   it('stellt die Kraft voran, wenn die Palette im Personal-Modul geöffnet wird', async () => {
-    expect(await florianZeilen(`/einsaetze/${EINSATZ}/personal`)).toEqual([
+    expect(await florianZeilen(`/einsaetze/${EINSATZ}/personal/5`)).toEqual([
       'Personal · Florian 1',
       'Fahrzeuge · Florian 1',
     ]);

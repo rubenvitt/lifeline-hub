@@ -4,7 +4,7 @@ import { form, type Farbrollen } from '../theme/tokens';
 import { useModusFarben } from '../components/rahmenStil';
 import { ModulListe } from './ModulPanel';
 import {
-  moduleNachKategorie,
+  navigationsModule,
   type Kategorie,
   type KategorieKey,
   type ModulEintrag,
@@ -124,7 +124,7 @@ export default function ModulAkkordeon({
               <div style={{ background: farben.paneel }}>
                 <ModulListe
                   einsatzId={einsatzId}
-                  module={moduleNachKategorie(k.key)}
+                  module={navigationsModule(k.key)}
                   freigaben={freigaben}
                   aktiverModulKey={aktiverModulKey}
                   onModulKlick={onModulKlick}

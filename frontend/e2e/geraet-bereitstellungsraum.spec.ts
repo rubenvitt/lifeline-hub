@@ -309,10 +309,6 @@ test('LLH-1075: Eintreffen am Tablet, Übernahme durch die Führung', async ({ p
     .filter({ hasText: 'Florian Nachbar 3' });
   await expect(zelle.getByText('nicht übernommen')).toBeVisible();
 
-  await page.goto(`/einsaetze/${e}/einheiten`);
-  const zeile = page.getByRole('row').filter({ hasText: 'Florian Nachbar 3' });
-  await expect(zeile.getByText('nicht übernommen')).toBeVisible();
-
   await page.goto(`/einsaetze/${e}/einheiten/${neu!.id}`);
   const paneel = page.getByRole('region', { name: 'Übernahme' });
   await paneel.getByRole('button', { name: 'Übernehmen' }).click();
@@ -323,10 +319,12 @@ test('LLH-1075: Eintreffen am Tablet, Übernahme durch die Führung', async ({ p
   await expect(paneel).toHaveCount(0);
   await expect(page.getByText('nicht übernommen')).toHaveCount(0);
 
-  await page.goto(`/einsaetze/${e}/einheiten`);
-  await expect(page.getByRole('row').filter({ hasText: 'Florian Nachbar 3' })).toContainText(
-    'EA Nord',
-  );
+  // Die Gliederung ist seit LLH-2542 die Tafel: die Karte steht jetzt unter „EA Nord“.
+  await page.goto(`/einsaetze/${e}/kraefteuebersicht`);
+  const nord = page.locator('[data-lfh="tafel-spalte"]').filter({ hasText: 'EA Nord' });
+  await expect(
+    nord.locator('[data-lfh="tafel-karte"]').filter({ hasText: 'Florian Nachbar 3' }),
+  ).toBeVisible();
   await expect(page.getByText('nicht übernommen')).toHaveCount(0);
 });
 

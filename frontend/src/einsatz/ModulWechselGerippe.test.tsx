@@ -45,9 +45,9 @@ function Rahmen() {
     <>
       <nav>
         <Link to="/einsaetze/7/ueberblick">zum Überblick</Link>
-        <Link to="/einsaetze/7/personal">zu Personal</Link>
-        <Link to="/einsaetze/7/personal/3">zur Einsatzkraft</Link>
-        <Link to="/einsaetze/7/personal?filter=frei">Personal gefiltert</Link>
+        <Link to="/einsaetze/7/einheiten">zu Einheiten</Link>
+        <Link to="/einsaetze/7/einheiten/3">zur Einheit</Link>
+        <Link to="/einsaetze/7/einheiten?filter=frei">Einheiten gefiltert</Link>
       </nav>
       <ModulWechselGerippe modul={modulAusPfad(pathname)}>
         <Outlet />
@@ -61,8 +61,8 @@ function mitRahmen(route: string) {
     <Routes>
       <Route path="/einsaetze/:id" element={<Rahmen />}>
         <Route path="ueberblick" element={<div>Überblick-Inhalt</div>} />
-        <Route path="personal" element={<div>Personal-Liste</div>} />
-        <Route path="personal/:epId" element={<div>Einsatzkraft-Seite</div>} />
+        <Route path="einheiten" element={<div>Einheiten-Liste</div>} />
+        <Route path="einheiten/:einheitId" element={<div>Einheit-Seite</div>} />
       </Route>
     </Routes>,
     { route },
@@ -75,10 +75,10 @@ describe('ModulWechselGerippe', () => {
     expect(await screen.findByText('Überblick-Inhalt')).toBeInTheDocument();
     const protokoll = gerippeProtokoll(container);
 
-    await userEvent.click(screen.getByRole('link', { name: 'zu Personal' }));
+    await userEvent.click(screen.getByRole('link', { name: 'zu Einheiten' }));
 
-    expect(await screen.findByText('Personal-Liste')).toBeInTheDocument();
-    expect(protokoll).toEqual(['Personal']);
+    expect(await screen.findByText('Einheiten-Liste')).toBeInTheDocument();
+    expect(protokoll).toEqual(['Einheiten']);
     expect(screen.queryByTestId('modul-gerippe')).not.toBeInTheDocument();
     expect(screen.queryByText('Überblick-Inhalt')).not.toBeInTheDocument();
   });
@@ -100,21 +100,21 @@ describe('ModulWechselGerippe', () => {
     });
     beobachter.observe(wurzel, { childList: true, subtree: true });
 
-    mitRahmen('/einsaetze/7/personal');
+    mitRahmen('/einsaetze/7/einheiten');
 
-    expect(await screen.findByText('Personal-Liste')).toBeInTheDocument();
+    expect(await screen.findByText('Einheiten-Liste')).toBeInTheDocument();
     expect(protokoll).toEqual([]);
   });
 
   it('zeigt bei einem Wechsel im selben Modul kein Gerippe', async () => {
-    const { container } = mitRahmen('/einsaetze/7/personal');
-    expect(await screen.findByText('Personal-Liste')).toBeInTheDocument();
+    const { container } = mitRahmen('/einsaetze/7/einheiten');
+    expect(await screen.findByText('Einheiten-Liste')).toBeInTheDocument();
     const protokoll = gerippeProtokoll(container);
 
-    await userEvent.click(screen.getByRole('link', { name: 'zur Einsatzkraft' }));
-    expect(await screen.findByText('Einsatzkraft-Seite')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: 'Personal gefiltert' }));
-    expect(await screen.findByText('Personal-Liste')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'zur Einheit' }));
+    expect(await screen.findByText('Einheit-Seite')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Einheiten gefiltert' }));
+    expect(await screen.findByText('Einheiten-Liste')).toBeInTheDocument();
 
     expect(protokoll).toEqual([]);
   });

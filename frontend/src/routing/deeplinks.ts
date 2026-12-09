@@ -1109,12 +1109,16 @@ export function parseSchaedenDruckAuswahl(params: URLSearchParams): SchaedenDruc
 }
 
 /**
- * Personalliste; `?personal=<id>` ist die ZEILENMARKE (hebt die Zeile hervor, LLH-1060 D2): Lagekarte,
- * Schaden und die Brotkrume der Personenansicht springen hierher. Die Ansicht selbst öffnet
- * {@link einsatzkraftPfad}.
+ * Personenliste: die Ansicht „Personen“ der Kräfte (LLH-2543, bis dahin die Seite `personal`).
+ * `?personal=<id>` ist die ZEILENMARKE (hebt die Zeile hervor, LLH-1060 D2): Lagekarte, Schaden
+ * und die Brotkrume der Personenansicht springen hierher. Die Ansicht einer Kraft öffnet
+ * {@link einsatzkraftPfad}. Die alte Adresse `personal` leitet hierher (`PersonalWeiterleitung`).
  */
 export function personalPfad(einsatzId: number, opts: { personal?: number } = {}): string {
-  return mitQuery(einsatzModulPfad(einsatzId, 'personal'), { personal: opts.personal });
+  return mitQuery(einsatzModulPfad(einsatzId, 'kraefteuebersicht'), {
+    ansicht: 'personen',
+    personal: opts.personal,
+  });
 }
 
 /**
@@ -2131,6 +2135,11 @@ export function geraetBrPfad(einsatzId: number, brId: number): string {
   return `${GERAET_START_PFAD}/${einsatzId}/br/${brId}`;
 }
 
+/** „Weitergeben“ eines Postens am BR-Gerät an eine Einheit im Raum (LLH-2537). */
+export function geraetMaterialWeitergebenPfad(einsatzId: number, emId: number): string {
+  return `${GERAET_START_PFAD}/${einsatzId}/material/${emId}/weitergeben`;
+}
+
 /**
  * Meldungen an die Einsatzleitung eines Geräts ohne eigenen Stellenbereich (Bereitstellungsraum,
  * Verpflegung). `inhalt` belegt das Formular vor; die Seite nimmt ihn danach aus der Adresse.
@@ -2146,6 +2155,17 @@ export function geraetMeldungenPfad(einsatzId: number, opts: { inhalt?: string }
 export function parseMeldungInhalt(params: URLSearchParams): string | null {
   const inhalt = params.get('inhalt')?.trim().slice(0, ETB_INHALT_MAX).trim();
   return inhalt ? inhalt : null;
+}
+
+/**
+ * „Nachschub melden“ am Material-Gerät (LLH-2538): UHS-Tablet, UHS-Laptop und Bereitstellungsraum.
+ * Mit `ausfall` die Ausfall-Meldung eines Geräts (Kennung des Postens). Liegt neben den
+ * Postenseiten unter `material/`, damit das Navigationsziel „Material“ aktiv bleibt.
+ */
+export function geraetNachschubPfad(einsatzId: number, opts: { ausfall?: number } = {}): string {
+  return mitQuery(`${GERAET_START_PFAD}/${einsatzId}/material/nachschub`, {
+    ausfall: opts.ausfall,
+  });
 }
 
 /** Verpflegung des Verpflegungsgeräts (LFH-1044), Startseite der Ansicht. */

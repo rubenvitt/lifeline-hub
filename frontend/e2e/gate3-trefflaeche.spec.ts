@@ -1947,29 +1947,18 @@ const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as cons
 
 /** Eine Baumtabelle je Route: Pfad, Name des Bereichs, Mindestzahl der Knöpfe, Einzugsvergleich. */
 const BAUMTABELLEN = [
-  // 1. Zug über der 1. Gruppe; Abschnitt und Fahrzeug stehen in der Gliederung als Spalten.
-  { modul: 'einheiten', bereich: 'Gliederung', knoepfe: 1, vergleich: 'inhalt' },
   // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
+  // Die Gliederung der Einheiten ging mit LLH-2542 in der Tafel auf.
   // Abschnitt Nord und 1. Zug.
   { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
 ] as const;
 
-test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px in Einheiten und Funkplan', async ({
-  page,
-}) => {
+test('Baumtabellen: das Aufklappsymbol hält 30 / 48 / 72 px im Funkplan', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize(FUEKW);
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Baum`);
-  const { einheit } = await funkplanSaeen(page, einsatzId);
-  // Eine Untereinheit: die Gliederung der Einheiten kennt nur Einheiten als Ebenen.
-  await anlegen(
-    page,
-    einsatzId,
-    'units',
-    { name: '1. Gruppe', ueber_einheit_id: einheit },
-    'Untereinheit',
-  );
+  await funkplanSaeen(page, einsatzId);
 
   const gemessen: string[] = [];
   for (const { modul, bereich, knoepfe, vergleich } of BAUMTABELLEN) {
@@ -5925,7 +5914,8 @@ async function measurePersonalKopf(page: Page, dichte: keyof typeof ZIELABSTAND,
   await expect(main.getByText('Messkraft Kopf B', { exact: true })).toBeVisible();
   const kopf = main.locator('.ant-table-thead').first();
   const sortierbar = kopf.locator('th.ant-table-column-has-sorters');
-  // Name, Funktion, Position, Status, Einsatzdauer stehen am Fükw ohne Spaltenschalter.
+  // Name, Qualifikation, Einsatzfunktion, Fahrzeug, Status, Im Einsatz stehen am Fükw ohne
+  // Spaltenschalter (LLH-2543).
   const anzahl = await mindestensKnoten(sortierbar, 4, `sortierbare Spaltenköpfe (${dichte})`);
 
   const { ziele, luecken } = await kopfZielLuecken(kopf);
@@ -5964,15 +5954,21 @@ test('Personal (LLH-1273): Kopfaktionen halten den Zielabstand, sortierbare Spal
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/personal`, dichte);
     const disponieren = main.getByRole('button', { name: 'Personal disponieren', exact: true });
-    const adhoc = main.getByRole('button', { name: 'Ad-hoc-Person', exact: true });
+    // In der Ansicht „Personen“ ist „Ad-hoc-Person“ ein Nebenweg (LLH-2543): ab Stufe 48 steht er
+    // hinter „Weitere“, dann ist dessen Auslöser das Nachbarziel.
+    const nachbar =
+      dichte === 'kompakt'
+        ? main.getByRole('button', { name: 'Ad-hoc-Person', exact: true })
+        : main.getByRole('button', { name: 'Weitere Aktionen zu den Personen' });
+    const nachbarName = dichte === 'kompakt' ? 'Ad-hoc-Person' : 'Weitere';
     await haeltStufe(disponieren, soll, `Personal disponieren (${dichte})`);
-    await haeltStufe(adhoc, soll, `Ad-hoc-Person (${dichte})`);
+    await haeltStufe(nachbar, soll, `${nachbarName} (${dichte})`);
     const a = (await disponieren.boundingBox())!;
-    const b = (await adhoc.boundingBox())!;
+    const b = (await nachbar.boundingBox())!;
     const abstand = Math.max(b.x - a.x - a.width, b.y - a.y - a.height);
     const sollAbstand = ZIELABSTAND[dichte];
     if (sollAbstand != null) {
-      expect(abstand, `Personal disponieren → Ad-hoc-Person (${dichte})`).toBeGreaterThanOrEqual(
+      expect(abstand, `Personal disponieren → ${nachbarName} (${dichte})`).toBeGreaterThanOrEqual(
         sollAbstand - SUBPIXEL,
       );
     }
@@ -5993,6 +5989,14 @@ test('Personal (LLH-1273): ein Tipp in die Polsterung sortiert nicht, auch nicht
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Personal Polster`);
   await seedPersonal(page, einsatzId);
+  // Alle Spalten eingeblendet: die Ansicht „Personen“ (LLH-2543) blendet vorab aus und lässt
+  // Qualifikation und Einsatzfunktion am schmalen Schirm weichen, dann liefe nichts über.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'lfh:spalten:kraefte-personen',
+      JSON.stringify({ aus: [], an: ['qualifikation', 'funktion'] }),
+    ),
+  );
   await ladeInDichte(page, `/einsaetze/${einsatzId}/personal`, 'handschuh');
   const main = page.getByRole('main');
   await expect(main.getByText('Messkraft Kopf B', { exact: true })).toBeVisible();
