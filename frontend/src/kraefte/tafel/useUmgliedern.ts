@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fehlerText, istKonflikt } from '../../api/client';
 import { patcheEinheit, listeEinheiten } from '../../api/einheiten';
-import { listeEinsatzPersonal, platzierePerson, type Platzierung } from '../../api/einsatzPersonal';
+import { listeEinsatzPersonal, platzierePerson } from '../../api/einsatzPersonal';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Einheit, EinsatzPersonal } from '../../api/types';
 import { OFFEN_LASSEN } from '../../components/InlineAngabe';
@@ -19,6 +19,7 @@ import {
   wendeEinheitAn,
   wendePersonAn,
   type Namen,
+  type Platzierung,
   type Schritt,
 } from './umgliedernKern';
 
@@ -207,10 +208,24 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
     setStand(null);
   }, [stoppeUhr]);
 
-  const quittung: Quittung | null = stand
-    ? { text: stand.text, fehler: stand.fehler, laeuft: stand.laeuft, richtung: stand.richtung }
-    : null;
-  return { fuehreAus, quittung, rueckgaengig, schliesse, laeuft: stand?.laeuft ?? false, version };
+  const quittung = useMemo<Quittung | null>(
+    () =>
+      stand
+        ? { text: stand.text, fehler: stand.fehler, laeuft: stand.laeuft, richtung: stand.richtung }
+        : null,
+    [stand],
+  );
+  return useMemo(
+    () => ({
+      fuehreAus,
+      quittung,
+      rueckgaengig,
+      schliesse,
+      laeuft: quittung?.laeuft ?? false,
+      version,
+    }),
+    [fuehreAus, quittung, rueckgaengig, schliesse, version],
+  );
 }
 
 function auftrag(

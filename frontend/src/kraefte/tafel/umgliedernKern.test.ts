@@ -12,6 +12,7 @@ import {
   unterstellZiele,
   wendeEinheitAn,
   wendePersonAn,
+  zugZuSchritt,
   type Schritt,
 } from './umgliedernKern';
 
@@ -133,19 +134,24 @@ describe('personZiele', () => {
     expect(gruppen[0].ziele[2]).toMatchObject({ einheit: 'Betreuungsgruppe', fahrzeug: '19-1' });
   });
 
-  it('lässt den eigenen Platz weg und ohne Fahrzeugrecht die Fahrzeuge', () => {
+  it('lässt den eigenen Platz weg und sperrt ohne Fahrzeugrecht die Fahrzeuge mit Grund', () => {
     const gruppen = personZiele(
       einheiten,
       fahrzeuge,
       abschnitte,
       { unit_id: 2, vehicle_id: null },
-      false,
+      'ohne Schreibrecht in Fahrzeuge',
     );
-    const alle = gruppen.flatMap((g) => g.ziele.map((z) => [z.einheitId, z.fahrzeugId]));
+    const alle = gruppen.flatMap((g) =>
+      g.ziele.map((z) => [z.einheitId, z.fahrzeugId, z.gesperrt]),
+    );
     expect(alle).toEqual([
-      [1, null],
-      [4, null],
-      [3, null],
+      [1, null, null],
+      [2, 20, 'ohne Schreibrecht in Fahrzeuge'],
+      [4, null, null],
+      [3, null, null],
+      [3, 21, 'ohne Schreibrecht in Fahrzeuge'],
+      [3, 22, 'ohne Schreibrecht in Fahrzeuge'],
     ]);
   });
 });
@@ -234,5 +240,49 @@ describe('aufloesenFolge', () => {
       testZeile({ key: `ef-${id}`, art: 'fahrzeug', bezeichnung: `M ${id}-1` });
     expect(aufloesenFolge(karte([f(1), f(2)]), 0)).toBe('1-1 und 2-1 werden frei.');
     expect(aufloesenFolge(karte([f(1), f(2), f(3), f(4)]), 0)).toBe('4 Fahrzeuge werden frei.');
+  });
+});
+
+describe('zugZuSchritt', () => {
+  const tim = {
+    art: 'person',
+    epId: 7,
+    name: 'Tim Exempel',
+    von: { unit_id: 3, vehicle_id: 21 },
+  } as const;
+  const karte = { art: 'karte', eid: 2, name: 'Betreuungsgruppe', von: 10 } as const;
+
+  it('setzt eine Person in Einheit, auf Fahrzeug oder frei', () => {
+    expect(zugZuSchritt(tim, { art: 'einheit', eid: 2 })).toMatchObject({
+      nach: { unit_id: 2, vehicle_id: null },
+    });
+    expect(zugZuSchritt(tim, { art: 'fahrzeug', eid: 2, efId: 20 })).toMatchObject({
+      nach: { unit_id: 2, vehicle_id: 20 },
+    });
+    expect(zugZuSchritt(tim, { art: 'frei' })).toMatchObject({
+      nach: { unit_id: null, vehicle_id: null },
+    });
+  });
+
+  it('gibt einer Karte den Abschnitt der Spalte', () => {
+    expect(zugZuSchritt(karte, { art: 'abschnitt', abschnittId: 11 })).toEqual({
+      art: 'abschnitt',
+      eid: 2,
+      name: 'Betreuungsgruppe',
+      von: 10,
+      nach: 11,
+    });
+    expect(zugZuSchritt(karte, { art: 'abschnitt', abschnittId: null })).toMatchObject({
+      nach: null,
+    });
+  });
+
+  it('bedeutet nichts für Karte auf Karte, Person auf Spalte und den eigenen Platz', () => {
+    expect(zugZuSchritt(karte, { art: 'einheit', eid: 3 })).toBeNull();
+    expect(zugZuSchritt(karte, { art: 'frei' })).toBeNull();
+    expect(zugZuSchritt(karte, { art: 'abschnitt', abschnittId: 10 })).toBeNull();
+    expect(zugZuSchritt(tim, { art: 'abschnitt', abschnittId: 11 })).toBeNull();
+    expect(zugZuSchritt(tim, { art: 'einheit', eid: 3 })).toBeNull();
+    expect(zugZuSchritt(tim, { art: 'fahrzeug', eid: 3, efId: 21 })).toBeNull();
   });
 });

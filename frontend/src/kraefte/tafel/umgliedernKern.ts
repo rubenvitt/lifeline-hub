@@ -1,4 +1,4 @@
-import type { Platzierung } from '../../api/einsatzPersonal';
+import type { PlatzierungBody } from '../../api/einsatzPersonal';
 import type { Einheit, EinsatzFahrzeug, EinsatzPersonal, Einsatzabschnitt } from '../../api/types';
 import {
   buildEinheitOptions,
@@ -8,6 +8,9 @@ import {
 } from '../kraeftebaumKern';
 import { funkrufKurz } from '../meldebild/einheitenliste';
 import type { RasterZeile } from '../meldebildRaster';
+
+/** Platz einer Person: Einheit und Fahrzeug, wie ihn `PUT …/placement` nimmt. */
+export type Platzierung = PlatzierungBody;
 
 /**
  * Umgliedern auf der Kräfte-Tafel (LLH-2541, Entwurf
@@ -89,6 +92,8 @@ export interface PersonZiel {
   fahrzeug: string | null;
   /** Tiefe der Einheit im Baum (0 = Wurzel). */
   tiefe: number;
+  /** Grund, warum das Ziel nicht wählbar ist (Fahrzeug ohne Schreibrecht); sonst `null`. */
+  gesperrt: string | null;
 }
 
 export interface ZielGruppe {
@@ -100,14 +105,14 @@ export interface ZielGruppe {
 /**
  * Ziele für eine Person in der Baumfolge der Kräfte (`buildEinheitOptions`, eine Baumlogik),
  * nach Abschnitt gruppiert: je aktive Einheit „ohne Fahrzeug“ und ihre aktiven Fahrzeuge. Der
- * eigene Platz fehlt; ohne Schreibrecht Fahrzeuge (`mitFahrzeugen`) gibt es keine Fahrzeugziele.
+ * eigene Platz fehlt. Ohne Schreibrecht Fahrzeuge stehen die Fahrzeuge gesperrt mit `fahrzeugGrund` da.
  */
 export function personZiele(
   einheiten: readonly Einheit[],
   fahrzeuge: readonly EinsatzFahrzeug[],
   abschnitte: readonly Einsatzabschnitt[],
   aktuell: Platzierung,
-  mitFahrzeugen = true,
+  fahrzeugGrund: string | null = null,
 ): ZielGruppe[] {
   const fahrzeugeJe = new Map<number, EinsatzFahrzeug[]>();
   for (const f of filterAktive(fahrzeuge)) {
@@ -124,19 +129,19 @@ export function personZiele(
         einheit: o.name,
         fahrzeug: null,
         tiefe: o.tiefe,
+        gesperrt: null,
       },
     ];
-    if (mitFahrzeugen) {
-      for (const f of fahrzeugeJe.get(o.id) ?? []) {
-        ziele.push({
-          key: `ef-${f.id}`,
-          einheitId: o.id,
-          fahrzeugId: f.id,
-          einheit: o.name,
-          fahrzeug: funkrufKurz(f.funkrufname),
-          tiefe: o.tiefe,
-        });
-      }
+    for (const f of fahrzeugeJe.get(o.id) ?? []) {
+      ziele.push({
+        key: `ef-${f.id}`,
+        einheitId: o.id,
+        fahrzeugId: f.id,
+        einheit: o.name,
+        fahrzeug: funkrufKurz(f.funkrufname),
+        tiefe: o.tiefe,
+        gesperrt: fahrzeugGrund,
+      });
     }
     return ziele.filter(
       (z) => z.einheitId !== aktuell.unit_id || z.fahrzeugId !== aktuell.vehicle_id,
@@ -242,4 +247,44 @@ export function aufloesenFolge(karte: RasterZeile, untereinheiten: number): stri
 function aufzaehlung(teile: readonly string[]): string {
   if (teile.length <= 1) return teile.join('');
   return `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;
+}
+
+/** Was gezogen wird: eine Person (am Namen) oder eine Karte (am Kopf). */
+export type ZiehDaten =
+  | { art: 'person'; epId: number; name: string; von: Platzierung }
+  | { art: 'karte'; eid: number; name: string; von: number | null };
+
+/** Worauf: Karte, Fahrzeugzeile, „Nicht eingeteilt“ oder Spalte bzw. Unterabschnitt. */
+export type ZielDaten =
+  | { art: 'einheit'; eid: number }
+  | { art: 'fahrzeug'; eid: number; efId: number }
+  | { art: 'frei' }
+  | { art: 'abschnitt'; abschnittId: number | null };
+
+/**
+ * Der Schritt eines Zugs; `null`, wo der Zug nichts bedeutet (Karte auf Karte, Person auf Spalte,
+ * Karte auf „Nicht eingeteilt“) oder nichts ändert (Person auf die eigene Karte, auch vom eigenen
+ * Fahrzeug aus: die Karte ist kein Ort ohne Fahrzeug).
+ */
+export function zugZuSchritt(z: ZiehDaten, ziel: ZielDaten): Schritt | null {
+  if (z.art === 'karte') {
+    if (ziel.art !== 'abschnitt') return null;
+    const s: Schritt = {
+      art: 'abschnitt',
+      eid: z.eid,
+      name: z.name,
+      von: z.von,
+      nach: ziel.abschnittId,
+    };
+    return istWirksam(s) ? s : null;
+  }
+  let nach: Platzierung;
+  if (ziel.art === 'frei') nach = { unit_id: null, vehicle_id: null };
+  else if (ziel.art === 'fahrzeug') nach = { unit_id: ziel.eid, vehicle_id: ziel.efId };
+  else if (ziel.art === 'einheit') {
+    if (ziel.eid === z.von.unit_id) return null;
+    nach = { unit_id: ziel.eid, vehicle_id: null };
+  } else return null;
+  const s: Schritt = { art: 'person', epId: z.epId, name: z.name, von: z.von, nach };
+  return istWirksam(s) ? s : null;
 }

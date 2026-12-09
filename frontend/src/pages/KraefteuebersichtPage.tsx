@@ -120,6 +120,8 @@ import { aktiveTreffer, werteFragen, type FrageSchluessel } from '../kraefte/taf
 import { useFrageAdresse } from '../kraefte/tafel/useFrageAdresse';
 import { baueTafel, ohneBelegt } from '../kraefte/tafel/tafelKern';
 import KraefteTafel, { type TafelKontext } from '../kraefte/tafel/KraefteTafel';
+import QuittungsZeile from '../kraefte/tafel/QuittungsZeile';
+import { useTafelUmgliedern } from '../kraefte/tafel/useTafelUmgliedern';
 import type { MenueEintrag } from '../components/MenueAusloeser';
 import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
 
@@ -193,6 +195,13 @@ function hinweiseJeEinheit(
 
 /** Die Einträge im ⋮ einer Karte. */
 type KartenAktion = 'ansehen' | 'rueckmeldung' | 'einheit';
+
+/** Eigene Einträge des ⋮ vor den Umgliederungswegen; deren Schlüssel kommen aus `useTafelUmgliedern`. */
+const KARTEN_AKTIONEN: readonly string[] = [
+  'ansehen',
+  'rueckmeldung',
+  'einheit',
+] satisfies KartenAktion[];
 
 export default function KraefteuebersichtPage() {
   const { id } = useParams();
@@ -689,13 +698,69 @@ export default function KraefteuebersichtPage() {
     [meldungenLesbar, darfRueckmeldung],
   );
 
+  /**
+   * Umgliedern auf der Tafel (LLH-2541): Menü am Namen und am ⋮, Ziehen mit der Maus, Quittung mit
+   * Rückgängig. Ohne Schreibrecht Einheiten stehen die Wege gesperrt da.
+   */
+  const umgliedern = useTafelUmgliedern({
+    einsatzId,
+    einheiten: roh.einheiten,
+    fahrzeuge: roh.fahrzeuge,
+    personal: roh.personal,
+    abschnitte: frei.abschnitte === true ? roh.abschnitte : null,
+    einheitenGrund: darfEinheitenFrueh
+      ? null
+      : einsatzQuery.data
+        ? einsatzRechteGrund(einsatzQuery.data, 'einheiten')
+        : '',
+    fahrzeugGrund:
+      frei.fahrzeuge === false
+        ? modulSperre(['Fahrzeuge'])
+        : darfFahrzeugeFrueh
+          ? null
+          : einsatzQuery.data
+            ? einsatzRechteGrund(einsatzQuery.data, 'fahrzeuge')
+            : '',
+    onAnsehen: oeffne,
+  });
+  const { kartenEintraege, onKarte: onKarteUmgliedern } = umgliedern;
+  const tafelUmgliedern = useMemo<TafelKontext['umgliedern']>(
+    () =>
+      frei.personal === true
+        ? {
+            personen: umgliedern.personen,
+            ziehbar: umgliedern.ziehbar,
+            fahrzeugZiele: umgliedern.fahrzeugZiele,
+            ziehe: umgliedern.ziehe,
+            platzVon: (epId) => {
+              const ep = roh.personal.find((x) => x.id === epId);
+              return ep
+                ? { unit_id: ep.einheit_id ?? null, vehicle_id: ep.fahrzeug_id ?? null }
+                : undefined;
+            },
+            eigenerAbschnitt: (eid) =>
+              roh.einheiten.find((x) => x.id === eid)?.abschnitt_id ?? null,
+          }
+        : undefined,
+    [
+      frei.personal,
+      umgliedern.personen,
+      umgliedern.ziehbar,
+      umgliedern.fahrzeugZiele,
+      umgliedern.ziehe,
+      roh.personal,
+      roh.einheiten,
+    ],
+  );
+
   /** Das ⋮ einer Karte: die Wege des Seitenblicks, bis der Arbeitsplatz steht (LLH-2542). */
   const kartenMenue = useCallback(
-    (z: RasterZeile): readonly MenueEintrag<KartenAktion>[] =>
+    (z: RasterZeile): readonly MenueEintrag[] =>
       z.einheitId == null
         ? []
         : [
             { key: 'ansehen', label: 'Ansehen' },
+            ...kartenEintraege(z),
             ...(meldungenLesbar
               ? [
                   {
@@ -711,16 +776,20 @@ export default function KraefteuebersichtPage() {
               ...(einheitenGesperrt ? { gesperrt: true as const } : {}),
             },
           ],
-    [meldungenLesbar, onRueckmeldung, einheitenGesperrt],
+    [meldungenLesbar, onRueckmeldung, einheitenGesperrt, kartenEintraege],
   );
   const onKartenMenue = useCallback(
     (key: string, z: RasterZeile) => {
+      if (!KARTEN_AKTIONEN.includes(key)) {
+        onKarteUmgliedern(key, z);
+        return;
+      }
       if (key === 'ansehen') oeffne(z.key);
       else if (key === 'rueckmeldung') onRueckmeldung?.(z);
       else if (key === 'einheit' && z.einheitId != null)
         navigate(einheitDetailPfad(einsatzId, z.einheitId));
     },
-    [oeffne, onRueckmeldung, navigate, einsatzId],
+    [oeffne, onRueckmeldung, navigate, einsatzId, onKarteUmgliedern],
   );
   const tafelKontext = useMemo<TafelKontext>(
     () => ({
@@ -736,6 +805,7 @@ export default function KraefteuebersichtPage() {
       menue: kartenMenue,
       onMenue: onKartenMenue,
       onOeffne: oeffne,
+      umgliedern: tafelUmgliedern,
     }),
     [
       einsatzId,
@@ -751,6 +821,7 @@ export default function KraefteuebersichtPage() {
       kartenMenue,
       onKartenMenue,
       oeffne,
+      tafelUmgliedern,
     ],
   );
 
@@ -1121,7 +1192,22 @@ export default function KraefteuebersichtPage() {
                 ctx={tafelKontext}
                 treffer={treffer}
                 gewaehlt={blickKey}
-                halten={blickKey != null || rueckmeldungFuer != null || buchenId != null}
+                halten={
+                  blickKey != null ||
+                  rueckmeldungFuer != null ||
+                  buchenId != null ||
+                  umgliedern.offen
+                }
+                eigeneSchritte={umgliedern.api.version}
+                quittung={
+                  umgliedern.api.quittung && (
+                    <QuittungsZeile
+                      quittung={umgliedern.api.quittung}
+                      onRueckgaengig={umgliedern.api.rueckgaengig}
+                      onSchliessen={umgliedern.api.schliesse}
+                    />
+                  )
+                }
               />
             )}
           </div>
@@ -1254,6 +1340,7 @@ export default function KraefteuebersichtPage() {
         einsatz={einsatz}
         onSchliessen={() => setDisponierenOffen(false)}
       />
+      {umgliedern.dialoge}
     </div>
   );
 }

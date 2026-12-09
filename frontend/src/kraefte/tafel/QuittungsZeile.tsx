@@ -5,8 +5,8 @@ import type { Quittung } from './useUmgliedern';
 
 /**
  * Stehende Quittung über der Tafel (LLH-2541): „Tim Exempel → Betreuungsgruppe · Rückgängig“.
- * Steht bis zum nächsten Schritt oder 10 min (`useUmgliedern`), nimmt keinen Fokus und rückt die
- * Tafel nicht: sie liegt in einer Zeile fester Höhe, die die Seite immer freihält.
+ * Steht bis zum nächsten Schritt oder 10 min (`useUmgliedern`) und nimmt keinen Fokus. Sie
+ * schwebt unten über der Tafel (`KraefteTafel`, `quittung`) und rückt darum keine Karte.
  */
 export default function QuittungsZeile({
   quittung,

@@ -293,3 +293,20 @@ Paket und zeigt die Vorschau über dieselbe `ImportVorschauAnsicht`
 (`abloesung/schichtplan/ImportVorschauAnsicht.tsx`). Eine dritte Quelle bringt ebenfalls nur ihr
 Paket und keinen eigenen Abgleich oder eine eigene Vorschau mit. Der ETB-Eintrag nennt die Quelle
 über `anlass` von `write_tx`.
+
+**Umgliedern auf der Tafel** (LLH-2541, Entwurf
+`docs/superpowers/specs/2026-12-09-jcfdl3w5-kraefte-umgliedern-design.md`): Jeder Weg geht ohne
+Ziehen in höchstens drei Schritten: Name → „In Einheit …“ → Ziel, ⋮ → „Abschnitt“ → Abschnitt,
+⋮ → „Unterstellen unter …“ → Einheit. Ziehen (`tafel/TafelZiehen.tsx`, nur Maus,
+`ZugPointerSensor`) ist eine Abkürzung derselben Schritte und baut keinen eigenen. Was ein Zug,
+eine Wahl oder Rückgängig bewirkt, rechnet nur `tafel/umgliedernKern.ts` (`Schritt`,
+`zugZuSchritt`, `gegenschritt`, `quittungText`); gesendet wird nur über `tafel/useUmgliedern.ts`.
+Eine Person wechselt Einheit und Fahrzeug in einem Schritt über
+`PUT /api/incidents/{id}/personnel/{ep}/placement` (Feld-CAS über `expected`, 409 `veraltet`),
+nie in zwei Aufrufen. Abschnitt und Obereinheit gehen über `PATCH` der Einheit mit `expected`.
+Rückgängig ist der Gegenschritt mit `expected` = Stand nach dem Schritt; ein 409 fragt nicht,
+sondern sagt „Zwischenzeitlich geändert“. Die Quittung steht 10 Minuten (`QUITTUNG_MS`) schwebend
+am Fuß der Tafel und verschiebt keine Karte (Prüfliste 12). Nach einem eigenen Schritt nimmt die
+Tafel die neue Ordnung über `zufluss.nachBenutzeraktion()` an; während eines Zugs oder eines
+offenen Dialogs hält die Schleuse. Ohne Schreibrecht für Einheiten stehen die Einträge gesperrt
+da, ohne Schreibrecht für Fahrzeuge sind Fahrzeuge kein Ziel, nennen aber ihren Grund.

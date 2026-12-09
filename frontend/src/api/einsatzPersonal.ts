@@ -179,8 +179,11 @@ export function verortePerson(
   );
 }
 
-/** Platz einer Person: Einheit und Fahrzeug; `null` = keine Einheit bzw. kein Fahrzeug. */
-export interface Platzierung {
+/**
+ * Platz einer Person im Body von `PUT …/placement`: Einheit und Fahrzeug; `null` = keine Einheit
+ * bzw. kein Fahrzeug.
+ */
+export interface PlatzierungBody {
   unit_id: number | null;
   vehicle_id: number | null;
 }
@@ -193,8 +196,8 @@ export interface Platzierung {
 export function platzierePerson(
   einsatzId: number,
   epId: number,
-  ziel: Platzierung,
-  erwartet?: Platzierung,
+  ziel: PlatzierungBody,
+  erwartet?: PlatzierungBody,
 ): Promise<void> {
   return apiSend<void>(`/api/incidents/${einsatzId}/personnel/${epId}/placement`, 'PUT', {
     unit_id: ziel.unit_id,

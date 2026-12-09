@@ -143,6 +143,54 @@ describe('MenueAusloeser', () => {
     expect(onWahl).toHaveBeenCalledWith('verschieben');
   });
 
+  it('ein Untermenü wählt einen Eintrag darunter, der aktuelle trägt einen Haken (LLH-2541)', async () => {
+    const onWahl = vi.fn();
+    renderMitProviders(
+      <MenueAusloeser
+        eintraege={[
+          { key: 'ansehen', label: 'Ansehen' },
+          {
+            key: 'abschnitt',
+            label: 'Abschnitt',
+            unter: [
+              { key: 'abschnitt:1', label: 'Nord', gewaehlt: true },
+              { key: 'abschnitt:ohne', label: 'Ohne Abschnitt' },
+            ],
+          },
+        ]}
+        zugaenglicherName="Karte"
+        onWahl={onWahl}
+      />,
+    );
+    const menue = await oeffne('Karte');
+    await userEvent.hover(within(menue).getByRole('menuitem', { name: 'Abschnitt' }));
+    const ohne = await screen.findByRole('menuitem', { name: 'Ohne Abschnitt' });
+    const nord = screen.getByRole('menuitem', { name: /Nord/ });
+    expect(within(nord).getByRole('img', { name: 'gewählt' })).toBeInTheDocument();
+    expect(within(ohne).queryByRole('img', { name: 'gewählt' })).toBeNull();
+    await userEvent.click(ohne);
+    expect(onWahl).toHaveBeenCalledWith('abschnitt:ohne');
+  });
+
+  it('`wort` macht das Wort selbst zum Auslöser (LLH-2541)', async () => {
+    const onWahl = vi.fn();
+    renderMitProviders(
+      <MenueAusloeser
+        eintraege={DREI}
+        zugaenglicherName="Tim Exempel"
+        label="T. Exempel"
+        wort
+        onWahl={onWahl}
+      />,
+    );
+    const knopf = screen.getByRole('button', { name: 'Tim Exempel' });
+    expect(knopf).toHaveTextContent('T. Exempel');
+    expect(knopf.querySelector('svg')).toBeNull();
+    const menue = await oeffne('Tim Exempel');
+    await userEvent.click(within(menue).getByRole('menuitem', { name: 'Bearbeiten' }));
+    expect(onWahl).toHaveBeenCalledWith('bearbeiten');
+  });
+
   describe('meldet offen und zu (Schleuse der Datensicht, LLH-1130)', () => {
     it('meldet „auf“ beim Öffnen und „zu“, wenn das offene Menü live alle Einträge verliert', async () => {
       const onOffenAenderung = vi.fn();
