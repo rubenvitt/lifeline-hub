@@ -2891,6 +2891,32 @@ export interface components {
                 [key: string]: components["schemas"]["FeldVermerk"];
             };
         };
+        /** @description Antwort von `POST …/units/{eid}/stand-down`: bis wann die Rücknahme gelingt. */
+        EinheitEntlassungAntwort: {
+            ruecknahme_bis: string;
+        };
+        /** @description Antwort von `POST …/units/{eid}/stand-down/undo`: was nicht zurückkam. */
+        EinheitEntlassungRuecknahmeAntwort: {
+            ausgelassen: components["schemas"]["RuecknahmeAusgelassen"][];
+        };
+        /**
+         * @description Antwort von `GET …/units/{eid}/stand-down`: wer mit dem Entlassen geht. `einheiten` ist der
+         *     Teilbaum, die Einheit selbst zuerst; die übrigen Listen nach Kennung. `gesperrt` nennt ein
+         *     fehlendes Schreibrecht in Worten; dann lehnt das Entlassen mit 403 ab.
+         */
+        EinheitEntlassungVorschau: {
+            einheiten: components["schemas"]["EinheitKurz"][];
+            fahrzeuge: components["schemas"]["FahrzeugKurz"][];
+            gesperrt?: string | null;
+            material: number[];
+            personal: number[];
+        };
+        /** @description Name einer Einheit im Teilbaum (Vorschau). */
+        EinheitKurz: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         /** @description Fahrzeug-Mitglied einer Einheit (leichtgewichtig). */
         EinheitMitgliedFahrzeug: {
             /**
@@ -4420,6 +4446,12 @@ export interface components {
             funkrufname?: string;
             /** @description Organisation; die Oberfläche fragt sie einmal und setzt sie in jedes Fahrzeug. */
             traegerorganisation?: string | null;
+        };
+        /** @description Funkrufname eines Fahrzeugs im Teilbaum (Vorschau). */
+        FahrzeugKurz: {
+            funkrufname: string;
+            /** Format: int64 */
+            id: number;
         };
         /**
          * @description Antwort des Status-PATCH (`PATCH …/vehicles/{ef_id}`): das Fahrzeug wie bisher, dazu der

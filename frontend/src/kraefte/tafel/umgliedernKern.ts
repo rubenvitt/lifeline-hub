@@ -270,6 +270,51 @@ export function aufloesenFolge(karte: RasterZeile, untereinheiten: number): stri
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
+/** Wer beim Entlassen einer Einheit geht, wie ihn die Vorschau des Servers liefert (E1). */
+export interface EntlassungUmfang {
+  /** Die Einheit zuerst, dann ihre Untereinheiten. */
+  einheiten: readonly { id: number; name: string }[];
+  personal: readonly number[];
+  fahrzeuge: readonly { id: number; funkrufname: string }[];
+  material: readonly number[];
+}
+
+const VIELE_UNTEREINHEITEN = 3;
+
+/**
+ * Die Folge des Entlassens für die Rückfrage (LLH-2541, E1): „3 Personen und 19-1 verlassen den
+ * Einsatz.“ und, mit Untereinheiten, „«Trupp 2» wird mit aufgelöst.“ Gezählt wird, was der Server
+ * entlässt, auch in Untereinheiten anderer Spalten.
+ */
+export function entlassenFolge(v: EntlassungUmfang): string {
+  const teile: string[] = [];
+  const n = v.personal.length;
+  if (n > 0) teile.push(n === 1 ? '1 Person' : `${n} Personen`);
+  if (v.fahrzeuge.length > VIELE_FAHRZEUGE) teile.push(`${v.fahrzeuge.length} Fahrzeuge`);
+  else teile.push(...v.fahrzeuge.map((f) => funkrufKurz(f.funkrufname)));
+  if (v.material.length > 0) {
+    teile.push(
+      v.material.length === 1 ? '1 Materialposten' : `${v.material.length} Materialposten`,
+    );
+  }
+  const mehrzahl =
+    teile.length > 1 || n > 1 || v.material.length > 1 || v.fahrzeuge.length > VIELE_FAHRZEUGE;
+  const saetze: string[] = [];
+  if (teile.length > 0) {
+    saetze.push(`${aufzaehlung(teile)} ${mehrzahl ? 'verlassen' : 'verlässt'} den Einsatz.`);
+  } else {
+    saetze.push('Die Einheit ist leer.');
+  }
+  const unter = v.einheiten.slice(1);
+  if (unter.length > VIELE_UNTEREINHEITEN) {
+    saetze.push(`${unter.length} Untereinheiten werden mit aufgelöst.`);
+  } else if (unter.length > 0) {
+    const namen = aufzaehlung(unter.map((u) => `«${u.name}»`));
+    saetze.push(`${namen} ${unter.length === 1 ? 'wird' : 'werden'} mit aufgelöst.`);
+  }
+  return saetze.join(' ');
+}
+
 function aufzaehlung(teile: readonly string[]): string {
   if (teile.length <= 1) return teile.join('');
   return `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;

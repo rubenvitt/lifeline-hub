@@ -19,8 +19,8 @@ export default function QuittungsZeile({
 }) {
   const { token, rollen } = useRollen();
   if (!quittung) return null;
-  const { text, fehler, laeuft, richtung } = quittung;
-  const rueckgaengigMoeglich = !(fehler != null && richtung === 'vor');
+  const { text, fehler, laeuft, richtung, endgueltig } = quittung;
+  const rueckgaengigMoeglich = !endgueltig && !(fehler != null && richtung === 'vor');
   return (
     <div
       data-lfh="tafel-quittung"

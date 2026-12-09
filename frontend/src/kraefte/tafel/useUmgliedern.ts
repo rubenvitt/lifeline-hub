@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fehlerText, istKonflikt } from '../../api/client';
-import { patcheEinheit, listeEinheiten } from '../../api/einheiten';
+import { listeEinheiten, nimmEinheitEntlassungZurueck, patcheEinheit } from '../../api/einheiten';
 import { listeEinsatzPersonal, platzierePerson } from '../../api/einsatzPersonal';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Einheit, EinsatzPersonal } from '../../api/types';
@@ -36,10 +36,16 @@ export interface Quittung {
   laeuft: boolean;
   /** `zurueck`: der Fehler gehört zum Rückgängig, der Schritt selbst steht. */
   richtung: 'vor' | 'zurueck';
+  /** Nichts mehr zurückzunehmen (Rückgängig mit Auslassungen gelaufen): ohne Knopf. */
+  endgueltig?: boolean;
 }
 
+/** Was die Quittung zurücknimmt: ein Umgliederungsschritt oder das Entlassen einer Einheit (E1). */
+type Vorgang =
+  { art: 'schritt'; schritt: Schritt } | { art: 'entlassung'; eid: number; name: string };
+
 interface Stand extends Quittung {
-  schritt: Schritt;
+  vorgang: Vorgang;
 }
 
 /**
@@ -52,6 +58,8 @@ interface Stand extends Quittung {
  */
 export interface UmgliedernApi {
   fuehreAus: (s: Schritt) => void;
+  /** Quittung nach dem Entlassen einer Einheit (E1); Rückgängig ruft `…/stand-down/undo`. */
+  zeigeEntlassung: (eid: number, name: string) => void;
   quittung: Quittung | null;
   rueckgaengig: () => void;
   schliesse: () => void;
@@ -85,16 +93,27 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
   }, [einsatzId, stoppeUhr]);
   useEffect(() => stoppeUhr, [stoppeUhr]);
 
-  const invalidiere = useCallback(() => {
-    for (const key of [
-      einsatzKeys.einheiten(einsatzId),
-      einsatzKeys.personal(einsatzId),
-      einsatzKeys.fahrzeuge(einsatzId),
-      einsatzKeys.etb(einsatzId),
-    ]) {
-      void qc.invalidateQueries({ queryKey: key });
-    }
-  }, [qc, einsatzId]);
+  const invalidiere = useCallback(
+    () =>
+      Promise.all(
+        [
+          einsatzKeys.einheiten(einsatzId),
+          einsatzKeys.personal(einsatzId),
+          einsatzKeys.fahrzeuge(einsatzId),
+          einsatzKeys.material(einsatzId),
+          einsatzKeys.etb(einsatzId),
+        ].map((key) => qc.invalidateQueries({ queryKey: key })),
+      ),
+    [qc, einsatzId],
+  );
+
+  /**
+   * Entlassen und seine Rücknahme sind eigene Handlungen ohne optimistische Anzeige: erst wenn die
+   * Listen neu da sind, ordnet die Tafel neu, statt die Karten hinter das Sammelbanner zu stellen.
+   */
+  const ordneNachLaden = useCallback(() => {
+    void invalidiere().then(() => setVersion((v) => v + 1));
+  }, [invalidiere]);
 
   /** Setzt die Anzeige auf den Schritt; die Rückgabe stellt den Stand davor wieder her. */
   const wendeAn = useCallback(
@@ -149,48 +168,123 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
       stoppeUhr();
       const zurueck = wendeAn(s);
       const text = quittungText(s, namenRef.current);
-      setStand({ schritt: s, text, fehler: null, laeuft: true, richtung: 'vor' });
+      setStand({
+        vorgang: { art: 'schritt', schritt: s },
+        text,
+        fehler: null,
+        laeuft: true,
+        richtung: 'vor',
+      });
       speichere(s).then(
         (ergebnis) => {
           if (ergebnis === 'verfallen') zurueck();
-          invalidiere();
+          void invalidiere();
           if (mein !== lauf.current) return;
           if (ergebnis === 'verfallen') {
             setStand(null);
             return;
           }
-          setStand({ schritt: s, text, fehler: null, laeuft: false, richtung: 'vor' });
+          setStand({
+            vorgang: { art: 'schritt', schritt: s },
+            text,
+            fehler: null,
+            laeuft: false,
+            richtung: 'vor',
+          });
           uhr.current = setTimeout(() => {
             if (mein === lauf.current) setStand(null);
           }, QUITTUNG_MS);
         },
         (e: unknown) => {
           zurueck();
-          invalidiere();
+          void invalidiere();
           if (mein !== lauf.current) return;
-          setStand({ schritt: s, text, fehler: fehlerText(e), laeuft: false, richtung: 'vor' });
+          setStand({
+            vorgang: { art: 'schritt', schritt: s },
+            text,
+            fehler: fehlerText(e),
+            laeuft: false,
+            richtung: 'vor',
+          });
         },
       );
     },
     [stoppeUhr, wendeAn, speichere, invalidiere],
   );
 
+  const zeigeEntlassung = useCallback(
+    (eid: number, name: string) => {
+      const mein = ++lauf.current;
+      stoppeUhr();
+      ordneNachLaden();
+      setStand({
+        vorgang: { art: 'entlassung', eid, name },
+        text: `${name} entlassen`,
+        fehler: null,
+        laeuft: false,
+        richtung: 'vor',
+      });
+      uhr.current = setTimeout(() => {
+        if (mein === lauf.current) setStand(null);
+      }, QUITTUNG_MS);
+    },
+    [stoppeUhr, ordneNachLaden],
+  );
+
+  const nimmEntlassungZurueck = useCallback(
+    (alt: Stand, eid: number, name: string) => {
+      const mein = ++lauf.current;
+      stoppeUhr();
+      setStand({ ...alt, laeuft: true, fehler: null, richtung: 'zurueck' });
+      nimmEinheitEntlassungZurueck(einsatzId, eid).then(
+        ({ ausgelassen }) => {
+          ordneNachLaden();
+          if (mein !== lauf.current) return;
+          if (ausgelassen.length === 0) {
+            setStand(null);
+            return;
+          }
+          const ohne = ausgelassen.map((a) => `${a.bezeichnung} (${a.grund})`).join(', ');
+          setStand({
+            ...alt,
+            text: `${name} wieder im Einsatz, ohne ${ohne}`,
+            laeuft: false,
+            fehler: null,
+            richtung: 'zurueck',
+            endgueltig: true,
+          });
+        },
+        (e: unknown) => {
+          void invalidiere();
+          if (mein !== lauf.current) return;
+          setStand({ ...alt, laeuft: false, fehler: fehlerText(e), richtung: 'zurueck' });
+        },
+      );
+    },
+    [einsatzId, stoppeUhr, invalidiere, ordneNachLaden],
+  );
+
   const rueckgaengig = useCallback(() => {
-    if (!stand || stand.laeuft || (stand.fehler != null && stand.richtung === 'vor')) return;
+    if (!stand || stand.laeuft || stand.endgueltig) return;
+    if (stand.fehler != null && stand.richtung === 'vor') return;
+    if (stand.vorgang.art === 'entlassung') {
+      nimmEntlassungZurueck(stand, stand.vorgang.eid, stand.vorgang.name);
+      return;
+    }
     const mein = ++lauf.current;
     stoppeUhr();
-    const g = gegenschritt(stand.schritt);
+    const g = gegenschritt(stand.vorgang.schritt);
     const zurueck = wendeAn(g);
     const alt = stand;
     setStand({ ...alt, laeuft: true, fehler: null, richtung: 'zurueck' });
     sende(g, true).then(
       () => {
-        invalidiere();
+        void invalidiere();
         if (mein === lauf.current) setStand(null);
       },
       (e: unknown) => {
         zurueck();
-        invalidiere();
+        void invalidiere();
         if (mein !== lauf.current) return;
         setStand({
           ...alt,
@@ -200,7 +294,7 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
         });
       },
     );
-  }, [stand, stoppeUhr, wendeAn, sende, invalidiere]);
+  }, [stand, stoppeUhr, wendeAn, sende, invalidiere, nimmEntlassungZurueck]);
 
   const schliesse = useCallback(() => {
     lauf.current += 1;
@@ -211,20 +305,27 @@ export function useUmgliedern(einsatzId: number, namen: Namen): UmgliedernApi {
   const quittung = useMemo<Quittung | null>(
     () =>
       stand
-        ? { text: stand.text, fehler: stand.fehler, laeuft: stand.laeuft, richtung: stand.richtung }
+        ? {
+            text: stand.text,
+            fehler: stand.fehler,
+            laeuft: stand.laeuft,
+            richtung: stand.richtung,
+            ...(stand.endgueltig ? { endgueltig: true } : {}),
+          }
         : null,
     [stand],
   );
   return useMemo(
     () => ({
       fuehreAus,
+      zeigeEntlassung,
       quittung,
       rueckgaengig,
       schliesse,
       laeuft: quittung?.laeuft ?? false,
       version,
     }),
-    [fuehreAus, quittung, rueckgaengig, schliesse, version],
+    [fuehreAus, zeigeEntlassung, quittung, rueckgaengig, schliesse, version],
   );
 }
 

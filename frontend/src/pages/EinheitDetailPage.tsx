@@ -112,6 +112,7 @@ import QualiZeile from '../kraefte/arbeitsplatz/QualiZeile';
 import { useArbeitsplatzLage } from '../kraefte/arbeitsplatz/useArbeitsplatzLage';
 import { useArbeitsplatzPersonen } from '../kraefte/arbeitsplatz/useArbeitsplatzPersonen';
 import '../kraefte/arbeitsplatz/arbeitsplatz.css';
+import EinheitEntlassen, { type TafelRueckkehr } from '../kraefte/tafel/EinheitEntlassen';
 
 /**
  * Vollseiten-Ansicht einer Einheit (LFH-339, seit LLH-1036 Spec `einheit-ansicht`): eigene Route,
@@ -489,8 +490,8 @@ function EinheitAnsicht({
   // Zurück zur Tafel (LLH-2542; vorher die Gliederung): die Einheit ist aufgelöst und steht nur
   // noch im Block „Aufgelöst“ (LLH-1079), oder sie ist gelöscht (ohne Spur aufgelöst oder storniert,
   // LLH-1881). Aus dem Cache fällt sie sofort, sonst zeigte die Tafel sie bis zum Neuladen noch.
-  const zurTafelOhneEinheit = () => {
-    void navigate(kraefteuebersichtPfad(einsatzId));
+  const zurTafelOhneEinheit = (rueckkehr?: TafelRueckkehr) => {
+    void navigate(kraefteuebersichtPfad(einsatzId), rueckkehr ? { state: rueckkehr } : undefined);
     qc.setQueryData<Einheit[]>(einsatzKeys.einheiten(einsatzId), (alt) =>
       alt?.filter((x) => x.id !== einheitId),
     );
@@ -498,19 +499,19 @@ function EinheitAnsicht({
   };
   const aufloesen = useMutation({
     mutationFn: () => loeseEinheitAuf(einsatzId, einheitId),
-    onSuccess: zurTafelOhneEinheit,
+    onSuccess: () => zurTafelOhneEinheit(),
   });
   // Derselbe Weg aus der Knopfzeile unter den Reitern (LLH-2542): eigener Zustand, damit eine
   // Ablehnung an ihrem Knopf steht und nicht zugleich im Paneel der Angaben.
   const aufloesenFuss = useMutation({
     mutationFn: () => loeseEinheitAuf(einsatzId, einheitId),
-    onSuccess: zurTafelOhneEinheit,
+    onSuccess: () => zurTafelOhneEinheit(),
   });
   // Storno einer Fehlanlage (LLH-1881): nur ohne Spur, sonst nennt der Server den Grund (422), der
   // im Paneel steht.
   const stornieren = useMutation({
     mutationFn: () => storniereEinheit(einsatzId, einheitId),
-    onSuccess: zurTafelOhneEinheit,
+    onSuccess: () => zurTafelOhneEinheit(),
   });
 
   // Storno einer Fehlübernahme (LLH-1388, D7): danach ins Board mit der hervorgehobenen Karte, wo
@@ -615,6 +616,7 @@ function EinheitAnsicht({
     [einheiten, einheitId],
   );
   const [bilden, setBilden] = useState<'neu' | 'unter' | null>(null);
+  const [entlassenOffen, setEntlassenOffen] = useState(false);
   const [disponieren, setDisponieren] = useState(false);
 
   // „Ablösen“ und der Ausweg der Dienstzeit (LLH-2501): die laufenden Schichten aus demselben
@@ -959,6 +961,11 @@ function EinheitAnsicht({
               )}
               <AbloesenKnopf abloesen={abloesen} />
               {rechte.canEditEinheit && (
+                <Button onClick={() => setEntlassenOffen(true)}>
+                  Entlassen
+                </Button>
+              )}
+              {rechte.canEditEinheit && (
                 <Popconfirm
                   title="Einheit auflösen?"
                   description="Mitglieder werden frei, Unter-Einheiten rücken eine Ebene hoch, gekoppelte Geräte enden."
@@ -975,6 +982,15 @@ function EinheitAnsicht({
                 <Button onClick={() => void navigate(zurTafel)}>Zur Tafel</Button>
               )}
             </div>
+            <EinheitEntlassen
+              einsatzId={einsatzId}
+              einheit={entlassenOffen ? { id: einheitId, name: aktuell.name } : null}
+              onSchliessen={() => setEntlassenOffen(false)}
+              onEntlassen={(eid, name) => {
+                setEntlassenOffen(false);
+                zurTafelOhneEinheit({ einheitEntlassen: { eid, name } });
+              }}
+            />
             {aufloesenFuss.isError && (
               <ZeilenFehler fehler={aufloesenFuss.error} fallback="Auflösen fehlgeschlagen" />
             )}

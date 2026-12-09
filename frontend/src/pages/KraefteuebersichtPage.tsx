@@ -9,8 +9,8 @@ import {
 } from '../einsatz/modulRegistry';
 import { Breadcrumb, Button, theme } from 'antd';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   einheitDetailPfad,
@@ -121,6 +121,7 @@ import { baueTafel, ohneBelegt } from '../kraefte/tafel/tafelKern';
 import KraefteTafel, { type TafelKontext } from '../kraefte/tafel/KraefteTafel';
 import QuittungsZeile from '../kraefte/tafel/QuittungsZeile';
 import { useTafelUmgliedern } from '../kraefte/tafel/useTafelUmgliedern';
+import type { TafelRueckkehr } from '../kraefte/tafel/EinheitEntlassen';
 import type { MenueEintrag } from '../components/MenueAusloeser';
 import PersonalDisponierenModal from '../kraefte/PersonalDisponierenModal';
 import EinheitBildenDialog from '../kraefte/EinheitBildenDialog';
@@ -747,6 +748,21 @@ export default function KraefteuebersichtPage() {
     onAnsehen: zeigeBlick,
   });
   const { kartenEintraege, onKarte: onKarteUmgliedern } = umgliedern;
+  // Entlassen im Arbeitsplatz der Einheit (LLH-2541, E1): die Seite kommt mit der Einheit im
+  // Navigationszustand zurück, die Quittung mit Rückgängig steht dann hier über der Tafel.
+  const location = useLocation();
+  const ausArbeitsplatz = (location.state as TafelRueckkehr | null)?.einheitEntlassen;
+  const rueckkehrErledigt = useRef<string | null>(null);
+  const { zeigeEntlassung } = umgliedern.api;
+  useEffect(() => {
+    if (!ausArbeitsplatz || rueckkehrErledigt.current === location.key) return;
+    rueckkehrErledigt.current = location.key;
+    zeigeEntlassung(ausArbeitsplatz.eid, ausArbeitsplatz.name);
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    );
+  }, [ausArbeitsplatz, location, navigate, zeigeEntlassung]);
   const tafelUmgliedern = useMemo<TafelKontext['umgliedern']>(
     () =>
       frei.personal === true
