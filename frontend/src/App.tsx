@@ -400,14 +400,15 @@ export const appRouten = createRoutesFromElements(
                 <Route path="aufnahme" element={<GeraetAufnahme />} />
                 <Route path="uhs/:uhsId" element={<GeraetUhs />} />
                 <Route path="stelle" element={<GeraetStelle />} />
-                {/* Reiter „Material“ (LLH-2536): Liste und je Posten Zählseite oder Status. */}
-                <Route path="material" element={<GeraetMaterialRahmen />}>
-                  <Route
-                    index
-                    element={<GeraetMaterialPage kopfAktion={<NachschubMeldenKnopf />} />}
-                  />
-                  <Route path=":emId" element={<MaterialPostenPage />} />
-                </Route>
+              </Route>
+              {/* Reiter „Material“ (LLH-2536): Liste und je Posten Zählseite oder Status, an den
+                  UHS-Geräten und seit LLH-2555 am Bereitstellungsraum. */}
+              <Route path="material" element={<GeraetMaterialRahmen />}>
+                <Route
+                  index
+                  element={<GeraetMaterialPage kopfAktion={<NachschubMeldenKnopf />} />}
+                />
+                <Route path=":emId" element={<MaterialPostenPage />} />
               </Route>
               {/* Betreuungsstelle (LFH-1041); jede andere Ansicht landet auf ihrer Startseite. */}
               <Route element={<GeraetBetreuungRahmen />}>

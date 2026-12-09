@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, App, Button, Flex, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { ladeBr } from '../../api/einsatzBereitstellungsraum';
 import { gibMaterialWeiter, listEinsatzMaterial } from '../../api/einsatzMaterial';
@@ -16,7 +16,7 @@ import { SeitenLeer } from '../../components/SeitenZustand';
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import { Augenbraue, Paneel, monoStil, schriftStil, useRollen } from '../../components/instrument';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
-import { geraetBrPfad, parseRouteId } from '../../routing/deeplinks';
+import { geraetBrPfad, geraetMaterialPfad, parseRouteId } from '../../routing/deeplinks';
 import { zaehltasteStil, zaehltastenAbstand } from '../../verpflegung/zaehltasteStil';
 import { useViewport } from '../../components/useViewport';
 import {
@@ -26,6 +26,17 @@ import {
   weitergebbar,
   type WeitergabeZiel,
 } from './weitergebenKern';
+
+/** Zustand des Verlaufseintrags, wenn „Weitergeben“ aus dem Reiter „Material“ kommt (LLH-2555). */
+export const AUS_DEM_REITER = { von: 'material' } as const;
+
+function istAusDemReiter(zustand: unknown): boolean {
+  return (
+    typeof zustand === 'object' &&
+    zustand !== null &&
+    (zustand as { von?: unknown }).von === AUS_DEM_REITER.von
+  );
+}
 
 /**
  * „Weitergeben“ am BR-Tablet (LLH-2537, Entwurf LLH-2298, Board „BR-Tablet: an Einheit
@@ -47,8 +58,15 @@ export default function MaterialWeitergebenSeite() {
   const { konventionen } = useAnzeigeKonventionen();
   const ohneVerbindung = useOhneVerbindung();
   const { istSchmal } = useViewport();
-  // Zurück auf den eigenen Raum (Board: „‹ Raum“), dort steht das Material.
-  const raumPfad = geraetBrPfad(einsatzId, brId ?? 0);
+  // Zurück, woher man kam: auf den eigenen Raum (Board: „‹ Raum“, dort steht das Material) oder,
+  // aus dem Reiter „Material“ (LLH-2555, `WeitergebenKnopf` legt die Herkunft in den Zustand des
+  // Verlaufseintrags), auf dessen Liste. Dorthin auch nach dem Weitergeben: die ganze Menge
+  // verlässt den Raum, die Seite des Postens gäbe es dann nicht mehr.
+  const ausDemReiter = istAusDemReiter(useLocation().state);
+  const rueckPfad = ausDemReiter
+    ? geraetMaterialPfad(einsatzId)
+    : geraetBrPfad(einsatzId, brId ?? 0);
+  const rueckwegName = ausDemReiter ? 'Material' : 'Raum';
 
   const materialQuery = useQuery({
     queryKey: einsatzKeys.material(einsatzId),
@@ -84,12 +102,12 @@ export default function MaterialWeitergebenSeite() {
           ? qc.invalidateQueries({ queryKey: einsatzKeys.brDetail(einsatzId, brId) })
           : null,
       ]);
-      void navigate(raumPfad);
+      void navigate(rueckPfad);
     },
   });
 
   const titel = posten ? `${posten.bezeichnung} weitergeben` : 'Weitergeben';
-  const ortspfad = <ListenRueckweg to={raumPfad}>Raum</ListenRueckweg>;
+  const ortspfad = <ListenRueckweg to={rueckPfad}>{rueckwegName}</ListenRueckweg>;
 
   if (materialQuery.isLoading) {
     return (
@@ -261,7 +279,7 @@ export default function MaterialWeitergebenSeite() {
       dataUpdatedAt={materialQuery.dataUpdatedAt}
       fuss={
         <Flex justify="flex-end" gap={abstand}>
-          <Button size="large" onClick={() => void navigate(raumPfad)}>
+          <Button size="large" onClick={() => void navigate(rueckPfad)}>
             Abbrechen
           </Button>
           <Button

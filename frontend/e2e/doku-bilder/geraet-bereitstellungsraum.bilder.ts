@@ -36,6 +36,8 @@ import {
  *   melden.png    frontend/src/geraet/GeraetMeldungenPage.tsx, frontend/src/geraet/GeraetMeldungen.tsx
  *   material.png  frontend/src/pages/bereitstellungsraum/BrDetailPage.tsx (Sektion „Material“,
  *                 Gerätezweig), frontend/src/kraefte/MaterialAmOrt.tsx (nur lesen)
+ *   material-reiter.png frontend/src/geraet/material/GeraetMaterialPage.tsx (Reiter „Material“,
+ *                 LLH-2555), frontend/src/geraet/GeraeteLayout.tsx (Navigation)
  *
  * Demo-Lücke (LLH-1252): im Demo-Einsatz liegt kein Material an einem Bereitstellungsraum. Der
  * letzte Test legt als Einsatzleitung zwei Posten an den Raum, einen davon defekt, und gibt von den
@@ -80,7 +82,7 @@ async function raumTablet(page: Page, browser: Browser) {
   await geraet.getByRole('button', { name: 'Gerät koppeln' }).click();
   await expect(geraet).toHaveURL(new RegExp(`/geraet/${demo.id}/br/${br}$`));
   const nav = geraet.getByRole('navigation', { name: 'Gerätenavigation' });
-  await expect(nav.getByRole('link')).toHaveText(['Raum', 'Melden']);
+  await expect(nav.getByRole('link')).toHaveText(['Raum', 'Material', 'Melden']);
   return { kontext, geraet, nav, einsatzId: demo.id, brId: br };
 }
 
@@ -228,6 +230,38 @@ test.describe(KAPITEL, () => {
       await material.scrollIntoViewIfNeeded();
       await geraet.mouse.move(0, 0);
       await fotografiere(material, KAPITEL, 'material');
+    } finally {
+      await kontext.close();
+    }
+  });
+
+  // Läuft nach „Material des Raums ansehen“: Feldbetten und Flutlichtstrahler liegen schon im Raum.
+  test('Material im Reiter entnehmen', async ({ page, browser }) => {
+    const { kontext, geraet, nav, einsatzId, brId } = await raumTablet(page, browser);
+    try {
+      const basis = `/api/incidents/${einsatzId}/material`;
+      const liste = (await (await page.request.get(basis)).json()) as {
+        bezeichnung: string;
+        br_id: number | null;
+      }[];
+      if (!liste.some((m) => m.bezeichnung === 'Sandsäcke' && m.br_id === brId)) {
+        const saecke = await fuelle<{ id: number }>(page, 'post', basis, {
+          adhoc: { bezeichnung: 'Sandsäcke', kategorie: 'Hochwasserschutz' },
+          menge: 200,
+          art: 'verbrauchsgut',
+          br_id: brId,
+        });
+        await fuelle(page, 'post', `${basis}/${saecke.id}/movements`, {
+          kind: 'issue',
+          quantity: 60,
+        });
+      }
+      await nav.getByRole('link', { name: 'Material' }).click();
+      await expect(geraet.getByRole('heading', { level: 1, name: 'Material' })).toBeVisible();
+      await expect(geraet.getByRole('button', { name: 'Entnehmen: Sandsäcke' })).toBeVisible();
+      await expect(geraet.getByText('140 von 200')).toBeVisible();
+      await geraet.mouse.move(0, 0);
+      await fotografiere(geraet, KAPITEL, 'material-reiter');
     } finally {
       await kontext.close();
     }

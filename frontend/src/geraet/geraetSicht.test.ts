@@ -44,10 +44,10 @@ describe('geraetDarf', () => {
     });
   });
 
-  describe('material-feld (LLH-2536): die UHS-Geräte buchen Material der eigenen UHS', () => {
+  describe('material-feld (LLH-2536, LLH-2555): UHS-Geräte und BR buchen am eigenen Ort', () => {
     it.each(ANSICHTEN)('Ansicht %s', (ansicht) => {
       expect(geraetDarf(geraet(ansicht), 'material-feld')).toBe(
-        ansicht === 'uhs-tablet' || ansicht === 'uhs-laptop',
+        ansicht === 'uhs-tablet' || ansicht === 'uhs-laptop' || ansicht === 'bereitstellungsraum',
       );
     });
   });

@@ -131,12 +131,17 @@ export function GeraetUhsRahmen() {
 }
 
 /**
- * Reiter „Material“ (LLH-2536): nur die Ansichten, die Material am eigenen Ort buchen
- * (`material-feld`, UHS-Tablet und UHS-Laptop); jede andere landet auf ihrer Startseite.
+ * Reiter „Material“ (LLH-2536, LLH-2555): nur die Ansichten, die Material am eigenen Ort buchen
+ * (`material-feld`: UHS-Tablet, UHS-Laptop, Bereitstellungsraum), und nur mit gebundener Stelle;
+ * jede andere landet auf ihrer Startseite.
  */
 export function GeraetMaterialRahmen() {
   const { geraet } = useAuth();
-  if (!geraet || geraet.uhs_id == null || !geraetDarf(geraet, 'material-feld')) {
+  if (
+    !geraet ||
+    (geraet.uhs_id ?? geraet.stelle_id) == null ||
+    !geraetDarf(geraet, 'material-feld')
+  ) {
     return <GeraetStart />;
   }
   return <Outlet />;
@@ -344,15 +349,24 @@ function BetreuungNavigationsziele({ eid }: { eid: number }) {
   );
 }
 
-/** Ziele des Bereitstellungsraums (LFH-1042): der eigene Raum und Melden, wie beim Abschnittsgerät. */
+/** Ziele des Bereitstellungsraums (LFH-1042): Raum, Material (LLH-2555) und Melden. */
 function BrNavigationsziele({ geraet }: { geraet: GeraetAnzeige }) {
   const eid = geraet.einsatz_id;
   return (
     <>
       {geraet.stelle_id != null && (
-        <NavZiel zu={geraetBrPfad(eid, geraet.stelle_id)} Icon={IconLagerhalle}>
-          Raum
-        </NavZiel>
+        <>
+          <NavZiel zu={geraetBrPfad(eid, geraet.stelle_id)} Icon={IconLagerhalle}>
+            Raum
+          </NavZiel>
+          {/* LLH-2555: Reiter „Material“ wie am UHS-Gerät; ohne `end`, Zählseite und
+              Gerätestatus liegen darunter. */}
+          {geraetDarf(geraet, 'material-feld') && (
+            <NavZiel zu={geraetMaterialPfad(eid)} Icon={IconKistenstapel}>
+              Material
+            </NavZiel>
+          )}
+        </>
       )}
       <NavZiel zu={geraetMeldungenPfad(eid)} Icon={IconPapierflieger}>
         Melden

@@ -1,4 +1,4 @@
-import { Breadcrumb, Spin } from 'antd';
+import { Breadcrumb, Flex, Spin } from 'antd';
 import { useParams } from 'react-router';
 import { angehaltenOhneStand } from '../../api/abrufZustand';
 import { useAuth } from '../../auth/AuthContext';
@@ -10,13 +10,15 @@ import MaterialGeraetStatus from './MaterialGeraetStatus';
 import MaterialZaehlSeite from './MaterialZaehlSeite';
 import { AusfallMeldenKnopf, NachschubMeldenKnopf } from './NachschubMelden';
 import { useMaterialDerStelle } from './useMaterialDerStelle';
+import { WeitergebenKnopf } from './WeitergebenKnopf';
 
 /**
  * Ein Posten im Reiter „Material“ (LLH-2536): ein Verbrauchsgut öffnet die Zählseite, ein Gerät
  * die Statuswahl. Der Posten kommt aus derselben Liste wie der Reiter (`useMaterialDerStelle`):
  * ohne Netz steht er aus dem Stand des Geräts da, und ein Posten, der nicht (mehr) an der eigenen
  * Stelle liegt, ist „nicht gefunden“ mit dem Weg zurück zur Liste. Im Kopf „Nachschub melden“
- * bzw. am Gerät „Ausfall melden“ (LLH-2538; die Knöpfe blenden sich ohne Fähigkeit selbst aus).
+ * bzw. am Gerät „Ausfall melden“ (LLH-2538), am BR-Tablet davor „Weitergeben“ (LLH-2555); die
+ * Knöpfe blenden sich ohne Fähigkeit selbst aus.
  */
 export default function MaterialPostenPage() {
   const { geraet } = useAuth();
@@ -41,14 +43,24 @@ export default function MaterialPostenPage() {
         key={em.id}
         em={em}
         breadcrumb={ortspfad(em.bezeichnung)}
-        kopfAktion={<NachschubMeldenKnopf />}
+        kopfAktion={
+          <Flex gap="small" wrap>
+            <WeitergebenKnopf em={em} />
+            <NachschubMeldenKnopf />
+          </Flex>
+        }
       />
     ) : (
       <MaterialGeraetStatus
         key={em.id}
         em={em}
         breadcrumb={ortspfad(em.bezeichnung)}
-        kopfAktion={<AusfallMeldenKnopf materialId={em.id} />}
+        kopfAktion={
+          <Flex gap="small" wrap>
+            <WeitergebenKnopf em={em} />
+            <AusfallMeldenKnopf materialId={em.id} />
+          </Flex>
+        }
       />
     );
   }
