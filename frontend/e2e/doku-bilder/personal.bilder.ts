@@ -1,5 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
+import { request } from '@playwright/test';
 import { offeneAuswahl, stehendeAuswahl, waehleStehend } from '../auswahl-kern';
+import { kontoAnlegen } from '../konto-anlegen';
 import { personenMitEinteilung } from '../personen-kern';
 import {
   anmelden,
@@ -18,11 +20,12 @@ import {
  *
  * Gezeigte Ansichten — wer sie umbaut, erzeugt die Bilder neu
  * (`pnpm doku:bilder --grep personal`, Mitänderungsregel in `docs/anwender/AGENTS.md`):
- *   personal.png         frontend/src/pages/PersonalPage.tsx, frontend/src/components/Datensicht.tsx,
+ *   personal.png         frontend/src/kraefte/personen/PersonenAnsicht.tsx (Ansicht „Personen“ der Seite
+ *                        „Kräfte“), frontend/src/components/Datensicht.tsx,
  *                        frontend/src/kraefte/EinsatzfunktionZelle.tsx, frontend/src/kraefte/EinheitAngabe.tsx,
  *                        frontend/src/kraefte/FahrzeugAngabe.tsx, frontend/src/kraefte/PositionAngabe.tsx,
  *                        frontend/src/kraefte/einteilungKern.ts (Gruppen nach Einheit)
- *   einteilen.png        frontend/src/pages/PersonalPage.tsx (Tabelle), frontend/src/kraefte/EinheitAngabe.tsx,
+ *   einteilen.png        frontend/src/kraefte/personen/PersonenAnsicht.tsx (Tabelle), frontend/src/kraefte/EinheitAngabe.tsx,
  *                        frontend/src/components/InlineAngabe.tsx
  *   personal-disponieren.png frontend/src/kraefte/PersonalDisponierenModal.tsx,
  *                        frontend/src/kraefte/SammelGruende.tsx
@@ -35,7 +38,9 @@ import {
  * Demo-Lücke (D3): die Demo-Daten tragen keine Ereignisse der Kräfte-Zeitachse. Die Spec trägt
  * Alarmierung und Eintreffen der Rettungsstaffel nach (gilt für ihre vier Personen) und für
  * Lena Beispiel Eintreffen und Entlassung, damit „Einsatzdauer“ und „Ruhe“ etwas zeigen. Für
- * den Block „Entlassen“ disponiert sie eine Ad-hoc-Kraft und entlässt sie (LLH-1079). Für den
+ * den Block „Entlassen“ disponiert sie eine Ad-hoc-Kraft und entlässt sie (LLH-1079), angemeldet
+ * als zweites Konto: wer selbst entlässt, sieht zehn Minuten lang „Rückgängig“ statt „Erneut
+ * disponieren“, und der Block steht aufgeklappt (LLH-2325). Für den
  * Dialog „Personal disponieren“ legt sie drei Stamm-Personen an, die noch nicht im Einsatz sind
  * (LLH-1100): die Demo-Personen sind alle disponiert. Anna Probe bekommt die Einsatzfunktion
  * „Sprechfunker“, damit die Spalte „Funktion“ beide Angaben zeigt (LLH-1067). Für die Gruppe
@@ -123,7 +128,24 @@ test.describe(KAPITEL, () => {
       const weg = await fuelle<Person>(api, 'post', `/api/incidents/${demo.id}/personnel`, {
         adhoc: { name: 'Paul Muster', funktion: 'Sanitäter' },
       });
-      await fuelle(api, 'post', `/api/incidents/${demo.id}/personnel/${weg.id}/stand-down`);
+      const dora = await kontoAnlegen(api, {
+        anzeigename: 'Dora Dienst',
+        benutzername: 'd.dienst',
+        passwort: 'doku-passwort-123',
+      });
+      await fuelle(api, 'put', `/api/incidents/${demo.id}/members/${dora.id}`, {
+        einsatz_rolle: 'einsatzleitung',
+      });
+      const zweites = await request.newContext({ baseURL: test.info().project.use.baseURL });
+      try {
+        const login = await zweites.post('/api/auth/login', {
+          data: { benutzername: 'd.dienst', passwort: 'doku-passwort-123' },
+        });
+        expect(login.ok(), `Anmeldung d.dienst: ${login.status()}`).toBe(true);
+        await fuelle(zweites, 'post', `/api/incidents/${demo.id}/personnel/${weg.id}/stand-down`);
+      } finally {
+        await zweites.dispose();
+      }
       await fuelle(api, 'post', `/api/incidents/${demo.id}/personnel`, {
         adhoc: { name: OHNE_EINHEIT, funktion: 'Helfer' },
       });

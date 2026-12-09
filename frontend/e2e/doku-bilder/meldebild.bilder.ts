@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
 import { kartenMenue } from '../meldebild-kern';
 import { waehleImMenue } from '../menue-kern';
@@ -13,6 +13,7 @@ import {
   test,
   uhrAnhalten,
 } from './kern';
+import { KONTEXTE } from './kontexte';
 
 /**
  * Bilder des Kapitels „Kräfte und Kräfte-Zeitachse“ (`docs/anwender/kapitel/meldebild.md`).
@@ -22,12 +23,15 @@ import {
  *   meldebild.png             frontend/src/pages/KraefteuebersichtPage.tsx,
  *                             frontend/src/kraefte/tafel/ (Fragezeile, Tafel)
  *   meldebild-frage.png       frontend/src/kraefte/tafel/ (Frage „Wer ist frei“ gewählt)
+ *   meldebild-tablet.png      frontend/src/kraefte/tafel/Fragezeile.tsx (Tablet-Form: drei Felder),
+ *                             frontend/src/kraefte/tafel/Seitenmarke.tsx, tafel.css (Scroll-Snap),
+ *                             frontend/src/kraefte/useTabletForm.ts (Tablet, Dichte „Handschuh“)
  *   meldebild-erwartet.png    frontend/src/kraefte/tafel/KraefteTafel.tsx (zugesagte
  *                             Betreuungsgruppe der Demo-Daten in „Ohne Abschnitt“, LLH-2295)
  *   kraefteverlauf.png        frontend/src/kraefte/verlauf/Kraefteverlauf.tsx (Diagramm)
  *   meldebild-seitenblick.png frontend/src/kraefte/meldebild/EinheitSeitenblick.tsx,
  *                             frontend/src/kraefte/KraeftebaumZelle.tsx
- *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (in EinheitDetailPage.tsx)
+ *   zeitachse.png             frontend/src/kraefte/KraftZeitachse.tsx (Reiter „Zeitachse“ in EinheitDetailPage.tsx)
  *   zeitachse-nachtragen.png  frontend/src/kraefte/KraftZeitachse.tsx (Dialog „Nachtragen“)
  *   zeitachse-berichtigen.png frontend/src/kraefte/KraftZeitachse.tsx (Dialog „Zeit berichtigen“)
  *
@@ -64,6 +68,15 @@ async function einheitNamens(api: APIRequestContext, einsatzId: number, name: st
   const einheit = ((await antwort.json()) as Einheit[]).find((e) => e.name === name);
   expect(einheit, `Einheit „${name}“ im Demo-Einsatz`).toBeDefined();
   return einheit!;
+}
+
+/**
+ * Tablet in der Bediendichte „Handschuh“ (LLH-2544): Viewport des Tablets und die gespeicherte Wahl
+ * des Geräts, gesetzt vor jedem Laden. Vor dem ersten `goto` aufrufen.
+ */
+async function alsTabletMitHandschuh(page: Page) {
+  await page.setViewportSize(KONTEXTE.tablet);
+  await page.addInitScript(() => localStorage.setItem('lifeline-hub.dichte', 'handschuh'));
 }
 
 test.describe(KAPITEL, () => {
@@ -140,6 +153,23 @@ test.describe(KAPITEL, () => {
     await fotografiere(fenster, KAPITEL, 'meldebild-seitenblick');
   });
 
+  test('Tafel am Tablet in der Bediendichte „Handschuh“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await alsTabletMitHandschuh(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+    const tafel = page.locator('[data-lfh="kraefte-tafel"]');
+    await expect(tafel.getByText('Rettungsstaffel').first()).toBeVisible();
+    // Tablet-Form: drei Felder in der Fragezeile, je Spalte ein Strich unter der Tafel.
+    await expect(page.locator('[data-lfh="frage-weitere"]')).toBeVisible();
+    const striche = page.locator('[data-lfh="tafel-seitenmarke-strich"]');
+    await expect(striche.first()).toBeVisible();
+    await expect(striche).toHaveCount(await tafel.locator('[data-lfh="tafel-spalte"]').count());
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'meldebild-tablet');
+  });
+
   test('„Erwartet“ in der Spalte „Ohne Abschnitt“', async ({ page }) => {
     await anmelden(page);
     const demo = await demoEinsatz(page);
@@ -183,7 +213,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}?reiter=zeitachse`);
     const paneel = page.getByRole('region', { name: 'Zeitachse' });
     await expect(paneel.locator('[data-lfh="zeitachse-ereignis"]')).toHaveCount(3);
     await fotografiere(paneel, KAPITEL, 'zeitachse');
@@ -194,7 +224,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const betreuung = await einheitNamens(page.request, demo.id, 'Betreuungsgruppe');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten/${betreuung.id}`);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${betreuung.id}?reiter=zeitachse`);
     const paneel = page.getByRole('region', { name: 'Zeitachse' });
     await paneel.getByRole('button', { name: 'Nachtragen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Zeitachse nachtragen: Betreuungsgruppe' });
@@ -210,7 +240,7 @@ test.describe(KAPITEL, () => {
     const demo = await demoEinsatz(page);
     const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
     await uhrAnhalten(page);
-    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}?reiter=zeitachse`);
     const paneel = page.getByRole('region', { name: 'Zeitachse' });
     await paneel.getByRole('button', { name: /^Eintreffen .* Zeit berichtigen$/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Zeit berichtigen: Rettungsstaffel' });

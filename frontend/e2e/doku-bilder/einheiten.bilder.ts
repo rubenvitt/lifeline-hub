@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { waehleIn } from '../auswahl-kern';
 import {
   anmelden,
@@ -10,6 +10,7 @@ import {
   test,
   uhrAnhalten,
 } from './kern';
+import { KONTEXTE } from './kontexte';
 
 /**
  * Bilder des Kapitels „Einheiten“ (`docs/anwender/kapitel/einheiten.md`).
@@ -20,6 +21,9 @@ import {
  *                       frontend/src/kraefte/arbeitsplatz/ArbeitsplatzGliederung.tsx,
  *                       EinheitFelder.tsx, PersonenPool.tsx, QualiZeile.tsx, arbeitsplatz.css;
  *                       Reiter „Besatzung“ mit frontend/src/pages/einheit/FahrzeugeBesatzung.tsx)
+ *   arbeitsplatz-tablet.png  frontend/src/pages/EinheitDetailPage.tsx (Tablet-Form, Blatt „Personen“
+ *                       nach „→ Rettungsstaffel“ mit „Zugeordnet: …“; frontend/src/kraefte/useTabletForm.ts,
+ *                       kraefte/arbeitsplatz/PersonenPool.tsx; Tablet, Dichte „Handschuh“)
  *   einheit-bilden.png  frontend/src/kraefte/EinheitBildenDialog.tsx (Dialog „Einheit bilden“ aus
  *                       dem Kopf von pages/KraefteuebersichtPage.tsx, mit den Feldern „Vorlage“
  *                       und „Abschnitt“, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx)
@@ -42,7 +46,8 @@ import {
  * Einheitsführerin der Rettungsstaffel. Unterstellung und Besatzung tragen die Demo-Daten
  * (LLH-1230); die Spec gibt die vierte Kraft der Staffel aus dem RTW frei, damit sie unter „Ohne
  * Fahrzeug“ steht (LLH-1036 Teil II), und legt die freie Kraft „Mia Beispiel“ an, damit der
- * Arbeitsplatz rechts eine Person mit „→ Rettungsstaffel“ zeigt. Für den Block „Aufgelöst“ bildet sie eine Einheit, gibt ihr eine
+ * Arbeitsplatz rechts eine Person mit „→ Rettungsstaffel“ zeigt; der letzte Test legt dazu „Jonas
+ * Probe“ an und ordnet ihn am Tablet der Staffel zu. Für den Block „Aufgelöst“ bildet sie eine Einheit, gibt ihr eine
  * Alarmierung (eine Spur, sonst löschte das Auflösen sie ganz) und löst sie auf (LLH-1079).
  * Die Vorschau zeigt die Demo-Vorlage „Sanitätszug Musterstadt“ gegen den Demo-Einsatz, in dem
  * ihre Kräfte schon den gleichnamigen Einheiten angehören: die Zeilen tragen „in «…»“ und
@@ -69,6 +74,15 @@ async function einheitNamens(api: APIRequestContext, einsatzId: number, name: st
   const einheit = ((await antwort.json()) as Einheit[]).find((e) => e.name === name);
   expect(einheit, `Einheit „${name}“ im Demo-Einsatz`).toBeDefined();
   return einheit!;
+}
+
+/**
+ * Tablet in der Bediendichte „Handschuh“ (LLH-2544): Viewport des Tablets und die gespeicherte Wahl
+ * des Geräts, gesetzt vor jedem Laden. Vor dem ersten `goto` aufrufen.
+ */
+async function alsTabletMitHandschuh(page: Page) {
+  await page.setViewportSize(KONTEXTE.tablet);
+  await page.addInitScript(() => localStorage.setItem('lifeline-hub.dichte', 'handschuh'));
 }
 
 test.describe(KAPITEL, () => {
@@ -245,5 +259,35 @@ test.describe(KAPITEL, () => {
     ).toBeVisible();
     await page.mouse.move(0, 0);
     await fotografiere(block, KAPITEL, 'aufgeloest');
+  });
+  // Zuletzt: Anlegen und Zuordnen ändern die Staffel, die Bilder davor zeigen sie ohne Jonas Probe.
+  test('Arbeitsplatz am Tablet mit Blatt „Personen“', async ({ page }) => {
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    const rettung = await einheitNamens(page.request, demo.id, 'Rettungsstaffel');
+    // Erst hier: eine zweite freie Kraft verlängerte die Spalte „Personen“ der Bilder davor.
+    await fuelle(page, 'post', `/api/incidents/${demo.id}/personnel`, {
+      adhoc: { name: 'Jonas Probe' },
+    });
+    await alsTabletMitHandschuh(page);
+    await uhrAnhalten(page);
+    await page.goto(`/einsaetze/${demo.id}/einheiten/${rettung.id}`);
+    const arbeitsplatz = page.locator('[data-lfh="einheit-arbeitsplatz"][data-form="tablet"]');
+    await expect(
+      arbeitsplatz
+        .getByRole('region', { name: 'Fahrzeuge und Besatzung' })
+        .getByRole('group', { name: 'Fahrzeug Musterstadt 83-1' }),
+    ).toBeVisible();
+    await arbeitsplatz.getByRole('button', { name: /^Personen · \d+ frei$/ }).click();
+    const blatt = page.getByRole('dialog').filter({
+      has: page.locator('[data-lfh="arbeitsplatz-blatt-personen"]'),
+    });
+    await blatt.getByRole('button', { name: 'Jonas Probe nach Rettungsstaffel' }).click();
+    await expect(blatt.getByText('Zugeordnet: Jonas Probe → Rettungsstaffel')).toBeVisible();
+    await expect(
+      blatt.getByRole('button', { name: 'Mia Beispiel nach Rettungsstaffel' }),
+    ).toBeVisible();
+    await page.mouse.move(0, 0);
+    await fotografiere(page, KAPITEL, 'arbeitsplatz-tablet');
   });
 });
