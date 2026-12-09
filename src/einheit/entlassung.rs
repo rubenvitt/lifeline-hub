@@ -880,8 +880,8 @@ pub async fn zuruecknehmen_tx(
 
     for (betroffen, bezeichnung, grund) in [
         (v.br, "Bereitstellungsraum", "bleibt verlassen"),
-        (v.schicht, "Laufende Schicht", "bleibt beendet"),
-        (v.geraete, "Gekoppelte Geräte", "bleiben widerrufen"),
+        (v.schicht, "laufende Schicht", "bleibt beendet"),
+        (v.geraete, "gekoppelte Geräte", "bleiben widerrufen"),
         (v.skizze, "Fernmeldeskizze", "Bezüge bleiben gelöst"),
     ] {
         if betroffen {
