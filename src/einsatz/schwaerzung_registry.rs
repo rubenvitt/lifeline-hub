@@ -1425,6 +1425,27 @@ pub const TABELLEN: &[TabellenRegel] = &[
             retain("nachforderung_id", G_FK),
         ],
     },
+    // Entnahmen und Rücklagen eines Verbrauchsguts (LLH-2535): Mengen, Zeiten, Benutzer-FK; kein
+    // Freitext. Die Bezeichnung folgt der Regel von `einsatz_material`.
+    TabellenRegel {
+        tabelle: "einsatz_material_bewegung",
+        scoping: Scoping::EinsatzId,
+        zeilenfilter: None,
+        person_bezug: None,
+        spalten: &[
+            retain("id", G_PK),
+            retain("einsatz_id", G_SCOPE),
+            retain("einsatz_material_id", G_FK),
+            retain("art", G_ENUM),
+            retain("menge", G_ZAEHLER),
+            retain("ausgegeben_vorher", G_ZAEHLER),
+            retain("ausgegeben_nachher", G_ZAEHLER),
+            retain("erfasst_at", G_ZEIT),
+            retain("gebucht_at", G_ZEIT),
+            retain("gebucht_von", G_FK),
+            retain("client_id", G_IDEMPOTENZ),
+        ],
+    },
     TabellenRegel {
         tabelle: "einsatz_mitgliedschaft",
         scoping: Scoping::EinsatzId,

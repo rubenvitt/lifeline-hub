@@ -28,6 +28,7 @@ import { darfImEinsatzSchreiben, isEinsatzGesperrt } from '../einsatz/schreibrec
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { listeMaterial } from '../api/material';
 import {
+  bucheMaterialBewegung,
   updateDisposition,
   disponiereMaterial,
   listEinsatzMaterial,
@@ -39,6 +40,7 @@ import {
   setzeMaterialStatus,
   storniereDisposition,
   verknuepfeNachforderung,
+  type MaterialBewegungEingabe,
   type MaterialOrtPatch,
   type MaterialPatch,
 } from '../api/einsatzMaterial';
@@ -440,16 +442,11 @@ function MaterialInhalt() {
     },
   });
   const ausgabeMutation = useMutation({
-    mutationFn: (v: {
-      emId: number;
-      name: string;
-      ausgegeben: number;
-      menge: number;
-      modus: AusgabeModus;
-    }) => updateDisposition(einsatzId, v.emId, { ausgegeben: v.ausgegeben }),
+    mutationFn: (v: { emId: number; name: string; bewegung: MaterialBewegungEingabe }) =>
+      bucheMaterialBewegung(einsatzId, v.emId, v.bewegung),
     onSuccess: (_, v) => {
       message.success(
-        `${v.name}: ${v.menge} ${v.modus === 'ausgeben' ? 'ausgegeben' : 'zurückgenommen'}`,
+        `${v.name}: ${v.bewegung.quantity} ${v.bewegung.kind === 'issue' ? 'ausgegeben' : 'zurückgenommen'}`,
       );
       void qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
       return invalidate();
@@ -1307,14 +1304,12 @@ function MaterialInhalt() {
         modus={ausgabeFuer?.modus ?? 'ausgeben'}
         laeuft={ausgabeMutation.isPending}
         speicherung={ausgabeMutation}
-        onSpeichern={(ausgegeben, menge) => {
-          if (!ausgabePosten || !ausgabeFuer) return Promise.resolve();
+        onSpeichern={(bewegung) => {
+          if (!ausgabePosten) return Promise.resolve();
           return ausgabeMutation.mutateAsync({
             emId: ausgabePosten.id,
             name: ausgabePosten.bezeichnung,
-            ausgegeben,
-            menge,
-            modus: ausgabeFuer.modus,
+            bewegung,
           });
         }}
         onSchliessen={() => setAusgabeFuer(null)}

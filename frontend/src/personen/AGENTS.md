@@ -119,6 +119,11 @@ Gilt für `frontend/src/personen/`, `pages/personen/`, `pages/PersonenPage.tsx` 
   Verbleib und UHS-Ein-/Austritt zur Erfassungszeit und EINEN ETB-Eintrag. Kurzeingabe `+kürzel`
   (`MASSNAHME_KUERZEL`) und `>entl` (`ENTLASSEN_KUERZEL`) in `personBefehl.ts`, Hinweiszeile aus
   derselben Quelle. „Versorgt von“ belegt den Fundort vor und bleibt als Sitzungswert stehen.
+- **Vermisst per Kurzeingabe** (LLH-2302): `>verm` (`VERMISST_KUERZEL` in `personBefehl.ts`) legt
+  mit `status: vermisst` über denselben POST wie „Vermisst melden“ an (Alarm am Server). Sichtung,
+  Anlass, Maßnahme, `>entl` und `@UHS` dazu sind Probleme (sonst 422), ohne jede Angabe zur Person
+  wie in der Maske ebenso. „Maske“ öffnet dann „Vermisst melden“ (`befehlModus`). Eine
+  Vorbelegung unter „Weitere Angaben“ öffnet den Bereich: antd sendet nur eingehängte Felder.
 - **Transport, Maßnahme, Verletzung** (Specs `personen-transport`, `personen-massnahmen`,
   `personen-verletzungen`): Transport ist ein voller Stand (Priorität, Art, Fachrichtung, alles
   leer hebt auf), Maßnahme und Verletzung werden angehängt und genau einmal aufgehoben (zweites

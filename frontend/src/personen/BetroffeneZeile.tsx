@@ -32,6 +32,8 @@ import {
   MASSNAHME_KUERZEL,
   SICHTUNG_BUCHSTABEN,
   SICHTUNG_FARBEN,
+  VERMISST_KUERZEL,
+  befehlModus,
   befehlZuVorbelegung,
   loeseBefehl,
   loeseUhsAuf,
@@ -39,6 +41,7 @@ import {
   type BefehlTeil,
   type MaskenVorbelegung,
 } from './personBefehl';
+import type { AufnahmeModus } from './AufnahmeFelder';
 import {
   ANLASS_REIHE,
   ANLASS_WORT,
@@ -95,9 +98,10 @@ interface BetroffeneZeileProps {
   feldRef?: Ref<InputRef>;
   /**
    * „Maske“ (LLH-2420, B5): öffnet die Maske „Betroffene erfassen“ mit dem, was die Zeile erkannt
-   * hat. Das Feld bleibt stehen, falls die Maske etwas nicht kennt (Maßnahmen, UHS, Entlassung).
+   * hat, mit `>verm` die Maske „Vermisst melden“ (LLH-2302). Das Feld bleibt stehen, falls die
+   * Maske etwas nicht kennt (Maßnahmen, UHS, Entlassung).
    */
-  onMaske?: (vorbelegung: MaskenVorbelegung) => void;
+  onMaske?: (vorbelegung: MaskenVorbelegung, modus: AufnahmeModus) => void;
   /**
    * Der Entwurf, von der Seite gehalten (LLH-2420): die Zeile steht im Rahmen der Liste, die bei
    * einem Reiter- oder Ansichtswechsel neu montiert; der getippte Text bleibt trotzdem stehen.
@@ -130,6 +134,10 @@ const LEGENDE: readonly { zeichen: string; bedeutung: string }[] = [
     bedeutung: `Maßnahme: ${LEICHTE_MASSNAHMEN.map((m) => MASSNAHME_KUERZEL[m][0]).join(' · ')}`,
   },
   { zeichen: `>${ENTLASSEN_KUERZEL[0]}`, bedeutung: 'versorgt und entlassen (braucht „!Anlass“)' },
+  {
+    zeichen: `>${VERMISST_KUERZEL[0]}`,
+    bedeutung: 'vermisst melden (ohne Sichtung, Anlass, Maßnahme, UHS)',
+  },
   { zeichen: '#', bedeutung: 'Fundort: #52.2691/9.1342' },
   { zeichen: '@', bedeutung: 'Unfallhilfsstelle: @Weserstadion' },
 ];
@@ -167,6 +175,12 @@ function Marke({
       return (
         <span style={{ ...schriftStil('textKlein'), color: rollen.bedien }} title="Verbleib">
           → entlassen
+        </span>
+      );
+    case 'vermisst':
+      return (
+        <span style={{ ...schriftStil('textKlein'), color: rollen.bedien }} title="Status">
+          → vermisst
         </span>
       );
     case 'uhs': {
@@ -485,7 +499,7 @@ export default function BetroffeneZeile({
       {!istSchmal && onMaske && (
         <Button
           type="text"
-          onClick={() => onMaske(befehlZuVorbelegung(befehl))}
+          onClick={() => onMaske(befehlZuVorbelegung(befehl), befehlModus(befehl))}
           style={{ flex: '0 0 auto' }}
         >
           Maske
