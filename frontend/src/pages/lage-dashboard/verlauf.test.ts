@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../../api/types';
-import { VERLAUF_STUNDEN, ablesung, anlassTon, kontakteJeStunde } from './verlauf';
+import {
+  VERLAUF_STUNDEN,
+  ablesung,
+  anlassTon,
+  kontakteJeStunde,
+  ohneToene,
+  verlaufAussage,
+} from './verlauf';
 
 const BERLIN = { zeitzone: 'Europe/Berlin' };
 /** 2026-06-11 12:20:00 UTC = 14:20 in Berlin (Sommerzeit). */
@@ -79,5 +86,49 @@ describe('kontakteJeStunde (LLH-1574)', () => {
       '14 Uhr (laufend): 3 Kontakte · Verletzung 1 · Psychisch 1 · ohne Anlass 1',
     );
     expect(ablesung(v.stunden[0])).toBe('03 Uhr: 0 Kontakte');
+  });
+});
+
+describe('ohneToene (LLH-2365)', () => {
+  const v = kontakteJeStunde(
+    [
+      p('2026-06-11 12:10:00', { anlass: 'verletzung' }),
+      p('2026-06-11 12:11:00', { anlass: 'verletzung' }),
+      p('2026-06-11 12:12:00', { anlass: 'internistisch' }),
+      p('2026-06-11 12:13:00', { anlass: null }),
+      p('2026-06-11 11:10:00', { anlass: 'verletzung' }),
+    ],
+    JETZT,
+    BERLIN,
+  );
+
+  it('ohne ausgeblendeten Ton derselbe Verlauf', () => {
+    expect(ohneToene(v, new Set())).toBe(v);
+  });
+
+  it('Summe, Spitze und Ablesung zählen nur sichtbare Töne', () => {
+    const o = ohneToene(v, new Set(['verletzung']));
+    const jetzt = o.stunden[VERLAUF_STUNDEN - 1];
+    expect(jetzt.gesamt).toBe(2);
+    expect(jetzt.jeAnlass.verletzung).toBe(0);
+    expect(ablesung(jetzt)).toBe('14 Uhr (laufend): 2 Kontakte · Internistisch 1 · ohne Anlass 1');
+    expect(o.imFenster).toBe(2);
+    expect(o.spitze?.stunde).toBe('14');
+    // Das Original bleibt unberührt.
+    expect(v.imFenster).toBe(5);
+  });
+
+  it('„ohne Anlass“ gehört zum Ton „Übrige“', () => {
+    const o = ohneToene(v, new Set(['uebrige']));
+    expect(o.stunden[VERLAUF_STUNDEN - 1].jeAnlass.ohne).toBe(0);
+    expect(o.imFenster).toBe(4);
+  });
+
+  it('die Aussage nennt ausgeblendete Reihen', () => {
+    const aus = new Set(['verletzung', 'uebrige'] as const);
+    expect(verlaufAussage(ohneToene(v, aus), aus)).toMatch(
+      /: 1 Kontakt, Spitze 14 Uhr mit 1; ausgeblendet: Verletzung, Übrige$/,
+    );
+    expect(verlaufAussage(v)).not.toMatch(/ausgeblendet/);
   });
 });

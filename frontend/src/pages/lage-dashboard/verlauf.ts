@@ -12,7 +12,7 @@
  */
 import type { Person, PersonAnlass } from '../../api/types';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
-import { bandVon, stundenFenster } from '../../components/instrument/diagramm';
+import { ausgeblendetSatz, bandVon, stundenFenster } from '../../components/instrument/diagramm';
 import { ANLASS_REIHE, ANLASS_WORT } from '../../personen/personMeta';
 import type { AnlassbildSchluessel } from '../../personen/personenBilanz';
 import type { AnlassVerlaufTon } from '../../theme/tokens';
@@ -126,13 +126,37 @@ export function ablesung(s: VerlaufStunde): string {
 
 /**
  * Aussage des Bilds „Kontakte je Stunde“ (zugänglicher Name): Fenster, Summe und Spitze.
- * „Kontakte je Stunde 03 bis 14 Uhr: 76 Kontakte, Spitze 10 Uhr mit 11“. Rein.
+ * „Kontakte je Stunde 03 bis 14 Uhr: 76 Kontakte, Spitze 10 Uhr mit 11“. Ausgeblendete Töne
+ * hängt sie an („; ausgeblendet: Verletzung“, LLH-2365). Rein.
  */
-export function verlaufAussage(v: Verlauf): string {
+export function verlaufAussage(v: Verlauf, aus: ReadonlySet<AnlassVerlaufTon> = new Set()): string {
   const erste = v.stunden[0];
   const letzte = v.stunden[v.stunden.length - 1];
   if (!erste || !letzte) return 'Kontakte je Stunde';
   const summe = `${v.imFenster} ${v.imFenster === 1 ? 'Kontakt' : 'Kontakte'}`;
   const spitze = v.spitze ? `, Spitze ${v.spitze.stunde} Uhr mit ${v.spitze.gesamt}` : '';
-  return `Kontakte je Stunde ${erste.stunde} bis ${letzte.stunde} Uhr: ${summe}${spitze}`;
+  const versteckt = ausgeblendetSatz(VERLAUF_TOENE, aus, (t) => VERLAUF_TON_WORT[t]);
+  return `Kontakte je Stunde ${erste.stunde} bis ${letzte.stunde} Uhr: ${summe}${spitze}${versteckt}`;
+}
+
+/**
+ * Der Verlauf ohne die ausgeblendeten Töne (LLH-2365): Summe, Spitze und Anlass-Zählung rechnen
+ * nur Sichtbares, damit Skala, Ablesung und Aussage nichts Ausgeblendetes mehr nennen. „Ohne
+ * Anlass“ gehört zum Ton „Übrige“. Ohne ausgeblendeten Ton derselbe Verlauf. Rein.
+ */
+export function ohneToene(v: Verlauf, aus: ReadonlySet<AnlassVerlaufTon>): Verlauf {
+  if (aus.size === 0) return v;
+  const stunden = v.stunden.map((s): VerlaufStunde => {
+    const je = { ...s.je };
+    for (const t of aus) je[t] = 0;
+    const jeAnlass = { ...s.jeAnlass };
+    for (const a of Object.keys(jeAnlass) as AnlassbildSchluessel[]) {
+      if (aus.has(anlassTon(a === 'ohne' ? null : a))) jeAnlass[a] = 0;
+    }
+    const gesamt = VERLAUF_TOENE.reduce((summe, t) => summe + je[t], 0);
+    return { ...s, je, jeAnlass, gesamt };
+  });
+  let spitze: VerlaufStunde | null = null;
+  for (const s of stunden) if (s.gesamt > 0 && s.gesamt >= (spitze?.gesamt ?? 0)) spitze = s;
+  return { stunden, imFenster: stunden.reduce((n, s) => n + s.gesamt, 0), spitze };
 }
