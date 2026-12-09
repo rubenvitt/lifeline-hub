@@ -8,6 +8,7 @@
 
 use super::{EinsatzMaterialAnzeige, MaterialArt};
 use crate::error::AppError;
+use crate::wire_enum::wire_enum;
 use serde::Serialize;
 use sqlx::SqliteConnection;
 use utoipa::ToSchema;
@@ -15,28 +16,12 @@ use utoipa::ToSchema;
 /// Längste `client_id` (wie bei der Verpflegungsausgabe, LFH-688).
 pub const CLIENT_ID_MAX: usize = 64;
 
-/// Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum MaterialMovementKind {
-    Issue,
-    Return,
-}
-
-impl MaterialMovementKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Issue => "issue",
-            Self::Return => "return",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "issue" => Some(Self::Issue),
-            "return" => Some(Self::Return),
-            _ => None,
-        }
+wire_enum! {
+    /// Art einer Bewegung: `issue` = entnommen (Ausgabe steigt), `return` = zurückgelegt (sinkt).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+    pub enum MaterialMovementKind {
+        Issue => "issue",
+        Return => "return",
     }
 }
 
