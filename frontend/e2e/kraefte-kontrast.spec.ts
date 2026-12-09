@@ -321,7 +321,7 @@ const BAND_KATEGORIEN = [
 ] as const;
 
 for (const modus of ['light', 'dark'] as const) {
-  test(`Kräfteübersicht: Kennzahlen, Hinweise und Verdichtungszeile im Modus ${modus}`, async ({
+  test(`Kräfte: Fragezeile, Karten, Gedämpft und Verdichtungszeile im Modus ${modus}`, async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -365,42 +365,52 @@ for (const modus of ['light', 'dark'] as const) {
       expect.soft(werte.textKontrast, kontext).toBeGreaterThanOrEqual(schranke);
     }
 
-    // (1) KRÄFTEÜBERSICHT — Kennzahl „Fahrzeuge“, Grund eines Hinweises, Rückmeldung der Liste.
+    // (1) KRÄFTE-TAFEL (LLH-2540) — Zahl und Zusatz der Fragezeile, Hinweis an der Karte,
+    // Rückmeldung im Fuß; dazu der Gedämpft-Zustand einer gewählten Frage (Prüfliste 5, Entwurf
+    // LLH-2294: „Gedämpft-Zustand ≥ 4,5 : 1 halten“).
     await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', modus);
-    await expect(page.getByRole('region', { name: 'Kräfteübersicht' })).toHaveCount(1);
-    const fahrzeuge = page.locator('[data-lfh="kennzahl"]').filter({ hasText: /gebunden/ });
-    await expect(fahrzeuge, 'Kennzahl „Fahrzeuge“ mit Notiz').toHaveCount(1);
+    const tafel = page.locator('[data-lfh="kraefte-tafel"]');
+    await expect(tafel.locator('[data-lfh="tafel-karte"]')).toHaveCount(3);
+    // Keine Einheit hat je zurückgemeldet: die Frage zählt drei, jede Karte trägt den Hinweis.
+    const ohneRueckmeldung = page.locator('[data-lfh="frage"][data-frage="rueckmeldung"]');
+    await expect(ohneRueckmeldung.locator('[data-lfh="frage-zahl"]')).toHaveText('3');
     await pruefe(
-      fahrzeuge.locator('[data-lfh="kennzahl-wert"]'),
-      'Kennzahlen',
-      'Zahl Fahrzeuge',
+      ohneRueckmeldung.locator('[data-lfh="frage-zahl"]'),
+      'Fragezeile',
+      'Zahl Ohne Rückmeldung',
       ZIEL[modus],
     );
     await pruefe(
-      fahrzeuge.locator('[data-lfh="kennzahl-notiz"]'),
-      'Kennzahlen',
-      'Notiz Fahrzeuge',
+      ohneRueckmeldung.locator('[data-lfh="frage-zusatz"]'),
+      'Fragezeile',
+      'Zusatz Ohne Rückmeldung',
       ZIEL[modus],
     );
-    // Keine Einheit hat je zurückgemeldet: jede trägt den Hinweis „Keine Rückmeldung“ (alarm).
-    const eintrag = page.locator('[data-lfh="aufmerksamkeit-eintrag"][data-ton="alarm"]').first();
-    await expect(eintrag, 'Hinweis im Ton alarm').toBeVisible();
+    const hinweis = tafel.locator('[data-lfh="tafel-hinweis"][data-ton="alarm"]').first();
+    await expect(hinweis, 'Hinweis im Ton alarm').toBeVisible();
+    await pruefe(hinweis.locator('span').nth(1), 'Karte', 'Hinweis alarm', ZIEL[modus]);
     await pruefe(
-      eintrag.locator('span').nth(1),
-      'Braucht Aufmerksamkeit',
-      'Grund alarm',
-      ZIEL[modus],
-    );
-    await pruefe(
-      page
-        .locator(
-          '[data-lfh="kraefte-liste"] [data-lfh="einheit-rueckmeldung"][data-zustand="keine"]',
-        )
-        .first(),
-      'Einheitenliste',
+      tafel.locator('[data-lfh="einheit-rueckmeldung"][data-zustand="keine"]').first(),
+      'Karte',
       'Keine Rückmeldung',
       ZIEL[modus],
+    );
+    // „Wer ist frei“: nur die Einheit mit dem verfügbaren Fahrzeug trifft, die übrigen dämpfen.
+    await page.locator('[data-lfh="frage"][data-frage="frei"]').click();
+    const gedaempft = tafel.locator('[data-lfh="tafel-karte"][data-gedaempft]');
+    await expect(gedaempft).toHaveCount(2);
+    await pruefe(
+      gedaempft.first().locator('[data-lfh="tafel-karte-name"]').first(),
+      'Karte gedämpft',
+      'Name',
+      BODEN,
+    );
+    await pruefe(
+      gedaempft.first().locator('[data-lfh="einheit-rueckmeldung"]').first(),
+      'Karte gedämpft',
+      'Rückmeldung',
+      BODEN,
     );
 
     // (2) SEITENGRUND — dieselben drei Rollen in der Stärke, seit LLH-1786 als Meta im Seitenkopf.
@@ -410,7 +420,7 @@ for (const modus of ['light', 'dark'] as const) {
     await expect(
       page
         .locator('[data-lfh="seitenkopf"] [data-lfh="verdichtung-meta"]')
-        .getByRole('link', { name: 'Kräfteübersicht', exact: true }),
+        .getByRole('link', { name: 'Kräfte', exact: true }),
     ).toHaveCount(1);
     for (const m of ZEILEN_ZAHLEN) {
       // In der Zeile gesucht: der Zählerstreifen der Tabelle schreibt dieselben Wörter (LFH-973).

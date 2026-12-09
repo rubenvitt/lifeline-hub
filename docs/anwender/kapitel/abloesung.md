@@ -783,7 +783,7 @@ mitlaufenden Untereinheiten und deren Personen „Entlassung“ statt „Ablösu
 an Einheiten, die gerade im Einsatz sind; ohne offenen Einsatzabschnitt bleibt ihre Zeitachse, wie sie
 ist. Diese Ereignisse
 lassen sich nicht
-von Hand streichen (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Umgekehrt beginnt das
+von Hand streichen (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)). Umgekehrt beginnt das
 Eintreffen einer Einheit ihre Schicht, und ihre Entlassung beendet sie (siehe oben). Wird die Zeit
 des Eintreffens berichtigt, wandert eine mit ihm begonnene Schicht mit; wurde ihr Beginn von Hand
 geändert, bleibt er, wo er war.
@@ -844,7 +844,7 @@ und 8 h. Welche Werte gelten, steht in den Einstellungen des Einsatzes, Reiter �
 „Dienst und Ruhe“; dort werden sie auch geändert (Kapitel
 [Einstellungen des Einsatzes und Module](einsatz-einstellungen.md)). Mit denselben Werten stuft die Kräfteübersicht die Kräfte ein,
 die tatsächlich im Einsatz sind („zu lang“, „Ruhe zu kurz“, Kapitel
-[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)).
+[Kräfte und Kräfte-Zeitachse](meldebild.md)).
 
 In der Zeile eines Postens liegen Blöcke nicht übereinander; ein Zug, der einen anderen Block
 überdecken würde, wird nicht übernommen. In der Pause dürfen Blöcke gleichzeitig laufen. Ein
@@ -863,7 +863,7 @@ läuft keine, in den Seitenblick der Einheit in der Kräfteübersicht. Ist die E
 aufgelöst, öffnet er sie im Modul Einheiten. Gezählt wird wie bei „zu
 lang“ in der Kräfteübersicht:
 Eine Lücke, die kürzer als die Mindestruhe ist, unterbricht die Strecke nicht (Kapitel
-[Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)). Je Strecke kommt der Hinweis einmal; erst
+[Kräfte und Kräfte-Zeitachse](meldebild.md)). Je Strecke kommt der Hinweis einmal; erst
 eine neue Strecke nach ausreichender Ruhe meldet wieder. Aufgelöste Einheiten melden nichts.
 „Ablösung fällig“ bleibt daneben, wie es ist: Es folgt der Schichtlänge oder dem Plan, „Dienst zu lang“
 der Obergrenze. „Ruhe zu kurz“ bringt keinen Hinweis. Beides steht in Gelb in der Zeile „Was

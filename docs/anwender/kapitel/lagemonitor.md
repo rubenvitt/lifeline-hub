@@ -40,7 +40,7 @@ kann den Bildschirm nicht wach halten: bitte den Bildschirmschoner am Gerät abs
    überfällige Bestätigungen, Vermisste, kritische Abschnitte mit Namen, Einheiten mit
    überfälliger Rückmeldung mit Namen, Einheiten mit Ausfall und überfällige Aufträge in Rot,
    dringende Meldungen, fällige Erinnerungen, überfällige Nachforderungen und Einheiten mit „zu
-   lang“ oder „Ruhe zu kurz“ (Kapitel [Kräfteübersicht und Kräfte-Zeitachse](meldebild.md)) in
+   lang“ oder „Ruhe zu kurz“ (Kapitel [Kräfte und Kräfte-Zeitachse](meldebild.md)) in
    Gelb. Die Einheiten stehen in der Reihenfolge der Einheitenliste, Personennamen nennt der
    Monitor nie.
    Was nicht in die Zeile passt, steht als „+…“.

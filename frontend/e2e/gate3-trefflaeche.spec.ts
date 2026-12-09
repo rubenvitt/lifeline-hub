@@ -52,7 +52,7 @@ import {
 
 /**
  * Gate 3 der Bedien-Leitlinie: Trefflächen gegen die Dichte-Staffel auf Lage-Dashboard,
- * Einsatzauswahl, Einheiten-Detailroute, Einsatz-Navigationsrahmen, Kräfteübersicht mit
+ * Einsatzauswahl, Einheiten-Detailroute, Einsatz-Navigationsrahmen, Seite „Kräfte“ mit
  * Verdichtungszeile und Lagebesprechungs-Route. Alle Blöcke teilen die Helfer aus
  * `trefflaeche-kern.ts` (LFH-724); wer etwas anhängt, nimmt dieselben Helfer statt einer Kopie.
  *
@@ -1115,18 +1115,33 @@ test('Navigations-Drawer auf 390 px: Hamburger, Akkordeon-Kopf, Modulzeilen und 
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-// ── Kräfteübersicht und Verdichtungszeile ────────────────────────────────────────────
+// ── Seite „Kräfte“ und Verdichtungszeile ─────────────────────────────────────────────
 //
-// DER UMSCHALTER ist die `Segmentleiste` (LFH-973, vorher antds `Segmented`): jedes Segment
-// ist ein eigenes Ziel und hält die Staffel selbst, die Fuge zwischen den Zellen bleibt 1 px.
-//
-// DIE FILTER-MARKE ist eine benannte Ausnahme: `Tag closable` hängt nicht am
-// `ConfigProvider` (Marke 22 px, Kreuz 10×10 in jeder Stufe). Getragen wird sie davon, dass
-// „Filter zurücksetzen" als vollwertiger Knopf danebensteht — steht eine Marke, MUSS dieser
-// Zweitweg dastehen und den Boden halten. Die Maße der Marke werden protokolliert, nicht
-// gepinnt: sie sind antd-Bestand, ein Pin bräche bei einem antd-Sprung grundlos.
+// DER UMSCHALTER der Ansicht ist die `Segmentleiste` (LFH-973): jedes Segment ist ein eigenes Ziel
+// und hält die Staffel selbst, die Fuge zwischen den Zellen bleibt 1 px. Die sechs Fragen der
+// Fragezeile (LLH-2540) sind antd-Knöpfe und erben `controlHeight` vom `ConfigProvider`.
 
-test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
+/** Die Ziele, die jede Rolle auf der Seite „Kräfte“ hat: Ansicht und Fragen. */
+async function kraefteZiele(page: Page, soll: number, dichte: string) {
+  // Tafel · Personen · Verlauf (LLH-2540, LLH-2297).
+  const segmente = page.locator(
+    '[data-lfh="seitenkopf-aktionen"] [data-lfh="segmentleiste"] button',
+  );
+  await expect(segmente).toHaveCount(3);
+  const segment = await alleHaltenStufe(segmente, soll, `Ansicht-Segment (${dichte})`, 3);
+  const fragen = page.locator('[data-lfh="frage"]');
+  await expect(fragen).toHaveCount(6);
+  const frage = await alleHaltenStufe(fragen, soll, `Frage (${dichte})`, 6);
+  // Die Person unter „Nicht eingeteilt“ öffnet den Seitenblick.
+  const person = await haeltStufe(
+    page.locator('[data-lfh="tafel-person-frei"]').first(),
+    soll,
+    `Person „Nicht eingeteilt“ (${dichte})`,
+  );
+  return { segment, frage, person };
+}
+
+test('Kräfte: Ansicht, Fragen und „Einheit bilden“ folgen der Dichte-Staffel 30 / 48 / 72 px', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -1134,7 +1149,7 @@ test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `E2E Gate3 ${Date.now()} Meldebild`);
 
-  // Ohne Kräfte hat das Meldebild keinen Baum und der Suchfilter nichts zu treffen.
+  // Ohne Kräfte stünde „Nicht eingeteilt“ nicht da.
   await anlegen(page, einsatzId, 'personnel', { adhoc: { name: 'Messkraft Gate3' } }, 'Personal');
   await anlegen(
     page,
@@ -1148,60 +1163,32 @@ test('Kräfteübersicht: Umschalter, Filterzeile und Suchfeld folgen der Dichte-
 
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/kraefteuebersicht`, dichte);
+    await expect(page.locator('[data-lfh="kraefte-tafel"]')).toHaveCount(1);
 
-    // Anker: die Seite ist fertig geladen.
-    await expect(page.getByRole('region', { name: 'Kräfteübersicht' })).toHaveCount(1);
-
-    // (1) Umschalter: jedes Segment der Leiste (`role="radio"`) hält den Boden selbst.
-    const leiste = page.locator('[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"]');
-    // Darstellung (Liste · Abschnitte · Verlauf, LLH-2241 D8, LLH-2297) und die vier Sichten (D4): Alle ·
-    // Aufmerksamkeit · Ohne Auftrag · Frei.
-    const segmente = leiste.locator('button');
-    await expect(segmente).toHaveCount(7);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 7);
-
-    // (2) Suchfeld der Filterleiste, an der sichtbaren Feldhülle gemessen.
-    const suchfeld = page.locator('.ant-input-affix-wrapper');
-    const feld = await haeltStufe(suchfeld, soll, `Filter-Suchfeld (${dichte})`);
-    // Die Auswahl „Abschnitt“ neben der Suche (LLH-2241 D4).
-    const filterKnopf = await haeltStufe(
-      page.locator('[data-lfh="meldebild-werkzeuge"] .ant-select').first(),
+    const { segment, frage, person } = await kraefteZiele(page, soll, dichte);
+    const bilden = await haeltStufe(
+      page
+        .locator('[data-lfh="seitenkopf-aktionen"]')
+        .getByRole('button', { name: 'Einheit bilden', exact: true }),
       soll,
-      `„Abschnitt“ (${dichte})`,
+      `„Einheit bilden“ (${dichte})`,
     );
 
-    // (3) Filter setzen — der Suchfilter kommt als einziger ohne Stammdaten aus.
-    await page.getByPlaceholder('Suche...').fill('Messkraft');
-    const marke = page
-      .locator(':is([data-lfh="status"],[data-marke])')
-      .filter({ hasText: 'Suche:' });
-    await expect(marke).toHaveCount(1);
-
-    // (4) Der Zweitweg, an dem die Ausnahme der Marke hängt: zuerst DA, dann groß genug.
-    const zuruecksetzen = page.getByRole('button', { name: 'Filter zurücksetzen', exact: true });
-    const knopf = await haeltStufe(zuruecksetzen, soll, `„Filter zurücksetzen" (${dichte})`);
-
-    // (5) Die Marke selbst, protokolliert statt gepinnt.
-    const markenKasten = (await marke.boundingBox())!;
-    const kreuz = (await marke.locator('button').boundingBox())!;
-
     gemessen.push(
-      `${dichte} (Soll ≥ ${soll}): Umschalter-Segment ${segment}, ` +
-        `Suchfeld ${feld}, Abschnitt ${filterKnopf}, Zurücksetzen ${knopf} | ` +
-        `dichteblind: Marke ${markenKasten.height}, ` +
-        `Schließkreuz ${kreuz.height}×${kreuz.width}`,
+      `${dichte} (Soll ≥ ${soll}): Ansicht-Segment ${segment}, Frage ${frage}, ` +
+        `Person ${person}, Einheit bilden ${bilden}`,
     );
   }
 
   test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });
 
-test('Kräfteübersicht (Beobachter): Umschalter, Suchfeld und „Filter zurücksetzen" folgen der Staffel, Schreibziele fehlen', async ({
+test('Kräfte (Beobachter): Ansicht und Fragen folgen der Staffel, Schreibziele fehlen', async ({
   page,
 }) => {
-  // LFH-435: der Nur-Lese-Zweig der Kräfteübersicht NIMMT WEG — Kopfknopf „Einheit" und „In
-  // Lagebericht übernehmen" fehlen, die Statuszellen sind Text. Einen Rechtehinweis gibt es
-  // hier nicht; der Zweig wird über die Abwesenheit belegt, gemessen wird, was bleibt.
+  // LFH-435: der Nur-Lese-Zweig NIMMT WEG — „Einheit bilden“ und „In Lagebericht übernehmen“
+  // fehlen. Einen Rechtehinweis gibt es hier nicht; der Zweig wird über die Abwesenheit belegt,
+  // gemessen wird, was bleibt.
   test.setTimeout(120_000);
   await page.setViewportSize(FUEKW);
   await anmelden(page);
@@ -1221,49 +1208,25 @@ test('Kräfteübersicht (Beobachter): Umschalter, Suchfeld und „Filter zurück
   for (const { dichte, soll } of STAFFEL) {
     await ladeInDichte(page, `/einsaetze/${einsatzId}/kraefteuebersicht`, dichte);
 
-    // Datenanker: die Seite steht UND die gesäten Kräfte sind angekommen (die freie Kraft steht
-    // unter „Ohne Einheit“) — erst danach sagt eine Abwesenheit etwas.
-    await expect(page.getByRole('region', { name: 'Kräfteübersicht' })).toHaveCount(1);
-    await expect(
-      page.locator('[data-lfh="kraefte-liste"]').getByText('Ohne Einheit', { exact: true }),
-    ).toBeVisible();
+    // Datenanker: die gesäten Kräfte sind angekommen (die freie Kraft steht unter „Nicht
+    // eingeteilt“) — erst danach sagt eine Abwesenheit etwas.
+    await expect(page.locator('[data-lfh="tafel-person-frei"]')).toHaveCount(1);
 
     // ── VORBEDINGUNGEN: die Schreibziele fehlen.
-    const kopfAktionen = page.locator('[data-lfh="seitenkopf-aktionen"]');
     await expect(
-      kopfAktionen.getByRole('button', { name: 'Einheit', exact: true }),
-      'Vorbedingung: ohne Schreibrecht kein Kopfknopf „Einheit"',
+      page
+        .locator('[data-lfh="seitenkopf-aktionen"]')
+        .getByRole('button', { name: 'Einheit bilden', exact: true }),
+      'Vorbedingung: ohne Schreibrecht kein „Einheit bilden“',
     ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'In Lagebericht übernehmen' }),
-      'Vorbedingung: ohne Schreibrecht kein „In Lagebericht übernehmen"',
+      'Vorbedingung: ohne Schreibrecht kein „In Lagebericht übernehmen“',
     ).toHaveCount(0);
 
-    // ── Was bleibt: Umschalter, Suchfeld, nach dem Filtern „Filter zurücksetzen".
-    const segmente = page.locator(
-      '[data-lfh="meldebild-werkzeuge"] [data-lfh="segmentleiste"] button',
-    );
-    // Darstellung (3) und Sichten (4), wie oben.
-    await expect(segmente).toHaveCount(7);
-    const segment = await alleHaltenStufe(segmente, soll, `Umschalter-Segment (${dichte})`, 7);
-    const feld = await haeltStufe(
-      page.locator('.ant-input-affix-wrapper'),
-      soll,
-      `Filter-Suchfeld (${dichte})`,
-    );
-    await page.getByPlaceholder('Suche...').fill('Messkraft');
-    await expect(
-      page.locator(':is([data-lfh="status"],[data-marke])').filter({ hasText: 'Suche:' }),
-    ).toHaveCount(1);
-    const knopf = await haeltStufe(
-      page.getByRole('button', { name: 'Filter zurücksetzen', exact: true }),
-      soll,
-      `„Filter zurücksetzen" (${dichte})`,
-    );
-
+    const { segment, frage, person } = await kraefteZiele(page, soll, dichte);
     gemessen.push(
-      `${dichte} (Soll ≥ ${soll}): Umschalter-Segment ${segment}, ` +
-        `Suchfeld ${feld}, Zurücksetzen ${knopf}`,
+      `${dichte} (Soll ≥ ${soll}): Ansicht-Segment ${segment}, Frage ${frage}, Person ${person}`,
     );
   }
 
@@ -1305,7 +1268,7 @@ test('Verdichtungszeile: der Meldebild-Link folgt der Dichte-Staffel 30 / 48 / 7
     // LLH-1732 einen gleichnamigen Link.
     const link = page
       .locator('[data-lfh="seitenkopf"] [data-lfh="verdichtung-meta"]')
-      .getByRole('link', { name: 'Kräfteübersicht', exact: true });
+      .getByRole('link', { name: 'Kräfte', exact: true });
     const hoehe = await haeltStufe(link, soll, `Meldebild-Link (${dichte})`);
     // Er muss auch dorthin zeigen: ein Ziel der richtigen Größe am falschen Ort bestünde sonst.
     await expect(link).toHaveAttribute('href', `/einsaetze/${einsatzId}/kraefteuebersicht`);
@@ -1899,7 +1862,7 @@ const BAUM_ZIEL_BREITE = { kompakt: 24, komfortabel: 48, handschuh: 72 } as cons
 const BAUMTABELLEN = [
   // 1. Zug über der 1. Gruppe; Abschnitt und Fahrzeug stehen in der Gliederung als Spalten.
   { modul: 'einheiten', bereich: 'Gliederung', knoepfe: 1, vergleich: 'inhalt' },
-  // Die Kräfteübersicht ist seit LLH-2241 eine flache Liste; ihr Baum steht nur auf Papier.
+  // Die Seite „Kräfte“ ist seit LLH-2540 eine Tafel ohne Baumtabelle; ihr Baum steht nur auf Papier.
   // Abschnitt Nord und 1. Zug.
   { modul: 'fernmeldewesen', bereich: 'Funkplan', knoepfe: 2, vergleich: 'text' },
 ] as const;

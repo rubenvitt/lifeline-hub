@@ -25,6 +25,7 @@ import type { EtbTyp, SchadenStatus, Spezies, ZoneTyp } from '../api/types';
 import { schreibweiseQuery, type Schreibweise } from '../anzeige/schreibweise';
 import { ETB_INHALT_MAX, KREIS_RADIUS_M_MAX } from '../api/eingabegrenzen';
 import type { PersonenAnsicht, PersonenFilter } from '../personen/personenFilter';
+import type { FrageSchluessel } from '../kraefte/tafel/fragen';
 import type { TiereSicht } from '../pages/tiere/tierHelfer';
 import type { SchaedenSicht } from '../pages/schaeden/schadenHelfer';
 import { istGruppe, type Gruppe } from '../hilfe/gruppen';
@@ -299,26 +300,28 @@ export function ueberblickPfad(einsatzId: number): string {
 }
 
 /**
- * Aggregierende Kräfteübersicht, in der Navigation „Meldebild". Der Routenschlüssel
+ * Seite „Kräfte“ (LLH-2540; früher Kräfteübersicht, davor „Meldebild“). Der Routenschlüssel
  * `kraefteuebersicht` bleibt, damit bestehende Deeplinks tragen. `einheit` ist ein AUFTRAG
- * (apply-then-clean, LLH-1049, Spec `kraeftebaum`, „Sprung auf eine Einheit“): Ahnen und
- * Teilbaum der Einheit klappen auf, die Zeile wird hervorgehoben. `abschnitt` und `sicht` sind
- * ZUSTAND der Seite (`useMeldebildFilter`): der Abschnittsfilter samt Unterabschnitten (LLH-2430;
- * in der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist) und die Sicht der
- * Segmentleiste.
+ * (apply-then-clean, LLH-1049): der Seitenblick der Einheit öffnet sich. `frage` ist ZUSTAND der
+ * Seite (`useFrageAdresse`): die gewählte Frage der Fragezeile hebt ihre Treffer auf der Tafel
+ * hervor. `hinweise` wählt die drei Fragen nach Hinweisen zusammen (Ohne Rückmeldung, Ablösung
+ * fällig, Ausfall; in der Adresse wie früher `sicht=aufmerksamkeit`). `abschnitt` ist ein AUFTRAG
+ * (LLH-2430; in der Adresse `filter_abschnitt`, weil `abschnitt` ein Deeplink-Ziel ist): die Tafel
+ * rollt zur Spalte des Abschnitts.
  */
 export function kraefteuebersichtPfad(
   einsatzId: number,
   opts: {
     einheit?: number;
-    sicht?: 'aufmerksamkeit' | 'ohne-auftrag' | 'frei';
-    /** Filter „Abschnitt“ der Seite (`filter_abschnitt`, kein Deeplink-Ziel). */
+    /** Gewählte Frage der Fragezeile (LLH-2540). */
+    frage?: FrageSchluessel;
+    /** Die drei Fragen nach Hinweisen zusammen (`sicht=aufmerksamkeit`). */
+    hinweise?: boolean;
+    /** AUFTRAG: zur Spalte des Abschnitts rollen (`filter_abschnitt`). */
     abschnitt?: number | null;
-    /** Filter „Trägerorganisation“ der Seite. */
-    traeger?: string | null;
-    /** AUFTRAG: den Block „Erwartet“ in Sicht rollen (LLH-2295 D5, Kachel „Zulauf“). */
+    /** AUFTRAG: zu „Erwartet“ rollen (LLH-2295 D5, Kachel „Zulauf“). */
     erwartet?: boolean;
-    /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Einheiten. */
+    /** Ansicht „Verlauf“ (LLH-2297); ohne Angabe die Tafel. */
     ansicht?: 'verlauf';
   } = {},
 ): string {
@@ -327,8 +330,8 @@ export function kraefteuebersichtPfad(
     einheit: opts.einheit,
     erwartet: opts.erwartet ? 1 : undefined,
     filter_abschnitt: opts.abschnitt ?? undefined,
-    sicht: opts.sicht,
-    traeger: opts.traeger ?? undefined,
+    frage: opts.frage,
+    sicht: opts.frage == null && opts.hinweise ? 'aufmerksamkeit' : undefined,
   });
 }
 

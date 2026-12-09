@@ -163,7 +163,9 @@ for (const dichte of DICHTEN) {
       ]);
 
       await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-      const zeile = page.locator(`[data-lfh="kraefte-liste"] [data-row-key="eh-${einheitId}"]`);
+      const zeile = page.locator(
+        `[data-lfh="kraefte-tafel"] [data-lfh="tafel-karte"][data-key="eh-${einheitId}"]`,
+      );
       await expect(zeile.locator('[data-lfh="einheit-zeichen"] svg desc')).toContainText(
         'Organisation: Technisches Hilfswerk',
       );

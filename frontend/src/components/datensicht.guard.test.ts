@@ -69,7 +69,7 @@ import { describe, expect, it } from 'vitest';
  *   und Property-Namen (siehe {@link achsenBezeichner});
  *   (c′) die RICHTUNG erkennt die Regel nicht: ein Schalter, der die Daten LIEST, meldet
  *   fälschlich, wenn der Vergleich im Attribut steht. Abhilfe ist eine benannte
- *   Zwischenvariable (`KraefteuebersichtPage.tsx`, `alleAufgeklappt`), kein `key`, der
+ *   Zwischenvariable (wie früher `alleAufgeklappt` der Kräfteübersicht), kein `key`, der
  *   Sortierung, Spaltenwahl und Zeilenschleuse bei jedem Schalten verwürfe;
  *   (d) Schalter sind nur die Tags in {@link SICHTSCHALTER}, keine handgebaute Reiterleiste;
  *   (e) Eingang ist das `daten`-Attribut; eine Sicht mit Zeilen aus `{...spread}` wird
@@ -150,8 +150,8 @@ const VOLLMENGE_PFLICHT: string[] = [
   // Die Einheiten-Gliederung (LLH-1029) trägt dieselbe Herleitung: die Elternzeile zeigt die
   // kumulierte Ist-Stärke über ihre Untereinheiten, die Folge ist die des Kräftebaum-Kerns.
   '/src/pages/EinheitenPage.tsx',
-  '/src/pages/KraefteuebersichtPage.tsx',
-  // Das Meldeblatt (LLH-2241) trägt den Kräftebaum der Kräfteübersicht mit denselben Aggregaten.
+  // Das Meldeblatt (LLH-2241) trägt den Kräftebaum der Seite „Kräfte“ mit denselben Aggregaten;
+  // die Seite selbst zeigt seit LLH-2540 eine Tafel statt einer Liste.
   '/src/kraefte/meldebild/MeldeblattDruck.tsx',
 ];
 
@@ -194,7 +194,6 @@ const KONSUMENTEN = [
   '/src/pages/FunkplanPage.tsx',
   // Der Kommunikationsplan S6 (LFH-848): Gruppen als Baumknoten, Aktionsspalte selbst gebaut.
   '/src/pages/KommunikationsplanPage.tsx',
-  '/src/pages/KraefteuebersichtPage.tsx',
   '/src/pages/MaterialPage.tsx',
   // Die Ansicht „Personen“ der Kräfte (LLH-2543, vorher die Seite Personal).
   '/src/kraefte/personen/PersonenAnsicht.tsx',
@@ -721,9 +720,10 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     // einzutragen, an der Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
     expect(NUR_TABELLE).toHaveLength(6);
-    // Drei PFLICHTEN, dateibezogen: Kräfteübersicht, ihr Meldeblatt und die Einheiten-Gliederung
-    // (alle kumulieren über den Kräftebaum). Ein weiterer Eintrag braucht dieselbe Herleitung.
-    expect(VOLLMENGE_PFLICHT).toHaveLength(3);
+    // Zwei PFLICHTEN, dateibezogen: das Meldeblatt der Seite „Kräfte“ und die Einheiten-Gliederung
+    // (beide kumulieren über den Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel). Ein
+    // weiterer Eintrag braucht dieselbe Herleitung.
+    expect(VOLLMENGE_PFLICHT).toHaveLength(2);
     // Eine SCHULD, auf 0 geschrumpft. Ein Eintrag wäre eine zweite Seite mit demselben Fehler.
     expect(REITERSCHLUESSEL_OFFEN).toHaveLength(0);
   });
@@ -735,7 +735,7 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     expect(dateien[PRIMITIV]).toContain('KatalogTabelle');
   });
 
-  it('der Scan sieht genau die geplanten Konsumenten (seit LFH-554: sechzehn)', () => {
+  it('der Scan sieht genau die geplanten Konsumenten (seit LLH-2540 ohne die Seite „Kräfte“)', () => {
     /**
      * Die Gleichheit prüft BEIDE Richtungen: eine still herausgefallene Datei bleibt in
      * {@link KONSUMENTEN} stehen, eine ungeplant hinzugekommene fehlt dort.

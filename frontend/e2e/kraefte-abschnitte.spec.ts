@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { einsatzPerApi } from './einsatz-kern';
-import { anmelden, seitenblick } from './meldebild-kern';
+import { pruefeFokusVerdeckung } from './fokus-kern';
+import { anmelden, seitenblick, tafelKarte } from './meldebild-kern';
+import { ladeInDichte } from './trefflaeche-kern';
 
 /**
- * Kräfteübersicht nach Abschnitten (LLH-2241, design.md D8): je Einsatzabschnitt ein Feld mit
- * einer Karte je Einheit, die Untereinheit als eigene Karte „unter“ ihrer Obereinheit, Einheiten
- * ohne Abschnitt am Ende. Die Wahl bleibt am Gerät, eine Karte öffnet den Seitenblick, am Handy
- * rollt nichts quer.
+ * Die Tafel der Seite Kräfte (LLH-2540, Entwurf LLH-2294): je Einsatzabschnitt eine Spalte mit
+ * einer Karte je Einheit, die Untereinheit eingerückt in ihrer Obereinheit, Einheiten ohne
+ * Abschnitt vorn unter „Ohne Abschnitt“. Eine Karte öffnet den Seitenblick. Am Handy rollt die
+ * Tafel in sich quer, die Seite nicht; der Spaltenkopf bleibt beim Rollen stehen.
  */
 
 async function seede(page: Page) {
@@ -18,64 +20,157 @@ async function seede(page: Page) {
     return ((await antwort.json()) as { id: number }).id;
   };
   const nord = await neu('/sectors', { name: 'Abschnitt Nord' });
+  await neu('/sectors', { name: 'Abschnitt Süd' });
   const zug = await neu('/units', { name: '1. Zug Nordwest', abschnitt_id: nord });
-  await neu('/units', { name: '1. Gruppe Nordwest', ueber_einheit_id: zug });
-  await neu('/units', { name: 'Trupp Logistik' });
-  return einsatz;
+  const gruppe = await neu('/units', { name: '1. Gruppe Nordwest', ueber_einheit_id: zug });
+  const trupp = await neu('/units', { name: 'Trupp Logistik' });
+  return { einsatz, zug, gruppe, trupp };
 }
 
-async function zeigeAbschnitte(page: Page, einsatz: string) {
+async function zeigeTafel(page: Page, einsatz: string) {
   await page.goto(`/einsaetze/${einsatz}/kraefteuebersicht`);
-  await expect(
-    page.locator('[data-lfh="kraefte-liste"]').getByText('1. Gruppe Nordwest'),
-  ).toBeVisible();
-  await page.getByRole('radio', { name: 'Abschnitte' }).click();
-  const sicht = page.locator('[data-lfh="kraefte-abschnitte"]');
-  await expect(sicht).toBeVisible();
-  return sicht;
+  const tafel = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
+  await expect(tafel.getByText('1. Gruppe Nordwest')).toBeVisible();
+  return tafel;
 }
 
-test('nach Abschnitten: Felder je Abschnitt, Untereinheit „unter“ der Obereinheit, Wahl bleibt, Karte öffnet den Seitenblick', async ({
+test('Tafel: Spalte je Abschnitt, „Ohne Abschnitt“ vorn, Untereinheit in der Obereinheit, Karte öffnet den Seitenblick', async ({
   page,
 }) => {
   await anmelden(page, { startseite: false });
-  const einsatz = await seede(page);
-  const sicht = await zeigeAbschnitte(page, einsatz);
+  const s = await seede(page);
+  const tafel = await zeigeTafel(page, s.einsatz);
 
-  const nord = sicht.getByRole('region', { name: 'Abschnitt Nord' });
-  await expect(nord.locator('[data-lfh="abschnitt-meta"]')).toHaveText(
-    /^2 Einheiten · .+ Kräfte · 0 Fahrzeuge$/,
+  const spalten = tafel.locator('[data-lfh="tafel-spalte"]');
+  await expect(spalten).toHaveCount(3);
+  await expect(spalten.nth(0).locator('h3')).toHaveText('Ohne Abschnitt');
+  await expect(spalten.nth(1).locator('[data-lfh="tafel-spaltenkopf"]')).toContainText(
+    'Abschnitt Nord',
   );
-  await expect(nord.getByText('unter 1. Zug Nordwest')).toBeVisible();
-  const ohne = sicht.getByRole('region', { name: 'Ohne Abschnitt' });
-  await expect(ohne.getByRole('button', { name: 'Trupp Logistik', exact: true })).toBeVisible();
+  // Ein leerer Abschnitt ist eine Aussage: die Spalte steht, „keine Einheit“.
+  await expect(spalten.nth(2)).toContainText('keine Einheit');
+  await expect(spalten.nth(0).getByText('Trupp Logistik', { exact: true })).toBeVisible();
 
-  // Die Wahl ist Gerätezustand: nach dem Neuladen steht die Sicht wieder.
-  await page.reload();
-  await expect(page.getByRole('radio', { name: 'Abschnitte' })).toBeChecked();
-  await expect(sicht.getByRole('region', { name: 'Abschnitt Nord' })).toBeVisible();
+  const zug = tafelKarte(page, `eh-${s.zug}`);
+  const gruppe = tafelKarte(page, `eh-${s.gruppe}`);
+  await expect(gruppe).toHaveAttribute('data-tiefe', '1');
+  await expect(zug.locator(`[data-key="eh-${s.gruppe}"]`)).toHaveCount(1);
 
-  await sicht.getByRole('button', { name: '1. Gruppe Nordwest', exact: true }).click();
+  await gruppe.getByRole('button', { name: '1. Gruppe Nordwest', exact: true }).click();
   await expect(seitenblick(page)).toBeVisible();
   await expect(page.locator('.ant-drawer-open .ant-drawer-title')).toHaveText('1. Gruppe Nordwest');
+});
+
+test('„Wer ist frei“ hebt hervor und dämpft, ohne dass eine Karte springt; ein zweiter Klick hebt auf', async ({
+  page,
+}) => {
+  await anmelden(page, { startseite: false });
+  const s = await seede(page);
+  await zeigeTafel(page, s.einsatz);
+  const trupp = tafelKarte(page, `eh-${s.trupp}`);
+  const vorher = await trupp.boundingBox();
+
+  const frei = page.getByRole('button', { name: /^Wer ist frei/ });
+  await frei.click();
+  await expect(frei).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/frage=frei/);
+  // Ohne Status ist keine Einheit frei: alles gedämpft, nichts ausgeblendet.
+  await expect(trupp).toHaveAttribute('data-gedaempft', 'true');
+  await expect(trupp).toBeVisible();
+  expect(await trupp.boundingBox(), 'die Karte bleibt, wo sie war (Prüfliste 12)').toEqual(vorher);
+
+  await frei.click();
+  await expect(frei).toHaveAttribute('aria-pressed', 'false');
+  await expect(trupp).not.toHaveAttribute('data-gedaempft', /.*/);
 });
 
 test.describe('Handy', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('nach Abschnitten: die Felder stehen untereinander, nichts rollt quer', async ({ page }) => {
+  test('die Tafel rollt in sich quer, die Seite nicht; der Spaltenkopf bleibt stehen', async ({
+    page,
+  }) => {
     await anmelden(page, { startseite: false });
-    const einsatz = await seede(page);
-    const sicht = await zeigeAbschnitte(page, einsatz);
-    const felder = sicht.getByRole('region');
-    await expect(felder).toHaveCount(2);
-    const [oben, unten] = [await felder.nth(0).boundingBox(), await felder.nth(1).boundingBox()];
-    expect(unten!.y, 'zweites Feld unter dem ersten').toBeGreaterThanOrEqual(
-      oben!.y + oben!.height,
-    );
+    const s = await seede(page);
+    const tafel = await zeigeTafel(page, s.einsatz);
     const quer = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-    expect(quer, 'kein waagerechter Bildlauf').toBeLessThanOrEqual(0);
+    expect(quer, 'kein waagerechter Bildlauf der Seite').toBeLessThanOrEqual(0);
+    const breite = await tafel.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(breite, 'drei Spalten zu je 280 px rollen in der Tafel').toBeGreaterThan(0);
+    const spalte = tafel.locator('[data-lfh="tafel-spalte"]').nth(1);
+    const box = await spalte.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(280 - 0.5);
   });
+});
+
+/*
+ * Prüfliste 13 (WCAG 2.4.11): der Spaltenkopf klebt im eigenen Bildlauf der Tafel. Rückwärts
+ * getabbt rollt die Tafel jede Karte unter den Kopf (`scroll-padding`), keine verschwindet
+ * dahinter. Eine Spalte mit zwölf Einheiten macht die Tafel senkrecht rollbar.
+ */
+test('Tafel: kein Fokusziel verschwindet beim Tabben hinter dem klebenden Spaltenkopf', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await anmelden(page, { startseite: false });
+  const einsatz = await einsatzPerApi(page, 'Fokus Tafel');
+  const basis = `/api/incidents/${einsatz}`;
+  const abschnitt = await page.request.post(`${basis}/sectors`, {
+    data: { name: 'Abschnitt Nord' },
+  });
+  expect(abschnitt.ok(), await abschnitt.text()).toBe(true);
+  const abschnittId = ((await abschnitt.json()) as { id: number }).id;
+  const ANZAHL = 12;
+  for (let n = 1; n <= ANZAHL; n += 1) {
+    const r = await page.request.post(`${basis}/units`, {
+      data: { name: `Trupp ${String(n).padStart(2, '0')}`, abschnitt_id: abschnittId },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+
+  const gemessen: string[] = [];
+  for (const flaeche of [
+    { width: 1024, height: 600 },
+    { width: 1366, height: 520 },
+  ]) {
+    await page.setViewportSize(flaeche);
+    for (const dichte of ['kompakt', 'handschuh']) {
+      const lauf = `${flaeche.width}×${flaeche.height}/${dichte}`;
+      await ladeInDichte(page, `/einsaetze/${einsatz}/kraefteuebersicht`, dichte);
+      const tafel = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
+      await expect(tafel.getByText(`Trupp ${ANZAHL}`, { exact: true })).toBeVisible();
+      const reserve = await tafel.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(reserve, `${lauf}: Vorbedingung — die Tafel muss senkrecht rollen`).toBeGreaterThan(0);
+      const kopf = tafel.locator('[data-lfh="tafel-spaltenkopf"]').first();
+      await expect(kopf).toHaveCSS('position', 'sticky');
+
+      const karten = tafel.locator('[data-lfh="tafel-karte"]');
+      await karten.last().getByRole('button').last().focus();
+      const rueck = await pruefeFokusVerdeckung(page, ANZAHL * 4, 'Shift+Tab', {
+        region: '[data-lfh="kraefte-tafel"]',
+        beschnitt: true,
+      });
+      expect(rueck.stoppsInRegion, `${lauf}: rückwärts durch die Tafel`).toBeGreaterThanOrEqual(
+        ANZAHL,
+      );
+      expect(
+        rueck.stoppsBeruehrt,
+        `${lauf}: Vorbedingung — rückwärts muss der Lauf den Spaltenkopf erreichen`,
+      ).toBeGreaterThan(0);
+      expect(rueck.verdeckt, `${lauf} rückwärts:\n${rueck.verdeckt.join('\n')}`).toEqual([]);
+
+      await karten.first().getByRole('button').first().focus();
+      const vor = await pruefeFokusVerdeckung(page, ANZAHL * 4, 'Tab', {
+        region: '[data-lfh="kraefte-tafel"]',
+        beschnitt: true,
+      });
+      expect(vor.verdeckt, `${lauf} vorwärts:\n${vor.verdeckt.join('\n')}`).toEqual([]);
+      gemessen.push(
+        `${lauf}: ${rueck.stoppsInRegion} Stopps rückwärts, ${rueck.stoppsBeruehrt} am Kopf`,
+      );
+    }
+  }
+  test.info().annotations.push({ type: 'messwert', description: gemessen.join(' | ') });
 });

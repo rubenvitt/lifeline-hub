@@ -59,7 +59,7 @@ describe('Verdichtungszeile', () => {
     expect(screen.queryByText(/frei|n\. verf\./)).toBeNull();
 
     // Der Linktext ist der Modulname (y3zh5ymv D7); die Route bleibt `kraefteuebersicht`.
-    expect(screen.getByRole('link', { name: 'Kräfteübersicht' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Kräfte' })).toHaveAttribute(
       'href',
       '/einsaetze/1/kraefteuebersicht',
     );
@@ -217,7 +217,7 @@ describe('Verdichtungszeile · Meldebild gesperrt (LFH-888)', () => {
     );
     setup();
     expect(await screen.findByText('0/0/0//0')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Kräfteübersicht' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Kräfte' })).toBeNull());
   });
 });
 
@@ -295,7 +295,7 @@ describe('Verdichtungszeile — Form meta', () => {
     expect(wurzel.style.marginBlockEnd).toBe('');
     expect(container.querySelector('[data-lfh="verdichtungszeile"]')).toBeNull();
     expect(screen.getByText('1 verfügbar')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kräfteübersicht' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kräfte' })).toBeInTheDocument();
   });
 
   it('hält den Link im Kopf auf der Steuerhöhe, ohne den Kopf zu erhöhen (Rand im Kasten)', () => {

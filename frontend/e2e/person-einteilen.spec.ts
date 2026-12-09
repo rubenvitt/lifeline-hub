@@ -7,7 +7,7 @@ import { personenMitEinteilung } from './personen-kern';
 /**
  * Eine Person einteilen (LLH-1060, Spec `personal-ansicht`), Durchstich im Browser: in der Zeile
  * der Personalliste Einheit und Fahrzeug setzen (wählen, dann „Speichern“), über den Namen die
- * Personenansicht öffnen, die Fahrzeugseite nennt die Besatzung, und die Kräfteübersicht zeigt die
+ * Personenansicht öffnen, die Fahrzeugseite nennt die Besatzung, und die Seite Kräfte zeigt die
  * Person unter dem Fahrzeug ihrer Einheit. Gewartet wird auf Inhaltsanker, nie auf
  * `networkidle` (LFH-385).
  */
@@ -86,7 +86,7 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   // Der Modulmenü-Eintrag, nicht der gleichnamige Verweis der Verdichtungszeile im Inhalt.
   await page
     .locator('[data-lfh="modul-panel"]')
-    .getByRole('link', { name: 'Kräfteübersicht' })
+    .getByRole('link', { name: 'Kräfte', exact: true })
     .focus();
   await expect(region.getByText(new RegExp(`1 ${EINHEIT}`))).toBeVisible();
   await expect(region.getByText(/nicht eingeteilt/)).toHaveCount(0);
@@ -111,7 +111,7 @@ test('Einheit und Fahrzeug in der Zeile setzen, Ansicht, Fahrzeugseite und Melde
   await fzZeile.getByRole('button', { name: /^Details zu / }).click();
   await expect(fahrzeuge.getByText(NAME)).toBeVisible();
 
-  // ── Die Kräfteübersicht zeigt die Person beim Fahrzeug, im Seitenblick der Einheit ──
+  // ── Die Seite Kräfte zeigt die Person beim Fahrzeug, im Seitenblick der Einheit ──
   await page.goto(`/einsaetze/${s.einsatzId}/kraefteuebersicht`);
   const blick = await oeffneSeitenblick(page, `eh-${s.einheitId}`);
   const blickFahrzeuge = blick.getByRole('region', { name: /^Fahrzeuge · / });

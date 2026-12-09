@@ -185,7 +185,7 @@ describe('FahrzeugePage', () => {
    */
   it('verlinkt das Meldebild (vormals Kräfteübersicht) über der Tabelle', async () => {
     render(einsatz());
-    const link = await screen.findByRole('link', { name: 'Kräfteübersicht' });
+    const link = await screen.findByRole('link', { name: 'Kräfte' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/kraefteuebersicht');
   });
 

@@ -1,0 +1,20 @@
+/* Lagetafel der Seite „Kräfte“ (LLH-2540, `KraefteTafel.tsx`).
+
+   Gedämpft (Fragezeile aktiv, Karte trifft nicht): der Text tritt in `gedaempft` zurück, Zeichen
+   und Statusflächen verlieren ihre Farbe. Keine Deckkraft: `gedaempft` hält auf der Fläche den
+   Kontrast für Text (Prüfliste 5, ≥ 4,5 : 1), eine halbe Deckkraft hielte ihn nicht. Nichts ändert
+   seine Größe, also springt nichts (Prüfliste 12). */
+[data-lfh='kraefte-tafel'] [data-gedaempft] {
+  color: var(--lfh-gedaempft);
+}
+[data-lfh='kraefte-tafel'] [data-gedaempft] :is(span, a, button, h3, h4) {
+  color: var(--lfh-gedaempft);
+}
+[data-lfh='kraefte-tafel'] [data-gedaempft] :is(svg, img, [data-lfh='status']) {
+  filter: grayscale(1);
+}
+/* Die Tafel rollt in sich: der Fokusring der Region steht innen. */
+[data-lfh='kraefte-tafel']:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: -2px;
+}

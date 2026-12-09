@@ -6,7 +6,7 @@ import { oeffneSeitenblick } from './meldebild-kern';
 /**
  * Kräfte gesammelt disponieren (LLH-1100, Spec `kraefte-disposition`), Durchstich im Browser:
  * eine Gruppe Stamm-Personen in einem Absenden in Einheit und Fahrzeug, zwei Stamm-Fahrzeuge in
- * eine Einheit. Belegt wird es auf der Seite und im Seitenblick der Kräfteübersicht (LLH-2241): die
+ * eine Einheit. Belegt wird es auf der Seite und im Seitenblick der Seite Kräfte (LLH-2241): die
  * Personen stehen als Besatzung beim Fahrzeug, die Fahrzeuge bei der Einheit.
  * Gewartet wird auf Inhaltsanker, nie auf `networkidle` (LFH-385).
  */

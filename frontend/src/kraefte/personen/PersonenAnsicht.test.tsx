@@ -237,7 +237,7 @@ describe('PersonenAnsicht', () => {
 
   it('trägt Stärke und Meldebild-Link im Seitenkopf, keine Stärkezeile über der Tabelle', async () => {
     const { container } = render(einsatz());
-    const link = await screen.findByRole('link', { name: 'Kräfteübersicht' });
+    const link = await screen.findByRole('link', { name: 'Kräfte' });
     expect(link).toHaveAttribute('href', '/einsaetze/7/kraefteuebersicht');
     // LLH-1786: die Stärke ist Meta des Kopfs (Change `z137bgm5-seitenkopf-einzeilig` D2).
     expect(link.closest('[data-lfh="seitenkopf"]')).not.toBeNull();

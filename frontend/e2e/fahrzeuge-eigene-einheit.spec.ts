@@ -82,8 +82,8 @@ test('Fahrzeug als eigene Einheit führen: die Besatzung kommt mit, das Meldebil
   expect(einheit, 'die gebildete Einheit steht in der Liste').toBeDefined();
 
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht?einheit=${einheit!.id}`);
-  const meldebild = page.getByRole('region', { name: 'Kräfteübersicht' });
-  const markiert = meldebild.locator('tr.zeile-hervorgehoben');
+  const meldebild = page.getByRole('region', { name: 'Tafel nach Abschnitten' });
+  const markiert = meldebild.locator('[data-lfh="tafel-karte"][data-gewaehlt]');
   await expect(markiert).toContainText(funkrufname);
   // Die Besatzung zählt in der Stärke der Einheit: ein Unterführer, eine Mannschaft.
   await expect(markiert).toContainText('0/1/1//2');

@@ -214,7 +214,7 @@ test('Druck des Meldebilds: Kopf und Körper in EINER Tabelle, kein Seitenkopf �
       w.gedruckt += 1;
     };
   });
-  await nebenwegWaehlen(page, 'Weitere Aktionen zur Kräfteübersicht', 'Drucken / als PDF');
+  await nebenwegWaehlen(page, 'Weitere Aktionen zu den Kräften', 'Drucken / als PDF');
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { gedruckt: number }).gedruckt))
     .toBe(1);
@@ -397,7 +397,7 @@ async function pruefeLesbarkeit(page: Page, browserName: string) {
       window.dispatchEvent(new Event('beforeprint'));
     };
   });
-  await nebenwegWaehlen(page, 'Weitere Aktionen zur Kräfteübersicht', 'Drucken / als PDF');
+  await nebenwegWaehlen(page, 'Weitere Aktionen zu den Kräften', 'Drucken / als PDF');
   await expect(zeilen).toHaveCount(KRAEFTE_LESBAR + 4);
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => document.fonts.ready);

@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   SUBPIXEL,
   anmelden,
   einsatzAnlegen,
   seedeKraefte,
   seedKraeftebaum,
+  tafelKarte,
 } from './meldebild-kern';
 import { wechsleZuRolle } from './rollen-kern';
 
@@ -12,9 +13,10 @@ import { wechsleZuRolle } from './rollen-kern';
  * Die Nachweise des Meldebilds am Bildschirm, die NUR im Browser gehen (jsdom rechnet kein
  * Layout).
  *
- * Seit LLH-2241 ist die Kräfteübersicht eine Einheitenliste (eine Zeile je Einheit, flach,
- * Untereinheiten eingerückt) mit einem Seitenblick je Einheit; am Handy steht sie als Karten.
- * Der Kräftebaum bleibt als Meldeblatt nur auf Papier.
+ * Seit LLH-2540 ist die Seite „Kräfte“ eine Tafel: eine Spalte je Einsatzabschnitt, eine Karte je
+ * Einheit, Untereinheiten in der Karte ihrer Einheit, darüber die Fragezeile. Ein Klick auf den
+ * Namen öffnet den Seitenblick. Der Kräftebaum bleibt als Meldeblatt nur auf Papier. Spalten,
+ * Querrollen und „kein Sprung“ der Fragen weist `kraefte-abschnitte.spec.ts` nach.
  *
  * NACHWEIS 2 und 2b (Druckpfad durch den Bildlaufcontainer, Kopf und Körper in EINER Tabelle)
  * stehen in `meldebild-druck.spec.ts` und laufen dort auch in Firefox und WebKit (`DRUCK_SPECS`,
@@ -31,11 +33,14 @@ const HANDSCHIRM = { width: 390, height: 844 };
 const seitenblick = (page: Page) =>
   page.locator('.ant-drawer-open [data-lfh="einheit-seitenblick"]');
 
+/** Inhalt breiter als die Fläche, in Pixeln. */
+const ueberlauf = (el: Locator) => el.evaluate((e) => e.scrollWidth - e.clientWidth);
+
 /**
- * NACHWEIS 1 — am Handschirm Karten, „Ansehen“ öffnet den Seitenblick über die ganze Breite und
- * zeigt die Kräfte ohne Einheit. Ohne Querscrollen.
+ * NACHWEIS 1 — am Handschirm öffnet eine Person unter „Nicht eingeteilt“ den Seitenblick über die
+ * ganze Breite und zeigt die Kräfte ohne Einheit; die Seite selbst scrollt nicht quer.
  */
-test('Kräfteübersicht bei 390 px: Karten, „Ansehen“ öffnet den Seitenblick über die ganze Breite', async ({
+test('Kräfte bei 390 px: „Nicht eingeteilt“ öffnet den Seitenblick über die ganze Breite', async ({
   page,
 }) => {
   await anmelden(page);
@@ -45,10 +50,8 @@ test('Kräfteübersicht bei 390 px: Karten, „Ansehen“ öffnet den Seitenblic
   await page.setViewportSize(HANDSCHIRM);
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
 
-  const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-  await expect(bereich).toHaveCount(1);
-  await expect(bereich.locator('[data-lfh="datensicht-karte"]')).toHaveCount(1);
-  await expect(bereich.locator('.ant-table')).toHaveCount(0);
+  const frei = page.locator('[data-lfh="kraefte-tafel"] [data-lfh="tafel-person-frei"]');
+  await expect(frei).toHaveCount(8);
   // Das Meldeblatt steht im DOM, aber nicht am Schirm.
   await expect(page.locator('[data-lfh="meldeblatt-druck"]')).toBeHidden();
 
@@ -58,7 +61,7 @@ test('Kräfteübersicht bei 390 px: Karten, „Ansehen“ öffnet den Seitenblic
   expect(rest, `die Seite scrollt waagerecht (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
   // `click()` prüft das Trefferziel.
-  await bereich.getByRole('button', { name: 'Ohne Einheit ansehen' }).click();
+  await frei.first().click();
   const blick = seitenblick(page);
   await expect(blick).toBeVisible();
   await expect(blick.locator('[data-lfh="seitenblick-mittel"]')).toHaveCount(8);
@@ -71,13 +74,10 @@ test('Kräfteübersicht bei 390 px: Karten, „Ansehen“ öffnet den Seitenblic
 });
 
 /**
- * NACHWEIS 2 — Kennzahlen und „Braucht Aufmerksamkeit“ brechen um, statt waagerecht zu scrollen
- * (1024 px, Inhaltsbreite unter 950 px). Gesät werden Personal und vier Einheiten mit je einem
- * Fahrzeug; keine hat je zurückgemeldet, also stehen vier Einträge im Paneel.
+ * NACHWEIS 2 — die Fragezeile bricht um, statt waagerecht zu scrollen (1024 px). Gesät werden
+ * Personal und vier Einheiten mit je einem Fahrzeug; keine hat je zurückgemeldet.
  */
-test('Kennzahlen und „Braucht Aufmerksamkeit“ brechen um statt waagerecht zu scrollen', async ({
-  page,
-}) => {
+test('Fragezeile bricht bei 1024 px um statt waagerecht zu scrollen', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await anmelden(page);
   const einsatzId = await einsatzAnlegen(page, `LFH-338 Kopf ${Date.now()}`);
@@ -98,54 +98,36 @@ test('Kennzahlen und „Braucht Aufmerksamkeit“ brechen um statt waagerecht zu
   }
   await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
 
-  const zahlen = page.locator('[data-lfh="kraefte-kennzahlen"]');
-  const kennzahl = (titel: string) =>
-    zahlen.locator('[data-lfh="kennzahl"]').filter({ hasText: titel });
-  await expect(kennzahl('Einheiten').locator('[data-lfh="kennzahl-wert"]')).toHaveText('4');
-  await expect(kennzahl('Kräfte').locator('[data-lfh="kennzahl-wert"]')).toHaveText('4');
-  await expect(kennzahl('Fahrzeuge').locator('[data-lfh="kennzahl-wert"]')).toHaveText('4');
-  const paneel = page.locator('[data-lfh="kraefte-aufmerksamkeit"]');
-  await expect(paneel.locator('[data-lfh="aufmerksamkeit-eintrag"]')).toHaveCount(4);
-
-  for (const [name, el] of [
-    ['Kennzahlen', zahlen],
-    ['Aufmerksamkeit', paneel],
-  ] as const) {
-    const mass = await el.evaluate((e) => ({
-      scrollWidth: e.scrollWidth,
-      clientWidth: e.clientWidth,
-    }));
-    expect(
-      mass.clientWidth,
-      `${name}: Messung soll auf höchstens 950 px Inhaltsbreite laufen (gemessen ${mass.clientWidth}px)`,
-    ).toBeLessThanOrEqual(950);
-    expect(
-      mass.scrollWidth,
-      `${name} scrollt waagerecht: ${mass.scrollWidth}px Inhalt in ${mass.clientWidth}px Fläche`,
-    ).toBeLessThanOrEqual(mass.clientWidth + SUBPIXEL);
-  }
-  for (const titel of ['Einheiten', 'Kräfte', 'Fahrzeuge']) {
-    await expect(kennzahl(titel)).toBeInViewport();
+  const zeile = page.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+  const zahl = (frage: string) =>
+    zeile.locator(`[data-lfh="frage"][data-frage="${frage}"] [data-lfh="frage-zahl"]`);
+  await expect(zahl('rueckmeldung')).toHaveText('4');
+  const mass = await zeile.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+  expect(
+    mass.scroll,
+    `die Fragezeile scrollt waagerecht: ${mass.scroll}px Inhalt in ${mass.client}px Fläche`,
+  ).toBeLessThanOrEqual(mass.client + SUBPIXEL);
+  for (const frage of ['da', 'frei', 'rueckmeldung', 'abloesung', 'ausfall', 'erwartet']) {
+    await expect(zeile.locator(`[data-lfh="frage"][data-frage="${frage}"]`)).toBeInViewport({
+      ratio: 1,
+    });
   }
 });
 
 /**
- * NACHWEIS 3 — alle fünf Spalten ohne Querscrollen im Bild (LFH-973, LLH-2241 D5), als Admin und
- * als Führungspersonal (LFH-435); ohne Leserecht auf Meldungen (403 per `page.route`) steht die
- * Spalte „Rückmeldung“ mit „—“, nirgends „Keine Rückmeldung“. Bei 1440 (Desktop), 1366
- * (Fükw-Hauptgerät) und 1180 (Tablet quer).
+ * NACHWEIS 3 — lange Namen brechen in der Karte um, statt sie aufzuweiten (LFH-973), als Admin und
+ * als Führungspersonal (LFH-435); ohne Leserecht auf Meldungen (403 per `page.route`) steht im Fuß
+ * keine Rückmeldung, nirgends „Keine Rückmeldung“. Bei 1440 (Desktop), 1366 (Fükw-Hauptgerät) und
+ * 1180 (Tablet quer).
  */
-const SPALTEN_SCHIRME = [1440, 1366, 1180];
+const SCHIRME = [1440, 1366, 1180];
 
-test('Einheitenliste: alle Spalten ohne Querscrollen im Bild, Admin und Führungspersonal', async ({
-  page,
-}) => {
+test('Karten: lange Namen ohne Überlauf, Rückmeldung je Rolle und Leserecht', async ({ page }) => {
   // Drei Durchgänge zu je drei Schirmen, jeder mit frischem `goto`.
   test.setTimeout(120_000);
   await anmelden(page);
-  const einsatzId = await einsatzAnlegen(page, `E2E Meldebild Spalten ${Date.now()}`);
+  const einsatzId = await einsatzAnlegen(page, `E2E Meldebild Karten ${Date.now()}`);
   await seedeKraefte(page, einsatzId, 2);
-  // Lange Einheitennamen: die Einheit ist die Fließspalte und darf die Tabelle nicht aufweiten.
   for (let i = 0; i < 3; i += 1) {
     const fahrzeug = await page.request.post(`/api/incidents/${einsatzId}/vehicles`, {
       data: { adhoc: { funkrufname: `Florian Musterstadt-Nordwest 3/44-${i}` } },
@@ -162,38 +144,24 @@ test('Einheitenliste: alle Spalten ohne Querscrollen im Bild, Admin und Führung
   }
 
   const pruefe = async (wer: string, rueckmeldungLesbar: boolean) => {
-    for (const breite of SPALTEN_SCHIRME) {
+    for (const breite of SCHIRME) {
       await page.setViewportSize({ width: breite, height: 900 });
       await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-      const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-      // Drei Einheiten und „Ohne Einheit“.
-      await expect(bereich.locator('tr.ant-table-row')).toHaveCount(4);
+      const karten = page.locator('[data-lfh="kraefte-tafel"] [data-lfh="tafel-karte"]');
+      await expect(karten).toHaveCount(3);
       const ort = `${wer} ${breite}px`;
-      const rest = await bereich
-        .locator('.ant-table-body, .ant-table-content')
-        .first()
-        .evaluate((el) => el.scrollWidth - el.clientWidth);
-      expect(rest, `${ort}: die Tabelle scrollt waagerecht (${rest}px)`).toBeLessThanOrEqual(
-        SUBPIXEL,
-      );
-      for (const name of ['Einheit', 'Lage', 'Fahrzeuge', 'Kräfte', 'Rückmeldung']) {
-        await expect(
-          bereich.getByRole('columnheader', { name, exact: true }),
-          `${ort}: Kopf „${name}“`,
-        ).toBeInViewport({ ratio: 1 });
+      for (let i = 0; i < 3; i += 1) {
+        const rest = await ueberlauf(karten.nth(i));
+        expect(rest, `${ort}: Karte ${i} läuft über (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
       }
-      const rueckmeldung = bereich.locator('[data-lfh="einheit-rueckmeldung"]');
+      const rueckmeldung = karten.locator('[data-lfh="einheit-rueckmeldung"]');
       if (rueckmeldungLesbar) {
         await expect(rueckmeldung).toHaveText(Array(3).fill('Keine Rückmeldung'));
       } else {
-        // Gepollt: erst die 403 nimmt die Zellen.
+        // Gepollt: erst die 403 nimmt die Angabe.
         await expect(rueckmeldung).toHaveCount(0);
-        await expect(bereich.getByText('Keine Rückmeldung')).toHaveCount(0);
+        await expect(karten.getByText('Keine Rückmeldung')).toHaveCount(0);
       }
-      test.info().annotations.push({
-        type: 'messwert',
-        description: `${ort}: Restweg ${rest}px`,
-      });
     }
   };
 
@@ -207,13 +175,12 @@ test('Einheitenliste: alle Spalten ohne Querscrollen im Bild, Admin und Führung
 });
 
 /**
- * NACHWEIS 4 — Einheit und Untereinheit in der Liste, der Rest im Seitenblick (LLH-2241 D5, D6).
- * Am Fükw-Hauptgerät (1366) und am Desktop (1440): die Gruppe steht eingerückt unter dem Zug, ein
- * Klick in die Zeile öffnet den Seitenblick mit Fahrzeug und Besatzung („F“), von dort führt die
- * Untereinheit weiter. Weder Liste noch Werkzeugzeile laufen über, die Werkzeugzeile steht in
- * EINER Zeile.
+ * NACHWEIS 4 — Zug und Gruppe auf der Tafel, der Rest im Seitenblick (LLH-2241 D6, LLH-2540).
+ * Am Fükw-Hauptgerät (1366) und am Desktop (1440): die Gruppe steht eingerückt in der Karte des
+ * Zugs, die Karte nennt Fahrzeug und Besatzung; der Name öffnet den Seitenblick mit Fahrzeug und
+ * Besatzung („F“), von dort führt die Untereinheit weiter, und ihre Karte ist markiert.
  */
-test('Einheitenliste und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 1440 px', async ({
+test('Tafel und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 1366 und 1440 px', async ({
   page,
 }) => {
   await anmelden(page);
@@ -222,56 +189,30 @@ test('Einheitenliste und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 13
   for (const breite of [1366, 1440]) {
     await page.setViewportSize({ width: breite, height: 900 });
     await page.goto(`/einsaetze/${einsatzId}/kraefteuebersicht`);
-    const bereich = page.getByRole('region', { name: 'Kräfteübersicht' });
-    const zeile = (key: string) => bereich.locator(`tr[data-row-key="${key}"]`);
+    const zug = tafelKarte(page, `eh-${b.zug}`);
+    const gruppe = tafelKarte(page, `eh-${b.gruppe}`);
 
-    await expect(zeile(`eh-${b.zug}`)).toBeVisible();
-    await expect(zeile(`eh-${b.gruppe}`)).toBeVisible();
-    // Mittel sind keine Zeilen der Liste.
-    await expect(zeile(`ef-${b.fahrzeug}`)).toHaveCount(0);
-    await expect(zeile(`ep-${b.fuehrer}`)).toHaveCount(0);
+    await expect(zug).toBeVisible();
+    await expect(gruppe).toBeVisible();
+    await expect(gruppe).toHaveAttribute('data-tiefe', '1');
     // Die Gruppe ist eingerückt: ihr Zeichen beginnt rechts von dem des Zugs.
-    const zeichenX = (key: string) =>
-      zeile(key)
+    const zeichenX = (karte: Locator) =>
+      karte
         .locator('[data-lfh="einheit-zeichen"]')
+        .first()
         .evaluate((el) => el.getBoundingClientRect().x);
-    expect(await zeichenX(`eh-${b.gruppe}`)).toBeGreaterThan((await zeichenX(`eh-${b.zug}`)) + 8);
-    // Die Elternzeile kumuliert die Stärke, das Fahrzeug steht als Chip.
-    await expect(zeile(`eh-${b.zug}`).locator('[data-lfh="einheit-kraefte"]')).toContainText(
-      '1/0/1//2',
-    );
+    expect(await zeichenX(gruppe)).toBeGreaterThan((await zeichenX(zug)) + 8);
+    // Die Karte des Zugs nennt das Fahrzeug mit seinem Status.
     await expect(
-      zeile(`eh-${b.zug}`).locator('[data-lfh="einheit-fahrzeuge"] [data-lfh="status"]'),
+      zug.locator('[data-lfh="tafel-mittel"]').first().locator('[data-lfh="status"]'),
     ).toHaveCount(1);
+    const rest = await ueberlauf(zug);
+    expect(rest, `${breite}px: die Karte läuft über (${rest}px)`).toBeLessThanOrEqual(SUBPIXEL);
 
-    // Ohne Querscrollen: Tabelle und Werkzeugzeile.
-    const rest = await bereich
-      .locator('.ant-table-body, .ant-table-content')
-      .first()
-      .evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(rest, `${breite}px: die Tabelle scrollt waagerecht (${rest}px)`).toBeLessThanOrEqual(
-      SUBPIXEL,
-    );
-    const werkzeuge = page.locator('[data-lfh="meldebild-werkzeuge"]');
-    // Eine Zeile: jedes Kind beginnt, bevor das niedrigste endet.
-    const kanten = await werkzeuge.evaluate((el) =>
-      [...el.children].map((k) => {
-        const r = k.getBoundingClientRect();
-        return { oben: r.top, unten: r.bottom };
-      }),
-    );
-    const tiefsteOberkante = Math.max(...kanten.map((k) => k.oben));
-    const hoechsteUnterkante = Math.min(...kanten.map((k) => k.unten));
-    expect(
-      tiefsteOberkante,
-      `${breite}px: die Werkzeugzeile bricht um (${JSON.stringify(kanten)})`,
-    ).toBeLessThan(hoechsteUnterkante);
-
-    // Ein Klick in die Zeile (nicht auf den Namen, der ist ein Link) öffnet den Seitenblick.
-    await zeile(`eh-${b.zug}`).locator('[data-lfh="einheit-kraefte"]').click();
+    await zug.locator('[data-lfh="tafel-karte-name"]').first().click();
     const blick = seitenblick(page);
     await expect(blick).toBeVisible();
-    await expect(zeile(`eh-${b.zug}`)).toHaveClass(/zeile-hervorgehoben/);
+    await expect(zug).toHaveAttribute('data-gewaehlt', 'true');
     const mittel = (key: string) =>
       blick.locator(`[data-lfh="seitenblick-mittel"][data-key="${key}"]`);
     await expect(mittel(`ef-${b.fahrzeug}`)).toBeVisible();
@@ -286,6 +227,6 @@ test('Einheitenliste und Seitenblick: Zug → Gruppe, Fahrzeug mit Besatzung, 13
     await expect(mittel(`ep-${b.helfer}`)).toHaveCount(0);
     await blick.getByRole('button', { name: '1. Gruppe Musterstadt-Nordwest' }).click();
     await expect(mittel(`ep-${b.helfer}`)).toBeVisible();
-    await expect(zeile(`eh-${b.gruppe}`)).toHaveClass(/zeile-hervorgehoben/);
+    await expect(gruppe).toHaveAttribute('data-gewaehlt', 'true');
   }
 });
